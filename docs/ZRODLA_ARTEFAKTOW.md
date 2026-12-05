@@ -5110,6 +5110,152 @@ W `unboundRecordForm` po przeglądzie doszedł warunek ponowienia A13: `if(data&
 | `We()` (`updateSaveBtnVisibility`), po `const action=getHomeVisitSaveAction();if(action)n=!action.reason;` | `try{if(n&&r.VildaSaveStatusIndicator?.getUnboundForm?.())n=false}catch{}` | Druga funkcja malująca przycisk zapisu nie odblokowuje go po edycji pola. |
 | Gałąź udanego własnego zapisu, po `r.lastLoadedData=JSON.parse(JSON.stringify(a));` | `homeFileRestorePresentation(false);` | Plik JSON zapisany jako karta przestaje być „niezależnym plikiem” we wszystkich ramkach karty przeglądarki (`vildaHomeIndependentFileRestore`). |
 
+## Łatka P-KARTA-Z-MENU — przycisk karty pacjenta w menu na innym panelu powłoki: karta wczytuje się raz (`vilda_shell.js` 99 → 100, `vilda_home_gabinet.js` 38 → 39, 2026-12-03)
+
+Przycisk karty w menu, naciśnięty na innym panelu niż Start, woła `VildaShell.openPatientCardInStart(id)`. Gabinet
+czytał wtedy z sejfu drugi raz wizytę pacjenta, którego karta była już otwarta na Start. `vilda_home_gabinet.js` jest
+czytelny i zmienia się wprost: `openPatient` przyjmuje `options.keepOpenChart` i pomija odczyt przeglądanej wizyty
+tylko dla otwartej karty tego samego pacjenta (warunek i granice: `docs/clinical/ALGORITHMS.md`, P-KARTA-Z-MENU).
+
+### `vilda_shell.js` (czytelny)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `function Ht(id,options)`, obiekt opcji `Sn_homePatient("card",id,{intent:"browse",…,sourceWindow:options?.sourceWindow` | `,keepOpenChart:true` (i komentarz P-KARTA-Z-MENU nad wywołaniem) | Tylko prośba „otwórz kartę” może zachować otwartą kartę. Wybór z Bazy (`openHomePatient`) jej nie niesie. |
+| `Sn_homePatient` → `arrive()`, opcje `win.VildaHomeGabinet.openPatient(id,{…,focusNoteId:options.focusNoteId,` | `keepOpenChart:options.keepOpenChart===true,` | Przekazuje prośbę do Gabinetu; o pominięciu odczytu decyduje Gabinet. |
+
+Testy: `tests/e2e/karta-z-menu.spec.mjs`, `tests/e2e/karta-z-menu-mobile.spec.mjs`,
+`tests/unit/powloka-intencja-historia.test.mjs`.
+
+### Przypisanie rekordu kartoteki w chronionym magazynie
+
+`runtime/patient-record-v1/workspace-source-codec.mjs` przekazuje do szyfrowania i odczytu rodzaj rekordu oraz identyfikatory jego karty i wersji. Źródłem tych identyfikatorów jest wiersz magazynu. Kodek stosuje ten sam kontrakt przy odtwarzaniu migawki z kosza i przy odczycie wskazanego przez nią cienia. Identyfikator wizyty ma odrębny rodzaj rekordu. `runtime/patient-record-v1/workspace-native-adapter.mjs` przekazuje identyfikator pacjenta i dokumentu również przy operacjach na notatkach. Rewizja profilu `prf-*` podlega sprawdzeniu przypisania podczas odczytu i przenoszenia. Przy ponownym zaszyfrowaniu wskazanie cienia otrzymuje nowy IV, a identyfikatory karty i migawki pozostają te same.
+
+Przy odczycie bazy klinicznej `workspace-native-capture.mjs` sprawdza układ magazynów dla wersji 5 i 6. W wersji 6 lokalny rejestr przypisań `patientRecordHistory` znajduje się poza zakresem transakcji eksportu. Obraz kliniczny zachowuje wersję bazy, kartoteki i odnośne metadane.
+
+Bazę dla 51 modułów stanowi wydana rodzina `0278bf7106c2`. Odpowiada jej prywatna rewizja `vilda-source@f2130f8993aa9f07de8b4ef7970b2cf23127c8dc`. `runtime/patient-record-v1/workspace-native-delta.json` zawiera sprawdzone obie strony zmian w dwóch fragmentach `client/patient-clinical-workspace-native` oraz kontrolnej fikcyjnej kartotece prywatnego zestawu. Składacz zachowuje poprawki wprowadzone do publicznego sejfu od tej prywatnej rewizji, odtwarza wskazane fragmenty i włącza kodek oraz natywny adapter pod adresem wyprowadzonym z SHA-256 całej rodziny. Dotychczasowe adresy i bajty pozostają w archiwum precache.
+
+Sprawdzenie z publicznego repozytorium i odtworzenie wydania z jego bazy wykonują kolejno `node tools/build-patient-record-workspace.mjs` oraz `node tools/build-patient-record-workspace.mjs --write`. `npm run test:repo` obejmuje pierwszą kontrolę. Po zmianie dowolnych bajtów sejfu zastosuj zwykłą procedurę odświeżenia `runtime/clinical-workspace-v1/manifest.json` na `audyt`.
+
+Do odtworzenia źródeł prywatnych przygotuj odrębny katalog roboczy na wskazanej rewizji. Przykład zakłada dwa sąsiednie repozytoria i uruchomienie z publicznego `vilda-calc`.
+
+```sh
+git -C ../vilda-source worktree add --detach ../workspace-source-replay f2130f8993aa9f07de8b4ef7970b2cf23127c8dc
+node tools/build-patient-record-workspace.mjs --prepare-private ../workspace-source-replay
+node tools/build-patient-record-workspace.mjs --private-source ../workspace-source-replay
+```
+
+Pierwsze wywołanie Node sprawdza poprzednie skróty i zapisuje czytelny kodek, moduł natywnego adaptera, dwa fragmenty oraz odpowiadający im fikcyjny przypadek. Drugie weryfikuje bajty prywatnego źródła, plików publikowanych i obu stron zmian fragmentów. Przy włączaniu tych źródeł do późniejszej wersji prywatnej sprawdź zachowanie `visitCipher` i bieżące haki w publicznym manifeście.
+
+## Łatka P-GH-USUNIECIE-SPOZYCIE — DocPro: zapis nowej wizyty po usunięciu punktu terapii GH (`vilda_data_import_export.js` 140 → 141, 2026-12-04)
+
+Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-USUNIECIE-SPOZYCIE. Zmiana wyłącznie w czytelnym
+obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zmian. Każde wstawienie ma komentarz
+`P-GH-USUNIECIE-SPOZYCIE`.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| Przed `function retainIntakeObservations(` | `function removedGhPointMeasurements(source,lists)` — pomiary [miesiące, wzrost, masa] punktów `source.ghTherapyPoints`, których identyfikatora nie ma na żadnej liście z `lists`; nie-tablica na liście → `[]` | Historia spożycia Startu po usunięciu punktu nie ma jego lustra, a historia odtworzona w DocPro je ma. |
+| `retainIntakeObservations(calculated,source)` | Trzeci argument `removedGhPoints=[]`. Wiersz bez adnotacji o wartościach usuniętego punktu dopasowywany na końcu; bez odpowiednika zużywa jeden usunięty punkt zamiast zwracać `null` | Bez usuniętego punktu działanie jak dotąd; wiersze z adnotacjami (#1120) nadal muszą mieć odpowiednik. |
+| `function docProIntakeForVisit(visit,user,flush,carried)` | Piąty argument `ghPoints`; wywołanie `retainIntakeObservations(history,applied,removedGhPointMeasurements(applied,[ghPoints,home.ghTherapyPoints]))` | Punkt jest usunięty, gdy nie ma go ani na liście zapisu DocPro, ani na liście Startu. |
+| `applyDocProVisitIntake`, `prepareWorkingVisitIntake` | Przekazują listę punktów zapisu (`payload.ghTherapyPoints`, `r.ghTherapyPoints`) | Ta sama lista, która trafia do wiersza wizyty. |
+
+Testy: `tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs`, `tests/unit/gh-usuniecie-spozycie.test.mjs`.
+
+## Łatka P-GH-EDYCJA-LUSTRO — DocPro: edycja wizyty po zmianie punktów GH (`vilda_data_import_export.js` 141 → 142, 2026-12-04)
+
+Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-EDYCJA-LUSTRO. Zmiana wyłącznie w czytelnym
+obszarze zapisu wizyty z DocPro, na podstawie łatki P-GH-USUNIECIE-SPOZYCIE (wyżej). Zminifikowana część pliku
+i `vilda_advanced_growth.js` są bez zmian. Każde wstawienie ma komentarz `P-GH-EDYCJA-LUSTRO`.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| Po `function removedGhPointMeasurements(` | `ghPointMeasurementKey(points)` — posortowane [id, miesiące, wzrost, masa] punktów-obiektów, `null` dla nie-tablicy; `ghPointMeasurementsChanged(points,source)` — porównanie z `source.ghTherapyPoints` (brak listy = pusta) | Lustra w historii spożycia Startu zależą od tych czterech wartości punktów. |
+| `docProIntakeForVisit`, wcześniejsza gałąź „pomiar bez zmian” | `const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source)`; warunek gałęzi zaczyna się od `!newMeasurement&&!ghChanged&&` | Po zmianie punktów edytowana wizyta bierze historię Startu drogą nowej wizyty zamiast historii odtworzonej w DocPro. |
+
+Testy: `tests/e2e/gh-docpro-edycja-lustro-spozycia.spec.mjs`, `tests/unit/gh-edycja-lustro-spozycia.test.mjs`.
+
+## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.689, 2026-12-04)
+
+`vilda_home_dialog_history.js` i `vilda_home_gabinet.js` są czytelne i zmieniają się wprost. Koordynator zapamiętuje
+przy otwarciu okna wpis powłoki (`shellNavId`, `shellAuthId`, `vildaNavSentinel`) i przy zamknięciu usuwa znacznik
+okna w miejscu, gdy nad oknem stoi nowszy wpis powłoki. Dla pięciu okien z własną historią udostępnia `markShell()`
+i `leaveOwnEntry(marker, mark)`; ich przełączenie to osobny PR. Gabinet nie przechowuje już własnego odczytu wpisu
+powłoki w `clearDirectoryReturn` (reguła: `docs/clinical/ALGORITHMS.md`, „Zamknięcie okna Startu nie cofa nowszych
+wpisów powłoki”).
+
+### `vilda_shell.js` (czytelny)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `var Sn_homeDirectory=null,Sn_homeReturn=null;` | `function Sn_startFormOpen(){try{return Gp_w("start")?.VildaHomePatientNative?.hasOpenInlineEditor?.()===true}catch{return false}}` | Karta w innym dokumencie pyta, czy na Starcie jest otwarte okno karty. |
+| Obiekt `a.VildaShell`, po `hasHomePatientNavigation:Sn_hasHomeNavigation,` | `hasOpenStartForm:Sn_startFormOpen,` | Publiczne pytanie dla `vilda_auth_ui.js`; nie zmienia stanu. |
+
+### `vilda_auth_ui.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| Przed `if (homePatientRoute()) {` z przyciskiem „Otwórz przegląd pacjenta” | `var HomeFormNotice=null;` i w gałęzi `HomeFormNotice=e("p",{class:"vilda-auth-banner vilda-patient-home-form-notice",role:"status"});HomeFormNotice.hidden=true;` | Komunikat przy przyciskach karty. |
+| `onclick` przycisku „Otwórz przegląd pacjenta” | `homeStartFormBlocked(HomeFormNotice,"antro")\|\|` przed `openPatientInHome(t,"browse","antro")` | Przy otwartym oknie Startu przycisk pokazuje komunikat zamiast otwierać przegląd. |
+| `onclick` przycisku „Historia wizyt” | `homeStartFormBlocked(HomeFormNotice,'visits')\|\|` przed `openPatientInHome(t,'browse','visits')` | Jak wyżej, z tekstem „…historię wizyt.”. |
+| Lista dzieci `Cs`, po `CarePatientHost,` | `HomeFormNotice,` | Komunikat stoi bezpośrednio nad przyciskami. |
+| Przed `function capturePatientDirectoryReturn()` | `function homeStartFormOpen(route)` i `function homeStartFormBlocked(notice, section)` | Pyta `hasOpenStartForm()` gospodarza Startu, a nie samego Gabinetu w tej samej ramce. |
+
+Warstwę bieżącą łańcucha dowodowego odtwarza `node tools/clinical-audit-auth-delta.mjs --write`.
+
+Testy: `tests/unit/home-dialog-history.test.mjs`, `tests/e2e/historia-okien-startu.spec.mjs`,
+`tests/e2e/historia-okien-startu-mobile.spec.mjs`.
+
+## Wersja źródła nowej wizyty Gabinetu dla bramy P14 (P-BRAMA-MIESIAC, W1, 2026-12-05)
+
+Pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersję rekordu, z której otwarto formularz. Sejf pomija porównanie
+treści P14 tylko wtedy, gdy głowa rekordu jest wciąż dokładnie tą wersją. Reguła i przypadki:
+`docs/clinical/ALGORITHMS.md`, „Aktualizacja 2026-12-05 — kolejna nowa wizyta Gabinetu bez fałszywego okna…”. Raport:
+`docs/AUDYT-BRAMA-P14-MIESIAC.md`.
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+| Kotwica | Co zmieniono | Dlaczego |
+|---|---|---|
+| W `Bpz_sekcja`, po `Bc0=await hr(s)`: `let Bc1=null;if(!i&&n.baselinePayload&&…)Bc1=await Bb6(` | Komentarz `P-BRAMA-MIESIAC`, stała `Bgz_glowaZrodlem` (głowa `Bc0` ma `snapshotId`, `rev` i `updatedAtISO` z `n.zrodloWizyty`) i warunek `!Bgz_glowaZrodlem` przed `Bb6` | Gdy nikt nie zapisał głowy od otwarcia formularza, różnica treści jest zmianą tego formularza. Każda inna głowa idzie do porównania jak dotąd. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/brama-zrodlo-wizyty-source-delta.json`:
+
+- jedna podmiana bajtów (`offset`, `before`, `after`);
+- `baseSHA256` to sejf z `audyt` ca8bddcb, `integratedSHA256` to sejf po zmianie.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`. Dlatego
+`priorSyncImportSource` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją przed swoimi kontrolami.
+`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że:
+
+- warstwa nałożona na obraz z `record-binding-source-delta.json` daje opublikowany sejf;
+- blok natywny się nie zmienia.
+
+Po zmianie warstwy uruchom `node tools/update-clinical-workspace-base.mjs --write`. Przelicza ono `baseVaultSHA256`
+i `publicVaultSHA256` w `runtime/clinical-workspace-v1/manifest.json`. Kontrola: `npm run test:repo`.
+
+### Pliki czytelne
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_home_encounter.js`: `rememberEncounter`, wznowienie i `loadVisit` | `baseUpdatedAtISO` w zakresie pracy i `sourceUpdatedAtISO` w zapamiętanej otwartej wizycie | Chwila zmiany wersji źródła przeżywa F5. |
+| `vilda_home_encounter.js`: przed `getVisitBisphosBaseline` | `sourceVersion(payload)`, eksportowane w `VildaHomeEncounter` | Wersja źródła wyłącznie dla pierwszego zapisu nowej wizyty, poza trybem historycznym. |
+| `vilda_ui_intents.js`: normalizacja otwartej wizyty | opcjonalne `sourceUpdatedAtISO` | Starszy szkic bez pola daje `null`, a pusty napis jest odrzucany. |
+| `vilda_data_import_export.js`: `saveUserData`, po `Be3&&(Be4.patientId=Be3);` | `Be4.zrodloWizyty` z `homeEncounter.sourceVersion(a)`, tylko poza poprawką wizyty i dla tego samego pacjenta | Przekazanie wersji do `VildaVault.savePatient`. |
+
+Testy:
+
+- `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs`;
+- `tests/unit/home-encounter-resume.test.mjs`;
+- `tests/unit/ui-intents.test.mjs`;
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`;
+- `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
+- `tests/e2e/visit-identity.spec.mjs`.
+
 ## Łatka P-BLOKADA-POWLOKI — blokada w powłoce zostawia kartę w app.html (`vilda_auth_ui.js` 593 → 594, 2026-12-03, decyzja właściciela)
 
 Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Blokada w powłoce zostawia kartę w app.html”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej `vilda_auth_ui.js` zmienia się jeden dokładny ciąg.

@@ -75,6 +75,50 @@ describe('verified full-state transport',() => {
     expect((await d.sync.syncPull()).action).toBe('merged');
     expect(d.saved().applied).toMatchObject(second);
   });
+  it('ties a verified v4 retry to the preceding pull error without resolving a newer failure',async () => {
+    vi.useFakeTimers();
+    try {
+      const d=await setup(), store=new Map(), events=[];
+      d.window.document={addEventListener(){},dispatchEvent(event){events.push(event.detail);}};
+      d.window.localStorage={getItem:k=>store.get(k)??null,setItem:(k,v)=>store.set(k,String(v))};
+      loadBrowserScript('vilda_sync_integration.js',d.window);
+      const errorKey='vilda-sync-last-error-v1:local-only', okKey='vilda-sync-last-pull-ok-v1:local-only';
+      const first=await d.publish(1,['one']); await d.sync.syncPull();
+      const second=await d.publish(2,['two']); await d.sync.syncPull();
+      d.setHead(first);
+      await expect(d.sync.syncPull()).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+      const earlier=JSON.parse(store.get(errorKey));
+      expect(earlier.pullId).toBeTruthy();
+      expect(earlier).not.toHaveProperty('slotId');
+
+      d.setHead(second);
+      const fetch=d.window.fetch;
+      let release, entered;
+      const wait=new Promise(resolve=>{release=resolve;});
+      const started=new Promise(resolve=>{entered=resolve;});
+      const context=d.vault.getEpochSyncContext;
+      d.vault.getEpochSyncContext=async (...args)=>{entered(); await wait; return context(...args);};
+      const inFlight=d.sync.syncPull();
+      await started;
+      d.vault.getEpochSyncContext=context;
+      d.window.fetch=async ()=>new Response(null,{status:503});
+      await expect(d.sync.syncPull()).rejects.toThrow();
+      const newer=JSON.parse(store.get(errorKey));
+      expect(newer.pullId).not.toBe(earlier.pullId);
+
+      d.window.fetch=fetch;
+      release();
+      await expect(inFlight).resolves.toMatchObject({action:'up-to-date'});
+      expect(store.has(okKey)).toBe(false);
+      expect(events.at(-1)).not.toHaveProperty('resolvedPullError');
+      d.window.fetch=fetch;
+      await expect(d.sync.syncPull()).resolves.toMatchObject({action:'up-to-date'});
+      expect(JSON.parse(store.get(okKey))).toMatchObject({pullId:newer.pullId,errorAt:newer.ts});
+      expect(JSON.parse(store.get(errorKey))).toEqual(newer);
+      expect(events.at(-1)).toMatchObject({state:'ok',resolvedPullError:true});
+      expect(events.at(-1).result).not.toHaveProperty('slotId');
+    } finally { vi.useRealTimers(); }
+  });
   it('sends billing credentials only on publication and preserves unsent changes after the service declines a write',async()=>{
     const d=await setup(); const remote=await d.publish(1,['remote']);
     const fetch=d.window.fetch;let paid=false,declines=0;
@@ -235,21 +279,28 @@ describe('verified full-state transport',() => {
       readSubmission:()=>staged,stageSubmission:async value=>{ staged=value; return value; },
       commit:async head=>{ ctx.retirement={sourceSlotId:sourceSlot,sourceHead:staged.sourceHead,sourceEtag:staged.sourceEtag}; await ctx.pinCheckpoint(head); }};
     const net=d.window.fetch;
-    let staged=null, sourceHead=1, retired=false;
+    let staged=null, sourceHead=1, oldest=1, pageOldest=1, retired=false;
     const send=(payload,status=200)=>Response.json(payload,{status});
     vault.getSyncEpochStatus=async()=>({active:!!ctx.retirement,pending:!ctx.retirement,retirementPending:!!ctx.retirement,started:false});
     vault.getSyncMaterial=async()=>source;
     vault.beginSyncEpochTransition=async (_password,code)=>{ if(code!=='confirmed') throw new Error('confirm'); return draft; };
-    vault._eventLog={applyEncryptedEvent:vi.fn(async event=>{ await vault.mergeSyncPayload({patients:[event.synthetic]}); return {status:'applied'}; })};
+    const eventId = seq => '00000000-0000-4000-8000-' + String(seq).padStart(12,'0');
+    const importSourceEvent = vi.fn(async (event,expected) => {
+      expect(expected).toEqual({slotId:sourceSlot,epoch:0,eid:eventId(event.seq)});
+      await vault.mergeSyncPayload({patients:['s' + event.seq]});
+      return {status:'applied'};
+    });
+    draft.applyLegacySourceEvent = importSourceEvent;
+    ctx.applyLegacySourceEvent = importSourceEvent;
     ctx.setRetirementSource=async next=>{ctx.retirement={...ctx.retirement,...next};};
     ctx.finishRetirement=async()=>{ctx.retirement=null;};
-    api.configure({base:()=> 'https://fiction.invalid',pack:async p=>p,unpack:async p=>p,merged:noCheck,guardSource:async()=>noCheck,applySourceEvent:(v,row)=>v._eventLog.applyEncryptedEvent(row),localSource:()=>({localEtag:null,localHead:0})});
+    api.configure({base:()=> 'https://fiction.invalid',pack:async p=>p,unpack:async p=>p,merged:noCheck,guardSource:async()=>noCheck,allowSourcePage:page=>page.oldestSeq===1 && page.format==='sql',localSource:()=>({localEtag:null,localHead:0})});
     d.window.fetch=async (url,options)=>{
       const u=new URL(url), q=u.searchParams;
       if(u.pathname.includes(sourceSlot)){
         expect(options.headers.Authorization).toBe('Bearer '+source.authToken);
-        if(u.pathname.endsWith('/state')) return send({protocol:4,slotId:sourceSlot,epoch:0,sequence:0,digest:null,legacyHead:sourceHead,legacyBlobSequence:0,legacyEtag:'none'});
-        if(u.pathname.endsWith('/changes')) return send({headSeq:sourceHead,deltas:Array.from({length:sourceHead},(_,i)=>({seq:i+1,payload:{synthetic:'s'+(i+1)}}))});
+        if(u.pathname.endsWith('/state')) return send({protocol:4,slotId:sourceSlot,epoch:0,sequence:0,digest:null,legacyHead:sourceHead,legacyBlobSequence:0,legacyOldestSequence:oldest,legacyEtag:'none'});
+        if(u.pathname.endsWith('/changes')) return send({format:'sql',oldestSeq:pageOldest,headSeq:sourceHead,deltas:Array.from({length:sourceHead},(_,i)=>({seq:i+1,eid:eventId(i+1),payload:{seq:i+1}})).filter(row=>row.seq>Number(q.get('since')))});
         if(sourceHead===1){sourceHead=2;return new Response(null,{status:409});}
         if(q.get('head')!=='2')return new Response(null,{status:409});retired=true;return send({retired:true});
       }
@@ -268,6 +319,14 @@ describe('verified full-state transport',() => {
     expect(staged).toBeNull();
     const reviewed = await api.review(vault,noCheck);
     expect(reviewed).toMatchObject({requiresReview:true,deltaCount:1});
+    // A re-registered or legacy-only channel must wait for a verified full
+    // snapshot even if a local UI already displayed the same remote head.
+    for (const [headFloor,pageFloor] of [[2,2],[1,2],[1,undefined]]) {
+      oldest=headFloor; pageOldest=pageFloor;
+      await expect(api.activate(vault,'synthetic','confirmed',noCheck,{reviewedSource:reviewed})).rejects.toMatchObject({code:'SYNC_EPOCH_SOURCE_INCOMPLETE'});
+      expect(importSourceEvent).not.toHaveBeenCalled(); expect(staged).toBeNull();
+    }
+    oldest=1; pageOldest=1;
     await expect(api.activate(vault,'synthetic','missing',noCheck,{reviewedSource:reviewed})).rejects.toThrow('confirm');
     expect(staged).toBeNull();
     await expect(api.activate(vault,'synthetic','confirmed',noCheck,{reviewedSource:reviewed})).rejects.toMatchObject({code:'SYNC_EPOCH_SOURCE_REVIEW'});
@@ -277,5 +336,6 @@ describe('verified full-state transport',() => {
     await expect(api.activate(vault,'synthetic','confirmed',noCheck,{reviewedSource:await api.review(vault,noCheck)})).resolves.toMatchObject({action:'activated'});
     expect(retired).toBe(true);expect(d.local()).toEqual(['local','s1','s2']);
     expect(d.head().sequence).toBe(2);expect(ctx.retirement).toBeNull();
+    expect(importSourceEvent.mock.calls.map(([event])=>event.seq)).toEqual([1,2]);
   });
 });

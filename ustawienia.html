@@ -112,9 +112,9 @@
 <script defer src="vilda_html.js?v=5"></script>
 <script defer src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script defer src="vilda_session_bridge.js?v=284"></script>
+<script defer src="vilda_session_bridge.js?v=292"></script>
 <script defer src="vilda_init.js?v=6"></script>
-<script defer src="vilda_crypto.js?v=17"></script>
+<script defer src="vilda_crypto.js?v=19"></script>
 <script defer src="vilda_retention.js?v=2"></script>
 <script defer src="vilda_cloud_cache_warm.js?v=2"></script>
 <script defer src="vilda_lab_testosterone_units.js?v=1"></script>
@@ -134,12 +134,14 @@
 <script defer src="vilda_vault_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_protocol.js?v=1"></script>
 <script defer src="vilda_patient_identity_transport.js?v=1"></script>
-<script defer src="vilda_sync_epoch.js?v=2"></script>
-<script defer src="vilda_vault.js?v=306"></script>
+<script defer src="vilda_sync_epoch.js?v=4"></script>
+<script defer src="vilda_patient_record_crypto.js?v=1"></script>
+<script defer src="vilda_patient_record_history.js?v=1"></script>
+<script defer src="vilda_vault.js?v=311"></script>
 <script defer src="vilda_frame_sync.js?v=4"></script>
-<script defer src="vilda_epoch_sync.js?v=2"></script>
-<script defer src="vilda_sync.js?v=58"></script>
-<script defer src="vilda_sync_integration.js?v=61"></script>
+<script defer src="vilda_epoch_sync.js?v=5"></script>
+<script defer src="vilda_sync.js?v=62"></script>
+<script defer src="vilda_sync_integration.js?v=64"></script>
 <script defer src="vilda_realtime.js?v=12"></script>
 <script defer src="vilda_nowe_urzadzenie.js?v=2"></script>
 <script defer src="qrcode.min.js?v=1"></script>
@@ -163,13 +165,13 @@
 <script defer src="vilda_care_plans.js?v=18"></script>
 <link rel="stylesheet" href="vilda_reminders.css?v=10" data-reminders-b22="true">
 <link rel="stylesheet" href="vilda_global_search.css?v=2">
-<script defer src="vilda_global_search.js?v=7"></script>
+<script defer src="vilda_global_search.js?v=8"></script>
 <script defer src="vilda_global_search_view.js?v=7"></script>
 <script defer src="vilda_search_navigation.js?v=1"></script>
-<script defer src="vilda_ui_intents.js?v=4"></script>
+<script defer src="vilda_ui_intents.js?v=5"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=594"></script>
+<script defer src="vilda_auth_ui.js?v=596"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
@@ -181,9 +183,9 @@
 <script defer src="vilda_audit_log.js?v=2"></script>
 <script defer src="vilda_data_safety_explainer.js?v=5"></script>
 <script defer src="vilda_crypto_strength_explainer.js?v=6"></script>
-<script defer src="vilda_pro_access.js?v=12"></script>
+<script defer src="vilda_pro_access.js?v=13"></script>
 <script defer src="vilda_pro_ui.js?v=3"></script>
-<script defer src="vilda_file_export.js?v=11"></script>
+<script defer src="vilda_file_export.js?v=12"></script>
 <script defer src="vilda_deps.js?v=98"></script>
   
 <script defer src="inline_ustawienia_00.js?v=1"></script>
@@ -191,7 +193,7 @@
   <!-- Ładujemy bibliotekę ikon Lucide do wyświetlania ikon w menu bocznym -->
   <script src="lucide.min.js?v=1" defer></script>
   <script src="ios26-ui.js?v=49" defer></script>
-<script defer src="vilda_chrome.js?v=374"></script>
+<script defer src="vilda_chrome.js?v=382"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -743,6 +745,7 @@
                       <p class="settings-control-desc">
                         Zapisz pacjentów, dokumentację, Notatki i listy konta wraz z danymi potrzebnymi do ich odtworzenia do jednego pliku <code>.wiw</code>.
                         Plik obejmuje aktywne wizyty. Aby zachować w nim wizytę przeniesioną do kosza, przywróć ją przed pobraniem kopii.
+                        Do odtworzenia nowej kopii użyj aktualnej wersji aplikacji. Przed przywróceniem aplikacja sprawdzi całą kopię wraz z datą zapisaną przez urządzenie. Przy starszej kopii poprosi Cię o potwierdzenie, że rozpoznajesz plik.
                       </p>
                       <div class="settings-card-toggle-row settings-backup-btn-row">
                         <button type="button" id="downloadVaultBackupBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small settings-backup-btn">
@@ -1237,7 +1240,7 @@
                       <span class="settings-tag" id="syncQRApproveTag">—</span>
                     </div>
                     <p class="settings-control-desc">
-                      Na komputerze wyświetla się kod QR? Zeskanuj go tutaj telefonem i potwierdź hasłem — Twój telefon autoryzuje logowanie bez wpisywania hasła na obcym komputerze.
+                      Na komputerze wyświetla się kod QR? Zeskanuj go i sprawdź, czy zezwalasz na jednorazowe logowanie, czy dodajesz urządzenie na stałe. Następnie potwierdź wybraną operację hasłem.
                     </p>
                     <div class="settings-card-toggle-row settings-backup-btn-row">
                       <button type="button" id="syncQRScanBtn"
@@ -1281,7 +1284,7 @@
                         </label>
                         <input type="text" id="syncQRTokenInput"
                                class="vilda-auth-input"
-                               placeholder="Wklej cały kod vsc3-qr:…" autocomplete="off" spellcheck="false"
+                               placeholder="Wklej pełny kod z ekranu drugiego urządzenia" autocomplete="off" spellcheck="false"
                                style="font-family:monospace;font-size:0.82rem;">
                       </div>
 
@@ -1295,13 +1298,13 @@
                                style="flex:1;min-width:160px;margin:0;">
                         <button type="button" id="syncQRApproveBtn"
                                 class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small">
-                          Zatwierdź
+                          Sprawdź kod QR
                         </button>
                       </div>
                       <p class="settings-inline-note settings-backup-note" id="syncQRStatus"></p>
                     </div>
                     <p class="settings-inline-note" style="margin-top:0.6rem;">
-                      💡 <strong>Kiedy używać:</strong> siedzisz przy cudzym komputerze (nowy sprzęt, komputer na dyżurce, recepcji) i chcesz się zalogować na swoje konto — zamiast wpisywać hasło na obcej klawiaturze, skanujesz QR telefonem.
+                      Na cudzym komputerze wybierz „Zaloguj jednorazowo”. Po zeskanowaniu kodu na telefonie potwierdź jednorazowe logowanie.
                     </p>
                   </div>
 
@@ -1458,7 +1461,9 @@
                       <h3 class="settings-control-title">Wygeneruj nowy klucz odzyskiwania</h3>
                       <span class="settings-tag">Klucz</span>
                     </div>
-                    <p class="settings-control-desc">Stary klucz przestanie działać natychmiast. Zapisz nowy w bezpiecznym miejscu — bez niego utrata hasła = utrata danych.</p>
+                    <p class="settings-control-desc">Nowy klucz zastąpi dotychczasowy klucz odzyskiwania tego profilu. Zapisz go w bezpiecznym miejscu. Wcześniejsze kopie plikowe zachowują klucz, którym je zabezpieczono.</p>
+                    <label for="regenRecoveryPassword">Potwierdź aktualnym hasłem konta</label>
+                    <input type="password" id="regenRecoveryPassword" class="vilda-auth-input" autocomplete="current-password">
                     <div class="settings-card-toggle-row" style="gap:10px; flex-wrap:wrap;">
                       <button type="button" id="regenRecoveryBtn" class="vilda-auth-btn vilda-auth-btn-ghost vilda-auth-btn-small" style="min-width:200px;">
                         Wygeneruj nowy klucz odzyskiwania
@@ -2561,7 +2566,7 @@
   </script>
 
   <script defer src="jsQR.min.js?v=1"></script>
-  <script defer src="inline_ustawienia_04.js?v=22"></script>
+  <script defer src="inline_ustawienia_04.js?v=24"></script>
 
   <script defer src="inline_ustawienia_05.js?v=2"></script>
 

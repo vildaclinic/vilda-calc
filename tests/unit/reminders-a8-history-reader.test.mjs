@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -7,7 +8,7 @@ const storage = () => {
   return { getItem: key => data.get(key) ?? null, setItem: (key, value) => data.set(key, String(value)),
     removeItem: key => data.delete(key), key: index => [...data.keys()][index] ?? null, get length() { return data.size; } };
 };
-async function device() {
+async function device({ paired = false } = {}) {
   const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob,
     localStorage: storage(), sessionStorage: storage(), setTimeout, clearTimeout,
     addEventListener() {}, removeEventListener() {}, document: { addEventListener() {}, removeEventListener() {}, hidden: false } };
@@ -15,7 +16,9 @@ async function device() {
   for (const file of ['vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(), password = 'Fikcyjny#HistoryA8!2026';
   vault.setStorageAdapter(adapter);
-  await vault.createUser(password, { iterations: 10000, label: 'Fikcyjny sejf Historii A8' });
+  const options = { iterations: 10000, label: 'Fikcyjny sejf Historii A8' };
+  if (paired) await profilTegoSamegoKonta(win,password,options);
+  else await vault.createUser(password,options);
   const patient = await vault.savePatient({ name: 'Fikcyjna Zofia A8', user: { age: 9, sex: 'F', height: 130, weight: 28 } });
   const result = { win, vault, adapter, password, patientId: patient.patientId, user: vault.getCurrentUser().userId };
   devices.push(result); return result;
@@ -58,7 +61,7 @@ describe('A8 history reader preserves the existing dated completed/no-show scope
     for (let n = 0; n < 10; n++) await note(d);
     const first = await note(d, { completedAtISO: done }), second = await note(d, { noShowAtISO: done });
     await note(d, { completedAtISO: done, category: 'absence', patientId: d.vault.ACTIVITY_PATIENT_ID });
-    const decrypt = vi.spyOn(d.win.VildaCrypto, 'decryptString'), snapshots = vi.spyOn(d.adapter, 'listSnapshotsForUser');
+    const decrypt = vi.spyOn(d.win.crypto.subtle, 'decrypt'), snapshots = vi.spyOn(d.adapter, 'listSnapshotsForUser');
     const headers = vi.spyOn(d.adapter, 'getPatientForUser'), notes = vi.spyOn(d.adapter, 'listPatientNotesForUser');
     const writeNote = vi.spyOn(d.adapter, 'putPatientNoteForUser'), writePatient = vi.spyOn(d.adapter, 'putPatientForUser');
     expect((await d.vault.listReminderHistory()).map(n => n.id).sort()).toEqual([first.id, second.id].sort());
@@ -91,7 +94,7 @@ describe('A8 history reader preserves the existing dated completed/no-show scope
   });
 
   it('preserves legacy statuses through export/import and sync, then reflects deletion and reopening', async () => {
-    const a = await device(), completed = await note(a, { completedAtISO: done }), noShow = await note(a, { noShowAtISO: done });
+    const a = await device({paired: true}), completed = await note(a, { completedAtISO: done }), noShow = await note(a, { noShowAtISO: done });
     const imported = await device();
     const receipt = await imported.vault.importPatientFromEnvelope(await a.vault.exportPatientEnvelope(a.patientId), a.password, {
       confirmSeparatePatient: review => review.patientId === a.patientId && review.name === 'Fikcyjna Zofia A8',
@@ -102,7 +105,7 @@ describe('A8 history reader preserves the existing dated completed/no-show scope
       const raw = await imported.adapter.getPatientNoteForUser(imported.user, row.id);
       expect(raw.completedAtISO || raw.noShowAtISO).toBeTruthy(); expect(row.reminderContext).toBeUndefined();
     }
-    const synced = await device(); await synced.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
+    const synced = await device({paired: true}); await synced.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
     expect((await parity(synced)).map(n => n.id).sort()).toEqual([completed.id, noShow.id].sort());
     await a.vault.removePatientNote(noShow.id); await synced.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
     expect((await parity(synced)).map(n => n.id)).toEqual([completed.id]);
@@ -137,14 +140,14 @@ describe('A8 history reader preserves the existing dated completed/no-show scope
     const reading = d.vault.listReminderHistory();
     if (mode === 'lock') d.vault.lock('manual');
     else await d.vault.createUser('Fikcyjny#SecondA8!2026', { iterations: 10000, label: 'Fikcyjny drugi sejf A8' });
-    const decrypt = vi.spyOn(d.win.VildaCrypto, 'decryptString');
+    const decrypt = vi.spyOn(d.win.crypto.subtle, 'decrypt');
     pending.resolve(rows); await expect(reading).rejects.toThrow('Sesja zmieniła'); expect(decrypt).not.toHaveBeenCalled();
   });
 
   it('rejects a lock during decryption instead of resolving a mixed or fallback history', async () => {
     const d = await device(); await note(d, { completedAtISO: done });
-    const entered = gate(), release = gate(), decrypt = d.win.VildaCrypto.decryptString;
-    vi.spyOn(d.win.VildaCrypto, 'decryptString').mockImplementationOnce(async (...args) => {
+    const entered = gate(), release = gate(), decrypt = d.win.crypto.subtle.decrypt.bind(d.win.crypto.subtle);
+    vi.spyOn(d.win.crypto.subtle, 'decrypt').mockImplementationOnce(async (...args) => {
       entered.resolve(); await release.promise; return decrypt(...args);
     });
     const reading = d.vault.listReminderHistory(); await entered.promise; d.vault.lock('manual'); release.resolve();

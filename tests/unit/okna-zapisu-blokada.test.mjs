@@ -389,6 +389,7 @@ describe('P-SESJA-ZAPISU: rejestr okien zapisu w UI', () => {
 
 // ── Ekrany „Dodaj pacjenta”, „Dodaj do bazy” i „Importuj pacjentów” ───────────────────────────────────────────────────
 const KOTWICE_EKRANOW = [
+  'function backupExportDate(review){', 'function acceptBackupReview(review,action){',
   'function homePatientRoute() {', 'function ss(t,a,n){', 'function ds(t,a,n){', 'function zi(t,a){',
 ];
 const TYTUL_DUPLIKATU = /Ten pacjent może już być w bazie/;

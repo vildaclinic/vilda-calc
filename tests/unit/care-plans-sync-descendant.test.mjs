@@ -1,3 +1,4 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -59,7 +60,7 @@ async function fixture() {
   f.noteId = 'care-note-' + creator;
   f.baseline = await a.vault.exportSyncPayload();
   at('2026-11-03T12:03:00.000Z');
-  f.b = await device(); await f.b.vault.mergeSyncPayload(f.baseline);
+  f.b = await device(); await shareIdentity(f.b,a); await f.b.vault.mergeSyncPayload(f.baseline);
   return f;
 }
 async function removeNote(d, f) {
@@ -134,7 +135,7 @@ describe('A receiver adopts the exact descendant care plan (P-PLAN-POTOMEK)', ()
     const peer = await device(); await shareIdentity(peer, f.a);
     await peer.vault.mergeSyncPayload(f.baseline);
     at('2026-11-03T12:21:00.000Z');
-    await peer.vault.applyEncryptedDelta(await f.a.vault.buildNoteDelta(f.planId));
+    await deliverDirectDelta(peer.vault, await f.a.vault.buildNoteDelta(f.planId));
     await expectSameRecord(f.a, peer, f.planId);
   });
 

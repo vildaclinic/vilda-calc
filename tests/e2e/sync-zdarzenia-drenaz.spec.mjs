@@ -135,6 +135,18 @@ test("E2-PR4c: flaga '0' — ten sam dziennik: drenaż jak dotąd (applyEncrypte
 });
 
 // ── E3-PR0c: odsyłanie poprawionych wizyt po drenażu ─────────────────────────────────────────────────────────────────
+// Take the same bound envelope and submitted ID that the production sender would publish.
+async function takeMutation(page, kind, entityKey) {
+  return page.evaluate(async ([wanted, key]) => {
+    const log=window.VildaVault._eventLog;
+    await log.emissionsSettled();
+    const pending = await log.outboxList();
+    const row = pending.ok && pending.wiersze.find(item => item.kind === wanted && item.entityKey === key);
+    if (!row) throw new Error('Brak oczekiwanej zmiany w kolejce drugiego urządzenia.');
+    await log.outboxAccept([row.eid]);
+    return {...row.env,eid:row.eid};
+  }, [kind,entityKey]);
+}
 async function przygotujOdsylanie(page, context, browser, klucz) {
   const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [testOrigin()], zegar: () => Date.now() });
   await podlaczAtrapeDoKontekstu(context, atrapa);
@@ -179,13 +191,13 @@ async function przygotujOdsylanie(page, context, browser, klucz) {
   const pageB = await ctxB.newPage();
   await pageB.goto('/index.html', { waitUntil: 'load' });
   await pageB.waitForFunction(() => Boolean(window.VildaVault));
-  const envB = await pageB.evaluate(async ([u, pw, P, v]) => {
+  await pageB.evaluate(async ([u, pw, P, v]) => {
+    window.VILDA_EVENT_LOG = true;
     if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, pw);
     const s = (await window.VildaVault.getPatient(P)).snapshots.find((x) => x.snapshotId === v);
     await window.VildaVault.updateSnapshotPayload(P, v, { ...s.payload, user: { ...s.payload.user, weight: 17.2 } }, { preserveSavedAt: true });
-    const L = window.VildaVault._eventLog;
-    return (await L.encryptEvent(await L.buildSnapshotEvent(P, v, null))).env;
   }, [userId, HASLO, start.P, start.v]);
+  const envB=await takeMutation(pageB,'snap',start.P+'/'+start.v);
   // A: gwiazdka v (wiersz gwiazdki z kolejki — wysłany), potem koperta B w dzienniku atrapy.
   const pusta = await page.evaluate(async ([P, v]) => {
     await window.VildaVault.setSnapshotPinned(P, v, true);
@@ -196,7 +208,7 @@ async function przygotujOdsylanie(page, context, browser, klucz) {
     return (await L.outboxCount()).total;
   }, [start.P, start.v]);
   expect(pusta, 'A: kolejka pusta przed drenażem').toBe(0);
-  atrapa.dopisz({ src: 'ev', payload: { iv: envB.iv, data: envB.data } });
+  atrapa.dopisz({ src: 'ev', eid:envB.eid, payload: { iv: envB.iv, data: envB.data } });
   return { atrapa, ctxB, pageB, ...start };
 }
 async function drenazA(page, P, v) {
@@ -297,12 +309,12 @@ async function przygotujOdsylanieKosza(page, context, browser, klucz) {
   const pageB = await ctxB.newPage();
   await pageB.goto('/index.html', { waitUntil: 'load' });
   await pageB.waitForFunction(() => Boolean(window.VildaVault));
-  const envB = await pageB.evaluate(async ([u, pw, P, v]) => {
+  await pageB.evaluate(async ([u, pw, P, v]) => {
+    window.VILDA_EVENT_LOG = true;
     if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, pw);
     await window.VildaVault.setSnapshotPinned(P, v, true);
-    const L = window.VildaVault._eventLog;
-    return (await L.encryptEvent(await L.buildSnapshotEvent(P, v, null))).env;
   }, [userId, HASLO, start.P, start.v]);
+  const envB=await takeMutation(pageB,'snap',start.P+'/'+start.v);
   // A: v do Kosza (później niż gwiazdka B; wiersz Kosza z kolejki — wysłany), potem koperta B w dzienniku atrapy.
   const pusta = await page.evaluate(async ([P, v]) => {
     await window.VildaVault.moveSnapshotToTrash(P, v);
@@ -313,7 +325,7 @@ async function przygotujOdsylanieKosza(page, context, browser, klucz) {
     return (await L.outboxCount()).total;
   }, [start.P, start.v]);
   expect(pusta, 'A: kolejka pusta przed drenażem').toBe(0);
-  atrapa.dopisz({ src: 'ev', payload: { iv: envB.iv, data: envB.data } });
+  atrapa.dopisz({ src: 'ev', eid:envB.eid, payload: { iv: envB.iv, data: envB.data } });
   return { atrapa, ctxB, pageB, ...start };
 }
 // Wiersze stomb kolejki strony (wpisy koperty: masa, gwiazdka rejestru, z treścią) i wiersz okna Kosza wersji v.
@@ -415,21 +427,20 @@ async function przygotujUkrytyWpis(page, context, browser) {
   const pageB = await ctxB.newPage();
   await pageB.goto('/index.html', { waitUntil: 'load' });
   await pageB.waitForFunction(() => Boolean(window.VildaVault));
-  const envKosz = await pageB.evaluate(async ([u, pw, P, v]) => {
+  await pageB.evaluate(async ([u, pw, P, v]) => {
+    window.VILDA_EVENT_LOG = true;
     if (!window.VildaVault.isUnlocked()) await window.VildaVault.unlockUser(u, pw);
     await window.VildaVault.moveSnapshotToTrash(P, v, { odepnij: true });
-    const L = window.VildaVault._eventLog;
-    return (await L.encryptEvent(await L.buildSnapshotTombstoneEvent(v, null))).env;
   }, [userId, HASLO, start.P, start.v]);
-  atrapa.dopisz({ src: 'ev', payload: { iv: envKosz.iv, data: envKosz.data } });
+  const envKosz=await takeMutation(pageB,'stomb',start.v);
+  atrapa.dopisz({ src: 'ev', eid:envKosz.eid, payload: { iv: envKosz.iv, data: envKosz.data } });
   const d1 = await page.evaluate(async () => (await window.VildaSync.syncPull({ czekajNaDrenaz: true })).drain);
   expect(d1, 'A: drenaż koperty Kosza B').toMatchObject({ tryb: 'strony', dziennik: true, zastosowane: 1 });
   // B „Przywróć” v (później niż Kosz) — koperta snap B; A potem „Usuń pacjenta”.
-  const envSnap = await pageB.evaluate(async ([P, v]) => {
+  await pageB.evaluate(async ([P, v]) => {
     await window.VildaVault.restoreTrashedSnapshot(P, v);
-    const L = window.VildaVault._eventLog;
-    return (await L.encryptEvent(await L.buildSnapshotEvent(P, v, null))).env;
   }, [start.P, start.v]);
+  const envSnap=await takeMutation(pageB,'snap',start.P+'/'+start.v);
   const usun = await page.evaluate(async ([P, v]) => {
     const kosz = (await window.VildaVault.listTrashedSnapshots()).filter((e) => e.snapshotId === v).map((e) => e.payload.user.weight);
     await window.VildaVault.removePatient(P);
@@ -448,7 +459,8 @@ test("E3-PR0d2: vilda-event-echo-v1 = '1' — koperta „Przywróć” drugiego 
   try {
     const a = await page.evaluate(async ([P, v, env]) => {
       const L = window.VildaVault._eventLog;
-      const status = (await L.applyEncryptedEvent(env)).status;
+      const {slotId}=await window.VildaVault.getSyncMaterial();
+      const status = (await L.applyEncryptedEvent({iv:env.iv,data:env.data},{slotId,epoch:0,eid:env.eid})).status;
       await L.emissionsSettled();
       const lista = await L.outboxList();
       const wiersze = [];

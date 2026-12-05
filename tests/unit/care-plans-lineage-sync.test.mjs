@@ -1,3 +1,4 @@
+import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
@@ -62,9 +63,12 @@ async function fixture(failure) {
   await adapter.putPatientNoteForUser(userId, { ...baseline,
     bodyCipher: await vault.encryptPayloadForCurrentUser(localPlain) });
   const rejectedParent = await adapter.getPatientNoteForUser(userId, planId);
-  const payload = notes => ({ ...exported, patients: [], snapshots: [], patientNotes: notes, credential: undefined, passkeys: undefined });
-  const deltas = [{ seq: 1, eid:'fictional-first', payload: await vault.encryptPayloadForCurrentUser(payload([incoming])) },
-    { seq: 2, eid:'fictional-second', payload: await vault.encryptPayloadForCurrentUser(payload([followingNote])) }];
+  // A care-note delta carries only its ordinary note section.
+  const payload = notes => ({ schemaVersion:2, patientNotes:notes });
+  const deltas = await Promise.all([incoming,followingNote].map(async (note,index) => {
+    const { env,expected } = await sealTestDelta(vault,payload([note]));
+    return { seq:index+1,eid:expected.eid,payload:env };
+  }));
   const {slotId,syncEncKey}=await vault.getSyncMaterial();
   const iv=crypto.getRandomValues(new Uint8Array(12)), plain=new TextEncoder().encode(JSON.stringify(exported));
   const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},syncEncKey,plain));
@@ -72,7 +76,7 @@ async function fixture(failure) {
   const head=fictionalSnapshotHead(slotId,bytes);
   await vault.confirmLegacySnapshot(head,true);
   win.localStorage.setItem('vilda-sync-state-v1:'+slotId,JSON.stringify({registered:true,localEtag:head.etag,lastSyncAt:null}));
-  const cursorKey='vilda-sync-cursor-v2:0:'+slotId+':'+encodeURIComponent(userId);
+  const cursorKey='vilda-sync-cursor-v3:0:'+slotId+':'+encodeURIComponent(userId);
   const requests = [], outcomes = [], applyErrors = [];
   let inFlight = 0, beforeReject = null;
   const apply = vault.applyEncryptedDelta;
@@ -92,7 +96,7 @@ async function fixture(failure) {
     if (parsed.pathname.endsWith('/status')) return response(200, { etag: head.etag, size: bytes.length });
     if (parsed.pathname.endsWith('/changes')) {
       const since = Number(parsed.searchParams.get('since')) || 0; requests.push(since);
-      return response(200, { deltas: deltas.filter(delta => delta.seq > since), headSeq: 2 });
+      return response(200, { deltas: deltas.filter(delta => delta.seq > since), headSeq: 2, oldestSeq: 1, format: 'sql' });
     }
     if (parsed.pathname.endsWith('/blob')) return response(304, {});
     throw new Error('Unexpected fictional sync request: ' + parsed.pathname);

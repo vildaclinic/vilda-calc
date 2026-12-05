@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest';
+import { randomUUID } from 'node:crypto';
+import { deliverDirectDelta, expectedTestEvent } from '../support/bound-legacy-event.mjs';
 import { FICTIONAL_DAY, addHistory, clinicalFields, closeDevices, fictionalDevice, fictionalPlan, mutate,
   noteIds, operationId, ordinaryResult, parentNote, rawNote, sharedIdentityDevice } from '../support/care-plans-pr4-legacy-fixture.mjs';
 
@@ -66,14 +68,22 @@ async function assertRetained(device, fixture, expected, { lostLineage = false, 
   }
 }
 
+function acceptHistoricalFile(review) {
+  expect(review).toMatchObject({ integrity: 'legacy', exportedAtISO: null });
+  return true;
+}
+
 describe('PR4 documentation survives actual immutable vault237 without new V1 fields', () => {
   it('keeps omission reason/log/current writer and original result references through prior-client full sync', async () => {
     const devices = [];
     try {
       const source = await fictionalDevice(devices), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
-      const prior = await fictionalDevice(devices, { prior: true }); await prior.vault.mergeSyncPayload(expected.payload);
+      const prior = await sharedIdentityDevice(devices,source,{prior:true,seed:false}); await prior.vault.mergeSyncPayload(expected.payload);
       await assertRetained(prior, fixture, expected, { lostLineage: true });
-      const restored = await fictionalDevice(devices); await restored.vault.mergeSyncPayload(await prior.vault.exportSyncPayload());
+      const restored = await sharedIdentityDevice(devices,source,{seed:false});
+      await expect(restored.vault.mergeSyncPayload(await prior.vault.exportSyncPayload())).rejects.toMatchObject({code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+      await restored.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(),prior.password,{confirmBackupReview:acceptHistoricalFile});
+      restored.uid=restored.vault.getCurrentUser().userId;
       await assertRetained(restored, fixture, expected, { lostLineage: true });
     } finally { closeDevices(devices); }
   });
@@ -81,7 +91,7 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
   it.each(['patient', 'backup'])('keeps the same original documents through actual prior-client %s import and export', async kind => {
     const devices = [];
     try {
-      const source = await fictionalDevice(devices), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
+      const source = await fictionalDevice(devices, { previousBackupWriter: true }), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
       const prior = await fictionalDevice(devices, { prior: true }), restored = await fictionalDevice(devices);
       let priorWindow = null, restoredWindow = null;
       if (kind === 'patient') {
@@ -91,13 +101,13 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
         priorWindow.after = new Date().toISOString();
         const historicalEnvelope = await prior.vault.exportPatientEnvelope(fixture.patientId);
         restoredWindow = { before: new Date().toISOString() };
-        await restored.vault.importPatientFromEnvelope(historicalEnvelope, prior.password);
+        await restored.vault.importPatientFromEnvelope(historicalEnvelope, prior.password, { confirmBackupReview: acceptHistoricalFile });
         restoredWindow.after = new Date().toISOString();
       } else {
         const backup = await source.vault.exportVaultBackup();
         await prior.vault.restoreVaultBackup(backup, source.password, { label: 'Fikcyjna historyczna kopia PR4' });
         prior.uid = prior.vault.getCurrentUser().userId; prior.password = source.password;
-        await restored.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjne odtworzenie PR4' });
+        await restored.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjne odtworzenie PR4', confirmBackupReview: acceptHistoricalFile });
         restored.uid = restored.vault.getCurrentUser().userId;
       }
       await assertRetained(prior, fixture, expected, { lostLineage: true, patientImportWindow: priorWindow });
@@ -105,7 +115,7 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
     } finally { closeDevices(devices); }
   });
 
-  it.each(['parent-first', 'children-first'])('transports actual prior-client encrypted deltas in %s order without duplicating original records', async order => {
+  it.each(['parent-first', 'children-first'])('keeps prior-client records through a verified backup and current device deltas in %s order without duplicates', async order => {
     const devices = [];
     try {
       const source = await fictionalDevice(devices), fixture = await fictionalPlan(source), expected = await pairedActions(source, fixture);
@@ -117,13 +127,24 @@ describe('PR4 documentation survives actual immutable vault237 without new V1 fi
       await assertRetained(prior, fixture, expected, { lostLineage: true });
 
       const restored = await sharedIdentityDevice(devices, source, { seed: false });
-      await restored.vault.applyEncryptedDelta(await prior.vault.buildPatientDelta(fixture.patientId));
-      const priorDeltas = [];
-      for (const note of ordered.slice().reverse()) priorDeltas.push(await prior.vault.buildNoteDelta(note.id));
-      for (const delta of priorDeltas) await restored.vault.applyEncryptedDelta(delta);
+      const legacy = [await prior.vault.buildPatientDelta(fixture.patientId)];
+      for (const note of ordered.slice().reverse()) legacy.push(await prior.vault.buildNoteDelta(note.id));
+      for (const delta of legacy) {
+        const expectedEvent = await expectedTestEvent(restored.vault, randomUUID());
+        expect(await restored.vault.applyEncryptedDelta(delta, expectedEvent)).toBeNull();
+      }
+      expect(await restored.vault.getPatient(fixture.patientId)).toBeNull();
+      expect(noteIds(await restored.vault.exportSyncPayload())).toEqual([]);
+
+      const updated = await fictionalDevice(devices);
+      await updated.vault.restoreVaultBackup(await prior.vault.exportVaultBackup(), prior.password, { label: 'Fikcyjna aktualizacja PR4', confirmBackupReview: acceptHistoricalFile });
+      await assertRetained(updated, fixture, expected, { lostLineage: true });
+      const current = [await updated.vault.buildPatientDelta(fixture.patientId)];
+      for (const note of ordered.slice().reverse()) current.push(await updated.vault.buildNoteDelta(note.id));
+      for (const delta of current) expect(await deliverDirectDelta(restored.vault, delta)).not.toBeNull();
       await assertRetained(restored, fixture, expected, { lostLineage: true });
       const before = await Promise.all(expected.payload.patientNotes.map(note => rawNote(restored, note.id)));
-      for (const delta of priorDeltas) await restored.vault.applyEncryptedDelta(delta);
+      for (const delta of current) expect(await deliverDirectDelta(restored.vault, delta)).not.toBeNull();
       expect(await Promise.all(expected.payload.patientNotes.map(note => rawNote(restored, note.id)))).toEqual(before);
     } finally { closeDevices(devices); }
   });
@@ -187,7 +208,7 @@ describe('PR4 concurrent omission and original references retain all authored al
     const devices = [];
     try {
       const a = await fictionalDevice(devices), fixture = await fictionalPlan(a), result = await ordinaryResult(a, fixture.patientId, 'równoległy');
-      const b = await fictionalDevice(devices); await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload());
+      const b = await sharedIdentityDevice(devices,a);
       const resultRawA = await rawNote(a, result.id), sourceFields = clinicalFields(result);
       const omitted = await mutate(a, fixture.planId, fixture.patientId, 'omitStep', { stepId: fixture.stepId, text: REASON, dateISO: FICTIONAL_DAY });
       expect(omitted.saved).toBe(true); const evidence = (await omissions(a, fixture))[fixture.stepId];
@@ -226,7 +247,7 @@ describe('PR4 concurrent omission and original references retain all authored al
       const performed = await mutate(a, creator.planId, fixture.patientId, 'result', { stepId: sourceStep.stepId, text: 'Fikcyjny oryginalny wynik B.', dateISO: FICTIONAL_DAY });
       expect(performed.saved).toBe(true);
       const second = await a.vault.getPatientNote(performed.resultNoteId), originals = [first, second], fields = originals.map(clinicalFields);
-      const before = await a.vault.exportSyncPayload(), ids = noteIds(before), b = await fictionalDevice(devices); await b.vault.mergeSyncPayload(before);
+      const before = await a.vault.exportSyncPayload(), ids = noteIds(before), b = await sharedIdentityDevice(devices,a,{seed:false}); await b.vault.mergeSyncPayload(before);
       for (const [device, original] of [[a, first], [b, second]]) {
         const linked = await mutate(device, fixture.planId, fixture.patientId, 'linkResult', { stepId: fixture.stepId, noteId: original.id,
           linkedRev: original.rev, linkedUpdatedAtISO: original.updatedAtISO, dateISO: FICTIONAL_DAY, confirmReceived: true });

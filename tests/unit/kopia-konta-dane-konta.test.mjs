@@ -1,3 +1,5 @@
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -33,9 +35,10 @@ function magazyn() {
   };
 }
 
-let licznik = 0;
-async function sejf() {
-  licznik += 1;
+// Oba fikcyjne urządzenia są parowane normalnym kodem synchronizacji. Każdy przypadek
+// wczytuje własny egzemplarz ich pustych, zaszyfrowanych magazynów sprzed danych klinicznych.
+const pusteProfile = new Map();
+async function sejf(zrodlo) {
   const pref = { zapisz: null };
   const win = {
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
@@ -50,13 +53,27 @@ async function sejf() {
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
   loadBrowserScript('vilda_crypto.js', win);
+  win.VildaCrypto.KDF_ITERATIONS = 10000; // Ten sam koszt testowego hasła na nowym i sparowanym urządzeniu.
   loadBrowserScript('vilda_vault.js', win);
   const v = win.VildaVault;
-  const baza = v.createInMemoryAdapter();
+  const rola = zrodlo ? 'odbiorca' : 'autor';
+  const persistKey = 'test-kopii-konta';
+  const haslo = 'Kopia#DaneKonta!2026Fikcyjne';
+  const profil = pusteProfile.get(rola);
+  if (profil) win.sessionStorage.setItem(persistKey, profil.magazyn);
+  const baza = v.createInMemoryAdapter({persistKey});
   v.setStorageAdapter(baza);
-  const haslo = `Kopia#DaneKonta!2026${licznik}aa`;
-  await v.createUser(haslo, { label: `dane-${licznik}`, iterations: 10000 });
-  const [u] = await v.listUsers();
+  if (profil) await v.unlockUser(profil.uid, haslo);
+  else {
+    const options = {label: `dane-${rola}`, iterations: 10000};
+    if (zrodlo) await v.importSyncCode(await zrodlo.v.exportSyncCode(haslo), haslo, options);
+    else await v.createUser(haslo, options);
+    const uid = v.getCurrentUser().userId;
+    expect(await baza.listPatientsForUser(uid)).toEqual([]);
+    baza.flushPersist();
+    pusteProfile.set(rola,{uid,magazyn:win.sessionStorage.getItem(persistKey)});
+  }
+  const u = v.getCurrentUser();
   return { v, baza, uid: u.userId, haslo, pref, win };
 }
 
@@ -174,7 +191,7 @@ async function przypadek({ przed, po, wC, przerobKopie, przedScaleniem, synchron
   const A = await sejf();
   const ids = { p1: await karta(A.v, 'Testowy', 'Adam'), p2: await karta(A.v, 'Fikcyjna', 'Ewa') };
   if (przed) await przed(A, ids);
-  const C = await sejf();
+  const C = await sejf(A);
   if (synchronizuj) await C.v.mergeSyncPayload({ ...(await A.v.exportSyncPayload()), credential: null });
   await chwila(5);
   if (po) await po(A, ids, C);
@@ -463,7 +480,7 @@ describe('P-KOPIA-DANE-KONTA — przekierowanie, przywrócenie, nazwy, awarie', 
     const A = await sejf();
     const y = await karta(A.v, 'Testowy', 'Jan');
     const x = await karta(A.v, 'Testowy', 'Jan', 'N-X (fikcja)');
-    const C = await sejf();
+    const C = await sejf(A);
     await C.v.mergeSyncPayload({ ...(await A.v.exportSyncPayload()), credential: null });
     await chwila(5);
     await C.v.mergePatients(x, y);
@@ -504,13 +521,9 @@ describe('P-KOPIA-DANE-KONTA — przekierowanie, przywrócenie, nazwy, awarie', 
     const r = await przypadek({
       po: async (A, { p1 }) => { await A.v.savePatientList({ name: 'Do podmiany', memberIds: [p1] }); },
       przerobKopie: async (A, C, kopia) => {
-        const VC = C.win.VildaCrypto;
-        const obj = JSON.parse(typeof kopia === 'string' ? kopia : JSON.stringify(kopia));
-        const master = await VC.unwrapMasterFromEnvelope(VC.parseEnvelope(kopia), A.haslo);
-        const dane = await VC.decryptJson(master, obj.payload.iv, obj.payload.data);
-        dane.patientLists = dane.patientLists.map((l) => ({ ...l, name: '​​' }));
-        obj.payload = await VC.encryptJson(master, dane);
-        return typeof kopia === 'string' ? JSON.stringify(obj) : obj;
+        return przerob(A, C, kopia, dane => {
+          dane.patientLists = dane.patientLists.map((l) => ({ ...l, name: '​​' }));
+        });
       },
     });
     expect(r.podglad.addedPatientListCount).toBe(0);
@@ -688,14 +701,10 @@ describe('P-KOPIA-DANE-KONTA — uwagi recenzji: listy oczekujących z magazynu,
       przerobKopie: async (A, C, kopia) => {
         // Kopia spreparowana: chwila nagrobka = chwila ostatniej zmiany notatki tutaj (remis rozstrzyga reguła „>=” w Le).
         const [tutaj] = await C.v.listAllPatientNotes();
-        const VC = C.win.VildaCrypto;
-        const obj = JSON.parse(typeof kopia === 'string' ? kopia : JSON.stringify(kopia));
-        const master = await VC.unwrapMasterFromEnvelope(VC.parseEnvelope(kopia), A.haslo);
-        const dane = await VC.decryptJson(master, obj.payload.iv, obj.payload.data);
-        expect(dane.patientNoteTombstones.map((t) => t.id)).toEqual([tutaj.id]);
-        dane.patientNoteTombstones = dane.patientNoteTombstones.map((t) => ({ ...t, deletedAtISO: tutaj.updatedAtISO }));
-        obj.payload = await VC.encryptJson(master, dane);
-        return typeof kopia === 'string' ? JSON.stringify(obj) : obj;
+        return przerob(A, C, kopia, dane => {
+          expect(dane.patientNoteTombstones.map((t) => t.id)).toEqual([tutaj.id]);
+          dane.patientNoteTombstones = dane.patientNoteTombstones.map((t) => ({ ...t, deletedAtISO: tutaj.updatedAtISO }));
+        });
       },
     });
     expect([r.podglad.deletedPatientNoteCount, r.wynik.deletedPatientNoteCount]).toEqual([1, 1]);
@@ -826,14 +835,8 @@ describe('P-KOPIA-DANE-KONTA — uwagi recenzji (runda 2): wyścig list oczekuj�
 /* Uwagi recenzji końcowej (2026-10-14): przynależność do bazy w nagłówku karty; strażniki planu dla starych
    i niepełnych wpisów kopii (bez updatedAtISO, bez patientId) — plan musi je pomijać tak jak Le. */
 // Kopia przerobiona (spreparowana): odszyfrowanie ładunku hasłem A, zmiana, ponowne zaszyfrowanie tym samym kluczem.
-async function przerob(A, C, kopia, zmien) {
-  const VC = C.win.VildaCrypto;
-  const obj = JSON.parse(typeof kopia === 'string' ? kopia : JSON.stringify(kopia));
-  const master = await VC.unwrapMasterFromEnvelope(VC.parseEnvelope(kopia), A.haslo);
-  const dane = await VC.decryptJson(master, obj.payload.iv, obj.payload.data);
-  await zmien(dane);
-  obj.payload = await VC.encryptJson(master, dane);
-  return typeof kopia === 'string' ? JSON.stringify(obj) : obj;
+function przerob(A, C, kopia, zmien) {
+  return rebuildTestBackup(C.win.VildaCrypto, kopia, A.haslo, zmien);
 }
 const BRAK_NOWYCH = 'Brak nowych danych — wszystko już masz';
 
@@ -1066,8 +1069,8 @@ async function poprawkaPodUsunieta({ nagrobek }) {
       if (!nagrobek) return;
       const t = (await A.v.exportSyncPayload()).tombstones.filter((x) => x.patientId === ids.p1);
       expect(t.length, 'nagrobek p1 po „Scal pacjentów” na A').toBe(1);
-      await C.v.mergeSyncPayload({ schemaVersion: 2, patients: [], tombstones: t, passkeys: [], passkeyTombstones: [], userPreferences: {},
-        notes: [], noteTombstones: [], patientNotes: [], patientNoteTombstones: [] });
+      const delta = await A.v.buildTombstoneDelta(ids.p1, t[0].deletedAtISO);
+      await deliverDirectDelta(C.v, delta);
     },
   });
   const n = (await r.C.v.listAllPatientNotes()).find((x) => x.id === nId);

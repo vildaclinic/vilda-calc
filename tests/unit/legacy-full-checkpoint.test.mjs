@@ -1,19 +1,23 @@
 import { afterEach, expect, it, vi } from 'vitest';
-import { okno, HASLO_A, SKRYPTY_SEJFU } from './sesja-zapisu-uprzaz.mjs';
+import { atrapaChmury, okno, HASLO_A, SKRYPTY_SEJFU } from './sesja-zapisu-uprzaz.mjs';
 import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 
 afterEach(() => vi.unstubAllGlobals());
 
+function machine(indexedDB=utworzIndexedDB()) {
+  return okno({krypto:false,skrypty:[...SKRYPTY_SEJFU,'vilda_sync.js'],dodatki:{
+    indexedDB,VILDA_SYNC_WORKER_URL:'https://fictional.example.invalid',VILDA_INCR_SYNC:false}}).win;
+}
+
 it('binds a full snapshot to the account, persists its checkpoint and verifies a first read on another device', async () => {
-  const make = () => okno({krypto:false,skrypty:[...SKRYPTY_SEJFU,'vilda_sync.js'],dodatki:{
-    indexedDB:utworzIndexedDB(),VILDA_SYNC_WORKER_URL:'https://fictional.example.invalid',VILDA_INCR_SYNC:false}}).win;
-  const primary=make(), vault=primary.VildaVault, adapter=vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
+  const primary=machine(), vault=primary.VildaVault, adapter=vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   const {userId}=await vault.createUser(HASLO_A,{label:'Konto fikcyjne',iterations:1000});
   const material=await vault.getSyncMaterial();
   const {patientId}=await vault.savePatient({name:'Pacjent fikcyjny',user:{age:8,sex:'M',weight:28,height:128}});
   const sha=async data=>Buffer.from(await crypto.subtle.digest('SHA-256',data)).toString('hex');
   let blob=null, stored={revision:0,etag:'none',digest:null,bound:false,coveredThrough:0,registered:false}, previous;
   let commits=0, reads=0, invalidReceipt=false, archivedBytes;
+  let importPending=false, firstChallenge, retriedChallenge;
   vi.stubGlobal('fetch',async(url,options)=>{
     const {hostname,pathname,searchParams:params}=new URL(url);
     expect(hostname).toBe('fictional.example.invalid');
@@ -21,6 +25,11 @@ it('binds a full snapshot to the account, persists its checkpoint and verifies a
     if(action==='snapshot'){
       expect(options.headers.Authorization).toBe('Bearer '+material.authToken);
       const challenge=params.get('challenge'); expect(challenge).toMatch(/^[a-f0-9]{64}$/);
+      if(importPending) {
+        firstChallenge=challenge;
+        return Response.json({error:{code:'sync_epoch_unavailable'}},{status:503});
+      }
+      if(firstChallenge && !retriedChallenge) retriedChallenge=challenge;
       return Response.json({protocol:1,purpose:'vilda-full-state',slotId:material.slotId,epoch:0,archive:previous?.digest ? previous : null,
         ...stored,challenge:invalidReceipt ? null : challenge});
     }
@@ -37,13 +46,26 @@ it('binds a full snapshot to the account, persists its checkpoint and verifies a
     }
     if(action==='status') return Response.json({etag:stored.etag,size:blob?.length},{status:stored.registered?200:404});
     if(action==='blob'){ reads++; return new Response(blob,{headers:{ETag:'"'+stored.etag+'"'}}); }
+    if(action==='changes' && importPending){
+      expect(pathname).toBe('/v1/slots/'+material.slotId+'/changes');
+      expect(params.toString()).toBe('since=0&limit=1');
+      expect(options.headers.Authorization).toBe('Bearer '+material.authToken);
+      importPending=false;
+      return Response.json({headSeq:9,deltas:[{seq:9}]});
+    }
     return Response.json({deltas:[],count:0,headSeq:0});
   });
   expect((await primary.VildaSync.syncPush()).action).toBe('registered');
   expect((await primary.VildaSync.syncPull()).action).toMatch(/up-to-date|merged/);
-  const secondary=make(), second=secondary.VildaVault; second.setStorageAdapter(adapter); await second.unlockUser(userId,HASLO_A);
+  const secondary=machine(), second=secondary.VildaVault; second.setStorageAdapter(adapter); await second.unlockUser(userId,HASLO_A);
   const merge=vi.spyOn(second,'mergeSyncPayload');
+  const applyDelta=vi.spyOn(second,'applyEncryptedDelta');
+  importPending=true;
   expect((await secondary.VildaSync.syncPull()).action).toBe('merged');
+  expect(retriedChallenge).toMatch(/^[a-f0-9]{64}$/);
+  expect(retriedChallenge).not.toBe(firstChallenge);
+  expect(applyDelta).not.toHaveBeenCalled();
+  expect(secondary.VildaSync.getChangesCursor(material.slotId)).toBe(0);
   expect(merge.mock.calls[0][0].fullStateCheckpoint).toEqual({purpose:'vilda-full-state',slotId:material.slotId,epoch:0,revision:1,coveredThrough:0});
   await vault.removePatient(patientId);
   expect((await primary.VildaSync.syncPush()).action).toBe('uploaded');
@@ -67,6 +89,121 @@ it('binds a full snapshot to the account, persists its checkpoint and verifies a
   expect(commits).toBe(3); expect(await vault.listPatients()).toEqual([]);
 });
 
+it.each([
+  ['different error',503,'billing_unavailable',['snapshot']],
+  ['unauthorized journal',401,'sync_epoch_unavailable',['snapshot','changes']],
+  ['still unavailable',200,'sync_epoch_unavailable',['snapshot','changes','snapshot']],
+  ['stale challenge',200,'sync_epoch_unavailable',['snapshot','changes','snapshot']],
+  ['locked during journal read',200,'sync_epoch_unavailable',['snapshot','changes']],
+])('keeps the existing vault isolated when the V36 import cannot confirm a snapshot (%s)', async (mode,rangeStatus,code,expected) => {
+  const win=machine(), vault=win.VildaVault, adapter=vault.createInMemoryAdapter();
+  vault.setStorageAdapter(adapter);
+  await vault.createUser(HASLO_A,{label:'Konto fikcyjne',iterations:1000});
+  const material=await vault.getSyncMaterial(), calls=[], challenges=[];
+  const confirm=vi.spyOn(vault,'confirmLegacySnapshot');
+  vi.stubGlobal('fetch',async(url,options)=>{
+    const {pathname,searchParams}=new URL(url);
+    const action=pathname.split('/').pop(); calls.push(action);
+    expect(pathname).toContain('/slots/'+material.slotId+'/');
+    expect(options.headers.Authorization).toBe('Bearer '+material.authToken);
+    if(action==='changes') {
+      if(mode==='locked during journal read') vault.lock();
+      return Response.json({headSeq:9,deltas:[{seq:9}]},{status:rangeStatus});
+    }
+    expect(action).toBe('snapshot'); challenges.push(searchParams.get('challenge'));
+    if(mode==='stale challenge' && challenges.length===2) {
+      return Response.json({protocol:1,purpose:'vilda-full-state',slotId:material.slotId,epoch:0,archive:null,
+        registered:false,bound:false,revision:0,etag:'none',digest:null,coveredThrough:0,challenge:challenges[0]});
+    }
+    return Response.json({error:{code}},{status:503});
+  });
+  const attempt=win.VildaSync.syncPull();
+  if(mode==='locked during journal read') await expect(attempt).rejects.toThrow();
+  else await expect(attempt).rejects.toMatchObject({code:'SYNC_SNAPSHOT_UNVERIFIED'});
+  expect(calls).toEqual(expected);
+  expect(new Set(challenges).size).toBe(challenges.length);
+  expect(confirm).not.toHaveBeenCalled();
+});
+
+// A publisher has its own checkpoint database. Two receiving tabs share a
+// profile and a checkpoint database, just as on one browser installation.
+async function synchronizedTabs() {
+  const cloud=atrapaChmury(), publisher=machine(), vault=publisher.VildaVault;
+  const adapter=vault.createInMemoryAdapter(), receiverDb=utworzIndexedDB();
+  vault.setStorageAdapter(adapter);
+  const {userId}=await vault.createUser(HASLO_A,{label:'Konto fikcyjne',iterations:1000});
+  vi.stubGlobal('fetch',cloud.fetch);
+  await vault.savePatient({name:'Pacjent fikcyjny I',user:{age:8,sex:'M',weight:28,height:128}});
+  expect(await publisher.VildaSync.syncPush()).toMatchObject({action:'registered'});
+  await publisher.VildaSync.syncPull();
+  async function tab() {
+    const win=machine(receiverDb);
+    win.VildaVault.setStorageAdapter(adapter);
+    await win.VildaVault.unlockUser(userId,HASLO_A);
+    return win;
+  }
+  async function publishNext() {
+    await vault.savePatient({name:'Pacjent fikcyjny II',user:{age:10,sex:'M',weight:32,height:138}},{dedup:false});
+    expect(await publisher.VildaSync.syncPush()).toMatchObject({action:'uploaded'});
+  }
+  return {cloud,first:await tab(),second:await tab(),publishNext};
+}
+
+it('reads a fresh witness when an honest response arrives after another tab has already applied the next revision', async () => {
+  const {cloud,first,second,publishNext}=await synchronizedTabs();
+  const waiting=Promise.withResolvers(), release=Promise.withResolvers(), challenges=[];
+  vi.stubGlobal('fetch',async(url,options)=>{
+    const response=await cloud.fetch(url,options), request=new URL(url);
+    if(request.pathname.endsWith('/snapshot')) {
+      challenges.push(request.searchParams.get('challenge'));
+      if(challenges.length===1){ waiting.resolve(); await release.promise; }
+    }
+    return response;
+  });
+  const merge=vi.spyOn(first.VildaVault,'mergeSyncPayload');
+  const delayed=first.VildaSync.syncPull();
+  await waiting.promise;
+  try {
+    await publishNext();
+    expect(await second.VildaSync.syncPull()).toMatchObject({action:'merged'});
+  } finally { release.resolve(); }
+  expect(await delayed).toMatchObject({action:'merged'});
+  expect(merge.mock.calls.map(([payload])=>payload.fullStateCheckpoint.revision)).toEqual([2]);
+  expect(new Set(challenges).size).toBe(challenges.length);
+  expect(cloud.log.filter(row=>row.metoda==='POST')).toHaveLength(2);
+});
+
+it('holds the observation of a newer head until the preceding local merge and its applied checkpoint have finished', async () => {
+  const {first,second,publishNext}=await synchronizedTabs();
+  const entered=Promise.withResolvers(), release=Promise.withResolvers(), competingGate=Promise.withResolvers(), timeline=[];
+  for(const [name,win] of [['first',first],['second',second]]) {
+    const vault=win.VildaVault, confirm=vault.confirmLegacySnapshot;
+    vi.spyOn(vault,'confirmLegacySnapshot').mockImplementation(async(head,applied)=>{
+      const result=await confirm(head,applied);
+      timeline.push([name,head.revision,applied]);
+      return result;
+    });
+  }
+  const merge=first.VildaVault.mergeSyncPayload;
+  vi.spyOn(first.VildaVault,'mergeSyncPayload').mockImplementationOnce(async(...args)=>{
+    entered.resolve(); await release.promise; return merge(...args);
+  });
+  const real=second.VildaSyncEpoch;
+  second.VildaSyncEpoch={...real,withLegacyFullLock:job=>{
+    competingGate.resolve(); return real.withLegacyFullLock(job);
+  }};
+  const one=first.VildaSync.syncPull();
+  await entered.promise;
+  let two;
+  try { await publishNext(); two=second.VildaSync.syncPull(); await competingGate.promise; }
+  finally { release.resolve(); }
+  expect(await one).toMatchObject({action:'merged'});
+  expect(await two).toMatchObject({action:'merged'});
+  const applied=timeline.findIndex(([name,revision,done])=>name==='first' && revision===1 && done);
+  const newer=timeline.findIndex(([name,revision])=>name==='second' && revision===2);
+  expect(applied).toBeGreaterThan(-1); expect(newer).toBeGreaterThan(applied);
+});
+
 it('retains the highest observed revision across concurrent tabs and reopens the vault without changing its authorization', async () => {
   const db=utworzIndexedDB(), machine=()=>okno({krypto:false,dodatki:{indexedDB:db}}).win;
   const first=machine(), second=machine(), codec=first.VildaCrypto, key=codec.generateMasterKeyBytes();
@@ -77,8 +214,8 @@ it('retains the highest observed revision across concurrent tabs and reopens the
   await Promise.allSettled([recent,second.VildaSyncEpoch.legacyCheckpoint(account,head(2),true)]);
   await expect(recent).resolves.toBe(false);
   const reopened=machine().VildaSyncEpoch;
-  await expect(reopened.legacyCheckpoint(account,head(2),true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
-  await expect(reopened.legacyCheckpoint(account,{...head(3),coveredThrough:1},true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK'});
+  await expect(reopened.legacyCheckpoint(account,head(2),true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK',reason:'older'});
+  await expect(reopened.legacyCheckpoint(account,{...head(3),coveredThrough:1},true)).rejects.toMatchObject({code:'SYNC_EPOCH_ROLLBACK',reason:'mismatch'});
   await expect(reopened.legacyCheckpoint(account,head(3),true)).resolves.toBe(true);
   expect(await reopened.read(account)).toEqual({});
   await reopened.forgetUser(account.userId,true);

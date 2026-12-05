@@ -34,6 +34,13 @@ const POWTORZONE_ID = 'Nie zapisano: dwa punkty na liście punktów leczenia maj
 const BEZ_WLACZENIA = 'Nie zapisano: kurs leczenia zostałby bez „Włączenia leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.';
 const BEZ_WLACZENIA_USUNIECIE = 'Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.';
 const PUNKT_BEZ_WLACZENIA = 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.';
+// P-GH-DO-KARTY etap 4a, rata 3 (decyzje właściciela 2026-12-03, P-7 i P-8): każda odmowa usunięcia zaczyna się od
+// „Nie usunięto:”; odmowa reguły kursów dla punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem DOCPRO.
+const SPRZECZNE_US = 'Nie usunięto: kursy leczenia stałyby się sprzeczne.';
+const BRAK_PUNKTU_US = 'Nie usunięto: tego punktu nie ma już na liście punktów leczenia.';
+const POWTORZONE_ID_US = 'Nie usunięto: dwa punkty na liście punktów leczenia mają ten sam identyfikator, więc nie da się bezpiecznie sprawdzić zmiany.';
+const ODSWIEZ_US = 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.';
+const DOCPRO = 'Taki kurs usuniesz na razie w DocPro.';
 
 const TYP = { W: 'start', K: 'continue', Z: 'end' };
 // Fikcyjny punkt w kształcie zapisu (15 kluczy). Wiek w miesiącach.
@@ -49,9 +56,12 @@ const wiek = (lata, mies = 0) => ({ ageYears: lata, ageMonths: mies });
 // Wynik bez referencji punktu (punkt porównujemy osobno po id).
 const bezPunktu = ({ punkt: p, ...reszta }) => ({ ...reszta, ...(p ? { punktId: p.id } : {}) });
 const sprzeczne = (nazwa, wiekTekst, tekst) => `${SPRZECZNE} Punkt „${nazwa}” (${wiekTekst}): ${tekst}`;
+// Ta sama odmowa przy usunięciu (P-7); docpro — punkt kursu zamkniętego przed późniejszym kursem (P-8).
+const sprzeczneUs = (nazwa, wiekTekst, tekst, docpro = false) => `${SPRZECZNE_US} Punkt „${nazwa}” (${wiekTekst}): ${tekst}`
+  + (docpro ? ` ${DOCPRO}` : '');
 // Odmowa niezmiennika „kurs nie traci Włączenia” (bez referencji punktu): punktId — Włączenie z listy „przed”.
 const bezWl = (punktId, kurs, komunikat = BEZ_WLACZENIA) => ({ ok: false, kod: 'kurs-bez-wlaczenia', komunikat, punktId, kurs });
-const bezWlUs = (punktId, kurs) => bezWl(punktId, kurs, BEZ_WLACZENIA_USUNIECIE);
+const bezWlUs = (punktId, kurs, docpro = false) => bezWl(punktId, kurs, BEZ_WLACZENIA_USUNIECIE + (docpro ? ` ${DOCPRO}` : ''));
 
 describe('API wersji 5: nowe funkcje i teksty', () => {
   it('wersja 5, funkcje sprawdzZmiane, sprawdzUsuniecie, usun, podawanaZPunktu; nowe teksty dosłownie', () => {
@@ -63,6 +73,7 @@ describe('API wersji 5: nowe funkcje i teksty', () => {
     expect(A.KOMUNIKATY.kursBezWlaczenia).toBe(BEZ_WLACZENIA);
     expect(A.KOMUNIKATY.kursBezWlaczeniaUsuniecie).toBe(BEZ_WLACZENIA_USUNIECIE);
     expect(A.KOMUNIKATY.punktBezWlaczenia).toBe(PUNKT_BEZ_WLACZENIA);
+    expect(A.KOMUNIKATY.kursZamknietyUsuniecie).toBe(DOCPRO);
   });
 });
 
@@ -71,10 +82,11 @@ describe('Usuwanie — przypadki z mapy punktów §5.2 (wejście → wynik)', ()
   const PRZYPADKI = [
     // [lista, usuwany, oczekiwany wynik]
     // W7: K8 i Z9 zostałyby w kursie bez Włączenia (dawniej: Z9 „musi być ostatnim punktem kursu”).
-    [WZNOWIENIE, 'W7', bezWlUs('W7', 1)],
+    // Kurs 1 zamknięty Z9, potem kurs 2 (W10) — odmowa kończy się zdaniem o DocPro (P-8).
+    [WZNOWIENIE, 'W7', bezWlUs('W7', 1, true)],
     [WZNOWIENIE, 'K8', null],
     [WZNOWIENIE, 'Z9', { kod: 'kursy-sprzeczne', regula: 'drugie-wlaczenie', punktId: 'W7',
-      komunikat: sprzeczne('Włączenie leczenia', '7 l. 0 mies.', DRUGIE_WLACZENIE) }],
+      komunikat: sprzeczneUs('Włączenie leczenia', '7 l. 0 mies.', DRUGIE_WLACZENIE, true) }],
     // W10: K11 zostałaby w kursie bez Włączenia (dawniej: Z9 „nie ostatnie”, K11 — Kontynuacja po Zakończeniu).
     [WZNOWIENIE, 'W10', bezWlUs('W10', 2)],
     [WZNOWIENIE, 'K11', null],
@@ -83,7 +95,8 @@ describe('Usuwanie — przypadki z mapy punktów §5.2 (wejście → wynik)', ()
     ...['K8', 'Z9'].map((id) => [lista('W7 K8 Z9'), id, null]),
     // Stary zapis W2 (Z9 i K10 z odmową surową przed): usunięcie W7 zostawia Z9 w kursie bez Włączenia (K10 była już
     // w kursie bez Włączenia — jej reguła nie dotyczy). Usunięcie K10 zdejmuje odmowę Z9 — zgoda.
-    [lista('W7 Z9 K10'), 'W7', bezWlUs('W7', 1)],
+    // K10 po Z9 otwiera kurs 2 (bez Włączenia), więc kurs 1 jest zamknięty przed późniejszym kursem (P-8).
+    [lista('W7 Z9 K10'), 'W7', bezWlUs('W7', 1, true)],
     [lista('W7 Z9 K10'), 'K10', null],
     // Wizyta przed leczeniem K7: usunięcie W8 zostawia K7 i K9 w kursie bez Włączenia (dawniej zgoda).
     [lista('K7 W8 K9'), 'W8', bezWlUs('W8', 1)],
@@ -204,7 +217,7 @@ describe('Niezmiennik „kurs nie traci Włączenia” (decyzja właściciela 20
   it('W 84, K 90, Z 96, W 102, K 108 − W 84 → odmowa z tekstem usunięcia przed oceną surową (recenzja raty 1, W1)', () => {
     const L = [punkt('w1', 'W', 84), punkt('k1', 'K', 90), punkt('z1', 'Z', 96), punkt('w2', 'W', 102), punkt('k2', 'K', 108)];
     const r = A.sprawdzUsuniecie(L, 'w1');
-    expect(bezPunktu(r)).toEqual(bezWlUs('w1', 1));
+    expect(bezPunktu(r)).toEqual(bezWlUs('w1', 1, true));
     expect(r.punkt).toBe(L[0]);
     // W 84 → K 84 (przechodzi sprawdzRodzaj(pomin)) — ten sam niezmiennik, tekst edycji.
     expect(A.sprawdzRodzaj(L, 'continue', { pomin: 'w1', wiekM: 84 })).toEqual({ ok: true });
@@ -317,8 +330,11 @@ describe('Recenzja raty 1, B1 — para id + kod; znane ograniczenia', () => {
     const z = L[1];
     expect(A.sprawdzRodzaj(L.filter((p) => p !== z), 'end', { wiekM: 84 }).kod).toBe('zakonczenie-nie-ostatnie');
     const r = A.sprawdzUsuniecie(L, 'k');
+    // K 84 i Z 84 to kurs 1 (zamknięty), W 84 — kurs 2: odmowa usunięcia z przedrostkiem i zdaniem o DocPro (P-7, P-8).
     expect(bezPunktu(r)).toEqual({ ok: false, kod: 'kursy-sprzeczne', regula: 'zakonczenie-ten-sam-miesiac', punktId: 'z',
-      komunikat: sprzeczne('Zakończenie leczenia', '7 l. 0 mies.', ZAKONCZENIE_TEN_SAM_MIESIAC) });
+      komunikat: sprzeczneUs('Zakończenie leczenia', '7 l. 0 mies.', ZAKONCZENIE_TEN_SAM_MIESIAC, true) });
+    // sprawdzZmiane na tej samej zmianie — tekst zapisu bez zdania o DocPro.
+    expect(A.sprawdzZmiane(L, A.usun(L, 'k')).komunikat).toBe(sprzeczne('Zakończenie leczenia', '7 l. 0 mies.', ZAKONCZENIE_TEN_SAM_MIESIAC));
   });
   it('W 84, Z 90, W 96, K 96: W 84 → K 96 (przechodzi sprawdzRodzaj(pomin)) i usunięcie W 84 — Z 90 traci Włączenie', () => {
     let L = [];
@@ -328,18 +344,23 @@ describe('Recenzja raty 1, B1 — para id + kod; znane ograniczenia', () => {
     }
     expect(A.sprawdzRodzaj(L, 'continue', { pomin: 'w1', wiekM: 96 })).toEqual({ ok: true });
     expect(bezPunktu(A.sprawdzZmiane(L, zmien(L, 'w1', { type: 'continue', ...wiek(8, 0) })))).toEqual(bezWl('w1', 1));
-    expect(bezPunktu(A.sprawdzUsuniecie(L, 'w1'))).toEqual(bezWlUs('w1', 1));
+    expect(bezPunktu(A.sprawdzUsuniecie(L, 'w1'))).toEqual(bezWlUs('w1', 1, true));
     // Wynik nie zależy od przypadkowej K w miesiącu W 96.
-    expect(bezPunktu(A.sprawdzUsuniecie(L.filter((p) => p.id !== 'k2'), 'w1'))).toEqual(bezWlUs('w1', 1));
+    expect(bezPunktu(A.sprawdzUsuniecie(L.filter((p) => p.id !== 'k2'), 'w1'))).toEqual(bezWlUs('w1', 1, true));
   });
   it('znane ograniczenie: kurs zamknięty Zakończeniem, po którym jest dalszy kurs (np. błędnie wpisany W 84, Z 90 przed W 96), da się usunąć punkt po punkcie tylko po usunięciu późniejszych kursów', () => {
     const L = [punkt('w1', 'W', 84), punkt('z1', 'Z', 90), punkt('w2', 'W', 96)];
     expect(A.sprawdzUsuniecie(L, 'w1').kod).toBe('kurs-bez-wlaczenia');
     expect(A.sprawdzUsuniecie(L, 'z1').regula).toBe('drugie-wlaczenie');
+    // Rata 3 (P-8): obie odmowy kończą się zdaniem, że taki kurs usuniesz na razie w DocPro; przedrostek „Nie usunięto:” (P-7).
+    expect(A.sprawdzUsuniecie(L, 'w1').komunikat).toBe(`${BEZ_WLACZENIA_USUNIECIE} ${DOCPRO}`);
+    expect(A.sprawdzUsuniecie(L, 'z1').komunikat).toBe(sprzeczneUs('Włączenie leczenia', '7 l. 0 mies.', DRUGIE_WLACZENIE, true));
+    // Późniejszy kurs (W 96) — ostatni: jego usunięcie przechodzi, więc bez zdania o DocPro.
+    expect(A.sprawdzUsuniecie(L, 'w2')).toEqual({ ok: true });
     // Rada z tekstu usunięcia („najpierw usuń pozostałe punkty kursu”) jest tu nieosiągalna: Kontynuację da się usunąć,
     // ale usunięcie Zakończenia scala kursy (drugie Włączenie).
     const L2 = [punkt('w1', 'W', 84), punkt('k1', 'K', 90), punkt('z1', 'Z', 96), punkt('w2', 'W', 102), punkt('k2', 'K', 108)];
-    expect(A.sprawdzUsuniecie(L2, 'w1').komunikat).toBe(BEZ_WLACZENIA_USUNIECIE);
+    expect(A.sprawdzUsuniecie(L2, 'w1').komunikat).toBe(`${BEZ_WLACZENIA_USUNIECIE} ${DOCPRO}`);
     expect(A.sprawdzUsuniecie(L2, 'k1')).toEqual({ ok: true });
     expect(A.sprawdzUsuniecie(A.usun(L2, 'k1'), 'z1').regula).toBe('drugie-wlaczenie');
     // Jedyna droga punkt po punkcie: najpierw późniejszy kurs (od końca), potem ten kurs.
@@ -360,8 +381,9 @@ describe('Recenzja raty 1, B1 — para id + kod; znane ograniczenia', () => {
     // W 84, Z 90, W 96, K 102, W 108, K 114 − W 96: kurs 2 zaczynałby się od Kontynuacji K 102 (Włączeniem zostaje W 108).
     const L = [punkt('w1', 'W', 84), punkt('z1', 'Z', 90), punkt('w2', 'W', 96), punkt('k2', 'K', 102), punkt('w3', 'W', 108), punkt('k3', 'K', 114)];
     const r = A.sprawdzUsuniecie(L, 'w2');
+    // W 96 należy do ostatniego kursu — tylko przedrostek usunięcia, bez zdania o DocPro.
     expect(bezPunktu(r)).toEqual({ ok: false, kod: 'kursy-sprzeczne', regula: 'zakonczenie-nie-ostatnie', punktId: 'z1',
-      komunikat: sprzeczne('Zakończenie leczenia', '7 l. 6 mies.', ZAKONCZENIE_NIE_OSTATNIE) });
+      komunikat: sprzeczneUs('Zakończenie leczenia', '7 l. 6 mies.', ZAKONCZENIE_NIE_OSTATNIE) });
   });
   it('Włączenie, które traci wiek: nowy rodzaj W/K/Z → „wartosci” (ocena surowa); inny rodzaj → kurs-bez-wlaczenia', () => {
     const L = [punkt('w1', 'W', 84), punkt('k1', 'K', 90)];
@@ -409,13 +431,13 @@ describe('Powtórzone id, brak punktu, brak modułu kursów', () => {
     const liczbowe = [punkt(5, 'W', 84), punkt('5', 'K', 96)];
     expect(A.sprawdzZmiane([], liczbowe)).toEqual({ ok: false, kod: 'powtorzone-id', komunikat: POWTORZONE_ID, id: '5' });
     // Usuwany punkt powtórzony (monitor zdjąłby oba) i powtórzone inne id.
-    expect(A.sprawdzUsuniecie(dup, 'K8')).toEqual({ ok: false, kod: 'powtorzone-id', komunikat: POWTORZONE_ID, id: 'K8' });
-    expect(A.sprawdzUsuniecie(dup, 'W7')).toEqual({ ok: false, kod: 'powtorzone-id', komunikat: POWTORZONE_ID, id: 'K8' });
+    expect(A.sprawdzUsuniecie(dup, 'K8')).toEqual({ ok: false, kod: 'powtorzone-id', komunikat: POWTORZONE_ID_US, id: 'K8' });
+    expect(A.sprawdzUsuniecie(dup, 'W7')).toEqual({ ok: false, kod: 'powtorzone-id', komunikat: POWTORZONE_ID_US, id: 'K8' });
     expect(A.usun(dup, 'K8')).toBeNull();
   });
   it('brak punktu (także nie-tablica) → „brak-punktu”; id liczbowe dopasowane po String', () => {
-    expect(A.sprawdzUsuniecie(L, 'X')).toEqual({ ok: false, kod: 'brak-punktu', komunikat: BRAK_PUNKTU });
-    expect(A.sprawdzUsuniecie(null, 'W7')).toEqual({ ok: false, kod: 'brak-punktu', komunikat: BRAK_PUNKTU });
+    expect(A.sprawdzUsuniecie(L, 'X')).toEqual({ ok: false, kod: 'brak-punktu', komunikat: BRAK_PUNKTU_US });
+    expect(A.sprawdzUsuniecie(null, 'W7')).toEqual({ ok: false, kod: 'brak-punktu', komunikat: BRAK_PUNKTU_US });
     expect(A.usun(L, 'X')).toBeNull();
     expect(A.usun('W7', 'W7')).toBeNull();
     const liczbowe = [punkt(5, 'W', 84), punkt(6, 'K', 96)];
@@ -427,8 +449,8 @@ describe('Powtórzone id, brak punktu, brak modułu kursów', () => {
     new Function('window', 'globalThis', fs.readFileSync(path.join(korzen, 'vilda_gh_punkty.js'), 'utf8'))(o, o);
     const B = o.VildaGhPunkty;
     expect(B.sprawdzZmiane(L, L)).toEqual({ ok: false, kod: 'brak-modulu', komunikat: ODSWIEZ });
-    expect(B.sprawdzUsuniecie(L, 'K8')).toEqual({ ok: false, kod: 'brak-modulu', komunikat: ODSWIEZ });
-    expect(B.sprawdzUsuniecie(L, 'X')).toEqual({ ok: false, kod: 'brak-punktu', komunikat: BRAK_PUNKTU });
+    expect(B.sprawdzUsuniecie(L, 'K8')).toEqual({ ok: false, kod: 'brak-modulu', komunikat: ODSWIEZ_US });
+    expect(B.sprawdzUsuniecie(L, 'X')).toEqual({ ok: false, kod: 'brak-punktu', komunikat: BRAK_PUNKTU_US });
     expect(B.usun(L, 'K8')).toEqual([L[0], L[2]]);
   });
 });
@@ -536,19 +558,30 @@ describe('Siatka list osiągalnych — niezmiennik reguły zmiany', () => {
   it('każde usunięcie i każda edycja jednego punktu: wynik = niezmiennik Włączenia, potem pierwsza nowa odmowa surowa (albo zgoda)', () => {
     let zgody = 0;
     let odmow = 0;
-    const kody = { 'kurs-bez-wlaczenia': 0, 'punkt-bez-wlaczenia': 0, usuniecieBezWlaczenia: 0 };
+    const kody = { 'kurs-bez-wlaczenia': 0, 'punkt-bez-wlaczenia': 0, usuniecieBezWlaczenia: 0, usuniecieDocPro: 0 };
     const bledy = [];
     for (const L of wybrane) {
       for (const p of L) {
         const usuniecie = A.sprawdzUsuniecie(L, p.id);
         const poUsunieciu = A.usun(L, p.id);
         const zmianaUs = A.sprawdzZmiane(L, poUsunieciu);
+        // Rata 3 (P-8): punkt kursu, po którym jest późniejszy kurs (ghKursy liczone tu niezależnie) — zdanie o DocPro.
+        const kursyL = G.ghKursy(L);
+        const przedKolejnym = kursyL.slice(0, -1).some((k) => k.punkty.includes(p));
+        const docpro = przedKolejnym ? ` ${DOCPRO}` : '';
         if (zmianaUs.kod === 'kurs-bez-wlaczenia') {
           kody.usuniecieBezWlaczenia += 1;
-          expect(usuniecie).toEqual({ ...zmianaUs, komunikat: BEZ_WLACZENIA_USUNIECIE });
+          if (przedKolejnym) kody.usuniecieDocPro += 1;
+          expect(usuniecie).toEqual({ ...zmianaUs, komunikat: BEZ_WLACZENIA_USUNIECIE + docpro });
           // Usunięcie zabiera kursowi Włączenie tylko wtedy, gdy usuwany punkt jest tym Włączeniem.
           expect(zmianaUs.punkt).toBe(p);
-        } else expect(usuniecie).toEqual(zmianaUs);
+        } else if (zmianaUs.ok) expect(usuniecie).toEqual(zmianaUs);
+        else {
+          // P-7: przedrostek „Nie usunięto:” zamiast „Nie zapisano:” (kursy-sprzeczne), reszta tekstu, kod i punkt bez zmian.
+          expect(zmianaUs.komunikat.startsWith(SPRZECZNE + ' ')).toBe(true);
+          if (przedKolejnym) kody.usuniecieDocPro += 1;
+          expect(usuniecie).toEqual({ ...zmianaUs, komunikat: SPRZECZNE_US + zmianaUs.komunikat.slice(SPRZECZNE.length) + docpro });
+        }
         const warianty = [poUsunieciu];
         for (const m of WIEKI) for (const t of TYPY) {
           warianty.push(L.map((c) => (c === p ? { ...c, type: t, ageYears: Math.floor(m / 12), ageMonths: m % 12 } : c)));
@@ -575,6 +608,8 @@ describe('Siatka list osiągalnych — niezmiennik reguły zmiany', () => {
     expect(kody['kurs-bez-wlaczenia']).toBeGreaterThan(1000);
     expect(kody['punkt-bez-wlaczenia']).toBeGreaterThan(50);
     expect(kody.usuniecieBezWlaczenia).toBeGreaterThan(1000);
+    // Rata 3 (P-8): odmowy usunięcia ze zdaniem o DocPro występują w siatce (sonda: 391 odmów jedynego Włączenia).
+    expect(kody.usuniecieDocPro).toBeGreaterThan(100);
   }, 120_000);
 
   it('niezmiennik: jeśli sprawdzZmiane.ok, to żaden punkt obecny w obu listach nie przeszedł z kursu z Włączeniem do kursu bez Włączenia (poza samym Włączeniem kursu)', () => {

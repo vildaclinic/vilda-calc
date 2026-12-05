@@ -1,3 +1,4 @@
+import { createFictionalRecordUser, bindFictionalRecordDevice } from './fictional-patient-transfer.mjs';
 // E2-PR0 — uprząż „urządzenia synchronizacji” dla testów jednostkowych: prawdziwy sejf (vilda_crypto.js,
 // vilda_retention.js, vilda_vault.js) i prawdziwy vilda_sync.js w osobnym oknie na urządzenie, połączenie z atrapą
 // workera (tests/support/atrapa-workera-sync.mjs) przez OSOBNY HOST urządzenia, bliźniak tego samego konta (klon stanu
@@ -221,7 +222,9 @@ export function atrapaBlokad({ naZadanie = null, ctx = BEZ_KONTEKSTU } = {}) {
 // sortowane, tablice obiektów po patientId|snapshotId|id|credentialId (bliźniak równy źródłu po klonie i po wymianie — testy U1–U3).
 // Opcje (E2-PR2a, zgodne wstecz — bez opcji wynik bez zmian): pominSeq usuwa snapshotTombstones[].seq,
 // pominSnapshotCount usuwa patients[].snapshotCount.
-const POMIJANE = ['userId', 'label', 'exportedAtISO', 'lastMergeAtISO'];
+// The packet MAC covers the original ordering of its clinical data. Compare
+// those data below after sorting, including every patient and visit.
+const POMIJANE = ['userId', 'label', 'exportedAtISO', 'lastMergeAtISO', 'patientRecordProof'];
 const KLUCZE_ID = ['patientId', 'snapshotId', 'id', 'credentialId'];
 function kanon(x) {
   if (Array.isArray(x)) {
@@ -342,9 +345,9 @@ function dokumentZOsia(zapisz) {
 // still runs the real guard and real status publisher rather than a bypass.
 const WYSLIJ_DELTE = (win) => {
   const source = zrodlo('vilda_sync_integration.js');
-  const functions = ['s', 'v', 'WorkspaceIntegrationProtected', 'PatientClinicalRouteFailure', 'PatientClinicalLegacyAllowed', 'Bsb_wyslij']
+  const functions = ['s', 'v', 'billingWritesPaused', 'writeSessionIsCurrent', 'WorkspaceIntegrationProtected', 'PatientClinicalRouteFailure', 'PatientClinicalLegacyAllowed', 'Bsb_wyslij']
     .map(name => wytnijFunkcje(source, name)).join('\n');
-  return new Function('n', functions + ';return Bsb_wyslij')(win);
+  return new Function('n', 'var refusedWriteSession = null;\n' + functions + ';return Bsb_wyslij')(win);
 };
 
 export async function utworzUrzadzenie(o = {}) {
@@ -416,12 +419,14 @@ export async function utworzUrzadzenie(o = {}) {
   if (!natywny) vault.setStorageAdapter(magazyn ? magazyn.adapter : adapter);
   let konto;
   if (zrodloKlonu) {
-    konto = { userId: zrodloKlonu.konto.userId, haslo: zrodloKlonu.konto.haslo };
+    konto = zrodloKlonu.konto;
+    bindFictionalRecordDevice(win,konto);
     await vault.unlockUser(konto.userId, konto.haslo);
   } else {
     const haslo = o.haslo || HASLO_A;
-    const u = await vault.createUser(haslo, { iterations: 1000, label: `Fikcyjna Lekarka ${nazwa}`, ...(o.konto || {}) });
-    konto = { userId: u.userId, haslo };
+    konto = {userId:null,haslo};
+    const u = await createFictionalRecordUser(win,konto,haslo, { iterations: 1000, label: `Fikcyjna Lekarka ${nazwa}`, ...(o.konto || {}) });
+    konto.userId = u.userId;
   }
   if (zrodloKlonu && o.klon === 'wszystko' && !wspolne) {
     // „Ta sama przeglądarka po skopiowaniu profilu”: klucze źródła poza jego persistKey i vildaRetention.
@@ -449,7 +454,12 @@ export async function utworzUrzadzenie(o = {}) {
   const slotId = (await material()).slotId;
   let sync = null;
   if (o.sync !== false) {
-    loadBrowserScript('vilda_sync.js', win);
+    if (o.zrodla?.['vilda_sync.js']) {
+      loadBrowserScript('vilda_init.js', win);
+      if (o.zrodla['vilda_epoch_sync.js']) o.zrodla['vilda_epoch_sync.js'](win);
+      else loadBrowserScript('vilda_epoch_sync.js', win);
+      o.zrodla['vilda_sync.js'](win);
+    } else loadBrowserScript('vilda_sync.js', win);
     sync = win.VildaSync;
     const operacja = (e, o) => {
       const op = String((e && e.operation) || '?');
@@ -462,6 +472,15 @@ export async function utworzUrzadzenie(o = {}) {
   }
   ow.dziennik.length = 0;
   let wyslijDelte = null;
+  async function sendCard(patientId, historical) {
+    const m = await material(), envelope = await vault.buildPatientDelta(patientId);
+    if (!envelope?.iv || !envelope.data || envelope.data.length > 6e4) return false;
+    const {eid, iv, data} = envelope;
+    const wire = historical ? {token:m.authToken, payload:{iv,data}} : {token:m.authToken, events:[{eid,iv,data}]};
+    const body = new win.Blob([JSON.stringify(wire)], {type:'text/plain'});
+    if (!wyslijDelte) wyslijDelte = WYSLIJ_DELTE(win);
+    return wyslijDelte(polaczenie.adres + '/v1/slots/' + m.slotId + (historical ? '/delta' : '/events'), body);
+  }
   let zamkniete = false;
 
   const d = {
@@ -480,14 +499,8 @@ export async function utworzUrzadzenie(o = {}) {
     odblokuj: () => vault.unlockUser(konto.userId, konto.haslo),
     zablokuj: (powod) => vault.lock(powod || 'manual'),
     zapiszKarte: (i, op = {}) => vault.savePatient(naglowek(i, op), { dedup: false, ...(op.zapis || {}) }),
-    async wyslijDelteKarty(patientId) {
-      const m = await material();
-      const delta = await vault.buildPatientDelta(patientId);
-      if (!delta || !delta.iv || !delta.data || delta.data.length > 6e4) return false; // próg jak gt (integracja 1:22520)
-      const cialo = new win.Blob([JSON.stringify({ token: m.authToken, payload: delta })], { type: 'text/plain' });
-      if (!wyslijDelte) wyslijDelte = WYSLIJ_DELTE(win);
-      return wyslijDelte(polaczenie.adres + '/v1/slots/' + m.slotId + '/delta', cialo);
-    },
+    wyslijDelteKarty: patientId => sendCard(patientId, false),
+    wyslijHistorycznaDelteKarty: patientId => sendCard(patientId, true),
     eksportKanoniczny: async (opcje) => eksportKanoniczny(await vault.exportSyncPayload(), opcje),
     kursor: () => win.VildaSync.getChangesCursor(slotId),
     zadania: () => atrapa.zadania.filter((z) => z.urzadzenie === nazwa),

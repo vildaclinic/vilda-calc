@@ -2,9 +2,9 @@
 //
 // Sejf bez wstawek to kopia tekstu vilda_vault.js, w której każde wywołanie identyfikatora Bem_* albo Bob_* poza blokiem
 // P-DZIENNIK-ZDARZEN (drzewo składni acorn; blok między znacznikiem początku a znacznikiem końca) jest zastąpione `void 0`,
-// a wywołanie Bob_oznacz(…) — `false` (wynik trafia do stałej, którą bierze Bob_odznacz). Dotyczy to także kroków
+// a wywołanie Bob_oznacz(…) daje sam tryb usuwania albo historyczne `false`. Dotyczy to także kroków
 // operacji złożonych (Bem_krokStart(), Bem_krokKoniec()). Blok i `_eventLog:Bev_EKSPORT` zostają bez zmian, więc eksport
-// _eventLog działa, a kod poza blokiem nie woła żadnej funkcji bloku: hooki, zapisy i usuwanie konta jak w sejfie, do
+// _eventLog działa. Poza blokiem pozostają powiązanie tożsamości delty oraz odczyt źródła migracji. Hooki, zapisy i usuwanie konta jak w sejfie, do
 // którego nic z bloku nie wpięto. Kopia z licznikiem emisji ma jako pierwszą instrukcję Bem_zmiana wywołanie funkcji
 // testu (parametr wykonania, nie pole okna), więc liczy emisje bez dotykania okna; w repozytorium kodu licznika nie ma.
 // Kopia z rejestrem łańcucha (E2-PR3a3, test A ≡ B na prawdziwych emiterach) różni się od sejfu dwoma miejscami części
@@ -22,7 +22,7 @@
 //   wywolaniaPozaBlokiem(zrodlo) → [{ nazwa, start, end }] — wywołania (CallExpression z gołym identyfikatorem) nazw
 //       Bem_* i Bob_* poza blokiem, w kolejności w pliku; zagnieżdżone w argumentach innego takiego wywołania pominięte.
 //   bezWstawek(zrodlo = ZRODLO_SEJFU) → tekst sejfu bez wstawek. Samokontrola przy każdym wywołaniu: wynik parsuje się,
-//       poza blokiem nie ma tekstu Bem_ ani Bob_, a jedynym Bev_ poza blokiem jest `_eventLog:Bev_EKSPORT` — inaczej wyjątek.
+//       poza blokiem nie ma tekstu Bem_ ani Bob_, a poza blokiem pozostaje eksport oraz przypięte wywołania bieżącego zapisu delty i odczytu źródła migracji, gdy występują w danej wersji — inaczej wyjątek.
 //   zLicznikiem(zrodlo = ZRODLO_SEJFU, { opakuj } = {}) → { zrodlo, jest }
 //       Kopia z instrukcją `__testEmisji.zmiana(kind, klucze, s);` na początku ciała Bem_zmiana (jest: false — źródło
 //       bez funkcji Bem_zmiana, np. sejf sprzed E2-PR3a2: kopia = źródło). E2-PR3a4: w funkcjach, które czytają pole
@@ -122,15 +122,29 @@ function pozaBlokiem(zrodlo) {
 
 export function bezWstawek(zrodlo = ZRODLO_SEJFU) {
   let wynik = zrodlo;
+  // xa używa trybu uchwyconego przy oznaczeniu także do sprzątania niezwiązanego z kolejką.
+  const trybUsuwania = zrodlo.includes('ephemeral=Bru_z.jednorazowy') ? '({jednorazowy:!!yt})' : 'false';
   for (const w of wywolaniaPozaBlokiem(zrodlo).reverse()) {
-    wynik = wynik.slice(0, w.start) + (w.nazwa === 'Bob_oznacz' ? 'false' : 'void 0') + wynik.slice(w.end);
+    wynik = wynik.slice(0, w.start) + (w.nazwa === 'Bob_oznacz' ? trybUsuwania : 'void 0') + wynik.slice(w.end);
   }
   drzewo(wynik);
   const poza = pozaBlokiem(wynik);
   const zostalo = poza.match(/(?<![A-Za-z0-9_$])B(?:em|ob)_[A-Za-z0-9_$]*/g);
   if (zostalo) throw new Error(`sejf bez wstawek: poza blokiem zostało ${zostalo.join(', ')}`);
   const bev = poza.match(/(?<![A-Za-z0-9_$])Bev_[A-Za-z0-9_$]*/g) || [];
-  if (bev.length !== 1 || ile(poza, EKSPORT) !== 1) throw new Error('sejf bez wstawek: Bev_ poza blokiem inne niż jedno _eventLog:Bev_EKSPORT');
+  const maNowyTransport = poza.includes('async function LegacyEventSlot(');
+  const przypisania = poza.includes('async function PatientTransferMatchesLocal(');
+  const sygnowanie = przypisania ? "const plain=await PatientTransferSign(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}),'delta');"
+    : 'const ciphertext = await V(Object.assign({}, payload, {eventBinding:Bev_transport(slot,eid)}));';
+  const przyjecie = 'return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);';
+  const maPrzejscie = poza.includes('function SyncEpochSourceIntake(');
+  const publiczneProjekcje = ['const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]);',
+    'PatientTransferEqual(Bev_wersja(row,plain),version)'];
+  if (ile(poza, EKSPORT) !== 1 || ile(poza, sygnowanie) !== Number(maNowyTransport) ||
+      ile(poza, przyjecie) !== Number(maPrzejscie) || publiczneProjekcje.some(fragment => ile(poza,fragment) !== Number(przypisania)) ||
+      bev.length !== 1 + Number(maNowyTransport) + Number(maPrzejscie) + Number(przypisania)*publiczneProjekcje.length) {
+    throw new Error('sejf bez wstawek: nieoczekiwane odwołanie Bev_ poza blokiem dziennika');
+  }
   return wynik;
 }
 
@@ -234,6 +248,10 @@ export function bezOdsylania(zrodlo = ZRODLO_SEJFU) {
 export function zaladujZrodlo(win, zrodlo, test = null) {
   // Starszy sejf 276 ma własny, historyczny zestaw zależności.
   if (zrodlo.includes('v.VildaSyncEpoch')) loadBrowserScript('vilda_sync_epoch.js', win);
+  if (zrodlo.includes('v.VildaPatientRecordCrypto')) {
+    loadBrowserScript('vilda_patient_record_crypto.js', win);
+    loadBrowserScript('vilda_patient_record_history.js', win);
+  }
   // Kopia bez licznika nie odwołuje się do __testEmisji; kopia z licznikiem bez obiektu testu — wyjątek przy emisji.
   new Function('window', 'globalThis', '__testEmisji', zrodlo)(win, win, test);
   return win;

@@ -1,3 +1,5 @@
+import { fictionalRecordContext, signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
+import { deliverDirectDelta, expectedTestEvent, sealTestDelta, sealTestEvent } from '../support/bound-legacy-event.mjs';
 // P-DZIENNIK-ZDARZEN (E3-PR0c, P-ZBIEZNOSC-ZDARZEN) — odsyłanie poprawionych wizyt po zastosowaniu pojedynczej zmiany
 // z innego urządzenia (applyEncryptedEvent). USPIONE: przełącznik odsyłania — pole okna VILDA_EVENT_ECHO === true
 // (testy) albo klucz localStorage vilda-event-echo-v1 dokładnie '1'; brak, inna wartość albo wyjątek — zastosowanie
@@ -334,18 +336,27 @@ async function popraw(o, P, sid, masa) {
   tik();
 }
 async function gwiazdka(o, P, sid, tak = true) { await o.v.setSnapshotPinned(P, sid, tak); tik(); }
+// The simulated delivery keeps the independent row identity beside each fixture's ciphertext.
+const rowIdentities = new WeakMap();
+function deltaRow({env, expected}) {
+  rowIdentities.set(env, expected);
+  return env;
+}
 // Koperta zdarzenia zbudowana i zaszyfrowana teraz (builder części Bev_, bez bramki); jawna — { k, env }.
 async function koperta(B, k) {
   expect(k, 'kontrola: builder dał kopertę').toBeTruthy();
-  return { env: (await B.ev.encryptEvent(k)).env, k };
+  return { env: deltaRow(await sealTestEvent(B.v, k)), k };
 }
 const kopertaSnap = (B, P, sid) => B.ev.buildSnapshotEvent(P, sid, null).then((k) => koperta(B, k));
 // Koperta z jawnej treści (kopia koperty buildera po zmianie) — jak od innej wersji aplikacji.
-async function zTresci(B, k) { return { env: (await B.ev.encryptEvent(k)).env, k }; }
+const zTresci = async (device,payload) => koperta(device,await signFictionalTransfer(fictionalRecordContext(device.win),'event',payload));
+// Historical mixed projections are authored here before encrypting under the journal identity.
+const mieszanaKoperta = async (device,payload) => deltaRow(await sealTestDelta(device.v,
+  await signFictionalTransfer(fictionalRecordContext(device.win),'event',payload)));
 async function zastosuj(o, message) {
   const expected = message.eid
     ? { slotId: (await o.v.getSyncMaterial()).slotId, epoch: 0, eid: message.eid }
-    : undefined;
+    : rowIdentities.get(message);
   const r = await o.ev.applyEncryptedEvent(message.eid ? message.env : message, expected);
   await o.gotowe();
   return r;
@@ -448,13 +459,14 @@ async function zestawRownowaznosci(o) {
   await B.v.moveSnapshotToTrash(k.P, x, { odepnij: true });
   tik();
   const kx = await koperta(B, await B.ev.buildSnapshotTombstoneEvent(x, null));
-  const kd = { env: await B.v.buildPatientDelta(k.P) };
+  const { iv, data, eid } = await B.v.buildPatientDelta(k.P);
+  const delta = deltaRow({ env: { iv, data }, expected: await expectedTestEvent(B.v, eid) });
   tik(MIN);
   await gwiazdka(o, k.P, v);
   await popraw(o, k.P, w, 33);
   await o.gotowe();
   const nieczytelna = { iv: kv.env.iv, data: kw.env.data };
-  return { ...k, B, koperty: [kv.env, kw.env, kx.env, nieczytelna, kd.env] };
+  return { ...k, B, koperty: [kv.env, kw.env, kx.env, nieczytelna, delta] };
 }
 // Bliźniacze okno wobec A (ta sama kopia baz atrapy) z kopią źródła zrodlo, otwartą bramką i przełącznikiem echo.
 async function klonA(o, zrodlo, echo = undefined) {
@@ -475,7 +487,7 @@ async function przebieg(X, koperty) {
   const s0 = ostatni(X);
   const odczyty0 = { bramka: X.bramka.odczyty, echo: X.echo.odczyty, klucz: X.klucz.odczyty };
   const wyniki = [];
-  for (const env of koperty) { wyniki.push(JSON.parse(JSON.stringify(await X.ev.applyEncryptedEvent(env)))); tik(); await X.gotowe(); }
+  for (const env of koperty) { wyniki.push(JSON.parse(JSON.stringify(await X.ev.applyEncryptedEvent(env, rowIdentities.get(env))))); tik(); await X.gotowe(); }
   return {
     wyniki, log: zbior(bezKonta(X.idb.__atrapa.log.slice(z.log), X.uid)), krypto: zbior(X.krypto.log.slice(k0).map((x) => x.metoda)),
     wiersze: wierszeOd(X, s0).map(opis), bramka: X.bramka.odczyty - odczyty0.bramka, echo: X.echo.odczyty - odczyty0.echo,
@@ -513,7 +525,7 @@ describe('przełącznik wyłączony — zastosowanie zdarzenia jak dziś', () =>
     ["klucz '1 '", { klucz: '1 ' }],
     ["pole 'true' (napis)", { pole: 'true' }],
     ['pole 1', { pole: 1 }],
-    ['getter localStorage rzucający', { rzuca: true }],
+    ['błąd odczytu klucza echa', { rzuca: true }],
   ];
   it(`przełącznik wyłączony (${WARIANTY.map((w) => w[0]).join(', ')}) — jeden odczyt pola i jeden odczyt klucza na zastosowanie, zapis przebiegu atrapy jak w sejfie bez odsyłania, 0 wierszy`, async () => {
     const o = await okno({ bramka: true });
@@ -528,17 +540,31 @@ describe('przełącznik wyłączony — zastosowanie zdarzenia jak dziś', () =>
       const X = await klonA(o, ZRODLO_SEJFU, w.pole);
       if (w.klucz !== undefined) X.win.localStorage.setItem(KLUCZ_ECHA, w.klucz);
       if (w.rzuca) {
-        X.lsOdczyty = 0;
-        Object.defineProperty(X.win, 'localStorage', { get() { X.lsOdczyty += 1; throw new Error('Fikcyjny brak dostępu do localStorage'); }, configurable: true });
+        const storage = X.win.localStorage, getItem = storage.getItem;
+        storage.getItem = key => {
+          if (key !== KLUCZ_ECHA) return getItem(key);
+          X.klucz.odczyty++;
+          throw new Error('Fikcyjny brak dostępu do ustawienia echa');
+        };
       }
       const r = await przebieg(X, [s.kB.env]);
       expect(r.wyniki, `${nazwa}: wynik`).toEqual(wzor.wyniki);
       expect(r.log, `${nazwa}: zapis przebiegu atrapy`).toEqual(wzor.log);
       expect(r.wiersze, `${nazwa}: wiersze kolejki`).toEqual([]);
       expect(r.echo, `${nazwa}: odczyty pola przełącznika`).toBe(MA_ECHO ? 1 : 0);
-      if (w.rzuca) expect(X.lsOdczyty, `${nazwa}: odczyty localStorage`).toBe(MA_ECHO ? 1 : 0);
-      else expect(r.klucz, `${nazwa}: odczyty klucza przełącznika`).toBe(MA_ECHO ? 1 : 0);
+      expect(r.klucz, `${nazwa}: odczyty klucza przełącznika`).toBe(MA_ECHO ? 1 : 0);
     }
+    // Niedostępny cały magazyn obejmuje też znacznik epoki. Bez niego sejf nie potwierdzi starej trasy.
+    const unavailable = await klonA(o, ZRODLO_SEJFU);
+    const before = await stanWersji(unavailable, s.P, s.v);
+    const descriptor = Object.getOwnPropertyDescriptor(unavailable.win, 'localStorage');
+    Object.defineProperty(unavailable.win, 'localStorage', { configurable: true, get() { throw new Error('Fikcyjny brak dostępu'); } });
+    try {
+      const result = await przebieg(unavailable, [s.kB.env]);
+      expect(result.wyniki).toEqual([{ status: 'unreadable', reason: 'identity' }]);
+      expect(result.wiersze).toEqual([]);
+    } finally { Object.defineProperty(unavailable.win, 'localStorage', descriptor); }
+    expect(await stanWersji(unavailable, s.P, s.v)).toEqual(before);
   }, 4 * CZAS);
 
   for (const [nazwa, ustaw] of [["klucz '1'", (X) => { X.win.localStorage.setItem(KLUCZ_ECHA, '1'); }], ['pole true', (X) => { X.echo.wartosc = true; }]]) {
@@ -760,7 +786,7 @@ describe('kandydaci z ładunku — wersje pod inną kartą, w Koszu i nagłówek
     tik(MIN);
     await B.v.moveSnapshotToTrash(k.P, v, { odepnij: true });
     tik();
-    expect((await B.ev.applyEncryptedEvent(kC.env)).status, 'kontrola: B przyjmuje gwiazdkę C').toBe('applied');
+    expect((await B.ev.applyEncryptedEvent(kC.env, rowIdentities.get(kC.env))).status, 'kontrola: B przyjmuje gwiazdkę C').toBe('applied');
     await B.cisza();
     const kB = await koperta(B, await B.ev.buildSnapshotTombstoneEvent(v, null));
     const wpis = (kB.k.snapshotTombstones || []).find((e) => e.snapshotId === v);
@@ -845,10 +871,10 @@ describe('kandydaci z ładunku — wersje pod inną kartą, w Koszu i nagłówek
     tik(MIN);
     await gwiazdka(o, k.P, v);
     await o.gotowe();
-    const c = await B.v.encryptPayloadForCurrentUser({ ...ks.k, snapshotTombstones: kx.k.snapshotTombstones });
+    const c = await mieszanaKoperta(B, { ...ks.k, snapshotTombstones: kx.k.snapshotTombstones });
     expect(kx.k.snapshotTombstones.map((e) => e.snapshotId), 'kontrola: wpis Kosza v w ładunku').toEqual([v]);
     const e0 = o.l.emisje.length;
-    expect((await zastosuj(o, { iv: c.iv, data: c.data })).status).toBe('applied');
+    expect((await zastosuj(o, c)).status).toBe('applied');
     const klucze = emisjeSnap(o, e0).flatMap((x) => [].concat(x.klucze)).map((x) => `${x.patientId}/${x.snapshotId}`);
     expect(klucze, 'klucze emisji odsyłania').toEqual([`${k.P}/${v}`]);
   }, CZAS);
@@ -912,8 +938,8 @@ describe('hak H1 i echo w jednym zdarzeniu', () => {
     await o.zaloguj('A');
     const s = await rekordZlozony(o);
     const s0 = ostatni(o);
-    const c = await s.B.v.encryptPayloadForCurrentUser({ ...s.kB.k, tombstones: [{ patientId: s.P, deletedAtISO: '2026-03-01T00:00:00.000Z' }] });
-    expect((await zastosuj(o, { iv: c.iv, data: c.data })).status).toBe('applied');
+    const c = await mieszanaKoperta(s.B, { ...s.kB.k, tombstones: [{ patientId: s.P, deletedAtISO: '2026-03-01T00:00:00.000Z' }] });
+    expect((await zastosuj(o, c)).status).toBe('applied');
     const stan = await stanWersji(o, s.P, s.v);
     expect([stan.masa, stan.gwiazdka, !!(await o.v.getPatient(s.P))], 'kontrola: rekord złożony, karta P zostaje').toEqual([17.2, true, true]);
     expect(wierszeOd(o, s0).map(opis).sort(), 'pełna karta P z haka H1 i echo P/v').toEqual([['pfull', s.P, 'pending'], ['snap', `${s.P}/${s.v}`, 'pending']].sort());
@@ -995,7 +1021,7 @@ describe('wiersz echa w łańcuchu dopisań — krok, przegląd, odbiorcy, łąc
     const h = o.krypto.wstrzymaj({ metoda: 'decrypt', wStosie: 'Bkz_doKosza' });
     const kosz = o.v.moveSnapshotToTrash(kq.P, kq.w[0]);
     await h.osiagnieta;
-    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kB.env), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
+    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env)), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
     if (r.status !== 'applied') h.zwolnij();
     expect(r.status, 'applyEncryptedEvent przed końcem kroku').toBe('applied');
     for (let i = 0; i < 60; i += 1) await new Promise((ok) => { setImmediate(ok); });
@@ -1017,7 +1043,7 @@ describe('wiersz echa w łańcuchu dopisań — krok, przegląd, odbiorcy, łąc
     const s = await rekordZlozony(o);
     const s0 = ostatni(o);
     const h = wstrzymaj(o, { przy: 'success', baza: `vilda_sync_${o.uid}`, sklep: 'outbox', metoda: 'add' });
-    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kB.env), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
+    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env)), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
     const stan = await Promise.race([h.czeka.then(() => 'wstrzymane'), new Promise((ok) => { setTimeout(() => ok('bez wpisu'), 5000); })]);
     h.zwolnij();
     expect(r.status, 'applyEncryptedEvent przed wpisem echa').toBe('applied');
@@ -1031,7 +1057,7 @@ describe('wiersz echa w łańcuchu dopisań — krok, przegląd, odbiorcy, łąc
     await o.zaloguj('A');
     const s = await rekordZlozony(o);
     const s0 = ostatni(o);
-    await o.ev.applyEncryptedEvent(s.kB.env);
+    await o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     await o.ev.emissionsSettled();
     expect(wierszeOd(o, s0).map(opis), 'wiersz echa po emissionsSettled').toEqual([['snap', `${s.P}/${s.v}`, 'pending']]);
     const s1 = ostatni(o);
@@ -1188,10 +1214,10 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
       let r;
       if (nazwa === 'sejf zablokowany') {
         o.zablokuj();
-        r = await o.ev.applyEncryptedEvent(s.kB.env);
+        r = await o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
       } else {
         const h = o.krypto.wstrzymaj({ metoda: 'encrypt', wStosie: 'Bgw_scal' });
-        const p = o.ev.applyEncryptedEvent(s.kB.env);
+        const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
         await h.osiagnieta;
         if (nazwa.startsWith('blokada')) o.zablokuj();
         else await o.przelaczWTle('A').koniec;
@@ -1215,7 +1241,7 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
       const s = await rekordZlozony(o);
       const s0 = ostatni(o);
       const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-      const p = o.ev.applyEncryptedEvent(s.kB.env);
+      const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
       const stan = await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]);
       expect(stan, `${nazwa}: odczyt wersji kandydata przed Le (stan „przed”)`).toBe('wstrzymane');
       const z = o.znacznik();
@@ -1250,7 +1276,7 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
     expect(porcje.length, 'kontrola: jedna porcja pełnej karty').toBe(1);
     const kB = await koperta(B, porcje[0]);
     const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-    const p = o.ev.applyEncryptedEvent(kB.env);
+    const p = o.ev.applyEncryptedEvent(kB.env, rowIdentities.get(kB.env));
     const stan = await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]);
     expect(stan, 'kontrola: odczyt pierwszego kandydata wstrzymany').toBe('wstrzymane');
     o.zablokuj();
@@ -1269,7 +1295,7 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
     const s0 = ostatni(o);
     const e0 = o.l.emisje.length;
     const h = o.krypto.wstrzymaj({ metoda: 'decrypt', wStosie: 'Bev_wersjaEcha' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env);
+    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     const stan = await Promise.race([h.osiagnieta.then(() => 'wstrzymane'), p.then(() => 'koniec')]);
     if (MA_ECHO) expect(stan, 'kontrola: odszyfrowanie wersji po scaleniu (stan „po”)').toBe('wstrzymane');
     o.zablokuj();
@@ -1335,9 +1361,9 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
     const s = await rekordZlozony(o);
     const e0 = o.l.emisje.length;
     const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env);
+    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt stanu „przed” wstrzymany').toBe('wstrzymane');
-    // removeUser oznacza konto przed pierwszym oczekiwaniem; wstrzymane na wyprowadzeniu powiązania lokalnego (przed blokadą sejfu).
+    // Po potwierdzeniu hasła removeUser oznacza konto; wyprowadzenie powiązania lokalnego zatrzymuje usunięcie przed blokadą sejfu.
     const k = o.krypto.wstrzymaj((_metoda, _argumenty, stos) => String(stos).includes('deriveLocalBinding'));
     const z = o.znacznik();
     const usuwanie = o.v.removeUser(o.A.userId, o.A.haslo).then(() => 'usunięte', (x) => `błąd ${x && x.code}`);
@@ -1361,7 +1387,7 @@ describe('busy, apply-error, zmiana sesji i błąd odczytu', () => {
     const e0 = o.l.emisje.length;
     const z = o.znacznik();
     o.krypto.po({ metoda: 'decrypt' }, () => { o.v.inspectPatientAuthority().catch(() => {}); });
-    const r = await o.ev.applyEncryptedEvent(s.kB.env);
+    const r = await o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     await o.gotowe();
     expect(r, 'wynik').toEqual({ status: 'busy', code: 'PATIENT_AUTHORITY_UNAVAILABLE' });
     expect(zapisyWersji(o, z), 'bez transakcji zapisu sklepu wersji').toEqual([]);
@@ -1403,8 +1429,8 @@ describe('przeniesienie, pełna kopia, delta, tryb i bramka — bez echa', () =>
       if (droga.startsWith('pełna')) await o.v.mergeSyncPayload(await s.B.v.exportSyncPayload());
       else {
         const d = await s.B.v.buildPatientDelta(s.P);
-        if (droga.startsWith('delta')) expect(await o.v.applyEncryptedDelta(d), 'kontrola: delta zastosowana').toBeTruthy();
-        else expect((await o.ev.applyEncryptedEvent({ iv: d.iv, data: d.data })).status, 'kontrola: stara delta zastosowana').toBe('applied');
+        if (droga.startsWith('delta')) expect(await deliverDirectDelta(o.v, d), 'kontrola: delta zastosowana').toBeTruthy();
+        else expect((await o.ev.applyEncryptedEvent({ iv: d.iv, data: d.data }, await expectedTestEvent(o.v, d.eid))).status, 'kontrola: stara delta zastosowana').toBe('applied');
       }
       tik();
       await o.gotowe();
@@ -1898,9 +1924,9 @@ describe('odsyłanie wpisów Kosza: kolejność z odsyłaniem wersji, łączenie
     tik(MIN);
     await doKosza(B, k.P, v);
     const kx = await koperta(B, await B.ev.buildSnapshotTombstoneEvent(v, null));
-    const c = await B.v.encryptPayloadForCurrentUser({ ...ks.k, snapshotTombstones: kx.k.snapshotTombstones });
+    const c = await mieszanaKoperta(B, { ...ks.k, snapshotTombstones: kx.k.snapshotTombstones });
     const s0 = ostatni(o);
-    expect((await zastosuj(o, { iv: c.iv, data: c.data })).status).toBe('applied');
+    expect((await zastosuj(o, c)).status).toBe('applied');
     expect(wierszeOd(o, s0).map((x) => [x.kind, x.entityKey]), 'wiersze odsyłania (wersja, potem wpis)').toEqual([['snap', `${k.P}/${w}`], ['stomb', v]]);
     const nowe = wierszeOd(o, s0);
     expect(await trescWiersza(o, nowe[0]), 'treść wiersza snap').toEqual({ kind: 'snap', key: `${k.P}/${w}`, ...(await stanWersji(o, k.P, w)) });
@@ -1963,7 +1989,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
       const przed = surowyKosz(o, s.v);
       const s0 = ostatni(o);
       const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'meta', metoda: 'get' });
-      const p = o.ev.applyEncryptedEvent(s.kB.env);
+      const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
       const stan = await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]);
       expect(stan, `${nazwa}: kontrola — odczyt metadanych konta wstrzymany`).toBe('wstrzymane');
       let prz = null;
@@ -1991,7 +2017,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
     const znak = blad({ name: 'UnknownError' });
     o.win.__fikcyjnyBlad = znak;
     const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env);
+    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wersji „przed” wstrzymany').toBe('wstrzymane');
     const prz = o.przelaczWTle('A');
     await prz.sesja;
@@ -2012,7 +2038,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
     const s0 = ostatni(o);
     const e0 = o.l.emisje.length;
     const h = o.krypto.wstrzymaj({ metoda: 'decrypt', wStosie: 'Bev_echoKosza' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env);
+    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     const stan = await Promise.race([h.osiagnieta.then(() => 'wstrzymane'), p.then(() => 'koniec')]);
     if (stan !== 'wstrzymane') h.zwolnij();
     expect(stan, 'kontrola: odszyfrowanie wpisu po scaleniu (porównanie „po”)').toBe('wstrzymane');
@@ -2063,12 +2089,12 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
     const przed = surowyKosz(o, s.v);
     const e0 = o.l.emisje.length;
     const hw = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'snapshots', metoda: 'get' });
-    const p = o.ev.applyEncryptedEvent(s.kB.env);
+    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     expect(await Promise.race([hw.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wersji „przed” wstrzymany').toBe('wstrzymane');
     const h = wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'meta', metoda: 'get' });
     hw.zwolnij();
     expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wpisów Kosza „przed” wstrzymany').toBe('wstrzymane');
-    // removeUser oznacza konto przed pierwszym oczekiwaniem; wstrzymane na wyprowadzeniu powiązania lokalnego (przed blokadą sejfu).
+    // Po potwierdzeniu hasła removeUser oznacza konto; wyprowadzenie powiązania lokalnego zatrzymuje usunięcie przed blokadą sejfu.
     const k = o.krypto.wstrzymaj((_metoda, _argumenty, stos) => String(stos).includes('deriveLocalBinding'));
     const usuwanie = o.v.removeUser(o.A.userId, o.A.haslo).then(() => 'usunięte', (x) => `błąd ${x && x.code}`);
     await k.osiagnieta;
@@ -2102,7 +2128,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
         return [].shift.call(this);
       },
     });
-    const p = o.ev.applyEncryptedEvent(s.kB.env);
+    const p = o.ev.applyEncryptedEvent(s.kB.env, rowIdentities.get(s.kB.env));
     const h = await Promise.race([wstrzymanie, p.then(() => null)]);
     expect(!!h, 'kontrola: drugie wejście do odczytu wpisów Kosza (odczyt „po”)').toBe(true);
     expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt wpisów Kosza „po” wstrzymany').toBe('wstrzymane');
@@ -2137,7 +2163,7 @@ describe('odsyłanie wpisów Kosza: zmiana sesji, usuwanie konta, strażnik toż
 });
 
 describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () => {
-  it('nieczytelna tożsamość wpisu „po” (odszyfrowanie tożsamości usuniętej wizyty zawodzi w porównaniu i w builderze) — emisja odsyłania v, dopisanie odmawia bez wiersza; tak samo własny Kosz takiego wpisu', async () => {
+  it('nieczytelna tożsamość wpisu „po” (odszyfrowanie tożsamości usuniętej wizyty zawodzi w porównaniu i w builderze) — emisja odsyłania v pozostawia niewysyłalny wpis diagnostyczny, tak samo własny Kosz', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
     const s = await gwiazdkaSpoza(o);
@@ -2148,10 +2174,11 @@ describe('odsyłanie wpisów Kosza: błędy osobno dla każdego kandydata', () =
     const h = o.krypto.blad({ metoda: 'decrypt', gdy: (_m, _a, stos) => String(stos).includes('Bvisit_deletedIdentity') && (String(stos).includes('Bev_echoKosza') || String(stos).includes('Bev_stomb')) }, { kod: 'OperationError', staly: true });
     expect((await zastosuj(o, s.kB.env)).status, 'wynik').toBe('applied');
     expect(emisjeKosza(o, e0).map((x) => x.klucze), 'emisja odsyłania wpisu v').toEqual([[s.v]]);
-    expect(wierszeKosza(o, s0).map(opis), 'bez wiersza stomb (odmowa dopisania)').toEqual([]);
+    const unreadable=id=>expect.objectContaining({kind:'stomb',entityKey:id,state:'unreadable',env:null,bytes:0});
+    expect(wierszeKosza(o,s0)).toEqual([unreadable(s.v)]);
     await doKosza(o, q.P, q.w[0]);
     await o.gotowe();
-    expect(wierszeKosza(o, s0).map(opis), 'kontrola: własny Kosz takiego wpisu — też bez wiersza').toEqual([]);
+    expect(wierszeKosza(o,s0)).toEqual([unreadable(s.v),unreadable(q.w[0])]);
     h.rozbroj();
   }, CZAS);
 
@@ -2319,8 +2346,8 @@ describe('odsyłanie wpisów Kosza: drogi bez odsyłania, przełącznik wyłącz
       } else if (droga.startsWith('pełna')) await o.v.mergeSyncPayload(await s.B.v.exportSyncPayload());
       else {
         const d = await s.B.v.buildPatientDelta(s.P);
-        if (droga.startsWith('delta')) expect(await o.v.applyEncryptedDelta(d), `${droga}: kontrola`).toBeTruthy();
-        else expect((await o.ev.applyEncryptedEvent({ iv: d.iv, data: d.data })).status, `${droga}: kontrola`).toBe('applied');
+        if (droga.startsWith('delta')) expect(await deliverDirectDelta(o.v, d), `${droga}: kontrola`).toBeTruthy();
+        else expect((await o.ev.applyEncryptedEvent({ iv: d.iv, data: d.data }, await expectedTestEvent(o.v, d.eid))).status, `${droga}: kontrola`).toBe('applied');
       }
       tik();
       await o.gotowe();
@@ -2874,8 +2901,8 @@ describe('odsyłanie ukrytego wpisu Kosza: drogi bez odsyłania (pełna kopia, d
       if (droga.startsWith('pełna')) await o.v.mergeSyncPayload(await s.B.v.exportSyncPayload());
       else {
         const d = await s.B.v.buildPatientDelta(s.P);
-        if (droga.startsWith('delta')) expect(await o.v.applyEncryptedDelta(d), 'kontrola: delta zastosowana').toBeTruthy();
-        else expect((await o.ev.applyEncryptedEvent({ iv: d.iv, data: d.data })).status, 'kontrola: stara delta zastosowana').toBe('applied');
+        if (droga.startsWith('delta')) expect(await deliverDirectDelta(o.v, d), 'kontrola: delta zastosowana').toBeTruthy();
+        else expect((await o.ev.applyEncryptedEvent({ iv: d.iv, data: d.data }, await expectedTestEvent(o.v, d.eid))).status, 'kontrola: stara delta zastosowana').toBe('applied');
       }
       tik();
       await o.gotowe();
@@ -2897,7 +2924,7 @@ describe('odsyłanie ukrytego wpisu Kosza: „Usuń pacjenta” we własnym i w 
       const usun = o.v.removePatient(s.P);
       await h.czeka;
       let rozstrz = null;
-      const zast = o.ev.applyEncryptedEvent(s.kSnap.env).then((x) => { rozstrz = x; return x; });
+      const zast = o.ev.applyEncryptedEvent(s.kSnap.env, rowIdentities.get(s.kSnap.env)).then((x) => { rozstrz = x; return x; });
       for (let i = 0; i < 60; i += 1) await new Promise((ok) => { setImmediate(ok); });
       // wiersz ptomb P (przy wstrzymaniu na usunięciu karty) dopisuje się po szyfrowaniu w puli wątków — pod obciążeniem
       // później niż po stałej liczbie obrotów, więc czekamy na tyle wierszy, ile ma literał (do 5 s), bez zwalniania
@@ -2931,7 +2958,7 @@ describe('odsyłanie ukrytego wpisu Kosza: „Usuń pacjenta” we własnym i w 
     const kosz = o.v.moveSnapshotToTrash(s.Q, s.q);
     await h.osiagnieta;
     const usun = await Promise.race([o.v.removePatient(s.P).then(() => 'gotowe'), new Promise((ok) => { setTimeout(() => ok('czeka'), 5000); })]);
-    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kSnap.env), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
+    const r = await Promise.race([o.ev.applyEncryptedEvent(s.kSnap.env, rowIdentities.get(s.kSnap.env)), new Promise((ok) => { setTimeout(() => ok({ status: 'czeka' }), 5000); })]);
     for (let i = 0; i < 60; i += 1) await new Promise((ok) => { setImmediate(ok); });
     const wKroku = wierszeOd(o, s0).map(etykietyWierszy(s));
     h.zwolnij();
@@ -3002,7 +3029,7 @@ describe('odsyłanie ukrytego wpisu Kosza: błędy, sesja, usuwanie konta i kosz
     o.win.__fikcyjneBledy = Object.assign([null], {
       shift() { uzbrojone(wstrzymaj(o, { przy: 'success', baza: bazaSejfu(o), sklep: 'patients', metoda: 'get' })); return [].shift.call(this); },
     });
-    const p = o.ev.applyEncryptedEvent(s.kSnap.env);
+    const p = o.ev.applyEncryptedEvent(s.kSnap.env, rowIdentities.get(s.kSnap.env));
     const h = await Promise.race([wstrzymanie, p.then(() => null)]);
     expect(!!h, 'kontrola: wejście do odczytu kart').toBe(true);
     expect(await Promise.race([h.czeka.then(() => 'wstrzymane'), p.then(() => 'koniec')]), 'kontrola: odczyt karty wstrzymany').toBe('wstrzymane');
@@ -3026,7 +3053,7 @@ describe('odsyłanie ukrytego wpisu Kosza: błędy, sesja, usuwanie konta i kosz
         const X = await klonA(o, ZRODLO_SEJFU, echo);
         await X.gotowe();
         const z = X.znacznik();
-        const r = await X.ev.applyEncryptedEvent(env);
+        const r = await X.ev.applyEncryptedEvent(env, rowIdentities.get(env));
         await X.gotowe();
         wynik[nazwa] = { status: r.status, patients: txSklepu(X, z, 'patients'), tombstones: txSklepu(X, z, 'tombstones') };
       }
@@ -3470,7 +3497,7 @@ async function kopertaStarejP(X, s, zmien = null) {
 async function eksportStarejP(X, s) {
   const e = JSON.parse(JSON.stringify(await X.v.exportSyncPayload()));
   for (const p of e.patients || []) if (p.patientId === s.P) p.lastSavedAtISO = s.zapisP;
-  return e;
+  return signFictionalTransfer(fictionalRecordContext(X.win),'full',e);
 }
 const nazwaId = (s) => (x) => (x === s.v ? 'v' : x === s.w ? 'w' : x === s.P ? 'P' : x === s.Q ? 'Q' : x === s.q ? 'q' : x === s.R ? 'R' : '?');
 async function stanKartyWpisu(o, s) {

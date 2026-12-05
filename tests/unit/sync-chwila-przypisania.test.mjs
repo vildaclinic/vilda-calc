@@ -1,3 +1,5 @@
+import { legacyPatientFleetSources } from '../support/legacy-patient-fleet.mjs';
+import { fictionalRecordContext, signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 // P-SYNC-WLASCICIEL (E3-PR0e2a) — chwila przypisania wersji do karty (pole rekordu wersji assignedAtISO), pierwsze
 // wydanie nowego pola w dwóch wydaniach (decyzja właściciela z 2026-11-23, wzór decyzji z 2026-11-17).
 //
@@ -83,6 +85,8 @@
 // sztuczny zegar (tylko Date), retencja w tle wyłączona (przycięcie tylko jawnie). Wyścigi z drugą kartą przeglądarki —
 // pułapka na wywołaniu magazynu (scalanie stoi w kroku karty po karcie docelowej, akcja kończy się w tym czasie).
 // Dane WYŁĄCZNIE FIKCYJNE („Testowy Jan1…”), bez PESEL.
+import { publishedWiwV1Source } from '../support/wiw-v1-published-writer.mjs';
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { parse } from 'acorn';
 import { analyze } from 'eslint-scope';
@@ -152,7 +156,7 @@ function zPolem(lad, sid, wartosc) {
   return l;
 }
 const eksport = async (d) => json(await d.vault.exportSyncPayload());
-const scal = async (z, na, zmien = (l) => l) => na.vault.mergeSyncPayload(zmien(await eksport(z)));
+const scal = async (z, na) => na.vault.mergeSyncPayload(await eksport(z));
 async function karta(d, i = 1, masy = [22]) {
   const ids = [];
   let P = null;
@@ -222,10 +226,9 @@ function pulapka(d, metoda, warunek) {
   return { osiagnieta, zwolnij };
 }
 // Ładunek z kartą `pierwsza` na początku i kartą `ostatnia` na końcu (kolejność kroków kart w scalaniu).
-const uloz = (pierwsza, ostatnia) => (l) => {
+const uloz = (pierwsza, ostatnia) => (karty) => {
   const k = (p) => (p.patientId === pierwsza ? 0 : p.patientId === ostatnia ? 2 : 1);
-  l.patients.sort((a, b) => k(a) - k(b));
-  return l;
+  return karty.sort((a, b) => k(a) - k(b));
 };
 
 // ── A. Chwila przypisania zachowana w każdej drodze zapisu rekordu wersji ───────────────────────────────────────────
@@ -320,7 +323,8 @@ async function wersjaKarty(wariant, uklad) {
   await WARIANTY_KARTY[wariant](A, B, v);
   if (uklad && uklad.tu) await wstaw(A, v, uklad.tu);
   krok();
-  const w = await scal(B, A, uklad && uklad.lad ? (l) => zPolem(l, v, uklad.lad) : undefined);
+  if (uklad?.lad) await wstaw(B, v, uklad.lad);
+  const w = await scal(B, A);
   return { stan: await stan(A, v, { [P]: 'P' }), liczniki: liczniki(w), pole: await pole(A, v) };
 }
 
@@ -351,7 +355,8 @@ describe('wersja tej samej karty — późniejsza chwila przypisania z obu kopii
     expect([ra.rev === rb.rev, ra.updatedAtISO === rb.updatedAtISO, sa.masa, sb.masa, sa.gwiazdka, sb.gwiazdka], 'kontrola: dwa różne rekordy złożone, ta sama rev i chwila zmiany').toEqual([true, true, 37, 41, true, true]);
     await wstaw(A, v, tu);
     krok();
-    await scal(B, A, lad ? (l) => zPolem(l, v, lad) : undefined);
+    if (lad) await wstaw(B, v, lad);
+    await scal(B, A);
     const s = await stan(A, v);
     expect([s.masa, s.gwiazdka, s.rev], 'kontrola: wygrywa późniejsza treść z gwiazdką, rev + 1').toEqual([41, true, ra.rev + 1]);
     expect(await pole(A, v)).toBe(wynik);
@@ -375,9 +380,14 @@ async function dwieKarty({ czwarta = false } = {}) {
 }
 // A scala pełną kopię B z kartą Y na początku i kartą Q (nową na B) na końcu; akcja(c) — druga karta przeglądarki na A
 // w kroku karty Q (po decyzjach dla wersji karty Y, przed fazą przeniesień); zmien — zmiana ładunku przed scaleniem.
-async function zOknem(c, akcja, zmien = (l) => l) {
+async function zOknem(c, akcja, chwila) {
   const { P: Q } = await karta(c.B, 4, [50]);
-  const lad = zmien(uloz(c.Y, Q)(await eksport(c.B)));
+  if (chwila) await wstaw(c.B, c.v, chwila);
+  const lista = c.B.adapter.listPatientsForUser;
+  c.B.adapter.listPatientsForUser = async (...args) => uloz(c.Y, Q)([...await lista.apply(c.B.adapter, args)]);
+  let lad;
+  try { lad = await eksport(c.B); } finally { c.B.adapter.listPatientsForUser = lista; }
+  expect([lad.patients[0].patientId, lad.patients.at(-1).patientId]).toEqual([c.Y, Q]);
   const p = pulapka(c.A, 'getPatientForUser', (u, pid) => pid === Q);
   const sync = c.A.vault.mergeSyncPayload(lad);
   const krokQ = await Promise.race([p.osiagnieta.then(() => 'krok Q'), sync.then(() => 'koniec')]);
@@ -395,7 +405,8 @@ describe('wersja wspólna dwóm kartom — każda decyzja scalania zachowuje pó
     krok(); await c.A.vault.savePatient(naglowek(1, { masa: 24 }), { dedup: false, patientId: c.X });
     if (tu) await wstaw(c.A, c.v, tu);
     krok();
-    await scal(c.B, c.A, (l) => zPolem(l, c.v, lad));
+    await wstaw(c.B, c.v, lad);
+    await scal(c.B, c.A);
     expect((await stan(c.A, c.v, c.et)).karta, 'kontrola: v przeniesiona pod Y, X zostaje').toBe('Y');
     expect(!!(await c.A.vault.getPatient(c.X)), 'kontrola: X zostaje').toBe(true);
     expect(await pole(c.A, c.v)).toBe(wynik);
@@ -406,7 +417,8 @@ describe('wersja wspólna dwóm kartom — każda decyzja scalania zachowuje pó
     krok(); await c.B.vault.mergePatients(c.X, c.Y);
     await wstaw(c.A, c.v, tu);
     krok();
-    await scal(c.B, c.A, lad ? (l) => zPolem(l, c.v, lad) : undefined);
+    if (lad) await wstaw(c.B, c.v, lad);
+    await scal(c.B, c.A);
     expect((await stan(c.A, c.v, c.et)).karta, 'kontrola: v pod Y').toBe('Y');
     expect(await c.A.vault.getPatient(c.X), 'kontrola: X znika').toBeFalsy();
     expect(await pole(c.A, c.v)).toBe(wynik);
@@ -456,7 +468,9 @@ describe('wersja wspólna dwóm kartom — każda decyzja scalania zachowuje pó
     krok(); await c.B.vault.mergePatients(c.X, c.Y);
     krok(); await c.A.vault.savePatient(naglowek(1, { masa: 24 }), { dedup: false, patientId: c.X });
     await wstaw(c.A, c.v, T1);
-    const ladC = zPolem(await eksport(await blizniak(c.A, 'C')), c.v, T3);
+    const C = await blizniak(c.A, 'C');
+    await wstaw(C, c.v, T3);
+    const ladC = await eksport(C);
     const przed = await rek(c.A, c.v);
     krok();
     let wOknie = null;
@@ -464,7 +478,7 @@ describe('wersja wspólna dwóm kartom — każda decyzja scalania zachowuje pó
       await q.A.vault.mergeSyncPayload(ladC);
       const r = await rek(q.A, q.v);
       wOknie = { karta: q.et[r.patientId] || '?', pole: r[POLE] || null, rev: r.rev, zmiana: r.updatedAtISO || null };
-    }, (l) => zPolem(l, c.v, T2));
+    }, T2);
     expect(wOknie, 'kontrola: w oknie v pod X z późniejszą chwilą przypisania, rev i chwila zmiany bez zmian').toEqual({ karta: 'X', pole: T3, rev: przed.rev, zmiana: przed.updatedAtISO || null });
     expect([(await stan(c.A, c.v, c.et)).karta, await pole(c.A, c.v)], 'v zostaje pod X z późniejszą chwilą przypisania').toEqual(['X', T3]);
     krok(); await scal(c.A, c.B);
@@ -476,7 +490,8 @@ describe('wersja wspólna dwóm kartom — każda decyzja scalania zachowuje pó
     const B = await blizniak(A, 'B');
     const { P, ids: [v] } = await karta(B, 1, [22]);
     krok();
-    await scal(B, A, (l) => zPolem(l, v, T1));
+    await wstaw(B, v, T1);
+    await scal(B, A);
     expect((await rek(A, v)).patientId, 'kontrola: nowa karta z v').toBe(P);
     expect(await pole(A, v)).toBe(T1);
   }, CZAS);
@@ -488,7 +503,8 @@ describe('wersja wspólna dwóm kartom — każda decyzja scalania zachowuje pó
     krok();
     const v = (await B.vault.savePatient(naglowek(1, { masa: 23 }), { dedup: false, patientId: P })).snapshotId;
     krok();
-    await scal(B, A, (l) => zPolem(l, v, T1));
+    await wstaw(B, v, T1);
+    await scal(B, A);
     expect((await rek(A, v)).patientId, 'kontrola: v w istniejącej karcie').toBe(P);
     expect(await pole(A, v)).toBe(T1);
   }, CZAS);
@@ -686,6 +702,11 @@ function wszystkieElementy(o, sid, out = []) {
   return out;
 }
 // Cztery eksporty urządzenia d (treść odszyfrowana tym samym kontem): pełny ładunek, delta karty, plik karty, kopia konta.
+async function trescPliku(d, file) {
+  const crypto = d.win.VildaCrypto;
+  const key = await crypto.unwrapMasterFromEnvelope(file, HASLO);
+  return (await crypto.readEnvelopeContents(file, key)).payload;
+}
 async function eksporty(d, P) {
   const odszyfruj = (z) => d.vault.decryptPayloadForCurrentUser(z.iv, z.data);
   const delta = await d.vault.buildPatientDelta(P);
@@ -693,7 +714,7 @@ async function eksporty(d, P) {
   const kopia = await d.vault.exportVaultBackup();
   return {
     'eksport pełny': await eksport(d), 'delta karty': json(await odszyfruj(delta)),
-    'plik karty': json(await odszyfruj(plik.payload)), 'kopia konta': json(await odszyfruj(kopia.payload)),
+    'plik karty': json(await trescPliku(d, plik)), 'kopia konta': json(await trescPliku(d, kopia)),
   };
 }
 
@@ -862,14 +883,15 @@ describe('koperta zdarzenia — chwila przypisania w kształcie elementu eksport
     const { P: Q, ids: [q] } = await karta(A, 2, [30]);
     const ev = A.vault._eventLog;
     // Koperta jawna buildera z polem w elemencie wersji, zaszyfrowana kluczem konta (jak od urządzenia, które pole zapisuje).
-    const koperta = async (pid, sid, wartosc) => {
+    const dostarcz = async (pid, sid, wartosc) => {
+      await wstaw(A, sid, wartosc);
       const k = json(await ev.buildSnapshotEvent(pid, sid, null));
-      k.patients[0].snapshots[0][POLE] = wartosc;
-      return A.vault.encryptPayloadForCurrentUser(k);
+      const { env, expected } = await sealTestEvent(A.vault, k);
+      return B.vault._eventLog.applyEncryptedEvent(env, expected);
     };
     krok();
-    const r1 = await B.vault._eventLog.applyEncryptedEvent(await koperta(Q, q, T1));
-    const r2 = await B.vault._eventLog.applyEncryptedEvent(await koperta(P, v, T2));
+    const r1 = await dostarcz(Q, q, T1);
+    const r2 = await dostarcz(P, v, T2);
     expect([r1.status, r2.status], 'kontrola: zastosowane').toEqual(['applied', 'applied']);
     expect({ nowa: await pole(B, q), taSamaKarta: await pole(B, v) }).toEqual({ nowa: T1, taSamaKarta: T2 });
   }, CZAS);
@@ -1031,9 +1053,11 @@ describe('porównanie — do której karty należy wersja wspólna dwóm kartom 
     const B = await blizniak(A, 'B');
     const { ids: [q] } = await karta(B, 2, [30]);
     const wynik = [];
+    const author = await fictionalRecordContext(B.win);
     for (const zla of ZLE.filter((x) => x !== null)) {
       krok();
-      await scal(B, A, (l) => zPolem(zPolem(l, v, zla), q, zla));
+      const authored = zPolem(zPolem(await eksport(B), v, zla), q, zla);
+      await A.vault.mergeSyncPayload(await signFictionalTransfer(author, 'full', authored));
       wynik.push([await pole(A, v), await pole(A, q)]);
       await wstaw(A, v, zla);
       const el = elementy(await eksport(A), v)[0];
@@ -1064,7 +1088,8 @@ describe('porównanie w scalaniu — wersja wspólna dwóm kartom rozstrzygana n
     await popraw(c.A, c.v, 28);
     krok(); await c.A.vault.savePatient(naglowek(1, { masa: 29 }), { dedup: false, patientId: c.X });
     krok();
-    await scal(c.B, c.A, (l) => zPolem(l, c.v, T1));
+    await wstaw(c.B, c.v, T1);
+    await scal(c.B, c.A);
     const s = await stan(c.A, c.v, c.et);
     expect({ karta: s.karta, masa: s.masa, pole: await pole(c.A, c.v) }).toEqual({ karta: 'Y', masa: 28, pole: T1 });
   }, CZAS);
@@ -1174,19 +1199,20 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
     expect([...domkniecie(['Bsw_przypisanieScalenia'])].sort(), 'domknięcie Bsw_przypisanieScalenia (bez losowego dodatku Bpp_chwilaZmiany)').toEqual(['Bnp_iso', 'Bsw_chwilaPrzypisania', 'Bsw_przypisanieScalenia']);
     expect(zegar(dekl.get('Bsw_przypisanieScalenia')), 'jeden zegar w Bsw_przypisanieScalenia').toEqual(['new Date()']);
     expect(odwolania(ast, 'Bsw_przypisanieScalenia'), 'Bsw_przypisanieScalenia wołana tylko z Bsw_poScaleniu').toEqual({ Bsw_poScaleniu: 1 });
-    expect(odwolania(ast, 'Bsw_poScaleniu'), 'Bsw_poScaleniu wołana tylko z „Scal pacjentów” i z gałęzi następcy').toEqual({ Bsc_podBlokada: 1, Bsw_doF: 1 });
+    expect(odwolania(ast, 'Bsw_poScaleniu'), 'Bsw_poScaleniu wołana tylko z „Scal pacjentów” i z gałęzi następcy').toEqual({ Bsc_podBlokada: 1, PatientRecordMergeProtected: 1, Bsw_doF: 1 });
+    expect(odwolania(ast, 'PatientRecordMergeProtected')).toEqual({Bsc_podBlokada: 1});
   });
 
-  it('bez „Scal pacjentów” i bez chwili przypisania na wejściu żadna droga jej nie tworzy: zapisy, poprawka, gwiazdka, Kosz i „Przywróć”, „Usuń pacjenta”, przycięcie, wymiany pełnych kopii z bliźniakiem i ze starszą aplikacją (221, 276), koperty, import karty, „Scal kopię konta” i odtworzenie konta — ani w rekordach, ani w eksportach, kopertach i plikach', async () => {
-    const A = await urzadzenie('A');
+  it('flota 47791a93, 221 i 276: bez „Scal pacjentów” i bez chwili przypisania na wejściu żadna droga jej nie tworzy: zapisy, poprawka, gwiazdka, Kosz i „Przywróć”, „Usuń pacjenta”, przycięcie, wymiany pełnych kopii z bliźniakiem i ze starszą aplikacją (221, 276), koperty, import karty, „Scal kopię konta” i odtworzenie konta — ani w rekordach, ani w eksportach, kopertach i plikach', async () => {
+    const A = await urzadzenie('A', {zrodla: legacyPatientFleetSources});
     const { P: X, ids: [x1, x2, x3] } = await karta(A, 1, [20, 22, 24]);
     const { P: Y } = await karta(A, 2, [30]);
     const { P: Z } = await karta(A, 3, [40]);
-    const B = await blizniak(A, 'B');
+    const B = await blizniak(A, 'B', {zrodla: legacyPatientFleetSources});
     const O221 = await blizniak(A, 'S221', { zrodla: zrodlaStarszej('S221') });
     const O276 = await blizniak(A, 'S276', { zrodla: zrodlaStarszej('S276') });
-    const D = await blizniak(A, 'D');
-    const E = await blizniak(A, 'E');
+    const D = await blizniak(A, 'D', {zrodla: legacyPatientFleetSources});
+    const E = await blizniak(A, 'E', {zrodla: legacyPatientFleetSources});
     await popraw(A, x1, 21);
     await gwiazdka(A, x2);
     krok(); await A.vault.moveSnapshotToTrash(X, x3);
@@ -1209,16 +1235,16 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
     for (const e of (await eksport(A)).snapshotTombstones || []) koperty.push(await ev.buildSnapshotTombstoneEvent(e.snapshotId, null));
     for (const k of koperty.filter(Boolean)) {
       teksty.push(['koperta', JSON.stringify(k)]);
-      const { env } = await ev.encryptEvent(k);
-      for (const O of [B, O276]) expect((await O.vault._eventLog.applyEncryptedEvent(env)).status, `kontrola: koperta ${k.event.kind} na ${O.nazwa}`).toBe('applied');
+      const { env, expected } = await sealTestEvent(A.vault, k);
+      for (const O of [B, O276]) expect((await O.vault._eventLog.applyEncryptedEvent(env, expected)).status, `kontrola: koperta ${k.event.kind} na ${O.nazwa}`).toBe('applied');
     }
     const plik = await A.vault.exportPatientEnvelope(Y);
     const kopia = await A.vault.exportVaultBackup();
-    teksty.push(['plik karty', JSON.stringify(await A.vault.decryptPayloadForCurrentUser(plik.payload.iv, plik.payload.data))]);
-    teksty.push(['kopia konta', JSON.stringify(await A.vault.decryptPayloadForCurrentUser(kopia.payload.iv, kopia.payload.data))]);
+    teksty.push(['plik karty', JSON.stringify(await trescPliku(A, plik))]);
+    teksty.push(['kopia konta', JSON.stringify(await trescPliku(A, kopia))]);
     krok(); await D.vault.importPatientFromEnvelope(plik, HASLO);
     krok(); await E.vault.mergeVaultBackup(kopia, HASLO);
-    const R = await urzadzenie('R', { haslo: 'Vilda#Odtworzenie!2026abc' });
+    const R = await urzadzenie('R', { zrodla: legacyPatientFleetSources, haslo: 'Vilda#Odtworzenie!2026abc' });
     krok(); await R.vault.restoreVaultBackup(kopia, HASLO, { label: 'Fikcyjne odtworzenie konta' });
     for (const d of [A, B, O221, O276, D, E, R]) {
       const rekordy = [];
@@ -1233,14 +1259,14 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
   // (ta sama chwila scalenia), a dalej przechodzi tylko jako kopia — na bliźniaku, w kopertach, w pliku karty, w kopii
   // konta i w odtworzonym koncie ta sama wartość; nowa głowa scalenia, wersja karty docelowej i wersje innych kart bez
   // niej; starsza aplikacja jej nie zapisuje.
-  it('„Scal pacjentów” tworzy chwilę przypisania tylko w wersjach przeniesionych — tę samą chwilę scalenia; nowa głowa, wersja karty docelowej i wersje innych kart bez niej; wymiany, koperty, import karty, „Scal kopię konta” i odtworzenie konta przenoszą tę samą wartość, starsza aplikacja (221, 276) jej nie zapisuje', async () => {
-    const A = await urzadzenie('A');
+  it('flota 47791a93, 221 i 276: „Scal pacjentów” tworzy chwilę przypisania tylko w wersjach przeniesionych — tę samą chwilę scalenia; nowa głowa, wersja karty docelowej i wersje innych kart bez niej; wymiany, koperty, import karty, „Scal kopię konta” i odtworzenie konta przenoszą tę samą wartość, starsza aplikacja (221, 276) jej nie zapisuje', async () => {
+    const A = await urzadzenie('A', {zrodla: legacyPatientFleetSources});
     // D i E — bliźniaki sprzed kart (import i „Scal kopię konta” zapisują wersje, których tu nie ma)
-    const D = await blizniak(A, 'D');
-    const E = await blizniak(A, 'E');
+    const D = await blizniak(A, 'D', {zrodla: legacyPatientFleetSources});
+    const E = await blizniak(A, 'E', {zrodla: legacyPatientFleetSources});
     const { P: X, ids: [x1, x2, x3] } = await karta(A, 1, [20, 22, 24]);
     const { P: Y, ids: [y1] } = await karta(A, 2, [30]);
-    const B = await blizniak(A, 'B');
+    const B = await blizniak(A, 'B', {zrodla: legacyPatientFleetSources});
     const O221 = await blizniak(A, 'S221', { zrodla: zrodlaStarszej('S221') });
     const O276 = await blizniak(A, 'S276', { zrodla: zrodlaStarszej('S276') });
     await popraw(A, x1, 21);
@@ -1268,7 +1294,7 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
     const kopia = await A.vault.exportVaultBackup();
     krok(); await D.vault.importPatientFromEnvelope(plik, HASLO);
     krok(); await E.vault.mergeVaultBackup(kopia, HASLO);
-    const R = await urzadzenie('R', { haslo: 'Vilda#Odtworzenie!2026abc' });
+    const R = await urzadzenie('R', { zrodla: legacyPatientFleetSources, haslo: 'Vilda#Odtworzenie!2026abc' });
     krok(); await R.vault.restoreVaultBackup(kopia, HASLO, { label: 'Fikcyjne odtworzenie konta' });
     const wynik = { koperty: zKopert };
     for (const d of [A, B, O221, O276, D, E, R]) {
@@ -1285,23 +1311,61 @@ describe('chwilę przypisania ustawia tylko „Scal pacjentów” (E3-PR0e2b)', 
 
 // ── Zgodność wstecz: starsza aplikacja (sejfy 221 i 276 z fikstur) ──────────────────────────────────────────────────
 describe('zgodność wstecz — starsza aplikacja przyjmuje dane z chwilą przypisania bez błędu i ją gubi', () => {
+  const zrodlaV1 = {};
+  for (const file of ['vilda_crypto.js','vilda_vault.js']) {
+    let run;
+    zrodlaV1[file] = win => {
+      run ??= new Function('window', 'globalThis', publishedWiwV1Source(file));
+      run(win, win);
+    };
+  }
+  const czytnikV1 = app => ({ ...zrodlaStarszej(app), 'vilda_crypto.js':zrodlaV1['vilda_crypto.js'] });
+  async function pliki(f, jaki) {
+    await wstaw(f.A, f.v, T1);
+    const dawny = f.dawny;
+    await wstaw(dawny, f.v, T1);
+    const eksportuj = d => jaki === 'karta' ? d.vault.exportPatientEnvelope(f.P) : d.vault.exportVaultBackup();
+    const [v1,v2] = await Promise.all([eksportuj(dawny),eksportuj(f.A)]);
+    expect([v1.format, v2.format]).toEqual(['vilda-vault/v1','vilda-vault/v2']);
+    for (const file of [v1,v2]) {
+      const body = await trescPliku(f.A,file);
+      expect(wszystkieElementy(body,f.v).map(e => e[POLE])).toEqual([T1]);
+    }
+    return {v1,v2};
+  }
   async function flota() {
-    const A = await urzadzenie('A');
-    const O221 = await blizniak(A, 'S221', { zrodla: zrodlaStarszej('S221') });
-    const O276 = await blizniak(A, 'S276', { zrodla: zrodlaStarszej('S276') });
-    const N = await blizniak(A, 'N');
-    const { P, ids: [v] } = await karta(A, 1, [22]);
-    return { A, O221, O276, N, P, v };
+    const dawny = await urzadzenie('Autor WIW v1', { zrodla:zrodlaV1 });
+    const O221 = await blizniak(dawny, 'S221', { zrodla: czytnikV1('S221') });
+    const O276 = await blizniak(dawny, 'S276', { zrodla: czytnikV1('S276') });
+    const N = await blizniak(dawny, 'N');
+    const { P, ids: [v] } = await karta(dawny, 1, [22]);
+    const A = await blizniak(dawny, 'A');
+    return { dawny, A, O221, O276, N, P, v };
   }
   const bladLubOk = async (f) => { try { await f(); return 'ok'; } catch (e) { return (e && (e.code || e.message)) || 'błąd'; } };
+
+  it('bieżący sejf zachowuje własny stan po dawnej kopii bez przypisania i przyjmuje tę samą fikcyjną wizytę ze sprawdzonego pliku v1 po zgodzie', async () => {
+    const f = await flota();
+    const old = await eksport(f.dawny);
+    expect(old.patientRecordProof).toBeUndefined();
+    await expect(f.N.vault.mergeSyncPayload(old)).rejects.toMatchObject({code: 'PATIENT_RECORD_UPDATE_REQUIRED'});
+    expect(await pole(f.N, f.v)).toBe('brak wersji');
+    await wstaw(f.dawny, f.v, T1);
+    const file = await f.dawny.vault.exportPatientEnvelope(f.P);
+    await f.N.vault.importPatientFromEnvelope(file, HASLO, {confirmBackupReview: () => true});
+    expect(await pole(f.N, f.v)).toBe(T1);
+    expect((await wersja(f.N, f.v)).payload.user.weight).toBe(22);
+  }, CZAS);
 
   it('sejf 221 i 276 przyjmują pełny ładunek z chwilą przypisania bez błędu i zapisują wersję bez niej (wersja nowa i poprawka wersji tej samej karty)', async () => {
     const f = await flota();
     const wynik = {};
     krok();
-    const lad = zPolem(await eksport(f.A), f.v, T1);
+    await wstaw(f.A, f.v, T1);
+    const lad = await eksport(f.A);
     await popraw(f.A, f.v, 23);
-    const lad2 = zPolem(await eksport(f.A), f.v, T2);
+    await wstaw(f.A, f.v, T2);
+    const lad2 = await eksport(f.A);
     for (const O of [f.O221, f.O276]) {
       wynik[O.nazwa] = { nowa: await bladLubOk(() => O.vault.mergeSyncPayload(json(lad))), poNowej: await pole(O, f.v) };
       wynik[O.nazwa].poprawka = await bladLubOk(() => O.vault.mergeSyncPayload(json(lad2)));
@@ -1313,56 +1377,49 @@ describe('zgodność wstecz — starsza aplikacja przyjmuje dane z chwilą przyp
 
   it('sejf 276 stosuje kopertę z chwilą przypisania (applied), sejf 221 (bez dziennika zdarzeń) scala ją jako ładunek bez błędu; obie wersje bez niej', async () => {
     const f = await flota();
+    await wstaw(f.A, f.v, T1);
     const k = json(await f.A.vault._eventLog.buildSnapshotEvent(f.P, f.v, null));
-    k.patients[0].snapshots[0][POLE] = T1;
-    const env = await f.A.vault.encryptPayloadForCurrentUser(k);
-    const r276 = await f.O276.vault._eventLog.applyEncryptedEvent(env);
+    const { env, expected } = await sealTestEvent(f.A.vault, k);
+    const r276 = await f.O276.vault._eventLog.applyEncryptedEvent(env, expected);
     const r221 = await bladLubOk(() => f.O221.vault.mergeSyncPayload(json(k)));
     expect({ r276: r276.status, r221, p276: await pole(f.O276, f.v), p221: await pole(f.O221, f.v) })
       .toEqual({ r276: 'applied', r221: 'ok', p276: null, p221: null });
   }, CZAS);
 
-  it('plik karty z chwilą przypisania: bieżąca wersja ją zapisuje, import w sejfie 221 i 276 bez błędu, wersja bez niej', async () => {
-    const f = await flota();
-    await wstaw(f.A, f.v, T1);
-    const plik = await f.A.vault.exportPatientEnvelope(f.P);
-    const tresc = await f.A.vault.decryptPayloadForCurrentUser(plik.payload.iv, plik.payload.data);
-    expect(wszystkieElementy(tresc, f.v).map((e) => e[POLE]), 'plik niesie chwilę przypisania').toEqual([T1]);
-    const wynik = {};
-    for (const O of [f.N, f.O221, f.O276]) {
-      krok();
-      wynik[O.nazwa] = [await bladLubOk(() => O.vault.importPatientFromEnvelope(plik, HASLO)), await pole(O, f.v)];
-    }
-    expect(wynik).toEqual({ N: ['ok', T1], S221: ['ok', null], S276: ['ok', null] });
-  }, CZAS);
+  for (const [kind,method] of [['karta','importPatientFromEnvelope'],['konto','mergeVaultBackup']]) {
+    it(`plik .wiw (${method}): bieżący klient zachowuje chwilę, sejfy 221 i 276 odrzucają v2, przyjmują v1 i pomijają chwilę`, async () => {
+      const f = await flota();
+      const {v1,v2} = await pliki(f,kind);
+      await f.N.vault[method](v2,HASLO);
+      expect(await pole(f.N,f.v)).toBe(T1);
+      const aktualnyV1 = await urzadzenie('Czytnik v1');
+      await aktualnyV1.vault[method](v1,HASLO,{confirmBackupReview: () => true});
+      expect(await pole(aktualnyV1,f.v)).toBe(T1);
+      for (const O of [f.O221,f.O276]) {
+        krok();
+        await expect(O.vault[method](v2,HASLO)).rejects.toThrow(/format/i);
+        expect(await pole(O,f.v)).toBe('brak wersji');
+        await O.vault[method](v1,HASLO);
+        expect(await pole(O,f.v)).toBeNull();
+      }
+    }, CZAS);
+  }
 
-  it('kopia konta z chwilą przypisania: „Scal kopię konta” w bieżącej wersji ją zapisuje, w sejfie 221 i 276 bez błędu, wersja bez niej', async () => {
+  it('odtworzenie konta z chwilą przypisania: sejfy 221 i 276 odrzucają v2 bez zmiany konta, przywracają v1 i pomijają chwilę', async () => {
     const f = await flota();
-    await wstaw(f.A, f.v, T1);
-    const kopia = await f.A.vault.exportVaultBackup();
-    const tresc = await f.A.vault.decryptPayloadForCurrentUser(kopia.payload.iv, kopia.payload.data);
-    expect(wszystkieElementy(tresc, f.v).map((e) => e[POLE]), 'kopia niesie chwilę przypisania').toEqual([T1]);
-    const wynik = {};
-    for (const O of [f.N, f.O221, f.O276]) {
+    const {v1,v2} = await pliki(f,'konto');
+    for (const app of ['S221','S276']) {
+      const R = await urzadzenie(`R ${app}`, {haslo:'Vilda#Odtworzenie!2026abc', zrodla:czytnikV1(app)});
+      const current = uid(R);
+      const options = {label:'Fikcyjne odtworzenie konta'};
       krok();
-      wynik[O.nazwa] = [await bladLubOk(() => O.vault.mergeVaultBackup(kopia, HASLO)), await pole(O, f.v)];
+      await expect(R.vault.restoreVaultBackup(v2,HASLO,options)).rejects.toThrow(/plik nie wygląda na kopię/);
+      expect(uid(R)).toBe(current);
+      expect(await pole(R,f.v)).toBe('brak wersji');
+      await R.vault.restoreVaultBackup(v1,HASLO,options);
+      expect(uid(R)).not.toBe(current);
+      expect(await pole(R,f.v)).toBeNull();
     }
-    expect(wynik).toEqual({ N: ['ok', T1], S221: ['ok', null], S276: ['ok', null] });
-  }, CZAS);
-
-  it('kopia konta z chwilą przypisania: odtworzenie konta (restoreVaultBackup) w sejfie 221 i 276 bez błędu, wersja bez niej', async () => {
-    const f = await flota();
-    await wstaw(f.A, f.v, T1);
-    const kopia = await f.A.vault.exportVaultBackup();
-    const tresc = await f.A.vault.decryptPayloadForCurrentUser(kopia.payload.iv, kopia.payload.data);
-    expect(wszystkieElementy(tresc, f.v).map((e) => e[POLE]), 'kopia niesie chwilę przypisania').toEqual([T1]);
-    const wynik = {};
-    for (const app of ['S221', 'S276']) {
-      const R = await urzadzenie(`R ${app}`, { haslo: 'Vilda#Odtworzenie!2026abc', zrodla: zrodlaStarszej(app) });
-      krok();
-      wynik[app] = [await bladLubOk(() => R.vault.restoreVaultBackup(kopia, HASLO, { label: 'Fikcyjne odtworzenie konta' })), await pole(R, f.v)];
-    }
-    expect(wynik).toEqual({ S221: ['ok', null], S276: ['ok', null] });
   }, CZAS);
 });
 
@@ -1383,10 +1440,10 @@ describe('wersja wracająca do karty wpisu Kosza po „Scal pacjentów” (E3-PR
     krok(); await A.vault.moveSnapshotToTrash(Q, v);
     await gwiazdka(B, v);
     krok();
-    await scal(B, A, (l) => {
-      for (const p of l.patients || []) if (p.patientId === P) p.lastSavedAtISO = zapisP;
-      return wartosc === undefined ? l : zPolem(l, v, wartosc);
-    });
+    const row = await B.adapter.getPatientForUser(uid(B), P);
+    await B.adapter.putPatientForUser(uid(B), { ...row, lastSavedAtISO: zapisP });
+    if (wartosc !== undefined) await wstaw(B, v, wartosc);
+    await scal(B, A);
     const r = await rek(A, v);
     const s = await wersja(A, v);
     return { karta: r ? (r.patientId === Q ? 'Q' : r.patientId === P ? 'P' : '?') : null, gwiazdka: !!(s && s.payload._pinned), pole: await pole(A, v) };
@@ -1421,12 +1478,12 @@ describe('zmiana wizyty po Koszu wraca do karty wpisu po „Scal pacjentów” (
     return e ? `Kosz pod ${e.patientId === Q ? 'Q' : e.patientId === P ? 'P' : '?'}` : 'brak';
   };
   async function flota(stary, kto, kolejnosc) {
-    const A = await urzadzenie('A');
+    const A = await urzadzenie('A', {zrodla: legacyPatientFleetSources});
     const { P, ids: [v] } = await karta(A, 1, [20, 21]);
     const { P: Q } = await karta(A, 2, [30]);
-    const B = await blizniak(A, 'B');
+    const B = await blizniak(A, 'B', {zrodla: legacyPatientFleetSources});
     const O = await blizniak(A, stary, { zrodla: zrodlaStarszej(stary) });
-    const C = kto === 'scala' ? await blizniak(A, 'C') : null;
+    const C = kto === 'scala' ? await blizniak(A, 'C', {zrodla: legacyPatientFleetSources}) : null;
     const S = kto === 'scala' ? O : A;
     const Z = kto === 'scala' ? C : O;
     krok(); await S.vault.mergePatients(P, Q);
@@ -1442,7 +1499,7 @@ describe('zmiana wizyty po Koszu wraca do karty wpisu po „Scal pacjentów” (
     return { S: await polozenie(S, P, Q, v), Z: await polozenie(Z, P, Q, v), B: await polozenie(B, P, Q, v) };
   }
   for (const stary of ['S221', 'S276']) for (const kto of ['zmienia', 'scala']) for (const kolejnosc of ['najpierw wysyła', 'najpierw pobiera']) {
-    it(`${stary === 'S221' ? 'sejf 221' : 'sejf 276'} ${kto === 'zmienia' ? 'zmienia wizytę (Z)' : 'scala i daje do Kosza (S)'}, Z ${kolejnosc}: literał położenia v na S, Z i B`, async () => {
+    it(`flota z 47791a93 i ${stary === 'S221' ? 'sejf 221' : 'sejf 276'} ${kto === 'zmienia' ? 'zmienia wizytę (Z)' : 'scala i daje do Kosza (S)'}, Z ${kolejnosc}: literał położenia v na S, Z i B`, async () => {
       const w = await flota(stary, kto, kolejnosc);
       console.log('E3-PR0e3 flota', stary, kto, kolejnosc, JSON.stringify(w));
       expect(w).toEqual(FLOTA_OCZEKIWANE[`${stary} ${kto} ${kolejnosc}`]);
@@ -1662,8 +1719,8 @@ describe('poprawka wizyty przeniesionej w karcie scalonej liczy się jak zmienio
   it('koperta wersji v (stara karta X) z T na K: applied, poprawka v pod Y — zmieniona wersja (updatedSnapshotCount 1)', async () => {
     const s = await swiat();
     const ev = s.T.vault._eventLog;
-    const { env } = await ev.encryptEvent(await ev.buildSnapshotEvent(s.X, s.v, null));
-    krok(); const r = await s.K.vault._eventLog.applyEncryptedEvent(env);
+    const { env, expected } = await sealTestEvent(s.T.vault, await ev.buildSnapshotEvent(s.X, s.v, null));
+    krok(); const r = await s.K.vault._eventLog.applyEncryptedEvent(env, expected);
     expect({ status: r.status, liczniki: niezerowe(r.result), v: (await stan(s.K, s.v, s.et)).karta, masa: (await wersja(s.K, s.v)).payload.user.weight })
       .toEqual({ status: 'applied', liczniki: { updatedSnapshotCount: 1 }, v: 'Y', masa: 44 });
   }, CZAS);

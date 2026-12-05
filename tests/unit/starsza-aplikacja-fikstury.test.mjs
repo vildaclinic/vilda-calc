@@ -1,11 +1,13 @@
 // Strażniki fikstur starszej aplikacji (E3-PR0b, tests/support/starsza-aplikacja.mjs): skróty trzech fikstur po
 // normalizacji CRLF, retencja v1 przycina kartę, a bieżąca nie (sejf 221 i sejf 276), sejf 276 ładuje się z rejestrem
 // łańcucha i wymienia zdarzenia z bieżącym sejfem, próg delty karty sejfu 221 między 2 a 3 wersjami w treści uprzęży.
-// Urządzenia z tests/support/urzadzenie-sync.mjs (sejf na adapterze w pamięci, bez vilda_sync.js), zegar Date
+// Urządzenia z tests/support/urzadzenie-sync.mjs (sejf na adapterze w pamięci, rzeczywisty vilda_sync.js dla pobrania po aktualizacji), zegar Date
 // sterowany. Dane wyłącznie fikcyjne („Testowy Jan”, „Fikcyjna Lekarka”).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { eksportKanoniczny, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
+import { randomUUID } from 'node:crypto';
+import { expectedTestEvent, sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { FIKSTURY, PROG_DELT_221, skrotBezCR, tekstFikstury, zrodlaStarszej } from '../support/starsza-aplikacja.mjs';
 
 const HASLO = 'Vilda#Testowe!2026abc';
@@ -63,16 +65,22 @@ describe('retencja na starszej aplikacji: v1 przycina, bieżąca nie', () => {
 });
 
 describe('sejf 276: rejestr łańcucha, dziennik zdarzeń i wymiana zdarzeń z bieżącym sejfem', () => {
-  it('bliźniak bieżącego urządzenia na sejfie 276 ma _eventLog i ten sam eksport na starcie; zdarzenie snap przechodzi w obie strony', async () => {
-    const A = await urzadzenie('A');
-    const { patientId: pid } = await A.zapiszKarte(1);
-    krok();
+  it('bliźniak bieżącego urządzenia na sejfie 276 ma _eventLog i ten sam eksport na starcie; 276 czyta bieżący snap, bieżący odtwarza starą zmianę po pełnej synchronizacji', async () => {
     let lancuch = null;
-    const C = await urzadzenie('C276', { zBlizniaka: A, zrodla: zrodlaStarszej('S276', { lancuch: (l) => { lancuch = l; } }) });
+    const C = await urzadzenie('C276', { zrodla:zrodlaStarszej('S276', {lancuch:l => { lancuch=l; }}) });
+    const { patientId:pid }=await C.zapiszKarte(1);
+    krok();
+    const A=await urzadzenie('A po aktualizacji',{zBlizniaka:C,sync:true});
     expect(typeof C.vault._eventLog).toBe('object');
     expect(Array.isArray(lancuch)).toBe(true);
-    expect(eksportKanoniczny(await C.vault.exportSyncPayload(), OPCJE)).toBe(eksportKanoniczny(await A.vault.exportSyncPayload(), OPCJE));
-    // 276 → bieżący: nowa wersja na C trafia do rejestru łańcucha, koperta snap z C scala się na A
+    const previous=JSON.parse(eksportKanoniczny(await C.vault.exportSyncPayload(),OPCJE));
+    const migrated=JSON.parse(eksportKanoniczny(await A.vault.exportSyncPayload(),OPCJE));
+    const stored=previous.patients[0].snapshots[0].payload;
+    expect(stored.visit).toBeUndefined();
+    expect((await A.vault.getPatient(pid)).snapshots[0].payload.visit.patientId).toBe(pid);
+    // The local view can derive a visit ID; the transfer attests only what 276 actually stored.
+    expect(migrated).toEqual(previous);
+    // Urządzenie 276 nadal zapisuje zwykłe zdarzenie bez zaszyfrowanej tożsamości.
     const nowa = async (d, i) => {
       const przed = new Set(await wersje(d, pid));
       krok();
@@ -81,17 +89,23 @@ describe('sejf 276: rejestr łańcucha, dziennik zdarzeń i wymiana zdarzeń z b
       expect(sid.length).toBe(1);
       return sid[0];
     };
-    const przeslij = async (X, Y, sid) => {
-      const { env } = await X.vault._eventLog.encryptEvent(await X.vault._eventLog.buildSnapshotEvent(pid, sid, DEV));
-      return (await Y.vault._eventLog.applyEncryptedEvent(env)).status;
-    };
     const sidC = await nowa(C, 1);
     expect(lancuch.some((z) => z.kind === 'snap')).toBe(true);
-    expect(await przeslij(C, A, sidC)).toBe('applied');
+    const old = await C.vault._eventLog.encryptEvent(await C.vault._eventLog.buildSnapshotEvent(pid, sidC, DEV));
+    const received = await expectedTestEvent(A.vault, randomUUID());
+    expect(await A.vault._eventLog.applyEncryptedEvent(old.env, received)).toEqual({ status: 'unreadable', reason: 'identity' });
+    expect(await wersje(A, pid)).not.toContain(sidC);
+
+    // Po aktualizacji urządzenie publikuje pełną kartę, a A pobiera ją z potwierdzeniem wersji.
+    const updated = await urzadzenie('C po aktualizacji', { zBlizniaka: C, sync: true });
+    expect(await wersje(updated, pid)).toEqual(await wersje(C, pid));
+    expect((await updated.sync.syncPush()).action).toBe('registered');
+    expect((await A.sync.syncPull({ pierwszePobranie: true })).action).toBe('merged');
     expect(await wersje(A, pid)).toContain(sidC);
-    // bieżący → 276
+
     const sidA = await nowa(A, 2);
-    expect(await przeslij(A, C, sidA)).toBe('applied');
+    const current = await sealTestEvent(A.vault, await A.vault._eventLog.buildSnapshotEvent(pid, sidA, DEV));
+    expect((await C.vault._eventLog.applyEncryptedEvent(current.env)).status).toBe('applied');
     expect(await wersje(C, pid)).toContain(sidA);
   }, 10_000);
 });

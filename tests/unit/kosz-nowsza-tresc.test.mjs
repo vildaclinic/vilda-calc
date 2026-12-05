@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta, kontekstRekordowSejfu } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -40,7 +41,7 @@ async function urzadzenie() {
   const pamiec = v.createInMemoryAdapter();
   v.setStorageAdapter(pamiec);
   adaptery.set(v, pamiec);
-  await v.createUser(`Kosz#Nowsza!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,`Kosz#Nowsza!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
   return v;
 }
 let zegar = Date.parse('2026-10-20T09:00:00Z');
@@ -286,7 +287,7 @@ async function trzyUrzadzenia() {
   expect(records).toHaveLength(12);
   expect(visit.visitId).toMatch(/^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i);
   for (const record of records) {
-    const payload = await K.decryptPayloadForCurrentUser(record.payloadCipher.iv, record.payloadCipher.data);
+    const payload = await (await kontekstRekordowSejfu(K)).openSnapshot(pid, record.snapshotId, record.payloadCipher);
     expect(payload.visit).toEqual(visit);
     expect(payload.visit.patientId).toBe(pid);
     expect(new Date(record.savedAtISO).toDateString()).toBe(new Date(records[0].savedAtISO).toDateString());

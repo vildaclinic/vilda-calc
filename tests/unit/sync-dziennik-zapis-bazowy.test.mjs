@@ -1,3 +1,4 @@
+import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR2b, E2-PR3a1, E2-PR3a1c, E2-PR3a2, E2-PR3a3, E2-PR3a4, E2-PR3b) — zapis bazowy „bramka wyłączona” (U3).
 //
 // Ten sam deterministyczny scenariusz sejfu w czterech wariantach okna daje dokładnie te ślady, które zapisano
@@ -12,12 +13,16 @@
 // „usunięcie konta…” o kroki kasowania kolejki (plan, wiersz E2-PR3a; od E2-PR3a1 i E2-PR3a1c — jak wyżej) — nic
 // więcej.
 //
+// Potwierdzenie usunięcia sprawdza aktualne metadane celu i hasło przed oznaczeniem kolejki. Po
+// odblokowaniu innego profilu w trybie jednorazowym próba usunięcia konta z kopii jest odrzucana.
+// Import karty i starego formatu sprawdza budżet przed zapisem. Kroki tych operacji mają osobne ślady.
+//
 // E2-PR3a2: sejf woła emisję zmian do kolejki w miejscach zapisu; przy zamkniętej bramce każda emisja to jeden odczyt
 // pola okna i nic więcej, więc liczba odczytów bramki = liczba emisji (licznik w kopii sejfu z
 // tests/support/sejf-bez-wstawek.mjs: wywołanie funkcji testu jako pierwsza instrukcja Bem_zmiana), a zapis przebiegu
 // kroków bez zmian — nagranie E2-PR3a2 zmieniło w fiksturze wyłącznie cztery pola odczytyBramki (Ze 30, prywatny 30,
 // chmura 28, jednorazowo 30). Przypadek „sejf bez wstawek”: ten sam scenariusz na kopii sejfu, w której każde wywołanie
-// Bem_* i Bob_* poza blokiem P-DZIENNIK-ZDARZEN jest zastąpione `void 0` (Bob_oznacz — `false`), daje zapis przebiegu
+// Bem_* i Bob_* poza blokiem P-DZIENNIK-ZDARZEN jest zastąpione `void 0` (Bob_oznacz — sam tryb usuwania, bez oznaczenia kolejki), daje zapis przebiegu
 // sejfu poza „databases” o jeden mniej w krokach „usunięcie konta z kopii” i „usunięcie konta” wariantów Ze, prywatny
 // i chmura (sprawdzenie bazy kolejki z E2-PR3a1: „databases ×4” wobec „×3”) i 0 odczytów bramki; w wariancie „Zaloguj
 // jednorazowo” — zapis przebiegu równy w całości.
@@ -145,6 +150,25 @@
 // sprawdza metadane w transakcji przed publikacją danych w pamięci. Import pojedynczej karty pomija ponowny
 // zapis nagrobków ogólnych notatek i list konta. Wyniki operacji i liczby powiadomień są identyczne we wszystkich
 // czterech wariantach. Nagranie zachowuje opis i skrót sejfu z pierwszej fikstury.
+
+// Kopia .wiw v2 zwiększa o jeden licznik Web Crypto w kroku „scalenie kopii innego konta”.
+// Scalenie przed odczytem klinicznym otwiera także nagłówek z osobnym znacznikiem AES-GCM.
+// Porównanie wszystkich 44 kroków w czterech wariantach zmienia tylko te cztery liczniki.
+
+// Powiązanie koperty z tożsamością synchronizacji zmienia dwa kroki we wszystkich czterech wariantach.
+// „Delta karty” ma 12 dodatkowych operacji Web Crypto, a „koperta zdarzenia” 6. Każdy z tych kroków
+// sprawdza listę baz o jeden raz więcej przy pobieraniu bieżącego materiału synchronizacji.
+
+// Powiązanie rekordów kartoteki. Pierwsza karta i pierwsza karta odtworzonego konta wymagają
+// czterech dodatkowych operacji Web Crypto do wyprowadzenia kluczy i identyfikatora konta.
+// Przy pełnej wymianie dochodzą dwa wywołania, a przy delcie i kopercie trzy. Scalenie kart
+// korzysta z przygotowanych wierszy i sprawdza ich wersje przy jednym zatwierdzeniu, co
+// w tej fiksturze daje cztery wywołania Web Crypto mniej. Ze rejestruje rzeczywistą kolejność
+// odczytów, jedno commitPatientImportForUser i dopiero potem odczyty metadanych. W prywatnym
+// IndexedDB jedna transakcja obejmuje obie karty, wersje, notatki, listy i nagrobki.
+// Nowe i odtwarzane bazy mają wersję 6. Przy ich tworzeniu i odblokowaniu sprawdzana jest
+// lokalna historia przypisań. Wyniki kliniczne, zdarzenia, liczniki bramki i dostęp do
+// localStorage/sessionStorage są porównywane dla wszystkich 176 kroków tak samo jak wcześniej.
 
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
@@ -393,11 +417,12 @@ async function przebieg(wariant, { przerwa = 0, zaladujSejf = null, klucz = unde
     const passkeys = [...(ladunek.passkeys || []), { credentialId: 'fikcyjny-klucz-1', deviceLabel: 'Fikcyjny telefon', createdAtISO: new Date(zegar).toISOString() }];
     return v.mergeSyncPayload({ ...ladunek, passkeys });
   });
-  await krok('delta karty', async () => v.applyEncryptedDelta(await v.buildPatientDelta(s.P1)));
+  await krok('delta karty', async () => deliverDirectDelta(v, await v.buildPatientDelta(s.P1)));
   await krok('koperta zdarzenia', async () => {
     const ev = v._eventLog;
     const koperta = await ev.buildSnapshotEvent(s.P1, (await wersje(s.P1))[0].snapshotId, null);
-    return ev.applyEncryptedEvent((await ev.encryptEvent(koperta)).env);
+    const { env, expected } = await sealTestEvent(v, koperta);
+    return ev.applyEncryptedEvent(env, expected);
   });
   await krok('import karty innego konta', () => v.importPatientFromEnvelope(inne.koperta, HASLO_OBCE));
   await krok('scalenie kopii innego konta', () => v.mergeVaultBackup(inne.kopia, HASLO_OBCE));
@@ -428,7 +453,8 @@ async function przebieg(wariant, { przerwa = 0, zaladujSejf = null, klucz = unde
   });
   await krok('blokada konta z kopii', () => { v.lock('manual'); });
   await krok('odblokowanie', async () => { zaloguj(); return v.unlockUser(s.uid, haslo); });
-  await krok('usunięcie konta z kopii', () => v.removeUser(s.uid2, haslo));
+  // W sesji jednorazowej po odblokowaniu pierwszego konta kopia jest już obcym profilem.
+  await krok('usunięcie konta z kopii', () => v.removeUser(s.uid2, haslo), { odmowa: 'jednorazowo' });
   await krok('usunięcie konta', () => v.removeUser(s.uid, haslo));
 
   slad.bazy = (await idb.databases()).map((d) => maska(d.name)).sort();
@@ -581,7 +607,8 @@ describe.runIf(NAGRANIE)('nagranie zapisu bazowego (bramka zamknięta)', () => {
       for (const k of a.kroki) expect(k.indexedDB.filter((x) => /vilda_sync_/.test(x)), `${w}: ${k.krok}`).toEqual([]);
       warianty[w] = a;
     }
-    const f = {
+    // Zachowaj źródło pierwotnego nagrania przy aktualizacji śladów obecnego protokołu.
+    const f = existsSync(PLIK_FIKSTURY) ? { ...fikstura(), warianty } : {
       opis: 'Zapis bazowy „bramka wyłączona” (P-DZIENNIK-ZDARZEN): ślady scenariusza sejfu w czterech wariantach okna, '
         + 'nagrane przy zamkniętej bramce; test i opis śladów: tests/unit/sync-dziennik-zapis-bazowy.test.mjs.',
       bazaVault: createHash('sha256').update(readFileSync(path.join(repo, 'vilda_vault.js'))).digest('hex'),

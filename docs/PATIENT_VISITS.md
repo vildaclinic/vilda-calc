@@ -98,6 +98,49 @@ wizytę. Zapis czeka, aż formularz i wskaźnik zapisu będą gotowe; zmiana pac
 konta, wizyty albo blokada sejfu go przerywa bez zapisu. Gdy wizyty nie da się zapisać,
 punkt zostaje w szkicu wizyty, a Karta prosi o „Zapisz zmiany”.
 
+Od raty 3 (P-GH-PUNKTY-KARTA, rata 3) to samo dotyczy punktu wstecznego, edycji i usunięcia
+punktu w otwartej wizycie. „Zapisz i dodaj kolejny” zostawia okno otwarte: każda zmiana trafia
+do listy roboczej od razu, a wizyta zapisuje się JEDEN raz, po zamknięciu okna (limit gotowości
+zapisu liczy się od zamknięcia). Po zapisie lista punktów zapisanego wiersza wizyty jest
+porównywana z ostatnią listą Karty; inna lista daje w bloku błąd zamiast ciszy. Gdy zapis wizyty
+zwróci błąd, liczy się tylko wiersz tej wizyty nowszy niż w chwili zmiany: z listą Karty — wynik
+jak po udanym zapisie, z inną listą — ten sam błąd, bez nowszego wiersza — prośba o „Zapisz
+zmiany”. Na starcie Gabinetu i w formularzu nowej osoby (Gabinet nie wiąże już formularza z tą
+wizytą) Karta wizyty nie zapisuje; po limicie gotowości blok tego pacjenta prosi o „Zapisz
+zmiany”. „Zakończ wizytę” przed zapisem przez Kartę: po zapisie wiersz wizyty jest porównywany z
+listą Karty, a inna lista daje błąd w bloku. Usunięcie ostatniego punktu w otwartej wizycie jest
+nieaktywne (zapis wizyty w Gabinecie nie utrwala pustej listy; decyzja właściciela 11 A z 2026-12-04 —
+zostaje nieaktywne). Kopia pomiaru punktu w historii pomiarów otwartej wizyty (tabela spożycia,
+historia wzrastania) zmienia się albo znika razem z punktem jeszcze przed zapisem wizyty, więc
+zapis wizyty utrwala już poprawioną historię (decyzja 10 A; punkt z prawdziwego pomiaru zostawia
+pomiar bez zmian). Nowy punkt wsteczny mostek GH importuje asynchronicznie (0,5–2 s po zamknięciu
+okna) do karty zaawansowanej jako wiersz punktu GH; w zwykłym przebiegu zapisana wizyta nie ma kopii
+jego pomiaru w historii pomiarów (tabela spożycia, historia wzrastania). Gdy jednak zaraz po
+zamknięciu okna lekarz wybierze inną osobę w bazie pacjentów i odpowie „Zapisz i wczytaj”, import
+spóźniony za pytanie może zmienić historię wzrastania formularza w trakcie zapisu: wizyta się zapisze,
+ale strażnik może rzadko anulować wczytanie komunikatem „Formularz zmienił się. Wykonaj tę czynność
+ponownie.” (ponowny wybór działa; zadanie gospodarza — ALGORITHMS, P-GH-PUNKTY-KARTA, rata 3,
+ograniczenie (18)).
+
+W „Tylko odczyt” najnowszej wizyty punkt wsteczny, edycja i usunięcie punktu są poprawką listy
+punktów tej wizyty **w miejscu**: `VildaVault.updateSnapshotPayload` z `expectedVisit` (ta sama
+wizyta, zapis i rewizja, tożsamość okna sprawdzana pod blokadą pacjenta), w ładunku zmieniają się
+wyłącznie `ghTherapyPoints` i kopie pomiaru punktu w historii pomiarów (`intake.history`,
+`growthBasic.data.measurements` — decyzja 10 A); `payload.visit` zostaje. Nie powstaje nowa wizyta ani nowa wersja w „Historii wersji”
+(przyjęte przez właściciela 2026-12-04):
+rośnie licznik rewizji wizyty, zmienia się chwila zmiany treści wizyty i chwila ostatniego
+zapisu karty pacjenta (od nich zależy, która poprawka wygra w synchronizacji —
+P-POZNIEJSZA-POPRAWKA), a chwila zapisu wersji zostaje. Wersji sprzed poprawki nie ma, więc
+„Przywróć tę wersję” jej nie cofa (przywrócenie starszej wizyty zapisuje nową wersję tamtej
+wizyty); kosz najnowszej wizyty zabiera cały jej zapis razem z poprawką. Każde „Zapisz punkt” i
+„Zapisz i dodaj kolejny” to osobna poprawka (łańcuch rewizji z tego okna). Po zamknięciu okna
+Karta przeładowuje pokazaną wizytę dokładnie w nowej rewizji (formularz, Analiza, porównanie
+wizyt i „Edytuj wizytę z …” widzą poprawioną listę); gdy przeładowanie się nie uda albo się nie
+odbędzie (np. powrót przyciskiem karty w menu powłoki, który nie wczytuje wizyty od nowa), blok
+mówi „Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.” i ponawia je tylko po
+kliknięciu. Starszej wizyty w „Tylko odczyt” Karta nie poprawia. Szczegóły:
+`docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3.
+
 Data pobrania próbki, data zdarzenia i termin przypomnienia zachowują odrębne
 znaczenie. Edycja istniejącego wpisu zachowuje jego pierwotne pochodzenie.
 Wpisy ogólne pozostają dostępne podczas przeglądania kartoteki. Dawne wpisy
@@ -123,3 +166,13 @@ Wymóg wdrożenia: zaktualizować wszystkie urządzenia oraz otwarte karty aplik
 Dla niezmienionych dawnych rekordów identyfikator jest deterministycznie wyznaczany podczas odczytu, bez modyfikacji sejfu. Jest przenoszony w eksporcie i utrwalany przy operacji nowego klienta, przed zmianą właściciela przy scalaniu. To nie jest masowa migracja wszystkich danych przy otwarciu historii. Zmiana daty lub właściciela przez starszego klienta przed utrwaleniem metadanych może zmienić takie przybliżone przypisanie.
 
 Wycofanie wydania wymaga zachowania reguły retencji wizyt: uruchomienie dawnej aplikacji ze starym automatycznym przycinaniem może usunąć historyczne stany. Przed organizacyjnym powrotem do starszego wydania należy wykonać zaszyfrowaną kopię i wyłączyć jego automatyczne przycinanie. Ochrona w nowej aplikacji nie zmienia kodu już uruchomionego starszego klienta.
+
+## Import pojedynczej karty i odczyt starszej historii
+
+Plik jednej karty może zawierać do 256 zapisów i 512 notatek oraz 8 MiB odszyfrowanego JSON. To ponad 21 lat comiesięcznych kontroli przy jednym zapisie na kontrolę. Każdy formularz ma własny limit 1 MiB. Ten sam formularz zapisany jako starszy plik JSON lub przekazany jako obiekt przechodzi takie same kontrole struktury. Formularz mieści 128 produktów łącznie w przekąskach, posiłkach i pozycjach własnych oraz 256 punktów na historię pomiarową. Zapisany drugi obraz tej samej listy, używany przez pozostałe panele, ma taki sam limit. Przy scalaniu uwzględniane są również istniejące zapisy i notatki.
+
+Selektor sprawdza liczbę i rozmiar wszystkich plików przed ich pełnym odczytem. Dla pliku ponad 1 MiB rozpoznaje nagłówek koperty wydawanej przez aplikację. Dla zaszyfrowanej karty limit fizycznego pliku wynosi 12 MiB z uwagi na kodowanie base64, nagłówek i opakowane klucze. Pełna kopia konta ma osobną ścieżkę odzyskania oraz dotychczasowy budżet 80 MiB na plik.
+
+Karty zapisane wcześniej pozostają dostępne do otwarcia, odczytania historii i eksportu, także powyżej obecnego budżetu przyjęcia pojedynczego pliku. Pełną kopię konta można przywrócić razem z taką historią. Nowy import przekraczający limit wyświetla komunikat przed zatwierdzeniem zmian. Jeżeli zakończenie jednorazowego przygotowania nowego konta lub równoczesna zmiana danych unieważni podgląd, aplikacja zatrzymuje import i prosi o ponowne otwarcie podglądu.
+
+W lokalnym Chromium z IndexedDB fikcyjna karta z 256 zapisami, po 24 pomiary w każdym, oraz 512 notatkami zajęła 7,85 MB po odszyfrowaniu (93,6% budżetu). Trzy odrębne profile przyjęły kartę w 3,28–7,34 s, mediana 5,21 s. Ponowne otwarcie wszystkich zapisów razem z notatkami trwało 0,31–2,49 s, mediana 0,40 s. Test potwierdza pełny ponowny eksport i sprawdza budżety 15 s na import oraz 5 s na ten odczyt. Czas wyświetlenia formularza w osobnym pomiarze Chromium dla 64 i 128 produktów wyniósł odpowiednio 1,21 i 1,77 s (mediany trzech profili).

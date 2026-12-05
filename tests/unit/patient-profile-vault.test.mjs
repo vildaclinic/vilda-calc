@@ -1,4 +1,6 @@
 import { afterEach, describe, expect, it } from 'vitest';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const devices = [];
@@ -14,8 +16,25 @@ function storage() {
   return { getItem: key => values.get(key) ?? null, setItem: (key, value) => values.set(key, String(value)),
     removeItem: key => values.delete(key), key: index => [...values.keys()][index] ?? null, get length() { return values.size; } };
 }
-async function device({ seed = true, account = true, preview = true, ephemeral = true } = {}) {
-  const win = { crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa, atob, localStorage: storage(), sessionStorage: storage(),
+function observeWebCrypto(observe) {
+  const platform = globalThis.crypto;
+  if (!observe) return platform;
+  const subtle = new Proxy(platform.subtle, { get(target, method) {
+    const value = Reflect.get(target, method, target);
+    if (typeof value !== 'function') return value;
+    return async (...args) => {
+      const algorithm = args[0];
+      if (algorithm?.name === 'AES-GCM') {
+        const identity = algorithm.additionalData ? JSON.parse(new TextDecoder().decode(algorithm.additionalData)) : null;
+        await observe(method, identity?.[3], algorithm.iv);
+      }
+      return value.apply(target, args);
+    };
+  } });
+  return { subtle, getRandomValues: platform.getRandomValues.bind(platform), randomUUID: platform.randomUUID.bind(platform) };
+}
+async function device({ seed = true, account = true, preview = true, ephemeral = true, paired = false, observe } = {}) {
+  const win = { crypto: observeWebCrypto(observe), TextEncoder, TextDecoder, btoa, atob, localStorage: storage(), sessionStorage: storage(),
     setTimeout, clearTimeout, addEventListener() {}, removeEventListener() {}, document: { hidden: false, addEventListener() {}, removeEventListener() {} } };
   win.window = win; win.self = win; win.top = win;
   win.__VILDA_HOME_GABINET_PREVIEW__ = preview;
@@ -23,7 +42,11 @@ async function device({ seed = true, account = true, preview = true, ephemeral =
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setEphemeralMode(ephemeral); vault.setStorageAdapter(adapter); devices.push(vault);
   const password = 'Fictional#ProfileOnly!2026';
-  if (account) await vault.createUser(password, { iterations: 1000, label: 'Fikcyjny sejf kartoteki', deferServerContact: true });
+  if (account) {
+    const options = { iterations: 1000, label: 'Fikcyjny sejf kartoteki', deferServerContact: true };
+    if (paired) await profilTegoSamegoKonta(win, password, options);
+    else await vault.createUser(password, options);
+  }
   const patientId = account && seed ? (await vault.savePatient(clone(PATIENT))).patientId : null;
   return { win, vault, adapter, patientId, password, userId: vault.getCurrentUser()?.userId || null };
 }
@@ -36,7 +59,7 @@ async function save(d, changes, patientId = d.patientId) {
 
 describe('immutable patient profiles through the real encrypted vault', () => {
   it('retains the profile and exposes the visit name when another device saves under its former interface', async () => {
-    const current = await device(), older = await device({ seed: false, preview: false });
+    const current = await device({ paired: true }), older = await device({ paired: true, seed: false, preview: false });
     const revision = await save(current, data => { data.user.lastName = 'Kartoteka Fikcyjna'; });
     await older.vault.mergeSyncPayload(await current.vault.exportSyncPayload());
     const payload = clone(PATIENT);
@@ -49,7 +72,8 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     expect(row.patientId).toBe(current.patientId);
     expect(row.header).toMatchObject({ name: 'Kartoteka Fikcyjna Pacjent Profilu', visitHeaderName: payload.name });
     expect(row.header.profileCard).toEqual({ revisionId: revision.revisionId, parents: true, birthWeight: true });
-    expect((await current.vault.listPatients())[0].header).not.toHaveProperty('profileCard');
+    const [publicSource] = await current.vault.listPatients({ strict: true });
+    expect(publicSource.header).not.toHaveProperty('profileCard');
     loadBrowserScript('vilda_global_search.js', current.win);
     const search = current.win.VildaGlobalSearch.create({vault:current.vault, document:current.win.document});
     try {
@@ -57,6 +81,7 @@ describe('immutable patient profiles through the real encrypted vault', () => {
         const matches = await search.search(query);
         expect(matches.map(match => match.patientId)).toEqual([current.patientId]);
         expect(matches[0]).toMatchObject({kind:'patient', title:row.header.name, body:'W zapisie wizyty: ' + payload.name});
+        expect(matches[0].source).toEqual(publicSource);
       }
     } finally { search.destroy(); }
     expect((await profile(current)).revisionId).toBe(revision.revisionId);
@@ -102,15 +127,15 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     await expect(d.vault.getPatientVisits(d.patientId, historyOnly)).rejects.toThrow();
   });
   it('skips exactly the AES header read vouched for by this user’s strict directory', async () => {
-    const d = await device({ ephemeral: false });
+    const calls = [];
+    const d = await device({ ephemeral: false, observe(method, kind, iv) {
+      if (method === 'decrypt') calls.push({ kind, iv: Buffer.from(iv).toString('base64') });
+    } });
     const [entry] = await d.vault.listPatients({ strict: true });
     const stored = await d.adapter.getPatientForUser(d.userId, d.patientId);
-    const decrypt = d.win.VildaCrypto.decryptString;
-    const calls = [];
-    d.win.VildaCrypto.decryptString = (...args) => { calls.push(args[2]); return decrypt(...args); };
     const history = directoryEntry => d.vault.getPatientVisits(d.patientId, { includeProfile: false, directoryEntry });
-    const headerReads = () => calls.filter(data => data === stored.headerCipher.data).length;
-
+    const headerReads = () => calls.filter(call => call.kind === 'header' && call.iv === stored.headerCipher.iv).length;
+    calls.length = 0;
     const normal = await history();
     expect(headerReads()).toBe(1);
     const coldReads = calls.length;
@@ -137,7 +162,7 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     await d.adapter.putPatientForUser(d.userId, { ...stored, headerCipher: corrupt });
     calls.length = 0;
     await expect(history(fresh)).rejects.toThrow();
-    expect(calls).toContain(corrupt.data);
+    expect(headerReads()).toBe(0);
   });
   it('reads legacy facts without writing or copying visit assessments into the profile', async () => {
     const d = await device(), snapshots = clone(await d.adapter.listSnapshotsForUser(d.userId, d.patientId));
@@ -155,6 +180,7 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     expect(await d.adapter.listSnapshotsForUser(d.userId, d.patientId)).toEqual(snapshots);
     const rows = await d.adapter.listPatientNotesForUser(d.userId);
     expect(rows).toHaveLength(1); expect(rows[0]).not.toHaveProperty('profileContext');
+    expect(d.win.VildaPatientRecordCrypto.format(rows[0].bodyCipher)).toBe(1);
     expect(JSON.stringify(rows)).not.toContain('Fikcyjny Nowy Opiekun');
     expect((await d.vault.getPatient(d.patientId)).header.name).toBe('Fikcyjna Zmieniona Pacjent Profilu');
     expect((await d.vault.listPatientDirectory())[0].header.name).toBe('Fikcyjna Zmieniona Pacjent Profilu');
@@ -176,7 +202,7 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     expect((await profile(d)).history).toHaveLength(1);
   });
   it('retains simultaneous offline branches and resolves them by appending a revision with both parents', async () => {
-    const a = await device(), b = await device({ seed: false });
+    const a = await device({ paired: true }), b = await device({ paired: true, seed: false });
     await b.vault.mergeSyncPayload(await a.vault.exportSyncPayload()); b.patientId = a.patientId;
     const left = await save(a, data => { data.guardian.name = 'Fikcyjna Gałąź A'; });
     const right = await save(b, data => { data.guardian.name = 'Fikcyjna Gałąź B'; });
@@ -235,7 +261,10 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     const packet = await d.vault.exportSyncPayload(), future = clone(packet.patientNotes[0]);
     future.id = 'prf-' + crypto.randomUUID(); future.profileContext.schemaVersion = 99;
     future.profileContext.futureField = { untouched: 'Fikcyjne dane przyszłego formatu' };
-    await d.vault.mergeSyncPayload({ patientNotes: [future] });
+    const backup = await rebuildTestBackup(d.win.VildaCrypto, await d.vault.exportVaultBackup(), d.password, payload => {
+      payload.patientNotes = [future];
+    });
+    await d.vault.mergeVaultBackup(backup, d.password);
     const current = await profile(d);
     expect(current.status).toBe('unsupported'); expect(current.data).toBeNull(); expect(current.editable).toBe(false);
     await expect(d.vault.savePatientProfile({ patientId: d.patientId, expectedRevisionId: 'anything', data: packet.patientNotes[0].profileContext.data })).rejects.toMatchObject({ code: 'PATIENT_PROFILE_UNSUPPORTED' });
@@ -250,7 +279,11 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     oldClient.body = 'Fikcyjny starszy klient nie zna pola profilu.';
     oldClient.updatedAtISO = new Date(Date.parse(oldClient.updatedAtISO) + 5000).toISOString(); oldClient.rev += 1;
     delete oldClient.contentAtISO; delete oldClient.contentSavedAtISO;
-    await d.vault.mergeSyncPayload({ patientNotes: [oldClient] });
+    await expect(d.vault.mergeSyncPayload({ patientNotes: [oldClient] })).rejects.toMatchObject({code: 'PATIENT_RECORD_UPDATE_REQUIRED'});
+    const backup = await rebuildTestBackup(d.win.VildaCrypto, await d.vault.exportVaultBackup(), d.password, payload => {
+      payload.patientNotes = [oldClient];
+    });
+    await d.vault.mergeVaultBackup(backup, d.password);
     const actual = await profile(d);
     expect(actual.status).toBe('ready'); expect(actual.revisionId).toBe(saved.revisionId); expect(actual.data).toEqual(saved.data);
     expect((await d.vault.exportSyncPayload()).patientNotes[0].profileContext).toEqual(packet.patientNotes[0].profileContext);
@@ -265,7 +298,12 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     const request = { patientNotes: [incoming], patientNoteTombstones: [{ id: saved.revisionId,
       deletedAtISO: new Date(Date.now() + 10000).toISOString(), rev: 10 }] };
     const unchanged = clone(request);
-    await d.vault.mergeSyncPayload(request);
+    await expect(d.vault.mergeSyncPayload(request)).rejects.toMatchObject({code: 'PATIENT_RECORD_UPDATE_REQUIRED'});
+    const backup = await rebuildTestBackup(d.win.VildaCrypto, await d.vault.exportVaultBackup(), d.password, payload => {
+      payload.patientNotes = payload.patientNotes.map(row => row.id === witness.id ? incoming : row);
+      payload.patientNoteTombstones = request.patientNoteTombstones;
+    });
+    await d.vault.mergeVaultBackup(backup, d.password);
     expect(request).toEqual(unchanged);
     const current = await profile(d); expect(current.revisionId).toBe(saved.revisionId); expect(current.history).toHaveLength(2);
     expect(current.data.guardian.name).toBe('Fikcyjny Aktualny Opiekun');
@@ -273,8 +311,8 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     expect((await d.vault.exportSyncPayload()).patientNoteTombstones.some(row => row.id === saved.revisionId)).toBe(false);
   });
   it('retains the existing full-patient deletion and its qualified document tombstones', async () => {
-    const source = await device(), saved = await save(source, data => { data.guardian.name = 'Fikcyjny Opiekun do usunięcia z całą kartą'; });
-    const target = await device({ seed: false }); await target.vault.mergeSyncPayload(await source.vault.exportSyncPayload());
+    const source = await device({ paired: true }), saved = await save(source, data => { data.guardian.name = 'Fikcyjny Opiekun do usunięcia z całą kartą'; });
+    const target = await device({ paired: true, seed: false }); await target.vault.mergeSyncPayload(await source.vault.exportSyncPayload());
     await source.vault.removePatient(source.patientId);
     const packet = await source.vault.exportSyncPayload(), tombstone = packet.patientNoteTombstones.find(row => row.id === saved.revisionId);
     expect(tombstone.deletedWithPatient.patientId).toBe(source.patientId);
@@ -283,20 +321,16 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     expect((await target.vault.exportSyncPayload()).patientNoteTombstones.find(row => row.id === saved.revisionId).deletedWithPatient.patientId).toBe(source.patientId);
   });
   it('refuses a changed owner at the actual encryption barrier and leaves no revision behind', async () => {
-    const d = await device(), before = await profile(d), data = clone(before.data); data.guardian.name = 'Fikcyjny niedozwolony zapis';
-    let current = true, entered, release, armed = true;
+    let current = true, entered, release, armed = false;
     const reached = new Promise(resolve => { entered = resolve; }), held = new Promise(resolve => { release = resolve; });
-    const original = d.win.crypto;
-    const subtle = new Proxy(original.subtle, { get(target, key) {
-      const value = Reflect.get(target, key, target);
-      if (typeof value !== 'function') return value;
-      return async function (...args) { if (key === 'encrypt' && armed) { armed = false; entered(); await held; } return Reflect.apply(value, target, args); };
+    const d = await device({ async observe(method, kind) {
+      if (armed && method === 'encrypt' && kind === 'profile-note') { armed = false; entered(); await held; }
     } });
-    d.win.crypto = { subtle, getRandomValues: original.getRandomValues.bind(original), randomUUID: original.randomUUID.bind(original) };
+    const before = await profile(d), data = clone(before.data); data.guardian.name = 'Fikcyjny niedozwolony zapis';
+    armed = true;
     const pending = d.vault.savePatientProfile({ patientId: d.patientId, expectedRevisionId: before.revisionId, data }, { isCurrent: () => current });
     await reached; current = false; release();
     await expect(pending).rejects.toMatchObject({ code: 'PATIENT_PROFILE_STALE' });
-    d.win.crypto = original;
     expect(await d.adapter.listPatientNotesForUser(d.userId)).toEqual([]); expect((await profile(d)).status).toBe('legacy');
   });
 });

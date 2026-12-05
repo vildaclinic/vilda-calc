@@ -32,17 +32,22 @@ function okno() {
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
   loadBrowserScript('vilda_crypto.js', win);
+  win.VildaCrypto.KDF_ITERATIONS = 10000; // Ten sam koszt testowego hasła na nowym i sparowanym urządzeniu.
   loadBrowserScript('vilda_retention.js', win);
   loadBrowserScript('vilda_vault.js', win);
   const v = win.VildaVault;
   v.setStorageAdapter(v.createInMemoryAdapter());
   return v;
 }
-async function urzadzenie() {
+async function urzadzenie(zrodlo) {
   licznik += 1;
   const v = okno();
-  const haslo = `Kopia#Rev!2026${licznik}aa`;
-  await v.createUser(haslo, { label: `kopia-rev-${licznik}`, iterations: 10000 });
+  const haslo = zrodlo?.haslo ?? `Kopia#Rev!2026${licznik}aa`;
+  const options = { label: `kopia-rev-${licznik}`, iterations: 10000 };
+  if (zrodlo) {
+    const kod = await zrodlo.v.exportSyncCode(haslo);
+    await v.importSyncCode(kod, haslo, options);
+  } else await v.createUser(haslo, options);
   return { v, haslo };
 }
 let zegar = Date.parse('2026-10-21T09:00:00Z');
@@ -69,7 +74,7 @@ async function poprawMase(d, pid, sid, kg) {
 describe('P-KOPIA-REV: „Scal kopię konta” zachowuje rewizję i chwilę zmiany wersji z kopii', () => {
   it('nowa karta z kopii (N bez tej karty): wersja z rev i updatedAtISO kopii; po synchronizacji z P poprawka zostaje na obu', async () => {
     sztucznyZegar();
-    const P = await urzadzenie(), C = await urzadzenie(), N = await urzadzenie();
+    const P = await urzadzenie(), C = await urzadzenie(P), N = await urzadzenie(P);
     const a = await zapisz(P, jan(60, 19));
     const s2 = await zapisz(P, jan(66, 20), { patientId: a.patientId });
     await sync(P, C);
@@ -87,7 +92,7 @@ describe('P-KOPIA-REV: „Scal kopię konta” zachowuje rewizję i chwilę zmia
 
   it('karta już jest (N ma starsze wersje): dopisana wersja z rev i updatedAtISO kopii; po synchronizacji z P poprawka zostaje na obu', async () => {
     sztucznyZegar();
-    const P = await urzadzenie(), C = await urzadzenie(), N = await urzadzenie();
+    const P = await urzadzenie(), C = await urzadzenie(P), N = await urzadzenie(P);
     const a = await zapisz(P, jan(60, 19));
     await sync(P, N);
     const s2 = await zapisz(P, jan(66, 20), { patientId: a.patientId });

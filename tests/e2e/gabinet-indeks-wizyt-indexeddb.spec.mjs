@@ -14,7 +14,7 @@ test.beforeEach(async ({ page }) => {
     body: '<!doctype html><meta charset="utf-8"><title>Fikcyjny sejf wizyt</title>'
       + '<script src="/vilda_crypto.js"></script><script src="/vilda_clinical_crypto.js"></script>'
       + '<script src="/vilda_patient_checkpoint_store.js"></script><script src="/vilda_patient_checkpoint.js"></script>'
-      + '<script src="/vilda_vault.js"></script>'
+      + '<script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>'
       + '<script type="module">import {readStoredRecentVisitIndex} from "/tests/support/gabinet-indeks-wizyt.mjs";window.readStoredRecentVisitIndex=readStoredRecentVisitIndex;</script>',
   }));
   await page.addInitScript(indexId => {
@@ -47,11 +47,15 @@ test.beforeEach(async ({ page }) => {
       const directory = await vault.listPatients({ strict: true });
       const rows = await database('snapshots', 'readonly', store => store.getAll());
       const sources = new Set(rows.map(row => row.payloadCipher.data));
-      const decrypt = window.VildaCrypto.decryptString, digest = crypto.subtle.digest;
+      const snapshotIds = new Set(rows.map(row => row.snapshotId));
+      const decrypt = crypto.subtle.decrypt, digest = crypto.subtle.digest;
       let snapshotDecrypts = 0, snapshotHashes = 0;
-      window.VildaCrypto.decryptString = function (key, iv, data) {
-        if (sources.has(data)) snapshotDecrypts++;
-        return decrypt.call(this, key, iv, data);
+      crypto.subtle.decrypt = function (algorithm, key, data) {
+        if (algorithm.additionalData) {
+          const identity = JSON.parse(new TextDecoder().decode(algorithm.additionalData));
+          if (identity[3] === 'snapshot' && snapshotIds.has(identity[5])) snapshotDecrypts++;
+        }
+        return decrypt.call(this, algorithm, key, data);
       };
       crypto.subtle.digest = function (algorithm, bytes) {
         const text = new TextDecoder().decode(bytes);
@@ -65,7 +69,7 @@ test.beforeEach(async ({ page }) => {
           if (latest) rank.push({ patientId: entry.patientId, ...latest });
         }
         await reader.finish(directory.map(entry => entry.patientId));
-      } finally { reader.dispose(); window.VildaCrypto.decryptString = decrypt; crypto.subtle.digest = digest; }
+      } finally { reader.dispose(); crypto.subtle.decrypt = decrypt; crypto.subtle.digest = digest; }
       const canonical = [];
       for (const entry of directory) {
         const latest = await vault.getRecentVisit(entry.patientId, cutoff, { directoryEntry: entry });
@@ -124,7 +128,9 @@ async function rank(page, expected, cutoff = end, expectedHashes) {
 }
 
 function damaged(cipher) {
-  return { ...cipher, data: (cipher.data[0] === 'A' ? 'B' : 'A') + cipher.data.slice(1) };
+  const position = Math.floor(cipher.data.length / 2);
+  const char = cipher.data[position] === 'A' ? 'B' : 'A';
+  return { ...cipher, data: cipher.data.slice(0, position) + char + cipher.data.slice(position + 1) };
 }
 
 test('zaszyfrowany indeks przeżywa F5 i weryfikuje bajty migawki także bez zmiany IV i daty', async ({ page }) => {
@@ -167,6 +173,16 @@ test('uszkodzony, przestarzały lub pominięty pomocniczy zapis nie zmienia kole
   await page.evaluate(row => window.visitIndexTest.writeIndex(row), { ...stored, cipher: damaged(stored.cipher) });
   await reopen(page, userId);
   expect(await rank(page, all)).toBe(4);
+  const previousSchema = await page.evaluate(async cipher => {
+    const vault = window.VildaVault;
+    const envelope = await vault.decryptPayloadForCurrentUser(cipher.iv, cipher.data);
+    envelope.schema = 'vilda-recent-visit-index-v1';
+    return vault.encryptPayloadForCurrentUser(envelope);
+  }, stored.cipher);
+  await page.evaluate(row => window.visitIndexTest.writeIndex(row), { id: indexId, cipher: previousSchema });
+  await reopen(page, userId);
+  expect(await rank(page, all)).toBe(4);
+
   const wrongFormat = await page.evaluate(async cipher => {
     const vault = window.VildaVault;
     const envelope = await vault.decryptPayloadForCurrentUser(cipher.iv, cipher.data);
@@ -253,14 +269,24 @@ test('indeks pozostaje poza zbiorem danych używanym przez prywatny import, kopi
     const accountBinding = await window.VildaClinicalCrypto.deriveLocalBinding(userId);
     const session = vault.captureSyncOperationSession();
     const assertCurrent = () => vault.assertSyncOperationSession(session);
+    const transfer = crypto.parseEnvelope(await vault.exportVaultBackup());
+    const key = await crypto.unwrapMasterFromEnvelope(transfer, password);
+    const { payload: backup } = await crypto.readEnvelopeContents(transfer, key);
+    const wrappingKey = await crypto.deriveKey(password, transfer.kdf.salt, transfer.kdf.iterations);
+    const master = await crypto.decryptBytes(wrappingKey, transfer.wrappedMasterKey.iv, transfer.wrappedMasterKey.data);
+    let records;
+    try { records = await window.VildaPatientRecordCrypto.forAccount(new Uint8Array(master), assertCurrent); }
+    finally { new Uint8Array(master.buffer || master).fill(0); }
     const source = await modules.workspaceSource.captureWorkspaceSource({
       readNativeImage: () => modules.readNativeWorkspaceImage({ indexedDB, name: vault.USER_DB_PREFIX + userId,
         accountId: userId, accountBinding, assertCurrent, registerCleanup: () => () => {} }),
-      decrypt: (iv, data) => vault.decryptPayloadForCurrentUser(iv, data), assertCurrent,
+      decrypt(iv, data, record) {
+        if (!record) return vault.decryptPayloadForCurrentUser(iv, data);
+        if (record.kind === 'header') return records.openHeader(record.patientId, {iv, data});
+        if (record.kind === 'snapshot') return records.openSnapshot(record.patientId, record.snapshotId, {iv, data});
+        throw new Error('Nieoczekiwany rodzaj zapisu w fikcyjnej karcie');
+      }, assertCurrent,
     });
-    const transfer = crypto.parseEnvelope(await vault.exportVaultBackup());
-    const key = await crypto.unwrapMasterFromEnvelope(transfer, password);
-    const backup = await crypto.decryptJson(key, transfer.payload.iv, transfer.payload.data);
     const sync = await vault.exportSyncPayload();
     const markers = [indexId, 'vilda_recent_visits_v1_' + userId, cached.cipher.data];
     const hasCache = text => markers.some(marker => text.includes(marker));
@@ -470,24 +496,24 @@ async function holdFirstHeader(page, patientId, requests) {
   await page.evaluate(async ({ patientId, requests, cutoff }) => {
     const vault = window.VildaVault, test = window.visitIndexTest;
     const header = await test.database('patients', 'readonly', store => store.get(patientId));
-    const decrypt = window.VildaCrypto.decryptString;
+    const decrypt = crypto.subtle.decrypt;
     const probe = window.batchReadTest = { current: true, release: null };
     const reader = vault.createRecentVisitReader({ isCurrent: () => probe.current });
     probe.reader = reader;
     const waiting = new Promise(resolve => {
-      window.VildaCrypto.decryptString = async function (key, iv, data) {
-        if (data === header.headerCipher.data && !probe.release) {
+      crypto.subtle.decrypt = async function (algorithm, key, data) {
+        if (btoa(String.fromCharCode(...algorithm.iv)) === header.headerCipher.iv && !probe.release) {
           const held = new Promise(release => { probe.release = release; });
           resolve();
           await held;
         }
-        return decrypt.call(this, key, iv, data);
+        return decrypt.call(this, algorithm, key, data);
       };
     });
     probe.first = reader.getRecentVisitBatch(requests.map(patientId => ({ patientId })), cutoff)
       .then(rows => ({ rows }), error => ({ code: error.code }));
     await waiting;
-    window.VildaCrypto.decryptString = decrypt;
+    crypto.subtle.decrypt = decrypt;
   }, { patientId, requests, cutoff: end });
 }
 

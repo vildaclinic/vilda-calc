@@ -40,16 +40,15 @@ afterEach(() => sprzatnij());
 const PING = 'vilda-note-changed-ping-v1';
 const PREF_HASLA = 'PASSWORD_CHANGED_REMOTELY_AT';
 const kolejnaTura = () => new Promise((r) => { setImmediate(r); });
-const kopia = (x) => JSON.parse(JSON.stringify(x));
 const blokadaNotatki = (id) => `vilda-note-${id}`;
 const opisZdarzenia = (e) => `${e.typ}(${e.dane && e.dane.action}) w sesji ${e.sesja}`;
 
-// Ładunek „innego urządzenia” (osobne okno i konto, bez danych logowania): karta z notatkami pacjenta i listy.
-async function ladunekZInnegoUrzadzenia({ notatki = 0, listy = 0 } = {}) {
+// Ładunek „innego urządzenia” (osobne okno sparowane z kontem A): karta z notatkami pacjenta i listy.
+async function ladunekZInnegoUrzadzenia(d, { notatki = 0, listy = 0 } = {}) {
   const o = okno({ krypto: false });
   const z = o.win.VildaVault;
   z.setStorageAdapter(z.createInMemoryAdapter());
-  await z.createUser('Inne#Urzadzenie!2026cc', { label: 'Inne urządzenie (fikcyjne)', iterations: 1000 });
+  await z.importSyncCode(await d.v.exportSyncCode(d.A.haslo), d.A.haslo, { label: 'Inne urządzenie (fikcyjne)' });
   if (notatki) {
     const p = await z.savePatient(naglowek(2), { dedup: false });
     for (let i = 1; i <= notatki; i += 1) {
@@ -91,7 +90,7 @@ async function urzadzenieZPreferencjami() {
 // w chwili wysyłki), atrapa VildaSync (bez sieci). Synchronizacja włączona po przygotowaniu kont. Integracja buduje
 // deltę notatki asynchronicznie (getSyncMaterial → buildNoteDelta → sendBeacon) — obietnice tych wywołań trafiają do
 // rejestru `ruch`, a ucichnij() czeka, aż wszystkie się rozstrzygną.
-async function urzadzenieZIntegracja({ przygotujB = null } = {}) {
+async function urzadzenieZIntegracja() {
   const slad = { wysylki: [], ruch: [] };
   let d = null;
   const zapisz = (rodzaj, url, body) => slad.wysylki.push({ rodzaj, url: String(url), body, sesja: d ? d.sesja() : null });
@@ -102,14 +101,13 @@ async function urzadzenieZIntegracja({ przygotujB = null } = {}) {
     dodatki: {
       Blob,
       VILDA_SYNC_WORKER_URL: ADRES_CHMURY,
-      VildaSync: { syncPush: pusto, syncFull: pusto, syncPull: pusto },
+      VildaSync: { detectApi:async () => ({features:['events']}), syncPush: pusto, syncFull: pusto, syncPull: pusto },
       fetch(url, init) { zapisz('fetch', url, init && init.body); return Promise.resolve({ ok: true, status: 204 }); },
     },
   });
   const slot = { A: (await d.v.getSyncMaterial()).slotId };
   await d.zaloguj('B');
   slot.B = (await d.v.getSyncMaterial()).slotId;
-  if (przygotujB) await przygotujB(d);
   await d.zaloguj('A');
   d.win.localStorage.setItem('vilda-sync-enabled-v1', 'true');
   for (const metoda of ['getSyncMaterial', 'buildNoteDelta', 'buildNoteTombstoneDelta']) {
@@ -169,7 +167,7 @@ describe('P-SESJA-ZAPISU: powiadomienia scalania tylko w sesji, w której scalan
       ['A', 'ponowne zalogowanie konta A'],
     ])('%s (%s): po zmianie sesji brak powiadomień o notatkach, pingu i wysyłki delty', async (wariant) => {
       const d = await urzadzenieZIntegracja();
-      const ladunek = await ladunekZInnegoUrzadzenia({ notatki: 2 });
+      const ladunek = await ladunekZInnegoUrzadzenia(d, { notatki: 2 });
       const s = await scalanieNotatekCzeka(d, ladunek);
       expect(await notatkiKonta(d, 'A'), 'pierwsza notatka zapisana w A przed zmianą sesji').toEqual([s.pierwsza]);
       const pingPrzed = d.win.localStorage.getItem(PING);
@@ -190,16 +188,17 @@ describe('P-SESJA-ZAPISU: powiadomienia scalania tylko w sesji, w której scalan
     });
 
     it('B1-kol: zalogowanie B, które ma własne notatki o tych samych identyfikatorach: po zmianie sesji brak powiadomień, pingu i wysyłki delty', async () => {
-      const ladunek = await ladunekZInnegoUrzadzenia({ notatki: 2 });
+      const d = await urzadzenieZIntegracja();
+      const ladunek = await ladunekZInnegoUrzadzenia(d, { notatki: 2 });
       const ids = ladunek.patientNotes.map((n) => n.id).sort();
-      const d = await urzadzenieZIntegracja({
-        async przygotujB(u) {
-          await u.v.mergeSyncPayload(kopia(ladunek));
-          for (const n of ladunek.patientNotes) {
-            await u.v.savePatientNote({ id: n.id, patientId: n.patientId, title: `${n.title} w koncie B`, body: 'Treść fikcyjna konta B', category: 'wynik-badania' });
-          }
-        },
-      });
+      d.win.localStorage.setItem('vilda-sync-enabled-v1', 'false');
+      await d.zaloguj('B');
+      await d.v.savePatient(naglowek(2), {patientId:ladunek.patients[0].patientId,dedup:false});
+      for (const n of ladunek.patientNotes) {
+        await d.v.savePatientNote({ id: n.id, patientId: n.patientId, title: `${n.title} w koncie B`, body: 'Treść fikcyjna konta B', category: 'wynik-badania' });
+      }
+      await d.zaloguj('A');
+      d.win.localStorage.setItem('vilda-sync-enabled-v1', 'true');
       expect(await notatkiKonta(d, 'B'), 'konto B ma notatki o tych samych identyfikatorach').toEqual(ids);
       const s = await scalanieNotatekCzeka(d, ladunek);
       expect(await notatkiKonta(d, 'A'), 'pierwsza notatka zapisana w A przed zmianą sesji').toEqual([s.pierwsza]);
@@ -221,7 +220,7 @@ describe('P-SESJA-ZAPISU: powiadomienia scalania tylko w sesji, w której scalan
 
   it('B2: listy — zalogowanie B zaraz po drugim zapisie listy w A: po zmianie sesji brak onPatientListChanged', async () => {
     const d = await urzadzenie();
-    const ladunek = await ladunekZInnegoUrzadzenia({ listy: 2 });
+    const ladunek = await ladunekZInnegoUrzadzenia(d, { listy: 2 });
     expect(ladunek.patientLists.length).toBe(2);
     const hak = d.przelaczPo({ metoda: 'putPatientListForUser', konto: 'A', ktory: 2 }, 'B');
     const r = await wynik(d.v.mergeSyncPayload(ladunek));
@@ -255,7 +254,7 @@ describe('P-SESJA-ZAPISU: powiadomienia scalania tylko w sesji, w której scalan
   describe('B4: kontrole w jednej sesji (te same ładunki, bez zmiany sesji)', () => {
     it('notatki pacjenta: dwa powiadomienia {action: merge} w A, ping i dwa echa delt do slotu A', async () => {
       const d = await urzadzenieZIntegracja();
-      const ladunek = await ladunekZInnegoUrzadzenia({ notatki: 2 });
+      const ladunek = await ladunekZInnegoUrzadzenia(d, { notatki: 2 });
       const ids = ladunek.patientNotes.map((n) => n.id).sort();
       const s = await scalanieNotatekCzeka(d, ladunek);
       await s.zwolnijDruga();
@@ -271,8 +270,11 @@ describe('P-SESJA-ZAPISU: powiadomienia scalania tylko w sesji, w której scalan
       expect(d.wysylkiOd(s.wysylkiOd), 'dwa echa delt notatek do slotu A').toEqual(['beacon do slotu A w sesji A', 'beacon do slotu A w sesji A']);
       const echa = [];
       for (const w of d.slad.wysylki.slice(s.wysylkiOd)) {
-        const { payload } = JSON.parse(typeof w.body === 'string' ? w.body : await w.body.text());
+        const {events} = JSON.parse(typeof w.body === 'string' ? w.body : await w.body.text());
+        expect(events).toHaveLength(1);
+        const [payload] = events;
         const delta = await d.v.decryptPayloadForCurrentUser(payload.iv, payload.data);
+        expect(delta.eventBinding).toEqual({version:1,slotId:d.slot.A,epoch:0,eid:payload.eid});
         echa.push(...(delta.patientNotes || []).map((n) => n.id));
       }
       expect(echa.sort(), 'echa niosą obie scalone notatki (odszyfrowane kluczem A)').toEqual(ids);
@@ -280,7 +282,7 @@ describe('P-SESJA-ZAPISU: powiadomienia scalania tylko w sesji, w której scalan
 
     it('listy: jedno powiadomienie {action: merge} w A', async () => {
       const d = await urzadzenie();
-      const ladunek = await ladunekZInnegoUrzadzenia({ listy: 2 });
+      const ladunek = await ladunekZInnegoUrzadzenia(d, { listy: 2 });
       const start = d.znacznik();
       const r = await wynik(d.v.mergeSyncPayload(ladunek));
       expect(r.ok, `scalanie w jednej sesji kończy się powodzeniem (${r.komunikat})`).toBe(true);

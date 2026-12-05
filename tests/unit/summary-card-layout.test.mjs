@@ -1,7 +1,7 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-function setup({ columns = '400px 400px', contentHeight = 1100, hidden = false } = {}) {
+function setup({ columns = '400px 400px', contentHeight = 1100, hidden = false, html = false } = {}) {
   const nodes = new Map(), listeners = new Map(), frames = new Map(), observed = [], mutations = [];
   let sequence = 0;
   function element(id, rect = {}, computed = {}) {
@@ -67,9 +67,10 @@ function setup({ columns = '400px 400px', contentHeight = 1100, hidden = false }
     requestAnimationFrame: callback => { const id = ++sequence; frames.set(id, callback); return id; },
     ResizeObserver: class { constructor(callback) { this.callback = callback; } observe(node) { observed.push({ node, callback: this.callback }); } },
   };
+  if (html) loadBrowserScript('vilda_html.js', win);
   loadBrowserScript('vilda_summary_layout.js', win);
   return {
-    api: win.VildaSummaryLayout, form, fieldset, doctor, card, content, puberty,
+    win, api: win.VildaSummaryLayout, form, fieldset, doctor, card, content, puberty,
     hint: nodes.get('vildaSummaryScrollHint'), observed, mutations,
     event: name => listeners.get(name)?.(),
     resize: () => observed.forEach(item => item.callback()),
@@ -232,5 +233,43 @@ describe('summary card — measured two-column layout', () => {
     e.event('vilda:professional-summary-updated');
     expect(e.card.classList.contains('vilda-summary-height-matched')).toBe(false);
     expect(e.hint.hidden).toBe(true);
+  });
+});
+
+// P-GABINET-OTWARCIE-KARTY: inside a synchronous restoration every summary render
+// and tab update asked for this measurement and forced a layout of the half-restored
+// form. It now runs once, after the restored cards are presented.
+describe('summary card — one measurement per restoration', () => {
+  it('measures once after a batched restoration and immediately outside it', () => {
+    const e = setup({ html: true });
+    const measured = () => e.fieldset.getBoundingClientRect.mock.calls.length;
+    const start = measured();
+    e.fieldset.rect.height = 850;
+    let during;
+    e.win.VildaHtml.withResultRefreshBatch(() => {
+      for (let index = 0; index < 20; index += 1) {
+        e.api.refresh();
+        e.event('vilda:professional-summary-updated');
+      }
+      during = measured();
+    });
+    expect(during).toBe(start);
+    const once = measured() - start;
+    expect(once).toBeGreaterThan(0);
+    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('810px');
+    e.fieldset.rect.height = 900;
+    const ordinary = measured();
+    e.api.refresh();
+    expect(measured() - ordinary).toBe(once);
+    expect(e.card.style.getPropertyValue('--vilda-summary-card-height')).toBe('860px');
+  });
+
+  it('a failed deferred measurement is logged and does not fail the restoration', () => {
+    const e = setup({ html: true });
+    const logged = [];
+    e.win.vildaLogSwallowedCatch = (file, error) => logged.push([file, error.message]);
+    e.win.getComputedStyle = () => { throw new Error('fikcyjna awaria pomiaru'); };
+    expect(() => e.win.VildaHtml.withResultRefreshBatch(() => e.api.refresh())).not.toThrow();
+    expect(logged).toEqual([['vilda_summary_layout.js', 'fikcyjna awaria pomiaru']]);
   });
 });

@@ -1,3 +1,6 @@
+import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { afterEach, describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -31,7 +34,7 @@ async function device({ account = true, seed = true } = {}) {
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setEphemeralMode(true); vault.setStorageAdapter(adapter); devices.push(vault);
   const password = 'Fictional#TreatmentHydration!' + ++serial;
-  if (account) await vault.createUser(password, { iterations: 1000, label: 'Fikcyjny sejf synchronizacji R4', deferServerContact: true });
+  if (account) await profilTegoSamegoKonta(win, password, { iterations: 1000, label: 'Fikcyjny sejf synchronizacji R4', deferServerContact: true });
   const patientId = account && seed ? (await vault.savePatient(PATIENT)).patientId : null;
   return { win, vault, adapter, password, patientId, userId: vault.getCurrentUser()?.userId || null };
 }
@@ -112,7 +115,7 @@ describe('treatment documents stored without their context adopt it from the sam
     const problem = await scope(computer, computer.patientId).createDiagnosis(diagnosis());
     await phone.vault.mergeSyncPayload(withoutContext(await computer.vault.exportSyncPayload()));
     expect((await rows(phone, computer.patientId)).map(row => row.context)).toEqual([null]);
-    await phone.vault.applyEncryptedDelta(await computer.vault.buildNoteDelta(problem.id));
+    await deliverDirectDelta(phone.vault, await computer.vault.buildNoteDelta(problem.id));
     expect(await rows(phone, computer.patientId)).toEqual(await rows(computer, computer.patientId));
     expect((await scope(phone, computer.patientId).read()).diagnoses.map(entry => entry.id)).toEqual([problem.id]);
   });
@@ -247,7 +250,7 @@ describe('equal-version repair of a treatment document created within a visit', 
       if (deleted) await phone.vault.removePatientNote(problem.id);
       const tombstone = await phone.adapter.getPatientNoteTombstoneForUser(phone.userId, problem.id);
       const seen = events(phone);
-      await phone.vault.applyEncryptedDelta(delta);
+      await deliverDirectDelta(phone.vault, delta);
       if (deleted) {
         await phone.vault.mergeSyncPayload(full);
         expect(tombstone).toBeTruthy();
@@ -258,7 +261,7 @@ describe('equal-version repair of a treatment document created within a visit', 
         expect(await phone.vault.getPatientNote(problem.id)).toMatchObject({ visitContext, treatmentContext: full.patientNotes[0].treatmentContext });
         const healed = await stored(phone, problem.id);
         expect(healed.metadata).toEqual(metadata);
-        await phone.vault.applyEncryptedDelta(delta);
+        await deliverDirectDelta(phone.vault, delta);
         expect(await stored(phone, problem.id)).toEqual(healed); expect(seen).toEqual([problem.id + ':merge']);
       }
     }
@@ -273,7 +276,10 @@ describe('equal-version repair of a treatment document created within a visit', 
     const full = await computer.vault.exportSyncPayload(), revision = full.patientNotes.find(note => note.id === saved.revisionId);
     expect(revision).toMatchObject({ category: 'observation', profileContext: { kind: 'patient-profile' } });
     const phone = await device({ seed: false });
-    await mergePlain(phone, full, ['profileContext', 'visitContext']);
+    const backup = await rebuildTestBackup(computer.win.VildaCrypto, await computer.vault.exportVaultBackup(), computer.password, payload => {
+      for (const note of payload.patientNotes) { delete note.profileContext; delete note.visitContext; }
+    });
+    await phone.vault.mergeVaultBackup(backup, computer.password);
     const before = await stored(phone, revision.id), seen = events(phone);
     await phone.vault.mergeSyncPayload(full);
     const localRevision = (await phone.vault.exportSyncPayload()).patientNotes.find(note => note.id === revision.id);

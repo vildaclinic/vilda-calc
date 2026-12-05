@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
@@ -80,17 +81,15 @@ async function urzadzenie() {
   const win = okno(locks);
   const sejf = win.VildaVault;
   sejf.setStorageAdapter(sejf.createInMemoryAdapter());
-  const konto = await sejf.createUser(HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
-  const zrodlo = okno(null).VildaVault;
+  const konto = await profilTegoSamegoKonta(win,HASLO, { label: 'Fikcyjna Lekarka', iterations: 1000 });
+  const inne = okno(null), zrodlo = inne.VildaVault;
   zrodlo.setStorageAdapter(zrodlo.createInMemoryAdapter());
-  await zrodlo.createUser('Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
+  await profilTegoSamegoKonta(inne,'Inne#Urzadzenie!2026aa', { label: 'Inne urządzenie', iterations: 1000 });
   const A = await zrodlo.savePatient(naglowek(1), { dedup: false });
-  const pA = await zrodlo.exportSyncPayload();
+  const pA = await zrodlo.buildPatientDelta(A.patientId);
   const B = await zrodlo.savePatient(naglowek(2), { dedup: false });
-  const pB = await zrodlo.exportSyncPayload();
-  pB.patients = pB.patients.filter((p) => p.patientId === B.patientId);
-  for (const p of [pA, pB]) { delete p.credential; delete p.passkeys; }
-  const delty = [{ seq: 1, payload: await sejf.encryptPayloadForCurrentUser(pA) }, { seq: 2, payload: await sejf.encryptPayloadForCurrentUser(pB) }];
+  const pB = await zrodlo.buildPatientDelta(B.patientId);
+  const delty = [pA,pB].map(({eid,iv,data},index) => ({seq:index+1,eid,payload:{iv,data}}));
   const material = await sejf.getSyncMaterial(), slot = material.slotId;
   const iv = crypto.getRandomValues(new Uint8Array(12));
   const clear = new TextEncoder().encode(JSON.stringify(await sejf.exportSyncPayload()));
@@ -108,7 +107,7 @@ async function urzadzenie() {
     if (u.pathname.endsWith('/changes')) {
       const od = Number(u.searchParams.get('since')) || 0;
       zapytania.push(od);
-      return odp(200, { deltas: delty.filter((d) => d.seq > od), headSeq: 2 });
+      return odp(200, { deltas: delty.filter((d) => d.seq > od), headSeq: 2, oldestSeq: 1, format: 'sql' });
     }
     if (u.pathname.endsWith('/blob')) {
       if (init.headers?.['If-None-Match'] === '"'+ETAG+'"') return odp(304,{});
@@ -120,10 +119,10 @@ async function urzadzenie() {
   const wyniki = [];
   let wToku = 0;
   const stosuj = sejf.applyEncryptedDelta;
-  sejf.applyEncryptedDelta = async (payload) => {
+  sejf.applyEncryptedDelta = async (payload,expected) => {
     wToku += 1;
     try {
-      const w = await stosuj(payload);
+      const w = await stosuj(payload,expected);
       wyniki.push(w ? 'ok' : 'null');
       return w;
     } catch (e) {
@@ -132,7 +131,7 @@ async function urzadzenie() {
     } finally { wToku -= 1; }
   };
   loadBrowserScript('vilda_sync.js', win);
-  return { win, sejf, konto, locks, A, B, zapytania, wyniki, wToku: () => wToku, kursor: () => win.localStorage.getItem('vilda-sync-cursor-v2:0:'+slot+':'+encodeURIComponent(konto.userId)) };
+  return { win, sejf, konto, locks, A, B, zapytania, wyniki, wToku: () => wToku, kursor: () => win.localStorage.getItem('vilda-sync-cursor-v3:0:'+slot+':'+encodeURIComponent(konto.userId)) };
 }
 
 /* Blokada karty A trzymana przez test (np. zapis tej karty w innej ramce): drenaż czeka w kroku scalania delty d1. */

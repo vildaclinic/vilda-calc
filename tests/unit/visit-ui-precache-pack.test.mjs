@@ -64,19 +64,21 @@ describe('independent visit UI resources in one verified transport', () => {
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
-    expect(urls).toHaveLength(62);
+    expect(urls).toHaveLength(64);
+    expect(urls).toContain('/vilda_patient_record_crypto.js?v=1');
+    expect(urls).toContain('/vilda_patient_record_history.js?v=1');
     expect(urls).toContain('/vilda_przerwana_praca.js?v=1');
-    expect(urls).toContain('/vilda_sync_epoch.js?v=2');
-    expect(urls).toContain('/vilda_epoch_sync.js?v=2');
+    expect(urls).toContain('/vilda_sync_epoch.js?v=4');
+    expect(urls).toContain('/vilda_epoch_sync.js?v=5');
     // P-GH-DO-KARTY etap 4a (rata 2): blok punktów leczenia ładowany na żądanie z vilda_patient_treatment_ui.js.
-    expect(urls).toContain('/vilda_gh_punkty_karta.js?v=1');
+    expect(urls).toContain('/vilda_gh_punkty_karta.js?v=2');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=4');
     expect(urls).toContain('/vilda_home_gabinet.css?v=22');
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=13');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
     expect(urls).toContain('/vilda_home_gabinet_start.js?v=20');
-    expect(urls).toContain('/vilda_home_encounter.js?v=17');
-    expect(urls).toContain('/vilda_home_gabinet.js?v=38');
+    expect(urls).toContain('/vilda_home_encounter.js?v=19');
+    expect(urls).toContain('/vilda_home_gabinet.js?v=40');
     expect(urls).toContain('/vilda_home_visit_scene.css?v=3');
     expect(urls).toContain('/vilda_home_visit_detail.css?v=2');
     expect(urls).toContain('/vilda_home_visit_projection.js?v=3');
@@ -87,7 +89,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_comparison_clinical.js?v=5');
     expect(urls).toContain('/vilda_home_visit_comparison.js?v=6');
     expect(urls).toContain('/vilda_home_visit_comparison.css?v=5');
-    expect(urls).toContain('/vilda_ui_intents.js?v=4');
+    expect(urls).toContain('/vilda_ui_intents.js?v=5');
     expect(urls).toContain('/vilda_home_perinatal.js?v=3');
     expect(urls).toContain('/vilda_home_growth.js?v=13');
     expect(urls).toContain('/vilda_sga_birth_results.css?v=1');
@@ -98,7 +100,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_diet.js?v=8');
     expect(urls).toContain('/vilda_home_diet_bmi.css?v=1');
     expect(urls).toContain('/vilda_home_diet.css?v=6');
-    expect(urls).toContain('/vilda_home_dialog_history.js?v=2');
+    expect(urls).toContain('/vilda_home_dialog_history.js?v=3');
     expect(urls).toContain('/vilda_home_patient_data.js?v=4');
     expect(urls).toContain('/vilda_home_patient_note_host.js?v=2');
     expect(urls).toContain('/vilda_home_patient_note_host.css?v=1');
@@ -106,8 +108,8 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_patient.css?v=2');
     expect(urls).toContain('/vilda_home_patient_native.js?v=25');
     expect(urls).toContain('/vilda_home_patient_native.css?v=15');
-    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=12');
-    expect(urls).toContain('/vilda_patient_treatment_ui.css?v=7');
+    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=13');
+    expect(urls).toContain('/vilda_patient_treatment_ui.css?v=8');
     expect(urls).toContain('/vilda_home_patient_native_note.js?v=3');
     expect(urls).toContain('/vilda_icd10_pl_data.js?v=1');
     expect(urls).toContain('/vilda_icd10_search.js?v=1');
@@ -123,7 +125,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_tools_anthropometry.js?v=3');
     expect(urls).toContain('/vilda_home_tools_nutrition.js?v=2');
     expect(urls).toContain('/vilda_home_tools_intake.js?v=2');
-    expect(urls).toContain('/vilda_home_workspace.js?v=14');
+    expect(urls).toContain('/vilda_home_workspace.js?v=15');
     expect(urls).toContain('/vilda_home_workspace.css?v=13');
     expect(w.requests).toHaveLength(1);
     expect(w.requests[0].url).toBe('https://vilda.test' + scope + config.url.slice(1));

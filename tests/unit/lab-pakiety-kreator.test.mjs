@@ -370,9 +370,9 @@ describe('pakiety należą do konta: prawdziwy adapter i sejf, dwa urządzenia',
   async function dwaUrzadzenia() {
     const haslo = 'Pakiety#Sync!2026x';
     const A = loadDevice();
-    const utworzone = await A.vault.createUser(haslo, { label: 'A', iterations: 10000 });
+    await A.vault.createUser(haslo, { label: 'A', iterations: 10000 });
     const B = loadDevice();
-    await B.vault.createUser(haslo, { label: 'B', iterations: 10000, recoveryKey: utworzone.recoveryKey });
+    await B.vault.importSyncCode(await A.vault.exportSyncCode(haslo), haslo, { label: 'B' });
     return { A, B };
   }
   const chwila = () => new Promise((r) => { setTimeout(r, 0); });

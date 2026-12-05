@@ -7,7 +7,7 @@
 // pobranie próbuje od nowa. Wysyłka, rejestracja i blob bez zmian (strażnik źródła L9).
 //
 // Liczniki: delta z WebSocket (applyDelta w integracji) odświeża widok także po nowej albo zmienionej wizycie w
-// istniejącej karcie; drenaż (wt, Bdz_czyZmiana) i WebSocket — po zmianach w Koszu, przycięciu, liście pacjentów,
+// istniejącej karcie; drenaż (Bdz_czyZmiana) i WebSocket — po zmianach w Koszu, przycięciu, liście pacjentów,
 // preferencji i kluczu logowania (te rodzaje przychodzą szybką synchronizacją dopiero z dziennikiem zdarzeń).
 //
 // Usterka atrapy trescWisi (tests/support/atrapa-workera-sync.mjs): nagłówki i połowa ciała, reszta po zwolnieniu, po ms
@@ -20,6 +20,7 @@ import { fileURLToPath } from 'node:url';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { tura, utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { cisza, sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
+import { AtrapaIDBKeyRange, utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { wytnijFunkcje } from './sesja-zapisu-uprzaz.mjs';
 
 const KORZEN = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -28,7 +29,7 @@ const ZRODLO_INT = fs.readFileSync(path.join(KORZEN, 'vilda_sync_integration.js'
 const T0 = Date.UTC(2026, 10, 11, 9, 0, 0);
 
 afterEach(async () => {
-  try { await sprzatnijUrzadzenia(); } finally { vi.restoreAllMocks(); vi.useRealTimers(); }
+  try { await sprzatnijUrzadzenia(); } finally { vi.restoreAllMocks(); vi.unstubAllGlobals(); vi.useRealTimers(); }
 });
 
 function falszyweTimery() {
@@ -52,9 +53,10 @@ async function czekajNa(obietnica, ms = 3000) {
 // Świat: A i B to samo konto, A zarejestrowane z kartą 1, B po pierwszym pobraniu; opcja flag na B.
 async function swiat(o = {}) {
   falszyweTimery();
-  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: false, zegar: zegarSterowany() });
-  const A = await utworzUrzadzenie({ atrapa, nazwa: 'A' });
-  const B = await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A });
+  const atrapa = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, zegar: zegarSterowany() });
+  if (o.native) vi.stubGlobal('IDBKeyRange', AtrapaIDBKeyRange);
+  const A = await utworzUrzadzenie({ atrapa, nazwa: 'A', ...(o.native ? {magazynSejfu:'natywny',indexedDB:utworzIndexedDB()} : {}) });
+  const B = await utworzUrzadzenie({ atrapa, nazwa: 'B', zBlizniaka: A, ...(o.native ? {magazynSejfu:'natywny'} : {}) });
   for (const [k, v] of Object.entries(o.flagi || {})) B.win.localStorage.setItem(k, v);
   await A.zapiszKarte(1);
   expect((await A.sync.syncPush()).action).toBe('registered');
@@ -189,6 +191,9 @@ describe('P-SYNC-LIMIT-ODCZYTU — limit odczytu treści w ścieżce pobierania'
       await czekajNa((async () => { for (;;) { if (s.atrapa.ruch('B').konsumpcje === 0) return; await tura(); } })());
     } finally { u.zwolnij(); }
     await cisza([s.A, s.B]);
+    expect(await maKarte(s.B, pid)).toBe(false);
+    await s.A.sync.syncPull();
+    await s.A.sync.syncPush();
     await s.B.sync.syncPull();
     await cisza([s.A, s.B]);
     expect(await maKarte(s.B, pid)).toBe(true);
@@ -215,58 +220,72 @@ describe('P-SYNC-LIMIT-ODCZYTU — odświeżenie widoku po scaleniu delty z WebS
   // Prawdziwe Ft z vilda_sync_integration.js (z zależnościami straży formatu) w oknie B; nt() — licznik odświeżeń
   // (w integracji: vilda:sync-merged, kanał i przekaz do ramek). Jak WYSLIJ_DELTE w tests/support/urzadzenie-sync.mjs.
   function applyDelta(win, nt) {
-    const funkcje = ['s', 'v', 'WorkspaceIntegrationProtected', 'PatientClinicalRouteFailure', 'PatientClinicalLegacyAllowed', 'Ft']
+    const funkcje = ['s', 'v', 'h', 'Bwp_dziennik', 'WorkspaceIntegrationOwner', 'DirectDeltaSession',
+      'WorkspaceIntegrationProtected', 'PatientClinicalRouteFailure', 'PatientClinicalLegacyAllowed', 'Ft']
       .map((n) => wytnijFunkcje(ZRODLO_INT, n)).join('\n');
-    return new Function('n', 'nt', funkcje + ';return Ft')(win, nt);
+    return new Function('n', 'nt', 'S', 'var DirectDeltaGeneration=0;'+funkcje+';return Ft')(win, nt, () => {});
   }
-  async function zastosuj(s, odswiezenia, ft, payload) {
+  async function wyslij(s, patientId) {
+    expect(await s.A.wyslijDelteKarty(patientId)).toBe(true);
+    await cisza([s.A,s.B]);
+    return structuredClone(s.atrapa.ramki.filter(x => x.ramka.type === 'delta').at(-1).ramka);
+  }
+  async function zastosuj(s, odswiezenia, ft, frame) {
     const n0 = odswiezenia.length;
-    ft(payload);
+    const receive = vi.spyOn(s.B.sync, 'applyRealtimeFrame');
+    ft(frame.payload, frame);
+    expect(receive).toHaveBeenCalledWith(frame);
+    const admission = await receive.mock.results.at(-1).value;
+    expect(admission.ok || admission.powod === 'kolejnosc', JSON.stringify(admission)).toBe(true);
+    receive.mockRestore();
     await cisza([s.A, s.B]);
     for (let k = 0; k < 20; k++) await tura();
     return odswiezenia.length - n0;
   }
   it('W1 [czerwony na bazie]: nowa i poprawiona wizyta w istniejącej karcie z drugiego urządzenia odświeżają widok od razu', async () => {
-    const s = await swiat();
+    const s = await swiat({native:true});
+    await s.B.sync.detectApi();
+    expect(s.B.sync.isEventLogEnabled()).toBe(true);
     const odswiezenia = [];
     const ft = applyDelta(s.B.win, () => odswiezenia.push(1));
     const k = await s.A.zapiszKarte(9);
-    expect(await zastosuj(s, odswiezenia, ft, await s.A.vault.buildPatientDelta(k.patientId)), 'nowa karta (jak dotąd)').toBe(1);
+    expect(await zastosuj(s, odswiezenia, ft, await wyslij(s, k.patientId)), 'nowa karta (jak dotąd)').toBe(1);
     const p = await s.A.vault.getPatient(k.patientId);
     const w = p.snapshots[p.snapshots.length - 1];
     vi.setSystemTime(Date.now() + 60e3);
     await s.A.vault.updateSnapshotPayload(k.patientId, w.snapshotId, { ...w.payload, user: { ...w.payload.user, weight: 74 } });
-    expect(await zastosuj(s, odswiezenia, ft, await s.A.vault.buildPatientDelta(k.patientId)), 'poprawka wizyty').toBe(1);
+    expect(await zastosuj(s, odswiezenia, ft, await wyslij(s, k.patientId)), 'poprawka wizyty').toBe(1);
     vi.setSystemTime(Date.now() + 60e3);
     await s.A.zapiszKarte(9, { zapis: { patientId: k.patientId } });
-    expect(await zastosuj(s, odswiezenia, ft, await s.A.vault.buildPatientDelta(k.patientId)), 'nowa wizyta w istniejącej karcie').toBe(1);
+    expect(await zastosuj(s, odswiezenia, ft, await wyslij(s, k.patientId)), 'nowa wizyta w istniejącej karcie').toBe(1);
   });
   it('W1k [kontrola]: echo tej samej delty bez zmian nie odświeża widoku (jak dotąd)', async () => {
-    const s = await swiat();
+    const s = await swiat({native:true});
+    await s.B.sync.detectApi();
+    expect(s.B.sync.isEventLogEnabled()).toBe(true);
     const odswiezenia = [];
     const ft = applyDelta(s.B.win, () => odswiezenia.push(1));
     const k = await s.A.zapiszKarte(10);
-    const d = await s.A.vault.buildPatientDelta(k.patientId);
+    const d = await wyslij(s, k.patientId);
     expect(await zastosuj(s, odswiezenia, ft, d)).toBe(1);
     expect(await zastosuj(s, odswiezenia, ft, d), 'echo bez zmian').toBe(0);
   });
 });
 
 describe('P-SYNC-LIMIT-ODCZYTU — strażniki źródła', () => {
-  const LICZNIKI = ['addedSnapshotCount', 'updatedSnapshotCount', 'trashedSnapshotCount', 'prunedSnapshotCount',
+  const LICZNIKI = ['addedPatientCount','deletedPatientCount','addedPatientNoteCount','updatedPatientNoteCount',
+    'deletedPatientNoteCount','mergedPatientCount','addedNoteCount','updatedNoteCount','deletedNoteCount','addedSnapshotCount', 'updatedSnapshotCount', 'trashedSnapshotCount', 'prunedSnapshotCount',
     'addedPatientListCount', 'updatedPatientListCount', 'deletedPatientListCount', 'updatedPreferenceCount',
     'addedPasskeyCount', 'removedPasskeyCount'];
   const nazwy = (t) => [...new Set([...t.matchAll(/\.(\w+Count)\b/g)].map((m) => m[1]))].sort();
-  it('L7: liczniki wt i Bdz_czyZmiana (19) oraz applyDelta w integracji (18, bez mergedPatientCount)', () => {
-    const wt = ZRODLO.slice(ZRODLO.indexOf('async function wt('), ZRODLO.indexOf('function Et('));
-    const i = ZRODLO.indexOf('function Bdz_czyZmiana(');
-    const bdz = ZRODLO.slice(i, ZRODLO.indexOf('\n}', i));
-    expect(nazwy(wt)).toHaveLength(19);
-    expect(nazwy(bdz)).toEqual(nazwy(wt));
-    for (const n of LICZNIKI) expect(nazwy(wt), n).toContain(n);
-    const ft = ZRODLO_INT.slice(ZRODLO_INT.indexOf('function Ft(t,Bwp_r){'), ZRODLO_INT.indexOf('/* P-KONTO-BEZ-SERWERA'));
+  it('L7: wszystkie 19 rodzajów zmiany w dzienniku odświeża widok przez integrację', () => {
+    const bdz = wytnijFunkcje(ZRODLO, 'Bdz_czyZmiana');
+    expect(nazwy(bdz)).toEqual([...LICZNIKI].sort());
+    const ft = ZRODLO_INT.slice(ZRODLO_INT.indexOf('function Ft(payload, frame) {'), ZRODLO_INT.indexOf('/* P-KONTO-BEZ-SERWERA'));
     expect(ft.length, 'Ft znalezione (E2-PR4e1: drugi argument — ramka realtime)').toBeGreaterThan(200);
-    expect(nazwy(ft)).toEqual(nazwy(wt).filter((n) => n !== 'mergedPatientCount'));
+    expect(ft).toContain('sync.applyRealtimeFrame(frame)');
+    expect(ft).toContain('result?.ok && result.zmiana === true');
+    expect(ft).not.toContain('applyEncryptedDelta');
   });
   it('L8: f() z limitem treści — kontroler przy odpowiedzi tylko z czwartym argumentem; limit bajtów obowiązuje również bez limitu czasu', () => {
     expect(ZRODLO).toContain('async function f(t,e,a,Btr){');
@@ -280,15 +299,17 @@ describe('P-SYNC-LIMIT-ODCZYTU — strażniki źródła', () => {
     expect(ile('"/changes?since="+n+"&limit="+Bdz_LIMIT,{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS)'), 'Yt').toBe(1);
     expect(ile('"/deltas",{method:"GET",headers:{Authorization:"Bearer "+e}},ct,Btr_LIMIT_STRONY_MS)'), 'Bt').toBe(1);
     expect(ile('"/status",{method:"GET",headers:{Authorization:"Bearer "+r}},Mt,Mt)'), 'status w pobraniu').toBe(2);
-    expect(ile('Btr_LIMIT_STRONY_MS'), 'deklaracja + 3 wywołania').toBe(4);
+    expect(wytnijFunkcje(ZRODLO, 'Bpr_ramka')).toContain('ct,Btr_LIMIT_STRONY_MS)');
+    expect(ile('Btr_LIMIT_STRONY_MS'), 'deklaracja + 4 ograniczone odczyty').toBe(5);
     // E2-PR4b (P-SYNC-ZDARZENIA): wysyłka zdarzeń dziennika ma własny limit 30 s także na treść (plan 3.2, pkt 3) —
     // jedno wywołanie f z czwartym argumentem i jeden odczyt Btr_json, poza pełną wysyłką, rejestracją i blobem.
     expect(ile("body: p.cialo }, Bze_LIMIT_MS, Bze_LIMIT_MS)"), 'POST /events').toBe(1);
-    expect(ile('await Btr_json('), 'odczyty JSON w starszych endpointach pozostają ograniczone').toBe(17);
+    expect(ile('await Btr_json('), 'odczyty JSON w starszych endpointach pozostają ograniczone').toBe(18);
     // Pełna kopia ma teraz osobne, ograniczone potwierdzenie, również dla archiwum.
-    const head = ZRODLO.slice(ZRODLO.indexOf('async function LegacySnapshotHead('), ZRODLO.indexOf('function LegacyCheckPayload('));
-    expect(head).toContain('setTimeout(()=>controller.abort(),Mt)');
-    expect(head).toContain('VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control)');
-    expect(head).toContain('finally { clearTimeout(timer); }');
+    expect(wytnijFunkcje(ZRODLO, 'LegacySnapshotHead')).toContain('await LegacyReadSnapshot(material,check)');
+    const odczyt = wytnijFunkcje(ZRODLO, 'LegacyReadSnapshot');
+    expect(odczyt).toContain('setTimeout(()=>controller.abort(),Mt)');
+    expect(odczyt).toContain('VildaNetworkBody.json(response,o.VildaNetworkBody.limits.control)');
+    expect(odczyt).toContain('finally { clearTimeout(timer); }');
   });
 });

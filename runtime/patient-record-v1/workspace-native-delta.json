@@ -1,0 +1,96 @@
+{
+  "baseModuleTreeSHA256": "0278bf7106c27008499d80c14acf3e2d733cccb52f3b06debbd91c443874cb25",
+  "baseFragmentSHA256": "b21e0f30357267e97aa9948814d48717fe7ffa7b19c68078d6cdddbabeb100d9",
+  "privateRevision": "f2130f8993aa9f07de8b4ef7970b2cf23127c8dc",
+  "fragments": [
+    {
+      "path": "client/patient-clinical-workspace-native/runtime-native.fragment.txt",
+      "baseSHA256": "e98e4a8bb62014c629279579f251dfc22c16d689cf862a204aea13c7a7448cb4",
+      "sha256": "4b2a7c5d90bbb055a1d6a766def2dc12e6f8ae00dc8bfaf9a828e8cc762a0a0a",
+      "changes": [
+        {
+          "before": "}\nfunction PatientWorkspaceClock() {\n",
+          "after": "}\nasync function PatientWorkspaceSealRecord(state, value, record) {\n  PatientWorkspaceCheck(state);\n  var cipher;\n  if (record && record.kind === 'profile-note') cipher = await PatientRecordSealNoteBody(record.snapshotId, record.patientId, value);\n  else cipher = record ? await PatientRecordSeal(record.kind, record.patientId, record.snapshotId, value) : await V(value);\n  PatientWorkspaceCheck(state);\n  return cipher;\n}\nasync function PatientWorkspaceOpenRecord(state, iv, data, record) {\n  PatientWorkspaceCheck(state);\n  var plain;\n  if (record && record.kind === 'profile-note') plain = await PatientRecordOpenNoteBody({id:record.snapshotId, patientId:record.patientId, bodyCipher:{iv:iv,data:data}});\n  else plain = record ? await PatientRecordOpen(record.kind, record.patientId, record.snapshotId, {iv:iv, data:data}) : await G(iv, data);\n  PatientWorkspaceCheck(state);\n  return plain;\n}\nfunction PatientWorkspaceClock() {\n"
+        },
+        {
+          "before": "    assertCurrent: function () { PatientWorkspaceCheck(state); },\n    encrypt: async function (value) { PatientWorkspaceCheck(state); var result = await V(value); PatientWorkspaceCheck(state); return result; },\n    decrypt: async function (iv, data) { PatientWorkspaceCheck(state); var result = await G(iv, data); PatientWorkspaceCheck(state); return result; },\n    withLock: function (action) { return PatientWorkspaceLock(state.account, 'exclusive', action); }, newId: ne, clock: PatientWorkspaceClock,\n",
+          "after": "    assertCurrent: function () { PatientWorkspaceCheck(state); },\n    encrypt: function (value, record) { return PatientWorkspaceSealRecord(state, value, record); },\n    decrypt: function (iv, data, record) { return PatientWorkspaceOpenRecord(state, iv, data, record); },\n    withLock: function (action) { return PatientWorkspaceLock(state.account, 'exclusive', action); }, newId: ne, clock: PatientWorkspaceClock,\n"
+        },
+        {
+          "before": "    if (nativePlan.category !== 'care-plan') continue;\n    var nativePlain = await G(nativePlan.bodyCipher.iv, nativePlan.bodyCipher.data);\n    if (PatientPortableMarked(nativePlain && nativePlain.careContext)) throw PatientWorkspaceError('NATIVE_PLANS_NO_MIGRATION');\n",
+          "after": "    if (nativePlan.category !== 'care-plan') continue;\n    var nativePlain = await PatientRecordOpenNoteBody(nativePlan);\n    if (PatientPortableMarked(nativePlain && nativePlain.careContext)) throw PatientWorkspaceError('NATIVE_PLANS_NO_MIGRATION');\n"
+        },
+        {
+          "before": "        registerCleanup: function (cleanup) { cleanups.add(cleanup); return function () { cleanups.delete(cleanup); }; } }); },\n      decrypt: async function (iv, data) { PatientWorkspaceCheck(state); var result = await G(iv, data); PatientWorkspaceCheck(state); return result; },\n      assertCurrent: function () { PatientWorkspaceCheck(state); } }); },\n",
+          "after": "        registerCleanup: function (cleanup) { cleanups.add(cleanup); return function () { cleanups.delete(cleanup); }; } }); },\n      decrypt: function (iv, data, record) { return PatientWorkspaceOpenRecord(state, iv, data, record); },\n      assertCurrent: function () { PatientWorkspaceCheck(state); } }); },\n"
+        },
+        {
+          "before": "      readNativeImage: function () { return PatientWorkspaceReadNativeImage(modules, state, binding); },\n      decrypt: async function (iv, data) { check(); var result = await G(iv, data); check(); return result; }, assertCurrent: check });\n    return { accountId: state.account, accountLabel: 'Bieżące konto', marker: saved ? saved.value : null, source: source };\n",
+          "after": "      readNativeImage: function () { return PatientWorkspaceReadNativeImage(modules, state, binding); },\n      decrypt: async function (iv, data, record) { check(); var result = await PatientWorkspaceOpenRecord(state, iv, data, record); check(); return result; }, assertCurrent: check });\n    return { accountId: state.account, accountLabel: 'Bieżące konto', marker: saved ? saved.value : null, source: source };\n"
+        }
+      ]
+    },
+    {
+      "path": "client/patient-clinical-workspace-native/runtime-legacy-plan.fragment.txt",
+      "baseSHA256": "7e2ca0eaddf813a02974151c10d0e556eedc9aaefaac9be0f8fafd109fe1d749",
+      "sha256": "b5850e7f4a8f5a169781955e99fcc351f5ffc5836b8098c13db5762e5c2e2fd2",
+      "changes": [
+        {
+          "before": "      if (row.category !== 'care-plan' || !visible.has(row.patientId) || deleted.has(row.id)) continue;\n      var plain = await G(row.bodyCipher.iv, row.bodyCipher.data); check();\n      if (!PatientPortableMarked(plain && plain.careContext)) continue;\n",
+          "after": "      if (row.category !== 'care-plan' || !visible.has(row.patientId) || deleted.has(row.id)) continue;\n      var plain = await PatientRecordOpenNoteBody(row); check();\n      if (!PatientPortableMarked(plain && plain.careContext)) continue;\n"
+        },
+        {
+          "before": "    ['contentAtISO', 'contentForISO', 'stateAtISO', 'stateForISO'].forEach(function (key) { delete raw[key]; });\n    raw.bodyCipher = await V(plain); check(); return raw;\n  }\n",
+          "after": "    ['contentAtISO', 'contentForISO', 'stateAtISO', 'stateForISO'].forEach(function (key) { delete raw[key]; });\n    raw.bodyCipher = await PatientRecordSealNoteBody(raw.id, raw.patientId, plain); check(); return raw;\n  }\n"
+        },
+        {
+          "before": "      if (parent.category !== 'care-plan') continue;\n      var parentPlain = await G(parent.bodyCipher.iv, parent.bodyCipher.data); check();\n      if (!PatientPortableMarked(parentPlain && parentPlain.careContext)) continue;\n",
+          "after": "      if (parent.category !== 'care-plan') continue;\n      var parentPlain = await PatientRecordOpenNoteBody(parent); check();\n      if (!PatientPortableMarked(parentPlain && parentPlain.careContext)) continue;\n"
+        },
+        {
+          "before": "          && !incomingNotes.some(function (incomingNote) { return incomingNote.patientId !== candidateRow.patientId || incomingNote.category !== candidateRow.category || Object.prototype.hasOwnProperty.call(incomingNote, 'careContext'); })) continue;\n        var orphanPlain = await G(candidateRow.bodyCipher.iv, candidateRow.bodyCipher.data); check();\n        if (!PatientPortableMarked(orphanPlain && orphanPlain.careContext)) continue;\n",
+          "after": "          && !incomingNotes.some(function (incomingNote) { return incomingNote.patientId !== candidateRow.patientId || incomingNote.category !== candidateRow.category || Object.prototype.hasOwnProperty.call(incomingNote, 'careContext'); })) continue;\n        var orphanPlain = await PatientRecordOpenNoteBody(candidateRow); check();\n        if (!PatientPortableMarked(orphanPlain && orphanPlain.careContext)) continue;\n"
+        },
+        {
+          "before": "    if (moved || changesCategory || changesContext) {\n      var plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); check();\n      var current = plain && plain.careContext, next = incoming.careContext;\n",
+          "after": "    if (moved || changesCategory || changesContext) {\n      var plain = await PatientRecordOpenNoteBody(stored); check();\n      var current = plain && plain.careContext, next = incoming.careContext;\n"
+        },
+        {
+          "before": "      if (raw && (!PatientPortableSupported() || orphanDocuments && orphanDocuments.has(tombId))) {\n        var tombPlain = await G(raw.bodyCipher.iv, raw.bodyCipher.data); check();\n        if (PatientPortableMarked(tombPlain && tombPlain.careContext)) throw PatientPortableSyncDenied(true);\n",
+          "after": "      if (raw && (!PatientPortableSupported() || orphanDocuments && orphanDocuments.has(tombId))) {\n        var tombPlain = await PatientRecordOpenNoteBody(raw); check();\n        if (PatientPortableMarked(tombPlain && tombPlain.careContext)) throw PatientPortableSyncDenied(true);\n"
+        },
+        {
+          "before": "    var cached = bulkPlans && bulkPlans.get(row.id);\n    var value = cached ? cached.value : await G(row.bodyCipher.iv, row.bodyCipher.data); check();\n    if (!PatientPortableMarked(value && value.careContext)) continue;\n",
+          "after": "    var cached = bulkPlans && bulkPlans.get(row.id);\n    var value = cached ? cached.value : await PatientRecordOpenNoteBody(row); check();\n    if (!PatientPortableMarked(value && value.careContext)) continue;\n"
+        },
+        {
+          "before": "  Le = async function (payload) {\n    var portable = PatientPortablePayload(payload), args = arguments, receiver = this;\n    var candidates = payload && (['tombstones', 'patientNoteTombstones', 'patientNotes'].some(function (key) { return Array.isArray(payload[key]) && payload[key].length; })\n",
+          "after": "  Le = async function (payload) {\n    var args = Array.from(arguments), receiver = this, options=args[1];\n    PatientClinicalPreflightFormat(payload);\n    if (payload && typeof payload==='object' && options!==Bpb_IMPORT && options?.Bpb_imp!==Bpb_IMPORT) {\n      const head=v.VildaSync?.patientRecordSource?.(payload) || v.VildaEpochSync?.patientRecordSource?.(payload);\n      const kind=head ? 'full' : payload.event ? 'event' : payload.eventBinding ? 'delta' : 'full';\n      if (payload.patientRecordProof!==undefined || PatientTransferContent(payload)) {\n        // Keep the content verified before waiting on a lease identical to the content merged.\n        args[0]=payload=JSON.parse(JSON.stringify(payload));\n        if (await PatientTransferVerify(payload,kind,head)==='already-local') {\n          // Local edits or removals can arrive while a different tab waits for the merge lock.\n          // These exact clinical rows already existed locally and need no write.\n          for (const field of PatientTransferFields) delete payload[field];\n          for (const field of PatientTransferProfileFields) if (Array.isArray(payload[field])) payload[field]=payload[field].filter(row=>!PatientRecordIsProfileId(row?.id));\n        }\n      }\n    }\n    var portable = PatientPortablePayload(payload);\n    var candidates = payload && (['tombstones', 'patientNoteTombstones', 'patientNotes'].some(function (key) { return Array.isArray(payload[key]) && payload[key].length; })\n"
+        },
+        {
+          "before": "      if (!stored) continue;\n      var plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); PatientWorkspaceCheck(state);\n      if (PatientPortableMarked(plain && plain.careContext)) {\n",
+          "after": "      if (!stored) continue;\n      var plain = await PatientRecordOpenNoteBody(stored); PatientWorkspaceCheck(state);\n      if (PatientPortableMarked(plain && plain.careContext)) {\n"
+        },
+        {
+          "before": "    if (row.category !== 'care-plan' || patientActions.indexOf(name) >= 0 && ids.indexOf(row.patientId) < 0) continue;\n    var value = await G(row.bodyCipher.iv, row.bodyCipher.data); PatientWorkspaceCheck(state);\n    if (PatientPortableMarked(value && value.careContext)) {\n",
+          "after": "    if (row.category !== 'care-plan' || patientActions.indexOf(name) >= 0 && ids.indexOf(row.patientId) < 0) continue;\n    var value = await PatientRecordOpenNoteBody(row); PatientWorkspaceCheck(state);\n    if (PatientPortableMarked(value && value.careContext)) {\n"
+        },
+        {
+          "before": "  if (!row || row.category !== 'care-plan') return false;\n  var plain = await G(row.bodyCipher.iv, row.bodyCipher.data); PatientWorkspaceCheck(state);\n  return PatientPortableMarked(plain && plain.careContext);\n",
+          "after": "  if (!row || row.category !== 'care-plan') return false;\n  var plain = await PatientRecordOpenNoteBody(row); PatientWorkspaceCheck(state);\n  return PatientPortableMarked(plain && plain.careContext);\n"
+        }
+      ]
+    }
+  ],
+  "privateTestFixture": {
+    "path": "tests/support/clinical-workspace-source-fixture.mjs",
+    "baseSHA256": "67e9ff08887cb10f9e780f087f0589842ecaec02870643ae64f8fee8cad5360b",
+    "sha256": "87285e364431d3a7d195c918f216a21983270d8c49a3d5eeccfc668979792ac2",
+    "changes": [
+      {
+        "before": "    clinicalMeta: { key: 'singleton', value: { userPreferences: { wllists: [{ id: 'synthetic-waitlist' }], wlsched: { unknown: true } },\n      snapshotTombstones: [{ snapshotId: snapshot, payloadCipher: reference },\n        { snapshotId: 'synthetic-historical-snapshot', payloadCipher: await encrypt({ ...plaintext, historic: true }),\n          Bpk: { t: { c: await encrypt({ ...plaintext, trashBackup: true }) } } }] } }, shadows };\n",
+        "after": "    clinicalMeta: { key: 'singleton', value: { userPreferences: { wllists: [{ id: 'synthetic-waitlist' }], wlsched: { unknown: true } },\n      snapshotTombstones: [{ patientId: patient, snapshotId: snapshot, payloadCipher: reference },\n        { patientId: patient, snapshotId: 'synthetic-historical-snapshot', payloadCipher: await encrypt({ ...plaintext, historic: true }),\n          Bpk: { t: { c: await encrypt({ ...plaintext, trashBackup: true }) } } }] } }, shadows };\n"
+      }
+    ]
+  }
+}

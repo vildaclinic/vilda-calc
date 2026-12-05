@@ -77,7 +77,7 @@
 // w vilda_auth_ui.js).
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import {
-  SKRYPTY_PUNKTU, bazaKolejki, czytajRekord, drugieOkno, naAtrapie, nazwaBazy, oknoMagazynu, przechwycZadaniaWTle, wierszKolejki,
+  SKRYPTY_PUNKTU, UUID_V4, bazaKolejki, czytajRekord, drugieOkno, naAtrapie, nazwaBazy, oknoMagazynu, przechwycZadaniaWTle, wierszKolejki,
 } from '../support/okno-magazynu.mjs';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -1021,21 +1021,19 @@ describe('ogłoszenie usunięcia konta innym dokumentom (BroadcastChannel vilda-
     expect(id(await s.listy[0]), 'lista kont B w słuchaczu').not.toContain(X);
   }, 30_000);
 
-  it('UK38 (b): konto bez metadanych usuwane w A — słuchacz w B dokładnie raz, lista kont B bez tego konta', async () => {
+  it('UK38 (b): brak metadanych do potwierdzenia hasła zachowuje wpis rejestru bez ogłoszenia usunięcia', async () => {
     const { o, o2, s } = await paraZeSluchaczami();
     const usunBez = await bezMetadanych(o);
-    expect(await doczekaj(usunBez(), 'removeUser konta bez metadanych')).toEqual(OK);
-    await czekajNa(() => s.b > 0, 'ogłoszenie usunięcia konta w karcie B');
-    await o.spokoj();
-    await o2.spokoj();
-    expect({ a: s.a, b: s.b }).toEqual({ a: 0, b: 1 });
-    expect(id(await s.listy[0])).not.toContain(BEZ_KONTA);
+    expect(await doczekaj(usunBez(), 'usunięcie bez weryfikowalnych metadanych')).toMatchObject({ok:false, kod:'ACCOUNT_REMOVAL_UNVERIFIED'});
+    await o.cisza(); await o2.cisza();
+    expect({ a:s.a, b:s.b }).toEqual({a:0, b:0});
+    expect(id(await o2.v.listUsers())).toContain(BEZ_KONTA);
   }, 30_000);
 
-  it.each([['zwykła'], ['konto bez metadanych']])('UK38 (c): gałąź %s — przy wstrzymanym usunięciu wpisu rejestru słuchacz w B niewołany; po zwolnieniu raz, lista bez konta', async (galaz) => {
+  it('UK38 (c): przy wstrzymanym usunięciu wpisu rejestru słuchacz w B niewołany; po zwolnieniu raz, lista bez konta', async () => {
     const { o, o2, s } = await paraZeSluchaczami();
-    const uid = galaz === 'zwykła' ? o.A.userId : BEZ_KONTA;
-    const usunKonto = galaz === 'zwykła' ? () => usun(o) : await bezMetadanych(o);
+    const uid = o.A.userId;
+    const usunKonto = () => usun(o);
     const h = wstrzymaj(o, { przy: 'success', baza: REJESTR, sklep: 'users', metoda: 'delete' });
     const p = usunKonto();
     await doczekaj(h.czeka, 'usunięcie wpisu rejestru');
@@ -1378,6 +1376,8 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
   async function przerwane(o, { dziennik = false, kolejka = false } = {}) {
     const X = o.A.userId;
     if (o.v.isUnlocked()) o.zablokuj();
+    const owner=await czytajRekord(o.idb,REJESTR,'users',X);
+    await wpisRejestru(o,X,{...owner,confirmedLocalRemoval:OPERACJA});
     await kasujBaze(o.idb, BAZA(X));
     o.win.localStorage.setItem(CYKL(X), JSON.stringify({ state: 'removing', operationId: OPERACJA }));
     if (dziennik) o.idb.__atrapa.utworz(DZIENNIK(X), 1, SCHEMAT_DZIENNIKA, { entries: [wierszDziennika(1)] });
@@ -1385,6 +1385,21 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     await o.cisza();
     return X;
   }
+
+  it('ponowne otwarcie kończy potwierdzone wcześniej usunięcie po przerwanym zapisie rejestru',async()=>{
+    const o=await nowe(), uid=o.A.userId;
+    const fault=o.idb.__atrapa.usterka({przy:'delete',baza:REJESTR,sklep:'users',blad:'UnknownError'});
+    const interrupted=await usun(o);
+    expect(interrupted.ok).toBe(false);
+    expect(bazy(o)).not.toContain(BAZA(uid));
+    expect((await czytajRekord(o.idb,REJESTR,'users',uid)).confirmedLocalRemoval).toMatch(/^[a-f0-9-]{36}$/);
+    expect(fault.uzyta).toBe(1);
+    const next=await drugie(o,{zaloguj:null});
+    expect(id(await next.v.listUsers())).not.toContain(uid);
+    await czekajNa(()=>stanCyklu(next,uid)==='removed','zakończenie potwierdzonego usunięcia');
+    await next.cisza();
+    expect(await czytajRekord(o.idb,REJESTR,'users',uid)).toBeFalsy();
+  },30000);
 
   it('UK49 (a): przerwane usuwanie X (baza sejfu już skasowana, znacznik cyklu removing), baza dziennika X — lista kont od razu bez X; w tle usuwanie kończy się: wpis rejestru usunięty, znacznik cyklu removed, ogłoszenie usunięcia konta, bazy dziennika X nie ma', async () => {
     const o = await nowe({ konta: 'AB', zaloguj: null, zdarzenia: true });
@@ -1410,10 +1425,11 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     expect({ wpis: !!(await czytajRekord(o.idb, REJESTR, 'users', X)), zapisy: zapisyRejestru(o, z).length, cykl: stanCyklu(o3, X) }).toEqual({ wpis: true, zapisy: 0, cykl: 'removing' });
   }, 30_000);
 
-  it('UK49 (c): baza sejfu X skasowana narzędziami przeglądarki, bez znacznika cyklu — bez dokończenia: X na liście, wpis rejestru bez zmian', async () => {
+  it('UK49 (c): baza sejfu X skasowana narzędziami przeglądarki, wskazówka cyklu bez potwierdzenia w rejestrze — bez dokończenia: X na liście, wpis rejestru bez zmian', async () => {
     const o = await nowe({ zaloguj: null });
     const X = o.A.userId;
     await kasujBaze(o.idb, BAZA(X));
+    o.win.localStorage.setItem(CYKL(X),JSON.stringify({state:'removing',operationId:OPERACJA}));
     const o3 = await drugie(o, { zaloguj: null });
     const z = log(o).length;
     expect(id(await o3.v.listUsers())).toEqual([X]);
@@ -1480,7 +1496,7 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     expect(await czytajRekord(o.idb, REJESTR, 'users', X), 'wpis rejestru konta X').toBeFalsy();
   }, 30_000);
 
-  it('UK49 (h): karta usuwająca w trakcie czekającego kasowania i druga karta zalogowana na X czytają listę kont — po końcu jedno kasowanie bazy kolejki X i jedna zmiana rejestru', async () => {
+  it('UK49 (h): karta usuwająca w trakcie czekającego kasowania i druga karta zalogowana na X czytają listę kont — po końcu jedno kasowanie bazy kolejki X oraz w rejestrze tylko zapis potwierdzenia i usunięcie konta', async () => {
     const o = await nowe({ konta: 'AB' });
     const X = o.A.userId;
     const o2 = await drugie(o, { zaloguj: 'A' });
@@ -1489,6 +1505,9 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     const z = log(o).length;
     const p = usun(o);
     await czekajNa(() => wpisyOd(o, z, 'blocked', BAZA(X)).length > 0, `blocked kasowania ${BAZA('<X>')}`);
+    expect(zapisyRejestru(o, z)).toHaveLength(1);
+    expect((await czytajRekord(o.idb, REJESTR, 'users', X)).confirmedLocalRemoval).toMatch(UUID_V4);
+
     await o.v.listUsers();
     await o2.v.listUsers();
     obce.close();
@@ -1497,7 +1516,8 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     await o2.v.listUsers();
     await o.cisza();
     await o2.cisza();
-    expect({ kasowanieKolejki: wpisyOd(o, z, 'deleteDatabase', nazwaBazy(X)).length, zmianyRejestru: zapisyRejestru(o, z).length }).toEqual({ kasowanieKolejki: 1, zmianyRejestru: 1 });
+    expect({ kasowanieKolejki: wpisyOd(o, z, 'deleteDatabase', nazwaBazy(X)).length, zmianyRejestru: zapisyRejestru(o, z).length }).toEqual({ kasowanieKolejki: 1, zmianyRejestru: 2 });
+    expect(await czytajRekord(o.idb, REJESTR, 'users', X)).toBeFalsy();
   }, 30_000);
 
   it('UK49 (i): karta usuwająca odświeżona w trakcie własnego usuwania (zapis sesji X, baza sejfu X już skasowana, znacznik cyklu removing) — tryRestoreSession() false, powód user-removed-elsewhere; lista kont bez X i dokończenie w tej karcie', async () => {
@@ -1520,7 +1540,7 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     const Y = o.B.userId;
     const o3 = await drugie(o, { zaloguj: null });
     expect(kod(await wynik(o3.v.listPasskeys(Y))), 'połączenie z bazą sejfu Y').toEqual({ ok: true });
-    expect(await doczekaj(otworzWersje(o.idb, BAZA(Y), 6), 'otwarcie bazy Y w wersji 6')).toBe('ok');
+    expect(await doczekaj(otworzWersje(o.idb, BAZA(Y), 7), 'otwarcie bazy Y w wersji 7')).toBe('ok');
     await o3.cisza();
     expect(kod(await wynik(o3.v.listPasskeys(Y))), 'karta po nowszej wersji bazy w innej karcie').toEqual({ ok: false, kod: 'APP_UPDATED', komunikat: TEKST_WERSJA });
     const stary = o.win.localStorage.getItem(CYKL(X));
@@ -1548,7 +1568,7 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     await expect(o3.v.removeUser(X, '')).rejects.toMatchObject({ code: 'CLINICAL_NATIVE_LIFECYCLE_REQUIRED' });
   }, 30_000);
 
-  it('UK49 (k): karta usuwająca czyta listę kont w trakcie czekającego kasowania, a lista baz przeglądarki przychodzi już po skasowaniu bazy sejfu X — usuwanie kończy tylko karta usuwająca: jedno usunięcie konta (znacznik cyklu konta zapisany na początku i na końcu), jedno kasowanie bazy kolejki X i jedna zmiana rejestru', async () => {
+  it('UK49 (k): karta usuwająca czyta listę kont w trakcie czekającego kasowania, a lista baz przeglądarki przychodzi już po skasowaniu bazy sejfu X — usuwanie kończy tylko karta usuwająca: jedno usunięcie konta (znacznik cyklu konta zapisany na początku i na końcu), jedno kasowanie bazy kolejki X oraz w rejestrze tylko zapis potwierdzenia i usunięcie konta', async () => {
     const o = await nowe({ konta: 'AB' });
     const X = o.A.userId;
     bazaKolejki(o.idb, X, { wiersze: [wierszKolejki(1)] });
@@ -1557,6 +1577,9 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     const zd = o.dziennik.length;
     const p = usun(o);
     await czekajNa(() => wpisyOd(o, z, 'blocked', BAZA(X)).length > 0, `blocked kasowania ${BAZA('<X>')}`);
+    expect(zapisyRejestru(o, z)).toHaveLength(1);
+    expect((await czytajRekord(o.idb, REJESTR, 'users', X)).confirmedLocalRemoval).toMatch(UUID_V4);
+
     // Pierwsza lista baz przeglądarki od tej chwili (lista kont albo dalsze kroki usuwania) odpowiada dopiero po
     // skasowaniu bazy sejfu X.
     const h = wstrzymaj(o, { przy: 'databases' });
@@ -1570,7 +1593,8 @@ describe('przerwane usuwanie kończy się przy liście kont', () => {
     await o.cisza();
     const zapisyCyklu = o.dziennik.slice(zd).filter((w) => w.magazyn === 'localStorage' && w.klucz === CYKL(X)).map((w) => w.op);
     expect({ cykl: stanCyklu(o, X), zapisyCyklu, kasowanieKolejki: wpisyOd(o, z, 'deleteDatabase', nazwaBazy(X)).length, zmianyRejestru: zapisyRejestru(o, z).length })
-      .toEqual({ cykl: 'removed', zapisyCyklu: ['set', 'set'], kasowanieKolejki: 1, zmianyRejestru: 1 });
+      .toEqual({ cykl: 'removed', zapisyCyklu: ['set', 'set'], kasowanieKolejki: 1, zmianyRejestru: 2 });
+    expect(await czytajRekord(o.idb, REJESTR, 'users', X)).toBeFalsy();
   }, 30_000);
 });
 

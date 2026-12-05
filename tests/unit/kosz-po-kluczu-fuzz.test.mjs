@@ -98,6 +98,7 @@
 //   usunięciu.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { appendFileSync } from 'node:fs';
+import { profilTegoSamegoKonta, czytnikRekordowTegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { jan, ola } from './s4d7-wspolne.mjs';
 
@@ -189,8 +190,8 @@ async function urzadzenie(nazwa, ziarno) {
   const licz = { aktywny: false, lista: 0, wersje: 0, karty: 0 };
   const baza = v.createInMemoryAdapter();
   v.setStorageAdapter(owin(baza, licz));
-  await v.createUser(`Kpk#Fuzz!2026${licznikUrz}aa`, { label: `${nazwa}${licznikUrz}`, iterations: 2000 });
-  const [uz] = await v.listUsers();
+  await profilTegoSamegoKonta(win,`Kpk#Fuzz!2026${licznikUrz}aa`, { label: `${nazwa}${licznikUrz}`, iterations: 2000 });
+  const [uz] = await v.listUsers(), reader=await czytnikRekordowTegoKonta(win);
   // Nagrobki pacjentów prosto z magazynu (bez odszyfrowania) — do historii nagrobków w obserwacji.
   v.__nagrobkiPacjentow = () => baza.listTombstonesForUser(uz.userId);
   // Niezależny dowód tożsamości: odczyt rzeczywistych szyfrogramów, bez getPatient/getPatientVisits i ich grupowania.
@@ -198,7 +199,7 @@ async function urzadzenie(nazwa, ziarno) {
     const rows = [];
     for (const patient of await baza.listPatientsForUser(uz.userId)) {
       for (const record of await baza.listSnapshotsForUser(uz.userId, patient.patientId)) {
-        const payload = await v.decryptPayloadForCurrentUser(record.payloadCipher.iv, record.payloadCipher.data);
+        const payload = await reader.openSnapshot(patient.patientId,record.snapshotId,record.payloadCipher);
         rows.push({ patientId: patient.patientId, snapshotId: record.snapshotId, savedAtISO: record.savedAtISO,
           visit: payload.visit });
       }

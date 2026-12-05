@@ -1069,22 +1069,52 @@
     }
   }
 
+  /* P-GABINET-OTWARCIE-KARTY: przyjęcie daty z wczytanego rekordu wysyła `input` i `change`
+     do pól wieku, a moduły w odpowiedzi przebudowują karty wyników i podsumowanie — przy
+     otwarciu karty z Gabinetu kilkadziesiąt razy, każdorazowo z wymuszonym układem strony.
+     To nadal odtwarzanie zapisu, więc prezentację grupujemy tak jak odtworzenie sesji
+     (VildaHtml.withResultRefreshBatch): wartości pól, obliczenia i zdarzenia zachowują
+     kolejność, a każda karta rysuje się raz, przed ogłoszeniem `vilda:dob-restored`.
+     Ręczny wpis daty i odtworzenie z bloba sesji pozostają natychmiastowe. */
+  function jednaPrezentacja(robota) {
+    var html = w.VildaHtml;
+    if (!html || typeof html.withResultRefreshBatch !== 'function') return robota();
+    var zakonczono = false;
+    try {
+      return html.withResultRefreshBatch(function () {
+        var wynik = robota();
+        zakonczono = true;
+        return wynik;
+      });
+    } catch (e) {
+      if (!zakonczono) throw e;
+      /* Błąd jednej karty przy prezentacji nie unieważnia przyjętej daty — wcześniej
+         ginął w obsłudze zdarzenia `input`, teraz trafia do dziennika. */
+      zgloc('prezentacja', e);
+      return undefined;
+    }
+  }
+
   function przyjmijZWczytanego() {
     bezZnaczaniaEdycji(function () {
-      var iso = null;
-      var tygodnie = null;
-      try {
-        var wczytane = w.lastLoadedData;
-        var uzytkownik = wczytane && wczytane.user ? wczytane.user : null;
-        if (uzytkownik && typeof uzytkownik.dobISO === 'string') iso = uzytkownik.dobISO;
-        if (uzytkownik && uzytkownik.ageWeeks != null) tygodnie = uzytkownik.ageWeeks;
-      } catch (e) {
-        zgloc('lastLoadedData', e);
-      }
-      if (iso && setFromRecord(iso)) return;
-      if (tygodnie != null && setWeeksFromRecord(tygodnie)) return;
-      odswiez();
+      jednaPrezentacja(przyjmijDateZWczytanego);
     });
+  }
+
+  function przyjmijDateZWczytanego() {
+    var iso = null;
+    var tygodnie = null;
+    try {
+      var wczytane = w.lastLoadedData;
+      var uzytkownik = wczytane && wczytane.user ? wczytane.user : null;
+      if (uzytkownik && typeof uzytkownik.dobISO === 'string') iso = uzytkownik.dobISO;
+      if (uzytkownik && uzytkownik.ageWeeks != null) tygodnie = uzytkownik.ageWeeks;
+    } catch (e) {
+      zgloc('lastLoadedData', e);
+    }
+    if (iso && setFromRecord(iso)) return;
+    if (tygodnie != null && setWeeksFromRecord(tygodnie)) return;
+    odswiez();
   }
 
   var zamontowano = false;

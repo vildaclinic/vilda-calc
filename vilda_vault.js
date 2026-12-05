@@ -1,6 +1,7 @@
 (function initializeVildaVault(v, restoreStage, window){"use strict";if(!v||v.VildaVault&&v.VildaVault.__vildaVault)return;// Private checkpoint scopes never select patient authority or invoke V1 export.
 const PatientCheckpointNativeAdapters = new WeakSet();
 const RecentVisitNativeConnections = new WeakMap();
+const PatientRecordHistorySource=Symbol("local record cutover");
 const PatientCheckpointScopes = new Set();
 let PatientCheckpointHooks = false;
 function PatientCheckpointError(code, message) {
@@ -81,34 +82,93 @@ async function PatientCheckpointRetained(binding, scope) {
   } catch (error) { scope.assertCurrent(); throw error; }
   finally { unregister(); store.close(); }
 }
+const AccountRemovalResume = Symbol();
+function AccountRemovalPending(entry) {
+  return typeof entry?.confirmedLocalRemoval==='string' && /^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(entry.confirmedLocalRemoval);
+}
+function AccountRemovalUnverified() {
+  return Object.assign(new Error('Nie można potwierdzić usunięcia tego konta. Użyj jego aktualnego hasła. Sesję jednorazową możesz zakończyć przez wylogowanie.'),{code:'ACCOUNT_REMOVAL_UNVERIFIED'});
+}
 async function PatientCheckpointRemoveUser(userId, password) {
-  // This wrapper leaves the original template lifecycle and V1 deletion intact.
   PatientClinicalGuard(userId);
-  if (typeof userId !== 'string' || !userId) return CareTplRemoveUser(userId, password);
+  if (typeof userId !== 'string' || !userId) throw new Error('Nieprawidłowy userId.');
+  if (/^eph(?:-qr)?:/.test(b) || /^eph(?:-qr)?:/.test(userId) || (yt && b !== userId)) throw AccountRemovalUnverified();
   if (!v.indexedDB || typeof v.indexedDB.open !== 'function') throw PatientCheckpointError('STORAGE_UNAVAILABLE', 'Nie można sprawdzić zachowanych punktów odzyskiwania.');
-  const modules = PatientCheckpointModules(), scope = PatientCheckpointScope();
-  const PatientCheckpointSyncMark = Bob_oznacz(userId);
+  if (CareTplLifecycle.has(userId)) throw CareTplError('CARE_TEMPLATE_LIFECYCLE_BUSY','Inna zmiana tego konta jest w toku.');
+  const adapter=I(), modules=PatientCheckpointModules(), scope=PatientCheckpointScope();
+  let rawKey, PatientCheckpointSyncMark;
   try {
-    const binding = await modules.crypto.deriveLocalBinding(userId); scope.assertCurrent();
-    const remove = async function () {
-      scope.assertCurrent(); await PatientCheckpointRetained(binding, scope); scope.assertCurrent();
-      return CareTplRemoveUser(userId, password, PatientCheckpointSyncMark);
+    const meta=await adapter.getUserMeta(userId); scope.assertCurrent();
+    const resume=password===AccountRemovalResume;
+    let receipt;
+    if (!meta) {
+      const entry=await adapter.getRegistryEntry(userId); scope.assertCurrent();
+      if (!entry && b!==userId && !yt) return true;
+      // Only account discovery can finish a removal that the owner previously
+      // confirmed, after the physical user database was actually deleted.
+      if (!resume || yt || !AccountRemovalPending(entry)) throw AccountRemovalUnverified();
+      receipt=entry.confirmedLocalRemoval;
+    } else {
+      if (resume) throw AccountRemovalUnverified();
+      rawKey=await AccountPasswordKey(password,meta); scope.assertCurrent();
+      if (b===userId && T()) CareTplGuardRewrap(rawKey,userId);
+    }
+    const confirmedAt=Date.now();
+    const authorization={adapter,rawKey,resume,async verify() {
+      scope.assertCurrent();
+      if (resume) {
+        const names=await Bkr_nazwyBaz(); scope.assertCurrent();
+        const entry=await adapter.getRegistryEntry(userId); scope.assertCurrent();
+        if (!names || names.includes(yn+userId) || entry?.confirmedLocalRemoval!==receipt) throw AccountRemovalUnverified();
+      } else {
+        const current=await adapter.getUserMeta(userId); scope.assertCurrent();
+        const elapsed=Date.now()-confirmedAt;
+        if (elapsed<0 || elapsed>300000 || !Bmk_tenSamHaslo(meta,current) || Gc2(meta)!==Gc2(current)) throw AccountRemovalUnverified();
+      }
+      PatientClinicalGuard(userId);
+    },check() {
+      scope.assertCurrent(); PatientClinicalGuard(userId);
+      const elapsed=Date.now()-confirmedAt;
+      if (elapsed<0 || elapsed>300000) throw AccountRemovalUnverified();
+    }};
+    PatientCheckpointSyncMark=Bob_oznacz(userId);
+    const binding=await modules.crypto.deriveLocalBinding(userId); scope.assertCurrent();
+    const remove=async function () {
+      scope.assertCurrent(); await PatientCheckpointRetained(binding,scope); scope.assertCurrent();
+      return CareTplRemoveUser(userId,authorization,PatientCheckpointSyncMark);
     };
-    if (v.navigator && v.navigator.locks && typeof v.navigator.locks.request === 'function') {
-      return await v.navigator.locks.request('patient-clinical-checkpoint-lifecycle:' + binding, { mode: 'exclusive' }, remove);
+    if (v.navigator && v.navigator.locks && typeof v.navigator.locks.request==='function') {
+      return await v.navigator.locks.request('patient-clinical-checkpoint-lifecycle:'+binding,{mode:'exclusive'},remove);
     }
     return await remove();
-  } catch (PatientCheckpointSyncError) { Bob_odznacz(userId, PatientCheckpointSyncMark); throw PatientCheckpointSyncError; } finally { scope.dispose(); }
+  } catch (error) {
+    if (PatientCheckpointSyncMark) Bob_odznacz(userId,PatientCheckpointSyncMark);
+    throw error;
+  } finally { if (rawKey) Zt(rawKey); scope.dispose(); }
 }
 
-const sa="2.11.0",ia="PL-3",at=2,fn="singleton",Wn="vilda_registry",ca=1,yn="vilda_user_",ua=5,ft="users",le="meta",bt="patients",gt="local",Se="cloud-only",la=[gt,Se];function be(t){return typeof t!="string"?gt:la.indexOf(t)>=0?t:gt}const It="snapshots",xt="tombstones",Ot="notes",Bt="noteTombstones",vt="patientNotes",Kt="patientNoteTombstones",Pt="patientLists",Vt="patientListTombstones",de=8760*60*60*1e3,Zn=1200*1e3,da=600*1e3,Yt=12,Be=3,pa=new Set(["123456","123456789","12345","12345678","111111","1234567","1234567890","qwerty","qwerty123","qwertyuiop","qwerty1234","1q2w3e4r5t","1qaz2wsx","password","password1","password12","password123","password1234","passw0rd","admin","admin123","admin1234","administrator","iloveyou","iloveyou1","letmein","welcome","welcome1","monkey","monkey123","dragon","dragon123","master","master123","shadow","football","baseball","superman","batman","michael","jennifer","sunshine","princess","starwars","computer","internet","whatever","zaq12wsx","asdfghjkl","qazwsxedc","000000","0000000","00000000","000000000","0000000000","987654321","111111111","123123123","121212121","101010101","11111111","abcdefgh","abc12345","aaaaaaaa","aaaaaaaaa","polska","polska123","polska1234","polonia123","warszawa","warszawa1","krakow123","gdansk123","polska1989","kowalski","kowalska","nowak","nowak123","anna1234","krystyna","magda1234","andrzej","andrzej123","lekarz","lekarz123","doktor","doktor123","gabinet","gabinet123","pacjent","pacjent123","medycyna","medycyna1","medyczne1","szpital","szpital123","chirurg","pediatra","pediatra1","vilda","vilda123","vilda1234","vildaapp","wagaiwzrost","wagaiwzrost1","asdfasdf","qweqweqwe","zxczxczxc","!@#$%^&*()","qweasdzxc12","20002000","20102010","20202020","01011990","11111990","01012000","changeme","changeme1","login123","pass1234","pass12345","temp1234","p@ssw0rd1234","p@ssword1234","welcome123!@","qwerty123!@#","admin12345!","admin1234!@","monkey1234!@","dragon1234!@"]);function Ke(t){if(typeof t!="string")return{ok:!1,code:"INVALID",message:"Has\u0142o musi by\u0107 tekstem."};if(t.length<Yt)return{ok:!1,code:"TOO_SHORT",message:"Has\u0142o musi mie\u0107 minimum "+Yt+" znak\xF3w.",hint:t.length>0?"Brakuje "+(Yt-t.length)+" znak\xF3w.":null};let e=0;const n=[];return/[a-z]/.test(t)?e++:n.push("ma\u0142e litery"),/[A-Z]/.test(t)?e++:n.push("wielkie litery"),/[0-9]/.test(t)?e++:n.push("cyfry"),/[^a-zA-Z0-9]/.test(t)?e++:n.push("znaki specjalne"),e<Be?{ok:!1,code:"NO_VARIETY",message:"Has\u0142o musi zawiera\u0107 co najmniej "+Be+" z 4 typ\xF3w znak\xF3w: ma\u0142e litery, wielkie litery, cyfry, znaki specjalne.",hint:"Aktualnie "+e+" z 4. Dodaj: "+n.slice(0,Be-e).join(" lub ")+"."}:pa.has(t.toLowerCase())?{ok:!1,code:"BLACKLISTED",message:"To has\u0142o jest zbyt popularne \u2014 \u0142atwe do odgadni\u0119cia. Wymy\u015Bl co\u015B unikalnego.",hint:'Spr\xF3buj 4 losowych s\u0142\xF3w po\u0142\u0105czonych my\u015Blnikami, np. \u201Ekawa-Drzewo-7-szpital!"'}:{ok:!0}}function Ie(t,e){const n=e||"Has\u0142o";if(typeof t!="string")throw new Error(n+" musi by\u0107 tekstem.");const r=Ke(t);if(!r.ok){const o=new Error(n+": "+r.message+(r.hint?" "+r.hint:""));throw o.code=r.code,o.passwordPolicy=r,o}}const pe=["kawa","drzewo","szpital","okno","dom","rower","gora","jablko","laptop","pomidor","klatka","ksiazka","strona","wiosna","noc","dzien","las","pole","klucz","lampa","stol","krzeslo","telefon","obraz","plot","rzeka","morze","chmura","sloce","ksiezyc","gwiazda","ogien","woda","ziemia","wiatr","sniec","deszcz","tecza","most","wieza","pociag","samolot","statek","rower","konj","pies","kotek","ptak","ryba","motyl","kwiat","liscie","trawa","grzyb","jagoda","wisnia","sliwka","gruszka","marchew","cebula","salata","pomelo","banan","ananas","melon","arbuz","agrest","malina","porzeczka","truskawka"],Gn=["!","?","@","#","$","*","+","&"];function hn(t){if(!v.crypto||typeof v.crypto.getRandomValues!="function")return Math.floor(Math.random()*t);const e=new Uint32Array(1),n=Math.floor(4294967295/t)*t;do v.crypto.getRandomValues(e);while(e[0]>=n);return e[0]%t}function Ht(t){return t[hn(t.length)]}function Jn(t){return t.charAt(0).toUpperCase()+t.slice(1)}function fa(){for(let t=0;t<10;t++){const e=Ht(pe),n=Jn(Ht(pe)),r=Ht(pe),o=hn(10),a=Ht(Gn),s=e+"-"+n+"-"+o+"-"+r+a;if(Ke(s).ok)return s}return Ht(pe)+"-"+Jn(Ht(pe))+"-"+hn(100)+"-"+Ht(pe)+Ht(Gn)}const qt="U\u017Cytkownik",wn="vilda-vault-session-v2",gn="vilda-ephemeral-session-v1",ya="veph:vault:adapter-v1",ha=5,Ve=30*1e3,Qn="vilda-lth-v1";function L(){const t=v.VildaCrypto;if(!t||!t.__vildaCrypto)throw new Error("VildaCrypto niedost\u0119pny (za\u0142aduj vilda_crypto.js przed vilda_vault.js).");return t}let $t=null,ot=null,B=null,it=null,b=null,st=null,Wt=null,Ye=null,Oe=Zn,mn=null;const wa=60*1e3;let Xn=0;const qn=[],$n=[];function ve(){if(!v.crypto||typeof v.crypto.getRandomValues!="function")throw new Error("Brak getRandomValues do generowania userId.");const t=new Uint8Array(16);v.crypto.getRandomValues(t);let e="";for(let n=0;n<t.length;n+=1){const r=t[n].toString(16);e+=(r.length===1?"0":"")+r}return e}function Zt(t){if(t)for(let e=0;e<t.length;e+=1)t[e]=0}function He(t){Bem_przeglad(true);Bkr_wyczyscKarte();const e={userId:b,label:st,trigger:t||"login"};$n.forEach(function(n){try{n(e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}});try{go()}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bob_poOdblokowaniu();Bkr_ponowDziennik();}function ga(t){qn.forEach(function(e){try{e(t)}catch{}})}function We(){try{const t=v.localStorage&&v.localStorage.getItem(Qn);if(!t)return{};const e=JSON.parse(t);return e&&typeof e=="object"&&!Array.isArray(e)?e:{}}catch{return{}}}function Sn(t){try{v.localStorage&&v.localStorage.setItem(Qn,JSON.stringify(t))}catch{}}function tr(t){const e=Date.now(),n=We(),r=n[t];if(r){if(r.failedAttempts=(r.failedAttempts||[]).filter(function(o){return e-o<Ve}),r.blockedUntil>e){const o=r.blockedUntil-e,a=Math.ceil(o/1e3),s=new Error("Za du\u017Co b\u0142\u0119dnych pr\xF3b logowania. Spr\xF3buj ponownie za "+a+" sekund.");throw s.code="LOGIN_THROTTLED",s.remainingMs=o,s}n[t]=r,Sn(n)}}function er(t){const e=Date.now(),n=We();n[t]||(n[t]={failedAttempts:[],blockedUntil:0});const r=n[t];r.failedAttempts=(r.failedAttempts||[]).filter(function(o){return e-o<Ve}),r.failedAttempts.push(e),r.failedAttempts.length>=ha&&(r.blockedUntil=e+Ve,r.failedAttempts=[]),n[t]=r,Sn(n)}function nr(t){const e=We();e[t]&&(delete e[t],Sn(e))}function ma(t){const e=Date.now(),r=We()[t]||null;return r?{failedCount:(r.failedAttempts||[]).filter(function(a){return e-a<Ve}).length,blockedUntil:r.blockedUntil||0,remainingMs:Math.max(0,(r.blockedUntil||0)-e)}:{failedCount:0,blockedUntil:0,remainingMs:0}}function Sa(){function t(o){return new Promise(function(a,s){o.onsuccess=function(){a(o.result)},o.onerror=function(){s(o.error)}})}function e(){return new Promise(function(o,a){const s=v.indexedDB.open(Wn,ca);s.onupgradeneeded=function(i){const c=i.target.result;c.objectStoreNames.contains(ft)||c.createObjectStore(ft,{keyPath:"userId"})},s.onsuccess=function(){o(s.result)},s.onerror=function(){a(s.error)}})}const n=new Map;function r(o,Buk_t){if(typeof o!="string"||!o)return Promise.reject(Bnu_blad());const Buk_e=Buk_odmowa(o,Buk_t);if(Buk_e)return Promise.reject(Buk_e);if(n.has(o))return Promise.resolve(n.get(o));const a=yn+o;return new Promise(function(s,i){let Buk_b=!1;const c=v.indexedDB.open(a,ua);c.onupgradeneeded=function(l){if(l.oldVersion===0&&Buk_t!=="zaloz"){Buk_b=!0,c.transaction.abort();return}const y=l.target.result;y.objectStoreNames.contains(le)||y.createObjectStore(le,{keyPath:"id"}),y.objectStoreNames.contains(bt)||y.createObjectStore(bt,{keyPath:"patientId"}),y.objectStoreNames.contains(It)||y.createObjectStore(It,{keyPath:"snapshotId"}).createIndex("byPatient","patientId",{unique:!1}),y.objectStoreNames.contains(xt)||y.createObjectStore(xt,{keyPath:"patientId"}),y.objectStoreNames.contains(Ot)||y.createObjectStore(Ot,{keyPath:"id"}),y.objectStoreNames.contains(Bt)||y.createObjectStore(Bt,{keyPath:"id"}),y.objectStoreNames.contains(vt)||y.createObjectStore(vt,{keyPath:"id"}).createIndex("byPatient","patientId",{unique:!1}),y.objectStoreNames.contains(Kt)||y.createObjectStore(Kt,{keyPath:"id"}),y.objectStoreNames.contains(Pt)||y.createObjectStore(Pt,{keyPath:"id"}),y.objectStoreNames.contains(Vt)||y.createObjectStore(Vt,{keyPath:"id"})},c.onsuccess=function(){const Buk_e=Buk_odmowa(o,Buk_t);if(Buk_e){c.result.close(),i(Buk_e);return}Buk_polacz(n,o,c.result),n.set(o,c.result),s(c.result)},c.onerror=function(){Buk_b&&Buk_brakBazy(o);Buk_b&&Buk_t==="meta"?s(null):i(Buk_b?Buk_blad("ACCOUNT_REMOVED"):Buk_bladOtwarcia(c.error))}})}const PatientCheckpointNativeAdapter={async listRegistry(){const a=(await e()).transaction(ft,"readonly").objectStore(ft);return t(a.getAll())},async getRegistryEntry(o){const s=(await e()).transaction(ft,"readonly").objectStore(ft);return t(s.get(o))},async publishRestoredRegistry(record, check) {
+const sa="2.11.0",ia="PL-3",at=2,fn="singleton",Wn="vilda_registry",ca=1,yn="vilda_user_",ua=6,ft="users",le="meta",bt="patients",gt="local",Se="cloud-only",la=[gt,Se];function be(t){return typeof t!="string"?gt:la.indexOf(t)>=0?t:gt}const It="snapshots",xt="tombstones",Ot="notes",Bt="noteTombstones",vt="patientNotes",Kt="patientNoteTombstones",Pt="patientLists",Vt="patientListTombstones",de=8760*60*60*1e3,Zn=1200*1e3,da=600*1e3,Yt=12,Be=3,pa=new Set(["123456","123456789","12345","12345678","111111","1234567","1234567890","qwerty","qwerty123","qwertyuiop","qwerty1234","1q2w3e4r5t","1qaz2wsx","password","password1","password12","password123","password1234","passw0rd","admin","admin123","admin1234","administrator","iloveyou","iloveyou1","letmein","welcome","welcome1","monkey","monkey123","dragon","dragon123","master","master123","shadow","football","baseball","superman","batman","michael","jennifer","sunshine","princess","starwars","computer","internet","whatever","zaq12wsx","asdfghjkl","qazwsxedc","000000","0000000","00000000","000000000","0000000000","987654321","111111111","123123123","121212121","101010101","11111111","abcdefgh","abc12345","aaaaaaaa","aaaaaaaaa","polska","polska123","polska1234","polonia123","warszawa","warszawa1","krakow123","gdansk123","polska1989","kowalski","kowalska","nowak","nowak123","anna1234","krystyna","magda1234","andrzej","andrzej123","lekarz","lekarz123","doktor","doktor123","gabinet","gabinet123","pacjent","pacjent123","medycyna","medycyna1","medyczne1","szpital","szpital123","chirurg","pediatra","pediatra1","vilda","vilda123","vilda1234","vildaapp","wagaiwzrost","wagaiwzrost1","asdfasdf","qweqweqwe","zxczxczxc","!@#$%^&*()","qweasdzxc12","20002000","20102010","20202020","01011990","11111990","01012000","changeme","changeme1","login123","pass1234","pass12345","temp1234","p@ssw0rd1234","p@ssword1234","welcome123!@","qwerty123!@#","admin12345!","admin1234!@","monkey1234!@","dragon1234!@"]);function Ke(t){if(typeof t!="string")return{ok:!1,code:"INVALID",message:"Has\u0142o musi by\u0107 tekstem."};if(t.length<Yt)return{ok:!1,code:"TOO_SHORT",message:"Has\u0142o musi mie\u0107 minimum "+Yt+" znak\xF3w.",hint:t.length>0?"Brakuje "+(Yt-t.length)+" znak\xF3w.":null};let e=0;const n=[];return/[a-z]/.test(t)?e++:n.push("ma\u0142e litery"),/[A-Z]/.test(t)?e++:n.push("wielkie litery"),/[0-9]/.test(t)?e++:n.push("cyfry"),/[^a-zA-Z0-9]/.test(t)?e++:n.push("znaki specjalne"),e<Be?{ok:!1,code:"NO_VARIETY",message:"Has\u0142o musi zawiera\u0107 co najmniej "+Be+" z 4 typ\xF3w znak\xF3w: ma\u0142e litery, wielkie litery, cyfry, znaki specjalne.",hint:"Aktualnie "+e+" z 4. Dodaj: "+n.slice(0,Be-e).join(" lub ")+"."}:pa.has(t.toLowerCase())?{ok:!1,code:"BLACKLISTED",message:"To has\u0142o jest zbyt popularne \u2014 \u0142atwe do odgadni\u0119cia. Wymy\u015Bl co\u015B unikalnego.",hint:'Spr\xF3buj 4 losowych s\u0142\xF3w po\u0142\u0105czonych my\u015Blnikami, np. \u201Ekawa-Drzewo-7-szpital!"'}:{ok:!0}}function Ie(t,e){const n=e||"Has\u0142o";if(typeof t!="string")throw new Error(n+" musi by\u0107 tekstem.");const r=Ke(t);if(!r.ok){const o=new Error(n+": "+r.message+(r.hint?" "+r.hint:""));throw o.code=r.code,o.passwordPolicy=r,o}}const pe=["kawa","drzewo","szpital","okno","dom","rower","gora","jablko","laptop","pomidor","klatka","ksiazka","strona","wiosna","noc","dzien","las","pole","klucz","lampa","stol","krzeslo","telefon","obraz","plot","rzeka","morze","chmura","sloce","ksiezyc","gwiazda","ogien","woda","ziemia","wiatr","sniec","deszcz","tecza","most","wieza","pociag","samolot","statek","rower","konj","pies","kotek","ptak","ryba","motyl","kwiat","liscie","trawa","grzyb","jagoda","wisnia","sliwka","gruszka","marchew","cebula","salata","pomelo","banan","ananas","melon","arbuz","agrest","malina","porzeczka","truskawka"],Gn=["!","?","@","#","$","*","+","&"];function hn(t){if(!v.crypto||typeof v.crypto.getRandomValues!="function")return Math.floor(Math.random()*t);const e=new Uint32Array(1),n=Math.floor(4294967295/t)*t;do v.crypto.getRandomValues(e);while(e[0]>=n);return e[0]%t}function Ht(t){return t[hn(t.length)]}function Jn(t){return t.charAt(0).toUpperCase()+t.slice(1)}function fa(){for(let t=0;t<10;t++){const e=Ht(pe),n=Jn(Ht(pe)),r=Ht(pe),o=hn(10),a=Ht(Gn),s=e+"-"+n+"-"+o+"-"+r+a;if(Ke(s).ok)return s}return Ht(pe)+"-"+Jn(Ht(pe))+"-"+hn(100)+"-"+Ht(pe)+Ht(Gn)}const qt="U\u017Cytkownik",wn="vilda-vault-session-v2",gn="vilda-ephemeral-session-v1",ya="veph:vault:adapter-v1",ha=5,Ve=30*1e3,Qn="vilda-lth-v1";function L(){const t=v.VildaCrypto;if(!t||!t.__vildaCrypto)throw new Error("VildaCrypto niedost\u0119pny (za\u0142aduj vilda_crypto.js przed vilda_vault.js).");return t}let $t=null,ot=null,B=null,it=null,b=null,st=null,Wt=null,Ye=null,Oe=Zn,mn=null;const wa=60*1e3;let Xn=0;const qn=[],$n=[];function ve(){if(!v.crypto||typeof v.crypto.getRandomValues!="function")throw new Error("Brak getRandomValues do generowania userId.");const t=new Uint8Array(16);v.crypto.getRandomValues(t);let e="";for(let n=0;n<t.length;n+=1){const r=t[n].toString(16);e+=(r.length===1?"0":"")+r}return e}function Zt(t){if(t)for(let e=0;e<t.length;e+=1)t[e]=0}function He(t){PatientRecordEnsureHistory().catch(()=>{});Bem_przeglad(true);Bkr_wyczyscKarte();const e={userId:b,label:st,trigger:t||"login"};$n.forEach(function(n){try{n(e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}});try{go()}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bob_poOdblokowaniu();Bkr_ponowDziennik();}function ga(t){qn.forEach(function(e){try{e(t)}catch{}})}function We(){try{const t=v.localStorage&&v.localStorage.getItem(Qn);if(!t)return{};const e=JSON.parse(t);return e&&typeof e=="object"&&!Array.isArray(e)?e:{}}catch{return{}}}function Sn(t){try{v.localStorage&&v.localStorage.setItem(Qn,JSON.stringify(t))}catch{}}function tr(t){const e=Date.now(),n=We(),r=n[t];if(r){if(r.failedAttempts=(r.failedAttempts||[]).filter(function(o){return e-o<Ve}),r.blockedUntil>e){const o=r.blockedUntil-e,a=Math.ceil(o/1e3),s=new Error("Za du\u017Co b\u0142\u0119dnych pr\xF3b logowania. Spr\xF3buj ponownie za "+a+" sekund.");throw s.code="LOGIN_THROTTLED",s.remainingMs=o,s}n[t]=r,Sn(n)}}function er(t){const e=Date.now(),n=We();n[t]||(n[t]={failedAttempts:[],blockedUntil:0});const r=n[t];r.failedAttempts=(r.failedAttempts||[]).filter(function(o){return e-o<Ve}),r.failedAttempts.push(e),r.failedAttempts.length>=ha&&(r.blockedUntil=e+Ve,r.failedAttempts=[]),n[t]=r,Sn(n)}function nr(t){const e=We();e[t]&&(delete e[t],Sn(e))}function ma(t){const e=Date.now(),r=We()[t]||null;return r?{failedCount:(r.failedAttempts||[]).filter(function(a){return e-a<Ve}).length,blockedUntil:r.blockedUntil||0,remainingMs:Math.max(0,(r.blockedUntil||0)-e)}:{failedCount:0,blockedUntil:0,remainingMs:0}}function Sa(){function t(o){return new Promise(function(a,s){o.onsuccess=function(){a(o.result)},o.onerror=function(){s(o.error)}})}function e(){return new Promise(function(o,a){const s=v.indexedDB.open(Wn,ca);s.onupgradeneeded=function(i){const c=i.target.result;c.objectStoreNames.contains(ft)||c.createObjectStore(ft,{keyPath:"userId"})},s.onsuccess=function(){o(s.result)},s.onerror=function(){a(s.error)}})}const n=new Map;function r(o,Buk_t,version){if(typeof o!="string"||!o)return Promise.reject(Bnu_blad());const Buk_e=Buk_odmowa(o,Buk_t);if(Buk_e)return Promise.reject(Buk_e);if(n.has(o))return Promise.resolve(n.get(o));const a=yn+o;const requested=version||(Buk_t==="zaloz"?ua:5);return new Promise(function(s,i){let Buk_b=!1,prior=false;const c=v.indexedDB.open(a,requested);c.onupgradeneeded=function(l){
+if(requested===ua && l.oldVersion>0){prior=true;c.transaction.abort();return}
+if(l.oldVersion===0&&Buk_t!=="zaloz"){Buk_b=!0,c.transaction.abort();return}const y=l.target.result;
+if(requested===ua)y.createObjectStore('patientRecordHistory').add({empty:true},'accepted');
+y.objectStoreNames.contains(le)||y.createObjectStore(le,{keyPath:"id"}),y.objectStoreNames.contains(bt)||y.createObjectStore(bt,{keyPath:"patientId"}),y.objectStoreNames.contains(It)||y.createObjectStore(It,{keyPath:"snapshotId"}).createIndex("byPatient","patientId",{unique:!1}),y.objectStoreNames.contains(xt)||y.createObjectStore(xt,{keyPath:"patientId"}),y.objectStoreNames.contains(Ot)||y.createObjectStore(Ot,{keyPath:"id"}),y.objectStoreNames.contains(Bt)||y.createObjectStore(Bt,{keyPath:"id"}),y.objectStoreNames.contains(vt)||y.createObjectStore(vt,{keyPath:"id"}).createIndex("byPatient","patientId",{unique:!1}),y.objectStoreNames.contains(Kt)||y.createObjectStore(Kt,{keyPath:"id"}),y.objectStoreNames.contains(Pt)||y.createObjectStore(Pt,{keyPath:"id"}),y.objectStoreNames.contains(Vt)||y.createObjectStore(Vt,{keyPath:"id"})},c.onsuccess=function(){const Buk_e=Buk_odmowa(o,Buk_t);if(Buk_e){c.result.close(),i(Buk_e);return}Buk_polacz(n,o,c.result),n.set(o,c.result),s(c.result)},c.onerror=function(){
+if(prior){r(o,Buk_t,5).then(s,i);return}
+if(requested===5 && c.error?.name==='VersionError'){r(o,Buk_t,ua).then(s,i);return}
+Buk_b&&Buk_brakBazy(o);Buk_b&&Buk_t==="meta"?s(null):i(Buk_b?Buk_blad("ACCOUNT_REMOVED"):Buk_bladOtwarcia(c.error))}})}const PatientCheckpointNativeAdapter={
+async [PatientRecordHistorySource](user,account,readHead,extra){
+  const registry=await this.getRegistryEntry(user); account.check();
+  const result=await v.VildaPatientRecordHistory.native(()=>r(user),ua,registry?.patientRecordBoundary===1,account,readHead,extra);
+  account.check();
+  if(registry && registry.patientRecordBoundary!==1)await this.updateRegistryEntry(user,{patientRecordBoundary:1},account.check);
+  account.check(); return result;
+},async listRegistry(){const a=(await e()).transaction(ft,"readonly").objectStore(ft);return t(a.getAll())},async getRegistryEntry(o){const s=(await e()).transaction(ft,"readonly").objectStore(ft);return t(s.get(o))},async publishRestoredRegistry(record, check) {
   const db = await e();
   try {
     check();
     const tx = db.transaction(ft, 'readwrite');
     await restoreTransaction(tx, () => tx.objectStore(ft).add(record));
   } finally { db.close(); }
-},async putRegistryEntry(o){const s=(await e()).transaction(ft,"readwrite").objectStore(ft);return await t(s.put(o)),o},async updateRegistryEntry(o,a){const c=(await e()).transaction(ft,"readwrite").objectStore(ft),l=await t(c.get(o));if(!l)return null;const y=Object.assign({},l,a);return await t(c.put(y)),y},async removeRegistryEntry(o){const s=(await e()).transaction(ft,"readwrite").objectStore(ft);return await t(s.delete(o)),!0},async getUserMeta(o){const Buk_d=await r(o,"meta");if(!Buk_d)return;const s=Buk_d.transaction(le,"readonly").objectStore(le);return t(s.get(fn))},async putUserMeta(o,a){PatientClinicalGuardMetadataRecord(o,a);const i=(PatientClinicalMetadataDb(o,a,await r(o,"zaloz"))).transaction(le,"readwrite").objectStore(le),c=Object.assign({},a,{id:fn,userId:o});return await t(i.put(c)),c},async getSnapshotShadowForUser(o,a){const s=(await r(o)).transaction(le,"readonly").objectStore(le),c=await t(s.get("cien:"+a));return c?{key:c.key,c:c.c,patientId:c.patientId,snapshotId:c.snapshotId,od:c.od}:void 0},/* P-CIEN-POZA-LISTA: rekordy cienia w sklepie meta (id "cien:<iv>"; getUserMeta czyta tylko "singleton", wersja bazy 5 bez zmian) — zapis i usuniecie partii jedna transakcja, wszystko albo nic; klucze bez czytania rekordow (zamiatanie sierot). */async writeSnapshotShadowsForUser(o,a,c){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(le,"readwrite"),l=i.objectStore(le),y=new Promise(function(d,p){i.oncomplete=function(){d(!0)},i.onerror=function(){p(i.error)},i.onabort=function(){p(i.error||new Error("IndexedDB: przerwany zapis kopii roboczych kosza."))}});try{(a||[]).forEach(function(d){l.put({id:"cien:"+d.key,key:d.key,c:d.c,patientId:d.patientId,snapshotId:d.snapshotId,od:d.od})}),(c||[]).forEach(function(d){l.delete("cien:"+d)})}catch(d){y.catch(function(){});try{i.abort()}catch(p){}throw d}return y},async listSnapshotShadowKeysForUser(o){const s=(await r(o)).transaction(le,"readonly").objectStore(le),c=await t(s.getAllKeys(IDBKeyRange.bound("cien:","cien:\uffff")));return(c||[]).map(function(a){return String(a).slice(5)})},async deleteUserDatabase(o){PatientClinicalGuard(o);n.has(o)&&(n.get(o).close(),n.delete(o));const a=yn+o;return new Promise(function(s,i){const Buk_m=Buk_kasuj(o);let c;try{c=v.indexedDB.deleteDatabase(a)}catch(Buk_x){throw Buk_cofnij(o,Buk_m),Buk_x}const Bkr_z=Bkr_czekanie();c.onsuccess=function(){Bkr_z(),s(!0)},c.onerror=function(){Bkr_z(),Buk_cofnij(o,Buk_m),i(c.error)},c.onblocked=function(){Bkr_z(!0)}})},async listPatientsForUser(o){const s=(await r(o)).transaction(bt,"readonly").objectStore(bt);return t(s.getAll())},async getPatientForUser(o,a){const i=(await r(o)).transaction(bt,"readonly").objectStore(bt);return t(i.get(a))},async putPatientForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(bt,"readwrite").objectStore(bt);return await t(i.put(a)),a},async removePatientForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction([bt,It],"readwrite");return await t(i.objectStore(bt).delete(a)),new Promise(function(c,l){const d=i.objectStore(It).index("byPatient").openCursor(IDBKeyRange.only(a));d.onsuccess=function(p){const w=p.target.result;w?(w.delete(),w.continue()):c(!0)},d.onerror=function(){l(d.error)}})},async getSnapshotForUser(o,a){const i=(await r(o)).transaction(It,"readonly").objectStore(It);return await t(i.get(a))||null},async listSnapshotsForUser(o,a){const i=(await r(o)).transaction(It,"readonly").objectStore(It).index("byPatient");return t(i.getAll(IDBKeyRange.only(a)))},async putSnapshotForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(It,"readwrite").objectStore(It);return await t(i.put(a)),a},async removeSnapshotForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(It,"readwrite").objectStore(It);return await t(i.delete(a)),!0},async listTombstonesForUser(o){const s=(await r(o)).transaction(xt,"readonly").objectStore(xt);return t(s.getAll())},async putTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(xt,"readwrite").objectStore(xt),c={patientId:a.patientId,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removeTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(xt,"readwrite").objectStore(xt);return await t(i.delete(a)),!0},async listNotesForUser(o){const s=(await r(o)).transaction(Ot,"readonly").objectStore(Ot);return t(s.getAll())},async getNoteForUser(o,a){const i=(await r(o)).transaction(Ot,"readonly").objectStore(Ot);return t(i.get(a))},async putNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Ot,"readwrite").objectStore(Ot);return await t(i.put(a)),a},async removeNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Ot,"readwrite").objectStore(Ot);return await t(i.delete(a)),!0},async listNoteTombstonesForUser(o){const s=(await r(o)).transaction(Bt,"readonly").objectStore(Bt);return t(s.getAll())},async putNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Bt,"readwrite").objectStore(Bt),c={id:a.id,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removeNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Bt,"readwrite").objectStore(Bt);return await t(i.delete(a)),!0},async listPatientNotesForUser(o){const s=(await r(o)).transaction(vt,"readonly").objectStore(vt);return t(s.getAll())},async getPatientNoteForUser(o,a){const i=(await r(o)).transaction(vt,"readonly").objectStore(vt);return t(i.get(a))},async putPatientNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(vt,"readwrite").objectStore(vt);return await t(i.put(a)),a},
+},async putRegistryEntry(o){const s=(await e()).transaction(ft,"readwrite").objectStore(ft);return await t(s.put(o)),o},async updateRegistryEntry(o,a,authorize){const c=(await e()).transaction(ft,"readwrite").objectStore(ft),l=await t(c.get(o));if(!l)return null;const y=Object.assign({},l,a);if(authorize)authorize();return await t(c.put(y)),y},async removeRegistryEntry(o){const s=(await e()).transaction(ft,"readwrite").objectStore(ft);return await t(s.delete(o)),!0},async getUserMeta(o){const Buk_d=await r(o,"meta");if(!Buk_d)return;const s=Buk_d.transaction(le,"readonly").objectStore(le);return t(s.get(fn))},async putUserMeta(o,a){PatientClinicalGuardMetadataRecord(o,a);const db=PatientClinicalMetadataDb(o,a,await r(o,"zaloz"));AccountCredentialCheckWrite(a);const i=db.transaction(le,"readwrite").objectStore(le),c=Object.assign({},a,{id:fn,userId:o});return await t(i.put(c)),c},async getSnapshotShadowForUser(o,a){const s=(await r(o)).transaction(le,"readonly").objectStore(le),c=await t(s.get("cien:"+a));return c?{key:c.key,c:c.c,patientId:c.patientId,snapshotId:c.snapshotId,od:c.od}:void 0},/* P-CIEN-POZA-LISTA: rekordy cienia w sklepie meta (id "cien:<iv>"; getUserMeta czyta tylko "singleton", wersja bazy 5 bez zmian) — zapis i usuniecie partii jedna transakcja, wszystko albo nic; klucze bez czytania rekordow (zamiatanie sierot). */async writeSnapshotShadowsForUser(o,a,c){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(le,"readwrite"),l=i.objectStore(le),y=new Promise(function(d,p){i.oncomplete=function(){d(!0)},i.onerror=function(){p(i.error)},i.onabort=function(){p(i.error||new Error("IndexedDB: przerwany zapis kopii roboczych kosza."))}});try{(a||[]).forEach(function(d){l.put({id:"cien:"+d.key,key:d.key,c:d.c,patientId:d.patientId,snapshotId:d.snapshotId,od:d.od})}),(c||[]).forEach(function(d){l.delete("cien:"+d)})}catch(d){y.catch(function(){});try{i.abort()}catch(p){}throw d}return y},async listSnapshotShadowKeysForUser(o){const s=(await r(o)).transaction(le,"readonly").objectStore(le),c=await t(s.getAllKeys(IDBKeyRange.bound("cien:","cien:\uffff")));return(c||[]).map(function(a){return String(a).slice(5)})},async deleteUserDatabase(o){PatientClinicalGuard(o);n.has(o)&&(n.get(o).close(),n.delete(o));const a=yn+o;return new Promise(function(s,i){const Buk_m=Buk_kasuj(o);let c;try{c=v.indexedDB.deleteDatabase(a)}catch(Buk_x){throw Buk_cofnij(o,Buk_m),Buk_x}const Bkr_z=Bkr_czekanie();c.onsuccess=function(){Bkr_z(),s(!0)},c.onerror=function(){Bkr_z(),Buk_cofnij(o,Buk_m),i(c.error)},c.onblocked=function(){Bkr_z(!0)}})},async listPatientsForUser(o){const s=(await r(o)).transaction(bt,"readonly").objectStore(bt);return t(s.getAll())},async getPatientForUser(o,a){const i=(await r(o)).transaction(bt,"readonly").objectStore(bt);return t(i.get(a))},async putPatientForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(bt,"readwrite").objectStore(bt);return await t(i.put(a)),a},async removePatientForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction([bt,It],"readwrite");return await t(i.objectStore(bt).delete(a)),new Promise(function(c,l){const d=i.objectStore(It).index("byPatient").openCursor(IDBKeyRange.only(a));d.onsuccess=function(p){const w=p.target.result;w?(w.delete(),w.continue()):c(!0)},d.onerror=function(){l(d.error)}})},async getSnapshotForUser(o,a){const i=(await r(o)).transaction(It,"readonly").objectStore(It);return await t(i.get(a))||null},async listSnapshotsForUser(o,a){const i=(await r(o)).transaction(It,"readonly").objectStore(It).index("byPatient");return t(i.getAll(IDBKeyRange.only(a)))},async putSnapshotForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(It,"readwrite").objectStore(It);return await t(i.put(a)),a},async removeSnapshotForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(It,"readwrite").objectStore(It);return await t(i.delete(a)),!0},async listTombstonesForUser(o){const s=(await r(o)).transaction(xt,"readonly").objectStore(xt);return t(s.getAll())},async putTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(xt,"readwrite").objectStore(xt),c={patientId:a.patientId,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removeTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(xt,"readwrite").objectStore(xt);return await t(i.delete(a)),!0},async listNotesForUser(o){const s=(await r(o)).transaction(Ot,"readonly").objectStore(Ot);return t(s.getAll())},async getNoteForUser(o,a){const i=(await r(o)).transaction(Ot,"readonly").objectStore(Ot);return t(i.get(a))},async putNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Ot,"readwrite").objectStore(Ot);return await t(i.put(a)),a},async removeNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Ot,"readwrite").objectStore(Ot);return await t(i.delete(a)),!0},async listNoteTombstonesForUser(o){const s=(await r(o)).transaction(Bt,"readonly").objectStore(Bt);return t(s.getAll())},async putNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Bt,"readwrite").objectStore(Bt),c={id:a.id,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removeNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Bt,"readwrite").objectStore(Bt);return await t(i.delete(a)),!0},async listPatientNotesForUser(o,patientId){const s=(await r(o)).transaction(vt,"readonly").objectStore(vt);return t(patientId==null?s.getAll():s.index("byPatient").getAll(IDBKeyRange.only(patientId)))},async getPatientNoteForUser(o,a){const i=(await r(o)).transaction(vt,"readonly").objectStore(vt);return t(i.get(a))},async putPatientNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(vt,"readwrite").objectStore(vt);return await t(i.put(a)),a},
 async listVisitIdentitiesForUser(user) { const db = await r(user); return t(db.transaction(It, "readonly").objectStore(It).getAll(IDBKeyRange.bound(VISIT_IDENTITY_PREFIX, VISIT_IDENTITY_PREFIX + "\uffff"))); },
 commitRapidVisitForUser(user, change) { return RapidVisitDatabase(user, change, r); },
 commitDiagnosisDeleteForUser(user, change) { return DiagnosisMutationDatabase(user, change, r); },
@@ -162,7 +222,28 @@ async commitReminderForUser(user, change) {PatientClinicalGuard(user);
       } catch (caught) { error = caught; tx.abort(); }
     }; });
   });
-},async removePatientNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(vt,"readwrite").objectStore(vt);return await t(i.delete(a)),!0},/* P-NOTATKI-ZA-KARTA (przeglad 1, F3): pojedynczy nagrobek notatki (ls, Eb, ratunek) bez pelnej listy. */async getPatientNoteTombstoneForUser(o,a){const i=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(i.get(a))},async listPatientNoteTombstonesForUser(o){const s=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(s.getAll())},async putPatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt),c={id:a.id,deletedAtISO:a.deletedAtISO};/* P-NOTATKI-1 (G6): nagrobek notatki pacjenta niesie rev kasowanej wersji — bez tego wskrzeszenie wracalo do rev 1 i przegrywalo ze starsza edycja z innego urzadzenia. */typeof a.rev=="number"&&isFinite(a.rev)&&a.rev>0&&(c.rev=a.rev);/* P-NOTATKI-ZA-KARTA (D-21 A): nagrobek z „Usun pacjenta” niesie wazne pole deletedWithPatient (Bnp_pole); niewazne i obce pola dalej odpadaja. */{const Qw=Bnp_pole(a);Qw&&(c.deletedWithPatient=Qw)}return await t(i.put(c)),c},async removePatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt);return await t(i.delete(a)),!0},async listPatientListsForUser(o){const s=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(s.getAll())},async getPatientListForUser(o,a){const i=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(i.get(a))},async putPatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.put(a)),a},async removePatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.delete(a)),!0},async listPatientListTombstonesForUser(o){const s=(await r(o)).transaction(Vt,"readonly").objectStore(Vt);return t(s.getAll())},async putPatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt),c={id:a.id,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removePatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt);return await t(i.delete(a)),!0}};PatientCheckpointNativeAdapters.add(PatientCheckpointNativeAdapter);RecentVisitNativeConnections.set(PatientCheckpointNativeAdapter,r);return PatientCheckpointNativeAdapter;}function Ze(t){if(t?.[restoreStateReader])t[restoreStateReader](l);const e=t&&typeof t.persistKey=="string"?t.persistKey:null,n=t&&t.durableBackend?t.durableBackend:null,r=t&&typeof t.durableKey=="string"?t.durableKey:e,o=new Map,a=new Map;function s(u){if(typeof u!="string"||!u)throw Bnu_blad();a.has(u)||a.set(u,{meta:null,patients:new Map,snapshots:new Map,tombstones:new Map,notes:new Map,noteTombstones:new Map,patientNotes:new Map,patientNoteTombstones:new Map,patientLists:new Map,patientListTombstones:new Map,cienie:new Map});const f=a.get(u);return f.tombstones||(f.tombstones=new Map),f.notes||(f.notes=new Map),f.noteTombstones||(f.noteTombstones=new Map),f.patientNotes||(f.patientNotes=new Map),f.patientNoteTombstones||(f.patientNoteTombstones=new Map),f.patientLists||(f.patientLists=new Map),f.patientListTombstones||(f.patientListTombstones=new Map),f.cienie||(f.cienie=new Map),f}let i=!1,c=!1,Bzr_z=!1;function l(){return{registry:Array.from(o.entries()),userDbs:Array.from(a.entries()).map(function(u){const f=u[1];return[u[0],{meta:f.meta||null,patients:Array.from(f.patients.entries()),snapshots:Array.from(f.snapshots.entries()),tombstones:Array.from((f.tombstones||new Map).entries()),notes:Array.from((f.notes||new Map).entries()),noteTombstones:Array.from((f.noteTombstones||new Map).entries()),patientNotes:Array.from((f.patientNotes||new Map).entries()),patientNoteTombstones:Array.from((f.patientNoteTombstones||new Map).entries()),patientLists:Array.from((f.patientLists||new Map).entries()),patientListTombstones:Array.from((f.patientListTombstones||new Map).entries())}]})}}function y(){if(!e||c)return;let u=null;try{!Bzr_z&&typeof v.sessionStorage<"u"&&v.sessionStorage&&(u=l(),v.sessionStorage.setItem(e,JSON.stringify(u)))}catch(f){}if(n&&r)try{u||(u=l()),n.writeState(r,u)}catch(f){}}function d(){if(e&&!i){i=!0;try{v.setTimeout(function(){i=!1,y()},0)}catch{i=!1,y()}}}function p(){i&&(i=!1,y())}if(e)try{typeof v.window<"u"&&typeof v.window.addEventListener=="function"&&(v.window.addEventListener("beforeunload",p),v.window.addEventListener("pagehide",p))}catch(u){}function w(u){if(!u)return!1;let f=!1;return(u.registry||[]).forEach(function(m){o.set(m[0],m[1]),f=!0}),(u.userDbs||[]).forEach(function(m){const E=m[1]||{};a.set(m[0],{meta:E.meta||null,patients:new Map(E.patients||[]),snapshots:new Map(E.snapshots||[]),tombstones:new Map(E.tombstones||[]),notes:new Map(E.notes||[]),noteTombstones:new Map(E.noteTombstones||[]),patientNotes:new Map(E.patientNotes||[]),patientNoteTombstones:new Map(E.patientNoteTombstones||[]),patientLists:new Map(E.patientLists||[]),patientListTombstones:new Map(E.patientListTombstones||[]),cienie:new Map}),f=!0}),f}let h=!1;if(e)try{if(typeof v.sessionStorage<"u"&&v.sessionStorage){const u=v.sessionStorage.getItem(e);u&&(h=w(JSON.parse(u)))}}catch(u){}let O=Promise.resolve();return n&&r&&(O=(async function(){if(!h)try{const u=await n.readState(r);if(u&&o.size===0&&a.size===0&&w(u))try{y()}catch(f){}}catch(u){}})()),{whenHydrated:O,wipeDurable(){c=!0;try{o.clear(),a.clear()}catch(u){}try{e&&v.sessionStorage&&v.sessionStorage.removeItem(e)}catch(u){}try{if(n&&r)return n.wipe(r)}catch(u){}},flushPersist:p,detachPersist:function(){Bzr_z=!0},async listRegistry(){return Array.from(o.values()).map(function(u){return Object.assign({},u)})},async getRegistryEntry(u){return o.has(u)?Object.assign({},o.get(u)):void 0},async putRegistryEntry(u){return o.set(u.userId,Object.assign({},u)),d(),u},async updateRegistryEntry(u,f){if(!o.has(u))return null;const m=Object.assign({},o.get(u),f);return o.set(u,m),d(),m},async removeRegistryEntry(u){return o.delete(u),d(),!0},async getUserMeta(u){return a.has(u)?a.get(u).meta:null},async putUserMeta(u,f){PatientClinicalGuardMetadataRecord(u,f);const m=s(u);return m.meta=Object.assign({},f,{id:fn,userId:u}),d(),m.meta},async getSnapshotShadowForUser(u,f){const m=a.get(u),E=m&&m.cienie&&m.cienie.get(f);return E?Object.assign({},E):void 0},/* P-CIEN-POZA-LISTA (decyzja 5b, 2026-10-26): kopie robocze kosza (cien) tylko w pamieci — bez d(), poza zrzutem do sessionStorage i trwalego cache (300 cieni po ok. 25 KB z R20 to 7,2 MB wobec limitu sessionStorage ok. 5,2 mln znakow w Chromium: zrzut z nimi nie zapisalby sie i przeladowanie odtwarzaloby stare dane kart). Po przeladowaniu brak rekordu — cien jak wygasly. */async writeSnapshotShadowsForUser(u,f,m){PatientClinicalGuard(u);const E=f&&f.length?s(u):a.get(u);if(!E)return!0;return E.cienie||(E.cienie=new Map),(f||[]).forEach(function(_){E.cienie.set(_.key,{key:_.key,c:_.c,patientId:_.patientId,snapshotId:_.snapshotId,od:_.od})}),(m||[]).forEach(function(_){E.cienie.delete(_)}),!0},async listSnapshotShadowKeysForUser(u){const f=a.get(u);return f&&f.cienie?Array.from(f.cienie.keys()):[]},async deleteUserDatabase(u){PatientClinicalGuard(u);return a.delete(u),d(),!0},async listPatientsForUser(u){return a.has(u)?Array.from(a.get(u).patients.values()).map(function(f){return Object.assign({},f)}):[]},async getPatientForUser(u,f){if(!a.has(u))return;const m=a.get(u).patients.get(f);return m?Object.assign({},m):void 0},async putPatientForUser(u,f){PatientClinicalGuard(u);return s(u).patients.set(f.patientId,Object.assign({},f)),d(),f},async removePatientForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patients.delete(f),Array.from(m.snapshots.entries()).forEach(function(E){E[1].patientId===f&&m.snapshots.delete(E[0])}),d(),!0},async getSnapshotForUser(u,f){const m=a.has(u)?a.get(u).snapshots.get(f):null;return m?Object.assign({},m):null},async listSnapshotsForUser(u,f){return a.has(u)?Array.from(a.get(u).snapshots.values()).filter(function(m){return m.patientId===f}).map(function(m){return Object.assign({},m)}):[]},async putSnapshotForUser(u,f){PatientClinicalGuard(u);return s(u).snapshots.set(f.snapshotId,Object.assign({},f)),d(),f},async removeSnapshotForUser(u,f){PatientClinicalGuard(u);return a.has(u)&&(a.get(u).snapshots.delete(f),d()),!0},async listTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u).tombstones;return f?Array.from(f.values()).map(function(m){return Object.assign({},m)}):[]},async putTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={patientId:f.patientId,deletedAtISO:f.deletedAtISO};return m.tombstones.set(E.patientId,E),d(),E},async removeTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u).tombstones;return m&&m.delete(f),d(),!0},async listNotesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.notes?Array.from(f.notes.values()).map(function(m){return Object.assign({},m)}):[]},async getNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.notes)return;const E=m.notes.get(f);return E?Object.assign({},E):void 0},async putNoteForUser(u,f){PatientClinicalGuard(u);return s(u).notes.set(f.id,Object.assign({},f)),d(),f},async removeNoteForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.notes&&m.notes.delete(f),d(),!0},async listNoteTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.noteTombstones?Array.from(f.noteTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putNoteTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};return m.noteTombstones.set(E.id,E),d(),E},async removeNoteTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.noteTombstones&&m.noteTombstones.delete(f),d(),!0},async listPatientNotesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientNotes?Array.from(f.patientNotes.values()).map(function(m){return Object.assign({},m)}):[]},async getPatientNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientNotes)return;const E=m.patientNotes.get(f);return E?Object.assign({},E):void 0},async putPatientNoteForUser(u,f){PatientClinicalGuard(u);return s(u).patientNotes.set(f.id,Object.assign({},f)),d(),f},
+},async removePatientNoteForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(vt,"readwrite").objectStore(vt);return await t(i.delete(a)),!0},/* P-NOTATKI-ZA-KARTA (przeglad 1, F3): pojedynczy nagrobek notatki (ls, Eb, ratunek) bez pelnej listy. */async getPatientNoteTombstoneForUser(o,a){const i=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(i.get(a))},async listPatientNoteTombstonesForUser(o){const s=(await r(o)).transaction(Kt,"readonly").objectStore(Kt);return t(s.getAll())},async putPatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt),c={id:a.id,deletedAtISO:a.deletedAtISO};/* P-NOTATKI-1 (G6): nagrobek notatki pacjenta niesie rev kasowanej wersji — bez tego wskrzeszenie wracalo do rev 1 i przegrywalo ze starsza edycja z innego urzadzenia. */typeof a.rev=="number"&&isFinite(a.rev)&&a.rev>0&&(c.rev=a.rev);/* P-NOTATKI-ZA-KARTA (D-21 A): nagrobek z „Usun pacjenta” niesie wazne pole deletedWithPatient (Bnp_pole); niewazne i obce pola dalej odpadaja. */{const Qw=Bnp_pole(a);Qw&&(c.deletedWithPatient=Qw)}return await t(i.put(c)),c},async removePatientNoteTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Kt,"readwrite").objectStore(Kt);return await t(i.delete(a)),!0},async listPatientListsForUser(o){const s=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(s.getAll())},async getPatientListForUser(o,a){const i=(await r(o)).transaction(Pt,"readonly").objectStore(Pt);return t(i.get(a))},async putPatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.put(a)),a},async removePatientListForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Pt,"readwrite").objectStore(Pt);return await t(i.delete(a)),!0},async listPatientListTombstonesForUser(o){const s=(await r(o)).transaction(Vt,"readonly").objectStore(Vt);return t(s.getAll())},async putPatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt),c={id:a.id,deletedAtISO:a.deletedAtISO};return await t(i.put(c)),c},async removePatientListTombstoneForUser(o,a){PatientClinicalGuard(o);const i=(PatientClinicalWriteValue(o,await r(o))).transaction(Vt,"readwrite").objectStore(Vt);return await t(i.delete(a)),!0}};PatientCheckpointNativeAdapters.add(PatientCheckpointNativeAdapter);RecentVisitNativeConnections.set(PatientCheckpointNativeAdapter,r);return PatientCheckpointNativeAdapter;}function Ze(t){if(t?.[restoreStateReader])t[restoreStateReader](l);const e=t&&typeof t.persistKey=="string"?t.persistKey:null,n=t&&t.durableBackend?t.durableBackend:null,r=t&&typeof t.durableKey=="string"?t.durableKey:e,o=new Map,a=new Map;function s(u){if(typeof u!="string"||!u)throw Bnu_blad();a.has(u)||a.set(u,{meta:null,recordHistory:{empty:true},patients:new Map,snapshots:new Map,tombstones:new Map,notes:new Map,noteTombstones:new Map,patientNotes:new Map,patientNoteTombstones:new Map,patientLists:new Map,patientListTombstones:new Map,cienie:new Map});const f=a.get(u);return f.tombstones||(f.tombstones=new Map),f.notes||(f.notes=new Map),f.noteTombstones||(f.noteTombstones=new Map),f.patientNotes||(f.patientNotes=new Map),f.patientNoteTombstones||(f.patientNoteTombstones=new Map),f.patientLists||(f.patientLists=new Map),f.patientListTombstones||(f.patientListTombstones=new Map),f.cienie||(f.cienie=new Map),f}let i=!1,c=!1,Bzr_z=!1;function l(){return{registry:Array.from(o.entries()),userDbs:Array.from(a.entries()).map(function(u){const f=u[1];return[u[0],{...(f.historicalRows?{}:{recordHistoryVersion:1,recordHistory:f.recordHistory}),meta:f.meta||null,patients:Array.from(f.patients.entries()),snapshots:Array.from(f.snapshots.entries()),tombstones:Array.from((f.tombstones||new Map).entries()),notes:Array.from((f.notes||new Map).entries()),noteTombstones:Array.from((f.noteTombstones||new Map).entries()),patientNotes:Array.from((f.patientNotes||new Map).entries()),patientNoteTombstones:Array.from((f.patientNoteTombstones||new Map).entries()),patientLists:Array.from((f.patientLists||new Map).entries()),patientListTombstones:Array.from((f.patientListTombstones||new Map).entries())}]})}}function y(){if(!e||c)return;let u=null;try{!Bzr_z&&typeof v.sessionStorage<"u"&&v.sessionStorage&&(u=l(),v.sessionStorage.setItem(e,JSON.stringify(u)))}catch(f){}if(n&&r)try{u||(u=l()),n.writeState(r,u)}catch(f){}}function d(){if(e&&!i){i=!0;try{v.setTimeout(function(){i=!1,y()},0)}catch{i=!1,y()}}}function p(){i&&(i=!1,y())}if(e)try{typeof v.window<"u"&&typeof v.window.addEventListener=="function"&&(v.window.addEventListener("beforeunload",p),v.window.addEventListener("pagehide",p))}catch(u){}function w(u){if(!u)return!1;let f=!1;return(u.registry||[]).forEach(function(m){o.set(m[0],m[1]),f=!0}),(u.userDbs||[]).forEach(function(m){const E=m[1]||{};a.set(m[0],{recordHistory:E.recordHistory,
+historicalRows:E.recordHistoryVersion===undefined ? {patients:E.patients||[],snapshots:E.snapshots||[],patientNotes:E.patientNotes||[],meta:E.meta}:null,
+meta:E.meta||null,patients:new Map(E.patients||[]),snapshots:new Map(E.snapshots||[]),tombstones:new Map(E.tombstones||[]),notes:new Map(E.notes||[]),noteTombstones:new Map(E.noteTombstones||[]),patientNotes:new Map(E.patientNotes||[]),patientNoteTombstones:new Map(E.patientNoteTombstones||[]),patientLists:new Map(E.patientLists||[]),patientListTombstones:new Map(E.patientListTombstones||[]),cienie:new Map}),f=!0}),f}let h=!1;if(e)try{if(typeof v.sessionStorage<"u"&&v.sessionStorage){const u=v.sessionStorage.getItem(e);u&&(h=w(JSON.parse(u)))}}catch(u){}let O=Promise.resolve();return n&&r&&(O=(async function(){if(!h)try{const u=await n.readState(r);if(u&&o.size===0&&a.size===0&&w(u))try{y()}catch(f){}}catch(u){}})()),{whenHydrated:O,
+async [PatientRecordHistorySource](user,account,readHead,extra,onlyCollect){
+  await O; account.check(); const db=s(user), registry=o.get(user);
+  const old=db.historicalRows;
+  function collect(scan){
+    for(const [,row] of old.patients)scan.patient(row);
+    for(const [,row] of old.snapshots)scan.snapshot(row);
+    for(const [,row] of old.patientNotes)scan.profile(row);
+    scan.meta(old.meta);
+  }
+  if(onlyCollect){if(old && registry?.patientRecordBoundary!==1)collect(onlyCollect);return;}
+  if(old && registry?.patientRecordBoundary!==1){
+    const scan=account.collect();collect(scan);
+    if(extra)await extra(scan);
+    const record=await scan.finish(await readHead());account.check();
+    if(db.historicalRows===old){db.recordHistory=record;db.historicalRows=null;
+      if(registry)o.set(user,{...o.get(user),patientRecordBoundary:1});y();}
+  }
+  return account.read(db.recordHistory);
+},wipeDurable(){c=!0;try{o.clear(),a.clear()}catch(u){}try{e&&v.sessionStorage&&v.sessionStorage.removeItem(e)}catch(u){}try{if(n&&r)return n.wipe(r)}catch(u){}},flushPersist:p,detachPersist:function(){Bzr_z=!0},async listRegistry(){return Array.from(o.values()).map(function(u){return Object.assign({},u)})},async getRegistryEntry(u){return o.has(u)?Object.assign({},o.get(u)):void 0},async putRegistryEntry(u){return o.set(u.userId,Object.assign({},u)),d(),u},async updateRegistryEntry(u,f,authorize){if(!o.has(u))return null;const m=Object.assign({},o.get(u),f);if(authorize)authorize();return o.set(u,m),d(),m},async removeRegistryEntry(u){return o.delete(u),d(),!0},async getUserMeta(u){return a.has(u)?a.get(u).meta:null},async putUserMeta(u,f){PatientClinicalGuardMetadataRecord(u,f);AccountCredentialCheckWrite(f);const m=s(u);return m.meta=Object.assign({},f,{id:fn,userId:u}),d(),m.meta},async getSnapshotShadowForUser(u,f){const m=a.get(u),E=m&&m.cienie&&m.cienie.get(f);return E?Object.assign({},E):void 0},/* P-CIEN-POZA-LISTA (decyzja 5b, 2026-10-26): kopie robocze kosza (cien) tylko w pamieci — bez d(), poza zrzutem do sessionStorage i trwalego cache (300 cieni po ok. 25 KB z R20 to 7,2 MB wobec limitu sessionStorage ok. 5,2 mln znakow w Chromium: zrzut z nimi nie zapisalby sie i przeladowanie odtwarzaloby stare dane kart). Po przeladowaniu brak rekordu — cien jak wygasly. */async writeSnapshotShadowsForUser(u,f,m){PatientClinicalGuard(u);const E=f&&f.length?s(u):a.get(u);if(!E)return!0;return E.cienie||(E.cienie=new Map),(f||[]).forEach(function(_){E.cienie.set(_.key,{key:_.key,c:_.c,patientId:_.patientId,snapshotId:_.snapshotId,od:_.od})}),(m||[]).forEach(function(_){E.cienie.delete(_)}),!0},async listSnapshotShadowKeysForUser(u){const f=a.get(u);return f&&f.cienie?Array.from(f.cienie.keys()):[]},async deleteUserDatabase(u){PatientClinicalGuard(u);return a.delete(u),d(),!0},async listPatientsForUser(u){return a.has(u)?Array.from(a.get(u).patients.values()).map(function(f){return Object.assign({},f)}):[]},async getPatientForUser(u,f){if(!a.has(u))return;const m=a.get(u).patients.get(f);return m?Object.assign({},m):void 0},async putPatientForUser(u,f){PatientClinicalGuard(u);return s(u).patients.set(f.patientId,Object.assign({},f)),d(),f},async removePatientForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patients.delete(f),Array.from(m.snapshots.entries()).forEach(function(E){E[1].patientId===f&&m.snapshots.delete(E[0])}),d(),!0},async getSnapshotForUser(u,f){const m=a.has(u)?a.get(u).snapshots.get(f):null;return m?Object.assign({},m):null},async listSnapshotsForUser(u,f){return a.has(u)?Array.from(a.get(u).snapshots.values()).filter(function(m){return m.patientId===f}).map(function(m){return Object.assign({},m)}):[]},async putSnapshotForUser(u,f){PatientClinicalGuard(u);return s(u).snapshots.set(f.snapshotId,Object.assign({},f)),d(),f},async removeSnapshotForUser(u,f){PatientClinicalGuard(u);return a.has(u)&&(a.get(u).snapshots.delete(f),d()),!0},async listTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u).tombstones;return f?Array.from(f.values()).map(function(m){return Object.assign({},m)}):[]},async putTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={patientId:f.patientId,deletedAtISO:f.deletedAtISO};return m.tombstones.set(E.patientId,E),d(),E},async removeTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u).tombstones;return m&&m.delete(f),d(),!0},async listNotesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.notes?Array.from(f.notes.values()).map(function(m){return Object.assign({},m)}):[]},async getNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.notes)return;const E=m.notes.get(f);return E?Object.assign({},E):void 0},async putNoteForUser(u,f){PatientClinicalGuard(u);return s(u).notes.set(f.id,Object.assign({},f)),d(),f},async removeNoteForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.notes&&m.notes.delete(f),d(),!0},async listNoteTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.noteTombstones?Array.from(f.noteTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putNoteTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};return m.noteTombstones.set(E.id,E),d(),E},async removeNoteTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.noteTombstones&&m.noteTombstones.delete(f),d(),!0},async listPatientNotesForUser(u,patientId){if(!a.has(u))return[];const f=a.get(u);return f.patientNotes?Array.from(f.patientNotes.values()).filter(row=>patientId==null||row.patientId===patientId).map(function(m){return Object.assign({},m)}):[]},async getPatientNoteForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientNotes)return;const E=m.patientNotes.get(f);return E?Object.assign({},E):void 0},async putPatientNoteForUser(u,f){PatientClinicalGuard(u);return s(u).patientNotes.set(f.id,Object.assign({},f)),d(),f},
 async listVisitIdentitiesForUser(user) { return Array.from(s(user).snapshots.values()).filter(row => row.snapshotId.startsWith(VISIT_IDENTITY_PREFIX)); },
 commitRapidVisitForUser(user, change) { return RapidVisitMemory(user, change, s(user), d); },
 [patientImportAtomicStorage]:true,
@@ -198,18 +279,151 @@ async commitReminderForUser(user, change) {PatientClinicalGuard(user);
   const replacement = new Map(store.patientNotes);
   [change.parent].concat(change.children).forEach(function (note) { replacement.set(note.id, Object.assign({}, note)); });
   store.patientNotes = replacement; d(); return { saved: true };
-},async removePatientNoteForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientNotes&&m.patientNotes.delete(f),d(),!0},/* P-NOTATKI-ZA-KARTA (przeglad 1, F3): jak w adapterze IndexedDB. */async getPatientNoteTombstoneForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientNoteTombstones)return;const E=m.patientNoteTombstones.get(f);return E?Object.assign({},E):void 0},async listPatientNoteTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientNoteTombstones?Array.from(f.patientNoteTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putPatientNoteTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};/* P-NOTATKI-1 (G6): jak w adapterze IndexedDB — nagrobek zachowuje rev. */typeof f.rev=="number"&&isFinite(f.rev)&&f.rev>0&&(E.rev=f.rev);/* P-NOTATKI-ZA-KARTA (D-21 A): jak w adapterze IndexedDB — wazne pole deletedWithPatient zostaje. */{const Qw=Bnp_pole(f);Qw&&(E.deletedWithPatient=Qw)}return m.patientNoteTombstones.set(E.id,E),d(),E},async removePatientNoteTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientNoteTombstones&&m.patientNoteTombstones.delete(f),d(),!0},async listPatientListsForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientLists?Array.from(f.patientLists.values()).map(function(m){return Object.assign({},m)}):[]},async getPatientListForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientLists)return;const E=m.patientLists.get(f);return E?Object.assign({},E):void 0},async putPatientListForUser(u,f){PatientClinicalGuard(u);return s(u).patientLists.set(f.id,Object.assign({},f)),d(),f},async removePatientListForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientLists&&m.patientLists.delete(f),d(),!0},async listPatientListTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientListTombstones?Array.from(f.patientListTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putPatientListTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};return m.patientListTombstones.set(E.id,E),d(),E},async removePatientListTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientListTombstones&&m.patientListTombstones.delete(f),d(),!0},_peek:function(){return{registry:Array.from(o.values()).map(function(u){return Object.assign({},u)}),userDbs:Array.from(a.entries()).map(function(u){return[u[0],{meta:u[1].meta,patientCount:u[1].patients.size,snapshotCount:u[1].snapshots.size}]})}}}}function I(){const PatientWorkspaceSelectedAdapter=PatientWorkspaceAdapter();if(PatientWorkspaceSelectedAdapter)return PatientWorkspaceSelectedAdapter;return $t||(v.indexedDB&&typeof v.indexedDB.open=="function"?$t=Sa():$t=Ze(),$t)}function te(t){$t=t||null;PatientCheckpointCancelChanged(false)}function ba(t,e){const Bpc_h=Bpc_hybryda(t,e);return PatientImportCloudAdapter({peekPatientImportShadowForUser(user,key){return PatientImportCloudShadow(user,key,t,e);},commitPatientImportForUser(user,plan){return PatientImportHybrid(user,plan,t,e);},commitDiagnosisDeleteForUser(user,change){return e.commitDiagnosisDeleteForUser(user,change);},commitRapidVisitForUser(user, change){return e.commitRapidVisitForUser(user, change);},listVisitIdentitiesForUser(user){return e.listVisitIdentitiesForUser(user);},commitVisitTrashForUser(user, change){return t.commitVisitTrashForUser(user, change, () => e.stageVisitTrashForUser(user, change));},listRegistry:function(){return t.listRegistry()},getRegistryEntry:function(n){return t.getRegistryEntry(n)},putRegistryEntry:function(n){return t.putRegistryEntry(n)},updateRegistryEntry:function(n,r){return t.updateRegistryEntry(n,r)},removeRegistryEntry:function(n){return t.removeRegistryEntry(n)},getUserMeta:function(n){return t.getUserMeta(n)},putUserMeta:function(n,r){return t.putUserMeta(n,r)},getSnapshotShadowForUser:Bpc_h.getSnapshotShadowForUser,writeSnapshotShadowsForUser:Bpc_h.writeSnapshotShadowsForUser,listSnapshotShadowKeysForUser:Bpc_h.listSnapshotShadowKeysForUser,deleteUserDatabase:function(n){return t.deleteUserDatabase(PatientClinicalWriteValue(n,n))},listPatientsForUser:function(n){return e.listPatientsForUser(n)},getPatientForUser:function(n,r){return e.getPatientForUser(n,r)},putPatientForUser:function(n,r){return e.putPatientForUser(n,PatientClinicalWriteValue(n,r))},removePatientForUser:function(n,r){return e.removePatientForUser(n,PatientClinicalWriteValue(n,r))},getSnapshotForUser:function(n,r){return e.getSnapshotForUser(n,r)},listSnapshotsForUser:function(n,r){return e.listSnapshotsForUser(n,r)},putSnapshotForUser:function(n,r){return e.putSnapshotForUser(n,PatientClinicalWriteValue(n,r))},removeSnapshotForUser:function(n,r){return e.removeSnapshotForUser(n,PatientClinicalWriteValue(n,r))},listTombstonesForUser:function(n){return e.listTombstonesForUser(n)},putTombstoneForUser:function(n,r){return e.putTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeTombstoneForUser:function(n,r){return e.removeTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listNotesForUser:function(n){return t.listNotesForUser(n)},getNoteForUser:function(n,r){return t.getNoteForUser(n,r)},putNoteForUser:function(n,r){return t.putNoteForUser(n,PatientClinicalWriteValue(n,r))},removeNoteForUser:function(n,r){return t.removeNoteForUser(n,PatientClinicalWriteValue(n,r))},listNoteTombstonesForUser:function(n){return t.listNoteTombstonesForUser(n)},putNoteTombstoneForUser:function(n,r){return t.putNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeNoteTombstoneForUser:function(n,r){return t.removeNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientNotesForUser:function(n){return e.listPatientNotesForUser(n)},getPatientNoteForUser:function(n,r){return e.getPatientNoteForUser(n,r)},putPatientNoteForUser:function(n,r){return e.putPatientNoteForUser(n,PatientClinicalWriteValue(n,r))},commitReminderForUser:function(n,r){if(typeof e.commitReminderForUser!=="function")throw new Error("Brak atomowego zapisu przypomnienia.");return e.commitReminderForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteForUser:function(n,r){return e.removePatientNoteForUser(n,PatientClinicalWriteValue(n,r))},getPatientNoteTombstoneForUser:function(n,r){return typeof e.getPatientNoteTombstoneForUser=="function"?e.getPatientNoteTombstoneForUser(n,r):Promise.resolve(e.listPatientNoteTombstonesForUser(n)).then(function(o){return(o||[]).find(function(i){return i&&i.id===r})})},listPatientNoteTombstonesForUser:function(n){return e.listPatientNoteTombstonesForUser(n)},putPatientNoteTombstoneForUser:function(n,r){return e.putPatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteTombstoneForUser:function(n,r){return e.removePatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientListsForUser:function(n){return e.listPatientListsForUser(n)},getPatientListForUser:function(n,r){return e.getPatientListForUser(n,r)},putPatientListForUser:function(n,r){return e.putPatientListForUser(n,PatientClinicalWriteValue(n,r))},removePatientListForUser:function(n,r){return e.removePatientListForUser(n,PatientClinicalWriteValue(n,r))},listPatientListTombstonesForUser:function(n){return e.listPatientListTombstonesForUser(n)},putPatientListTombstoneForUser:function(n,r){return e.putPatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientListTombstoneForUser:function(n,r){return e.removePatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},_peek:function(){return{mode:"hybrid",realPeek:t._peek&&t._peek(),memoryPeek:e._peek&&e._peek()}},__vildaHybridAdapter:!0});}const bn="veph:cloud-only:per-user-v1",rr="vilda-cloud-only-session-v1";let ee=!1,Ge=null,Gt=null;const ar=(function(){try{return v.self===v.top}catch{return!1}})(),Ia="vilda-cloud-cache",fe="state",or="vilda-persistent-cloud-cache-v1",In="vilda-cloud-cache-wipe-pending-v1";function On(t){try{if(!v.localStorage)return;t?v.localStorage.setItem(In,"1"):v.localStorage.removeItem(In)}catch(e){}}function Oa(){try{return!!(v.localStorage&&v.localStorage.getItem(In)==="1")}catch{return!1}}function Je(){try{if(typeof v.VILDA_PERSISTENT_CLOUD_CACHE=="boolean")return v.VILDA_PERSISTENT_CLOUD_CACHE;if(v.localStorage){var t=v.localStorage.getItem(or);if(t==="0")return!1;if(t==="1")return!0}}catch(e){}return!1}function sr(){return new Promise(function(t){try{if(!v.indexedDB){t(null);return}const e=v.indexedDB.open(Ia,1);e.onupgradeneeded=function(){try{const n=e.result;n.objectStoreNames.contains(fe)||n.createObjectStore(fe)}catch(n){}},e.onsuccess=function(){t(e.result||null)},e.onerror=function(){t(null)},e.onblocked=function(){t(null)}}catch{t(null)}})}function ir(t,e){return sr().then(function(n){return n?new Promise(function(r){let o=null;try{const a=n.transaction(fe,t),s=a.objectStore(fe),i=e(s);i&&(i.onsuccess=function(){o=i.result}),a.oncomplete=function(){try{n.close()}catch(c){}r(o)},a.onerror=function(){try{n.close()}catch(c){}r(null)},a.onabort=function(){try{n.close()}catch(c){}r(null)}}catch{try{n.close()}catch(s){}r(null)}}):null}).catch(function(){return null})}function cr(t,e){return sr().then(function(n){return n?new Promise(function(r){try{const o=n.transaction(fe,t);e(o.objectStore(fe)),o.oncomplete=function(){try{n.close()}catch(a){}r(!0)},o.onerror=function(){try{n.close()}catch(a){}r(!1)},o.onabort=function(){try{n.close()}catch(a){}r(!1)}}catch{try{n.close()}catch(a){}r(!1)}}):!1}).catch(function(){return!1})}function vn(){return{readState:function(t){return ir("readonly",function(e){return e.get(t)})},writeState:function(t,e){return ir("readwrite",function(n){return n.put(e,t)})},wipe:function(t){return cr("readwrite",function(e){e.delete(t)})},wipeAll:function(){return cr("readwrite",function(t){try{t.clear()}catch(e){}})}}}function va(){On(!0);try{var t=Gt&&typeof Gt.wipeDurable=="function"?Gt.wipeDurable():vn().wipeAll();Promise.resolve(t).then(function(e){e&&On(!1)}).catch(function(){})}catch(e){}}(function(){try{if(!ar||typeof v.localStorage>"u"||!v.localStorage||!Je())return;var e=v.localStorage,n="vilda-boot-ts-v1",r="vilda-boot-guard-v1",o=Date.now(),a=0,s=0;try{a=parseInt(e.getItem(n),10)||0}catch{a=0}try{s=parseInt(e.getItem(r),10)||0}catch{s=0}a&&o-a<8e3?s=s+1:s=0;try{e.setItem(n,String(o))}catch{}if(s>=3){try{e.setItem(or,"0")}catch{}try{e.removeItem(r)}catch{}try{vn().wipeAll()}catch{}}else try{e.setItem(r,String(s))}catch{}}catch(i){}})();function Pn(){if(yt)return!1;if(lt!==Se)return ee&&ur(),!1;if(ee)return!0;const t=$t||I();Ge=t;const e=Je()&&ar?vn():null;if(e&&Oa())try{e.wipeAll().then(function(r){r&&On(!1)}).catch(function(){})}catch(r){PatientClinicalRethrow(r);}const n=Ze({persistKey:bn,durableBackend:e,durableKey:bn+":"+(b||"anon")});Gt=n,te(ba(t,n)),ee=!0;try{v.sessionStorage&&v.sessionStorage.setItem(rr,"1")}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!0)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return!0}function ur(){if(ee){Gt&&typeof Gt.detachPersist=="function"&&Gt.detachPersist(),te(Ge||null),Ge=null,ee=!1,Gt=null;try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!1)}catch{}try{v.sessionStorage&&(v.sessionStorage.removeItem(bn),v.sessionStorage.removeItem(rr))}catch{}}}function Pa(){return ee}async function An(){try{Gt&&Gt.whenHydrated&&await Promise.race([Gt.whenHydrated,new Promise(function(t){v.setTimeout(t,2500)})])}catch(t){}}async function Aa(){try{if(!Je()||lt!==Se||!b)return!1;var t=await I().listPatientsForUser(b);return Array.isArray(t)&&t.length>0}catch{return!1}}let yt=!1;function Pe(t){if(yt=!!t,yt){te(Ze({persistKey:ya}));try{v.sessionStorage&&v.sessionStorage.setItem(gn,"1")}catch{}}else{$t&&typeof $t.detachPersist=="function"&&$t.detachPersist(),te(null);try{v.sessionStorage&&v.sessionStorage.removeItem(gn)}catch{}}try{v.VildaPersistence&&typeof v.VildaPersistence.setEphemeralMode=="function"&&v.VildaPersistence.setEphemeralMode(yt)}catch{}return yt}function ka(){return yt}function Ea(){if(typeof mn=="function")try{const t=mn();if(typeof t=="number"&&isFinite(t)&&t>0)return t}catch{}return Oe}function Na(t){typeof t=="function"&&(mn=t)}function Ae(){try{if(!v.sessionStorage||!B||!b)return;const t=L(),e={v:2,userId:b,label:st,keyB64:t.bytesToBase64(B),savedAtISO:new Date().toISOString(),expiresAtISO:new Date(Date.now()+Ea()).toISOString()};v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(e)))}catch{}}function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae(),!0)}function ke(){try{v.sessionStorage&&v.sessionStorage.removeItem(wn)}catch{}}async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}try{const n=L();if(e||!b){it=new Uint8Array(B);return}const Bmk_u=b,r=await I().getUserMeta(Bmk_u);if(!r){it=new Uint8Array(B);return}const o=r.encryptedSisByMaster;if(o&&typeof o.iv=="string"&&typeof o.data=="string")try{const i=await n.decryptBytes(ot,o.iv,o.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}catch{}const a=new Uint8Array(B),s=await n.encryptBytes(ot,a);let Bmk_s=null;if(await Bmk_zmien(Bmk_u,function(Bmk_r){if(!Bmk_r)return null;const x=Bmk_r.encryptedSisByMaster;if(x&&typeof x.iv=="string"&&typeof x.data=="string"&&!Bmk_tenSamSis(Bmk_r,r)){Bmk_s=x;return null}const y=Object.assign({},Bmk_r,{encryptedSisByMaster:{iv:n.bytesToBase64(s.iv),data:n.bytesToBase64(s.data)}});return typeof y.bundleSchemaVersion!="number"&&(y.bundleSchemaVersion=1),y})){it=a;return}if(Bmk_s){const i=await n.decryptBytes(ot,Bmk_s.iv,Bmk_s.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}it=null}catch{it=null}}async function _a(){try{if(!v.sessionStorage||T())return!1;const t=v.sessionStorage.getItem(wn);if(!t)return Bkr_startu=Bkr_bezSesji(),!1;const e=JSON.parse(t);if(!e||e.v!==2||typeof e.userId!="string"||typeof e.keyB64!="string"||e.expiresAtISO&&new Date(e.expiresAtISO).getTime()<Date.now())return Bkr_startu=Bkr_wygaslyZapis(e),ke(),Bpt_sprzatnij(),!1;let n=!1;try{n=!!(v.sessionStorage&&v.sessionStorage.getItem(gn))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}if(n&&Pe(!0),!await I().getUserMeta(e.userId)&&!n)return Bkr_usunietaSesja(e.userId),ke(),Bpt_sprzatnij(),!1;const o=L(),a=o.base64ToBytes(e.keyB64);ot=await o.importMasterKeyFromBytes(a),B=new Uint8Array(a),b=e.userId,st=e.label||(await I().getRegistryEntry(e.userId)||{}).label||qt,Wt=null;try{lt=await pn(e.userId)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);lt=gt}return Pn(),await An(),await Qe({ephemeral:n}),Buk_instalacja(e.userId,a,"user-removed-elsewhere"),QrContinuityRestoreSeed(e,n),await SyncEpochDiscover(),Ae(),He("restore"),!0}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return ke(),!1}}async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
+},async removePatientNoteForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientNotes&&m.patientNotes.delete(f),d(),!0},/* P-NOTATKI-ZA-KARTA (przeglad 1, F3): jak w adapterze IndexedDB. */async getPatientNoteTombstoneForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientNoteTombstones)return;const E=m.patientNoteTombstones.get(f);return E?Object.assign({},E):void 0},async listPatientNoteTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientNoteTombstones?Array.from(f.patientNoteTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putPatientNoteTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};/* P-NOTATKI-1 (G6): jak w adapterze IndexedDB — nagrobek zachowuje rev. */typeof f.rev=="number"&&isFinite(f.rev)&&f.rev>0&&(E.rev=f.rev);/* P-NOTATKI-ZA-KARTA (D-21 A): jak w adapterze IndexedDB — wazne pole deletedWithPatient zostaje. */{const Qw=Bnp_pole(f);Qw&&(E.deletedWithPatient=Qw)}return m.patientNoteTombstones.set(E.id,E),d(),E},async removePatientNoteTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientNoteTombstones&&m.patientNoteTombstones.delete(f),d(),!0},async listPatientListsForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientLists?Array.from(f.patientLists.values()).map(function(m){return Object.assign({},m)}):[]},async getPatientListForUser(u,f){if(!a.has(u))return;const m=a.get(u);if(!m.patientLists)return;const E=m.patientLists.get(f);return E?Object.assign({},E):void 0},async putPatientListForUser(u,f){PatientClinicalGuard(u);return s(u).patientLists.set(f.id,Object.assign({},f)),d(),f},async removePatientListForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientLists&&m.patientLists.delete(f),d(),!0},async listPatientListTombstonesForUser(u){if(!a.has(u))return[];const f=a.get(u);return f.patientListTombstones?Array.from(f.patientListTombstones.values()).map(function(m){return Object.assign({},m)}):[]},async putPatientListTombstoneForUser(u,f){PatientClinicalGuard(u);const m=s(u),E={id:f.id,deletedAtISO:f.deletedAtISO};return m.patientListTombstones.set(E.id,E),d(),E},async removePatientListTombstoneForUser(u,f){PatientClinicalGuard(u);if(!a.has(u))return!0;const m=a.get(u);return m.patientListTombstones&&m.patientListTombstones.delete(f),d(),!0},_peek:function(){return{registry:Array.from(o.values()).map(function(u){return Object.assign({},u)}),userDbs:Array.from(a.entries()).map(function(u){return[u[0],{meta:u[1].meta,patientCount:u[1].patients.size,snapshotCount:u[1].snapshots.size}]})}}}}function I(){const PatientWorkspaceSelectedAdapter=PatientWorkspaceAdapter();if(PatientWorkspaceSelectedAdapter)return PatientWorkspaceSelectedAdapter;return $t||(v.indexedDB&&typeof v.indexedDB.open=="function"?$t=Sa():$t=Ze(),$t)}function te(t){$t=t||null;PatientCheckpointCancelChanged(false)}function ba(t,e){const Bpc_h=Bpc_hybryda(t,e);return PatientImportCloudAdapter({
+[PatientRecordHistorySource](user,account,readHead){
+  if(!t[PatientRecordHistorySource])return account.read({empty:true});
+  return t[PatientRecordHistorySource](user,account,readHead,scan=>e[PatientRecordHistorySource]?.(user,account,readHead,null,scan));
+},peekPatientImportShadowForUser(user,key){return PatientImportCloudShadow(user,key,t,e);},commitPatientImportForUser(user,plan){return PatientImportHybrid(user,plan,t,e);},commitDiagnosisDeleteForUser(user,change){return e.commitDiagnosisDeleteForUser(user,change);},commitRapidVisitForUser(user, change){return e.commitRapidVisitForUser(user, change);},listVisitIdentitiesForUser(user){return e.listVisitIdentitiesForUser(user);},commitVisitTrashForUser(user, change){return t.commitVisitTrashForUser(user, change, () => e.stageVisitTrashForUser(user, change));},listRegistry:function(){return t.listRegistry()},getRegistryEntry:function(n){return t.getRegistryEntry(n)},putRegistryEntry:function(n){return t.putRegistryEntry(n)},updateRegistryEntry:function(n,r){return t.updateRegistryEntry(n,r)},removeRegistryEntry:function(n){return t.removeRegistryEntry(n)},getUserMeta:function(n){return t.getUserMeta(n)},putUserMeta:function(n,r){return t.putUserMeta(n,r)},getSnapshotShadowForUser:Bpc_h.getSnapshotShadowForUser,writeSnapshotShadowsForUser:Bpc_h.writeSnapshotShadowsForUser,listSnapshotShadowKeysForUser:Bpc_h.listSnapshotShadowKeysForUser,deleteUserDatabase:function(n){return t.deleteUserDatabase(PatientClinicalWriteValue(n,n))},listPatientsForUser:function(n){return e.listPatientsForUser(n)},getPatientForUser:function(n,r){return e.getPatientForUser(n,r)},putPatientForUser:function(n,r){return e.putPatientForUser(n,PatientClinicalWriteValue(n,r))},removePatientForUser:function(n,r){return e.removePatientForUser(n,PatientClinicalWriteValue(n,r))},getSnapshotForUser:function(n,r){return e.getSnapshotForUser(n,r)},listSnapshotsForUser:function(n,r){return e.listSnapshotsForUser(n,r)},putSnapshotForUser:function(n,r){return e.putSnapshotForUser(n,PatientClinicalWriteValue(n,r))},removeSnapshotForUser:function(n,r){return e.removeSnapshotForUser(n,PatientClinicalWriteValue(n,r))},listTombstonesForUser:function(n){return e.listTombstonesForUser(n)},putTombstoneForUser:function(n,r){return e.putTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeTombstoneForUser:function(n,r){return e.removeTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listNotesForUser:function(n){return t.listNotesForUser(n)},getNoteForUser:function(n,r){return t.getNoteForUser(n,r)},putNoteForUser:function(n,r){return t.putNoteForUser(n,PatientClinicalWriteValue(n,r))},removeNoteForUser:function(n,r){return t.removeNoteForUser(n,PatientClinicalWriteValue(n,r))},listNoteTombstonesForUser:function(n){return t.listNoteTombstonesForUser(n)},putNoteTombstoneForUser:function(n,r){return t.putNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeNoteTombstoneForUser:function(n,r){return t.removeNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientNotesForUser:function(n,patientId){return e.listPatientNotesForUser(n,patientId)},getPatientNoteForUser:function(n,r){return e.getPatientNoteForUser(n,r)},putPatientNoteForUser:function(n,r){return e.putPatientNoteForUser(n,PatientClinicalWriteValue(n,r))},commitReminderForUser:function(n,r){if(typeof e.commitReminderForUser!=="function")throw new Error("Brak atomowego zapisu przypomnienia.");return e.commitReminderForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteForUser:function(n,r){return e.removePatientNoteForUser(n,PatientClinicalWriteValue(n,r))},getPatientNoteTombstoneForUser:function(n,r){return typeof e.getPatientNoteTombstoneForUser=="function"?e.getPatientNoteTombstoneForUser(n,r):Promise.resolve(e.listPatientNoteTombstonesForUser(n)).then(function(o){return(o||[]).find(function(i){return i&&i.id===r})})},listPatientNoteTombstonesForUser:function(n){return e.listPatientNoteTombstonesForUser(n)},putPatientNoteTombstoneForUser:function(n,r){return e.putPatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteTombstoneForUser:function(n,r){return e.removePatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientListsForUser:function(n){return e.listPatientListsForUser(n)},getPatientListForUser:function(n,r){return e.getPatientListForUser(n,r)},putPatientListForUser:function(n,r){return e.putPatientListForUser(n,PatientClinicalWriteValue(n,r))},removePatientListForUser:function(n,r){return e.removePatientListForUser(n,PatientClinicalWriteValue(n,r))},listPatientListTombstonesForUser:function(n){return e.listPatientListTombstonesForUser(n)},putPatientListTombstoneForUser:function(n,r){return e.putPatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientListTombstoneForUser:function(n,r){return e.removePatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},_peek:function(){return{mode:"hybrid",realPeek:t._peek&&t._peek(),memoryPeek:e._peek&&e._peek()}},__vildaHybridAdapter:!0});}const bn="veph:cloud-only:per-user-v1",rr="vilda-cloud-only-session-v1";let ee=!1,Ge=null,Gt=null;const ar=(function(){try{return v.self===v.top}catch{return!1}})(),Ia="vilda-cloud-cache",fe="state",or="vilda-persistent-cloud-cache-v1",In="vilda-cloud-cache-wipe-pending-v1";function On(t){try{if(!v.localStorage)return;t?v.localStorage.setItem(In,"1"):v.localStorage.removeItem(In)}catch(e){}}function Oa(){try{return!!(v.localStorage&&v.localStorage.getItem(In)==="1")}catch{return!1}}function Je(){try{if(typeof v.VILDA_PERSISTENT_CLOUD_CACHE=="boolean")return v.VILDA_PERSISTENT_CLOUD_CACHE;if(v.localStorage){var t=v.localStorage.getItem(or);if(t==="0")return!1;if(t==="1")return!0}}catch(e){}return!1}function sr(){return new Promise(function(t){try{if(!v.indexedDB){t(null);return}const e=v.indexedDB.open(Ia,1);e.onupgradeneeded=function(){try{const n=e.result;n.objectStoreNames.contains(fe)||n.createObjectStore(fe)}catch(n){}},e.onsuccess=function(){t(e.result||null)},e.onerror=function(){t(null)},e.onblocked=function(){t(null)}}catch{t(null)}})}function ir(t,e){return sr().then(function(n){return n?new Promise(function(r){let o=null;try{const a=n.transaction(fe,t),s=a.objectStore(fe),i=e(s);i&&(i.onsuccess=function(){o=i.result}),a.oncomplete=function(){try{n.close()}catch(c){}r(o)},a.onerror=function(){try{n.close()}catch(c){}r(null)},a.onabort=function(){try{n.close()}catch(c){}r(null)}}catch{try{n.close()}catch(s){}r(null)}}):null}).catch(function(){return null})}function cr(t,e){return sr().then(function(n){return n?new Promise(function(r){try{const o=n.transaction(fe,t);e(o.objectStore(fe)),o.oncomplete=function(){try{n.close()}catch(a){}r(!0)},o.onerror=function(){try{n.close()}catch(a){}r(!1)},o.onabort=function(){try{n.close()}catch(a){}r(!1)}}catch{try{n.close()}catch(a){}r(!1)}}):!1}).catch(function(){return!1})}function vn(){return{readState:function(t){return ir("readonly",function(e){return e.get(t)})},writeState:function(t,e){return ir("readwrite",function(n){return n.put(e,t)})},wipe:function(t){return cr("readwrite",function(e){e.delete(t)})},wipeAll:function(){return cr("readwrite",function(t){try{t.clear()}catch(e){}})}}}function va(){On(!0);try{var t=Gt&&typeof Gt.wipeDurable=="function"?Gt.wipeDurable():vn().wipeAll();Promise.resolve(t).then(function(e){e&&On(!1)}).catch(function(){})}catch(e){}}(function(){try{if(!ar||typeof v.localStorage>"u"||!v.localStorage||!Je())return;var e=v.localStorage,n="vilda-boot-ts-v1",r="vilda-boot-guard-v1",o=Date.now(),a=0,s=0;try{a=parseInt(e.getItem(n),10)||0}catch{a=0}try{s=parseInt(e.getItem(r),10)||0}catch{s=0}a&&o-a<8e3?s=s+1:s=0;try{e.setItem(n,String(o))}catch{}if(s>=3){try{e.setItem(or,"0")}catch{}try{e.removeItem(r)}catch{}try{vn().wipeAll()}catch{}}else try{e.setItem(r,String(s))}catch{}}catch(i){}})();function Pn(){if(yt)return!1;if(lt!==Se)return ee&&ur(),!1;if(ee)return!0;const t=$t||I();Ge=t;const e=Je()&&ar?vn():null;if(e&&Oa())try{e.wipeAll().then(function(r){r&&On(!1)}).catch(function(){})}catch(r){PatientClinicalRethrow(r);}const n=Ze({persistKey:bn,durableBackend:e,durableKey:bn+":"+(b||"anon")});Gt=n,te(ba(t,n)),ee=!0;try{v.sessionStorage&&v.sessionStorage.setItem(rr,"1")}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!0)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return!0}function ur(){if(ee){Gt&&typeof Gt.detachPersist=="function"&&Gt.detachPersist(),te(Ge||null),Ge=null,ee=!1,Gt=null;try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!1)}catch{}try{v.sessionStorage&&(v.sessionStorage.removeItem(bn),v.sessionStorage.removeItem(rr))}catch{}}}function Pa(){return ee}async function An(){try{Gt&&Gt.whenHydrated&&await Promise.race([Gt.whenHydrated,new Promise(function(t){v.setTimeout(t,2500)})])}catch(t){}}async function Aa(){try{if(!Je()||lt!==Se||!b)return!1;var t=await I().listPatientsForUser(b);return Array.isArray(t)&&t.length>0}catch{return!1}}let yt=!1;function Pe(t){if(yt=!!t,yt){te(Ze({persistKey:ya}));try{v.sessionStorage&&v.sessionStorage.setItem(gn,"1")}catch{}}else{$t&&typeof $t.detachPersist=="function"&&$t.detachPersist(),te(null);try{v.sessionStorage&&v.sessionStorage.removeItem(gn)}catch{}}try{v.VildaPersistence&&typeof v.VildaPersistence.setEphemeralMode=="function"&&v.VildaPersistence.setEphemeralMode(yt)}catch{}return yt}function ka(){return yt}function Ea(){if(typeof mn=="function")try{const t=mn();if(typeof t=="number"&&isFinite(t)&&t>0)return t}catch{}return Oe}function Na(t){typeof t=="function"&&(mn=t)}function Ae(){try{if(!v.sessionStorage||!B||!b)return;const t=L(),e={v:2,userId:b,label:st,keyB64:t.bytesToBase64(B),savedAtISO:new Date().toISOString(),expiresAtISO:new Date(Date.now()+Ea()).toISOString()};v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(e)))}catch{}}function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae(),!0)}function ke(){try{v.sessionStorage&&v.sessionStorage.removeItem(wn)}catch{}}async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}try{const n=L();if(e||!b){it=new Uint8Array(B);return}const Bmk_u=b,r=await I().getUserMeta(Bmk_u);if(!r){it=new Uint8Array(B);return}const o=r.encryptedSisByMaster;if(o&&typeof o.iv=="string"&&typeof o.data=="string")try{const i=await n.decryptBytes(ot,o.iv,o.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}catch{}const a=new Uint8Array(B),s=await n.encryptBytes(ot,a);let Bmk_s=null;if(await Bmk_zmien(Bmk_u,function(Bmk_r){if(!Bmk_r)return null;const x=Bmk_r.encryptedSisByMaster;if(x&&typeof x.iv=="string"&&typeof x.data=="string"&&!Bmk_tenSamSis(Bmk_r,r)){Bmk_s=x;return null}const y=Object.assign({},Bmk_r,{encryptedSisByMaster:{iv:n.bytesToBase64(s.iv),data:n.bytesToBase64(s.data)}});return typeof y.bundleSchemaVersion!="number"&&(y.bundleSchemaVersion=1),y})){it=a;return}if(Bmk_s){const i=await n.decryptBytes(ot,Bmk_s.iv,Bmk_s.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}it=null}catch{it=null}}async function _a(){try{if(!v.sessionStorage||T())return!1;const t=v.sessionStorage.getItem(wn);if(!t)return Bkr_startu=Bkr_bezSesji(),!1;const e=JSON.parse(t);if(!e||e.v!==2||typeof e.userId!="string"||typeof e.keyB64!="string"||e.expiresAtISO&&new Date(e.expiresAtISO).getTime()<Date.now())return Bkr_startu=Bkr_wygaslyZapis(e),ke(),Bpt_sprzatnij(),!1;let n=!1;try{n=!!(v.sessionStorage&&v.sessionStorage.getItem(gn))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}if(n&&Pe(!0),!await I().getUserMeta(e.userId)&&!n)return Bkr_usunietaSesja(e.userId),ke(),Bpt_sprzatnij(),!1;const o=L(),a=o.base64ToBytes(e.keyB64);ot=await o.importMasterKeyFromBytes(a),B=new Uint8Array(a),b=e.userId,st=e.label||(await I().getRegistryEntry(e.userId)||{}).label||qt,Wt=null;try{lt=await pn(e.userId)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);lt=gt}return Pn(),await An(),await Qe({ephemeral:n}),Buk_instalacja(e.userId,a,"user-removed-elsewhere"),QrContinuityRestoreSeed(e,n),await SyncEpochDiscover(),Ae(),He("restore"),!0}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return ke(),!1}}async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
 if(f===Se){
   const billing=await n.deriveSyncMaterialFromBundle({dek:y,sis:y});
   if(await v.VildaProAccess?.ensureEntitled?.(billing.slotId)!==true)throw newCloudModeError();
 }
-return await I().putUserMeta(s,u),await I().putRegistryEntry({userId:s,label:a,storageMode:f,createdAtISO:O,lastLoginAtISO:O,passkeyCount:0}),r.deferServerContact===!0&&Bsz_oznacz(s,O),ot=await n.importMasterKeyFromBytes(y),B=new Uint8Array(y),b=s,st=a,Wt=null,lt=f,Pn(),await An(),Zt(y),await Qe(),Ae(),He(),{userId:s,label:a,recoveryKey:l,iterations:o,storageMode:f}}async function Ut(t,e,n){PatientCheckpointCancelChanged(true);ot=await L().importMasterKeyFromBytes(t),B=new Uint8Array(t),b=e,st=n,Wt=null,Zt(t);try{lt=await pn(e)}catch{lt=gt}Pn(),await An(),await Qe(),Buk_instalacja(e,t,"user-removed"),await SyncEpochDiscover(),Ae(),He()}async function Fa(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Nieprawid\u0142owe has\u0142o. Sprawd\u017A, czy Caps Lock nie jest w\u0142\u0105czony.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t);const c=Ke(e);return{userId:t,label:i,needsPasswordReset:!c.ok,passwordPolicy:c.ok?null:c}}async function ja(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");if(!n.isValidRecoveryKeyShape(e))throw new Error("Klucz odzyskiwania ma nieprawid\u0142owy format. Powinien wygl\u0105da\u0107 jak: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKeyFromRecoveryKey(e,r.recoverySalt,r.kdfIterations);let a;try{a=await n.decryptBytes(o,r.encryptedMasterByRecovery.iv,r.encryptedMasterByRecovery.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Ten klucz odzyskiwania nie pasuje do wybranego konta.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;return await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t),{userId:t,label:i}}function kn(t){const Bkr_u=b;if(yt&&Bkr_u&&v.VildaSyncEpoch) v.VildaSyncEpoch.forgetEphemeralUser(Bkr_u);t==="user-removed-elsewhere"&&Bkr_u&&Bkr_zapiszKarte(Bkr_u);PatientCheckpointCancelChanged(true);try{Bpc_wyczysc()}catch{}Dn(),Zt(B),B=null,it&&(Zt(it),it=null),ot=null,b=null,st=null,Wt=t||"manual",lt=gt,Hn(),t==="user-removed"&&Bkr_cudzaSesja(Bkr_u)||ke();try{yt&&Pe(!1)}catch{}try{ee&&Wt!=="idle"&&va()}catch(e){}try{ur()}catch{}ga(Wt)}async function Ra(t,e,Bmk_o){if(!T())throw new Error("Zaloguj si\u0119, aby zmieni\u0107 has\u0142o.");Ie(e,"Nowe has\u0142o");const n=L(),Bmk_u=b,r=await I().getUserMeta(Bmk_u),o=await n.deriveKey(t,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw new Error("Podane stare has\u0142o jest nieprawid\u0142owe.")}CareTplGuardRewrap(a,Bmk_u);const Gc6=Gc2(r),s=n.generateSalt(),i=await n.deriveKey(e,s,Gc6),c=await n.encryptBytes(i,a),Gc7=n.bytesToBase64(s),Gc8={iv:n.bytesToBase64(c.iv),data:n.bytesToBase64(c.data)};if(!await Gc4(e,Gc7,Gc6,Gc8,a))throw new Error("Nie uda\u0142o si\u0119 potwierdzi\u0107 nowej koperty has\u0142a \u2014 has\u0142o NIE zosta\u0142o zmienione.");const Bmk_op=Bmk_o&&typeof Bmk_o=="object"?Bmk_o:{};let Gc9x;try{await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamHaslo(Bmk_s,r))throw Bmk_gdzieIndziej("has\u0142o","PASSWORD_CHANGED_ELSEWHERE","obowi\u0105zuje has\u0142o ustawione tam.");return Gc9x=Gc3(Bmk_s),SyncEpochChangedPassword(Bmk_s,{passwordSalt:Gc7,passwordKdfIterations:Gc6,encryptedMasterByPassword:Gc8,passwordUpdatedAtISO:Gc9x})},{wymagajSesji:!0,limitMs:typeof Bmk_op.lockTimeoutMs=="number"&&Bmk_op.lockTimeoutMs>0?Bmk_op.lockTimeoutMs:3e4,onWait:Bmk_op.onLockWait})}finally{Zt(a)}return Qe2({action:"password-changed",updatedAtISO:Gc9x}),!0}async function Da(t){if(!T()||!B)throw new Error("Zaloguj si\u0119 przez klucz odzyskiwania przed resetem has\u0142a.");Ie(t,"Nowe has\u0142o");const e=L(),Bmk_u=b,n=await I().getUserMeta(Bmk_u),Gc9=Gc2(n),r=e.generateSalt(),o=await e.deriveKey(t,r,Gc9),a=await e.encryptBytes(o,B),Gd0=e.bytesToBase64(r),Gd1={iv:e.bytesToBase64(a.iv),data:e.bytesToBase64(a.data)};if(!await Gc4(t,Gd0,Gc9,Gd1,B))throw new Error("Nie uda\u0142o si\u0119 potwierdzi\u0107 nowej koperty has\u0142a \u2014 has\u0142o NIE zosta\u0142o zmienione.");let Gd3;return await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamHaslo(Bmk_s,n))throw Bmk_gdzieIndziej("has\u0142o","PASSWORD_CHANGED_ELSEWHERE","spr\u00F3buj ponownie.");return Gd3=Gc3(Bmk_s),SyncEpochChangedPassword(Bmk_s,{passwordSalt:Gd0,passwordKdfIterations:Gc9,encryptedMasterByPassword:Gd1,passwordUpdatedAtISO:Gd3})},{wymagajSesji:!0,limitMs:3e4}),Qe2({action:"password-reset",updatedAtISO:Gd3}),!0}async function La(){if(!T()||!B)throw new Error("Zaloguj si\u0119 przed regeneracj\u0105 klucza odzyskiwania.");const t=L(),Bmk_u=b,e=await I().getUserMeta(Bmk_u),n=t.generateRecoveryKey(),r=t.generateSalt(),o=await t.deriveKeyFromRecoveryKey(n,r,e.kdfIterations),a=await t.encryptBytes(o,B);return await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamOdzysk(Bmk_s,e))throw Bmk_gdzieIndziej("klucz odzyskiwania","RECOVERY_CHANGED_ELSEWHERE","spr\u00F3buj ponownie.");return Object.assign({},Bmk_s,{recoverySalt:t.bytesToBase64(r),encryptedMasterByRecovery:{iv:t.bytesToBase64(a.iv),data:t.bytesToBase64(a.data)}})},{wymagajSesji:!0,limitMs:3e4}),{recoveryKey:n}}async function za(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!T()||!B||!ot)throw new Error("VildaVault.rotateSyncIdentity: vault nie jest odblokowany.");const e=L(),Bmk_u=b,n=await I().getUserMeta(Bmk_u);if(!n)throw new Error("VildaVault.rotateSyncIdentity: brak metadanych u\u017Cytkownika.");const r=await e.deriveKey(t,n.passwordSalt,Gc2(n));try{await e.decryptBytes(r,n.encryptedMasterByPassword.iv,n.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw new Error("VildaVault.rotateSyncIdentity: nieprawid\u0142owe has\u0142o.")}const o=e.generateMasterKeyBytes(),a=await e.encryptBytes(ot,o),s=e.generateRecoveryKey(),i=e.generateSalt(),c=await e.deriveKeyFromRecoveryKey(s,i,n.kdfIterations),l=await e.encryptBytes(c,B);return  PatientClinicalWriteValue(PatientClinicalOperationAccount,(await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamSis(Bmk_s,n)||!Bmk_tenSamOdzysk(Bmk_s,n))throw Bmk_gdzieIndziej("to\u017Csamo\u015B\u0107 synchronizacji albo klucz odzyskiwania","SYNC_IDENTITY_CHANGED_ELSEWHERE","spr\u00F3buj ponownie.");return  PatientClinicalWriteValue(PatientClinicalOperationAccount,(Object.assign({},Bmk_s,{encryptedSisByMaster:{iv:e.bytesToBase64(a.iv),data:e.bytesToBase64(a.data)},bundleSchemaVersion:1,recoverySalt:e.bytesToBase64(i),encryptedMasterByRecovery:{iv:e.bytesToBase64(l.iv),data:e.bytesToBase64(l.data)}})))},PatientClinicalOptions({wymagajSesji:!0,limitMs:3e4},Bmk_u)),it&&Zt(it),it=o,{recoveryKey:s}))}async function xa(t,e,Bru_z){const PatientClinicalOperationAccount=t;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard(t);
-  if(typeof t!=="string"||!t.length)throw new Error("Nieprawidłowy userId.");
-  const n=L(),r=await I().getUserMeta(t);
-  if(!r){(await CareTplGuardRemovalKey(b===t&&T()?B:null,t))();await SyncEpochPurgeProfile(t,Bru_z?.jednorazowy ?? yt,!(b===t&&T()));return PatientClinicalWriteValue(PatientClinicalOperationAccount,(await I().getRegistryEntry(t)&&(await I().removeRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,t)),Bkr_oglos()),Bob_poRejestrze(t),await Bkr_poUsunieciu(t,yt),await Bob_kasujKonto(t,Bru_z),true));}
-  let removalKey=null;
-  if(!(b===t&&T())){const a=await n.deriveKey(e,r.passwordSalt,Gc2(r));try{removalKey=await n.decryptBytes(a,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data);}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw new Error("Nieprawidłowe hasło. Konto nie zostało usunięte.");}}
-  try{(await CareTplGuardRemovalKey(removalKey||B,t))();const Bkr_j=yt;await SyncEpochPurgeProfile(t,Bru_z?.jednorazowy ?? Bkr_j,false);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(await I().deleteUserDatabase(PatientClinicalWriteValue(t,t)),await I().removeRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,t)),Bkr_oglos(),Bob_poRejestrze(t),b===t&&kn("user-removed"),await Bkr_poUsunieciu(t,Bkr_j),await Bob_kasujKonto(t,Bru_z),true));}finally{if(removalKey)Zt(new Uint8Array(removalKey));}
+return await I().putUserMeta(s,u),await I().putRegistryEntry({userId:s,label:a,storageMode:f,createdAtISO:O,lastLoginAtISO:O,passkeyCount:0}),r.deferServerContact===!0&&Bsz_oznacz(s,O),ot=await n.importMasterKeyFromBytes(y),B=new Uint8Array(y),b=s,st=a,Wt=null,lt=f,Pn(),await An(),Zt(y),await Qe(),Ae(),He(),{userId:s,label:a,recoveryKey:l,iterations:o,storageMode:f}}async function Ut(t,e,n){PatientCheckpointCancelChanged(true);ot=await L().importMasterKeyFromBytes(t),B=new Uint8Array(t),b=e,st=n,Wt=null,Zt(t);try{lt=await pn(e)}catch{lt=gt}Pn(),await An(),await Qe(),Buk_instalacja(e,t,"user-removed"),await SyncEpochDiscover(),Ae(),He()}async function Fa(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Nieprawid\u0142owe has\u0142o. Sprawd\u017A, czy Caps Lock nie jest w\u0142\u0105czony.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t);const c=Ke(e);return{userId:t,label:i,needsPasswordReset:!c.ok,passwordPolicy:c.ok?null:c}}async function ja(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");if(!n.isValidRecoveryKeyShape(e))throw new Error("Klucz odzyskiwania ma nieprawid\u0142owy format. Powinien wygl\u0105da\u0107 jak: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKeyFromRecoveryKey(e,r.recoverySalt,r.kdfIterations);let a;try{a=await n.decryptBytes(o,r.encryptedMasterByRecovery.iv,r.encryptedMasterByRecovery.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Ten klucz odzyskiwania nie pasuje do wybranego konta.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;return await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t),{userId:t,label:i}}function kn(t){const Bkr_u=b;if(yt&&Bkr_u&&v.VildaSyncEpoch) v.VildaSyncEpoch.forgetEphemeralUser(Bkr_u);t==="user-removed-elsewhere"&&Bkr_u&&Bkr_zapiszKarte(Bkr_u);PatientCheckpointCancelChanged(true);try{Bpc_wyczysc()}catch{}Dn(),Zt(B),B=null,it&&(Zt(it),it=null),ot=null,b=null,st=null,Wt=t||"manual",lt=gt,Hn(),t==="user-removed"&&Bkr_cudzaSesja(Bkr_u)||ke();try{yt&&Pe(!1)}catch{}try{ee&&Wt!=="idle"&&va()}catch(e){}try{ur()}catch{}ga(Wt)}
+// A confirmation belongs to one account operation in this unlocked session. Only the opaque handle leaves the vault.
+const AccountCredentialProofs = new WeakMap();
+const AccountCredentialWrites = new WeakMap();
+const AccountCredentialLifetime = 2 * 60 * 1000;
+function AccountCredentialError(code, message) { return Object.assign(new Error(message), {code}); }
+function AccountCredentialOwner() {
+  if (!T() || !B || !b) throw AccountCredentialError('VAULT_LOCKED', 'Odblokuj konto, aby potwierdzić tę operację.');
+  if (/^eph[:-]/.test(b)) throw AccountCredentialError('TEMPORARY_SESSION', 'Tymczasowe logowanie nie pozwala zmieniać danych dostępowych. Użyj własnego profilu.');
+}
+async function AccountPasswordKey(password, meta) {
+  const invalid = () => AccountCredentialError('ACCOUNT_PASSWORD_INVALID', 'Podane hasło konta jest nieprawidłowe.');
+  if (typeof password !== 'string' || !password || !meta?.encryptedMasterByPassword) throw invalid();
+  const crypto = L(), key = await crypto.deriveKey(password, meta.passwordSalt, Gc2(meta));
+  try { return new Uint8Array(await crypto.decryptBytes(key, meta.encryptedMasterByPassword.iv, meta.encryptedMasterByPassword.data)); }
+  catch (error) { PatientClinicalRethrow(error); throw invalid(); }
+}
+async function AccountConfirmCredential(operation, credential) {
+  AccountCredentialOwner();
+  if (!['change-password', 'reset-password', 'regenerate-recovery', 'rotate-sync'].includes(operation)) throw AccountCredentialError('ACCOUNT_CONFIRMATION_REQUIRED', 'Wybierz operację, którą chcesz potwierdzić.');
+  const uid = b, master = B, session = ot, adapter = I(), ephemeral = yt, started = Date.now();
+  let expired = false;
+  const monotonicStart = v.performance?.now?.();
+  function assertSession() {
+    if (!T() || b !== uid || ot !== session || B !== master || I() !== adapter || yt !== ephemeral) {
+      throw AccountCredentialError('SESSION_CHANGED', 'Sesja konta zmieniła się. Potwierdź operację ponownie na właściwym koncie.');
+    }
+  }
+  function assertCurrent() {
+    assertSession();
+    const elapsed = Date.now() - started;
+    if (elapsed < 0 || elapsed >= AccountCredentialLifetime || (monotonicStart !== undefined && v.performance.now() - monotonicStart >= AccountCredentialLifetime)) expired = true;
+    if (expired) throw AccountCredentialError('ACCOUNT_CONFIRMATION_EXPIRED', 'Potwierdzenie wygasło. Potwierdź operację ponownie na swoim koncie.');
+  }
+  const meta = await adapter.getUserMeta(uid); assertCurrent();
+  const viaRecovery = operation === 'reset-password' && credential && typeof credential === 'object';
+  let key;
+  try {
+    if (viaRecovery) {
+      const recoveryKey = credential.recoveryKey, crypto = L();
+      if (!meta?.encryptedMasterByRecovery || !crypto.isValidRecoveryKeyShape(recoveryKey)) throw AccountCredentialError('ACCOUNT_RECOVERY_INVALID', 'Podaj aktualny klucz odzyskiwania tego konta.');
+      const wrappingKey = await crypto.deriveKeyFromRecoveryKey(recoveryKey, meta.recoverySalt, meta.kdfIterations);
+      try { key = new Uint8Array(await crypto.decryptBytes(wrappingKey, meta.encryptedMasterByRecovery.iv, meta.encryptedMasterByRecovery.data)); }
+      catch (error) { PatientClinicalRethrow(error); throw AccountCredentialError('ACCOUNT_RECOVERY_INVALID', 'Klucz odzyskiwania nie pasuje do tego konta.'); }
+    } else key = await AccountPasswordKey(credential, meta);
+    assertCurrent(); CareTplGuardRewrap(key, uid);
+    const proof = Object.freeze({});
+    AccountCredentialProofs.set(proof, {operation, uid, master, meta, viaRecovery, assertCurrent, assertSession});
+    return proof;
+  } finally { if (key) Zt(key); }
+}
+function AccountCredentialState(proof, operation) {
+  const state = AccountCredentialProofs.get(proof);
+  if (!state || state.operation !== operation) throw AccountCredentialError('ACCOUNT_CONFIRMATION_REQUIRED', 'Potwierdź tę operację aktualnym hasłem lub skorzystaj z odzyskiwania konta.');
+  state.assertCurrent(); return state;
+}
+function AccountCredentialCommit(proof, operation, fresh, next) {
+  const state = AccountCredentialState(proof, operation);
+  if (!Bmk_tenSamHaslo(fresh, state.meta)) throw Bmk_gdzieIndziej('hasło', 'PASSWORD_CHANGED_ELSEWHERE', 'obowiązuje hasło ustawione tam.');
+  if ((state.viaRecovery || operation === 'regenerate-recovery') && !Bmk_tenSamOdzysk(fresh, state.meta)) throw Bmk_gdzieIndziej('klucz odzyskiwania', 'RECOVERY_CHANGED_ELSEWHERE', 'spróbuj ponownie.');
+  AccountCredentialProofs.delete(proof);
+  AccountCredentialWrites.set(next, state.assertCurrent);
+  return next;
+}
+function AccountCredentialCheckWrite(record) { const check = AccountCredentialWrites.get(record); if (check) check(); }
+async function AccountReplacePassword(password, proof, operation, options) {
+  const state = AccountCredentialState(proof, operation), crypto = L(), iterations = Gc2(state.meta);
+  Ie(password, 'Nowe hasło');
+  const salt = crypto.generateSalt(), derived = await crypto.deriveKey(password, salt, iterations);
+  state.assertCurrent();
+  const encrypted = await crypto.encryptBytes(derived, state.master);
+  const salt64 = crypto.bytesToBase64(salt), wrapped = {iv: crypto.bytesToBase64(encrypted.iv), data: crypto.bytesToBase64(encrypted.data)};
+  const verified = await Gc4(password, salt64, iterations, wrapped, state.master);
+  state.assertCurrent();
+  if (!verified) throw new Error('Nie udało się potwierdzić nowej koperty hasła — hasło NIE zostało zmienione.');
+  let updatedAtISO;
+  const limitMs = typeof options?.lockTimeoutMs === 'number' && options.lockTimeoutMs > 0 ? options.lockTimeoutMs : 30000;
+  await Bmk_zmien(state.uid, function (fresh) {
+    updatedAtISO = Gc3(fresh);
+    return AccountCredentialCommit(proof, operation, fresh, SyncEpochChangedPassword(fresh, {passwordSalt: salt64, passwordKdfIterations: iterations, encryptedMasterByPassword: wrapped, passwordUpdatedAtISO: updatedAtISO}));
+  }, {wymagajSesji: true, limitMs, onWait: options?.onLockWait});
+  state.assertSession();
+  Qe2({action: operation === 'reset-password' ? 'password-reset' : 'password-changed', updatedAtISO});
+  return true;
+}
+async function Ra(currentPassword, newPassword, options) {
+  Ie(newPassword, 'Nowe hasło');
+  const proof = typeof currentPassword === 'string' ? await AccountConfirmCredential('change-password', currentPassword) : currentPassword;
+  return AccountReplacePassword(newPassword, proof, 'change-password', options);
+}
+async function Da(newPassword, proof) { return AccountReplacePassword(newPassword, proof, 'reset-password'); }
+async function La(currentPassword) {
+  const operation = 'regenerate-recovery';
+  const proof = typeof currentPassword === 'string' ? await AccountConfirmCredential(operation, currentPassword) : currentPassword;
+  const state = AccountCredentialState(proof, operation), crypto = L();
+  const recoveryKey = crypto.generateRecoveryKey(), salt = crypto.generateSalt();
+  const wrappingKey = await crypto.deriveKeyFromRecoveryKey(recoveryKey, salt, state.meta.kdfIterations); state.assertCurrent();
+  const wrapped = await crypto.encryptBytes(wrappingKey, state.master);
+  await Bmk_zmien(state.uid, function (fresh) {
+    return AccountCredentialCommit(proof, operation, fresh, Object.assign({}, fresh, {
+      recoverySalt: crypto.bytesToBase64(salt), encryptedMasterByRecovery: {iv: crypto.bytesToBase64(wrapped.iv), data: crypto.bytesToBase64(wrapped.data)},
+    }));
+  }, {wymagajSesji: true, limitMs: 30000});
+  state.assertSession(); return {recoveryKey};
+}
+async function za(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!T()||!B||!ot)throw new Error("VildaVault.rotateSyncIdentity: vault nie jest odblokowany.");const proof=await AccountConfirmCredential('rotate-sync',t),state=AccountCredentialState(proof,'rotate-sync'),e=L(),Bmk_u=state.uid,n=state.meta;const o=e.generateMasterKeyBytes(),a=await e.encryptBytes(ot,o),s=e.generateRecoveryKey(),i=e.generateSalt(),c=await e.deriveKeyFromRecoveryKey(s,i,n.kdfIterations),l=await e.encryptBytes(c,B);return  PatientClinicalWriteValue(PatientClinicalOperationAccount,(await Bmk_zmien(Bmk_u,function(Bmk_s){if(!Bmk_tenSamSis(Bmk_s,n)||!Bmk_tenSamOdzysk(Bmk_s,n))throw Bmk_gdzieIndziej("to\u017Csamo\u015B\u0107 synchronizacji albo klucz odzyskiwania","SYNC_IDENTITY_CHANGED_ELSEWHERE","spr\u00F3buj ponownie.");return PatientClinicalWriteValue(PatientClinicalOperationAccount,AccountCredentialCommit(proof,'rotate-sync',Bmk_s,Object.assign({},Bmk_s,{encryptedSisByMaster:{iv:e.bytesToBase64(a.iv),data:e.bytesToBase64(a.data)},bundleSchemaVersion:1,recoverySalt:e.bytesToBase64(i),encryptedMasterByRecovery:{iv:e.bytesToBase64(l.iv),data:e.bytesToBase64(l.data)}})))},PatientClinicalOptions({wymagajSesji:!0,limitMs:3e4},Bmk_u)),state.assertSession(),it&&Zt(it),it=o,{recoveryKey:s}))}async function xa(t,authorization,Bru_z){const PatientClinicalOperationAccount=t;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard(t);
+  const adapter=authorization.adapter, ephemeral=Bru_z.jednorazowy;
+  (await CareTplGuardRemovalKey(authorization.rawKey,t))();
+  let committed=false;
+  function beginRemoval() {
+    if (!committed) {
+      authorization.check();
+      committed=true;
+    }
+  }
+  const started=await Bmk_blokada(async function () {
+    await authorization.verify();
+    // Pin the account and credentials until the first irreversible change.
+    await SyncEpochPurgeProfile(t,ephemeral,authorization.resume,beginRemoval);
+    if (authorization.resume) { beginRemoval(); return null; }
+    if (!ephemeral) {
+      // Only a missing physical database can be cleaned up using this receipt.
+      await adapter.updateRegistryEntry(t,{confirmedLocalRemoval:ne()},beginRemoval);
+    }
+    beginRemoval();
+    return {deletion:adapter.deleteUserDatabase(PatientClinicalWriteValue(t,t))};
+  },{limitMs:5000});
+  if (started) await started.deletion;
+  // Finish the already-authorized deletion on the original adapter, even if
+  // deleting the database caused this document to lock its own session.
+  await adapter.removeRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,t));
+  Bkr_oglos(); Bob_poRejestrze(t);
+  if (b===t) kn("user-removed");
+  await Bkr_poUsunieciu(t,ephemeral);
+  await Bob_kasujKonto(t,Bru_z);
+  return true;
 }function ne(){if(!v.crypto||typeof v.crypto.getRandomValues!="function")throw new Error("Brak getRandomValues do generowania uuid.");const t=new Uint8Array(16);v.crypto.getRandomValues(t),t[6]=t[6]&15|64,t[8]=t[8]&63|128;let e="";for(let n=0;n<t.length;n+=1){const r=t[n].toString(16);e+=(r.length===1?"0":"")+r}return e.substring(0,8)+"-"+e.substring(8,12)+"-"+e.substring(12,16)+"-"+e.substring(16,20)+"-"+e.substring(20,32)}// PR-SAVED-COMMIT: provenance of the exact plaintext encrypted by a successful save.
 // The receipt stays content-free; only its original object can retrieve a detached
 // payload in the same account/key session. No history read or extra decryption.
@@ -232,6 +446,94 @@ function Bcommit_get(result) {
       result.patientId !== saved.patientId || result.snapshotId !== saved.snapshotId) return null;
   try { CareTplAssertNetworkSession(saved.scope); PatientClinicalGuard(saved.account); return JSON.parse(saved.json); }
   catch { return null; }
+}
+const PatientRecordHistorySessions=new WeakMap();
+function PatientRecordEnsureHistory() {
+  if(!T() || !B || !ot) throw Bses_blad();
+  // Protected-workspace adapters expose projections. Only the physical source
+  // may determine which ciphertexts existed before the cutover.
+  const adapter=$t||I(), user=b, key=ot;
+  const previous=PatientRecordHistorySessions.get(key);
+  if(previous?.user===user && previous.adapter===adapter)return previous.pending;
+  function check(){if(!T() || b!==user || ot!==key || ($t||I())!==adapter)throw Bses_blad();}
+  const pending=(async function(){
+    if(!adapter[PatientRecordHistorySource])return {cloudHead:null,permits:async function(){check();return false;}};
+    const account=await v.VildaPatientRecordHistory.forAccount(user,B,check);
+    return adapter[PatientRecordHistorySource](user,account,PatientRecordReadExistingCloudHead);
+  })();
+  const state={adapter,user,pending};PatientRecordHistorySessions.set(key,state);
+  pending.catch(function(){if(PatientRecordHistorySessions.get(key)===state)PatientRecordHistorySessions.delete(key);});
+  return pending;
+}
+async function PatientRecordOpenHistorical(kind,patientId,snapshotId,cipher){
+  const session=Bses_opcje(null), history=await PatientRecordEnsureHistory();
+  if(!await history.permits(kind,patientId,snapshotId,cipher))throw PatientRecordInvalid();
+  Bses_pilnuj(session);const plain=await G(cipher.iv,cipher.data);Bses_pilnuj(session);
+  return kind==='snapshot' ? Bvisit_owner(plain,patientId) : plain;
+}
+async function PatientRecordHistoricalCloudHead(){
+  const session=Bses_opcje(null), history=await PatientRecordEnsureHistory();Bses_pilnuj(session);
+  return history.cloudHead?.map(head=>({...head}))||null;
+}
+function PatientRecordInvalid() {
+  return Object.assign(new Error('Nie udało się potwierdzić przypisania zapisu do kartoteki.'),{code:'PATIENT_RECORD_INVALID'});
+}
+const PatientRecordKeys=new WeakMap();
+function PatientRecordContext() {
+  if(!T() || !B || !ot) throw Bses_blad();
+  const adapter=I(), user=b, key=ot;
+  const prior=PatientRecordKeys.get(key);
+  if(prior?.adapter===adapter && prior.user===user) return prior.pending;
+  function check(){ if(!T() || b!==user || ot!==key || I()!==adapter) throw Bses_blad(); }
+  const pending=v.VildaPatientRecordCrypto.forAccount(B,check);
+  const state={adapter,user,pending}; PatientRecordKeys.set(key,state);
+  pending.catch(function(){if(PatientRecordKeys.get(key)===state)PatientRecordKeys.delete(key);});
+  return pending;
+}
+async function PatientRecordSeal(kind,patientId,snapshotId,plain,capture) {
+  const session=Bses_opcje(null);
+  await PatientRecordEnsureHistory(); Bses_pilnuj(session);
+  const ctx=await PatientRecordContext(); Bses_pilnuj(session);
+  if(kind==='header' && snapshotId===null)return ctx.sealHeader(patientId,plain);
+  if(kind==='profile-note')return ctx.sealProfileNote(patientId,snapshotId,plain);
+  if(kind==='snapshot')return ctx.sealSnapshot(patientId,snapshotId,plain,capture);
+  if(kind==='visit-identity')return ctx.sealVisitIdentity(patientId,snapshotId,plain);
+  throw PatientRecordInvalid();
+}
+async function PatientRecordOpen(kind,patientId,snapshotId,cipher) {
+  const session=Bses_opcje(null);
+  await PatientRecordEnsureHistory(); Bses_pilnuj(session);
+  if(v.VildaPatientRecordCrypto.format(cipher)===0) return PatientRecordOpenHistorical(kind,patientId,snapshotId,cipher);
+  const ctx=await PatientRecordContext(); Bses_pilnuj(session);
+  if(kind==='header' && snapshotId===null)return ctx.openHeader(patientId,cipher);
+  if(kind==='profile-note')return ctx.openProfileNote(patientId,snapshotId,cipher);
+  if(kind==='snapshot')return ctx.openSnapshot(patientId,snapshotId,cipher);
+  if(kind==='visit-identity')return ctx.openVisitIdentity(patientId,snapshotId,cipher);
+  throw PatientRecordInvalid();
+}
+// Profile revisions supply the current name in the directory independently of the
+// visit header. Ordinary patient notes retain their existing encryption format.
+function PatientRecordIsProfileId(id) { return typeof id==='string' && id.startsWith('prf-'); }
+function PatientRecordSealNoteBody(id,patientId,plain) {
+  if(PatientRecordIsProfileId(id)) return PatientRecordSeal('profile-note',patientId,id,plain);
+  if(plain && Object.hasOwn(plain,'profileContext')) throw PatientRecordInvalid();
+  return V(plain);
+}
+async function PatientRecordOpenNoteBody(row) {
+  if(PatientRecordIsProfileId(row.id)) return PatientRecordOpen('profile-note',row.patientId,row.id,row.bodyCipher);
+  const plain=await G(row.bodyCipher.iv,row.bodyCipher.data);
+  if(plain && Object.hasOwn(plain,'profileContext')) throw PatientRecordInvalid();
+  return plain;
+}
+function PatientRecordSealHeader(patientId,plain){return PatientRecordSeal('header',patientId,null,plain);}
+function PatientRecordSealSnapshot(patientId,snapshotId,plain,capture){return PatientRecordSeal('snapshot',patientId,snapshotId,plain,capture);}
+function PatientRecordOpenHeader(row,patientId=row?.patientId){
+  if(!row || row.patientId!==patientId)throw PatientRecordInvalid();
+  return PatientRecordOpen('header',patientId,null,row.headerCipher);
+}
+function PatientRecordOpenSnapshot(row,patientId=row?.patientId,snapshotId=row?.snapshotId){
+  if(!row || row.patientId!==patientId || row.snapshotId!==snapshotId)throw PatientRecordInvalid();
+  return PatientRecordOpen('snapshot',patientId,snapshotId,row.payloadCipher);
 }
 async function V(t,Bcommit_capture){const e=L();if(!T())throw new Error("Zaloguj si\u0119 przed zapisem pacjenta.");const n=JSON.stringify(t);if(typeof Bcommit_capture==="function")Bcommit_capture(n);const r=await e.encryptString(ot,n);return{iv:r.iv,data:r.data}}async function G(t,e){const n=L();if(!T())throw new Error("Zaloguj si\u0119 przed odczytem pacjenta.");const r=await n.decryptString(ot,t,e);return JSON.parse(r)}function ut(t){if(t==null||typeof t!="string")return null;const e=t.trim();if(e==="")return null;const n=e.match(/^(\d{4})-(\d{1,2})-(\d{1,2})$/);if(!n)return null;const r=parseInt(n[1],10),o=parseInt(n[2],10),a=parseInt(n[3],10);if(r<1900||r>2999||o<1||o>12||a<1||a>31)return null;const s=new Date(Date.UTC(r,o-1,a));if(isNaN(s.getTime())||s.getUTCFullYear()!==r||s.getUTCMonth()!==o-1||s.getUTCDate()!==a)return null;/* DOB-AGE-1 (2026-09-13): dzisiejsza doba LOKALNA. Poprzednio dzien brano po UTC, wiec w Polsce
    miedzy polnoca a 1:00/2:00 data dzisiejsza byla odrzucana jako "z przyszlosci". */const i=new Date,c=new Date(Date.UTC(i.getFullYear(),i.getMonth(),i.getDate()));if(s.getTime()>c.getTime())return null;const l=function(y){return y<10?"0"+y:String(y)};return r+"-"+l(o)+"-"+l(a)}function En(t,e){const n=ut(t);if(!n)return null;const r=n.match(/^(\d{4})-(\d{2})-(\d{2})$/),o=new Date(Date.UTC(parseInt(r[1],10),parseInt(r[2],10)-1,parseInt(r[3],10)));/* DOB-AGE-1 (2026-09-13): wiek liczony na dobe LOKALNA. Wczesniej dzien odniesienia brano po UTC,
@@ -272,8 +574,9 @@ async function VaultPatientHeaders(options, source) {
   for (const patient of stored) {
     VaultStrictReadAssert(session);
     let header = null;
-    try { header = await G(patient.headerCipher.iv, patient.headerCipher.data); }
+    try { header = await PatientRecordOpenHeader(patient); }
     catch (error) {
+      PatientClinicalRethrow(error);
       if (session) { VaultStrictReadAssert(session); throw error; }
       header = { name: '(błąd odczytu)', timestampISO: patient.lastSavedAtISO || '' };
     }
@@ -312,7 +615,7 @@ async function Tn(options) {
   return Xe(read);
 }async function Ga(t){if(!T())throw new Error("Zaloguj si\u0119, by sprawdzi\u0107 pacjent\xF3w.");if(!t||!String(t).trim())return[];const e=Ne(t);return(await Xe()).filter(function(r){return r.header&&Ne(r.header.name)===e}).map(function(r){const o=r.header||{};return{patientId:r.patientId,name:o.name||"",dobISO:ut(o.dobISO),age:o.age!=null?o.age:null,ageMonths:o.ageMonths!=null?o.ageMonths:null,sex:o.sex||null,lastSavedAtISO:r.lastSavedAtISO||null}})}async function Ja(Bpb_jo){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by zmigrowa\u0107 pacjent\xF3w.");const t=await I().listPatientsForUser(b);let e=0,Bpb_z=0;
 try {
-for(let n=0;n<t.length;n+=1){const r=t[n];let o=null;try{o=await G(r.headerCipher.iv,r.headerCipher.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);continue}if(!o||o.firstName||o.lastName)continue;/* P-BLOKADA-IMPORT (A9): zapis szedl bez blokady z rekordem z listy na starcie — karta zapisana w tym czasie wracala do licznika wersji i „ostatniego zapisu” sprzed zapisu. Teraz pod blokada pacjenta, na swiezym rekordzie; zajeta blokada: pacjent pominiety, a migracja konczy sie bledem, wiec UI powtorzy ja przy nastepnym odblokowaniu. */try{await Bzw_podBlokada(r.patientId,async function(){const Bpb_r=await I().getPatientForUser(b,r.patientId);if(!Bpb_r)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);let o=null;try{o=await G(Bpb_r.headerCipher.iv,Bpb_r.headerCipher.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);PatientClinicalGuard(PatientClinicalOperationAccount);return}if(!o||o.firstName||o.lastName)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const a=(typeof o.name=="string"?o.name:"").trim().replace(/\s+/g," ");if(!a)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const s=a.split(" ");s.length>=2?(o.lastName=s.shift().slice(0,80),o.firstName=s.join(" ").slice(0,80)):o.lastName=s[0].slice(0,80);try{const i=await V(o);await I().putPatientForUser(b,PatientClinicalWriteValue(b,Object.assign({},Bpb_r,{headerCipher:i}))),e+=1}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}},Bpb_jo)}catch(Bpb_er){PatientClinicalRethrow(Bpb_er);Bpb_er&&Bpb_er.vildaSaveBusy&&(Bpb_z+=1)}}if(Bpb_z){const Bpb_e=new Error("migratePatientNamesSplit: "+Bpb_z+" kart zapisywanych w innej karcie - pominiete do nastepnego odblokowania.");throw Bpb_e.vildaSaveBusy=!0,Bpb_e}return PatientClinicalWriteValue(PatientClinicalOperationAccount,{migrated:e,total:t.length})
+for(let n=0;n<t.length;n+=1){const r=t[n];let o=null;try{o=await PatientRecordOpenHeader(r)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);continue}if(!o||o.firstName||o.lastName)continue;/* P-BLOKADA-IMPORT (A9): zapis szedl bez blokady z rekordem z listy na starcie — karta zapisana w tym czasie wracala do licznika wersji i „ostatniego zapisu” sprzed zapisu. Teraz pod blokada pacjenta, na swiezym rekordzie; zajeta blokada: pacjent pominiety, a migracja konczy sie bledem, wiec UI powtorzy ja przy nastepnym odblokowaniu. */try{await Bzw_podBlokada(r.patientId,async function(){const Bpb_r=await I().getPatientForUser(b,r.patientId);if(!Bpb_r)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);let o=null;try{o=await PatientRecordOpenHeader(Bpb_r)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);PatientClinicalGuard(PatientClinicalOperationAccount);return}if(!o||o.firstName||o.lastName)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const a=(typeof o.name=="string"?o.name:"").trim().replace(/\s+/g," ");if(!a)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const s=a.split(" ");s.length>=2?(o.lastName=s.shift().slice(0,80),o.firstName=s.join(" ").slice(0,80)):o.lastName=s[0].slice(0,80);try{const i=await PatientRecordSealHeader(Bpb_r.patientId,o);await I().putPatientForUser(b,PatientClinicalWriteValue(b,Object.assign({},Bpb_r,{headerCipher:i}))),e+=1}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}},Bpb_jo)}catch(Bpb_er){PatientClinicalRethrow(Bpb_er);Bpb_er&&Bpb_er.vildaSaveBusy&&(Bpb_z+=1)}}if(Bpb_z){const Bpb_e=new Error("migratePatientNamesSplit: "+Bpb_z+" kart zapisywanych w innej karcie - pominiete do nastepnego odblokowania.");throw Bpb_e.vildaSaveBusy=!0,Bpb_e}return PatientClinicalWriteValue(PatientClinicalOperationAccount,{migrated:e,total:t.length})
 } finally { if (e > 0) PatientDirectoryChanged(); }
 }async function pr(t){if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 osob\u0119 spoza bazy.");const e=t&&typeof t.firstName=="string"?t.firstName.trim():"",n=t&&typeof t.lastName=="string"?t.lastName.trim():"";let r;if(n||e?r=[n,e].filter(function(i){return i}).join(" "):r=t&&typeof t.name=="string"&&t.name.trim()?t.name.trim():null,!r)throw new Error("saveExternalPatient: brak nazwiska.");const o={sex:Ya(t&&t.sex),birthYear:lr(t&&t.birthYear)};e&&(o.firstName=e),n&&(o.lastName=n);const a={name:r,external:!0,contact:dr(t&&t.contact),user:o,timestampISO:new Date().toISOString()},s={dedup:!1};return t&&typeof t.patientId=="string"&&t.patientId&&(s.patientId=t.patientId),_e(a,s)}async function Qa(){return T()?(await ht()).filter(function(e){return e&&e.patientId===jt&&e.externalName&&e.externalName.trim()}).length:0}async function Xa(options) {
   const session = VaultStrictReadSession(options);
@@ -483,7 +786,109 @@ function Bsc_porownanie(klucz, x) {
   });
   return { inputs: pola };
 }
-async function Bsc0(t,e,Bpu_o){if(!T())throw new Error("Zaloguj się, by scalić pacjent\xF3w.");if(typeof t!="string"||!t||typeof e!="string"||!e)throw new Error("mergePatients: brak identyfikator\xF3w.");if(t===e)throw new Error("mergePatients: źr\xF3dło i cel są tym samym rekordem.");const Bpu_k=t<e?[t,e]:[e,t],Bsc_s=Bses_opcje(null);Bem_krokStart();try{return await Bzw_podBlokada(Bpu_k[0],function(){Bpz_pilnuj(Bsc_s);return Bzw_podBlokada(Bpu_k[1],function(){return Bsc_podBlokada(t,e,Bsc_s)},Bpu_o)},Bpu_o)}catch(Bsc_x){PatientClinicalRethrow(Bsc_x);throw Bpz_zamien(Bsc_s,Bsc_x)}finally{Bem_krokKoniec()}}async function Bsc_podBlokada(t,e,Bsc_s){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);Bpz_pilnuj(Bsc_s);const n=await Bpz_czytaj(t,Bsc_s);if(!n)throw new Error("mergePatients: brak rekordu źr\xF3dłowego.");const r=await Bpz_czytaj(e,Bsc_s);if(!r)throw new Error("mergePatients: brak rekordu docelowego.");if(n.header&&n.header.external||r.header&&r.header.external)throw new Error("mergePatients: rekordy spoza bazy scala mergeExternalIntoPatient.");Dn();const o=await I().listSnapshotsForUser(b,t);Bpz_pilnuj(Bsc_s);let a=0;for(let d=0;d<o.length;d+=1)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Object.assign({},await Bvisit_moved(o[d],e),Bsw_poScaleniu(o[d],e),Bm1(o[d])))),Bpz_pilnuj(Bsc_s),Bem_zmiana("snap",{patientId:e,snapshotId:o[d].snapshotId},Bsc_s),a+=1;const s=await I().listSnapshotsForUser(b,e);Bpz_pilnuj(Bsc_s);s.sort(function(d,p){const w=d.savedAtISO||"",h=p.savedAtISO||"";return PatientClinicalWriteValue(PatientClinicalOperationAccount,w<h?-1:w>h?1:(d.updatedAtISO||"")<(p.updatedAtISO||"")?-1:1)});for(let d=0;d<s.length;d+=1)s[d].seq!==d+1&&(await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Object.assign({},s[d],Bm1({seq:d+1})))),Bpz_pilnuj(Bsc_s));const i=r.snapshots.length?r.snapshots[0].payload:null,c=n.snapshots.length?n.snapshots[0].payload:null,l=Bsc1(i,c),y=await Bpz_zapis(l.payload,{patientId:e,dedup:!1,skipAdvancedAntiClobber:!0},!0,Bsc_s);try{const Bt0=await I().listSnapshotsForUser(b,e);Bpz_pilnuj(Bsc_s);const Bt1=await I().getPatientForUser(b,e);Bpz_pilnuj(Bsc_s);Bt1&&Bt1.snapshotCount!==Bt0.length&&await I().putPatientForUser(b,PatientClinicalWriteValue(b,Object.assign({},Bt1,{snapshotCount:Bt0.length})))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bsc_s);const Bs=await ProfileNotesForMerge(t,Bsc_s);Bpz_pilnuj(Bsc_s);let p=0;for(let d=0;d<Bs.length;d+=1){const w=Bs[d];/* E3-PR0b2b: przeniesienie bez tresci z odczytu sprzed blokady notatki — Ad bierze ja z wersji zapisanej i zachowuje chwile tresci (Bnp_zPrzeniesienia); notatka usunieta w oknie pominieta i nieliczona. */const Qnp_w=await ie({id:w.id,patientId:e,externalName:null},Bnp_zPrzeniesienia(Bsc_s));Bpz_pilnuj(Bsc_s),Qnp_w&&Qnp_w.skipped||(p+=1)}let w=0;try{const d=await Rn();Bpz_pilnuj(Bsc_s);for(let h=0;h<d.length;h+=1){const O=d[h],u=(O.memberIds||[]).indexOf(t)>=0,f=(O.excludeIds||[]).indexOf(t)>=0;if(!u&&!f)continue;const m=(O.memberIds||[]).filter(function(_){return PatientClinicalWriteValue(PatientClinicalOperationAccount,_!==t)});u&&m.indexOf(e)<0&&m.push(e);const E=(O.excludeIds||[]).filter(function(_){return PatientClinicalWriteValue(PatientClinicalOperationAccount,_!==t)});f&&!u&&E.indexOf(e)<0&&E.push(e),await on({id:O.id,memberIds:m,excludeIds:E},Bsc_s),Bpz_pilnuj(Bsc_s),w+=1}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bsc_s);Bsw_zapamietajCel(t,e);await Bpu_usun(t,Bsc_s);Bpz_pilnuj(Bsc_s);return PatientClinicalWriteValue(PatientClinicalOperationAccount,{targetPatientId:e,sourcePatientId:t,snapshotsMoved:a,notesMoved:p,listsUpdated:w,rowsAdded:l.stats.rows,pointsAdded:l.stats.points,snapshotId:y.snapshotId,snapshotCount:s.length+1})}
+async function Bsc0(t,e,Bpu_o){if(!T())throw new Error("Zaloguj się, by scalić pacjent\xF3w.");if(typeof t!="string"||!t||typeof e!="string"||!e)throw new Error("mergePatients: brak identyfikator\xF3w.");if(t===e)throw new Error("mergePatients: źr\xF3dło i cel są tym samym rekordem.");const Bpu_k=t<e?[t,e]:[e,t],Bsc_s=Bses_opcje(null);Bem_krokStart();try{return await Bzw_podBlokada(Bpu_k[0],function(){Bpz_pilnuj(Bsc_s);return Bzw_podBlokada(Bpu_k[1],function(){return Bsc_podBlokada(t,e,Bsc_s)},Bpu_o)},Bpu_o)}catch(Bsc_x){PatientClinicalRethrow(Bsc_x);throw Bpz_zamien(Bsc_s,Bsc_x)}finally{Bem_krokKoniec()}}async function PatientRecordMergeProtected(t,e,Bsc_s){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);Bpz_pilnuj(Bsc_s);const n=await Bpz_czytaj(t,Bsc_s);if(!n)throw new Error("mergePatients: brak rekordu źr\xF3dłowego.");const r=await Bpz_czytaj(e,Bsc_s);if(!r)throw new Error("mergePatients: brak rekordu docelowego.");if(n.header&&n.header.external||r.header&&r.header.external)throw new Error("mergePatients: rekordy spoza bazy scala mergeExternalIntoPatient.");Dn();const o=await I().listSnapshotsForUser(b,t);Bpz_pilnuj(Bsc_s);let a=0;const moved=[];for(const snapshot of o){if(snapshot.patientId!==t)throw PatientRecordInvalid();moved.push(await Bvisit_moved(snapshot,e));Bpz_pilnuj(Bsc_s)}for(let d=0;d<o.length;d+=1)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Object.assign({},moved[d],Bsw_poScaleniu(o[d],e),Bm1(o[d])))),Bpz_pilnuj(Bsc_s),Bem_zmiana("snap",{patientId:e,snapshotId:o[d].snapshotId},Bsc_s),a+=1;const s=await I().listSnapshotsForUser(b,e);Bpz_pilnuj(Bsc_s);s.sort(function(d,p){const w=d.savedAtISO||"",h=p.savedAtISO||"";return PatientClinicalWriteValue(PatientClinicalOperationAccount,w<h?-1:w>h?1:(d.updatedAtISO||"")<(p.updatedAtISO||"")?-1:1)});for(let d=0;d<s.length;d+=1)s[d].seq!==d+1&&(await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Object.assign({},s[d],Bm1({seq:d+1})))),Bpz_pilnuj(Bsc_s));const i=r.snapshots.length?r.snapshots[0].payload:null,c=n.snapshots.length?n.snapshots[0].payload:null,l=Bsc1(i,c),y=await Bpz_zapis(l.payload,{patientId:e,dedup:!1,skipAdvancedAntiClobber:!0},!0,Bsc_s);try{const Bt0=await I().listSnapshotsForUser(b,e);Bpz_pilnuj(Bsc_s);const Bt1=await I().getPatientForUser(b,e);Bpz_pilnuj(Bsc_s);Bt1&&Bt1.snapshotCount!==Bt0.length&&await I().putPatientForUser(b,PatientClinicalWriteValue(b,Object.assign({},Bt1,{snapshotCount:Bt0.length})))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bsc_s);const Bs=await ProfileNotesForMerge(t,Bsc_s);Bpz_pilnuj(Bsc_s);let p=0;for(let d=0;d<Bs.length;d+=1){const w=Bs[d];/* E3-PR0b2b: przeniesienie bez tresci z odczytu sprzed blokady notatki — Ad bierze ja z wersji zapisanej i zachowuje chwile tresci (Bnp_zPrzeniesienia); notatka usunieta w oknie pominieta i nieliczona. */const Qnp_w=await ie({id:w.id,patientId:e,externalName:null},Bnp_zPrzeniesienia(Bsc_s));Bpz_pilnuj(Bsc_s),Qnp_w&&Qnp_w.skipped||(p+=1)}let w=0;try{const d=await Rn();Bpz_pilnuj(Bsc_s);for(let h=0;h<d.length;h+=1){const O=d[h],u=(O.memberIds||[]).indexOf(t)>=0,f=(O.excludeIds||[]).indexOf(t)>=0;if(!u&&!f)continue;const m=(O.memberIds||[]).filter(function(_){return PatientClinicalWriteValue(PatientClinicalOperationAccount,_!==t)});u&&m.indexOf(e)<0&&m.push(e);const E=(O.excludeIds||[]).filter(function(_){return PatientClinicalWriteValue(PatientClinicalOperationAccount,_!==t)});f&&!u&&E.indexOf(e)<0&&E.push(e),await on({id:O.id,memberIds:m,excludeIds:E},Bsc_s),Bpz_pilnuj(Bsc_s),w+=1}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bsc_s);Bsw_zapamietajCel(t,e);await Bpu_usun(t,Bsc_s);Bpz_pilnuj(Bsc_s);return PatientClinicalWriteValue(PatientClinicalOperationAccount,{targetPatientId:e,sourcePatientId:t,snapshotsMoved:a,notesMoved:p,listsUpdated:w,rowsAdded:l.stats.rows,pointsAdded:l.stats.points,snapshotId:y.snapshotId,snapshotCount:s.length+1})}
+
+async function Bsc_podBlokada(sourceId,targetId,session){
+  const adapter=I(), account=b;
+  // The protected workspace stages this entire native action in one authenticated transaction.
+  if(adapter.__vildaProtectedAdapter===true && PatientWorkspaceActive?.runtime.adapter===adapter)return PatientRecordMergeProtected(sourceId,targetId,session);
+  function check(){
+    Bpz_pilnuj(session); PatientClinicalGuard(account);
+    if(I()!==adapter || b!==account)throw Bpz_przerwany();
+  }
+  check();
+  if(typeof adapter.commitPatientImportForUser!=='function')throw new Error('Magazyn nie obsługuje atomowego scalania kart.');
+  Dn();
+  const [source,target,sourceRows,targetRows,tombs]=await Promise.all([
+    adapter.getPatientForUser(account,sourceId),adapter.getPatientForUser(account,targetId),
+    adapter.listSnapshotsForUser(account,sourceId),adapter.listSnapshotsForUser(account,targetId),
+    adapter.listTombstonesForUser(account)
+  ]);
+  check();
+  if(!source || !target)throw new Error('Scalanie niemożliwe: brak rekordu jednej z kart.');
+  const sourceHeader=await PatientRecordOpenHeader(source,sourceId);
+  const targetHeader=await PatientRecordOpenHeader(target,targetId);
+  check();
+  if(sourceHeader.external || targetHeader.external)throw new Error('Osobę spoza bazy scala mergeExternalIntoPatient.');
+  const sourcePlain=new Map(), targetPlain=new Map(), snapshotChanges=new Map();
+  const all=[];
+  for(const record of sourceRows){
+    if(record.patientId!==sourceId)throw PatientRecordInvalid();
+    const moved=await Bvisit_moved(record,targetId,plain=>sourcePlain.set(record.snapshotId,plain));
+    check();
+    const after=Object.assign({},moved,Bsw_poScaleniu(record,targetId),Bm1(record));
+    snapshotChanges.set(record.snapshotId,{store:'snapshots',key:record.snapshotId,before:record,after});
+    all.push(after);
+  }
+  for(const record of targetRows){
+    if(snapshotChanges.has(record.snapshotId))throw PatientRecordInvalid();
+    const plain=await PatientRecordOpenSnapshot(record,targetId);
+    targetPlain.set(record.snapshotId,await Bvisit_read(plain,targetId,record));
+    check();
+    all.push(record);
+  }
+  const byTime=(a,b)=>a.savedAtISO<b.savedAtISO ? -1 : a.savedAtISO>b.savedAtISO ? 1 :
+    (a.updatedAtISO||'')<(b.updatedAtISO||'') ? -1 : (a.updatedAtISO||'')>(b.updatedAtISO||'') ? 1 : 0;
+  all.sort(byTime);
+  all.forEach((row,index)=>{
+    const seq=index+1;
+    if(row.seq===seq)return;
+    const updated=Object.assign({},row,{seq});
+    all[index]=updated;
+    const change=snapshotChanges.get(row.snapshotId);
+    if(change)change.after=updated;
+    else snapshotChanges.set(row.snapshotId,{store:'snapshots',key:row.snapshotId,before:row,after:updated});
+  });
+  const first=records=>records.slice().sort(yr)[0];
+  const combined=Bsc1(targetPlain.get(first(targetRows)?.snapshotId),sourcePlain.get(first(sourceRows)?.snapshotId));
+  const head=first(all), headPayload=head && (targetPlain.get(head.snapshotId)||Bvisit_owner(sourcePlain.get(head.snapshotId),targetId));
+  const deletedAtISO=new Date().toISOString();
+  let ancillary;
+  check();
+  const sourceTomb=tombs.find(row=>row.patientId===sourceId)||null, targetTomb=tombs.find(row=>row.patientId===targetId)||null;
+  const count=all.length+1, deleted={patientId:sourceId,deletedAtISO};
+  const saveOptions={patientId:targetId,dedup:false,skipAdvancedAntiClobber:true,
+    [patientRecordMergeBase]:{head:head ? Object.assign({},head,{payload:headPayload}) : null,count},
+    [legacyPatientImportCommit]:async function(patient,snapshot){
+      check();
+      ancillary=await PatientRecordMergeAncillary(sourceId,targetId,session,deletedAtISO,patient.lastSavedAtISO);
+      check();
+      const plan={assertCurrent:check,rows:[
+        {store:'patients',key:sourceId,before:source,after:null},
+        {store:'patients',key:targetId,before:target,after:patient},
+        {store:'tombstones',key:sourceId,before:sourceTomb,after:deleted},
+        {store:'tombstones',key:targetId,before:targetTomb,after:null},
+        ...snapshotChanges.values(),{store:'snapshots',key:snapshot.snapshotId,before:null,after:snapshot},
+        ...ancillary.rows
+      ],lists:[
+        {store:'snapshots',patientId:sourceId,before:sourceRows},
+        {store:'snapshots',patientId:targetId,before:targetRows},...ancillary.lists
+      ]};
+      await adapter.commitPatientImportForUser(account,plan);
+      check();
+      // Publish in the same order as the committed clinical operation: moved revisions precede its summary.
+      for(const record of sourceRows)Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session);
+    }};
+  let saved;
+  try { saved=await Bpz_zapis(combined.payload,saveOptions,true,session); }
+  catch(error){
+    check();
+    if(error?.code==='PATIENT_IMPORT_CHANGED')throw Object.assign(new Error('Karta zmieniła się podczas scalania. Odśwież obie karty i ponów operację.'),{code:'PATIENT_MERGE_CHANGED'});
+    throw error;
+  }
+  check();
+  Bzu_zapamietaj(sourceId,sourceRows.map(row=>row.snapshotId));
+  Bsw_zapamietajCel(sourceId,targetId);
+  Bpc_usunieta(sourceId);
+  await ancillary.publish();
+  check();
+  try { await Bkz_zmienListe([],[],Object.assign({bezCieniaKarty:sourceId},session)); }
+  catch(error){PatientClinicalRethrow(error);}
+  check(); ws(deleted);
+  if(yt && v.VildaSync?.syncPush)Promise.resolve(v.VildaSync.syncPush()).catch(function(){});
+  return {targetPatientId:targetId,sourcePatientId:sourceId,snapshotsMoved:sourceRows.length,notesMoved:ancillary.notesMoved,
+    listsUpdated:ancillary.listsUpdated,rowsAdded:combined.stats.rows,pointsAdded:combined.stats.points,snapshotId:saved.snapshotId,snapshotCount:count};
+}
 async function $a(t,e){if(!T())throw new Error("Zaloguj si\u0119, by scali\u0107 pacjent\xF3w.");if(!t||!e)throw new Error("mergeExternalIntoPatient: brak identyfikator\xF3w.");if(t===e)throw new Error("mergeExternalIntoPatient: \u017Ar\xF3d\u0142o i cel s\u0105 tym samym rekordem.");/* P-SESJA-ZAPISU (przeglad 4, ADW4-2): „Scal z istniejacym” osoby spoza bazy konczy sie w sesji, w ktorej ruszylo (jak „Scal pacjentow”, Bsc0): Bme_s z wejscia, odczyt kart przez Bpz_czytaj, Bpz_pilnuj po odczycie notatek i list, po kazdej notatce (ie z sesja) i liscie (on z sesja), przed usunieciem osoby spoza bazy i po nim; usuniecie pod blokada karty (jak _n) z Bpz_pilnuj na poczatku i Bpu_usun(t,Bme_s). Blad po zmianie sesji — Bpz_zamien. */const Bme_s=Bses_opcje(null);Bem_krokStart();try{const n=await Bpz_czytaj(t,Bme_s);if(!n)throw new Error("mergeExternalIntoPatient: brak rekordu \u017Ar\xF3d\u0142owego.");if(!(n.header&&n.header.external))throw new Error("mergeExternalIntoPatient: \u017Ar\xF3d\u0142o nie jest rekordem spoza bazy.");if(!await Bpz_czytaj(e,Bme_s))throw new Error("mergeExternalIntoPatient: brak pacjenta docelowego.");const o=await ProfileNotesForMerge(t,Bme_s);Bpz_pilnuj(Bme_s);let a=0;for(let i=0;i<o.length;i+=1){const c=o[i];/* E3-PR0b2b: jak „Scal pacjentow” — bez tresci sprzed blokady (Bnp_zPrzeniesienia). */const Qnp_w=await ie({id:c.id,patientId:e,externalName:null},Bnp_zPrzeniesienia(Bme_s));Bpz_pilnuj(Bme_s),Qnp_w&&Qnp_w.skipped||(a+=1)}let s=0;try{const i=await Rn();Bpz_pilnuj(Bme_s);for(let c=0;c<i.length;c+=1){const l=i[c],y=(l.memberIds||[]).indexOf(t)>=0,d=(l.excludeIds||[]).indexOf(t)>=0;if(!y&&!d)continue;const p=(l.memberIds||[]).filter(function(h){return h!==t});y&&p.indexOf(e)<0&&p.push(e);const w=(l.excludeIds||[]).filter(function(h){return h!==t});d&&!y&&w.indexOf(e)<0&&w.push(e),await on({id:l.id,memberIds:p,excludeIds:w},Bme_s),Bpz_pilnuj(Bme_s),s+=1}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bme_s);await Bzw_podBlokada(t,function(){Bpz_pilnuj(Bme_s);return Bpu_usun(t,Bme_s)});Bpz_pilnuj(Bme_s);return{notesMoved:a,targetPatientId:e,listsUpdated:s}}catch(Bme_x){PatientClinicalRethrow(Bme_x);throw Bpz_zamien(Bme_s,Bme_x)}finally{Bem_krokKoniec()}}async function to(t,e){if(!T())throw new Error("Zaloguj si\u0119, by doda\u0107 osob\u0119 do bazy.");const Bto_s=Bses_opcje(null);if(!t)throw new Error("promoteExternalToBase: brak identyfikatora.");const n=await Bpz_czytaj(t,Bto_s);if(!n)throw new Error("promoteExternalToBase: brak rekordu.");if(!(n.header&&n.header.external))throw new Error("promoteExternalToBase: rekord nie jest osob\u0105 spoza bazy.");const r=e||{},o=ut(r.dobISO);if(!o)throw new Error("promoteExternalToBase: wymagana poprawna data urodzenia.");const a=n.header||{},s=typeof r.lastName=="string"&&r.lastName.trim()?r.lastName.trim().slice(0,80):a.lastName||"",i=typeof r.firstName=="string"&&r.firstName.trim()?r.firstName.trim().slice(0,80):a.firstName||"";let c;if(s||i?c=[s,i].filter(function(_){return _}).join(" "):c=a.name||"",!c)throw new Error("promoteExternalToBase: brak nazwiska.");const l=r.sex==="M"||r.sex==="K"?r.sex:a.sex==="M"||a.sex==="K"?a.sex:"";function y(_){if(_==null||_==="")return null;const A=parseFloat(String(_).replace(",","."));return isFinite(A)?A:null}const d={dobISO:o,sex:l};try{const _=En(o);_&&typeof _.years=="number"&&(d.age=_.years,d.ageMonths=typeof _.ageMonths=="number"?_.ageMonths:0)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}i&&(d.firstName=i),s&&(d.lastName=s);const p=y(r.height);p!=null&&(d.height=p);const w=y(r.weight);w!=null&&(d.weight=w);const h={name:c,user:d,timestampISO:new Date().toISOString()},O={},u=y(r.motherHeight);u!=null&&(O.motherHeight=u);const f=y(r.fatherHeight);f!=null&&(O.fatherHeight=f),Object.keys(O).length&&(h.advanced=O);const m={},E=typeof r.guardianNote=="string"?r.guardianNote.trim().slice(0,2e3):a.contact&&String(a.contact).trim()?String(a.contact).trim().slice(0,2e3):"";return E&&(m.note=E),typeof r.guardianName=="string"&&r.guardianName.trim()&&(m.name=r.guardianName.trim().slice(0,120)),typeof r.guardianPhone=="string"&&r.guardianPhone.trim()&&(m.phone=r.guardianPhone.trim().slice(0,40)),typeof r.guardianEmail=="string"&&r.guardianEmail.trim()&&(m.email=r.guardianEmail.trim().slice(0,120)),Object.keys(m).length&&(h.guardian=m),Bpz_zapis(h,{patientId:t,dedup:!1},!1,Bto_s)}function Te(t){return typeof t=="number"&&isFinite(t)}function qe(t){try{return(t&&t.data&&Array.isArray(t.data.measurements)?t.data.measurements:[]).filter(function(n){return n&&n.ghSync!==!0})}catch{return[]}}function fr(t){return!t||typeof t!="object"?!1:qe(t).length>0||Te(t.motherHeight)||Te(t.fatherHeight)||Te(t.boneAgeYears)}function eo(t){try{return(t&&t.data&&Array.isArray(t.data.measurements)?t.data.measurements:[]).some(function(n){return n&&n.ghSync===!0})}catch{return!1}}
 // Rata A (P14): odbudowa pomiarow zgubionych przez zapis na nieaktualnej kopii rekordu.
 // Do tej pory jedyna bramka bylo eo() — czyli "w tym payloadzie jest choc jeden wiersz
@@ -541,6 +946,7 @@ function BAK_kontekst(t){
   return a&&typeof a==="object"&&a.version===1?a:b&&typeof b==="object"&&b.version===1?b:null;
 }
 const legacyPatientImportCommit = Symbol('legacy patient import commit');
+const patientRecordMergeBase=Symbol('patient record merge base');
 function no(t,e,Ba1){
   const kontekst=BAK_kontekst(t)||BAK_kontekst(e),wynik=BAK_legacyNo(t,e,Ba1);
   if(!kontekst)return wynik;
@@ -560,13 +966,14 @@ function no(t,e,Ba1){
 }
 function BAK_legacyNo(t,e,Ba1){if(!fr(e))return{advanced:t,acted:!1,reason:"prev-empty"};if(!fr(t))return{advanced:JSON.parse(JSON.stringify(e)),acted:!0,reason:"total-wipe"};const n=t&&typeof t=="object"?t:{};let r=!1;const o=[];if(["motherHeight","fatherHeight","boneAgeYears"].forEach(function(a){!Te(n[a])&&Te(e[a])&&(n[a]=e[a],r=!0,o.push("parent:"+a))}),(Ba1&&Ba1.force===!0||eo(n))&&!(Ba1&&Ba1.noUnion===!0)&&qe(n).length<qe(e).length){const a={};(n.data&&Array.isArray(n.data.measurements)?n.data.measurements:[]).forEach(function(c){c&&c.ghSync!==!0&&(a[String(c.ageMonths)+"|"+String(c.height)]=!0)});const i=qe(e).filter(function(c){return!a[String(c.ageMonths)+"|"+String(c.height)]});if(i.length){(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]),i.forEach(function(c){n.data.measurements.push(JSON.parse(JSON.stringify(c)))});try{n.data.measurements.sort(function(c,l){return(c.ageMonths||0)-(l.ageMonths||0)})}catch{}r=!0,o.push("meas-union:"+i.length)}}return{advanced:n,acted:r,reason:o.join(",")}}async function _e(t,e){
   if (e?.rapidVisit) return Ap('rapid-intake', () => { e.rapidVisit.assertCurrent(); return Bpz_zapis(t,e,!1); });
-  return Bpz_zapis(t,e,!1)}async function Bpz_zapisWSesji(t,e,Bpz_bez,Bpz_s){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 pacjenta.");if(!t||typeof t!="object")throw new Error("savePatient: brak payloadu.");const n=e&&typeof e=="object"?e:{};if(t.user&&typeof t.user=="object"){const m=ut(t.user.dobISO);m?t.user.dobISO=m:"dobISO"in t.user&&delete t.user.dobISO}const r=Nn(t);if(!r.name)throw new Error("savePatient: brak imienia pacjenta w payloadzie.");const Bcommit_scope=CareTplCaptureNetworkSession(),o=await I().listPatientsForUser(b),a=[],ProfileDedupIndex=ProfileEnabled()&&(n.rapidVisit||!n.patientId&&!Ha(t)&&n.dedup!==false&&!n.forceNew)?await ProfileHeaderIndex(function(){Bpz_pilnuj(Bpz_s)}):null;for(let m=0;m<o.length;m+=1){Bpz_pilnuj(Bpz_s);const E=o[m];let _=null;try{_=await G(E.headerCipher.iv,E.headerCipher.data);Bpz_pilnuj(Bpz_s);if(ProfileDedupIndex){_=await ProfileEffectiveHeader(E.patientId,_,ProfileDedupIndex);Bpz_pilnuj(Bpz_s)}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);_=null}Bpz_pilnuj(Bpz_s);a.push(Object.assign({},E,{headerPlain:_}))}Bpz_pilnuj(Bpz_s);let s=typeof n.patientId=="string"&&n.patientId?n.patientId:Ha(t),i=!1,c=null,Bzu_nowy=!1;if(!s&&n.dedup!==!1&&!n.forceNew){const m=Wa(a,r);m.match?s=m.match.patientId:m.ambiguous&&m.candidates&&m.candidates.length&&(c={ambiguous:!0,candidates:m.candidates.map(Bz0)});if(c&&Bz1&&n.pytajOTozsamosc!==!1){let Bz3=null;try{Bz3=await Bz1({name:r.name||"",dobISO:ut(r.dobISO)||null,candidates:JSON.parse(JSON.stringify(c.candidates))})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpz_s);const Bz4=Bz3&&typeof Bz3=="object"?Bz3:null;if(Bz4&&Bz4.akcja==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");if(Bz4&&Bz4.akcja==="dopisz"&&typeof Bz4.patientId=="string"&&c.candidates.some(function(m2){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m2.patientId===Bz4.patientId)})){s=Bz4.patientId,c={ambiguous:!0,rozstrzygniete:!0,decyzja:"dopisz",candidates:c.candidates};}else if(Bz4&&Bz4.akcja==="nowy")c={ambiguous:!0,rozstrzygniete:!0,decyzja:"nowy",candidates:c.candidates};}}s?a.some(function(m){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m.patientId===s)})||(i=!0):(s=ne(),i=!0,Bzu_nowy=!0);const Bpz_sekcja=async function(){/* P-BLOKADA-USUWANIE (A13): „nowy” liczony na liscie sprzed blokady. Karta mogla dojsc w tym czasie (synchronizacja, import, inna karta) — wtedy zapis nadpisywal jej licznik wersji i date zalozenia. Pod blokada czytamy rekord swiezo; istniejacy traktujemy jak istniejacy. *//* P-ZAPIS-USUNIETEJ (A13): rekord czytany zawsze, takze gdy karta byla na liscie przed blokada (scalona albo usunieta w trakcie czekania). Brak rekordu + lokalny nagrobek = odmowa przed Bb6 i przed pierwszym zapisem. */Bpz_pilnuj(Bpz_s);{let Bzu_r=null,Bzu_x=!1;try{Bzu_r=await I().getPatientForUser(b,s)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(n[legacyPatientImportCommit])throw PatientClinicalCaught;Bzu_x=!0}Bpz_pilnuj(Bpz_s);if(Bzu_r)i=!1;else if(!Bzu_x){if(!Bpz_bez&&!Bzu_nowy&&n._import!==!0){const Bzu_e=await Bzu_odmowa(s,[].concat(Array.isArray(n.znaneWersje)?n.znaneWersje:[],typeof n.baseSnapshotId=="string"&&n.baseSnapshotId?[n.baseSnapshotId]:[]),t);if(Bzu_e)throw Bzu_e}i=!0}}let Bc0=null;if(!i)try{
-  if(n[legacyPatientImportCommit]){
-    const card=await ct(s,ProfileRawHeaderToken,undefined,row=>G(row.payloadCipher.iv,row.payloadCipher.data));
+  return Bpz_zapis(t,e,!1)}async function Bpz_zapisWSesji(t,e,Bpz_bez,Bpz_s){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 pacjenta.");if(!t||typeof t!="object")throw new Error("savePatient: brak payloadu.");const n=e&&typeof e=="object"?e:{};if(t.user&&typeof t.user=="object"){const m=ut(t.user.dobISO);m?t.user.dobISO=m:"dobISO"in t.user&&delete t.user.dobISO}const r=Nn(t);if(!r.name)throw new Error("savePatient: brak imienia pacjenta w payloadzie.");const Bcommit_scope=CareTplCaptureNetworkSession(),o=await I().listPatientsForUser(b),a=[],ProfileDedupIndex=ProfileEnabled()&&(n.rapidVisit||!n.patientId&&!Ha(t)&&n.dedup!==false&&!n.forceNew)?await ProfileHeaderIndex(function(){Bpz_pilnuj(Bpz_s)}):null;for(let m=0;m<o.length;m+=1){Bpz_pilnuj(Bpz_s);const E=o[m];let _=null;try{_=await PatientRecordOpenHeader(E);Bpz_pilnuj(Bpz_s);if(ProfileDedupIndex){_=await ProfileEffectiveHeader(E.patientId,_,ProfileDedupIndex);Bpz_pilnuj(Bpz_s)}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);_=null}Bpz_pilnuj(Bpz_s);a.push(Object.assign({},E,{headerPlain:_}))}Bpz_pilnuj(Bpz_s);let s=typeof n.patientId=="string"&&n.patientId?n.patientId:Ha(t),i=!1,c=null,Bzu_nowy=!1;if(!s&&n.dedup!==!1&&!n.forceNew){const m=Wa(a,r);m.match?s=m.match.patientId:m.ambiguous&&m.candidates&&m.candidates.length&&(c={ambiguous:!0,candidates:m.candidates.map(Bz0)});if(c&&Bz1&&n.pytajOTozsamosc!==!1){let Bz3=null;try{Bz3=await Bz1({name:r.name||"",dobISO:ut(r.dobISO)||null,candidates:JSON.parse(JSON.stringify(c.candidates))})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpz_s);const Bz4=Bz3&&typeof Bz3=="object"?Bz3:null;if(Bz4&&Bz4.akcja==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");if(Bz4&&Bz4.akcja==="dopisz"&&typeof Bz4.patientId=="string"&&c.candidates.some(function(m2){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m2.patientId===Bz4.patientId)})){s=Bz4.patientId,c={ambiguous:!0,rozstrzygniete:!0,decyzja:"dopisz",candidates:c.candidates};}else if(Bz4&&Bz4.akcja==="nowy")c={ambiguous:!0,rozstrzygniete:!0,decyzja:"nowy",candidates:c.candidates};}}s?a.some(function(m){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m.patientId===s)})||(i=!0):(s=ne(),i=!0,Bzu_nowy=!0);const Bpz_sekcja=async function(){/* P-BLOKADA-USUWANIE (A13): „nowy” liczony na liscie sprzed blokady. Karta mogla dojsc w tym czasie (synchronizacja, import, inna karta) — wtedy zapis nadpisywal jej licznik wersji i date zalozenia. Pod blokada czytamy rekord swiezo; istniejacy traktujemy jak istniejacy. *//* P-ZAPIS-USUNIETEJ (A13): rekord czytany zawsze, takze gdy karta byla na liscie przed blokada (scalona albo usunieta w trakcie czekania). Brak rekordu + lokalny nagrobek = odmowa przed Bb6 i przed pierwszym zapisem. */Bpz_pilnuj(Bpz_s);{let Bzu_r=null,Bzu_x=!1;try{Bzu_r=await I().getPatientForUser(b,s)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(n[legacyPatientImportCommit])throw PatientClinicalCaught;Bzu_x=!0}Bpz_pilnuj(Bpz_s);if(Bzu_r)i=!1;else if(!Bzu_x){if(!Bpz_bez&&!Bzu_nowy&&n._import!==!0){const Bzu_e=await Bzu_odmowa(s,[].concat(Array.isArray(n.znaneWersje)?n.znaneWersje:[],typeof n.baseSnapshotId=="string"&&n.baseSnapshotId?[n.baseSnapshotId]:[]),t);if(Bzu_e)throw Bzu_e}i=!0}}let Bc0=null;if(!i)try{
+  if(n[patientRecordMergeBase])Bc0=n[patientRecordMergeBase].head;
+  else if(n[legacyPatientImportCommit]){
+    const card=await ct(s,ProfileRawHeaderToken,undefined,row=>PatientRecordOpenSnapshot(row,s));
     Bc0=card?.snapshots[0] || null;
   }else Bc0=await hr(s);
-}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(n[legacyPatientImportCommit])throw PatientClinicalCaught;Bc0=null}Bpz_pilnuj(Bpz_s);if(n.rapidVisit)RapidVisitBase(n.rapidVisit,a,i,s,Bc0,r);let Bc1=null;if(!i&&n.baselinePayload&&typeof n.baselinePayload=="object")Bc1=await Bb6(s,t,n.baselinePayload,Bc0,n.przyjeteZBazy,!!n.dolaczPoScaleniu);/* P-ZAPIS-USUNIETEJ (poprawka): ponowienie uzupelnilo pola z karty docelowej (Bdo_sekcje) — naglowek z ladunku po bramie. */Bpz_pilnuj(Bpz_s);if(!i&&n.dolaczPoScaleniu&&n.baselinePayload&&typeof n.baselinePayload=="object")Object.assign(r,Nn(t));if(!i&&n.skipAdvancedAntiClobber!==!0)try{const m=Bc0,E=m&&m.payload?m.payload:null,Ba2=!!(m&&typeof n.baseSnapshotId=="string"&&n.baseSnapshotId&&m.snapshotId!==n.baseSnapshotId),_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(_.acted){t.advanced=_.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] advanced anti-clobber:",_.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}if(Ba2){const Ba3=no(t.growthBasic,E?E.growthBasic:null,{force:!0,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(Ba3.acted){t.growthBasic=Ba3.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] growthBasic anti-clobber:",Ba3.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}t=await Bvisit_save(t,s,Bc0,new Date().toISOString());Bpz_pilnuj(Bpz_s);let Bcommit_json=null;const l=new Date().toISOString(),Bng_r=Bpz_glowaNowsza(Bc0,l,r),y=await V(Bng_r),d=await V(Bgw_nowa(t,l),function(json){Bcommit_json=json}),p=ne(),Bm4=i?1:Bc0&&typeof Bc0.seq=="number"&&isFinite(Bc0.seq)?Bc0.seq+1:1,w={snapshotId:p,patientId:s,savedAtISO:l,rev:0,updatedAtISO:l,seq:Bm4,payloadCipher:d};Bpz_pilnuj(Bpz_s);const commitLegacy=n[legacyPatientImportCommit];
-if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));Bpz_pilnuj(Bpz_s);const h=i?null:await I().getPatientForUser(b,s),O=(h&&h.snapshotCount?h.snapshotCount:0)+1,u={patientId:s,headerCipher:y,createdAtISO:h&&h.createdAtISO?h.createdAtISO:l,lastSavedAtISO:Bkz_pozniejsza(h&&h.lastSavedAtISO,l),snapshotCount:O};Bpz_pilnuj(Bpz_s);if(commitLegacy){
+}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(n[legacyPatientImportCommit])throw PatientClinicalCaught;Bc0=null}Bpz_pilnuj(Bpz_s);if(n.rapidVisit)RapidVisitBase(n.rapidVisit,a,i,s,Bc0,r);let Bc1=null;/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty podaje wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Gdy glowa rekordu jest wciaz dokladnie ta wersja, nikt jej od otwarcia nie zapisal, wiec kazda roznica tresci jest zmiana tego formularza: porownanie P14 nie jest potrzebne. Kazda inna glowa (nowa wersja, poprawka w miejscu z nowym rev, rekord z innego urzadzenia z tym samym rev i inna chwila zmiany) jest porownywana jak dotad. */const Bgz_zr=n.zrodloWizyty,Bgz_glowaZrodlem=!!(Bc0&&Bgz_zr&&typeof Bgz_zr.snapshotId=="string"&&Bgz_zr.snapshotId&&Number.isInteger(Bgz_zr.rev)&&typeof Bgz_zr.updatedAtISO=="string"&&Bgz_zr.updatedAtISO&&Bc0.snapshotId===Bgz_zr.snapshotId&&(Bc0.rev||0)===Bgz_zr.rev&&Bc0.updatedAtISO===Bgz_zr.updatedAtISO);if(!i&&!Bgz_glowaZrodlem&&n.baselinePayload&&typeof n.baselinePayload=="object")Bc1=await Bb6(s,t,n.baselinePayload,Bc0,n.przyjeteZBazy,!!n.dolaczPoScaleniu);/* P-ZAPIS-USUNIETEJ (poprawka): ponowienie uzupelnilo pola z karty docelowej (Bdo_sekcje) — naglowek z ladunku po bramie. */Bpz_pilnuj(Bpz_s);if(!i&&n.dolaczPoScaleniu&&n.baselinePayload&&typeof n.baselinePayload=="object")Object.assign(r,Nn(t));if(!i&&n.skipAdvancedAntiClobber!==!0)try{const m=Bc0,E=m&&m.payload?m.payload:null,Ba2=!!(m&&typeof n.baseSnapshotId=="string"&&n.baseSnapshotId&&m.snapshotId!==n.baseSnapshotId),_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(_.acted){t.advanced=_.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] advanced anti-clobber:",_.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}if(Ba2){const Ba3=no(t.growthBasic,E?E.growthBasic:null,{force:!0,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(Ba3.acted){t.growthBasic=Ba3.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] growthBasic anti-clobber:",Ba3.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}t=await Bvisit_save(t,s,Bc0,new Date().toISOString());Bpz_pilnuj(Bpz_s);let Bcommit_json=null;const l=new Date().toISOString(),Bng_r=Bpz_glowaNowsza(Bc0,l,r),p=ne(),y=await PatientRecordSealHeader(s,Bng_r),d=await PatientRecordSealSnapshot(s,p,Bgw_nowa(t,l),function(json){Bcommit_json=json}),Bm4=i?1:Bc0&&typeof Bc0.seq=="number"&&isFinite(Bc0.seq)?Bc0.seq+1:1,w={snapshotId:p,patientId:s,savedAtISO:l,rev:0,updatedAtISO:l,seq:Bm4,payloadCipher:d};Bpz_pilnuj(Bpz_s);const commitLegacy=n[legacyPatientImportCommit];
+if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));Bpz_pilnuj(Bpz_s);const h=i?null:await I().getPatientForUser(b,s),retentionCount=(h&&h.snapshotCount?h.snapshotCount:0)+1,O=n[patientRecordMergeBase]?.count || retentionCount,u={patientId:s,headerCipher:y,createdAtISO:h&&h.createdAtISO?h.createdAtISO:l,lastSavedAtISO:Bkz_pozniejsza(h&&h.lastSavedAtISO,l),snapshotCount:O};Bpz_pilnuj(Bpz_s);if(commitLegacy){
   await commitLegacy(u,w);
 }else if(n.rapidVisit){
   const adapter=I(), previous=o.find(row=>row.patientId===s)||null;
@@ -574,7 +981,7 @@ if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWr
   await adapter.commitRapidVisitForUser(b,PatientClinicalWriteValue(b,{previous,patient:u,snapshot:w,source:n.rapidVisit.source,assertCurrent:n.rapidVisit.assertCurrent}));
 }else await I().putPatientForUser(b,PatientClinicalWriteValue(b,u));Bpz_pilnuj(Bpz_s);try{const m=I();m&&!commitLegacy&&!n.rapidVisit&&typeof m.removeTombstoneForUser=="function"&&await m.removeTombstoneForUser(b,PatientClinicalWriteValue(b,s))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const f={patientId:s,snapshotId:p,isNew:i,snapshotCount:O,header:Bng_r,savedAtISO:l,shortHash:cn(s),collision:c,// Ile wierszy brama przyjela z bazy. Wolajacy musi o tym wiedziec: rekord dostal cos,
 // czego nie ma w formularzu, wiec formularz trzeba dociagnac do rekordu.
-scalonoZBazy:Bc1&&Bc1.decyzja==="scal"?Bc1.liczba:0,przyjeteZBazy:Bc1&&Array.isArray(Bc1.wiersze)?Bc1.wiersze:[]};return PatientClinicalWriteValue(PatientClinicalOperationAccount,{f:f,O:O,Bcommit_json:Bcommit_json})},Bk0=Bpz_bez?await Bpz_sekcja():await Ap("pat:"+s,Bpz_sekcja,{onWait:n.onLockWait,timeoutMs:n.lockTimeoutMs});const f=Bk0.f,O=Bk0.O;Bpz_pilnuj(Bpz_s);Bcommit_remember(f,Bk0.Bcommit_json,Bcommit_scope);Bzu_zapamietaj(f.patientId,[f.snapshotId]);Vn(f);try{n._restore||oo(s,O,i)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,f)}// P-KOLEJNOSC-WERSJI (2026-09-14). `savedAtISO` ma rozdzielczosc milisekundy, a swiezo
+scalonoZBazy:Bc1&&Bc1.decyzja==="scal"?Bc1.liczba:0,przyjeteZBazy:Bc1&&Array.isArray(Bc1.wiersze)?Bc1.wiersze:[]};return PatientClinicalWriteValue(PatientClinicalOperationAccount,{f:f,O:retentionCount,Bcommit_json:Bcommit_json})},Bk0=Bpz_bez?await Bpz_sekcja():await Ap("pat:"+s,Bpz_sekcja,{onWait:n.onLockWait,timeoutMs:n.lockTimeoutMs});const f=Bk0.f,O=Bk0.O;Bpz_pilnuj(Bpz_s);Bcommit_remember(f,Bk0.Bcommit_json,Bcommit_scope);Bzu_zapamietaj(f.patientId,[f.snapshotId]);Vn(f);try{n._restore||oo(s,O,i)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,f)}// P-KOLEJNOSC-WERSJI (2026-09-14). `savedAtISO` ma rozdzielczosc milisekundy, a swiezo
 // utworzona wersja ma zawsze rev 0 — wiec przy dwoch zapisach tego samego pacjenta w tej
 // samej milisekundzie o tym, KTORA jest biezaca, rozstrzygal ostatni czlon sortowania:
 // `snapshotId`, czyli losowy UUID. Zmierzone na CI: druga wersja ladowala na liscie PIERWSZA.
@@ -1248,7 +1655,7 @@ function Bkr_czeka() {
 
 // (5) Przerwane usuwanie konczy sie przy liscie kont.
 const Bkr_dokonczone = new Set();
-// Raz na dokument, w tle: usuniecie konta bez hasla (galaz konta bez metadanych). Porazka po zdjeciu znacznika cyklu
+// Raz na dokument: dokończenie potwierdzonego wcześniej usunięcia po zniknięciu bazy. Błąd po zdjęciu znacznika cyklu
 // przy wpisie rejestru, ktory nadal jest — przywrocenie zapamietanego znacznika (probuje nastepny dokument).
 function Bkr_dokoncz(uid) {
   if (Bkr_dokonczone.has(uid)) return;
@@ -1259,7 +1666,7 @@ function Bkr_dokoncz(uid) {
   } catch (x) {
     stary = null;
   }
-  Promise.resolve().then(function () { return $s.removeUser(uid, ''); }).catch(async function () {
+  Promise.resolve().then(function () { return $s.removeUser(uid, AccountRemovalResume); }).catch(async function () {
     try {
       if (stary !== null && v.localStorage.getItem(CareTplLifecycleKey(uid)) === null && await I().getRegistryEntry(uid)) {
         v.localStorage.setItem(CareTplLifecycleKey(uid), stary);
@@ -1278,7 +1685,7 @@ async function Bkr_lista(lista) {
   try {
     if (yt || Buk_nowszaWersja) return widoczne;
     const kandydaci = lista.filter(function (x) {
-      return !!x && Bkr_konto(x.userId) && !Buk_usuniete.has(x.userId) && !Buk_usuwa.has(x.userId) && Bkr_wUsuwaniu(x.userId);
+      return !!x && Bkr_konto(x.userId) && !Buk_usuniete.has(x.userId) && !Buk_usuwa.has(x.userId) && AccountRemovalPending(x);
     }).map(function (x) { return x.userId; });
     if (!kandydaci.length) return widoczne;
     const nazwy = await Bkr_nazwyBaz();
@@ -1307,11 +1714,13 @@ function Bkr_cudzaSesja(uid) {
 }
 // Opcje scalania z sesja, w ktorej ruszylo: kopia opcji wolajacego (Le podmienia nia swoje opcje, a tozsamosc opcji
 // importu, Bpb_IMPORT, zapamietuje przed podmiana); kroki scalania dostaja ja tym samym argumentem co dotad.
+const LegacyDeltaFence = Symbol();
 function Bses_opcje(e) {
   return Object.assign({}, e && typeof e === 'object' ? e : null, { Bses_s: { u: b, k: ot } });
 }
 function Bses_zmieniona(o) {
   const s = o && o.Bses_s;
+  if (o && o[LegacyDeltaFence]) { try { o[LegacyDeltaFence](); } catch { return true; } }
   return !!s && !(T() && b === s.u && ot === s.k);
 }
 function Bses_blad() {
@@ -1709,7 +2118,7 @@ function Bgw_nowa(tresc, chwila) {
 // zapisie poprawki. Gwiazdke zmieniaja tylko setSnapshotPinned i „Odepnij i usun” (Bgw_gwiazdka).
 async function Bgw_poZapisie(tresc, stary, snapshotId, gwiazdka) {
   let dawna;
-  try { dawna = await G(stary.payloadCipher.iv, stary.payloadCipher.data); } catch { dawna = null; }
+  try { dawna = await PatientRecordOpenSnapshot(stary); } catch (recordError) {PatientClinicalRethrow(recordError); dawna = null; }
   const s = Bgw_stan(stary, dawna);
   const pin = !!tresc._pinned;
   const przypietaPo = gwiazdka ? pin : s.pin;
@@ -1851,12 +2260,13 @@ async function Bgw_przygotujCz(lista, check) {
     const opis = Bpk_opis(e), k = Bgw_czKlucz(e, opis);
     if (!k || Bgw_czPam.has(k)) continue;
     if (check) check();
-    try { const t = await G(e.payloadCipher.iv, e.payloadCipher.data); if (check) check(); Bgw_czPam.set(k, Bgw_stan(opis, t).cz); } catch { /* chwila opisu */ }
+    try { const t = await PatientRecordOpenSnapshot(e); if (check) check(); Bgw_czPam.set(k, Bgw_stan(opis, t).cz); } catch (recordError) {PatientClinicalRethrow(recordError); /* chwila opisu */ }
   }
 }
 function Bpk_zWpisu(e) {
   const s = e.Bpk;
   if (s && typeof s === 'object' && typeof s.z === 'string' && s.f === Bpk_odcisk(e)) {
+    if(s.p && s.p.id!==e.patientId)throw PatientRecordInvalid();
     if (!s.t || !s.t.wE) return s;
     return Object.assign({}, s, { t: { c: e.payloadCipher || null, o: s.t.o, od: s.t.od, cz: s.t.cz || Bkz_zmiana(s.t.o) } });
   }
@@ -1983,8 +2393,78 @@ function Bpk_wpis(baza, pk) {
 }
 // Dwa nagrobki tej samej wersji: polaczenie skladnikow (P-KOSZ-POLKRATA). Tresc kosza: nowsza z tresci (P-KOSZ-NOWSZA-
 // TRESC), takze z kosza nieaktualnego; rev wpisu kosza — P-REV-MAX bez tresci nieaktualnych i bez nagrobka retencji.
-function Bkz_dolacz(mapa, e) {
+async function PatientRecordTrashDestination(entry) {
+  const session=Bses_opcje(null), adapter=I(), account=b;
+  function check(){Bses_pilnuj(session);if(I()!==adapter || b!==account)throw Bses_blad();}
+  const identity=await Bvisit_deletedIdentity(entry);
+  check();
+  if(identity)return identity;
+  const shadow=await Bpc_pelny(Bpk_zWpisu(entry).t?.c);
+  check();
+  if(shadow) {
+    const plain=await PatientRecordOpen('snapshot',entry.patientId,entry.snapshotId,shadow);
+    check();
+    return plain?.visit ? Bvisit_identityFromPayload(plain,entry.patientId,entry) : {visitId:null};
+  }
+  const live=await adapter.getSnapshotForUser(account,entry.snapshotId);
+  check();
+  if(live?.patientId===entry.patientId){
+    const plain=await PatientRecordOpenSnapshot(live,entry.patientId,entry.snapshotId);
+    check();
+    return plain?.visit ? Bvisit_identityFromPayload(plain,entry.patientId,live) : {visitId:null};
+  }
+  throw PatientRecordInvalid();
+}
+function PatientRecordRequireVisit(plain,identity){
+  if(plain?.visit && identity?.visitId && plain.visit.visitId!==identity.visitId)throw PatientRecordInvalid();
+}
+async function PatientRecordJoinTrash(prior,next) {
+  // The CRDT chooses assignment and content independently. Verify each input
+  // under its original tuple before sealing the selected content for its winner.
+  const session=Bses_opcje(null), a=Bpk_zWpisu(prior), c=Bpk_zWpisu(next);
+  const merged=Bpk_polacz(a,c), patientId=merged.p?.id, snapshotId=next.snapshotId;
+  const target=patientId===prior.patientId ? prior : patientId===next.patientId ? next : null;
+  if(!target || prior.snapshotId!==snapshotId)throw PatientRecordInvalid();
+  const other=target===prior ? next : prior;
+  let identity, visitCipher=target.visitCipher;
+  if(other.visitCipher || merged.t?.c)identity=await PatientRecordTrashDestination(target);
+  if(other.visitCipher){
+    const original=await PatientRecordOpen('visit-identity',other.patientId,snapshotId,other.visitCipher);
+    if(identity?.visitId && original.visitId!==identity.visitId)throw PatientRecordInvalid();
+    if(!visitCipher)visitCipher=await PatientRecordSeal('visit-identity',patientId,snapshotId,original);
+  }
+  const winner=merged.t?.c;
+  if(winner){
+    const source=winner===a.t?.c ? prior : next;
+    const cipher=await Bpc_pelny(winner);
+    if(cipher){
+      const plain=await PatientRecordOpen('snapshot',source.patientId,snapshotId,cipher);
+      PatientRecordRequireVisit(plain,identity);
+      if(source!==target){
+        const newCipher=await PatientRecordSealSnapshot(patientId,snapshotId,Bvisit_owner(plain,patientId));
+        merged.t=Object.assign({},merged.t,{c:newCipher});
+      }
+    }else merged.t=Object.assign({},merged.t,{c:null});
+  }
+  Bses_pilnuj(session);
+  return Bpk_wpis(Object.assign({},target,{visitCipher}),merged);
+}
+async function PatientRecordFoldTrash(mapa,entry){
+  const previous=mapa.get(entry.snapshotId);
+  if(!previous || previous.patientId===entry.patientId){Bkz_dolacz(mapa,entry);return;}
+  const session=Bses_opcje(null);
+  const joined=await PatientRecordJoinTrash(previous,entry);
+  Bses_pilnuj(session);
+  if(joined)mapa.set(entry.snapshotId,joined);
+}
+function Bkz_dolacz(mapa, e, crossOwner) {
   const byl = mapa.get(e.snapshotId);
+  if(byl && byl.patientId!==e.patientId){
+    if(!crossOwner)throw PatientRecordInvalid();
+    const joined=crossOwner(byl,e);
+    if(joined)mapa.set(e.snapshotId,joined);
+    return;
+  }
   const Bvisit_base = byl && !byl.visitCipher && e.visitCipher ? Object.assign({}, byl, { visitCipher: e.visitCipher }) : byl || e;
   const w = Bpk_wpis(Bvisit_base, byl ? Bpk_polacz(Bpk_zWpisu(byl), Bpk_zWpisu(e)) : Bpk_zWpisu(e));
   if (w) mapa.set(e.snapshotId, w);
@@ -2060,7 +2540,7 @@ async function Bpc_pelny(c, uid, a, zapas) {
   if (!ad) return null;
   try {
     const r = await ad.getSnapshotShadowForUser(u, c.iv);
-    if (r && Bpc_pelnySzyfr(r.c)) { Bpc_pamKonta(u, z).set(c.iv, r.c); return r.c; }
+    if (r && Bpc_pelnySzyfr(r.c) && r.c.iv===c.iv && (!r.key || r.key===c.iv)) { Bpc_pamKonta(u, z).set(c.iv, r.c); return r.c; }
   } catch { /* brak */ }
   return null;
 }
@@ -2289,11 +2769,20 @@ async function Bkz_zmienListe(dodaj, usun, opcje) {
   // P-CIEN-POZA-LISTA: Bpc_nd — cienie bez rekordu, Bpc_bz — bez udanego zapisu rekordu (jak wygasle, Bpc_bez); ponowienie,
   // gdy brakuje szyfru tresci kosza w pamieci (doczytanie z magazynu poza blokada), rekordu obcej zaslepki albo zapisu.
   const Bpc_nd = new Set(), Bpc_bz = new Set();
+  const preparedJoins=new Map();
+  let crossOwnerAttempts=0;
   let Bpc_w = null, Bpc_bylo = null;
   for (let Bpc_proba = 0; ; Bpc_proba += 1) {
     // P-SESJA-ZAPISU (przeglad 3): po odczycie wstepnym (await) — inna sesja bez zadania blokady metadanych.
     Bses_pilnuj(opcje);
     Bpc_w = null;
+    const pendingJoins=new Map();
+    function join(prior,next){
+      const key=JSON.stringify([prior,next]);
+      if(preparedJoins.has(key))return preparedJoins.get(key);
+      pendingJoins.set(key,[prior,next]);
+      return null;
+    }
     await Bmk_zmien(Bpc_uid, function (meta) {
       Bses_pilnuj(opcje); if (!meta) throw Bkz_blad('Brak metadanych konta.', 'brak-meta');
       const Bpc_f = function (e0) {
@@ -2304,7 +2793,7 @@ async function Bkz_zmienListe(dodaj, usun, opcje) {
       };
       const mapa = new Map();
       Bkz_czysc(Array.isArray(meta.snapshotTombstones) ? meta.snapshotTombstones : [], Date.now()).lista
-        .forEach(function (e) { Bkz_dolacz(mapa, Bpc_f(e)); });
+        .forEach(function (e) { Bkz_dolacz(mapa, Bpc_f(e),join); });
       (dodaj || []).forEach(function (e) {
         if (!e || !e.snapshotId) return;
         // P-KOSZ-SCALANIE-PRZYWROC (A10, krok 2): nagrobek, ktory byl w koszu na starcie scalania, a teraz go nie ma,
@@ -2312,11 +2801,12 @@ async function Bkz_zmienListe(dodaj, usun, opcje) {
         // jego stara kopie — nie dokladamy jej. Pozniejsze usuniecie (z ladunku) zostaje.
         const start = naStarcie && naStarcie.get(e.snapshotId);
         if (start && !mapa.has(e.snapshotId) && Bkz_ostatnie(e) <= start) return;
-        Bkz_dolacz(mapa, Bpc_f(e));
+        Bkz_dolacz(mapa, Bpc_f(e),join);
       });
       // Identyfikator — zdejmujemy nagrobek tej wersji. { snapshotId, doISO } (scalanie, P-SCALANIE-BLOKADA) — tylko
       // nagrobek nie pozniejszy niz ten, ktory przegral w scalaniu: pozniejsze usuniecie (np. kosz w innej karcie juz
       // po scaleniu tej karty) zostaje.
+      if(pendingJoins.size)return null;
       (usun || []).forEach(function (u) {
         if (typeof u === 'string') { mapa.delete(u); return; }
         if (!u || !u.snapshotId) return;
@@ -2340,6 +2830,12 @@ async function Bkz_zmienListe(dodaj, usun, opcje) {
       przedZapisem: function () { return Bpc_przedZapisem(Bpc_a, Bpc_w, Bpc_uid, opcje); },
       poZapisie: function () { return Bpc_sprzataj(Bpc_a, Bpc_bylo, Bpc_w, Bpc_uid, opcje, Bpc_lok); },
     } : {}, Bkz_mag ? { adapter: Bkz_mag } : null, Bses_m),Bpc_uid));
+    if(pendingJoins.size){
+      if(++crossOwnerAttempts>4)throw Bkz_blad('Powiązanie zapisu zmieniło się podczas scalania. Ponów synchronizację.','zmieniony');
+      if(!T() || b!==Bpc_uid)throw Bses_blad();
+      for(const [key,pair] of pendingJoins)preparedJoins.set(key,await PatientRecordJoinTrash(pair[0],pair[1]));
+      continue;
+    }
     if (!Bpc_w || (!Bpc_w.brak.length && !Bpc_w.bezRekordu.length && !Bpc_w.bezZapisu.length)) break;
     Bpc_w.bezRekordu.forEach(function (k) { Bpc_nd.add(k); });
     Bpc_w.bezZapisu.forEach(function (k) { Bpc_bz.add(k); });
@@ -2405,37 +2901,38 @@ function Bng_poZapisie(lista, zapisane) {
 }
 // Jawny naglowek najnowszej wersji z listy rekordow albo null (brak wersji, najnowsza nieczytelna). jawne: Map
 // snapshotId -> { tresc, dokladnie } albo Bng_jawna — bez odszyfrowania; inaczej jedno odszyfrowanie najnowszej wersji.
-async function Bng_naglowek(wersje, jawne) {
+async function Bng_naglowek(wersje, jawne, patientId) {
   if (!Array.isArray(wersje) || !wersje.length) return null;
   const glowa = wersje.slice().sort(yr)[0];
+  if(patientId && glowa.patientId!==patientId)throw PatientRecordInvalid();
   const j = jawne && jawne.get(glowa.snapshotId);
   const zmiana = typeof glowa.updatedAtISO === 'string' && glowa.updatedAtISO ? glowa.updatedAtISO : null;
   let tresc;
   if (j && j.tresc && (j.dokladnie || mt(glowa) === j.rev && zmiana === j.zmiana)) tresc = j.tresc;
-  else { try { tresc = await G(glowa.payloadCipher.iv, glowa.payloadCipher.data); } catch { tresc = null; } }
+  else { try { tresc = await PatientRecordOpenSnapshot(glowa); } catch (recordError) {PatientClinicalRethrow(recordError); tresc = null; } }
   return Bng_zTresci(tresc, glowa);
 }
 // Zmiana naglowka rekordu karty ({ headerCipher, naglowek }) albo null: bez roznicy, bez wersji, najnowsza nieczytelna.
 async function Bng_zmiana(rekord, wersje, jawne) {
-  const nowy = await Bng_naglowek(wersje, jawne);
+  const nowy = await Bng_naglowek(wersje, jawne,rekord?.patientId);
   if (!nowy) return null;
   let bylo = null;
-  if (rekord && rekord.headerCipher) { try { bylo = await G(rekord.headerCipher.iv, rekord.headerCipher.data); } catch { bylo = null; } }
+  if (rekord && rekord.headerCipher) { try { bylo = await PatientRecordOpenHeader(rekord); } catch (recordError) {PatientClinicalRethrow(recordError); bylo = null; } }
   if (bylo && Bng_klucz(bylo) === Bng_klucz(nowy)) return null;
-  return { headerCipher: await V(nowy), naglowek: nowy };
+  return { headerCipher: await PatientRecordSealHeader(rekord?.patientId || wersje[0].patientId,nowy), naglowek: nowy };
 }
 // Poprawka wersji w miejscu (Bzw_aktualizujWersje): naglowek z najnowszej wersji PO zapisie. Poprawiana wersja jest
 // najnowsza — z jej tresci, bez odszyfrowania; inaczej z tresci najnowszej (jedno odszyfrowanie). Najnowsza nieczytelna
 // — dotychczasowy naglowek karty. Zwraca szyfr do zapisu i jawny naglowek dla zdarzenia onPatientSaved.
 async function Bzw_naglowek(wersje, stara, zmiana, tresc, rekord) {
   const po = wersje.map(function (s) { return s.snapshotId === stara.snapshotId ? Object.assign({}, s, zmiana) : s; });
-  const jawny = await Bng_naglowek(po, new Map([[stara.snapshotId, { tresc: tresc, dokladnie: true }]]));
-  if (jawny) return { jawny: jawny, szyfr: await V(jawny) };
+  const jawny = await Bng_naglowek(po, new Map([[stara.snapshotId, { tresc: tresc, dokladnie: true }]]),stara.patientId);
+  if (jawny) return { jawny: jawny, szyfr: await PatientRecordSealHeader(stara.patientId,jawny) };
   let dawny = null;
-  if (rekord && rekord.headerCipher) { try { dawny = await G(rekord.headerCipher.iv, rekord.headerCipher.data); } catch { dawny = null; } }
+  if (rekord && rekord.headerCipher) { try { dawny = await PatientRecordOpenHeader(rekord,stara.patientId); } catch (recordError) {PatientClinicalRethrow(recordError); dawny = null; } }
   if (dawny) return { jawny: dawny, szyfr: rekord.headerCipher };
   const zTresci = Nn(tresc);
-  return { jawny: zTresci, szyfr: await V(zTresci) };
+  return { jawny: zTresci, szyfr: await PatientRecordSealHeader(stara.patientId,zTresci) };
 }
 // Nowa wizyta (savePatient): nowa wersja ma chwile zapisu „teraz”, wiec zwykle jest najnowsza i naglowek idzie z niej.
 // Glowa karty z pozniejsza chwila zapisu (zegar innego urzadzenia do przodu) zostaje najnowsza (yr) — naglowek z niej,
@@ -2447,15 +2944,15 @@ function Bpz_glowaNowsza(glowa, teraz, naglowek) {
 // Import karty z pliku (ns) i „Scal kopie konta” (ss): szyfr naglowka z najnowszej wersji karty po imporcie — z pliku
 // (tresc jawna), gdy najnowsza przyszla z pliku albo plik niesie te sama poprawke tej wersji; inaczej tutejsza (jedno
 // odszyfrowanie). Najnowsza nieczytelna — zapas (dotychczasowy naglowek karty, a nowej karty — naglowek z pliku).
-async function Bng_zPliku(lokalne, zapisane, zPliku, zapas) {
+async function Bng_zPliku(lokalne, zapisane, zPliku, zapas, patientId) {
   const zapisaneId = new Set(zapisane.map(function (s) { return s.snapshotId; }));
   const jawne = new Map();
   (Array.isArray(zPliku) ? zPliku : []).forEach(function (s) {
     if (!s || !s.snapshotId) return;
     jawne.set(s.snapshotId, zapisaneId.has(s.snapshotId) ? { tresc: s.payload || {}, dokladnie: true } : Bng_jawna(s));
   });
-  const nowy = await Bng_naglowek(Bng_poZapisie(lokalne, zapisane), jawne);
-  return nowy ? await V(nowy) : zapas;
+  const nowy = await Bng_naglowek(Bng_poZapisie(lokalne, zapisane), jawne,patientId);
+  return nowy ? await PatientRecordSealHeader(patientId,nowy) : zapas;
 }
 // Odtworzenie konta z kopii (as): naglowek z najnowszej wersji z kopii (tresc jawna), bez czytelnej — null (z kopii).
 function Bng_zJawnych(wersje, teraz) {
@@ -2477,7 +2974,7 @@ async function Bkz_przebudujNaglowek(patientId, zmianaISO, opcje) {const Patient
   wersje.sort(yr);
   const glowa = wersje[0];
   let tresc;
-  try { tresc = await G(glowa.payloadCipher.iv, glowa.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+  try { tresc = await PatientRecordOpenSnapshot(glowa,patientId); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
   // D-3 A, R2: najnowsza wersja nieczytelna albo bez imienia — zostaje dotychczasowy naglowek.
   const opis = Bng_zTresci(tresc, glowa);
   const zapis = Bkz_pozniejsza(rekord.lastSavedAtISO, glowa.savedAtISO, zmianaISO);
@@ -2487,10 +2984,10 @@ async function Bkz_przebudujNaglowek(patientId, zmianaISO, opcje) {const Patient
   if (rekord.snapshotCount === wersje.length && (rekord.lastSavedAtISO || null) === (zapis || null)) {
     if (!opis) return PatientClinicalWriteValue(PatientClinicalOperationAccount,false);
     let bylo;
-    try { bylo = await G(rekord.headerCipher.iv, rekord.headerCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); bylo = null; }
+    try { bylo = await PatientRecordOpenHeader(rekord,patientId); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); bylo = null; }
     if (bylo && Bng_klucz(bylo) === Bng_klucz(opis)) return PatientClinicalWriteValue(PatientClinicalOperationAccount,false);
   }
-  const naglowek = opis ? await V(opis) : rekord.headerCipher;
+  const naglowek = opis ? await PatientRecordSealHeader(patientId,opis) : rekord.headerCipher;
   Bses_pilnuj(opcje); // P-CHMURA-OPIS w S4: ze scalania (opcje z sesja) zapis tylko w jego sesji, bez await przed nim
   await I().putPatientForUser(b, PatientClinicalWriteValue(b,Object.assign({}, rekord, {
     headerCipher: naglowek,
@@ -2508,7 +3005,7 @@ async function Bkz_przypnijPoBledzie(patientId, snapshotId) {
   try {
     const w = (await I().listSnapshotsForUser(b, patientId)).find(function (s) { return s.snapshotId === snapshotId; });
     if (!w) return;
-    const t = await G(w.payloadCipher.iv, w.payloadCipher.data);
+    const t = await PatientRecordOpenSnapshot(w);
     if (!t || typeof t !== 'object' || t._pinned) return;
     await Bzw_aktualizujWersje(patientId, snapshotId, Object.assign({}, t, { _pinned: true }), { preserveSavedAt: true, Bgw_gwiazdka: true });
   } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught);
@@ -2535,7 +3032,7 @@ async function Bkz_doKosza(patientId, snapshotId, opcje) {
       throw Bkz_blad('Ten zapis zmienił się od sprawdzenia — nic nie zostało usunięte.', 'zmieniony');
     }
     let tresc;
-    try { tresc = await G(zapis.payloadCipher.iv, zapis.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+    try { tresc = await PatientRecordOpenSnapshot(zapis); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
     if (!tresc) throw Bkz_blad('Tego zapisu nie da się odczytać — nie trafi do kosza.', 'nieczytelny');
     const przypiety = !!tresc._pinned;
     if (przypiety && op.odepnij !== true) throw Bkz_blad('Ten zapis jest przypięty.', 'przypiety');
@@ -2548,7 +3045,7 @@ async function Bkz_doKosza(patientId, snapshotId, opcje) {
       await Bzw_aktualizujWersje(patientId, snapshotId, bez, { preserveSavedAt: true, Bgw_gwiazdka: true });
       zapis = (await I().listSnapshotsForUser(b, patientId)).find(function (s) { return s.snapshotId === snapshotId; });
       if (!zapis) throw Bkz_blad('Tego zapisu nie ma już w karcie.', 'brak');
-      try { tresc = await G(zapis.payloadCipher.iv, zapis.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+      try { tresc = await PatientRecordOpenSnapshot(zapis); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
       if (!tresc) throw Bkz_blad('Tego zapisu nie da się odczytać — nie trafi do kosza.', 'nieczytelny');
     }
     const Bgw_st = Bgw_stan(zapis, tresc);
@@ -2560,7 +3057,7 @@ async function Bkz_doKosza(patientId, snapshotId, opcje) {
     Bses_pilnuj(Bvisit_session);
     const Bvisit_deleted = await Bvisit_read(tresc, patientId, zapis);
     Bses_pilnuj(Bvisit_session);
-    const Bvisit_cipher = await V({ version: 1, visitId: Bvisit_deleted.visit.visitId });
+    const Bvisit_cipher = await PatientRecordSeal('visit-identity',patientId,snapshotId,{ version: 1, visitId: Bvisit_deleted.visit.visitId });
     Bses_pilnuj(Bvisit_session);
     const wpis = Object.assign({
       patientId: patientId,
@@ -2634,11 +3131,11 @@ async function Bkz_lista() {
     const e = lista[i];
     if (!e.payloadCipher) continue;
     let tresc;
-    try { tresc = await G(e.payloadCipher.iv, e.payloadCipher.data); } catch { tresc = null; }
+    try { tresc = await PatientRecordOpenSnapshot(e); } catch (recordError) {PatientClinicalRethrow(recordError); tresc = null; }
     if (tresc && tresc._visitTrashGroup) continue;
     const rekord = await I().getPatientForUser(b, e.patientId);
     let naglowek = null;
-    if (rekord) { try { naglowek = await G(rekord.headerCipher.iv, rekord.headerCipher.data); } catch { naglowek = null; } }
+    if (rekord) { try { naglowek = await PatientRecordOpenHeader(rekord); } catch (recordError) {PatientClinicalRethrow(recordError); naglowek = null; } }
     wynik.push({
       patientId: e.patientId,
       snapshotId: e.snapshotId,
@@ -2708,34 +3205,37 @@ async function Bkz_przywroc(patientId, snapshotId) {const PatientClinicalOperati
   throw Bkz_blad('Ten zapis zmienił miejsce w trakcie przywracania (synchronizacja) — nic nie zostało przywrócone. Spróbuj ponownie.', 'zmieniony');
   async function Bkz_przywrocWSesji(tu) {
     pilnuj();
-    const trashEntries = await Bkz_czytaj();
+    const trashEntries = await Bkz_czytaj(); pilnuj();
     const e = trashEntries.find(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x.snapshotId === snapshotId && x.patientId === patientId); });
     if (!e || !e.payloadCipher) throw Bkz_blad('Tego zapisu nie ma już w koszu.', 'brak');
-    const rekord = await I().getPatientForUser(b, patientId);
+    const rekord = await I().getPatientForUser(b, patientId); pilnuj();
     if (!rekord) throw Bkz_blad('Karta tego zapisu została usunięta.', 'brak-karty');
     const revUsuniecia = typeof e.rev === 'number' && isFinite(e.rev) ? Math.floor(e.rev) : 0;
     // F-R5: karta, pod ktora wersja lezy (pod blokada — swiezy odczyt); inna niz przed blokadami — od nowa.
     let karta = patientId;
     let obecna = (await I().listSnapshotsForUser(b, patientId)).find(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x.snapshotId === snapshotId); });
+    pilnuj();
     if (!obecna) {
       pilnuj(); // P-CHMURA-OPIS: odczyt po kluczu tylko w sesji „Przywroc”
       const gdzie = await Bkz_gdzieLezy(patientId, snapshotId);
+      pilnuj();
       if (gdzie !== tu) return PatientClinicalWriteValue(PatientClinicalOperationAccount,PONOW);
       if (gdzie) {
         karta = gdzie;
         obecna = (await I().listSnapshotsForUser(b, karta)).find(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x.snapshotId === snapshotId); });
+        pilnuj();
         if (!obecna) return PatientClinicalWriteValue(PatientClinicalOperationAccount,PONOW);
       }
     }
     let tresc, st = null;
-    try { tresc = await G(e.payloadCipher.iv, e.payloadCipher.data); st = Bgw_stan(e, tresc); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+    try { tresc = await PatientRecordOpenSnapshot(e,patientId,snapshotId); st = Bgw_stan(e, tresc); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
     if (await VisitTrashBlocksSingle(e, tresc, trashEntries, pilnuj)) throw Bkz_blad('Najpierw przywróć całą wizytę z Kosza wizyt.', 'VISIT_TRASH_GROUP');
     // Wersja w karcie: jej tresc i stan W3; zKarty — tresc karty nowsza niz tresc kosza (chwila tresci — przy tresci
     // kosza nieczytelnej z opisu wpisu; przy rownej porzadek wersji). Bez odczytu tresci karty decyduje sama chwila
     // zmiany (jak dotad).
     let tk = null, sk = null, zKarty = false;
     if (obecna) {
-      try { tk = await G(obecna.payloadCipher.iv, obecna.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tk = null; }
+      try { tk = await PatientRecordOpenSnapshot(obecna,karta,snapshotId); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tk = null; }
       if (tk && typeof tk === 'object') {
         sk = Bgw_stan(obecna, tk);
         const pt = Bpk_zWpisu(e).t;
@@ -2758,16 +3258,10 @@ async function Bkz_przywroc(patientId, snapshotId) {const PatientClinicalOperati
     // Wygrywa tresc, ktorej nie da sie tu odczytac: bez zapisu (nieczytelny szyfr w karcie zatrzymalby eksport
     // synchronizacji, a starsza tresc karty ze stemplem wygralaby z czytelna kopia na innych urzadzeniach).
     if (!(zrodlo && typeof zrodlo === 'object')) throw Bkz_blad('Treści tego zapisu w koszu nie da się odczytać na tym urządzeniu.', 'nieczytelny');
-    let Bgw_szyfr = zKarty ? obecna.payloadCipher : e.payloadCipher;
-    try {
-      let rej = st ? { pin: st.pin, at: st.at } : { pin: !!sk.pin, at: sk.at };
-      if (sk) rej = Bgw_pozniejszy(rej, { pin: sk.pin, at: sk.at });
-      const g = Bgw_pozniejszy(rej, Bgw_zWpisu(e));
-      // Zawsze od nowa: chwila tresci = chwila przywrocenia (z odciskiem tresc z pola bylaby sprzed usuniecia).
-      // Najpozniejszy rejestr z jego chwila, takze przy tej samej gwiazdce: starsza chwila przegralaby potem
-      // z wczesniejszym przypieciem z innego urzadzenia (D1 = C, D2 = a).
-      Bgw_szyfr = await V(Bgw_ustaw(zrodlo, zmiana, g || rej));
-    } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* tresc bez zmian */ }
+    let rej = st ? { pin: st.pin, at: st.at } : { pin: !!sk.pin, at: sk.at };
+    if (sk) rej = Bgw_pozniejszy(rej, { pin: sk.pin, at: sk.at });
+    const g = Bgw_pozniejszy(rej, Bgw_zWpisu(e));
+    const Bgw_szyfr = await PatientRecordSealSnapshot(karta,snapshotId,Bgw_ustaw(Bvisit_owner(zrodlo,karta), zmiana, g || rej));
     const zapisano = zKarty ? (obecna.savedAtISO || e.savedAtISO || teraz) : (e.savedAtISO || teraz);
     // Chwila przypisania wersji do karty (E3-PR0e2a, P-SYNC-WLASCICIEL) — pozniejsza z wersji w karcie (obecna), gdy
     // jest, i z wpisu kosza, gdy wersja wraca pod karte wpisu. Od E3-PR0e2b wpis kosza ja pamieta (skladnik karty
@@ -2799,9 +3293,13 @@ async function Bkz_przywroc(patientId, snapshotId) {const PatientClinicalOperati
 // P-KOSZ-PO-KLUCZU (F-R5): istniejaca karta inna niz karta wpisu, pod ktora wersja lezy tu, albo null — jeden odczyt po
 // kluczu (Bsw_wersjaLokalna; magazyn bez odczytu po kluczu — mapa wlascicieli, raz na wywolanie).
 async function Bkz_gdzieLezy(patientId, snapshotId) {
+  const session=Bses_opcje(null);
   const g = await Bsw_wersjaLokalna({}, snapshotId);
+  Bses_pilnuj(session);
   if (!g || !g.patientId || g.patientId === patientId) return null;
-  return (await I().getPatientForUser(b, g.patientId)) ? g.patientId : null;
+  const owner=await I().getPatientForUser(b,g.patientId);
+  Bses_pilnuj(session);
+  return owner ? g.patientId : null;
 }
 
 // Do exportSyncPayload: kosz jedzie jako tresc jawna (caly ladunek synchronizacji jest szyfrowany kluczem sync).
@@ -2833,7 +3331,7 @@ async function Bkz_eksport(check) {
       if (Bvisit_identity) w.visitIdentity = Bvisit_identity;
       if (check) check();
       if (e.payloadCipher) {
-        try { w.payload = Bvisit_owner(await G(e.payloadCipher.iv, e.payloadCipher.data), e.patientId); } catch { /* bez tresci */ }
+        try { w.payload = Bvisit_owner(await PatientRecordOpenSnapshot(e), e.patientId); } catch (recordError) {PatientClinicalRethrow(recordError); /* bez tresci */ }
       }
       wynik.push(w);
     }
@@ -2902,8 +3400,9 @@ async function Bkz_scalStart(t) {
           const Bvisit_error = new Error('Sprzeczne identyfikatory usuniętej wizyty.');
           Bvisit_error.code = 'VISIT_IDENTITY_CONFLICT'; throw Bvisit_error;
         }
-        e.visitCipher = lokalny.visitCipher;
-      } else if (Bvisit_identity) e.visitCipher = await V(Bvisit_identity);
+        if(lokalny.patientId===e.patientId)e.visitCipher=lokalny.visitCipher;
+        else if(Bvisit_identity)e.visitCipher=await PatientRecordSeal('visit-identity',e.patientId,e.snapshotId,Bvisit_identity);
+      } else if (Bvisit_identity) e.visitCipher = await PatientRecordSeal('visit-identity',e.patientId,e.snapshotId,Bvisit_identity);
       Bses_pilnuj(Bvisit_session);
       // Tresc z ladunku bierzemy, gdy opisuje nowsza wersje zapisu (P-KOSZ-NOWSZA-TRESC, Bpk_nowszy) niz tresc, ktora
       // nagrobek juz ma — takze cien (P-KOSZ-POLKRATA); przy tej samej tresci (kolejna synchronizacja) nie szyfrujemy
@@ -2914,14 +3413,16 @@ async function Bkz_scalStart(t) {
       const Bgw_t = { o: Bpk_opis(e), cz: Bgw_st && Bgw_st.cz };
       const bierzTresc = z.payload && typeof z.payload === 'object' && Bpk_nowszaTrescKosza(Bgw_t, tl);
       if (z.powod !== 'retencja' && Array.isArray(z.revPary)) e.revPary = z.revPary;
-      if (bierzTresc) { e.payloadCipher = await V(z.payload); if (Bgw_st) e.trescISO = Bgw_st.cz; }
+      if (bierzTresc) { e.payloadCipher = await PatientRecordSealSnapshot(e.patientId,e.snapshotId,z.payload); if (Bgw_st) e.trescISO = Bgw_st.cz; }
       else if (z.powod === 'retencja' && !z.payload) {
         e.powod = 'retencja';
         if (typeof z.koszISO === 'string' && z.koszISO && z.koszISO < Bkz_znanaZmiana(e)) e.koszISO = z.koszISO;
       }
-      Bkz_dolacz(ctx.mapa, e);
+      await PatientRecordFoldTrash(ctx.mapa,e);
+      Bses_pilnuj(Bvisit_session);
     }
   } catch (er) {
+    PatientClinicalRethrow(er);
     if (er && (er.code === 'VISIT_IDENTITY_CONFLICT' || er.code === 'INVALID_VISIT_IDENTITY' || er.code === 'SESSION_CHANGED')) throw er;
     try { console.warn('[vault] kosz zapisow: nagrobki pominiete w scalaniu', er); } catch { /* cicho */ }
   }
@@ -2995,7 +3496,7 @@ async function Bgw_zloz(ctx, patientId, lokalna, tresc, e, opcje) {const Patient
   const pk = Bpk_zWpisu(e);
   if (!pk.g && !(pk.t && pk.t.c)) return PatientClinicalWriteValue(PatientClinicalOperationAccount,false);
   let t = tresc;
-  if (!t) { try { t = await G(lokalna.payloadCipher.iv, lokalna.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); } }
+  if (!t) { try { t = await PatientRecordOpenSnapshot(lokalna,patientId,e.snapshotId); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); } }
   if (!t) return PatientClinicalWriteValue(PatientClinicalOperationAccount,false);
   const st = Bgw_stan(lokalna, t);
   let cz = st.cz, zrodlo = t;
@@ -3003,19 +3504,19 @@ async function Bgw_zloz(ctx, patientId, lokalna, tresc, e, opcje) {const Patient
     Bses_pilnuj(opcje); // P-CHMURA-OPIS w S4: cien z konta i magazynu sesji scalania
     try {
       const Bpc_c = await Bpc_pelny(pk.t.c); // P-CIEN-POZA-LISTA: bez rekordu — jak cien wygasly (tresc tutejsza)
-      const c = Bpc_c ? await G(Bpc_c.iv, Bpc_c.data) : null;
+      const c = Bpc_c ? await PatientRecordOpen('snapshot',e.patientId,e.snapshotId,Bpc_c) : null;
       if (c && typeof c === 'object') { zrodlo = c; cz = Bpk_cz(pk.t); }
     } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* tresc tutejsza */ }
   }
   const rej = Bgw_pozniejszy({ pin: st.pin, at: st.at }, pk.g);
   if (zrodlo === t && Bgw_porownaj(rej, { pin: st.pin, at: st.at }) === 0) return PatientClinicalWriteValue(PatientClinicalOperationAccount,false);
   const rp = ctx.Bkz_revPom && ctx.Bkz_revPom.get(lokalna.snapshotId);
-  zrodlo = await Bvisit_sync(zrodlo, lokalna, patientId);
+  zrodlo = await Bvisit_sync(Bvisit_owner(zrodlo,patientId), lokalna, patientId);
   const nowa = Bgw_ustaw(zrodlo, cz, rej, true);
   const rekord = Object.assign(Bm1(lokalna), lokalna, {
     rev: Bgw_revMax(pk, lokalna, rp) + 1,
     updatedAtISO: Bkz_pozniejsza(cz, rej.at),
-    payloadCipher: await V(nowa),
+    payloadCipher: await PatientRecordSealSnapshot(patientId,lokalna.snapshotId,Bvisit_owner(nowa,patientId)),
   });
   Bses_pilnuj(opcje); // P-CHMURA-OPIS w S4: zapis tylko w sesji scalania, bez await przed nim
   await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Object.assign(Bm1(rekord), rekord)));
@@ -3047,7 +3548,7 @@ async function Bgw_wskrzes(ctx, patientId, e, opcje) {const PatientClinicalOpera
   let t, Bpc_c;
   Bses_pilnuj(opcje); // P-CHMURA-OPIS w S4: cien z konta i magazynu sesji scalania
   // P-CIEN-POZA-LISTA: bez rekordu cienia — jak cien wygasly (wersja przyjdzie z urzadzenia, ktore ja ma).
-  try { Bpc_c = await Bpc_pelny(pk.t.c); if (!Bpc_c) return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); t = await G(Bpc_c.iv, Bpc_c.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); }
+  try { Bpc_c = await Bpc_pelny(pk.t.c); if (!Bpc_c) return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); t = await PatientRecordOpen('snapshot',e.patientId,e.snapshotId,Bpc_c); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); }
   if (!t || typeof t !== 'object') return PatientClinicalWriteValue(PatientClinicalOperationAccount,false);
   const o = pk.t.o;
   const st = Bgw_stan(o, t);
@@ -3059,7 +3560,7 @@ async function Bgw_wskrzes(ctx, patientId, e, opcje) {const PatientClinicalOpera
     savedAtISO: o.savedAtISO || o.updatedAtISO || Bpk_cz(pk.t),
     rev: zlozony ? Bgw_revMax(pk, null, 0) + 1 : mt(o),
     updatedAtISO: zlozony ? Bkz_pozniejsza(st.cz, pk.g.at) : (o.updatedAtISO || null),
-    payloadCipher: zlozony ? await V(nowa) : Bpc_c,
+    payloadCipher: zlozony || e.patientId!==patientId ? await PatientRecordSealSnapshot(patientId,e.snapshotId,Bvisit_owner(nowa,patientId)) : Bpc_c,
   });
   Object.assign(rekord, Bsw_przypisanie(e)); // E3-PR0e2b: chwila przypisania z wpisu kosza (karta wpisu), gdy jest
   Bses_pilnuj(opcje); // P-CHMURA-OPIS w S4: zapis tylko w sesji scalania, bez await przed nim
@@ -3206,7 +3707,7 @@ async function Bkz_obceKarty(ctx, opcje, granicaKosza) {const PatientClinicalOpe
         }
         const retencja = !(kosz && kosz >= zmiana);
         let tresc;
-        try { tresc = await G(lokalna.payloadCipher.iv, lokalna.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+        try { tresc = await PatientRecordOpenSnapshot(lokalna,karta,e.snapshotId); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
         const st = tresc ? Bgw_stan(lokalna, tresc) : null;
         if (retencja) {
           if (!tresc) continue;
@@ -3224,7 +3725,11 @@ async function Bkz_obceKarty(ctx, opcje, granicaKosza) {const PatientClinicalOpe
           continue;
         }
         const od = retencja ? przyciecie : kosz;
-        const szyfr = tresc && od >= granicaKosza ? lokalna.payloadCipher : null;
+        let szyfr=null;
+        if(tresc && od>=granicaKosza){
+          PatientRecordRequireVisit(tresc,await PatientRecordTrashDestination(e));
+          szyfr=await PatientRecordSealSnapshot(e.patientId,e.snapshotId,Bvisit_owner(tresc,e.patientId));
+        }
         Bses_pilnuj(opcje); // P-CHMURA-OPIS: decyzja do ctx tylko w sesji scalania
         ctx.mapa.set(e.snapshotId, Bpk_zWersja(e, Bpk_zWersji(lokalna, { c: szyfr, od: od }, st)));
         ctx.Bkz_doUsuniecia.push({ karta: karta, sid: e.snapshotId, rev: mt(lokalna), zmiana: lokalna.updatedAtISO || null, retencja: retencja, znika: zostaje <= 1 });
@@ -3308,7 +3813,7 @@ async function Bkz_zostawOstatnia(ctx, patientId, e, lokalna, tresc, st, od, Bpk
     Bses_pilnuj(opcje); // P-CHMURA-OPIS: tresc nagrobka (i cien) czytamy tylko w sesji scalania
     try {
       const c = await Bpc_pelny(pk.t.c);
-      const t2 = c ? await G(c.iv, c.data) : null;
+      const t2 = c ? await PatientRecordOpen('snapshot',e.patientId,e.snapshotId,c) : null;
       if (t2 && typeof t2 === 'object') { const s2 = Bgw_stan(pk.t.o, t2); zr = { t: t2, o: pk.t.o, cz: Bpk_cz(pk.t), rej: { pin: s2.pin, at: s2.at } }; }
     } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* zostaje tresc tutejsza */ }
   }
@@ -3323,12 +3828,12 @@ async function Bkz_zostawOstatnia(ctx, patientId, e, lokalna, tresc, st, od, Bpk
     if (!(Bkz_zmiana(zr.o) <= od)) { await Bpk_podnies(); return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); }
     rekord = Object.assign(Bm1(lokalna), lokalna, {
       rev: Math.max(mt(zr.o), mt(lokalna), rp || 0), updatedAtISO: (typeof zr.o.updatedAtISO === 'string' && zr.o.updatedAtISO) || null,
-      savedAtISO: zr.o.savedAtISO || lokalna.savedAtISO, payloadCipher: await V(zr.t),
+      savedAtISO: zr.o.savedAtISO || lokalna.savedAtISO, payloadCipher: await PatientRecordSealSnapshot(patientId,lokalna.snapshotId,Bvisit_owner(zr.t,patientId)),
     });
   } else {
     const zmiana = Bkz_pozniejsza(zr.cz, rej.at);
     if (!(zmiana <= od)) { await Bpk_podnies(); return PatientClinicalWriteValue(PatientClinicalOperationAccount,false); }
-    rekord = Object.assign(Bm1(lokalna), lokalna, { rev: Math.max(Bgw_revMax(pk, lokalna, rp), mt(zr.o)), updatedAtISO: zmiana, payloadCipher: await V(Bgw_ustaw(zr.t, zr.cz, rej, true)) });
+    rekord = Object.assign(Bm1(lokalna), lokalna, { rev: Math.max(Bgw_revMax(pk, lokalna, rp), mt(zr.o)), updatedAtISO: zmiana, payloadCipher: await PatientRecordSealSnapshot(patientId,lokalna.snapshotId,Bgw_ustaw(Bvisit_owner(zr.t,patientId), zr.cz, rej, true)) });
   }
   Bses_pilnuj(opcje); // P-CHMURA-OPIS: zapis tylko w sesji scalania, bez await przed nim
   await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Object.assign(Bm1(rekord), rekord)));
@@ -3365,6 +3870,7 @@ async function Bkz_scalKoniec(ctx, opcje) {const PatientClinicalOperationAccount
         let tu = 0;
         const Bgw_tu = Array.from(Bgw_po.entries()).filter(function (x) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,x[1].patientId === patientId); });
         const wersje = nagrobki.length || Bgw_tu.length ? await I().listSnapshotsForUser(b, patientId) : [];
+        Bses_pilnuj(opcje);
         // P-KOSZ-PO-KLUCZU (F-C1): lista wersji tej karty dla wyszukania po petli (Bkz_gdzieIndziejRazem) — bez odczytu;
         // do ctx tylko w sesji scalania (P-CHMURA-OPIS), bez await przed nia.
         if (ctx.pelny && (nagrobki.length || Bgw_tu.length)) {
@@ -3414,7 +3920,7 @@ async function Bkz_scalKoniec(ctx, opcje) {const PatientClinicalOperationAccount
           // (Bpk_przypieta — gwiazdka z wlasna data, W3; ta sama decyzja co w Bkz_wygrywa).
           const retencja = !(kosz && kosz >= zmiana);
           let tresc;
-          try { tresc = await G(lokalna.payloadCipher.iv, lokalna.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+          try { tresc = await PatientRecordOpenSnapshot(lokalna,patientId,e.snapshotId); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
           const st = tresc ? Bgw_stan(lokalna, tresc) : null;
           if (retencja) {
             if (!tresc) continue; // nieczytelnej wersji nie ruszamy, a nagrobek zostaje dla urzadzen, ktore ja czytaja
@@ -3476,7 +3982,11 @@ async function Bkz_scalKoniec(ctx, opcje) {const PatientClinicalOperationAccount
       if (pk.t && pk.t.c && !Bpk_trescNowsza({ o: o, cz: x.st.cz }, pk.t)) continue;
       if ((Bpk_wazny(pk) ? pk.k : x.od) < granicaKosza) continue;
       try {
-        const c = await V(x.zapis.payload);
+        const plain=x.zapis.payload;
+        if((x.zapis.patientId && x.zapis.patientId!==e.patientId) || (plain.visit && plain.visit.patientId!==e.patientId)){
+          PatientRecordRequireVisit(plain,await PatientRecordTrashDestination(e));
+        }
+        const c=await PatientRecordSealSnapshot(e.patientId,e.snapshotId,Bvisit_owner(plain,e.patientId));
         const w = Bpk_wpis(e, Bpk_polacz(pk, { k: '', r: '', z: '', t: { c: c, o: o, od: x.od, cz: x.st.cz }, tr: [], wr: -1, dm: null, dl: null, p: null, g: null }));
         if (w) ctx.mapa.set(id, w);
       } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* zostaje tresc nagrobka */ }
@@ -3510,10 +4020,10 @@ async function restoredImportSnapshot(version, tombstone, check) {
   const changed=Bpp_chwilaZmiany(version.updatedAtISO,version.savedAtISO,Bkz_znanaZmiana(tombstone),Bkz_ostatnie(tombstone));
   let cipher=version.payloadCipher;
   try {
-    const payload=await G(cipher.iv,cipher.data); if(check)check();
+    const payload=await PatientRecordOpenSnapshot(version); if(check)check();
     const current=Bgw_stan(version,payload);
     const original={pin:current.pin,at:current.at},later=Bgw_pozniejszy(original,Bgw_zWpisu(tombstone));
-    cipher=await V(Bgw_ustaw(payload,changed,later && later.pin!==current.pin ? later : original));
+    cipher=await PatientRecordSealSnapshot(version.patientId,version.snapshotId,Bgw_ustaw(payload,changed,later && later.pin!==current.pin ? later : original));
   } catch (error) { PatientClinicalRethrow(error); if(check)throw error; }
   return Object.assign(Bm1(version),version,{rev:mt(version)+1,updatedAtISO:changed,payloadCipher:cipher});
 }
@@ -3624,7 +4134,7 @@ async function Bkz_przytnij(patientId, opcje) {
       Bses_pilnuj(Bvisit_session);
       const planned = wPlanie.get(entry.snapshotId);
       if (planned && Bvisit_valid(planned.payload && planned.payload.visit)) {
-        entry.visitCipher = await V({ version: 1, visitId: planned.payload.visit.visitId });
+        entry.visitCipher = await PatientRecordSeal('visit-identity',entry.patientId,entry.snapshotId,{ version: 1, visitId: planned.payload.visit.visitId });
         Bses_pilnuj(Bvisit_session);
       }
     }
@@ -3768,7 +4278,7 @@ async function Bsl_podBlokada(patientId, dzialanie, opcje) {
 async function Bsl_odswiezNagrobki(ctx, patientId) {
   let lista;
   try { lista = await Bkz_czytaj(); } catch { return; }
-  lista.forEach(function (e) { if (e.patientId === patientId) Bkz_dolacz(ctx.mapa, e); });
+  for (const e of lista) if (e.patientId===patientId) await PatientRecordFoldTrash(ctx.mapa,e);
 }
 
 // Nowa wersja z ladunku (tej wersji nie ma lokalnie) — pola jak dotad w Le; numer kolejny (Bm1) dokleja wolajacy. Od
@@ -3914,11 +4424,129 @@ function Bsw_zapamietajCel(zrodloId, celId) {
 // jest odrzucany. Integracja wysyla wtedy te sama delte zwyklym fetch (Bsb_wyslij w vilda_sync_integration.js, uwaga
 // recenzji galezi 44ba49f7) — limitu karty tutaj nie zmniejszamy (w tym pasmie wrocilaby delta nagrobka bez karty celu).
 const Bsw_LIMIT_DELTY = 6e4;
+// Only the source reader may attest chart ownership. The general-purpose
+// encryption API and the transport envelope do not confer that authority.
+const PatientTransferFields=['patients','tombstones','snapshotTombstones'];
+const PatientTransferProfileFields=['patientNotes','patientNoteTombstones'];
+function PatientTransferProfileRows(payload,field) {
+  if (!Array.isArray(payload?.[field])) return [];
+  return payload[field].filter(note=>{
+    const reserved=PatientRecordIsProfileId(note?.id);
+    if ((reserved && !ProfileModel().isRevisionId(note.id)) || (!reserved && note && Object.hasOwn(note,'profileContext'))) throw PatientRecordInvalid();
+    return reserved;
+  });
+}
+function PatientTransferContent(payload) {
+  return PatientTransferProfileFields.some(field=>PatientTransferProfileRows(payload,field).length) ||
+    PatientTransferFields.some(field=>Array.isArray(payload?.[field]) && payload[field].length);
+}
+function PatientTransferText(payload,kind) {
+  const fields=['patient-record-transfer',1,kind,payload.event || null,...PatientTransferFields.map(field=>payload[field] ?? null)];
+  const profiles=PatientTransferProfileFields.map(field=>PatientTransferProfileRows(payload,field));
+  if (profiles.some(rows=>rows.length)) fields.push(profiles);
+  return JSON.stringify(fields);
+}
+function PatientTransferUpdateRequired() {
+  return Object.assign(new Error('Na wcześniej używanym urządzeniu otwórz aktualną wersję aplikacji i wybierz «Synchronizuj teraz». Następnie ponów pobieranie tutaj. Jeśli tamto urządzenie jest niedostępne, możesz odtworzyć kartotekę z własnej kopii.'),{code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+}
+async function PatientTransferSign(payload,kind) {
+  if (kind!=='full' && !PatientTransferContent(payload)) return payload;
+  const ctx=await PatientRecordContext();
+  payload.patientRecordProof={version:1,kind,mac:await ctx.signTransfer(PatientTransferText(payload,kind))};
+  return payload;
+}
+async function PatientRecordReadExistingCloudHead() {
+  if (!v.VildaSyncEpoch?.read || !T() || !it || !B || !ot || (!v.indexedDB && !yt)) return null;
+  const account=await SyncEpochAccount();
+  const [epoch,legacy]=await Promise.all([v.VildaSyncEpoch.read(account),v.VildaSyncEpoch.read({...account,legacyFull:true})]);
+  account.assertCurrent();
+  const anchors=[], active=epoch?.active?.applied, base=legacy?.legacyFull;
+  if (active?.digest) anchors.push({slotId:active.slotId,epoch:active.epoch,revision:active.sequence,digest:active.digest});
+  if (base?.applied && base.digest) anchors.push({slotId:account.slotId,epoch:0,revision:base.revision,digest:base.digest});
+  return anchors.length ? anchors : null;
+}
+function PatientTransferEqual(a,b) {
+  const shape=function(_,value){
+    if (!value || Array.isArray(value) || typeof value!=='object') return value;
+    return Object.fromEntries(Object.keys(value).sort().map(key=>[key,value[key]]));
+  };
+  return JSON.stringify(a,shape)===JSON.stringify(b,shape);
+}
+// A v1 account restore regenerates only the header's display timestamp.
+function PatientTransferComparisonHeader(incoming,local) {
+  if (!Bnp_iso(incoming?.timestampISO) || !Bnp_iso(local?.timestampISO)) return incoming;
+  return {...incoming,timestampISO:local.timestampISO};
+}
+// A legacy full copy can also be compared with the checked local assignments.
+// Extra local visits and pending changes stay on this device. Nothing in the
+// unmarked copy can introduce a new chart, visit, edit, or deletion.
+async function PatientTransferMatchesLocal(payload,check) {
+  const adapter=I(), user=b;
+  for (const card of payload.patients || []) {
+    if (typeof card?.patientId!=='string' || !Array.isArray(card.snapshots)) return false;
+    check(); const row=await adapter.getPatientForUser(user,card.patientId); check();
+    if (!row) return false;
+    const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]); check();
+    if (!PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]})) return false;
+    const versions=await adapter.listSnapshotsForUser(user,card.patientId); check();
+    const byId=new Map(versions.map(version=>[version.snapshotId,version]));
+    for (const version of card.snapshots) {
+      const row=byId.get(version?.snapshotId); if (!row) return false;
+      const decoded=await PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId); check();
+      // Older local snapshots have no visit metadata. Compare what that version
+      // actually stored before deriving the modern visit ID and pin hash.
+      const legacyPlain=v.VildaPatientRecordCrypto.format(row.payloadCipher)===0 && !decoded?.visit && !version?.payload?.visit;
+      const plain=legacyPlain ? decoded : await Bvisit_read(decoded,card.patientId,row); check();
+      if (!PatientTransferEqual(Bev_wersja(row,plain),version)) return false;
+    }
+  }
+  for(const [field,key] of [['tombstones','patientId'],['snapshotTombstones','snapshotId']]) {
+    const incoming=payload[field];
+    if (!incoming?.length) continue;
+    check();
+    const local=field==='tombstones' ? await adapter.listTombstonesForUser(user) : await Bkz_eksport(check); check();
+    if (!incoming.every(item=>item && local.some(row=>row[key]===item[key] && PatientTransferEqual(row,item)))) return false;
+  }
+  for (const note of PatientTransferProfileRows(payload,'patientNotes')) {
+    check(); const row=await adapter.getPatientNoteForUser(user,note.id); check();
+    if (!row || row.patientId!==note.patientId || row.id!==note.id || !PatientTransferEqual(await Ft(row,{strict:true}),note)) return false;
+  }
+  for (const tomb of PatientTransferProfileRows(payload,'patientNoteTombstones')) {
+    check(); const local=await Bnp_nagrobek(adapter,tomb.id); check();
+    if (!local || !PatientTransferEqual(local,tomb)) return false;
+  }
+  return true;
+}
+async function PatientTransferVerify(payload,kind,head) {
+  const check=VaultOperationFence(), proof=payload?.patientRecordProof;
+  if (proof!==undefined) {
+    if (proof?.version!==1 || proof.kind!==kind) throw PatientRecordInvalid();
+    const ctx=await PatientRecordContext(); check();
+    if (!await ctx.verifyTransfer(PatientTransferText(payload,kind),proof.mac)) throw PatientRecordInvalid();
+    check(); return;
+  }
+  // Reject mismatched profile metadata even on the exactly pinned historical head.
+  for (const field of PatientTransferProfileFields) PatientTransferProfileRows(payload,field);
+  if (!PatientTransferContent(payload)) return;
+  if (kind==='full' && head) {
+    const pinned=await PatientRecordHistoricalCloudHead(); check();
+    if (pinned?.some(prior=>prior.slotId===head.slotId && prior.epoch===head.epoch && prior.digest===head.digest &&
+        prior.revision===(head.epoch===0 ? head.revision : head.sequence))) return;
+    if (await PatientTransferMatchesLocal(payload,check)) {check();return 'already-local';}
+  }
+  throw PatientTransferUpdateRequired();
+}
 async function DirectDeltaEncrypt(assertCurrent, payload) {
   assertCurrent();
-  const ciphertext = await V(payload);
+  const slot = await LegacyEventSlot();
   assertCurrent();
-  return ciphertext;
+  if (!slot) return null;
+  const eid = ne();
+  const plain=await PatientTransferSign(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}),'delta');
+  assertCurrent();
+  const ciphertext = await V(plain);
+  assertCurrent();
+  return SyncEpochRequired() ? null : {iv:ciphertext.iv,data:ciphertext.data,eid};
 }
 async function Bsw_deltaNagrobka(patientId, ladunek) {
   const assertCurrent = VaultOperationFence();
@@ -3929,7 +4557,7 @@ async function Bsw_deltaNagrobka(patientId, ladunek) {
       assertCurrent();
       const pc = zc && typeof zc.data === 'string' && zc.data.length <= Bsw_LIMIT_DELTY ? await G(zc.iv, zc.data) : null;
       if (pc && Array.isArray(pc.patients) && pc.patients.length) return await DirectDeltaEncrypt(assertCurrent, Object.assign({}, ladunek, { patients: pc.patients }));
-    } catch { /* sam nagrobek, jak dotad */ }
+    } catch (error) { PatientClinicalRethrow(error); /* sam nagrobek, jak dotad */ }
   }
   return await DirectDeltaEncrypt(assertCurrent, ladunek);
 }
@@ -4096,7 +4724,7 @@ async function Bsw_decyzja(ctx, F, S) {
 async function Bsw_w3(S, g) {
   if (!g || !S || !S.payload || typeof S.payload !== 'object' || !g.payloadCipher) return null;
   let tg;
-  try { tg = await G(g.payloadCipher.iv, g.payloadCipher.data); } catch { tg = null; }
+  try { tg = await PatientRecordOpenSnapshot(g,g.patientId,S.snapshotId); } catch (error) { PatientClinicalRethrow(error); tg = null; }
   if (!tg || typeof tg !== 'object') return null;
   if (!Bgw_rej(S.payload._pinnedState) && !Bgw_rej(tg._pinnedState) && Bgw_bezGwiazdki(S.payload) === Bgw_bezGwiazdki(tg)) return null;
   const a = Bgw_stan(S, S.payload), c = Bgw_stan(g, tg);
@@ -4120,10 +4748,10 @@ async function Bsw_rekordW3(cel, S, szyfr, teraz, g, tutejszaKarta) {
   if (g) {
     const Bvisit_sourcePayload = Object.assign({}, S.payload);
     if (S.BvisitMissing) delete Bvisit_sourcePayload.visit;
-    const Bvisit_payload = Bvisit_owner(await Bvisit_sync(Bvisit_sourcePayload, g, g.patientId), cel.patientId);
+    const Bvisit_payload = Bvisit_owner(await Bvisit_sync(Bvisit_owner(Bvisit_sourcePayload,g.patientId), g, g.patientId), cel.patientId);
     Bses_pilnuj(Bvisit_session);
     S = Object.assign({}, S, { payload: Bvisit_payload });
-    szyfr = await V(Bvisit_payload);
+    szyfr = await PatientRecordSealSnapshot(cel.patientId,S.snapshotId,Bvisit_payload);
     Bses_pilnuj(Bvisit_session);
     g = await Bvisit_moved(g, cel.patientId);
     Bses_pilnuj(Bvisit_session);
@@ -4139,7 +4767,7 @@ async function Bsw_rekordW3(cel, S, szyfr, teraz, g, tutejszaKarta) {
   }
   const st = w.tr > 0 ? w.a : w.c, rej = w.gw > 0 ? w.a : w.c;
   const tresc = w.tr === w.gw ? (w.tr > 0 ? S.payload : w.tg) : Bgw_ustaw(w.tr > 0 ? S.payload : w.tg, st.cz, { pin: rej.pin, at: rej.at }, true);
-  r.payloadCipher = await V(tresc);
+  r.payloadCipher = await PatientRecordSealSnapshot(cel.patientId,S.snapshotId,tresc);
   r.updatedAtISO = w.tr === w.gw ? ((w.tr > 0 ? S : g).updatedAtISO || null) : Bkz_pozniejsza(st.cz, rej.at);
   r.rev = Math.max(mt(S), mt(g)) + 1;
   return Object.assign(r, Bsw_przypisanie(S, g));
@@ -4207,7 +4835,7 @@ function Bsw_odloz(ctx, F, naglowek, S, szyfr, d) {
     naglowek: naglowek, S: S, szyfr: szyfr, G: g.patientId, rev: mt(g), zmiana: Bsw_zmiana(g),
     przypisanie: Bsw_chwilaPrzypisania(g),
     tylkoTresc: d.co === 'tresc', zabierz: d.co === 'zabierz',
-    gDecyzji: d.co === 'zabierz' ? Object.assign({ payloadCipher: g.payloadCipher, updatedAtISO: g.updatedAtISO || null, savedAtISO: g.savedAtISO, rev: g.rev }, Bsw_przypisanie(g)) : null,
+    gDecyzji: d.co === 'zabierz' ? Object.assign({ patientId:g.patientId,snapshotId:g.snapshotId,payloadCipher: g.payloadCipher, updatedAtISO: g.updatedAtISO || null, savedAtISO: g.savedAtISO, rev: g.rev }, Bsw_przypisanie(g)) : null,
   });
 }
 
@@ -4238,7 +4866,7 @@ function Bgw_bezGwiazdki(t) { const o = JSON.parse(JSON.stringify(t)); delete o.
 async function Bgw_scal(S, g, patientId, teraz) {
   if (!S.payload || typeof S.payload !== 'object') return null;
   let tg;
-  try { tg = await G(g.payloadCipher.iv, g.payloadCipher.data); } catch { tg = null; }
+  try { tg = await PatientRecordOpenSnapshot(g,g.patientId,S.snapshotId); } catch (error) { PatientClinicalRethrow(error); tg = null; }
   if (!tg || typeof tg !== 'object') return null;
   // Obie wersje bez pol W3 (starsza aplikacja, dane sprzed W3) i ta sama tresc poza _pinned: roznica to gwiazdka
   // zmieniona przez starsza aplikacje — takze odpiecie zrobione przed aktualizacja i jeszcze niewyslane. Cala nowsza
@@ -4262,7 +4890,7 @@ async function Bgw_scal(S, g, patientId, teraz) {
       tresc: tW,
       rekord: {
         snapshotId: S.snapshotId, patientId: patientId, savedAtISO: zW.savedAtISO || g.savedAtISO || S.savedAtISO || teraz,
-        rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: zW.updatedAtISO || null, payloadCipher: await V(tW),
+        rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: zW.updatedAtISO || null, payloadCipher: await PatientRecordSealSnapshot(patientId,S.snapshotId,tW),
         ...Bsw_przypisanie(S, g),
       },
     };
@@ -4273,7 +4901,7 @@ async function Bgw_scal(S, g, patientId, teraz) {
     tresc: tresc,
     rekord: {
       snapshotId: S.snapshotId, patientId: patientId, savedAtISO: zT.savedAtISO || g.savedAtISO || S.savedAtISO || teraz,
-      rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: Bkz_pozniejsza(st.cz, rej.at), payloadCipher: await V(tresc),
+      rev: Math.max(mt(S), mt(g)) + 1, updatedAtISO: Bkz_pozniejsza(st.cz, rej.at), payloadCipher: await PatientRecordSealSnapshot(patientId,S.snapshotId,tresc),
       ...Bsw_przypisanie(S, g),
     },
   };
@@ -4322,7 +4950,7 @@ async function Bsl_scalPacjenta(F, wersjeZdalne, naglowek, szyfry, ctx, teraz, o
         ? await Bvisit_sync(Bvisit_bound, Bvisit_existing, F.patientId)
         : await Bvisit_read(Bvisit_bound, F.patientId, Bvisit_snapshot);
       wersjeZdalne[Bvisit_index] = Object.assign({}, Bvisit_snapshot, { payload: Bvisit_payload, BvisitMissing: !Bvisit_valid(Bvisit_snapshot.payload && Bvisit_snapshot.payload.visit) });
-      if (JSON.stringify(Bvisit_payload) !== JSON.stringify(Bvisit_snapshot.payload)) szyfry[Bvisit_index] = await V(Bvisit_payload || {});
+      if (JSON.stringify(Bvisit_payload) !== JSON.stringify(Bvisit_snapshot.payload)) szyfry[Bvisit_index] = await PatientRecordSealSnapshot(F.patientId,Bvisit_snapshot.snapshotId,Bvisit_payload || {});
     }
     const Bvisit_ids = await Bvisit_protected(F.patientId, Bvisit_local, wersjeZdalne, ctx);
     Bses_pilnuj(opcje);
@@ -4459,7 +5087,7 @@ async function Bsl_scalPacjenta(F, wersjeZdalne, naglowek, szyfry, ctx, teraz, o
     // D-3 A: nowa karta — naglowek z najnowszej zapisanej wersji (tresc z ladunku, bez odszyfrowania); rowny
     // naglowkowi z ladunku — jego gotowy szyfr.
     const Bng_h = await Bng_naglowek(Bng_zap, Bng_j);
-    const Bng_hc = Bng_h && !(F.header && Bng_klucz(F.header) === Bng_klucz(Bng_h)) ? await V(Bng_h) : naglowek;
+    const Bng_hc = Bng_h && !(F.header && Bng_klucz(F.header) === Bng_klucz(Bng_h)) ? await PatientRecordSealHeader(F.patientId,Bng_h) : naglowek;
     Bses_pilnuj(opcje); // P-KOSZ-PO-KLUCZU (P-CHMURA-OPIS): rekord nowej karty tylko w sesji scalania
     await I().putPatientForUser(b, PatientClinicalWriteValue(b,{
       patientId: F.patientId, headerCipher: Bng_hc, createdAtISO: F.createdAtISO || teraz,
@@ -4641,7 +5269,7 @@ async function Bsw_przezyteRetencji(ctx, lista, opcje) {
       const e = ctx.mapa.get(s.snapshotId);
       if (!e || wDecyzjach.has(s.snapshotId) || (!Bkz_chwilaKosza(e) && !Bkz_chwilaRetencji(e))) continue;
       let tresc;
-      try { tresc = await G(s.payloadCipher.iv, s.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+      try { tresc = await PatientRecordOpenSnapshot(s,X); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
       if (!tresc || typeof tresc !== 'object' || Bkz_wygrywa(e, Bkz_zmiana(s), Bgw_stan(s, tresc))) continue;
       const H = Bkz_chwilaKosza(e) ? await kartaWpisu(X, e) : await cel(X, e, wersje);
       if (H) kand.push({ X: X, s: s, H: H, m: m[X], e: e });
@@ -4686,12 +5314,12 @@ async function Bsw_doKartyWpisu(p, teraz, ctx, opcje) {const PatientClinicalOper
   Bses_pilnuj(opcje);
   if (await Bsw_wersjaLokalna(ctx, S.snapshotId)) return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);
   Bses_pilnuj(opcje);
-  try { (await Bkz_czytaj()).forEach(function (x) { if (x.snapshotId === S.snapshotId) Bkz_dolacz(ctx.mapa, x); }); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* decyduja wpisy znane scalaniu */ }
+  try { for (const x of await Bkz_czytaj()) if (x.snapshotId===S.snapshotId) await PatientRecordFoldTrash(ctx.mapa,x); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* decyduja wpisy znane scalaniu */ }
   const e = ctx.mapa.get(S.snapshotId);
   if (!e || e.patientId !== Q || Bkz_wygrywa(e, Bkz_zmiana(S), Bgw_stan(S, S.payload))) return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);
-  const Bvisit_payload = await Bvisit_read(await Bvisit_bindTombstone(S.payload, Q, S, ctx), Q, S);
+  const Bvisit_payload = await Bvisit_read(await Bvisit_bindTombstone(Bvisit_owner(S.payload,Q), Q, S, ctx), Q, S);
   Bses_pilnuj(opcje);
-  const szyfr = await V(Bvisit_payload);
+  const szyfr = await PatientRecordSealSnapshot(Q,S.snapshotId,Bvisit_payload);
   const rek = Bsl_wersjaZLadunku({ patientId: Q }, S, szyfr, teraz);
   Bses_pilnuj(opcje);
   await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Object.assign(rek, Bsw_przypisanie(rek, e), Bm1(S))));
@@ -4720,7 +5348,8 @@ async function Bsw_przeniesPrzezyta(k, wynik, opcje) {const PatientClinicalOpera
       const g = wX.find(function (q) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,q && q.snapshotId === k.s.snapshotId); });
       if (!g || mt(g) !== mt(k.s) || (g.updatedAtISO || null) !== (k.s.updatedAtISO || null)) return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);
       Bses_pilnuj(opcje); // P-CHMURA-OPIS: zapis tylko w sesji scalania, bez await przed nim
-      await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Object.assign(Bm1(g), g, { patientId: H }, Bsw_przypisanie(g, k.e && k.e.patientId === H ? k.e : null))));
+      const moved=await Bvisit_moved(g,H); Bses_pilnuj(opcje);
+      await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Object.assign(Bm1(g),moved,Bsw_przypisanie(g, k.e && k.e.patientId === H ? k.e : null))));
       Bses_pilnuj(opcje);
       await Bkz_przebudujNaglowek(H, undefined, opcje);
       const pozostale = wX.filter(function (q) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,q && q.snapshotId !== g.snapshotId); });
@@ -4748,18 +5377,22 @@ async function Bsw_przeniesPrzezyta(k, wynik, opcje) {const PatientClinicalOpera
 // gdy poprawiona wersja jest najnowsza). Zwraca null (bez zmian) albo { dodana: 0, usunieta: 0 }.
 async function Bsw_poprawTresc(p, teraz, opcje) {const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);
   const Bng_wG = await I().listSnapshotsForUser(b, p.G);
+  Bses_pilnuj(opcje);
   const g = Bng_wG.find(function (s) { return PatientClinicalWriteValue(PatientClinicalOperationAccount,s && s.snapshotId === p.S.snapshotId); });
   if (!g || !(await Bsw_wklad(p.S, g))) return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);
   const Bng_rekG = await I().getPatientForUser(b, p.G);
+  Bses_pilnuj(opcje);
   if (!Bng_rekG) return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);
   const Bng_zap = [], Bng_j = new Map();
   const Bsw_r3 = await Bsw_rekordW3({ patientId: p.G }, p.S, p.szyfr, teraz, g, true);
   Bses_pilnuj(opcje); // P-CHMURA-OPIS: rekord W3 (odczyt i szyfr) w sesji scalania — zapis bez await przed nim
   await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Bng_dopisz(Bng_zap, Bng_j, Object.assign(Bsw_r3, Bm1(g, p.S)), p.S.payload || {}, p.szyfr)));
+  Bses_pilnuj(opcje);
   const Bng_n = await Bng_zmiana(Bng_rekG, Bng_poZapisie(Bng_wG, Bng_zap), Bng_j);
   if (Bng_n) {
     Bses_pilnuj(opcje); // P-CHMURA-OPIS: naglowek G tylko w sesji scalania, bez await przed zapisem
     await I().putPatientForUser(b, PatientClinicalWriteValue(b,Object.assign({}, Bng_rekG, { headerCipher: Bng_n.headerCipher })));
+    Bses_pilnuj(opcje);
   }
   return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ dodana: 0, usunieta: 0 });
 }
@@ -4838,6 +5471,7 @@ async function Bsw_przenies(p, teraz, ctx, opcje) {
 async function Bsw_doF(p, teraz, ctx, g, opcje) {const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);
   const F = p.F.patientId;
   let rekF = await I().getPatientForUser(b, F);
+  Bses_pilnuj(opcje);
   const dodana = rekF ? 0 : 1;
   if (!rekF) {
     const nagrobek = await Bpu_nagrobek(F);
@@ -4852,14 +5486,17 @@ async function Bsw_doF(p, teraz, ctx, g, opcje) {const PatientClinicalOperationA
     if (nagrobek) {
       Bses_pilnuj(opcje); // P-CHMURA-OPIS: tylko w sesji scalania, bez await przed zapisem
       await I().removeTombstoneForUser(b, PatientClinicalWriteValue(b,F));
+      Bses_pilnuj(opcje);
     }
   }
   const rek = await Bsw_rekordW3(p.F, p.S, p.szyfr, teraz, g);
   if (p.nastepca) Object.assign(rek, Bsw_poScaleniu(rek, F, p.chwilaNastepcy));
   Bses_pilnuj(opcje); // P-CHMURA-OPIS: rekord W3 (odczyt i szyfr) w sesji scalania — zapis bez await przed nim
   await I().putSnapshotForUser(b, PatientClinicalWriteValue(b,Object.assign(rek, Bm1(p.S))));
+  Bses_pilnuj(opcje);
   if (p.zabierz) Bsw_wersjeF(ctx, p.zrodlo || F).push(p.S.snapshotId);
   const Bng_wF = await I().listSnapshotsForUser(b, F);
+  Bses_pilnuj(opcje);
   const zmiany = { snapshotCount: Bng_wF.length };
   if (!p.nastepca) {
     const ostatniLokalny = rekF.lastSavedAtISO || '', ostatniZdalny = p.F.lastSavedAtISO || '';
@@ -4869,6 +5506,7 @@ async function Bsw_doF(p, teraz, ctx, g, opcje) {const PatientClinicalOperationA
   if (Bng_n) zmiany.headerCipher = Bng_n.headerCipher;
   Bses_pilnuj(opcje); // P-CHMURA-OPIS: karta F tylko w sesji scalania, bez await przed zapisem
   await I().putPatientForUser(b, PatientClinicalWriteValue(b,Object.assign({}, rekF, zmiany)));
+  Bses_pilnuj(opcje);
   return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ dodana: dodana, usunieta: 0 });
 }
 
@@ -4882,7 +5520,7 @@ async function Bsw_doF(p, teraz, ctx, g, opcje) {const PatientClinicalOperationA
 async function Bsw_bezSladu(ctx, p) {
   if (await Bsw_wersjaLokalna(ctx, p.S.snapshotId)) return false;
   try {
-    (await Bkz_czytaj()).forEach(function (e) { if (e.snapshotId === p.S.snapshotId) Bkz_dolacz(ctx.mapa, e); });
+    for (const e of await Bkz_czytaj()) if (e.snapshotId===p.S.snapshotId) await PatientRecordFoldTrash(ctx.mapa,e);
   } catch { /* jak Bsl_odswiezNagrobki: decyduja nagrobki znane scalaniu */ }
   return !Bkz_pomin(ctx, p.F.patientId, p.S);
 }
@@ -4976,19 +5614,25 @@ function Bzu_zapamietaj(patientId, snapshotIds) {
 
 // Karta, pod ktora leza dzis wersje pacjenta (po „Scal pacjentow” — karta docelowa), albo null. Tylko odczyt.
 async function Bzu_dokad(patientId, znane) {
-  const ids = new Set();
+  const session=Bses_opcje(null), ids = new Set();
   (znane || []).forEach(function (id) { if (typeof id === 'string' && id) ids.add(id); });
   (Bzu_pamiec.get(b + '|' + patientId) || []).forEach(function (id) { ids.add(id); });
   if (!ids.size) return null;
   const karty = await I().listPatientsForUser(b);
+  Bses_pilnuj(session);
   for (let i = 0; i < karty.length; i += 1) {
     const k = karty[i];
     if (!k || k.patientId === patientId) continue;
     let wersje;
     try { wersje = await I().listSnapshotsForUser(b, k.patientId); } catch { continue; }
-    if (!(wersje || []).some(function (w) { return w && ids.has(w.snapshotId); })) continue;
+    Bses_pilnuj(session);
+    const moved = (wersje || []).find(w => w && ids.has(w.snapshotId));
+    if (!moved) continue;
+    await PatientRecordOpenSnapshot(moved,k.patientId);
+    Bses_pilnuj(session);
     let naglowek;
-    try { naglowek = ProfileEnabled()?await ProfileEffectiveHeader(k.patientId, await G(k.headerCipher.iv, k.headerCipher.data)):await G(k.headerCipher.iv, k.headerCipher.data); } catch { naglowek = null; }
+    try { naglowek = ProfileEnabled()?await ProfileEffectiveHeader(k.patientId, await PatientRecordOpenHeader(k)):await PatientRecordOpenHeader(k); } catch (error) { PatientClinicalRethrow(error); naglowek = null; }
+    Bses_pilnuj(session);
     return { patientId: k.patientId, header: naglowek };
   }
   return null;
@@ -4998,10 +5642,12 @@ async function Bzu_dokad(patientId, znane) {
 // nazwisko, data urodzenia i plec z zapisu zgadzaja sie z karta docelowa — tylko wtedy formularz moze ponowic zapis
 // do niej bez zmiany jej tozsamosci.
 async function Bzu_odmowa(patientId, znane, payload) {
-  const nagrobek = await Bpu_nagrobek(patientId);
+  const session=Bses_opcje(null), nagrobek = await Bpu_nagrobek(patientId);
+  Bses_pilnuj(session);
   if (!nagrobek) return null;
   let cel;
-  try { cel = await Bzu_dokad(patientId, znane); } catch { cel = null; }
+  try { cel = await Bzu_dokad(patientId, znane); } catch (error) { PatientClinicalRethrow(error); cel = null; }
+  Bses_pilnuj(session);
   const nazwa = cel && cel.header && cel.header.name ? String(cel.header.name) : null;
   let tenSam = false;
   if (cel && cel.header && payload && typeof payload === 'object') {
@@ -5287,9 +5933,9 @@ async function Bks_brakKarty(kontekst, pacjent, notatkiKopii, swiezyNagrobek) {
   const cel = powod.mergedIntoPatientId ? mapa.karty.get(powod.mergedIntoPatientId) : null;
   if (cel) {
     try {
-      const naglowek = ProfileEnabled()?await ProfileEffectiveHeader(cel.patientId, await G(cel.headerCipher.iv, cel.headerCipher.data)):await G(cel.headerCipher.iv, cel.headerCipher.data);
+      const naglowek = ProfileEnabled()?await ProfileEffectiveHeader(cel.patientId, await PatientRecordOpenHeader(cel)):await PatientRecordOpenHeader(cel);
       mergedIntoName = naglowek && naglowek.name ? String(naglowek.name) : null;
-    } catch { mergedIntoName = null; }
+    } catch (error) { PatientClinicalRethrow(error); mergedIntoName = null; }
   }
   kontekst.pominieci.push({
     patientId: pid,
@@ -5701,7 +6347,7 @@ function Bnp_zapisZLadunku(rek, g, M, bez, plan) {
 // odszyfrowania — nie plan (jak Bnp_planyTutaj i zapis Le). Wolajacy trzyma blokade notatki; po odczycie — sesja scalania.
 async function Bnp_planWTresci(n, opcje) {
   let z;
-  try { z = await G(n.bodyCipher.iv, n.bodyCipher.data); } catch(PatientClinicalCaught) {
+  try { z = await PatientRecordOpenNoteBody(n); } catch(PatientClinicalCaught) {
     PatientClinicalRethrow(PatientClinicalCaught);
     if(opcje?.Bpb_imp===Bpb_IMPORT && opcje.importNoteSource)throw PatientClinicalCaught;
     z = null;
@@ -5789,7 +6435,7 @@ async function Bnp_planyTutaj(tutaj, zLadunku, ids) {
     if (!n || wynik.has(g.id) || (tylko && !tylko.has(g.id)) || !g.updatedAtISO || Bnp_planOpieki(g) || Bnp_planOpieki(n)
       || (Bnp_nowsza(g, n) === Bnp_staraRegula(g, n) && !Bnp_stanNowszy(g, n) && !Bnp_stanNowszy(n, g))) continue;
     try {
-      const z = await G(n.bodyCipher.iv, n.bodyCipher.data);
+      const z = await PatientRecordOpenNoteBody(n);
       if (z && typeof z.careContext === 'object' && z.careContext !== null) wynik.add(g.id);
     } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); /* nieczytelna tresc — nie plan */ }
   }
@@ -5930,6 +6576,12 @@ async function Bnp_karta(h, patientId) {
 // W pozostalych przypadkach (brak nagrobka albo pola, inny pacjent — np. „Scal pacjentow” przepina notatke, brak karty,
 // karta pozniejsza niz e i zapis pozniejszy niz R) nagrobek jest zdejmowany jak dotad; blad odczytu nagrobka tez nie
 // wstrzymuje zdjecia.
+function PatientRecordNoteTombAfterSave(tomb,patientId,cardTime,updatedAt,rev) {
+  const field=Bnp_pole(tomb);
+  if(!field || field.patientId!==patientId || cardTime===null || (cardTime>field.deletedAtISO && updatedAt>tomb.deletedAtISO))return null;
+  return {id:tomb.id,deletedAtISO:tomb.deletedAtISO>updatedAt ? tomb.deletedAtISO : updatedAt,
+    rev:Math.max(Bnp_rev({rev}),Bnp_rev(tomb)),deletedWithPatient:field};
+}
 async function Bnp_poZapisie(id, kiedy, rev, patientId, o) {const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);
   // P-SESJA-ZAPISU (przeglad 2, N2): o — opcje zapisu notatki z sesja operacji wolajacej (Bses_s, „Scal pacjentow”).
   // Inna sesja po odczycie — bez zapisu i zdjecia nagrobka; wolajacy Ad konczy sie zaraz po powrocie SESSION_CHANGED.
@@ -5943,9 +6595,9 @@ async function Bnp_poZapisie(id, kiedy, rev, patientId, o) {const PatientClinica
     if (p && p.patientId === patientId && typeof h.putPatientNoteTombstoneForUser === 'function') {
       const karta = await Bnp_karta(h, patientId);
       if (Bses_zmieniona(o)) return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);
-      if (karta !== null && (!(karta > p.deletedAtISO) || !(kiedy > nag.deletedAtISO))) {
-        const D = nag.deletedAtISO > kiedy ? nag.deletedAtISO : kiedy;
-        await h.putPatientNoteTombstoneForUser(b, PatientClinicalWriteValue(b,{ id: id, deletedAtISO: D, rev: Math.max(Bnp_rev({ rev: rev }), Bnp_rev(nag)), deletedWithPatient: p }));
+      const kept=PatientRecordNoteTombAfterSave(nag,patientId,karta,kiedy,rev);
+      if (kept) {
+        await h.putPatientNoteTombstoneForUser(b, PatientClinicalWriteValue(b,kept));
         Bem_zmiana('pnotetomb', id, o);
         return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);
       }
@@ -5990,19 +6642,22 @@ async function Bnp_odnow(h, t, e, mapa, zrobione, o) {
 // dostaje chwile max(teraz, R + 1 s + 1 ms, e), pole z nowym e (manualDeletedAtISO zostaje) i rev bez zmian, a zdarzenie
 // delete rozsyla je delta. Nagrobek bez pola (reczne usuniecie) albo z polem innego pacjenta — bez zmian. Wolajacy trzyma
 // blokade pacjenta i blokade tej notatki (Bnp_odnow, Bnp_usunZPacjentem).
+function PatientRecordRenewNoteTomb(nag,p,t,e) {
+  const now=new Date().toISOString(), afterRescue=new Date(Date.parse(nag.deletedAtISO)+Bnp_PASMO_MS+1).toISOString();
+  const cutoff=now>afterRescue ? now : afterRescue;
+  const field={patientId:t,deletedAtISO:e};
+  if(p.manualDeletedAtISO)field.manualDeletedAtISO=p.manualDeletedAtISO;
+  return {id:nag.id,deletedAtISO:cutoff>e ? cutoff : e,rev:Bnp_rev(nag),deletedWithPatient:field};
+}
 async function Bnp_odnowJeden(h, id, t, e, o) {const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);
   if (!h || typeof h.putPatientNoteTombstoneForUser !== 'function') return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);
   const nag = await Bnp_nagrobek(h, id), p = Bnp_pole(nag);
   Bpz_pilnuj(o); // P-SESJA-ZAPISU (przeglad 3): o — sesja „Scal pacjentow” (Bnp_odnow, Bnp_usunZPacjentem); bez niej bez zmian
   if (!p || p.patientId !== t) return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);
-  const teraz = new Date().toISOString(), poPasmie = new Date(Date.parse(nag.deletedAtISO) + Bnp_PASMO_MS + 1).toISOString();
-  let D = teraz > poPasmie ? teraz : poPasmie;
-  if (e > D) D = e;
-  const pole = { patientId: t, deletedAtISO: e };
-  if (p.manualDeletedAtISO) pole.manualDeletedAtISO = p.manualDeletedAtISO;
-  await h.putPatientNoteTombstoneForUser(b, PatientClinicalWriteValue(b,{ id: id, deletedAtISO: D, rev: Bnp_rev(nag), deletedWithPatient: pole }));
+  const next=PatientRecordRenewNoteTomb(nag,p,t,e);
+  await h.putPatientNoteTombstoneForUser(b, PatientClinicalWriteValue(b,next));
   Bpz_pilnuj(o);
-  qr({ id: id, patientId: t, action: 'delete', deletedAtISO: D });
+  qr({ id:id, patientId:t, action:'delete', deletedAtISO:next.deletedAtISO });
 }
 
 // Codex P1 (uwaga do 47b5e3e1): notatka z petli „Usun pacjenta” (Bpu_usun) pod blokada notatki (Ac; kolejnosc
@@ -6155,7 +6810,7 @@ async function Bnp_ratuj(h, s, opcje) {const PatientClinicalOperationAccount=b;P
             const n = await h.getPatientNoteForUser(b, id);
             if (!n) return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);
             if ((n.updatedAtISO || '') <= k.R) {
-              const z = await Promise.resolve().then(function () { return PatientClinicalWriteValue(PatientClinicalOperationAccount,G(n.bodyCipher.iv, n.bodyCipher.data)); })
+              const z = await Promise.resolve().then(function () { return PatientClinicalWriteValue(PatientClinicalOperationAccount,PatientRecordOpenNoteBody(n)); })
                 .catch(function () { return PatientClinicalWriteValue(PatientClinicalOperationAccount,null); });
               Bses_pilnuj(opcje); if (I() !== h) throw Bses_blad();
               const restored=restoredWaitingNote(n,z,k.R),u=restored.updatedAtISO;
@@ -6598,11 +7253,16 @@ async function Bsl_koszUsuwanejKarty(ctx, patientId, opcje) {
     const pozniejsza = kosz < Bkz_zmiana(s);
     if (pozniejsza && !Bpk_wazny(Bpk_zWpisu(e))) continue;
     let tresc;
-    try { tresc = await G(s.payloadCipher.iv, s.payloadCipher.data); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
+    try { tresc = await PatientRecordOpenSnapshot(s,patientId); } catch(PatientClinicalCaught) {PatientClinicalRethrow(PatientClinicalCaught); tresc = null; }
     if (!tresc || typeof tresc !== 'object') continue;
     const st = Bgw_stan(s, tresc);
     if (pozniejsza && !Bkz_wygrywa(e, Bkz_zmiana(s), st)) continue;
-    const w0 = Bpk_zWersja(e, Bpk_zWersji(s, pozniejsza ? null : { c: kosz >= granicaKosza ? s.payloadCipher : null, od: kosz }, st));
+    let historicalCipher=!pozniejsza && kosz>=granicaKosza ? s.payloadCipher : null;
+    if (historicalCipher && e.patientId!==patientId) {
+      PatientRecordRequireVisit(tresc,await PatientRecordTrashDestination(e)); Bses_pilnuj(opcje);
+      historicalCipher=await PatientRecordSealSnapshot(e.patientId,e.snapshotId,Bvisit_owner(tresc,e.patientId)); Bses_pilnuj(opcje);
+    }
+    const w0 = Bpk_zWersja(e, Bpk_zWersji(s, pozniejsza ? null : {c:historicalCipher,od:kosz}, st));
     // Wpis uniewazniony ta wersja: bez cienia tej karty od razu (decyzja 1, jak koncowy zapis listy — Bpc_bezKarty), takze
     // gdy scalanie skonczy sie po usunieciu karty, przed koncowym zapisem listy.
     const w = pozniejsza ? Bpc_bezKarty(w0, patientId) : w0;
@@ -6689,7 +7349,7 @@ async function Bsw_zKartyZNagrobkiem(ctx, F, opcje) {
     Bses_pilnuj(opcje);
     if (!(await I().getPatientForUser(b, g.patientId))) continue;
     if (!(await Bsw_wklad(S, g))) continue;
-    const szyfr = await V(S.payload);
+    const szyfr = await PatientRecordSealSnapshot(F.patientId,S.snapshotId,S.payload);
     Bses_pilnuj(opcje);
     Bsw_odloz(ctx, F, null, S, szyfr, { co: 'tresc', g: g });
   }
@@ -6774,9 +7434,15 @@ async function RecentVisitSnapshot(index, cache, row, patientId, check, projecte
   let visit = projected;
   if (visit === undefined) {
     let payload;
-    // Match the history reader's handling of unreadable encrypted snapshots.
-    try { payload = await G(iv, data); }
-    catch (_) { check(); return null; }
+    // An unreadable row supplies no date. The directory can still rank visits
+    // whose own assignment was verified. Do not cache a failed decryption.
+    try { payload = await PatientRecordOpenSnapshot(row,patientId); }
+    catch (error) {
+      check();
+      if (error?.code === 'PATIENT_RECORD_INVALID' || error?.code === 'PATIENT_RECORD_UNBOUND') return null;
+      PatientClinicalRethrow(error);
+      return null;
+    }
     check();
     payload = await Bvisit_read(payload, patientId, row);
     check();
@@ -6816,7 +7482,7 @@ async function RecentVisit(patientId, cutoff, options) {
   check();
   if (!patient) { RecentVisitForgetPatient(index, patientId); return null; }
   if (!VisitDirectoryHeaderVerified(options?.directoryEntry, patient)) {
-    await G(patient.headerCipher.iv, patient.headerCipher.data);
+    await PatientRecordOpenHeader(patient,patientId);
     check();
   }
   const stored = disk?.sources ? disk.sources.snapshots : await adapter.listSnapshotsForUser(account, patientId);
@@ -7037,7 +7703,9 @@ function RecentVisitDiskIndex({ read, write, check }) {
 // the clinical sync protocol and patient/account exports.
 const RecentVisitDatabasePrefix = 'vilda_recent_visits_v1_';
 const RecentVisitStorageKey = 'recent-visit-index-v1';
-const RecentVisitStorageSchema = 'vilda-recent-visit-index-v1';
+// Rebuild the first projection under the verified record reader. Keeping the
+// existing storage key lets the next completed scan replace its old cache.
+const RecentVisitStorageSchema = 'vilda-recent-visit-index-v2';
 const RecentVisitCipherLimit = 6 * 1024 * 1024;
 const RecentVisitReaderTickets = new WeakMap();
 
@@ -7367,8 +8035,8 @@ async function Bvisit_read(payload, patientId, snapshot) {
     const error = new Error('Nieobsługiwana lub uszkodzona tożsamość wizyty. Dane nie zostały zmienione.');
     error.code = 'INVALID_VISIT_IDENTITY'; throw error;
   }
-  const visit = Bvisit_valid(payload.visit) ? Object.assign({}, payload.visit, { patientId: patientId })
-    : await Bvisit_legacy(patientId, payload, snapshot);
+  if (payload.visit && payload.visit.patientId !== patientId) throw PatientRecordInvalid();
+  const visit = payload.visit || await Bvisit_legacy(patientId, payload, snapshot);
   return Bvisit_withMetadata(payload, visit);
 }
 async function Bvisit_save(payload, patientId, latest, savedAtISO) {
@@ -7380,7 +8048,7 @@ async function Bvisit_save(payload, patientId, latest, savedAtISO) {
     const error = new Error('Nieprawidłowa tożsamość wizyty. Wczytaj ponownie dane pacjenta.');
     error.code = 'INVALID_VISIT_IDENTITY'; throw error;
   }
-  if (Bvisit_valid(payload.visit)) return Bvisit_read(payload, patientId, { savedAtISO: savedAtISO });
+  if (Bvisit_valid(payload.visit)) return Bvisit_read(payload.visit.patientId == null ? Bvisit_owner(payload,patientId) : payload, patientId, { savedAtISO: savedAtISO });
   const previous = latest && latest.payload && latest.payload.visit;
   const date = Bvisit_source(payload, { savedAtISO: savedAtISO }).date;
   // Older writers have no explicit intent. Only the same clinical day can be
@@ -7426,7 +8094,7 @@ async function VisitTrashIdentityCounts(session) {
   const candidates = await adapter.listVisitIdentitiesForUser(b);
   VaultStrictReadAssert(session);
   for (const row of candidates) {
-    const payload = await G(row.payloadCipher.iv, row.payloadCipher.data);
+    const payload = await PatientRecordOpenSnapshot(row);
     VaultStrictReadAssert(session);
     if (VisitTrashIdentity({snapshotId: row.snapshotId, payload})) counts.set(row.patientId, (counts.get(row.patientId) || 0) + 1);
   }
@@ -7496,7 +8164,7 @@ function VisitTrashGroupMarker(entry, payload) {
 async function VisitTrashPayload(entry, guard) {
   guard();
   try {
-    const payload = await G(entry.payloadCipher.iv, entry.payloadCipher.data);
+    const payload = await PatientRecordOpenSnapshot(entry);
     guard(); return payload;
   } catch (error) {
     guard(); PatientClinicalRethrow(error);
@@ -7560,7 +8228,7 @@ async function VisitTrashRows(adapter, patientId, uid, guard) {
   const rows = [];
   for (const row of raw) {
     guard();
-    const decoded = await G(row.payloadCipher.iv, row.payloadCipher.data);
+    const decoded = await PatientRecordOpenSnapshot(row,patientId);
     if (!decoded || typeof decoded !== 'object') throw VisitTrashConflict();
     rows.push(Object.assign({}, row, {payload: await Bvisit_read(decoded, patientId, row)}));
   }
@@ -7603,7 +8271,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
           const body = Object.assign({}, payload); delete body._visitTrashGroup;
           const next = Bgw_ustaw(Bvisit_owner(body, patientId), stamp, {pin: marker.pinned === true, at: stamp});
           const record = Object.assign({snapshotId: entry.snapshotId, patientId, savedAtISO: entry.savedAtISO,
-            updatedAtISO: stamp, rev: mt(entry) + 1, payloadCipher: await V(next)}, Bm1(entry));
+            updatedAtISO: stamp, rev: mt(entry) + 1, payloadCipher: await PatientRecordSealSnapshot(patientId,entry.snapshotId,next)}, Bm1(entry));
           guard(); mark(record.snapshotId); change.writes.push(record);
           restored.push(Object.assign({}, record, {payload: next}));
         }
@@ -7623,14 +8291,13 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         // including their pin register; explicit restore re-applies the pin.
         const contentStamp = Bpp_chwilaZmiany(last);
         updated = Bpp_chwilaZmiany(contentStamp);
-        const identity = await V({version: 1, visitId});
         const group = [];
         for (const [index, row] of live.entries()) {
           const marker = {version: 1, trashId, head: options.snapshotId, count: live.length, index, pinned: !!row.payload._pinned};
           const payload = Bgw_ustaw(Object.assign({}, row.payload, {_visitTrashGroup: marker}), contentStamp, {pin: false, at: contentStamp});
           const entry = Object.assign({patientId, snapshotId: row.snapshotId, savedAtISO: row.savedAtISO, rev: mt(row),
-            updatedAtISO: contentStamp, deletedAtISO: updated, trescISO: contentStamp, visitCipher: identity,
-            gwiazdka: {pin: false, at: contentStamp}, payloadCipher: await V(payload)}, Bm1(row));
+            updatedAtISO: contentStamp, deletedAtISO: updated, trescISO: contentStamp, visitCipher: await PatientRecordSeal('visit-identity',patientId,row.snapshotId,{version:1,visitId}),
+            gwiazdka: {pin: false, at: contentStamp}, payloadCipher: await PatientRecordSealSnapshot(patientId,row.snapshotId,payload)}, Bm1(row));
           guard(); mark(row.snapshotId);
           const merged = new Map(); const previous = tombs.get(row.snapshotId);
           if (previous) merged.set(row.snapshotId, previous);
@@ -7643,12 +8310,13 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
         result = VisitTrashSummary(group, patientId);
         remaining = rows.filter(row => !change.expectedTombs.has(row.snapshotId));
         if (!remaining.length) {
-          const header = await G(original.headerCipher.iv, original.headerCipher.data);
+          const header = await PatientRecordOpenHeader(original,patientId);
           guard();
           const payload = VisitTrashIdentityPayload(header);
           // Sort before any clinical measurement, including restored old imports.
-          const anchor = {patientId, snapshotId: VISIT_IDENTITY_PREFIX + VisitTrashId(), savedAtISO: '1970-01-01T00:00:00.000Z',
-            updatedAtISO: updated, rev: 0, payloadCipher: await V(payload)};
+          const snapshotId=VISIT_IDENTITY_PREFIX + VisitTrashId();
+          const anchor = {patientId, snapshotId, savedAtISO: '1970-01-01T00:00:00.000Z',
+            updatedAtISO: updated, rev: 0, payloadCipher: await PatientRecordSealSnapshot(patientId,snapshotId,payload)};
           guard(); change.writes.push(anchor); remaining.push(Object.assign({}, anchor, {payload}));
         }
       }
@@ -7656,7 +8324,7 @@ async function VisitTrashChange(patientId, visitId, options, restore) {
       const head = remaining.find(row => !VisitTrashIdentity(row));
       const header = head && Bng_zTresci(head.payload, head);
       change.patient = Object.assign({}, original, {snapshotCount: remaining.length, lastSavedAtISO: Bkz_pozniejsza(original.lastSavedAtISO, updated),
-        headerCipher: header ? await V(header) : original.headerCipher});
+        headerCipher: header ? await PatientRecordSealHeader(patientId,header) : original.headerCipher});
       guard();
       await Bmk_blokada(() => adapter.commitVisitTrashForUser(uid, change));
       Bses_pilnuj(session);
@@ -7745,6 +8413,7 @@ const patientImportStores = Object.freeze({
   meta: {db:le, key:'id'}, patients: {db:bt, key:'patientId'},
   snapshots: {db:It, key:'snapshotId'}, tombstones: {db:xt, key:'patientId'},
   patientNotes: {db:vt, key:'id'}, patientNoteTombstones: {db:Kt, key:'id'},
+  patientLists: {db:Pt,key:'id'}, patientListTombstones: {db:Vt,key:'id'},
   shadows: {db:le, key:'key'}
 });
 function PatientImportChanged() {
@@ -7942,6 +8611,70 @@ function PatientImportCloudAdapter(adapter) {
   return adapter;
 }
 
+// A list update uses the same normalizer and encryption as the public editor.
+// This token only permits returning the prepared row to the private merge plan.
+const PatientRecordPrepareList = Symbol('prepare merged patient list');
+async function PatientRecordMergeAncillary(sourceId,targetId,session,deletedAtISO,targetLastSavedAtISO) {
+  const user=b, adapter=I(), rows=[], lists=[], effects=[];
+  function check() { Bpz_pilnuj(session); if(b!==user || I()!==adapter)throw Bpz_przerwany(); }
+  const sourceNotes=await adapter.listPatientNotesForUser(user,sourceId); check();
+  const allTombs=await adapter.listPatientNoteTombstonesForUser(user); check();
+  const noteTombs=new Map(allTombs.map(row=>[row.id,row]));
+  const ownedTombs=allTombs.filter(row=>row.deletedWithPatient?.patientId===sourceId);
+  const listRows=await adapter.listPatientListsForUser(user); check();
+  const listTombs=await adapter.listPatientListTombstonesForUser(user); check();
+  const listTombsById=new Map(listTombs.map(row=>[row.id,row]));
+  lists.push({store:'patientNotes',patientId:sourceId,before:sourceNotes},
+    {store:'patientNoteTombstones',patientId:sourceId,before:ownedTombs},
+    {store:'patientLists',before:listRows});
+  const moved=new Set();
+  for(const before of sourceNotes) {
+    if(before.patientId!==sourceId)throw PatientImportChanged();
+    const id=before.id, options=Bnp_zPrzeniesienia(session);
+    Object.assign(options,{token:VildaExistingNoteUpdateToken,prepareOnly:true,beforeCommit:check});
+    const after=await ie({id,patientId:targetId,externalName:null},options); check();
+    if(!after || after.skipped || after.id!==id || after.patientId!==targetId)throw PatientImportChanged();
+    moved.add(id); rows.push({store:'patientNotes',key:id,before,after});
+    const tomb=noteTombs.get(id)||null;
+    const kept=PatientRecordNoteTombAfterSave(tomb,targetId,targetLastSavedAtISO,after.updatedAtISO,after.rev);
+    rows.push({store:'patientNoteTombstones',key:id,before:tomb,after:kept});
+    if(kept)effects.push(()=>{Bem_zmiana('pnotetomb',id,session);});
+    effects.push(()=>{
+      qr({id,patientId:targetId,action:'save'});
+      if(yt && typeof v.VildaSync?.syncPush==='function') {
+        try { Promise.resolve(v.VildaSync.syncPush()).catch(function(){}); }
+        catch(error) { PatientClinicalRethrow(error); }
+      }
+    });
+  }
+  for(const tomb of ownedTombs) {
+    const id=tomb.id, previous=Bnp_pole(tomb);
+    if(moved.has(id) || !previous)continue;
+    const live=await adapter.getPatientNoteForUser(user,id); check();
+    rows.push({store:'patientNotes',key:id,before:live||null});
+    if(live)continue;
+    const after=PatientRecordRenewNoteTomb(tomb,previous,sourceId,deletedAtISO);
+    rows.push({store:'patientNoteTombstones',key:id,before:tomb,after});
+    effects.push(()=>qr({id,patientId:sourceId,action:'delete',deletedAtISO:after.deletedAtISO}));
+  }
+  let listsUpdated=0;
+  for(const before of listRows) {
+    const list=await Re(before,{strict:true}); check();
+    const member=list.memberIds.includes(sourceId), excluded=list.excludeIds.includes(sourceId);
+    if(!member && !excluded)continue;
+    const memberIds=list.memberIds.filter(id=>id!==sourceId), excludeIds=list.excludeIds.filter(id=>id!==sourceId);
+    if(member && !memberIds.includes(targetId))memberIds.push(targetId);
+    if(excluded && !member && !excludeIds.includes(targetId))excludeIds.push(targetId);
+    const id=before.id, after=await on({id,memberIds,excludeIds},{...session,[PatientRecordPrepareList]:true}); check();
+    rows.push({store:'patientLists',key:id,before,after},
+      {store:'patientListTombstones',key:id,before:listTombsById.get(id)||null,after:null});
+    listsUpdated++; effects.push(()=>jn({id,action:'save'}));
+  }
+  return {rows,lists,notesMoved:moved.size,listsUpdated,publish() {
+    for(const effect of effects) {check();effect();}
+  }};
+}
+
 /* BEGIN VILDA RAPID VISIT COMMIT V1 */
 // A rapid intake creates its header and first snapshot in the same transaction.
 // Ordinary saves continue through the existing per-patient save pipeline.
@@ -8022,14 +8755,21 @@ async function Bvisit_inplace(payload, record, patientId) {
     error.code = 'INVALID_VISIT_IDENTITY'; throw error;
   }
   const session = Bses_opcje(null);
-  const original = await G(record.payloadCipher.iv, record.payloadCipher.data);
+  const original = await PatientRecordOpenSnapshot(record,patientId);
   Bses_pilnuj(session);
   const old = await Bvisit_read(original, patientId, record);
+  if (Bvisit_valid(payload.visit) && payload.visit.patientId!==patientId) throw PatientRecordInvalid();
   if (Bvisit_valid(payload.visit) && payload.visit.visitId !== old.visit.visitId) {
     const error = new Error('Nie można zmienić identyfikatora istniejącej wizyty.');
     error.code = 'VISIT_IDENTITY_CONFLICT'; throw error;
   }
   return Bvisit_withMetadata(payload, Object.assign({}, Bvisit_valid(payload.visit) ? payload.visit : old.visit, { patientId: patientId }));
+}
+// A chart can move on a device which predates visit IDs. Only transmit an ID that
+// the source record actually contains. A reader can still derive a local view.
+async function Bvisit_exportSnapshot(record, patientId) {
+  const payload=await PatientRecordOpenSnapshot(record,patientId);
+  return payload?.visit==null ? payload : Bvisit_read(payload,patientId,record);
 }
 async function Bvisit_sync(payload, record, patientId) {
   if (payload && payload.visit != null && !Bvisit_valid(payload.visit)) {
@@ -8038,7 +8778,7 @@ async function Bvisit_sync(payload, record, patientId) {
   }
   const session = Bses_opcje(null);
   let original;
-  try { original = await G(record.payloadCipher.iv, record.payloadCipher.data); }
+  try { original = await PatientRecordOpenSnapshot(record,patientId); }
   catch (error) {
     Bses_pilnuj(session); PatientClinicalRethrow(error);
     if (error && ['OperationError', 'InvalidCharacterError', 'SyntaxError'].indexOf(error.name) >= 0) return Bvisit_read(payload, patientId, record);
@@ -8078,7 +8818,7 @@ async function Bvisit_bindTombstone(payload, patientId, snapshot, context) {
   }
   let retained = entry.payload || null;
   if (!retained && entry.payloadCipher) {
-    try { retained = await G(entry.payloadCipher.iv, entry.payloadCipher.data); }
+    try { retained = await PatientRecordOpenSnapshot(entry); }
     catch (error) {
       Bses_pilnuj(session); PatientClinicalRethrow(error);
       if (!error || ['OperationError', 'InvalidCharacterError', 'SyntaxError'].indexOf(error.name) < 0) throw error;
@@ -8098,21 +8838,21 @@ async function Bvisit_bindTombstone(payload, patientId, snapshot, context) {
   Bses_pilnuj(session);
   return normalized && normalized.visit ? Bvisit_withMetadata(normalized, Object.assign({}, normalized.visit, { visitId: known.visitId })) : normalized;
 }
-async function Bvisit_moved(record, patientId) {
+async function Bvisit_moved(record, patientId, capture) {
   const session = Bses_opcje(null);
   let original;
-  try { original = await G(record.payloadCipher.iv, record.payloadCipher.data); }
+  try { original = await PatientRecordOpenSnapshot(record); }
   catch (error) {
     Bses_pilnuj(session); PatientClinicalRethrow(error);
-    if (error && ['OperationError', 'InvalidCharacterError', 'SyntaxError'].indexOf(error.name) >= 0) return record;
     throw error;
   }
   Bses_pilnuj(session);
   const payload = await Bvisit_read(original, record.patientId, record);
   Bses_pilnuj(session);
-  const cipher = await V(Bvisit_owner(payload, patientId));
+  if(capture)capture(payload);
+  const cipher = await PatientRecordSealSnapshot(patientId,record.snapshotId,Bvisit_owner(payload,patientId));
   Bses_pilnuj(session);
-  return Object.assign({}, record, { payloadCipher: cipher });
+  return Object.assign({}, record, { patientId, payloadCipher: cipher });
 }
 // The deletion marker retains only the UUID (encrypted at rest). Clinical trash
 // still expires after 30 days; this identity expires with its 365-day tombstone.
@@ -8159,7 +8899,7 @@ async function Bvisit_incomingDeletion(incoming, context) {
       Bses_pilnuj(session);
       let payload = null;
       if (record) {
-        try { payload = await G(record.payloadCipher.iv, record.payloadCipher.data); }
+        try { payload = await PatientRecordOpenSnapshot(record); }
         catch (error) {
           Bses_pilnuj(session); PatientClinicalRethrow(error);
           if (!error || ['OperationError', 'InvalidCharacterError', 'SyntaxError'].indexOf(error.name) < 0) throw error;
@@ -8179,7 +8919,13 @@ async function Bvisit_incomingDeletion(incoming, context) {
   if (known && declaredId && known.visitId !== declaredId) conflict();
   if (!incoming.payload || bodyVisit) return incoming;
   let payload;
-  const liveVisit = local && local.payload && local.payload.visit;
+  let liveVisit = local?.payload?.visit;
+  // A prior local copy of this exact revision predates the visit field. Its
+  // verified source card and clinical date survive a move by an older device.
+  if (!liveVisit && !declaredId && !known && local?.record && local.record.patientId!==incoming.patientId) {
+    liveVisit=(await Bvisit_read(local.payload,local.record.patientId,local.record))?.visit;
+    Bses_pilnuj(session);
+  }
   if (Bvisit_valid(liveVisit)) payload = Bvisit_withMetadata(incoming.payload, Object.assign({}, liveVisit, { patientId: incoming.patientId }));
   else {
     const bound = await Bvisit_bindTombstone(incoming.payload, incoming.patientId, incoming, context);
@@ -8194,7 +8940,7 @@ async function Bvisit_deletedIdentity(entry) {
   const session = Bses_opcje(null);
   if (entry.visitCipher) {
     let identity;
-    try { identity = await G(entry.visitCipher.iv, entry.visitCipher.data); }
+    try { identity = await PatientRecordOpen('visit-identity',entry.patientId,entry.snapshotId,entry.visitCipher); }
     catch (cause) {
       Bses_pilnuj(session); PatientClinicalRethrow(cause);
       const error = new Error('Nie można odczytać tożsamości usuniętej wizyty. Eksport został przerwany.');
@@ -8207,13 +8953,15 @@ async function Bvisit_deletedIdentity(entry) {
     }
     return { version: 1, visitId: identity.visitId };
   }
-  if (entry.payload) return Bvisit_identityFromPayload(entry.payload, entry.patientId, entry);
   if (entry.payloadCipher) {
     let payload;
-    try { payload = await G(entry.payloadCipher.iv, entry.payloadCipher.data); }
+    try { payload = await PatientRecordOpenSnapshot(entry); }
     catch (error) { Bses_pilnuj(session); PatientClinicalRethrow(error); return null; }
     Bses_pilnuj(session);
-    return Bvisit_identityFromPayload(payload, entry.patientId, entry);
+    // Before visit metadata existed, an ID inferred from the current card and
+    // date could differ on an independently moved copy of this same snapshot.
+    // Only publish an identity the stored body actually records.
+    return payload?.visit ? Bvisit_identityFromPayload(payload,entry.patientId,entry) : null;
   }
   return null;
 }
@@ -8239,7 +8987,7 @@ async function Bvisit_protected(patientId, records, remote, context) {
   const rows = new Map();
   for (const record of records || []) {
     try {
-      const plain = await G(record.payloadCipher.iv, record.payloadCipher.data);
+      const plain = await PatientRecordOpenSnapshot(record,patientId);
       Bses_pilnuj(session);
       const payload = await Bvisit_read(plain, patientId, record);
       Bses_pilnuj(session);
@@ -8280,7 +9028,7 @@ async function Bvisit_protected(patientId, records, remote, context) {
       const decoded = [];
       for (const record of records) {
         try {
-          const payload = await G(record.payloadCipher.iv, record.payloadCipher.data);
+          const payload = await PatientRecordOpenSnapshot(record,entry.patientId);
           Bses_pilnuj(session);
           decoded.push(Object.assign({}, record, { payload: await Bvisit_read(payload, entry.patientId, record) }));
           Bses_pilnuj(session);
@@ -8302,7 +9050,7 @@ async function Bvisit_protected(patientId, records, remote, context) {
 async function Bvisit_surviveRetention(ctx, patientId, snapshot, entry, options) {
   Bses_pilnuj(options);
   let payload;
-  try { payload = await G(snapshot.payloadCipher.iv, snapshot.payloadCipher.data); }
+  try { payload = await PatientRecordOpenSnapshot(snapshot); }
   catch (error) { Bses_pilnuj(options); throw error; }
   Bses_pilnuj(options);
   const state = Bgw_stan(snapshot, payload);
@@ -8515,7 +9263,7 @@ function Bev_sprawdz(k) {
     Bev_devPoprawny(e.dev) && (e.kind === 'pfull' ? Bev_pelnyPoprawny(e.full) : e.full === null);
   if (!zdarzenieOk) throw Bev_blad('EVENT_ENVELOPE_INVALID');
   const sekcja = Bev_SEKCJE[e.kind];
-  const dozwolone = ['schemaVersion', 'event', sekcja].concat(e.kind === 'stomb' || e.kind === 'ptomb' ? ['patients'] : []);
+  const dozwolone = ['schemaVersion', 'event', 'patientRecordProof', sekcja].concat(e.kind === 'stomb' || e.kind === 'ptomb' ? ['patients'] : []);
   if (!Bev_kluczeW(k, dozwolone) || !Bev_ma(k, sekcja) || !Bev_sekcjaPoprawna(e.kind, e.key, k)) {
     throw Bev_blad('EVENT_ENVELOPE_INVALID');
   }
@@ -8558,6 +9306,7 @@ function Bev_start(dev) {
   const u = s.Bses_s.u;
   PatientClinicalGuard(u);
   const strzez = function () {
+    Bses_pilnuj(s);
     if (Bob_wKasowaniu(u)) throw Bev_blad('SYNC_DB_DELETED');
   };
   const a = new Proxy(I(), {
@@ -8584,18 +9333,6 @@ async function Bev_odszyfruj(c, szyfr, kind, key) {
   return t;
 }
 // Tresc szyfru albo undefined, bez wyjatku (jak tresc wpisu kosza i naglowek karty w stomb).
-async function Bev_moze(c, szyfr) {
-  let t;
-  if (Bev_obiekt(szyfr)) {
-    try {
-      t = await G(szyfr.iv, szyfr.data);
-    } catch (x) {
-      PatientClinicalRethrow(x); // bez tresci
-    }
-  }
-  Bses_pilnuj(c.s);
-  return t;
-}
 async function Bev_meta(c) {
   const m = await c.a.getUserMeta(c.u);
   Bses_pilnuj(c.s);
@@ -8631,10 +9368,10 @@ async function Bev_snap(patientId, snapshotId, dev) {
   const w = await c.a.getSnapshotForUser(c.u, snapshotId);
   Bses_pilnuj(c.s);
   if (!w || w.patientId !== patientId) return null;
-  const header = await Bev_odszyfruj(c, karta.headerCipher, 'snap', key);
-  const payload = await Bev_odszyfruj(c, w.payloadCipher, 'snap', key);
-  return Bev_sprawdz(Bev_koperta('snap', key, Bev_poprawka(w) || w.savedAtISO, dev,
-    { patients: [Bev_karta(karta, header, [Bev_wersja(w, payload)])] }, null));
+  const header = await PatientRecordOpenHeader(karta,patientId); c.strzez();
+  const payload = await PatientRecordOpenSnapshot(w,patientId,snapshotId); c.strzez();
+  return PatientTransferSign(Bev_sprawdz(Bev_koperta('snap', key, Bev_poprawka(w) || w.savedAtISO, dev,
+    { patients: [Bev_karta(karta, header, [Bev_wersja(w, payload)])] }, null)),'event');
 }
 
 // Porcje pelnej karty (pfull): wersje (po savedAtISO jak w eksporcie) pakowane zachlannie tak, by rozmiar szyfrogramu
@@ -8670,12 +9407,13 @@ function Bev_porcje(karta, header, wersje, setId, dev, bindingBytes) {
     return Bev_koperta('pfull', karta.patientId, karta.lastSavedAtISO, dev,
       { patients: [Bev_karta(karta, header, snapshots)] }, { setId: setId, i: i, n: n });
   };
+  const proofBytes=Bev_utf8(JSON.stringify({patientRecordProof:{version:1,kind:'event',mac:'A'.repeat(44)}}))-1;
   const dl = wersje.map(function (w) { return Bev_utf8(JSON.stringify(w)); });
   let n = 1;
   let grupy = [];
   for (let proba = 0; proba < 64; proba += 1) {
     const m = n;
-    grupy = Bev_grupuj(dl, function (i) { return Bev_utf8(JSON.stringify(koperta([], i, m))) + bindingBytes; });
+    grupy = Bev_grupuj(dl, function (i) { return Bev_utf8(JSON.stringify(koperta([], i, m))) + bindingBytes + proofBytes; });
     if (grupy.length === m) break;
     n = grupy.length;
   }
@@ -8684,7 +9422,7 @@ function Bev_porcje(karta, header, wersje, setId, dev, bindingBytes) {
   const ponad = [];
   porcje.forEach(function (k, i) {
     Bev_sprawdz(k);
-    if (Bev_zDlugosci(Bev_utf8(JSON.stringify(k)) + bindingBytes) <= Bev_MAX_BAJTOW) return;
+    if (Bev_zDlugosci(Bev_utf8(JSON.stringify(k)) + bindingBytes + proofBytes) <= Bev_MAX_BAJTOW) return;
     if (grupy[i].length !== 1) throw Bev_blad('EVENT_ENVELOPE_INVALID');
     ponad.push(i);
   });
@@ -8700,15 +9438,17 @@ async function Bev_pfull(patientId, dev, opcje) {
   const karta = await c.a.getPatientForUser(c.u, patientId);
   Bses_pilnuj(c.s);
   if (!karta) return null;
-  const header = await Bev_odszyfruj(c, karta.headerCipher, 'pfull', patientId);
+  const header = await PatientRecordOpenHeader(karta,patientId); c.strzez();
   const lista = await c.a.listSnapshotsForUser(c.u, patientId);
   Bses_pilnuj(c.s);
   const wersje = [];
   for (const w of Array.isArray(lista) ? lista : []) {
-    wersje.push(Bev_wersja(w, await Bev_odszyfruj(c, w && w.payloadCipher, 'pfull', patientId)));
+    wersje.push(Bev_wersja(w, await PatientRecordOpenSnapshot(w,patientId))); c.strzez();
   }
   wersje.sort(Bev_poZapisie);
-  return Bev_porcje(karta, header, wersje, o.setId !== undefined ? o.setId : ne(), dev, o.forTransport === true ? Bev_bindingBytes() : 0);
+  const parts=Bev_porcje(karta, header, wersje, o.setId !== undefined ? o.setId : ne(), dev, o.forTransport === true ? Bev_bindingBytes() : 0);
+  for (const part of parts) { await PatientTransferSign(part,'event'); c.strzez(); }
+  return parts;
 }
 
 // 3. ptomb — nagrobek karty z najpozniejsza chwila. Po „Scal pacjentow” X -> Y w tej karcie przegladarki (Bsw_cele,
@@ -8734,18 +9474,18 @@ async function Bev_ptomb(patientId, dev) {
     const karta = await c.a.getPatientForUser(c.u, celId);
     Bses_pilnuj(c.s);
     if (karta) {
-      const header = await Bev_odszyfruj(c, karta.headerCipher, 'ptomb', patientId);
+      const header = await PatientRecordOpenHeader(karta,celId); c.strzez();
       const wersjeY = await c.a.listSnapshotsForUser(c.u, celId);
       Bses_pilnuj(c.s);
       const wersje = [];
       for (const w of Array.isArray(wersjeY) ? wersjeY : []) {
-        wersje.push(Bev_wersja(w, await Bev_odszyfruj(c, w && w.payloadCipher, 'ptomb', patientId)));
+        wersje.push(Bev_wersja(w, await PatientRecordOpenSnapshot(w,celId))); c.strzez();
       }
       wersje.sort(Bev_poZapisie);
       sekcje.patients = [Bev_karta(karta, header, wersje)];
     }
   }
-  return Bev_sprawdz(Bev_koperta('ptomb', patientId, n.deletedAtISO, dev, sekcje, null));
+  return PatientTransferSign(Bev_sprawdz(Bev_koperta('ptomb', patientId, n.deletedAtISO, dev, sekcje, null)),'event');
 }
 
 // Wpis kosza w postaci wysylkowej — pole w pole jak element kosza w exportSyncPayload (Bkz_eksport), takze bez payload,
@@ -8775,7 +9515,7 @@ async function Bev_wpisKosza(c, e) {
   c.strzez(); Bses_pilnuj(c.s);
   if (Bvisit_identity) w.visitIdentity = Bvisit_identity;
   if (e.payloadCipher) {
-    const t = await Bev_moze(c, e.payloadCipher);
+    const t = await PatientRecordOpenSnapshot(e); c.strzez();
     if (t !== undefined) w.payload = Bvisit_owner(t, e.patientId);
   }
   return w;
@@ -8809,7 +9549,7 @@ async function Bev_stomb(snapshotId, dev) {
     const karta = await c.a.getPatientForUser(c.u, e.patientId);
     Bses_pilnuj(c.s);
     if (!karta) continue;
-    const header = await Bev_moze(c, karta.headerCipher);
+    const header = await PatientRecordOpenHeader(karta,e.patientId); c.strzez();
     if (header !== undefined) karty.push(Bev_karta(karta, header, []));
   }
   const sekcje = { snapshotTombstones: elementy };
@@ -8818,7 +9558,7 @@ async function Bev_stomb(snapshotId, dev) {
     const t = Bkz_ostatnie(e);
     return t && t > m ? t : m;
   }, '');
-  return Bev_sprawdz(Bev_koperta('stomb', snapshotId, chwila, dev, sekcje, null));
+  return PatientTransferSign(Bev_sprawdz(Bev_koperta('stomb', snapshotId, chwila, dev, sekcje, null)),'event');
 }
 
 // 5. pnote — notatka pacjenta (bramka odszyfrowania jak w eksporcie; normalizacja jak w eksporcie, z filtrem daty
@@ -8829,7 +9569,7 @@ async function Bev_pnote(id, dev) {
   const r = await c.a.getPatientNoteForUser(c.u, id);
   Bses_pilnuj(c.s);
   if (!r) return null;
-  await Bev_odszyfruj(c, r.bodyCipher, 'pnote', id);
+  if (r.id !== id) throw PatientRecordInvalid();
   const n = await Ft(r, { strict: true }).catch(function (x) {
     PatientClinicalRethrow(x);
     Bses_pilnuj(c.s);
@@ -8837,7 +9577,7 @@ async function Bev_pnote(id, dev) {
     throw Bev_nieczytelne('pnote', id);
   });
   Bses_pilnuj(c.s);
-  return Bev_sprawdz(Bev_koperta('pnote', id, n.updatedAtISO || n.createdAtISO, dev, { patientNotes: [n] }, null));
+  return PatientTransferSign(Bev_sprawdz(Bev_koperta('pnote', id, n.updatedAtISO || n.createdAtISO, dev, { patientNotes: [n] }, null)),'event');
 }
 // 6. pnotetomb — nagrobek notatki pacjenta tak, jak lezy w sklepie (rev, deletedWithPatient). Bnp_nagrobek czyta
 // biezace konto, wiec sesja jest sprawdzana tuz przed nim i tuz po nim.
@@ -8848,7 +9588,7 @@ async function Bev_pnotetomb(id, dev) {
   const r = await Bnp_nagrobek(c.a, id);
   Bses_pilnuj(c.s);
   if (!r || !r.deletedAtISO) return null;
-  return Bev_sprawdz(Bev_koperta('pnotetomb', id, r.deletedAtISO, dev, { patientNoteTombstones: [Bev_kopia(r)] }, null));
+  return PatientTransferSign(Bev_sprawdz(Bev_koperta('pnotetomb', id, r.deletedAtISO, dev, { patientNoteTombstones: [Bev_kopia(r)] }, null)),'event');
 }
 // 7. note — notatka biblioteki szablonow (bramka odszyfrowania; bez filtra updatedAtISO starej delty).
 async function Bev_note(id, dev) {
@@ -9009,14 +9749,15 @@ function Bev_bladZastosowania(x) {
 function Bev_bladOdczytu(x) {
   return !!x && Bev_BLEDY_ODCZYTU.indexOf(x.name) >= 0;
 }
-async function Bev_zastosuj(env, expected, kol) {
+async function Bev_zastosuj(env, expected, kol, source) {
   if (!T()) return Bev_wynik('locked');
   // P-SYNC-NADAWCA-WPIECIA (E2-PR4e2): usuwanie konta w toku albo zakonczone w tym dokumencie — na wejsciu i po
   // odszyfrowaniu koniec bez zapisu, jak po zmianie sesji (drenaz: stop bez kursora).
   if (Bob_wKasowaniu(b)) return Bev_wynik('session-changed');
   if (!Bev_obiekt(env) || !Bev_id(env.iv) || typeof env.data !== 'string') return { status: 'unreadable', reason: 'envelope' };
   if (env.z !== undefined || (env.aad !== undefined && env.aad !== 0)) return { status: 'unreadable', reason: 'format' };
-  const s = Bses_opcje(null);
+  const assertCurrent = source ? source.assertCurrent : LegacyDeltaOperation();
+  const s = Bses_opcje({[LegacyDeltaFence]:assertCurrent});
   let tresc;
   try {
     tresc = await G(env.iv, env.data);
@@ -9029,13 +9770,22 @@ async function Bev_zastosuj(env, expected, kol) {
   if (Bses_zmieniona(s)) return Bev_poSesji();
   if (Bob_wKasowaniu(b)) return Bev_wynik('session-changed');
   if (!Bev_obiekt(tresc)) return { status: 'unreadable', reason: 'shape' };
-  const identity = LegacyEventIdentity(tresc, expected);
-  if (identity === 'invalid') return { status: 'unreadable', reason: 'identity' };
-  if (identity === 'bound' && expected.own === true) return { status: 'verified-echo' };
+  try {
+    const verified = await LegacyEventIdentity(tresc, expected, source);
+    assertCurrent();
+    if (Bses_zmieniona(s) || Bob_wKasowaniu(b)) return Bev_poSesji();
+    if (!verified || (!source && SyncEpochRequired())) return { status:'unreadable', reason:'identity' };
+    await PatientTransferVerify(tresc,tresc.event ? 'event' : 'delta'); assertCurrent();
+  } catch (x) {
+    if (Bses_zmieniona(s) || x?.code==='SESSION_CHANGED') return Bev_poSesji();
+    if (x?.code==='PATIENT_RECORD_UPDATE_REQUIRED' || x?.code==='PATIENT_RECORD_INVALID') return {status:'unreadable',reason:'identity'};
+    return Bev_bladZastosowania(x);
+  }
+  if (expected.own === true) return { status: 'verified-echo' };
   if (Bev_obiekt(kol) && Bev_obiekt(tresc.event)) return Bev_zastosujZEchem(tresc, s, kol);
   let wynik;
   try {
-    wynik = await Le(tresc);
+    wynik = await Le(tresc,s);
   } catch (x) {
     if (Bses_zmieniona(s) || (x && x.code === 'SESSION_CHANGED')) return Bev_poSesji();
     if (x && x.vildaMergeBusy) return { status: 'busy', code: typeof x.code === 'string' && x.code ? x.code : null };
@@ -9246,7 +9996,7 @@ async function Bev_stanEcha(ids, s) {
 // Wersja w ksztalcie elementu eksportu (Bev_wersja), tresc przez Bvisit_read — tozsamosc wizyty wyliczona dla starych
 // rekordow tak jak w pelnej kopii.
 async function Bev_wersjaEcha(c, w) {
-  const t = await Bev_odszyfruj(c, w.payloadCipher, 'snap', w.patientId + '/' + w.snapshotId);
+  const t = await PatientRecordOpenSnapshot(w); c.strzez();
   return Bev_wersja(w, await Bvisit_read(t, w.patientId, w));
 }
 // Regula pola (niezalezna od zrodla): bez pol Bev_ECHO_ZAWSZE nieobecnych w wersji z ladunku P; gdy odcisk h po scaleniu
@@ -9589,7 +10339,7 @@ async function Bev_zastosujZEchem(tresc, s, kol) {
   let wynik;
   let blad = null;
   try {
-    wynik = await Le(tresc);
+    wynik = await Le(tresc,s);
   } catch (x) {
     if (Bses_zmieniona(s) || (x && x.code === 'SESSION_CHANGED')) return Bev_poSesji();
     blad = { x: x };
@@ -10397,7 +11147,8 @@ async function Bob_dopiszPod(kind, klucze, opcje, s, uid) {
     try {
       koperty = await Bev_BUILDERY[kind](zrodlo, urz.dev, { setId: setId, forTransport: true });
     } catch (x) {
-      if (Bev_kod(x) !== 'EVENT_SOURCE_UNREADABLE') return Bob_bladZrodla(x, s);
+      const code=Bev_kod(x);
+      if (code !== 'EVENT_SOURCE_UNREADABLE' && code !== 'PATIENT_RECORD_INVALID') return Bob_bladZrodla(x, s);
       nieczytelne = true;
     }
     const p = Bob_poSesji(s);
@@ -12025,7 +12776,7 @@ function Bem_gotowe() {
   return Promise.all(t).then(function () { return Bem_gotowe(); });
 }
 /* P-DZIENNIK-ZDARZEN: koniec bloku */
-function yr(t,e){const n=t&&t.savedAtISO||"",r=e&&e.savedAtISO||"";if(n>r)return-1;if(n<r)return 1;const o=t&&t.updatedAtISO||"",a=e&&e.updatedAtISO||"";if(o>a)return-1;if(o<a)return 1;const s=t&&typeof t.rev=="number"?t.rev:0,i=e&&typeof e.rev=="number"?e.rev:0;if(s!==i)return i-s;const Bm2=t&&typeof t.seq=="number"&&isFinite(t.seq)?t.seq:null,Bm3=e&&typeof e.seq=="number"&&isFinite(e.seq)?e.seq:null;if(Bm2!==null&&Bm3!==null&&Bm2!==Bm3)return Bm3-Bm2;const c=t&&t.snapshotId||"",l=e&&e.snapshotId||"";return c>l?-1:c<l?1:0}async function ct(t,headerToken,directoryEntry,readSnapshot){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");const e=await I().getPatientForUser(b,t);if(!e)return null;const n=headerToken===ProfileRawHeaderToken&&VisitDirectoryHeaderVerified(directoryEntry,e)?null:ProfileEnabled()&&headerToken!==ProfileRawHeaderToken?await ProfileEffectiveHeader(t,await G(e.headerCipher.iv,e.headerCipher.data)):await G(e.headerCipher.iv,e.headerCipher.data),r=await I().listSnapshotsForUser(b,t),o=[];for(let a=0;a<r.length;a+=1){const s=r[a];let i=null;if(readSnapshot)i=await readSnapshot(s);else try{i=await G(s.payloadCipher.iv,s.payloadCipher.data)}catch{i=null}i=await Bvisit_read(i,t,s);o.push(Object.assign({snapshotId:s.snapshotId,savedAtISO:s.savedAtISO,updatedAtISO:s.updatedAtISO||s.savedAtISO||null,rev:typeof s.rev=="number"?s.rev:0,payload:i,pinned:!!(i&&i._pinned)},Bm1(s)))}return Bzu_zapamietaj(e.patientId,o.map(function(Bzu_s){return Bzu_s.snapshotId})),o.sort(yr),{patientId:e.patientId,header:n,snapshots:o,createdAtISO:e.createdAtISO,lastSavedAtISO:e.lastSavedAtISO,snapshotCount:e.snapshotCount||o.length}}async function hr(t){const e=await ct(t,ProfileRawHeaderToken);return!e||!e.snapshots.length?null:e.snapshots[0]}
+function yr(t,e){const n=t&&t.savedAtISO||"",r=e&&e.savedAtISO||"";if(n>r)return-1;if(n<r)return 1;const o=t&&t.updatedAtISO||"",a=e&&e.updatedAtISO||"";if(o>a)return-1;if(o<a)return 1;const s=t&&typeof t.rev=="number"?t.rev:0,i=e&&typeof e.rev=="number"?e.rev:0;if(s!==i)return i-s;const Bm2=t&&typeof t.seq=="number"&&isFinite(t.seq)?t.seq:null,Bm3=e&&typeof e.seq=="number"&&isFinite(e.seq)?e.seq:null;if(Bm2!==null&&Bm3!==null&&Bm2!==Bm3)return Bm3-Bm2;const c=t&&t.snapshotId||"",l=e&&e.snapshotId||"";return c>l?-1:c<l?1:0}async function ct(t,headerToken,directoryEntry,readSnapshot){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");const e=await I().getPatientForUser(b,t);if(!e)return null;if(e.patientId!==t)throw PatientRecordInvalid();const n=headerToken===ProfileRawHeaderToken&&VisitDirectoryHeaderVerified(directoryEntry,e)?null:ProfileEnabled()&&headerToken!==ProfileRawHeaderToken?await ProfileEffectiveHeader(t,await PatientRecordOpenHeader(e,t)):await PatientRecordOpenHeader(e,t),r=await I().listSnapshotsForUser(b,t),o=[];for(let a=0;a<r.length;a+=1){const s=r[a];let i=null;if(readSnapshot)i=await readSnapshot(s);else try{i=await PatientRecordOpenSnapshot(s,t)}catch(recordError){PatientClinicalRethrow(recordError);i=null}i=await Bvisit_read(i,t,s);o.push(Object.assign({snapshotId:s.snapshotId,savedAtISO:s.savedAtISO,updatedAtISO:s.updatedAtISO||s.savedAtISO||null,rev:typeof s.rev=="number"?s.rev:0,payload:i,pinned:!!(i&&i._pinned)},Bm1(s)))}return Bzu_zapamietaj(e.patientId,o.map(function(Bzu_s){return Bzu_s.snapshotId})),o.sort(yr),{patientId:e.patientId,header:n,snapshots:o,createdAtISO:e.createdAtISO,lastSavedAtISO:e.lastSavedAtISO,snapshotCount:e.snapshotCount||o.length}}async function hr(t){const e=await ct(t,ProfileRawHeaderToken);return!e||!e.snapshots.length?null:e.snapshots[0]}
 /* P-BAZA-SZYBKIE (decyzja wlasciciela 2026-11-24, „zrob A i B razem”): najnowsza wersja karty bez odszyfrowania
  * pozostalych. getLatestSnapshot (hr -> ct) odszyfrowuje naglowek i KAZDA wersje pacjenta (retencja trzyma ich do 40),
  * a dopiero potem wybiera pierwsza; statystyki Bazy pacjentow czytaly tak kazda karte. Porzadek wersji (yr) zalezy
@@ -12034,14 +12785,14 @@ function yr(t,e){const n=t&&t.savedAtISO||"",r=e&&e.savedAtISO||"";if(n>r)return
  * ({ snapshotId, savedAtISO, updatedAtISO, rev, payload, pinned, seq? }), albo null, gdy pacjent nie ma wersji.
  * Tylko odczyt: nie zapisuje, nie czyta naglowka i nie dotyka pamieci identyfikatorow wersji (Bzu_zapamietaj).
  * Opcje jak w odczytach scislych: { strict: true, isCurrent } przerywa odczyt po zmianie sesji albo widoku. */
-async function Bnw_najnowsza(t,Bnw_o){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");if(typeof t!="string"||!t)throw new Error("getNewestSnapshot: brak patientId.");const Bnw_s=VaultStrictReadSession(Bnw_o);VaultStrictReadAssert(Bnw_s);const Bnw_r=await I().listSnapshotsForUser(b,t);VaultStrictReadAssert(Bnw_s);if(!Bnw_r||!Bnw_r.length)return null;const Bnw_l=Bnw_r.map(function(Bnw_k){return{w:Object.assign({snapshotId:Bnw_k.snapshotId,savedAtISO:Bnw_k.savedAtISO,updatedAtISO:Bnw_k.updatedAtISO||Bnw_k.savedAtISO||null,rev:typeof Bnw_k.rev=="number"?Bnw_k.rev:0},Bm1(Bnw_k)),k:Bnw_k}});Bnw_l.sort(function(Bnw_x,Bnw_y){return yr(Bnw_x.w,Bnw_y.w)});const Bnw_n=Bnw_l[0];let Bnw_p;try{Bnw_p=await G(Bnw_n.k.payloadCipher.iv,Bnw_n.k.payloadCipher.data)}catch{Bnw_p=null}VaultStrictReadAssert(Bnw_s);Bnw_p=await Bvisit_read(Bnw_p,t,Bnw_n.k);VaultStrictReadAssert(Bnw_s);return Object.assign({snapshotId:Bnw_n.w.snapshotId,savedAtISO:Bnw_n.w.savedAtISO,updatedAtISO:Bnw_n.w.updatedAtISO,rev:Bnw_n.w.rev,payload:Bnw_p,pinned:!!(Bnw_p&&Bnw_p._pinned)},Bm1(Bnw_n.k))}
+async function Bnw_najnowsza(t,Bnw_o){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 pacjenta.");if(typeof t!="string"||!t)throw new Error("getNewestSnapshot: brak patientId.");const Bnw_s=VaultStrictReadSession(Bnw_o);VaultStrictReadAssert(Bnw_s);const Bnw_r=await I().listSnapshotsForUser(b,t);VaultStrictReadAssert(Bnw_s);if(!Bnw_r||!Bnw_r.length)return null;const Bnw_l=Bnw_r.map(function(Bnw_k){return{w:Object.assign({snapshotId:Bnw_k.snapshotId,savedAtISO:Bnw_k.savedAtISO,updatedAtISO:Bnw_k.updatedAtISO||Bnw_k.savedAtISO||null,rev:typeof Bnw_k.rev=="number"?Bnw_k.rev:0},Bm1(Bnw_k)),k:Bnw_k}});Bnw_l.sort(function(Bnw_x,Bnw_y){return yr(Bnw_x.w,Bnw_y.w)});const Bnw_n=Bnw_l[0];let Bnw_p;try{Bnw_p=await PatientRecordOpenSnapshot(Bnw_n.k)}catch(recordError){PatientClinicalRethrow(recordError);Bnw_p=null}VaultStrictReadAssert(Bnw_s);Bnw_p=await Bvisit_read(Bnw_p,t,Bnw_n.k);VaultStrictReadAssert(Bnw_s);return Object.assign({snapshotId:Bnw_n.w.snapshotId,savedAtISO:Bnw_n.w.savedAtISO,updatedAtISO:Bnw_n.w.updatedAtISO,rev:Bnw_n.w.rev,payload:Bnw_p,pinned:!!(Bnw_p&&Bnw_p._pinned)},Bm1(Bnw_n.k))}
 /* P-BAZA-SZYBKIE: notatki pacjentow jednej kategorii w jednym odczycie. listPatientNotesForPatient wczytuje koperty
  * WSZYSTKICH notatek konta przy kazdym wywolaniu (statystyki wolaly je raz na pacjenta — koszt rosl z kwadratem bazy),
  * a listAllPatientNotes odszyfrowuje kazda notatke. Koperta notatki niesie kategorie jawnie, wiec tutaj odszyfrowuja sie
  * tylko notatki wskazanej kategorii (statystyki: „leczenie-otylosci”, czyli wpisy leczenia miedzy wizytami).
  * Zwraca notatki w tym samym ksztalcie i porzadku, co listAllPatientNotes. Tylko odczyt; opcje jak w odczytach scislych. */
 async function Bnw_notatki(Bnw_c,Bnw_o){if(!T())throw new Error("Zaloguj si\u0119, by wy\u015Bwietli\u0107 notatki pacjent\xF3w.");if(typeof Bnw_c!="string"||!Bnw_c.trim())throw new Error("listPatientNotesByCategory: brak kategorii.");const Bnw_s=VaultStrictReadSession(Bnw_o);VaultStrictReadAssert(Bnw_s);const Bnw_r=await I().listPatientNotesForUser(b),Bnw_w=[];VaultStrictReadAssert(Bnw_s);for(let Bnw_i=0;Bnw_i<Bnw_r.length;Bnw_i+=1){const Bnw_k=Bnw_r[Bnw_i];if(!Bnw_k||Un(Bnw_k.category)!==Bnw_c.trim())continue;VaultStrictReadAssert(Bnw_s);let Bnw_n;try{Bnw_n=await Ft(Bnw_k,Bnw_s?{strict:true}:null)}catch(Bnw_e){VaultStrictReadAssert(Bnw_s);throw Bnw_e}Bnw_w.push(Bnw_n)}return VaultStrictReadAssert(Bnw_s),Bnw_w.sort(Fr),Bnw_w}
-async function ro(t,e,n){if(!T())throw new Error("Zaloguj si\u0119, by przywr\xF3ci\u0107 wersj\u0119.");const Bro_s=Bses_opcje(null);if(typeof t!="string"||!t)throw new Error("restoreSnapshotAsNew: brak patientId.");if(typeof e!="string"||!e)throw new Error("restoreSnapshotAsNew: brak snapshotId.");const r=await Bpz_czytaj(t,Bro_s);if(!r)throw new Error("restoreSnapshotAsNew: nie znaleziono pacjenta.");const o=r.snapshots.filter(function(i){return i.snapshotId===e})[0];if(!o||!o.payload)throw new Error("restoreSnapshotAsNew: nie znaleziono wersji lub brak danych.");const a=JSON.parse(JSON.stringify(o.payload));try{a.advanced&&a.advanced.data&&Array.isArray(a.advanced.data.measurements)&&(a.advanced.data.measurements=a.advanced.data.measurements.filter(function(i){return!(i&&i.ghSync===!0)}))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}"_pinned"in a&&delete a._pinned,a._restoredFrom={snapshotId:e,savedAtISO:o.savedAtISO};const s=await Bpz_zapis(a,{patientId:t,skipAdvancedAntiClobber:!0,dedup:!1,_restore:!0},!1,Bro_s);return{patientId:s.patientId,newSnapshotId:s.snapshotId,restoredFromSnapshotId:e,restoredFromISO:o.savedAtISO,savedAtISO:s.savedAtISO,snapshotCount:s.snapshotCount}}async function Bzw_przypnij(t,e,n){if(!T())throw new Error("Zaloguj si\u0119, by zmieni\u0107 przypi\u0119cie wersji.");if(typeof t!="string"||!t)throw new Error("setSnapshotPinned: brak patientId.");if(typeof e!="string"||!e)throw new Error("setSnapshotPinned: brak snapshotId.");const r=n!==!1,o=await ct(t);if(!o)throw new Error("setSnapshotPinned: nie znaleziono pacjenta.");const a=o.snapshots.filter(function(c){return c.snapshotId===e})[0];if(!a||!a.payload)throw new Error("setSnapshotPinned: nie znaleziono wersji lub brak danych.");if(!!(a.payload&&a.payload._pinned)===r)return{patientId:t,snapshotId:e,pinned:r};const i=JSON.parse(JSON.stringify(a.payload));return r?i._pinned=!0:"_pinned"in i&&delete i._pinned,await Bzw_aktualizujWersje(t,e,i,{preserveSavedAt:!0,Bgw_gwiazdka:!0}),{patientId:t,snapshotId:e,pinned:r}}/* P-RETENCJA-NAGROBKI: retencja z nagrobkiem, pod blokada pacjenta — czytelnie w Bkz_przytnij. */async function wr(t,e){return Bkz_przytnij(t,e)}function oo(t,e,n){if(!n&&typeof e=="number"&&e>=10){try{if(v&&v.localStorage&&v.localStorage.getItem("vildaRetention")==="0")return}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}v&&v.VildaRetention&&typeof v.VildaRetention.computeRetention=="function"&&Promise.resolve().then(function(){return wr(t)}).catch(function(r){try{typeof console<"u"&&console.warn&&console.warn("[vault] retention schedule",r)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}})}}function mt(t){var e=t&&t.rev;return typeof e=="number"&&isFinite(e)&&e>=0?Math.floor(e):0}async function Bzw_aktualizujWersje(t,e,n,r){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!T())throw new Error("Zaloguj si\u0119, by zaktualizowa\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("updateSnapshotPayload: brak patientId.");if(typeof e!="string"||!e)throw new Error("updateSnapshotPayload: brak snapshotId.");if(!n||typeof n!="object")throw new Error("updateSnapshotPayload: brak payloadu.");if(n.user&&typeof n.user=="object"){const h=ut(n.user.dobISO);h?n.user.dobISO=h:"dobISO"in n.user&&delete n.user.dobISO}const o=await I().listSnapshotsForUser(b,t),a=o.find(function(h){return PatientClinicalWriteValue(PatientClinicalOperationAccount,h.snapshotId===e)});if(!a){if(!await I().getPatientForUser(b,t)){const Bzu_e=await Bzu_odmowa(t,[e],null);if(Bzu_e)throw Bzu_e}throw new Error("updateSnapshotPayload: snapshot "+e+" nie istnieje dla pacjenta.")}n=await Bvisit_inplace(n,a,t);const s=Nn(n);if(!s.name)throw new Error("updateSnapshotPayload: brak imienia pacjenta w payloadzie.");const l=new Date().toISOString(),y=!!(r&&r.preserveSavedAt),d=y&&a.savedAtISO||l,Bgw_z=await Bgw_poZapisie(n,a,e,!!(r&&r.Bgw_gwiazdka)),Bpp_z=Bgw_z.chwila;/* P-PRZYPIETA-POLKRATA (W3): chwila zmiany (stempel Bpp_chwilaZmiany, po przycieciu tylko przy gwiazdce i wersji nieprzypietej — F-C) i tresc z chwila tresci albo rejestrem gwiazdki (Bgw_poZapisie). */n=Bgw_z.tresc;let encounterJSON;const i=await V(n,r&&r.encounterCommitScope?function(json){encounterJSON=json}:null);/* E3-PR0e2a (P-SYNC-WLASCICIEL): chwila przypisania wersji do karty przechodzi z poprawianego rekordu (Bsw_przypisanie) - jako pierwszy klucz rekordu, a nie ostatni jak w pozostalych drogach (napis dalej przypinaja testy). Kolejnosc kluczy rekordu bez znaczenia: eksport i koperta buduja element od nowa, porownania odsylania sortuja klucze. */await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Object.assign(Bsw_przypisanie(a),{snapshotId:e,patientId:t,savedAtISO:d,rev:mt(a)+1,updatedAtISO:Bpp_z,payloadCipher:i},Bm1(a))));/* P-POZNIEJSZA-POPRAWKA (D-7 wariant 2): chwila zmiany (updatedAtISO, lastSavedAtISO karty) pozniejsza niz poprawiana wersja takze przy zegarze spoznionym (Bpp_chwilaZmiany); savedAtISO bez preserveSavedAt = teraz, jak dotad. */ /* D-3 A (P-NAGLOWEK-NAJNOWSZEJ): naglowek z najnowszej wersji po zapisie, nie z poprawianej (starsza wersja, gwiazdka). */const p=await I().getPatientForUser(b,t),Bng_h=await Bzw_naglowek(o,a,{savedAtISO:d,rev:mt(a)+1,updatedAtISO:Bpp_z,payloadCipher:i},n,p),c=Bng_h.szyfr;p&&await I().putPatientForUser(b,PatientClinicalWriteValue(b,{patientId:t,headerCipher:c,createdAtISO:p.createdAtISO||l,lastSavedAtISO:Bkz_pozniejsza(p.lastSavedAtISO,Bpp_z),snapshotCount:p.snapshotCount||o.length}));const w={patientId:t,snapshotId:e,header:Bng_h.jawny,savedAtISO:d,shortHash:cn(t),isUpdate:!0};/* P-ODTWORZ-WIEK-4: usuniecie biezacego pomiaru z awansem starszej wizyty - jawny znacznik dla formularza (vilda_baseline_pacjenta.js wpisuje wtedy cala wizyte; znacznik czasu po awansie bywa pusty). */if(r&&r.encounterCommitScope){w.visitRevision=mt(a)+1;Bcommit_remember(w,encounterJSON,r.encounterCommitScope)}r&&r.promoted&&(w.promoted=!0);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Vn(w),w))}function tn(t){return t?typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?Math.round(t.ageMonths):typeof t.ageYears=="number"&&isFinite(t.ageYears)?Math.round(t.ageYears*12):null:null}function gr(t,e,n){var r=typeof t=="number"&&isFinite(t)?Math.round(t):null;return r+"|"+(typeof e=="number"&&isFinite(e)?e.toFixed(2):"_")+"|"+(typeof n=="number"&&isFinite(n)?n.toFixed(2):"_")}function Me(t){return gr(tn(t),t&&t.height,t&&t.weight)}function mr(t){if(!t)return null;var e=null;if(typeof t.age=="number"&&isFinite(t.age)){var n=typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?t.ageMonths:0;e=Math.round(t.age*12+n)}else typeof t.ageMonths=="number"&&isFinite(t.ageMonths)&&(e=Math.round(t.ageMonths));return e==null?null:gr(e,t.height,t.weight)}function Sr(t){var e=t&&t.advanced&&t.advanced.data;if(e&&Array.isArray(e.measurements)&&e.measurements.length)return e.measurements;var n=t&&t.growthBasic&&t.growthBasic.data;return n&&Array.isArray(n.measurements)&&n.measurements.length?n.measurements:e&&Array.isArray(e.measurements)?e.measurements:n&&Array.isArray(n.measurements)?n.measurements:null}function br(t){var e=[],n=t&&t.advanced&&t.advanced.data;n&&Array.isArray(n.measurements)&&e.push(n.measurements);var r=t&&t.growthBasic&&t.growthBasic.data;return r&&Array.isArray(r.measurements)&&e.push(r.measurements),e}function Ir(t){if(Array.isArray(t))for(var e=0;e<t.length;e+=1){var n=t[e];n&&typeof n=="object"&&!(typeof n.uid=="string"&&n.uid)&&(n.uid="m-"+ne())}}function Or(t,e){if(!Array.isArray(t)||!e)return-1;if(typeof e.uid=="string"&&e.uid){for(var n=0;n<t.length;n+=1)if(t[n]&&t[n].uid===e.uid)return n}if(typeof e.key=="string"&&e.key){for(var r=0;r<t.length;r+=1)if(t[r]&&Me(t[r])===e.key)return r}return-1}function vr(t,e){e!=null&&(t.age=Math.floor(e/12),t.ageMonths=e%12)}function Pr(t){var e=t&&t.advanced&&t.advanced.data,n=t&&t.user;if(!(!e||typeof e!="object"||!n)){var r=null;if(typeof n.age=="number"&&isFinite(n.age)){var o=typeof n.ageMonths=="number"&&isFinite(n.ageMonths)?n.ageMonths:0;r=Math.round(n.age*12+o)}else typeof n.ageMonths=="number"&&isFinite(n.ageMonths)&&(r=Math.round(n.ageMonths));r!=null?e.currentAgeMonths=r:delete e.currentAgeMonths,typeof n.height=="number"&&isFinite(n.height)&&n.height>0?e.currentHeight=n.height:delete e.currentHeight,typeof n.weight=="number"&&isFinite(n.weight)&&n.weight>0?e.currentWeight=n.weight:delete e.currentWeight}}async function Bzw_edytujPomiar(t,e,n){if(!T())throw new Error("Zaloguj si\u0119, by edytowa\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("updateMeasurementRow: brak patientId.");e=e||{},n=n||{};var r=await ct(t);if(!r||!Array.isArray(r.snapshots)||!r.snapshots.length){if(!r){const Bzu_e=await Bzu_odmowa(t,[],null);if(Bzu_e)throw Bzu_e}throw new Error("updateMeasurementRow: brak pacjenta.")}for(var o=r.snapshots[0],a=o.payload||{},s=br(a),i=mr(a.user),c=typeof n.ageMonths=="number"&&isFinite(n.ageMonths)?Math.round(n.ageMonths):null,l=typeof n.height=="number"&&isFinite(n.height)?n.height:null,y=typeof n.weight=="number"&&isFinite(n.weight)?n.weight:null,d=null,p=0;p<s.length&&!d;p+=1){Ir(s[p]);var w=Or(s[p],e);w>=0&&(d=s[p][w])}var h=!!(i&&e.key===i&&!d);if(!d&&!h)throw new Error("updateMeasurementRow: nie znaleziono wiersza pomiaru.");for(var O=d?Me(d):i,u=d&&typeof d.uid=="string"&&d.uid?d.uid:null,f=h||!!(i&&O===i),m=0;m<s.length;m+=1)for(var E=s[m],_=0;_<E.length;_+=1){var A=E[_];A&&(u&&A.uid===u||Me(A)===O)&&(c!=null&&(A.ageMonths=c,A.ageYears=c/12),l!=null&&(A.height=l),y!=null&&(A.weight=y),typeof n.boneAgeYears=="number"&&isFinite(n.boneAgeYears)&&(A.boneAgeYears=n.boneAgeYears),typeof n.dateISO=="string"&&n.dateISO&&(A.dateISO=n.dateISO))}return f&&(a.user=a.user||{},Bzw_tygodnieKorekty(a.user,c),l!=null&&(a.user.height=l),y!=null&&(a.user.weight=y),c!=null&&vr(a.user,c),typeof n.dateISO=="string"&&n.dateISO&&(a.user.measuredAtISO=n.dateISO)),Pr(a),await Bzw_aktualizujWersje(t,o.snapshotId,a,{preserveSavedAt:!0}),{patientId:t,updated:!0,wasCurrent:f}}/* P-ODTWORZ-WIEK-2 (R0, przeglad adwersaryjny po #589): po usunieciu BIEZACEGO pomiaru w user awansuje najnowszy wiersz historii, ale data pomiaru (measuredAtISO), tygodnie (ageWeeks) i timestampISO zostawaly z USUNIETEJ wizyty. Formularz glowny zapisuje dzis measuredAtISO, wiec awansowana starsza wizyta dostawala falszywa "pewna" date: Karta "+ Nowy pomiar" wpisywala ja do historii, a "Odtworz zapis" liczyl na nia dokladny wiek. Kolejnosc: data wiersza (pisze ja Karta), potem starsza wersja rekordu, w ktorej ten pomiar byl biezacy (jej measuredAtISO, ageWeeks i timestampISO); bez zadnej z nich daty nie zgadujemy - pola znikaja. */function Bzw_dataAwansu(o,A,n){var u=o.user,k=Me(A),S=null,dz=function(x){return typeof x=="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x.trim())?ut(x.trim()):null};var W=n&&Array.isArray(n.snapshots)?n.snapshots:[];for(var i=1;i<W.length&&!S;i+=1){var p=W[i]&&W[i].payload;p&&p.user&&typeof p.user=="object"&&mr(p.user)===k&&(S=p)}var d=dz(A.dateISO),sd=S?dz(S.user.measuredAtISO):null,m=d||sd,zgodna=!!S&&(!d||d===sd);m?u.measuredAtISO=m:delete u.measuredAtISO;zgodna&&S.user.ageWeeks!=null?u.ageWeeks=S.user.ageWeeks:delete u.ageWeeks;zgodna&&typeof S.timestampISO=="string"&&S.timestampISO?o.timestampISO=S.timestampISO:m?o.timestampISO=m+"T12:00:00.000Z":delete o.timestampISO}/* P-ODTWORZ-WIEK-2: korekta WIEKU biezacego pomiaru w Karcie uniewaznia zapisane tygodnie (dotad zostawaly stare i przeslanialy poprawiony wiek). Porownanie z poprzednia liczba miesiecy rekordu - okno Karty podaje ageMonths i dateISO zawsze, takze przy korekcie samej masy (uwaga Codex w #592). Sama data tygodni nie rusza: bez daty urodzenia to jedyny dokladny wiek pomiaru, a z data urodzenia i pewna doba modul daty i tak liczy tygodnie z kalendarza. */function Bzw_tygodnieKorekty(u,c){if(c==null)return;var p=typeof u.age=="number"&&isFinite(u.age)?Math.round(u.age*12+(typeof u.ageMonths=="number"&&isFinite(u.ageMonths)?u.ageMonths:0)):typeof u.ageMonths=="number"&&isFinite(u.ageMonths)?Math.round(u.ageMonths):null;p!==c&&delete u.ageWeeks}async function Bzw_usunPomiar(t,e){if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("deleteMeasurementRow: brak patientId.");e=e||{};var n=await ct(t);if(!n||!Array.isArray(n.snapshots)||!n.snapshots.length){if(!n){const Bzu_e=await Bzu_odmowa(t,[],null);if(Bzu_e)throw Bzu_e}throw new Error("deleteMeasurementRow: brak pacjenta.")}for(var r=n.snapshots[0],o=r.payload||{},a=br(o),s=mr(o.user),i=null,c=0;c<a.length&&!i;c+=1){Ir(a[c]);var l=Or(a[c],e);l>=0&&(i=a[c][l])}var y=!!(s&&e.key===s&&!i);if(!i&&!y)throw new Error("deleteMeasurementRow: nie znaleziono wiersza pomiaru.");var d=i?Me(i):s,p=i&&typeof i.uid=="string"&&i.uid?i.uid:null,w=y||!!(s&&d===s);if(y){var h=Sr(o);if(!h||!h.length)throw new Error('To jedyny pomiar pacjenta \u2014 nie mo\u017Cna go usun\u0105\u0107. U\u017Cyj \u201EEdytuj", aby poprawi\u0107 warto\u015Bci, albo usu\u0144 ca\u0142ego pacjenta.')}for(var O=0;O<a.length;O+=1)for(var u=a[O],f=u.length-1;f>=0;f-=1){var m=u[f];m&&(p&&m.uid===p||Me(m)===d)&&u.splice(f,1)}var E=Sr(o),_=E?E.length:0;if(w&&_){var A=E.slice().sort(function(N,C){return(tn(C)||0)-(tn(N)||0)})[0];A&&(o.user=o.user||{},typeof A.height=="number"&&(o.user.height=A.height),typeof A.weight=="number"&&(o.user.weight=A.weight),vr(o.user,tn(A)),Bzw_dataAwansu(o,A,n))}return Pr(o),await Bzw_aktualizujWersje(t,r.snapshotId,o,{preserveSavedAt:!0,promoted:!!(w&&_)}),{patientId:t,deleted:!0,wasCurrent:w,remaining:_}}async function Bzw_usunWersje(t,e,Bkz_z){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("deleteSnapshot: brak patientId.");if(typeof e!="string"||!e)throw new Error("deleteSnapshot: brak snapshotId.");const n=await I().listSnapshotsForUser(b,t);if(!n.find(function(l){return PatientClinicalWriteValue(PatientClinicalOperationAccount,l.snapshotId===e)}))throw new Error("deleteSnapshot: snapshot "+e+" nie istnieje dla pacjenta.");if(n.length<=1)throw new Error("deleteSnapshot: nie mo\u017Cna usun\u0105\u0107 ostatniego snapshota pacjenta \u2014 u\u017Cyj removePatient.");await I().removeSnapshotForUser(b,PatientClinicalWriteValue(b,e));const o=await I().listSnapshotsForUser(b,t);if(o.length===0){try{await Bpu_usun(t)}catch(CareMvpDeleteError){PatientClinicalRethrow(CareMvpDeleteError);CareMvpRethrowRecordError(CareMvpDeleteError);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,{patientId:t,snapshotId:e,remainingSnapshotCount:0})}o.sort(yr);const a=o[0];let s=null;try{s=await G(a.payloadCipher.iv,a.payloadCipher.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);s=null}const i=Bng_zTresci(s,a),c=await I().getPatientForUser(b,t);if(c){const l=i?await V(i):c.headerCipher;await I().putPatientForUser(b,PatientClinicalWriteValue(b,{patientId:t,headerCipher:l,createdAtISO:c.createdAtISO,lastSavedAtISO:Bkz_pozniejsza(c.lastSavedAtISO,a.savedAtISO,Bkz_z),snapshotCount:o.length}))}return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Vn({patientId:t,snapshotId:null,isSnapshotDelete:!0,remainingSnapshotCount:o.length,savedAtISO:a.savedAtISO}),{patientId:t,snapshotId:e,remainingSnapshotCount:o.length}))}/* P-BLOKADA-USUWANIE (zlecenie wlasciciela 2026-10-06, przeglad „co dalej po #518”, punkt 4: A1, A2, A11, A13).
+async function ro(t,e,n){if(!T())throw new Error("Zaloguj si\u0119, by przywr\xF3ci\u0107 wersj\u0119.");const Bro_s=Bses_opcje(null);if(typeof t!="string"||!t)throw new Error("restoreSnapshotAsNew: brak patientId.");if(typeof e!="string"||!e)throw new Error("restoreSnapshotAsNew: brak snapshotId.");const r=await Bpz_czytaj(t,Bro_s);if(!r)throw new Error("restoreSnapshotAsNew: nie znaleziono pacjenta.");const o=r.snapshots.filter(function(i){return i.snapshotId===e})[0];if(!o||!o.payload)throw new Error("restoreSnapshotAsNew: nie znaleziono wersji lub brak danych.");const a=JSON.parse(JSON.stringify(o.payload));try{a.advanced&&a.advanced.data&&Array.isArray(a.advanced.data.measurements)&&(a.advanced.data.measurements=a.advanced.data.measurements.filter(function(i){return!(i&&i.ghSync===!0)}))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}"_pinned"in a&&delete a._pinned,a._restoredFrom={snapshotId:e,savedAtISO:o.savedAtISO};const s=await Bpz_zapis(a,{patientId:t,skipAdvancedAntiClobber:!0,dedup:!1,_restore:!0},!1,Bro_s);return{patientId:s.patientId,newSnapshotId:s.snapshotId,restoredFromSnapshotId:e,restoredFromISO:o.savedAtISO,savedAtISO:s.savedAtISO,snapshotCount:s.snapshotCount}}async function Bzw_przypnij(t,e,n){if(!T())throw new Error("Zaloguj si\u0119, by zmieni\u0107 przypi\u0119cie wersji.");if(typeof t!="string"||!t)throw new Error("setSnapshotPinned: brak patientId.");if(typeof e!="string"||!e)throw new Error("setSnapshotPinned: brak snapshotId.");const r=n!==!1,o=await ct(t);if(!o)throw new Error("setSnapshotPinned: nie znaleziono pacjenta.");const a=o.snapshots.filter(function(c){return c.snapshotId===e})[0];if(!a||!a.payload)throw new Error("setSnapshotPinned: nie znaleziono wersji lub brak danych.");if(!!(a.payload&&a.payload._pinned)===r)return{patientId:t,snapshotId:e,pinned:r};const i=JSON.parse(JSON.stringify(a.payload));return r?i._pinned=!0:"_pinned"in i&&delete i._pinned,await Bzw_aktualizujWersje(t,e,i,{preserveSavedAt:!0,Bgw_gwiazdka:!0}),{patientId:t,snapshotId:e,pinned:r}}/* P-RETENCJA-NAGROBKI: retencja z nagrobkiem, pod blokada pacjenta — czytelnie w Bkz_przytnij. */async function wr(t,e){return Bkz_przytnij(t,e)}function oo(t,e,n){if(!n&&typeof e=="number"&&e>=10){try{if(v&&v.localStorage&&v.localStorage.getItem("vildaRetention")==="0")return}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}v&&v.VildaRetention&&typeof v.VildaRetention.computeRetention=="function"&&Promise.resolve().then(function(){return wr(t)}).catch(function(r){try{typeof console<"u"&&console.warn&&console.warn("[vault] retention schedule",r)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}})}}function mt(t){var e=t&&t.rev;return typeof e=="number"&&isFinite(e)&&e>=0?Math.floor(e):0}async function Bzw_aktualizujWersje(t,e,n,r){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!T())throw new Error("Zaloguj si\u0119, by zaktualizowa\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("updateSnapshotPayload: brak patientId.");if(typeof e!="string"||!e)throw new Error("updateSnapshotPayload: brak snapshotId.");if(!n||typeof n!="object")throw new Error("updateSnapshotPayload: brak payloadu.");if(n.user&&typeof n.user=="object"){const h=ut(n.user.dobISO);h?n.user.dobISO=h:"dobISO"in n.user&&delete n.user.dobISO}const o=await I().listSnapshotsForUser(b,t),a=o.find(function(h){return PatientClinicalWriteValue(PatientClinicalOperationAccount,h.snapshotId===e)});if(!a){if(!await I().getPatientForUser(b,t)){const Bzu_e=await Bzu_odmowa(t,[e],null);if(Bzu_e)throw Bzu_e}throw new Error("updateSnapshotPayload: snapshot "+e+" nie istnieje dla pacjenta.")}n=await Bvisit_inplace(n,a,t);const s=Nn(n);if(!s.name)throw new Error("updateSnapshotPayload: brak imienia pacjenta w payloadzie.");const l=new Date().toISOString(),y=!!(r&&r.preserveSavedAt),d=y&&a.savedAtISO||l,Bgw_z=await Bgw_poZapisie(n,a,e,!!(r&&r.Bgw_gwiazdka)),Bpp_z=Bgw_z.chwila;/* P-PRZYPIETA-POLKRATA (W3): chwila zmiany (stempel Bpp_chwilaZmiany, po przycieciu tylko przy gwiazdce i wersji nieprzypietej — F-C) i tresc z chwila tresci albo rejestrem gwiazdki (Bgw_poZapisie). */n=Bgw_z.tresc;let encounterJSON;const i=await PatientRecordSealSnapshot(t,e,n,r&&r.encounterCommitScope?function(json){encounterJSON=json}:null);/* E3-PR0e2a (P-SYNC-WLASCICIEL): chwila przypisania wersji do karty przechodzi z poprawianego rekordu (Bsw_przypisanie) - jako pierwszy klucz rekordu, a nie ostatni jak w pozostalych drogach (napis dalej przypinaja testy). Kolejnosc kluczy rekordu bez znaczenia: eksport i koperta buduja element od nowa, porownania odsylania sortuja klucze. */await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Object.assign(Bsw_przypisanie(a),{snapshotId:e,patientId:t,savedAtISO:d,rev:mt(a)+1,updatedAtISO:Bpp_z,payloadCipher:i},Bm1(a))));/* P-POZNIEJSZA-POPRAWKA (D-7 wariant 2): chwila zmiany (updatedAtISO, lastSavedAtISO karty) pozniejsza niz poprawiana wersja takze przy zegarze spoznionym (Bpp_chwilaZmiany); savedAtISO bez preserveSavedAt = teraz, jak dotad. */ /* D-3 A (P-NAGLOWEK-NAJNOWSZEJ): naglowek z najnowszej wersji po zapisie, nie z poprawianej (starsza wersja, gwiazdka). */const p=await I().getPatientForUser(b,t),Bng_h=await Bzw_naglowek(o,a,{savedAtISO:d,rev:mt(a)+1,updatedAtISO:Bpp_z,payloadCipher:i},n,p),c=Bng_h.szyfr;p&&await I().putPatientForUser(b,PatientClinicalWriteValue(b,{patientId:t,headerCipher:c,createdAtISO:p.createdAtISO||l,lastSavedAtISO:Bkz_pozniejsza(p.lastSavedAtISO,Bpp_z),snapshotCount:p.snapshotCount||o.length}));const w={patientId:t,snapshotId:e,header:Bng_h.jawny,savedAtISO:d,shortHash:cn(t),isUpdate:!0};/* P-ODTWORZ-WIEK-4: usuniecie biezacego pomiaru z awansem starszej wizyty - jawny znacznik dla formularza (vilda_baseline_pacjenta.js wpisuje wtedy cala wizyte; znacznik czasu po awansie bywa pusty). */if(r&&r.encounterCommitScope){w.visitRevision=mt(a)+1;Bcommit_remember(w,encounterJSON,r.encounterCommitScope)}r&&r.promoted&&(w.promoted=!0);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Vn(w),w))}function tn(t){return t?typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?Math.round(t.ageMonths):typeof t.ageYears=="number"&&isFinite(t.ageYears)?Math.round(t.ageYears*12):null:null}function gr(t,e,n){var r=typeof t=="number"&&isFinite(t)?Math.round(t):null;return r+"|"+(typeof e=="number"&&isFinite(e)?e.toFixed(2):"_")+"|"+(typeof n=="number"&&isFinite(n)?n.toFixed(2):"_")}function Me(t){return gr(tn(t),t&&t.height,t&&t.weight)}function mr(t){if(!t)return null;var e=null;if(typeof t.age=="number"&&isFinite(t.age)){var n=typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?t.ageMonths:0;e=Math.round(t.age*12+n)}else typeof t.ageMonths=="number"&&isFinite(t.ageMonths)&&(e=Math.round(t.ageMonths));return e==null?null:gr(e,t.height,t.weight)}function Sr(t){var e=t&&t.advanced&&t.advanced.data;if(e&&Array.isArray(e.measurements)&&e.measurements.length)return e.measurements;var n=t&&t.growthBasic&&t.growthBasic.data;return n&&Array.isArray(n.measurements)&&n.measurements.length?n.measurements:e&&Array.isArray(e.measurements)?e.measurements:n&&Array.isArray(n.measurements)?n.measurements:null}function br(t){var e=[],n=t&&t.advanced&&t.advanced.data;n&&Array.isArray(n.measurements)&&e.push(n.measurements);var r=t&&t.growthBasic&&t.growthBasic.data;return r&&Array.isArray(r.measurements)&&e.push(r.measurements),e}function Ir(t){if(Array.isArray(t))for(var e=0;e<t.length;e+=1){var n=t[e];n&&typeof n=="object"&&!(typeof n.uid=="string"&&n.uid)&&(n.uid="m-"+ne())}}function Or(t,e){if(!Array.isArray(t)||!e)return-1;if(typeof e.uid=="string"&&e.uid){for(var n=0;n<t.length;n+=1)if(t[n]&&t[n].uid===e.uid)return n}if(typeof e.key=="string"&&e.key){for(var r=0;r<t.length;r+=1)if(t[r]&&Me(t[r])===e.key)return r}return-1}function vr(t,e){e!=null&&(t.age=Math.floor(e/12),t.ageMonths=e%12)}function Pr(t){var e=t&&t.advanced&&t.advanced.data,n=t&&t.user;if(!(!e||typeof e!="object"||!n)){var r=null;if(typeof n.age=="number"&&isFinite(n.age)){var o=typeof n.ageMonths=="number"&&isFinite(n.ageMonths)?n.ageMonths:0;r=Math.round(n.age*12+o)}else typeof n.ageMonths=="number"&&isFinite(n.ageMonths)&&(r=Math.round(n.ageMonths));r!=null?e.currentAgeMonths=r:delete e.currentAgeMonths,typeof n.height=="number"&&isFinite(n.height)&&n.height>0?e.currentHeight=n.height:delete e.currentHeight,typeof n.weight=="number"&&isFinite(n.weight)&&n.weight>0?e.currentWeight=n.weight:delete e.currentWeight}}async function Bzw_edytujPomiar(t,e,n){if(!T())throw new Error("Zaloguj si\u0119, by edytowa\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("updateMeasurementRow: brak patientId.");e=e||{},n=n||{};var r=await ct(t);if(!r||!Array.isArray(r.snapshots)||!r.snapshots.length){if(!r){const Bzu_e=await Bzu_odmowa(t,[],null);if(Bzu_e)throw Bzu_e}throw new Error("updateMeasurementRow: brak pacjenta.")}for(var o=r.snapshots[0],a=o.payload||{},s=br(a),i=mr(a.user),c=typeof n.ageMonths=="number"&&isFinite(n.ageMonths)?Math.round(n.ageMonths):null,l=typeof n.height=="number"&&isFinite(n.height)?n.height:null,y=typeof n.weight=="number"&&isFinite(n.weight)?n.weight:null,d=null,p=0;p<s.length&&!d;p+=1){Ir(s[p]);var w=Or(s[p],e);w>=0&&(d=s[p][w])}var h=!!(i&&e.key===i&&!d);if(!d&&!h)throw new Error("updateMeasurementRow: nie znaleziono wiersza pomiaru.");for(var O=d?Me(d):i,u=d&&typeof d.uid=="string"&&d.uid?d.uid:null,f=h||!!(i&&O===i),m=0;m<s.length;m+=1)for(var E=s[m],_=0;_<E.length;_+=1){var A=E[_];A&&(u&&A.uid===u||Me(A)===O)&&(c!=null&&(A.ageMonths=c,A.ageYears=c/12),l!=null&&(A.height=l),y!=null&&(A.weight=y),typeof n.boneAgeYears=="number"&&isFinite(n.boneAgeYears)&&(A.boneAgeYears=n.boneAgeYears),typeof n.dateISO=="string"&&n.dateISO&&(A.dateISO=n.dateISO))}return f&&(a.user=a.user||{},Bzw_tygodnieKorekty(a.user,c),l!=null&&(a.user.height=l),y!=null&&(a.user.weight=y),c!=null&&vr(a.user,c),typeof n.dateISO=="string"&&n.dateISO&&(a.user.measuredAtISO=n.dateISO)),Pr(a),await Bzw_aktualizujWersje(t,o.snapshotId,a,{preserveSavedAt:!0}),{patientId:t,updated:!0,wasCurrent:f}}/* P-ODTWORZ-WIEK-2 (R0, przeglad adwersaryjny po #589): po usunieciu BIEZACEGO pomiaru w user awansuje najnowszy wiersz historii, ale data pomiaru (measuredAtISO), tygodnie (ageWeeks) i timestampISO zostawaly z USUNIETEJ wizyty. Formularz glowny zapisuje dzis measuredAtISO, wiec awansowana starsza wizyta dostawala falszywa "pewna" date: Karta "+ Nowy pomiar" wpisywala ja do historii, a "Odtworz zapis" liczyl na nia dokladny wiek. Kolejnosc: data wiersza (pisze ja Karta), potem starsza wersja rekordu, w ktorej ten pomiar byl biezacy (jej measuredAtISO, ageWeeks i timestampISO); bez zadnej z nich daty nie zgadujemy - pola znikaja. */function Bzw_dataAwansu(o,A,n){var u=o.user,k=Me(A),S=null,dz=function(x){return typeof x=="string"&&/^\d{4}-\d{2}-\d{2}$/.test(x.trim())?ut(x.trim()):null};var W=n&&Array.isArray(n.snapshots)?n.snapshots:[];for(var i=1;i<W.length&&!S;i+=1){var p=W[i]&&W[i].payload;p&&p.user&&typeof p.user=="object"&&mr(p.user)===k&&(S=p)}var d=dz(A.dateISO),sd=S?dz(S.user.measuredAtISO):null,m=d||sd,zgodna=!!S&&(!d||d===sd);m?u.measuredAtISO=m:delete u.measuredAtISO;zgodna&&S.user.ageWeeks!=null?u.ageWeeks=S.user.ageWeeks:delete u.ageWeeks;zgodna&&typeof S.timestampISO=="string"&&S.timestampISO?o.timestampISO=S.timestampISO:m?o.timestampISO=m+"T12:00:00.000Z":delete o.timestampISO}/* P-ODTWORZ-WIEK-2: korekta WIEKU biezacego pomiaru w Karcie uniewaznia zapisane tygodnie (dotad zostawaly stare i przeslanialy poprawiony wiek). Porownanie z poprzednia liczba miesiecy rekordu - okno Karty podaje ageMonths i dateISO zawsze, takze przy korekcie samej masy (uwaga Codex w #592). Sama data tygodni nie rusza: bez daty urodzenia to jedyny dokladny wiek pomiaru, a z data urodzenia i pewna doba modul daty i tak liczy tygodnie z kalendarza. */function Bzw_tygodnieKorekty(u,c){if(c==null)return;var p=typeof u.age=="number"&&isFinite(u.age)?Math.round(u.age*12+(typeof u.ageMonths=="number"&&isFinite(u.ageMonths)?u.ageMonths:0)):typeof u.ageMonths=="number"&&isFinite(u.ageMonths)?Math.round(u.ageMonths):null;p!==c&&delete u.ageWeeks}async function Bzw_usunPomiar(t,e){if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("deleteMeasurementRow: brak patientId.");e=e||{};var n=await ct(t);if(!n||!Array.isArray(n.snapshots)||!n.snapshots.length){if(!n){const Bzu_e=await Bzu_odmowa(t,[],null);if(Bzu_e)throw Bzu_e}throw new Error("deleteMeasurementRow: brak pacjenta.")}for(var r=n.snapshots[0],o=r.payload||{},a=br(o),s=mr(o.user),i=null,c=0;c<a.length&&!i;c+=1){Ir(a[c]);var l=Or(a[c],e);l>=0&&(i=a[c][l])}var y=!!(s&&e.key===s&&!i);if(!i&&!y)throw new Error("deleteMeasurementRow: nie znaleziono wiersza pomiaru.");var d=i?Me(i):s,p=i&&typeof i.uid=="string"&&i.uid?i.uid:null,w=y||!!(s&&d===s);if(y){var h=Sr(o);if(!h||!h.length)throw new Error('To jedyny pomiar pacjenta \u2014 nie mo\u017Cna go usun\u0105\u0107. U\u017Cyj \u201EEdytuj", aby poprawi\u0107 warto\u015Bci, albo usu\u0144 ca\u0142ego pacjenta.')}for(var O=0;O<a.length;O+=1)for(var u=a[O],f=u.length-1;f>=0;f-=1){var m=u[f];m&&(p&&m.uid===p||Me(m)===d)&&u.splice(f,1)}var E=Sr(o),_=E?E.length:0;if(w&&_){var A=E.slice().sort(function(N,C){return(tn(C)||0)-(tn(N)||0)})[0];A&&(o.user=o.user||{},typeof A.height=="number"&&(o.user.height=A.height),typeof A.weight=="number"&&(o.user.weight=A.weight),vr(o.user,tn(A)),Bzw_dataAwansu(o,A,n))}return Pr(o),await Bzw_aktualizujWersje(t,r.snapshotId,o,{preserveSavedAt:!0,promoted:!!(w&&_)}),{patientId:t,deleted:!0,wasCurrent:w,remaining:_}}async function Bzw_usunWersje(t,e,Bkz_z){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 pomiar.");if(typeof t!="string"||!t)throw new Error("deleteSnapshot: brak patientId.");if(typeof e!="string"||!e)throw new Error("deleteSnapshot: brak snapshotId.");const n=await I().listSnapshotsForUser(b,t);if(!n.find(function(l){return PatientClinicalWriteValue(PatientClinicalOperationAccount,l.snapshotId===e)}))throw new Error("deleteSnapshot: snapshot "+e+" nie istnieje dla pacjenta.");if(n.length<=1)throw new Error("deleteSnapshot: nie mo\u017Cna usun\u0105\u0107 ostatniego snapshota pacjenta \u2014 u\u017Cyj removePatient.");await I().removeSnapshotForUser(b,PatientClinicalWriteValue(b,e));const o=await I().listSnapshotsForUser(b,t);if(o.length===0){try{await Bpu_usun(t)}catch(CareMvpDeleteError){PatientClinicalRethrow(CareMvpDeleteError);CareMvpRethrowRecordError(CareMvpDeleteError);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,{patientId:t,snapshotId:e,remainingSnapshotCount:0})}o.sort(yr);const a=o[0];let s=null;try{s=await PatientRecordOpenSnapshot(a,t)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);s=null}const i=Bng_zTresci(s,a),c=await I().getPatientForUser(b,t);if(c){const l=i?await PatientRecordSealHeader(t,i):c.headerCipher;await I().putPatientForUser(b,PatientClinicalWriteValue(b,{patientId:t,headerCipher:l,createdAtISO:c.createdAtISO,lastSavedAtISO:Bkz_pozniejsza(c.lastSavedAtISO,a.savedAtISO,Bkz_z),snapshotCount:o.length}))}return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Vn({patientId:t,snapshotId:null,isSnapshotDelete:!0,remainingSnapshotCount:o.length,savedAtISO:a.savedAtISO}),{patientId:t,snapshotId:e,remainingSnapshotCount:o.length}))}/* P-BLOKADA-USUWANIE (zlecenie wlasciciela 2026-10-06, przeglad „co dalej po #518”, punkt 4: A1, A2, A11, A13).
 * removePatient i mergePatients zmienialy rekord pacjenta bez blokady, ktora od P-ZAPISY-DWIE-KARTY biora zapis, kosz,
 * poprawki i scalanie synchronizacji. Kazda z tych operacji to „odczytaj -> zdecyduj -> zapisz” z await-ami:
 *   - usuniecie w trakcie zapisu tej karty w innej karcie zostawialo pusta karte bez wersji i bez nagrobka, a zapis
@@ -12057,7 +12808,7 @@ async function ro(t,e,n){if(!T())throw new Error("Zaloguj si\u0119, by przywr\xF
 * Publiczne API bez zmian; nowy, opcjonalny ostatni argument { onLockWait, lockTimeoutMs } — te same nazwy co
 * w savePatient. Regula „zapis z jawnym id po usunieciu karty” (A13) bez zmian — decyzja wlasciciela. */
 async function _n(t,Bpu_o){if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 pacjenta.");return Bzw_podBlokada(t,function(){return Bpu_usun(t)},Bpu_o)}async function Bpu_usun(t,Bpu_s){Bem_krokStart();try{const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);/* P-SESJA-ZAPISU (przeglad 3, P2-1): Bpu_s — sesja operacji wolajacej („Scal pacjentow” podaje Bsc_s, jak e w Ad). Z nia Bpz_pilnuj po kazdym await az do powiadomienia (ws): po usunieciu rekordu karty (przed zbiorem kart usunietych), po zdjeciu cienia karty (Bkz_zmienListe dostaje te sesje i sprawdza ja przed swoimi zapisami), po odczycie nagrobkow notatek, miedzy notatkami petli, przed odnowieniem nagrobkow, przed nagrobkiem karty i przed ws; kroki na jednej notatce (Bnp_usunZPacjentem, Bnp_odnow, Bnp_odnowJeden, Eb) dostaja ja dalej. Inna sesja: SESSION_CHANGED („Zapis przerwany”), bez dalszych zapisow i bez powiadomien. Bez niej („Usun pacjenta”, usuniecie ostatniej wersji) — bez zmian. */if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 pacjenta.");Dn(),await I().removePatientForUser(b,PatientClinicalWriteValue(b,t));Bpz_pilnuj(Bpu_s);Bpc_usunieta(t);/* P-CIEN-POZA-LISTA (decyzja wlasciciela 2026-10-26, 1: S4V-MP4 = b): cien wersji tej karty znika od razu (Bpc_bezKarty) — okno potwierdzenia obiecuje usuniecie „wraz z cala historia pomiarow i notatek". Kolejnosc blokad jak w koszu: karta (wolajacy), potem metadane (Bmk_zmien w Bkz_zmienListe), zwolnione przed petla notatek (Bnp_usunZPacjentem bierze blokady notatek); blad — cien zostaje do wygasniecia. Koszt (D4): karta zachowana na urzadzeniu, ktore nie wie o usunieciu (D-21), i stara kopia wersji przycietej gdzie indziej w koszu — kosz bierze tresc innych urzadzen, jak f612fe09. W3P-1: karta trafia tez do Bpc_usuniete (zaraz po udanym usunieciu, bez await pomiedzy) — scalenie w toku, ktore przycielo jej wersje przed usunieciem, zdejmie ich cien przy swoim koncowym zapisie listy (dotad dokladalo go z mapy scalania, do wygasniecia). */try{await Bkz_zmienListe([],[],Object.assign({bezCieniaKarty:t},Bpu_s&&Bpu_s.Bses_s?{Bses_s:Bpu_s.Bses_s}:null))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpu_s);/* P-NOTATKI-ZA-KARTA (D-21 A): jedna chwila e — liczona przed petla notatek, ta sama w polu deletedWithPatient nagrobkow notatek, w nagrobku karty i w zdarzeniu. Dotad e powstawalo po petli; z nowa regula osobne chwile (pole wczesniejsze niz nagrobek karty) dawalyby sieroty przy zmianie karty w tym odstepie. Przeglad 1 (F3): lista nagrobkow notatek czytana raz (kandydaci odnowienia), nie raz na notatke; Codex P1: kazda notatka z petli pod blokada notatki, na swiezym odczycie notatki i pojedynczego nagrobka (Bnp_usunZPacjentem). */const e=new Date().toISOString(),Qnm=await Bnp_mapaNagrobkow(I()),Qnd=new Set;Bpz_pilnuj(Bpu_s);/* P-NOTATKI-1 (G2, decyzja wlasciciela 2026-09-18): okno potwierdzenia obiecuje usuniecie „wraz z cala historia pomiarow i notatek" — notatki tego pacjenta ida razem z nim, z nagrobkami, wiec kasowanie propaguje sie na inne urzadzenia. */try{const Qd0=I();if(Qd0&&typeof Qd0.listPatientNotesForUser=="function"){const Qd1=await Qd0.listPatientNotesForUser(b);for(let Qd3=0;Qd3<Qd1.length&&!Bses_zmieniona(Bpu_s);Qd3+=1){const Qd4=Qd1[Qd3];if(!(!Qd4||!Qd4.id||Qd4.patientId!==t))try{Qnd.add(Qd4.id),await Bnp_usunZPacjentem(Qd0,Qd4.id,t,e,Bpu_s)}catch(CareMvpDeleteError){PatientClinicalRethrow(CareMvpDeleteError);CareMvpRethrowRecordError(CareMvpDeleteError);}}}}catch(CareMvpDeleteError){PatientClinicalRethrow(CareMvpDeleteError);CareMvpRethrowRecordError(CareMvpDeleteError);}Bpz_pilnuj(Bpu_s);/* P-NOTATKI-ZA-KARTA (przeglad 1, F1): nagrobki notatek tego pacjenta z polem, ktorych notatek tu nie ma (karta wrocila bez notatek), dostaja nowa chwile po pasmie ratunku i nowe e — inaczej notatki uratowane gdzie indziej zostalyby sierotami. */await Bnp_odnow(I(),t,e,Qnm,Qnd,Bpu_s);Bpz_pilnuj(Bpu_s);try{const n=I();n&&typeof n.putTombstoneForUser=="function"&&await n.putTombstoneForUser(b,PatientClinicalWriteValue(b,{patientId:t,deletedAtISO:e}))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpu_s);ws({patientId:t,deletedAtISO:e});try{yt&&v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(n){PatientClinicalRethrow(n);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,!0)}finally{Bem_krokKoniec()}}async function co(){if(!T())return{patientCount:0,snapshotCount:0};const t=await I().listPatientsForUser(b);let e=0;return t.forEach(function(n){e+=n.snapshotCount||0}),{patientCount:t.length,snapshotCount:e}}const kr=["badanie","zalecenia","wywiad","wlasne"],en="wlasne";function Mn(t){if(typeof t!="string")return en;const e=t.trim();return kr.indexOf(e)>=0?e:en}function Z(t){if(typeof t!="string")return"";var e=t;return e=e.replace(/\r\n?/g,`
-`),e=e.replace(/[\u00A0\u202F]/g," "),e=e.replace(/[\u2000-\u200A\u205F\u3000]/g," "),e=e.replace(/[\u200B-\u200D\u2060\uFEFF]/g,""),e=e.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,""),e}async function nn(t){let e={title:"",category:en,body:"",pinned:!1,order:0};try{const n=await G(t.noteCipher.iv,t.noteCipher.data);n&&typeof n=="object"&&(e=n)}catch{e={title:"(b\u0142\u0105d odczytu)",category:en,body:"",pinned:!1,order:0}}return{id:t.id,title:typeof e.title=="string"?e.title:"",category:Mn(e.category),body:typeof e.body=="string"?e.body:"",pinned:e.pinned===!0,order:Number.isFinite(e.order)?e.order:0,createdAtISO:t.createdAtISO||null,updatedAtISO:t.updatedAtISO||null}}async function uo(){if(!T())throw new Error("Zaloguj si\u0119, by wy\u015Bwietli\u0107 notatki.");const t=await I().listNotesForUser(b),e=[];for(let n=0;n<t.length;n+=1)e.push(await nn(t[n]));return e.sort(function(n,r){if(n.pinned!==r.pinned)return n.pinned?-1:1;const o=n.updatedAtISO||n.createdAtISO||"",a=r.updatedAtISO||r.createdAtISO||"";return a>o?1:a<o?-1:(n.order||0)-(r.order||0)}),e}async function lo(t){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 notatk\u0119.");const e=await I().getNoteForUser(b,t);return e?nn(e):null}async function po(t,e){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 notatk\u0119.");if(!t||typeof t!="object")throw new Error("saveNote: brak payloadu.");const n=Z(typeof t.title=="string"?t.title:"").trim(),r=Z(typeof t.body=="string"?t.body:"");if(!n&&!r)throw new Error("saveNote: notatka musi mie\u0107 tytu\u0142 lub tre\u015B\u0107.");const o=Mn(t.category),a=t.pinned===!0,s=Number.isFinite(t.order)?t.order:0;let i=typeof t.id=="string"&&t.id?t.id:null,c=!1,l=null;if(i){const O=await I().getNoteForUser(b,i);O?l=O.createdAtISO||null:c=!0}else i=ne(),c=!0;const y=new Date().toISOString();l||(l=y);const p=await V({title:n,category:o,body:r,pinned:a,order:s}),w={id:i,noteCipher:p,createdAtISO:l,updatedAtISO:y};await I().putNoteForUser(b,PatientClinicalWriteValue(b,w));try{const O=I();O&&typeof O.removeNoteTombstoneForUser=="function"&&await O.removeNoteTombstoneForUser(b,PatientClinicalWriteValue(b,i))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const h={id:i,isNew:c,updatedAtISO:y};return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Qr({id:i,action:"save"}),h))}async function fo(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 notatk\u0119.");if(typeof t!="string"||!t)throw new Error("removeNote: brak id.");let Qd0=null;try{const e=await I().getNoteForUser(b,t);Qd0=e&&typeof e.updatedAtISO=="string"&&e.updatedAtISO?e.updatedAtISO:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}await I().removeNoteForUser(b,PatientClinicalWriteValue(b,t));const Qd1=function(){const e=new Date().toISOString();return PatientClinicalWriteValue(PatientClinicalOperationAccount,Qd0&&Qd0>e?Qd0:e)}();try{const e=I();e&&typeof e.putNoteTombstoneForUser=="function"&&await e.putNoteTombstoneForUser(b,PatientClinicalWriteValue(b,{id:t,deletedAtISO:Qd1}))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Qr({id:t,action:"delete",deletedAtISO:Qd1});try{yt&&v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(e){PatientClinicalRethrow(e);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,!0)}const yo=["lecture","seminar","practical","clinic","clinic-nfz","duty","activity-other"],Er=["followup","observation","treatment","wynik-badania"],Nr=Er.concat(yo).concat(["absence","procedura"]),Tr="observation",ho=/^[a-z][a-z0-9-]{0,31}$/;function Un(t){if(typeof t!="string")return Tr;const e=t.trim();return Nr.indexOf(e)>=0||ho.test(e)?e:Tr}function Cn(t){if(t==null||t===""||typeof t!="string")return null;const e=t.trim();if(!e)return null;if(/^\d{4}-\d{2}-\d{2}$/.test(e)){const r=new Date(e+"T00:00:00.000Z");return isNaN(r.getTime())?null:r.toISOString()}const n=new Date(e);return isNaN(n.getTime())?null:n.toISOString()}function re(t){if(t==null||t===""||typeof t!="string")return null;const e=t.trim();if(!e)return null;const n=new Date(e);return isNaN(n.getTime())?null:n.toISOString()}/* P-NOTATKI-2 (G8+G11, decyzja wlasciciela D7): jedna formula wieku z formularza dla calej aplikacji.
+`),e=e.replace(/[\u00A0\u202F]/g," "),e=e.replace(/[\u2000-\u200A\u205F\u3000]/g," "),e=e.replace(/[\u200B-\u200D\u2060\uFEFF]/g,""),e=e.replace(/[\u0000-\u0008\u000B\u000C\u000E-\u001F]/g,""),e}async function nn(t,options){let e={title:"",category:en,body:"",pinned:!1,order:0};try{const n=await G(t.noteCipher.iv,t.noteCipher.data);n&&typeof n=="object"&&(e=n)}catch(error){if(options?.strict===true)throw error;e={title:"(b\u0142\u0105d odczytu)",category:en,body:"",pinned:!1,order:0}}return{id:t.id,title:typeof e.title=="string"?e.title:"",category:Mn(e.category),body:typeof e.body=="string"?e.body:"",pinned:e.pinned===!0,order:Number.isFinite(e.order)?e.order:0,createdAtISO:t.createdAtISO||null,updatedAtISO:t.updatedAtISO||null}}async function uo(){if(!T())throw new Error("Zaloguj si\u0119, by wy\u015Bwietli\u0107 notatki.");const t=await I().listNotesForUser(b),e=[];for(let n=0;n<t.length;n+=1)e.push(await nn(t[n]));return e.sort(function(n,r){if(n.pinned!==r.pinned)return n.pinned?-1:1;const o=n.updatedAtISO||n.createdAtISO||"",a=r.updatedAtISO||r.createdAtISO||"";return a>o?1:a<o?-1:(n.order||0)-(r.order||0)}),e}async function lo(t){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 notatk\u0119.");const e=await I().getNoteForUser(b,t);return e?nn(e):null}async function po(t,e){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 notatk\u0119.");if(!t||typeof t!="object")throw new Error("saveNote: brak payloadu.");const n=Z(typeof t.title=="string"?t.title:"").trim(),r=Z(typeof t.body=="string"?t.body:"");if(!n&&!r)throw new Error("saveNote: notatka musi mie\u0107 tytu\u0142 lub tre\u015B\u0107.");const o=Mn(t.category),a=t.pinned===!0,s=Number.isFinite(t.order)?t.order:0;let i=typeof t.id=="string"&&t.id?t.id:null,c=!1,l=null;if(i){const O=await I().getNoteForUser(b,i);O?l=O.createdAtISO||null:c=!0}else i=ne(),c=!0;const y=new Date().toISOString();l||(l=y);const p=await V({title:n,category:o,body:r,pinned:a,order:s}),w={id:i,noteCipher:p,createdAtISO:l,updatedAtISO:y};await I().putNoteForUser(b,PatientClinicalWriteValue(b,w));try{const O=I();O&&typeof O.removeNoteTombstoneForUser=="function"&&await O.removeNoteTombstoneForUser(b,PatientClinicalWriteValue(b,i))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const h={id:i,isNew:c,updatedAtISO:y};return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Qr({id:i,action:"save"}),h))}async function fo(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 notatk\u0119.");if(typeof t!="string"||!t)throw new Error("removeNote: brak id.");let Qd0=null;try{const e=await I().getNoteForUser(b,t);Qd0=e&&typeof e.updatedAtISO=="string"&&e.updatedAtISO?e.updatedAtISO:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}await I().removeNoteForUser(b,PatientClinicalWriteValue(b,t));const Qd1=function(){const e=new Date().toISOString();return PatientClinicalWriteValue(PatientClinicalOperationAccount,Qd0&&Qd0>e?Qd0:e)}();try{const e=I();e&&typeof e.putNoteTombstoneForUser=="function"&&await e.putNoteTombstoneForUser(b,PatientClinicalWriteValue(b,{id:t,deletedAtISO:Qd1}))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Qr({id:t,action:"delete",deletedAtISO:Qd1});try{yt&&v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(e){PatientClinicalRethrow(e);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,!0)}const yo=["lecture","seminar","practical","clinic","clinic-nfz","duty","activity-other"],Er=["followup","observation","treatment","wynik-badania"],Nr=Er.concat(yo).concat(["absence","procedura"]),Tr="observation",ho=/^[a-z][a-z0-9-]{0,31}$/;function Un(t){if(typeof t!="string")return Tr;const e=t.trim();return Nr.indexOf(e)>=0||ho.test(e)?e:Tr}function Cn(t){if(t==null||t===""||typeof t!="string")return null;const e=t.trim();if(!e)return null;if(/^\d{4}-\d{2}-\d{2}$/.test(e)){const r=new Date(e+"T00:00:00.000Z");return isNaN(r.getTime())?null:r.toISOString()}const n=new Date(e);return isNaN(n.getTime())?null:n.toISOString()}function re(t){if(t==null||t===""||typeof t!="string")return null;const e=t.trim();if(!e)return null;const n=new Date(e);return isNaN(n.getTime())?null:n.toISOString()}/* P-NOTATKI-2 (G8+G11, decyzja wlasciciela D7): jedna formula wieku z formularza dla calej aplikacji.
    Do SW 1.0.985 custom-fixes liczyl kotwice notatki przez parseInt("2.5")*12 = 24 mies., a sejf
    zapisywal pomiar jako Math.round(2.5*12) = 30 mies. Notatka wisiala pod nieistniejacym wiekiem. */
 function Bag(t,e){var n=typeof t=="number"&&isFinite(t)?t:null,r=typeof e=="number"&&isFinite(e)?e:null;return n==null&&r==null?null:Math.round((n||0)*12+(r||0))}
@@ -12164,7 +12915,7 @@ function kt(t) {
   if (RrHasRange(t)) result.range = RrNormalizeRange(t);
   return result;
 }
-function he(t){if(typeof t!="string")return null;const e=t.trim();return!e||e.length>64?null:/^[A-Za-z0-9_-]+$/.test(e)?e:null}function Ue(t){if(!t||typeof t!="object")return null;const e={};return typeof t.stepDays=="number"&&isFinite(t.stepDays)&&t.stepDays>=1&&t.stepDays<=366&&(e.stepDays=Math.round(t.stepDays)),typeof t.horizonMonths=="number"&&isFinite(t.horizonMonths)&&t.horizonMonths>=1&&t.horizonMonths<=36&&(e.horizonMonths=Math.round(t.horizonMonths)),typeof t.anchorISO=="string"&&/^\d{4}-\d{2}-\d{2}$/.test(t.anchorISO)&&(e.anchorISO=t.anchorISO),typeof t.time=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)&&(e.time=t.time),typeof t.durationMin=="number"&&isFinite(t.durationMin)&&t.durationMin>=5&&t.durationMin<=1440&&(e.durationMin=Math.round(t.durationMin)),Object.keys(e).length?e:null}function we(t){if(typeof t!="string")return null;const e=t.trim();return!e||e.length>64?null:/^[A-Za-z0-9_.\-]+$/.test(e)?e:null}function rn(t){var e=typeof t=="number"?t:parseInt(t,10);return!isFinite(e)||(e=Math.round(e),e<1||e>365)?null:e}function ae(t){if(typeof t!="string")return null;var e=Z(t).trim().substring(0,80);return e||null}function oe(t){if(typeof t!="string")return null;var e=t.trim();return e==="urgent"||e==="normal"?e:null}function Ce(t){if(!t||typeof t!="object")return null;var e=typeof t.value=="number"&&isFinite(t.value)&&t.value>=0&&t.value<1e5?t.value:null;if(e==null)return null;var n=typeof t.unit=="string"?Z(t.unit).trim().substring(0,20):"",r={value:e};return n&&(r.unit=n),r}var _r="clinicalScrubDoneV1",an=!1;function wo(t,e){for(var n=t&&typeof t=="object"?t:{title:"",body:""},r=!1,o=[["medication",At],["labResult",kt],["clinicalDateISO",Ct],["procedureType",ae],["waitlistPriority",oe]],a=0;a<o.length;a+=1){var s=o[a][0],i=o[a][1],c=e?i(e[s]):null;c!=null&&(r=!0,n[s]==null&&(n[s]=c))}return{content:n,changed:r}}function go(){an||setTimeout(function(){mo().catch(CareMvpBackgroundFormatError)},3e3)}async function mo(){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!(an||!T())){an=!0;try{const t=I();if(!t||typeof t.getUserMeta!="function"||typeof t.putUserMeta!="function"||typeof t.listPatientNotesForUser!="function"||typeof t.putPatientNoteForUser!="function")return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const e=await t.getUserMeta(b);if(e&&e[_r]===!0)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const n=await t.listPatientNotesForUser(b);for(let o=0;o<n.length;o+=1){if(!T())return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const a=n[o];if(!a||!a.id||a.medication==null&&a.labResult==null&&a.clinicalDateISO==null&&a.procedureType==null&&a.waitlistPriority==null)continue;let s={title:"",body:""};try{const l=await G(a.bodyCipher.iv,a.bodyCipher.data);l&&typeof l=="object"&&(s=l)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);continue}CareMvpRequireLegacyContext(s);const i=wo(s,a);if(!i.changed)continue;const c=await V(i.content);await t.putPatientNoteForUser(b,PatientClinicalWriteValue(b,Object.assign({},a,{bodyCipher:c,medication:null,labResult:null,clinicalDateISO:null,procedureType:null,waitlistPriority:null})))}await Bmk_zmien(b,function(r){if(!r)return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);const x=Object.assign({},r);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(x[_r]=!0,x))},PatientClinicalOptions(null,b))}finally{an=!1}}}async function Ft(t,options){let e={title:"",body:""};try{const n=await G(t.bodyCipher.iv,t.bodyCipher.data);n&&typeof n=="object"&&(e=n)}catch(error){if(options&&options.strict===true)throw error;e={title:"(b\u0142\u0105d odczytu)",body:""}}if(PatientPortableMarked(e&&e.careContext))await PatientPortableModules();return Object.assign(PatientWorkspaceReadContext(e,t),RemB22Context(e.reminderContext)?{reminderContext:RemB22Context(e.reminderContext)}:{},TreatmentContextField(TreatmentContextState(e)),ProfileContextField(ProfileContextState(e)),EncounterNoteFields(e),{id:t.id,patientId:t.patientId,title:typeof e.title=="string"?e.title:"",body:typeof e.body=="string"?e.body:"",externalName:typeof e.externalName=="string"&&e.externalName?e.externalName:null,dueTime:typeof e.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(e.dueTime)?e.dueTime:null,durationMin:typeof e.durationMin=="number"&&isFinite(e.durationMin)&&e.durationMin>=5&&e.durationMin<=1440?Math.round(e.durationMin):null,category:Un(t.category),dueDateISO:t.dueDateISO||null,completedAtISO:t.completedAtISO||null,noShowAtISO:t.noShowAtISO||null,linkedAgeMonths:ye(t.linkedAgeMonths),clinicalDateISO:Ct(e&&e.clinicalDateISO!=null?e.clinicalDateISO:t.clinicalDateISO),medication:At(e&&e.medication!=null?e.medication:t.medication),labResult:LabReconcileSnapshots(null,kt(e&&e.labResult!=null?e.labResult:t.labResult),null,Ct(e&&e.clinicalDateISO!=null?e.clinicalDateISO:t.clinicalDateISO),false),seriesId:he(t.seriesId),seriesRule:Ue(t.seriesRule),ghPointId:we(t.ghPointId),recheckDays:rn(t.recheckDays),procedureType:ae(e&&e.procedureType!=null?e.procedureType:t.procedureType),waitlistPriority:oe(e&&e.waitlistPriority!=null?e.waitlistPriority:t.waitlistPriority),igf1:Ce(e&&e.igf1),createdAtISO:t.createdAtISO||null,updatedAtISO:t.updatedAtISO||null,rev:typeof t.rev=="number"&&isFinite(t.rev)?t.rev:0},/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): pole chwili tresci tylko, gdy wazne (z kotwica) */typeof t.updatedAtISO=="string"&&Bnp_chwilaTresci(t)!==t.updatedAtISO?{contentAtISO:t.contentAtISO,contentForISO:t.contentForISO}:{},/* i pole chwili oznaczenia tylko, gdy wazne (z kotwica) */typeof t.updatedAtISO=="string"&&Bnp_iso(t.stateAtISO)&&t.stateAtISO<=t.updatedAtISO&&t.stateForISO===t.updatedAtISO?{stateAtISO:t.stateAtISO,stateForISO:t.stateForISO}:{})}function Mr(t){t=String(t||"").toLowerCase();try{t=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"")}catch{}return t.replace(/ł/g,"l")}async function So(t){if(!T())throw new Error("Zaloguj si\u0119, by przeszuka\u0107 terminarz.");const e=Mr(typeof t=="string"?t.trim():"");if(e.length<2)return[];const r=(await ht()).filter(function(s){return s&&s.dueDateISO&&!CareMvpHelper(s)});if(!r.length)return[];const o=new Map;try{const s=await Xe();for(let c=0;c<s.length;c+=1){const l=s[c].header||{};o.set(s[c].patientId,{name:typeof l.name=="string"?l.name:null,birthYear:l.dobISO?Number(String(l.dobISO).slice(0,4)):null})}const i=await Tn();for(let c=0;c<i.length;c+=1){const l=i[c].header||{};o.set(i[c].patientId,{name:typeof l.name=="string"?l.name:null,birthYear:typeof l.birthYear=="number"?l.birthYear:null})}}catch{}const a=[];for(let s=0;s<r.length;s+=1){const i=r[s];let c=null,l=null,y=!1,d=!1;if(i.patientId===se)c=i.externalName||"",d=!0;else if(i.patientId===jt)c=i.externalName||"(bez nazwiska)",y=!0;else{const w=o.get(i.patientId);if(!w||w.name==null)continue;c=w.name,l=w.birthYear!=null?w.birthYear:null}Mr(c+" "+(i.title||"")+" "+(i.body||"")).indexOf(e)<0||a.push(Object.assign({},i,{patientName:c,patientBirthYear:l,isExternal:y,isActivity:d,place:d?i.externalName||"":void 0}))}return a.sort(function(s,i){const c=s.dueDateISO||"",l=i.dueDateISO||"";return c>l?-1:c<l?1:0}),a}const jt="__vilda_external__",se="__vilda_activity__";const Ab=new Map;function Ac(k,cb){if(k!==BMK_KLUCZ)PatientClinicalGuard();const prev=Ab.get(k)||Promise.resolve(),run=prev.then(function(){const lk=function(){try{return v.navigator&&v.navigator.locks&&typeof v.navigator.locks.request=="function"?v.navigator.locks:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}}();if(!lk)return cb();let st=!1;return lk.request("vilda-note-"+k,function(){return st=!0,cb()}).catch(function(er){if(st)throw er;return cb()})}),tail=run.then(function(){},function(){});return Ab.set(k,tail),tail.then(function(){Ab.get(k)===tail&&Ab.delete(k)}),run}/* P-ZAPISY-DWIE-KARTY (decyzja wlasciciela 2026-09-30: „czekaj z limitem”). Zapis pacjenta to „odczytaj glowe rekordu -> zdecyduj -> zapisz”. Dwie karty (albo dwa panele powloki app.html) zapisujace TEGO SAMEGO pacjenta liczyly na tej samej glowie: ten sam numer wersji, zgubiony licznik, a zapis z okna pytania P14 cofal to, co w tym czasie zapisala inna karta. Sekcja krytyczna savePatient idzie teraz pod blokada per pacjent (Web Locks: wspolna dla kart i ramek tego originu). Wolna - zapis rusza od razu. Zajeta - wolajacy dostaje sygnal onWait (komunikat „Czekam”) i czeka najwyzej timeoutMs (domyslnie 30 s); potem zapis konczy sie bledem vildaSaveBusy i niczego nie zapisuje, a formularz zostaje. Bez Web Locks: sama kolejka strony (Ac), jak przy notatkach. */const Ap_ZAJETA={};async function Ap(k,cb,o){const op=o&&typeof o=="object"?o:{},lk=function(){try{return v.navigator&&v.navigator.locks&&typeof v.navigator.locks.request=="function"?v.navigator.locks:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}}();if(!lk)return Ac(k,cb);const nm="vilda-save-"+k,r0=await lk.request(nm,{ifAvailable:!0},function(l){return l?cb():Ap_ZAJETA});if(r0!==Ap_ZAJETA)return r0;try{typeof op.onWait=="function"&&op.onWait()}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const ms=typeof op.timeoutMs=="number"&&op.timeoutMs>0?op.timeoutMs:3e4;let ac=null;try{ac=typeof v.AbortController=="function"?new v.AbortController:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);ac=null}let tm=null;ac&&(tm=v.setTimeout(function(){try{ac.abort()}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}},ms));try{return await lk.request(nm,ac?{signal:ac.signal}:{},function(){return tm&&(v.clearTimeout(tm),tm=null),cb()})}catch(er){PatientClinicalRethrow(er);if(er&&er.name==="AbortError"){const e2=new Error("Ten pacjent jest nadal zapisywany w innej karcie.");throw e2.vildaSaveBusy=!0,e2}throw er}finally{tm&&v.clearTimeout(tm)}}
+function he(t){if(typeof t!="string")return null;const e=t.trim();return!e||e.length>64?null:/^[A-Za-z0-9_-]+$/.test(e)?e:null}function Ue(t){if(!t||typeof t!="object")return null;const e={};return typeof t.stepDays=="number"&&isFinite(t.stepDays)&&t.stepDays>=1&&t.stepDays<=366&&(e.stepDays=Math.round(t.stepDays)),typeof t.horizonMonths=="number"&&isFinite(t.horizonMonths)&&t.horizonMonths>=1&&t.horizonMonths<=36&&(e.horizonMonths=Math.round(t.horizonMonths)),typeof t.anchorISO=="string"&&/^\d{4}-\d{2}-\d{2}$/.test(t.anchorISO)&&(e.anchorISO=t.anchorISO),typeof t.time=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t.time)&&(e.time=t.time),typeof t.durationMin=="number"&&isFinite(t.durationMin)&&t.durationMin>=5&&t.durationMin<=1440&&(e.durationMin=Math.round(t.durationMin)),Object.keys(e).length?e:null}function we(t){if(typeof t!="string")return null;const e=t.trim();return!e||e.length>64?null:/^[A-Za-z0-9_.\-]+$/.test(e)?e:null}function rn(t){var e=typeof t=="number"?t:parseInt(t,10);return!isFinite(e)||(e=Math.round(e),e<1||e>365)?null:e}function ae(t){if(typeof t!="string")return null;var e=Z(t).trim().substring(0,80);return e||null}function oe(t){if(typeof t!="string")return null;var e=t.trim();return e==="urgent"||e==="normal"?e:null}function Ce(t){if(!t||typeof t!="object")return null;var e=typeof t.value=="number"&&isFinite(t.value)&&t.value>=0&&t.value<1e5?t.value:null;if(e==null)return null;var n=typeof t.unit=="string"?Z(t.unit).trim().substring(0,20):"",r={value:e};return n&&(r.unit=n),r}var _r="clinicalScrubDoneV1",an=!1;function wo(t,e){for(var n=t&&typeof t=="object"?t:{title:"",body:""},r=!1,o=[["medication",At],["labResult",kt],["clinicalDateISO",Ct],["procedureType",ae],["waitlistPriority",oe]],a=0;a<o.length;a+=1){var s=o[a][0],i=o[a][1],c=e?i(e[s]):null;c!=null&&(r=!0,n[s]==null&&(n[s]=c))}return{content:n,changed:r}}function go(){an||setTimeout(function(){mo().catch(CareMvpBackgroundFormatError)},3e3)}async function mo(){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!(an||!T())){an=!0;try{const t=I();if(!t||typeof t.getUserMeta!="function"||typeof t.putUserMeta!="function"||typeof t.listPatientNotesForUser!="function"||typeof t.putPatientNoteForUser!="function")return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const e=await t.getUserMeta(b);if(e&&e[_r]===!0)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const n=await t.listPatientNotesForUser(b);for(let o=0;o<n.length;o+=1){if(!T())return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const a=n[o];if(!a||!a.id||a.medication==null&&a.labResult==null&&a.clinicalDateISO==null&&a.procedureType==null&&a.waitlistPriority==null)continue;let s={title:"",body:""};try{const l=await PatientRecordOpenNoteBody(a);l&&typeof l=="object"&&(s=l)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);continue}CareMvpRequireLegacyContext(s);const i=wo(s,a);if(!i.changed)continue;const c=await PatientRecordSealNoteBody(a.id,a.patientId,i.content);await t.putPatientNoteForUser(b,PatientClinicalWriteValue(b,Object.assign({},a,{bodyCipher:c,medication:null,labResult:null,clinicalDateISO:null,procedureType:null,waitlistPriority:null})))}await Bmk_zmien(b,function(r){if(!r)return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);const x=Object.assign({},r);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(x[_r]=!0,x))},PatientClinicalOptions(null,b))}finally{an=!1}}}async function Ft(t,options){let e={title:"",body:""};try{const n=await PatientRecordOpenNoteBody(t);n&&typeof n=="object"&&(e=n)}catch(error){PatientClinicalRethrow(error);if(options&&options.strict===true)throw error;e={title:"(b\u0142\u0105d odczytu)",body:""}}if(PatientPortableMarked(e&&e.careContext))await PatientPortableModules();return Object.assign(PatientWorkspaceReadContext(e,t),RemB22Context(e.reminderContext)?{reminderContext:RemB22Context(e.reminderContext)}:{},TreatmentContextField(TreatmentContextState(e)),ProfileContextField(ProfileContextState(e)),EncounterNoteFields(e),{id:t.id,patientId:t.patientId,title:typeof e.title=="string"?e.title:"",body:typeof e.body=="string"?e.body:"",externalName:typeof e.externalName=="string"&&e.externalName?e.externalName:null,dueTime:typeof e.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(e.dueTime)?e.dueTime:null,durationMin:typeof e.durationMin=="number"&&isFinite(e.durationMin)&&e.durationMin>=5&&e.durationMin<=1440?Math.round(e.durationMin):null,category:Un(t.category),dueDateISO:t.dueDateISO||null,completedAtISO:t.completedAtISO||null,noShowAtISO:t.noShowAtISO||null,linkedAgeMonths:ye(t.linkedAgeMonths),clinicalDateISO:Ct(e&&e.clinicalDateISO!=null?e.clinicalDateISO:t.clinicalDateISO),medication:At(e&&e.medication!=null?e.medication:t.medication),labResult:LabReconcileSnapshots(null,kt(e&&e.labResult!=null?e.labResult:t.labResult),null,Ct(e&&e.clinicalDateISO!=null?e.clinicalDateISO:t.clinicalDateISO),false),seriesId:he(t.seriesId),seriesRule:Ue(t.seriesRule),ghPointId:we(t.ghPointId),recheckDays:rn(t.recheckDays),procedureType:ae(e&&e.procedureType!=null?e.procedureType:t.procedureType),waitlistPriority:oe(e&&e.waitlistPriority!=null?e.waitlistPriority:t.waitlistPriority),igf1:Ce(e&&e.igf1),createdAtISO:t.createdAtISO||null,updatedAtISO:t.updatedAtISO||null,rev:typeof t.rev=="number"&&isFinite(t.rev)?t.rev:0},/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): pole chwili tresci tylko, gdy wazne (z kotwica) */typeof t.updatedAtISO=="string"&&Bnp_chwilaTresci(t)!==t.updatedAtISO?{contentAtISO:t.contentAtISO,contentForISO:t.contentForISO}:{},/* i pole chwili oznaczenia tylko, gdy wazne (z kotwica) */typeof t.updatedAtISO=="string"&&Bnp_iso(t.stateAtISO)&&t.stateAtISO<=t.updatedAtISO&&t.stateForISO===t.updatedAtISO?{stateAtISO:t.stateAtISO,stateForISO:t.stateForISO}:{})}function Mr(t){t=String(t||"").toLowerCase();try{t=t.normalize("NFD").replace(/[\u0300-\u036f]/g,"")}catch{}return t.replace(/ł/g,"l")}async function So(t){if(!T())throw new Error("Zaloguj si\u0119, by przeszuka\u0107 terminarz.");const e=Mr(typeof t=="string"?t.trim():"");if(e.length<2)return[];const r=(await ht()).filter(function(s){return s&&s.dueDateISO&&!CareMvpHelper(s)});if(!r.length)return[];const o=new Map;try{const s=await Xe();for(let c=0;c<s.length;c+=1){const l=s[c].header||{};o.set(s[c].patientId,{name:typeof l.name=="string"?l.name:null,birthYear:l.dobISO?Number(String(l.dobISO).slice(0,4)):null})}const i=await Tn();for(let c=0;c<i.length;c+=1){const l=i[c].header||{};o.set(i[c].patientId,{name:typeof l.name=="string"?l.name:null,birthYear:typeof l.birthYear=="number"?l.birthYear:null})}}catch{}const a=[];for(let s=0;s<r.length;s+=1){const i=r[s];let c=null,l=null,y=!1,d=!1;if(i.patientId===se)c=i.externalName||"",d=!0;else if(i.patientId===jt)c=i.externalName||"(bez nazwiska)",y=!0;else{const w=o.get(i.patientId);if(!w||w.name==null)continue;c=w.name,l=w.birthYear!=null?w.birthYear:null}Mr(c+" "+(i.title||"")+" "+(i.body||"")).indexOf(e)<0||a.push(Object.assign({},i,{patientName:c,patientBirthYear:l,isExternal:y,isActivity:d,place:d?i.externalName||"":void 0}))}return a.sort(function(s,i){const c=s.dueDateISO||"",l=i.dueDateISO||"";return c>l?-1:c<l?1:0}),a}const jt="__vilda_external__",se="__vilda_activity__";const Ab=new Map;function Ac(k,cb){if(k!==BMK_KLUCZ)PatientClinicalGuard();const prev=Ab.get(k)||Promise.resolve(),run=prev.then(function(){const lk=function(){try{return v.navigator&&v.navigator.locks&&typeof v.navigator.locks.request=="function"?v.navigator.locks:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}}();if(!lk)return cb();let st=!1;return lk.request("vilda-note-"+k,function(){return st=!0,cb()}).catch(function(er){if(st)throw er;return cb()})}),tail=run.then(function(){},function(){});return Ab.set(k,tail),tail.then(function(){Ab.get(k)===tail&&Ab.delete(k)}),run}/* P-ZAPISY-DWIE-KARTY (decyzja wlasciciela 2026-09-30: „czekaj z limitem”). Zapis pacjenta to „odczytaj glowe rekordu -> zdecyduj -> zapisz”. Dwie karty (albo dwa panele powloki app.html) zapisujace TEGO SAMEGO pacjenta liczyly na tej samej glowie: ten sam numer wersji, zgubiony licznik, a zapis z okna pytania P14 cofal to, co w tym czasie zapisala inna karta. Sekcja krytyczna savePatient idzie teraz pod blokada per pacjent (Web Locks: wspolna dla kart i ramek tego originu). Wolna - zapis rusza od razu. Zajeta - wolajacy dostaje sygnal onWait (komunikat „Czekam”) i czeka najwyzej timeoutMs (domyslnie 30 s); potem zapis konczy sie bledem vildaSaveBusy i niczego nie zapisuje, a formularz zostaje. Bez Web Locks: sama kolejka strony (Ac), jak przy notatkach. */const Ap_ZAJETA={};async function Ap(k,cb,o){const op=o&&typeof o=="object"?o:{},lk=function(){try{return v.navigator&&v.navigator.locks&&typeof v.navigator.locks.request=="function"?v.navigator.locks:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}}();if(!lk)return Ac(k,cb);const nm="vilda-save-"+k,r0=await lk.request(nm,{ifAvailable:!0},function(l){return l?cb():Ap_ZAJETA});if(r0!==Ap_ZAJETA)return r0;try{typeof op.onWait=="function"&&op.onWait()}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const ms=typeof op.timeoutMs=="number"&&op.timeoutMs>0?op.timeoutMs:3e4;let ac=null;try{ac=typeof v.AbortController=="function"?new v.AbortController:null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);ac=null}let tm=null;ac&&(tm=v.setTimeout(function(){try{ac.abort()}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}},ms));try{return await lk.request(nm,ac?{signal:ac.signal}:{},function(){return tm&&(v.clearTimeout(tm),tm=null),cb()})}catch(er){PatientClinicalRethrow(er);if(er&&er.name==="AbortError"){const e2=new Error("Ten pacjent jest nadal zapisywany w innej karcie.");throw e2.vildaSaveBusy=!0,e2}throw er}finally{tm&&v.clearTimeout(tm)}}
 /* KLIRENS-ISTNIEJACY-WYNIK: conditional mutations never create/resurrect an ID.
  * Default savePatientNote/removePatientNote retain their existing behaviour.
  * Every note writer/remover/merge uses Ac(id), including this guard and write.
@@ -12398,7 +13149,7 @@ async function CareMvpGuardStoredRecord(record, assertCurrent) {
   assertCurrent();
   if (!record || !record.bodyCipher) return;
   let plain = null;
-  try { plain = await G(record.bodyCipher.iv, record.bodyCipher.data); }
+  try { plain = await PatientRecordOpenNoteBody(record); }
   catch (error) { assertCurrent(); CareMvpRethrowLineage(error); }
   assertCurrent(); CareMvpRequireLegacyContext(plain);
 }
@@ -12696,7 +13447,7 @@ function CareMvpSyncEqual(left, right) {
 async function CareMvpHydrateSyncRecord(stored, incoming, assertSession) {
   if (!CareMvpSyncHydrationCandidate(stored, incoming)) return null;
   let plain;
-  try { plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); } catch { assertSession(); return null; }
+  try { plain = await PatientRecordOpenNoteBody(stored); } catch { assertSession(); return null; }
   assertSession();
   if (!plain || typeof plain !== 'object' || Array.isArray(plain)
       || Object.prototype.hasOwnProperty.call(plain, 'careContext')) return null;
@@ -12705,7 +13456,7 @@ async function CareMvpHydrateSyncRecord(stored, incoming, assertSession) {
   // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): pola chwili tresci i oznaczenia nie sa trescia — rozszerzenie odzyskane takze,
   // gdy ma je tylko jedna strona.
   if (!keys.every(function (key) { return key === 'careContext' || Bnp_POLA_CHWIL.indexOf(key) >= 0 || CareMvpSyncEqual(decoded[key], incoming[key]); })) return null;
-  const bodyCipher = await V(Object.assign({}, plain, { careContext: CareMvpContext(incoming.careContext) })); assertSession();
+  const bodyCipher = await PatientRecordSealNoteBody(stored.id,stored.patientId,Object.assign({}, plain, { careContext: CareMvpContext(incoming.careContext) })); assertSession();
   return Object.assign({}, stored, { bodyCipher });
 }
 /* Concurrent offline plan edits retain stable-ID additions and their history.
@@ -13204,7 +13955,7 @@ async function CareMvpGet(planId) {
   const patient=await I().getPatientForUser(account,stored.patientId),tomb=typeof I().getPatientNoteTombstoneForUser==='function'?await I().getPatientNoteTombstoneForUser(account,planId):null;
   if(!T()||b!==account||ot!==session)throw new Error('Sesja zmieniła się. Otwórz plan ponownie.');
   if(!patient||tomb)return null;
-  await G(stored.bodyCipher.iv, stored.bodyCipher.data);
+  await PatientRecordOpenNoteBody(stored);
   const decoded = await Ft(stored), assertCurrent = function () { if (!T() || b !== account || ot !== session) throw new Error('Sesja zmieniła się. Otwórz plan ponownie.'); }; assertCurrent();
   return CareMvpNoteProjection(decoded, CareMvpView(decoded), assertCurrent);
 }
@@ -13244,7 +13995,7 @@ async function CareMvpGetView(planId, options) {
     }
     if (state === 'usun' || state === 'zostaw') return null;
   }
-  const plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); assertCurrent();
+  const plain = await PatientRecordOpenNoteBody(stored); assertCurrent();
   const record = Object.assign({}, plain, { id: stored.id, patientId: stored.patientId, category: stored.category });
   if (Object.prototype.hasOwnProperty.call(stored, 'rev')) record.rev = stored.rev;
   else delete record.rev;
@@ -13264,7 +14015,7 @@ async function CareMvpNeedsSyncRepair() {
   const notes = await adapter.listPatientNotesForUser(account); assertSession();
   for (const note of notes) {
     if (!note || note.category !== 'care-plan') continue;
-    const plain = await G(note.bodyCipher.iv, note.bodyCipher.data); assertSession();
+    const plain = await PatientRecordOpenNoteBody(note); assertSession();
     if (PatientPortableMarked(plain && plain.careContext)) await PatientPortableModules();
     const context = PatientPortableContext(plain && plain.careContext);
     if (!context || context.role !== 'plan') return true;
@@ -13284,7 +14035,7 @@ async function CareMvpList(options) {
     if (!T() || b !== account || ot !== session) throw new Error('Sesja zmieniła się. Otwórz Plany opieki ponownie.');
     VaultStrictReadAssert(strictSession);
     if (!note || note.category !== 'care-plan' || patientId && note.patientId !== patientId || !patients.has(note.patientId)) continue;
-    try { await G(note.bodyCipher.iv, note.bodyCipher.data); }
+    try { await PatientRecordOpenNoteBody(note); }
     catch (error) { VaultStrictReadAssert(strictSession); throw error; }
     VaultStrictReadAssert(strictSession);
     let decoded;
@@ -13305,7 +14056,7 @@ async function CareMvpDetachHistoricalParent(parent, decoded, note, assertCurren
   context.log.push({ dateISO: CareMvpToday(), text: 'Odłączono od planu termin zachowany w historii. Rezerwacja pozostaje w Terminarzu.', calendarDetach: { version: 1, noteId: note.id, stepId: note.careContext.stepId } });
   await CareMvpCommitLineage(context, decoded.title, before, decoded.title, lineage.stamp, operationId, 'detachCalendarOriginal', context.status === 'active', false, fingerprint, assertCurrent); assertCurrent();
   context.operations.push({ id: operationId, fingerprint }); context.operations = context.operations.slice(-100);
-  const plain = await G(parent.bodyCipher.iv, parent.bodyCipher.data); assertCurrent();
+  const plain = await PatientRecordOpenNoteBody(parent); assertCurrent();
   const bodyCipher = await V(Object.assign({}, plain, { careContext: context })); assertCurrent();
   return Object.assign({}, parent, { bodyCipher, rev: (parent.rev || 0) + 1, updatedAtISO: new Date().toISOString() });
 }
@@ -13329,7 +14080,7 @@ async function CareMvpWriteCalendarOriginal(payload, note, plan, relation) {cons
   if (explicitDetach) {
     const original = await adapter.getPatientNoteForUser(account, note.id); assertCurrent();
     if (!original || (original.rev || 0) !== note.rev) return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ id: note.id, saved: false, reason: 'conflict', conflict: true });
-    const plain = await G(original.bodyCipher.iv, original.bodyCipher.data); assertCurrent(); const prepared = await G(next.bodyCipher.iv, next.bodyCipher.data); assertCurrent();
+    const plain = await PatientRecordOpenNoteBody(original); assertCurrent(); const prepared = await PatientRecordOpenNoteBody(next); assertCurrent();
     // E3-PR0b2b: tresc pochodzi z edycji — bez pol chwili tresci i oznaczenia poprzedniego rekordu (kotwica i tak je uniewaznia).
     const bodyCipher = await V(Object.assign({}, plain, prepared, { careContext: null })); assertCurrent(); next = Object.assign({}, Bnp_bezChwil(original), next, { bodyCipher });
   }
@@ -13517,7 +14268,7 @@ async function CareMvpMutate(input, binding) {
     if (typeof adapter.commitCarePlanForUser !== 'function') throw new Error('Odśwież aplikację, aby zapisać plan opieki.');
     const raw = await adapter.getPatientNoteForUser(account, planId); assertSession();
     let current = null;
-    if (raw) { await G(raw.bodyCipher.iv, raw.bodyCipher.data); current = await Ft(raw); assertSession(); }
+    if (raw) { await PatientRecordOpenNoteBody(raw); current = await Ft(raw); assertSession(); }
     if (current && current.patientId !== request.patientId) return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ saved: false, reason: 'patient-mismatch', conflict: true });
     let context = current && CareMvpContext(current.careContext);
     if (context && context.role !== 'plan') return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ saved: false, reason: 'conflict', conflict: true });
@@ -13542,7 +14293,7 @@ async function CareMvpMutate(input, binding) {
       if (cache.has(noteId)) return PatientClinicalWriteValue(PatientClinicalOperationAccount,cache.get(noteId));
       const stored = await adapter.getPatientNoteForUser(account, noteId); assertSession();
       if (stored && stored.patientId !== request.patientId) throw new Error('Wpis należy do innego pacjenta.');
-      let note = null, plain = null; if (stored) { plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); assertSession(); note = await Ft(stored); assertSession(); }
+      let note = null, plain = null; if (stored) { plain = await PatientRecordOpenNoteBody(stored); assertSession(); note = await Ft(stored); assertSession(); }
       const item = { stored, note, plain }; cache.set(noteId, item); return PatientClinicalWriteValue(PatientClinicalOperationAccount,item);
     };
     const queue = async function (noteId, payload) {
@@ -14021,7 +14772,7 @@ function PatientClinicalMetadataDb(account, record, db) { PatientClinicalGuardMe
 function PatientClinicalTagMetadataRecord(options, record) {
   if (options && PatientClinicalMetadataOptions.has(options)) PatientClinicalMetadataRecords.set(record, PatientClinicalMetadataOptions.get(options));
 }
-function PatientClinicalRethrow(error) { if (error && error.code === 'PATIENT_AUTHORITY_UNAVAILABLE') throw error; }
+function PatientClinicalRethrow(error) { if (error && (error.code === 'PATIENT_AUTHORITY_UNAVAILABLE' || (typeof error.code==='string' && error.code.startsWith('PATIENT_RECORD_')))) throw error; }
 function PatientClinicalOptions(options, account) {
   const tagged = Object.assign({}, options && typeof options === 'object' ? options : null);
   PatientClinicalMetadataOptions.set(tagged, account === undefined ? b : account); return tagged;
@@ -14212,7 +14963,9 @@ async function CareTplWithLifecycle(userId, action, removed) {
     try { const value = v.localStorage && v.localStorage.getItem(CareTplLifecycleKey(userId)); if (value && JSON.parse(value).operationId === marker.operationId) { if (completed && removed) v.localStorage.setItem(CareTplLifecycleKey(userId), JSON.stringify({ state: 'removed', operationId: marker.operationId })); else v.localStorage.removeItem(CareTplLifecycleKey(userId)); } } catch {}
   }
 }
-async function CareTplRemoveUser(userId, password, Bru_z) {const PatientClinicalOperationAccount=userId;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard(userId); if (typeof userId !== 'string' || !userId) return PatientClinicalWriteValue(PatientClinicalOperationAccount,xa(userId, password, Bru_z)); return PatientClinicalWriteValue(PatientClinicalOperationAccount,CareTplWithLifecycle(userId, function () { return PatientClinicalWriteValue(PatientClinicalOperationAccount,xa(userId, password, Bru_z)); }, true)); }
+async function CareTplRemoveUser(userId, authorization, Bru_z) {const PatientClinicalOperationAccount=userId;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard(userId);
+  return PatientClinicalWriteValue(PatientClinicalOperationAccount,CareTplWithLifecycle(userId, function () { return PatientClinicalWriteValue(PatientClinicalOperationAccount,xa(userId, authorization, Bru_z)); }, true));
+}
 async function CareTplRotateIdentity(password) {const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();
   if (!T() || !B) return PatientClinicalWriteValue(PatientClinicalOperationAccount,za(password));
   const account = b, session = ot, adapter = I(), seed = it;
@@ -14372,7 +15125,7 @@ async function RemB22SaveOutcome(input, binding) {
     if (calendarOriginal && typeof adapter.commitCarePlanForUser !== 'function') throw new Error('Odśwież aplikację, aby zapisać powiązany termin.');
     const original = await adapter.getPatientNoteForUser(account, request.id); assertSession();
     if (!original) return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ saved: false, reason: 'missing' });
-    await G(original.bodyCipher.iv, original.bodyCipher.data); assertSession();
+    await PatientRecordOpenNoteBody(original); assertSession();
     const current = await Ft(original); assertSession();
     if (!current || current.patientId !== request.patientId) return PatientClinicalWriteValue(PatientClinicalOperationAccount,{ saved: false, reason: 'missing' });
     if (current.reminderContext && current.reminderContext.operationId === request.operationId) {
@@ -14428,7 +15181,7 @@ async function RemB22SaveOutcome(input, binding) {
   }));
 }
 
-async function ie(t,e){CareMvpRequireLegacyContext(t);const k=t&&typeof t=="object"&&typeof t.id=="string"&&t.id?t.id:null;return k?Ac(k,async function(){if(!e){const CareMvpSaved=await CareMvpLegacyWrite(t);if(CareMvpSaved)return CareMvpSaved;}return Ad(t,e)}):Ad(t,e)}async function Ad(t,e){Bem_krokStart();try{const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);/* P-SESJA-ZAPISU (przeglad 2, N2): e.Bses_s — sesja operacji wolajacej („Scal pacjentow” podaje Bsc_s z Bses_opcje). Z nia Bpz_pilnuj po czekaniu na blokade notatki (Ac) i po kazdym await az do powiadomienia — przed V, przed zapisem notatki i przed zapisem albo zdjeciem nagrobka (Bnp_poZapisie); inna sesja: SESSION_CHANGED, bez zapisu i bez powiadomienia. Bez niej (zwykle wywolania savePatientNote) bez zmian. */Bpz_pilnuj(e);if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 notatk\u0119 pacjenta.");if(!t||typeof t!="object")throw new Error("savePatientNote: brak payloadu.");CareMvpRequireLegacyContext(t);if(typeof t.patientId!="string"||!t.patientId.length)throw new Error("savePatientNote: brak patientId.");/* P-NOTATKI-1 (D2, 2026-09-18): notatka nie moze trafic do pacjenta z wygrywajacym nagrobkiem (usuniety tu albo na innym urzadzeniu) — byla niewidoczna wszedzie i wracala przy imporcie. Pseudopacjenci modulow (__vilda_*) sa wylaczeni. */let Qs0=null;if(t.patientId!==se&&t.patientId.indexOf("__vilda")!==0)try{const Qs1=I();if(Qs1&&typeof Qs1.listTombstonesForUser=="function"){const Qs2=await Qs1.listTombstonesForUser(b);for(let Qs3=0;Qs3<Qs2.length;Qs3+=1){const Qs4=Qs2[Qs3];if(Qs4&&Qs4.patientId===t.patientId&&Qs4.deletedAtISO){Qs0=Qs4;break}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);Qs0=null}Bpz_pilnuj(e);if(Qs0)throw new Error("savePatientNote: pacjent zosta\u0142 usuni\u0119ty \u2014 notatki nie mo\u017Cna zapisa\u0107.");let CareMvpExistingContext=null,CareMvpExistingNull=false;let RemB22ExistingContext=null;let EncounterPrevious=null;let TreatmentExistingContext={present:false};let ProfileExistingContext={present:false};let n=Z(typeof t.title=="string"?t.title:"").trim(),r=Z(typeof t.body=="string"?t.body:""),o=Un(t.category),a=Cn(t.dueDateISO);const Ap=Object.prototype.hasOwnProperty.call(t,"title"),Aq=Object.prototype.hasOwnProperty.call(t,"body"),Au=Object.prototype.hasOwnProperty.call(t,"category"),Av=Object.prototype.hasOwnProperty.call(t,"dueDateISO");let s=typeof t.id=="string"&&t.id?t.id:null,i=!1,c=null,l=null,y=null,d=null,p=null,w=null,h=null,O=null,u=null,f=null,m=null,E=null,_=null,A=null,N=null,C=null,Q=null,J=0,Qbu0="",Qnp_c="",Qnp_k=null,Qnp_o=null,Qnp_a=null,Qnp_p=null,Qnp_t=null,Qnp_b=null,Qnp_sz=null,Qnp_R="",Qnp_s="";if(s){const S=await I().getPatientNoteForUser(b,s);Bpz_pilnuj(e);if(S){Au||(o=Un(S.category)),Av||(a=Cn(S.dueDateISO)),c=S.createdAtISO||null,Qbu0=S.updatedAtISO||"",Qnp_c=Bnp_chwilaTresci(S),Qnp_s=Bnp_chwilaStanu(S),Qnp_k=S.category,Qnp_o=Un(S.category),Qnp_a=Cn(S.dueDateISO),Qnp_p=S.patientId,J=typeof S.rev=="number"&&isFinite(S.rev)?S.rev:0,l=S.completedAtISO||null,y=S.noShowAtISO||null,d=ye(S.linkedAgeMonths),O=he(S.seriesId),u=Ue(S.seriesRule),_=we(S.ghPointId),A=rn(S.recheckDays);try{const g=await G(S.bodyCipher.iv,S.bodyCipher.data);Bpz_pilnuj(e);if(e&&e.token===VildaExistingNoteUpdateToken)e.beforeCommit();CareMvpRequireLegacyContext(g);CareMvpExistingContext=PatientPortableContext(g&&g.careContext);CareMvpExistingNull=!!g&&Object.prototype.hasOwnProperty.call(g,"careContext")&&g.careContext===null;RemB22ExistingContext=RemB22Context(g&&g.reminderContext);EncounterPrevious=g;TreatmentExistingContext=TreatmentContextState(g);ProfileExistingContext=ProfileContextState(g);Qnp_t=Z(g&&typeof g.title=="string"?g.title:"").trim();Qnp_b=Z(g&&typeof g.body=="string"?g.body:"");Ap||(n=Z(g&&typeof g.title=="string"?g.title:"").trim()),Aq||(r=Z(g&&typeof g.body=="string"?g.body:"")),g&&typeof g.externalName=="string"&&g.externalName&&(f=g.externalName),g&&typeof g.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(g.dueTime)&&(m=g.dueTime),g&&typeof g.durationMin=="number"&&isFinite(g.durationMin)&&g.durationMin>=5&&g.durationMin<=1440&&(E=Math.round(g.durationMin)),Q=Ce(g&&g.igf1),p=Ct(g&&g.clinicalDateISO!=null?g.clinicalDateISO:S.clinicalDateISO),w=At(g&&g.medication!=null?g.medication:S.medication),h=kt(g&&g.labResult!=null?g.labResult:S.labResult),N=ae(g&&g.procedureType!=null?g.procedureType:S.procedureType),C=oe(g&&g.waitlistPriority!=null?g.waitlistPriority:S.waitlistPriority)}catch(CareMvpReadError){PatientClinicalRethrow(CareMvpReadError);Bpz_pilnuj(e);if(e&&e.token===VildaExistingNoteUpdateToken)e.beforeCommit();CareMvpRethrowRecordError(CareMvpReadError);/* E3-PR0b2a (P-KONFLIKT-ZAPISU-NOTATKI): zapis samego stanu albo terminu (ladunek bez tytulu i tresci - przyciski stanu, Terminarz) na nieczytelnym szyfrogramie nie moze podmienic oryginalu pustym tytulem i trescia; dotyczy tez wpisu Terminarza bez pacjenta, ktorego nie zatrzymuje bramka "tytul albo tresc". Komunikat dla lekarza - Przypomnienia i Terminarz pokazuja go wprost. *//* E3-PR0b2b: przeniesienie przy „Scal pacjentow” i „spoza bazy” (Bnp_zPrzeniesienia) — szyfrogram zostaje bez ponownego szyfrowania (zmienia sie karta i metadane), oryginal nie ginie; pola kliniczne starego zapisu (lek, data kliniczna, wynik, zabieg, priorytet) zostaja w metadanych rekordu, bo nowego szyfrogramu nie ma. */if(!Ap&&!Aq&&e&&e.Bnp_przen===!0)Qnp_sz=S.bodyCipher;else if(!Ap&&!Aq)throw new Error("Nie mo\u017Cna odczyta\u0107 zapisanej tre\u015Bci tej notatki \u2014 nic nie zapisano, notatka zostaje bez zmian.");f=null,m=null,E=null,Q=null,p=Ct(S.clinicalDateISO),w=At(S.medication),h=kt(S.labResult),N=ae(S.procedureType),C=oe(S.waitlistPriority)}}else i=!0}else s=ne(),i=!0;/* P-NOTATKI-1 (G6): wskrzeszenie notatki startuje od rev z nagrobka (a nie od zera). */if(i&&typeof s=="string"&&s)try{const Qr1=I();if(Qr1&&typeof Qr1.listPatientNoteTombstonesForUser=="function"){const Qr2=await Qr1.listPatientNoteTombstonesForUser(b);for(let Qr3=0;Qr3<Qr2.length;Qr3+=1){const Qr4=Qr2[Qr3];Qr4&&Qr4.id===s&&(Bnp_iso(Qr4.deletedAtISO)&&Qr4.deletedAtISO>Qnp_R&&(Qnp_R=Qr4.deletedAtISO),typeof Qr4.rev=="number"&&isFinite(Qr4.rev)&&Qr4.rev>J&&(J=Qr4.rev))}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(e);if(i&&e&&e.Bnp_przen===!0)/* E3-PR0b2b: przeniesienie notatki usunietej w oknie (inna karta, scalenie) — pominiete, bez wskrzeszenia; nagrobek zostaje. */return PatientClinicalWriteValue(PatientClinicalOperationAccount,{id:s,isNew:!1,skipped:!0,reason:"deleted"});if(i&&typeof t.id=="string"&&t.id&&!Aq&&(!Ap||t.patientId===se&&!Au))/* E3-PR0b2a: notatka usunieta miedzy odczytem przycisku a blokada - zdanie dla lekarza zamiast nazwy funkcji (Przypomnienia i Terminarz pokazuja komunikat wprost). E3-PR0b2b: takze Terminarz „Edytuj osobe” na wpisie bez pacjenta (nazwa osoby i tytul = nazwa, bez tresci i kategorii) — wpis usuniety w innej karcie nie wraca bez tresci i terminu; nowy wpis nieobecnosci (z kategoria) jak dotad. */throw new Error("Ta notatka ju\u017C nie istnieje \u2014 zosta\u0142a w mi\u0119dzyczasie usuni\u0119ta (w innej karcie albo na innym urz\u0105dzeniu). Nic nie zapisano; od\u015Bwie\u017C list\u0119.");if(e&&e.Bnp_przen===!0&&!n)n="(wpis)";if(!n&&!r&&t.patientId!==se)throw new Error("savePatientNote: notatka musi mie\u0107 tytu\u0142 lub tre\u015B\u0107.");
+async function ie(t,e){CareMvpRequireLegacyContext(t);const k=t&&typeof t=="object"&&typeof t.id=="string"&&t.id?t.id:null;return k?Ac(k,async function(){if(!e){const CareMvpSaved=await CareMvpLegacyWrite(t);if(CareMvpSaved)return CareMvpSaved;}return Ad(t,e)}):Ad(t,e)}async function Ad(t,e){Bem_krokStart();try{const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);/* P-SESJA-ZAPISU (przeglad 2, N2): e.Bses_s — sesja operacji wolajacej („Scal pacjentow” podaje Bsc_s z Bses_opcje). Z nia Bpz_pilnuj po czekaniu na blokade notatki (Ac) i po kazdym await az do powiadomienia — przed V, przed zapisem notatki i przed zapisem albo zdjeciem nagrobka (Bnp_poZapisie); inna sesja: SESSION_CHANGED, bez zapisu i bez powiadomienia. Bez niej (zwykle wywolania savePatientNote) bez zmian. */Bpz_pilnuj(e);if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 notatk\u0119 pacjenta.");if(!t||typeof t!="object")throw new Error("savePatientNote: brak payloadu.");CareMvpRequireLegacyContext(t);if(typeof t.patientId!="string"||!t.patientId.length)throw new Error("savePatientNote: brak patientId.");/* P-NOTATKI-1 (D2, 2026-09-18): notatka nie moze trafic do pacjenta z wygrywajacym nagrobkiem (usuniety tu albo na innym urzadzeniu) — byla niewidoczna wszedzie i wracala przy imporcie. Pseudopacjenci modulow (__vilda_*) sa wylaczeni. */let Qs0=null;if(t.patientId!==se&&t.patientId.indexOf("__vilda")!==0)try{const Qs1=I();if(Qs1&&typeof Qs1.listTombstonesForUser=="function"){const Qs2=await Qs1.listTombstonesForUser(b);for(let Qs3=0;Qs3<Qs2.length;Qs3+=1){const Qs4=Qs2[Qs3];if(Qs4&&Qs4.patientId===t.patientId&&Qs4.deletedAtISO){Qs0=Qs4;break}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);Qs0=null}Bpz_pilnuj(e);if(Qs0)throw new Error("savePatientNote: pacjent zosta\u0142 usuni\u0119ty \u2014 notatki nie mo\u017Cna zapisa\u0107.");let CareMvpExistingContext=null,CareMvpExistingNull=false;let RemB22ExistingContext=null;let EncounterPrevious=null;let TreatmentExistingContext={present:false};let ProfileExistingContext={present:false};let n=Z(typeof t.title=="string"?t.title:"").trim(),r=Z(typeof t.body=="string"?t.body:""),o=Un(t.category),a=Cn(t.dueDateISO);const Ap=Object.prototype.hasOwnProperty.call(t,"title"),Aq=Object.prototype.hasOwnProperty.call(t,"body"),Au=Object.prototype.hasOwnProperty.call(t,"category"),Av=Object.prototype.hasOwnProperty.call(t,"dueDateISO");let s=typeof t.id=="string"&&t.id?t.id:null,i=!1,c=null,l=null,y=null,d=null,p=null,w=null,h=null,O=null,u=null,f=null,m=null,E=null,_=null,A=null,N=null,C=null,Q=null,J=0,Qbu0="",Qnp_c="",Qnp_k=null,Qnp_o=null,Qnp_a=null,Qnp_p=null,Qnp_t=null,Qnp_b=null,Qnp_sz=null,Qnp_R="",Qnp_s="";if(s){const S=await I().getPatientNoteForUser(b,s);Bpz_pilnuj(e);if(S){Au||(o=Un(S.category)),Av||(a=Cn(S.dueDateISO)),c=S.createdAtISO||null,Qbu0=S.updatedAtISO||"",Qnp_c=Bnp_chwilaTresci(S),Qnp_s=Bnp_chwilaStanu(S),Qnp_k=S.category,Qnp_o=Un(S.category),Qnp_a=Cn(S.dueDateISO),Qnp_p=S.patientId,J=typeof S.rev=="number"&&isFinite(S.rev)?S.rev:0,l=S.completedAtISO||null,y=S.noShowAtISO||null,d=ye(S.linkedAgeMonths),O=he(S.seriesId),u=Ue(S.seriesRule),_=we(S.ghPointId),A=rn(S.recheckDays);try{const g=await PatientRecordOpenNoteBody(S);Bpz_pilnuj(e);if(e&&e.token===VildaExistingNoteUpdateToken)e.beforeCommit();CareMvpRequireLegacyContext(g);CareMvpExistingContext=PatientPortableContext(g&&g.careContext);CareMvpExistingNull=!!g&&Object.prototype.hasOwnProperty.call(g,"careContext")&&g.careContext===null;RemB22ExistingContext=RemB22Context(g&&g.reminderContext);EncounterPrevious=g;TreatmentExistingContext=TreatmentContextState(g);ProfileExistingContext=ProfileContextState(g);Qnp_t=Z(g&&typeof g.title=="string"?g.title:"").trim();Qnp_b=Z(g&&typeof g.body=="string"?g.body:"");Ap||(n=Z(g&&typeof g.title=="string"?g.title:"").trim()),Aq||(r=Z(g&&typeof g.body=="string"?g.body:"")),g&&typeof g.externalName=="string"&&g.externalName&&(f=g.externalName),g&&typeof g.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(g.dueTime)&&(m=g.dueTime),g&&typeof g.durationMin=="number"&&isFinite(g.durationMin)&&g.durationMin>=5&&g.durationMin<=1440&&(E=Math.round(g.durationMin)),Q=Ce(g&&g.igf1),p=Ct(g&&g.clinicalDateISO!=null?g.clinicalDateISO:S.clinicalDateISO),w=At(g&&g.medication!=null?g.medication:S.medication),h=kt(g&&g.labResult!=null?g.labResult:S.labResult),N=ae(g&&g.procedureType!=null?g.procedureType:S.procedureType),C=oe(g&&g.waitlistPriority!=null?g.waitlistPriority:S.waitlistPriority)}catch(CareMvpReadError){PatientClinicalRethrow(CareMvpReadError);Bpz_pilnuj(e);if(e&&e.token===VildaExistingNoteUpdateToken)e.beforeCommit();CareMvpRethrowRecordError(CareMvpReadError);/* E3-PR0b2a (P-KONFLIKT-ZAPISU-NOTATKI): zapis samego stanu albo terminu (ladunek bez tytulu i tresci - przyciski stanu, Terminarz) na nieczytelnym szyfrogramie nie moze podmienic oryginalu pustym tytulem i trescia; dotyczy tez wpisu Terminarza bez pacjenta, ktorego nie zatrzymuje bramka "tytul albo tresc". Komunikat dla lekarza - Przypomnienia i Terminarz pokazuja go wprost. *//* E3-PR0b2b: przeniesienie przy „Scal pacjentow” i „spoza bazy” (Bnp_zPrzeniesienia) — szyfrogram zostaje bez ponownego szyfrowania (zmienia sie karta i metadane), oryginal nie ginie; pola kliniczne starego zapisu (lek, data kliniczna, wynik, zabieg, priorytet) zostaja w metadanych rekordu, bo nowego szyfrogramu nie ma. */if(!Ap&&!Aq&&e&&e.Bnp_przen===!0&&!PatientRecordIsProfileId(S.id))Qnp_sz=S.bodyCipher;else if(!Ap&&!Aq)throw new Error("Nie mo\u017Cna odczyta\u0107 zapisanej tre\u015Bci tej notatki \u2014 nic nie zapisano, notatka zostaje bez zmian.");f=null,m=null,E=null,Q=null,p=Ct(S.clinicalDateISO),w=At(S.medication),h=kt(S.labResult),N=ae(S.procedureType),C=oe(S.waitlistPriority)}}else i=!0}else s=ne(),i=!0;/* P-NOTATKI-1 (G6): wskrzeszenie notatki startuje od rev z nagrobka (a nie od zera). */if(i&&typeof s=="string"&&s)try{const Qr1=I();if(Qr1&&typeof Qr1.listPatientNoteTombstonesForUser=="function"){const Qr2=await Qr1.listPatientNoteTombstonesForUser(b);for(let Qr3=0;Qr3<Qr2.length;Qr3+=1){const Qr4=Qr2[Qr3];Qr4&&Qr4.id===s&&(Bnp_iso(Qr4.deletedAtISO)&&Qr4.deletedAtISO>Qnp_R&&(Qnp_R=Qr4.deletedAtISO),typeof Qr4.rev=="number"&&isFinite(Qr4.rev)&&Qr4.rev>J&&(J=Qr4.rev))}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(e);if(i&&e&&e.Bnp_przen===!0)/* E3-PR0b2b: przeniesienie notatki usunietej w oknie (inna karta, scalenie) — pominiete, bez wskrzeszenia; nagrobek zostaje. */return PatientClinicalWriteValue(PatientClinicalOperationAccount,{id:s,isNew:!1,skipped:!0,reason:"deleted"});if(i&&typeof t.id=="string"&&t.id&&!Aq&&(!Ap||t.patientId===se&&!Au))/* E3-PR0b2a: notatka usunieta miedzy odczytem przycisku a blokada - zdanie dla lekarza zamiast nazwy funkcji (Przypomnienia i Terminarz pokazuja komunikat wprost). E3-PR0b2b: takze Terminarz „Edytuj osobe” na wpisie bez pacjenta (nazwa osoby i tytul = nazwa, bez tresci i kategorii) — wpis usuniety w innej karcie nie wraca bez tresci i terminu; nowy wpis nieobecnosci (z kategoria) jak dotad. */throw new Error("Ta notatka ju\u017C nie istnieje \u2014 zosta\u0142a w mi\u0119dzyczasie usuni\u0119ta (w innej karcie albo na innym urz\u0105dzeniu). Nic nie zapisano; od\u015Bwie\u017C list\u0119.");if(e&&e.Bnp_przen===!0&&!n)n="(wpis)";if(!n&&!r&&t.patientId!==se)throw new Error("savePatientNote: notatka musi mie\u0107 tytu\u0142 lub tre\u015B\u0107.");
 /* P-NOTATKI-3 (G14b, decyzja wlasciciela D10): pelny mechanizm konfliktu edycji.
    Edytor moze podac baseRev - numer wersji, ktora mial na ekranie w chwili otwarcia.
    Jesli sejf ma wyzszy, ktos zapisal w miedzyczasie (drugie urzadzenie albo scalanie):
@@ -14439,7 +15192,7 @@ async function ie(t,e){CareMvpRequireLegacyContext(t);const k=t&&typeof t=="obje
    E3-PR0b2a (P-KONFLIKT-ZAPISU-NOTATKI): wolajacy moze podac tez baseUpdatedAtISO - chwile zapisu
    wersji pokazanej lekarzowi. Gdy jest (niepusty napis), decyduje tylko ona: scalanie przy rownym
    rev podmienia tresc i chwile, a rev zostaje. Bez niej - jak dotad, po rev. */
-if(!i&&(typeof t.baseUpdatedAtISO=="string"&&t.baseUpdatedAtISO!==""?Qbu0!==t.baseUpdatedAtISO:typeof t.baseRev=="number"&&isFinite(t.baseRev)&&t.baseRev<J)){let Qcf0=null;try{Qcf0=await Fe(s)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(e);/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): ta sama widoczna wersja — przy innej chwili zapisu wersja w sejfie rowna wersji pokazanej lekarzowi (t.baseNote) we wszystkich polach odczytu nie jest konfliktem (ratunek D-21, import karty, zapis samego rev); zapis idzie dalej jak bez konfliktu. */if(!Bnp_takSamoWidoczna(Qcf0,t.baseNote,s,t.baseUpdatedAtISO))return PatientClinicalWriteValue(PatientClinicalOperationAccount,{id:s,isNew:!1,conflict:!0,rev:J,current:Qcf0})}/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): stempel zapisu (Bnp_chwilaNotatki, jak D-7) — „teraz”, ale pozniej niz poprawiana wersja, a przy wskrzeszeniu („Zostaw notatke”) pozniej niz nagrobek, ktory ten zapis zna (nagrobek z przyszlosci, G13, albo stempel tuz przed usunieciem); plany opieki (kategoria albo kontekst w ladunku lub w zapisanej tresci) i nowa notatka — „teraz”. */const Qnp_pl=o==="care-plan"||Qnp_k==="care-plan"||!!CareMvpExistingContext||Bnp_planOpieki(t),$=!Qnp_pl&&(i?Qnp_R:Qbu0)?Bnp_chwilaNotatki(i?Qnp_R:Qbu0):new Date().toISOString();c||(c=$);let tt;Object.prototype.hasOwnProperty.call(t,"completedAtISO")?tt=re(t.completedAtISO):tt=l;let wt;Object.prototype.hasOwnProperty.call(t,"noShowAtISO")?wt=re(t.noShowAtISO):wt=y;let Et;Object.prototype.hasOwnProperty.call(t,"linkedAgeMonths")?Et=ye(t.linkedAgeMonths):Et=d;let Nt;Object.prototype.hasOwnProperty.call(t,"clinicalDateISO")?Nt=Ct(t.clinicalDateISO):Nt=p;let Tt;Object.prototype.hasOwnProperty.call(t,"medication")?Tt=At(t.medication):Tt=w;let St;Object.prototype.hasOwnProperty.call(t,"labResult")?St=kt(t.labResult):St=h;St=LabReconcileSnapshots(h,St,p,Nt,true);let Dt;Object.prototype.hasOwnProperty.call(t,"seriesId")?Dt=he(t.seriesId):Dt=O;let dt;Object.prototype.hasOwnProperty.call(t,"seriesRule")?dt=Ue(t.seriesRule):dt=u;let P;Object.prototype.hasOwnProperty.call(t,"ghPointId")?P=we(t.ghPointId):P=_;let F;Object.prototype.hasOwnProperty.call(t,"igf1")?F=Ce(t.igf1):F=Q;let j;Object.prototype.hasOwnProperty.call(t,"recheckDays")?j=rn(t.recheckDays):j=A;let W;Object.prototype.hasOwnProperty.call(t,"procedureType")?W=ae(t.procedureType):W=N;let X;Object.prototype.hasOwnProperty.call(t,"waitlistPriority")?X=oe(t.waitlistPriority):X=C;let K;Object.prototype.hasOwnProperty.call(t,"externalName")?typeof t.externalName=="string"&&t.externalName.trim()?K=Z(t.externalName).trim().slice(0,120)||null:K=null:K=f;let H;Object.prototype.hasOwnProperty.call(t,"dueTime")?typeof t.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t.dueTime)?H=t.dueTime:H=null:H=m;let R;Object.prototype.hasOwnProperty.call(t,"durationMin")?typeof t.durationMin=="number"&&isFinite(t.durationMin)&&t.durationMin>=5&&t.durationMin<=1440?R=Math.round(t.durationMin):R=null:R=E;const CareMvpHasContext=Object.prototype.hasOwnProperty.call(t,"careContext"),CareMvpNextContext=CareMvpHasContext?PatientPortableContext(t.careContext):CareMvpExistingContext,CareMvpNextNull=CareMvpHasContext?t.careContext===null:CareMvpExistingNull;const RemB22NextContext=Object.prototype.hasOwnProperty.call(t,"reminderContext")?RemB22Context(t.reminderContext):RemB22ExistingContext;const TreatmentNextContext=TreatmentContextWrite(t,TreatmentExistingContext,e);const ProfileNextContext=ProfileContextWrite(t,ProfileExistingContext,e);const Y=Qnp_sz||await V(Object.assign({title:n,body:r,externalName:K,dueTime:H,durationMin:R,igf1:F,medication:Tt,labResult:St,clinicalDateISO:Nt,procedureType:W,waitlistPriority:X},RemB22NextContext?{reminderContext:RemB22NextContext}:{},CareMvpNextContext?{careContext:CareMvpNextContext}:CareMvpNextNull?{careContext:null}:{},TreatmentContextField(TreatmentNextContext),ProfileContextField(ProfileNextContext),EncounterNoteOrigin(t,EncounterPrevious,i))),nt={id:s,patientId:t.patientId,bodyCipher:Y,category:o,dueDateISO:a,completedAtISO:tt,noShowAtISO:wt,linkedAgeMonths:Et,clinicalDateISO:Qnp_sz?Nt:null,medication:Qnp_sz?Tt:null,labResult:Qnp_sz?St:null,seriesId:Dt,seriesRule:dt,ghPointId:P,recheckDays:j,procedureType:Qnp_sz?W:null,waitlistPriority:Qnp_sz?X:null,createdAtISO:c,updatedAtISO:$,rev:J+1};/* E3-PR0b2b: zapis, ktory tresci nie zmienia (te same znormalizowane pola tresci przed i po i ta sama karta — np. „wykonane”, „nie zglosil sie”, cofniecie), i przeniesienie zachowuja chwile tresci zapisanej wersji (pole z kotwica $); nowa tresc, nieczytelny szyfrogram, wskrzeszenie i plany — bez pola (chwila tresci = chwila zapisu). Pola chwil z ladunku wolajacego nie przechodza (rekord budowany od nowa). */if(!i&&!Qnp_pl){const Qnp_bez=!!e&&e.Bnp_przen===!0||Qnp_t!==null&&t.patientId===Qnp_p&&Bnp_kanon([n,r,o,a,K,H,R,F,Nt,Tt,St,W,X,Et,Dt,dt,P,j,CareMvpNextNull,RemB22NextContext||null,TreatmentNextContext,ProfileNextContext])===Bnp_kanon([Qnp_t,Qnp_b,Qnp_o,Qnp_a,f,m,E,Q,p,w,h,N,C,d,O,u,_,A,CareMvpExistingNull,RemB22ExistingContext||null,TreatmentExistingContext,ProfileExistingContext]);Qnp_bez&&Bnp_ustawChwileTresci(nt,Qnp_c)}/* E3-PR0b2b: chwila oznaczenia — zapis, ktory zmienia oznaczenie („wykonane”, „nie zglosil sie”, cofniecie; nowa notatka z oznaczeniem), daje mu chwile tego zapisu ($); inny zapis zachowuje chwile oznaczenia zapisanej wersji (pole z kotwica $). Przelozenie wpisu otwartego (inny termin, wynik bez oznaczenia — „Przeloz”, Terminarz, edytor, formularz wykonania z akcja „przeloz”) potwierdza oznaczenie „otwarte” z chwila tego zapisu: wpis zamkniety w tym czasie na innym urzadzeniu wczesniej wraca otwarty z nowym terminem (zamiar przelozenia: wroc w nowym terminie). Plany — bez pola. */if(!Qnp_pl){const Qnp_zm=i?!!(re(tt)||re(wt)):re(tt)!==re(l)||re(wt)!==re(y)||!re(tt)&&!re(wt)&&a!==Qnp_a;Bnp_ustawChwileStanu(nt,Qnp_zm?$:i?"":Qnp_s)}Bpz_pilnuj(e);if(e&&e.token===VildaExistingNoteUpdateToken){e.beforeCommit();if(e.prepareOnly)return PatientClinicalWriteValue(PatientClinicalOperationAccount,nt);}await I().putPatientNoteForUser(b,PatientClinicalWriteValue(b,nt));Bpz_pilnuj(e);/* P-NOTATKI-ZA-KARTA (przeglad 2; przeglad przeniesienia na D-7, MS2): w stanie CZEKA albo przy karcie pozniejszej niz e i zapisie nie pozniejszym niz R nagrobek z polem zostaje (chwila max(R, zapis), rev = max; poprawka idzie za karta), inaczej zdjety jak dotad (Bnp_poZapisie). */await Bnp_poZapisie(s,$,J+1,t.patientId,e);Bpz_pilnuj(e);const U={id:s,isNew:i,updatedAtISO:$};qr({id:s,patientId:t.patientId,action:"save"});try{yt&&v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(S){PatientClinicalRethrow(S);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,U)}finally{Bem_krokKoniec()}}async function bo(t){if(!T())throw new Error("Zaloguj si\u0119, by zobaczy\u0107 seri\u0119.");const e=he(t);if(!e)return[];const r=(await ht()).filter(function(o){return o&&o.seriesId===e});return r.sort(function(o,a){const s=o.dueDateISO||"",i=a.dueDateISO||"";return s<i?-1:s>i?1:0}),r}async function Fe(t){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 notatk\u0119 pacjenta.");const e=await I().getPatientNoteForUser(b,t);return e?Ft(e):null}async function Fn(t,profileRead){if(!T())throw new Error("Zaloguj si\u0119, by wy\u015Bwietli\u0107 notatki pacjenta.");if(typeof t!="string"||!t.length)throw new Error("listPatientNotesForPatient: brak patientId.");ProfileCheckMergeRead(profileRead);const ProfileRows=await I().listPatientNotesForUser(b);ProfileCheckMergeRead(profileRead);const n=ProfileRows.filter(function(o){return o&&o.patientId===t}),r=[];for(let o=0;o<n.length;o+=1){ProfileCheckMergeRead(profileRead);r.push(await Ft(n[o]));ProfileCheckMergeRead(profileRead)}return r.sort(Fr),ProfileIncludesMerge(profileRead)?r:r.filter(function(note){return !ProfileIsNote(note)})}async function ht(options) {
+if(!i&&(typeof t.baseUpdatedAtISO=="string"&&t.baseUpdatedAtISO!==""?Qbu0!==t.baseUpdatedAtISO:typeof t.baseRev=="number"&&isFinite(t.baseRev)&&t.baseRev<J)){let Qcf0=null;try{Qcf0=await Fe(s)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(e);/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): ta sama widoczna wersja — przy innej chwili zapisu wersja w sejfie rowna wersji pokazanej lekarzowi (t.baseNote) we wszystkich polach odczytu nie jest konfliktem (ratunek D-21, import karty, zapis samego rev); zapis idzie dalej jak bez konfliktu. */if(!Bnp_takSamoWidoczna(Qcf0,t.baseNote,s,t.baseUpdatedAtISO))return PatientClinicalWriteValue(PatientClinicalOperationAccount,{id:s,isNew:!1,conflict:!0,rev:J,current:Qcf0})}/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): stempel zapisu (Bnp_chwilaNotatki, jak D-7) — „teraz”, ale pozniej niz poprawiana wersja, a przy wskrzeszeniu („Zostaw notatke”) pozniej niz nagrobek, ktory ten zapis zna (nagrobek z przyszlosci, G13, albo stempel tuz przed usunieciem); plany opieki (kategoria albo kontekst w ladunku lub w zapisanej tresci) i nowa notatka — „teraz”. */const Qnp_pl=o==="care-plan"||Qnp_k==="care-plan"||!!CareMvpExistingContext||Bnp_planOpieki(t),$=!Qnp_pl&&(i?Qnp_R:Qbu0)?Bnp_chwilaNotatki(i?Qnp_R:Qbu0):new Date().toISOString();c||(c=$);let tt;Object.prototype.hasOwnProperty.call(t,"completedAtISO")?tt=re(t.completedAtISO):tt=l;let wt;Object.prototype.hasOwnProperty.call(t,"noShowAtISO")?wt=re(t.noShowAtISO):wt=y;let Et;Object.prototype.hasOwnProperty.call(t,"linkedAgeMonths")?Et=ye(t.linkedAgeMonths):Et=d;let Nt;Object.prototype.hasOwnProperty.call(t,"clinicalDateISO")?Nt=Ct(t.clinicalDateISO):Nt=p;let Tt;Object.prototype.hasOwnProperty.call(t,"medication")?Tt=At(t.medication):Tt=w;let St;Object.prototype.hasOwnProperty.call(t,"labResult")?St=kt(t.labResult):St=h;St=LabReconcileSnapshots(h,St,p,Nt,true);let Dt;Object.prototype.hasOwnProperty.call(t,"seriesId")?Dt=he(t.seriesId):Dt=O;let dt;Object.prototype.hasOwnProperty.call(t,"seriesRule")?dt=Ue(t.seriesRule):dt=u;let P;Object.prototype.hasOwnProperty.call(t,"ghPointId")?P=we(t.ghPointId):P=_;let F;Object.prototype.hasOwnProperty.call(t,"igf1")?F=Ce(t.igf1):F=Q;let j;Object.prototype.hasOwnProperty.call(t,"recheckDays")?j=rn(t.recheckDays):j=A;let W;Object.prototype.hasOwnProperty.call(t,"procedureType")?W=ae(t.procedureType):W=N;let X;Object.prototype.hasOwnProperty.call(t,"waitlistPriority")?X=oe(t.waitlistPriority):X=C;let K;Object.prototype.hasOwnProperty.call(t,"externalName")?typeof t.externalName=="string"&&t.externalName.trim()?K=Z(t.externalName).trim().slice(0,120)||null:K=null:K=f;let H;Object.prototype.hasOwnProperty.call(t,"dueTime")?typeof t.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(t.dueTime)?H=t.dueTime:H=null:H=m;let R;Object.prototype.hasOwnProperty.call(t,"durationMin")?typeof t.durationMin=="number"&&isFinite(t.durationMin)&&t.durationMin>=5&&t.durationMin<=1440?R=Math.round(t.durationMin):R=null:R=E;const CareMvpHasContext=Object.prototype.hasOwnProperty.call(t,"careContext"),CareMvpNextContext=CareMvpHasContext?PatientPortableContext(t.careContext):CareMvpExistingContext,CareMvpNextNull=CareMvpHasContext?t.careContext===null:CareMvpExistingNull;const RemB22NextContext=Object.prototype.hasOwnProperty.call(t,"reminderContext")?RemB22Context(t.reminderContext):RemB22ExistingContext;const TreatmentNextContext=TreatmentContextWrite(t,TreatmentExistingContext,e);const ProfileNextContext=ProfileContextWrite(t,ProfileExistingContext,e);const Y=Qnp_sz||await PatientRecordSealNoteBody(s,t.patientId,Object.assign({title:n,body:r,externalName:K,dueTime:H,durationMin:R,igf1:F,medication:Tt,labResult:St,clinicalDateISO:Nt,procedureType:W,waitlistPriority:X},RemB22NextContext?{reminderContext:RemB22NextContext}:{},CareMvpNextContext?{careContext:CareMvpNextContext}:CareMvpNextNull?{careContext:null}:{},TreatmentContextField(TreatmentNextContext),ProfileContextField(ProfileNextContext),EncounterNoteOrigin(t,EncounterPrevious,i))),nt={id:s,patientId:t.patientId,bodyCipher:Y,category:o,dueDateISO:a,completedAtISO:tt,noShowAtISO:wt,linkedAgeMonths:Et,clinicalDateISO:Qnp_sz?Nt:null,medication:Qnp_sz?Tt:null,labResult:Qnp_sz?St:null,seriesId:Dt,seriesRule:dt,ghPointId:P,recheckDays:j,procedureType:Qnp_sz?W:null,waitlistPriority:Qnp_sz?X:null,createdAtISO:c,updatedAtISO:$,rev:J+1};/* E3-PR0b2b: zapis, ktory tresci nie zmienia (te same znormalizowane pola tresci przed i po i ta sama karta — np. „wykonane”, „nie zglosil sie”, cofniecie), i przeniesienie zachowuja chwile tresci zapisanej wersji (pole z kotwica $); nowa tresc, nieczytelny szyfrogram, wskrzeszenie i plany — bez pola (chwila tresci = chwila zapisu). Pola chwil z ladunku wolajacego nie przechodza (rekord budowany od nowa). */if(!i&&!Qnp_pl){const Qnp_bez=!!e&&e.Bnp_przen===!0||Qnp_t!==null&&t.patientId===Qnp_p&&Bnp_kanon([n,r,o,a,K,H,R,F,Nt,Tt,St,W,X,Et,Dt,dt,P,j,CareMvpNextNull,RemB22NextContext||null,TreatmentNextContext,ProfileNextContext])===Bnp_kanon([Qnp_t,Qnp_b,Qnp_o,Qnp_a,f,m,E,Q,p,w,h,N,C,d,O,u,_,A,CareMvpExistingNull,RemB22ExistingContext||null,TreatmentExistingContext,ProfileExistingContext]);Qnp_bez&&Bnp_ustawChwileTresci(nt,Qnp_c)}/* E3-PR0b2b: chwila oznaczenia — zapis, ktory zmienia oznaczenie („wykonane”, „nie zglosil sie”, cofniecie; nowa notatka z oznaczeniem), daje mu chwile tego zapisu ($); inny zapis zachowuje chwile oznaczenia zapisanej wersji (pole z kotwica $). Przelozenie wpisu otwartego (inny termin, wynik bez oznaczenia — „Przeloz”, Terminarz, edytor, formularz wykonania z akcja „przeloz”) potwierdza oznaczenie „otwarte” z chwila tego zapisu: wpis zamkniety w tym czasie na innym urzadzeniu wczesniej wraca otwarty z nowym terminem (zamiar przelozenia: wroc w nowym terminie). Plany — bez pola. */if(!Qnp_pl){const Qnp_zm=i?!!(re(tt)||re(wt)):re(tt)!==re(l)||re(wt)!==re(y)||!re(tt)&&!re(wt)&&a!==Qnp_a;Bnp_ustawChwileStanu(nt,Qnp_zm?$:i?"":Qnp_s)}Bpz_pilnuj(e);if(e&&e.token===VildaExistingNoteUpdateToken){e.beforeCommit();if(e.prepareOnly)return PatientClinicalWriteValue(PatientClinicalOperationAccount,nt);}await I().putPatientNoteForUser(b,PatientClinicalWriteValue(b,nt));Bpz_pilnuj(e);/* P-NOTATKI-ZA-KARTA (przeglad 2; przeglad przeniesienia na D-7, MS2): w stanie CZEKA albo przy karcie pozniejszej niz e i zapisie nie pozniejszym niz R nagrobek z polem zostaje (chwila max(R, zapis), rev = max; poprawka idzie za karta), inaczej zdjety jak dotad (Bnp_poZapisie). */await Bnp_poZapisie(s,$,J+1,t.patientId,e);Bpz_pilnuj(e);const U={id:s,isNew:i,updatedAtISO:$};qr({id:s,patientId:t.patientId,action:"save"});try{yt&&v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(S){PatientClinicalRethrow(S);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,U)}finally{Bem_krokKoniec()}}async function bo(t){if(!T())throw new Error("Zaloguj si\u0119, by zobaczy\u0107 seri\u0119.");const e=he(t);if(!e)return[];const r=(await ht()).filter(function(o){return o&&o.seriesId===e});return r.sort(function(o,a){const s=o.dueDateISO||"",i=a.dueDateISO||"";return s<i?-1:s>i?1:0}),r}async function Fe(t){if(!T())throw new Error("Zaloguj si\u0119, by pobra\u0107 notatk\u0119 pacjenta.");const e=await I().getPatientNoteForUser(b,t);return e?Ft(e):null}async function Fn(t,profileRead){if(!T())throw new Error("Zaloguj si\u0119, by wy\u015Bwietli\u0107 notatki pacjenta.");if(typeof t!="string"||!t.length)throw new Error("listPatientNotesForPatient: brak patientId.");ProfileCheckMergeRead(profileRead);const ProfileRows=await I().listPatientNotesForUser(b,t);ProfileCheckMergeRead(profileRead);const n=ProfileRows.filter(function(o){return o&&o.patientId===t}),r=[];for(let o=0;o<n.length;o+=1){ProfileCheckMergeRead(profileRead);r.push(await Ft(n[o]));ProfileCheckMergeRead(profileRead)}return r.sort(Fr),ProfileIncludesMerge(profileRead)?r:r.filter(function(note){return !ProfileIsNote(note)})}async function ht(options) {
   if (!T()) throw new Error('Zaloguj się, by wyświetlić notatki pacjentów.');
   const session = VaultStrictReadSession(options); VaultStrictReadAssert(session);
   const stored = await I().listPatientNotesForUser(b), notes = [];
@@ -14570,7 +15323,7 @@ async function RemA8History() {
         const patient = await adapter.getPatientForUser(account, note.patientId);
         assertSession();
         if (patient) {
-          const header = ProfileEnabled()?await ProfileEffectiveHeader(patient.patientId, await G(patient.headerCipher.iv, patient.headerCipher.data)):await G(patient.headerCipher.iv, patient.headerCipher.data);
+          const header = ProfileEnabled()?await ProfileEffectiveHeader(patient.patientId, await PatientRecordOpenHeader(patient)):await PatientRecordOpenHeader(patient);
           assertSession();
           if (header && typeof header.name === 'string') name = header.name;
         }
@@ -14583,7 +15336,7 @@ async function RemA8History() {
   assertSession();
   return rows.sort(Fr);
 }
-async function Mo(t,e,read){if(!T())throw new Error("Zaloguj si\u0119, by zobaczy\u0107 terminarz.");const n=typeof t=="string"&&t?t:"",r=typeof e=="string"&&e?e:"";if(!n||!r)throw new Error("listPatientNotesInRange: podaj zakres dat.");const a=(await (read ? read.notes() : ht())).filter(function(c){return!c||!c.dueDateISO||CareMvpHelper(c)?!1:c.dueDateISO>=n&&c.dueDateISO<=r});if(!a.length)return[];const s=new Map,i=[];for(let c=0;c<a.length;c+=1){const l=a[c];if(l.patientId===se){i.push(Object.assign({},l,{patientName:l.externalName||"",place:l.externalName||"",isActivity:!0}));continue}if(l.patientId===jt){i.push(Object.assign({},l,{patientName:l.externalName||"(bez nazwiska)",isExternal:!0}));continue}if(!s.has(l.patientId)){let d=null;try{const p=read ? await read.patient(l.patientId) : await ct(l.patientId);p&&p.header&&typeof p.header.name=="string"&&(d=p.header.name)}catch(error){if(read)throw error;d=null}s.set(l.patientId,d)}const y=s.get(l.patientId);y!=null&&i.push(Object.assign({},l,{patientName:y}))}return i.sort(function(c,l){const y=c.dueDateISO||"",d=l.dueDateISO||"";return y<d?-1:y>d?1:0}),i}const jr=80,Rr=300,Uo=500,Co=["active","ever"],Dr=["SNP","PNN","ZT","PWS","SGA","IGF-1"],Lr=["wegovy","saxenda","mysimba","mounjaro"];function Fo(t,e){try{const r=typeof v<"u"&&v.ObesityResponseCriteria||typeof window<"u"&&window.ObesityResponseCriteria||null;if(r&&typeof r.resolveDrug=="function"){const o=r.resolveDrug(t,e);if(o&&o.drugKey)return o.drugKey;if(o===null)return""}}catch{}const n=(String(t??"")+" "+String(e??"")).toLowerCase();return/wegovy|semaglutyd|semaglutide/.test(n)?"wegovy":/saxenda|liraglutyd|liraglutide/.test(n)?"saxenda":/mysimba|naltrekson|naltrexone|bupropion/.test(n)?"mysimba":/mounjaro|tirzepatyd|tirzepatide/.test(n)?"mounjaro":""}function je(t){if(!t||typeof t!="object")return null;const e=Co.indexOf(t.scope)>=0?t.scope:"active";if(t.type==="medication"){const n=Z(typeof t.value=="string"?t.value:"").trim().slice(0,120);return n?{type:"medication",value:n,scope:e}:null}if(t.type==="gh"){let n=typeof t.program=="string"?t.program.trim().toUpperCase():"";(n==="IGF1"||n==="IGF\u20111")&&(n="IGF-1"),n&&Dr.indexOf(n)<0&&(n="");const r={type:"gh",program:n,scope:e};if(t.changed===!0){r.changed=!0;const o=function(i){return typeof i=="string"?i.trim().slice(0,40):""},a=o(t.fromDrug),s=o(t.toDrug);a&&(r.fromDrug=a),s&&(r.toDrug=s)}return r}if(t.type==="obesity"){let n=typeof t.drugKey=="string"?t.drugKey.trim().toLowerCase():"";return n&&Lr.indexOf(n)<0&&(n=""),{type:"obesity",drugKey:n,scope:e}}return null}const jo=4096;function zr(t){if(!t||typeof t!="object"||typeof t.type!="string"||!t.type||t.type.length>24)return null;try{const e=JSON.stringify(t);return typeof e!="string"||e.length>jo?je(t):JSON.parse(e)}catch{return je(t)}}function Ro(t){try{if(!t||typeof t!="object")return!1;const e=je(t)||{},n=Object.keys(t);for(let r=0;r<n.length;r+=1){const o=n[r];if(t[o]!==void 0&&(!(o in e)||JSON.stringify(e[o])!==JSON.stringify(t[o])))return!0}return!1}catch{return!1}}function ge(t){if(!Array.isArray(t))return[];const e=new Set,n=[];for(let r=0;r<t.length&&n.length<Uo;r+=1){const o=t[r];typeof o=="string"&&o&&!e.has(o)&&(e.add(o),n.push(o))}return n}async function Re(t,options){let e={};try{e=await G(t.bodyCipher.iv,t.bodyCipher.data)}catch(error){if(options&&options.strict===true)throw error;e={}}return{id:t.id,name:typeof e.name=="string"?e.name:"",description:typeof e.description=="string"?e.description:"",rule:zr(e.rule),memberIds:ge(e.memberIds),excludeIds:ge(e.excludeIds),pinned:e.pinned===!0,createdAtISO:t.createdAtISO||null,updatedAtISO:t.updatedAtISO||null,rev:typeof t.rev=="number"&&isFinite(t.rev)?t.rev:0}}const xr=[];function Do(t){typeof t=="function"&&xr.push(t)}function jn(t){PatientClinicalGuard();Bem_hak("onPatientListChanged",t);xr.forEach(function(e){try{e(t)}catch{}});try{me&&me.postMessage({type:"list-changed",ts:Date.now(),action:t&&t.action||null})}catch{}}async function on(t,Bpz_o){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();/* P-SESJA-ZAPISU (przeglad 2, N2): Bpz_o.Bses_s — sesja „Scal pacjentow” (jak w Ad); Bpz_pilnuj po kazdym await az do powiadomienia — przed V, przed zapisem listy i przed zdjeciem nagrobka listy. Bez niej (zwykle wywolania savePatientList) bez zmian. */if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 list\u0119 pacjent\xF3w.");if(!t||typeof t!="object")throw new Error("savePatientList: brak payloadu.");const e=I();if(typeof e.putPatientListForUser!="function")throw new Error("Adapter nie obs\u0142uguje list pacjent\xF3w.");let n=typeof t.id=="string"&&t.id?t.id:null,r=null;if(n&&typeof e.getPatientListForUser=="function"){const O=await e.getPatientListForUser(b,n);Bpz_pilnuj(Bpz_o);O&&(r=await Re(O),Bpz_pilnuj(Bpz_o))}const o=!r;n||(n=ne());function a(O,u,f){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Object.prototype.hasOwnProperty.call(t,O)?u(t[O]):r?r[O]:f)}const s=a("name",function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Z(typeof O=="string"?O:"").trim().slice(0,jr))},"");if(!s)throw new Error("savePatientList: lista musi mie\u0107 nazw\u0119.");const i=a("description",function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Z(typeof O=="string"?O:"").trim().slice(0,Rr))},""),c=a("rule",je,null),l=a("memberIds",ge,[]),y=a("excludeIds",ge,[]),d=a("pinned",function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,O===!0)},!1),p=new Date().toISOString(),w=(r?r.rev:0)+1,h=await V({name:s,description:i,rule:c,memberIds:l,excludeIds:y,pinned:d});Bpz_pilnuj(Bpz_o);await e.putPatientListForUser(b,PatientClinicalWriteValue(b,{id:n,bodyCipher:h,createdAtISO:r&&r.createdAtISO||p,updatedAtISO:p,rev:w}));Bpz_pilnuj(Bpz_o);try{typeof e.removePatientListTombstoneForUser=="function"&&await e.removePatientListTombstoneForUser(b,PatientClinicalWriteValue(b,n))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpz_o);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(jn({id:n,action:"save"}),{id:n,isNew:o,name:s,rule:c,memberIds:l,excludeIds:y,pinned:d,rev:w}))}async function Rn(options) {
+async function Mo(t,e,read){if(!T())throw new Error("Zaloguj si\u0119, by zobaczy\u0107 terminarz.");const n=typeof t=="string"&&t?t:"",r=typeof e=="string"&&e?e:"";if(!n||!r)throw new Error("listPatientNotesInRange: podaj zakres dat.");const a=(await (read ? read.notes() : ht())).filter(function(c){return!c||!c.dueDateISO||CareMvpHelper(c)?!1:c.dueDateISO>=n&&c.dueDateISO<=r});if(!a.length)return[];const s=new Map,i=[];for(let c=0;c<a.length;c+=1){const l=a[c];if(l.patientId===se){i.push(Object.assign({},l,{patientName:l.externalName||"",place:l.externalName||"",isActivity:!0}));continue}if(l.patientId===jt){i.push(Object.assign({},l,{patientName:l.externalName||"(bez nazwiska)",isExternal:!0}));continue}if(!s.has(l.patientId)){let d=null;try{const p=read ? await read.patient(l.patientId) : await ct(l.patientId);p&&p.header&&typeof p.header.name=="string"&&(d=p.header.name)}catch(error){if(read)throw error;d=null}s.set(l.patientId,d)}const y=s.get(l.patientId);y!=null&&i.push(Object.assign({},l,{patientName:y}))}return i.sort(function(c,l){const y=c.dueDateISO||"",d=l.dueDateISO||"";return y<d?-1:y>d?1:0}),i}const jr=80,Rr=300,Uo=500,Co=["active","ever"],Dr=["SNP","PNN","ZT","PWS","SGA","IGF-1"],Lr=["wegovy","saxenda","mysimba","mounjaro"];function Fo(t,e){try{const r=typeof v<"u"&&v.ObesityResponseCriteria||typeof window<"u"&&window.ObesityResponseCriteria||null;if(r&&typeof r.resolveDrug=="function"){const o=r.resolveDrug(t,e);if(o&&o.drugKey)return o.drugKey;if(o===null)return""}}catch{}const n=(String(t??"")+" "+String(e??"")).toLowerCase();return/wegovy|semaglutyd|semaglutide/.test(n)?"wegovy":/saxenda|liraglutyd|liraglutide/.test(n)?"saxenda":/mysimba|naltrekson|naltrexone|bupropion/.test(n)?"mysimba":/mounjaro|tirzepatyd|tirzepatide/.test(n)?"mounjaro":""}function je(t){if(!t||typeof t!="object")return null;const e=Co.indexOf(t.scope)>=0?t.scope:"active";if(t.type==="medication"){const n=Z(typeof t.value=="string"?t.value:"").trim().slice(0,120);return n?{type:"medication",value:n,scope:e}:null}if(t.type==="gh"){let n=typeof t.program=="string"?t.program.trim().toUpperCase():"";(n==="IGF1"||n==="IGF\u20111")&&(n="IGF-1"),n&&Dr.indexOf(n)<0&&(n="");const r={type:"gh",program:n,scope:e};if(t.changed===!0){r.changed=!0;const o=function(i){return typeof i=="string"?i.trim().slice(0,40):""},a=o(t.fromDrug),s=o(t.toDrug);a&&(r.fromDrug=a),s&&(r.toDrug=s)}return r}if(t.type==="obesity"){let n=typeof t.drugKey=="string"?t.drugKey.trim().toLowerCase():"";return n&&Lr.indexOf(n)<0&&(n=""),{type:"obesity",drugKey:n,scope:e}}return null}const jo=4096;function zr(t){if(!t||typeof t!="object"||typeof t.type!="string"||!t.type||t.type.length>24)return null;try{const e=JSON.stringify(t);return typeof e!="string"||e.length>jo?je(t):JSON.parse(e)}catch{return je(t)}}function Ro(t){try{if(!t||typeof t!="object")return!1;const e=je(t)||{},n=Object.keys(t);for(let r=0;r<n.length;r+=1){const o=n[r];if(t[o]!==void 0&&(!(o in e)||JSON.stringify(e[o])!==JSON.stringify(t[o])))return!0}return!1}catch{return!1}}function ge(t){if(!Array.isArray(t))return[];const e=new Set,n=[];for(let r=0;r<t.length&&n.length<Uo;r+=1){const o=t[r];typeof o=="string"&&o&&!e.has(o)&&(e.add(o),n.push(o))}return n}async function Re(t,options){let e={};try{e=await G(t.bodyCipher.iv,t.bodyCipher.data)}catch(error){if(options&&options.strict===true)throw error;e={}}return{id:t.id,name:typeof e.name=="string"?e.name:"",description:typeof e.description=="string"?e.description:"",rule:zr(e.rule),memberIds:ge(e.memberIds),excludeIds:ge(e.excludeIds),pinned:e.pinned===!0,createdAtISO:t.createdAtISO||null,updatedAtISO:t.updatedAtISO||null,rev:typeof t.rev=="number"&&isFinite(t.rev)?t.rev:0}}const xr=[];function Do(t){typeof t=="function"&&xr.push(t)}function jn(t){PatientClinicalGuard();Bem_hak("onPatientListChanged",t);xr.forEach(function(e){try{e(t)}catch{}});try{me&&me.postMessage({type:"list-changed",ts:Date.now(),action:t&&t.action||null})}catch{}}async function on(t,Bpz_o){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();/* P-SESJA-ZAPISU (przeglad 2, N2): Bpz_o.Bses_s — sesja „Scal pacjentow” (jak w Ad); Bpz_pilnuj po kazdym await az do powiadomienia — przed V, przed zapisem listy i przed zdjeciem nagrobka listy. Bez niej (zwykle wywolania savePatientList) bez zmian. */if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 list\u0119 pacjent\xF3w.");if(!t||typeof t!="object")throw new Error("savePatientList: brak payloadu.");const e=I();if(typeof e.putPatientListForUser!="function")throw new Error("Adapter nie obs\u0142uguje list pacjent\xF3w.");let n=typeof t.id=="string"&&t.id?t.id:null,r=null;if(n&&typeof e.getPatientListForUser=="function"){const O=await e.getPatientListForUser(b,n);Bpz_pilnuj(Bpz_o);O&&(r=await Re(O),Bpz_pilnuj(Bpz_o))}const o=!r;n||(n=ne());function a(O,u,f){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Object.prototype.hasOwnProperty.call(t,O)?u(t[O]):r?r[O]:f)}const s=a("name",function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Z(typeof O=="string"?O:"").trim().slice(0,jr))},"");if(!s)throw new Error("savePatientList: lista musi mie\u0107 nazw\u0119.");const i=a("description",function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Z(typeof O=="string"?O:"").trim().slice(0,Rr))},""),c=a("rule",je,null),l=a("memberIds",ge,[]),y=a("excludeIds",ge,[]),d=a("pinned",function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,O===!0)},!1),p=new Date().toISOString(),w=(r?r.rev:0)+1,h=await V({name:s,description:i,rule:c,memberIds:l,excludeIds:y,pinned:d});Bpz_pilnuj(Bpz_o);const nextList={id:n,bodyCipher:h,createdAtISO:r&&r.createdAtISO||p,updatedAtISO:p,rev:w};if(Bpz_o?.[PatientRecordPrepareList])return PatientClinicalWriteValue(b,nextList);await e.putPatientListForUser(b,PatientClinicalWriteValue(b,nextList));Bpz_pilnuj(Bpz_o);try{typeof e.removePatientListTombstoneForUser=="function"&&await e.removePatientListTombstoneForUser(b,PatientClinicalWriteValue(b,n))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpz_o);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(jn({id:n,action:"save"}),{id:n,isNew:o,name:s,rule:c,memberIds:l,excludeIds:y,pinned:d,rev:w}))}async function Rn(options) {
   if (!T()) throw new Error('Zaloguj się, by wyświetlić listy pacjentów.');
   const session = VaultStrictReadSession(options);
   VaultStrictReadAssert(session);
@@ -14604,7 +15357,7 @@ async function Mo(t,e,read){if(!T())throw new Error("Zaloguj si\u0119, by zobacz
   });
   return lists;
 }
-async function sn(t){if(!T())throw new Error("Zaloguj si\u0119, by odczyta\u0107 list\u0119 pacjent\xF3w.");const e=I();if(typeof e.getPatientListForUser!="function")return null;const n=await e.getPatientListForUser(b,t);return n?Re(n):null}async function Lo(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 list\u0119 pacjent\xF3w.");if(typeof t!="string"||!t)throw new Error("deletePatientList: brak id.");const e=I(),n=new Date().toISOString();return PatientClinicalWriteValue(PatientClinicalOperationAccount,(typeof e.putPatientListTombstoneForUser=="function"&&await e.putPatientListTombstoneForUser(b,PatientClinicalWriteValue(b,{id:t,deletedAtISO:n})),typeof e.removePatientListForUser=="function"&&await e.removePatientListForUser(b,PatientClinicalWriteValue(b,t)),jn({id:t,action:"delete"}),{id:t,deletedAtISO:n}))}function zo(t){try{const e=String(t??"").trim();if(!e)return null;let n,r,o,a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e);if(a)n=+a[1],r=+a[2],o=+a[3];else{if(a=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(e),!a)return null;n=+a[3],r=+a[2],o=+a[1]}if(!(n>=1900&&n<=2200&&r>=1&&r<=12&&o>=1&&o<=31))return null;const s=new Date(n,r-1,o);return s.getFullYear()===n&&s.getMonth()===r-1&&s.getDate()===o?s.getTime():null}catch{return null}}var Jt=null;function Dn(){Jt=null}async function Ln(read){if(read)return read.treatment();const t=Date.now();if(Jt&&Jt.expires>t)return Jt.promise;const e=xo();return Jt={promise:e,expires:t+5e3},e.catch(function(){Jt&&Jt.promise===e&&(Jt=null)}),e}async function xo(options){const session=VaultStrictReadSession(options);VaultStrictReadAssert(session);const t=new Map,e=I();if(typeof e.listPatientsForUser!="function"||typeof e.listSnapshotsForUser!="function")return t;const n=await e.listPatientsForUser(b);VaultStrictReadAssert(session);for(let r=0;r<n.length;r+=1){VaultStrictReadAssert(session);const o=n[r];if(!(!o||!o.patientId))try{const a=await e.listSnapshotsForUser(b,o.patientId);VaultStrictReadAssert(session);if(!a||!a.length)continue;a.sort(function(w,h){const O=w.savedAtISO||"",u=h.savedAtISO||"";return O>u?-1:O<u?1:0});const s=a[0];if(!s||!s.payloadCipher){if(session){const error=new Error("Niekompletny zapis pacjenta.");error.code="VAULT_READ_INCOMPLETE";throw error;}continue;}const i=await G(s.payloadCipher.iv,s.payloadCipher.data);VaultStrictReadAssert(session);const c=i&&Array.isArray(i.ghTherapyPoints)?i.ghTherapyPoints:[],l=[];for(let w=0;w<c.length;w+=1){const h=c[w];!h||h.type!=="start"&&h.type!=="continue"&&h.type!=="end"||l.push({type:h.type,drug:typeof h.drug=="string"?h.drug:"",program:typeof h.program=="string"?h.program.trim().toUpperCase():"",ageM:Math.round((h.ageYears||0)*12+(h.ageMonths||0)),_idx:w})}l.sort(function(w,h){return w.ageM-h.ageM||w._idx-h._idx});const y=i&&Array.isArray(i.obesityTherapyPoints)?i.obesityTherapyPoints:[],d=[];for(let w=0;w<y.length;w+=1){const h=y[w];if(!h||h.type!=="start"&&h.type!=="continue"&&h.type!=="end")continue;const O=typeof h.drug=="string"?h.drug:"",u=typeof h.substance=="string"?h.substance:"";d.push({type:h.type,drug:O,substance:u,drugKey:Fo(O,u),ageM:Math.round((h.ageYears||0)*12+(h.ageMonths||0)),dateMs:zo(h.dateISO),_idx:w})}const p=d.length>0&&d.every(function(w){return w.dateMs!=null});d.sort(p?function(w,h){return w.dateMs-h.dateMs||w._idx-h._idx}:function(w,h){return w.ageM-h.ageM||w._idx-h._idx}),(l.length||d.length)&&t.set(o.patientId,{gh:l,obesity:d})}catch(error){if(session){VaultStrictReadAssert(session);throw error;}}}VaultStrictReadAssert(session);return t}
+async function sn(t){if(!T())throw new Error("Zaloguj si\u0119, by odczyta\u0107 list\u0119 pacjent\xF3w.");const e=I();if(typeof e.getPatientListForUser!="function")return null;const n=await e.getPatientListForUser(b,t);return n?Re(n):null}async function Lo(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 list\u0119 pacjent\xF3w.");if(typeof t!="string"||!t)throw new Error("deletePatientList: brak id.");const e=I(),n=new Date().toISOString();return PatientClinicalWriteValue(PatientClinicalOperationAccount,(typeof e.putPatientListTombstoneForUser=="function"&&await e.putPatientListTombstoneForUser(b,PatientClinicalWriteValue(b,{id:t,deletedAtISO:n})),typeof e.removePatientListForUser=="function"&&await e.removePatientListForUser(b,PatientClinicalWriteValue(b,t)),jn({id:t,action:"delete"}),{id:t,deletedAtISO:n}))}function zo(t){try{const e=String(t??"").trim();if(!e)return null;let n,r,o,a=/^(\d{4})-(\d{2})-(\d{2})$/.exec(e);if(a)n=+a[1],r=+a[2],o=+a[3];else{if(a=/^(\d{1,2})\.(\d{1,2})\.(\d{4})$/.exec(e),!a)return null;n=+a[3],r=+a[2],o=+a[1]}if(!(n>=1900&&n<=2200&&r>=1&&r<=12&&o>=1&&o<=31))return null;const s=new Date(n,r-1,o);return s.getFullYear()===n&&s.getMonth()===r-1&&s.getDate()===o?s.getTime():null}catch(recordError){PatientClinicalRethrow(recordError);return null}}var Jt=null;function Dn(){Jt=null}async function Ln(read){if(read)return read.treatment();const t=Date.now();if(Jt&&Jt.expires>t)return Jt.promise;const e=xo();return Jt={promise:e,expires:t+5e3},e.catch(function(){Jt&&Jt.promise===e&&(Jt=null)}),e}async function xo(options){const session=VaultStrictReadSession(options);VaultStrictReadAssert(session);const t=new Map,e=I();if(typeof e.listPatientsForUser!="function"||typeof e.listSnapshotsForUser!="function")return t;const n=await e.listPatientsForUser(b);VaultStrictReadAssert(session);for(let r=0;r<n.length;r+=1){VaultStrictReadAssert(session);const o=n[r];if(!(!o||!o.patientId))try{const a=await e.listSnapshotsForUser(b,o.patientId);VaultStrictReadAssert(session);if(!a||!a.length)continue;a.sort(function(w,h){const O=w.savedAtISO||"",u=h.savedAtISO||"";return O>u?-1:O<u?1:0});const s=a[0];if(!s||!s.payloadCipher){if(session){const error=new Error("Niekompletny zapis pacjenta.");error.code="VAULT_READ_INCOMPLETE";throw error;}continue;}const i=await PatientRecordOpenSnapshot(s);VaultStrictReadAssert(session);const c=i&&Array.isArray(i.ghTherapyPoints)?i.ghTherapyPoints:[],l=[];for(let w=0;w<c.length;w+=1){const h=c[w];!h||h.type!=="start"&&h.type!=="continue"&&h.type!=="end"||l.push({type:h.type,drug:typeof h.drug=="string"?h.drug:"",program:typeof h.program=="string"?h.program.trim().toUpperCase():"",ageM:Math.round((h.ageYears||0)*12+(h.ageMonths||0)),_idx:w})}l.sort(function(w,h){return w.ageM-h.ageM||w._idx-h._idx});const y=i&&Array.isArray(i.obesityTherapyPoints)?i.obesityTherapyPoints:[],d=[];for(let w=0;w<y.length;w+=1){const h=y[w];if(!h||h.type!=="start"&&h.type!=="continue"&&h.type!=="end")continue;const O=typeof h.drug=="string"?h.drug:"",u=typeof h.substance=="string"?h.substance:"";d.push({type:h.type,drug:O,substance:u,drugKey:Fo(O,u),ageM:Math.round((h.ageYears||0)*12+(h.ageMonths||0)),dateMs:zo(h.dateISO),_idx:w})}const p=d.length>0&&d.every(function(w){return w.dateMs!=null});d.sort(p?function(w,h){return w.dateMs-h.dateMs||w._idx-h._idx}:function(w,h){return w.ageM-h.ageM||w._idx-h._idx}),(l.length||d.length)&&t.set(o.patientId,{gh:l,obesity:d})}catch(error){if(session){VaultStrictReadAssert(session);throw error;}}}VaultStrictReadAssert(session);return t}
 /* Read-only patient-list context. Its owner disposes it whenever database data
  * changes or its view closes. Promises are shared only inside this captured
  * vault session; no decrypted data is stored outside memory. */
@@ -14641,7 +15394,7 @@ function CalendarReadContext(options) {
         const record = await I().getPatientForUser(b, patientId);
         assertCurrent();
         if (!record) return null;
-        const header = await G(record.headerCipher.iv, record.headerCipher.data);
+        const header = await PatientRecordOpenHeader(record);
         assertCurrent();
         if(!ProfileEnabled())return { patientId: record.patientId, header: header };
         const profileIndex = await once('profile-index', function () { return ProfileHeaderIndex(assertCurrent); });
@@ -14908,7 +15661,62 @@ var b=null,od=model.para.od;for(var q=hist.length-1;q>=0;q-=1){if(hist[q].ageMon
 var w=model.cmPerYear;
 // H1: zatrzymanie wzrastania — brak przyrostu po okresie, w ktorym dziecko roslo (> 1 cm/rok).
 if(w<=0&&b!=null&&b>1)return n.push({type:"observation",patientId:e,observationType:"growth-arrest",title:"Zatrzymanie wzrastania",description:"Brak przyrostu wzrostu przez "+Math.round(model.gapM)+" mies. (wcze\u015Bniej "+Bd1(b)+" cm/rok).",autoGenerated:!0,speedBefore:Math.round(b*10)/10,speedAfter:Math.round(w*10)/10,tempo:model,linkedAgeMonths:l.ageMonths}),n;
-if(model.rodzaj==="roczne"&&model.slow){var f=Tm.formatuj(model);n.push({type:"observation",patientId:e,observationType:"growth-slowdown",title:"Spowolnienie wzrastania",description:"Tempo wzrastania "+Bd1(w)+" cm/rok (z "+Math.round(model.gapM)+" mies.) \u2014 "+(f&&f.ocena&&f.ocena.zdanie?f.ocena.zdanie:"poni\u017Cej normy dla wieku")+(b!=null?"; wcze\u015Bniej "+Bd1(b)+" cm/rok":"")+".",autoGenerated:!0,speedBefore:b!=null?Math.round(b*10)/10:null,speedAfter:Math.round(w*10)/10,tempo:model,linkedAgeMonths:l.ageMonths})}return n}function Yr(t){if(typeof t!="number"||!isFinite(t)||t<0)return"?";if(t<12)return t+" mies.";var e=Math.floor(t/12),n=t%12;function r(o){return o===1?"rok":o>=2&&o<=4?"lata":"lat"}return n===0?e+" "+r(e):e+" "+r(e)+" "+n+" mies."}async function $o(t){if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 notatk\u0119 pacjenta.");if(typeof t!="string"||!t)throw new Error("removePatientNote: brak id.");return Ac(t,async function(){const CareMvpRemoved=await CareMvpLegacyDelete(t);if(CareMvpRemoved)return true;return Eb(t)})}async function Eb(t,Qwp,Qwm,Qwf){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);const CareMvpDeleteAccount=b,CareMvpDeleteSession=ot,CareMvpDeleteAdapter=I(),CareMvpDeleteGuard=function(){if(!T()||b!==CareMvpDeleteAccount||ot!==CareMvpDeleteSession||I()!==CareMvpDeleteAdapter)throw Bses_blad();};const Qwg=Qwf&&Qwf.token===VildaExistingNoteUpdateToken?Qwf:null;/* P-SESJA-ZAPISU (przeglad 3, P2-1): 5. argument (Qws, bez zmiany naglowka — kotwice tools/patch-vault-existing-note.mjs) — sesja „Scal pacjentow” z usuniecia karty zrodlowej (Bpu_usun -> Bnp_usunZPacjentem, Bnp_odnow); Bpz_pilnuj po kazdym await przed usunieciem notatki, przed nagrobkiem i przed powiadomieniem. Bez niej (reczne usuniecie, „Usun pacjenta”, VildaExistingNoteUpdateToken) bez zmian. */const Qws=arguments[4];let e=null,Qd2=null,Qd5=0,CareMvpDeleteRaw=null;try{const r=await (Qwg?Qwg.adapter:I()).getPatientNoteForUser(Qwg?Qwg.account:b,t);r&&(e=r.patientId||null,Qd2=typeof r.updatedAtISO=="string"&&r.updatedAtISO?r.updatedAtISO:null,Qd5=typeof r.rev=="number"&&isFinite(r.rev)?r.rev:0),CareMvpDeleteRaw=r}catch(Qwe){PatientClinicalRethrow(Qwe);if(Qwg)throw Qwe}const CareMvpDeleteAssert=function(){if(Qwg)Qwg.beforeCommit();Bpz_pilnuj(Qws);CareMvpDeleteGuard();};CareMvpDeleteAssert();ProfileGuardDelete(CareMvpDeleteRaw,Qwp);await CareMvpGuardStoredRecord(CareMvpDeleteRaw,CareMvpDeleteAssert);CareMvpDeleteAssert();Bpz_pilnuj(Qws);if(Qwg)Qwg.beforeCommit();await (Qwg?Qwg.adapter:I()).removePatientNoteForUser(Qwg?Qwg.account:b,PatientClinicalWriteValue(Qwg?Qwg.account:b,t));Bpz_pilnuj(Qws);const n=function(){const r=new Date().toISOString();return PatientClinicalWriteValue(PatientClinicalOperationAccount,Qd2&&Qd2>r?Qd2:r)}();/* P-NOTATKI-ZA-KARTA (D-21 A): Eb z drugim argumentem (tylko Bpu_usun) zapisuje pole deletedWithPatient {patientId, deletedAtISO: e}; manualDeletedAtISO przeniesione z nagrobka w stanie „czeka” (Bnp_poleEb). Reczne removePatientNote ($o) wola Eb bez pola. */const Qwq=Qwp&&typeof Qwp=="object"?await Bnp_poleEb(t,Qwp,n,Qwm):void 0;Bpz_pilnuj(Qws);try{const r=Qwg?Qwg.adapter:I();r&&typeof r.putPatientNoteTombstoneForUser=="function"&&await r.putPatientNoteTombstoneForUser(Qwg?Qwg.account:b,PatientClinicalWriteValue(Qwg?Qwg.account:b,{id:t,deletedAtISO:n,rev:Qd5,deletedWithPatient:Qwq}))/* P-NOTATKI-1 (G6): nagrobek niesie rev kasowanej wersji, zeby wskrzeszenie (P5 „Zostaw notatke") nie wracalo do rev 1 i nie przegrywalo ze starsza edycja z innego urzadzenia. */}catch(Qwe){PatientClinicalRethrow(Qwe);if(Qwg)throw Qwe}Bpz_pilnuj(Qws);qr({id:t,patientId:e,action:"delete",deletedAtISO:n});try{yt&&v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(r){PatientClinicalRethrow(r);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,!0)}async function ts(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed eksportem pacjenta.");const e=L(),n=await I().getUserMeta(b);if(!n)throw new Error("Brak meta u\u017Cytkownika.");const r=await I().getPatientForUser(b,t);if(!r)throw new Error("Pacjent nie istnieje.");const o=await I().listSnapshotsForUser(b,t),a=ProfileEnabled()?await ProfileEffectiveHeader(t,await G(r.headerCipher.iv,r.headerCipher.data)):await G(r.headerCipher.iv,r.headerCipher.data),s=[];for(let p=0;p<o.length;p+=1){const w=o[p],h=await Bvisit_read(await G(w.payloadCipher.iv,w.payloadCipher.data),t,w);s.push({snapshotId:w.snapshotId,savedAtISO:w.savedAtISO,rev:mt(w),updatedAtISO:typeof w.updatedAtISO=="string"&&w.updatedAtISO?w.updatedAtISO:null,payload:h,...Bsw_przypisanie(w)})}s.sort(function(p,w){return PatientClinicalWriteValue(PatientClinicalOperationAccount,p.savedAtISO>w.savedAtISO?1:p.savedAtISO<w.savedAtISO?-1:0)});const i=[];try{const p=I();if(p&&typeof p.listPatientNotesForUser=="function"){const w=await p.listPatientNotesForUser(b);for(let h=0;h<w.length;h+=1){const O=w[h];O&&O.patientId===t&&i.push(await Ft(O))}}}catch(CareMvpExportError){PatientClinicalRethrow(CareMvpExportError);CareMvpRethrowLineage(CareMvpExportError);i.length=0}const c=await V(a),l={patientId:t,patientHeader:a,createdAtISO:r.createdAtISO,lastSavedAtISO:r.lastSavedAtISO,snapshotCount:r.snapshotCount,snapshots:s,patientNotes:i,exportedAtISO:new Date().toISOString()},y=await V(l);return PatientClinicalWriteValue(PatientClinicalOperationAccount,e.buildEnvelope({kind:"patient",salt:n.passwordSalt,iterations:Gc2(n),header:c,payload:y,wrappedMasterKey:n.encryptedMasterByPassword,metadata:{schemaVersion:at,sourceVaultUserId:b,patientId:t,exportedAtISO:l.exportedAtISO}}))}function cn(t){if(typeof t!="string"||!t.length)return"00000000";let e=0;for(let r=0;r<t.length;r+=1)e=(e<<5)-e+t.charCodeAt(r)|0;return("00000000"+(e>>>0).toString(16)).slice(-8)}function un(t){const e=L();if(!t)throw new Error("Brak pliku do importu.");let parsed;try{parsed=e.parseEnvelope(t)}catch(error){if(error.code!=="IMPORT_LIMIT")PatientClinicalPreflightRejectedEnvelope(t);throw error}PatientClinicalPreflightFormat(parsed);return parsed}async function Kn(t,e){const crypto=L();return crypto.decryptJson(e,t.header.iv,t.header.data,crypto.checkImportJson)}
+if(model.rodzaj==="roczne"&&model.slow){var f=Tm.formatuj(model);n.push({type:"observation",patientId:e,observationType:"growth-slowdown",title:"Spowolnienie wzrastania",description:"Tempo wzrastania "+Bd1(w)+" cm/rok (z "+Math.round(model.gapM)+" mies.) \u2014 "+(f&&f.ocena&&f.ocena.zdanie?f.ocena.zdanie:"poni\u017Cej normy dla wieku")+(b!=null?"; wcze\u015Bniej "+Bd1(b)+" cm/rok":"")+".",autoGenerated:!0,speedBefore:b!=null?Math.round(b*10)/10:null,speedAfter:Math.round(w*10)/10,tempo:model,linkedAgeMonths:l.ageMonths})}return n}function Yr(t){if(typeof t!="number"||!isFinite(t)||t<0)return"?";if(t<12)return t+" mies.";var e=Math.floor(t/12),n=t%12;function r(o){return o===1?"rok":o>=2&&o<=4?"lata":"lat"}return n===0?e+" "+r(e):e+" "+r(e)+" "+n+" mies."}async function $o(t){if(!T())throw new Error("Zaloguj si\u0119, by usun\u0105\u0107 notatk\u0119 pacjenta.");if(typeof t!="string"||!t)throw new Error("removePatientNote: brak id.");return Ac(t,async function(){const CareMvpRemoved=await CareMvpLegacyDelete(t);if(CareMvpRemoved)return true;return Eb(t)})}async function Eb(t,Qwp,Qwm,Qwf){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);const CareMvpDeleteAccount=b,CareMvpDeleteSession=ot,CareMvpDeleteAdapter=I(),CareMvpDeleteGuard=function(){if(!T()||b!==CareMvpDeleteAccount||ot!==CareMvpDeleteSession||I()!==CareMvpDeleteAdapter)throw Bses_blad();};const Qwg=Qwf&&Qwf.token===VildaExistingNoteUpdateToken?Qwf:null;/* P-SESJA-ZAPISU (przeglad 3, P2-1): 5. argument (Qws, bez zmiany naglowka — kotwice tools/patch-vault-existing-note.mjs) — sesja „Scal pacjentow” z usuniecia karty zrodlowej (Bpu_usun -> Bnp_usunZPacjentem, Bnp_odnow); Bpz_pilnuj po kazdym await przed usunieciem notatki, przed nagrobkiem i przed powiadomieniem. Bez niej (reczne usuniecie, „Usun pacjenta”, VildaExistingNoteUpdateToken) bez zmian. */const Qws=arguments[4];let e=null,Qd2=null,Qd5=0,CareMvpDeleteRaw=null;try{const r=await (Qwg?Qwg.adapter:I()).getPatientNoteForUser(Qwg?Qwg.account:b,t);r&&(e=r.patientId||null,Qd2=typeof r.updatedAtISO=="string"&&r.updatedAtISO?r.updatedAtISO:null,Qd5=typeof r.rev=="number"&&isFinite(r.rev)?r.rev:0),CareMvpDeleteRaw=r}catch(Qwe){PatientClinicalRethrow(Qwe);if(Qwg)throw Qwe}const CareMvpDeleteAssert=function(){if(Qwg)Qwg.beforeCommit();Bpz_pilnuj(Qws);CareMvpDeleteGuard();};CareMvpDeleteAssert();ProfileGuardDelete(CareMvpDeleteRaw,Qwp);await CareMvpGuardStoredRecord(CareMvpDeleteRaw,CareMvpDeleteAssert);CareMvpDeleteAssert();Bpz_pilnuj(Qws);if(Qwg)Qwg.beforeCommit();await (Qwg?Qwg.adapter:I()).removePatientNoteForUser(Qwg?Qwg.account:b,PatientClinicalWriteValue(Qwg?Qwg.account:b,t));Bpz_pilnuj(Qws);const n=function(){const r=new Date().toISOString();return PatientClinicalWriteValue(PatientClinicalOperationAccount,Qd2&&Qd2>r?Qd2:r)}();/* P-NOTATKI-ZA-KARTA (D-21 A): Eb z drugim argumentem (tylko Bpu_usun) zapisuje pole deletedWithPatient {patientId, deletedAtISO: e}; manualDeletedAtISO przeniesione z nagrobka w stanie „czeka” (Bnp_poleEb). Reczne removePatientNote ($o) wola Eb bez pola. */const Qwq=Qwp&&typeof Qwp=="object"?await Bnp_poleEb(t,Qwp,n,Qwm):void 0;Bpz_pilnuj(Qws);try{const r=Qwg?Qwg.adapter:I();r&&typeof r.putPatientNoteTombstoneForUser=="function"&&await r.putPatientNoteTombstoneForUser(Qwg?Qwg.account:b,PatientClinicalWriteValue(Qwg?Qwg.account:b,{id:t,deletedAtISO:n,rev:Qd5,deletedWithPatient:Qwq}))/* P-NOTATKI-1 (G6): nagrobek niesie rev kasowanej wersji, zeby wskrzeszenie (P5 „Zostaw notatke") nie wracalo do rev 1 i nie przegrywalo ze starsza edycja z innego urzadzenia. */}catch(Qwe){PatientClinicalRethrow(Qwe);if(Qwg)throw Qwe}Bpz_pilnuj(Qws);qr({id:t,patientId:e,action:"delete",deletedAtISO:n});try{yt&&v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(r){PatientClinicalRethrow(r);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,!0)}async function ts(t){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed eksportem pacjenta.");AccountCredentialOwner();const exportSession=Bses_opcje(null),exportKey=ot;const e=L(),n=await I().getUserMeta(b);if(!n)throw new Error("Brak meta u\u017Cytkownika.");const r=await I().getPatientForUser(b,t);if(!r)throw new Error("Pacjent nie istnieje.");const o=await I().listSnapshotsForUser(b,t),a=ProfileEnabled()?await ProfileEffectiveHeader(t,await PatientRecordOpenHeader(r,t)):await PatientRecordOpenHeader(r,t),s=[];for(let p=0;p<o.length;p+=1){const w=o[p],h=await Bvisit_read(await PatientRecordOpenSnapshot(w,t),t,w);s.push({snapshotId:w.snapshotId,savedAtISO:w.savedAtISO,rev:mt(w),updatedAtISO:typeof w.updatedAtISO=="string"&&w.updatedAtISO?w.updatedAtISO:null,payload:h,...Bsw_przypisanie(w)})}s.sort(function(p,w){return PatientClinicalWriteValue(PatientClinicalOperationAccount,p.savedAtISO>w.savedAtISO?1:p.savedAtISO<w.savedAtISO?-1:0)});const i=[];try{const p=I();if(p&&typeof p.listPatientNotesForUser=="function"){const w=await p.listPatientNotesForUser(b);for(let h=0;h<w.length;h+=1){const O=w[h];O&&O.patientId===t&&i.push(await Ft(O,{strict:true}))}}}catch(CareMvpExportError){PatientClinicalRethrow(CareMvpExportError);CareMvpRethrowLineage(CareMvpExportError);throw CareMvpExportError}const l={patientId:t,patientHeader:a,createdAtISO:r.createdAtISO,lastSavedAtISO:r.lastSavedAtISO,snapshotCount:r.snapshotCount,snapshots:s,patientNotes:i,exportedAtISO:new Date().toISOString()};Bpz_pilnuj(exportSession);const sealed=await e.buildVerifiedEnvelope({kind:"patient",salt:n.passwordSalt,iterations:Gc2(n),header:a,payload:l,wrappedMasterKey:n.encryptedMasterByPassword,metadata:{schemaVersion:at,sourceVaultUserId:b,patientId:t,exportedAtISO:l.exportedAtISO}},exportKey);Bpz_pilnuj(exportSession);return PatientClinicalWriteValue(PatientClinicalOperationAccount,sealed)}function cn(t){if(typeof t!="string"||!t.length)return"00000000";let e=0;for(let r=0;r<t.length;r+=1)e=(e<<5)-e+t.charCodeAt(r)|0;return("00000000"+(e>>>0).toString(16)).slice(-8)}function un(t,patient){const e=L();if(patient&&typeof t==="string"&&t.length>e.patientImportLimits.envelopeBytes){const err=new Error("Plik karty przekracza limit 12 MiB.");err.code="IMPORT_LIMIT";throw err}if(!t)throw new Error("Brak pliku do importu.");let parsed;try{parsed=e.snapshotEnvelope(t)}catch(error){if(error.code!=="IMPORT_LIMIT"&&error.code!=="BACKUP_INTEGRITY")PatientClinicalPreflightRejectedEnvelope(t);throw error}PatientClinicalPreflightFormat(parsed);return parsed}
+async function Kn(t,e){return L().openEnvelopePart(t,e,'header')}
+function backupReview(file,header,payload) {
+  const verified=file.format==='vilda-vault/v2', account=file.kind==='vault-backup';
+  function inconsistent(){
+    const error=new Error('Dane w nagłówku i treści kopii nie są spójne. Import przerwany.');
+    error.code='BACKUP_INTEGRITY';throw error;
+  }
+  if(!payload||typeof payload!=='object'||!header||typeof header!=='object')inconsistent();
+  if(account && !Array.isArray(payload.patients))inconsistent();
+  // An old complete file is an explicit recovery source. Its authenticated payload supplies
+  // the source row IDs before the normalizer may infer a visit and the target may seal it.
+  if(account){
+    const cards=new Set(),versions=new Set();
+    for(const card of payload.patients){
+      if(typeof card?.patientId!=='string'||!card.patientId||cards.has(card.patientId))inconsistent();
+      cards.add(card.patientId);
+      for(const row of card.snapshots||[]){
+        if(typeof row?.snapshotId!=='string'||!row.snapshotId||versions.has(row.snapshotId))inconsistent();
+        const visit=row.payload?.visit;
+        if(visit!=null&&(!Bvisit_valid(visit)||(visit.patientId!=null&&visit.patientId!==card.patientId)))inconsistent();
+        versions.add(row.snapshotId);
+      }
+    }
+  }
+  const visits=account?payload.patients.reduce((sum,row)=>sum+(row?.snapshots?.length||0),0):payload.snapshots?.length||0;
+  if(account && ((header.sourceVaultUserId&&payload.sourceVaultUserId&&header.sourceVaultUserId!==payload.sourceVaultUserId)||
+      (header.exportedAtISO&&payload.exportedAtISO&&header.exportedAtISO!==payload.exportedAtISO)))inconsistent();
+  if(verified){
+    const metadata=file.metadata;
+    if(metadata.exportedAtISO!==payload.exportedAtISO)inconsistent();
+    if(account && (metadata.exportedAtISO!==header.exportedAtISO||metadata.sourceVaultUserId!==header.sourceVaultUserId||
+      metadata.sourceVaultUserId!==payload.sourceVaultUserId||metadata.schemaVersion!==payload.schemaVersion||metadata.label!==header.label||
+      metadata.patientCount!==payload.patients.length||metadata.snapshotCount!==visits||
+      metadata.noteCount!==(payload.notes?.length||0)||metadata.patientNoteCount!==(payload.patientNotes?.length||0)||
+      metadata.patientListCount!==(payload.patientLists?.length||0)))inconsistent();
+    if(!account&&metadata.patientId!==payload.patientId)inconsistent();
+  }
+  const declared=payload.exportedAtISO;
+  const declaredDate=!verified && typeof declared==='string' && /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}\.\d{3}Z$/.test(declared)
+    && Number.isFinite(Date.parse(declared)) ? declared : null;
+  return {format:file.format,kind:file.kind,integrity:verified?'verified':'legacy',exportId:verified?file.exportId:null,
+    declaredExportedAtISO:declaredDate,
+    exportedAtISO:verified?payload.exportedAtISO:null,label:(account?header.label:header.name)||null,
+    patientCount:account?payload.patients.length:1,snapshotCount:visits};
+}
+async function confirmBackupReview(review,options) {
+  if(options?.signal?.aborted)throw new DOMException('Anulowano odczyt kopii.','AbortError');
+  if(typeof options?.confirmBackupReview==='function'){
+    if(await options.confirmBackupReview({...review})!==true)throw new DOMException('Anulowano przywracanie kopii.','AbortError');
+    if(options.signal?.aborted)throw new DOMException('Anulowano przywracanie kopii.','AbortError');
+  }else if(review.integrity==='legacy'){
+    const error=new Error('Starszy format nie potwierdza spójności całej kopii. Przywrócenie wymaga osobnego potwierdzenia.');
+    error.code='LEGACY_BACKUP_CONFIRMATION';throw error;
+  }
+}
 function checkBackupCollections(payload) {
   // Charged before crypto conversions, per-record lookups or a storage write.
   let count=0;
@@ -14976,7 +15784,16 @@ async function checkImportedRecordOwners(payload,id,session,options) {
   }
   return {snapshots:kept,notes:keptNotes,snapshotRows,noteRows,meta,trash};
 }
+function readBackupVisit(payload,patientId,row) {
+  // Early files can carry a complete visit identity before it included the owner.
+  // The explicitly opened file supplies the matching parent card for this visit.
+  if(payload?.visit && payload.visit.patientId==null && Bvisit_valid(payload.visit)){
+    payload=Bvisit_owner(payload,patientId);
+  }
+  return Bvisit_read(payload,patientId,row);
+}
 function backupPatientIdentity(envelope,payload) {
+  L().checkPatientCardData(payload);
   checkBackupCollections(payload);
   const id=payload?.patientId;
   if (typeof id!=='string' || !id.trim() ||
@@ -15008,7 +15825,7 @@ async function checkSeparateBackupCard(id,header,payload,options,session) {
   const existing=await adapter.getPatientForUser(account,id);Bpz_pilnuj(session);
   const scope={patientId:id,name:header.name,snapshots:payload.snapshots?.length||0,notes:payload.patientNotes?.length||0};
   if(existing){
-    const plain=await G(existing.headerCipher.iv,existing.headerCipher.data);
+    const plain=await PatientRecordOpenHeader(existing,id);
     Bpz_pilnuj(session);
     const local=ProfileEnabled()?await ProfileEffectiveHeader(id,plain):plain;
     Bpz_pilnuj(session);
@@ -15021,7 +15838,7 @@ async function checkSeparateBackupCard(id,header,payload,options,session) {
   }
   const records=await adapter.listPatientsForUser(account);Bpz_pilnuj(session);
   for(const record of records) {
-    const plain=await G(record.headerCipher.iv,record.headerCipher.data);Bpz_pilnuj(session);
+    const plain=await PatientRecordOpenHeader(record,record.patientId);Bpz_pilnuj(session);
     const local=ProfileEnabled()?await ProfileEffectiveHeader(record.patientId,plain):plain;
     Bpz_pilnuj(session);
     if(!header.name || !local?.name || Ne(header.name)!==Ne(local.name))continue;
@@ -15037,21 +15854,21 @@ async function checkReviewedBackupTarget(review,id,record,session) {
   if(review.create){if(record)throw retry();return;}
   if(!record)throw retry();
   if(review.identity){
-    const plain=await G(record.headerCipher.iv,record.headerCipher.data);Bpz_pilnuj(session);
+    const plain=await PatientRecordOpenHeader(record,id);Bpz_pilnuj(session);
     const local=ProfileEnabled()?await ProfileEffectiveHeader(id,plain):plain;Bpz_pilnuj(session);
     if(backupIdentityFields(local).some((field,index)=>field!==review.identity[index]))throw retry();
   }
 }
-async function es(t,e){if(!T())throw new Error("Zaloguj si\u0119 przed podgl\u0105dem pliku.");const n=L(),r=un(t);if(r.kind!=="patient")throw new Error("Plik nie zawiera pacjenta (kind="+r.kind+").");const previewSession=Bses_opcje(null);let key=ot,method="currentMaster",header;
+async function es(t,e){if(!T())throw new Error("Zaloguj si\u0119 przed podgl\u0105dem pliku.");const n=L(),r=un(t,true);if(r.kind!=="patient")throw new Error("Plik nie zawiera pacjenta (kind="+r.kind+").");const previewSession=Bses_opcje(null);let key=ot,method="currentMaster",header;
 try{header=await Kn(r,key)}catch{
   if(typeof e!=="string"||!e)return{needsPassword:true,header:null,metadata:null};
   if(!r.wrappedMasterKey)throw new Error("Brak klucza do otwarcia pliku innym hasłem.");
-  try{key=await n.unwrapMasterFromEnvelope(r,e);header=await Kn(r,key)}catch{throw new Error("Nieprawidłowe hasło dla tego pliku.")}
+  try{key=await n.unwrapMasterFromEnvelope(r,e)}catch{throw new Error("Nieprawidłowe hasło dla tego pliku.")}header=await Kn(r,key);
   method="password";
 }
-const payload=await n.decryptJson(key,r.payload.iv,r.payload.data,n.checkImportJson);
-Bpz_pilnuj(previewSession);const patientId=backupPatientIdentity(r,payload);
-return {needsPassword:false,header:backupPatientHeader(payload,header),metadata:{exportedAtISO:payload.exportedAtISO||null},patientId,
+const payload=await n.openEnvelopePart(r,key,'payload');
+Bpz_pilnuj(previewSession);const patientId=backupPatientIdentity(r,payload),patientHeader=backupPatientHeader(payload,header),review=backupReview(r,patientHeader,payload);
+return {needsPassword:false,header:patientHeader,metadata:{exportedAtISO:review.exportedAtISO},backupReview:review,patientId,
   snapshotCount:payload.snapshots?.length||0,noteCount:payload.patientNotes?.length||0,methodUsed:method}}/* P-BLOKADA-IMPORT (zlecenie wlasciciela 2026-10-07, przeglad „co dalej po #518”, punkt 4, czesc 2: A3, A5, A6, A9).
 * Plik karty (.wiw): odczyt pliku i potwierdzenie tożsamości poprzedzają blokadę docelowego pacjenta.
 * Pod blokadą import przygotowuje zaszyfrowane rekordy, sprawdza właścicieli i nagrobki, a jedna transakcja
@@ -15075,7 +15892,7 @@ async function prepareWaitingPatientNotes(adapter,account,card,incoming,rows,lis
     const tombRow={store:'patientNoteTombstones',key:tomb.id,before:tomb}; rows.push(tombRow);
     const decision=Bnp_stan(canon,before.updatedAtISO,card.lastSavedAtISO,before.updatedAtISO);
     if(decision==='ratunek'){
-      const plain=await G(before.bodyCipher.iv,before.bodyCipher.data); check();
+      const plain=await PatientRecordOpenNoteBody(before); check();
       noteRow.after=restoredWaitingNote(before,plain,canon.R);
       rescued.push(noteRow.after);
       changes.push({id:tomb.id,patientId:card.patientId,action:'merge'});
@@ -15094,6 +15911,30 @@ async function prepareWaitingPatientNotes(adapter,account,card,incoming,rows,lis
     }
   }
   return rescued;
+}
+// A small second file can still increase the cost of opening an existing card. Charge the
+// resulting unique rows before encrypting additions. Stored ciphertext lengths give an upper
+// bound for the existing JSON bytes without decrypting the history or notes.
+function checkMergedPatientImport(history,localNotes,newVisits,newNotes) {
+  const limits=L().patientImportLimits, encoder=new TextEncoder();
+  function limit(label){const e=new Error('Po scaleniu karta przekroczyłaby limit '+label+'. Dane nie zostały zmienione.');e.code='IMPORT_LIMIT';throw e;}
+  if(history.length+newVisits.length>limits.visits)limit('256 zapisów');
+  const existing=new Map(localNotes.map(row=>[row.id,row]));
+  if(existing.size+newNotes.filter(row=>!existing.has(row.id)).length>limits.notes)limit('512 notatek');
+  function stored(cipher) {
+    const data=cipher?.data;
+    if(typeof data!=='string')return 0;
+    const padding=data.endsWith('==')?2:data.endsWith('=')?1:0;
+    return Math.max(0,Math.floor(data.length*3/4)-padding-16);
+  }
+  let bytes=history.reduce((sum,row)=>sum+stored(row.payloadCipher),0);
+  for(const row of newVisits)bytes+=encoder.encode(JSON.stringify(row)).length;
+  for(const row of newNotes){
+    bytes+=Math.max(stored(existing.get(row.id)?.bodyCipher),encoder.encode(JSON.stringify(row)).length);
+    existing.delete(row.id);
+  }
+  for(const row of existing.values())bytes+=stored(row.bodyCipher);
+  if(bytes>limits.cardBytes)limit('8 MiB');
 }
 async function preparePatientFileImport(payload, id, header, headerCipher, review, options, session, state) {
   const adapter=I(), account=b;
@@ -15118,6 +15959,10 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
     error.code='PATIENT_IMPORT_ORPHAN_HISTORY'; throw error;
   }
   const known=new Set(liveHistory.map(row=>row.snapshotId)), incoming=payload.snapshots || [], additions=[];
+  const localNotes=(await adapter.listPatientNotesForUser(account,id)).filter(row=>row.patientId===id); check();
+  lists.push({store:'patientNotes',patientId:id,before:localNotes});
+  checkMergedPatientImport(liveHistory,localNotes,incoming.filter(row=>row?.snapshotId&&!known.has(row.snapshotId)&&!owners.snapshots.has(row.snapshotId)),
+    (payload.patientNotes||[]).filter(row=>row?.id&&!owners.notes.has(row.id)));
   const trash=new Map(owners.trash.map(row=>[row.snapshotId,row]));
   const restoredIds=new Set(),shadowKeys=[];
   let skipped=0,lastFallback=0;
@@ -15127,9 +15972,9 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
     const before=owners.snapshotRows.get(key);
     const row={store:'snapshots',key,before}; rows.push(row);
     if(known.has(key)||owners.snapshots.has(key)){skipped++;continue;}
-    const fromFile=await Bvisit_read(item.payload||{},payload.patientId,item); check();
+    const fromFile=await readBackupVisit(item.payload||{},payload.patientId,item); check();
     const visit=await Bvisit_read(fromFile,id,item); check();
-    const cipher=await V(visit); check();
+    const cipher=await PatientRecordSealSnapshot(id,key,visit); check();
     // Early files omitted savedAtISO. Assign a timestamp after preparing each visit;
     // a coarse clock must not let random snapshot IDs reverse the original file order.
     if(!item.savedAtISO)lastFallback=Math.max(Date.now(),lastFallback+1);
@@ -15156,7 +16001,7 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
       }
     }
   }
-  const newest=await Bng_zPliku(liveHistory,additions,incoming,patient?.headerCipher||headerCipher); check();
+  const newest=await Bng_zPliku(liveHistory,additions,incoming,patient?.headerCipher||headerCipher,id); check();
   const total=liveHistory.length+additions.length;
   const saved=patient && additions.reduce((date,row)=>row.savedAtISO>date?row.savedAtISO:date,patient.lastSavedAtISO||'');
   const record={patientId:id,headerCipher:newest,createdAtISO:patient?.createdAtISO||payload.createdAtISO||reviewedAt,
@@ -15202,10 +16047,10 @@ async function preparePatientFileImport(payload, id, header, headerCipher, revie
 const Bpb_IMPORT=Object.freeze({});async function ns(t,e,Bpb_o){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed importem.");const Bpi_s=Bses_opcje(null);
 let directoryChanged = false;
 try {
-Bem_krokStart();try{const n=L(),r=un(t);if(r.kind!=="patient")throw new Error("Plik nie zawiera pacjenta (kind="+r.kind+").");let o=null;try{await Kn(r,ot),o=ot}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(typeof e!="string"||!e.length){const N=new Error("Ten plik by\u0142 zaszyfrowany innym has\u0142em. Wpisz has\u0142o ze starego konta.");throw N.code="NEEDS_PASSWORD",N}if(!r.wrappedMasterKey)throw new Error("Plik nie zawiera danych potrzebnych do otwarcia innym has\u0142em.");try{o=await n.unwrapMasterFromEnvelope(r,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const C=new Error("Nieprawid\u0142owe has\u0142o dla tego pliku.");throw C.code="BAD_PASSWORD",C}}Bpz_pilnuj(Bpi_s);const importedHeader=await n.decryptJson(o,r.header.iv,r.header.data,n.checkImportJson),s=await n.decryptJson(o,r.payload.iv,r.payload.data,n.checkImportJson);Bpz_pilnuj(Bpi_s);if(PatientPortablePayload(s))await PatientPortableModules();CareMvpPreflightPayload(s);const i=backupPatientIdentity(r,s);
-const a=backupPatientHeader(s,importedHeader);
+Bem_krokStart();try{const n=L(),r=un(t,true);if(r.kind!=="patient")throw new Error("Plik nie zawiera pacjenta (kind="+r.kind+").");let o=null;try{await Kn(r,ot),o=ot}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(typeof e!="string"||!e.length){const N=new Error("Ten plik by\u0142 zaszyfrowany innym has\u0142em. Wpisz has\u0142o ze starego konta.");throw N.code="NEEDS_PASSWORD",N}if(!r.wrappedMasterKey)throw new Error("Plik nie zawiera danych potrzebnych do otwarcia innym has\u0142em.");try{o=await n.unwrapMasterFromEnvelope(r,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const C=new Error("Nieprawid\u0142owe has\u0142o dla tego pliku.");throw C.code="BAD_PASSWORD",C}}Bpz_pilnuj(Bpi_s);const importedHeader=await Kn(r,o),s=await n.openEnvelopePart(r,o,'payload');Bpz_pilnuj(Bpi_s);const i=backupPatientIdentity(r,s);if(PatientPortablePayload(s))await PatientPortableModules();CareMvpPreflightPayload(s);
+const a=backupPatientHeader(s,importedHeader);await confirmBackupReview(backupReview(r,a,s),Bpb_o);Bpz_pilnuj(Bpi_s);
 const acceptedTarget=await checkSeparateBackupCard(i,a,s,Bpb_o,Bpi_s); Bpz_pilnuj(Bpi_s);
-const u=await V(a||{});Bpz_pilnuj(Bpi_s);
+const u=await PatientRecordSealHeader(i,a||{});Bpz_pilnuj(Bpi_s);
 const state=PatientWorkspaceCapture();
 const result=await PatientPortableMutationLock(state.account,()=>Bzw_podBlokada(i,()=>
   preparePatientFileImport(s,i,a,u,acceptedTarget,Bpb_o,Bpi_s,state),Bpb_o),PatientPortablePayload(s)?'exclusive':'shared');
@@ -15220,7 +16065,7 @@ if(!Bses_zmieniona(Bpi_s)){
 }
 return PatientClinicalWriteValue(PatientClinicalOperationAccount,result.result);}catch(Bpi_x){PatientClinicalRethrow(Bpi_x);throw Bpz_zamien(Bpi_s,Bpi_x)}finally{Bem_krokKoniec()}
 } finally { if (directoryChanged && !Bses_zmieniona(Bpi_s)) PatientDirectoryChanged(); }
-}async function rs(){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed eksportem kopii konta.");const t=L(),e=await I().getUserMeta(b);if(!e)throw new Error("Brak meta u\u017Cytkownika.");const n=await I().listPatientsForUser(b),r=[];for(let u=0;u<n.length;u+=1){const f=n[u],m=await G(f.headerCipher.iv,f.headerCipher.data),E=await I().listSnapshotsForUser(b,f.patientId),_=[];for(let A=0;A<E.length;A+=1){const N=E[A],payload=await G(N.payloadCipher.iv,N.payloadCipher.data);
+}async function rs(){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed eksportem kopii konta.");AccountCredentialOwner();const exportSession=Bses_opcje(null),exportKey=ot;const t=L(),e=await I().getUserMeta(b);if(!e)throw new Error("Brak meta u\u017Cytkownika.");const n=await I().listPatientsForUser(b),r=[];for(let u=0;u<n.length;u+=1){const f=n[u],m=await PatientRecordOpenHeader(f),E=await I().listSnapshotsForUser(b,f.patientId),_=[];for(let A=0;A<E.length;A+=1){const N=E[A],payload=await PatientRecordOpenSnapshot(N,f.patientId);
 // Preserve the legacy Object.assign behavior for unusual JSON field names.
 // A normalized visit retains every field, including the original pin fingerprint.
 const visit = payload?.visit;
@@ -15228,7 +16073,7 @@ const normalized = Bvisit_valid(visit) && visit.patientId === f.patientId
   && !Object.hasOwn(payload, '__proto__') && !Object.hasOwn(visit, '__proto__')
   && !(payload._pinnedState && Object.hasOwn(payload._pinnedState, '__proto__'));
 const C = normalized ? payload : await Bvisit_read(payload, f.patientId, N);
-_.push({snapshotId:N.snapshotId,savedAtISO:N.savedAtISO,rev:mt(N),updatedAtISO:typeof N.updatedAtISO=="string"&&N.updatedAtISO?N.updatedAtISO:null,payload:C,...Bsw_przypisanie(N)})}_.sort(function(A,N){return PatientClinicalWriteValue(PatientClinicalOperationAccount,A.savedAtISO>N.savedAtISO?1:A.savedAtISO<N.savedAtISO?-1:0)}),r.push({patientId:f.patientId,header:m,snapshots:_,createdAtISO:f.createdAtISO,lastSavedAtISO:f.lastSavedAtISO,snapshotCount:f.snapshotCount})}const o=new Date().toISOString();let a=0;r.forEach(function(u){a+=u.snapshots.length});let s=[],i=[],c=[],l=[],y=[],d=[],p={};try{const u=I();if(u&&typeof u.listNotesForUser=="function"){const f=await u.listNotesForUser(b);for(let m=0;m<f.length;m+=1)s.push(await nn(f[m]))}if(u&&typeof u.listNoteTombstonesForUser=="function"&&(i=await u.listNoteTombstonesForUser(b)),u&&typeof u.listPatientNotesForUser=="function"){const f=await u.listPatientNotesForUser(b);for(let m=0;m<f.length;m+=1)c.push(await Ft(f[m]))}if(u&&typeof u.listPatientNoteTombstonesForUser=="function"&&(l=await u.listPatientNoteTombstonesForUser(b)),u&&typeof u.listPatientListsForUser=="function"){const f=await u.listPatientListsForUser(b);for(let m=0;m<f.length;m+=1)y.push(await Re(f[m]))}u&&typeof u.listPatientListTombstonesForUser=="function"&&(d=await u.listPatientListTombstonesForUser(b)),e&&e.userPreferences&&typeof e.userPreferences=="object"&&(p=e.userPreferences)}catch(CareMvpExportError){PatientClinicalRethrow(CareMvpExportError);CareMvpRethrowLineage(CareMvpExportError);s=[],i=[],c=[],l=[],y=[],d=[],p={}}const w=await V({label:st,sourceVaultUserId:b,exportedAtISO:o}),h=await V({patients:r,schemaVersion:at,sourceVaultUserId:b,exportedAtISO:o,notes:s,noteTombstones:i,patientNotes:c,patientNoteTombstones:l,patientLists:y,patientListTombstones:d,userPreferences:p});return PatientClinicalWriteValue(PatientClinicalOperationAccount,t.buildEnvelope({kind:"vault-backup",salt:e.passwordSalt,iterations:Gc2(e),header:w,payload:h,wrappedMasterKey:e.encryptedMasterByPassword,wrappedMasterByRecovery:e.encryptedMasterByRecovery,recoverySalt:e.recoverySalt,metadata:{schemaVersion:at,sourceVaultUserId:b,label:st,patientCount:r.length,snapshotCount:a,patientNoteCount:c.length,noteCount:s.length,patientListCount:y.length,exportedAtISO:o}}))}const restoreStateReader = Symbol('restore state reader');
+_.push({snapshotId:N.snapshotId,savedAtISO:N.savedAtISO,rev:mt(N),updatedAtISO:typeof N.updatedAtISO=="string"&&N.updatedAtISO?N.updatedAtISO:null,payload:C,...Bsw_przypisanie(N)})}_.sort(function(A,N){return PatientClinicalWriteValue(PatientClinicalOperationAccount,A.savedAtISO>N.savedAtISO?1:A.savedAtISO<N.savedAtISO?-1:0)}),r.push({patientId:f.patientId,header:m,snapshots:_,createdAtISO:f.createdAtISO,lastSavedAtISO:f.lastSavedAtISO,snapshotCount:f.snapshotCount})}const o=new Date().toISOString();let a=0;r.forEach(function(u){a+=u.snapshots.length});let s=[],i=[],c=[],l=[],y=[],d=[],p={};try{const u=I();if(u&&typeof u.listNotesForUser=="function"){const f=await u.listNotesForUser(b);for(let m=0;m<f.length;m+=1)s.push(await nn(f[m],{strict:true}))}if(u&&typeof u.listNoteTombstonesForUser=="function"&&(i=await u.listNoteTombstonesForUser(b)),u&&typeof u.listPatientNotesForUser=="function"){const f=await u.listPatientNotesForUser(b);for(let m=0;m<f.length;m+=1)c.push(await Ft(f[m],{strict:true}))}if(u&&typeof u.listPatientNoteTombstonesForUser=="function"&&(l=await u.listPatientNoteTombstonesForUser(b)),u&&typeof u.listPatientListsForUser=="function"){const f=await u.listPatientListsForUser(b);for(let m=0;m<f.length;m+=1)y.push(await Re(f[m],{strict:true}))}u&&typeof u.listPatientListTombstonesForUser=="function"&&(d=await u.listPatientListTombstonesForUser(b)),e&&e.userPreferences&&typeof e.userPreferences=="object"&&(p=e.userPreferences)}catch(CareMvpExportError){PatientClinicalRethrow(CareMvpExportError);CareMvpRethrowLineage(CareMvpExportError);throw CareMvpExportError}const w={label:st,sourceVaultUserId:b,exportedAtISO:o},h={patients:r,schemaVersion:at,sourceVaultUserId:b,exportedAtISO:o,notes:s,noteTombstones:i,patientNotes:c,patientNoteTombstones:l,patientLists:y,patientListTombstones:d,userPreferences:p};Bpz_pilnuj(exportSession);const sealed=await t.buildVerifiedEnvelope({kind:"vault-backup",salt:e.passwordSalt,iterations:Gc2(e),header:w,payload:h,wrappedMasterKey:e.encryptedMasterByPassword,wrappedMasterByRecovery:e.encryptedMasterByRecovery,recoverySalt:e.recoverySalt,recoveryIterations:e.kdfIterations,metadata:{schemaVersion:at,sourceVaultUserId:b,label:st,patientCount:r.length,snapshotCount:a,patientNoteCount:c.length,noteCount:s.length,patientListCount:y.length,exportedAtISO:o}},exportKey);Bpz_pilnuj(exportSession);return PatientClinicalWriteValue(PatientClinicalOperationAccount,sealed)}const restoreStateReader = Symbol('restore state reader');
 let restoringAccount = false;
 
 function restoreCollections() {
@@ -15298,7 +16143,7 @@ async function as(envelope, password, options) {
       crypto: v.crypto, URL: v.URL, VildaCrypto: L(),
       isSecureContext: v.isSecureContext, navigator: { locks: v.navigator?.locks },
     };
-    for (const name of ['VildaCarePlanModel', 'VildaCarePlanMutation', 'VildaCareTemplateModel',
+    for (const name of ['VildaPatientRecordCrypto', 'VildaPatientRecordHistory', 'VildaCarePlanModel', 'VildaCarePlanMutation', 'VildaCareTemplateModel',
       'VildaVaultProtocol', 'VildaLabSnapshot',
       'VildaLabRangeSnapshot', 'VildaHormoneReferenceSnapshot']) {
       Object.defineProperty(environment, name, { get: () => v[name] });
@@ -15310,7 +16155,10 @@ async function as(envelope, password, options) {
       libraryNote: detail => pending.push([Qr, detail]),
     };
     const prepare = initializeVildaVault(environment, stage, environment);
-    const prepared = await prepare(envelope, password, options);
+    const reviewedOptions=typeof options?.confirmBackupReview==='function'?{...options,confirmBackupReview:async review=>{
+      check();const accepted=await options.confirmBackupReview(review);check();return accepted;
+    }}:options;
+    const prepared = await prepare(envelope, password, reviewedOptions);
     check();
     const state = readState(), [[, registry]] = state.registry, [[, records]] = state.userDbs;
     id = prepared.result.userId;
@@ -15352,7 +16200,7 @@ async function as(envelope, password, options) {
     throw error;
   } finally { scope.dispose(); restoringAccount = false; }
 }
-async function prepareAccountBackup(t,e,n){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();const r=L(),o=n||{};let a;try{a=r.parseEnvelope(t);PatientClinicalPreflightFormat(a)}catch(error){PatientClinicalRethrow(error);PatientClinicalRethrow(error);if(error&&(error.vildaMergeBusy||error.code==="IMPORT_LIMIT"))throw error;PatientClinicalPreflightRejectedEnvelope(t);throw new Error("Wybrany plik nie wygl\u0105da na kopi\u0119 z tej aplikacji.")}if(a.kind!=="vault-backup"){if(a.kind==="patient"){const C=new Error('Wybrany plik to kopia POJEDYNCZEGO pacjenta, a nie ca\u0142ego konta. Aby odtworzy\u0107 konto, wybierz plik z nazw\u0105 \u201Ewagaiwzrost_konto_<imi\u0119>_<data>.wiw". Je\u015Bli masz tylko pliki pacjent\xF3w, skonfiguruj nowe konto i zaimportuj je przez \u201EImportuj kopie pacjent\xF3w".');throw C.code="WRONG_KIND_PATIENT",C}const N=new Error("Wybrany plik nie jest kopi\u0105 konta (typ pliku: "+a.kind+").");throw N.code="WRONG_KIND",N}if(!a.wrappedMasterKey)throw new Error("Ten plik kopii jest niekompletny \u2014 brakuje danych potrzebnych do odtworzenia konta.");let s,i;const c=!!o.useRecoveryKey;if(c){if(!a.wrappedMasterByRecovery||!a.recoverySalt)throw new Error("Ten plik kopii nie obs\u0142uguje odtwarzania kluczem odzyskiwania.");try{s=await r.unwrapMasterFromEnvelopeRecovery(a,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const C=new Error("Ten klucz odzyskiwania nie pasuje do tej kopii konta.");throw C.code="BAD_RECOVERY_KEY",C}}else try{s=await r.unwrapMasterFromEnvelope(a,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const C=new Error("Nieprawid\u0142owe has\u0142o dla tej kopii konta.");throw C.code="BAD_PASSWORD",C}const l=c?await r.deriveKeyFromRecoveryKey(e,a.recoverySalt,a.kdf.iterations):await r.deriveKey(e,a.kdf.salt,a.kdf.iterations),y=c?a.wrappedMasterByRecovery:a.wrappedMasterKey;i=await r.decryptBytes(l,y.iv,y.data);const d=await r.decryptJson(s,a.header.iv,a.header.data,r.checkImportJson),p=await r.decryptJson(s,a.payload.iv,a.payload.data,r.checkImportJson);checkBackupCollections(p);if(PatientPortablePayload(p))await PatientPortableModules();CareMvpPreflightPayload(p);restoreStage.payload=p;const w=ve(),h=typeof o.label=="string"&&o.label.trim().length?o.label.trim():d.label||a.metadata&&a.metadata.label||"Konto z kopii",O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:a.kdf.name,kdfHash:a.kdf.hash,kdfIterations:a.kdf.iterations,passwordKdfIterations:a.kdf.iterations,passwordUpdatedAtISO:null,passwordSalt:a.kdf.salt,recoverySalt:a.recoverySalt||null,encryptedMasterByPassword:{iv:a.wrappedMasterKey.iv,data:a.wrappedMasterKey.data},encryptedMasterByRecovery:a.wrappedMasterByRecovery?{iv:a.wrappedMasterByRecovery.iv,data:a.wrappedMasterByRecovery.data}:null};let f=null;if(!u.encryptedMasterByRecovery||!u.recoverySalt){const N=L();f=N.generateRecoveryKey();const C=N.generateSalt(),Q=await N.deriveKeyFromRecoveryKey(f,C,a.kdf.iterations),J=await N.encryptBytes(Q,i);u.recoverySalt=N.bytesToBase64(C),u.encryptedMasterByRecovery={iv:N.bytesToBase64(J.iv),data:N.bytesToBase64(J.data)}}await I().putUserMeta(w,PatientClinicalWriteValue(PatientClinicalOperationAccount,u)),await I().putRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,{userId:w,label:h,createdAtISO:O,lastLoginAtISO:O})),ot=s,B=new Uint8Array(i),b=w,st=h,Wt=null,Zt(i),await Qe(),Ae();const m=Array.isArray(p.patients)?p.patients:[];let E=0,_=0;for(let N=0;N<m.length;N+=1){const C=m[N];if(!C||!C.patientId||!C.header)continue;const J=Array.isArray(C.snapshots)?C.snapshots:[],Q=await V(Bng_zJawnych(J,O)||C.header);for(let $=0;$<J.length;$+=1){const tt=J[$];if(!tt||!tt.snapshotId)continue;const wt=await V(await Bvisit_read(tt.payload||{},C.patientId,tt));await I().putSnapshotForUser(w,PatientClinicalWriteValue(PatientClinicalOperationAccount,PatientClinicalWriteValue(w,{snapshotId:tt.snapshotId,patientId:C.patientId,savedAtISO:tt.savedAtISO||O,rev:mt(tt),updatedAtISO:typeof tt.updatedAtISO=="string"&&tt.updatedAtISO?tt.updatedAtISO:null,payloadCipher:wt,...Bsw_przypisanie(tt)}))),_+=1}await I().putPatientForUser(w,PatientClinicalWriteValue(PatientClinicalOperationAccount,PatientClinicalWriteValue(w,{patientId:C.patientId,headerCipher:Q,createdAtISO:C.createdAtISO||O,lastSavedAtISO:C.lastSavedAtISO||O,snapshotCount:J.length}))),E+=1;}const A=await Le({schemaVersion:p.schemaVersion||at,patients:[],tombstones:[],notes:Array.isArray(p.notes)?p.notes:[],noteTombstones:Array.isArray(p.noteTombstones)?p.noteTombstones:[],patientNotes:Array.isArray(p.patientNotes)?p.patientNotes:[],patientNoteTombstones:Array.isArray(p.patientNoteTombstones)?p.patientNoteTombstones:[],patientLists:Array.isArray(p.patientLists)?p.patientLists:[],patientListTombstones:Array.isArray(p.patientListTombstones)?p.patientListTombstones:[],userPreferences:p.userPreferences&&typeof p.userPreferences=="object"?p.userPreferences:{}});return PatientClinicalWriteValue(PatientClinicalOperationAccount,{userId:w,label:h,patientCount:E,snapshotCount:_,patientNoteCount:A&&A.addedPatientNoteCount||0,noteCount:A&&A.addedNoteCount||0,patientListCount:A&&A.addedPatientListCount||0,preferenceCount:A&&A.updatedPreferenceCount||0,newRecoveryKey:f})}async function os(t,e){if(!T())throw new Error("Zaloguj si\u0119 przed podgl\u0105dem scalania.");const n=L(),r=un(t);if(r.kind!=="vault-backup")throw new Error("Wybrany plik to nie kopia ca\u0142ego konta (kind="+r.kind+").");let o;try{o=await n.unwrapMasterFromEnvelope(r,e)}catch{const h=new Error("Nieprawid\u0142owe has\u0142o dla tej kopii konta.");throw h.code="BAD_PASSWORD",h}const a=await n.decryptJson(o,r.header.iv,r.header.data,n.checkImportJson),s=await n.decryptJson(o,r.payload.iv,r.payload.data,n.checkImportJson),i=(PatientClinicalPreflightFormat(s),checkBackupCollections(s),Array.isArray(s.patients)?s.patients:[]),c=await I().listPatientsForUser(b),l=new Set(c.map(function(w){return w.patientId})),y=[],d=[],Bks_k=Bks_kontekst(i),Bks_n=Array.isArray(s.patientNotes)?s.patientNotes:[];await Bks_k.mapa();for(let w=0;w<i.length;w++){const h=i[w];/* P-KOPIA-DANE-KONTA (uwaga recenzji koncowej 2, S2): pacjent bez naglowka pomijany jak w ss - podglad nie wymienia pacjentow, ktorych scalanie nie doda, a plan notatek (Bks_notatki) zgadza sie z Le. */if(!h||!h.patientId||!h.header)continue;const O=Array.isArray(h.snapshots)?h.snapshots:[],u=h.header&&h.header.name||"(brak nazwy)";if(l.has(h.patientId)){const f=await I().listSnapshotsForUser(b,h.patientId),m=new Set(f.map(function(_){return _.snapshotId})),E=(await Bks_doZapisu(Bks_k,h.patientId,O,m)).length;y.push({patientId:h.patientId,name:u,currentSnapshotCount:f.length,backupSnapshotCount:O.length,newSnapshotCount:E})}else{const Bks_r=await Bks_brakKarty(Bks_k,h,Bks_n);Bks_r.pominiety||d.push({patientId:h.patientId,name:u,snapshotCount:Bks_r.wersje.length})}}const Bks_plan=await Bks_planDanych(Bks_k,s),p=d.reduce(function(w,h){return w+h.snapshotCount},0)+y.reduce(function(w,h){return w+h.newSnapshotCount},0);return{backupLabel:a.label||r.metadata&&r.metadata.label||"Konto z kopii",backupExportedAtISO:a.exportedAtISO||r.metadata&&r.metadata.exportedAtISO||null,mergePatients:y,addPatients:d,totalNewSnapshots:p,backupPatientNoteCount:Array.isArray(s.patientNotes)?s.patientNotes.length:0,backupNoteCount:Array.isArray(s.notes)?s.notes.length:0,skippedPatients:Bks_k.pominieci,foreignSnapshotCount:Bks_k.obceId.size,...Bks_plan}}async function ss(t,e,Bpb_o){Bem_krokStart();try{const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed scalaniem.");const n=L(),r=un(t);if(r.kind!=="vault-backup")throw new Error("Wybrany plik to nie kopia ca\u0142ego konta.");let o;try{o=await n.unwrapMasterFromEnvelope(r,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const u=new Error("Nieprawid\u0142owe has\u0142o dla tej kopii konta.");throw u.code="BAD_PASSWORD",u}const a=await n.decryptJson(o,r.payload.iv,r.payload.data,n.checkImportJson);checkBackupCollections(a);if(PatientPortablePayload(a))await PatientPortableModules();CareMvpPreflightPayload(a);const s=Array.isArray(a.patients)?a.patients:[],i=await I().listPatientsForUser(b),c=new Set(i.map(function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,O.patientId)})),l=new Date().toISOString();let y=0,d=0,p=0,w=0;const Bks_k=Bks_kontekst(s),Bks_n=Array.isArray(a.patientNotes)?a.patientNotes:[];await Bks_k.mapa();for(let O=0;O<s.length;O++){const u=s[O];if(!u||!u.patientId||!u.header)continue;const f=Array.isArray(u.snapshots)?u.snapshots:[],m=await V(u.header);await Bzw_podBlokada(u.patientId,async function(){/* P-PRZYPIETA-POLKRATA (R2-K1, przeglad 2 2026-10-22): wersje, ktore karta ma juz przed importem, kopia pomija (w++) - to nie import. Bkz_poImporcie tylko dla wersji dopisanych z kopii, jak ns (O). Dotad dostawaly rev + 1, chwile tresci i zmiany = teraz i zdejmowaly nagrobek A3a, wiec niezsynchronizowana pozniejsza poprawka z innego urzadzenia ginela po cichu (23* zamiast 74*, f612fe09: 74*). */let Bks_byly=new Set;if(await I().getPatientForUser(b,u.patientId)){const E=await I().listSnapshotsForUser(b,u.patientId),_=new Set(E.map(function(N){return PatientClinicalWriteValue(PatientClinicalOperationAccount,N.snapshotId)}));Bks_byly=_;let A=0;const Bng_zs=[];for(let N=0;N<f.length;N++){const C=f[N];if(!C||!C.snapshotId)continue;if(_.has(C.snapshotId)){w++;continue}if(Bks_obca(await Bks_k.mapa(),u.patientId,C.snapshotId)){Bks_k.obceId.add(C.snapshotId);continue}const Q=await V(await Bvisit_read(C.payload||{},u.patientId,C));await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Bng_dopisz(Bng_zs,null,Object.assign({snapshotId:C.snapshotId,patientId:u.patientId,savedAtISO:C.savedAtISO||l,rev:mt(C),updatedAtISO:typeof C.updatedAtISO=="string"&&C.updatedAtISO?C.updatedAtISO:null,payloadCipher:Q},Bm1(C),Bsw_przypisanie(C))))),A++,p++}if(A>0){Bem_zmiana("snap",Bng_zs.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}));const N=await I().getPatientForUser(b,u.patientId),Q=(N&&N.snapshotCount||E.length)+A,J=N&&N.lastSavedAtISO||"",$=u.lastSavedAtISO||"",tt=J>$?J:$;await I().putPatientForUser(b,PatientClinicalWriteValue(b,Object.assign({},N||{},{patientId:u.patientId,headerCipher:await Bng_zPliku(E,Bng_zs,f,N&&N.headerCipher||m),snapshotCount:Q,lastSavedAtISO:tt||l})));y++}}else{const Bks_r=await Bks_brakKarty(Bks_k,u,Bks_n,await Bpu_nagrobek(u.patientId));if(Bks_r.pominiety)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const Bks_f=Bks_r.wersje,Bng_zn=[];for(let E=0;E<Bks_f.length;E++){const _=Bks_f[E];if(!_||!_.snapshotId)continue;const A=await V(await Bvisit_read(_.payload||{},u.patientId,_));await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Bng_dopisz(Bng_zn,null,Object.assign({snapshotId:_.snapshotId,patientId:u.patientId,savedAtISO:_.savedAtISO||l,rev:mt(_),updatedAtISO:typeof _.updatedAtISO=="string"&&_.updatedAtISO?_.updatedAtISO:null,payloadCipher:A},Bm1(_),Bsw_przypisanie(_))))),p++}await I().putPatientForUser(b,PatientClinicalWriteValue(b,{patientId:u.patientId,headerCipher:await Bng_zPliku([],Bng_zn,Bks_f,m),createdAtISO:u.createdAtISO||l,lastSavedAtISO:u.lastSavedAtISO||l,snapshotCount:Bks_f.length})),d++;if(Bng_zn.length)Bem_zmiana("snap",Bng_zn.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}))}await Bkz_poImporcie(f.filter(function(Br){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Br&&!Bks_k.obceId.has(Br.snapshotId)&&!Bks_byly.has(Br.snapshotId))}).map(function(Br){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Br&&Br.snapshotId)}))},Bpb_o)}const Bks_mp=await Bks_mapyOczekujacych();let h=null;try{h=await Le({schemaVersion:a.schemaVersion||at,patients:[],tombstones:[],notes:Array.isArray(a.notes)?a.notes:[],noteTombstones:Array.isArray(a.noteTombstones)?a.noteTombstones:[],patientNotes:await Bks_notatki(Bks_k,Bks_n),patientNoteTombstones:Array.isArray(a.patientNoteTombstones)?a.patientNoteTombstones:[],patientLists:Array.isArray(a.patientLists)?a.patientLists:[],patientListTombstones:Array.isArray(a.patientListTombstones)?a.patientListTombstones:[],userPreferences:a.userPreferences&&typeof a.userPreferences=="object"?a.userPreferences:{}},Bpb_IMPORT)}catch(CareMvpImportError){PatientClinicalRethrow(CareMvpImportError);CareMvpRethrowLineage(CareMvpImportError);h=null}Bem_sekcje(a);Bem_partia("mergeVaultBackup");return PatientClinicalWriteValue(PatientClinicalOperationAccount,{mergedPatientCount:y,addedPatientCount:d,addedSnapshotCount:p,skippedSnapshotCount:w,addedPatientNoteCount:h&&h.addedPatientNoteCount||0,updatedPatientNoteCount:h&&h.updatedPatientNoteCount||0,addedNoteCount:h&&h.addedNoteCount||0,updatedNoteCount:h&&h.updatedNoteCount||0,updatedPreferenceCount:h&&h.updatedPreferenceCount||0,skippedPatients:Bks_k.pominieci,skippedDeletedPatientCount:Bks_k.pominieci.filter(function(Bz){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bz.reason==="deleted")}).length,skippedMergedPatientCount:Bks_k.pominieci.filter(function(Bz){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bz.reason==="merged")}).length,foreignSnapshotCount:Bks_k.obceId.size,...Bks_wynikDanych(h,Bks_mp,await Bks_mapyOczekujacych(),a)})}finally{Bem_krokKoniec()}}async function Hr(){if(!T()||!B)throw new Error("VildaVault.getSyncMaterial: vault nie jest odblokowany.");const assertCurrent=VaultOperationFence(),material=await L().deriveSyncMaterialFromBundle({dek:B,sis:it||B});assertCurrent();return material}var Gv="lastSyncMergeAtISO";async function Gw(){try{const t=await I().getUserMeta(b);return t&&typeof t[Gv]=="string"&&t[Gv]?t[Gv]:null}catch{return null}}async function Gx(t,Bses_o){try{await Bmk_zmien(b,function(n){if(!n)return null;const x=Object.assign({},n);return x[Gv]=t,x},PatientClinicalOptions(Bses_o,b))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}function Gy(t,e){if(typeof t!="string"||!t)return null;const n=Date.parse(t);if(!isFinite(n))return null;const r=Math.floor((e-n)/864e5);return r<0?0:r}/* G17 (decyzja wlasciciela D13): rozjazd zegarow urzadzen. Nagrobek ostemplowany zegarem
+async function prepareAccountBackup(t,e,n){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();const r=L(),o=n||{};let a;try{a=r.snapshotEnvelope(t);PatientClinicalPreflightFormat(a)}catch(error){PatientClinicalRethrow(error);PatientClinicalRethrow(error);if(error&&(error.vildaMergeBusy||error.code==="IMPORT_LIMIT"||error.code==="BACKUP_INTEGRITY"))throw error;PatientClinicalPreflightRejectedEnvelope(t);throw new Error("Wybrany plik nie wygl\u0105da na kopi\u0119 z tej aplikacji.")}if(a.kind!=="vault-backup"){if(a.kind==="patient"){const C=new Error('Wybrany plik to kopia POJEDYNCZEGO pacjenta, a nie ca\u0142ego konta. Aby odtworzy\u0107 konto, wybierz plik z nazw\u0105 \u201Ewagaiwzrost_konto_<imi\u0119>_<data>.wiw". Je\u015Bli masz tylko pliki pacjent\xF3w, skonfiguruj nowe konto i zaimportuj je przez \u201EImportuj kopie pacjent\xF3w".');throw C.code="WRONG_KIND_PATIENT",C}const N=new Error("Wybrany plik nie jest kopi\u0105 konta (typ pliku: "+a.kind+").");throw N.code="WRONG_KIND",N}if(!a.wrappedMasterKey)throw new Error("Ten plik kopii jest niekompletny \u2014 brakuje danych potrzebnych do odtworzenia konta.");let s,i;const c=!!o.useRecoveryKey;if(c){if(!a.wrappedMasterByRecovery||!a.recoverySalt)throw new Error("Ten plik kopii nie obs\u0142uguje odtwarzania kluczem odzyskiwania.");try{s=await r.unwrapMasterFromEnvelopeRecovery(a,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const C=new Error("Ten klucz odzyskiwania nie pasuje do tej kopii konta.");throw C.code="BAD_RECOVERY_KEY",C}}else try{s=await r.unwrapMasterFromEnvelope(a,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const C=new Error("Nieprawid\u0142owe has\u0142o dla tej kopii konta.");throw C.code="BAD_PASSWORD",C}const recoveryIterations=a.recoveryIterations??a.kdf.iterations;const l=c?await r.deriveKeyFromRecoveryKey(e,a.recoverySalt,recoveryIterations):await r.deriveKey(e,a.kdf.salt,a.kdf.iterations),y=c?a.wrappedMasterByRecovery:a.wrappedMasterKey;i=await r.decryptBytes(l,y.iv,y.data);const d=await Kn(a,s),p=await r.openEnvelopePart(a,s,"payload");checkBackupCollections(p);const review=backupReview(a,d,p);await confirmBackupReview(review,o);if(PatientPortablePayload(p))await PatientPortableModules();CareMvpPreflightPayload(p);restoreStage.payload=p;const w=ve(),h=typeof o.label=="string"&&o.label.trim().length?o.label.trim():d.label||"Konto z kopii",O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:a.kdf.name,kdfHash:a.kdf.hash,kdfIterations:recoveryIterations,passwordKdfIterations:a.kdf.iterations,passwordUpdatedAtISO:null,passwordSalt:a.kdf.salt,recoverySalt:a.recoverySalt||null,encryptedMasterByPassword:{iv:a.wrappedMasterKey.iv,data:a.wrappedMasterKey.data},encryptedMasterByRecovery:a.wrappedMasterByRecovery?{iv:a.wrappedMasterByRecovery.iv,data:a.wrappedMasterByRecovery.data}:null};let f=null;if(!u.encryptedMasterByRecovery||!u.recoverySalt){const N=L();f=N.generateRecoveryKey();const C=N.generateSalt(),Q=await N.deriveKeyFromRecoveryKey(f,C,a.kdf.iterations),J=await N.encryptBytes(Q,i);u.recoverySalt=N.bytesToBase64(C),u.encryptedMasterByRecovery={iv:N.bytesToBase64(J.iv),data:N.bytesToBase64(J.data)}}await I().putUserMeta(w,PatientClinicalWriteValue(PatientClinicalOperationAccount,u)),await I().putRegistryEntry(PatientClinicalWriteValue(PatientClinicalOperationAccount,{userId:w,label:h,createdAtISO:O,lastLoginAtISO:O})),ot=s,B=new Uint8Array(i),b=w,st=h,Wt=null,Zt(i),await Qe(),Ae();const m=Array.isArray(p.patients)?p.patients:[];let E=0,_=0;for(let N=0;N<m.length;N+=1){const C=m[N];if(!C||!C.patientId||!C.header)continue;const J=Array.isArray(C.snapshots)?C.snapshots:[],Q=await PatientRecordSealHeader(C.patientId,Bng_zJawnych(J,O)||C.header);for(let $=0;$<J.length;$+=1){const tt=J[$];if(!tt||!tt.snapshotId)continue;const wt=await PatientRecordSealSnapshot(C.patientId,tt.snapshotId,await readBackupVisit(tt.payload||{},C.patientId,tt));await I().putSnapshotForUser(w,PatientClinicalWriteValue(PatientClinicalOperationAccount,PatientClinicalWriteValue(w,{snapshotId:tt.snapshotId,patientId:C.patientId,savedAtISO:tt.savedAtISO||O,rev:mt(tt),updatedAtISO:typeof tt.updatedAtISO=="string"&&tt.updatedAtISO?tt.updatedAtISO:null,payloadCipher:wt,...Bsw_przypisanie(tt)}))),_+=1}await I().putPatientForUser(w,PatientClinicalWriteValue(PatientClinicalOperationAccount,PatientClinicalWriteValue(w,{patientId:C.patientId,headerCipher:Q,createdAtISO:C.createdAtISO||O,lastSavedAtISO:C.lastSavedAtISO||O,snapshotCount:J.length}))),E+=1;}const A=await Le({schemaVersion:p.schemaVersion||at,patients:[],tombstones:[],notes:Array.isArray(p.notes)?p.notes:[],noteTombstones:Array.isArray(p.noteTombstones)?p.noteTombstones:[],patientNotes:Array.isArray(p.patientNotes)?p.patientNotes:[],patientNoteTombstones:Array.isArray(p.patientNoteTombstones)?p.patientNoteTombstones:[],patientLists:Array.isArray(p.patientLists)?p.patientLists:[],patientListTombstones:Array.isArray(p.patientListTombstones)?p.patientListTombstones:[],userPreferences:p.userPreferences&&typeof p.userPreferences=="object"?p.userPreferences:{}},Bpb_IMPORT);return PatientClinicalWriteValue(PatientClinicalOperationAccount,{userId:w,label:h,patientCount:E,snapshotCount:_,patientNoteCount:A&&A.addedPatientNoteCount||0,noteCount:A&&A.addedNoteCount||0,patientListCount:A&&A.addedPatientListCount||0,preferenceCount:A&&A.updatedPreferenceCount||0,newRecoveryKey:f,backupReview:review})}async function os(t,e){if(!T())throw new Error("Zaloguj si\u0119 przed podgl\u0105dem scalania.");const n=L(),r=un(t);if(r.kind!=="vault-backup")throw new Error("Wybrany plik to nie kopia ca\u0142ego konta (kind="+r.kind+").");let o;try{o=await n.unwrapMasterFromEnvelope(r,e)}catch{const h=new Error("Nieprawid\u0142owe has\u0142o dla tej kopii konta.");throw h.code="BAD_PASSWORD",h}const a=await Kn(r,o),s=await n.openEnvelopePart(r,o,"payload"),i=(PatientClinicalPreflightFormat(s),checkBackupCollections(s),Array.isArray(s.patients)?s.patients:[]),review=backupReview(r,a,s),c=await I().listPatientsForUser(b),l=new Set(c.map(function(w){return w.patientId})),y=[],d=[],Bks_k=Bks_kontekst(i),Bks_n=Array.isArray(s.patientNotes)?s.patientNotes:[];await Bks_k.mapa();for(let w=0;w<i.length;w++){const h=i[w];/* P-KOPIA-DANE-KONTA (uwaga recenzji koncowej 2, S2): pacjent bez naglowka pomijany jak w ss - podglad nie wymienia pacjentow, ktorych scalanie nie doda, a plan notatek (Bks_notatki) zgadza sie z Le. */if(!h||!h.patientId||!h.header)continue;const O=Array.isArray(h.snapshots)?h.snapshots:[],u=h.header&&h.header.name||"(brak nazwy)";if(l.has(h.patientId)){const f=await I().listSnapshotsForUser(b,h.patientId),m=new Set(f.map(function(_){return _.snapshotId})),E=(await Bks_doZapisu(Bks_k,h.patientId,O,m)).length;y.push({patientId:h.patientId,name:u,currentSnapshotCount:f.length,backupSnapshotCount:O.length,newSnapshotCount:E})}else{const Bks_r=await Bks_brakKarty(Bks_k,h,Bks_n);Bks_r.pominiety||d.push({patientId:h.patientId,name:u,snapshotCount:Bks_r.wersje.length})}}const Bks_plan=await Bks_planDanych(Bks_k,s),p=d.reduce(function(w,h){return w+h.snapshotCount},0)+y.reduce(function(w,h){return w+h.newSnapshotCount},0);return{backupReview:review,backupLabel:review.label||"Konto z kopii",backupExportedAtISO:review.exportedAtISO,mergePatients:y,addPatients:d,totalNewSnapshots:p,backupPatientNoteCount:Array.isArray(s.patientNotes)?s.patientNotes.length:0,backupNoteCount:Array.isArray(s.notes)?s.notes.length:0,skippedPatients:Bks_k.pominieci,foreignSnapshotCount:Bks_k.obceId.size,...Bks_plan}}async function ss(t,e,Bpb_o){const reviewSession=Bses_opcje(null);Bem_krokStart();try{const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed scalaniem.");const n=L(),r=un(t);if(r.kind!=="vault-backup")throw new Error("Wybrany plik to nie kopia ca\u0142ego konta.");let o;try{o=await n.unwrapMasterFromEnvelope(r,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const u=new Error("Nieprawid\u0142owe has\u0142o dla tej kopii konta.");throw u.code="BAD_PASSWORD",u}const header=await Kn(r,o),a=await n.openEnvelopePart(r,o,"payload");checkBackupCollections(a);Bpz_pilnuj(reviewSession);await confirmBackupReview(backupReview(r,header,a),Bpb_o);Bpz_pilnuj(reviewSession);if(PatientPortablePayload(a))await PatientPortableModules();CareMvpPreflightPayload(a);const s=Array.isArray(a.patients)?a.patients:[],i=await I().listPatientsForUser(b),c=new Set(i.map(function(O){return PatientClinicalWriteValue(PatientClinicalOperationAccount,O.patientId)})),l=new Date().toISOString();let y=0,d=0,p=0,w=0;const Bks_k=Bks_kontekst(s),Bks_n=Array.isArray(a.patientNotes)?a.patientNotes:[];await Bks_k.mapa();for(let O=0;O<s.length;O++){const u=s[O];if(!u||!u.patientId||!u.header)continue;const f=Array.isArray(u.snapshots)?u.snapshots:[],m=await PatientRecordSealHeader(u.patientId,u.header);await Bzw_podBlokada(u.patientId,async function(){/* P-PRZYPIETA-POLKRATA (R2-K1, przeglad 2 2026-10-22): wersje, ktore karta ma juz przed importem, kopia pomija (w++) - to nie import. Bkz_poImporcie tylko dla wersji dopisanych z kopii, jak ns (O). Dotad dostawaly rev + 1, chwile tresci i zmiany = teraz i zdejmowaly nagrobek A3a, wiec niezsynchronizowana pozniejsza poprawka z innego urzadzenia ginela po cichu (23* zamiast 74*, f612fe09: 74*). */let Bks_byly=new Set;if(await I().getPatientForUser(b,u.patientId)){const E=await I().listSnapshotsForUser(b,u.patientId),_=new Set(E.map(function(N){return PatientClinicalWriteValue(PatientClinicalOperationAccount,N.snapshotId)}));Bks_byly=_;let A=0;const Bng_zs=[];for(let N=0;N<f.length;N++){const C=f[N];if(!C||!C.snapshotId)continue;if(_.has(C.snapshotId)){w++;continue}if(Bks_obca(await Bks_k.mapa(),u.patientId,C.snapshotId)){Bks_k.obceId.add(C.snapshotId);continue}const Q=await PatientRecordSealSnapshot(u.patientId,C.snapshotId,await readBackupVisit(C.payload||{},u.patientId,C));await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Bng_dopisz(Bng_zs,null,Object.assign({snapshotId:C.snapshotId,patientId:u.patientId,savedAtISO:C.savedAtISO||l,rev:mt(C),updatedAtISO:typeof C.updatedAtISO=="string"&&C.updatedAtISO?C.updatedAtISO:null,payloadCipher:Q},Bm1(C),Bsw_przypisanie(C))))),A++,p++}if(A>0){Bem_zmiana("snap",Bng_zs.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}));const N=await I().getPatientForUser(b,u.patientId),Q=(N&&N.snapshotCount||E.length)+A,J=N&&N.lastSavedAtISO||"",$=u.lastSavedAtISO||"",tt=J>$?J:$;await I().putPatientForUser(b,PatientClinicalWriteValue(b,Object.assign({},N||{},{patientId:u.patientId,headerCipher:await Bng_zPliku(E,Bng_zs,f,N&&N.headerCipher||m,u.patientId),snapshotCount:Q,lastSavedAtISO:tt||l})));y++}}else{const Bks_r=await Bks_brakKarty(Bks_k,u,Bks_n,await Bpu_nagrobek(u.patientId));if(Bks_r.pominiety)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const Bks_f=Bks_r.wersje,Bng_zn=[];for(let E=0;E<Bks_f.length;E++){const _=Bks_f[E];if(!_||!_.snapshotId)continue;const A=await PatientRecordSealSnapshot(u.patientId,_.snapshotId,await readBackupVisit(_.payload||{},u.patientId,_));await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,Bng_dopisz(Bng_zn,null,Object.assign({snapshotId:_.snapshotId,patientId:u.patientId,savedAtISO:_.savedAtISO||l,rev:mt(_),updatedAtISO:typeof _.updatedAtISO=="string"&&_.updatedAtISO?_.updatedAtISO:null,payloadCipher:A},Bm1(_),Bsw_przypisanie(_))))),p++}await I().putPatientForUser(b,PatientClinicalWriteValue(b,{patientId:u.patientId,headerCipher:await Bng_zPliku([],Bng_zn,Bks_f,m,u.patientId),createdAtISO:u.createdAtISO||l,lastSavedAtISO:u.lastSavedAtISO||l,snapshotCount:Bks_f.length})),d++;if(Bng_zn.length)Bem_zmiana("snap",Bng_zn.map(function(Bq){return{patientId:u.patientId,snapshotId:Bq.snapshotId}}))}await Bkz_poImporcie(f.filter(function(Br){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Br&&!Bks_k.obceId.has(Br.snapshotId)&&!Bks_byly.has(Br.snapshotId))}).map(function(Br){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Br&&Br.snapshotId)}))},Bpb_o)}const Bks_mp=await Bks_mapyOczekujacych();let h=null;try{h=await Le({schemaVersion:a.schemaVersion||at,patients:[],tombstones:[],notes:Array.isArray(a.notes)?a.notes:[],noteTombstones:Array.isArray(a.noteTombstones)?a.noteTombstones:[],patientNotes:await Bks_notatki(Bks_k,Bks_n),patientNoteTombstones:Array.isArray(a.patientNoteTombstones)?a.patientNoteTombstones:[],patientLists:Array.isArray(a.patientLists)?a.patientLists:[],patientListTombstones:Array.isArray(a.patientListTombstones)?a.patientListTombstones:[],userPreferences:a.userPreferences&&typeof a.userPreferences=="object"?a.userPreferences:{}},Bpb_IMPORT)}catch(CareMvpImportError){PatientClinicalRethrow(CareMvpImportError);CareMvpRethrowLineage(CareMvpImportError);h=null}Bem_sekcje(a);Bem_partia("mergeVaultBackup");return PatientClinicalWriteValue(PatientClinicalOperationAccount,{mergedPatientCount:y,addedPatientCount:d,addedSnapshotCount:p,skippedSnapshotCount:w,addedPatientNoteCount:h&&h.addedPatientNoteCount||0,updatedPatientNoteCount:h&&h.updatedPatientNoteCount||0,addedNoteCount:h&&h.addedNoteCount||0,updatedNoteCount:h&&h.updatedNoteCount||0,updatedPreferenceCount:h&&h.updatedPreferenceCount||0,skippedPatients:Bks_k.pominieci,skippedDeletedPatientCount:Bks_k.pominieci.filter(function(Bz){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bz.reason==="deleted")}).length,skippedMergedPatientCount:Bks_k.pominieci.filter(function(Bz){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bz.reason==="merged")}).length,foreignSnapshotCount:Bks_k.obceId.size,...Bks_wynikDanych(h,Bks_mp,await Bks_mapyOczekujacych(),a)})}finally{Bem_krokKoniec()}}async function Hr(){if(!T()||!B)throw new Error("VildaVault.getSyncMaterial: vault nie jest odblokowany.");const assertCurrent=VaultOperationFence(),material=await L().deriveSyncMaterialFromBundle({dek:B,sis:it||B});assertCurrent();return material}var Gv="lastSyncMergeAtISO";async function Gw(){try{const t=await I().getUserMeta(b);return t&&typeof t[Gv]=="string"&&t[Gv]?t[Gv]:null}catch{return null}}async function Gx(t,Bses_o){try{await Bmk_zmien(b,function(n){if(!n)return null;const x=Object.assign({},n);return x[Gv]=t,x},PatientClinicalOptions(Bses_o,b))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}function Gy(t,e){if(typeof t!="string"||!t)return null;const n=Date.parse(t);if(!isFinite(n))return null;const r=Math.floor((e-n)/864e5);return r<0?0:r}/* G17 (decyzja wlasciciela D13): rozjazd zegarow urzadzen. Nagrobek ostemplowany zegarem
    "do przodu" wygrywa z genuinnie pozniejsza edycja na drugim urzadzeniu - ten sam mechanizm,
    co przy G13, tylko odwrocony. D13 mowi: na razie samo OSTRZEZENIE, bez korekty znacznikow.
    Zrodlem pomiaru jest exportedAtISO ladunku, czyli zegar SCIENNY urzadzenia nadajacego -
@@ -15374,23 +16222,58 @@ function decrypt(iv, data) {
   account();
   return G(iv, data);
 }
-const t=await adapter.listPatientsForUser(account()),e=[];for(let p=0;p<t.length;p+=1){const w=t[p],h=await decrypt(w.headerCipher.iv,w.headerCipher.data),O=await adapter.listSnapshotsForUser(account(),w.patientId),u=[];for(let f=0;f<O.length;f+=1){const m=O[f],E=await Bvisit_read(await decrypt(m.payloadCipher.iv,m.payloadCipher.data),w.patientId,m);u.push({snapshotId:m.snapshotId,savedAtISO:m.savedAtISO,rev:mt(m),updatedAtISO:typeof m.updatedAtISO=="string"&&m.updatedAtISO?m.updatedAtISO:null,payload:E,...Bsw_przypisanie(m)})}u.sort(function(f,m){return PatientClinicalWriteValue(PatientClinicalOperationAccount,f.savedAtISO>m.savedAtISO?1:f.savedAtISO<m.savedAtISO?-1:0)}),e.push({patientId:w.patientId,header:h,snapshots:u,createdAtISO:w.createdAtISO,lastSavedAtISO:w.lastSavedAtISO,snapshotCount:w.snapshotCount})}let n=[];try{const p=adapter;if(p&&typeof p.listTombstonesForUser=="function"&&(n=await p.listTombstonesForUser(account()),typeof p.removeTombstoneForUser=="function"&&n.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<n.length;O++){const u=n[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removeTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.patientId)):h.push(u)}n=h}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);n=[]}let r=[],o=[];try{const p=await adapter.getUserMeta(account());if(p&&Array.isArray(p.passkeys)&&(r=p.passkeys.map(function(w){return PatientClinicalWriteValue(PatientClinicalOperationAccount,{credentialId:w.credentialId,deviceLabel:w.deviceLabel,createdAtISO:w.createdAtISO,roaming:w.roaming===!0})})),p&&Array.isArray(p.passkeyTombstones)){const w=new Date(Date.now()-de).toISOString();o=p.passkeyTombstones.filter(function(h){return PatientClinicalWriteValue(PatientClinicalOperationAccount,h&&h.credentialId&&h.deletedAtISO&&h.deletedAtISO>=w)})}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);}let a={};try{const p=await adapter.getUserMeta(account());p&&typeof p.userPreferences=="object"&&p.userPreferences&&(a=p.userPreferences)}catch(p){account();PatientClinicalRethrow(p);}let s=[],i=[];try{const p=adapter;if(p&&typeof p.listNotesForUser=="function"){const w=await p.listNotesForUser(account());for(let h=0;h<w.length;h+=1){account();const O=await nn(w[h]);s.push(O)}}if(p&&typeof p.listNoteTombstonesForUser=="function"&&(i=await p.listNoteTombstonesForUser(account()),typeof p.removeNoteTombstoneForUser=="function"&&i.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<i.length;O+=1){const u=i[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removeNoteTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)):h.push(u)}i=h}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);s=[],i=[]}let c=[],l=[];try{const p=adapter;if(p&&typeof p.listPatientNotesForUser=="function"){const w=await p.listPatientNotesForUser(account());for(let h=0;h<w.length;h+=1){/* P-NOTATKI-1 (G12): jak wyzej — uszkodzona notatka zostaje na urzadzeniu zamiast jechac jako atrapa. */try{await decrypt(w[h].bodyCipher.iv,w[h].bodyCipher.data)}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);continue}account();const O=await Ft(w[h]);c.push(O)}}if(p&&typeof p.listPatientNoteTombstonesForUser=="function"&&(l=await p.listPatientNoteTombstonesForUser(account()),typeof p.removePatientNoteTombstoneForUser=="function"&&l.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<l.length;O+=1){const u=l[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removePatientNoteTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)):h.push(u)}l=h}}catch(CareMvpExportError){account();PatientClinicalRethrow(CareMvpExportError);CareMvpRethrowLineage(CareMvpExportError);c=[],l=[]}let y=[],d=[];try{const p=adapter;if(p&&typeof p.listPatientListsForUser=="function"){const w=await p.listPatientListsForUser(account());for(let h=0;h<w.length;h+=1){account();y.push(await Re(w[h]))}}if(p&&typeof p.listPatientListTombstonesForUser=="function"&&(d=await p.listPatientListTombstonesForUser(account()),typeof p.removePatientListTombstoneForUser=="function"&&d.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<d.length;O+=1){const u=d[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removePatientListTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)):h.push(u)}d=h}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);y=[],d=[]}account();const Gp=await Gw();account();const credential=await Gc5(options?.epochFullState === true);account();const snapshotTombstones=await Bkz_eksport(account);account();return PatientClinicalWriteValue(PatientClinicalOperationAccount,{schemaVersion:at,userId:PatientClinicalOperationAccount,label:st,exportedAtISO:new Date().toISOString(),lastMergeAtISO:Gp,credential,patients:e,tombstones:Array.isArray(n)?n:[],passkeys:r,passkeyTombstones:o,userPreferences:a,notes:Array.isArray(s)?s:[],noteTombstones:Array.isArray(i)?i:[],patientNotes:Array.isArray(c)?c:[],patientNoteTombstones:Array.isArray(l)?l:[],patientLists:Array.isArray(y)?y:[],patientListTombstones:Array.isArray(d)?d:[],snapshotTombstones})}async function cs(t){if(!T())throw new Error("VildaVault.buildNoteDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const e=await I().getPatientNoteForUser(b,t);assertCurrent();if(!e)return null;/* P-NOTATKI-1 (G12): notatka, ktorej nie da sie odszyfrowac, nie wychodzi z urzadzenia jako „(blad odczytu)" — nadpisalaby czytelna tresc na drugim urzadzeniu. Ta sama bramka, co w bibliotece szablonow (Qb0). */try{await G(e.bodyCipher.iv,e.bodyCipher.data)}catch{assertCurrent();return null}assertCurrent();const n=await Ft(e);return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[n],patientNoteTombstones:[]})}async function Qb0(t){if(!T())throw new Error("VildaVault.buildLibraryNoteDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const e=await I().getNoteForUser(b,t);assertCurrent();if(!e||!e.noteCipher)return null;try{await G(e.noteCipher.iv,e.noteCipher.data)}catch{assertCurrent();return null}assertCurrent();const n=await nn(e);assertCurrent();if(!n||!n.id||!n.updatedAtISO)return null;return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[n],noteTombstones:[],patientNotes:[],patientNoteTombstones:[]})}async function Qb1(t,e){if(!T())throw new Error("VildaVault.buildLibraryNoteTombstoneDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const n=typeof e=="string"&&e?e:new Date().toISOString();return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[{id:t,deletedAtISO:n}],patientNotes:[],patientNoteTombstones:[]})}async function us(t,e){if(!T())throw new Error("VildaVault.buildTombstoneDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const n=typeof e=="string"&&e?e:new Date().toISOString();return await Bsw_deltaNagrobka(t,{schemaVersion:at,patients:[],tombstones:[{patientId:t,deletedAtISO:n}],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[],patientNoteTombstones:[]})}async function ls(t,e){if(!T())throw new Error("VildaVault.buildNoteTombstoneDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const n=typeof e=="string"&&e?e:new Date().toISOString();/* P-NOTATKI-ZA-KARTA (D-21 A): delta niesie nagrobek tak, jak lezy w sklepie (rev i pole deletedWithPatient) — bez tego drugie urzadzenie dostawalo nagrobek bez pola i kasowalo notatki, zanim przyszedl pelny ladunek. Brak rekordu: postac dotychczasowa. */let Qz={id:t,deletedAtISO:n};try{const Qx=await Bnp_nagrobek(I(),t);Qx&&Qx.deletedAtISO&&(Qz={id:t,deletedAtISO:Qx.deletedAtISO},typeof Qx.rev=="number"&&isFinite(Qx.rev)&&Qx.rev>0&&(Qz.rev=Qx.rev),Bnp_pole(Qx)&&(Qz.deletedWithPatient=Bnp_pole(Qx)))}catch{}return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[],patientNoteTombstones:[Qz]})}async function ds(t){if(!T())throw new Error("VildaVault.buildPatientDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const adapter=I(),owner=b,e=await adapter.listPatientsForUser(owner);assertCurrent();let n=null;for(let i=0;i<e.length;i+=1)if(e[i]&&e[i].patientId===t){n=e[i];break}if(!n||!n.headerCipher)return null;const r=await G(n.headerCipher.iv,n.headerCipher.data);assertCurrent();const o=await adapter.listSnapshotsForUser(owner,t),a=[];assertCurrent();for(let i=0;i<o.length;i+=1){const c=o[i],plain=await G(c.payloadCipher.iv,c.payloadCipher.data);assertCurrent();const l=await Bvisit_read(plain,t,c);assertCurrent();a.push({snapshotId:c.snapshotId,savedAtISO:c.savedAtISO,rev:mt(c),updatedAtISO:typeof c.updatedAtISO=="string"&&c.updatedAtISO?c.updatedAtISO:null,payload:l,...Bsw_przypisanie(c)})}a.sort(function(i,c){return i.savedAtISO>c.savedAtISO?1:i.savedAtISO<c.savedAtISO?-1:0});const s={schemaVersion:at,patients:[{patientId:n.patientId,header:r,snapshots:a,createdAtISO:n.createdAtISO,lastSavedAtISO:n.lastSavedAtISO,snapshotCount:n.snapshotCount}],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[],patientNoteTombstones:[]};return await DirectDeltaEncrypt(assertCurrent,s)}
+const t=await adapter.listPatientsForUser(account()),e=[];for(let p=0;p<t.length;p+=1){const w=t[p],h=await PatientRecordOpenHeader(w),O=await adapter.listSnapshotsForUser(account(),w.patientId),u=[];for(let f=0;f<O.length;f+=1){const m=O[f],E=await Bvisit_exportSnapshot(m,w.patientId);u.push({snapshotId:m.snapshotId,savedAtISO:m.savedAtISO,rev:mt(m),updatedAtISO:typeof m.updatedAtISO=="string"&&m.updatedAtISO?m.updatedAtISO:null,payload:E,...Bsw_przypisanie(m)})}u.sort(function(f,m){return PatientClinicalWriteValue(PatientClinicalOperationAccount,f.savedAtISO>m.savedAtISO?1:f.savedAtISO<m.savedAtISO?-1:0)}),e.push({patientId:w.patientId,header:h,snapshots:u,createdAtISO:w.createdAtISO,lastSavedAtISO:w.lastSavedAtISO,snapshotCount:w.snapshotCount})}let n=[];try{const p=adapter;if(p&&typeof p.listTombstonesForUser=="function"&&(n=await p.listTombstonesForUser(account()),typeof p.removeTombstoneForUser=="function"&&n.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<n.length;O++){const u=n[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removeTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.patientId)):h.push(u)}n=h}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);n=[]}let r=[],o=[];try{const p=await adapter.getUserMeta(account());if(p&&Array.isArray(p.passkeys)&&(r=p.passkeys.map(function(w){return PatientClinicalWriteValue(PatientClinicalOperationAccount,{credentialId:w.credentialId,deviceLabel:w.deviceLabel,createdAtISO:w.createdAtISO,roaming:w.roaming===!0})})),p&&Array.isArray(p.passkeyTombstones)){const w=new Date(Date.now()-de).toISOString();o=p.passkeyTombstones.filter(function(h){return PatientClinicalWriteValue(PatientClinicalOperationAccount,h&&h.credentialId&&h.deletedAtISO&&h.deletedAtISO>=w)})}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);}let a={};try{const p=await adapter.getUserMeta(account());p&&typeof p.userPreferences=="object"&&p.userPreferences&&(a=p.userPreferences)}catch(p){account();PatientClinicalRethrow(p);}let s=[],i=[];try{const p=adapter;if(p&&typeof p.listNotesForUser=="function"){const w=await p.listNotesForUser(account());for(let h=0;h<w.length;h+=1){account();const O=await nn(w[h]);s.push(O)}}if(p&&typeof p.listNoteTombstonesForUser=="function"&&(i=await p.listNoteTombstonesForUser(account()),typeof p.removeNoteTombstoneForUser=="function"&&i.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<i.length;O+=1){const u=i[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removeNoteTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)):h.push(u)}i=h}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);s=[],i=[]}let c=[],l=[];try{const p=adapter;if(p&&typeof p.listPatientNotesForUser=="function"){const w=await p.listPatientNotesForUser(account());for(let h=0;h<w.length;h+=1){/* P-NOTATKI-1 (G12): jak wyzej — uszkodzona notatka zostaje na urzadzeniu zamiast jechac jako atrapa. */try{await PatientRecordOpenNoteBody(w[h])}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);continue}account();const O=await Ft(w[h]);c.push(O)}}if(p&&typeof p.listPatientNoteTombstonesForUser=="function"&&(l=await p.listPatientNoteTombstonesForUser(account()),typeof p.removePatientNoteTombstoneForUser=="function"&&l.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<l.length;O+=1){const u=l[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removePatientNoteTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)):h.push(u)}l=h}}catch(CareMvpExportError){account();PatientClinicalRethrow(CareMvpExportError);CareMvpRethrowLineage(CareMvpExportError);c=[],l=[]}let y=[],d=[];try{const p=adapter;if(p&&typeof p.listPatientListsForUser=="function"){const w=await p.listPatientListsForUser(account());for(let h=0;h<w.length;h+=1){account();y.push(await Re(w[h]))}}if(p&&typeof p.listPatientListTombstonesForUser=="function"&&(d=await p.listPatientListTombstonesForUser(account()),typeof p.removePatientListTombstoneForUser=="function"&&d.length)){const w=new Date(Date.now()-de).toISOString(),h=[];for(let O=0;O<d.length;O+=1){const u=d[O];u&&u.deletedAtISO&&u.deletedAtISO<w?await p.removePatientListTombstoneForUser(account(),PatientClinicalWriteValue(PatientClinicalOperationAccount,u.id)):h.push(u)}d=h}}catch(PatientClinicalCaught){account();PatientClinicalRethrow(PatientClinicalCaught);y=[],d=[]}account();const Gp=await Gw();account();const credential=await Gc5(options?.epochFullState === true);account();const snapshotTombstones=await Bkz_eksport(account);account();return PatientClinicalWriteValue(PatientClinicalOperationAccount,await PatientTransferSign({schemaVersion:at,userId:PatientClinicalOperationAccount,label:st,exportedAtISO:new Date().toISOString(),lastMergeAtISO:Gp,credential,patients:e,tombstones:Array.isArray(n)?n:[],passkeys:r,passkeyTombstones:o,userPreferences:a,notes:Array.isArray(s)?s:[],noteTombstones:Array.isArray(i)?i:[],patientNotes:Array.isArray(c)?c:[],patientNoteTombstones:Array.isArray(l)?l:[],patientLists:Array.isArray(y)?y:[],patientListTombstones:Array.isArray(d)?d:[],snapshotTombstones},'full'))}async function cs(t){if(!T())throw new Error("VildaVault.buildNoteDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const e=await I().getPatientNoteForUser(b,t);assertCurrent();if(!e)return null;if(e.id!==t)throw PatientRecordInvalid();/* P-NOTATKI-1 (G12): notatka, ktorej nie da sie odszyfrowac, nie wychodzi z urzadzenia jako „(blad odczytu)" — nadpisalaby czytelna tresc na drugim urzadzeniu. Ta sama bramka, co w bibliotece szablonow (Qb0). */try{await PatientRecordOpenNoteBody(e)}catch(error){assertCurrent();PatientClinicalRethrow(error);return null}assertCurrent();const n=await Ft(e);return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[n],patientNoteTombstones:[]})}async function Qb0(t){if(!T())throw new Error("VildaVault.buildLibraryNoteDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const e=await I().getNoteForUser(b,t);assertCurrent();if(!e||!e.noteCipher)return null;try{await G(e.noteCipher.iv,e.noteCipher.data)}catch{assertCurrent();return null}assertCurrent();const n=await nn(e);assertCurrent();if(!n||!n.id||!n.updatedAtISO)return null;return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[n],noteTombstones:[],patientNotes:[],patientNoteTombstones:[]})}async function Qb1(t,e){if(!T())throw new Error("VildaVault.buildLibraryNoteTombstoneDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const n=typeof e=="string"&&e?e:new Date().toISOString();return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[{id:t,deletedAtISO:n}],patientNotes:[],patientNoteTombstones:[]})}async function us(t,e){if(!T())throw new Error("VildaVault.buildTombstoneDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const check=VaultOperationFence(), tomb=await Bpu_nagrobek(t);check();if (!tomb || tomb.patientId!==t || !tomb.deletedAtISO) return null;const n=tomb.deletedAtISO;return await Bsw_deltaNagrobka(t,{schemaVersion:at,patients:[],tombstones:[{patientId:t,deletedAtISO:n}],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[],patientNoteTombstones:[]})}async function ls(t,e){if(!T())throw new Error("VildaVault.buildNoteTombstoneDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const n=typeof e=="string"&&e?e:new Date().toISOString();/* P-NOTATKI-ZA-KARTA (D-21 A): delta niesie nagrobek tak, jak lezy w sklepie (rev i pole deletedWithPatient) — bez tego drugie urzadzenie dostawalo nagrobek bez pola i kasowalo notatki, zanim przyszedl pelny ladunek. Brak rekordu: postac dotychczasowa. */let Qz={id:t,deletedAtISO:n};try{const Qx=await Bnp_nagrobek(I(),t);assertCurrent();if(PatientRecordIsProfileId(t) && (!Qx?.deletedAtISO || Qx.id!==t))return null;Qx&&Qx.deletedAtISO&&(Qz={id:t,deletedAtISO:Qx.deletedAtISO},typeof Qx.rev=="number"&&isFinite(Qx.rev)&&Qx.rev>0&&(Qz.rev=Qx.rev),Bnp_pole(Qx)&&(Qz.deletedWithPatient=Bnp_pole(Qx)))}catch(error){assertCurrent();if(PatientRecordIsProfileId(t))throw error;}return await DirectDeltaEncrypt(assertCurrent,{schemaVersion:at,patients:[],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[],patientNoteTombstones:[Qz]})}async function ds(t){if(!T())throw new Error("VildaVault.buildPatientDelta: vault nie jest odblokowany.");if(typeof t!="string"||!t)return null;const assertCurrent=VaultOperationFence();const adapter=I(),owner=b,e=await adapter.listPatientsForUser(owner);assertCurrent();let n=null;for(let i=0;i<e.length;i+=1)if(e[i]&&e[i].patientId===t){n=e[i];break}if(!n||!n.headerCipher)return null;const r=await PatientRecordOpenHeader(n,t);assertCurrent();const o=await adapter.listSnapshotsForUser(owner,t),a=[];assertCurrent();for(let i=0;i<o.length;i+=1){const c=o[i],plain=await PatientRecordOpenSnapshot(c,t);assertCurrent();const l=await Bvisit_read(plain,t,c);assertCurrent();a.push({snapshotId:c.snapshotId,savedAtISO:c.savedAtISO,rev:mt(c),updatedAtISO:typeof c.updatedAtISO=="string"&&c.updatedAtISO?c.updatedAtISO:null,payload:l,...Bsw_przypisanie(c)})}a.sort(function(i,c){return i.savedAtISO>c.savedAtISO?1:i.savedAtISO<c.savedAtISO?-1:0});const s={schemaVersion:at,patients:[{patientId:n.patientId,header:r,snapshots:a,createdAtISO:n.createdAtISO,lastSavedAtISO:n.lastSavedAtISO,snapshotCount:n.snapshotCount}],tombstones:[],passkeys:[],passkeyTombstones:[],userPreferences:{},notes:[],noteTombstones:[],patientNotes:[],patientNoteTombstones:[]};return await DirectDeltaEncrypt(assertCurrent,s)}
 // Both the legacy delta merger and the journal check this immediately after decryption.
 const LegacyDeltaSections = new Set(['patients','tombstones','snapshotTombstones','patientNotes','patientNoteTombstones',
   'notes','noteTombstones','patientLists','patientListTombstones','userPreferences','passkeys','passkeyTombstones','credential']);
-function LegacyEventIdentity(tresc, expected) {
-  if (!Object.prototype.hasOwnProperty.call(tresc, 'eventBinding')) {
-    if (expected && !Object.keys(tresc).some(field=>LegacyDeltaSections.has(field))) return 'invalid';
-    return 'legacy';
-  }
-  const id = tresc.eventBinding;
-  if (!id || typeof id!=='object' || !tresc.event || typeof tresc.event!=='object' || !expected || id.version !== 1 || id.epoch !== 0 ||
-      expected.epoch !== 0 || !/^[0-9a-f]{64}$/.test(id.slotId) || id.slotId !== expected.slotId ||
-      typeof id.eid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id.eid) ||
-      id.eid !== expected.eid) return 'invalid';
-  return 'bound';
+// The slot remains stable for the current identity seed. A rotation installs a
+// new seed, and a V4 account no longer accepts events from the legacy epoch.
+const LegacyEventSlots = new WeakMap();
+function LegacyDeltaOperation() {
+  const local=VaultOperationFence(), epoch=SyncEpochMarker();
+  return function() { local(); if (SyncEpochMarker()!==epoch) throw Bses_blad(); };
 }
-async function ps(t,expected){if(!T()||!t||typeof t.iv!="string"||typeof t.data!="string")return null;const Bses_d=Bses_opcje(null);let e=null;try{e=await G(t.iv,t.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}if(Bses_zmieniona(Bses_d))throw Bses_delta(Bses_blad());if(!e||typeof e!="object")return null;const identity=LegacyEventIdentity(e,expected);if(identity==="invalid")return null;if(identity==="bound"&&expected.own===true)return {verifiedEventEcho:true};try{return await Le(e)}catch(Bses_x){PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x)}}const Qe0=[];function Qe1(t){typeof t=="function"&&Qe0.push(t)}function Qe2(t){Bem_hak("onCredentialChanged",t);Qe0.forEach(function(e){try{e(t)}catch{}})}function Gc2(t){const e=t&&typeof t.passwordKdfIterations=="number"&&isFinite(t.passwordKdfIterations)&&t.passwordKdfIterations>0?Math.round(t.passwordKdfIterations):null;return e||(t?t.kdfIterations:null)}function Gc3(t){const e=new Date().toISOString(),n=SyncEpochPasswordVersion(t);if(!n||e>n)return e;const r=Date.parse(n);return Number.isFinite(r)?new Date(r+1).toISOString():e}async function Gc4(t,e,n,r,o){try{const a=L(),s=await a.deriveKey(t,e,n),i=new Uint8Array(await a.decryptBytes(s,r.iv,r.data)),c=new Uint8Array(o);if(i.length!==c.length)return!1;let l=0;for(let y=0;y<i.length;y+=1)l|=i[y]^c[y];return l===0}catch{return!1}}async function Gc5(epochFullState) {
+async function LegacyEventSlot() {
+  const seed = it || B;
+  if (!T() || !seed || SyncEpochRequired()) return null;
+  const known = LegacyEventSlots.get(seed);
+  if (known) return known;
+  const slot = (await Hr()).slotId;
+  if (!T() || seed !== (it || B) || SyncEpochRequired()) return null;
+  LegacyEventSlots.set(seed,slot);
+  return slot;
+}
+async function LegacyEventIdentity(payload,expected,source) {
+  const id = payload.eventBinding;
+  if (!expected || !id || id.version !== 1 || id.epoch !== 0 || expected.epoch !== 0 ||
+      typeof id.slotId !== 'string' || !/^[0-9a-f]{64}$/.test(id.slotId) || id.slotId !== expected.slotId ||
+      typeof id.eid !== 'string' || !/^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/.test(id.eid) ||
+      id.eid !== expected.eid || !Object.keys(payload).some(field=>LegacyDeltaSections.has(field))) return false;
+  if (source) { await source.verify(); return id.slotId === source.slotId; }
+  return id.slotId === await LegacyEventSlot();
+}
+async function ps(t,expected) {
+  if (!T() || !t || typeof t.iv!=="string" || typeof t.data!=="string") return null;
+  const Bses_d=Bses_opcje(null), assertCurrent=LegacyDeltaOperation();
+  let e;
+  try { e=await G(t.iv,t.data); } catch (PatientClinicalCaught) { PatientClinicalRethrow(PatientClinicalCaught);return null; }
+  if (Bses_zmieniona(Bses_d)) throw Bses_delta(Bses_blad());
+  if (!e || typeof e!=="object") return null;
+  try {
+    const verified=await LegacyEventIdentity(e,expected);
+    assertCurrent();
+    if (Bses_zmieniona(Bses_d)) throw Bses_blad();
+    if (!verified || SyncEpochRequired()) return null;
+    try { await PatientTransferVerify(e,e.event ? 'event' : 'delta'); }
+    catch (error) {
+      if (error?.code==='PATIENT_RECORD_UPDATE_REQUIRED' || error?.code==='PATIENT_RECORD_INVALID') return null;
+      throw error;
+    }
+    assertCurrent();
+    if (expected.own===true) return {verifiedEventEcho:true};
+    return await Le(e,{[LegacyDeltaFence]:assertCurrent});
+  } catch (Bses_x) { PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x); }
+}const Qe0=[];function Qe1(t){typeof t=="function"&&Qe0.push(t)}function Qe2(t){Bem_hak("onCredentialChanged",t);Qe0.forEach(function(e){try{e(t)}catch{}})}function Gc2(t){const e=t&&typeof t.passwordKdfIterations=="number"&&isFinite(t.passwordKdfIterations)&&t.passwordKdfIterations>0?Math.round(t.passwordKdfIterations):null;return e||(t?t.kdfIterations:null)}function Gc3(t){const e=new Date().toISOString(),n=SyncEpochPasswordVersion(t);if(!n||e>n)return e;const r=Date.parse(n);return Number.isFinite(r)?new Date(r+1).toISOString():e}async function Gc4(t,e,n,r,o){try{const a=L(),s=await a.deriveKey(t,e,n),i=new Uint8Array(await a.decryptBytes(s,r.iv,r.data)),c=new Uint8Array(o);if(i.length!==c.length)return!1;let l=0;for(let y=0;y<i.length;y+=1)l|=i[y]^c[y];return l===0}catch{return!1}}async function Gc5(epochFullState) {
   if (epochFullState && yt) return null;
   try {
     const meta = await I().getUserMeta(b);
@@ -15483,7 +16366,7 @@ async function Gc1(value, options) {
   Qe2({action:'password-changed-remotely',updatedAtISO:incoming.updatedAtISO});
   return true;
 }
-async function Le(t,e){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("VildaVault.mergeSyncPayload: vault nie jest odblokowany.");/* P-SESJA-ZAPISU (przeglad 4, ADW4-1): import karty (ns) podaje opcje z polem Bpb_imp (znacznik importu) i Bses_s — scalanie importu z sesja wolajacego; sam znacznik (ss) — sesja z wejscia Le, jak dotad. */const Bses_imp=e===Bpb_IMPORT||!!(e&&e.Bpb_imp===Bpb_IMPORT),Bses_zew=Bses_imp&&e!==Bpb_IMPORT?e.Bses_s:null;e=Bses_opcje(Bses_imp?null:e);if(Bses_zew)e.Bses_s=Bses_zew;if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: nieprawid\u0142owy format danych.");Bem_zChmury(t);if(PatientPortablePayload(t))await PatientPortableModules();CareMvpPreflightPayload(t);t=await ProfilePreflightSync(t);Bses_pilnuj(e);const n=e&&typeof e.onProgress=="function"?e.onProgress:null;function r(P,F,j){if(n)try{n({phase:P,current:F,total:j})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}const Gp=await Gw(),Gq=t&&typeof t.lastMergeAtISO=="string"&&t.lastMergeAtISO?t.lastMergeAtISO:null,o=Array.isArray(t.patients)?t.patients:[],a=await I().listPatientsForUser(b);const Bkz_S=await Bkz_scalStart(t);r("patients-start",0,o.length);const i=new Date().toISOString();let c=0,l=0,y=0,d=0,p=0,w=0;const h=I(),O=h&&typeof h.listTombstonesForUser=="function"&&typeof h.putTombstoneForUser=="function"&&typeof h.removeTombstoneForUser=="function",u=Array.isArray(t.tombstones)?t.tombstones:[],f=O?await h.listTombstonesForUser(b):[],m=Object.create(null);function E(P,F){!P||!F||(!m[P]||F>m[P])&&(m[P]=F)}u.forEach(function(P){P&&E(P.patientId,P.deletedAtISO)}),f.forEach(function(P){P&&E(P.patientId,P.deletedAtISO)});const _=Object.create(null);function A(P,F){!P||!F||(!_[P]||F>_[P])&&(_[P]=F)}a.forEach(function(P){P&&A(P.patientId,P.lastSavedAtISO)}),o.forEach(function(P){P&&A(P.patientId,P.lastSavedAtISO)});/* P-KOSZ-PO-KLUCZU: karty ze znanym nagrobkiem pacjenta (ladunek i tutejsze) — tylko taka karta jest starym duplikatem, z ktorego wpis kosza innej karty zabiera ostatnia wersje (Bkz_obceKarty). */Bkz_S.Bkz_nagrKart=new Set(Object.keys(m));const N=new Set;Object.keys(m).forEach(function(P){const F=_[P]||null;(!F||m[P]>=F)&&N.add(P)});Bkz_S.Bsw_N=N;/* P-KOSZ-PO-KLUCZU (np-ret-A1): chwile nagrobkow kart dla Bsw_przezyteRetencji — tylko gdy karty z N znikaja (magazyn nagrobkow, poza importem). */Bkz_S.Bsw_m=O&&!Bses_imp?m:null;Bkz_S.Bsw_pusto=!a.length;for(let P=0;P<o.length;P++){r("patients",P+1,o.length);const F=o[P];if(!F||!F.patientId||!F.header)continue;if(N.has(F.patientId)){Bsl_koszZLadunku(Bkz_S,F);if(!Bses_imp)await Bsw_zKartyZNagrobkiem(Bkz_S,F,e);continue}const j=(Array.isArray(F.snapshots)?F.snapshots:[]).filter(function(x){return PatientClinicalWriteValue(PatientClinicalOperationAccount,x&&x.snapshotId)}),W=V(F.header),X=j.map(function(x){return PatientClinicalWriteValue(PatientClinicalOperationAccount,V(x.payload||{}))}),K=await Promise.all([W].concat(X)),H=K[0],R=K.slice(1);const Bsl_w=await Bsl_scalPacjenta(F,j,H,R,Bkz_S,i,e);y+=Bsl_w.dodane,d+=Bsl_w.pominiete,p+=Bsl_w.zmienione,Bsl_w.usuniety||(Bsl_w.nowy?l++:c++)}const Bsw_f=await Bsl_przeniesWersje(Bkz_S,i,e);l+=Bsw_f.dodane,w+=Bsw_f.usuniete;y+=Bsw_f.zabrane;/* E3-PR0e2b: decyzja 'tresc' (poprawka albo gwiazdka wersji przeniesionej „Scal pacjentow”, zrobiona w starej karcie bez wiedzy o scaleniu, trafia do karty scalonej) zmienia wersje tej karty — liczy sie jak zmieniona wersja (updatedSnapshotCount), wiec integracja odswieza liste i otwarta karte (vilda:sync-merged) takze po samej delcie albo kopercie. */p+=Bsw_f.poprawione;if(O){const P=Array.from(N);for(let F=0;F<P.length;F++){const j=P[F];w+=await Bsl_usunPacjenta(j,m[j],e,Bses_imp?null:Bkz_S)}for(let F=0;F<f.length;F++){const j=f[F];j&&j.patientId&&!N.has(j.patientId)&&await Bsl_zdejmijNagrobek(j.patientId,j.deletedAtISO,e)}}Bem_przegrane(t,N,e);let Bkz_n=0;try{Bkz_n=Bses_imp?0:await Bkz_scalKoniec(Bkz_S,e)}catch(Bkz_e){PatientClinicalRethrow(Bkz_e);if(Bkz_e&&(Bkz_e.vildaMergeBusy||Bkz_e.code==="SESSION_CHANGED"||Bkz_e.code==="VISIT_IDENTITY_CONFLICT"||Bkz_e.code==="INVALID_VISIT_IDENTITY"))throw Bkz_e;try{console.warn("[vault] kosz zapisow: scalanie nagrobkow",Bkz_e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}/* P-KOSZ-PO-KLUCZU: karty-duplikaty, ktore zniknely z ostatnia wersja w koszu innej karty, licza sie jak usuniete (vilda:sync-merged odswieza liste pacjentow). */w+=Bkz_S.Bkz_kartyUsuniete||0;let C=0,Q=0;try{const P=Array.isArray(t.passkeys)?t.passkeys:[],F=Array.isArray(t.passkeyTombstones)?t.passkeyTombstones:[],Bmk_w=await Bmk_zmien(b,function(j){if(!j)return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);C=0,Q=0;let W=Array.isArray(j.passkeys)?j.passkeys.slice():[],X=Array.isArray(j.passkeyTombstones)?j.passkeyTombstones.slice():[];const K=Object.create(null);X.forEach(function(U){U&&U.credentialId&&(K[U.credentialId]=U.deletedAtISO||"")}),F.forEach(function(U){if(!U||!U.credentialId)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const S=K[U.credentialId]||"";(!S||U.deletedAtISO&&U.deletedAtISO>S)&&(K[U.credentialId]=U.deletedAtISO||"")});const H=new Date(Date.now()-de).toISOString(),R=[];Object.keys(K).forEach(function(U){const S=K[U];S&&S>=H&&R.push({credentialId:U,deletedAtISO:S})});const x=new Set(R.map(function(U){return PatientClinicalWriteValue(PatientClinicalOperationAccount,U.credentialId)})),Y=W.length;W=W.filter(function(U){return PatientClinicalWriteValue(PatientClinicalOperationAccount,!x.has(U.credentialId))}),Q=Y-W.length;const nt=new Set(W.map(function(U){return PatientClinicalWriteValue(PatientClinicalOperationAccount,U.credentialId)}));P.forEach(function(U){!U||!U.credentialId||nt.has(U.credentialId)||x.has(U.credentialId)||(W.push({credentialId:U.credentialId,deviceLabel:U.deviceLabel||"(inne urz\u0105dzenie)",createdAtISO:U.createdAtISO||new Date().toISOString(),roaming:U.roaming===!0}),C++)});return PatientClinicalWriteValue(PatientClinicalOperationAccount,C>0||Q>0||R.length!==(Array.isArray(j.passkeyTombstones)?j.passkeyTombstones.length:0)?Object.assign({},j,{passkeys:W,passkeyTombstones:R}):null)},PatientClinicalOptions(e,b));Bmk_w&&await ln(b)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let J=0;try{const P=t&&typeof t.userPreferences=="object"&&t.userPreferences||{},F=Object.keys(P);if(F.length>0){const Bmk_ap=[],Bmk_w=await Bmk_zmien(b,function(j){if(!j)return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);J=0,Bmk_ap.length=0;const W=j.userPreferences&&typeof j.userPreferences=="object"?Object.assign({},j.userPreferences):{};let X=!1;for(let K=0;K<F.length;K++){const H=F[K],R=P[H];if(!R||typeof R!="object"||!R.updatedAtISO)continue;const x=W[H];/* P-HISTORIA-ZWIJANA (uwaga Codex do #479): advHistoryCollapsed to mapa per pacjent ({id:{z:1|deleted,updatedAtISO}}) - scalana per wpis jak wlsched/wllists, zeby zmiany roznych pacjentow na dwoch urzadzeniach offline nie nadpisywaly sie nawzajem; wynik trafia tez do lokalnej preferencji (applyPreferenceFromCloud), bo ta preferencja zyje w VildaPersistence, nie tylko w sejfie. */if(H==="wlsched"||H==="wllists"||H==="advHistoryCollapsed"){const Az=Ak(x,R);Az&&(W[H]=Az,X=!0,J++),Az&&H==="advHistoryCollapsed"&&Bmk_ap.push([H,Az.value]);continue}if(!x||!x.updatedAtISO||R.updatedAtISO>x.updatedAtISO){W[H]={value:String(R.value),updatedAtISO:R.updatedAtISO},X=!0,J++,Bmk_ap.push([H,R.value])}}return PatientClinicalWriteValue(PatientClinicalOperationAccount,X?Object.assign({},j,{userPreferences:W}):null)},PatientClinicalOptions(e,b));Bmk_w&&Bmk_ap.forEach(function(Bmk_p){try{v.VildaPersistence&&typeof v.VildaPersistence.applyPreferenceFromCloud=="function"&&v.VildaPersistence.applyPreferenceFromCloud(Bmk_p[0],Bmk_p[1])}catch(Y){PatientClinicalRethrow(Y);}})}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let $=0,tt=0,wt=0;try{const P=I();if(P&&typeof P.listNotesForUser=="function"&&typeof P.putNoteForUser=="function"&&typeof P.removeNoteForUser=="function"){let x=function(S,g){!S||!g||(!R[S]||g>R[S])&&(R[S]=g)},nt=function(S,g){!S||!g||(!Y[S]||g>Y[S])&&(Y[S]=g)};const j=Array.isArray(t.notes)?t.notes:[],W=Array.isArray(t.noteTombstones)?t.noteTombstones:[],X=await P.listNotesForUser(b),K=typeof P.listNoteTombstonesForUser=="function"?await P.listNoteTombstonesForUser(b):[],H=Object.create(null);X.forEach(function(S){S&&S.id&&(H[S.id]=S)});const R=Object.create(null);W.forEach(function(S){S&&x(S.id,S.deletedAtISO)}),K.forEach(function(S){S&&x(S.id,S.deletedAtISO)});const Y=Object.create(null);X.forEach(function(S){S&&nt(S.id,S.updatedAtISO)}),j.forEach(function(S){S&&nt(S.id,S.updatedAtISO)});const U=new Set;Object.keys(R).forEach(function(S){const g=Y[S]||null;(!g||R[S]>=g)&&U.add(S)});for(let S=0;S<j.length;S+=1){const g=j[S];if(!g||!g.id||!g.updatedAtISO||U.has(g.id))continue;const M=H[g.id];if(!(!M||!M.updatedAtISO||g.updatedAtISO>M.updatedAtISO))continue;await Ac("lib:"+g.id,async function(){Bses_pilnuj(e);let Qm0=M;try{Qm0=await P.getNoteForUser(b,g.id)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}if(Qm0&&Qm0.updatedAtISO&&!(g.updatedAtISO>Qm0.updatedAtISO))return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const et={title:Z(typeof g.title=="string"?g.title:""),category:Mn(g.category),body:Z(typeof g.body=="string"?g.body:""),pinned:g.pinned===!0,order:Number.isFinite(g.order)?g.order:0},_t=await V(et);await P.putNoteForUser(b,PatientClinicalWriteValue(b,{id:g.id,noteCipher:_t,createdAtISO:g.createdAtISO||g.updatedAtISO,updatedAtISO:g.updatedAtISO})),Qm0?tt++:$++})}if(typeof P.putNoteTombstoneForUser=="function"){const S=Array.from(U);for(let g=0;g<S.length;g+=1){const M=S[g];await Ac("lib:"+M,async function(){Bses_pilnuj(e);let Qm1;try{Qm1=await P.getNoteForUser(b,M)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);Qm1=H[M]||null}Qm1&&(await P.removeNoteForUser(b,PatientClinicalWriteValue(b,M)),wt++),await P.putNoteTombstoneForUser(b,PatientClinicalWriteValue(b,{id:M,deletedAtISO:R[M]}))})}if(typeof P.removeNoteTombstoneForUser=="function")for(let g=0;g<K.length;g+=1){const M=K[g];Bses_pilnuj(e),M&&M.id&&!U.has(M.id)&&await P.removeNoteTombstoneForUser(b,PatientClinicalWriteValue(b,M.id))}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let Et=0,Nt=0,Tt=0;/* P-NOTATKI-2 (G14, decyzja wlasciciela D10): scalanie z innego urzadzenia nie zglaszalo zadnej
+async function Le(t,e){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("VildaVault.mergeSyncPayload: vault nie jest odblokowany.");/* P-SESJA-ZAPISU (przeglad 4, ADW4-1): import karty (ns) podaje opcje z polem Bpb_imp (znacznik importu) i Bses_s — scalanie importu z sesja wolajacego; sam znacznik (ss) — sesja z wejscia Le, jak dotad. */const Bses_imp=e===Bpb_IMPORT||!!(e&&e.Bpb_imp===Bpb_IMPORT),Bses_zew=Bses_imp&&e!==Bpb_IMPORT?e.Bses_s:null;e=Bses_opcje(Bses_imp?null:e);if(Bses_zew)e.Bses_s=Bses_zew;if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: nieprawid\u0142owy format danych.");Bem_zChmury(t);if(PatientPortablePayload(t))await PatientPortableModules();CareMvpPreflightPayload(t);t=await ProfilePreflightSync(t);Bses_pilnuj(e);const n=e&&typeof e.onProgress=="function"?e.onProgress:null;function r(P,F,j){if(n)try{n({phase:P,current:F,total:j})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}const Gp=await Gw(),Gq=t&&typeof t.lastMergeAtISO=="string"&&t.lastMergeAtISO?t.lastMergeAtISO:null,o=Array.isArray(t.patients)?t.patients:[],a=await I().listPatientsForUser(b);const Bkz_S=await Bkz_scalStart(t);r("patients-start",0,o.length);const i=new Date().toISOString();let c=0,l=0,y=0,d=0,p=0,w=0;const h=I(),O=h&&typeof h.listTombstonesForUser=="function"&&typeof h.putTombstoneForUser=="function"&&typeof h.removeTombstoneForUser=="function",u=Array.isArray(t.tombstones)?t.tombstones:[],f=O?await h.listTombstonesForUser(b):[],m=Object.create(null);function E(P,F){!P||!F||(!m[P]||F>m[P])&&(m[P]=F)}u.forEach(function(P){P&&E(P.patientId,P.deletedAtISO)}),f.forEach(function(P){P&&E(P.patientId,P.deletedAtISO)});const _=Object.create(null);function A(P,F){!P||!F||(!_[P]||F>_[P])&&(_[P]=F)}a.forEach(function(P){P&&A(P.patientId,P.lastSavedAtISO)}),o.forEach(function(P){P&&A(P.patientId,P.lastSavedAtISO)});/* P-KOSZ-PO-KLUCZU: karty ze znanym nagrobkiem pacjenta (ladunek i tutejsze) — tylko taka karta jest starym duplikatem, z ktorego wpis kosza innej karty zabiera ostatnia wersje (Bkz_obceKarty). */Bkz_S.Bkz_nagrKart=new Set(Object.keys(m));const N=new Set;Object.keys(m).forEach(function(P){const F=_[P]||null;(!F||m[P]>=F)&&N.add(P)});Bkz_S.Bsw_N=N;/* P-KOSZ-PO-KLUCZU (np-ret-A1): chwile nagrobkow kart dla Bsw_przezyteRetencji — tylko gdy karty z N znikaja (magazyn nagrobkow, poza importem). */Bkz_S.Bsw_m=O&&!Bses_imp?m:null;Bkz_S.Bsw_pusto=!a.length;for(let P=0;P<o.length;P++){r("patients",P+1,o.length);const F=o[P];if(!F||!F.patientId||!F.header)continue;if(N.has(F.patientId)){Bsl_koszZLadunku(Bkz_S,F);if(!Bses_imp)await Bsw_zKartyZNagrobkiem(Bkz_S,F,e);continue}const j=(Array.isArray(F.snapshots)?F.snapshots:[]).filter(function(x){return PatientClinicalWriteValue(PatientClinicalOperationAccount,x&&x.snapshotId)}),W=PatientRecordSealHeader(F.patientId,F.header),X=j.map(function(x){return PatientClinicalWriteValue(PatientClinicalOperationAccount,PatientRecordSealSnapshot(F.patientId,x.snapshotId,x.payload||{}))}),K=await Promise.all([W].concat(X)),H=K[0],R=K.slice(1);const Bsl_w=await Bsl_scalPacjenta(F,j,H,R,Bkz_S,i,e);y+=Bsl_w.dodane,d+=Bsl_w.pominiete,p+=Bsl_w.zmienione,Bsl_w.usuniety||(Bsl_w.nowy?l++:c++)}const Bsw_f=await Bsl_przeniesWersje(Bkz_S,i,e);l+=Bsw_f.dodane,w+=Bsw_f.usuniete;y+=Bsw_f.zabrane;/* E3-PR0e2b: decyzja 'tresc' (poprawka albo gwiazdka wersji przeniesionej „Scal pacjentow”, zrobiona w starej karcie bez wiedzy o scaleniu, trafia do karty scalonej) zmienia wersje tej karty — liczy sie jak zmieniona wersja (updatedSnapshotCount), wiec integracja odswieza liste i otwarta karte (vilda:sync-merged) takze po samej delcie albo kopercie. */p+=Bsw_f.poprawione;if(O){const P=Array.from(N);for(let F=0;F<P.length;F++){const j=P[F];w+=await Bsl_usunPacjenta(j,m[j],e,Bses_imp?null:Bkz_S)}for(let F=0;F<f.length;F++){const j=f[F];j&&j.patientId&&!N.has(j.patientId)&&await Bsl_zdejmijNagrobek(j.patientId,j.deletedAtISO,e)}}Bem_przegrane(t,N,e);let Bkz_n=0;try{Bkz_n=Bses_imp?0:await Bkz_scalKoniec(Bkz_S,e)}catch(Bkz_e){PatientClinicalRethrow(Bkz_e);if(Bkz_e&&(Bkz_e.vildaMergeBusy||Bkz_e.code==="SESSION_CHANGED"||Bkz_e.code==="VISIT_IDENTITY_CONFLICT"||Bkz_e.code==="INVALID_VISIT_IDENTITY"))throw Bkz_e;try{console.warn("[vault] kosz zapisow: scalanie nagrobkow",Bkz_e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}/* P-KOSZ-PO-KLUCZU: karty-duplikaty, ktore zniknely z ostatnia wersja w koszu innej karty, licza sie jak usuniete (vilda:sync-merged odswieza liste pacjentow). */w+=Bkz_S.Bkz_kartyUsuniete||0;let C=0,Q=0;try{const P=Array.isArray(t.passkeys)?t.passkeys:[],F=Array.isArray(t.passkeyTombstones)?t.passkeyTombstones:[],Bmk_w=await Bmk_zmien(b,function(j){if(!j)return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);C=0,Q=0;let W=Array.isArray(j.passkeys)?j.passkeys.slice():[],X=Array.isArray(j.passkeyTombstones)?j.passkeyTombstones.slice():[];const K=Object.create(null);X.forEach(function(U){U&&U.credentialId&&(K[U.credentialId]=U.deletedAtISO||"")}),F.forEach(function(U){if(!U||!U.credentialId)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const S=K[U.credentialId]||"";(!S||U.deletedAtISO&&U.deletedAtISO>S)&&(K[U.credentialId]=U.deletedAtISO||"")});const H=new Date(Date.now()-de).toISOString(),R=[];Object.keys(K).forEach(function(U){const S=K[U];S&&S>=H&&R.push({credentialId:U,deletedAtISO:S})});const x=new Set(R.map(function(U){return PatientClinicalWriteValue(PatientClinicalOperationAccount,U.credentialId)})),Y=W.length;W=W.filter(function(U){return PatientClinicalWriteValue(PatientClinicalOperationAccount,!x.has(U.credentialId))}),Q=Y-W.length;const nt=new Set(W.map(function(U){return PatientClinicalWriteValue(PatientClinicalOperationAccount,U.credentialId)}));P.forEach(function(U){!U||!U.credentialId||nt.has(U.credentialId)||x.has(U.credentialId)||(W.push({credentialId:U.credentialId,deviceLabel:U.deviceLabel||"(inne urz\u0105dzenie)",createdAtISO:U.createdAtISO||new Date().toISOString(),roaming:U.roaming===!0}),C++)});return PatientClinicalWriteValue(PatientClinicalOperationAccount,C>0||Q>0||R.length!==(Array.isArray(j.passkeyTombstones)?j.passkeyTombstones.length:0)?Object.assign({},j,{passkeys:W,passkeyTombstones:R}):null)},PatientClinicalOptions(e,b));Bmk_w&&await ln(b)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let J=0;try{const P=t&&typeof t.userPreferences=="object"&&t.userPreferences||{},F=Object.keys(P);if(F.length>0){const Bmk_ap=[],Bmk_w=await Bmk_zmien(b,function(j){if(!j)return PatientClinicalWriteValue(PatientClinicalOperationAccount,null);J=0,Bmk_ap.length=0;const W=j.userPreferences&&typeof j.userPreferences=="object"?Object.assign({},j.userPreferences):{};let X=!1;for(let K=0;K<F.length;K++){const H=F[K],R=P[H];if(!R||typeof R!="object"||!R.updatedAtISO)continue;const x=W[H];/* P-HISTORIA-ZWIJANA (uwaga Codex do #479): advHistoryCollapsed to mapa per pacjent ({id:{z:1|deleted,updatedAtISO}}) - scalana per wpis jak wlsched/wllists, zeby zmiany roznych pacjentow na dwoch urzadzeniach offline nie nadpisywaly sie nawzajem; wynik trafia tez do lokalnej preferencji (applyPreferenceFromCloud), bo ta preferencja zyje w VildaPersistence, nie tylko w sejfie. */if(H==="wlsched"||H==="wllists"||H==="advHistoryCollapsed"){const Az=Ak(x,R);Az&&(W[H]=Az,X=!0,J++),Az&&H==="advHistoryCollapsed"&&Bmk_ap.push([H,Az.value]);continue}if(!x||!x.updatedAtISO||R.updatedAtISO>x.updatedAtISO){W[H]={value:String(R.value),updatedAtISO:R.updatedAtISO},X=!0,J++,Bmk_ap.push([H,R.value])}}return PatientClinicalWriteValue(PatientClinicalOperationAccount,X?Object.assign({},j,{userPreferences:W}):null)},PatientClinicalOptions(e,b));Bmk_w&&Bmk_ap.forEach(function(Bmk_p){try{v.VildaPersistence&&typeof v.VildaPersistence.applyPreferenceFromCloud=="function"&&v.VildaPersistence.applyPreferenceFromCloud(Bmk_p[0],Bmk_p[1])}catch(Y){PatientClinicalRethrow(Y);}})}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let $=0,tt=0,wt=0;try{const P=I();if(P&&typeof P.listNotesForUser=="function"&&typeof P.putNoteForUser=="function"&&typeof P.removeNoteForUser=="function"){let x=function(S,g){!S||!g||(!R[S]||g>R[S])&&(R[S]=g)},nt=function(S,g){!S||!g||(!Y[S]||g>Y[S])&&(Y[S]=g)};const j=Array.isArray(t.notes)?t.notes:[],W=Array.isArray(t.noteTombstones)?t.noteTombstones:[],X=await P.listNotesForUser(b),K=typeof P.listNoteTombstonesForUser=="function"?await P.listNoteTombstonesForUser(b):[],H=Object.create(null);X.forEach(function(S){S&&S.id&&(H[S.id]=S)});const R=Object.create(null);W.forEach(function(S){S&&x(S.id,S.deletedAtISO)}),K.forEach(function(S){S&&x(S.id,S.deletedAtISO)});const Y=Object.create(null);X.forEach(function(S){S&&nt(S.id,S.updatedAtISO)}),j.forEach(function(S){S&&nt(S.id,S.updatedAtISO)});const U=new Set;Object.keys(R).forEach(function(S){const g=Y[S]||null;(!g||R[S]>=g)&&U.add(S)});for(let S=0;S<j.length;S+=1){const g=j[S];if(!g||!g.id||!g.updatedAtISO||U.has(g.id))continue;const M=H[g.id];if(!(!M||!M.updatedAtISO||g.updatedAtISO>M.updatedAtISO))continue;await Ac("lib:"+g.id,async function(){Bses_pilnuj(e);let Qm0=M;try{Qm0=await P.getNoteForUser(b,g.id)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}if(Qm0&&Qm0.updatedAtISO&&!(g.updatedAtISO>Qm0.updatedAtISO))return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const et={title:Z(typeof g.title=="string"?g.title:""),category:Mn(g.category),body:Z(typeof g.body=="string"?g.body:""),pinned:g.pinned===!0,order:Number.isFinite(g.order)?g.order:0},_t=await V(et);await P.putNoteForUser(b,PatientClinicalWriteValue(b,{id:g.id,noteCipher:_t,createdAtISO:g.createdAtISO||g.updatedAtISO,updatedAtISO:g.updatedAtISO})),Qm0?tt++:$++})}if(typeof P.putNoteTombstoneForUser=="function"){const S=Array.from(U);for(let g=0;g<S.length;g+=1){const M=S[g];await Ac("lib:"+M,async function(){Bses_pilnuj(e);let Qm1;try{Qm1=await P.getNoteForUser(b,M)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);Qm1=H[M]||null}Qm1&&(await P.removeNoteForUser(b,PatientClinicalWriteValue(b,M)),wt++),await P.putNoteTombstoneForUser(b,PatientClinicalWriteValue(b,{id:M,deletedAtISO:R[M]}))})}if(typeof P.removeNoteTombstoneForUser=="function")for(let g=0;g<K.length;g+=1){const M=K[g];Bses_pilnuj(e),M&&M.id&&!U.has(M.id)&&await P.removeNoteTombstoneForUser(b,PatientClinicalWriteValue(b,M.id))}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let Et=0,Nt=0,Tt=0;/* P-NOTATKI-2 (G14, decyzja wlasciciela D10): scalanie z innego urzadzenia nie zglaszalo zadnej
    zmiany notatki pacjenta (qr wolane bylo tylko przy zapisie i kasowaniu na TYM urzadzeniu).
    Otwarty edytor nie mial jak sie dowiedziec, ze jego notatka zmienila sie w miedzyczasie. */
 var Qch=[];try{const P=I();if(P&&typeof P.listPatientNotesForUser=="function"&&typeof P.putPatientNoteForUser=="function"&&typeof P.removePatientNoteForUser=="function"){let x=function(S,g){!S||!g||(!R[S]||g>R[S])&&(R[S]=g)},nt=function(S,g){!S||!g||(!Y[S]||g>Y[S])&&(Y[S]=g)};const j=Array.isArray(t.patientNotes)?t.patientNotes:[],W=Array.isArray(t.patientNoteTombstones)?t.patientNoteTombstones:[],X=await P.listPatientNotesForUser(b),K=typeof P.listPatientNoteTombstonesForUser=="function"?await P.listPatientNoteTombstonesForUser(b):[],H=Object.create(null);X.forEach(function(S){S&&S.id&&(H[S.id]=S)});/* P-NOTATKI-1 (G5, 2026-09-18): zbior pacjentow z nagrobkiem (lokalnych i z ladunku) — notatka scalonego duplikatu nie moze wrocic pod usuniete zrodlo tylko dlatego, ze drugie urzadzenie edytowalo ja rownolegle. */const Qpt=new Set;try{if(typeof P.listTombstonesForUser=="function"){const Qtl=await P.listTombstonesForUser(b);for(let Qi=0;Qi<Qtl.length;Qi+=1){const Qe=Qtl[Qi];Qe&&Qe.patientId&&Qpt.add(Qe.patientId)}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}try{const Qti=Array.isArray(t.tombstones)?t.tombstones:[];for(let Qi=0;Qi<Qti.length;Qi+=1){const Qe=Qti[Qi];Qe&&Qe.patientId&&Qpt.add(Qe.patientId)}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const R=Object.create(null);W.forEach(function(S){S&&x(S.id,S.deletedAtISO)}),K.forEach(function(S){S&&x(S.id,S.deletedAtISO)});const Y=Object.create(null);X.forEach(function(S){S&&nt(S.id,S.updatedAtISO)}),j.forEach(function(S){S&&nt(S.id,S.updatedAtISO)});/* P-NOTATKI-1 (G6): najwyzszy znany rev per notatka — nagrobek go niesie dalej. */const Qrev=Object.create(null),Qrv=function(S,g){!S||typeof g!="number"||!isFinite(g)||(!Qrev[S]||g>Qrev[S])&&(Qrev[S]=g)};W.forEach(function(S){S&&Qrv(S.id,S.rev)}),K.forEach(function(S){S&&Qrv(S.id,S.rev)}),X.forEach(function(S){S&&Qrv(S.id,S.rev)}),/* E2-PR3c3 (decyzja 5): takze notatki z ladunku — nagrobek, ktory z nimi wygrywa, niesie ich rev („Zostaw notatke” startuje od niego). */j.forEach(function(S){S&&Qrv(S.id,S.rev)});/* P-NOTATKI-ZA-KARTA (D-21 A): krata kopii nagrobka (Bnp_zlacz) i decyzja po fazie kart (Bnp_stan). Karta pacjenta z pola czytana leniwie, tylko dla kandydatow (R >= Y, jest wersja, jest pole, brak recznego usuniecia M >= Y; przeglad 1: takze Y w pasmie ratunku albo zwyciezca sprzed usuniecia, oba przy polu), raz na pacjenta. RATUNEK i CZEKA nie trafiaja do U: wersja z ladunku wchodzi zwykla regula. *//* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): tutejsze plany z kontekstem tylko w tresci — dla Bnp_zwyciezcy, jak pod blokada (tylko notatki z nagrobkiem, przy ktorych dawna i nowa regula sie roznia). */const Qnp_plW=await Bnp_planyTutaj(X,j,Object.keys(R));Bses_pilnuj(e);const U=new Set,Qkn=Bnp_zlacz(W.concat(K)),Qwy=Bnp_zwyciezcy(X,j,Qnp_plW),Qkr=Object.create(null),Qrt=new Set,Qcz=new Set,Qdn=new Set;/* E2-PR3c4 (decyzja 6): karta notatki, gdy wersja tutejsza i z ladunku leza pod roznymi kartami — karta martwa: nagrobek znany tu albo z ladunku (Qpt) i brak karty po fazie kart (odczyt leniwy, raz na pacjenta; blad odczytu = karta zywa); dokladnie jedna martwa — druga; pelny remis — mniejszy patientId; inaczej karta zwyciezcy tresci. Zastepuje G5 (zostawial tutejsza karte, gdy karta z ladunku miala nagrobek, takze gdy tutejsza zginela). */const Qmk=Object.create(null),Qmart=async function(Qq){if(!Qq||!Qpt.has(Qq))return!1;if(!(Qq in Qmk)){let Qk;try{Qk=await P.getPatientForUser(b,Qq)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);Qk={}}Qmk[Qq]=!Qk}return Qmk[Qq]},Qwl=async function(Qg,Qm,Qw,Qr){if(typeof Qm!="string"||!Qm||Qg===Qm)return Qg;const Qdg=await Qmart(Qg),Qdm=await Qmart(Qm);if(Qdg&&!Qdm)return Qm;if(Qdm&&!Qdg)return Qg;if(Qr)return Qg<Qm?Qg:Qm;return Qw?Qg:Qm};for(const S of Object.keys(R)){const g=Y[S]||null;let Qs=Bnp_stan(Qkn[S],g,void 0,Qwy[S]);if(Qs==="karta"){const Qp=Qkn[S].pole.patientId;Qp in Qkr||(Qkr[Qp]=await Bnp_karta(P,Qp));Qs=Bnp_stan(Qkn[S],g,Qkr[Qp],Qwy[S])}Qs==="ratunek"?Qrt.add(S):Qs==="czeka"?Qcz.add(S):Qs!=="notatka"&&U.add(S)}const mergedNotes=await mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e);Et+=mergedNotes.added;Nt+=mergedNotes.updated;/* P-NOTATKI-ZA-KARTA (D-21 A): RATUNEK pod blokada pacjenta (R + 1 ms + h, rev bez zmian, nagrobek zdjety) i CZEKA (kanon nagrobka zapisany obok notatki), po petli przyjmowania, przed zapisem nagrobkow. */Nt+=await Bnp_ratuj(P,{kanon:Qkn,ratunek:Qrt,czeka:Qcz,rev:Qrev,liczone:Qdn,zdarzenia:Qch,nagrobki:K},e);/* Przeglad P1 (F1): nagrobki U pod blokada notatki na swiezym rekordzie nagrobka (Bnp_nagrobekScalania: krata z kopiami tego id z ladunku i z K, rev = max) — reczne usuniecie albo „Usun pacjenta” w oknie scalania nie jest nadpisywane stanem z poczatku sekcji; zdejmowanie nagrobkow ponizej (decyzja „notatka”) tak samo (weryfikacja 2, W1). */if(typeof P.putPatientNoteTombstoneForUser=="function"){const S=Array.from(U),Qkp=Bnp_wgId(W.concat(K));for(let g=0;g<S.length;g+=1){const M=S[g];await Ac(M,async function(){Bses_pilnuj(e);let Eu=H[M];try{Eu=await P.getPatientNoteForUser(b,M)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const CareMvpDeleteAssert=function(){Bses_pilnuj(e);if(I()!==P)throw Bses_blad();};if(Eu){await CareMvpGuardStoredRecord(Eu,CareMvpDeleteAssert);CareMvpDeleteAssert();}Eu&&(await P.removePatientNoteForUser(b,PatientClinicalWriteValue(b,M)),Tt++,Qch.push({id:M,patientId:Eu&&Eu.patientId||null,action:"merge-delete"})),await Bnp_nagrobekScalania(P,M,Qkp.get(M)||[],R[M],Qkn[M]&&Qkn[M].pole||null,Eu&&typeof Eu.rev=="number"&&isFinite(Eu.rev)&&Eu.rev>(Qrev[M]||0)?Eu.rev:Qrev[M]||0)})}/* Weryfikacja 2 przegladu P1 (W1): zdjecie nagrobka po decyzji „notatka” pod blokada notatki na swiezym rekordzie (Bnp_zdejmijPoScaleniu) — nagrobek z okna scalania nowszy niz R zostaje. */if(typeof P.removePatientNoteTombstoneForUser=="function")for(let g=0;g<K.length;g+=1){const M=K[g];Bses_pilnuj(e),M&&M.id&&!U.has(M.id)&&!Qrt.has(M.id)&&!Qcz.has(M.id)&&await Ac(M.id,function(){return PatientClinicalWriteValue(PatientClinicalOperationAccount,Bnp_zdejmijPoScaleniu(P,M.id,R[M.id]))})}}}}catch(CareMvpMergeError){PatientClinicalRethrow(CareMvpMergeError);CareMvpRethrowRecordError(CareMvpMergeError);}try{if(!Bses_zmieniona(e))for(let Qi=0;Qi<Qch.length;Qi+=1)qr(Qch[Qi])}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let St=0,Dt=0,dt=0;try{const P=I();if(P&&typeof P.listPatientListsForUser=="function"&&typeof P.putPatientListForUser=="function"&&typeof P.removePatientListForUser=="function"){let x=function(S,g){!S||!g||(!R[S]||g>R[S])&&(R[S]=g)},nt=function(S,g){!S||!g||(!Y[S]||g>Y[S])&&(Y[S]=g)};const j=Array.isArray(t.patientLists)?t.patientLists:[],W=Array.isArray(t.patientListTombstones)?t.patientListTombstones:[],X=await P.listPatientListsForUser(b),K=typeof P.listPatientListTombstonesForUser=="function"?await P.listPatientListTombstonesForUser(b):[],H=Object.create(null);X.forEach(function(S){S&&S.id&&(H[S.id]=S)});const R=Object.create(null);W.forEach(function(S){S&&x(S.id,S.deletedAtISO)}),K.forEach(function(S){S&&x(S.id,S.deletedAtISO)});const Y=Object.create(null);X.forEach(function(S){S&&nt(S.id,S.updatedAtISO)}),j.forEach(function(S){S&&nt(S.id,S.updatedAtISO)});const U=new Set;Object.keys(R).forEach(function(S){const g=Y[S]||null;(!g||R[S]>=g)&&U.add(S)});for(let S=0;S<j.length;S+=1){const g=j[S];if(!g||!g.id||!g.updatedAtISO||U.has(g.id))continue;const M=H[g.id],rt=M&&typeof M.rev=="number"&&isFinite(M.rev)?M.rev:0,et=typeof g.rev=="number"&&isFinite(g.rev)?g.rev:0,_t=g.updatedAtISO||"",ce=M&&M.updatedAtISO||"";if(!(!M||et>rt||et===rt&&_t>ce))continue;const Lt=Z(typeof g.name=="string"?g.name:"").trim().slice(0,jr);if(!Lt)continue;const Mt=await V({name:Lt,description:Z(typeof g.description=="string"?g.description:"").trim().slice(0,Rr),rule:zr(g.rule),memberIds:ge(g.memberIds),excludeIds:ge(g.excludeIds),pinned:g.pinned===!0});Bses_pilnuj(e);await P.putPatientListForUser(b,PatientClinicalWriteValue(b,{id:g.id,bodyCipher:Mt,createdAtISO:g.createdAtISO||g.updatedAtISO,updatedAtISO:g.updatedAtISO,rev:Math.max(et,rt)})),M?Dt++:St++}if(typeof P.putPatientListTombstoneForUser=="function"){const S=Array.from(U);for(let g=0;g<S.length;g+=1){const M=S[g];Bses_pilnuj(e),H[M]&&(await P.removePatientListForUser(b,PatientClinicalWriteValue(b,M)),dt++),await P.putPatientListTombstoneForUser(b,PatientClinicalWriteValue(b,{id:M,deletedAtISO:R[M]}))}if(typeof P.removePatientListTombstoneForUser=="function")for(let g=0;g<K.length;g+=1){const M=K[g];Bses_pilnuj(e),M&&M.id&&!U.has(M.id)&&await P.removePatientListTombstoneForUser(b,PatientClinicalWriteValue(b,M.id))}}if((St||Dt||dt)&&!Bses_zmieniona(e))try{jn({action:"merge"})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}let Gd2;try{Gd2=await Gc1(t&&t.credential,e)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(v.VildaEpochSync?.verifiedPasswordMerge?.(e))throw PatientClinicalCaught;Gd2=!1}return PatientClinicalWriteValue(PatientClinicalOperationAccount,(typeof t.exportedAtISO=="string"&&t.exportedAtISO&&await Gx(i,e),Bses_pilnuj(e),r("done",o.length,o.length),{credentialUpdated:Gd2,staleDevice:Gz(Gp,Gq,Date.parse(i)),clockSkew:Gcs(t&&t.exportedAtISO,Date.parse(i)),mergedPatientCount:c,addedPatientCount:l,addedSnapshotCount:y,skippedSnapshotCount:d,updatedSnapshotCount:p,deletedPatientCount:w,addedPasskeyCount:C,removedPasskeyCount:Q,updatedPreferenceCount:J,addedNoteCount:$,updatedNoteCount:tt,deletedNoteCount:wt,addedPatientNoteCount:Et,updatedPatientNoteCount:Nt,deletedPatientNoteCount:Tt,addedPatientListCount:St,updatedPatientListCount:Dt,deletedPatientListCount:dt,trashedSnapshotCount:Bkz_n,prunedSnapshotCount:Bkz_S.przyciete||0}))}
@@ -15494,7 +16377,7 @@ async function mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e) {
   const staging=e && e.Bpb_imp===Bpb_IMPORT && e.importNoteSource;
   const source=staging || P;
   let Et=0,Nt=0;
-  for(let S=0;S<j.length;S+=1){const g=j[S];if(!g||!g.id||!g.updatedAtISO||U.has(g.id)||typeof g.patientId!="string"||!g.patientId.length)continue;const Ej=H[g.id],Ev=Ej&&typeof Ej.rev=="number"&&isFinite(Ej.rev)?Ej.rev:0,Ew=typeof g.rev=="number"&&isFinite(g.rev)?g.rev:0,Ex=g.updatedAtISO||"",Ey=Ej&&Ej.updatedAtISO||"";const CareMvpMayMerge=g.category==="care-plan"&&g.careContext&&g.careContext.role==="plan";/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): pod blokade idzie para, ktora przyjelaby ktorakolwiek regula — nowa (Bnp_nowsza) albo dawna (plan opieki z kontekstem tylko w tutejszej tresci; rozstrzyga odczyt pod blokada). */if(!Bnp_nowsza(g,Ej)&&!Bnp_staraRegula(g,Ej)&&!CareMvpMayMerge&&!CareMvpSyncHydrationCandidate(Ej,g)&&!TreatmentSyncHydrationCandidate(Ej,g)){if(Ej&&typeof Ej.patientId=="string"&&Ej.patientId&&Ej.patientId!==g.patientId&&await Qwl(g.patientId,Ej.patientId,!1,Ew===Ev&&Ex===Ey)===g.patientId&&await Bnp_zmienKarte(P,g,Ej,g.patientId,e)){Qch.push({id:g.id,patientId:g.patientId,action:"merge"});Nt++;Qdn.add(g.id)}if(await Bnp_tutejszaWygrywa(P,g,Ej,e)){Qch.push({id:g.id,patientId:Ej.patientId,action:"merge"});Qdn.has(g.id)||(Nt++,Qdn.add(g.id))}continue}await Ac(g.id,async function(){Bses_pilnuj(e);let Ek=Ej;try{Ek=await P.getPatientNoteForUser(b,g.id)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(staging)throw PatientClinicalCaught;}if(Ej&&!Ek)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const M=Ek||null,rt=M&&typeof M.rev=="number"&&isFinite(M.rev)?M.rev:0,et=typeof g.rev=="number"&&isFinite(g.rev)?g.rev:0,_t=g.updatedAtISO||"",ce=M&&M.updatedAtISO||"";/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): plan opieki z kontekstem tylko w tutejszej tresci idzie dawna regula (predykat symetryczny). Tresc odszyfrowana przed decyzja tylko wtedy, gdy od tego zalezy wynik (dawna i nowa regula sie roznia, zadna strona nie jest planem z metadanych); wynik i blad odczytu przejmuje odszyfrowanie nizej (bez drugiego). Qnp_plT: true/false, null — nie czytano. */let Qnp_z=null,Qnp_zb=null,Qnp_zj=!1,Qnp_plT=null;if(M&&!Bnp_planOpieki(g)&&!Bnp_planOpieki(M)&&Bnp_nowsza(g,M)!==Bnp_staraRegula(g,M)){Qnp_zj=!0;try{Qnp_z=await G(M.bodyCipher.iv,M.bodyCipher.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(staging)throw PatientClinicalCaught;Qnp_zb=PatientClinicalCaught}Bses_pilnuj(e);Qnp_plT=!!Qnp_z&&typeof Qnp_z.careContext=="object"&&Qnp_z.careContext!==null}const CareMvpIncomingWins=Bnp_nowsza(g,M,Qnp_plT);if(!CareMvpIncomingWins&&CareMvpSyncHydrationCandidate(M,g)){
+  for(let S=0;S<j.length;S+=1){const g=j[S];if(!g||!g.id||!g.updatedAtISO||U.has(g.id)||typeof g.patientId!="string"||!g.patientId.length)continue;const Ej=H[g.id],Ev=Ej&&typeof Ej.rev=="number"&&isFinite(Ej.rev)?Ej.rev:0,Ew=typeof g.rev=="number"&&isFinite(g.rev)?g.rev:0,Ex=g.updatedAtISO||"",Ey=Ej&&Ej.updatedAtISO||"";const CareMvpMayMerge=g.category==="care-plan"&&g.careContext&&g.careContext.role==="plan";/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): pod blokade idzie para, ktora przyjelaby ktorakolwiek regula — nowa (Bnp_nowsza) albo dawna (plan opieki z kontekstem tylko w tutejszej tresci; rozstrzyga odczyt pod blokada). */if(!Bnp_nowsza(g,Ej)&&!Bnp_staraRegula(g,Ej)&&!CareMvpMayMerge&&!CareMvpSyncHydrationCandidate(Ej,g)&&!TreatmentSyncHydrationCandidate(Ej,g)){if(Ej&&typeof Ej.patientId=="string"&&Ej.patientId&&Ej.patientId!==g.patientId&&await Qwl(g.patientId,Ej.patientId,!1,Ew===Ev&&Ex===Ey)===g.patientId&&await Bnp_zmienKarte(P,g,Ej,g.patientId,e)){Qch.push({id:g.id,patientId:g.patientId,action:"merge"});Nt++;Qdn.add(g.id)}if(await Bnp_tutejszaWygrywa(P,g,Ej,e)){Qch.push({id:g.id,patientId:Ej.patientId,action:"merge"});Qdn.has(g.id)||(Nt++,Qdn.add(g.id))}continue}await Ac(g.id,async function(){Bses_pilnuj(e);let Ek=Ej;try{Ek=await P.getPatientNoteForUser(b,g.id)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(staging)throw PatientClinicalCaught;}if(Ej&&!Ek)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);const M=Ek||null,rt=M&&typeof M.rev=="number"&&isFinite(M.rev)?M.rev:0,et=typeof g.rev=="number"&&isFinite(g.rev)?g.rev:0,_t=g.updatedAtISO||"",ce=M&&M.updatedAtISO||"";/* E3-PR0b2b (P-NOTATKA-POZNIEJSZA): plan opieki z kontekstem tylko w tutejszej tresci idzie dawna regula (predykat symetryczny). Tresc odszyfrowana przed decyzja tylko wtedy, gdy od tego zalezy wynik (dawna i nowa regula sie roznia, zadna strona nie jest planem z metadanych); wynik i blad odczytu przejmuje odszyfrowanie nizej (bez drugiego). Qnp_plT: true/false, null — nie czytano. */let Qnp_z=null,Qnp_zb=null,Qnp_zj=!1,Qnp_plT=null;if(M&&!Bnp_planOpieki(g)&&!Bnp_planOpieki(M)&&Bnp_nowsza(g,M)!==Bnp_staraRegula(g,M)){Qnp_zj=!0;try{Qnp_z=await PatientRecordOpenNoteBody(M)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(staging)throw PatientClinicalCaught;Qnp_zb=PatientClinicalCaught}Bses_pilnuj(e);Qnp_plT=!!Qnp_z&&typeof Qnp_z.careContext=="object"&&Qnp_z.careContext!==null}const CareMvpIncomingWins=Bnp_nowsza(g,M,Qnp_plT);if(!CareMvpIncomingWins&&CareMvpSyncHydrationCandidate(M,g)){
 const CareMvpRecovered=await CareMvpHydrateSyncRecord(M,g,function(){Bses_pilnuj(e)});Bses_pilnuj(e);
 if(CareMvpRecovered){await P.putPatientNoteForUser(b,PatientClinicalWriteValue(b,CareMvpRecovered));Bses_pilnuj(e);Qch.push({id:g.id,patientId:g.patientId,action:"merge"});Nt++;Qdn.add(g.id);return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);}
 }
@@ -15502,10 +16385,12 @@ if(!CareMvpIncomingWins&&TreatmentSyncHydrationCandidate(M,g)){
 const TreatmentRecovered=await TreatmentHydrateSyncRecord(M,g,function(){Bses_pilnuj(e)});Bses_pilnuj(e);
 if(TreatmentRecovered){await P.putPatientNoteForUser(b,PatientClinicalWriteValue(b,TreatmentRecovered));Bses_pilnuj(e);Qch.push({id:g.id,patientId:g.patientId,action:"merge"});Nt++;Qdn.add(g.id);return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);}
 }
-if(!CareMvpIncomingWins&&!CareMvpMayMerge){/* E3-PR0b2b: zostaje tutejsza tresc (para wpuszczona przez dawna regule albo zapis w oknie) — to samo co w filtrze wstepnym, na swiezym rekordzie pod ta blokada: regula karty notatki (E2-PR3c4), chwila utworzenia i rev = najwyzszy (Bnp_tutejszaZapis). */const Qnp_karta=typeof M.patientId=="string"&&M.patientId&&M.patientId!==g.patientId&&await Qwl(g.patientId,M.patientId,!1,et===rt&&_t===ce)===g.patientId?g.patientId:null;/* Qnp_plT null — tresc nie byla odszyfrowana (dawna i nowa regula daly ten sam wynik, wiec rev z ladunku nie jest wyzszy); Bnp_tutejszaZapis odszyfruje ja tylko przy zapisie oznaczenia. */if(await Bnp_tutejszaZapis(P,g,M,e,{planTutaj:Qnp_plT,karta:Qnp_karta})){Qch.push({id:g.id,patientId:Qnp_karta||M.patientId,action:"merge"});Qdn.has(g.id)||(Nt++,Qdn.add(g.id))}return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined)}let CareMvpLocalPlain=null;let CareMvpMergedContext=null;let RemB22MergedContext=null;let EncounterMerged=null;let TreatmentMergedContext={present:false};let ProfileMergedContext={present:false};let Lt=null,Mt=null,D=null,k=null,q=null,pt=null,ue=null,Xt=null,zt=null;if(M)try{if(Qnp_zb)throw Qnp_zb;const z=Qnp_zj?Qnp_z:await G(M.bodyCipher.iv,M.bodyCipher.data);Bses_pilnuj(e);if(I()!==source)throw Bses_blad();CareMvpRequireLegacyContext(z);CareMvpLocalPlain=z;CareMvpMergedContext=PatientPortableContext(z&&z.careContext);RemB22MergedContext=RemB22Context(z&&z.reminderContext);EncounterMerged=z;TreatmentMergedContext=TreatmentContextState(z);ProfileMergedContext=ProfileContextState(z);z&&typeof z.externalName=="string"&&z.externalName&&(Lt=z.externalName),z&&typeof z.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(z.dueTime)&&(Mt=z.dueTime),z&&typeof z.durationMin=="number"&&isFinite(z.durationMin)&&z.durationMin>=5&&z.durationMin<=1440&&(D=Math.round(z.durationMin)),k=Ce(z&&z.igf1),q=At(z&&z.medication!=null?z.medication:M.medication),pt=kt(z&&z.labResult!=null?z.labResult:M.labResult),ue=Ct(z&&z.clinicalDateISO!=null?z.clinicalDateISO:M.clinicalDateISO),Xt=ae(z&&z.procedureType!=null?z.procedureType:M.procedureType),zt=oe(z&&z.waitlistPriority!=null?z.waitlistPriority:M.waitlistPriority)}catch(CareMvpDecodeError){PatientClinicalRethrow(CareMvpDecodeError);if(staging)throw CareMvpDecodeError;CareMvpRethrowRecordError(CareMvpDecodeError);}const ze={title:Z(typeof g.title=="string"?g.title:""),body:Z(typeof g.body=="string"?g.body:""),externalName:Object.prototype.hasOwnProperty.call(g,"externalName")?typeof g.externalName=="string"&&g.externalName.trim()&&Z(g.externalName).trim().slice(0,120)||null:Lt,dueTime:Object.prototype.hasOwnProperty.call(g,"dueTime")?typeof g.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(g.dueTime)?g.dueTime:null:Mt,durationMin:Object.prototype.hasOwnProperty.call(g,"durationMin")?typeof g.durationMin=="number"&&isFinite(g.durationMin)&&g.durationMin>=5&&g.durationMin<=1440?Math.round(g.durationMin):null:D,igf1:Object.prototype.hasOwnProperty.call(g,"igf1")?Ce(g.igf1):k,medication:Object.prototype.hasOwnProperty.call(g,"medication")?At(g.medication):q,labResult:Object.prototype.hasOwnProperty.call(g,"labResult")?kt(g.labResult):pt,clinicalDateISO:Object.prototype.hasOwnProperty.call(g,"clinicalDateISO")?Ct(g.clinicalDateISO):ue,procedureType:Object.prototype.hasOwnProperty.call(g,"procedureType")?ae(g.procedureType):Xt,waitlistPriority:Object.prototype.hasOwnProperty.call(g,"waitlistPriority")?oe(g.waitlistPriority):zt};const RemB22IncomingContext=Object.prototype.hasOwnProperty.call(g,"reminderContext")?RemB22Context(g.reminderContext):RemB22MergedContext;Object.assign(ze,EncounterNoteOrigin(g,EncounterMerged,true));if(RemB22IncomingContext)ze.reminderContext=RemB22IncomingContext;Object.assign(ze,TreatmentContextField(TreatmentContextMerge(TreatmentMergedContext,g,CareMvpIncomingWins)),ProfileContextField(ProfileContextMerge(ProfileMergedContext,g)));const CareMvpIncomingContext=Object.prototype.hasOwnProperty.call(g,"careContext")?PatientPortableContext(g.careContext):CareMvpMergedContext;const CareMvpLineageAccount=b,CareMvpLineageSession=ot;const CareMvpLineageAssert=function(){Bses_pilnuj(e);if(b!==CareMvpLineageAccount||ot!==CareMvpLineageSession||I()!==source)throw new Error("Sesja zmieniła się. Ponów synchronizację planu.");};const CareMvpCombined=Object.prototype.hasOwnProperty.call(g,"careContext")?await CareMvpMergeContexts(CareMvpMergedContext,CareMvpIncomingContext,CareMvpIncomingWins,CareMvpLocalPlain&&CareMvpLocalPlain.title,g.title,!!M&&et===rt&&_t===ce,g.id,CareMvpLineageAssert):null;CareMvpLineageAssert();/* E2-PR3c4: plan opieki, gdy wygrywa tutejsza tresc (albo pelny remis), a scalenie planow niczego nie zmienia — gdy tutejsza karta planu nie istnieje, a karta z ladunku tak, plan idzie pod karte z ladunku (zapis samej karty). Bez reguly remisu (mniejszy patientId): rekord planu bez zmiany tresci zostaje jak byl. */if(!CareMvpIncomingWins&&(!CareMvpCombined||!CareMvpCombined.changed)){if(typeof M.patientId=="string"&&M.patientId&&M.patientId!==g.patientId&&await Qmart(M.patientId)&&!await Qmart(g.patientId)){await Bnp_zapiszKarte(P,M,g.patientId,e);Qch.push({id:g.id,patientId:g.patientId,action:"merge"});Nt++;Qdn.add(g.id)}return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined)}if(CareMvpCombined&&CareMvpCombined.ignoreIncoming)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);if(CareMvpCombined)ze.careContext=CareMvpCombined.context;else if(CareMvpIncomingContext)ze.careContext=CareMvpIncomingContext;else if(Object.prototype.hasOwnProperty.call(g,"careContext")?g.careContext===null:CareMvpLocalPlain&&CareMvpLocalPlain.careContext===null)ze.careContext=null;if(CareMvpCombined){ze.title=CareMvpCombined.title||ze.title;if(Object.prototype.hasOwnProperty.call(g,"careContext"))ze.body=CareMvpCombined.context.goal;}ze.labResult=LabReconcileSnapshots(pt,ze.labResult,ue,ze.clinicalDateISO,true);/* P-PLAN-POTOMEK: przewiniecie do potomka z wyzszym rev zapisuje dokladna wersje nadawcy (rev i updatedAtISO z ladunku), bez nowej rewizji i chwili scalenia; scalenie rownolegle i potomek bez wyzszego rev nadal dostaja max(rev)+1 i biezaca chwile. */const CareMvpAdvance=!!CareMvpCombined&&CareMvpCombined.changed&&!(CareMvpCombined.fastForward&&et>rt);const Qwp=await Qwl(g.patientId,M&&M.patientId,CareMvpIncomingWins,et===rt&&_t===ce);Bses_pilnuj(e);const ti=await V(ze);await P.putPatientNoteForUser(b,PatientClinicalWriteValue(b,Bnp_zapisZLadunku({id:g.id,patientId:Qwp,bodyCipher:ti,category:Un(g.category),dueDateISO:Cn(g.dueDateISO),completedAtISO:(function(){const z=re(g.completedAtISO),xe=M?re(M.completedAtISO):null;return PatientClinicalWriteValue(PatientClinicalOperationAccount,!z&&xe&&et<=rt?xe:z)})(),noShowAtISO:(function(){const z=Object.prototype.hasOwnProperty.call(g,"noShowAtISO")?re(g.noShowAtISO):M?re(M.noShowAtISO):null,xe=M?re(M.noShowAtISO):null;return PatientClinicalWriteValue(PatientClinicalOperationAccount,!z&&xe&&et<=rt?xe:z)})(),linkedAgeMonths:ye(g.linkedAgeMonths),clinicalDateISO:null,medication:null,labResult:null,ghPointId:we(g.ghPointId),recheckDays:rn(g.recheckDays),procedureType:null,waitlistPriority:null,seriesId:Object.prototype.hasOwnProperty.call(g,"seriesId")?he(g.seriesId):M?he(M.seriesId):null,seriesRule:Object.prototype.hasOwnProperty.call(g,"seriesRule")?Ue(g.seriesRule):M?Ue(M.seriesRule):null,createdAtISO:Bnp_utworzona(M&&M.createdAtISO,g.createdAtISO)||g.updatedAtISO,updatedAtISO:CareMvpAdvance?new Date().toISOString():g.updatedAtISO,rev:CareMvpAdvance?Math.max(rt,et)+1:Math.max(et,rt)},g,M,CareMvpAdvance,Qnp_plT||!!(CareMvpLocalPlain&&typeof CareMvpLocalPlain.careContext=="object"&&CareMvpLocalPlain.careContext!==null)||!!ze.careContext))),Qch.push({id:g.id,patientId:Qwp,action:"merge"}),M?Nt++:Et++,Qdn.add(g.id);if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)})}
+if(!CareMvpIncomingWins&&!CareMvpMayMerge){/* E3-PR0b2b: zostaje tutejsza tresc (para wpuszczona przez dawna regule albo zapis w oknie) — to samo co w filtrze wstepnym, na swiezym rekordzie pod ta blokada: regula karty notatki (E2-PR3c4), chwila utworzenia i rev = najwyzszy (Bnp_tutejszaZapis). */const Qnp_karta=typeof M.patientId=="string"&&M.patientId&&M.patientId!==g.patientId&&await Qwl(g.patientId,M.patientId,!1,et===rt&&_t===ce)===g.patientId?g.patientId:null;/* Qnp_plT null — tresc nie byla odszyfrowana (dawna i nowa regula daly ten sam wynik, wiec rev z ladunku nie jest wyzszy); Bnp_tutejszaZapis odszyfruje ja tylko przy zapisie oznaczenia. */if(await Bnp_tutejszaZapis(P,g,M,e,{planTutaj:Qnp_plT,karta:Qnp_karta})){Qch.push({id:g.id,patientId:Qnp_karta||M.patientId,action:"merge"});Qdn.has(g.id)||(Nt++,Qdn.add(g.id))}return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined)}let CareMvpLocalPlain=null;let CareMvpMergedContext=null;let RemB22MergedContext=null;let EncounterMerged=null;let TreatmentMergedContext={present:false};let ProfileMergedContext={present:false};let Lt=null,Mt=null,D=null,k=null,q=null,pt=null,ue=null,Xt=null,zt=null;if(M)try{if(Qnp_zb)throw Qnp_zb;const z=Qnp_zj?Qnp_z:await PatientRecordOpenNoteBody(M);Bses_pilnuj(e);if(I()!==source)throw Bses_blad();CareMvpRequireLegacyContext(z);CareMvpLocalPlain=z;CareMvpMergedContext=PatientPortableContext(z&&z.careContext);RemB22MergedContext=RemB22Context(z&&z.reminderContext);EncounterMerged=z;TreatmentMergedContext=TreatmentContextState(z);ProfileMergedContext=ProfileContextState(z);z&&typeof z.externalName=="string"&&z.externalName&&(Lt=z.externalName),z&&typeof z.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(z.dueTime)&&(Mt=z.dueTime),z&&typeof z.durationMin=="number"&&isFinite(z.durationMin)&&z.durationMin>=5&&z.durationMin<=1440&&(D=Math.round(z.durationMin)),k=Ce(z&&z.igf1),q=At(z&&z.medication!=null?z.medication:M.medication),pt=kt(z&&z.labResult!=null?z.labResult:M.labResult),ue=Ct(z&&z.clinicalDateISO!=null?z.clinicalDateISO:M.clinicalDateISO),Xt=ae(z&&z.procedureType!=null?z.procedureType:M.procedureType),zt=oe(z&&z.waitlistPriority!=null?z.waitlistPriority:M.waitlistPriority)}catch(CareMvpDecodeError){PatientClinicalRethrow(CareMvpDecodeError);if(staging)throw CareMvpDecodeError;CareMvpRethrowRecordError(CareMvpDecodeError);}const ze={title:Z(typeof g.title=="string"?g.title:""),body:Z(typeof g.body=="string"?g.body:""),externalName:Object.prototype.hasOwnProperty.call(g,"externalName")?typeof g.externalName=="string"&&g.externalName.trim()&&Z(g.externalName).trim().slice(0,120)||null:Lt,dueTime:Object.prototype.hasOwnProperty.call(g,"dueTime")?typeof g.dueTime=="string"&&/^([01]\d|2[0-3]):[0-5]\d$/.test(g.dueTime)?g.dueTime:null:Mt,durationMin:Object.prototype.hasOwnProperty.call(g,"durationMin")?typeof g.durationMin=="number"&&isFinite(g.durationMin)&&g.durationMin>=5&&g.durationMin<=1440?Math.round(g.durationMin):null:D,igf1:Object.prototype.hasOwnProperty.call(g,"igf1")?Ce(g.igf1):k,medication:Object.prototype.hasOwnProperty.call(g,"medication")?At(g.medication):q,labResult:Object.prototype.hasOwnProperty.call(g,"labResult")?kt(g.labResult):pt,clinicalDateISO:Object.prototype.hasOwnProperty.call(g,"clinicalDateISO")?Ct(g.clinicalDateISO):ue,procedureType:Object.prototype.hasOwnProperty.call(g,"procedureType")?ae(g.procedureType):Xt,waitlistPriority:Object.prototype.hasOwnProperty.call(g,"waitlistPriority")?oe(g.waitlistPriority):zt};const RemB22IncomingContext=Object.prototype.hasOwnProperty.call(g,"reminderContext")?RemB22Context(g.reminderContext):RemB22MergedContext;Object.assign(ze,EncounterNoteOrigin(g,EncounterMerged,true));if(RemB22IncomingContext)ze.reminderContext=RemB22IncomingContext;Object.assign(ze,TreatmentContextField(TreatmentContextMerge(TreatmentMergedContext,g,CareMvpIncomingWins)),ProfileContextField(ProfileContextMerge(ProfileMergedContext,g)));const CareMvpIncomingContext=Object.prototype.hasOwnProperty.call(g,"careContext")?PatientPortableContext(g.careContext):CareMvpMergedContext;const CareMvpLineageAccount=b,CareMvpLineageSession=ot;const CareMvpLineageAssert=function(){Bses_pilnuj(e);if(b!==CareMvpLineageAccount||ot!==CareMvpLineageSession||I()!==source)throw new Error("Sesja zmieniła się. Ponów synchronizację planu.");};const CareMvpCombined=Object.prototype.hasOwnProperty.call(g,"careContext")?await CareMvpMergeContexts(CareMvpMergedContext,CareMvpIncomingContext,CareMvpIncomingWins,CareMvpLocalPlain&&CareMvpLocalPlain.title,g.title,!!M&&et===rt&&_t===ce,g.id,CareMvpLineageAssert):null;CareMvpLineageAssert();/* E2-PR3c4: plan opieki, gdy wygrywa tutejsza tresc (albo pelny remis), a scalenie planow niczego nie zmienia — gdy tutejsza karta planu nie istnieje, a karta z ladunku tak, plan idzie pod karte z ladunku (zapis samej karty). Bez reguly remisu (mniejszy patientId): rekord planu bez zmiany tresci zostaje jak byl. */if(!CareMvpIncomingWins&&(!CareMvpCombined||!CareMvpCombined.changed)){if(typeof M.patientId=="string"&&M.patientId&&M.patientId!==g.patientId&&await Qmart(M.patientId)&&!await Qmart(g.patientId)){await Bnp_zapiszKarte(P,M,g.patientId,e);Qch.push({id:g.id,patientId:g.patientId,action:"merge"});Nt++;Qdn.add(g.id)}return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined)}if(CareMvpCombined&&CareMvpCombined.ignoreIncoming)return PatientClinicalWriteValue(PatientClinicalOperationAccount,undefined);if(CareMvpCombined)ze.careContext=CareMvpCombined.context;else if(CareMvpIncomingContext)ze.careContext=CareMvpIncomingContext;else if(Object.prototype.hasOwnProperty.call(g,"careContext")?g.careContext===null:CareMvpLocalPlain&&CareMvpLocalPlain.careContext===null)ze.careContext=null;if(CareMvpCombined){ze.title=CareMvpCombined.title||ze.title;if(Object.prototype.hasOwnProperty.call(g,"careContext"))ze.body=CareMvpCombined.context.goal;}ze.labResult=LabReconcileSnapshots(pt,ze.labResult,ue,ze.clinicalDateISO,true);/* P-PLAN-POTOMEK: przewiniecie do potomka z wyzszym rev zapisuje dokladna wersje nadawcy (rev i updatedAtISO z ladunku), bez nowej rewizji i chwili scalenia; scalenie rownolegle i potomek bez wyzszego rev nadal dostaja max(rev)+1 i biezaca chwile. */const CareMvpAdvance=!!CareMvpCombined&&CareMvpCombined.changed&&!(CareMvpCombined.fastForward&&et>rt);const Qwp=await Qwl(g.patientId,M&&M.patientId,CareMvpIncomingWins,et===rt&&_t===ce);Bses_pilnuj(e);const ti=await PatientRecordSealNoteBody(g.id,Qwp,ze);await P.putPatientNoteForUser(b,PatientClinicalWriteValue(b,Bnp_zapisZLadunku({id:g.id,patientId:Qwp,bodyCipher:ti,category:Un(g.category),dueDateISO:Cn(g.dueDateISO),completedAtISO:(function(){const z=re(g.completedAtISO),xe=M?re(M.completedAtISO):null;return PatientClinicalWriteValue(PatientClinicalOperationAccount,!z&&xe&&et<=rt?xe:z)})(),noShowAtISO:(function(){const z=Object.prototype.hasOwnProperty.call(g,"noShowAtISO")?re(g.noShowAtISO):M?re(M.noShowAtISO):null,xe=M?re(M.noShowAtISO):null;return PatientClinicalWriteValue(PatientClinicalOperationAccount,!z&&xe&&et<=rt?xe:z)})(),linkedAgeMonths:ye(g.linkedAgeMonths),clinicalDateISO:null,medication:null,labResult:null,ghPointId:we(g.ghPointId),recheckDays:rn(g.recheckDays),procedureType:null,waitlistPriority:null,seriesId:Object.prototype.hasOwnProperty.call(g,"seriesId")?he(g.seriesId):M?he(M.seriesId):null,seriesRule:Object.prototype.hasOwnProperty.call(g,"seriesRule")?Ue(g.seriesRule):M?Ue(M.seriesRule):null,createdAtISO:Bnp_utworzona(M&&M.createdAtISO,g.createdAtISO)||g.updatedAtISO,updatedAtISO:CareMvpAdvance?new Date().toISOString():g.updatedAtISO,rev:CareMvpAdvance?Math.max(rt,et)+1:Math.max(et,rt)},g,M,CareMvpAdvance,Qnp_plT||!!(CareMvpLocalPlain&&typeof CareMvpLocalPlain.careContext=="object"&&CareMvpLocalPlain.careContext!==null)||!!ze.careContext))),Qch.push({id:g.id,patientId:Qwp,action:"merge"}),M?Nt++:Et++,Qdn.add(g.id);if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)})}
   return {added:Et,updated:Nt};
 }
-function Wr(t){return t&&typeof t=="object"&&!t.format&&!t.kind&&typeof t.name=="string"&&t.name.trim().length>0&&t.user&&typeof t.user=="object"}async function fs(t,e){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed importem.");let n;if(typeof t=="string")try{L().checkImportJson(t,10*1024*1024);n=JSON.parse(t)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(PatientClinicalCaught.code==="IMPORT_LIMIT")throw PatientClinicalCaught;const a=new Error("Nieprawid\u0142owy plik JSON.");throw a.code="BAD_JSON",a}else n=t;if(!(PatientClinicalPreflightFormat(n),Wr(n))){const o=new Error("Plik nie wygl\u0105da na zapis pacjenta z aplikacji wagaiwzrost.pl.");throw o.code="NOT_LEGACY_PAYLOAD",o}const session=Bses_opcje(null), header=Nn(n), claimed=Ha(n);
+function Wr(t){return t&&typeof t=="object"&&!t.format&&!t.kind&&typeof t.name=="string"&&t.name.trim().length>0&&t.user&&typeof t.user=="object"}async function fs(t,e){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119 przed importem.");let n;if(typeof t=="string")try{L().checkPatientFormJson(t);n=JSON.parse(t)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(PatientClinicalCaught.code==="IMPORT_LIMIT")throw PatientClinicalCaught;const a=new Error("Nieprawid\u0142owy plik JSON.");throw a.code="BAD_JSON",a}else n=t;PatientClinicalPreflightFormat(n);L().checkPatientFormData(n);
+if(typeof t!=='string')n=JSON.parse(JSON.stringify(n));
+if(!Wr(n)){const o=new Error("Plik nie wygl\u0105da na zapis pacjenta z aplikacji wagaiwzrost.pl.");throw o.code="NOT_LEGACY_PAYLOAD",o}const session=Bses_opcje(null), header=Nn(n), claimed=Ha(n);
 const id=e?.patientId || claimed || ne(), adapter=I(), account=b, signal=e?.signal;
 function assertCurrent() {
   Bpz_pilnuj(session);
@@ -15519,9 +16404,11 @@ const [before, tombstones, snapshots] = await Promise.all([
 ]);
 assertCurrent();
 const tombstone=tombstones.find(row=>row.patientId===id);
-const lists=[{store:'snapshots',patientId:id,before:snapshots}];
+const localNotes=(await adapter.listPatientNotesForUser(account,id)).filter(row=>row.patientId===id);assertCurrent();
+checkMergedPatientImport(snapshots,localNotes,[n],[]);
+const lists=[{store:'snapshots',patientId:id,before:snapshots},{store:'patientNotes',patientId:id,before:localNotes}];
 if(!e?.patientId&&claimed){
-  const local=before?await G(before.headerCipher.iv,before.headerCipher.data):null;
+  const local=before?await PatientRecordOpenHeader(before,id):null;
   assertCurrent();
   const review={patientId:claimed,sourceName:header.name,targetName:local?.name||null};
   if(await e?.confirmLegacyTarget?.(review)!==true)throw new Error('Zapis do wskazanej karty wymaga potwierdzenia. Import anulowany.');
@@ -15579,7 +16466,7 @@ function Is(detail, signal) {
   Bem_hak('onPatientNoteChanged', detail);
   Xr.forEach(function (callback) { try { callback(detail, signal); } catch {} });
   try { Is(detail, signal); } catch {}
-}const $r=[];function Os(t){typeof t=="function"&&$r.push(t)}function vs(t){$r.forEach(function(e){try{e(t)}catch{}})}async function Ps(t,e,PatientClinicalPreferencePublication){try{if(!T()||!b)return null;const o=new Date().toISOString();const PatientClinicalPreferenceOptions=PatientClinicalPreferencePublication||{},PatientClinicalPreferenceAccount=b;return PatientClinicalMetadataValue(PatientClinicalPreferenceOptions,await Bmk_zmien(b,function(n){if(!n)return null;const r=Object.assign({},typeof n.userPreferences=="object"&&n.userPreferences||{});return r[PatientClinicalPreferenceKey(t,PatientClinicalPreferenceOptions,PatientClinicalPreferenceAccount)]={value:String(e),updatedAtISO:o},{...n,userPreferences:r}},PatientClinicalPreferenceOptions))?(Bem_zmiana("pref",t),o):null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}}(function(){try{v.VildaPersistence&&typeof v.VildaPersistence.onPreferenceWrite=="function"&&v.VildaPersistence.onPreferenceWrite(async function(e){const PatientClinicalPreferencePublication={};!e||!e.key||(await Ps(e.key,e.value,PatientClinicalPreferencePublication),PatientClinicalGuardMetadata(PatientClinicalPreferencePublication),vs(e))})}catch(e){}})();const ta=[];function As(t){typeof t=="function"&&ta.push(t)}function Yn(t){Bem_hak("onPasskeyChanged",t);ta.forEach(function(e){try{e(t)}catch{}});try{v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(e){}}function ea(t){typeof t=="number"&&t>0&&(Oe=t),Hn(),typeof v.setTimeout=="function"&&(Ye=v.setTimeout(function(){kn("idle")},Oe))}function Hn(){Ye!=null&&typeof v.clearTimeout=="function"&&v.clearTimeout(Ye),Ye=null}function ks(){T()&&ea(Oe)}function Es(t){typeof t=="function"&&$n.push(t)}function Ns(t){typeof t=="function"&&qn.push(t)}async function ln(t,assertCurrent){try{const e=await I().getUserMeta(t);if(assertCurrent)assertCurrent();const n=e&&Array.isArray(e.passkeys)?e.passkeys.length:0;return await I().updateRegistryEntry(t,{passkeyCount:n}),n}catch(e){if(assertCurrent)assertCurrent();try{console.warn("[vault] _syncPasskeyCount failed for "+t+":",e&&e.message)}catch{}return-1}}async function Ts(){return L().isPrfSupported()}async function _s(t){const e=L();if(!T()||!B)throw new Error("Zaloguj si\u0119 przed rejestracj\u0105 biometrii.");const n=b,r=window.location.hostname||"localhost",o=t||e.generateDeviceLabel(),a=await I().getUserMeta(n),s=a&&Array.isArray(a.passkeys)?a.passkeys:[],i=s.filter(function(u){return u&&u.encryptedMasterByPasskey&&u.encryptedMasterByPasskey.iv}),c=s.filter(function(u){return u&&!u.encryptedMasterByPasskey});if(i.length===0&&c.length>0){const u=new Error("Masz ju\u017C biometri\u0119 dla tego konta zsynchronizowan\u0105 z innego urz\u0105dzenia (przez iCloud Keychain). Aktywuj j\u0105 na tym urz\u0105dzeniu zamiast rejestrowa\u0107 now\u0105.");throw u.code="PASSKEY_NEEDS_ADOPTION",u.adoptableCredentialIds=c.map(function(f){return f.credentialId}),u}const l=i.map(function(u){return u.credentialId}).filter(Boolean);let y;try{({credentialId:y}=await e.createPasskeyAndGetPrfSecret(n,r,st,o,l))}catch(u){PatientClinicalRethrow(u);if(u&&u.name==="InvalidStateError"){const f=new Error("Na tym urz\u0105dzeniu jest ju\u017C zarejestrowana biometria dla tego konta.");throw f.code="PASSKEY_ALREADY_EXISTS",f}throw u}const{prfSecretBytes:d}=await e.getPasskeyPrfSecret(y,r,null),p=await e.deriveKeyFromPrfSecret(d),w=await e.encryptBytes(p,B);return await Bmk_zmien(n,function(h){const O=Array.isArray(h.passkeys)?h.passkeys.slice():[];return O.push({credentialId:y,deviceLabel:o,createdAtISO:new Date().toISOString(),encryptedMasterByPasskey:w,wrapVersion:2}),{...h,passkeys:O}},{wymagajSesji:!0,limitMs:3e4}),await ln(n),Yn({action:"register",credentialId:y}),{credentialId:y,deviceLabel:o}}async function Ms(t){const e=L();if(!T()||!B)throw new Error("Zaloguj si\u0119 has\u0142em przed aktywacj\u0105 biometrii.");if(typeof t!="string"||!t.length)throw new Error("adoptSyncedPasskey: brak credentialId.");const n=b,r=window.location.hostname||"localhost",o=await I().getUserMeta(n);if(!o||!Array.isArray(o.passkeys))throw new Error("Brak metadanych u\u017Cytkownika.");const a=o.passkeys.findIndex(function(d){return d&&d.credentialId===t});if(a<0){const d=new Error("adoptSyncedPasskey: passkey o tym credentialId nie istnieje w meta.");throw d.code="PASSKEY_NOT_FOUND",d}const s=o.passkeys[a];if(s.encryptedMasterByPasskey&&s.encryptedMasterByPasskey.iv){const d=new Error("Ten klucz biometryczny jest ju\u017C aktywny na tym urz\u0105dzeniu.");throw d.code="PASSKEY_ALREADY_ADOPTED",d}let i;try{({prfSecretBytes:i}=await e.getPasskeyPrfSecret(t,r,null))}catch(d){PatientClinicalRethrow(d);if(d&&d.name==="NotAllowedError"){const p=new Error("Aktywacja biometrii nie powiod\u0142a si\u0119 \u2014 autoryzacja zosta\u0142a anulowana lub nie powiod\u0142a si\u0119.");throw p.code="ADOPT_NOT_ALLOWED",p}throw d}const c=await e.deriveKeyFromPrfSecret(i),l=await e.encryptBytes(c,B);let Bmk_k=null;return await Bmk_zmien(n,function(Bmk_m){const y=Array.isArray(Bmk_m.passkeys)?Bmk_m.passkeys.slice():[],Bmk_i=y.findIndex(function(d){return d&&d.credentialId===t});if(Bmk_i<0)throw Bmk_blad("Ten klucz biometryczny usuni\u0119to w mi\u0119dzyczasie (w innej karcie albo na innym urz\u0105dzeniu). Nic nie zmieniono.","PASSKEY_NOT_FOUND");if(y[Bmk_i].encryptedMasterByPasskey&&y[Bmk_i].encryptedMasterByPasskey.iv)throw Bmk_blad("Ten klucz biometryczny jest ju\u017C aktywny na tym urz\u0105dzeniu.","PASSKEY_ALREADY_ADOPTED");return y[Bmk_i]=Bmk_k=Object.assign({},y[Bmk_i],{encryptedMasterByPasskey:l,wrapVersion:2,adoptedOnDeviceISO:new Date().toISOString()}),Object.assign({},Bmk_m,{passkeys:y})},{wymagajSesji:!0,limitMs:3e4}),{credentialId:t,deviceLabel:Bmk_k.deviceLabel||"(klucz zsynchronizowany)",adoptedOnDeviceISO:Bmk_k.adoptedOnDeviceISO}}async function Us(){if(!T())return[];const t=await I().getUserMeta(b);return!t||!Array.isArray(t.passkeys)?[]:t.passkeys.filter(function(e){return e&&!e.encryptedMasterByPasskey}).map(function(e){return{credentialId:e.credentialId,deviceLabel:e.deviceLabel||"(klucz zsynchronizowany)",createdAtISO:e.createdAtISO}})}function na(t){if(typeof t!="string")return"";const e=t.trim().split(/\s+/).filter(Boolean);let n="";for(let r=0;r<e.length&&n.length<2;r++){const o=e[r].charAt(0);/\p{L}/u.test(o)&&(n+=o)}try{return n.toLocaleUpperCase("pl-PL")}catch{return n.toUpperCase()}}async function Cs(t){const assertRegistration=QrContinuityFence(),e=L();if(!T()||!B)throw new Error("Zaloguj si\u0119 przed rejestracj\u0105 biometrii.");const n=b,r=typeof window<"u"&&window.location&&window.location.hostname||"localhost",o=t||e.generateDeviceLabel(),a=await I().getUserMeta(n),s=a&&Array.isArray(a.passkeys)?a.passkeys.map(function(A){return A.credentialId}).filter(Boolean):[];let i,c,l;try{({credentialId:i,publicKeyRawB64u:c,prfInputB64u:l}=await e.createRoamingPasskeyAndGetPrfSecret(n,r,st,o,s))}catch(A){PatientClinicalRethrow(A);if(A&&A.name==="InvalidStateError"){const N=new Error("Na tym urz\u0105dzeniu jest ju\u017C zarejestrowana biometria dla tego konta.");throw N.code="PASSKEY_ALREADY_EXISTS",N}throw A}const{prfSecretBytes:y}=await e.getPasskeyPrfSecret(i,r),d=await e.deriveKeyFromPrfSecret(y);Zt(y);assertRegistration();const p=await e.encryptBytes(d,B),w=na(st);let h=null;w&&(h=await e.encryptBytes(d,new TextEncoder().encode(w)));await Bmk_zmien(n,function(O){const u=Array.isArray(O.passkeys)?O.passkeys.slice():[];return u.push({credentialId:i,deviceLabel:o,createdAtISO:new Date().toISOString(),encryptedMasterByPasskey:p,encryptedInitials:h,publicKeyB64u:c,wrapVersion:2,roaming:!0}),{...O,passkeys:u}},{wymagajSesji:!0,limitMs:3e4}),await ln(n),Yn({action:"register-roaming",credentialId:i});assertRegistration();
+}const $r=[];function Os(t){typeof t=="function"&&$r.push(t)}function vs(t){$r.forEach(function(e){try{e(t)}catch{}})}async function Ps(t,e,PatientClinicalPreferencePublication){try{if(!T()||!b)return null;const o=new Date().toISOString();const PatientClinicalPreferenceOptions=PatientClinicalPreferencePublication||{},PatientClinicalPreferenceAccount=b;return PatientClinicalMetadataValue(PatientClinicalPreferenceOptions,await Bmk_zmien(b,function(n){if(!n)return null;const r=Object.assign({},typeof n.userPreferences=="object"&&n.userPreferences||{});return r[PatientClinicalPreferenceKey(t,PatientClinicalPreferenceOptions,PatientClinicalPreferenceAccount)]={value:String(e),updatedAtISO:o},{...n,userPreferences:r}},PatientClinicalPreferenceOptions))?(Bem_zmiana("pref",t),o):null}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return null}}(function(){try{v.VildaPersistence&&typeof v.VildaPersistence.onPreferenceWrite=="function"&&v.VildaPersistence.onPreferenceWrite(async function(e){const PatientClinicalPreferencePublication={};!e||!e.key||(await Ps(e.key,e.value,PatientClinicalPreferencePublication),PatientClinicalGuardMetadata(PatientClinicalPreferencePublication),vs(e))})}catch(e){}})();const ta=[];function As(t){typeof t=="function"&&ta.push(t)}function Yn(t){Bem_hak("onPasskeyChanged",t);ta.forEach(function(e){try{e(t)}catch{}});try{v.VildaSync&&typeof v.VildaSync.syncPush=="function"&&Promise.resolve(v.VildaSync.syncPush()).catch(function(){})}catch(e){}}function ea(t){typeof t=="number"&&t>0&&(Oe=t),Hn(),typeof v.setTimeout=="function"&&(Ye=v.setTimeout(function(){kn("idle")},Oe))}function Hn(){Ye!=null&&typeof v.clearTimeout=="function"&&v.clearTimeout(Ye),Ye=null}function ks(){T()&&ea(Oe)}function Es(t){typeof t=="function"&&$n.push(t)}function Ns(t){typeof t=="function"&&qn.push(t)}async function ln(t,assertCurrent){try{const e=await I().getUserMeta(t);if(assertCurrent)assertCurrent();const n=e&&Array.isArray(e.passkeys)?e.passkeys.length:0;return await I().updateRegistryEntry(t,{passkeyCount:n}),n}catch(e){if(assertCurrent)assertCurrent();try{console.warn("[vault] _syncPasskeyCount failed for "+t+":",e&&e.message)}catch{}return-1}}async function Ts(){return L().isPrfSupported()}async function _s(t){AccountCredentialOwner();const e=L();if(!T()||!B)throw new Error("Zaloguj si\u0119 przed rejestracj\u0105 biometrii.");const n=b,r=window.location.hostname||"localhost",o=t||e.generateDeviceLabel(),a=await I().getUserMeta(n),s=a&&Array.isArray(a.passkeys)?a.passkeys:[],i=s.filter(function(u){return u&&u.encryptedMasterByPasskey&&u.encryptedMasterByPasskey.iv}),c=s.filter(function(u){return u&&!u.encryptedMasterByPasskey});if(i.length===0&&c.length>0){const u=new Error("Masz ju\u017C biometri\u0119 dla tego konta zsynchronizowan\u0105 z innego urz\u0105dzenia (przez iCloud Keychain). Aktywuj j\u0105 na tym urz\u0105dzeniu zamiast rejestrowa\u0107 now\u0105.");throw u.code="PASSKEY_NEEDS_ADOPTION",u.adoptableCredentialIds=c.map(function(f){return f.credentialId}),u}const l=i.map(function(u){return u.credentialId}).filter(Boolean);let y;try{({credentialId:y}=await e.createPasskeyAndGetPrfSecret(n,r,st,o,l))}catch(u){PatientClinicalRethrow(u);if(u&&u.name==="InvalidStateError"){const f=new Error("Na tym urz\u0105dzeniu jest ju\u017C zarejestrowana biometria dla tego konta.");throw f.code="PASSKEY_ALREADY_EXISTS",f}throw u}const{prfSecretBytes:d}=await e.getPasskeyPrfSecret(y,r,null),p=await e.deriveKeyFromPrfSecret(d),w=await e.encryptBytes(p,B);return await Bmk_zmien(n,function(h){const O=Array.isArray(h.passkeys)?h.passkeys.slice():[];return O.push({credentialId:y,deviceLabel:o,createdAtISO:new Date().toISOString(),encryptedMasterByPasskey:w,wrapVersion:2}),{...h,passkeys:O}},{wymagajSesji:!0,limitMs:3e4}),await ln(n),Yn({action:"register",credentialId:y}),{credentialId:y,deviceLabel:o}}async function Ms(t){AccountCredentialOwner();const e=L();if(!T()||!B)throw new Error("Zaloguj si\u0119 has\u0142em przed aktywacj\u0105 biometrii.");if(typeof t!="string"||!t.length)throw new Error("adoptSyncedPasskey: brak credentialId.");const n=b,r=window.location.hostname||"localhost",o=await I().getUserMeta(n);if(!o||!Array.isArray(o.passkeys))throw new Error("Brak metadanych u\u017Cytkownika.");const a=o.passkeys.findIndex(function(d){return d&&d.credentialId===t});if(a<0){const d=new Error("adoptSyncedPasskey: passkey o tym credentialId nie istnieje w meta.");throw d.code="PASSKEY_NOT_FOUND",d}const s=o.passkeys[a];if(s.encryptedMasterByPasskey&&s.encryptedMasterByPasskey.iv){const d=new Error("Ten klucz biometryczny jest ju\u017C aktywny na tym urz\u0105dzeniu.");throw d.code="PASSKEY_ALREADY_ADOPTED",d}let i;try{({prfSecretBytes:i}=await e.getPasskeyPrfSecret(t,r,null))}catch(d){PatientClinicalRethrow(d);if(d&&d.name==="NotAllowedError"){const p=new Error("Aktywacja biometrii nie powiod\u0142a si\u0119 \u2014 autoryzacja zosta\u0142a anulowana lub nie powiod\u0142a si\u0119.");throw p.code="ADOPT_NOT_ALLOWED",p}throw d}const c=await e.deriveKeyFromPrfSecret(i),l=await e.encryptBytes(c,B);let Bmk_k=null;return await Bmk_zmien(n,function(Bmk_m){const y=Array.isArray(Bmk_m.passkeys)?Bmk_m.passkeys.slice():[],Bmk_i=y.findIndex(function(d){return d&&d.credentialId===t});if(Bmk_i<0)throw Bmk_blad("Ten klucz biometryczny usuni\u0119to w mi\u0119dzyczasie (w innej karcie albo na innym urz\u0105dzeniu). Nic nie zmieniono.","PASSKEY_NOT_FOUND");if(y[Bmk_i].encryptedMasterByPasskey&&y[Bmk_i].encryptedMasterByPasskey.iv)throw Bmk_blad("Ten klucz biometryczny jest ju\u017C aktywny na tym urz\u0105dzeniu.","PASSKEY_ALREADY_ADOPTED");return y[Bmk_i]=Bmk_k=Object.assign({},y[Bmk_i],{encryptedMasterByPasskey:l,wrapVersion:2,adoptedOnDeviceISO:new Date().toISOString()}),Object.assign({},Bmk_m,{passkeys:y})},{wymagajSesji:!0,limitMs:3e4}),{credentialId:t,deviceLabel:Bmk_k.deviceLabel||"(klucz zsynchronizowany)",adoptedOnDeviceISO:Bmk_k.adoptedOnDeviceISO}}async function Us(){if(!T())return[];const t=await I().getUserMeta(b);return!t||!Array.isArray(t.passkeys)?[]:t.passkeys.filter(function(e){return e&&!e.encryptedMasterByPasskey}).map(function(e){return{credentialId:e.credentialId,deviceLabel:e.deviceLabel||"(klucz zsynchronizowany)",createdAtISO:e.createdAtISO}})}function na(t){if(typeof t!="string")return"";const e=t.trim().split(/\s+/).filter(Boolean);let n="";for(let r=0;r<e.length&&n.length<2;r++){const o=e[r].charAt(0);/\p{L}/u.test(o)&&(n+=o)}try{return n.toLocaleUpperCase("pl-PL")}catch{return n.toUpperCase()}}async function Cs(t){AccountCredentialOwner();const assertRegistration=QrContinuityFence(),e=L();if(!T()||!B)throw new Error("Zaloguj si\u0119 przed rejestracj\u0105 biometrii.");const n=b,r=typeof window<"u"&&window.location&&window.location.hostname||"localhost",o=t||e.generateDeviceLabel(),a=await I().getUserMeta(n),s=a&&Array.isArray(a.passkeys)?a.passkeys.map(function(A){return A.credentialId}).filter(Boolean):[];let i,c,l;try{({credentialId:i,publicKeyRawB64u:c,prfInputB64u:l}=await e.createRoamingPasskeyAndGetPrfSecret(n,r,st,o,s))}catch(A){PatientClinicalRethrow(A);if(A&&A.name==="InvalidStateError"){const N=new Error("Na tym urz\u0105dzeniu jest ju\u017C zarejestrowana biometria dla tego konta.");throw N.code="PASSKEY_ALREADY_EXISTS",N}throw A}const{prfSecretBytes:y}=await e.getPasskeyPrfSecret(i,r),d=await e.deriveKeyFromPrfSecret(y);Zt(y);assertRegistration();const p=await e.encryptBytes(d,B),w=na(st);let h=null;w&&(h=await e.encryptBytes(d,new TextEncoder().encode(w)));await Bmk_zmien(n,function(O){const u=Array.isArray(O.passkeys)?O.passkeys.slice():[];return u.push({credentialId:i,deviceLabel:o,createdAtISO:new Date().toISOString(),encryptedMasterByPasskey:p,encryptedInitials:h,publicKeyB64u:c,wrapVersion:2,roaming:!0}),{...O,passkeys:u}},{wymagajSesji:!0,limitMs:3e4}),await ln(n),Yn({action:"register-roaming",credentialId:i});assertRegistration();
 const epoch = await SyncEpochSecrets(); assertRegistration();
 if (epoch) { await PasskeyEpochRegister(i, d, l, epoch); return { credentialId: i, deviceLabel: o, escrowed: true }; }
 let f;try{f=await Hr()}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const N=new Error("Biometria zapisana lokalnie, ale brak materia\u0142u sync do escrow.");throw N.code="ESCROW_NO_SYNC",N}const m=(typeof window<"u"&&window.VILDA_SYNC_WORKER_URL||"https://vilda-sync.maciej-4b9.workers.dev").replace(/\/$/,""),E={encryptedMasterByPasskey:{iv:e.bytesToBase64url(p.iv),data:e.bytesToBase64url(p.data)},prfSalt:l,hkdfInfo:"wagaiwzrost.pl:wrapping-key:v1",wrapVersion:2,publicKeyB64u:c};h&&(E.encryptedInitials={iv:e.bytesToBase64url(h.iv),data:e.bytesToBase64url(h.data)});let _;try{_=await fetch(m+"/v1/slots/"+f.slotId+"/passkey/"+encodeURIComponent(i),{method:"PUT",headers:{"Content-Type":"application/json",Authorization:"Bearer "+f.authToken},body:JSON.stringify(E)})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const N=new Error("Biometria zapisana lokalnie, ale nie uda\u0142o si\u0119 wys\u0142a\u0107 danych do chmury (brak sieci).");throw N.code="ESCROW_UPLOAD_FAILED",N}if(!_.ok){const A=new Error("Serwer odrzuci\u0142 zapis koperty biometrii ("+_.status+").");throw A.code="ESCROW_UPLOAD_REJECTED",A}return{credentialId:i,deviceLabel:o,escrowed:!0}}async function Fs(t,e,n){const r=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");const o=await I().getUserMeta(t);if(!o||!Array.isArray(o.passkeys)||!o.passkeys.length)throw new Error("Ten u\u017Cytkownik nie ma zarejestrowanej biometrii.");const a=window.location.hostname||"localhost",{credentialId:s,prfSecretBytes:i}=await r.getPasskeyPrfSecret(e||null,a,n||null);if(n&&n.aborted){const w=new Error("AbortError: passkey authentication aborted");throw w.name="AbortError",w}const c=o.passkeys.find(w=>w.credentialId===s);if(!c)throw new Error("Nieznany credentialId \u2014 biometria nie jest zarejestrowana dla tego konta.");if(!c.encryptedMasterByPasskey||!c.encryptedMasterByPasskey.iv){const w=new Error("Ten klucz biometryczny jest zsynchronizowany z innego urz\u0105dzenia, ale nie zosta\u0142 jeszcze aktywowany tutaj. Zaloguj si\u0119 has\u0142em i aktywuj biometri\u0119 na tym urz\u0105dzeniu.");throw w.code="PASSKEY_NOT_LOCAL",w.credentialId=s,w}const l=await r.deriveKeyFromPrfSecret(i);let y;try{y=await r.decryptBytes(l,c.encryptedMasterByPasskey.iv,c.encryptedMasterByPasskey.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const h=c&&typeof c.wrapVersion=="number"?c.wrapVersion:1,O=new Error("Nie uda\u0142o si\u0119 odblokowa\u0107 konta biometri\u0105.");throw O.code="PASSKEY_DECRYPT_FAILED",O.wrapVersion=h,O.diagnostic=h>=2?"envelope-current-prf-mismatch":"envelope-legacy-create-prf",O}const d=await I().getRegistryEntry(t),p=d&&d.label||"U\u017Cytkownik";await Ut(y,t,p),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()})}async function js(t){const e=L(),n=typeof window<"u"&&window.location&&window.location.hostname||"localhost",r=await e.getConditionalPasskeyAssertion(n,t||null);if(!r)return null;if(t&&t.aborted){const d=new Error("AbortError: conditional passkey aborted");throw d.name="AbortError",d}let o;try{o=new TextDecoder().decode(r.userHandleBytes)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw new Error("Conditional UI: nie uda\u0142o si\u0119 odkodowa\u0107 userHandle z asercji.")}if(!o||typeof o!="string")throw new Error("Conditional UI: pusty lub niepoprawny userHandle w asercji.");const a=await I().getUserMeta(o);if(!a||!Array.isArray(a.passkeys)||!a.passkeys.length)throw new Error("Konto wybrane przez autofill nie istnieje lub nie ma zarejestrowanej biometrii.");const s=a.passkeys.find(d=>d.credentialId===r.credentialId);if(!s)throw new Error("Wybrany passkey nie pasuje do \u017Cadnego wpisu w lokalnym koncie.");const i=await e.deriveKeyFromPrfSecret(r.prfSecretBytes);let c;try{c=await e.decryptBytes(i,s.encryptedMasterByPasskey.iv,s.encryptedMasterByPasskey.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);const p=s&&typeof s.wrapVersion=="number"?s.wrapVersion:1,w=new Error("Nie uda\u0142o si\u0119 odblokowa\u0107 konta biometri\u0105 (conditional UI).");throw w.code="PASSKEY_CONDITIONAL_DECRYPT_FAILED",w.wrapVersion=p,w}const l=await I().getRegistryEntry(o),y=l&&l.label||"U\u017Cytkownik";return await Ut(c,o,y),await I().updateRegistryEntry(o,{lastLoginAtISO:new Date().toISOString()}),{userId:o,label:y}}async function ra(){try{v.VildaSync&&typeof v.VildaSync.syncPull=="function"&&await v.VildaSync.syncPull()}catch(t){}}
@@ -15875,7 +16762,25 @@ const e=await I().getUserMeta(t);return!e||!Array.isArray(e.passkeys)?[]:e.passk
   assertCurrent();
   Yn({action:"remove", credentialId});
 }
-async function Bs(t){if(!T())throw new Error("VildaVault.exportSyncCode: vault nie jest odblokowany.");if(typeof t!="string"||t.length<Yt)throw new Error("VildaVault.exportSyncCode: nieprawid\u0142owe has\u0142o.");const e=L(),n=await I().getUserMeta(b);if(!n)throw new Error("VildaVault.exportSyncCode: brak metadanych u\u017Cytkownika.");const r=await e.deriveKey(t,n.passwordSalt,Gc2(n));try{await e.decryptBytes(r,n.encryptedMasterByPassword.iv,n.encryptedMasterByPassword.data)}catch{throw new Error("VildaVault.exportSyncCode: nieprawid\u0142owe has\u0142o.")}return e.encryptSyncCodeBundle({dek:B,sis:it||B},t)}async function Ks(t,e,n){if(T())throw new Error("VildaVault.importSyncCode: wyloguj si\u0119 przed odtwarzaniem kodu synchronizacji.");if(typeof e!="string"||e.length<Yt)throw new Error("VildaVault.importSyncCode: has\u0142o musi mie\u0107 minimum "+Yt+" znak\xF3w.");const r=L(),o=n&&typeof n=="object"?n:{};let a,s;try{const E=await r.decryptSyncCodeBundle(t,e);a=E.dek,s=E.sis}catch(E){throw new Error("VildaVault.importSyncCode: "+(E.message||"nieprawid\u0142owy kod lub has\u0142o."))}const i=ve(),c=r.KDF_ITERATIONS,l=r.generateSalt(),y=r.generateSalt(),d=r.generateRecoveryKey(),p=await r.deriveKey(e,l,c),w=await r.deriveKeyFromRecoveryKey(d,y,c),h=await r.encryptBytes(p,a),O=await r.encryptBytes(w,a);let u=typeof o.label=="string"&&o.label.trim().length?o.label.trim():"";if(!u){const E=await Ee();u=qt+(E.length>0?" "+(E.length+1):"")}const f=new Date().toISOString(),m={schemaVersion:at,createdAtISO:f,kdfName:r.KDF_NAME,kdfHash:r.KDF_HASH,kdfIterations:c,passwordKdfIterations:c,passwordUpdatedAtISO:null,passwordSalt:r.bytesToBase64(l),recoverySalt:r.bytesToBase64(y),encryptedMasterByPassword:{iv:r.bytesToBase64(h.iv),data:r.bytesToBase64(h.data)},encryptedMasterByRecovery:{iv:r.bytesToBase64(O.iv),data:r.bytesToBase64(O.data)},restoredFromSyncCode:!0};try{const E=await r.importMasterKeyFromBytes(a),_=await r.encryptBytes(E,s);m.encryptedSisByMaster={iv:r.bytesToBase64(_.iv),data:r.bytesToBase64(_.data)},m.bundleSchemaVersion=1}catch{}return await I().putUserMeta(i,m),await I().putRegistryEntry({userId:i,label:u,createdAtISO:f,lastLoginAtISO:f}),await Ut(a,i,u),s&&Zt(s),{userId:i,label:u,recoveryKey:d}}var Vs="https://vilda-sync.maciej-4b9.workers.dev";function Ys(){var t=typeof window<"u"&&window.VILDA_SYNC_WORKER_URL;return(t||Vs).replace(/\/$/,"")}async function dn(t,e){var n=Ys()+t,r=new AbortController,o=setTimeout(function(){r.abort()},15e3);try{return await fetch(n,Object.assign({signal:r.signal},e))}finally{clearTimeout(o)}}async function Hs(){const t=L();if(!t||typeof t.generateECDHKeypair!="function")throw new Error("VildaVault.initiateQRLogin: VildaCrypto nie obs\u0142uguje ECDH.");const{privateKey:e,publicKeyB64u:n}=await t.generateECDHKeypair();let r;try{r=await dn("/v1/transfer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ecdhPublicKeyB64u:n})})}catch(i){throw new Error("VildaVault.initiateQRLogin: b\u0142\u0105d sieci \u2014 "+(i.message||i))}if(!r.ok){const i=await v.VildaNetworkBody.json(r,v.VildaNetworkBody.limits.pairing).catch(function(){return{}});throw new Error("VildaVault.initiateQRLogin: serwer "+r.status+" \u2014 "+(i&&i.error&&i.error.message||"nieznany b\u0142\u0105d"))}const o=await v.VildaNetworkBody.json(r,v.VildaNetworkBody.limits.pairing),a=o.transferToken,s=await t.exportECDHPrivateKey(e);return{qrData:"vsc1-qr:"+a,transferToken:a,privateKeyB64u:s,expiresIn:o.expiresIn||120}}async function Ws(t){let e;try{e=await dn("/v1/transfer/"+t,{method:"GET"})}catch{return null}if(!e.ok)return null;const n=await v.VildaNetworkBody.json(e,v.VildaNetworkBody.limits.pairing).catch(function(){return null});return n&&n.status==="ready"&&n.encryptedPayload?{encryptedPayload:n.encryptedPayload,label:n.accountLabel||null}:null}async function Zs(t,e,n){if(T())throw new Error("VildaVault.completeQRLogin: vault musi by\u0107 zablokowany przed importem QR.");const r=L();let o;try{o=await r.importECDHPrivateKey(t)}catch(A){throw new Error("VildaVault.completeQRLogin: b\u0142\u0105d odczytu klucza prywatnego \u2014 "+(A.message||A))}let a;try{a=await r.decryptFromTransfer(o,e)}catch(A){throw new Error("VildaVault.completeQRLogin: b\u0142\u0105d deszyfrowania \u2014 "+(A.message||A))}const s=n&&typeof n=="object"?n:{},i=ve(),c=r.KDF_ITERATIONS,l=r.generateSalt(),y=r.generateSalt(),d=r.generateRecoveryKey();let p=null;typeof s.newPassword=="string"&&s.newPassword.length>0&&(Ie(s.newPassword,"Nowe has\u0142o"),p=s.newPassword);let w=null,h=null;if(p)h=await r.deriveKey(p,l,c),w=await r.encryptBytes(h,a);else{const A=r.bytesToBase64url(r.generateSalt());h=await r.deriveKey(A,l,c),w=await r.encryptBytes(h,a)}const O=await r.deriveKeyFromRecoveryKey(d,y,c),u=await r.encryptBytes(O,a);let f=typeof s.label=="string"&&s.label.trim().length?s.label.trim():"";if(!f){const A=await Ee();f=qt+(A.length>0?" "+(A.length+1):"")}const m=new Date().toISOString(),E={schemaVersion:at,createdAtISO:m,kdfName:r.KDF_NAME,kdfHash:r.KDF_HASH,kdfIterations:c,passwordKdfIterations:c,passwordUpdatedAtISO:null,passwordSalt:r.bytesToBase64(l),recoverySalt:r.bytesToBase64(y),encryptedMasterByPassword:{iv:r.bytesToBase64(w.iv),data:r.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:r.bytesToBase64(u.iv),data:r.bytesToBase64(u.data)},restoredFromQR:!0,needsPasswordReset:!p},_=be(s.storageMode);return await I().putUserMeta(i,E),await I().putRegistryEntry({userId:i,label:f,createdAtISO:m,lastLoginAtISO:m,storageMode:_}),lt=_,await Ut(a,i,f),{userId:i,label:f,recoveryKey:d,needsPasswordReset:!p,storageMode:_}}async function Gs(t,e){if(!T()||!B)throw new Error("VildaVault.approveQRLogin: vault musi by\u0107 odblokowany.");if(typeof e!="string"||e.length<Yt)throw new Error("VildaVault.approveQRLogin: nieprawid\u0142owe has\u0142o.");const n=L(),r=await I().getUserMeta(b);if(!r)throw new Error("VildaVault.approveQRLogin: brak metadanych u\u017Cytkownika.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));try{await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch{const d=new Error("VildaVault.approveQRLogin: nieprawid\u0142owe has\u0142o.");throw d.code="BAD_PASSWORD",d}let a;try{a=await dn("/v1/transfer/"+t,{method:"GET"})}catch(y){throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d sieci \u2014 "+(y.message||y))}if(a.status===404)throw new Error("VildaVault.approveQRLogin: kod QR wygas\u0142 lub jest nieprawid\u0142owy.");if(!a.ok)throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d serwera "+a.status);const s=await v.VildaNetworkBody.json(a,v.VildaNetworkBody.limits.pairing);if(s.status==="ready")throw new Error("VildaVault.approveQRLogin: ten kod QR zosta\u0142 ju\u017C wykorzystany.");const i=s.ecdhPublicKeyB64u;if(!i)throw new Error("VildaVault.approveQRLogin: serwer nie zwr\xF3ci\u0142 klucza publicznego.");let c;try{c=await n.encryptForTransfer(B,i)}catch(y){throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d szyfrowania \u2014 "+(y.message||y))}let l;try{l=await dn("/v1/transfer/"+t,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({},c,{accountLabel:st||null}))})}catch(y){throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d sieci przy wysy\u0142aniu \u2014 "+(y.message||y))}if(l.status===409)throw new Error("VildaVault.approveQRLogin: ten kod QR zosta\u0142 ju\u017C wykorzystany.");if(!l.ok){const y=await v.VildaNetworkBody.json(l,v.VildaNetworkBody.limits.pairing).catch(function(){return{}});throw new Error("VildaVault.approveQRLogin: serwer "+l.status+" \u2014 "+(y&&y.error&&y.error.message||"nieznany b\u0142\u0105d"))}return{ok:!0}}async function pn(t){if(typeof t!="string"||!t.length)return gt;try{const e=await I().getRegistryEntry(t);return be(e&&e.storageMode)}catch{return gt}}/* P-SYNC-NADAWCA-WPIECIA (E2-PR4e2): przejscie z „Komputer prywatny” na inny tryb przy wlaczonym dzienniku — przed zmiana wpisu rejestru wysylka kolejki konta, po niej kasowanie kolejki albo znacznik ponowienia (czesc P-DZIENNIK-ZDARZEN). Bez dziennika jak dotad. */// Billing uses the stable account slot, including after rotating the separate data-sync epoch.
+async function Bs(password) {
+  QrContinuityRequire(T() && B, 'QR_IDENTITY_UNAVAILABLE', 'Odblokuj konto przed pobraniem kodu synchronizacji.');
+  QrRequireOwnerDevice();
+  const assertCurrent = QrContinuityFence(), codec = L(), userId = b;
+  const meta = await I().getUserMeta(userId); assertCurrent();
+  QrContinuityRequire(meta && typeof password === 'string' && password.length >= Yt, 'BAD_PASSWORD', 'Nieprawidłowe hasło.');
+  const key = await codec.deriveKey(password, meta.passwordSalt, Gc2(meta)); assertCurrent();
+  let unwrapped, bundle;
+  try {
+    try { unwrapped = await codec.decryptBytes(key, meta.encryptedMasterByPassword.iv, meta.encryptedMasterByPassword.data); }
+    catch { assertCurrent(); throw QrContinuityError('BAD_PASSWORD', 'Nieprawidłowe hasło.'); }
+    assertCurrent(); QrRequireOwnerDevice();
+    QrContinuityRequire(QrContinuitySame(unwrapped, B), 'QR_IDENTITY_CHANGED', 'Tożsamość konta uległa zmianie. Zaloguj się ponownie.');
+    bundle = {dek: new Uint8Array(B), sis: new Uint8Array(it || B)};
+    const code = await codec.encryptSyncCodeBundle(bundle, password); assertCurrent(); QrRequireOwnerDevice();
+    return code;
+  } finally { Zt(unwrapped); QrContinuityWipe(bundle); }
+}
+async function Ks(t,e,n){if(T())throw new Error("VildaVault.importSyncCode: wyloguj si\u0119 przed odtwarzaniem kodu synchronizacji.");if(typeof e!="string"||e.length<Yt)throw new Error("VildaVault.importSyncCode: has\u0142o musi mie\u0107 minimum "+Yt+" znak\xF3w.");const r=L(),o=n&&typeof n=="object"?n:{};let a,s;try{const E=await r.decryptSyncCodeBundle(t,e);a=E.dek,s=E.sis}catch(E){throw new Error("VildaVault.importSyncCode: "+(E.message||"nieprawid\u0142owy kod lub has\u0142o."))}const i=ve(),c=r.KDF_ITERATIONS,l=r.generateSalt(),y=r.generateSalt(),d=r.generateRecoveryKey(),p=await r.deriveKey(e,l,c),w=await r.deriveKeyFromRecoveryKey(d,y,c),h=await r.encryptBytes(p,a),O=await r.encryptBytes(w,a);let u=typeof o.label=="string"&&o.label.trim().length?o.label.trim():"";if(!u){const E=await Ee();u=qt+(E.length>0?" "+(E.length+1):"")}const f=new Date().toISOString(),m={schemaVersion:at,createdAtISO:f,kdfName:r.KDF_NAME,kdfHash:r.KDF_HASH,kdfIterations:c,passwordKdfIterations:c,passwordUpdatedAtISO:null,passwordSalt:r.bytesToBase64(l),recoverySalt:r.bytesToBase64(y),encryptedMasterByPassword:{iv:r.bytesToBase64(h.iv),data:r.bytesToBase64(h.data)},encryptedMasterByRecovery:{iv:r.bytesToBase64(O.iv),data:r.bytesToBase64(O.data)},restoredFromSyncCode:!0};try{const E=await r.importMasterKeyFromBytes(a),_=await r.encryptBytes(E,s);m.encryptedSisByMaster={iv:r.bytesToBase64(_.iv),data:r.bytesToBase64(_.data)},m.bundleSchemaVersion=1}catch{}return await I().putUserMeta(i,m),await I().putRegistryEntry({userId:i,label:u,createdAtISO:f,lastLoginAtISO:f}),await Ut(a,i,u),s&&Zt(s),{userId:i,label:u,recoveryKey:d}}var Vs="https://vilda-sync.maciej-4b9.workers.dev";function Ys(){var t=typeof window<"u"&&window.VILDA_SYNC_WORKER_URL;return(t||Vs).replace(/\/$/,"")}async function dn(t,e){var n=Ys()+t,r=new AbortController,o=setTimeout(function(){r.abort()},15e3);try{return await fetch(n,Object.assign({signal:r.signal},e))}finally{clearTimeout(o)}}async function Hs(){const t=L();if(!t||typeof t.generateECDHKeypair!="function")throw new Error("VildaVault.initiateQRLogin: VildaCrypto nie obs\u0142uguje ECDH.");const{privateKey:e,publicKeyB64u:n}=await t.generateECDHKeypair();let r;try{r=await dn("/v1/transfer",{method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({ecdhPublicKeyB64u:n})})}catch(i){throw new Error("VildaVault.initiateQRLogin: b\u0142\u0105d sieci \u2014 "+(i.message||i))}if(!r.ok){const i=await v.VildaNetworkBody.json(r,v.VildaNetworkBody.limits.pairing).catch(function(){return{}});throw new Error("VildaVault.initiateQRLogin: serwer "+r.status+" \u2014 "+(i&&i.error&&i.error.message||"nieznany b\u0142\u0105d"))}const o=await v.VildaNetworkBody.json(r,v.VildaNetworkBody.limits.pairing),a=o.transferToken,s=await t.exportECDHPrivateKey(e);return{qrData:"vsc1-qr:"+a,transferToken:a,privateKeyB64u:s,expiresIn:o.expiresIn||120}}async function Ws(t){let e;try{e=await dn("/v1/transfer/"+t,{method:"GET"})}catch{return null}if(!e.ok)return null;const n=await v.VildaNetworkBody.json(e,v.VildaNetworkBody.limits.pairing).catch(function(){return null});return n&&n.status==="ready"&&n.encryptedPayload?{encryptedPayload:n.encryptedPayload,label:n.accountLabel||null}:null}async function Zs(t,e,n){if(T())throw new Error("VildaVault.completeQRLogin: vault musi by\u0107 zablokowany przed importem QR.");const r=L();let o;try{o=await r.importECDHPrivateKey(t)}catch(A){throw new Error("VildaVault.completeQRLogin: b\u0142\u0105d odczytu klucza prywatnego \u2014 "+(A.message||A))}let a;try{a=await r.decryptFromTransfer(o,e)}catch(A){throw new Error("VildaVault.completeQRLogin: b\u0142\u0105d deszyfrowania \u2014 "+(A.message||A))}const s=n&&typeof n=="object"?n:{},i=ve(),c=r.KDF_ITERATIONS,l=r.generateSalt(),y=r.generateSalt(),d=r.generateRecoveryKey();let p=null;typeof s.newPassword=="string"&&s.newPassword.length>0&&(Ie(s.newPassword,"Nowe has\u0142o"),p=s.newPassword);let w=null,h=null;if(p)h=await r.deriveKey(p,l,c),w=await r.encryptBytes(h,a);else{const A=r.bytesToBase64url(r.generateSalt());h=await r.deriveKey(A,l,c),w=await r.encryptBytes(h,a)}const O=await r.deriveKeyFromRecoveryKey(d,y,c),u=await r.encryptBytes(O,a);let f=typeof s.label=="string"&&s.label.trim().length?s.label.trim():"";if(!f){const A=await Ee();f=qt+(A.length>0?" "+(A.length+1):"")}const m=new Date().toISOString(),E={schemaVersion:at,createdAtISO:m,kdfName:r.KDF_NAME,kdfHash:r.KDF_HASH,kdfIterations:c,passwordKdfIterations:c,passwordUpdatedAtISO:null,passwordSalt:r.bytesToBase64(l),recoverySalt:r.bytesToBase64(y),encryptedMasterByPassword:{iv:r.bytesToBase64(w.iv),data:r.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:r.bytesToBase64(u.iv),data:r.bytesToBase64(u.data)},restoredFromQR:!0,needsPasswordReset:!p},_=be(s.storageMode);return await I().putUserMeta(i,E),await I().putRegistryEntry({userId:i,label:f,createdAtISO:m,lastLoginAtISO:m,storageMode:_}),lt=_,await Ut(a,i,f),{userId:i,label:f,recoveryKey:d,needsPasswordReset:!p,storageMode:_}}async function Gs(t,e){if(!T()||!B)throw new Error("VildaVault.approveQRLogin: vault musi by\u0107 odblokowany.");if(typeof e!="string"||e.length<Yt)throw new Error("VildaVault.approveQRLogin: nieprawid\u0142owe has\u0142o.");const n=L(),r=await I().getUserMeta(b);if(!r)throw new Error("VildaVault.approveQRLogin: brak metadanych u\u017Cytkownika.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));try{await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch{const d=new Error("VildaVault.approveQRLogin: nieprawid\u0142owe has\u0142o.");throw d.code="BAD_PASSWORD",d}let a;try{a=await dn("/v1/transfer/"+t,{method:"GET"})}catch(y){throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d sieci \u2014 "+(y.message||y))}if(a.status===404)throw new Error("VildaVault.approveQRLogin: kod QR wygas\u0142 lub jest nieprawid\u0142owy.");if(!a.ok)throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d serwera "+a.status);const s=await v.VildaNetworkBody.json(a,v.VildaNetworkBody.limits.pairing);if(s.status==="ready")throw new Error("VildaVault.approveQRLogin: ten kod QR zosta\u0142 ju\u017C wykorzystany.");const i=s.ecdhPublicKeyB64u;if(!i)throw new Error("VildaVault.approveQRLogin: serwer nie zwr\xF3ci\u0142 klucza publicznego.");let c;try{c=await n.encryptForTransfer(B,i)}catch(y){throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d szyfrowania \u2014 "+(y.message||y))}let l;try{l=await dn("/v1/transfer/"+t,{method:"PUT",headers:{"Content-Type":"application/json"},body:JSON.stringify(Object.assign({},c,{accountLabel:st||null}))})}catch(y){throw new Error("VildaVault.approveQRLogin: b\u0142\u0105d sieci przy wysy\u0142aniu \u2014 "+(y.message||y))}if(l.status===409)throw new Error("VildaVault.approveQRLogin: ten kod QR zosta\u0142 ju\u017C wykorzystany.");if(!l.ok){const y=await v.VildaNetworkBody.json(l,v.VildaNetworkBody.limits.pairing).catch(function(){return{}});throw new Error("VildaVault.approveQRLogin: serwer "+l.status+" \u2014 "+(y&&y.error&&y.error.message||"nieznany b\u0142\u0105d"))}return{ok:!0}}async function pn(t){if(typeof t!="string"||!t.length)return gt;try{const e=await I().getRegistryEntry(t);return be(e&&e.storageMode)}catch{return gt}}/* P-SYNC-NADAWCA-WPIECIA (E2-PR4e2): przejscie z „Komputer prywatny” na inny tryb przy wlaczonym dzienniku — przed zmiana wpisu rejestru wysylka kolejki konta, po niej kasowanie kolejki albo znacznik ponowienia (czesc P-DZIENNIK-ZDARZEN). Bez dziennika jak dotad. */// Billing uses the stable account slot, including after rotating the separate data-sync epoch.
 async function entitlementSlotId(){
   const session=Bses_opcje(null),material=await Hr();
   Bpz_pilnuj(session);return material.slotId;
@@ -15927,10 +16832,10 @@ async function SyncEpochMarkRelink(userId,deviceTag) {
   if(typeof v.CustomEvent==='function') v.dispatchEvent(new v.CustomEvent('vilda:sync-relink-changed'));
   return true;
 }
-async function SyncEpochPurgeProfile(userId,ephemeral,requireEmpty) {
+async function SyncEpochPurgeProfile(userId,ephemeral,requireEmpty,authorize) {
   const service=v.VildaSyncEpoch;
-  if(ephemeral && typeof service?.forgetEphemeralUser==='function') return service.forgetEphemeralUser(userId,requireEmpty);
-  if(!ephemeral && typeof service?.forgetUser==='function') return service.forgetUser(userId,requireEmpty);
+  if(ephemeral && typeof service?.forgetEphemeralUser==='function') return service.forgetEphemeralUser(userId,requireEmpty,authorize);
+  if(!ephemeral && typeof service?.forgetUser==='function') return service.forgetUser(userId,requireEmpty,authorize);
   const storage=ephemeral ? v.sessionStorage : v.localStorage;
   const blocked=()=>SyncEpochFail('SYNC_EPOCH_STORAGE','Nie można sprawdzić uprawnień urządzenia. Odśwież aplikację i ponów usuwanie konta.');
   if(!storage || storage.getItem('vilda-sync-v4:'+userId)!==null || storage.getItem('vilda-sync-v4-relink:'+userId)!==null) return blocked();
@@ -16003,6 +16908,23 @@ async function SyncEpochStatus() {
   const deviceTag=state.active?.deviceHash || "legacy";
   return {relinkRequired:SyncEpochRelinkTag(account.userId,account.ephemeral)===deviceTag,deviceTag,erased:!!state.erased,active:!!state.active,pending:!!state.draft,started:!!state.draft?.started,retirementPending:!!state.active?.retirement};
 }
+// Available solely on the authenticated draft or grant that owns the pending
+// V1 source. Ordinary V4 sessions never receive a V1 event intake method.
+function SyncEpochSourceIntake(account,assertCurrent,allows) {
+  const marker=SyncEpochMarker();
+  function check() { assertCurrent(); if (marker!==SyncEpochMarker()) throw Bses_blad(); }
+  const source = {slotId:account.slotId,assertCurrent:check,async verify() {
+    check();
+    const current=await v.VildaSyncEpoch.read(account);
+    check();
+    if (!allows(current)) SyncEpochFail('SYNC_EPOCH_CHANGED','Przejście ze źródłowej synchronizacji nie jest już aktywne.');
+  }};
+  return async function(env,expected) {
+    await source.verify();
+    if (!expected || expected.slotId!==source.slotId || expected.epoch!==0) return {status:'unreadable',reason:'identity'};
+    return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);
+  };
+}
 async function SyncEpochBegin(password,code) {
   const account=await SyncEpochAccount(), service=v.VildaSyncEpoch;
   await SyncEpochVerifyPassword(account,password);
@@ -16016,7 +16938,10 @@ async function SyncEpochBegin(password,code) {
   const raw=service.decodeKey(draft.epochKey), syncEncKey=await service.contentKey(raw);
   raw.fill(0); account.assertCurrent();
   const readSubmission=()=>service.submission(account,draft.operationId);
-  return {slotId:draft.slotId,sourceSlotId:account.slotId,sourceRetired:!!draft.sourceRetired,previousEpoch:state.active?.epoch || 0,epoch:draft.epoch,
+  const source = !state.active && draft.epoch===1 && !draft.sourceRetired && draft.slotId!==account.slotId
+    ? SyncEpochSourceIntake(account,account.assertCurrent,current=>!current.active && current.draft?.started &&
+        current.draft.operationId===draft.operationId && !current.draft.sourceRetired) : null;
+  return {...(source ? {applyLegacySourceEvent:source} : {}),slotId:draft.slotId,sourceSlotId:account.slotId,sourceRetired:!!draft.sourceRetired,previousEpoch:state.active?.epoch || 0,epoch:draft.epoch,
     previousDeviceCapability:state.active?.deviceCapability || null,deviceCapability:draft.deviceCapability,
     deviceHash:draft.deviceHash,recoveryHash:draft.recoveryHash,recoveryCapsule:draft.recoveryCapsule,creationSeed:draft.creationSeed,
     operationId:draft.operationId,syncEncKey,assertCurrent:account.assertCurrent,readSubmission,
@@ -16066,7 +16991,13 @@ async function SyncEpochContext(options) {
   }
   const grantMarker=SyncEpochMarker();
   const assertCurrent=()=>{ account.assertCurrent(); if(SyncEpochMarker()!==grantMarker) SyncEpochFail('SYNC_EPOCH_CHANGED','Uprawnienia urządzenia zmieniły się w innej karcie.'); };
-  return {slotId:grant.slotId,accountId:grant.slotId,epoch:grant.epoch,deviceId:grant.deviceHash,
+  const retirement=grant.retirement;
+  const source = retirement?.sourceSlotId===account.slotId && grant.slotId!==account.slotId && grant.epoch===1
+    ? SyncEpochSourceIntake(account,assertCurrent,current=>!current.draft?.started && current.active?.slotId===grant.slotId &&
+        current.active.epoch===grant.epoch && current.active.deviceHash===grant.deviceHash &&
+        current.active.retirement?.sourceSlotId===account.slotId && current.active.retirement.sourceEtag===retirement.sourceEtag &&
+        current.active.retirement.sourceHead===retirement.sourceHead) : null;
+  return {...(source ? {applyLegacySourceEvent:source} : {}),slotId:grant.slotId,accountId:grant.slotId,epoch:grant.epoch,deviceId:grant.deviceHash,
     deviceCapability:grant.deviceCapability,syncEncKey,assertCurrent,remoteState:remote,retirement:grant.retirement,
     ephemeral:account.ephemeral, enrolledPassword:!account.ephemeral && !grant.lastOperation,
     async readCheckpoint() {
@@ -16121,6 +17052,7 @@ async function SyncEpochRotateLegacy(password) {
   return CareTplRotateIdentity(password);
 }
 async function SyncEpochExport(password) {
+  QrRequireOwnerDevice();
   if(!SyncEpochRequired()) return Bs(password);
   await SyncEpochVerifyPassword(await SyncEpochAccount(),password);
   SyncEpochFail('SYNC_EPOCH_CODE_REQUIRED','Użyj kodu odzyskiwania zapisanego przy przełączeniu synchronizacji albo sparuj urządzenie przez QR. Nowy kod możesz ustawić podczas odłączania pozostałych urządzeń.');
@@ -16180,12 +17112,16 @@ function QrPairingTime(expiresAt) {
   QrContinuityRequire(Number.isSafeInteger(expiresAt) && remaining > 0 && remaining <= 125000,
     'QR_EXPIRED', 'Kod QR wygasł lub zegary urządzeń różnią się. Wygeneruj nowy kod.');
 }
+const QrUpdateMessage = 'Zaktualizuj aplikację na obu urządzeniach i wygeneruj nowy kod QR.';
+function QrRequireOwnerDevice() {
+  QrContinuityRequire(!yt && !/^eph[:-]/.test(b), 'QR_OWNER_DEVICE_REQUIRED', 'Potwierdź tę operację na swoim trwale powiązanym urządzeniu.');
+}
 function QrPairingParse(code) {
   const parts = typeof code === 'string' && code.length < 240 ? code.split('.') : [];
-  QrContinuityRequire(parts.length === 4 && /^vsc3e?-qr:[A-Za-z0-9_-]{43}$/.test(parts[0])
+  QrContinuityRequire(parts.length === 4 && /^(?:vsc4e?|vsc3e)-qr:[A-Za-z0-9_-]{43}$/.test(parts[0])
     && /^\d{13}$/.test(parts[1]) && /^[A-Za-z0-9_-]{87}$/.test(parts[2]) && /^[A-Za-z0-9_-]{43}$/.test(parts[3]),
-  'QR_BOUND_CODE_REQUIRED', 'Zeskanuj pełny, aktualny kod QR z drugiego urządzenia. Starszy kod wymaga aktualizacji aplikacji.');
-  const binding = { token: parts[0].split(':')[1], ephemeral:parts[0].startsWith('vsc3e-qr:'), expiresAt: Number(parts[1]), recipient: parts[2], secret: parts[3] };
+  'QR_BOUND_CODE_REQUIRED', QrUpdateMessage);
+  const binding = { token: parts[0].split(':')[1], purposeVersion: parts[0].startsWith('vsc4') ? 4 : 3, ephemeral: parts[0].includes('e-qr:'), expiresAt: Number(parts[1]), recipient: parts[2], secret: parts[3] };
   QrPairingTime(binding.expiresAt);
   return binding;
 }
@@ -16218,7 +17154,7 @@ async function QrPairingKey(privateKey, peer, binding, sender, label) {
   const shared = new Uint8Array(await subtle.deriveBits({ name: 'ECDH', public: publicKey }, privateKey, 256));
   const salt = codec.base64urlToBytes(binding.secret);
   // Only the two devices know the QR salt. The relay learns the token and public keys.
-  const info = new TextEncoder().encode(JSON.stringify(['vilda-qr/v3', binding.token, binding.expiresAt,
+  const info = new TextEncoder().encode(JSON.stringify([binding.purposeVersion === 4 ? 'vilda-qr/consent-v4' : 'vilda-qr/v3', binding.token, binding.expiresAt,
     binding.ephemeral ? 'temporary-recipient' : 'recipient', binding.recipient, 'approver', sender, label]));
   try {
     const material = await subtle.importKey('raw', shared, 'HKDF', false, ['deriveKey']);
@@ -16229,12 +17165,16 @@ async function QrPairingKey(privateKey, peer, binding, sender, label) {
 const QrEpochAad=new TextEncoder().encode('vilda-sync-v4/qr-device-grant');
 async function QrEpochSeal(key, binding, assertCurrent) {
   const grant=await SyncEpochSecrets(); assertCurrent();
-  if(!grant) return null;
+  if(!grant) {
+    // Older recipients constrain temporary use only when an individual temporary grant is present.
+    QrContinuityRequire(binding.purposeVersion === 4, 'QR_BOUND_CODE_REQUIRED', QrUpdateMessage);
+    return null;
+  }
   let plain;
   try {
     QrPairingTime(binding.expiresAt);
     const service=v.VildaSyncEpoch, deviceCapability=service.generateCapability();
-    const deviceHash=await service.digest(deviceCapability); assertCurrent();
+    const deviceHash=await service.digest(deviceCapability); assertCurrent(); QrPairingTime(binding.expiresAt);
     const head=await SyncEpochRequest(grant.slotId,'grant',grant.deviceCapability,{epoch:grant.epoch,deviceHash,...(binding.ephemeral ? {ephemeral:true} : {})},grant.assertCurrent);
     if(head.slotId!==grant.slotId || head.epoch!==grant.epoch || !Number.isSafeInteger(head.sequence) || !/^[a-f0-9]{64}$/.test(head.digest))
       SyncEpochFail('SYNC_EPOCH_CHANGED','Stan powiązania zmienił się. Ponów parowanie.');
@@ -16263,8 +17203,9 @@ async function QrEpochOpen(key,envelope,assertCurrent) {
     return {slotId:input.slotId,epoch:current.epoch,sequence:current.sequence,digest:current.digest,deviceCapability:input.deviceCapability,epochKey};
   } finally { Zt(plain); }
 }
-async function QrContinuityDecrypt(token, value) {
+async function QrContinuityDecrypt(token, value, ephemeral) {
   const pending = QrPairingLocal(token), binding = pending.binding, codec = L();
+  QrContinuityRequire(binding.ephemeral === ephemeral, 'QR_MODE_CHANGED', 'Wygeneruj nowy kod QR dla wybranego sposobu logowania.');
   const payload = QrPairingPayload(value);
   let bytes;
   try {
@@ -16274,12 +17215,14 @@ async function QrContinuityDecrypt(token, value) {
       QrContinuityRequire(typeof payload.epochEnvelope==='string' && payload.epochEnvelope.length<=2048,'QR_INVALID_PAYLOAD','Nieprawidłowa koperta uprawnień.');
       cipherParams.additionalData=new TextEncoder().encode(payload.epochEnvelope);
     }
-    bytes = new Uint8Array(await v.crypto.subtle.decrypt(cipherParams,
-      key, codec.base64urlToBytes(payload.ciphertext)));
+    try { bytes = new Uint8Array(await v.crypto.subtle.decrypt(cipherParams, key, codec.base64urlToBytes(payload.ciphertext))); }
+    catch { throw QrContinuityError('QR_INVALID_PAYLOAD', 'Nie udało się potwierdzić zgody. ' + QrUpdateMessage); }
     const grant=payload.epochEnvelope ? await QrEpochOpen(key,payload.epochEnvelope,pending.assertCurrent) : null;
     QrPairingLocal(token);
-    QrPairingCancel(token);
-    return {...codec.bundleFromBytes(bytes),grant,ephemeral:binding.ephemeral};
+    return {...codec.bundleFromBytes(bytes), grant, consumeConsent() {
+      QrContinuityRequire(QrPairingLocal(token) === pending, 'QR_ALREADY_USED', 'Wygeneruj nowy kod QR na tym urządzeniu.');
+      QrPairingCancel(token);
+    }};
   } finally { Zt(bytes); }
 }
 async function QrContinuityResponse(response) {
@@ -16290,6 +17233,8 @@ async function QrContinuityResponse(response) {
   return body;
 }
 async function QrContinuityInitiate(options) {
+  QrContinuityRequire(options === undefined || (options && typeof options.ephemeral === 'boolean'),
+    'QR_MODE_CHANGED', 'Wybierz sposób logowania i wygeneruj nowy kod QR.');
   QrContinuityRequire(!T(), 'QR_VAULT_UNLOCKED', 'Wyloguj się przed zalogowaniem przez QR.');
   const assertCurrent = QrContinuityFence(), codec = L(), subtle = v.crypto.subtle;
   const pair = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
@@ -16307,8 +17252,8 @@ async function QrContinuityInitiate(options) {
   const secret = codec.bytesToBase64url(v.crypto.getRandomValues(new Uint8Array(32)));
   if (QrPairingPending) QrPairingCancel(QrPairingPending.binding.token);
   const timer = v.setTimeout(() => QrPairingCancel(token), expiresAt - Date.now());
-  QrPairingPending = { binding: { token, recipient, secret, expiresAt, ephemeral }, privateKey: pair.privateKey, assertCurrent, timer };
-  const qrData = [(ephemeral ? 'vsc3e-qr:' : 'vsc3-qr:') + token, expiresAt, recipient, secret].join('.');
+  QrPairingPending = { binding: { token, recipient, secret, expiresAt, ephemeral, purposeVersion:4 }, privateKey: pair.privateKey, assertCurrent, timer };
+  const qrData = [(ephemeral ? 'vsc4e-qr:' : 'vsc4-qr:') + token, expiresAt, recipient, secret].join('.');
   return { qrData, transferToken: token, payloadVersion: 3, expiresIn: Math.ceil((expiresAt - Date.now()) / 1000) };
 }
 async function QrContinuityPoll(token) {
@@ -16327,8 +17272,11 @@ async function QrContinuityPoll(token) {
     'QR_INVALID_RESPONSE', 'Nieprawidłowa nazwa konta.');
   return { encryptedPayload: Object.assign({}, payload, {accountLabel: body.accountLabel || null}), label: body.accountLabel || null };
 }
-async function QrContinuityApprove(code, password) {
+async function QrContinuityApprove(code, password, consent) {
   const binding = QrPairingParse(code), token = binding.token;
+  QrContinuityRequire(consent === (binding.ephemeral ? 'temporary-session' : 'add-device'), 'QR_CONSENT_REQUIRED',
+    'Potwierdź jednorazowe logowanie albo dodanie urządzenia na stałe. ' + QrUpdateMessage);
+  QrRequireOwnerDevice();
   QrContinuityRequire(T() && B && it, 'QR_IDENTITY_UNAVAILABLE', 'Odblokuj konto z pełną tożsamością synchronizacji.');
   QrContinuityRequire(typeof password === 'string' && password.length >= Yt, 'BAD_PASSWORD', 'Nieprawidłowe hasło.');
   const assertCurrent = QrContinuityFence(), codec = L(), adapter = I(), userId = b;
@@ -16351,14 +17299,15 @@ async function QrContinuityApprove(code, password) {
     const key = await QrPairingKey(pair.privateKey, binding.recipient, binding, pair.publicKeyB64u, label);
     const iv = v.crypto.getRandomValues(new Uint8Array(12));
     bytes = codec.bundleToBytes(bundle);
+    assertCurrent(); QrRequireOwnerDevice(); QrPairingTime(binding.expiresAt);
+    for (const [used, expiry] of QrPairingApprovals) if (expiry <= Date.now()) QrPairingApprovals.delete(used);
+    QrContinuityRequire(!QrPairingApprovals.has(token), 'QR_ALREADY_USED', 'Ten kod QR został już zatwierdzony.');
+    QrPairingApprovals.set(token, binding.expiresAt);
     const epochEnvelope=await QrEpochSeal(key,binding,assertCurrent);
     const params={name:'AES-GCM',iv};
     if(epochEnvelope) params.additionalData=new TextEncoder().encode(epochEnvelope);
     const encrypted = new Uint8Array(await v.crypto.subtle.encrypt(params, key, bytes));
     assertCurrent(); QrPairingTime(binding.expiresAt);
-    for (const [used, expiry] of QrPairingApprovals) if (expiry <= Date.now()) QrPairingApprovals.delete(used);
-    QrContinuityRequire(!QrPairingApprovals.has(token), 'QR_ALREADY_USED', 'Ten kod QR został już zatwierdzony.');
-    QrPairingApprovals.set(token, binding.expiresAt);
     const sent = await dn('/v3/transfer/' + token, { method: 'PUT', headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ payloadVersion: 3, ephemeralPublicKeyB64u: pair.publicKeyB64u, iv: codec.bytesToBase64url(iv),
         ciphertext: codec.bytesToBase64url(encrypted), accountLabel: label,...(epochEnvelope ? {epochEnvelope} : {}) }) }); assertCurrent();
@@ -16391,8 +17340,7 @@ async function QrContinuityComplete(token, encryptedPayload, options, verified) 
   const storageMode = be(supplied.storageMode);
   let bundle;
   try {
-    bundle = verified===SyncEpochRecoveredBundle ? encryptedPayload : await QrContinuityDecrypt(token, encryptedPayload); assertCurrent();
-    if(bundle.grant && bundle.ephemeral) SyncEpochFail('QR_MODE_CHANGED','Wygeneruj nowy kod dla trwale zapisanego urządzenia.');
+    bundle = verified===SyncEpochRecoveredBundle ? encryptedPayload : await QrContinuityDecrypt(token, encryptedPayload, false); assertCurrent();
     const userId = ve(), iterations = codec.KDF_ITERATIONS, salt = codec.generateSalt(), recoverySalt = codec.generateSalt();
     const recoveryKey = codec.generateRecoveryKey();
     const passwordKey = await codec.deriveKey(password || codec.bytesToBase64url(codec.generateSalt()), salt, iterations); assertCurrent();
@@ -16410,6 +17358,7 @@ async function QrContinuityComplete(token, encryptedPayload, options, verified) 
       passwordSalt: codec.bytesToBase64(salt), recoverySalt: codec.bytesToBase64(recoverySalt),
       encryptedMasterByPassword: encoded(passwordCipher), encryptedMasterByRecovery: encoded(recoveryCipher),
       encryptedSisByMaster: encoded(identityCipher), bundleSchemaVersion: 1, [verified===SyncEpochRecoveredBundle ? "restoredFromSyncCode" : "restoredFromQR"]: true, needsPasswordReset: !password };
+    if (verified !== SyncEpochRecoveredBundle) bundle.consumeConsent();
     if(bundle.grant && password) metadata.epochDevicePassword = {};
     if(bundle.grant) await SyncEpochInstall(bundle.grant,{...bundle,userId,assertCurrent,ephemeral:false});
     await adapter.putUserMeta(userId, metadata); assertCurrent();
@@ -16423,8 +17372,8 @@ async function QrContinuityCompleteEphemeral(token, encryptedPayload, label) {
   const assertCurrent = QrContinuityFence();
   let bundle;
   try {
-    bundle = await QrContinuityDecrypt(token, encryptedPayload); assertCurrent();
-    if(bundle.grant && !bundle.ephemeral) SyncEpochFail('QR_MODE_CHANGED','Wygeneruj kod dla sesji jednorazowej.');
+    bundle = await QrContinuityDecrypt(token, encryptedPayload, true); assertCurrent();
+    bundle.consumeConsent();
     if (v.VildaPersistence && v.VildaPersistence.purgeEphemeralData) v.VildaPersistence.purgeEphemeralData();
     Pe(true);
     const assertEphemeral = QrContinuityFence(), userId = 'eph-qr:' + Date.now().toString(36);
@@ -16546,7 +17495,7 @@ function PatientWorkspaceSelection(account) {
 async function PatientWorkspaceModules() {
   if (!PatientWorkspaceScriptURL) throw PatientWorkspaceError('UNSUPPORTED');
   if (!PatientWorkspaceModule) {
-    PatientWorkspaceModule = import(new v.URL('runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/index.mjs', PatientWorkspaceScriptURL).href)
+    PatientWorkspaceModule = import(new v.URL('runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/index.mjs', PatientWorkspaceScriptURL).href)
       .catch(function (error) { PatientWorkspaceModule = null; throw error; });
   }
   return PatientWorkspaceModule;
@@ -16640,6 +17589,22 @@ function PatientWorkspaceMarkers(modules, state) {
     encrypt: async function (value) { PatientWorkspaceCheck(state); var result = await V(value); PatientWorkspaceCheck(state); return result; },
     decrypt: async function (iv, data) { PatientWorkspaceCheck(state); var result = await G(iv, data); PatientWorkspaceCheck(state); return result; } });
 }
+async function PatientWorkspaceSealRecord(state, value, record) {
+  PatientWorkspaceCheck(state);
+  var cipher;
+  if (record && record.kind === 'profile-note') cipher = await PatientRecordSealNoteBody(record.snapshotId, record.patientId, value);
+  else cipher = record ? await PatientRecordSeal(record.kind, record.patientId, record.snapshotId, value) : await V(value);
+  PatientWorkspaceCheck(state);
+  return cipher;
+}
+async function PatientWorkspaceOpenRecord(state, iv, data, record) {
+  PatientWorkspaceCheck(state);
+  var plain;
+  if (record && record.kind === 'profile-note') plain = await PatientRecordOpenNoteBody({id:record.snapshotId, patientId:record.patientId, bodyCipher:{iv:iv,data:data}});
+  else plain = record ? await PatientRecordOpen(record.kind, record.patientId, record.snapshotId, {iv:iv, data:data}) : await G(iv, data);
+  PatientWorkspaceCheck(state);
+  return plain;
+}
 function PatientWorkspaceClock() {
   var timeZone = 'UTC'; try { timeZone = Intl.DateTimeFormat().resolvedOptions().timeZone || 'UTC'; } catch (_) {}
   return { recordedAtISO: new Date().toISOString(), recordedLocalDateISO: CareMvpToday(), originTimeZone: timeZone };
@@ -16673,8 +17638,8 @@ function PatientWorkspaceCreateRuntime(modules, state, route) {
   var runtime = modules.createNativeWorkspaceRuntime({ accountId: state.account, accountBinding: route.accountBinding,
     client: client, codec: modules.workspaceSource, legacyAdapter: state.adapter,
     assertCurrent: function () { PatientWorkspaceCheck(state); },
-    encrypt: async function (value) { PatientWorkspaceCheck(state); var result = await V(value); PatientWorkspaceCheck(state); return result; },
-    decrypt: async function (iv, data) { PatientWorkspaceCheck(state); var result = await G(iv, data); PatientWorkspaceCheck(state); return result; },
+    encrypt: function (value, record) { return PatientWorkspaceSealRecord(state, value, record); },
+    decrypt: function (iv, data, record) { return PatientWorkspaceOpenRecord(state, iv, data, record); },
     withLock: function (action) { return PatientWorkspaceLock(state.account, 'exclusive', action); }, newId: ne, clock: PatientWorkspaceClock,
     checkLegacy: function () { return PatientWorkspaceCheckLegacy(modules, state, route); },
     isPatientVisible: function (patient, tomb) { return !tomb || typeof tomb.deletedAtISO === 'string' && tomb.deletedAtISO < (patient.lastSavedAtISO || ''); },
@@ -16757,7 +17722,7 @@ async function PatientWorkspacePrepare() {
   var nativePlans = await I().listPatientNotesForUser(b);
   for (var nativePlan of nativePlans) {
     if (nativePlan.category !== 'care-plan') continue;
-    var nativePlain = await G(nativePlan.bodyCipher.iv, nativePlan.bodyCipher.data);
+    var nativePlain = await PatientRecordOpenNoteBody(nativePlan);
     if (PatientPortableMarked(nativePlain && nativePlain.careContext)) throw PatientWorkspaceError('NATIVE_PLANS_NO_MIGRATION');
   }
   if (!PatientWorkspaceReadyMode()) throw PatientWorkspaceError('UNSUPPORTED');
@@ -16776,7 +17741,7 @@ async function PatientWorkspacePrepare() {
       readNativeImage: function () { return modules.readNativeWorkspaceImage({ indexedDB: v.indexedDB, name: yn + state.account,
         accountId: state.account, accountBinding: accountBinding, assertCurrent: function () { PatientWorkspaceCheck(state); },
         registerCleanup: function (cleanup) { cleanups.add(cleanup); return function () { cleanups.delete(cleanup); }; } }); },
-      decrypt: async function (iv, data) { PatientWorkspaceCheck(state); var result = await G(iv, data); PatientWorkspaceCheck(state); return result; },
+      decrypt: function (iv, data, record) { return PatientWorkspaceOpenRecord(state, iv, data, record); },
       assertCurrent: function () { PatientWorkspaceCheck(state); } }); },
     loadSetup: async function () { setupRecord = await loadMarker(); return setupRecord && setupRecord.value.setup || null; },
     saveSetup: async function (expected, next) {
@@ -16846,7 +17811,7 @@ async function PatientWorkspaceRecoveryProvider() {
     var binding = await v.VildaClinicalCrypto.deriveLocalBinding(state.account); check();
     var source = await modules.workspaceSource.captureWorkspaceSource({
       readNativeImage: function () { return PatientWorkspaceReadNativeImage(modules, state, binding); },
-      decrypt: async function (iv, data) { check(); var result = await G(iv, data); check(); return result; }, assertCurrent: check });
+      decrypt: async function (iv, data, record) { check(); var result = await PatientWorkspaceOpenRecord(state, iv, data, record); check(); return result; }, assertCurrent: check });
     return { accountId: state.account, accountLabel: 'Bieżące konto', marker: saved ? saved.value : null, source: source };
   }
   var provider = modules.createNativeRecoveryProvider({ serviceOrigin: PatientWorkspaceServiceOrigin, assertCurrent: check,
@@ -17240,7 +18205,7 @@ async function PatientLegacyService() {
     var deleted = new Set(noteTombs.map(function (item) { return item.id; }));
     for (var row of rows) {
       if (row.category !== 'care-plan' || !visible.has(row.patientId) || deleted.has(row.id)) continue;
-      var plain = await G(row.bodyCipher.iv, row.bodyCipher.data); check();
+      var plain = await PatientRecordOpenNoteBody(row); check();
       if (!PatientPortableMarked(plain && plain.careContext)) continue;
       var note = Object.assign({}, plain, { id: row.id, patientId: row.patientId, category: row.category, rev: row.rev });
       var decoded = modules.decodePortablePlan(note, { mutationModel: v.VildaCarePlanMutation, stored: row });
@@ -17263,7 +18228,7 @@ async function PatientLegacyService() {
     });
     // A new text never keeps the old record's content or state instants.
     ['contentAtISO', 'contentForISO', 'stateAtISO', 'stateForISO'].forEach(function (key) { delete raw[key]; });
-    raw.bodyCipher = await V(plain); check(); return raw;
+    raw.bodyCipher = await PatientRecordSealNoteBody(raw.id, raw.patientId, plain); check(); return raw;
   }
   async function commit(change) {
     check(); PatientClinicalGuard(account);
@@ -17411,7 +18376,7 @@ async function PatientPortablePreflightMerge(payload, state) {
     bulkPlans = new Map(); bulkOwners = new Set();
     for (var parent of bulkRows) {
       if (parent.category !== 'care-plan') continue;
-      var parentPlain = await G(parent.bodyCipher.iv, parent.bodyCipher.data); check();
+      var parentPlain = await PatientRecordOpenNoteBody(parent); check();
       if (!PatientPortableMarked(parentPlain && parentPlain.careContext)) continue;
       await PatientPortableModules(); check();
       var parentState = PatientPortableModule.decodePortablePlan(Object.assign({}, parentPlain, { id: parent.id, patientId: parent.patientId, category: parent.category, rev: parent.rev }), { mutationModel: v.VildaCarePlanMutation, stored: parent });
@@ -17427,7 +18392,7 @@ async function PatientPortablePreflightMerge(payload, state) {
         var incomingNotes = touchedNotes.get(candidateRow.id) || [];
         if (!deletedNotes.has(candidateRow.id) && !deletedPatients.has(candidateRow.patientId)
           && !incomingNotes.some(function (incomingNote) { return incomingNote.patientId !== candidateRow.patientId || incomingNote.category !== candidateRow.category || Object.prototype.hasOwnProperty.call(incomingNote, 'careContext'); })) continue;
-        var orphanPlain = await G(candidateRow.bodyCipher.iv, candidateRow.bodyCipher.data); check();
+        var orphanPlain = await PatientRecordOpenNoteBody(candidateRow); check();
         if (!PatientPortableMarked(orphanPlain && orphanPlain.careContext)) continue;
         orphanDocuments.add(candidateRow.id); orphanPatients.add(candidateRow.patientId); bulkOwners.add(candidateRow.patientId);
       }
@@ -17475,7 +18440,7 @@ async function PatientPortablePreflightMerge(payload, state) {
     var changesCategory = (wins || mayMerge) && incoming.category !== stored.category;
     var changesContext = (wins || mayMerge) && Object.prototype.hasOwnProperty.call(incoming, 'careContext');
     if (moved || changesCategory || changesContext) {
-      var plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); check();
+      var plain = await PatientRecordOpenNoteBody(stored); check();
       var current = plain && plain.careContext, next = incoming.careContext;
       if (PatientPortableMarked(current)) {
         if (moved || changesCategory || changesContext && (!PatientPortableMarked(next)
@@ -17504,7 +18469,7 @@ async function PatientPortablePreflightMerge(payload, state) {
     }
     if (decision !== 'notatka' && decision !== 'ratunek') {
       if (raw && (!PatientPortableSupported() || orphanDocuments && orphanDocuments.has(tombId))) {
-        var tombPlain = await G(raw.bodyCipher.iv, raw.bodyCipher.data); check();
+        var tombPlain = await PatientRecordOpenNoteBody(raw); check();
         if (PatientPortableMarked(tombPlain && tombPlain.careContext)) throw PatientPortableSyncDenied(true);
       }
       documents.add(tombId);
@@ -17530,7 +18495,7 @@ async function PatientPortablePreflightMerge(payload, state) {
   for (var row of rows) {
     if (row.category !== 'care-plan' || bulkPlans && !bulkPlans.has(row.id)) continue;
     var cached = bulkPlans && bulkPlans.get(row.id);
-    var value = cached ? cached.value : await G(row.bodyCipher.iv, row.bodyCipher.data); check();
+    var value = cached ? cached.value : await PatientRecordOpenNoteBody(row); check();
     if (!PatientPortableMarked(value && value.careContext)) continue;
     if (removals.has(row.patientId) || transfers.some(function (pair) { return pair.indexOf(row.patientId) >= 0; })) throw PatientPortableSyncDenied(false);
     if (documents.has(row.id)) throw PatientPortableSyncDenied(true);
@@ -17559,7 +18524,23 @@ function PatientPortableInstallMerge(api) {
   // No outer transport lease may be held when this function is entered.
   // eslint-disable-next-line no-func-assign
   Le = async function (payload) {
-    var portable = PatientPortablePayload(payload), args = arguments, receiver = this;
+    var args = Array.from(arguments), receiver = this, options=args[1];
+    PatientClinicalPreflightFormat(payload);
+    if (payload && typeof payload==='object' && options!==Bpb_IMPORT && options?.Bpb_imp!==Bpb_IMPORT) {
+      const head=v.VildaSync?.patientRecordSource?.(payload) || v.VildaEpochSync?.patientRecordSource?.(payload);
+      const kind=head ? 'full' : payload.event ? 'event' : payload.eventBinding ? 'delta' : 'full';
+      if (payload.patientRecordProof!==undefined || PatientTransferContent(payload)) {
+        // Keep the content verified before waiting on a lease identical to the content merged.
+        args[0]=payload=JSON.parse(JSON.stringify(payload));
+        if (await PatientTransferVerify(payload,kind,head)==='already-local') {
+          // Local edits or removals can arrive while a different tab waits for the merge lock.
+          // These exact clinical rows already existed locally and need no write.
+          for (const field of PatientTransferFields) delete payload[field];
+          for (const field of PatientTransferProfileFields) if (Array.isArray(payload[field])) payload[field]=payload[field].filter(row=>!PatientRecordIsProfileId(row?.id));
+        }
+      }
+    }
+    var portable = PatientPortablePayload(payload);
     var candidates = payload && (['tombstones', 'patientNoteTombstones', 'patientNotes'].some(function (key) { return Array.isArray(payload[key]) && payload[key].length; })
       || Array.isArray(payload.patients) && payload.patients.some(function (item) { return item && Array.isArray(item.snapshots) && item.snapshots.length; }));
     var state = (PatientPortableSupported() || candidates) && T() && b ? PatientWorkspaceCapture() : null;
@@ -17586,7 +18567,7 @@ async function PatientPortableGuardIntent(name, args, state) {
     for (var id of ids) {
       var stored = await adapter.getPatientNoteForUser(state.account, id); PatientWorkspaceCheck(state);
       if (!stored) continue;
-      var plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); PatientWorkspaceCheck(state);
+      var plain = await PatientRecordOpenNoteBody(stored); PatientWorkspaceCheck(state);
       if (PatientPortableMarked(plain && plain.careContext)) {
         var error = new Error('Ten wpis należy do planu z etapami. Otwórz plan, aby zmienić jego dokumentację.'); error.code = 'CARE_NATIVE_DOCUMENT_REFERENCED'; throw error;
       }
@@ -17595,7 +18576,7 @@ async function PatientPortableGuardIntent(name, args, state) {
   var rows = await adapter.listPatientNotesForUser(state.account); PatientWorkspaceCheck(state);
   for (var row of rows) {
     if (row.category !== 'care-plan' || patientActions.indexOf(name) >= 0 && ids.indexOf(row.patientId) < 0) continue;
-    var value = await G(row.bodyCipher.iv, row.bodyCipher.data); PatientWorkspaceCheck(state);
+    var value = await PatientRecordOpenNoteBody(row); PatientWorkspaceCheck(state);
     if (PatientPortableMarked(value && value.careContext)) {
       await PatientPortableModules(); PatientWorkspaceCheck(state);
       var decoded = PatientPortableModule.decodePortablePlan(Object.assign({}, value, { id: row.id, patientId: row.patientId, category: row.category, rev: row.rev }), { mutationModel: v.VildaCarePlanMutation, stored: row });
@@ -17623,7 +18604,7 @@ async function PatientPortableStored(id) {
   if (!T()) return false;
   var state = PatientWorkspaceCapture(), row = await state.adapter.getPatientNoteForUser(state.account, id); PatientWorkspaceCheck(state);
   if (!row || row.category !== 'care-plan') return false;
-  var plain = await G(row.bodyCipher.iv, row.bodyCipher.data); PatientWorkspaceCheck(state);
+  var plain = await PatientRecordOpenNoteBody(row); PatientWorkspaceCheck(state);
   return PatientPortableMarked(plain && plain.careContext);
 }
 
@@ -18862,11 +19843,11 @@ async function ProfileReadCard(patientId) {
       const cipher = row.payloadCipher;
       entry = cache?.get(row.snapshotId);
       if (!entry || entry.iv !== cipher.iv || entry.data !== cipher.data) {
-        entry = { iv: cipher.iv, data: cipher.data, plain: L().decryptString(key, cipher.iv, cipher.data) };
+        entry = { iv: cipher.iv, data: cipher.data, plain: PatientRecordOpenSnapshot(row,patientId).then(JSON.stringify) };
         cache?.set(row.snapshotId, entry);
       }
       return JSON.parse(await entry.plain);
-    } catch {
+    } catch (recordError) { PatientClinicalRethrow(recordError);
       if (cache && cache.get(row.snapshotId) === entry) cache.delete(row.snapshotId);
       return null; // ct has always represented an unreadable snapshot with a null payload.
     } finally { check(); }
@@ -19109,7 +20090,7 @@ async function ProfileTrashPrepare(patientId, visitId, rows, original, account, 
   const notes = await adapter.listPatientNotesForUser(account); guard();
   if (ProfileTrashRows(notes, patientId).length) return null;
   try {
-    const header = await G(original.headerCipher.iv, original.headerCipher.data); guard();
+    const header = await PatientRecordOpenHeader(original,patientId); guard();
     const data = ProfileModel().legacy(source.payload, header);
     const legacyRevisionId = await ProfileLegacyToken(data); guard();
     let kind = 'patient-profile';
@@ -19354,7 +20335,7 @@ function TreatmentSyncHydrationCandidate(stored, incoming) {
 async function TreatmentHydrateSyncRecord(stored, incoming, assertSession) {
   if (!TreatmentSyncHydrationCandidate(stored, incoming)) return null;
   let plain;
-  try { plain = await G(stored.bodyCipher.iv, stored.bodyCipher.data); } catch { assertSession(); return null; }
+  try { plain = await PatientRecordOpenNoteBody(stored); } catch { assertSession(); return null; }
   assertSession();
   if (!plain || typeof plain !== 'object' || Array.isArray(plain)) return null;
   const additions = {};
@@ -19369,7 +20350,7 @@ async function TreatmentHydrateSyncRecord(stored, incoming, assertSession) {
   const keys = Array.from(new Set(Object.keys(decoded).concat(Object.keys(incoming))));
   // Content-time and state-time fields are not content (as in the care-plan hydration).
   if (!keys.every(function (key) { return Object.hasOwn(additions, key) || Bnp_POLA_CHWIL.includes(key) || CareMvpSyncEqual(decoded[key], incoming[key]); })) return null;
-  const bodyCipher = await V(Object.assign({}, plain, additions)); assertSession();
+  const bodyCipher = await PatientRecordSealNoteBody(stored.id,stored.patientId,Object.assign({}, plain, additions)); assertSession();
   return Object.assign({}, stored, { bodyCipher });
 }
 /* END VILDA TREATMENT SYNC HYDRATION V1 */
@@ -19391,9 +20372,9 @@ if (restoreStage) {
     return { result, key: ot, master: B, seed: it };
   };
 }
-const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:SyncEpochRotateLegacy,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,createRecentVisitReader:RecentVisitCreateReader,runRecentVisitReader:RecentVisitReaderOperation,getLatestSnapshot:VisitTrashLatest,
+const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,confirmCredentialOperation:AccountConfirmCredential,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:SyncEpochRotateLegacy,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,createRecentVisitReader:RecentVisitCreateReader,runRecentVisitReader:RecentVisitReaderOperation,getLatestSnapshot:VisitTrashLatest,
 isPatientIdentitySnapshot:VisitTrashIdentity,
 moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,false),
 listTrashedVisits:VisitTrashList,
 restoreTrashedVisit:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,true),
-restoreSnapshotAsNew:ro,setSnapshotPinned:ao,pruneSnapshotsForPatient:wr,updateSnapshotPayload:$e,deleteSnapshot:Ar,moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,updateMeasurementRow:so,deleteMeasurementRow:io,removePatient:_n,getCurrentUserStats:co,exportPatientEnvelope:ts,previewPatientEnvelope:es,importPatientFromEnvelope:ns,exportVaultBackup:rs,restoreVaultBackup:as,importLegacyJsonPatient:fs,looksLikeLegacyPayload:Wr,shortHashOfPatientId:cn,onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,onPasskeyChanged:As,onCredentialChanged:Qe1,onPreferenceChanged:Os,listNotes:uo,getNote:lo,saveNote:po,removeNote:fo,onNoteChanged:gs,NOTE_CATEGORIES:kr,sanitizeNoteText:Z,CARE_TEMPLATE_BACKUP_MAX_BYTES:CareTplBackupMax,exportCarePlanTemplateLibrary:CareTplExport,importCarePlanTemplateLibrary:CareTplImport,getVaultBackupScope:CareTplBackupScope,getCarePlanTemplateCapability:CareTplCapability,listCarePlanTemplates:CareTplList,getCarePlanTemplate:CareTplGet,listCarePlanTemplateRevisions:CareTplRevisions,saveCarePlanTemplateRevision:function(t){return CareTplMutate('save',t)},setCarePlanTemplateArchived:function(t){return CareTplMutate('archive',t)},resolveCarePlanTemplateConflict:function(t){return CareTplMutate('resolve',t)},getCarePlanTemplateOperation:CareTplOperation,getCarePlanTemplateDraftFromPlan:CareTplDraftFromPlan,onCarePlanTemplateChanged:CareTplOnChanged,hasCareTemplateLibraryForCurrentUser:CareTplPresent,captureSyncOperationSession:CareTplCaptureNetworkSession,createPatientClinicalCheckpoint:PatientCheckpointCreate,inspectPatientAuthority:PatientClinicalInspect,inspectPatientAuthorityRecovery:PatientClinicalInspectRecovery,selectPatientClinicalRoute:PatientClinicalSelect,assertSyncOperationSession:CareTplAssertNetworkSession,captureCareTemplateSession:CareTplCapture,assertCareTemplateSession:function(t){CareTplAssert(t);return true;},getCareTemplateSyncState:CareTplSyncState,bindCareTemplateEpoch:CareTplBind,prepareCareTemplatePending:CareTplPending,applyCareTemplateEvents:CareTplApply,ackCareTemplateEvents:CareTplAck,mutateCarePlan:CareMvpMutate,listCarePlans:CareMvpList,getCarePlan:CareMvpGet,getCarePlanView:CareMvpGetView,listCarePlanResultCandidates:CareMvpResultCandidates,getCarePlanResultCandidate:CareMvpResultCandidate,getCarePlanResultReference:CareMvpResultReference,getCarePlanStepOmissions:CareMvpStepOmissions,getCarePlanNoteEntries:CareMvpNoteEntries,getCarePlanWriteCapability:CareMvpWriteCapability,getCarePlanSyncReview:CareMvpReview,getCarePlanCalendarRelations:CareMvpCalendarRelations,getCarePlanCalendarRelation:CareMvpCalendarRelation,needsCarePlanSyncRepair:CareMvpNeedsSyncRepair,saveReminderOutcome:RemB22SaveOutcome,savePatientNote:ie,savePatientNoteOnce:VildaSavePatientNoteOnce,updateExistingPatientNote:VildaUpdateExistingPatientNote,getPatientNote:Fe,listPatientNotesForPatient:Fn,sanitizeClinicalDateISO:Ct,sanitizeMedication:At,sanitizeLabResult:kt,listMedicationNamesForCurrentUser:Io,listLabTestNamesForCurrentUser:Oo,listAllPatientNotes:ht,removePatientNote:$o,removeExistingPatientNote:VildaRemoveExistingPatientNote,onPatientNoteChanged:ms,PATIENT_NOTE_CATEGORIES:Nr,CLINICAL_NOTE_CATEGORIES:Er,completePatientNote:ko,uncompletePatientNote:No,noShowPatientNote:Eo,snoozePatientNote:To,listPatientNotesDueByDate:_o,listPatientNotesInRange:Mo,listReminderHistory:RemA8History,savePatientList:on,listPatientLists:Rn,getPatientList:sn,deletePatientList:Lo,addPatientToList:Wo,removePatientFromList:Zo,evaluatePatientListRule:De,getPatientListMembers:Vo,previewPatientListRule:Yo,patientListRuleHasUnknownFields:Ro,listPatientListsForPatient:Ho,onPatientListChanged:Do,PATIENT_LIST_GH_PROGRAMS:Dr,PATIENT_LIST_OBESITY_DRUGS:Lr,listProcedureWaitlist:Xo,getWaitlistSchedules:Br,setWaitlistSchedule:Go,getWaitlistLists:xn,addWaitlistList:Jo,removeWaitlistList:Qo,completeWaitlistBooking:completeWaitlistBooking,searchPatientNotes:So,EXTERNAL_PATIENT_ID:jt,ACTIVITY_PATIENT_ID:se,listPatientNotesBySeries:bo,listPatientTimelineEvents:qo,_extractSnapshotMeasurements:Bn,listPatientLabSeries:Po,listPatientTreatmentPeriods:Ao,getNewestSnapshot:Bnw_najnowsza,listPatientNotesByCategory:Bnw_notatki,_extractMeasurementHistory:Bn,_generateObservations:Vr,ageMonthsFromForm:Bag,sanitizeDobISO:ut,normalizePatientName:Ne,calcAgeFromDOB:En,resolvePatientAge:Ba,formatDobForDisplay:Ka,parseDobFromDisplay:Va,startIdleTimer:ea,stopIdleTimer:Hn,resetIdleTimer:ks,setIdleConfigProvider:Na,refreshPersistedSession:Ta,onUnlock:Es,onLock:Ns,previewVaultBackupMerge:os,mergeVaultBackup:ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId,exportSyncPayload:is,mergeSyncPayload:Le,getSyncStaleness:Gm,buildNoteDelta:cs,buildTombstoneDelta:us,buildNoteTombstoneDelta:ls,buildLibraryNoteDelta:Qb0,buildLibraryNoteTombstoneDelta:Qb1,buildPatientDelta:ds,applyEncryptedDelta:ps,encryptPayloadForCurrentUser:V,decryptPayloadForCurrentUser:G,isPrfSupported:Ts,registerPasskey:_s,registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional:js,unlockWithPasskeyEphemeral:Rs,unlockWithPasskeyAndPersist:Ds,completeQRLoginEphemeral:QrContinuityCompleteEphemeral,listPasskeys:zs,removePasskey:xs,adoptSyncedPasskey:Ms,listAdoptablePasskeys:Us,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,completeQRLogin:QrContinuityComplete,approveQRLogin:QrContinuityApprove,setEphemeralMode:Pe,isEphemeralMode:ka,setStorageAdapter:te,getStorageMode:pn,setStorageMode:Js,getCurrentStorageMode:Qs,getCurrentStorageModeSync:Xs,isCloudOnlyMode:qs,isCloudOnlyAdapterActive:Pa,canWarmStartCloudOnly:Aa,isPersistentCloudCacheEnabled:Je,STORAGE_MODE_LOCAL:gt,STORAGE_MODE_CLOUD_ONLY:Se,_eventLog:Bev_EKSPORT};EncounterPublishVault($s);ProfileInstallPresentation($s);VisitDocumentInstall($s);TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);DocumentOutcomesInstall($s);EncounterInstallCare($s)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null, undefined, typeof window<"u"?window:undefined);
+restoreSnapshotAsNew:ro,setSnapshotPinned:ao,pruneSnapshotsForPatient:wr,updateSnapshotPayload:$e,deleteSnapshot:Ar,moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,updateMeasurementRow:so,deleteMeasurementRow:io,removePatient:_n,getCurrentUserStats:co,exportPatientEnvelope:ts,previewPatientEnvelope:es,importPatientFromEnvelope:ns,exportVaultBackup:rs,restoreVaultBackup:as,importLegacyJsonPatient:fs,looksLikeLegacyPayload:Wr,shortHashOfPatientId:cn,onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,onPasskeyChanged:As,onCredentialChanged:Qe1,onPreferenceChanged:Os,listNotes:uo,getNote:lo,saveNote:po,removeNote:fo,onNoteChanged:gs,NOTE_CATEGORIES:kr,sanitizeNoteText:Z,CARE_TEMPLATE_BACKUP_MAX_BYTES:CareTplBackupMax,exportCarePlanTemplateLibrary:CareTplExport,importCarePlanTemplateLibrary:CareTplImport,getVaultBackupScope:CareTplBackupScope,getCarePlanTemplateCapability:CareTplCapability,listCarePlanTemplates:CareTplList,getCarePlanTemplate:CareTplGet,listCarePlanTemplateRevisions:CareTplRevisions,saveCarePlanTemplateRevision:function(t){return CareTplMutate('save',t)},setCarePlanTemplateArchived:function(t){return CareTplMutate('archive',t)},resolveCarePlanTemplateConflict:function(t){return CareTplMutate('resolve',t)},getCarePlanTemplateOperation:CareTplOperation,getCarePlanTemplateDraftFromPlan:CareTplDraftFromPlan,onCarePlanTemplateChanged:CareTplOnChanged,hasCareTemplateLibraryForCurrentUser:CareTplPresent,ensurePatientRecordHistory:async function(){await PatientRecordEnsureHistory();},captureSyncOperationSession:CareTplCaptureNetworkSession,createPatientClinicalCheckpoint:PatientCheckpointCreate,inspectPatientAuthority:PatientClinicalInspect,inspectPatientAuthorityRecovery:PatientClinicalInspectRecovery,selectPatientClinicalRoute:PatientClinicalSelect,assertSyncOperationSession:CareTplAssertNetworkSession,captureCareTemplateSession:CareTplCapture,assertCareTemplateSession:function(t){CareTplAssert(t);return true;},getCareTemplateSyncState:CareTplSyncState,bindCareTemplateEpoch:CareTplBind,prepareCareTemplatePending:CareTplPending,applyCareTemplateEvents:CareTplApply,ackCareTemplateEvents:CareTplAck,mutateCarePlan:CareMvpMutate,listCarePlans:CareMvpList,getCarePlan:CareMvpGet,getCarePlanView:CareMvpGetView,listCarePlanResultCandidates:CareMvpResultCandidates,getCarePlanResultCandidate:CareMvpResultCandidate,getCarePlanResultReference:CareMvpResultReference,getCarePlanStepOmissions:CareMvpStepOmissions,getCarePlanNoteEntries:CareMvpNoteEntries,getCarePlanWriteCapability:CareMvpWriteCapability,getCarePlanSyncReview:CareMvpReview,getCarePlanCalendarRelations:CareMvpCalendarRelations,getCarePlanCalendarRelation:CareMvpCalendarRelation,needsCarePlanSyncRepair:CareMvpNeedsSyncRepair,saveReminderOutcome:RemB22SaveOutcome,savePatientNote:ie,savePatientNoteOnce:VildaSavePatientNoteOnce,updateExistingPatientNote:VildaUpdateExistingPatientNote,getPatientNote:Fe,listPatientNotesForPatient:Fn,sanitizeClinicalDateISO:Ct,sanitizeMedication:At,sanitizeLabResult:kt,listMedicationNamesForCurrentUser:Io,listLabTestNamesForCurrentUser:Oo,listAllPatientNotes:ht,removePatientNote:$o,removeExistingPatientNote:VildaRemoveExistingPatientNote,onPatientNoteChanged:ms,PATIENT_NOTE_CATEGORIES:Nr,CLINICAL_NOTE_CATEGORIES:Er,completePatientNote:ko,uncompletePatientNote:No,noShowPatientNote:Eo,snoozePatientNote:To,listPatientNotesDueByDate:_o,listPatientNotesInRange:Mo,listReminderHistory:RemA8History,savePatientList:on,listPatientLists:Rn,getPatientList:sn,deletePatientList:Lo,addPatientToList:Wo,removePatientFromList:Zo,evaluatePatientListRule:De,getPatientListMembers:Vo,previewPatientListRule:Yo,patientListRuleHasUnknownFields:Ro,listPatientListsForPatient:Ho,onPatientListChanged:Do,PATIENT_LIST_GH_PROGRAMS:Dr,PATIENT_LIST_OBESITY_DRUGS:Lr,listProcedureWaitlist:Xo,getWaitlistSchedules:Br,setWaitlistSchedule:Go,getWaitlistLists:xn,addWaitlistList:Jo,removeWaitlistList:Qo,completeWaitlistBooking:completeWaitlistBooking,searchPatientNotes:So,EXTERNAL_PATIENT_ID:jt,ACTIVITY_PATIENT_ID:se,listPatientNotesBySeries:bo,listPatientTimelineEvents:qo,_extractSnapshotMeasurements:Bn,listPatientLabSeries:Po,listPatientTreatmentPeriods:Ao,getNewestSnapshot:Bnw_najnowsza,listPatientNotesByCategory:Bnw_notatki,_extractMeasurementHistory:Bn,_generateObservations:Vr,ageMonthsFromForm:Bag,sanitizeDobISO:ut,normalizePatientName:Ne,calcAgeFromDOB:En,resolvePatientAge:Ba,formatDobForDisplay:Ka,parseDobFromDisplay:Va,startIdleTimer:ea,stopIdleTimer:Hn,resetIdleTimer:ks,setIdleConfigProvider:Na,refreshPersistedSession:Ta,onUnlock:Es,onLock:Ns,previewVaultBackupMerge:os,mergeVaultBackup:ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId,exportSyncPayload:is,mergeSyncPayload:Le,getSyncStaleness:Gm,buildNoteDelta:cs,buildTombstoneDelta:us,buildNoteTombstoneDelta:ls,buildLibraryNoteDelta:Qb0,buildLibraryNoteTombstoneDelta:Qb1,buildPatientDelta:ds,applyEncryptedDelta:ps,encryptPayloadForCurrentUser:V,decryptPayloadForCurrentUser:G,isPrfSupported:Ts,registerPasskey:_s,registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional:js,unlockWithPasskeyEphemeral:Rs,unlockWithPasskeyAndPersist:Ds,completeQRLoginEphemeral:QrContinuityCompleteEphemeral,listPasskeys:zs,removePasskey:xs,adoptSyncedPasskey:Ms,listAdoptablePasskeys:Us,qrConsentVersion:4,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,completeQRLogin:QrContinuityComplete,approveQRLogin:QrContinuityApprove,setEphemeralMode:Pe,isEphemeralMode:ka,setStorageAdapter:te,getStorageMode:pn,setStorageMode:Js,getCurrentStorageMode:Qs,getCurrentStorageModeSync:Xs,isCloudOnlyMode:qs,isCloudOnlyAdapterActive:Pa,canWarmStartCloudOnly:Aa,isPersistentCloudCacheEnabled:Je,STORAGE_MODE_LOCAL:gt,STORAGE_MODE_CLOUD_ONLY:Se,_eventLog:Bev_EKSPORT};EncounterPublishVault($s);ProfileInstallPresentation($s);VisitDocumentInstall($s);TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);DocumentOutcomesInstall($s);EncounterInstallCare($s)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null, undefined, typeof window<"u"?window:undefined);

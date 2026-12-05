@@ -38,7 +38,8 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   new Function('window', 'document', encounter)(win, document);
   await listeners.get('vilda:main-session-restored')();
   return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
-    revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }), discardExact, refreshedAges };
+    revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
+    sourceVersion: () => win.VildaHomeEncounter.sourceVersion({ visit }), discardExact, refreshedAges };
 }
 
 describe('reopening an encrypted encounter intent after a native restore', () => {
@@ -72,5 +73,20 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     expect(result.canSave).toBe(true);
     expect(result.revisionTarget()).toMatchObject({ patientId: 'A', visitId: 'draft', snapshotId: 'draft-snapshot', revision: 1 });
     expect((await resume(value, { rows: [original, { ...target, rev: 2 }] })).canSave).toBe(false);
+  });
+
+  // P-BRAMA-MIESIAC: after F5 the first save of a new visit still names the exact source version, so the vault
+  // can skip the P14 comparison while that version remains the record head.
+  it('keeps the exact source version of a resumed new visit for the vault gate', async () => {
+    const updatedAtISO = '2026-11-18T13:00:00.000Z';
+    expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO })).sourceVersion())
+      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO });
+    // An intent written before this change has no change time: the gate compares content as before.
+    expect((await resume(draft)).sourceVersion()).toBeNull();
+    expect((await resume({ ...edit, sourceUpdatedAtISO: updatedAtISO })).sourceVersion()).toBeNull();
+    const provisional = { ...draft, snapshotId: 'draft-snapshot', revision: 1, sourceUpdatedAtISO: updatedAtISO };
+    const target = { ...original, visitId: 'draft', snapshotId: 'draft-snapshot', rev: 1,
+      payload: { visit: { patientId: 'A', visitId: 'draft' } } };
+    expect((await resume(provisional, { rows: [original, target] })).sourceVersion()).toBeNull();
   });
 });

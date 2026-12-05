@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { careSyncPair } from '../support/care-plans-sync-fixture.mjs';
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { homeRolloutServer } from '../support/home-rollout-server.mjs';
 
 test('PR 1 i Gabinet wymieniają dokument wizyty i oba nazwiska tej samej osoby', async ({browser, baseURL}) => {
@@ -46,12 +47,33 @@ test('PR 1 i Gabinet wymieniają dokument wizyty i oba nazwiska tej samej osoby'
       expect(previousReads.notes).toContain(saved.noteId);
       expect(previousReads.notes).not.toContain(saved.revisionId);
 
-      await desktop.evaluate(async id => {
-        await window.VildaVault.savePatient({
+      const identity = await desktop.evaluate(async () => ({
+        userId: window.VildaVault.getCurrentUser().userId, slotId: (await window.VildaVault.getSyncMaterial()).slotId,
+      }));
+      const anchoredEtag = devices.cloud.etag;
+      const denied = await desktop.evaluate(async id => {
+        const vault = window.VildaVault;
+        await vault.savePatient({
           name: 'Fikcyjna Wizyta Alicja', user: {firstName: 'Alicja', lastName: 'Fikcyjna Wizyta', sex: 'F', age: 12, height: 156, weight: 45},
         }, {patientId: id, dedup: false});
-        await window.VildaSync.syncPush();
+        try { await window.VildaSync.syncPush(); }
+        catch (error) { return { code:error.code, status:error.httpStatus }; }
       }, patientId);
+      expect(denied).toEqual({code:'UPLOAD_FAILED',status:428});
+      expect(devices.cloud.etag).toBe(anchoredEtag);
+      const localWeights = (page,id) => page.evaluate(async patientId =>
+        (await window.VildaVault.getPatient(patientId)).snapshots.map(row => row.payload.user.weight),id);
+      expect(await localWeights(desktop,patientId)).toEqual(expect.arrayContaining([44,45]));
+
+      previous.deployCurrent();
+      await desktop.reload({waitUntil:'load'});
+      await readyForPatient(desktop,{entitlementFromServer:true});
+      expect(await desktop.evaluate(async () => ({
+        userId: window.VildaVault.getCurrentUser().userId, slotId: (await window.VildaVault.getSyncMaterial()).slotId,
+      }))).toEqual(identity);
+      await desktop.evaluate(() => window.VildaSync.syncPull());
+      expect(await localWeights(desktop,patientId)).toEqual(expect.arrayContaining([44,45]));
+      expect((await desktop.evaluate(() => window.VildaSync.syncPush())).action).toBe('uploaded');
       await phone.evaluate(() => window.VildaSync.syncPull());
       const after = await phone.evaluate(async id => {
         const vault = window.VildaVault;

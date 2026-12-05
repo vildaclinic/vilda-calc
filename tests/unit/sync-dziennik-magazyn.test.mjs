@@ -61,6 +61,7 @@
 //       scenariusza (nagranie literału).
 // Każdy przypadek zaczyna od sprawdzenia, że API magazynu istnieje (czerwony na bazie bez magazynu), a przypadek
 // kwarantanny i podsumowania wyniku — że istnieje API kwarantanny (czerwony na bazie bez kwarantanny).
+import { expectedTestEvent, sealTestDelta, sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { inspect } from 'node:util';
 import { writeFileSync } from 'node:fs';
@@ -287,10 +288,10 @@ const dKw = () => it('API kwarantanny i podsumowania wyniku istnieje (VildaVault
 // Koperta prawdziwego zdarzenia (snap fikcyjnej karty) — wzór ładunku wiersza /changes.
 async function koperta(o, i = 1) {
   const k = await karta(o, i);
-  return (await o.ev.encryptEvent(await o.ev.buildSnapshotEvent(k.patientId, k.snapshotId, null))).env;
+  return sealTestEvent(o.v,await o.ev.buildSnapshotEvent(k.patientId,k.snapshotId,null));
 }
 // Wynik prawdziwego applyEncryptedEvent (to nie operacja magazynu — bez opakowania).
-const zastosuj = (o, payload) => o.ev.applyEncryptedEvent(payload);
+const zastosuj = (o,payload,expected) => o.ev.applyEncryptedEvent(payload,expected);
 async function nieczytelny(o, payload = SMIECI) {
   const wynik = await zastosuj(o, payload);
   expect(wynik.status, 'wynik applyEncryptedEvent').toBe('unreadable');
@@ -301,18 +302,19 @@ async function nieczytelny(o, payload = SMIECI) {
 // apply-error (błąd odszyfrowania spoza błędów odczytu), session-changed (ponowne zalogowanie w trakcie odszyfrowania),
 // locked (sejf zablokowany). Na końcu konto A zalogowane.
 async function wynikiStatusow(o, { kod = 'QuotaExceededError', komunikat = 'Fikcyjny brak miejsca', applied } = {}) {
-  const env = await koperta(o);
+  const {env,expected} = await koperta(o);
   const wyniki = {};
-  const ladunki = { applied: applied || env, unreadable: { iv: env.iv, data: 'AAAA' } };
-  ladunki.busy = await o.v.encryptPayloadForCurrentUser({ format: 'vilda-clinical-vault/v99', schemaVersion: 2, patients: [] });
-  wyniki.applied = await zastosuj(o, ladunki.applied);
+  const ladunki = { applied: applied?.env || env, unreadable: { iv: env.iv, data: 'AAAA' } };
+  const busy = await sealTestDelta(o.v,{ format:'vilda-clinical-vault/v99',schemaVersion:2,patients:[] });
+  ladunki.busy = busy.env;
+  wyniki.applied = await zastosuj(o,ladunki.applied,applied?.expected || expected);
   wyniki.unreadable = await zastosuj(o, ladunki.unreadable);
-  wyniki.busy = await zastosuj(o, ladunki.busy);
+  wyniki.busy = await zastosuj(o,ladunki.busy,busy.expected);
   o.krypto.blad({ metoda: 'decrypt' }, { kod, komunikat });
-  wyniki['apply-error'] = await zastosuj(o, env);
+  wyniki['apply-error'] = await zastosuj(o,env,expected);
   await o.cisza();
   const h = wstrzymajKrypto(o, { metoda: 'decrypt' });
-  const p = zastosuj(o, env);
+  const p = zastosuj(o,env,expected);
   await h.czeka;
   const s = o.przelaczWTle('A');
   await s.koniec;
@@ -320,7 +322,7 @@ async function wynikiStatusow(o, { kod = 'QuotaExceededError', komunikat = 'Fikc
   wyniki['session-changed'] = await p;
   await o.zaloguj('A');
   o.zablokuj();
-  wyniki.locked = await zastosuj(o, env);
+  wyniki.locked = await zastosuj(o,env,expected);
   await o.zaloguj('A');
   for (const [st, w] of Object.entries(wyniki)) expect(w.status, `prawdziwy wynik ${st}`).toBe(st);
   return { env, wyniki, ladunki };
@@ -1212,7 +1214,7 @@ describe('M12–M13: kwarantanna i podsumowanie wyniku', () => {
 
   it('M12: drugi wpis tego samego [slotId, seq] → nowy false; zmienia się tylko appVersion i reason, firstSeenAtISO i treść (eid, iv, data, pola formatu) bez zmian', async () => {
     const o = await noweKw();
-    const env = await koperta(o);
+    const {env} = await koperta(o);
     const p1 = { iv: env.iv, data: 'AAAA' };
     const w1 = await zastosuj(o, p1);
     expect(w1).toEqual({ status: 'unreadable', reason: 'decrypt' });
@@ -1302,7 +1304,7 @@ describe('M12–M13: kwarantanna i podsumowanie wyniku', () => {
 
   it('M12: pola ładunku według zasad zapisu — pusty iv i data nie-napis (envelope), przyszłe z i aad (format) zapisane; z i aad złego typu pominięte z formatInny; z i aad nieobecne, gdy ich nie było; eid spoza wzorca → null', async () => {
     const o = await noweKw();
-    const env = await koperta(o);
+    const {env} = await koperta(o);
     const { iv, data } = env;
     const PRZYPADKI = [
       // [ładunek wiersza /changes, powód z applyEncryptedEvent, pola treści w wierszu kwarantanny]
@@ -1552,7 +1554,7 @@ describe('M12–M13: kwarantanna i podsumowanie wyniku', () => {
     const W = 'Wartownik-Testowy-QX7';
     const WZ = W.slice(0, 9);
     const o = await noweKw();
-    const applied = await o.v.encryptPayloadForCurrentUser({ schemaVersion: 2, patients: [], exportedAtISO: `2026-03-02 (${W})`, lastMergeAtISO: `2026-03-01 (${W})` });
+    const applied = await sealTestDelta(o.v,{ schemaVersion: 2, patients: [], exportedAtISO: `2026-03-02 (${W})`, lastMergeAtISO: `2026-03-01 (${W})` });
     const { wyniki } = await wynikiStatusow(o, { applied, komunikat: `Fikcyjny brak miejsca ${W}` });
     const pelnie = (x) => inspect(x, { depth: 20, showHidden: true, maxStringLength: Infinity, breakLength: Infinity });
     expect(JSON.stringify(wyniki.applied), 'kontrola: wartownik w wyniku applied').toContain(WZ);
@@ -2767,14 +2769,15 @@ describe('M23–M26: wartownik treści, przepływ bez sieci, scalanie, wiele oki
     const inny = await oknoMagazynu({ idb: o.idb.__atrapa.klonuj(), istniejace: { A: o.A, B: o.B }, bramka: false });
     OKNA.push(inny);
     const kI = await karta(inny, 2);
-    const env = (await inny.ev.encryptEvent(await inny.ev.buildSnapshotEvent(kI.patientId, kI.snapshotId, null))).env;
-    expect((await o.ev.applyEncryptedEvent(env)).status).toBe('applied');
+    const {env,expected}=await sealTestEvent(inny.v,await inny.ev.buildSnapshotEvent(kI.patientId,kI.snapshotId,null));
+    expect((await o.ev.applyEncryptedEvent(env,expected)).status).toBe('applied');
     expect((await o.ev.applyEncryptedEvent({ iv: env.iv, data: env.data.slice(4) })).status).toBe('unreadable');
     const kI2 = await karta(inny, 3);
-    await o.v.applyEncryptedDelta(await inny.v.buildPatientDelta(kI2.patientId));
+    const direct=await inny.v.buildPatientDelta(kI2.patientId);
+    await o.v.applyEncryptedDelta(direct,await expectedTestEvent(inny.v,direct.eid));
     await o.v.mergeSyncPayload(await inny.v.exportSyncPayload());
     o.zablokuj();
-    expect((await o.ev.applyEncryptedEvent(env)).status).toBe('locked');
+    expect((await o.ev.applyEncryptedEvent(env,expected)).status).toBe('locked');
     await o.zaloguj('A');
     await o.cisza();
     expect(o.jestBaza()).toBe(false);
@@ -2816,7 +2819,7 @@ describe('M23–M26: wartownik treści, przepływ bez sieci, scalanie, wiele oki
     szpiedzy.push(...metody.map((m) => vi.spyOn(o.win.console, m)));
     krok(); const r = await o.v.savePatient({ name: `Testowy ${W}`, user: { lastName: W, firstName: 'Jan', sex: 'M', height: 120, weight: 22 } }, { dedup: false });
     const env = (await o.ev.encryptEvent(await o.ev.buildSnapshotEvent(r.patientId, r.snapshotId, null))).env;
-    const applied = await o.v.encryptPayloadForCurrentUser({ schemaVersion: 2, patients: [], exportedAtISO: `2026-03-02 (${W})`, lastMergeAtISO: `2026-03-01 (${W})` });
+    const applied = await sealTestDelta(o.v,{ schemaVersion: 2, patients: [], exportedAtISO: `2026-03-02 (${W})`, lastMergeAtISO: `2026-03-01 (${W})` });
     const { wyniki, ladunki } = await wynikiStatusow(o, { applied, komunikat: `Fikcyjny brak miejsca ${W}` });
     const pelnie = (x) => inspect(x, { depth: 20, showHidden: true, maxStringLength: Infinity, breakLength: Infinity });
     expect(pelnie(wyniki), 'kontrola: wartownik w surowych wynikach applyEncryptedEvent').toContain(WZ);

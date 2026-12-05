@@ -23,7 +23,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 const repoRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SLOT = 'a'.repeat(64);
 const KLUCZ_STANU = `vilda-sync-state-v1:${SLOT}`;
-const KLUCZ_KURSORA = `vilda-sync-cursor-v2:0:${SLOT}`;
+const KLUCZ_KURSORA = `vilda-sync-cursor-v3:0:${SLOT}`;
 
 function magazyn(seed) {
   const m = Object.assign(Object.create(null), seed || {});
@@ -106,7 +106,8 @@ function atrapaSerwera() {
     }
     if (sciezka === 'changes') {
       const od = Number(u.searchParams.get('since')) || 0;
-      return odp(200, { deltas: srv.delty.filter((d) => d.seq > od), headSeq: srv.headSeq });
+      const deltas=srv.delty.filter(row=>row.seq>od);
+      return odp(200, {deltas,headSeq:srv.headSeq,nextSince:deltas.at(-1)?.seq??od,truncated:false,format:'sql',oldestSeq:1});
     }
     return odp(404, {});
   };
@@ -243,7 +244,7 @@ describe('Delty: MERGE_BUSY nie przesuwa kursora (uwaga Codex P1 do #518)', () =
   async function zDeltami() {
     const d = await urzadzenie({ stan: { registered: true, localEtag: '1'.padStart(32,'0'), lastSyncAt: null } });
     const srv = await serwerZChmura(d.klucz);
-    srv.delty = [1, 2, 3].map((seq) => ({ seq, payload: { id: `d${seq}` } }));
+    srv.delty = [1, 2, 3].map((seq) => ({ seq, eid:`00000000-0000-4000-8000-${String(seq).padStart(12,"0")}`, payload: { id: `d${seq}` } }));
     srv.headSeq = 3;
     vi.stubGlobal('fetch', srv.fetch);
     return { d, srv };
@@ -308,7 +309,7 @@ function zaladujIntegracje() {
     clearInterval: (...a) => clearInterval(...a),
     addEventListener() {},
     removeEventListener() {},
-    document: { addEventListener() {}, removeEventListener() {}, dispatchEvent() {}, hidden: false },
+    document: new EventTarget(),
     VildaVault: vault,
     VildaSync: {
       syncPush,
@@ -321,12 +322,122 @@ function zaladujIntegracje() {
   win.window = win; win.self = win; win.top = win;
   loadBrowserScript('vilda_sync_integration.js', win);
   if (typeof handlery.syncComplete !== 'function') throw new Error('integracja nie zarejestrowała onSyncComplete');
-  return { handlery, syncPush };
+  return { handlery, syncPush, syncPull, win };
 }
 
 describe('Wysyłka, która się poddała, wraca po pierwszym udanym pobraniu', () => {
   beforeEach(() => { vi.useFakeTimers(); });
   afterEach(() => { vi.useRealTimers(); });
+
+  it('402 wstrzymuje automatyczne próby, pozwala czytać i wznawia zapis po potwierdzonym PRO', async () => {
+    const { handlery, syncPush, syncPull, win } = zaladujIntegracje();
+    win.VildaVault.isUnlocked = () => true;
+    win.VildaVault.getCurrentUser = () => ({userId:'konto-fikcyjne-A'});
+    const status = [];
+    win.document.addEventListener('vilda:sync-status-changed', e => status.push(e.detail));
+    const denied = Object.assign(new Error('Plan wygasł'), {code:'PRO_REQUIRED',httpStatus:402});
+    const refused = {operation:'push',error:denied};
+    syncPush.mockImplementationOnce(async () => { handlery.syncError(refused); throw denied; });
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+    handlery.note({action:'save'});
+    await win.VildaSyncIntegration.forcePullForCloudOnly();
+    expect(syncPull).toHaveBeenCalledTimes(1);
+    handlery.syncComplete({operation:'pull',result:{action:'merged'}});
+    expect(status.at(-1)).toMatchObject({state:'error',code:'PRO_REQUIRED'});
+    win.VildaProAccess = {hasAccess:() => false};
+    const renewal = () => win.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{state:'pro'}}));
+    renewal();
+    await vi.advanceTimersByTimeAsync(120000);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+    win.VildaProAccess.hasAccess = () => true;
+    renewal(); renewal();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(syncPush).toHaveBeenCalledTimes(2);
+    handlery.syncComplete({operation:'push',result:{action:'uploaded'}});
+    expect(status.at(-1)).toMatchObject({state:'ok'});
+  });
+
+  it.each([false,true])('402 tylko na publikacji zdarzeń zachowuje kolejkę i hamuje wszystkie delty (dziennik %s)', async dziennik => {
+    const { handlery, syncPush, win } = zaladujIntegracje();
+    const vault = win.VildaVault, integration = win.VildaSyncIntegration;
+    vault.isUnlocked = () => true;
+    vault.getCurrentUser = () => ({userId:'konto-fikcyjne-A'});
+    const builders = ['buildPatientDelta','buildTombstoneDelta','buildNoteDelta','buildNoteTombstoneDelta',
+      'buildLibraryNoteDelta','buildLibraryNoteTombstoneDelta'];
+    for (const name of builders) vault[name] = vi.fn(async () => null);
+    win.navigator.sendBeacon = vi.fn(() => true);
+    win.VildaSync.isEventLogEnabled = () => dziennik;
+    win.VildaSync.scheduleFlush = vi.fn();
+    const mutations = () => {
+      handlery.patient({patientId:'fikcyjny'});
+      handlery.patientDeleted({patientId:'fikcyjny'});
+      handlery.patientNote({id:'fikcyjna',action:'save'});
+      handlery.patientNote({id:'fikcyjna',action:'delete'});
+      handlery.note({id:'fikcyjna',action:'save'});
+      handlery.note({id:'fikcyjna',action:'delete'});
+    };
+    expect(integration.automaticPublicationPaused()).toBe(false);
+    integration.warnCloudPublicationRefused();
+    expect(integration.automaticPublicationPaused()).toBe(true);
+    mutations();
+    await vi.advanceTimersByTimeAsync(61000);
+    expect(syncPush).not.toHaveBeenCalled();
+    for (const name of builders) expect(vault[name],name).not.toHaveBeenCalled();
+    expect(win.VildaSync.scheduleFlush).not.toHaveBeenCalled();
+    handlery.syncComplete({operation:'push',result:{action:'uploaded'}});
+    expect(integration.automaticPublicationPaused()).toBe(false);
+    if (dziennik) expect(win.VildaSync.scheduleFlush).toHaveBeenCalledTimes(1);
+    mutations();
+    await vi.advanceTimersByTimeAsync(50);
+    if (dziennik) expect(win.VildaSync.scheduleFlush.mock.calls.length).toBeGreaterThan(1);
+    else for (const name of builders) expect(vault[name],name).toHaveBeenCalled();
+  });
+
+  it('wznowienie konta A odroczone przez limit nie wyśle po przejściu na B', async () => {
+    const { handlery, syncPush, win } = zaladujIntegracje();
+    let user = 'fikcyjne-A';
+    win.VildaVault.isUnlocked = () => true;
+    win.VildaVault.getCurrentUser = () => ({userId:user});
+    win.VildaProAccess = {hasAccess:() => true};
+    handlery.syncError({operation:'push',error:{code:'PRO_REQUIRED',httpStatus:402}});
+    win.localStorage.setItem('vilda-sync-rl-until-v1', String(Date.now() + 20000));
+    win.document.dispatchEvent(new CustomEvent('vildaProAccessChanged',{detail:{state:'pro'}}));
+    user = 'fikcyjne-B';
+    await vi.advanceTimersByTimeAsync(22000);
+    expect(syncPush).not.toHaveBeenCalled();
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+  });
+
+  it('odmowa A nie przenosi się na B lub nową sesję A, a ręczne ponowienie może przyjąć zapis', async () => {
+    const { handlery, syncPush, win } = zaladujIntegracje();
+    let user = 'fikcyjne-A';
+    win.VildaVault.isUnlocked = () => true;
+    win.VildaVault.getCurrentUser = () => ({userId:user});
+    const refused = {operation:'push',error:{code:'PRO_REQUIRED',httpStatus:402,message:'Plan wygasł'}};
+    handlery.syncError(refused);
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(0);
+    user = 'fikcyjne-B';
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(1);
+    handlery.syncError(refused);
+    handlery.lock(); handlery.unlock();
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(2);
+    handlery.syncError(refused);
+    await win.VildaSync.syncPush();
+    handlery.syncComplete({operation:'push',result:{action:'uploaded'}});
+    handlery.note({action:'save'});
+    await vi.advanceTimersByTimeAsync(3100);
+    expect(syncPush).toHaveBeenCalledTimes(4);
+  });
 
   it('5 nieudanych prób (MERGE_BUSY), potem udane pobranie: wysyłka rusza w ~1,5 s; po sukcesie nic więcej', async () => {
     const { handlery, syncPush } = zaladujIntegracje();
@@ -385,7 +496,12 @@ describe('strażniki źródła', () => {
   });
 
   it('kursor delt rusza tylko, gdy partia nie skończyła się MERGE_BUSY', () => {
-    expect(SYNC).toContain('catch(Bsd){if(Bsd&&Bsd.patientClinicalUnavailable){Bsp=!0;throw Bsd}if(Bsd&&Bsd.vildaMergeBusy){Bsp=!0;if(typeof Bsd.code=="string"&&(Bsd.code.indexOf("CARE_LINEAGE_")===0||Bsd.code.indexOf("CARE_FORMAT_")===0)&&!Bul())y(k,{operation:"pull",error:Bsd});break}}');
+    const receiveDelta = SYNC.slice(SYNC.indexOf('async function Bdz_zastosuj('), SYNC.indexOf('function Bdz_kursorWGore('));
+    expect(receiveDelta).toContain("if (!(x && x.vildaMergeBusy)) return 'blad'");
+    expect(receiveDelta).toContain("return 'busy'");
+    const oldList = SYNC.slice(SYNC.indexOf('async function Bt('), SYNC.indexOf('async function Yt('));
+    expect(oldList).not.toContain('applyEncryptedDelta');
+    expect(oldList).toContain("Bzd_wymusPobranie(t,null,'identity')");
     const receive = SYNC.slice(SYNC.indexOf('async function Bdz_wiersze('),SYNC.indexOf('async function Bdz_legacyStrona('));
     expect(receive).toContain("if (status==='zmiana' || status==='ok' || status==='wlasne') Bdz_kursorWGore(t,d.seq)");
     expect(receive).toContain("if (d.seq!==applied+1) return 'dziura'");

@@ -53,11 +53,8 @@
 //       poprawia x na 74, K: kosz x) i kontrola bez poprawki → nK pod Z, nP-przed i nP-po bez karty (patientId X) na
 //       trzech, jak gdy X przegrywa ze swoim nagrobkiem / dotąd w E4b P w 8/8 i C w 6/8 z kartą X (C w 3/8 z x:23)
 //       i notatkami nP pod X / (E4b) wyjątek zawsze pod inną kartą (Le bez Bkz_nagrKart), karta bez wersji nieusuwana.
-//   F2  K: X → Y → Z, K→C; P poprawia x w X na 74, szyfr x na P zepsuty; K: kosz x; P←K → X znika z P, kosz x na P
-//       czytelny (23 kg z ładunku K), „Przywróć” x 23 pod Z / dotąd X z nieczytelną x zostaje na P, kosz 23,
-//       „Przywróć” też oddaje 23 / wkład z szyfrem nieczytelnej wersji, liczniki wyniku, wyjątek zawsze pod inną
-//       kartą, karta bez wersji nieusuwana. Znane ograniczenie (jak na 8240e0df): przy P←C najpierw x przechodzi pod Z
-//       z nieczytelnym szyfrem, a kosz K pokonuje ją już w pętli kart — kosz na P nieczytelny, „Przywróć”: nieczytelny.
+//   F2  Zapis P ma niedostępną treść; obie kolejności zatrzymują synchronizację. Po odzyskaniu dokładnej kopii
+//       zaszyfrowanej wersji P poprawka 74 kg przechodzi do kosza Z i do przywróconej wizyty z oryginalnym UUID.
 //   Wynik scalenia E4b (P←K): deletedPatientCount 2, trashedSnapshotCount 1, nagrobki na P tylko X@1 i Y@2 (z K); E4b-2w
 //       (P dopisuje nową wizytę do X): 1 i 1, nagłówek X — snapshotCount 1; drugie P←K: 0 i 0 / dotąd 1 i 0, X z x
 //       (E4b-2w: snapshotCount 2) / karty usunięte nieliczone, wersje usuniętej karty nieliczone, nagłówek X bez
@@ -79,8 +76,8 @@
 //   E4b-po K: X → Y → Z, kosz x; P (bez wiedzy) poprawia potem x w X na 74 → urządzenie z poprawką po koszu K: x 74 w X,
 //       bez wpisu; po rundach X[x:74] Z[…] | nagr Y na trzech / dotąd ten sam stan końcowy, ale P po P←K z x i z wpisem
 //       kosza / wersja późniejsza niż usunięcie traktowana jak pokonana (x w koszu na trzech), wpis niezdjęty.
-//   M40 przeglądu E4b z retencją K pod Z, poprawka x na P nieczytelna → P: X[x,x1], Z[m2,m1,x3]; nieczytelna x zostaje,
-//       x1 jest ostatnią czytelną rewizją wizyty w X, a m2/m1/x3 zachowują trzy pierwotne UUID wizyt po scaleniu do Z.
+//   M40 Retencja nie może rozstrzygnąć o usunięciu nieczytelnej wersji na P. Po przywróceniu jej kopii wszystkie trzy
+//       wizyty zachowują kanoniczne rewizje i swoje pierwotne UUID w karcie Z.
 //   P2 w drugą stronę K: X → Y → Z (i poprawka K pod Z na 74 albo gwiazdka K pod Z); P (bez wiedzy) retencja X (x1, x)
 //       → Z bez x1 i x na trzech (poprawka K znika), przypięta x zostaje (Z[…,x:23*]), wpis retencji x pod X, 8/8;
 //       kontrola tej samej karty — jak dotąd / dotąd K (i C w 2/8) z x1 i x pod Z / przypięta pod inną kartą
@@ -205,10 +202,16 @@ async function notatki(u, v) {
   }
   return { gdzie: gdzieN, widoczne };
 }
-// Szyfr wersji zepsuty w magazynie urządzenia (uszkodzenie danych): wersja nieczytelna.
+// Zachowujemy dokładną kopię wiersza sprzed kontrolowanego uszkodzenia magazynu.
 async function zepsuj(v, sid) {
-  const r = await v.__px.getSnapshotForUser(v.__uid, sid);
-  await v.__px.putSnapshotForUser(v.__uid, { ...r, payloadCipher: { iv: r.payloadCipher.iv, data: 'AAAA' + r.payloadCipher.data.slice(8) } });
+  const {__px:store,__uid:uid}=v;
+  const original=structuredClone(await store.getSnapshotForUser(uid,sid));
+  const broken={...original,payloadCipher:{...original.payloadCipher,data:original.payloadCipher.data.slice(0,-8)}};
+  await store.putSnapshotForUser(uid,broken);
+  return async function odtworzWiersz() {
+    expect(await store.getSnapshotForUser(uid,sid),'nieczytelny zapis został pod pierwotną kartą').toEqual(broken);
+    await store.putSnapshotForUser(uid,original);
+  };
 }
 const rel = (u, iso) => (iso ? (Date.parse(iso) - u.t0) / M : null);
 
@@ -397,35 +400,39 @@ async function nieczytelnaNaP(u) {
   await XYZ(u);
   await krok(() => sync(u.K, u.C));
   await krok(() => poprawMase(u.P, u.sid, 74));
-  await zepsuj(u.P, u.sid);
+  const przed=(await gdzie(u.P,u.sid)).s.payload;
+  const napraw=await zepsuj(u.P, u.sid);
   await krok(() => doKosza(u.K, u.sid));
-}
-async function przywrocNaP(u) {
-  try { const r = await u.P.restoreTrashedSnapshot(u.Z, u.sid); return r.alreadyInCard ? 'już w karcie' : 'przywrócono'; } catch (er) { return `błąd ${er.code || er.message}`; }
+  return {przed,napraw};
 }
 describe('P-KOSZ-PO-KLUCZU — F2: nieczytelna kopia pod starą kartą nie zastępuje czytelnej treści kosza', () => {
-  it('P←K: X znika z P, kosz x na P z czytelną treścią 23 kg z ładunku K, „Przywróć” na P oddaje x pod Z (23 kg)', async () => {
-    const u = await przygotuj();
-    await nieczytelnaNaP(u);
-    const wynik = await u.P.mergeSyncPayload(JSON.parse(JSON.stringify(await u.K.exportSyncPayload())));
-    expect({ usuniete: wynik.deletedPatientCount, kosz: wynik.trashedSnapshotCount }).toEqual({ usuniete: 2, kosz: 1 });
-    const k = await koszX(u.P, u.sid);
-    const karty = (await u.P.listPatients()).map((p) => u.karty[p.patientId]);
-    expect({ karty, kosz: k && { karta: u.karty[k.patientId], masa: k.payload ? k.payload.user.weight : 'nieczytelna' } }, 'P po P←K')
-      .toEqual({ karty: ['Z'], kosz: { karta: 'Z', masa: 23 } });
-    expect(await przywrocNaP(u), '„Przywróć” na P').toBe('przywrócono');
-    expect(await gdzieX(u, u.P), 'x po „Przywróć”').toBe('Z 23 r3');
-  }, 30000);
-  it('znane ograniczenie (jak na 8240e0df): P←C, potem P←K — x przechodzi pod Z z nieczytelnym szyfrem, kosz na P nieczytelny, „Przywróć” — błąd nieczytelny', async () => {
-    const u = await przygotuj();
-    await nieczytelnaNaP(u);
-    await sync(u.C, u.P);
-    expect(await gdzieX(u, u.P), 'P←C: x pod Z, nieczytelna').toBe('Z nieczytelna r2');
-    await sync(u.K, u.P);
-    const k = await koszX(u.P, u.sid);
-    expect({ x: await gdzieX(u, u.P), kosz: k && (k.payload ? k.payload.user.weight : 'nieczytelna') }, 'P←K').toEqual({ x: 'brak', kosz: 'nieczytelna' });
-    expect(await przywrocNaP(u)).toBe('błąd nieczytelny');
-  }, 30000);
+  for (const droga of [['K'],['C','K']]) {
+    it(`${droga.map(n=>'P←'+n).join(', ')}: odmowa przy nieczytelnym zapisie; dokładna kopia przywraca treść po ponowieniu`, async () => {
+      const u=await przygotuj();
+      const {przed,napraw}=await nieczytelnaNaP(u);
+      const koszK=await koszX(u.K,u.sid);
+      expect([koszK.patientId,koszK.payload.user.weight]).toEqual([u.Z,23]);
+      for(const nazwa of droga)await expect(sync(u[nazwa],u.P)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
+      expect(await koszX(u.K,u.sid)).toEqual(koszK);
+      await expect(u.P.getPatient(u.X)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
+      await napraw();
+      expect((await gdzie(u.P,u.sid)).s.payload).toEqual(przed);
+      let wynik;
+      for(const nazwa of droga)wynik=await u.P.mergeSyncPayload(await u[nazwa].exportSyncPayload());
+      if(droga.length===1)expect([wynik.deletedPatientCount,wynik.trashedSnapshotCount]).toEqual([2,1]);
+      expect((await u.P.listPatients()).map(p=>p.patientId)).toEqual([u.Z]);
+      const { _contentAtISO, _pinnedState, _pinned, ...kliniczne }=przed;
+      const oczekiwane={...kliniczne,visit:{...przed.visit,patientId:u.Z}};
+      const wpis=await koszX(u.P,u.sid);
+      expect(wpis.patientId).toBe(u.Z);
+      expect(wpis.payload).toMatchObject(oczekiwane);
+      await u.P.restoreTrashedSnapshot(u.Z,u.sid);
+      const wizyta=await gdzie(u.P,u.sid);
+      expect(wizyta.pid).toBe(u.Z);
+      expect(wizyta.s.payload).toMatchObject(oczekiwane);
+      expect(await koszX(u.P,u.sid)).toBeNull();
+    },30000);
+  }
 });
 
 // --- 6. Wynik scalenia i nagłówek karty po usunięciu wersji spod innej karty (M13/M14, M12/M36) ------------------------
@@ -576,24 +583,25 @@ describe('P-KOSZ-PO-KLUCZU — wersja pod inną kartą: późniejsza zmiana wygr
       expect(r.zapisy, 'runda kontrolna bez zapisów').toEqual(ZERO3);
     }, 30000);
   }
-  it('M40 przeglądu: E4b-ret z nieczytelną poprawką x pod X na P — x zostaje, a czytelne głowy wizyt przeżywają retencję', async () => {
+  it('M40 przeglądu: E4b-ret zatrzymuje się na nieczytelnym x pod X; po odzyskaniu wersji pozostają kanoniczne rewizje połączonych wizyt', async () => {
     const u = await przygotuj({ wspolnaWizytaX: true });
     const visitIds = {};
     for (const key of ['X', 'Y', 'Z']) visitIds[key] = (await u.K.getPatient(u[key])).snapshots[0].payload.visit.visitId;
     expect(new Set(Object.values(visitIds)).size, 'three original visits before patient merge').toBe(3);
     await XYZ(u);
     await krok(() => poprawMase(u.P, u.sid, 74));
-    await zepsuj(u.P, u.sid);
+    const przed=(await gdzie(u.P,u.sid)).s.payload;
+    const napraw=await zepsuj(u.P,u.sid);
     await krok(async () => { const r = await u.K.pruneSnapshotsForPatient(u.Z, { recentHours: 0 }); expect(r.prunedIds, 'K: retencja Z przycina x').toContain(u.sid); });
-    for (const z of ['K', 'C', 'K']) await sync(u[z], u.P);
-    const karty = {};
-    for (const p of await u.P.listPatients()) karty[u.karty[p.patientId]] = (await u.P.getPatient(p.patientId)).snapshots.map((s) => u.wersje[s.snapshotId] || 'm');
-    const rekord = await u.P.__px.getSnapshotForUser(u.P.__uid, u.sid);
-    expect({ karty, x: rekord && u.karty[rekord.patientId], tresc: await gdzieX(u, u.P) }).toEqual({ karty: { X: ['x', 'x1'], Z: ['m2', 'm1', 'x3'] }, x: 'X', tresc: 'X nieczytelna r1' });
-    const readableX = (await u.P.getPatient(u.X)).snapshots.filter(s => s.payload);
-    expect(readableX.map(s => [u.wersje[s.snapshotId], s.payload.visit.visitId]), 'x1 is the last readable revision of the original X visit').toEqual([['x1', visitIds.X]]);
+    await expect(sync(u.K,u.P)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
+    await expect(u.P.getPatient(u.X)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
+    await napraw();
+    expect((await gdzie(u.P,u.sid)).s.payload).toEqual(przed);
+    for (const z of ['K','C','K']) await sync(u[z],u.P);
     const readableZ = (await u.P.getPatient(u.Z)).snapshots;
     expect(readableZ.map(s => [u.wersje[s.snapshotId], s.payload.visit.visitId]), 'one canonical revision of each original visit survives under Z').toEqual([['m2', visitIds.Z], ['m1', visitIds.Y], ['x3', visitIds.X]]);
+    expect(await u.P.getPatient(u.X)).toBeNull();
+    expect(await u.P.__px.getSnapshotForUser(u.P.__uid,u.sid)).toBeNull();
   }, 30000);
 });
 
@@ -680,7 +688,7 @@ async function drugaKarta(v) {
   };
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   const n = win.VildaVault;
   n.setStorageAdapter(v.__px);
   await n.unlockUser(v.__uid, v.__haslo);

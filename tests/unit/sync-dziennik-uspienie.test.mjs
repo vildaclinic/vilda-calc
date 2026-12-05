@@ -74,8 +74,8 @@
 //         wyrażenie funkcyjne jako „<najbliższa deklaracja>/(funkcja zagnieżdżona)”; drzewo składni: każde wywołanie
 //         instrukcją wyrażeniową albo elementem wyrażenia przecinkowego bez użycia wyniku;
 //         Bob_poKasowaniuSejfu wyłącznie w Buk_obce bloku P-USUN-KONTO-KARTY, w bloku try,
-//         poza wyjątkami form: `await Bob_kasujKonto(t)` w xa, `const PatientCheckpointSyncMark=Bob_oznacz(userId)`
-//         w PatientCheckpointRemoveUser z wynikiem wyłącznie jako argument Bob_odznacz w bloku catch; w xa kolejność
+//         poza wyjątkami form: `await Bob_kasujKonto(t)` w xa, `PatientCheckpointSyncMark=Bob_oznacz(userId)`
+//         w PatientCheckpointRemoveUser z warunkiem i argumentem Bob_odznacz w bloku catch; w xa kolejność
 //         usunięcie wpisu rejestru → Bob_poRejestrze → blokada sejfu → await Bob_kasujKonto; w He Bob_poOdblokowaniu po
 //         go()). E2-PR3a2: Bem_hak raz w każdym z 7 emiterów (Vn, ws, qr, Qr, jn, Yn, Qe2) w instrukcji ciała emitera,
 //         z nazwą jego hooka i pierwszym parametrem, przed pierwszym …forEach( słuchaczy; Bem_zmiana raz w każdym z 8
@@ -268,10 +268,12 @@ const ID_BEV_BOB = /(?<![A-Za-z0-9_$])B(?:ev|ob|em)_[A-Za-z0-9_$]*/g;
 // Dwie emisje pref w Jo i dwie w completeWaitlistBooking następują po zatwierdzeniu i sprawdzeniu sesji;
 // duplikat albo zachowana lista niczego nie emituje — 37 miejsc, 53 wywołania Bem_.
 const MIEJSCA_POZA_BLOKIEM = Object.freeze({
+  DirectDeltaEncrypt: { Bev_transport: 1 },
+  'SyncEpochSourceIntake/(funkcja zagnieżdżona)': { Bev_zastosuj: 1 },
   Js: { Bob_przedTrybem: 1, Bob_poTrybie: 1 },
   PatientCheckpointRemoveUser: { Bob_oznacz: 1, Bob_odznacz: 1 },
   Buk_obce: { Bob_poKasowaniuSejfu: 1 },
-  xa: { Bob_poRejestrze: 2, Bob_kasujKonto: 2 },
+  xa: { Bob_poRejestrze: 1, Bob_kasujKonto: 1 },
   He: { Bob_poOdblokowaniu: 1, Bem_przeglad: 1 },
   Le: { Bem_zChmury: 1, Bem_przegrane: 1 },
   'Bsl_usunPacjenta/(funkcja zagnieżdżona)': { Bem_przegrany: 1 },
@@ -289,7 +291,10 @@ const MIEJSCA_POZA_BLOKIEM = Object.freeze({
   Jo: { Bem_zmiana: 2 },
   completeWaitlistBooking: { Bem_zmiana: 2 },
   Bnp_poZapisie: { Bem_zmiana: 1 },
-  Bsc_podBlokada: { Bem_zmiana: 1 },
+  'Bsc_podBlokada/(funkcja zagnieżdżona)': { Bem_zmiana: 1 },
+  PatientRecordMergeProtected: { Bem_zmiana: 1 },
+  'PatientRecordMergeAncillary/(funkcja zagnieżdżona)': { Bem_zmiana: 1 },
+  PatientTransferMatchesLocal: { Bev_karta: 1, Bev_wersja: 1 },
   Bkz_poImporcie: { Bem_zmiana: 1 },
   Bkz_przywrocWSesji: { Bem_zmiana: 1 },
   'Bkz_doKosza/(funkcja zagnieżdżona)': { Bem_zmiana: 1 },
@@ -366,9 +371,8 @@ const znacznikEmisjiRaz = () => {
 };
 // Wywołania części dziennika w kodzie spoza bloku (blok zastąpiony spacjami): { miejsca: funkcja → nazwa → liczba, bledy }.
 // Forma domyślna: instrukcja wyrażeniowa albo element wyrażenia przecinkowego, który nie jest ostatni (wynik nieużyty).
-// Wyjątki: `await Bob_kasujKonto(…)` w xa (element wyrażenia przecinkowego, nie ostatni);
-// `const PatientCheckpointSyncMark = Bob_oznacz(…)` w PatientCheckpointRemoveUser, a ta stała wyłącznie jako drugi argument
-// Bob_odznacz w bloku catch. Kolejność: w xa (w każdym wyrażeniu przecinkowym z kasowaniem kolejki) usunięcie wpisu
+// Wyjątki: w xa kasowanie kolejki jest osobną oczekiwaną instrukcją. Znacznik kasowania ustawia się po
+// weryfikacji hasła i cofa po błędzie wyłącznie gdy został już ustawiony. Kolejność w xa: usunięcie wpisu
 // rejestru → Bob_poRejestrze → [blokada sejfu kn] → await Bob_kasujKonto; w He Bob_poOdblokowaniu po go().
 // Emisja (E2-PR3a2): Bem_hak i Bem_zmiana w formie domyślnej; Bem_hak w ciele emitera z EMITERY (instrukcja albo element
 // wyrażenia przecinkowego w instrukcji ciała), z argumentami (nazwa hooka emitera, pierwszy parametr emitera), przed
@@ -389,6 +393,7 @@ const znacznikEmisjiRaz = () => {
 // 'merge' }), które stoi tuż po zapisie uratowanej wersji (await ….putPatientNoteForUser(…)), argumenty: id, u (chwila
 // ratunku) i trzeci parametr Bnp_ratuj. Bez await i bez użycia wyniku (forma domyślna).
 function miejscaPozaBlokiem(zrodlo) {
+  const compact = node => node ? zrodlo.slice(node.start,node.end).replace(/\s+/g,'') : '';
   const ast = parse(zrodlo, { ecmaVersion: 'latest', sourceType: 'script' });
   const rodzic = new Map();
   const idz = (n, p) => {
@@ -493,6 +498,54 @@ function miejscaPozaBlokiem(zrodlo) {
     if (!(p.type === 'CallExpression' && p.callee === id)) { bledy.push(`${gdzie}: odwołanie bez wywołania`); continue; }
     const wyzej = rodzic.get(p);
     const nieOstatni = (seq, el) => seq && seq.type === 'SequenceExpression' && seq.expressions.indexOf(el) >= 0 && seq.expressions.indexOf(el) < seq.expressions.length - 1;
+    // These transfer boundary calls consume their results. Pin the enclosing statement as
+    // well as the function, supplied identity and checked source session.
+    if (fn === 'DirectDeltaEncrypt' && id.name === 'Bev_transport') {
+      let statement = wyzej;
+      while (statement && statement !== f && statement.type !== 'VariableDeclaration') statement = rodzic.get(statement);
+      const guard = nastepna(statement), encrypt = nastepna(guard);
+      if (rodzic.get(statement) !== f.body || compact(statement) !==
+          "constplain=awaitPatientTransferSign(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}),'delta');"
+          || !instrukcjaWywolania(guard, 'assertCurrent') || compact(encrypt) !== 'constciphertext=awaitV(plain);'
+          || !instrukcjaWywolania(nastepna(encrypt), 'assertCurrent')) {
+        bledy.push(`${gdzie}: powiązanie musi być częścią szyfrowanej treści delty`);
+      }
+      continue;
+    }
+    if (fn === 'PatientTransferMatchesLocal' && ['Bev_karta', 'Bev_wersja'].includes(id.name)) {
+      let statement = wyzej;
+      while (statement && statement !== f && !['VariableDeclaration', 'IfStatement'].includes(statement.type)) statement = rodzic.get(statement);
+      if (id.name === 'Bev_karta') {
+        const guard = nastepna(statement);
+        if (compact(statement) !== 'constlocal=Bev_karta(row,awaitPatientRecordOpenHeader(row,card.patientId),[]);'
+            || !instrukcjaWywolania(guard, 'check') || compact(nastepna(guard)) !== 'if(!PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]}))returnfalse;') {
+          bledy.push(`${gdzie}: wymagana zgodność nagłówka odczytanego z miejscowej karty`);
+        }
+      } else {
+        const guard = poprzednia(statement), read = poprzednia(guard), legacy = poprzednia(read), before = poprzednia(legacy);
+        if (compact(statement) !== 'if(!PatientTransferEqual(Bev_wersja(row,plain),version))returnfalse;'
+            || !instrukcjaWywolania(guard, 'check') || compact(read) !== 'constplain=legacyPlain?decoded:awaitBvisit_read(decoded,card.patientId,row);'
+            || compact(legacy) !== 'constlegacyPlain=v.VildaPatientRecordCrypto.format(row.payloadCipher)===0&&!decoded?.visit&&!version?.payload?.visit;'
+            || !instrukcjaWywolania(before, 'check') || compact(poprzednia(before)) !==
+              'constdecoded=awaitPatientRecordOpenSnapshot(row,card.patientId,version.snapshotId);') {
+          bledy.push(`${gdzie}: wymagana zgodność wersji po odczycie z miejscowej karty`);
+        }
+      }
+      continue;
+    }
+    if (fn === 'SyncEpochSourceIntake/(funkcja zagnieżdżona)' && id.name === 'Bev_zastosuj') {
+      const statements = f.body.body;
+      const verified = statements?.[0], guard = statements?.[1];
+      if (!f.async || rodzic.get(f)?.type !== 'ReturnStatement' || statements?.length !== 3 ||
+          compact(verified) !== 'awaitsource.verify();' || guard?.type !== 'IfStatement' || guard.alternate ||
+          compact(guard.test) !== '!expected||expected.slotId!==source.slotId||expected.epoch!==0' ||
+          compact(guard.consequent) !== "return{status:'unreadable',reason:'identity'};" ||
+          statements[2] !== wyzej || wyzej.type !== 'ReturnStatement' || wyzej.argument !== p ||
+          compact(p) !== 'Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source)') {
+        bledy.push(`${gdzie}: wymagane sprawdzenie źródła i przekazanie jego tożsamości`);
+      }
+      continue;
+    }
     // E2-PR4e2: w Js wynik Bob_przedTrybem trafia wyłącznie do Bob_poTrybie (sejf bez wstawek: obie — void 0).
     if (id.name === 'Bob_przedTrybem' && fn === 'Js') {
       const dekl = rodzic.get(wyzej);
@@ -507,18 +560,55 @@ function miejscaPozaBlokiem(zrodlo) {
       continue;
     }
     if (id.name === 'Bob_kasujKonto' && fn === 'xa') {
-      if (!(wyzej.type === 'AwaitExpression' && nieOstatni(rodzic.get(wyzej), wyzej))) bledy.push(`${gdzie}: forma inna niż await jako element wyrażenia przecinkowego`);
+      if (wyzej.type !== 'AwaitExpression' || rodzic.get(wyzej).type !== 'ExpressionStatement' ||
+          compact(p) !== 'Bob_kasujKonto(t,Bru_z)') bledy.push(gdzie + ': oczekiwano await z potwierdzonym celem');
       continue;
     }
     if (id.name === 'Bob_oznacz' && fn === 'PatientCheckpointRemoveUser') {
-      const dekl = rodzic.get(wyzej);
-      if (!(wyzej.type === 'VariableDeclarator' && wyzej.id.name === 'PatientCheckpointSyncMark' && dekl.kind === 'const')) { bledy.push(`${gdzie}: forma inna niż const PatientCheckpointSyncMark = Bob_oznacz(…)`); continue; }
-      const uzycia = wezly.filter((x) => x.type === 'Identifier' && x.name === 'PatientCheckpointSyncMark' && x !== wyzej.id && funkcja(x) === f);
-      const poprawne = uzycia.filter((x) => { const c = rodzic.get(x); return wywolanie(c, 'Bob_odznacz') && c.arguments[1] === x; });
-      if (uzycia.length !== 1 || poprawne.length !== 1) bledy.push(`${gdzie}: wynik użyty poza jednym argumentem Bob_odznacz (${uzycia.length} użyć)`);
+      const zapis = rodzic.get(wyzej);
+      const blok = rodzic.get(zapis);
+      const proba = rodzic.get(blok);
+      const znacznik = 'PatientCheckpointSyncMark';
+      const wybor = proba?.block === blok && blok.body.slice(0, blok.body.indexOf(zapis))
+        .find(st => st.type === 'IfStatement' && compact(st.test) === '!meta');
+      if (compact(wyzej) !== znacznik + '=Bob_oznacz(userId)' || zapis.type !== 'ExpressionStatement' ||
+          !wybor?.alternate || !zawiera(wybor.consequent, x => wywolanie(x,'AccountRemovalPending')) ||
+          !wybor.alternate.body.some(st => compact(st) === 'rawKey=awaitAccountPasswordKey(password,meta);')) {
+        bledy.push(gdzie + ': brak oznaczenia w try po potwierdzeniu hasła');
+        continue;
+      }
+      const uzycia = wezly.filter(x => nazwany(x, znacznik) && x !== wyzej.left && funkcja(x) === f);
+      const deklaracje = uzycia.filter(x => rodzic.get(x).type === 'VariableDeclarator' && !rodzic.get(x).init && rodzic.get(rodzic.get(x)).kind === 'let');
+      const cofniecie = proba.handler?.body.body.find(st => compact(st) === 'if(PatientCheckpointSyncMark)Bob_odznacz(userId,PatientCheckpointSyncMark);');
+      if (uzycia.length !== 3 || deklaracje.length !== 1 || !cofniecie) bledy.push(gdzie + ': nieoczekiwane użycie wyniku oznaczenia');
       continue;
     }
     if (!(wyzej.type === 'ExpressionStatement' || nieOstatni(wyzej, p))) { bledy.push(`${gdzie}: wynik użyty (${wyzej.type})`); continue; }
+    if (id.name === 'Bem_zmiana' && fn === 'Bsc_podBlokada/(funkcja zagnieżdżona)') {
+      const loop=rodzic.get(wyzej), guard=poprzednia(loop);
+      if (loop?.type !== 'ForOfStatement' || compact(loop.left) !== 'constrecord' || !nazwany(loop.right, 'sourceRows')
+          || compact(p) !== "Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session)"
+          || !instrukcjaWywolania(guard, 'check') || compact(poprzednia(guard)) !== 'awaitadapter.commitPatientImportForUser(account,plan);') {
+        bledy.push(`${gdzie}: emisja wersji wymaga zatwierdzonego zapisu i tej samej sesji`);
+      }
+    }
+    if (id.name === 'Bem_zmiana' && fn === 'PatientRecordMergeAncillary/(funkcja zagnieżdżona)') {
+      const register=rodzic.get(f), stmt=rodzic.get(register), condition=rodzic.get(stmt);
+      if (f.type !== 'ArrowFunctionExpression' || f.body?.body?.length !== 1 || f.body.body[0] !== wyzej
+          || compact(p) !== "Bem_zmiana('pnotetomb',id,session)" || !metoda(register, 'push')
+          || !nazwany(register.callee.object, 'effects') || register.arguments.length !== 1 || register.arguments[0] !== f
+          || condition?.type !== 'IfStatement' || !nazwany(condition.test, 'kept') || condition.consequent !== stmt) {
+        bledy.push(`${gdzie}: sygnał zachowanego nagrobka musi pozostać odroczony do zatwierdzenia`);
+      }
+    }
+    if (id.name === 'Bem_zmiana' && fn === 'PatientRecordMergeProtected') {
+      const index=wyzej.expressions?.indexOf(p), write=wyzej.expressions?.[index-2], guard=wyzej.expressions?.[index-1];
+      if (write?.type !== 'AwaitExpression' || !metoda(write.argument, 'putSnapshotForUser')
+          || compact(guard) !== 'Bpz_pilnuj(Bsc_s)' || compact(p) !== 'Bem_zmiana("snap",{patientId:e,snapshotId:o[d].snapshotId},Bsc_s)') {
+        bledy.push(`${gdzie}: emisja wersji w chronionym magazynie musi następować po zapisie i kontroli sesji`);
+      }
+    }
+
     // Importy partią (E2-PR3a3): emisje w funkcjach importu (także w ich wyrażeniach funkcyjnych) i znak końca partii leżą
     // w bloku try kroku; Bem_sekcje i Bem_partia tylko w samej funkcji importu (nie w zagnieżdżonej), Bem_partia z jednym
     // argumentem — literałem nazwy metody API tej funkcji; w `as` krok w bloku try, którego finally woła He().
@@ -568,7 +658,8 @@ function miejscaPozaBlokiem(zrodlo) {
     if (id.name === 'Bem_przeglad') {
       const a0 = p.arguments[0];
       if (fn !== 'He' || p.arguments.length !== 1 || a0.type !== 'Literal' || a0.value !== true) bledy.push(`${gdzie}: poza He albo argument inny niż jedyny literał true`);
-      if (!(wyzej.type === 'ExpressionStatement' && f && f.body.body[0] === wyzej)) bledy.push(`${gdzie}: nie pierwsza instrukcja ciała funkcji`);
+      if (!(wyzej.type === 'ExpressionStatement' && f && f.body.body[1] === wyzej
+        && compact(f.body.body[0]) === 'PatientRecordEnsureHistory().catch(()=>{});')) bledy.push(`${gdzie}: wymagane bezpośrednio po rozpoczęciu historii konta`);
       const sluchacze = wezly.filter((x) => metoda(x, 'forEach') && x.callee.object.type === 'Identifier' && x.callee.object.name === '$n' && funkcja(x) === f).map((x) => x.start);
       if (!sluchacze.length || p.end > Math.min(...sluchacze)) bledy.push(`${gdzie}: nie przed pierwszym $n.forEach( słuchaczy odblokowania`);
     }
@@ -659,16 +750,36 @@ function miejscaPozaBlokiem(zrodlo) {
       if (!w || w === f) bledy.push(`${gdzie}: poza blokiem try`);
     }
   }
-  // Kolejność w xa: każde wyrażenie przecinkowe z Bob_poRejestrze ma kasowanie kolejki po nim i usunięcie wpisu rejestru przed nim.
-  for (const seq of wezly.filter((x) => x.type === 'SequenceExpression' && x.expressions.some((e) => wywolanie(e, 'Bob_poRejestrze')))) {
-    const el = seq.expressions;
-    const i = (test) => el.findIndex((e) => zawiera(e, test));
-    const rej = i((x) => metoda(x, 'removeRegistryEntry'));
-    const po = el.findIndex((e) => wywolanie(e, 'Bob_poRejestrze'));
-    const kas = el.findIndex((e) => e.type === 'AwaitExpression' && wywolanie(e.argument, 'Bob_kasujKonto'));
-    const kn = i((x) => wywolanie(x, 'kn'));
-    if (!(rej >= 0 && rej < po && po < kas)) bledy.push(`xa: kolejność usunięcie wpisu rejestru (${rej}) → Bob_poRejestrze (${po}) → await Bob_kasujKonto (${kas})`);
-    if (kn >= 0 && !(po < kn && kn < kas)) bledy.push(`xa: blokada sejfu (${kn}) nie między Bob_poRejestrze (${po}) a await Bob_kasujKonto (${kas})`);
+  // Te instrukcje muszą pozostać bezpośrednio w ciele wykonywanego usunięcia. Usunięcie
+  // wpisu i bazy kolejki może nastąpić dopiero po potwierdzeniu konta i sesji.
+  for (const xa of wezly.filter(x => x.type === 'FunctionDeclaration' && x.id?.name === 'xa')) {
+    const body = xa.body.body;
+    const uruchamiaUsuniecie = st => {
+      const deklaracja = st.type === 'VariableDeclaration' && st.declarations[0];
+      const blokada = deklaracja?.init?.type === 'AwaitExpression' && deklaracja.init.argument;
+      if (!blokada || !wywolanie(blokada, 'Bmk_blokada') || !nazwany(deklaracja.id, 'started')) return false;
+      const kroki = blokada.arguments[0]?.body?.body || [];
+      const pozycje = [
+        x => compact(x) === 'awaitauthorization.verify();',
+        x => compact(x) === 'awaitSyncEpochPurgeProfile(t,ephemeral,authorization.resume,beginRemoval);',
+        x => compact(x) === 'if(authorization.resume){beginRemoval();returnnull;}',
+        x => compact(x) === 'beginRemoval();',
+        x => x.type === 'ReturnStatement' && x.argument?.type === 'ObjectExpression' && x.argument.properties.length === 1 &&
+          nazwany(x.argument.properties[0].key, 'deletion') && metoda(x.argument.properties[0].value, 'deleteUserDatabase'),
+      ].map(test => kroki.findIndex(test));
+      return pozycje.every((p, i) => p >= 0 && (!i || p > pozycje[i - 1]));
+    };
+    const pozycje = [
+      uruchamiaUsuniecie,
+      st => compact(st) === 'if(started)awaitstarted.deletion;',
+      st => st.type === 'ExpressionStatement' && st.expression.type === 'AwaitExpression' && metoda(st.expression.argument, 'removeRegistryEntry'),
+      st => st.type === 'ExpressionStatement' && wywolanie(st.expression, 'Bob_poRejestrze'),
+      st => st.type === 'IfStatement' && zawiera(st.consequent, x => wywolanie(x, 'kn')),
+      st => st.type === 'ExpressionStatement' && st.expression.type === 'AwaitExpression' && wywolanie(st.expression.argument, 'Bob_kasujKonto'),
+    ].map(test => body.findIndex(test));
+    if (pozycje.some((pozycja, i) => pozycja < 0 || (i && pozycja <= pozycje[i - 1]))) {
+      bledy.push('xa: niewłaściwa kolejność potwierdzenia, usunięcia, powiadomienia i kasowania kolejki');
+    }
   }
   // He: Bob_poOdblokowaniu po go().
   for (const he of wezly.filter((x) => x.type === 'FunctionDeclaration' && x.id && x.id.name === 'He')) {
@@ -1127,10 +1238,13 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
   // późniejszej niż nagrobek, Bnp_ratuj z Bem_ratunek po zapisie uratowanej wersji; E2-PR3c4: Le z Bem_wlasciciel w gałęzi
 // „ładunek wygrywa” po zapisie notatki).
   const DOBRE = [
+    "async function DirectDeltaEncrypt(assertCurrent,payload){const slot=await LegacyEventSlot();const eid=ne();const plain=await PatientTransferSign(Object.assign({},payload,{eventBinding:Bev_transport(slot,eid)}),'delta');assertCurrent();const ciphertext=await V(plain);assertCurrent();return ciphertext;}",
+    'async function PatientTransferMatchesLocal(payload,check){for(const card of payload.patients){const local=Bev_karta(row,await PatientRecordOpenHeader(row,card.patientId),[]);check();if(!PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]}))return false;for(const version of card.snapshots){const decoded=await PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId);check();const legacyPlain=v.VildaPatientRecordCrypto.format(row.payloadCipher)===0 && !decoded?.visit && !version?.payload?.visit;const plain=legacyPlain ? decoded : await Bvisit_read(decoded,card.patientId,row);check();if(!PatientTransferEqual(Bev_wersja(row,plain),version))return false;}}return true;}',
+    "function SyncEpochSourceIntake(account,assertCurrent,allows){const source=makeSource(account,assertCurrent,allows);return async function(env,expected){await source.verify();if(!expected||expected.slotId!==source.slotId||expected.epoch!==0)return {status:'unreadable',reason:'identity'};return Bev_zastosuj(env,{slotId:source.slotId,epoch:0,eid:expected.eid},null,source);};}",
     'async function Js(t,e){const n=be(e),Bst_w=await I().getRegistryEntry(t);if(!Bst_w)throw new Error("x");const Bst_k=await Bob_przedTrybem(t,Bst_w,n);return await I().updateRegistryEntry(t,{storageMode:n}),b===t&&(lt=n),await Bob_poTrybie(Bst_k),{userId:t,storageMode:n}}',
-    'async function PatientCheckpointRemoveUser(userId, password) { const PatientCheckpointSyncMark=Bob_oznacz(userId); try { await f(); } catch (e) { Bob_odznacz(userId, PatientCheckpointSyncMark); throw e; } finally { g(); } }',
-    'async function xa(t,e){ if(!r){ return W(A,(await I().getRegistryEntry(t)&&await I().removeRegistryEntry(W(A,t)),Bob_poRejestrze(t),await Bob_kasujKonto(t),true)); } return W(A,(await I().deleteUserDatabase(W(t,t)),await I().removeRegistryEntry(W(A,t)),Bob_poRejestrze(t),b===t&&kn("user-removed"),await Bob_kasujKonto(t),true)); }',
-    'function He(t){ Bem_przeglad(true); Bkr_wyczyscKarte(); $n.forEach(function(n){ n(e); }); try{go()}catch(x){r(x);} Bob_poOdblokowaniu(); Bkr_ponowDziennik(); }',
+    'async function PatientCheckpointRemoveUser(userId,password){let rawKey,PatientCheckpointSyncMark;try {if(!meta){if(!AccountRemovalPending(entry))throw e;}else{rawKey=await AccountPasswordKey(password,meta);}PatientCheckpointSyncMark=Bob_oznacz(userId);await f();} catch(e){if (PatientCheckpointSyncMark) Bob_odznacz(userId, PatientCheckpointSyncMark);throw e;}finally{g();}}',
+    'async function xa(t,authorization,Bru_z){const started=await Bmk_blokada(async function(){await authorization.verify();await SyncEpochPurgeProfile(t,ephemeral,authorization.resume,beginRemoval);if(authorization.resume){beginRemoval();return null;}beginRemoval();return {deletion:adapter.deleteUserDatabase(t)};});if(started)await started.deletion; await adapter.removeRegistryEntry(t); Bob_poRejestrze(t); if(b===t)kn("user-removed"); await Bob_kasujKonto(t,Bru_z); return true;}',
+    'function He(t){ PatientRecordEnsureHistory().catch(()=>{}); Bem_przeglad(true); Bkr_wyczyscKarte(); $n.forEach(function(n){ n(e); }); try{go()}catch(x){r(x);} Bob_poOdblokowaniu(); Bkr_ponowDziennik(); }',
     'async function Le(t,e){const A=b;PatientClinicalGuard(A);if(!T())throw new Error("x");if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: format.");Bem_zChmury(t);if(PatientPortablePayload(t))await PatientPortableModules();const N=new Set;Object.keys(m).forEach(function(P){N.add(P)});if(O){const P=Array.from(N);for(let F=0;F<P.length;F++){const j=P[F];w+=await Bsl_usunPacjenta(j,m[j],e,null)}for(let F=0;F<f.length;F++){const j=f[F];j&&j.patientId&&!N.has(j.patientId)&&await Bsl_zdejmijNagrobek(j.patientId,j.deletedAtISO,e)}}Bem_przegrane(t,N,e);let Bkz_n=0;await mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e);return W(A,{})}',
     'async function mergeLivePatientNotes(P,j,H,U,Qwl,Qmart,Qch,Qdn,e){for(const g of X)await Ac(g.id,async function(){const Qwp=await Qwl(g.patientId,M&&M.patientId);await P.putPatientNoteForUser(b,W(b,{id:g.id,patientId:Qwp})),Qch.push({id:g.id,patientId:Qwp,action:"merge"}),Qdn.add(g.id);if(Qwp!==g.patientId)Bem_wlasciciel(g.id,e)});return W(A,{})}',
     "async function Bsl_usunPacjenta(patientId, deletedAtISO, opcje, ctx) {\n  return W(A, Bsl_podBlokada(patientId, async function () {\n    const rekord = await I().getPatientForUser(b, patientId);\n    if (rekord && (rekord.lastSavedAtISO || '') > deletedAtISO) {\n      if (ile && rekord.snapshotCount !== ile) {\n        await I().putPatientForUser(b, W(b, rekord));\n      }\n      Bem_przegrany(patientId, deletedAtISO, opcje);\n      return W(A, 0);\n    }\n    let usunieta = 0;\n    if (rekord) {\n      if (ctx && !(await Bsl_koszUsuwanejKarty(ctx, patientId, opcje))) return W(A, 0);\n      await I().removePatientForUser(b, W(b, patientId));\n      usunieta = 1;\n    }\n    return W(A, usunieta);\n  }, opcje));\n}",
@@ -1148,7 +1262,9 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     "async function Jo(label,options){await Bmk_zmien(account,function(meta){return meta});state.assertCurrent();if(changed)Bem_zmiana('pref','wllists');if(scheduleChanged)Bem_zmiana('pref','wlsched');return result;}",
     "async function completeWaitlistBooking(request){await Bmk_zmien(account,function(meta){return meta});state.assertCurrent();if(result.removed.length){Bem_zmiana('pref','wllists');Bem_zmiana('pref','wlsched');}return result;}",
     "async function Bnp_poZapisie(id, kiedy, rev, patientId, o) {\n  if (k) {\n    await h.putPatientNoteTombstoneForUser(b, n);\n    Bem_zmiana('pnotetomb', id, o);\n    return undefined;\n  }\n}",
-    'async function Bsc_podBlokada(t,e,Bsc_s){for(let d=0;d<o.length;d+=1)await I().putSnapshotForUser(b,W(b,o[d])),Bpz_pilnuj(Bsc_s),Bem_zmiana("snap",{patientId:e,snapshotId:o[d].snapshotId},Bsc_s),a+=1;}',
+    'async function PatientRecordMergeProtected(t,e,Bsc_s){for(let d=0;d<o.length;d+=1)await I().putSnapshotForUser(b,W(b,o[d])),Bpz_pilnuj(Bsc_s),Bem_zmiana("snap",{patientId:e,snapshotId:o[d].snapshotId},Bsc_s),a+=1;}',
+    "async function Bsc_podBlokada(){const saveOptions={async commit(){await adapter.commitPatientImportForUser(account,plan);check();for(const record of sourceRows)Bem_zmiana('snap',{patientId:targetId,snapshotId:record.snapshotId},session);}};}",
+    "async function PatientRecordMergeAncillary(){if(kept)effects.push(()=>{Bem_zmiana('pnotetomb',id,session);});}",
     "async function Bkz_poImporcie(snapshotIds) {\n  const przepisane = [];\n  await Bkz_zmienListe([], t);\n  if (przepisane.length) Bem_zmiana('snap', przepisane);\n  return 1;\n}",
     "async function Bkz_przywrocWSesji(patientId, snapshotId, Bses_o) {\n  const naglowekKarty = await Bkz_przebudujNaglowek(karta, z, Bses_o);\n  if (naglowekKarty) Bem_zmiana('snap', { patientId: karta, snapshotId: snapshotId }, Bses_o);\n  return 1;\n}",
     "async function Bkz_doKosza(patientId, snapshotId, opcje) {\n  Bem_krokStart();\n  try {\n  return await Ap('pat:' + patientId, async function () {\n    if (!(await Bkz_jest(snapshotId))) await Bkz_zmienListe([wpis], []);\n    Bem_zmiana('stomb', snapshotId);\n    return {};\n  }, { timeoutMs: 3e4 });\n  } finally {\n    Bem_krokKoniec();\n  }\n}",
@@ -1169,18 +1285,37 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
   it('samokontrola literału miejsc: użycie wyniku, await, return, miejsce spoza literału, zła kolejność w xa albo He i wynik oznaczenia poza Bob_odznacz — czerwone; formy z literału zielone', () => {
     expect(miejscaPozaBlokiem(DOBRE)).toEqual({ miejsca: MIEJSCA_POZA_BLOKIEM, bledy: [] });
     const zle = [
+      DOBRE.replace('Bev_transport(slot,eid)', 'Bev_transport(eid,slot)'),
+      DOBRE.replace('await adapter.commitPatientImportForUser(account,plan);check();', 'check();await adapter.commitPatientImportForUser(account,plan);'),
+      DOBRE.replace("if(kept)effects.push(()=>{Bem_zmiana", "if(kept)fire(()=>{Bem_zmiana"),
+      DOBRE.replace('await I().putSnapshotForUser(b,W(b,o[d])),Bpz_pilnuj(Bsc_s),', 'Bpz_pilnuj(Bsc_s),await I().putSnapshotForUser(b,W(b,o[d])),'),
+      DOBRE.replace('const ciphertext=await V(plain);', 'const ciphertext=await V(payload);'),
+      DOBRE.replace('PatientRecordOpenHeader(row,card.patientId)', 'PatientRecordOpenHeader(row,otherId)'),
+      DOBRE.replace('PatientTransferComparisonHeader(card.header,local.header)', 'PatientTransferComparisonHeader(local.header,local.header)'),
+      DOBRE.replace('PatientTransferEqual(local,{...card,header:PatientTransferComparisonHeader(card.header,local.header),snapshots:[]})', 'PatientTransferEqual(local,local)'),
+      DOBRE.replace('PatientRecordOpenSnapshot(row,card.patientId,version.snapshotId)', 'PatientRecordOpenSnapshot(row,card.patientId,otherVersion)'),
+      DOBRE.replace('===0 && !decoded?.visit && !version?.payload?.visit', '===0'),
+      DOBRE.replace('PatientTransferEqual(Bev_wersja(row,plain),version)', 'PatientTransferEqual(Bev_wersja(row,plain),otherVersion)'),
+      DOBRE.replace('const ciphertext=await V(plain);', 'const ciphertext=await other(plain);'),
+      DOBRE.replace('await source.verify();',''),
+      DOBRE.replace('expected.epoch!==0','expected.epoch!==1'),
+      DOBRE.replace('eid:expected.eid},null,source)', 'eid:env.eid},null,source)'),
       DOBRE.replace('Bob_poOdblokowaniu();', 'const x = Bob_poOdblokowaniu();'),
       DOBRE.replace('function He(t){', 'async function He(t){').replace('Bob_poOdblokowaniu();', 'await Bob_poOdblokowaniu();'),
       DOBRE.replace('Bob_poOdblokowaniu();', 'return Bob_poOdblokowaniu();'),
       DOBRE.replace('Bob_poOdblokowaniu();', 'Bob_poOdblokowaniu().then(f);'),
       DOBRE.replace('try{go()}catch(x){r(x);} Bob_poOdblokowaniu();', 'Bob_poOdblokowaniu(); try{go()}catch(x){r(x);}'),
-      DOBRE.replace(',Bob_poRejestrze(t),b===t&&kn("user-removed"),await Bob_kasujKonto(t),true', ',Bob_poRejestrze(t),await Bob_kasujKonto(t),b===t&&kn("user-removed"),true'),
-      DOBRE.replace('await I().deleteUserDatabase(W(t,t)),await I().removeRegistryEntry(W(A,t)),Bob_poRejestrze(t)', 'await I().deleteUserDatabase(W(t,t)),Bob_poRejestrze(t),await I().removeRegistryEntry(W(A,t))'),
-      DOBRE.replace(',Bob_poRejestrze(t),await Bob_kasujKonto(t),true));', ',Bob_poRejestrze(t),Bob_kasujKonto(t),true));'),
-      DOBRE.replace(',Bob_poRejestrze(t),await Bob_kasujKonto(t),true));', ',Bob_poRejestrze(t),true)); await Bob_kasujKonto(t);'),
+      DOBRE.replace('if(b===t)kn("user-removed"); await Bob_kasujKonto(t,Bru_z);','await Bob_kasujKonto(t,Bru_z); if(b===t)kn("user-removed");'),
+      DOBRE.replace('await adapter.removeRegistryEntry(t); Bob_poRejestrze(t);','Bob_poRejestrze(t); await adapter.removeRegistryEntry(t);'),
+      DOBRE.replace('await Bob_kasujKonto(t,Bru_z);', 'Bob_kasujKonto(t,Bru_z);'),
+      DOBRE.replace('await Bob_kasujKonto(t,Bru_z);','if(b) await Bob_kasujKonto(t,Bru_z);'),
       DOBRE.replace('Bob_odznacz(userId, PatientCheckpointSyncMark);', 'Bob_odznacz(userId, PatientCheckpointSyncMark); h(PatientCheckpointSyncMark);'),
-      DOBRE.replace('catch (e) { Bob_odznacz(userId, PatientCheckpointSyncMark); throw e; } finally { g(); }', 'catch (e) { throw e; } finally { g(); } Bob_odznacz(userId, PatientCheckpointSyncMark);'),
-      DOBRE.replace('const PatientCheckpointSyncMark=Bob_oznacz(userId);', 'let PatientCheckpointSyncMark=Bob_oznacz(userId);'),
+      DOBRE.replace('catch(e){if (PatientCheckpointSyncMark) Bob_odznacz(userId, PatientCheckpointSyncMark);throw e;}finally{g();}', 'catch(e){throw e;}finally{if (PatientCheckpointSyncMark) Bob_odznacz(userId, PatientCheckpointSyncMark);}'),
+      DOBRE.replace('beginRemoval();return {deletion:', 'return {deletion:'),
+      DOBRE.replace('await authorization.verify();await SyncEpochPurgeProfile', 'await SyncEpochPurgeProfile'),
+      DOBRE.replace('if(started)await started.deletion;', ''),
+      DOBRE.replace('rawKey=await AccountPasswordKey(password,meta);','rawKey=meta;'),
+      DOBRE.replace('if(!AccountRemovalPending(entry))throw e;', 'if(!entry)throw e;'),
       `${DOBRE}\nfunction Inna() { Bob_poRejestrze(u); }`,
       `${DOBRE}\nfunction fs() { Bem_partia(1); }`,
       DOBRE.replace('try{go()}catch(x){r(x);} Bob_poOdblokowaniu(); Bkr_ponowDziennik(); }', 'try{go()}catch(x){r(x);} Bkr_ponowDziennik(); }').replace('$n.forEach(function(n){ n(e); });', '$n.forEach(function(n){ n(e); Bob_poOdblokowaniu(); });'),
@@ -1276,7 +1411,7 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
   });
 
   it('samokontrola form przeglądu kolejki (E2-PR3a4): Bem_przeglad nie pierwsze w He, po słuchaczach, z argumentem innym niż true, w innej funkcji, z użytym wynikiem albo z await; Bem_zChmury przed sprawdzeniem ładunku, nie tuż po nim, w bloku zagnieżdżonym, z innym argumentem, z użytym wynikiem albo z await — czerwone', () => {
-    const HE = 'function He(t){ Bem_przeglad(true); Bkr_wyczyscKarte(); $n.forEach(';
+    const HE = 'function He(t){ PatientRecordEnsureHistory().catch(()=>{}); Bem_przeglad(true); Bkr_wyczyscKarte(); $n.forEach(';
     const LE = 'if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: format.");Bem_zChmury(t);';
     const SPR = 'if(!t||typeof t!="object")throw new Error("VildaVault.mergeSyncPayload: format.");';
     // Literał miejsc bez zmian — czerwone wyłącznie z reguły formy.
@@ -1310,7 +1445,7 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     const zle = [
       DOBRE.replace('Bem_przeglad(true);', 'const p = Bem_przeglad(true);'),
       DOBRE.replace('Bem_przeglad(true);', 'Bem_przeglad(true).then(f);'),
-      DOBRE.replace('function He(t){ Bem_przeglad(true);', 'async function He(t){ await Bem_przeglad(true);'),
+      DOBRE.replace('function He(t){ PatientRecordEnsureHistory().catch(()=>{}); Bem_przeglad(true);', 'async function He(t){ await Bem_przeglad(true);'),
       DOBRE.replace(HE, 'function He(t){ Bkr_wyczyscKarte(); $n.forEach('),
       `${DOBRE.replace(HE, 'function He(t){ Bkr_wyczyscKarte(); $n.forEach(')}\nfunction Fa(t){ Bem_przeglad(true); He("login"); }`,
       DOBRE.replace(LE, `${SPR}const p=Bem_zChmury(t);`),
@@ -1415,7 +1550,7 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     expect(ZRODLO.slice(0, a).endsWith('}\n'), 'blok zaczyna się od nowej linii po klamrze Bsl_usunPacjenta').toBe(true);
   });
 
-  it('U2(a) (E2-PR2b, E2-PR3a1): znacznik magazynu kolejki dokładnie raz, za literałem Bev_EKSPORT, przed znacznikiem końca; Bob_ w części Bev_ wyłącznie w tym literale (18 kluczy magazynu kolejki i kwarantanny z markSyncCaughtUp z E2-PR4c) i jedno Bob_wKasowaniu w Bev_start', () => {
+  it('U2(a) (E2-PR2b, E2-PR3a1): znacznik magazynu kolejki dokładnie raz, za literałem Bev_EKSPORT, przed znacznikiem końca; Bob_ w części Bev_ wyłącznie w tym literale (18 kluczy magazynu kolejki i kwarantanny z markSyncCaughtUp z E2-PR4c) oraz kontrole usuwania konta w Bev_start i Bev_zastosuj', () => {
     znacznikRaz();
     expect(ZNACZNIK_MAGAZYNU.includes('Bob_'), 'tekst znacznika bez Bob_').toBe(false);
     const { a, z, i, bev } = czesci();
@@ -1428,11 +1563,13 @@ describe('U2(a): identyfikatory Bev_, Bob_ i Bem_ tylko w bloku; _eventLog dokł
     const start = ZRODLO.indexOf('function Bev_start(');
     const poza = wBev.filter((x) => x.poz < lit.start || x.poz >= lit.koniec);
     const wStart = start >= 0 ? start + wytnijFunkcje(ZRODLO.slice(start), 'Bev_start').length : -1;
-    // E2-PR4e2 (P-SYNC-NADAWCA-WPIECIA): dwa Bob_wKasowaniu w Bev_zastosuj — usuwanie konta na wejściu i po odszyfrowaniu.
+    // Bev_zastosuj sprawdza usuwanie konta na wejściu, po odszyfrowaniu i po asynchronicznym sprawdzeniu tożsamości.
     const zast = ZRODLO.indexOf('async function Bev_zastosuj(');
     const wZast = zast >= 0 ? zast + wytnijFunkcje(ZRODLO.slice(zast), 'Bev_zastosuj').length : -1;
     const gdzieBev = (x) => (x.poz > start && x.poz < wStart ? ' w Bev_start' : x.poz > zast && x.poz < wZast ? ' w Bev_zastosuj' : '');
-    expect(poza.map((x) => `${x.nazwa}${gdzieBev(x)}`), 'Bob_ w części Bev_ poza literałem eksportu').toEqual(['Bob_wKasowaniu w Bev_start', 'Bob_wKasowaniu w Bev_zastosuj', 'Bob_wKasowaniu w Bev_zastosuj']);
+    expect(poza.map((x) => `${x.nazwa}${gdzieBev(x)}`), 'Bob_ w części Bev_ poza literałem eksportu').toEqual(['Bob_wKasowaniu w Bev_start', 'Bob_wKasowaniu w Bev_zastosuj', 'Bob_wKasowaniu w Bev_zastosuj', 'Bob_wKasowaniu w Bev_zastosuj']);
+    const admission = wytnijFunkcje(ZRODLO, 'Bev_zastosuj');
+    expect(admission).toMatch(/await LegacyEventIdentity\(tresc, expected, source\);\s*assertCurrent\(\);\s*if \(Bses_zmieniona\(s\) \|\| Bob_wKasowaniu\(b\)\) return Bev_poSesji\(\);/);
     expect(KLUCZE_MAGAZYNU).toHaveLength(18);
     expect(wBev.length - poza.length, 'Bob_ w literale eksportu: 18 kluczy magazynu kolejki i kwarantanny (z markSyncCaughtUp)').toBe(KLUCZE_MAGAZYNU.length);
     const pary = [...lit.tekst.matchAll(/(\w+)\s*:\s*(Bob_[A-Za-z0-9_$]*)/g)].map((m) => m[1]);
@@ -1517,10 +1654,11 @@ describe('U2(b): pliki produktu poza sejfem nie znają nowego API', () => {
         // This source is compiled verbatim into the hash-pinned vault. The same
         // four call sites are checked on the AST above. Every other name here
         // remains subject to the product-wide scan below.
-        expect(() => restoreVisitTrashBaseline(ZRODLO)).not.toThrow();
-        // The atomic profile layer is independently hash-checked and reversed;
-        // then the original compiled Trash source must still match exactly.
-        expect(ile(restoreProfileTrashBaseline(ZRODLO), tresc), 'czytelne źródło kosza dokładnie raz w sejfie').toBe(1);
+        // Reverse the later layers once. Then verify this exact intermediate
+        // image with the visit-trash boundary before inspecting the four calls.
+        const profileBaseline = restoreProfileTrashBaseline(ZRODLO);
+        expect(() => restoreVisitTrashBaseline(profileBaseline)).not.toThrow();
+        expect(ile(profileBaseline, tresc), 'czytelne źródło kosza dokładnie raz w sejfie').toBe(1);
         const calls = /\bBem_(?:krokStart|krokKoniec|zmiana)(?=\()/g;
         expect(tresc.match(calls)).toEqual(['Bem_krokStart', 'Bem_zmiana', 'Bem_zmiana', 'Bem_krokKoniec']);
         tresc = tresc.replace(calls, '');
@@ -1536,7 +1674,7 @@ describe('U2(b): pliki produktu poza sejfem nie znają nowego API', () => {
       for (const re of WZORCE) if (re.test(tresc)) winne.push(`${plik}: ${re}`);
     }
     expect(winne).toEqual([]);
-  });
+  }, 30_000);
 
   it('E2-PR4c i E2-PR4d (P-SYNC-DRENAZ-ZDARZEN, P-SYNC-NADAWCA): vilda_sync.js zna tylko API drenażu z kwarantanną i nadawcy — _eventLog dokładnie raz (opakowanie konta Bpw_sejfKonta), zastosowanie zdarzenia, kwarantanna, podsumowanie wyniku, markSyncCaughtUp, partie kolejki, emissionsSettled, onBulkChange i sweepOutbox; bez dopisania, odrzucenia całej kolejki, bramki, szyfrowania ani buildera', () => {
     const tresc = fs.readFileSync(path.join(KORZEN, 'vilda_sync.js'), 'utf8');

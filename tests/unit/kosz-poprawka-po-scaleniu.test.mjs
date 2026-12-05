@@ -30,6 +30,7 @@
 // magazynu nagrobków kart.
 // Prawdziwy vilda_vault.js w uprzęży tests/support/urzadzenie-sync.mjs; dane WYŁĄCZNIE FIKCYJNE („Testowy Jan…”), bez PESEL.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
+import { sealTestEvent } from '../support/bound-legacy-event.mjs';
 import { utworzAtrapeWorkera, zegarSterowany } from '../support/atrapa-workera-sync.mjs';
 import { sprzatnijUrzadzenia, utworzUrzadzenie } from '../support/urzadzenie-sync.mjs';
 import { zrodlaStarszej } from '../support/starsza-aplikacja.mjs';
@@ -127,14 +128,21 @@ const blad = async (f) => { try { await f(); return null; } catch (e) { return (
 // Koperty urządzenia (wersje kart, nagrobki kart, wpisy Kosza) zaszyfrowane jak z kolejki.
 async function koperty(d, { wersje = [], nagrobki = [], kosz = [] }) {
   const ev = d.vault._eventLog;
-  const z = async (k) => (await ev.encryptEvent(k)).env;
+  const z = k => sealTestEvent(d.vault, k);
   const out = [];
   for (const [P, sid] of wersje) out.push(await z(await ev.buildSnapshotEvent(P, sid, null)));
   for (const P of nagrobki) out.push(await z(await ev.buildPatientTombstoneEvent(P, null)));
   for (const sid of kosz) out.push(await z(await ev.buildSnapshotTombstoneEvent(sid, null)));
   return out;
 }
-async function stosuj(d, lista) { const r = []; for (const env of lista) { krok(); r.push((await d.vault._eventLog.applyEncryptedEvent(env)).status); } return r; }
+async function stosuj(d, lista) {
+  const wyniki = [];
+  for (const { env, expected } of lista) {
+    krok();
+    wyniki.push((await d.vault._eventLog.applyEncryptedEvent(env, expected)).status);
+  }
+  return wyniki;
+}
 const wersjeKarty = async (d, P) => (await d.adapter.listSnapshotsForUser(uid(d), P)).map((s) => [P, s.snapshotId]);
 async function pelne(pary) { const w = []; for (const [z, na] of pary) { krok(); w.push(await blad(() => scal(z, na))); } return w.filter(Boolean); }
 
@@ -152,12 +160,15 @@ async function nowySwiat() {
 }
 async function swiat(o = {}) {
   await nowySwiat();
-  const K = await urzadzenie('K', o.Kstary ? { zrodla: zrodlaStarszej('S276') } : {});
+  let K = await urzadzenie('K', o.Kstary ? { zrodla: zrodlaStarszej('S276') } : {});
+  // Starszy klient odtwarza wskazane karty przez swój własny zapis i klucz konta.
+  let T = o.Tstary ? await blizniak(K,'T',{zrodla:zrodlaStarszej('S276')}) : null;
   const { P: X, ids: [v] } = await karta(K, 1, [20, 21]);
   const { P: Y } = await karta(K, 2, [30]);
   const Z = o.lancuch ? (await karta(K, 3, [40])).P : null;
   if (o.gwiazdkaK) { krok(); await K.vault.setSnapshotPinned(X, v, true); }
-  const T = await blizniak(K, 'T', o.Tstary ? { zrodla: zrodlaStarszej('S276') } : {});
+  if (T) await scal(K,T);
+  else T=await blizniak(K,'T');
   const et = { [X]: 'X', [Y]: 'Y', ...(Z ? { [Z]: 'Z' } : {}) };
   if (o.zmiana === 'przywroc') { krok(); await T.vault.moveSnapshotToTrash(X, v); }
   krok(); await K.vault.mergePatients(X, Y);
@@ -176,7 +187,17 @@ async function swiat(o = {}) {
   if (o.notatka) { krok(); await T.vault.savePatientNote({ patientId: X, title: 'Notatka N', body: 'Fikcyjna treść', category: 'inne' }); }
   let n2 = null;
   if (o.nowa) { krok(); n2 = (await T.vault.savePatient(naglowek(1, { masa: 55 }), { dedup: false, patientId: X })).snapshotId; }
-  return { K, T, X, Y, Z, Q, v, n2, et, wpis: (await koszWpisy(K, v)).map((e) => (maPole(e) ? 'z chwilą' : 'bez chwili')) };
+  const wpis=(await koszWpisy(K,v)).map(e=>maPole(e)?'z chwilą':'bez chwili');
+  if (o.Kstary || o.Tstary) {
+    const source=o.Kstary ? K : T, target=o.Kstary ? T : K;
+    await expect(scal(source,target)).rejects.toMatchObject({code:'PATIENT_RECORD_UPDATE_REQUIRED'});
+    // Otwieramy rzeczywisty trwały stan starszego klienta po aktualizacji.
+    // Pierwszą zaakceptowaną kopię wytwarza już aplikacja sprawdzająca zapisy.
+    const updated=await blizniak(source,`${o.Kstary ? 'K' : 'T'} po aktualizacji`);
+    if(o.Kstary) K=updated;
+    else T=updated;
+  }
+  return { K, T, X, Y, Z, Q, v, n2, et, wpis };
 }
 // Przebieg: dostawa ('zdarzenia T→K' | 'zdarzenia K→T' | 'pełne T→K' | 'pełne K→T') — W1, potem cztery pełne wymiany — W4.
 async function przebieg(o, dostawa) {

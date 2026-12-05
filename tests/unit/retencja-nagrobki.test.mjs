@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -57,7 +58,7 @@ async function urzadzenie({ automat = false } = {}) {
   v.setStorageAdapter(pamiec);
   okna.set(v, win);
   adaptery.set(v, pamiec);
-  await v.createUser(`Retencja#Nagrobki!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win,`Retencja#Nagrobki!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
   return v;
 }
 

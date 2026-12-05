@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -18,7 +19,7 @@ async function device() {
   for (const file of ['vilda_crypto.js', 'vilda_vault.js', 'vilda_care_plans.js']) loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   const password = 'Fikcyjny#Lineage!' + ++serial;
-  await vault.createUser(password, { iterations: 10000, label: 'Fikcyjny sejf historii planu', deferServerContact: true });
+  await profilTegoSamegoKonta(win, password, { iterations: 10000, label: 'Fikcyjny sejf historii planu', deferServerContact: true });
   const patientId = (await vault.savePatient({ name: 'Fikcyjna Alicja Historia', user: { sex: 'F', age: 12, height: 150, weight: 40 } })).patientId;
   return { win, vault, adapter, password, patientId, userId: vault.getCurrentUser().userId };
 }

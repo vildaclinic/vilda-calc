@@ -1,3 +1,5 @@
+import { profilTegoSamegoKonta, czytnikRekordowTegoKonta } from '../support/profil-tego-samego-konta.mjs';
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -63,11 +65,11 @@ async function urzadzenie(nazwa) {
   const { adapter } = zLicznikiem(baza, licz);
   v.setStorageAdapter(adapter);
   const haslo = `Naglowek#Najnowszej!2026${licznik}aa`;
-  const u = await v.createUser(haslo, { label: `${nazwa}${licznik}`, iterations: 10000 });
+  const u = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${licznik}`, iterations: 10000 });
   const zdarzenia = [];
   v.onPatientSaved((e) => { zdarzenia.push(e); });
   const zeruj = () => { Object.keys(licz).forEach((k) => { delete licz[k]; }); };
-  return { nazwa, v, baza, uid: u.userId, haslo, licz, zeruj, zdarzenia };
+  return { nazwa, v, baza, context:await czytnikRekordowTegoKonta(win), uid: u.userId, haslo, licz, zeruj, zdarzenia };
 }
 let zegar = Date.parse('2026-10-20T09:00:00Z');
 function przesunZegar(ms) { zegar += ms; vi.setSystemTime(zegar); return new Date(zegar).toISOString(); }
@@ -98,10 +100,10 @@ async function popraw(d, pid, sid, zmien, opcje = { preserveSavedAt: true }) {
   zmien(pl);
   return d.v.updateSnapshotPayload(pid, sid, pl, opcje);
 }
-// Nagłówek zapisany przez dawną wersję aplikacji (np. po edycji starszej wersji przed tą zmianą): wprost w magazynie.
+// Uwierzytelniony nagłówek z dawnego stanu karty (np. po edycji starszej wersji).
 async function wpiszNaglowek(d, pid, h) {
   const rek = await d.baza.getPatientForUser(d.uid, pid);
-  await d.baza.putPatientForUser(d.uid, Object.assign({}, rek, { headerCipher: await d.v.encryptPayloadForCurrentUser(h) }));
+  await d.baza.putPatientForUser(d.uid, Object.assign({}, rek, { headerCipher: await d.context.sealHeader(pid,h) }));
 }
 const JAN = 'Testowy Jan|Testowy/Jan|2020-01-01|M';
 
@@ -155,8 +157,10 @@ describe('P-NAGLOWEK-NAJNOWSZEJ: zmiany na tym urządzeniu', () => {
     const s3 = await zapisz(A, zapis('Poprawny Jan', '2020-04-04', 72), { patientId: pid });
     const rek = (await A.baza.listSnapshotsForUser(A.uid, pid)).find((s) => s.snapshotId === s3.snapshotId);
     await A.baza.putSnapshotForUser(A.uid, Object.assign({}, rek, { payloadCipher: Object.assign({}, rek.payloadCipher, { data: rek.payloadCipher.data.slice(0, -8) + 'AAAAAAAA' }) }));
-    expect((await A.v.getPatient(pid)).snapshots[0].payload, 'kontrola: najnowsza nieczytelna').toBe(null);
-    await popraw(A, pid, s1.snapshotId, (pl) => { pl.name = 'Starszy Jan'; });
+    const before = await A.baza.listSnapshotsForUser(A.uid, pid);
+    await expect(A.v.getPatient(pid)).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
+    await expect(popraw(A, pid, s1.snapshotId, (pl) => { pl.name = 'Starszy Jan'; })).rejects.toMatchObject({code:'PATIENT_RECORD_INVALID'});
+    expect(await A.baza.listSnapshotsForUser(A.uid, pid)).toEqual(before);
     expect(await naglowek(A, pid)).toBe('Poprawny Jan|Poprawny/Jan|2020-04-04|M|6l0m');
   });
 
@@ -174,7 +178,7 @@ describe('P-NAGLOWEK-NAJNOWSZEJ: zmiany na tym urządzeniu', () => {
       const s3 = await zapisz(c.B, zapis('Testowy Jan', '2020-01-01', 72), { patientId: c.pid });
       const lad = kopia(await c.B.v.exportSyncPayload());
       delete lad.patients.find((x) => x.patientId === c.pid).snapshots.find((x) => x.snapshotId === s3.snapshotId).payload.name;
-      await c.A.v.mergeSyncPayload(lad);
+      await c.A.v.mergeSyncPayload(await signFictionalTransfer(c.A.context,'full',lad));
       expect((await c.A.v.getPatient(c.pid)).snapshots[0].snapshotId, 'kontrola: najnowsza to wersja bez imienia').toBe(s3.snapshotId);
       expect(await naglowek(c.A, c.pid), 'scalanie zostawia nagłówek').toBe(JAN + '|5l6m');
       const C = await urzadzenie('C');
@@ -280,11 +284,12 @@ describe('P-NAGLOWEK-NAJNOWSZEJ: odbiorca synchronizacji', () => {
     const lad = kopia(await c.B.v.exportSyncPayload());
     const k = lad.patients.find((p) => p.patientId === c.pid);
     k.header = Object.assign({}, k.header, { name: 'Stary Jan', lastName: 'Stary', firstName: 'Jan', dobISO: '2019-12-31' });
-    const w = await c.A.v.mergeSyncPayload(kopia(lad));
+    const clinical=await signFictionalTransfer(c.A.context,'full',lad);
+    const w = await c.A.v.mergeSyncPayload(kopia(clinical));
     expect(w.addedSnapshotCount, 'kontrola: nowa wersja').toBe(1);
     expect(await naglowek(c.A, c.pid)).toBe(`${JAN}|6l0m`);
     const C = await urzadzenie('C');
-    await C.v.mergeSyncPayload(kopia(lad));
+    await C.v.mergeSyncPayload(kopia(clinical));
     expect(await naglowek(C, c.pid)).toBe(`${JAN}|6l0m`);
   });
 

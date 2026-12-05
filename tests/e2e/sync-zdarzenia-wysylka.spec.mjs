@@ -258,8 +258,7 @@ test("E2-PR4d: flaga '0' — zapis karty, pobranie i chowanie strony bez POST /e
 //    w sejfie B, kursor B o jeden, odświeżenie widoku; ta sama ramka u A — własne zdarzenie.
 // 6) Flaga '1', ramka powłoki: strona w iframe (notatki.html?embedded=1, ta sama karta) zapisuje notatkę — ramka nie
 //    wysyła sama (bez POST /events, beaconu i POST /delta z ramki), ping vilda-sync-data, wysyła okno nadrzędne.
-// 7) Flaga '0', dwa urządzenia: zapis karty — delta beaconem (POST /delta) jak dotąd, bez POST /events; ramka
-//    u B stosowana jak dotąd (applyEncryptedDelta), kursor B bez zmian (zielony także na bazie).
+// 7) Flaga '0', dwa urządzenia: A publikuje pełną kopię. B odczytuje z niej kartę i notatkę, kursor bez zmian.
 async function drugieUrzadzenie(browser, context, atrapa, userId) {
   const stan = await context.storageState({ indexedDB: true });
   for (const o of stan.origins) {
@@ -310,10 +309,14 @@ test("E2-PR4e1: vilda-event-log-v1 = '1' — dwa urządzenia: notatka idzie kole
     expect(atrapa.zadania.filter((z) => z.trasa === 'delta'), 'bez POST /delta (beaconu)').toEqual([]);
     const fr = ramkaZAtrapy(atrapa);
     expect(fr && fr.seq, 'ramka zdarzenia z seq').toBe(k0 + 1);
-    // B: ramka do integracji (tak woła ją vilda_realtime.js)
+    // Integracja B potwierdza wiersz z ramki przez niezależny odczyt dziennika.
+    const odbior = atrapa.zadania.length;
     await pageB.evaluate((r) => window.VildaSyncIntegration.applyDelta(r.payload, r), fr);
     await expect.poll(() => pageB.evaluate(async (p) => (await window.VildaVault.listPatientNotesForPatient(p)).map((n) => n.title), pid), { timeout: 15_000 }).toEqual(['Fikcyjna notatka e2e']);
     expect(await kursorStrony(pageB, slot), 'kursor B o jeden').toBe(k0 + 1);
+    expect(atrapa.zadania.slice(odbior)).toContainEqual(expect.objectContaining({
+      urzadzenie: 'B', trasa: 'changes', metoda: 'GET', zapytanie: `?since=${k0}&limit=1`, status: 200,
+    }));
     await expect.poll(() => pageB.evaluate(() => window.__scalone), { timeout: 5_000 }).toBeGreaterThan(0);
     // Własne potwierdzone zdarzenie też zalicza następny numer.
     const kA = await kursorStrony(page, slot);
@@ -370,24 +373,25 @@ test("E2-PR4e1: vilda-event-log-v1 = '1' — ramka powłoki: notatka zapisana w 
   expect(naruszenia(atrapa)).toEqual([]);
 });
 
-test("E2-PR4e1: flaga '0' — dwa urządzenia: karta idzie deltą beaconem jak dotąd (bez POST /events), ramka u B przez applyEncryptedDelta, kursor B bez zmian", async ({ page, context, browser }) => {
+test("E2-PR4e1: flaga '0' — pełna kopia przenosi kartę i notatkę między urządzeniami, kursor pozostaje bez zmian", async ({ page, context, browser }) => {
   test.setTimeout(120_000);
   const { atrapa, userId } = await przygotujNadawce(page, context, '0');
   const { ctxB, pageB, slot, log } = await drugieUrzadzenie(browser, context, atrapa, userId);
   try {
     expect(log).toBe(false);
     const k0 = await kursorStrony(pageB, slot);
-    const pid = await page.evaluate(async () => (await window.VildaVault.savePatient({
-      name: 'Testowa Ewa',
-      user: { lastName: 'Testowa', firstName: 'Ewa', sex: 'F', age: 9, ageMonths: 4, height: 133, weight: 29 },
-    }, { dedup: false })).patientId);
-    await expect.poll(() => atrapa.zadania.filter((z) => z.trasa === 'delta').length, { timeout: 15_000 }).toBeGreaterThan(0);
-    const fr = ramkaZAtrapy(atrapa);
-    expect(fr, 'ramka delty').toBeTruthy();
-    await pageB.evaluate((r) => window.VildaSyncIntegration.applyDelta(r.payload, r), fr);
-    await expect.poll(() => pageB.evaluate(async (p) => !!(await window.VildaVault.getPatient(p).catch(() => null)), pid), { timeout: 15_000 }).toBe(true);
-    expect(await kursorStrony(pageB, slot), 'kursor B bez zmian').toBe(k0);
-    expect(zadaniaEvents(atrapa)).toEqual([]);
+    await page.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
+    const przed = pelneWysylki(atrapa, 'strona');
+    const pid = await zapiszKarteINotatke(page, 'Ewa');
+    await expect.poll(() => pelneWysylki(atrapa, 'strona'), { timeout: 20_000 }).toBeGreaterThan(przed);
+    const odczyt = atrapa.zadania.length;
+    await pageB.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
+    const zB = atrapa.zadania.slice(odczyt).filter(z => z.urzadzenie === 'B' && z.status === 200).map(z => z.trasa);
+    expect(zB).toContain('snapshot');
+    expect(zB).toContain('blob');
+    expect(await stanKart(pageB)).toEqual({ karty: [pid], notatki: [pid + '|Fikcyjna notatka Ewa|Fikcyjna treść.'] });
+    expect(await kursorStrony(pageB, slot)).toBe(k0);
+    expect(atrapa.zadania.filter(z => ['events', 'delta'].includes(z.trasa))).toEqual([]);
     expect(naruszenia(atrapa)).toEqual([]);
   } finally {
     await ctxB.close();

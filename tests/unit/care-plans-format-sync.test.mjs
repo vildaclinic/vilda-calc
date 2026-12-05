@@ -1,3 +1,4 @@
+import { sealTestDelta } from '../support/bound-legacy-event.mjs';
 import { fictionalSnapshotHead, fictionalSnapshotResponse } from '../support/fictional-snapshot.mjs';
 import { utworzIndexedDB } from '../support/atrapa-indexeddb.mjs';
 import { fictionalResponseBody } from '../support/fictional-response-body.mjs';
@@ -32,6 +33,7 @@ async function fixture(protectedSide) {
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter(); vault.setStorageAdapter(adapter);
   await vault.createUser('Fikcyjny#FormatTransport!26', { label: 'Fikcyjna lekarka formatów', iterations: 1000 });
   devices.push(vault);
+  const initialSnapshot=await vault.exportSyncPayload();
   const userId = vault.getCurrentUser().userId;
   const patientId = (await vault.savePatient({ name: 'Fikcyjny Jan Format', user: { sex: 'M', age: 12, height: 150, weight: 40 } })).patientId;
   const created = await vault.mutateCarePlan({ patientId, operationId: 'fictional-format-create', action: 'create', title: 'Fikcyjny plan formatu', goal: 'Fikcyjny początek.' });
@@ -59,17 +61,20 @@ async function fixture(protectedSide) {
       bodyCipher: await vault.encryptPayloadForCurrentUser(localPlain) });
   }
   const rejectedParent = await adapter.getPatientNoteForUser(userId, planId);
-  const payload = notes => ({ ...exported, patients: [], snapshots: [], patientNotes: notes, credential: undefined, passkeys: undefined });
-  const deltas = [{ seq: 1, eid:'fictional-first', payload: await vault.encryptPayloadForCurrentUser(payload([incoming])) },
-    { seq: 2, eid:'fictional-second', payload: await vault.encryptPayloadForCurrentUser(payload([followingNote])) }];
+  // A care-note delta carries only its ordinary note section.
+  const payload = notes => ({ schemaVersion:2, patientNotes:notes });
+  const deltas = await Promise.all([incoming,followingNote].map(async (note,index) => {
+    const { env,expected } = await sealTestDelta(vault,payload([note]));
+    return { seq:index+1,eid:expected.eid,payload:env };
+  }));
   const {slotId,syncEncKey}=await vault.getSyncMaterial();
-  const iv=crypto.getRandomValues(new Uint8Array(12)), plain=new TextEncoder().encode(JSON.stringify(payload([])));
+  const iv=crypto.getRandomValues(new Uint8Array(12)), plain=new TextEncoder().encode(JSON.stringify(initialSnapshot));
   const cipher=new Uint8Array(await crypto.subtle.encrypt({name:'AES-GCM',iv},syncEncKey,plain));
   const bytes=new Uint8Array(iv.length+cipher.length); bytes.set(iv); bytes.set(cipher,iv.length);
   const head=fictionalSnapshotHead(slotId,bytes);
   await vault.confirmLegacySnapshot(head,true);
   win.localStorage.setItem('vilda-sync-state-v1:'+slotId,JSON.stringify({registered:true,localEtag:head.etag,lastSyncAt:null}));
-  const cursorKey='vilda-sync-cursor-v2:0:'+slotId+':'+encodeURIComponent(userId);
+  const cursorKey='vilda-sync-cursor-v3:0:'+slotId+':'+encodeURIComponent(userId);
   const requests = [], outcomes = [], applyErrors = [], appliedCiphertexts = [];
   let inFlight = 0, beforeReject = null;
   const apply = vault.applyEncryptedDelta;
@@ -89,7 +94,7 @@ async function fixture(protectedSide) {
     if (parsed.pathname.endsWith('/status')) return response(200, { etag: head.etag, size: bytes.length });
     if (parsed.pathname.endsWith('/changes')) {
       const since = Number(parsed.searchParams.get('since')) || 0; requests.push(since);
-      return response(200, { deltas: deltas.filter(delta => delta.seq > since), headSeq: 2 });
+      return response(200, { deltas: deltas.filter(delta => delta.seq > since), headSeq: 2, oldestSeq: 1, format: 'sql' });
     }
     if (parsed.pathname.endsWith('/blob')) {
       if (options.headers['If-None-Match']==='"'+head.etag+'"') return response(304,{});

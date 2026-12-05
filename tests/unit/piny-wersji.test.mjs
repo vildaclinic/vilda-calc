@@ -164,8 +164,8 @@ describe('Adresy wstrzykiwane z JS mają wersję ze stron', () => {
   });
 });
 
-it('ładuje model epoki przed sejfem i transport epoki przed synchronizacją na każdym wejściu', () => {
-  const vaultOrder = ['vilda_crypto.js', 'vilda_sync_epoch.js', 'vilda_vault.js'];
+it('ładuje model epoki i obsługę rekordów przed sejfem i transport epoki przed synchronizacją na każdym wejściu', () => {
+  const vaultOrder = ['vilda_crypto.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_vault.js'];
   const syncOrder = ['vilda_epoch_sync.js', 'vilda_sync.js'];
   const check = (files, order, entry) => {
     expect(files.filter(file => order.includes(file)), entry).toEqual(order);

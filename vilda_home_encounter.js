@@ -38,7 +38,8 @@
     return intents.prepare(resumeKind, {
       mode: scope.mode, patientId: scope.patientId, visitId: scope.visitId,
       snapshotId: scope.snapshotId, revision: scope.revision,
-      sourceSnapshotId: scope.baseSnapshotId, sourceRevision: scope.baseRevision
+      sourceSnapshotId: scope.baseSnapshotId, sourceRevision: scope.baseRevision,
+      sourceUpdatedAtISO: scope.baseUpdatedAtISO || null
     }, () => working === scope && active(scope.patientId)).catch(error => {
       if (error.code !== 'UI_INTENT_SESSION_CHANGED' && working === scope && active(scope.patientId)) w.VildaDymek?.pokaz(
         'Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz zmiany przed zamknięciem strony.', {ton: 'info'});
@@ -84,7 +85,7 @@
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
       working = Object.assign(scope, {mode: value.mode, resumed: true, visitId: value.visitId, date: form.visit.clinicalDateISO,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
-        baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision,
+        baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
         bisphos: (target || source)?.payload?.bisphos || null,
         archivedIntake: JSON.stringify((target || source)?.payload?.intake?.history ?? null),
         inheritedIntake: editing ? null : inheritedIntakeRows(source?.payload),
@@ -194,6 +195,27 @@
       requiresLatest: !item.mode && selected() === patientId && w.sessionStorage.getItem(historicalFlag) === '1'};
   }
 
+  // P-GABINET-OTWARCIE-KARTY: opening a chart applies the saved record twice
+  // (the accepted load, then the native Restore). Every model setter inside
+  // either synchronous pass used to rebuild the result cards and the summary,
+  // each with a forced layout. Present each completed pass once, exactly like
+  // the main-session restore (VildaHtml.withResultRefreshBatch). Calculations,
+  // models, events and both passes keep their order; nothing outlives the pass.
+  function presentOnce(callback) {
+    const html = w.VildaHtml;
+    if (!html || typeof html.withResultRefreshBatch !== 'function') return callback();
+    let completed = false, value;
+    try {
+      return html.withResultRefreshBatch(() => { value = callback(); completed = true; return value; });
+    } catch (error) {
+      // A card renderer failing after the pass completed only affects that
+      // card. It must not turn the completed load or restore into a refusal.
+      if (!completed) throw error;
+      try { w.vildaLogSwallowedCatch?.('vilda_home_encounter.js', error, {helper: 'presentOnce'}); } catch (_) {}
+      return value;
+    }
+  }
+
   function guardLeave(modalOwner) {
     const guard = w.VildaUnsavedGuard;
     if (!guard || typeof guard.run !== 'function') return Promise.resolve(false);
@@ -238,7 +260,9 @@
           }
           w.setTimeout(run, 25); return;
         }
-        const ok = (request.choice === 'new' ? newVisit : restore)() === true;
+        // Only the restore of the saved form is batched; a new visit keeps
+        // its own immediate presentation and load-choice announcements.
+        const ok = (request.choice === 'new' ? newVisit() : presentOnce(restore)) === true;
         if (!ok) abandon();
         request.finish(ok);
       } catch (_) { abandon(); request.finish(false); }
@@ -373,7 +397,7 @@
             transition?.onApply?.();
             if (!allowed()) throw new Error('Zmienił się kontekst otwieranej wizyty.');
             scope.identityOnly = identityOnly && choice === 'restore';
-            return w.applyLoadedData(value);
+            return presentOnce(() => w.applyLoadedData(value));
           },
           publish(authority) {
             request.detail = Object.assign({patientId, savedAtISO: row.savedAtISO, name: payload.name,
@@ -404,7 +428,7 @@
         sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(payload),
         bisphos: payload.bisphos || null,
         archivedIntake: JSON.stringify(row.payload?.intake?.history ?? null),
-        baseSnapshotId: row.snapshotId, baseRevision: row.rev || 0,
+        baseSnapshotId: row.snapshotId, baseRevision: row.rev || 0, baseUpdatedAtISO: row.updatedAtISO || row.savedAtISO || null,
         inheritedIntake: choice === 'new' ? inheritedIntakeRows(row.payload) : null,
         revision: choice === 'new' || empty ? null : row.rev || 0});
       // Finishing right after opening an old visit is a read-only action even
@@ -483,6 +507,21 @@
     return {patientId: scope.patientId, visitId: scope.visitId, snapshotId: scope.snapshotId,
       revision: scope.revision, isCurrent: () => working === scope && active(scope.patientId) &&
         scope.mode === (historical ? 'edit' : 'new')};
+  }
+  // P-BRAMA-MIESIAC: the first save of a new visit names the exact version its
+  // form was opened from. The vault skips the P14 content comparison only while
+  // that version is still the record head (same snapshotId, rev and change time);
+  // any other head, including an in-place correction or a synchronized record
+  // with the same rev, is compared as before.
+  function sourceVersion(payload) {
+    const scope = working;
+    if (!scope || scope.mode !== 'new' || scope.snapshotId || !active(scope.patientId)) return null;
+    if (w.sessionStorage.getItem(historicalFlag) === '1') return null;
+    if (!payload?.visit || payload.visit.visitId !== scope.visitId || payload.visit.patientId !== scope.patientId) return null;
+    if (typeof scope.baseSnapshotId !== 'string' || !scope.baseSnapshotId || !Number.isInteger(scope.baseRevision) ||
+      typeof scope.baseUpdatedAtISO !== 'string' || !scope.baseUpdatedAtISO) return null;
+    return {patientId: scope.patientId, snapshotId: scope.baseSnapshotId, rev: scope.baseRevision,
+      updatedAtISO: scope.baseUpdatedAtISO};
   }
   function getVisitBisphosBaseline(patientId, visitId) {
     if (!active(patientId) || working.mode === 'browse' || working.visitId !== visitId) return undefined;
@@ -897,7 +936,7 @@
   d.addEventListener('vilda:initial-main-session-restore-settled', resumeEncounter);
   w.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
   d.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
-  w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, consumeChoice, optionalField, revisionTarget, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
+  w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
     captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit});
 })(window, document);
 

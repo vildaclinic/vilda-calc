@@ -107,11 +107,14 @@
       var revision = function (item) { return Number.isInteger(item) && item >= 0; };
       if (!['new', 'edit'].includes(value.mode) || !id(value.patientId) || !id(value.visitId)
         || !id(value.sourceSnapshotId) || !revision(value.sourceRevision)
+        || value.sourceUpdatedAtISO != null && !id(value.sourceUpdatedAtISO)
         || !(value.mode === 'new' && value.snapshotId === null && value.revision === null
           || id(value.snapshotId) && revision(value.revision))) throw error('INVALID');
       return { patientId: value.patientId, visitId: value.visitId, mode: value.mode,
         snapshotId: value.snapshotId, revision: value.revision,
-        sourceSnapshotId: value.sourceSnapshotId, sourceRevision: value.sourceRevision };
+        sourceSnapshotId: value.sourceSnapshotId, sourceRevision: value.sourceRevision,
+        // P-BRAMA-MIESIAC: change time of the source version; absent in older intents.
+        sourceUpdatedAtISO: id(value.sourceUpdatedAtISO) ? value.sourceUpdatedAtISO : null };
     }
     if (kind === 'pending-patient-load') {
       if (typeof value.patientId !== 'string' || !value.patientId) throw error('INVALID');

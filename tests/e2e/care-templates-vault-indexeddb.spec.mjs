@@ -13,7 +13,7 @@ async function nativeTemplateVault(page, { seedTemplate = true } = {}) {
       + '<script src="/vilda_patient_checkpoint_store.js"></script><script src="/vilda_patient_checkpoint.js"></script>'
       + '<script src="/vilda_care_plan_model.js"></script>'
       + '<script src="/vilda_care_template_model.js"></script>'
-      + '<script src="/vilda_care_template_store.js"></script><script src="/vilda_vault.js"></script>',
+      + '<script src="/vilda_care_template_store.js"></script><script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>',
   }));
   await page.goto(PAGE);
   await page.waitForFunction(() => Boolean(window.VildaVault?.saveCarePlanTemplateRevision));
@@ -160,7 +160,7 @@ test('real local account deletion finds the encrypted library even after its dis
     f.vault.lock();
     await f.vault.unlockUser(f.userId, password);
     let errorCode = null;
-    try { await f.vault.removeUser(f.userId); } catch (error) { errorCode = error.code; }
+    try { await f.vault.removeUser(f.userId, password); } catch (error) { errorCode = error.code; }
     const patient = await f.vault.getPatient(f.patientId);
     return { errorCode, currentUser: f.vault.getCurrentUser()?.userId,
       sourceUser: f.userId, patientAvailable: Boolean(patient), before, after: await f.library(),
@@ -175,7 +175,7 @@ test('real local account deletion finds the encrypted library even after its dis
 
 test('real empty-account deletion fences a first template save paused in encryption before its native commit', async ({ page }) => {
   await nativeTemplateVault(page, { seedTemplate: false });
-  const result = await page.evaluate(async () => {
+  const result = await page.evaluate(async password => {
     const f = window.__fictionalNativeTemplateVault, subtle = crypto.subtle, originalEncrypt = subtle.encrypt;
     let enter, release, paused = false;
     const entered = new Promise(resolve => { enter = resolve; });
@@ -192,7 +192,7 @@ test('real empty-account deletion fences a first template save paused in encrypt
       .then(value => ({ saved: value.saved === true }), error => ({ saved: false, code: error.code }));
     await entered;
     let removed = false, removeError = null;
-    try { removed = await f.vault.removeUser(f.userId); }
+    try { removed = await f.vault.removeUser(f.userId, password); }
     catch (error) { removeError = error.code || error.name; }
     finally { release(); }
     const save = await saving; subtle.encrypt = originalEncrypt;
@@ -200,7 +200,7 @@ test('real empty-account deletion fences a first template save paused in encrypt
     const libraryExists = names.some(item => item.name === 'vilda_template_library_v1_' + f.keyBinding);
     const stored = libraryExists ? await f.library() : { templates: [], events: [], meta: [] };
     return { paused, removed, removeError, save, stored, currentUser: f.vault.getCurrentUser()?.userId ?? null };
-  });
+  }, PASSWORD);
   expect(result.paused).toBe(true);
   expect(result.removeError).toBeNull();
   expect(result.removed).toBe(true);
@@ -233,7 +233,7 @@ test('real local deletion preserves an unknown newer library database even when 
     localStorage.removeItem('vilda-care-template-library-present-v1:' + f.userId);
     f.vault.lock(); await f.vault.unlockUser(f.userId, password);
     let errorCode = null;
-    try { await f.vault.removeUser(f.userId); } catch (error) { errorCode = error.code; }
+    try { await f.vault.removeUser(f.userId, password); } catch (error) { errorCode = error.code; }
     return { errorCode, before, after: await f.library(), sourceUser: f.userId,
       currentUser: f.vault.getCurrentUser()?.userId,
       originalClinical: f.originalClinical, clinical: await f.clinical() };

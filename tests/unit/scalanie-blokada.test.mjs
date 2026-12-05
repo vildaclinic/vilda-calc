@@ -1,3 +1,5 @@
+import { signFictionalTransfer } from '../support/fictional-patient-transfer.mjs';
+import { czytnikRekordowTegoKonta, profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -133,8 +135,8 @@ async function urzadzenie(opcje = {}) {
   const v = win.VildaVault;
   const { owiniety, pulapka } = magazynZPulapkami(v.createInMemoryAdapter());
   v.setStorageAdapter(owiniety);
-  await v.createUser(`Scalanie#Blokada!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
-  return { v, pulapka };
+  await profilTegoSamegoKonta(win,`Scalanie#Blokada!2026${licznik}aa`, { label: `dev${licznik}`, iterations: 10000 });
+  return { v, win, pulapka };
 }
 
 // Pomiar z trwałym uid — edycja wskazuje wiersz po uid, jak oś czasu Karty Pacjenta.
@@ -430,10 +432,11 @@ describe('Limit czasu blokady w scalaniu (Web Locks)', () => {
     await chwila(5);
     await B.v.moveSnapshotToTrash(x, srodkowaX);
     await B.v.moveSnapshotToTrash(y, starszaY);
-    const ladunekB = await B.v.exportSyncPayload();
+    const zapis = await B.v.exportSyncPayload();
     // Nagrobek bez treści (urządzenie, które nie umiało jej dołączyć): treść kosza bierze A z własnej wersji.
-    ladunekB.snapshotTombstones.forEach((e) => { delete e.payload; });
-    ladunekB.snapshotTombstones.sort((a, b) => (a.patientId === x ? -1 : 0) - (b.patientId === x ? -1 : 0));
+    zapis.snapshotTombstones.forEach((e) => { delete e.payload; });
+    zapis.snapshotTombstones.sort((a, b) => (a.patientId === x ? -1 : 0) - (b.patientId === x ? -1 : 0));
+    const ladunekB = await signFictionalTransfer(czytnikRekordowTegoKonta(B.win), 'full', zapis);
     // Karta Adama zajęta w innej karcie, gdy scalanie dochodzi do nagrobków.
     const p = A.pulapka('listSnapshotsForUser', (_u, pid) => pid === x, 2);
     const scal = obserwuj(A.v.mergeSyncPayload(ladunekB, { lockTimeoutMs: 150 }));
@@ -486,11 +489,21 @@ describe('strażniki źródła', () => {
     const ps = src.slice(src.indexOf('async function ps('), src.indexOf('const Qe0='));
     // P-CHMURA-OPIS: zmiana sesji (po odszyfrowaniu albo w scalaniu) — błąd SESSION_CHANGED oznaczony jak zajęta
     // blokada (Bses_delta: vildaMergeBusy), żeby pętla delt w vilda_sync.js nie przesunęła kursora.
-    const sessionGuard = 'if(Bses_zmieniona(Bses_d))throw Bses_delta(Bses_blad());';
-    const eventGuard = 'LegacyEventIdentity(e,expected);if(identity==="invalid")return null;';
-    const merge = 'try{return await Le(e)}catch(Bses_x){PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x)}';
-    expect(ps).toContain(sessionGuard);
-    expect(ps.indexOf(eventGuard)).toBeGreaterThan(ps.indexOf(sessionGuard));
-    expect(ps.indexOf(merge)).toBeGreaterThan(ps.indexOf(eventGuard));
+    const steps = [
+      'await G(t.iv,t.data)',
+      'if (Bses_zmieniona(Bses_d)) throw Bses_delta(Bses_blad());',
+      'await LegacyEventIdentity(e,expected)',
+      'assertCurrent();',
+      'if (Bses_zmieniona(Bses_d)) throw Bses_blad();',
+      'if (!verified || SyncEpochRequired()) return null;',
+      'return await Le(e,{[LegacyDeltaFence]:assertCurrent});',
+      'PatientClinicalRethrow(Bses_x);throw Bses_delta(Bses_x);'
+    ];
+    let previous = -1;
+    for (const step of steps) {
+      const current = ps.indexOf(step, previous + 1);
+      expect(current, step).toBeGreaterThan(previous);
+      previous = current;
+    }
   });
 });

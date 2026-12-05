@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -27,10 +28,15 @@ function loadDevice(){
   win.window=win;win.self=win;win.top=win;
   loadBrowserScript('vilda_crypto.js',win); loadBrowserScript('vilda_vault.js',win);
   const vault=win.VildaVault; vault.setStorageAdapter(vault.createInMemoryAdapter());
-  return vault;
+  return win;
 }
 let n=0;
-async function dev(label){const v=loadDevice();n++;await v.createUser(`Repro#Zegar2026!${label}${n}`,{label,iterations:10000});return v}
+async function dev(label) {
+  const win = loadDevice();
+  n++;
+  await profilTegoSamegoKonta(win, `Fikcyjny#Zegar2026!${label}${n}`, {label, iterations: 10000});
+  return win.VildaVault;
+}
 const syncTo=async(t,s)=>t.mergeSyncPayload(await s.exportSyncPayload());
 const tytuly=async(v)=>(await v.listNotes()).map(x=>x.title).sort();
 

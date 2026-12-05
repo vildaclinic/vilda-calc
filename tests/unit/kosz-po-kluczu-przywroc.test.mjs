@@ -269,7 +269,7 @@ function okno() {
   };
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   return win;
 }
 // Druga karta przeglądarki tego samego urządzenia: drugie okno sejfu na tym samym magazynie, to samo konto.
@@ -300,17 +300,17 @@ function hak(v, kiedy, akcja, obserwuj = null) {
   st.zdejmij = () => v.setStorageAdapter(baza);
   return st;
 }
-const ZAPIS = /^(put|remove|write|delete|update)/;
+const ZAPIS = /^(put|remove|write|delete|update|commit)/;
 // Po przełączeniu: zapisy i odczyty po kluczu (getSnapshotForUser) — ani jednego.
 const poPrzelaczeniu = (st) => st.wyw.slice(st.od).filter(([k]) => ZAPIS.test(k) || k === 'getSnapshotForUser').map(([k]) => k);
 // Konto B na tym samym magazynie urządzenia z kopią kart konta A (te same patientId i snapshotId — np. kopia
 // zaimportowana); wraca zalogowane konto A. Zwraca { userId, przed } — przed: pełny stan konta B.
 async function kontoBzKopia(u, v) {
-  const ex = JSON.parse(JSON.stringify(await v.exportSyncPayload()));
-  delete ex.credential; delete ex.passkeys; delete ex.passkeyTombstones; ex.userPreferences = {};
+  const files=[];
+  for(const card of await v.listPatients())files.push(await v.exportPatientEnvelope(card.patientId));
   v.lock('manual');
   const konto = await v.createUser(HASLO_B, { label: 'Fikcyjna Druga', iterations: 1000 });
-  await v.mergeSyncPayload(ex);
+  for(const file of files)await v.importPatientFromEnvelope(file,v.__haslo,{confirmSeparatePatient:()=>true});
   const przed = JSON.stringify(await pelnyStan(u, v));
   v.lock('manual'); await v.unlockUser(v.__uid, v.__haslo);
   return { userId: konto.userId, przed };

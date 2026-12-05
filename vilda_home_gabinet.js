@@ -486,22 +486,19 @@
     }
     return true;
   }
-  function directoryShellEntry() {
-    return w.frameElement?.classList.contains('app-pane') ? w.parent.history.state?.shellNavId : null;
-  }
   function clearDirectoryReturn(superseded = false) {
     const previous = directoryReturn;
     directoryReturn = null;
     if (!previous) return;
-    // The iframe shares browser history with the shell. Once a newer route
-    // owns the cursor, traversing to release this marker would leave that route.
-    if (superseded || previous.shellEntry !== directoryShellEntry()) previous.history.retire();
+    // A newer chart may follow a shell overlay already cleared in place, so
+    // it always retires. Otherwise the coordinator keeps a newer shell entry.
+    if (superseded) previous.history.retire();
     else previous.history.release();
   }
   function attachDirectoryReturn(id, reopen) {
     if (target !== id || !owns(id) || typeof reopen !== 'function' || w.parent?.VildaShell?.peekPatientReturnRoute?.()) return;
     clearDirectoryReturn(true);
-    const entry = {reopen, shellEntry:directoryShellEntry()};
+    const entry = {reopen};
     directoryReturn = entry;
     // Nested note and treatment editors keep their own Back entries above
     // the chart. Browser Back and the breadcrumb return to the same list.
@@ -821,7 +818,13 @@
     // reading. Picking a patient from the directory still reloads the latest.
     const inChartDocument = !!options.focusNoteId && same && target === id && screen === 'overview'
       && w.VildaHomePatient.isInlineOpen();
-    const load = !same || !!options.savedRow || options.restoreLatest === true || encounter.mode === 'browse' && !inChartDocument;
+    // The shell's "open the card" request (menu button, lab card links) may
+    // return to the chart Start already shows. Start re-applied its session on
+    // arrival, so a second browse read would only remount the same chart.
+    const keepOpenChart = options.keepOpenChart === true && intent === 'browse' && same && target === id &&
+      screen !== 'start' && !!encounter.visitId && !encounter.busy;
+    const load = !same || !!options.savedRow || options.restoreLatest === true ||
+      encounter.mode === 'browse' && !inChartDocument && !keepOpenChart;
     if (load && !detach(false)) return false;
     const generation = ++sequence, vault = w.VildaVault, session = vault.captureSyncOperationSession();
     const current = () => generation === sequence && isCurrent() && account === access();

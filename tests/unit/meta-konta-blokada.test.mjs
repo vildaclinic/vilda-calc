@@ -144,7 +144,7 @@ async function urzadzenie(dwieKarty, { bezSis = false } = {}) {
   const baza = A.createInMemoryAdapter();
   const wA = zPulapkami(baza);
   A.setStorageAdapter(wA.owiniety);
-  await A.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
+  const { recoveryKey } = await A.createUser(haslo, { label: `dev${licznik}`, iterations: 10000 });
   const [u] = await A.listUsers();
   if (bezSis) {
     const meta = await baza.getUserMeta(u.userId);
@@ -159,7 +159,7 @@ async function urzadzenie(dwieKarty, { bezSis = false } = {}) {
     pB = wB.pulapka;
     if (!bezSis) await B.unlockUser(u.userId, haslo);
   }
-  return { A, B, pA: wA.pulapka, pB, baza, uid: u.userId, haslo, locks };
+  return { A, B, pA: wA.pulapka, pB, baza, uid: u.userId, haslo, recoveryKey, locks };
 }
 
 /* Świeże okno na tym samym magazynie: czy hasło / klucz odzyskiwania otwiera sejf. */
@@ -257,7 +257,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       const r = await wTrakcie(d, {
         pulapka: () => d.pA('putUserMeta', zKoszem(S)),
         x: () => d.A.moveSnapshotToTrash(pid, S),
-        y: () => d.B.regenerateRecoveryKey(),
+        y: () => d.B.regenerateRecoveryKey(d.haslo),
       });
       expect(r.oy.blad).toBeUndefined();
       expect(r.yCzekalo).toBe(true);
@@ -361,7 +361,7 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       const r = await wTrakcie(d, {
         pulapka: () => d.pA('putUserMeta', (_u, meta) => nowaSol(d, sol)(meta)),
         x: () => d.A.changePassword(d.haslo, 'Pierwsze#Haslo!26'),
-        y: () => d.B.resetPasswordWhileUnlocked('Reset#Hasla!2026cc'),
+        y: async () => d.B.resetPasswordWhileUnlocked('Reset#Hasla!2026cc', await d.B.confirmCredentialOperation('reset-password', { recoveryKey: d.recoveryKey })),
       });
       expect(r.ox.blad).toBeUndefined();
       expect(r.oy.blad && r.oy.blad.code).toBe('PASSWORD_CHANGED_ELSEWHERE');
@@ -369,13 +369,28 @@ for (const [tryb, dwieKarty] of [['dwie karty, Web Locks', true], ['jedna karta,
       expect(await otwiera(d, 'haslo', 'Reset#Hasla!2026cc')).toBe(false);
     });
 
+    it('rotacja starszej tożsamości odrzuca potwierdzenie hasłem zmienionym w kolejce', async () => {
+      const d = await urzadzenie(dwieKarty);
+      const before = await d.baza.getUserMeta(d.uid);
+      const result = await wTrakcie(d, {
+        pulapka: () => d.pA('putUserMeta', (_uid, meta) => nowaSol(d, before.passwordSalt)(meta)),
+        x: () => d.A.changePassword(d.haslo, 'Fikcyjne#Zmienione26!'),
+        y: () => d.B.rotateSyncIdentity(d.haslo),
+      });
+      expect(result.ox.blad).toBeUndefined();
+      expect(result.oy.blad).toMatchObject({code: 'PASSWORD_CHANGED_ELSEWHERE'});
+      const after = await d.baza.getUserMeta(d.uid);
+      expect(after.encryptedSisByMaster).toEqual(before.encryptedSisByMaster);
+      expect(after.encryptedMasterByRecovery).toEqual(before.encryptedMasterByRecovery);
+    });
+
     it('dwa nowe klucze odzyskiwania naraz: drugi odmawia (RECOVERY_CHANGED_ELSEWHERE), wyświetlony pierwszy działa', async () => {
       const d = await urzadzenie(dwieKarty);
       const sol = (await d.baza.getUserMeta(d.uid)).recoverySalt;
       const r = await wTrakcie(d, {
         pulapka: () => d.pA('putUserMeta', (_u, meta) => !!(meta && meta.recoverySalt && meta.recoverySalt !== sol)),
-        x: () => d.A.regenerateRecoveryKey(),
-        y: () => d.B.regenerateRecoveryKey(),
+        x: () => d.A.regenerateRecoveryKey(d.haslo),
+        y: () => d.B.regenerateRecoveryKey(d.haslo),
       });
       expect(r.ox.blad).toBeUndefined();
       expect(r.oy.blad && r.oy.blad.code).toBe('RECOVERY_CHANGED_ELSEWHERE');

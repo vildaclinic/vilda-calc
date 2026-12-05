@@ -17,9 +17,9 @@
 //     z resultSummary; DZ4 nieudany zapis do kwarantanny (SYNC_DB_QUOTA) → kursor przed wierszem, następny drenaż
 //     ponawia; DZ5 SYNC_DB_SCHEMA → do końca przebiegu bez zapisów do bazy; DZ6 błąd zastosowania → kursor stoi, licznik,
 //     jeden ślad; DZ7 ponowienie po aktualizacji (raz na dokument, rosnąco po seq, + sufiks), nadal nieczytelne →
-//     nowa wersja we wpisie, inny slot → jedna próba i usunięcie, własny eid → usunięcie; DZ8 requiresBase → kursor
-//     oldestSeq − 1, drenaż dalej, wymuszone pełne pobranie raz; DZ9 cursorAhead → headSeq, wymuszone pobranie raz;
-//     DZ10 dziura → wymuszone pobranie przy pierwszym wykryciu, ślad sync.gap, przeskok przy trzecim jak dotąd;
+//     nowa wersja we wpisie, inny slot → jedna próba i usunięcie, własny eid → usunięcie; DZ8 i DZ9 requiresBase
+//     lub cursorAhead nie przesuwają kursora; pełne pobranie ponownie sprawdza uwierzytelnioną kopię.
+//     DZ10 dziura → ślad sync.gap przy kolejnych próbach, kursor przed luką do potwierdzenia ciągłości;
 //     DZ11 jeden drenaż po trwającym (czekajNaDrenaz sięga headSeq z chwili wywołania; kolejne prośby dołączają);
 //     DZ12 wyłączony na urządzeniu: przy „events” i fladze '0' wszystko jak dotąd (bez bazy kolejki, nowych kluczy,
 //     wymuszenia, drenażu po trwającym, pierścienia; do E2-PR6 — bez flagi); DZ12b od E2-PR6: bez klucza flagi drenaż
@@ -42,7 +42,7 @@ const T0 = Date.UTC(2026, 10, 12, 9, 0, 0);
 const FLAGA = 'vilda-event-log-v1';
 const K_WLASNE = 'vilda-sync-own-eids-v1:';
 const K_APPLIED = 'vilda-sync-applied-v1:';
-const K_KURSOR = 'vilda-sync-cursor-v2:0:';
+const K_KURSOR = 'vilda-sync-cursor-v3:0:';
 const scope = d => d.slotId + ':' + encodeURIComponent(d.konto.userId);
 const WERSJA = '1.1.900-a';
 
@@ -103,6 +103,10 @@ async function wyslij(d) {
 // Świat: A (natywny, nowe konto, karta 1, rejestracja pełną wysyłką przy zamkniętej bramce), B — bliźniak A (klon atrapy
 // IndexedDB). Potem flaga '1' na obu (o.flaga; null — bez klucza, od E2-PR6 też włączony), detectApi i rozruch: karta 2 na A jako zdarzenie (seq 1…), pierwsze
 // pobranie B (pełne + kursor 0 → legacy) i pobranie A — oba kursory = headSeq, dalej drenaż stronami.
+async function priorBoundRow(s,device,patientId) {
+  const payload=await device.vault.buildPatientDelta(patientId);
+  return s.atrapa.dopisz({slotId:device.slotId,src:'ev',eid:payload.eid,payload});
+}
 async function swiat(o = {}) {
   vi.useFakeTimers({ toFake: ['Date'] });
   vi.setSystemTime(T0);
@@ -125,7 +129,7 @@ async function swiat(o = {}) {
   const k2 = await A.zapiszKarte(2);
   s.P2 = k2.patientId;
   if (flaga !== '0' && o.events !== false) await wyslij(A);
-  else expect(await A.wyslijDelteKarty(k2.patientId)).toBeTruthy();
+  else await priorBoundRow(s,A,k2.patientId);
   await cisza(s.wszystkie());
   expect((await B.sync.syncPull({ pierwszePobranie: true })).action).toBe('merged');
   await cisza(s.wszystkie());
@@ -447,6 +451,77 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect(B.kursor()).toBe(s.head0);
   });
 
+  it.each([true,false])('odziedziczona kopia i przycięty dziennik (karta: %s): sprawdza każdą zmianę bez ponawiania tego samego scalenia', async (withPatient) => {
+    vi.useFakeTimers({toFake:['Date']});
+    vi.setSystemTime(T0);
+    vi.stubGlobal('IDBKeyRange', AtrapaIDBKeyRange);
+    const atrapa = utworzAtrapeWorkera({tryb:'v37a',eventsEnabled:true,zegar:()=>Date.now()});
+    const s = {atrapa,lista:[],wszystkie:()=>s.lista};
+    const A = await urz(s,'A',{indexedDB:utworzIndexedDB()});
+    const first = withPatient ? await A.zapiszKarte(1) : null;
+    const B = await urz(s,'B',{zBlizniaka:A});
+    const material = await A.vault.getSyncMaterial(), iv=crypto.getRandomValues(new Uint8Array(12));
+    // Historical snapshots contained the complete account without a journal checkpoint.
+    const oldPayload = new TextEncoder().encode(JSON.stringify(await A.vault.exportSyncPayload()));
+    const ciphertext = await crypto.subtle.encrypt({name:'AES-GCM',iv},material.syncEncKey,oldPayload);
+    await atrapa.zasiejSlot({slotId:material.slotId,tokenHash:material.authTokenHash,blob:Buffer.concat([iv,new Uint8Array(ciphertext)])});
+    await A.sync.detectApi();
+    await A.pobierz();
+    await A.zapiszKarte(2);
+    await wyslij(A);
+    await A.pobierz();
+    const last = A.kursor();
+    expect(last).toBeGreaterThan(0);
+    atrapa.wipe();
+    B.win.localStorage.setItem('vilda-sync-cursor-v1:'+B.slotId,String(last));
+    await B.sync.detectApi();
+    const errors=[]; B.sync.onSyncError(event=>errors.push(event.error.code));
+    const merge=vi.spyOn(B.vault,'mergeSyncPayload');
+    expect((await B.pobierz()).drain).toMatchObject({stop:'base'});
+    expect((await B.pobierz()).action).toBe('merged');
+    const reads=blobyB(s).length, merges=merge.mock.calls.length;
+    const pages=()=>B.zadania().filter(z=>z.trasa==='changes').length;
+    const beforePages=pages();
+    for (let i=0;i<3;i++) {
+      const again=await B.pobierz();
+      expect(again).toMatchObject({action:'up-to-date',drain:{stop:'base'}});
+      expect(B.kursor()).toBe(0);
+    }
+    expect(pages()-beforePages).toBe(3);
+    expect(blobyB(s)).toHaveLength(reads);
+    expect(merge).toHaveBeenCalledTimes(merges);
+    if (withPatient) expect((await B.vault.getPatient(first.patientId)).patientId).toBe(first.patientId);
+    else expect(await B.vault.listPatients()).toEqual([]);
+    const reopened=await urz(s,'B2',{zBlizniaka:B,klon:'wszystko'});
+    await reopened.sync.detectApi();
+    const reopenedMerge=vi.spyOn(reopened.vault,'mergeSyncPayload');
+    for (let i=0;i<2;i++) expect((await reopened.pobierz()).drain).toMatchObject({stop:'base'});
+    // A genuinely empty vault is checked once again when opened in a new document.
+    expect(reopenedMerge).toHaveBeenCalledTimes(withPatient ? 0 : 1);
+    expect(reopened.kursor()).toBe(0);
+    krok(6*60e3);
+    expect((await B.pobierz()).action).toBe('merged');
+    expect((await B.pobierz()).action).toBe('up-to-date');
+    expect(B.kursor()).toBe(0);
+    // The device that actually saw the old prefix publishes its new complete state.
+    const third=await A.zapiszKarte(3);
+    expect((await A.sync.syncPush()).action).toBe('uploaded');
+    expect((await B.pobierz()).action).toBe('merged');
+    expect(B.kursor()).toBe(last);
+    expect((await B.vault.getPatient(third.patientId)).patientId).toBe(third.patientId);
+    const fourth=await A.zapiszKarte(4);
+    await wyslij(A);
+    await B.pobierz();
+    expect(B.kursor()).toBe(last);
+    expect(await B.vault.getPatient(fourth.patientId)).toBeNull();
+    // A wipe retired the ID receipts. Later changes on this slot arrive in a full copy.
+    expect((await A.sync.syncPush()).action).toBe('uploaded');
+    expect((await B.pobierz()).action).toBe('merged');
+    expect((await B.vault.getPatient(fourth.patientId)).patientId).toBe(fourth.patientId);
+    expect(B.kursor()).toBe(last);
+    expect(errors).toEqual([]);
+  });
+
   it('DZ9 [czerwony na bazie]: cursorAhead → kursor stoi; pobranie weryfikuje pełną migawkę', async () => {
     const s = await swiat();
     const { B } = s;
@@ -519,7 +594,7 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     B.vault.applyEncryptedDelta = function (...a) { delty += 1; return f.apply(this, a); };
     krok();
     const k3 = await A.zapiszKarte(3);
-    expect(await A.wyslijDelteKarty(k3.patientId)).toBeTruthy();
+    await priorBoundRow(s,A,k3.patientId);
     await cisza(s.wszystkie());
     s.atrapa.dopisz({ src: 'ev', payload: { iv: b64(Buffer.alloc(12, 3)), data: b64(Buffer.from('fikcyjny')) } });
     const w = await B.pobierz();
@@ -534,11 +609,11 @@ describe('P-SYNC-DRENAZ-ZDARZEN — drenaż zdarzeń z dziennikiem (E2-PR4c)', (
     expect((await B.vault.exportSyncPayload()).lastMergeAtISO, 'bez markSyncCaughtUp').not.toBe(new Date(Date.now()).toISOString());
     krok();
     const k4 = await A.zapiszKarte(4);
-    expect(await A.wyslijDelteKarty(k4.patientId)).toBeTruthy();
+    await priorBoundRow(s,A,k4.patientId);
     await cisza(s.wszystkie());
     s.atrapa.wipe();
-    expect((await B.pobierz()).drain.stop).toBe('base');
-    expect((await B.pobierz()).action, 'pełne pobranie po luce').toBe('merged');
+    expect(await B.pobierz()).toMatchObject({action:'merged',drain:{stop:'base'}});
+    expect((await B.pobierz()).action, 'ta sama pełna kopia jest już sprawdzona').toBe('up-to-date');
     const brama = s.atrapa.wstrzymaj({ trasa: 'changes', urzadzenie: 'B' }, { faza: 'po' });
     const z0 = zmianyB(s).length;
     const p1 = B.sync.syncPull({ czekajNaDrenaz: true });

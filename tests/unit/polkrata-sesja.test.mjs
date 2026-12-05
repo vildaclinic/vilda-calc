@@ -1,3 +1,4 @@
+import { expectedTestEvent } from '../support/bound-legacy-event.mjs';
 // PR-S4 po P-CHMURA-OPIS: zapisy, które S4 dokłada w scalaniu z chmury (rekord złożony wersji, przypięta wersja z cienia,
 // podniesienie rev, nagłówek karty po zmianach W3, rekordy cienia przed listą kosza i sprzątanie po niej), pilnują sesji
 // tak jak zapisy z P-CHMURA-OPIS: zapis po await w kroku scalania tylko po synchronicznym sprawdzeniu sesji, bez await
@@ -15,7 +16,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
 import {
-  repo, SEJF, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, przypnij, doKosza,
+  repo, SEJF, profilTegoSamegoKonta, sztucznyZegar, przesunZegar, urzadzenie, jan, zapisz, gdzie, poprawMase, przypnij, doKosza,
   przytnij, sync, rundy, widoki, widok, stan,
 } from './polkrata-uprzaz.mjs';
 
@@ -29,7 +30,7 @@ const kod = (f) => (KOD[f] || (KOD[f] = readFileSync(path.join(repo, f), 'utf8')
 const wiersze = (re) => kod(SEJF.N).split('\n').flatMap((l, i) => (re.test(l) ? [i + 3] : []));
 // Koniec scalania kosza: odczyt wersji karty (pierwszy await kroku) i odczyt treści wersji tutejszej.
 const W_WERSJE = wiersze(/const wersje = nagrobki\.length \|\| Bgw_tu\.length \? await I\(\)\.listSnapshotsForUser\(b, patientId\) : \[\];/);
-const W_TRESC = wiersze(/^ {10}try \{ tresc = await G\(lokalna\.payloadCipher\.iv, lokalna\.payloadCipher\.data\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tresc = null; \}$/);
+const W_TRESC = wiersze(/^ {10}try \{ tresc = await PatientRecordOpenSnapshot\(lokalna,patientId,e\.snapshotId\); \} catch\(PatientClinicalCaught\) \{PatientClinicalRethrow\(PatientClinicalCaught\); tresc = null; \}$/);
 const wWierszu = (w) => (s) => s.includes('<anonymous>:' + w + ':');
 const wFunkcji = (f) => (s) => s.includes('at ' + f + ' (') || s.includes('at async ' + f + ' (');
 
@@ -121,7 +122,7 @@ async function urzadzenieH(nazwa, opcje = {}) {
   if (opcje.locks) win.navigator = { locks: opcje.locks };
   win.window = win; win.self = win; win.top = win;
   win.localStorage.setItem('vildaRetention', '0');
-  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
+  for (const f of ['vilda_crypto.js', 'vilda_retention.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', SEJF.N]) new Function('window', 'globalThis', kod(f))(win, win);
   const v = win.VildaVault;
   const wyw = [];
   const owin = (baza) => new Proxy(baza, { get(cel, k) {
@@ -141,7 +142,7 @@ async function urzadzenieH(nazwa, opcje = {}) {
   const kontoB = opcje.bezB ? null : await v.createUser(HASLO_B, { label: `Fikcyjna Druga ${nr}`, iterations: 1000 });
   if (kontoB) v.lock('manual');
   const haslo = `Sesja#S4!2026${nr}aa`;
-  const kontoA = await v.createUser(haslo, { label: `${nazwa}${nr}`, iterations: 1000, ...(opcje.chmura ? { storageMode: 'cloud-only' } : {}) });
+  const kontoA = await profilTegoSamegoKonta(win,haslo, { label: `${nazwa}${nr}`, iterations: 1000, ...(opcje.chmura ? { storageMode: 'cloud-only' } : {}) });
   Object.assign(v, {
     __nazwa: nazwa, __app: 'N', __licz: { lista: 0, wersje: 0, karty: 0 }, __px: px, __baza: baza, __haslo: haslo,
     __uid: kontoA.userId, __uidB: kontoB && kontoB.userId, __hak: hak, __wyw: wyw, __win: win,
@@ -243,9 +244,10 @@ describe('S4 po P-CHMURA-OPIS: rekord złożony wersji w pętli kart (Bgw_scal)'
   }
   it('applyEncryptedDelta: delta przerwana zmianą sesji — SESSION_CHANGED jak zajęta blokada (kursor stoi), bez zapisu', async () => {
     const d = await scenZlozony();
-    const delta = await d.v.encryptPayloadForCurrentUser(d.lad);
+    const delta = await d.u.K.buildPatientDelta(d.lad.patients[0].patientId);
+    const expected = await expectedTestEvent(d.v,delta.eid);
     const st = przelacz(d.v, (r, k, a, s) => r === 'decrypt' && wFunkcji('Bgw_scal')(s), true);
-    const w = await d.v.applyEncryptedDelta(delta).then(() => ({ ok: true }), (e) => ({ ok: false, kod: e && e.code, busy: !!(e && e.vildaMergeBusy) }));
+    const w = await d.v.applyEncryptedDelta(delta, expected).then(() => ({ ok: true }), (e) => ({ ok: false, kod: e && e.code, busy: !!(e && e.vildaMergeBusy) }));
     expect(st.zrobione).toBe(true);
     expect(w).toEqual({ ok: false, kod: 'SESSION_CHANGED', busy: true });
     expect(zapisyPo(d.v, st)).toEqual([]);
@@ -354,10 +356,15 @@ async function scenRev() {
   const kosz = new Date(Date.now()).toISOString();
   przesunZegar(M); await poprawMase(u.P, sid, 58);
   przesunZegar(M);
-  const lad = await ladunek(u.K);
-  const S = lad.patients.find((p) => p.patientId === pid).snapshots.find((x) => x.snapshotId === sid);
-  S.rev = 5;
-  lad.snapshotTombstones = [{ patientId: pid, snapshotId: sid, deletedAtISO: kosz, savedAtISO: S.savedAtISO, rev: 5, updatedAtISO: S.updatedAtISO || null }];
+  // The old application could leave a live row and its tombstone at the
+  // same revision. Export that actual local state with the sender's proof.
+  const source=u.K.__px, account=u.K.__uid;
+  const snapshot=(await source.listSnapshotsForUser(account,pid)).find(row=>row.snapshotId===sid);
+  await source.putSnapshotForUser(account,{...snapshot,rev:5});
+  const meta=await source.getUserMeta(account);
+  await source.putUserMeta(account,{...meta,snapshotTombstones:[{patientId:pid,snapshotId:sid,
+    deletedAtISO:kosz,savedAtISO:snapshot.savedAtISO,rev:5,updatedAtISO:snapshot.updatedAtISO||null}]});
+  const lad=await ladunek(u.K);
   return { v: u.P, u, sid, lad };
 }
 const karta = async (v, sid) => { const g = await gdzie(v, sid); return g && { masa: g.s.payload.user.weight, rev: g.s.rev, kosz: !!(await v.listTrashedSnapshots()).find((e) => e.snapshotId === sid) }; };

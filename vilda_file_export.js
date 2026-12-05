@@ -1,4 +1,177 @@
-(function(o){"use strict";if(!o||o.VildaFileExport&&o.VildaFileExport.__vildaFileExport)return;const q="1.3.0",X="8R-9a",U="vilda_export_settings",G=1,w="folderHandlesByUser",k="preferencesByUser",J="wagaiwzrost_pacjent_",V=".wiw",v=5,ke=!0,y=!!(o.window&&typeof o.window.showDirectoryPicker=="function");let x=!1,g=null;const Y=2e3,D=[];function u(){return o.VildaVault||null}function B(e){if(typeof o.vildaLogAppWarn=="function")try{o.vildaLogAppWarn("vilda_file_export",e);return}catch{}o.console&&typeof o.console.warn=="function"&&o.console.warn("[VildaFileExport] "+e)}function P(e,n){if(typeof o.vildaLogAppError=="function")try{o.vildaLogAppError("vilda_file_export",e,n);return}catch{}o.console&&typeof o.console.error=="function"&&o.console.error("[VildaFileExport] "+e,n)}function S(e){D.forEach(function(n){try{n(e)}catch{}})}function $(e){typeof e=="function"&&D.push(e)}function Q(){function e(){return new Promise(function(t,a){const r=o.indexedDB.open(U,G);r.onupgradeneeded=function(c){const s=c.target.result;s.objectStoreNames.contains(w)||s.createObjectStore(w,{keyPath:"userId"}),s.objectStoreNames.contains(k)||s.createObjectStore(k,{keyPath:"userId"})},r.onsuccess=function(){t(r.result)},r.onerror=function(){a(r.error)}})}function n(t){return new Promise(function(a,r){t.onsuccess=function(){a(t.result)},t.onerror=function(){r(t.error)}})}return{async getFolderHandle(t){const r=(await e()).transaction(w,"readonly").objectStore(w),c=await n(r.get(t));return c?c.handle:null},async putFolderHandle(t,a,Bkr_g){const Bkr_d=await e();if(Bkr_g&&!Bkr_g()){try{Bkr_d.close()}catch{}return!1}const c=Bkr_d.transaction(w,"readwrite").objectStore(w);return await n(c.put({userId:t,handle:a})),!0},async deleteFolderHandle(t){const r=(await e()).transaction(w,"readwrite").objectStore(w);return await n(r.delete(t)),!0},async getPrefs(t){const r=(await e()).transaction(k,"readonly").objectStore(k),c=await n(r.get(t));return c||null},async putPrefs(t,a,Bkr_g){const Bkr_d=await e();if(Bkr_g&&!Bkr_g()){try{Bkr_d.close()}catch{}return!1}const c=Bkr_d.transaction(k,"readwrite").objectStore(k);return await n(c.put(Object.assign({},a,{userId:t}))),!0}}}function ee(){const e=new Map,n=new Map;return{async getFolderHandle(t){return e.has(t)?e.get(t):null},async putFolderHandle(t,a){return e.set(t,a),!0},async deleteFolderHandle(t){return e.delete(t),!0},async getPrefs(t){return n.has(t)?Object.assign({},n.get(t)):null},async putPrefs(t,a){return n.set(t,Object.assign({},a)),!0}}}function f(){return g||(o.indexedDB&&typeof o.indexedDB.open=="function"?g=Q():g=ee(),g)}function te(e){g=e||null}async function T(){if(!y)throw new Error("VildaFileExport: File System Access API niedost\u0119pne w tej przegl\u0105darce.");return await o.window.showDirectoryPicker({id:"vilda-vault-export",mode:"readwrite",startIn:"documents"})}async function M(e){if(!e||typeof e.requestPermission!="function")return!1;let n="prompt";try{n=await e.queryPermission({mode:"readwrite"})}catch{}if(n==="granted")return!0;try{n=await e.requestPermission({mode:"readwrite"})}catch{}return n==="granted"}async function ne(){const e=u();if(!e||!e.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed wyborem folderu kopii.");const n=e.getCurrentUser(),t=await T();if(!await M(t))throw new Error("VildaFileExport: brak uprawnie\u0144 do zapisu w wybranym folderze.");if(!await f().putFolderHandle(n.userId,t,function(){return Bkr_tenSam(n.userId)}))throw new Error("VildaFileExport: zaloguj si\u0119 przed wyborem folderu kopii.");return{name:t.name||"(folder)"}}async function re(){const e=u();if(!e||!e.isUnlocked())return!1;const n=e.getCurrentUser();return await f().deleteFolderHandle(n.userId),!0}async function ae(){const e=u();if(!e||!e.isUnlocked())return{supported:y,hasFolder:!1};const n=e.getCurrentUser(),t=await f().getFolderHandle(n.userId);return{supported:y,hasFolder:!!t,folderName:t&&t.name||null}}function L(e){const n=typeof e=="string"&&/^[0-9a-f]+$/i.test(e)?e:"00000000";return J+n+V}function oe(e){return(typeof e=="string"&&e.trim().length?e.trim():"konto").replace(/ą/g,"a").replace(/ć/g,"c").replace(/ę/g,"e").replace(/ł/g,"l").replace(/ń/g,"n").replace(/ó/g,"o").replace(/ś/g,"s").replace(/ź/g,"z").replace(/ż/g,"z").replace(/Ą/g,"A").replace(/Ć/g,"C").replace(/Ę/g,"E").replace(/Ł/g,"L").replace(/Ń/g,"N").replace(/Ó/g,"O").replace(/Ś/g,"S").replace(/Ź/g,"Z").replace(/Ż/g,"Z").replace(/\s+/g,"_").replace(/[\\/:*?"<>|]/g,"-").replace(/[^A-Za-z0-9_\-\.]/g,"").slice(0,40)||"konto"}function _(e){return"wagaiwzrost_konto_"+oe(e)+V}function C(e){const a=(typeof e=="string"&&e.trim().length?e.trim():"konto").replace(/ą/g,"a").replace(/ć/g,"c").replace(/ę/g,"e").replace(/ł/g,"l").replace(/ń/g,"n").replace(/ó/g,"o").replace(/ś/g,"s").replace(/ź/g,"z").replace(/ż/g,"z").replace(/Ą/g,"A").replace(/Ć/g,"C").replace(/Ę/g,"E").replace(/Ł/g,"L").replace(/Ń/g,"N").replace(/Ó/g,"O").replace(/Ś/g,"S").replace(/Ź/g,"Z").replace(/Ż/g,"Z").replace(/\s+/g,"_").replace(/[\\/:*?"<>|]/g,"-").replace(/[^A-Za-z0-9_\-\.]/g,"").slice(0,40)||"konto",r=function(){var q=new Date();return new Date(q.getTime()-q.getTimezoneOffset()*6e4).toISOString().slice(0,10)}();return"wagaiwzrost_konto_"+a+"_"+r+V}function z(e){const n=JSON.stringify(e,null,2);return new o.Blob([n],{type:"application/octet-stream"})}async function j(e,n,t){if(!e||typeof e.getFileHandle!="function")throw new Error("VildaFileExport: niepoprawny uchwyt folderu.");if(!await M(e))throw new Error("VildaFileExport: utracone uprawnienia do folderu.");const c=await(await e.getFileHandle(n,{create:!0})).createWritable();return await c.write(z(t)),await c.close(),{method:"fsa",filename:n,folderName:e.name||"(folder)"}}function N(e,n){if(!o.document)throw new Error("VildaFileExport: brak document dla downloadu.");const t=z(n),a=(o.URL||o.webkitURL).createObjectURL(t),r=o.document.createElement("a");return r.href=a,r.download=e,o.document.body.appendChild(r),r.click(),setTimeout(function(){try{(o.URL||o.webkitURL).revokeObjectURL(a)}catch{}try{r.parentNode&&r.parentNode.removeChild(r)}catch{}},0),{method:"download",filename:e}}function E(){const e=u();try{return!!(e&&typeof e.isCloudOnlyMode=="function"&&e.isCloudOnlyMode())}catch{return!1}}function H(){const e=new Error("Konto cloud-only: kopie zapasowe s\u0105 wy\u0142\u0105czone. Dane synchronizuj\u0105 si\u0119 tylko z chmur\u0105.");return e.code="CLOUD_ONLY_NO_BACKUP",e}async function ce(e,n){const t=u();if(!t||!t.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed eksportem.");if(E())throw H();const a=n||{},r=await t.exportPatientEnvelope(e),c=typeof t.shortHashOfPatientId=="function"?t.shortHashOfPatientId(e):"00000000",s=typeof a.filename=="string"&&a.filename?a.filename:L(c),p=t.getCurrentUser(),l=await f().getFolderHandle(p.userId);if(l&&y)try{const d=await j(l,s,r);return S(Object.assign({patientId:e},d)),d}catch(d){B("FSA write failed, fallback to download: "+(d&&d.message?d.message:d))}if(a.allowFallbackDownload===!1)throw new Error("VildaFileExport: brak folderu i fallback download wy\u0142\u0105czony.");const i=N(s,r);return S(Object.assign({patientId:e},i)),i}async function I(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed eksportem kopii konta.");if(E())throw H();const t=e||{},a=await n.exportVaultBackup(),r=n.getCurrentUser(),c=t.labelOverride&&t.labelOverride.trim()||r&&r.label||"konto",s=typeof t.filename=="string"&&t.filename?t.filename:C(c),p=await f().getFolderHandle(r.userId);if(p&&y&&t.preferFolder!==!1)try{const i=await j(p,s,a);return S(Object.assign({kind:"vault-backup",userId:r.userId},i)),i}catch(i){B("FSA vault backup failed, fallback to download: "+(i&&i.message?i.message:i))}if(t.allowFallbackDownload===!1)throw new Error("VildaFileExport: brak folderu i fallback download wy\u0142\u0105czony.");const l=N(s,a);return S(Object.assign({kind:"vault-backup",userId:r.userId},l)),l}async function F(e){const n=await f().getPrefs(e)||{};return{enabled:n.autoBackupEnabled!==!1,intervalMin:typeof n.autoBackupIntervalMin=="number"&&n.autoBackupIntervalMin>0?n.autoBackupIntervalMin:v,lastBackupAtISO:n.lastVaultBackupAtISO||null,lastBackupFilename:n.lastVaultBackupFilename||null,lastBackupMethod:n.lastVaultBackupMethod||null,lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null}}async function A(e,n){const t=await f().getPrefs(e)||{},a=Object.assign({},t,n);return await f().putPrefs(e,a,function(){return Bkr_tenSam(e)}),a}function Bkr_tenSam(e){try{const n=u();return!!(n&&n.isUnlocked()&&n.getCurrentUser()&&n.getCurrentUser().userId===e)}catch{return!1}}async function se(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");const t=n.getCurrentUser();return await A(t.userId,{autoBackupEnabled:!!e}),F(t.userId)}async function ie(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");if(typeof e!="number"||e<1||e>120)throw new Error("VildaFileExport: interwa\u0142 musi by\u0107 liczb\u0105 minut (1\u2013120).");const t=n.getCurrentUser();return await A(t.userId,{autoBackupIntervalMin:e}),F(t.userId)}async function ue(){const e=u();if(!e||!e.isUnlocked())return null;const n=e.getCurrentUser(),t=await F(n.userId),a=t.lastBackupAtISO?new Date(t.lastBackupAtISO).getTime():0,r=Date.now(),c=t.intervalMin*60*1e3,s=a?r-a:null,p=a?Math.max(0,a+c-r):0,l=E();return{enabled:t.enabled,effectivelyEnabled:t.enabled&&!l,cloudOnly:l,intervalMin:t.intervalMin,lastBackupAtISO:t.lastBackupAtISO,lastBackupFilename:t.lastBackupFilename,lastBackupMethod:t.lastBackupMethod,sinceLastMs:s,nextDueMs:p,throttled:s!=null&&s<c}}function le(){try{return!!(o.VildaSyncIntegration&&typeof o.VildaSyncIntegration.isSyncEnabled=="function"&&o.VildaSyncIntegration.isSyncEnabled())}catch{return!1}}async function de(){try{if(o.VildaSync&&typeof o.VildaSync.getSyncStatus=="function"){const e=await o.VildaSync.getSyncStatus();return e&&e.lastSyncAt||null}}catch{}return null}const R=10080*60*1e3;async function K(e){const n=u();if(!n||!n.isUnlocked())return{skipped:!0,reason:"locked"};if(E())return{skipped:!0,reason:"cloud-only"};const t=e||{},a=n.getCurrentUser(),r=await F(a.userId);if(!r.enabled&&!t.force)return{skipped:!0,reason:"disabled"};let c=!1;try{c=!!((y?await f().getFolderHandle(a.userId):null)&&y)}catch{c=!1}if(!c&&!t.force&&le()){const h=await de(),fe=!h||Date.now()-new Date(h).getTime()>R,W=r.lastSafeguardBackupAtISO?new Date(r.lastSafeguardBackupAtISO).getTime():0,we=!W||Date.now()-W>R;if(!(fe&&we))return{skipped:!0,reason:"sync-covers-backup"};const ye=_(a.label),b=await I({filename:ye}),Z=new Date().toISOString();return await A(a.userId,{lastSafeguardBackupAtISO:Z,lastVaultBackupAtISO:Z,lastVaultBackupFilename:b.filename,lastVaultBackupMethod:b.method}),Object.assign({skipped:!1,reason:"safeguard"},b)}const s=r.intervalMin*60*1e3,p=r.lastBackupAtISO?new Date(r.lastBackupAtISO).getTime():0,l=Date.now();if(!t.force&&p>0&&l-p<s)return{skipped:!0,reason:"throttled",remainingMs:s-(l-p)};const i=_(a.label),d=await I({filename:i});return await A(a.userId,{lastVaultBackupAtISO:new Date().toISOString(),lastVaultBackupFilename:d.filename,lastVaultBackupMethod:d.method}),Object.assign({skipped:!1},d)}function AutoBackupShell() {
+(function(o){"use strict";if(!o||o.VildaFileExport&&o.VildaFileExport.__vildaFileExport)return;const q="1.3.0",X="8R-9a",U="vilda_export_settings",G=1,w="folderHandlesByUser",k="preferencesByUser",J="wagaiwzrost_pacjent_",V=".wiw",v=5,ke=!0,y=!!(o.window&&typeof o.window.showDirectoryPicker=="function");let x=!1,g=null;const Y=2e3,D=[];function u(){return o.VildaVault||null}function B(e){if(typeof o.vildaLogAppWarn=="function")try{o.vildaLogAppWarn("vilda_file_export",e);return}catch{}o.console&&typeof o.console.warn=="function"&&o.console.warn("[VildaFileExport] "+e)}function P(e,n){if(typeof o.vildaLogAppError=="function")try{o.vildaLogAppError("vilda_file_export",e,n);return}catch{}o.console&&typeof o.console.error=="function"&&o.console.error("[VildaFileExport] "+e,n)}function S(e){D.forEach(function(n){try{n(e)}catch{}})}function $(e){typeof e=="function"&&D.push(e)}function Q(){function e(){return new Promise(function(t,a){const r=o.indexedDB.open(U,G);r.onupgradeneeded=function(c){const s=c.target.result;s.objectStoreNames.contains(w)||s.createObjectStore(w,{keyPath:"userId"}),s.objectStoreNames.contains(k)||s.createObjectStore(k,{keyPath:"userId"})},r.onsuccess=function(){t(r.result)},r.onerror=function(){a(r.error)}})}function n(t){return new Promise(function(a,r){t.onsuccess=function(){a(t.result)},t.onerror=function(){r(t.error)}})}return{async getFolderHandle(t){const r=(await e()).transaction(w,"readonly").objectStore(w),c=await n(r.get(t));return c?c.handle:null},async putFolderHandle(t,a,Bkr_g){const Bkr_d=await e();if(Bkr_g&&!Bkr_g()){try{Bkr_d.close()}catch{}return!1}const c=Bkr_d.transaction(w,"readwrite").objectStore(w);return await n(c.put({userId:t,handle:a})),!0},async deleteFolderHandle(t){const r=(await e()).transaction(w,"readwrite").objectStore(w);return await n(r.delete(t)),!0},async getPrefs(t){const r=(await e()).transaction(k,"readonly").objectStore(k),c=await n(r.get(t));return c||null},async putPrefs(t,a,Bkr_g){const Bkr_d=await e();if(Bkr_g&&!Bkr_g()){try{Bkr_d.close()}catch{}return!1}const c=Bkr_d.transaction(k,"readwrite").objectStore(k);return await n(c.put(Object.assign({},a,{userId:t}))),!0}}}function ee(){const e=new Map,n=new Map;return{async getFolderHandle(t){return e.has(t)?e.get(t):null},async putFolderHandle(t,a){return e.set(t,a),!0},async deleteFolderHandle(t){return e.delete(t),!0},async getPrefs(t){return n.has(t)?Object.assign({},n.get(t)):null},async putPrefs(t,a){return n.set(t,Object.assign({},a)),!0}}}function f(){return g||(o.indexedDB&&typeof o.indexedDB.open=="function"?g=Q():g=ee(),g)}function te(e){g=e||null}async function T(){if(!y)throw new Error("VildaFileExport: File System Access API niedost\u0119pne w tej przegl\u0105darce.");return await o.window.showDirectoryPicker({id:"vilda-vault-export",mode:"readwrite",startIn:"documents"})}async function M(folder, job) {
+  if (!folder || typeof folder.requestPermission !== 'function') return false;
+  let permission;
+  try { permission = await folder.queryPermission({mode:'readwrite'}); } catch { /* Older directory handles can still prompt. */ }
+  job?.check();
+  if (permission === 'granted') return true;
+  try { permission = await folder.requestPermission({mode:'readwrite'}); } catch { permission='denied'; }
+  job?.check();
+  return permission === 'granted';
+}
+async function ne(){const e=u();if(!e||!e.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed wyborem folderu kopii.");const n=e.getCurrentUser(),t=await T();if(!await M(t))throw new Error("VildaFileExport: brak uprawnie\u0144 do zapisu w wybranym folderze.");if(!await f().putFolderHandle(n.userId,t,function(){return Bkr_tenSam(n.userId)}))throw new Error("VildaFileExport: zaloguj si\u0119 przed wyborem folderu kopii.");return{name:t.name||"(folder)"}}async function re(){const e=u();if(!e||!e.isUnlocked())return!1;const n=e.getCurrentUser();return await f().deleteFolderHandle(n.userId),!0}async function ae(){const e=u();if(!e||!e.isUnlocked())return{supported:y,hasFolder:!1};const n=e.getCurrentUser(),t=await f().getFolderHandle(n.userId);return{supported:y,hasFolder:!!t,folderName:t&&t.name||null}}function L(e){const n=typeof e=="string"&&/^[0-9a-f]+$/i.test(e)?e:"00000000";return J+n+V}function oe(e){return(typeof e=="string"&&e.trim().length?e.trim():"konto").replace(/ą/g,"a").replace(/ć/g,"c").replace(/ę/g,"e").replace(/ł/g,"l").replace(/ń/g,"n").replace(/ó/g,"o").replace(/ś/g,"s").replace(/ź/g,"z").replace(/ż/g,"z").replace(/Ą/g,"A").replace(/Ć/g,"C").replace(/Ę/g,"E").replace(/Ł/g,"L").replace(/Ń/g,"N").replace(/Ó/g,"O").replace(/Ś/g,"S").replace(/Ź/g,"Z").replace(/Ż/g,"Z").replace(/\s+/g,"_").replace(/[\\/:*?"<>|]/g,"-").replace(/[^A-Za-z0-9_\-\.]/g,"").slice(0,40)||"konto"}function _(e){return"wagaiwzrost_konto_"+oe(e)+V}function C(e){const a=(typeof e=="string"&&e.trim().length?e.trim():"konto").replace(/ą/g,"a").replace(/ć/g,"c").replace(/ę/g,"e").replace(/ł/g,"l").replace(/ń/g,"n").replace(/ó/g,"o").replace(/ś/g,"s").replace(/ź/g,"z").replace(/ż/g,"z").replace(/Ą/g,"A").replace(/Ć/g,"C").replace(/Ę/g,"E").replace(/Ł/g,"L").replace(/Ń/g,"N").replace(/Ó/g,"O").replace(/Ś/g,"S").replace(/Ź/g,"Z").replace(/Ż/g,"Z").replace(/\s+/g,"_").replace(/[\\/:*?"<>|]/g,"-").replace(/[^A-Za-z0-9_\-\.]/g,"").slice(0,40)||"konto",r=function(){var q=new Date();return new Date(q.getTime()-q.getTimezoneOffset()*6e4).toISOString().slice(0,10)}();return"wagaiwzrost_konto_"+a+"_"+r+V}function z(e){const n=JSON.stringify(e,null,2);return new o.Blob([n],{type:"application/octet-stream"})}// Claim an origin-wide place before route discovery, generation of the envelope,
+// or a directory lookup. Distinct directory handles and names can address the
+// same physical file; a lock name must not disclose the patient or account.
+const fileExportLock = 'vilda-wiw-file-export-v1';
+let downloadQueue = Promise.resolve();
+const exportSessions = new WeakMap();
+function exportSessionError() {
+  return Object.assign(new Error('Sesja eksportu zakończyła się. Rozpocznij eksport ponownie.'), {code:'FILE_EXPORT_SESSION_CHANGED'});
+}
+function watchExports(vault) {
+  let jobs=exportSessions.get(vault);
+  if (jobs) return jobs;
+  jobs=new Set();exportSessions.set(vault,jobs);
+  vault.onLock?.(() => { for (const job of jobs) job.cancel(); });
+  vault.onUnlock?.(() => { for (const job of jobs) if (!job.current()) job.cancel(); });
+  return jobs;
+}
+async function runFileExport(work) {
+  const vault=u(), profile=vault?.getCurrentUser?.();
+  if (!vault?.isUnlocked() || !profile?.userId || typeof vault.captureSyncOperationSession!=='function' ||
+      typeof vault.assertSyncOperationSession!=='function') throw exportSessionError();
+  const account={userId:profile.userId,label:profile.label};
+  const token=vault.captureSyncOperationSession(), controller=new AbortController();
+  if (token==null) throw exportSessionError();
+  const locks=o.navigator?.locks, coordinated=typeof locks?.request==='function';
+  const job={vault,account,coordinated,signal:controller.signal,
+    cancel(){if(!controller.signal.aborted)controller.abort(exportSessionError());},
+    current(){
+      if(controller.signal.aborted || vault!==u() || !vault.isUnlocked() || vault.getCurrentUser()?.userId!==account.userId)return false;
+      try{return vault.assertSyncOperationSession(token)!==false;}catch{return false;}
+    },
+    check(){if(!this.current()){this.cancel();throw exportSessionError();}},
+    wait(pending){
+      // A stalled read or permission prompt from a closed session must not
+      // block the next export. Actual file writes hold the lock until settled.
+      const signal=controller.signal;
+      return new Promise((resolve,reject)=>{
+        const cancelled=()=>reject(exportSessionError());
+        signal.addEventListener('abort',cancelled,{once:true});
+        if(signal.aborted)cancelled();
+        Promise.resolve(pending).then(resolve,reject).finally(()=>signal.removeEventListener('abort',cancelled));
+      });
+    }
+  };
+  const jobs=watchExports(vault);jobs.add(job);
+  const start=()=>{job.check();return work(job);};
+  try {
+    if(coordinated)return await locks.request(fileExportLock,{mode:'exclusive',signal:job.signal},start);
+    // Downloads publish through the browser. Without a cross-document lock we
+    // must not replace a named file in a shared directory.
+    const queued=downloadQueue.then(start);downloadQueue=queued.catch(()=>{});
+    return await queued;
+  } catch(error) {if(job.signal.aborted)throw exportSessionError();throw error;}
+  finally {jobs.delete(job);}
+}
+async function j(folder, filename, envelope, job) {
+  if (!folder || typeof folder.getFileHandle!=='function') throw new Error('VildaFileExport: niepoprawny uchwyt folderu.');
+  if (!await job.wait(M(folder,job))) throw new Error('VildaFileExport: utracone uprawnienia do folderu.');
+  job.check();
+  const file=await folder.getFileHandle(filename,{create:true});
+  job.check();
+  const stream=await file.createWritable();
+  // File System Access stages writes until close(). Once close has started,
+  // hold the lock until the browser reports its outcome; it cannot be undone.
+  const writer=typeof stream.getWriter==='function' ? stream.getWriter() : stream;
+  let closing=false, aborting;
+  const abort=()=>{
+    if(!closing && !aborting && typeof writer.abort==='function'){
+      try{aborting=Promise.resolve(writer.abort()).catch(()=>{});}catch{/* Already invalidated. */}
+    }
+    return aborting;
+  };
+  job.signal.addEventListener('abort',abort,{once:true});
+  try {
+    job.check();
+    await writer.write(z(envelope));
+    job.check();
+    closing=true;
+    await writer.close();
+    job.check();
+    return {method:'fsa',filename,folderName:folder.name||'(folder)'};
+  } catch(error) {await abort();throw error;}
+  finally {job.signal.removeEventListener('abort',abort);try{writer.releaseLock?.();}catch{/* Already released. */}}
+}
+function N(filename,envelope,job) {
+  if (!o.document) throw new Error('VildaFileExport: brak document dla downloadu.');
+  job.check();
+  const urls=o.URL||o.webkitURL, url=urls.createObjectURL(z(envelope)), link=o.document.createElement('a');
+  try {
+    link.href=url;link.download=filename;o.document.body.appendChild(link);
+    job.check();link.click(); // The browser owns the download from this synchronous handoff.
+    return {method:'download',filename};
+  } finally {setTimeout(()=>{try{urls.revokeObjectURL(url);}catch{}try{link.parentNode?.removeChild(link);}catch{}},0);}
+}
+async function deliverFile(job,options,filename,envelope,preferFolder=true) {
+  job.check();
+  const folder=await job.wait(f().getFolderHandle(job.account.userId));
+  job.check();
+  if (folder && y && preferFolder) {
+    if (job.coordinated) {
+      try{return await j(folder,filename,envelope,job);}
+      catch(error){job.check();B('FSA write failed, fallback to download: '+(error?.message||error));}
+    } else if(options.allowFallbackDownload===false) {
+      throw Object.assign(new Error('Nie można bezpiecznie skoordynować zapisu w tym folderze.'),{code:'FILE_EXPORT_COORDINATION_UNAVAILABLE'});
+    }
+  }
+  if (options.allowFallbackDownload===false)throw new Error('VildaFileExport: brak folderu i fallback download wyłączony.');
+  return N(filename,envelope,job);
+}
+function E(){const e=u();try{return!!(e&&typeof e.isCloudOnlyMode=="function"&&e.isCloudOnlyMode())}catch{return!1}}function H(){const e=new Error("Konto cloud-only: kopie zapasowe s\u0105 wy\u0142\u0105czone. Dane synchronizuj\u0105 si\u0119 tylko z chmur\u0105.");return e.code="CLOUD_ONLY_NO_BACKUP",e}async function ce(patientId, options, job) {
+  if(E())throw H();
+  const vault=job.vault;
+  const envelope=await job.wait(vault.exportPatientEnvelope(patientId));
+  job.check();
+  const code=typeof vault.shortHashOfPatientId==='function'?vault.shortHashOfPatientId(patientId):'00000000';
+  const filename=typeof options.filename==='string' && options.filename || L(code);
+  const result=await deliverFile(job,options,filename,envelope);
+  job.check();S(Object.assign({patientId},result));return result;
+}
+async function I(options, job) {
+  if(E())throw H();
+  const envelope=await job.wait(job.vault.exportVaultBackup());
+  job.check();
+  const label=options.labelOverride?.trim() || job.account.label || 'konto';
+  const filename=typeof options.filename==='string' && options.filename || C(label);
+  const result=await deliverFile(job,options,filename,envelope,options.preferFolder!==false);
+  job.check();S(Object.assign({kind:'vault-backup',userId:job.account.userId},result));return result;
+}
+async function F(e){const n=await f().getPrefs(e)||{};return{enabled:n.autoBackupEnabled!==!1,intervalMin:typeof n.autoBackupIntervalMin=="number"&&n.autoBackupIntervalMin>0?n.autoBackupIntervalMin:v,lastBackupAtISO:n.lastVaultBackupAtISO||null,lastBackupFilename:n.lastVaultBackupFilename||null,lastBackupMethod:n.lastVaultBackupMethod||null,lastSafeguardBackupAtISO:n.lastSafeguardBackupAtISO||null}}async function A(userId,changes,job) {
+  const prefs=await f().getPrefs(userId)||{};
+  job?.check();
+  const next=Object.assign({},prefs,changes);
+  await f().putPrefs(userId,next,()=>job?job.current():Bkr_tenSam(userId));
+  job?.check();return next;
+}
+function Bkr_tenSam(e){try{const n=u();return!!(n&&n.isUnlocked()&&n.getCurrentUser()&&n.getCurrentUser().userId===e)}catch{return!1}}async function se(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");const t=n.getCurrentUser();return await A(t.userId,{autoBackupEnabled:!!e}),F(t.userId)}async function ie(e){const n=u();if(!n||!n.isUnlocked())throw new Error("VildaFileExport: zaloguj si\u0119 przed zmian\u0105 ustawie\u0144 auto-backupu.");if(typeof e!="number"||e<1||e>120)throw new Error("VildaFileExport: interwa\u0142 musi by\u0107 liczb\u0105 minut (1\u2013120).");const t=n.getCurrentUser();return await A(t.userId,{autoBackupIntervalMin:e}),F(t.userId)}async function ue(){const e=u();if(!e||!e.isUnlocked())return null;const n=e.getCurrentUser(),t=await F(n.userId),a=t.lastBackupAtISO?new Date(t.lastBackupAtISO).getTime():0,r=Date.now(),c=t.intervalMin*60*1e3,s=a?r-a:null,p=a?Math.max(0,a+c-r):0,l=E();return{enabled:t.enabled,effectivelyEnabled:t.enabled&&!l,cloudOnly:l,intervalMin:t.intervalMin,lastBackupAtISO:t.lastBackupAtISO,lastBackupFilename:t.lastBackupFilename,lastBackupMethod:t.lastBackupMethod,sinceLastMs:s,nextDueMs:p,throttled:s!=null&&s<c}}function le(){try{return!!(o.VildaSyncIntegration&&typeof o.VildaSyncIntegration.isSyncEnabled=="function"&&o.VildaSyncIntegration.isSyncEnabled())}catch{return!1}}async function de(){try{if(o.VildaSync&&typeof o.VildaSync.getSyncStatus=="function"){const e=await o.VildaSync.getSyncStatus();return e&&e.lastSyncAt||null}}catch{}return null}const R=10080*60*1e3;async function K(options,job) {
+  if(E())return {skipped:true,reason:'cloud-only'};
+  const account=job.account,prefs=await job.wait(F(account.userId));
+  job.check();
+  if(!prefs.enabled && !options.force)return {skipped:true,reason:'disabled'};
+  let hasFolder=false;
+  try{hasFolder=!!(y && await job.wait(f().getFolderHandle(account.userId)));}catch{/* Download fallback. */}
+  job.check();
+  let safeguard=false;
+  if(!hasFolder && !options.force && le()){
+    const lastSync=await job.wait(de());job.check();
+    const previous=Date.parse(prefs.lastSafeguardBackupAtISO)||0;
+    const needsSafeguard=!lastSync || Date.now()-Date.parse(lastSync)>R;
+    if(!needsSafeguard || (previous && Date.now()-previous<=R))return {skipped:true,reason:'sync-covers-backup'};
+    safeguard=true;
+  }
+  if(!safeguard && !options.force && prefs.lastBackupAtISO){
+    const remainingMs=Date.parse(prefs.lastBackupAtISO)+prefs.intervalMin*60000-Date.now();
+    if(remainingMs>0)return {skipped:true,reason:'throttled',remainingMs};
+  }
+  const result=await authorizedAccountExport({filename:_(account.label)},job);
+  job.check();
+  const now=new Date().toISOString();
+  const prefsUpdate={lastVaultBackupAtISO:now,lastVaultBackupFilename:result.filename,lastVaultBackupMethod:result.method};
+  if(safeguard)prefsUpdate.lastSafeguardBackupAtISO=now;
+  await A(account.userId,prefsUpdate,job);job.check();
+  return Object.assign(safeguard?{skipped:false,reason:'safeguard'}:{skipped:false},result);
+}
+function AutoBackupShell() {
   try {
     const host = o.parent;
     const shell = host?.VildaShell;
@@ -140,11 +313,18 @@ ue = async function () {
     lastBackupMethod: null, sinceLastMs: null, nextDueMs: null, throttled: false });
 };
 K = async function (options) {
-  var vault = u(); if (!vault || !vault.isUnlocked()) return { skipped: true, reason: 'locked' };
-  var status = await ClinicalBackupAvailability();
-  if (!status.supported) return { skipped: true, reason: status.reason, message: status.message, supported: false };
-  return ClinicalBackupOriginalAuto(options);
+  const vault=u();if(!vault || !vault.isUnlocked())return {skipped:true,reason:'locked'};
+  return runFileExport(async job=>{
+    const status=await job.wait(ClinicalBackupAvailability());
+    if(!status.supported)return {skipped:true,reason:status.reason,message:status.message,supported:false};
+    job.check();return ClinicalBackupOriginalAuto(options||{},job);
+  });
 };
+async function authorizedAccountExport(options,job){
+  const status=await job.wait(ClinicalBackupAvailability());
+  if(!status.supported)throw ClinicalBackupError(status);
+  job.check();return ClinicalBackupOriginalAccount(options,job);
+}
 function ClinicalBackupLegacyOnly(original) {
   return async function () {
     var status = await ClinicalBackupAvailability();
@@ -152,8 +332,12 @@ function ClinicalBackupLegacyOnly(original) {
     return original.apply(this, arguments);
   };
 }
-I = ClinicalBackupLegacyOnly(ClinicalBackupOriginalAccount);
-ce = ClinicalBackupLegacyOnly(ClinicalBackupOriginalPatient);
+I = options=>runFileExport(job=>authorizedAccountExport(options||{},job));
+ce = (patientId,options)=>runFileExport(async job=>{
+  const status=await job.wait(ClinicalBackupAvailability());
+  if(!status.supported)throw ClinicalBackupError(status);
+  job.check();return ClinicalBackupOriginalPatient(patientId,options||{},job);
+});
 se = ClinicalBackupLegacyOnly(ClinicalBackupOriginalEnabled);
 ie = ClinicalBackupLegacyOnly(ClinicalBackupOriginalInterval);
 /* eslint-enable no-func-assign */

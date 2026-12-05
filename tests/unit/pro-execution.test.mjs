@@ -15,15 +15,27 @@ async function grant(slot=billingSlot,exp=Math.floor(Date.now()/1000)+3600){
   return data+'.'+Buffer.from(sig).toString('base64url');
 }
 function storage(){const rows=new Map();return {getItem:k=>rows.get(k)??null,setItem:(k,v)=>rows.set(k,String(v)),removeItem:k=>rows.delete(k),get length(){return rows.size;},key:i=>[...rows.keys()][i]};}
-function browser(){
-  const state={user:'fictional-one',slot:billingSlot},localStorage=storage(),sessionStorage=storage();
-  const win={crypto,atob,btoa,addEventListener(){},localStorage,sessionStorage,document:{readyState:'loading',addEventListener(){},dispatchEvent(){},getElementById:vi.fn()},fetch:vi.fn(),
+function browser(localStorage=storage(),lockedAtBoot=false){
+  const state={user:lockedAtBoot?null:'fictional-one',slot:billingSlot,generation:0},sessionStorage=storage();
+  const onUnlock=[],onLock=[];let nativeHook=false;
+  const document=Object.assign(new EventTarget(),{readyState:'loading',getElementById:vi.fn()});
+  const timers=new Map();let timerId=0;
+  const win=Object.assign(new EventTarget(),{crypto,atob,btoa,localStorage,sessionStorage,document,fetch:vi.fn(),
+    setTimeout(task,delay){timers.set(++timerId,{task,delay});return timerId;},clearTimeout(id){timers.delete(id);},
     VildaVault:{isUnlocked:()=>!!state.user,getCurrentUser:()=>({userId:state.user}),getEntitlementSlotId:async()=>state.slot,
-      getSyncMaterial:async()=>({slotId:state.slot,authToken:'fictional-test-only'})}};
+      onUnlock:callback=>onUnlock.push(callback),onLock:callback=>onLock.push(callback),
+      captureSyncOperationSession(){
+        if(!nativeHook){nativeHook=true;onUnlock.push(()=>{state.generation++;});onLock.push(()=>{state.generation++;});}
+        return {user:state.user,slot:state.slot,generation:state.generation};
+      },
+      assertSyncOperationSession:captured=>captured.generation===state.generation && captured.user===state.user && captured.slot===state.slot,
+      getSyncMaterial:async()=>({slotId:state.slot,authToken:'fictional-test-only'})}});
+  const plans=[];
+  document.addEventListener('vildaProAccessChanged',event=>plans.push(event.detail.plan));
   // Use a test-generated trust root in this VM; no key/plan switch ships in the browser API.
   const script=source('vilda_pro_access.js').replace(/const PUBLIC_KEY='[^']+';/,`const PUBLIC_KEY='${pin}';`);
   new Function('window',script)(win);
-  return {state,win,access:win.VildaProAccess,cache:user=>'vilda-pro-token-v1:'+user};
+  return {state,win,plans,timers,onUnlock,onLock,access:win.VildaProAccess,cache:user=>'vilda-pro-token-v1:'+user};
 }
 function epicrisis(win){new Function('self',source('vilda_epicrisis.js'))(win);return ()=>win.VildaEpicrisis.generate({sex:'F',ageYears:10},{diagnosis:'iss'});}
 
@@ -40,7 +52,7 @@ describe('potwierdzenie PRO w punkcie wykonania',()=>{
     const pending=access.ensureEntitled();expect(access.hasAccess()).toBe(false);expect(generate).toThrow();
     release(billingSlot);await expect(pending).resolves.toBe(true);expect(generate().text).toBeTruthy();expect(win.fetch).not.toHaveBeenCalled();
     const time=Date.now();const clock=vi.spyOn(Date,'now').mockReturnValue(time+3600001);
-    try{expect(access.hasAccess()).toBe(false);expect(generate).toThrow();}finally{clock.mockRestore();}
+    try{expect(access.hasAccess()).toBe(false);expect(access.getDisplayState()).toBe('free');expect(generate).toThrow();}finally{clock.mockRestore();}
   });
   it('odrzuca obcy slot, wygasły podpis, brakujący plan oraz weryfikację ukończoną po zmianie konta',async()=>{
     const {state,win,access,cache}=browser();
@@ -61,6 +73,87 @@ describe('potwierdzenie PRO w punkcie wykonania',()=>{
     const pending=access.refreshEntitlement();await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));
     state.user='fictional-two';state.slot=otherSlot;finish(Response.json({plan:'pro',token}));
     await expect(pending).resolves.toEqual({ok:false,plan:'unknown'});expect(win.localStorage.getItem(cache(state.user))).toBe(null);
+  });
+  it('powtarzane powiadomienia z tego samego pustego Gabinetu nie cofają praw i nie uruchamiają następnego odświeżenia',async()=>{
+    const {state,win,plans,timers,access,cache}=browser();
+    const token=await grant();win.localStorage.setItem(cache(state.user),token);
+    expect(await access.ensureEntitled()).toBe(true);
+    let finish;win.fetch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    const first=access.refreshEntitlement();
+    const second=access.refreshEntitlement();
+    await vi.waitFor(()=>expect(win.fetch).toHaveBeenCalledTimes(1));
+    for(let i=0;i<3;i++)win.document.dispatchEvent(new Event('vilda:session-changed'));
+    win.dispatchEvent(new Event('focus'));
+    expect(access.hasAccess()).toBe(true);
+    finish(Response.json({plan:'pro',token}));
+    await expect(Promise.all([first,second])).resolves.toEqual([{ok:true,plan:'pro'},{ok:true,plan:'pro'}]);
+    win.document.dispatchEvent(new Event('vilda:session-changed'));
+    expect([...timers.values()]).toEqual([]);
+    expect(plans).toEqual(['pro']);expect(win.fetch).toHaveBeenCalledTimes(1);
+  });
+  it('dwa aktywne okna sprawdzają odnowiony podpis tego samego konta bez pozornego cofnięcia lub wzajemnych pobrań',async()=>{
+    const shared=storage(),a=browser(shared),b=browser(shared);
+    const key=a.cache(a.state.user),first=await grant(),second=await grant();
+    shared.setItem(key,first);
+    expect(await Promise.all([a.access.ensureEntitled(),b.access.ensureEntitled()])).toEqual([true,true]);
+    a.win.fetch.mockResolvedValueOnce(Response.json({plan:'pro',token:second}));
+    expect(await a.access.refreshEntitlement()).toEqual({ok:true,plan:'pro'});expect(shared.getItem(key)).toBe(second);
+    const storageEvent=()=>Object.assign(new Event('storage'),{key});
+    let release;b.win.VildaVault.getEntitlementSlotId=()=>new Promise(resolve=>{release=resolve;});
+    b.win.dispatchEvent(storageEvent());const checking=b.access.ensureEntitled();
+    expect(b.access.hasAccess()).toBe(false);expect(b.access.getDisplayState()).toBe('unknown');
+    release(billingSlot);await expect(checking).resolves.toBe(true);
+    b.win.dispatchEvent(storageEvent());b.win.document.dispatchEvent(new Event('vilda:session-changed'));
+    expect(a.plans).toEqual(['pro']);expect(b.plans).toEqual(['pro']);expect(b.win.fetch).not.toHaveBeenCalled();
+    const wrong=await grant(otherSlot);shared.setItem(key,wrong);b.win.dispatchEvent(storageEvent());
+    expect(b.access.hasAccess()).toBe(false);const invalid=b.access.ensureEntitled();release(billingSlot);
+    await expect(invalid).resolves.toBe(false);expect(b.plans).toEqual(['pro',null]);
+  });
+  it('jawne odświeżenie po zmianie tokenu w drugim oknie nie czeka na nieaktualne żądanie',async()=>{
+    const {state,win,access,cache}=browser();const key=cache(state.user),first=await grant(),newer=await grant();
+    win.localStorage.setItem(key,first);expect(await access.ensureEntitled()).toBe(true);
+    let finish;win.fetch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    const stale=access.refreshEntitlement();await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));
+    win.localStorage.setItem(key,newer);win.dispatchEvent(Object.assign(new Event('storage'),{key}));
+    win.fetch.mockResolvedValueOnce(Response.json({plan:'pro',token:newer}));
+    expect(await access.refreshEntitlement()).toEqual({ok:true,plan:'pro'});
+    finish(Response.json({plan:'free'}));expect(await stale).toEqual({ok:false,plan:'unknown'});
+    expect(win.fetch).toHaveBeenCalledTimes(2);expect(access.hasAccess()).toBe(true);expect(win.localStorage.getItem(key)).toBe(newer);
+  });
+  it.each(['free','402'])('potwierdzone cofnięcie %s usuwa dawne wskazówki i odrzuca spóźnioną odpowiedź w drugim oknie',async denial=>{
+    const shared=storage(),a=browser(shared),b=browser(shared),token=await grant();
+    const key=a.cache(a.state.user);shared.setItem(key,token);a.access.setPlan('pro','2099-01-01');
+    expect(await Promise.all([a.access.ensureEntitled(),b.access.ensureEntitled()])).toEqual([true,true]);
+    let finish;b.win.fetch.mockImplementationOnce(()=>new Promise(resolve=>{finish=resolve;}));
+    const pending=b.access.refreshEntitlement();await vi.waitFor(()=>expect(finish).toBeTypeOf('function'));
+    a.win.fetch.mockResolvedValueOnce(denial==='free'?Response.json({plan:'free'}):new Response(null,{status:402}));
+    expect(await a.access.refreshEntitlement()).toEqual({ok:true,plan:'free'});
+    b.win.dispatchEvent(Object.assign(new Event('storage'),{key}));
+    finish(Response.json({plan:'pro',token}));expect(await pending).toEqual({ok:false,plan:'unknown'});
+    for(const device of [a,b]){expect(device.access.hasAccess()).toBe(false);expect(device.access.getDisplayState()).toBe('free');}
+    expect(shared.getItem(key)).toBeNull();
+  });
+  it('na pierwszym i drugim odblokowaniu sprawdza ekran po podniesieniu generacji przez sejf, a odświeżenie dochodzi do serwera',async()=>{
+    const {state,win,access,cache,onUnlock,onLock,timers}=browser(storage(),true);
+    const user='fictional-one',token=await grant();win.localStorage.setItem(cache(user),token);
+    expect(access.hasAccess()).toBe(false);expect(timers.size).toBe(0);
+    for(let i=1;i<=2;i++){
+      state.user=user;onUnlock.forEach(callback=>callback());
+      await vi.waitFor(()=>expect(access.hasAccess()).toBe(true));
+      const [id,timer]=[...timers][0];timers.delete(id);
+      win.fetch.mockResolvedValueOnce(Response.json({plan:'pro',token}));timer.task();
+      await vi.waitFor(()=>expect(win.fetch).toHaveBeenCalledTimes(i));
+      expect(access.hasAccess()).toBe(true);
+      state.user=null;onLock.forEach(callback=>callback());
+      expect(access.hasAccess()).toBe(false);expect(await access.ensureEntitled()).toBe(false);expect(timers.size).toBe(0);
+    }
+  });
+  it('ponowne użycie tego samego lokalnego id z innym slotem nie dziedziczy praw',async()=>{
+    const {state,win,access,cache}=browser();win.localStorage.setItem(cache(state.user),await grant());
+    expect(await access.ensureEntitled()).toBe(true);
+    state.slot=otherSlot;expect(access.hasAccess()).toBe(false);
+    win.document.dispatchEvent(new Event('vilda:session-changed'));
+    expect(await access.ensureEntitled()).toBe(false);
   });
   it('publiczny sejf sprawdza właściciela trybu chmurowego, a po wygaśnięciu pozwala wrócić do trybu lokalnego',async()=>{
     const win={crypto,TextEncoder,TextDecoder,atob,btoa,localStorage:storage(),sessionStorage:storage(),setTimeout,clearTimeout,addEventListener(){},removeEventListener(){},document:{hidden:false,addEventListener(){},removeEventListener(){}}};

@@ -263,6 +263,14 @@ Granice te są częścią kontraktu regresyjnego. Łączenie ich ponownie zwięk
 
 Nie wolno przenosić pola między pamięcią sesji, pamięcią trwałą i danymi pochodnymi bez analizy cyklu życia, zachowania wielu kart, czyszczenia oraz odtworzenia pacjenta. Samo zachowanie jednego widoku po odświeżeniu nie wystarcza jako test.
 
+**Przypisanie kartoteki i wizyt po aktualizacji z grudnia 2026.** Zgodnie z decyzją właściciela z 4 grudnia obie osoby korzystające z aplikacji zachowują dotychczasowe lokalne przypisania. Przy pierwszym odblokowaniu sejf utrwala jednorazowe, uwierzytelnione potwierdzenie istniejących zapisów. Zachowuje także odrębne nazwisko ustawione w profilu pacjenta i historię jego zmian. Przerwaną inicjalizację można wznowić przy następnym otwarciu. Lekarz otwiera starszą wizytę bez dodatkowych czynności.
+
+Nowe zapisy nagłówka, wizyty oraz rewizji profilu wiążą szyfrogram z kontem, pacjentem, rolą oraz identyfikatorem rekordu. Nazwisko można zmienić, bo identyfikatorem pacjenta jest trwałe ID. Przy zatwierdzonym scalaniu aplikacja sprawdza przypisanie źródłowe i zapisuje dane z przypisaniem docelowym w jednej transakcji. Sparowane urządzenia tego samego konta weryfikują przypisania odbierane przez synchronizację. Jeżeli nowy profil pobiera starszą kopię z chmury i nie może potwierdzić jej pochodzenia, lekarz może wykonać „Synchronizuj teraz” w aktualnej aplikacji na wcześniej używanym urządzeniu lub jawnie odtworzyć własny plik kopii.
+
+**Kopie karty i konta w pliku .wiw.** Eksport tworzy kopertę `vilda-vault/v2` z losowym identyfikatorem eksportu. Nagłówek i treść są szyfrowane osobno przez AES-GCM. Dane dodatkowo uwierzytelniane przy obu szyfrowaniach obejmują identyfikator eksportu i konta źródłowego, rodzaj pliku, rolę komponentu, metadane, oba wektory inicjujące, parametry PBKDF2 oraz wszystkie opakowania klucza. Dla odzyskiwania kluczem zapisywana jest też liczba iteracji właściwa dla tego sposobu odzyskiwania. Odczyt obu komponentów poprzedza pokazanie daty jako potwierdzonej i przyjęcie danych. Data jest odczytem zegara urządzenia tworzącego plik.
+
+„Odtwórz konto z kopii”, scalanie z obecnym kontem oraz import pojedynczej karty przyjmują również starsze pliki `vilda-vault/v1`. Przy takim pliku aplikacja pokazuje podsumowanie odczytanych danych i wymaga oddzielnej zgody na przywrócenie. Jeżeli treść zawiera datę, podsumowanie wskazuje ją jako deklarowaną. Anulowanie pozostawia kartotekę bez zmian. Kolejny eksport przywróconych danych zapisuje je w formacie v2. Po zmianie hasła nowa kopia korzysta z aktualnego opakowania klucza, a istniejący plik otwiera się nadal poświadczeniem użytym przy jego eksporcie.
+
 **Transfer szablonu a kopia konta (2026-11-09, decyzja właściciela).** [Przenośny plik pojedynczego szablonu](CARE_TEMPLATE_TRANSFER.md) zawiera jedno opracowanie z trwałymi informacjami o autorstwie, źródłach i zasadach udostępniania. Import tworzy niezależną kopię z nowymi identyfikatorami, nie przenosi historii synchronizacji ani kluczy konta i nie zmienia planów pacjentów. Publiczny import/eksport całej biblioteki jest wycofany. **Obecna `.wiw` nie obejmuje oddzielnej biblioteki szablonów.** Polecenie, by przyszła pełna kopia `.wiw` obejmowała także tę bibliotekę i jej historię, jest utrwalone w zadaniu [P-WIW-TEMPLATE-LIBRARY](TEMPLATE_LIBRARY_BACKUP_PLAN.md), ze zgodnością dawnych kopii, odtworzeniem, scalaniem i testami synchronizacji. Ten przyszły zakres nie jest wdrażany razem z przenoszeniem jednego szablonu.
 
 Przy odtwarzaniu `vilda_persist_runtime.js` pusty `sharedUserData` nie jest
@@ -748,6 +756,21 @@ ponownie montowany. Rozszerzenia artefaktów odtwarza idempotentny
 `node tools/apply_restore_result_batching.mjs`; `--check` weryfikuje jednoznaczne
 kotwice. Nie zmieniają wzorów ani danych referencyjnych.
 
+Ten sam zakres obejmuje trzy dalsze synchroniczne odtworzenia zapisu
+(P-GABINET-OTWARCIE-KARTY). W `vilda_home_encounter.js` są to dwa przebiegi
+otwarcia karty w Gabinecie: przyjęte wczytanie (`apply` w `loadVisit`) oraz
+natywne „Odtwórz” po wyborze karty (`consumeChoice`). Wybór „Nowa wizyta”
+pozostaje natychmiastowy. W `vilda_dob_age.js` zakres obejmuje przyjęcie daty
+urodzenia z wczytanego rekordu (`przyjmijZWczytanego`) i kończy się przed
+ogłoszeniem `vilda:dob-restored`. Ręczny wpis daty i odtworzenie z bloba sesji
+(`setFromSession`) zostają natychmiastowe. Błąd rysowania karty po zakończonym
+przebiegu trafia do dziennika i nie unieważnia wczytania. Wcześniej takie błędy
+pochłaniały `try/catch` kroków wczytania albo granica `dispatchEvent`.
+`VildaSummaryLayout.refresh()` zgłasza pomiar układu podsumowania jako wynik
+`summary-layout`. Wewnątrz zakresu pomiar wykonuje się raz, po prezentacji
+kart. Poza zakresem, czyli przy edycji, zmianie rozmiaru lub wyborze zakładki,
+działa natychmiast jak dotąd. Wyjątek odroczonego pomiaru trafia do dziennika.
+
 Przy odtwarzaniu pełnej sesji własne pole `intake.history` z wartością `null`
 lub tablicą ma pierwszeństwo przed przejściowym `window.intakeHistory`:
 `applyLoadedData` przekazuje je jawnie do `rehydrateIntakeFromState`.
@@ -1217,6 +1240,15 @@ pozostają bez zmian. Źródło odtwarza deterministyczny generator
 przypięty dowód integracji V1. `integratedVaultSHA256` identyfikuje historyczny
 obraz tej integracji, a `publicVaultSHA256` — pełny bieżący artefakt publiczny.
 
+Podczas następnego składania w `vilda-source` użyj `currentRemovalHook` z tego
+manifestu jako pierwszej podmiany dla **aktualnej** bazy. Pole `nativeHooks[0]`
+opisuje wydanie historyczne. W prywatnym `tools/build-clinical-workspace-runtime.mjs`
+uaktualnij listę `HOOKS` i tę samą parę w funkcjach nakładania i odwracania
+fragmentu. Obie strony podmiany mają przekazywać `AccountRemovalResume`.
+Pozostałe pozycje pochodzą z `nativeHooks.slice(1)`. Wstaw fragment bezpośrednio
+przed `currentNativeFragmentBefore`, początkiem bloku leczenia. W starszej wersji
+prywatnego generatora zastąp tu kotwicę `const $s={__vildaVault:`.
+
 `node tools/update-clinical-workspace-base.mjs --write` najpierw sprawdza
 odtwarzalne publiczne delty, następnie usuwa wyłącznie chroniony fragment V1
 i odwraca jego dokładne haki. Publiczne warstwy wizyt, Klirensu i leczenia
@@ -1225,3 +1257,15 @@ cały artefakt bajt w bajt. `check_clinical_workspace_boundary.mjs` niezależnie
 sprawdza aktualne hashe i pierwotną redukcję do przypiętej bazy; nie dopuszcza
 niepowiązanych zmian. Po końcowej zmianie sejfu metadane odświeżamy w tym samym
 PR. Chronione moduły i historyczne archiwa pozostają niezmienne.
+
+### Jednostki lab. na bezczynnym Starcie
+
+Powłoka może przygotować jedną ukrytą ramkę Jednostek lab. po 2,5 s bez aktywności,
+dopiero przy gotowej planszy startowej Gabinetu i odblokowanym koncie, bez otwartej
+karty pacjenta, aktywnego pola edycji ani otwartego menu. Aktywność lub zmiana trasy
+unieważnia oczekujące zadanie. Gdy przeglądarka udostępnia kolejkę bezczynności,
+ładowanie nie ma limitu czasu wymuszającego uruchomienie w zajętej klatce. Wyłączone
+jest przy ukrytej karcie, aktualizacji, trybie oszczędzania danych, wolnym połączeniu
+2G i w stanie offline. Kliknięcie Jednostek lab. w trakcie przygotowania korzysta
+z tej samej ramki; przy braku przygotowanej ramki działa zwykłe otwarcie. Nie
+zmienia to odtwarzania sesji, uprawnień zapisu, wyników ani konwersji jednostek.

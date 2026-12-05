@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { createRequire } from 'node:module';
 import { readFileSync } from 'node:fs';
@@ -183,7 +184,7 @@ async function card(withRange = true) {
   for (const file of files) if (withRange || file !== 'vilda_lab_range_snapshot.js') loadBrowserScript(file, win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setStorageAdapter(adapter);
-  await vault.createUser(`Fikcyjny#Zakres!${++counter}`, { label: 'Fikcyjny sejf zakresów', iterations: 10000 });
+  await profilTegoSamegoKonta(win, `Fikcyjny#Zakres!${++counter}`, { label: 'Fikcyjny sejf zakresów', iterations: 10000 });
   const patientId = (await vault.savePatient({ name: 'Fikcyjna Pacjentka Zakresu', user: { name: 'Fikcyjna Pacjentka Zakresu', sex: 'F', age: 8, height: 128, weight: 26 } })).patientId;
   return { win, vault, adapter, patientId };
 }

@@ -1,3 +1,4 @@
+import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -46,7 +47,7 @@ async function sejf() {
   loadBrowserScript('vilda_vault.js', win);
   const vault = win.VildaVault, adapter = vault.createInMemoryAdapter();
   vault.setStorageAdapter(adapter);
-  await vault.createUser(`Fikcyjne#Przyciski!${licznik}`, { label: `Fikcyjny sejf przycisków ${licznik}`, iterations: 10000 });
+  await profilTegoSamegoKonta(win, `Fikcyjne#Przyciski!${licznik}`, { label: `Fikcyjny sejf przycisków ${licznik}`, iterations: 10000 });
   return { vault, adapter, uid: vault.getCurrentUser().userId };
 }
 

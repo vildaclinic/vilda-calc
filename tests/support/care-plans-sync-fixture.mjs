@@ -1,5 +1,6 @@
 import { fictionalSnapshotCommit, fictionalSnapshotHead, fictionalSnapshotResponse } from './fictional-snapshot.mjs';
-import { registerFictionalPlan } from './fictional-pro-fixture.mjs';
+import { createHash, randomUUID, webcrypto } from 'node:crypto';
+import { readFileSync } from 'node:fs';
 import { devices, expect, test } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
 
@@ -13,14 +14,41 @@ const CORS = {
   'access-control-expose-headers': 'ETag',
 };
 
+// Keep the released verifier in both browser contexts. Only the local test
+// server's public verification key is substituted, also for the older desktop.
+const productionProPin = readFileSync(new URL('../../vilda_pro_access.js', import.meta.url), 'utf8')
+  .match(/const PUBLIC_KEY='([^']+)'/)[1];
+async function fictionalBilling() {
+  const key = await webcrypto.subtle.generateKey({ name: 'ECDSA', namedCurve: 'P-256' }, true, ['sign', 'verify']);
+  const pin = Buffer.from(await webcrypto.subtle.exportKey('raw', key.publicKey)).toString('base64url');
+  return {
+    async attach(context) {
+      await context.route(url => url.hostname === '127.0.0.1' && url.pathname.endsWith('/vilda_pro_access.js'), async route => {
+        const response = await route.fetch();
+        const script = await response.text();
+        expect(script.split(productionProPin), 'one verifier key in the local client').toHaveLength(2);
+        await route.fulfill({ response, body: script.replace(productionProPin, pin) });
+      });
+    },
+    async grant(slotId) {
+      const exp = Math.floor(Date.now() / 1000) + 3600;
+      const payload = Buffer.from(JSON.stringify({ plan: 'pro', slotId, exp })).toString('base64url');
+      const signature = await webcrypto.subtle.sign({ name: 'ECDSA', hash: 'SHA-256' }, key.privateKey, new TextEncoder().encode(payload));
+      return { plan: 'pro', token: payload + '.' + Buffer.from(signature).toString('base64url') };
+    },
+  };
+}
+
 export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
-  const cloud = { blob: null, etag: 'care-E0', revision: 0, deltas: [], requests: [], pendingUploads: 0 };
-  let gate = null, release = null;
+  const cloud = { blob: null, etag: 'none', revision: 0, deltas: [], requests: [], pendingUploads: 0 };
+  const billing = fictionalBilling();
+  let gate = null, release = null, identity = null;
   cloud.pauseUploads = () => { gate = new Promise(resolve => { release = resolve; }); };
   cloud.resumeUploads = () => { const done = release; gate = null; release = null; if (done) done(); };
-  const upload = body => { cloud.blob = body; cloud.etag = 'care-E' + ++cloud.revision; };
+  const upload = body => { cloud.blob = body; cloud.etag = (++cloud.revision).toString(16).padStart(32,'0'); };
   cloud.attach = async context => {
-    await registerFictionalPlan(context);
+    const provider = await billing;
+    await provider.attach(context);
     await context.route(`${WORKER}/**`, async route => {
       const request = route.request(), method = request.method();
       if (method === 'OPTIONS') return route.fulfill({ status: 204, headers: CORS });
@@ -30,24 +58,34 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
       cloud.requests.push(item);
       const json = (status, body) => route.fulfill({ status,
         headers: { ...CORS, 'content-type': 'application/json' }, body: JSON.stringify(body) });
+      const slot = url.pathname.split('/')[3];
+      const token = /^Bearer ([A-Za-z0-9_-]{43})$/.exec(headers.authorization || '')?.[1];
+      const tokenHash = token && createHash('sha256').update(token).digest('hex');
+      if (['snapshot','snapshot-commit','blob','status','changes','deltas'].includes(endpoint) &&
+          (!tokenHash || (identity && (slot !== identity.slot || tokenHash !== identity.hash)))) return json(401,{});
       if (endpoint === 'snapshot' || endpoint === 'snapshot-commit') {
-        const slot = url.pathname.split('/')[3], bearer = headers.authorization;
-        if (!bearer || (cloud.head && (slot !== cloud.head.slotId || bearer !== cloud.bearer))) return json(401,{});
         const current = () => cloud.head || fictionalSnapshotHead(slot,cloud.blob,{etag:cloud.etag});
-        if (endpoint === 'snapshot') return json(200,await fictionalSnapshotResponse(url,current()).json());
+        if (endpoint === 'snapshot') {
+          // The released Worker anchors the existing legacy bytes on the first authenticated read.
+          if (cloud.blob && !cloud.head) cloud.head=current();
+          return json(200,await fictionalSnapshotResponse(url,current()).json());
+        }
         cloud.pendingUploads++;
         try {
           if (gate) await gate;
           const body = request.postDataBuffer(), next = fictionalSnapshotCommit(url,body,current());
           if (!next) return json(412,{});
           const initial = !cloud.blob;
-          cloud.head = next; cloud.bearer = bearer;
+          cloud.head = next; identity = {slot,hash:tokenHash};
           cloud.blob = body; cloud.revision = next.revision; cloud.etag = next.etag;
           return json(initial ? 201 : 200,{etag:cloud.etag});
         } finally { cloud.pendingUploads--; }
       }
       if (endpoint === 'register' && method === 'POST') {
         if (cloud.blob) return json(409, {});
+        const hash = headers['x-auth-token-hash'];
+        if (!/^[a-f0-9]{64}$/.test(hash || '')) return json(400,{});
+        identity = {slot,hash};
         upload(request.postDataBuffer()); return json(201, { etag: cloud.etag });
       }
       if (endpoint === 'status') return json(cloud.blob ? 200 : 404,
@@ -59,6 +97,7 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
           'content-type': 'application/octet-stream' }, body: cloud.blob });
       }
       if (endpoint === 'blob' && method === 'PUT') {
+        if (cloud.head) return json(428,{error:{code:'snapshot_update_required',message:'Zaktualizuj aplikację, aby zapisywać pełne kopie tego konta.'}});
         cloud.pendingUploads += 1;
         try {
           if (gate) await gate;
@@ -66,16 +105,40 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
           upload(request.postDataBuffer()); return json(200, { etag: cloud.etag });
         } finally { cloud.pendingUploads -= 1; }
       }
-      if (endpoint === 'delta' && method === 'POST') {
+      if (url.pathname === '/v1/health') {
+        return json(200,{api:37,sqlite:true,features:['events','changes-paged','aad']});
+      }
+      if ((endpoint === 'events' || endpoint === 'delta') && method === 'POST') {
         const body = JSON.parse(request.postData());
-        cloud.deltas.push({ seq: cloud.deltas.length + 1, payload: body.payload });
-        return route.fulfill({ status: 204, headers: CORS });
+        const hash = createHash('sha256').update(token || body.token || '').digest('hex');
+        if (slot !== identity?.slot || hash !== identity.hash) return json(401,{});
+        const events = endpoint === 'events' ? body.events : [{ ...body.payload, eid:'d:'+randomUUID() }];
+        if (!Array.isArray(events) || !events.length || events.length > 200) return json(400,{});
+        const accepted = [];
+        for (const {eid, ...payload} of events) {
+          if (endpoint === 'events' && !/^[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12}$/.test(eid)) return json(400,{});
+          const known = cloud.deltas.find(row => row.eid === eid);
+          const seq = known?.seq ?? cloud.deltas.length + 1;
+          if (!known) cloud.deltas.push({seq,eid,payload});
+          accepted.push({seq,eid,dup:!!known});
+        }
+        if (endpoint === 'delta') return route.fulfill({ status:204, headers:CORS });
+        return json(200,{ok:true,accepted,rejected:[],headSeq:cloud.deltas.length,ts:new Date().toISOString()});
       }
-      if (endpoint === 'changes' || endpoint === 'deltas') {
-        const since = Number(url.searchParams.get('since') || 0);
-        return json(200, { deltas: cloud.deltas.filter(delta => delta.seq > since), headSeq: cloud.deltas.length });
+      if (endpoint === 'deltas') return json(200,{deltas:cloud.deltas.map(row=>({key:String(row.seq),payload:row.payload}))});
+      if (endpoint === 'changes') {
+        const since = Number(url.searchParams.get('since') || 0), limit = Number(url.searchParams.get('limit'));
+        const rows = cloud.deltas.filter(row => row.seq > since), headSeq = cloud.deltas.length;
+        if (!limit) return json(200,{deltas:rows.map(({seq,payload})=>({seq,payload})),count:rows.length,headSeq,snapshotSeq:0});
+        const deltas = rows.slice(0,limit), nextSince = deltas.at(-1)?.seq ?? since;
+        return json(200,{deltas,count:deltas.length,headSeq,nextSince,truncated:nextSince < headSeq,
+          snapshotSeq:0,oldestSeq:1,requiresBase:false,cursorAhead:since > headSeq,blobSeq:0,checkpoint:null,format:'sql'});
       }
-      if (endpoint === 'entitlement') return json(200, { plan: 'free' });
+      if (endpoint === 'entitlement') {
+        const slot = url.pathname.split('/')[3];
+        if (method !== 'GET' || !/^Bearer [A-Za-z0-9_-]{43}$/.test(headers.authorization || '') || !/^[a-f0-9]{64}$/.test(slot)) return json(401, {});
+        return json(200, await provider.grant(slot));
+      }
       return json(404, {});
     });
     await context.routeWebSocket(/vilda-sync\.maciej-4b9\.workers\.dev|sync\.vildasync\.com/, ws => ws.close());
@@ -88,12 +151,16 @@ export function fictionalCareCloud({ preserveSyncPreference = false } = {}) {
       if (!preserveSyncPreference || localStorage.getItem('vilda-sync-enabled-v1') === null) localStorage.setItem('vilda-sync-enabled-v1', 'false');
       sessionStorage.setItem('vilda-new-device-restore-shown-v1', '1');
       sessionStorage.setItem('vilda-probe-done-v1', '1');
-      const pro = () => { if (window.VildaProAccess) {
-        window.useFictionalPlan(window.VildaProAccess);
-        window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
-      } };
-      document.addEventListener('DOMContentLoaded', pro, { once: true });
-      document.addEventListener('vilda:session-changed', pro);
+      // The preceding home release used the account's plan snapshot for its
+      // legacy display mode. Current releases derive access from the signed grant.
+      const legacyPlan = () => {
+        const access = window.VildaProAccess;
+        if (access && !access.hasCurrentPlanHint && window.VildaVault?.isUnlocked() && !access.getSnapshot()?.plan) {
+          access.setPlan('pro', new Date(Date.now() + 3600_000).toISOString());
+        }
+      };
+      document.addEventListener('DOMContentLoaded', legacyPlan, { once: true });
+      document.addEventListener('vilda:session-changed', legacyPlan);
     }, { preserveSyncPreference });
   };
   return cloud;
@@ -111,7 +178,7 @@ async function openDevice(page, code) {
   // persisted session. Creating an account during the initial guest UI boot
   // would leave its late welcome overlay above the unlocked application.
   await page.reload({ waitUntil: 'load' });
-  await readyForPatient(page);
+  await readyForPatient(page, { entitlementFromServer: true });
   await page.waitForFunction(() => Boolean(window.VildaCarePlans?.mount));
 }
 
@@ -143,6 +210,8 @@ export async function careSyncPair({ page, context, browser, baseURL, mobileTime
 }
 
 export async function pullUntilPlan(page, id, check) {
+  // Read every received event through the released paged journal.
+  await page.evaluate(() => { delete window.VILDA_SYNC_PAGED; });
   try {
     await expect.poll(async () => {
       await page.evaluate(() => window.VildaSync.syncPull());
@@ -180,10 +249,12 @@ export async function pullUntilPlan(page, id, check) {
 
 export async function watchCareBeacons(page, rejectLarge) {
   await page.evaluate(rejectLarge => {
+    // Select the supported direct sender, while the other device retains its paged reader.
+    window.VILDA_SYNC_PAGED = false;
     const send = navigator.sendBeacon.bind(navigator);
     window.__careSyncBeacons = [];
     navigator.sendBeacon = function (url, body) {
-      if (!String(url).endsWith('/delta')) return send(url, body);
+      if (!String(url).endsWith('/events')) return send(url, body);
       const attempt = { size: body?.size || 0, rejected: !!(rejectLarge && body?.size > 65536), text: null };
       window.__careSyncBeacons.push(attempt);
       if (body?.text) body.text().then(text => { attempt.text = text; });

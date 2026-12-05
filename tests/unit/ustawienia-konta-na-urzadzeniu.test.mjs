@@ -319,9 +319,9 @@ describe('logowanie jednorazowe na cudzym urządzeniu', () => {
 describe('synchronizacja między urządzeniami jednego konta działa jak dotąd', () => {
   it('zapis na A trafia na konto, a po scaleniu — do kopii tego konta na B', async () => {
     const A = loadDevice();
-    const utworzone = await A.vault.createUser(HASLO_A, { label: 'A', iterations: 10000 });
+    await A.vault.createUser(HASLO_A, { label: 'A', iterations: 10000 });
     const B = loadDevice();
-    await B.vault.createUser(HASLO_A, { label: 'B', iterations: 10000, recoveryKey: utworzone.recoveryKey });
+    await B.vault.importSyncCode(await A.vault.exportSyncCode(HASLO_A), HASLO_A, {label: 'B'});
     expect(A.prefs.writePreferenceJSON('CARD_VISIBILITY', { whrCard: false }, { force: true })).toBe(true);
     expect(A.prefs.writePreferenceRaw('PAL_PDF_LAYOUT', 'landscape', { force: true })).toBe(true);
     await chwila();
@@ -400,8 +400,8 @@ describe('ulubione kody ICD-10 w preferencjach konta', () => {
 
   it('przenosi dodanie i usunięcie między dwoma urządzeniami po tym samym koncie i odświeża otwarty selektor', async () => {
     const A = loadFavorites(), B = loadFavorites();
-    const account = await A.vault.createUser(HASLO_A, {label: 'Komputer lekarza', iterations: 10000});
-    const other = await B.vault.createUser(HASLO_A, {label: 'Telefon lekarza', iterations: 10000, recoveryKey: account.recoveryKey});
+    await A.vault.createUser(HASLO_A, {label: 'Komputer lekarza', iterations: 10000});
+    const other = await B.vault.importSyncCode(await A.vault.exportSyncCode(HASLO_A), HASLO_A, {label: 'Telefon lekarza'});
     const seen = [];
     const unsubscribe = B.stars.subscribe(() => seen.push(B.stars.getCodes(B.catalogue)));
     expect(A.stars.toggle('Q90.9', A.catalogue, current)).toEqual(['Q90.9']);
@@ -438,7 +438,7 @@ describe('ulubione kody ICD-10 w preferencjach konta', () => {
   it('ponawia przerwany przez blokadę zapis dopiero po ponownym wejściu na to samo konto', async () => {
     const A = loadFavorites(), B = loadFavorites();
     const account = await A.vault.createUser(HASLO_A, {label: 'Fikcyjny komputer', iterations: 10000});
-    await B.vault.createUser(HASLO_A, {label: 'Fikcyjny telefon', iterations: 10000, recoveryKey: account.recoveryKey});
+    await B.vault.importSyncCode(await A.vault.exportSyncCode(HASLO_A), HASLO_A, {label: 'Fikcyjny telefon'});
     const localKey = `vilda:icd10-favorites-pending::${account.userId}`;
     expect(A.stars.toggle('Q90.9', A.catalogue, current)).toEqual(['Q90.9']);
     await A.vault.lock('manual');
@@ -462,7 +462,7 @@ describe('ulubione kody ICD-10 w preferencjach konta', () => {
   it('nie wznawia przerwanego zapisu, jeżeli kopię zastąpiła nowsza preferencja z chmury', async () => {
     const A = loadFavorites(), B = loadFavorites();
     const account = await A.vault.createUser(HASLO_A, {label: 'Fikcyjny komputer', iterations: 10000});
-    await B.vault.createUser(HASLO_A, {label: 'Fikcyjny telefon', iterations: 10000, recoveryKey: account.recoveryKey});
+    await B.vault.importSyncCode(await A.vault.exportSyncCode(HASLO_A), HASLO_A, {label: 'Fikcyjny telefon'});
     let remote = null;
     // The native merge uses this same adapter after it accepts a newer value.
     // Run its publication before the favorites unlock listener for this case.

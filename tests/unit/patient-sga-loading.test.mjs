@@ -16,7 +16,7 @@ const SGA = [
 const CSS = 'vilda_patient_sga_ui.css';
 const readyGlobals = [
   'VildaVisitContext', 'VildaVisitHistory',
-  'VildaCrypto', 'VildaLabSnapshot', 'VildaLabAssessmentUI', 'VildaVaultProtocol', 'VildaVault', 'VildaAuthUI', 'VildaProAccess',
+  'VildaPatientRecordCrypto', 'VildaPatientRecordHistory', 'VildaCrypto', 'VildaLabSnapshot', 'VildaLabAssessmentUI', 'VildaVaultProtocol', 'VildaVault', 'VildaAuthUI', 'VildaProAccess',
   'VildaClinicalCrypto', 'VildaPatientCheckpointStore', 'VildaPatientCheckpoint', 'VildaPatientIdentityProtocol', 'VildaPatientIdentityTransport', 'VildaSyncEpoch',
   'VildaHormoneReferenceSnapshot', 'VildaHormoneReferenceUI', 'VildaLabRangeSnapshot', 'VildaLabHistory', 'VildaLabResultPresentation', 'VildaLabResultChart', 'VildaResultDetailsDialog', 'VildaLabHistoryTab',
   'VildaPubertyAssessment', 'VildaLabTestosteroneUnits', 'VildaCarePlanModel', 'VildaCarePlans', 'VildaRemindersPrivacy',
