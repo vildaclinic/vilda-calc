@@ -225,3 +225,70 @@ test('„Tylko odczyt”, zapis poprawki w toku (odczyt sejfu spowolniony): foku
   await expect.poll(async () => (await visitRows(frame, id))[0].points.find(p => p.id === 'fikc-fok-3').weight, { timeout: 20_000 }).toBe(33.4);
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(/^Zapisano zmiany punktu „Kontynuacja leczenia” \(11 l\. 3 mies\./, { timeout: 30_000 });
 });
+
+// Odczyt danych okna (zapisane wizyty pacjenta — reguły 10 A i 12 A) wstrzymany do zwolnienia: wywołania getPatientVisits
+// z modułu Karty czekają na bramę (pozostałe — bez zmian).
+const bramaOdczytu = frame => frame.evaluate(() => {
+  const vault = window.VildaVault, read = vault.getPatientVisits;
+  let otworz;
+  const brama = new Promise(resolve => { otworz = resolve; });
+  window.__ghpBrama = { czeka: 0, zwolnij: () => { vault.getPatientVisits = read; otworz(); } };
+  vault.getPatientVisits = function (...args) {
+    if (!/vilda_gh_punkty_karta\.js/.test(new Error().stack || '')) return read.apply(vault, args);
+    window.__ghpBrama.czeka += 1;
+    return brama.then(() => read.apply(vault, args));
+  };
+});
+const zwolnijBrame = frame => frame.evaluate(() => window.__ghpBrama.zwolnij());
+
+test('„Tylko odczyt”, odczyt danych okna w toku („Usuń punkt” czeka): „Usuń punkt” z aria-busy, a „Anuluj” i X aktywne — Escape zamyka okno, nic nie usunięto; zmiana szerokości w czasie odczytu — przebudowa okna po odczycie', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Odczyt-Danych' });
+  await openTreatment(frame);
+  const edytuj = frame.locator(`${BLOCK} tbody tr[data-gh-point-id="fikc-fok-3"] [data-treatment-action="gh-edit"]`);
+  await expect(edytuj).toBeEnabled({ timeout: 20_000 });
+  const przed = (await visitRows(frame, id))[0].points.map(p => p.id);
+  // 1. Escape w czasie odczytu zamyka okno.
+  await bramaOdczytu(frame);
+  await edytuj.click();
+  const dialog = frame.locator(DIALOG);
+  await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'edycja');
+  await expect.poll(() => frame.evaluate(() => window.__ghpBrama.czeka)).toBeGreaterThan(0);
+  const usun = dialog.getByRole('button', { name: 'Usuń punkt', exact: true });
+  await usun.click();
+  await expect(usun).toHaveAttribute('aria-busy', 'true');
+  await expect(dialog.getByRole('alertdialog')).toHaveCount(0);
+  for (const name of ['Anuluj', 'Zamknij']) await expect(dialog.getByRole('button', { name, exact: true })).not.toHaveAttribute('aria-disabled', 'true');
+  await page.keyboard.press('Escape');
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await zwolnijBrame(frame);
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  expect((await visitRows(frame, id))[0].points.map(p => p.id)).toEqual(przed);
+  // 2. „Anuluj” w czasie odczytu też zamyka.
+  await bramaOdczytu(frame);
+  await edytuj.click();
+  await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'edycja');
+  await dialog.getByRole('button', { name: 'Usuń punkt', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await zwolnijBrame(frame);
+  // 3. Telefon w czasie odczytu: okno przebudowane dopiero po odczycie (pole „Program” z samym kodem), potem pasek
+  // potwierdzenia usunięcia.
+  await bramaOdczytu(frame);
+  await edytuj.click();
+  await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'edycja');
+  const program = dialog.getByLabel('Program', { exact: true });
+  const kody = () => program.evaluate(s => [...s.options].every(o => o.textContent === o.value));
+  expect(await kody()).toBe(false);
+  await dialog.getByRole('button', { name: 'Usuń punkt', exact: true }).click();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.waitForTimeout(300);
+  expect(await kody(), 'w czasie odczytu bez przebudowy').toBe(false);
+  await zwolnijBrame(frame);
+  await expect(dialog.getByRole('alertdialog')).toBeVisible({ timeout: 10_000 });
+  expect(await kody(), 'po odczycie — układ telefonu').toBe(true);
+  await expect(dialog.getByRole('alertdialog').getByRole('button', { name: 'Nie usuwaj' })).toBeFocused();
+  await dialog.getByRole('alertdialog').getByRole('button', { name: 'Nie usuwaj' }).click();
+  await page.keyboard.press('Escape');
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  expect((await visitRows(frame, id))[0].points.map(p => p.id)).toEqual(przed);
+});

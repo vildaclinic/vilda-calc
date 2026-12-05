@@ -318,8 +318,9 @@ describe('pomiar wizyty i komunikaty', () => {
         'Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.', 'Zapisz punkt', 'Zapisz Włączenie',
         'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.', 'Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.']);
     // Rata 3: odpowiedzi właściciela z 2026-12-03 (wszystkie warianty zalecane) i wynik sondy K0 (C3).
+    // Q5 na telefonie (decyzja właściciela 2026-12-04): okna raty 3 przy ≤ 600 px — pole „Program” z samym kodem.
     expect(M.DECYZJE).toEqual({ dodawanieWKarcieWOknie: false, punktWStarszejWizycie: false, programPelnaEtykieta: true,
-      ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
+      programKodNaTelefonie: true, ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
       zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: true,
       wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: false });
     expect(Object.keys(M.DECYZJE).slice(-4)).toEqual(['potwierdzenieNowejWizyty', 'wariantKursuZamknietego', 'igfRozwinietyPrzyWyniku',
@@ -358,7 +359,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'rodzajeKroku1', 'domyslneFormularza', 'komunikatPoZapisie', 'kluczPomiaru', 'pomiarZSnapshotu', 'rozniSiePomiarem',
       'pomiarZPol', 'rodzajeWsteczne', 'domyslneWstecznego', 'domyslneEdycji', 'programEdycji', 'odciskPunktu', 'rownaLista',
       'ocenWstecznego', 'ocenEdycji', 'ocenUsuniecia', 'wierszPacjenta', 'wierszeHistorii', 'zbudujPoprawke',
-      'komunikatPoZmianie', 'tekstPotwierdzenia', 'tekstyWstecznego', 'kolizjaPomiaru', 'tekstUsuniecia']);
+      'komunikatPoZmianie', 'tekstPotwierdzenia', 'tekstyWstecznego', 'kolizjaPomiaru', 'tekstUsuniecia',
+      // Decyzje właściciela 2026-12-04, 10 A (kopie pomiaru punktu).
+      'kopiaPunktu', 'prawdziwyPomiar', 'planKopii', 'lustraPomiaru', 'zdanieKopii']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -390,7 +393,7 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.',
       'Brak zapisanych pomiarów do wyboru.']);
     expect(T.zapisanyWPunkcie('XYZ')).toBe('XYZ (zapisany w punkcie)');
-    // Sonda K0, C3 — tekst roboczy do decyzji właściciela (pytanie 11); P-4 — teksty okna wstecznego w otwartej wizycie.
+    // Sonda K0, C3 — decyzja 11 A (2026-12-04), tekst przyjęty; P-4 — teksty okna wstecznego w otwartej wizycie.
     expect(T.ostatniWWizycie).toBe('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
     expect([T.podtytulWstecznyWizyta('Fikcyjny Antoni'), T.notkaWizyta, T.statusWizyta('Kontynuacja leczenia', '7 l. 6 mies.')]).toEqual([
       'Fikcyjny Antoni · uzupełnienie dokumentacji', 'Zapisze się z wizytą po zamknięciu okna.',
@@ -1064,7 +1067,7 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
 // Okno stosuje tekstUsuniecia do każdej odmowy operacji usunięcia (odmowaZmiany, o.rodzajZapisu — test na źródle niżej).
 describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty przerwanego zapisu, historii i blokady', () => {
   const U = T.odmowyUsuniecia;
-  it('warianty tekstów kanałów dosłownie (teksty robocze); każdy zaczyna się od „Nie usunięto:”', () => {
+  it('warianty tekstów kanałów dosłownie (teksty przyjęte 2026-12-04); każdy zaczyna się od „Nie usunięto:”', () => {
     expect(U).toEqual({
       blad: 'Nie usunięto: nie udało się zapisać zmiany. Spróbuj ponownie.',
       bladListy: 'Nie usunięto: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.',
@@ -1167,7 +1170,7 @@ describe('rata 3 — potwierdzenie usunięcia i komunikat po zmianie (R11, P-5, 
   });
   it('błąd: zapis wizyty według rodzaju zmiany (KR-10); „Tylko odczyt” — poprawka zapisana, widok nieodświeżony; bez zmian — null', () => {
     expect(M.komunikatPoZmianie([{ rodzaj: 'dodano', punkt: nowy }], 'new', false)).toEqual({ stan: 'blad', tekst: T.bladWizyty });
-    // Kilka zmian z jednego okna (KR-10, tekst roboczy do akceptacji właściciela) — także mieszanka.
+    // Kilka zmian z jednego okna (KR-10, tekst przyjęty przez właściciela 2026-12-04) — także mieszanka.
     expect(M.komunikatPoZmianie([{ rodzaj: 'dodano', punkt: nowy }, { rodzaj: 'dodano', punkt: nowy }], 'new', false)).toEqual({ stan: 'blad',
       tekst: 'Zmiany punktów są w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.' });
     expect(M.komunikatPoZmianie([{ rodzaj: 'dodano', punkt: nowy }, { rodzaj: 'zmieniono', punkt: R10 }], 'edit', false).tekst).toBe(T.bladWizytyKilka);
@@ -1293,7 +1296,8 @@ describe('rata 3 — zbudujPoprawke (kanał „poprawka”: operacja liczona na 
     expect(ghTherapyPoints[0]).not.toBe(LA[0]);
     expect(przed).toHaveLength(7);
     expect(rowA).toEqual(kopia);
-    // C4 (do decyzji): lustra pomiaru w intake.history i growthBasic zostają bez zmian, także po usunięciu punktu.
+    // 10 A: r1-7 (9 l. 9 mies., 129 cm, 26,4 kg) to pomiar zapisanej wizyty (prawdziwy pomiar) — wiersz w intake.history
+    // i growthBasic zostaje bez zmian także po usunięciu punktu.
     expect(r.payload.intake).toEqual(rowA.payload.intake);
     expect(r.payload.growthBasic).toEqual(rowA.payload.growthBasic);
     expect(M.zbudujPoprawke(rowA, PID_A, usuniecie(LA, 'r1-7'), { przed: LA }).payload).toEqual(r.payload);
@@ -1386,67 +1390,392 @@ describe('rata 3 — zbudujPoprawke (kanał „poprawka”: operacja liczona na 
   });
 });
 
-describe('rata 3 — kolizjaPomiaru: punkt wpięcia reguły pomiaru z tego samego miesiąca wieku (do decyzji właściciela; dziś bez odmowy)', () => {
-  it('dziś zawsze null; ocenWstecznego, ocenEdycji i zbudujPoprawke nie odmawiają z jej powodu', () => {
-    const R = zamroz(structuredClone(R1));
-    const pm = M.pomiarZPol(pola('7', '3', '118,9', '20,6'));
-    expect(M.kolizjaPomiaru(R, pm, { rodzaj: 'wsteczny', id: null })).toBeNull();
-    expect(M.kolizjaPomiaru(R, pm, { rodzaj: 'edycja', id: 'r1-2' })).toBeNull();
-    expect(M.kolizjaPomiaru()).toBeNull();
-    expect(M.ocenWstecznego(R, pm, { typ: 'continue', ...SNP, podawana: '0,5' }).ok).toBe(true);
-    expect(edycja(R, 'r1-2', { miesiace: '3', wzrost: '118,9', masa: '20,6' })).toMatchObject({ ok: true, bezZmian: false });
-    expect(edycja(R, 'r1-2', { wzrost: '119,7' })).toMatchObject({ ok: true, bezZmian: false });
-    const row = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ghTherapyPoints: structuredClone(R1) }));
-    expect(M.zbudujPoprawke(row, PID_A, { rodzaj: 'wsteczny', pomiar: pm, wybor: { typ: 'continue', ...SNP, podawana: '0,5' } }).ok).toBe(true);
+// Decyzje właściciela 2026-12-04 (P-GH-PUNKTY-KARTA, rata 3): 10 A — kopie pomiaru punktu w historii pomiarów
+// (intake.history, growthBasic.data.measurements) poprawiane w tym samym zapisie co punkt; 12 A — punkt w miesiącu wieku
+// z innym pomiarem odmawiany. Dane FIKCYJNE (jak sonda K0: punkty 9;3–12;3, wizyta 13;5, wiersze karty z fikstury e2e).
+const LU = zamroz([punkt('lu-1', 'start', 9, 3, 26, 130, 0.8), punkt('lu-2', 'continue', 10, 3, 29, 136, 0.9),
+  punkt('lu-3', 'continue', 11, 3, 33, 142, 1.0), punkt('lu-4', 'continue', 12, 3, 38, 149, 1.1)]);
+// Historia wizyty: pomiary ręczne (7;0, 9;0, 10;0, 12;0), kopie punktów (9;3, 10;3, 11;3, 12;3) i pomiar wizyty (13;5).
+const HIST_LU = [[84, 123.6, 23.9], [108, 135, 29.9], [111, 130, 26], [120, 141, 33], [123, 136, 29], [135, 142, 33], [144, 153, 40],
+  [147, 149, 38], [161, 160.4, 47.6]];
+const wierszeLU = () => HIST_LU.map(([m, h, wg]) => ({ ageMonths: m, ageYears: m / 12, height: h, weight: wg }));
+const payloadLU = (punkty = LU) => ({ user: { age: 13, ageMonths: 5, height: 160.4, weight: 47.6, measuredAtISO: '2026-12-03' },
+  advanced: { data: { measurements: [[84, 123.6, 23.9], [108, 135, 29.9], [120, 141, 33], [144, 153, 40]]
+    .map(([m, h, wg]) => ({ ageMonths: m, height: h, weight: wg })) } },
+  intake: { history: wierszeLU() }, growthBasic: { data: { measurements: wierszeLU().slice(0, -1) } }, ghTherapyPoints: structuredClone(punkty) });
+const rowLU = zamroz(wiersz(PID_A, 'fikc-lu-wizyta', 2, payloadLU()));
+// Kontekst danych kanału „poprawka” (jak zbudujPoprawke): lista historii z zapisanych wizyt i wiersze najnowszej wizyty.
+const daneLU = (row = rowLU, lista = LU, dodatkowe = []) => ({ historia: M.wierszeHistorii([row], PID_A, lista), pominWizyte: null,
+  pomiarOtwartej: null, wiersze: [...row.payload.intake.history, ...row.payload.growthBasic.data.measurements, ...dodatkowe] });
+const miesiaceWierszy = (L) => L.map((r) => [r.ageMonths, r.height, r.weight]);
+const op = {
+  usun: (L, id) => ({ rodzaj: 'usuniecie', id, odcisk: M.odciskPunktu(L.find((p) => p.id === id)) }),
+  edytuj: (L, id, zmianyPomiaru = {}, zmianyWyboru = {}) => {
+    const p = L.find((x) => x.id === id), d = M.domyslneEdycji(p, L);
+    return { rodzaj: 'edycja', id, odcisk: M.odciskPunktu(p), pomiar: M.pomiarZPol({ ...d, ...zmianyPomiaru }), wybor: { ...d, ...zmianyWyboru } };
+  },
+  wsteczny: (lata, miesiace, wzrost, masa, wybor = {}) => ({ rodzaj: 'wsteczny', pomiar: M.pomiarZPol(pola(lata, miesiace, wzrost, masa)),
+    wybor: { typ: 'continue', ...SNP, podawana: '0,9', ...wybor } }),
+};
+const KOLIZJA_HISTORIA = (h, m) => `W tym miesiącu wieku jest już pomiar ${h} cm, ${m} kg. Wybierz go z historii pomiarów albo zmień wiek.`;
+const KOLIZJA_WPISZ = (h, m) => `W tym miesiącu wieku jest już pomiar ${h} cm, ${m} kg. Wpisz te same wartości albo zmień wiek.`;
+const KOLIZJA_ROZNE = (h1, m1, h2, m2) => `W tym miesiącu wieku są już różne pomiary: ${h1} cm, ${m1} kg oraz ${h2} cm, ${m2} kg. Zmień wiek.`;
+const POLA_KOLIZJI = ['lata', 'miesiace', 'wzrost', 'masa'];
+
+describe('10 A — kopia pomiaru punktu (kopiaPunktu, prawdziwyPomiar)', () => {
+  const lu3 = LU[2];
+  it('kopia: miesiąc wieku punktu, wzrost i masa ±0,05; ręczny wiersz o tych wartościach też (skutek uboczny); nie: inny miesiąc, poza tolerancją, zablokowany, znacznik innego punktu', () => {
+    const r = (m, h, wg, extra = {}) => ({ ageMonths: m, height: h, weight: wg, ...extra });
+    expect(M.kopiaPunktu(r(135, 142, 33), lu3)).toBe(true);
+    expect(M.kopiaPunktu(r(135, 142.05, 32.95), lu3)).toBe(true);
+    expect(M.kopiaPunktu(r(135, 141.95, 33.05), lu3)).toBe(true);
+    expect(M.kopiaPunktu(r(135, 142.06, 33), lu3)).toBe(false);
+    expect(M.kopiaPunktu(r(135, 142, 33.06), lu3)).toBe(false);
+    expect(M.kopiaPunktu(r(134, 142, 33), lu3)).toBe(false);
+    expect(M.kopiaPunktu(r(136, 142, 33), lu3)).toBe(false);
+    // Wiek tylko w latach (ageYears × 12), wartości jako napisy z wiersza tabeli spożycia (kropka albo przecinek).
+    expect(M.kopiaPunktu({ ageYears: 11.25, height: '142', weight: '33,0' }, lu3)).toBe(true);
+    expect(M.kopiaPunktu(r(135, 142, 33, { ghId: 'lu-3' }), lu3)).toBe(true);
+    expect(M.kopiaPunktu(r(135, 142, 33, { ghId: 'lu-9' }), lu3)).toBe(false);
+    expect(M.kopiaPunktu(r(135, 142, 33, { zablokowany: true }), lu3)).toBe(false);
+    expect(M.kopiaPunktu(r(135, 142, null), lu3)).toBe(false);
+    expect(M.kopiaPunktu(null, lu3)).toBe(false);
+    expect(M.kopiaPunktu(r(135, 142, 33), { ...lu3, height: null })).toBe(false);
+    // 129,4 − 129,35 = 0,05000000000001 w zapisie binarnym — nadal ten sam pomiar.
+    expect(M.kopiaPunktu(r(117, 129.35, 26.4), punkt('x', 'continue', 9, 9, 26.4, 129.4, 0.8))).toBe(true);
   });
-  it('wpięcie: odmowa z podmienionej funkcji zatrzymuje ocenWstecznego i ocenEdycji zaraz po zajętym miesiącu, przed programem i rodzajem; kontekst wywołania', () => {
-    // Moduł wykonany ze źródła z podmienioną funkcją (jedna linia), w świeżym oknie.
-    const zrodlo = fs.readFileSync(new URL('../../vilda_gh_punkty_karta.js', import.meta.url), 'utf8');
-    const linia = /function kolizjaPomiaru\(lista, pomiar, kontekst\) \{ return null; \}/;
-    expect(linia.test(zrodlo)).toBe(true);
-    const { w: x } = okno();
-    delete x.VildaGhPunktyKarta;
-    const wywolania = [];
-    x.fikcyjnaKolizja = (lista, pomiar, kontekst) => {
-      wywolania.push({ lista, wiekMies: pomiar.wiekMies, kontekst });
-      return { kod: 'fikc-kolizja', komunikat: 'Fikcyjna odmowa.', pola: ['wzrost', 'masa'] };
+  it('prawdziwy pomiar: na liście historii (pomiar wizyty, wiersz karty) albo pomiar otwartej wizyty; punkt bez pokrycia — nie', () => {
+    const dane = daneLU();
+    expect(M.prawdziwyPomiar(lu3, dane)).toBe(false);
+    expect(M.prawdziwyPomiar(punkt('lu-w', 'continue', 13, 5, 47.6, 160.4, 1.2), dane)).toBe(true);
+    expect(M.prawdziwyPomiar(punkt('lu-k', 'continue', 10, 0, 33, 141, 0.9), dane)).toBe(true);
+    expect(M.prawdziwyPomiar(punkt('lu-k', 'continue', 10, 0, 33.04, 141.05, 0.9), dane)).toBe(true);
+    expect(M.prawdziwyPomiar(punkt('lu-k', 'continue', 10, 0, 33, 141.1, 0.9), dane)).toBe(false);
+    // Kopie punktów (intake.history, growthBasic) nie są źródłem listy historii.
+    expect(M.prawdziwyPomiar(lu3, { wiersze: wierszeLU() })).toBe(false);
+    const otwarta = M.pomiarZSnapshotu({ user: { age: 11, ageMonths: 3, height: 142, weight: 33 } });
+    expect(M.prawdziwyPomiar(lu3, { historia: [], pomiarOtwartej: otwarta })).toBe(true);
+    expect(M.prawdziwyPomiar(lu3, { historia: [], pomiarOtwartej: { ...otwarta, kompletny: false } })).toBe(false);
+    expect(M.prawdziwyPomiar(lu3, undefined)).toBe(false);
+    // Kanał „wizyta”: zapisany wiersz otwartej wizyty się nie liczy (jego pomiar zastępuje formularz) — punkt z jego pomiaru
+    // (13;5, 160,4 cm, 47,6 kg) po zmianie pomiaru w formularzu nie jest już prawdziwym pomiarem; formularz z tym samym — jest.
+    const wizyta = punkt('lu-w', 'continue', 13, 5, 47.6, 160.4, 1.2);
+    expect(M.prawdziwyPomiar(wizyta, { ...dane, pominWizyte: 'fikc-lu-wizyta' })).toBe(false);
+    expect(M.prawdziwyPomiar(wizyta, { ...dane, pominWizyte: 'fikc-inna-wizyta' })).toBe(true);
+    expect(M.prawdziwyPomiar(wizyta, { ...dane, pominWizyte: 'fikc-lu-wizyta',
+      pomiarOtwartej: M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: 161.2, weight: 48.3 } }) })).toBe(false);
+    expect(M.prawdziwyPomiar(wizyta, { ...dane, pominWizyte: 'fikc-lu-wizyta',
+      pomiarOtwartej: M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: 160.4, weight: 47.6 } }) })).toBe(true);
+    // Wiersze karty zaawansowanej tej samej (otwartej) wizyty liczą się jak inne — pomijany jest tylko jej pomiar.
+    expect(M.prawdziwyPomiar(punkt('lu-k', 'continue', 10, 0, 33, 141, 0.9), { ...dane, pominWizyte: 'fikc-lu-wizyta' })).toBe(true);
+  });
+  it('kanał „wizyta”: zapisany pomiar otwartej wizyty scalony na liście z identycznym pomiarem wcześniejszej wizyty — pominięty jest tylko on, pomiar wcześniejszej wizyty zostaje prawdziwy (10 A) i jest „innym pomiarem” (12 A)', () => {
+    // V1 (wcześniejsza, 20.11.2026) i V2 (otwarta, już zapisana przez aktora) — ten sam pomiar 13;5, 160,4 cm, 47,6 kg.
+    const rowV = (visitId, dzien) => zamroz(wiersz(PID_A, visitId, 1, { user: { age: 13, ageMonths: 5, height: 160.4, weight: 47.6, measuredAtISO: dzien },
+      advanced: { data: { measurements: [] } } }, { clinicalDateISO: dzien }));
+    const V2 = rowV('fikc-v2', '2026-12-03'), V1 = rowV('fikc-v1', '2026-11-20');
+    const PW = punkt('fikc-pw', 'continue', 13, 5, 47.6, 160.4, 1.2), L = [LU[0], PW];
+    const historia = M.wierszeHistorii([V2, V1], PID_A, L);
+    expect(historia.map((k) => [k.zrodlo, k.visitId, k.wiekMies, k.zrodla])).toEqual([
+      ['wizyta', 'fikc-v2', 161, [{ zrodlo: 'wizyta', visitId: 'fikc-v2' }, { zrodlo: 'wizyta', visitId: 'fikc-v1' }]]]);
+    // Lekarz zmienia pomiar w formularzu otwartej wizyty V2 na 160,9 cm.
+    const formularz = M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: 160.9, weight: 47.6 } });
+    const dane = { historia, pominWizyte: 'fikc-v2', pomiarOtwartej: formularz, wiersze: [] };
+    expect(M.prawdziwyPomiar(PW, dane)).toBe(true);
+    // Sama V2 na liście (bez V1) — pomiar pominięty, punkt nie jest prawdziwym pomiarem.
+    expect(M.prawdziwyPomiar(PW, { ...dane, historia: M.wierszeHistorii([V2], PID_A, L) })).toBe(false);
+    // Plan kopii przy usunięciu PW: wiersze zostają (prawdziwy pomiar), bez zdania w pasku.
+    const wiersze = [{ ageMonths: 161, ageYears: 161 / 12, height: 160.4, weight: 47.6 }];
+    expect(M.planKopii(wiersze, { stary: PW, nowy: null, prawdziwy: M.prawdziwyPomiar(PW, dane) })).toEqual([]);
+    // 12 A: w 13;5 są dwa różne pomiary (V1 160,4 z listy i formularz 160,9) — źródło (a) bez wierszy okna.
+    expect(M.kolizjaPomiaru([LU[0]], M.pomiarZPol(pola('13', '5', '160,9', '47,6')), { rodzaj: 'wsteczny', id: null, dane }))
+      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('160,4', '47,6', '160,9', '47,6'), pola: POLA_KOLIZJI });
+    // Wiersz bez pola zrodla (np. z innego wywołania) — jak dotąd: zrodlo i visitId.
+    expect(M.prawdziwyPomiar(PW, { ...dane, historia: [{ zrodlo: 'wizyta', visitId: 'fikc-v2', wiekMies: 161, wzrost: 160.4, masa: 47.6 }] })).toBe(false);
+  });
+  it('12 A, kanał „wizyta”: punkt z pomiaru otwartej wizyty po poprawie pomiaru w formularzu (Q8) — edycja punktu do nowego pomiaru bez odmowy, stara kopia nie jest „innym pomiarem”', () => {
+    const LW = zamroz([...structuredClone(LU), punkt('lu-w', 'continue', 13, 5, 47.6, 160.4, 1.2)]);
+    const rowW = zamroz(wiersz(PID_A, 'fikc-lu-wizyta', 2, payloadLU(LW)));
+    const otwarta = M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: 161.2, weight: 48.3 } });
+    const dane = { ...daneLU(rowW, LW), pominWizyte: 'fikc-lu-wizyta', pomiarOtwartej: otwarta,
+      wiersze: [{ ageMonths: 161, height: '161.2', weight: '48.3', ghId: '', zablokowany: true }, { ageMonths: 161, height: '160.4', weight: '47.6', ghId: 'lu-w' }] };
+    const p = LW[4], d = M.domyslneEdycji(p, LW);
+    expect(M.kolizjaPomiaru(LW, M.pomiarZPol({ ...d, wzrost: '161,2', masa: '48,3' }), { rodzaj: 'edycja', id: 'lu-w', dane })).toBeNull();
+    // Kopia starego pomiaru (lustro punktu w tabeli spożycia) — znika: w 13;5 jest już wiersz o nowych wartościach (bez dubla).
+    expect(M.planKopii(dane.wiersze, { stary: p, nowy: { ...p, height: 161.2, weight: 48.3 }, prawdziwy: M.prawdziwyPomiar(p, dane) }))
+      .toEqual([{ indeks: 1, akcja: 'usun' }]);
+  });
+});
+
+describe('10 A — planKopii: jedna reguła „które wiersze i jak” dla obu kanałów', () => {
+  const lu3 = LU[2], L = wierszeLU();
+  const nowy = (zmiany) => ({ ...lu3, ...zmiany });
+  it('usunięcie punktu bez pokrycia — kopia znika; prawdziwy pomiar albo brak rozstrzygnięcia — bez zmian', () => {
+    expect(M.planKopii(L, { stary: lu3, nowy: null, prawdziwy: false })).toEqual([{ indeks: 5, akcja: 'usun' }]);
+    expect(M.planKopii(L, { stary: lu3, nowy: null, prawdziwy: true })).toEqual([]);
+    expect(M.planKopii(L, { stary: lu3, nowy: null })).toEqual([]);
+    expect(M.planKopii(L, { stary: null, nowy: null, prawdziwy: false })).toEqual([]);
+    expect(M.planKopii(L, { stary: LU[0], nowy: null, prawdziwy: false })).toEqual([{ indeks: 2, akcja: 'usun' }]);
+    expect(M.planKopii([], { stary: lu3, nowy: null, prawdziwy: false })).toEqual([]);
+    expect(M.planKopii(null, { stary: lu3, nowy: null, prawdziwy: false })).toEqual([]);
+  });
+  it('edycja wzrostu i masy — kopia dostaje nowe wartości; zmiana wieku — kopia przechodzi do nowego miesiąca; sama dawka — bez zmian', () => {
+    expect(M.planKopii(L, { stary: lu3, nowy: nowy({ height: 143.7, weight: 34.6 }), prawdziwy: false })).toEqual([
+      { indeks: 5, akcja: 'zmien', wartosci: { ageMonths: 135, ageYears: 11.25, height: 143.7, weight: 34.6 } }]);
+    expect(M.planKopii(L, { stary: lu3, nowy: nowy({ ageMonths: 6 }), prawdziwy: false })).toEqual([
+      { indeks: 5, akcja: 'zmien', wartosci: { ageMonths: 138, ageYears: 11.5, height: 142, weight: 33 } }]);
+    expect(M.planKopii(L, { stary: lu3, nowy: nowy({ doseAbs: 1.2, dose: 1.2 / 33 }), prawdziwy: false })).toEqual([]);
+    // Zmiana w granicach tolerancji też trafia do kopii (kopia = dokładnie pomiar punktu).
+    expect(M.planKopii(L, { stary: lu3, nowy: nowy({ height: 142.03 }), prawdziwy: false })).toEqual([
+      { indeks: 5, akcja: 'zmien', wartosci: { ageMonths: 135, ageYears: 11.25, height: 142.03, weight: 33 } }]);
+    expect(M.planKopii(L, { stary: lu3, nowy: nowy({ height: 143.7 }), prawdziwy: true })).toEqual([]);
+  });
+  it('zmiana wieku do miesiąca z wierszem o tych samych wartościach (±0,05) — tylko usunięcie starej kopii, bez dubla', () => {
+    // 10 l. 0 mies.: pomiar ręczny 141 cm, 33 kg.
+    expect(M.planKopii(L, { stary: lu3, nowy: nowy({ ageYears: 10, ageMonths: 0, height: 141.03, weight: 33 }), prawdziwy: false }))
+      .toEqual([{ indeks: 5, akcja: 'usun' }]);
+    // Inne wartości w tym miesiącu — kopia przechodzi (odmowę daje reguła 12 A przed zapisem).
+    expect(M.planKopii(L, { stary: lu3, nowy: nowy({ ageYears: 10, ageMonths: 0, height: 140, weight: 33 }), prawdziwy: false }))
+      .toEqual([{ indeks: 5, akcja: 'zmien', wartosci: { ageMonths: 120, ageYears: 10, height: 140, weight: 33 } }]);
+  });
+  it('kilka kopii (powtórzony wiersz) — każda; wiersze z pozostałymi polami zachowują je; zastosowanie przez lustraPomiaru nie zmienia wejścia', () => {
+    const L2 = zamroz([...wierszeLU(), { ageMonths: 135, ageYears: 11.25, height: 142.02, weight: 33, dateISO: '2026-01-10' }]);
+    expect(M.planKopii(L2, { stary: lu3, nowy: null, prawdziwy: false })).toEqual([{ indeks: 5, akcja: 'usun' }, { indeks: 9, akcja: 'usun' }]);
+    const p = zamroz({ intake: { history: L2, pal: '1.4' }, growthBasic: { name: 'x', data: { measurements: L2, sex: 'M' } }, user: { age: 13 } });
+    const po = M.lustraPomiaru(p, { rodzaj: 'edycja', przed: LU, punkt: nowy({ height: 143.7 }), prawdziwy: false });
+    expect(miesiaceWierszy(po.intake.history.filter((r) => r.ageMonths === 135))).toEqual([[135, 143.7, 33], [135, 143.7, 33]]);
+    expect(po.intake.history[9].dateISO).toBe('2026-01-10');
+    expect(po.intake.pal).toBe('1.4');
+    expect(po.growthBasic).toMatchObject({ name: 'x', data: { sex: 'M' } });
+    expect(po.growthBasic.data.measurements).toEqual(po.intake.history);
+    expect(po.user).toBe(p.user);
+    expect(p.intake.history).toBe(L2);
+    expect(L2[5].height).toBe(142);
+    // Bez zmian (punkt wsteczny, prawdziwy pomiar) — ten sam ładunek.
+    expect(M.lustraPomiaru(p, { rodzaj: 'wsteczny', przed: LU, punkt: nowy({ height: 143.7 }), prawdziwy: false })).toBe(p);
+    expect(M.lustraPomiaru(p, { rodzaj: 'usuniecie', przed: LU, punkt: lu3, prawdziwy: true })).toBe(p);
+    // Ładunek bez historii — bez zmian, bez błędu.
+    const pusty = { user: { age: 13 } };
+    expect(M.lustraPomiaru(pusty, { rodzaj: 'usuniecie', przed: LU, punkt: lu3, prawdziwy: false })).toBe(pusty);
+  });
+  it('prawdziwy pomiar w kanale „wizyta”: wiersz tabeli spożycia oznaczony jako lustro tego punktu — „odepnij” (zostaje jako zwykły pomiar) przy usunięciu i zmianie pomiaru; bez znacznika — bez zmian', () => {
+    const dom = [{ ageMonths: 135, height: '142', weight: '33', ghId: 'lu-3' }, { ageMonths: 135, height: '142', weight: '33', ghId: '' },
+      { ageMonths: 135, height: '142', weight: '33', ghId: 'lu-3', zablokowany: true }];
+    expect(M.planKopii(dom, { stary: lu3, nowy: null, prawdziwy: true })).toEqual([{ indeks: 0, akcja: 'odepnij' }]);
+    expect(M.planKopii(dom, { stary: lu3, nowy: nowy({ ageMonths: 6 }), prawdziwy: true })).toEqual([{ indeks: 0, akcja: 'odepnij' }]);
+    expect(M.planKopii(dom, { stary: lu3, nowy: nowy({ doseAbs: 1.2 }), prawdziwy: true })).toEqual([]);
+    expect(M.planKopii(L, { stary: lu3, nowy: null, prawdziwy: true })).toEqual([]);
+    // Ładunek poprawki (wiersze bez znacznika) — „odepnij” nie dotyczy, ładunek bez zmian.
+    const p = { intake: { history: dom }, growthBasic: { data: { measurements: dom } } };
+    expect(M.lustraPomiaru(p, { rodzaj: 'usuniecie', przed: LU, punkt: lu3, prawdziwy: true })).toBe(p);
+  });
+  it('wiersz zablokowany (pomiar otwartej wizyty) i wiersz ze znacznikiem innego punktu — nigdy; wiersz bez wzrostu albo masy — nie jest kopią', () => {
+    const dom = [{ ageMonths: 135, height: '142', weight: '33', ghId: 'lu-3' }, { ageMonths: 135, height: '142', weight: '33', ghId: '', zablokowany: true },
+      { ageMonths: 135, height: '142', weight: '33', ghId: 'lu-2' }, { ageMonths: 135, height: '', weight: '33', ghId: '' }];
+    expect(M.planKopii(dom, { stary: lu3, nowy: null, prawdziwy: false })).toEqual([{ indeks: 0, akcja: 'usun' }]);
+  });
+  it('zdanie paska potwierdzenia: tekstPotwierdzenia z kopią — dosłownie, liczby jak w liście punktów', () => {
+    expect(M.zdanieKopii(lu3)).toBe('Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.');
+    expect(M.zdanieKopii(punkt('x', 'continue', 9, 9, 26.45, 129.4, 0.8))).toBe('Pomiar 129,4 cm, 26,45 kg z 9 l. 9 mies. zniknie też z historii pomiarów.');
+    expect(M.tekstPotwierdzenia(lu3, 'browse', true)).toBe('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone. '
+      + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.');
+    expect(M.tekstPotwierdzenia(lu3, 'new', true)).toBe('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty. '
+      + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.');
+    expect(M.tekstPotwierdzenia(lu3, 'edit', false)).toBe('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone.');
+    expect(T.pomiarZniknie('1', '2', '3')).toBe('Pomiar 1 cm, 2 kg z 3 zniknie też z historii pomiarów.');
+    // Błąd odczytu wizyt okna przy prośbie o usunięcie (dane reguły 10 A) — odmowa „Nie usunięto: …”.
+    expect(M.tekstUsuniecia(T.bladHistorii)).toBe('Nie usunięto: nie udało się odczytać historii pomiarów. Spróbuj ponownie.');
+  });
+});
+
+describe('10 A — kanał „poprawka”: zbudujPoprawke poprawia kopię w tym samym ładunku', () => {
+  const wiekKopii = (payload, m) => ({ intake: miesiaceWierszy(payload.intake.history.filter((r) => r.ageMonths === m)),
+    gb: miesiaceWierszy(payload.growthBasic.data.measurements.filter((r) => r.ageMonths === m)) });
+  it('(a) edycja wzrostu i masy punktu bez pokrycia — jedna kopia z nowymi wartościami w obu polach; reszta ładunku bez zmian', () => {
+    const r = M.zbudujPoprawke(rowLU, PID_A, op.edytuj(LU, 'lu-3', { wzrost: '143,7', masa: '34,6' }), { przed: LU, wizyty: [rowLU] });
+    expect(r.ok).toBe(true);
+    expect(wiekKopii(r.payload, 135)).toEqual({ intake: [[135, 143.7, 34.6]], gb: [[135, 143.7, 34.6]] });
+    expect(r.payload.intake.history.filter((r2) => r2.ageMonths === 135)[0]).toEqual({ ageMonths: 135, ageYears: 11.25, height: 143.7, weight: 34.6 });
+    const bez = (p) => ({ ...p, ghTherapyPoints: null, intake: null, growthBasic: null });
+    expect(bez(r.payload)).toEqual(bez(rowLU.payload));
+    expect(r.payload.intake.history.filter((r2) => r2.ageMonths !== 135)).toEqual(rowLU.payload.intake.history.filter((r2) => r2.ageMonths !== 135));
+    expect(rowLU.payload.intake.history[5].height).toBe(142);
+  });
+  it('(b) zmiana wieku — kopia w nowym miesiącu, w starym nic; (b′) do miesiąca z tym samym pomiarem — stara kopia znika, bez dubla', () => {
+    const r = M.zbudujPoprawke(rowLU, PID_A, op.edytuj(LU, 'lu-3', { miesiace: '6' }), { przed: LU, wizyty: [rowLU] });
+    expect(r.ok).toBe(true);
+    expect(wiekKopii(r.payload, 135)).toEqual({ intake: [], gb: [] });
+    expect(wiekKopii(r.payload, 138)).toEqual({ intake: [[138, 142, 33]], gb: [[138, 142, 33]] });
+    const r2 = M.zbudujPoprawke(rowLU, PID_A, op.edytuj(LU, 'lu-3', { lata: '10', miesiace: '0', wzrost: '141,0', masa: '33,0' }), { wizyty: [rowLU] });
+    expect(r2.ok).toBe(true);
+    expect(wiekKopii(r2.payload, 135)).toEqual({ intake: [], gb: [] });
+    expect(wiekKopii(r2.payload, 120)).toEqual({ intake: [[120, 141, 33]], gb: [[120, 141, 33]] });
+    expect(r2.payload.intake.history).toHaveLength(rowLU.payload.intake.history.length - 1);
+  });
+  it('(c) usunięcie punktu bez pokrycia — kopia znika z obu pól; (d) usunięcie punktu z pomiaru wizyty — historia bez zmian', () => {
+    const r = M.zbudujPoprawke(rowLU, PID_A, op.usun(LU, 'lu-3'), { przed: LU, wizyty: [rowLU] });
+    expect(r.ok).toBe(true);
+    expect(wiekKopii(r.payload, 135)).toEqual({ intake: [], gb: [] });
+    expect(r.payload.intake.history).toHaveLength(8);
+    expect(r.payload.growthBasic.data.measurements).toHaveLength(7);
+    const LW = zamroz([...structuredClone(LU), punkt('lu-w', 'continue', 13, 5, 47.6, 160.4, 1.2)]);
+    const rowW = zamroz(wiersz(PID_A, 'fikc-lu-wizyta', 2, payloadLU(LW)));
+    const rw = M.zbudujPoprawke(rowW, PID_A, op.usun(LW, 'lu-w'), { przed: LW, wizyty: [rowW] });
+    expect(rw.ok).toBe(true);
+    expect(rw.payload.intake).toEqual(rowW.payload.intake);
+    expect(rw.payload.growthBasic).toEqual(rowW.payload.growthBasic);
+    // Punkt z wiersza karty zaawansowanej (10 l. 0 mies.) — też prawdziwy pomiar: wiersz zostaje jako zwykły pomiar.
+    const LK = zamroz([...structuredClone(LU), punkt('lu-k', 'continue', 10, 0, 33, 141, 0.9)]);
+    const rowK = zamroz(wiersz(PID_A, 'fikc-lu-wizyta', 2, payloadLU(LK)));
+    const rk = M.zbudujPoprawke(rowK, PID_A, op.usun(LK, 'lu-k'), { przed: LK, wizyty: [rowK] });
+    expect(rk.ok).toBe(true);
+    expect(wiekKopii(rk.payload, 120)).toEqual({ intake: [[120, 141, 33]], gb: [[120, 141, 33]] });
+  });
+  it('(b″) zmiana wieku do miesiąca bieżącego pomiaru wizyty z tymi samymi wartościami — stara kopia znika z obu pól, bez dubla (growthBasic trzyma ten pomiar w polach bieżących, nie w measurements)', () => {
+    expect(rowLU.payload.growthBasic.data.measurements.filter((r) => r.ageMonths === 161)).toEqual([]);
+    const row = zamroz(wiersz(PID_A, 'fikc-lu-wizyta', 2, { ...payloadLU(), growthBasic: { data: {
+      measurements: wierszeLU().slice(0, -1), currentAgeMonths: 161, currentHeight: 160.4, currentWeight: 47.6 } } }));
+    const r = M.zbudujPoprawke(row, PID_A, op.edytuj(LU, 'lu-4', { lata: '13', miesiace: '5', wzrost: '160,4', masa: '47,6' }), { przed: LU, wizyty: [row] });
+    expect(r.ok).toBe(true);
+    expect(wiekKopii(r.payload, 147)).toEqual({ intake: [], gb: [] });
+    expect(wiekKopii(r.payload, 161)).toEqual({ intake: [[161, 160.4, 47.6]], gb: [] });
+    expect(r.payload.growthBasic.data).toMatchObject({ currentAgeMonths: 161, currentHeight: 160.4, currentWeight: 47.6 });
+    // Ta sama reguła w czystej funkcji kanału „wizyta” (tablice growthBasic okna Startu z pomiarem z formularza).
+    const gb = wierszeLU().slice(0, -1), p = LU[3];
+    expect(M.planKopii(gb, { stary: p, nowy: { ...p, ageYears: 13, ageMonths: 5, height: 160.4, weight: 47.6 }, prawdziwy: false,
+      inne: [{ ageMonths: 161, height: 160.4, weight: 47.6 }] })).toEqual([{ indeks: 7, akcja: 'usun' }]);
+    expect(M.planKopii(gb, { stary: p, nowy: { ...p, ageYears: 13, ageMonths: 5, height: 160.4, weight: 47.6 }, prawdziwy: false }))
+      .toEqual([{ indeks: 7, akcja: 'zmien', wartosci: { ageMonths: 161, ageYears: 161 / 12, height: 160.4, weight: 47.6 } }]);
+    // Bieżący pomiar o innych wartościach — kopia przechodzi (odmowę daje 12 A przed zapisem).
+    expect(M.planKopii(gb, { stary: p, nowy: { ...p, ageYears: 13, ageMonths: 5, height: 160.4, weight: 47.6 }, prawdziwy: false,
+      inne: [{ ageMonths: 161, height: 161.2, weight: 48.3 }] })[0].akcja).toBe('zmien');
+  });
+  it('punkt wsteczny — historia bez zmian (dodanie kopii nie tworzy)', () => {
+    const r = M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('11', '9', '144,6', '35,1'), { przed: LU, wizyty: [rowLU] });
+    expect(r.ok).toBe(true);
+    expect(r.payload.intake).toEqual(rowLU.payload.intake);
+    expect(r.payload.growthBasic).toEqual(rowLU.payload.growthBasic);
+  });
+});
+
+describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', () => {
+  const pm = (lata, miesiace, wzrost, masa) => M.pomiarZPol(pola(lata, miesiace, wzrost, masa));
+  const wst = (lata, miesiace, wzrost, masa, dane = daneLU()) => M.kolizjaPomiaru(LU, pm(lata, miesiace, wzrost, masa), { rodzaj: 'wsteczny', id: null, dane });
+  it('punkt wsteczny: inny pomiar z listy historii — tekst zatwierdzony; ten sam ±0,05 — bez odmowy; miesiąc bez pomiaru — bez odmowy', () => {
+    expect(wst('10', '0', '140,0', '33,0')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI });
+    expect(wst('10', '0', '141,0', '32,9')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI });
+    expect(wst('13', '5', '161,0', '47,6')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('160,4', '47,6'), pola: POLA_KOLIZJI });
+    expect(wst('10', '0', '141,05', '32,95')).toBeNull();
+    expect(wst('10', '0', '141,0', '33,0')).toBeNull();
+    expect(wst('9', '6', '133,0', '28,0')).toBeNull();
+    expect(wst('10', '0', '141,06', '33,0')).not.toBeNull();
+  });
+  it('punkt wsteczny: inny ręczny wiersz wzrastania spoza listy (intake.history, growthBasic) — wariant „Wpisz te same wartości…”', () => {
+    const reczny = { ageMonths: 90, ageYears: 7.5, height: 119, weight: 22 };
+    const dane = daneLU(rowLU, LU, [reczny]);
+    expect(wst('7', '6', '120,0', '22,0', dane)).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('119,0', '22,0'), pola: POLA_KOLIZJI });
+    expect(wst('7', '6', '119,0', '22,0', dane)).toBeNull();
+    // Wiersz bez wzrostu albo masy nie jest pomiarem do porównania.
+    expect(wst('7', '6', '120,0', '22,0', daneLU(rowLU, LU, [{ ageMonths: 90, height: '', weight: 22 }]))).toBeNull();
+    // Ten sam kolidujący pomiar na liście i w wierszu spoza listy (±0,05) — w tekście pomiar z listy.
+    const tenSam = daneLU(rowLU, LU, [{ ageMonths: 120, height: 141.03, weight: 33 }]);
+    expect(wst('10', '0', '140,0', '33,0', tenSam).komunikat).toBe(KOLIZJA_HISTORIA('141,0', '33,0'));
+    // Dwa RÓŻNE pomiary w miesiącu (lista 141/33, wiersz spoza listy 139/33): każda wartość koliduje z którymś — wariant
+    // „różne pomiary … Zmień wiek.” (pomiar z listy pierwszy), także dla wartości równej jednemu z nich (bez pętli
+    // „Wybierz go z historii” ↔ drugi pomiar).
+    const obie = daneLU(rowLU, LU, [{ ageMonths: 120, height: 139, weight: 33 }]);
+    const ROZNE = { kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('141,0', '33,0', '139,0', '33,0'), pola: POLA_KOLIZJI };
+    expect(wst('10', '0', '140,0', '33,0', obie)).toEqual(ROZNE);
+    expect(wst('10', '0', '141,0', '33,0', obie)).toEqual(ROZNE);
+    expect(wst('10', '0', '139,0', '33,0', obie)).toEqual(ROZNE);
+  });
+  it('dwa różne pomiary na liście „Wybierz z historii pomiarów” w jednym miesiącu (pomiar wizyty i wiersz karty) — wybór żadnego nie usuwa odmowy: wariant „różne pomiary”, nie „Wybierz go…”', () => {
+    // 12;0: wiersz karty najnowszej wizyty 153/40 i pomiar wcześniejszej wizyty 152,4/39,5 (17.06.2025).
+    const wczesniejsza = zamroz(wiersz(PID_A, 'fikc-lu-12', 1, { ...payloadLU(LU.slice(0, 1)),
+      user: { age: 12, ageMonths: 0, height: 152.4, weight: 39.5, measuredAtISO: '2025-06-17' }, advanced: { data: { measurements: [] } } },
+    { clinicalDateISO: '2025-06-17' }));
+    const historia = M.wierszeHistorii([rowLU, wczesniejsza], PID_A, LU);
+    expect(historia.filter((k) => k.wiekMies === 144).map((k) => k.tekst))
+      .toEqual(['17.06.2025 · 12 l. 0 mies. · 152,4 cm · 39,5 kg', '12 l. 0 mies. · 153,0 cm · 40,0 kg']);
+    const dane = { ...daneLU(), historia };
+    const ROZNE = { kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('152,4', '39,5', '153,0', '40,0'), pola: POLA_KOLIZJI };
+    expect(wst('12', '0', '153,0', '40,0', dane)).toEqual(ROZNE);
+    expect(wst('12', '0', '152,4', '39,5', dane)).toEqual(ROZNE);
+    expect(wst('12', '0', '150,0', '39,0', dane)).toEqual(ROZNE);
+    // Przez zbudujPoprawke (kanał „poprawka”) — ten sam wynik.
+    expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('12', '0', '153,0', '40,0'), { przed: LU, wizyty: [rowLU, wczesniejsza] }))
+      .toEqual({ ok: false, ...ROZNE });
+  });
+  it('edycja: zmiana wzrostu i masy punktu bez pokrycia — bez odmowy (jego kopie nie są innym pomiarem); zmiana wieku do miesiąca z innym pomiarem — wariant', () => {
+    const ed = (zmiany, dane = daneLU()) => {
+      const p = LU[2], d = M.domyslneEdycji(p, LU);
+      return M.kolizjaPomiaru(LU, M.pomiarZPol({ ...d, ...zmiany }), { rodzaj: 'edycja', id: 'lu-3', dane });
     };
-    new Function('window', 'globalThis', zrodlo.replace(linia,
-      'function kolizjaPomiaru(lista, pomiar, kontekst) { return window.fikcyjnaKolizja(lista, pomiar, kontekst); }'))(x, x);
-    const M2 = x.VildaGhPunktyKarta.model, R = zamroz(structuredClone(R1));
-    const KOL = { ok: false, kod: 'fikc-kolizja', komunikat: 'Fikcyjna odmowa.', pola: ['wzrost', 'masa'] };
-    const wst = (lata, miesiace, wybor = {}, wzrost = '118,9') => M2.ocenWstecznego(R, M2.pomiarZPol(pola(lata, miesiace, wzrost, '20,6')),
-      { typ: 'continue', ...SNP, podawana: '0,5', ...wybor });
-    // Złe pola i zajęty miesiąc mają pierwszeństwo (bez wywołania).
-    expect(wst('7', '0')).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
-    expect(wst('7', '3', {}, '')).toMatchObject({ ok: false, kod: 'wartosci' });
-    expect(wywolania).toHaveLength(0);
-    // Potem odmowa punktu wpięcia — przed programem i regułą rodzaju.
-    expect(wst('7', '3')).toEqual(KOL);
-    expect(wst('7', '3', { program: '' })).toEqual(KOL);
-    expect(wst('6', '6', { typ: 'end' })).toEqual(KOL);
-    expect(wywolania).toHaveLength(3);
-    expect(wywolania[0].lista).toBe(R);
-    expect(wywolania.map((c) => [c.wiekMies, c.kontekst])).toEqual([[87, { rodzaj: 'wsteczny', id: null }],
-      [87, { rodzaj: 'wsteczny', id: null }], [78, { rodzaj: 'wsteczny', id: null }]]);
-    wywolania.length = 0;
-    const ed = (id, zmiany = {}, wybor = {}) => {
-      const p = R.find((c) => c.id === id), d = M2.domyslneEdycji(p, R);
-      return M2.ocenEdycji(R, id, M2.odciskPunktu(p), M2.pomiarZPol({ ...d, ...zmiany }), { ...d, ...wybor });
+    expect(ed({ wzrost: '143,7', masa: '34,6' })).toBeNull();
+    expect(ed({ lata: '10', miesiace: '0', wzrost: '140,0' })).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('141,0', '33,0'), pola: POLA_KOLIZJI });
+    expect(ed({ lata: '10', miesiace: '0', wzrost: '141,0' })).toBeNull();
+    // Inny pomiar w miesiącu punktu: zmiana wzrostu — odmowa; bez zmiany miesiąca, wzrostu i masy (np. dawka) — bez sprawdzenia.
+    const zInnym = daneLU(rowLU, LU, [{ ageMonths: 135, height: 141, weight: 32 }]);
+    expect(ed({ wzrost: '143,7' }, zInnym)).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('141,0', '32,0'), pola: POLA_KOLIZJI });
+    expect(ed({}, zInnym)).toBeNull();
+    expect(ed({ podawana: '1,2' }, zInnym)).toBeNull();
+  });
+  it('edycja punktu z pomiaru wizyty (prawdziwy pomiar): zmiana wzrostu — odmowa z wariantem (pomiar wizyty zostaje innym pomiarem)', () => {
+    const LW = zamroz([...structuredClone(LU), punkt('lu-w', 'continue', 13, 5, 47.6, 160.4, 1.2)]);
+    const rowW = zamroz(wiersz(PID_A, 'fikc-lu-wizyta', 2, payloadLU(LW)));
+    const p = LW[4], d = M.domyslneEdycji(p, LW);
+    expect(M.kolizjaPomiaru(LW, M.pomiarZPol({ ...d, wzrost: '161,2' }), { rodzaj: 'edycja', id: 'lu-w', dane: daneLU(rowW, LW) }))
+      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('160,4', '47,6'), pola: POLA_KOLIZJI });
+  });
+  it('kanał „wizyta”: zapisany wiersz otwartej wizyty pominięty, zamiast niego pomiar z formularza; bez danych — bez sprawdzenia', () => {
+    const dane = { ...daneLU(), pominWizyte: 'fikc-lu-wizyta', wiersze: [] };
+    // Pomiar zapisanej wizyty (13;5, 160,4) pominięty — bez innego pomiaru w 13;5.
+    expect(wst('13', '5', '161,0', '47,6', dane)).toBeNull();
+    const otwarta = M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: 161.2, weight: 48.3 } });
+    expect(wst('13', '5', '161,0', '47,6', { ...dane, pomiarOtwartej: otwarta }))
+      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('161,2', '48,3'), pola: POLA_KOLIZJI });
+    expect(wst('13', '5', '161,2', '48,3', { ...dane, pomiarOtwartej: otwarta })).toBeNull();
+    expect(M.kolizjaPomiaru(LU, pm('13', '5', '161,0', '47,6'), { rodzaj: 'wsteczny', id: null, dane: undefined })).toBeNull();
+    expect(M.kolizjaPomiaru(LU, pm('10', '0', '140,0', '33,0'), { rodzaj: 'wsteczny', id: null })).toBeNull();
+    expect(M.kolizjaPomiaru()).toBeNull();
+  });
+  it('kolejność: w ocenWstecznego złe pola i zajęty miesiąc przed kolizją, kolizja przed programem i regułą rodzaju; w ocenEdycji program i preparat przed kolizją, kolizja przed regułą rodzaju', () => {
+    const dane = daneLU();
+    const ow = (lata, miesiace, wzrost, wybor = {}) => M.ocenWstecznego(LU, pm(lata, miesiace, wzrost, '33,0'), { typ: 'continue', ...SNP, podawana: '0,9', ...wybor }, dane);
+    expect(ow('11', '3', '140,0')).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
+    expect(ow('10', '0', '')).toMatchObject({ ok: false, kod: 'wartosci' });
+    const KOL = { ok: false, kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI };
+    expect(ow('10', '0', '140,0')).toEqual(KOL);
+    expect(ow('10', '0', '140,0', { program: '' })).toEqual(KOL);
+    expect(ow('10', '0', '140,0', { typ: 'start' })).toEqual(KOL);
+    expect(ow('10', '0', '141,0')).toMatchObject({ ok: true, punkt: { ageYears: 10, ageMonths: 0, height: 141, weight: 33 } });
+    // Bez kontekstu danych (np. ocena wstępna okna kanału „poprawka” przed odczytem sejfu) — bez sprawdzenia.
+    expect(M.ocenWstecznego(LU, pm('10', '0', '140,0', '33,0'), { typ: 'continue', ...SNP, podawana: '0,9' })).toMatchObject({ ok: true });
+    const oe = (zmiany, wybor = {}) => {
+      const p = LU[2], d = M.domyslneEdycji(p, LU);
+      return M.ocenEdycji(LU, 'lu-3', M.odciskPunktu(p), M.pomiarZPol({ ...d, ...zmiany }), { ...d, ...wybor }, dane);
     };
-    // Bez zmian i zajęty miesiąc — bez wywołania; zmiana wartości bez zmiany miesiąca i zmiana miesiąca — odmowa wpięcia
-    // przed regułą rodzaju (drugie Włączenie).
-    expect(ed('r1-2')).toMatchObject({ ok: true, bezZmian: true });
-    expect(ed('r1-2', { miesiace: '0' })).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
-    expect(wywolania).toHaveLength(0);
-    expect(ed('r1-2', { wzrost: '119,7' })).toEqual(KOL);
-    expect(ed('r1-2', { miesiace: '3' }, { typ: 'start' })).toEqual(KOL);
-    expect(wywolania.map((c) => [c.wiekMies, c.kontekst])).toEqual([[90, { rodzaj: 'edycja', id: 'r1-2' }], [87, { rodzaj: 'edycja', id: 'r1-2' }]]);
-    expect(wywolania[0].lista).toBe(R);
-    // Kanał „poprawka” przechodzi przez ten sam punkt.
-    const row = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ghTherapyPoints: structuredClone(R1) }));
-    expect(M2.zbudujPoprawke(row, PID_A, { rodzaj: 'wsteczny', pomiar: M2.pomiarZPol(pola('7', '3', '118,9', '20,6')),
-      wybor: { typ: 'continue', ...SNP, podawana: '0,5' } })).toEqual(KOL);
+    expect(oe({ lata: '12', miesiace: '3' })).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
+    expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' })).toEqual({ ...KOL, komunikat: KOLIZJA_WPISZ('141,0', '33,0') });
+    expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' }, { typ: 'start' })).toEqual({ ...KOL, komunikat: KOLIZJA_WPISZ('141,0', '33,0') });
+    // Edycja: program i preparat sprawdzane tuż po „bez zmian” — przed kolizją (inaczej niż w punkcie wstecznym, K9′).
+    expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' }, { program: '' })).toMatchObject({ ok: false, kod: 'program', pola: ['program', 'preparat'] });
+    expect(oe({ wzrost: '143,7', masa: '34,6' })).toMatchObject({ ok: true, punkt: { id: 'lu-3', height: 143.7, weight: 34.6 } });
+  });
+  it('zbudujPoprawke: kontekst z opcje.wizyty (bez nich — sam wiersz najnowszej wizyty); odmowa przechodzi bez ładunku', () => {
+    const KOL = { ok: false, kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI };
+    expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('10', '0', '140,0', '33,0'), { przed: LU, wizyty: [rowLU] })).toEqual(KOL);
+    expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('10', '0', '140,0', '33,0'))).toEqual(KOL);
+    // Starsza wizyta (inny pomiar 9 l. 6 mies.) w opcje.wizyty — też źródło listy historii.
+    const starsza = zamroz(wiersz(PID_A, 'fikc-lu-starsza', 1, { ...payloadLU(LU.slice(0, 1)), user: { age: 9, ageMonths: 6, height: 133, weight: 28 },
+      advanced: { data: { measurements: [] } } }, { clinicalDateISO: '2025-06-17' }));
+    expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('9', '6', '134,0', '28,0'), { wizyty: [rowLU, starsza] }))
+      .toEqual({ ...KOL, komunikat: KOLIZJA_HISTORIA('133,0', '28,0') });
+    expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('9', '6', '134,0', '28,0')).ok).toBe(true);
+    expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('9', '6', '133,0', '28,0'), { wizyty: [rowLU, starsza] }).ok).toBe(true);
+    // Wiersz obcego pacjenta w opcje.wizyty nie jest źródłem.
+    const obca = zamroz(wiersz(PID_B, 'fikc-lu-obca', 1, { ...payloadLU(LU), user: { age: 9, ageMonths: 6, height: 120, weight: 20 } }));
+    expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('9', '6', '134,0', '28,0'), { wizyty: [rowLU, obca] }).ok).toBe(true);
   });
 });
 
@@ -1475,18 +1804,20 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
   const mieszany = { ...wiersz(PID_A, 'fikc-a9', 1, { user: { age: 7, ageMonths: 5, height: 117.5, weight: 20.2 } }) };
   mieszany.payload = { ...mieszany.payload, visit: { ...mieszany.payload.visit, patientId: PID_B } };
   const WIZYTY = zamroz([vA2, vA1, vA0, kosz, obcy, mieszany]);
+  // Źródła scalonego wiersza (ten sam miesiąc, wzrost i masa z kilku miejsc) — w kolejności (reguła 10 A i 12 A).
+  const Z = (zrodlo, visitId) => ({ zrodlo, visitId });
   const OCZEKIWANE = [
-    { zrodlo: 'wizyta', visitId: 'fikc-a2', dataISO: '2026-06-17', wiekMies: 117, wzrost: 129, masa: 26.4, wiekKostny: 8.5, zajety: true,
+    { zrodlo: 'wizyta', visitId: 'fikc-a2', zrodla: [Z('wizyta', 'fikc-a2'), Z('karta', 'fikc-a2')], dataISO: '2026-06-17', wiekMies: 117, wzrost: 129, masa: 26.4, wiekKostny: 8.5, zajety: true,
       powod: ZAJETY_MIESIAC, tekst: '17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg',
       pola: { lata: '9', miesiace: '9', wzrost: '129,0', masa: '26,4', wiekKostny: '8,5' } },
-    { zrodlo: 'wizyta', visitId: 'fikc-a1', dataISO: '2025-12-17', wiekMies: 111, wzrost: 125.9, masa: 25.1, wiekKostny: null, zajety: true,
+    { zrodlo: 'wizyta', visitId: 'fikc-a1', zrodla: [Z('wizyta', 'fikc-a1')], dataISO: '2025-12-17', wiekMies: 111, wzrost: 125.9, masa: 25.1, wiekKostny: null, zajety: true,
       powod: ZAJETY_MIESIAC, tekst: '17.12.2025 · 9 l. 3 mies. · 125,9 cm · 25,1 kg',
       pola: { lata: '9', miesiace: '3', wzrost: '125,9', masa: '25,1', wiekKostny: '' } },
-    { zrodlo: 'karta', visitId: 'fikc-a2', dataISO: null, wiekMies: 111, wzrost: 126, masa: 25, wiekKostny: null, zajety: true,
+    { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: null, wiekMies: 111, wzrost: 126, masa: 25, wiekKostny: null, zajety: true,
       powod: ZAJETY_MIESIAC, tekst: '9 l. 3 mies. · 126,0 cm · 25,0 kg', pola: { lata: '9', miesiace: '3', wzrost: '126,0', masa: '25,0', wiekKostny: '' } },
-    { zrodlo: 'wizyta', visitId: 'fikc-a0', dataISO: '2025-06-17', wiekMies: 102, wzrost: 123.5, masa: 24.1, wiekKostny: null, zajety: false,
+    { zrodlo: 'wizyta', visitId: 'fikc-a0', zrodla: [Z('wizyta', 'fikc-a0'), Z('karta', 'fikc-a2')], dataISO: '2025-06-17', wiekMies: 102, wzrost: 123.5, masa: 24.1, wiekKostny: null, zajety: false,
       powod: null, tekst: '17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg', pola: { lata: '8', miesiace: '6', wzrost: '123,5', masa: '24,1', wiekKostny: '' } },
-    { zrodlo: 'karta', visitId: 'fikc-a2', dataISO: '2025-03-17', wiekMies: 87, wzrost: 118.9, masa: 20.6, wiekKostny: 6.5, zajety: false,
+    { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: '2025-03-17', wiekMies: 87, wzrost: 118.9, masa: 20.6, wiekKostny: 6.5, zajety: false,
       powod: null, tekst: '17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg', pola: { lata: '7', miesiace: '3', wzrost: '118,9', masa: '20,6', wiekKostny: '6,5' } },
   ];
   it('pomiary wizyt i wiersze karty zaawansowanej NAJNOWSZEJ wizyty; bez luster GH, kosza, obcego pacjenta i wizyty obcego', () => {
@@ -1648,11 +1979,66 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
   it('rodzaj operacji rozdzielany raz (ocenOperacji): ocena wstępna okna, zapis kanałem „wizyta” i zbudujPoprawke; wpis zmiany — rodzajZmiany', () => {
     expect(ile(zrodlo, "rodzaj === 'wsteczny') return ocenWstecznego(")).toBe(1);
     expect(ile(zrodlo, "op.rodzaj === 'usuniecie') return ocenUsuniecia(")).toBe(1);
-    expect(cialo('zbudujPoprawke')).toContain("ocenOperacji(bazowa, op, 'poprawka')");
-    expect(cialo('zapiszKanalemWizyty')).toContain("ocenOperacji(L, operacjaOkna(o, rodzaj), 'wizyta')");
+    // Kontekst danych reguły 12 A (op.dane) dokładany do tej samej operacji okna — w obu kanałach.
+    expect(cialo('zbudujPoprawke')).toContain("ocenOperacji(bazowa, Object.assign({}, op, { dane: dane }), 'poprawka')");
+    expect(cialo('zapiszKanalemWizyty')).toContain("op = operacjaOkna(o, rodzaj);");
+    expect(cialo('zapiszKanalemWizyty')).toContain("op.dane = dane;\n    var r = ocenOperacji(L, op, 'wizyta');");
     expect(cialo('zapiszKanalemPoprawki')).toContain("ocenOperacji(przed, op, 'poprawka')");
     expect(ile(zrodlo, "'dodano' : (rodzaj === 'edycja' ? 'zmieniono' : 'usunieto')")).toBe(1);
     expect(ile(zrodlo, 'o.zmiany.push({ rodzaj: rodzajZmiany(rodzaj),')).toBe(2);
+  });
+  it('10 A i 12 A: jedna reguła kopii (planKopii) dla obu kanałów; dane okna Startu zmieniane tylko w lustraWizyty, synchronicznie w kroku zapisu listy, po tożsamości okna; kontekst 12 A w obu kanałach', () => {
+    expect(ile(zrodlo, 'planKopii(t, { stary: pz.stary, nowy: pz.nowy, prawdziwy: zmiana.prawdziwy, inne: inne[i] })')).toBe(2);
+    // Bieżący pomiar wizyty w growthBasic (obok measurements) liczony jako „inny wiersz” przy dublu — w obu kanałach.
+    expect(cialo('planyPayload')).toContain('inne = [[], biezacyGrowthBasic(payload)]');
+    expect(cialo('planyStartu')).toContain('b = wierszPomiaru(zmiana && zmiana.biezacy), inne = [[], [], b, b]');
+    expect(cialo('planyPayload')).toContain('planKopii(t, {');
+    expect(cialo('planyStartu')).toContain('planKopii(t, {');
+    expect(cialo('lustraPomiaru')).toContain('var plany = planyPayload(payload, zmiana).map(');
+    expect(cialo('lustraWizyty')).toContain('plany = planyStartu(start, zmiana);');
+    // Dane okna Startu: odczyt w jednym miejscu (daneStartu), zapis tylko planem w lustraWizyty.
+    expect(ile(zrodlo, "'#intakeMeasurements .measure-row-intake'")).toBe(1);
+    expect(ile(zrodlo, "'#basicGrowthMeasurements .measure-row'")).toBe(1);
+    expect(cialo('daneStartu')).toContain("podstawowe: wierszeTabeli('#basicGrowthMeasurements .measure-row', wierszPodstawowy)");
+    // Tabela podstawowego wzrastania (źródło window.basicGrowthData przy przeliczeniu) — poprawiana bez zdarzeń.
+    expect(cialo('ustawWierszPodstawowy')).not.toContain('dispatchEvent');
+    expect(cialo('lustraWizyty')).toContain('ustawWierszPodstawowy(r.el, x.wartosci)');
+    expect(cialo('planyStartu')).toContain('[start.dom, start.intake, start.gb, start.podstawowe]');
+    expect(zrodlo.match(/(?<![\w.])w\.basicGrowthData\b/g)).toHaveLength(1);
+    expect(zrodlo.match(/(?<![\w.])w\.intakeHistory\b/g)).toHaveLength(2);
+    expect(cialo('daneStartu')).toContain('w.basicGrowthData');
+    expect(ile(zrodlo, 'planWMiejscu(start.')).toBe(2);
+    expect(ile(zrodlo, 'ustawWierszSpozycia(r.el, x.wartosci)')).toBe(1);
+    expect(ile(zrodlo, 'lustraWizyty({')).toBe(1);
+    const zw = cialo('zapiszKanalemWizyty');
+    expect(zw).not.toMatch(/\.then\(|await |setTimeout|Promise/);
+    expect(zw.indexOf('var tozsamosc = tozsamoscOkna(o);')).toBeGreaterThan(0);
+    expect(zw.indexOf('var tozsamosc = tozsamoscOkna(o);')).toBeLessThan(zw.indexOf('var wynik = z.A.zapisz(r.lista);'));
+    expect(zw.indexOf('var wynik = z.A.zapisz(r.lista);')).toBeLessThan(zw.indexOf('lustraWizyty({'));
+    expect(zw).toContain('lustraWizyty({ rodzaj: rodzaj, przed: L, po: r.lista, punkt: punkt, prawdziwy: prawdziwy, biezacy: dane.pomiarOtwartej,\n        startGotowy: dane.startGotowy });');
+    // Obrona w głąb: dane okna Startu zmieniane i opisywane w pasku tylko przy formularzu gotowym i należącym do wizyty okna.
+    expect(cialo('lustraWizyty')).toContain('if (!zmiana || zmiana.startGotowy !== true) return false;');
+    expect(cialo('daneKanaluWizyty')).toContain('startGotowy: !!(pm && pm.gotowy)');
+    expect(cialo('daneKanaluWizyty')).toContain('pm = pomiarWizyty(K.visitId)');
+    expect(cialo('kopiaZnikaPrzyUsunieciu')).toContain('if (!dane.startGotowy) return false;');
+    expect(zw).toContain('prawdziwy = pz ? prawdziwyPomiar(pz.stary, dane) : true;');
+    expect(zw).toContain('try { dane = daneKanaluWizyty(o, L); }');
+    expect(cialo('zbudujPoprawke')).toContain('prawdziwy: pz ? prawdziwyPomiar(pz.stary, dane) : true');
+    expect(cialo('zbudujPoprawke')).toContain('var dane = daneWiersza(row, pid, Array.isArray(o.wizyty) ? o.wizyty : [row], bazowa);');
+    expect(cialo('zapiszKanalemPoprawki')).toContain('zbudujPoprawke(row, K.pid, op, { przed: przed, wizyty: rows })');
+    // Odczyt wizyt okna: wynik przyjęty tylko przy aktualnej tożsamości (po await); zapis kanałem „wizyta” i prośba
+    // o usunięcie czekają na niego.
+    expect(cialo('wczytajDaneOkna')).toContain('if (o.dane !== dane || !tozsamoscHistorii(o)) return false;');
+    expect(cialo('wczytajDaneOkna')).toContain('K.vault.getPatientVisits(K.pid)');
+    expect(cialo('wczytajDaneOkna')).toContain('rows.filter(function (r) { return wierszPacjenta(r, K.pid); })');
+    expect(cialo('zapiszZmiane')).toContain("if (o.K.kanal === 'wizyta') poDanychOkna(o, function () {");
+    expect(cialo('poDanychOkna')).toContain("if (!zastosowany || o.dane !== dane) { zamknijWymuszone(o, false, true); return; }");
+    expect(cialo('poDanychOkna')).toContain('odmowaWOknie(o, { komunikat: TEKSTY.bladHistorii, pola: [] });');
+    // Odczyt danych okna nie blokuje zamknięcia okna (nic nie jest w drodze do sejfu); przebudowa po odczycie.
+    expect(cialo('prosbaZamkniecia')).toContain('if (o.zapisywanie && !o.czekaNaDane) return false;');
+    expect(cialo('klawiszOkna')).toContain('if (o.zapisywanie && !o.czekaNaDane) return;');
+    expect(cialo('przyciskiZmiany')).toContain('var zamykanie = o.czekaNaDane ? [o.lewy, x] : [];');
+    expect(cialo('poDanychOkna')).toContain("{ zamknijWymuszone(o, false, true); return; }\n      przebudujOkno(o);");
   });
   it('sprawdzenie listy po „Zakończ wizytę” (koniecWizyty) ma timery w rejestrze i numer pokolenia: zatrzymajWszystko je zatrzymuje, spóźniony odczyt sejfu nie wpisuje uwagi', () => {
     const koniec = cialo('koniecWizyty'), stop = cialo('zatrzymajWszystko');
@@ -1678,7 +2064,8 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     const wpisy = zrodlo.match(/(?<!function )ustawAlert\(o, [^\n]*?\);/g);
     expect(wpisy.filter(x => x !== "ustawAlert(o, '');")).toEqual(["ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst) : tekst);"]);
     expect(cialo('zapiszZmiane')).toContain('o.rodzajZapisu = rodzaj;');
-    expect(cialo('prosbaUsuniecia')).toMatch(/o\.rodzajZapisu = 'usuniecie';\n\s+var r = ocenaUsunieciaOkna\(o\);/);
+    // Prośba o usunięcie czeka na dane okna (10 A: zdanie o kopii pomiaru liczone przed paskiem) — rodzaj ustawiony przed.
+    expect(cialo('prosbaUsuniecia')).toMatch(/o\.rodzajZapisu = 'usuniecie';\n\s+poDanychOkna\(o, function \(\) \{[\s\S]*var r = ocenaUsunieciaOkna\(o\);/);
     expect(cialo('odmowaWOknie')).toContain('odmowaZmiany(o, r);');
     expect(cialo('odmowaPoprawki')).toContain('odmowaWOknie(o, r);');
   });
@@ -1691,7 +2078,9 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(cialo('porzucPoprawke')).toMatch(/^function porzucPoprawke\(o\) \{\n\s+if \(o\.przerwany\) \{ ustalPrzerwana\(o\); return; \}/);
     expect(cialo('bladPoprawki')).toMatch(/^function bladPoprawki\(o, blad\) \{\n\s+if \(o\.przerwany\) \{ ustalPrzerwana\(o\); return; \}/);
     const zamk = cialo('zamknijOkno');
-    expect(zamk).toContain("if (o.tryb && o.K.kanal === 'poprawka' && o.zapisywanie && !o.bezWyniku) {");
+    // Okno czekające na dane okna (poDanychOkna, 10 A i 12 A) nie ma niczego w drodze do sejfu — to nie przerwany zapis.
+    expect(zamk).toContain("if (o.tryb && o.K.kanal === 'poprawka' && o.zapisywanie && !o.czekaNaDane && !o.bezWyniku) {");
+    expect(cialo('poDanychOkna')).toContain('o.zapisywanie = true; o.czekaNaDane = true; przyciskiZmiany(o);');
     expect(zamk).toContain('o.przerwany = { gen: pokolenie, ten: tenSamPacjent(o.K, false), ustalony: false };');
     expect(zamk).toContain('&& !o.przerwany');
     expect(cialo('zatrzymajWszystko')).toContain('if (okno) { okno.bezWyniku = true; zamknijWymuszone(okno, false, true); }');

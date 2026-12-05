@@ -247,8 +247,14 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
       mimeType: 'application/octet-stream', buffer: Buffer.from(plik) });
     await importer.locator('input[type=password]').fill(haslo);
     await importer.locator('input[type=checkbox]').first().check();
+    // Kopia starszego wydania (PR 1) nie potwierdza spójności całej kopii: import pyta o zgodę (#1197, acceptBackupReview
+    // w vilda_auth_ui.js) — lekarz rozpoznaje plik i potwierdza.
+    const pytania = [];
+    page.once('dialog', pytanie => { pytania.push(pytanie.message()); pytanie.accept(); });
     await importer.getByRole('button', { name: 'Importuj', exact: true }).click();
     await expect(importer).toContainText('Nowych zapisów: 1');
+    expect(pytania).toHaveLength(1);
+    expect(pytania[0]).toContain('Starszy format nie potwierdza, że wszystkie części kopii pochodzą z jednego eksportu.');
     const id = await page.evaluate(async () => (await window.VildaVault.listPatients())[0].patientId);
     const rekord = () => page.evaluate(id => window.VildaVault.getPatient(id), id);
     const original = (await rekord()).snapshots[0];

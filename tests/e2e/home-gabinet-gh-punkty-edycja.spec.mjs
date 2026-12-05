@@ -3,7 +3,8 @@
 // zamknięciu okna). Makieta R10 (okno edycji: wszystkie pola), R11 (potwierdzenie usunięcia w miejscu stopki), stany raty 3:
 // Q8 i stan 10 → 13, edycja starszej wizyty (T4), powtórzony identyfikator (T8), ostatni punkt w otwartej wizycie (C3),
 // zmiana punktu w innym miejscu (T17), rejestr własnych zmian (bez stanu 6), porównanie zapisanej wizyty z listą Karty,
-// zmiana pacjenta w trakcie okna i po jego zamknięciu („Zapisz i wczytaj”). Wszystkie osoby i punkty leczenia są fikcyjne;
+// zmiana pacjenta w trakcie okna i po jego zamknięciu („Zapisz i wczytaj”, także z importem mostka GH wstrzymanym do zapisu
+// w pytaniu o niezapisane dane). Wszystkie osoby i punkty leczenia są fikcyjne;
 // sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -174,7 +175,9 @@ test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — 
   const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' });
   await expect(bar).toBeVisible();
   // P-5: w nowej wizycie zakończenie „Wskaźniki przeliczą się po zakończeniu wizyty.”; nazwa i wiek zapisanego punktu.
-  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty.');
+  // 10 A: pomiar punktu (bez pokrycia w pomiarach) ma kopię w danych otwartej wizyty (lustro w tabeli spożycia) — zdanie o niej.
+  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty. '
+    + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.');
   await expect(bar.getByRole('button', { name: 'Nie usuwaj' })).toBeFocused();
   await expect(dialog.locator('.vpt-ghp-dbody')).toHaveAttribute('inert', '');
   expect(await dialog.locator('.vpt-ghp-dbody').evaluate(node => getComputedStyle(node).opacity)).toBe('0.5');
@@ -204,7 +207,7 @@ test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — 
   expect(await seenStates(frame)).not.toContain('6');
 });
 
-test('ostatni punkt w otwartej wizycie: „Usuń punkt” nieaktywny z widocznym powodem (C3, pytanie 11)', async ({ page }) => {
+test('ostatni punkt w otwartej wizycie: „Usuń punkt” nieaktywny z widocznym powodem (C3, decyzja 11 A)', async ({ page }) => {
   const { frame, id } = await setup(page, { points: [point('fikc-ost-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni' });
   await newVisit(frame, id);
   const dialog = await openEdit(frame, 'fikc-ost-1');
@@ -641,7 +644,8 @@ test('zmiana pacjenta po zamknięciu okna punktu — „Zapisz i wczytaj”: wiz
   // zamknięcia okna) z zapasem.
   await openTreatment(frame);
   await watchBlock(frame);
-  await page.waitForTimeout(Math.max(0, 10_000 - (Date.now() - zamknietoO)));
+  // Co najmniej 2 s obserwacji bloku, także gdy wczytanie drugiej osoby trwało dłużej niż limit aktora.
+  await page.waitForTimeout(Math.max(2_000, 10_000 - (Date.now() - zamknietoO)));
   const block = frame.locator(BLOCK);
   const rows = await rowIds(frame);
   expect(rows.length).toBeGreaterThan(0);
@@ -655,4 +659,73 @@ test('zmiana pacjenta po zamknięciu okna punktu — „Zapisz i wczytaj”: wiz
   expect(await visitRows(frame, idA)).toEqual(rowsA);
   expect(await visitRows(frame, idB)).toEqual(before.B);
   expect(komunikaty, 'natywne komunikaty strony').toEqual([]);
+});
+
+// Wynik zbadania rzadkiego „Formularz zmienił się. Wykonaj tę czynność ponownie.” po „Zapisz i wczytaj” (test wyżej, pod
+// obciążeniem): przed decyzją 10 A kopię pomiaru edytowanego punktu w historii wzrastania (growthBasic) poprawiał dopiero
+// asynchroniczny import punktów do karty zaawansowanej (rozgłoszenie listy i zwłoka mostka), 0,5–2 s po zamknięciu okna.
+// Gdy import wypadał po pytaniu o niezapisane dane, odczyt formularza po zapisie różnił się od odczytu z chwili pytania
+// (growthBasic.data.measurements, odcisk obliczeń karty zaawansowanej) i strażnik anulował wczytanie. Od 10 A Karta poprawia
+// kopię w tym samym kroku co listę punktów — spóźniony import niczego już nie zmienia. Test wstrzymuje każdy import do
+// pierwszego zapisu sejfu (zapis w pytaniu), czyli odtwarza ten układ zdarzeń deterministycznie.
+test('zmiana pacjenta po edycji punktu — import punktów do karty zaawansowanej spóźniony do zapisu w pytaniu o niezapisane dane: „Zapisz i wczytaj” wczytuje drugą osobę, wizyta pierwszej z poprawioną kopią pomiaru (10 A)', async ({ page }) => {
+  const komunikaty = [];
+  page.on('dialog', d => { komunikaty.push(`${d.type()}: ${d.message()}`); d.accept(); });
+  const A = [point('fikc-mo-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-mo-a2', 'continue', 10, 3, 29, 136, 0.9)];
+  const B = [point('fikc-mo-b1', 'start', 9, 2, 27, 130, 0.6), point('fikc-mo-b2', 'continue', 10, 2, 30, 136, 0.7)];
+  const IDS_B = B.map(p => p.id);
+  const { frame, ids } = await setup(page, { points: A, firstName: 'Mostek-Pierwsza', shell: true,
+    others: [{ firstName: 'Mostek-Druga', sex: 'F', age: 11, height: 146, weight: 37, points: B }] });
+  const [idA, idB] = ids;
+  const visitId = await newVisit(frame, idA);
+  await frame.evaluate(() => {
+    const importuj = window.importTherapyPointsToAdvancedGrowth, V = window.VildaVault, zapisz = V.savePatient, kolejka = [];
+    const stan = window.__ghpMostek = { wstrzymane: 0, zwolnione: 0, zapisy: 0 };
+    window.importTherapyPointsToAdvancedGrowth = function (...args) {
+      if (stan.zapisy) return importuj.apply(this, args);
+      stan.wstrzymane += 1;
+      kolejka.push(() => { stan.zwolnione += 1; importuj.apply(window, args); });
+      return undefined;
+    };
+    // Ładunek zapisu jest już zebrany — import zmienia formularz w trakcie zapisu w pytaniu.
+    V.savePatient = function (...args) {
+      stan.zapisy += 1;
+      kolejka.splice(0).forEach(fn => fn());
+      return zapisz.apply(this, args);
+    };
+  });
+  const dialog = await openEdit(frame, 'fikc-mo-a2');
+  await expect(dialog).toHaveAttribute('data-gh-point-channel', 'wizyta');
+  await fill(dialog, { masa: '29,4' });
+  expect(await frame.evaluate(() => {
+    document.querySelector('#vhomeGhPointDialog [data-gh-point-action="save"]').click();
+    return !document.querySelector('#vhomeGhPointDialog') && window.VildaHomeGabinet.showStart();
+  })).toBe(true);
+  // Kopia pomiaru punktu w historii wzrastania okna Startu poprawiona od razu (10 A), zanim jakikolwiek import się wykonał.
+  expect(await frame.evaluate(() => (window.basicGrowthData.measurements || []).filter(m => Number(m.ageMonths) === 123)
+    .map(m => Number(m.weight)))).toEqual([29.4]);
+  await expect.poll(() => frame.evaluate(() => window.__ghpMostek.wstrzymane), { message: 'warunek testu: import wstrzymany' }).toBeGreaterThan(0);
+  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  const directory = frame.locator('.vilda-patient-database');
+  await expect(directory).toBeVisible();
+  await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
+  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  expect(await frame.evaluate(() => window.__ghpMostek.zwolnione), 'warunek testu: import nadal czeka w chwili pytania').toBe(0);
+  await guard.getByRole('button', { name: 'Zapisz i wczytaj', exact: true }).click();
+  expect(await poWyborzeOsoby(page, idB, 'Zapisz i wczytaj', { komunikaty })).toEqual([]);
+  expect(komunikaty, 'natywne komunikaty strony').toEqual([]);
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
+  const stan = await frame.evaluate(() => window.__ghpMostek);
+  expect(stan.zapisy).toBe(1);
+  expect(stan.zwolnione).toBeGreaterThan(0);
+  // Wizyta pierwszej osoby: punkt i jego kopia w historii wzrastania z nową masą; dawnej masy nie ma.
+  const zapisana = await frame.evaluate(async ({ patientId, visitId }) => {
+    const p = (await window.VildaVault.getPatientVisits(patientId)).find(row => row.visitId === visitId).payload;
+    const wiersze = list => (Array.isArray(list) ? list : []).filter(m => Number(m.ageMonths) === 123).map(m => Number(m.weight));
+    return { punkt: p.ghTherapyPoints.find(x => x.id === 'fikc-mo-a2').weight, gb: wiersze(p.growthBasic && p.growthBasic.data && p.growthBasic.data.measurements),
+      intake: wiersze(p.intake && p.intake.history) };
+  }, { patientId: idA, visitId });
+  expect(zapisana).toEqual({ punkt: 29.4, gb: [29.4], intake: [29.4] });
+  await expect.poll(() => copies(frame), { timeout: 10_000 }).toEqual({ window: IDS_B, module: IDS_B, capture: IDS_B, session: IDS_B, working: IDS_B });
 });

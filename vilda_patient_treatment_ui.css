@@ -1402,6 +1402,11 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
   html.vilda-home-workspace dialog.vpt-ghp-dialog.vhome-patient-native-dialog.vhome-b1-child-dialog[data-gh-under-bar]:is([data-gh-point-dialog="wsteczny"], [data-gh-point-dialog="edycja"]) {
     top: 0;
   }
+  /* Podtytuł arkusza z imieniem pacjenta (decyzja właściciela 2026-12-04, odstępstwo od R12): jedna linia — imię skracane
+   * wielokropkiem, reszta („· uzupełnienie dokumentacji”, „· punkt z {wiek}”) bez skracania. */
+  .vpt-ghp-dialog .vpt-ghp-owner > .vpt-ghp-owner-tel { display: flex; min-width: 0; white-space: nowrap; }
+  .vpt-ghp-dialog .vpt-ghp-owner-name { flex: 0 1 auto; min-width: 0; overflow: hidden; text-overflow: ellipsis; }
+  .vpt-ghp-dialog .vpt-ghp-owner-rest { flex: none; }
   .vpt-ghp-dialog .vpt-ghp-zbody { gap: var(--space-10px); padding-top: var(--space-6px); }
   .vpt-ghp-dialog .vpt-ghp-sect > :is(h3, .vpt-ghp-sect-line) { display: none; }
   .vpt-ghp-dialog .vpt-ghp-sect:not(:has(.vpt-ghp-textbtn)) { display: none; }
@@ -1415,7 +1420,7 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-zfoot .vpt-ghp-save-next { padding: 0 var(--space-6px) !important; font-size: 15px; }
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button.vpt-ghp-foot-cancel { margin-left: 0; }
   /* Cele dotyku ≥ 44 px na telefonie (jak „+ Wynik IGF‑1” raty 2); R12:59 rysuje „Wybierz z historii pomiarów” w 32 px —
-   * odstępstwo zgłoszone właścicielowi (arkusz mieści cały formularz także z 44 px). */
+   * odstępstwo przyjęte przez właściciela 2026-12-04 (arkusz mieści cały formularz także z 44 px). */
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-textbtn { min-height: 44px !important; }
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-history-row { min-height: 44px !important; font-size: 14px; }
   .vpt-ghp-dialog .vpt-ghp-confirm {

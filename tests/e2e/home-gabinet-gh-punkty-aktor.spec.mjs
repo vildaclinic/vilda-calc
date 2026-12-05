@@ -1,7 +1,7 @@
 // P-GH-DO-KARTY etap 4a, rata 3 (P-GH-PUNKTY-KARTA): wynik zapisu wizyty po zmianie listy punktów w oknie Karty (aktor
 // zapisu wizyty, kanał „wizyta”) i wynik przeładowania widoku po poprawce („Tylko odczyt”, kanał „poprawka”) — przypadki
 // regresyjne z recenzji raty 3: błąd „Wizyta zapisała się bez zmiany punktów…” zostaje widoczny po „Zakończ wizytę”
-// (pytanie 11: utrata zmiany nie może przejść po cichu) i wynik zapisu zamiast „wizyty nie zapisano”, gdy sejf zapisał wizytę,
+// (decyzja 11 A: utrata zmiany nie może przejść po cichu) i wynik zapisu zamiast „wizyty nie zapisano”, gdy sejf zapisał wizytę,
 // a sprawdzenie ekranu po zapisie nie przeszło (DocPro w powłoce w trakcie zapisu). Zatrzymanie sprawdzenia po zamknięciu
 // wizyty (vilda:user-state-cleared) i panel pacjenta po przeładowaniu widoku — testy na źródle w gh-punkty-karta-model.test.mjs
 // (w aplikacji zdarzenie czyszczenia zmienia też pacjenta karty, więc skutku nie da się odtworzyć bez podmiany modułów).
@@ -89,7 +89,8 @@ test('powłoka: zapis wizyty przez aktora wstrzymany w sejfie, lekarz przechodzi
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Aktor-DocPro', shell: true });
   const visitId = await newVisit(frame, id);
   const dialog = await openRetro(frame);
-  await fill(dialog, { lata: '12', miesiace: '0', wzrost: '150,1', masa: '39,5', dawka: '1,1' });
+  // 12 l. 1 mies. — miesiąc bez innego pomiaru (w 12 l. 0 mies. fikstura ma pomiar 153 cm, 40 kg: odmowa 12 A).
+  await fill(dialog, { lata: '12', miesiace: '1', wzrost: '150,1', masa: '39,5', dawka: '1,1' });
   await pauseVault(frame, 'savePatient');
   await watchBlock(frame);
   await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
@@ -110,12 +111,12 @@ test('powłoka: zapis wizyty przez aktora wstrzymany w sejfie, lekarz przechodzi
   await release(frame);
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id).length ?? 0, { timeout: 20_000 }).toBe(4);
   // Wynik aktora w bloku Karty (ramka Startu w tle; obserwator stanu bloku od chwili przed zapisem).
-  const ZAPISANO = 'Zapisano punkt „Kontynuacja leczenia” (12 l. 0 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.';
+  const ZAPISANO = 'Zapisano punkt „Kontynuacja leczenia” (12 l. 1 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.';
   await expect.poll(async () => (await blockLog(frame)).map(x => x.status), { timeout: 20_000 }).toContain(ZAPISANO);
   await page.waitForTimeout(2_000);
   const statuses = (await blockLog(frame)).map(x => x.status);
   expect(statuses, JSON.stringify(statuses)).not.toContain(NIE_ZAPISANO);
   expect(statuses.filter(x => x && x !== ZAPISANO && x !== 'Zapisywanie wizyty…'), JSON.stringify(statuses)).toEqual([]);
   const row = await visitRow(frame, id, visitId);
-  expect(row.points.at(-1)).toMatchObject({ age: [12, 0], weight: 39.5, height: 150.1, doseAbs: 1.1 });
+  expect(row.points.at(-1)).toMatchObject({ age: [12, 1], weight: 39.5, height: 150.1, doseAbs: 1.1 });
 });

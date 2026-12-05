@@ -424,10 +424,20 @@ z pomiarów:
   najnowszej wizyty — poprawka listy punktów w miejscu (`updateSnapshotPayload` z `expectedVisit`, bez nowej wizyty i bez
   nowej wersji), potem przeładowanie pokazanej wizyty. Reguła zmiany listy z raty 1 działa w Karcie; jeden punkt na
   miesiąc wieku obejmuje punkt wsteczny i zmianę wieku; każde pole liczbowe okna przyjmuje przecinek („1,2” mg/d = 1,2).
-  Decyzje właściciela 2026-12-03 (A1–A9, „wszystkie zalecane”). Do decyzji właściciela (punkty wpięcia w kodzie, dziś
-  bez działania): lustra pomiaru po zmianie i usunięciu punktu (pytanie 10), usunięcie ostatniego punktu w otwartej
-  wizycie (pytanie 11 — dziś nieaktywne z powodem, w „Tylko odczyt” działa), reguła punktu w miesiącu z innym pomiarem
-  (pytanie 12). Stany, okna, ścieżki zapisu, przypadki i znane ograniczenia: `docs/clinical/ALGORITHMS.md`,
+  Decyzje właściciela 2026-12-03 (A1–A9, „wszystkie zalecane”). Decyzje właściciela 2026-12-04: 10 A — Karta poprawia
+  kopię pomiaru punktu w historii pomiarów (`intake.history`, `growthBasic`) w tym samym zapisie, w obu kanałach (zmiana
+  wartości albo wieku — kopia za punktem, usunięcie — kopia znika ze zdaniem w pasku potwierdzenia; punkt z prawdziwego
+  pomiaru — bez zmian; DocPro bez zmian — osobne zadanie); 12 A — punkt wsteczny i zmiana punktu do miesiąca wieku z innym
+  pomiarem (różnica wzrostu albo masy > 0,05) odmawiane, także zmiana wzrostu albo masy punktu w TYM SAMYM miesiącu, gdy
+  jest w nim inny pomiar (taki punkt, np. z DocPro, da się poprawić co do dawki, programu, preparatu i IGF-1 albo przenieść
+  do innego miesiąca); miesiąc z dwoma różnymi pomiarami nie przyjmie żadnego punktu (tekst „różne pomiary … Zmień wiek.”); 11 A — usunięcie ostatniego punktu w otwartej wizycie
+  nieaktywne z powodem (w „Tylko odczyt” działa); telefon (≤ 600 px) — pole „Program” z samym kodem programu (komputer —
+  pełna nazwa, Q5) i imię pacjenta w małym tekście nagłówka arkusza (odstępstwo od R12, z wielokropkiem przy braku
+  miejsca); teksty robocze wykonawcy przyjęte (do akceptacji w PR zostają warianty 12 A „Wpisz te same wartości albo zmień
+  wiek.” i „W tym miesiącu wieku są już różne pomiary: … oraz …. Zmień wiek.”); przyjęte ograniczenia: poprawka w „Tylko odczyt” bez wersji, komunikat „Zapisano poprawkę…” poza ekranem
+  i jedno martwe Wstecz, utrata niezapisanych pól okna po powrocie z innego panelu, Kontynuacja wsteczna przed
+  Włączeniem, usunięcie punktu bez ostrzeżenia (RW-18), opis wpływu na wartości pochodne; luka Włączenia sprzed lat —
+  do etapu 5 (niżej). Stany, okna, ścieżki zapisu, przypadki i znane ograniczenia: `docs/clinical/ALGORITHMS.md`,
   P-GH-PUNKTY-KARTA, rata 3.
 - **4b — pozostałe działania na punktach** z DocPro w Karcie (edycja, usuwanie i punkt wsteczny są w 4a).
 - **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2). Wymaganie właściciela
@@ -444,7 +454,7 @@ z pomiarów:
 
 ### Etap 5 — wygaszenie GH w DocPro
 
-- **Warunek przed etapem 5 (decyzja właściciela A7, 2026-12-03):** pacjent bez punktów nie ma w Karcie „Dodaj punkt
+- **Warunek przed etapem 5 (decyzja właściciela A7, 2026-12-03; luka przyjęta do etapu 5 — 2026-12-04):** pacjent bez punktów nie ma w Karcie „Dodaj punkt
   wsteczny” (makieta R6); pierwsze Włączenie w Karcie powstaje tylko z pomiaru otwartej wizyty („Włącz leczenie z tej
   wizyty”). Wcześniejszego Włączenia (sprzed lat, z innego ośrodka) nie da się potem dopisać punktem wstecznym — kurs ma
   już Włączenie, a wsteczne Zakończenie przed nim nie ma czego zamknąć. W Karcie jedyna droga działa tylko przy kursie

@@ -226,9 +226,25 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   w oknie, edycji starszej wizyty, wizycie zmienionej w innym miejscu albo błędzie odczytu
   najnowszej wizyty zmiany są nieaktywne z powodem. Powtórzony identyfikator na liście
   blokuje „Edytuj” (naprawa w DocPro).
-- Do decyzji właściciela (dziś bez działania, punkty wpięcia w kodzie): lustra pomiaru po
-  zmianie i usunięciu punktu, usunięcie ostatniego punktu w otwartej wizycie (nieaktywne),
-  reguła punktu w miesiącu z innym pomiarem.
+- Kopia pomiaru punktu w historii pomiarów (kalkulator spożycia, oś czasu i wykresy Karty)
+  zmienia się razem z punktem albo znika z nim — w tym samym zapisie, w otwartej wizycie
+  i w „Tylko odczyt”; pasek potwierdzenia usunięcia mówi wtedy „Pomiar … zniknie też
+  z historii pomiarów.”. Punkt z prawdziwego pomiaru (wizyty albo wiersza karty) zostawia
+  pomiar jako zwykły (decyzja właściciela 2026-12-04, 10 A).
+- Punkt wsteczny albo zmiana punktu do miesiąca wieku z innym pomiarem jest odmawiana:
+  „W tym miesiącu wieku jest już pomiar … Wybierz go z historii pomiarów albo zmień wiek.”
+  (wariant „Wpisz te same wartości albo zmień wiek.” do akceptacji) — decyzja 12 A. Odmowa
+  obejmuje też zmianę wzrostu albo masy punktu w tym samym miesiącu, gdy jest w nim inny
+  pomiar: taki punkt da się poprawić co do dawki, programu, preparatu i IGF-1 albo przenieść
+  do innego miesiąca. Miesiąc z dwoma różnymi pomiarami nie przyjmie żadnego punktu: „W tym
+  miesiącu wieku są już różne pomiary: … oraz …. Zmień wiek.” (wariant do akceptacji).
+- Usunięcie ostatniego punktu w otwartej wizycie — nieaktywne z powodem (decyzja właściciela
+  2026-12-04, 11 A); w „Tylko odczyt” działa.
+- Telefon (≤ 600 px): okna punktu wstecznego i edycji są arkuszem; pole „Program” pokazuje sam
+  kod programu (np. „SNP”), a mały tekst nagłówka — imię pacjenta: „{pacjent} · uzupełnienie
+  dokumentacji” albo „{pacjent} · punkt z {wiek}” (długie imię skrócone wielokropkiem).
+  Obrót telefonu przez 600 px przebudowuje okno z zachowaniem wpisanych wartości (decyzje
+  właściciela 2026-12-04).
 
 Stany, teksty, ścieżki zapisu i ograniczenia: `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA
 (raty 2 i 3).

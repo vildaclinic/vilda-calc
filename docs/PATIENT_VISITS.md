@@ -109,12 +109,25 @@ zmiany”. Na starcie Gabinetu i w formularzu nowej osoby (Gabinet nie wiąże j
 wizytą) Karta wizyty nie zapisuje; po limicie gotowości blok tego pacjenta prosi o „Zapisz
 zmiany”. „Zakończ wizytę” przed zapisem przez Kartę: po zapisie wiersz wizyty jest porównywany z
 listą Karty, a inna lista daje błąd w bloku. Usunięcie ostatniego punktu w otwartej wizycie jest
-nieaktywne (zapis wizyty w Gabinecie nie utrwala pustej listy — do decyzji właściciela).
+nieaktywne (zapis wizyty w Gabinecie nie utrwala pustej listy; decyzja właściciela 11 A z 2026-12-04 —
+zostaje nieaktywne). Kopia pomiaru punktu w historii pomiarów otwartej wizyty (tabela spożycia,
+historia wzrastania) zmienia się albo znika razem z punktem jeszcze przed zapisem wizyty, więc
+zapis wizyty utrwala już poprawioną historię (decyzja 10 A; punkt z prawdziwego pomiaru zostawia
+pomiar bez zmian). Nowy punkt wsteczny mostek GH importuje asynchronicznie (0,5–2 s po zamknięciu
+okna) do karty zaawansowanej jako wiersz punktu GH; w zwykłym przebiegu zapisana wizyta nie ma kopii
+jego pomiaru w historii pomiarów (tabela spożycia, historia wzrastania). Gdy jednak zaraz po
+zamknięciu okna lekarz wybierze inną osobę w bazie pacjentów i odpowie „Zapisz i wczytaj”, import
+spóźniony za pytanie może zmienić historię wzrastania formularza w trakcie zapisu: wizyta się zapisze,
+ale strażnik może rzadko anulować wczytanie komunikatem „Formularz zmienił się. Wykonaj tę czynność
+ponownie.” (ponowny wybór działa; zadanie gospodarza — ALGORITHMS, P-GH-PUNKTY-KARTA, rata 3,
+ograniczenie (18)).
 
 W „Tylko odczyt” najnowszej wizyty punkt wsteczny, edycja i usunięcie punktu są poprawką listy
 punktów tej wizyty **w miejscu**: `VildaVault.updateSnapshotPayload` z `expectedVisit` (ta sama
-wizyta, zapis i rewizja, tożsamość okna sprawdzana pod blokadą pacjenta), w ładunku zmienia się
-wyłącznie `ghTherapyPoints`. Nie powstaje nowa wizyta ani nowa wersja w „Historii wersji”:
+wizyta, zapis i rewizja, tożsamość okna sprawdzana pod blokadą pacjenta), w ładunku zmieniają się
+wyłącznie `ghTherapyPoints` i kopie pomiaru punktu w historii pomiarów (`intake.history`,
+`growthBasic.data.measurements` — decyzja 10 A); `payload.visit` zostaje. Nie powstaje nowa wizyta ani nowa wersja w „Historii wersji”
+(przyjęte przez właściciela 2026-12-04):
 rośnie licznik rewizji wizyty, zmienia się chwila zmiany treści wizyty i chwila ostatniego
 zapisu karty pacjenta (od nich zależy, która poprawka wygra w synchronizacji —
 P-POZNIEJSZA-POPRAWKA), a chwila zapisu wersji zostaje. Wersji sprzed poprawki nie ma, więc

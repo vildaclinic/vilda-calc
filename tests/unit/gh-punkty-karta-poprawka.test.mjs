@@ -5,9 +5,11 @@
 // (isUpdate, visitRevision), łańcuch dwóch poprawek z rewizją z pokwitowania, VISIT_REVISION_CHANGED (stara rewizja,
 // isCurrent fałszywe, ładunek z payload.visit innego pacjenta), isCurrent rzucające (sejf przepuszcza wyjątek bez kodu —
 // okno Karty musi je opakować, projekt 4.3 p. 6), integralność: odczyt getPatientVisits po poprawce = odczyt przed nią
-// z wyjątkiem ghTherapyPoints (cały payload: visit, user, intake, advanced, growthBasic), bez nowej wersji, data zapisu
-// wersji bez zmian; druga karta (pacjent B, te same id punktów) nietknięta; operacja na wierszu jednego pacjenta daje listę
-// wyłącznie z jego wiersza (lista pokazana z drugiej karty → „lista-zmieniona”). Dane wyłącznie FIKCYJNE.
+// z wyjątkiem ghTherapyPoints oraz — od decyzji właściciela 10 A (2026-12-04), gdy zmieniany albo usuwany punkt ma kopię
+// pomiaru w historii pomiarów — intake.history i growthBasic.data.measurements (kopia poprawiona w tym samym zapisie);
+// visit, user, advanced i pozostałe pola bez zmian, bez nowej wersji, data zapisu wersji bez zmian; druga karta (pacjent B,
+// te same id punktów) nietknięta; operacja na wierszu jednego pacjenta daje listę wyłącznie z jego wiersza (lista pokazana
+// z drugiej karty → „lista-zmieniona”). Dane wyłącznie FIKCYJNE.
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -97,7 +99,7 @@ function edycja(lista, id, zmianyPomiaru) {
 }
 
 describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expectedVisit na prawdziwym sejfie (dwóch fikcyjnych pacjentów)', () => {
-  it('edycja punktu: nowa rewizja tej samej wersji (bez nowej wersji), zmienia się wyłącznie ghTherapyPoints; pacjent B nietknięty', async () => {
+  it('edycja punktu bez kopii pomiaru w historii: nowa rewizja tej samej wersji (bez nowej wersji), zmienia się wyłącznie ghTherapyPoints; pacjent B nietknięty', async () => {
     const { vault, pidA, pidB } = await dwochPacjentow();
     const row = await najnowsza(vault, pidA);
     const przedA = kopia(await vault.getPatientVisits(pidA)), przedB = kopia(await vault.getPatientVisits(pidB));
@@ -251,7 +253,12 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     await vault.updateSnapshotPayload(pidA, rowA.snapshotId, bud.payload, oczekiwana(rowA));
     const poA = await najnowsza(vault, pidA);
     expect(poA.payload.ghTherapyPoints).toEqual(bud.payload.ghTherapyPoints);
-    expect(bezPunktow(poA.payload)).toEqual(bezPunktow(rowA.payload));
+    // Decyzja właściciela 2026-12-04, 10 A: kopia pomiaru „fp-2” (7 l. 6 mies., 119,5 cm, 22 kg — bez pokrycia w pomiarach wizyt
+    // i karty) w intake.history i growthBasic dostaje nowy wzrost w tym samym zapisie; reszta ładunku bez zmian.
+    const kopiaPo = [{ ageMonths: 90, ageYears: 7.5, height: 119.8, weight: 22 }];
+    expect(bezPunktow(poA.payload)).toEqual({ ...bezPunktow(rowA.payload), intake: { history: kopiaPo },
+      growthBasic: { data: { measurements: kopiaPo } } });
+    expect(bezPunktow(poA.payload)).toEqual(bezPunktow(bud.payload));
     // Karta B nietknięta.
     expect(await vault.getPatientVisits(pidB)).toEqual(przedB);
   });
