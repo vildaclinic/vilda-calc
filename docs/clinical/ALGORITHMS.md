@@ -17512,7 +17512,7 @@ Karty rysują się od nowa przy najbliższym przeliczeniu, czyli po wpisaniu dan
 
 **Do decyzji właściciela.**
 - Akceptacja zmiany, scalenie i wdrożenie.
-- Czy wybór PAL, podsumowania i wariantu żelaza ma być zapisywany z wizytą. Dziś ginie przy F5 i ponownym wczytaniu tego samego pacjenta. Zapis z wizytą to osobna zmiana rekordu i synchronizacji.
+- Czy wybór PAL, podsumowania i wariantu żelaza ma być zapisywany z wizytą. Dziś ginie przy F5 i ponownym wczytaniu tego samego pacjenta. Zapis z wizytą to osobna zmiana rekordu i synchronizacji. *2026-12-05, decyzja właściciela: zostaje jak jest — ustawienia narzędzia nie są zapisywane z wizytą. Trwały PAL ustawia się w planie żywieniowym (zapisywanym z wizytą), a narzędzie przejmuje go domyślnie („Jak w planie”).*
 
 ### BMI-TONORM-S1 — „Droga do normy BMI": klasyfikacja od urodzenia i język bez redukcji u najmłodszych (2026-08-12, etap 1 przeglądu)
 
