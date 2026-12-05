@@ -5255,3 +5255,31 @@ Testy:
 - `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`;
 - `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
 - `tests/e2e/visit-identity.spec.mjs`.
+
+## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 102 → 103, `vilda_chrome.js` 382 → 383, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Strona główna otwiera się w powłoce aplikacji”. W trzech artefaktach zmieniają się dokładne ciągi opisane niżej, bez ponownej minifikacji.
+
+```js
+// vilda_shell.js — „Otwórz bezpośrednio” na ekranie błędu panelu (Lt):
+//    było:  n&&n.addEventListener("click",function(){try{a.location.href=d[y(c)].dockPath}catch{}})
+//    jest:  n&&n.addEventListener("click",function(){try{var p=d[y(c)].dockPath;/* P-POWLOKA-DOMYSLNA: … */a.location.href=p==="index.html"?"index.html?standalone=1":p}catch{}})
+// vilda_shell.js — start powłoki (pt), zaraz po zdjęciu klasy js-loading:
+//    dodane: /* P-POWLOKA-DOMYSLNA: … */try{a.sessionStorage.removeItem("vilda-start-shell-boot-v1")}catch{}
+```
+
+Nazwy z artefaktu: `Lt` — ekran błędu panelu, `d` — trasy powłoki z `dockPath`, `c` — bieżąca trasa, `pt` — start powłoki. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdza `tests/e2e/powloka-domyslna.spec.mjs` (bezpiecznik).
+
+```js
+// vilda_chrome.js — przekazanie do powłoki z menu bocznego samodzielnej strony (Pt), po „if(!zt())return;”:
+//    dodane: if(l==="start"){var Sd_off=false;try{Sd_off=r.localStorage.getItem("vilda-start-shell-v1")==="off"||r.sessionStorage.getItem("vilda-start-shell-v1")==="off"}catch{}if(Sd_off)return}
+// ios26-ui.js — budowa dolnego docka (Ct):
+//    było:  let o=!0;try{o=window.localStorage.getItem("vilda-spa-shell-v1")!=="off"}catch{o=!0}
+//    jest:  let o=!0,Sd_off=!1;try{…bez zmian…}catch{o=!0}/* P-POWLOKA-DOMYSLNA: … */const Sd_read=()=>{let k,f;try{k=window.localStorage.getItem("vilda-spa-shell-v1")!=="off"}catch{k=!0}try{f=window.localStorage.getItem("vilda-start-shell-v1")==="off"||window.sessionStorage.getItem("vilda-start-shell-v1")==="off"}catch{f=!1}return k&&!f};Sd_off=!Sd_read();
+//    było:  return o&&Object.prototype.hasOwnProperty.call(n,u)&&(L=n[u])
+//    jest:  return o&&!(Sd_off&&u==="index.html")&&Object.prototype.hasOwnProperty.call(n,u)&&(L=n[u])
+//    było:  u.className="mobile-bottom-dock__item",u.href=s.href,
+//    jest:  u.className="mobile-bottom-dock__item",u.href=s.href,s.path==="index.html"&&o&&Object.prototype.hasOwnProperty.call(n,"index.html")&&(()=>{const Sd_plain=h(s.href)==="index.html"?s.href:"index.html",Sd_sync=()=>{u.setAttribute("href",Sd_read()?n["index.html"]:Sd_plain)};["pointerdown","focus","click","auxclick","contextmenu"].forEach(f=>u.addEventListener(f,Sd_sync,!0)),window.addEventListener("pageshow",Sd_sync),window.addEventListener("storage",f=>{(!f?.key||f.key==="vilda-start-shell-v1"||f.key==="vilda-spa-shell-v1")&&Sd_sync()})})(),
+```
+
+Nazwy z artefaktów: w `vilda_chrome.js` `Pt` — obsługa kliknięć w menu, `l` — trasa powłoki dla linku (`Ue`), `zt` — awaryjny wyłącznik powłoki, `r` — okno; w `ios26-ui.js` `o` — awaryjny wyłącznik, `n` — mapa stron na trasy powłoki, `u` — strona elementu docka, `L` — jego adres. `h` — ścieżka strony z adresu, `Sd_read` — odczyt wyboru (awaryjny wyłącznik, urządzenie, karta), `Sd_sync` — ustawienie adresu „Start” w docku. Przy wyborze samodzielnej strony „Start” zostaje zwykłym linkiem do `index.html`; inne trasy bez zmian. Menu czyta wybór przy każdym kliknięciu; dock — przy budowie i ponownie przy każdym użyciu „Start” (dotknięcie, kliknięcie, fokus, środkowy przycisk, menu kontekstowe), po przywróceniu strony z historii i po zmianie w innej karcie, więc zmiana w Ustawieniach działa bez przeładowania. W samej powłoce (`app.html`) „Start” w docku przy wyborze samodzielnej strony wskazuje `index.html`, a powłoka przejmuje ten link jak dotąd i przełącza na panel Start. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdzają `tests/e2e/powloka-domyslna.spec.mjs` (menu) i `tests/e2e/powloka-domyslna-mobile.spec.mjs` (dock).

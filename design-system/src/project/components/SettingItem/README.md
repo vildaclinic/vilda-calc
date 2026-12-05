@@ -4,7 +4,7 @@ Wiersz ustawienia na powierzchni karty ustawień: etykieta po lewej i przełącz
 
 ## Kiedy używać
 
-- Do binarnych opcji interfejsu w sekcjach `SettingsAccordion` na `ustawienia.html`: „Pokaż dock”, „Pokaż strzałkę nawigacyjną”, „Szybki dock (wersja testowa)”, przełączniki widoczności kart generowane do `#settingsGrid`.
+- Do binarnych opcji interfejsu w sekcjach `SettingsAccordion` na `ustawienia.html`: „Pokaż dock”, „Pokaż strzałkę nawigacyjną”, „Otwieraj stronę główną w powłoce aplikacji”, przełączniki widoczności kart generowane do `#settingsGrid`.
 - Nie do wartości liczbowych ani wyboru z listy — tam służą karty sterujące (`BackupCard`) z suwakiem lub `select`.
 
 ## Co dostarcza konsument
