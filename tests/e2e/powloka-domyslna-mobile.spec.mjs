@@ -1,10 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalAccount, shellFrame } from '../support/centile-live-fixture.mjs';
-import { optInStartShell, START_SHELL_BOOT, START_SHELL_KEY } from '../support/powloka-domyslna.mjs';
+import { blockOtherHosts, optInStartShell, START_SHELL_BOOT, START_SHELL_KEY } from '../support/powloka-domyslna.mjs';
 
 // P-POWLOKA-DOMYSLNA na telefonie: strona główna otwiera powłokę z panelem Start, jak aplikacja z ekranu początkowego.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(90_000);
+test.beforeEach(async ({ context }) => { await blockOtherHosts(context); });
 
 test('telefon: adres strony głównej otwiera powłokę na Starcie, a panel Start jest widoczny', async ({ page }) => {
   // With an unlocked fictional account Start shows the Gabinet instead of the account screen.

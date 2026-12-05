@@ -9,3 +9,8 @@ export async function optInStartShell(page) {
   await page.goto('/manifest.json', { waitUntil: 'load' });
   await page.evaluate(key => localStorage.setItem(key, 'on'), START_SHELL_KEY);
 }
+
+// Only the local test server: production hosts (sync, CDN) are never contacted from these tests, in any tab of the context.
+export async function blockOtherHosts(context) {
+  await context.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+}

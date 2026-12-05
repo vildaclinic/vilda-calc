@@ -2,13 +2,14 @@ import { expect, test } from '@playwright/test';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { createFictionalAccount, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { signIn } from '../support/bezczynnosc-karta.mjs';
-import { optInStartShell, START_SHELL_KEY, START_SHELL_BOOT } from '../support/powloka-domyslna.mjs';
+import { blockOtherHosts, optInStartShell, START_SHELL_KEY, START_SHELL_BOOT } from '../support/powloka-domyslna.mjs';
 
 // P-POWLOKA-DOMYSLNA — decyzja właściciela z 2026-12-05: każdy, kto otwiera stronę główną (adres katalogu albo
 // index.html), pracuje w powłoce app.html#/start. Przeglądarka sterowana testem zostaje na index.html, dopóki
 // test sam nie włączy tej zmiany (optInStartShell, TESTING.md). Wyłącznie fikcyjne konto i fikcyjna pacjentka.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(120_000);
+test.beforeEach(async ({ context }) => { await blockOtherHosts(context); });
 
 // Main-frame document requests: the redirect costs exactly one extra document, never a loop.
 function mainDocuments(page) {
@@ -95,18 +96,22 @@ test.describe('strona główna otwiera się w powłoce', () => {
   });
 });
 
-test('przełącznik w Ustawieniach wyłącza przejście do powłoki na tym urządzeniu', async ({ page }) => {
+test('przełącznik w Ustawieniach wyłącza przejście do powłoki na tym urządzeniu', async ({ context }) => {
   // Settings sit behind the account screen, so the fictional account comes first (straight in the shell).
-  await createFictionalAccount(page, { shell: true });
-  await optInStartShell(page);
-  await page.goto('/ustawienia.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  const first = await context.newPage();
+  await createFictionalAccount(first, { shell: true });
+  await optInStartShell(first);
+  await first.goto('/ustawienia.html', { waitUntil: 'load' });
+  await first.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
   // Switch on (the default): „Start” in the side menu of a standalone page opens the shell.
-  const menuStart = page.locator('.sidebar-nav a[href="index.html"]').first();
-  await menuStart.click();
-  await expect(page).toHaveURL(/\/app\.html#\/start$/);
+  await first.locator('.sidebar-nav a[href="index.html"]').first().click();
+  await expect(first).toHaveURL(/\/app\.html#\/start$/);
+  // Chrome Headless Shell 149 (CI) stops painting a tab for good after a link navigation with a cross-document
+  // view transition (style.css), so a later click there never becomes stable. Settings continue in a new tab of the
+  // same context (same device storage); a new tab has no vault session, so the doctor signs in there first.
+  const page = await context.newPage();
   await page.goto('/ustawienia.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await signIn(page);
   await expect(page.locator('.settings-subnav-link[data-target="settings-section-mobile"]')).toHaveText('Nawigacja');
   const section = page.locator('#settings-section-mobile');
   await section.locator('summary').click();
@@ -122,7 +127,7 @@ test('przełącznik w Ustawieniach wyłącza przejście do powłoki na tym urzą
   // Switch off: „Start” in the side menu opens the standalone main page. This path does not depend on the
   // automation gate in index.html (the menu handoff runs before it), so it proves the 'off' value is honoured.
   const documents = mainDocuments(page);
-  await menuStart.click();
+  await page.locator('.sidebar-nav a[href="index.html"]').first().click();
   await page.waitForURL(url => url.pathname === '/index.html', { waitUntil: 'load' });
   expect(documents).toEqual(['/index.html']);
   // Typed addresses stay standalone too (the index.html script itself is covered by tests/unit/powloka-domyslna.test.mjs).
@@ -140,7 +145,6 @@ test('właściciel: nowa karta, strona główna, logowanie — Szybka ścieżka 
   // A new tab has no vault session, so the doctor signs in, as after opening the bookmarked main page.
   const tab = await context.newPage();
   await tab.setViewportSize({ width: 1440, height: 1000 });
-  await tab.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
   await tab.goto('/index.html', { waitUntil: 'load' });
   await expect(tab).toHaveURL(/\/app\.html#\/start$/);
   await signIn(tab);
@@ -173,7 +177,6 @@ test('wybór pacjenta z „Pacjenci” na samodzielnej stronie kończy w powłoc
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
   });
-  await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.VildaVault);
   await page.evaluate(() => window.VildaVault.createUser('Fikcyjne#Przejscie!2026', { label: 'Fikcyjne konto przejścia', iterations: 10000, deferServerContact: true }));
