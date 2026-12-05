@@ -18162,6 +18162,76 @@ następnie otwiera kartę kliknięciem na Start, DocPro i w powłoce oraz sprawd
 właściwy rekord po zmianie pacjenta. Przed poprawką: 6/9 unit i 3/4 E2E czerwone;
 działająca ścieżka w powłoce jest kontrolą dodatnią.
 
+**Aktualizacja 2026-12-05 — kolejna nowa wizyta Gabinetu bez fałszywego okna „Ktoś inny zmienił ten rekord…” (P-BRAMA-MIESIAC, wariant W1, SW 1.1.691, `vilda_vault.js` 311).**
+
+Zapis nowej wizyty w Gabinecie pokazywał to okno, choć nikt inny nie zmieniał rekordu. Tak było, gdy wizyta źródłowa
+miała w historii drugi, inny pomiar z tego samego miesiąca wieku (np. 160,4/47,6 i 161,2/48,3 w 13 l. 5 mies.) albo dwa
+ręczne wiersze w jednym miesiącu. Przyczyny opisuje raport `docs/AUDYT-BRAMA-P14-MIESIAC.md`, a są dwie:
+
+- „Nowy pomiar” (`aa()` w `vilda_data_import_export.js`) zastępuje wiersz tego miesiąca w samej bazie bramy
+  (`window.lastLoadedData`);
+- mapa „miesiąc → wiersz” zwija dwa wiersze jednego miesiąca do jednego.
+
+Właściciel wybrał wariant W1 (decyzja z 2026-12-05).
+
+**Reguła.** Pierwszy zapis nowej wizyty Gabinetu podaje sejfowi `zrodloWizyty`, czyli wersję rekordu, z której otwarto
+formularz: `snapshotId`, `rev` i chwilę zmiany `updatedAtISO`. Sejf czyta głowę rekordu pod blokadą pacjenta. Gdy głowa
+jest dokładnie tą wersją (zgodne wszystkie trzy pola, brak `rev` liczy się jako 0), pomija porównanie treści P14
+(`Bb6`). Od otwarcia formularza nikt tej głowy nie zapisał, więc każda różnica treści jest zmianą tego formularza.
+Każda inna głowa przechodzi porównanie jak dotąd. Dotyczy to nowej wersji, poprawki w miejscu (`rev` + 1, nowa chwila
+zmiany) i rekordu z innego urządzenia.
+
+`updatedAtISO` jest w tożsamości, bo scalenie synchronizacji przy remisie `rev` zostawia w całości późniejszy rekord. Ten
+sam `snapshotId` i `rev` może wtedy nieść inną treść, ale z inną chwilą zmiany. Brak którejkolwiek części tożsamości
+oznacza pełne porównanie.
+
+**Stosunek do decyzji z PR #208 („porównujemy treść, nie identyfikator wersji”).** Tamta decyzja dotyczy głównego
+„Zapisz dane”, które nie ma deklaracji bazy: formularz żyje przez całą wizytę, a wersja rekordu przesuwa się pod nim.
+Tutaj tożsamość wersji służy wyłącznie do pominięcia porównania, gdy głowa się nie ruszyła. Nigdy nie służy do przyjęcia
+cudzej zmiany. Pomyłka tożsamości (brak pola, inna wartość) daje najwyżej dawne pytanie, nie ciche nadpisanie.
+
+**Zakres.** Wersję źródła podaje `VildaHomeEncounter.sourceVersion` tylko dla pierwszego zapisu nowej wizyty otwartej
+w Gabinecie. Wizyta musi być w trybie `new`, bez zapisanego jeszcze `snapshotId` i poza trybem wizyty historycznej.
+Wizyta w zapisie musi być otwartą wizytą tego pacjenta. Po F5 wersja wraca z zapamiętanej otwartej wizyty
+(`sourceUpdatedAtISO` w `vilda_ui_intents.js`). Szkic zapisany przez starsze wydanie nie ma tego pola i dostaje dawne
+porównanie. Bez zmian zostają:
+
+- poprawki zapisanych wizyt;
+- kolejne zapisy tej samej wizyty;
+- „Zapisz dane” poza Gabinetem;
+- algorytm `Bb6`;
+- tożsamość wiersza po miesiącu wieku;
+- K1;
+- reguła `aa()`: historia wzrastania trzyma jeden pomiar na miesiąc wieku, nowszy zastępuje starszy. Właściciel
+  zdecydował 2026-12-05: „na razie bez zmian”.
+
+**Wpływ kliniczny.** Żaden wzór, próg, jednostka ani norma się nie zmienia. Zapisana wizyta niesie te same wiersze
+historii co dotąd. Znika tylko fałszywe pytanie, a z nim ryzyko, że lekarz wybierze w nim wersję cofającą własny pomiar.
+Przy prawdziwym konflikcie okno nadal może pokazać obok prawdziwej zmiany także fałszywe pozycje z tego samego miesiąca.
+To pole dla wariantu W3 albo W2 z raportu.
+
+**Przypadki (dane fikcyjne; wejście → wynik):**
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| Dwie wizyty w miesiącu | wizyty A (160,4/47,6) i B (161,2/48,3) w 161. miesiącu, potem nowa wizyta C (162/49) w 162. miesiącu, także po F5 | zapis C bez okna; historia C ma `161: 161,2/48,3`; A i B bez zmian |
+| Dwa ręczne wiersze | dwa wiersze w 150. miesiącu (155/42 i 155,4/42,3), potem nowa wizyta | zapis bez okna, oba wiersze zostają |
+| Druga karta, nowa wersja | po otwarciu formularza druga karta zapisuje nową wersję | okno jak dotąd |
+| Druga karta, poprawka w miejscu | po otwarciu formularza druga karta poprawia głowę w miejscu (`rev` + 1) | okno jak dotąd |
+| Sejf, głowa = źródło | `zrodloWizyty` zgodne z głową | bez pytania; wiersze `[[60,22],[66,23.4],[72,24]]` |
+| Sejf, poprawka w miejscu | głowa `rev` 1, źródło `rev` 0 | pytanie: `zmieniony`, 66 mies., 25,1 kg |
+| Sejf, inna tożsamość | inne `updatedAtISO`, brak `updatedAtISO`, inny `rev` albo inny `snapshotId` | pytanie jak dotąd |
+
+**Strażnicy:**
+
+- `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs` (opis „P-BRAMA-MIESIAC”, prawdziwy sejf; na sejfie sprzed
+  zmiany 2 czerwone);
+- `tests/unit/home-encounter-resume.test.mjs` i `tests/unit/ui-intents.test.mjs` (wersja źródła po F5);
+- `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
+- `tests/e2e/visit-identity.spec.mjs`: test Gabinetu nie oczekuje już fałszywego okna i sprawdza jego brak.
+
+Zmianę sejfu niesie warstwa `tests/fixtures/brama-zrodlo-wizyty-source-delta.json` (zob. `docs/ZRODLA_ARTEFAKTOW.md`).
+
 ## Masa ciała dostaje silnik; zdanie o rozjeździe masa↔BMI (P-MASA etapy 1–2, SW 1.0.993, 2026-09-18)
 
 **Skąd to się wzięło.** Audyt spójności werdyktów (zakres wybrany przez właściciela: „Narracja i karty podsumowania" × „Spójność między miejscami") rozłożył wyniki aplikacji na rodziny pytań klinicznych. Właściciel zauważył brak: *„a dlaczego w tych rodzinach nie ma wymienionej wagi? werdykt wagi często jest w konflikcie z werdyktem BMI"*. To trafiło w sedno — **masa była jedyną z czterech miar antropometrycznych bez silnika.** Wzrost ma `vilda_sds_wzrostu.js`, BMI ma `vilda_bmi.js`, tempo ma `vilda_tempo_wzrastania.js`; masa liczyła się w pięciu miejscach, każde ze swoim pasmem normy.

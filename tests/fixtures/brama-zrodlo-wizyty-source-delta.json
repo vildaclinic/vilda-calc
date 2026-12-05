@@ -1,0 +1,13 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "97b2143bab3e7d85c35eb5a76ab8b3fa7f555865be09c939dff6785ca16c4f3a",
+    "integratedSHA256": "fdc9959c9fac268cba38a6c24322cec2ee99c0c5c8bb8d368cf79bda1f58d1cc",
+    "changes": [
+      {
+        "offset": 136676,
+        "before": "let Bc1=null;if(!i&&n.baselinePayload&&typeof n.baselinePayload==\"object\")Bc1=await Bb6(",
+        "after": "let Bc1=null;/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty podaje wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Gdy glowa rekordu jest wciaz dokladnie ta wersja, nikt jej od otwarcia nie zapisal, wiec kazda roznica tresci jest zmiana tego formularza: porownanie P14 nie jest potrzebne. Kazda inna glowa (nowa wersja, poprawka w miejscu z nowym rev, rekord z innego urzadzenia z tym samym rev i inna chwila zmiany) jest porownywana jak dotad. */const Bgz_zr=n.zrodloWizyty,Bgz_glowaZrodlem=!!(Bc0&&Bgz_zr&&typeof Bgz_zr.snapshotId==\"string\"&&Bgz_zr.snapshotId&&Number.isInteger(Bgz_zr.rev)&&typeof Bgz_zr.updatedAtISO==\"string\"&&Bgz_zr.updatedAtISO&&Bc0.snapshotId===Bgz_zr.snapshotId&&(Bc0.rev||0)===Bgz_zr.rev&&Bc0.updatedAtISO===Bgz_zr.updatedAtISO);if(!i&&!Bgz_glowaZrodlem&&n.baselinePayload&&typeof n.baselinePayload==\"object\")Bc1=await Bb6("
+      }
+    ]
+  }
+}

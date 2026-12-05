@@ -76,6 +76,23 @@ describe('ciphertext-only native UI intents', () => {
     expect(await e.api.open('rapid-draft', saved.raw)).toBeNull();
   });
 
+  // P-BRAMA-MIESIAC: the open-encounter intent carries the source version's change time for the first save of a new
+  // visit after F5. Older intents without it open with null; a present but empty value is rejected.
+  it('keeps the optional change time of the open encounter source version', async () => {
+    const e = await fixture(), visitId = globalThis.crypto.randomUUID();
+    const value = { mode: 'new', patientId: 'fictional patient', visitId, snapshotId: null, revision: null,
+      sourceSnapshotId: 'fictional snapshot', sourceRevision: 1, sourceUpdatedAtISO: '2026-11-18T13:00:00.000Z' };
+    const saved = await e.api.prepare('open-encounter', value);
+    expect(saved.raw).not.toContain('2026-11-18');
+    expect((await e.api.open('open-encounter', saved.raw)).value).toEqual(value);
+    const older = { ...value };
+    delete older.sourceUpdatedAtISO;
+    const previous = await e.api.prepare('open-encounter', older);
+    expect((await e.api.open('open-encounter', previous.raw)).value).toEqual({ ...older, sourceUpdatedAtISO: null });
+    await expect(e.api.prepare('open-encounter', { ...value, sourceUpdatedAtISO: '' }))
+      .rejects.toMatchObject({ code: 'UI_INTENT_INVALID' });
+  });
+
   it('loading, pagehide and restore notification perform no account or storage work', () => {
     const addEventListener = vi.fn(), forbidden = vi.fn(() => { throw Error('startup must stay lazy'); });
     const win = { addEventListener };

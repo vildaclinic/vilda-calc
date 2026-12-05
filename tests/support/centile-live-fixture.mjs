@@ -7,6 +7,8 @@ import { czekajNaOdtworzenieSesji } from './sesja-czekanie.mjs';
 // zegara ani service workers: wspólny również dla prawdziwych testów PWA.
 
 const PASSWORD = 'E2e#SiatkaNowyPomiar!2026';
+// Fikcyjne hasło tego samego sejfu dla drugiej karty przeglądarki w teście.
+export const FICTIONAL_VAULT_PASSWORD = PASSWORD;
 export const NOTE_A = 'E2E-LIVE-A';
 export const NOTE_B = 'E2E-LIVE-B';
 const HISTORY = [
