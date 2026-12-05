@@ -37,7 +37,13 @@ describe('treatment sync hydration exact outer Vault layer', () => {
     const previousFamily = priorSyncImportSource('vilda_vault.js', deployedVault, '380ea052ef7990f5899380c5ec525ee3453ac3fc0fa2a476595f01e19b341fb7');
     expect(native(previousFamily)).toBe(native(backup));
     const recordLayer = JSON.parse(read('tests/fixtures/record-binding-source-delta.json'))['vilda_vault.js'];
-    expect(transformSource(previousFamily, false, recordLayer)).toBe(deployedVault);
+    const recordImage = transformSource(previousFamily, false, recordLayer);
+    expect(hash(recordImage)).toBe(recordLayer.integratedSHA256);
+    // P-BRAMA-MIESIAC: one exact replacement outside the native fragment over the record-bound image.
+    const gateLayer = JSON.parse(read('tests/fixtures/brama-zrodlo-wizyty-source-delta.json'))['vilda_vault.js'];
+    expect(gateLayer.changes).toHaveLength(1);
+    expect(transformSource(recordImage, false, gateLayer)).toBe(deployedVault);
+    expect(native(deployedVault)).toBe(native(recordImage));
   });
   it('replays the backup visit read over the deployed grouped-reader image', () => {
     expect(hash(grouped)).toBe('8645a218496adb171a90c093ad2eb1a0edcbe78ce54d6858f63258ff3f9cd320');

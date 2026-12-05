@@ -175,7 +175,10 @@ test('Gabinet zachowuje identyfikator i rewizję przy korekcie oraz osobne wizyt
   expect(next.visitId).not.toBe(pending.visitId);
   expect(next.clinicalDateISO).toBe(pending.clinicalDateISO);
   await fillMeasurement(frame, { height: '160', weight: '48' });
-  const another = await saveVisit(page, frame, ids.a, { sameAgeHistoryConflict: true });
+  // P-BRAMA-MIESIAC: nowa wizyta otwarta z głowy rekordu (poprawka, rev 1) zapisuje się bez pytania bramy P14,
+  // choć „Nowy pomiar” zastąpił w historii wiersz z tego samego miesiąca wieku. Dawna wersja pytała.
+  const another = await saveVisit(page, frame, ids.a);
+  await expect(frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' })).toHaveCount(0);
   expect(another.payload.visit).toEqual(next);
   expect(another.payload.advanced.data.measurements).toEqual(expect.arrayContaining([
     expect.objectContaining({ ageMonths: 156, height: 159.5, weight: 47.5 }),

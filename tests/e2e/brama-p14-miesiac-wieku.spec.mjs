@@ -14,9 +14,11 @@ import { chooseVisit, clickSave, fillMeasurement, patientRecord } from '../suppo
 //      Baza bramy przestaje być kopią z chwili wczytania, a lokalna zmiana wygląda jak obca.
 //   2. Dwa wiersze historii w jednym miesiącu zwijają się w mapie „miesiąc → wiersz” do ostatniego.
 //
-// Testy 1, 1b i 2 opisują ZACHOWANIE OCZEKIWANE i mają `test.fail()`: na audyt ae26e07 pada fałszywe
-// pytanie. Naprawa (po decyzji właściciela) usuwa te `test.fail()`. Test 1b (odświeżenie strony w trakcie
-// wizyty) odróżnia warianty naprawy: kopia bazy trzymana tylko w pamięci strony go nie przechodzi.
+// Naprawa W1 (decyzja właściciela 2026-12-05): pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersję
+// (snapshotId, rev, updatedAtISO), z której otwarto formularz, a sejf pomija porównanie treści, gdy głowa
+// rekordu jest wciąż dokładnie tą wersją. Testy 1, 1b i 2 padały przed naprawą (audyt ae26e07–ca8bddcb) na fałszywym
+// oknie. Test 1b (odświeżenie strony w trakcie wizyty) odróżnia warianty naprawy: kopia bazy trzymana
+// tylko w pamięci strony go nie przechodzi.
 // Testy 3 i 4 pilnują ochrony: prawdziwa zmiana zapisana w drugiej karcie po otwarciu wizyty nadal daje
 // okno — także poprawka w miejscu (ta sama wersja, inny `rev`) — a „Przyjmij dane z bazy” ją zapisuje.
 // Raport: docs/AUDYT-BRAMA-P14-MIESIAC.md.
@@ -29,7 +31,6 @@ test.setTimeout(240_000);
 const TYTUL = 'Ktoś inny zmienił ten rekord po wczytaniu danych';
 // Urodzony 2013-06-17: 18.11.2026 to 13 lat 5 mies. (161 mies.), 18.12.2026 to 13 lat 6 mies. (162 mies.).
 const KOLEJNY_MIESIAC = '2026-12-18T13:00:00Z';
-const ZNANY_BLAD = 'Znany błąd P-BRAMA-MIESIAC (audyt ae26e07): fałszywe okno bramy P14. Usuń razem z naprawą.';
 
 const okno = frame => frame.getByRole('alertdialog', { name: TYTUL });
 const stanWizyty = (frame, patientId) => frame.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
@@ -127,7 +128,6 @@ async function obcaNowaWersja(page, context, frame, patientId) {
 
 test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC)', () => {
   test('1. dwie wizyty w jednym miesiącu wieku: kolejna nowa wizyta, w innym miesiącu, zapisuje się bez okna', async ({ page }) => {
-    test.fail(true, ZNANY_BLAD);
     const { frame, ids, a } = await wizytaOtwartaZA(page);
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
     const b = await zapiszBezOkna(page, frame, ids.a);
@@ -151,7 +151,6 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
   });
 
   test('1b. to samo po odświeżeniu strony (F5) w trakcie nowej wizyty: zapis bez okna', async ({ page }) => {
-    test.fail(true, ZNANY_BLAD);
     const { frame, ids } = await wizytaOtwartaZA(page);
     await fillMeasurement(frame, { height: '161.2', weight: '48.3' });
     const b = await zapiszBezOkna(page, frame, ids.a);
@@ -176,7 +175,6 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
   });
 
   test('2. dwa wiersze historii w jednym miesiącu wieku: nowa wizyta zapisuje się bez okna i zachowuje oba wiersze', async ({ page }) => {
-    test.fail(true, ZNANY_BLAD);
     const pacjent = fictionalPatient();
     // Dwa wpisy ręczne w jednym miesiącu wieku (12 lat 6 mies.), np. pomiary z dwóch poradni.
     pacjent.advanced.data.measurements.push(

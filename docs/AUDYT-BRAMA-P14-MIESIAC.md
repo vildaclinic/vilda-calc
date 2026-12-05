@@ -9,9 +9,14 @@ ochronę przed prawdziwym konfliktem i dać test e2e. Wdrożenie wymaga decyzji 
 P-GH-DO-KARTY). Objaw zgłoszono na `9c03dcaa`, a odtworzono na `ae26e07`, `dcdaaf9c`, `3d09ddf2` i `ca8bddcb`.
 Numery linii dotyczą `ca8bddcb`.
 
+**Stan po decyzji właściciela (2026-12-05).** Właściciel wybrał W1. Historia wzrastania zostaje na razie bez zmian,
+a zmianę sejfu niesie delta publiczna. W1 jest wdrożony w tym samym PR, z tożsamością wzmocnioną o chwilę zmiany
+`updatedAtISO` (§6). Rozdziały 1–5 opisują stan badania sprzed decyzji.
+
 **Metoda.** Odczyt kodu i scenariusze w prawdziwym Chromium (Playwright, Gabinet w `index.html`, fikcyjny sejf
 i pacjent). W chwili pytania test zrzucał głowę rekordu, `window.lastLoadedData` i `collectUserData()`. Dwa warianty
-naprawy sprawdzono **prototypami poza repozytorium**. **Żaden plik produkcyjny nie został zmieniony.** Oznaczenia:
+naprawy sprawdzono **prototypami poza repozytorium**. W fazie badania żaden plik produkcyjny nie był zmieniany.
+W1 wdrożono dopiero po decyzji właściciela (§6). Oznaczenia:
 **[pomiar]** — potwierdzone uruchomieniem, **[kod]** — tylko lektura kodu.
 
 **Werdykt w skrócie.**
@@ -24,7 +29,7 @@ naprawy sprawdzono **prototypami poza repozytorium**. **Żaden plik produkcyjny 
 - Wariant właściciela (W1) usuwa oba objawy, także po odświeżeniu strony. Ochrona przed prawdziwą zmianą z innej
   karty zostaje: z nową wersją rekordu i z poprawką w miejscu (nowy `rev`). **[pomiar, prototyp]**
 - W1 zmienia `vilda_vault.js` poza blokiem natywnym. Bazy sejfu nie da się dziś przeliczyć samym narzędziem:
-  potrzebna jest nowa delta publiczna albo droga przez `vilda-source` (§3.1).
+  potrzebna jest nowa delta publiczna albo droga przez `vilda-source` (§3.1). Właściciel wybrał deltę publiczną (§6).
 
 Jedno dodatkowe ustalenie dotyczy integralności danych. Zgodnie z `SECURITY.md` przekazano je właścicielowi poza
 repozytorium.
@@ -102,7 +107,8 @@ okna jego pozostałe asercje przechodzą na prototypie W1. Test „dwa zapisy s�
 
 - `vilda_home_encounter.js`: nowa funkcja `sourceVersion(payload)`. Zwraca `{patientId, snapshotId: baseSnapshotId,
   rev: baseRevision}` tylko dla wizyty `new` przed jej pierwszym zapisem (`!scope.snapshotId`), gdy formularz należy
-  do tej wizyty. Gabinet zna te pola od otwarcia (`vilda_home_encounter.js:430`), a po F5 odtwarza je przy wznowieniu.
+  do tej wizyty. Gabinet zna te pola od otwarcia (`vilda_home_encounter.js:430` na `ca8bddcb`), a po F5 odtwarza je
+  przy wznowieniu.
 - `vilda_data_import_export.js` (`saveUserData`): gdy nie ma edycji wizyty, opcja `zrodloWizyty: {snapshotId, rev}`.
 - `vilda_vault.js:975`, pod tą samą blokadą pacjenta:
 
@@ -122,6 +128,8 @@ zobaczyć. Sprawdzono:
 - poprawka w miejscu z drugiej karty (ta sama `snapshotId`, `rev` + 1): okno jest (test 4).
 
 Bez porównania `rev` test 4 by przepadł.
+
+Wdrożenie dokłada do tożsamości chwilę zmiany `updatedAtISO` (§6.1). Prototyp porównywał tylko `snapshotId` i `rev`.
 
 **Granice.**
 
@@ -212,10 +220,76 @@ Uruchomienia lokalne (preinstalowany Chromium przez `PLAYWRIGHT_CHROMIUM_EXECUTA
 
 ## 5. Decyzje właściciela
 
-1. Wariant naprawy: W1 (rekomendacja) albo W1 z W3 lub W2 dla przypadku konfliktu.
+Pytania postawione w badaniu i odpowiedzi właściciela z 2026-12-05:
+
+1. Wariant naprawy: W1 (rekomendacja) albo W1 z W3 lub W2 dla przypadku konfliktu. **Odpowiedź: W1.**
 2. Czy historia wzrastania ma zachowywać oba pomiary z jednego miesiąca wieku. Dziś `aa()` zastępuje starszy.
-   To zmiana funkcjonalna, osobna od bramy, i dotyczy siatek.
-3. Zgoda na zmianę istniejącego testu e2e, który utrwalał fałszywe okno (§2.3).
-4. Droga zmiany sejfu: nowa delta publiczna albo `vilda-source` (§3.1, koszt).
+   To zmiana funkcjonalna, osobna od bramy, i dotyczy siatek. **Odpowiedź: na razie bez zmian.**
+3. Zgoda na zmianę istniejącego testu e2e, który utrwalał fałszywe okno (§2.3). **Zmieniono razem z W1 (§6.3).**
+4. Droga zmiany sejfu: nowa delta publiczna albo `vilda-source` (§3.1, koszt). **Odpowiedź: delta publiczna.**
 5. P-GH-EDYCJA-LUSTRO, który zmienia `vilda_data_import_export.js`, jest już w `audyt` (`dcdaaf9c`). Prototypy W1
-   i W2 powstały na `ae26e07`, więc przy wdrożeniu trzeba je nanieść na nowszy plik.
+   i W2 powstały na `ae26e07`, więc przy wdrożeniu trzeba je nanieść na nowszy plik. **W1 naniesiono na `ca8bddcb`.**
+
+Ustalenie przekazane poza repozytorium właściciel skierował do osobnego wątku.
+
+## 6. Wdrożenie W1 (decyzja właściciela z 2026-12-05)
+
+### 6.1. Reguła
+
+Pierwszy zapis nowej wizyty Gabinetu podaje sejfowi opcję `zrodloWizyty: {snapshotId, rev, updatedAtISO}`. To wersja
+rekordu, z której otwarto formularz. Sejf czyta głowę rekordu pod blokadą pacjenta (`vilda_vault.js:974`). Porównanie
+P14 (`Bb6`) pomija tylko wtedy, gdy głowa jest dokładnie tą wersją: zgodne są `snapshotId`, `rev` (brak liczy się jako 0)
+i `updatedAtISO`. Każda inna głowa idzie do porównania jak dotąd. Brak którejkolwiek części tożsamości także daje
+pełne porównanie.
+
+**Dlaczego `updatedAtISO`.** Prototyp porównywał tylko `snapshotId` i `rev`. Scalenie synchronizacji przy remisie
+`rev` zostawia jednak w całości późniejszy rekord. Ten sam `snapshotId` i `rev` może wtedy przyjść z innego urządzenia
+z inną treścią, ale zawsze z inną chwilą zmiany. Poprawka w miejscu (`updateSnapshotPayload`) zmienia i `rev`, i chwilę
+zmiany. Dodatkowe pole niczego nie pomija: w najgorszym razie zwraca dawne pytanie.
+
+Wersję źródła zwraca `VildaHomeEncounter.sourceVersion(payload)`. Warunki:
+
+- wizyta w trybie `new`, bez zapisanego jeszcze `snapshotId`;
+- poza trybem wizyty historycznej;
+- zapis dotyczy otwartej wizyty tego pacjenta;
+- znane są wszystkie trzy pola źródła.
+
+Gabinet zapamiętuje chwilę zmiany źródła przy otwarciu (`loadVisit`) i w intencji otwartej wizyty (`sourceUpdatedAtISO`,
+`vilda_ui_intents.js`), więc wersja przeżywa F5. Szkic zapisany przez starsze wydanie nie ma tego pola i dostaje dawne
+porównanie.
+
+### 6.2. Zmiana sejfu (delta publiczna)
+
+Zmianę `vilda_vault.js` niesie warstwa `tests/fixtures/brama-zrodlo-wizyty-source-delta.json`. To jedna podmiana bajtów
+nad sejfem z `audyt` `ca8bddcb` (`baseSHA256` `97b2143b…`). Warstwa jest ostatnia na liście `revisions`
+w `tools/sync-import-source-delta.mjs`, więc kontrole granicy sejfu zdejmują ją przed swoimi sprawdzeniami. Blok
+natywny się nie zmienia. `runtime/clinical-workspace-v1/manifest.json` przeliczono przez
+`node tools/update-clinical-workspace-base.mjs --write` (`baseVaultSHA256` `c6f28011…`). Szczegóły kotwic:
+`docs/ZRODLA_ARTEFAKTOW.md`, „Wersja źródła nowej wizyty Gabinetu dla bramy P14”.
+
+### 6.3. Testy
+
+- `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`: bez `test.fail()`. Testy 1, 1b i 2 sprawdzają brak okna, a 3 i 4
+  sprawdzają okno przy prawdziwej zmianie z drugiej karty.
+- `tests/e2e/visit-identity.spec.mjs`: test Gabinetu zapisuje kolejną wizytę bez `sameAgeHistoryConflict` i sprawdza,
+  że okna nie ma (§2.3).
+- `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs`, opis „P-BRAMA-MIESIAC”, na prawdziwym sejfie:
+  - bez wersji źródła jest pytanie;
+  - przy głowie równej źródłu nie ma pytania;
+  - poprawka w miejscu (`rev` 1) daje pytanie;
+  - inne `updatedAtISO`, brak `updatedAtISO`, inny `rev` i inny `snapshotId` dają pytanie.
+
+  Na sejfie sprzed zmiany 2 testy są czerwone.
+- `tests/unit/home-encounter-resume.test.mjs`: wersja źródła po wznowieniu. Brak dla szkicu bez chwili zmiany,
+  dla poprawki wizyty i dla zapisu tymczasowego.
+- `tests/unit/ui-intents.test.mjs`: `sourceUpdatedAtISO` w intencji otwartej wizyty.
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`: warstwa daje opublikowany sejf.
+
+Wyniki uruchomień: WYNIKI_W1.
+
+### 6.4. Co zostaje
+
+1. Przy prawdziwym konflikcie okno nadal może pokazać obok prawdziwej zmiany fałszywe pozycje z §2.1 i §2.2 (granica 1
+   z §3.1). Uzupełnieniem byłby W3 albo W2 z utrwaloną kopią. To osobna decyzja.
+2. Tylko droga Gabinetu. „Zapisz dane” poza Gabinetem i poprawki zapisanych wizyt działają jak dotąd.
+3. Historia wzrastania trzyma jeden pomiar na miesiąc wieku (reguła `aa()`, decyzja „na razie bez zmian”).
