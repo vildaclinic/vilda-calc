@@ -549,12 +549,91 @@ describe('P14b — okablowanie aplikacji', () => {
   it('sejf wystawia punkt rejestracji', () => {
     const kod = zrodlo('vilda_vault.js');
     expect(kod, 'API sejfu zna rezolwer').toContain('setSaveConflictResolver:Bb8');
-    expect(kod, 'brama odpala się tylko przy zadeklarowanej kopii')
-      .toContain('if(!i&&n.baselinePayload&&typeof n.baselinePayload=="object")Bc1=await Bb6(');
+    expect(kod, 'brama odpala się tylko przy zadeklarowanej kopii, chyba że głowa jest wersją źródłową wizyty')
+      .toContain('if(!i&&!Bgz_glowaZrodlem&&n.baselinePayload&&typeof n.baselinePayload=="object")Bc1=await Bb6(');
+    // P-BRAMA-MIESIAC: pominięcie wymaga dokładnej zgodności snapshotId, rev i chwili zmiany głowy z wersją
+    // podaną przy zapisie (rekord z innego urządzenia z tym samym rev ma inną chwilę zmiany).
+    expect(kod, 'pominięcie bramy tylko przy tej samej wersji, rev i chwili zmiany')
+      .toContain('Bc0.snapshotId===Bgz_zr.snapshotId&&(Bc0.rev||0)===Bgz_zr.rev&&Bc0.updatedAtISO===Bgz_zr.updatedAtISO');
     expect(kod.includes('async function Bb6(t,e,n){const r=await hr(t)'),
       'brama czytająca historię drugi raz na własną rękę').toBe(false);
     expect(kod.includes('function Bb7(t){return String(t&&t.ageMonths)+"|"+String(t&&t.height)}'),
       'klucz ślepy na poprawkę samej masy').toBe(false);
     expect(kod, 'stara unia da się wyłączyć decyzją lekarza').toContain('!(Ba1&&Ba1.noUnion===!0)');
+  });
+});
+
+// P-BRAMA-MIESIAC (decyzja właściciela 2026-12-05, wariant W1). „Nowy pomiar" przenosi bieżący pomiar
+// wizyty źródłowej do historii i zastępuje wiersz z tego samego miesiąca wieku także w bazie formularza
+// (`lastLoadedData`). Brama brała tę lokalną zmianę za cudzą. Pierwszy zapis nowej wizyty Gabinetu podaje
+// teraz wersję, z której otwarto formularz (`zrodloWizyty`: snapshotId, rev, updatedAtISO). Sejf pomija
+// porównanie treści tylko wtedy, gdy głowa rekordu jest wciąż dokładnie tą wersją — nikt jej od otwarcia
+// nie zapisał. Każda inna głowa jest porównywana jak dotąd.
+describe('P-BRAMA-MIESIAC — głowa rekordu jest dokładnie wersją, z której otwarto nową wizytę', () => {
+  // Wiersz 66 mies. w formularzu i w bazie: bieżący pomiar wizyty źródłowej zastąpił starszy z tego miesiąca.
+  const zastapiony = pomiar(66, { height: 124.6, weight: 23.4 });
+  async function nowaWizyta(v) {
+    const zrodlo = await v.savePatient(payload('advanced', [60, 66]), { dedup: false });
+    const glowa = (await v.getPatient(zrodlo.patientId)).snapshots[0];
+    await tik();
+    return { patientId: zrodlo.patientId, glowa, baza: payload('advanced', [60, zastapiony]),
+      formularz: payload('advanced', [60, zastapiony, 72]) };
+  }
+  const wersja = (glowa) => ({ snapshotId: glowa.snapshotId, rev: glowa.rev, updatedAtISO: glowa.updatedAtISO });
+  const zapisz = (v, w, zrodloWizyty) => v.savePatient(w.formularz, Object.assign({
+    patientId: w.patientId, dedup: false, baselinePayload: w.baza }, zrodloWizyty ? { zrodloWizyty } : {}));
+
+  it('bez wskazania wersji źródłowej brama nadal pyta o lokalnie zastąpiony wiersz (zachowanie sprzed naprawy)', async () => {
+    const v = await sejf();
+    const pytania = [];
+    pytaj(v, (info) => { pytania.push(info); return 'nadpisz'; });
+    const w = await nowaWizyta(v);
+    await zapisz(v, w, null);
+    expect(pytania.length).toBe(1);
+    expect(pytania[0].foreign.map((f) => [f.rodzaj, f.pomiar.ageMonths])).toEqual([['zmieniony', 66]]);
+  });
+
+  it('głowa = wersja źródłowa: zapis bez pytania, z treścią formularza', async () => {
+    const v = await sejf();
+    const pytania = [];
+    pytaj(v, (info) => { pytania.push(info); return 'scal'; });
+    const w = await nowaWizyta(v);
+    expect(w.glowa.rev, 'źródło to pierwsza wersja').toBe(0);
+    expect(typeof w.glowa.updatedAtISO).toBe('string');
+    const zapis = await zapisz(v, w, wersja(w.glowa));
+    expect(pytania.length, 'brak fałszywego pytania').toBe(0);
+    const po = await zapisany(v, w.patientId, zapis.snapshotId);
+    expect(po.advanced.data.measurements.map((r) => [r.ageMonths, r.weight])).toEqual([[60, 22], [66, 23.4], [72, 24]]);
+  });
+
+  it('poprawka w miejscu po otwarciu (ten sam snapshotId, nowy rev) nadal daje pytanie', async () => {
+    const v = await sejf();
+    const pytania = [];
+    pytaj(v, (info) => { pytania.push(info); return 'scal'; });
+    const w = await nowaWizyta(v);
+    await v.updateSnapshotPayload(w.patientId, w.glowa.snapshotId, payload('advanced', [60, pomiar(66, { weight: 25.1 })]));
+    const glowa = (await v.getPatient(w.patientId)).snapshots[0];
+    expect([glowa.snapshotId, glowa.rev]).toEqual([w.glowa.snapshotId, 1]);
+    await tik();
+    const zapis = await zapisz(v, w, wersja(w.glowa));
+    expect(pytania.length).toBe(1);
+    expect(pytania[0].foreign.map((f) => [f.rodzaj, f.pomiar.ageMonths, f.pomiar.weight])).toEqual([['zmieniony', 66, 25.1]]);
+    const po = await zapisany(v, w.patientId, zapis.snapshotId);
+    expect(po.advanced.data.measurements.find((r) => r.ageMonths === 66).weight, '„Przyjmij dane z bazy"').toBe(25.1);
+  });
+
+  it.each([
+    ['inna chwila zmiany przy tym samym snapshotId i rev (rekord z innego urządzenia)',
+      (g) => ({ ...wersja(g), updatedAtISO: '2000-01-01T00:00:00.000Z' })],
+    ['wersja bez chwili zmiany (zamiar zapisany przed naprawą)', (g) => ({ snapshotId: g.snapshotId, rev: g.rev })],
+    ['inny rev', (g) => ({ ...wersja(g), rev: g.rev + 1 })],
+    ['inna wersja', (g) => ({ ...wersja(g), snapshotId: 'fikcyjna-inna-wersja' })],
+  ])('brama pyta, gdy wskazana wersja nie jest dokładnie głową — %s', async (_nazwa, zrodlo) => {
+    const v = await sejf();
+    const pytania = [];
+    pytaj(v, (info) => { pytania.push(info); return 'nadpisz'; });
+    const w = await nowaWizyta(v);
+    await zapisz(v, w, zrodlo(w.glowa));
+    expect(pytania.length).toBe(1);
   });
 });

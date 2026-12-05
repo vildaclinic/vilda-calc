@@ -5209,3 +5209,49 @@ Warstwę bieżącą łańcucha dowodowego odtwarza `node tools/clinical-audit-au
 
 Testy: `tests/unit/home-dialog-history.test.mjs`, `tests/e2e/historia-okien-startu.spec.mjs`,
 `tests/e2e/historia-okien-startu-mobile.spec.mjs`.
+
+## Wersja źródła nowej wizyty Gabinetu dla bramy P14 (P-BRAMA-MIESIAC, W1, 2026-12-05)
+
+Pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersję rekordu, z której otwarto formularz. Sejf pomija porównanie
+treści P14 tylko wtedy, gdy głowa rekordu jest wciąż dokładnie tą wersją. Reguła i przypadki:
+`docs/clinical/ALGORITHMS.md`, „Aktualizacja 2026-12-05 — kolejna nowa wizyta Gabinetu bez fałszywego okna…”. Raport:
+`docs/AUDYT-BRAMA-P14-MIESIAC.md`.
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+| Kotwica | Co zmieniono | Dlaczego |
+|---|---|---|
+| W `Bpz_sekcja`, po `Bc0=await hr(s)`: `let Bc1=null;if(!i&&n.baselinePayload&&…)Bc1=await Bb6(` | Komentarz `P-BRAMA-MIESIAC`, stała `Bgz_glowaZrodlem` (głowa `Bc0` ma `snapshotId`, `rev` i `updatedAtISO` z `n.zrodloWizyty`) i warunek `!Bgz_glowaZrodlem` przed `Bb6` | Gdy nikt nie zapisał głowy od otwarcia formularza, różnica treści jest zmianą tego formularza. Każda inna głowa idzie do porównania jak dotąd. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/brama-zrodlo-wizyty-source-delta.json`:
+
+- jedna podmiana bajtów (`offset`, `before`, `after`);
+- `baseSHA256` to sejf z `audyt` ca8bddcb, `integratedSHA256` to sejf po zmianie.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`. Dlatego
+`priorSyncImportSource` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją przed swoimi kontrolami.
+`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że:
+
+- warstwa nałożona na obraz z `record-binding-source-delta.json` daje opublikowany sejf;
+- blok natywny się nie zmienia.
+
+Po zmianie warstwy uruchom `node tools/update-clinical-workspace-base.mjs --write`. Przelicza ono `baseVaultSHA256`
+i `publicVaultSHA256` w `runtime/clinical-workspace-v1/manifest.json`. Kontrola: `npm run test:repo`.
+
+### Pliki czytelne
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_home_encounter.js`: `rememberEncounter`, wznowienie i `loadVisit` | `baseUpdatedAtISO` w zakresie pracy i `sourceUpdatedAtISO` w zapamiętanej otwartej wizycie | Chwila zmiany wersji źródła przeżywa F5. |
+| `vilda_home_encounter.js`: przed `getVisitBisphosBaseline` | `sourceVersion(payload)`, eksportowane w `VildaHomeEncounter` | Wersja źródła wyłącznie dla pierwszego zapisu nowej wizyty, poza trybem historycznym. |
+| `vilda_ui_intents.js`: normalizacja otwartej wizyty | opcjonalne `sourceUpdatedAtISO` | Starszy szkic bez pola daje `null`, a pusty napis jest odrzucany. |
+| `vilda_data_import_export.js`: `saveUserData`, po `Be3&&(Be4.patientId=Be3);` | `Be4.zrodloWizyty` z `homeEncounter.sourceVersion(a)`, tylko poza poprawką wizyty i dla tego samego pacjenta | Przekazanie wersji do `VildaVault.savePatient`. |
+
+Testy:
+
+- `tests/unit/karta-pacjenta-zapis-z-kalkulatora.test.mjs`;
+- `tests/unit/home-encounter-resume.test.mjs`;
+- `tests/unit/ui-intents.test.mjs`;
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`;
+- `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
+- `tests/e2e/visit-identity.spec.mjs`.
