@@ -170,7 +170,7 @@ test('A: Start bez monitora — zapis przez API: moduł, 1 zdarzenie, 1 komunika
   // Rata 3 (RW-22): wersja modułu 2 (punkt wsteczny, edycja, usuwanie).
   expect(await page.evaluate(() => new Promise((resolve) => {
     const s = document.createElement('script');
-    s.src = 'vilda_gh_punkty_karta.js?v=1';
+    s.src = 'vilda_gh_punkty_karta.js?v=2';
     s.onload = () => resolve({ wersja: window.VildaGhPunktyKarta?.wersja, monitor: typeof window.refreshGHTherapyMonitor,
       dodajPunkt: typeof window.ghAddTherapyPoint, wsteczny: typeof window.ghAddRetroPoint });
     s.onerror = () => resolve(null);
@@ -314,13 +314,13 @@ test('C: index.html i docpro.html z załadowanym VildaGhPunkty — bez błędów
     skrypt: Array.from(document.scripts).map((s) => s.getAttribute('src')).filter((s) => /vilda_gh_punkty\.js/.test(String(s))),
     gotowe: window.VildaGhPunkty.gotowe({ dawka: true }).ok,
   }));
-  expect(await zaladowany(page)).toEqual({ wersja: 5, skrypt: ['vilda_gh_punkty.js?v=8'], gotowe: true });
+  expect(await zaladowany(page)).toEqual({ wersja: 5, skrypt: ['vilda_gh_punkty.js?v=9'], gotowe: true });
 
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function' && Boolean(window.VildaGhPunkty),
     null, { timeout: 60000 });
   await page.waitForTimeout(2500); // odtworzenie stanu DocPro biegnie do ~1,5 s po starcie strony
-  expect(await zaladowany(page)).toEqual({ wersja: 5, skrypt: ['vilda_gh_punkty.js?v=8'], gotowe: true });
+  expect(await zaladowany(page)).toEqual({ wersja: 5, skrypt: ['vilda_gh_punkty.js?v=9'], gotowe: true });
 
   expect(bledy, `błędy stron:\n${bledy.join('\n')}`).toEqual([]);
   expect(oModule, `komunikaty konsoli o module:\n${oModule.join('\n')}`).toEqual([]);

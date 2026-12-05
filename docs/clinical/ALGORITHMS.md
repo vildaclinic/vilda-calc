@@ -47587,7 +47587,7 @@ Wstecz, `@gabinet-webkit`; komunikat po zapisie w widoku ramki, nad dolnym menu 
 **Wdrożenie.** Razem z wydaniem; widoczne w Karcie w Gabinecie. **Cofnięcie** = rewert PR (sekcja GH wraca do stanu
 z etapu 1; punkty zapisane w Karcie zostają w wizytach — są zwykłymi punktami `ghTherapyPoints`).
 
-## P-GH-PUNKTY-KARTA, rata 3 — punkt wsteczny, edycja, usuwanie i „Tylko odczyt” (P-GH-DO-KARTY, etap 4a, rata 3; `vilda_gh_punkty_karta.js` — wersja modułu 2, `vilda_patient_treatment_ui.js` (`GH_POINTS_VERSION` 2) i `.css`, `vilda_gh_punkty.js` — teksty odmów usunięcia, API wersja 5 bez zmian, 2026-12-04)
+## P-GH-PUNKTY-KARTA, rata 3 — punkt wsteczny, edycja, usuwanie i „Tylko odczyt” (P-GH-DO-KARTY, etap 4a, rata 3; SW 1.1.690, `vilda_gh_punkty_karta.js` 2 — wersja modułu 2, `vilda_patient_treatment_ui.js` 13 (`GH_POINTS_VERSION` 2) i `.css` 8, `vilda_gh_punkty.js` 9 — teksty odmów usunięcia, API wersja 5 bez zmian, 2026-12-04)
 
 **Zmiana kliniczna: TAK (funkcjonalna, do akceptacji klinicznej właściciela), bez nowego wzoru, progu, jednostki ani
 dawki.** Blok „Punkty leczenia” Karty pacjenta w Gabinecie (P-GH-PUNKTY-KARTA, rata 2) dostaje: „Dodaj punkt wsteczny”
@@ -48128,8 +48128,11 @@ usunięcia; pole „Program” z kodem i przebudowa przy 600 px, imię pacjenta 
 i na stronie samodzielnej), `-okno`, `home-gabinet-gh-punkty.spec.mjs` (rata 2, etykiety R3 bez marginesu).
 
 **Wersje.** `VildaGhPunktyKarta` 1 → 2 razem z `GH_POINTS_VERSION` gospodarza (nowy CSS okien jest kontraktem modułu);
-`VildaGhPunkty` zostaje 5, `VildaGhPunktZWiersza` 2. Numery `?v=`, wpisy precache, `SW_VERSION` i pakiet interfejsu wizyt —
-krok wersji przed PR (`npm run podbij-wersje`, `node tools/build-visit-ui-precache.mjs --write`).
+`VildaGhPunkty` zostaje 5, `VildaGhPunktZWiersza` 2. `npm run podbij-wersje` względem `audyt` `3d09ddf2`:
+`vilda_gh_punkty_karta.js` 1 → 2, `vilda_gh_punkty.js` 8 → 9, `vilda_patient_treatment_ui.js` 12 → 13 i `.css` 7 → 8
+(`index.html`, `docpro.html`, `GH_POINTS_SRC`), precache (append-only), `SW_VERSION` 1.1.689 → 1.1.690 (+ pin w
+`tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji w testach ręcznie; pakiet
+interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 
 **Wdrożenie.** Razem z wydaniem; widoczne w Karcie w Gabinecie. **Cofnięcie** = rewert PR: blok wraca do raty 2 (lista,
 „Dodaj punkt z tej wizyty”); punkty dodane, zmienione i usunięte w Karcie zostają w zapisanych wizytach jako zwykłe

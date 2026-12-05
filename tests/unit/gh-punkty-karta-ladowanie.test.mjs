@@ -62,8 +62,8 @@ const widok = () => ({ gh: { pointsSlot: null, pointsView: null }, renderAbort: 
 const czekaj = () => new Promise((r) => { setTimeout(r, 0); });
 
 describe('ładowanie bloku punktów leczenia na żądanie', () => {
-  it('adres modułu z ?v=1 w napisie JS (paczka wizyt i strażnik precache go widzą); oczekiwana wersja 2 (rata 3, RW-22)', () => {
-    expect(eval(stala('GH_POINTS_SRC'))).toBe('vilda_gh_punkty_karta.js?v=1');
+  it('adres modułu z ?v=2 w napisie JS (paczka wizyt i strażnik precache go widzą); oczekiwana wersja 2 (rata 3, RW-22)', () => {
+    expect(eval(stala('GH_POINTS_SRC'))).toBe('vilda_gh_punkty_karta.js?v=2');
     // Wersja modułu i GH_POINTS_VERSION zmieniają się razem — test krzyżowy z prawdziwym modułem: gh-punkty-karta-model.test.mjs.
     expect(Number(stala('GH_POINTS_VERSION'))).toBe(2);
   });
@@ -73,7 +73,7 @@ describe('ładowanie bloku punktów leczenia na żądanie', () => {
     const a = kontekst.loadGhPoints(), b = kontekst.loadGhPoints();
     expect(a).toBe(b);
     expect(skrypty()).toHaveLength(1);
-    expect(skrypty()[0]).toMatchObject({ src: 'vilda_gh_punkty_karta.js?v=1', async: false });
+    expect(skrypty()[0]).toMatchObject({ src: 'vilda_gh_punkty_karta.js?v=2', async: false });
     w.VildaGhPunktyKarta = { wersja: 2, renderInto() {} };
     skrypty()[0].emit('load');
     await expect(a).resolves.toBe(true);

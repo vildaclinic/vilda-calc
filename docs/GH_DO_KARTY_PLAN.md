@@ -415,7 +415,7 @@ z pomiarów:
   w szerokościach pośrednich) — decyzja właściciela 2026-12-03: wszystkie warianty zalecane (Q1–Q8 każdy w jednej
   stałej modułu; Q9 = A: blok do 800 px poza telefonem pokazuje mg/kg/d na końcu drugiej linii). Rata 3: punkt
   wsteczny, edycja, usuwanie, „Tylko odczyt”.
-- **4a, rata 3 (w PR, 2026-12-04): punkt wsteczny, edycja, usuwanie i „Tylko odczyt”.** `VildaGhPunktyKarta` wersja 2
+- **4a, rata 3 (w PR, 2026-12-04): punkt wsteczny, edycja, usuwanie i „Tylko odczyt”.** SW 1.1.690; `VildaGhPunktyKarta` wersja 2
   (razem z `GH_POINTS_VERSION` gospodarza; `VildaGhPunkty` zostaje 5 — zmieniają się tylko teksty odmów usunięcia,
   decyzje P-7 i P-8). W bloku: „Dodaj punkt wsteczny” (okno R9, na telefonie arkusz R12; pomiar wpisany albo z „Wybierz
   z historii pomiarów” — zapisane wizyty tego pacjenta, bez luster punktów), „Edytuj” w każdym wierszu (okno R10, wszystkie
