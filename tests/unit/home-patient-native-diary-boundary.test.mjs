@@ -59,7 +59,8 @@ function nativePanelArguments(requested = false, withTreatment = true) {
     Ot: (_label, error) => { throw error; },
     Ft: node('native tab navigation'), Nt: node('native Status panel'), Ct: node('native trajectory panel'),
     sa: node('native Notes panel'), ca: node('native timeline panel'), GdLabHost: node('native lab panel'),
-    CarePatientHost: node('native care panel'), Li: null, zo: node('native return action'),
+    CarePatientHost: node('native care panel'), HomeFormNotice: node('native home form notice'), Li: null,
+    zo: node('native return action'),
     HomePatientRequested: requested, HomePatientIsCurrent: nativeCurrent, HomePatientDialog: nativeDialog,
     VisitHistoryButton: node('native visit history action'), So: node('native versions action'), Co: null,
     i: { VildaHomePatientNative: { describeLegacy: nodes => nodes } }

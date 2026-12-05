@@ -985,11 +985,50 @@ function intakeFormMeasurements(win){
   for(const id of ["sex","age","ageMonths","height","weight"])values[id]=win.document.getElementById(id)?.value;
   return intakeMeasurements(values);
 }
-function retainIntakeObservations(calculated,source){
+// P-GH-USUNIECIE-SPOZYCIE: measurements [months, height, weight] of GH points
+// in the restored visit that no current list keeps. Deleting a point in the
+// open visit also removes its mirror row from the native intake calculator.
+function removedGhPointMeasurements(source,lists){
+  if(!Array.isArray(source?.ghTherapyPoints)||!lists.every(Array.isArray))return [];
+  const kept=new Set(lists.flat().filter(point=>point&&point.id!=null).map(point=>String(point.id)));
+  const removed=[];
+  for(const point of source.ghTherapyPoints){
+    const years=J(point?.ageYears);
+    if(!point||point.id==null||kept.has(String(point.id))||years===null)continue;
+    removed.push(JSON.stringify([Math.round(years*12+(J(point.ageMonths)||0)),J(point.height),J(point.weight)]));
+  }
+  return removed;
+}
+// P-GH-EDYCJA-LUSTRO: the intake calculator keeps a mirror row of each GH
+// point. Adding, deleting or re-measuring a point changes those rows even when
+// the visit's own measurement stays the same. Key: id, months, height, weight.
+function ghPointMeasurementKey(points){
+  if(!Array.isArray(points))return null;
+  return JSON.stringify(points.filter(point=>point&&typeof point==="object").map(point=>{
+    const years=J(point.ageYears);
+    return JSON.stringify([point.id==null?null:String(point.id),
+      years===null?null:Math.round(years*12+(J(point.ageMonths)||0)),J(point.height),J(point.weight)]);
+  }).sort());
+}
+function ghPointMeasurementsChanged(points,source){
+  const live=ghPointMeasurementKey(points);
+  return live!==null&&live!==ghPointMeasurementKey(Array.isArray(source?.ghTherapyPoints)?source.ghTherapyPoints:[]);
+}
+function retainIntakeObservations(calculated,source,removedGhPoints=[]){
   const original=source.intake?.history;
   if(!Array.isArray(original)||!original.length)return calculated;
   const result=calculated?de(calculated):[],used=new Set();
   const [,years,months,height,weight]=intakeMeasurements(source.user);
+  const plain=row=>Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key));
+  const removed=[...removedGhPoints],mirrors=[];
+  const retain=(row,age)=>{
+    const index=result.findIndex((candidate,i)=>!used.has(i)&&candidate.ageMonths===age&&
+      candidate.height===J(row.height)&&candidate.weight===J(row.weight));
+    if(index<0)return false;
+    used.add(index);
+    result[index]=Object.assign({},row,result[index]);
+    return true;
+  };
   let current=false;
   for(const row of original){
     if(!row||typeof row!=="object")return null;
@@ -997,14 +1036,20 @@ function retainIntakeObservations(calculated,source){
     // The collector can include one unannotated copy of the old current row.
     // Two observations at the same age are still independent measurements.
     if(!current&&age===(years||0)*12+months&&height!==null&&weight!==null&&J(row.height)===height&&J(row.weight)===weight&&
-      Object.keys(row).every(key=>["ageMonths","ageYears","months","height","weight"].includes(key))){
+      plain(row)){
       current=true;continue;
     }
-    const index=result.findIndex((candidate,i)=>!used.has(i)&&candidate.ageMonths===age&&
-      candidate.height===J(row.height)&&candidate.weight===J(row.weight));
-    if(index<0)return null;
-    used.add(index);
-    result[index]=Object.assign({},row,result[index]);
+    // A plain copy of a deleted point's measurement is matched last, so an
+    // annotated observation with the same values keeps its own row.
+    if(plain(row)&&removed.includes(JSON.stringify([age,J(row.height),J(row.weight)]))){mirrors.push([row,age]);continue}
+    if(!retain(row,age))return null;
+  }
+  // Each deleted point accounts for at most one row the calculator dropped.
+  for(const [row,age] of mirrors){
+    if(retain(row,age))continue;
+    const at=removed.indexOf(JSON.stringify([age,J(row.height),J(row.weight)]));
+    if(at<0)return null;
+    removed.splice(at,1);
   }
   return result;
 }
@@ -1048,7 +1093,7 @@ function archivedIntakeObservations(current,archive,working){
 // Only the open chart has the full intake calculator, its PAL and its dated
 // observations. DocPro owns the edited basics. Compare both live documents
 // before borrowing the native calculator's result for their common visit.
-function docProIntakeForVisit(visit,user,flush,carried){
+function docProIntakeForVisit(visit,user,flush,carried,ghPoints){
   if(!r.VildaDocproStatePersistence||!visit?.patientId||!visit.visitId)return;
   const writer=homeVisitWriter();
   if(!writer)return;
@@ -1065,7 +1110,10 @@ function docProIntakeForVisit(visit,user,flush,carried){
   if(baseline&&restoredVisitReference!==ref)return null;
   const archive=writer.encounter.archivedIntakeForVisit(visit,opened.snapshotId,opened.revision);
   const newMeasurement=opened.mode==="new"&&!opened.snapshotId&&current[3]!==null&&current[4]!==null;
-  if(!newMeasurement&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
+  // An edited visit with a changed GH point list borrows the calculator's
+  // history: DocPro's restored copy still has the old point mirrors.
+  const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source);
+  if(!newMeasurement&&!ghChanged&&JSON.stringify(current)===JSON.stringify(intakeMeasurements(chartSource.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(previous.user))&&
       JSON.stringify(current)===JSON.stringify(intakeMeasurements(source.user))){
     if(!Array.isArray(archive)||!archive.some(row=>row&&(row.uid||row.dateISO||row.ghId||row.visitId||row.snapshotId)))return;
@@ -1094,14 +1142,15 @@ function docProIntakeForVisit(visit,user,flush,carried){
   const pal=home.document.getElementById("intakePal")?.value;
   if(baseline&&restoredVisitReference!==ref)return null;
   const applied=baseline?JSON.parse(ref.applied):source;
-  const kept=retainIntakeObservations(history,applied);
+  // Both this pane's list for the save and the calculator's own list.
+  const kept=retainIntakeObservations(history,applied,removedGhPointMeasurements(applied,[ghPoints,home.ghTherapyPoints]));
   if(kept===null&&applied.intake?.history?.length)return null;
   const retained=archivedIntakeObservations(kept,archive,applied.intake?.history);
   if(kept&&retained===null)return null;
   return {history:retained??null,estKcalPerDay:estimate??null,pal:pal||null};
 }
 function applyDocProVisitIntake(payload){
-  const intake=docProIntakeForVisit(payload.visit,payload.user,false,payload.intake);
+  const intake=docProIntakeForVisit(payload.visit,payload.user,false,payload.intake,payload.ghTherapyPoints);
   if(intake)payload.intake=Object.assign({},payload.intake,intake);
   return intake!==null;
 }
@@ -1109,7 +1158,7 @@ function prepareWorkingVisitIntake(patientId,visitId){
   if(r.vildaFlushPendingIntakeForVisit?.()===false)return false;
   if(!r.VildaDocproStatePersistence||!patientId||!visitId)return true;
   const visit={patientId,visitId},[sex,age,ageMonths,height,weight]=intakeFormMeasurements(r);
-  return docProIntakeForVisit(visit,{sex,age,ageMonths,height,weight},true)!==null;
+  return docProIntakeForVisit(visit,{sex,age,ageMonths,height,weight},true,undefined,r.ghTherapyPoints)!==null;
 }
 function captureLabVisitDraft(patientId,visitId){
   const capture=captureOwnedVisitPayload(patientId,visitId);
