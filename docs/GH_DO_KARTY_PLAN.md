@@ -1,9 +1,9 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
-Stan na 2026-12-03: **etap 1 scalony do `audyt` (#1139); etap 2 scalony (krok 1 — #1144; krok 2 — #1147, #1151;
+Stan na 2026-12-04: **etap 1 scalony do `audyt` (#1139); etap 2 scalony (krok 1 — #1144; krok 2 — #1147, #1151;
 krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta zaakceptowana 2026-12-01, decyzje
-2026-12-02, rata 1 (reguły i dane) scalona (#1185); rata 2 (lista punktów, „Dodaj punkt z tej wizyty”, Włączenie) w PR
-(2026-12-03).**
+2026-12-02, rata 1 (reguły i dane) scalona (#1185); rata 2 (lista punktów, „Dodaj punkt z tej wizyty”, Włączenie) scalona
+(#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) w PR (2026-12-04).**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -112,7 +112,7 @@ i nie jest objęta etapem 1.
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
 | 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171), daty kontroli (#1173), notatka do Terminarza (#1176) i dawki odniesienia (#1180) scalone — krok 3 zakończony |
 | 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
-| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) w PR (#1189) |
+| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) w PR |
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
 | 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
@@ -376,10 +376,14 @@ z pomiarów:
   6. Widok Karty w nowym pliku (punkt „4a — wpis” wyżej).
 
   Rozstrzygnięcia wykonawcy przedstawione właścicielowi 2026-12-02 (bez sprzeciwu):
-  - „Tylko odczyt”: punkt wsteczny, edycja i usunięcie zapisują się jako poprawka **najnowszej** wizyty (nowa rewizja,
-    bez tworzenia wizyty — jak „Edytuj pomiar” w historii), z warunkiem rewizji (`expectedVisit`). Przy oglądaniu
+  - „Tylko odczyt”: punkt wsteczny, edycja i usunięcie zapisują się jako poprawka **najnowszej** wizyty (nowa rewizja —
+    licznik rewizji wizyty, nie wersja do przywrócenia; bez tworzenia wizyty — jak zapis edytowanej wizyty
+    (`revisionTarget`): `updateSnapshotPayload` w miejscu), z warunkiem rewizji (`expectedVisit`). Przy oglądaniu
     starszej wizyty z historii te działania są nieaktywne z powodem. Punkty nie mają nagrobków: przeniesienie najnowszej
-    wizyty do kosza albo „Przywróć wersję” cofa też takie poprawki.
+    wizyty do kosza albo „Przywróć wersję” cofa też takie poprawki. Sprostowanie (rata 3, 2026-12-04, sprawdzone na
+    prawdziwym sejfie): poprawka w miejscu nie tworzy wersji, więc wersji sprzed niej nie ma; „Przywróć tę wersję”
+    starszej wizyty zapisuje nową wersję tamtej wizyty i nie zmienia najnowszej (poprawka zostaje); kosz najnowszej wizyty
+    zabiera cały jej zapis razem z poprawką (`docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3, ograniczenie (5)).
   - Dawka domyślna („ostatnia podawana”) tylko wtedy, gdy schemat dawki poprzedniego punktu jest znany i zgodny
     z preparatem w oknie; inaczej pole puste z powodem (bez tej reguły podpowiedź mogłaby podwoić dawkę Increlexu albo
     pomnożyć tygodniową ×7).
@@ -395,7 +399,7 @@ z pomiarów:
   przechodzą do etapu 5 (rozstrzygnięcie wykonawcy raty 2, 2026-12-03: okno Karty ma zawsze wybrany program i preparat,
   więc odmowa „program i preparat” jest w nim nieosiągalna; zmiana monitora i `docpro.html` nie jest potrzebna Karcie,
   a równość tekstów pilnuje test różnicowy raty 1). DocPro i panel wiersza w racie 1 zmieniają tylko bramki.
-- **4a, rata 2 (#1189, 2026-12-03): lista punktów, „Dodaj punkt z tej wizyty” i Włączenie.** Nowy plik
+- **4a, rata 2 (scalona — #1189, 2026-12-03): lista punktów, „Dodaj punkt z tej wizyty” i Włączenie.** Nowy plik
   `vilda_gh_punkty_karta.js` (`VildaGhPunktyKarta` wersja 1) w paczce interfejsu wizyt (61 członków po scaleniu #1186; budżet instalacji
   600/600 żądań bez zmian), ładowany na żądanie przez `vilda_patient_treatment_ui.js`, gdy sekcja GH ma wymiary
   (zasada 7 spełniona; błąd ładowania — „Spróbuj ponownie”, moduł innej wersji — „Odśwież aplikację”). W sekcji GH:
@@ -411,6 +415,30 @@ z pomiarów:
   w szerokościach pośrednich) — decyzja właściciela 2026-12-03: wszystkie warianty zalecane (Q1–Q8 każdy w jednej
   stałej modułu; Q9 = A: blok do 800 px poza telefonem pokazuje mg/kg/d na końcu drugiej linii). Rata 3: punkt
   wsteczny, edycja, usuwanie, „Tylko odczyt”.
+- **4a, rata 3 (w PR, 2026-12-04): punkt wsteczny, edycja, usuwanie i „Tylko odczyt”.** SW 1.1.690; `VildaGhPunktyKarta` wersja 2
+  (razem z `GH_POINTS_VERSION` gospodarza; `VildaGhPunkty` zostaje 5 — zmieniają się tylko teksty odmów usunięcia,
+  decyzje P-7 i P-8). W bloku: „Dodaj punkt wsteczny” (okno R9, na telefonie arkusz R12; pomiar wpisany albo z „Wybierz
+  z historii pomiarów” — zapisane wizyty tego pacjenta, bez luster punktów), „Edytuj” w każdym wierszu (okno R10, wszystkie
+  pola punktu, także program) i „Usuń punkt” z potwierdzeniem w miejscu stopki (R11). Dwa kanały zapisu: otwarta wizyta
+  — lista robocza i JEDEN zapis wizyty po zamknięciu okna (także po kilku „Zapisz i dodaj kolejny”); „Tylko odczyt”
+  najnowszej wizyty — poprawka listy punktów w miejscu (`updateSnapshotPayload` z `expectedVisit`, bez nowej wizyty i bez
+  nowej wersji), potem przeładowanie pokazanej wizyty. Reguła zmiany listy z raty 1 działa w Karcie; jeden punkt na
+  miesiąc wieku obejmuje punkt wsteczny i zmianę wieku; każde pole liczbowe okna przyjmuje przecinek („1,2” mg/d = 1,2).
+  Decyzje właściciela 2026-12-03 (A1–A9, „wszystkie zalecane”). Decyzje właściciela 2026-12-04: 10 A — Karta poprawia
+  kopię pomiaru punktu w historii pomiarów (`intake.history`, `growthBasic`) w tym samym zapisie, w obu kanałach (zmiana
+  wartości albo wieku — kopia za punktem, usunięcie — kopia znika ze zdaniem w pasku potwierdzenia; punkt z prawdziwego
+  pomiaru — bez zmian; DocPro — kopie w historii spożycia po usunięciu punktu znikają od #1201/#1202, zmiana pomiaru punktu i `growthBasic` — osobne zadanie); 12 A — punkt wsteczny i zmiana punktu do miesiąca wieku z innym
+  pomiarem (różnica wzrostu albo masy > 0,05) odmawiane, także zmiana wzrostu albo masy punktu w TYM SAMYM miesiącu, gdy
+  jest w nim inny pomiar (taki punkt, np. z DocPro, da się poprawić co do dawki, programu, preparatu i IGF-1 albo przenieść
+  do innego miesiąca); miesiąc z dwoma różnymi pomiarami nie przyjmie żadnego punktu (tekst „różne pomiary … Zmień wiek.”); 11 A — usunięcie ostatniego punktu w otwartej wizycie
+  nieaktywne z powodem (w „Tylko odczyt” działa); telefon (≤ 600 px) — pole „Program” z samym kodem programu (komputer —
+  pełna nazwa, Q5) i imię pacjenta w małym tekście nagłówka arkusza (odstępstwo od R12, z wielokropkiem przy braku
+  miejsca); teksty robocze wykonawcy przyjęte (do akceptacji w PR zostają warianty 12 A „Wpisz te same wartości albo zmień
+  wiek.” i „W tym miesiącu wieku są już różne pomiary: … oraz …. Zmień wiek.”); przyjęte ograniczenia: poprawka w „Tylko odczyt” bez wersji, komunikat „Zapisano poprawkę…” poza ekranem
+  i jedno martwe Wstecz, utrata niezapisanych pól okna po powrocie z innego panelu, Kontynuacja wsteczna przed
+  Włączeniem, usunięcie punktu bez ostrzeżenia (RW-18), opis wpływu na wartości pochodne; luka Włączenia sprzed lat —
+  do etapu 5 (niżej). Stany, okna, ścieżki zapisu, przypadki i znane ograniczenia: `docs/clinical/ALGORITHMS.md`,
+  P-GH-PUNKTY-KARTA, rata 3.
 - **4b — pozostałe działania na punktach** z DocPro w Karcie (edycja, usuwanie i punkt wsteczny są w 4a).
 - **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2). Wymaganie właściciela
   z 2026-12-02: kafle wskaźników przeliczają się od razu po zapisie punktu, także w nowej wizycie (lista robocza
@@ -426,6 +454,13 @@ z pomiarów:
 
 ### Etap 5 — wygaszenie GH w DocPro
 
+- **Warunek przed etapem 5 (decyzja właściciela A7, 2026-12-03; luka przyjęta do etapu 5 — 2026-12-04):** pacjent bez punktów nie ma w Karcie „Dodaj punkt
+  wsteczny” (makieta R6); pierwsze Włączenie w Karcie powstaje tylko z pomiaru otwartej wizyty („Włącz leczenie z tej
+  wizyty”). Wcześniejszego Włączenia (sprzed lat, z innego ośrodka) nie da się potem dopisać punktem wstecznym — kurs ma
+  już Włączenie, a wsteczne Zakończenie przed nim nie ma czego zamknąć. W Karcie jedyna droga działa tylko przy kursie
+  z JEDNYM punktem: edycja tego Włączenia na Kontynuację, potem wsteczne Włączenie. Przy dwóch i więcej punktach zostaje
+  DocPro. Zanim GH w DocPro stanie się tylko do odczytu, Karta musi pozwolić wpisać taką historię (wymaga makiety
+  i decyzji).
 - Odnośniki („Zobacz w DocPro”, skok do punktu GH, Terminarz) prowadzą do Karty. Powstają m.in. w zminifikowanym
   `vilda_auth_ui.js`; ich zmiana to udokumentowana łatka artefaktu (`docs/ZRODLA_ARTEFAKTOW.md`).
 - Kalkulator i monitor GH w DocPro najpierw tylko do odczytu ze wskazaniem Karty, potem wyłączone — poza tym, co zostaje

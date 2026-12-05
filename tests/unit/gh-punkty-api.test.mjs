@@ -118,6 +118,9 @@ describe('Moduł i dane zamrożone', () => {
       kursBezWlaczenia: 'Nie zapisano: kurs leczenia zostałby bez „Włączenia leczenia”, a ma inne punkty. Włączenie można poprawić, ale musi pozostać „Włączeniem leczenia” tego kursu.',
       kursBezWlaczeniaUsuniecie: 'Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.',
       punktBezWlaczenia: 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.',
+      // P-GH-DO-KARTY etap 4a, rata 3 (decyzja właściciela 2026-12-03, P-8): koniec odmowy usunięcia punktu kursu
+      // zamkniętego przed późniejszym kursem.
+      kursZamknietyUsuniecie: 'Taki kurs usuniesz na razie w DocPro.',
     });
     // Wzorem jest monitor sprzed API (tests/fixtures/gh-monitor-przed-api.js.txt): każdy tekst występuje w jego źródle
     // (po rozwinięciu \uXXXX). Od raty 3 (D5) dzisiejszy monitor nie ma już własnej kopii — teksty są tylko w API.

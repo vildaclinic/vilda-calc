@@ -1,6 +1,6 @@
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” w Karcie pacjenta otwartej w oknie
 // (VildaAuthUI.showPatientCard, okno nad Gabinetem). Wariant zalecany Q1: lista widoczna, przyciski nieaktywne z powodem
-// „Punkt dodasz w Karcie pacjenta w Gabinecie.”, bez linków do wizyt. Karta innej osoby przy otwartej wizycie: jej własna
+// „Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.” (T3, rata 3 — także wsteczny i „Edytuj”), bez linków do wizyt. Karta innej osoby przy otwartej wizycie: jej własna
 // lista z jej wersji, bez działań; otwarta wizyta i lista robocza pierwszej osoby bez zmian. Drugi test sprawdza wariant
 // alternatywny Q1 (przełącznik w module podmieniony tylko w teście): okno punktu leży nad Kartą w oknie (z-index 999999)
 // i Esc zamyka tylko okno punktu. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
@@ -13,7 +13,7 @@ const CARD = '.vilda-auth-card[role="dialog"]:has(.vhome-native-patient-card)';
 const GH = `${CARD} [data-treatment-root] [data-treatment-module="gh-igf"]`;
 const BLOCK = `${GH} .vpt-ghp`;
 const DIALOG = '#vhomeGhPointDialog';
-const IN_WINDOW = 'Punkt dodasz w Karcie pacjenta w Gabinecie.';
+const IN_WINDOW = 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
   chwila: '2026-12-03T10:00:00Z' });
@@ -95,6 +95,16 @@ test('Karta w oknie (Q1): lista widoczna, przyciski nieaktywne z powodem, bez li
   await expect(add).toHaveAccessibleDescription(IN_WINDOW);
   await expect(block.locator('.vpt-ghp-note')).toHaveText(IN_WINDOW);
   await expect(block.locator('.vpt-ghp-note button, .vpt-ghp-note a')).toHaveCount(0);
+  // Rata 3 (RW-4): punkt wsteczny i „Edytuj” też nieaktywne, opisane tą samą notką.
+  const retro = block.getByRole('button', { name: 'Dodaj punkt wsteczny' });
+  await expect(retro).toBeDisabled();
+  await expect(retro).toHaveAccessibleDescription(IN_WINDOW);
+  for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) {
+    await expect(edit).toBeDisabled();
+    await expect(edit).toHaveAccessibleDescription(IN_WINDOW);
+  }
+  await retro.evaluate(node => node.click());
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
   // Nieaktywny przycisk nie otwiera okna punktu (także wywołany z kodu).
   await add.evaluate(node => node.click());
   await expect(frame.locator(DIALOG)).toHaveCount(0);

@@ -1516,12 +1516,12 @@
   "sha256": "9679c5464e427ffaa8cea6c909924db98e84a6a5984daaf69ba4cfeff0eec441"
  },
  "vilda_gh_punkty.js": {
-  "v": 8,
-  "sha256": "421aff218f1828ee771e860aee51b55914605ad6953dc3894f5c0570c585102e"
+  "v": 9,
+  "sha256": "855bd47b5422acf7a6794125dbec53b3ddc8e5bcdb72ed28c5fb280b4b95497a"
  },
  "vilda_gh_punkty_karta.js": {
-  "v": 1,
-  "sha256": "bba47c4dbbbb46c407e4437626398bc4964f66449884679f614ef355097282de"
+  "v": 2,
+  "sha256": "29789fb0c2f45bb385ede2b77724974a61ac126d157ea48846870dfcbc06c8e4"
  },
  "vilda_gh_response_b64.js": {
   "v": 2,
@@ -2024,12 +2024,12 @@
   "sha256": "6c6301404ebc85daac4eafee80d5089bc048f5a67a1471b98f4263d8f3d90e16"
  },
  "vilda_patient_treatment_ui.css": {
-  "v": 7,
-  "sha256": "d0e53649cd63d1e2411e845c801a83afd9847d60a072b0bced835d26b27fe05c"
+  "v": 8,
+  "sha256": "e4a79826823e201dab35834b0930f14fa69138d98b6977e4747a45b2cc3c5226"
  },
  "vilda_patient_treatment_ui.js": {
-  "v": 12,
-  "sha256": "0b4e7d971a5fd5164deffc342302ae4f72719112321c908fa497742605b5fad6"
+  "v": 13,
+  "sha256": "3635ed227e754818add5ca471a066762850068cabbfd78d7d2c32c1ba0a6020e"
  },
  "vilda_patients_list.css": {
   "v": 16,

@@ -45,6 +45,9 @@
  * sprawdzZmiane, sprawdzUsuniecie, usun i podawanaZPunktu oraz teksty KOMUNIKATY kursySprzeczne, brakPunktu,
  * powtorzoneId, kursBezWlaczenia, kursBezWlaczeniaUsuniecie i punktBezWlaczenia; wszystko, co było w wersji 4, działa bez zmian. Monitor i panel wiersza przyjmują od tej wersji tylko 5
  * (zmiana bramek w tym samym PR); nowych funkcji jeszcze nie wołają — DocPro do etapu 5 edytuje i usuwa bez reguły zmiany.
+ * Rata 3 etapu 4a (decyzje właściciela 2026-12-03, P-7 i P-8) zmienia tylko teksty odmów sprawdzUsuniecie (przedrostek
+ * „Nie usunięto:”, zdanie KOMUNIKATY.kursZamknietyUsuniecie dla kursu zamkniętego przed późniejszym kursem); wersja 5 bez
+ * zmian (kształt API, kody i reguła te same).
  *
  * P-GH-DO-KARTY etap 4a (decyzja właściciela z makiety 4a: „reguły kursu sprawdzają edycję i usuwanie”) — reguła
  * ZMIANY LISTY (sprawdzZmiane, sprawdzUsuniecie): zmiana nie może uczynić kursów sprzecznymi. Każdy punkt Włączenia,
@@ -113,8 +116,15 @@
     kursBezWlaczeniaUsuniecie: 'Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.',
     // Tekst reguły po kursySprzeczne (jak teksty rodzaju punktu): punkt przechodzi do kursu bez Włączenia, choć
     // Włączenie się nie zmienia (np. przesunięte Zakończenie odcina dalsze punkty kursu).
-    punktBezWlaczenia: 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.'
+    punktBezWlaczenia: 'Ten punkt należy do kursu z „Włączeniem leczenia” i nie może przejść do kursu bez Włączenia.',
+    // P-GH-DO-KARTY etap 4a, rata 3 (decyzja właściciela 2026-12-03, P-8): ostatnie zdanie odmowy usunięcia punktu kursu
+    // zamkniętego Zakończeniem, po którym jest późniejszy kurs (znane ograniczenie (1) P-GH-PUNKTY-ZMIANA).
+    kursZamknietyUsuniecie: 'Taki kurs usuniesz na razie w DocPro.'
   });
+  // Przedrostek odmów usunięcia (decyzja właściciela 2026-12-03, P-7): każda odmowa sprawdzUsuniecie, która przy zapisie
+  // zaczyna się od „Nie zapisano:”, zaczyna się od „Nie usunięto:” (reszta tekstu bez zmian; teksty zapisu — jedna kopia).
+  var PRZEDROSTEK_ZAPISU = 'Nie zapisano:';
+  var PRZEDROSTEK_USUNIECIA = 'Nie usunięto:';
   var NAZWY_RODZAJOW = { start: 'Włączenie leczenia', continue: 'Kontynuacja leczenia', end: 'Zakończenie leczenia' };
 
   // ---- Funkcje czyste --------------------------------------------------------------------------------------------
@@ -627,14 +637,40 @@
   // dwa punkty o tym id → { ok:false, kod:'powtorzone-id', komunikat, id } (monitor zdjąłby oba); inaczej
   // sprawdzZmiane(lista, usun(lista, id)), z tekstem usunięcia przy 'kurs-bez-wlaczenia' (usunięcie zabiera kursowi
   // Włączenie tylko wtedy, gdy usuwany punkt jest tym Włączeniem — drugie „start” w kursie przejmuje rolę Włączenia).
+  // Teksty odmów usunięcia (decyzje właściciela 2026-12-03, P-7 i P-8; reguła bez zmian): przedrostek „Nie usunięto:”
+  // zamiast „Nie zapisano:” w każdej odmowie; odmowa reguły kursów (kurs-bez-wlaczenia, kursy-sprzeczne) dla punktu kursu
+  // zamkniętego Zakończeniem, po którym jest późniejszy kurs (ghKursy: kurs inny niż ostatni), kończy się zdaniem
+  // KOMUNIKATY.kursZamknietyUsuniecie — taki kurs da się usunąć w Karcie tylko po usunięciu późniejszych kursów.
+  // Kody, punkty i kolejność sprawdzeń — bez zmian. DocPro tej funkcji nie woła.
   function sprawdzUsuniecie(lista, id) {
     var klucz = String(id);
-    var ile = punktyListy(lista).filter(function (c) { return String(c.id) === klucz; }).length;
-    if (!ile) return odmowa('brak-punktu', KOMUNIKATY.brakPunktu);
-    if (ile > 1) return { ok: false, kod: 'powtorzone-id', komunikat: KOMUNIKATY.powtorzoneId, id: klucz };
+    var punkty = punktyListy(lista).filter(function (c) { return String(c.id) === klucz; });
+    if (!punkty.length) return tekstUsuniecia(odmowa('brak-punktu', KOMUNIKATY.brakPunktu));
+    if (punkty.length > 1) return tekstUsuniecia({ ok: false, kod: 'powtorzone-id', komunikat: KOMUNIKATY.powtorzoneId, id: klucz });
     var r = sprawdzZmiane(lista, usun(lista, id));
     if (r.kod === 'kurs-bez-wlaczenia') r.komunikat = KOMUNIKATY.kursBezWlaczeniaUsuniecie;
+    tekstUsuniecia(r);
+    if (!r.ok && (r.kod === 'kurs-bez-wlaczenia' || r.kod === 'kursy-sprzeczne') && kursPrzedKolejnym(lista, punkty[0])) {
+      r.komunikat += ' ' + KOMUNIKATY.kursZamknietyUsuniecie;
+    }
     return r;
+  }
+  function tekstUsuniecia(r) {
+    if (r && r.ok === false && typeof r.komunikat === 'string' && r.komunikat.indexOf(PRZEDROSTEK_ZAPISU) === 0) {
+      r.komunikat = PRZEDROSTEK_USUNIECIA + r.komunikat.slice(PRZEDROSTEK_ZAPISU.length);
+    }
+    return r;
+  }
+  // Punkt p (obiekt z listy) należy do kursu, po którym jest późniejszy kurs — nowy kurs zaczyna się tylko po Zakończeniu,
+  // więc to kurs zamknięty Zakończeniem (ghKursy). Bez reguły kursów albo punkt poza kursami (bez wieku > 0) — false.
+  function kursPrzedKolejnym(lista, p) {
+    var G = regulaKursow();
+    if (!G) return false;
+    var kursy = G.ghKursy(punktyListy(lista));
+    for (var i = 0; i < kursy.length - 1; i += 1) {
+      if (kursy[i].punkty.indexOf(p) >= 0) return kursy[i].b != null;
+    }
+    return false;
   }
 
   // ---- Dawka podawana z zapisanego punktu (P-GH-DO-KARTY etap 4a, wersja 5) --------------------------------------

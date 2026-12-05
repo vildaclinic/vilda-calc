@@ -98,6 +98,49 @@ wizytę. Zapis czeka, aż formularz i wskaźnik zapisu będą gotowe; zmiana pac
 konta, wizyty albo blokada sejfu go przerywa bez zapisu. Gdy wizyty nie da się zapisać,
 punkt zostaje w szkicu wizyty, a Karta prosi o „Zapisz zmiany”.
 
+Od raty 3 (P-GH-PUNKTY-KARTA, rata 3) to samo dotyczy punktu wstecznego, edycji i usunięcia
+punktu w otwartej wizycie. „Zapisz i dodaj kolejny” zostawia okno otwarte: każda zmiana trafia
+do listy roboczej od razu, a wizyta zapisuje się JEDEN raz, po zamknięciu okna (limit gotowości
+zapisu liczy się od zamknięcia). Po zapisie lista punktów zapisanego wiersza wizyty jest
+porównywana z ostatnią listą Karty; inna lista daje w bloku błąd zamiast ciszy. Gdy zapis wizyty
+zwróci błąd, liczy się tylko wiersz tej wizyty nowszy niż w chwili zmiany: z listą Karty — wynik
+jak po udanym zapisie, z inną listą — ten sam błąd, bez nowszego wiersza — prośba o „Zapisz
+zmiany”. Na starcie Gabinetu i w formularzu nowej osoby (Gabinet nie wiąże już formularza z tą
+wizytą) Karta wizyty nie zapisuje; po limicie gotowości blok tego pacjenta prosi o „Zapisz
+zmiany”. „Zakończ wizytę” przed zapisem przez Kartę: po zapisie wiersz wizyty jest porównywany z
+listą Karty, a inna lista daje błąd w bloku. Usunięcie ostatniego punktu w otwartej wizycie jest
+nieaktywne (zapis wizyty w Gabinecie nie utrwala pustej listy; decyzja właściciela 11 A z 2026-12-04 —
+zostaje nieaktywne). Kopia pomiaru punktu w historii pomiarów otwartej wizyty (tabela spożycia,
+historia wzrastania) zmienia się albo znika razem z punktem jeszcze przed zapisem wizyty, więc
+zapis wizyty utrwala już poprawioną historię (decyzja 10 A; punkt z prawdziwego pomiaru zostawia
+pomiar bez zmian). Nowy punkt wsteczny mostek GH importuje asynchronicznie (0,5–2 s po zamknięciu
+okna) do karty zaawansowanej jako wiersz punktu GH; w zwykłym przebiegu zapisana wizyta nie ma kopii
+jego pomiaru w historii pomiarów (tabela spożycia, historia wzrastania). Gdy jednak zaraz po
+zamknięciu okna lekarz wybierze inną osobę w bazie pacjentów i odpowie „Zapisz i wczytaj”, import
+spóźniony za pytanie może zmienić historię wzrastania formularza w trakcie zapisu: wizyta się zapisze,
+ale strażnik może rzadko anulować wczytanie komunikatem „Formularz zmienił się. Wykonaj tę czynność
+ponownie.” (ponowny wybór działa; zadanie gospodarza — ALGORITHMS, P-GH-PUNKTY-KARTA, rata 3,
+ograniczenie (18)).
+
+W „Tylko odczyt” najnowszej wizyty punkt wsteczny, edycja i usunięcie punktu są poprawką listy
+punktów tej wizyty **w miejscu**: `VildaVault.updateSnapshotPayload` z `expectedVisit` (ta sama
+wizyta, zapis i rewizja, tożsamość okna sprawdzana pod blokadą pacjenta), w ładunku zmieniają się
+wyłącznie `ghTherapyPoints` i kopie pomiaru punktu w historii pomiarów (`intake.history`,
+`growthBasic.data.measurements` — decyzja 10 A); `payload.visit` zostaje. Nie powstaje nowa wizyta ani nowa wersja w „Historii wersji”
+(przyjęte przez właściciela 2026-12-04):
+rośnie licznik rewizji wizyty, zmienia się chwila zmiany treści wizyty i chwila ostatniego
+zapisu karty pacjenta (od nich zależy, która poprawka wygra w synchronizacji —
+P-POZNIEJSZA-POPRAWKA), a chwila zapisu wersji zostaje. Wersji sprzed poprawki nie ma, więc
+„Przywróć tę wersję” jej nie cofa (przywrócenie starszej wizyty zapisuje nową wersję tamtej
+wizyty); kosz najnowszej wizyty zabiera cały jej zapis razem z poprawką. Każde „Zapisz punkt” i
+„Zapisz i dodaj kolejny” to osobna poprawka (łańcuch rewizji z tego okna). Po zamknięciu okna
+Karta przeładowuje pokazaną wizytę dokładnie w nowej rewizji (formularz, Analiza, porównanie
+wizyt i „Edytuj wizytę z …” widzą poprawioną listę); gdy przeładowanie się nie uda albo się nie
+odbędzie (np. powrót przyciskiem karty w menu powłoki, który nie wczytuje wizyty od nowa), blok
+mówi „Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.” i ponawia je tylko po
+kliknięciu. Starszej wizyty w „Tylko odczyt” Karta nie poprawia. Szczegóły:
+`docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3.
+
 Data pobrania próbki, data zdarzenia i termin przypomnienia zachowują odrębne
 znaczenie. Edycja istniejącego wpisu zachowuje jego pierwotne pochodzenie.
 Wpisy ogólne pozostają dostępne podczas przeglądania kartoteki. Dawne wpisy
