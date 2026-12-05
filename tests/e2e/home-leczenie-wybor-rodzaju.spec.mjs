@@ -137,6 +137,8 @@ test('pacjent bez punktów GH: wybór GH pokazuje sekcję w stanie początkowym;
   await expect(block).toBeVisible();
   await expect(block.getByRole('button', { name: 'Włącz leczenie z tej wizyty' })).toBeDisabled();
   await expect(block.locator('.vpt-ghp-note')).toContainText(/Włączenie leczenia dodasz w rozpoczętej (lub edytowanej )?wizycie\./);
+  // R6 bez linków „Nowa wizyta” / „Edytuj wizytę z …” w notce (decyzja właściciela 2026-12-05: są w nagłówku Gabinetu).
+  await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(section).toContainText('Dawkę oblicza się w DocPro.');
   await expect(section).toBeFocused();
   const docpro = section.getByRole('link', { name: 'Przejdź do DocPro' });
