@@ -5,7 +5,13 @@ test.use({ serviceWorkers: 'allow', viewport: { width: 390, height: 844 } });
 
 test('aktualizacja zachowuje inne wpisy offline i ładuje lokalny Inter w przeliczniku', async ({ context, page }) => {
   test.setTimeout(180_000);
-  const site = await startPwaUpdateServer();
+  // The previous installation only supplies the legacy cache layout. The update uses the
+  // complete production worker and fetches every required shell resource from the server.
+  const site = await startPwaUpdateServer({ initialWorker: `
+    const SW_VERSION = 'previous';
+    self.addEventListener('install', event => event.waitUntil(caches.open('pwa-kalorii-shell-v' + SW_VERSION)));
+    self.addEventListener('activate', event => event.waitUntil(self.clients.claim()));
+  ` });
   let stopped = false;
   try {
     await page.goto(site.origin + '/tests/fixtures/service-worker-runner.html');
