@@ -5281,3 +5281,22 @@ Punktem odniesienia jest publiczny commit `71b2435e411bce8c77dea60e3f53e60afbc02
 | `vilda_auth_ui.js` | Widok logowania QR `Wa` wiąże oczekujący odczyt z otwartym oknem. Osobny generator `node tools/clinical-audit-auth-delta.mjs --write` odtwarza aktualną warstwę tego pliku również po aktualizacji numerów zasobów. |
 
 Po zmianie sejfu `node tools/update-clinical-workspace-base.mjs --write` przelicza jego publiczną bazę w `runtime/clinical-workspace-v1/manifest.json`. Polecenie `node tools/check_clinical_workspace_boundary.mjs` odtwarza natywny fragment i sprawdza jego moduły. Ustawienia oraz widok logowania weryfikują odpowiednio `node tools/check_clinical_workspace_backup_boundary.mjs` i `node tools/clinical-audit-auth-delta.mjs`. Test `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` odtwarza oba obrazy publiczne i sprawdza zakres podmian w sejfie i ustawieniach.
+
+## Automatyczna synchronizacja kartoteki osobistej V4
+
+Punktem odniesienia jest publiczne wydanie `c4618dbba96c1281bee1185855dd224c7bee4443`.
+Warstwa `tests/fixtures/sync-cadence-source-delta.json` zawiera podmiany bajtów UTF-8
+w pięciu plikach. `vilda_sync_integration.js` planuje zapis i sprawdzanie zmian,
+`vilda_sync.js` rozpoznaje operacje osobistego sejfu V4, `vilda_epoch_sync.js`
+ponownie sprawdza aktualność zaplanowanego odczytu, a `vilda_chrome.js` wiąże
+potwierdzenie serwera z konkretną wysyłką i rewizją danych.
+W `inline_ustawienia_04.js` status połączonego konta bez daty informuje o połączeniu z serwerem.
+
+Pełne obrazy można odtworzyć bez sieci z lokalnej historii Git. Dla każdego pliku
+wejściem do `transformSource` z `tools/source-byte-delta.mjs` jest treść z
+`git show c4618dbb:<plik>`, kierunek `false` i wpis tego pliku z warstwy.
+Funkcja weryfikuje SHA-256 wejścia i wyniku. Kierunek `true` odtwarza poprzednie
+wydanie. Granicę obu transportów sprawdza `node tools/check_clinical_workspace_sync_boundary.mjs`.
+Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
+od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
+częściach powłoki.

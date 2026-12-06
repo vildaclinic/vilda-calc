@@ -50,6 +50,37 @@ async function setup() {
     setHead:value => { head=value; },blob:() => bytes,head:() => head};
 }
 describe('verified full-state transport',() => {
+  it('pairs overlapping publications with their own outcome before either can acquire the Web Lock',async()=>{
+    vi.useFakeTimers();
+    try {
+      const d=await setup(), starts=[],success=[],errors=[],status=[];
+      d.window.document={addEventListener(){},dispatchEvent(event){if(event.type==='vilda:sync-status-changed')status.push(event.detail);}};
+      d.window.localStorage={getItem:()=>null,setItem(){}};
+      loadBrowserScript('vilda_sync_integration.js',d.window);
+      d.sync.onSyncStart(event=>starts.push(event));d.sync.onSyncComplete(event=>success.push(event));d.sync.onSyncError(event=>errors.push(event));
+      await d.publish(1,['fictional']);
+      let release,entered;
+      const paused=new Promise(resolve=>{entered=resolve;}), resume=new Promise(resolve=>{release=resolve;});
+      const context=d.vault.getEpochSyncContext;
+      d.vault.getEpochSyncContext=async()=>{
+        d.vault.getEpochSyncContext=context;
+        entered();await resume;throw Object.assign(new Error('temporary failure'),{code:'SYNC_EPOCH_HTTP'});
+      };
+      const older=d.sync.syncFull();await paused;
+      const newer=await d.sync.syncFull();
+      release();await expect(older).rejects.toMatchObject({code:'SYNC_EPOCH_HTTP'});
+      const writes=starts.filter(event=>event.operation==='full');
+      expect(writes).toHaveLength(2);
+      const [first,second]=writes.map(event=>event.epochWriteAttempt);
+      expect(first).toBeTruthy();expect(second).toBeTruthy();expect(first).not.toBe(second);
+      expect(success.find(event=>event.operation==='full')?.epochWriteAttempt).toBe(second);
+      expect(newer.push.etag).toBe(d.head().digest);
+      expect(errors.find(event=>event.operation==='full')?.epochWriteAttempt).toBe(first);
+      expect(status.find(detail=>detail.state==='error')?.epochWriteAttempt).toBe(first);
+      expect(Object.keys(writes[0])).toEqual(['operation']);
+      expect(success.filter(event=>event.operation==='pull').every(event=>!event.epochWriteAttempt)).toBe(true);
+    } finally {vi.useRealTimers();}
+  });
   it('merges the live head before exporting a new revision through the normal entry point', async () => {
     const d = await setup();
     await d.publish(1,['remote']);

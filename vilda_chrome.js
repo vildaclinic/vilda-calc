@@ -352,6 +352,7 @@ function Ch_refreshMenuPro(){
 // existed when the transfer began. A successful pull can also mean "no slot".
 var Ch_deliveryOwner=null,Ch_deliveryRevision=0,Ch_deliveryState="idle",Ch_deliveryChannel=null,Ch_deliveryStale=false,Ch_deliveryRelink=false,Ch_relinkRevision=0,Ch_deliveryConflict=false,Ch_deliveryAt=null;
 var Ch_deliveryPullError=false;
+var Ch_latestEpochWrite=null;
 var Ch_deliveryVaults=new WeakSet(),Ch_deliveryTransports=new WeakMap(),Ch_deliveryDocuments=new WeakMap();
 function Ch_setDelivery(state){
   // Local edits and retries cannot resolve an existing conflict. Only a new
@@ -372,6 +373,7 @@ function Ch_resetDelivery(owner){
   Ch_deliveryRelink=false;Ch_relinkRevision++;
   Ch_deliveryConflict=false;
   Ch_deliveryAt=null;
+  Ch_latestEpochWrite=null;
   if(!owner||typeof r.BroadcastChannel!=="function")return;
   try{
     var channel=new r.BroadcastChannel("vilda-visit-upload-v1:"+owner.userId);Ch_deliveryChannel=channel;
@@ -423,14 +425,19 @@ function Ch_observeDelivery(win){
   var attempts=new Map();
   sync.onSyncStart?.(function(event){
     var owner=sourceAccount();
-    if(!owner||win.VildaSync!==sync||!event||event.operation!=="push"&&!event.patientWorkspace)return;
-    attempts.set(event.operation,{owner:owner,revision:Ch_deliveryRevision,token:vault?.captureSyncOperationSession?.()});
+    if(!owner||win.VildaSync!==sync||!event)return;
+    var epochWrite=event.epochWriteAttempt;
+    if(event.operation!=="push"&&!event.patientWorkspace&&!(event.operation==="full"&&epochWrite))return;
+    if(epochWrite)Ch_latestEpochWrite=epochWrite;
+    attempts.set(event.operation,{epochWrite:epochWrite,owner:owner,revision:Ch_deliveryRevision,token:vault?.captureSyncOperationSession?.()});
     Ch_setDelivery("syncing");Ch_refreshSync();
   });
   function finish(event,failed){
     var attempt=attempts.get(event?.operation);
-    if(!attempt)return;
+    if(!attempt||attempt.epochWrite!==event.epochWriteAttempt)return;
     attempts.delete(event.operation);
+    // Another V4 write can be waiting for the same lock, even in another frame.
+    if(attempt.epochWrite&&attempt.epochWrite!==Ch_latestEpochWrite)return;
     if(attempt.owner!==sourceAccount()||attempt.revision!==Ch_deliveryRevision||win.VildaSync!==sync)return;
     try{if(attempt.token)vault.assertSyncOperationSession(attempt.token)}catch{return}
     var result=event.result,status=result?.status,code=event.error?.code;
@@ -440,6 +447,9 @@ function Ch_observeDelivery(win){
     }else if(result?.patientWorkspace===true){
       Ch_setDelivery(status?.conflictCount>0?"conflict":status?.pendingCount>0?"pending":
         status?.status==="synced"&&status.pendingCount===0&&status.conflictCount===0&&status.bootstrapRequired===false&&status.remoteHeadSeq>0?"ok":"idle");
+    }else if(attempt.epochWrite&&event.operation==="full"){
+      var push=result?.push;
+      Ch_setDelivery(push?.action==="uploaded"&&typeof push.etag==="string"&&/^[a-f0-9]{64}$/.test(push.etag)?"ok":"pending");
     }else{
       Ch_setDelivery(event.operation==="push"&&["registered","uploaded"].includes(result?.action)&&!!result.etag?"ok":"idle");
     }
@@ -456,7 +466,8 @@ function Ch_syncStatusChanged(event){
     // Keep the delivery receipt, pending writes or upload error underneath a read warning.
     if(detail.state==="error"&&detail.operation==="pull"&&!detail.patientWorkspace)Ch_deliveryPullError=true;
     else if(detail.state==="ok"&&detail.resolvedPullError===true&&!detail.patientWorkspace)Ch_deliveryPullError=false;
-    else if(["pending","conflict","error","disabled"].includes(detail.state)){
+    // V4 write errors also arrive through the paired transport callbacks above.
+    else if(!(detail.epochWriteAttempt&&detail.state==="error")&&["pending","conflict","error","disabled"].includes(detail.state)){
       if(detail.state==="disabled"||detail.state==="pending")Ch_deliveryRevision++;
       Ch_setDelivery(detail.state==="disabled"?"idle":detail.state);
     }
@@ -472,7 +483,7 @@ function Ch_refreshSync(){
   var relink=sameOwner&&Ch_deliveryRelink;
   var warning=!!(owner&&(relink||enabled&&(Ch_deliveryStale||current==="conflict"||current==="error")||offline));
   var effective=!owner?"disabled":relink?"relink":offline?"offline":!enabled?"disabled":Ch_deliveryStale?"stale":current;
-  var labels={relink:"Powi\u0105\u017c ponownie urz\u0105dzenie, aby wznowi\u0107 synchronizacj\u0119",pending:"Zmiany oczekuj\u0105 na synchronizacj\u0119",conflict:"Zmiany wymagaj\u0105 uzgodnienia",disabled:"Synchronizacja wy\u0142\u0105czona",idle:"Synchronizacja w\u0142\u0105czona",ok:"Wysy\u0142ka potwierdzona",syncing:"Synchronizowanie\u2026",error:"B\u0142\u0105d synchronizacji",stale:"Sprawd\u017a synchronizacj\u0119",offline:"Brak po\u0142\u0105czenia"};
+  var labels={relink:"Powi\u0105\u017c ponownie urz\u0105dzenie, aby wznowi\u0107 synchronizacj\u0119",pending:"Zmiany czekaj\u0105 na wysy\u0142k\u0119",conflict:"Zmiany wymagaj\u0105 uzgodnienia",disabled:"Synchronizacja wy\u0142\u0105czona",idle:"Synchronizacja w\u0142\u0105czona",ok:"Wysy\u0142ka potwierdzona",syncing:"Synchronizowanie\u2026",error:"B\u0142\u0105d synchronizacji",stale:"Sprawd\u017a synchronizacj\u0119",offline:"Brak po\u0142\u0105czenia"};
   // With no cross-tab channel a successful upload remains a dated receipt.
   // A write in another tab could already have superseded it.
   if(effective==="ok"&&!Ch_deliveryChannel)effective=Ch_deliveryAt?"history":"idle";
@@ -481,6 +492,7 @@ function Ch_refreshSync(){
   if(detail){
     Ch_attr(detail,"data-sync-state",effective);
     var description=label;
+    if(effective==="pending")description="Gdy serwer odbierze najnowsze zmiany, pojawi si\u0119 potwierdzenie wysy\u0142ki.";
     if(effective==="idle")description="Brak potwierdzenia wysy\u0142ki w tej sesji.";
     if((effective==="ok"||effective==="history")&&Ch_deliveryAt){
       description="Serwer potwierdzi\u0142 wysy\u0142k\u0119 danych konta. "+Ch_deliveryAt.toLocaleString("pl-PL",{dateStyle:"short",timeStyle:"short"});
