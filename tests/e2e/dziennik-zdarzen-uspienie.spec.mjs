@@ -1,3 +1,4 @@
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR2b, E2-PR3a1, E2-PR3a1c, E2-PR3a2, E2-PR3a4) — kolejka zmian jest uśpiona: zwykła praca z sejfem w prawdziwej przeglądarce
 // przy zamkniętej bramce nie otwiera i nie tworzy bazy kolejki (vilda_sync_<userId>), nie szyfruje zdarzeń, nie zapisuje
 // ani nie usuwa kluczy vilda-sync-* w localStorage (identyfikator urządzenia, znacznik ponowienia kasowania) i nie wysyła
@@ -133,7 +134,7 @@ async function scenariuszTrybu({ tryb, haslo, haslo2, karta }) {
   await krok('kosz', async () => { await v.moveSnapshotToTrash(s.P1, s.S1); });
   await krok('przywróć', async () => { await v.restoreTrashedSnapshot(s.P1, s.S1); });
   await krok('notatka', async () => { await v.savePatientNote({ patientId: s.P1, title: 'Fikcyjna notatka', body: 'Fikcyjna treść.', category: 'inne' }); });
-  await krok('szablon', async () => { await v.saveNote({ title: 'Fikcyjny szablon', body: 'Fikcyjna treść.', category: 'wlasne' }); });
+  await krok('szablon', async () => { await window.saveFictionalLibraryNote({ title: 'Fikcyjny szablon', body: 'Fikcyjna treść.', category: 'wlasne' }); });
   await krok('lista', async () => { await v.savePatientList({ name: 'Fikcyjna lista', memberIds: [s.P1] }); });
   await krok('druga karta', async () => { s.P2 = (await v.savePatient({ ...karta, name: 'Testowy Jan2', user: { ...karta.user, firstName: 'Jan2' } }, { dedup: false })).patientId; });
   await krok('scal pacjentów', async () => { await v.mergePatients(s.P2, s.P1); });
@@ -147,6 +148,7 @@ async function scenariuszTrybu({ tryb, haslo, haslo2, karta }) {
 }
 
 async function strona(page, { element = false, bezLocks = false } = {}) {
+  await registerFictionalPlan(page.context());
   await page.addInitScript(skryptStartowy, { licznikBramki: !element, bezLocks });
   await page.route(`**${PAGE}`, (route) => route.fulfill({
     contentType: 'text/html; charset=utf-8',

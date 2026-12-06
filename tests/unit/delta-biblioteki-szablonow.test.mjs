@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -25,6 +26,7 @@ function makeStorage() {
 
 function loadDevice() {
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     crypto: globalThis.crypto,
     TextEncoder,
     TextDecoder,

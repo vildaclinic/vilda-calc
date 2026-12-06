@@ -1,4 +1,4 @@
-import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -7,7 +7,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-test.beforeEach(prepareFictionalPlan);
+
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const PRIOR_CLIENT = 'b461364002cbd3f652728b7db38dce0f1f0d9264';
@@ -31,6 +31,7 @@ function historicalSource(file) {
 }
 
 async function routeHarness(context) {
+  await registerFictionalPlan(context);
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
     return ['127.0.0.1', 'localhost'].includes(url.hostname) ? route.continue() : route.abort();
@@ -117,7 +118,7 @@ async function nativeVault(page) {
     const deletedPatient = await vault.savePatient({ name: 'Fictional deleted patient',
       user: { sex: 'M', age: 10, height: 140, weight: 35 } });
     await vault.removePatient(deletedPatient.patientId);
-    await vault.saveNote({ title: 'Fictional standalone note', body: 'Fictional independent documentation.', category: 'wlasne' });
+    await window.saveFictionalLibraryNote({ title: 'Fictional standalone note', body: 'Fictional independent documentation.', category: 'wlasne' });
     const database = vault.USER_DB_PREFIX + userId;
     const db = await observer.openExisting(database);
     try {

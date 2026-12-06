@@ -1,3 +1,4 @@
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-KOPIA-DANE-KONTA (2026-10-14, wada „Scal teraz”) — „Scal kopię konta” na prawdziwej przeglądarce, drogą lekarza:
@@ -25,6 +26,7 @@ function kontekst(rozmiar) {
 }
 
 async function konto(page, sourcePage) {
+  await registerFictionalPlan(page.context());
   const localOrigin = new URL(test.info().project.use.baseURL).origin;
   await page.context().route(url => url.protocol.startsWith('http') && url.origin !== localOrigin, route => route.abort());
   await page.addInitScript(() => {
@@ -102,7 +104,7 @@ async function urzadzenia(browser, rozmiar) {
     const V = window.VildaVault;
     await new Promise((r) => { setTimeout(r, 20); });
     await V.savePatientNote({ patientId: adam, title: 'N1 (fikcja)', body: 'wynik fikcyjny', category: 'followup' });
-    await V.saveNote({ title: 'Szablon fikcyjny', body: 'opis fikcyjny', category: 'wlasne' });
+    await window.saveFictionalLibraryNote({ title: 'Szablon fikcyjny', body: 'opis fikcyjny', category: 'wlasne' });
     await V.savePatientList({ name: 'Lista fikcyjna', memberIds: [adam] });
     await V.addWaitlistList('Fikcyjny zabieg nowy');
     await V.setWaitlistSchedule('Fikcyjny zabieg termin', { dateISO: '2026-12-02', time: '11:30' });
