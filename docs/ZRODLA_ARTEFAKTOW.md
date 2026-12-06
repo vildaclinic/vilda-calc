@@ -5255,3 +5255,18 @@ Testy:
 - `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`;
 - `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
 - `tests/e2e/visit-identity.spec.mjs`.
+
+## Łatka P-WYJSCIE-W-APLIKACJI — „Wychodzę” w DocPro zostaje w aplikacji (`vilda_professional_module.js` 16 → 17, 2026-12-05, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „„Wychodzę” w DocPro i ikony stron zostają w aplikacji” (P-WYJSCIE-W-APLIKACJI). W artefakcie zmienia się jeden dokładny ciąg: obsługa przycisku `#professionalExitBtn` w oknie potwierdzenia (`$e`).
+
+```js
+// vilda_professional_module.js
+//    było:  function f(){l();try{window.location.href="/"}catch{window.location.pathname="/"}}
+//    jest:  function f(){/* P-WYJSCIE-W-APLIKACJI … */var h=null,s=null;try{var w=window.parent;w&&w!==window&&w.VildaShell&&typeof w.VildaShell.navigate=="function"&&(h=w,s=w.VildaShell)}catch{h=null,s=null}if(s){try{s.navigate("start",String(h.location.hash||"")!=="#/start");return}catch{}try{h.location.hash="/start"}catch{}return}l();try{window.location.href="index.html"}catch{}}
+```
+
+Nazwy z artefaktu: `l` — chowa okno potwierdzenia i zdejmuje nasłuchy przycisków, `f` — „Wychodzę”, `c` — „Potwierdzam”. Wywołanie `navigate("start", push)` jest tym samym, którego używa marka w `vilda_chrome.js`.
+
+**Granice.** „Potwierdzam”, zapis daty potwierdzenia i warunek 30 dni bez zmian. W panelu powłoki okno potwierdzenia zostaje otwarte (bez `l()`), więc po powrocie do DocPro aplikacja pyta ponownie, a panel nie opuszcza swojego dokumentu. Przypina to `tests/unit/sciezki-wzgledne.test.mjs` i `tests/e2e/docpro-wychodze.spec.mjs`.
+
