@@ -155,7 +155,7 @@ async function nativeVault(page) {
         });
         if (ready) return;
         if (performance.now() > deadline) throw Error('Fictional account initialization timed out');
-        await new Promise(resolve => setTimeout(resolve, 100));
+        await new Promise(resolve => { setTimeout(resolve, 100); });
       }
     }
   }, PASSWORD);
