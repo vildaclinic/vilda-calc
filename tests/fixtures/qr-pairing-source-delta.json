@@ -1,0 +1,74 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "fdc9959c9fac268cba38a6c24322cec2ee99c0c5c8bb8d368cf79bda1f58d1cc",
+    "integratedSHA256": "3f069c64a5e6725be28904537e5a04eac0316dae372359cd73db65ee77992203",
+    "changes": [
+      {
+        "offset": 1395794,
+        "before": "",
+        "after": "let QrPairingStart = 0, QrPairingListening = false;\n"
+      },
+      {
+        "offset": 1398367,
+        "before": "Cancel",
+        "after": "Forget"
+      },
+      {
+        "offset": 1398531,
+        "before": "",
+        "after": "function QrPairingRevoke(token) {\n  // Closing the page drops the private key synchronously. An offline relay\n  // still expires the transfer at the original deadline.\n  return dn('/v3/transfer/' + token, { method: 'DELETE', keepalive: true }).catch(() => {});\n}\nfunction QrPairingCancel(token) {\n  if (!QrPairingPending || QrPairingPending.binding.token !== token) return;\n  QrPairingForget(token);\n  return QrPairingRevoke(token);\n}\nfunction QrPairingNewAttempt() {\n  if (QrPairingPending) QrPairingCancel(QrPairingPending.binding.token);\n  return ++QrPairingStart;\n}\n"
+      },
+      {
+        "offset": 1405176,
+        "before": "Cancel",
+        "after": "Forget"
+      },
+      {
+        "offset": 1406041,
+        "before": "const assertCurrent = QrContinuityFence(), codec = L(), subtle = v.crypto.subtle;",
+        "after": "if (!QrPairingListening && typeof v.addEventListener === 'function') {\n    v.addEventListener('pagehide', QrPairingNewAttempt);\n    QrPairingListening = true;\n  }\n  const start = QrPairingNewAttempt(), checkSession = QrContinuityFence(), codec = L(), subtle = v.crypto.subtle;\n  function assertCurrent() {\n    checkSession();\n    QrContinuityRequire(start === QrPairingStart && !options?.signal?.aborted,\n      'QR_ALREADY_USED', 'Zamknięto logowanie lub wybrano nowszy kod QR.');\n  }"
+      },
+      {
+        "offset": 1406544,
+        "before": " assertCurrent();",
+        "after": ""
+      },
+      {
+        "offset": 1406837,
+        "before": " assertCurrent();",
+        "after": ""
+      },
+      {
+        "offset": 1407093,
+        "before": "QrPairingTime(expiresAt);",
+        "after": "// Even when the view closed during POST the returned token can be retired.\n  try { assertCurrent(); QrPairingTime(expiresAt); }\n  catch (error) { QrPairingRevoke(token); throw error; }"
+      },
+      {
+        "offset": 1407253,
+        "before": "if (QrPairingPending) QrPairingCancel(QrPairingPending.binding.token);\n  const timer = v.setTimeout(() => QrPairingCancel",
+        "after": "const timer = v.setTimeout(() => QrPairingForget"
+      }
+    ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "213393e0742d6e576f49c3cef1b60c8965c218337906632129f426f4ffb9df6a",
+    "integratedSHA256": "f149c3a7fba8510936df6291404a6899ad2fe98c2e9b149e523ffaf7051fd341",
+    "changes": [
+      {
+        "offset": 28675,
+        "before": "",
+        "after": ", qrReviewRevision = 0"
+      },
+      {
+        "offset": 28863,
+        "before": "",
+        "after": "  qrReviewRevision++;\n"
+      },
+      {
+        "offset": 31407,
+        "before": "let l=null;try{l=await c(r)}catch{}matchesQR(l)?s(l,null):(O&&(O.style.display=\"\"),p&&e(p,\"\\u26A0 Nie uda\\u0142o si\\u0119 odczyta\\u0107 kodu ze zdj\\u0119cia. Zr\\xF3b wyra\\u017Aniejsze (ca\\u0142y kod w kadrze, bez odblasku) albo wpisz kod r\\u0119cznie.\"),_&&_.focus())})),te.addEventListener(\"click\",async function(){if(!Ye)return;Ye.style.display=\"\",te.disabled=!0,p&&e(p,\"\"),ce&&e(ce,\"\"),_&&(_.value=\"\"),reviewQr(\"\"),Y&&(Y.value=\"\");const r=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);if(Ge&&(Ge.style.display=\"\"),!r){se&&(se.style.display=\"none\"),O&&(O.style.display=\"\"),p&&e(p,\"\\u2139 Podgl\\u0105d kamery na \\u017Cywo nie dzia\\u0142a w tej aplikacji (PWA). Zr\\xF3b zdj\\u0119cie kodu QR przyciskiem wy\\u017Cej, albo wpisz kod r\\u0119cznie.\");return}let l;try{l=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:\"environment\"},width:{ideal:640},height:{ideal:640}}})}catch{O&&(O.style.display=\"\"),p&&e(p,\"\\u26A0 Brak uprawnie\\u0144 do kamery. Wpisz kod r\\u0119cznie poni\\u017Cej.\"),_&&_.focus();return}xe&&(xe.srcObject=l),se&&(se.style.display=\"\"),O&&(O.style.display=\"none\"),p&&e(p,\"\\u{1F50D} Skieruj kamer\\u0119 na kod QR\\u2026\");let f=!0;if(typeof BarcodeDetector<\"u\"){const y=new BarcodeDetector({formats:[\"qr_code\"]});(async function E(){if(!f||!xe||xe.readyState<2){f&&setTimeout(E,200);return}try{const P=await y.detect(xe);if(P&&P.length>0){const N=P[0].rawValue||\"\",G=N;if(matchesQR(G)){f=!1,s(G,l);return}}}catch{}f&&setTimeout(E,250)})();return}const g=await a();if(!g){l&&l.getTracks().forEach(function(y){y.stop()}),se&&(se.style.display=\"none\"),O&&(O.style.display=\"\"),p&&e(p,\"\\u26A0 Nie mo\\u017Cna za\\u0142adowa\\u0107 skanera. Wpisz kod r\\u0119cznie poni\\u017Cej.\"),_&&_.focus();return}const b=document.createElement(\"canvas\"),x=b.getContext(\"2d\");(function y(){if(!f)return;const E=xe;if(!E||E.readyState<2||E.videoWidth===0){setTimeout(y,200);return}b.width=E.videoWidth,b.height=E.videoHeight,x.drawImage(E,0,0);try{const P=x.getImageData(0,0,b.width,b.height),N=g(P.data,P.width,P.height,{inversionAttempts:\"dontInvert\"});if(N&&N.data){const G=N.data,Ee=G;if(matchesQR(Ee)){f=!1,s(Ee,l);return}}}catch{}setTimeout(y,250)})()})}pe&&pe.addEventListener(\"click\",async function(){const a=window.VildaVault;if(!a||typeof a.approveQRLogin!=\"function\"){p&&e(p,\"\\u26A0 Modu\\u0142 nie obs\\u0142uguje tej funkcji.\");return}if(a.qrConsentVersion!==4){p&&e(p,\"Zaktualizuj aplikacj\\u0119 na obu urz\\u0105dzeniach i wygeneruj nowy kod QR.\");return}if(!a.isUnlocked()){p&&e(p,\"\\u26A0 Zaloguj si\\u0119 przed zatwierdzeniem kodu QR.\");return}let s=_?(_.value||\"\").trim():\"\";const c=Y?Y.value:\"\";if(!s){p&&e(p,\"\\u26A0 Nieprawid\\u0142owy kod QR \\u2014 sprawd\\u017A czy wklejony tekst jest kompletny.\");return}const consent=qrConsent(s);if(s!==reviewedQrCode||!reviewedQrOwner||reviewedQrOwner!==a.getCurrentUser()?.userId||!consent){reviewQr(s);return}if(!c){p&&e(p,\"\\u26A0 Podaj has\\u0142o do konta.\"),Y&&Y.focus();return}pe.disabled=!0;const r=pe.textContent;pe.textContent=\"Wysy\\u0142am\\u2026\",p&&e(p,\"\");try{await a.approveQRLogin(s,c,consent),p&&e(p,\"\\u2713 Zatwierdzono! Drugie urz\\u0105dzenie mo\\u017Ce teraz si\\u0119 zalogowa\\u0107.\"),ce&&e(ce,\"sukces\"),setTimeout(function(){Ye&&(Ye.style.display=\"none\"),te&&(te.disabled=!1),Y&&(Y.value=\"\"),ce&&e(ce,\"\"),p&&e(p,\"\")},4e3)}catch(l){",
+        "after": "const revision=++qrReviewRevision;let l=null;try{l=await c(r)}catch{}if(revision!==qrReviewRevision)return;matchesQR(l)?s(l,null):(O&&(O.style.display=\"\"),p&&e(p,\"\\u26A0 Nie uda\\u0142o si\\u0119 odczyta\\u0107 kodu ze zdj\\u0119cia. Zr\\xF3b wyra\\u017Aniejsze (ca\\u0142y kod w kadrze, bez odblasku) albo wpisz kod r\\u0119cznie.\"),_&&_.focus())})),te.addEventListener(\"click\",async function(){if(!Ye)return;Ye.style.display=\"\",te.disabled=!0,p&&e(p,\"\"),ce&&e(ce,\"\"),_&&(_.value=\"\"),reviewQr(\"\"),Y&&(Y.value=\"\");const revision=qrReviewRevision;const r=!!(navigator.mediaDevices&&navigator.mediaDevices.getUserMedia);if(Ge&&(Ge.style.display=\"\"),!r){se&&(se.style.display=\"none\"),O&&(O.style.display=\"\"),p&&e(p,\"\\u2139 Podgl\\u0105d kamery na \\u017Cywo nie dzia\\u0142a w tej aplikacji (PWA). Zr\\xF3b zdj\\u0119cie kodu QR przyciskiem wy\\u017Cej, albo wpisz kod r\\u0119cznie.\");return}let l;try{l=await navigator.mediaDevices.getUserMedia({video:{facingMode:{ideal:\"environment\"},width:{ideal:640},height:{ideal:640}}})}catch{if(revision!==qrReviewRevision)return;O&&(O.style.display=\"\"),p&&e(p,\"\\u26A0 Brak uprawnie\\u0144 do kamery. Wpisz kod r\\u0119cznie poni\\u017Cej.\"),_&&_.focus();return}function staleCamera(){\n  if(revision===qrReviewRevision)return false;\n  l.getTracks().forEach(track=>track.stop());\n  return true;\n}\nif(staleCamera())return;xe&&(xe.srcObject=l),se&&(se.style.display=\"\"),O&&(O.style.display=\"none\"),p&&e(p,\"\\u{1F50D} Skieruj kamer\\u0119 na kod QR\\u2026\");let f=!0;if(typeof BarcodeDetector<\"u\"){const y=new BarcodeDetector({formats:[\"qr_code\"]});(async function E(){if(staleCamera())return;if(!f||!xe||xe.readyState<2){f&&setTimeout(E,200);return}try{const P=await y.detect(xe);if(staleCamera())return;if(P&&P.length>0){const N=P[0].rawValue||\"\",G=N;if(matchesQR(G)){f=!1,s(G,l);return}}}catch{}f&&setTimeout(E,250)})();return}const g=await a();if(staleCamera())return;if(!g){l&&l.getTracks().forEach(function(y){y.stop()}),se&&(se.style.display=\"none\"),O&&(O.style.display=\"\"),p&&e(p,\"\\u26A0 Nie mo\\u017Cna za\\u0142adowa\\u0107 skanera. Wpisz kod r\\u0119cznie poni\\u017Cej.\"),_&&_.focus();return}const b=document.createElement(\"canvas\"),x=b.getContext(\"2d\");(function y(){if(!f||staleCamera())return;const E=xe;if(!E||E.readyState<2||E.videoWidth===0){setTimeout(y,200);return}b.width=E.videoWidth,b.height=E.videoHeight,x.drawImage(E,0,0);try{const P=x.getImageData(0,0,b.width,b.height),N=g(P.data,P.width,P.height,{inversionAttempts:\"dontInvert\"});if(N&&N.data){const G=N.data,Ee=G;if(matchesQR(Ee)){f=!1,s(Ee,l);return}}}catch{}setTimeout(y,250)})()})}pe&&pe.addEventListener(\"click\",async function(){const a=window.VildaVault;if(!a||typeof a.approveQRLogin!=\"function\"){p&&e(p,\"\\u26A0 Modu\\u0142 nie obs\\u0142uguje tej funkcji.\");return}if(a.qrConsentVersion!==4){p&&e(p,\"Zaktualizuj aplikacj\\u0119 na obu urz\\u0105dzeniach i wygeneruj nowy kod QR.\");return}if(!a.isUnlocked()){p&&e(p,\"\\u26A0 Zaloguj si\\u0119 przed zatwierdzeniem kodu QR.\");return}let s=_?(_.value||\"\").trim():\"\";const c=Y?Y.value:\"\";if(!s){p&&e(p,\"\\u26A0 Nieprawid\\u0142owy kod QR \\u2014 sprawd\\u017A czy wklejony tekst jest kompletny.\");return}const consent=qrConsent(s);if(s!==reviewedQrCode||!reviewedQrOwner||reviewedQrOwner!==a.getCurrentUser()?.userId||!consent){reviewQr(s);return}if(!c){p&&e(p,\"\\u26A0 Podaj has\\u0142o do konta.\"),Y&&Y.focus();return}pe.disabled=!0;const r=pe.textContent;pe.textContent=\"Wysy\\u0142am\\u2026\",p&&e(p,\"\");const revision=qrReviewRevision;\nfunction sameReview(){return revision===qrReviewRevision && reviewedQrOwner===a.getCurrentUser()?.userId}\ntry{await a.approveQRLogin(s,c,consent);if(!sameReview())return;p&&e(p,\"\\u2713 Zatwierdzono! Drugie urz\\u0105dzenie mo\\u017Ce teraz si\\u0119 zalogowa\\u0107.\"),ce&&e(ce,\"sukces\"),setTimeout(function(){if(!sameReview())return;Ye&&(Ye.style.display=\"none\"),te&&(te.disabled=!1),Y&&(Y.value=\"\"),ce&&e(ce,\"\"),p&&e(p,\"\")},4e3)}catch(l){if(!sameReview())return;"
+      }
+    ]
+  }
+}

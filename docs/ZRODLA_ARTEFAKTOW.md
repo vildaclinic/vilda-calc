@@ -3002,6 +3002,20 @@ niż Włączenie mają dziś program edytowanego punktu (`wplywProgramuEdycji`, 
 `tests/scripts/gh-punkty-wzorzec.mjs`), a skrót z programem cofniętym do programu Włączenia = skrót BAZA. Wersje `?v=`,
 precache i `SW_VERSION` ustawił `npm run podbij-wersje`.
 
+## Eksport grafiku, listy oczekujących i walidacji prognoz do arkusza
+
+Czytelny plik `vilda_spreadsheet_export.js` jest źródłem serializacji. Terminarz przekazuje
+wiersze grafiku i listy oczekujących oraz wskazuje kolumny dat i godzin. Walidacja prognoz
+przekazuje te same wiersze do SheetJS lub do zapisu CSV, także po błędzie tworzenia XLSX.
+Identyfikatory i etykiety są tekstem. Pomiary, błędy, korekty i wartości konsensusu są
+liczbami. Eksport przekształca wyłącznie wartości wpisywane do pliku.
+
+W CSV separatorem jest średnik, separatorem dziesiętnym przecinek, a kodowaniem UTF-8
+z BOM. Tekst, który arkusz może obliczyć lub automatycznie przekonwertować, otrzymuje
+początkowy apostrof. W zależności od importera apostrof może być widoczny. XLSX zachowuje
+oryginalną treść etykiet i jawne typy komórek. Normalne pobrania sprawdzają
+`walidacja-eksport-kolumny.test.mjs` i `terminarz-prezentacja.spec.mjs`.
+
 ## Łatka P-STATUS-KAFLE-ROWNE — Karta pacjenta: kafelki „Statusu” jednego rozmiaru (`vilda_auth_ui.js` 582 → 583, `vilda_growth_prediction_validation.js` 14 → 15, 2026-11-23, makieta zaakceptowana przez właściciela)
 
 Opis reguły: `docs/clinical/ALGORITHMS.md`, wpis P-STATUS-KAFLE-ROWNE. Czytelne części tej samej zmiany są w plikach
@@ -5255,3 +5269,15 @@ Testy:
 - `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`;
 - `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
 - `tests/e2e/visit-identity.spec.mjs`.
+
+## Parowanie QR w bieżącym kliencie Pages
+
+Punktem odniesienia jest publiczny commit `71b2435e411bce8c77dea60e3f53e60afbc02d46` gałęzi `audyt`. Warstwa `tests/fixtures/qr-pairing-source-delta.json` zawiera dosłowne podmiany UTF-8 i skróty SHA-256 obu wersji sejfu i ustawień. Łańcuch w `tools/sync-import-source-delta.mjs` odtwarza pliki w obu kierunkach.
+
+| Plik | Miejsce i zakres zmiany |
+|---|---|
+| `vilda_vault.js` | `QrPairingCancel`, `QrContinuityInitiate` i zakończenie odbioru w `QrContinuityDecrypt`. Klient rozróżnia odebraną przesyłkę, anulowanie i upływ terminu. Rozpoczęcie nowej próby lub opuszczenie strony usuwa lokalny klucz poprzedniej próby i wysyła żądanie jej zakończenia. |
+| `inline_ustawienia_04.js` | `reviewQr` oraz obsługa kamery i zdjęć w ustawieniach. Wynik poprzedniego odczytu zdjęcia lub kamery nie zastąpi aktualnie przeglądanego kodu. |
+| `vilda_auth_ui.js` | Widok logowania QR `Wa` wiąże oczekujący odczyt z otwartym oknem. Osobny generator `node tools/clinical-audit-auth-delta.mjs --write` odtwarza aktualną warstwę tego pliku również po aktualizacji numerów zasobów. |
+
+Po zmianie sejfu `node tools/update-clinical-workspace-base.mjs --write` przelicza jego publiczną bazę w `runtime/clinical-workspace-v1/manifest.json`. Polecenie `node tools/check_clinical_workspace_boundary.mjs` odtwarza natywny fragment i sprawdza jego moduły. Ustawienia oraz widok logowania weryfikują odpowiednio `node tools/check_clinical_workspace_backup_boundary.mjs` i `node tools/clinical-audit-auth-delta.mjs`. Test `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` odtwarza oba obrazy publiczne i sprawdza zakres podmian w sejfie i ustawieniach.

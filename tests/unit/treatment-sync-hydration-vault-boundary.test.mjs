@@ -42,8 +42,33 @@ describe('treatment sync hydration exact outer Vault layer', () => {
     // P-BRAMA-MIESIAC: one exact replacement outside the native fragment over the record-bound image.
     const gateLayer = JSON.parse(read('tests/fixtures/brama-zrodlo-wizyty-source-delta.json'))['vilda_vault.js'];
     expect(gateLayer.changes).toHaveLength(1);
-    expect(transformSource(recordImage, false, gateLayer)).toBe(deployedVault);
-    expect(native(deployedVault)).toBe(native(recordImage));
+    const gateImage = transformSource(recordImage, false, gateLayer);
+    expect(hash(gateImage)).toBe(gateLayer.integratedSHA256);
+    expect(native(gateImage)).toBe(native(recordImage));
+
+    const qrLayer = JSON.parse(read('tests/fixtures/qr-pairing-source-delta.json'))['vilda_vault.js'];
+    expect(qrLayer.baseSHA256).toBe(gateLayer.integratedSHA256);
+    expect(transformSource(gateImage, false, qrLayer)).toBe(deployedVault);
+    expect(transformSource(deployedVault, true, qrLayer)).toBe(gateImage);
+    expect(native(deployedVault)).toBe(native(gateImage));
+  });
+  it.each([
+    ['vilda_vault.js', 'brama-zrodlo-wizyty-source-delta.json', 'let QrPairingPending = null', 'function QrContinuitySessionRecord('],
+    ['inline_ustawienia_04.js', 'epoch-pull-source-delta.json', 'let reviewedQrCode = ', 'function hideRecoveryResult()']
+  ])('limits the QR layer in %s to its pairing code', (file, previousLayer, start, end) => {
+    const layer = JSON.parse(read('tests/fixtures/qr-pairing-source-delta.json'))[file];
+    expect(layer.baseSHA256).toBe(JSON.parse(read('tests/fixtures/' + previousLayer))[file].integratedSHA256);
+    const current = priorSyncImportSource(file, read(file), layer.integratedSHA256);
+    const previous = transformSource(current, true, layer);
+    expect(transformSource(previous, false, layer)).toBe(current);
+    const bytes = Buffer.from(previous);
+    const first = bytes.indexOf(start), last = bytes.indexOf(end, first);
+    expect(first).toBeGreaterThanOrEqual(0);
+    expect(last).toBeGreaterThan(first);
+    for (const change of layer.changes) {
+      expect(change.offset).toBeGreaterThanOrEqual(first);
+      expect(change.offset + Buffer.byteLength(change.before)).toBeLessThanOrEqual(last);
+    }
   });
   it('replays the backup visit read over the deployed grouped-reader image', () => {
     expect(hash(grouped)).toBe('8645a218496adb171a90c093ad2eb1a0edcbe78ce54d6858f63258ff3f9cd320');

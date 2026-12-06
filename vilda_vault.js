@@ -17075,6 +17075,7 @@ async function SyncEpochImport(code,password,options) {
   } finally { Zt(bundle.dek); Zt(bundle.sis); Zt(bundle.epochKey); }
 }
 let QrPairingPending = null;
+let QrPairingStart = 0, QrPairingListening = false;
 const QrPairingApprovals = new Map();
 
 function QrContinuityError(code, message) {
@@ -17125,10 +17126,24 @@ function QrPairingParse(code) {
   QrPairingTime(binding.expiresAt);
   return binding;
 }
-function QrPairingCancel(token) {
+function QrPairingForget(token) {
   if (!QrPairingPending || QrPairingPending.binding.token !== token) return;
   v.clearTimeout(QrPairingPending.timer);
   QrPairingPending = null;
+}
+function QrPairingRevoke(token) {
+  // Closing the page drops the private key synchronously. An offline relay
+  // still expires the transfer at the original deadline.
+  return dn('/v3/transfer/' + token, { method: 'DELETE', keepalive: true }).catch(() => {});
+}
+function QrPairingCancel(token) {
+  if (!QrPairingPending || QrPairingPending.binding.token !== token) return;
+  QrPairingForget(token);
+  return QrPairingRevoke(token);
+}
+function QrPairingNewAttempt() {
+  if (QrPairingPending) QrPairingCancel(QrPairingPending.binding.token);
+  return ++QrPairingStart;
 }
 function QrPairingLocal(token) {
   const pending = QrPairingPending;
@@ -17221,7 +17236,7 @@ async function QrContinuityDecrypt(token, value, ephemeral) {
     QrPairingLocal(token);
     return {...codec.bundleFromBytes(bytes), grant, consumeConsent() {
       QrContinuityRequire(QrPairingLocal(token) === pending, 'QR_ALREADY_USED', 'Wygeneruj nowy kod QR na tym urządzeniu.');
-      QrPairingCancel(token);
+      QrPairingForget(token);
     }};
   } finally { Zt(bytes); }
 }
@@ -17236,22 +17251,32 @@ async function QrContinuityInitiate(options) {
   QrContinuityRequire(options === undefined || (options && typeof options.ephemeral === 'boolean'),
     'QR_MODE_CHANGED', 'Wybierz sposób logowania i wygeneruj nowy kod QR.');
   QrContinuityRequire(!T(), 'QR_VAULT_UNLOCKED', 'Wyloguj się przed zalogowaniem przez QR.');
-  const assertCurrent = QrContinuityFence(), codec = L(), subtle = v.crypto.subtle;
+  if (!QrPairingListening && typeof v.addEventListener === 'function') {
+    v.addEventListener('pagehide', QrPairingNewAttempt);
+    QrPairingListening = true;
+  }
+  const start = QrPairingNewAttempt(), checkSession = QrContinuityFence(), codec = L(), subtle = v.crypto.subtle;
+  function assertCurrent() {
+    checkSession();
+    QrContinuityRequire(start === QrPairingStart && !options?.signal?.aborted,
+      'QR_ALREADY_USED', 'Zamknięto logowanie lub wybrano nowszy kod QR.');
+  }
   const pair = await subtle.generateKey({ name: 'ECDH', namedCurve: 'P-256' }, false, ['deriveBits']);
   const recipient = codec.bytesToBase64url(new Uint8Array(await subtle.exportKey('raw', pair.publicKey)));
   assertCurrent();
   const response = await dn('/v3/transfer', { method: 'POST', headers: { 'Content-Type': 'application/json' },
-    body: JSON.stringify({ ecdhPublicKeyB64u: recipient, payloadVersion: 3 }) }); assertCurrent();
+    body: JSON.stringify({ ecdhPublicKeyB64u: recipient, payloadVersion: 3 }) });
   QrContinuityRequire(response.status !== 404 && response.status !== 405 && response.status !== 501,
     'QR_BOUND_CODE_REQUIRED', 'Usługa wymaga aktualizacji. Użyj pełnego kodu synchronizacji z drugiego urządzenia.');
-  const body = await QrContinuityResponse(response); assertCurrent();
+  const body = await QrContinuityResponse(response);
   QrContinuityRequire(body.payloadVersion === 3, 'QR_BOUND_CODE_REQUIRED', 'Usługa nie obsługuje tej wersji QR. Użyj pełnego kodu synchronizacji.');
   const token = QrContinuityToken(body.transferToken), expiresAt = body.expiresAt;
-  QrPairingTime(expiresAt);
+  // Even when the view closed during POST the returned token can be retired.
+  try { assertCurrent(); QrPairingTime(expiresAt); }
+  catch (error) { QrPairingRevoke(token); throw error; }
   const ephemeral=options?.ephemeral===true;
   const secret = codec.bytesToBase64url(v.crypto.getRandomValues(new Uint8Array(32)));
-  if (QrPairingPending) QrPairingCancel(QrPairingPending.binding.token);
-  const timer = v.setTimeout(() => QrPairingCancel(token), expiresAt - Date.now());
+  const timer = v.setTimeout(() => QrPairingForget(token), expiresAt - Date.now());
   QrPairingPending = { binding: { token, recipient, secret, expiresAt, ephemeral, purposeVersion:4 }, privateKey: pair.privateKey, assertCurrent, timer };
   const qrData = [(ephemeral ? 'vsc4e-qr:' : 'vsc4-qr:') + token, expiresAt, recipient, secret].join('.');
   return { qrData, transferToken: token, payloadVersion: 3, expiresIn: Math.ceil((expiresAt - Date.now()) / 1000) };
