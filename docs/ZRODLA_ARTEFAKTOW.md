@@ -9,6 +9,18 @@ włączenia w istniejącym edytorze zawiera `tools/patch-notebook-write-access.m
 Uruchom `node tools/patch-notebook-write-access.mjs`, aby odtworzyć ten fragment
 `inline_notatki_00.js`. Kolejne uruchomienie daje identyczny plik.
 
+Sejf przyjmuje zmianę szablonu dla bieżącej sesji. Transakcja IndexedDB
+sprawdza uprawnienie po uzyskaniu dostępu do magazynów i zapisuje wiersz oraz
+nagrobek razem. W chronionej przestrzeni V1 sejf sprawdza PRO i tożsamość sesji
+przed przekazaniem zmiany do szeregowanego zapisu. Przyjęte wiersze trafiają do
+jednej lokalnej rewizji przestrzeni i jej kolejki wysyłki. Zmiana rewizji
+bazowej przerywa zapis. Kolejne żądanie edycji znów wymaga bieżącego PRO.
+Czytelny fragment znajduje się w
+`tools/notebook-vault-mutation.fragment.txt`. Polecenie
+`node tools/notebook-vault-delta.mjs --write` odtwarza zmianę w dokładnej
+wersji sejfu z gałęzi bazowej. Polecenie bez opcji sprawdza jej odwracalność.
+Po zmianie obrazu sejfu uruchom `node tools/update-clinical-workspace-base.mjs --write`.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`

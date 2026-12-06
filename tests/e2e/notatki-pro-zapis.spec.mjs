@@ -90,3 +90,67 @@ test('Przypięcie i usunięcie sprawdzają plan w chwili zmiany', async ({page, 
   await expect(page.locator('#notesContainer')).toContainText('Nie masz jeszcze notatek');
   expect(await notes()).toEqual([]);
 });
+
+test('Sejf odrzuca zmianę planu podczas szyfrowania i przed pierwszym zapisem w kolejkowanej transakcji', async ({page, baseURL}) => {
+  await openNotebook(page, baseURL);
+  const result = await page.evaluate(async renewed => {
+    const vault = window.VildaVault, access = window.VildaProAccess;
+    const [note] = await vault.listNotes();
+    const id = note.id, events = [];
+    vault.onNoteChanged(event => events.push(event));
+    const db = await new Promise((resolve, reject) => {
+      const request = indexedDB.open(vault.USER_DB_PREFIX + vault.getCurrentUser().userId);
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    const read = request => new Promise((resolve, reject) => {
+      request.onsuccess = () => resolve(request.result);
+      request.onerror = () => reject(request.error);
+    });
+    async function records() {
+      const tx = db.transaction(['notes', 'noteTombstones']);
+      return Promise.all([read(tx.objectStore('notes').getAll()), read(tx.objectStore('noteTombstones').getAll())]);
+    }
+    const before = await records();
+    async function verdict(action) {
+      try { await action(); return 'accepted'; }
+      catch (error) { return error.code || error.message; }
+    }
+    try {
+      const crypto = window.VildaCrypto, encrypt = crypto.encryptString;
+      let pin;
+      try {
+        crypto.encryptString = async (...args) => {
+          const value = await encrypt.apply(crypto, args);
+          access.setPlan(null);
+          return value;
+        };
+        pin = await verdict(() => vault.saveNote({...note, pinned:true}));
+      } finally { crypto.encryptString = encrypt; }
+      access.setPlan('pro', renewed);
+
+      // A reader lets the vault inspect the row, but its readwrite transaction
+      // cannot execute until the reader releases the object store.
+      const reader = db.transaction('notes').objectStore('notes');
+      let holding = true;
+      function hold() { if (holding) reader.get(id).onsuccess = hold; }
+      hold();
+      const original = IDBDatabase.prototype.transaction;
+      let queued = false, removal;
+      try {
+        IDBDatabase.prototype.transaction = function (...args) {
+          const tx = original.apply(this, args);
+          if (this.name === db.name && args[1] === 'readwrite' && tx.objectStoreNames.contains('notes')) {
+            queued = true;
+            access.setPlan(null);
+            holding = false;
+          }
+          return tx;
+        };
+        removal = await verdict(() => vault.removeNote(id));
+      } finally { holding = false; IDBDatabase.prototype.transaction = original; }
+      return {pin, queued, removal, unchanged:JSON.stringify(await records()) === JSON.stringify(before), events:events.length};
+    } finally { db.close(); }
+  }, renewed);
+  expect(result).toEqual({pin:'NOTE_PRO_REQUIRED', queued:true, removal:'NOTE_PRO_REQUIRED', unchanged:true, events:0});
+});
