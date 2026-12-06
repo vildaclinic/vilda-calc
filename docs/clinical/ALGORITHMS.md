@@ -37101,7 +37101,7 @@ względem `audyt` `ae26e072`.
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
 ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
-## „Wychodzę” w DocPro i ikony stron zostają w aplikacji (P-WYJSCIE-W-APLIKACJI, SW 1.1.693, `vilda_professional_module.js` 17, 2026-12-05)
+## „Wychodzę” w DocPro i ikony stron zostają w aplikacji (P-WYJSCIE-W-APLIKACJI, SW 1.1.694, `vilda_professional_module.js` 17, 2026-12-05)
 
 **Zmiana kliniczna: NIE.** Nawigacja i adresy plików; obliczenia, progi i treść DocPro bez zmian.
 
@@ -37119,9 +37119,9 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Testy.** `tests/unit/sciezki-wzgledne.test.mjs` (3): żadna strona nie wskazuje pliku istniejącego w repozytorium przez korzeń serwera; ikony względne; „Wychodzę” w powłoce przełącza na Start przed jakąkolwiek nawigacją ramki, a samodzielnie idzie na `index.html`. Na kodzie sprzed zmiany wszystkie 3 są czerwone. `tests/e2e/docpro-wychodze.spec.mjs` (2): samodzielny DocPro kończy na `/index.html`; w powłoce adres to `app.html#/start`, ramka DocPro zostaje na swoim dokumencie bez nawigacji, a po powrocie okno potwierdzenia jest widoczne i „Potwierdzam” je zamyka. Przebieg lokalny (Chromium, `desktop-chromium`): 2/2 zielone.
 
-**Związek z innymi PR.** Samodzielny DocPro po „Wychodzę” trafia na `index.html`; gdy wejdzie też P-POWLOKA-DOMYSLNA (strona główna otwiera się w powłoce), ten adres przejdzie dalej do `app.html#/start`. Ten PR, P-BLOKADA-POWLOKI i P-POWLOKA-DOMYSLNA nadają `SW_VERSION` 1.1.693 — PR scalany później scala `audyt` i ponownie uruchamia `npm run podbij-wersje`.
+**Związek z innymi PR.** Samodzielny DocPro po „Wychodzę” trafia na `index.html`; gdy wejdzie też P-POWLOKA-DOMYSLNA (strona główna otwiera się w powłoce), ten adres przejdzie dalej do `app.html#/start`. Ten PR i równoległe P-BLOKADA-POWLOKI oraz P-POWLOKA-DOMYSLNA nadają tę samą kolejną `SW_VERSION` — PR scalany później scala `audyt` i ponownie uruchamia `npm run podbij-wersje`.
 
-**Wersje.** `vilda_professional_module.js` 16 → 17, strony ładujące go i zmienione strony HTML w pamięci SW, wpis precache (append-only), `SW_VERSION` 1.1.692 → 1.1.693 — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`6326e0d`; po scaleniu `5d6fcef` ponowne uruchomienie: bez zmian).
+**Wersje.** `vilda_professional_module.js` 16 → 17, strony ładujące go i zmienione strony HTML w pamięci SW, wpis precache (append-only), `SW_VERSION` 1.1.693 → 1.1.694 — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`998fe80`, po scaleniu #1209).
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
