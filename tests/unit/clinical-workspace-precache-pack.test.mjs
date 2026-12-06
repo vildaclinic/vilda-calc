@@ -105,6 +105,14 @@ describe('clinical workspace immutable precache transport', () => {
     });
     expect(digest(PACK_BYTES)).toBe(MANIFEST.precachePack.sha256);
     expect(PACK_BYTES.length).toBe(MANIFEST.precachePack.byteLength);
+    const pack = JSON.parse(PACK_BYTES), unique = new Set();
+    expect(pack.schemaVersion).toBe(2);
+    for (const file of pack.files) {
+      if (unique.has(file.sha256)) expect(file.source).toBeNull();
+      else expect(digest(file.source)).toBe(file.sha256);
+      unique.add(file.sha256);
+    }
+    expect(unique.size).toBeLessThan(pack.files.length);
     expect(MANIFEST.files).toHaveLength(51);
     expect(HISTORICAL_FILES).toHaveLength(304);
     expect(MODULE_URLS).toHaveLength(355);
@@ -263,7 +271,12 @@ describe('clinical workspace immutable precache transport', () => {
     ['non-string source', pack => { pack.files[0].source = {}; }],
     ['unknown file property', pack => { pack.files[0].extra = true; }],
     ['unknown root property', pack => { pack.extra = true; }],
-    ['unsupported schema', pack => { pack.schemaVersion = 2; }],
+    ['unsupported schema', pack => { pack.schemaVersion = 3; }],
+    ['reference before first source', pack => { pack.files[0].source = null; }],
+    ['second body for the same digest', pack => {
+      const reference = pack.files.find(file => file.source === null);
+      reference.source = pack.files.find(file => file.sha256 === reference.sha256).source;
+    }],
   ])('rejects %s before caching any otherwise valid earlier member', async (_name, mutate) => {
     const pack = JSON.parse(PACK_BYTES);
     mutate(pack);

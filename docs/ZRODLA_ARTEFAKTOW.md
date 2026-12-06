@@ -5304,7 +5304,7 @@ częściach powłoki.
 ### Pierwszy import dziennika i podgląd kopii chronionej kartoteki
 
 Źródłem rodziny `de2941385723` jest `vildaclinic/vilda-source` w rewizji
-`929e04179b263c801a383c0580da990278ba4d07`. Składacz bierze opublikowany adapter,
+`ca8c264ef2b353a21a868758f7418fd04b93a960`. Składacz bierze opublikowany adapter,
 przypisania rekordów i bazę sejfu z `vilda-calc@f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`.
 W katalogu zawierającym osobne checkouty tych dwóch rewizji odtwórz wydanie na kopii bazy.
 
@@ -5321,4 +5321,8 @@ i konfiguracja precache workera. `tests/fixtures/workspace-recovery-source-delta
 pełne bajty sejfu po zmianie jedynego adresu importu. `node tools/build-patient-record-workspace.mjs`
 weryfikuje teraz historyczną rodzinę `4e66d55ea4b2` i jej dokładny fragment sejfu.
 `node tools/check_clinical_workspace_boundary.mjs` sprawdza bajty wszystkich 51 modułów bieżących,
-304 historycznych, archiwum i bazę sejfu. Wersje nadaje `npm run podbij-wersje` względem `origin/audyt`.
+304 historycznych, archiwum i bazę sejfu. Archiwum kliniczne w formacie 2 zawiera treść
+dla pierwszego wystąpienia każdego SHA-256. Dalsze adresy o tym samym skrócie wskazują
+te bajty przez pole `source: null`. Worker sprawdza skrót całego pakietu, każdy adres oraz
+skrót pełnej treści, zanim zapisze którykolwiek moduł. Dotychczasowe wydania pobierają
+swoje przypięte archiwa w formacie 1. Wersje nadaje `npm run podbij-wersje` względem `origin/audyt`.

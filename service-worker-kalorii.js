@@ -6991,8 +6991,8 @@ async function openReusablePreviousShellCaches() {
 // an exact immutable entry copied from a previous cache never seeds this map.
 // BEGIN CLINICAL WORKSPACE PACK CONFIG
 const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/clinical-workspace-v1/de2941385723/precache-13f29855bd80.json",
-  "sha256": "13f29855bd8094dddad387ad639d4a829e6faa81e3692b79bd29fbcbd1d2450c",
+  "url": "/runtime/clinical-workspace-v1/de2941385723/precache-2e33bcd13537.json",
+  "sha256": "2e33bcd135372a36c48bd6e7a8a8140d5612d755b3878e11a3505bbf97321f01",
   "files": [
     {
       "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-owner/format.mjs",
@@ -8793,7 +8793,7 @@ function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECAC
       || !/^[a-f0-9]{64}$/.test(file.sha256))) {
     throw new Error('Invalid clinical workspace precache configuration');
   }
-  return createVerifiedPrecachePackState(config, expected, () => 'text/javascript; charset=utf-8', previousShellCaches);
+  return createVerifiedPrecachePackState(config, expected, () => 'text/javascript; charset=utf-8', previousShellCaches, 2);
 }
 
 function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShellCaches = []) {
@@ -8886,7 +8886,7 @@ const VERIFIED_PACK_MAX_INDIVIDUAL_FETCHES = 3;
 
 // Both callers validate their own fixed resource allowlist before using this
 // shared transport. Every source must match the pinned bytes and MIME.
-function createVerifiedPrecachePackState(config, expected, contentTypeFor, previousShellCaches) {
+function createVerifiedPrecachePackState(config, expected, contentTypeFor, previousShellCaches, schemaVersion = 1) {
   const digest = async bytes => Array.from(new Uint8Array(await self.crypto.subtle.digest('SHA-256', bytes)))
     .map(byte => byte.toString(16).padStart(2, '0')).join('');
   const exactKeys = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -8941,21 +8941,29 @@ function createVerifiedPrecachePackState(config, expected, contentTypeFor, previ
     const bytes = await response.arrayBuffer();
     if (await digest(bytes) !== config.sha256) throw new Error('Verified precache pack digest mismatch');
     const pack = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-    if (!exactKeys(pack, ['schemaVersion', 'files']) || pack.schemaVersion !== 1
+    if (!exactKeys(pack, ['schemaVersion', 'files']) || pack.schemaVersion !== schemaVersion
       || !Array.isArray(pack.files) || pack.files.length !== expected.size) {
       throw new Error('Invalid verified precache pack');
     }
-    const files = await Promise.all(pack.files.map(async (file, index) => {
+    const byDigest = new Map(), files = new Map();
+    for (const [index, file] of pack.files.entries()) {
       const pinned = config.files[index];
       if (!exactKeys(file, ['path', 'sha256', 'source']) || file.path !== pinned.url.slice(1)
-        || file.sha256 !== pinned.sha256 || typeof file.source !== 'string') {
+        || file.sha256 !== pinned.sha256) {
         throw new Error('Unexpected verified precache member');
       }
-      const source = new TextEncoder().encode(file.source);
-      if (await digest(source) !== pinned.sha256) throw new Error('Verified precache resource digest mismatch');
-      return [pinned.url, source];
-    }));
-    return new Map(files);
+      let source = byDigest.get(pinned.sha256);
+      if (source) {
+        if (file.source !== null) throw new Error('Unexpected repeated precache source');
+      } else {
+        if (typeof file.source !== 'string') throw new Error('Missing verified precache source');
+        source = new TextEncoder().encode(file.source);
+        if (await digest(source) !== pinned.sha256) throw new Error('Verified precache resource digest mismatch');
+        if (schemaVersion === 2) byDigest.set(pinned.sha256, source);
+      }
+      files.set(pinned.url, source);
+    }
+    return files;
   };
   const load = async () => {
     const reused = previousShellCaches.length ? await loadFromPreviousShells() : null;
