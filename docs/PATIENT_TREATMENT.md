@@ -195,10 +195,12 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   lub kliknął. Gdy lekarz działa w powłoce `app.html` (nagłówek, menu,
   wyszukiwarka), blok nie zabiera fokusu do ramki. Gdy przejdzie do innego okna
   przeglądarki, fokus zostaje w bloku, a komunikat dociera po powrocie.
-- **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem i linkami
-  „Nowa wizyta” / „Edytuj wizytę z …” (`VildaHomeGabinet.runVisitAction`, po nich
-  Karta wraca na „Leczenie”). W Karcie w oknie (AuthUI) przyciski są nieaktywne
-  („Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”), bez linków.
+- **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem w notce
+  pod przyciskami. Od 2026-12-05 notka nie ma linków „Nowa wizyta” / „Edytuj wizytę
+  z …” (decyzja właściciela: powielały przyciski nagłówka Gabinetu; odstępstwo od
+  makiety R5/R6) — wizytę rozpoczyna i edytuje nagłówek Gabinetu. Zdanie notki nadal
+  zależy od tego, czy edycja pokazanej wizyty jest dostępna. W Karcie w oknie (AuthUI)
+  przyciski są nieaktywne („Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”).
 - **Punkt wsteczny, edycja i usuwanie (rata 3).** U pacjenta z punktami blok ma „Dodaj
   punkt wsteczny” (przed „Dodaj punkt z tej wizyty”) i „Edytuj” w każdym wierszu (na
   wąskim bloku i telefonie — link na końcu drugiej linii). Pacjent bez punktów — bez
