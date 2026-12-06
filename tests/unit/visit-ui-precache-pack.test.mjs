@@ -64,7 +64,8 @@ describe('independent visit UI resources in one verified transport', () => {
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
-    expect(urls).toHaveLength(65);
+    expect(urls).toHaveLength(66);
+    expect(urls).toContain('/inter-font.css?v=1');
     expect(urls).toContain('/vilda_spreadsheet_export.js?v=1');
     expect(urls).toContain('/vilda_patient_record_crypto.js?v=1');
     expect(urls).toContain('/vilda_patient_record_history.js?v=1');
