@@ -324,6 +324,14 @@ function openTabContext() {
 const tabContext = openTabContext();
 const pausedCloudKey = 'vilda-cloud-locked-cache-v1';
 let attachedSession = null, attachedKey = null, pageGeneration = 0, pageActive = true;
+function discardPausedCloud() {
+  try {
+    const store = v.sessionStorage;
+    if (store?.getItem(pausedCloudKey)) {
+      store.removeItem(bn); store.removeItem(pausedCloudKey);
+    }
+  } catch { /* Storage may have been disabled. */ }
+}
 function clearPausedCloud(account, consume) {
   try {
     const store = v.sessionStorage, raw = store?.getItem(pausedCloudKey);
@@ -387,7 +395,7 @@ function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae
     if (tabContext.session && tabContext.session !== attachedSession) return;
     if (attachedSession) attachedSession.listeners.delete(revokePanel);
     dropTabSession(attachedSession, Wt);
-    clearPausedCloud(null, true);
+    discardPausedCloud();
     v.sessionStorage?.removeItem(wn);
   } catch { /* Storage may have been disabled. */ } finally { attachedSession = null; attachedKey = null; }
 }
@@ -453,7 +461,7 @@ async function _a() {
         try {
           if (!await I().getUserMeta(hint.userId)) {
             Bkr_usunietaSesja(hint.userId);
-            if (owner && storage.getItem(pausedCloudKey) === owner) clearPausedCloud(null, true);
+            if (owner && storage.getItem(pausedCloudKey) === owner) discardPausedCloud();
           }
         } catch { /* A storage error does not establish account removal. */ }
       })() : Bkr_wygaslyZapis(hint);

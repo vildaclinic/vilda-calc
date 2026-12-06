@@ -26,7 +26,7 @@
 //     blokada zajęta — inny nadawca; wiersze drugiej karty wysyła nadawca.
 // NA9 ramka: włącznik z okna nadrzędnego, flushOutbox bez wysyłki, scheduleFlush — ping {type:'outbox'} na kanale
 //     vilda-sync-data, nadawca planuje wysyłkę; wiersze ramki w tej samej bazie.
-// NA10 flushKeepalive: fetch keepalive (Bearer, JSON) ≤ 60 000 B, odpowiedź jak w partii; zdarzenia hidden, pagehide,
+// NA10 flushKeepalive: fetch keepalive (Bearer, JSON) ≤ 60 000 B, odpowiedź jak w partii; zdarzenia hidden,
 //     freeze, blur; sendBeacon text/plain {token, events} przy wyjątku i przy odrzuceniu fetch; wiersze w locie wracają
 //     przy wznowieniu (pageshow, visible) po 60 s, serwer odrzuca powtórkę po eid; sendBeacon odrzucony — wiersze
 //     z powrotem; warunki pominięcia; NA10d odpowiedź bez rozstrzygnięcia i zmiana sesji przed odpowiedzią.
@@ -549,7 +549,7 @@ describe('P-SYNC-NADAWCA — jeden nadawca na konto w przeglądarce (karty i ram
 });
 
 describe('P-SYNC-NADAWCA — chowanie strony: flushKeepalive', () => {
-  it('NA10 [czerwony na bazie]: fetch keepalive (Bearer, JSON) ≤ 60 000 B, odpowiedź jak w partii; zdarzenia hidden, pagehide, freeze, blur', async () => {
+  it('NA10: hidden, freeze i blur wysyłają fetch keepalive (Bearer, JSON) ≤ 60 000 B; po pagehide pozostałe zdarzenia czekają na odblokowanie', async () => {
     const s = await swiat();
     const { A } = s;
     krok();
@@ -568,7 +568,6 @@ describe('P-SYNC-NADAWCA — chowanie strony: flushKeepalive', () => {
     expect(JSON.parse(A.win.localStorage.getItem(K_WLASNE + A.slotId + ':' + encodeURIComponent(A.konto.userId))).slice(-n).map(x=>x.eid), 'pierścień własnych').toEqual(ciala[0].eidy);
     const zdarzenia = [
       ['visibilitychange hidden', () => A.zdarzenieDokumentu('visibilitychange', { visibilityState: 'hidden' })],
-      ['pagehide', () => A.zdarzenieOkna('pagehide')],
       ['freeze', () => A.zdarzenieDokumentu('freeze')],
       ['blur', () => A.zdarzenieOkna('blur')],
     ];
@@ -581,6 +580,21 @@ describe('P-SYNC-NADAWCA — chowanie strony: flushKeepalive', () => {
       expect(zEvents(s, 'A'), nazwa).toHaveLength(przed + 1);
       expect(zEvents(s, 'A').at(-1).keepalive, nazwa).toBe(true);
     }
+    krok(1000);
+    await A.notatka('pozostała przy zamknięciu karty');
+    const pending = (await A.wiersze()).map(row => row.eid);
+    expect(pending).toHaveLength(1);
+    A.zdarzenieOkna('pagehide');
+    expect(A.vault.isUnlocked()).toBe(false);
+    A.zdarzenieOkna('pageshow');
+    expect(await A.vault.tryRestoreSession()).toBe(false);
+    await A.vault.unlockUser(A.uid, A.konto.haslo);
+    await A.L.emissionsSettled(); // przegląd kolejki po odblokowaniu może dodać inne wiersze
+    const resumed = (await A.wiersze()).map(row => row.eid);
+    expect(resumed).toEqual(expect.arrayContaining(pending));
+    expect(await A.sync.flushOutbox()).toMatchObject({ ok: true, wyslane: resumed.length });
+    expect((await A.licz()).total).toBe(0);
+    expect(ciala.at(-1).eidy).toEqual(expect.arrayContaining(pending));
   });
 
   it('NA10b [czerwony na bazie]: sendBeacon text/plain {token, events} przy wyjątku fetch i przy odrzuceniu fetch; wiersze w locie wracają przy wznowieniu po 60 s, serwer odrzuca powtórkę po eid; beacon odrzucony — wiersze z powrotem', async () => {

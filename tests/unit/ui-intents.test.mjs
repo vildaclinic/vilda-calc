@@ -35,7 +35,7 @@ function realm({ session = storage(), local = storage(), adapter } = {}) {
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents) };
   win.window = win; win.self = win; win.top = win;
   for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js', 'vilda_ui_intents.js']) {
-    if (file === 'vilda_vault.js') loadVaultPanel(win, () => loadBrowserScript(file, win));
+    if (file === 'vilda_vault.js') loadVaultPanel(win, () => loadBrowserScript(file, win), {withinShell:true});
     else loadBrowserScript(file, win);
   }
   if (adapter) win.VildaVault.setStorageAdapter(adapter);
@@ -177,7 +177,7 @@ describe('ciphertext-only native UI intents', () => {
     expect(await e.api.open(GH, raw)).toBeNull(); expect(e.api.peek(GH)).toBeNull();
   });
 
-  it.each(['local', 'cloud-only', 'ephemeral'])('committed metadata survives native restore in another document exactly once (%s)', async mode => {
+  it.each(['local', 'cloud-only', 'ephemeral'])('committed metadata survives native restore in another shell panel exactly once (%s)', async mode => {
     const e = await fixture(mode), value = { patientId: unusualId }, receipt = await e.api.prepare(LOAD, value);
     const epoch = e.session.getItem(EPOCH);
     e.win.dispatchEvent(new Event('pagehide'));

@@ -34,7 +34,7 @@ describe('P-CHMURA-OPIS (a): teksty dla użytkownika', () => {
   it('Ustawienia: tekst właściciela dosłownie, bez starych obietnic', () => {
     const t = tekst('ustawienia.html');
     ma(t, TEKST_WLASCICIELA); // akapit „Dane pacjentów” (decyzja 5a, dosłownie)
-    ma(t, 'Zamknięcie przeglądarki nie zawsze wylogowuje');
+    ma(t, 'Odświeżenie całej strony lub przywrócenie karty wymaga ponownego odblokowania');
     // Podsumowanie sekcji „Logowanie na innych urządzeniach”: obietnica tylko dla logowania telefonem jednorazowo.
     ma(t, 'telefonem także jednorazowo, bez zostawiania danych pacjentów na obcym urządzeniu');
     nieMa(t, 'kodem konta — bez zostawiania danych na obcym urządzeniu');
@@ -68,7 +68,7 @@ describe('P-CHMURA-OPIS (a): teksty dla użytkownika', () => {
     for (const stare of ['vilda-cloud-cache', 'lokalny cache', "offline'owe"]) nieMa(t, stare);
     ma(t, 'Wyjątek stanowią, w postaci zaszyfrowanej');
     ma(t, 'przed włączeniem trybu chmurowego');
-    ma(t, 'W trybie chmurowym ponadto dane pacjentów pobrane z chmury na czas sesji');
+    ma(t, 'W trybie chmurowym także zaszyfrowane dane pobrane na czas sesji');
     ma(t, '(w trybie chmurowym zob. niżej)'); // odesłanie w wierszu IndexedDB
   });
 });

@@ -37,7 +37,7 @@ function realm({ session = storage(), local = storage(), adapter, late = false, 
     hasAccess: () => Boolean(win.VildaVault?.isUnlocked()),
   };
   for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js']) {
-    if (file === 'vilda_vault.js') loadVaultPanel(win, () => loadBrowserScript(file, win));
+    if (file === 'vilda_vault.js') loadVaultPanel(win, () => loadBrowserScript(file, win), {withinShell:true});
     else loadBrowserScript(file, win);
   }
   if (adapter) win.VildaVault.setStorageAdapter(adapter);
@@ -59,7 +59,7 @@ async function fixture(mode = 'local') {
 afterEach(() => { devices.splice(0).forEach(vault => vault.lock('fictional-search-navigation-finished')); vi.useRealTimers(); });
 
 describe('production encrypted Search UI handoff', () => {
-  it.each(['local', 'cloud-only', 'ephemeral'])('survives two fresh documents and consumes only on source restoration (%s)', async mode => {
+  it.each(['local', 'cloud-only', 'ephemeral'])('survives two newly loaded shell panels and consumes only on source restoration (%s)', async mode => {
     const e = await fixture(mode), input = ticket();
     expect(await e.api.prepare(input)).toEqual({ id: input.id });
     const raw = e.store.getItem(KEY), cipher = JSON.parse(raw);

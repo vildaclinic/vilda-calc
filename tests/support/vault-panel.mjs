@@ -2,12 +2,13 @@
 // A new storage object represents a separate shell. Browser tests exercise full
 // navigations that replace the shell while retaining the real sessionStorage.
 const tabs = new WeakMap();
-export function loadVaultPanel(win, load) {
+export function loadVaultPanel(win, load, {withinShell = false} = {}) {
   const storage = win.sessionStorage;
   if (!tabs.has(storage)) {
-    win.Document = class { get currentScript() { return this.executingScript; } };
-    win.frames = []; win.length = 0;
-    tabs.set(storage, win);
+    const root = withinShell ? { document:{} } : win;
+    root.Document = class { get currentScript() { return this.executingScript; } };
+    root.frames = []; root.length = 0;
+    tabs.set(storage, root);
   }
   const top = tabs.get(storage);
   win.top = top;

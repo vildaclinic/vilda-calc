@@ -421,7 +421,13 @@ export async function utworzUrzadzenie(o = {}) {
   if (zrodloKlonu) {
     konto = zrodloKlonu.konto;
     bindFictionalRecordDevice(win,konto);
-    await vault.unlockUser(konto.userId, konto.haslo);
+    if (o.ramka) {
+      if (!await vault.tryRestoreSession() || vault.getCurrentUser()?.userId !== konto.userId) {
+        throw new Error('Ramka testowa nie dołączyła do sesji aktywnego okna.');
+      }
+    } else {
+      await vault.unlockUser(konto.userId, konto.haslo);
+    }
   } else {
     const haslo = o.haslo || HASLO_A;
     konto = {userId:null,haslo};

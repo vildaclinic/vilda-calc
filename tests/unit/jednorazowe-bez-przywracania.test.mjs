@@ -140,8 +140,8 @@ describe('P-JEDNORAZOWE-BEZ-PRZYWRACANIA: teksty', () => {
   const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
   const tekst = (plik) => fs.readFileSync(path.join(korzen, plik), 'utf8').replace(/\s+/g, ' ');
 
-  it('polityka prywatności wymienia wyjątek dla „Zaloguj jednorazowo”', () => {
-    expect(tekst('polityka-prywatnosci.html')).toContain('Wyjątek: sesji „Zaloguj jednorazowo” aplikacja po przywróceniu karty nie przyjmuje');
+  it('polityka prywatności opisuje zakończenie sesji „Zaloguj jednorazowo”', () => {
+    expect(tekst('polityka-prywatnosci.html')).toContain('Po zakończeniu sesji „Zaloguj jednorazowo” aplikacja usuwa jej dane z pamięci karty.');
   });
 
   it('opis opcji na ekranie logowania zostaje: „Po zakończeniu pracy nic nie zostanie.”', () => {
