@@ -107,5 +107,11 @@ test('powłoka app.html: otwarcie panelu w ramce nie kończy sesji jednorazowej'
       ? { odblokowany: w.VildaVault.isUnlocked(), wygasla: Boolean(w.__vildaEphemeralExpired) } : null;
   }, null, { timeout: 20_000 }).then((h) => h.jsonValue());
   expect(ramkaStan).toEqual({ odblokowany: true, wygasla: false });
+  const detached = await page.evaluate(async () => {
+    const frame = document.querySelector('iframe[src*="ustawienia.html"]').contentWindow;
+    frame.dispatchEvent(new frame.PageTransitionEvent('pagehide', {persisted:true}));
+    return { unlocked:frame.VildaVault.isUnlocked(), resumed:await frame.VildaVault.tryRestoreSession() };
+  });
+  expect(detached).toEqual({unlocked:false,resumed:false});
   expect(await stan(page)).toMatchObject({ odblokowany: true, jednorazowa: '1' });
 });

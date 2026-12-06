@@ -298,6 +298,7 @@ function openTabContext() {
     if (!root[gateway]) {
       const joined = new WeakSet();
       const currentScript = Object.getOwnPropertyDescriptor(top.Document?.prototype || {}, 'currentScript')?.get;
+      if (typeof currentScript !== 'function') return own;
       function attach(target) {
         // Resolve a genuine same-origin frame from this document's tree.
         function find(frame) {
@@ -309,7 +310,8 @@ function openTabContext() {
         }
         const frame = find(top);
         if (!frame || joined.has(target)) return null;
-        const executing = currentScript ? currentScript.call(target) : target.currentScript;
+        if (frame.location.origin !== url.origin) return null;
+        const executing = currentScript.call(target);
         if (!executing || new URL(executing.src).href !== url.href) return null;
         joined.add(target);
         return own;
@@ -321,7 +323,7 @@ function openTabContext() {
 }
 const tabContext = openTabContext();
 const pausedCloudKey = 'vilda-cloud-locked-cache-v1';
-let attachedSession = null, attachedKey = null, pageGeneration = 0;
+let attachedSession = null, attachedKey = null, pageGeneration = 0, pageActive = true;
 function clearPausedCloud(account, consume) {
   try {
     const store = v.sessionStorage, raw = store?.getItem(pausedCloudKey);
@@ -333,7 +335,7 @@ function clearPausedCloud(account, consume) {
   } catch { /* Storage unavailable. */ }
 }
 function suspendPanel() {
-  pageGeneration++;
+  pageGeneration++; pageActive = false;
   if (Gt?.flushPersist) Gt.flushPersist();
   Gt?.detachPersist?.();
   attachedSession?.listeners.delete(revokePanel);
@@ -357,7 +359,12 @@ if (!restoreStage) v.addEventListener?.('pagehide', () => {
   if (v === v.top) dropTabSession(tabContext.session, 'document-closed');
   suspendPanel();
 });
+if (!restoreStage) v.addEventListener?.('pageshow', () => {
+  if (!pageActive && ot) suspendPanel();
+  pageActive = true;
+});
 function Ae() {
+  if (!pageActive) { suspendPanel(); throw Bses_blad(); }
   if (restoreStage || !B || !b) return;
   try {
     if (!v.sessionStorage) return;
@@ -384,8 +391,50 @@ function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae
     v.sessionStorage?.removeItem(wn);
   } catch { /* Storage may have been disabled. */ } finally { attachedSession = null; attachedKey = null; }
 }
-async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}try{const n=L();if(e||!b){it=new Uint8Array(B);return}const Bmk_u=b,r=await I().getUserMeta(Bmk_u);if(!r){it=new Uint8Array(B);return}const o=r.encryptedSisByMaster;if(o&&typeof o.iv=="string"&&typeof o.data=="string")try{const i=await n.decryptBytes(ot,o.iv,o.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}catch{}const a=new Uint8Array(B),s=await n.encryptBytes(ot,a);let Bmk_s=null;if(await Bmk_zmien(Bmk_u,function(Bmk_r){if(!Bmk_r)return null;const x=Bmk_r.encryptedSisByMaster;if(x&&typeof x.iv=="string"&&typeof x.data=="string"&&!Bmk_tenSamSis(Bmk_r,r)){Bmk_s=x;return null}const y=Object.assign({},Bmk_r,{encryptedSisByMaster:{iv:n.bytesToBase64(s.iv),data:n.bytesToBase64(s.data)}});return typeof y.bundleSchemaVersion!="number"&&(y.bundleSchemaVersion=1),y})){it=a;return}if(Bmk_s){const i=await n.decryptBytes(ot,Bmk_s.iv,Bmk_s.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}it=null}catch{it=null}}async function _a() {
-  if (T() || restoreStage) return false;
+async function Qe(options) {
+  const key = ot, master = B, account = b;
+  const current = () => ot === key && B === master && b === account;
+  if (!key || !master) { it = null; return; }
+  const crypto = L();
+  if (options?.ephemeral || yt || !account) { it = new Uint8Array(master); return; }
+  async function readSeed(box) {
+    const bytes = new Uint8Array(await crypto.decryptBytes(key, box.iv, box.data));
+    if (!current() || bytes.length !== master.length) { Zt(bytes); return false; }
+    it = bytes; return true;
+  }
+  try {
+    const meta = await I().getUserMeta(account);
+    if (!current()) return;
+    if (!meta) { it = new Uint8Array(master); return; }
+    const box = meta.encryptedSisByMaster;
+    if (box && typeof box.iv === 'string' && typeof box.data === 'string') {
+      try { if (await readSeed(box)) return; } catch { /* Recover a legacy seed below. */ }
+    }
+    if (!current()) return;
+    const fallback = new Uint8Array(master);
+    try {
+      const encrypted = await crypto.encryptBytes(key, fallback);
+      if (!current()) return;
+      let newer = null;
+      const saved = await Bmk_zmien(account, fresh => {
+        if (!current() || !fresh) return null;
+        const candidate = fresh.encryptedSisByMaster;
+        if (candidate && typeof candidate.iv === 'string' && typeof candidate.data === 'string' && !Bmk_tenSamSis(fresh, meta)) {
+          newer = candidate; return null;
+        }
+        const next = Object.assign({}, fresh, {encryptedSisByMaster:{iv:crypto.bytesToBase64(encrypted.iv), data:crypto.bytesToBase64(encrypted.data)}});
+        if (typeof next.bundleSchemaVersion !== 'number') next.bundleSchemaVersion = 1;
+        return next;
+      });
+      if (!current()) return;
+      if (saved) { it = new Uint8Array(fallback); return; }
+      if (newer && await readSeed(newer)) return;
+      if (current()) it = null;
+    } finally { Zt(fallback); }
+  } catch { if (current()) it = null; }
+}
+async function _a() {
+  if (!pageActive || T() || restoreStage) return false;
   const generation = pageGeneration;
   let pending, raw, installedKey, complete = false;
   try {
@@ -396,6 +445,7 @@ async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}t
     if (hint.v !== 3 || !pending || pending.userId !== hint.userId || !Number.isFinite(expires)
         || Math.min(expires, pending.expires) <= Date.now()) {
       const unexpired = hint.v === 3 && expires > Date.now() && !storage.getItem(gn) && Bkr_konto(hint.userId);
+      if (pending && pending.userId === hint.userId && Math.min(expires, pending.expires) <= Date.now()) dropTabSession(pending, 'idle');
       const pause = !pending && unexpired && !!storage.getItem(rr) && !!storage.getItem(bn);
       const owner = pause ? JSON.stringify({userId:hint.userId, expires}) : null;
       if (pause) storage.setItem(pausedCloudKey, owner);
@@ -411,7 +461,7 @@ async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}t
       if (storage.getItem(gn)) { v.VildaPersistence?.purgeEphemeralData?.(); Pe(false); }
       return false;
     }
-    const current = () => pageGeneration === generation && tabContext.session === pending && pending.expires > Date.now()
+    const current = () => pageActive && pageGeneration === generation && tabContext.session === pending && pending.expires > Date.now()
       && (!ot || ot === installedKey) && JSON.parse(storage.getItem(wn) || 'null')?.userId === pending.userId;
     const ephemeral = pending.ephemeral;
     if (ephemeral) Pe(true);
@@ -444,12 +494,30 @@ async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}t
     }
   }
 }
-async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
+async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return pageActive && ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
 if(f===Se){
   const billing=await n.deriveSyncMaterialFromBundle({dek:y,sis:y});
   if(await v.VildaProAccess?.ensureEntitled?.(billing.slotId)!==true)throw newCloudModeError();
 }
-return await I().putUserMeta(s,u),await I().putRegistryEntry({userId:s,label:a,storageMode:f,createdAtISO:O,lastLoginAtISO:O,passkeyCount:0}),r.deferServerContact===!0&&Bsz_oznacz(s,O),ot=await n.importMasterKeyFromBytes(y),B=new Uint8Array(y),b=s,st=a,Wt=null,lt=f,Pn(),await An(),Zt(y),await Qe(),Ae(),He(),{userId:s,label:a,recoveryKey:l,iterations:o,storageMode:f}}async function Ut(t,e,n){PatientCheckpointCancelChanged(true);ot=await L().importMasterKeyFromBytes(t),B=new Uint8Array(t),b=e,st=n,Wt=null,Zt(t);try{lt=await pn(e)}catch{lt=gt}Pn(),await An(),await Qe(),Buk_instalacja(e,t,"user-removed"),await SyncEpochDiscover(),Ae(),He()}async function Fa(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Nieprawid\u0142owe has\u0142o. Sprawd\u017A, czy Caps Lock nie jest w\u0142\u0105czony.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t);const c=Ke(e);return{userId:t,label:i,needsPasswordReset:!c.ok,passwordPolicy:c.ok?null:c}}async function ja(t,e){const n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");if(!n.isValidRecoveryKeyShape(e))throw new Error("Klucz odzyskiwania ma nieprawid\u0142owy format. Powinien wygl\u0105da\u0107 jak: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKeyFromRecoveryKey(e,r.recoverySalt,r.kdfIterations);let a;try{a=await n.decryptBytes(o,r.encryptedMasterByRecovery.iv,r.encryptedMasterByRecovery.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Ten klucz odzyskiwania nie pasuje do wybranego konta.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;return await Ut(a,t,i),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t),{userId:t,label:i}}function kn(t){const Bkr_u=b;if(yt&&Bkr_u&&v.VildaSyncEpoch) v.VildaSyncEpoch.forgetEphemeralUser(Bkr_u);t==="user-removed-elsewhere"&&Bkr_u&&Bkr_zapiszKarte(Bkr_u);PatientCheckpointCancelChanged(true);try{Bpc_wyczysc()}catch{}Dn(),Zt(B),B=null,it&&(Zt(it),it=null),ot=null,b=null,st=null,Wt=t||"manual",lt=gt,Hn(),t==="user-removed"&&Bkr_cudzaSesja(Bkr_u)||ke();try{yt&&Pe(!1)}catch{}try{ee&&Wt!=="idle"&&va()}catch(e){}try{ur()}catch{}ga(Wt)}
+return await I().putUserMeta(s,u),await I().putRegistryEntry({userId:s,label:a,storageMode:f,createdAtISO:O,lastLoginAtISO:O,passkeyCount:0}),r.deferServerContact===!0&&Bsz_oznacz(s,O),ot=await n.importMasterKeyFromBytes(y),B=new Uint8Array(y),b=s,st=a,Wt=null,lt=f,Pn(),await An(),Zt(y),await Qe(),Ae(),He(),{userId:s,label:a,recoveryKey:l,iterations:o,storageMode:f}}async function Ut(master, account, label, generation = pageGeneration) {
+  PatientCheckpointCancelChanged(true);
+  function validPage() {
+    if (!pageActive || generation !== pageGeneration) { Zt(master); throw Bses_blad(); }
+  }
+  validPage();
+  const key = await L().importMasterKeyFromBytes(master);
+  validPage();
+  ot = key; B = new Uint8Array(master); b = account; st = label; Wt = null; Zt(master);
+  function valid() {
+    validPage();
+    Buk_instalacja(account, master, 'user-removed');
+    if (ot !== key || b !== account) throw Bses_blad();
+  }
+  let mode; try { mode = await pn(account); } catch { mode = gt; }
+  valid(); lt = mode; Pn(); await An(); valid(); await Qe(); valid();
+  await SyncEpochDiscover(); valid(); Ae(); He();
+}
+async function Fa(t,e){const generation=pageGeneration,n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKey(e,r.passwordSalt,Gc2(r));let a;try{a=await n.decryptBytes(o,r.encryptedMasterByPassword.iv,r.encryptedMasterByPassword.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Nieprawid\u0142owe has\u0142o. Sprawd\u017A, czy Caps Lock nie jest w\u0142\u0105czony.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;await Ut(a,t,i,generation),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t);const c=Ke(e);return{userId:t,label:i,needsPasswordReset:!c.ok,passwordPolicy:c.ok?null:c}}async function ja(t,e){const generation=pageGeneration,n=L();if(typeof t!="string"||!t.length)throw new Error("Nieprawid\u0142owy userId.");if(!n.isValidRecoveryKeyShape(e))throw new Error("Klucz odzyskiwania ma nieprawid\u0142owy format. Powinien wygl\u0105da\u0107 jak: XXXX-XXXX-XXXX-XXXX-XXXX-XXXX.");tr(t);const r=await I().getUserMeta(t);if(!r)throw new Error("U\u017Cytkownik nie istnieje.");const o=await n.deriveKeyFromRecoveryKey(e,r.recoverySalt,r.kdfIterations);let a;try{a=await n.decryptBytes(o,r.encryptedMasterByRecovery.iv,r.encryptedMasterByRecovery.data)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);throw er(t),new Error("Ten klucz odzyskiwania nie pasuje do wybranego konta.")}const s=await I().getRegistryEntry(t),i=s&&s.label||qt;return await Ut(a,t,i,generation),await I().updateRegistryEntry(t,{lastLoginAtISO:new Date().toISOString()}),nr(t),{userId:t,label:i}}function kn(t){if (!String(t).startsWith("user-removed")) pageGeneration++;const Bkr_u=b;if(yt&&Bkr_u&&v.VildaSyncEpoch) v.VildaSyncEpoch.forgetEphemeralUser(Bkr_u);t==="user-removed-elsewhere"&&Bkr_u&&Bkr_zapiszKarte(Bkr_u);PatientCheckpointCancelChanged(true);try{Bpc_wyczysc()}catch{}Dn(),Zt(B),B=null,it&&(Zt(it),it=null),ot=null,b=null,st=null,Wt=t||"manual",lt=gt,Hn(),t==="user-removed"&&Bkr_cudzaSesja(Bkr_u)||ke();try{yt&&Pe(!1)}catch{}try{ee&&Wt!=="idle"&&va()}catch(e){}try{ur()}catch{}ga(Wt)}
 // A confirmation belongs to one account operation in this unlocked session. Only the opaque handle leaves the vault.
 const AccountCredentialProofs = new WeakMap();
 const AccountCredentialWrites = new WeakMap();

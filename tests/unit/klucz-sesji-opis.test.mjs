@@ -42,6 +42,8 @@ describe('P-KLUCZ-SESJI-OPIS: klucz sesji w kodzie', () => {
     expect(sejf.DEFAULT_IDLE_LOCK_MS, 'domyślna blokada: 20 minut').toBe(20 * 60 * 1000);
     expect(sejf.CLOUD_ONLY_IDLE_LOCK_MS, 'tryb chmurowy: 10 minut').toBe(10 * 60 * 1000);
 
+    const known = Uint8Array.from({length:32}, (_, index) => index + 1);
+    win.VildaCrypto = { ...win.VildaCrypto, generateMasterKeyBytes: () => known.slice() };
     const teraz = Date.now();
     await sejf.createUser('Haslo-Testowe-123', { iterations: 1, label: 'Fikcyjna Lekarka' });
     const sesja = JSON.parse(win.sessionStorage.getItem('vilda-vault-session-v2'));
@@ -49,8 +51,11 @@ describe('P-KLUCZ-SESJI-OPIS: klucz sesji w kodzie', () => {
     expect(sesja.v).toBe(3);
     expect(Date.parse(sesja.expiresAtISO) - teraz).toBeGreaterThan(19 * 60 * 1000);
     expect(Date.parse(sesja.expiresAtISO) - teraz).toBeLessThanOrEqual(21 * 60 * 1000);
-    for (const k of win.localStorage.klucze()) {
-      expect(win.localStorage.getItem(k)).not.toMatch(/keyB64|qrSyncIdentityB64/);
+    for (const storage of [win.localStorage, win.sessionStorage]) {
+      for (const k of storage.klucze()) {
+        expect(storage.getItem(k)).not.toMatch(/keyB64|qrSyncIdentityB64/);
+        expect(storage.getItem(k)).not.toContain(Buffer.from(known).toString('base64'));
+      }
     }
 
     sejf.lock('manual');

@@ -5,6 +5,7 @@ const tabs = new WeakMap();
 export function loadVaultPanel(win, load) {
   const storage = win.sessionStorage;
   if (!tabs.has(storage)) {
+    win.Document = class { get currentScript() { return this.executingScript; } };
     win.frames = []; win.length = 0;
     tabs.set(storage, win);
   }
@@ -15,7 +16,7 @@ export function loadVaultPanel(win, load) {
   }
   const doc = win.document;
   const original = doc.currentScript;
-  doc.currentScript = {src:new URL('vilda_vault.js', win.location.href).href};
+  doc.executingScript = doc.currentScript = {src:new URL('vilda_vault.js', win.location.href).href};
   try { return load(); }
-  finally { doc.currentScript = original; }
+  finally { doc.currentScript = original; delete doc.executingScript; }
 }
