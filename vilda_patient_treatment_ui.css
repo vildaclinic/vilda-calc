@@ -805,10 +805,6 @@ html.vilda-home-workspace :is(.vhome-treatment, .vpt-ghp-dialog) .vpt-ghp-link {
 .vhome-treatment .vpt-ghp-note { border: var(--border-hairline) solid var(--line); background: var(--card); color: var(--text-2); }
 .vhome-treatment .vpt-ghp-note > svg { flex: none; color: var(--vpt-accent); }
 .vhome-treatment .vpt-ghp-note > span { flex: 1 1 260px; min-width: 0; }
-.vhome-treatment .vpt-ghp-note > .vpt-ghp-link:first-of-type { margin-left: auto; }
-.vhome-treatment .vpt-ghp-note > .vpt-ghp-link { white-space: nowrap; }
-/* Makieta R5: wyróżniony tylko link „Nowa wizyta”. */
-html.vilda-home-workspace .vhome-treatment .vpt-ghp-note > .vpt-ghp-link[data-treatment-action="gh-visit-start"] { font-weight: 600; }
 .vhome-treatment .vpt-ghp-status { background: #e6f4ec; color: #0f6e56; }
 .vhome-treatment .vpt-ghp-status:empty { display: none; }
 .vhome-treatment .vpt-ghp-status.is-error { background: var(--danger-bg); color: #8f1d1d; }
@@ -1346,10 +1342,8 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
   .vhome-treatment .vpt-ghp-actions > :only-child { grid-column: 1 / -1; }
   /* R7:52 (rata 3): „Punkt wsteczny” | „Z tej wizyty” w jednej linii — 15 px, wcięcie 8 px. */
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-actions > .vpt-button { padding: 0 var(--space-8px); font-size: 15px; }
-  .vhome-treatment .vpt-ghp-note > .vpt-ghp-link:first-of-type { margin-left: 0; }
   .vhome-treatment .vpt-ghp-note { row-gap: 0; }
   .vhome-treatment .vpt-ghp-note > span { flex-basis: calc(100% - 30px); }
-  html.vilda-home-workspace .vhome-treatment .vpt-ghp-note > .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-retry > .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   .vhome-treatment .vpt-ghp-start > .vpt-button { flex: 1 1 100%; }
 

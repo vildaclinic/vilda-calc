@@ -130,7 +130,7 @@ describe('lista: kolejność i wiersze', () => {
 });
 
 describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', () => {
-  const linki = (s) => s.linki.map((l) => [l.akcja, l.tekst]);
+  // Notka bez linków wizyty (decyzja właściciela 2026-12-05): model nie ma pola linki i TEKSTY — napisu „Nowa wizyta”.
   it('1: brak modułów', () => {
     expect(M.stanDzialan(we({ gotowe: false }))).toMatchObject({ wiersz: 1, aktywny: false, powod: 'Aplikacja nie wczytała się w całości. Odśwież stronę.' });
   });
@@ -146,18 +146,19 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
     const s = M.stanDzialan(we({ prezentacja: 'okno', wiazanie: null, akcje: { start: { enabled: true }, edit: { enabled: true, label: 'Edytuj wizytę z 17.06.2026' } } }));
     // Rata 3 (decyzja właściciela 2026-12-03, T3): tekst obejmuje też wsteczny, edycję i usuwanie.
     expect(s).toMatchObject({ wiersz: 4, aktywny: false, powod: 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.' });
-    expect(s.linki).toEqual([]);
+    expect(s).not.toHaveProperty('linki');
   });
-  it('5: bez otwartej wizyty (tylko odczyt): linki z Gabinetu; edycja tylko przy pokazanej najnowszej', () => {
+  it('5: bez otwartej wizyty (tylko odczyt): bez linków wizyty (2026-12-05); zdanie o edycji tylko przy pokazanej najnowszej', () => {
     const akcje = { start: { enabled: true }, edit: { enabled: true, label: 'Edytuj wizytę z 17.06.2026' } };
     let s = M.stanDzialan(we({ wiazanie: null, zrodlo: 'pokazana', akcje, pokazanaNajnowsza: true }));
     expect(s).toMatchObject({ wiersz: 5, rodzaj: 'lista', powod: 'Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.' });
-    expect(linki(s)).toEqual([['gh-visit-start', 'Nowa wizyta'], ['gh-visit-edit', 'Edytuj wizytę z 17.06.2026']]);
+    expect(s).not.toHaveProperty('linki');
     s = M.stanDzialan(we({ wiazanie: null, zrodlo: 'pokazana', akcje, pokazanaNajnowsza: false }));
     expect(s.powod).toBe('Punkt z tej wizyty dodasz w rozpoczętej wizycie.');
-    expect(linki(s)).toEqual([['gh-visit-start', 'Nowa wizyta']]);
+    expect(s).not.toHaveProperty('linki');
     s = M.stanDzialan(we({ wiazanie: null, zrodlo: 'pokazana', akcje: null }));
-    expect(linki(s)).toEqual([]);
+    expect(s).not.toHaveProperty('linki');
+    expect(T).not.toHaveProperty('linkNowa');
   });
   it('5n: pacjent bez punktów bez otwartej wizyty — „Włącz leczenie z tej wizyty” nieaktywny', () => {
     const akcje = { start: { enabled: true }, edit: { enabled: true, label: 'Edytuj wizytę z 17.06.2026' } };
@@ -188,7 +189,9 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
   it('7: wizyta chwilowo zajęta (np. „Zapisz zmiany” w nagłówku) — oczekiwanie, nie wiersz 6 ani 5', () => {
     const blokada = { blocked: true, message: 'Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.' };
     expect(M.stanDzialan(we({ zajeta: true, wiazanie: blokada }))).toMatchObject({ wiersz: 7, aktywny: false, oczekiwanie: true, powod: null });
-    expect(M.stanDzialan(we({ zajeta: true, wiazanie: null, zrodlo: 'pokazana' }))).toMatchObject({ wiersz: 7, powod: null, linki: [] });
+    const s7 = M.stanDzialan(we({ zajeta: true, wiazanie: null, zrodlo: 'pokazana' }));
+    expect(s7).toMatchObject({ wiersz: 7, powod: null });
+    expect(s7).not.toHaveProperty('linki');
     // Zapis przez aktor modułu ma pierwszeństwo (status „Zapisywanie wizyty…”); wizyta niezajęta — dalej wiersz 6.
     expect(M.stanDzialan(we({ zajeta: true, zapisywanie: true, wiazanie: blokada }))).toMatchObject({ wiersz: 3 });
     expect(M.stanDzialan(we({ zajeta: false, wiazanie: blokada }))).toMatchObject({ wiersz: 6 });
@@ -444,37 +447,37 @@ describe('rata 3 — stan działań: wsteczny, „Edytuj”, usuwanie (tabela st
     expect(s).toMatchObject({ wiersz: 5, aktywny: false, powod: `${PIERWSZE} Punkt wsteczny i edycję możesz zrobić teraz.`,
       zmiany: AKTYWNE, kanal: 'poprawka', podstanOdczytu: '5a', powtorzoneId: false,
       edycjaWierszy: { aktywne: true, powod: null }, usuwanie: { aktywne: true, powod: null } });
-    expect(s.linki.map((l) => l.akcja)).toEqual(['gh-visit-start', 'gh-visit-edit']);
+    expect(s).not.toHaveProperty('linki');
   });
-  it('5a przy nieaktywnym linku edycji Gabinetu (KR-7c): pierwsze zdanie bezWizytyNowa, zmiany nadal aktywne', () => {
+  it('5a przy nieaktywnej edycji wizyty w nagłówku Gabinetu (KR-7c): pierwsze zdanie bezWizytyNowa, zmiany nadal aktywne', () => {
     const s = M.stanDzialan(odczyt({ pokazanaNajnowsza: false }));
     expect(s).toMatchObject({ powod: 'Punkt z tej wizyty dodasz w rozpoczętej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.',
       zmiany: AKTYWNE, kanal: 'poprawka' });
-    expect(s.linki.map((l) => l.akcja)).toEqual(['gh-visit-start']);
+    expect(s).not.toHaveProperty('linki');
   });
   it('5b–5e: najnowsza nieznana (oczekiwanie), starsza wizyta (T5), ta sama wersja innej rewizji (T6), błąd odczytu (T7)', () => {
-    // Stany jak w bloku: pokazanaNajnowsza (link „Edytuj wizytę z …”, rata 2) liczy się z tej samej pamięci najnowszej wizyty
-    // co najnowszaWersja, po samym snapshotId — fałsz, gdy najnowsza nieznana, błędna albo inna (5b, 5c, 5e); prawda przy
-    // tym samym snapshotId (5d). Bez linku edycji pierwsze zdanie notki to bezWizytyNowa.
+    // Stany jak w bloku: pokazanaNajnowsza (edycja wizyty w nagłówku Gabinetu, rata 2) liczy się z tej samej pamięci najnowszej
+    // wizyty co najnowszaWersja, po samym snapshotId — fałsz, gdy najnowsza nieznana, błędna albo inna (5b, 5c, 5e); prawda przy
+    // tym samym snapshotId (5d). Bez edycji wizyty pierwsze zdanie notki to bezWizytyNowa. Żaden podstan nie ma linków wizyty.
     const NOWA = 'Punkt z tej wizyty dodasz w rozpoczętej wizycie.';
     const b = M.stanDzialan(odczyt({ najnowszaWersja: undefined, pokazanaNajnowsza: false }));
     expect(b).toMatchObject({ wiersz: 5, powod: NOWA, zmiany: nieaktywne(NOWA, true), kanal: null, podstanOdczytu: '5b',
       edycjaWierszy: { aktywne: false, powod: NOWA } });
-    expect(b.linki.map((l) => l.akcja)).toEqual(['gh-visit-start']);
+    expect(b).not.toHaveProperty('linki');
     const c = `${NOWA} Punkt wsteczny i edycję zrobisz w najnowszej wizycie.`;
     const sc = M.stanDzialan(odczyt({ najnowszaWersja: { snapshotId: 'fikc-s3', rev: 1 }, pokazanaNajnowsza: false }));
     expect(sc).toMatchObject({ powod: c, zmiany: nieaktywne(c), kanal: null, podstanOdczytu: '5c', usuwanie: { aktywne: false, powod: c } });
     expect(sc.powod).toBe('Punkt z tej wizyty dodasz w rozpoczętej wizycie. Punkt wsteczny i edycję zrobisz w najnowszej wizycie.');
-    // Bez linku „Edytuj wizytę z …” (starszej wizyty nie edytuje się z Karty) — tylko „Nowa wizyta”.
-    expect(sc.linki.map((l) => l.akcja)).toEqual(['gh-visit-start']);
+    // Notka bez linków wizyty (2026-12-05) — także przy starszej wizycie.
+    expect(sc).not.toHaveProperty('linki');
     const dd = `${PIERWSZE} Ta wizyta zmieniła się w innym miejscu. Otwórz ją ponownie z historii, aby dodać albo poprawić punkt.`;
     const sd = M.stanDzialan(odczyt({ najnowszaWersja: { snapshotId: 'fikc-s2', rev: 4 } }));
     expect(sd).toMatchObject({ powod: dd, zmiany: nieaktywne(dd), podstanOdczytu: '5d' });
-    expect(sd.linki.map((l) => l.akcja)).toEqual(['gh-visit-start', 'gh-visit-edit']);
+    expect(sd).not.toHaveProperty('linki');
     const e = `${NOWA} Nie można teraz sprawdzić, czy to najnowsza wizyta. Otwórz ją ponownie z historii.`;
     const se = M.stanDzialan(odczyt({ najnowszaWersja: 'blad', pokazanaNajnowsza: false }));
     expect(se).toMatchObject({ powod: e, zmiany: nieaktywne(e), podstanOdczytu: '5e' });
-    expect(se.linki.map((l) => l.akcja)).toEqual(['gh-visit-start']);
+    expect(se).not.toHaveProperty('linki');
     expect(M.stanDzialan(odczyt({ najnowszaWersja: null, pokazanaNajnowsza: false }))).toMatchObject({ powod: e, podstanOdczytu: '5e' });
   });
   it('KR-7: przeglądanie bez zapisu wersji (snapshotId), requiresLatest, tryb inny niż przeglądanie — zmiany nieaktywne, notka raty 2', () => {
