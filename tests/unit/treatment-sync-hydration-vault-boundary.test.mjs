@@ -1,3 +1,4 @@
+import { applyNotebookVaultDelta, restoreNotebookVaultBaseline } from '../../tools/notebook-vault-delta.mjs';
 import { applySyncImportSource, priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 import { transformSource } from '../../tools/source-byte-delta.mjs';
 import { applyBackupVisitFingerprintDelta, restoreBackupVisitFingerprintBaseline } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
@@ -48,8 +49,10 @@ describe('treatment sync hydration exact outer Vault layer', () => {
 
     const qrLayer = JSON.parse(read('tests/fixtures/qr-pairing-source-delta.json'))['vilda_vault.js'];
     expect(qrLayer.baseSHA256).toBe(gateLayer.integratedSHA256);
-    expect(transformSource(gateImage, false, qrLayer)).toBe(deployedVault);
-    expect(transformSource(deployedVault, true, qrLayer)).toBe(gateImage);
+    const qrImage = transformSource(gateImage, false, qrLayer);
+    expect(transformSource(qrImage, true, qrLayer)).toBe(gateImage);
+    expect(applyNotebookVaultDelta(qrImage)).toBe(deployedVault);
+    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(qrImage);
     expect(native(deployedVault)).toBe(native(gateImage));
   });
   it.each([
