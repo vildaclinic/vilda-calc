@@ -37101,7 +37101,7 @@ względem `audyt` `ae26e072`.
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
 ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
-## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.693, `vilda_shell.js` 103, `vilda_chrome.js` 383, `ios26-ui.js` 50, 2026-12-05)
+## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.694, `vilda_shell.js` 103, `vilda_chrome.js` 383, `ios26-ui.js` 50, 2026-12-05)
 
 **Zmiana kliniczna: NIE (zmiana funkcjonalna: nawigacja); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, sejf, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-05 („2a”: przekierować każdego, kto otwiera stronę główną; „3a”: zastąpić przełącznik „Szybki dock (wersja testowa)” przełącznikiem „Otwieraj stronę główną w powłoce aplikacji”, po makiecie) po pytaniu: „jak wejdę na stronę …/vilda-calc/index.html i się zaloguję i kliknę na Szybka ścieżka … to nadal jestem na stronie index.html — tak ma być? kiedy się włącza ta powłoka?”.
 
@@ -37141,9 +37141,9 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 - Zaktualizowane asercje istniejących testów (przyczyna: `/app.html` celowo w rdzeniu i w `OPTIONAL_DOCUMENTS`; znak workera w `index.html`): `tests/unit/sw-precache-stron.test.mjs` — kolejka opcjonalna zaczyna się od dokumentów spoza rdzenia; `tests/support/worker-navigation-bytes.mjs` — oczekiwane bajty `index.html` podanego przez worker zawierają też znak `data-vilda-shell-worker`; pozostałe asercje bez zmian.
 - Design system: `npm run design-system -- --strict` i kontrola podglądu `SettingItem` bez uwag.
 
-**Wersje.** `vilda_shell.js` 102 → 103 (+ `app.html`), `vilda_chrome.js` 382 → 383, `ios26-ui.js` 49 → 50, `vilda_gh_therapy_resource_audit.js` 39 → 40 (zawiera odwołanie do `ios26-ui.js`), wpisy precache (append-only), `SW_VERSION` 1.1.692 → 1.1.693 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `vilda_smoke_tests.js`, `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`5d6fcef`); 22 strony z nowymi `?v=`.
+**Wersje.** `vilda_shell.js` 102 → 103 (+ `app.html`), `vilda_chrome.js` 382 → 383, `ios26-ui.js` 49 → 50, `vilda_gh_therapy_resource_audit.js` 39 → 40 (zawiera odwołanie do `ios26-ui.js`), wpisy precache (append-only), `SW_VERSION` 1.1.693 → 1.1.694 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `vilda_smoke_tests.js`, `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`998fe80`, po scaleniu #1209); 22 zasoby SW ze zmianą.
 
-**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; akceptacja makiety przełącznika; wyszukiwarki (patrz „Ograniczenia”: pominąć znane roboty po `User-Agent`, dodać w `app.html` adres kanoniczny strony głównej albo zostawić); scalenie i wdrożenie. Ten PR, P-BLOKADA-POWLOKI i P-WYJSCIE-W-APLIKACJI nadają `SW_VERSION` 1.1.693 — PR scalany później scala `audyt` i ponownie uruchamia `npm run podbij-wersje`.
+**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; akceptacja makiety przełącznika; wyszukiwarki (patrz „Ograniczenia”: pominąć znane roboty po `User-Agent`, dodać w `app.html` adres kanoniczny strony głównej albo zostawić); scalenie i wdrożenie. Ten PR i równoległe P-BLOKADA-POWLOKI oraz P-WYJSCIE-W-APLIKACJI nadają tę samą kolejną `SW_VERSION` (P-BLOKADA-POWLOKI także `vilda_chrome.js`) — PR scalany później scala `audyt` i ponownie uruchamia `npm run podbij-wersje`.
 
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
