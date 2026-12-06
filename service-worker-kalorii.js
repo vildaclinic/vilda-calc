@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.696';
+const SW_VERSION = '1.1.697';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -98,6 +98,7 @@ const SW_FETCH_CACHE_STRATEGY_AUDIT = Object.freeze({
 const CORE_SHELL_URLS = [
   ROOT_DOCUMENT,
   '/manifest.json',
+  '/inter-font.css?v=1',
   '/vilda_clinical_crypto.js?v=1',
   '/vilda_clinical_crypto.js?v=2',
   '/vilda_patient_checkpoint_store.js?v=1',
@@ -6395,8 +6396,14 @@ function isSyncHost(input) {
   return host === 'sync.vildasync.com' || host === 'vilda-sync.maciej-4b9.workers.dev';
 }
 
+function isRetiredFontHost(input) {
+  const host = toURL(input)?.hostname;
+  return host === 'fonts.googleapis.com' || host === 'fonts.gstatic.com';
+}
+
 function requiresFreshNetwork(request) {
   return isSyncHost(request)
+    || isRetiredFontHost(request)
     || request.headers.has('authorization')
     || request.headers.has('x-auth-token-hash')
     || request.cache === 'no-store'
@@ -8162,9 +8169,13 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-e8af58486527.json",
-  "sha256": "e8af5848652730cfd2b9c7a36682859b2c1e17776cc3b57886109eb794b2086b",
+  "url": "/runtime/visit-ui-precache/precache-a8e5f5dc98e2.json",
+  "sha256": "a8e5f5dc98e22fc176facee03587b0580825d96631796adc72f6ba04df30b615",
   "files": [
+    {
+      "url": "/inter-font.css?v=1",
+      "sha256": "510acd46189e4d0d7078b40f62a5f9dc104c6d92a4d890259d22e6ceb32c427f"
+    },
     {
       "url": "/vilda_ui_intents.js?v=5",
       "sha256": "926f3ef66fffd8c2b587aa72ae9db163c07622cbf72d4869e988c4bb43436f1f"
@@ -8540,6 +8551,7 @@ function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECAC
 
 function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShellCaches = []) {
   const types = new Map([
+    ['/inter-font.css', 'text/css; charset=utf-8'],
     ['/vilda_ui_intents.js', 'text/javascript; charset=utf-8'],
     ['/vilda_przerwana_praca.js', 'text/javascript; charset=utf-8'],
     ['/vilda_docpro_visit_guard.js', 'text/javascript; charset=utf-8'],
@@ -8805,7 +8817,7 @@ async function installShell() {
 async function migrateOldRuntimeCaches(keys) {
   const runtimeCache = await caches.open(RUNTIME_CACHE);
 
-  // The unversioned runtime cache survives worker updates, including old sync responses.
+  // Remove responses and metadata that must not survive an update, including old font stylesheets.
   for (const request of await runtimeCache.keys()) {
     if (requiresFreshNetwork(request)) {
       await deleteRuntimeCacheEntry(runtimeCache, request);
@@ -8814,7 +8826,7 @@ async function migrateOldRuntimeCaches(keys) {
       const encoded = getPathname(request).slice(RUNTIME_METADATA_CACHE_KEY_PREFIX.length);
       let url;
       try { url = decodeURIComponent(encoded); } catch { continue; }
-      if (isSyncHost(url)) await runtimeCache.delete(request);
+      if (isSyncHost(url) || isRetiredFontHost(url)) await runtimeCache.delete(request);
     }
   }
 
@@ -8891,8 +8903,9 @@ self.addEventListener('fetch', (event) => {
     } else if (requiresFreshNetwork(request)) event.respondWith(fetch(request, { cache: 'no-store' }));
     return;
   }
-  // Cross-origin scripts without SRI must never be served from the runtime cache.
-  if (request.destination === 'script' && !isSameOrigin(request) && !request.integrity) return;
+  // Cross-origin styles and scripts without a content pin bypass the runtime cache.
+  if (!isSameOrigin(request) && !request.integrity &&
+      (request.destination === 'script' || request.destination === 'style')) return;
   if (isRuntimeMetadataRequest(request)) return;
 
   if (isNavigationRequest(request)) {

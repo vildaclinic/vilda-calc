@@ -14,8 +14,7 @@ import { expect, test } from '../support/test-czas.mjs';
 //
 // CO JEST ZAMROŻONE, żeby obraz był powtarzalny:
 //   • zegar strony — fikstura z tests/support/test-czas.mjs (wspólna chwila zestawu e2e);
-//   • sieć — żądania poza serwerem testowym są odrzucane, także Google Fonts: strona renderuje się
-//     czcionką zapasową ze stosu, tą samą na każdym runnerze, bez zależności od cudzego serwera;
+//   • sieć — żądania poza serwerem testowym są odrzucane; Inter pochodzi z plików wydania;
 //   • animacje i kursor — opcje toHaveScreenshot w konfiguracji;
 //   • bramka regulaminu i baner zgody analitycznej — ustawione w storage przed pierwszym skryptem;
 //   • service worker — zablokowany, żeby baner aktualizacji nie wchodził w kadr.

@@ -1,2 +1,3 @@
 # Preserve the exact bytes covered by Subresource Integrity.
 /xlsx.full.min.js -text
+/inter-font.css text eol=lf

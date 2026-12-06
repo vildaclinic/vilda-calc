@@ -3,6 +3,10 @@
   "version": 1,
   "files": [
     {
+      "path": "inter-font.css?v=1",
+      "sha256": "510acd46189e4d0d7078b40f62a5f9dc104c6d92a4d890259d22e6ceb32c427f"
+    },
+    {
       "path": "vilda_ui_intents.js?v=5",
       "sha256": "926f3ef66fffd8c2b587aa72ae9db163c07622cbf72d4869e988c4bb43436f1f"
     },
@@ -264,9 +268,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-e8af58486527.json",
-    "sha256": "e8af5848652730cfd2b9c7a36682859b2c1e17776cc3b57886109eb794b2086b",
-    "byteLength": 2949306
+    "path": "runtime/visit-ui-precache/precache-a8e5f5dc98e2.json",
+    "sha256": "a8e5f5dc98e22fc176facee03587b0580825d96631796adc72f6ba04df30b615",
+    "byteLength": 3039765
   },
   "historicalPacks": [
     {
@@ -578,6 +582,11 @@
       "path": "runtime/visit-ui-precache/precache-f4edf7cc32eb.json",
       "sha256": "f4edf7cc32eb863636208d72a8bca3af79272d9d8ea8643b914c6e097da2fdf2",
       "byteLength": 2949018
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-e8af58486527.json",
+      "sha256": "e8af5848652730cfd2b9c7a36682859b2c1e17776cc3b57886109eb794b2086b",
+      "byteLength": 2949306
     }
   ]
 }

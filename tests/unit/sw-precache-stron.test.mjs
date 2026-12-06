@@ -359,7 +359,8 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // The home UI files join the existing verified transport. Their own
     // cache keys remain required; the single archive keeps the 600-request cap.
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
-    expect(ZASOBY_WIZYT.size).toBe(65);
+    expect(ZASOBY_WIZYT.size).toBe(66);
+    expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
@@ -767,7 +768,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
   });
 });
 
-it('synchronizacja, Authorization i no-store zawsze pobierają świeżą odpowiedź', async () => {
+it('synchronizacja, wycofany dostawca fontów, Authorization i no-store zawsze pobierają świeżą odpowiedź', async () => {
   const events = {};
   let reads = 0;
   uruchomSW({ events, fetch: async (_request, options) => {
@@ -776,6 +777,8 @@ it('synchronizacja, Authorization i no-store zawsze pobierają świeżą odpowie
   } });
   // Brak Cache Storage w tej atrapie wykrywa także niezamierzony odczyt lub zapis.
   const tests = [
+    new Request('https://fonts.googleapis.com/css2?family=Inter'),
+    new Request('https://fonts.gstatic.com/s/inter/test.woff2'),
     new Request('https://sync.vildasync.com/fikcyjny-test'),
     new Request('https://vilda-sync.maciej-4b9.workers.dev/fikcyjny-test'),
     new Request('https://przyklad.test/zasob', { headers: { Authorization: 'Bearer fikcyjny' } }),
@@ -787,4 +790,15 @@ it('synchronizacja, Authorization i no-store zawsze pobierają świeżą odpowie
     events.fetch({ request, respondWith(promise) { promised = promise; } });
     expect(await (await promised).text()).toBe(String(index + 1));
   }
+});
+
+
+it('zewnętrzny arkusz bez pinu integralności omija pamięć czasu działania', () => {
+  const events = {};
+  uruchomSW({ events });
+  const request = new Request('https://przyklad.test/font.css');
+  Object.defineProperty(request, 'destination', { value: 'style' });
+  let intercepted = false;
+  events.fetch({ request, respondWith() { intercepted = true; } });
+  expect(intercepted).toBe(false);
 });

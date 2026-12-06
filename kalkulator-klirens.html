@@ -14,8 +14,8 @@
     script-src  'self' 'unsafe-inline'
                 https://cdnjs.cloudflare.com
                 https://cdn.jsdelivr.net;
-    style-src   'self' 'unsafe-inline' https://fonts.googleapis.com;
-    font-src    'self' https://fonts.gstatic.com data:;
+    style-src   'self' 'unsafe-inline';
+    font-src    'self' data:;
     img-src     'self' data: blob: https:;
     connect-src 'self'
                 https://vilda-sync.maciej-4b9.workers.dev
@@ -203,9 +203,7 @@
 <script defer src="inline_kalkulator_klirens_00.js?v=1"></script>
 <link href="ios26-v2.css?v=27" rel="stylesheet" />
     <!-- Use the same Inter font as the main site -->
-    <link rel="preconnect" href="https://fonts.googleapis.com">
-    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/></noscript>
+    <link href="inter-font.css?v=1" rel="stylesheet" integrity="sha384-HFkvSrtjfh9hkfrEw9JF1Bc9EnTmx2ACH4h5awq+xrThDSUn6azodN+j91FoHdq0">
     <!-- Load Lucide icons library (used for the scroll‑to‑top button) -->
     <script src="lucide.min.js?v=1" defer></script>
 <!-- Usunięto PWA: link manifestu i meta tagi dla PWA -->
