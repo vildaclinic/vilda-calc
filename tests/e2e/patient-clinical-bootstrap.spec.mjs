@@ -42,7 +42,8 @@ async function routeHarness(context) {
   const html = scripts => '<!doctype html><meta charset="utf-8"><title>Fictional patient bootstrap</title>'
     + '<script>localStorage.setItem("vildaRetention", "0")</script>' + scripts.map(script).join('');
   await context.route('**' + PAGE, route => route.fulfill({ contentType: 'text/html; charset=utf-8',
-    body: html([...modules, 'vilda_retention.js', 'vilda_care_plan_model.js',
+    body: html([...modules, 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js',
+      'vilda_retention.js', 'vilda_care_plan_model.js',
       'vilda_care_template_model.js', 'vilda_care_template_store.js', 'vilda_vault.js']),
   }));
   await context.route('**' + COLD_PAGE, route => route.fulfill({ contentType: 'text/html; charset=utf-8',
@@ -122,6 +123,8 @@ async function nativeVault(page) {
     const database = vault.USER_DB_PREFIX + userId;
     const db = await observer.openExisting(database);
     try {
+      // Account creation schedules the data scrub. Its metadata write must finish before the checkpoint baseline.
+      await expectFictionalAccountReady(db);
       await new Promise((resolve, reject) => {
         const tx = db.transaction('meta', 'readwrite');
         // Unknown metadata stays typed. Include values that JSON would lose.
@@ -141,6 +144,20 @@ async function nativeVault(page) {
     const before = await observer.snapshot(database);
     window.__fictionalBootstrap = { vault, observer, userId, patientId, noteId: note.id,
       deletedNoteId: deletedNote.id, deletedPatientId: deletedPatient.patientId, database, before, changes };
+
+    async function expectFictionalAccountReady(database) {
+      const deadline = performance.now() + 12000;
+      for (;;) {
+        const ready = await new Promise((resolve, reject) => {
+          const request = database.transaction('meta').objectStore('meta').get('singleton');
+          request.onsuccess = () => resolve(request.result?.clinicalScrubDoneV1);
+          request.onerror = () => reject(request.error);
+        });
+        if (ready) return;
+        if (performance.now() > deadline) throw Error('Fictional account initialization timed out');
+        await new Promise(resolve => setTimeout(resolve, 100));
+      }
+    }
   }, PASSWORD);
 }
 
