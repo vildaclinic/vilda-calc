@@ -996,8 +996,8 @@
   "sha256": "dc0927136f9be6aa28b74a6cc9e321e5ef27e0cec7329c5784c3a61ea9c84cb7"
  },
  "ios26-ui.js": {
-  "v": 49,
-  "sha256": "435767f76c06f31cf40dac2050526d38cbc9cf3de74e6667d4752651e8d8b8a0"
+  "v": 50,
+  "sha256": "364fd5d11057ee0c708cfe9fe047fb78ffad98e3e3f8ac8f431d1d6276bd645e"
  },
  "ios26-v2.css": {
   "v": 27,
@@ -1292,8 +1292,8 @@
   "sha256": "dedd44cffa688256680f3e2dc351eb6ba58679b3e85decbca545282166cbf95c"
  },
  "vilda_chrome.js": {
-  "v": 382,
-  "sha256": "af2400cce4adee7ea2a3f6b931363f6ab7116327e4ac5f3aae6a7b572fa0cd53"
+  "v": 383,
+  "sha256": "027c3d073cb86d8f9ce27fa6a0b49f2ed5513d379155cf31ed98c52a751bee89"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1528,8 +1528,8 @@
   "sha256": "7c0c3219853e1fba70d40b9866b163a4f226acc79ca8f86352a1648d9e28dab5"
  },
  "vilda_gh_therapy_resource_audit.js": {
-  "v": 39,
-  "sha256": "4fa22efad73a9cf5210bd21e7d79447b54b61a2b4c67c90763b1d7b158d79b8b"
+  "v": 40,
+  "sha256": "5c438c790f4ec4cf2582ba1bd50df3209a60ffdb8af0c5671d7577db3efbfe48"
  },
  "vilda_global_search.css": {
   "v": 2,
@@ -2228,8 +2228,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 102,
-  "sha256": "565159c7926e20724762d22806145731ad1ffa5958617b48f79e2d15e00912a7"
+  "v": 103,
+  "sha256": "a79da2b18a27a06175e38d8ee5b712bf597349624c6636ceaa563c67492873c0"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,
