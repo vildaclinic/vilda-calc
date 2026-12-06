@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Audyt Terminarza 2026-09-02, I10/D5/D6 — strażnicy prezentacji na REALNEJ stronie terminarz.html
@@ -616,4 +617,48 @@ test.describe('Siatka nie wychodzi poza dobę, a ogon dyżuru widać następnego
     expect(zeton.tekst).toContain('do 07:00');
     expect(zeton.noteId, 'żeton wskazuje niedzielny wpis').toBe(id);
   });
+});
+
+test('CSV grafiku i listy oczekujących zachowuje etykiety, daty oraz godziny', async ({ page }) => {
+  const { today } = await otworzTerminarz(page);
+  const name = '\u200b+Fikcyjna Etykieta';
+  const procedure = '@Próba listy';
+  const title = 'Fikcyjny opis; "część druga"';
+  const pid = await zapiszPacjenta(page, name);
+  const visit = await zapiszNotatke(page, {
+    patientId: pid, title, category: 'followup', dueDateISO: today, dueTime: '08:30', durationMin: 30,
+  });
+  await zapiszNotatke(page, { patientId: pid, title: procedure, category: 'procedura', procedureType: procedure });
+  await page.evaluate((label) => window.VildaVault.setWaitlistSchedule(label, {
+    dateISO: '2027-05-03', time: '11:00',
+  }), procedure);
+
+  async function downloadCsv(previewText) {
+    await klik(page, '#tzPrintBtn');
+    await expect(page.frameLocator('#tzPdPv').locator('body')).toContainText(previewText);
+    const [download] = await Promise.all([page.waitForEvent('download'), klik(page, '#tzPdCsv')]);
+    const bytes = await readFile(await download.path());
+    expect([...bytes.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf]);
+    const csv = bytes.subarray(3).toString('utf8');
+    expect(csv.endsWith('\r\n')).toBe(true);
+    await klik(page, '#tzPdCancel');
+    return { csv, file: download.suggestedFilename() };
+  }
+
+  await page.evaluate(() => window.VildaTerminarz.setView('day'));
+  await odswiez(page);
+  const visits = await downloadCsv(name);
+  expect(visits.file).toBe('grafik_' + today + '.csv');
+  expect(visits.csv).toContain("Data;Godzina;Pacjent;Kategoria;Status;Tytuł / uwaga\r\n");
+  expect(visits.csv).toContain(today + ";08:30–09:00;'" + name + ';');
+  expect(visits.csv).toContain(';"Fikcyjny opis; ""część druga"""\r\n');
+
+  await page.evaluate(() => window.VildaTerminarz.setView('waitlist'));
+  await odswiez(page);
+  const waitlist = await downloadCsv(procedure);
+  expect(waitlist.file).toBe('lista-oczekujacych_wszystkie.csv');
+  expect(waitlist.csv).toContain("Procedura;Pacjent;Priorytet;Czeka od;Czas oczekiwania;Termin listy\r\n");
+  expect(waitlist.csv).toContain("'" + procedure + ";'" + name + ";zwykły;" + today + ";");
+  expect(waitlist.csv).toContain(';03.05.2027, godz. 11:00\r\n');
+  expect(await page.evaluate(async id => (await window.VildaVault.getPatientNote(id)).title, visit)).toBe(title);
 });
