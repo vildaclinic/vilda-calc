@@ -9,7 +9,7 @@ import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
   BLOCK, DIALOG, GH, HEADER, NATIVE, TREATMENT, quiet, measure, point, setup, newVisit, openTreatment, encounter, visitRows, visitRow, watchStates, seenStates,
   startDeliveryLog, deliveries, fill, fieldValues, invalidFields, openRetro, working, watchBlock, blockLog, comparison,
-  showSavedVisit, correctInVault, historyRows, copies
+  showSavedVisit, correctInVault, historyRows, copies, editVisitFromHeader
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -202,7 +202,7 @@ test('walidacja przy kliknięciu: wszystkie złe pola naraz z aria-invalid (tak�
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (12 l. 3 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
 });
 
-test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczny” i „Edytuj” aktywne, notka R5 dosłownie z linkami wizyty; okno R9 z tekstami „Tylko odczyt”', async ({ page }) => {
+test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczny” i „Edytuj” aktywne, notka R5 dosłownie, bez linków wizyty (decyzja właściciela 2026-12-05); okno R9 z tekstami „Tylko odczyt”', async ({ page }) => {
   page.on('dialog', d => d.accept());
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wsteczny-Odczyt' });
   const before = await visitRows(frame, id);
@@ -217,7 +217,9 @@ test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczn
   const note = 'Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.';
   await expect(add).toHaveAccessibleDescription(note);
   await expect(block.locator('.vpt-ghp-note > span')).toHaveText(note);
-  await expect(block.locator('.vpt-ghp-note').getByRole('button')).toHaveText(['Nowa wizyta', 'Edytuj wizytę z 17.06.2026']);
+  // Bez „Nowa wizyta” i „Edytuj wizytę z …” w notce — te działania są w nagłówku Gabinetu (odstępstwo od R5, 2026-12-05).
+  await expect(block.locator('.vpt-ghp-note').getByRole('button')).toHaveCount(0);
+  await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(block.locator('tbody [data-treatment-action="gh-edit"]')).toHaveCount(3);
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeEnabled();
   // 1440 px: szerokości kolumn R1/R5 (150, 170, 120, 150, pomiar, 90 px) i wiersze z „Edytuj” 57 px (odstęp 10 px nad i pod
@@ -375,9 +377,10 @@ test('„Tylko odczyt” (5a): „Zapisz i dodaj kolejny” ×2 i „Zamknij” 
   expect(await working(frame)).toEqual([...POINTS.map(p => p.id), rows[0].points[4].id, rows[0].points[5].id]);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
   expect((await visitRows(frame, id)).length, 'bez nowej wizyty').toBe(3);
-  // Porównanie w Analizie (wymaga zgodnej rewizji pokazanej) i „Edytuj wizytę z …”.
+  // Porównanie w Analizie (wymaga zgodnej rewizji pokazanej) i „Edytuj wizytę z …” z nagłówka Gabinetu (notka bez linków wizyty).
   await comparison(frame);
-  await frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true }).click();
+  await expect(frame.locator(`${BLOCK} [data-treatment-action^="gh-visit-"]`)).toHaveCount(0);
+  await editVisitFromHeader(frame, 'Edytuj wizytę z 17.06.2026');
   await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('edit');
   expect(await encounter(frame, id)).toMatchObject({ visitId: latest.visitId, revision: latest.rev + 2 });
   await expect(frame.locator('.vhome-gabinet-message')).toHaveText('');
@@ -393,6 +396,7 @@ test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji
   await showSavedVisit(frame, id, older.visitId);
   await expect(block).toHaveAttribute('data-gh-points-state', '5');
   await expect(note).toHaveText(/ Punkt wsteczny i edycję zrobisz w najnowszej wizycie\.$/);
+  await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(retro).toBeDisabled();
   await expect(retro).toHaveAccessibleDescription(/Punkt wsteczny i edycję zrobisz w najnowszej wizycie\.$/);
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeDisabled();
@@ -405,6 +409,7 @@ test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji
   expect(rev).toBe(latest.rev + 1);
   await expect(retro).toBeDisabled({ timeout: 15_000 });
   await expect(note).toHaveText(/ Ta wizyta zmieniła się w innym miejscu\. Otwórz ją ponownie z historii, aby dodać albo poprawić punkt\.$/);
+  await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeDisabled();
   expect((await visitRows(frame, id))[0].points).toEqual(latest.points);
   // Ponowne otwarcie najnowszej (nowa rewizja) — znowu 5a.
@@ -421,6 +426,7 @@ test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji
   await showSavedVisit(frame, id, older.visitId);
   await showSavedVisit(frame, id, latest.visitId);
   await expect(note).toHaveText(/ Nie można teraz sprawdzić, czy to najnowsza wizyta\. Otwórz ją ponownie z historii\.$/, { timeout: 15_000 });
+  await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(retro).toBeDisabled();
 });
 
@@ -478,6 +484,7 @@ test('przeładowanie widoku nieudane: „Zapisano poprawkę. Otwórz wizytę pon
   await expect(retry).toBeVisible();
   // Notka bez „zmieniła się w innym miejscu” (to zmiana z tej karty); zmiany nieaktywne do przeładowania.
   await expect(block.locator('.vpt-ghp-note > span').first()).toHaveText('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.');
+  await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeDisabled();
   // Bez ponowienia automatycznego.
   await page.waitForTimeout(4_000);

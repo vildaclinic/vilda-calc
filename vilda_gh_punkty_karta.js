@@ -32,7 +32,8 @@
  * — „Nie usunięto:”, decyzja P-7); stanDzialan dokłada stan „zmian” (wsteczny,
  * „Edytuj”, usuwanie) i kanał zapisu ('wizyta' | 'poprawka'). Bez nowych wzorów i progów.
  * Blok: „Dodaj punkt wsteczny” przed „Dodaj punkt z tej wizyty”, szósta kolumna z „Edytuj” (na wąskim bloku i telefonie
- * link na końcu drugiej linii), notka R5, ostrzeżenie o powtórzonym identyfikatorze; fokus po kluczu punktu (dataset, nie
+ * link na końcu drugiej linii), notka R5 (od 2026-12-05 bez linków „Nowa wizyta” / „Edytuj wizytę z …” — decyzja
+ * właściciela: powielały przyciski nagłówka Gabinetu), ostrzeżenie o powtórzonym identyfikatorze; fokus po kluczu punktu (dataset, nie
  * selektor). Okno (ten sam dialog co rata 2): tryby 'wsteczny' (R9; telefon — arkusz R12) i 'edycja' (R10) z potwierdzeniem
  * usunięcia w miejscu stopki (R11); na telefonie (decyzje właściciela 2026-12-04) pole „Program” z samym kodem programu
  * i imię pacjenta w małym tekście nagłówka arkusza (przebudowa okna przy przejściu przez 600 px). Okno czyta przy
@@ -85,7 +86,6 @@
     pomiarBrak: 'Uzupełnij wzrost i masę w pomiarze tej wizyty (Analiza).',
     pomiarNiegotowy: 'Trwa przygotowanie danych wizyty. Spróbuj za chwilę.',
     zajety: 'Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.',
-    linkNowa: 'Nowa wizyta',
     pomiarRozny: 'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.',
     zamknietoZmiana: 'Formularz punktu zamknięto, bo zmieniła się wizyta. Nic nie zapisano.',
     // Okno.
@@ -445,7 +445,9 @@
   // ({ snapshotId, rev } najnowszej wizyty pacjenta; undefined: nieznana, 'blad', null: brak) — „Tylko odczyt”; gotowePoprawki
   // (false — brak API kanału „poprawka”, KR-14; brak pola — gotowe) i poprawkaNieodswiezona (Karta poprawiła tę wersję, widoku
   // nie przeładowano — stanOdczytu).
-  // Pola raty 2 (wiersz, aktywny, powod, linki, …) dotyczą przycisku „Dodaj punkt z tej wizyty” / „Włącz leczenie…”.
+  // Pola raty 2 (wiersz, aktywny, powod, …) dotyczą przycisku „Dodaj punkt z tej wizyty” / „Włącz leczenie…”. Notka bez
+  // linków wizyty (decyzja właściciela 2026-12-05: „Nowa wizyta” i „Edytuj wizytę z …” są w nagłówku Gabinetu) — model nie
+  // ma pola linki; we.akcje (VildaHomeGabinet.visitActions) wybiera tylko zdanie notki (edycja dostępna albo nie).
   // Rata 3 dokłada (stanZmian): zmiany { widoczne, aktywne, powod, oczekiwanie } — „Dodaj punkt wsteczny” i każde
   // „Edytuj”; kanal ('wizyta' — lista robocza otwartej wizyty, 'poprawka' — najnowsza wizyta w „Tylko odczyt”, null);
   // podstanOdczytu ('5a'…'5e', '5x', null); powtorzoneId; edycjaWierszy { aktywne, powod } — „Edytuj” w wierszach;
@@ -469,7 +471,7 @@
   function stanPrzycisku(we) {
     var z = zal(), L = we.lista, A = z.A;
     var start = !leczony(L);
-    var wynik = { wiersz: 0, rodzaj: start ? 'start' : 'lista', aktywny: false, powod: null, linki: [], oczekiwanie: false,
+    var wynik = { wiersz: 0, rodzaj: start ? 'start' : 'lista', aktywny: false, powod: null, oczekiwanie: false,
       zapisywanie: false, uszkodzone: 0, zajety: false };
     function stop(wiersz, powod) { wynik.wiersz = wiersz; wynik.powod = powod || null; return wynik; }
     if (!we.gotowe) return stop(1, TEKSTY.brakModulow);
@@ -481,8 +483,6 @@
     if (we.zajeta && (!we.wiazanie || we.wiazanie.blocked)) { wynik.oczekiwanie = true; return stop(7, null); }
     if (!we.wiazanie) {
       var akcje = we.akcje || {}, edycja = !!(akcje.edit && akcje.edit.enabled && we.pokazanaNajnowsza);
-      if (akcje.start && akcje.start.enabled) wynik.linki.push({ akcja: 'gh-visit-start', tekst: TEKSTY.linkNowa });
-      if (edycja) wynik.linki.push({ akcja: 'gh-visit-edit', tekst: akcje.edit.label });
       if (start) return stop(5, edycja ? TEKSTY.bezWizytyStart : TEKSTY.bezWizytyStartNowa);
       // Notka R5: zdanie raty 2 i — według wersji pokazanej — drugie zdanie o punkcie wstecznym i edycji (rata 3).
       return stop(5, stanOdczytu(we, edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa).powod);
@@ -508,8 +508,8 @@
   // „Tylko odczyt” bez otwartej wizyty (wiersz 5, lista z punktami): wsteczny i edycja poprawiają NAJNOWSZĄ wizytę
   // (kanał „poprawka”), więc działają tylko w Gabinecie, w trybie przeglądania wersji z zapisem (snapshotId), gdy pokazana
   // wersja jest najnowszą wizytą pacjenta (ten sam snapshotId i ta sama rewizja). pierwsze — zdanie raty 2 (bezWizyty
-  // przy aktywnym linku edycji, inaczej bezWizytyNowa). Podstany: 5a aktywne; 5b najnowsza nieznana (oczekiwanie);
-  // 5c pokazana starsza wizyta; 5d ten sam zapis, inna rewizja; 5e błąd albo brak odczytu najnowszej; 5x nie dotyczy
+  // przy dostępnej edycji wizyty w nagłówku Gabinetu, inaczej bezWizytyNowa). Podstany: 5a aktywne; 5b najnowsza
+  // nieznana (oczekiwanie); 5c pokazana starsza wizyta; 5d ten sam zapis, inna rewizja; 5e błąd albo brak odczytu najnowszej; 5x nie dotyczy
   // (Karta w oknie, tryb inny niż przeglądanie, wizyta bez zapisu, requiresLatest) — samo zdanie raty 2.
   // we.poprawkaNieodswiezona — tę wersję poprawiła Karta, a widoku nie udało się przeładować (status bloku mówi to sam:
   // TEKSTY.poprawkaBezOdswiezenia z ponowieniem): 5d bez zdania „zmieniła się w innym miejscu” (to nieprawda — KR-2).
@@ -1777,8 +1777,8 @@
       try { we.akcje = w.VildaHomeGabinet && typeof w.VildaHomeGabinet.visitActions === 'function' ? w.VildaHomeGabinet.visitActions(pid) : null; }
       catch (e) { we.akcje = null; }
       // „Tylko odczyt” (rata 3, kanał „poprawka”): najnowsza wizyta liczy się zawsze, gdy pokazana wersja ma zapis — nie tylko
-      // przy aktywnym linku edycji (chwilowo nieaktywny link nie wyłącza punktu wstecznego i edycji). Link edycji raty 2
-      // porównuje jak dotąd sam snapshotId.
+      // przy dostępnej edycji wizyty w nagłówku Gabinetu (chwilowo nieaktywna edycja nie wyłącza punktu wstecznego i edycji
+      // punktów). Zdanie notki raty 2 (bezWizyty / bezWizytyNowa) porównuje jak dotąd sam snapshotId.
       if (st.mode === 'browse' && st.snapshotId) {
         we.gotowePoprawki = gotowyKanalPoprawki();
         var bezOdswiezenia = st.visitId ? wyniki.get(kluczWizyty(pid, st.visitId)) : null;
@@ -1807,8 +1807,9 @@
 
   // „Najnowsza wizyta” pacjenta (VildaHomeVisitComparisonModel.latest na getPatientVisits) — asynchronicznie, z pamięcią
   // per wersja wizyty; po odczycie przerysowanie bloku (strażnik ctx.isCurrent i tej samej wersji). najnowsza — snapshotId
-  // najnowszej (rata 2: link edycji, edycja starszej wizyty); najnowszaWersja — { snapshotId, rev } najnowszej (rata 3:
-  // „Tylko odczyt” — ten sam zapis i ta sama rewizja), null: pacjent bez wizyt; obie: undefined — nieznana, 'blad'.
+  // najnowszej (rata 2: zdanie notki przy edycji wizyty, edycja starszej wizyty); najnowszaWersja — { snapshotId, rev }
+  // najnowszej (rata 3: „Tylko odczyt” — ten sam zapis i ta sama rewizja), null: pacjent bez wizyt; obie: undefined —
+  // nieznana, 'blad'.
   function najnowsza(c, st) {
     var x = wpisNajnowszej(c, st);
     return x && typeof x === 'object' ? x.snapshotId : x;
@@ -1968,7 +1969,7 @@
     // „z tej wizyty”, więc jedna notka opisuje oba; inny tekst (zmiana tabeli) — osobne zdanie w tej samej notce.
     var powodZmian = stan.zmiany.widoczne && !stan.zmiany.aktywne ? stan.zmiany.powod : null;
     if (stan.powod || powodZmian) {
-      // Opis przycisku = sam powód (bez nazw linków wizyty).
+      // Opis przycisku = sam powód. Notka bez linków wizyty (decyzja właściciela 2026-12-05).
       var nota = el('div', 'vpt-ghp-note'), powod = el('span', '', stan.powod || powodZmian);
       powod.id = whyId;
       nota.append(ikona('info'), powod);
@@ -1978,12 +1979,6 @@
         drugi.id = whyId + '-zmiany'; opisZmian = drugi.id;
         nota.appendChild(drugi);
       }
-      stan.linki.forEach(function (l) {
-        var link = el('button', 'vpt-ghp-link', l.tekst);
-        link.type = 'button'; link.dataset.treatmentAction = l.akcja;
-        link.addEventListener('click', function () { akcjaWizyty(c, l.akcja === 'gh-visit-edit' ? 'edit' : 'start'); }, { signal: c.abort.signal });
-        nota.appendChild(link);
-      });
       if (stan.powod) glowny.setAttribute('aria-describedby', whyId);
       if (wsteczny && opisZmian) wsteczny.setAttribute('aria-describedby', opisZmian);
       if (stan.rodzaj === 'start') root.appendChild(nota);
@@ -2188,12 +2183,6 @@
     });
     t.appendChild(tb);
     return t;
-  }
-
-  function akcjaWizyty(c, rodzaj) {
-    var G = w.VildaHomeGabinet;
-    if (!c.ctx.isCurrent() || !G || typeof G.runVisitAction !== 'function') return;
-    G.runVisitAction(c.ctx.patientId, rodzaj, { screen: 'treatment' });
   }
 
   var zaplanowane = false;

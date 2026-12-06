@@ -99,6 +99,13 @@ export async function newVisit(frame, id, height = '160.4', weight = '47.6') {
   await openTreatment(frame);
   return visitId;
 }
+// „Edytuj wizytę z …” z nagłówka Gabinetu (menu „Opcje”), jak robi to lekarz: notka bloku nie ma linków „Nowa wizyta”
+// ani „Edytuj wizytę z …” (decyzja właściciela 2026-12-05, odstępstwo od makiety R5/R6). Nagłówek otwiera Analizę.
+export async function editVisitFromHeader(frame, label) {
+  const header = frame.locator(HEADER);
+  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+  await header.getByRole('button', { name: label, exact: true }).click();
+}
 // Edycja wizyty z historii (domyślnie najnowszej) — „restore”, potem Karta → Leczenie.
 export async function editVisit(frame, id, visitId = undefined) {
   await openVisitAnalysis(frame, 'restore', visitId);

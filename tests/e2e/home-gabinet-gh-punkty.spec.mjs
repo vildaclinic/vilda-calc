@@ -1,16 +1,17 @@
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” w sekcji GH Karty pacjenta w Gabinecie.
 // Szczęśliwa ścieżka: nowa wizyta → pomiar → Karta → Leczenie → „Dodaj punkt z tej wizyty” → Kontynuacja → zapis →
 // punkt w sejfie → komunikat (przetrwa przebudowę Karty, znika po „Zakończ wizytę”) → kafle AuthUI przeliczone dopiero
-// po zakończeniu wizyty. Dalej: lista (3 najnowsze, porządek przy równym wieku, „pokaż wszystkie”), „Tylko odczyt” i linki
-// wizyty, pomiar niekompletny, edycja najnowszej i starszej wizyty, Zakończenie, odmowa reguły kursów, zajęty miesiąc,
-// pomiar zmieniony po zapisie punktu, Ngenla, Increlex, pacjent bez punktów (Włączenie), wznowienie i szybkie przejście
-// do Analizy po zapisie punktu. Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny. Wiek pacjenta 13 lat
-// i punkty poza miesiącami pomiarów fikstury (bez arkusza „Ktoś inny zmienił…”).
+// po zakończeniu wizyty. Dalej: lista (3 najnowsze, porządek przy równym wieku, „pokaż wszystkie”), „Tylko odczyt” (notka
+// bez linków wizyty — decyzja właściciela 2026-12-05; wizytę rozpoczyna i edytuje nagłówek Gabinetu), pomiar niekompletny,
+// edycja najnowszej i starszej wizyty, Zakończenie, odmowa reguły kursów, zajęty miesiąc, pomiar zmieniony po zapisie punktu,
+// Ngenla, Increlex, pacjent bez punktów (Włączenie), wznowienie i szybkie przejście do Analizy po zapisie punktu. Wszystkie
+// osoby i punkty leczenia są fikcyjne; sejf efemeryczny. Wiek pacjenta 13 lat i punkty poza miesiącami pomiarów fikstury
+// (bez arkusza „Ktoś inny zmienił…”).
 import { expect, test } from '../support/test-czas.mjs';
 import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { fill, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
+import { editVisitFromHeader, fill, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -262,6 +263,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(frame.locator(`${GH} .vilda-kl-gh`)).toContainText('5 punktów kontrolnych');
   await expect(frame.locator(`${GH} [data-treatment-gh-stale]`)).toHaveCount(0);
   await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toContainText('Punkt z tej wizyty dodasz w rozpoczętej');
+  await expect(frame.locator(`${BLOCK} [data-treatment-action^="gh-visit-"]`)).toHaveCount(0);
   expect(await frame.evaluate(() => [typeof window.refreshGHTherapyMonitor, typeof window.ghAddTherapyPoint, typeof window.ghAddRetroPoint]))
     .toEqual(['undefined', 'undefined', 'undefined']);
 });
@@ -452,11 +454,13 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
 
   // „Tylko odczyt” (R5): no adding from this visit; rata 3 — the newest visit shown (5a): the retro point and the edit of
   // every point are active, the note has its second sentence; no delete button in the list (only in the edit window).
+  // The note has no „Nowa wizyta” / „Edytuj wizytę z …” buttons (owner's decision 2026-12-05: the Gabinet header has them).
   const add = frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
   await expect(add).toBeDisabled();
   await expect(add).toHaveAccessibleDescription('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.');
   const note = frame.locator(`${BLOCK} .vpt-ghp-note`);
-  await expect(note.getByRole('button')).toHaveText(['Nowa wizyta', 'Edytuj wizytę z 17.06.2026']);
+  await expect(note.getByRole('button')).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} [data-treatment-action^="gh-visit-"]`)).toHaveCount(0);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
   await expect(frame.locator(`${BLOCK} tbody [data-treatment-action="gh-edit"]`)).toHaveCount(3);
   await expect(frame.locator(`${BLOCK} tbody [data-treatment-action="gh-edit"]`).first()).toHaveAccessibleName('Edytuj punkt „Kontynuacja leczenia”, 12 l. 3 mies.');
@@ -464,14 +468,16 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   expect(await records(frame, id)).toEqual(before);
 });
 
-test('„Tylko odczyt” → „Nowa wizyta” z Karty: wizyta bez pomiaru blokuje dodawanie, wpis w Analizie odblokowuje (Przegląd → Analiza → Leczenie); starsza wizyta w edycji — nieaktywny (Q2)', async ({ page }) => {
+test('„Tylko odczyt” → „Nowa wizyta” z nagłówka Gabinetu (notka bez linków wizyty): wizyta bez pomiaru blokuje dodawanie, wpis w Analizie odblokowuje (Przegląd → Analiza → Leczenie); starsza wizyta w edycji — nieaktywny (Q2)', async ({ page }) => {
   const { frame, id } = await setupWith(page, { points: POINTS });
   const oldVisit = (await frame.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId)).map(row => row.visitId), id));
   expect(oldVisit).toHaveLength(1);
   await openTreatment(frame);
-  await frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Nowa wizyta', exact: true })).toHaveCount(0);
+  await frame.locator(HEADER).getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
   await expect.poll(async () => (await encounter(frame, id)).mode).toBe('new');
-  // The Karta stays on „Leczenie” with the working list.
+  // „Leczenie” shows the working list of the new visit.
+  await openTreatment(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'wizyta');
   const add = () => frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
   await expect(add()).toBeDisabled();
@@ -523,18 +529,20 @@ test('„Tylko odczyt” → „Nowa wizyta” z Karty: wizyta bez pomiaru bloku
   await expect(add()).toHaveAccessibleDescription('Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.');
 });
 
-test('„Edytuj wizytę z 17.06.2026” z Karty: zmiana masy w Analizie i punkt z tej wizyty → jedna nowa rewizja ma oba; „Wskaźniki przeliczone.” i przeliczone kafle', async ({ page }) => {
+test('„Edytuj wizytę z 17.06.2026” z nagłówka Gabinetu (notka bez linków wizyty): zmiana masy w Analizie i punkt z tej wizyty → jedna nowa rewizja ma oba; „Wskaźniki przeliczone.” i przeliczone kafle', async ({ page }) => {
   const { frame, id } = await setupWith(page, { points: POINTS });
   await openTreatment(frame);
   const tiles = frame.locator(`${GH} .vilda-kl-gh`);
   await expect(tiles).toBeVisible();
   const tilesBefore = await tiles.innerText();
-  await frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true }).click();
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true })).toHaveCount(0);
+  await editVisitFromHeader(frame, 'Edytuj wizytę z 17.06.2026');
   // Opening the edit restores the visit — under CI load it takes more than the default 5 s (the shared navigation helper
   // gives the restore 90 s).
   await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('edit');
   const { visitId, snapshotId, revision } = await encounter(frame, id);
   expect(revision).toBe(0);
+  await openTreatment(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'wizyta');
   await analysis(frame);
   await frame.waitForFunction(patientId => window.VildaPanelPacjent.wlasciciel() === patientId && !window.VildaDobAge.restorePending()
@@ -700,22 +708,23 @@ test('odmowa odczytu najnowszej wizyty (stan 6) obowiązuje do zmiany wizyty: po
       return read.apply(vault, args);
     };
   });
-  const editFromBlock = async () => {
-    await frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true }).click();
+  const editFromHeader = async () => {
+    await expect(frame.locator(`${BLOCK} [data-treatment-action^="gh-visit-"]`)).toHaveCount(0);
+    await editVisitFromHeader(frame, 'Edytuj wizytę z 17.06.2026');
     await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('edit');
     await analysis(frame);
     await frame.waitForFunction(patientId => window.VildaPanelPacjent.wlasciciel() === patientId && !window.VildaDobAge.restorePending()
       && !window.__vildaPersistRestoring, id);
     await openTreatment(frame);
   };
-  await editFromBlock();
+  await editFromHeader();
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '6');
   await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
   await finishVisit(frame, id);
   await openTreatment(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '5');
   // The same visit, snapshot and revision again: the refusal is not remembered for good.
-  await editFromBlock();
+  await editFromHeader();
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '13');
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeEnabled();
   // No read loop: the block reads again only on a visit change.
