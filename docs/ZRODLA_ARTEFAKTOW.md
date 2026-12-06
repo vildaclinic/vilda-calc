@@ -2,6 +2,13 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Uprawnienia edytora szablonów Notatnika
+
+Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
+włączenia w istniejącym edytorze zawiera `tools/patch-notebook-write-access.mjs`.
+Uruchom `node tools/patch-notebook-write-access.mjs`, aby odtworzyć ten fragment
+`inline_notatki_00.js`. Kolejne uruchomienie daje identyczny plik.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
