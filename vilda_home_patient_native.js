@@ -9,7 +9,7 @@
   var order = ['antro', 'treatment', 'traj', 'notes', 'timeline', 'lab', 'care'];
   var names = { antro: 'Status', treatment: 'Leczenie', traj: 'Siatki centylowe', notes: 'Notatki', timeline: 'Historia', lab: 'Badania', care: 'Plany opieki', reminders: 'Przypomnienia' };
   var focusActions = new Set(['new-diagnosis', 'edit-diagnosis', 'new-therapy', 'edit-therapy', 'show-therapy', 'show-gh', 'new-followup', 'edit-followup',
-    'gh-add-visit', 'gh-start', 'gh-show-all', 'gh-visit-start', 'gh-visit-edit', 'gh-points-retry']);
+    'gh-add-visit', 'gh-start', 'gh-show-all', 'gh-points-retry']);
 
   function node(tag, className, value) {
     var item = d.createElement(tag);

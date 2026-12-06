@@ -47530,6 +47530,10 @@ poprawia. Odmowa odczytu (i limit) obowiązuje do najbliższej zmiany wizyty: zd
 nie przy samym rysowaniu, więc trwała odmowa nie daje pętli odczytów. Opis dostępny nieaktywnego przycisku
 (`aria-describedby`) to sam powód, bez nazw linków wizyty.
 
+**Zmiana 2026-12-05 (decyzja właściciela).** Notka wierszy 5 i 5n nie ma już linków „Nowa wizyta” i „Edytuj wizytę
+z DD.MM.RRRR” (powielały przyciski nagłówka Gabinetu); tekst i dobór zdania bez zmian — podwpis „2026-12-05: notka bez
+linków wizyty” na końcu wpisu raty 3.
+
 **Fokus, ogłoszenia i przewijanie.** Każdy komunikat bloku („Zapisywanie wizyty…”, wynik zapisu wizyty, „Formularz
 punktu zamknięto…”) dociera do czytnika raz: ALBO fokusem na statusie z tekstem (gdy fokus i tak wraca do bloku:
 przycisk nieaktywny, fokus był na statusie lub nagłówku, fokus „nigdzie”), ALBO — gdy fokus jest poza blokiem — wpisem
@@ -47800,6 +47804,9 @@ punkt” w oknie edycji; stan liczy się przy rysowaniu, ponownie w chwili klikn
 | 9–13 | otwarta wizyta (pomiar niekompletny, miesiąc zajęty, przerwa — nie blokują zmian) | aktywne | wizyta | powód przycisku „z tej wizyty”, gdy jest |
 | + | (zmiany aktywne) powtórzony identyfikator na liście | wsteczny aktywny, każde „Edytuj” nieaktywne | — | nad tabelą: „Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.” |
 | C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) |
+
+**Zmiana 2026-12-05 (decyzja właściciela).** W 5a–5e i 5x notka bez „Nowa wizyta” · „Edytuj wizytę z …” — podwpis
+„2026-12-05: notka bez linków wizyty” na końcu tego wpisu.
 
 **Okna** (ten sam dialog co rata 2; telefon ≤ 600 px — arkusz od 60 px od góry ekranu, w powłoce `app.html` od górnej
 krawędzi ramki pod paskiem aplikacji). **Telefon (≤ 600 px; decyzje właściciela 2026-12-04).** Mały tekst nagłówka
@@ -48252,6 +48259,47 @@ interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 „Dodaj punkt z tej wizyty”); punkty dodane, zmienione i usunięte w Karcie zostają w zapisanych wizytach jako zwykłe
 `ghTherapyPoints` (poprawki w miejscu nie cofa ani rewert, ani „Przywróć tę wersję”; kosz najnowszej wizyty zabiera ją
 całą razem z poprawką — ograniczenie (5)).
+
+### 2026-12-05: notka bez linków wizyty (decyzja właściciela; odstępstwo od makiety R5/R6; SW 1.1.693, `vilda_gh_punkty_karta.js` 3 — wersja modułu 2, `vilda_patient_treatment_ui.js` 14 i `.css` 9, `vilda_home_patient_native.js` 26)
+
+**Zmiana kliniczna: NIE (interfejs; wyniki, teksty notki, stany bloku, zapis i synchronizacja bez zmian).** Notka pod
+przyciskami bloku „Punkty leczenia” nie ma linków „Nowa wizyta” i „Edytuj wizytę z DD.MM.RRRR” — powielały przyciski
+nagłówka Gabinetu (zasada właściciela: jak najmniej chaosu w UI/UX i powielonych etykiet). Dotyczy wszystkich stanów,
+w których linki były: wiersz 5 tabeli raty 2 (lista punktów; podstany 5a–5e i 5x raty 3) i 5n (pacjent bez punktów, R6).
+Świadome odstępstwo od plansz R5/R6 makiety 4a, zatwierdzone przez właściciela 2026-12-05. Tekst notki bez zmian, także
+dobór zdania: „…w rozpoczętej lub edytowanej wizycie.”, gdy edycja pokazanej wizyty jest dostępna w nagłówku Gabinetu
+(`VildaHomeGabinet.visitActions(pid).edit.enabled` i pokazana wersja = najnowsza wizyta), inaczej „…w rozpoczętej
+wizycie.”. Wizytę rozpoczyna „Nowa wizyta”, a edytuje „Opcje → Edytuj wizytę z …” w nagłówku Gabinetu (edycja z nagłówka
+otwiera Analizę, jak dotąd; linki z notki po otwarciu wizyty wracały na „Leczenie”).
+
+**Kod.** Model `stanDzialan` / `stanPrzycisku` bez pola `linki`; usunięte `TEKSTY.linkNowa`, rysowanie linków w notce
+i wywołanie `VildaHomeGabinet.runVisitAction` z bloku; reguły CSS linków w notce (`.vpt-ghp-note > .vpt-ghp-link`,
+wyróżnienie `[data-treatment-action="gh-visit-start"]`, cel 44 px na telefonie); akcje `gh-visit-start` i `gh-visit-edit`
+z pamięci fokusu Karty (`vilda_home_patient_native.js`, `focusActions`). Klasa `vpt-ghp-link` zostaje („pokaż wszystkie”,
+„Odśwież widok wizyty”, „zmień rodzaj”). `VildaGhPunktyKarta.wersja` i `GH_POINTS_VERSION` zostają 2 (gospodarz nie czytał
+`linki`). `VildaHomeGabinet.runVisitAction` zostaje w publicznym API Gabinetu, ale nic go już nie wywołuje (do decyzji
+właściciela: usunąć w osobnym PR).
+
+**Przypadki (wejście → wynik).** „Tylko odczyt” najnowszej wizyty (5a), edycja w nagłówku dostępna → notka „Punkt z tej
+wizyty dodasz w rozpoczętej lub edytowanej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.”, w bloku 0 elementów
+`[data-treatment-action^="gh-visit-"]`. Starsza wizyta (5c) → „Punkt z tej wizyty dodasz w rozpoczętej wizycie. Punkt
+wsteczny i edycję zrobisz w najnowszej wizycie.”, bez przycisków wizyty. Pacjent bez punktów bez otwartej wizyty (R6) →
+„Włączenie leczenia dodasz w rozpoczętej lub edytowanej wizycie.” (bez edycji: „…w rozpoczętej wizycie.”), bez przycisków
+wizyty.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (stany 4, 5, 5n, 7 i 5a–5e: model bez pola `linki`, `TEKSTY` bez
+`linkNowa`); e2e `home-gabinet-gh-punkty.spec.mjs` i `home-gabinet-gh-punkty-wsteczny.spec.mjs` (notka bez przycisków
+wizyty w 5, 5a, 5c, 5d, 5e i po nieudanym przeładowaniu widoku; rozpoczęcie i edycja wizyty z nagłówka Gabinetu zamiast
+z notki — pomocnik `editVisitFromHeader` w `tests/support/gh-punkty-karta-r3.mjs`), `home-leczenie-wybor-rodzaju.spec.mjs`
+(R6 bez przycisków wizyty).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `6326e0d9`: `vilda_gh_punkty_karta.js` 2 → 3,
+`vilda_home_patient_native.js` 25 → 26, `vilda_patient_treatment_ui.css` 8 → 9, `vilda_patient_treatment_ui.js` 13 → 14
+(tylko `GH_POINTS_SRC`; `index.html`), precache (append-only), `SW_VERSION` 1.1.692 → 1.1.693 (+ pin
+w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji w testach ręcznie; pakiet
+interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = rewert PR (linki w notce wracają; dane bez zmian).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
