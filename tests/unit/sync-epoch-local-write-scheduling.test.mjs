@@ -125,7 +125,8 @@ describe('automatyczna publikacja pełnej kartoteki V4',()=>{
 
   it('odbiór cudzej notatki i listy nie wywołuje ponownej publikacji',async()=>{
     const f=windowFixture();await tick(1000);
-    f.change('note',{action:'merge'});f.change('list',{action:'merge'});await tick(65000);
+    f.change('note',{action:'merge'});f.change('note',{action:'merge-delete'});
+    f.change('list',{action:'merge'});await tick(65000);
     expect(f.saved).toEqual([]);
   });
 
