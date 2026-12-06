@@ -1,0 +1,261 @@
+{
+  "vilda_sync.js": {
+    "baseSHA256": "e99d944c0b99bf762409f72aa20d28ed982ea77c04f9ba38b82f570518fc4092",
+    "integratedSHA256": "3ac70d225f7a56c30b76390d8c83306fd03276948d6849e4be550b4b3ba046e4",
+    "changes": [
+      {
+        "offset": 24290,
+        "before": "",
+        "after": ", canPoll"
+      },
+      {
+        "offset": 24499,
+        "before": "",
+        "after": "  // The start is observable before the Web Lock. Keep each write paired with\n  // its own outcome without adding session information to serialized events.\n  var writeAttempt = operation === 'pull' ? null : {};\n  function emit(list, event) {\n    if (writeAttempt) Object.defineProperty(event, 'epochWriteAttempt', {value:writeAttempt});\n    y(list,event);\n  }\n"
+      },
+      {
+        "offset": 24605,
+        "before": "y(list,",
+        "after": "emit(list,"
+      },
+      {
+        "offset": 24619,
+        "before": " }\n  y(L, {operation:operation}",
+        "after": " }\n  var started=false;\n  function begin() {\n    if (canPoll && !canPoll()) return false;\n    started=true; emit(L,{operation:operation}); return true;\n  }\n  if (!canPoll) begin("
+      },
+      {
+        "offset": 24766,
+        "before": ")",
+        "after": ",canPoll ? begin : undefined);\n    if (canPoll && !result) return"
+      },
+      {
+        "offset": 24867,
+        "before": " finish(k",
+        "after": "\n    if (canPoll && !started && !canPoll()) return;\n    finish(k"
+      },
+      {
+        "offset": 24920,
+        "before": " failure; ",
+        "after": " failure;\n  "
+      },
+      {
+        "offset": 172291,
+        "before": "TLibAutomatic()",
+        "after": "\n  if (typeof options?.personalEpochPoll === 'function') {\n    return WorkspaceSyncPrepared('sync-pull').then(function (context) {\n      WorkspaceSyncCheck(context.vault,context.owner,context.generation);\n      if (context.mode === 'legacy' && EpochRequired() && options.personalEpochPoll()) return EpochOperation('pull',options.personalEpochPoll);\n    });\n  }\n  TLibAutomatic()"
+      },
+      {
+        "offset": 172395,
+        "before": "});",
+        "after": "});\n"
+      }
+    ]
+  },
+  "vilda_sync_integration.js": {
+    "baseSHA256": "f44954996fd863d19c98654154ea3c52e48dbb671ed830244d8e0ea829a0718d",
+    "integratedSHA256": "1d6df999e4b16de722f648b883ce2902aec84c5396bcd47e83619f0048eef3a2",
+    "changes": [
+      {
+        "offset": 1451,
+        "before": "",
+        "after": "}\n// Personal V4 publishes the complete encrypted account. Keep one pending\n// revision across a flight; a receipt covers only the revision it started with.\nvar epochWrite = null;\nfunction personalEpochVault() {\n  var vault = s();\n  return vault && vault.isUnlocked?.() && vault.epochSyncRequired?.() === true\n    && !PatientClinicalRouteFailure('sync-epoch') ? vault : null;\n}\nfunction cancelEpochWrite() {\n  if (epochWrite) clearTimeout(epochWrite.timer);\n  epochWrite = null;\n}\nfunction epochWriteCurrent(state) {\n  return state === epochWrite && writeSessionIsCurrent(state.current) && f() && personalEpochVault() === state.vault;\n}\nfunction armEpochWrite(state, delay) {\n  if (state.flight || billingWritesPaused() || c) return;\n  var due = Math.max(Date.now() + delay, state.retryAt);\n  if (state.timer !== null && state.due <= due) return;\n  clearTimeout(state.timer);\n  state.due = due;\n  state.timer = setTimeout(function () { runEpochWrite(state, false); }, Math.max(0,due-Date.now()));\n}\nfunction scheduleEpochWrite(vault, delay) {\n  if (!epochWrite || !epochWriteCurrent(epochWrite)) {\n    cancelEpochWrite();\n    epochWrite = {vault:vault, current:DirectDeltaSession(vault), revision:0, timer:null,\n      due:0, flight:false, failures:0, retryAt:0, waitForRead:false, needsAction:false};\n  }\n  epochWrite.waitForRead = false; epochWrite.needsAction = false;\n  epochWrite.revision++;\n  if (epochWrite.flight) {\n    var deadline = Date.now()+delay;\n    epochWrite.due = epochWrite.due ? Math.min(epochWrite.due,deadline) : deadline;\n  } else armEpochWrite(epochWrite, delay);\n}\nasync function runEpochWrite(state, keepalive) {\n  if (state.flight) return;\n  clearTimeout(state.timer); state.timer = null; state.due = 0;\n  if (!epochWriteCurrent(state) || state.waitForRead || state.needsAction || billingWritesPaused() || c) return;\n  var wait = Math.max(y(), state.retryAt-Date.now());\n  if (wait > 0) { armEpochWrite(state, wait); return; }\n  var sync = h();\n  if (!sync || typeof sync.syncPush !== 'function') return;\n  var revision = state.revision;\n  state.flight = true;\n  try {\n    await sync.syncPush(keepalive ? {keepalive:true} : undefined);\n    if (!epochWriteCurrent(state)) return;\n    state.failures = 0; state.retryAt = 0;\n    if (state.revision === revision) cancelEpochWrite();\n    else { state.flight = false; armEpochWrite(state, Math.max(0,state.due-Date.now())); }\n  } catch (error) {\n    if (!epochWriteCurrent(state)) return;\n    state.flight = false;\n    if (billingWritesPaused() || error?.code === 'PRO_REQUIRED') return;\n    var status = error?.httpStatus;\n    if (status === 507 || (status >= 400 && status < 500 && ![408,409,412,425,429].includes(status))\n        || ['SESSION_CHANGED','REPAIR_REQUIRED','SYNC_EPOCH_REPAIR_REQUIRED','SYNC_EPOCH_PENDING',\n          'SYNC_EPOCH_ROLLBACK','SYNC_EPOCH_INVALID','SYNC_EPOCH_LOCK_UNAVAILABLE','SYNC_EPOCH_LOCK_REQUIRED',\n          'SYNC_BILLING_IDENTITY_REQUIRED'].includes(error?.code)) {\n      // Blur or a successful read must not resubmit a refused revision.\n      state.needsAction = true; state.retryAt = 0; state.failures = 0; return;\n    }\n    if (c || ++state.failures >= Qw9) {\n      state.failures = 0; state.retryAt = 0; state.waitForRead = true;\n      return; // A successful read in this same session can retry the pending revision.\n    }\n    var backoff = Math.min(30000, 2000 * Math.pow(2,state.failures-1));\n    state.retryAt = Date.now()+backoff;\n    armEpochWrite(state, backoff);\n  }\n}\nfunction resumeEpochWriteAfterPull() {\n  var state = epochWrite;\n  if (state?.waitForRead && epochWriteCurrent(state) && !c && !billingWritesPaused()) {\n    state.waitForRead = false;\n    armEpochWrite(state,1500);\n  }\n}\nfunction planClinicalSave(previous) {\n  if (personalEpochVault()) I(2000);\n  else m(previous);\n"
+      },
+      {
+        "offset": 12081,
+        "before": "WorkspaceIntegrationCancel();",
+        "after": "{ cancelEpochWrite(); WorkspaceIntegrationCancel(); }"
+      },
+      {
+        "offset": 14325,
+        "before": "retryVerifiedRenewal();",
+        "after": "{startEpochReceiver();retryVerifiedRenewal();}else stopEpochReceiver();"
+      },
+      {
+        "offset": 15318,
+        "before": ")return;var vault",
+        "after": ")return;var epochVault=personalEpochVault();if(epochVault){scheduleEpochWrite(epochVault,t);return}var vault"
+      },
+      {
+        "offset": 16412,
+        "before": ")){clearTimeout(d",
+        "after": ")){var epochVault=personalEpochVault();if(epochVault){scheduleEpochWrite(epochVault,0);return}clearTimeout(d"
+      },
+      {
+        "offset": 16702,
+        "before": ") {",
+        "after": ") {if(epochWrite && epochWriteCurrent(epochWrite)){runEpochWrite(epochWrite,true);return}"
+      },
+      {
+        "offset": 28925,
+        "before": "function Bpl_tik",
+        "after": "// Only an active personal V4 grant gets the short clinical polling interval.\n// The existing 10-second timer continues the separate template-library cycle.\nvar epochReceiver = null, epochActivityDocs = new WeakSet();\nvar epochPollActive = 5000, epochPollIdle = 20000, epochIdleAfter = 120000;\nfunction stopEpochReceiver() {\n  if (epochReceiver) clearTimeout(epochReceiver.timer);\n  epochReceiver = null;\n}\nfunction epochReceiverCurrent(state) {\n  return !!state && state === epochReceiver && writeSessionIsCurrent(state.current)\n    && personalEpochVault() === state.vault;\n}\nfunction epochCanPoll(state) {\n  return epochReceiverCurrent(state) && state.ready && tt() && n.navigator?.onLine !== false;\n}\nfunction epochUserInput(event) {\n  if (!event.isTrusted || !epochReceiver?.ready || _()) return;\n  var now=Date.now(), idle=now-epochReceiver.activeAt >= epochIdleAfter;\n  epochReceiver.activeAt=now;\n  if (idle) armEpochPoll(epochReceiver);\n}\nfunction watchEpochActivity(doc) {\n  if (!doc || epochActivityDocs.has(doc)) return;\n  epochActivityDocs.add(doc);\n  for (var type of ['pointerdown','pointermove','keydown','touchstart','wheel','input']) {\n    doc.addEventListener(type,epochUserInput,{capture:true,passive:true});\n  }\n  function watchFrame(frame) {\n    try { if (frame?.tagName === 'IFRAME') watchEpochActivity(frame.contentDocument); } catch {}\n  }\n  doc.addEventListener('load',function (event) { watchFrame(event.target); },true);\n  doc.querySelectorAll?.('iframe').forEach(watchFrame);\n}\nfunction epochPollDue(state) {\n  var interval = Date.now()-state.activeAt >= epochIdleAfter ? epochPollIdle : epochPollActive;\n  return Math.max(state.startedAt,O) + interval;\n}\nfunction armEpochPoll(state) {\n  clearTimeout(state.timer);\n  if (!epochReceiverCurrent(state) || !state.ready) return;\n  state.timer=setTimeout(function () { pollEpochPatients(state); },Math.max(0,epochPollDue(state)-Date.now(),y()));\n}\nfunction pollEpochPatients(state) {\n  if (!epochReceiverCurrent(state) || !state.ready) return;\n  var now = Date.now(), sync = h();\n  if (now < epochPollDue(state)) { armEpochPoll(state); return; }\n  state.startedAt=now;\n  if (p || !epochCanPoll(state) || !sync || typeof sync.syncPull !== 'function') {\n    armEpochPoll(state); return;\n  }\n  O=now; p=true;\n  Promise.resolve().then(function () {\n    if (epochCanPoll(state)) return sync.syncPull({personalEpochPoll:function () { return epochCanPoll(state); }});\n  }).then(function (result) {\n    if (!result && epochCanPoll(state)) { state.ready=false; state.retryAt=Date.now()+epochPollIdle; }\n  }).catch(function (error) {\n    if (epochReceiverCurrent(state) && ['REPAIR_REQUIRED','SYNC_EPOCH_REPAIR_REQUIRED','SYNC_EPOCH_PENDING','SYNC_EPOCH_ERASED'].includes(error?.code)) {\n      state.ready=false;\n    }\n  }).finally(function () { p=false; armEpochPoll(state); });\n}\nfunction startEpochReceiver() {\n  if (wt() || _() || n.navigator?.onLine === false || !(f() || b())) return;\n  var vault = personalEpochVault();\n  if (!vault || typeof vault.getSyncEpochStatus !== 'function' || epochReceiverCurrent(epochReceiver) && !(epochReceiver.retryAt<=Date.now())) return;\n  stopEpochReceiver();\n  var state = {vault:vault,current:DirectDeltaSession(vault),timer:null,ready:false,startedAt:Date.now(),activeAt:Date.now()};\n  epochReceiver = state;\n  Promise.resolve().then(function () {\n    if (epochReceiverCurrent(state)) return vault.getSyncEpochStatus();\n  }).then(function (status) {\n    if (!epochReceiverCurrent(state)) return;\n    if (status?.retirementPending || status?.started) state.retryAt=Date.now()+epochPollIdle;\n    if (!status?.active || status.started || status.retirementPending || status.erased || status.relinkRequired) return;\n    state.ready=true;\n    watchEpochActivity(n.document);\n    armEpochPoll(state);\n  }).catch(function () { state.retryAt=Date.now()+epochPollIdle; });\n}\nfunction restartEpochReceiver() { stopEpochReceiver(); startEpochReceiver(); }\nfunction bindEpochReceiver() {\n  n.addEventListener('vilda:sync-epoch-required',restartEpochReceiver);\n  n.addEventListener('vilda:sync-relink-changed',restartEpochReceiver);\n  n.addEventListener('storage',function (event) {\n    var owner=WorkspaceIntegrationOwner(s());\n    if (owner && (event.key === 'vilda-sync-v4:'+owner || event.key === 'vilda-sync-v4-relink:'+owner)) restartEpochReceiver();\n  });\n  n.document.addEventListener('vilda:sync-relink-required',restartEpochReceiver);\n  n.addEventListener('offline',stopEpochReceiver);\n  n.addEventListener('online',startEpochReceiver);\n}\nfunction Bpl_tik"
+      },
+      {
+        "offset": 28942,
+        "before": ") { U(",
+        "after": ") { startEpochReceiver(); U("
+      },
+      {
+        "offset": 29102,
+        "before": "-pull\"))return",
+        "after": "-pull\"))return;if(Bpl_z===true&&epochReceiver?.ready&&epochReceiverCurrent(epochReceiver)||n.navigator?.onLine===false&&personalEpochVault())return"
+      },
+      {
+        "offset": 29520,
+        "before": "!Lt())return",
+        "after": "!Lt()||personalEpochVault()&&(_()||n.navigator?.onLine===false))return"
+      },
+      {
+        "offset": 29957,
+        "before": "tt())){",
+        "after": "tt()||personalEpochVault()&&n.navigator?.onLine===false)){"
+      },
+      {
+        "offset": 30163,
+        "before": " return;if(!",
+        "after": " return;startEpochReceiver();if(!"
+      },
+      {
+        "offset": 30241,
+        "before": "(){if(E",
+        "after": "(){stopEpochReceiver();if(E"
+      },
+      {
+        "offset": 30307,
+        "before": ")try{typeof n",
+        "after": ")try{if(n.document?.addEventListener&&n.addEventListener)bindEpochReceiver();typeof n"
+      },
+      {
+        "offset": 30682,
+        "before": ")){",
+        "after": ")){if(epochReceiver)epochReceiver.activeAt=Date.now();"
+      },
+      {
+        "offset": 34994,
+        "before": "acceptBillingWrite(r",
+        "after": "if(r?.operation===\"pull\")resumeEpochWriteAfterPull();acceptBillingWrite(r"
+      },
+      {
+        "offset": 36167,
+        "before": "=0),v({state:\"error\",message:i,code:e,operation:r.operation,ts:Date.now()}",
+        "after": "=0);var detail={state:\"error\",message:i,code:e,operation:r.operation,ts:Date.now()};if(r.epochWriteAttempt)Object.defineProperty(detail,\"epochWriteAttempt\",{value:r.epochWriteAttempt});v(detail"
+      },
+      {
+        "offset": 39276,
+        "before": "m({delay",
+        "after": "planClinicalSave({delay"
+      },
+      {
+        "offset": 39376,
+        "before": "||(m({immediate",
+        "after": "||(planClinicalSave({immediate"
+      },
+      {
+        "offset": 40057,
+        "before": "0||m({immediate",
+        "after": "0||planClinicalSave({immediate"
+      },
+      {
+        "offset": 40201,
+        "before": "\"||m({delay",
+        "after": "\"||planClinicalSave({delay"
+      },
+      {
+        "offset": 40269,
+        "before": "DirectDeltaGeneration++",
+        "after": "DirectDeltaGeneration++;cancelEpochWrite()"
+      }
+    ]
+  },
+  "vilda_epoch_sync.js": {
+    "baseSHA256": "8b4279f6bb0dd95f273131886bd6c0833f21f3ca3480ddbf97bc8375c86e7871",
+    "integratedSHA256": "f8e8894621b4a099ac2bbb88633bf50f175262a4b7913bacc38adaca3217c5d1",
+    "changes": [
+      {
+        "offset": 8080,
+        "before": "",
+        "after": ", beginPoll"
+      },
+      {
+        "offset": 8141,
+        "before": "",
+        "after": "    // An automatic probe may have waited behind another tab or local migration.\n    if (beginPoll && !beginPoll()) return null;\n"
+      },
+      {
+        "offset": 11688,
+        "before": "",
+        "after": ", beginPoll"
+      },
+      {
+        "offset": 11794,
+        "before": ")",
+        "after": ",attempt===0 ? beginPoll : undefined);\n        if (!pulled) return"
+      },
+      {
+        "offset": 12282,
+        "before": "",
+        "after": ", beginPoll"
+      },
+      {
+        "offset": 12550,
+        "before": "",
+        "after": "      if (beginPoll && ctx.retirement) return;\n"
+      },
+      {
+        "offset": 12651,
+        "before": "",
+        "after": ",beginPoll"
+      }
+    ]
+  },
+  "vilda_chrome.js": {
+    "baseSHA256": "7d5cd6c5de2d35ce216adf1f31a7d6784bbcac5ec5188c28447802ba18e27250",
+    "integratedSHA256": "c6245eab139e890bb3a6a9987a0aa4a8a54e62073b7009bc7bc83e9c07b16af2",
+    "changes": [
+      {
+        "offset": 32524,
+        "before": "",
+        "after": "var Ch_latestEpochWrite=null;\n"
+      },
+      {
+        "offset": 33370,
+        "before": "",
+        "after": "  Ch_latestEpochWrite=null;\n"
+      },
+      {
+        "offset": 35881,
+        "before": "||event.operation",
+        "after": ")return;\n    var epochWrite=event.epochWriteAttempt;\n    if(event.operation"
+      },
+      {
+        "offset": 35910,
+        "before": "event.patientWorkspace)return;\n    attempts",
+        "after": "event.patientWorkspace&&!(event.operation===\"full\"&&epochWrite))return;\n    if(epochWrite)Ch_latestEpochWrite=epochWrite;\n    attempts"
+      },
+      {
+        "offset": 35964,
+        "before": "operation,{",
+        "after": "operation,{epochWrite:epochWrite,"
+      },
+      {
+        "offset": 36214,
+        "before": "",
+        "after": "||attempt.epochWrite!==event.epochWriteAttempt"
+      },
+      {
+        "offset": 36261,
+        "before": "",
+        "after": "    // Another V4 write can be waiting for the same lock, even in another frame.\n    if(attempt.epochWrite&&attempt.epochWrite!==Ch_latestEpochWrite)return;\n"
+      },
+      {
+        "offset": 37029,
+        "before": "",
+        "after": "    }else if(attempt.epochWrite&&event.operation===\"full\"){\n      var push=result?.push;\n      Ch_setDelivery(push?.action===\"uploaded\"&&typeof push.etag===\"string\"&&/^[a-f0-9]{64}$/.test(push.etag)?\"ok\":\"pending\");\n"
+      },
+      {
+        "offset": 37816,
+        "before": "else if(",
+        "after": "// V4 write errors also arrive through the paired transport callbacks above.\n    else if(!(detail.epochWriteAttempt&&detail.state===\"error\")&&"
+      }
+    ]
+  }
+}

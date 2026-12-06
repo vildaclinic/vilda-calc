@@ -255,8 +255,8 @@
       "sha256": "f1e103ad772141a98592bf392ad7f8dc0c35619147e9de0089f13c87bd31179a"
     },
     {
-      "path": "vilda_epoch_sync.js?v=5",
-      "sha256": "8b4279f6bb0dd95f273131886bd6c0833f21f3ca3480ddbf97bc8375c86e7871"
+      "path": "vilda_epoch_sync.js?v=6",
+      "sha256": "f8e8894621b4a099ac2bbb88633bf50f175262a4b7913bacc38adaca3217c5d1"
     },
     {
       "path": "vilda_spreadsheet_export.js?v=1",
@@ -264,9 +264,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-f4edf7cc32eb.json",
-    "sha256": "f4edf7cc32eb863636208d72a8bca3af79272d9d8ea8643b914c6e097da2fdf2",
-    "byteLength": 2949018
+    "path": "runtime/visit-ui-precache/precache-e8af58486527.json",
+    "sha256": "e8af5848652730cfd2b9c7a36682859b2c1e17776cc3b57886109eb794b2086b",
+    "byteLength": 2949306
   },
   "historicalPacks": [
     {
@@ -573,6 +573,11 @@
       "path": "runtime/visit-ui-precache/precache-e1a1c3aa2651.json",
       "sha256": "e1a1c3aa265160756302e99a415845fa32a73bfd7354f8ac02f401ccf072adc6",
       "byteLength": 2947157
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-f4edf7cc32eb.json",
+      "sha256": "f4edf7cc32eb863636208d72a8bca3af79272d9d8ea8643b914c6e097da2fdf2",
+      "byteLength": 2949018
     }
   ]
 }

@@ -46,7 +46,7 @@ describe('workspace sync presentation', () => {
 });
 
 const tracker = source.slice(source.indexOf('var Ch_deliveryOwner='), source.indexOf('function Ch_refreshSync('));
-function transfers() {
+function transfers({settingsFrame=false}={}) {
   let userId = 'fictional A', generation = 1;
   const callbacks = {}, doc = { addEventListener: () => {} };
   const vault = { isUnlocked: () => true, getCurrentUser: () => ({userId}),
@@ -54,8 +54,10 @@ function transfers() {
     onPatientSaved(fn) { callbacks.write = fn; } };
   const sync = Object.fromEntries(['onSyncStart', 'onSyncComplete', 'onSyncError'].map(key => [key, fn => { callbacks[key] = fn; }]));
   const win = { VildaVault:vault, VildaSync:sync, document:doc };
-  const ctx = vm.createContext({ r:win, Cm_menuOwner:() => ({userId, vault}), Ch_refreshSync:() => {} });
-  vm.runInContext(sameOwner + tracker + '\nCh_observeDelivery(r);', ctx);
+  const shell=settingsFrame?{document:{},VildaVault:{...vault}}:win;
+  if(settingsFrame)win.frameElement={isConnected:true,contentWindow:win};
+  const ctx = vm.createContext({ r:shell, sourceWindow:win, Cm_menuOwner:() => ({userId, vault:shell.VildaVault}), Ch_refreshSync:() => {} });
+  vm.runInContext(sameOwner + tracker + '\nCh_observeDelivery(sourceWindow);', ctx);
   return { callbacks, state:() => ctx.Ch_deliveryState,
     status:detail => ctx.Ch_syncStatusChanged({detail}), displayed:() => render(ctx.Ch_deliveryState,{pullError:ctx.Ch_deliveryPullError}).state,
     switchAccount() { generation++; userId='fictional B'; ctx.Ch_deliveryAccount(win); } };
@@ -103,6 +105,54 @@ it('requires a receipt for a transfer which began after the most recent local wr
   expect(state()).toBe('ok');
   callbacks.write({});
   expect(state()).toBe('pending');
+});
+
+const fullAck={pull:{action:'up-to-date',etag:'a'.repeat(64)},push:{action:'uploaded',etag:'b'.repeat(64)}};
+it.each([true,false])('accepts a verified full V4 publication from this revision (settings iframe: %s)',settingsFrame=>{
+  const {callbacks,state}=transfers({settingsFrame}), start={operation:'full',epochWriteAttempt:{}};
+  callbacks.write({});
+  callbacks.onSyncStart(start);
+  callbacks.onSyncComplete({...start,result:fullAck});
+  expect(state()).toBe('ok');
+  callbacks.write({});
+  callbacks.onSyncComplete({...start,result:fullAck});
+  expect(state()).toBe('pending');
+});
+it.each([{}, {pull:fullAck.pull}, {push:{action:'uploaded'}}, {push:{action:'uploaded',etag:'invalid'}},
+  {push:{action:'uploaded',etag:[fullAck.push.etag]}},
+  {push:{action:'up-to-date',etag:fullAck.push.etag}}])('requires a V4 upload receipt, even when the pull succeeded',result=>{
+  const {callbacks,state}=transfers(), start={operation:'full',epochWriteAttempt:{}};
+  callbacks.write({}); callbacks.onSyncStart(start); callbacks.onSyncComplete({...start,result});
+  expect(state()).toBe('pending');
+});
+it('does not treat an unmarked full completion as a V4 upload',()=>{
+  const {callbacks,state}=transfers();
+  callbacks.write({});callbacks.onSyncStart({operation:'full'});callbacks.onSyncComplete({operation:'full',result:fullAck});
+  expect(state()).toBe('pending');
+});
+it('a V4 receipt from before a newer write or a switch of account cannot confirm it',()=>{
+  const t=transfers({settingsFrame:true}), start={operation:'full',epochWriteAttempt:{}};
+  t.callbacks.onSyncStart(start);t.callbacks.write({});t.callbacks.onSyncComplete({...start,result:fullAck});
+  expect(t.state()).toBe('pending');
+  t.callbacks.onSyncStart(start);t.switchAccount();t.callbacks.onSyncComplete({...start,result:fullAck});
+  expect(t.state()).toBe('idle');
+});
+it.each(['full','push'])('an older full completion cannot claim a later %s attempt or erase its error',operation=>{
+  const t=transfers(), older={operation:'full',epochWriteAttempt:{}}, later={operation,epochWriteAttempt:{}};
+  t.callbacks.onSyncStart(older);t.callbacks.write({});t.callbacks.onSyncStart(later);
+  t.callbacks.onSyncComplete({...older,result:fullAck});
+  expect(t.state()).toBe('syncing');
+  t.callbacks.onSyncError({...later,error:{code:'SYNC_EPOCH_HTTP'}});
+  expect(t.state()).toBe('error');
+  t.callbacks.onSyncComplete({...older,result:fullAck});
+  expect(t.state()).toBe('error');
+});
+it.each(['full','push'])('a delayed V4 error and its DOM notification preserve the latest %s receipt',operation=>{
+  const t=transfers(), older={operation:'full',epochWriteAttempt:{}}, later={operation,epochWriteAttempt:{}};
+  t.callbacks.onSyncStart(older);t.callbacks.write({});t.callbacks.onSyncStart(later);
+  t.callbacks.onSyncComplete({...later,result:operation==='full'?fullAck:fullAck.push});
+  t.status({state:'error',...older});t.callbacks.onSyncError({...older,error:{code:'SYNC_EPOCH_HTTP'}});
+  expect(t.state()).toBe('ok');
 });
 it('requires the acknowledged workspace to have no pending changes or conflict', () => {
   const { callbacks, state } = transfers();
