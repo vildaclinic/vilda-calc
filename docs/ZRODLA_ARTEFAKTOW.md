@@ -5297,5 +5297,5 @@ wejściem do `transformSource` z `tools/source-byte-delta.mjs` jest treść z
 Funkcja weryfikuje SHA-256 wejścia i wyniku. Kierunek `true` odtwarza poprzednie
 wydanie. Granicę obu transportów sprawdza `node tools/check_clinical_workspace_sync_boundary.mjs`.
 Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
-od `Ch_deliveryOwner` do `Ch_refreshSync`, niezależnie od numerów zasobów w innych
+od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
 częściach powłoki.

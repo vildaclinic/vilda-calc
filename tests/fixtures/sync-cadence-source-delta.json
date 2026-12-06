@@ -209,7 +209,7 @@
   },
   "vilda_chrome.js": {
     "baseSHA256": "7d5cd6c5de2d35ce216adf1f31a7d6784bbcac5ec5188c28447802ba18e27250",
-    "integratedSHA256": "c6245eab139e890bb3a6a9987a0aa4a8a54e62073b7009bc7bc83e9c07b16af2",
+    "integratedSHA256": "b92ee2909f8fe218ed378b14f4b9db9283bdaee6c9032b9d19a38e3a959d7668",
     "changes": [
       {
         "offset": 32524,
@@ -255,6 +255,16 @@
         "offset": 37816,
         "before": "else if(",
         "after": "// V4 write errors also arrive through the paired transport callbacks above.\n    else if(!(detail.epochWriteAttempt&&detail.state===\"error\")&&"
+      },
+      {
+        "offset": 39012,
+        "before": "oczekuj\\u0105 na synchronizacj",
+        "after": "czekaj\\u0105 na wysy\\u0142k"
+      },
+      {
+        "offset": 39913,
+        "before": "",
+        "after": "    if(effective===\"pending\")description=\"Gdy serwer odbierze najnowsze zmiany, pojawi si\\u0119 potwierdzenie wysy\\u0142ki.\";\n"
       }
     ]
   }

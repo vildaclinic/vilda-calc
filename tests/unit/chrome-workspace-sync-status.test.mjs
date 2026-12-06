@@ -21,7 +21,13 @@ function render(state, { owner = true, offline = false, channel = true, showDeta
 }
 describe('workspace sync presentation', () => {
   it('never presents locally pending changes as synchronized', () => {
-    expect(render('pending')).toEqual({ label: 'Zmiany oczekują na synchronizację', warning: 'false', state: 'pending' });
+    const pending = render('pending', { showDetail: true });
+    expect(pending).toEqual({ label: 'Zmiany czekają na wysyłkę', warning: 'false', state: 'pending',
+      detail: 'Gdy serwer odbierze najnowsze zmiany, pojawi się potwierdzenie wysyłki.' });
+    expect(render('pending', { showDetail: true, offline: true }).detail).toBe('Brak połączenia');
+    const acknowledged = render('ok', { showDetail: true });
+    expect(acknowledged).toMatchObject({ label: 'Wysyłka potwierdzona', state: 'ok' });
+    expect(acknowledged.detail).toContain('Serwer potwierdził wysyłkę danych konta.');
   });
   it('exposes a retained conflict and keeps offline precedence', () => {
     expect(render('conflict')).toEqual({ label: 'Zmiany wymagają uzgodnienia', warning: 'true', state: 'conflict' });

@@ -43,17 +43,17 @@ it('reconstructs the deployed V4 client from the previous and new offline packs'
   expect(transformSource(after.source, true, layer)).toBe(before.source);
 });
 
-it('confines the header changes to its delivery tracker and reproduces the original tracker', () => {
+it('reproduces the original delivery tracker and status text in the header', () => {
   const source = read('vilda_chrome.js');
   const start = source.indexOf('var Ch_deliveryOwner=');
-  const end = source.indexOf('function Ch_refreshSync(', start);
+  const end = source.indexOf('function Ch_bindVault(', start);
   expect(start).toBeGreaterThanOrEqual(0);
   expect(end).toBeGreaterThan(start);
   const tracker = source.slice(start, end);
 
   // Absolute byte offsets refer to the deployed file at c4618dbb. The
   // surrounding shell and its lazy asset URLs can change independently.
-  const baseStart = 32283, baseLength = 5816;
+  const baseStart = 32283, baseLength = 9073;
   const changes = layers['vilda_chrome.js'].changes.map(change => {
     const offset = change.offset - baseStart;
     expect(offset).toBeGreaterThanOrEqual(0);
@@ -61,7 +61,7 @@ it('confines the header changes to its delivery tracker and reproduces the origi
     return { ...change, offset };
   });
   const trackerLayer = {
-    baseSHA256: '5a2eaef41ca726b1d8ed32a299311f94c3c9e5ddacdf130094ab53e517da6aee',
+    baseSHA256: '9164b64b1cec8afbc2ee5bdd1c61bc7e97fb03ab97b967aff01598005bc3d058',
     integratedSHA256: hash(tracker),
     changes,
   };

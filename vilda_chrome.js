@@ -483,7 +483,7 @@ function Ch_refreshSync(){
   var relink=sameOwner&&Ch_deliveryRelink;
   var warning=!!(owner&&(relink||enabled&&(Ch_deliveryStale||current==="conflict"||current==="error")||offline));
   var effective=!owner?"disabled":relink?"relink":offline?"offline":!enabled?"disabled":Ch_deliveryStale?"stale":current;
-  var labels={relink:"Powi\u0105\u017c ponownie urz\u0105dzenie, aby wznowi\u0107 synchronizacj\u0119",pending:"Zmiany oczekuj\u0105 na synchronizacj\u0119",conflict:"Zmiany wymagaj\u0105 uzgodnienia",disabled:"Synchronizacja wy\u0142\u0105czona",idle:"Synchronizacja w\u0142\u0105czona",ok:"Wysy\u0142ka potwierdzona",syncing:"Synchronizowanie\u2026",error:"B\u0142\u0105d synchronizacji",stale:"Sprawd\u017a synchronizacj\u0119",offline:"Brak po\u0142\u0105czenia"};
+  var labels={relink:"Powi\u0105\u017c ponownie urz\u0105dzenie, aby wznowi\u0107 synchronizacj\u0119",pending:"Zmiany czekaj\u0105 na wysy\u0142k\u0119",conflict:"Zmiany wymagaj\u0105 uzgodnienia",disabled:"Synchronizacja wy\u0142\u0105czona",idle:"Synchronizacja w\u0142\u0105czona",ok:"Wysy\u0142ka potwierdzona",syncing:"Synchronizowanie\u2026",error:"B\u0142\u0105d synchronizacji",stale:"Sprawd\u017a synchronizacj\u0119",offline:"Brak po\u0142\u0105czenia"};
   // With no cross-tab channel a successful upload remains a dated receipt.
   // A write in another tab could already have superseded it.
   if(effective==="ok"&&!Ch_deliveryChannel)effective=Ch_deliveryAt?"history":"idle";
@@ -492,6 +492,7 @@ function Ch_refreshSync(){
   if(detail){
     Ch_attr(detail,"data-sync-state",effective);
     var description=label;
+    if(effective==="pending")description="Gdy serwer odbierze najnowsze zmiany, pojawi si\u0119 potwierdzenie wysy\u0142ki.";
     if(effective==="idle")description="Brak potwierdzenia wysy\u0142ki w tej sesji.";
     if((effective==="ok"||effective==="history")&&Ch_deliveryAt){
       description="Serwer potwierdzi\u0142 wysy\u0142k\u0119 danych konta. "+Ch_deliveryAt.toLocaleString("pl-PL",{dateStyle:"short",timeStyle:"short"});
