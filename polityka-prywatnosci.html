@@ -60,9 +60,9 @@
   <link href="vilda_chrome.css?v=68" rel="stylesheet">
   <script src="vilda_logger.js?v=2"></script>
 <script src="vilda_html.js?v=5"></script>
-<script src="vilda_persistence_adapter.js?v=42"></script>
+<script src="vilda_persistence_adapter.js?v=43"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script src="vilda_session_bridge.js?v=293"></script>
+<script src="vilda_session_bridge.js?v=294"></script>
 <script src="vilda_init.js?v=6"></script>
 <script src="vilda_deps.js?v=98"></script>
 <script>
@@ -94,7 +94,7 @@
 
   <link href="inline_polityka_prywatnosci_00.css?v=1" rel="stylesheet">
   <script src="lucide.min.js?v=1" defer></script>
-<script src="vilda_chrome.js?v=384"></script>
+<script src="vilda_chrome.js?v=385"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -178,19 +178,8 @@
               </tr>
               <tr>
                 <td><strong>sessionStorage</strong></td>
-                <td>Klucz sesji skarbca danych (Vilda Vault) — umożliwia odczyt zaszyfrowanych
-                  danych pacjenta w trakcie bieżącej sesji przeglądarki, także po przejściu na inną
-                  stronę aplikacji lub odświeżeniu, bez ponownego wpisywania hasła. W trybie chmurowym
-                  ponadto dane pacjentów pobrane z chmury na czas sesji (w postaci zaszyfrowanej, zob.
-                  niżej) oraz bieżący stan formularzy (w postaci niezaszyfrowanej)</td>
-                <td>Przy wylogowaniu, a poza tym wraz z zamknięciem karty lub okna przeglądarki;
-                  klucz sesji także przy automatycznej blokadzie po bezczynności. Przeglądarka,
-                  która przywraca karty (po ponownym uruchomieniu albo poleceniem „Otwórz ponownie
-                  zamkniętą kartę”), może odtworzyć te dane razem z kartą — klucz sesji aplikacja
-                  przyjmuje wtedy tylko do upływu
-                  ustawionego czasu bezczynności (domyślnie 20 minut, w trybie chmurowym 10 minut;
-                  najwyżej 7 dni). Wyjątek: sesji „Zaloguj jednorazowo” aplikacja po przywróceniu karty
-                  nie przyjmuje — czyści całą pamięć sesji karty i wraca do ekranu logowania</td>
+                <td>Identyfikator konta i termin sesji. W trybie chmurowym także zaszyfrowane dane pobrane na czas sesji oraz bieżący stan formularzy.</td>
+                <td>Przy wylogowaniu lub wyczyszczeniu pamięci karty. Klucz sejfu jest dostępny w pamięci działającej strony. Odświeżenie całej strony, otwarcie nowej karty lub przywrócenie karty wymaga ponownego odblokowania. W otwartej aplikacji działa blokada po bezczynności (domyślnie 20 minut, w trybie chmurowym 10 minut; najwyżej 7 dni).</td>
               </tr>
               <tr>
                 <td><strong>IndexedDB</strong></td>
@@ -253,8 +242,7 @@
             wyłącznie z losowym identyfikatorem rekordu, nie z danymi osobowymi pacjenta. <strong>Klucz
             szyfrowania nie jest zapisywany w trwałej pamięci urządzenia</strong> (localStorage,
             IndexedDB) — jest wyprowadzany z hasła lub Touch-ID (PBKDF2-SHA256, 600 000 iteracji),
-            a na czas odblokowanej sesji przechowywany w pamięci sesji karty przeglądarki
-            (sessionStorage, zob. tabela wyżej). Do serwera synchronizacji dane wysyłane są w postaci <strong>w całości
+            a na czas odblokowanej sesji przechowywany w pamięci działającej strony. Do serwera synchronizacji dane wysyłane są w postaci <strong>w całości
             zaszyfrowanej</strong> — administrator nie ma technicznej możliwości ich odczytu. Na sprzęcie
             współdzielonym zalecane jest wylogowanie po zakończeniu pracy.
           </p>

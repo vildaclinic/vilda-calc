@@ -1,3 +1,4 @@
+import { loadVaultPanel } from '../support/vault-panel.mjs';
 // P-SESJA-ZAPISU — wspólna uprząż testów sesji zapisu (PR-S): zapis karty, okna zapisu, pobranie z chmury i emisje
 // scalania kończą się w sesji, w której ruszyły. Uprząż niczego nie sprawdza sama — daje urządzenie z dwoma kontami,
 // rejestry i haki, a asercje zostają w plikach testów. Dane wyłącznie FIKCYJNE („Testowy Jan”, „Fikcyjna Lekarka”).
@@ -480,8 +481,9 @@ export function okno(opcje = {}) {
   win.localStorage.setItem('vildaRetention', '0');
   for (const plik of opcje.skrypty || SKRYPTY_SEJFU) {
     const zaladuj = opcje.zrodla && opcje.zrodla[plik];
-    if (typeof zaladuj === 'function') zaladuj(win);
-    else loadBrowserScript(plik, win);
+    const load = () => typeof zaladuj === 'function' ? zaladuj(win) : loadBrowserScript(plik, win);
+    if (plik === 'vilda_vault.js') loadVaultPanel(win, load);
+    else load();
   }
   dziennik.length = 0;
   return { win, timery, locks, krypto, dziennik };

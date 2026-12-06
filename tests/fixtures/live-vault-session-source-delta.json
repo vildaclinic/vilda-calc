@@ -1,0 +1,74 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "3f069c64a5e6725be28904537e5a04eac0316dae372359cd73db65ee77992203",
+    "integratedSHA256": "14248d89eed5bc252974f2a1f2d34c96c7acebbd91419026c976710d944b74cd",
+    "changes": [
+      {
+        "offset": 56300,
+        "before": "function Pn(){if(yt)return!1;",
+        "after": "function Pn(){clearPausedCloud(!yt && lt===Se ? b : null, true);if(yt)return!1;"
+      },
+      {
+        "offset": 58208,
+        "before": "function Ae(){try{if(!v.sessionStorage||!B||!b)return;const t=L(),e={v:2,userId:b,label:st,keyB64:t.bytesToBase64(B),savedAtISO:new Date().toISOString(),expiresAtISO:new Date(Date.now()+Ea()).toISOString()};v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(e)))}catch{}}",
+        "after": "\n// Each top-level document owns a private session. A child joins once while its\n// published vault script is executing. The document exposes no key reader.\nfunction openTabContext() {\n  const own = {session:null};\n  if (restoreStage || !v.document) return own;\n  try {\n    const top = v.top || v, root = top.document, script = v.document.currentScript;\n    if (!root || !script?.src) return own;\n    const url = new URL(script.src);\n    if (url.origin !== v.location.origin || !url.pathname.endsWith('/vilda_vault.js')) return own;\n    const gateway = Symbol.for('vilda.vault.attach-document.v1');\n    if (!root[gateway]) {\n      const joined = new WeakSet();\n      const currentScript = Object.getOwnPropertyDescriptor(top.Document?.prototype || {}, 'currentScript')?.get;\n      function attach(target) {\n        // Resolve a genuine same-origin frame from this document's tree.\n        function find(frame) {\n          try {\n            if (frame.document === target) return frame;\n            for (let i = 0; i < frame.length; i++) { const match = find(frame.frames[i]); if (match) return match; }\n          } catch { /* cross-origin frame */ }\n          return null;\n        }\n        const frame = find(top);\n        if (!frame || joined.has(target)) return null;\n        const executing = currentScript ? currentScript.call(target) : target.currentScript;\n        if (!executing || new URL(executing.src).href !== url.href) return null;\n        joined.add(target);\n        return own;\n      }\n      Object.defineProperty(root, gateway, {value:attach});\n    }\n    return root[gateway](v.document) || own;\n  } catch { return own; }\n}\nconst tabContext = openTabContext();\nconst pausedCloudKey = 'vilda-cloud-locked-cache-v1';\nlet attachedSession = null, attachedKey = null, pageGeneration = 0;\nfunction clearPausedCloud(account, consume) {\n  try {\n    const store = v.sessionStorage, raw = store?.getItem(pausedCloudKey);\n    if (!raw) return;\n    const paused = JSON.parse(raw);\n    if (paused.expires > Date.now() && !consume) return;\n    if (paused.userId !== account || !(paused.expires > Date.now())) store.removeItem(bn);\n    store.removeItem(pausedCloudKey);\n  } catch { /* Storage unavailable. */ }\n}\nfunction suspendPanel() {\n  pageGeneration++;\n  if (Gt?.flushPersist) Gt.flushPersist();\n  Gt?.detachPersist?.();\n  attachedSession?.listeners.delete(revokePanel);\n  Dn(); Zt(B); Zt(it); B = it = ot = b = st = null; Wt = 'locked'; Hn();\n  attachedSession = attachedKey = null;\n}\n\nfunction dropTabSession(session, reason) {\n  if (!session || session !== tabContext.session) return;\n  tabContext.session = null;\n  Zt(session.master); Zt(session.seed);\n  session.reason = reason;\n  for (const listener of session.listeners) listener(reason);\n  session.listeners.clear();\n}\nfunction revokePanel(reason) {\n  if (reason === 'document-closed') { suspendPanel(); return; }\n  if (ot && ot === attachedKey) kn(reason === 'user-removed' ? 'user-removed-elsewhere' : reason || 'session-changed');\n}\nif (!restoreStage) v.addEventListener?.('pagehide', () => {\n  if (v === v.top) dropTabSession(tabContext.session, 'document-closed');\n  suspendPanel();\n});\nfunction Ae() {\n  if (restoreStage || !B || !b) return;\n  try {\n    if (!v.sessionStorage) return;\n    if (attachedKey !== ot) {\n      const old = tabContext.session;\n      if (old) { old.listeners.delete(revokePanel); dropTabSession(old); }\n      tabContext.session = attachedSession = {userId:b, ephemeral:yt, master:new Uint8Array(B),\n        seed:yt && it ? new Uint8Array(it) : null, listeners:new Set([revokePanel])};\n      attachedKey = ot;\n    }\n    if (tabContext.session !== attachedSession) return;\n    attachedSession.expires = Date.now() + Ea();\n    const hint = {v:3, userId:b, label:st, savedAtISO:new Date().toISOString(), expiresAtISO:new Date(attachedSession.expires).toISOString()};\n    v.sessionStorage.setItem(wn, JSON.stringify(hint));\n  } catch { /* Storage policy may disable panel hand-off. */ }\n}\n"
+      },
+      {
+        "offset": 58584,
+        "before": "function ke(){try{v.sessionStorage&&v.sessionStorage.removeItem(wn)}catch{}}",
+        "after": "function ke() {\n  if (restoreStage) return;\n  try {\n    if (tabContext.session && tabContext.session !== attachedSession) return;\n    if (attachedSession) attachedSession.listeners.delete(revokePanel);\n    dropTabSession(attachedSession, Wt);\n    clearPausedCloud(null, true);\n    v.sessionStorage?.removeItem(wn);\n  } catch { /* Storage may have been disabled. */ } finally { attachedSession = null; attachedKey = null; }\n}\n"
+      },
+      {
+        "offset": 59681,
+        "before": "async function _a(){try{if(!v.sessionStorage||T())return!1;const t=v.sessionStorage.getItem(wn);if(!t)return Bkr_startu=Bkr_bezSesji(),!1;const e=JSON.parse(t);if(!e||e.v!==2||typeof e.userId!=\"string\"||typeof e.keyB64!=\"string\"||e.expiresAtISO&&new Date(e.expiresAtISO).getTime()<Date.now())return Bkr_startu=Bkr_wygaslyZapis(e),ke(),Bpt_sprzatnij(),!1;let n=!1;try{n=!!(v.sessionStorage&&v.sessionStorage.getItem(gn))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}if(n&&Pe(!0),!await I().getUserMeta(e.userId)&&!n)return Bkr_usunietaSesja(e.userId),ke(),Bpt_sprzatnij(),!1;const o=L(),a=o.base64ToBytes(e.keyB64);ot=await o.importMasterKeyFromBytes(a),B=new Uint8Array(a),b=e.userId,st=e.label||(await I().getRegistryEntry(e.userId)||{}).label||qt,Wt=null;try{lt=await pn(e.userId)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);lt=gt}return Pn(),await An(),await Qe({ephemeral:n}),Buk_instalacja(e.userId,a,\"user-removed-elsewhere\"),QrContinuityRestoreSeed(e,n),await SyncEpochDiscover(),Ae(),He(\"restore\"),!0}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return ke(),!1}}",
+        "after": "async function _a() {\n  if (T() || restoreStage) return false;\n  const generation = pageGeneration;\n  let pending, raw, installedKey, complete = false;\n  try {\n    const storage = v.sessionStorage, hint = JSON.parse(storage?.getItem(wn) || 'null');\n    if (!hint) { clearPausedCloud(null, false); Bkr_startu = Bkr_bezSesji(); return false; }\n    pending = tabContext.session;\n    const expires = Date.parse(hint.expiresAtISO);\n    if (hint.v !== 3 || !pending || pending.userId !== hint.userId || !Number.isFinite(expires)\n        || Math.min(expires, pending.expires) <= Date.now()) {\n      const unexpired = hint.v === 3 && expires > Date.now() && !storage.getItem(gn) && Bkr_konto(hint.userId);\n      const pause = !pending && unexpired && !!storage.getItem(rr) && !!storage.getItem(bn);\n      const owner = pause ? JSON.stringify({userId:hint.userId, expires}) : null;\n      if (pause) storage.setItem(pausedCloudKey, owner);\n      Bkr_startu = unexpired ? (async () => {\n        try {\n          if (!await I().getUserMeta(hint.userId)) {\n            Bkr_usunietaSesja(hint.userId);\n            if (owner && storage.getItem(pausedCloudKey) === owner) clearPausedCloud(null, true);\n          }\n        } catch { /* A storage error does not establish account removal. */ }\n      })() : Bkr_wygaslyZapis(hint);\n      storage.removeItem(wn); Bpt_sprzatnij(pause);\n      if (storage.getItem(gn)) { v.VildaPersistence?.purgeEphemeralData?.(); Pe(false); }\n      return false;\n    }\n    const current = () => pageGeneration === generation && tabContext.session === pending && pending.expires > Date.now()\n      && (!ot || ot === installedKey) && JSON.parse(storage.getItem(wn) || 'null')?.userId === pending.userId;\n    const ephemeral = pending.ephemeral;\n    if (ephemeral) Pe(true);\n    if (!ephemeral && !await I().getUserMeta(hint.userId)) {\n      if (current()) { Bkr_usunietaSesja(hint.userId); storage.removeItem(wn); Bpt_sprzatnij(); }\n      return false;\n    }\n    if (!current()) return false;\n    raw = new Uint8Array(pending.master);\n    const master = raw, key = await L().importMasterKeyFromBytes(master);\n    if (!current()) return false;\n    attachedSession = pending; attachedKey = installedKey = ot = key; pending.listeners.add(revokePanel);\n    B = new Uint8Array(master); b = pending.userId; st = hint.label || qt; Wt = null;\n    let mode; try { mode = await pn(b); } catch (error) { PatientClinicalRethrow(error); mode = gt; }\n    if (!current()) return false; lt = mode;\n    Pn(); await An(); if (!current()) return false;\n    await Qe({ephemeral}); if (!current()) return false;\n    Buk_instalacja(hint.userId, master, 'user-removed-elsewhere');\n    if (ephemeral) { Zt(it); it = new Uint8Array(pending.seed); }\n    await SyncEpochDiscover(); if (!current()) return false;\n    Ae(); He('restore'); complete = true; return true;\n  } catch (error) { PatientClinicalRethrow(error); return false; }\n  finally {\n    Zt(raw);\n    if (!complete && pending?.reason?.startsWith('user-removed') && generation === pageGeneration && !installedKey && !ot) {\n      Bkr_usunietaSesja(pending.userId); ga('user-removed-elsewhere');\n    }\n    if (!complete && installedKey && ot === installedKey) {\n      pending.listeners.delete(revokePanel); attachedSession = null; attachedKey = null; kn('session-changed');\n    }\n  }\n}\n"
+      },
+      {
+        "offset": 180449,
+        "before": "function Bpt_sprzatnij() {",
+        "after": "function Bpt_sprzatnij(keepEncryptedCache = false) {"
+      },
+      {
+        "offset": 180665,
+        "before": "v.VildaPersistence.setCloudOnlyMode(false);",
+        "after": "v.VildaPersistence.setCloudOnlyMode(false, keepEncryptedCache);"
+      },
+      {
+        "offset": 180740,
+        "before": "try { v.sessionStorage.removeItem(bn); v.sessionStorage.removeItem(rr); } catch { /* jak ur() */ }",
+        "after": "try { if (!keepEncryptedCache) v.sessionStorage.removeItem(bn); v.sessionStorage.removeItem(rr); } catch { /* jak ur() */ }"
+      },
+      {
+        "offset": 1418470,
+        "before": "// Assemble a single record before the inherited atomic sessionStorage write.\nfunction QrContinuitySessionRecord(record) {\n  if (!yt) return record;\n  QrContinuityRequire(it instanceof Uint8Array && it.length === 32,\n    'QR_IDENTITY_UNAVAILABLE', 'Brak pełnej tożsamości bieżącej sesji.');\n  return Object.assign({}, record, { qrIdentityVersion: 2, qrSyncIdentityB64: L().bytesToBase64(it) });\n}\nfunction QrContinuityRestoreSeed(record, ephemeral) {\n  if (!ephemeral || record.qrIdentityVersion === undefined) return;\n  let seed;\n  try {\n    QrContinuityRequire(record.qrIdentityVersion === 2 && typeof record.qrSyncIdentityB64 === 'string',\n      'QR_INVALID_IDENTITY', 'Niekompletna tożsamość zapisanej sesji QR.');\n    seed = L().base64ToBytes(record.qrSyncIdentityB64);\n    QrContinuityRequire(seed.length === 32, 'QR_INVALID_IDENTITY', 'Nieprawidłowa tożsamość zapisanej sesji QR.');\n    Zt(it); it = new Uint8Array(seed);\n  } catch (error) { kn('invalid-qr-session'); throw error; }\n  finally { Zt(seed); }\n}\n",
+        "after": ""
+      },
+      {
+        "offset": 1618412,
+        "before": "const $s={__vildaVault:!0,",
+        "after": "// Older builds put credentials in this record. Remove them at script startup,\n// even on pages that never attempt a session restore.\ntry {\n  const value = v.sessionStorage?.getItem(wn);\n  if (value) {\n    let hint;\n    try { hint = JSON.parse(value); } catch { /* Invalid record. */ }\n    if (!hint || hint.v !== 3 || Object.hasOwn(hint, 'keyB64') || Object.hasOwn(hint, 'qrSyncIdentityB64')) {\n      v.sessionStorage.removeItem(wn);\n      Bpt_sprzatnij();\n      if (v.sessionStorage.getItem(gn)) { v.VildaPersistence?.purgeEphemeralData?.(); Pe(false); }\n    }\n  }\n} catch { /* The storage may be unavailable. */ }\nconst $s={__vildaVault:!0,"
+      }
+    ]
+  },
+  "vilda_persistence_adapter.js": {
+    "baseSHA256": "4496ddbaec9b9ad75ceb5cb51c205542ccf352e7ea7abc62d394aef507bcdf56",
+    "integratedSHA256": "80677156393affba6557093998892051156fda000db810142dfd570f6ad0ac5d",
+    "changes": [
+      {
+        "offset": 3212,
+        "before": "function v(){try{const e=i.sessionStorage;",
+        "after": "function v(keepCloudCache){try{const e=i.sessionStorage;"
+      },
+      {
+        "offset": 3323,
+        "before": "n&&n.indexOf(P)===0&&t.push(n)",
+        "after": "n&&n.indexOf(P)===0&&!(keepCloudCache===true&&n===\"veph:cloud-only:per-user-v1\")&&t.push(n)"
+      },
+      {
+        "offset": 4105,
+        "before": "function Ne(e){return H=!!e,g=null,h=null,R()||v(),H}",
+        "after": "function Ne(e,keepCloudCache){return H=!!e,g=null,h=null,R()||v(keepCloudCache),H}"
+      }
+    ]
+  }
+}

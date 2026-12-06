@@ -4,17 +4,6 @@ import { fileURLToPath } from 'node:url';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
-// P-KLUCZ-SESJI-OPIS (polecenie właściciela 2026-10-19, przegląd ścieżki zakładania konta, punkt 4).
-//
-// Polityka prywatności mówiła w akapicie o trybie chmurowym, że klucz szyfrowania „nigdy nie jest zapisywany na
-// urządzeniu” i „istnieje wyłącznie w pamięci podczas odblokowanej sesji”, a opis „Pozostań zalogowany” w
-// Ustawieniach — że „zamknięcie przeglądarki i tak Cię wyloguje, a klucz nigdy nie jest zapisywany na dysku”.
-// Sejf trzyma jednak klucz sesji w sessionStorage (vilda-vault-session-v2), żeby przejście na inną stronę i F5
-// nie wymagały hasła, a przeglądarka przywracająca karty po ponownym uruchomieniu odtwarza go razem z kartą
-// (sprawdzone w Chromium z --restore-last-session: sesja wraca bez hasła w limicie bezczynności).
-//
-// Ten plik pilnuje, żeby teksty mówiły to, co robi kod: gdzie leży klucz, kiedy znika i jakie są limity.
-
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const tekst = (plik) => fs.readFileSync(path.join(korzen, plik), 'utf8').replace(/\s+/g, ' ');
 
@@ -47,7 +36,7 @@ function urzadzenie() {
 }
 
 describe('P-KLUCZ-SESJI-OPIS: klucz sesji w kodzie', () => {
-  it('klucz sesji leży tylko w sessionStorage, wygasa po czasie bezczynności i znika przy wylogowaniu', async () => {
+  it('pamięć karty zawiera wyłącznie identyfikację sesji i termin; wylogowanie usuwa wpis', async () => {
     const win = urzadzenie();
     const sejf = win.VildaVault;
     expect(sejf.DEFAULT_IDLE_LOCK_MS, 'domyślna blokada: 20 minut').toBe(20 * 60 * 1000);
@@ -56,11 +45,12 @@ describe('P-KLUCZ-SESJI-OPIS: klucz sesji w kodzie', () => {
     const teraz = Date.now();
     await sejf.createUser('Haslo-Testowe-123', { iterations: 1, label: 'Fikcyjna Lekarka' });
     const sesja = JSON.parse(win.sessionStorage.getItem('vilda-vault-session-v2'));
-    expect(typeof sesja.keyB64, 'klucz sesji w sessionStorage').toBe('string');
+    expect(Object.keys(sesja).sort()).toEqual(['expiresAtISO','label','savedAtISO','userId','v']);
+    expect(sesja.v).toBe(3);
     expect(Date.parse(sesja.expiresAtISO) - teraz).toBeGreaterThan(19 * 60 * 1000);
     expect(Date.parse(sesja.expiresAtISO) - teraz).toBeLessThanOrEqual(21 * 60 * 1000);
     for (const k of win.localStorage.klucze()) {
-      expect(win.localStorage.getItem(k), `localStorage[${k}] bez klucza`).not.toContain(sesja.keyB64);
+      expect(win.localStorage.getItem(k)).not.toMatch(/keyB64|qrSyncIdentityB64/);
     }
 
     sejf.lock('manual');
@@ -88,15 +78,9 @@ describe('P-KLUCZ-SESJI-OPIS: teksty dla użytkownika', () => {
     }
   });
 
-  it('polityka: klucz sesji w sessionStorage, przywracanie kart i limity jak w kodzie', () => {
-    expect(polityka).toContain('nie jest zapisywany w trwałej pamięci urządzenia');
-    expect(polityka).toContain('(sessionStorage, zob. tabela wyżej)');
-    expect(polityka).toContain('Przeglądarka, która przywraca karty');
-    expect(polityka).toContain('domyślnie 20 minut, w trybie chmurowym 10 minut; najwyżej 7 dni');
-  });
-
-  it('Ustawienia: „Pozostań zalogowany” uprzedza o przywracaniu kart przez 7 dni', () => {
-    expect(ustawienia).toContain('Klucz sesji przechowujemy tylko w pamięci karty przeglądarki');
-    expect(ustawienia).toContain('może jednak przywrócić sesję razem z kartą, bez hasła — do 7 dni od ostatniej aktywności');
+  it('polityka i ustawienia opisują odblokowanie po przeładowaniu', () => {
+    expect(polityka).toContain('Klucz sejfu jest dostępny w pamięci działającej strony.');
+    expect(polityka).toContain('przywrócenie karty wymaga ponownego odblokowania');
+    expect(ustawienia).toContain('Odświeżenie całej strony lub przywrócenie karty wymaga ponownego odblokowania');
   });
 });

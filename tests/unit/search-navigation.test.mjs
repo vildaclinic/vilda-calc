@@ -1,3 +1,4 @@
+import { loadVaultPanel } from '../support/vault-panel.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 import { authProductionFunction, authProductionSource } from '../support/search-return-auth-harness.mjs';
@@ -35,7 +36,10 @@ function realm({ session = storage(), local = storage(), adapter, late = false, 
     ensureEntitled: async billingSlot => /^[a-f0-9]{64}$/.test(billingSlot),
     hasAccess: () => Boolean(win.VildaVault?.isUnlocked()),
   };
-  for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js']) loadBrowserScript(file, win);
+  for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js']) {
+    if (file === 'vilda_vault.js') loadVaultPanel(win, () => loadBrowserScript(file, win));
+    else loadBrowserScript(file, win);
+  }
   if (adapter) win.VildaVault.setStorageAdapter(adapter);
   if (!late) loadBrowserScript('vilda_search_navigation.js', win);
   devices.push(win.VildaVault);

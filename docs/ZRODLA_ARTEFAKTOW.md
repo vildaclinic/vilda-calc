@@ -5300,3 +5300,25 @@ wydanie. Granicę obu transportów sprawdza `node tools/check_clinical_workspace
 Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
 od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
 częściach powłoki.
+
+## Sesja sejfu w otwartej powłoce
+
+Źródłem zmian sejfu i adaptera jest `tests/fixtures/live-vault-session-source-delta.json` na publicznym `audyt` `f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`. `transformSource` z `tools/source-byte-delta.mjs` nakłada każdą zmianę na dokładny obraz bazowy oraz sprawdza SHA-256 wejścia i wyniku. `tools/sync-import-source-delta.mjs` uwzględnia tę warstwę przy sprawdzaniu pochodzenia sejfu.
+
+Polecenia odtworzenia z katalogu głównego repozytorium
+
+```sh
+node --input-type=module <<'JS'
+import { execFileSync } from 'node:child_process';
+import { readFileSync, writeFileSync } from 'node:fs';
+import { transformSource } from './tools/source-byte-delta.mjs';
+const base = 'f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f';
+const layers = JSON.parse(readFileSync('tests/fixtures/live-vault-session-source-delta.json', 'utf8'));
+for (const [file, layer] of Object.entries(layers)) {
+  const input = execFileSync('git', ['show', `${base}:${file}`], {encoding:'utf8', maxBuffer:8 * 1024 * 1024});
+  writeFileSync(file, transformSource(input, false, layer));
+}
+JS
+node tools/update-clinical-workspace-base.mjs --write
+npm run podbij-wersje
+```

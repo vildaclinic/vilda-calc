@@ -823,7 +823,7 @@ describe('karta odświeżona albo odtworzona po usunięciu konta w innej karcie'
 
   it('UK33 (3): znacznik karty obok zapisu sesji — odtworzenie sesji go zdejmuje', async () => {
     const o = await nowe();
-    const sesja = kopiaSesji(o);
+    const sesja = o.win.sessionStorage;
     sesja.setItem(ZNACZNIK_KARTY, JSON.stringify({ v: 1, userId: o.A.userId }));
     const o3 = await drugie(o, { zaloguj: null, sesja });
     expect(await wynik(o3.v.tryRestoreSession())).toEqual({ ok: true, w: true });
@@ -1693,10 +1693,10 @@ describe('start ekranu logowania bez sesji (vilda_auth_ui.js, Ei)', () => {
 // vilda_audit_log.js jest wczytywany po vilda_auth_ui.js, który przywraca sesję) — wpis odblokowania tej sesji zapisany
 // przy wczytaniu modułu, jeden; to on zakłada bazę dziennika, z tymi samymi warunkami co przy logowaniu.
 describe('dziennik dostępu po przywróceniu sesji', () => {
-  it('UK52 (a): karta przeładowana zaraz po założeniu konta (bazy dziennika nie ma), moduł dziennika wczytany po przywróceniu sesji — wpis odblokowania zakłada bazę dziennika, zdarzenia sesji zapisane (✓ spójny (2))', async () => {
+  it('UK52 (a): panel otwarty w odblokowanej powłoce zaraz po założeniu konta (bazy dziennika nie ma), moduł dziennika wczytany po przywróceniu sesji — wpis odblokowania zakłada bazę dziennika, zdarzenia sesji zapisane (✓ spójny (2))', async () => {
     const o = await nowe();
     const X = o.A.userId;
-    const o3 = await drugie(o, { zaloguj: null, sesja: kopiaSesji(o) });
+    const o3 = await drugie(o, { zaloguj: null, sesja: o.win.sessionStorage });
     expect(await wynik(o3.v.tryRestoreSession())).toEqual({ ok: true, w: true });
     await o3.tlo();
     expect(bazy(o3), 'baza dziennika przed wczytaniem modułu').not.toContain(DZIENNIK(X));
@@ -1711,7 +1711,7 @@ describe('dziennik dostępu po przywróceniu sesji', () => {
   it('UK52 (b): moduł dziennika wczytany w trakcie przywracania sesji (sejf już odblokowany, powiadomienie o odblokowaniu po wczytaniu modułu) — jeden wpis odblokowania', async () => {
     const o = await nowe();
     const X = o.A.userId;
-    const o3 = await drugie(o, { zaloguj: null, sesja: kopiaSesji(o) });
+    const o3 = await drugie(o, { zaloguj: null, sesja: o.win.sessionStorage });
     const h = wstrzymaj(o3, { przy: 'success', baza: REJESTR, metoda: 'get' });
     const p = wynik(o3.v.tryRestoreSession());
     await doczekaj(h.czeka, 'odczyt wpisu rejestru przy przywracaniu sesji');
@@ -1730,7 +1730,7 @@ describe('dziennik dostępu po przywróceniu sesji', () => {
   it('UK52 (c): bazy dziennika nie ma; w karcie B po przywróceniu sesji X moduł dziennika wczytany, otwarcie przy wpisie odblokowania wstrzymane; A usuwa X (B zablokowana) — po zwolnieniu zakładanie przerwane (abort-upgrade, bez success); po usunięciu konta bazy dziennika nie ma', async () => {
     const o = await nowe();
     const X = o.A.userId;
-    const o3 = await drugie(o, { zaloguj: null, sesja: kopiaSesji(o) });
+    const o3 = await drugie(o, { zaloguj: null, sesja: o.win.sessionStorage });
     expect(await wynik(o3.v.tryRestoreSession())).toEqual({ ok: true, w: true });
     await o3.tlo();
     const h = wstrzymaj(o, { przy: 'open', baza: DZIENNIK(X) });
@@ -1750,11 +1750,16 @@ describe('dziennik dostępu po przywróceniu sesji', () => {
   }, 30_000);
 
   it.each([
-    ['blokada i ponowne przywrócenie sesji w tym dokumencie', async (o3, zapis) => { o3.zablokuj('manual'); await o3.spokoj(); o3.win.sessionStorage.setItem(SESJA, zapis); return o3.v.tryRestoreSession(); }],
+    ['blokada i ponowne uwierzytelnienie w tym dokumencie', async (o3, zapis, o) => {
+      o3.zablokuj('manual'); await o3.spokoj();
+      o3.win.sessionStorage.setItem(SESJA, zapis);
+      expect(await o3.v.tryRestoreSession()).toBe(false);
+      return o3.v.unlockUser(o.A.userId, o.A.haslo);
+    }],
     ['ponowne zalogowanie tego konta bez blokady', (o3, _zapis, o) => o3.v.unlockUser(o.A.userId, o.A.haslo)],
   ])('UK52 (d): moduł dziennika wczytany po przywróceniu sesji, potem %s — kolejny wpis odblokowania', async (_n, potem) => {
     const o = await nowe();
-    const o3 = await drugie(o, { zaloguj: null, sesja: kopiaSesji(o) });
+    const o3 = await drugie(o, { zaloguj: null, sesja: o.win.sessionStorage });
     const zapis = o3.win.sessionStorage.getItem(SESJA);
     expect(await wynik(o3.v.tryRestoreSession())).toEqual({ ok: true, w: true });
     await o3.tlo();

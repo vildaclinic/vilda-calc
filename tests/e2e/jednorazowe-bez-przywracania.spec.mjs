@@ -36,7 +36,7 @@ const czekajNaStart = (page) => page.waitForFunction(
   null, { timeout: 20_000 },
 );
 
-test('zamknięcie przeglądarki bez wylogowania: po przywróceniu kart sesja jednorazowa nie wraca; F5, przejścia i „Wstecz” — jak dotąd', async ({ playwright, browserName, launchOptions, baseURL }) => {
+test('sesja jednorazowa wymaga nowego logowania po F5 oraz po przywróceniu karty po restarcie', async ({ playwright, browserName, launchOptions, baseURL }) => {
   test.setTimeout(120_000);
   const profil = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-jednorazowe-'));
   // Pełny Chromium (nie headless shell), żeby profil zapisał i przywrócił sesję przeglądarki.
@@ -64,18 +64,11 @@ test('zamknięcie przeglądarki bez wylogowania: po przywróceniu kart sesja jed
     await page.goto(`${baseURL}/index.html`, { waitUntil: 'load' });
     await zalogujJednorazowo(page);
 
-    // Bez fałszywego wylogowania w tej samej karcie.
     await page.reload({ waitUntil: 'load' });
     await czekajNaStart(page);
-    expect(await stan(page), 'F5').toMatchObject({ odblokowany: true, jednorazowa: '1' });
-    await page.goto(`${baseURL}/ustawienia.html`, { waitUntil: 'load' });
-    await czekajNaStart(page);
-    expect(await stan(page), 'przejście na inną stronę').toMatchObject({ odblokowany: true, jednorazowa: '1' });
-    await page.goBack({ waitUntil: 'load' });
-    await czekajNaStart(page);
-    const przed = await stan(page);
-    expect(przed, '„Wstecz”').toMatchObject({ odblokowany: true, jednorazowa: '1' });
-    expect(przed.veph.length, 'w trakcie pracy kopia sejfu jest w karcie').toBeGreaterThan(0);
+    expect(await stan(page), 'po przeładowaniu wygasa kontekst sesji jednorazowej').toMatchObject({ odblokowany: false, jednorazowa: null, klucz:false, veph:[] });
+    // Establish a fresh session to exercise a real browser restart independently.
+    await zalogujJednorazowo(page);
 
     await page.waitForTimeout(1500); // przeglądarka zapisuje sesję na dysk
     await ctx.close();

@@ -92,7 +92,7 @@ describe('P-CHMURA-OPIS: po blokadzie pamięć karty bez danych sesji', () => {
     });
   }
 
-  it('bez blokady zrzut działa jak dotąd: odświeżenie strony w tej samej karcie odtwarza sesję z pacjentem', async () => {
+  it('bez blokady zrzut działa jak dotąd: odświeżenie całej strony wymaga ponownego uwierzytelnienia, po którym wraca pacjent', async () => {
     const { win, sejf, dysk } = await kontoChmurowe();
     const zapis = await sejf.savePatient(pacjent, { dedup: false });
     await chwila(30);
@@ -100,7 +100,8 @@ describe('P-CHMURA-OPIS: po blokadzie pamięć karty bez danych sesji', () => {
     // F5: nowe okno na tej samej pamięci karty (sessionStorage) i tym samym magazynie trwałym.
     const po = okno(magazyn(win.sessionStorage.zrzut()), win.localStorage);
     po.VildaVault.setStorageAdapter(dysk);
-    expect(await po.VildaVault.tryRestoreSession(), 'sesja odtworzona').toBe(true);
+    expect(await po.VildaVault.tryRestoreSession()).toBe(false);
+    await po.VildaVault.unlockUser(sejf.getCurrentUser().userId, HASLO);
     expect(po.VildaVault.isCloudOnlyMode()).toBe(true);
     expect((await po.VildaVault.listPatients()).map((p) => p.patientId)).toEqual([zapis.patientId]);
   });

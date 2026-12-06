@@ -1,3 +1,4 @@
+import { loadVaultPanel } from '../support/vault-panel.mjs';
 import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -33,7 +34,10 @@ function realm({ session = storage(), local = storage(), adapter } = {}) {
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents) };
   win.window = win; win.self = win; win.top = win;
-  for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js', 'vilda_ui_intents.js']) loadBrowserScript(file, win);
+  for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js', 'vilda_ui_intents.js']) {
+    if (file === 'vilda_vault.js') loadVaultPanel(win, () => loadBrowserScript(file, win));
+    else loadBrowserScript(file, win);
+  }
   if (adapter) win.VildaVault.setStorageAdapter(adapter);
   devices.push(win.VildaVault);
   return { win, document, session, local, vault: win.VildaVault, api: win.VildaUiIntents };

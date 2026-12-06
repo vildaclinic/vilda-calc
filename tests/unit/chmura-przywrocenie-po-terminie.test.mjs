@@ -93,17 +93,16 @@ describe('P-CHMURA-OPIS: przywrócona karta z nieważnym kluczem sesji', () => {
     expect(B.VildaPersistence.isCloudOnlyMode()).toBe(false);
   });
 
-  it('tryb chmurowy przed terminem: sesja wraca jak dotąd, z pacjentem i stanem formularza', async () => {
-    const { B, odtworzona, zapis } = await przywroconaKarta({ chmurowy: true, poTerminie: false });
-    expect(odtworzona).toBe(true);
+  it('przed terminem zachowuje szyfrogramy do ponownego odblokowania, czyści stan formularza', async () => {
+    const { A, B, odtworzona, zapis } = await przywroconaKarta({ chmurowy: true, poTerminie: false });
+    expect(odtworzona).toBe(false);
+    expect(B.VildaVault.isUnlocked()).toBe(false);
+    expect(jawne(B)).toEqual([]);
+    await B.VildaVault.unlockUser(A.VildaVault.getCurrentUser().userId, HASLO);
     expect(B.VildaVault.isCloudOnlyMode()).toBe(true);
-    expect((await B.VildaVault.listPatients()).map((p) => p.patientId)).toEqual([zapis.patientId]);
-    expect(B.sessionStorage.klucze()).toContain('vilda-cloud-only-session-v1');
-    expect(JSON.stringify(B.VildaPersistence.readShared({ ensurePersist: false }))).toContain('Testowy');
+    expect((await B.VildaVault.listPatients()).map(p => p.patientId)).toEqual([zapis.patientId]);
   });
 
-  // Klucz w terminie, ale konta nie ma w magazynie — sesji i tak nie da się odtworzyć; karta sprząta jak po terminie.
-  // Nieczytelny wpis i klucz nie do zaimportowania (catch) — jak dotąd sam klucz.
   it('tryb chmurowy przed terminem, bez konta w magazynie: pamięć karty bez danych sesji i bez znacznika trybu', async () => {
     const { B, kopia, odtworzona } = await przywroconaKarta({ chmurowy: true, poTerminie: false, bezKonta: true });
     expect(Object.keys(kopia)).toEqual(expect.arrayContaining(['veph:cloud-only:per-user-v1', 'vilda-cloud-only-session-v1']));

@@ -92,7 +92,9 @@ async function przeladuj(v) {
   v.refreshPersistedSession(true);
   const n = okno(v.__ss, v.__ls).VildaVault;
   n.setStorageAdapter(v.__R);
-  const ok = await n.tryRestoreSession();
+  expect(await n.tryRestoreSession()).toBe(false);
+  await n.unlockUser(v.__uid, v.__haslo);
+  const ok = n.isUnlocked();
   Object.assign(n, { __nazwa: v.__nazwa, __R: v.__R, __licz: v.__licz, __uid: v.__uid, __haslo: v.__haslo, __ss: v.__ss, __ls: v.__ls, __t: v.__t, __ok: ok });
   return n;
 }

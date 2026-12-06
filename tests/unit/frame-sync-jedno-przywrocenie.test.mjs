@@ -20,31 +20,20 @@
 //     tryRestoreSession, jedno onUnlock 'restore', jedno powiadomienie vilda:session-changed (po przywróceniu), bez
 //     przeładowania. Sygnał w trakcie przywracania nie startuje drugiego przywrócenia ani nie powiadamia; po zakończeniu
 //     FS sprawdza stan jeszcze raz.
-//   - Wylogowanie w powłoce po przywróceniu sesji w panelu albo w trakcie przywracania, ale po imporcie klucza (sejf
-//     panelu już odblokowany) — przeładowanie panelu (raz).
+//   - Wylogowanie w powłoce blokuje panel i unieważnia przywracanie rozpoczęte przed wylogowaniem.
 //   - Przywrócenie, które kończy się odrzuceniem — przeładowanie raz (sygnał czekający w trakcie nie uruchamia drugiej
 //     próby); stan „przywracanie w toku” wyczyszczony: kolejny sygnał powłoki zaczyna nowe przywrócenie.
-//   - ZNANE OGRANICZENIE (FS2): wylogowanie w powłoce w trakcie przywracania w panelu, zanim panel zaimportuje klucz.
-//     Sygnały wylogowania zastają panel [bez klucza, zablokowany] — FS tylko powiadamia. Przywrócenie odczytało zapis
-//     sesji przed wylogowaniem i kończy się odblokowaniem; na końcu zapisuje sesję ponownie (Ae() w tryRestoreSession)
-//     we wspólnym sessionStorage, więc ponowne sprawdzenie stanu po przywróceniu widzi [klucz, odblokowany] i kończy się
-//     samym powiadomieniem — panel zostaje odblokowany bez przeładowania, a zapis sesji wylogowanej powłoki wraca.
-//     Przypadek przypina obecne zachowanie; po poprawce (np. sejf sprawdza zapis sesji przed jego ponownym zapisem)
-//     oczekiwanie ma się zmienić na przeładowanie panelu i brak zapisu sesji.
-//
+
 // PRZYPADKI (FS1–FS3)
 //   FS1      jedno logowanie, oba sygnały w trakcie przywracania (import klucza w panelu wstrzymany).
 //   FS1b     jedno logowanie bez wstrzymania: ping po zegarze 150 ms, BroadcastChannel i storage w kolejnych zadaniach.
-//   FS2      znane ograniczenie: wylogowanie w powłoce w trakcie przywracania (obecne zachowanie).
-//   FS2b     wylogowanie w powłoce po przywróceniu — przeładowanie panelu.
-//   FS2c     wylogowanie w powłoce w trakcie przywracania, po imporcie klucza (odszyfrowanie wstrzymane) — przeładowanie.
+//   FS2      wylogowanie podczas importu klucza; sesja pozostaje zablokowana.
+//   FS2b     wylogowanie w powłoce po przywróceniu natychmiast blokuje panel.
+//   FS2c     wylogowanie w powłoce w trakcie przywracania, po imporcie klucza (odszyfrowanie wstrzymane) — panel pozostaje zablokowany.
 //   FS3      przywrócenie odrzucone (błąd importu klucza w prawdziwym sejfie), sygnał czekający w trakcie; potem nowy sygnał.
 //   FSB1–FSB4  przywrócenie czeka na start modułu konta panelu (opis przy drugim bloku describe): start przywraca sam
 //            (FSB1), skrypt modułu jeszcze się nie wykonał (FSB2), start się nie kończy — 5 s (FSB3), skrypt się nie
 //            wykonał albo go nie ma na stronie (FSB4).
-// Na vilda_frame_sync.js sprzed poprawki (origin/audyt 3aea9273) czerwone są FS1, FS1b, FS2, FS3 i FSB1–FSB4 (dwa
-// tryRestoreSession, dwa onUnlock 'restore' w FS1 i FS1b); FS2b i FS2c — zielone strażniki zachowania, które poprawka
-// zachowuje. Na pierwszej wersji poprawki (jedno przywrócenie naraz, bez czekania na start modułu konta) czerwone są FSB1–FSB4.
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKRYPTY_PUNKTU, drugieOkno, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -195,7 +184,7 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     expect({ proby, odbl, reload, panel }).toEqual({ proby: 1, odbl: ['restore'], reload: 0, panel: true });
   }, 30_000);
 
-  it('FS2 (znane ograniczenie): wylogowanie w powłoce w trakcie przywracania w panelu — jedno przywrócenie i ponowne sprawdzenie po nim, ale przywrócenie zapisuje sesję ponownie: panel odblokowany bez przeładowania, zapis sesji wraca', async () => {
+  it('FS2: wylogowanie przed importem klucza unieważnia rozpoczęte przywracanie i usuwa zapis sesji', async () => {
     const u = await powlokaIPanel();
     const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
     await zalogujPowloke(u);
@@ -212,18 +201,18 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     await u.U.cisza();
     await u.P.cisza();
     // Logowanie: BroadcastChannel (przywrócenie), storage (czeka); wylogowanie: BroadcastChannel i storage przy
-    // zablokowanym panelu [brak klucza, zablokowany] — tylko powiadomienia; po przywróceniu [klucz, odblokowany].
+    // zablokowanym panelu [brak klucza, zablokowany] — tylko powiadomienia; po zakończeniu próby panel nadal zablokowany.
     expect({
       wTrakcie, odczyty: u.odczyty,
       po: { ...u.stan(), powloka: u.P.v.isUnlocked(), zapisSesji: Boolean(u.P.win.sessionStorage.getItem(SESJA)) },
     }).toEqual({
       wTrakcie: { proby: 1, odbl: [], powiadomienia: 2, reload: 0, panel: false },
-      odczyty: [[true, false], [true, false], [false, false], [false, false], [true, true]],
-      po: { proby: 1, odbl: ['restore'], powiadomienia: 3, reload: 0, panel: true, powloka: false, zapisSesji: true },
+      odczyty: [[true, false], [true, false], [false, false], [false, false], [false, false]],
+      po: { proby: 1, odbl: [], powiadomienia: 3, reload: 0, panel: false, powloka: false, zapisSesji: false },
     });
   }, 30_000);
 
-  it('FS2b: wylogowanie w powłoce po przywróceniu sesji w panelu — przeładowanie panelu raz', async () => {
+  it('FS2b: wylogowanie w powłoce po przywróceniu sesji w panelu natychmiast blokuje panel', async () => {
     const u = await powlokaIPanel();
     await zalogujPowloke(u);
     await storagePowloki(u);
@@ -236,11 +225,11 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     await storagePowloki(u);
     await u.U.cisza();
     await u.P.cisza();
-    const { proby, odbl, reload } = u.stan();
-    expect({ proby, odbl, reload }).toEqual({ proby: 1, odbl: ['restore'], reload: 1 });
+    const { proby, odbl, reload, panel } = u.stan();
+    expect({ proby, odbl, reload, panel }).toEqual({ proby: 1, odbl: ['restore'], reload: 0, panel: false });
   }, 30_000);
 
-  it('FS2c: wylogowanie w powłoce w trakcie przywracania, ale po imporcie klucza (sejf panelu już odblokowany, przywrócenie stoi na odszyfrowaniu) — przeładowanie panelu raz, od razu', async () => {
+  it('FS2c: wylogowanie w powłoce w trakcie przywracania, ale po imporcie klucza (sejf panelu już odblokowany, przywrócenie stoi na odszyfrowaniu) — panel pozostaje zablokowany', async () => {
     const u = await powlokaIPanel();
     const h = wstrzymajKrypto(u.U, { metoda: 'decrypt' });
     await zalogujPowloke(u);
@@ -257,8 +246,8 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     await u.U.cisza();
     await u.P.cisza();
     expect({ wTrakcie: wTrakcie.reload, po: u.stan() }).toEqual({
-      wTrakcie: 1,
-      po: { proby: 1, odbl: ['restore'], powiadomienia: 2, reload: 1, panel: true },
+      wTrakcie: 0,
+      po: { proby: 1, odbl: [], powiadomienia: 4, reload: 0, panel: false },
     });
   }, 30_000);
 

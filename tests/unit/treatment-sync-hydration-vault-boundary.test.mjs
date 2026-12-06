@@ -48,8 +48,11 @@ describe('treatment sync hydration exact outer Vault layer', () => {
 
     const qrLayer = JSON.parse(read('tests/fixtures/qr-pairing-source-delta.json'))['vilda_vault.js'];
     expect(qrLayer.baseSHA256).toBe(gateLayer.integratedSHA256);
-    expect(transformSource(gateImage, false, qrLayer)).toBe(deployedVault);
-    expect(transformSource(deployedVault, true, qrLayer)).toBe(gateImage);
+    const qrImage = transformSource(gateImage, false, qrLayer);
+    const sessionLayer = JSON.parse(read('tests/fixtures/live-vault-session-source-delta.json'))['vilda_vault.js'];
+    expect(transformSource(qrImage, false, sessionLayer)).toBe(deployedVault);
+    expect(transformSource(deployedVault, true, sessionLayer)).toBe(qrImage);
+    expect(transformSource(qrImage, true, qrLayer)).toBe(gateImage);
     expect(native(deployedVault)).toBe(native(gateImage));
   });
   it.each([

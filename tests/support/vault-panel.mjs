@@ -1,0 +1,21 @@
+// Model the shell's live top-level document while unit tests create its panels.
+// A new storage object represents a separate shell. Browser tests exercise full
+// navigations that replace the shell while retaining the real sessionStorage.
+const tabs = new WeakMap();
+export function loadVaultPanel(win, load) {
+  const storage = win.sessionStorage;
+  if (!tabs.has(storage)) {
+    win.frames = []; win.length = 0;
+    tabs.set(storage, win);
+  }
+  const top = tabs.get(storage);
+  win.top = top;
+  if (win !== top) {
+    top.frames.push(win); top.length = top.frames.length;
+  }
+  const doc = win.document;
+  const original = doc.currentScript;
+  doc.currentScript = {src:new URL('vilda_vault.js', win.location.href).href};
+  try { return load(); }
+  finally { doc.currentScript = original; }
+}

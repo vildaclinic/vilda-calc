@@ -623,7 +623,7 @@ describe('logowanie i odtworzenie sesji w toku', () => {
       .toEqual({ odblokowana: false, lB: ['user-removed'], odbl: [], sesja: null, zerowe: [true] });
   }, 30_000);
 
-  it('UK14e: okno C z sesją karty B (odtworzenie po przeładowaniu), tryRestoreSession wstrzymane na imporcie klucza, A usuwa X — false, bajty wyzerowane, blokada user-removed-elsewhere raz, bez sesji, bazy konta brak', async () => {
+  it('UK14e: panel C w odblokowanej powłoce B, tryRestoreSession wstrzymane na imporcie klucza, A usuwa X — false, bajty wyzerowane, blokada user-removed-elsewhere raz, bez sesji, bazy konta brak', async () => {
     const { o, o2, X } = await dwieKarty();
     const o3 = await drugie(o, { zaloguj: null, sesja: o2.win.sessionStorage });
     const bajty = szpiegBajtow(o3);
@@ -1166,7 +1166,8 @@ describe('vilda_frame_sync.js (prawdziwy plik) w oknie z celem zdarzeń', () => 
   it('UK17 (4): powłoka P i panel U (prawdziwy sejf i FS, wspólny sessionStorage i szyna); w U removeUser(X) wstrzymany na usunięciu wpisu rejestru, zegary 150 ms odpalone — komunikat P dochodzi do U bez przeładowania; po zwolnieniu removeUser kończy, wpis rejestru usunięty, P zablokowana user-removed-elsewhere', async () => {
     const P = await nowe({ zdarzenia: true });
     const X = P.A.userId;
-    const U = await drugie(P, { zdarzenia: true, sesja: P.win.sessionStorage, zaloguj: 'A' });
+    const U = await drugie(P, { zdarzenia: true, sesja: P.win.sessionStorage, zaloguj: null });
+    expect(await U.v.tryRestoreSession()).toBe(true);
     const klucz = () => Boolean(P.win.sessionStorage.getItem(SESJA));
     zFs(P, { klucz });
     const sU = zFs(U, { klucz });
@@ -1179,11 +1180,11 @@ describe('vilda_frame_sync.js (prawdziwy plik) w oknie z celem zdarzeń', () => 
     expect(P.timery.odpal((t) => t.ms === 150), 'odpalone zegary 150 ms w P').toBeGreaterThan(0);
     await czekajNa(() => sU.hasSessionKey.mock.calls.length > ile, 'komunikat powłoki P w panelu U');
     await U.spokoj();
-    const wTrakcie = { reload: U.przeladowania(), powiadomienia: sU.notifySessionChanged.mock.calls.length };
+    const wTrakcie = { reload: U.przeladowania(), powiadomienia: sU.notifySessionChanged.mock.calls.length, odblokowany: U.v.isUnlocked() };
     h.zwolnij();
     expect(await doczekaj(pU, 'removeUser w panelu U')).toEqual({ ok: true, w: true });
     await P.cisza();
-    expect(wTrakcie).toEqual({ reload: 0, powiadomienia: 0 });
+    expect(wTrakcie).toEqual({ reload: 0, powiadomienia: 1, odblokowany: false });
     expect(await czytajRekord(P.idb, REJESTR, 'users', X), 'wpis rejestru konta X').toBeFalsy();
     expect(lP).toEqual(['user-removed-elsewhere']);
   }, 30_000);

@@ -283,7 +283,168 @@ async commitReminderForUser(user, change) {PatientClinicalGuard(user);
 [PatientRecordHistorySource](user,account,readHead){
   if(!t[PatientRecordHistorySource])return account.read({empty:true});
   return t[PatientRecordHistorySource](user,account,readHead,scan=>e[PatientRecordHistorySource]?.(user,account,readHead,null,scan));
-},peekPatientImportShadowForUser(user,key){return PatientImportCloudShadow(user,key,t,e);},commitPatientImportForUser(user,plan){return PatientImportHybrid(user,plan,t,e);},commitDiagnosisDeleteForUser(user,change){return e.commitDiagnosisDeleteForUser(user,change);},commitRapidVisitForUser(user, change){return e.commitRapidVisitForUser(user, change);},listVisitIdentitiesForUser(user){return e.listVisitIdentitiesForUser(user);},commitVisitTrashForUser(user, change){return t.commitVisitTrashForUser(user, change, () => e.stageVisitTrashForUser(user, change));},listRegistry:function(){return t.listRegistry()},getRegistryEntry:function(n){return t.getRegistryEntry(n)},putRegistryEntry:function(n){return t.putRegistryEntry(n)},updateRegistryEntry:function(n,r){return t.updateRegistryEntry(n,r)},removeRegistryEntry:function(n){return t.removeRegistryEntry(n)},getUserMeta:function(n){return t.getUserMeta(n)},putUserMeta:function(n,r){return t.putUserMeta(n,r)},getSnapshotShadowForUser:Bpc_h.getSnapshotShadowForUser,writeSnapshotShadowsForUser:Bpc_h.writeSnapshotShadowsForUser,listSnapshotShadowKeysForUser:Bpc_h.listSnapshotShadowKeysForUser,deleteUserDatabase:function(n){return t.deleteUserDatabase(PatientClinicalWriteValue(n,n))},listPatientsForUser:function(n){return e.listPatientsForUser(n)},getPatientForUser:function(n,r){return e.getPatientForUser(n,r)},putPatientForUser:function(n,r){return e.putPatientForUser(n,PatientClinicalWriteValue(n,r))},removePatientForUser:function(n,r){return e.removePatientForUser(n,PatientClinicalWriteValue(n,r))},getSnapshotForUser:function(n,r){return e.getSnapshotForUser(n,r)},listSnapshotsForUser:function(n,r){return e.listSnapshotsForUser(n,r)},putSnapshotForUser:function(n,r){return e.putSnapshotForUser(n,PatientClinicalWriteValue(n,r))},removeSnapshotForUser:function(n,r){return e.removeSnapshotForUser(n,PatientClinicalWriteValue(n,r))},listTombstonesForUser:function(n){return e.listTombstonesForUser(n)},putTombstoneForUser:function(n,r){return e.putTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeTombstoneForUser:function(n,r){return e.removeTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listNotesForUser:function(n){return t.listNotesForUser(n)},getNoteForUser:function(n,r){return t.getNoteForUser(n,r)},putNoteForUser:function(n,r){return t.putNoteForUser(n,PatientClinicalWriteValue(n,r))},removeNoteForUser:function(n,r){return t.removeNoteForUser(n,PatientClinicalWriteValue(n,r))},listNoteTombstonesForUser:function(n){return t.listNoteTombstonesForUser(n)},putNoteTombstoneForUser:function(n,r){return t.putNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeNoteTombstoneForUser:function(n,r){return t.removeNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientNotesForUser:function(n,patientId){return e.listPatientNotesForUser(n,patientId)},getPatientNoteForUser:function(n,r){return e.getPatientNoteForUser(n,r)},putPatientNoteForUser:function(n,r){return e.putPatientNoteForUser(n,PatientClinicalWriteValue(n,r))},commitReminderForUser:function(n,r){if(typeof e.commitReminderForUser!=="function")throw new Error("Brak atomowego zapisu przypomnienia.");return e.commitReminderForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteForUser:function(n,r){return e.removePatientNoteForUser(n,PatientClinicalWriteValue(n,r))},getPatientNoteTombstoneForUser:function(n,r){return typeof e.getPatientNoteTombstoneForUser=="function"?e.getPatientNoteTombstoneForUser(n,r):Promise.resolve(e.listPatientNoteTombstonesForUser(n)).then(function(o){return(o||[]).find(function(i){return i&&i.id===r})})},listPatientNoteTombstonesForUser:function(n){return e.listPatientNoteTombstonesForUser(n)},putPatientNoteTombstoneForUser:function(n,r){return e.putPatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteTombstoneForUser:function(n,r){return e.removePatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientListsForUser:function(n){return e.listPatientListsForUser(n)},getPatientListForUser:function(n,r){return e.getPatientListForUser(n,r)},putPatientListForUser:function(n,r){return e.putPatientListForUser(n,PatientClinicalWriteValue(n,r))},removePatientListForUser:function(n,r){return e.removePatientListForUser(n,PatientClinicalWriteValue(n,r))},listPatientListTombstonesForUser:function(n){return e.listPatientListTombstonesForUser(n)},putPatientListTombstoneForUser:function(n,r){return e.putPatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientListTombstoneForUser:function(n,r){return e.removePatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},_peek:function(){return{mode:"hybrid",realPeek:t._peek&&t._peek(),memoryPeek:e._peek&&e._peek()}},__vildaHybridAdapter:!0});}const bn="veph:cloud-only:per-user-v1",rr="vilda-cloud-only-session-v1";let ee=!1,Ge=null,Gt=null;const ar=(function(){try{return v.self===v.top}catch{return!1}})(),Ia="vilda-cloud-cache",fe="state",or="vilda-persistent-cloud-cache-v1",In="vilda-cloud-cache-wipe-pending-v1";function On(t){try{if(!v.localStorage)return;t?v.localStorage.setItem(In,"1"):v.localStorage.removeItem(In)}catch(e){}}function Oa(){try{return!!(v.localStorage&&v.localStorage.getItem(In)==="1")}catch{return!1}}function Je(){try{if(typeof v.VILDA_PERSISTENT_CLOUD_CACHE=="boolean")return v.VILDA_PERSISTENT_CLOUD_CACHE;if(v.localStorage){var t=v.localStorage.getItem(or);if(t==="0")return!1;if(t==="1")return!0}}catch(e){}return!1}function sr(){return new Promise(function(t){try{if(!v.indexedDB){t(null);return}const e=v.indexedDB.open(Ia,1);e.onupgradeneeded=function(){try{const n=e.result;n.objectStoreNames.contains(fe)||n.createObjectStore(fe)}catch(n){}},e.onsuccess=function(){t(e.result||null)},e.onerror=function(){t(null)},e.onblocked=function(){t(null)}}catch{t(null)}})}function ir(t,e){return sr().then(function(n){return n?new Promise(function(r){let o=null;try{const a=n.transaction(fe,t),s=a.objectStore(fe),i=e(s);i&&(i.onsuccess=function(){o=i.result}),a.oncomplete=function(){try{n.close()}catch(c){}r(o)},a.onerror=function(){try{n.close()}catch(c){}r(null)},a.onabort=function(){try{n.close()}catch(c){}r(null)}}catch{try{n.close()}catch(s){}r(null)}}):null}).catch(function(){return null})}function cr(t,e){return sr().then(function(n){return n?new Promise(function(r){try{const o=n.transaction(fe,t);e(o.objectStore(fe)),o.oncomplete=function(){try{n.close()}catch(a){}r(!0)},o.onerror=function(){try{n.close()}catch(a){}r(!1)},o.onabort=function(){try{n.close()}catch(a){}r(!1)}}catch{try{n.close()}catch(a){}r(!1)}}):!1}).catch(function(){return!1})}function vn(){return{readState:function(t){return ir("readonly",function(e){return e.get(t)})},writeState:function(t,e){return ir("readwrite",function(n){return n.put(e,t)})},wipe:function(t){return cr("readwrite",function(e){e.delete(t)})},wipeAll:function(){return cr("readwrite",function(t){try{t.clear()}catch(e){}})}}}function va(){On(!0);try{var t=Gt&&typeof Gt.wipeDurable=="function"?Gt.wipeDurable():vn().wipeAll();Promise.resolve(t).then(function(e){e&&On(!1)}).catch(function(){})}catch(e){}}(function(){try{if(!ar||typeof v.localStorage>"u"||!v.localStorage||!Je())return;var e=v.localStorage,n="vilda-boot-ts-v1",r="vilda-boot-guard-v1",o=Date.now(),a=0,s=0;try{a=parseInt(e.getItem(n),10)||0}catch{a=0}try{s=parseInt(e.getItem(r),10)||0}catch{s=0}a&&o-a<8e3?s=s+1:s=0;try{e.setItem(n,String(o))}catch{}if(s>=3){try{e.setItem(or,"0")}catch{}try{e.removeItem(r)}catch{}try{vn().wipeAll()}catch{}}else try{e.setItem(r,String(s))}catch{}}catch(i){}})();function Pn(){if(yt)return!1;if(lt!==Se)return ee&&ur(),!1;if(ee)return!0;const t=$t||I();Ge=t;const e=Je()&&ar?vn():null;if(e&&Oa())try{e.wipeAll().then(function(r){r&&On(!1)}).catch(function(){})}catch(r){PatientClinicalRethrow(r);}const n=Ze({persistKey:bn,durableBackend:e,durableKey:bn+":"+(b||"anon")});Gt=n,te(ba(t,n)),ee=!0;try{v.sessionStorage&&v.sessionStorage.setItem(rr,"1")}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!0)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return!0}function ur(){if(ee){Gt&&typeof Gt.detachPersist=="function"&&Gt.detachPersist(),te(Ge||null),Ge=null,ee=!1,Gt=null;try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!1)}catch{}try{v.sessionStorage&&(v.sessionStorage.removeItem(bn),v.sessionStorage.removeItem(rr))}catch{}}}function Pa(){return ee}async function An(){try{Gt&&Gt.whenHydrated&&await Promise.race([Gt.whenHydrated,new Promise(function(t){v.setTimeout(t,2500)})])}catch(t){}}async function Aa(){try{if(!Je()||lt!==Se||!b)return!1;var t=await I().listPatientsForUser(b);return Array.isArray(t)&&t.length>0}catch{return!1}}let yt=!1;function Pe(t){if(yt=!!t,yt){te(Ze({persistKey:ya}));try{v.sessionStorage&&v.sessionStorage.setItem(gn,"1")}catch{}}else{$t&&typeof $t.detachPersist=="function"&&$t.detachPersist(),te(null);try{v.sessionStorage&&v.sessionStorage.removeItem(gn)}catch{}}try{v.VildaPersistence&&typeof v.VildaPersistence.setEphemeralMode=="function"&&v.VildaPersistence.setEphemeralMode(yt)}catch{}return yt}function ka(){return yt}function Ea(){if(typeof mn=="function")try{const t=mn();if(typeof t=="number"&&isFinite(t)&&t>0)return t}catch{}return Oe}function Na(t){typeof t=="function"&&(mn=t)}function Ae(){try{if(!v.sessionStorage||!B||!b)return;const t=L(),e={v:2,userId:b,label:st,keyB64:t.bytesToBase64(B),savedAtISO:new Date().toISOString(),expiresAtISO:new Date(Date.now()+Ea()).toISOString()};v.sessionStorage.setItem(wn,JSON.stringify(QrContinuitySessionRecord(e)))}catch{}}function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae(),!0)}function ke(){try{v.sessionStorage&&v.sessionStorage.removeItem(wn)}catch{}}async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}try{const n=L();if(e||!b){it=new Uint8Array(B);return}const Bmk_u=b,r=await I().getUserMeta(Bmk_u);if(!r){it=new Uint8Array(B);return}const o=r.encryptedSisByMaster;if(o&&typeof o.iv=="string"&&typeof o.data=="string")try{const i=await n.decryptBytes(ot,o.iv,o.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}catch{}const a=new Uint8Array(B),s=await n.encryptBytes(ot,a);let Bmk_s=null;if(await Bmk_zmien(Bmk_u,function(Bmk_r){if(!Bmk_r)return null;const x=Bmk_r.encryptedSisByMaster;if(x&&typeof x.iv=="string"&&typeof x.data=="string"&&!Bmk_tenSamSis(Bmk_r,r)){Bmk_s=x;return null}const y=Object.assign({},Bmk_r,{encryptedSisByMaster:{iv:n.bytesToBase64(s.iv),data:n.bytesToBase64(s.data)}});return typeof y.bundleSchemaVersion!="number"&&(y.bundleSchemaVersion=1),y})){it=a;return}if(Bmk_s){const i=await n.decryptBytes(ot,Bmk_s.iv,Bmk_s.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}it=null}catch{it=null}}async function _a(){try{if(!v.sessionStorage||T())return!1;const t=v.sessionStorage.getItem(wn);if(!t)return Bkr_startu=Bkr_bezSesji(),!1;const e=JSON.parse(t);if(!e||e.v!==2||typeof e.userId!="string"||typeof e.keyB64!="string"||e.expiresAtISO&&new Date(e.expiresAtISO).getTime()<Date.now())return Bkr_startu=Bkr_wygaslyZapis(e),ke(),Bpt_sprzatnij(),!1;let n=!1;try{n=!!(v.sessionStorage&&v.sessionStorage.getItem(gn))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}if(n&&Pe(!0),!await I().getUserMeta(e.userId)&&!n)return Bkr_usunietaSesja(e.userId),ke(),Bpt_sprzatnij(),!1;const o=L(),a=o.base64ToBytes(e.keyB64);ot=await o.importMasterKeyFromBytes(a),B=new Uint8Array(a),b=e.userId,st=e.label||(await I().getRegistryEntry(e.userId)||{}).label||qt,Wt=null;try{lt=await pn(e.userId)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);lt=gt}return Pn(),await An(),await Qe({ephemeral:n}),Buk_instalacja(e.userId,a,"user-removed-elsewhere"),QrContinuityRestoreSeed(e,n),await SyncEpochDiscover(),Ae(),He("restore"),!0}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);return ke(),!1}}async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
+},peekPatientImportShadowForUser(user,key){return PatientImportCloudShadow(user,key,t,e);},commitPatientImportForUser(user,plan){return PatientImportHybrid(user,plan,t,e);},commitDiagnosisDeleteForUser(user,change){return e.commitDiagnosisDeleteForUser(user,change);},commitRapidVisitForUser(user, change){return e.commitRapidVisitForUser(user, change);},listVisitIdentitiesForUser(user){return e.listVisitIdentitiesForUser(user);},commitVisitTrashForUser(user, change){return t.commitVisitTrashForUser(user, change, () => e.stageVisitTrashForUser(user, change));},listRegistry:function(){return t.listRegistry()},getRegistryEntry:function(n){return t.getRegistryEntry(n)},putRegistryEntry:function(n){return t.putRegistryEntry(n)},updateRegistryEntry:function(n,r){return t.updateRegistryEntry(n,r)},removeRegistryEntry:function(n){return t.removeRegistryEntry(n)},getUserMeta:function(n){return t.getUserMeta(n)},putUserMeta:function(n,r){return t.putUserMeta(n,r)},getSnapshotShadowForUser:Bpc_h.getSnapshotShadowForUser,writeSnapshotShadowsForUser:Bpc_h.writeSnapshotShadowsForUser,listSnapshotShadowKeysForUser:Bpc_h.listSnapshotShadowKeysForUser,deleteUserDatabase:function(n){return t.deleteUserDatabase(PatientClinicalWriteValue(n,n))},listPatientsForUser:function(n){return e.listPatientsForUser(n)},getPatientForUser:function(n,r){return e.getPatientForUser(n,r)},putPatientForUser:function(n,r){return e.putPatientForUser(n,PatientClinicalWriteValue(n,r))},removePatientForUser:function(n,r){return e.removePatientForUser(n,PatientClinicalWriteValue(n,r))},getSnapshotForUser:function(n,r){return e.getSnapshotForUser(n,r)},listSnapshotsForUser:function(n,r){return e.listSnapshotsForUser(n,r)},putSnapshotForUser:function(n,r){return e.putSnapshotForUser(n,PatientClinicalWriteValue(n,r))},removeSnapshotForUser:function(n,r){return e.removeSnapshotForUser(n,PatientClinicalWriteValue(n,r))},listTombstonesForUser:function(n){return e.listTombstonesForUser(n)},putTombstoneForUser:function(n,r){return e.putTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeTombstoneForUser:function(n,r){return e.removeTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listNotesForUser:function(n){return t.listNotesForUser(n)},getNoteForUser:function(n,r){return t.getNoteForUser(n,r)},putNoteForUser:function(n,r){return t.putNoteForUser(n,PatientClinicalWriteValue(n,r))},removeNoteForUser:function(n,r){return t.removeNoteForUser(n,PatientClinicalWriteValue(n,r))},listNoteTombstonesForUser:function(n){return t.listNoteTombstonesForUser(n)},putNoteTombstoneForUser:function(n,r){return t.putNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removeNoteTombstoneForUser:function(n,r){return t.removeNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientNotesForUser:function(n,patientId){return e.listPatientNotesForUser(n,patientId)},getPatientNoteForUser:function(n,r){return e.getPatientNoteForUser(n,r)},putPatientNoteForUser:function(n,r){return e.putPatientNoteForUser(n,PatientClinicalWriteValue(n,r))},commitReminderForUser:function(n,r){if(typeof e.commitReminderForUser!=="function")throw new Error("Brak atomowego zapisu przypomnienia.");return e.commitReminderForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteForUser:function(n,r){return e.removePatientNoteForUser(n,PatientClinicalWriteValue(n,r))},getPatientNoteTombstoneForUser:function(n,r){return typeof e.getPatientNoteTombstoneForUser=="function"?e.getPatientNoteTombstoneForUser(n,r):Promise.resolve(e.listPatientNoteTombstonesForUser(n)).then(function(o){return(o||[]).find(function(i){return i&&i.id===r})})},listPatientNoteTombstonesForUser:function(n){return e.listPatientNoteTombstonesForUser(n)},putPatientNoteTombstoneForUser:function(n,r){return e.putPatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientNoteTombstoneForUser:function(n,r){return e.removePatientNoteTombstoneForUser(n,PatientClinicalWriteValue(n,r))},listPatientListsForUser:function(n){return e.listPatientListsForUser(n)},getPatientListForUser:function(n,r){return e.getPatientListForUser(n,r)},putPatientListForUser:function(n,r){return e.putPatientListForUser(n,PatientClinicalWriteValue(n,r))},removePatientListForUser:function(n,r){return e.removePatientListForUser(n,PatientClinicalWriteValue(n,r))},listPatientListTombstonesForUser:function(n){return e.listPatientListTombstonesForUser(n)},putPatientListTombstoneForUser:function(n,r){return e.putPatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},removePatientListTombstoneForUser:function(n,r){return e.removePatientListTombstoneForUser(n,PatientClinicalWriteValue(n,r))},_peek:function(){return{mode:"hybrid",realPeek:t._peek&&t._peek(),memoryPeek:e._peek&&e._peek()}},__vildaHybridAdapter:!0});}const bn="veph:cloud-only:per-user-v1",rr="vilda-cloud-only-session-v1";let ee=!1,Ge=null,Gt=null;const ar=(function(){try{return v.self===v.top}catch{return!1}})(),Ia="vilda-cloud-cache",fe="state",or="vilda-persistent-cloud-cache-v1",In="vilda-cloud-cache-wipe-pending-v1";function On(t){try{if(!v.localStorage)return;t?v.localStorage.setItem(In,"1"):v.localStorage.removeItem(In)}catch(e){}}function Oa(){try{return!!(v.localStorage&&v.localStorage.getItem(In)==="1")}catch{return!1}}function Je(){try{if(typeof v.VILDA_PERSISTENT_CLOUD_CACHE=="boolean")return v.VILDA_PERSISTENT_CLOUD_CACHE;if(v.localStorage){var t=v.localStorage.getItem(or);if(t==="0")return!1;if(t==="1")return!0}}catch(e){}return!1}function sr(){return new Promise(function(t){try{if(!v.indexedDB){t(null);return}const e=v.indexedDB.open(Ia,1);e.onupgradeneeded=function(){try{const n=e.result;n.objectStoreNames.contains(fe)||n.createObjectStore(fe)}catch(n){}},e.onsuccess=function(){t(e.result||null)},e.onerror=function(){t(null)},e.onblocked=function(){t(null)}}catch{t(null)}})}function ir(t,e){return sr().then(function(n){return n?new Promise(function(r){let o=null;try{const a=n.transaction(fe,t),s=a.objectStore(fe),i=e(s);i&&(i.onsuccess=function(){o=i.result}),a.oncomplete=function(){try{n.close()}catch(c){}r(o)},a.onerror=function(){try{n.close()}catch(c){}r(null)},a.onabort=function(){try{n.close()}catch(c){}r(null)}}catch{try{n.close()}catch(s){}r(null)}}):null}).catch(function(){return null})}function cr(t,e){return sr().then(function(n){return n?new Promise(function(r){try{const o=n.transaction(fe,t);e(o.objectStore(fe)),o.oncomplete=function(){try{n.close()}catch(a){}r(!0)},o.onerror=function(){try{n.close()}catch(a){}r(!1)},o.onabort=function(){try{n.close()}catch(a){}r(!1)}}catch{try{n.close()}catch(a){}r(!1)}}):!1}).catch(function(){return!1})}function vn(){return{readState:function(t){return ir("readonly",function(e){return e.get(t)})},writeState:function(t,e){return ir("readwrite",function(n){return n.put(e,t)})},wipe:function(t){return cr("readwrite",function(e){e.delete(t)})},wipeAll:function(){return cr("readwrite",function(t){try{t.clear()}catch(e){}})}}}function va(){On(!0);try{var t=Gt&&typeof Gt.wipeDurable=="function"?Gt.wipeDurable():vn().wipeAll();Promise.resolve(t).then(function(e){e&&On(!1)}).catch(function(){})}catch(e){}}(function(){try{if(!ar||typeof v.localStorage>"u"||!v.localStorage||!Je())return;var e=v.localStorage,n="vilda-boot-ts-v1",r="vilda-boot-guard-v1",o=Date.now(),a=0,s=0;try{a=parseInt(e.getItem(n),10)||0}catch{a=0}try{s=parseInt(e.getItem(r),10)||0}catch{s=0}a&&o-a<8e3?s=s+1:s=0;try{e.setItem(n,String(o))}catch{}if(s>=3){try{e.setItem(or,"0")}catch{}try{e.removeItem(r)}catch{}try{vn().wipeAll()}catch{}}else try{e.setItem(r,String(s))}catch{}}catch(i){}})();function Pn(){clearPausedCloud(!yt && lt===Se ? b : null, true);if(yt)return!1;if(lt!==Se)return ee&&ur(),!1;if(ee)return!0;const t=$t||I();Ge=t;const e=Je()&&ar?vn():null;if(e&&Oa())try{e.wipeAll().then(function(r){r&&On(!1)}).catch(function(){})}catch(r){PatientClinicalRethrow(r);}const n=Ze({persistKey:bn,durableBackend:e,durableKey:bn+":"+(b||"anon")});Gt=n,te(ba(t,n)),ee=!0;try{v.sessionStorage&&v.sessionStorage.setItem(rr,"1")}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!0)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return!0}function ur(){if(ee){Gt&&typeof Gt.detachPersist=="function"&&Gt.detachPersist(),te(Ge||null),Ge=null,ee=!1,Gt=null;try{v.VildaPersistence&&typeof v.VildaPersistence.setCloudOnlyMode=="function"&&v.VildaPersistence.setCloudOnlyMode(!1)}catch{}try{v.sessionStorage&&(v.sessionStorage.removeItem(bn),v.sessionStorage.removeItem(rr))}catch{}}}function Pa(){return ee}async function An(){try{Gt&&Gt.whenHydrated&&await Promise.race([Gt.whenHydrated,new Promise(function(t){v.setTimeout(t,2500)})])}catch(t){}}async function Aa(){try{if(!Je()||lt!==Se||!b)return!1;var t=await I().listPatientsForUser(b);return Array.isArray(t)&&t.length>0}catch{return!1}}let yt=!1;function Pe(t){if(yt=!!t,yt){te(Ze({persistKey:ya}));try{v.sessionStorage&&v.sessionStorage.setItem(gn,"1")}catch{}}else{$t&&typeof $t.detachPersist=="function"&&$t.detachPersist(),te(null);try{v.sessionStorage&&v.sessionStorage.removeItem(gn)}catch{}}try{v.VildaPersistence&&typeof v.VildaPersistence.setEphemeralMode=="function"&&v.VildaPersistence.setEphemeralMode(yt)}catch{}return yt}function ka(){return yt}function Ea(){if(typeof mn=="function")try{const t=mn();if(typeof t=="number"&&isFinite(t)&&t>0)return t}catch{}return Oe}function Na(t){typeof t=="function"&&(mn=t)}
+// Each top-level document owns a private session. A child joins once while its
+// published vault script is executing. The document exposes no key reader.
+function openTabContext() {
+  const own = {session:null};
+  if (restoreStage || !v.document) return own;
+  try {
+    const top = v.top || v, root = top.document, script = v.document.currentScript;
+    if (!root || !script?.src) return own;
+    const url = new URL(script.src);
+    if (url.origin !== v.location.origin || !url.pathname.endsWith('/vilda_vault.js')) return own;
+    const gateway = Symbol.for('vilda.vault.attach-document.v1');
+    if (!root[gateway]) {
+      const joined = new WeakSet();
+      const currentScript = Object.getOwnPropertyDescriptor(top.Document?.prototype || {}, 'currentScript')?.get;
+      function attach(target) {
+        // Resolve a genuine same-origin frame from this document's tree.
+        function find(frame) {
+          try {
+            if (frame.document === target) return frame;
+            for (let i = 0; i < frame.length; i++) { const match = find(frame.frames[i]); if (match) return match; }
+          } catch { /* cross-origin frame */ }
+          return null;
+        }
+        const frame = find(top);
+        if (!frame || joined.has(target)) return null;
+        const executing = currentScript ? currentScript.call(target) : target.currentScript;
+        if (!executing || new URL(executing.src).href !== url.href) return null;
+        joined.add(target);
+        return own;
+      }
+      Object.defineProperty(root, gateway, {value:attach});
+    }
+    return root[gateway](v.document) || own;
+  } catch { return own; }
+}
+const tabContext = openTabContext();
+const pausedCloudKey = 'vilda-cloud-locked-cache-v1';
+let attachedSession = null, attachedKey = null, pageGeneration = 0;
+function clearPausedCloud(account, consume) {
+  try {
+    const store = v.sessionStorage, raw = store?.getItem(pausedCloudKey);
+    if (!raw) return;
+    const paused = JSON.parse(raw);
+    if (paused.expires > Date.now() && !consume) return;
+    if (paused.userId !== account || !(paused.expires > Date.now())) store.removeItem(bn);
+    store.removeItem(pausedCloudKey);
+  } catch { /* Storage unavailable. */ }
+}
+function suspendPanel() {
+  pageGeneration++;
+  if (Gt?.flushPersist) Gt.flushPersist();
+  Gt?.detachPersist?.();
+  attachedSession?.listeners.delete(revokePanel);
+  Dn(); Zt(B); Zt(it); B = it = ot = b = st = null; Wt = 'locked'; Hn();
+  attachedSession = attachedKey = null;
+}
+
+function dropTabSession(session, reason) {
+  if (!session || session !== tabContext.session) return;
+  tabContext.session = null;
+  Zt(session.master); Zt(session.seed);
+  session.reason = reason;
+  for (const listener of session.listeners) listener(reason);
+  session.listeners.clear();
+}
+function revokePanel(reason) {
+  if (reason === 'document-closed') { suspendPanel(); return; }
+  if (ot && ot === attachedKey) kn(reason === 'user-removed' ? 'user-removed-elsewhere' : reason || 'session-changed');
+}
+if (!restoreStage) v.addEventListener?.('pagehide', () => {
+  if (v === v.top) dropTabSession(tabContext.session, 'document-closed');
+  suspendPanel();
+});
+function Ae() {
+  if (restoreStage || !B || !b) return;
+  try {
+    if (!v.sessionStorage) return;
+    if (attachedKey !== ot) {
+      const old = tabContext.session;
+      if (old) { old.listeners.delete(revokePanel); dropTabSession(old); }
+      tabContext.session = attachedSession = {userId:b, ephemeral:yt, master:new Uint8Array(B),
+        seed:yt && it ? new Uint8Array(it) : null, listeners:new Set([revokePanel])};
+      attachedKey = ot;
+    }
+    if (tabContext.session !== attachedSession) return;
+    attachedSession.expires = Date.now() + Ea();
+    const hint = {v:3, userId:b, label:st, savedAtISO:new Date().toISOString(), expiresAtISO:new Date(attachedSession.expires).toISOString()};
+    v.sessionStorage.setItem(wn, JSON.stringify(hint));
+  } catch { /* Storage policy may disable panel hand-off. */ }
+}
+function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae(),!0)}function ke() {
+  if (restoreStage) return;
+  try {
+    if (tabContext.session && tabContext.session !== attachedSession) return;
+    if (attachedSession) attachedSession.listeners.delete(revokePanel);
+    dropTabSession(attachedSession, Wt);
+    clearPausedCloud(null, true);
+    v.sessionStorage?.removeItem(wn);
+  } catch { /* Storage may have been disabled. */ } finally { attachedSession = null; attachedKey = null; }
+}
+async function Qe(t){const e=!!(t&&t.ephemeral)||yt;if(!ot||!B){it=null;return}try{const n=L();if(e||!b){it=new Uint8Array(B);return}const Bmk_u=b,r=await I().getUserMeta(Bmk_u);if(!r){it=new Uint8Array(B);return}const o=r.encryptedSisByMaster;if(o&&typeof o.iv=="string"&&typeof o.data=="string")try{const i=await n.decryptBytes(ot,o.iv,o.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}catch{}const a=new Uint8Array(B),s=await n.encryptBytes(ot,a);let Bmk_s=null;if(await Bmk_zmien(Bmk_u,function(Bmk_r){if(!Bmk_r)return null;const x=Bmk_r.encryptedSisByMaster;if(x&&typeof x.iv=="string"&&typeof x.data=="string"&&!Bmk_tenSamSis(Bmk_r,r)){Bmk_s=x;return null}const y=Object.assign({},Bmk_r,{encryptedSisByMaster:{iv:n.bytesToBase64(s.iv),data:n.bytesToBase64(s.data)}});return typeof y.bundleSchemaVersion!="number"&&(y.bundleSchemaVersion=1),y})){it=a;return}if(Bmk_s){const i=await n.decryptBytes(ot,Bmk_s.iv,Bmk_s.data),c=new Uint8Array(i);if(c.length===B.length){it=c;return}}it=null}catch{it=null}}async function _a() {
+  if (T() || restoreStage) return false;
+  const generation = pageGeneration;
+  let pending, raw, installedKey, complete = false;
+  try {
+    const storage = v.sessionStorage, hint = JSON.parse(storage?.getItem(wn) || 'null');
+    if (!hint) { clearPausedCloud(null, false); Bkr_startu = Bkr_bezSesji(); return false; }
+    pending = tabContext.session;
+    const expires = Date.parse(hint.expiresAtISO);
+    if (hint.v !== 3 || !pending || pending.userId !== hint.userId || !Number.isFinite(expires)
+        || Math.min(expires, pending.expires) <= Date.now()) {
+      const unexpired = hint.v === 3 && expires > Date.now() && !storage.getItem(gn) && Bkr_konto(hint.userId);
+      const pause = !pending && unexpired && !!storage.getItem(rr) && !!storage.getItem(bn);
+      const owner = pause ? JSON.stringify({userId:hint.userId, expires}) : null;
+      if (pause) storage.setItem(pausedCloudKey, owner);
+      Bkr_startu = unexpired ? (async () => {
+        try {
+          if (!await I().getUserMeta(hint.userId)) {
+            Bkr_usunietaSesja(hint.userId);
+            if (owner && storage.getItem(pausedCloudKey) === owner) clearPausedCloud(null, true);
+          }
+        } catch { /* A storage error does not establish account removal. */ }
+      })() : Bkr_wygaslyZapis(hint);
+      storage.removeItem(wn); Bpt_sprzatnij(pause);
+      if (storage.getItem(gn)) { v.VildaPersistence?.purgeEphemeralData?.(); Pe(false); }
+      return false;
+    }
+    const current = () => pageGeneration === generation && tabContext.session === pending && pending.expires > Date.now()
+      && (!ot || ot === installedKey) && JSON.parse(storage.getItem(wn) || 'null')?.userId === pending.userId;
+    const ephemeral = pending.ephemeral;
+    if (ephemeral) Pe(true);
+    if (!ephemeral && !await I().getUserMeta(hint.userId)) {
+      if (current()) { Bkr_usunietaSesja(hint.userId); storage.removeItem(wn); Bpt_sprzatnij(); }
+      return false;
+    }
+    if (!current()) return false;
+    raw = new Uint8Array(pending.master);
+    const master = raw, key = await L().importMasterKeyFromBytes(master);
+    if (!current()) return false;
+    attachedSession = pending; attachedKey = installedKey = ot = key; pending.listeners.add(revokePanel);
+    B = new Uint8Array(master); b = pending.userId; st = hint.label || qt; Wt = null;
+    let mode; try { mode = await pn(b); } catch (error) { PatientClinicalRethrow(error); mode = gt; }
+    if (!current()) return false; lt = mode;
+    Pn(); await An(); if (!current()) return false;
+    await Qe({ephemeral}); if (!current()) return false;
+    Buk_instalacja(hint.userId, master, 'user-removed-elsewhere');
+    if (ephemeral) { Zt(it); it = new Uint8Array(pending.seed); }
+    await SyncEpochDiscover(); if (!current()) return false;
+    Ae(); He('restore'); complete = true; return true;
+  } catch (error) { PatientClinicalRethrow(error); return false; }
+  finally {
+    Zt(raw);
+    if (!complete && pending?.reason?.startsWith('user-removed') && generation === pageGeneration && !installedKey && !ot) {
+      Bkr_usunietaSesja(pending.userId); ga('user-removed-elsewhere');
+    }
+    if (!complete && installedKey && ot === installedKey) {
+      pending.listeners.delete(revokePanel); attachedSession = null; attachedKey = null; kn('session-changed');
+    }
+  }
+}
+async function Ee(){if(Bkr_startu){const Bkr_p=Bkr_startu;await Bkr_p;Bkr_startu===Bkr_p&&(Bkr_startu=null)}const t=Buk_lista(await Bkr_lista(await I().listRegistry()));return t.sort(function(e,n){const r=e.lastLoginAtISO||e.createdAtISO||"",o=n.lastLoginAtISO||n.createdAtISO||"";return o>r?1:o<r?-1:0}),t}function T(){return ot!==null}function Ma(){return T()?{userId:b,label:st}:null}async function Ua(){const t=await Ee();let e="no-users";return t.length>0&&(e=T()?"unlocked":"locked"),{state:e,userCount:t.length,currentUser:T()?{userId:b,label:st}:null,lockReason:Wt,idleTimeoutMs:Oe}}/* P-KONTO-BEZ-SERWERA: znacznik konta zalozonego w kreatorze bez synchronizacji (warunek: VildaSyncIntegration.serverContactAllowed). Stawiany przed He(), bo sluchacze onUnlock od razu siegaja po serwer. */function Bsz_oznacz(t,e){try{v.localStorage&&v.localStorage.setItem("vilda-server-deferred-v1:"+t,e)}catch{}}async function Ca(t,e){Ie(t,"Has\u0142o");const n=L(),r=e&&typeof e=="object"?e:{},o=typeof r.iterations=="number"&&r.iterations>0?r.iterations:n.KDF_ITERATIONS;let a=typeof r.label=="string"&&r.label.trim().length?r.label.trim():"";if(!a){const m=await Ee();a=qt+" "+(m.length+1)}const s=ve(),i=n.generateSalt(),c=n.generateSalt(),l=typeof r.recoveryKey=="string"&&n.isValidRecoveryKeyShape(r.recoveryKey)?n.normalizeRecoveryKey(r.recoveryKey):n.generateRecoveryKey(),y=n.generateMasterKeyBytes(),d=await n.deriveKey(t,i,o),p=await n.deriveKeyFromRecoveryKey(l,c,o),w=await n.encryptBytes(d,y),h=await n.encryptBytes(p,y),O=new Date().toISOString(),u={schemaVersion:at,createdAtISO:O,kdfName:n.KDF_NAME,kdfHash:n.KDF_HASH,kdfIterations:o,passwordKdfIterations:o,passwordUpdatedAtISO:O,passwordSalt:n.bytesToBase64(i),recoverySalt:n.bytesToBase64(c),encryptedMasterByPassword:{iv:n.bytesToBase64(w.iv),data:n.bytesToBase64(w.data)},encryptedMasterByRecovery:{iv:n.bytesToBase64(h.iv),data:n.bytesToBase64(h.data)}},f=be(r.storageMode);
 if(f===Se){
   const billing=await n.deriveSyncMaterialFromBundle({dek:y,sis:y});
   if(await v.VildaProAccess?.ensureEntitled?.(billing.slotId)!==true)throw newCloudModeError();
@@ -1784,12 +1945,12 @@ async function Bpz_czytaj(t, s) {
  * w trybie chmurowym (znacznik rr), _a sprzata dane sesji tak jak ur() przy blokadzie: przy kluczu po terminie, wpisie
  * klucza w zlym formacie (inna wersja, brak pol) i braku konta w magazynie. Nieczytelny wpis i klucz nie do
  * zaimportowania (catch) — jak dotad sam klucz. Tryb zwykly bez zmian. */
-function Bpt_sprzatnij() {
+function Bpt_sprzatnij(keepEncryptedCache = false) {
   try { if (!v.sessionStorage || !v.sessionStorage.getItem(rr)) return; } catch { return; }
   try {
-    if (v.VildaPersistence && typeof v.VildaPersistence.setCloudOnlyMode === 'function') v.VildaPersistence.setCloudOnlyMode(false);
+    if (v.VildaPersistence && typeof v.VildaPersistence.setCloudOnlyMode === 'function') v.VildaPersistence.setCloudOnlyMode(false, keepEncryptedCache);
   } catch { /* jak ur() */ }
-  try { v.sessionStorage.removeItem(bn); v.sessionStorage.removeItem(rr); } catch { /* jak ur() */ }
+  try { if (!keepEncryptedCache) v.sessionStorage.removeItem(bn); v.sessionStorage.removeItem(rr); } catch { /* jak ur() */ }
 }
 
 // Jedyny zapis metadanych istniejacego konta. zmiana(swiezy) -> nowy rekord albo null (bez zapisu); musi byc
@@ -17411,25 +17572,6 @@ async function QrContinuityCompleteEphemeral(token, encryptedPayload, label) {
 }
 // The existing session record already contains the raw DEK. An ephemeral QR
 // session also retains SIS in that same short-lived record, never localStorage.
-// Assemble a single record before the inherited atomic sessionStorage write.
-function QrContinuitySessionRecord(record) {
-  if (!yt) return record;
-  QrContinuityRequire(it instanceof Uint8Array && it.length === 32,
-    'QR_IDENTITY_UNAVAILABLE', 'Brak pełnej tożsamości bieżącej sesji.');
-  return Object.assign({}, record, { qrIdentityVersion: 2, qrSyncIdentityB64: L().bytesToBase64(it) });
-}
-function QrContinuityRestoreSeed(record, ephemeral) {
-  if (!ephemeral || record.qrIdentityVersion === undefined) return;
-  let seed;
-  try {
-    QrContinuityRequire(record.qrIdentityVersion === 2 && typeof record.qrSyncIdentityB64 === 'string',
-      'QR_INVALID_IDENTITY', 'Niekompletna tożsamość zapisanej sesji QR.');
-    seed = L().base64ToBytes(record.qrSyncIdentityB64);
-    QrContinuityRequire(seed.length === 32, 'QR_INVALID_IDENTITY', 'Nieprawidłowa tożsamość zapisanej sesji QR.');
-    Zt(it); it = new Uint8Array(seed);
-  } catch (error) { kn('invalid-qr-session'); throw error; }
-  finally { Zt(seed); }
-}
 /* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */
 // Writable workspace integration for the exact current native vault. Only this
 // closure holds the original adapter, DEK, session and admitted workspace.
@@ -20397,6 +20539,20 @@ if (restoreStage) {
     return { result, key: ot, master: B, seed: it };
   };
 }
+// Older builds put credentials in this record. Remove them at script startup,
+// even on pages that never attempt a session restore.
+try {
+  const value = v.sessionStorage?.getItem(wn);
+  if (value) {
+    let hint;
+    try { hint = JSON.parse(value); } catch { /* Invalid record. */ }
+    if (!hint || hint.v !== 3 || Object.hasOwn(hint, 'keyB64') || Object.hasOwn(hint, 'qrSyncIdentityB64')) {
+      v.sessionStorage.removeItem(wn);
+      Bpt_sprzatnij();
+      if (v.sessionStorage.getItem(gn)) { v.VildaPersistence?.purgeEphemeralData?.(); Pe(false); }
+    }
+  }
+} catch { /* The storage may be unavailable. */ }
 const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:Wn,USER_DB_PREFIX:yn,DEFAULT_IDLE_LOCK_MS:Zn,CLOUD_ONLY_IDLE_LOCK_MS:da,MIN_PASSWORD_LENGTH:Yt,PASSWORD_REQUIRED_VARIETY_TYPES:Be,validatePasswordStrength:Ke,generateStrongPassword:fa,setStorageAdapter:te,createInMemoryAdapter:Ze,listUsers:Ee,isUnlocked:T,getCurrentUser:Ma,getStatus:Ua,getLoginThrottleStatus:ma,tryRestoreSession:_a,createUser:Ca,unlockUser:Fa,unlockUserWithRecoveryKey:ja,lock:kn,confirmCredentialOperation:AccountConfirmCredential,changePassword:Ra,resetPasswordWhileUnlocked:Da,regenerateRecoveryKey:La,rotateSyncIdentity:SyncEpochRotateLegacy,removeUser:PatientCheckpointRemoveUser,isRemovingCurrentUser:Buk_usuwaBiezace,onRemoveUserWaiting:Bkr_naCzekanie,isRemoveUserWaiting:Bkr_czeka,REMOVE_USER_WAITING_TEXT:Bkr_TEKST_CZEKANIA,onAccountRemovedElsewhere:Bkr_naUsuniecie,listPatients:Xe,listExternalPatients:Tn,listPatientDirectory:PatientDirectoryRead,createPatientListReader:PatientListReader,createCalendarReader:CalendarReadContext,findSameNamePatients:Ga,migratePatientNamesSplit:Ja,saveExternalPatient:pr,countLegacyExternalNotes:Qa,legacyExternalSummary:Xa,migrateExternalNotesToRegistry:qa,mergeExternalIntoPatient:$a,mergePatients:Bsc0,promoteExternalToBase:to,savePatient:_e,getCommittedSavePayload:Bcommit_get,setSaveConflictResolver:Bb8,setPatientIdentityResolver:Bz2,getPatient:ProfilePublicPatient,savePatientProfile:ProfileSave,resolvePatientProfile:ProfileResolve,getPatientVisits:Bvisit_list,getRecentVisit:RecentVisit,getRecentVisitDay:RecentVisitDay,createRecentVisitReader:RecentVisitCreateReader,runRecentVisitReader:RecentVisitReaderOperation,getLatestSnapshot:VisitTrashLatest,
 isPatientIdentitySnapshot:VisitTrashIdentity,
 moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,false),
