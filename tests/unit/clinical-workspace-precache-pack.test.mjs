@@ -14,7 +14,7 @@ const HISTORICAL_FILES = MANIFEST.historicalFiles || [];
 const PACK_FILES = MANIFEST.files.concat(HISTORICAL_FILES);
 // The source list remains append-only: historical addresses precede the new graph,
 // one family after another in release order. The manifest lists historical files by path.
-const RELEASED_TREES = ['37562593af68', '4002da88b355', 'e410c8725541', '67818dc1656f', '0278bf7106c2'];
+const RELEASED_TREES = ['37562593af68', '4002da88b355', 'e410c8725541', '67818dc1656f', '0278bf7106c2', '4e66d55ea4b2'];
 const MODULE_FILES = RELEASED_TREES.flatMap(tree => HISTORICAL_FILES.filter(file => file.path.split('/')[2] === tree))
   .concat(MANIFEST.files);
 const MODULE_URLS = MODULE_FILES.map(file => '/' + file.path);
@@ -106,12 +106,12 @@ describe('clinical workspace immutable precache transport', () => {
     expect(digest(PACK_BYTES)).toBe(MANIFEST.precachePack.sha256);
     expect(PACK_BYTES.length).toBe(MANIFEST.precachePack.byteLength);
     expect(MANIFEST.files).toHaveLength(51);
-    expect(HISTORICAL_FILES).toHaveLength(253);
-    expect(MODULE_URLS).toHaveLength(304);
+    expect(HISTORICAL_FILES).toHaveLength(304);
+    expect(MODULE_URLS).toHaveLength(355);
     const retainedTrees = HISTORICAL_FILES.reduce((counts, file) => {
       const prefix = file.path.split('/')[2]; counts[prefix] = (counts[prefix] || 0) + 1; return counts;
     }, {});
-    expect(retainedTrees).toEqual({ '37562593af68': 49, '4002da88b355': 51, 'e410c8725541': 51, '67818dc1656f': 51, '0278bf7106c2': 51 });
+    expect(retainedTrees).toEqual({ '37562593af68': 49, '4002da88b355': 51, 'e410c8725541': 51, '67818dc1656f': 51, '0278bf7106c2': 51, '4e66d55ea4b2': 51 });
     for (const url of MODULE_URLS) expect(sw.INSTALL_CORE_URLS).toContain(url);
     expect(sw.INSTALL_CORE_URLS).not.toContain(PACK_URL);
   });
@@ -163,6 +163,22 @@ describe('clinical workspace immutable precache transport', () => {
     const cached = await sw.readFromShellCache(new Request('https://vilda.test' + scope + MODULE_FILES[0].path));
     expect(cached.headers.get('content-type')).toBe('text/javascript; charset=utf-8');
     expect(digest(Buffer.from(await cached.arrayBuffer()))).toBe(MODULE_FILES[0].sha256);
+  });
+
+  it('updates an installed patient-record family and keeps both versions available offline', async () => {
+    const { sw, caches, requests, installEvent } = worker({ scope: '/vilda-calc/' });
+    const missing = new Map(MANIFEST.files.map(file => ['/' + file.path, null]));
+    const installed = await seedPreviousShell(caches, missing);
+    await installEvent();
+    expect(requests.filter(request => request.url.endsWith(PACK_URL))).toHaveLength(1);
+    const entry = 'client/patient-clinical-workspace/index.mjs';
+    const previous = HISTORICAL_FILES.find(file => file.path.endsWith('4e66d55ea4b2/' + entry));
+    const current = MANIFEST.files.find(file => file.path.endsWith('/' + entry));
+    expect(await installed.match('/' + current.path)).toBeUndefined();
+    for (const file of [previous, current]) {
+      const response = await sw.readFromShellCache(new Request('https://vilda.test/vilda-calc/' + file.path));
+      expect(digest(Buffer.from(await response.arrayBuffer()))).toBe(file.sha256);
+    }
   });
 
   it('repairs one corrupted previous module through its verified scoped URL', async () => {

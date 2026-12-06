@@ -4,13 +4,16 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { verifyVisitWorkspaceFamily, visitWorkspaceFamily, writeVisitWorkspaceFamily } from './build-visits-workspace-family.mjs';
+import { verifyHistoricalVisitWorkspaceFamily, verifyVisitWorkspaceFamily, visitWorkspaceFamily, writeVisitWorkspaceFamily } from './build-visits-workspace-family.mjs';
+import { priorSyncImportSource } from './sync-import-source-delta.mjs';
 
 const root = fileURLToPath(new URL('../', import.meta.url));
 const delta = JSON.parse(readFileSync(new URL('../runtime/patient-record-v1/workspace-native-delta.json', import.meta.url), 'utf8'));
 const family = { baseTree: delta.baseModuleTreeSHA256, codecPath: 'runtime/patient-record-v1/workspace-source-codec.mjs',
   nativeAdapterPath: 'runtime/patient-record-v1/workspace-native-adapter.mjs',
   nativeCapturePath: 'runtime/patient-record-v1/workspace-native-capture.mjs' };
+const recordTree = '4e66d55ea4b290906bf827a0684bcb3faa38585bab11eb744528572b7f582bd1';
+const releasedVault = '3f069c64a5e6725be28904537e5a04eac0316dae372359cd73db65ee77992203';
 const begin = '/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const end = '\n/* END VILDA CLINICAL WORKSPACE NATIVE V1 */\n';
 const hash = source => createHash('sha256').update(source).digest('hex');
@@ -50,9 +53,14 @@ function privateSources(sourceDirectory, built, prepare) {
   for (const [path, contents] of updates) writeFileSync(path, contents);
 }
 function build(write, sourceDirectory, preparePrivate) {
-  const built = visitWorkspaceFamily(root, family), path = resolve(root, 'vilda_vault.js');
+  const manifest = JSON.parse(readFileSync(resolve(root, 'runtime/clinical-workspace-v1/manifest.json'), 'utf8'));
+  const historical = ![family.baseTree, recordTree].includes(manifest.moduleTreeSHA256);
+  if (historical && write) throw new Error('Build the active workspace with the reviewed vilda-source builder.');
+  const built = historical ? verifyHistoricalVisitWorkspaceFamily(root, family, recordTree) : visitWorkspaceFamily(root, family);
+  const path = resolve(root, 'vilda_vault.js');
   if (sourceDirectory) privateSources(sourceDirectory, built, preparePrivate);
-  const vault = readFileSync(path, 'utf8');
+  const deployed = readFileSync(path, 'utf8');
+  const vault = historical ? priorSyncImportSource('vilda_vault.js', deployed, releasedVault) : deployed;
   if (vault.split(begin).length !== 2 || vault.split(end).length !== 2) throw new Error('Ambiguous native adapter boundary.');
   const current = vault.slice(vault.indexOf(begin) + begin.length, vault.indexOf(end));
   const previous = current.includes(built.prefix) ? changeFragment(current, built, true) : current;
@@ -64,7 +72,7 @@ function build(write, sourceDirectory, preparePrivate) {
     if (current !== expected) writeFileSync(path, once(readFileSync(path, 'utf8'), begin + current + end, begin + expected + end));
   } else {
     if (current !== expected) throw new Error('Native adapter differs from its reviewed source.');
-    verifyVisitWorkspaceFamily(root, family);
+    if (!historical) verifyVisitWorkspaceFamily(root, family);
   }
   return built.moduleTreeSHA256;
 }

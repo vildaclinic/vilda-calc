@@ -48,9 +48,19 @@ describe('treatment sync hydration exact outer Vault layer', () => {
 
     const qrLayer = JSON.parse(read('tests/fixtures/qr-pairing-source-delta.json'))['vilda_vault.js'];
     expect(qrLayer.baseSHA256).toBe(gateLayer.integratedSHA256);
-    expect(transformSource(gateImage, false, qrLayer)).toBe(deployedVault);
-    expect(transformSource(deployedVault, true, qrLayer)).toBe(gateImage);
-    expect(native(deployedVault)).toBe(native(gateImage));
+    const qrImage = priorSyncImportSource('vilda_vault.js', deployedVault, qrLayer.integratedSHA256);
+    expect(transformSource(gateImage, false, qrLayer)).toBe(qrImage);
+    expect(transformSource(qrImage, true, qrLayer)).toBe(gateImage);
+    expect(native(qrImage)).toBe(native(gateImage));
+    const release = JSON.parse(read('tests/fixtures/workspace-recovery-source-delta.json'))['vilda_vault.js'];
+    const workspace = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
+    expect(release.baseSHA256).toBe(qrLayer.integratedSHA256);
+    expect(release.changes).toHaveLength(1);
+    const previousImport = 'runtime/clinical-workspace-v1/4e66d55ea4b2/client/';
+    const currentImport = 'runtime/clinical-workspace-v1/' + workspace.moduleTreeSHA256.slice(0, 12) + '/client/';
+    expect(release.changes[0]).toMatchObject({ before: previousImport, after: currentImport });
+    expect(transformSource(qrImage, false, release)).toBe(deployedVault);
+    expect(native(qrImage).replace(previousImport, currentImport)).toBe(native(deployedVault));
   });
   it.each([
     ['vilda_vault.js', 'brama-zrodlo-wizyty-source-delta.json', 'let QrPairingPending = null', 'function QrContinuitySessionRecord('],

@@ -383,9 +383,9 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
       expect(wpisy.has(resource)).toBe(true);
     }
     expect(MANIFEST_WORKSPACE.files).toHaveLength(51);
-    // The patient record update preserves the URLs of all five historical module families.
-    expect(HISTORYCZNE_MODULY_WORKSPACE).toHaveLength(253);
-    expect(MODULY_WORKSPACE.size).toBe(304);
+    // Wersja z ograniczonym podglądem kopii zachowuje sześć poprzednich rodzin.
+    expect(HISTORYCZNE_MODULY_WORKSPACE).toHaveLength(304);
+    expect(MODULY_WORKSPACE.size).toBe(355);
     // Budżet: dziś ok. 390 adresów i 24 MB. Chromium przerywa zdarzenie install po 5 minutach — przy 8 Mb/s i 80 ms
     // opóźnienia na żądanie 24 MB zajęło 64 s, a 474 MB (historia) nie mieściło się nawet przy 20 Mb/s.
     const bajty = pobrane.reduce((suma, adres) => suma + (rozmiarPliku(adres) || 0), 0);
