@@ -5286,10 +5286,11 @@ Po zmianie sejfu `node tools/update-clinical-workspace-base.mjs --write` przelic
 
 Punktem odniesienia jest publiczne wydanie `c4618dbba96c1281bee1185855dd224c7bee4443`.
 Warstwa `tests/fixtures/sync-cadence-source-delta.json` zawiera podmiany bajtów UTF-8
-w czterech plikach. `vilda_sync_integration.js` planuje zapis i sprawdzanie zmian,
+w pięciu plikach. `vilda_sync_integration.js` planuje zapis i sprawdzanie zmian,
 `vilda_sync.js` rozpoznaje operacje osobistego sejfu V4, `vilda_epoch_sync.js`
 ponownie sprawdza aktualność zaplanowanego odczytu, a `vilda_chrome.js` wiąże
 potwierdzenie serwera z konkretną wysyłką i rewizją danych.
+W `inline_ustawienia_04.js` status połączonego konta bez daty informuje o połączeniu z serwerem.
 
 Pełne obrazy można odtworzyć bez sieci z lokalnej historii Git. Dla każdego pliku
 wejściem do `transformSource` z `tools/source-byte-delta.mjs` jest treść z

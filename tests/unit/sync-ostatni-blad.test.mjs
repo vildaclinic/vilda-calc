@@ -294,14 +294,14 @@ describe('Trwały ślad błędu i udanej wysyłki (vilda_sync_integration.js)', 
 
 /* Ustawienia: linie pod notą stanu. Qy0 jest czysta (bez DOM) — wycinamy ją RAZEM z Qy2 z pliku produkcyjnego
    (konwencja z format-sds-zero.test.mjs), a format czasu względnego at() z tego samego pliku. */
-function wytnij(plik, od, doTekstu) {
+function wytnij(plik, od, doTekstu, kontekst = {}) {
   const src = readFileSync(path.join(repoRoot, plik), 'utf8');
   const start = src.indexOf(od);
   expect(start, `${plik}: nie znaleziono ${od}`).toBeGreaterThan(-1);
   const end = src.indexOf(doTekstu, start + od.length);
   expect(end, `${plik}: nie znaleziono końca po ${od}`).toBeGreaterThan(start);
   const nazwa = /function\s+([A-Za-z0-9_$]+)/.exec(od)[1];
-  return new Function(`${src.slice(start, end)}\nreturn ${nazwa};`)();
+  return new Function(...Object.keys(kontekst), `${src.slice(start, end)}\nreturn ${nazwa};`)(...Object.values(kontekst));
 }
 
 describe('Klucze per konto (uwaga Codex P2 do #570)', () => {
@@ -340,6 +340,36 @@ describe('Ustawienia: linia ostatniej wysyłki i ostatniego błędu (inline_usta
   const linie = () => wytnij('inline_ustawienia_04.js', 'function Qy0(', 'function Qy1(){');
   const at = () => wytnij('inline_ustawienia_04.js', 'function at(a){', 'function pt(){');
   const przed = (ms) => new Date(Date.now() - ms).toISOString();
+
+  it('rozróżnia rejestrację konta i datę ostatniej synchronizacji', async () => {
+    let status;
+    const opis = { textContent: '' };
+    const data = { textContent: '', style: {} };
+    const formatDaty = at();
+    const odswiez = wytnij('inline_ustawienia_04.js', 'async function q(){', 'D&&D.addEventListener("click"', {
+      window: { VildaSync: { getSyncStatus: async () => status }, VildaVault: { isUnlocked: () => true } },
+      I: opis, i: data, at: formatDaty, e: (element, tekst) => { element.textContent = tekst; },
+      Ct: () => true, Ke() {}, Ny() {}, Qy1() {},
+      o: null, d: null, u: null, ft: null, V: null, T: null, B: null, h: null,
+      v: null, w: null, S: null, z: null, ee: null, te: null, D: null,
+    });
+
+    status = { registered: false };
+    await odswiez();
+    expect(opis.textContent).toBe('Synchronizacja nie była jeszcze uruchomiona — włącz ją powyżej, aby rozpocząć.');
+    expect(data.style.display).toBe('none');
+
+    status = { registered: true, lastSyncAt: TERAZ };
+    await odswiez();
+    expect(opis.textContent).toBe('Ostatnia synchronizacja: ' + formatDaty(TERAZ));
+    expect(data.textContent).toBe('Zsynchronizowano: ' + formatDaty(TERAZ));
+    expect(data.style.display).toBe('');
+
+    status = { registered: true, lastSyncAt: null };
+    await odswiez();
+    expect(opis.textContent).toBe('Konto jest połączone z serwerem.');
+    expect(data.style.display).toBe('none');
+  });
 
   it('bez kluczy: „brak zapisu” i brak linii błędu', () => {
     const w = linie()(null, null, at());

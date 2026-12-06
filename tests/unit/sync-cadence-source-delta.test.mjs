@@ -10,6 +10,7 @@ const hash = text => createHash('sha256').update(text).digest('hex');
 
 // Public Pages release c4618dbb, immediately before the change.
 const previous = {
+  'inline_ustawienia_04.js': 'f149c3a7fba8510936df6291404a6899ad2fe98c2e9b149e523ffaf7051fd341',
   'vilda_sync.js': 'e99d944c0b99bf762409f72aa20d28ed982ea77c04f9ba38b82f570518fc4092',
   'vilda_sync_integration.js': 'f44954996fd863d19c98654154ea3c52e48dbb671ed830244d8e0ea829a0718d',
   'vilda_epoch_sync.js': '8b4279f6bb0dd95f273131886bd6c0833f21f3ca3480ddbf97bc8375c86e7871',
@@ -21,7 +22,7 @@ it('records the public baseline of the affected scripts', () => {
   for (const [file, digest] of Object.entries(previous)) expect(layers[file].baseSHA256).toBe(digest);
 });
 
-it.each(['vilda_sync.js', 'vilda_sync_integration.js'])('replays the reviewed transport changes in %s in both directions', file => {
+it.each(['vilda_sync.js', 'vilda_sync_integration.js', 'inline_ustawienia_04.js'])('replays the reviewed changes in %s in both directions', file => {
   const layer = layers[file];
   const deployed = priorSyncImportSource(file, read(file), layer.integratedSHA256);
   const baseline = transformSource(deployed, true, layer);

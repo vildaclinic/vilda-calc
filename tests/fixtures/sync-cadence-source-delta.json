@@ -267,5 +267,16 @@
         "after": "    if(effective===\"pending\")description=\"Gdy serwer odbierze najnowsze zmiany, pojawi si\\u0119 potwierdzenie wysy\\u0142ki.\";\n"
       }
     ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "f149c3a7fba8510936df6291404a6899ad2fe98c2e9b149e523ffaf7051fd341",
+    "integratedSHA256": "33f09e4292564cd6093461dcf88a06feacb834eeb5f9f20e651c24abe6c123e7",
+    "changes": [
+      {
+        "offset": 23182,
+        "before": " Synchronizacja jeszcze nie by\\u0142a uruchamiana.",
+        "after": ""
+      }
+    ]
   }
 }

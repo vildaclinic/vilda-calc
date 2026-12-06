@@ -808,6 +808,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_04.js?v=23',
   '/inline_ustawienia_04.js?v=24',
   '/inline_ustawienia_04.js?v=25',
+  '/inline_ustawienia_04.js?v=26',
   '/jsQR.min.js?v=1',
   '/jszip.min.js?v=1',
   '/xlsx.full.min.js?v=1',
