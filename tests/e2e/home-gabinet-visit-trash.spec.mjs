@@ -250,7 +250,9 @@ test('a trash confirmation cannot remove another revision or survive a patient s
   expect(await activeVisits(frame, ids.a)).toEqual([{ ...visit, weight: 47 }]);
 
   await headerOf(frame).getByRole('button', { name: /Gabinet/ }).click();
-  await choosePatient(frame, 'Beata');
+  // P-WIZYTA-ZMIANA-PACJENTA: edycja wizyty Antoniego jest otwarta, więc Beata otwiera się dopiero
+  // po jawnym zakończeniu tej wizyty (zapisana, bez zmian w formularzu).
+  await choosePatient(frame, 'Beata', { endOpenVisit: 'Zakończ wizytę i przejdź' });
   expect(await consent.evaluate(ticket => ticket.isCurrent())).toBe(false);
   expect(await consent.evaluate(ticket => ticket.moveToTrash())).toBe(false);
   await consent.dispose();
