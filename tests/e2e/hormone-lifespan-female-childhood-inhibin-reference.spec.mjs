@@ -76,7 +76,7 @@ async function prepareMainPatient(page, age, months, width) {
     return Object.entries({ sex: 'F', age, ageMonths: months, weight: 20, height: 115 })
       .every(([key, value]) => String(shared[key] ?? '') === String(value) && document.getElementById(key).value === String(value));
   }, { age, months })).toBe(true);
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FemaleChildhoodInhibinReference!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaHormoneLifespanRuntime);
   await expect.poll(() => page.evaluate(id => window.VildaPubertySource.kontekstPacjenta(id).status, id)).toBe('ready');
   await page.locator('#labSubstance').fill('Inhibina B');

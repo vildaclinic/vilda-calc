@@ -39,7 +39,7 @@ async function openAuthenticatedChart(page, framed) {
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   let owner = page;
   if (framed) {
-    await page.goto('/app.html#/lab', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#ChartActivity!2026', () => page.goto('/app.html#/lab', { waitUntil: 'load' }));
     const frame = page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]');
     await expect(frame).toBeVisible();
     owner = await (await frame.elementHandle()).contentFrame();

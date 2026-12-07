@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { start, mainPatient, waitPatientReady, fits, ready } from '../support/lh-infant-tail.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -211,7 +212,7 @@ test('the actual first birthday clears infant chronology and retains the existin
   const id = await mainPatient(page);
   await choose(page);
   await expectResultOnly(page, .4);
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalLHInfantTail!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext);
   await czekajNaOdtworzenieSesji(page);
   await page.waitForFunction(() => !window.__vildaPersistRestoring
@@ -233,7 +234,7 @@ test('the actual first birthday clears infant chronology and retains the existin
     window.VildaDataImportExport.saveMainSessionNow();
   });
   await waitPatientReady(page, id, 'actual-first-birthday');
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalLHInfantTail!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await ready(page);
   await choose(page);
   await expect(point(page)).toHaveAttribute('data-profile', 'kushnir2010-male-t-1-2-group');

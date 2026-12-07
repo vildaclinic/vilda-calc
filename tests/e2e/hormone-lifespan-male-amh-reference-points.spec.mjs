@@ -80,7 +80,7 @@ async function prepareMainPatient(page, age, width) {
     return shared.sex === 'M' && Object.entries({ age, ageMonths: 0, weight: 50, height: 160 })
       .every(([key, value]) => String(shared[key] ?? '') === String(value) && document.getElementById(key).value === String(value));
   }, age)).toBe(true);
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#MaleAmhReference!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaHormoneLifespanRuntime);
   await expect.poll(() => page.evaluate(id => window.VildaPubertySource.kontekstPacjenta(id).status, id)).toBe('ready');
   await page.locator('#labSubstance').fill('AMH');

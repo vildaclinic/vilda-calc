@@ -16,15 +16,12 @@ const types = { '.html': 'text/html', '.js': 'text/javascript', '.mjs': 'text/ja
 
 // Use the exact historical release on the normal test origin, including its original account,
 // persistence and clinical UI code. Cache only requested Git blobs. No checkout or SW is needed.
-let release;
 function previousRelease() {
-  if (!release) {
-    const listing = execFileSync('git', ['ls-tree', '-rz', previous], { cwd: repository, encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
-    release = new Map();
-    for (const row of listing.split('\0')) {
-      const match = /^[0-7]+ blob ([a-f0-9]+)\t(.+)$/u.exec(row);
-      if (match) release.set(match[2], { oid: match[1] });
-    }
+  const listing = execFileSync('git', ['ls-tree', '-rz', previous], { cwd: repository, encoding: 'utf8', maxBuffer: 8 << 20, stdio: ['ignore', 'pipe', 'pipe'] });
+  const release = new Map();
+  for (const row of listing.split('\0')) {
+    const match = /^[0-7]+ blob ([a-f0-9]+)\t(.+)$/u.exec(row);
+    if (match) release.set(match[2], { oid: match[1] });
   }
   return release;
 }

@@ -40,7 +40,7 @@ async function setMainStage(page, axis, stage) {
 }
 
 async function openLab(page, value = '20') {
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalEstradiolTh1!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() &&
     window.VildaHormoneLifespanRuntime && window.VildaPubertyAssessmentContext);
   await page.locator('#labSubstance').fill('Estradiol');
@@ -228,7 +228,7 @@ test('E2 rejects Th2, P alone and an earlier growth-usable Th1 while retaining t
   await prepareMainPatient(page, 320);
   await expectGroupPoint(page);
   for (const axisState of ['Th2', 'P1', 'historicalTh1', 'legacyTanner1']) {
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalEstradiolTh1!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
     await settledMain(page);
     if (axisState === 'Th2') await setMainStage(page, 'Th', 2);
     else if (axisState === 'P1') {
@@ -268,7 +268,7 @@ test('E2 rejects Th2, P alone and an earlier growth-usable Th1 while retaining t
 test('E2 qualifies the entire main-form age interval and leaves the age-six source intact', async ({ page }) => {
   await prepareMainPatient(page);
   for (const [age, months, expected] of [[1, 0, null], [1, 1, profile], [5, 11, profile], [6, 0, 'madsen2022-female-e2-age-6-18']]) {
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalEstradiolTh1!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
     await settledMain(page);
     for (const [key, value] of Object.entries({ age, ageMonths: months })) {
       await page.locator(`#${key}`).fill(String(value));
