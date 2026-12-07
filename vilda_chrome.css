@@ -444,8 +444,7 @@
 }
 .vilda-save-popover .vsp-identity {
   gap: var(--space-12px);
-  padding: var(--space-14px) var(--space-16px);
-  border-bottom: .5px solid rgba(0,0,0,.06)
+  padding: var(--space-14px) var(--space-16px)
 }
 .vilda-save-popover .vsp-identity-avatar {
   width: 44px;
@@ -475,11 +474,11 @@
 }
 .vilda-save-popover .vsp-identity-open {
   display: block;
-  margin-top: 4px;
+  margin-top: var(--space-4px);
   font-size: 13.5px;
   font-weight: 600;
   line-height: 18px;
-  color: #00838d
+  color: var(--primary)
 }
 .vilda-save-popover .vsp-visit {
   padding: var(--space-12px) var(--space-16px);
@@ -500,34 +499,25 @@
 .vilda-save-popover .vsp-visit-actions {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: 10px;
-  margin-top: 10px
+  gap: var(--space-10px);
+  margin-top: var(--space-10px)
 }
 .vilda-save-popover .vsp-visit-btn {
   min-height: 44px;
-  border: 1px solid #9fc9c9;
-  border-radius: 10px;
-  background: #fff;
-  color: #0b5f66;
   font: inherit;
   font-size: 15px;
   font-weight: 600;
   cursor: pointer
 }
-.vilda-save-popover .vsp-visit-btn.is-primary {
-  border-color: #00838d;
-  background: #00838d;
-  color: #fff
-}
 .vilda-save-popover .vsp-visit-btn[hidden] {
   display: none
 }
 .vilda-save-popover .vsp-visit-btn:disabled {
-  opacity: .55;
+  opacity: var(--opacity-disabled-label);
   cursor: default
 }
 .vilda-save-popover .vsp-visit-note {
-  margin-top: 8px;
+  margin-top: var(--space-8px);
   font-size: 12.5px;
   line-height: 17px;
   color: #4f696e
@@ -1676,8 +1666,8 @@ body.chrome-drawer-open {
 /* P-WIZYTA-ZMIANA-PACJENTA: przyciski wizyty w okienku nagłówka; globalna reguła .liquid-ios26 button ma !important. */
 .liquid-ios26 .vilda-save-popover .vsp-visit-btn {
   background: #fff!important;
-  border: 1px solid #9fc9c9!important;
-  border-radius: 10px!important;
+  border: var(--border-hairline) solid #9fc9c9!important;
+  border-radius: var(--radius-10)!important;
   box-shadow: none!important;
   backdrop-filter: none!important;
   -webkit-backdrop-filter: none!important;
@@ -1685,8 +1675,8 @@ body.chrome-drawer-open {
 }
 
 .liquid-ios26 .vilda-save-popover .vsp-visit-btn.is-primary {
-  background: #00838d!important;
-  border-color: #00838d!important;
+  background: var(--primary)!important;
+  border-color: var(--primary)!important;
   color: #fff!important
 }
 
@@ -3190,9 +3180,9 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
   display: none
 }
 .vilda-header-menu .chrome-header-save-status[data-header-patient] {
-  gap: 8px;
+  gap: var(--space-8px);
   max-width: 236px;
-  padding: 0 10px
+  padding: 0 var(--space-10px)
 }
 .vilda-header-menu .chrome-header-save-status[data-header-patient] [data-header-save-label] {
   font-size: 12px;

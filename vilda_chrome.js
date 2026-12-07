@@ -299,11 +299,11 @@ function Cm_refreshNavigationActions(presentation){
     for(var index=0;index<buttons.length;index++)Cm_paintPreparation(buttons[index],view?view[pair[1]]:null,view&&view.loading);
   });
 }
-/* P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07, A–D): na telefonie
-   pigułka nagłówka ma dwie linie — imię, inicjał nazwiska i wiek otwartej karty,
-   a pod nimi tryb i stan zapisu (słowem i ikoną). Czytnik ekranu słyszy pełne imię
-   i nazwisko, wiek i stan. Bez otwartej karty pigułka działa jak dotąd. Komputer
-   pokazuje to samo w pasku bocznym. Tylko prezentacja; zapis się nie zmienia. */
+/* P-WIZYTA-ZMIANA-PACJENTA (decyzja wlasciciela 2026-12-07, A-D): na telefonie
+   pigulka naglowka ma dwie linie - imie, inicjal nazwiska i wiek otwartej karty,
+   a pod nimi tryb i stan zapisu (slowem i ikona). Czytnik ekranu slyszy pelne imie
+   i nazwisko, wiek i stan. Bez otwartej karty pigulka dziala jak dotad. Komputer
+   pokazuje to samo w pasku bocznym. Tylko prezentacja; zapis sie nie zmienia. */
 function Ch_headerPatient(){
   try{
     if(!Cm_hasGabinetAccess())return null;
@@ -318,7 +318,7 @@ function Ch_patientShortName(value){
   var first=String(value.firstName||"").trim(),last=String(value.lastName||"").trim();
   return first?first+(last?" "+last.charAt(0).toLocaleUpperCase("pl")+".":""):String(value.displayName||"Pacjent");
 }
-/* Makieta T6: tylko odczyt — oko; wizyta odłożona na czas rejestracji — pauza. */
+/* Makieta T6: tylko odczyt - oko; wizyta odlozona na czas rejestracji - pauza. */
 var Ch_pillIcons={read:'<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',parked:'<path d="M9 6v12M15 6v12"/>'};
 function Ch_pillLines(value,state,label){
   if(!value||["loading","new","unbound"].includes(state))return null;
@@ -1482,7 +1482,7 @@ function at(){
 }function it(){
   at();if(!h)return;
   var patient=Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status")?Ch_headerPatient():null;
-  h.innerHTML=rt(patient);h.classList.toggle("vsp-patient",!!patient);var card=h.querySelector("[data-vilda-open-card]");
+  h.innerHTML=rt(patient);h.classList[patient?"add":"remove"]("vsp-patient");var card=h.querySelector("[data-vilda-open-card]");
   if(card)card.addEventListener("click",function(event){event.stopPropagation();var anchor=Ch_statusAnchor;te();Cm_openMenuPatient(false,anchor||card)});
   Ch_bindPopoverVisit(patient);
   h.hidden=false;le();if(typeof r.requestAnimationFrame==="function")r.requestAnimationFrame(function(){if(h&&!h.hidden)h.classList.add("is-visible")});else h.classList.add("is-visible");
@@ -1491,7 +1491,7 @@ function at(){
   Ch_offerUnboundCard();
 }
 /* P-WIZYTA-ZMIANA-PACJENTA (decyzja B, 2026-12-07): the popover offers the same
-   „Wróć do wizyty” as the menu and the visit's own „Zakończ wizytę” action. */
+   "Wroc do wizyty" as the menu and the visit's own "Zakoncz wizyte" action. */
 function Ch_bindPopoverVisit(patient){
   var box=h&&h.querySelector("[data-vsp-visit]");if(!box||!patient)return;
   var back=box.querySelector("[data-vsp-visit-return]"),finish=box.querySelector("[data-vsp-visit-finish]"),note=box.querySelector("[data-vsp-visit-note]");
