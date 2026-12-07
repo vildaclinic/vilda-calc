@@ -201,7 +201,7 @@ describe('restoring a confirmed main visit after login cleanup', () => {
     expect(e.win._vildaCurrentPatientId).toBeUndefined();
   });
 
-  it.each(['przelicznik-jednostek.html', 'kalkulator-klirens.html'])('keeps the main visit out of %s', page => {
+  it.each(['przelicznik-jednostek.html', 'homa-ir.html'])('keeps the main visit out of %s', page => {
     const e = setup(page); e.run(); e.run();
     expect(e.restore).not.toHaveBeenCalled();
   });
@@ -209,6 +209,24 @@ describe('restoring a confirmed main visit after login cleanup', () => {
   it.each(['index.html', 'docpro.html'])('restores the same untouched visit exactly once in %s', page => {
     const e = setup(page); e.run(); e.run();
     expect(e.restore).toHaveBeenCalledOnce();
+  });
+
+  it('restores the renal form’s patient before its previously entered renal measurements', () => {
+    const e = setup('kalkulator-klirens.html');
+    e.win.restoreClcrSession = vi.fn();
+    e.run(); e.run();
+    expect(e.restore).toHaveBeenCalledOnce();
+    expect(e.win.restoreClcrSession).toHaveBeenCalledOnce();
+    expect(e.restore.mock.invocationCallOrder[0]).toBeLessThan(e.win.restoreClcrSession.mock.invocationCallOrder[0]);
+  });
+
+  it('drops the pending renal restoration when another patient is selected', () => {
+    const e = setup('kalkulator-klirens.html');
+    e.win.restoreClcrSession = vi.fn();
+    e.store.setItem('vildaCurrentPatientId', 'fictional-other');
+    e.run();
+    expect(e.restore).not.toHaveBeenCalled();
+    expect(e.win.restoreClcrSession).not.toHaveBeenCalled();
   });
 
   it('restores a still-current visit when the tab wakes after cleanup, and stops if cleanup is still active', () => {

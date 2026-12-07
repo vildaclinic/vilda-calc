@@ -7396,7 +7396,8 @@ function vildaHydrateTabWork() {
     }
   };
   const native = i.vildaSession, persistence = i.VildaPersistence;
-  if (!i.document.getElementById("advMeasurements") || !native?.restore || !persistence?.readMainSession?.()) {
+  const hasPatientForm = i.document.getElementById("advMeasurements") || i.document.getElementById("clcrForm");
+  if (!hasPatientForm || !native?.restore || !persistence?.readMainSession?.()) {
     i.vildaPersistRestoreAll?.();
     finish();
     return;
