@@ -67,6 +67,9 @@
         if (w.top !== w) return;
         if (l.protocol !== 'https:' && l.protocol !== 'http:') return;
         if (!/\/(?:index\.html)?$/.test(l.pathname)) return;
+        // Search engines and link previews keep the canonical standalone page (owner decision 2026-12-07,
+        // option a): app.html has no description, canonical address or robots tag.
+        if (/googlebot|google-inspectiontool|googleother|adsbot-google|storebot-google|bingbot|bingpreview|applebot|duckduckbot|yandex(?:bot|renderresourcesbot)|baiduspider|petalbot|seznambot|slurp|facebookexternalhit|twitterbot|linkedinbot|slackbot|discordbot/i.test(String(w.navigator.userAgent || ''))) return;
         const ss = w.sessionStorage, ls = w.localStorage;
         // Escape hatch (shell error screen, support): stay, and keep this tab standalone for later bare visits.
         if (new URLSearchParams(l.search).get('standalone') === '1') {

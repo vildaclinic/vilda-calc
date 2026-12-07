@@ -5382,7 +5382,7 @@ Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `
 
 **Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
 
-## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 102 → 103, `vilda_chrome.js` 382 → 383, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
+## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 103 → 104, `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
 
 Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Strona główna otwiera się w powłoce aplikacji”. W trzech artefaktach zmieniają się dokładne ciągi opisane niżej, bez ponownej minifikacji.
 

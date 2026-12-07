@@ -28,6 +28,22 @@ test.describe('bez zgody testu automat zostaje na samodzielnej stronie', () => {
   });
 });
 
+// Decyzja właściciela z 2026-12-07 (wariant a): wyszukiwarki zostają na kanonicznej stronie głównej, nawet gdy
+// test włączył zmianę. app.html nie ma opisu, adresu kanonicznego ani robots.
+test.describe('robot wyszukiwarki zostaje na index.html', () => {
+  test.use({ userAgent: 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.7390.122 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)' });
+
+  test('Googlebot na index.html widzi samodzielną stronę z adresem kanonicznym', async ({ page }) => {
+    await optInStartShell(page);
+    const documents = mainDocuments(page);
+    await page.goto('/index.html', { waitUntil: 'load' });
+    expect(new URL(page.url()).pathname).toBe('/index.html');
+    expect(documents).toEqual(['/index.html']);
+    expect(await page.evaluate(key => sessionStorage.getItem(key), START_SHELL_BOOT)).toBeNull();
+    await expect(page.locator('link[rel="canonical"]')).toHaveAttribute('href', 'https://wagaiwzrost.pl/');
+  });
+});
+
 test.describe('strona główna otwiera się w powłoce', () => {
   test.beforeEach(async ({ page }) => { await optInStartShell(page); });
 

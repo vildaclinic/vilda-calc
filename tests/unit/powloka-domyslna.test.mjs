@@ -27,7 +27,7 @@ function storage(initial = {}, { broken = false } = {}) {
 // Runs the inline script against a fake top-level window and reports where it sent the tab.
 function visit(address = 'https://example.invalid/vilda-calc/', options = {}) {
   const {
-    framed = false, navigation = 'navigate', state = null, onLine = true, webdriver = false,
+    framed = false, navigation = 'navigate', state = null, onLine = true, webdriver = false, userAgent,
     controller = false, marked = false, serviceWorker = true, local = {}, session = {}, broken = false,
   } = options;
   const url = new URL(address);
@@ -40,7 +40,7 @@ function visit(address = 'https://example.invalid/vilda-calc/', options = {}) {
     history: { state },
     performance: { getEntriesByType: type => (type === 'navigation' && navigation ? [{ type: navigation }] : []) },
     navigator: {
-      onLine, webdriver,
+      onLine, webdriver, userAgent,
       serviceWorker: serviceWorker ? { controller: controller ? {} : null } : undefined,
     },
     localStorage: storage(local, { broken }),
@@ -101,6 +101,29 @@ describe('strona główna otwiera się w powłoce aplikacji', () => {
     const result = visit(address, options);
     expect(result.replaced).toEqual([]);
     if (!options.broken && !options.session?.[BOOT]) expect(result.session.has(BOOT)).toBe(false);
+  });
+
+  // Owner decision 2026-12-07 (option a): crawlers keep index.html, the canonical page with description and robots.
+  it.each([
+    ['Googlebot (smartfon)', 'Mozilla/5.0 (Linux; Android 6.0.1; Nexus 5X Build/MMB29P) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.7390.122 Mobile Safari/537.36 (compatible; Googlebot/2.1; +http://www.google.com/bot.html)'],
+    ['Googlebot (komputer)', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; Googlebot/2.1; +http://www.google.com/bot.html) Chrome/141.0.7390.122 Safari/537.36'],
+    ['Google Search Console', 'Mozilla/5.0 (compatible; Google-InspectionTool/1.0)'],
+    ['Bingbot', 'Mozilla/5.0 AppleWebKit/537.36 (KHTML, like Gecko; compatible; bingbot/2.0; +http://www.bing.com/bingbot.htm) Chrome/116.0.1938.76 Safari/537.36'],
+    ['Applebot', 'Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/17.4 Safari/605.1.15 (Applebot/0.1; +http://www.apple.com/go/applebot)'],
+    ['YandexBot', 'Mozilla/5.0 (compatible; YandexBot/3.0; +http://yandex.com/bots)'],
+    ['podgląd linku Facebooka', 'facebookexternalhit/1.1 (+http://www.facebook.com/externalhit_uatext.php)'],
+  ])('robot zostaje na kanonicznej stronie głównej: %s', (_, userAgent) => {
+    const result = visit(undefined, { userAgent });
+    expect(result.replaced).toEqual([]);
+    expect(result.session.has(BOOT)).toBe(false);
+  });
+
+  it.each([
+    ['Chrome na komputerze', 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Safari/537.36'],
+    ['Safari na iPhonie', 'Mozilla/5.0 (iPhone; CPU iPhone OS 18_5 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.5 Mobile/15E148 Safari/604.1'],
+    ['telefon CUBOT (słowo „bot” w nazwie modelu)', 'Mozilla/5.0 (Linux; Android 12; CUBOT KINGKONG 7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/141.0.0.0 Mobile Safari/537.36'],
+  ])('przeglądarka człowieka przechodzi do powłoki: %s', (_, userAgent) => {
+    expect(visit(undefined, { userAgent }).replaced).toEqual(['app.html#/start']);
   });
 
   it('?standalone=1 zostaje i zapamiętuje wybór tylko dla tej karty', () => {
