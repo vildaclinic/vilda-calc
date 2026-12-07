@@ -59,8 +59,13 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
       return false;
     }, patientId, { timeout: restoreTimeout });
     if (await result.jsonValue() === 'overview') break;
-    const guard = (await foreground()).getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
-    await guard.getByRole('button', { name: /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/ }).click();
+    const active = await foreground();
+    const guard = active.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+    const discardChanges = guard.getByRole('button', { name: /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/ });
+    // A previous release can leave a filled form without an open chart.
+    // The native guard has a separate decision for switching away from it.
+    const unbound = active.getByRole('dialog', { name: /^Odrzucić niezapisany formularz pacjenta/ });
+    await discardChanges.or(unbound.getByRole('button', { name: 'Odrzuć formularz i wczytaj', exact: true })).click();
   }
   await frame.waitForFunction(id =>
     !!document.querySelector('#vhomePatientOverview > .vilda-auth-card')?.getClientRects().length &&
