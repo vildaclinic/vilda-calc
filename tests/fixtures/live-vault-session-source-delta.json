@@ -1,8 +1,18 @@
 {
   "vilda_vault.js": {
     "baseSHA256": "3f069c64a5e6725be28904537e5a04eac0316dae372359cd73db65ee77992203",
-    "integratedSHA256": "cabec4dac1e5443227d6fbc6a1773aeaa57863e1bd33d93d6a921346e5cf8fce",
+    "integratedSHA256": "666d6e4dd7cd69d560b0ff607f375b157981168bd2c74d2821cd14d9da3c9f95",
     "changes": [
+      {
+        "offset": 14131,
+        "before": "function He(t){PatientRecordEnsureHistory",
+        "after": "// A panel exposes its unlocked key before mode/seed restoration completes.\n// Its native operation tokens become stable after all unlock listeners finish.\n// Weak membership never keeps a logged-out CryptoKey alive.\nconst settledUnlockKeys = new WeakSet();\nfunction isUnlockSettled() { return T() && settledUnlockKeys.has(ot); }\nfunction He(t){const announcedKey=ot;PatientRecordEnsureHistory"
+      },
+      {
+        "offset": 14470,
+        "before": "Bob_poOdblokowaniu();Bkr_ponowDziennik();}function ga(",
+        "after": "Bob_poOdblokowaniu();Bkr_ponowDziennik();if(announcedKey&&ot===announcedKey)settledUnlockKeys.add(announcedKey);}function ga("
+      },
       {
         "offset": 56300,
         "before": "function Pn(){if(yt)return!1;",
@@ -87,6 +97,11 @@
         "offset": 1618412,
         "before": "const $s={__vildaVault:!0,",
         "after": "// Older builds put credentials in this record. Remove them at script startup,\n// even on pages that never attempt a session restore.\ntry {\n  const value = v.sessionStorage?.getItem(wn);\n  if (value) {\n    let hint;\n    try { hint = JSON.parse(value); } catch { /* Invalid record. */ }\n    if (!hint || hint.v !== 3 || Object.hasOwn(hint, 'keyB64') || Object.hasOwn(hint, 'qrSyncIdentityB64')) {\n      v.sessionStorage.removeItem(wn);\n      Bpt_sprzatnij();\n      if (v.sessionStorage.getItem(gn)) { v.VildaPersistence?.purgeEphemeralData?.(); Pe(false); }\n    }\n  }\n} catch { /* The storage may be unavailable. */ }\nconst $s={__vildaVault:!0,"
+      },
+      {
+        "offset": 1618722,
+        "before": "listUsers:Ee,isUnlocked:T,getCurrentUser:Ma",
+        "after": "listUsers:Ee,isUnlocked:T,isUnlockSettled,getCurrentUser:Ma"
       }
     ]
   },

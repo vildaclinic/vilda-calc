@@ -184,6 +184,32 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     expect({ proby, odbl, reload, panel }).toEqual({ proby: 1, odbl: ['restore'], reload: 0, panel: true });
   }, 30_000);
 
+  it('wznawia roboczą wizytę dopiero po zakończeniu wszystkich kroków odblokowania panelu', async () => {
+    const u = await powlokaIPanel();
+    const panel = u.U.v;
+    const decrypt = wstrzymajKrypto(u.U, { metoda: 'decrypt' });
+    const observed = [];
+    panel.onUnlock(() => observed.push(panel.isUnlockSettled()));
+
+    await zalogujPowloke(u);
+    await doczekaj(decrypt.osiagnieta, 'odczyt tożsamości synchronizacji po instalacji klucza panelu');
+    expect(panel.isUnlocked()).toBe(true);
+    expect(panel.isUnlockSettled()).toBe(false);
+    const early = panel.captureSyncOperationSession();
+
+    decrypt.zwolnij();
+    await u.koniecPrzywrocen();
+    expect(observed).toEqual([false]);
+    expect(panel.isUnlockSettled()).toBe(true);
+    expect(() => panel.assertSyncOperationSession(early)).toThrow();
+    const ready = panel.captureSyncOperationSession();
+    expect(panel.assertSyncOperationSession(ready)).toBe(true);
+
+    u.P.zablokuj('manual');
+    expect(panel.isUnlockSettled()).toBe(false);
+    expect(() => panel.assertSyncOperationSession(ready)).toThrow();
+  }, 30_000);
+
   it('FS2: wylogowanie przed importem klucza unieważnia rozpoczęte przywracanie i usuwa zapis sesji', async () => {
     const u = await powlokaIPanel();
     const h = wstrzymajKrypto(u.U, { metoda: 'importKey' });
