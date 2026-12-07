@@ -14,9 +14,6 @@
     "no-irregular-whitespace": {
       "count": 1
     },
-    "no-promise-executor-return": {
-      "count": 1
-    },
     "no-unmodified-loop-condition": {
       "count": 2
     },
