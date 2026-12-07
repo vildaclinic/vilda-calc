@@ -103,6 +103,28 @@ describe('P-CHIP-NAWIGACJA — loaded comparison survives restoration', () => {
     expect(observations).toEqual([]);
   });
 
+  it('resumes a new visit comparison only for its authenticated patient and pending decision', () => {
+    const { win } = harness();
+    const patientId = win.sessionStorage.getItem('vildaCurrentPatientId');
+    win.VildaVault = { isUnlocked: () => true, getCurrentUser: () => ({ userId:'fixture-owner' }) };
+    const presentation = { patientId, status:'unknown' };
+    win.VildaSummaryComparison = { getState: () => presentation };
+    win.__renderPrevSummary = vi.fn();
+    const restore = () => win.vildaPersistRestoreComparison('fixture-owner', patientId);
+    restore(); // Explicit restoration of the historical visit skips comparison.
+    win.sessionStorage.setItem('vildaLoadChoiceV1', 'new');
+    win.vildaPersistRestoreComparison('other-owner', patientId);
+    win.vildaPersistRestoreComparison('fixture-owner', 'other-patient');
+    win.sessionStorage.setItem('vildaPrevSummaryPid', 'other-patient');
+    restore();
+    win.sessionStorage.setItem('vildaPrevSummaryPid', patientId);
+    presentation.status = 'pending'; restore();
+    presentation.status = 'ready'; restore();
+    expect(win.__renderPrevSummary).not.toHaveBeenCalled();
+    presentation.status = 'unknown'; restore();
+    expect(win.__renderPrevSummary).toHaveBeenCalledExactlyOnceWith(patientId, true, {tlo:true});
+  });
+
   it('a force flush before the first restore preserves the saved comparison', () => {
     const h = harness();
     expect(h.win.lastLoadedData).toBeUndefined();

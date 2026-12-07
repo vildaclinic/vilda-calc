@@ -108,6 +108,14 @@ function restoreTabComparison(userId, patientId) {
   const baselinePatient = globals.loadedComparisonData?.visit?.patientId;
   if (baselinePatient && baselinePatient !== patientId) return;
   restoreComparison(globals);
+  // Auth boot can finish before the encrypted tab restores a new visit. Resume
+  // the native baseline read if that visit still has no presentation decision.
+  const presentation = window.VildaSummaryComparison?.getState();
+  const anchor = window.sessionStorage.getItem('vildaPrevSummaryPid');
+  if (window.sessionStorage.getItem('vildaLoadChoiceV1') === 'new' && (!anchor || anchor === patientId)
+      && presentation?.patientId === patientId && presentation.status === 'unknown') {
+    v(patientId, true, {tlo:true});
+  }
 }
 window.vildaPersistRestoreComparison = restoreTabComparison;
 
