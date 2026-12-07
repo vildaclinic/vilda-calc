@@ -431,8 +431,7 @@
       "onNoteChanged": 1
      },
      "magazyn": [
-      "putNoteForUser(<uid>)",
-      "removeNoteTombstoneForUser(<uid>)"
+      "commitLibraryNoteForUser(<uid>)"
      ]
     },
     {
@@ -450,8 +449,7 @@
      },
      "magazyn": [
       "getNoteForUser(<uid>)",
-      "removeNoteForUser(<uid>)",
-      "putNoteTombstoneForUser(<uid>)"
+      "commitLibraryNoteForUser(<uid>)"
      ]
     },
     {
@@ -1830,10 +1828,8 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [noteTombstones] readwrite complete",
-      "tx vilda_user_<uid> [noteTombstones] readwrite start",
-      "tx vilda_user_<uid> [notes] readwrite complete",
-      "tx vilda_user_<uid> [notes] readwrite start"
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite complete",
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite start"
      ],
      "localStorage": [],
      "sessionStorage": [],
@@ -1848,12 +1844,10 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [noteTombstones] readwrite complete",
-      "tx vilda_user_<uid> [noteTombstones] readwrite start",
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite complete",
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite start",
       "tx vilda_user_<uid> [notes] readonly complete",
-      "tx vilda_user_<uid> [notes] readonly start",
-      "tx vilda_user_<uid> [notes] readwrite complete",
-      "tx vilda_user_<uid> [notes] readwrite start"
+      "tx vilda_user_<uid> [notes] readonly start"
      ],
      "localStorage": [],
      "sessionStorage": [],
@@ -3106,10 +3100,8 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [noteTombstones] readwrite complete",
-      "tx vilda_user_<uid> [noteTombstones] readwrite start",
-      "tx vilda_user_<uid> [notes] readwrite complete",
-      "tx vilda_user_<uid> [notes] readwrite start"
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite complete",
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite start"
      ],
      "localStorage": [],
      "sessionStorage": [],
@@ -3124,12 +3116,10 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
-      "tx vilda_user_<uid> [noteTombstones] readwrite complete",
-      "tx vilda_user_<uid> [noteTombstones] readwrite start",
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite complete",
+      "tx vilda_user_<uid> [noteTombstones,notes] readwrite start",
       "tx vilda_user_<uid> [notes] readonly complete",
-      "tx vilda_user_<uid> [notes] readonly start",
-      "tx vilda_user_<uid> [notes] readwrite complete",
-      "tx vilda_user_<uid> [notes] readwrite start"
+      "tx vilda_user_<uid> [notes] readonly start"
      ],
      "localStorage": [],
      "sessionStorage": [],

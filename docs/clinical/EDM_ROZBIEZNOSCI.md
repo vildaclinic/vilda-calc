@@ -1,0 +1,104 @@
+# Rozbieżności z zasadami dokumentacji medycznej (EDM)
+
+Lista prowadzona od 7 grudnia 2026 na polecenie właściciela. Zasady i decyzje są w
+[instrukcji dla agentów](EDM_AGENT_GUIDE.md), przepisy z cytatami w [EDM_ZRODLA.md](EDM_ZRODLA.md).
+
+Każdy wpis ma regułę, stan aplikacji i status. Statusy:
+
+- **do wdrożenia** — decyzja zapadła, czeka na PR;
+- **odłożone** — decyzja: później;
+- **do decyzji** — czeka na decyzję właściciela;
+- **poza zakresem** — świadomie, przy obecnym statusie aplikacji (narzędzie wspomagające decyzje terapeutyczne);
+- **do sprawdzenia** — podejrzenie, którego nie potwierdzono w kodzie;
+- **usunięte** — z datą i numerem PR.
+
+Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
+
+## R-01. Zmiana punktów leczenia GH poza wizytą
+
+- **Reguła.** Zmiany zapisanej dokumentacji tylko według udokumentowanej procedury, z oznaczeniem osoby
+  i czasu (rozporządzenie § 1 ust. 6 pkt 1, 3 i 4; § 4 ust. 2). Decyzja właściciela z 2026-12-07: punkty
+  dodaje się, poprawia i usuwa tylko w rozpoczętej albo edytowanej wizycie.
+- **Stan.** W „Tylko odczyt” najnowszej wizyty Karta pozwala dodać punkt wsteczny oraz poprawić i usunąć
+  punkt. Zmiana zapisuje się jako poprawka pokazanej wizyty (P-GH-PUNKTY-KARTA, rata 3, #1205;
+  `docs/PATIENT_VISITS.md`).
+- **Status.** Usunięte w Karcie 2026-12-07, PR #1220 (`agent/gh-punkty-tylko-w-wizycie`). W „Tylko odczyt” blok
+  nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” ani notki (makieta etapu 3, plansza E4;
+  `DECYZJE.zmianyPozaWizyta = false`). Kod kanału „poprawka” zostaje, nieosiągalny z interfejsu (decyzja 3 A).
+  DocPro: R-10.
+
+## R-02. Usunięcie punktu zamiast unieważnienia
+
+- **Reguła.** Wpisu się nie usuwa. Błędny wpis oznacza się z przyczyną, datą i osobą (rozporządzenie § 4
+  ust. 6, przepis wprost dla papieru). W standardzie Centrum e-Zdrowia dokument anulujący przechowuje się
+  razem z anulowanym. Decyzja właściciela z 2026-12-07: punkt z bieżącej wizyty można usunąć, a punkt
+  z wcześniejszej wizyty dostaje status unieważnienia z przyczyną.
+- **Stan.** „Usuń punkt” w Karcie i „Usuń” w monitorze GH w DocPro usuwają punkt z listy, bez przyczyny
+  i bez śladu unieważnienia na liście.
+- **Status.** Odłożone. Zasada przyjęta, termin wdrożenia do ustalenia.
+
+## R-03. Brak przyczyny poprawki
+
+- **Reguła.** Przy błędnym wpisie podaje się przyczynę (rozporządzenie § 4 ust. 6, wprost dla papieru).
+  Dla postaci elektronicznej to odpowiednik zalecany w [EDM_ZRODLA.md](EDM_ZRODLA.md), § 7 pkt 11.
+- **Stan.** Edycja zapisanej wizyty i poprawka punktu leczenia nie pytają o przyczynę.
+- **Status.** Odłożone (decyzja właściciela z 2026-12-07).
+
+## R-04. Przycinanie historii wersji wizyty
+
+- **Reguła.** Po zmianie musi być wiadomo, kto, co i kiedy zmienił (rozporządzenie § 1 ust. 6 pkt 1, 3 i 4).
+- **Stan.** Retencja może usuwać nadmiarowe wersje techniczne wizyty. Zachowuje co najmniej jeden pełny
+  zapis każdej wizyty, także po przekroczeniu limitu 40 wersji (`docs/PATIENT_VISITS.md`). Starsze treści
+  poprawianej wizyty mogą więc zniknąć.
+- **Status.** Do decyzji.
+
+## R-05. Kosz i jawne usuwanie wizyt
+
+- **Reguła.** Dokumentację przechowuje się 20 lat od końca roku ostatniego wpisu, a dokumentację dziecka
+  do ukończenia 2. roku życia 22 lata (art. 29 ust. 1 ustawy o prawach pacjenta). Wpisu się nie usuwa.
+- **Stan.** Użytkownik może jawnie usunąć wizytę. Treść Kosza wygasa po 30 dniach, a znacznik usunięcia
+  po 365 dniach (`docs/PATIENT_VISITS.md`).
+- **Status.** Poza zakresem przy obecnym statusie aplikacji. Wymaga ponownej decyzji, zanim Vilda zacznie
+  pełnić rolę dokumentacji medycznej.
+
+## R-06. Oznaczenie osoby przy wpisach
+
+- **Reguła.** Wpis i zmiana mają oznaczenie osoby: imię, nazwisko, tytuł zawodowy i numer prawa
+  wykonywania zawodu (rozporządzenie § 4 ust. 2 i § 10 pkt 3).
+- **Stan.** Konto jest jednoosobowe. Wyszukiwanie z 2026-12-07 nie znalazło w kodzie aplikacji pola
+  numeru prawa wykonywania zawodu. Nie sprawdzono, czy zapisy niosą inne oznaczenie autora.
+- **Status.** Do sprawdzenia. Przy jednym użytkowniku poza zakresem.
+
+## R-07. Zdarzenia medyczne, EDM i SMPT
+
+- **Reguła.** Każda wizyta jest zdarzeniem medycznym zgłaszanym do SIM w ciągu 2 dni (art. 11 ustawy
+  o SIOZ). EDM wymaga podpisu z § 4 ust. 3 rozporządzenia i P1. Dane programu lekowego trafiają do SMPT.
+- **Stan.** Aplikacja tego nie robi.
+- **Status.** Poza zakresem. Lekarz robi to innymi narzędziami, a aplikacja nie może sugerować, że to robi
+  ([instrukcja](EDM_AGENT_GUIDE.md), § 2 pkt 8).
+
+## R-08. Wydruk i eksport
+
+- **Reguła.** Wydruk i eksport całości danych pozwalają odtworzyć dokumentację w innym systemie
+  i pokazują korekty (rozporządzenie § 1 ust. 6 pkt 7 i 8, § 6 i § 70).
+- **Stan.** Nie sprawdzono, czy wydruki i eksport pokazują poprawki, numerację stron i oznaczenie
+  pacjenta z § 10 pkt 2.
+- **Status.** Do sprawdzenia.
+
+## R-09. Dostęp do dokumentacji po utracie klucza
+
+- **Reguła.** Stały dostęp dla uprawnionych i ochrona przed utratą (rozporządzenie § 1 ust. 6 pkt 2
+  i § 1 ust. 7).
+- **Stan.** Sejf jest szyfrowany lokalnie. Istnieją klucz odzyskiwania konta i kopie `.wiw`. Nie
+  sprawdzono, czy procedura odzyskania dostępu i test odtworzenia są opisane.
+- **Status.** Do sprawdzenia.
+
+## R-10. Zmiana punktów leczenia GH w DocPro poza wizytą
+
+- **Reguła.** Jak w R-01 (decyzja właściciela z 2026-12-07).
+- **Stan.** Monitor GH w DocPro ma własne dodawanie, edycję i usuwanie punktów. W powłoce aplikacji
+  w „Tylko odczyt” wizyty blokuje je strażnik `vilda_docpro_visit_guard.js` (przyciski `#btnGhStart`,
+  `#btnGhContinue`, `#btnGhEnd`, `#btnGhRetro`, `.edit-gh-pt-btn`, `.delete-gh-pt-btn`). Samodzielny
+  `docpro.html` poza powłoką tej bramki nie ma. Według komentarza w kodzie działa jako niezależny kalkulator.
+  Nie sprawdzono, czy zmiany punktów zrobione tam trafiają do kartoteki pacjenta.
+- **Status.** Do sprawdzenia. DocPro przestanie obsługiwać GH w etapie 5 P-GH-DO-KARTY.

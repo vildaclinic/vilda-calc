@@ -27,8 +27,12 @@ export function modulZDecyzja(klucz, wartosc) {
 
 // older — starsze wizyty pierwszej osoby: [dzień, wiek (lata), wzrost, masa, liczba pierwszych punktów listy] (porównanie wizyt
 // w Analizie ma wtedy poprzednią wizytę; wzorzec sondy przeładowania).
+// kanalPoprawki — R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07): bez otwartej wizyty Karta nie zmienia
+// punktów (DECYZJE.zmianyPozaWizyta = false). Kanał „poprawka” raty 3 zostaje w kodzie, nieosiągalny z interfejsu (decyzja 3 A);
+// jego testy działają na wariancie modułu z przełącznikiem true.
 export async function setup(page, { points = [], firstName = 'Punkty-Wsteczny', shell = false, age = 13, height = 158,
-  weight = 46, others = [], modul = null, older = [] } = {}) {
+  weight = 46, others = [], modul = null, older = [], kanalPoprawki = false } = {}) {
+  if (kanalPoprawki && !modul) modul = modulZDecyzja('zmianyPozaWizyta', 'true');
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();

@@ -75,19 +75,91 @@ it('links the scanned device to the current account and accepts its response onc
   await expect(recipient.completeQRLogin(token, result.encryptedPayload, {})).rejects.toMatchObject({ code: 'QR_ALREADY_USED' });
 }, 15000);
 
-it('discards a cancelled request and can generate a fresh code', async () => {
-  const { vault } = profile();
-  let requests = 0;
-  vi.stubGlobal('fetch', async (_url, options) => {
-    expect(options.method).toBe('POST');
-    return Response.json({ transferToken: (requests++ ? 'C' : 'B').repeat(43), expiresAt: Date.now() + 120000, payloadVersion: 3 });
+// Each POST has its own receiver key and expiry, as in the deployed /v3 relay.
+function cancellableRelay() {
+  const records = new Map(), cancelled = [];
+  let hold, started;
+  vi.stubGlobal('fetch', async (url, options) => {
+    const path = new URL(url).pathname;
+    if (options.method === 'POST' && path === '/v3/transfer') {
+      const token = Buffer.from(crypto.getRandomValues(new Uint8Array(32))).toString('base64url');
+      const record = { ...JSON.parse(options.body), expiresAt: Date.now() + 120000 };
+      records.set(token, record);
+      const gate = hold;
+      if (gate) { hold = null; started(token); await gate; }
+      return Response.json({ transferToken: token, expiresAt: record.expiresAt, expiresIn: 120, payloadVersion: 3 }, { status: 201 });
+    }
+    const token = path.slice('/v3/transfer/'.length);
+    expect(path).toBe('/v3/transfer/' + token);
+    const record = records.get(token);
+    if (!record) return Response.json({error:{code:'transfer_not_found'}}, {status:404});
+    if (options.method === 'DELETE') {
+      expect(options.keepalive).toBe(true);
+      cancelled.push(token);
+      records.delete(token);
+      return Response.json({cancelled:true});
+    }
+    expect(options.method).toBe('GET');
+    return Response.json({...record, status:'pending'});
   });
-  const first = await vault.initiateQRLogin();
-  vault.cancelQRLogin(first.transferToken);
-  await expect(vault.pollQRLoginStatus(first.transferToken)).rejects.toMatchObject({ code: 'QR_ALREADY_USED' });
+  return { records, cancelled, holdNext() {
+    let release;
+    hold = new Promise(resolve => { release = resolve; });
+    return { started: new Promise(resolve => { started = resolve; }), release };
+  } };
+}
+
+it('cancels only the selected code at the relay and leaves another window pending', async () => {
+  const { vault } = profile(), { vault:other } = profile(), server = cancellableRelay();
+  const [first, separate] = await Promise.all([vault.initiateQRLogin(), other.initiateQRLogin({ephemeral:true})]);
+  await vault.cancelQRLogin(first.transferToken);
+  await expect(vault.pollQRLoginStatus(first.transferToken)).rejects.toMatchObject({code:'QR_ALREADY_USED'});
+  await expect(other.pollQRLoginStatus(separate.transferToken)).resolves.toBeNull();
   const second = await vault.initiateQRLogin();
   expect(second.qrData).not.toEqual(first.qrData);
-  vault.cancelQRLogin(second.transferToken);
+  expect(server.cancelled).toEqual([first.transferToken]);
+  expect([...server.records.keys()].sort()).toEqual([second.transferToken,separate.transferToken].sort());
+  await Promise.all([vault.cancelQRLogin(second.transferToken),other.cancelQRLogin(separate.transferToken)]);
+});
+
+it('keeps the latest choice when a previous creation completes afterwards', async () => {
+  const { vault } = profile(), server = cancellableRelay(), gate = server.holdNext();
+  const first = vault.initiateQRLogin();
+  const firstToken = await gate.started;
+  const latest = await vault.initiateQRLogin({ephemeral:true});
+  gate.release();
+  await expect(first).rejects.toMatchObject({code:'QR_ALREADY_USED'});
+  expect(server.cancelled).toEqual([firstToken]);
+  expect([...server.records.keys()]).toEqual([latest.transferToken]);
+  await expect(vault.pollQRLoginStatus(latest.transferToken)).resolves.toBeNull();
+  await vault.cancelQRLogin(latest.transferToken);
+});
+
+it('retires a QR when the page closes, including a creation still waiting for its receipt', async () => {
+  const { vault, win } = profile(), events = new EventTarget(), server = cancellableRelay();
+  win.addEventListener = events.addEventListener.bind(events);
+  const code = await vault.initiateQRLogin();
+  events.dispatchEvent(new Event('pagehide'));
+  await expect(vault.pollQRLoginStatus(code.transferToken)).rejects.toMatchObject({code:'QR_ALREADY_USED'});
+  const gate = server.holdNext(), retry = vault.initiateQRLogin();
+  const token = await gate.started;
+  events.dispatchEvent(new Event('pagehide'));
+  gate.release();
+  await expect(retry).rejects.toMatchObject({code:'QR_ALREADY_USED'});
+  expect(server.cancelled).toEqual([code.transferToken,token]);
+  expect(server.records.size).toBe(0);
+});
+
+it('does not publish a code from a QR dialog closed while the relay was creating it', async () => {
+  const { vault } = profile(), server = cancellableRelay(), gate = server.holdNext();
+  const view = new AbortController();
+  const pending = vault.initiateQRLogin({ephemeral:false,signal:view.signal});
+  const token = await gate.started;
+  view.abort();
+  gate.release();
+  await expect(pending).rejects.toMatchObject({code:'QR_ALREADY_USED'});
+  expect(server.cancelled).toEqual([token]);
+  expect(server.records.size).toBe(0);
 });
 
 it('keeps a legacy account temporary through reconnect and reload in the same tab', async () => {

@@ -245,17 +245,33 @@ async function EpochLegacyRejected(url, origin) {
 function EpochRepair() {
   return u('Użyj aktualnego kodu odzyskiwania lub sparuj urządzenie ponownie.', 'REPAIR_REQUIRED');
 }
-async function EpochOperation(operation) {
+async function EpochOperation(operation, canPoll) {
   PatientClinicalRequireLegacy('sync-' + operation);
   var vault = I(), session = LegacySyncSession(false);
   var slotId,observe=operation==='pull'&&o.VildaSyncIntegration?.beginPullDiagnostic?.(session);
+  // The start is observable before the Web Lock. Keep each write paired with
+  // its own outcome without adding session information to serialized events.
+  var writeAttempt = operation === 'pull' ? null : {};
+  function emit(list, event) {
+    if (writeAttempt) Object.defineProperty(event, 'epochWriteAttempt', {value:writeAttempt});
+    y(list,event);
+  }
   function bindPull(id) { slotId=id; }
-  function finish(list,event) { if(observe) observe(slotId,event); y(list,event); }
-  y(L, {operation:operation});
+  function finish(list,event) { if(observe) observe(slotId,event); emit(list,event); }
+  var started=false;
+  function begin() {
+    if (canPoll && !canPoll()) return false;
+    started=true; emit(L,{operation:operation}); return true;
+  }
+  if (!canPoll) begin();
   try {
-    var result = await o.VildaEpochSync.run(vault,operation,session,operation==='pull'?bindPull:undefined);
+    var result = await o.VildaEpochSync.run(vault,operation,session,operation==='pull'?bindPull:undefined,canPoll ? begin : undefined);
+    if (canPoll && !result) return;
     session(); finish(p,{operation:operation,result:result}); return result;
-  } catch (failure) { finish(k,{operation:operation,error:failure}); throw failure; }
+  } catch (failure) {
+    if (canPoll && !started && !canPoll()) return;
+    finish(k,{operation:operation,error:failure}); throw failure;
+  }
 }
 async function EpochActivate(password, code, options) {
   var vault = I(), session = LegacySyncSession(false);
@@ -2577,7 +2593,15 @@ function TLibExplicit ( ) {
 function TLibAutomatic() {
   if (TLibCurrent(TLibActive)) TLibStart(true).catch(function () {});
 }
-function TLibPullCycle ( options ) {TLibAutomatic(); return WorkspaceSyncDispatch("pull", true, function () { return Bdz_syncPull(options); });}
+function TLibPullCycle ( options ) {
+  if (typeof options?.personalEpochPoll === 'function') {
+    return WorkspaceSyncPrepared('sync-pull').then(function (context) {
+      WorkspaceSyncCheck(context.vault,context.owner,context.generation);
+      if (context.mode === 'legacy' && EpochRequired() && options.personalEpochPoll()) return EpochOperation('pull',options.personalEpochPoll);
+    });
+  }
+  TLibAutomatic(); return WorkspaceSyncDispatch("pull", true, function () { return Bdz_syncPull(options); });
+}
 function TLibPushCycle ( options ) {TLibAutomatic(); return WorkspaceSyncDispatch("push", false, function () { return ht(options); });}
 function TLibFullCycle ( ) {TLibAutomatic(); return WorkspaceSyncDispatch("full", true, function () { return Ht(); });}
 if (o.VildaEpochSync) o.VildaEpochSync.configure({
