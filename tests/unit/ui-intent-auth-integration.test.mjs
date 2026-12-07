@@ -94,6 +94,7 @@ function environment({ embedded = false, monitor = false, inlineGrowth = false, 
   const assign = vi.fn(value => order.push(['assign', value]));
   const win = events({ document, location: { href: 'https://fictional.invalid/terminarz.html', pathname: '/terminarz.html', hash: '', assign },
     history: { state: { shellNavId: 'fictional-source-pane' } }, sessionStorage: store,
+    VildaPrzerwanaPraca: { sealTabBeforeNavigation: async current => current() },
     VildaPersistence: { getTabId: () => 'fictional-tab' }, Event: class { constructor(type) { this.type = type; } } });
   win.window = win; win.self = win; win.top = win;
   win.parent = embedded ? { document, location: { href: 'https://fictional.invalid/app.html#/terminarz' },
@@ -244,6 +245,17 @@ describe('native Auth ciphertext handoff producers', () => {
     expect(e.receipt.discardExact).not.toHaveBeenCalled();
   });
 
+  it('retains the current page and discards its exact receipt when sealing the handoff fails', async () => {
+    const e = environment();
+    e.win.VildaPrzerwanaPraca.sealTabBeforeNavigation = async () => false;
+    const saving = e.run('pending');
+    e.pending.resolve(e.receipt);
+    await saving;
+    expect(e.assign).not.toHaveBeenCalled();
+    expect(e.store.setItem).not.toHaveBeenCalled();
+    expect(e.receipt.discardExact).toHaveBeenCalledOnce();
+  });
+
   it('keeps the existing on-page growth expansion and scroll path free of handoff work', async () => {
     const e = environment({ inlineGrowth: true }); await e.run('pending');
     expect(e.toggle.click).toHaveBeenCalledOnce();
@@ -278,7 +290,8 @@ describe('native Auth ciphertext handoff producers', () => {
     e.store.setItem.mockImplementation((key, value) => { e.values.set(key, String(value)); e.state.receipt = false; });
     const saving = e.run('pending'); e.pending.resolve(e.receipt); await saving;
     expect(e.store.setItem).toHaveBeenCalledExactlyOnceWith('vilda:postLoadScroll', 'advancedGrowth');
-    expect(e.receipt.current).toHaveBeenCalledTimes(2); expect(e.assign).not.toHaveBeenCalled();
+    expect(e.receipt.current.mock.invocationCallOrder.at(-1)).toBeGreaterThan(e.store.setItem.mock.invocationCallOrder[0]);
+    expect(e.assign).not.toHaveBeenCalled();
     expect(e.receipt.discardExact).toHaveBeenCalledOnce();
   });
 

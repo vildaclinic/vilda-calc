@@ -1729,7 +1729,10 @@ var t=o.getElementById("addVisitNoteBtnSidebar");if(t&&!t._cfBound)try{t.setAttr
     if(!transport||transport.version!==1)throw new Error("Modu\u0142 bezpiecznej nawigacji niedost\u0119pny. Od\u015bwie\u017c stron\u0119.");
     scope=transport.captureCallerScope();
     receipt=await transport.prepare("pending-patient-load",{patientId:String(v||"")},scope);
-    if(publication.isCurrent()&&receipt.current()&&closeForNavigation()&&publication.isCurrent()&&receipt.current())r.location.assign("index.html");else receipt.discardExact();
+    var current=function(){return publication.isCurrent()&&receipt.current()};
+    if(!current()){receipt.discardExact();return}
+    if(!await r.VildaPrzerwanaPraca?.sealTabBeforeNavigation(current))throw Error();
+    if(current()&&closeForNavigation()&&current())r.location.assign("index.html");else receipt.discardExact();
   }catch(error){if(receipt)try{receipt.discardExact()}catch{}if(!scope||scope.isCurrent())F(a,error&&error.message||"Nie uda\u0142o si\u0119 przekaza\u0107 zamiaru. Spr\u00f3buj ponownie.")}
   finally{if(scope)scope.dispose()}
   };

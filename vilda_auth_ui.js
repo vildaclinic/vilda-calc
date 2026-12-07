@@ -6510,6 +6510,8 @@ function C(f){if(!f)return null;var K=String(f).length===10?f+"T00:00:00.000Z":f
     scope=transport.captureCallerScope();
     receipt=await transport.prepare("pending-patient-load",{patientId:f},scope);
     if(!receipt.current()){receipt.discardExact();return;}
+    if(!await i.VildaPrzerwanaPraca?.sealTabBeforeNavigation(receipt.current))throw Error();
+    if(!receipt.current()){receipt.discardExact();return;}
     i.sessionStorage.setItem("vilda:postLoadScroll","advancedGrowth");
     if(receipt.current())i.location.assign("index.html");else receipt.discardExact();
   }catch(error){if(receipt)try{receipt.discardExact()}catch{}if(!scope||scope.isCurrent())pi(error&&error.message||"Nie udało się przekazać zamiaru. Spróbuj ponownie.")}

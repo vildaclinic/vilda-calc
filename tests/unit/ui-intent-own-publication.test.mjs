@@ -88,6 +88,7 @@ function environment({ emptyRead = false, rejectRead = false, accepted = false }
   const capture = vi.fn(() => { order.push(['capture-caller']); return nativeTransport.captureCallerScope(); });
   const prepare = vi.fn((kind, value, scope) => { order.push(['prepare', kind, value.patientId]); state.scope = scope; return encryption.promise; });
   const state = { scope: null };
+  win.VildaPrzerwanaPraca = { sealTabBeforeNavigation: async current => current() };
   win.VildaUiIntents = { version: 1, captureCallerScope: capture, prepare };
   const messages = vi.fn(), binding = { r: win, a: {}, F: messages };
   let chromePick;

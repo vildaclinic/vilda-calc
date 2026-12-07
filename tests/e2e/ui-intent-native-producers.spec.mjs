@@ -109,8 +109,10 @@ async function verify(page, fixture) {
   expect(after.b.snapshots).toEqual(fixture.before.b.snapshots);
   expect(after.name).toBe(B.name); expect(after.pending).toBeNull();
   await expect.poll(() => fixture.events.filter(event => event.type === 'pagehide').length).toBeGreaterThan(0);
-  expect(fixture.events.filter(event => event.type === 'commit')).toHaveLength(1);
-  const commit = fixture.events.find(event => event.type === 'commit'), hide = fixture.events.find(event => event.type === 'pagehide');
+  const commits = fixture.events.filter(event => event.type === 'commit');
+  expect(commits.map(event => new URL(event.href).pathname)).toEqual(['/notatki.html', '/index.html']);
+  const [commit, restored] = commits, hide = fixture.events.find(event => event.type === 'pagehide');
+  expect(restored.raw).toBe(commit.raw);
   expect(commit).toBeTruthy(); expect(commit.href).toContain('/notatki.html');
   expect(Object.keys(JSON.parse(commit.raw)).sort()).toEqual(['data', 'iv']);
   expect(commit.raw).not.toContain(fixture.ids.b); expect(commit.raw).not.toContain(B.name);

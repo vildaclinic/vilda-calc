@@ -196,7 +196,7 @@ test('zamiar wczytania z innej strony czeka na DOMContentLoaded i wygrywa z miga
   // Wybór pacjenta Y na stronie bez formularza (np. Notatki) zapisuje zamiar i przechodzi na Start.
   expect(await page.evaluate(async (pid) => {
     const receipt = await window.VildaUiIntents.prepare('pending-patient-load', { patientId: pid });
-    return receipt.current();
+    return await window.VildaPrzerwanaPraca.sealTabBeforeNavigation(receipt.current) && receipt.current();
   }, ids.y), 'zaszyfrowany zamiar zatwierdzony przed przejściem na Start').toBe(true);
   await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }));
   await page.waitForFunction(() => !window.sessionStorage.getItem('vilda:pendingPatientLoad'),
