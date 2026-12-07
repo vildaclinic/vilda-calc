@@ -7360,7 +7360,10 @@ function vildaTabPeers(){
 // Forms in memory are reset by each document's own lock path.
 // The vault restores the tab's encrypted working copy after the owner has
 // authenticated. Startup may already have rendered an empty, locked form.
-let pendingTabWorkOwner = null;
+let pendingTabWorkOwner = null, deferredTabForm = null;
+function isTabFormRestorePending() {
+  return deferredTabForm?.isCurrent() === true;
+}
 function vildaPendingTabBirthDate(persistence, patientId) {
   const session = persistence.readMainSession(), marker = i.sessionStorage;
   const panel = i.VildaPanelPacjent, nativePatientId = session?.visit?.patientId;
@@ -7383,6 +7386,7 @@ function vildaHydrateTabWork() {
   const userId = pendingTabWorkOwner;
   if (!userId || jt()?.getCurrentUser()?.userId !== userId) return;
   pendingTabWorkOwner = null;
+  deferredTabForm?.cancel();
   const patientId = i.sessionStorage?.getItem("vildaCurrentPatientId") || null;
   // Only native patient panels maintain a document-owned identity cache.
   // Standalone tools read the current tab ID again on every patient change.
@@ -7424,7 +7428,18 @@ function vildaHydrateTabWork() {
   const saved = JSON.stringify(persistence.readMainSession());
   const deadline = Date.now() + 5000;
   let timer = null;
+  // Publish the pending native form while login cleanup holds its authenticated copy.
+  // The initial startup attempt may already have settled on an empty form.
+  const pending = {cancel, isCurrent() {
+    try {
+      if (jt() !== vault || vault.getCurrentUser()?.userId !== userId) return false;
+      vault.assertSyncOperationSession(ticket);
+      return (i.sessionStorage.getItem("vildaCurrentPatientId") || null) === patientId;
+    } catch { return false; }
+  }};
+  deferredTabForm = pending;
   function cancel() {
+    if (deferredTabForm === pending) deferredTabForm = null;
     i.clearTimeout(timer);
     i.document.removeEventListener("input", edited, true);
     i.document.removeEventListener("change", edited, true);
@@ -7436,16 +7451,14 @@ function vildaHydrateTabWork() {
   }
   function resume() {
     try {
-      vault.assertSyncOperationSession(ticket);
-      if ((i.sessionStorage.getItem("vildaCurrentPatientId") || null) !== patientId ||
-          JSON.stringify(persistence.readMainSession()) !== saved) { cancel(); return; }
+      if (!pending.isCurrent() || JSON.stringify(persistence.readMainSession()) !== saved) { cancel(); return; }
       if (persistence.isClearInProgress()) {
         if (Date.now() >= deadline) cancel();
         else timer = i.setTimeout(resume, 75);
         return;
       }
-      cancel();
       restore();
+      cancel();
     } catch (error) { cancel(); Ot("restoreTabMain", error); }
   }
   i.document.addEventListener("input", edited, true);
@@ -7978,7 +7991,7 @@ function UiIntentCardNavigation(card,sourceIsCurrent,inlineHost){
   }
   return current()?Object.freeze({isCurrent:current,closeForNavigation:closeForNavigation,dispose:function(){disposed=true}}):null;
 }
-const zs={__vildaAuthUI:!0,resumeSearch:remSearchResume,closeSearchNavigation:remSearchLeaveRoute,isSearchCalendarTransferCurrent:remSearchCalendarTransferCurrent,resumeSearchCalendarTransfer:remSearchResumeCalendarTransfer,getSearchCalendarTransfer:remSearchGetCalendarTransfer,resolveSearchCalendarTarget:remSearchResolveCalendarTarget,_pytanieOTozsamosc:Gz2,_opisKandydata:Gz0,_liczbaImiennikow:Gz3,_liczbaWersji:Gz1,initPatientNameAutocomplete:Ii,VERSION:_o,STEP:Ao,boot:Ei,isBootReady:isAuthBootReady,showStartupScreen:me,showEmptyStartupScreen:ar,showUserPicker:nr,showSetupWizard:mn,showLoginForUser:qn,showPostLoginBiometricPrompt:rr,showPostLoginAdoptionPrompt:or,showRecoveryFlowForUser:lr,showPatientsList:remSearchNewNavigation(Be),showExternalRegistry:remSearchNewNavigation(ze),showExternalPatientCard:remSearchNewNavigation(ln),showPatientCard:remSearchNewNavigation(se),renderHomePatientInline:function(scope){
+const zs={__vildaAuthUI:!0,resumeSearch:remSearchResume,closeSearchNavigation:remSearchLeaveRoute,isSearchCalendarTransferCurrent:remSearchCalendarTransferCurrent,resumeSearchCalendarTransfer:remSearchResumeCalendarTransfer,getSearchCalendarTransfer:remSearchGetCalendarTransfer,resolveSearchCalendarTarget:remSearchResolveCalendarTarget,_pytanieOTozsamosc:Gz2,_opisKandydata:Gz0,_liczbaImiennikow:Gz3,_liczbaWersji:Gz1,initPatientNameAutocomplete:Ii,VERSION:_o,STEP:Ao,boot:Ei,isBootReady:isAuthBootReady,isTabFormRestorePending,showStartupScreen:me,showEmptyStartupScreen:ar,showUserPicker:nr,showSetupWizard:mn,showLoginForUser:qn,showPostLoginBiometricPrompt:rr,showPostLoginAdoptionPrompt:or,showRecoveryFlowForUser:lr,showPatientsList:remSearchNewNavigation(Be),showExternalRegistry:remSearchNewNavigation(ze),showExternalPatientCard:remSearchNewNavigation(ln),showPatientCard:remSearchNewNavigation(se),renderHomePatientInline:function(scope){
 if(!scope||!i.VildaHomePatient||!i.VildaHomePatient.ownsInline(scope,scope.patientId))return;
 var request={_homeInlineRender:true,activeTab:scope.selected,focusNoteId:scope.focusNoteId||null};
 scope.focusNoteId=null;return se(scope.patientId,null,{homePatientPresentation:true,homePatientInline:scope},request);

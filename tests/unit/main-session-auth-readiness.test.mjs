@@ -418,3 +418,13 @@ describe('read-only initial restore outcome for the startup indicator', () => {
     expect(seen).toHaveLength(1); expect(h.applied).toEqual([]);
   });
 });
+
+it('includes a confirmed form still waiting for its native post-login restore', () => {
+  const h = harness({ locked:false, bootReady:true });
+  h.start(); h.tick();
+  expect(h.api.isMainSessionRestorePending()).toBe(false);
+  h.win.VildaAuthUI.isTabFormRestorePending = () => true;
+  expect(h.api.isMainSessionRestorePending()).toBe(true);
+  h.win.VildaAuthUI.isTabFormRestorePending = () => false;
+  expect(h.api.isMainSessionRestorePending()).toBe(false);
+});

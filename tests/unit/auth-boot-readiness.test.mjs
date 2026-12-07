@@ -143,3 +143,62 @@ describe('AuthUI: initial startup is observational', () => {
     else expect(clear).toHaveBeenCalledExactlyOnceWith('show-startup');
   });
 });
+
+describe('confirmed tab form waiting for the login cleanup', () => {
+  const start = source.indexOf('let pendingTabWorkOwner = null');
+  const end = source.indexOf('i.document?.addEventListener?.("vilda:tab-work-restored"', start);
+  if (start < 0 || end < 0) throw new Error('Missing native authenticated form hydration');
+
+  function tabForm({ clearing = true, main = { version: 1 }, form = true } = {}) {
+    const document = new EventTarget(), win = new EventTarget(), ticket = {}, owner = 'fictional-owner';
+    let account = owner, patient = 'fictional-patient', timer, nowClearing = clearing, captured;
+    const restore = vi.fn(() => true);
+    const vault = {getCurrentUser: () => ({userId:account}), captureSyncOperationSession: () => ticket,
+      assertSyncOperationSession(value) { if (value !== ticket || account !== owner) throw new Error('Fictional session expired'); }};
+    let activeVault = vault;
+    document.getElementById = id => form && id === 'advMeasurements' ? {} : null;
+    Object.assign(win, { document, sessionStorage:{getItem:() => patient}, location:{}, vildaSession:{restore},
+      setTimeout(fn) { timer = fn; return 1; }, clearTimeout() { timer = null; },
+      VildaPersistence:{readMainSession:() => main, isClearInProgress:() => nowClearing} });
+    const api = new Function('i', 'jt', 'Ot', source.slice(start, end) +
+      ';return { pending: isTabFormRestorePending, received: vildaTabWorkRestored };')(win, () => activeVault, vi.fn());
+    restore.mockImplementation(() => { captured = api.pending(); return true; });
+    return { ...api, win, document, restore, owner, receive: userId => api.received({detail:{userId}}),
+      tick: () => timer?.(), release: () => { nowClearing = false; }, changedAccount: () => { account = 'other'; },
+      changedPatient: () => { patient = 'other'; }, changedVault: () => { activeVault = { ...vault }; }, duringRestore: () => captured };
+  }
+
+  it('stays pending only while the actual owner is waiting or synchronously hydrating that form', () => {
+    const h = tabForm();
+    expect(h.pending()).toBe(false);
+    h.receive('other');
+    expect(h.pending()).toBe(false);
+    h.receive(h.owner); h.tick();
+    expect(h.pending()).toBe(true);
+    expect(h.restore).not.toHaveBeenCalled();
+    h.release(); h.tick();
+    expect(h.restore).toHaveBeenCalledExactlyOnceWith(h.owner);
+    expect(h.duringRestore()).toBe(true);
+    expect(h.pending()).toBe(false);
+  });
+
+  it.each(['account', 'patient', 'vault', 'patient-loaded', 'pagehide'])('drops the interrupted %s attempt', boundary => {
+    const h = tabForm();
+    h.receive(h.owner);
+    if (boundary === 'account') h.changedAccount();
+    else if (boundary === 'patient') h.changedPatient();
+    else if (boundary === 'vault') h.changedVault();
+    else if (boundary === 'patient-loaded') h.document.dispatchEvent(new Event('vilda:patient-loaded'));
+    else h.win.dispatchEvent(new Event('pagehide'));
+    expect(h.pending()).toBe(false);
+    h.release(); h.tick();
+    expect(h.restore).not.toHaveBeenCalled();
+  });
+
+  it.each([{ main:null }, { form:false }, { clearing:false }])('does not defer an inapplicable or immediate native restore', options => {
+    const h = tabForm(options);
+    h.receive(h.owner);
+    expect(h.pending()).toBe(false);
+    expect(h.restore).toHaveBeenCalledTimes(options.clearing === false ? 1 : 0);
+  });
+});
