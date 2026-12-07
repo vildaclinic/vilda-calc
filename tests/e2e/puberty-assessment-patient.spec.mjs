@@ -2,6 +2,8 @@ import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
+const PASSWORD = 'E2e#TypedPuberty!2026';
+
 // Własny zaszyfrowany sejf w efemerycznym kontekście Playwrighta; wyłącznie fikcyjne dane.
 // Publiczny ekran wczytania wykonuje applyLoadedData przed patient-loaded. Ta kolejność
 // musi poprawnie powiązać przenoszoną ocenę z ID, także po przejściu Start -> DocPro.
@@ -73,10 +75,10 @@ test('typowana ocena: wczytanie pacjenta, zapis, Start → DocPro oraz nowa wizy
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(() => window.VildaVault.createUser('E2e#TypedPuberty!2026', {
+  await page.evaluate(password => window.VildaVault.createUser(password, {
     label: 'Fikcyjny sejf kontraktu pokwitania', iterations: 10000
-  }));
-  await navigateAsFictionalAccount(page, 'E2e#TypedPuberty!2026', () => page.reload({ waitUntil: 'load' }));
+  }), PASSWORD);
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await ready(page);
   const ids = await page.evaluate(async ({ a, b }) => ({
     a: (await window.VildaVault.savePatient(a, { dedup: false })).patientId,
@@ -98,7 +100,7 @@ test('typowana ocena: wczytanie pacjenta, zapis, Start → DocPro oraz nowa wizy
   expect((await savedUser(page, ids.a)).pubertyAssessment).toEqual(RAW);
 
   // Nawigacja strony korzysta z istniejącej pełnej sesji, bez ręcznego ustawiania carrier.
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await ready(page);
   await expect(page.locator('#height')).toHaveValue('151');
   expect(await carried(page)).toMatchObject({ present: true, raw: RAW, patientId: ids.a });
@@ -113,7 +115,7 @@ test('typowana ocena: wczytanie pacjenta, zapis, Start → DocPro oraz nowa wizy
   }, { timeout: 15000 }).toBe(true);
 
   // Fikcyjne konto nie ma planu PRO; dalszą edycję wykonujemy w dostępnym formularzu Start.
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
   await ready(page);
   expect(await carried(page)).toMatchObject({ present: false, raw: null, patientId: ids.b });
   expect(await collected(page)).not.toHaveProperty('pubertyAssessment');

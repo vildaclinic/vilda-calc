@@ -3,6 +3,8 @@ import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
+const HASLO = 'E2e#NoweKarty!26';
+
 // Punkt 8: prawdziwe kliknięcia przeglądarki, bez zastępowania routingu.
 // Konto i dane są fikcyjne; każdy przypadek korzysta z nowego kontekstu.
 test.use({ serviceWorkers: 'block' });
@@ -19,9 +21,9 @@ async function fikcyjneKonto(page) {
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(() => window.VildaVault.createUser('E2e#NoweKarty!26',
-    { label: 'Fikcyjne konto testu nowych kart', iterations: 10000 }));
-  await navigateAsFictionalAccount(page, 'E2e#NoweKarty!26', () => page.reload({ waitUntil: 'load' }));
+  await page.evaluate(password => window.VildaVault.createUser(password,
+    { label: 'Fikcyjne konto testu nowych kart', iterations: 10000 }), HASLO);
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowyStart(page);
   await odrzucCookies(page);
 }
@@ -55,7 +57,7 @@ async function wypelnijHoma(ctx) {
 
 async function cieplaPowloka(page) {
   await fikcyjneKonto(page);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   await odrzucCookies(page);
   const start = await ramka(page, 'Start');
   await gotowyStart(start);
@@ -159,7 +161,7 @@ for (const sposob of sposoby) {
 
   test(`standalone: ${sposob.nazwa} zachowuje samodzielny formularz HOMA`, async ({ page, context }) => {
     await fikcyjneKonto(page);
-    await page.goto('/homa-ir.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/homa-ir.html', { waitUntil: 'load' }));
     await page.waitForFunction(() => Boolean(window.VildaChrome));
     await odrzucCookies(page);
     const wynik = await wypelnijHoma(page);

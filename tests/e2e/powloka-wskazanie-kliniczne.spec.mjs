@@ -1,6 +1,8 @@
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
+const HASLO = 'E2e#WskazanieKliniczne!26';
+
 // A3: rzeczywisty baner Cole wysyła wskazanie do panelu laboratoryjnego.
 // Fikcyjne konto i pacjent; bez wywoływania ani kopiowania mechanizmu routingu.
 test.use({ serviceWorkers: 'block' });
@@ -17,9 +19,9 @@ async function fikcyjneKonto(page) {
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(() => window.VildaVault.createUser('E2e#WskazanieKliniczne!26',
-    { label: 'Fikcyjne konto testu wskazania klinicznego', iterations: 10000 }));
-  await navigateAsFictionalAccount(page, 'E2e#WskazanieKliniczne!26', () => page.reload({ waitUntil: 'load' }));
+  await page.evaluate(password => window.VildaVault.createUser(password,
+    { label: 'Fikcyjne konto testu wskazania klinicznego', iterations: 10000 }), HASLO);
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowyStart(page);
   await odrzucCookies(page);
 }
@@ -41,7 +43,7 @@ async function ramka(page, tytul) {
 
 async function otworzPowloke(page, waitUntil = 'load') {
   await fikcyjneKonto(page);
-  await page.goto('/app.html#/start', { waitUntil });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/start', { waitUntil }));
   await odrzucCookies(page);
   const start = await ramka(page, 'Start');
   await gotowyStart(start);
@@ -109,8 +111,10 @@ async function sprawdzCieplyFormularz(lab) {
 test('standalone: baner Cole otwiera właściwe wskazanie laboratoryjne', async ({ page }) => {
   await fikcyjneKonto(page);
   const link = await banerCole(page);
-  await link.click();
-  await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?wskazanie=obesity_kids$/);
+  await navigateAsFictionalAccount(page, HASLO, async () => {
+    await link.click();
+    await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?wskazanie=obesity_kids$/);
+  });
   await sprawdzWskazanie(page);
 });
 
@@ -173,6 +177,6 @@ test('powłoka: Forward ponawia wskazanie z baneru, a F5 zachowuje jego cel', as
   await expect(page).toHaveURL(/\/app\.html#\/lab(?:\?|$)/);
   await sprawdzWskazanie(lab);
   await sprawdzCieplyFormularz(lab);
-  await navigateAsFictionalAccount(page, 'E2e#WskazanieKliniczne!26', () => page.reload({ waitUntil: 'load' }));
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
 });

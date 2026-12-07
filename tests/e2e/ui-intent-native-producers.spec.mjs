@@ -66,7 +66,8 @@ async function setup(page) {
   }, [A, B]);
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()?.name)).toBe(A.name);
   const before = await page.evaluate(async ids => ({ a: await window.VildaVault.getPatient(ids.a), b: await window.VildaVault.getPatient(ids.b) }), ids);
-  await page.goto('/notatki.html', { waitUntil: 'load' }); await ready(page);
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.goto('/notatki.html', { waitUntil: 'load' }));
+  await ready(page);
   expect(await page.evaluate(() => ({ apply: typeof window.applyLoadedData, shell: !!window.VildaShell,
     patient: sessionStorage.getItem('vildaCurrentPatientId'), main: window.VildaPersistence.readMainSession()?.name })))
     .toEqual({ apply: 'undefined', shell: false, patient: ids.a, main: A.name });
@@ -126,7 +127,10 @@ test('native standalone Chrome patient picker commits encrypted B before navigat
   const fixture = await setup(page);
   await openB(page);
   expect(await page.evaluate(() => typeof window.applyLoadedData)).toBe('undefined');
-  await page.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
+  await navigateAsFictionalAccount(page, PASSWORD, async () => {
+    await page.getByRole('button', { name: 'Wczytaj tego pacjenta', exact: true }).click();
+    await page.waitForURL(/\/index\.html(?:[?#]|$)/u);
+  });
   await verify(page, fixture);
 });
 

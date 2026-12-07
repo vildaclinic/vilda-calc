@@ -2,6 +2,8 @@ import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.
 import { devices, expect, test } from '@playwright/test';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
+const HASLO = 'E2e#KontoStanNarzedzi!26';
+
 // A4: konto otwieramy przez rzeczywiste menu, z fikcyjnym lokalnym sejfem.
 // Pola i wynik HOMA mają pozostać w tym samym dokumencie utrzymywanej ramki.
 // Daty nie są przedmiotem testu; rzeczywisty RAF/IntersectionObserver pozostaje
@@ -18,9 +20,9 @@ async function konto(page) {
     JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })));
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(() => window.VildaVault.createUser('E2e#KontoStanNarzedzi!26',
-    { label: 'Fikcyjne konto zachowania narzędzi', iterations: 10000 }));
-  await navigateAsFictionalAccount(page, 'E2e#KontoStanNarzedzi!26', () => page.reload({ waitUntil: 'load' }));
+  await page.evaluate(password => window.VildaVault.createUser(password,
+    { label: 'Fikcyjne konto zachowania narzędzi', iterations: 10000 }), HASLO);
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await odblokowany(page);
   await cookies(page);
 }
@@ -84,7 +86,7 @@ async function kliknijKonto(ctx, keyboard = false, noWaitAfter = false) {
 }
 
 async function homa(page) {
-  await page.goto('/app.html#/homa', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/homa', { waitUntil: 'load' }));
   await cookies(page);
   const frame = await ramka(page, 'HOMA-IR');
   await frame.locator('#glucoseUnit').selectOption('mg');
@@ -195,12 +197,14 @@ function scenariuszeKonta() {
   ]) {
     test(`standalone ${path}: menu nadal otwiera samodzielną sekcję konta`, async ({ page }) => {
       await konto(page);
-      await page.goto(path, { waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, HASLO, () => page.goto(path, { waitUntil: 'load' }));
       await odblokowany(page);
       await cookies(page);
-      await kliknijKonto(page, keyboard);
-      await expect(page).toHaveURL(/\/ustawienia\.html#settings-section-account$/);
-      await page.waitForLoadState('load');
+      await navigateAsFictionalAccount(page, HASLO, async () => {
+        await kliknijKonto(page, keyboard);
+        await expect(page).toHaveURL(/\/ustawienia\.html#settings-section-account$/);
+        await page.waitForLoadState('load');
+      });
       await odblokowany(page);
       await sekcjaKonta(page);
     });
