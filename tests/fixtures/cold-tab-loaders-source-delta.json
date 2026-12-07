@@ -22,7 +22,7 @@
   },
   "vilda_session_bridge.js": {
     "baseSHA256": "3fd396a5843d952ff031ec49c68fc35d0b743d572282572ffab118f7605cc7b3",
-    "integratedSHA256": "9dd70eb4582a056b21d279c636b234b4e0f170324930569e014dfda443130376",
+    "integratedSHA256": "1075b51d9838cd56fbef8bff54f97067d957ff41693a207e5fef518d4a734057",
     "changes": [
       {
         "offset": 2527,
@@ -43,6 +43,16 @@
         "offset": 9810,
         "before": "n.VildaPatientSgaUI&&n.VildaVault&&n.VildaProAccess",
         "after": "n.VildaPatientSgaUI&&n.VildaPrzerwanaPraca&&n.VildaVault&&n.VildaProAccess"
+      },
+      {
+        "offset": 15731,
+        "before": "  const file = w.location.pathname.split('/').pop();\n  const route = {'docpro.html':'docpro','kalkulator-klirens.html':'klirens'}[file];\n  if (!route || w.parent !== w) return;\n",
+        "after": "  const file = w.location.pathname.split('/').pop();\n  if (w.parent !== w) return;\n  if (file === 'app.html') {\n    // A cold route is selected before the patient's encrypted visit can be read.\n    w.document.addEventListener('vilda:tab-work-restored', function () {\n      const shell = w.VildaShell;\n      if (!shell || !blocked(shell.getCurrentRoute(), null)) return;\n      shell.navigate('start', false);\n      explain();\n    });\n    return;\n  }\n  const route = {'docpro.html':'docpro','kalkulator-klirens.html':'klirens'}[file];\n  if (!route) return;\n"
+      },
+      {
+        "offset": 16218,
+        "before": "  guardStandalone();\n",
+        "after": "  guardStandalone();\n  w.document.addEventListener('vilda:tab-work-restored', guardStandalone);\n"
       }
     ]
   }
