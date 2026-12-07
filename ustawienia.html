@@ -192,8 +192,8 @@
 
   <!-- Ładujemy bibliotekę ikon Lucide do wyświetlania ikon w menu bocznym -->
   <script src="lucide.min.js?v=1" defer></script>
-  <script src="ios26-ui.js?v=49" defer></script>
-<script defer src="vilda_chrome.js?v=387"></script>
+  <script src="ios26-ui.js?v=50" defer></script>
+<script defer src="vilda_chrome.js?v=388"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -224,7 +224,7 @@
               <i data-lucide="palette"></i>Wygląd
             </a>
             <a class="settings-subnav-link" data-target="settings-section-mobile" href="#settings-section-mobile">
-              <i data-lucide="smartphone"></i>Mobile
+              <i data-lucide="navigation"></i>Nawigacja
             </a>
           </div>
           <div class="settings-subnav-group">
@@ -414,21 +414,20 @@
 
           <details class="settings-accordion" id="settings-section-mobile">
             <summary>
-              <span class="settings-accordion-index" aria-hidden="true"><i data-lucide="smartphone"></i></span>
+              <span class="settings-accordion-index" aria-hidden="true"><i data-lucide="navigation"></i></span>
               <div class="settings-accordion-copy">
-                <h2 class="settings-accordion-title">Nawigacja mobilna</h2>
-                <p class="settings-accordion-text">Osobno sterujesz dolnym dockiem i strzałką „powrót na górę”.</p>
+                <h2 class="settings-accordion-title">Nawigacja</h2>
+                <p class="settings-accordion-text">Strona główna w powłoce aplikacji, dolny dock i strzałka „powrót na górę”.</p>
               </div>
               <div class="settings-accordion-meta">
                 <span class="settings-mini-chip">3 przełączniki</span>
-                <span class="settings-mini-chip">Mobile</span>
               </div>
               <span class="settings-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="settings-accordion-panel">
               <div class="settings-panel-inner">
                 <p class="settings-section-note">
-                  Ustawienia mobilne dotyczą tylko elementów nawigacyjnych i nie zmieniają układu wersji desktopowej.
+                  Dock i strzałka dotyczą telefonu, tabletu i wąskiego okna. Otwieranie strony głównej w powłoce działa na każdym urządzeniu.
                 </p>
                 <div id="mobileUiSettingsGrid" class="settings-grid">
                   <div class="setting-item">
@@ -446,30 +445,36 @@
                     </label>
                   </div>
                   <div class="setting-item">
-                    <span>Szybki dock (wersja testowa)</span>
+                    <span>Otwieraj stronę główną w powłoce aplikacji</span>
                     <label class="switch">
-                      <input type="checkbox" id="fastDockShellSetting">
+                      <input type="checkbox" id="startInShellSetting" checked>
                       <span class="slider"></span>
                     </label>
                   </div>
                 </div>
-                <p class="settings-section-note" id="fastDockShellNote">
-                  Eksperyment: zakładki Terminarz i Lab przełączają się natychmiast (bez przeładowania). Po zmianie odśwież stronę. Możesz też wejść bezpośrednio na <code>app.html</code>.
+                <p class="settings-section-note" id="startInShellNote">
+                  Wejście na stronę główną (adres, zakładka, „Start” w menu i docku) otwiera od razu powłokę aplikacji, jak zainstalowana aplikacja: szybkie przełączanie narzędzi i „Dodaj wyniki badań” w Szybkiej ścieżce. Wyłącz, jeśli na tym urządzeniu wolisz samodzielną stronę główną. Zmiana działa od następnego wejścia.
                 </p>
               </div>
             </div>
           </details>
           <script>
+          /* P-POWLOKA-DOMYSLNA: the switch replaces „Szybki dock (wersja testowa)”, whose stored 'on' changed nothing (only 'off' is ever read).
+             It controls whether the main page opens in the shell: the redirect in index.html (data-vilda-shell-default) and
+             „Start” in the side menu (vilda_chrome.js) and the dock (ios26-ui.js), which with 'off' stay on index.html.
+             Other routes keep the shell handoff.
+             On is the default and stores nothing; off stores 'off' on this device. The shell's own kill switch
+             (vilda-spa-shell-v1) is a different, emergency key and stays out of the settings. */
           (function () {
             try {
-              var cb = document.getElementById('fastDockShellSetting');
+              var cb = document.getElementById('startInShellSetting');
               if (!cb) return;
-              var KEY = 'vilda-spa-shell-v1';
-              try { cb.checked = (window.localStorage.getItem(KEY) === 'on'); } catch (e) { cb.checked = false; }
+              var KEY = 'vilda-start-shell-v1';
+              try { cb.checked = (window.localStorage.getItem(KEY) !== 'off'); } catch (e) { cb.checked = true; }
               cb.addEventListener('change', function () {
                 try {
-                  if (cb.checked) window.localStorage.setItem(KEY, 'on');
-                  else window.localStorage.removeItem(KEY);
+                  if (cb.checked) window.localStorage.removeItem(KEY);
+                  else window.localStorage.setItem(KEY, 'off');
                 } catch (e) { /* noop */ }
               });
             } catch (e) { /* noop */ }
