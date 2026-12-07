@@ -34,6 +34,7 @@
 //   FSB1–FSB4  przywrócenie czeka na start modułu konta panelu (opis przy drugim bloku describe): start przywraca sam
 //            (FSB1), skrypt modułu jeszcze się nie wykonał (FSB2), start się nie kończy — 5 s (FSB3), skrypt się nie
 //            wykonał albo go nie ma na stronie (FSB4).
+import { readFileSync } from 'node:fs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { SKRYPTY_PUNKTU, drugieOkno, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-magazynu.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -413,19 +414,23 @@ function panelZLeniwymSejfem() {
   return {host, win, frame, gate, session};
 }
 
-it('otwarty panel dołącza do odblokowanej powłoki podczas dwóch sygnałów bez utraty dokumentu', async () => {
-  const {win, gate, session} = panelZLeniwymSejfem();
-  loadBrowserScript('vilda_frame_sync.js', win);
-  win.VildaFrameSync.resync();
-  win.VildaFrameSync.resync();
-  await Promise.resolve();
-  expect(session.ensureAuthLoaded).toHaveBeenCalledTimes(1);
-  expect(win.location.reload).not.toHaveBeenCalled();
-  gate.resolve();
-  await czekajNa(() => session.notifySessionChanged.mock.calls.length > 0, 'odblokowanie tego dokumentu');
-  expect(win.VildaVault.isUnlocked()).toBe(true);
-  expect(win.location.reload).not.toHaveBeenCalled();
-});
+it.each(['przelicznik-jednostek.html', 'homa-ir.html', 'steroidy.html', 'cukrzyca.html', 'materialy-edukacyjne.html'])(
+  '%s dołącza do odblokowanej powłoki podczas dwóch sygnałów bez utraty dokumentu', async page => {
+    const {win, gate, session} = panelZLeniwymSejfem();
+    const html = readFileSync(new URL(`../../${page}`, import.meta.url), 'utf8');
+    const script = html.match(/<script\b[^>]*\bsrc="(vilda_frame_sync\.js)(?:\?[^"]*)?"[^>]*>/i)?.[1];
+    expect(script, 'strona ładuje synchronizator sesji ramki').toBeTruthy();
+    loadBrowserScript(script, win);
+    win.VildaFrameSync.resync();
+    win.VildaFrameSync.resync();
+    await Promise.resolve();
+    expect(session.ensureAuthLoaded).toHaveBeenCalledTimes(1);
+    expect(win.location.reload).not.toHaveBeenCalled();
+    gate.resolve();
+    await czekajNa(() => session.notifySessionChanged.mock.calls.length > 0, 'odblokowanie tego dokumentu');
+    expect(win.VildaVault.isUnlocked()).toBe(true);
+    expect(win.location.reload).not.toHaveBeenCalled();
+  });
 
 it.each(['zablokowany właściciel','nieaktywny panel','inny dokument','osobna karta'])(
   'sam wpis pamięci sesji nie dołącza dokumentu do konta — %s', async state => {
