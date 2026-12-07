@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { CARE_SYNC_PASSWORD, careSyncPair } from '../support/care-plans-sync-fixture.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
@@ -10,7 +10,31 @@ test('PR 1 i Gabinet wymieniają dokument wizyty i oba nazwiska tej samej osoby'
   const context = await browser.newContext({baseURL: previous.url, serviceWorkers: 'block'});
   try {
     const page = await context.newPage();
-    const devices = await careSyncPair({page, context, browser, baseURL});
+    const devices = await careSyncPair({page, context, browser, baseURL, async beforePhonePull({phone, cloud}) {
+      const firstPull = await phone.evaluate(() => window.VildaSync.syncPull().then(
+        () => ({ accepted: true }), error => ({ code: error.code })));
+      expect(firstPull).toEqual({ code: 'PATIENT_RECORD_UPDATE_REQUIRED' });
+      expect(await phone.evaluate(() => window.VildaVault.listPatients())).toEqual([]);
+
+      // Publish a current proof from a previously used profile that already
+      // has the exact clinical records. The old desktop stays open at PR 1.
+      const storageState = await context.storageState({ indexedDB: true });
+      const ownerId = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+      const upgraded = await browser.newContext({ baseURL: previous.url, storageState, serviceWorkers: 'block' });
+      try {
+        await cloud.attach(upgraded);
+        previous.deployCurrent();
+        const device = await upgraded.newPage();
+        await device.goto('/index.html', { waitUntil: 'load' });
+        await unlockFictionalAccount(device, CARE_SYNC_PASSWORD, ownerId);
+        await readyForPatient(device, { entitlementFromServer: true });
+        await device.evaluate(() => window.VildaSync.syncPull());
+        expect((await device.evaluate(() => window.VildaSync.syncPush())).action).toBe('uploaded');
+      } finally {
+        await upgraded.close();
+        previous.deployPrevious();
+      }
+    }});
     const {desktop, phone, patientId} = devices;
     try {
       const oldRecord = await desktop.evaluate(id => window.VildaVault.getPatient(id), patientId);

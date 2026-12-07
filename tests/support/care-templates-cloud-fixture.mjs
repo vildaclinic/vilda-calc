@@ -58,8 +58,9 @@ export function fictionalTemplateCloud() {
         if (endpoint === 'register-identity' && method === 'POST') {
           const supplied = request.headers()['x-auth-token-hash'];
           if (!/^[a-f0-9]{64}$/.test(supplied || '')) return json(400, { error: 'invalid_identity' });
-          if (!legacy.has(slotId)) legacy.set(slotId, supplied);
-          return route.fulfill({ status: 204, headers: CORS });
+          if (legacy.has(slotId)) return json(200, { ok: true, slotId, alreadyRegistered: true });
+          legacy.set(slotId, supplied);
+          return json(201, { ok: true, slotId, registeredAt: new Date().toISOString() });
         }
         if (legacy401 || (legacy.has(slotId) && verifier && legacy.get(slotId) !== verifier)) {
           cloud.legacyRejectedRequests.push({ method, slotId, endpoint, status: 401 });
@@ -73,7 +74,9 @@ export function fictionalTemplateCloud() {
       requests.push(entry);
       const answer = (status, value) => { entry.status = status; return json(status, value); };
       const fail = (status, code) => answer(status, { namespace: NAMESPACE, protocol: PROTOCOL, slotId,
-        error: { code, message: 'Fictional template contract server: ' + code }, ...(policies.has(slotId) ? { epoch: policies.get(slotId).epoch } : {}) });
+        error: { code, message: 'Fictional template contract server: ' + code },
+        ...(code === 'identity_required' ? { initialized: false, epoch: 0 } : {}),
+        ...(policies.has(slotId) ? { epoch: policies.get(slotId).epoch } : {}) });
       if (unavailable) return fail(503, 'library_unavailable');
       if (!token) return fail(401, 'invalid_credentials');
       let row = policies.get(slotId);
