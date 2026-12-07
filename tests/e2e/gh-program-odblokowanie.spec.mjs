@@ -23,7 +23,7 @@ async function docproZPunktem(page) {
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function' && Boolean(window.vildaGhIgfPersistApi), null, { timeout: 60000 });
   await page.waitForTimeout(2500);
   await page.evaluate((punkt) => {

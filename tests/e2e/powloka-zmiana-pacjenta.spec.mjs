@@ -286,7 +286,7 @@ test('bez powłoki: docpro.html z A → index.html, wczytanie C bez „Wyczyść
   await expect.poll(() => polaSga(page), { timeout: 10000 }).toEqual(SGA_A);
   await page.waitForTimeout(1000); // zapis stanu kart DocPro (debounce 180 ms) i pagehide
 
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && typeof window.applyLoadedData === 'function');
   await page.waitForTimeout(1500);
   // Wczytanie C bez „Wyczyść” — jak autouzupełnianie nazwiska (applyLoadedData + vilda:patient-loaded); „Wyczyść”
@@ -294,7 +294,7 @@ test('bez powłoki: docpro.html z A → index.html, wczytanie C bez „Wyczyść
   await wczytaj(page, idC, 'Cezary');
   await page.waitForTimeout(1500);
 
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await gotowyDocpro();
   await page.waitForTimeout(4000);
   await expect(page.locator('#lastName'), 'docpro pokazuje C').toHaveValue('Cezary', { timeout: 15000 });

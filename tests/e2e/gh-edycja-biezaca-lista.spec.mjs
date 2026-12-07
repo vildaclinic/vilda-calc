@@ -65,7 +65,7 @@ async function kartaNaWierzch(page) {
 
 async function otworzDocProZPunktami(page) {
   await zaloguj(page);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await docProGotowe(page);
   await kartaNaWierzch(page);
   await page.evaluate(() => {

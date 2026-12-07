@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-GH-PUNKTY-API rata 1: moduł VildaGhPunkty (vilda_gh_punkty.js) na prawdziwych stronach. Na Start nikt go nie woła
@@ -264,8 +264,9 @@ test('B: powłoka — punkt zapisany przez API w ramce Start widzi DocPro (monit
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.waitForFunction(() => Boolean(window.VildaVault));
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
+  const { userId } = await start.evaluate((pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, HASLO, userId);
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked()
     && !document.documentElement.classList.contains('vilda-auth-locked'));
@@ -317,7 +318,7 @@ test('C: index.html i docpro.html z załadowanym VildaGhPunkty — bez błędów
   }));
   expect(await zaladowany(page)).toEqual({ wersja: 5, skrypt: ['vilda_gh_punkty.js?v=9'], gotowe: true });
 
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function' && Boolean(window.VildaGhPunkty),
     null, { timeout: 60000 });
   await page.waitForTimeout(2500); // odtworzenie stanu DocPro biegnie do ~1,5 s po starcie strony

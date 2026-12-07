@@ -1,7 +1,7 @@
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalAccount, fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, FICTIONAL_VAULT_PASSWORD, fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -261,7 +261,7 @@ test.describe('Pacjentka leczona GH: wczytanie nie przebudowuje historii w kół
     const original = (await rekord()).snapshots[0];
     expect(original.payload.advanced.data.measurements.map(row => row.ageMonths)).toEqual(RECZNE);
     expect(original.payload.ghTherapyPoints.map(row => row.id)).toEqual(PUNKTY_GH.map(row => row.id));
-    await navigateAsFictionalAccount(page, haslo, () => page.reload({ waitUntil: 'load' }));
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     await openPatientOverview(page, id);
     await openVisitAnalysis(page, 'restore');

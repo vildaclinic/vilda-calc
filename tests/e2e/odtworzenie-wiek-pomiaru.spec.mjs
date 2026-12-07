@@ -43,8 +43,8 @@ async function zalogujPoSkokuZegara(page) {
   // przeładować rodzica, przerywając nawet pierwszą nawigację na index.html.
   // Pusta strona nie ma timerów logowania; zapisane konto i sesja pozostają,
   // więc nowy index.html nadal musi obsłużyć rzeczywiście wygasłą sesję.
-  // Logujemy fikcyjne konto na samodzielnej stronie, a świeża powłoka odtwarza
-  // gotową sesję zwykłą ścieżką boot. Poprzednie uchwyty Frame już nie obowiązują.
+  // Lekarz potwierdza hasło na samodzielnej stronie i po otwarciu nowej powłoki.
+  // Poprzednie uchwyty Frame już nie obowiązują.
   await page.goto('about:blank', { waitUntil: 'load' });
   await page.clock.setSystemTime(new Date(MIESIAC_POZNIEJ));
   await page.goto('/index.html', { waitUntil: 'load' });
@@ -54,7 +54,7 @@ async function zalogujPoSkokuZegara(page) {
     await window.VildaVault.unlockUser(uzytkownik.userId, pw);
   }, HASLO);
   await gotowa(page);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   const start = await ramka(page, 'Start');
   await gotowa(start);
   return start;
@@ -162,13 +162,13 @@ test('„Odtwórz zapis" miesiąc po wizycie: wiek, notka i centyle z dnia pomia
   expect([poF5.age, poF5.ageMonths, poF5.notka, poF5.centyle]).toEqual(['16', '10', NOTKA_ODTWORZENIA, wizyta.centyle]);
 
   // DocPro — ten sam formularz główny, inna strona.
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await gotowa(page);
   await expect.poll(() => page.evaluate(() => [document.getElementById('age').value, document.getElementById('ageMonths').value, document.getElementById('dobNote').textContent]))
     .toEqual(['16', '10', NOTKA_ODTWORZENIA]);
 
   // KONTROLA: „Nowy pomiar" to dzisiejsza wizyta — wiek z daty urodzenia na dziś.
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'load' }));
   await gotowa(page);
   await page.evaluate(() => window.clearAllData());
   await wczytaj(page, pid, 'nowy');
@@ -346,19 +346,8 @@ test('data pomiaru przeżywa ponowny zapis; Karta „Popraw pomiar", karta poró
     .toContain('Poprzedni pomiar: 17 czerwca 2026');
 });
 
-/* Przejście na inną stronę konta testowego (fikcyjne hasło z tego pliku): po nawigacji sejf bywa
-   zablokowany, a odblokowanie wymaga przeładowania strony. */
 async function przejdz(page, url) {
-  await page.goto(url, { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.waitForTimeout(800);
-  const zablokowany = await page.evaluate(async (pw) => {
-    if (window.VildaVault.isUnlocked()) return false;
-    const konta = await window.VildaVault.listUsers();
-    await window.VildaVault.unlockUser(konta[0].userId, pw);
-    return true;
-  }, HASLO);
-  if (zablokowany) await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto(url, { waitUntil: 'load' }));
 }
 
 async function zapiszPoPowrocieZKlirensu(page, pid) {

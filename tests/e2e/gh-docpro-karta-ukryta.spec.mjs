@@ -70,7 +70,7 @@ async function naStartGotowy(page) {
 }
 
 async function naDocPro(page) {
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 60000 });
   await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready
@@ -78,7 +78,7 @@ async function naDocPro(page) {
 }
 
 async function naStart(page) {
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'load' }));
   await naStartGotowy(page);
   await showRestoredAnalysis(page);
   await page.waitForFunction((id) => Boolean(document.querySelector(`#advMeasurements .measure-row[data-gh-id="${id}"]`)), PUNKT.id);

@@ -298,7 +298,7 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
     await wczytaj(page, p.patientId);
     const naIndex = await stan(page);
 
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await gotowe(page);
     const naDocpro = await stan(page);
     expect(naDocpro.name).toBe('Fikcyjna Ola');
@@ -316,7 +316,7 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
     expect(lista[0].lastName).toBe('Fikcyjna');
     expect(lista[0].firstName).toBe('Ola');
 
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'load' }));
     await gotowe(page);
     await page.evaluate(() => window.clearAllData());
     await page.waitForTimeout(800);

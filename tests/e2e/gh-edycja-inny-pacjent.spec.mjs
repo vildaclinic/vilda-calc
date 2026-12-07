@@ -53,7 +53,7 @@ const kartaNaWierzch = (page) => page.evaluate(() => {
 // Pacjent A w DocPro z jednym punktem; edycja tego punktu otwarta, a masa w formularzu edycji zmieniona.
 async function edycjaUPacjentaA(page, a) {
   await zaloguj(page);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function'
     && Boolean(window.vildaGhIgfPersistApi) && Boolean(window.vildaGhTherapyMonitorPersistApi)
     && typeof window.applyLoadedData === 'function', null, { timeout: 60000 });

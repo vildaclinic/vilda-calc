@@ -143,7 +143,7 @@ test.describe('Pola tożsamości po wczytaniu pacjenta', () => {
     expect(poF5.edytowal, 'F5 bez edycji nie ustawia flagi edycji').toBe(false);
     expect(poF5.przycisk, 'po „Nowy pomiar" F5 nie proponuje odtworzenia').toBe(false);
 
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await gotowe(page);
     const naDocpro = await stan(page);
     zablokowane(naDocpro, 'docpro');
@@ -180,7 +180,7 @@ test.describe('Pola tożsamości po wczytaniu pacjenta', () => {
     expect(poF5.przycisk, 'po odtworzeniu nie ma czego odtwarzać').toBe(false);
     zablokowane(poF5, 'index po odtworzeniu i F5');
 
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await gotowe(page);
     const naDocpro = await stan(page);
     expect(naDocpro.dob).toBe(ur.pole);

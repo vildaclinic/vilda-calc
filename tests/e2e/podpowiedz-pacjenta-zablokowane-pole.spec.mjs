@@ -178,7 +178,7 @@ test('docpro.html: to samo zachowanie na drugiej stronie, z kontrolą pozytywną
   await wpisz(page, { lastName: 'Fikcyjny', firstName: 'Jan', sex: 'M', age: '7', ageMonths: '0', weight: '24', height: '121' });
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await page.waitForTimeout(800);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await gotowe(page);
   // DocPro chowa kalkulator za bramką PRO (html.vilda-pro-inactive → .container ukryty). Podpowiedź
   // nie zależy od PRO; na potrzeby kliknięcia odsłaniamy kontener tak, jak widzi go użytkownik z planem.

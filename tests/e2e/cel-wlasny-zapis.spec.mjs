@@ -2,7 +2,7 @@ import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.
 import { test as currentTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
-import { createFictionalAccount, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, FICTIONAL_VAULT_PASSWORD, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { patientRecord } from '../support/visit-identity-fixture.mjs';
 
@@ -354,7 +354,7 @@ currentTest('Gabinet zapisuje uzgodniony cel tylko w wybranej wizycie i odtwarza
     patient:row.payload.visit?.patientId, visit:row.payload.visit?.visitId, snapshot:row.snapshotId,
     revision:row.rev, goal:row.payload.plan?.customGoalKg,
   })), {timeout:30_000}).toEqual([{patient:patientId, visit:visitId, snapshot:snapshotId, revision:revision + 1, goal:62}]);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({waitUntil:'load'}));
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
   await expect(page.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({timeout:30_000});
   await openPatientOverview(page, patientId);
   await openVisitAnalysis(page, 'restore', visitId);

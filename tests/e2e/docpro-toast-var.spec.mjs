@@ -71,13 +71,21 @@ test('pusty docpro: „Wyczyść wszystkie pola" nie pokazuje toastu VAR przy le
 
   // karta leczenia przeciwwirusowego jest zamknięta — tak jak w zgłoszeniu
   expect(await page.evaluate(() => getComputedStyle(document.getElementById('fluCard')).display)).toBe('none');
-  expect(await page.textContent('#varResult')).toBe('');
+  await expect(page.locator('#age')).toHaveValue('');
+  await expect(page.locator('#weight')).toHaveValue('');
+  const resultUpdates = await page.locator('#varResult').evaluateHandle(result => {
+    const updates = { count: 0 };
+    const observer = new MutationObserver(() => { updates.count++; });
+    observer.observe(result, { childList: true, subtree: true, characterData: true });
+    return updates;
+  });
 
   await page.click('#clearAllDataBtn');
   const probki = await probkuj(page, 1800);
 
   // Ścieżka zgłoszenia faktycznie zaszła: „Wyczyść" dotarło do modułu VAR i zalecenia
   // przeliczyły się (bez tego test przeszedłby pusto, gdyby zdarzenia przestały lecieć).
+  expect(await resultUpdates.evaluate(updates => updates.count)).toBeGreaterThan(0);
   await expect(page.locator('#varResult')).toContainText('Uzupełnij wiek i masę ciała');
   expect(probki.filter((p) => p.widoczny), JSON.stringify(probki.filter((p) => p.widoczny)[0] || null)).toEqual([]);
   expect(bledyStrony).toEqual([]);
