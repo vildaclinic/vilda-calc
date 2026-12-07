@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const base = '3f069c64a5e6725be28904537e5a04eac0316dae372359cd73db65ee77992203';
-const integrated = '58655bbdcde3d92b43b8f187c30012ed2a2793a2108f3c47c2581884805b1179';
+const base = 'e7e32982f13591139dd2d4b4284f577d7c33eb98e4fc9d5c494ed6266ed6f0f5';
+const integrated = 'a7acb0e5e33247452ad20d4898cd45a4af2e0ced13a828572470d10be52d6765';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fragment = '\n' + readFileSync(new URL('./notebook-vault-mutation.fragment.txt', import.meta.url), 'utf8') + '\n';
 
