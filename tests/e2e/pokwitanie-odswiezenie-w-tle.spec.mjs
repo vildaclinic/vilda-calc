@@ -1,3 +1,5 @@
+import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
+import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -16,7 +18,6 @@ import { expect, test } from '../support/test-czas.mjs';
 // nadal jest czytany po każdym zdarzeniu. Dane FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
-const SERWER = 'https://sync.vildasync.com';
 const HASLO = 'E2e#PokwitanieWTle!26';
 const ANNA = {
   name: 'Probna Anna',
@@ -24,28 +25,6 @@ const ANNA = {
   puberty: { onsetAgeYears: 9.5, gnrhaStatus: 'brak' },
 };
 const JAN = { name: 'Probny Jan', user: { lastName: 'Probny', firstName: 'Jan', sex: 'M', age: 9, ageMonths: 0, height: 135, weight: 40 } };
-
-async function atrapaSynchronizacji(context) {
-  await context.route(`${SERWER}/**`, async (route) => {
-    const zadanie = route.request();
-    const sciezka = new URL(zadanie.url()).pathname;
-    const metoda = zadanie.method();
-    const json = (status, cialo) => route.fulfill({ status, contentType: 'application/json', body: JSON.stringify(cialo) }).catch(() => {});
-    if (sciezka.endsWith('/register') && metoda === 'POST') return json(201, { etag: 'E1' });
-    if (sciezka.endsWith('/status')) return json(200, { etag: 'E1', size: 2048, lastModified: '2026-10-11T08:00:00.000Z' });
-    if (sciezka.endsWith('/entitlement')) return json(200, { plan: 'free' });
-    if (sciezka.endsWith('/blob') && metoda === 'GET') {
-      const etag = zadanie.headers()['if-none-match'] || '';
-      return etag.includes('E1') ? route.fulfill({ status: 304, body: '' }).catch(() => {}) : json(404, {});
-    }
-    if (sciezka.endsWith('/blob') && metoda === 'PUT') return json(200, { etag: 'E1' });
-    if (sciezka.endsWith('/changes')) return json(200, { deltas: [], headSeq: 0 });
-    if (sciezka.endsWith('/deltas')) return json(200, { deltas: [] });
-    if (sciezka.endsWith('/delta')) return json(204, {});
-    return json(404, {});
-  });
-  await context.routeWebSocket(/vilda-sync\.maciej-4b9\.workers\.dev|sync\.vildasync\.com/, (ws) => { ws.close(); });
-}
 
 async function otworz(page, context, strona) {
   await context.addInitScript(() => {
@@ -61,7 +40,9 @@ async function otworz(page, context, strona) {
       window.__dziennikSync.push({ state: d.state, op: d.result ? d.result.operation : null });
     });
   });
-  await atrapaSynchronizacji(context);
+  const origin = new URL(test.info().project.use.baseURL).origin;
+  const server = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [origin] });
+  await podlaczAtrapeDoKontekstu(context, server);
   await page.goto(`/${strona}`, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaSyncIntegration), null, { timeout: 30000 });
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);

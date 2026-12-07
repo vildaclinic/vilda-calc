@@ -1,4 +1,6 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
+import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-SYNC-MOST (decyzja właściciela 2026-10-07) — gzip przed szyfrowaniem pełnej wysyłki i czytelnik gzip,
@@ -6,14 +8,13 @@ import { expect, test } from '@playwright/test';
 // DecompressionStream / Response; serwer synchronizacji to atrapa (route), bo w repozytorium go nie ma.
 //
 // W chmurze leży blob skompresowany gzipem (tak jak wyśle go nowy klient) z pacjentką z innego urządzenia.
-// Karta nie ma stanu slotu, więc wysyłka idzie gałęzią 409: najpierw pobiera i scala blob (czytelnik gzip),
-// potem wysyła scalony stan (zapis gzip — próg obniżony do 0 B na potrzeby testu, w produkcji 4 MiB).
+// Karta bez lokalnego stanu potwierdza już zarejestrowany slot. Pobiera i scala blob (czytelnik gzip),
+// potem publikuje scalony stan względem potwierdzonego ETag (zapis gzip z progiem 0 B w teście).
 //
 // Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#SyncMost!26aa';
-const WORKER = 'https://sync.vildasync.com';
 
 async function regulamin(page) {
   await page.addInitScript(() => {
@@ -36,46 +37,39 @@ async function gotowa(page) {
   await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony
 }
 
-function atrapaSerwera() {
-  const srv = { blob: null, etag: 'E1', licznik: 1, puty: [] };
-  const cors = {
-    'access-control-allow-origin': '*',
-    'access-control-allow-headers': '*',
-    'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
-    'access-control-expose-headers': 'ETag',
-  };
-  srv.obsluz = async (route) => {
-    const req = route.request();
-    const metoda = req.method();
-    if (metoda === 'OPTIONS') return route.fulfill({ status: 204, headers: cors });
-    const sciezka = new URL(req.url()).pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
-    const nagl = req.headers();
-    const json = (status, cialo) => route.fulfill({ status, headers: { ...cors, 'content-type': 'application/json' }, body: JSON.stringify(cialo) });
-    if (sciezka === 'register') return json(409, {});
-    if (sciezka === 'status') return json(200, { etag: srv.etag, size: srv.blob ? srv.blob.length : 0 });
-    if (sciezka === 'blob' && metoda === 'GET') {
-      if (nagl['if-none-match'] === `"${srv.etag}"`) return route.fulfill({ status: 304, headers: cors });
-      return route.fulfill({ status: 200, headers: { ...cors, etag: `"${srv.etag}"`, 'content-type': 'application/octet-stream' }, body: srv.blob });
-    }
-    if (sciezka === 'blob' && metoda === 'PUT') {
-      const im = nagl['if-match'] || null;
-      if (im && im !== `"${srv.etag}"`) return json(412, {});
-      srv.blob = req.postDataBuffer();
-      srv.licznik += 1; srv.etag = `E${srv.licznik}`;
-      srv.puty.push({ ifMatch: im, bajty: srv.blob.length });
-      return json(200, { etag: srv.etag });
-    }
-    if (sciezka.startsWith('changes')) return json(200, { deltas: [], headSeq: 0 });
-    if (sciezka === 'deltas') return json(200, { deltas: [] });
-    return json(200, {});
-  };
-  return srv;
+async function zasiejPacjentkeNaDrugimUrzadzeniu(browser, context, url, server) {
+  const storageState = await context.storageState({ indexedDB: true });
+  const device = await browser.newContext({ storageState, serviceWorkers: 'block' });
+  try {
+    await podlaczAtrapeDoKontekstu(device, server);
+    const remote = await device.newPage();
+    await regulamin(remote);
+    await remote.goto(url);
+    await unlockFictionalAccount(remote, HASLO);
+    const seed = await remote.evaluate(async () => {
+      const vault = window.VildaVault;
+      const { patientId } = await vault.savePatient({
+        name: 'Testowa Ewa',
+        user: { lastName: 'Testowa', firstName: 'Ewa', sex: 'F', age: 8, height: 128, weight: 25 },
+      }, { dedup: false });
+      const payload = await vault.exportSyncPayload();
+      const gz = await new Response(new Blob([JSON.stringify(payload)]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer();
+      const { syncEncKey, slotId, authToken } = await vault.getSyncMaterial();
+      const iv = crypto.getRandomValues(new Uint8Array(12));
+      const ciphertext = await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, syncEncKey, gz);
+      return { patientId, slotId, token: authToken, blob: [...iv, ...new Uint8Array(ciphertext)] };
+    });
+    const { etag } = await server.zasiejSlot(seed);
+    return { patientId: seed.patientId, slotId: seed.slotId, etag };
+  } finally {
+    await device.close();
+  }
 }
 
-test('P-SYNC-MOST — czytelnik i zapis gzip na prawdziwym sejfie: blob skompresowany scalony, wysyłka skompresowana', async ({ page, context }) => {
+test('P-SYNC-MOST — czytelnik i zapis gzip na prawdziwym sejfie: blob skompresowany scalony, wysyłka skompresowana', async ({ browser, page, context, baseURL }) => {
   test.setTimeout(150_000);
-  const srv = atrapaSerwera();
-  await context.route(`${WORKER}/**`, srv.obsluz);
+  const srv = utworzAtrapeWorkera({ tryb: 'v37a', eventsEnabled: true, originy: [new URL(baseURL).origin] });
+  await podlaczAtrapeDoKontekstu(context, srv);
 
   await regulamin(page);
   await page.goto('/index.html', { waitUntil: 'load' });
@@ -93,22 +87,8 @@ test('P-SYNC-MOST — czytelnik i zapis gzip na prawdziwym sejfie: blob skompres
     return (await window.VildaVault.savePatient(rekord, { dedup: false })).patientId;
   });
 
-  // Blob „w chmurze”: stan konta + pacjentka z innego urządzenia, gzip, potem AES-GCM kluczem synchronizacji.
-  srv.blob = Buffer.from(await page.evaluate(async (id) => {
-    const V = window.VildaVault;
-    const p = await V.exportSyncPayload();
-    const inna = JSON.parse(JSON.stringify(p.patients.find((x) => x.patientId === id)));
-    inna.patientId = 'e2e-most-pacjentka-z-innego-urzadzenia';
-    inna.header = Object.assign({}, inna.header, { name: 'Testowa Ewa', firstName: 'Ewa' });
-    inna.snapshots.forEach((s, i) => { s.snapshotId = `e2e-most-inne-urzadzenie-${i}`; });
-    p.patients.push(inna);
-    const jawne = new TextEncoder().encode(JSON.stringify(p));
-    const gz = new Uint8Array(await new Response(new Blob([jawne]).stream().pipeThrough(new CompressionStream('gzip'))).arrayBuffer());
-    const { syncEncKey } = await V.getSyncMaterial();
-    const iv = crypto.getRandomValues(new Uint8Array(12));
-    const ct = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, syncEncKey, gz));
-    return Array.from(iv).concat(Array.from(ct));
-  }, patientId));
+  const remote = await zasiejPacjentkeNaDrugimUrzadzeniu(browser, context, page.url(), srv);
+  expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).map(p => p.patientId))).toEqual([patientId]);
 
   const wynik = await page.evaluate(async () => {
     window.VILDA_SYNC_GZIP_MIN_BYTES = 0; // test: kompresja także dla małego sejfu
@@ -118,13 +98,14 @@ test('P-SYNC-MOST — czytelnik i zapis gzip na prawdziwym sejfie: blob skompres
   });
   expect(wynik.code, wynik.message).toBeUndefined();
   expect(wynik.wynik.action).toBe('uploaded');
-  expect(wynik.wynik.bytes, 'rozmiar wysłanego bloba w wyniku').toBe(srv.puty[0].bajty);
+  const writes = srv.zadania.filter(r => r.trasa === 'snapshot-commit' && r.status === 200);
+  expect(writes).toHaveLength(1);
+  expect(wynik.wynik.bytes, 'rozmiar wysłanego bloba w wyniku').toBe(writes[0].rozmiar);
 
   expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).map((p) => p.patientId).sort()),
-    'pacjentka z bloba gzip scalona lokalnie').toEqual([patientId, 'e2e-most-pacjentka-z-innego-urzadzenia'].sort());
+    'pacjentka z bloba gzip scalona lokalnie').toEqual([patientId, remote.patientId].sort());
 
-  expect(srv.puty).toHaveLength(1);
-  expect(srv.puty[0].ifMatch, 'PUT z ETagiem scalonej treści').toBe('"E1"');
+  expect(new URLSearchParams(writes[0].zapytanie).get('previous'), 'zapis względem ETag scalonej treści').toBe(remote.etag);
   const wChmurze = await page.evaluate(async (b) => {
     const { syncEncKey } = await window.VildaVault.getSyncMaterial();
     const a = new Uint8Array(b);
@@ -132,7 +113,7 @@ test('P-SYNC-MOST — czytelnik i zapis gzip na prawdziwym sejfie: blob skompres
     const magic = [jawne[0], jawne[1]];
     const json = await new Response(new Blob([jawne]).stream().pipeThrough(new DecompressionStream('gzip'))).text();
     return { magic, pacjenci: JSON.parse(json).patients.map((x) => x.patientId).sort() };
-  }, Array.from(srv.blob));
+  }, Array.from(srv.slot(remote.slotId).blob));
   expect(wChmurze.magic, 'wysłany blob to gzip pod szyfrowaniem').toEqual([0x1f, 0x8b]);
-  expect(wChmurze.pacjenci).toEqual([patientId, 'e2e-most-pacjentka-z-innego-urzadzenia'].sort());
+  expect(wChmurze.pacjenci).toEqual([patientId, remote.patientId].sort());
 });
