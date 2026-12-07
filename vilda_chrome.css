@@ -2703,11 +2703,12 @@ body.vilda-header-menu .chrome-drawer-head {
   line-height: 1.4;
   font-weight: 400
 }
-/* P-WIZYTA-ZMIANA-PACJENTA (makieta E1/E2): wiek i data urodzenia pod nazwiskiem. */
+/* P-WIZYTA-ZMIANA-PACJENTA (makieta E1/E2): wiek i data urodzenia pod nazwiskiem.
+   14px jak reszta podpisów paska bocznego (próg czytelności pilnowany w testach e2e). */
 .vilda-header-menu .chrome-menu-patient-copy .chrome-menu-patient-meta {
   margin-top: -2px;
   color: #4f696e;
-  font-size: 13px;
+  font-size: 14px;
   line-height: 1.35
 }
 .vilda-header-menu .chrome-menu-patient-copy .chrome-menu-patient-meta[hidden] {
