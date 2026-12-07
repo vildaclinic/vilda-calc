@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
@@ -499,7 +500,7 @@ test('rapid intake stores one visit per save, starts the next patient clean and 
   await button(frame, 'Otwórz kartę pacjenta').click();
   await expect(frame.locator('#vhomePatientOverview')).toBeVisible({ timeout: 15_000 });
   await expect(frame.locator('#vhomeGabinetHeader')).toContainText('Alicja');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const reloaded = await shellFrame(page);
   await readyForPatient(reloaded);
   await choosePatient(reloaded, 'Alicja');

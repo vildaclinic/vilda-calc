@@ -125,7 +125,7 @@ test('index: po wpisaniu i zapisie nowego pacjenta menu otwiera jego kartę bez 
 test('DocPro: menu po zapisie na index i przejściu otwiera kartę bieżącego pacjenta', async ({ page }) => {
   await otworzKonto(page);
   const id = await wpiszIZapisz(page);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await gotowyFormularz(page);
   await expect.poll(() => page.evaluate(() => window.sessionStorage.getItem('vildaCurrentPatientId')))
     .toBe(id);
@@ -138,7 +138,7 @@ test('DocPro: menu po zapisie na index i przejściu otwiera kartę bieżącego p
 test('app.html: działająca ścieżka menu powłoki nadal otwiera kartę w ramce Start', async ({ page }) => {
   await otworzKonto(page);
   await wpiszIZapisz(page);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   const uchwyt = await page.locator('iframe.app-pane[title="Start"]').elementHandle();
   const start = await uchwyt.contentFrame();
@@ -173,7 +173,7 @@ test('zmiana pacjenta: po wyczyszczeniu i zapisie drugiego menu otwiera drugiego
 test('app.html z DocPro: menu otwiera kartę na Start, a przycisk powrotu przywraca DocPro', async ({ page }) => {
   await otworzKonto(page);
   const id = await wpiszIZapisz(page);
-  await page.goto('/app.html#/docpro', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/docpro', { waitUntil: 'load' }));
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
   const uchwytDocPro = await page.locator('iframe.app-pane[title="DocPro"]').elementHandle();
   const docpro = await uchwytDocPro.contentFrame();
