@@ -70,7 +70,7 @@ test('kanał „wizyta”: odmowy usunięcia z tożsamości okna — lista okna 
 });
 
 test('„Tylko odczyt” (kanał „poprawka”): odmowy usunięcia z warstwy zapisu — wizyta zmieniona w innej karcie (T13), blokada (T14) i błąd sejfu (T15) — zaczynają się od „Nie usunięto:”; nic nie usunięto', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Odmowy-Poprawka' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Odmowy-Poprawka', kanalPoprawki: true });
   await openTreatment(frame);
   const [latest] = await visitRows(frame, id);
   const dialog = await openEdit(frame, 'fikc-odm-3');
@@ -107,7 +107,7 @@ test('„Tylko odczyt” (kanał „poprawka”): odmowy usunięcia z warstwy za
 });
 
 test('„Wybierz z historii pomiarów”: błąd odczytu wizyt — „Nie udało się odczytać historii pomiarów. Spróbuj ponownie.” (nie „Brak zapisanych pomiarów…”); ponowne rozwinięcie czyta historię od nowa', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Historia-Odczyt' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Historia-Odczyt', kanalPoprawki: true });
   await openTreatment(frame);
   const dialog = await openRetro(frame);
   const toggle = dialog.getByRole('button', { name: 'Wybierz z historii pomiarów' });
@@ -129,7 +129,7 @@ test('„Wybierz z historii pomiarów”: błąd odczytu wizyt — „Nie udało
 });
 
 test('„Tylko odczyt” (kanał „poprawka”): blokada pacjenta zajęta (zapis tej osoby w innej karcie) — „Czekam — ten pacjent jest zapisywany w innej karcie” w statusie okna; po zwolnieniu zapis i wynik w bloku', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Blokada' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Blokada', kanalPoprawki: true });
   await openTreatment(frame);
   const [latest] = await visitRows(frame, id);
   const dialog = await openEdit(frame, 'fikc-odm-3');
@@ -157,7 +157,7 @@ test('„Tylko odczyt” (kanał „poprawka”): blokada pacjenta zajęta (zapi
 // nieaktualna) albo po zapisie w sejfie (pokwitowanie wstrzymane). Karta tej osoby zostaje na ekranie.
 for (const wariant of ['odrzucony', 'zapisany']) {
   test(`„Tylko odczyt”: okno zamknięte przez gospodarza w trakcie zapisu poprawki (${wariant}) — wynik ustalony z wiersza wizyty, komunikat w bloku tej osoby`, async ({ page }) => {
-    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Przerwana-' + wariant });
+    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Przerwana-' + wariant, kanalPoprawki: true });
     await openTreatment(frame);
     const [latest] = await visitRows(frame, id);
     const dialog = await openRetro(frame);

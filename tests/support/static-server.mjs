@@ -45,7 +45,7 @@ function createE2eServiceWorker(source, wersja) {
   if (!visitPack) throw new Error('Test service worker requires the visit UI precache configuration.');
   const expectedVisitPaths = new Set([
     '/vilda_ui_intents.js', '/vilda_przerwana_praca.js',
-    '/vilda_patient_record_crypto.js', '/vilda_patient_record_history.js', '/vilda_sync_epoch.js', '/vilda_epoch_sync.js',
+    '/vilda_patient_record_crypto.js', '/vilda_patient_record_history.js', '/vilda_sync_epoch.js', '/vilda_epoch_sync.js', '/vilda_spreadsheet_export.js',
     '/vilda_docpro_visit_guard.js',
     '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',
     '/vilda_home_workspace.js', '/vilda_home_workspace.css',

@@ -205,6 +205,58 @@ describe('production shell postpones speculative panes to cancellable idle slots
     expect(converter.hidden).toBe(false);
   });
 
+  function loadedLabAtStart() {
+    const p = idleLauncher();
+    p.start.contentWindow.VildaProAccess = { hasAccess: () => true };
+    p.load('start'); p.tick(2500); p.idle();
+    expect(frameFor(p, 'lab')?.hidden).toBe(true);
+    return p;
+  }
+
+  it('starts DocPro only after Lab finishes and a separate quiet slot, then reuses it', () => {
+    const p = loadedLabAtStart();
+    p.tick(10000); p.idle();
+    expect(frameFor(p, 'docpro')).toBeUndefined();
+    p.load('lab'); p.tick(4499); p.idle();
+    expect(frameFor(p, 'docpro')).toBeUndefined();
+    p.tick(1); p.idle();
+    const docpro = frameFor(p, 'docpro');
+    expect(docpro?.hidden).toBe(true);
+    expect(p.shell.getCurrentRoute()).toBe('start');
+    p.shell.navigate('docpro');
+    expect(frameFor(p, 'docpro')).toBe(docpro);
+    expect(docpro.hidden).toBe(false);
+  });
+
+  it('typing postpones DocPro and a focused field prevents it from starting', () => {
+    const p = loadedLabAtStart();
+    p.load('lab'); p.tick(4300);
+    p.startDoc.activeElement = { closest: () => true };
+    p.startDoc.dispatchEvent({ type: 'input' });
+    p.tick(4500); p.idle();
+    expect(frameFor(p, 'docpro')).toBeUndefined();
+    p.startDoc.activeElement = null;
+    p.startDoc.dispatchEvent({ type: 'focusout' });
+    p.tick(4500); p.idle();
+    expect(frameFor(p, 'docpro')?.hidden).toBe(true);
+  });
+
+  it.each(['lock', 'plan', 'patient', 'offline', 'departure'])(
+    'drops a queued DocPro prewarm when conditions change: %s', condition => {
+      const p = loadedLabAtStart();
+      p.load('lab'); p.tick(4500);
+      const old = [...p.callbacks.values()][0];
+      expect(old).toBeTypeOf('function');
+      if (condition === 'lock') p.start.contentWindow.VildaVault.isUnlocked = () => false;
+      if (condition === 'plan') p.start.contentWindow.VildaProAccess.hasAccess = () => false;
+      if (condition === 'patient') p.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional' : null;
+      if (condition === 'offline') p.win.navigator.onLine = false;
+      if (condition === 'departure') p.shell.navigate('lab');
+      old({ timeRemaining: () => 30 });
+      expect(frameFor(p, 'docpro')).toBeUndefined();
+    },
+  );
+
   it('waits again after input and never starts Lab while an editor is focused', () => {
     const p = idleLauncher();
     p.load('start'); p.tick(2500);

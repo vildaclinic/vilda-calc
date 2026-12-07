@@ -84,7 +84,7 @@ const wstrzymajZapis = (frame, kiedy) => frame.evaluate(kiedy => {
 
 for (const wariant of ['odrzucony', 'zapisany']) {
   test(`powłoka, „Tylko odczyt”: baza pacjentów z DocPro w trakcie zapisu poprawki — okno znika; wynik ustalony z wiersza wizyty w bloku (${wariant})`, async ({ page }) => {
-    const { frame: start, id } = await setup(page, { points: POINTS_A, firstName: 'Powloka-Przerwana-' + wariant, shell: true });
+    const { frame: start, id } = await setup(page, { points: POINTS_A, firstName: 'Powloka-Przerwana-' + wariant, shell: true, kanalPoprawki: true });
     await openTreatment(start);
     const [latest] = await visitRows(start, id);
     const dialog = await openRetro(start);
@@ -167,7 +167,7 @@ async function backByMenuCard(page, start, id) {
 for (const wariant of ['okno', 'zapis', 'wczytanie']) {
   test(`powłoka, „Tylko odczyt”: inny panel powłoki w trakcie okna edycji, powrót przyciskiem karty w menu (${wariant})`, async ({ page }) => {
     page.on('dialog', d => d.accept());
-    const { frame: start, id } = await setup(page, { points: POINTS_A, firstName: 'Powloka-Menu-' + wariant, shell: true });
+    const { frame: start, id } = await setup(page, { points: POINTS_A, firstName: 'Powloka-Menu-' + wariant, shell: true, kanalPoprawki: true });
     await openTreatment(start);
     const [latest] = await visitRows(start, id);
     const dialog = await openEdit(start, 'fikc-pow-a2');
@@ -304,7 +304,7 @@ test('zmiana pacjenta z wyszukiwarki powłoki w trakcie okna: (a) nowa wizyta, o
 });
 
 test('zmiana pacjenta z wyszukiwarki powłoki w trakcie okna: (b) „Tylko odczyt”, okno edycji w trakcie zapisu poprawki', async ({ page }) => {
-  const { frame: start, ids } = await setup(page, { points: POINTS_A, firstName: 'Szukaj-Odczyt', shell: true,
+  const { frame: start, ids } = await setup(page, { points: POINTS_A, firstName: 'Szukaj-Odczyt', shell: true, kanalPoprawki: true,
     others: [{ firstName: 'Szukaj-Inna', sex: 'F', age: 11, height: 146, weight: 37, points: POINTS_B }] });
   const [idA, idB] = ids;
   await openTreatment(start);

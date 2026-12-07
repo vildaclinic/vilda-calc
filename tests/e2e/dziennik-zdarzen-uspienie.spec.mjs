@@ -1,3 +1,4 @@
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 // P-DZIENNIK-ZDARZEN (E2-PR2b, E2-PR3a1, E2-PR3a1c, E2-PR3a2, E2-PR3a4) — kolejka zmian jest uśpiona: zwykła praca z sejfem w prawdziwej przeglądarce
 // przy zamkniętej bramce nie otwiera i nie tworzy bazy kolejki (vilda_sync_<userId>), nie szyfruje zdarzeń, nie zapisuje
 // ani nie usuwa kluczy vilda-sync-* w localStorage (identyfikator urządzenia, znacznik ponowienia kasowania) i nie wysyła
@@ -43,7 +44,7 @@ const HASLO_2 = 'Fikcyjne#UspienieKolejki2026?';
 // Skrypty sejfu jak na stronie aplikacji (moduły punktu odzyskiwania są potrzebne do usunięcia konta).
 const SKRYPTY = ['vilda_crypto.js', 'vilda_retention.js', 'vilda_clinical_crypto.js', 'vilda_patient_checkpoint_store.js',
   'vilda_patient_checkpoint.js', 'vilda_care_plan_model.js', 'vilda_care_template_model.js', 'vilda_care_template_store.js',
-  'vilda_vault.js'].map((p) => `<script src="/${p}"></script>`).join('');
+  'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', 'vilda_vault.js'].map((p) => `<script src="/${p}"></script>`).join('');
 const TRYBY = ['prywatny', 'chmura', 'jednorazowo'];
 const KROKI = ['konto', 'karta', 'wersja', 'kosz', 'przywróć', 'notatka', 'szablon', 'lista', 'druga karta', 'scal pacjentów',
   'trzecia karta', 'usuń pacjenta', 'zmiana hasła', 'blokada', 'odblokowanie', 'usunięcie konta'];
@@ -57,9 +58,18 @@ const ENCRYPT = {
   jednorazowo: [2, 2, 2, 2, 2, 1, 1, 1, 2, 3, 2, 0, 1, 0, 0, 0],
 };
 // Każdy chroniony zapis sprawdza rzeczywisty marker routingu; tworzenie karty także odczytuje listę.
-// IDBFactory.prototype.databases na krok: w kroku usunięcia konta sprawdzenie biblioteki szablonów i — poza trybem
-// jednorazowym — lista baz przy kasowaniu kolejki.
-const DATABASES = Object.fromEntries(TRYBY.map((t) => [t, KROKI.map((k) => (k === 'usunięcie konta' ? (t === 'jednorazowo' ? 2 : 4) : k === 'karta' ? 2 : ['wersja', 'kosz', 'przywróć', 'notatka', 'szablon', 'lista', 'druga karta', 'scal pacjentów', 'trzecia karta', 'usuń pacjenta'].includes(k) ? 1 : 0))]));
+// Konto chmurowe najpierw powstaje lokalnie. Zmiana trybu ma własne sprawdzenia baz.
+// Przy usuwaniu trwałego profilu SyncEpochPurgeProfile sprawdza też bazę vilda-device-sync-v4.
+const ZAPISY = new Set(['wersja', 'kosz', 'przywróć', 'notatka', 'szablon', 'lista', 'druga karta',
+  'scal pacjentów', 'trzecia karta', 'usuń pacjenta']);
+function listyBaz(tryb) {
+  return KROKI.map(krok => {
+    if (krok === 'konto') return tryb === 'chmura' ? 2 : 0;
+    if (krok === 'usunięcie konta') return tryb === 'jednorazowo' ? 2 : 5;
+    if (krok === 'karta') return 2;
+    return ZAPISY.has(krok) ? 1 : 0;
+  });
+}
 
 // Odczyty pola okna VILDA_EVENT_LOG na krok (E2-PR3a2: jeden na emisję zmiany; te same w trzech trybach) — pomiar
 // w Chromium. Emitują: zapis karty i wersji, kosz (wpis kosza), „Przywróć”, notatka, szablon, lista, „Scal pacjentów”
@@ -126,14 +136,22 @@ async function scenariuszTrybu({ tryb, haslo, haslo2, karta }) {
   const s = {};
   await krok('konto', async () => {
     jednorazowo();
-    s.uid = (await v.createUser(haslo, { label: 'Fikcyjna Lekarka Uśpienie', iterations: 10000, ...(tryb === 'chmura' ? { storageMode: 'cloud-only' } : {}) })).userId;
+    s.uid = (await v.createUser(haslo, { label: 'Fikcyjna Lekarka Uśpienie', iterations: 10000 })).userId;
+    if (tryb === 'chmura') {
+      // Wybór trybu wymaga planu przypisanego do konta. Nowa sesja używa adaptera chmurowego.
+      window.useFictionalPlan().setPlan('pro', new Date(Date.now() + 3600000).toISOString());
+      await v.setStorageMode(s.uid, 'cloud-only');
+      v.lock('manual');
+      await v.unlockUser(s.uid, haslo);
+      if (!v.isCloudOnlyAdapterActive()) throw new Error('Oczekiwano trybu „Komputer w pracy”');
+    }
   });
   await krok('karta', async () => { const r = await v.savePatient(karta, { dedup: false }); s.P1 = r.patientId; s.S1 = r.snapshotId; });
   await krok('wersja', async () => { await v.savePatient({ ...karta, user: { ...karta.user, weight: 23 } }, { dedup: false, patientId: s.P1 }); });
   await krok('kosz', async () => { await v.moveSnapshotToTrash(s.P1, s.S1); });
   await krok('przywróć', async () => { await v.restoreTrashedSnapshot(s.P1, s.S1); });
   await krok('notatka', async () => { await v.savePatientNote({ patientId: s.P1, title: 'Fikcyjna notatka', body: 'Fikcyjna treść.', category: 'inne' }); });
-  await krok('szablon', async () => { await v.saveNote({ title: 'Fikcyjny szablon', body: 'Fikcyjna treść.', category: 'wlasne' }); });
+  await krok('szablon', async () => { await window.saveFictionalLibraryNote({ title: 'Fikcyjny szablon', body: 'Fikcyjna treść.', category: 'wlasne' }); });
   await krok('lista', async () => { await v.savePatientList({ name: 'Fikcyjna lista', memberIds: [s.P1] }); });
   await krok('druga karta', async () => { s.P2 = (await v.savePatient({ ...karta, name: 'Testowy Jan2', user: { ...karta.user, firstName: 'Jan2' } }, { dedup: false })).patientId; });
   await krok('scal pacjentów', async () => { await v.mergePatients(s.P2, s.P1); });
@@ -147,6 +165,7 @@ async function scenariuszTrybu({ tryb, haslo, haslo2, karta }) {
 }
 
 async function strona(page, { element = false, bezLocks = false } = {}) {
+  await registerFictionalPlan(page.context());
   await page.addInitScript(skryptStartowy, { licznikBramki: !element, bezLocks });
   await page.route(`**${PAGE}`, (route) => route.fulfill({
     contentType: 'text/html; charset=utf-8',
@@ -198,7 +217,9 @@ test.describe('Dziennik zdarzeń: kolejka zmian uśpiona w prawdziwej przegląda
       expect({
         bramka: kolumna('bramka'), encrypt: kolumna('encrypt'), databases: kolumna('databases'), blokady: kolumna('blokady'),
       }, 'liczniki na krok (odczyty pola bramki, encrypt, databases(), blokady vilda-sync*)').toEqual({
-        bramka: BRAMKA, encrypt: ENCRYPT[tryb], databases: DATABASES[tryb], blokady: BLOKADY[tryb],
+        // Tryb chmurowy obejmuje drugie odblokowanie po zmianie trybu.
+        bramka: tryb === 'chmura' ? [2, ...BRAMKA.slice(1)] : BRAMKA,
+        encrypt: ENCRYPT[tryb], databases: listyBaz(tryb), blokady: BLOKADY[tryb],
       });
       for (const pole of ['setItemSync', 'removeItemSync', 'openSync', 'deleteSync']) expect(kolumna(pole), pole).toEqual(KROKI.map(() => 0));
       const s = await slad(page);

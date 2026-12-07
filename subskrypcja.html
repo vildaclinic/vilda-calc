@@ -78,7 +78,7 @@
   <script defer src="vilda_html.js?v=5"></script>
   <script defer src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-  <script defer src="vilda_session_bridge.js?v=293"></script>
+  <script defer src="vilda_session_bridge.js?v=295"></script>
   <script defer src="vilda_init.js?v=6"></script>
   <script defer src="vilda_crypto.js?v=19"></script>
   <script defer src="vilda_retention.js?v=2"></script>
@@ -103,10 +103,10 @@
 <script defer src="vilda_sync_epoch.js?v=4"></script>
 <script defer src="vilda_patient_record_crypto.js?v=1"></script>
 <script defer src="vilda_patient_record_history.js?v=1"></script>
-<script defer src="vilda_vault.js?v=311"></script>
-  <script defer src="vilda_epoch_sync.js?v=5"></script>
-  <script defer src="vilda_sync.js?v=62"></script>
-  <script defer src="vilda_sync_integration.js?v=64"></script>
+<script defer src="vilda_vault.js?v=314"></script>
+  <script defer src="vilda_epoch_sync.js?v=6"></script>
+  <script defer src="vilda_sync.js?v=63"></script>
+  <script defer src="vilda_sync_integration.js?v=65"></script>
 <script defer src="vilda_realtime.js?v=12"></script>
 <script defer src="vilda_nowe_urzadzenie.js?v=2"></script>
   <script defer src="qrcode.min.js?v=1"></script>
@@ -708,7 +708,7 @@
               Czy moje dane pacjentów są bezpieczne?
             </button>
             <div class="sub-faq__a">
-              Tak. Wszystkie dane pacjentów są szyfrowane lokalnie na Twoim urządzeniu przed jakąkolwiek synchronizacją. Klucze szyfrowania nigdy nie opuszczają urządzenia. Serwery przechowują wyłącznie zaszyfrowany blob — bez możliwości odczytania danych przez kogokolwiek poza Tobą.
+              Tak. Wszystkie dane pacjentów są szyfrowane lokalnie na Twoim urządzeniu przed jakąkolwiek synchronizacją. Podczas parowania klucze są przekazywane nowemu urządzeniu w zaszyfrowanej postaci. Serwer przechowuje zaszyfrowaną dokumentację pacjentów, a informacje o wykorzystaniu okresu próbnego PRO zapisuje oddzielnie.
             </div>
           </div>
 
@@ -717,7 +717,7 @@
               Czy mogę aktywować okres próbny ponownie?
             </button>
             <div class="sub-faq__a">
-              Okres próbny można aktywować jednorazowo na każdym koncie. Po jego zakończeniu dostęp do planu PRO jest możliwy za 49&nbsp;zł&nbsp;/ miesiąc — bez zobowiązań, z możliwością rezygnacji w dowolnym momencie.
+              Okres próbny można aktywować raz na każdym koncie. Po usunięciu konta rozliczeniowego z serwera przez 12 miesięcy zachowujemy informację o wykorzystanej próbie. Jeśli w tym czasie ponownie zarejestrujesz tę samą tożsamość rozliczeniową, obowiązuje pierwotny termin zakończenia próby. Po jego zakończeniu dostęp do planu PRO jest możliwy za 49&nbsp;zł&nbsp;/ miesiąc — bez zobowiązań, z możliwością rezygnacji w dowolnym momencie.
             </div>
           </div>
 
@@ -756,7 +756,7 @@
 <!-- ─── Skrypty ────────────────────────────────────────────────────────── -->
 <script defer src="vilda_pro_access.js?v=13"></script>
 <script defer src="vilda_pro_ui.js?v=3"></script>
-<script defer src="vilda_chrome.js?v=383"></script>
+<script defer src="vilda_chrome.js?v=386"></script>
 
 <script defer src="inline_subskrypcja_00.js?v=4"></script>
 

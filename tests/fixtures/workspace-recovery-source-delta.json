@@ -1,0 +1,13 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "3f069c64a5e6725be28904537e5a04eac0316dae372359cd73db65ee77992203",
+    "integratedSHA256": "e7e32982f13591139dd2d4b4284f577d7c33eb98e4fc9d5c494ed6266ed6f0f5",
+    "changes": [
+      {
+        "offset": 1425789,
+        "before": "runtime/clinical-workspace-v1/4e66d55ea4b2/client/",
+        "after": "runtime/clinical-workspace-v1/de2941385723/client/"
+      }
+    ]
+  }
+}
