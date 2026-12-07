@@ -6085,6 +6085,15 @@
       form?.addEventListener?.("change", rememberPendingInputOrigins);
       doc.addEventListener("vilda:patient-loaded", onPatientLoaded);
       doc.addEventListener("vilda:persist-restored", onSharedStateRestored);
+      // A cold document initializes while locked. The authenticated tab supplies
+      // its patient after that first shared-state event.
+      doc.addEventListener("vilda:tab-work-restored", event => {
+        const patientId = sessionPatientId(), panel = global.VildaPanelPacjent;
+        if (resolveCurrentPatientId() || !patientId || !vaultUnlocked() ||
+            !event.detail?.userId || event.detail.userId !== accountId() ||
+            panel?.wlasciciel?.() !== patientId || panel.nieaktualny?.() !== false) return;
+        onSharedStateRestored();
+      });
       // P-KLIRENS-WYCZYSC: „Wyczyść dane Klirensu” zostawia pacjenta i usuwa pomiar.
       // Blokada pomiaru sprzed zmiany pacjenta dotyczy tylko tego pomiaru, więc po
       // wyczyszczeniu (bez wartości pomiaru) przestaje obowiązywać — ta sama reguła

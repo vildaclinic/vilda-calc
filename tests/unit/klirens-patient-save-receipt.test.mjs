@@ -180,3 +180,24 @@ describe('Klirens — dowód zapisu tej samej roboczej karty w Start', () => {
     expect(h.global.ClcrVisitSave.hasUnsavedMeasurement()).toBe(true);
   });
 });
+
+describe('Klirens — właściciel przypomniany po uwierzytelnieniu tej karty', () => {
+  it.each(['same patient', 'wrong account', 'other panel owner', 'stale panel', 'locked vault', 'no patient', 'existing target'])(
+    'adopts only the confirmed patient when the native target was empty (%s)', scenario => {
+      const h = harness(), other = 'fictional-other-target';
+      if (scenario === 'existing target') {
+        h.ownSaved({ target:other });
+        expect(h.global.ClcrVisitSave.resolveCurrentPatientId()).toBe(other);
+      }
+      const selected = scenario === 'no patient' ? null : h.patientId;
+      h.global.sessionStorage = { getItem:key => key === 'vildaCurrentPatientId' ? selected : null };
+      h.global.VildaPanelPacjent = { wlasciciel:() => scenario === 'other panel owner' ? other : selected,
+        nieaktualny:() => scenario === 'stale panel' };
+      if (scenario === 'locked vault') h.global.VildaVault.isUnlocked = () => false;
+      h.ownDocument.dispatch('vilda:tab-work-restored', { userId: scenario === 'wrong account' ? other : h.state.account });
+      const expected = scenario === 'existing target' ? other : scenario === 'same patient' ? selected : null;
+      expect(h.global.ClcrVisitSave.resolveCurrentPatientId()).toBe(expected);
+      if (scenario === 'same patient') expect(h.global.ClcrVisitSave.getPatientSaveState().measurementBlocked).toBe(true);
+      expect(h.state.writes).toEqual([]);
+    });
+});
