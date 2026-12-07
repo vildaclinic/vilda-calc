@@ -2,6 +2,25 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Uprawnienia edytora szablonów Notatnika
+
+Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
+włączenia w istniejącym edytorze zawiera `tools/patch-notebook-write-access.mjs`.
+Uruchom `node tools/patch-notebook-write-access.mjs`, aby odtworzyć ten fragment
+`inline_notatki_00.js`. Kolejne uruchomienie daje identyczny plik.
+
+Sejf przyjmuje zmianę szablonu dla bieżącej sesji. Transakcja IndexedDB
+sprawdza uprawnienie po uzyskaniu dostępu do magazynów i zapisuje wiersz oraz
+nagrobek razem. W chronionej przestrzeni V1 sejf sprawdza PRO i tożsamość sesji
+przed przekazaniem zmiany do szeregowanego zapisu. Przyjęte wiersze trafiają do
+jednej lokalnej rewizji przestrzeni i jej kolejki wysyłki. Zmiana rewizji
+bazowej przerywa zapis. Kolejne żądanie edycji znów wymaga bieżącego PRO.
+Czytelny fragment znajduje się w
+`tools/notebook-vault-mutation.fragment.txt`. Polecenie
+`node tools/notebook-vault-delta.mjs --write` odtwarza zmianę w dokładnej
+wersji sejfu z gałęzi bazowej. Polecenie bez opcji sprawdza jej odwracalność.
+Po zmianie obrazu sejfu uruchom `node tools/update-clinical-workspace-base.mjs --write`.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
@@ -5301,9 +5320,37 @@ Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
 od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
 częściach powłoki.
 
+### Pierwszy import dziennika i podgląd kopii chronionej kartoteki
+
+Źródłem rodziny `de2941385723` jest `vildaclinic/vilda-source` w rewizji
+`ca8c264ef2b353a21a868758f7418fd04b93a960`. Składacz bierze opublikowany adapter,
+przypisania rekordów i bazę sejfu z `vilda-calc@f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`.
+W katalogu zawierającym osobne checkouty tych dwóch rewizji odtwórz wydanie na kopii bazy.
+
+```sh
+mkdir odtworzony-runtime
+git -C vilda-calc archive HEAD | tar -x -C odtworzony-runtime
+(cd vilda-source && npm ci)
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime --check
+```
+
+Do publicznego PR wchodzą nowy katalog z pakietem precache, manifest, adres rodziny w sejfie
+i konfiguracja precache workera. `tests/fixtures/workspace-recovery-source-delta.json` odtwarza
+pełne bajty sejfu po zmianie jedynego adresu importu. Nad tym obrazem leży warstwa uprawnień
+edytora szablonów Notatnika (`tools/notebook-vault-delta.mjs`, poza fragmentem natywnym), więc
+opublikowany sejf powstaje z obu warstw po kolei. `node tools/build-patient-record-workspace.mjs`
+weryfikuje teraz historyczną rodzinę `4e66d55ea4b2` i jej dokładny fragment sejfu.
+`node tools/check_clinical_workspace_boundary.mjs` sprawdza bajty wszystkich 51 modułów bieżących,
+304 historycznych, archiwum i bazę sejfu. Archiwum kliniczne w formacie 2 zawiera treść
+dla pierwszego wystąpienia każdego SHA-256. Dalsze adresy o tym samym skrócie wskazują
+te bajty przez pole `source: null`. Worker sprawdza skrót całego pakietu, każdy adres oraz
+skrót pełnej treści, zanim zapisze którykolwiek moduł. Dotychczasowe wydania pobierają
+swoje przypięte archiwa w formacie 1. Wersje nadaje `npm run podbij-wersje` względem `origin/audyt`.
+
 ## Sesja sejfu w otwartej powłoce
 
-Źródłem zmian sejfu i adaptera jest `tests/fixtures/live-vault-session-source-delta.json` na publicznym `audyt` `f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`. Warstwa obejmuje także przywrócenie bazy porównania i ponowny odczyt podsumowania w `vilda_persist_runtime.js`, przyjęcie daty urodzenia, ręcznie wybranego PAL i lokalnego szkicu nieprzypisanej wizyty w `vilda_data_import_export.js`, rozróżnienie fabrycznych pól Klirensu od wpisanego pomiaru w `vilda_save_status_indicator.js` oraz przypisanie odroczonego działania terminarza do zakończonego odblokowania w `vilda_terminarz.js`. `transformSource` z `tools/source-byte-delta.mjs` nakłada każdą zmianę na dokładny obraz bazowy oraz sprawdza SHA-256 wejścia i wyniku. `tools/sync-import-source-delta.mjs` uwzględnia tę warstwę przy sprawdzaniu pochodzenia sejfu.
+Źródłem zmian sejfu i adaptera jest `tests/fixtures/live-vault-session-source-delta.json` na publicznym `audyt` `72e6c2a09684af2b20850d315f07e3666c2c2fa0` (po scaleniu #1215–#1220 do tej gałęzi; wcześniej `f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`). Wpis sejfu ma te same 19 zamian co pierwotna warstwa, przeniesione na obraz sejfu z `audyt`: ogniwo leży nad warstwą Notatnika (`tools/notebook-vault-delta.mjs`), a `tools/sync-import-source-delta.mjs` prowadzi łańcuch `workspace-recovery` → Notatnik → ta warstwa. Wpisy plików, których `audyt` nie zmienił, są bez zmian. `tests/fixtures/cold-tab-loaders-source-delta.json` dla `vilda_chrome.js` i `vilda_session_bridge.js` przeliczono od obrazów z `audyt` (inne numery `?v=` po `npm run podbij-wersje`). Warstwa obejmuje także przywrócenie bazy porównania i ponowny odczyt podsumowania w `vilda_persist_runtime.js`, przyjęcie daty urodzenia, ręcznie wybranego PAL i lokalnego szkicu nieprzypisanej wizyty w `vilda_data_import_export.js`, rozróżnienie fabrycznych pól Klirensu od wpisanego pomiaru w `vilda_save_status_indicator.js` oraz przypisanie odroczonego działania terminarza do zakończonego odblokowania w `vilda_terminarz.js`. `transformSource` z `tools/source-byte-delta.mjs` nakłada każdą zmianę na dokładny obraz bazowy oraz sprawdza SHA-256 wejścia i wyniku. `tools/sync-import-source-delta.mjs` uwzględnia tę warstwę przy sprawdzaniu pochodzenia sejfu.
 
 Polecenia odtworzenia z katalogu głównego repozytorium
 
@@ -5312,7 +5359,7 @@ node --input-type=module <<'JS'
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { transformSource } from './tools/source-byte-delta.mjs';
-const base = 'f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f';
+const base = '72e6c2a09684af2b20850d315f07e3666c2c2fa0';
 const layers = Object.assign({}, ...[
   'live-vault-session-source-delta.json', 'cold-tab-loaders-source-delta.json'
 ].map(name => JSON.parse(readFileSync('tests/fixtures/' + name, 'utf8'))));

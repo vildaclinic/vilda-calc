@@ -62,7 +62,11 @@ function declaration(name, parent = ast) {
 const text = node => auth.slice(node.start, node.end);
 const ghProducer = text(declaration('Gr'));
 const pendingProducer = text(declaration('gt', declaration('Xl')));
-const boundaryFunctions = ['let pendingTabWorkOwner = null;', ...['UiIntentBoundary', 'UiIntentBindSync', 'vildaPendingTabBirthDate', 'vildaHydrateTabWork', 'vildaTabWorkRestored', 'vildaReplayTabPanel', 'vildaResumeTabWork']
+// The tab-work state declaration (owner and the deferred form of #1217) comes from the source itself.
+const tabWorkState = find(ast, node => node.type === 'VariableDeclaration'
+  && node.declarations.some(item => item.id?.name === 'pendingTabWorkOwner'));
+if (tabWorkState.length !== 1) throw Error(`Ambiguous tab work state: ${tabWorkState.length}`);
+const boundaryFunctions = [text(tabWorkState[0]), ...['UiIntentBoundary', 'UiIntentBindSync', 'vildaPendingTabBirthDate', 'vildaHydrateTabWork', 'vildaTabWorkRestored', 'vildaReplayTabPanel', 'vildaResumeTabWork']
   .map(name => text(declaration(name)))].join('\n');
 
 function deferred() {
@@ -124,11 +128,13 @@ describe('restoring a confirmed main visit after login cleanup', () => {
     const state = { clearing: true, visit: 1, revision: 1 };
     const timers = new Map();
     let next = 0;
-    e.context.jt = () => ({
+    // One Vault instance for the whole tab: the deferred form checks that the same Vault still holds the session.
+    const vault = {
       getCurrentUser: () => user,
       captureSyncOperationSession: () => state.revision,
       assertSyncOperationSession: ticket => { if (ticket !== state.revision) throw Error('fictional account boundary'); },
-    });
+    };
+    e.context.jt = () => vault;
     e.context.Ot = vi.fn();
     e.win.setTimeout = cb => { timers.set(++next, cb); return next; };
     e.win.clearTimeout = id => timers.delete(id);
@@ -400,7 +406,7 @@ function bootBoundaryEnvironment() {
   const integration = Object.freeze({ refresh: vi.fn() });
   const noop = () => {};
   Object.assign(e.context, { a: vault, jt: () => vault, cn: vi.fn(() => integration), dn: 'fictional-account', Rt: null, Rn: { userId: null, at: 0 },
-    GdAnulujRender: noop, Ji: noop, Ro: noop, qa: noop, vildaEndTabSession: noop, Vn: () => false, Gn: noop,
+    GdAnulujRender: noop, Ji: noop, Ro: noop, qa: noop, vildaEndTabSession: noop, Vn: () => false, Gn: noop, releaseFreshLoginForm: noop,
     me: noop, Ja: noop, qi: noop, je: noop, Grb: noop, Gr8: vi.fn(), Gr9: vi.fn() });
   const boot = declaration('Ei');
   const registrations = ['onLock', 'onUnlock', 'onCredentialChanged'].map(name => {

@@ -367,12 +367,12 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);
     }
-    expect(ZASOBY_WIZYT.has('/vilda_gh_punkty_karta.js?v=3')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_gh_punkty_karta.js?v=4')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_ui_intents.js?v=5')).toBe(true);
     expect(wpisy.has('/vilda_ui_intents.js?v=5')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_icd10_favorites.js?v=1')).toBe(true);
-    for (const resource of ['/vilda_docpro_visit_guard.js?v=4', '/vilda_home_workspace.js?v=15', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=8', '/vilda_home_growth_views.css?v=13', '/vilda_home_growth_charts.js?v=4', '/vilda_home_diet.js?v=8', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=3', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=2', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=13', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=26', '/vilda_home_patient_native.css?v=15', '/vilda_patient_treatment_ui.js?v=14', '/vilda_patient_treatment_ui.css?v=9', '/vilda_home_patient_native_note.js?v=3', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=4', '/vilda_home_reminders_runtime.js?v=5', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=10', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=2',
+    for (const resource of ['/vilda_docpro_visit_guard.js?v=4', '/vilda_home_workspace.js?v=15', '/vilda_home_workspace.css?v=13', '/vilda_home_growth_views.js?v=8', '/vilda_home_growth_views.css?v=13', '/vilda_home_growth_charts.js?v=4', '/vilda_home_diet.js?v=8', '/vilda_home_diet_bmi.css?v=1', '/vilda_home_diet.css?v=6', '/vilda_home_dialog_history.js?v=3', '/vilda_home_patient_data.js?v=4', '/vilda_home_patient_note_host.js?v=2', '/vilda_home_patient_note_host.css?v=1', '/vilda_home_patient.js?v=13', '/vilda_home_patient.css?v=2', '/vilda_home_patient_native.js?v=26', '/vilda_home_patient_native.css?v=15', '/vilda_patient_treatment_ui.js?v=15', '/vilda_patient_treatment_ui.css?v=9', '/vilda_home_patient_native_note.js?v=3', '/vilda_icd10_pl_data.js?v=1', '/vilda_icd10_search.js?v=1', '/vilda_icd10_picker.js?v=3', '/vilda_icd10_picker.css?v=5', '/vilda_home_reminders.js?v=5', '/vilda_home_reminders.css?v=4', '/vilda_home_reminders_runtime.js?v=5', '/vilda_home_tools.css?v=7', '/vilda_home_tools.js?v=10', '/vilda_home_tools_vitals.js?v=3', '/vilda_home_tools_anthropometry.js?v=3', '/vilda_home_tools_nutrition.js?v=2', '/vilda_home_tools_intake.js?v=2',
       '/vilda_home_gabinet.css?v=22', '/vilda_home_gabinet_start.css?v=13', '/vilda_home_gabinet_quick.js?v=1',
       '/vilda_home_gabinet_start.js?v=20', '/vilda_home_encounter.js?v=19', '/vilda_home_gabinet.js?v=41',
       '/vilda_home_visit_scene.css?v=3', '/vilda_home_visit_detail.css?v=2', '/vilda_home_visit_projection.js?v=3',
@@ -383,9 +383,9 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
       expect(wpisy.has(resource)).toBe(true);
     }
     expect(MANIFEST_WORKSPACE.files).toHaveLength(51);
-    // The patient record update preserves the URLs of all five historical module families.
-    expect(HISTORYCZNE_MODULY_WORKSPACE).toHaveLength(253);
-    expect(MODULY_WORKSPACE.size).toBe(304);
+    // Wersja z ograniczonym podglądem kopii zachowuje sześć poprzednich rodzin.
+    expect(HISTORYCZNE_MODULY_WORKSPACE).toHaveLength(304);
+    expect(MODULY_WORKSPACE.size).toBe(355);
     // Budżet: dziś ok. 390 adresów i 24 MB. Chromium przerywa zdarzenie install po 5 minutach — przy 8 Mb/s i 80 ms
     // opóźnienia na żądanie 24 MB zajęło 64 s, a 474 MB (historia) nie mieściło się nawet przy 20 Mb/s.
     const bajty = pobrane.reduce((suma, adres) => suma + (rozmiarPliku(adres) || 0), 0);

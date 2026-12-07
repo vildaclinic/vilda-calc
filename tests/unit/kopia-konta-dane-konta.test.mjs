@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { deliverDirectDelta } from '../support/bound-legacy-event.mjs';
 import { rebuildTestBackup } from '../support/rebuild-test-backup.mjs';
 import { describe, expect, it } from 'vitest';
@@ -41,6 +42,7 @@ const pusteProfile = new Map();
 async function sejf(zrodlo) {
   const pref = { zapisz: null };
   const win = {
+    VildaProAccess: fictionalCloudLicense,
     crypto: globalThis.crypto, TextEncoder, TextDecoder, btoa: globalThis.btoa, atob: globalThis.atob,
     localStorage: magazyn(), sessionStorage: magazyn(),
     setTimeout: setTimeout.bind(globalThis), clearTimeout: clearTimeout.bind(globalThis),

@@ -2,8 +2,9 @@ import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” w sekcji GH Karty pacjenta w Gabinecie.
 // Szczęśliwa ścieżka: nowa wizyta → pomiar → Karta → Leczenie → „Dodaj punkt z tej wizyty” → Kontynuacja → zapis →
 // punkt w sejfie → komunikat (przetrwa przebudowę Karty, znika po „Zakończ wizytę”) → kafle AuthUI przeliczone dopiero
-// po zakończeniu wizyty. Dalej: lista (3 najnowsze, porządek przy równym wieku, „pokaż wszystkie”), „Tylko odczyt” (notka
-// bez linków wizyty — decyzja właściciela 2026-12-05; wizytę rozpoczyna i edytuje nagłówek Gabinetu), pomiar niekompletny,
+// po zakończeniu wizyty. Dalej: lista (3 najnowsze, porządek przy równym wieku, „pokaż wszystkie”), „Tylko odczyt” (R-01,
+// decyzja właściciela 2026-12-07: lista bez przycisków zmian, bez kolumny „Edytuj” i bez notki; wizytę rozpoczyna i edytuje
+// nagłówek Gabinetu), pomiar niekompletny,
 // edycja najnowszej i starszej wizyty, Zakończenie, odmowa reguły kursów, zajęty miesiąc, pomiar zmieniony po zapisie punktu,
 // Ngenla, Increlex, pacjent bez punktów (Włączenie), wznowienie i szybkie przejście do Analizy po zapisie punktu. Wszystkie
 // osoby i punkty leczenia są fikcyjne; sejf efemeryczny. Wiek pacjenta 13 lat i punkty poza miesiącami pomiarów fikstury
@@ -12,7 +13,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { editVisitFromHeader, fill, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
+import { editVisitFromHeader, fill, modulZDecyzja, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -263,7 +264,10 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   // After the visit ends the tiles count the saved point and the sentence is gone.
   await expect(frame.locator(`${GH} .vilda-kl-gh`)).toContainText('5 punktów kontrolnych');
   await expect(frame.locator(`${GH} [data-treatment-gh-stale]`)).toHaveCount(0);
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toContainText('Punkt z tej wizyty dodasz w rozpoczętej');
+  // R-01 (2026-12-07): po zakończeniu wizyty lista bez działań zmiany — bez przycisków, kolumny „Edytuj” i notki.
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-actions`)).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} [data-treatment-action="gh-edit"]`)).toHaveCount(0);
   await expect(frame.locator(`${BLOCK} [data-treatment-action^="gh-visit-"]`)).toHaveCount(0);
   expect(await frame.evaluate(() => [typeof window.refreshGHTherapyMonitor, typeof window.ghAddTherapyPoint, typeof window.ghAddRetroPoint]))
     .toEqual(['undefined', 'undefined', 'undefined']);
@@ -381,10 +385,17 @@ async function finishVisit(frame, id) {
 const apiPoint = (id, typ, lata, miesiace, masa, wzrost, podawana, preparat, program) =>
   ({ id, typ, lata, miesiace, masa, wzrost, podawana, preparat, program });
 
-async function setupWith(page, { points = [], apiPoints = null, age = 13, firstName = 'Punkty-Karta', height = 158, weight = 46 } = {}) {
+// kanalPoprawki — R-01 (2026-12-07): kanał „poprawka” raty 3 sprawdzamy na wariancie modułu z DECYZJE.zmianyPozaWizyta = true.
+async function setupWith(page, { points = [], apiPoints = null, age = 13, firstName = 'Punkty-Karta', height = 158, weight = 46,
+  kanalPoprawki = false } = {}) {
+  const modul = kanalPoprawki ? modulZDecyzja('zmianyPozaWizyta', 'true') : null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
+    }
+    return route.continue();
   });
   const fixture = await createFictionalVault(page, { shell: false, waitForAccountReadyBeforeReload: true });
   const patient = fictionalPatient({ firstName, age, height, weight });
@@ -453,19 +464,23 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await expect(frame.locator(`${BLOCK} tbody tr`)).toHaveCount(3);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 6 punktów leczenia' })).toBeFocused();
 
-  // „Tylko odczyt” (R5): no adding from this visit; rata 3 — the newest visit shown (5a): the retro point and the edit of
-  // every point are active, the note has its second sentence; no delete button in the list (only in the edit window).
-  // The note has no „Nowa wizyta” / „Edytuj wizytę z …” buttons (owner's decision 2026-12-05: the Gabinet header has them).
-  const add = frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
-  await expect(add).toBeDisabled();
-  await expect(add).toHaveAccessibleDescription('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.');
-  const note = frame.locator(`${BLOCK} .vpt-ghp-note`);
-  await expect(note.getByRole('button')).toHaveCount(0);
-  await expect(frame.locator(`${BLOCK} [data-treatment-action^="gh-visit-"]`)).toHaveCount(0);
-  await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
-  await expect(frame.locator(`${BLOCK} tbody [data-treatment-action="gh-edit"]`)).toHaveCount(3);
-  await expect(frame.locator(`${BLOCK} tbody [data-treatment-action="gh-edit"]`).first()).toHaveAccessibleName('Edytuj punkt „Kontynuacja leczenia”, 12 l. 3 mies.');
-  await expect(frame.locator(BLOCK)).not.toContainText(/Usuń/);
+  // „Tylko odczyt” — R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07, plansza E4): punkty zmienia tylko
+  // otwarta wizyta. Bez „Dodaj punkt z tej wizyty”, „Dodaj punkt wsteczny” i kolumny „Edytuj”, bez notki; jedyny przycisk
+  // bloku pokazuje listę. Wizytę rozpoczyna i edytuje nagłówek Gabinetu.
+  const block2 = frame.locator(BLOCK);
+  await expect(block2.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveCount(0);
+  await expect(block2.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toHaveCount(0);
+  await expect(block2.locator('.vpt-ghp-actions')).toHaveCount(0);
+  await expect(block2.locator('.vpt-ghp-note')).toHaveCount(0);
+  await expect(block2.locator('[data-treatment-action="gh-edit"]')).toHaveCount(0);
+  await expect(block2.locator('thead th')).toHaveCount(5);
+  await expect(block2.getByRole('button')).toHaveCount(1);
+  await expect(block2.getByRole('button', { name: 'Pokaż wszystkie 6 punktów leczenia' })).toBeVisible();
+  await expect(block2.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
+  await expect(block2).not.toContainText(/Usuń|Edytuj/);
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  // Przełącznik produkcyjny w działającej aplikacji (kanał „poprawka” w kodzie, nieosiągalny z interfejsu).
+  expect(await frame.evaluate(() => window.VildaGhPunktyKarta.model.DECYZJE.zmianyPozaWizyta)).toBe(false);
   expect(await records(frame, id)).toEqual(before);
 });
 
@@ -1290,9 +1305,9 @@ test('szybkie przejście do Analizy zaraz po „Zapisz punkt” (K10e): wizyta z
 // ---- Rata 3 (P-GH-PUNKTY-KARTA, rata 3): dziennik dostarczeń nowych komunikatów — poprawka w „Tylko odczyt” (T9 po
 // przeładowaniu widoku), kilka punktów wstecznych w nowej wizycie (status w oknie, T11) i usunięcie punktu (T10). Każdy
 // komunikat bloku dociera do czytnika raz w ciągu 8 s, a przez 3 s po dostarczeniu fokus się nie zmienia (czytnik nie urywa).
-test('rata 3: nowe komunikaty bloku (poprawka T9, nowa wizyta T11 i T10) i status w oknie docierają do czytnika raz w 8 s, bez zmiany fokusu przez 3 s po dostarczeniu', async ({ page }) => {
+test('rata 3: nowe komunikaty bloku (poprawka T9 — wariant kanału „poprawka”, nowa wizyta T11 i T10) i status w oknie docierają do czytnika raz w 8 s, bez zmiany fokusu przez 3 s po dostarczeniu', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setupWith(page, { points: POINTS, firstName: 'Punkty-Dziennik' });
+  const { frame, id } = await setupWith(page, { points: POINTS, firstName: 'Punkty-Dziennik', kanalPoprawki: true });
   await openTreatment(frame);
   await startDeliveryLog(frame);
   const status = frame.locator(`${BLOCK} .vpt-ghp-status`);

@@ -78,7 +78,7 @@ test('Niepotwierdzony plan Notatnika czeka na decyzję i pozwala wrócić po bł
   const start = await createFictionalAccount(page, {shell:true, pro:false, waitForAccountReadyBeforeReload:true});
   const title = 'Fikcyjny prywatny szablon';
   await start.evaluate(async title => {
-    await window.VildaVault.saveNote({title, body:'Prywatna treść', category:'wlasne'});
+    await window.saveFictionalLibraryNote({title, body:'Prywatna treść', category:'wlasne'});
     // The regular provider stores a display hint. Without a token this does not grant access.
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
   }, title);

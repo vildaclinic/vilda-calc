@@ -58,8 +58,9 @@ async function zakoncz(frame, id) {
 }
 
 // Pacjent z punktami i zwykłą wizytą 13;5 (160,4 cm, 47,6 kg): po niej historia wizyty ma kopie punktów (9;3–12;3).
+// Kanał „odczyt” (imię z końcówką „-odczyt”): wariant modułu z kanałem „poprawka” (R-01, DECYZJE.zmianyPozaWizyta = true).
 async function przygotuj(page, imie, punkty = POINTS) {
-  const { frame, id } = await setup(page, { points: punkty, firstName: imie });
+  const { frame, id } = await setup(page, { points: punkty, firstName: imie, kanalPoprawki: imie.endsWith('-odczyt') });
   await newVisit(frame, id);
   await finishVisit(frame, id);
   await quiet(frame, id);

@@ -47776,6 +47776,11 @@ punkt” w oknie edycji; stan liczy się przy rysowaniu, ponownie w chwili klikn
 **Zmiana 2026-12-05 (decyzja właściciela).** W 5a–5e i 5x notka bez „Nowa wizyta” · „Edytuj wizytę z …” — podwpis
 „2026-12-05: notka bez linków wizyty” na końcu tego wpisu.
 
+**Zmiana 2026-12-07 (R-01, decyzja właściciela).** Bez otwartej wizyty (wiersz 5, podstany 5a–5e i 5x) lista bez
+przycisków zmian, bez kolumny „Edytuj” i bez notki; kanał „poprawka” nieosiągalny z interfejsu — podwpis „2026-12-07:
+R-01 — punkty zmienia tylko otwarta wizyta” na końcu tego wpisu. Tabela stanów niżej opisuje kanał „poprawka” w kodzie
+(przełącznik `DECYZJE.zmianyPozaWizyta = true`).
+
 **Okna** (ten sam dialog co rata 2; telefon ≤ 600 px — arkusz od 60 px od góry ekranu, w powłoce `app.html` od górnej
 krawędzi ramki pod paskiem aplikacji). **Telefon (≤ 600 px; decyzje właściciela 2026-12-04).** Mały tekst nagłówka
 arkusza: „{pacjent} · uzupełnienie dokumentacji” (punkt wsteczny, oba kanały — bez „, bez nowej wizyty”) albo „{pacjent} ·
@@ -48268,6 +48273,56 @@ w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`;
 interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 
 **Cofnięcie** = rewert PR (linki w notce wracają; dane bez zmian).
+
+### 2026-12-07: R-01 — punkty zmienia tylko otwarta wizyta (zasady dokumentacji medycznej, decyzja właściciela; plansza E4 makiety etapu 3; SW 1.1.699, `vilda_gh_punkty_karta.js` 4 — wersja modułu 2, `vilda_patient_treatment_ui.js` 15)
+
+**Zmiana kliniczna: NIE (wyniki, wskaźniki, dawki, teksty komunikatów, zapis wizyty i synchronizacja bez zmian).
+Zmiana funkcjonalna: TAK** — w „Tylko odczyt” nie ma już punktu wstecznego, edycji ani usuwania punktu (kanał
+„poprawka” raty 3). Punkty leczenia GH dodaje się, poprawia i usuwa wyłącznie w rozpoczętej albo edytowanej wizycie
+(kanał „wizyta”, bez zmian). Podstawa: zasady prowadzenia dokumentacji medycznej spisane w
+`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 1 — zmiany zapisanej dokumentacji tylko według udokumentowanej procedury,
+z oznaczeniem osoby i czasu (rozporządzenie MZ w sprawie dokumentacji medycznej, § 1 ust. 6 pkt 1, 3 i 4; § 4 ust. 2;
+źródła: `docs/clinical/EDM_ZRODLA.md`); rozbieżność R-01 w `docs/clinical/EDM_ROZBIEZNOSCI.md`. Decyzja właściciela z 2026-12-07 (odbiór makiety etapu 3 P-GH-DO-KARTY, plansza E4;
+zakres A: wejścia ukryte, kod kanału „poprawka” zostaje uśpiony).
+
+**Reguła.** Bez otwartej wizyty (`!we.wiazanie`) i z co najmniej jednym punktem leczenia (wiersz 5 tabeli raty 2,
+podstany 5a–5e i 5x raty 3) blok „Punkty leczenia” pokazuje samą listę: bez „Dodaj punkt z tej wizyty”, bez „Dodaj punkt
+wsteczny”, bez kolumny „Edytuj” (tabela ma 5 kolumn; na telefonie lista dwuliniowa bez „Edytuj”) i bez notki. Jedyny
+przycisk bloku to „pokaż wszystkie” / „pokaż mniej” przy więcej niż 3 punktach. Wcześniejsze wiersze tabeli działają
+jak dotąd (1 moduły, 2 uszkodzone punkty, 3 zapis w toku, 4 Karta w oknie, 7 wizyta chwilowo zajęta — przyciski
+nieaktywne, z powodem albo oczekiwaniem). Pacjent bez punktów bez otwartej wizyty (5n, R6) bez zmian: nieaktywny
+„Włącz leczenie z tej wizyty” z notką „Włączenie leczenia dodasz w rozpoczętej (lub edytowanej) wizycie.”. Otwarta
+wizyta (wiersze 6, 8–13) bez zmian.
+
+**Kod.** `vilda_gh_punkty_karta.js`: nowy zamrożony przełącznik `DECYZJE.zmianyPozaWizyta = false`. `stanPrzycisku`:
+w gałęzi bez wiązania, dla listy z punktami, `bezPrzycisku: true` i wiersz 5 bez powodu (nowe pole wyniku, domyślnie
+`false`). `stanZmian`: w tej gałęzi `zmiany.widoczne = false`, `kanal = null`. Rysowanie: przycisk główny nie trafia do
+bloku przy `bezPrzycisku`, pusty kontener działań też nie. Z przełącznikiem `true` blok działa jak w racie 3 (tabela
+stanów 5a–5e, kanał „poprawka”, przeładowanie C1); kod kanału zostaje bez zmian. `VildaGhPunktyKarta.wersja` i
+`GH_POINTS_VERSION` zostają 2 (gospodarz nie czyta nowego pola). DocPro (monitor punktów leczenia GH bez wizyty) poza
+zakresem — R-10 do sprawdzenia.
+
+**Przypadki (wejście → wynik).** Fikcyjny pacjent z 4 punktami, „Tylko odczyt” najnowszej wizyty, komputer 1440 px →
+lista 3 najnowszych punktów, 5 kolumn, w bloku jeden przycisk („Pokaż wszystkie 4 punkty leczenia”), 0 elementów
+`.vpt-ghp-note`, `.vpt-ghp-actions` i `[data-treatment-action="gh-edit"]`; sejf bez zmian. Ten sam pacjent na telefonie
+(iPhone, powłoka) → jak wyżej, bez przewijania w bok. Ten sam pacjent po „Nowa wizyta” → wsteczny, „Edytuj” i „Dodaj punkt
+z tej wizyty” jak w racie 3 (kanał „wizyta”). Model: `stanDzialan` dla `{ gotowe, lista z punktami, prezentacja:
+'gabinet', wiazanie: null }` → `{ wiersz: 5, powod: null, bezPrzycisku: true, zmiany: { widoczne: false }, kanal: null }`
+we wszystkich podstanach 5a–5e i 5x.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (przełącznik w `DECYZJE`; wiersz 5 i podstany 5a–5e, 5x bez
+działań; kanał „poprawka” na wariancie z przełącznikiem `true`). E2E: zachowanie domyślne —
+`home-gabinet-gh-punkty.spec.mjs` (lista w „Tylko odczyt” i po „Zakończ wizytę”) i
+`home-gabinet-gh-punkty-mobile.spec.mjs` (telefon); kanał „poprawka” — dotychczasowe testy raty 3 na wariancie modułu
+(`kanalPoprawki: true` w `setup` z `tests/support/gh-punkty-karta-r3.mjs` i w pomocnikach plików `-docpro`, `-mobile`,
+głównego pliku raty 2; podmiana przełącznika tylko w odpowiedzi testu, jak wariant Q1).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `537ac2cc`: `vilda_gh_punkty_karta.js` 3 → 4,
+`vilda_patient_treatment_ui.js` 14 → 15 (tylko `GH_POINTS_SRC`; `index.html`), precache (append-only), `SW_VERSION`
+1.1.698 → 1.1.699 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji
+w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = przełącznik `zmianyPozaWizyta` na `true` albo rewert PR (dane bez zmian; nic nie migruje).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

@@ -163,6 +163,26 @@ test('prawdziwy SW bez sieci: DocPro i pozostałe strony z precache startują be
             mutation: typeof window.VildaCarePlanMutation?.prepareTransaction };
         }, { entry: WORKSPACE_ENTRY, mutation: MUTATION_ASSET });
         expect(modules).toEqual({ runtime: 'function', application: 'function', mutation: 'function' });
+        const workspace = await page.evaluate(async entry => {
+          const family = new URL('/' + entry, location.href);
+          const { inspectState } = await import(new URL('../patient-clinical-workspace/wire.mjs', family));
+          const { previewPortableRecoveryPackage } = await import(new URL('../patient-clinical-workspace-recovery/package.mjs', family));
+          const binding = { slotId: '1'.repeat(64), authorityId: 'fictional', keyBinding: '2'.repeat(64), epoch: 1 };
+          const retained = { headSeq: 2, manifestDigest: 'a'.repeat(64) };
+          const state = { ok: true, namespace: 'vilda-clinical-workspace', protocol: 1, ...binding,
+            ...retained, retainedBytes: 42, operationCount: 2 };
+          const accepted = inspectState(state, binding, retained).headSeq;
+          let conflict, cancelled = false;
+          try { inspectState({ ...state, headSeq: 1 }, binding, retained); }
+          catch (error) { conflict = error.code; }
+          const stop = new Error('cancelled');
+          try {
+            await previewPortableRecoveryPackage({ packetBytes: new File([], 'fikcyjna-kopia'), recoveryCode: '' },
+              location.origin, () => { throw stop; });
+          } catch (error) { cancelled = error === stop; }
+          return { accepted, conflict, cancelled };
+        }, WORKSPACE_ENTRY);
+        expect(workspace).toEqual({ accepted: 2, conflict: 'WORKSPACE_CLIENT_CONFLICT', cancelled: true });
       }
       if (strona === '/docpro.html') {
         await expect.poll(() => page.evaluate(() => typeof window.VildaVault), { message: 'sejf DocPro offline' }).toBe('object');

@@ -1,10 +1,11 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
-Stan na 2026-12-05: **etap 1 scalony do `audyt` (#1139); etap 2 scalony (krok 1 — #1144; krok 2 — #1147, #1151;
+Stan na 2026-12-07: **etap 1 scalony do `audyt` (#1139); etap 2 scalony (krok 1 — #1144; krok 2 — #1147, #1151;
 krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta zaakceptowana 2026-12-01, decyzje
 2026-12-02, rata 1 (reguły i dane) scalona (#1185); rata 2 (lista punktów, „Dodaj punkt z tej wizyty”, Włączenie) scalona
 (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bloku bez linków wizyty
-(decyzja właściciela 2026-12-05) w PR.**
+(decyzja właściciela 2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (zasady dokumentacji medycznej,
+decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07.**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -112,8 +113,8 @@ i nie jest objęta etapem 1.
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
 | 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171), daty kontroli (#1173), notatka do Terminarza (#1176) i dawki odniesienia (#1180) scalone — krok 3 zakończony |
-| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
-| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bez linków wizyty (2026-12-05) w PR |
+| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01; makieta (wariant B: blok „Dawka i wydanie leku”) zaakceptowana 2026-12-07, decyzje 1–8 z 2026-12-06 i A–D z 2026-12-07 |
+| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bez linków wizyty (2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (2026-12-07) w PR |
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
 | 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
@@ -441,13 +442,20 @@ z pomiarów:
   Włączeniem, usunięcie punktu bez ostrzeżenia (RW-18), opis wpływu na wartości pochodne; luka Włączenia sprzed lat —
   do etapu 5 (niżej). Stany, okna, ścieżki zapisu, przypadki i znane ograniczenia: `docs/clinical/ALGORITHMS.md`,
   P-GH-PUNKTY-KARTA, rata 3.
-- **4a, notka bez linków wizyty (decyzja właściciela 2026-12-05; w PR).** Notka pod przyciskami bloku nie ma już linków
+- **4a, notka bez linków wizyty (decyzja właściciela 2026-12-05; scalona — #1209).** Notka pod przyciskami bloku nie ma już linków
   „Nowa wizyta” i „Edytuj wizytę z …” (powielały przyciski nagłówka Gabinetu; zasada: jak najmniej powielonych etykiet
   w UI) — we wszystkich stanach, w których były: lista punktów w „Tylko odczyt” (stan 5, podstany 5a–5e) i pacjent bez
   punktów (R6). Tekst notki i dobór zdania (edycja wizyty dostępna albo nie) bez zmian. Świadome odstępstwo od makiety
   R5/R6. `VildaGhPunktyKarta` zostaje w wersji 2; `VildaHomeGabinet.runVisitAction` zostaje w API Gabinetu, ale nic go
   już nie wywołuje (do decyzji: usunąć w osobnym PR). `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3, podwpis
   z 2026-12-05.
+- **4a, R-01 — bez zmian punktów poza wizytą (decyzja właściciela 2026-12-07; PR #1220).** Zasady dokumentacji medycznej
+  (`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 1, rozbieżność R-01): punkty dodaje się, poprawia i usuwa tylko
+  w rozpoczętej albo edytowanej wizycie. W „Tylko odczyt” blok nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”,
+  „Edytuj” ani notki (makieta etapu 3, plansza E4). Przełącznik `DECYZJE.zmianyPozaWizyta = false`; kanał „poprawka”
+  raty 3 zostaje w kodzie, nieosiągalny z interfejsu (decyzja 3 A: usunięcie kodu — osobna decyzja), a jego testy działają
+  na wariancie modułu z przełącznikiem `true`. Pacjent bez punktów, otwarta wizyta, edycja starszej wizyty i Karta w oknie
+  — bez zmian. `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3, podwpis z 2026-12-07.
 - **4b — pozostałe działania na punktach** z DocPro w Karcie (edycja, usuwanie i punkt wsteczny są w 4a).
 - **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2). Wymaganie właściciela
   z 2026-12-02: kafle wskaźników przeliczają się od razu po zapisie punktu, także w nowej wizycie (lista robocza

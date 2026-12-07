@@ -122,6 +122,11 @@ ale strażnik może rzadko anulować wczytanie komunikatem „Formularz zmienił
 ponownie.” (ponowny wybór działa; zadanie gospodarza — ALGORITHMS, P-GH-PUNKTY-KARTA, rata 3,
 ograniczenie (18)).
 
+**Od R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07) Karta nie zmienia punktów leczenia bez
+otwartej wizyty** — w „Tylko odczyt” nie ma punktu wstecznego, edycji ani usuwania (`docs/clinical/EDM_AGENT_GUIDE.md`,
+`docs/clinical/EDM_ROZBIEZNOSCI.md`, R-01). Poniższy opis dotyczy kanału „poprawka”, który zostaje w kodzie,
+nieosiągalny z interfejsu (przełącznik `DECYZJE.zmianyPozaWizyta` w `vilda_gh_punkty_karta.js`, decyzja 3 A).
+
 W „Tylko odczyt” najnowszej wizyty punkt wsteczny, edycja i usunięcie punktu są poprawką listy
 punktów tej wizyty **w miejscu**: `VildaVault.updateSnapshotPayload` z `expectedVisit` (ta sama
 wizyta, zapis i rewizja, tożsamość okna sprawdzana pod blokadą pacjenta), w ładunku zmieniają się
