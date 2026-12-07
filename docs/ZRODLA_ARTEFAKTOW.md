@@ -2,6 +2,25 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Uprawnienia edytora szablonów Notatnika
+
+Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
+włączenia w istniejącym edytorze zawiera `tools/patch-notebook-write-access.mjs`.
+Uruchom `node tools/patch-notebook-write-access.mjs`, aby odtworzyć ten fragment
+`inline_notatki_00.js`. Kolejne uruchomienie daje identyczny plik.
+
+Sejf przyjmuje zmianę szablonu dla bieżącej sesji. Transakcja IndexedDB
+sprawdza uprawnienie po uzyskaniu dostępu do magazynów i zapisuje wiersz oraz
+nagrobek razem. W chronionej przestrzeni V1 sejf sprawdza PRO i tożsamość sesji
+przed przekazaniem zmiany do szeregowanego zapisu. Przyjęte wiersze trafiają do
+jednej lokalnej rewizji przestrzeni i jej kolejki wysyłki. Zmiana rewizji
+bazowej przerywa zapis. Kolejne żądanie edycji znów wymaga bieżącego PRO.
+Czytelny fragment znajduje się w
+`tools/notebook-vault-mutation.fragment.txt`. Polecenie
+`node tools/notebook-vault-delta.mjs --write` odtwarza zmianę w dokładnej
+wersji sejfu z gałęzi bazowej. Polecenie bez opcji sprawdza jej odwracalność.
+Po zmianie obrazu sejfu uruchom `node tools/update-clinical-workspace-base.mjs --write`.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
@@ -5318,7 +5337,9 @@ node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda
 
 Do publicznego PR wchodzą nowy katalog z pakietem precache, manifest, adres rodziny w sejfie
 i konfiguracja precache workera. `tests/fixtures/workspace-recovery-source-delta.json` odtwarza
-pełne bajty sejfu po zmianie jedynego adresu importu. `node tools/build-patient-record-workspace.mjs`
+pełne bajty sejfu po zmianie jedynego adresu importu. Nad tym obrazem leży warstwa uprawnień
+edytora szablonów Notatnika (`tools/notebook-vault-delta.mjs`, poza fragmentem natywnym), więc
+opublikowany sejf powstaje z obu warstw po kolei. `node tools/build-patient-record-workspace.mjs`
 weryfikuje teraz historyczną rodzinę `4e66d55ea4b2` i jej dokładny fragment sejfu.
 `node tools/check_clinical_workspace_boundary.mjs` sprawdza bajty wszystkich 51 modułów bieżących,
 304 historycznych, archiwum i bazę sejfu. Archiwum kliniczne w formacie 2 zawiera treść

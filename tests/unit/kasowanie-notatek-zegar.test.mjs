@@ -1,3 +1,4 @@
+import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { profilTegoSamegoKonta } from '../support/profil-tego-samego-konta.mjs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -20,7 +21,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 function makeStorage(){const m=Object.create(null);return{getItem:k=>k in m?m[k]:null,setItem:(k,v)=>{m[k]=String(v)},removeItem:k=>{delete m[k]},key:i=>Object.keys(m)[i]||null,get length(){return Object.keys(m).length}}}
 function loadDevice(){
-  const win={crypto:globalThis.crypto,TextEncoder,TextDecoder,btoa:globalThis.btoa,atob:globalThis.atob,
+  const win={VildaProAccess: fictionalCloudLicense, crypto:globalThis.crypto,TextEncoder,TextDecoder,btoa:globalThis.btoa,atob:globalThis.atob,
     localStorage:makeStorage(),sessionStorage:makeStorage(),
     setTimeout:setTimeout.bind(globalThis),clearTimeout:clearTimeout.bind(globalThis),
     addEventListener(){},removeEventListener(){},

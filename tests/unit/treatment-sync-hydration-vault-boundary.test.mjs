@@ -1,3 +1,4 @@
+import { applyNotebookVaultDelta, restoreNotebookVaultBaseline } from '../../tools/notebook-vault-delta.mjs';
 import { applySyncImportSource, priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 import { transformSource } from '../../tools/source-byte-delta.mjs';
 import { applyBackupVisitFingerprintDelta, restoreBackupVisitFingerprintBaseline } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
@@ -59,8 +60,13 @@ describe('treatment sync hydration exact outer Vault layer', () => {
     const previousImport = 'runtime/clinical-workspace-v1/4e66d55ea4b2/client/';
     const currentImport = 'runtime/clinical-workspace-v1/' + workspace.moduleTreeSHA256.slice(0, 12) + '/client/';
     expect(release.changes[0]).toMatchObject({ before: previousImport, after: currentImport });
-    expect(transformSource(qrImage, false, release)).toBe(deployedVault);
-    expect(native(qrImage).replace(previousImport, currentImport)).toBe(native(deployedVault));
+    const releaseImage = transformSource(qrImage, false, release);
+    expect(hash(releaseImage)).toBe(release.integratedSHA256);
+    expect(native(qrImage).replace(previousImport, currentImport)).toBe(native(releaseImage));
+    // The Notebook write-access layer sits outside the native fragment, over the workspace release image.
+    expect(applyNotebookVaultDelta(releaseImage)).toBe(deployedVault);
+    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(releaseImage);
+    expect(native(deployedVault)).toBe(native(releaseImage));
   });
   it.each([
     ['vilda_vault.js', 'brama-zrodlo-wizyty-source-delta.json', 'let QrPairingPending = null', 'function QrContinuitySessionRecord('],

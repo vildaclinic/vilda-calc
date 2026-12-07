@@ -26,10 +26,15 @@ describe('porównanie i zatwierdzenie wzorców wizualnych', () => {
     expect(source).toMatch(/\non:\n  workflow_dispatch:/);
     expect(source).not.toMatch(/pull_request(?:_target)?:|workflow_run:|\npush:|actions: write/);
     expect(source).toContain("github.repository == 'vildaclinic/vilda-calc' && github.ref == 'refs/heads/audyt'");
-    expect(source).toContain('actions: read\n      contents: write\n      pull-requests: read');
+    expect(source).toContain('\npermissions:\n  contents: read\n');
+    const saveJob = source.split(/^  zapisz:\n/m)[1].split(/^  \S/m)[0];
+    expect(saveJob).toContain('    permissions:\n      actions: read\n      contents: write\n      pull-requests: read\n');
+    expect(source.match(/:\s*write\s*$/gm)).toHaveLength(1);
     expect(source).toContain('ref: ${{ github.sha }}\n          persist-credentials: false');
     expect(source.match(/^\s*run: .+$/gm).map((s) => s.trim())).toEqual(['run: python3 tools/visual-baselines.py']);
-    expect(source.match(/^\s*(?:- )?uses: .+$/gm).map((s) => s.trim())).toEqual(['- uses: actions/checkout@v4']);
+    expect(source.match(/^\s*(?:- )?uses: .+$/gm).map((s) => s.trim())).toEqual([
+      expect.stringMatching(/^- uses: actions\/checkout@[0-9a-f]{40} # v\d+\.\d+\.\d+$/),
+    ]);
   });
 
   it('sprawdza pochodzenie artefaktu, PR, aktualny SHA i zbiór zmienianych obrazów', () => {
