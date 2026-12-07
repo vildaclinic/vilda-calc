@@ -42,7 +42,9 @@ async function gotowe(page) {
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => typeof window.saveUserData === 'function'
     && Boolean(window.VildaPolaTozsamosci) && Boolean(window.VildaPlecZImienia));
-  await page.waitForTimeout(1500); // kaskady odtwarzania po starcie strony
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await page.waitForFunction(() => !window.VildaDataImportExport.isMainSessionAutosavePaused()
+    && !window.VildaPersistence.isAutosaveSuppressed?.() && !window.VildaDobAge?.isRestorePending?.());
 }
 
 /* Lekarz wpisuje i przechodzi Tabem dalej — `change` przychodzi przy wyjściu z pola. */
@@ -115,10 +117,16 @@ test.describe('Płeć nowego pacjenta z imienia i nazwiska', () => {
     expect(await plec(page), 'automat nie przestawia wyboru lekarza').toBe('F');
     await expect(notka(page)).toHaveText('Sprawdź płeć: imię „Piotr” jest zwykle męskie.');
 
-    await page.waitForTimeout(1500); // autozapis sesji formularza
+    await expect.poll(() => page.evaluate(async () => {
+      const box = JSON.parse(sessionStorage.getItem('vilda-cold-tab-work-v1'));
+      if (!box) return null;
+      const snapshot = await window.VildaVault.decryptPayloadForCurrentUser(box.iv, box.data);
+      const form = JSON.parse(snapshot.session[window.VildaPersistence.KEYS.MAIN_SESSION] || 'null');
+      return form && [form.user.firstName, form.user.sex];
+    })).toEqual(['Piotr', 'F']);
     await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
-    expect(await page.locator('#firstName').inputValue()).toBe('Piotr');
+    await expect(page.locator('#firstName')).toHaveValue('Piotr');
     expect(await plec(page), 'F5 odtwarza wybór lekarza').toBe('F');
     expect(await page.evaluate(() => window.VildaPlecZImienia.stan())).toBe('zewnetrzna');
     await expect(notka(page)).toHaveText('Sprawdź płeć: imię „Piotr” jest zwykle męskie.');

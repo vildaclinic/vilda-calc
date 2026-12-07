@@ -1038,10 +1038,37 @@
     } catch (_) { return false; }
   }
 
-  function notifyRestored() {
+  // The form's normal startup can consume the authenticated draft before the
+  // explicit post-login callback runs. Identify only that same restored visit.
+  function matchesRestoredMainSession(doc, record) {
+    try {
+      const receipt = restoredTab, peer = doc?.defaultView;
+      if (!receipt || !receipt.delivered.has(doc) || peer?.document !== doc ||
+          !receipt.visitId || !receipt.timestampISO || record?.version !== 1 ||
+          record.visit?.visitId !== receipt.visitId || record.timestampISO !== receipt.timestampISO ||
+          Date.now() >= receipt.until || activeIdentity() !== receipt.userId || karta() !== receipt.tabId ||
+          !peer.VildaVault?.isUnlockSettled?.() || peer.VildaVault.getCurrentUser()?.userId !== receipt.userId ||
+          czytaj(sesyjny(), KLUCZ_PACJENTA) !== receipt.patient) return false;
+      if (peer !== w) {
+        const frame = peer.frameElement;
+        if (!frame?.isConnected || frame.hidden || frame.getAttribute("aria-hidden") === "true" ||
+            frame.ownerDocument !== dok() || frame.contentWindow !== peer) return false;
+      }
+      sejf().assertSyncOperationSession(receipt.token);
+      return true;
+    } catch (_) { return false; }
+  }
+
+  function notifyRestored(session) {
     const uid = activeIdentity();
     if (!uid) return;
+    const savedForm = session?.[persist()?.KEYS?.MAIN_SESSION];
+    let main;
+    if (typeof savedForm === "string") {
+      try { main = JSON.parse(savedForm); } catch (_) { /* No valid clinical form in this copy. */ }
+    }
     const receipt = {userId:uid,tabId:karta(),patient:czytaj(sesyjny(),KLUCZ_PACJENTA),
+      visitId:main?.visit?.visitId,timestampISO:main?.timestampISO,
       token:sejf().captureSyncOperationSession(),until:Date.now()+120000,delivered:new WeakSet()};
     restoredTab = receipt;
     deliverRestoredView(w,receipt);
@@ -1097,7 +1124,7 @@
         return null;
       }
       lastRestored = token;
-      notifyRestored();
+      notifyRestored(data.session);
       return true;
     } catch (_) { return false; }
     finally { if (invalid && valid()) usun(s, coldKey); }
@@ -1178,6 +1205,7 @@
   w.VildaPrzerwanaPraca = Object.freeze({
     restoreTabAfterUnlock: restoreTabAfterUnlock,
     replayForPanel: replayForPanel,
+    matchesRestoredMainSession,
     tabWorkWritten: () => scheduleCapture?.(),
     sealTabBeforeNavigation,
     __vildaPrzerwanaPraca: true,

@@ -282,6 +282,38 @@ it('cofa częściowy zapis roboczy i ponawia odtworzenie z tej samej koperty', a
   for (const [name, value] of Object.entries(saved)) expect(a.ss.getItem(name)).toBe(value);
 });
 
+it('potwierdza tylko odtworzony formularz, żywy dokument i nieprzerwaną sesję właściciela', async () => {
+  vi.useFakeTimers({ now: NOW });
+  const a = atrapa(), { VildaPersistence: p, VildaVault: vault, document: doc } = a.win;
+  const key = 'vilda-cold-tab-work-v1', userId = 'fikcyjny-lekarz', tabId = p.getTabId();
+  const record = { version: 1, timestampISO: new Date(NOW).toISOString(), visit: { visitId: 'fikcyjna-wizyta' } };
+  const expires = NOW.getTime() + 60000;
+  doc.defaultView = a.win;
+  doc.dispatchEvent = vi.fn();
+  a.win.CustomEvent = globalThis.CustomEvent;
+  vault.isUnlockSettled = vault.isUnlocked;
+  p.COLD_WORK_KEYS = { markers: [], forms: ['vildaMainSessionV1'] };
+  p.getStorage = () => a.ss;
+  p.KEYS = { MAIN_SESSION: 'vildaMainSessionV1' };
+  a.zaloguj(userId);
+  const box = await vault.encryptPayloadForCurrentUser({ namespace: key, version: 1, userId, tabId,
+    expires, mode: 'local', session: { vildaMainSessionV1: JSON.stringify(record) }, scoped: {} });
+  a.ss.setItem(key, JSON.stringify({ v: 1, userId, tabId, expiresAtISO: new Date(expires).toISOString(), ...box }));
+  zaladuj(a);
+  const module = a.win.VildaPrzerwanaPraca;
+  expect(module.matchesRestoredMainSession(doc, record)).toBe(false);
+  expect(await module.restoreTabAfterUnlock()).toBe(true);
+  expect(module.matchesRestoredMainSession(doc, record)).toBe(true);
+  expect(module.matchesRestoredMainSession({}, record)).toBe(false);
+  expect(module.matchesRestoredMainSession(doc, { ...record, visit: { visitId: 'inna-wizyta' } })).toBe(false);
+  expect(module.matchesRestoredMainSession(doc, { ...record, timestampISO: 'inny-czas' })).toBe(false);
+  vault.assertSyncOperationSession = () => { throw new Error('Fikcyjne zakończenie sesji'); };
+  expect(module.matchesRestoredMainSession(doc, record)).toBe(false);
+  vault.assertSyncOperationSession = () => {};
+  vi.setSystemTime(NOW.getTime() + 120001);
+  expect(module.matchesRestoredMainSession(doc, record)).toBe(false);
+});
+
 it('utrwala lokalny formularz po zatwierdzeniu pola pomiaru przez odblokowanego użytkownika', () => {
   vi.useFakeTimers({ now: NOW });
   const a = atrapa(), doc = a.win.document, saveNow = vi.fn();

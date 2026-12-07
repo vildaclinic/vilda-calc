@@ -304,7 +304,22 @@ describe('session restoration does not own an anonymous form identity lock', () 
       expect(h.win.vildaSession.restore('fictional-blank-age-account')).toBe(true);
       expect(h.fields.get('sex').value).toBe('F');
       expect(h.fields.get('sex').disabled).toBe(scenario !== 'editable');
+      expect(h.shared.fields.sexLocked === true).toBe(scenario !== 'editable');
+      expect(h.shared.fields.nameLocked === true).toBe(scenario !== 'editable');
     });
+
+  it.each([true, false])('the startup restore respects the confirmed visit receipt (%s)', matched => {
+    const payload = preferences();
+    payload.name = 'Fikcyjny Piotr';
+    payload.visit = { version: 1, visitId: 'fictional-visit', patientId: null, origin: 'explicit' };
+    const h = documentHarness({ shared: { main: payload } });
+    const fields = { name: payload.name, sex: 'F' };
+    h.win.VildaPersistence.readSharedPersist = () => ({ root: fields, byId: fields });
+    h.win.VildaPrzerwanaPraca = { matchesRestoredMainSession: (doc, data) =>
+      matched && doc === h.win.document && data.visit.visitId === payload.visit.visitId };
+    expect(h.restore()).toBe(true);
+    expect(h.fields.get('sex').disabled).toBe(!matched);
+  });
 
   it('preserves the existing lock when an anonymous record is explicitly imported', () => {
     const h = documentHarness();
