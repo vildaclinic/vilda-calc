@@ -197,7 +197,16 @@ const fileRestorePresentationChanges = [
     settleInitialMainSessionRestore(true,"superseded-load");
   }`, '  if(result===true&&explicit)settleInitialMainSessionRestore(true,"superseded-load");'],
 ];
+// The authenticated working copy can defer its native form after the original
+// startup has settled. Verify the full public getter and surrounding exports.
+const readinessLabel = 'Expose only pending restoration readiness for strict live-chart ownership gating';
+const earlierReadiness = currentCheckVariants.get(readinessLabel).anchor;
+const confirmedTabReadiness = earlierReadiness.replace('||intakeRestoreReadiness().pending',
+  '||r.VildaAuthUI?.isTabFormRestorePending?.()===true||intakeRestoreReadiness().pending');
 function sourceForCurrentAnchor(source, label) {
+  if (label === readinessLabel && source.split(confirmedTabReadiness).length === 2) {
+    return source.replace(confirmedTabReadiness, earlierReadiness);
+  }
   if (label !== 'Scope only main-session apply; normal loads retain immediate presentation'
       || !fileRestorePresentationChanges.every(([added]) => source.split(added).length === 2)) return source;
   return fileRestorePresentationChanges.reduce((result, [added, original]) => result.replace(added, original), source);
