@@ -617,7 +617,11 @@ przez Start → Szybka ścieżka.
 Przed „Zapisz pacjenta” przejście do Jednostek lab. nadal pyta o odrzucenie danych.
 Przycisk działa w powłoce aplikacji (`app.html`). Na samodzielnej stronie przy
 wyłączonej powłoce jest ukryty, bo otwarta wizyta nie przechodzi tam do przelicznika
-i wynik nie byłby dopięty do wizyty. Wyniki obliczeń i normy bez zmian.
+i wynik nie byłby dopięty do wizyty. Od 2026-12-03 (P-BLOKADA-POWLOKI) blokada z
+bezczynności i „Wyloguj się” zostawiają kartę w powłoce, na Starcie z ekranem
+logowania, więc po ponownym zalogowaniu przycisk jest na swoim miejscu. Wcześniej karta
+przechodziła wtedy na samodzielną stronę i przycisku brakowało do ponownego wejścia
+na `app.html`. Wyniki obliczeń i normy bez zmian.
 
 ## Informacja do wydania: kopiowanie podsumowania z pokwitowania Szybkiej ścieżki
 
