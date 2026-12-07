@@ -110,9 +110,8 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
     page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await settled(page);
   await check(page, 'klirens-A', async () => {
-    const state = await observed(page);
-    expect(state.patientId).toBe(idA);
-    expect(state.form).toMatchObject({ age: '13', weight: '46', height: '158' });
+    await expect.poll(() => observed(page), { message: 'odblokowany formularz Klirensu odtworzył pomiary pacjenta A' })
+      .toMatchObject({ patientId: idA, form: { age: '13', weight: '46', height: '158' } });
   });
 
   await loadFromDirectory(page, idB);
