@@ -1240,6 +1240,7 @@
      "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 0,
@@ -1312,6 +1313,7 @@
      "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 0,
@@ -1388,6 +1390,7 @@
       "set vilda-care-template-lifecycle-v1:<uid>"
      ],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 4,
@@ -2602,6 +2605,7 @@
      "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 0,
@@ -2665,6 +2669,7 @@
      "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 0,
@@ -2752,6 +2757,7 @@
       "set vilda-care-template-lifecycle-v1:<uid>"
      ],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 4,
@@ -3699,6 +3705,7 @@
      "sessionStorage": [
       "remove veph:cloud-only:per-user-v1",
       "remove vilda-cloud-only-session-v1",
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 0,
@@ -3760,6 +3767,7 @@
      "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 0,
@@ -3851,6 +3859,7 @@
      "sessionStorage": [
       "remove veph:cloud-only:per-user-v1",
       "remove vilda-cloud-only-session-v1",
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-vault-session-v2"
      ],
      "krypto": 4,
@@ -4690,6 +4699,7 @@
      "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-ephemeral-session-v1",
       "remove vilda-vault-session-v2"
      ],
@@ -4736,6 +4746,7 @@
      "indexedDB": [],
      "localStorage": [],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-ephemeral-session-v1",
       "remove vilda-vault-session-v2"
      ],
@@ -4794,6 +4805,7 @@
       "set vilda-care-template-lifecycle-v1:<uid>"
      ],
      "sessionStorage": [
+      "remove vilda-cold-tab-work-v1",
       "remove vilda-ephemeral-session-v1",
       "remove vilda-vault-session-v2"
      ],
