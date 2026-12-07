@@ -176,9 +176,12 @@ export function verifyClinicalWorkspaceModules(repository = ROOT) {
   if (!pack || pack.path !== prefix + 'precache-' + pack.sha256.slice(0, 12) + '.json') fail('precache archive path');
   const packed = readFileSync(resolve(repository, pack.path));
   if (packed.byteLength !== pack.byteLength || digest(packed) !== pack.sha256) fail('precache archive changed');
-  const expected = JSON.stringify({ schemaVersion: 1, files: manifest.files.concat(historical).map(entry => ({
-    path: entry.path, sha256: entry.sha256, source: readFileSync(resolve(repository, entry.path), 'utf8')
-  })) }) + '\n';
+  const unique = new Set();
+  const expected = JSON.stringify({ schemaVersion: 2, files: manifest.files.concat(historical).map(entry => {
+    const source = unique.has(entry.sha256) ? null : readFileSync(resolve(repository, entry.path), 'utf8');
+    unique.add(entry.sha256);
+    return { path: entry.path, sha256: entry.sha256, source };
+  }) }) + '\n';
   if (packed.toString('utf8') !== expected) fail('precache archive differs from original module bytes');
   return files.length;
 }

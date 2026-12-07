@@ -5319,3 +5319,31 @@ wydanie. Granicę obu transportów sprawdza `node tools/check_clinical_workspace
 Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
 od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
 częściach powłoki.
+
+### Pierwszy import dziennika i podgląd kopii chronionej kartoteki
+
+Źródłem rodziny `de2941385723` jest `vildaclinic/vilda-source` w rewizji
+`ca8c264ef2b353a21a868758f7418fd04b93a960`. Składacz bierze opublikowany adapter,
+przypisania rekordów i bazę sejfu z `vilda-calc@f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`.
+W katalogu zawierającym osobne checkouty tych dwóch rewizji odtwórz wydanie na kopii bazy.
+
+```sh
+mkdir odtworzony-runtime
+git -C vilda-calc archive HEAD | tar -x -C odtworzony-runtime
+(cd vilda-source && npm ci)
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime --check
+```
+
+Do publicznego PR wchodzą nowy katalog z pakietem precache, manifest, adres rodziny w sejfie
+i konfiguracja precache workera. `tests/fixtures/workspace-recovery-source-delta.json` odtwarza
+pełne bajty sejfu po zmianie jedynego adresu importu. Nad tym obrazem leży warstwa uprawnień
+edytora szablonów Notatnika (`tools/notebook-vault-delta.mjs`, poza fragmentem natywnym), więc
+opublikowany sejf powstaje z obu warstw po kolei. `node tools/build-patient-record-workspace.mjs`
+weryfikuje teraz historyczną rodzinę `4e66d55ea4b2` i jej dokładny fragment sejfu.
+`node tools/check_clinical_workspace_boundary.mjs` sprawdza bajty wszystkich 51 modułów bieżących,
+304 historycznych, archiwum i bazę sejfu. Archiwum kliniczne w formacie 2 zawiera treść
+dla pierwszego wystąpienia każdego SHA-256. Dalsze adresy o tym samym skrócie wskazują
+te bajty przez pole `source: null`. Worker sprawdza skrót całego pakietu, każdy adres oraz
+skrót pełnej treści, zanim zapisze którykolwiek moduł. Dotychczasowe wydania pobierają
+swoje przypięte archiwa w formacie 1. Wersje nadaje `npm run podbij-wersje` względem `origin/audyt`.
