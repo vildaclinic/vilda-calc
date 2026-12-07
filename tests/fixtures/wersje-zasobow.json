@@ -736,8 +736,8 @@
   "sha256": "24ab70d3edfeacc4bdba4b0333c61085b2bd4c2279397f5682e2f69e62635a32"
  },
  "docpro_state_persist.js": {
-  "v": 11,
-  "sha256": "ff2838ab0578fc8da1a73afc6de8a54b53f283170ea3193523648d9046623833"
+  "v": 12,
+  "sha256": "e4de712a344ba2f3fc7300a0f583d77294ce97e05140fbf867c2717ab6a32889"
  },
  "ds_lms.js": {
   "v": 4,
@@ -1169,7 +1169,7 @@
  },
  "vilda_auth_ui.js": {
   "v": 598,
-  "sha256": "b2fbccdee28508770c86f46d9e1e1fcd37b18a4d5aadd32382d1348b672ab90f"
+  "sha256": "f8341d3ec715913fca79418a950919cfa25fdf958d417d23a7df2c119509622e"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -2044,8 +2044,8 @@
   "sha256": "cb10c50e8d6643fa2dc48b01acf84d346166862184285358a25a6bc15c4342e6"
  },
  "vilda_persist_runtime.js": {
-  "v": 33,
-  "sha256": "fbe2ffbd1496bdb6c58a46846c94383e9111d79e048b432a8078fba40741414b"
+  "v": 34,
+  "sha256": "c97b07db1adaf2e1b6df894e956482251522b597a17b371f523d6f2ffebc75e6"
  },
  "vilda_persistence_adapter.js": {
   "v": 43,
@@ -2113,7 +2113,7 @@
  },
  "vilda_przerwana_praca.js": {
   "v": 2,
-  "sha256": "3852d97677a433d277e0dc5062ee727dc4a4024bbbdd9c502d6e6375c13d579f"
+  "sha256": "d141efae95ce50a6a036edb98a5c45bfa56f45709f34041c4e35f89c26d7fbe1"
  },
  "vilda_pubertal_status.js": {
   "v": 6,
