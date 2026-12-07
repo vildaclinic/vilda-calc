@@ -257,15 +257,6 @@ for (const { shell, trigger } of [
         expect(stored, 'aktualizacja nie zapisuje edycji ani nowej migawki w sejfie').toEqual(observations.savedVault);
         expect(stored[0].payload.bp.systolic).toBe(120);
       } catch (error) {
-        if (owner && !owner.isDetached?.()) console.log('DIAG-CONTEXT', await owner.evaluate(() => ({
-          state: window.VildaSaveStatusIndicator?.getCurrentDecision(), panel: window.VildaPanelPacjent?.wlasciciel?.(),
-          stale: window.VildaPanelPacjent?.nieaktualny?.(), target: sessionStorage.getItem('vildaCurrentPatientId'),
-          ready: window.VildaAuthUI?.isBootReady(), active: window.VildaProAccess?.hasAccess(),
-          actual: document.querySelector('[data-vhome-screen]')?.dataset?.vhomeScreen,
-          header:document.getElementById('vhomeGabinetHeader')?.hidden, landing:document.getElementById('vhomeGabinetStart')?.hidden,
-          sameAccount: window.VildaProAccess?.getSnapshot()?.userId===window.VildaVault?.getCurrentUser()?.userId,
-          plan: window.VildaProAccess?.getSnapshot()?.plan
-        })));
         try { if (owner && !owner.isDetached?.()) observations.failure = await observed(page, owner); } catch { /* dokument w trakcie reload */ }
         await testInfo.attach('patient-status-pwa-update', {
           body: JSON.stringify(observations, null, 2), contentType: 'application/json',
