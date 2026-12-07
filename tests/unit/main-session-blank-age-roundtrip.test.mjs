@@ -396,3 +396,34 @@ describe('explicit native Save keeps the unknown/zero age boundary', () => {
     expect(h.fields.get('age').value).toBe('0'); expect(h.fields.get('ageMonths').value).toBe('');
   });
 });
+
+describe('authenticated anonymous history-table restore', () => {
+  it.each([
+    ['advanced', true, false], ['basic', false, true], ['empty', false, false],
+    ['ordinary restore', false, false], ['archived patient', false, false], ['expired session', false, false],
+  ])('rehydrates only a matching source with history (%s)', (scenario, advancedExpected, basicExpected) => {
+    const row = { ageMonths: 144, height: 153, weight: 40 };
+    const payload = { version: 1, user: { age: 13, height: 158, weight: 46 },
+      visit: { version: 1, visitId: 'fictional-history-visit', patientId: scenario === 'archived patient' ? 'fictional-other' : null },
+      advanced: { data: { measurements: ['empty', 'basic'].includes(scenario) ? [] : [row] } },
+      growthBasic: { data: { measurements: scenario === 'basic' ? [row] : [] } } };
+    const h = documentHarness({ shared: { main: payload } });
+    const advanced = vi.fn(), basic = vi.fn();
+    h.win.vildaRehydrateBasicGrowthFromState = basic;
+    h.api.initMainSessionPersistence({ vildaAppOnReady() {}, collectUserData: h.collect,
+      applyLoadedData(data, flags) {
+        if (scenario === 'expired session') h.win.VildaVault.assertSyncOperationSession = () => { throw new Error('Fictional expired session'); };
+        return h.apply(data, { ...flags, rehydrateAdvancedFromState: advanced });
+      } });
+    expect(h.win.vildaSession.restore('fictional-other-account')).toBe(false);
+    expect(advanced).not.toHaveBeenCalled();
+    expect(basic).not.toHaveBeenCalled();
+    h.win.vildaSession.restore(scenario === 'ordinary restore' ? undefined : 'fictional-blank-age-account');
+    // The input tables are materialized before the later ordinary calculation pass.
+    const advancedRows = advanced.mock.calls.find(([options]) => options?.skipRecalc);
+    const basicRows = basic.mock.calls.find(([options]) => options?.skipRecalc);
+    expect(Boolean(advancedRows)).toBe(advancedExpected);
+    expect(Boolean(basicRows)).toBe(basicExpected);
+    if (basicExpected) expect(basicRows[0].data.measurements).toEqual([row]);
+  });
+});
