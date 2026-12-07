@@ -1,5 +1,6 @@
 import { test, expect } from '@playwright/test';
-import { createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -76,8 +77,16 @@ for (const width of [390, 1440]) {
     await frame.locator('#height').blur();
     await frame.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().state === 'dirty');
     // The visit's encrypted resume intent did not survive; the form session did.
-    await frame.evaluate(() => window.VildaUiIntents.clear('open-encounter'));
-    await page.reload({waitUntil: 'load'});
+    expect(await frame.evaluate(() => window.VildaUiIntents.clear('open-encounter'))).toBe(true);
+    await expect.poll(() => frame.evaluate(async () => {
+      const box = JSON.parse(sessionStorage.getItem('vilda-cold-tab-work-v1'));
+      if (!box) return null;
+      const copy = await VildaVault.decryptPayloadForCurrentUser(box.iv, box.data);
+      const form = JSON.parse(copy.session[VildaPersistence.KEYS.MAIN_SESSION]);
+      return { patient: copy.session.vildaCurrentPatientId, height: form?.user?.height,
+        resume: copy.session['vilda:openEncounter'] };
+    })).toEqual({ patient: ids.a, height: 154, resume: null });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil: 'load'}));
     const start = await shellFrame(page, 'Start');
     await useSavedFixturePlan(page, start);
     await expect(start.locator('[data-vhome-screen="start"]')).toBeVisible();
