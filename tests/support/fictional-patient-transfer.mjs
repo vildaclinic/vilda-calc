@@ -13,8 +13,8 @@ export async function signFictionalTransfer(context, kind, payload) {
 
 const testAccounts = new WeakMap(), testWindows = new WeakMap();
 
-export async function createFictionalRecordUser(win, account, password, options) {
-  const crypto = win.VildaCrypto, key = crypto.generateMasterKeyBytes();
+export async function createFictionalRecordUser(win, account, password, options, fixtureKey) {
+  const crypto = win.VildaCrypto, key = fixtureKey ?? crypto.generateMasterKeyBytes();
   let first = true;
   win.VildaCrypto = {...crypto, generateMasterKeyBytes() {
     if (!first) return crypto.generateMasterKeyBytes();

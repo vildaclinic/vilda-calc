@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-SYNC-WLASCICIEL — właściciel wersji w scalaniu synchronizacji na prawdziwym IndexedDB i prawdziwych Web Locks.
@@ -37,11 +37,51 @@ async function otworzSejf(page) {
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  // One fictional account and an independent producer of the authored wire
+  // records below. Keep its test-only key in the runner across the cold login.
+  const seed = Array.from(crypto.getRandomValues(new Uint8Array(32)));
+  const userId = await page.evaluate(async ({ password, seed }) => {
+    const { createFictionalRecordUser } = await import('/tests/support/fictional-patient-transfer.mjs');
+    const user = await createFictionalRecordUser(window, {}, password, { label: 'e2e', iterations: 10000 }, Uint8Array.from(seed));
+    return user.userId;
+  }, { password: HASLO, seed });
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony
+  await page.evaluate(async ({ userId, seed }) => {
+    const { signFictionalTransfer } = await import('/tests/support/fictional-patient-transfer.mjs');
+    const assertOwner = () => {
+      if (window.VildaVault.getCurrentUser()?.userId !== userId) throw Error('Zmiana konta w fiksturze własności wersji.');
+    };
+    const producer = await window.VildaPatientRecordCrypto.forAccount(Uint8Array.from(seed), assertOwner);
+    window.__mergeFictionalOwnership = async (payload, options) => {
+      assertOwner();
+      const signed = await signFictionalTransfer(producer, 'full', payload);
+      return window.VildaVault.mergeSyncPayload(signed, options);
+    };
+  }, { userId, seed });
+  seed.fill(0);
+  return userId;
+}
+
+// Hold the actual per-patient exclusive lock for one production operation.
+async function holdNextPatientLock(page, patientId) {
+  await page.evaluate(patientId => {
+    const locks = navigator.locks, request = locks.request.bind(locks);
+    let resolve;
+    const release = new Promise(done => { resolve = done; });
+    window.__wstrzymana = false;
+    window.__pusc = resolve;
+    locks.request = function (name, ...args) {
+      if (name !== 'vilda-save-pat:' + patientId) return request(name, ...args);
+      const callback = args.pop();
+      return request(name, ...args, async lock => {
+        if (lock && !window.__wstrzymana) {
+          window.__wstrzymana = true;
+          await release;
+        }
+        return callback(lock);
+      });
+    };
+  }, patientId);
 }
 
 test('scalanie synchronizacji nie zabiera wersji spod innej karty bez porównania (IndexedDB, Web Locks)', async ({ page }) => {
@@ -82,7 +122,7 @@ test('scalanie synchronizacji nie zabiera wersji spod innej karty bez porównani
     kartaX.snapshots.push({ snapshotId: x3, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66, 72]) });
     kartaX.lastSavedAtISO = teraz;
     kartaX.snapshotCount = 3;
-    await V.mergeSyncPayload(lad1);
+    await window.__mergeFictionalOwnership(lad1);
     const po1 = await stan();
     // 2. Ładunek z poprawioną x1 (rev 5) pod X — nowszy rekord przenosi x1 spod Y.
     await czekaj(5);
@@ -91,7 +131,7 @@ test('scalanie synchronizacji nie zabiera wersji spod innej karty bez porównani
     const s1 = kY.snapshots.find((s) => s.snapshotId === x1);
     kY.snapshots = kY.snapshots.filter((s) => s.snapshotId !== x1);
     kX.snapshots.push(Object.assign({}, s1, { rev: 5, updatedAtISO: new Date().toISOString(), payload: rekord([61]) }));
-    await V.mergeSyncPayload(lad2);
+    await window.__mergeFictionalOwnership(lad2);
     const po2 = await stan();
     const wx1 = (await V.getPatient(X)).snapshots.find((s) => s.snapshotId === x1);
     return {
@@ -137,15 +177,18 @@ test('delta karty celu „Scal pacjentów”, potem osobna delta nagrobka: żadn
     // nowa wersja ym, bez nagrobków (jak buildPatientDelta).
     const teraz = new Date().toISOString();
     const kX = p0.patients.find((p) => p.patientId === X), kY = kopia(p0.patients.find((p) => p.patientId === Y));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
+    for (const snapshot of kX.snapshots) {
+      const payload = { ...snapshot.payload, visit: { ...snapshot.payload.visit, patientId: Y } };
+      kY.snapshots.push({ ...snapshot, payload, rev: (snapshot.rev || 0) + 1 });
+    }
     const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
     kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66]) });
     kY.lastSavedAtISO = teraz;
     kY.snapshotCount = kY.snapshots.length;
-    await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kY], tombstones: [] });
+    await window.__mergeFictionalOwnership({ schemaVersion: p0.schemaVersion, patients: [kY], tombstones: [] });
     await czekaj(5);
     // Potem osobna delta nagrobka X (jak buildTombstoneDelta).
-    await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] });
+    await window.__mergeFictionalOwnership({ schemaVersion: p0.schemaVersion, patients: [], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] });
     const lista = await V.listPatients();
     const eY = lista.find((p) => p.patientId === Y);
     const pY = await V.getPatient(Y);
@@ -194,14 +237,17 @@ test('przypięta x2 w X, delta Y, potem delta nagrobka X z kartą Y: x2 pod Y z 
     // nagrobek X razem z kartą Y (jak buildTombstoneDelta po scaleniu).
     const teraz = new Date().toISOString();
     const kX = p0.patients.find((p) => p.patientId === X), kY = kopia(p0.patients.find((p) => p.patientId === Y));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
+    for (const snapshot of kX.snapshots) {
+      const payload = { ...snapshot.payload, visit: { ...snapshot.payload.visit, patientId: Y } };
+      kY.snapshots.push({ ...snapshot, payload, rev: (snapshot.rev || 0) + 1 });
+    }
     const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
     kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66]) });
     kY.lastSavedAtISO = teraz;
     kY.snapshotCount = kY.snapshots.length;
-    await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kopia(kY)], tombstones: [] });
+    await window.__mergeFictionalOwnership({ schemaVersion: p0.schemaVersion, patients: [kopia(kY)], tombstones: [] });
     await czekaj(5);
-    const r2 = await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kopia(kY)], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] });
+    const r2 = await window.__mergeFictionalOwnership({ schemaVersion: p0.schemaVersion, patients: [kopia(kY)], tombstones: [{ patientId: X, deletedAtISO: new Date().toISOString() }] });
     const lista = await V.listPatients();
     const pY = await V.getPatient(Y);
     const sx2 = pY ? pY.snapshots.find((s) => s.snapshotId === x2.snapshotId) : null;
@@ -270,7 +316,7 @@ test('łańcuch „Scal pacjentów” X → Y → Z, poprawka x1 w X z drugiego 
     kX.snapshots = kX.snapshots.map((s) => (s.snapshotId === x1
       ? Object.assign({}, s, { rev: 1, updatedAtISO: teraz, savedAtISO: teraz, payload: rekord([61]) }) : s));
     kX.lastSavedAtISO = teraz;
-    const wynikScalania = await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kX], tombstones: [] });
+    const wynikScalania = await window.__mergeFictionalOwnership({ schemaVersion: p0.schemaVersion, patients: [kX], tombstones: [] });
     const lista = await V.listPatients();
     const pZ = await V.getPatient(Z);
     const s1 = pZ.snapshots.find((s) => s.snapshotId === x1);
@@ -339,7 +385,7 @@ test('łańcuch „Scal pacjentów” X → Y → Z, poprawka bieżącego pomiar
       return Object.assign({}, s, { rev: 1, updatedAtISO: teraz, savedAtISO: teraz, payload: pl });
     });
     kX.lastSavedAtISO = teraz;
-    const wynikScalania = await V.mergeSyncPayload({ schemaVersion: p0.schemaVersion, patients: [kX], tombstones: [] });
+    const wynikScalania = await window.__mergeFictionalOwnership({ schemaVersion: p0.schemaVersion, patients: [kX], tombstones: [] });
     const po = await V.getLatestSnapshot(z.id);
     const pZ = await V.getPatient(z.id);
     const x2 = pZ.snapshots.find((s) => s.snapshotId === x.glowa);
@@ -443,8 +489,7 @@ test('„Scal pacjentów” z deltą Y 30–60 tys. znaków: serwer dostaje i de
 
 // Uwaga Codex P1 do #689: wersja spod karty z wygrywającym nagrobkiem („zabierz”) w dwóch kartach przeglądarki,
 // na prawdziwym IndexedDB i prawdziwych Web Locks. Karta B poprawia x1 w X (updateSnapshotPayload, blokada
-// `vilda-save-pat:X`) i stoi między odczytem x1 a zapisem — wstrzymana na szyfrowaniu treści (VildaCrypto.encryptString
-// tej karty), więc trzyma blokadę X. Karta A scala ładunek urządzenia, które zrobiło „Scal pacjentów” X → Y: Y z x1 i x2
+// `vilda-save-pat:X`) i stoi przed zapisem x1 — wstrzymana pod blokadą pozyskaną przez tę operację, więc trzyma blokadę X. Karta A scala ładunek urządzenia, które zrobiło „Scal pacjentów” X → Y: Y z x1 i x2
 // w rewizji podbitej przy scaleniu, nowa ym i nagrobek X późniejszy niż ostatni zapis X (X w zbiorze N). Dotąd A
 // przenosiła x1 pod Y od razu, pod samą blokadą Y; poprawka B zapisywała x1 z powrotem pod X, a usunięcie X kasowało
 // ją razem z kartą (IndexedDB usuwa wersje po indeksie karty): Y licznik 5 przy 4 wersjach, x1 nigdzie. Teraz A
@@ -452,19 +497,7 @@ test('„Scal pacjentów” z deltą Y 30–60 tys. znaków: serwer dostaje i de
 // [CZERWONY na 32b6557: x1 pod Y już w trakcie poprawki B, na końcu x1 nigdzie, Y 5/4]. Dane FIKCYJNE.
 test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y z poprawką, nic nie ginie (IndexedDB, Web Locks, dwie karty)', async ({ page, context }) => {
   test.setTimeout(90_000);
-  await page.addInitScript(() => {
-    try {
-      window.localStorage.setItem('vilda-terms-accepted-v1',
-        JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
-    } catch (_) { /* brak storage — pomiń */ }
-  });
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  const { userId } = await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1200);
+  const userId = await otworzSejf(page);
 
   const dane = await page.evaluate(async () => {
     const V = window.VildaVault;
@@ -486,7 +519,10 @@ test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y
     // Ładunek urządzenia po „Scal pacjentów” X → Y: wersje X pod Y (rev + 1), nowa głowa ym, nagrobek X.
     const teraz = new Date().toISOString();
     const kX = p0.patients.find((p) => p.patientId === X), kY = kopia(p0.patients.find((p) => p.patientId === Y));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
+    for (const snapshot of kX.snapshots) {
+      const payload = { ...snapshot.payload, visit: { ...snapshot.payload.visit, patientId: Y } };
+      kY.snapshots.push({ ...snapshot, payload, rev: (snapshot.rev || 0) + 1 });
+    }
     const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
     kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord([60, 66]) });
     kY.lastSavedAtISO = teraz;
@@ -495,7 +531,7 @@ test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y
     return { X, Y, x1: x.snapshotId, x2: x2.snapshotId, ym };
   });
 
-  // Karta B: to samo konto, poprawka x1 w X wstrzymana po odczycie x1 (na szyfrowaniu treści), z blokadą X.
+  // Karta B: to samo konto, poprawka x1 w X wstrzymana z pozyskaną blokadą X.
   const b = await context.newPage();
   await b.addInitScript(() => {
     try {
@@ -504,22 +540,9 @@ test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y
     } catch (_) { /* brak storage — pomiń */ }
   });
   await b.goto('/index.html', { waitUntil: 'load' });
-  await b.waitForFunction(() => Boolean(window.VildaVault));
-  await b.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await navigateAsFictionalAccount(b, HASLO, () => b.reload({ waitUntil: 'load' }));
-  await b.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await b.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await b.waitForTimeout(1200);
+  await unlockFictionalAccount(b, HASLO, userId);
+  await holdNextPatientLock(b, dane.X);
   await b.evaluate(({ X, x1 }) => {
-    const C = window.VildaCrypto, oryg = C.encryptString;
-    let uzbrojona = true, pusc = null;
-    const zwolnienie = new Promise((r) => { pusc = r; });
-    window.__wstrzymana = false;
-    window.__pusc = pusc;
-    C.encryptString = async function (...a) {
-      if (uzbrojona) { uzbrojona = false; window.__wstrzymana = true; await zwolnienie; }
-      return oryg.apply(this, a);
-    };
     const pomiar = (m) => ({ uid: `m-${m}`, ageMonths: m, ageYears: m / 12, height: 90 + m / 2, weight: 12 + m / 6 });
     window.__poprawka = window.VildaVault.updateSnapshotPayload(X, x1, {
       name: 'Testowy Jan',
@@ -534,7 +557,7 @@ test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y
     const V = window.VildaVault;
     const zajeta = (await navigator.locks.query()).held.some((l) => l.name === `vilda-save-pat:${X}`);
     window.__czeka = false;
-    window.__sync = V.mergeSyncPayload(window.__ladunek, { onLockWait: () => { window.__czeka = true; } })
+    window.__sync = window.__mergeFictionalOwnership(window.__ladunek, { onLockWait: () => { window.__czeka = true; } })
       .then((w) => ({ ok: true, dodane: w.addedSnapshotCount, usunieteKarty: w.deletedPatientCount }), (e) => ({ ok: false, blad: String(e && e.message) }));
     const koniec = Date.now() + 10_000;
     while (!window.__czeka && Date.now() < koniec) await new Promise((r) => { setTimeout(r, 20); });
@@ -574,7 +597,7 @@ test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y
 // P-SYNC-WLASCICIEL-2 (uwagi recenzentów do poprawki uwagi Codex P1): „Scal pacjentów” Y → Z w drugiej karcie
 // przeglądarki między decyzją „zabierz” a fazą przeniesień, na prawdziwym IndexedDB i prawdziwych Web Locks. Karta A
 // scala ładunek urządzenia, które zrobiło „Scal pacjentów” X → Y: Y z x1 i x2 (rev + 1) i nową ym, potem karta W (Wanda),
-// nagrobek X. Decyzja „zabierz” dla x1 i x2 zapada w kroku Y; scalanie stoi na szyfrowaniu karty W (po kroku Y, przed
+// nagrobek X. Decyzja „zabierz” dla x1 i x2 zapada w kroku Y; scalanie stoi pod blokadą karty W (po kroku Y, przed
 // fazą), a karta B robi wtedy „Scal pacjentów” Y → Z. Na pierwszej wersji poprawki (57dd05a) faza widziała nagrobek Y,
 // zostawiała x1 i x2 pod X, a usunięcie X kasowało je razem z kartą: Z 6/6, x1 i x2 nigdzie. Teraz idą za wersjami Y
 // pod Z, jak na 32b6557 (tam leżały już pod Y i „Scal pacjentów” zabierało je razem z Y). [CZERWONY na 57dd05a]
@@ -587,14 +610,7 @@ test('„Scal pacjentów” Y → Z w drugiej karcie w trakcie synchronizacji z 
         JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
     } catch (_) { /* brak storage — pomiń */ }
   };
-  await page.addInitScript(regulamin);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  const { userId } = await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1200);
+  const userId = await otworzSejf(page);
 
   const dane = await page.evaluate(async () => {
     const V = window.VildaVault;
@@ -618,7 +634,10 @@ test('„Scal pacjentów” Y → Z w drugiej karcie w trakcie synchronizacji z 
     const teraz = new Date().toISOString();
     const kX = p0.patients.find((p) => p.patientId === X);
     const kY = kopia(p0.patients.find((p) => p.patientId === Y)), kW = kopia(p0.patients.find((p) => p.patientId === W));
-    kX.snapshots.forEach((s) => { kY.snapshots.push(Object.assign({}, s, { rev: (s.rev || 0) + 1 })); });
+    for (const snapshot of kX.snapshots) {
+      const payload = { ...snapshot.payload, visit: { ...snapshot.payload.visit, patientId: Y } };
+      kY.snapshots.push({ ...snapshot, payload, rev: (snapshot.rev || 0) + 1 });
+    }
     const ym = `e2e-ym-${Math.random().toString(36).slice(2)}`;
     kY.snapshots.push({ snapshotId: ym, savedAtISO: teraz, rev: 0, updatedAtISO: null, payload: rekord('Jan', [60, 66]) });
     kY.lastSavedAtISO = teraz;
@@ -627,22 +646,10 @@ test('„Scal pacjentów” Y → Z w drugiej karcie w trakcie synchronizacji z 
     return { X, Y, Z, W, x1: x.snapshotId, x2: x2.snapshotId, ym };
   });
 
-  // Karta A: scalanie ładunku wstrzymane na szyfrowaniu karty W (po kroku Y w pętli, przed fazą przeniesień).
+  // Karta A: scalanie ładunku wstrzymane pod blokadą karty W (po kroku Y w pętli, przed fazą przeniesień).
+  await holdNextPatientLock(page, dane.W);
   await page.evaluate(() => {
-    const C = window.VildaCrypto, oryg = C.encryptString;
-    let uzbrojona = true, pusc = null;
-    const zwolnienie = new Promise((r) => { pusc = r; });
-    window.__wstrzymana = false;
-    window.__pusc = pusc;
-    C.encryptString = async function (...a) {
-      if (uzbrojona && a.some((q) => typeof q === 'string' && q.includes('Wanda'))) {
-        uzbrojona = false;
-        window.__wstrzymana = true;
-        await zwolnienie;
-      }
-      return oryg.apply(this, a);
-    };
-    window.__sync = window.VildaVault.mergeSyncPayload(window.__ladunek)
+    window.__sync = window.__mergeFictionalOwnership(window.__ladunek)
       .then((w) => ({ ok: true, dodane: w.addedSnapshotCount, usunieteKarty: w.deletedPatientCount }), (e) => ({ ok: false, blad: String(e && e.message) }));
   });
   await page.waitForFunction(() => window.__wstrzymana === true);
@@ -651,12 +658,7 @@ test('„Scal pacjentów” Y → Z w drugiej karcie w trakcie synchronizacji z 
   const b = await context.newPage();
   await b.addInitScript(regulamin);
   await b.goto('/index.html', { waitUntil: 'load' });
-  await b.waitForFunction(() => Boolean(window.VildaVault));
-  await b.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await navigateAsFictionalAccount(b, HASLO, () => b.reload({ waitUntil: 'load' }));
-  await b.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await b.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await b.waitForTimeout(800);
+  await unlockFictionalAccount(b, HASLO, userId);
   const scal = await b.evaluate(async ({ Y, Z }) => window.VildaVault.mergePatients(Y, Z)
     .then(() => 'ok', (e) => (e && (e.code || e.message)) || 'blad'), dane);
   await page.evaluate(() => { window.__pusc(); });
