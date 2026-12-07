@@ -49,7 +49,10 @@ async function otworz(page, { schowek = 'dziala' } = {}) {
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForFunction(() => Boolean(window.VildaPatientNarrativeUI) && typeof window.applyLoadedData === 'function');
+  await page.waitForFunction(() => window.VildaPatientNarrativeUI && typeof window.applyLoadedData === 'function'
+    && window.VildaVault.isUnlockSettled() && window.VildaAuthUI.isBootReady()
+    && !window.VildaDataImportExport.isMainSessionRestorePending() && !window.VildaDobAge.restorePending()
+    && !window.VildaPersistence.isClearInProgress());
 }
 
 // Historia z rekordu + pola formularza jak lekarz + tryb PRO prawdziwym przełącznikiem.
