@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { rawCareStorage } from '../support/care-plans-model-fixture.mjs';
 import { CARE_PANEL, CARE_WORKSPACE, mutatePlan, readPlan, selectPlan } from '../support/care-plans-fixture.mjs';
@@ -215,13 +215,16 @@ test('care templates discard unsaved RAM on F5 and ignore an old decoded result 
   await readyForPatient(page); await ensureTemplates(page);
   expect((await listTemplates(page)).map(value => value.templateId)).toEqual([item.templateId]);
   library = await openTemplates(page);
+  let releaseRead;
+  const completion = new Promise(resolve => { releaseRead = resolve; });
+  await page.exposeFunction('__fictionalWaitForTemplateRead', () => completion);
   await page.evaluate(() => {
     const original = window.VildaVault.getCarePlanTemplate;
     window.__fictionalTemplateReadWaiting = false; window.__fictionalTemplateReadFinished = false;
     window.VildaVault.getCarePlanTemplate = async function (...args) {
       const value = await original.apply(this, args);
       window.__fictionalTemplateReadWaiting = true;
-      await new Promise(resolve => { window.__fictionalReleaseTemplateRead = resolve; });
+      await window.__fictionalWaitForTemplateRead();
       window.__fictionalTemplateReadFinished = true; return value;
     };
   });
@@ -229,9 +232,14 @@ test('care templates discard unsaved RAM on F5 and ignore an old decoded result 
   await page.waitForFunction(() => window.__fictionalTemplateReadWaiting);
   await page.evaluate(() => window.VildaVault.lock());
   await expect(page.locator('.vct-dialog')).toHaveCount(0);
-  await createSecondTemplateAccount(page);
-  await page.evaluate(() => window.__fictionalReleaseTemplateRead());
-  await page.waitForFunction(() => window.__fictionalTemplateReadFinished);
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && !window.VildaVault.isUnlocked());
+  const second = await createSecondTemplateAccount(page);
+  await unlockFictionalAccount(page, TEMPLATE_FIXTURE_PASSWORD, second.userId);
+  releaseRead();
+  // A full lock can replace the document which decoded the result. A
+  // surviving document must finish that same read before we inspect the UI.
+  await page.waitForFunction(() => !Object.hasOwn(window, '__fictionalTemplateReadWaiting')
+    || window.__fictionalTemplateReadFinished);
   await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
   await expect(page.locator('.vct-dialog')).toHaveCount(0);
   await navigateAsFictionalAccount(page, TEMPLATE_FIXTURE_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyForPatient(page); await ensureTemplates(page);

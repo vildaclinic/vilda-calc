@@ -157,9 +157,9 @@ export async function readyForPatient(frame, { pro, entitlementFromServer = fals
     && !window.VildaDobAge.restorePending());
 }
 
-export async function createFictionalAccount(page, { shell = false, waitForAccountReadyBeforeReload = false, pwzNumber = '0000000', pro = true } = {}) {
+export async function createFictionalAccount(page, { shell = false, standalonePath = '/index.html', waitForAccountReadyBeforeReload = false, pwzNumber = '0000000', pro = true } = {}) {
   await fixturePreferences(page, { pwzNumber, pro });
-  await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
+  await page.goto(shell ? '/app.html#/start' : standalonePath, { waitUntil: 'load' });
   let frame = shell ? await shellFrame(page) : page;
   await frame.waitForFunction(() => Boolean(window.VildaVault));
   const created = await frame.evaluate(password => window.VildaVault.createUser(password, {

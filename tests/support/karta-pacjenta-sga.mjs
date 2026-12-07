@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { openPatientOverview } from './gabinet-visit-navigation.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, loadPatient, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from './unlock-fictional-account.mjs';
 
 export const SGA_TILE = '[data-patient-sga-tile]';
 export const SGA_DIALOG = '.vilda-patient-sga-dialog';
@@ -10,16 +11,13 @@ export const SGA_INPUT = Object.freeze({ sex: 'male', weeks: '34', days: '2', we
 // grants PRO to its fictional account; SGA calculation, capture, save and UI run
 // their production code without substituting an engine or an assessment.
 export async function openSgaFixture(page, { shell = false } = {}) {
-  const created = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
-  let frame;
+  const created = await createFictionalVault(page, { shell, standalonePath: '/docpro.html', waitForAccountReadyBeforeReload: true });
+  let frame = created.frame;
   if (shell) {
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     frame = await shellFrame(page, 'DocPro');
-  } else {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
-    frame = page;
+    await readyForPatient(frame);
   }
-  await readyForPatient(frame);
   const confirmation = frame.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
   await loadPatient(frame, created.ids.a, 'restore');
@@ -85,10 +83,13 @@ export async function saveSga(frame, patientId) {
   } else {
     expect(after.snapshotCount, 'an explicit save produces a saved patient version').toBeGreaterThan(before.snapshotCount);
   }
-  // Let the real success toast finish before measuring/photographing the UI;
-  // in app.html its owner is the outer shell rather than the DocPro frame.
-  await expect(frame.locator('#vildaDymek:visible, #vildaSaveFeedback:visible')).toHaveCount(0, { timeout: 10_000 });
-  if (typeof frame.page === 'function') await expect(frame.page().locator('#vildaDymek:visible, #vildaSaveFeedback:visible')).toHaveCount(0, { timeout: 10_000 });
+  // The save receipt can remain visible until explicitly dismissed. In the
+  // shell the notification belongs to the outer document.
+  for (const owner of typeof frame.page === 'function' ? [frame, frame.page()] : [frame]) {
+    const close = owner.locator('#vildaSaveFeedback[data-state="saved"] #vildaSaveFeedbackClose');
+    if (await close.isVisible()) await close.click();
+    await expect(owner.locator('#vildaDymek:visible, #vildaSaveFeedback:visible')).toHaveCount(0, { timeout: 10_000 });
+  }
   return after;
 }
 
@@ -145,7 +146,7 @@ export async function openStatusCard(owner, patientId) {
 export async function goToSgaCard(page, fixture, route) {
   let owner = fixture.frame;
   if (route === 'index') {
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
     owner = page;
     await readyForPatient(owner);
   }
