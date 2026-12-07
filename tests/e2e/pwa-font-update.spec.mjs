@@ -58,7 +58,7 @@ test('aktualizacja zachowuje inne wpisy offline i ładuje lokalny Inter w przeli
     stopped = true;
     await context.setOffline(true);
     await page.goto(site.origin + '/przelicznik-jednostek.html', { waitUntil: 'load' });
-    const characters = 'ĄĆĘŁŃÓŚŹŻąćęłńóśźżµμ²³±≤≥×βΔ°‰';
+    const characters = 'ĄĆĘŁŃÓŚŹŻąćęłńóśźżµμ²³±≤≥×βΔ°‰✓●⅓';
     await page.evaluate(async text => {
       const probe = document.createElement('span');
       probe.id = 'font-glyph-check';

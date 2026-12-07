@@ -8169,12 +8169,12 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a8e5f5dc98e2.json",
-  "sha256": "a8e5f5dc98e22fc176facee03587b0580825d96631796adc72f6ba04df30b615",
+  "url": "/runtime/visit-ui-precache/precache-ff5b2142b4cb.json",
+  "sha256": "ff5b2142b4cb5ad1c3de273e35f1d601c50d244961d3d0e03cc886697c15df67",
   "files": [
     {
       "url": "/inter-font.css?v=1",
-      "sha256": "510acd46189e4d0d7078b40f62a5f9dc104c6d92a4d890259d22e6ceb32c427f"
+      "sha256": "efb033c80f6d962e4b82b9b651a43962710c4f91c2302b0e89a2b61108a96b60"
     },
     {
       "url": "/vilda_ui_intents.js?v=5",

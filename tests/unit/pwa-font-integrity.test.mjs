@@ -14,7 +14,8 @@ it('kalkulatory i powłoka ładują z wydania przypięty arkusz i lokalny font I
   expect(entry?.sha256).toBe(createHash('sha256').update(read(stylesheet)).digest('hex'));
   // Published Inter v4.1, docs/font-files/InterVariable.woff2, unmodified.
   expect(createHash('sha256').update(read(font)).digest('hex')).toBe('693b77d4f32ee9b8bfc995589b5fad5e99adf2832738661f5402f9978429a8e3');
-  expect(read(stylesheet).toString()).toContain(`url("${font}")`);
+  const sources = [...read(stylesheet).toString().matchAll(/url\("([^"]+)"\)/g)].map(match => match[1]);
+  expect(sources).toEqual([expect.stringMatching(/^data:font\/woff2;base64,/)]);
 
   const fontPages = new Set([
     'app.html', 'docpro.html', 'homa-ir.html', 'index.html', 'kalkulator-klirens.html',
