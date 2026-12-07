@@ -1,4 +1,4 @@
-import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test as base } from '@playwright/test';
 import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, loadPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
@@ -104,6 +104,33 @@ async function saveInputs(owner, { weight, systolic }) {
   }, { expectedWeight: weight, expectedSystolic: systolic }), { timeout: 20_000 }).toEqual({
     ready: true, state: 'saved', inputsPublished: true,
   });
+  const fingerprint = await owner.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint());
+  expect(fingerprint).toBeTruthy();
+  return { patientId: receipt.patientId, snapshotId: receipt.snapshotId, fingerprint };
+}
+
+async function reopenConfirmedVisit(owner, saved) {
+  const landing = owner.locator('#vhomeGabinetStart [data-entry="office"]');
+  const analysis = owner.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Analiza', exact: true });
+  await expect(landing.or(analysis).or(owner.locator('#weight')).filter({ visible: true }).first()).toBeVisible();
+  if (!(await landing.isVisible())) {
+    await showResumedVisitAnalysis(owner, 'restore');
+    return;
+  }
+  // A cold standalone Gabinet shows its launcher before opening any form.
+  // Confirm the authenticated draft against the exact pre-reload save and
+  // the latest encrypted snapshot before choosing the same visit again.
+  await expect.poll(() => owner.evaluate(async ({ patientId, snapshotId, fingerprint }) => {
+    if (!window.VildaVault.isUnlocked() || sessionStorage.getItem('vildaCurrentPatientId') !== patientId) return false;
+    const main = window.VildaPersistence.readMainSession();
+    const reference = JSON.parse(sessionStorage.getItem('vilda-save-ref-v1'));
+    const [latest] = (await window.VildaVault.getPatient(patientId)).snapshots;
+    return latest?.snapshotId === snapshotId && main?.visit?.patientId === patientId
+      && latest.payload.visit?.visitId === main.visit.visitId && reference?.dirty === false
+      && reference.fp === fingerprint && window.VildaSaveStatusIndicator._computeCanonicalFingerprint() === fingerprint;
+  }, saved)).toBe(true);
+  await openPatientOverview(owner, saved.patientId);
+  await openVisitAnalysis(owner, 'restore');
 }
 
 async function deployAndUpdate(page, server) {
@@ -151,7 +178,7 @@ for (const { shell, trigger } of [
         const userId = await owner.evaluate(() => window.VildaVault.getCurrentUser().userId);
         await loadPatient(owner, fixture.ids.a, 'restore', { clear: true });
         await settled(owner);
-        await saveInputs(owner, { systolic: 118 });
+        const initialSave = await saveInputs(owner, { systolic: 118 });
         await page.waitForFunction(() => Boolean(navigator.serviceWorker.controller), null, { timeout: 120_000 });
         // Aktualizacja dotyczy wizyty, która już rozpoczęła się pod kontrolą SW.
         await page.reload({ waitUntil: 'load' });
@@ -174,7 +201,7 @@ for (const { shell, trigger } of [
         }
         // Ukryte panele powstały dla wcześniejszego pomiaru. Aktywny Start
         // zapisuje nowy pomiar tego samego pacjenta i jego rzeczywistą datę.
-        await showResumedVisitAnalysis(owner, 'restore');
+        await reopenConfirmedVisit(owner, initialSave);
         await saveInputs(owner, { weight: 47, systolic: 120 });
         observations.saved = await observed(page, owner);
         const saved = observations.saved.clinical;
