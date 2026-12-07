@@ -1,0 +1,63 @@
+function NotebookWriteSession() {
+  const session = CareTplCaptureNetworkSession();
+  NotebookAuthorize(session);
+  return session;
+}
+function NotebookAuthorize(session) {
+  CareTplAssertNetworkSession(session);
+  if (v.VildaProAccess?.hasAccess?.() !== true) {
+    const denial = new Error('Do zapisu zmian potrzebujesz aktywnego planu PRO.');
+    denial.code = 'NOTE_PRO_REQUIRED';
+    throw denial;
+  }
+}
+async function NotebookCommit(account, session, change) {
+  NotebookAuthorize(session);
+  PatientClinicalGuard(account);
+  const store = I();
+  if (store.__vildaProtectedAdapter !== true && typeof store.commitLibraryNoteForUser === 'function') {
+    await store.commitLibraryNoteForUser(account, session, change);
+  } else {
+    // The native runtime owns the enclosing atomic stage. Keep the original
+    // adapter contract for integrations supplying their own storage.
+    if (change.note) {
+      await store.putNoteForUser(account, change.note);
+      if (store.removeNoteTombstoneForUser) await store.removeNoteTombstoneForUser(account, change.id);
+    } else {
+      await store.removeNoteForUser(account, change.id);
+      if (store.putNoteTombstoneForUser) await store.putNoteTombstoneForUser(account, change);
+    }
+  }
+  // An admitted commit finishes on its original account even if PRO expires.
+  // Don't emit the completion into another session.
+  CareTplAssertNetworkSession(session);
+}
+async function NotebookCommitDatabase(open, account, session, change) {
+  const db = await open(account);
+  NotebookAuthorize(session);
+  PatientClinicalGuard(account);
+  return new Promise((resolve, reject) => {
+    const tx = db.transaction([Ot, Bt], 'readwrite');
+    const notes = tx.objectStore(Ot), tombstones = tx.objectStore(Bt);
+    tx.oncomplete = () => resolve();
+    tx.onabort = () => reject(tx.error || new Error('Przerwano zapis szablonu.'));
+    // IDB may queue this transaction behind a reader or another writer.
+    // Its first request completes only once it has the write lock.
+    notes.getKey(change.id).onsuccess = () => {
+      try {
+        NotebookAuthorize(session);
+        PatientClinicalGuard(account);
+        if (change.note) {
+          notes.put(change.note);
+          tombstones.delete(change.id);
+        } else {
+          notes.delete(change.id);
+          tombstones.put(change);
+        }
+      } catch (error) {
+        tx.abort();
+        reject(error);
+      }
+    };
+  });
+}

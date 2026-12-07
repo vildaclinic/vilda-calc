@@ -244,8 +244,8 @@ describe('private patient authority selection', () => {
     const value = { id: d.libraryNote.id, title: 'Fikcyjna edycja V1', body: 'Fikcyjna dokładna treść V1.' };
     d.vault.selectPatientClinicalRoute();
     await d.vault.saveNote(value);
-    expect(io.calls.map(call => call.name)).toEqual(['getNoteForUser', 'putNoteForUser', 'removeNoteTombstoneForUser']);
-    expect(io.mutations().map(call => call.name)).toEqual(['putNoteForUser', 'removeNoteTombstoneForUser']);
+    expect(io.calls.map(call => call.name)).toEqual(['getNoteForUser', 'commitLibraryNoteForUser']);
+    expect(io.mutations().map(call => call.name)).toEqual(['commitLibraryNoteForUser']);
     expect(await d.vault.getNote(value.id)).toMatchObject(value);
     const raw = await d.adapter.getNoteForUser(d.userId, value.id);
     const before = await d.capture(), envelope = await d.vault.exportPatientEnvelope(d.patientId);

@@ -1,3 +1,5 @@
+import { exposeFictionalPlan } from './fictional-pro-fixture.mjs';
+
 // Atrapa serwera synchronizacji dla testów e2e okna „Pobierz dane z serwera” i pierwszego pobrania
 // (P-NOWE-URZADZENIE, etapy 1 i 2).
 //
@@ -123,6 +125,7 @@ export async function czekajNaOdtworzenieSesji(page) {
  * (wzór: sync-kompresja-most.spec.mjs). Zwraca bajty bloba.
  */
 export async function zaszyfrowanyBlob(page, { pacjenci = 3, notatki = 2 } = {}) {
+  if (notatki) await page.evaluate(exposeFictionalPlan);
   const bajty = await page.evaluate(async ({ pacjenci: ileP, notatki: ileN }) => {
     const V = window.VildaVault;
     const wzor = await V.savePatient({
@@ -130,7 +133,7 @@ export async function zaszyfrowanyBlob(page, { pacjenci = 3, notatki = 2 } = {})
       user: { lastName: 'Testowy', firstName: 'Jan', sex: 'M', age: 6, ageMonths: 2, height: 127, weight: 24 },
       advanced: { data: { measurements: [{ uid: 'm-60', ageMonths: 60, ageYears: 5, height: 120, weight: 22 }] } },
     }, { dedup: false });
-    for (let i = 0; i < ileN; i += 1) await V.saveNote({ title: `Fikcyjna notatka ${i + 1}`, category: 'badanie', body: 'treść testowa' });
+    for (let i = 0; i < ileN; i += 1) await window.saveFictionalLibraryNote({ title: `Fikcyjna notatka ${i + 1}`, category: 'badanie', body: 'treść testowa' });
     const ladunek = await V.exportSyncPayload();
     const zrodlo = ladunek.patients.find((p) => p.patientId === wzor.patientId);
     for (let i = 2; i <= ileP; i += 1) {

@@ -1,3 +1,4 @@
+import { registerFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 
 const PAGE = '/__fictional-native-template-vault.html';
@@ -15,6 +16,7 @@ async function nativeTemplateVault(page, { seedTemplate = true } = {}) {
       + '<script src="/vilda_care_template_model.js"></script>'
       + '<script src="/vilda_care_template_store.js"></script><script src="/vilda_patient_record_crypto.js"></script><script src="/vilda_patient_record_history.js"></script><script src="/vilda_vault.js"></script>',
   }));
+  await registerFictionalPlan(page.context());
   await page.goto(PAGE);
   await page.waitForFunction(() => Boolean(window.VildaVault?.saveCarePlanTemplateRevision));
   await page.evaluate(async ({ password, seedTemplate }) => {
@@ -25,7 +27,7 @@ async function nativeTemplateVault(page, { seedTemplate = true } = {}) {
       user: { sex: 'F', age: 12, weight: 40, height: 150 } })).patientId;
     await vault.savePatientNote({ patientId, title: 'Fikcyjna niezależna dokumentacja',
       body: 'Fikcyjny oryginał pozostaje niezmieniony.', category: 'wlasne' });
-    await vault.saveNote({ title: 'Fikcyjna zwykła Notatka', body: 'Fikcyjny niezależny tekst.', category: 'wlasne' });
+    await window.saveFictionalLibraryNote({ title: 'Fikcyjna zwykła Notatka', body: 'Fikcyjny niezależny tekst.', category: 'wlasne' });
     const token = await vault.captureCareTemplateSession();
     const snapshot = async (databaseName, wantedStores = null) => {
       const db = await new Promise((resolve, reject) => {
