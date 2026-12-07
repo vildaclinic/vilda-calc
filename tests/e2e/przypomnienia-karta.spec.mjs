@@ -1,4 +1,5 @@
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { zaakceptujRegulamin } from '../support/atrapa-synchronizacji.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { CHWILE } from '../support/czas.mjs';
@@ -205,6 +206,7 @@ test('P3 — kolejność: data rosnąco, a w obrębie doby całodniowe przed god
 });
 
 test('P2 — licznik i etykieta dostępności odznaki liczą wszystkie notatki, także po grupie z zaległością', async ({ page }) => {
+  await zaakceptujRegulamin(page.context());
   await page.route('**/*', (route) => {
     const u = route.request().url();
     if (u.startsWith('http://127.0.0.1:') || u.startsWith('data:') || u.startsWith('blob:')) {
@@ -244,7 +246,8 @@ test('P2 — licznik i etykieta dostępności odznaki liczą wszystkie notatki, 
   const przycisk = page.locator('#vildaRemindersBtn');
   // Po decyzji właściciela D2 (2026-09-03) wszystkie liczniki liczą notatki, nie grupy pacjentów.
   // Przed poprawką P2 sumowanie przerywało się na pierwszej grupie z zaległością i wychodziło 3.
-  await expect(przycisk, 'odznaka liczy notatki').toHaveAttribute('data-count', '4');
+  // Auth completes before the badge's encrypted background read.
+  await expect(przycisk, 'odznaka liczy notatki').toHaveAttribute('data-count', '4', { timeout: 30_000 });
   await expect(przycisk, 'etykieta dostępności nazywa pełną liczbę przypomnień').toHaveAttribute('aria-label', '4 przypomnienia do sprawdzenia');
   await expect(przycisk, 'stała podpowiedź opisuje działanie przycisku').toHaveAttribute('title', 'Otwórz przypomnienia');
 });
