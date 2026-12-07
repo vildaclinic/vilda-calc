@@ -1,12 +1,17 @@
 {
   "vilda_vault.js": {
     "baseSHA256": "3f069c64a5e6725be28904537e5a04eac0316dae372359cd73db65ee77992203",
-    "integratedSHA256": "666d6e4dd7cd69d560b0ff607f375b157981168bd2c74d2821cd14d9da3c9f95",
+    "integratedSHA256": "d87e5e6b529d5411167997c112a2928af3d47dea6825d422228efae8e1e83865",
     "changes": [
       {
         "offset": 14131,
         "before": "function He(t){PatientRecordEnsureHistory",
-        "after": "// A panel exposes its unlocked key before mode/seed restoration completes.\n// Its native operation tokens become stable after all unlock listeners finish.\n// Weak membership never keeps a logged-out CryptoKey alive.\nconst settledUnlockKeys = new WeakSet();\nfunction isUnlockSettled() { return T() && settledUnlockKeys.has(ot); }\nfunction He(t){const announcedKey=ot;PatientRecordEnsureHistory"
+        "after": "// A panel exposes its unlocked key before mode/seed restoration completes.\n// Its native operation tokens become stable after all unlock listeners finish.\n// Weak membership never keeps a logged-out CryptoKey alive.\nconst settledUnlockKeys = new WeakSet();\nfunction isUnlockSettled() { return T() && settledUnlockKeys.has(ot); }\nfunction He(t){PatientRecordEnsureHistory"
+      },
+      {
+        "offset": 14189,
+        "before": "Bem_przeglad(true);Bkr_wyczyscKarte();const e={userId:b,label:st,trigger:t||\"login\"};",
+        "after": "Bem_przeglad(true);Bkr_wyczyscKarte();const announcedKey=ot,e={userId:b,label:st,trigger:t||\"login\"};"
       },
       {
         "offset": 14470,
