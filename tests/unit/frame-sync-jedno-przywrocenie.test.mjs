@@ -398,3 +398,44 @@ describe('vilda_frame_sync.js (prawdziwy plik): przywrócenie sesji czeka na sta
     });
   }, 30_000);
 });
+
+function panelZLeniwymSejfem() {
+  const host = {document:{}, VildaShell:{protokolPanelu:1}, VildaVault:{
+    isUnlockSettled:() => true, getCurrentUser:() => ({userId:'konto-fikcyjne'}),
+  }};
+  const win = {top:host, parent:host, document:{readyState:'complete', addEventListener(){}}, addEventListener(){},
+    setInterval(){}, clearInterval(){}, location:{reload:vi.fn()}};
+  const frame = win.frameElement = {matches:selector => selector === 'iframe.app-pane', ownerDocument:host.document,
+    contentWindow:win, isConnected:true, hidden:false, getAttribute:() => null};
+  const gate = Promise.withResolvers();
+  const session = win.VildaSession = {hasSessionKey:vi.fn(() => true), notifySessionChanged:vi.fn(),
+    ensureAuthLoaded:vi.fn(async () => { await gate.promise; win.VildaVault = {isUnlocked:() => true}; })};
+  return {host, win, frame, gate, session};
+}
+
+it('otwarty panel dołącza do odblokowanej powłoki podczas dwóch sygnałów bez utraty dokumentu', async () => {
+  const {win, gate, session} = panelZLeniwymSejfem();
+  loadBrowserScript('vilda_frame_sync.js', win);
+  win.VildaFrameSync.resync();
+  win.VildaFrameSync.resync();
+  await Promise.resolve();
+  expect(session.ensureAuthLoaded).toHaveBeenCalledTimes(1);
+  expect(win.location.reload).not.toHaveBeenCalled();
+  gate.resolve();
+  await czekajNa(() => session.notifySessionChanged.mock.calls.length > 0, 'odblokowanie tego dokumentu');
+  expect(win.VildaVault.isUnlocked()).toBe(true);
+  expect(win.location.reload).not.toHaveBeenCalled();
+});
+
+it.each(['zablokowany właściciel','nieaktywny panel','inny dokument','osobna karta'])(
+  'sam wpis pamięci sesji nie dołącza dokumentu do konta — %s', async state => {
+    const {host, win, frame, session} = panelZLeniwymSejfem();
+    if (state === 'zablokowany właściciel') host.VildaVault.isUnlockSettled = () => false;
+    if (state === 'nieaktywny panel') frame.hidden = true;
+    if (state === 'inny dokument') frame.contentWindow = {};
+    if (state === 'osobna karta') win.top = win.parent = win;
+    loadBrowserScript('vilda_frame_sync.js', win);
+    win.VildaFrameSync.resync();
+    await Promise.resolve();
+    expect(session.ensureAuthLoaded).not.toHaveBeenCalled();
+  });
