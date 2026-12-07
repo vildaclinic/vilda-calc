@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { prepareDobRestoreGate } from '../support/dob-restore-gate.mjs';
 import { odrzucZgodeAnalityki } from '../support/atrapa-synchronizacji.mjs';
@@ -36,6 +36,14 @@ const gotowa = async (page) => {
     && typeof window.saveUserData === 'function' && Boolean(window.VildaDobAge));
   await page.waitForTimeout(1500);
 };
+
+async function pierwszaRamkaPoZalogowaniu(page) {
+  const start = await ramka(page, 'Start');
+  const { userId } = await start.evaluate(pw => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+  await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, HASLO, userId);
+  return ramka(page, 'Start');
+}
 
 async function zalogujPoSkokuZegara(page) {
   // Miesiąc później sesja logowania wygasła także dla nowych ramek powłoki.
@@ -432,10 +440,7 @@ test('powłoka: „Odtwórz zapis" na Start i przejście na DocPro — DocPro te
     try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak storage */ }
   });
   await page.goto('/app.html', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  start = await ramka(page, 'Start');
+  let start = await pierwszaRamkaPoZalogowaniu(page);
   await gotowa(start);
   const pid = await zapiszPacjenta(start, NASTOLATEK);
   await start.evaluate(() => window.clearAllData());
@@ -821,10 +826,7 @@ test('P-ODTWORZ-WIEK-3: powłoka — poprawka w Karcie na Start dochodzi do DocP
     try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak storage */ }
   });
   await page.goto('/app.html', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  start = await ramka(page, 'Start');
+  let start = await pierwszaRamkaPoZalogowaniu(page);
   await gotowa(start);
   const pid = await zapiszPacjenta(start, NASTOLATEK);
   await start.evaluate(() => window.clearAllData());
@@ -911,10 +913,7 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
     try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak storage */ }
   });
   await page.goto('/app.html', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  start = await ramka(page, 'Start');
+  let start = await pierwszaRamkaPoZalogowaniu(page);
   await gotowa(start);
   const pid = await zapiszPacjenta(start, NASTOLATEK);
   await start.evaluate(() => window.clearAllData());
@@ -972,10 +971,7 @@ test('P-ODTWORZ-WIEK-4 (przegląd): ukryty DocPro ze starszą bazą nie nadpisuj
     try { window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() })); } catch (_) { /* brak storage */ }
   });
   await page.goto('/app.html', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
-  await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  start = await ramka(page, 'Start');
+  let start = await pierwszaRamkaPoZalogowaniu(page);
   await gotowa(start);
   // Wizyta A (17-06): bez daty urodzenia, wiek wpisany ręcznie 16 l. 10 m.
   const pid = await zapiszPacjenta(start, { lastName: 'Fikcyjny', firstName: 'Bezdaty', sex: 'M', age: '16', ageMonths: '10', height: '172', weight: '60' });
