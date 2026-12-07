@@ -1524,6 +1524,14 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
   if(saveReceipt.referenceVerified){adoptAcceptedPatientLoadAfterOwnSave(saveReceiptScope,s);adoptNativeSaveCarryAfterOwnSave(saveReceiptScope,s);rememberOwnSaveBlankAge(saveBlankAgeStart,saveReceiptScope,s,JSON.parse(committedSaveWitness.payloadJSON));}
 }
 }finally{committedVisitPublication=null}
+if(nativeSave&&saveReceipt.referenceVerified&&typeof r.VildaPrzerwanaPraca?.sealAfterPatientSave==="function"){
+  const ownsSave=()=>operationSequence===latestCommittedSaveSequence&&saveReceiptScopeCurrent(saveReceiptScope,s)&&
+    mainSessionPatientId()===s.patientId&&mainSessionWriteAuthorityCurrent(saveWriterAuthority);
+  // The clinical write already succeeded. Its tab checkpoint may fail or lose
+  // ownership without turning that durable receipt into a request to retry.
+  try{return Promise.resolve(r.VildaPrzerwanaPraca.sealAfterPatientSave(ownsSave)).catch(error=>l("vilda_data_import_export:saveUserData:tab-checkpoint",error))}
+  catch(error){l("vilda_data_import_export:saveUserData:tab-checkpoint",error)}
+}
 }).catch(function(s){saveReceipt={saved:false,reason:"not-confirmed"};if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;/* P-SESJA-ZAPISU: zapis przerwany blokada sejfu albo zmiana konta nalezal do poprzedniej sesji — bez komunikatu i bez czerwonego wskaznika. */if(s&&s.code==="SESSION_CHANGED"){l("vilda_data_import_export:saveUserData:session-changed",s);return}if(s&&s.code==="SAVE_NOT_READY"){saveReceipt.reason="not-ready";BsaveNotifyFailed(t,s.message);O(o,s.message,t,{ton:"uwaga"});return}if(s&&s.vildaSaveAborted===!0){O(o,"Zapis anulowany \u2014 nic nie zmieniono.",t,{ton:"info"});return}/* P-ZAPISY-DWIE-KARTY: po 30 s czekania na zapis w innej karcie sejf niczego nie zapisal; formularz zostaje, chip przechodzi w blad. *//* P-ZAPIS-USUNIETEJ (A13): sejf odmowil zapisu do karty usunietej albo scalonej. Nic nie zapisano; formularz i baza zostaja. Okno przestaje celowac w te karte (klucze czyszczone tylko, gdy wskazuja wlasnie ja). Pamietamy odmowe dla tej samej bazy formularza: nastepny „Zapisz dane” trafi do karty docelowej scalenia (gdy tozsamosc sie zgadza), do zwyklego dopasowania (karta usunieta albo nieznany cel) albo nie zapisze nic (inna tozsamosc karty docelowej). */if(s&&s.code==="PATIENT_DELETED"){const saveFailureCurrent=BsaveFeedbackCurrent(t);const rejectedCarry=nativeSave?captureOwnRejectedSaveCarry(s,submittedSaveFailure,saveReceiptScope,saveWriterAuthority):null;Bzu_odm={x:s.patientId||null,y:s.mergedIntoPatientId||null,tenSam:s.mergedIntoSameIdentity===!0,lld:r.lastLoadedData,blad:s};
 let patientSelectionRemoved=false;
 try{

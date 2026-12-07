@@ -95,7 +95,16 @@ test('typowana ocena: wczytanie pacjenta, zapis, Start → DocPro oraz nowa wizy
   // Puberty source readiness does not complete the form's restore producers.
   // The last edit can also replace their pending calculation; Save stays single-shot.
   await waitSaveReady(page);
-  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+  const savedTab = await page.evaluate(async () => {
+    const receipt = await window.saveUserData();
+    const vault = window.VildaVault, persistence = window.VildaPersistence;
+    const box = JSON.parse(sessionStorage.getItem('vilda-cold-tab-work-v1'));
+    const tab = await vault.decryptPayloadForCurrentUser(box.iv, box.data);
+    const main = JSON.parse(tab.session[persistence.KEYS.MAIN_SESSION]);
+    return { saved: Boolean(receipt), owner: tab.userId === vault.getCurrentUser().userId,
+      patientId: tab.session.vildaCurrentPatientId, height: main.user.height };
+  });
+  expect(savedTab).toEqual({ saved: true, owner: true, patientId: ids.a, height: 151 });
   await expect.poll(async () => Number((await savedUser(page, ids.a)).height)).toBe(151);
   expect((await savedUser(page, ids.a)).pubertyAssessment).toEqual(RAW);
 

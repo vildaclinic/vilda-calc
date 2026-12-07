@@ -1004,6 +1004,14 @@
     return isCurrent();
   }
 
+  // An explicit save can finish before the ordinary form autosave. Only the
+  // current writer may materialize that form for this authenticated tab.
+  function sealAfterPatientSave(isCurrent) {
+    if (!coldReady || restoreAttempt || !activeIdentity() || typeof isCurrent !== "function" ||
+        !isCurrent() || !w.vildaSession?.saveNow?.()) return false;
+    return sealTabBeforeNavigation(isCurrent);
+  }
+
   function deliverRestoredView(peer, receipt) {
     const doc = peer.document;
     if (receipt.delivered.has(doc)) return true;
@@ -1208,6 +1216,7 @@
     matchesRestoredMainSession,
     tabWorkWritten: () => scheduleCapture?.(),
     sealTabBeforeNavigation,
+    sealAfterPatientSave,
     __vildaPrzerwanaPraca: true,
     wersja: WERSJA,
     czyAktywne: czyAktywne,

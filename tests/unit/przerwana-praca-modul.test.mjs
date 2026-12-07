@@ -385,3 +385,25 @@ it('nawigacja czeka na najnowszy zaszyfrowany szkic i odmawia przy błędzie zap
   expect(await stale).toBe(false);
   expect(a.ss.getItem(key)).toBeNull();
 });
+
+
+it('potwierdzony zapis utrwala ostatnią zmianę pola przed opóźnionym autosave tej wizyty', async () => {
+  vi.useFakeTimers({ now: NOW });
+  const a = atrapa(), p = a.win.VildaPersistence, vault = a.win.VildaVault;
+  const key = 'vilda-cold-tab-work-v1';
+  let main = 150;
+  p.COLD_WORK_KEYS = { markers: [], forms: ['vildaMainSessionV1'] };
+  p.readColdTabWork = () => ({ session: { vildaMainSessionV1: String(main) }, scoped: {} });
+  const saveNow = vi.fn(() => { main = 151; return true; });
+  a.win.vildaSession = { saveNow };
+  const api = zaladuj(a), sameOwner = () => vault.getCurrentUser()?.userId === 'fikcyjny-lekarz';
+  expect(await api.sealAfterPatientSave(sameOwner)).toBe(false);
+  a.zaloguj('fikcyjny-lekarz');
+  expect(await api.sealAfterPatientSave(() => false)).toBe(false);
+  expect(saveNow).not.toHaveBeenCalled();
+  expect(await api.sealAfterPatientSave(sameOwner)).toBe(true);
+  expect(saveNow).toHaveBeenCalledOnce();
+  const box = JSON.parse(a.ss.getItem(key));
+  const saved = await vault.decryptPayloadForCurrentUser(box.iv, box.data);
+  expect(saved.session.vildaMainSessionV1).toBe('151');
+});
