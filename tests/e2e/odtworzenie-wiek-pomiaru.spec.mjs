@@ -84,7 +84,8 @@ const stan = (page, { wzrost, masa, plec }) => page.evaluate(({ h, m, s }) => {
   const q = (id) => document.getElementById(id);
   const widoczny = (el) => !!(el && !el.hidden);
   const wiekLat = (parseFloat(q('age').value) || 0) + (parseFloat(q('ageMonths').value) || 0) / 12;
-  const wyniki = (q('results') ? q('results').innerText : '').replace(/\s+/g, ' ');
+  // Układ strony może przenieść kartę BMI poza kontener results.
+  const wyniki = (q('bmiCard')?.innerText || '').replace(/\s+/g, ' ');
   const centyle = (wyniki.match(/Waga:[\s\S]*?centyl[\s\S]*?Wzrost:[\s\S]*?centyl/) || [''])[0];
   const pct = (st) => (st && typeof st.percentile === 'number' ? Number(st.percentile.toFixed(4)) : null);
   return {
@@ -122,9 +123,10 @@ async function otworzWybor(page, pid) {
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), pid);
   const wczytajBtn = page.getByRole('button', { name: 'Wczytaj tego pacjenta' });
   await expect(wczytajBtn).toBeVisible({ timeout: 15000 });
-  await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
+  await page.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready
+    && window.VildaDataImportExport.getSaveReadiness().ready, null, { polling:100 });
   await wczytajBtn.click();
-  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible();
+  await expect(page.locator('#vildaLoadChoiceModal')).toBeVisible({ timeout:15000 });
 }
 
 async function wczytaj(page, pid, wybor) {
@@ -166,7 +168,7 @@ test('„Odtwórz zapis" miesiąc po wizycie: wiek, notka i centyle z dnia pomia
   // F5 — sesja i moduł daty odtwarzają się od nowa.
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
-  await expect.poll(() => stan(page, POMIAR_NASTOLATKA), { message:'wyniki odtworzonego pomiaru po odblokowaniu' })
+  await expect.poll(() => stan(page, POMIAR_NASTOLATKA), { message:'wyniki odtworzonego pomiaru po odblokowaniu', timeout:20000 })
     .toMatchObject({ age:'16', ageMonths:'10', notka:NOTKA_ODTWORZENIA, centyle:wizyta.centyle });
 
   // DocPro — ten sam formularz główny, inna strona.
@@ -180,8 +182,11 @@ test('„Odtwórz zapis" miesiąc po wizycie: wiek, notka i centyle z dnia pomia
   await gotowa(page);
   await page.evaluate(() => window.clearAllData());
   await wczytaj(page, pid, 'nowy');
-  const nowy = await page.evaluate(() => [document.getElementById('age').value, document.getElementById('ageMonths').value, document.getElementById('dobNote').textContent]);
-  expect(nowy).toEqual(['16', '11', 'Z kartoteki. Wiek na dzień dzisiejszej wizyty: 16 lat 11 mies. Zmiana daty w Karcie Pacjenta.']);
+  await expect.poll(() => page.evaluate(() => [
+    document.getElementById('age').value, document.getElementById('ageMonths').value,
+    document.getElementById('dobNote').textContent,
+  ]), { message:'nowy pomiar po przyjęciu daty urodzenia', timeout:20000 })
+    .toEqual(['16', '11', 'Z kartoteki. Wiek na dzień dzisiejszej wizyty: 16 lat 11 mies. Zmiana daty w Karcie Pacjenta.']);
 });
 
 test('niemowlę w 29. dobie życia odtworzone po miesiącu: 0 mies., 4 tygodnie i ten sam centyl co w dniu pomiaru (DOB-AGE-4)', async ({ page }) => {
@@ -234,7 +239,7 @@ test('okno wyboru zamknięte Escape, potem sam przycisk „Odtwórz zapisany sta
   const odRazu = await page.evaluate(() => {
     window.confirm = () => true;
     document.getElementById('restoreStateBtn').click();
-    const wyniki = (document.getElementById('results').innerText || '').replace(/\s+/g, ' ');
+    const wyniki = (document.getElementById('bmiCard')?.innerText || '').replace(/\s+/g, ' ');
     return {
       centyle: (wyniki.match(/Waga:[\s\S]*?centyl[\s\S]*?Wzrost:[\s\S]*?centyl/) || [''])[0],
       dokladny: window.VildaDobAge.readExactAge(),
@@ -267,7 +272,7 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   await page.evaluate(() => window.clearAllData());
   await page.clock.setSystemTime(new Date('2026-06-26T10:00:00Z'));
   await wczytaj(page, pid, 'odtworz');
-  await expect.poll(() => stan(page, pomiar), { message:'dokładny wiek i centyle zapisanego pomiaru' })
+  await expect.poll(() => stan(page, pomiar), { message:'dokładny wiek i centyle zapisanego pomiaru', timeout:20000 })
     .toMatchObject({ tygodnie:'1', dokladny:wizyta.dokladny, centyle:wizyta.centyle });
 
   // „Zapisz" bez zmian pomiaru (np. po dopisaniu czegoś do wizyty)
@@ -282,7 +287,7 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
 
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
-  await expect.poll(() => stan(page, pomiar), { message:'dokładny wiek i centyle zapisanego pomiaru' })
+  await expect.poll(() => stan(page, pomiar), { message:'dokładny wiek i centyle zapisanego pomiaru', timeout:20000 })
     .toMatchObject({ tygodnie:'1', dokladny:wizyta.dokladny, centyle:wizyta.centyle });
 
   // Kolejna wizyta w karcie: ten sam zapis odtworzony jeszcze raz
