@@ -19,8 +19,6 @@ const version = bytes => /const SW_VERSION = '([^']+)';/u.exec(bytes.toString())
 
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 
-// The baseline serves Git's exact bytes for every changed path. Unchanged files
-// share the working tree; this avoids copying a complete historical deployment.
 async function deployment() {
   // Read the exact historical release once, including its worker and binary
   // resources. Starting a Git process for each changed file exhausted nearly

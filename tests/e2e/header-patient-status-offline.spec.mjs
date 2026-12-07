@@ -274,8 +274,17 @@ async function nativeEmptyMainSession(owner) {
   // Capture the whole real baseline model before the first patient is loaded.
   // This old build encodes missing months as zero. The upgrade callsite states
   // the one intended change for a new Clear; all other fields remain exact.
-  await owner.locator('#clearAllDataBtn').click();
-  await expect.poll(() => mainSessionModel(owner)).toBeNull();
+  const clearButton = owner.locator('#clearAllDataBtn');
+  // The historical native handler clears synchronously. Its later autosave
+  // may already have written the empty model before Playwright receives its
+  // next task. Observe that exact native transition during the same click.
+  await clearButton.evaluate(button => {
+    button.addEventListener('click', () => {
+      button.dataset.clearedMainSession = String(window.VildaPersistence.readMainSession() === null);
+    }, { once: true, capture: true });
+  });
+  await clearButton.click();
+  await expect(clearButton).toHaveAttribute('data-cleared-main-session', 'true');
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
   await owner.waitForFunction(() => !window.VildaPersistence.isAutosaveSuppressed()
     && !window.VildaDataImportExport.isMainSessionAutosavePaused()
