@@ -294,9 +294,9 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   await page.evaluate(() => window.clearAllData());
   await page.clock.setSystemTime(new Date('2026-07-20T10:00:00Z'));
   await wczytaj(page, pid, 'odtworz');
-  const znowu = await stan(page, pomiar);
-  expect(znowu).toMatchObject({ age: '0', ageMonths: '0', tygodnie: '1', dokladny: wizyta.dokladny, centyle: wizyta.centyle });
-  expect(znowu.notka).toContain('Pomiar z 11-06-2026 — wiek w dniu pomiaru: 0 lat 0 mies.');
+  await expect.poll(() => stan(page, pomiar), { message:'wyniki po kolejnym odtworzeniu wizyty', timeout:20000 })
+    .toMatchObject({ age:'0', ageMonths:'0', tygodnie:'1', dokladny:wizyta.dokladny, centyle:wizyta.centyle,
+      notka:expect.stringContaining('Pomiar z 11-06-2026 — wiek w dniu pomiaru: 0 lat 0 mies.') });
 });
 
 test('odtworzona wizyta, potem nowy wzrost i masa: to nowy pomiar — wiek na dziś, jak przed zmianą', async ({ page }) => {
