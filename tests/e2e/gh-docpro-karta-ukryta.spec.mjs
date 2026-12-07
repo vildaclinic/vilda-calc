@@ -252,3 +252,32 @@ test('E: dawna kopia punktów w IndexedDB znika przy starcie monitora i nie wrac
   await page.waitForTimeout(500);
   expect(await bazyIdb(page)).not.toContain('ghTherapyDB');
 });
+
+test('czyszczenie dawnej listy GH zachowuje istniejący magazyn i nie tworzy usuniętej bazy', async ({ page }) => {
+  await page.goto('/index.html', { waitUntil: 'load' });
+  const result = await page.evaluate(async () => {
+    const name = 'ghTherapyDB', store = 'ghTherapyPoints';
+    const request = operation => new Promise((resolve, reject) => {
+      operation.onsuccess = () => resolve(operation.result);
+      operation.onerror = () => reject(operation.error);
+    });
+    await request(indexedDB.deleteDatabase(name));
+    const clearedMissing = await window.clearTherapyPointsInDB();
+    const absent = !(await indexedDB.databases()).some(database => database.name === name);
+    const db = await window.openGHTherapyDB();
+    await new Promise((resolve, reject) => {
+      const transaction = db.transaction(store, 'readwrite');
+      transaction.objectStore(store).put({ id: 'fikcyjny-punkt' });
+      transaction.oncomplete = resolve;
+      transaction.onabort = () => reject(transaction.error);
+    });
+    db.close();
+    const clearedExisting = await window.clearTherapyPointsInDB();
+    const kept = (await indexedDB.databases()).some(database => database.name === name);
+    const checked = await window.openGHTherapyDB(true);
+    const count = await request(checked.transaction(store).objectStore(store).count());
+    checked.close();
+    return { clearedMissing, absent, clearedExisting, kept, count };
+  });
+  expect(result).toEqual({ clearedMissing: true, absent: true, clearedExisting: true, kept: true, count: 0 });
+});
