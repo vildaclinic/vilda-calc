@@ -7359,12 +7359,27 @@ function vildaTabPeers(){
 // The vault restores the tab's encrypted working copy after the owner has
 // authenticated. Startup may already have rendered an empty, locked form.
 let pendingTabWorkOwner = null;
+function vildaPendingTabBirthDate(persistence, patientId) {
+  const session = persistence.readMainSession(), marker = i.sessionStorage;
+  const panel = i.VildaPanelPacjent, nativePatientId = session?.visit?.patientId;
+  if (!patientId || panel?.wlasciciel?.() !== patientId || panel.nieaktualny?.() ||
+      (nativePatientId && nativePatientId !== patientId) || session?.user?.dobISO || i.lastLoadedData?.user?.dobISO ||
+      marker.getItem("vildaLoadChoiceV1") !== "new" ||
+      marker.getItem("vildaDobAgeZapisV1") === "1") return null;
+  const shared = persistence.readSharedPersist?.();
+  const comparisonId = shared?.persist?.globals?.loadedComparisonData?.visit?.patientId;
+  const raw = shared?.byId?.dobInput;
+  if ((comparisonId && comparisonId !== patientId) || typeof raw !== "string" || !raw) return null;
+  return i.VildaDobAge?.parseDobInput?.(raw);
+}
 function vildaHydrateTabWork() {
   const userId = pendingTabWorkOwner;
   if (!userId || jt()?.getCurrentUser()?.userId !== userId) return;
   pendingTabWorkOwner = null;
   const patientId = i.sessionStorage?.getItem("vildaCurrentPatientId") || null;
-  i._vildaCurrentPatientId = patientId;
+  // Only native patient panels maintain a document-owned identity cache.
+  // Standalone tools read the current tab ID again on every patient change.
+  if (i.VildaPanelPacjent) i._vildaCurrentPatientId = patientId;
   const finish = () => {
     i.restoreClcrSession?.();
     i.VildaSession?.notifySessionChanged?.();
@@ -7383,7 +7398,14 @@ function vildaHydrateTabWork() {
   // entry point opens a new attempt with the existing form and owner guards.
   const restore = () => {
     i.vildaPersistRestoreComparison?.(userId, patientId);
-    native.restore();
+    // A new measurement can have a typed date in the saved input before
+    // the full clinical draft includes enough measurements to carry it.
+    const workingDate = vildaPendingTabBirthDate(persistence, patientId);
+    const applied = native.restore();
+    if (applied && workingDate?.status === "ok" && !i.document.getElementById("dobInput")?.value &&
+        jt()?.getCurrentUser()?.userId === userId && (i.sessionStorage.getItem("vildaCurrentPatientId") || null) === patientId) {
+      i.VildaDobAge.setFromSession(workingDate.iso, {zRekordu:false});
+    }
     finish();
   };
   if (!persistence.isClearInProgress?.()) { restore(); return; }

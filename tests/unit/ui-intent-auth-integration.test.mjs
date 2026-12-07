@@ -62,7 +62,7 @@ function declaration(name, parent = ast) {
 const text = node => auth.slice(node.start, node.end);
 const ghProducer = text(declaration('Gr'));
 const pendingProducer = text(declaration('gt', declaration('Xl')));
-const boundaryFunctions = ['let pendingTabWorkOwner = null;', ...['UiIntentBoundary', 'UiIntentBindSync', 'vildaHydrateTabWork', 'vildaTabWorkRestored', 'vildaReplayTabPanel', 'vildaResumeTabWork']
+const boundaryFunctions = ['let pendingTabWorkOwner = null;', ...['UiIntentBoundary', 'UiIntentBindSync', 'vildaPendingTabBirthDate', 'vildaHydrateTabWork', 'vildaTabWorkRestored', 'vildaReplayTabPanel', 'vildaResumeTabWork']
   .map(name => text(declaration(name)))].join('\n');
 
 function deferred() {
@@ -142,6 +142,40 @@ describe('restoring a confirmed main visit after login cleanup', () => {
     state.clearing = false;
     return { ...e, state, run, restore: e.win.vildaSession.restore };
   }
+
+  it('carries only a typed date for the same new visit, keeping cleared fields and historical dates distinct', () => {
+    const e = environment();
+    const patient = 'fictional-patient', data = { visit: {}, user: {} };
+    e.win.VildaPanelPacjent = { wlasciciel: () => patient, nieaktualny: () => false };
+    const ui = { byId: { dobInput: '14-02-2025' }, persist: { globals: {} } };
+    const persistence = { readMainSession: () => data, readSharedPersist: () => ui };
+    e.win.VildaDobAge = { parseDobInput: () => ({ status: 'ok', iso: '2025-02-14' }) };
+    e.store.setItem('vildaLoadChoiceV1', 'new');
+    const pending = () => e.context.vildaPendingTabBirthDate(persistence, patient);
+    expect(pending()?.iso).toBe('2025-02-14');
+    data.visit.patientId = 'other-patient';
+    expect(pending()).toBeNull();
+    data.visit.patientId = patient;
+    ui.byId.dobInput = '';
+    expect(pending()).toBeNull();
+    ui.byId.dobInput = '14-02-2025';
+    data.user.dobISO = '2024-03-15';
+    expect(pending()).toBeNull();
+    delete data.user.dobISO;
+    e.store.setItem('vildaDobAgeZapisV1', '1');
+    expect(pending()).toBeNull();
+    e.store.removeItem('vildaDobAgeZapisV1');
+    ui.persist.globals.loadedComparisonData = { visit: { patientId: 'other-patient' } };
+    expect(pending()).toBeNull();
+  });
+
+  it('keeps standalone tools bound to the current patient in tab storage', () => {
+    const e = environment();
+    e.context.jt = () => ({ getCurrentUser: () => ({ userId: 'fictional-owner' }) });
+    e.context.vildaTabWorkRestored({ detail: { userId: 'fictional-owner' } });
+    e.store.setItem('vildaCurrentPatientId', 'fictional-next-patient');
+    expect(e.win._vildaCurrentPatientId).toBeUndefined();
+  });
 
   it('restores exactly once when the same untouched visit is ready', () => {
     const e = setup(); e.run(); e.run();
