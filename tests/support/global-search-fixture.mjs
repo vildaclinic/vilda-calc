@@ -8,7 +8,8 @@ export const GLOBAL_QUERY = 'Szukaj we wszystkich pacjentach i sprawach';
 // A real synthetic encrypted vault in each fresh browser context. All names,
 // clinical descriptions and dates below are fictional testing examples.
 export async function globalSearchFixture(page, { shell = false } = {}) {
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // Keep the clinical day predictable while allowing the post-login clear deadline to elapse.
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   const created = await createFictionalVault(page, { shell });
   const records = await created.frame.evaluate(async ({ ids, patients }) => {
     const vault = window.VildaVault;

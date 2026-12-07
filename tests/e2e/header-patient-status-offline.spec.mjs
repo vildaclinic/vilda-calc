@@ -2,6 +2,7 @@ import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.
 import { expectOfflineGrowthSummary } from '../support/offline-growth-summary.mjs';
 import { openPatientOverview, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createHash } from 'node:crypto';
+import { transformSource } from '../../tools/source-byte-delta.mjs';
 import { execFile } from 'node:child_process';
 import fs from 'node:fs';
 import http from 'node:http';
@@ -90,7 +91,10 @@ async function deployment() {
         // P-PRZERWANA-PRACA appends two frozen key inventories to the export object;
         // the native clear implementations stay byte-identical.
         const przerwanaPracaExports = ',TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE';
-        const currentTail = nativeClearTail(currentSource);
+        // Authenticate every byte of the new tab-work layer against its
+        // reviewed source, then check the inherited native clear suffix.
+        const layer = JSON.parse(fs.readFileSync(path.join(ROOT, 'tests/fixtures/live-vault-session-source-delta.json'), 'utf8'))[name];
+        const currentTail = nativeClearTail(transformSource(currentSource, true, layer));
         expect(currentTail.split(przerwanaPracaExports)).toHaveLength(2);
         expect(currentTail.replace(przerwanaPracaExports, '')).toBe(nativeClearTail(previousSource));
       }

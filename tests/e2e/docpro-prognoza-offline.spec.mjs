@@ -22,12 +22,20 @@ test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 // The baseline serves Git's exact bytes for every changed path. Unchanged files
 // share the working tree; this avoids copying a complete historical deployment.
 async function deployment() {
-  const changed = execFileSync('git', ['diff', '--name-only', BASE, '--'], { cwd: ROOT, encoding: 'utf8' }).trim().split('\n').filter(Boolean);
-  const old = new Map(changed.map(name => {
-    try { return [name, execFileSync('git', ['show', `${BASE}:${name}`], { cwd: ROOT, maxBuffer: 8 * 1024 * 1024, stdio: ['ignore', 'pipe', 'ignore'] })]; }
-    catch { return [name, null]; }
-  }));
-  const read = (name, previous) => previous && old.has(name) ? old.get(name) : fs.readFileSync(path.join(ROOT, name));
+  // Read the exact historical release once, including its worker and binary
+  // resources. Starting a Git process for each changed file exhausted nearly
+  // the entire test budget before the browser could open the old installation.
+  const historical = fs.mkdtempSync(path.join(os.tmpdir(), 'vilda-docpro-forecast-base-'));
+  const archive = path.join(historical, 'release.tar');
+  try {
+    execFileSync('git', ['archive', '--format=tar', '--output', archive, BASE], { cwd: ROOT });
+    execFileSync('tar', ['-xf', archive, '-C', historical]);
+  } catch (error) {
+    fs.rmSync(historical, { recursive: true, force: true });
+    throw error;
+  }
+  fs.rmSync(archive);
+  const read = (name, previous) => fs.readFileSync(path.join(previous ? historical : ROOT, name));
   const previousVersion = version(read('service-worker-kalorii.js', true));
   const currentVersion = version(read('service-worker-kalorii.js', false));
   expect(currentVersion, 'official resource bump precedes the real upgrade test').not.toBe(previousVersion);
@@ -61,6 +69,7 @@ async function deployment() {
       if (stopped) return;
       stopped = true;
       await new Promise((resolve, reject) => { server.close(error => error ? reject(error) : resolve()); server.closeIdleConnections(); });
+      fs.rmSync(historical, { recursive: true, force: true });
     },
   };
 }
@@ -122,7 +131,7 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
     await page.evaluate(async () => { await (await navigator.serviceWorker.getRegistration('/')).update(); });
     const refresh = page.locator('#sw-update-banner #sw-refresh');
     await expect(refresh).toBeVisible({ timeout: 60_000 });
-    await Promise.all([page.waitForEvent('load'), refresh.click()]);
+    await navigateAsFictionalAccount(page, PASSWORD, () => Promise.all([page.waitForEvent('load'), refresh.click()]));
     await settled(page);
     await expect.poll(() => page.evaluate(() => caches.keys())).toContain('pwa-kalorii-shell-v' + site.currentVersion);
     await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('pwa-kalorii-shell-v' + site.previousVersion);
