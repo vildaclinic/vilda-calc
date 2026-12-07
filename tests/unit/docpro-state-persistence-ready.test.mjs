@@ -80,6 +80,29 @@ function fictionalSavedUi() {
 }
 
 describe('DocPro exposes its actual UI-restoration boundary without changing restoration', () => {
+  it('restores the confirmed current owner’s UI after a cold start and drops late callbacks after a vault change', () => {
+    const h = harness();
+    h.start();
+    const original = fictionalSavedUi();
+    const closed = { ...original, details: { 'details:0': false } };
+    h.win.VildaPersistence.readDocproUi = () => closed;
+    let revision = 1;
+    h.win.VildaVault = {
+      isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fictional-owner' }),
+      captureSyncOperationSession: () => revision,
+      assertSyncOperationSession: value => { if (value !== revision) throw Error('different owner'); },
+    };
+    const deliver = userId => h.documentEvents.find(event => event.type === 'vilda:tab-work-restored').callback({ detail: { userId } });
+    deliver('fictional-other'); h.advanceTo(100);
+    expect(h.details.open).toBe(true);
+    deliver('fictional-owner'); h.advanceTo(300);
+    expect(h.details.open).toBe(false);
+    h.details.open = true;
+    revision++;
+    h.advanceTo(5000);
+    expect(h.details.open).toBe(true);
+  });
+
   it('publishes a read-only frozen API before the controller starts', () => {
     const h = harness();
     expect(Object.isFrozen(h.api)).toBe(true);
@@ -100,7 +123,7 @@ describe('DocPro exposes its actual UI-restoration boundary without changing res
     expect(h.api.isRestoring()).toBe(false);
     expect(h.api.isReady()).toBe(true);
     expect(h.documentEvents.map(event => event.type)).toEqual([
-      'vilda:patient-loaded', 'input', 'change', 'toggle', 'click', 'visibilitychange',
+      'vilda:tab-work-restored', 'vilda:patient-loaded', 'input', 'change', 'toggle', 'click', 'visibilitychange',
     ]);
     expect(h.tasks).toHaveLength(0);
     expect(h.writes).toEqual([]);
