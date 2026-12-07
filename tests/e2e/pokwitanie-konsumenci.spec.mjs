@@ -95,8 +95,11 @@ test('kreator epikryzy wypełnia G i P z oceny bieżącej wizyty', async ({ page
   await page.locator('#height').fill('150');
   await page.locator('#weight').fill('40');
   await page.locator('#tannerToggleBtn').click();
-  await page.locator('.vpa-segments [data-puberty-axis="G"][data-puberty-stage="3"]').click();
-  await page.locator('.vpa-segments [data-puberty-axis="P"][data-puberty-stage="2"]').click();
+  const puberty = page.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  await puberty.locator('[data-puberty-select-axis="G"]').selectOption('3');
+  await puberty.locator('[data-puberty-select-axis="P"]').selectOption('2');
+  await puberty.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+  await expect(puberty).toBeHidden();
   await page.evaluate(() => window.VildaEpicrisisUI.show());
   for (let step = 0; step < 4 && !(await page.locator('#epi-tanner-g').count()); step += 1) {
     await page.getByRole('button', { name: 'Dalej →' }).click();
