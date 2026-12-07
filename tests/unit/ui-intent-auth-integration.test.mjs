@@ -172,6 +172,27 @@ describe('restoring a confirmed main visit after login cleanup', () => {
     expect(pending()).toBeNull();
   });
 
+  it('keeps the first typed birth date editable only in a modified, matching undated chart', () => {
+    const e = environment(), patientId = 'fictional-undated-chart';
+    const comparison = { visit: { patientId }, user: {} };
+    const globals = { loadedComparisonData: comparison, hasUserModifiedAfterLoad: true };
+    e.win.VildaPanelPacjent = { wlasciciel: () => patientId, nieaktualny: () => false };
+    e.win.VildaDobAge = { parseDobInput: value => ({ status: 'ok', iso: value }) };
+    e.store.setItem('vildaLoadChoiceV1', 'restore');
+    const p = { readMainSession: () => ({ visit: { patientId }, user: {} }),
+      readSharedPersist: () => ({ byId: { dobInput: '2017-08-05' }, persist: { globals } }) };
+    const date = () => e.context.vildaPendingTabBirthDate(p, patientId);
+    expect(date()?.iso).toBe('2017-08-05');
+    globals.hasUserModifiedAfterLoad = false;
+    expect(date()).toBeNull();
+    globals.hasUserModifiedAfterLoad = true;
+    comparison.user.dobISO = '2016-08-05';
+    expect(date()).toBeNull();
+    delete comparison.user.dobISO;
+    comparison.visit.patientId = 'fictional-other';
+    expect(date()).toBeNull();
+  });
+
   it('keeps standalone tools bound to the current patient in tab storage', () => {
     const e = environment();
     e.context.jt = () => ({ getCurrentUser: () => ({ userId: 'fictional-owner' }) });

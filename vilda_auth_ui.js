@@ -7366,10 +7366,15 @@ function vildaPendingTabBirthDate(persistence, patientId) {
   const panel = i.VildaPanelPacjent, nativePatientId = session?.visit?.patientId;
   if (!patientId || panel?.wlasciciel?.() !== patientId || panel.nieaktualny?.() ||
       (nativePatientId && nativePatientId !== patientId) || session?.user?.dobISO || i.lastLoadedData?.user?.dobISO ||
-      marker.getItem("vildaLoadChoiceV1") !== "new" ||
       marker.getItem("vildaDobAgeZapisV1") === "1") return null;
   const shared = persistence.readSharedPersist?.();
-  const comparisonId = shared?.persist?.globals?.loadedComparisonData?.visit?.patientId;
+  const globals = shared?.persist?.globals, comparison = globals?.loadedComparisonData;
+  const comparisonId = comparison?.visit?.patientId, choice = marker.getItem("vildaLoadChoiceV1");
+  // A clinician can also add the first date to an existing undated chart.
+  // Restore it as editable only from that patient's authenticated, modified draft.
+  const editedVisit = choice === "restore" && nativePatientId === patientId && comparisonId === patientId &&
+    globals.hasUserModifiedAfterLoad === true && !comparison.user?.dobISO;
+  if (choice !== "new" && !editedVisit) return null;
   const raw = shared?.byId?.dobInput;
   if ((comparisonId && comparisonId !== patientId) || typeof raw !== "string" || !raw) return null;
   return i.VildaDobAge?.parseDobInput?.(raw);

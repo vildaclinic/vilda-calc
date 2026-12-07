@@ -203,7 +203,10 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
 
     await wczytaj(page, p.patientId);
     const ur = dataUr(9);
-    await wpisz(page, { dobInput: ur.pole, weight: '30.8', height: '135' });
+    for (const [id, value] of Object.entries({ dobInput: ur.pole, weight: '30.8', height: '135' })) {
+      await page.locator('#' + id).fill(value);
+      await page.locator('#' + id).press('Tab');
+    }
     await expect.poll(async () => (await stan(page)).kolektor.dobISO).toBe(ur.iso);
 
     // F5 PRZED zapisem: data jest tylko w formularzu, rekord jej nie ma — wraca edytowalna.
