@@ -182,7 +182,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     await expect(druga.locator('#dietEnergyResult'), 'zalecenia z celem własnym').toContainText('Przyjęty cel własny to ok. 62,0 kg (BMI 23,1)');
 
     // F5 w tej karcie (odtworzenie sesji) nie gubi celu.
-    await druga.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(druga, HASLO, () => druga.reload({ waitUntil: 'load' }));
     await gotowa(druga);
     await expect(druga.locator('#weight'), 'F5 odtwarza pomiar').toHaveValue('66', { timeout: 15000 });
     await expect(druga.locator('#toNormCard'), 'po F5 panel celu własnego zostaje').toContainText('Cel własny: −4,0 kg');
