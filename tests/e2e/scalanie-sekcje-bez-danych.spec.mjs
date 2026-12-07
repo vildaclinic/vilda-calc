@@ -1,7 +1,7 @@
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPacjentow, czekajNaZnikniecieRekordu } from '../support/sejf-czekanie.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // P-SCALANIE-SEKCJE (przegląd „trzy wady”, wada 3; przypadek T17 krytyka) — prawdziwy formularz index.html.
 //
@@ -96,9 +96,9 @@ test.describe('P-SCALANIE-SEKCJE — „Scal pacjentów” z prawdziwym zapisem 
     });
     const zapisX = await page.evaluate(() => window.collectUserData());
     expect(zapisX.plan, 'kontrola: wybór lekarza w zapisie X').toMatchObject({ palFactor: 1.8, palWybrany: true });
-    const x = await page.evaluate(async (z) => {
-      z.user.dobISO = '2022-01-10';
-      return (await window.VildaVault.savePatient(z, { dedup: false, forceNew: true })).patientId;
+    const x = await page.evaluate(async ({ name, user, plan }) => {
+      const nowaKarta = { name, user: { ...user, dobISO: '2022-01-10' }, plan };
+      return (await window.VildaVault.savePatient(nowaKarta, { dedup: false, forceNew: true })).patientId;
     }, zapisX);
     await czekajNaPacjentow(page, 2);
 
@@ -118,15 +118,7 @@ test.describe('P-SCALANIE-SEKCJE — „Scal pacjentów” z prawdziwym zapisem 
 
     // Wczytanie Y jak u lekarza w świeżej karcie: Karta pacjenta → „Wczytaj tego pacjenta” → „Nowy pomiar”.
     const druga = await nowaKarta(context);
-    await druga.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => {
-      if (rekord) window.applyLoadedData(rekord);
-    }, null), y);
-    await expect.poll(() => druga.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
-    await druga.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-    await expect(druga.locator('#vildaLoadChoiceModal')).toBeVisible();
-    await druga.locator('#vildaLcmNew').click();
-    await expect(druga.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-    await druga.waitForFunction((id) => window._vildaCurrentPatientId === id, y);
+    await loadPatient(druga, y, 'new');
     await druga.waitForTimeout(1500); // kaskada zerowania pól wizyty i przeliczeń
     // Formularz wczytuje plan karty dołączonej (przed zmianą: domyślny plan Y, PAL niewybrany).
     expect(await druga.evaluate(() => (window.lastLoadedData || {}).plan), 'wczytany plan Y').toEqual(zapisX.plan);
