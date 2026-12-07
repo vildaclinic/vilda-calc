@@ -1,7 +1,7 @@
 {
   "vilda_chrome.js": {
     "baseSHA256": "b92ee2909f8fe218ed378b14f4b9db9283bdaee6c9032b9d19a38e3a959d7668",
-    "integratedSHA256": "227a1c7fc20ca809c45f9a488069881a844aaacc9ecde9e16349b520b4984b20",
+    "integratedSHA256": "fb30fa198024134742b19fb58be7d7c6e444a5ff0aa13d1fb507a32b26d4cde9",
     "changes": [
       {
         "offset": 100796,
@@ -17,6 +17,11 @@
         "offset": 104014,
         "before": "r.VildaPatientSgaUI&&r.VildaAuthUI",
         "after": "r.VildaPatientSgaUI&&r.VildaPrzerwanaPraca&&r.VildaAuthUI"
+      },
+      {
+        "offset": 166757,
+        "before": "if(publication.isCurrent()&&receipt.current()&&closeForNavigation()&&publication.isCurrent()&&receipt.",
+        "after": "var current=function(){return publication.isCurrent()&&receipt.current()};\n    if(!current()){receipt.discardExact();return}\n    if(!await r.VildaPrzerwanaPraca?.sealTabBeforeNavigation(current))throw Error();\n    if(current()&&closeForNavigation()&&"
       },
       {
         "offset": 175201,
