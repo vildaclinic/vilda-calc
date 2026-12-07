@@ -118,17 +118,19 @@ test('F5 w Lab po przejściu przez Notatnik zachowuje szkic i przypisuje oba wyn
   expect(await visits(frame, patientId)).toEqual(before);
   await openLab(page);
   await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
-  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  // The laboratory loads its own vault on demand when saving. The shell's
+  // authenticated vault can attest the visit count before that first write.
+  const lab = page.frameLocator('iframe.app-pane[title="Jednostki laboratoryjne"]');
   await fillPackage(lab);
-  expect(await visits(lab, patientId)).toEqual(before);
+  expect(await visits(page, patientId)).toEqual(before);
   await savePackage(lab);
-  const after = await visits(lab, patientId);
+  const after = await visits(page, patientId);
   expect(after.filter(row => row.visitId !== visit.visitId)).toEqual(before);
   expect(after).toHaveLength(before.length + 1);
   expect(after.find(row => row.visitId === visit.visitId)).toMatchObject({
     patientId, clinicalDateISO:visit.clinicalDateISO, rev:0, revisionCount:1, payload:{user:{weight:37.1}},
   });
-  const notes = await results(lab, patientId, [sampleDate]);
+  const notes = await results(page, patientId, [sampleDate]);
   expect(notes.map(n => n.labResult.testKey).sort()).toEqual(['ft4', 'tsh']);
   checkOrigin(notes, patientId, visit);
 });
