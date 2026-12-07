@@ -635,6 +635,7 @@ const CORE_SHELL_URLS = [
   '/clcr_ui_workflow.js?v=47',
   '/clcr_ui_workflow.js?v=48',
   '/clcr_ui_workflow.js?v=49',
+  '/clcr_ui_workflow.js?v=50',
   '/clcr_record_resources.js?v=1',
   '/clcr_record_resources.js?v=2',
   '/clcr_record_resources.js?v=3',
