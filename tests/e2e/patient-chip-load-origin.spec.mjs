@@ -1,4 +1,5 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { captureColdUpgradeRecords } from '../support/cold-upgrade-record-proof.mjs';
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
 import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
@@ -186,26 +187,50 @@ const afterUpgrade = test.extend({
   baseURL: async ({ deployment }, use) => use(deployment.url),
 });
 
-for (const mode of ['restore', 'new', 'rollback']) {
-  const choice = mode === 'rollback' ? 'new' : mode;
-  const currentOffice = mode !== 'rollback';
-  afterUpgrade(`zapis Start w PR 1 → ${currentOffice ? 'aktualizacja' : 'aktualizacja i powrót do PR 1'} → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
+async function verifyRollbackAndReopen(page, deployment) {
+  const userId = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  const before = await captureColdUpgradeRecords(page, []);
+  expect(before.rawClinicalStorage.version).toBe(6);
+  deployment.deployPrevious();
+  await page.reload({ waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+  await page.evaluate(id => window.VildaAuthUI.showLoginForUser(id), userId);
+  const login = page.locator('#vilda-auth-ui-root');
+  await login.locator('input[type=password]').fill(FICTIONAL_VAULT_PASSWORD);
+  await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+  await expect(login.getByText('Aplikację zaktualizowano w innej karcie. Odśwież tę stronę.', { exact: true })).toBeVisible();
+  expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
+  const rejected = await captureColdUpgradeRecords(page, [], { lockedAccountId: userId });
+  expect(rejected.rawClinicalFingerprint).toBe(before.rawClinicalFingerprint);
+  deployment.deployCurrent();
+  await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
+}
+
+for (const [mode, release, choice] of [
+  ['upgrade', 'aktualizacja', 'restore'],
+  ['upgrade', 'aktualizacja', 'new'],
+  ['rollback', 'aktualizacja, odmowa PR 1 i wznowienie w nowej wersji', 'new'],
+  ['previous', 'PR 1 z oryginalną bazą v5', 'new'],
+]) {
+  const currentOffice = mode !== 'previous';
+  afterUpgrade(`zapis Start w PR 1 → ${release} → DocPro B → C (${choice}) → Start → F5 zachowuje wejścia i stan zapisany`, async ({ page, deployment }) => {
     test.slow(true, 'Zapis wszystkich modułów w PR 1, aktualizacja, kolejne dwie osoby, odtworzenie i F5.');
     const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const { patientId, original, snapshotCount } = await saveFullPatientOnStart(fixture.frame);
     expect(patientId).not.toBe(fixture.ids.b);
-    deployment.deployCurrent();
-    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
+    if (currentOffice) {
+      deployment.deployCurrent();
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
+      if (mode === 'rollback') await verifyRollbackAndReopen(page, deployment);
+    } else {
+      const previous = await captureColdUpgradeRecords(page, []);
+      expect(previous.rawClinicalStorage.version).toBe(5);
+    }
     const start = await shellFrame(page, 'Start');
     await readyForPatient(start);
     if (currentOffice) await useSavedFixturePlan(page, start);
-    if (!currentOffice) {
-      deployment.deployPrevious();
-      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
-      const rolledBack = await shellFrame(page, 'Start');
-      await readyForPatient(rolledBack);
-      await expect(rolledBack.locator('#vhomeGabinetStart')).toHaveCount(0);
-    }
+    else await expect(start.locator('#vhomeGabinetStart')).toHaveCount(0);
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     let owner = await shellFrame(page, 'DocPro');
     await readyForPatient(owner);

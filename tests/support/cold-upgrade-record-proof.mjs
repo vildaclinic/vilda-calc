@@ -39,8 +39,8 @@ export async function observeColdUpgradeReceipt(context, before) {
  * it is therefore included in full alongside patient, note and snapshot stores.
  * No decrypt/re-encrypt or application mutation is used by this observer.
  */
-export async function captureColdUpgradeRecords(owner, ids, { includeNotes = false } = {}) {
-  const observed = await owner.evaluate(async ({ patientIds, includeNotes }) => {
+export async function captureColdUpgradeRecords(owner, ids, { includeNotes = false, lockedAccountId } = {}) {
+  const observed = await owner.evaluate(async ({ patientIds, includeNotes, lockedAccountId }) => {
     // Preserve types and all bytes before Playwright/JSON serialization. In the
     // actual vault iv/data are base64 strings; this also fails safely if a later
     // schema stores binary values or an unsupported structured-clone type.
@@ -59,11 +59,14 @@ export async function captureColdUpgradeRecords(owner, ids, { includeNotes = fal
       }
       throw Error('Unsupported raw clinical storage value: ' + Object.prototype.toString.call(value));
     };
+    if (lockedAccountId && (patientIds.length || window.VildaVault.isUnlocked())) {
+      throw Error('A locked-profile observer can only compare the encrypted database.');
+    }
     const records = await Promise.all(patientIds.map(async id => {
       const patient = await window.VildaVault.getPatient(id);
       return includeNotes ? { patient, notes: await window.VildaVault.listPatientNotesForPatient(id) } : patient;
     }));
-    const name = window.VildaVault.USER_DB_PREFIX + window.VildaVault.getCurrentUser().userId;
+    const name = window.VildaVault.USER_DB_PREFIX + (lockedAccountId || window.VildaVault.getCurrentUser().userId);
     const database = await new Promise((resolve, reject) => {
       const request = indexedDB.open(name);
       request.onupgradeneeded = () => { request.transaction.abort(); reject(Error('Read observer must not create the patient database')); };
@@ -90,7 +93,7 @@ export async function captureColdUpgradeRecords(owner, ids, { includeNotes = fal
         stores: Object.fromEntries(rows.map(row => [row.name, row.values])),
         keys: Object.fromEntries(rows.map(row => [row.name, row.keys])) } };
     } finally { database.close(); }
-  }, { patientIds: ids, includeNotes });
+  }, { patientIds: ids, includeNotes, lockedAccountId });
   return { ...observed, fingerprint: fingerprint(observed.records),
     rawClinicalFingerprint: fingerprint(observed.rawClinicalStorage) };
 }
