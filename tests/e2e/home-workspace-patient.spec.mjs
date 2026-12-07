@@ -972,7 +972,14 @@ test('home patient: APP lock while a rejected Back has queued its native forward
   // Native frame-sync reloads the entire APP after real lock. Send immutable
   // observations to Node before that reload destroys the old execution realm.
   await page.exposeFunction('__patientRestoreLockReport', report => { reports.push(report); });
+  const shellLocks = [];
+  await page.exposeFunction('__patientShellLockReport', report => { shellLocks.push(report); });
   const { frame } = await setup(page, { shell: true });
+  await page.evaluate(() => {
+    window.VildaVault.onLock((reason, context) => {
+      void window.__patientShellLockReport({ reason, fromTabPeer: context?.fromTabPeer === true });
+    });
+  });
   await openNewNote(frame); await noteBody(frame).fill('Fikcyjna prywatna treść przed blokadą w trakcie Wstecz.');
   const opened = await historyState(frame);
   await frame.evaluate(() => {
@@ -1055,6 +1062,7 @@ test('home patient: APP lock while a rejected Back has queued its native forward
       return count;
     }).toBe(0);
     await expect(page).toHaveURL(/\/app\.html#\/start$/);
+    expect(shellLocks).toEqual([{ reason: 'manual', fromTabPeer: true }]);
   } finally {
     // A destroyed realm has already discarded these observational wrappers.
     await restoreLockObserver(frame);
