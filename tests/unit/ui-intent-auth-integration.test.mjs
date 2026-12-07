@@ -142,7 +142,8 @@ describe('restoring a confirmed main visit after login cleanup', () => {
     run();
     expect(e.win.vildaSession.restore).not.toHaveBeenCalled();
     state.clearing = false;
-    return { ...e, state, run, restore: e.win.vildaSession.restore };
+    return { ...e, state, run, restore: e.win.vildaSession.restore,
+      advanceClock(milliseconds) { e.state.now += milliseconds; } };
   }
 
   it('carries only a typed date for the same new visit, keeping cleared fields and historical dates distinct', () => {
@@ -187,6 +188,21 @@ describe('restoring a confirmed main visit after login cleanup', () => {
   it.each(['index.html', 'docpro.html'])('restores the same untouched visit exactly once in %s', page => {
     const e = setup(page); e.run(); e.run();
     expect(e.restore).toHaveBeenCalledOnce();
+  });
+
+  it('restores a still-current visit when the tab wakes after cleanup, and stops if cleanup is still active', () => {
+    const resumed = setup();
+    resumed.advanceClock(8000);
+    resumed.run();
+    expect(resumed.restore).toHaveBeenCalledOnce();
+
+    const clearing = setup();
+    clearing.state.clearing = true;
+    clearing.advanceClock(8000);
+    clearing.run();
+    clearing.state.clearing = false;
+    clearing.run();
+    expect(clearing.restore).not.toHaveBeenCalled();
   });
 
   it.each(['account', 'patient', 'visit', 'input', 'pagehide'])('stops after a new %s boundary', boundary => {

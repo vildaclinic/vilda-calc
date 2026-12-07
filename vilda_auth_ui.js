@@ -7431,9 +7431,13 @@ function vildaHydrateTabWork() {
   function resume() {
     try {
       vault.assertSyncOperationSession(ticket);
-      if (Date.now() > deadline || (i.sessionStorage.getItem("vildaCurrentPatientId") || null) !== patientId ||
+      if ((i.sessionStorage.getItem("vildaCurrentPatientId") || null) !== patientId ||
           JSON.stringify(persistence.readMainSession()) !== saved) { cancel(); return; }
-      if (persistence.isClearInProgress()) { timer = i.setTimeout(resume, 75); return; }
+      if (persistence.isClearInProgress()) {
+        if (Date.now() >= deadline) cancel();
+        else timer = i.setTimeout(resume, 75);
+        return;
+      }
       cancel();
       restore();
     } catch (error) { cancel(); Ot("restoreTabMain", error); }
