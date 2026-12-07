@@ -85,7 +85,7 @@ async function patients(page) {
 }
 
 async function openImport(page) {
-  await page.goto('/ustawienia.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, password, () => page.goto('/ustawienia.html', { waitUntil: 'load' }));
   const panel = page.locator('#settings-section-backup');
   if (!await panel.evaluate(el => el.open)) await panel.locator('summary').first().click();
   await panel.getByRole('button', { name: 'Importuj pacjentów' }).click();

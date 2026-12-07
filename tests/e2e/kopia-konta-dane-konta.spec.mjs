@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-KOPIA-DANE-KONTA (2026-10-14, wada „Scal teraz”) — „Scal kopię konta” na prawdziwej przeglądarce, drogą lekarza:
@@ -41,7 +42,7 @@ async function konto(page, sourcePage) {
   } else {
     await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'Fikcyjne źródło', iterations: 10000, deferServerContact: true }), HASLO_A);
   }
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO_A, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && typeof window.VildaAuthUI.showImportPatientsFlow === 'function');

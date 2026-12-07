@@ -8,6 +8,7 @@ import { expect, test } from '../support/test-czas.mjs';
 // Eksporter, pobranie i popup pozostają produkcyjne; wyłącznie dane fikcyjne.
 test.use({ serviceWorkers: 'block' });
 
+const HASLO = 'E2e#KopiaChipu!26';
 const PACJENT = {
   lastName: 'Fikcyjny', firstName: 'Kopia', sex: 'M',
   age: 10, ageMonths: 3, height: 141, weight: 34,
@@ -33,9 +34,9 @@ async function fikcyjneKonto(page) {
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(() => window.VildaVault.createUser('E2e#KopiaChipu!26',
-    { label: 'Fikcyjne konto E2E kopii zapasowej', iterations: 10000 }));
-  await navigateAsFictionalAccount(page, 'E2e#KopiaChipu!26', () => page.reload({ waitUntil: 'load' }));
+  await page.evaluate(pw => window.VildaVault.createUser(pw,
+    { label: 'Fikcyjne konto E2E kopii zapasowej', iterations: 10000 }), HASLO);
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowyFormularz(page);
 }
 
@@ -78,10 +79,10 @@ async function przygotuj(page, kontekst) {
   const id = await zapiszPacjenta(page);
   let eksporter = page;
   if (kontekst === 'DocPro') {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await gotowyFormularz(page);
   } else if (kontekst === 'powłoka') {
-    await page.goto('/app.html#/docpro', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/docpro', { waitUntil: 'load' }));
     await odrzucCookies(page);
     eksporter = await ramka(page, 'DocPro');
     // Host nie ładuje VildaFileExport. Backup odbywa się w prawdziwej ramce;
