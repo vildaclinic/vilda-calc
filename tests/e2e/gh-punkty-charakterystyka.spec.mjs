@@ -34,7 +34,7 @@ const P3 = {
 // że nic więcej nie dochodzi.
 const OKNO_KONTROLNE_MS = 400;
 
-async function zaloguj(page) {
+async function utworzKonto(page) {
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1',
@@ -42,17 +42,14 @@ async function zaloguj(page) {
     } catch (_) { /* brak storage — pomiń */ }
   });
   await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+  await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
 }
 
 // Jak w gh-dawka-podawana: karta GH/IGF-1 z monitorem siedzi na DocPro w ukrytej sekcji modułów,
 // więc do klikania jak lekarz przenosimy ją na wierzch strony.
 async function otworzDocPro(page) {
-  await zaloguj(page);
+  await utworzKonto(page);
   await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function'
     && Boolean(window.vildaGhIgfPersistApi) && Boolean(window.VildaGhDawka), null, { timeout: 60000 });

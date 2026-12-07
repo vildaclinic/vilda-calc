@@ -26,7 +26,7 @@ const OSTRZEZENIE = '⚠ Lista punktów zawiera 1 uszkodzony wpis bez danych. Ni
 const TRESC = 'Nie zapisano: lista punktów leczenia tego pacjenta zawiera 1 uszkodzony wpis bez danych. Usuń go, '
   + 'aby zapisywać punkty. Pozostałe punkty się nie zmienią.';
 
-async function zaloguj(page) {
+async function utworzKonto(page) {
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1',
@@ -34,11 +34,8 @@ async function zaloguj(page) {
     } catch (_) { /* brak storage — pomiń */ }
   });
   await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+  await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
 }
 
 // DocPro po starcie: monitor gotowy, odtworzenie stanu zakończone, karta GH widoczna (zakładka Monitorowanie).
@@ -81,7 +78,7 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 860 }], ['tele
     const bledy = [];
     page.on('pageerror', (e) => bledy.push(String(e && e.message)));
     await page.route(/^https:\/\/(?:vilda-sync\.|sync\.vildasync\.com\/)/, (route) => route.abort());
-    await zaloguj(page);
+    await utworzKonto(page);
     await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await docproGotowy(page);
     const zapisana = JSON.stringify([P1, null, P2]);

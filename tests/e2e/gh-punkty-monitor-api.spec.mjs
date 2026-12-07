@@ -50,7 +50,7 @@ const P2 = {
 const DRUGIE_WLACZENIE = 'Punkt „Włączenie leczenia” został już dodany.';
 const DRUGIE_WLACZENIE_KURSU = 'Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”.';
 
-async function zaloguj(page) {
+async function utworzKonto(page) {
   await page.addInitScript(() => {
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1',
@@ -58,11 +58,8 @@ async function zaloguj(page) {
     } catch (_) { /* brak storage — pomiń */ }
   });
   await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+  await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
 }
 
 // wariant: 'teraz' (docpro.html bez zmian), 'przedApi' (monitor sprzed API zamiast gh_therapy_monitor.js),
@@ -77,7 +74,7 @@ async function otworzDocPro(page, wariant) {
       status: 200, contentType: 'application/javascript; charset=utf-8', body: MONITOR_PRZED_API,
     }));
   }
-  await zaloguj(page);
+  await utworzKonto(page);
   await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function'
     && Boolean(window.vildaGhIgfPersistApi) && Boolean(window.vildaGhTherapyMonitorPersistApi), null, { timeout: 60000 });

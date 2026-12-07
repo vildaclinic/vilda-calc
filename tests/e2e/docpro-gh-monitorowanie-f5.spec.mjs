@@ -28,7 +28,7 @@ const PO_ODTWORZENIU_MS = 2500;
 // Przed poprawką strona nie dochodziła do load nigdy — limit tylko po to, by test padł z czytelnym powodem.
 const LIMIT_LADOWANIA_MS = 20_000;
 
-async function zaloguj(page) {
+async function utworzKonto(page) {
   page.on('dialog', (d) => d.accept());
   await page.addInitScript(() => {
     try {
@@ -57,11 +57,8 @@ async function zaloguj(page) {
     }, true);
   });
   await page.goto('/index.html', { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+  await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
 }
 
 async function docProGotowe(page) {
@@ -71,7 +68,7 @@ async function docProGotowe(page) {
 }
 
 async function naDocPro(page) {
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await docProGotowe(page);
   // Okno „Moduł profesjonalny” i baner analityki zasłaniają przyciski — zamykamy je jak użytkownik.
   const potwierdzam = page.locator('#professionalConfirmBtn');
@@ -133,7 +130,7 @@ async function otworzMonitorowanie(page) {
 
 test('A: karta GH na „Monitorowanie” — F5 i powrót ze Start odtwarzają kartę i zakładkę, strona odpowiada', async ({ page }) => {
   test.setTimeout(150_000);
-  await zaloguj(page);
+  await utworzKonto(page);
   await naDocPro(page);
   await otworzMonitorowanie(page);
   await page.waitForTimeout(600); // odroczony autozapis stanu UI (220 ms)
@@ -144,15 +141,15 @@ test('A: karta GH na „Monitorowanie” — F5 i powrót ze Start odtwarzają k
   expect(await klikniecia(page), 'kliknięcia odtwarzania po F5').toEqual({ toggleIgfTests: 1, ghTabMonBtn: 1 });
 
   // Ta sama ścieżka bez F5: Start i z powrotem na DocPro.
-  await page.goto('/index.html', { waitUntil: 'load', timeout: LIMIT_LADOWANIA_MS });
-  await zaladowana(page, () => page.goto('/docpro.html', { waitUntil: 'load', timeout: LIMIT_LADOWANIA_MS }));
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'load', timeout: LIMIT_LADOWANIA_MS }));
+  await zaladowana(page, () => navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load', timeout: LIMIT_LADOWANIA_MS })));
   await stabilny(page, NA_MONITOROWANIU, 'po powrocie ze Start karta otwarta na „Monitorowanie”');
   expect(await klikniecia(page), 'kliknięcia odtwarzania po powrocie').toEqual({ toggleIgfTests: 1, ghTabMonBtn: 1 });
 });
 
 test('B: karta GH zamknięta przy aktywnym „Monitorowanie” — F5 nie zawiesza strony; „Zalecenia” bez zmian', async ({ page }) => {
   test.setTimeout(150_000);
-  await zaloguj(page);
+  await utworzKonto(page);
   await naDocPro(page);
   await otworzMonitorowanie(page);
   await page.locator('#toggleIgfTests').click();
