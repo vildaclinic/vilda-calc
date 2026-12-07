@@ -380,7 +380,7 @@ describe('G14 — scalanie zgłasza zmiany notatek pacjenta', () => {
 
   it('synchronizacja nie planuje wysyłki w reakcji na własne scalenie', () => {
     expect(fs.readFileSync(path.join(repositoryRoot, 'vilda_sync_integration.js'), 'utf8'))
-      .toContain('e&&typeof e.action=="string"&&e.action.indexOf("merge")===0||m({immediate:!0})');
+      .toContain('e&&typeof e.action=="string"&&e.action.indexOf("merge")===0||planClinicalSave({immediate:!0})');
   });
 
   it('edytor pokazuje baner o zmianie z innego urządzenia', () => {

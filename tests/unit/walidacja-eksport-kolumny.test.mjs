@@ -135,14 +135,18 @@ describe('Eksport zbiorczy — kolumny korekty aplikacji', () => {
 const xlsx = createRequire(import.meta.url)('../../xlsx.full.min.js');
 
 describe('Tekst i liczby w pobieranym pliku kohorty', () => {
-  it('otwiera CSV z polskimi nazwami, ogranicznikami i białymi znakami, zachowując kolumny liczbowe', async () => {
+  it.each(['brak XLSX', 'błąd zapisania XLSX'])('przy %s pobiera CSV z tekstem, ID i pomiarami', async (mode) => {
     const patientName = '  \t=Fikcyjna etykieta; "Łódź"\rŻółć';
     const regular = 'Żaneta; "Przykładowa"';
     let blob, filename;
-    const api = load({ Blob, URL: { createObjectURL(value) { blob = value; return 'blob:fictional'; } },
+    const library = mode === 'brak XLSX' ? null : {
+      utils: xlsx.utils,
+      writeFile() { throw new Error('Fikcyjny niedostępny zapis XLSX'); },
+    };
+    const api = load({ XLSX: library, Blob, URL: { createObjectURL(value) { blob = value; return 'blob:fictional'; } },
       setTimeout() {}, document: { createElement: () => ({ click() { filename = this.download; } }),
         body: { appendChild() {} } } });
-    const entries = [{ id: '0001', name: patientName, model }, { id: 'fikcyjna-2', name: regular, model }];
+    const entries = [{ id: '0001', name: patientName, model }, { id: 17, name: regular, model }];
     expect(api.exportCohort(entries, 'próba')).toBe('csv');
     expect(filename).toMatch(/\.csv$/);
     const bytes = new Uint8Array(await blob.arrayBuffer());
@@ -155,11 +159,37 @@ describe('Tekst i liczby w pobieranym pliku kohorty', () => {
     expect(sheet.B2).toMatchObject({ t: 's', v: "'" + patientName });
     expect(sheet.B2.f).toBeUndefined();
     expect(cells.at(-1)[kol('pacjent')]).toBe(regular);
+    expect(cells.at(-1)[kol('id_pacjenta')]).toBe("'17");
+    expect(text).toContain(';176;-2;174;');
+    expect(entries.at(-1).id).toBe(17);
     expect(cells[1][kol('id_pacjenta')]).toBe("'0001");
     expect(typeof cells[1][kol('wiek_metr_mies')]).toBe('number');
     expect(api._aoaToCsv([[1.25, -2.5, ' @Etykieta', '\u00a0+Grupa', '-Grupa']]))
       .toBe("1,25;-2,5;' @Etykieta;'\u00a0+Grupa;'-Grupa");
     expect(entries[0].name).toBe(patientName);
+  });
+
+  it('wpisuje identyfikatory liczbowe i z zerami wiodącymi jako tekst w XLSX', () => {
+    let bytes;
+    const api = load({ XLSX: { utils: xlsx.utils, writeFile(book) { bytes = xlsx.write(book, { type: 'buffer', bookType: 'xlsx' }); } } });
+    const typed = [
+      { id: 0, name: 17, model },
+      { id: '00017', name: { label: 'Fikcyjna złożona etykieta' }, model },
+    ];
+    const original = structuredClone(typed);
+    expect(api.exportCohort(typed, 'fikcyjne typy')).toBe('xlsx');
+    const sheet = xlsx.read(bytes, { type: 'buffer' }).Sheets['Prognozy (long)'];
+    expect(sheet.A2).toMatchObject({ t: 's', v: '0' });
+    expect(sheet.B2).toMatchObject({ t: 's', v: '17' });
+    const last = xlsx.utils.decode_range(sheet['!ref']).e.r + 1;
+    expect(sheet['A' + last]).toMatchObject({ t: 's', v: '00017' });
+    expect(sheet['B' + last]).toMatchObject({ t: 's', v: '' });
+    expect(typed).toEqual(original);
+  });
+
+  it('zachowuje spacje, znaki niewidoczne i etykiety podczas zapisu tekstu CSV', () => {
+    const values = ['  +Próba', '\tZwykła nazwa', '\u200b＝Próba', '\u00a0－Próba', '00017', 'PRAWDA'];
+    for (const value of values) expect(API._aoaToCsv([[value]])).toBe("'" + value);
   });
 
   it('zachowuje nazwę zaimportowanej karty w sejfie i zapisuje jawny typ tekstowy w rzeczywistym XLSX', async () => {

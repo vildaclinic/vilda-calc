@@ -2,6 +2,25 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Uprawnienia edytora szablonów Notatnika
+
+Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
+włączenia w istniejącym edytorze zawiera `tools/patch-notebook-write-access.mjs`.
+Uruchom `node tools/patch-notebook-write-access.mjs`, aby odtworzyć ten fragment
+`inline_notatki_00.js`. Kolejne uruchomienie daje identyczny plik.
+
+Sejf przyjmuje zmianę szablonu dla bieżącej sesji. Transakcja IndexedDB
+sprawdza uprawnienie po uzyskaniu dostępu do magazynów i zapisuje wiersz oraz
+nagrobek razem. W chronionej przestrzeni V1 sejf sprawdza PRO i tożsamość sesji
+przed przekazaniem zmiany do szeregowanego zapisu. Przyjęte wiersze trafiają do
+jednej lokalnej rewizji przestrzeni i jej kolejki wysyłki. Zmiana rewizji
+bazowej przerywa zapis. Kolejne żądanie edycji znów wymaga bieżącego PRO.
+Czytelny fragment znajduje się w
+`tools/notebook-vault-mutation.fragment.txt`. Polecenie
+`node tools/notebook-vault-delta.mjs --write` odtwarza zmianę w dokładnej
+wersji sejfu z gałęzi bazowej. Polecenie bez opcji sprawdza jej odwracalność.
+Po zmianie obrazu sejfu uruchom `node tools/update-clinical-workspace-base.mjs --write`.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
@@ -3002,6 +3021,20 @@ niż Włączenie mają dziś program edytowanego punktu (`wplywProgramuEdycji`, 
 `tests/scripts/gh-punkty-wzorzec.mjs`), a skrót z programem cofniętym do programu Włączenia = skrót BAZA. Wersje `?v=`,
 precache i `SW_VERSION` ustawił `npm run podbij-wersje`.
 
+## Eksport grafiku, listy oczekujących i walidacji prognoz do arkusza
+
+Czytelny plik `vilda_spreadsheet_export.js` jest źródłem serializacji. Terminarz przekazuje
+wiersze grafiku i listy oczekujących oraz wskazuje kolumny dat i godzin. Walidacja prognoz
+przekazuje te same wiersze do SheetJS lub do zapisu CSV, także po błędzie tworzenia XLSX.
+Identyfikatory i etykiety są tekstem. Pomiary, błędy, korekty i wartości konsensusu są
+liczbami. Eksport przekształca wyłącznie wartości wpisywane do pliku.
+
+W CSV separatorem jest średnik, separatorem dziesiętnym przecinek, a kodowaniem UTF-8
+z BOM. Tekst, który arkusz może obliczyć lub automatycznie przekonwertować, otrzymuje
+początkowy apostrof. W zależności od importera apostrof może być widoczny. XLSX zachowuje
+oryginalną treść etykiet i jawne typy komórek. Normalne pobrania sprawdzają
+`walidacja-eksport-kolumny.test.mjs` i `terminarz-prezentacja.spec.mjs`.
+
 ## Łatka P-STATUS-KAFLE-ROWNE — Karta pacjenta: kafelki „Statusu” jednego rozmiaru (`vilda_auth_ui.js` 582 → 583, `vilda_growth_prediction_validation.js` 14 → 15, 2026-11-23, makieta zaakceptowana przez właściciela)
 
 Opis reguły: `docs/clinical/ALGORITHMS.md`, wpis P-STATUS-KAFLE-ROWNE. Czytelne części tej samej zmiany są w plikach
@@ -5255,6 +5288,99 @@ Testy:
 - `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`;
 - `tests/e2e/brama-p14-miesiac-wieku.spec.mjs`;
 - `tests/e2e/visit-identity.spec.mjs`.
+
+## Parowanie QR w bieżącym kliencie Pages
+
+Punktem odniesienia jest publiczny commit `71b2435e411bce8c77dea60e3f53e60afbc02d46` gałęzi `audyt`. Warstwa `tests/fixtures/qr-pairing-source-delta.json` zawiera dosłowne podmiany UTF-8 i skróty SHA-256 obu wersji sejfu i ustawień. Łańcuch w `tools/sync-import-source-delta.mjs` odtwarza pliki w obu kierunkach.
+
+| Plik | Miejsce i zakres zmiany |
+|---|---|
+| `vilda_vault.js` | `QrPairingCancel`, `QrContinuityInitiate` i zakończenie odbioru w `QrContinuityDecrypt`. Klient rozróżnia odebraną przesyłkę, anulowanie i upływ terminu. Rozpoczęcie nowej próby lub opuszczenie strony usuwa lokalny klucz poprzedniej próby i wysyła żądanie jej zakończenia. |
+| `inline_ustawienia_04.js` | `reviewQr` oraz obsługa kamery i zdjęć w ustawieniach. Wynik poprzedniego odczytu zdjęcia lub kamery nie zastąpi aktualnie przeglądanego kodu. |
+| `vilda_auth_ui.js` | Widok logowania QR `Wa` wiąże oczekujący odczyt z otwartym oknem. Osobny generator `node tools/clinical-audit-auth-delta.mjs --write` odtwarza aktualną warstwę tego pliku również po aktualizacji numerów zasobów. |
+
+Po zmianie sejfu `node tools/update-clinical-workspace-base.mjs --write` przelicza jego publiczną bazę w `runtime/clinical-workspace-v1/manifest.json`. Polecenie `node tools/check_clinical_workspace_boundary.mjs` odtwarza natywny fragment i sprawdza jego moduły. Ustawienia oraz widok logowania weryfikują odpowiednio `node tools/check_clinical_workspace_backup_boundary.mjs` i `node tools/clinical-audit-auth-delta.mjs`. Test `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` odtwarza oba obrazy publiczne i sprawdza zakres podmian w sejfie i ustawieniach.
+
+## Automatyczna synchronizacja kartoteki osobistej V4
+
+Punktem odniesienia jest publiczne wydanie `c4618dbba96c1281bee1185855dd224c7bee4443`.
+Warstwa `tests/fixtures/sync-cadence-source-delta.json` zawiera podmiany bajtów UTF-8
+w pięciu plikach. `vilda_sync_integration.js` planuje zapis i sprawdzanie zmian,
+`vilda_sync.js` rozpoznaje operacje osobistego sejfu V4, `vilda_epoch_sync.js`
+ponownie sprawdza aktualność zaplanowanego odczytu, a `vilda_chrome.js` wiąże
+potwierdzenie serwera z konkretną wysyłką i rewizją danych.
+W `inline_ustawienia_04.js` status połączonego konta bez daty informuje o połączeniu z serwerem.
+
+Pełne obrazy można odtworzyć bez sieci z lokalnej historii Git. Dla każdego pliku
+wejściem do `transformSource` z `tools/source-byte-delta.mjs` jest treść z
+`git show c4618dbb:<plik>`, kierunek `false` i wpis tego pliku z warstwy.
+Funkcja weryfikuje SHA-256 wejścia i wyniku. Kierunek `true` odtwarza poprzednie
+wydanie. Granicę obu transportów sprawdza `node tools/check_clinical_workspace_sync_boundary.mjs`.
+Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
+od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
+częściach powłoki.
+
+### Pierwszy import dziennika i podgląd kopii chronionej kartoteki
+
+Źródłem rodziny `de2941385723` jest `vildaclinic/vilda-source` w rewizji
+`ca8c264ef2b353a21a868758f7418fd04b93a960`. Składacz bierze opublikowany adapter,
+przypisania rekordów i bazę sejfu z `vilda-calc@f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`.
+W katalogu zawierającym osobne checkouty tych dwóch rewizji odtwórz wydanie na kopii bazy.
+
+```sh
+mkdir odtworzony-runtime
+git -C vilda-calc archive HEAD | tar -x -C odtworzony-runtime
+(cd vilda-source && npm ci)
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime --check
+```
+
+Do publicznego PR wchodzą nowy katalog z pakietem precache, manifest, adres rodziny w sejfie
+i konfiguracja precache workera. `tests/fixtures/workspace-recovery-source-delta.json` odtwarza
+pełne bajty sejfu po zmianie jedynego adresu importu. Nad tym obrazem leży warstwa uprawnień
+edytora szablonów Notatnika (`tools/notebook-vault-delta.mjs`, poza fragmentem natywnym), więc
+opublikowany sejf powstaje z obu warstw po kolei. `node tools/build-patient-record-workspace.mjs`
+weryfikuje teraz historyczną rodzinę `4e66d55ea4b2` i jej dokładny fragment sejfu.
+`node tools/check_clinical_workspace_boundary.mjs` sprawdza bajty wszystkich 51 modułów bieżących,
+304 historycznych, archiwum i bazę sejfu. Archiwum kliniczne w formacie 2 zawiera treść
+dla pierwszego wystąpienia każdego SHA-256. Dalsze adresy o tym samym skrócie wskazują
+te bajty przez pole `source: null`. Worker sprawdza skrót całego pakietu, każdy adres oraz
+skrót pełnej treści, zanim zapisze którykolwiek moduł. Dotychczasowe wydania pobierają
+swoje przypięte archiwa w formacie 1. Wersje nadaje `npm run podbij-wersje` względem `origin/audyt`.
+
+## Łatka P-WYJSCIE-W-APLIKACJI — „Wychodzę” w DocPro zostaje w aplikacji (`vilda_professional_module.js` 16 → 17, 2026-12-05, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „„Wychodzę” w DocPro i ikony stron zostają w aplikacji” (P-WYJSCIE-W-APLIKACJI). W artefakcie zmienia się jeden dokładny ciąg: obsługa przycisku `#professionalExitBtn` w oknie potwierdzenia (`$e`).
+
+```js
+// vilda_professional_module.js
+//    było:  function f(){l();try{window.location.href="/"}catch{window.location.pathname="/"}}
+//    jest:  function f(){/* P-WYJSCIE-W-APLIKACJI … */var h=null,s=null;try{var w=window.parent;w&&w!==window&&w.VildaShell&&typeof w.VildaShell.navigate=="function"&&(h=w,s=w.VildaShell)}catch{h=null,s=null}if(s){try{s.navigate("start",String(h.location.hash||"")!=="#/start");return}catch{}try{h.location.hash="/start"}catch{}return}l();try{window.location.href="index.html"}catch{}}
+```
+
+Nazwy z artefaktu: `l` — chowa okno potwierdzenia i zdejmuje nasłuchy przycisków, `f` — „Wychodzę”, `c` — „Potwierdzam”. Wywołanie `navigate("start", push)` jest tym samym, którego używa marka w `vilda_chrome.js`.
+
+**Granice.** „Potwierdzam”, zapis daty potwierdzenia i warunek 30 dni bez zmian. W panelu powłoki okno potwierdzenia zostaje otwarte (bez `l()`), więc po powrocie do DocPro aplikacja pyta ponownie, a panel nie opuszcza swojego dokumentu. Przypina to `tests/unit/sciezki-wzgledne.test.mjs` i `tests/e2e/docpro-wychodze.spec.mjs`.
+
+## Łatka P-BLOKADA-POWLOKI — blokada w powłoce zostawia kartę w app.html (`vilda_auth_ui.js` 597 → 598, 2026-12-03, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Blokada w powłoce zostawia kartę w app.html”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej `vilda_auth_ui.js` zmienia się jeden dokładny ciąg.
+
+```js
+// vilda_auth_ui.js — czytelny blok między komentarzem nad „function vildaEndTabSession(reason){” a tą funkcją
+function vildaShellHostDocument() { /* dokument główny (i.top === i) z API powłoki (i.VildaShell) albo z klasą
+  vilda-shell-host na <html> (app.html dodaje ją synchronicznie w <head>); każdy dostęp w try/catch → false */ }
+function vildaReloadShellAtStart(location) { /* i.history.replaceState(null, "", pathname + search + "#/start")
+  (błąd pomijany), potem location.reload() — sama zmiana kotwicy nie tworzy nowego dokumentu */ }
+
+// vilda_auth_ui.js, część zminifikowana — dokładny ciąg w nasłuchu onLock w Ei, występuje raz:
+//    było:  if(a==="manual"||a==="idle"){var r=i.location;if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+//    jest:  if(a==="manual"||a==="idle"){var r=i.location;if(vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+```
+
+Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `r` — `i.location`.
+
+**Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 102 → 103, `vilda_chrome.js` 382 → 383, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
 

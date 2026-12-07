@@ -140,8 +140,10 @@
     if (!locks || typeof locks.request !== 'function') throw error('SYNC_EPOCH_LOCK_UNAVAILABLE','Ta przeglądarka nie obsługuje blokady bezpiecznej synchronizacji.');
     return locks.request('vilda-epoch-sync:' + slotId,{mode:'exclusive'},() => { check(); return job(); });
   }
-  async function pull(vault, ctx, check) {
+  async function pull(vault, ctx, check, beginPoll) {
     await vault.ensurePatientRecordHistory?.(); check();
+    // An automatic probe may have waited behind another tab or local migration.
+    if (beginPoll && !beginPoll()) return null;
     const head = await readState(ctx.slotId,ctx.deviceCapability,check);
     if (head.epoch !== ctx.epoch) throw repair();
     const saved = await ctx.readCheckpoint(); check();
@@ -195,10 +197,11 @@
     confirmedPublication?.();
     return {action:'uploaded',bytes:draft.bytes.length,etag:ack.digest};
   }
-  async function cycle(vault, ctx, operation, check) {
+  async function cycle(vault, ctx, operation, check, beginPoll) {
     for (let attempt = 0; ; attempt++) {
       try {
-        const pulled = await pull(vault,ctx,check);
+        const pulled = await pull(vault,ctx,check,attempt===0 ? beginPoll : undefined);
+        if (!pulled) return;
         if (operation === 'pull') return pulled.result;
         if (pulled.result.action === 'merged') runtime.notifyPull?.(pulled.result);
         const pushed = await push(vault,ctx,check,pulled.head);
@@ -209,14 +212,15 @@
       }
     }
   }
-  async function run(vault, operation, session, bindPull) {
+  async function run(vault, operation, session, bindPull, beginPoll) {
     const ctx = await vault.getEpochSyncContext({forTransport:true}); session();
     if (!ctx) throw repair();
     const check = () => { session(); ctx.assertCurrent(); };
     if (bindPull) bindPull(ctx.slotId);
     return exclusive(ctx.slotId,check,async () => {
+      if (beginPoll && ctx.retirement) return;
       if (ctx.retirement) await retire(vault,ctx,check);
-      return cycle(vault,ctx,operation,check);
+      return cycle(vault,ctx,operation,check,beginPoll);
     });
   }
   // Only the explicit cutover reads v1 data once the pending marker has been set.

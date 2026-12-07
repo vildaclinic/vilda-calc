@@ -19,6 +19,8 @@ const repositoryRoot = path.resolve(path.dirname(fileURLToPath(import.meta.url))
 // trajektoria bierze kursy otyłości (kursyOtylosci). Bez niego moduł trajektorii nie pada, tylko cicho
 // wraca do reguły sprzed raty 4 (Zakończenie + przerwa ≥ 3 mies.), więc testy kursów sprawdzałyby starą regułę.
 const ZALEZNOSCI = {
+  'vilda_growth_prediction_validation.js': ['vilda_spreadsheet_export.js'],
+  'vilda_terminarz.js': ['vilda_spreadsheet_export.js'],
   'vilda_sync.js': ['vilda_init.js', 'vilda_epoch_sync.js'],
   'vilda_vault.js': ['vilda_init.js', 'vilda_sync_epoch.js', 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js'],
   'vilda_realtime.js': ['vilda_init.js'],

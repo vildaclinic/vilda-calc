@@ -185,21 +185,25 @@ if(e&&(!focused||Sl_allowFocusedResize||Sl_isPhone()&&Sl_focusedViewport>0)){
   }
   Sl_allowFocusedResize=false;var r=0;try{var n=o.querySelector("header");/* P-KLAWIATURA: dolna krawedz naglowka liczona od gory dokumentu (offsetTop + wysokosc), nie sama wysokosc — body ma padding-top: env(safe-area-inset-top), wiec na iPhonie z wycieciem panel wystawal 59 px pod ekran, a cala powloka dawala sie przesunac. offsetTop nie zalezy od przewiniecia ani od transformacji naglowka. */n&&(r=Math.round((n.offsetTop||0)+n.getBoundingClientRect().height)||0)}catch{r=0}var i=F(e),u=Math.round(Math.max(e-r,240)),s=tt();if(!(u===$&&i===V&&s===K)){$=u,V=i,K=s,t.style.height=u+"px",q(i);try{o.documentElement.style.setProperty("--vilda-shell-dock-h",i+"px")}catch{}}}}}function Y(){var t=o.getElementById("mobileBottomDock");if(!(!t||t.hidden)&&!(t.classList.contains("is-hidden")||t.classList.contains("is-keyboard-hidden")))try{t.style.transform="translateZ(0)",a.requestAnimationFrame(function(){a.requestAnimationFrame(function(){t.style.transform=""})})}catch{}}var M=[".desktop-layout",".main-content",".app-shell-main","#appPanes"];/* P-KLAWIATURA-2: klawiatura liczona od najwiekszej wysokosci okna widzianej przy tej szerokosci (Kb_podstawa), nie od biezacego innerHeight. Gdyby iOS w PWA skracal przy klawiaturze takze innerHeight, St() uznawalby ja za schowana, a J() cofalby przesuniecie powloki, ktorym iOS odslonil pole — pole wracaloby pod klawiature. visualViewport podnosi podstawe tylko bez aktywnego pola; obrot ekranu (zmiana szerokosci o >4 px) liczy ja od nowa. Ten sam wzorzec co w vilda_klawiatura.js (nowaPodstawa) i ios26-ui.js. */var Kb_szer=-1,Kb_wys=0;function Kb_podstawa(t){var e=a.innerHeight||o.documentElement&&o.documentElement.clientHeight||0,r=a.innerWidth||0;Math.abs(r-Kb_szer)>4&&(Kb_szer=r,Kb_wys=0);Kb_wys=Math.max(Kb_wys,e,!U()&&t&&t.height||0);return Kb_wys}function St(){var t=null;try{t=a.visualViewport,Kb_podstawa(t)}catch{}if(!U())return!1;try{if(!t||!t.height)return!0;var e=Kb_podstawa(t);return e>0&&e-t.height>100}catch{return!0}}function wt(){var t=[0];try{t.push(a.scrollY||a.pageYOffset||0)}catch{}try{t.push(o.scrollingElement&&o.scrollingElement.scrollTop||0)}catch{}try{t.push(o.documentElement&&o.documentElement.scrollTop||0)}catch{}try{t.push(o.body&&o.body.scrollTop||0)}catch{}for(var e=0;e<M.length;e+=1)try{var r=o.querySelector(M[e]);r&&t.push(r.scrollTop||0,r.scrollLeft||0)}catch{}return Math.max.apply(null,t)}var G=0;function J(){if(!St()&&!(wt()<=0)){try{a.scrollTo({top:0,left:0,behavior:"instant"})}catch{try{a.scrollTo(0,0)}catch{}}[o.scrollingElement,o.documentElement,o.body].forEach(function(t){if(t)try{t.scrollTop&&(t.scrollTop=0),t.scrollLeft&&(t.scrollLeft=0)}catch{}}),M.forEach(function(t){try{var e=o.querySelector(t);e&&(e.scrollTop&&(e.scrollTop=0),e.scrollLeft&&(e.scrollLeft=0))}catch{}}),v()}}function j(t){a.clearTimeout(G),G=a.setTimeout(J,t||80)}function N(){return o.getElementById("appShellSkeleton")}function X(){var t=N();if(t&&(!Sn_target?.cover||Sn_target.cover!==l[c]))t.hidden=!0}function z(){var t=N();t&&(t.hidden=!1,t.className="app-shell-skeleton",t.textContent="\u0141adowanie\u2026")}function Lt(t,retry){var e=N();if(e){e.hidden=!1,e.className="app-shell-skeleton is-error",e.innerHTML='<div class="app-shell-error"><p class="app-shell-error__msg">Nie uda\u0142o si\u0119 za\u0142adowa\u0107 panelu. Najpewniej trwa aktualizacja aplikacji.</p><div class="app-shell-error__btns"><button type="button" id="appShellRetry">Spr\xF3buj ponownie</button><button type="button" id="appShellOpen">Otw\xF3rz bezpo\u015Brednio</button></div></div>';var r=o.getElementById("appShellRetry"),n=o.getElementById("appShellOpen");r&&r.addEventListener("click",retry||function(){B(c)}),n&&n.addEventListener("click",function(){try{var p=d[y(c)].dockPath;/* P-POWLOKA-DOMYSLNA: a bare index.html would send this tab straight back to the shell; ?standalone=1 stays standalone. */a.location.href=p==="index.html"?"index.html?standalone=1":p}catch{}})}}function g(t){var e=l[t];e&&(e.timer&&a.clearTimeout(e.timer),e.timer=a.setTimeout(function(){c===t&&!e.loaded&&Lt(t)},Et))}function Sw_embeddedDocument(frame){try{var doc=frame.contentDocument;return doc&&doc.documentElement&&doc.documentElement.classList.contains("vilda-embedded")?doc:null}catch{return null}}var Z=!1;function kt(){if(!Z){Z=!0;var t=a.navigator;if(!(!t||!t.serviceWorker||!t.serviceWorker.getRegistration)){var e=function(r){if(r&&typeof r.postMessage=="function")try{r.postMessage({type:"SKIP_WAITING"})}catch{}};try{t.serviceWorker.getRegistration().then(function(r){if(r){r.waiting&&e(r.waiting);try{r.update&&r.update()}catch{}typeof r.addEventListener=="function"&&r.addEventListener("updatefound",function(){var n=r.installing;!n||typeof n.addEventListener!="function"||n.addEventListener("statechange",function(){n.state==="installed"&&t.serviceWorker.controller&&e(r.waiting||n)})})}}).catch(function(){})}catch{}}}}function Tt(t,e){if(t===c)Sp_invalidate();Sw_blockDocument(e);if(Sn_focusTarget&&Sn_focusTarget.route===t)Sn_cancelPaneFocus();if(t===c||t==="start")Sn_cancelRequest();Sn_quietClose(t);e.navigationGeneration+=1;e.loaded=!1,kt(),c===t&&(z(),e.retried||(e.retried=!0,a.setTimeout(function(){c===t&&!e.loaded&&B(t)},1500)),g(t))}function _(t){if(t=y(t),l[t])return l[t];var e=o.getElementById("appPanes");if(!e)return null;var r=o.createElement("iframe");r.className="app-pane",r.title=d[t].title,r.setAttribute("loading","eager"),r.setAttribute("referrerpolicy","same-origin"),r.hidden=!0;var n={frame:r,loaded:!1,timer:0,retried:!1,navigationGeneration:0,loadedDocument:null};return r.addEventListener("load",function(){n.przewiniecie=null;var doc=Sw_embeddedDocument(r);if(!doc){Tt(t,n);return}if(doc===n.writerBlockedDocument)return;n.navigationGeneration=Sw_documentGeneration(n,doc),n.loadedDocument=doc,n.writerBlockedDocument=null,n.loaded=!0,Sm_bind(n),Sp_bind(n),c===t&&Dpd_invalidate(),n.sessionStamp=c===t?Gp_s():null,n.retried=!1,n.timer&&(a.clearTimeout(n.timer),n.timer=0),n._dockSpacerH=null,q(V>=0?V:F());try{doc.addEventListener("focusout",Sl_focusOut)}catch{}c===t&&(X(),Sl_syncRouteGeometry(),at(),ut(),dt(),vt()),Sn_tryFocusPane(),Sn_deliverTarget(),c===t&&Sf_arm(),Pt()}),r.src=Sn_initialPaneSrc(t),e.appendChild(r),l[t]=n,n}var At=3,Pl_task=null,Pl_generation=0;
 function tt(){return Object.keys(l).length}
-/* Start's initial render is never speculative. On its idle launcher only,
-   prepare the Lab converter, using the same single slot as the existing policy. */
-var Pl_activityDocs=new WeakSet(),Pl_labQuietMs=2500;
-function Pl_canWarmLab(){
+/* On the idle Start launcher, finish Lab's frame load before granting
+   DocPro a separate, longer quiet window. Never start both in the same slot. */
+var Pl_activityDocs=new WeakSet(),Pl_labQuietMs=2500,Pl_docproQuietMs=4500;
+function Pl_startWarmRoute(){
   var connection=a.navigator.connection;
-  return c==="start"&&!o.hidden&&!Su_updateReloadPending&&l.start?.loaded&&!l.lab&&tt()<At&&
-    a.navigator.onLine!==false&&!connection?.saveData&&!/^(slow-)?2g$/.test(connection?.effectiveType||"");
+  if(c!=="start"||o.hidden||Su_updateReloadPending||!l.start?.loaded||tt()>=At||
+    a.navigator.onLine===false||connection?.saveData||/^(slow-)?2g$/.test(connection?.effectiveType||""))return null;
+  if(!l.lab)return "lab";
+  if(l.lab.loaded&&!l.docpro&&l.lab.frame.contentDocument===l.lab.loadedDocument&&
+    l.start.frame.contentDocument===l.start.loadedDocument&&l.start.frame.contentWindow?.VildaProAccess?.hasAccess?.())return "docpro";
+  return null;
 }
 function Pl_editing(doc){
   var el=doc.activeElement;
   while(el?.shadowRoot?.activeElement)el=el.shadowRoot.activeElement;
   return !!el?.closest?.('input,textarea,select,[contenteditable]:not([contenteditable="false"])');
 }
-function Pl_labLauncherReady(entry,doc){
-  if(!Pl_canWarmLab()||l.start!==entry||entry.frame.hidden||entry.frame.contentDocument!==doc)return false;
+function Pl_startLauncherReady(entry,doc,route){
+  if(Pl_startWarmRoute()!==route||l.start!==entry||entry.frame.hidden||entry.frame.contentDocument!==doc)return false;
   var win=entry.frame.contentWindow;
   if(!win?.VildaAuthUI?.isBootReady?.()||!win.VildaVault?.isUnlocked?.()||
     win.__vildaPersistRestoring||win.VildaDataImportExport?.isMainSessionRestorePending?.()||Ss_patientId())return false;
@@ -216,26 +220,27 @@ function Pl_bindActivity(doc){
   Pl_activityDocs.add(doc);
   function stage(){
     if(doc!==o&&doc!==l.start?.loadedDocument)return;
-    if(Pl_canWarmLab())Pl_schedule();
+    if(Pl_startWarmRoute())Pl_schedule();
   }
   ["pointerdown","keydown","input","focusin","focusout","wheel","touchmove","scroll"].forEach(function(type){
     doc.addEventListener(type,stage,{capture:true,passive:true});
   });
   doc.addEventListener("vilda:session-changed",stage);
 }
-function Pl_scheduleLab(generation){
-  if(!Pl_canWarmLab())return;
+function Pl_scheduleStart(generation){
+  var route=Pl_startWarmRoute();
+  if(!route)return;
   var entry=l.start,doc=entry.loadedDocument;
   Pl_bindActivity(doc);
-  function current(){return generation===Pl_generation&&Pl_canWarmLab()&&l.start===entry&&entry.frame.contentDocument===doc}
+  function current(){return generation===Pl_generation&&Pl_startWarmRoute()===route&&l.start===entry&&entry.frame.contentDocument===doc}
   function attempt(deadline){
     if(!current())return;
     Pl_task=null;
-    if(deadline&&deadline.timeRemaining()<12){
+    if(deadline&&deadline.timeRemaining()<(route==="docpro"?20:12)){
       Pl_task={idle:false,id:a.setTimeout(queue,200)};
       return;
     }
-    if(Pl_labLauncherReady(entry,doc))_("lab");
+    if(Pl_startLauncherReady(entry,doc,route))_(route);
   }
   function queue(){
     if(!current())return;
@@ -245,7 +250,7 @@ function Pl_scheduleLab(generation){
       Pl_task={idle:true,id:a.requestIdleCallback(attempt)};
     }else attempt();
   }
-  Pl_task={idle:false,id:a.setTimeout(queue,Pl_labQuietMs)};
+  Pl_task={idle:false,id:a.setTimeout(queue,route==="docpro"?Pl_docproQuietMs:Pl_labQuietMs)};
 }
 function Pl_cancel(){
   Pl_generation+=1;
@@ -266,7 +271,7 @@ function Pl_calendarReady(){
 }
 function Pl_schedule(){
   Pl_cancel();
-  if(c==="start"){Pl_scheduleLab(Pl_generation);return;}
+  if(c==="start"){Pl_scheduleStart(Pl_generation);return;}
   if(!Pl_canPreload())return;
   var generation=Pl_generation;
   function now(){return a.performance?.now?.()??Date.now()}

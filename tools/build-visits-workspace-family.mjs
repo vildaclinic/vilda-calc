@@ -11,7 +11,6 @@ import { fileURLToPath } from 'node:url';
 
 const ROOT = resolve(dirname(fileURLToPath(import.meta.url)), '..');
 const BASE_TREE = 'e410c87255418a499356b314d4e2da79abbba5677fadbe5649e352eac0c5a34e';
-const BASE_PREFIX = 'runtime/clinical-workspace-v1/' + BASE_TREE.slice(0, 12) + '/';
 const VISIT_CODEC = 'runtime/durable-visits-v1/workspace-source-codec.mjs';
 const FAMILY_TREE = '67818dc1656fcd24871e8621feb2131008e2746f70e920dfd628819b869a299c';
 const CODEC = 'client/patient-clinical-workspace-source/codec.mjs';
@@ -48,19 +47,19 @@ function reproduceVisitWorkspaceFamily(repository, manifest, {baseTree = BASE_TR
 
 // The historical family is retained: every reproduced module is listed with its
 // digest among the historical files and its bytes on disk are unchanged.
-export function verifyHistoricalVisitWorkspaceFamily(repository = ROOT) {
+export function verifyHistoricalVisitWorkspaceFamily(repository = ROOT, options = {}, expectedTree = FAMILY_TREE) {
   const manifest = JSON.parse(readFileSync(resolve(repository, MANIFEST), 'utf8'));
-  const built = reproduceVisitWorkspaceFamily(repository, manifest);
-  if (built.moduleTreeSHA256 !== FAMILY_TREE) fail('the historical family differs');
-  if (manifest.moduleTreeSHA256 === FAMILY_TREE || manifest.moduleTreeSHA256 === BASE_TREE) fail('the historical family is still active');
+  const built = reproduceVisitWorkspaceFamily(repository, manifest, options);
+  if (built.moduleTreeSHA256 !== expectedTree) fail('the historical family differs');
+  if (manifest.moduleTreeSHA256 === expectedTree || manifest.moduleTreeSHA256 === (options.baseTree || BASE_TREE)) fail('the historical family is still active');
   const historical = new Map((manifest.historicalFiles || []).map(entry => [entry.path, entry.sha256]));
   for (const [path, source] of built.sources) {
     if (historical.get(path) !== digest(source)) fail('historical module is not retained: ' + path);
     if (readFileSync(resolve(repository, path), 'utf8') !== source) fail('historical module differs: ' + path);
   }
   const vault = readFileSync(resolve(repository, 'vilda_vault.js'), 'utf8');
-  if (vault.includes(BASE_PREFIX) || vault.includes(built.prefix)) fail('vault still selects a historical family');
-  return { moduleTreeSHA256: built.moduleTreeSHA256, prefix: built.prefix, sources: built.sources };
+  if (vault.includes(built.basePrefix) || vault.includes(built.prefix)) fail('vault still selects a historical family');
+  return built;
 }
 
 export function visitWorkspaceFamily(repository = ROOT, options = {}) {

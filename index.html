@@ -248,7 +248,7 @@
 <script defer src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=5"></script>
-<script defer src="vilda_session_bridge.js?v=292"></script>
+<script defer src="vilda_session_bridge.js?v=296"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=19"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -274,11 +274,11 @@
 <script defer src="vilda_sync_epoch.js?v=4"></script>
 <script defer src="vilda_patient_record_crypto.js?v=1"></script>
 <script defer src="vilda_patient_record_history.js?v=1"></script>
-<script defer src="vilda_vault.js?v=311"></script>
+<script defer src="vilda_vault.js?v=314"></script>
 <script defer src="vilda_frame_sync.js?v=4"></script>
-<script defer src="vilda_epoch_sync.js?v=5"></script>
-<script defer src="vilda_sync.js?v=62"></script>
-<script defer src="vilda_sync_integration.js?v=64"></script>
+<script defer src="vilda_epoch_sync.js?v=6"></script>
+<script defer src="vilda_sync.js?v=63"></script>
+<script defer src="vilda_sync_integration.js?v=65"></script>
 <script defer src="vilda_realtime.js?v=12"></script>
 <script defer src="vilda_nowe_urzadzenie.js?v=2"></script>
 <script defer src="qrcode.min.js?v=1"></script>
@@ -317,7 +317,7 @@
 <script defer src="vilda_ui_intents.js?v=5"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=596"></script>
+<script defer src="vilda_auth_ui.js?v=598"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
@@ -391,7 +391,8 @@
 <script defer src="vilda_adv_history_collapse.js?v=3"></script>
 <script defer src="vilda_growth_method_ledger.js?v=2"></script>
 <script defer src="vilda_growth_prediction_validation_model.js?v=4"></script>
-<script defer src="vilda_growth_prediction_validation.js?v=17"></script>
+<script defer src="vilda_spreadsheet_export.js?v=1"></script>
+<script defer src="vilda_growth_prediction_validation.js?v=18"></script>
 <!-- PERF-P2e2 (2026-06-07): przelicznik jednostek laboratoryjnych — dane (212 KB)
      + silnik ładowane LENIWIE: idle po load LUB pierwsza interakcja. Jedyny
      konsument na tej stronie to generator epikryzy (akcja użytkownika, dużo
@@ -446,17 +447,17 @@
   <meta name="apple-mobile-web-app-title" content="Waga i wzrost">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="msapplication-TileColor" content="#00838d">
-  <meta name="msapplication-TileImage" content="/pwa-icons/icon-144x144.png">
-  <!-- iOS touch icons from canonical /pwa-icons/ server directory -->
-  <link rel="apple-touch-icon" sizes="120x120" href="/pwa-icons/icon-120x120.png">
-  <link rel="apple-touch-icon" sizes="152x152" href="/pwa-icons/icon-152x152.png">
-  <link rel="apple-touch-icon" sizes="167x167" href="/pwa-icons/icon-167x167.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/pwa-icons/icon-180x180.png">
-  <!-- Browser tab icons from canonical /pwa-icons/ server directory -->
-  <link rel="icon" type="image/png" sizes="48x48" href="/pwa-icons/icon-48x48.png">
-  <link rel="icon" type="image/png" sizes="96x96" href="/pwa-icons/icon-96x96.png">
-  <link rel="icon" type="image/png" sizes="144x144" href="/pwa-icons/icon-144x144.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="/pwa-icons/icon-512x512.png">
+  <meta name="msapplication-TileImage" content="pwa-icons/icon-144x144.png">
+  <!-- iOS touch icons from the pwa-icons/ directory (relative: works at the domain root and under /vilda-calc/) -->
+  <link rel="apple-touch-icon" sizes="120x120" href="pwa-icons/icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="pwa-icons/icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="pwa-icons/icon-167x167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="pwa-icons/icon-180x180.png">
+  <!-- Browser tab icons from the pwa-icons/ directory (relative) -->
+  <link rel="icon" type="image/png" sizes="48x48" href="pwa-icons/icon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="pwa-icons/icon-96x96.png">
+  <link rel="icon" type="image/png" sizes="144x144" href="pwa-icons/icon-144x144.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="pwa-icons/icon-512x512.png">
   <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -523,7 +524,7 @@
         ]
       }
       </script>
-<script defer src="vilda_chrome.js?v=383"></script>
+<script defer src="vilda_chrome.js?v=387"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_centile_live_panel.css?v=8">
@@ -1854,7 +1855,7 @@
 <script defer src="vitalSigns.js?v=6"></script>
 <script src="adult_vitals.js?v=6" defer></script>
 <script defer src="vilda_growth_reference_data.js?v=1"></script>
-<script defer src="vilda_professional_module.js?v=16"></script>
+<script defer src="vilda_professional_module.js?v=17"></script>
 <script defer src="vilda_persist_runtime.js?v=33"></script>
 <script defer src="vilda_schowek.js?v=5"></script>
 <script defer src="vilda_raport_naglowek.js?v=10"></script>
@@ -2591,7 +2592,7 @@
   <link rel="stylesheet" href="vilda_patient_treatment_ui.css?v=9">
   <link rel="stylesheet" href="vilda_icd10_picker.css?v=5">
   <script defer src="vilda_icd10_favorites.js?v=1"></script>
-  <script defer src="vilda_patient_treatment_ui.js?v=14"></script>
+  <script defer src="vilda_patient_treatment_ui.js?v=15"></script>
   <script defer src="vilda_home_patient_native_note.js?v=3"></script>
   <script defer src="vilda_home_patient_native.js?v=26"></script>
   <script defer src="vilda_home_patient.js?v=13"></script>
