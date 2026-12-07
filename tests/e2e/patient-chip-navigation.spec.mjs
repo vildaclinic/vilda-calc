@@ -101,7 +101,7 @@ for (const shell of [false, true]) {
         owner = await shellFrame(page, 'DocPro');
         await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
       } else {
-        await page.goto('/docpro.html', { waitUntil: 'load' });
+        await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
       }
       await settled(owner);
       await confirmProfessional(owner);
@@ -114,7 +114,7 @@ for (const shell of [false, true]) {
         owner = await shellFrame(page, 'Start');
         await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
       } else {
-        await page.goto('/index.html', { waitUntil: 'load' });
+        await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
       }
       await settled(owner);
       await expectStatus(page, owner, startStatus, 'po powrocie na Start');

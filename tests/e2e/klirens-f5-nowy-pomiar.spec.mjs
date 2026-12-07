@@ -61,7 +61,8 @@ async function loadOnKlirens(page, patientId) {
 
 async function openKlirens(page, patients) {
   const fixture = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true }, patients);
-  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+    page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await settled(page);
   return fixture.ids;
 }

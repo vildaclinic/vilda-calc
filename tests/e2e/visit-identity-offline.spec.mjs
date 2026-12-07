@@ -129,7 +129,8 @@ test('wizyty offline: zimny start, rzeczywisty sejf, odtworzenie ID i dynamiczna
 
     // Przelicznik otwieramy pierwszy raz dopiero bez sieci. Jego loader ma
     // samodzielnie odtworzyć moduły Karty pacjenta, kontekstu i Historii wizyt.
-    await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+      page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
       && window.VildaVisitContext && window.VildaVisitHistory);
     const sessionBefore = await page.evaluate(() => window.VildaPersistence.readMainSession());

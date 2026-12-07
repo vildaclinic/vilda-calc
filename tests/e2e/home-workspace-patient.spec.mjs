@@ -507,7 +507,8 @@ test('home patient: a late native pending-order read cannot save after teardown 
 });
 
 async function createActualAcrNote(page, patientId, payload) {
-  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+    page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady()
     && document.documentElement.classList.contains('clcr-workflow-ready')
@@ -551,7 +552,8 @@ test('home patient: a genuinely saved Clcr result belongs to Badania while a pla
     });
     return window.VildaVault.getPatientNote(receipt.id);
   }, id);
-  await page.goto('/index.html', { waitUntil: 'load' }); await readyForPatient(page); await settled(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
+  await readyForPatient(page); await settled(page);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
   await openPatientOverview(page, id);
   await refresh(page); await selectTab(page, /^Notatki/);
@@ -835,7 +837,7 @@ async function clcrTable(frame) {
 test('home patient: APP native Clcr details and edit/delete Cancel share the frame and cannot outlive a delayed owner read', async ({ page }) => {
   const initial = await setup(page, { shell: true });
   const saved = await createActualAcrNote(page, initial.id, initial.patients.a);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   const frame = await shellFrame(page); await readyForPatient(frame); await settled(frame);
   await openPatientOverview(frame, initial.id); await refresh(frame);
   const navigation = (await historyState(frame)).tokens;

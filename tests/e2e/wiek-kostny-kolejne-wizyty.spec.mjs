@@ -245,7 +245,7 @@ test('nowa wizyta bez badania: jeden marker i niezmienione źródło BA po zapis
   await pokazPoprzednieBadanie(page, id);
   expect((await markerySiatki(page)).length).toBe(1);
 
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await gotowaStrona(page);
   await expect(page.locator('#height')).toHaveValue('142');
   await expect(page.locator('#advBoneAge')).toHaveValue('');
@@ -263,7 +263,7 @@ test('nowa wizyta bez badania: jeden marker i niezmienione źródło BA po zapis
   await sprawdzSzerokosc(page);
   expect((await markerySiatki(page)).length).toBe(1);
 
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'load' }));
   await gotowaStrona(page);
   await wczytaj(page, id);
   await ustawPola(page, { age: 10, ageMonths: 7, height: 143, weight: 36 });
@@ -377,7 +377,7 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
   await gotowaStrona(page);
   await expect(page.locator('#advBoneAge')).toHaveValue('9');
   await sprawdzLegacy();
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await gotowaStrona(page);
   const zgoda = page.locator('#professionalConfirmBtn');
   if (await zgoda.isVisible()) await zgoda.click();

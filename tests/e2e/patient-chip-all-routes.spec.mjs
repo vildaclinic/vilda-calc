@@ -236,7 +236,8 @@ for (const shell of [false, true]) {
     const fixture = await begin(page, shell);
     const paths = shell ? ROUTES : [...ROUTES, ...ANCILLARY.map(path => ({ id: path, path }))];
     for (const route of paths) {
-      await page.goto(shell ? `/app.html#/${route.id}` : `/${route.path}`, { waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+        page.goto(shell ? `/app.html#/${route.id}` : `/${route.path}`, { waitUntil: 'load' }));
       let owner = shell ? await readyRoute(page, route) : page;
       await settled(owner);
       await assertSaved(page, owner, fixture.expected, `cold:${route.id}`, { popover: true, snapshot: true });

@@ -623,7 +623,7 @@ test('B1 treatment: native DocPro Notes preserves its card when the treatment ed
     try { return await scope.createDiagnosis({ name: 'Fikcyjne rozpoznanie do odczytu w DocPro', code: 'I10', status: 'active', dateISO: '2026-10-01' }); }
     finally { scope.dispose(); }
   }, fixture.id);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await readyForPatient(page); await settled(page);
   const confirmation = page.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();

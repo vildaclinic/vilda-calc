@@ -67,7 +67,8 @@ async function route(page, shell, target) {
     owner = await shellFrame(page, title);
     await expect(page.locator(`iframe.app-pane[title="${title}"]`)).toBeVisible();
   } else {
-    await page.goto(renal ? '/kalkulator-klirens.html' : '/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+      page.goto(renal ? '/kalkulator-klirens.html' : '/index.html', { waitUntil: 'load' }));
   }
   await settled(owner);
   return owner;

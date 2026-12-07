@@ -202,7 +202,7 @@ test('the outer header stays visible and aligned while switching or scrolling Ga
   // A restored selection may already show the patient instead of the picker.
   for (const { width, height } of [{ width: 1440, height: 600 }, { width: 390, height: 480 }]) {
     await page.setViewportSize({ width, height });
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
     await readyForPatient(page);
     const header = page.locator('#vhomeGabinetHeader');
     if (!await header.isVisible()) await choosePatient(page, 'Antoni');

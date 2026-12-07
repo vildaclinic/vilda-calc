@@ -68,7 +68,7 @@ async function check(page, label, assertion, context = null) {
 }
 
 async function openDocPro(page) {
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await settled(page);
   // Okno „Moduł profesjonalny” zasłania przyciski — zamykamy je jak użytkownik.
   const confirm = page.locator('#professionalConfirmBtn');
@@ -106,7 +106,8 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
   await page.locator('#htnSbp').blur();
   await expect.poll(async () => (await observed(page)).workingCopy.htnSbp).toBe('131');
 
-  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+    page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await settled(page);
   await check(page, 'klirens-A', async () => {
     const state = await observed(page);
@@ -193,7 +194,8 @@ test('Klirens: „Odtwórz” po wczytaniu przywraca ostatni pomiar klirensu teg
   const { a: idA, b: idB } = fixture.ids;
   await loadPatient(fixture.frame, idA, 'restore');
   await settled(page);
-  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+    page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await settled(page);
   await loadFromDirectory(page, idB);
   await expect(page.locator('#prevClcrCard')).toBeVisible();

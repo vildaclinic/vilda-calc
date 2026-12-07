@@ -262,7 +262,8 @@ test('samodzielny przelicznik: dynamiczny loader udostępnia Kartę pacjenta i h
   const html = await (await page.request.get('/przelicznik-jednostek.html')).text();
   expect(html, 'strona rzeczywiście korzysta z loadera, nie ze statycznego AuthUI')
     .not.toMatch(/<script\b[^>]*\bsrc=["'][^"']*vilda_(?:auth_ui|visit_context|visit_history_ui)\.js/u);
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+    page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaAuthUI?.isBootReady()
     && window.VildaVault?.isUnlocked() && window.VildaVisitContext && window.VildaVisitHistory
     && !document.documentElement.classList.contains('vilda-auth-locked'));

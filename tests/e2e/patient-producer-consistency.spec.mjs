@@ -415,7 +415,7 @@ async function seedPal(owner, patientId, { pal = 1.8, manual = true, perinatal =
 }
 
 async function openDocpro(page, fixture, choice = 'restore') {
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await readyForPatient(page);
   const confirmation = page.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
@@ -605,7 +605,7 @@ test('DocPro: anonymous first native save and an edited repeat save adopt only t
   const fixture = await createFictionalVault(page);
   const previousRecords = await page.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await readyForPatient(page);
   const confirmation = page.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
@@ -834,7 +834,7 @@ test('SGA: canceling native Restore keeps the cleared draft; accepting restores 
 test('SGA: verified first native Save adopts the anonymous reset intent without changing another patient', async ({ page }) => {
   const fixture = await createFictionalVault(page);
   const records = await vaultRecords(page, fixture.ids);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await readyForPatient(page);
   const confirmation = page.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
@@ -1165,7 +1165,7 @@ runner((legacy ? 'PR 1: ' : '') + 'Start and Reminders: returning from a real br
   expect(committed.snapshot.payload.zscore.resultsMode).toBe(!legacy);
   const records = await page.evaluate(async ids => Promise.all(Object.values(ids)
     .map(id => window.VildaVault.getPatient(id))), fixture.ids);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   const start = await shellFrame(page);
   await start.waitForFunction(() => window.VildaAuthUI?.isBootReady()
     && window.VildaDataImportExport?.getSaveReadiness().ready

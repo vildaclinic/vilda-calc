@@ -333,7 +333,8 @@ for (const full of [true, false]) {
   test(`samodzielny Klirens, ${full ? 'pełny C' : 'legacy C'}: domyślne wczytanie i istniejący Restore zachowują dane po Start/F5`, async ({ page, deployment }) => {
     const fixture = await seed(page, deployment, { shell: false, full });
     const { patientId, original } = fixture;
-    await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+      page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
     await settled(page);
     await nativePick(page, fixture.patients.b.user.firstName, fixture.ids.b);
     await nativePick(page, original.user.firstName, patientId);
@@ -343,12 +344,13 @@ for (const full of [true, false]) {
     // pomiary; wymagamy zachowania historii, bez dopisywania mu wyboru wizyty.
     let baseline = await expectSaved(page, page, { ...options, label: 'native-default' });
     let reference = baseline.reference;
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
     await expectSaved(page, page, { ...options, reference, label: 'native-default-Start' });
     await reloadStart(page, false);
     await expectSaved(page, page, { ...options, reference, snapshotCount: fixture.snapshotCount, label: 'native-default-F5' });
 
-    await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () =>
+      page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
     await settled(page);
     await nativePick(page, fixture.patients.b.user.firstName, fixture.ids.b);
     await nativePick(page, original.user.firstName, patientId);
@@ -362,7 +364,7 @@ for (const full of [true, false]) {
     const restored = { patientId, original, full, choice: 'restore', blank: false };
     baseline = await expectSaved(page, page, { ...restored, label: 'native-Restore' });
     reference = baseline.reference;
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
     await expectSaved(page, page, { ...restored, reference, label: 'native-Restore-Start' });
     await reloadStart(page, false);
     await expectSaved(page, page, { ...restored, reference, label: 'native-Restore-F5' });
