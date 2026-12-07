@@ -88,7 +88,8 @@ async function zaladowana(page, jak) {
   await docProGotowe(page);
 }
 
-const f5 = (page) => zaladowana(page, () => page.reload({ waitUntil: 'load', timeout: LIMIT_LADOWANIA_MS }));
+const f5 = (page) => zaladowana(page, () => navigateAsFictionalAccount(page, HASLO,
+  () => page.reload({ waitUntil: 'load', timeout: LIMIT_LADOWANIA_MS })));
 
 async function stanKarty(page) {
   return page.evaluate(() => {
