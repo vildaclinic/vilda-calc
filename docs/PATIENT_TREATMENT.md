@@ -217,7 +217,12 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   „Nie usunięto:”. Na telefonie oba okna są arkuszem od 60 px od góry ekranu (w powłoce
   `app.html` — od górnej krawędzi ramki, pod paskiem aplikacji).
 - **Gdzie działają zmiany.** W otwartej wizycie (nowej albo edycji najnowszej) zmiany trafiają
-  do listy roboczej, a wizyta zapisuje się raz, po zamknięciu okna. W „Tylko odczyt”
+  do listy roboczej, a wizyta zapisuje się raz, po zamknięciu okna. **Od R-01 (zasady
+  dokumentacji medycznej, decyzja właściciela 2026-12-07) tylko tam:** w „Tylko odczyt” blok
+  nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” ani notki
+  (`DECYZJE.zmianyPozaWizyta = false`; `docs/clinical/EDM_AGENT_GUIDE.md`). Dalsza część tego
+  punktu opisuje kanał „poprawka”, który zostaje w kodzie, nieosiągalny z interfejsu (wariant
+  `zmianyPozaWizyta = true`, decyzja 3 A). W „Tylko odczyt”
   najnowszej wizyty (notka: „… Punkt wsteczny i edycję możesz zrobić teraz.”) każda zmiana
   to poprawka tej wizyty w miejscu, bez nowej wizyty (`docs/PATIENT_VISITS.md`); po zamknięciu
   okna Karta przeładowuje pokazaną wizytę i pokazuje wynik („… Wskaźniki przeliczone.”);

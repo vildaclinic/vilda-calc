@@ -19,8 +19,8 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
 
 1. **Punkty leczenia GH zmienia się tylko w wizycie.** Punkt dodaje się, poprawia i usuwa w rozpoczętej
    albo edytowanej wizycie. W „Tylko odczyt” lista punktów nie ma przycisków dodawania ani „Edytuj”
-   (decyzja 2026-12-07, makieta etapu 3 P-GH-DO-KARTY, plansza E4). Dziś aplikacja działa jeszcze inaczej:
-   rozbieżność R-01.
+   (decyzja 2026-12-07, makieta etapu 3 P-GH-DO-KARTY, plansza E4). W Karcie wdrożone przełącznikiem
+   `DECYZJE.zmianyPozaWizyta = false` w `vilda_gh_punkty_karta.js` (R-01). DocPro: R-10.
    Nowa funkcja zmieniająca zapisane dane pacjenta też działa w otwartej wizycie, chyba że właściciel
    zdecyduje inaczej.
 2. **Usunięcie punktu.** Punkt dodany w bieżącej, otwartej wizycie można usunąć. Punkt z wcześniejszej
