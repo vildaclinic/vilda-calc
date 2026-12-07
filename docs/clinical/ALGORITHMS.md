@@ -37101,6 +37101,30 @@ względem `audyt` `ae26e072`.
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
 ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
+## „Wychodzę” w DocPro i ikony stron zostają w aplikacji (P-WYJSCIE-W-APLIKACJI, SW 1.1.700, `vilda_professional_module.js` 17, 2026-12-05)
+
+**Zmiana kliniczna: NIE.** Nawigacja i adresy plików; obliczenia, progi i treść DocPro bez zmian.
+
+**Objaw.** Aplikacja działa na GitHub Pages pod `https://vildaclinic.github.io/vilda-calc/`. Dwa miejsca używały ścieżek od korzenia serwera, które wychodzą poza `/vilda-calc/`:
+
+1. „Wychodzę” w oknie potwierdzenia lekarza w DocPro (`#professionalExitBtn`) przechodziło na `/`, czyli na `https://vildaclinic.github.io/`. Samodzielny DocPro opuszczał aplikację. W powłoce `app.html` na `/` przechodziła sama ramka panelu DocPro, więc panel opuszczał swój dokument.
+2. Ikony kart przeglądarki i ekranu początkowego iOS (`rel="icon"`, `apple-touch-icon`, `msapplication-TileImage`) w `index.html`, `docpro.html`, `kalkulator-klirens.html`, `przelicznik-jednostek.html` i `steroidy.html` wskazywały `/pwa-icons/…`. Pod `/vilda-calc/` te adresy nie należą do aplikacji. `przelicznik-jednostek.html` pokazywał też `<img src="/pwa-icons/icon-48x48.png">` w treści strony. Manifest od dawna używa `./pwa-icons/…`.
+
+**Zmiana.**
+
+- „Wychodzę” w panelu powłoki przełącza powłokę na Start (`VildaShell.navigate("start", …)`, jak marka w `vilda_chrome.js`; awaryjnie `#/start` w adresie powłoki). Okno potwierdzenia zostaje otwarte w DocPro, więc po powrocie aplikacja pyta ponownie, jak dotąd po ponownym wejściu na stronę. Samodzielny DocPro przechodzi na `index.html` adresem względnym.
+- Ikony i obraz w treści wskazują `pwa-icons/…` względnie. Działa to i pod `/vilda-calc/`, i na hostingu z korzenia.
+
+**Poza zakresem.** `cukrzyca.html` odtwarza film `/videos/przelicznik_doposilkowy.mp4`, którego nie ma w repozytorium; ścieżki nie zmieniono, bo względna też nie wskazałaby istniejącego pliku.
+
+**Testy.** `tests/unit/sciezki-wzgledne.test.mjs` (3): żadna strona nie wskazuje pliku istniejącego w repozytorium przez korzeń serwera; ikony względne; „Wychodzę” w powłoce przełącza na Start przed jakąkolwiek nawigacją ramki, a samodzielnie idzie na `index.html`. Na kodzie sprzed zmiany wszystkie 3 są czerwone. `tests/e2e/docpro-wychodze.spec.mjs` (2): samodzielny DocPro kończy na `/index.html`; w powłoce adres to `app.html#/start`, ramka DocPro zostaje na swoim dokumencie bez nawigacji, a po powrocie okno potwierdzenia jest widoczne i „Potwierdzam” je zamyka. Przebieg lokalny (Chromium, `desktop-chromium`): 2/2 zielone.
+
+**Związek z innymi PR.** Samodzielny DocPro po „Wychodzę” trafia na `index.html`; gdy wejdzie też P-POWLOKA-DOMYSLNA (strona główna otwiera się w powłoce), ten adres przejdzie dalej do `app.html#/start`. Ten PR i równoległe P-BLOKADA-POWLOKI oraz P-POWLOKA-DOMYSLNA nadają tę samą kolejną `SW_VERSION` — PR scalany później scala `audyt` i ponownie uruchamia `npm run podbij-wersje`.
+
+**Wersje.** `vilda_professional_module.js` 16 → 17, strony ładujące go i zmienione strony HTML w pamięci SW, wpis precache (append-only), `SW_VERSION` 1.1.699 → 1.1.700 — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`72e6c2a`, po scaleniu #1220).
+
+**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
