@@ -47855,7 +47855,7 @@ punkt” w oknie edycji; stan liczy się przy rysowaniu, ponownie w chwili klikn
 | 9 | pomiar wizyty niegotowy | nieaktywne, `aria-busy` | — | „Trwa przygotowanie danych wizyty. Spróbuj za chwilę.” |
 | 9–13 | otwarta wizyta (pomiar niekompletny, miesiąc zajęty, przerwa — nie blokują zmian) | aktywne | wizyta | powód przycisku „z tej wizyty”, gdy jest |
 | + | (zmiany aktywne) powtórzony identyfikator na liście | wsteczny aktywny, każde „Edytuj” nieaktywne | — | nad tabelą: „Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.” |
-| C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) |
+| C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) [od 2026-12-07, R-01: „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.” — podwpis „2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt”” na końcu wpisu] |
 
 **Zmiana 2026-12-05 (decyzja właściciela).** W 5a–5e i 5x notka bez „Nowa wizyta” · „Edytuj wizytę z …” — podwpis
 „2026-12-05: notka bez linków wizyty” na końcu tego wpisu.
@@ -48036,7 +48036,7 @@ listy.
   lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.”, niezgodność otwartej wizyty „Nie
   usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.”, brak modułów „Nie usunięto: aplikacja
   nie wczytała się w całości. Odśwież stronę.”, ostatni punkt w otwartej wizycie „Nie usunięto: ostatni punkt usuniesz po
-  zakończeniu wizyty, w „Tylko odczyt”.”. Zapis zmiany (nie usunięcia) przy tej samej odmowie — tekst bez zmian.
+  zakończeniu wizyty, w „Tylko odczyt”.” [od 2026-12-07: „Nie usunięto: jedynego punktu na liście nie można usunąć.”]. Zapis zmiany (nie usunięcia) przy tej samej odmowie — tekst bez zmian.
 - Odmowy kanału „poprawka” (zapis i edycja): T13 „Nie zapisano: wizyta zmieniła się w innym miejscu (inna karta albo
   urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.” (`VISIT_REVISION_CHANGED` albo inna rewizja), T14 „Nie
   zapisano: trwa inny zapis danych tego pacjenta. Spróbuj za chwilę.” (`vildaSaveBusy`), T15 „Nie zapisano punktu leczenia.
@@ -48117,7 +48117,7 @@ listy.
 | D2 | usunięcie W 7;0 (kurs z innymi punktami, kurs ostatni) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.” |
 | D3 | W 7;0, Z 7;6, W 8;0 — usunięcie W 7;0 (kurs zamknięty przed późniejszym kursem) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Taki kurs usuniesz na razie w DocPro.”; usunięcie W 8;0 — zgoda |
 | D6 | W 7;0, K 8;0, Z 9;0, W 10;0, K 11;0 — usunięcie Z 9;0 / W 10;0 | „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”. Taki kurs usuniesz na razie w DocPro.” / tekst D2 bez zdania o DocPro (kurs ostatni) |
-| D5 | jedyny punkt listy: „Tylko odczyt” / otwarta wizyta | usunięty (lista pusta) / „Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (w oknie „Usuń punkt” nieaktywny z powodem „Ostatni punkt usuniesz…”) |
+| D5 | jedyny punkt listy: „Tylko odczyt” / otwarta wizyta | usunięty (lista pusta) / „Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (w oknie „Usuń punkt” nieaktywny z powodem „Ostatni punkt usuniesz…”) [od 2026-12-07: „Tylko odczyt” bez usuwania (R-01); otwarta wizyta — „Nie usunięto: jedynego punktu na liście nie można usunąć.”, powód „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.”] |
 | D (kanał) | „Tylko odczyt”, potwierdzenie usunięcia po zmianie wizyty w innej karcie | „Nie usunięto: wizyta zmieniła się w innym miejscu (inna karta albo urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.”, nic nie usunięto |
 | H1 | historia: wizyty 9;9 (17.06.2026, 129 cm, 26,4 kg, wiek kostny 8,5 z badania 9;9), 9;3 (17.12.2025), 8;6 (17.06.2025), karta zaawansowana najnowszej (7;3 17.03.2025 118,9 cm 20,6 kg; 9;3 126 cm 25 kg bez daty; wiersze GH pominięte), lista R1 | „17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg” (nieaktywny — miesiąc z punktem), „17.12.2025 · 9 l. 3 mies. …” (nieaktywny), „9 l. 3 mies. · 126,0 cm · 25,0 kg” (nieaktywny, bez daty), „17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg”, „17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg” (wiek kostny 6,5) |
 | P1 | „Tylko odczyt”, najnowsza wizyta (W 9;3 … K 12;3), edycja masy K 11;3 na „33,4” | poprawka w miejscu: ten sam `snapshotId`, rewizja + 1, nadal jedna wizyta, pozostałe punkty bez zmian; po przeładowaniu „Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczone.” |
@@ -48242,7 +48242,7 @@ Przyjęte przez właściciela 2026-12-04. (15) **Okno punktu przy przejściu do 
 powrocie Start odtwarza wspólny stan i zamyka otwarte okno; niezapisane pola okna przepadają bez pytania (mechanizm
 gospodarza, jak okno raty 2) — znane ograniczenie przyjęte przez właściciela 2026-12-04. (16) Teksty wykonawcy (stała
 `TEKSTY`) — przyjęte przez właściciela 2026-12-04: warianty odmów usunięcia, teksty przerwanego zapisu, błędu historii,
-„Odśwież widok wizyty”, „Ostatni punkt usuniesz…”, „Wizyta zapisała się bez zmiany punktów…”, „Zmiany punktów są w tej
+„Odśwież widok wizyty”, „Ostatni punkt usuniesz…” [zmieniony 2026-12-07, R-01, do akceptacji], „Wizyta zapisała się bez zmiany punktów…”, „Zmiany punktów są w tej
 wizycie…”, „Wybierz rodzaj punktu.”; do akceptacji w PR zostają tylko warianty 12 A „W tym miesiącu wieku jest już pomiar
 {wzrost} cm, {masa} kg. Wpisz te same wartości albo zmień wiek.” i „W tym miesiącu wieku są już różne pomiary: {wzrost1} cm,
 {masa1} kg oraz {wzrost2} cm, {masa2} kg. Zmień wiek.”. (17) **Podwójne pytanie o niezapisane dane** — wybór
@@ -48407,6 +48407,40 @@ głównego pliku raty 2; podmiana przełącznika tylko w odpowiedzi testu, jak w
 w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 
 **Cofnięcie** = przełącznik `zmianyPozaWizyta` na `true` albo rewert PR (dane bez zmian; nic nie migruje).
+
+### 2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt” (R-01; SW 1.1.703, `vilda_gh_punkty_karta.js` 5 — wersja modułu 2, `vilda_patient_treatment_ui.js` 16)
+
+**Zmiana kliniczna: NIE. Zmiana funkcjonalna: tylko tekst dwóch komunikatów.** Blokada usunięcia jedynego punktu
+w otwartej wizycie (C3, decyzja 11 A, `DECYZJE.usuwanieOstatniegoWWizycie = false`) zostaje bez zmian. Po R-01
+w „Tylko odczyt” nie ma już edycji punktów, więc dawne teksty odsyłały lekarza do miejsca bez tej opcji.
+
+**Teksty (wykonawcy, do akceptacji właściciela w PR).** Powód nieaktywnego „Usuń punkt” w oknie edycji
+(`TEKSTY.ostatniWWizycie`): „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” → „Jedynego punktu na
+liście nie usuniesz. Możesz poprawić jego dane w tym oknie.”. Odmowa przy próbie usunięcia
+(`TEKSTY.odmowyUsuniecia.ostatniWWizycie`, ustalenie A6 — przedrostek „Nie usunięto:”): „Nie usunięto: ostatni punkt
+usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” → „Nie usunięto: jedynego punktu na liście nie można usunąć.”.
+Mapowanie w `tekstUsuniecia` bez zmian (para tych dwóch stałych).
+
+**Przypadek (wejście → wynik).** Fikcyjny pacjent z jednym punktem („Włączenie leczenia”, 9 l. 3 mies.), „Nowa wizyta”,
+„Edytuj” przy punkcie → „Usuń punkt” nieaktywny z opisem i widocznym powodem „Jedynego punktu na liście nie usuniesz.
+Możesz poprawić jego dane w tym oknie.”; pole „Wzrost (cm)” edytowalne, „Zapisz zmiany” aktywne. Model: `ocenUsuniecia`
+jedynego punktu w kanale „wizyta” → `{ ok: false, kod: 'ostatni-w-wizycie', komunikat: 'Nie usunięto: jedynego punktu na
+liście nie można usunąć.' }`.
+
+**Otwarte.** W Karcie nie ma dziś drogi do pustej listy punktów: zapis wizyty w Gabinecie gubi pustą listę (sonda K0,
+C3), a „Tylko odczyt” nie ma zmian (R-01). Czy lekarz może usunąć jedyny punkt dodany w tej samej wizycie (instrukcja
+EDM, § 2 pkt 2) — osobna decyzja właściciela.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (oba teksty dosłownie, `stanDzialan` C3, odmowa D5,
+`tekstUsuniecia`); e2e `home-gabinet-gh-punkty-edycja.spec.mjs` („Usuń punkt” nieaktywny z nowym powodem, bez „Tylko
+odczyt”, pola i „Zapisz zmiany” dostępne).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `5c81ac6a` (po scaleniu #1190 i #1211): `vilda_gh_punkty_karta.js` 4 → 5,
+`vilda_patient_treatment_ui.js` 15 → 16 (tylko `GH_POINTS_SRC`; `index.html`), precache (append-only), `SW_VERSION`
+1.1.702 → 1.1.703 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji
+w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = rewert PR (dane bez zmian).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

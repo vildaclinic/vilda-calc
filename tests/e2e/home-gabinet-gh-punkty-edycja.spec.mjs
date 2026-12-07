@@ -213,9 +213,14 @@ test('ostatni punkt w otwartej wizycie: „Usuń punkt” nieaktywny z widocznym
   const dialog = await openEdit(frame, 'fikc-ost-1');
   const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
   await expect(remove).toBeDisabled();
-  await expect(remove).toHaveAccessibleDescription('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+  await expect(remove).toHaveAccessibleDescription('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
   await expect(dialog.locator('.vpt-ghp-delete-why')).toBeVisible();
-  await expect(dialog.locator('.vpt-ghp-delete-why')).toHaveText('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+  await expect(dialog.locator('.vpt-ghp-delete-why')).toHaveText('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
+  // R-01 (2026-12-07): powód nie odsyła do „Tylko odczyt” (tam nie ma już zmian punktów) i obiecuje poprawę w tym oknie —
+  // pola punktu i „Zapisz zmiany” są dostępne.
+  await expect(dialog.locator('.vpt-ghp-delete-why')).not.toContainText('Tylko odczyt');
+  await expect(dialog.getByLabel('Wzrost (cm)', { exact: true })).toBeEditable();
+  await expect(dialog.getByRole('button', { name: 'Zapisz zmiany' })).toBeEnabled();
 });
 
 test('edycja najnowszej wizyty: punkt wsteczny i edycja punktu — jeden zapis wizyty (nowa rewizja), „Wskaźniki przeliczone.”, bez stanu 6; edycja starszej wizyty (stan 8): wsteczny i „Edytuj” nieaktywne z powodem T4', async ({ page }) => {
