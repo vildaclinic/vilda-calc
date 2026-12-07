@@ -7435,6 +7435,16 @@ function vildaHydrateTabWork() {
   };
   const native = i.vildaSession, persistence = i.VildaPersistence;
   const hasPatientForm = i.document.getElementById("advMeasurements") || i.document.getElementById("clcrForm");
+  // An older clinical editor (DocPro, Klirens) cannot represent a chart with expressly unspecified sex: restoring
+  // it there would write the editor's default sex back into the tab's working copy. The legacy-tool guard of this
+  // tab (vilda_session_bridge.js) moves the clinician to Start, which restores the chart itself.
+  const legacyRoute = {"docpro.html":"docpro","kalkulator-klirens.html":"klirens"}[String(i.location?.pathname || "").split("/").pop()];
+  let legacyGuard = i.VildaHomeLegacyClinical;
+  try { legacyGuard = i.top?.VildaHomeLegacyClinical || legacyGuard; } catch {}
+  if (legacyRoute && legacyGuard?.blocked?.(legacyRoute, null)) {
+    finish();
+    return;
+  }
   if (!hasPatientForm || !native?.restore || !persistence?.readMainSession?.()) {
     i.vildaPersistRestoreAll?.();
     finish();

@@ -96,9 +96,15 @@ var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoad
   if (file === 'app.html') {
     // A cold route is selected before the patient's encrypted visit can be read.
     w.document.addEventListener('vilda:tab-work-restored', function () {
-      const shell = w.VildaShell;
+      const shell = w.VildaShell, persistence = w.VildaPersistence;
       if (!shell || !blocked(shell.getCurrentRoute(), null)) return;
+      // Leaving a pane flushes its own form into the tab's working copy. The legacy pane never held this chart (it
+      // cannot represent an unspecified sex), so the restored chart is written back right after the route change.
+      const chart = persistence?.readMainSession?.() || null;
       shell.navigate('start', false);
+      try {
+        if (chart && JSON.stringify(persistence.readMainSession()) !== JSON.stringify(chart)) persistence.writeMainSession(chart);
+      } catch (_) {}
       explain();
     });
     return;

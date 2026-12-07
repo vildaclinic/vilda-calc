@@ -27,7 +27,7 @@
   },
   "vilda_session_bridge.js": {
     "baseSHA256": "1293d36a48d58ef64030a37abf7e7e9bd66190ba4eb135658a88f37243a4e491",
-    "integratedSHA256": "f9c060724cfa1b98c5d3ac5a519ba9abc1bb78f97d0d312396df6b9cd503353d",
+    "integratedSHA256": "5f0404f618465ab7a776d45d755b5b4a46b5df91b65cf62fdcedd61a465fd7ef",
     "changes": [
       {
         "offset": 2546,
@@ -42,7 +42,7 @@
       {
         "offset": 15784,
         "before": "",
-        "after": "  if (w.parent !== w) return;\n  if (file === 'app.html') {\n    // A cold route is selected before the patient's encrypted visit can be read.\n    w.document.addEventListener('vilda:tab-work-restored', function () {\n      const shell = w.VildaShell;\n      if (!shell || !blocked(shell.getCurrentRoute(), null)) return;\n      shell.navigate('start', false);\n      explain();\n    });\n    return;\n  }\n"
+        "after": "  if (w.parent !== w) return;\n  if (file === 'app.html') {\n    // A cold route is selected before the patient's encrypted visit can be read.\n    w.document.addEventListener('vilda:tab-work-restored', function () {\n      const shell = w.VildaShell, persistence = w.VildaPersistence;\n      if (!shell || !blocked(shell.getCurrentRoute(), null)) return;\n      // Leaving a pane flushes its own form into the tab's working copy. The legacy pane never held this chart (it\n      // cannot represent an unspecified sex), so the restored chart is written back right after the route change.\n      const chart = persistence?.readMainSession?.() || null;\n      shell.navigate('start', false);\n      try {\n        if (chart && JSON.stringify(persistence.readMainSession()) !== JSON.stringify(chart)) persistence.writeMainSession(chart);\n      } catch (_) {}\n      explain();\n    });\n    return;\n  }\n"
       },
       {
         "offset": 15880,
