@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -177,7 +178,7 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
       }, resource.url);
       expect(actual, `${resource.url}: offline bytes match candidate`).toBe(resource.sha256);
     }
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await settled(page);
     await expect.poll(() => forecast(page)).toEqual(offline);
     proof.observations.push({ label: 'offline DocPro F5', ...await forecast(page) });

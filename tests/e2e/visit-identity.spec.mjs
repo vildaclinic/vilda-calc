@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import {
@@ -210,7 +211,7 @@ test('ID wizyty i dane kliniczne przetrwają F5 oraz przejście Start–DocPro w
   const identity = saved.payload.visit;
   const beforeReload = await currentClinicalState(frame);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   let owner = await shellFrame(page);
   await readyForPatient(owner);
   await expect(owner.locator('#height')).toHaveValue('159');

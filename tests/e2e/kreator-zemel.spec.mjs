@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openGrowthChartCreator, zemelPatient as patient } from '../support/zemel-creator.mjs';
 import { kreator, kliknijDane, zapiszKomentarz, magazynWspolny, przesunRamke, nagrywajAdnotacje,
   tekstyPodgladu, tekstyEksportu, wyczyscNagranie, generujZKreatora } from '../support/kreator-wspolne-adnotacje.mjs';
@@ -46,7 +47,7 @@ test('Zemel: adnotacje, ręczne położenie, PDF oraz rzeczywisty zapis pacjenta
   await kreator(page).getByRole('button', { name: 'Zamknij kreator' }).click();
   const saved = await saveVisit(page, page, id);
   expect(saved.payload.chartCreator.growth).toEqual(stored);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   await openPatientOverview(page, id);
   await openVisitAnalysis(page, 'restore', saved.payload.visit.visitId);

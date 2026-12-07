@@ -6,7 +6,7 @@ import { fictionalPatient, readyForPatient, shellFrame } from './centile-live-fi
 import { CARE_WORKSPACE, openCarePlans } from './care-plans-fixture.mjs';
 import { fictionalTemplateCloud } from './care-templates-cloud-fixture.mjs';
 
-const PASSWORD = 'Fikcyjny#TemplateLibrary2026!aA';
+export const TEMPLATE_FIXTURE_PASSWORD = 'Fikcyjny#TemplateLibrary2026!aA';
 export const TEMPLATE_ROOT = '.vct-dialog .vct';
 export const TEMPLATE_REVIEW = 'Sprawdziłem nazwy i usunąłem informacje dotyczące pacjenta';
 
@@ -20,9 +20,9 @@ async function openDevice(page, { shell = false, code = null } = {}) {
     if (code) await window.VildaVault.importSyncCode(code, password, { label: 'Fikcyjny telefon biblioteki szablonów' });
     else await window.VildaVault.createUser(password, { label: 'Fikcyjne konto biblioteki szablonów', iterations: 10000 });
     sessionStorage.setItem('vilda-sync-pulled-v1', '1');
-  }, { code, password: PASSWORD });
+  }, { code, password: TEMPLATE_FIXTURE_PASSWORD });
   await page.reload({ waitUntil: 'load' });
-  await unlockFictionalAccount(page, PASSWORD);
+  await unlockFictionalAccount(page, TEMPLATE_FIXTURE_PASSWORD);
   frame = shell ? await shellFrame(page) : page;
   await readyForPatient(frame);
   await frame.waitForFunction(() => Boolean(window.VildaCarePlans?.ensureTemplateLibrary));
@@ -56,7 +56,7 @@ export async function templateSyncPair({ page, context, browser, baseURL }) {
     const desktop = await openDevice(page);
     const patientId = await desktop.evaluate(async record => (await window.VildaVault.savePatient(record, { dedup: false })).patientId, fictionalPatient());
     await desktop.evaluate(() => window.VildaSync.syncPush());
-    const code = await desktop.evaluate(password => window.VildaVault.exportSyncCode(password), PASSWORD);
+    const code = await desktop.evaluate(password => window.VildaVault.exportSyncCode(password), TEMPLATE_FIXTURE_PASSWORD);
     const phone = await mobileContext.newPage(); await openDevice(phone, { code });
     await phone.evaluate(() => window.VildaSync.syncPull());
     const credentialNotice = phone.getByRole('button', { name: 'Rozumiem', exact: true });
@@ -166,7 +166,7 @@ export async function templateMutation(frame, action, templateId, extra = {}, su
 
 export const createSecondTemplateAccount = frame => frame.evaluate(password => window.VildaVault.createUser(password, {
   label: 'Drugie wyłącznie fikcyjne konto biblioteki', iterations: 10000,
-}), PASSWORD);
+}), TEMPLATE_FIXTURE_PASSWORD);
 
 export async function beginTemplate(library, name = 'Fikcyjny własny schemat lekarza') {
   await library.getByRole('button', { name: 'Nowy szablon', exact: true }).click();

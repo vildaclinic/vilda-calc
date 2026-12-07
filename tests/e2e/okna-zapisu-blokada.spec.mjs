@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
@@ -75,6 +76,7 @@ async function dwaKonta(page) {
     return { a: kontoA.userId, b: kontoB.userId };
   }, [KONTO_A, KONTO_B]);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, KONTO_A.haslo, konta.a);
   await gotowa(page);
   expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId), 'zalogowane konto A').toBe(konta.a);
   return konta;

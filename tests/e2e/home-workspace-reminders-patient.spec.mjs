@@ -1,8 +1,9 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 // Selected-patient reminders use the real home runtime and encrypted, entirely
 // fictional Vault. No fixture moves, marks or manually mounts the home card.
 import { expect, test } from '@playwright/test';
 import { writeFileSync } from 'node:fs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { withHomeDeployment, withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openPatientReminders, openReminderDetail } from '../support/gabinet-reminders-navigation.mjs';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
@@ -134,7 +135,7 @@ upgrade('an existing encrypted account retains its due and future reminders when
     return { due: due.id, future: future.id, owner: vault.getCurrentUser().userId };
   }, previous.ids);
   deployment.deployCurrent();
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const frame = await shellFrame(page);
   await readyForPatient(frame);
   expect(await frame.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(notes.owner);

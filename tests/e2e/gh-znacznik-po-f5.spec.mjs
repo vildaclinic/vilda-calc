@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-GH-TOZSAMOSC rata 1 (decyzja właściciela 2026-09-28: opcja (a) w dwóch ratach).
@@ -14,7 +15,7 @@ import { expect, test } from '../support/test-czas.mjs';
 // REGUŁA po racie 1: przebudowa tabeli z modelu nigdy nie kasuje wierszy punktów terapii — są odłączane
 // przed czyszczeniem i doklejane po zbudowaniu wierszy ręcznych (obie funkcje przebudowujące).
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-import { createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
@@ -48,7 +49,7 @@ test('po F5 z pacjentem w formularzu punkt terapii GH wraca ZE znacznikiem, bez 
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length),
     { message: 'sejf ma zapisanego pacjenta' }).toBe(1);
   await page.waitForTimeout(2500);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(id);
   await expect(page.locator('#height'), 'F5 odtwarza ostatni pomiar').toHaveValue('148.5', { timeout: 15000 });

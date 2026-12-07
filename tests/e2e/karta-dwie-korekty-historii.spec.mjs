@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaHistorie, wybierzZakladkeKarty } from '../support/karta-czekanie.mjs';
 import { patientRecord, saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -75,7 +76,7 @@ test('Karta: dwie korekty pomiarów w różne dni pozostają w starszej wizycie 
 
   await openPatientOverview(frame, ids.a);
   await openVisitAnalysis(frame, 'restore', historicalVisit);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   frame = await shellFrame(page);
   await readyForPatient(frame);
   await showResumedVisitAnalysis(frame);

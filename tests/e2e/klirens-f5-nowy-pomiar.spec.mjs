@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 // P-KLIRENS-F5 (zlecenie właściciela 2026-12-01). Wczytanie pacjenta na stronie Klirensu zaczyna
@@ -71,7 +72,7 @@ test('dziecko: nowy pomiar bez masy i wzrostu w stanie wspólnym od wczytania; F
   expect(atLoad, 'stan wspólny w chwili wczytania').toEqual({ weight: '', height: '' });
   expect((await state(page)).form).toEqual({ weight: '', height: '' });
   for (let reload = 1; reload <= 3; reload += 1) {
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await settled(page);
     expect(await state(page), `F5 nr ${reload}`).toEqual({
       patientId: ids.b, root: { weight: '', height: '' }, form: { weight: '', height: '' },
@@ -83,7 +84,7 @@ test('dorosły: wzrost z rekordu zostaje, masa nowego pomiaru pusta — także p
   const ids = await openKlirens(page, { a: fictionalPatient(), b: ADULT });
   const atLoad = await loadOnKlirens(page, ids.b);
   expect(atLoad, 'stan wspólny w chwili wczytania').toEqual({ weight: '', height: '168' });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await settled(page);
   expect(await state(page)).toEqual({
     patientId: ids.b, root: { weight: '', height: '168' }, form: { weight: '', height: '168' },
@@ -100,7 +101,7 @@ test('„Odtwórz” po wczytaniu: zapisany pomiar w polach i w stanie wspólnym
   expect(await state(page)).toEqual({
     patientId: ids.b, root: { weight: '41', height: '150' }, form: { weight: '41', height: '150' },
   });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await settled(page);
   expect((await state(page)).form).toEqual({ weight: '41', height: '150' });
 });

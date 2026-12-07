@@ -1,9 +1,10 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { zapisanaWizytaSiatki, otworzZapisanaWizyte, ustawieniaSiatki, otworzWyborSiatki, pdfSiatki } from '../support/gabinet-siatki-pdf.mjs';
 import { createHash } from 'node:crypto';
 import { expect, test } from '@playwright/test';
-import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, otworzStrone, palczewskaPro, pdfZKafla, wygenerujPdf } from '../support/siatka-poziomo.mjs';
+import { CHART_FIXTURE_PASSWORD, czekajNaGenerator, czekajNaOdblokowanie, orientacja, otworzStrone, palczewskaPro, pdfZKafla, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 
 // P-PAL-POZIOM (decyzja właściciela 2026-10-16): siatka Palczewskiej 1–18 lat do PDF na jednej
 // stronie A4 w poziomie (wzrost po lewej, waga po prawej, wspólny nagłówek i jedna stopka).
@@ -34,7 +35,7 @@ test.describe('siatka Palczewskiej 1–18 lat — układ PDF', () => {
     expect(strony.map(orientacja)).toEqual(['poziom']);
 
     // Po przeładowaniu wybór zostaje.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, CHART_FIXTURE_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await czekajNaOdblokowanie(page);
     await czekajNaGenerator(page);
     await palczewskaPro(page);
@@ -147,7 +148,7 @@ test.describe('Gabinet — ustawienia siatek i rzeczywisty plik PDF', () => {
     await settings.getByRole('button', { name: 'Zastosuj ustawienia', exact: true }).click();
     expect(await page.evaluate(() => window.VildaPersistence.readPreferenceRaw('PAL_PDF_LAYOUT', null))).toBe('landscape');
     expect(await pdfSiatki(page, 'landscape')).toEqual(['poziom']);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, CHART_FIXTURE_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     await otworzZapisanaWizyte(page, id);
     await expect((await ustawieniaSiatki(page)).getByLabel('Układ PDF', { exact: true })).toHaveValue('landscape');

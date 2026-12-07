@@ -1,8 +1,9 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { expectReachableFooter } from '../support/header-layout-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
-import { createFictionalAccount, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalAccount, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 import { readStoredRecentVisitIndex } from '../support/gabinet-indeks-wizyt.mjs';
@@ -654,7 +655,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await expect(emptyStart.locator('button.vgs-recent-row')).toHaveCount(0);
     await empty.locator('#gbEntryHeader').getByRole('button', {name:'Start'}).click();
     // Nowy dokument nie ma poprzedniego wyniku podglądu z pustej kartoteki.
-    await page.reload({waitUntil:'load'});
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
     const frame = await shellFrame(page);
     await readyForPatient(frame);
     const start = frame.locator('#vhomeGabinetStart');
@@ -1571,7 +1572,7 @@ test('Edytuj pacjenta saves identity and guardian independently and preserves th
     return value;
   })).toEqual(clinicalBefore);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   frame = await shellFrame(page);
   await readyForPatient(frame);
   const header = frame.locator('#vhomeGabinetHeader');

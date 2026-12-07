@@ -1,6 +1,7 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { closeChromeMenu, openMenuSaveStatus } from '../support/chrome-menu-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 // Wyłącznie fikcyjny sejf i natywny zegar. Zapis bazowy przechodzi przez
 // rzeczywisty przycisk, collector i vault; obserwacja nie przelicza formularza.
@@ -239,7 +240,7 @@ for (const shell of [false, true]) {
       let owner = shell ? await readyRoute(page, route) : page;
       await settled(owner);
       await assertSaved(page, owner, fixture.expected, `cold:${route.id}`, { popover: true, snapshot: true });
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
       owner = shell ? await readyRoute(page, route) : page;
       await settled(owner);
       await assertSaved(page, owner, fixture.expected, `F5:${route.id}`, { snapshot: true });

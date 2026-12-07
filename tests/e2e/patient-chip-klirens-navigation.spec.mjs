@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { expectPatientChipStatus, expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
@@ -73,7 +74,7 @@ async function route(page, shell, target) {
 }
 
 async function reload(page, shell, target) {
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const owner = shell ? await shellFrame(page, target === 'klirens' ? 'Kalkulator klirensu' : 'Start') : page;
   await settled(owner);
   return owner;

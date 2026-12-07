@@ -1,6 +1,7 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { expectPatientChipStatus, expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
@@ -194,13 +195,13 @@ for (const mode of ['restore', 'new', 'rollback']) {
     const { patientId, original, snapshotCount } = await saveFullPatientOnStart(fixture.frame);
     expect(patientId).not.toBe(fixture.ids.b);
     deployment.deployCurrent();
-    await page.reload({waitUntil:'load'});
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
     const start = await shellFrame(page, 'Start');
     await readyForPatient(start);
     if (currentOffice) await useSavedFixturePlan(page, start);
     if (!currentOffice) {
       deployment.deployPrevious();
-      await page.reload({waitUntil:'load'});
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
       const rolledBack = await shellFrame(page, 'Start');
       await readyForPatient(rolledBack);
       await expect(rolledBack.locator('#vhomeGabinetStart')).toHaveCount(0);
@@ -227,7 +228,7 @@ for (const mode of ['restore', 'new', 'rollback']) {
 
     // Żadne collectUserData/readyForPatient pomiędzy nawigacją a F5: odczyty
     // powyżej są bez efektów ubocznych, a reload uruchamia prawdziwy flush sesji.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     owner = await shellFrame(page, 'Start');
     if (currentOffice) await useSavedFixturePlan(page, owner);
     await settled(owner);
@@ -278,7 +279,7 @@ test('stary zapis bez PAL: nowy pomiar z DocPro pozostaje szkicem po Start i F5'
   await expect(owner.locator('#palFactor')).toHaveValue(String(baseline.main.plan.palFactor));
   await expect(owner.locator('#intakePal')).toHaveValue(String(baseline.main.intake.pal));
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   owner = await shellFrame(page, 'Start');
   await useSavedFixturePlan(page, owner);
   await settled(owner);

@@ -1,8 +1,9 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 // Accepted B1, backed by real native Patient/Vault actors. All identities,
 // diagnoses, medications and records in this file are deliberately fictional.
 import { expect, test } from '@playwright/test';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 const CARD = '#vhomePatientOverview';
 const HEADER = '#vhomeGabinetHeader';
@@ -310,7 +311,7 @@ test('B1 Leczenie: independent manual diagnoses, multiple therapies and completi
   await expect(notesPanel).not.toContainText('Fikcyjne postępowanie niefarmakologiczne');
   await selectSection(frame, 'treatment');
   expect(await clinical(frame)).toEqual(clinicalBefore); expect(await records(frame, fixture.ids.b)).toEqual(otherBefore);
-  await closeCard(frame); await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page);
+  await closeCard(frame); await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); frame = await shellFrame(page);
   await readyForPatient(frame); await settled(frame); await openPatientOverview(frame, fixture.id); await openTreatment(frame);
   const restored = await treatmentState(frame, fixture.id);
   expect(restored.diagnoses).toEqual(saved.diagnoses); expect(restored.episodes).toEqual(saved.episodes);
@@ -378,7 +379,7 @@ test('B1 diagnosis deletion: patient-chart editors confirm removal, preserve ind
   expect(await records(frame, ids.b)).toEqual(otherBefore);
 
   await closeCard(frame);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(frame); await settled(frame);
   await openTreatment(frame);
   await expect(frame.locator(`${TREATMENT} [data-treatment-diagnosis-id="${target.id}"]`)).toHaveCount(0);
@@ -704,7 +705,7 @@ test('B1 treatment: genuine reload veto retains an isolated dirty draft and rele
   const unexpected = [];
   const rejectUnexpected = dialog => { unexpected.push({ type: dialog.type(), message: dialog.message() }); return dialog.dismiss(); };
   page.on('dialog', rejectUnexpected);
-  try { await page.reload({ waitUntil: 'load' }); }
+  try { await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); }
   finally { page.off('dialog', rejectUnexpected); }
   await reloading;
   expect(unexpected).toEqual([]);
@@ -771,7 +772,7 @@ test('ICD-10: live catalogue narrowing and explicit keyboard choice preserve Pol
   expect(saved).toHaveLength(1); expect(saved[0].context).toMatchObject({ code: 'E10.2†', name: 'Z powikłaniami nerkowymi', codingSystem: 'ICD-10' });
   expect(await clinical(frame)).toEqual(before.clinical); expect(await records(frame, ids.b)).toEqual(before.other);
   expect((await records(frame, id)).patient).toEqual(before.patient.patient);
-  await closeCard(frame); await page.reload({ waitUntil: 'load' }); await readyForPatient(page); await settled(page);
+  await closeCard(frame); await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyForPatient(page); await settled(page);
   const reloaded = (await treatmentState(page, id)).diagnoses;
   expect(reloaded).toEqual(saved);
 });

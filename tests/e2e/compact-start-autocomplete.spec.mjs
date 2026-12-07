@@ -1,8 +1,9 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { test as gabinetTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { clinicalFingerprint, createFictionalVault, fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, clinicalFingerprint, createFictionalVault, fictionalPatient, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
@@ -89,7 +90,7 @@ test('podpowiedzi czytają kartotekę na żądanie i odrzucają wynik po blokadz
       },
     });
   });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   const input = page.locator('#firstName'), suggestions = page.locator('.vilda-ac-dd');
   const names = suggestions.locator('.vilda-ac-nm');
@@ -235,7 +236,7 @@ for (const width of [390, 1024]) {
       });
       const fixture = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true });
       // Restore the account with the same persisted records a returning user sees.
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
       await readyForPatient(page);
       const savedRecord = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
 
@@ -331,7 +332,7 @@ test('konto podstawowe zapisuje SDS z wieku odtworzonej wizyty od razu po wyborz
   const b = fictionalPatient({ firstName: 'Bartosz' });
   delete b.user.dobISO;
   const { ids } = await createFictionalVault(page, { pro: false, waitForAccountReadyBeforeReload: true }, { a, b });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   const snapshots = id => page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, id);
   const originalA = await snapshots(ids.a), originalB = await snapshots(ids.b);

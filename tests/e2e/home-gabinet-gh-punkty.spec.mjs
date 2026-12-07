@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” w sekcji GH Karty pacjenta w Gabinecie.
 // Szczęśliwa ścieżka: nowa wizyta → pomiar → Karta → Leczenie → „Dodaj punkt z tej wizyty” → Kontynuacja → zapis →
 // punkt w sejfie → komunikat (przetrwa przebudowę Karty, znika po „Zakończ wizytę”) → kafle AuthUI przeliczone dopiero
@@ -10,7 +11,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { editVisitFromHeader, fill, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
@@ -1068,7 +1069,7 @@ test('pomiar zmieniony po zapisie punktu (K7): ostrzeżenie w bloku, „Zakończ
   expect(saved.points.map(p => p.id).slice(0, 4)).toEqual(POINTS.map(p => p.id));
   expect(saved.points[4]).toMatchObject({ type: 'continue', age: [13, 5], weight: 47.6 });
   const savedWeight = saved.weight;
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   await openPatientOverview(page, id);
   await openVisitAnalysis(page, 'restore');

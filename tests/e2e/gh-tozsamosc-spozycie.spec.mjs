@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalAccount, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { otworzPomiaryWzrostu, wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -111,7 +112,7 @@ test('lustro punktu terapii niesie tożsamość: po F5 zostaje ze znacznikiem, p
   ]);
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length), { message: 'sejf ma zapisanego pacjenta' }).toBe(1);
   await page.waitForTimeout(2500);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(patientId);
   await expect(page.locator('#height'), 'F5 odtwarza ostatni pomiar').toHaveValue('148.5', { timeout: 15000 });

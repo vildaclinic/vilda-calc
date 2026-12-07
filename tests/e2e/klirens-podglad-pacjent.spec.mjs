@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
@@ -134,7 +135,7 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
 
   // F5 nie przywraca danych A ani starego pomiaru klirensu B; nowy pomiar zostaje pusty (P-KLIRENS-F5).
   const beforeReload = await observed(page);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await settled(page);
   await check(page, 'klirens-B-F5', async () => {
     const state = await observed(page);

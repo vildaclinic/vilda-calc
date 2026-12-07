@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -110,7 +111,7 @@ test('własne produkty zachowują dane z etykiety po zastosowaniu i odtworzeniu 
   expect(saved).toMatchObject({ rev: visit.revision + 1, payload: { visit: { patientId: fixture.ids.a, visitId: visit.visitId } } });
   expect(saved.payload.foods).toEqual(savedFoods);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   frame = await shellFrame(page);
   await readyForPatient(frame);
   await expect.poll(async () => (await liveRows()).filter(row => row.kind === 'custom').map(({ kind, ...food }) => food)).toEqual(ownProducts);

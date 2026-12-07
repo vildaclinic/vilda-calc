@@ -1,8 +1,9 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { noHorizontalOverflow } from '../support/care-plans-fixture.mjs';
 import { rawCareStorage } from '../support/care-plans-model-fixture.mjs';
-import { beginTemplate, captureTemplateUI, ensureTemplates, fillTemplateFirstStep, getTemplate, listTemplates, openTemplate,
+import { TEMPLATE_FIXTURE_PASSWORD, beginTemplate, captureTemplateUI, ensureTemplates, fillTemplateFirstStep, getTemplate, listTemplates, openTemplate,
   openTemplates, previewTemplateDraft, rawTemplateStorage, syncTemplates, templateFixture, templateRow } from '../support/care-templates-fixture.mjs';
 
 test.use({ chwila: '2026-10-31T10:00:00+01:00', serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -67,7 +68,7 @@ test('care templates mobile shell keeps a two-stage wizard usable, preserves foc
   const libraryBeforeReload = await rawTemplateStorage(frame, { includeMeta: false });
   expect(await rawCareStorage(frame)).toEqual(clinicalBefore);
   await page.setViewportSize(initialViewport);
-  await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page);
+  await navigateAsFictionalAccount(page, TEMPLATE_FIXTURE_PASSWORD, () => page.reload({ waitUntil: 'load' })); frame = await shellFrame(page);
   expect(await page.evaluate(() => localStorage.getItem('vilda-sync-enabled-v1'))).toBe('true');
   await readyForPatient(frame); await ensureTemplates(frame);
   await frame.waitForFunction(() => window.VildaSaveStatusIndicator?.getState() === 'saved'

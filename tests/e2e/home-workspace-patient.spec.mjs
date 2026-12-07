@@ -1,9 +1,10 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 // Native patient documentation flows in the opted-in home workspace.
 // All Vault records are created in the fixture's disposable fictional account.
 import { expect, test } from '@playwright/test';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { zapiszHistorie } from '../support/lab-historia-dane.mjs';
 
 // The compact entry opens the accepted native B1 card. These selectors contain
@@ -244,7 +245,7 @@ test('home patient: native general-note Cancel is pure and Save survives F5 with
   await expect(currentPanel(frame)).toContainText(body);
   await expect(currentPanel(frame).locator('b')).toHaveCount(0);
   expect(await clinical(frame)).toEqual(before.clinical);
-  await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page); await readyForPatient(frame);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); frame = await shellFrame(page); await readyForPatient(frame);
   await settled(frame); await openPatientOverview(frame, fixture.id);
   await refresh(frame); await selectTab(frame, /^Notatki/);
   await expect(currentPanel(frame)).toContainText(title);

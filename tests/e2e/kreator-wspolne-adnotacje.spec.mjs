@@ -1,7 +1,8 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { otworzZapisanaWizyte } from '../support/gabinet-siatki-pdf.mjs';
 import { expect, test } from '@playwright/test';
-import { czekajNaGenerator, czekajNaOdblokowanie, orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
+import { CHART_FIXTURE_PASSWORD, czekajNaGenerator, czekajNaOdblokowanie, orientacja, wygenerujPdf } from '../support/siatka-poziomo.mjs';
 import {
   generujZKreatora, kliknijDane, kreator, magazynWspolny, nagrywajAdnotacje,
   odtworzJson, otworzZrodlo, przeciagnij, przygotujKreator, przesunRamke,
@@ -161,7 +162,7 @@ test('pierwsze otwarcie Palczewskiej po reloadzie odtwarza pikselowy układ OLAF
 
   // Reload usuwa cache geometrii i stan zamknięcia modułu; Palczewska jest
   // pierwszą siatką otwieraną z ponownie ustawionym historycznym zapisem.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CHART_FIXTURE_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await czekajNaOdblokowanie(page);
   await czekajNaGenerator(page);
   await readyForPatient(page);

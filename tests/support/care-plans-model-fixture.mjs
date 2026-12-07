@@ -1,6 +1,7 @@
+import { navigateAsFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from '@playwright/test';
 import { mutatePlan, openCarePlans, selectPlan } from './care-plans-fixture.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
 
 export function dormantModelNote(patientId) {
   const stages = ['a', 'b'].map(key => ({
@@ -213,7 +214,7 @@ export async function legacyModelReadScenario(page, { shell = false } = {}) {
     expect(await rawCareStorage(frame)).toEqual(beforeStorage);
     expect(await modelReadState(frame, created.ids.a, seeded.planId)).toEqual(before);
   }
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   frame = shell ? await shellFrame(page) : page;
   await readyForPatient(frame);
   await frame.waitForFunction(() => window.VildaSaveStatusIndicator?.getState() === 'saved'

@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fixturePreferences, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fixturePreferences, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
@@ -242,7 +243,7 @@ async function savedMenuFixture(page, { coldDestination = false, editSavedVisit 
   await expectStartTiles(await waitForActualOwner(page, 'Start'));
   // Only the held-network cases require a fresh destination. A real full
   // reload removes the acknowledged DocPro frame before entering patient data.
-  if (coldDestination) await page.reload({ waitUntil: 'load' });
+  if (coldDestination) await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const start = await shellFrame(page);
   await readyForPatient(start);
   const selectedId = await start.evaluate(async archived => {

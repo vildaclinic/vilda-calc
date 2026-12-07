@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Testy strażnicze integralności zapisów w Terminarzu (vilda_terminarz.js) — pochodzą z audytu
@@ -96,21 +97,8 @@ async function czekajNaTerminarz(page) {
   await page.waitForTimeout(300);
 }
 
-/** Po przeładowaniu: sesja wraca z sessionStorage (tryRestoreSession) albo odblokowujemy hasłem. */
 async function odblokujPoReload(page, userId) {
-  await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaTerminarz));
-  const restored = await page
-    .waitForFunction(() => window.VildaVault.isUnlocked(), null, { timeout: 4000 })
-    .then(() => true)
-    .catch(() => false);
-  if (!restored) {
-    await page.evaluate(
-      async (a) => {
-        await window.VildaVault.unlockUser(a.userId, a.pw);
-      },
-      { userId, pw: HASLO },
-    );
-  }
+  await unlockFictionalAccount(page, HASLO, userId);
   await czekajNaTerminarz(page);
 }
 
@@ -643,8 +631,9 @@ test('Widok serii ostrzega o nierównych odstępach i czyści martwy klucz po PR
 
   // Martwy klucz sprzed PR 3 znika przy starcie modułu.
   await page.evaluate(() => localStorage.setItem('vilda-tz-rx-rebase-v1', 'full'));
+  const activeUserId = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
   await page.reload({ waitUntil: 'load' });
-  await odblokujPoReload(page, (await page.evaluate(() => window.VildaVault.getCurrentUser().userId)));
+  await odblokujPoReload(page, activeUserId);
   expect(
     await page.evaluate(() => localStorage.getItem('vilda-tz-rx-rebase-v1')),
     'nieużywany od PR 3 klucz jest sprzątany',

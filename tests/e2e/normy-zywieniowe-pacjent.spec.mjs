@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { clickSave, fillMeasurement } from '../support/visit-identity-fixture.mjs';
 
@@ -136,7 +137,7 @@ test.describe('Normy żywieniowe: ustawienia należą do bieżącego pacjenta', 
     expect(await liniePodsumowania(frame), '„Podsumowanie wyników” B bez norm włączonych u A').toEqual([]);
 
     // Świeża strona: F5 odtwarza tę samą wizytę B bez stanu modułów.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     const poF5 = await shellFrame(page);
     await readyForPatient(poF5);
     await showRestoredAnalysis(poF5);

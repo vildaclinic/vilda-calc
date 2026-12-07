@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test as base } from '@playwright/test';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { withHomeDeployment } from '../support/home-rollout-server.mjs';
 import { expectPatientChipStatus, expectWorkingVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -223,7 +224,7 @@ async function seed(page, deployment, { shell, full }) {
     // actual form. The same origin retains that encrypted vault on upgrade.
     saved = await saveFullPatientOnStart(fixture.frame);
     deployment.deployCurrent();
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     fixture.frame = shell ? await shellFrame(page) : page;
     await readyForPatient(fixture.frame);
   } else {
@@ -279,7 +280,7 @@ async function nativePick(owner, name, patientId) {
 }
 
 async function reloadStart(page, shell) {
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const owner = shell ? await shellFrame(page, 'Start') : page;
   await settled(owner);
   return owner;

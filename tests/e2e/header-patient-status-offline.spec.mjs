@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expectOfflineGrowthSummary } from '../support/offline-growth-summary.mjs';
 import { openPatientOverview, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createHash } from 'node:crypto';
@@ -503,7 +504,7 @@ for (const shell of [true, false]) {
       expect(await recordFingerprint(owner, ids), 'editing does not silently persist a new snapshot').toBe(fingerprint);
       const dirty = await clinicalView(owner);
       await owner.evaluate(() => window.vildaPersistFlushNow({ force: true }));
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
       owner = shell ? await shellFrame(page) : page;
       await settled(owner);
       await projectedState(page, owner, 'dirty');
@@ -591,7 +592,7 @@ for (const shell of [true, false]) {
       await expect(owner.locator('.vug-backdrop')).toHaveCount(0);
       await expectCleared(page, owner, ids, fingerprint);
       await clearedAtWidths(page, owner, ids, fingerprint, emptyMainSession, info, shell ? 'shell' : 'standalone');
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
       owner = shell ? await shellFrame(page) : page;
       await settled(owner);
       // A fresh document can serialize the uninitialized chart editor as null.

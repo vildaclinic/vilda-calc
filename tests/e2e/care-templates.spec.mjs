@@ -1,8 +1,9 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { rawCareStorage } from '../support/care-plans-model-fixture.mjs';
 import { CARE_PANEL, CARE_WORKSPACE, mutatePlan, readPlan, selectPlan } from '../support/care-plans-fixture.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { TEMPLATE_REVIEW, TEMPLATE_ROOT, beginTemplate, captureTemplateUI, createSecondTemplateAccount, ensureTemplates,
+import { TEMPLATE_FIXTURE_PASSWORD, TEMPLATE_REVIEW, TEMPLATE_ROOT, beginTemplate, captureTemplateUI, createSecondTemplateAccount, ensureTemplates,
   fillTemplateFirstStep, getTemplate, listTemplates, openTemplate, openTemplates, previewTemplateDraft,
   rawTemplateStorage, saveSimpleTemplate, templateFixture, templateRevisions, templateRow } from '../support/care-templates-fixture.mjs';
 
@@ -210,7 +211,7 @@ test('care templates discard unsaved RAM on F5 and ignore an old decoded result 
   await beginTemplate(library, 'Fikcyjny niezapisany szkic przed F5');
   await fillTemplateFirstStep(library);
   const acceptReload = dialog => dialog.accept(); page.on('dialog', acceptReload);
-  try { await page.reload({ waitUntil: 'load' }); } finally { page.off('dialog', acceptReload); }
+  try { await navigateAsFictionalAccount(page, TEMPLATE_FIXTURE_PASSWORD, () => page.reload({ waitUntil: 'load' })); } finally { page.off('dialog', acceptReload); }
   await readyForPatient(page); await ensureTemplates(page);
   expect((await listTemplates(page)).map(value => value.templateId)).toEqual([item.templateId]);
   library = await openTemplates(page);
@@ -233,7 +234,7 @@ test('care templates discard unsaved RAM on F5 and ignore an old decoded result 
   await page.waitForFunction(() => window.__fictionalTemplateReadFinished);
   await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
   await expect(page.locator('.vct-dialog')).toHaveCount(0);
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page); await ensureTemplates(page);
+  await navigateAsFictionalAccount(page, TEMPLATE_FIXTURE_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyForPatient(page); await ensureTemplates(page);
   expect(await listTemplates(page)).toEqual([]);
   const secondLibrary = await openTemplates(page);
   await expect(secondLibrary.locator('.vct-template-row')).toHaveCount(0);

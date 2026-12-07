@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
@@ -7,7 +8,7 @@ import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../su
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { computeSga, reloadSavedSga, SGA_INPUT } from '../support/karta-pacjenta-sga.mjs';
 import { cancelNativeClear, lastCommit, observeRealSave, record, reference } from '../support/save-commit-reference-fixture.mjs';
 import { spawn } from 'node:child_process';
@@ -698,7 +699,7 @@ for (const clear of ['Reset', 'manual field clear']) {
     expect(await reference(page)).toBe(savedReference);
     await expect.poll(() => page.evaluate(() => Boolean(window.VildaPersistence
       .readDocproUi()?.moduleStates?.sgaBirthUi))).toBe(true);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     await expect.poll(() => page.evaluate(() => window.VildaDocproStatePersistence.isReady())).toBe(true);
     await prefillEvents(page);
@@ -974,7 +975,7 @@ test('independent histories: identical measurements remain independent after F5 
   const editing = await identity();
   expect(editing).toMatchObject({ patientId: fixture.ids.a, mode: 'edit',
     visitId: expect.any(String), snapshotId: expect.any(String), revision: expect.any(Number) });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   await expect.poll(() => decision(page)).toEqual({ ready: true, state: 'saved' });
   // The saved form can appear before its encrypted edit is reopened. Wait for
@@ -1027,7 +1028,7 @@ test('F5: choosing the resumed patient once in the directory opens the same edit
       },
     });
   });
-  await page.reload({waitUntil:'load'});
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
   await readyForPatient(page);
   await page.waitForFunction(() => window.__encounterReadHeld);
   await page.getByRole('button', {name:'Baza pacjentów', exact:true}).filter({visible:true}).click();
@@ -1408,7 +1409,7 @@ test('basic metadata: native Restore, row edits, encrypted Save, F5 and removal 
     expect(committedRecord.snapshots).toEqual(expect.arrayContaining(originalRecord.snapshots));
     await waitForMainSessionBasic(page, edited);
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(fixture.ids.a);
     await showBasic(page);
@@ -1445,7 +1446,7 @@ test('basic metadata: native Restore, row edits, encrypted Save, F5 and removal 
     expect(deletionRecord.snapshots).toHaveLength(committedRecord.snapshots.length + 1);
     expect(deletionRecord.snapshots).toEqual(expect.arrayContaining(committedRecord.snapshots));
     await waitForMainSessionBasic(page, remaining);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     await expect.poll(() => currentHistories(page).then(value => value.basic)).toEqual(remaining);
     evidence.afterDeletionReload = await currentHistories(page);
@@ -1511,7 +1512,7 @@ test('DOB-only Restore keeps an independent intake archive through current-row c
   expect(recordsAfterSave[0].snapshots).toHaveLength(recordsBefore[0].snapshots.length);
   expect(untouched(recordsAfterSave[0])).toEqual(untouched(recordsBefore[0]));
   expect(recordsAfterSave[1]).toEqual(recordsBefore[1]);
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyForPatient(page);
   expect(await currentHistories(page)).toEqual(before);
   expect((await currentIntakeRows(page)).filter(row => row.locked)).toHaveLength(1);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsAfterSave);
@@ -1543,7 +1544,7 @@ test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on t
   await picker.getByRole('button', {name:'Dodaj do formularza', exact:true}).click();
   await expect(diagnosis).toContainText('R51');
   const draftVisit = await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}));
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyForPatient(page);
   await expect(page.locator('#gbRapidTitle')).toBeVisible();
   await expect(diagnosis).toContainText('R51');
   expect(await page.evaluate(() => window.VildaVisitContext.capture(null, {patientId:null, readOnly:true}))).toEqual(draftVisit);
@@ -1580,7 +1581,7 @@ test('Gabinet anonymous UI/F5: first rapid Save retains all three histories on t
   expect(savedVisit[0].payload.intake.history).toEqual(before.intake);
   const saved = await page.evaluate(id => window.VildaVault.getPatient(id), patientId);
   expect(await vaultRecords(page, fixture.ids)).toEqual(recordsBefore);
-  await page.reload({waitUntil:'load'}); await readyForPatient(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'})); await readyForPatient(page);
   await expect(page.locator('#vhomeGabinetStart [data-entry="rapid"]')).toBeVisible();
   expect(await page.evaluate(() => window.VildaHomeGabinet.isRapidIntake())).toBe(false);
   expect(await page.evaluate(id => window.VildaVault.getPatient(id), patientId)).toEqual(saved);
@@ -1600,7 +1601,7 @@ previousDocPro('PR 1: anonymous UI/F5 first Save adopts intake before another ca
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()
     ?.advanced?.data?.measurements?.some(row => row.ageMonths === 120 && row.height === 141))).toBe(true);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyForPatient(page);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   const before = await currentHistories(page);
   await observeRealSave(page);

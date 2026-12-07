@@ -1,6 +1,7 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { clinicalFingerprint, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, clinicalFingerprint, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 
@@ -143,7 +144,7 @@ async function verifyPrivacyAcrossPages(page, previous) {
   expect(await clinicalFingerprint(frame, created.ids.a)).toEqual(fingerprint);
   expect(await page.evaluate(() => localStorage.getItem('remindersPrivacyHidden'))).toBe('true');
   await workspace.getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const restored = await shellFrame(page); await readyForPatient(restored);
   if (previous) await assertShield(restored.locator('#remindersInline .vb22-inline'));
   else {

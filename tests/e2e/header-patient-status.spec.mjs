@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, fixturePreferences, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -13,10 +14,11 @@ async function emptySyntheticAccount(page, shell) {
   await page.goto(shell ? '/app.html#/start' : '/index.html', { waitUntil: 'load' });
   let owner = shell ? await shellFrame(page) : page;
   await owner.waitForFunction(() => Boolean(window.VildaVault));
-  await owner.evaluate(() => window.VildaVault.createUser('E2e#PustyNaglowek!2026', {
+  const password = 'E2e#PustyNaglowek!2026';
+  await owner.evaluate(password => window.VildaVault.createUser(password, {
     label: 'Fikcyjne puste konto statusu nagłówka', iterations: 10000,
-  }));
-  await page.reload({ waitUntil: 'load' });
+  }), password);
+  await navigateAsFictionalAccount(page, password, () => page.reload({ waitUntil: 'load' }));
   owner = shell ? await shellFrame(page) : page;
   await readyForPatient(owner, { pro: false });
   return owner;

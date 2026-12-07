@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { test, expect } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block' });
@@ -33,7 +34,7 @@ for (const width of [390, 1440]) {
     const { frame: entry, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const initialIds = await entry.evaluate(async () => (await window.VildaVault.listPatients()).map(person => person.patientId));
     await importOlderVisit(page, entry);
-    await page.reload();
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload());
     let frame = await shellFrame(page, 'Start');
     await readyForPatient(frame, { pro: true });
     const importedIds = await frame.evaluate(async existing => (await window.VildaVault.listPatients())
@@ -44,7 +45,7 @@ for (const width of [390, 1440]) {
     const before = await readRecords(frame, [ids.a, id]);
     await openVisitAnalysis(frame, 'new');
     const visitId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, id);
-    await page.reload();
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload());
     frame = await shellFrame(page, 'Start');
     await readyForPatient(frame, { pro: true });
     await frame.waitForFunction(({ id, visitId }) => {
@@ -83,7 +84,7 @@ for (const width of [390, 1440]) {
     await expect(conflict).toContainText('wzrost 150 cm, masa 41 kg');
     await conflict.getByRole('button', { name: 'Zapisz to, co w formularzu', exact: true }).click();
     await expect.poll(async () => (await readRecords(frame, [id]))[0].snapshots.length).toBe(before[1].snapshots.length + 1);
-    await page.reload();
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload());
     frame = await shellFrame(page, 'Start');
     await readyForPatient(frame, { pro: true });
     const [other, saved] = await readRecords(frame, [ids.a, id]);

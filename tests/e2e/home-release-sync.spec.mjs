@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { careSyncPair } from '../support/care-plans-sync-fixture.mjs';
+import { CARE_SYNC_PASSWORD, careSyncPair } from '../support/care-plans-sync-fixture.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { homeRolloutServer } from '../support/home-rollout-server.mjs';
 
@@ -66,7 +67,7 @@ test('PR 1 i Gabinet wymieniają dokument wizyty i oba nazwiska tej samej osoby'
       expect(await localWeights(desktop,patientId)).toEqual(expect.arrayContaining([44,45]));
 
       previous.deployCurrent();
-      await desktop.reload({waitUntil:'load'});
+      await navigateAsFictionalAccount(desktop, CARE_SYNC_PASSWORD, () => desktop.reload({waitUntil:'load'}));
       await readyForPatient(desktop,{entitlementFromServer:true});
       expect(await desktop.evaluate(async () => ({
         userId: window.VildaVault.getCurrentUser().userId, slotId: (await window.VildaVault.getSyncMaterial()).slotId,

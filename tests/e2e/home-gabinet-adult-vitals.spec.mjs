@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
@@ -16,7 +17,7 @@ test('adult analysis projects the native pressure and pulse and opens the same m
   Object.assign(patient.user, {waist: 82, hip: 95});
   patient.adultVitals = {systolic: 124, diastolic: 79, heartRate: 76, guideline: 'ESC'};
   const {patientId} = await source.evaluate(payload => window.VildaVault.savePatient(payload, {dedup: false}), patient);
-  await page.reload({waitUntil: 'load'});
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil: 'load'}));
   const frame = await shellFrame(page);
   await readyForPatient(frame);
   const header = frame.locator('#vhomeGabinetHeader');

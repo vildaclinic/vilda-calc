@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { createWorkspacePatient, prepareGabinet, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { orientacja, pdfZKafla } from '../support/siatka-poziomo.mjs';
@@ -395,7 +396,7 @@ test('home diet: explicit Apply updates original PAL and diet once, preserves th
   expect(await frame.evaluate(() => window.__homeDietClipboard)).toEqual([]);
   await expectOriginalNodes(frame);
   await close(dialog);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const restored = await shellFrame(page); await readyForPatient(restored); await settled(restored);
   await showRestoredAnalysis(restored);
   await restored.evaluate(() => VildaPatientReportLoader.ensure());

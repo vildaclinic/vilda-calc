@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, FICTIONAL_VAULT_PASSWORD, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -163,7 +164,7 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     // Szkic wizyty trafia do sesji karty przed odświeżeniem (ten sam zapis, którego używa „Zapisz”).
     await expect.poll(() => frame.evaluate(() => window.VildaDataImportExport.isMainSessionAutosavePaused())).toBe(false);
     await frame.evaluate(() => window.vildaPersistFlushNow({ force: true }));
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     await expect.poll(() => stanWizyty(page, ids.a), { timeout: 60_000, message: 'Gabinet wznowił tę samą nową wizytę' })
       .toMatchObject({ mode: 'new', visitId: otwarta.visitId, sourceSnapshotId: b.snapshotId, busy: false });

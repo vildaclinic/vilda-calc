@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -5,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { currentVisit, patientRecord, prepareVisit, saveVisit } from '../support/visit-identity-fixture.mjs';
 
 test.use({ serviceWorkers: 'allow' });
@@ -119,7 +120,7 @@ test('wizyty offline: zimny start, rzeczywisty sejf, odtworzenie ID i dynamiczna
 
     const saved = await saveVisit(page, frame, ids.a);
     const identity = saved.payload.visit;
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     await expect(page.locator('#height')).toHaveValue('159');
     await expect(page.locator('#weight')).toHaveValue('47');

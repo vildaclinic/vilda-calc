@@ -1,6 +1,7 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expectPatientChipStatus, expectWorkingVisit, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 // Wyłącznie fikcyjny sejf w efemerycznym profilu Playwrighta. Natywny zegar:
@@ -90,7 +91,7 @@ for (const shell of [false, true]) {
       const visitId = await expectWorkingVisit(owner, fixture.ids.a, choice);
       await expectStatus(page, owner, startStatus, 'po wczytaniu');
 
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
       owner = shell ? await shellFrame(page, 'Start') : page;
       await settled(owner);
       await expectStatus(page, owner, startStatus, 'po F5');
@@ -129,7 +130,7 @@ for (const shell of [false, true]) {
       await owner.locator('#weight').blur();
       await expectStatus(page, owner, 'dirty', 'po rzeczywistej edycji masy');
 
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
       owner = shell ? await shellFrame(page, 'Start') : page;
       await settled(owner);
       await expect(owner.locator('#weight')).toHaveValue(editedWeight);

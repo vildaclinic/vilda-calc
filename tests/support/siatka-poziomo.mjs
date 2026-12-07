@@ -5,7 +5,7 @@ import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 
 import { expect } from '@playwright/test';
 
-const HASLO = 'E2e#SiatkaPoziom!26';
+export const CHART_FIXTURE_PASSWORD = 'E2e#SiatkaPoziom!26';
 
 export async function czekajNaGenerator(page) {
   await page.waitForFunction(() => Boolean(window.VildaCentileLandscape)
@@ -28,9 +28,9 @@ export async function otworzStrone(page, sciezka = '/index.html', { zKontem = tr
   await page.goto(sciezka, { waitUntil: 'load' });
   if (zKontem) {
     await page.waitForFunction(() => Boolean(window.VildaVault));
-    await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+    await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), CHART_FIXTURE_PASSWORD);
     await page.reload({ waitUntil: 'load' });
-    await unlockFictionalAccount(page, HASLO);
+    await unlockFictionalAccount(page, CHART_FIXTURE_PASSWORD);
     await czekajNaOdblokowanie(page);
   }
   await czekajNaGenerator(page);

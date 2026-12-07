@@ -1,7 +1,8 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { createWorkspacePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalAccount, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { orientacja, pdfZKafla } from '../support/siatka-poziomo.mjs';
 import { openPatientDocuments } from '../support/patient-documents-ui.mjs';
 
@@ -924,7 +925,7 @@ test('home growth: the saved patient trajectory plots its own points without cur
   await dialog.getByRole('button', { name: /^(Anuluj|Zamknij)$/ }).click();
   expect(await snapshot(frame)).toEqual(before);
   expect(await savedPatient()).toEqual(original);
-  await page.reload();
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload());
   await readyForPatient(page, { pro: true });
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()?.intake)).toEqual(before.session.intake);
   expect(await savedPatient()).toEqual(original);

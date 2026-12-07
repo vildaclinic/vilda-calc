@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { CARE_WORKSPACE, noHorizontalOverflow, openCarePlans, readPlan, selectPlan } from '../support/care-plans-fixture.mjs';
 import { rawCareStorage } from '../support/care-plans-model-fixture.mjs';
 import { OMISSION_REASON, RECEIPT_DAY, expectOriginalPreview, getNote, omissionsFor, ordinaryResult,
@@ -55,7 +56,7 @@ test('care step mobile shell keeps omission and external original through privac
   frame = await shellFrame(page);
   await readyForPatient(frame);
   expect(await rawCareStorage(frame)).toEqual(beforeRead);
-  await page.reload({ waitUntil: 'load' }); frame = await shellFrame(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); frame = await shellFrame(page);
   await readyForPatient(frame);
   await frame.waitForFunction(() => window.VildaSaveStatusIndicator?.getState() === 'saved'
     && window.VildaSaveStatusIndicator?.isReadyForSharedReference?.());

@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 
 test.use({ reducedMotion: 'reduce', actionTimeout: 15_000 });
@@ -205,7 +206,7 @@ test('ICD-10 favorites are shared across the three Gabinet entries independently
   });
 
   await test.step('A new native page load retains the edited account favorites', async () => {
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     const reloaded = await shellFrame(page);
     await readyForPatient(reloaded);
     await entry(reloaded, 'new').click();

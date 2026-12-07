@@ -1,5 +1,6 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 
 test.use({serviceWorkers: 'block'});
@@ -128,7 +129,7 @@ test('F5 zachowuje potwierdzony zapis, a nowsza wersja w innym panelu blokuje za
     const status = VildaHomeEncounter.state(pid);
     return !status.busy && status.revision === expected;
   }, {pid: id, expected: base.revision + 1});
-  await page.reload();
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload());
   const restored = await shellFrame(page);
   await readyForPatient(restored);
   await restored.waitForFunction(({pid, ref}) => {

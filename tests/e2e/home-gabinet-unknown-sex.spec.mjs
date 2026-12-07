@@ -1,6 +1,7 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 test.use({serviceWorkers:'block', reducedMotion:'reduce'});
 test.setTimeout(150_000);
@@ -38,7 +39,7 @@ test('rapid intake shows unclassified BMI for unspecified sex and preserves it t
   await expect(frame.locator('[data-rapid-copy]')).toBeHidden();
   await frame.getByRole('button', {name:'Otwórz kartę pacjenta'}).click();
   await expect(frame.locator('#vhomePatientOverview')).toBeVisible();
-  await page.reload({waitUntil:'load'});
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
   const reloaded = await shellFrame(page);
   await readyForPatient(reloaded);
   const office = reloaded.locator('#vhomeGabinetStart [data-entry="office"]');
