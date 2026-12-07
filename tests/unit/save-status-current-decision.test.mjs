@@ -100,6 +100,39 @@ describe('current destructive-action save decision is synchronous and read-only'
     expect(h.api.isSubmittedFormCurrent(submitted.scope)).toBe(false);
   });
 
+  it('adopts the verified patient in an empty renal panel and protects real results from a subsequent patient change', () => {
+    const h = environment();
+    const fields = new Map(), inputs = { CA_collectionHours: '24', CA_collectionSource: 'assumed-24h' };
+    const hours = { id: 'CA_collectionHours', type: 'number', tagName: 'INPUT', value: '24' };
+    const form = { querySelectorAll: () => [hours] };
+    fields.set('clcrForm', form);
+    h.useActualPure(fields);
+    h.win.VildaClcrSessionRuntime = { captureCurrentSessionReadOnly: () => ({ version: 2, inputs: { ...inputs } }) };
+    h.win.parent = { VildaShell: { protokolPanelu: 1 } };
+    delete h.win.VildaPanelPacjent;
+    loadBrowserScript('vilda_panel_pacjent.js', h.win);
+    const panel = h.win.VildaPanelPacjent;
+    expect(h.win.VildaDataImportExport.anyDataEntered()).toBe(true);
+    h.patientId('fictional-first');
+    expect(panel.nieaktualny()).toBe(false);
+    expect(panel.wlasciciel()).toBe('fictional-first');
+    // The user's explicit 24 h is clinical data even at the exact factory value.
+    inputs.CA_collectionSource = 'hours';
+    expect(h.win.VildaDataImportExport.anyDataEntered({ checkPanelOwner: true })).toBe(true);
+    inputs.CA_collectionSource = 'assumed-24h';
+    inputs.Scr = '0.8';
+    const beforeAccountSwitch = panel.captureWriteAuthority();
+    expect(beforeAccountSwitch).toBeTruthy();
+    h.account();
+    expect(panel.isWriteAuthorityCurrent(beforeAccountSwitch)).toBe(false);
+    h.patientId('fictional-second');
+    expect(panel.nieaktualny()).toBe(true);
+    expect(panel.wlasciciel()).toBe('fictional-first');
+    expect(panel.canWriteSession()).toBe(false);
+    expect(inputs.Scr).toBe('0.8');
+    expect(h.writes).not.toHaveBeenCalled();
+  });
+
   it('protects an edit before the400ms cached indicator debounce without flushing or publishing anything', () => {
     const h = environment(); expect(h.api.getState()).toBe('hidden'); h.setForm(patient()); h.edit(); vi.advanceTimersByTime(227);
     const raw = [...h.storage], session = h.session(), timers = vi.getTimerCount(), reference = h.api.getReferenceFingerprint();

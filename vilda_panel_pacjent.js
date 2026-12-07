@@ -74,7 +74,7 @@
   function maDane() {
     try {
       var api = w.VildaDataImportExport;
-      if (api && typeof api.anyDataEntered === 'function' && api.anyDataEntered()) return true;
+      if (api && typeof api.anyDataEntered === 'function' && api.anyDataEntered({ checkPanelOwner: true })) return true;
     } catch (_) { /* pomiń */ }
     try {
       if (w.lastLoadedData && typeof w.lastLoadedData === 'object') return true;
