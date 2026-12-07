@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-POWLOKA-MENU: rzeczywiste kliknięcia i klawiatura w hoście oraz standalone.
@@ -26,7 +27,7 @@ async function przygotuj(page, { host = true, width = 393, reduce = false } = {}
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (haslo) => window.VildaVault.createUser(haslo,
     { label: 'Fikcyjne konto testu menu', iterations: 10000 }), HASLO);
-  await page.goto(host ? '/app.html#/homa' : '/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto(host ? '/app.html#/homa' : '/index.html', { waitUntil: 'load' }));
   await expect(page.locator(TRIGGER)).toBeVisible();
   const baner = page.locator('#consent-decline');
   if (await baner.isVisible()) await baner.click();

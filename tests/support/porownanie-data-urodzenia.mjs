@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from './test-czas.mjs';
 
 // P-POROWNANIE-DATA (polecenie właściciela 2026-10-13): karta „Porównanie z poprzednim pomiarem” po wczytaniu
@@ -42,6 +43,7 @@ export async function pacjentZDwomaPomiarami(page, haslo) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), haslo);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, haslo);
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.saveUserData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'),
   null, { timeout: 30000 });

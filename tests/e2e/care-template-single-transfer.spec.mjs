@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
@@ -56,7 +57,7 @@ async function account(page, label) {
   await page.evaluate(async ({ password, label }) => {
     await window.VildaVault.createUser(password, { label, iterations: 10000, deferServerContact: true });
   }, { password: PASSWORD, label });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   await page.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
   // Patient saves schedule an independent account-backup download after 2s.
@@ -344,7 +345,7 @@ test('single-template import and export work after a cold restart with the real 
       return Array.from(new Uint8Array(await crypto.subtle.digest('SHA-256', await response.arrayBuffer())), byte => byte.toString(16).padStart(2, '0')).join('');
     }, resource[0]);
     expect(actualDigest).toBe(expectedDigest);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     await page.evaluate(() => window.VildaCarePlans.ensureTemplateLibrary({ ui: false }));
     expect(await listTemplates(page)).toHaveLength(2);

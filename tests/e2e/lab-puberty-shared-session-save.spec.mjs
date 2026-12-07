@@ -1,8 +1,9 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { ustawOcenePokwitania } from '../support/gabinet-ocena-pokwitania.mjs';
 import { openVisitAnalysis, showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(600_000);
@@ -66,7 +67,7 @@ for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true
       expect(await savedRecord(originalMain, ids.a)).toEqual(before);
     }
     if (scenario.reload) {
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
       await shellFrame(page, 'Jednostki laboratoryjne');
       await useSavedFixturePlan(page, await shellFrame(page));
       await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');

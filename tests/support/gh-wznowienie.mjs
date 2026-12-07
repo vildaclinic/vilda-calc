@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from '@playwright/test';
 
 /**
@@ -27,6 +28,7 @@ export async function zaloguj(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, HASLO);
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
 }
@@ -35,6 +37,7 @@ export async function zaloguj(page) {
 export async function docPro(page, lista) {
   await zaloguj(page);
   await page.goto('/docpro.html', { waitUntil: 'load' });
+  await unlockFictionalAccount(page, HASLO);
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function' && Boolean(window.vildaGhIgfPersistApi)
     && Boolean(window.VildaGhDawka) && Boolean(window.VildaTrajectoryAnalysis) && Boolean(window.VildaGhPunkty), null, { timeout: 60000 });
   await page.waitForTimeout(2500); // odtworzenie stanu DocPro biegnie do ~1,5 s po starcie strony

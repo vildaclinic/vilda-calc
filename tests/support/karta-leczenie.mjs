@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from '@playwright/test';
 
 /**
@@ -120,6 +121,7 @@ export async function otworz(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, HASLO);
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaDziennikOtylosciUI) && Boolean(window.ObesityResponseCriteria));

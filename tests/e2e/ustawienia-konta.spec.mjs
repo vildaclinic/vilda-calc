@@ -9,6 +9,7 @@ test.use({ serviceWorkers: 'block' });
 
 const HASLO_A = 'E2e#UstawieniaA!2026';
 const HASLO_B = 'E2e#UstawieniaB!2026';
+const HASLO_C = 'E2e#UstawieniaC!2026';
 
 // Przełączniki widoczności kart są w zwijanej sekcji „Widoczność kart na stronie głównej”.
 const otworzSekcje = (page) => page.locator('#settings-section-cards').evaluate((sekcja) => { sekcja.open = true; });
@@ -59,7 +60,7 @@ test('gość, lekarz A i lekarz B na jednym urządzeniu: każdy ma własną wido
     if (window.VildaAuthUI.isGuestMode() && typeof window.VildaAuthUI.exitGuestMode === 'function') window.VildaAuthUI.exitGuestMode();
     return (await window.VildaVault.createUser(haslo, { label: 'Fikcyjny lekarz A', iterations: 10000 })).userId;
   }, HASLO_A);
-  await otworzZalogowany(page, '/ustawienia.html');
+  await otworzZalogowany(page, '/ustawienia.html', kontoA, HASLO_A);
   await otworzSekcje(page);
   await expect(pole(page, 'coleCard')).not.toBeChecked();
   await expect(pole(page, 'whrCard')).toBeChecked();
@@ -72,7 +73,7 @@ test('gość, lekarz A i lekarz B na jednym urządzeniu: każdy ma własną wido
   await expect.poll(() => naKoncie(page)).toMatchObject({ coleCard: false, whrCard: false });
   expect(await page.evaluate(() => JSON.parse(localStorage.getItem('cardVisibility')))).toEqual({ coleCard: false });
   // Strona główna lekarza A: obie karty ukryte ustawieniem.
-  await otworzZalogowany(page, '/index.html');
+  await otworzZalogowany(page, '/index.html', kontoA, HASLO_A);
   await expect(page.locator('#whrCard')).toHaveClass(/hidden-by-settings/);
   await expect(page.locator('#coleCard')).toHaveClass(/hidden-by-settings/);
 
@@ -90,7 +91,7 @@ test('gość, lekarz A i lekarz B na jednym urządzeniu: każdy ma własną wido
     return (await window.VildaVault.createUser(haslo, { label: 'Fikcyjny lekarz B', iterations: 10000 })).userId;
   }, HASLO_B);
   expect(kontoB).not.toBe(kontoA);
-  await otworzZalogowany(page, '/ustawienia.html');
+  await otworzZalogowany(page, '/ustawienia.html', kontoB, HASLO_B);
   await otworzSekcje(page);
   await expect(pole(page, 'coleCard')).not.toBeChecked();
   await expect(pole(page, 'whrCard')).toBeChecked();
@@ -101,29 +102,29 @@ test('gość, lekarz A i lekarz B na jednym urządzeniu: każdy ma własną wido
   await expect(pole(page, 'coleCard')).toBeChecked();
   await expect.poll(() => naKoncie(page)).toMatchObject({ bmiCard: false, coleCard: true });
   expect((await naKoncie(page)).whrCard).toBeUndefined();
-  await otworzZalogowany(page, '/index.html');
+  await otworzZalogowany(page, '/index.html', kontoB, HASLO_B);
   await expect(page.locator('#bmiCard')).toHaveClass(/hidden-by-settings/);
   await expect(page.locator('#whrCard')).not.toHaveClass(/hidden-by-settings/);
   await expect(page.locator('#coleCard')).not.toHaveClass(/hidden-by-settings/);
 
   // 5. Wraca lekarz A: jego ustawienia są takie, jakie zostawił — zmiany B go nie dotyczą.
   await zalogujKonto(page, kontoA, HASLO_A);
-  await otworzZalogowany(page, '/ustawienia.html');
+  await otworzZalogowany(page, '/ustawienia.html', kontoA, HASLO_A);
   await otworzSekcje(page);
   await expect(pole(page, 'coleCard')).not.toBeChecked();
   await expect(pole(page, 'whrCard')).not.toBeChecked();
   await expect(pole(page, 'bmiCard')).toBeChecked();
   expect(await naKoncie(page)).toMatchObject({ coleCard: false, whrCard: false });
   expect((await naKoncie(page)).bmiCard).toBeUndefined();
-  await otworzZalogowany(page, '/index.html');
+  await otworzZalogowany(page, '/index.html', kontoA, HASLO_A);
   await expect(page.locator('#whrCard')).toHaveClass(/hidden-by-settings/);
   await expect(page.locator('#bmiCard')).not.toHaveClass(/hidden-by-settings/);
   // Na urządzeniu: kopia urządzenia (gościa) i po jednej kopii na konto.
   expect(await kopie(page)).toEqual(['cardVisibility', `cardVisibility::${kontoA}`, `cardVisibility::${kontoB}`].sort());
 
   // 6. Trzecie konto założone później nie dziedziczy ustawień A ani B — dostaje ustawienia urządzenia.
-  await zalozKonto(page, 'E2e#UstawieniaC!2026', 'Fikcyjny lekarz C');
-  await otworzZalogowany(page, '/ustawienia.html');
+  const kontoC = await zalozKonto(page, HASLO_C, 'Fikcyjny lekarz C');
+  await otworzZalogowany(page, '/ustawienia.html', kontoC, HASLO_C);
   await otworzSekcje(page);
   await expect(pole(page, 'coleCard')).not.toBeChecked();
   await expect(pole(page, 'whrCard')).toBeChecked();

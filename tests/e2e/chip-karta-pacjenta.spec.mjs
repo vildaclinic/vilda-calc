@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openMenuPatient } from '../support/chrome-menu-fixture.mjs';
 
@@ -31,7 +32,7 @@ async function otworzKonto(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw,
     { label: 'Fikcyjne konto E2E chipu pacjenta', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowyFormularz(page);
 }
 

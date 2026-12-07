@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Real app.html, authentication and converter provider: the small iframe fixture
@@ -27,7 +28,7 @@ async function openChart(page, width) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#ChartScroll!2026', {
     label: 'Fikcyjny sejf testu przewijania', iterations: 10000,
   }));
-  await page.goto('/app.html#/lab', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#ChartScroll!2026', () => page.goto('/app.html#/lab', { waitUntil: 'load' }));
   const iframe = page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]');
   await expect(iframe).toBeVisible();
   const owner = await (await iframe.elementHandle()).contentFrame();

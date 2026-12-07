@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -141,7 +142,7 @@ test('a pinned age-variant assessment keeps its original values after current ag
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#AgeVariants!2026', { label: 'Fikcyjny sejf wariantów wieku', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#AgeVariants!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const patientId = await page.evaluate(async (user) => {
@@ -168,7 +169,7 @@ test('a pinned age-variant assessment keeps its original values after current ag
   await page.locator('#labValue').fill('5');
   await expect(assessment(page).locator('.vilda-lab-axis')).toHaveCount(1);
   await expect(assessment(page).locator('[data-comparison="age"]')).toHaveAttribute('data-status', 'within');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#AgeVariants!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), notes[0].id);
   expect(saved.labResult.assessment).toEqual(notes[0].labResult.assessment);

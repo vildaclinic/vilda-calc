@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { exposeFictionalPlan, registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { expect, test } from './test-czas.mjs';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
@@ -141,14 +142,20 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
     label: 'Fikcyjny test decyzji Wyczyść', iterations: 10000,
   }), PASSWORD);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, PASSWORD);
   await readyForPatient(page);
   let owner = page;
   if (shell) {
     await page.goto(path === '/docpro.html' ? '/app.html#/docpro' : '/app.html#/start', { waitUntil: 'load' });
+    await unlockFictionalAccount(page, PASSWORD);
     owner = await shellFrame(page, path === '/docpro.html' ? 'DocPro' : 'Start');
     if (path === '/index.html') await readyForPatient(owner);
     await readyClearPage(owner);
-  } else if (path !== '/index.html') { await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page); }
+  } else if (path !== '/index.html') {
+    await page.goto(path, { waitUntil: 'load' });
+    await unlockFictionalAccount(page, PASSWORD);
+    await readyClearPage(page);
+  }
   if (path === '/docpro.html') await prepareDocProUserFlow(owner);
   // Finish the owning producer and any already-created clinical sibling before
   // the first edit. Their startup callbacks can write the same shared session.

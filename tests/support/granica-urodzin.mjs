@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from '@playwright/test';
 
 // P-GRANICA-URODZIN (decyzja właściciela 2026-10-14): wspólne kroki testów e2e na komputerze i telefonie.
@@ -21,6 +22,7 @@ export async function otworzZKontem(page, haslo) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), haslo);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, haslo);
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && !document.documentElement.classList.contains('vilda-auth-locked')
     && Boolean(window.VildaDobAge) && Boolean(window.VildaBmi) && Boolean(window.VildaSdsWzrostu)

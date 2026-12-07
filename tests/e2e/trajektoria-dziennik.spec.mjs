@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-TRAJEKTORIA-DZIENNIK (decyzja właściciela 2026-11-19: „trajektoria i karta zbiorcza z dziennika”). Kursy leczenia
@@ -34,7 +35,7 @@ async function otworzZKontem(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && Boolean(window.VildaCykleLeczenia) && Boolean(window.VildaDziennikOtylosci)
@@ -135,7 +136,7 @@ test.describe('P-TRAJEKTORIA-DZIENNIK — kursy leczenia otyłości w analizie t
     // Zakończenie Wegovy 13 l. 3 mies. — w dzienniku, nie w zapisie wizyty.
     await zakonczenieWDzienniku(page, pid, 159, 65.5);
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && typeof window.applyLoadedData === 'function');
     await page.evaluate(() => { const a = document.getElementById('vilda-auth-ui-root'); if (a) a.style.display = 'none'; });
     await page.evaluate(async (id) => {

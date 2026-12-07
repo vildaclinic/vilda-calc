@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-BLOKADA-ZAPISU-WERSJI (decyzja właściciela 2026-09-30: „b) teraz jako osobny PR”) — pozostałe zapisy rekordu
@@ -40,7 +41,7 @@ async function pierwszaKarta(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   const { userId } = await page.evaluate(
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   return userId;
 }
@@ -52,7 +53,7 @@ async function kolejnaKarta(context, userId) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   return page;
 }

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPacjentow, czekajNaZnikniecieRekordu } from '../support/sejf-czekanie.mjs';
 
@@ -27,7 +28,7 @@ async function otworzZKontem(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw,
     { label: 'Fikcyjny sejf scalania E2E', iterations: 10000, deferServerContact: true }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => Boolean(window.VildaAuthUI) && typeof window.VildaVault.mergePatients === 'function');
@@ -212,7 +213,7 @@ test.describe('Duplikaty z bazy — scalanie na życzenie lekarza', () => {
     expect(saved.raw).not.toContain('Fikcyjna');
     expect(saved.legacy).toBeNull();
     // Nowy dokument odtwarza decyzję z prawdziwego AES sejfu, nie z pamięci poprzedniego widoku.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
     await page.evaluate(() => window.VildaAuthUI.showPatientsList(() => {}));
     await expect(page.locator('.vilda-patients2')).toBeVisible();

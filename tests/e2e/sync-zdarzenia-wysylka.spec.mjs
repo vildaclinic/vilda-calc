@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
@@ -50,7 +51,7 @@ async function przygotuj(page, context, flaga) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
   const start = await page.evaluate(async () => {
     await window.VildaVault.savePatient({
@@ -155,7 +156,7 @@ async function przygotujNadawce(page, context, flaga) {
   await podlaczAtrapeDoKontekstu(context, atrapa);
   await zalogujStrone(page, flaga);
   const userId = await page.evaluate(async (pw) => (await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 })).userId, HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
   const start = await page.evaluate(async () => {
     const push = await window.VildaSync.syncPush();

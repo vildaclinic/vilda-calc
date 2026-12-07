@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
@@ -42,7 +43,7 @@ async function przygotuj(page, context, flaga) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(pw => window.VildaVault.createUser(pw, { label: 'Fikcyjny profil', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaSync?.getDrainStatus);
   const { slotId, wiersze, push } = await page.evaluate(async head => {
     const v = window.VildaVault, log = v._eventLog;

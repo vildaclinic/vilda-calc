@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-SPOJNOSC-ZAPISOW (makieta zaakceptowana przez właściciela 2026-09-30): „Sprawdzenie spójności zapisów”
@@ -36,7 +37,7 @@ async function otworzZKontem(page) {
   await page.goto('/ustawienia.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
 }
 
@@ -152,7 +153,7 @@ test.describe('P-SPOJNOSC-ZAPISOW — sprawdzenie spójności zapisów', () => {
     await expect(wynik(page).locator('article')).toHaveCount(0);
     await expect(wynik(page).locator('aside')).toHaveCount(0);
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowa(page);
     await otworzSekcje(page);
     await expect(wynik(page)).toBeHidden();

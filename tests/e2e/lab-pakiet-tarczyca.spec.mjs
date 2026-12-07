@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaUstabilizowanyUklad } from '../support/uklad-czekanie.mjs';
 import { otworzSejf } from '../support/lab-historia-dane.mjs';
@@ -87,7 +88,7 @@ test('ocena na żywo jak w pojedynczym badaniu i zapis wypełnionych wyników do
   expect(zapisTsh.range.context).toMatchObject({ sex: 'F', ageYears: 12.25, lifeStage: 'pediatric', localOverride: false });
 
   // Jednostki z tego wpisu wracają przy następnym pakiecie na tym urządzeniu.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   await page.locator('#labModePackage').click();
   await expect(page.locator('#labPkgUnit-ft4')).toHaveValue('ng/dL');
@@ -327,13 +328,13 @@ test('skrót „Wpisz pakiet: Tarczyca” z zakładki Badania otwiera pakiet dla
   await czekajNaBadania(page);
   const skrot = sekcjaBadan(page).locator('a.vilda-lab-hist-package');
   await expect(skrot).toHaveText('Wpisz pakiet: Tarczyca →');
-  await skrot.click();
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => skrot.click());
   await expect(page).toHaveURL(/\/przelicznik-jednostek\.html\?pakiet=tarczyca$/);
   await expect(page.locator('#labModePackage')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#labPkgValue-tsh')).toBeVisible();
   await expect(kartaPakietu(page).locator('.lab-pkg-save-ctx')).toHaveText(`${PACJENTKA.name} · wizyta: 12 l 3 m`);
   // Odnośnik z badaniem (?badanie=) wraca do pojedynczego badania.
-  await page.goto('/przelicznik-jednostek.html?badanie=tsh', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.goto('/przelicznik-jednostek.html?badanie=tsh', { waitUntil: 'load' }));
   await expect(page.locator('#labModeSingle')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#labFormPane')).toBeVisible();
   await expect(page.locator('#labSubstance')).toHaveValue('TSH (tyreotropina)');

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-OTYLOSC-CYKLE rata 4, obszar modułu (decyzja właściciela 2026-09-30, D3: „zmiana substancji
@@ -32,7 +33,7 @@ async function otworzMonitor(page, punkty) {
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess)
     && typeof window.obesityAddTherapyPoint === 'function' && Boolean(window.VildaCykleLeczenia)
     && Boolean(window.ObesityResponseCriteria));

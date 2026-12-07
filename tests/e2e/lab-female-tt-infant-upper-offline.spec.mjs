@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { spawn } from 'node:child_process';
 import fs from 'node:fs';
 import os from 'node:os';
@@ -115,7 +116,7 @@ test('production SW update and cold offline restart retain infant TT source-only
     await expect(rows(page).locator('strong')).toHaveText('0,061');
     await expectNoPatientPoint(page);
     await expectFits(page);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalFemaleTtInfant!2026', () => page.reload({ waitUntil: 'load' }));
     await ready(page);
     await choose(page);
     await expectUpper(page, .21, 'source-info');

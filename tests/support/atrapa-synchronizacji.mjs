@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 // Atrapa serwera synchronizacji dla testów e2e okna „Pobierz dane z serwera” i pierwszego pobrania
 // (P-NOWE-URZADZENIE, etapy 1 i 2).
 //
@@ -89,14 +90,11 @@ export async function zaakceptujRegulamin(context) {
   });
 }
 
-/**
- * Fikcyjne konto lokalne, potem przeładowanie: sesja sejfu wraca sama (tryRestoreSession), a ekran logowania jest
- * zdjęty — jak po zalogowaniu kodem QR na „Komputerze prywatnym” (nowe konto lokalne, sejf pusty, w chmurze dane).
- * Wzór: blokada-usuwania.spec.mjs (createUser odblokowuje sejf; przeładowanie odtwarza sesję).
- */
+/** Tworzy fikcyjne konto lokalne, przeładowuje dokument i ponownie odblokowuje to konto hasłem. */
 export async function zalozKontoIZaloguj(page) {
   const userId = await zalozKonto(page);
   await page.reload({ waitUntil: 'domcontentloaded' });
+  await unlockFictionalAccount(page, 'Haslo-Testowe-123', userId);
   await czekajNaOdtworzenieSesji(page);
   return userId;
 }
@@ -110,7 +108,7 @@ export async function zalozKonto(page) {
   });
 }
 
-/** Po przeładowaniu: sesja sejfu wraca sama — czekamy na odblokowanie i zdjęcie ekranu logowania. */
+/** Czekamy na odblokowanie sejfu i zamknięcie ekranu logowania. */
 export async function czekajNaOdtworzenieSesji(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaVault.isUnlocked && window.VildaVault.isUnlocked()), null, { timeout: 20_000 });
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 20_000 });

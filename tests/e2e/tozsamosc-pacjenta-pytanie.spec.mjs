@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-TOZSAMOSC-PYTAJ (zlecenie właściciela 2026-09-14) — okno „Który to pacjent?".
@@ -36,7 +37,7 @@ async function otworzZKontem(page) {
   await page.evaluate(
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO,
   );
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   // Okno rejestruje się w sejfie przy starcie VildaAuthUI — bez tego test mierzyłby ciszę.
   await page.waitForFunction(() => Boolean(window.VildaAuthUI));

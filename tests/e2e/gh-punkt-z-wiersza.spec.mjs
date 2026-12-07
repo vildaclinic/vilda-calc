@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
@@ -32,7 +33,7 @@ async function zaloguj(page, sciezka = '/index.html') {
   await page.goto(sciezka, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
 }
 
 async function startGotowy(page) {
@@ -126,7 +127,7 @@ async function sprawdzTrwaloscPunktu(page, dialog, lista) {
   expect(zapis.payload.advanced.data.measurements.filter(odpowiadaPomiarowi)).toHaveLength(0);
   expect(zapis.payload.intake.history.filter(odpowiadaPomiarowi)).toHaveLength(1);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   await openPatientOverview(page, patientId);
   await openVisitAnalysis(page, 'restore', przed.visitId);
@@ -611,7 +612,7 @@ test('okno blokady mostka: wiersz ręczny znika od razu, wiersz punktu GH pojawi
   expect(lista).toHaveLength(3);
 
   await page.waitForTimeout(1500); // zapis sesji karty
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await startGotowy(page);
   await expect.poll(() => modul(page), { timeout: 10000 }).toEqual(lista);
   await expect.poll(() => wiersze(page), { timeout: 10000 }).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0']);

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { spawn } from 'node:child_process';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -206,7 +207,7 @@ test('przypięcie E2 zapisuje brak zakresu bez klasyfikacji; dopasowany zakres n
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
   await page.evaluate(() => window.VildaVault.createUser('E2e#FikcyjneE2!2026', { label: 'Fikcyjny sejf E2', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FikcyjneE2!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady() && !document.documentElement.classList.contains('vilda-auth-locked'));
   const patientId = await page.evaluate(async user => {
     const saved = await window.VildaVault.savePatient({ name: user.name, user }, { dedup: false });
@@ -375,7 +376,7 @@ test('nowy zapis E2 bez fazy zachowuje pomiar bez oceny, a stary zakres folikula
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
   await page.evaluate(() => window.VildaVault.createUser('E2e#FikcyjnaHistoriaE2!2026', { label: 'Fikcyjny sejf fazy E2', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FikcyjnaHistoriaE2!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady() && !document.documentElement.classList.contains('vilda-auth-locked'));
   const { patientId, oldNoteId } = await page.evaluate(async data => {
     const saved = await window.VildaVault.savePatient({ name: data.name, user: data }, { dedup: false });

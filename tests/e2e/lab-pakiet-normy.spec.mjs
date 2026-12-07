@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaBadania, sekcjaBadan } from '../support/karta-czekanie.mjs';
 import { kartaPakietu, otworzPakiet, tekst, wczytajPacjenta, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
@@ -104,7 +105,7 @@ test('kolejny pakiet: jednostka i norma z poprzedniego wyniku pacjenta; pacjent 
   await expect(karta.locator('.lab-pkg-card.is-empty')).toHaveCount(3);
 
   // Podpowiedź czyta sejf, nie pamięć strony: po ponownym otwarciu jest ta sama.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   await page.locator('#labModePackage').click();
   await expect.poll(() => pola(page)).toEqual(podpowiedz);
@@ -183,7 +184,7 @@ test('poprzedni wynik pacjenta wpisany w karcie: jego jednostka wygrywa z jednos
     await wynik('ft3', 'fT3 (wolna trójjodotyronina)', 3.4, 'pg/mL', '2026-05-04', '1-14 lat: 3,0-5,1');
   }, patientId);
   // Ponowne otwarcie strony: jednostki urządzenia, potem wyniki pacjentki z sejfu.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   await page.locator('#labModePackage').click();
   await expect.poll(() => pola(page)).toEqual([['μIU/mL', '', '', false], ['pmol/L', '12', '22', true], ['pg/mL', '', '', false]]);

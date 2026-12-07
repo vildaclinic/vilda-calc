@@ -1,0 +1,37 @@
+// Clinical scenarios explicitly reauthenticate their synthetic profile after a
+// full navigation. A panel in an active shell may already have the same user.
+export async function unlockFictionalAccount(page, password, userId) {
+  await page.waitForFunction(() => window.VildaVault || window.VildaSession?.ensureAuthLoaded);
+  await page.evaluate(() => window.VildaVault && window.VildaAuthUI ? undefined : window.VildaSession?.ensureAuthLoaded());
+  await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+  const account = await page.evaluate(async userId => {
+    const vault = window.VildaVault;
+    if (!userId) {
+      const users = await vault.listUsers();
+      if (users.length !== 1) throw new Error('Specify the fictional account ID when the fixture has multiple profiles.');
+      userId = users[0].userId;
+    }
+    const active = vault.getCurrentUser();
+    if (active && active.userId !== userId) throw new Error('A different fictional profile is already unlocked.');
+    if (!active) await window.VildaAuthUI.showLoginForUser(userId);
+    return { userId, active: Boolean(active) };
+  }, userId);
+  if (!account.active) {
+    const login = page.locator('#vilda-auth-ui-root');
+    await login.locator('input[type=password]').fill(password);
+    await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+    await login.locator('input[type=password]').waitFor({ state: 'hidden' });
+  }
+  await page.waitForFunction(id => window.VildaVault?.getCurrentUser()?.userId === id
+    && !document.documentElement.classList.contains('vilda-auth-locked'), account.userId);
+  return account.userId;
+}
+
+// Run one explicit full navigation and unlock exactly the previously active
+// fictional account. The test supplies its password for this call only.
+export async function navigateAsFictionalAccount(page, password, navigate) {
+  const userId = await page.evaluate(() => window.VildaVault.getCurrentUser()?.userId);
+  if (!userId) throw new Error('The scenario must start with its fictional account unlocked.');
+  await navigate();
+  await unlockFictionalAccount(page, password, userId);
+}

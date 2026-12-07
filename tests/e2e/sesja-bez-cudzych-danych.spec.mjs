@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -37,7 +38,7 @@ async function otworzStrone(page, url) {
   await page.goto(url, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
 }
 
@@ -157,7 +158,7 @@ test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie — po
   expect.soft(await sesja(page), 'sesja Beaty nie niesie wieku ani masy Celiny')
     .toMatchObject({ imie: 'Beata', wiek: przedF5.wiek === '' ? null : Number(przedF5.wiek), masa: przedF5.masa === '' ? null : Number(przedF5.masa) });
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   await page.waitForTimeout(2500);
   const poF5 = await pola(page);
@@ -208,7 +209,7 @@ test('index: wczytanie Beaty z autouzupełniania nazwiska przy niezapisanej Celi
   await page.waitForTimeout(2500);
   const przedF5 = await pola(page);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   await page.waitForTimeout(2500);
   const poF5 = await pola(page);

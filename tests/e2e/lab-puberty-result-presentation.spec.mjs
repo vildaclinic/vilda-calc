@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { closeSavedAssessment, openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference, closePatientEditor } from '../support/lab-puberty-quick.mjs';
@@ -324,7 +325,7 @@ test('a pinned comparison keeps its stored axes after current input changes and 
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#AxisLH!2026', { label: 'Fikcyjny sejf osi LH', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#AxisLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const patientId = await page.evaluate(async (user) => {
@@ -345,7 +346,7 @@ test('a pinned comparison keeps its stored axes after current input changes and 
   expect(notes).toHaveLength(1);
   const saved = notes[0];
   await page.locator('#labValue').fill('0,2');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#AxisLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   expect(await page.evaluate((id) => window.VildaVault.getPatientNote(id), saved.id)).toMatchObject({ labResult: { assessment: saved.labResult.assessment } });
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), patientId);

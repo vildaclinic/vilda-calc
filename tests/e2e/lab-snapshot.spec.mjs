@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // PR2 transport regressions remain independent of the new form. PR3 loads the
@@ -22,7 +23,7 @@ async function openVault(page, path = '/index.html') {
   await page.evaluate(() => window.VildaSession?.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaLabSnapshot));
   await page.evaluate(() => window.VildaVault.createUser('E2e#LhFsh!2026', { label: 'Fikcyjny sejf LH/FSH', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhFsh!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   const converter = path === '/przelicznik-jednostek.html';
@@ -153,7 +154,7 @@ test('pin captures a detached assessment, survives reload and leaves legacy pinn
   expect(legacy.labResult.valueNum).toBe(2);
   expect(legacy.clinicalDateISO).toBe(LEGACY_PIN_DATE);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhFsh!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   expect((await readNote(page, before[0].id)).labResult.assessment).toEqual(before[0].labResult.assessment);
   expect(await page.evaluate(() => typeof window.VildaLabPuberty)).toBe('object');

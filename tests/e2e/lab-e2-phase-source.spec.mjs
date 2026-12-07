@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -54,14 +55,14 @@ async function prepare(page, { width = 1440, main = false } = {}) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalPhaseEstradiol!2026', {
     label: 'Fikcyjny sejf median faz E2', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalPhaseEstradiol!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaE2PhaseSourceRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
   const id = await loadPatient(page, { age: main ? 40 : 30 });
   if (main) {
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalPhaseEstradiol!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge
       && typeof window.applyLoadedData === 'function');
     await settleMain(page);
@@ -86,7 +87,7 @@ async function prepare(page, { width = 1440, main = false } = {}) {
       const user = window.VildaPersistence.readShared();
       return { sex: user.sex, age: Number(user.age), months: Number(user.ageMonths) };
     })).toEqual({ sex: 'F', age: 30, months: 0 });
-    await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalPhaseEstradiol!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaE2PhaseSourceRuntime && window.VildaVault?.isUnlocked());
     await expect.poll(() => page.evaluate(id => window.VildaPubertySource.kontekstPacjenta(id).status, id)).toBe('ready');
   }

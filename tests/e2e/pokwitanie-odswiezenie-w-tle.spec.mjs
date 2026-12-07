@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-POKWITANIE-W-TLE (decyzja właściciela 2026-10-12, wariant A). vilda_puberty_source.js czytał bieżącego
@@ -64,7 +65,7 @@ async function otworz(page, context, strona) {
   await page.goto(`/${strona}`, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaSyncIntegration), null, { timeout: 30000 });
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.update === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 30000 });
   // Chwila ostatniego update() — pomiar rusza dopiero po ucichnięciu przeliczeń po wczytaniu (patrz ciszaPrzeliczen).

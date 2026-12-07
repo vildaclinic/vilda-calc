@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 
@@ -48,7 +49,8 @@ async function setup(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => !!window.VildaVault);
   await page.evaluate(password => window.VildaVault.createUser(password, { label: 'Fikcyjny transport UI', iterations: 10000, deferServerContact: true }), PASSWORD);
-  await page.reload({ waitUntil: 'load' }); await ready(page);
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
+  await ready(page);
   const ids = await page.evaluate(async ([a, b]) => {
     const savedA = await window.VildaVault.savePatient(a, { dedup: false });
     const savedB = await window.VildaVault.savePatient(b, { dedup: false });

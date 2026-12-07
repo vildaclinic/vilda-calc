@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { fileURLToPath } from 'node:url';
 import { test, expect, devices } from '@playwright/test';
 import { readFile, writeFile, mkdir } from 'node:fs/promises';
@@ -18,6 +19,7 @@ async function account(page, label) {
     await window.VildaVault.createUser(password, { label, iterations: 10000, deferServerContact: true });
   }, { password: PASSWORD, label });
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, PASSWORD);
   await readyForPatient(page);
   await page.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
   return page.evaluate(async payload => {
@@ -73,6 +75,7 @@ test('the owner-approved SGA version 1.0 imports through the production UI and c
   expect(plans[0].careContext.steps).toHaveLength(selectedSteps.length);
   expect(plans[0].careContext.stages.map(stage => stage.control.state)).toEqual(['planned', 'planned', 'planned']);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, PASSWORD);
   await readyForPatient(page);
   const saved = await page.evaluate(id => window.VildaVault.getPatientNote(id), plans[0].id);
   expect(saved.careContext.nativeState.source.definition).toEqual(imported.definition);

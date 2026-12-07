@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -97,7 +98,7 @@ test('pasek poprzednich wyników po zimnym starcie offline: zasoby z SW, sejf i 
     await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
     await page.waitForFunction(() => Boolean(window.VildaVault));
     await page.evaluate(() => window.VildaVault.createUser('E2e#Offline!2026', { label: 'Fikcyjny sejf offline', iterations: 10000 }));
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#Offline!2026', () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked());
     const patientId = await page.evaluate(async () => {
       const V = window.VildaVault;

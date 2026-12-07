@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { quickSelect, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
@@ -283,7 +284,7 @@ test('known active GnRHa from the current patient record blocks the CALIPER poin
   await page.evaluate(() => window.VildaVault.createUser('E2e#FshCaliperTherapy!2026', {
     label: 'Fikcyjny sejf kwalifikacji FSH CALIPER', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FshCaliperTherapy!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaLabPubertyRuntime
     && window.VildaHormoneLifespanRuntime && !document.documentElement.classList.contains('vilda-auth-locked'));
   const id = await page.evaluate(async () => {

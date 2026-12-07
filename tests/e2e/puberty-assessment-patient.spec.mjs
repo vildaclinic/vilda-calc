@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
@@ -75,7 +76,7 @@ test('typowana ocena: wczytanie pacjenta, zapis, Start → DocPro oraz nowa wizy
   await page.evaluate(() => window.VildaVault.createUser('E2e#TypedPuberty!2026', {
     label: 'Fikcyjny sejf kontraktu pokwitania', iterations: 10000
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#TypedPuberty!2026', () => page.reload({ waitUntil: 'load' }));
   await ready(page);
   const ids = await page.evaluate(async ({ a, b }) => ({
     a: (await window.VildaVault.savePatient(a, { dedup: false })).patientId,

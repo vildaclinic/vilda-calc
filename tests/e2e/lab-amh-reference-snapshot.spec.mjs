@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -28,7 +29,7 @@ async function prepare(page, { width = 1440, age = 15, sex = 'F', main = false }
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalAmhReference!2026', {
     label: 'Fikcyjny sejf odniesień AMH', iterations: 10000,
   }));
-  await page.goto(main ? '/index.html' : '/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalAmhReference!2026', () => page.goto(main ? '/index.html' : '/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI &&
     !document.documentElement.classList.contains('vilda-auth-locked'));
   const consent = page.locator('#consent-decline');
@@ -68,7 +69,7 @@ async function prepare(page, { width = 1440, age = 15, sex = 'F', main = false }
       const shared = window.VildaPersistence.readShared();
       return { age: Number(shared.age), name: shared.name };
     })).toEqual({ age, name: 'Fikcyjna Osoba AMH' });
-    await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalAmhReference!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   }
   await page.waitForFunction(() => window.VildaHormoneLifespanRuntime && window.VildaHormoneReferenceSnapshot &&
     window.VildaHormoneReferenceUI && window.VildaLabPinResult && window.VildaVault?.isUnlocked());
@@ -201,7 +202,7 @@ async function prepareCalendar(page) {
       }
     }).observe(document, { childList: true, subtree: true });
   });
-  await page.goto('/terminarz.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalAmhReference!2026', () => page.goto('/terminarz.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaTerminarz && window.VildaHormoneReferenceUI);
 }
 
@@ -273,7 +274,7 @@ for (const width of [1440, 320]) test(`AMH F15 main-form reference survives pin,
   expect(await chart(page).locator('[data-female-stable-line="amh"]').evaluateAll(paths => paths.map(path => path.getAttribute('d')))).toEqual(originalCurve);
   expect(await page.locator('#labResultSourceLine').innerText()).toBe(clinicalRange);
   expect(await page.evaluate(() => window.VildaPersistence.readShared())).toEqual(sourceState);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalAmhReference!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   expect((await readNote(page, saved.id)).labResult.hormoneReference).toEqual(snapshot);
   const series = await page.evaluate(pid => window.VildaVault.listPatientLabSeries(pid), id);

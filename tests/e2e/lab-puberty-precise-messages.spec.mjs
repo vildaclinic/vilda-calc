@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -164,7 +165,7 @@ test('pinning and history preserve the original upper-only assessment after the 
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#PreciseLHFSH!2026', { label: 'Fikcyjny sejf komunikatów LH FSH', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#PreciseLHFSH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const patientId = await page.evaluate(async (user) => {
@@ -192,7 +193,7 @@ test('pinning and history preserve the original upper-only assessment after the 
   await page.locator('#labValue').fill('2');
   await expect(ageComparison(assessment(page)).getByRole('img')).not.toHaveAttribute('data-range-lower', 'unknown');
   await expect(assessment(page).locator('[data-upper-only-note]')).toHaveCount(0);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#PreciseLHFSH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), notes[0].id);
   expect(saved.labResult.assessment).toEqual(notes[0].labResult.assessment);

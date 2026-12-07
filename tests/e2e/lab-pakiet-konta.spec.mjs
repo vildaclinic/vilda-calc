@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { kartaPakietu, opcjeListy, otworzPakiet, pakietyKonta, pakietyUrzadzenia, tekst, utworzPakiet } from '../support/lab-pakiet-dane.mjs';
 import { otworzZalogowany, wyloguj, zalogujKonto, zalozKonto } from '../support/konta-urzadzenia.mjs';
@@ -10,18 +11,18 @@ test.use({ serviceWorkers: 'block' });
 const HASLO_A = 'E2e#Badania!2026'; // konto zakładane przez otworzSejf
 const HASLO_B = 'E2e#DrugiLekarz!2026';
 
-async function naPakiet(page) {
-  await otworzZalogowany(page, '/przelicznik-jednostek.html');
+async function naPakiet(page, userId, haslo) {
+  await otworzZalogowany(page, '/przelicznik-jednostek.html', userId, haslo);
   await page.locator('#labModePackage').click();
   await expect(page.locator('#labPkgSelect')).toBeVisible();
 }
 const zalogujNowego = async (page) => {
-  await zalozKonto(page, HASLO_B, 'Fikcyjny drugi lekarz');
-  await naPakiet(page);
+  const userId = await zalozKonto(page, HASLO_B, 'Fikcyjny drugi lekarz');
+  await naPakiet(page, userId, HASLO_B);
 };
 const zaloguj = async (page, userId, haslo) => {
   await zalogujKonto(page, userId, haslo);
-  await naPakiet(page);
+  await naPakiet(page, userId, haslo);
 };
 const kopie = (page) => page.evaluate(() => Object.keys(localStorage).filter((k) => k.startsWith('labCustomPackages')).sort());
 
@@ -161,7 +162,7 @@ test('dopóki sejf nie rozstrzygnie starej kopii, kreator jest nieczynny i mówi
     localStorage.setItem('labCustomPackages', localStorage.getItem(klucz));
     localStorage.removeItem(klucz);
   }, kontoA);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO_A, () => page.reload({ waitUntil: 'load' }));
   await page.locator('#labModePackage').click();
   await expect.poll(() => opcjeListy(page)).toEqual([['Wbudowane', ['Tarczyca']], ['Twoje pakiety', ['Dojrzewanie']]]);
   await expect(page.locator('#labPkgSelect option:checked')).toHaveText('Dojrzewanie');

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-GH-PUNKTY-USZKODZONE (rata 4): prawdziwy DocPro z listą punktów terapii GH, w której jest uszkodzony wpis (null).
@@ -35,7 +36,7 @@ async function zaloguj(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
 }
@@ -89,7 +90,7 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 860 }], ['tele
     }, zapisana);
 
     // F5 z uszkodzoną listą: monitor startuje (dawniej start przerywał się na tabeli).
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await docproGotowy(page);
     await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn')).toHaveCount(2);
     await expect(page.locator('#ghTabMonCount')).toHaveText('2');
@@ -100,7 +101,7 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 860 }], ['tele
       .map((r) => r.getAttribute('data-gh-id')))).toEqual([P1.id, P2.id]);
 
     // Odtworzenie stanu DocPro i drugie F5: lista dalej z uszkodzonym wpisem (nic nie przepisuje jej po cichu).
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await docproGotowy(page);
     await page.waitForTimeout(1500);
     expect(await modul(page)).toBe(zapisana);

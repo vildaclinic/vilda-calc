@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // Zlecenie właściciela 2026-09-15: docpro.html ma mieć Nazwisko i Imię w dwóch polach, jak
@@ -20,7 +21,7 @@ async function otworz(page, strona) {
 
 async function konto(page) {
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowe(page);
 }
 

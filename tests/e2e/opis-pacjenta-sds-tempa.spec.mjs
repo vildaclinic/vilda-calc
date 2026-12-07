@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
@@ -24,7 +25,7 @@ async function otworz(page) {
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
     HASLO,
   );
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),

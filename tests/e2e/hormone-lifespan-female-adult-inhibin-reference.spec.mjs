@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 
@@ -31,7 +32,7 @@ async function prepareMainPatient(page, age, width, months = 0) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#FemaleAdultInhibinReference!2026', {
     label: 'Fikcyjny sejf dorosłych odniesień inhibiny B', iterations: 10000,
   }));
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FemaleAdultInhibinReference!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => {

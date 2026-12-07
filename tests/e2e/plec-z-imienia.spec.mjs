@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-PLEC-IMIE (decyzja właściciela 2026-10-12) na PRAWDZIWYCH stronach formularza głównego.
@@ -23,7 +24,7 @@ async function otworzZKontem(page, strona = '/index.html') {
   await page.goto(strona, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowe(page);
   if (strona.includes('docpro')) {
     // DocPro wymaga planu PRO — dostęp fikcyjny, jak w pozostałych testach DocPro (bez zależności
@@ -115,7 +116,7 @@ test.describe('Płeć nowego pacjenta z imienia i nazwiska', () => {
     await expect(notka(page)).toHaveText('Sprawdź płeć: imię „Piotr” jest zwykle męskie.');
 
     await page.waitForTimeout(1500); // autozapis sesji formularza
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
     expect(await page.locator('#firstName').inputValue()).toBe('Piotr');
     expect(await plec(page), 'F5 odtwarza wybór lekarza').toBe('F');

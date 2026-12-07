@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
@@ -34,7 +35,7 @@ async function otworz(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
 }
 
 
@@ -139,7 +140,7 @@ test('C: po F5 karta, lustro w tabeli spożycia i punkt mają ten sam pomiar, a 
   await pacjentkaZPunktem(page);
   expect(await wartosci(page)).toEqual({ karta: ['139.9', '45'], tabela: ['139.9', '45'], punkt: ['139.9', '45'] });
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   await expect(wierszGhKarty(page)).toHaveCount(1, { timeout: 15000 });
   await expect(lustroGh(page)).toHaveCount(1, { timeout: 15000 });

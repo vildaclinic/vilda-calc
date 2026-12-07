@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Published serum group medians are separate from the illustrative plasma
@@ -35,7 +36,7 @@ async function prepareMainPatient(page, age, width) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#FemaleAdultAmhReference!2026', {
     label: 'Fikcyjny sejf dorosłych odniesień AMH', iterations: 10000,
   }));
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FemaleAdultAmhReference!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => {

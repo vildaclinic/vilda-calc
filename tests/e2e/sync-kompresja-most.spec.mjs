@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-SYNC-MOST (decyzja właściciela 2026-10-07) — gzip przed szyfrowaniem pełnej wysyłki i czytelnik gzip,
@@ -80,7 +81,7 @@ test('P-SYNC-MOST — czytelnik i zapis gzip na prawdziwym sejfie: blob skompres
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
 
   const patientId = await page.evaluate(async () => {

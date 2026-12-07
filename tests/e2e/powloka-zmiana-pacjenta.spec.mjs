@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-TOZSAMOSC-RAMEK (2026-09-30): stan kart DocPro należy do pacjenta, a ramka DocPro w tle dowiaduje się o zmianie
@@ -173,7 +174,7 @@ async function powlokaZKontem(page) {
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.applyLoadedData === 'function');
   await page.waitForTimeout(2000);
@@ -274,7 +275,7 @@ test('bez powłoki: docpro.html z A → index.html, wczytanie C bez „Wyczyść
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   const gotowyDocpro = () => page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function' && Boolean(window.vildaSgaBirthPersistApi) && Boolean(window.VildaPerinatalSource));
   await gotowyDocpro();

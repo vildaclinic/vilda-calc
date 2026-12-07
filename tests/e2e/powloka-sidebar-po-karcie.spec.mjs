@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
@@ -82,7 +83,7 @@ previousHome('PR 1: powłoka: sidebar wraca po wejściu w kartę pacjenta z peł
   });
 
   // Powłoka: sidebar mieszka w oknie nadrzędnym, strona główna jedzie w iframe.
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   await page.waitForFunction(() => Array.from(document.querySelectorAll('iframe'))
     .some((f) => (f.getAttribute('src') || '').includes('index.html?embedded=1')), null, { timeout: 20000 });
   await ramkaStart(page).waitForFunction(() => Boolean(window.VildaProAccess), null, { timeout: 20000 });

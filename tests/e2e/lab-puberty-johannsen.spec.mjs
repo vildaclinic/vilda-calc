@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -37,7 +38,7 @@ async function prepare(page) {
 }
 
 async function mainPatient(page, { sex = 'M', days = 90, months = 3, ga = 40 } = {}) {
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Johannsen!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => {
@@ -87,7 +88,7 @@ async function mainPatient(page, { sex = 'M', days = 90, months = 3, ga = 40 } =
 }
 
 async function converter(page, id) {
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Johannsen!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaLabPubertyRuntime);
   await expect.poll(() => page.evaluate((id) => window.VildaPubertySource.kontekstPacjenta(id).status, id)).toBe('ready');
 }
@@ -254,7 +255,7 @@ test('clearing the main-form date for the same patient removes borrowed day prec
   const id = await mainPatient(page, { days: 120 });
   await choose(page, 'lh', '3.6');
   await expectAxes(page, [second()], 3.6);
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Johannsen!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && !document.documentElement.classList.contains('vilda-auth-locked'));
   // Restoring can still suppress autosave after its queued timers finish. Wait
   // for the form to accept edits before clearing the date and entering the age.
@@ -325,7 +326,7 @@ test.describe('Johannsen offline', () => {
     await expectAxes(page, [second()], 3.6);
     const online = await expectSource(page);
     await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#Johannsen!2026', () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaLabPubertyRuntime);
     expect(await page.evaluate(() => navigator.onLine)).toBe(false);
     await choose(page, 'lh', '3.6');

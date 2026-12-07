@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from './test-czas.mjs';
 import { initializeStorage } from './insl3-age-source.mjs';
 
@@ -72,6 +73,7 @@ export async function prepare(page, { width = 1440, vault = false, age = 12, mon
       label: 'Fikcyjny sejf E2 chłopców według wieku', iterations: 10000,
     }));
     await page.reload({ waitUntil: 'load' });
+    await unlockFictionalAccount(page, 'E2e#FictionalMaleE2Age!2026');
   }
   await ready(page, { vault });
   const id = vault ? await loadPatient(page, { age, months, sex }) : null;

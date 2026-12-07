@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { spozaWindows1250 } from '../support/windows1250.mjs';
 
@@ -64,7 +65,7 @@ async function otworz(page, { bezApiSchowka = false, zepsuteZaznaczenie = false,
   // ale nie da się go kliknąć. Konto zakładamy jak w pozostałych testach e2e, dane FIKCYJNE.
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => typeof window.update === 'function' && Boolean(window.VildaBmi));

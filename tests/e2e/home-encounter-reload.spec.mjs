@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
@@ -10,7 +11,7 @@ test('F5 preserves the working measurements, visit and writable revision for a n
   await page.goto('/index.html');
   await page.waitForFunction(() => window.VildaVault);
   await page.evaluate(() => VildaVault.createUser('Gabinet#E2e!29', { label: 'Fikcyjne konto', iterations: 10000 }));
-  await page.reload();
+  await navigateAsFictionalAccount(page, 'Gabinet#E2e!29', () => page.reload());
   await readyForPatient(page);
   const id = await page.evaluate(async () => {
     const entry = await VildaVault.savePatient({ name: 'Testowy Antoni', user: { lastName: 'Testowy', firstName: 'Antoni',
@@ -37,7 +38,7 @@ test('F5 preserves the working measurements, visit and writable revision for a n
     await page.locator('#height').fill('159');
     await page.locator('#weight').fill(String(kg));
     await page.locator('#weight').blur();
-    await page.reload();
+    await navigateAsFictionalAccount(page, 'Gabinet#E2e!29', () => page.reload());
     await readyForPatient(page);
     await expect.poll(state, { timeout: 30_000 }).toMatchObject({ mode, busy: false, visitId: workingId,
       snapshotId: opened.snapshotId, revision: opened.revision });

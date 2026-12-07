@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
@@ -88,7 +89,7 @@ test('chip pacjenta w nagłówku pokazuje niezapisane zmiany po samym kliknięci
   await page.waitForFunction(() => Boolean(window.VildaVault));
   // Własny zaszyfrowany sejf w efemerycznym kontekście Playwrighta; wyłącznie fikcyjne dane.
   await page.evaluate(() => window.VildaVault.createUser('E2e#WiekWizyty!2026', { label: 'Fikcyjny sejf wieku wizyty', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#WiekWizyty!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI
     && window.VildaPubertyAssessmentState && typeof window.collectUserData === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'));

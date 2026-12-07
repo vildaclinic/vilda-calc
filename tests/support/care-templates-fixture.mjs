@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { devices, expect } from '@playwright/test';
 import { mkdir, writeFile } from 'node:fs/promises';
 import path from 'node:path';
@@ -21,6 +22,7 @@ async function openDevice(page, { shell = false, code = null } = {}) {
     sessionStorage.setItem('vilda-sync-pulled-v1', '1');
   }, { code, password: PASSWORD });
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, PASSWORD);
   frame = shell ? await shellFrame(page) : page;
   await readyForPatient(frame);
   await frame.waitForFunction(() => Boolean(window.VildaCarePlans?.ensureTemplateLibrary));

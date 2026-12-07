@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
@@ -33,7 +34,7 @@ async function createPatient(page) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#ClinicalLH!2026', {
     label: 'Fikcyjny sejf komunikatów LH', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#ClinicalLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI
     && window.VildaLabPubertyRuntime && !document.documentElement.classList.contains('vilda-auth-locked'));
   const id = await page.evaluate(async () => {
@@ -257,7 +258,7 @@ test('older CNS symptoms and regression survive current form changes, pinning an
   expect(notes).toHaveLength(2);
   expect(notes.find((note) => note.id !== legacy.note.id).labResult.assessment.evaluation).toEqual(current.evaluation);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#ClinicalLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const after = await page.evaluate((id) => window.VildaVault.getPatientNote(id), legacy.note.id);
   expect(after.labResult.assessment).toEqual(before);

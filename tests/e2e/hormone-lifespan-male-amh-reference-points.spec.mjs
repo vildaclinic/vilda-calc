@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { mkdir, writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { expect, test } from '../support/test-czas.mjs';
@@ -38,7 +39,7 @@ async function prepareMainPatient(page, age, width) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#MaleAmhReference!2026', {
     label: 'Fikcyjny sejf męskich odniesień AMH', iterations: 10000,
   }));
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#MaleAmhReference!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => {

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -62,7 +63,7 @@ async function wizytaPierwsza(page, punkty) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await readyForPatient(page);
@@ -133,7 +134,7 @@ test('A: „Nowy pomiar” po wizycie z punktem z bieżącego pomiaru — w hist
   await expect.poll(() => historiaZapisu(page, pid).then((h) => h.advanced), { timeout: 15000 }).toEqual(['132m 123.9']);
   expect((await historiaZapisu(page, pid)).punkty).toEqual(['13/1 139.9']);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(pid);
   await expect.poll(() => wiersze(page), { timeout: 20000 }).toEqual(historia);

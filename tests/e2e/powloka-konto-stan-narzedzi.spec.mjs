@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -19,7 +20,7 @@ async function konto(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#KontoStanNarzedzi!26',
     { label: 'Fikcyjne konto zachowania narzędzi', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#KontoStanNarzedzi!26', () => page.reload({ waitUntil: 'load' }));
   await odblokowany(page);
   await cookies(page);
 }

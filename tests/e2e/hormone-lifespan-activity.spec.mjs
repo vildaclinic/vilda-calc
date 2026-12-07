@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Exercise the production authentication, vault, converter and app shell with
@@ -34,7 +35,7 @@ async function openAuthenticatedChart(page, framed) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#ChartActivity!2026', {
     label: 'Fikcyjny sejf aktywności wykresu', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#ChartActivity!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   let owner = page;
   if (framed) {

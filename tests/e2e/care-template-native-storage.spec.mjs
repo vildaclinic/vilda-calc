@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { test, expect } from '@playwright/test';
 import { fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { fictionalCareCloud } from '../support/care-plans-sync-fixture.mjs';
@@ -43,7 +44,7 @@ async function seedNativeAccount(page, cloud) {
   await page.evaluate(password => window.VildaVault.createUser(password, {
     label: 'Fikcyjne konto planu bez migracji', iterations: 10000, deferServerContact: true,
   }), PASSWORD);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page, { entitlementFromServer: !!cloud });
   const ids = await page.evaluate(async records => {
     const vault = window.VildaVault;
@@ -175,7 +176,7 @@ test('ordinary native account applies a template, retains staged documents after
   expect(evidence).toMatchObject({ patientId: ids.a, body: 'Fikcyjne potwierdzenie otrzymania dokumentu bez migracji konta.', clinicalDateISO: day });
   await assertNativeReminderProjection(page, saved.id, ids.a, day, { reminderId, active: false });
   await assertOrdinaryAccount(page, ids, original, requests);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyForPatient(page);
   expect(await page.evaluate(id => window.VildaVault.getCarePlan(id), saved.id)).toEqual(plan);
   const reloadedPanel = await openCarePlans(page); await selectPlan(reloadedPanel, saved.id);
@@ -282,7 +283,8 @@ test('a real failed legacy preparation leaves its marker intact and does not pre
     return typeof envelope === 'string' ? JSON.parse(envelope) : envelope;
   });
   expect(backup.kind).toBe('vault-backup');
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
+  await readyForPatient(page);
   expect(await page.evaluate(id => window.VildaVault.getCarePlan(id), saved.id)).toEqual(plan);
   expect(await readActualMarker()).toEqual(preparedMarker);
   const preparationRequests = paths => paths.filter(path => /^\/(?:account-root\/|clinical-journal\/|clinical-snapshot\/|v1\/patient-clinical-vault\/)/u.test(path));
@@ -972,7 +974,7 @@ test.describe('ordinary staged plans with the production PWA cache', () => {
         moduleResponses.push({ path: new URL(response.url()).pathname, fromServiceWorker: response.fromServiceWorker() });
     });
     await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await readyForPatient(page);
     expect(await page.evaluate(() => performance.getEntriesByType('resource')
       .filter(entry => /\/runtime\/clinical-workspace-v1\/.*\.mjs(?:\?|$)/u.test(entry.name)).map(entry => entry.name))).toEqual([]);
@@ -996,7 +998,8 @@ test.describe('ordinary staged plans with the production PWA cache', () => {
     expect(moduleResponses.length).toBeGreaterThan(0);
     expect(moduleResponses.every(response => response.fromServiceWorker)).toBe(true);
     await assertOrdinaryAccount(page, ids, original, requests);
-    await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+    await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
+  await readyForPatient(page);
     expect(await page.evaluate(id => window.VildaVault.getCarePlan(id), saved.id)).toEqual(plan);
     expect(await page.evaluate(id => window.VildaVault.getPatientNote(id), documentId)).toEqual(evidence);
     await assertOrdinaryAccount(page, ids, original, requests);

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-URODZENIOWE-ROZBIEZNOSC (decyzja właściciela 2026-09-30: „Najpierw ostrzeżenie", makieta
@@ -35,7 +36,7 @@ async function otworzZKontem(page, strona) {
   await page.goto('/' + strona, { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function' && Boolean(window.VildaUrodzeniowaRozbieznosc)
     && Boolean(window.VildaProAccess));

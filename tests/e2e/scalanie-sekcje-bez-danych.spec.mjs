@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPacjentow, czekajNaZnikniecieRekordu } from '../support/sejf-czekanie.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
@@ -40,7 +41,7 @@ async function otworzZKontem(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
 }
 
@@ -54,7 +55,7 @@ async function nowaKarta(context) {
     const u = await window.VildaVault.listUsers();
     await window.VildaVault.unlockUser(u[0].userId, pw);
   }, HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   return page;
 }
@@ -222,7 +223,7 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po s
     await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(window.VildaVault));
     await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowyKlirens(page);
 
     // X: sesja zbudowana przez prawdziwą stronę (Scr 0,9 z jednostką µmol/L); Y: to samo dziecko z index (klirens null).
@@ -344,7 +345,7 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie, gdy głowa
     await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(window.VildaVault));
     await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowyKlirens(page);
 
     // X: sesja zbudowana przez prawdziwą stronę ze wzrostem 140 cm (literówka), Scr 0,4 mg/dl; Y: klirens null.

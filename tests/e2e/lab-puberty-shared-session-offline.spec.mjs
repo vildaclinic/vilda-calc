@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { homeRolloutServer } from '../support/home-rollout-server.mjs';
 import { clickSave, saveVisit } from '../support/visit-identity-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -8,7 +9,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'allow', reducedMotion: 'reduce' });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -111,7 +112,7 @@ async function offlineLabVisit(browser, previous) {
     await lab.locator('#labPubertySharedEditor .vpa-segments [data-puberty-axis="P"][data-puberty-stage="2"]').click();
     await expect(badge).toHaveAttribute('data-save-state', 'dirty');
     expect(await snapshots(lab, ids.a)).toEqual(recorded);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await shellFrame(page, 'Jednostki laboratoryjne');
     await expect(badge).toHaveAttribute('data-save-state', 'dirty');
     const menu = page.locator('aside.sidebar-v2');

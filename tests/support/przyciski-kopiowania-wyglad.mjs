@@ -1,5 +1,6 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from '@playwright/test';
-import { createFictionalAccount, fictionalPatient, loadPatient } from './centile-live-fixture.mjs';
+import { createFictionalAccount, FICTIONAL_VAULT_PASSWORD, fictionalPatient, loadPatient } from './centile-live-fixture.mjs';
 import { createWorkspacePatient } from './gabinet-patient-fixture.mjs';
 import { openPatientDocuments, selectDocumentSection } from './patient-documents-ui.mjs';
 import { otworzPakiet } from './lab-pakiet-dane.mjs';
@@ -134,6 +135,7 @@ export async function kartaPacjenta(page, dotyk) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async () => window.VildaVault.createUser('E2e#Wzorzec!Kopiuj26', { label: 'e2e', iterations: 10000 }));
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, 'E2e#Wzorzec!Kopiuj26');
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaAuthUI);
   const id = await page.evaluate(async () => (await window.VildaVault.savePatient({
     name: 'Testowy Wzorzec', user: { lastName: 'Testowy', firstName: 'Wzorzec', sex: 'M', age: 9, ageMonths: 3, height: 126, weight: 24 },
@@ -152,6 +154,7 @@ export async function kartyDocpro(page, dotyk) {
   // Okno „Moduł profesjonalny” wyskakuje po chwili od wejścia na stronę — potwierdzamy je, kiedykolwiek przesłoni kartę.
   await page.addLocatorHandler(page.locator('#professionalConfirmBtn'), (potwierdz) => potwierdz.click());
   await page.goto('/docpro.html', { waitUntil: 'load' });
+  await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD);
   await page.waitForFunction(() => Boolean(window.VildaB64ChecklistUI) && document.getElementById('toggleAbxTherapy'));
   await page.locator('#age').fill('13');
   await page.locator('#sex').selectOption('M');

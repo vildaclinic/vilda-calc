@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from '@playwright/test';
 import { initializeStorage } from './insl3-age-source.mjs';
 import { loadPatient } from './centile-live-fixture.mjs';
@@ -51,6 +52,7 @@ export async function mainPatient(page, {
   months = 3, days = 10, completedMonthsOnly = false, ga = 39, sex = 'F', gnrhaStatus = '', origin = '',
 } = {}) {
   await page.goto(`${origin}/index.html`, { waitUntil: 'load' });
+  await unlockFictionalAccount(page, 'E2e#FictionalFemaleTtInfant!2026');
   await dismiss(page);
   await waitMainReady(page);
   const id = await page.evaluate(async ({ months, ga, sex, gnrhaStatus }) => {
@@ -102,6 +104,7 @@ export async function mainPatient(page, {
     pending: Boolean(window.__vildaPersistRestoring || window.VildaDobAge.restorePending()),
   }), id)).toEqual({ currentId: id, source: 'ready', pending: false });
   await page.goto(`${origin}/przelicznik-jednostek.html`, { waitUntil: 'load' });
+  await unlockFictionalAccount(page, 'E2e#FictionalFemaleTtInfant!2026');
   await ready(page);
   await expect.poll(() => page.evaluate(id => window.VildaPubertySource.kontekstPacjenta(id).status, id)).toBe('ready');
   return id;

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -20,7 +21,7 @@ async function fikcyjneKonto(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#NoweKarty!26',
     { label: 'Fikcyjne konto testu nowych kart', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#NoweKarty!26', () => page.reload({ waitUntil: 'load' }));
   await gotowyStart(page);
   await odrzucCookies(page);
 }

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Independent fictional accounts/patients. D3 is a local fact about the current
@@ -50,7 +51,7 @@ async function prepare(page, width = 1440) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalEstradiolD3!2026', {
     label: 'Fikcyjny sejf odniesienia E2 D3', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalEstradiolD3!2026', () => page.reload({ waitUntil: 'load' }));
   await ready(page);
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
@@ -386,7 +387,7 @@ test('E2 D3 stays read-only when a result is pinned and historical RI is replaye
 
 test('E2 D3 reuses the main form inside the application shell without asking for the same age again', async ({ page }) => {
   await prepare(page);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalEstradiolD3!2026', () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   const startHandle = await page.locator('iframe.app-pane[title="Start"]').elementHandle();
   const start = await startHandle.contentFrame();
   await start.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaPersistence && window.VildaDobAge
@@ -457,7 +458,7 @@ test.describe('E2 D3 offline', () => {
       if (response.fromServiceWorker()) loaded.add(url.pathname + url.search);
     });
     await context.setOffline(true);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalEstradiolD3!2026', () => page.reload({ waitUntil: 'load' }));
     await ready(page);
     expect(await page.evaluate(() => fetch('/__e2_d3_uncached_probe').then(() => false, () => true))).toBe(true);
     for (const url of resourceUrls) expect(loaded.has(url), `${url} is served by the production SW offline`).toBe(true);

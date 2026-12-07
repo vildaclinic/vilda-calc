@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 /**
  * Dwa fikcyjne konta w jednej przeglądarce (jedno urządzenie): przelogowania przez prawdziwy sejf.
  * Używane w testach „każde konto widzi tylko swoje” (LAB-PAKIETY PR5, P-USTAWIENIA-KONTA). Dane wyłącznie fikcyjne.
@@ -27,8 +28,9 @@ export async function zalogujKonto(page, userId, haslo) {
 }
 
 // Strona otwarta przez zalogowanego użytkownika: sejf odblokowany, ekran logowania schowany.
-export async function otworzZalogowany(page, sciezka) {
+export async function otworzZalogowany(page, sciezka, userId, haslo) {
   await page.goto(sciezka, { waitUntil: 'load' });
+  await unlockFictionalAccount(page, haslo, userId);
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
 }

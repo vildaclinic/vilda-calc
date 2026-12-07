@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { prepareDobRestoreGate } from '../support/dob-restore-gate.mjs';
 import { odrzucZgodeAnalityki } from '../support/atrapa-synchronizacji.mjs';
@@ -25,7 +26,7 @@ async function otworz(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
 }
 
@@ -154,7 +155,7 @@ test('„Odtwórz zapis" miesiąc po wizycie: wiek, notka i centyle z dnia pomia
     .toEqual([16, 10, '2026-06-17']);
 
   // F5 — sesja i moduł daty odtwarzają się od nowa.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   await page.waitForTimeout(1500);
   const poF5 = await stan(page, POMIAR_NASTOLATKA);
@@ -270,7 +271,7 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   expect(poZapisie.wzrostHT).toBe(wizyta.wzrostHT);
   expect(await page.evaluate(() => [window.lastLoadedData.user.measuredAtISO, window.lastLoadedData.user.ageWeeks])).toEqual(['2026-06-11', 1]);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   expect(await stan(page, pomiar)).toMatchObject({ tygodnie: '1', dokladny: wizyta.dokladny, centyle: wizyta.centyle });
 
@@ -444,7 +445,7 @@ test('powłoka: „Odtwórz zapis" na Start i przejście na DocPro — DocPro te
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await gotowa(start);
   const pid = await zapiszPacjenta(start, NASTOLATEK);
@@ -533,7 +534,7 @@ for (const odtworzenie of ['rekord', 'sesja po F5']) {
       // północy i F5. Bramka opóźnia produkcyjne callbacki; synchroniczne
       // setFromSession/session-recalc zachowują swój zwykły kontrakt.
       await page.evaluate(() => window.__vildaDobRestoreGate.pause());
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
       await gotowa(page);
       await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
       const sesjaPrzedCallbackiem = await stan(page, pomiar);
@@ -604,7 +605,7 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
       },
     });
   });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   await page.waitForFunction(() => typeof window.__e2ePrzywrocSesje === 'function');
 
@@ -624,7 +625,7 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
     .toEqual([17, 0, '2026-07-20']);
 
   // Drugi F5 przed zapisem ma odtworzyć edycję lekarza jako bieżący szkic.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   await expect.poll(() => stanZapisu(page)).toBe('dirty');
   await expect(page.locator('#weight')).toHaveValue('63');
@@ -636,7 +637,7 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
   expect(migawki.find(m => m.snapshotId === historyczna.snapshotId)?.payload).toEqual(historyczna.payload);
   expect(historyczna.payload.user).toMatchObject({ height: 174, weight: 62, age: 16, ageMonths: 11, measuredAtISO: '2026-07-19' });
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   await expect.poll(() => stanZapisu(page)).toBe('saved');
   await expect(page.locator('#weight')).toHaveValue('63');
@@ -814,7 +815,7 @@ test('G3/G6: poprawka odtworzonej wizyty w Karcie („Historia → Edytuj") traf
     'dotąd [172, 16, 11, "2026-07-10"]').toEqual([172.5, 16, 10, '2026-06-17']);
 
   // Po F5 to samo.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   expect(await page.evaluate(() => [document.getElementById('height').value, document.getElementById('age').value, document.getElementById('ageMonths').value]))
     .toEqual(['172.5', '16', '10']);
@@ -833,7 +834,7 @@ test('P-ODTWORZ-WIEK-3: powłoka — poprawka w Karcie na Start dochodzi do DocP
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await gotowa(start);
   const pid = await zapiszPacjenta(start, NASTOLATEK);
@@ -923,7 +924,7 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await gotowa(start);
   const pid = await zapiszPacjenta(start, NASTOLATEK);
@@ -959,7 +960,7 @@ test('P-ODTWORZ-WIEK-4: powłoka — poprawka w Karcie na Start, DocPro nieodwie
   ]), 'ukryty DocPro').toEqual(['172.5', '10', 172.5, '2026-06-17']);
 
   // F5 całej powłoki: autozapis paneli przy zamknięciu nie wnosi wieku na dziś.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await gotowa(start);
   await page.waitForTimeout(1500);
@@ -984,7 +985,7 @@ test('P-ODTWORZ-WIEK-4 (przegląd): ukryty DocPro ze starszą bazą nie nadpisuj
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await gotowa(start);
   // Wizyta A (17-06): bez daty urodzenia, wiek wpisany ręcznie 16 l. 10 m.

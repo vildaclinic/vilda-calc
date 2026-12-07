@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { exposeFictionalPlan, registerFictionalPlan } from './fictional-pro-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { expect } from '@playwright/test';
@@ -193,6 +194,7 @@ export async function createFictionalAccount(page, { shell = false, waitForAccou
     }, { shell, userId: created.userId });
   }
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, PASSWORD, created.userId);
   frame = shell ? await shellFrame(page) : page;
   await readyForPatient(frame);
   return frame;

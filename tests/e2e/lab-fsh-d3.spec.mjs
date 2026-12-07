@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickFill, quickSelect, closePatientEditor } from '../support/lab-puberty-quick.mjs';
@@ -51,7 +52,7 @@ async function prepare(page, width = 1440) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalFshD3!2026', {
     label: 'Fikcyjny sejf odniesienia FSH D3', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalFshD3!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaFshD3Runtime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const consent = page.locator('#consent-decline');

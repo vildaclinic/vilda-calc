@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { choosePatientLoadMode } from '../support/patient-load-menu-fixture.mjs';
@@ -51,7 +52,7 @@ async function otworzZKontem(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowe(page);
 }
 
@@ -174,7 +175,7 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
     expect(przed.dobInput).toBe(ur.pole);
     expect(przed.dobReadOnly, 'data z kartoteki jest tylko do odczytu').toBe(true);
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
     const po = await stan(page);
     expect(po.name, 'nazwisko po F5').toBe('Fikcyjna Ewa');
@@ -206,7 +207,7 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
     await expect.poll(async () => (await stan(page)).kolektor.dobISO).toBe(ur.iso);
 
     // F5 PRZED zapisem: data jest tylko w formularzu, rekord jej nie ma — wraca edytowalna.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
     const przedZapisem = await stan(page);
     expect(przedZapisem.name, 'nazwisko po F5 — bez niego lekarz wpisywał je po swojemu i powstawał duplikat').toBe('Fikcyjna Ewa');
@@ -221,7 +222,7 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
 
     // F5 PO zapisie: data jest już w rekordzie, więc po odświeżeniu wraca jak z kartoteki
     // (tylko do odczytu, poprawka przez „Edytuj") — dokładnie tak, jak przy świeżym wczytaniu.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
     const po = await stan(page);
     expect(po.name).toBe('Fikcyjna Ewa');
@@ -275,7 +276,7 @@ test.describe('Wczytany pacjent po odświeżeniu strony i między stronami', () 
     expect((await stan(page)).okna, 'żadnego okna o obcej zmianie').toEqual([]);
     expect((await pacjenci(page))[0].rows).toEqual([100, 106, 112]);
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
     const po = await stan(page);
     expect(po.name).toBe('Fikcyjna Ewa');

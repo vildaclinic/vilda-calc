@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { fictionalSnapshotCommit, fictionalSnapshotHead, fictionalSnapshotResponse } from './fictional-snapshot.mjs';
 import { createHash, randomUUID, webcrypto } from 'node:crypto';
 import { readFileSync } from 'node:fs';
@@ -174,10 +175,9 @@ async function openDevice(page, code) {
     else await window.VildaVault.createUser(password, { label: 'Fikcyjny komputer planów opieki', iterations: 10000 });
     sessionStorage.setItem('vilda-sync-pulled-v1', '1');
   }, { code, password: PASSWORD });
-  // Like the shared synthetic-vault fixture, start a fresh document with the
-  // persisted session. Creating an account during the initial guest UI boot
-  // would leave its late welcome overlay above the unlocked application.
+  // Finish the initial guest UI boot in a separate document before signing in.
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, PASSWORD);
   await readyForPatient(page, { entitlementFromServer: true });
   await page.waitForFunction(() => Boolean(window.VildaCarePlans?.mount));
 }

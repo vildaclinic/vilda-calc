@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { createFictionalVault, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
@@ -22,7 +23,7 @@ async function otworz(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => Boolean(window.VildaProAccess));
@@ -187,7 +188,7 @@ previousHome('PR 1: F5 po „Odtwórz zapis” u pacjenta z punktami GH: przycis
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.isClearInProgress()), { message: 'okno blokady zapisu po czyszczeniu zamknięte' }).toBe(false);
 
   const poF5 = async (ktore) => {
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
     await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
     await expect(page.locator('#height'), `${ktore}: sesja odtworzona`).toHaveValue('148.5', { timeout: 15_000 });
@@ -229,7 +230,7 @@ test('Gabinet: późny import GH i dwa odświeżenia zachowują źródło, punkt
   expect(przed.visitId).toBeTruthy();
   for (let odczyt = 0; odczyt <= 2; odczyt++) {
     if (odczyt) {
-      await page.reload({waitUntil:'load'});
+      await navigateAsFictionalAccount(page, HASLO, () => page.reload({waitUntil:'load'}));
       await readyForPatient(page);
       await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
     }

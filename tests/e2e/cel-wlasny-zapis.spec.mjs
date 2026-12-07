@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { test as currentTest } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
@@ -53,7 +54,7 @@ async function otworzZKontem(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
 }
 
@@ -67,7 +68,7 @@ async function nowaKarta(context) {
     const u = await window.VildaVault.listUsers();
     await window.VildaVault.unlockUser(u[0].userId, pw);
   }, HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
   return page;
 }
@@ -220,7 +221,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     await expect.poll(() => tekst(page.locator('#customGoalHint')), { message: 'Beata: podpowiedź bez celu' }).toMatch(/^Opcjonalnie: masa docelowa/u);
 
     // F5 z Beatą w formularzu: autozapis karty nie przywraca celu Celiny.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowa(page);
     await expect(page.locator('#weight'), 'F5 odtwarza pomiar Beaty').toHaveValue('65', { timeout: 15000 });
     await expect(page.locator('#customGoalWrap')).toBeVisible();
@@ -258,7 +259,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     expect(await page.evaluate(() => window.__vildaDietGoalChoice || null), 'wybór celu wyzerowany').toBeNull();
 
     // F5 nie wskrzesza celu z autozapisu formularza.
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowa(page);
     await expect(page.locator('#lastName'), 'po F5 nadal Celina').toHaveValue('Testowa', { timeout: 15000 });
     await page.waitForTimeout(1500);
@@ -277,7 +278,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     await page.goto('/docpro.html', { waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(window.VildaVault));
     await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowa(page);
     await wpiszPacjentke(page, { nazwisko: 'Fikcyjna', imie: 'Beata', wiek: '40', masa: '65' });
     const [beata] = await zapisz(page, 1);
@@ -309,7 +310,7 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     await page.waitForTimeout(2500);
     await expect(page.locator('#customGoalKg'), 'po skoku Beata bez celu Celiny').toHaveValue('');
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowa(page);
     await expect(page.locator('#firstName'), 'po F5 nadal Beata').toHaveValue('Beata', { timeout: 15000 });
     await page.waitForTimeout(2000);
@@ -353,7 +354,7 @@ currentTest('Gabinet zapisuje uzgodniony cel tylko w wybranej wizycie i odtwarza
     patient:row.payload.visit?.patientId, visit:row.payload.visit?.visitId, snapshot:row.snapshotId,
     revision:row.rev, goal:row.payload.plan?.customGoalKg,
   })), {timeout:30_000}).toEqual([{patient:patientId, visit:visitId, snapshot:snapshotId, revision:revision + 1, goal:62}]);
-  await page.reload({waitUntil:'load'});
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({waitUntil:'load'}));
   await expect(page.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible({timeout:30_000});
   await openPatientOverview(page, patientId);
   await openVisitAnalysis(page, 'restore', visitId);

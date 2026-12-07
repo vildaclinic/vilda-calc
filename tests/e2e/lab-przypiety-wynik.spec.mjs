@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { otworzPrzelicznik, pasekHistorii, wybierzBadanie } from '../support/lab-historia-dane.mjs';
 
@@ -123,7 +124,7 @@ test('TSH 0,38: „✓ Przypięto”, pasek bez drugiego punktu, blokada tej sam
   await expect(page.locator('#labPinOverlay')).toHaveCount(0);
 
   // Po odświeżeniu (pole wartości jest puste) ten sam wynik wpisany ponownie — stan z karty: notatka z dzisiejszą datą.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
   await page.evaluate((pid) => {
     sessionStorage.setItem('vildaCurrentPatientId', pid);

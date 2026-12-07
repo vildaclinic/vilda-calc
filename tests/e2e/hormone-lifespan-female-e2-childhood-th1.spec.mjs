@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { loadPatient } from '../support/centile-live-fixture.mjs';
@@ -69,7 +70,7 @@ async function prepareMainPatient(page, width = 1440, age = 2, months = 0) {
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalEstradiolTh1!2026', {
     label: 'Fikcyjny sejf dziecięcego odniesienia E2', iterations: 10000,
   }));
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalEstradiolTh1!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() &&
     typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
   await settledMain(page);

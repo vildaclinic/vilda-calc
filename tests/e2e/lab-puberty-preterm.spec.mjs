@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
@@ -88,7 +89,7 @@ async function mainFormPatient(page, daysSinceBirth = 43) {
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#PretermLH!2026', { label: 'Fikcyjny sejf wcześniaka', iterations: 10000 }));
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#PretermLH!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
   await readyForPatient(page, { pro: false });
@@ -124,7 +125,7 @@ async function mainFormPatient(page, daysSinceBirth = 43) {
     window.VildaPersistence.readShared(), id, window.VildaPubertySource.kontekstPacjenta(id),
   )?.postnatalDays, patientId))
     .toEqual(derivedWrite.days);
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#PretermLH!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaLabPubertyRuntime);
   await expect.poll(() => page.evaluate((id) => window.VildaPubertySource.kontekstPacjenta(id).status, patientId)).toBe('ready');
   return patientId;
@@ -272,7 +273,7 @@ test('pin and history preserve preterm eligibility and the original comparison a
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#PretermHistory!2026', { label: 'Fikcyjny sejf historii wcześniaka', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#PretermHistory!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   // Use the established named-patient fixture from the existing pin/history suite.
@@ -300,7 +301,7 @@ test('pin and history preserve preterm eligibility and the original comparison a
   await page.locator('#labPubertyEditPatient').click();
   await page.locator('#labPubertyPostnatalDays').fill('53');
   await expect(block(page)).toContainText('Wiek postmenstruacyjny');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#PretermHistory!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), notes[0].id);
   expect(saved.labResult.assessment).toEqual(notes[0].labResult.assessment);

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
@@ -105,7 +106,7 @@ test('homepage puberty: cancel is pure, both axes apply while the advanced volum
   const saved = await frame.evaluate(() => { window.vildaPersistFlushNow({ force: true }); return window.VildaDataImportExport.captureCurrentUserDataReadOnly(); });
   expect(saved.puberty).toEqual(before.payload.puberty);
   expect(saved.advanced.testicularVolume).toBe('gt6');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'Fikcyjna#B1!29', () => page.reload({ waitUntil: 'load' }));
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && !window.VildaDataImportExport?.isMainSessionRestorePending()
     && window.VildaPubertyAssessmentState?.readReadOnly().assessment?.observations.G?.stage === 3);
   await showRestoredAnalysis(frame);
@@ -254,7 +255,7 @@ test('B.1 pokazuje tę samą sprzeczność w szkicu i po zastosowaniu oraz usuwa
   await page.evaluate(() => window.VildaVault.createUser('Fikcyjna#B1!29', {
     label: 'Fikcyjne B1', iterations: 10000, deferServerContact: true,
   }));
-  await page.reload();
+  await navigateAsFictionalAccount(page, 'Fikcyjna#B1!29', () => page.reload());
   await readyForPatient(page);
   const patientId = await page.evaluate(async () => {
     const saved = await window.VildaVault.savePatient({

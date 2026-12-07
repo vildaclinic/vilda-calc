@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
 
@@ -25,7 +26,7 @@ async function open(page) {
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#LhContext!2026', { label: 'Fikcyjny sejf kontekstu LH', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhContext!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaLabPubertyRuntime && window.VildaPubertySource
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const consent = page.locator('#consent-decline');
@@ -256,7 +257,7 @@ test('manual age and stage corrections survive a refresh without overriding know
 
 test('the app frame uses current session identity B when its old window global still names A', async ({ page }) => {
   await open(page);
-  await page.goto('/app.html#/lab', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhContext!2026', () => page.goto('/app.html#/lab', { waitUntil: 'load' }));
   const iframe = page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]');
   await expect(iframe).toBeVisible();
   const frame = await (await iframe.elementHandle()).contentFrame();

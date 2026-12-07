@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-OTYLOSC-DAWKA (temat B projektu „Leczenie otyłości — wpisy poza wizytą”; decyzja właściciela 2026-11-19:
@@ -28,7 +29,7 @@ async function docpro(page) {
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess)
     && typeof window.obesityAddTherapyPoint === 'function' && Boolean(window.VildaDziennikOtylosci));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));

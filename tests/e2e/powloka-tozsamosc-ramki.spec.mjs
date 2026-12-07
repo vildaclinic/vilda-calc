@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-TOZSAMOSC-RAMKI (2026-09-30): w powłoce app.html ramka DocPro po wczytaniu pacjenta B wracała do
@@ -180,7 +181,7 @@ async function powlokaZKontem(page) {
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.applyLoadedData === 'function');
   await page.waitForTimeout(2000);
@@ -328,7 +329,7 @@ test('kontrola: samodzielny docpro.html — skok do B czyści niepustą kartę S
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function' && Boolean(window.VildaAuthUI) && Boolean(window.vildaSgaBirthPersistApi));
   await page.waitForTimeout(1200);

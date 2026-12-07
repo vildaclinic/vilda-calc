@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
@@ -30,7 +31,7 @@ async function patient(page, { age = 14, stage = '4', sex = 'M', onsetAgeYears =
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#LhQuick!2026', { label: 'Fikcyjny sejf szybkiej oceny', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhQuick!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   return loadPatient(page, { age, stage, sex, onsetAgeYears });
@@ -185,7 +186,7 @@ test('automatic LH and FSH references survive reload without confirming a patien
   expect(fsh.evaluation.input.assay).toEqual(first.evaluation.input.assay);
   expect(fsh.evaluation.referencePreview.byAge.range.profileId).toBe('mayo-fsh-pediatric');
   await expectNoReportedRange(page, 'fsh');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhQuick!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => {
     const id = sessionStorage.getItem('vildaCurrentPatientId');
     return window.VildaLabPubertyRuntime && id && window.VildaPubertySource?.kontekstPacjenta(id).status === 'ready';
@@ -361,7 +362,7 @@ test('a previously saved dated sample retains its historical age and absent stag
   expect(legacy.assessment.evaluation.referencePreview).toMatchObject({ byAge: { status: 'above' }, byStage: { status: 'unavailable' } });
   expect((await snapshot(page)).evaluation.input.age.years).toBe(14);
   await expect(comparison(page, 'age')).toHaveAttribute('data-status', 'within');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhQuick!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), legacy.note.id);
   expect(saved.labResult.assessment).toEqual(legacy.assessment);
@@ -433,7 +434,7 @@ test('new pins omit a manual range while history preserves the profile and range
   expect(before.evaluation.input.assay.confirmation).toBe('unknown');
   await setLegacyPreference(page, 'lh', 'greaves-preterm-lh-candidate');
   await expectNoReportedRange(page);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhQuick!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), notes[0].id);
   expect(saved.labResult.assessment).toEqual(notes[0].labResult.assessment);
@@ -486,7 +487,7 @@ test('historical manual ranges retain limits, invalid input, censored results an
     fixtures.push({ ...fixture, scenario });
   }
   await expectNoReportedRange(page);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhQuick!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), patientId);
   await page.locator('.vilda-patient-tab[data-tab="lab"]').click(); // LAB-HISTORIA PR2: zapisane oceny są w zakładce „Badania”
@@ -508,7 +509,7 @@ test('a stale saved device profile is ignored without being erased or treated as
   await currentSample(page);
   const before = await snapshot(page);
   const preference = await setLegacyPreference(page, 'lh', 'mayo-lh-pediatric', 'fictional-obsolete-profile');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhQuick!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => {
     const id = sessionStorage.getItem('vildaCurrentPatientId');
     return window.VildaLabPubertyRuntime && id && window.VildaPubertySource?.kontekstPacjenta(id).status === 'ready';

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-WERDYKT rata 7 (decyzja właściciela 2026-09-27) na PRAWDZIWEJ stronie: karta „Porównanie z poprzednim pomiarem"
@@ -33,7 +34,7 @@ async function pierwszaWizytaIWczytanie(page, pierwszy, przedZapisem) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.update === 'function'
     && typeof window.saveUserData === 'function' && Boolean(window.VildaSummaryCards)
     && window.VildaWerdykt && window.VildaWerdykt.version === '7');
@@ -54,7 +55,7 @@ async function pierwszaWizytaIWczytanie(page, pierwszy, przedZapisem) {
   await expect.poll(async () => page.evaluate(async () => (await window.VildaVault.listPatients()).length), { timeout: 15000 }).toBeGreaterThan(0);
   const pid = await page.evaluate(async () => (await window.VildaVault.listPatients())[0].patientId);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && typeof window.applyLoadedData === 'function');
   await page.evaluate(() => { const a = document.getElementById('vilda-auth-ui-root'); if (a) a.style.display = 'none'; });
   await page.evaluate(async (id) => {

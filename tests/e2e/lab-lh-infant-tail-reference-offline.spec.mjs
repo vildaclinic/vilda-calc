@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -137,7 +138,7 @@ test('current late-infant LH source and result-only policy survive production SW
     await expectResultOnly(page, .4);
     await fits(page);
     await chart(page).screenshot({ path: testInfo.outputPath('lh-infant-tail-cold-offline-320.png') });
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalLHInfantTail!2026', () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaHormoneLifespanRuntime);
     await choose(page);
     await expectResultOnly(page, .4);

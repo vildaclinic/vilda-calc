@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 // P-PAL-POZIOM: wspólne kroki e2e dla siatki Palczewskiej 1–18 lat w układzie A4 poziomo
 // (desktop: tests/e2e/siatka-palczewskiej-poziomo.spec.mjs, telefon: …-mobile.spec.mjs).
 // Dane FIKCYJNE: chłopiec 10 lat, 141 cm, 33 kg.
@@ -29,6 +30,7 @@ export async function otworzStrone(page, sciezka = '/index.html', { zKontem = tr
     await page.waitForFunction(() => Boolean(window.VildaVault));
     await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
     await page.reload({ waitUntil: 'load' });
+    await unlockFictionalAccount(page, HASLO);
     await czekajNaOdblokowanie(page);
   }
   await czekajNaGenerator(page);

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
@@ -50,7 +51,7 @@ async function otworzKonto(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw,
     { label: 'Fikcyjne konto E2E wieku kostnego', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowaStrona(page);
   await readyForPatient(page, {pro: true});
 }
@@ -235,7 +236,7 @@ test('nowa wizyta bez badania: jeden marker i niezmienione źródło BA po zapis
   await zapiszWizyte(page, id, 125);
   expect((await zapis(page, id)).payload.advanced.boneAgeYears).toBeNull();
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowaStrona(page);
   await expect(page.locator('#height')).toHaveValue('142');
   await expect(page.locator('#advBoneAge')).toHaveValue('');
@@ -293,7 +294,7 @@ test('rzeczywiste nowe badanie z identycznym BA daje drugi marker i zostaje przy
   expect(nowe.predictedAdultHeightCm).toBe(zPoprzednimBadaniem.predictedAdultHeightCm);
   expect((await markerySiatki(page)).length).toBe(2);
   await zapiszWizyte(page, id, 125);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowaStrona(page);
   await expect(page.locator('#advBoneAge')).toHaveValue('9');
   expect((await stan(page)).context.current.atAgeMonths).toBe(125);
@@ -329,7 +330,7 @@ test('normy tempa używają ostatniego badania przy 12 miesiącach, pomijają je
   expect(dwanascie.velocity.basis).toBe('boneAge');
   expect(dwanascie.trajectoryBoneAge).toMatchObject({ baMonths: 108, atAgeMonths: 123 });
   await zapiszWizyte(page, id, 135);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowaStrona(page);
   // Odtworzenie wierszy historii po starcie strony kończy się asynchronicznie.
   await expect.poll(async () => (await stan(page)).velocity?.basis,
@@ -372,7 +373,7 @@ test('dawny zapis bez pochodzenia badania pozostaje legacy po Odtwórz zapis, F5
     expect((await markerySiatki(page)).length).toBe(1);
   };
   await sprawdzLegacy();
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowaStrona(page);
   await expect(page.locator('#advBoneAge')).toHaveValue('9');
   await sprawdzLegacy();

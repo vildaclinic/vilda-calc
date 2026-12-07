@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-NOTATKI rata 2 (G19, audyt „Dodaj notatkę do wizyty" 2026-09-18).
@@ -35,7 +36,7 @@ async function otworzSzuflade(page) {
   await page.waitForFunction(() => window.VildaVault.isUnlocked());
   // Po założeniu konta panel logowania zasłania nagłówek — przeładowanie oddaje stronę
   // w stanie, w jakim widzi ją lekarz po odblokowaniu sejfu.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await expect(page.locator('#vilda-auth-ui-root .vilda-auth-brand')).toHaveCount(0);
   // Bramka musi zdążyć przeliczyć stan „zalogowany, bez pacjenta".

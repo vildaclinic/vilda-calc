@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, expectAutomaticReference, closePatientEditor } from '../support/lab-puberty-quick.mjs';
@@ -35,7 +36,7 @@ async function createPatient(page) {
   await page.evaluate(() => window.VildaSession.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#MinimalLH!2026', { label: 'Fikcyjny sejf warunkowego porównania', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#MinimalLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const id = await page.evaluate(async (user) => {
@@ -201,7 +202,7 @@ test('a recorded explicit basal untreated context remains applicable while the n
   expect(saved.assessment.evaluation.biochemical).toMatchObject({ byAge: { status: 'above' }, byStage: { status: 'within' } });
   expectUnknownInputAndStrictComparison(await snapshot(page));
   await expectConditionalResult(assessment(page));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#MinimalLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const reread = await page.evaluate((id) => window.VildaVault.getPatientNote(id), saved.note.id);
   expect(reread.labResult.assessment).toEqual(saved.assessment);
@@ -231,7 +232,7 @@ test('recorded hormonal treatment and stimulation keep catalog comparisons block
     saved.push(entry);
   }
   expectUnknownInputAndStrictComparison(await snapshot(page));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#MinimalLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   await openTimeline(page, patientId);
   for (const entry of saved) {
@@ -283,7 +284,7 @@ test('a historical sample preserves its data and interview warnings without disp
   expect(saved.assessment.evaluation.biochemical).toMatchObject({ byAge: { status: 'above' }, byStage: { status: 'within' } });
   expectUnknownInputAndStrictComparison(await snapshot(page));
   await expectConditionalResult(assessment(page));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#MinimalLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   expect((await page.evaluate((id) => window.VildaVault.getPatientNote(id), saved.note.id)).labResult.assessment).toEqual(saved.assessment);
   const series = await page.evaluate((id) => window.VildaVault.listPatientLabSeries(id), patientId);
@@ -335,7 +336,7 @@ test('pin and history preserve the automatic preview and its unknown input after
   expect(changed.input.sex).toBeNull();
   expect(changed).not.toHaveProperty('referencePreview');
   expect(changed.biochemical).toMatchObject({ byAge: { status: 'unavailable' }, byStage: { status: 'unavailable' } });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#MinimalLH!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const saved = await page.evaluate((id) => window.VildaVault.getPatientNote(id), notes[0].id);
   expect(saved.labResult.assessment).toEqual(notes[0].labResult.assessment);

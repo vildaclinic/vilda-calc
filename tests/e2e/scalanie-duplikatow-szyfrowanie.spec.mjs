@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -43,7 +44,7 @@ async function account(page, label = ACCOUNT_A) {
   await prepare(page);
   const { userId } = await page.evaluate(({ password, label }) => window.VildaVault.createUser(password,
     { label, iterations: 10000, deferServerContact: true }), { password: PASSWORD, label });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await ready(page, userId);
   return userId;
 }
@@ -136,7 +137,7 @@ test('stare globalne grupy z dowolnymi importowanymi ID są zerowane; logowanie 
     const A = await V.createUser(password, { label: a, iterations: 10000, deferServerContact: true });
     return { a: A.userId, b: B.userId };
   }, { password: PASSWORD, a: ACCOUNT_A, b: ACCOUNT_B });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await ready(page, users.a);
   const importedIds = ['fictional-import|konto / α', 'fictional-import|konto / β'];
   expect(await pair(page, 'Ewa', importedIds)).toEqual(importedIds);

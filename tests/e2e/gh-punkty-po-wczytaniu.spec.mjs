@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
@@ -39,7 +40,7 @@ async function otworz(page) {
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
     HASLO,
   );
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
 }
 
 // Dziewczynka, 14 lat, 148,5 cm.

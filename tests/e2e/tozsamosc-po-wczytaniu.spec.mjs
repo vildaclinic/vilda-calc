@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-TOZSAMOSC (zgłoszenie właściciela 2026-09-15) — odtworzenie zgłoszonych przebiegów na
@@ -28,7 +29,7 @@ async function otworzZKontem(page) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowe(page);
 }
 
@@ -135,7 +136,7 @@ test.describe('Pola tożsamości po wczytaniu pacjenta', () => {
 
     await page.locator('#vildaLcmNew').click();
     await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
     const poF5 = await stan(page);
     zablokowane(poF5, 'index po F5');
@@ -171,7 +172,7 @@ test.describe('Pola tożsamości po wczytaniu pacjenta', () => {
     expect(po.wybor).toBe('restore');
     zablokowane(po, 'index po odtworzeniu');
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await gotowe(page);
     const poF5 = await stan(page);
     expect(poF5.baza, 'baza po F5').toBe(ur.iso);

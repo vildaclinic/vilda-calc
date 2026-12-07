@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { spawn } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import fs from 'node:fs';
@@ -102,6 +103,7 @@ test('pakiet „Tarczyca” po zimnym starcie offline: zasoby z SW, ocena i zapi
     await page.waitForFunction(() => Boolean(window.VildaVault));
     await page.evaluate(() => window.VildaVault.createUser('E2e#Offline!2026', { label: 'Fikcyjny sejf offline', iterations: 10000 }));
     await page.reload({ waitUntil: 'load' });
+    await unlockFictionalAccount(page, 'E2e#Offline!2026');
     await page.waitForFunction(() => window.VildaVault?.isUnlocked());
     const patientId = await page.evaluate(async () => {
       const V = window.VildaVault;
@@ -128,6 +130,7 @@ test('pakiet „Tarczyca” po zimnym starcie offline: zasoby z SW, ocena i zapi
     expect(saved).toEqual([['ft4', 1.2, 'ng/dL', 'within'], ['tsh', 5.1, 'mIU/L', 'above']]);
     // Zapamiętane jednostki przetrwają ponowne otwarcie strony offline.
     await page.reload({ waitUntil: 'load' });
+    await unlockFictionalAccount(page, 'E2e#Offline!2026');
     await page.waitForFunction(() => window.VildaVault?.isUnlocked());
     await expect(page.locator('#labPkgUnit-ft4')).toHaveValue('ng/dL');
     // LAB-PAKIETY PR2 offline: norma z wydruku ocenia wynik, zapisuje się z nim i wraca jako podpowiedź z sejfu.
@@ -172,6 +175,7 @@ test('pakiet „Tarczyca” po zimnym starcie offline: zasoby z SW, ocena i zapi
       return wpis ? JSON.parse(wpis.value).packages.map((pakiet) => [pakiet.name, pakiet.analytes]) : null;
     })).toEqual([['Dojrzewanie offline', ['lh', 'estradiol']]]);
     await page.reload({ waitUntil: 'load' });
+    await unlockFictionalAccount(page, 'E2e#Offline!2026');
     await page.waitForFunction(() => window.VildaVault?.isUnlocked());
     // Adres strony niesie ?pakiet=tarczyca, więc otwiera się „Tarczyca”; własny pakiet jest na liście.
     await expect(page.locator('#labPkgSelect')).toHaveValue('thyroid');

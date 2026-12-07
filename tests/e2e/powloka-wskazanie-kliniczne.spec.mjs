@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // A3: rzeczywisty baner Cole wysyła wskazanie do panelu laboratoryjnego.
@@ -18,7 +19,7 @@ async function fikcyjneKonto(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#WskazanieKliniczne!26',
     { label: 'Fikcyjne konto testu wskazania klinicznego', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#WskazanieKliniczne!26', () => page.reload({ waitUntil: 'load' }));
   await gotowyStart(page);
   await odrzucCookies(page);
 }
@@ -172,6 +173,6 @@ test('powłoka: Forward ponawia wskazanie z baneru, a F5 zachowuje jego cel', as
   await expect(page).toHaveURL(/\/app\.html#\/lab(?:\?|$)/);
   await sprawdzWskazanie(lab);
   await sprawdzCieplyFormularz(lab);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#WskazanieKliniczne!26', () => page.reload({ waitUntil: 'load' }));
   await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
 });

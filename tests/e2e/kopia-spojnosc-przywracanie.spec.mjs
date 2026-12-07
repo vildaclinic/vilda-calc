@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { publishedWiwV1Source } from '../support/wiw-v1-published-writer.mjs';
 
@@ -17,7 +18,7 @@ async function start(page, label) {
   await page.evaluate(async ({ password, label }) => {
     await window.VildaVault.createUser(password, { label, iterations: 10000, deferServerContact: true });
   }, { password, label });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, password, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault.isUnlocked());
 }
 

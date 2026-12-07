@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -37,7 +38,7 @@ async function otworz(page, viewport) {
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess
     && window.VildaDziennikOtylosci && typeof window.applyLoadedData === 'function');
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
@@ -330,7 +331,7 @@ test.describe('Siatka Palczewskiej 1–18 lat (PDF) i DocPro', () => {
     await page.goto('/docpro.html', { waitUntil: 'load' });
     await page.waitForFunction(() => Boolean(window.VildaVault));
     await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked() && window.VildaProAccess
       && window.VildaDziennikOtylosci && typeof window.applyLoadedData === 'function');
     await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));

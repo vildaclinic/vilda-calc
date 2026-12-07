@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { quickSelect, quickFill, closePatientEditor, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
@@ -266,7 +267,7 @@ test('żeńskie przypięcie zachowuje 60 ng/dL, wiek35 i zapisany zakres po pó�
   await page.waitForFunction(() => window.VildaVault);
   // New isolated Playwright profile; this is a fictional test vault, never an existing user's vault.
   await page.evaluate(() => window.VildaVault.createUser('E2e#FemaleTestosterone!2026', { label: 'Fikcyjny sejf żeńskiego TT', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FemaleTestosterone!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const id = await page.evaluate(async user => {
@@ -297,7 +298,7 @@ test('żeńskie przypięcie zachowuje 60 ng/dL, wiek35 i zapisany zakres po pó�
   const point = series.find(item => item.testKey === 'testosterone_total').points.find(item => item.noteId === note.id);
   expect(point).toMatchObject({ plotValue: 60, unit: 'ng/dL' });
   expect(point.assessment.evaluation).toEqual(original.evaluation);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FemaleTestosterone!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   await page.evaluate(patientId => window.VildaAuthUI.showPatientCard(patientId), id);
   await page.locator('.vilda-patient-tab[data-tab="lab"]').click();

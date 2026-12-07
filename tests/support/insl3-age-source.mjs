@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from '@playwright/test';
 import { closePatientEditor, quickFill } from './lab-puberty-quick.mjs';
 
@@ -87,6 +88,7 @@ export async function prepareConverter(page, { age = 25, months = '', sex = 'M',
       label: 'Fikcyjny sejf INSL3 E2E', iterations: 10000,
     }));
     await page.reload({ waitUntil: 'load' });
+    await unlockFictionalAccount(page, 'E2e#FictionalInsl3!2026');
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
   }
   await awaitConverter(page);

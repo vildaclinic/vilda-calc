@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { mkdir } from 'node:fs/promises';
 import { join } from 'node:path';
@@ -377,7 +378,7 @@ test('F11 months: two curve bounds give a unanimous verdict only when justified,
 test('F11 months: real pin and history render the two stored curve comparisons without changing their evaluation after an adult correction', async ({ page }) => {
   await open(page, user('F', 0, 11));
   await newVault(page);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#InhibinB!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const patientId = await page.evaluate(async (data) => {
@@ -406,7 +407,7 @@ test('F11 months: real pin and history render the two stored curve comparisons w
   await quickFill(page, 'AgeMonths', '0');
   await closePatientEditor(page);
   await expectVariants(page, ['<261', '<286', '<189', '<164', '<107', '<17']);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#InhibinB!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   expect((await page.evaluate((id) => window.VildaVault.getPatientNote(id), note.id)).labResult.assessment).toEqual(note.labResult.assessment);
   const series = await page.evaluate((id) => window.VildaVault.listPatientLabSeries(id), patientId);
@@ -428,7 +429,7 @@ test('current main-form DOB and patient-card term gestation supply infant contex
   test.setTimeout(180_000);
   await open(page, user('M', 0, 3));
   await newVault(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#InhibinB!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge && window.VildaLabNeonatalContext
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
   await readyForPatient(page, { pro: false });
@@ -446,7 +447,7 @@ test('current main-form DOB and patient-card term gestation supply infant contex
   await expect.poll(() => page.evaluate((id) => window.VildaLabNeonatalContext.read(
     window.VildaPersistence.readShared(), id, window.VildaPubertySource.kontekstPacjenta(id),
   )?.postnatalDays, patientId)).toEqual({ lower: 89, upper: 90, source: 'main-calendar-dates' });
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#InhibinB!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaLabPubertyRuntime);
   await expect.poll(() => page.evaluate((id) => window.VildaPubertySource.kontekstPacjenta(id).status, patientId)).toBe('ready');
   await choose(page, '250');
@@ -519,7 +520,7 @@ test('adult thresholds and local cycle state follow sex and patient identity wit
 test('real pin, series and history retain mass units, source ranges and censored raw values after the current context changes', async ({ page }) => {
   await open(page);
   await newVault(page);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#InhibinB!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI && window.VildaLabPubertyRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const patientId = await page.evaluate(async (data) => {
@@ -551,7 +552,7 @@ test('real pin, series and history retain mass units, source ranges and censored
   await closePatientEditor(page);
   await page.locator('#labValue').fill('100');
   await expectRange(page, 35, 167);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#InhibinB!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const series = await page.evaluate((id) => window.VildaVault.listPatientLabSeries(id), patientId);
   const points = series.find((item) => item.testKey === 'inhibin_b').points;

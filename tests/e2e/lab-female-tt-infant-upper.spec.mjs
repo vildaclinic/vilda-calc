@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { quickSelect, quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
 import {
@@ -188,7 +189,7 @@ test('late age, patient/analyte changes, restore and historical rendering do not
   await expectUpper(page, .21, 'source-info');
   expect((await runtimeState(page)).identityKey).toBe(second);
   await expectNoPatientPoint(page);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalFemaleTtInfant!2026', () => page.reload({ waitUntil: 'load' }));
   await ready(page);
   await choose(page);
   await expectUpper(page, .21, 'source-info');

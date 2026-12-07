@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { openMenuSaveStatus } from '../support/chrome-menu-fixture.mjs';
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
@@ -34,7 +35,7 @@ async function fikcyjneKonto(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(() => window.VildaVault.createUser('E2e#KopiaChipu!26',
     { label: 'Fikcyjne konto E2E kopii zapasowej', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#KopiaChipu!26', () => page.reload({ waitUntil: 'load' }));
   await gotowyFormularz(page);
 }
 

@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect } from './test-czas.mjs';
 
 // P-PANEL-PRZEWINIECIE (decyzja właściciela 2026-10-12): panel powłoki wraca tam, gdzie go zostawiono.
@@ -26,6 +27,7 @@ export async function otworzPowloke(page, haslo) {
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), haslo);
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, haslo);
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.update === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 30000 });

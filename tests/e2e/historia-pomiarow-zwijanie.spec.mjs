@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
@@ -40,7 +41,7 @@ async function otworz(page) {
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }),
     HASLO,
   );
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),
@@ -250,7 +251,7 @@ test.describe('Cofnięcie wydania — poprzednie pomiary ze zwijanym licznikiem'
 
     await loadPatient(page, anna, 'restore');
     await expect.poll(async () => (await stan(page)).rozwiniete).toBe('false');
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => Boolean(window.VildaAdvHistoryCollapse));
     await expect.poll(async () => {
       const x = await stan(page);

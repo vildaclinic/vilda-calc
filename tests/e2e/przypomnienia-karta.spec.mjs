@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { openReminders } from '../support/reminders-header-fixture.mjs';
 import { CHWILE } from '../support/czas.mjs';
@@ -84,7 +85,7 @@ async function otworz(page, wpisy, opcje) {
   }, { lista: wpisy, opts: opcje || {} });
 
   // Wejście na stronę z gotowymi danymi — odznaka dzwoneczka liczy się przy starcie.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
   await page.evaluate(() => {
     const a = document.getElementById('vilda-auth-ui-root');
@@ -237,7 +238,7 @@ test('P2 — licznik i etykieta dostępności odznaki liczą wszystkie notatki, 
     const b = await V.savePatient({ name: 'Anna Jednonotatkowa' });
     await V.savePatientNote({ patientId: b.id || b.patientId, title: 'W4', body: '', category: 'followup', dueDateISO: dzis });
   });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
 
   const przycisk = page.locator('#vildaRemindersBtn');

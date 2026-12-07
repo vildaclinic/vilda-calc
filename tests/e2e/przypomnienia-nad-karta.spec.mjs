@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-PRZYPOMNIENIA-RECZNIE (decyzja właściciela 2026-10-28): okno otwierane
@@ -59,7 +60,7 @@ async function kontoZNotatkaNaDzis(page) {
   const teraz = await page.evaluate(() => Date.now());
   await page.clock.pauseAt(new Date(teraz + 2000));
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   // Start strony potrzebuje własnych timerów, więc czas dozujemy porcjami — tyle, ile trzeba,
   // by sejf się odblokował i wstało API, ale mniej niż zegar arkusza (3 s + do 2,5 s na syncPull).
   await dozujAzDo(page, () => page.evaluate(() => Boolean(window.VildaVault)

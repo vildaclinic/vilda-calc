@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { kartaPakietu, opcjeListy, otworzPakiet, pakietyKonta, pakietyUrzadzenia, tekst, utworzPakiet, wczytajPacjenta, wynikiBadan } from '../support/lab-pakiet-dane.mjs';
 import { kliknij, odznacz, zaznacz } from '../support/uklad-czekanie.mjs';
@@ -401,7 +402,7 @@ test('pakiety z innego urządzenia konta pojawiają się bez przeładowania; ost
   // Wybór pakietu pamięta to urządzenie — po ponownym otwarciu strony wraca ten sam pakiet.
   await page.locator('#labPkgSelect').selectOption({ label: 'Nadnercza' });
   await expect(karta.locator('.lab-pkg-row-label')).toHaveText(['Kortyzol', 'ACTH']);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   await page.locator('#labModePackage').click();
   await expect(page.locator('#labPkgSelect option:checked')).toHaveText('Nadnercza');
@@ -421,7 +422,7 @@ test('pakiety z innego urządzenia konta pojawiają się bez przeładowania; ost
   await expect(page.locator('#labModePackage')).toHaveAttribute('aria-selected', 'true');
   await expect(page.locator('#labPkgSelect option:checked')).toHaveText('Dojrzewanie');
   // Na nowo otwartej stronie to pakiet ostatnio wybrany z listy — odnośnik ?pakiet=<id> tego wyboru nie zmienia.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked());
   await page.evaluate(() => window.dispatchEvent(new CustomEvent('vilda:shell-navigate-target', { detail: { href: `${location.pathname}?tryb=pakiet` } })));
   await expect(page.locator('#labModePackage')).toHaveAttribute('aria-selected', 'true');

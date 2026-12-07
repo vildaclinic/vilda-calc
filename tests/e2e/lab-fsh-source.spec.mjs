@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect, quickFill, closePatientEditor } from '../support/lab-puberty-quick.mjs';
@@ -68,14 +69,14 @@ async function prepare(page, { width = 1440, main = false, anonymous = false } =
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalFshSource!2026', {
     label: 'Fikcyjny sejf informacji producenta FSH', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalFshSource!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaFshSourceRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
   const id = await loadPatient(page, { age: main ? 40 : 30 });
   if (main) {
-    await page.goto('/index.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalFshSource!2026', () => page.goto('/index.html', { waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaDobAge
       && typeof window.applyLoadedData === 'function');
     await settleMain(page);
@@ -100,7 +101,7 @@ async function prepare(page, { width = 1440, main = false, anonymous = false } =
       const user = window.VildaPersistence.readShared();
       return { sex: user.sex, age: Number(user.age), months: Number(user.ageMonths) };
     })).toEqual({ sex: 'F', age: 30, months: 0 });
-    await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, 'E2e#FictionalFshSource!2026', () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaFshSourceRuntime && window.VildaVault?.isUnlocked());
     await expect.poll(() => page.evaluate(id => window.VildaPubertySource.kontekstPacjenta(id).status, id)).toBe('ready');
   }
@@ -428,7 +429,7 @@ test('FSH source excludes persisted anonymous current GnRHa without lending that
   await page.evaluate(() => window.VildaVault.createUser('E2e#FictionalFshSource!2026', {
     label: 'Fikcyjny sejf rozdzielenia kontekstów FSH', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#FictionalFshSource!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaFshSourceRuntime
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await loadPatient(page);

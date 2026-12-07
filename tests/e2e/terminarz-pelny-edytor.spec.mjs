@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // P-NOTATKI rata 3c, pozycja G33 — przycisk „Pełny edytor →" w stopce szybkiego modalu Terminarza.
@@ -39,7 +40,7 @@ async function otworzTerminarz(page) {
   // This editor fixture creates the account through the vault API, bypassing
   // the auth wizard's finalization. Start the real page with that account,
   // just as the shared patient fixtures do, before exercising the editor.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(
     () => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
       && Boolean(document.getElementById('terminarzRoot')),

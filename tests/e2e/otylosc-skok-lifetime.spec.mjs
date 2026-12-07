@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '@playwright/test';
 
@@ -104,7 +105,7 @@ async function setup(page, { ended = false, deleted = false } = {}) {
   // Account creation can retire/reload the auth host. Wait for the real owner
   // before the one deliberate fixture reload; no fixed delay or forced flag.
   await ready(page, account.userId);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await ready(page, account.userId);
   await page.evaluate(() => {
     const mode = document.getElementById('resultsModeToggle');

@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { openSavedAssessment } from '../support/lab-saved-assessment.mjs';
 import { quickSelect as select, quickFill as fill, expectAutomaticReference } from '../support/lab-puberty-quick.mjs';
@@ -78,7 +79,7 @@ async function createPatient(page) {
   await page.evaluate(() => window.VildaSession?.ensureAuthLoaded());
   await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaLabSnapshot));
   await page.evaluate(() => window.VildaVault.createUser('E2e#LhFshUi!2026', { label: 'Fikcyjny sejf UI LH/FSH', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhFshUi!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI && window.VildaLabPubertyRuntime)
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   return page.evaluate(async () => {
@@ -241,7 +242,7 @@ test('F7 Th3 LH<LOD pins the reviewed snapshot and history preserves it across l
     patientId: pid, title: 'Fikcyjny starszy wynik LH', body: 'Zapis bez dawnego kontekstu', category: 'wynik-badania',
     clinicalDateISO: '2026-06-16', labResult: { test: 'LH', testKey: 'lh', value: '1 IU/L', valueNum: 1, unit: 'IU/L' },
   }), patientId);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'E2e#LhFshUi!2026', () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI));
   const after = await page.evaluate((pid) => window.VildaVault.listPatientNotesForPatient(pid), patientId);
   expect(after.find((note) => note.id === saved.id).labResult.assessment).toEqual(saved.labResult.assessment);

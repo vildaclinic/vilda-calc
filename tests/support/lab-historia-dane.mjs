@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { czekajNaBadania, wybierzZakladkeKarty } from './karta-czekanie.mjs';
 
 export { czekajNaBadania, sekcjaBadan } from './karta-czekanie.mjs';
@@ -29,6 +30,7 @@ export async function otworzSejf(page, sciezka = '/index.html') {
   await page.waitForFunction(() => Boolean(window.VildaVault && window.VildaLabSnapshot));
   await page.evaluate(() => window.VildaVault.createUser('E2e#Badania!2026', { label: 'Fikcyjny sejf badań', iterations: 10000 }));
   await page.reload({ waitUntil: 'load' });
+  await unlockFictionalAccount(page, 'E2e#Badania!2026');
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI));
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   return page.evaluate(async () => (await window.VildaVault.savePatient({

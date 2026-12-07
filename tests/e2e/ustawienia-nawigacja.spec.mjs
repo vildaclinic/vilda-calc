@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // Rata porządkowa z audytu sekcji „Ustawienia": U4 (kłódka na sekcji logowania),
@@ -34,7 +35,7 @@ async function otworzZKontem(page) {
   );
   // Konto założone z konsoli nie przechodzi przez ekran logowania, więc nakładka zostaje
   // na wierzchu — wchodzimy jeszcze raz, jak przy normalnym starcie z zapamiętaną sesją.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(
     () => !document.documentElement.classList.contains('vilda-auth-locked'),

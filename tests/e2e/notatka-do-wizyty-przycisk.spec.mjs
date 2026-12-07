@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaHistorie } from '../support/karta-czekanie.mjs';
 
@@ -31,7 +32,7 @@ async function przygotuj(page, strona) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(async pw => window.VildaVault.createUser(pw,
     { label: 'Fikcyjne konto notatek wizyty', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await expect(page.locator('#addVisitNoteBtnSidebar'), 'globalna akcja wizyty nie jest już dostępna w menu').toBeHidden();

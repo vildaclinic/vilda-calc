@@ -1,3 +1,4 @@
+import { unlockFictionalAccount } from './unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { initializeStorage } from './insl3-age-source.mjs';
 import { czekajNaOdtworzenieSesji } from './sesja-czekanie.mjs';
@@ -98,6 +99,7 @@ export async function start(page, { width = 1440, origin = '', offline = false }
 // Exact-day renderer checks remain separate; no birth time is invented.
 export async function mainPatient(page, { days = 300, ga = 40, gnrhaStatus = '', origin = '' } = {}) {
   await page.goto(`${origin}/index.html`, { waitUntil: 'load' });
+  await unlockFictionalAccount(page, 'E2e#FictionalLHInfantTail!2026');
   await dismiss(page);
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady() && window.VildaDobAge
     && window.VildaLabNeonatalContext && window.applyLoadedData
@@ -146,6 +148,7 @@ export async function mainPatient(page, { days = 300, ga = 40, gnrhaStatus = '',
   });
   await waitPatientReady(page, id, 'before-navigation');
   await page.goto(`${origin}/przelicznik-jednostek.html`, { waitUntil: 'load' });
+  await unlockFictionalAccount(page, 'E2e#FictionalLHInfantTail!2026');
   await ready(page);
   await expect.poll(() => page.evaluate(id => window.VildaPubertySource.kontekstPacjenta(id).status, id)).toBe('ready');
   await waitPatientReady(page, id, 'converter-patient');

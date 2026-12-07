@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 import { fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
@@ -82,7 +83,7 @@ test('po F5 w trakcie nowej wizyty Podsumowanie zostaje obok porównania', async
   await page.goto('/index.html');
   await page.waitForFunction(() => window.VildaVault);
   await page.evaluate(() => window.VildaVault.createUser('Gabinet#E2e!29', { label: 'Fikcyjne konto', iterations: 10000 }));
-  await page.reload();
+  await navigateAsFictionalAccount(page, 'Gabinet#E2e!29', () => page.reload());
   await readyForPatient(page);
   const patientId = await seedTwoVisits(page);
   await choosePatient(page, 'Klara');
@@ -96,7 +97,7 @@ test('po F5 w trakcie nowej wizyty Podsumowanie zostaje obok porównania', async
   await page.locator('#weight').blur();
   await expectSummaryBesideComparison(page);
 
-  await page.reload();
+  await navigateAsFictionalAccount(page, 'Gabinet#E2e!29', () => page.reload());
   await readyForPatient(page);
   await expect.poll(state, { timeout: 30_000 }).toMatchObject({ mode: 'new', busy: false });
   await showRestoredAnalysis(page);
