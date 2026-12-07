@@ -166,9 +166,8 @@ test('„Odtwórz zapis" miesiąc po wizycie: wiek, notka i centyle z dnia pomia
   // F5 — sesja i moduł daty odtwarzają się od nowa.
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
-  await page.waitForTimeout(1500);
-  const poF5 = await stan(page, POMIAR_NASTOLATKA);
-  expect([poF5.age, poF5.ageMonths, poF5.notka, poF5.centyle]).toEqual(['16', '10', NOTKA_ODTWORZENIA, wizyta.centyle]);
+  await expect.poll(() => stan(page, POMIAR_NASTOLATKA), { message:'wyniki odtworzonego pomiaru po odblokowaniu' })
+    .toMatchObject({ age:'16', ageMonths:'10', notka:NOTKA_ODTWORZENIA, centyle:wizyta.centyle });
 
   // DocPro — ten sam formularz główny, inna strona.
   await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
@@ -268,7 +267,8 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
   await page.evaluate(() => window.clearAllData());
   await page.clock.setSystemTime(new Date('2026-06-26T10:00:00Z'));
   await wczytaj(page, pid, 'odtworz');
-  expect(await stan(page, pomiar)).toMatchObject({ tygodnie: '1', dokladny: wizyta.dokladny, centyle: wizyta.centyle });
+  await expect.poll(() => stan(page, pomiar), { message:'dokładny wiek i centyle zapisanego pomiaru' })
+    .toMatchObject({ tygodnie:'1', dokladny:wizyta.dokladny, centyle:wizyta.centyle });
 
   // „Zapisz" bez zmian pomiaru (np. po dopisaniu czegoś do wizyty)
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
@@ -282,7 +282,8 @@ test('ponowny zapis odtworzonej wizyty w tym samym miesiącu nie przesuwa doby p
 
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
-  expect(await stan(page, pomiar)).toMatchObject({ tygodnie: '1', dokladny: wizyta.dokladny, centyle: wizyta.centyle });
+  await expect.poll(() => stan(page, pomiar), { message:'dokładny wiek i centyle zapisanego pomiaru' })
+    .toMatchObject({ tygodnie:'1', dokladny:wizyta.dokladny, centyle:wizyta.centyle });
 
   // Kolejna wizyta w karcie: ten sam zapis odtworzony jeszcze raz
   await page.evaluate(() => window.clearAllData());

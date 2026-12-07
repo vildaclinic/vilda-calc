@@ -7381,7 +7381,11 @@ function vildaHydrateTabWork() {
   }
   // The startup attempt may have settled while locked. The explicit native
   // entry point opens a new attempt with the existing form and owner guards.
-  const restore = () => { native.restore(); finish(); };
+  const restore = () => {
+    i.vildaPersistRestoreComparison?.(userId, patientId);
+    native.restore();
+    finish();
+  };
   if (!persistence.isClearInProgress?.()) { restore(); return; }
 
   // The login cleanup briefly suppresses restoration. The authenticated copy

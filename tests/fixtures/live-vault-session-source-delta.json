@@ -155,5 +155,26 @@
         "after": "COLD_WORK_KEYS:coldFields,readColdTabWork,awaitLegacyTabSeal:()=>pendingLegacySeal,applyConfirmedInterruptedWork:Bpp_odtworz,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE"
       }
     ]
+  },
+  "vilda_persist_runtime.js": {
+    "baseSHA256": "fbe2ffbd1496bdb6c58a46846c94383e9111d79e048b432a8078fba40741414b",
+    "integratedSHA256": "c97b07db1adaf2e1b6df894e956482251522b597a17b371f523d6f2ffebc75e6",
+    "changes": [
+      {
+        "offset": 19527,
+        "before": "function comparisonRestorePending(){",
+        "after": "function restoreComparison(globals) {\n  const baseline = Oe(globals.loadedComparisonData) ? j(globals.loadedComparisonData) || globals.loadedComparisonData : null;\n  comparisonRestoreAttempted = true;\n  try {\n    window.lastLoadedData = baseline;\n    window.hasUserModifiedAfterLoad = !!(baseline && globals.hasUserModifiedAfterLoad);\n  } catch {}\n  return baseline;\n}\n// Resume the comparison before calculating the authenticated working form.\n// A full shared restore would also reapply older DOM fields to an unsaved edit.\nfunction restoreTabComparison(userId, patientId) {\n  const vault = window.VildaVault;\n  if (!userId || !patientId || !vault?.isUnlocked() || vault.getCurrentUser()?.userId !== userId\n      || Pp_pacjent() !== patientId || window.VildaPanelPacjent?.nieaktualny?.()) return;\n  const globals = V(se())[b]?.globals || {};\n  const baselinePatient = globals.loadedComparisonData?.visit?.patientId;\n  if (baselinePatient && baselinePatient !== patientId) return;\n  restoreComparison(globals);\n}\nfunction comparisonRestorePending(){"
+      },
+      {
+        "offset": 35902,
+        "before": "window.vildaPersistRestoreAll=Ye,",
+        "after": "window.vildaPersistRestoreAll=Ye,window.vildaPersistRestoreComparison=restoreTabComparison,"
+      },
+      {
+        "offset": 47032,
+        "before": "const restoredComparison=Oe(a.loadedComparisonData)?j(a.loadedComparisonData)||a.loadedComparisonData:null;\ncomparisonRestoreAttempted=true;\ntry{window.lastLoadedData=restoredComparison;window.hasUserModifiedAfterLoad=!!(restoredComparison&&a.hasUserModifiedAfterLoad)}catch{}",
+        "after": "const restoredComparison=restoreComparison(a);"
+      }
+    ]
   }
 }

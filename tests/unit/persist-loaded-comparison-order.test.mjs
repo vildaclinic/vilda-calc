@@ -83,6 +83,26 @@ beforeEach(() => {
 afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
 describe('P-CHIP-NAWIGACJA — loaded comparison survives restoration', () => {
+  it('restores the original comparison for a reauthenticated tab without changing its edited fields', () => {
+    const { win, fields, observations, seed } = harness();
+    const pid = win.sessionStorage.getItem('vildaCurrentPatientId');
+    win.VildaVault = { isUnlocked: () => true, getCurrentUser: () => ({userId:'fixture-owner'}) };
+    const historical = { ...clone(record), visit: { patientId:pid, visitId:'fictional-visit' } };
+    seed(historical);
+    fields.weight.value = '49';
+    win.vildaPersistRestoreComparison('other-owner', pid);
+    win.vildaPersistRestoreComparison('fixture-owner', 'other-patient');
+    expect(win.lastLoadedData).toBeFalsy();
+    seed({ ...historical, visit: { ...historical.visit, patientId:'other-patient' } });
+    win.vildaPersistRestoreComparison('fixture-owner', pid);
+    expect(win.lastLoadedData).toBeFalsy();
+    seed(historical);
+    win.vildaPersistRestoreComparison('fixture-owner', pid);
+    expect(win.lastLoadedData).toEqual(historical);
+    expect(fields.weight.value).toBe('49');
+    expect(observations).toEqual([]);
+  });
+
   it('a force flush before the first restore preserves the saved comparison', () => {
     const h = harness();
     expect(h.win.lastLoadedData).toBeUndefined();
