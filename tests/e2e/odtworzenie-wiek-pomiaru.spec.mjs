@@ -518,26 +518,26 @@ for (const odtworzenie of ['rekord', 'sesja po F5']) {
     const zapisPrzed = await page.evaluate(async (id) => window.VildaVault.getPatient(id), pid);
 
     if (odtworzenie === 'rekord') {
-      // Gotowe lata/miesiące, ale przyjęcie DOB zatrzymane przed rzeczywistym
-      // przyjmijIOglos. Normalny render używa 203 mies., co daje 30. centyl.
+      // Opóźnij obie drogi przyjęcia DOB po potwierdzeniu odtworzenia wizyty.
+      // Bez daty formularz ma 203 mies., co daje 30. centyl.
       await page.evaluate(() => {
         window.clearAllData();
         window.__vildaDobRestoreGate.pause();
       });
       await wczytaj(page, pid, 'odtworz');
-      await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
+      await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pendingSessionDate())).toBeGreaterThan(0);
       const bezDob = await stan(page, pomiar);
       expect([bezDob.age, bezDob.ageMonths, bezDob.dokladny]).toEqual(['16', '11', null]);
       expect(bezDob.wzrostHT).toBe(30.0678);
       expect(bezDob.centyle).toContain('Wzrost: 30 centyl');
     } else {
       // Dokładnie ścieżka R1/G4: zapisana wizyta „Nowy pomiar”, ta sama masa po
-      // północy i F5. Bramka opóźnia produkcyjne callbacki; synchroniczne
-      // setFromSession/session-recalc zachowują swój zwykły kontrakt.
+      // północy i F5. Poczekaj, aż odblokowany formularz spróbuje przyjąć
+      // datę z pełnej sesji zapisanej razem z tym pomiarem.
       await page.evaluate(() => window.__vildaDobRestoreGate.pause());
       await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
       await gotowa(page);
-      await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pending())).toBeGreaterThan(0);
+      await expect.poll(() => page.evaluate(() => window.__vildaDobRestoreGate.pendingSessionDate())).toBeGreaterThan(0);
       const sesjaPrzedCallbackiem = await stan(page, pomiar);
       expect([sesjaPrzedCallbackiem.age, sesjaPrzedCallbackiem.ageMonths]).toEqual(['16', '11']);
     }
