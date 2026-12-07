@@ -23,7 +23,8 @@ test('nowa wizyta jest szkicem do chwili utrwalenia. Offline zachowuje osobny st
   await page.keyboard.press('Escape');
   await closeChromeMenu(page);
   await page.setViewportSize({width:390,height:844});
-  await expect(page.locator('#vildaHeaderSaveStatus')).toHaveAttribute('aria-label',/Wizyta.*Szkic wizyty/);
+  // P-WIZYTA-ZMIANA-PACJENTA: the phone header names the patient, then the visit state.
+  await expect(page.locator('#vildaHeaderSaveStatus')).toHaveAttribute('aria-label',/Fikcyjny.* Szkic wizyty \d{2}\.\d{2}\. Pokaż szczegóły$/);
   const mobileMenu=await visibleChromeMenu(page);
   await expect(mobileMenu.locator('[data-menu-visit-caption]')).toHaveText('Wizyta · '+date.split('-').reverse().join('.')+' ↗');
   expect(await page.evaluate(()=>document.documentElement.scrollWidth-innerWidth)).toBeLessThanOrEqual(1);

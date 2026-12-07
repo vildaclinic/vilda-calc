@@ -39,7 +39,7 @@
       mode: scope.mode, patientId: scope.patientId, visitId: scope.visitId,
       snapshotId: scope.snapshotId, revision: scope.revision,
       sourceSnapshotId: scope.baseSnapshotId, sourceRevision: scope.baseRevision,
-      sourceUpdatedAtISO: scope.baseUpdatedAtISO || null
+      sourceUpdatedAtISO: scope.baseUpdatedAtISO || null, openedAtISO: scope.openedAtISO || null
     }, () => working === scope && active(scope.patientId)).catch(error => {
       if (error.code !== 'UI_INTENT_SESSION_CHANGED' && working === scope && active(scope.patientId)) w.VildaDymek?.pokaz(
         'Nie udało się zabezpieczyć szkicu po odświeżeniu. Zapisz zmiany przed zamknięciem strony.', {ton: 'info'});
@@ -83,7 +83,8 @@
       // The form data stay as restored. Reopening the canonical snapshot here
       // would silently overwrite the clinician's edits.
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
-      working = Object.assign(scope, {mode: value.mode, resumed: true, visitId: value.visitId, date: form.visit.clinicalDateISO,
+      working = Object.assign(scope, {mode: value.mode, resumed: true, openedAtISO: value.openedAtISO || null,
+        visitId: value.visitId, date: form.visit.clinicalDateISO,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
         bisphos: (target || source)?.payload?.bisphos || null,
@@ -191,6 +192,7 @@
       sourceSnapshotId: item.sourceSnapshotId || null, sourceMeasurementDate: item.sourceMeasurementDate || null,
       sourceDownSyndrome: item.sourceDownSyndrome === true,
       sourceDiagnosisCode: item.sourceDiagnosisCode || null,
+      openedAtISO: item.mode && item.mode !== 'browse' ? item.openedAtISO || null : null,
       busy: !!(loading || restoringIntent || saving || trashChange),
       requiresLatest: !item.mode && selected() === patientId && w.sessionStorage.getItem(historicalFlag) === '1'};
   }
@@ -216,12 +218,72 @@
     }
   }
 
-  function guardLeave(modalOwner) {
+  // P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): choosing another
+  // person while a new or edited visit is open always asks to end that visit, in
+  // one dialog. Ending a saved visit writes nothing: the next load replaces the
+  // working visit, exactly as finishing would. Unsaved changes keep the existing
+  // „Zapisz i wczytaj” save path. Read-only browsing switches without a question.
+  function dateText(iso) {
+    return /^\d{4}-\d{2}-\d{2}$/.test(iso || '') ? iso.split('-').reverse().join('.') : '';
+  }
+  function ageText(dobISO) {
+    const dob = w.VildaDobAge, age = dob?.ageFromDobISO?.(dobISO);
+    return age && typeof dob.describeAgeLabel === 'function' ? dob.describeAgeLabel(age) : '';
+  }
+  function birthLine(dobISO, extra) {
+    return [dateText(dobISO) && 'ur. ' + dateText(dobISO), extra].filter(Boolean).join(' · ');
+  }
+  function openVisitScope(targetId) {
+    const scope = working;
+    return scope && scope.patientId !== targetId && ['new', 'edit'].includes(scope.mode) && active(scope.patientId) ? scope : null;
+  }
+  function returnToVisit() {
+    try {
+      const shell = w.frameElement?.classList.contains('app-pane') ? w.parent?.VildaShell : null;
+      const viaShell = shell && shell.getCurrentRoute?.() !== 'start' ? shell.captureVisitReturn?.() : null;
+      const visit = viaShell || w.VildaHomeGabinet?.captureVisitReturn?.({fromTool: true});
+      return visit?.open?.() === true;
+    } catch (_) { return false; }
+  }
+  async function describeVisitSwitch(targetId, options = {}) {
+    const scope = openVisitScope(targetId || null);
+    if (!scope) return null;
+    const {mode, visitId} = scope;
+    const isCurrent = () => working === scope && active(scope.patientId) && scope.mode === mode && scope.visitId === visitId;
+    const identity = w.VildaHomePatient?.getPatientPresentation?.(scope.patientId);
+    let target = options.target || null;
+    if (!target) {
+      let header;
+      try { header = targetId ? (await scope.vault.getPatient(targetId))?.header || null : null; } catch (_) { header = null; }
+      if (!isCurrent()) return null;
+      target = {name: [header?.firstName, header?.lastName].filter(Boolean).join(' ') || header?.name || 'Wybrany pacjent',
+        meta: birthLine(header?.dobISO, ageText(header?.dobISO)), note: options.intent === 'new' ? 'Nowa wizyta' : ''};
+    }
+    return Object.freeze({
+      patientId: scope.patientId, visitId, mode,
+      draft: mode === 'new' && !scope.snapshotId,
+      current: {name: identity?.displayName || scope.patientName || 'Otwarta wizyta',
+        meta: birthLine(identity?.dobISO, scope.dateCertain && dateText(scope.date) ? 'wizyta ' + dateText(scope.date) : '')},
+      target, isCurrent,
+      onReturn() {
+        try { options.onReturn?.(); } catch (_) {}
+        w.setTimeout(returnToVisit, 0);
+      }
+    });
+  }
+  async function guardLeave(modalOwner, patientId, transition, choice) {
     const guard = w.VildaUnsavedGuard;
-    if (!guard || typeof guard.run !== 'function') return Promise.resolve(false);
-    if (d.querySelector('.vug-backdrop, .vug[role="dialog"]')) return Promise.resolve(false);
+    if (!guard || typeof guard.run !== 'function') return false;
+    if (d.querySelector('.vug-backdrop, .vug[role="dialog"]')) return false;
+    // A pane that already ended this visit (the shell's source-pane question)
+    // passes its own confirmation. Unsaved changes in Start are still guarded.
+    const confirmed = transition?.visitEnd;
+    const ended = !!confirmed && typeof confirmed.isCurrent === 'function' && confirmed.isCurrent() &&
+      confirmed.patientId === working?.patientId && confirmed.visitId === working?.visitId;
+    const openVisit = ended ? null : await describeVisitSwitch(patientId, {intent: choice, onReturn: transition?.onVisitReturn});
+    if (d.querySelector('.vug-backdrop, .vug[role="dialog"]')) return false;
     return new Promise(resolve => {
-      guard.run({reason: 'load', modalOwner, onProceed: () => resolve(true), onCancel: () => resolve(false)});
+      guard.run({reason: 'load', modalOwner, openVisit, onProceed: () => resolve(true), onCancel: () => resolve(false)});
     });
   }
 
@@ -271,14 +333,15 @@
     return true;
   }
 
-  function load(patientId, choice = 'restore', snapshot, isCurrent, onApply) {
+  function load(patientId, choice = 'restore', snapshot, isCurrent, onApply, options = {}) {
     // After finishing in DocPro, Start may still show the older version of
     // the same form. Only the private target passed through that handoff can
     // use the submitting pane's confirmation in place of Start's leave dialog.
     const handoff = docProFinish;
     const confirmed = handoff && choice === 'restore' && handoff.row === snapshot && handoff.patientId === patientId
       ? handoff.current : null;
-    return loadVisit(patientId, choice, snapshot, confirmed, isCurrent, {onApply});
+    return loadVisit(patientId, choice, snapshot, confirmed, isCurrent,
+      {onApply, visitEnd: options?.visitEnd || null, onVisitReturn: options?.onVisitReturn});
   }
   // The vault retains the identity of a patient whose last visit is in the
   // bin. Its storage marker is never a visit or part of a new clinical record.
@@ -335,7 +398,7 @@
     const allowed = () => isCurrent() && current(scope) && loading === scope && api.isAcceptedPatientLoadCurrent(token);
     loading = scope; notify();
     try {
-      if (!(afterOwnSave ? afterOwnSave() : await guardLeave(transition?.modalOwner))) {
+      if (!(afterOwnSave ? afterOwnSave() : await guardLeave(transition?.modalOwner, patientId, transition, choice))) {
         transition?.onCancel?.();
         return false;
       }
@@ -418,6 +481,8 @@
       if (choice === 'edit') w.sessionStorage.setItem(historicalFlag, '1');
       else w.sessionStorage.removeItem(historicalFlag);
       working = Object.assign(scope, {mode: choice === 'restore' ? 'browse' : choice,
+        // Display only: when this visit was opened in this tab (decyzja C, 2026-12-07).
+        openedAtISO: choice === 'restore' ? null : new Date().toISOString(),
         visitId: visit?.visitId || null, date: choice === 'new' ? visit.clinicalDateISO : row.clinicalDateISO || null,
         snapshotId: choice === 'new' || empty ? null : row.snapshotId,
         patientName: [payload.user?.firstName, payload.user?.lastName].filter(Boolean).join(' ') || payload.name || '',
@@ -936,7 +1001,7 @@
   d.addEventListener('vilda:initial-main-session-restore-settled', resumeEncounter);
   w.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
   d.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
-  w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
+  w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, describeVisitSwitch, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
     captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit});
 })(window, document);
 

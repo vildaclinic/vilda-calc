@@ -1575,6 +1575,29 @@ function Sn_captureVisitReturn(){
   }
   return {patientId:visit.patientId,visitId:visit.visitId,name:visit.name,date:visit.date,isCurrent,open};
 }
+// P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): the phone header
+// presents Start's open card on every route of the same patient and account.
+function Sn_headerPatient(){
+  try{
+    const entry=l.start,home=entry?.loaded&&!entry.stale?entry.frame?.contentWindow:null;
+    if(!home||Gp5_obcy(home))return null;
+    const host=Sp_account(a),owner=Sp_account(home);
+    if(!host||!owner||host.userId!==owner.userId)return null;
+    const value=home.VildaHomeGabinet?.getHeaderPatient?.();
+    return value&&value.patientId===Ss_patientId()?value:null;
+  }catch{return null}
+}
+// P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): describes the
+// visit open in Start for a question asked in another pane. Display data only.
+function Sn_visitSwitch(id,intent,request){
+  try{
+    const entry=l.start,home=entry?.loaded&&!entry.stale?entry.frame?.contentWindow:null;
+    const encounter=home&&!Gp5_obcy(home)?home.VildaHomeEncounter:null;
+    if(typeof encounter?.describeVisitSwitch!=="function")return Promise.resolve(null);
+    return Promise.resolve(encounter.describeVisitSwitch(id,{intent:intent==="new"?"new":"restore",
+      onReturn:function(){request.returnToVisit=true}})).catch(function(){return null});
+  }catch{return Promise.resolve(null)}
+}
 function Sn_homePatient(kind,id,options,ownSaveCurrent){
   options=options||{};
   if(!Sn_hasHomeNavigation()||kind!=="list"&&(typeof id!=="string"||!id))return Promise.resolve(false);
@@ -1598,7 +1621,7 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       if(request.timer)a.clearTimeout(request.timer);
       if(!ok)Sn_keepChartAddress(request);
       Sn_request=null;
-      if(!ok&&origin&&sourceRoute!=="start"&&request.activationReady&&c==="start"){
+      if(!ok&&origin&&sourceRoute!=="start"&&request.activationReady&&c==="start"&&!request.returnToVisit){
         if(!Sp_sameAccount(a,owner)){b=null;Sn_homeReturn=null}
         else if(request.leaveAfterRestore)Sn_homeNotice("Nie udało się odtworzyć wizyty. Otwórz Kartę ponownie.");
         else Ft();
@@ -1629,7 +1652,8 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       // Before the native read begins another navigation can still cancel it.
       if(request.origin&&options.intent!=="new")request.openingChart=true;
       Promise.resolve(win.VildaHomeGabinet.openPatient(id,{intent:options.intent==="new"?"new":"browse",
-        section:options.section,restoreLatest:options.restoreLatest===true,savedRow:ownSaveCurrent&&options.savedRow,focusNoteId:options.focusNoteId,keepOpenChart:options.keepOpenChart===true,onApply:options.onApply,isCurrent:isCurrent})).then(function(ok){
+        section:options.section,restoreLatest:options.restoreLatest===true,savedRow:ownSaveCurrent&&options.savedRow,focusNoteId:options.focusNoteId,keepOpenChart:options.keepOpenChart===true,onApply:options.onApply,isCurrent:isCurrent,
+        visitEnd:request.visitEnd||null,onVisitReturn:function(){request.returnToVisit=true}})).then(function(ok){
           finish(ok===true&&isCurrent());
         }).catch(function(){finish(false)});
     }
@@ -1654,7 +1678,13 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
       if(!ownSaveCurrent&&sourceRoute!=="start"&&kind!=="list"&&
         (id!==Ss_patientId()||options.intent==="new"||options.restoreLatest===true)&&Sn_keepDirectoryHere(source)){
         if(source.document.querySelector(".vug-backdrop")){finish(false);return}
-        source.VildaUnsavedGuard.run({reason:"load",onProceed:navigate,onCancel:function(){finish(false)}});
+        // P-WIZYTA-ZMIANA-PACJENTA: the visit open in Start is ended in this pane's
+        // single question. Start then loads the next person without asking again.
+        Sn_visitSwitch(id,options.intent,request).then(function(visit){
+          if(!current()||source.document.querySelector(".vug-backdrop")){finish(false);return}
+          source.VildaUnsavedGuard.run({reason:"load",openVisit:visit||void 0,
+            onProceed:function(){if(visit)request.visitEnd=visit;navigate()},onCancel:function(){finish(false)}});
+        },function(){finish(false)});
         return;
       }
       navigate();
@@ -1819,4 +1849,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={captureVisitReturn:Sn_captureVisitReturn,captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={captureVisitReturn:Sn_captureVisitReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sp_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

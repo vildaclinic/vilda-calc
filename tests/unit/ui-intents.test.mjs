@@ -84,12 +84,25 @@ describe('ciphertext-only native UI intents', () => {
       sourceSnapshotId: 'fictional snapshot', sourceRevision: 1, sourceUpdatedAtISO: '2026-11-18T13:00:00.000Z' };
     const saved = await e.api.prepare('open-encounter', value);
     expect(saved.raw).not.toContain('2026-11-18');
-    expect((await e.api.open('open-encounter', saved.raw)).value).toEqual(value);
+    expect((await e.api.open('open-encounter', saved.raw)).value).toEqual({ ...value, openedAtISO: null });
     const older = { ...value };
     delete older.sourceUpdatedAtISO;
     const previous = await e.api.prepare('open-encounter', older);
-    expect((await e.api.open('open-encounter', previous.raw)).value).toEqual({ ...older, sourceUpdatedAtISO: null });
+    expect((await e.api.open('open-encounter', previous.raw)).value).toEqual({ ...older, sourceUpdatedAtISO: null, openedAtISO: null });
     await expect(e.api.prepare('open-encounter', { ...value, sourceUpdatedAtISO: '' }))
+      .rejects.toMatchObject({ code: 'UI_INTENT_INVALID' });
+  });
+
+  // P-WIZYTA-ZMIANA-PACJENTA: the header shows when the open visit started („otwarta od 10:42”).
+  // The time survives F5 with the encrypted intent; older intents open without it.
+  it('keeps the optional opening time of the open encounter', async () => {
+    const e = await fixture(), visitId = globalThis.crypto.randomUUID();
+    const value = { mode: 'edit', patientId: 'fictional patient', visitId, snapshotId: 'fictional visit', revision: 2,
+      sourceSnapshotId: 'fictional visit', sourceRevision: 2, sourceUpdatedAtISO: null, openedAtISO: '2026-12-07T09:42:00.000Z' };
+    const saved = await e.api.prepare('open-encounter', value);
+    expect(saved.raw).not.toContain('09:42');
+    expect((await e.api.open('open-encounter', saved.raw)).value).toEqual(value);
+    await expect(e.api.prepare('open-encounter', { ...value, openedAtISO: '' }))
       .rejects.toMatchObject({ code: 'UI_INTENT_INVALID' });
   });
 

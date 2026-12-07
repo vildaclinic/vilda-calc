@@ -37125,6 +37125,30 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
+## Zmiana pacjenta przy otwartej wizycie: jedno okno zakończenia, „Wizyta w toku” na Starcie, pacjent w nagłówku telefonu (P-WIZYTA-ZMIANA-PACJENTA, SW @@SW@@, 2026-12-07)
+
+**Zmiana kliniczna: NIE.** Nawigacja, okna i prezentacja otwartej karty. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Wiek w nagłówku liczy istniejąca funkcja `VildaDobAge.ageFromDobISO` (pełne ukończone miesiące); nowe są tylko jego dwa zapisy słowne.
+
+**Zgłoszenie (2026-12-07).** Na telefonie lekarz nie widział, czyja karta jest otwarta; desktop pokazywał to tylko w pasku bocznym. Przy otwartej wizycie można było wrócić na Start i wczytać kolejnego pacjenta, a pytanie dotyczyło jedynie niezapisanych danych formularza. Zasady dokumentacji medycznej (`docs/clinical/EDM_AGENT_GUIDE.md`): jednoznaczna identyfikacja pacjenta przy każdym wpisie i jeden otwarty kontekst wpisu.
+
+**Decyzje właściciela (2026-12-07, makiety T0–T6 i E0–E3).** 1) Zmiana pacjenta przy otwartej wizycie zawsze wymaga jej zakończenia, jednym oknem. 2) Rejestracja nowej osoby nadal odkłada wizytę, z paskiem „Wizyta czeka w tle” i kartą „Wizyta w toku” na Starcie. 3) Nagłówek telefonu: imię, inicjał nazwiska i wiek; pełne dane w okienku. A) Wiek: od 2 lat „13 l.”, poniżej 2 lat „18 mies.”, poniżej miesiąca „3 tyg.”. B) „Zakończ wizytę” także w okienku nagłówka. C) Godzina otwarcia wizyty („otwarta od 10:42”). D) Desktop: wystarczy pasek boczny (bez pigułki w nagłówku).
+
+**Zmiana.**
+
+- `vilda_unsaved_guard.js`: wariant okna dla `reason: "load"` z opisem otwartej wizyty (`openVisit`). Karty „Teraz otwarta” i „Otworzysz”, stan wizyty („Zapisano”, „Pusty szkic”, „Niezapisane zmiany”), „Wróć do wizyty”, na telefonie arkusz u dołu ekranu zasłaniający dolne menu. Odrzucenie i zapis idą dotychczasową drogą strażnika (`startOwnSave` → `saveUserDataWithReceipt`).
+- `vilda_home_encounter.js`: `describeVisitSwitch` opisuje otwartą wizytę (nowa albo edycja innej osoby niż wybierana) dla strażnika; `openedAtISO` — godzina otwarcia, tylko w stanie roboczym i w intencji sesji karty (`vilda_ui_intents.js`), bez zapisu do wizyty.
+- `vilda_home_gabinet.js`, `vilda_shell.js`: Gabinet, baza pacjentów powłoki i „Szybka ścieżka” przekazują opis wizyty; panel źródłowy pyta raz (`visitEnd`), więc Start nie pyta drugi raz. `getHeaderPatient` (dane pigułki) wymaga potwierdzonej otwartej karty tego konta.
+- `vilda_home_gabinet_start.js`: karta „Wizyta w toku” / „Otwarta karta” nad kafelkami Startu. `vilda_home_gabinet.js`: pasek „Wizyta czeka w tle” nad rejestracją.
+- `vilda_chrome.js`: pigułka telefonu w dwóch liniach, okienko z danymi pacjenta i otwartą wizytą („Wróć do wizyty”, „Zakończ wizytę” — ta sama akcja co w nagłówku wizyty), wiek i data urodzenia pod nazwiskiem w pasku bocznym. `vilda_dob_age.js`: `describeAgeShort`, `describeAgeLabel`.
+
+**Poza zakresem / różnice z makietą.** Brak ustawienia ukrywania nazwiska („A. P.”) — nie istnieje w aplikacji. Pigułka nie pokazuje „Brak pacjenta” (bez pacjenta jest ukryta jak dotąd). Zamiast listy niezapisanych pól (E3) — ogólny stan „Niezapisane zmiany”. Poniżej tygodnia wiek w dniach. W DocPro, gdy DocPro zapisuje wizytę, okienko nie kończy wizyty (podpowiada zakładkę Start). Pusty szkic: „Zakończ wizytę” na Starcie i w okienku jest nieaktywne z tym samym wyjaśnieniem co w nagłówku wizyty. Nota rejestracji stoi nad formularzem, nie przy przycisku (formularz należy do `vilda_auth_ui.js`, bez zmian).
+
+**Testy.** `tests/e2e/wizyta-zmiana-pacjenta.spec.mjs` (6): zapisana wizyta — „Anuluj” nic nie zmienia, „Zakończ wizytę i przejdź” bez nowego zapisu; pusty szkic — „Wróć do wizyty”, potem „Zamknij szkic i przejdź”; tylko odczyt bez pytania; „Szybka ścieżka”; karta na Starcie (oba tryby) i wiek w pasku bocznym; pasek rejestracji. `tests/e2e/wizyta-zmiana-pacjenta-mobile.spec.mjs` (1): pigułka, okienko, arkusz nad ukrytym dolnym menu. `tests/unit/wiek-naglowek-pacjenta.test.mjs` (5) i `tests/unit/ui-intents.test.mjs`. Zaktualizowane oczekiwania: `home-gabinet-navigation`, `header-patient-status`, `visit-save-delivery-status`, `patient-load-menu-stability`; pomocniki `tests/support/gabinet-visit-navigation.mjs` i `gh-punkty-karta-r3.mjs` odpowiadają na nowe okno tak jak na dotychczasowe (zakończenie bez zapisu albo zapis).
+
+**Wersje.** @@WERSJE@@
+
+**Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)

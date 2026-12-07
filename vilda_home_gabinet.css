@@ -402,6 +402,25 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetRegistration {
 }
 #vhomeGabinetRegistration *, #vhomeGabinetRegistration *::before, #vhomeGabinetRegistration *::after { box-sizing: border-box; }
 #vhomeGabinetRegistration .gb-registration-heading { margin-block-end: 1.15rem; }
+/* P-WIZYTA-ZMIANA-PACJENTA (makieta T5): wizyta odłożona na czas rejestracji. */
+#vhomeGabinetRegistration .gb-parked { display: grid; gap: var(--space-0-6); margin-block-end: var(--space-1); }
+#vhomeGabinetRegistration .gb-parked[hidden] { display: none; }
+#vhomeGabinetRegistration .gb-parked-box {
+  display: flex; align-items: center; gap: var(--space-0-75); padding: var(--space-0-65) var(--space-0-75) var(--space-0-65) var(--space-1);
+  border: var(--border-hairline) solid #b9d3d6; border-radius: var(--radius-12); background: #edf3f5; color: #2c5862;
+}
+#vhomeGabinetRegistration .gb-parked-icon { display: inline-flex; flex: none; }
+#vhomeGabinetRegistration .gb-parked-copy { display: grid; flex: 1; min-width: 0; line-height: 1.35; }
+#vhomeGabinetRegistration .gb-parked-copy strong { color: #183f47; font-size: .9375rem; font-weight: 650; }
+#vhomeGabinetRegistration .gb-parked-copy span { color: #4f696e; font-size: .875rem; overflow-wrap: anywhere; }
+#vhomeGabinetRegistration .gb-parked-return {
+  flex: none; width: auto !important; min-width: 0; max-width: 100%; margin: 0 !important; min-height: 44px; padding: 0 var(--space-0-85) !important; white-space: nowrap;
+  border: 1px solid #7fb4b8 !important; border-radius: var(--radius-9) !important;
+  background: #fff !important; color: #0b5f66 !important; box-shadow: none !important; backdrop-filter: none !important; -webkit-backdrop-filter: none !important;
+  font: inherit; font-size: .9375rem; font-weight: 630; cursor: pointer;
+}
+#vhomeGabinetRegistration .gb-parked-note { display: flex; align-items: flex-start; gap: var(--space-0-5); margin: 0; color: #4f696e; font-size: .875rem; line-height: 1.4; }
+#vhomeGabinetRegistration .gb-parked-note svg { flex: none; margin-top: .15rem; }
 #vhomeGabinetRegistration .gb-registration-form button {
   width: auto;
   appearance: none;

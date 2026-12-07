@@ -189,7 +189,12 @@
     chevron: '<path d="m9 5 7 7-7 7"/>',
     clipboard: '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="8" y="2.5" width="8" height="5" rx="1.5"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18"/>',
-    search: '<circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/>'
+    search: '<circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    draft: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M8.5 13h7m-7 4h4.5"/>'
   };
 
   function icon(key) {
@@ -438,6 +443,7 @@
     const launcher = element('section','vgs-start vgs-launch');
     launcher.setAttribute('aria-labelledby','vgs-launch-title');
     launcher.innerHTML = '<div class="vgs-heading"><h1 id="vgs-launch-title">Rozpocznij pracę</h1><div class="vgs-date">' + icon('calendar') + '<time></time></div></div>' +
+      '<section class="vgs-open-card" aria-labelledby="vgs-open-kicker vgs-open-name" hidden></section>' +
       '<div class="vgs-launch-tiles">' + entries.map(card).join('') + '</div><p class="vgs-launch-status" role="status"></p>';
     const page = element('section','vgs-start vgs-office');
     let day = civilDay(new Date());
@@ -534,6 +540,94 @@
       identity.append(element('small','',(encounter.mode === 'edit' ? 'Edycja wizyty' : 'Nowa wizyta') + ' · ' + dateLabel(encounter.date)),
         action(patient,'overview',patient.name));
       host.append(tile,identity,visitAction(patient)); host.hidden = false;
+    }
+    // P-WIZYTA-ZMIANA-PACJENTA (makiety T1/E1/E2, 2026-12-07): the launcher keeps
+    // the chart that stays open in view, so leaving a visit for Start never hides
+    // it. An open visit offers Return and Finish; read-only browsing offers the
+    // chart and Close. The owner (options.openCard) decides every action.
+    let openCardVisit = null, openCardMarkup = '';
+    function timeLabel(iso) {
+      const date = iso ? new Date(iso) : null;
+      return date && !Number.isNaN(date.getTime()) ? String(date.getHours()).padStart(2,'0') + ':' + String(date.getMinutes()).padStart(2,'0') : '';
+    }
+    function openCardPill(person) {
+      if (person.mode !== 'new' && person.mode !== 'edit') return {tone:'read', label:'Tylko odczyt', glyph:'eye'};
+      let save = '';
+      try { save = w.VildaSaveStatusIndicator?.getState?.() || ''; } catch (_) {}
+      if (save === 'saving') return {tone:'busy', label:'Zapisywanie…', glyph:'clock'};
+      if (save === 'error') return {tone:'error', label:'Błąd zapisu', glyph:'pencil'};
+      if (save === 'dirty') return {tone:'dirty', label:'Niezapisane zmiany', glyph:'pencil'};
+      if (person.draft) return {tone:'draft', label:'Pusty szkic', glyph:'draft'};
+      return {tone:'saved', label:'Zapisano', glyph:'check'};
+    }
+    function readLastVisit(id) {
+      const reading = openCardVisit = {id, day:undefined};
+      const valid = () => openCardVisit === reading && current();
+      Promise.resolve().then(() => typeof vault.getRecentVisitDay === 'function'
+        ? vault.getRecentVisitDay(id, day, {isCurrent:valid}) : null).then(value => value || null, () => null).then(value => {
+        if (!valid()) return;
+        reading.day = value;
+        renderOpenCard();
+      });
+    }
+    function renderOpenCard() {
+      const box = get('.vgs-open-card');
+      let person = null;
+      try { person = view === 'launch' && current() ? options.openCard?.describe?.() || null : null; } catch (_) {}
+      if (!person?.patientId) {
+        openCardVisit = null; openCardMarkup = '';
+        box.hidden = true; box.replaceChildren();
+        return;
+      }
+      const open = person.mode === 'new' || person.mode === 'edit';
+      if (open) openCardVisit = null;
+      else if (openCardVisit?.id !== person.patientId) readLastVisit(person.patientId);
+      const pill = openCardPill(person);
+      const name = [person.firstName, person.lastName].filter(Boolean).join(' ') || person.displayName || 'Pacjent';
+      const meta = [person.ageLabel, dateLabel(person.dobISO) && 'ur. ' + dateLabel(person.dobISO)].filter(Boolean).join(' · ');
+      let line, glyph = 'calendar';
+      if (open) {
+        const opened = timeLabel(person.openedAtISO);
+        line = (person.mode === 'edit' ? 'Edycja wizyty' : 'Nowa wizyta') + (person.date ? ' ' + dateLabel(person.date) : '') +
+          (opened ? ' · otwarta od ' + opened : '');
+        glyph = 'clock';
+      } else {
+        const known = openCardVisit?.id === person.patientId ? openCardVisit.day : undefined;
+        line = known === undefined ? '' : known ? 'Ostatnia wizyta ' + dateLabel(known) : 'Brak zapisanych wizyt';
+      }
+      const reason = open ? person.finishReason || (person.busy ? 'Poczekaj na zakończenie bieżącej operacji.' : '') : '';
+      const actions = open
+        ? [['return','Wróć do wizyty',true,false],['finish','Zakończ wizytę',false,!!reason]]
+        : [['open','Otwórz kartę',true,!!person.busy],['close','Zamknij kartę',false,!!person.busy]];
+      const markup = '<div class="vgs-open-main"><div class="vgs-open-head"><span class="vgs-open-kicker" id="vgs-open-kicker">' +
+        (open ? 'Wizyta w toku' : 'Otwarta karta') + '</span><span class="vgs-open-pill" data-tone="' + pill.tone + '">' + icon(pill.glyph) +
+        '<span></span></span></div><div class="vgs-open-identity"><strong class="vgs-open-name" id="vgs-open-name"></strong>' +
+        '<span class="vgs-open-meta"></span></div><p class="vgs-open-line">' + icon(glyph) + '<span></span></p></div>' +
+        '<div class="vgs-open-actions">' + actions.map(([key,, primary, disabled]) => '<button type="button" class="' +
+          (primary ? 'vgs-primary' : 'vgs-secondary') + '" data-open-card="' + key + '"' + (disabled ? ' disabled' : '') + '></button>').join('') +
+        '</div><p class="vgs-open-note"></p>';
+      const signature = markup + '\u0000' + [pill.label, name, meta, line, reason, ...actions.map(item => item[1])].join('\u0000');
+      if (signature === openCardMarkup && !box.hidden) return;
+      const focused = root.activeElement?.closest?.('[data-open-card]')?.dataset.openCard || '';
+      openCardMarkup = signature;
+      box.innerHTML = markup;
+      box.querySelector('.vgs-open-pill span').textContent = pill.label;
+      box.querySelector('.vgs-open-name').textContent = name;
+      box.querySelector('.vgs-open-meta').textContent = meta;
+      box.querySelector('.vgs-open-line span').textContent = line;
+      box.querySelector('.vgs-open-line').hidden = !line;
+      box.querySelector('.vgs-open-meta').hidden = !meta;
+      const note = box.querySelector('.vgs-open-note');
+      note.textContent = reason; note.hidden = !reason;
+      box.dataset.mode = open ? 'visit' : 'browse';
+      for (const [key, label] of actions) {
+        const button = box.querySelector('[data-open-card="' + key + '"]');
+        button.textContent = label;
+        if (key === 'finish' && reason) button.title = reason;
+        button.onclick = () => openEntry(() => options.openCard?.run?.(key, person.patientId, button));
+      }
+      box.hidden = false;
+      if (focused) box.querySelector('[data-open-card="' + focused + '"]:not(:disabled)')?.focus({preventScroll:true});
     }
     function recentMessage(content) {
       const item = element('li','vgs-recent-message');
@@ -1007,7 +1101,7 @@
         return runRefresh();
       }
       if (!current()) { destroy(); return; }
-      cancelRefresh(); updateDate();
+      cancelRefresh(); updateDate(); renderOpenCard();
       patients = new Map(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
       closeSearch(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
       schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
@@ -1024,6 +1118,7 @@
       }
       if (day !== civilDay(new Date())) { updateDate(); requestRefresh(); }
       else scheduleRefresh();
+      if (view === 'launch') renderOpenCard();
     }
     const visibilityObserver = new w.MutationObserver(visibilityChanged);
     function observeVisibility() {
@@ -1088,8 +1183,10 @@
     doc.addEventListener('focusin',offSearch,listen);
     doc.addEventListener('vilda:home-encounter-changed',() => {
       if (searchState) searchState.directory = null; // Active visits can change the action on a result row.
+      if (view === 'launch' && current()) renderOpenCard();
       requestRefresh();
     },listen);
+    doc.addEventListener('vilda:home-screen-changed',() => { if (view === 'launch' && current()) renderOpenCard(); },listen);
     function showView(next, focus = false) {
       if (!live()) return;
       view = next === 'office' ? 'office' : 'launch';

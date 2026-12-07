@@ -438,6 +438,103 @@
   margin-top: 1px
 }
 
+/* P-WIZYTA-ZMIANA-PACJENTA: okienko z nagłówka telefonu — pełne dane i otwarta wizyta. */
+.vilda-save-popover.vsp-patient {
+  width: 340px
+}
+.vilda-save-popover .vsp-identity {
+  gap: var(--space-12px);
+  padding: var(--space-14px) var(--space-16px);
+  border-bottom: .5px solid rgba(0,0,0,.06)
+}
+.vilda-save-popover .vsp-identity-avatar {
+  width: 44px;
+  height: 44px;
+  border-radius: 22px;
+  flex: none;
+  background: #08727b;
+  color: #fff;
+  font-size: 15px;
+  font-weight: 650;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center
+}
+.vilda-save-popover .vsp-identity-name {
+  display: block;
+  font-size: 17px;
+  font-weight: 650;
+  line-height: 21px;
+  color: #183f47
+}
+.vilda-save-popover .vsp-identity .vsp-action-sub {
+  font-size: 13.5px;
+  line-height: 18px;
+  color: #4f696e;
+  margin-top: 0
+}
+.vilda-save-popover .vsp-identity-open {
+  display: block;
+  margin-top: 4px;
+  font-size: 13.5px;
+  font-weight: 600;
+  line-height: 18px;
+  color: #00838d
+}
+.vilda-save-popover .vsp-visit {
+  padding: var(--space-12px) var(--space-16px);
+  background: #f4f8f8;
+  border-bottom: .5px solid rgba(0,0,0,.06)
+}
+.vilda-save-popover .vsp-visit-title {
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 19px;
+  color: #183f47
+}
+.vilda-save-popover .vsp-visit-sub {
+  font-size: 13px;
+  line-height: 17px;
+  color: #4f696e
+}
+.vilda-save-popover .vsp-visit-actions {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
+  gap: 10px;
+  margin-top: 10px
+}
+.vilda-save-popover .vsp-visit-btn {
+  min-height: 44px;
+  border: 1px solid #9fc9c9;
+  border-radius: 10px;
+  background: #fff;
+  color: #0b5f66;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  cursor: pointer
+}
+.vilda-save-popover .vsp-visit-btn.is-primary {
+  border-color: #00838d;
+  background: #00838d;
+  color: #fff
+}
+.vilda-save-popover .vsp-visit-btn[hidden] {
+  display: none
+}
+.vilda-save-popover .vsp-visit-btn:disabled {
+  opacity: .55;
+  cursor: default
+}
+.vilda-save-popover .vsp-visit-note {
+  margin-top: 8px;
+  font-size: 12.5px;
+  line-height: 17px;
+  color: #4f696e
+}
+.vilda-save-popover .vsp-visit-note[hidden] {
+  display: none
+}
 .vilda-save-popover .vsp-action-go {
   color: var(--primary);
   font-size: 17px;
@@ -1576,6 +1673,23 @@ body.chrome-drawer-open {
   color: var(--danger)!important
 }
 
+/* P-WIZYTA-ZMIANA-PACJENTA: przyciski wizyty w okienku nagłówka; globalna reguła .liquid-ios26 button ma !important. */
+.liquid-ios26 .vilda-save-popover .vsp-visit-btn {
+  background: #fff!important;
+  border: 1px solid #9fc9c9!important;
+  border-radius: 10px!important;
+  box-shadow: none!important;
+  backdrop-filter: none!important;
+  -webkit-backdrop-filter: none!important;
+  color: #0b5f66!important
+}
+
+.liquid-ios26 .vilda-save-popover .vsp-visit-btn.is-primary {
+  background: #00838d!important;
+  border-color: #00838d!important;
+  color: #fff!important
+}
+
 .liquid-ios26 .chrome-pro-badge[data-pro-state=active] {
   background: #ece8fb!important;
   color: #6d4bd8!important;
@@ -2589,6 +2703,16 @@ body.vilda-header-menu .chrome-drawer-head {
   line-height: 1.4;
   font-weight: 400
 }
+/* P-WIZYTA-ZMIANA-PACJENTA (makieta E1/E2): wiek i data urodzenia pod nazwiskiem. */
+.vilda-header-menu .chrome-menu-patient-copy .chrome-menu-patient-meta {
+  margin-top: -2px;
+  color: #4f696e;
+  font-size: 13px;
+  line-height: 1.35
+}
+.vilda-header-menu .chrome-menu-patient-copy .chrome-menu-patient-meta[hidden] {
+  display: none
+}
 .vilda-header-menu .chrome-reminders-btn[hidden] {display:none!important}
 .vilda-header-menu .chrome-reminders-btn[data-state=empty] .chrome-reminders-badge {display:none!important}
 .vilda-header-menu .chrome-menu-save-status {
@@ -3042,6 +3166,45 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
 }
 .vilda-header-menu .chrome-header-save-status[hidden] {
   display: none!important
+}
+/* P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): otwarta karta na telefonie —
+   linia 1: imię, inicjał nazwiska i wiek; linia 2: tryb i stan zapisu, słowem i ikoną. */
+.vilda-header-menu .chrome-header-save-lines {
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  min-width: 0
+}
+.vilda-header-menu .chrome-header-patient-line {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+  font-size: 15px;
+  font-weight: 650;
+  line-height: 18px;
+  color: #183f47
+}
+.vilda-header-menu .chrome-header-patient-line[hidden] {
+  display: none
+}
+.vilda-header-menu .chrome-header-save-status[data-header-patient] {
+  gap: 8px;
+  max-width: 236px;
+  padding: 0 10px
+}
+.vilda-header-menu .chrome-header-save-status[data-header-patient] [data-header-save-label] {
+  font-size: 12px;
+  font-weight: 600;
+  line-height: 15px
+}
+.vilda-header-menu .chrome-header-save-status[data-header-patient][data-save-state=hidden] {
+  background: #e9f5f2!important;
+  color: #087b7d!important
+}
+.vilda-header-menu .chrome-header-save-status[data-header-patient][data-header-kind] {
+  background: #edf3f5!important;
+  color: #2c5862!important
 }
 .vilda-header-menu .chrome-menu-patient-open :is(.sidebar-icon,.chrome-drawer-icon) {
   flex: 0 0 23px;
