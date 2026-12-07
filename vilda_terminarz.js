@@ -1233,7 +1233,15 @@ function tl() {
     setTimeout(_i, 700);
   }
   if (vault) {
-    if (typeof vault.onUnlock === 'function') vault.onUnlock(function () { TzReceivedUnlock = true; ready(); });
+    if (typeof vault.onUnlock === 'function') vault.onUnlock(function () {
+      TzReceivedUnlock = true;
+      // Native listeners finish opening the encrypted session before the calendar
+      // binds a read or a deferred action to it. A later lock supersedes this work.
+      var epoch = TzOwnerEpoch;
+      Promise.resolve().then(function () {
+        if (epoch === TzOwnerEpoch && tt() === vault && vault.isUnlocked()) ready();
+      });
+    });
     if (typeof vault.onLock === 'function') vault.onLock(function () { TzReceivedUnlock = false; xt(true); });
     if (typeof vault.onPatientNoteChanged === 'function') vault.onPatientNoteChanged(function () { G(); });
   }
