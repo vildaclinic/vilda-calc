@@ -97,6 +97,7 @@ Przed zmianą danych, łączenia źródeł, wygładzania, skal lub punktu pacjen
 - `app.html` jest powłoką SPA-lite; funkcjonalne strony działają w ramkach same-origin i samodzielnie.
 - Stan pacjenta w obrębie karty oraz stan konta mają różne cykle życia. Nie przenoś danych między `sessionStorage`, `localStorage`, IndexedDB i adapterami bez pełnej analizy.
 - Każda karta kliniczna powinna liczyć wyłącznie własne dane. Stan UI i wartości pochodne nie mogą bez potrzeby oznaczać danych pacjenta jako zmienionych.
+- Przed zmianą zapisu, poprawiania, usuwania, dat, przechowywania, eksportu albo udostępniania danych pacjenta przeczytaj [instrukcję dokumentacji medycznej (EDM)](docs/clinical/EDM_AGENT_GUIDE.md). Vilda jest na razie narzędziem wspomagającym decyzje terapeutyczne. Reguły dokumentacji bierzemy pod uwagę, a różnice z nimi prowadzimy w [liście rozbieżności](docs/clinical/EDM_ROZBIEZNOSCI.md) (decyzja właściciela z 2026-12-07).
 - Wydzielone moduły „Szacowanego spożycia energii” mają osobne odpowiedzialności:
   - `vilda_estimated_intake_input_model.js` — model wejściowy;
   - `vilda_estimated_intake.js` — model obliczeniowy;
