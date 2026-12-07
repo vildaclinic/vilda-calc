@@ -120,7 +120,8 @@ test('pacjent wczytany przed startowym odtworzeniem sesji nie dostaje migawki po
 
   // Nowa strona z klatkami wstrzymanymi (karta w tle): odtworzenie czeka na pierwszą klatkę.
   await page.evaluate(() => window.sessionStorage.setItem('__e2eWstrzymajKlatki', '1'));
-  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }));
+  // Klatki wstrzymane do końca logowania: test sam bada okno odtworzenia (bez czekania na jego koniec w pomocniku).
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }), { settle: false });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function'
     && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init'),
@@ -231,7 +232,8 @@ test('odświeżenie strony nadal przywraca niezapisaną zmianę wczytanego pacje
 
   // F5 z klatkami wstrzymanymi: nic nie wczytuje pacjenta przed odtworzeniem, więc odtworzenie idzie.
   await page.evaluate(() => window.sessionStorage.setItem('__e2eWstrzymajKlatki', '1'));
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'domcontentloaded' }));
+  // Klatki wstrzymane do końca logowania: test sam bada okno odtworzenia (bez czekania na jego koniec w pomocniku).
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'domcontentloaded' }), { settle: false });
   await page.waitForFunction(() => window.VildaInit
     && window.VildaInit.isInitialized('app:main-session-restore-init'),
   null, { polling: 100, timeout: 30_000 });
@@ -254,7 +256,8 @@ test('zapis nowego pacjenta przed startowym odtworzeniem sesji zamyka to odtworz
   await otworzZKontem(page);
 
   await page.evaluate(() => window.sessionStorage.setItem('__e2eWstrzymajKlatki', '1'));
-  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }));
+  // Klatki wstrzymane do końca logowania: test sam bada okno odtworzenia (bez czekania na jego koniec w pomocniku).
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }), { settle: false });
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.saveUserData === 'function'
     && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init')

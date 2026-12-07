@@ -72,6 +72,9 @@ async function captureSealedReload(owner, shared, main, holdAuth = false) {
   const fields = { shared: JSON.stringify(shared), main: JSON.stringify(main) };
   await owner.evaluate(fields => {
     const p = window.VildaPersistence;
+    // Bez autozapisu w tym oknie: inaczej zaplanowany zapis aplikacji nadpisuje starszą kopię shared,
+    // zanim koperta karty ją zaszyfruje, i scenariusz zależy od kolejności zdarzeń.
+    p.pauseAutosave(30_000);
     p.getStorage('patient-scoped').setItem(p.KEYS.SHARED_USER_DATA, fields.shared);
     p.getStorage('session').setItem(p.KEYS.MAIN_SESSION, fields.main);
     window.VildaPrzerwanaPraca.tabWorkWritten();

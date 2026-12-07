@@ -85,6 +85,14 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 860 }], ['tele
     await page.evaluate((lista) => {
       window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', JSON.parse(lista), { force: true });
     }, zapisana);
+    // Praca karty wraca po F5 z zaszyfrowanej koperty (#1217): przeładowanie dopiero, gdy koperta zawiera tę listę.
+    await expect.poll(() => page.evaluate(async (lista) => {
+      window.VildaPrzerwanaPraca?.tabWorkWritten?.();
+      const box = JSON.parse(sessionStorage.getItem('vilda-cold-tab-work-v1') || 'null');
+      if (!box) return false;
+      const kopia = await window.VildaVault.decryptPayloadForCurrentUser(box.iv, box.data);
+      return Object.values(kopia.scoped || {}).includes(lista);
+    }, zapisana), { message: 'koperta karty zawiera uszkodzoną listę przed F5' }).toBe(true);
 
     // F5 z uszkodzoną listą: monitor startuje (dawniej start przerywał się na tabeli).
     await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));

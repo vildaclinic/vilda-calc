@@ -31,7 +31,15 @@ export async function unlockFictionalAccount(page, password, userId, { keyboard 
   // storage layer has discarded the previous state, then the authenticated working copy may be restored. A scenario that
   // enters data waits for that window to close, as a clinician cannot type into the inert form (#1217). `settle: false`
   // keeps the window open for scenarios that inspect it.
+  // A scenario with a fixed or paused clock (page.clock.setFixedTime, pauseAt) never reaches the cleanup deadline; it
+  // does not wait here. The page clock is sampled twice across real time, without relying on the page's own timers.
+  let clockRuns = false;
   if (settle) {
+    const before = await page.evaluate(() => Date.now());
+    await new Promise(resolve => { setTimeout(resolve, 50); });
+    clockRuns = await page.evaluate(() => Date.now()) !== before;
+  }
+  if (clockRuns) {
     await page.waitForFunction(() => {
       const persistence = window.VildaPersistence;
       if (window.__vildaPersistRestoring || persistence?.isClearInProgress?.()) return false;
