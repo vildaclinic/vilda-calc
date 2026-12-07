@@ -118,7 +118,7 @@ function environment({ embedded = false, monitor = false, inlineGrowth = false, 
 }
 
 describe('restoring a confirmed main visit after login cleanup', () => {
-  function setup() {
+  function setup(page = 'index.html') {
     const e = environment(), user = { userId: 'fictional-owner' };
     const state = { clearing: true, visit: 1, revision: 1 };
     const timers = new Map();
@@ -131,7 +131,8 @@ describe('restoring a confirmed main visit after login cleanup', () => {
     e.context.Ot = vi.fn();
     e.win.setTimeout = cb => { timers.set(++next, cb); return next; };
     e.win.clearTimeout = id => timers.delete(id);
-    e.win.document.getElementById = id => id === 'basicGrowthName' ? {} : null;
+    const html = fs.readFileSync(new URL(`../../${page}`, import.meta.url), 'utf8');
+    e.win.document.getElementById = id => html.includes(`id="${id}"`) ? {} : null;
     e.win.vildaSession = { restore: vi.fn() };
     e.win.VildaPersistence.readMainSession = () => ({ visit: state.visit });
     e.win.VildaPersistence.isClearInProgress = () => state.clearing;
@@ -177,8 +178,13 @@ describe('restoring a confirmed main visit after login cleanup', () => {
     expect(e.win._vildaCurrentPatientId).toBeUndefined();
   });
 
-  it('restores exactly once when the same untouched visit is ready', () => {
-    const e = setup(); e.run(); e.run();
+  it.each(['przelicznik-jednostek.html', 'kalkulator-klirens.html'])('keeps the main visit out of %s', page => {
+    const e = setup(page); e.run(); e.run();
+    expect(e.restore).not.toHaveBeenCalled();
+  });
+
+  it.each(['index.html', 'docpro.html'])('restores the same untouched visit exactly once in %s', page => {
+    const e = setup(page); e.run(); e.run();
     expect(e.restore).toHaveBeenCalledOnce();
   });
 
