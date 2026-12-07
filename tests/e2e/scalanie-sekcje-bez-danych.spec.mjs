@@ -255,7 +255,7 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po s
       const u = await window.VildaVault.listUsers();
       await window.VildaVault.unlockUser(u[0].userId, pw);
     }, HASLO);
-    await A.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(A, HASLO, () => A.reload({ waitUntil: 'load' }));
     await gotowyKlirens(A);
     await A.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), x);
     await expect.poll(() => A.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
@@ -310,7 +310,7 @@ async function kartaKlirensu(context) {
     const u = await window.VildaVault.listUsers();
     await window.VildaVault.unlockUser(u[0].userId, pw);
   }, HASLO);
-  await karta.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(karta, HASLO, () => karta.reload({ waitUntil: 'load' }));
   await gotowyKlirens(karta);
   return karta;
 }

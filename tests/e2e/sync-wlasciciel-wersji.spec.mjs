@@ -506,7 +506,7 @@ test('„zabierz” czeka na poprawkę x1 w drugiej karcie (blokada X): x1 pod Y
   await b.goto('/index.html', { waitUntil: 'load' });
   await b.waitForFunction(() => Boolean(window.VildaVault));
   await b.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await b.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(b, HASLO, () => b.reload({ waitUntil: 'load' }));
   await b.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await b.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await b.waitForTimeout(1200);
@@ -653,7 +653,7 @@ test('„Scal pacjentów” Y → Z w drugiej karcie w trakcie synchronizacji z 
   await b.goto('/index.html', { waitUntil: 'load' });
   await b.waitForFunction(() => Boolean(window.VildaVault));
   await b.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await b.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(b, HASLO, () => b.reload({ waitUntil: 'load' }));
   await b.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await b.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await b.waitForTimeout(800);
