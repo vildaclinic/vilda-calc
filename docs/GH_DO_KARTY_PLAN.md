@@ -5,7 +5,7 @@ krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta za
 2026-12-02, rata 1 (reguły i dane) scalona (#1185); rata 2 (lista punktów, „Dodaj punkt z tej wizyty”, Włączenie) scalona
 (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bloku bez linków wizyty
 (decyzja właściciela 2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (zasady dokumentacji medycznej,
-decyzja właściciela 2026-12-07) w PR; etap 3: makieta zaakceptowana 2026-12-07.**
+decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07.**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -449,7 +449,7 @@ z pomiarów:
   R5/R6. `VildaGhPunktyKarta` zostaje w wersji 2; `VildaHomeGabinet.runVisitAction` zostaje w API Gabinetu, ale nic go
   już nie wywołuje (do decyzji: usunąć w osobnym PR). `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3, podwpis
   z 2026-12-05.
-- **4a, R-01 — bez zmian punktów poza wizytą (decyzja właściciela 2026-12-07; w PR).** Zasady dokumentacji medycznej
+- **4a, R-01 — bez zmian punktów poza wizytą (decyzja właściciela 2026-12-07; PR #1220).** Zasady dokumentacji medycznej
   (`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 1, rozbieżność R-01): punkty dodaje się, poprawia i usuwa tylko
   w rozpoczętej albo edytowanej wizycie. W „Tylko odczyt” blok nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”,
   „Edytuj” ani notki (makieta etapu 3, plansza E4). Przełącznik `DECYZJE.zmianyPozaWizyta = false`; kanał „poprawka”

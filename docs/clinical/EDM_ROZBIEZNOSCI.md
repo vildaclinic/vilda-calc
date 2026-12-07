@@ -22,7 +22,7 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Stan.** W „Tylko odczyt” najnowszej wizyty Karta pozwala dodać punkt wsteczny oraz poprawić i usunąć
   punkt. Zmiana zapisuje się jako poprawka pokazanej wizyty (P-GH-PUNKTY-KARTA, rata 3, #1205;
   `docs/PATIENT_VISITS.md`).
-- **Status.** Usunięte w Karcie 2026-12-07, gałąź `agent/gh-punkty-tylko-w-wizycie`. W „Tylko odczyt” blok
+- **Status.** Usunięte w Karcie 2026-12-07, PR #1220 (`agent/gh-punkty-tylko-w-wizycie`). W „Tylko odczyt” blok
   nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” ani notki (makieta etapu 3, plansza E4;
   `DECYZJE.zmianyPozaWizyta = false`). Kod kanału „poprawka” zostaje, nieosiągalny z interfejsu (decyzja 3 A).
   DocPro: R-10.
