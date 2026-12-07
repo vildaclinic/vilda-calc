@@ -48408,7 +48408,7 @@ w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-
 
 **Cofnięcie** = przełącznik `zmianyPozaWizyta` na `true` albo rewert PR (dane bez zmian; nic nie migruje).
 
-### 2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt” (R-01; SW 1.1.702, `vilda_gh_punkty_karta.js` 5 — wersja modułu 2, `vilda_patient_treatment_ui.js` 16)
+### 2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt” (R-01; SW 1.1.703, `vilda_gh_punkty_karta.js` 5 — wersja modułu 2, `vilda_patient_treatment_ui.js` 16)
 
 **Zmiana kliniczna: NIE. Zmiana funkcjonalna: tylko tekst dwóch komunikatów.** Blokada usunięcia jedynego punktu
 w otwartej wizycie (C3, decyzja 11 A, `DECYZJE.usuwanieOstatniegoWWizycie = false`) zostaje bez zmian. Po R-01
@@ -48435,9 +48435,9 @@ EDM, § 2 pkt 2) — osobna decyzja właściciela.
 `tekstUsuniecia`); e2e `home-gabinet-gh-punkty-edycja.spec.mjs` („Usuń punkt” nieaktywny z nowym powodem, bez „Tylko
 odczyt”, pola i „Zapisz zmiany” dostępne).
 
-**Wersje.** `npm run podbij-wersje` względem `audyt` `15ed122b`: `vilda_gh_punkty_karta.js` 4 → 5,
+**Wersje.** `npm run podbij-wersje` względem `audyt` `5c81ac6a` (po scaleniu #1190 i #1211): `vilda_gh_punkty_karta.js` 4 → 5,
 `vilda_patient_treatment_ui.js` 15 → 16 (tylko `GH_POINTS_SRC`; `index.html`), precache (append-only), `SW_VERSION`
-1.1.701 → 1.1.702 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji
+1.1.702 → 1.1.703 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji
 w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 
 **Cofnięcie** = rewert PR (dane bez zmian).
