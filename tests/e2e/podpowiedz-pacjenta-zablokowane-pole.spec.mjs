@@ -34,7 +34,10 @@ async function gotowe(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked());
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.waitForFunction(() => typeof window.saveUserData === 'function' && Boolean(window.VildaPolaTozsamosci));
-  await page.waitForTimeout(1200);
+  await page.waitForFunction(() => window.VildaPersistence && window.VildaDataImportExport
+    && !window.VildaPersistence.isAutosaveSuppressed()
+    && !window.VildaDataImportExport.isMainSessionAutosavePaused()
+    && !window.VildaDataImportExport.isMainSessionRestorePending());
 }
 
 function wpisz(page, pola) {
@@ -110,6 +113,7 @@ test('zablokowane pole tożsamości nie otwiera podpowiedzi pacjenta; wolne pole
 
   // Pierwsza wizyta: zapis tworzy pacjentkę, a pola tożsamości stają się „z kartoteki".
   await wpisz(page, { lastName: 'Fikcyjna', firstName: 'Ewa', sex: 'F', age: '9', ageMonths: '2', weight: '30', height: '134' });
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await page.waitForTimeout(800);
   await expect.poll(async () => (await stan(page)).lastNameRo, { message: 'po zapisie nazwisko jest tylko do odczytu' }).toBe(true);
@@ -176,6 +180,7 @@ test('docpro.html: to samo zachowanie na drugiej stronie, z kontrolą pozytywną
   test.setTimeout(120_000);
   await otworzZKontem(page);
   await wpisz(page, { lastName: 'Fikcyjny', firstName: 'Jan', sex: 'M', age: '7', ageMonths: '0', weight: '24', height: '121' });
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await page.waitForTimeout(800);
   await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
