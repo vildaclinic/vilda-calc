@@ -88,11 +88,15 @@ async function otworzZPacjentka(page) {
 }
 
 async function wpiszPunktyTerapii(page, punkty) {
-  await page.evaluate((p) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', p, { force: true });
-    window.ghTherapyPoints = p;
+  // Po odblokowaniu pusty formularz kończy czyszczenie poprzedniej sesji.
+  await page.waitForFunction(() => !window.isGhAdvancedImportSuppressed()
+    && !window.VildaPersistence.isAutosaveSuppressed());
+  const receipt = await page.evaluate(async points => {
+    const saved = window.VildaGhPunkty.zapisz(points);
+    await window.importTherapyPointsToAdvancedGrowth();
+    return saved.modul;
   }, punkty);
-  await page.evaluate(() => window.importTherapyPointsToAdvancedGrowth());
+  expect(receipt).toBe(true);
 }
 
 async function zapiszWczytajOdtworz(page) {
