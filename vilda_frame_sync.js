@@ -24,6 +24,23 @@ function Fs_joinLivePanel(){
   }).catch(()=>{Fs_koniec(loading)});
   return true;
 }
-function _(){var n=w(),t=p();if(n===t){m();return}if(n&&!t){if(Fs_przywracanie){Fs_ponownie=!0;return}if(Fs_startTrwa()){Fs_poStarcie();return}var s=u();if(s&&s.tryRestoreSession)try{var z=Fs_przywracanie=Promise.resolve(s.tryRestoreSession()).then(function(){Fs_koniec(z)?_():m()}).catch(function(){Fs_koniec(z);a()});return}catch{Fs_przywracanie=null;a();return}if(!Fs_joinLivePanel())a()}else Fs_usuwa()||a()}function Fs_usuwa(){var s=u();try{return!!(s&&typeof s.isRemovingCurrentUser=="function"&&s.isRemovingCurrentUser())}catch{return!1}}function g(n){!n||n.type!=="auth-changed"||n.sender===c||_()}r&&(r.onmessage=function(n){g(n&&n.data)}),e.addEventListener("storage",function(n){if(!(!n||n.key!==h||!n.newValue)){var t=null;try{t=JSON.parse(n.newValue)}catch{t=null}g(t)}}),e.addEventListener("vilda:user-state-cleared",i),e.addEventListener("vilda:guest-mode-changed",i);var o=!1;function d(){if(!o){var n=u();if(n){o=!0;try{n.onUnlock&&n.onUnlock(function(t){t&&t.trigger==="login"&&i()})}catch{}try{n.onLock&&n.onLock(function(){i()})}catch{}}}}if(v?.readyState==="loading")v.addEventListener("DOMContentLoaded",Fs_joinLivePanel,{once:true});
+// A verified password can install the local key before the native login
+// publishes its tab hint. A sibling notification during that interval must
+// be reconciled after this same document finishes unlocking or locking.
+var Fs_pendingLocalUnlock=false;
+function Fs_waitForLocalUnlock(){
+  var vault=u();
+  if(!o || vault?.isUnlockSettled?.()!==false ||
+     typeof vault.onUnlock!=="function" || typeof vault.onLock!=="function")return false;
+  Fs_pendingLocalUnlock=true;
+  return true;
+}
+function Fs_recheckLocalUnlock(){
+  if(!Fs_pendingLocalUnlock)return;
+  Fs_pendingLocalUnlock=false;
+  // The native marker becomes current after all synchronous listeners finish.
+  Promise.resolve().then(_);
+}
+function _(){var n=w(),t=p();if(n===t){m();return}if(n&&!t){if(Fs_przywracanie){Fs_ponownie=!0;return}if(Fs_startTrwa()){Fs_poStarcie();return}var s=u();if(s&&s.tryRestoreSession)try{var z=Fs_przywracanie=Promise.resolve(s.tryRestoreSession()).then(function(){Fs_koniec(z)?_():m()}).catch(function(){Fs_koniec(z);a()});return}catch{Fs_przywracanie=null;a();return}if(!Fs_joinLivePanel())a()}else Fs_usuwa()||Fs_waitForLocalUnlock()||a()}function Fs_usuwa(){var s=u();try{return!!(s&&typeof s.isRemovingCurrentUser=="function"&&s.isRemovingCurrentUser())}catch{return!1}}function g(n){!n||n.type!=="auth-changed"||n.sender===c||_()}r&&(r.onmessage=function(n){g(n&&n.data)}),e.addEventListener("storage",function(n){if(!(!n||n.key!==h||!n.newValue)){var t=null;try{t=JSON.parse(n.newValue)}catch{t=null}g(t)}}),e.addEventListener("vilda:user-state-cleared",i),e.addEventListener("vilda:guest-mode-changed",i);var o=!1;function d(){if(!o){var n=u();if(n){o=!0;try{n.onUnlock&&n.onUnlock(function(t){Fs_recheckLocalUnlock();t&&t.trigger==="login"&&i()})}catch{}try{n.onLock&&n.onLock(function(){Fs_recheckLocalUnlock();i()})}catch{}}}}if(v?.readyState==="loading")v.addEventListener("DOMContentLoaded",Fs_joinLivePanel,{once:true});
 else Fs_joinLivePanel();
 if(d(),!o){v&&v.addEventListener("vilda:auth-loaded",d);var E=0,L=e.setInterval(function(){d(),(o||++E>40)&&e.clearInterval(L)},250)}e.VildaFrameSync={ping:y,resync:_,sender:c}})(typeof window<"u"?window:this);

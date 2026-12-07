@@ -185,6 +185,57 @@ describe('vilda_frame_sync.js (prawdziwy plik): jedno przywrócenie sesji w pane
     expect({ proby, odbl, reload, panel }).toEqual({ proby: 1, odbl: ['restore'], reload: 0, panel: true });
   }, 30_000);
 
+  it('nie przeładowuje dokumentu po sygnale innej ramki między przyjęciem hasła a opublikowaniem sesji', async () => {
+    const { P, U } = await powlokaIPanel();
+    const gate = wstrzymajKrypto(P, { metoda: 'decrypt', gdy: () => P.v.isUnlocked() });
+    const login = P.v.unlockUser(P.A.userId, P.A.haslo);
+    await doczekaj(gate.osiagnieta, 'odszyfrowanie po instalacji klucza, przed zapisaniem wskazówki');
+    expect(P.v.isUnlockSettled()).toBe(false);
+    expect(P.win.sessionStorage.getItem(SESJA)).toBeNull();
+
+    const chan = new U.win.BroadcastChannel('vilda-auth');
+    const session = P.win.VildaSession;
+    async function signal() {
+      const before = session.hasSessionKey.mock.calls.length;
+      chan.postMessage({ type: 'auth-changed', sender: 'inna-fikcyjna-ramka' });
+      await czekajNa(() => session.hasSessionKey.mock.calls.length > before, 'sygnał odebrany przez powłokę');
+    }
+    await signal();
+    await signal();
+    expect(P.przeladowania()).toBe(0);
+    const checks = session.hasSessionKey.mock.calls.length;
+    gate.zwolnij();
+    await doczekaj(login, 'poprawne hasło w tym samym dokumencie');
+    expect(session.hasSessionKey.mock.calls.length).toBeGreaterThan(checks);
+    expect(P.v.getCurrentUser().userId).toBe(P.A.userId);
+    expect(P.v.isUnlockSettled()).toBe(true);
+    expect(P.przeladowania()).toBe(0);
+
+    // Once authentication is settled, a genuinely removed tab session still
+    // takes the existing reload path. No new authority can come from a ping.
+    P.win.sessionStorage.removeItem(SESJA);
+    await signal();
+    expect(P.przeladowania()).toBe(1);
+    chan.close();
+  }, 30_000);
+
+  it('zablokowanie tej karty wygrywa z nieukończonym logowaniem i oczekującym powiadomieniem ramki', async () => {
+    const { P } = await powlokaIPanel();
+    const gate = wstrzymajKrypto(P, { metoda: 'decrypt', gdy: () => P.v.isUnlocked() });
+    const login = P.v.unlockUser(P.A.userId, P.A.haslo);
+    await doczekaj(gate.osiagnieta, 'logowanie oczekuje na odszyfrowanie w tej karcie');
+    P.win.VildaFrameSync.resync();
+    expect(P.przeladowania()).toBe(0);
+    P.zablokuj('manual');
+    const rejected = expect(login).rejects.toThrow();
+    gate.zwolnij();
+    await rejected;
+    expect(P.v.isUnlocked()).toBe(false);
+    expect(P.v.getCurrentUser()).toBeNull();
+    expect(P.win.sessionStorage.getItem(SESJA)).toBeNull();
+    expect(P.przeladowania()).toBe(0);
+  }, 30_000);
+
   it('wznawia roboczą wizytę dopiero po zakończeniu wszystkich kroków odblokowania panelu', async () => {
     const u = await powlokaIPanel();
     const panel = u.U.v;
