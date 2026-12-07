@@ -98,6 +98,28 @@ afterEach(() => {
 });
 
 describe('native encrypted pending-load abandonment', () => {
+  it('applies the confirmed account handoff after its cold document initially found no intent', async () => {
+    const h = await fixture();
+    expect(h.consumer()()).toBe(true);
+    await h.intents.prepare(KIND, { patientId: h.records.B.patientId });
+    const resume = userId => h.document.dispatchEvent(new CustomEvent('vilda:tab-work-restored', { detail: { userId } }));
+    resume('fictional-other-owner');
+    await flush();
+    expect(h.applied).toEqual([]);
+    const loaded = new Promise(resolve => h.document.addEventListener('vilda:patient-loaded', resolve, { once: true }));
+    resume(h.vault.getCurrentUser().userId);
+    await loaded;
+    expect(h.session.getItem(KEY)).toBeNull();
+    // Replaying the notification cannot give a completed consumer a second handoff.
+    const next = await h.intents.prepare(KIND, { patientId: h.records.C.patientId });
+    resume(h.vault.getCurrentUser().userId);
+    await flush();
+    expect(h.applied).toEqual([payload('B').name]);
+    expect(h.published).toEqual([h.records.B.patientId]);
+    expect(h.session.getItem(KEY)).toBe(next.raw);
+  });
+
+
   it.each(['decrypt', 'open'])('a native C load during %s cannot leave B available to a fresh actual consumer', async phase => {
     const h = await fixture(), receipt = await h.intents.prepare(KIND, { patientId: h.records.B.patientId }), held = h.hold(phase);
     h.consumer()();
