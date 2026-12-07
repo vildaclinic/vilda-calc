@@ -12,7 +12,7 @@ async function odrzucCookies(ctx) {
   if (await przycisk.isVisible()) await przycisk.click();
 }
 
-async function fikcyjneKonto(page) {
+async function utworzFikcyjneKonto(page) {
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1',
       JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
@@ -21,6 +21,10 @@ async function fikcyjneKonto(page) {
   await page.waitForFunction(() => Boolean(window.VildaVault));
   await page.evaluate(password => window.VildaVault.createUser(password,
     { label: 'Fikcyjne konto testu wskazania klinicznego', iterations: 10000 }), HASLO);
+}
+
+async function otworzSamodzielnie(page) {
+  await utworzFikcyjneKonto(page);
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowyStart(page);
   await odrzucCookies(page);
@@ -42,7 +46,7 @@ async function ramka(page, tytul) {
 }
 
 async function otworzPowloke(page, waitUntil = 'load') {
-  await fikcyjneKonto(page);
+  await utworzFikcyjneKonto(page);
   await navigateAsFictionalAccount(page, HASLO, () => page.goto('/app.html#/start', { waitUntil }));
   await odrzucCookies(page);
   const start = await ramka(page, 'Start');
@@ -109,7 +113,7 @@ async function sprawdzCieplyFormularz(lab) {
 }
 
 test('standalone: baner Cole otwiera właściwe wskazanie laboratoryjne', async ({ page }) => {
-  await fikcyjneKonto(page);
+  await otworzSamodzielnie(page);
   const link = await banerCole(page);
   await navigateAsFictionalAccount(page, HASLO, async () => {
     await link.click();
@@ -118,7 +122,7 @@ test('standalone: baner Cole otwiera właściwe wskazanie laboratoryjne', async 
   await sprawdzWskazanie(page);
 });
 
-test('powłoka: baner Cole przekazuje wskazanie przy pierwszym otwarciu panelu lab', async ({ page }) => {
+test('powłoka: baner Cole przekazuje wskazanie przed pierwszym załadowaniem panelu lab', async ({ page }) => {
   let zwolnijLab;
   let rozpoczetOdczytLab = false;
   const oczekujNaKlik = new Promise((resolve) => { zwolnijLab = resolve; });
@@ -130,8 +134,12 @@ test('powłoka: baner Cole przekazuje wskazanie przy pierwszym otwarciu panelu l
   try {
     const start = await otworzPowloke(page, 'domcontentloaded');
     const link = await banerCole(start);
+    // Rozpocznij rzeczywiste pobranie. Edycja formularza na Start celowo
+    // wstrzymuje spekulacyjne ładowanie paneli w tle.
+    await zwyklaNawigacja(page, 'przelicznik-jednostek.html');
     await expect.poll(() => rozpoczetOdczytLab,
       { message: 'dokument lab jest nadal w trakcie pobierania w chwili kliknięcia baneru' }).toBe(true);
+    await zwyklaNawigacja(page, 'index.html');
     await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).not.toBeVisible();
     await link.click();
   } finally { zwolnijLab(); }
@@ -177,6 +185,10 @@ test('powłoka: Forward ponawia wskazanie z baneru, a F5 zachowuje jego cel', as
   await expect(page).toHaveURL(/\/app\.html#\/lab(?:\?|$)/);
   await sprawdzWskazanie(lab);
   await sprawdzCieplyFormularz(lab);
+  const owner = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
-  await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
+  const restoredLab = await ramka(page, 'Jednostki laboratoryjne');
+  await restoredLab.waitForFunction(id => window.VildaVault?.getCurrentUser()?.userId === id
+    && window.VildaVault?.isUnlockSettled?.(), owner);
+  await sprawdzWskazanie(restoredLab);
 });
