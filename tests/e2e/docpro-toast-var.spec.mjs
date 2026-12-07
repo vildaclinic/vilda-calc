@@ -37,26 +37,24 @@ async function otworzDocpro(page) {
 }
 
 /* Stan toastu VAR; „widoczny" = wyświetlony i nieprzezroczysty. */
-const toastVar = (page) => page.evaluate(() => {
+function widocznyToast() {
   const t = document.getElementById('varTooltip');
-  if (!t) return { jest: false, widoczny: false };
+  if (!t || t.style.display === 'none' || t.style.opacity === '0') return null;
   const r = t.getBoundingClientRect();
   return {
-    jest: true,
-    widoczny: t.style.display !== 'none' && t.style.opacity !== '0',
     tekst: t.textContent,
     lewa: r.left,
     prawa: r.right,
     srodek: r.left + r.width / 2,
   };
-});
+}
 
 /* Próbkuje toast przez `ms` — debounce toastu to 800 ms, więc okno musi być dłuższe. */
 async function probkuj(page, ms) {
   const probki = [];
   const koniec = Date.now() + ms;
   while (Date.now() < koniec) {
-    probki.push(await toastVar(page));
+    probki.push(await page.evaluate(widocznyToast));
     await page.waitForTimeout(100);
   }
   return probki;
@@ -87,7 +85,7 @@ test('pusty docpro: „Wyczyść wszystkie pola" nie pokazuje toastu VAR przy le
   // przeliczyły się (bez tego test przeszedłby pusto, gdyby zdarzenia przestały lecieć).
   expect(await resultUpdates.evaluate(updates => updates.count)).toBeGreaterThan(0);
   await expect(page.locator('#varResult')).toContainText('Uzupełnij wiek i masę ciała');
-  expect(probki.filter((p) => p.widoczny), JSON.stringify(probki.filter((p) => p.widoczny)[0] || null)).toEqual([]);
+  expect(probki.filter(Boolean)).toEqual([]);
   expect(bledyStrony).toEqual([]);
 });
 
@@ -103,10 +101,12 @@ test('widoczna sekcja VAR: toast „Zalecenia zostały uaktualnione" nadal dzia�
   await page.selectOption('#infectionSelect', 'ospawietrzna');
   await page.waitForTimeout(3200); // toast z samego wyboru infekcji gaśnie (0,8 s + 2 s + 0,2 s)
   await page.fill('#age', '6');
-  await page.fill('#weight', '21');
-
-  await expect.poll(async () => (await toastVar(page)).widoczny, { timeout: 3000 }).toBe(true);
-  const toast = await toastVar(page);
+  // Zachowaj geometrię w klatce, w której komunikat jest widoczny.
+  const [pomiar] = await Promise.all([
+    page.waitForFunction(widocznyToast, null, { timeout: 10000 }),
+    page.fill('#weight', '21'),
+  ]);
+  const toast = await pomiar.jsonValue();
   const { szerokosc, srodekKarty } = await page.evaluate(() => {
     const r = document.getElementById('fluCard').getBoundingClientRect();
     return { szerokosc: document.documentElement.clientWidth, srodekKarty: r.left + r.width / 2 };
