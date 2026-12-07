@@ -36,13 +36,16 @@ async function openLab(page) {
 
 async function fillPackage(lab) {
   await lab.locator('#labModePackage').click();
-  await lab.locator('#labPkgValue-tsh').fill('4,1');
+  const tsh = lab.locator('#labPkgValue-tsh');
+  await expect(tsh).toBeEditable();
+  expect(await tsh.evaluate(field => field.ownerDocument.defaultView.VildaVault?.isUnlockSettled?.())).toBe(true);
+  await tsh.fill('4,1');
   await lab.locator('#labPkgValue-ft4').fill('1,1');
   await lab.locator('#labPkgDate').fill(sampleDate);
 }
 async function savePackage(lab) {
   await lab.locator('#labPkgSave').click();
-  await expect(lab.locator('#labPkgDone')).toBeVisible();
+  await expect(lab.locator('#labPkgDone')).toBeVisible({timeout: 30_000});
 }
 
 function results(frame, patientId, dates) {

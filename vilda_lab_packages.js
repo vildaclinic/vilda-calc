@@ -895,6 +895,11 @@
     var REFRESH_DELAY_MS = 120;
     var VAULT_WAIT_MS = 5000;
     var GATES = {
+      restoring: {
+        title: 'Otwieranie wizyty',
+        text: 'Trwa odblokowywanie danych tej wizyty.',
+        action: ''
+      },
       locked: {
         title: 'Pakiety badań są dostępne po zalogowaniu',
         text: 'Pakiet zapisuje wyniki w karcie pacjenta, dlatego wymaga konta. Pojedyncze badanie przeliczysz i ocenisz jak dotąd, bez logowania.',
@@ -1043,12 +1048,23 @@
           return page && typeof page.ownAssessmentKind === 'function' ? page.ownAssessmentKind(analyteId) || '' : '';
         } catch (_) { return ''; }
       }
+      // A visit writer must take its ticket from this document's unlocked vault.
+      // The parent can already own the account while the visible lab is still joining it.
+      function waitingForVisitOwner() {
+        try {
+          var host = w.parent, pane = w.frameElement;
+          if (!w.VildaLabVisitBinding || w.VildaSession?.isGuestMode?.() || host === w || !host?.VildaShell ||
+              !pane?.matches?.('iframe.app-pane') || !pane.isConnected || pane.contentWindow !== w ||
+              pane.hidden || pane.getAttribute('aria-hidden') === 'true' || !host.VildaVault?.isUnlockSettled?.()) return false;
+          return !w.VildaVault?.isUnlockSettled?.() || w.VildaVault.getCurrentUser()?.userId !== host.VildaVault.getCurrentUser()?.userId;
+        } catch (_) { return false; }
+      }
       function context() {
         var patient = sessionPatient();
         var name = patient && typeof patient.name === 'string' ? patient.name.trim() : '';
         var pid = patientId();
         var gate = !model() || !converter() || !snapshot() || !runtimeReady() || !state.pkg ? 'unavailable'
-          : !loggedIn() ? 'locked' : !(pid && name) ? 'no-patient' : !state.rows.length ? 'empty' : '';
+          : waitingForVisitOwner() ? 'restoring' : !loggedIn() ? 'locked' : !(pid && name) ? 'no-patient' : !state.rows.length ? 'empty' : '';
         return { gate: gate, pid: gate ? null : String(pid), name: name, sessionPatient: patient };
       }
 
@@ -2763,6 +2779,7 @@
         state.mode = mode === 'package' ? 'package' : 'single';
         // Wejście w pakiet czyta wyniki pacjenta od nowa — w trybie pojedynczym mógł dojść przypięty wynik.
         if (entering) {
+          if (waitingForVisitOwner()) Promise.resolve(w.VildaSession?.ensureAuthLoaded?.()).then(schedule, schedule);
           state.previousFor = null;
           // The retained panel may return under another visit of the same patient.
           // Start the fresh form before obtaining its new origin.
@@ -2817,7 +2834,7 @@
         }
         singleBtn.addEventListener('click', function () { setMode('single'); });
         packageBtn.addEventListener('click', function () { setMode('package', true); });
-        ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:patient-loaded', 'vilda:zrodlo-pacjenta-zmienione', 'vilda:lab-pending-result-changed'].forEach(function (type) {
+        ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:auth-boot-settled', 'vilda:auth-hidden', 'vilda:patient-loaded', 'vilda:zrodlo-pacjenta-zmienione', 'vilda:lab-pending-result-changed'].forEach(function (type) {
           doc.addEventListener(type, schedule);
         });
         w.addEventListener('vilda:user-state-cleared', function () { clearValues(false); schedule(); });
