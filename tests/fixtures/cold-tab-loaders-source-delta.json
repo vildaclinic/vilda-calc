@@ -37,7 +37,7 @@
   },
   "vilda_session_bridge.js": {
     "baseSHA256": "3fd396a5843d952ff031ec49c68fc35d0b743d572282572ffab118f7605cc7b3",
-    "integratedSHA256": "1075b51d9838cd56fbef8bff54f97067d957ff41693a207e5fef518d4a734057",
+    "integratedSHA256": "221a37a16d16a43c182e4274bf432f961ce6d9a8f813f64534ed648819cd4299",
     "changes": [
       {
         "offset": 2527,
@@ -58,6 +58,11 @@
         "offset": 9810,
         "before": "n.VildaPatientSgaUI&&n.VildaVault&&n.VildaProAccess",
         "after": "n.VildaPatientSgaUI&&n.VildaPrzerwanaPraca&&n.VildaVault&&n.VildaProAccess"
+      },
+      {
+        "offset": 11967,
+        "before": "7",
+        "after": "8"
       },
       {
         "offset": 15731,

@@ -1317,7 +1317,7 @@
  },
  "vilda_data_import_export.js": {
   "v": 144,
-  "sha256": "39ac6852d587040db16c9b20f3fe4c3d150a87828cfa653245562360685e7f70"
+  "sha256": "b8ee736f8b4c53f77d5a76236dd8618ffbb11ddd534e9c359a0992bdd83bd0aa"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1960,8 +1960,8 @@
   "sha256": "70e9784e63bd9c4ec6c83f3fcd8497b3fc927919981ed47d435d1570403705e6"
  },
  "vilda_panel_pacjent.js": {
-  "v": 5,
-  "sha256": "703c0fed15df985a3fd0716af17b5abb15527f82f080c1cbb2926ce4118e1f9f"
+  "v": 6,
+  "sha256": "04333359fea42eb0b7a4d944080633400919077ee6a46369fd878a7385dfcee1"
  },
  "vilda_patient_checkpoint.js": {
   "v": 1,
@@ -2113,7 +2113,7 @@
  },
  "vilda_przerwana_praca.js": {
   "v": 2,
-  "sha256": "0f1a0e812e7c9e472b9de088c18a428a236d01a905bf0cc6f90a3b36e37a743b"
+  "sha256": "2b4ac9d43b71e19fbe742895b250e3cb477a1e77ddab997957dfc05e13c1cf82"
  },
  "vilda_pubertal_status.js": {
   "v": 6,
@@ -2196,8 +2196,8 @@
   "sha256": "5caeafa2dcc83cbaa98ce7add635ee15addfeec802d98065fe0877372c1f2af7"
  },
  "vilda_save_status_indicator.js": {
-  "v": 57,
-  "sha256": "18158075ff006ba7bb18d03ce9b316a1dfbbbafd4e805e9d7153dd643c8354b0"
+  "v": 58,
+  "sha256": "a8fd3950110deb64f957b838d53483f1ba05bb3a240a9353c66dcadc7839a5cc"
  },
  "vilda_schowek.js": {
   "v": 5,
@@ -2213,7 +2213,7 @@
  },
  "vilda_session_bridge.js": {
   "v": 294,
-  "sha256": "1075b51d9838cd56fbef8bff54f97067d957ff41693a207e5fef518d4a734057"
+  "sha256": "221a37a16d16a43c182e4274bf432f961ce6d9a8f813f64534ed648819cd4299"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
