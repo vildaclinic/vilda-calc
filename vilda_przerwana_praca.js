@@ -1025,7 +1025,10 @@
   function replayForPanel(peer) {
     try {
       const receipt = restoredTab, el = peer?.frameElement;
-      if (w.top !== w || !receipt || !peer?.VildaAuthUI?.isBootReady?.() || !el || !el.isConnected || el.hidden || el.getAttribute("aria-hidden") === "true" ||
+      // The panel can read its identity while native unlock is still arming
+      // the session fence. Only the final notification can authorize its form.
+      if (w.top !== w || !receipt || !peer?.VildaAuthUI?.isBootReady?.() || !peer.VildaVault?.isUnlockSettled?.() ||
+          !el || !el.isConnected || el.hidden || el.getAttribute("aria-hidden") === "true" ||
           el.ownerDocument !== dok() || el.contentWindow !== peer || Date.now() >= receipt.until ||
           activeIdentity() !== receipt.userId || karta() !== receipt.tabId ||
           czytaj(sesyjny(), KLUCZ_PACJENTA) !== receipt.patient) return false;
