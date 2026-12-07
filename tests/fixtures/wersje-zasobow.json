@@ -1317,7 +1317,7 @@
  },
  "vilda_data_import_export.js": {
   "v": 144,
-  "sha256": "f48d2c29df8b9c1dbe43e4ed43b5dba50328b1bc4a5588ecf67d8a20020cd50d"
+  "sha256": "4a03e4cc86a2000434326a2f6fe2a143fe3a190ffc6df27f14501a654a3c0df5"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -2113,7 +2113,7 @@
  },
  "vilda_przerwana_praca.js": {
   "v": 2,
-  "sha256": "2b4ac9d43b71e19fbe742895b250e3cb477a1e77ddab997957dfc05e13c1cf82"
+  "sha256": "e77121faf6aa893ca37ba94bf2910623aa75cab014eb142b3fe172581504e606"
  },
  "vilda_pubertal_status.js": {
   "v": 6,

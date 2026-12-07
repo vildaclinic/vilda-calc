@@ -184,8 +184,13 @@
   },
   "vilda_data_import_export.js": {
     "baseSHA256": "e95b0106e3716aed87f2a046cb93ef54c11ce2460aff3801ccb2462eaf04953e",
-    "integratedSHA256": "f48d2c29df8b9c1dbe43e4ed43b5dba50328b1bc4a5588ecf67d8a20020cd50d",
+    "integratedSHA256": "4a03e4cc86a2000434326a2f6fe2a143fe3a190ffc6df27f14501a654a3c0df5",
     "changes": [
+      {
+        "offset": 130356,
+        "before": "",
+        "after": "if(nativeSave&&saveReceipt.referenceVerified&&typeof r.VildaPrzerwanaPraca?.sealAfterPatientSave===\"function\"){\n  const ownsSave=()=>operationSequence===latestCommittedSaveSequence&&saveReceiptScopeCurrent(saveReceiptScope,s)&&\n    mainSessionPatientId()===s.patientId&&mainSessionWriteAuthorityCurrent(saveWriterAuthority);\n  // The clinical write already succeeded. Its tab checkpoint may fail or lose\n  // ownership without turning that durable receipt into a request to retry.\n  try{return Promise.resolve(r.VildaPrzerwanaPraca.sealAfterPatientSave(ownsSave)).catch(error=>l(\"vilda_data_import_export:saveUserData:tab-checkpoint\",error))}\n  catch(error){l(\"vilda_data_import_export:saveUserData:tab-checkpoint\",error)}\n}\n"
+      },
       {
         "offset": 152944,
         "before": "",
