@@ -1473,7 +1473,7 @@ function Sn_continueStandaloneVisit(reservation){
     if(!current())return;
     const win=Gp_w("start"),home=win?.VildaHomeGabinet;
     if(Date.now()>=deadline){notice();return}
-    if(!win?.VildaAuthUI?.isBootReady()||!win.VildaVault?.isUnlocked()||!home?.isAvailable()||
+    if(!win?.VildaAuthUI?.isBootReady()||!win.VildaVault?.isUnlockSettled?.()||!home?.isAvailable()||
         win.VildaDataImportExport?.isMainSessionRestorePending()||win.__vildaPersistRestoring){
       a.setTimeout(resume,C);return;
     }
