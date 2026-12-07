@@ -105,7 +105,7 @@ function se(e,t){try{const r=Number(t),n=Date.now()+(Number.isFinite(r)&&r>0?r:0
     if(panel&&typeof panel.canWriteSession==="function")return !panel.canWriteSession();
     return !!(panel&&typeof panel.nieaktualny==="function"&&panel.nieaktualny());
   }catch{return true}
-}function Gp5l(){try{return!!i.__vildaLustroWpis}catch{return!1}}function we(e){const t=V();try{return i.__vildaPersistRestoring=!0,typeof e=="function"?e():void 0}finally{try{i.__vildaPersistRestoring=t}catch(r){}}}function ie(e,t,r,n){try{if(!e||!i||typeof i.dispatchEvent!="function")return!1;const o=Date.now();if(r){const E=Number(i[r]||0),S=Number(n??150);if(E&&o-E<S)return!1;i[r]=o}const c=Object.assign({clearedAtISO:new Date(o).toISOString(),adapterVersion:K},t&&typeof t=="object"?t:{});let u=null;return typeof i.CustomEvent=="function"?u=new i.CustomEvent(e,{detail:c}):i.document&&typeof i.document.createEvent=="function"?(u=i.document.createEvent("CustomEvent"),u.initCustomEvent(e,!1,!1,c)):typeof i.Event=="function"&&(u=new i.Event(e),u.detail=c),u?(i.dispatchEvent(u),!0):!1}catch{return!1}}function ce(e){return ie("vilda:user-state-cleared",e,"__vildaLastUserStateClearedEventAt",150)}function ae(e){return ie("vilda:module-state-cleared",e,null,0)}function k(e){const t=e&&typeof e=="object"&&!Array.isArray(e)?e:{},r=t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return r.v=1,r.byId=r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},r.byName=r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},r.radio=r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},r.datasetById=r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},r.globals=r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{},t[_]=r,t}function je(){try{if(M()||R())return!1;const e=T("local"),t=T("session");if(!e||!t)return!1;const r=e.getItem(a.SHARED_USER_DATA);return r==null||r===""?!1:(t.getItem(a.SHARED_USER_DATA)==null&&t.setItem(a.SHARED_USER_DATA,r),e.removeItem(a.SHARED_USER_DATA),!0)}catch{return!1}}je();function Ge(){try{if(M()||R())return!1;const e=T("local"),t=T("session");if(!e||!t)return!1;const r=Object.keys(I).filter(o=>(I[o]||{}).storage==="patient-scoped");r.push(a.DOCPRO_UI);let n=!1;return r.forEach(o=>{try{const c=e.getItem(o);if(c==null||c==="")return;t.getItem(o)==null&&t.setItem(o,c),e.removeItem(o),n=!0}catch(c){}}),n}catch{return!1}}Ge();
+}function Gp5l(){try{return!!i.__vildaLustroWpis}catch{return!1}}function we(e){const t=V();try{return i.__vildaPersistRestoring=!0,typeof e=="function"?e():void 0}finally{try{i.__vildaPersistRestoring=t}catch(r){}}}function ie(e,t,r,n){try{if(!e||!i||typeof i.dispatchEvent!="function")return!1;const o=Date.now();if(r){const E=Number(i[r]||0),S=Number(n??150);if(E&&o-E<S)return!1;i[r]=o}const c=Object.assign({clearedAtISO:new Date(o).toISOString(),adapterVersion:K},t&&typeof t=="object"?t:{});let u=null;return typeof i.CustomEvent=="function"?u=new i.CustomEvent(e,{detail:c}):i.document&&typeof i.document.createEvent=="function"?(u=i.document.createEvent("CustomEvent"),u.initCustomEvent(e,!1,!1,c)):typeof i.Event=="function"&&(u=new i.Event(e),u.detail=c),u?(i.dispatchEvent(u),!0):!1}catch{return!1}}function ce(e){return ie("vilda:user-state-cleared",e,"__vildaLastUserStateClearedEventAt",150)}function ae(e){return ie("vilda:module-state-cleared",e,null,0)}function k(e){const t=e&&typeof e=="object"&&!Array.isArray(e)?e:{},r=t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return r.v=1,r.byId=r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},r.byName=r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},r.radio=r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},r.datasetById=r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},r.globals=r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{},t[_]=r,t}function je(){try{if(M()||R())return!1;const e=T("local"),t=T("session");if(!e||!t)return!1;const r=e.getItem(a.SHARED_USER_DATA);return r==null||r===""?!1:(t.getItem(a.SHARED_USER_DATA)==null&&r.indexOf('"_vildaKarta"')<0&&t.setItem(a.SHARED_USER_DATA,r),e.removeItem(a.SHARED_USER_DATA),!0)}catch{return!1}}je();function Ge(){try{if(M()||R())return!1;const e=T("local"),t=T("session");if(!e||!t)return!1;const r=Object.keys(I).filter(o=>(I[o]||{}).storage==="patient-scoped");r.push(a.DOCPRO_UI);let n=!1;return r.forEach(o=>{try{const c=e.getItem(o);if(c==null||c==="")return;t.getItem(o)==null&&c.indexOf('"_vildaKarta"')<0&&t.setItem(o,c),e.removeItem(o),n=!0}catch(c){}}),n}catch{return!1}}Ge();
 /* P-PRZERWANA-PRACA (2026-12-02, decyzja właściciela: „Zapytać po zalogowaniu”).
  * Dotyczy tylko aplikacji z ekranu początkowego iPhone'a (M()) w zwykłym trybie sejfu (!R()).
  * iOS zamyka aplikację w tle. Przy ponownym uruchomieniu sessionStorage jest pusty (brak rekordu
@@ -129,6 +129,93 @@ const Bpp_LOKALNE=Object.freeze([a.SHARED_USER_DATA,a.DOCPRO_UI]
 const Bpp_TAB_WORK=Object.freeze({session:Bpp_SESJA,scoped:Bpp_LOKALNE,purgeOnly:Object.freeze([a.DOCPRO_LEGACY_STATE])});
 const Bpp_KLUCZE=Object.freeze({envelopePrefix:"vilda-przerwana-praca-v1::",restoreKey:"vilda-przerwana-praca-odtworz-v1",
   contextKey:"vilda-przerwana-praca-kontekst-v1",sessionRecordKey:"vilda-vault-session-v2",restoreMaxAgeMs:120000});
+/* P-PRZERWANA-PRACA, karta kopii roboczej (2026-12-07). W aplikacji z ekranu początkowego (M() && !R()) zapis
+ * stanu formularza i stanu kart DocPro niesie znacznik {t: karta (vildaTabIdV1), n: numer uruchomienia}. Numer
+ * nadaje licznik urządzenia przy starcie kontekstu (Bpp_nowyKontekst), więc kolejność uruchomień nie zależy od
+ * zegara. Odczyt przyjmuje kopię tej karty. Kopię innej karty pomija: starszą albo z tego samego uruchomienia
+ * usuwa, a nowszej nie usuwa i nie nadpisuje (zapis, czyszczenie). Kopia bez znacznika jest przyjmowana tylko
+ * w kontekście, który zaczął się przed tą wersją; w kontekście uruchomionym przez tę wersję każdy własny zapis ma
+ * znacznik. „Przywróć” (Bpp_odtworz) przejmuje kopie karty, która zapieczętowała kopertę, i kopie bez znacznika;
+ * kopie innej karty nie wracają. Poza aplikacją z ekranu początkowego nic się nie zmienia.
+ */
+const Bpp_ZNAK="_vildaKarta",Bpp_ZNAKOWANE=Object.freeze([a.SHARED_USER_DATA,a.DOCPRO_UI]);
+const Bpp_URUCHOMIENIE="vilda-przerwana-praca-uruchomienie-v1",Bpp_LICZNIK="__vilda_przerwana_praca_licznik_v1";
+// Numer uruchomienia tego kontekstu; "~" na końcu: kontekst zaczął się przed tą wersją (numer nadany później).
+function Bpp_nadajNumer(odStartu){
+  const s=i.sessionStorage,l=T("local");
+  if(!s||!l)return null;
+  const zapisany=s.getItem(Bpp_URUCHOMIENIE);
+  if(zapisany)return zapisany;
+  const n=(parseInt(l.getItem(Bpp_LICZNIK),10)||0)+1;
+  l.setItem(Bpp_LICZNIK,String(n));
+  const wartosc=String(n)+(odStartu?"":"~");
+  s.setItem(Bpp_URUCHOMIENIE,wartosc);
+  return wartosc;
+}
+function Bpp_karta(){
+  if(!M()||R())return null;
+  try{
+    const t=Re(),u=Bpp_nadajNumer(false);
+    if(!t||!u)return null;
+    return {t:t,n:parseInt(u,10)||0,nowy:u.slice(-1)!=="~"};
+  }catch{return null}
+}
+function Bpp_znak(v){
+  const z=v&&typeof v==="object"&&!Array.isArray(v)?v[Bpp_ZNAK]:null;
+  return z&&typeof z==="object"&&typeof z.t==="string"&&z.t?{t:z.t,n:Number.isFinite(z.n)?z.n:0}:null;
+}
+function Bpp_pusta(v){return v==null||typeof v==="object"&&!Array.isArray(v)&&Object.keys(v).length===0}
+// "wlasna", "starsza" (innej karty, starsze albo to samo uruchomienie; także kopia bez znacznika w kontekście tej
+// wersji) albo "nowsza".
+function Bpp_ocen(v){
+  const k=Bpp_karta();
+  if(!k)return "wlasna";
+  const z=Bpp_znak(v);
+  if(!z)return k.nowy&&!Bpp_pusta(v)?"starsza":"wlasna";
+  if(z.t===k.t)return "wlasna";
+  return z.n>k.n?"nowsza":"starsza";
+}
+function Bpp_wlasnyPrzedrostek(k){return '"'+Bpp_ZNAK+'":{"t":'+JSON.stringify(k.t)+','}
+function Bpp_surowaOcena(key){
+  const k=Bpp_karta();
+  if(!k)return "wlasna";
+  let raw;try{const l=T("local");raw=l?l.getItem(key):null}catch{return "wlasna"}
+  if(typeof raw!=="string"||raw.indexOf(Bpp_wlasnyPrzedrostek(k))>=0)return "wlasna";
+  let o;try{o=JSON.parse(raw)}catch{return "wlasna"}
+  return Bpp_ocen(o);
+}
+function Bpp_usunStarsza(key){
+  try{if(Bpp_surowaOcena(key)==="starsza")T("local").removeItem(key)}catch{}
+}
+function Bpp_tylkoWlasna(key,v){
+  const ocena=Bpp_ocen(v);
+  if(ocena==="wlasna")return v;
+  if(ocena==="starsza")Bpp_usunStarsza(key);
+  return null;
+}
+// Zapis i czyszczenie tego dokumentu nie zmieniają kopii nowszego uruchomienia.
+function Bpp_wolnoZapisac(key){return Bpp_surowaOcena(key)!=="nowsza"}
+function Bpp_oznaczona(v){
+  const k=Bpp_karta();
+  return k&&v&&typeof v==="object"&&!Array.isArray(v)?Object.assign({},v,{[Bpp_ZNAK]:{t:k.t,n:k.n}}):v;
+}
+// Kopia z koperty: znacznik karty, która ją zapieczętowała (zrodlo), albo brak znacznika — przejęta przez tę kartę.
+function Bpp_przejmij(key,v,zrodlo){
+  if(typeof v!=="string"||!Bpp_ZNAKOWANE.includes(key))return v;
+  let o;try{o=JSON.parse(v)}catch{return v}
+  if(!o||typeof o!=="object"||Array.isArray(o))return v;
+  const z=Bpp_znak(o),k=Bpp_karta();
+  if(!k)return z?null:v;
+  if(z&&(typeof zrodlo!=="string"||z.t!==zrodlo))return null;
+  o[Bpp_ZNAK]={t:k.t,n:k.n};return JSON.stringify(o);
+}
+try{i.addEventListener&&i.addEventListener("storage",function(ev){
+  if(!ev||typeof ev.newValue!=="string"||!Bpp_ZNAKOWANE.includes(ev.key))return;
+  try{if(ev.storageArea&&ev.storageArea!==T("local"))return}catch{return}
+  const k=Bpp_karta();
+  if(!k||ev.newValue.indexOf(Bpp_wlasnyPrzedrostek(k))>=0)return;
+  Bpp_usunStarsza(ev.key);
+})}catch{}
 // Only the owner and the deadline of the tab's vault session; the key material is never copied.
 
 const coldFormKeys = Object.freeze([a.MAIN_SESSION, a.CLCR_SESSION, a.STEROID_SESSION, "vildaLabNeonatalAgeV1"]);
@@ -262,7 +349,7 @@ function Bpp_odtworz(p){
   }
   try{
     Bpp_SESJA.forEach(function(k){wpisz(s,k,Object.prototype.hasOwnProperty.call(sesja,k)?sesja[k]:null)});
-    Bpp_LOKALNE.forEach(function(k){wpisz(l,k,Object.prototype.hasOwnProperty.call(lok,k)?lok[k]:null)});
+    Bpp_LOKALNE.forEach(function(k){wpisz(l,k,Bpp_przejmij(k,Object.prototype.hasOwnProperty.call(lok,k)?lok[k]:null,e.sourceTabId))});
     Bpp_TAB_WORK.purgeOnly.forEach(function(k){wpisz(l,k,null)});
   }catch{
     zapisane.reverse().forEach(function([store,key,before]){
@@ -284,6 +371,7 @@ function Bpp_nowyKontekst(){
     });
   }
   s.setItem(Bpp_KLUCZE.contextKey,new Date().toISOString());
+  try{Bpp_nadajNumer(true)}catch{}
   return usuniete;
 }
 function Bpp_sprzatnij(){
@@ -310,4 +398,4 @@ function Bpp_sprzatnij(){
 // Obsolete plaintext handoffs do not authorize restoring a locked document.
 try{if(i.top===i)i.sessionStorage?.removeItem(Bpp_KLUCZE.restoreKey)}catch{}
 try{Bpp_nowyKontekst()}catch{}try{Bpp_sprzatnij()}catch{}
-function F(e){const t=!(e&&e.ensurePersist===!1),r=y(f(),a.SHARED_USER_DATA,{}),n=r&&typeof r=="object"&&!Array.isArray(r)?r:{};return t?k(n):n}function We(e){const t=F(e||{ensurePersist:!1}),r=t&&t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return{root:t,persist:r,byId:r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},byName:r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},radio:r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},datasetById:r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},globals:r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{}}}function ue(e,t){const r=t||{};if(A()||Gp5()||!r.force&&Y())return!1;const n=r.ensurePersist===!1?e&&typeof e=="object"&&!Array.isArray(e)?e:{}:k(e);if(r.touch!==!1&&n[_]&&typeof n[_]=="object")try{n[_].updatedAtISO=new Date().toISOString()}catch(o){}return N(f(),a.SHARED_USER_DATA,n)}function ze(e,t){const r=F();return typeof e=="function"&&e(r,r[_]),ue(r,t||{}),r}function le(e){const t=e||{};t.markClear!==!1&&w(t.durationMs==null?1500:t.durationMs);const r=l(f(),a.SHARED_USER_DATA);if(f()!=="local")try{l("local",a.SHARED_USER_DATA)}catch(n){}return r}function Ue(){const e=y("patient-scoped",a.DOCPRO_UI,null);return e&&typeof e=="object"&&!Array.isArray(e)?e:null}function Ye(e,t){const r=t||{};return A()||Gp5()||!r.force&&Y()||!e||typeof e!="object"||Array.isArray(e)?!1:N("patient-scoped",a.DOCPRO_UI,e)}function _e(e){const t=e||{};t.markClear&&w(t.durationMs==null?1500:t.durationMs);const r=l("patient-scoped",a.DOCPRO_UI);if(f()!=="local")try{l("local",a.DOCPRO_UI)}catch(n){}return t.includeLegacy!==!1&&(l("local",a.DOCPRO_LEGACY_STATE),l("session",a.DOCPRO_LEGACY_STATE)),r}function Ve(){const e=l("local",a.DOCPRO_LEGACY_STATE),t=l("session",a.DOCPRO_LEGACY_STATE);return e||t}function ke(){return y("session",a.MAIN_SESSION,null)}function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}function Se(){return l("session",a.MAIN_SESSION)}function Ke(){return y("session",a.CLCR_SESSION,null)}function Je(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,isIosStandalonePwa:M,patientScopedStorageType:f,COLD_WORK_KEYS:coldFields,readColdTabWork,awaitLegacyTabSeal:()=>pendingLegacySeal,applyConfirmedInterruptedWork:Bpp_odtworz,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+function F(e){const t=!(e&&e.ensurePersist===!1),r=Bpp_tylkoWlasna(a.SHARED_USER_DATA,y(f(),a.SHARED_USER_DATA,{})),n=r&&typeof r=="object"&&!Array.isArray(r)?r:{};return t?k(n):n}function We(e){const t=F(e||{ensurePersist:!1}),r=t&&t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return{root:t,persist:r,byId:r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},byName:r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},radio:r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},datasetById:r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},globals:r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{}}}function ue(e,t){const r=t||{};if(A()||Gp5()||!r.force&&Y())return!1;const n=r.ensurePersist===!1?e&&typeof e=="object"&&!Array.isArray(e)?e:{}:k(e);if(r.touch!==!1&&n[_]&&typeof n[_]=="object")try{n[_].updatedAtISO=new Date().toISOString()}catch(o){}return Bpp_wolnoZapisac(a.SHARED_USER_DATA)?N(f(),a.SHARED_USER_DATA,Bpp_oznaczona(n)):!1}function ze(e,t){const r=F();return typeof e=="function"&&e(r,r[_]),ue(r,t||{}),r}function le(e){const t=e||{};t.markClear!==!1&&w(t.durationMs==null?1500:t.durationMs);const r=Bpp_wolnoZapisac(a.SHARED_USER_DATA)?l(f(),a.SHARED_USER_DATA):null;if(f()!=="local")try{l("local",a.SHARED_USER_DATA)}catch(n){}return r}function Ue(){const e=Bpp_tylkoWlasna(a.DOCPRO_UI,y("patient-scoped",a.DOCPRO_UI,null));return e&&typeof e=="object"&&!Array.isArray(e)?e:null}function Ye(e,t){const r=t||{};return A()||Gp5()||!r.force&&Y()||!e||typeof e!="object"||Array.isArray(e)||!Bpp_wolnoZapisac(a.DOCPRO_UI)?!1:N("patient-scoped",a.DOCPRO_UI,Bpp_oznaczona(e))}function _e(e){const t=e||{};t.markClear&&w(t.durationMs==null?1500:t.durationMs);const r=Bpp_wolnoZapisac(a.DOCPRO_UI)?l("patient-scoped",a.DOCPRO_UI):null;if(f()!=="local")try{l("local",a.DOCPRO_UI)}catch(n){}return t.includeLegacy!==!1&&(l("local",a.DOCPRO_LEGACY_STATE),l("session",a.DOCPRO_LEGACY_STATE)),r}function Ve(){const e=l("local",a.DOCPRO_LEGACY_STATE),t=l("session",a.DOCPRO_LEGACY_STATE);return e||t}function ke(){return y("session",a.MAIN_SESSION,null)}function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}function Se(){return l("session",a.MAIN_SESSION)}function Ke(){return y("session",a.CLCR_SESSION,null)}function Je(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,isIosStandalonePwa:M,patientScopedStorageType:f,COLD_WORK_KEYS:coldFields,readColdTabWork,awaitLegacyTabSeal:()=>pendingLegacySeal,applyConfirmedInterruptedWork:Bpp_odtworz,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);

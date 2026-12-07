@@ -115,6 +115,21 @@ export async function useSavedFixturePlan(...owners) {
   }
 }
 
+// A manual account lock removes the stored plan (VildaProAccess.invalidateCache in the lock handler of
+// vilda_auth_ui.js). A fresh fixture document sets it again on DOMContentLoaded, but a shell that reloaded
+// at the sign-in screen (P-BLOKADA-POWLOKI) started before sign-in and gets no vilda:session-changed after
+// it. Set the fictional plan again in that document once the account is open; it does not grant access by
+// itself — each other document still opts in with useSavedFixturePlan.
+export async function renewFictionalPlan(owner) {
+  await owner.evaluate(exposeFictionalPlan);
+  await owner.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  expect(await owner.evaluate(() => {
+    const access = window.useFictionalPlan(window.VildaProAccess);
+    access.setPlan('pro', '2099-12-31T23:59:59.000Z');
+    return access.hasAccess();
+  })).toBe(true);
+}
+
 export async function readyForPatient(frame, { pro, entitlementFromServer = false } = {}) {
   if (!entitlementFromServer) await frame.evaluate(exposeFictionalPlan);
   const page = typeof frame.page === 'function' ? frame.page() : frame;

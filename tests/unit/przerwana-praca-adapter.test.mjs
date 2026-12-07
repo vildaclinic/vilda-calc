@@ -184,7 +184,11 @@ describe('P-PRZERWANA-PRACA: jednorazowe odtworzenie po „Przywróć”', () =>
     expect(win.sessionStorage.getItem('vildaMainSessionV1')).toBe('{"version":1}');
     expect(win.sessionStorage.getItem('vildaHomeHistoricalEdit')).toBeNull();
     expect(win.sessionStorage.getItem(ODTWORZ)).toBeNull();
-    expect(win.localStorage.zrzut()).toEqual({ sharedUserData: KOPIE.sharedUserData });
+    const lokalne = win.localStorage.zrzut();
+    expect(Object.keys(lokalne)).toEqual(['sharedUserData']);
+    // Karta kopii roboczej (2026-12-07): przejęta kopia dostaje znacznik bieżącej karty i jej numer uruchomienia.
+    expect(JSON.parse(lokalne.sharedUserData)).toEqual({ ...JSON.parse(KOPIE.sharedUserData),
+      _vildaKarta: { t: 't-nowa', n: Number.parseInt(win.sessionStorage.getItem('vilda-przerwana-praca-uruchomienie-v1'), 10) } });
   });
 
   for (const [opis, zmiany, rekordKonta] of [

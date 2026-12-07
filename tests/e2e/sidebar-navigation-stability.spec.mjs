@@ -4,6 +4,7 @@ import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fixturePreferences, rea
 import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { observeRealSave, lastCommit, reference } from '../support/save-commit-reference-fixture.mjs';
+import { expectShellSignIn, shellDocument, unlockedVaults } from '../support/bezczynnosc-karta.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'no-preference' });
 test.setTimeout(150_000);
@@ -637,13 +638,14 @@ test('a real account lock on a passive route removes the retained patient presen
   await expectOriginalRecords(fixture.frame, fixture);
   // The real public lock runs the normal account/key invalidation lifecycle;
   // no identity, readiness, or indicator flag is assigned by this fixture.
+  const shell = await shellDocument(page);
   await page.evaluate(() => window.VildaVault.lock('manual'));
-  // Lock intentionally leaves the shell for the normal account chooser. Wait
-  // for that actual document lifecycle instead of querying a destroyed Vault.
-  await expect(page).toHaveURL(/\/index\.html$/u);
+  // Lock reloads the shell at Start with the normal account chooser (P-BLOKADA-POWLOKI).
+  // Wait for that actual document lifecycle instead of querying a destroyed Vault.
+  await expectShellSignIn(page, shell);
   await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible();
-  await page.waitForFunction(() => window.VildaVault && !window.VildaVault.isUnlocked());
-  await expect(page.locator('iframe.app-pane')).toHaveCount(0);
+  // Every earlier pane document went with the old shell document; nothing in the new one is unlocked.
+  expect((await unlockedVaults(page)).some(Boolean)).toBe(false);
   await expect(page.locator('[data-menu-save-status][data-save-state="saved"]:visible')).toHaveCount(0);
   for (const selector of ['.chrome-menu-save', '.chrome-menu-documents', '[data-menu-clear]']) {
     await expect(page.locator(selector + ':visible')).toHaveCount(0);

@@ -5046,6 +5046,18 @@ Decyzja właściciela 2026-12-02 („Zapytać po zalogowaniu”). Opis działani
 
 `je()`, `Ge()`, `B()`, `ue()`, `F()` i rejestr kluczy bez zmian. Poza aplikacją z ekranu początkowego (`M()` fałsz) i w pamięci karty (`R()`) każdy z trzech kroków kończy się przed dotknięciem magazynu (`Bpp_odtworz`, `Bpp_nowyKontekst`: `!M()||R()…`; `Bpp_sprzatnij`: `if(!M()||R())return 0;`). Testy: `tests/unit/przerwana-praca-adapter.test.mjs`.
 
+**Karta kopii roboczej (2026-12-07).** Czytelny blok za `Bpp_KLUCZE` (nagłówek `/* P-PRZERWANA-PRACA, karta kopii roboczej … */`): stałe `Bpp_ZNAK` (`"_vildaKarta"`), `Bpp_ZNAKOWANE` (`sharedUserData`, `wagaiwzrost:docproUi:v2`), `Bpp_URUCHOMIENIE` (`sessionStorage`) i `Bpp_LICZNIK` (`localStorage`, `__vilda_przerwana_praca_licznik_v1`), funkcje `Bpp_nadajNumer`, `Bpp_karta`, `Bpp_znak`, `Bpp_pusta`, `Bpp_ocen`, `Bpp_wlasnyPrzedrostek`, `Bpp_surowaOcena`, `Bpp_usunStarsza`, `Bpp_tylkoWlasna`, `Bpp_wolnoZapisac`, `Bpp_oznaczona`, `Bpp_przejmij` i nasłuch `storage`. W aplikacji z ekranu początkowego (`M()&&!R()`) zapis tych dwóch kluczy niesie znacznik `{t: vildaTabIdV1, n: numer uruchomienia}`. Numer nadaje licznik urządzenia w `Bpp_nowyKontekst` (dopisane `Bpp_nadajNumer(true)`); kontekst sprzed tej wersji dostaje go przy pierwszym użyciu z dopiskiem `~`. Odczyt przyjmuje kopię tej karty; kopię innej karty ze starszego albo tego samego uruchomienia usuwa, kopii nowszego nie usuwa; kopię bez znacznika przyjmuje tylko w kontekście sprzed tej wersji. Poza tym trybem nic się nie zmienia. Dokładne ciągi w części zminifikowanej:
+
+- `le` (`clearShared`): `const r=l(f(),a.SHARED_USER_DATA);` → `const r=Bpp_wolnoZapisac(a.SHARED_USER_DATA)?l(f(),a.SHARED_USER_DATA):null;`; `_e` (`clearDocproUi`): `const r=l("patient-scoped",a.DOCPRO_UI);` → `const r=Bpp_wolnoZapisac(a.DOCPRO_UI)?l("patient-scoped",a.DOCPRO_UI):null;` (czyszczenie nie usuwa kopii nowszego uruchomienia);
+- `F`: `r=y(f(),a.SHARED_USER_DATA,{})` → `r=Bpp_tylkoWlasna(a.SHARED_USER_DATA,y(f(),a.SHARED_USER_DATA,{}))`;
+- `Ue`: `const e=y("patient-scoped",a.DOCPRO_UI,null);` → `const e=Bpp_tylkoWlasna(a.DOCPRO_UI,y("patient-scoped",a.DOCPRO_UI,null));`;
+- `ue`: `return N(f(),a.SHARED_USER_DATA,n)}` → `return Bpp_wolnoZapisac(a.SHARED_USER_DATA)?N(f(),a.SHARED_USER_DATA,Bpp_oznaczona(n)):!1}`;
+- `Ye`: `Array.isArray(e)?!1:N("patient-scoped",a.DOCPRO_UI,e)}` → `Array.isArray(e)||!Bpp_wolnoZapisac(a.DOCPRO_UI)?!1:N("patient-scoped",a.DOCPRO_UI,Bpp_oznaczona(e))}`;
+- `je()` i `Ge()`: wartość z `"_vildaKarta"` jest usuwana z `localStorage` bez przeniesienia do `sessionStorage` (literał, bo migracje biegną przed deklaracją bloku);
+- `Bpp_odtworz`: wartości z koperty przechodzą przez `Bpp_przejmij(k, …, e.sourceTabId)` — kopia ze znacznikiem karty koperty i kopia bez znacznika dostają znacznik bieżącej karty, kopia innej karty nie wraca.
+
+Zmiana należy do warstwy `tests/fixtures/live-vault-session-source-delta.json` (wpis `vilda_persistence_adapter.js`, 16 zamian; przepis odtworzenia w sekcji tej warstwy). Testy: `tests/unit/przerwana-praca-karta-kopii.test.mjs` i przypadek `@gabinet-webkit` w `tests/e2e/home-gabinet-przerwana-praca.spec.mjs`.
+
 **`ios26-ui.js`.** Bramka banera aktualizacji (`Bab_powody()`, łatka P-AKTUALIZACJA-BRAMKA): po sprawdzeniu `VildaNoweUrzadzenie` jedna instrukcja więcej:
 
 ```js
@@ -5397,3 +5409,25 @@ Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „„Wychodzę” w
 Nazwy z artefaktu: `l` — chowa okno potwierdzenia i zdejmuje nasłuchy przycisków, `f` — „Wychodzę”, `c` — „Potwierdzam”. Wywołanie `navigate("start", push)` jest tym samym, którego używa marka w `vilda_chrome.js`.
 
 **Granice.** „Potwierdzam”, zapis daty potwierdzenia i warunek 30 dni bez zmian. W panelu powłoki okno potwierdzenia zostaje otwarte (bez `l()`), więc po powrocie do DocPro aplikacja pyta ponownie, a panel nie opuszcza swojego dokumentu. Przypina to `tests/unit/sciezki-wzgledne.test.mjs` i `tests/e2e/docpro-wychodze.spec.mjs`.
+
+## Łatka P-BLOKADA-POWLOKI — blokada w powłoce zostawia kartę w app.html (`vilda_auth_ui.js` 597 → 598, 2026-12-03, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Blokada w powłoce zostawia kartę w app.html”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej `vilda_auth_ui.js` zmienia się jeden dokładny ciąg.
+
+```js
+// vilda_auth_ui.js — czytelny blok między komentarzem nad „function vildaEndTabSession(reason){” a tą funkcją
+function vildaShellHostDocument() { /* dokument główny (i.top === i) z API powłoki (i.VildaShell) albo z klasą
+  vilda-shell-host na <html> (app.html dodaje ją synchronicznie w <head>); każdy dostęp w try/catch → false */ }
+function vildaReloadShellAtStart(location) { /* i.history.replaceState(null, "", pathname + search + "#/start")
+  (błąd pomijany), potem location.reload() — sama zmiana kotwicy nie tworzy nowego dokumentu */ }
+
+// vilda_auth_ui.js, część zminifikowana — dokładny ciąg w nasłuchu onLock w Ei, występuje raz:
+//    było:  if(a==="manual"||a==="idle"){var r=i.location;if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+//    jest:  if(a==="manual"||a==="idle"){var r=i.location;if(vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+```
+
+Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `r` — `i.location`.
+
+Blokada ręczna rozpoczęta w panelu powłoki (sejf zgłasza ją w powłoce z `context.fromTabPeer`, warstwa `live-vault-session`) przechodzi tą samą ścieżką: powłoka przeładowuje się na Starcie z ekranem logowania. Osobna gałąź, która przeładowywała bieżącą trasę, została usunięta przy scaleniu tej łatki z pamięcią klucza sejfu; nasłuch `onLock` w `Ei` znów przyjmuje tylko powód blokady.
+
+**Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.

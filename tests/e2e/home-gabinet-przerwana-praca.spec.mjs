@@ -2,6 +2,7 @@ import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.
 import { test, expect } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { expectShellSignIn, shellDocument } from '../support/bezczynnosc-karta.mjs';
 
 // P-PRZERWANA-PRACA: iOS closes the home-screen app in the background. Its
 // sessionStorage (vault session, the card's patient, the form session) ends,
@@ -237,6 +238,10 @@ test('phone: another account signing in sees nothing, and the copy waits for its
   const sealed = await envelopes(opened);
   expect(sealed).toHaveLength(1);
   const page = await reopen(context, opened);
+  const locked = await shellFrame(page, 'Start');
+  await locked.waitForFunction(() => window.VildaPersistence && document.readyState === 'complete');
+  expect(await locked.evaluate(() => ({ height: document.getElementById('height')?.value || '',
+    name: document.getElementById('name')?.value || '' }))).toEqual({ height: '', name: '' });
   await signedInWithoutQuestion(page, /Drugie fikcyjne konto/);
   expect(await localCopies(page, ids.a)).toEqual([]);
   expect(await envelopes(page)).toEqual(sealed);
@@ -249,6 +254,57 @@ test('phone: another account signing in sees nothing, and the copy waits for its
   // The owner's own sign-out removes the copies of earlier launches too.
   await page.evaluate(() => window.VildaVault.lock('manual'));
   await expect.poll(() => envelopes(page).catch(() => null), { timeout: 30_000 }).toEqual([]);
+});
+
+// The form state carries the tab that wrote it: a copy written by an earlier launch is never applied in a later
+// one, in whatever order the writes arrive. The copy is written between the later launch's start and the boot of
+// its Start frame, and storage events are blocked there, so only the read-side check applies.
+test('phone: the form state of an earlier launch is never applied in a later one', { tag: '@gabinet-webkit' }, async ({ context }) => {
+  await context.addInitScript(homeScreenApp);
+  await offline(context);
+  const other = await context.newPage();
+  await fixturePreferences(other);
+  await other.goto('/app.html#/start', { waitUntil: 'load' });
+  const otherStart = await shellFrame(other);
+  await otherStart.evaluate(password => window.VildaVault.createUser(password, { label: 'Drugie fikcyjne konto', iterations: 10000 }), PASSWORD);
+  await other.close({ runBeforeUnload: false });
+
+  const { opened, frame, ids } = await unsavedVisit(context);
+  // The earlier launch's own form state, byte for byte.
+  const late = await frame.evaluate(() => { window.vildaPersistFlushNow({ force: true }); return localStorage.getItem('sharedUserData'); });
+  expect(late).toContain('Fikcyjny Antoni');
+  expect(late).toContain('"_vildaKarta"');
+
+  const page = await context.newPage();
+  await page.addInitScript(() => {
+    // Only the read-side check may keep the copy out: no document of this launch sees the storage event.
+    window.addEventListener('storage', event => { event.stopImmediatePropagation(); }, true);
+  });
+  await opened.close({ runBeforeUnload: false });
+  let release;
+  const held = new Promise(resolve => { release = resolve; });
+  const startDocument = url => url.pathname === '/index.html' && url.searchParams.get('embedded') === '1';
+  await page.route(startDocument, async route => { await held; await route.continue(); });
+  await fixturePreferences(page);
+  const booted = page.goto('/app.html#/start', { waitUntil: 'load' });
+  // The later launch has started its context.
+  await page.waitForFunction(() => { try { return sessionStorage.getItem('vilda-przerwana-praca-kontekst-v1') !== null; } catch { return false; } });
+  const writer = await context.newPage();
+  await writer.goto('/tests/fixtures/service-worker-runner.html');
+  await writer.evaluate(raw => { localStorage.setItem('sharedUserData', raw); }, late);
+  await writer.close();
+  release();
+  await booted;
+  await page.unroute(startDocument);
+
+  const locked = await shellFrame(page, 'Start');
+  await locked.waitForFunction(() => window.VildaPersistence && document.readyState === 'complete');
+  expect(await locked.evaluate(() => ({ height: document.getElementById('height')?.value || '',
+    name: document.getElementById('name')?.value || '', loaded: window.lastLoadedData || null })))
+    .toEqual({ height: '', name: '', loaded: null });
+  await signedInWithoutQuestion(page, /Drugie fikcyjne konto/);
+  expect(await localCopies(page, ids.a)).toEqual([]);
+  await expect(page.locator('#vildaHeaderSaveStatus[data-save-state="unbound"]')).toHaveCount(0);
 });
 
 test('phone: "Wyloguj się" before iOS closes the app leaves nothing to restore', async ({ context }) => {
@@ -270,14 +326,23 @@ test('phone: an idle lock while the question is open closes it; the next sign-in
   const page = await reopen(context, opened);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
-  // In the shell an idle lock takes the app to its sign-in page.
-  await Promise.all([page.waitForURL(/\/index\.html/, { timeout: 30_000 }), page.evaluate(() => window.VildaVault.lock('idle'))]);
-  await expect(page.locator('#vilda-auth-ui-root').getByRole('button', { name: ACCOUNT })).toBeVisible({ timeout: 30_000 });
+  // In the shell an idle lock reloads the app on its own address, at Start with the sign-in screen (P-BLOKADA-POWLOKI).
+  let shell = await shellDocument(page);
+  await page.evaluate(() => window.VildaVault.lock('idle'));
+  await expectShellSignIn(page, shell);
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
   expect(await envelopes(page)).toEqual(sealed);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
-  // On the sign-in page an idle lock navigates nowhere: the module itself closes the question.
+  // Only the standalone sign-in page stays put on an idle lock; there the module itself closes the question.
+  shell = await shellDocument(page);
+  await page.evaluate(() => window.VildaVault.lock('idle'));
+  await expectShellSignIn(page, shell);
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await expect(page.locator('#vilda-auth-ui-root').getByRole('button', { name: ACCOUNT })).toBeVisible({ timeout: 30_000 });
+  expect(await envelopes(page)).toEqual(sealed);
+  await signIn(page);
+  await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
   const url = page.url();
   await page.evaluate(() => window.VildaVault.lock('idle'));
   await expect(page.getByRole('alertdialog')).toHaveCount(0, { timeout: 30_000 });
