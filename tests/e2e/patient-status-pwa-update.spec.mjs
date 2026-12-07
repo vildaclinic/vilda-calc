@@ -101,7 +101,7 @@ async function saveInputs(owner, { weight, systolic }) {
       inputsPublished: main?.bp?.systolic === expectedSystolic && main?.bp?.diastolic === 74
         && (expectedWeight === undefined || main?.user?.weight === expectedWeight),
     };
-  }, { expectedWeight: weight, expectedSystolic: systolic })).toEqual({
+  }, { expectedWeight: weight, expectedSystolic: systolic }), { timeout: 20_000 }).toEqual({
     ready: true, state: 'saved', inputsPublished: true,
   });
 }

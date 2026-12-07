@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
 // P-SCALANIE-BLOKADA (decyzja właściciela 2026-10-01: „przeanalizuj i wprowadź to”) — scalanie synchronizacji pod tą
@@ -13,6 +13,8 @@ import { expect, test } from '@playwright/test';
 //
 // Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
+// Dwie współpracujące karty i sparowany osobny profil wykonują rzeczywiste operacje sejfu.
+test.setTimeout(180_000);
 
 const HASLO = 'E2e#ScalanieBlokada!26aa';
 
@@ -32,14 +34,14 @@ async function gotowa(page) {
   await page.waitForTimeout(1200); // kaskady odtwarzania po starcie strony
 }
 
-/* Pierwsza karta: zakłada konto. Sesja sejfu żyje w sessionStorage, czyli per karta. */
+/* Pierwsza karta zakłada fikcyjne konto. */
 async function pierwszaKarta(page) {
   await regulamin(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
   const { userId } = await page.evaluate(
     async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
+  await unlockFictionalAccount(page, HASLO, userId);
   await gotowa(page);
   return userId;
 }
@@ -50,8 +52,7 @@ async function kolejnaKarta(context, userId) {
   await regulamin(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  await page.evaluate(async (a) => window.VildaVault.unlockUser(a.userId, a.pw), { userId, pw: HASLO });
-  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
+  await unlockFictionalAccount(page, HASLO, userId);
   await gotowa(page);
   return page;
 }
@@ -92,19 +93,30 @@ async function zapisACzekaNaPytanie(page, patientId) {
 }
 
 /* Karta B: ładunek synchronizacji, w którym inne urządzenie dopisało do karty zapis z pomiarem 90. */
-const ladunekZInnegoUrzadzenia = (page, patientId) => page.evaluate(async (id) => {
-  const p = await window.VildaVault.exportSyncPayload();
-  const karta = p.patients.find((x) => x.patientId === id);
-  const wzor = karta.snapshots.slice().sort((a, b) => (a.savedAtISO < b.savedAtISO ? 1 : -1))[0];
-  const teraz = new Date(Date.now() + 1000).toISOString();
-  const tresc = JSON.parse(JSON.stringify(wzor.payload));
-  tresc.advanced.data.measurements.push({ uid: 'm-90', ageMonths: 90, ageYears: 7.5, height: 135, weight: 27 });
-  karta.snapshots.push(Object.assign({}, wzor, {
-    snapshotId: 'e2e-inne-urzadzenie-90', savedAtISO: teraz, updatedAtISO: teraz, rev: 0, payload: tresc,
-  }));
-  karta.lastSavedAtISO = teraz;
-  return p;
-}, patientId);
+async function ladunekZInnegoUrzadzenia(browser, page, patientId) {
+  const pairing = await page.evaluate(pw => window.VildaVault.exportSyncCode(pw), HASLO);
+  const initial = await page.evaluate(() => window.VildaVault.exportSyncPayload());
+  const device = await browser.newContext({ serviceWorkers: 'block' });
+  try {
+    const other = await device.newPage();
+    await regulamin(other);
+    await other.goto(page.url(), { waitUntil: 'load' });
+    await other.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+    return await other.evaluate(async ({ pairing, initial, patientId, pw }) => {
+      const vault = window.VildaVault;
+      await vault.importSyncCode(pairing, pw, { label: 'Fikcyjne inne urządzenie' });
+      await vault.mergeSyncPayload(initial);
+      const record = await vault.getPatient(patientId);
+      const latest = record.snapshots.slice().sort((a, b) => b.savedAtISO.localeCompare(a.savedAtISO))[0];
+      const payload = structuredClone(latest.payload);
+      payload.advanced.data.measurements.push({ uid: 'm-90', ageMonths: 90, ageYears: 7.5, height: 135, weight: 27 });
+      const added = await vault.savePatient(payload, { patientId, dedup: false });
+      return { payload: await vault.exportSyncPayload(), snapshotId: added.snapshotId };
+    }, { pairing, initial, patientId, pw: HASLO });
+  } finally {
+    await device.close();
+  }
+}
 
 const stanKarty = (page, patientId) => page.evaluate(async (id) => {
   const r = await window.VildaVault.getPatient(id);
@@ -112,19 +124,19 @@ const stanKarty = (page, patientId) => page.evaluate(async (id) => {
 }, patientId);
 
 test.describe('P-SCALANIE-BLOKADA — scalanie synchronizacji czeka na zapis tego pacjenta w innej karcie', () => {
-  test('scalanie czeka na odpowiedź w karcie A, potem dopisuje zapis z innego urządzenia', async ({ page, context }) => {
+  test('scalanie czeka na odpowiedź w karcie A, potem dopisuje zapis z innego urządzenia', async ({ page, context, browser }) => {
     const userId = await pierwszaKarta(page);
     const b = await kolejnaKarta(context, userId);
     const patientId = await nowaKarta(page);
+    const remote = await ladunekZInnegoUrzadzenia(browser, b, patientId);
     await zapisACzekaNaPytanie(page, patientId);
-    const ladunek = await ladunekZInnegoUrzadzenia(b, patientId);
 
     await b.evaluate((p) => {
       window.__scal = { koniec: false };
       window.VildaVault.mergeSyncPayload(p).then(
         (w) => { window.__scal = { koniec: true, dodane: w.addedSnapshotCount }; },
         (e) => { window.__scal = { koniec: true, blad: String(e && e.message) }; });
-    }, ladunek);
+    }, remote.payload);
     await b.waitForTimeout(1500);
     expect(await b.evaluate(() => window.__scal.koniec), 'scalanie czeka na blokadę z karty A').toBe(false);
     expect((await stanKarty(b, patientId)).liczbaWersji, 'w tym czasie nic nie dopisane').toBe(2);
@@ -137,14 +149,14 @@ test.describe('P-SCALANIE-BLOKADA — scalanie synchronizacji czeka na zapis teg
     const s = await stanKarty(b, patientId);
     expect(s.liczbaWersji, 'dwa zapisy, zapis A i zapis z innego urządzenia').toBe(4);
     expect(s.licznik, 'licznik wersji w nagłówku').toBe(4);
-    expect(s.ids).toContain('e2e-inne-urzadzenie-90');
+    expect(s.ids).toContain(remote.snapshotId);
   });
 
-  test('blokada zajęta dłużej niż limit: MERGE_BUSY bez zmian w karcie, potem to samo scalanie przechodzi', async ({ page, context }) => {
+  test('blokada zajęta dłużej niż limit: MERGE_BUSY bez zmian w karcie, potem to samo scalanie przechodzi', async ({ page, context, browser }) => {
     const userId = await pierwszaKarta(page);
     const b = await kolejnaKarta(context, userId);
     const patientId = await nowaKarta(page);
-    const ladunek = await ladunekZInnegoUrzadzenia(b, patientId);
+    const remote = await ladunekZInnegoUrzadzenia(browser, b, patientId);
     // Karta A trzyma blokadę tego pacjenta (jak czekające pytanie bramy).
     await page.evaluate((id) => {
       window.__zwolnij = null;
@@ -160,14 +172,14 @@ test.describe('P-SCALANIE-BLOKADA — scalanie synchronizacji czeka na zapis teg
       } catch (e) {
         return { code: e.code, message: e.message, czekal };
       }
-    }, ladunek);
+    }, remote.payload);
     expect(blad && blad.code).toBe('MERGE_BUSY');
     expect(blad.message).toMatch(/^Synchronizacja wstrzymana — pacjent jest właśnie zapisywany w innej karcie/);
     expect(blad.czekal).toBe(1);
     expect((await stanKarty(b, patientId)).liczbaWersji, 'przerwane scalanie niczego nie dopisało').toBe(2);
 
     await page.evaluate(() => window.__zwolnij());
-    const dodane = await b.evaluate(async (p) => (await window.VildaVault.mergeSyncPayload(p)).addedSnapshotCount, ladunek);
+    const dodane = await b.evaluate(async (p) => (await window.VildaVault.mergeSyncPayload(p)).addedSnapshotCount, remote.payload);
     expect(dodane).toBe(1);
     const s = await stanKarty(b, patientId);
     expect(s.liczbaWersji).toBe(3);
