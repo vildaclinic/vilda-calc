@@ -204,7 +204,7 @@ test('walidacja przy kliknięciu: wszystkie złe pola naraz z aria-invalid (tak�
 
 test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczny” i „Edytuj” aktywne, notka R5 dosłownie, bez linków wizyty (decyzja właściciela 2026-12-05); okno R9 z tekstami „Tylko odczyt”', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wsteczny-Odczyt' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wsteczny-Odczyt', kanalPoprawki: true });
   const before = await visitRows(frame, id);
   await openTreatment(frame);
   const block = frame.locator(BLOCK);
@@ -317,7 +317,7 @@ const STARSZE = [['2024-06-17', 11, 143, 36, 2], ['2025-06-17', 12, 150, 41, 3]]
 
 test('„Tylko odczyt” (5a): „Zapisz i dodaj kolejny” ×2 i „Zamknij” → dwie poprawki w miejscu najnowszej wizyty (ten sam zapis, rewizja +2, bez nowej wizyty); status w oknie i T11 raz; przeładowanie widoku z aria-busy: nowa lista, „Edytuj wizytę z …” i porównanie w Analizie działają', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Wsteczny', older: STARSZE });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Wsteczny', older: STARSZE, kanalPoprawki: true });
   const before = await visitRows(frame, id);
   expect(before).toHaveLength(3);
   const latest = before[0];
@@ -387,7 +387,7 @@ test('„Tylko odczyt” (5a): „Zapisz i dodaj kolejny” ×2 i „Zamknij” 
 });
 
 test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji w sejfie — inna karta albo urządzenie) i 5e (błąd odczytu najnowszej) — wsteczny i „Edytuj” nieaktywne z powodem w notce', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Stany', older: STARSZE });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Stany', older: STARSZE, kanalPoprawki: true });
   const [latest, older] = await visitRows(frame, id);
   const block = frame.locator(BLOCK);
   const retro = block.getByRole('button', { name: 'Dodaj punkt wsteczny' });
@@ -432,7 +432,7 @@ test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji
 
 test('konflikt rewizji między otwarciem okna a zapisem (zmiana tej wizyty w innej karcie): T13 w oknie, nic nie zapisano; „Zamknij” bez przeładowania', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Konflikt' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Konflikt', kanalPoprawki: true });
   await openTreatment(frame);
   const dialog = await openRetro(frame);
   await fill(dialog, { lata: '8', miesiace: '3', wzrost: '117,5', masa: '20,1', dawka: '0,5' });
@@ -454,7 +454,7 @@ test('konflikt rewizji między otwarciem okna a zapisem (zmiana tej wizyty w inn
 });
 
 test('przeładowanie widoku nieudane: „Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.” z „Odśwież widok wizyty” — bez ponowienia automatycznego; ponowienie po kliknięciu przeładowuje widok', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Bez-Odswiezenia' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Bez-Odswiezenia', kanalPoprawki: true });
   const [latest] = await visitRows(frame, id);
   await openTreatment(frame);
   // Jedno wczytanie wizyty przez VildaHomeEncounter odrzucone (jak chwilowy błąd odczytu sejfu).
@@ -503,7 +503,7 @@ const HISTORIA = [point('fikc-his-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-
   point('fikc-his-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-his-4', 'continue', 12, 3, 38, 149, 1.1)];
 
 test('„Wybierz z historii pomiarów” (komputer, „Tylko odczyt”): lista pod nagłówkiem „Pomiar” z zapisanych wizyt tej osoby, najnowsze na górze, zajęty miesiąc nieaktywny z dopiskiem; wybór wpisuje wartości, zwija listę i stawia fokus na wieku; punkt zapisuje się z tymi wartościami', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: HISTORIA, firstName: 'Poprawka-Historia', older: STARSZE,
+  const { frame, id } = await setup(page, { points: HISTORIA, firstName: 'Poprawka-Historia', older: STARSZE, kanalPoprawki: true,
     others: [{ firstName: 'Historia-Druga', sex: 'F', age: 11, height: 146, weight: 37, points: [] }] });
   await openTreatment(frame);
   const dialog = await openRetro(frame);
@@ -578,7 +578,7 @@ test('„Wybierz z historii pomiarów” w otwartej wizycie (kanał „wizyta”
 
 test('poprawka zapisana, a pokazana wizyta zaraz potem zajęta (jak przy synchronizacji): „Zapisz i dodaj kolejny” zamyka okno, w bloku „Zapisano poprawkę…” z ponowieniem — nie cisza; ponowienie przeładowuje widok', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Zajeta' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Zajeta', kanalPoprawki: true });
   const [latest] = await visitRows(frame, id);
   await openTreatment(frame);
   const dialog = await openRetro(frame);

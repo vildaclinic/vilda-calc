@@ -20,7 +20,7 @@
   // (zasada 7 planu). Moduł z innej wersji (dokument sprzed aktualizacji) nie jest używany — prośba o odświeżenie.
   // Rata 3 (RW-22): moduł w wersji 2 (punkt wsteczny, edycja, usuwanie) — wersja modułu i GH_POINTS_VERSION zmieniają się
   // razem (test krzyżowy w tests/unit/gh-punkty-karta-model.test.mjs); ?v= ustawia skrypt wersji.
-  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=3', GH_POINTS_VERSION = 2, ghPointsLoading = null;
+  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=4', GH_POINTS_VERSION = 2, ghPointsLoading = null;
   // Rozstrzygnięcia raty 2 czekające na odpowiedź właściciela (Q3, Q4) — jedna linia na decyzję.
   var GH_STALE_TILES_NOTE = true; // Q3: zdanie nad kaflami, gdy lista robocza nowej wizyty różni się od pokazanej wersji
   var GH_CANCEL_WHILE_EMPTY = true; // Q4: „Anuluj” w sekcji otwartej z okna wyboru, dopóki lista jest pusta

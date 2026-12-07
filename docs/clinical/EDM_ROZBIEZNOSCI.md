@@ -22,7 +22,10 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Stan.** W „Tylko odczyt” najnowszej wizyty Karta pozwala dodać punkt wsteczny oraz poprawić i usunąć
   punkt. Zmiana zapisuje się jako poprawka pokazanej wizyty (P-GH-PUNKTY-KARTA, rata 3, #1205;
   `docs/PATIENT_VISITS.md`).
-- **Status.** Do wdrożenia, osobnym PR. Docelowy wygląd: makieta etapu 3 P-GH-DO-KARTY, plansza E4.
+- **Status.** Usunięte w Karcie 2026-12-07, gałąź `agent/gh-punkty-tylko-w-wizycie`. W „Tylko odczyt” blok
+  nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” ani notki (makieta etapu 3, plansza E4;
+  `DECYZJE.zmianyPozaWizyta = false`). Kod kanału „poprawka” zostaje, nieosiągalny z interfejsu (decyzja 3 A).
+  DocPro: R-10.
 
 ## R-02. Usunięcie punktu zamiast unieważnienia
 
@@ -89,3 +92,13 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Stan.** Sejf jest szyfrowany lokalnie. Istnieją klucz odzyskiwania konta i kopie `.wiw`. Nie
   sprawdzono, czy procedura odzyskania dostępu i test odtworzenia są opisane.
 - **Status.** Do sprawdzenia.
+
+## R-10. Zmiana punktów leczenia GH w DocPro poza wizytą
+
+- **Reguła.** Jak w R-01 (decyzja właściciela z 2026-12-07).
+- **Stan.** Monitor GH w DocPro ma własne dodawanie, edycję i usuwanie punktów. W powłoce aplikacji
+  w „Tylko odczyt” wizyty blokuje je strażnik `vilda_docpro_visit_guard.js` (przyciski `#btnGhStart`,
+  `#btnGhContinue`, `#btnGhEnd`, `#btnGhRetro`, `.edit-gh-pt-btn`, `.delete-gh-pt-btn`). Samodzielny
+  `docpro.html` poza powłoką tej bramki nie ma. Według komentarza w kodzie działa jako niezależny kalkulator.
+  Nie sprawdzono, czy zmiany punktów zrobione tam trafiają do kartoteki pacjenta.
+- **Status.** Do sprawdzenia. DocPro przestanie obsługiwać GH w etapie 5 P-GH-DO-KARTY.

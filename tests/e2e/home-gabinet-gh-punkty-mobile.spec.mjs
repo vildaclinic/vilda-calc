@@ -8,6 +8,7 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { modulZDecyzja } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -541,14 +542,20 @@ for (const shell of [true, false]) test(`telefon (rata 3, ${shell ? 'powłoka' :
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(0);
 });
 
-// „Tylko odczyt” najnowszej wizyty (kanał „poprawka”) na telefonie — bez otwartej wizyty.
-async function setupOdczyt(page) {
+// „Tylko odczyt” najnowszej wizyty na telefonie — bez otwartej wizyty. R-01 (decyzja właściciela 2026-12-07): domyślnie blok
+// bez zmian listy; kanał „poprawka” raty 3 sprawdzamy na wariancie modułu z DECYZJE.zmianyPozaWizyta = true (kanalPoprawki).
+async function setupOdczyt(page, { kanalPoprawki = false, firstName = 'Poprawka-Telefon' } = {}) {
+  const modul = kanalPoprawki ? modulZDecyzja('zmianyPozaWizyta', 'true') : null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
+    }
+    return route.continue();
   });
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-  const patient = fictionalPatient({ firstName: 'Poprawka-Telefon', age: 13, height: 158, weight: 46 });
+  const patient = fictionalPatient({ firstName, age: 13, height: 158, weight: 46 });
   patient.ghTherapyPoints = POINTS;
   const id = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, patient);
   await openPatientOverview(fixture.frame, id);
@@ -560,8 +567,27 @@ async function setupOdczyt(page) {
   return { ...fixture, frame, id };
 }
 
-test('telefon (rata 3, „Tylko odczyt”): „Wybierz z historii pomiarów” w arkuszu (wiersze ≥ 44 px, bez przewijania w bok), wybór wpisuje pomiar; zapis poprawką — po przeładowaniu widoku blok z wynikiem w widoku ramki nad dolnym menu, fokus w bloku', async ({ page }) => {
-  const { frame, id } = await setupOdczyt(page);
+test('telefon (R-01, „Tylko odczyt”): lista punktów bez przycisków i bez kolumny „Edytuj”, bez notki; zapis i wizyty bez zmian, bez przewijania w bok', async ({ page }) => {
+  const { frame, id } = await setupOdczyt(page, { firstName: 'Odczyt-Telefon' });
+  const before = await visits(frame, id);
+  const block = frame.locator(BLOCK);
+  await expect(block.locator('tbody tr')).toHaveCount(3);
+  // Jedyny przycisk bloku: „wszystkie 4” (pokazanie listy, nie zmiana punktów); bez kontenera działań.
+  await expect(block.locator('.vpt-ghp-actions')).toHaveCount(0);
+  await expect(block.locator('button')).toHaveCount(1);
+  await expect(block.locator('button[data-treatment-action="gh-show-all"]')).toHaveCount(1);
+  await block.locator('button[data-treatment-action="gh-show-all"]').tap();
+  await expect(block.locator('tbody tr')).toHaveCount(POINTS.length);
+  await expect(block.locator('.vpt-ghp-edit')).toHaveCount(0);
+  await expect(block.locator('.vpt-ghp-note')).toHaveCount(0);
+  await expect(block.getByText('Punkt z tej wizyty dodasz')).toHaveCount(0);
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  expect(await noSideScroll(frame)).toBeLessThanOrEqual(0);
+  expect(await visits(frame, id)).toEqual(before);
+});
+
+test('telefon (rata 3, „Tylko odczyt”, wariant kanału „poprawka”): „Wybierz z historii pomiarów” w arkuszu (wiersze ≥ 44 px, bez przewijania w bok), wybór wpisuje pomiar; zapis poprawką — po przeładowaniu widoku blok z wynikiem w widoku ramki nad dolnym menu, fokus w bloku', async ({ page }) => {
+  const { frame, id } = await setupOdczyt(page, { kanalPoprawki: true });
   const before = await visits(frame, id);
   const block = frame.locator(BLOCK);
   await block.getByRole('button', { name: 'Dodaj punkt wsteczny' }).tap();

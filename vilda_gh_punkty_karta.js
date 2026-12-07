@@ -279,7 +279,12 @@
     // VildaGhPunkty.KOMUNIKATY.kursZamknietyUsuniecie („Taki kurs usuniesz na razie w DocPro.”); false — tekst bez tego zdania.
     wariantKursuZamknietego: true,
     igfRozwinietyPrzyWyniku: true, // RW-11: edycja punktu z wynikiem IGF-1 — sekcja IGF-1 rozwinięta
-    usuwanieOstatniegoWWizycie: false // C3, decyzja 11 A (2026-12-04): usunięcie do pustej listy w otwartej wizycie — nieaktywne z powodem
+    usuwanieOstatniegoWWizycie: false, // C3, decyzja 11 A (2026-12-04): usunięcie do pustej listy w otwartej wizycie — nieaktywne z powodem
+    // R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07; docs/clinical/EDM_AGENT_GUIDE.md § 2 pkt 1): punkty
+    // dodaje się, poprawia i usuwa tylko w rozpoczętej albo edytowanej wizycie. Bez otwartej wizyty („Tylko odczyt”) lista bez
+    // „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” i bez notki (makieta etapu 3, plansza E4). Kanał „poprawka”
+    // zostaje w kodzie, nieosiągalny z interfejsu (decyzja 3 A z 2026-12-07); true — zachowanie raty 3 (testy tego kanału).
+    zmianyPozaWizyta: false
   });
   var KROTKO = Object.freeze({ start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' });
   var RODZAJE = ['start', 'continue', 'end'];
@@ -472,7 +477,7 @@
     var z = zal(), L = we.lista, A = z.A;
     var start = !leczony(L);
     var wynik = { wiersz: 0, rodzaj: start ? 'start' : 'lista', aktywny: false, powod: null, oczekiwanie: false,
-      zapisywanie: false, uszkodzone: 0, zajety: false };
+      zapisywanie: false, uszkodzone: 0, zajety: false, bezPrzycisku: false };
     function stop(wiersz, powod) { wynik.wiersz = wiersz; wynik.powod = powod || null; return wynik; }
     if (!we.gotowe) return stop(1, TEKSTY.brakModulow);
     var n = A.uszkodzone(L).length;
@@ -484,6 +489,8 @@
     if (!we.wiazanie) {
       var akcje = we.akcje || {}, edycja = !!(akcje.edit && akcje.edit.enabled && we.pokazanaNajnowsza);
       if (start) return stop(5, edycja ? TEKSTY.bezWizytyStart : TEKSTY.bezWizytyStartNowa);
+      // R-01 (2026-12-07): lista bez otwartej wizyty — bez przycisku „Dodaj punkt z tej wizyty” i bez notki (plansza E4).
+      if (!DECYZJE.zmianyPozaWizyta) { wynik.bezPrzycisku = true; return stop(5, null); }
       // Notka R5: zdanie raty 2 i — według wersji pokazanej — drugie zdanie o punkcie wstecznym i edycji (rata 3).
       return stop(5, stanOdczytu(we, edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa).powod);
     }
@@ -544,6 +551,8 @@
     if (we.prezentacja !== 'gabinet' && !DECYZJE.zmianyWKarcieWOknie) return nie(TEKSTY.wOknie);
     if (we.zajeta && (!we.wiazanie || we.wiazanie.blocked)) return nie(null, true);
     if (!we.wiazanie) {
+      // R-01 (2026-12-07): bez otwartej wizyty żadnych zmian listy — wsteczny i „Edytuj” niewidoczne.
+      if (!DECYZJE.zmianyPozaWizyta) { zmiany.widoczne = false; return out; }
       var akcje = we.akcje || {}, edycja = !!(akcje.edit && akcje.edit.enabled && we.pokazanaNajnowsza);
       var o = stanOdczytu(we, edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa);
       out.podstanOdczytu = o.podstan;
@@ -1933,8 +1942,10 @@
         akcje.appendChild(wsteczny);
       }
       glowny = przycisk('vpt-button vpt-primary', TEKSTY.dodaj, 'gh-add-visit', TEKSTY.dodajKrotko);
-      akcje.appendChild(glowny);
-      head.append(h, meta, akcje);
+      // R-01: bez otwartej wizyty przycisk nie trafia do bloku (pusty kontener działań też nie).
+      if (!stan.bezPrzycisku) akcje.appendChild(glowny);
+      head.append(h, meta);
+      if (akcje.childNodes.length) head.appendChild(akcje);
       root.appendChild(head);
     }
     glowny.setAttribute('aria-haspopup', 'dialog');

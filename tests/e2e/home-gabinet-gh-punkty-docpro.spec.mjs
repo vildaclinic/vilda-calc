@@ -7,7 +7,7 @@ import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { ODRZUC_I_WCZYTAJ, PYTANIE_PRZED_WCZYTANIEM, poWyborzeOsoby } from '../support/gh-punkty-karta-r3.mjs';
+import { ODRZUC_I_WCZYTAJ, PYTANIE_PRZED_WCZYTANIEM, modulZDecyzja, poWyborzeOsoby } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -41,10 +41,17 @@ const visitRow = (frame, id, visitId) => frame.evaluate(async ({ patientId, visi
   return row ? { rev: row.rev, gh: (row.payload.ghTherapyPoints || []).map(p => p.id) } : null;
 }, { patientId: id, visitId });
 
-async function setup(page) {
+// kanalPoprawki — R-01 (decyzja właściciela 2026-12-07): bez otwartej wizyty Karta nie zmienia punktów; kanał „poprawka” raty 3
+// sprawdzamy na wariancie modułu z DECYZJE.zmianyPozaWizyta = true.
+async function setup(page, { kanalPoprawki = false } = {}) {
+  const modul = kanalPoprawki ? modulZDecyzja('zmianyPozaWizyta', 'true') : null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
+    }
+    return route.continue();
   });
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const a = fictionalPatient({ firstName: 'Punkty-Powloka', age: 13, height: 158, weight: 46 });
@@ -424,7 +431,7 @@ const latestRow = (frame, id) => frame.evaluate(async patientId => {
 }, id);
 
 test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza pacjentów z DocPro w czasie zapisu poprawki', async ({ page }) => {
-  const { start, idA, idB } = await setup(page);
+  const { start, idA, idB } = await setup(page, { kanalPoprawki: true });
   const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
   await openTreatment(start);
   await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
@@ -472,7 +479,7 @@ test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza p
 });
 
 test('zmiana pacjenta w trakcie przeładowania widoku po poprawce', async ({ page }) => {
-  const { start, idA, idB } = await setup(page);
+  const { start, idA, idB } = await setup(page, { kanalPoprawki: true });
   const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
   await openTreatment(start);
   await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
