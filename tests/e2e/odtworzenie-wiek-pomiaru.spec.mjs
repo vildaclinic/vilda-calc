@@ -573,7 +573,7 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
   const pomiar = { wzrost: 174, masa: 62, plec: 'M' };
   const wizyta = await stan(page, pomiar);
   expect([wizyta.age, wizyta.ageMonths]).toEqual(['16', '11']);
-  expect(await stanZapisu(page)).toBe('saved');
+  await expect.poll(() => stanZapisu(page), { message: 'zapis pomiaru zakończony przed północą', timeout:20000 }).toBe('saved');
   expect(await page.evaluate(() => [window.sessionStorage.getItem('vildaLoadChoiceV1'), window.lastLoadedData.user.measuredAtISO]))
     .toEqual(['new', '2026-07-19']);
 
@@ -610,6 +610,10 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
   await gotowa(page);
   await page.waitForFunction(() => typeof window.__e2ePrzywrocSesje === 'function');
 
+  // The deliberately held startup callback is still pending. Authentication
+  // separately decrypts this tab's form and publishes its calculated BMI card.
+  await expect.poll(() => stan(page, pomiar), { message: 'po odblokowaniu widoczne centyle zapisanego pomiaru', timeout:20000 })
+    .toMatchObject({ age:'16', ageMonths:'11', centyle:wizyta.centyle });
   const poF5 = await stan(page, pomiar);
   expect([poF5.age, poF5.ageMonths], 'dotąd 17/0 — wiek z nowego dnia').toEqual(['16', '11']);
   expect(poF5.notka).toContain('Pomiar z 19-07-2026 — wiek w dniu pomiaru: 16 lat 11 mies. (aktualnie pacjent ma 17 lat 0 mies.)');
@@ -628,8 +632,9 @@ test('R1/G4: wizyta „Nowy pomiar" zapisana przed północą — po północy i
   // Drugi F5 przed zapisem ma odtworzyć edycję lekarza jako bieżący szkic.
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await gotowa(page);
-  await expect.poll(() => stanZapisu(page)).toBe('dirty');
-  await expect(page.locator('#weight')).toHaveValue('63');
+  await expect(page.locator('#weight')).toHaveValue('63', { timeout:20000 });
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  await expect.poll(() => stanZapisu(page), { timeout:20000 }).toBe('dirty');
   await page.locator('aside.sidebar-v2 #saveDataBtnSidebar').click();
   await expect.poll(() => glowa(page, pid)).toMatchObject({ age: 17, ageMonths: 0, measuredAtISO: '2026-07-20' });
   const migawki = await page.evaluate(async id => (await VildaVault.getPatient(id)).snapshots, pid);
