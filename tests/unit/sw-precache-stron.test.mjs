@@ -235,7 +235,10 @@ describe('P-SW-DOCPRO: przy wyczerpanym limicie pamięci giną wpisy historyczne
     const oczekiwane = [...new Set([...sw.OPTIONAL_DOCUMENTS, ...sw.OPTIONAL_ASSETS])].filter((u) => !RDZEN.has(u));
     expect(sw.OPTIONAL_PRECACHE_ORDER.length).toBe(oczekiwane.length);
     expect([...sw.OPTIONAL_PRECACHE_ORDER].sort()).toEqual([...oczekiwane].sort());
-    expect(sw.OPTIONAL_PRECACHE_ORDER.slice(0, sw.OPTIONAL_DOCUMENTS.length)).toEqual(sw.OPTIONAL_DOCUMENTS);
+    // P-POWLOKA-DOMYSLNA: /app.html stays in OPTIONAL_DOCUMENTS (DOCUMENT_PATHS) and is also required in the core,
+    // so the optional queue starts with the documents that are not already in the core.
+    const dokumenty = sw.OPTIONAL_DOCUMENTS.filter((u) => !RDZEN.has(u));
+    expect(sw.OPTIONAL_PRECACHE_ORDER.slice(0, dokumenty.length)).toEqual(dokumenty);
     // P-SW-PRECACHE: listy instalacji to dokładnie wpisy bieżące tablic (historia zostaje w tablicach, nie w instalacji).
     expect(sw.INSTALL_OPTIONAL_URLS).toEqual(sw.OPTIONAL_PRECACHE_ORDER.filter((u) => !historyczny(u)));
     expect(sw.INSTALL_CORE_URLS).toEqual(sw.CORE_SHELL_URLS.filter((u) => !historyczny(u)));
