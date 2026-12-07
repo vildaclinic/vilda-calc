@@ -16,7 +16,7 @@ const SGA = [
 const CSS = 'vilda_patient_sga_ui.css';
 const readyGlobals = [
   'VildaVisitContext', 'VildaVisitHistory',
-  'VildaPatientRecordCrypto', 'VildaPatientRecordHistory', 'VildaCrypto', 'VildaLabSnapshot', 'VildaLabAssessmentUI', 'VildaVaultProtocol', 'VildaVault', 'VildaAuthUI', 'VildaProAccess',
+  'VildaPatientRecordCrypto', 'VildaPatientRecordHistory', 'VildaCrypto', 'VildaLabSnapshot', 'VildaLabAssessmentUI', 'VildaVaultProtocol', 'VildaVault', 'VildaPrzerwanaPraca', 'VildaAuthUI', 'VildaProAccess',
   'VildaClinicalCrypto', 'VildaPatientCheckpointStore', 'VildaPatientCheckpoint', 'VildaPatientIdentityProtocol', 'VildaPatientIdentityTransport', 'VildaSyncEpoch',
   'VildaHormoneReferenceSnapshot', 'VildaHormoneReferenceUI', 'VildaLabRangeSnapshot', 'VildaLabHistory', 'VildaLabResultPresentation', 'VildaLabResultChart', 'VildaResultDetailsDialog', 'VildaLabHistoryTab',
   'VildaPubertyAssessment', 'VildaLabTestosteroneUnits', 'VildaCarePlanModel', 'VildaCarePlans', 'VildaRemindersPrivacy',
@@ -48,7 +48,7 @@ function environment(missing = SGA.map(([global]) => global), restoredSession = 
       const finishLoad = () => {
         if (node.src) {
           const file = node.src.split('?')[0];
-          expect(SGA.map(([, script]) => script)).toContain(file);
+          expect([...SGA.map(([, script]) => script), 'vilda_przerwana_praca.js']).toContain(file);
           if (file === 'vilda_patient_sga_model.js') expect(typeof win.VildaBirthAssessment?.read).toBe('function');
           if (file === 'vilda_patient_sga_ui.js') expect(typeof win.VildaPatientSgaModel?.build).toBe('function');
           // Execute each actual module: an incorrect filename/global/order cannot hide behind a placeholder.
@@ -99,6 +99,17 @@ for (const loader of ['session', 'chrome']) {
       const loaded = env.appended.slice();
       await ensure();
       expect(env.appended).toEqual(loaded);
+    });
+
+    it('loads the missing tab-work module on a page whose auth stack is otherwise ready', async () => {
+      const env = environment([]);
+      delete env.win.VildaPrzerwanaPraca;
+      const ensure = start(loader, env);
+      await ensure();
+      expect(filenames(env)).toEqual(['vilda_przerwana_praca.js']);
+      expect(typeof env.win.VildaPrzerwanaPraca.restoreTabAfterUnlock).toBe('function');
+      await ensure();
+      expect(filenames(env)).toEqual(['vilda_przerwana_praca.js']);
     });
 
     it('performs no redundant requests when SGA and the rest of auth are already ready', async () => {

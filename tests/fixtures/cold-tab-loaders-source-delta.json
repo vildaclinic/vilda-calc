@@ -1,0 +1,49 @@
+{
+  "vilda_chrome.js": {
+    "baseSHA256": "b92ee2909f8fe218ed378b14f4b9db9283bdaee6c9032b9d19a38e3a959d7668",
+    "integratedSHA256": "f6f291f7917200905137cc88ccdd5e8b672a7272826b8716603767d078725530",
+    "changes": [
+      {
+        "offset": 100796,
+        "before": "vilda_vault.js?v=312",
+        "after": "vilda_vault.js?v=313"
+      },
+      {
+        "offset": 102552,
+        "before": "{type:\"script\",href:\"vilda_auth_ui.js?v=597\",test:function(){return!!r.VildaAuthUI}}",
+        "after": "{type:\"script\",href:\"vilda_przerwana_praca.js?v=2\",test:function(){return!!r.VildaPrzerwanaPraca}},{type:\"script\",href:\"vilda_auth_ui.js?v=598\",test:function(){return!!r.VildaAuthUI}}"
+      },
+      {
+        "offset": 104014,
+        "before": "r.VildaPatientSgaUI&&r.VildaAuthUI",
+        "after": "r.VildaPatientSgaUI&&r.VildaPrzerwanaPraca&&r.VildaAuthUI"
+      }
+    ]
+  },
+  "vilda_session_bridge.js": {
+    "baseSHA256": "3fd396a5843d952ff031ec49c68fc35d0b743d572282572ffab118f7605cc7b3",
+    "integratedSHA256": "9dd70eb4582a056b21d279c636b234b4e0f170324930569e014dfda443130376",
+    "changes": [
+      {
+        "offset": 2527,
+        "before": "vilda_vault.js?v=312",
+        "after": "vilda_vault.js?v=313"
+      },
+      {
+        "offset": 4283,
+        "before": "{type:\"script\",src:\"vilda_auth_ui.js?v=597\",ready:function(){return!!n.VildaAuthUI}}",
+        "after": "{type:\"script\",src:\"vilda_przerwana_praca.js?v=2\",ready:function(){return!!n.VildaPrzerwanaPraca}},{type:\"script\",src:\"vilda_auth_ui.js?v=598\",ready:function(){return!!n.VildaAuthUI}}"
+      },
+      {
+        "offset": 9103,
+        "before": "n.VildaPatientSgaUI&&n.VildaAuthUI",
+        "after": "n.VildaPatientSgaUI&&n.VildaPrzerwanaPraca&&n.VildaAuthUI"
+      },
+      {
+        "offset": 9810,
+        "before": "n.VildaPatientSgaUI&&n.VildaVault&&n.VildaProAccess",
+        "after": "n.VildaPatientSgaUI&&n.VildaPrzerwanaPraca&&n.VildaVault&&n.VildaProAccess"
+      }
+    ]
+  }
+}

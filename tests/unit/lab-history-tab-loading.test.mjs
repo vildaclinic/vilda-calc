@@ -84,7 +84,7 @@ describe('stosy auth: moduły zakładki Badania', () => {
 
 function environment(missing) {
   const appended = [];
-  const win = { VildaPatientRecordCrypto: {}, VildaPatientRecordHistory: {}, VildaCrypto: {}, VildaLabSnapshot: {}, VildaLabAssessmentUI: {}, VildaVaultProtocol: {}, VildaVault: {}, VildaAuthUI: {}, VildaProAccess: {},
+  const win = { VildaPatientRecordCrypto: {}, VildaPatientRecordHistory: {}, VildaCrypto: {}, VildaLabSnapshot: {}, VildaLabAssessmentUI: {}, VildaVaultProtocol: {}, VildaVault: {}, VildaPrzerwanaPraca: {}, VildaAuthUI: {}, VildaProAccess: {},
     VildaVisitContext: {}, VildaVisitHistory: {},
     VildaClinicalCrypto: {}, VildaPatientCheckpointStore: {}, VildaPatientCheckpoint: {},
     VildaPatientIdentityProtocol: {}, VildaPatientIdentityTransport: {}, VildaSyncEpoch: {},

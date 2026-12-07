@@ -5313,7 +5313,9 @@ import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { transformSource } from './tools/source-byte-delta.mjs';
 const base = 'f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f';
-const layers = JSON.parse(readFileSync('tests/fixtures/live-vault-session-source-delta.json', 'utf8'));
+const layers = Object.assign({}, ...[
+  'live-vault-session-source-delta.json', 'cold-tab-loaders-source-delta.json'
+].map(name => JSON.parse(readFileSync('tests/fixtures/' + name, 'utf8'))));
 for (const [file, layer] of Object.entries(layers)) {
   const input = execFileSync('git', ['show', `${base}:${file}`], {encoding:'utf8', maxBuffer:8 * 1024 * 1024});
   writeFileSync(file, transformSource(input, false, layer));
@@ -5326,4 +5328,4 @@ npm run podbij-wersje
 
 Odblokowanie po zimnym starcie wznawia pracę uwierzytelnionego właściciela tej karty z krótkotrwałej koperty `vilda-cold-tab-work-v1`. Czytelne źródło `vilda_przerwana_praca.js` korzysta z szyfrowania sejfu, istniejącej listy pól formularzy w adapterze i aktualnego terminu bezczynności. Klient sprawdza właściciela, kartę, tryb przechowywania, czas wewnątrz odszyfrowanej treści oraz dostęp do wskazanego pacjenta. Jawne potwierdzenie przerwanej pracy iOS odtwarza dane w aktualnie odblokowanym dokumencie. Adapter usuwa przejściowy jawny wpis starszych wydań. Zapis tej samej karty pozostaje w sessionStorage również w trybie „Komputer w pracy”. Sesja jednorazowa i gość zachowują własny cykl życia.
 
-Na stronach doładowujących uwierzytelnienie moduł wchodzi poprzez listę zasobów `vilda_session_bridge.js`. Dla `vilda_auth_ui.js` obowiązuje generator `node tools/clinical-audit-auth-delta.mjs --write`. Po ponownym przeliczeniu wersji względem `origin/audyt` paczkę z modułem odtwarza `node tools/build-visit-ui-precache.mjs --write`; uruchomienia obu poleceń bez `--write` sprawdzają spójność.
+Na stronach doładowujących uwierzytelnienie `vilda_session_bridge.js` uruchamia moduł podczas przywracania, a `vilda_chrome.js` przy logowaniu z menu konta. Oba skrypty można odtworzyć z `tests/fixtures/cold-tab-loaders-source-delta.json` poleceniem powyżej. Dla `vilda_auth_ui.js` obowiązuje generator `node tools/clinical-audit-auth-delta.mjs --write`. Po ponownym przeliczeniu wersji względem `origin/audyt` paczkę z modułem odtwarza `node tools/build-visit-ui-precache.mjs --write`; uruchomienia obu poleceń bez `--write` sprawdzają spójność.
