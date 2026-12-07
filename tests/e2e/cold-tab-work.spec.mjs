@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
+import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'block' });
@@ -22,7 +23,8 @@ test.beforeEach(async ({ page }) => {
 });
 
 async function profile(page, label) {
-  const { userId } = await page.evaluate(([pw, label]) => VildaVault.createUser(pw, { label, iterations: 10000 }), [password, label]);
+  const { userId } = await page.evaluate(([pw, label]) =>
+    VildaVault.createUser(pw, { label, iterations: 10000 }), [password, label]);
   await unlockFictionalAccount(page, password, userId);
   return userId;
 }
@@ -33,8 +35,11 @@ const workingUser = page => page.evaluate(() => {
   return user && { firstName: user.firstName, height: Number(user.height), weight: Number(user.weight) };
 });
 
-async function enterWork(page) {
+async function enterWork(page, firstName = workingName) {
   await page.waitForFunction(() => window.VildaProAccess && window.VildaDataImportExport?.saveMainSessionNow);
+  await czekajNaOdtworzenieSesji(page);
+  await page.waitForFunction(() => !window.__vildaPersistRestoring && !VildaPersistence.isClearInProgress()
+    && Date.now() >= Number(window.__vildaPersistClearUntil || 0));
   await page.evaluate(() => {
     window.useFictionalPlan(window.VildaProAccess);
     window.VildaProAccess.setPlan('pro', '2099-12-31T23:59:59.000Z');
@@ -42,27 +47,36 @@ async function enterWork(page) {
     if (toggle && !toggle.checked) { toggle.checked = true; toggle.dispatchEvent(new Event('change', { bubbles: true })); }
   });
   await page.locator('#lastName').fill('Testowa');
-  await page.locator('#firstName').fill(workingName);
+  await page.locator('#firstName').fill(firstName);
   await page.locator('#height').fill('151');
   await page.locator('#weight').fill('42');
   await page.locator('#weight').blur();
   await page.evaluate(() => window.VildaDataImportExport.saveMainSessionNow());
-  await expect.poll(() => workingUser(page)).toMatchObject({ firstName: workingName, height: 151, weight: 42 });
+  await expect.poll(() => workingUser(page)).toMatchObject({ firstName, height: 151, weight: 42 });
   await expect.poll(() => page.evaluate(async key => {
     const box = JSON.parse(sessionStorage.getItem(key));
     if (!box) return null;
     const copy = await VildaVault.decryptPayloadForCurrentUser(box.iv, box.data);
     return JSON.parse(copy.session[VildaPersistence.KEYS.MAIN_SESSION])?.user?.firstName || null;
-  }, envelopeKey)).toBe(workingName);
+  }, envelopeKey)).toBe(firstName);
 }
 
-async function coldReload(page) {
+async function coldReload(page, firstName = workingName) {
   await page.reload();
   await ready(page);
   expect(await page.evaluate(() => VildaVault.isUnlocked())).toBe(false);
-  expect((await workingUser(page))?.firstName).not.toBe(workingName);
+  expect((await workingUser(page))?.firstName).not.toBe(firstName);
   const stored = await page.evaluate(() => JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]));
-  expect(stored).not.toContain(workingName);
+  expect(stored).not.toContain(firstName);
+}
+
+async function signOut(page) {
+  await Promise.all([
+    page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+    page.evaluate(() => VildaVault.lock('manual')),
+  ]);
+  await ready(page);
+  expect(await page.evaluate(() => VildaVault.isUnlocked())).toBe(false);
 }
 
 test('same-tab work stays encrypted while locked, returns to its owner and is discarded at logout', async ({ page, context }) => {
@@ -83,8 +97,10 @@ test('same-tab work stays encrypted while locked, returns to its owner and is di
 
   await unlockFictionalAccount(page, password, owner);
   await expect.poll(() => workingUser(page)).toMatchObject({ firstName: workingName, height: 151, weight: 42 });
-  await page.evaluate(() => VildaVault.lock('manual'));
-  await expect.poll(() => envelope(page)).toBeNull();
+  await expect(page.locator('#firstName')).toHaveValue(workingName);
+  await expect(page.locator('#weight')).toHaveValue('42');
+  await signOut(page);
+  expect(await envelope(page)).toBeNull();
   await coldReload(page);
   await unlockFictionalAccount(page, password, owner);
   expect((await workingUser(page))?.firstName).not.toBe(workingName);
@@ -92,7 +108,7 @@ test('same-tab work stays encrypted while locked, returns to its owner and is di
 
 test('unlocking another local profile never restores the previous profile’s working measurements', async ({ page }) => {
   const other = await profile(page, 'Fikcyjne konto B');
-  await page.evaluate(() => VildaVault.lock('manual'));
+  await signOut(page);
   await page.goto('/docpro.html');
   await ready(page);
   const owner = await profile(page, 'Fikcyjne konto A');
@@ -116,4 +132,39 @@ test('an expired cold-tab copy cannot reappear after authentication', async ({ p
   expect(await envelope(page)).toBeNull();
   await unlockFictionalAccount(page, password, owner);
   expect((await workingUser(page))?.firstName).not.toBe(workingName);
+});
+
+test('a cloud-only profile can resume the same tab with local authentication, and a different profile cannot', async ({ page, baseURL }) => {
+  test.setTimeout(180_000);
+  await page.context().route('**/*', route => new URL(route.request().url()).origin === new URL(baseURL).origin ? route.continue() : route.abort());
+  const other = await profile(page, 'Fikcyjne konto B');
+  await signOut(page);
+  await page.goto('/docpro.html');
+  await ready(page);
+  const owner = await profile(page, 'Fikcyjne chmurowe A');
+  await page.evaluate(async id => {
+    window.useFictionalPlan(window.VildaProAccess).setPlan('pro', '2099-12-31T23:59:59.000Z');
+    await VildaVault.setStorageMode(id, 'cloud-only');
+  }, owner);
+  await signOut(page);
+  await page.goto('/docpro.html');
+  await ready(page);
+  await unlockFictionalAccount(page, password, owner);
+  expect(await page.evaluate(() => VildaVault.isCloudOnlyMode())).toBe(true);
+  await enterWork(page);
+  expect(await page.evaluate(() => JSON.stringify(Object.entries(localStorage)))).not.toContain(workingName);
+  await coldReload(page);
+  await unlockFictionalAccount(page, password, owner);
+  expect(await page.evaluate(() => VildaVault.isCloudOnlyMode())).toBe(true);
+  await expect(page.locator('#firstName')).toHaveValue(workingName);
+  await expect(page.locator('#weight')).toHaveValue('42');
+
+  const nextName = 'FikcyjnyDrugiPomiar';
+  await enterWork(page, nextName);
+  await coldReload(page, nextName);
+  await unlockFictionalAccount(page, password, other);
+  expect((await workingUser(page))?.firstName).not.toBe(nextName);
+  const stored = await page.evaluate(() => JSON.stringify([Object.entries(sessionStorage), Object.entries(localStorage)]));
+  expect(stored).not.toContain(nextName);
+  expect(stored).not.toContain(workingName);
 });

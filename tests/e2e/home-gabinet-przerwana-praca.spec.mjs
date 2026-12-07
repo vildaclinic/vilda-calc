@@ -58,9 +58,14 @@ async function unsavedVisit(context, { height = '154' } = {}) {
 
 // The iPhone app is reopened: its page and sessionStorage end without pagehide,
 // while localStorage and IndexedDB stay.
-async function reopen(context, opened) {
+async function reopen(context, opened, beforeColdBoot) {
   const page = await context.newPage();
   await opened.close({ runBeforeUnload: false });
+  if (beforeColdBoot) {
+    // Closing may flush a final, current ciphertext; the cold app must preserve that exact envelope before sign-in.
+    await page.goto('/tests/fixtures/service-worker-runner.html');
+    await beforeColdBoot(page);
+  }
   await fixturePreferences(page);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   return page;
@@ -138,14 +143,16 @@ test('phone: an unsaved visit is cleared before sign-in and restored after "Przy
   expect(sealed[0][1]).not.toContain(ids.a);
   expect(sealed[0][1]).not.toMatch(/Antoni|Fikcyjny|height/);
 
-  const page = await reopen(context, opened);
+  let sealedAtClose;
+  const page = await reopen(context, opened, async cleanPage => { sealedAtClose = await envelopes(cleanPage); });
+  expect(sealedAtClose.map(([key]) => key)).toEqual(sealed.map(([key]) => key));
   const locked = await shellFrame(page, 'Start');
   // Before sign-in the form starts empty.
   expect(await localCopies(page, ids.a)).toEqual([]);
   expect(await locked.evaluate(() => ({ height: document.getElementById('height')?.value || '',
     loaded: window.lastLoadedData || null, patient: sessionStorage.getItem('vildaCurrentPatientId') })))
     .toEqual({ height: '', loaded: null, patient: null });
-  expect(await envelopes(page)).toEqual(sealed);
+  expect(await envelopes(page)).toEqual(sealedAtClose);
 
   await signIn(page);
   const question = page.getByRole('alertdialog', { name: QUESTION });

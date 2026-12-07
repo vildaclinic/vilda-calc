@@ -917,11 +917,9 @@
    * scoped to this tab and its existing idle deadline. The independent iOS recovery prompt
    * above still owns its cross-launch envelopes. */
   const coldKey = "vilda-cold-tab-work-v1";
-  const intentKinds = ["gh-jump", "pending-patient-load", "open-encounter", "rapid-draft", "docpro-visit"];
-  const intentKeys = ["vilda:gh-jump", "vilda:pendingPatientLoad", "vilda:openEncounter", "vilda:rapidDraft", "vilda:docproVisit"];
-  const intentFields = [EPOKA_INTENCJI].concat(intentKeys, intentKinds.map(k => "vilda:ui-intent:" + k + ":v1"));
   let coldReady = false, coldRevision = 0, lastContents = null, lastExpires = 0;
-  let restoreAttempt = null, lastRestored = null;
+  let sealing = false, captureAgain = false;
+  let restoreAttempt = null, lastRestored = null, scheduleCapture = null;
   // Revisions contain no patient or account material. All same-tab writers share
   // the top document's serial so a slower panel cannot commit after a newer one.
   const orderKey = Symbol.for("vilda.coldTabWorkOrder");
@@ -952,21 +950,9 @@
     usun(sesyjny(), coldKey);
   }
 
-  function sessionFields() {
-    const p = persist(), fields = p.TAB_WORK_KEYS.session, k = p.KEYS || {};
-    const forms = [k.MAIN_SESSION, k.CLCR_SESSION, k.STEROID_SESSION].filter(Boolean);
-    return {forms, markers:fields.filter(name => !forms.includes(name)).concat(intentFields)};
-  }
-
-  function coldValues() {
-    const p = persist(), keys = p.TAB_WORK_KEYS, s = sesyjny();
-    const scoped = p.getStorage("patient-scoped"), fields = sessionFields();
-    const read = (storage, fields) => Object.fromEntries(fields.map(k => [k, czytaj(storage, k)]));
-    return {session:{...read(s, fields.markers), ...read(p.getStorage("session"), fields.forms)}, scoped:read(scoped, keys.scoped)};
-  }
-
   function captureTabWork() {
     if (!coldReady || restoreAttempt || !persist()?.TAB_WORK_KEYS) return;
+    if (sealing) { captureAgain = true; return; }
     let uid, vault, snapshot, tabId, expiry, generation, order, token;
     try {
       uid = activeIdentity(); if (!uid) return;
@@ -974,19 +960,24 @@
       expiry = hint?.userId === uid ? Math.min(Date.parse(hint.expiresAtISO), Date.now() + MAX_ZYCIE_MS) : 0;
       if (!(expiry > Date.now())) return;
       tabId = karta(); if (!tabId) return;
-      snapshot = coldValues();
+      snapshot = persist().readColdTabWork();
       const contents = JSON.stringify(snapshot);
       if (contents === lastContents && Math.abs(expiry - lastExpires) < 30000) return;
       lastContents = contents; lastExpires = expiry; generation = ++coldRevision; order = ++recorder.revision;
       vault = sejf(); token = vault.captureSyncOperationSession();
       const payload = {namespace:coldKey, version:1, userId:uid, tabId, expires:expiry, mode:trybMagazynu(), ...snapshot};
-      vault.encryptPayloadForCurrentUser(payload).then(box => {
+      const encrypted = vault.encryptPayloadForCurrentUser(payload);
+      sealing = true;
+      encrypted.then(box => {
         vault.assertSyncOperationSession(token);
         if (generation !== coldRevision || order !== recorder.revision || uid !== activeIdentity() || tabId !== karta()) return;
         s.setItem(coldKey, JSON.stringify({v:1, userId:uid, tabId, expiresAtISO:new Date(expiry).toISOString(),
           iv:box.iv, data:box.data}));
       }).catch(() => {
         if (generation === coldRevision) lastContents = null;
+      }).finally(() => {
+        sealing = false;
+        if (captureAgain) { captureAgain = false; captureTabWork(); }
       });
     } catch (_) {
       if (generation === coldRevision) lastContents = null;
@@ -994,6 +985,11 @@
   }
 
   function notifyRestored() {
+    // Normal startup learns its patient before modules initialize. After cold
+    // authentication the document began empty; install its verified owner before
+    // the native form resumes. A sibling panel keeps its own ownership boundary.
+    const patient = czytaj(sesyjny(), KLUCZ_PACJENTA), panel = w.VildaPanelPacjent;
+    if (patient && typeof panel?.wczytanie === "function" && panel.nieaktualny?.() === false && panel.wlasciciel?.() === null) panel.wczytanie();
     // A cold standalone page and the shell's active child both use the authenticated
     // session. Frame navigation and origin changes during dispatch are harmless.
     for (const peer of okna()) {
@@ -1022,7 +1018,7 @@
       if (pid && (await vault.getPatient(pid))?.patientId !== pid) { invalid = true; return false; }
       vault.assertSyncOperationSession(token);
       if (!valid()) return false;
-      const p = persist(), keys = p.TAB_WORK_KEYS, fields = sessionFields(), scoped = p.getStorage("patient-scoped");
+      const p = persist(), keys = p.TAB_WORK_KEYS, fields = p.COLD_WORK_KEYS, scoped = p.getStorage("patient-scoped");
       const writes = [];
       function apply(storage, names, source) {
         for (const k of names) {
@@ -1055,6 +1051,14 @@
       try { sejf().assertSyncOperationSession(lastRestored); return Promise.resolve(true); }
       catch (_) { lastRestored = null; }
     }
+    const legacy = persist()?.awaitLegacyTabSeal?.();
+    if (legacy) {
+      const token = sejf().captureSyncOperationSession();
+      return legacy.then(() => {
+        try { sejf().assertSyncOperationSession(token); } catch (_) { return false; }
+        return restoreTabAfterUnlock();
+      });
+    }
     const raw = s.getItem(coldKey);
     if (!raw || coldReady) { coldReady = true; return Promise.resolve(false); }
     const attempt = openColdSnapshot(uid, tabId, raw).finally(() => {
@@ -1066,7 +1070,7 @@
 
   function startCold() {
     const p = persist(), s = sesyjny();
-    if (!p?.TAB_WORK_KEYS || !p.DRAFT_KEYS || !s) return;
+    if (!p?.TAB_WORK_KEYS || !p.DRAFT_KEYS || !p.COLD_WORK_KEYS || !s) return;
     const old = coldStored();
     if (s.getItem(coldKey) && (!old || !(Date.parse(old.expiresAtISO) > Date.now()) || old.tabId !== karta())) forgetCold();
     const vault = sejf();
@@ -1086,10 +1090,10 @@
     const d = dok();
     for (const name of ["input", "change", "focusout", "click", "vilda:patient-loaded", "vilda:home-encounter-changed",
       "vilda:main-session-restored", "vilda:session-changed"]) d?.addEventListener?.(name, captureSoon);
-    w.addEventListener?.("vilda:tab-work-written", captureSoon);
+    scheduleCapture = captureSoon;
     w.addEventListener?.("storage", event => {
       if (event.key && event.key !== coldKey && (p.TAB_WORK_KEYS.session.includes(event.key) ||
-          p.TAB_WORK_KEYS.scoped.includes(event.key) || intentFields.includes(event.key))) captureSoon();
+          p.TAB_WORK_KEYS.scoped.includes(event.key) || p.COLD_WORK_KEYS.markers.includes(event.key) || p.COLD_WORK_KEYS.forms.includes(event.key))) captureSoon();
     });
     d?.addEventListener?.("visibilitychange", captureSoon);
     w.addEventListener?.("beforeunload", captureTabWork);
@@ -1100,6 +1104,7 @@
 
   w.VildaPrzerwanaPraca = Object.freeze({
     restoreTabAfterUnlock: restoreTabAfterUnlock,
+    tabWorkWritten: () => scheduleCapture?.(),
     __vildaPrzerwanaPraca: true,
     wersja: WERSJA,
     czyAktywne: czyAktywne,

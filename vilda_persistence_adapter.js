@@ -12,6 +12,7 @@ function Re(){let e=null;try{e=i.sessionStorage?i.sessionStorage.getItem(Z):null
 // A same-origin window.open clones sessionStorage, including the tab ID. Split
 // that ID once, before consumers subscribe to tab-scoped clear and state events.
 // Same-tab frames retain their top-level identity; reloads retain the split ID.
+let copiedTabIdentity = false;
 (function isolateOpenerTabIdentity(){
   try {
     if (i.top && i.top !== i) return;
@@ -21,6 +22,7 @@ function Re(){let e=null;try{e=i.sessionStorage?i.sessionStorage.getItem(Z):null
     const copiedId = storage && storage.getItem(Z);
     if (!copiedId || !opener.sessionStorage || opener.sessionStorage.getItem(Z) !== copiedId) return;
     storage.setItem(Z, createTabIdentity());
+    copiedTabIdentity = true;
   } catch {
     // Unavailable storage or a cross-origin opener must not block bootstrap.
   }
@@ -129,9 +131,96 @@ const Bpp_KLUCZE=Object.freeze({envelopePrefix:"vilda-przerwana-praca-v1::",rest
   contextKey:"vilda-przerwana-praca-kontekst-v1",sessionRecordKey:"vilda-vault-session-v2",restoreMaxAgeMs:120000});
 // Only the owner and the deadline of the tab's vault session; the key material is never copied.
 
+const coldFormKeys = Object.freeze([a.MAIN_SESSION, a.CLCR_SESSION, a.STEROID_SESSION, "vildaLabNeonatalAgeV1"]);
+const coldIntentKinds = ["gh-jump","pending-patient-load","open-encounter","rapid-draft","docpro-visit"];
+const coldIntentFields = ["vilda:ui-intent-epoch:v1","vilda:gh-jump","vilda:pendingPatientLoad","vilda:openEncounter",
+  "vilda:rapidDraft","vilda:docproVisit"].concat(coldIntentKinds.map(kind => "vilda:ui-intent:" + kind + ":v1"));
+const coldFields = Object.freeze({forms:coldFormKeys, scoped:Bpp_TAB_WORK.scoped,
+  markers:Object.freeze(Bpp_TAB_WORK.session.filter(name => !coldFormKeys.includes(name)).concat(coldIntentFields))});
+const encryptedTabWork = "vilda-cold-tab-work-v1";
+let pendingLegacySeal = null;
+function readColdTabWork() {
+  const read = (store, names) => Object.fromEntries(names.map(name => [name,store?.getItem(name) ?? null]));
+  return {session:{...read(T("session"), coldFields.markers), ...read(B("session"), coldFields.forms)},
+    scoped:read(B("patient-scoped"), coldFields.scoped)};
+}
+
+function coldBase64(buffer) {
+  const bytes = new Uint8Array(buffer);
+  const chunks = [];
+  for (let offset=0; offset<bytes.length; offset+=16384) {
+    chunks.push(String.fromCharCode(...bytes.subarray(offset,offset+16384)));
+  }
+  return i.btoa(chunks.join(""));
+}
+
+// An installed pre-upgrade client has only its old, unsealed form. Immediately
+// remove its credential. The one-use handle can encrypt only; the Vault never
+// receives it. Only subsequent authentication can open the resulting ciphertext.
+function migrateLegacyTabWork(s, old) {
+  const now = Date.now(), created = Date.parse(old.savedAtISO), expires = Date.parse(old.expiresAtISO);
+  const tabId = s.getItem(Z);
+  if (old.v !== 2 || old.ephemeral || D || s.getItem(Bjr_F) || s.getItem("VildaGuestMode") === "1" || copiedTabIdentity ||
+      !tabId || !old.userId || typeof old.userId !== "string" || !Number.isFinite(created) ||
+      created > now + 5000 || !(expires > now) || expires <= created || expires-created > 7*86400000+5000 ||
+      typeof old.keyB64 !== "string" || !/^[A-Za-z0-9+/]{43}=$/.test(old.keyB64) || !i.crypto?.subtle) return;
+  const raw = Uint8Array.from(i.atob(old.keyB64), byte => byte.charCodeAt(0));
+  delete old.keyB64; delete old.qrSyncIdentityB64;
+  let importKey;
+  try {
+    if (raw.length !== 32) return;
+    importKey = i.crypto.subtle.importKey("raw",raw,{name:"AES-GCM"},false,["encrypt"]);
+  } finally { raw.fill(0); }
+  const snapshot = readColdTabWork();
+  const metadata = {v:1,userId:old.userId,tabId,expiresAtISO:new Date(expires).toISOString()};
+  const reservation = JSON.stringify({...metadata,pending:i.crypto.randomUUID()});
+  const payload = {namespace:encryptedTabWork,version:1,userId:old.userId,tabId,expires,mode:H?"cloud-only":"local",...snapshot};
+  const bytes = new TextEncoder().encode(JSON.stringify(payload));
+  const iv = i.crypto.getRandomValues(new Uint8Array(12));
+  s.setItem(encryptedTabWork,reservation);
+  // This schema carries only an account hint. A fresh document still requires a password.
+  s.setItem(Bpp_KLUCZE.sessionRecordKey,JSON.stringify({v:3,userId:old.userId,label:typeof old.label==="string"?old.label:"",
+    savedAtISO:new Date(created).toISOString(),expiresAtISO:metadata.expiresAtISO}));
+  pendingLegacySeal = importKey.then(key => i.crypto.subtle.encrypt({name:"AES-GCM",iv},key,bytes)).then(cipher => {
+    if (s.getItem(encryptedTabWork) !== reservation) return;
+    if (Date.now() >= expires) { s.removeItem(encryptedTabWork); return; }
+    s.setItem(encryptedTabWork,JSON.stringify({...metadata,iv:coldBase64(iv),data:coldBase64(cipher)}));
+  }).catch(() => {
+    if (s.getItem(encryptedTabWork) === reservation) s.removeItem(encryptedTabWork);
+  }).finally(() => { bytes.fill(0); pendingLegacySeal = null; });
+}
+
+// Full-document boot is locked until credentials are accepted. Remove working
+// fields before calculators or lazy authentication read them. Live shell frames
+// share their already-authenticated parent's working data.
+(function quarantineColdWorkingFields() {
+  try {
+    if (i.top !== i) return;
+    const s = T("session");
+    if (!s) return;
+    const raw = s.getItem(Bpp_KLUCZE.sessionRecordKey);
+    let hint;
+    try { hint = JSON.parse(raw); } catch {}
+    const obsolete = hint && (Object.hasOwn(hint, "keyB64") || Object.hasOwn(hint, "qrSyncIdentityB64"));
+    if (!obsolete && hint?.v !== 3 && !s.getItem(encryptedTabWork)) return;
+    if (obsolete) {
+      s.removeItem(Bpp_KLUCZE.sessionRecordKey);
+      try { s.setItem(Bpp_KLUCZE.sessionRecordKey,JSON.stringify({v:2})); } catch {}
+      try { migrateLegacyTabWork(s,hint); } catch { /* Keep the document locked. */ }
+    }
+    const session = B("session"), scoped = B("patient-scoped");
+    for (const name of coldFields.markers) s.removeItem(name);
+    for (const name of coldFields.forms) {
+      s.removeItem(name);
+      if (session !== s) session?.removeItem(name);
+    }
+    for (const name of coldFields.scoped.concat(Bpp_TAB_WORK.purgeOnly)) scoped?.removeItem(name);
+  } catch { /* Browser storage is unavailable. */ }
+})();
 function notifyTabWork(key) {
-  if (!Bpp_TAB_WORK.session.includes(key) && !Bpp_TAB_WORK.scoped.includes(key)) return;
-  try { i.dispatchEvent(new i.CustomEvent("vilda:tab-work-written")); } catch {}
+  if (!i.VildaPrzerwanaPraca?.tabWorkWritten) return;
+  if (!Bpp_TAB_WORK.session.includes(key) && !Bpp_TAB_WORK.scoped.includes(key) && !coldFormKeys.includes(key)) return;
+  try { i.VildaPrzerwanaPraca?.tabWorkWritten?.(); } catch {}
 }
 function Bpp_rekord(){
   try{
@@ -211,4 +300,4 @@ function Bpp_sprzatnij(){
 // Obsolete plaintext handoffs do not authorize restoring a locked document.
 try{if(i.top===i)i.sessionStorage?.removeItem(Bpp_KLUCZE.restoreKey)}catch{}
 try{Bpp_nowyKontekst()}catch{}try{Bpp_sprzatnij()}catch{}
-function F(e){const t=!(e&&e.ensurePersist===!1),r=y(f(),a.SHARED_USER_DATA,{}),n=r&&typeof r=="object"&&!Array.isArray(r)?r:{};return t?k(n):n}function We(e){const t=F(e||{ensurePersist:!1}),r=t&&t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return{root:t,persist:r,byId:r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},byName:r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},radio:r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},datasetById:r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},globals:r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{}}}function ue(e,t){const r=t||{};if(A()||Gp5()||!r.force&&Y())return!1;const n=r.ensurePersist===!1?e&&typeof e=="object"&&!Array.isArray(e)?e:{}:k(e);if(r.touch!==!1&&n[_]&&typeof n[_]=="object")try{n[_].updatedAtISO=new Date().toISOString()}catch(o){}return N(f(),a.SHARED_USER_DATA,n)}function ze(e,t){const r=F();return typeof e=="function"&&e(r,r[_]),ue(r,t||{}),r}function le(e){const t=e||{};t.markClear!==!1&&w(t.durationMs==null?1500:t.durationMs);const r=l(f(),a.SHARED_USER_DATA);if(f()!=="local")try{l("local",a.SHARED_USER_DATA)}catch(n){}return r}function Ue(){const e=y("patient-scoped",a.DOCPRO_UI,null);return e&&typeof e=="object"&&!Array.isArray(e)?e:null}function Ye(e,t){const r=t||{};return A()||Gp5()||!r.force&&Y()||!e||typeof e!="object"||Array.isArray(e)?!1:N("patient-scoped",a.DOCPRO_UI,e)}function _e(e){const t=e||{};t.markClear&&w(t.durationMs==null?1500:t.durationMs);const r=l("patient-scoped",a.DOCPRO_UI);if(f()!=="local")try{l("local",a.DOCPRO_UI)}catch(n){}return t.includeLegacy!==!1&&(l("local",a.DOCPRO_LEGACY_STATE),l("session",a.DOCPRO_LEGACY_STATE)),r}function Ve(){const e=l("local",a.DOCPRO_LEGACY_STATE),t=l("session",a.DOCPRO_LEGACY_STATE);return e||t}function ke(){return y("session",a.MAIN_SESSION,null)}function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}function Se(){return l("session",a.MAIN_SESSION)}function Ke(){return y("session",a.CLCR_SESSION,null)}function Je(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,isIosStandalonePwa:M,patientScopedStorageType:f,applyConfirmedInterruptedWork:Bpp_odtworz,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+function F(e){const t=!(e&&e.ensurePersist===!1),r=y(f(),a.SHARED_USER_DATA,{}),n=r&&typeof r=="object"&&!Array.isArray(r)?r:{};return t?k(n):n}function We(e){const t=F(e||{ensurePersist:!1}),r=t&&t[_]&&typeof t[_]=="object"&&!Array.isArray(t[_])?t[_]:{};return{root:t,persist:r,byId:r.byId&&typeof r.byId=="object"&&!Array.isArray(r.byId)?r.byId:{},byName:r.byName&&typeof r.byName=="object"&&!Array.isArray(r.byName)?r.byName:{},radio:r.radio&&typeof r.radio=="object"&&!Array.isArray(r.radio)?r.radio:{},datasetById:r.datasetById&&typeof r.datasetById=="object"&&!Array.isArray(r.datasetById)?r.datasetById:{},globals:r.globals&&typeof r.globals=="object"&&!Array.isArray(r.globals)?r.globals:{}}}function ue(e,t){const r=t||{};if(A()||Gp5()||!r.force&&Y())return!1;const n=r.ensurePersist===!1?e&&typeof e=="object"&&!Array.isArray(e)?e:{}:k(e);if(r.touch!==!1&&n[_]&&typeof n[_]=="object")try{n[_].updatedAtISO=new Date().toISOString()}catch(o){}return N(f(),a.SHARED_USER_DATA,n)}function ze(e,t){const r=F();return typeof e=="function"&&e(r,r[_]),ue(r,t||{}),r}function le(e){const t=e||{};t.markClear!==!1&&w(t.durationMs==null?1500:t.durationMs);const r=l(f(),a.SHARED_USER_DATA);if(f()!=="local")try{l("local",a.SHARED_USER_DATA)}catch(n){}return r}function Ue(){const e=y("patient-scoped",a.DOCPRO_UI,null);return e&&typeof e=="object"&&!Array.isArray(e)?e:null}function Ye(e,t){const r=t||{};return A()||Gp5()||!r.force&&Y()||!e||typeof e!="object"||Array.isArray(e)?!1:N("patient-scoped",a.DOCPRO_UI,e)}function _e(e){const t=e||{};t.markClear&&w(t.durationMs==null?1500:t.durationMs);const r=l("patient-scoped",a.DOCPRO_UI);if(f()!=="local")try{l("local",a.DOCPRO_UI)}catch(n){}return t.includeLegacy!==!1&&(l("local",a.DOCPRO_LEGACY_STATE),l("session",a.DOCPRO_LEGACY_STATE)),r}function Ve(){const e=l("local",a.DOCPRO_LEGACY_STATE),t=l("session",a.DOCPRO_LEGACY_STATE);return e||t}function ke(){return y("session",a.MAIN_SESSION,null)}function Fe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.MAIN_SESSION,e)}function Se(){return l("session",a.MAIN_SESSION)}function Ke(){return y("session",a.CLCR_SESSION,null)}function Je(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.CLCR_SESSION,e)}function Ee(){return l("session",a.CLCR_SESSION)}function Ze(){return y("session",a.STEROID_SESSION,null)}function xe(e){return A()||Gp5()||!e||typeof e!="object"?!1:N("session",a.STEROID_SESSION,e)}function de(){return l("session",a.STEROID_SESSION)}function Xe(e){const t=e||{},r=t.durationMs==null?2500:t.durationMs;t.markClear!==!1&&w(r),oe(r),le({markClear:!1}),_e({includeLegacy:!0,markClear:!1});let n=null;return t.includeModuleState!==!1&&(n=ne({scope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,source:t.source||"adapter.clearUserState",dispatchEvent:!1})),t.includeSessions!==!1&&(Se(),Ee(),de()),t.dispatchEvent!==!1&&ce({source:t.source||"adapter.clearUserState",includeSessions:t.includeSessions!==!1,includeModuleState:t.includeModuleState!==!1,moduleScope:t.moduleScope||"all",includePreferences:t.includePreferences===!0,moduleRemovedKeys:n&&n.removedKeys?n.removedKeys:[],durationMs:r}),!0}const fe="__vilda_e5_migration_v1__";function Ie(){try{const e=T("local"),t=i.sessionStorage;if(!e||!t)return{migrated:0,skipped:0,alreadyDone:!1};try{if(e.getItem(fe))return{migrated:0,skipped:0,alreadyDone:!0}}catch(c){}let r=0,n=0;const o=P+"l:";Object.keys(I).forEach(function(c){const u=I[c];if(!u||u.storage!=="local-persistent"&&u.storage!=="cloud-synced")return;const E=o+c;let S=null;try{S=t.getItem(E)}catch(d){}if(S==null)return;let L=null;try{L=e.getItem(c)}catch(d){}if(L!=null){n++;try{t.removeItem(E)}catch(d){}return}try{e.setItem(c,S);try{t.removeItem(E)}catch(d){}r++}catch{n++}});try{e.setItem(fe,"1")}catch(c){}return r>0&&O("Migracja E5 uko\u0144czona: "+r+" kluczy ephemeral \u2192 localStorage"+(n>0?" (pomini\u0119to "+n+" z powodu konfliktu)":""),null,{migrated:r,skipped:n}),{migrated:r,skipped:n,alreadyDone:!1}}catch(e){return O("B\u0142\u0105d migracji E5 (legacy ephemeral preferences)",e,null),{migrated:0,skipped:0,error:!0}}}(function(){Ie()})();const Ae=Object.freeze({__vildaPersistenceAdapter:!0,version:K,KEYS:a,MODULE_KEYS:s,MODULE_KEY_META:I,PERSIST_KEY:_,setEphemeralMode:pe,isEphemeralMode:ye,setCloudOnlyMode:Ne,isCloudOnlyMode:Le,isMemoryPersistenceActive:R,purgeEphemeralData:v,getStorage:B,safeParse:X,safeStringify:j,cloneJSON:Ce,readRaw:G,writeRaw:b,readJSON:y,writeJSON:N,removeKey:l,normalizeModuleKey:p,readModuleRaw:q,writeModuleRaw:ee,readModuleJSON:te,writeModuleJSON:re,removeModuleKey:Be,readPreferenceRaw:z,writePreferenceRaw:U,readPreferenceJSON:ge,writePreferenceJSON:he,readBooleanPreference:He,writeBooleanPreference:Pe,readNumberPreference:ve,writeNumberPreference:Me,onPreferenceWrite:me,applyPreferenceFromCloud:De,migrateLegacyEphemeralPreferences:Ie,clearModuleState:ne,pauseAutosave:oe,markClearInProgress:w,isAutosaveSuppressed:Y,isClearInProgress:A,isRestoring:V,withRestoring:we,dispatchUserStateCleared:ce,dispatchModuleStateCleared:ae,ensurePersistRoot:k,readShared:F,readSharedPersist:We,writeShared:ue,updateShared:ze,clearShared:le,readDocproUi:Ue,writeDocproUi:Ye,clearDocproUi:_e,clearLegacyDocproState:Ve,readMainSession:ke,writeMainSession:Fe,clearMainSession:Se,readClcrSession:Ke,writeClcrSession:Je,clearClcrSession:Ee,readSteroidSession:Ze,writeSteroidSession:xe,clearSteroidSession:de,clearUserState:Xe,getTabId:Re,isIosStandalonePwa:M,patientScopedStorageType:f,COLD_WORK_KEYS:coldFields,readColdTabWork,awaitLegacyTabSeal:()=>pendingLegacySeal,applyConfirmedInterruptedWork:Bpp_odtworz,TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE});i.VildaPersistence=Ae,i.vildaPersistence=Ae})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);

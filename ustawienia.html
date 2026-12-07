@@ -1777,6 +1777,7 @@
       refreshCardSettings();
       document.addEventListener('vilda:session-changed', refreshCardSettings);
       document.addEventListener('vilda:auth-state-settled', refreshCardSettings);
+      document.addEventListener('vilda:auth-hidden', refreshCardSettings);
     });
   </script>
   <!-- Skrypt obsługujący suwak wygładzania siatek Palczewskiej.  

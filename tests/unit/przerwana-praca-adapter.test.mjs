@@ -43,7 +43,7 @@ const KOPIE = {
 const INNE = { LAB_CONV_SUBSTANCE: 'glukoza', 'LAB_CONV_UNIT:glukoza': 'mmol/L', wagaiwzrost_state: '{"schemaVersion":1}' };
 
 function rekord(userId = 'u-a', zaMs = 10 * 60 * 1000) {
-  return JSON.stringify({ v: 2, userId, label: 'Fikcyjne konto', keyB64: 'AAAA', savedAtISO: new Date().toISOString(),
+  return JSON.stringify({ v: 3, userId, label: 'Fikcyjne konto', savedAtISO: new Date().toISOString(),
     expiresAtISO: new Date(Date.now() + zaMs).toISOString() });
 }
 
@@ -108,9 +108,9 @@ describe('P-PRZERWANA-PRACA: nowy kontekst w aplikacji z ekranu początkowego', 
     expect(win.localStorage.zrzut()).toEqual(KOPIE);
   });
 
-  it('karta z rekordem sesji bez znacznika (sprzed aktualizacji, kopia okna): nic nie znika, znacznik powstaje', () => {
+  it('zimna karta ze wskazaniem konta izoluje stare pola przed uruchomieniem formularza', () => {
     const win = zaladuj({ lokalne: { ...KOPIE }, sesja: { [REKORD]: rekord() } });
-    expect(win.localStorage.zrzut()).toEqual(KOPIE);
+    expect(win.localStorage.zrzut()).toEqual({});
     expect(win.sessionStorage.getItem(ZNACZNIK)).not.toBeNull();
   });
 
@@ -200,6 +200,8 @@ describe('P-PRZERWANA-PRACA: jednorazowe odtworzenie po „Przywróć”', () =>
       if (rekordKonta) sesja[REKORD] = rekordKonta;
       const lok = lokalnePrzed();
       const win = zaladuj({ lokalne: lok, sesja });
+      // A safe refusal must preserve fields already entered in the authenticated document.
+      win.localStorage.setItem('ghTherapyPoints', '[]');
       expect(confirmed(win, sesja)).toBe(false);
       expect(win.sessionStorage.getItem(ODTWORZ)).toBeNull();
       expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBeNull();
@@ -228,6 +230,7 @@ describe('P-PRZERWANA-PRACA: jednorazowe odtworzenie po „Przywróć”', () =>
     const zapis = win.localStorage.setItem;
     win.localStorage.setItem = (k, v) => { if (k === 'sharedUserData') throw new Error('QuotaExceededError'); zapis(k, v); };
     loadBrowserScript('vilda_persistence_adapter.js', win);
+    win.sessionStorage.setItem('vildaHomeHistoricalEdit', '1');
     expect(confirmed(win, sesja)).toBe(false);
     expect(win.sessionStorage.getItem('vildaHomeHistoricalEdit')).toBe('1');
     expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBeNull();
@@ -256,5 +259,40 @@ describe('P-PRZERWANA-PRACA: sprzątanie kopert', () => {
     expect(bez.localStorage.getItem(k)).toBeNull();
     const z = zaladuj({ lokalne: { [k]: koperta('u-a', 't-ta') }, sesja: { [ZNACZNIK]: 'x', [KARTA]: 't-ta', [REKORD]: rekord() } });
     expect(z.localStorage.getItem(k)).not.toBeNull();
+  });
+});
+
+describe('Zablokowany dokument przed załadowaniem sejfu i formularzy', () => {
+  const hint = { v: 3, userId: 'test-profile', expiresAtISO: new Date(Date.now() + 60000).toISOString() };
+  const fields = { vildaCurrentPatientId: 'test-patient', vildaMainSessionV1: '{"fictional":true}', sharedUserData: '{"fictional":true}' };
+  const envelope = '{"iv":"fixture","data":"fixture"}';
+  const key = 'vilda-cold-tab-work-v1';
+
+  it('pełna nawigacja od razu izoluje pola pacjenta i zachowuje kopertę tej karty', () => {
+    const session = { ...fields, [REKORD]: JSON.stringify(hint), [key]: envelope };
+    const locked = zaladuj({ standalone:false, sesja:session });
+    for (const field of Object.keys(fields)) expect(locked.sessionStorage.getItem(field)).toBeNull();
+    expect(locked.sessionStorage.getItem(key)).toBe(envelope);
+    const child = zaladuj({ standalone:false, ramka:true, sesja:session });
+    for (const [field, value] of Object.entries(fields)) expect(child.sessionStorage.getItem(field)).toBe(value);
+  });
+
+  it('stary jawny materiał klucza znika również ze strony z modułem konta doładowywanym na żądanie', () => {
+    const legacy = {v:2, userId:'test-profile', keyB64:'fictional-key', qrSyncIdentityB64:'fictional-seed'};
+    const win = zaladuj({ standalone:false, sesja:{...fields, [REKORD]:JSON.stringify(legacy)} });
+    const bytes = JSON.stringify(win.sessionStorage.zrzut());
+    expect(bytes).not.toMatch(/fictional-key|fictional-seed|test-patient/);
+    expect(JSON.parse(win.sessionStorage.getItem(REKORD))).toEqual({v:2});
+  });
+
+  it('usuwa robocze pola trybu chmurowego, zachowując jego zaszyfrowaną kolejkę', () => {
+    const cloud = { [REKORD]:JSON.stringify(hint), 'vilda-cloud-only-session-v1':'1',
+      'veph:cloud-only:per-user-v1':'sealed fixture', 'veph:s:vildaMainSessionV1':fields.vildaMainSessionV1,
+      'veph:s:sharedUserData':fields.sharedUserData, vildaCurrentPatientId:fields.vildaCurrentPatientId };
+    const win = zaladuj({ standalone:false, sesja:cloud });
+    expect(win.sessionStorage.getItem('veph:cloud-only:per-user-v1')).toBe('sealed fixture');
+    expect(win.sessionStorage.getItem('veph:s:sharedUserData')).toBeNull();
+    expect(win.sessionStorage.getItem('veph:s:vildaMainSessionV1')).toBeNull();
+    expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBeNull();
   });
 });

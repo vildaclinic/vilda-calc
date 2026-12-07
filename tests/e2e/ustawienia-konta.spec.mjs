@@ -35,6 +35,8 @@ const przejete = (page) => page.evaluate(() => {
 });
 
 test('gość, lekarz A i lekarz B na jednym urządzeniu: każdy ma własną widoczność kart, a dotychczasowe ustawienia przechodzą na konto', async ({ page }) => {
+  // Siedem pełnych nawigacji między stronami wymaga ponownego logowania do fikcyjnych kont.
+  test.setTimeout(120_000);
   await page.route('**/*', (route) => (route.request().url().startsWith('http://127.0.0.1:') ? route.continue() : route.abort()));
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));

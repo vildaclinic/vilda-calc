@@ -7365,12 +7365,56 @@ function vildaHydrateTabWork() {
   pendingTabWorkOwner = null;
   const patientId = i.sessionStorage?.getItem("vildaCurrentPatientId") || null;
   i._vildaCurrentPatientId = patientId;
-  i.vildaPersistRestoreAll?.();
-  if (i.document.getElementById("basicGrowthName")) {
-    i.VildaDataImportExport?.restoreMainSessionIfAny?.(undefined, true);
+  const finish = () => {
+    i.restoreClcrSession?.();
+    i.VildaSession?.notifySessionChanged?.();
+    // Login clears the locked view, including explicit destinations.
+    if (i.location.search || i.location.hash) {
+      i.dispatchEvent(new i.CustomEvent("vilda:shell-navigate-target", {detail:{href:i.location.href}}));
+    }
+  };
+  const native = i.vildaSession, persistence = i.VildaPersistence;
+  if (!i.document.getElementById("basicGrowthName") || !native?.restore || !persistence?.readMainSession?.()) {
+    i.vildaPersistRestoreAll?.();
+    finish();
+    return;
   }
-  i.restoreClcrSession?.();
-  i.document.dispatchEvent(new i.CustomEvent("vilda:session-changed", {detail:{userId}}));
+  // The startup attempt may have settled while locked. The explicit native
+  // entry point opens a new attempt with the existing form and owner guards.
+  const restore = () => { native.restore(); finish(); };
+  if (!persistence.isClearInProgress?.()) { restore(); return; }
+
+  // The login cleanup briefly suppresses restoration. The authenticated copy
+  // must still describe this same, untouched visit when that window closes.
+  const vault = jt(), ticket = vault.captureSyncOperationSession();
+  const saved = JSON.stringify(persistence.readMainSession());
+  const deadline = Date.now() + 5000;
+  let timer = null;
+  function cancel() {
+    i.clearTimeout(timer);
+    i.document.removeEventListener("input", edited, true);
+    i.document.removeEventListener("change", edited, true);
+    i.document.removeEventListener("vilda:patient-loaded", cancel);
+    i.removeEventListener("pagehide", cancel);
+  }
+  function edited(event) {
+    if (event.isTrusted && event.target?.matches?.("input, select, textarea, [contenteditable]")) cancel();
+  }
+  function resume() {
+    try {
+      vault.assertSyncOperationSession(ticket);
+      if (Date.now() > deadline || (i.sessionStorage.getItem("vildaCurrentPatientId") || null) !== patientId ||
+          JSON.stringify(persistence.readMainSession()) !== saved) { cancel(); return; }
+      if (persistence.isClearInProgress()) { timer = i.setTimeout(resume, 75); return; }
+      cancel();
+      restore();
+    } catch (error) { cancel(); Ot("restoreTabMain", error); }
+  }
+  i.document.addEventListener("input", edited, true);
+  i.document.addEventListener("change", edited, true);
+  i.document.addEventListener("vilda:patient-loaded", cancel);
+  i.addEventListener("pagehide", cancel);
+  timer = i.setTimeout(resume, 75);
 }
 function vildaTabWorkRestored(event) {
   const userId = event.detail?.userId;
@@ -7382,6 +7426,7 @@ function vildaTabWorkRestored(event) {
     vildaHydrateTabWork();
   }
 }
+i.document?.addEventListener?.("vilda:tab-work-restored", vildaTabWorkRestored);
 function vildaResumeTabWork(unlock) {
   if (pendingTabWorkOwner && pendingTabWorkOwner !== unlock?.userId) pendingTabWorkOwner = null;
   vildaHydrateTabWork();
@@ -7437,7 +7482,7 @@ function vildaEndTabSession(reason){
     }catch{}
   });
 }
-async function Ei(){if(Ni)return;try{if(Ni=!0,!jt()||!Ya()){ma("boot: brak VildaVault/VildaCrypto, pomijam UI.");return}try{const a=jt();typeof a.setIdleConfigProvider=="function"&&a.setIdleConfigProvider(Ba)}catch{}Xi();Bkr_sluchaj();UiIntentBindSync();i.document.addEventListener("vilda:tab-work-restored",vildaTabWorkRestored);try{jt().onLock(function(a){pendingTabWorkOwner=null;UiIntentBoundary("lock");GdAnulujRender(),Ji(),Ro();var n=dn;dn=null;try{qa("on-lock")}catch{}try{vildaEndTabSession(a)}catch{}try{(a==="manual"||a==="user-removed"||a==="user-removed-elsewhere")&&n&&i.VildaProAccess&&typeof i.VildaProAccess.invalidateCache=="function"&&i.VildaProAccess.invalidateCache(n)}catch{}try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh()}catch{}if(Vn()){Gn();return}if(a!=="user-removed"){try{if(a==="manual"||a==="idle"){var r=i.location;if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}}catch{}me(a==="user-removed-elsewhere"?"Konto zosta\u0142o usuni\u0119te z tej przegl\u0105darki.":void 0)}}),jt().onUnlock(function(a){UiIntentBoundary(a);if(dn=a&&a.userId?a.userId:null,Gn(),a&&a.trigger==="restore")try{(Rt&&Rt.style.display!=="none"&&Rt.style.display!==""||Rt&&i.getComputedStyle(Rt).display!=="none")&&$t()}catch{}try{var n=i.VildaProAccess&&typeof i.VildaProAccess.hasAccess=="function"&&i.VildaProAccess.hasAccess();if(i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&(n||!i.VildaProAccess)&&i.VildaProUi.refresh(),n&&i.document){var r=typeof i.VildaProAccess.getSnapshot=="function"?i.VildaProAccess.getSnapshot():null;i.document.dispatchEvent(new CustomEvent("vildaProAccessChanged",{bubbles:!1,detail:{plan:r&&r.plan||"pro",validUntil:r&&r.validUntil||null}}))}}catch{}Ja(),Vn()&&(i[ha]=!1,Kn(!1)),qi(),je(),Grb();var o=a&&a.trigger||null,l;if(o)l=o==="restore";else{var d=null;try{d=i.sessionStorage&&i.sessionStorage.getItem("sharedUserData")||i.localStorage&&i.localStorage.getItem("sharedUserData")}catch{}l=!!(d&&d!=="null"&&d.length>10)}if(!l){qa("fresh-login");try{var c=i.VildaProAccess,s=jt(),p=Date.now(),u=dn,h=Rn.userId!==u||p-Rn.at>3e4;c&&!c.hasAccess()&&s&&typeof s.isUnlocked=="function"&&s.isUnlocked()&&typeof s.getSyncMaterial=="function"&&h&&Gsz_serwer()&&(Rn={userId:u,at:p},async function(){try{var v=0;try{v=parseInt(localStorage.getItem("vilda-sync-rl-until-v1")||"0",10)||0}catch{}var m=v-Date.now();m>0&&await new Promise(function(F){setTimeout(F,m+1200)});var y=await s.getSyncMaterial(),x=(i.VILDA_SYNC_WORKER_URL||"https://vilda-sync.maciej-4b9.workers.dev").replace(/\/$/,""),k=await fetch(x+"/v1/slots/"+y.slotId+"/trial",{method:"GET",headers:{Authorization:"Bearer "+y.authToken}});if(k.ok){var w;try{w=await k.json()}catch{return}if(w&&w.plan==="pro"&&w.validUntil){var W=i.VildaProAccess;if(W&&typeof W.setPlan=="function"){W.setPlan(w.plan,w.validUntil,w.activatedAt||null);try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh(),Ja()}catch{}}}}}catch{}}())}catch{}}vildaResumeTabWork(a)});try{const a=jt();typeof a.onCredentialChanged=="function"&&a.onCredentialChanged(function(n){UiIntentBoundary("credential");const r=n&&n.action?String(n.action):"";r==="password-changed-remotely"?Gr9(n&&n.updatedAtISO?n.updatedAtISO:null):(r==="password-changed"||r==="password-reset")&&Gr8()})}catch(a){Ot("boot: onCredentialChanged",a)}}catch(a){Ot("boot: listenery",a)}try{typeof i.addEventListener=="function"&&i.addEventListener("vilda:user-state-cleared",function(){try{i.localStorage&&i.localStorage.removeItem("_vildaSnapRestore")}catch{}})}catch{}// Capture cleanup need before restore consumes a cloud/expired session.
+async function Ei(){if(Ni)return;try{if(Ni=!0,!jt()||!Ya()){ma("boot: brak VildaVault/VildaCrypto, pomijam UI.");return}try{const a=jt();typeof a.setIdleConfigProvider=="function"&&a.setIdleConfigProvider(Ba)}catch{}Xi();Bkr_sluchaj();UiIntentBindSync();try{jt().onLock(function(a){UiIntentBoundary("lock");GdAnulujRender(),Ji(),Ro();var n=dn;dn=null;try{qa("on-lock")}catch{}try{vildaEndTabSession(a)}catch{}try{(a==="manual"||a==="user-removed"||a==="user-removed-elsewhere")&&n&&i.VildaProAccess&&typeof i.VildaProAccess.invalidateCache=="function"&&i.VildaProAccess.invalidateCache(n)}catch{}try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh()}catch{}if(Vn()){Gn();return}if(a!=="user-removed"){try{if(a==="manual"||a==="idle"){var r=i.location;if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}}catch{}me(a==="user-removed-elsewhere"?"Konto zosta\u0142o usuni\u0119te z tej przegl\u0105darki.":void 0)}}),jt().onUnlock(function(a){UiIntentBoundary(a);if(dn=a&&a.userId?a.userId:null,Gn(),a&&a.trigger==="restore")try{(Rt&&Rt.style.display!=="none"&&Rt.style.display!==""||Rt&&i.getComputedStyle(Rt).display!=="none")&&$t()}catch{}try{var n=i.VildaProAccess&&typeof i.VildaProAccess.hasAccess=="function"&&i.VildaProAccess.hasAccess();if(i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&(n||!i.VildaProAccess)&&i.VildaProUi.refresh(),n&&i.document){var r=typeof i.VildaProAccess.getSnapshot=="function"?i.VildaProAccess.getSnapshot():null;i.document.dispatchEvent(new CustomEvent("vildaProAccessChanged",{bubbles:!1,detail:{plan:r&&r.plan||"pro",validUntil:r&&r.validUntil||null}}))}}catch{}Ja(),Vn()&&(i[ha]=!1,Kn(!1)),qi(),je(),Grb();var o=a&&a.trigger||null,l;if(o)l=o==="restore";else{var d=null;try{d=i.sessionStorage&&i.sessionStorage.getItem("sharedUserData")||i.localStorage&&i.localStorage.getItem("sharedUserData")}catch{}l=!!(d&&d!=="null"&&d.length>10)}if(!l){qa("fresh-login");try{var c=i.VildaProAccess,s=jt(),p=Date.now(),u=dn,h=Rn.userId!==u||p-Rn.at>3e4;c&&!c.hasAccess()&&s&&typeof s.isUnlocked=="function"&&s.isUnlocked()&&typeof s.getSyncMaterial=="function"&&h&&Gsz_serwer()&&(Rn={userId:u,at:p},async function(){try{var v=0;try{v=parseInt(localStorage.getItem("vilda-sync-rl-until-v1")||"0",10)||0}catch{}var m=v-Date.now();m>0&&await new Promise(function(F){setTimeout(F,m+1200)});var y=await s.getSyncMaterial(),x=(i.VILDA_SYNC_WORKER_URL||"https://vilda-sync.maciej-4b9.workers.dev").replace(/\/$/,""),k=await fetch(x+"/v1/slots/"+y.slotId+"/trial",{method:"GET",headers:{Authorization:"Bearer "+y.authToken}});if(k.ok){var w;try{w=await k.json()}catch{return}if(w&&w.plan==="pro"&&w.validUntil){var W=i.VildaProAccess;if(W&&typeof W.setPlan=="function"){W.setPlan(w.plan,w.validUntil,w.activatedAt||null);try{i.VildaProUi&&typeof i.VildaProUi.refresh=="function"&&i.VildaProUi.refresh(),Ja()}catch{}}}}}catch{}}())}catch{}}vildaResumeTabWork(a)});try{const a=jt();typeof a.onCredentialChanged=="function"&&a.onCredentialChanged(function(n){UiIntentBoundary("credential");const r=n&&n.action?String(n.action):"";r==="password-changed-remotely"?Gr9(n&&n.updatedAtISO?n.updatedAtISO:null):(r==="password-changed"||r==="password-reset")&&Gr8()})}catch(a){Ot("boot: onCredentialChanged",a)}}catch(a){Ot("boot: listenery",a)}try{typeof i.addEventListener=="function"&&i.addEventListener("vilda:user-state-cleared",function(){try{i.localStorage&&i.localStorage.removeItem("_vildaSnapRestore")}catch{}})}catch{}// Capture cleanup need before restore consumes a cloud/expired session.
 // Empty private startup must not clear the form just because a key expired.
 let authNeedsCleanup=false;
 try{

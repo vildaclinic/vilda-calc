@@ -62,7 +62,8 @@ function declaration(name, parent = ast) {
 const text = node => auth.slice(node.start, node.end);
 const ghProducer = text(declaration('Gr'));
 const pendingProducer = text(declaration('gt', declaration('Xl')));
-const boundaryFunctions = ['UiIntentBoundary', 'UiIntentBindSync'].map(name => text(declaration(name))).join('\n');
+const boundaryFunctions = ['let pendingTabWorkOwner = null;', ...['UiIntentBoundary', 'UiIntentBindSync', 'vildaHydrateTabWork', 'vildaTabWorkRestored', 'vildaResumeTabWork']
+  .map(name => text(declaration(name)))].join('\n');
 
 function deferred() {
   let resolve, reject;
@@ -115,6 +116,49 @@ function environment({ embedded = false, monitor = false, inlineGrowth = false, 
     navigate, assign, toggle, growth,
     run: kind => kind === 'gh' ? context.Gr(TARGET, 'fictional point / Ć') : context.gt(TARGET) };
 }
+
+describe('restoring a confirmed main visit after login cleanup', () => {
+  function setup() {
+    const e = environment(), user = { userId: 'fictional-owner' };
+    const state = { clearing: true, visit: 1, revision: 1 };
+    const timers = new Map();
+    let next = 0;
+    e.context.jt = () => ({
+      getCurrentUser: () => user,
+      captureSyncOperationSession: () => state.revision,
+      assertSyncOperationSession: ticket => { if (ticket !== state.revision) throw Error('fictional account boundary'); },
+    });
+    e.context.Ot = vi.fn();
+    e.win.setTimeout = cb => { timers.set(++next, cb); return next; };
+    e.win.clearTimeout = id => timers.delete(id);
+    e.win.document.getElementById = id => id === 'basicGrowthName' ? {} : null;
+    e.win.vildaSession = { restore: vi.fn() };
+    e.win.VildaPersistence.readMainSession = () => ({ visit: state.visit });
+    e.win.VildaPersistence.isClearInProgress = () => state.clearing;
+    const run = () => { for (const [id, cb] of [...timers]) { timers.delete(id); cb(); } };
+    e.context.vildaTabWorkRestored({ detail: user });
+    run();
+    expect(e.win.vildaSession.restore).not.toHaveBeenCalled();
+    state.clearing = false;
+    return { ...e, state, run, restore: e.win.vildaSession.restore };
+  }
+
+  it('restores exactly once when the same untouched visit is ready', () => {
+    const e = setup(); e.run(); e.run();
+    expect(e.restore).toHaveBeenCalledOnce();
+  });
+
+  it.each(['account', 'patient', 'visit', 'input', 'pagehide'])('stops after a new %s boundary', boundary => {
+    const e = setup();
+    if (boundary === 'account') e.state.revision++;
+    if (boundary === 'patient') e.store.setItem('vildaCurrentPatientId', 'fictional-other');
+    if (boundary === 'visit') e.state.visit++;
+    if (boundary === 'input') e.document.dispatchEvent({ type: 'input', isTrusted: true, target: { matches: () => true } });
+    if (boundary === 'pagehide') e.win.dispatchEvent({ type: 'pagehide' });
+    e.run();
+    expect(e.restore).not.toHaveBeenCalled();
+  });
+});
 
 describe('native Auth ciphertext handoff producers', () => {
   it('awaits the GH commit, retaining the original action time, exact imported IDs and native shell navigation', async () => {
