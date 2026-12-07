@@ -282,6 +282,32 @@ it('cofa częściowy zapis roboczy i ponawia odtworzenie z tej samej koperty', a
   for (const [name, value] of Object.entries(saved)) expect(a.ss.getItem(name)).toBe(value);
 });
 
+it('utrwala lokalny formularz po zatwierdzeniu pola pomiaru przez odblokowanego użytkownika', () => {
+  vi.useFakeTimers({ now: NOW });
+  const a = atrapa(), doc = a.win.document, saveNow = vi.fn();
+  a.win.VildaPersistence.COLD_WORK_KEYS = { markers: [], forms: [] };
+  a.win.vildaSession = { saveNow };
+  const fullForm = doc.createElement('div');
+  fullForm.id = 'advMeasurements';
+  doc.body.appendChild(fullForm);
+  doc.getElementById = id => doc.body.querySelector('#' + id);
+  zaladuj(a);
+  function change(id, isTrusted) {
+    const event = { isTrusted, target: { matches: selectors => selectors.split(', ').includes('#' + id) } };
+    for (const callback of doc.sluchacze.change) callback(event);
+  }
+  change('weight', true);
+  a.zaloguj('fikcyjny-lekarz');
+  change('weight', false);
+  change('unrelated', true);
+  expect(saveNow).not.toHaveBeenCalled();
+  change('height', true);
+  expect(saveNow).toHaveBeenCalledOnce();
+  a.zablokuj('manual');
+  change('dobInput', true);
+  expect(saveNow).toHaveBeenCalledOnce();
+});
+
 it('nawigacja czeka na najnowszy zaszyfrowany szkic i odmawia przy błędzie zapisu lub zmianie konta', async () => {
   vi.useFakeTimers({ now: NOW });
   const a = atrapa(), p = a.win.VildaPersistence, vault = a.win.VildaVault;

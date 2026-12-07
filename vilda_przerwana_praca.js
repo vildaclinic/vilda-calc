@@ -1154,6 +1154,13 @@
       Promise.resolve().then(() => { queued = false; captureTabWork(); });
     };
     const d = dok();
+    d?.addEventListener?.("change", event => {
+      if (!event.isTrusted || !event.target?.matches?.("#dobInput, #weight, #height") ||
+          !d.getElementById("advMeasurements") || !coldReady || restoreAttempt || !activeIdentity()) return;
+      // A full form normally debounces its local draft. Materialize a committed
+      // measurement before this tab seals it, even if F5 follows immediately.
+      w.vildaSession?.saveNow?.();
+    });
     for (const name of ["input", "change", "focusout", "click", "vilda:patient-loaded", "vilda:home-encounter-changed",
       "vilda:main-session-restored", "vilda:session-changed"]) d?.addEventListener?.(name, captureSoon);
     scheduleCapture = captureSoon;
