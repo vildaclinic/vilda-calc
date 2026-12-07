@@ -1,6 +1,6 @@
 // Clinical scenarios explicitly reauthenticate their synthetic profile after a
 // full navigation. A panel in an active shell may already have the same user.
-export async function unlockFictionalAccount(page, password, userId, { keyboard = false } = {}) {
+export async function unlockFictionalAccount(page, password, userId, { keyboard = false, settle = true } = {}) {
   // A background page can finish authentication while its animation frames are paused.
   await page.waitForFunction(() => window.VildaVault || window.VildaSession?.ensureAuthLoaded, null, { polling: 100 });
   await page.evaluate(() => window.VildaVault && window.VildaAuthUI ? undefined : window.VildaSession?.ensureAuthLoaded());
@@ -27,6 +27,19 @@ export async function unlockFictionalAccount(page, password, userId, { keyboard 
   }
   await page.waitForFunction(id => window.VildaVault?.getCurrentUser()?.userId === id
     && !document.documentElement.classList.contains('vilda-auth-locked'), account.userId, { polling: 100 });
+  // After a password login the app finishes the login cleanup of the tab's forms: the main form stays inert until the
+  // storage layer has discarded the previous state, then the authenticated working copy may be restored. A scenario that
+  // enters data waits for that window to close, as a clinician cannot type into the inert form (#1217). `settle: false`
+  // keeps the window open for scenarios that inspect it.
+  if (settle) {
+    await page.waitForFunction(() => {
+      const persistence = window.VildaPersistence;
+      if (window.__vildaPersistRestoring || persistence?.isClearInProgress?.()) return false;
+      if (Date.now() < Number(window.__vildaPersistClearUntil || 0)) return false;
+      const form = document.getElementById('calcForm') || document.getElementById('clcrForm');
+      return !form?.inert;
+    }, null, { polling: 100 });
+  }
   return account.userId;
 }
 
