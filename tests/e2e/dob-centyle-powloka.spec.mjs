@@ -1,9 +1,12 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { prepareDobRestoreGate } from '../support/dob-restore-gate.mjs';
 
 // Wyłącznie fikcyjna wizyta. Sprawdza odbiorców tego samego głównego wyniku:
 // ramkę Start, DocPro oraz tekst schowka Karty Pacjenta.
 test.use({ serviceWorkers: 'block' });
+
+const HASLO = 'E2e#DobPdf!26';
 
 async function ramka(page, title) {
   await page.waitForFunction((name) => {
@@ -83,8 +86,8 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   await page.clock.setSystemTime(new Date('2026-07-19T21:55:00Z'));
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
-  await start.evaluate(async () => window.VildaVault.createUser('E2e#DobPdf!26', { label: 'e2e', iterations: 10000 }));
-  await page.reload({ waitUntil: 'load' });
+  await start.evaluate(password => window.VildaVault.createUser(password, { label: 'e2e', iterations: 10000 }), HASLO);
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked()
     && !document.documentElement.classList.contains('vilda-auth-locked') && typeof window.saveUserData === 'function');
@@ -109,7 +112,7 @@ test('opóźnione DOB z rekordu: Start w powłoce i DocPro pokazują aktualne ce
   const pid = await start.evaluate(async () => (await window.VildaVault.listPatients())[0].patientId);
 
   await page.clock.setSystemTime(new Date('2026-07-19T22:03:00Z'));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await expect(start.locator('#results')).toContainText('Wzrost: 29 centyl');
   // The restored percentile can already be painted while auth and the
