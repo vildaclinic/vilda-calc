@@ -120,7 +120,7 @@ test('pacjent wczytany przed startowym odtworzeniem sesji nie dostaje migawki po
 
   // Nowa strona z klatkami wstrzymanymi (karta w tle): odtworzenie czeka na pierwszą klatkę.
   await page.evaluate(() => window.sessionStorage.setItem('__e2eWstrzymajKlatki', '1'));
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function'
     && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init'),
@@ -198,7 +198,7 @@ test('zamiar wczytania z innej strony czeka na DOMContentLoaded i wygrywa z miga
     const receipt = await window.VildaUiIntents.prepare('pending-patient-load', { patientId: pid });
     return receipt.current();
   }, ids.y), 'zaszyfrowany zamiar zatwierdzony przed przejściem na Start').toBe(true);
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }));
   await page.waitForFunction(() => !window.sessionStorage.getItem('vilda:pendingPatientLoad'),
     null, { polling: 100, timeout: 30_000 });
   await czekajNaOdtworzenieSesji(page);
@@ -254,7 +254,7 @@ test('zapis nowego pacjenta przed startowym odtworzeniem sesji zamyka to odtworz
   await otworzZKontem(page);
 
   await page.evaluate(() => window.sessionStorage.setItem('__e2eWstrzymajKlatki', '1'));
-  await page.goto('/index.html', { waitUntil: 'domcontentloaded' });
+  await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.saveUserData === 'function'
     && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init'),
