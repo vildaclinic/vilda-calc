@@ -286,6 +286,26 @@ describe('session restoration does not own an anonymous form identity lock', () 
     expect(h.fields.get('sex').disabled).toBe(true);
   });
 
+  it.each(['editable', 'previously-disabled', 'selected-patient', 'different-name', 'imported', 'has-baseline', 'no-proof'])(
+    'authenticated cold restore respects the original %s form boundary', scenario => {
+      const payload = preferences();
+      payload.name = 'Fikcyjny Piotr';
+      payload.visit = { version: 1, visitId: 'fictional-unsaved-visit', patientId: null, origin: 'explicit' };
+      const h = documentHarness({ shared: { main: payload } });
+      const root = { name: payload.name, sex: 'F' }, byId = { ...root }, globals = {};
+      if (scenario === 'previously-disabled') root.sexLocked = true;
+      if (scenario === 'selected-patient') h.storage.set('vildaCurrentPatientId', 'fictional-saved-patient');
+      if (scenario === 'different-name') byId.name = 'Inny Fikcyjny Pacjent';
+      if (scenario === 'imported') root.nameLocked = true;
+      if (scenario === 'has-baseline') globals.loadedComparisonData = { name: payload.name };
+      if (scenario !== 'no-proof') h.win.VildaPersistence.readSharedPersist = () => ({ root, byId, globals });
+      h.api.initMainSessionPersistence({ vildaAppOnReady() {}, applyLoadedData: h.apply, collectUserData: h.collect });
+      expect(h.win.vildaSession.restore('different-owner')).toBe(false);
+      expect(h.win.vildaSession.restore('fictional-blank-age-account')).toBe(true);
+      expect(h.fields.get('sex').value).toBe('F');
+      expect(h.fields.get('sex').disabled).toBe(scenario !== 'editable');
+    });
+
   it('preserves the existing lock when an anonymous record is explicitly imported', () => {
     const h = documentHarness();
     expect(h.apply(preferences())).toBe(true);

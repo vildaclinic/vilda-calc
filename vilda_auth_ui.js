@@ -7408,7 +7408,7 @@ function vildaHydrateTabWork() {
     // A new measurement can have a typed date in the saved input before
     // the full clinical draft includes enough measurements to carry it.
     const workingDate = vildaPendingTabBirthDate(persistence, patientId);
-    const applied = native.restore();
+    const applied = native.restore(userId);
     if (applied && workingDate?.status === "ok" && !i.document.getElementById("dobInput")?.value &&
         jt()?.getCurrentUser()?.userId === userId && (i.sessionStorage.getItem("vildaCurrentPatientId") || null) === patientId) {
       i.VildaDobAge.setFromSession(workingDate.iso, {zRekordu:false});
