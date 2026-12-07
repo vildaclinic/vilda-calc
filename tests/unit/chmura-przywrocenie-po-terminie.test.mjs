@@ -7,7 +7,7 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 //
 // Przeglądarka, która przywraca karty, odtwarza sessionStorage. Gdy klucz sesji jest nieważny (po terminie albo bez
 // konta w magazynie), sejf (tryRestoreSession, _a) w trybie chmurowym sprząta dane sesji karty tak jak ur() przy
-// blokadzie. Przed terminem sesja wraca jak dotąd; tryb zwykły bez zmian.
+// blokadzie. Przed terminem właściciel odzyskuje dane po ponownym podaniu hasła. Zimny dokument zawsze czyści jawne pola.
 //
 // Prawdziwe vilda_persistence_adapter.js, vilda_crypto.js i vilda_vault.js na atrapie okna. Dane wyłącznie FIKCYJNE.
 
@@ -119,16 +119,20 @@ describe('P-CHMURA-OPIS: przywrócona karta z nieważnym kluczem sesji', () => {
   it('tryb zwykły bez konta w magazynie: zdjęty klucz sesji, dochodzi znacznik karty z identyfikatorem konta', async () => {
     const { B, kopia, odtworzona } = await przywroconaKarta({ chmurowy: false, poTerminie: false, bezKonta: true });
     expect(odtworzona).toBe(false);
-    const oczekiwane = [...Object.keys(kopia).filter((k) => k !== 'vilda-vault-session-v2'), 'vilda-vault-removed-v1'].sort();
+    expect(kopia.sharedUserData).toContain('Testowy');
+    expect(jawne(B)).toEqual([]);
+    const oczekiwane = [...Object.keys(kopia).filter((k) => !['vilda-vault-session-v2', 'sharedUserData'].includes(k)), 'vilda-vault-removed-v1'].sort();
     expect(B.sessionStorage.klucze().sort()).toEqual(oczekiwane);
     const { userId } = JSON.parse(kopia['vilda-vault-session-v2']);
     expect(JSON.parse(B.sessionStorage.getItem('vilda-vault-removed-v1')), 'znacznik karty').toEqual({ v: 1, userId });
   });
 
-  it('tryb zwykły po terminie: bez zmian — zdjęty tylko klucz sesji', async () => {
+  it('tryb zwykły po terminie: usuwa znacznik sesji i nie udostępnia jawnego formularza', async () => {
     const { B, kopia, odtworzona } = await przywroconaKarta({ chmurowy: false, poTerminie: true });
     expect(odtworzona).toBe(false);
-    const oczekiwane = Object.keys(kopia).filter((k) => k !== 'vilda-vault-session-v2').sort();
+    expect(kopia.sharedUserData).toContain('Testowy');
+    expect(jawne(B)).toEqual([]);
+    const oczekiwane = Object.keys(kopia).filter((k) => !['vilda-vault-session-v2', 'sharedUserData'].includes(k)).sort();
     expect(B.sessionStorage.klucze().sort()).toEqual(oczekiwane);
     expect(B.sessionStorage.klucze()).not.toContain('vilda-cloud-only-session-v1');
   });

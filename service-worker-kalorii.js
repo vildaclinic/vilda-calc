@@ -8168,8 +8168,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-c730c1a7eb78.json",
-  "sha256": "c730c1a7eb78db508e7167aeb7fead9d6f04666689ce49efa90ad53047fce570",
+  "url": "/runtime/visit-ui-precache/precache-b1f26045e1e4.json",
+  "sha256": "b1f26045e1e4ea12b83e5a0a882e3613cc14d529fadfcc7e53c8e55c73d4da1b",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=5",
@@ -8177,7 +8177,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_przerwana_praca.js?v=2",
-      "sha256": "f675eff4c2e38c85c797328e4e2f8b798ba6ab5158b087d7f1be61f3773f472f"
+      "sha256": "3852d97677a433d277e0dc5062ee727dc4a4024bbbdd9c502d6e6375c13d579f"
     },
     {
       "url": "/vilda_visit_context.js?v=2",

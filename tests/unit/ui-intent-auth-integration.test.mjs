@@ -62,7 +62,7 @@ function declaration(name, parent = ast) {
 const text = node => auth.slice(node.start, node.end);
 const ghProducer = text(declaration('Gr'));
 const pendingProducer = text(declaration('gt', declaration('Xl')));
-const boundaryFunctions = ['let pendingTabWorkOwner = null;', ...['UiIntentBoundary', 'UiIntentBindSync', 'vildaHydrateTabWork', 'vildaTabWorkRestored', 'vildaResumeTabWork']
+const boundaryFunctions = ['let pendingTabWorkOwner = null;', ...['UiIntentBoundary', 'UiIntentBindSync', 'vildaHydrateTabWork', 'vildaTabWorkRestored', 'vildaReplayTabPanel', 'vildaResumeTabWork']
   .map(name => text(declaration(name)))].join('\n');
 
 function deferred() {

@@ -7427,10 +7427,20 @@ function vildaTabWorkRestored(event) {
   }
 }
 i.document?.addEventListener?.("vilda:tab-work-restored", vildaTabWorkRestored);
+function vildaReplayTabPanel(userId) {
+  if (!userId || !i.top || i === i.top) return;
+  // Wait for every unlock listener to observe the account transition. The
+  // host checks this document, its account, patient and active panel again.
+  Promise.resolve().then(() => {
+    const vault = jt();
+    if (!vault?.isUnlocked?.() || vault.getCurrentUser()?.userId !== userId) return;
+    i.top.VildaPrzerwanaPraca?.replayForPanel?.(i);
+  }).catch(error => Ot("replayTabPanel", error));
+}
 function vildaResumeTabWork(unlock) {
   if (pendingTabWorkOwner && pendingTabWorkOwner !== unlock?.userId) pendingTabWorkOwner = null;
   vildaHydrateTabWork();
-  if (unlock?.trigger === "restore") return;
+  if (unlock?.trigger === "restore") { vildaReplayTabPanel(unlock.userId); return; }
   const draft = i.VildaPrzerwanaPraca;
   if (typeof draft?.restoreTabAfterUnlock === "function") {
     // All vault unlock listeners must observe this boundary before a new
@@ -7500,6 +7510,7 @@ try{
 }catch{authNeedsCleanup=true}
 let t=!1;try{t=await jt().tryRestoreSession()}catch(a){Ot("tryRestoreSession",a)}if(t){Aa(!1),$t();return}try{i.document&&typeof i.CustomEvent=="function"&&i.document.dispatchEvent(new i.CustomEvent("vilda:auth-state-settled",{detail:{loggedIn:!1}}))}catch{}if(Io()){Aa(!0,{skipReset:!0}),$t();return}if(authNeedsCleanup)vildaClearTabWorkState();Aa(!1);let Bkr_s=null;try{Bkr_s=jt().getStatus()}catch{}await me(Promise.resolve(Bkr_s).then(Bkr_banerStartu,function(){}),{skipReset:!authNeedsCleanup})}finally{
   authBootReady=true;
+  vildaReplayTabPanel(jt()?.getCurrentUser?.()?.userId);
   // The existing auth-hidden/state-settled signals precede this flag. Consumers
   // waiting for startup restoration need the completed boundary exactly once.
   try {

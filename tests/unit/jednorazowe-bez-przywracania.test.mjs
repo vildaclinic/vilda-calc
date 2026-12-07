@@ -30,7 +30,7 @@ function magazyn(poczatek = {}) {
 }
 
 /** Ładuje stronę: nowe okno z podanym sessionStorage i window.name, potem adapter persistence. */
-function zaladujStrone({ sesja = {}, nazwa = '' } = {}) {
+function zaladujStrone({ sesja = {}, nazwa = '', ramka = false } = {}) {
   const klasy = new Set();
   const sluchacze = {};
   const win = {
@@ -44,7 +44,7 @@ function zaladujStrone({ sesja = {}, nazwa = '' } = {}) {
       addEventListener() {}, removeEventListener() {},
     },
   };
-  win.window = win; win.self = win; win.top = win;
+  win.window = win; win.self = win; win.top = ramka ? {name:nazwa} : win;
   loadBrowserScript('vilda_persistence_adapter.js', win);
   return { win, klasy, wyslij: (typ) => (sluchacze[typ] || []).forEach((fn) => fn({})) };
 }
@@ -62,12 +62,13 @@ function sesjaJednorazowa({ znacznik = 'abc', zycieMsTemu = 1000 } = {}) {
 }
 
 describe('P-JEDNORAZOWE-BEZ-PRZYWRACANIA: ładowanie strony w karcie z sesją jednorazową', () => {
-  it('F5, przejście, „Wstecz”: znacznik zgodny i świeży — sesja zostaje', () => {
+  it('pełny start bez żywego sejfu kończy profil jednorazowy również ze świeżym znacznikiem', () => {
     const { win, klasy } = zaladujStrone({ sesja: sesjaJednorazowa(), nazwa: 'vilda-eph:abc' });
-    expect(win.sessionStorage.getItem('vilda-vault-session-v2')).not.toBeNull();
-    expect(win.sessionStorage.getItem('veph:s:sharedUserData')).not.toBeNull();
-    expect(win.VildaPersistence.isEphemeralMode()).toBe(true);
-    expect(klasy.has('vilda-auth-locked')).toBe(false);
+    expect(win.sessionStorage.getItem('vilda-vault-session-v2')).toBeNull();
+    expect(win.sessionStorage.getItem('veph:s:sharedUserData')).toBeNull();
+    expect(win.sessionStorage.getItem('veph:vault:adapter-v1')).toBeNull();
+    expect(win.VildaPersistence.isEphemeralMode()).toBe(false);
+    expect(klasy.has('vilda-auth-locked')).toBe(true);
   });
 
   it('przywrócona karta po restarcie przeglądarki (window.name puste): całe sessionStorage czyszczone, blokada', () => {
@@ -85,19 +86,19 @@ describe('P-JEDNORAZOWE-BEZ-PRZYWRACANIA: ładowanie strony w karcie z sesją je
     expect(win.sessionStorage.getItem('vilda-vault-session-v2')).toBeNull();
   });
 
-  it('druga linia: znacznik zgodny, ale ostatni znak życia sprzed ponad 2 minut — czyszczenie', () => {
-    const { win } = zaladujStrone({ sesja: sesjaJednorazowa({ zycieMsTemu: 121_000 }), nazwa: 'vilda-eph:abc' });
+  it('panel aktywnej powłoki zachowuje limit dwóch minut od ostatniej aktywności', () => {
+    const { win } = zaladujStrone({ sesja: sesjaJednorazowa({ zycieMsTemu: 121_000 }), nazwa: 'vilda-eph:abc', ramka:true });
     expect(win.sessionStorage.getItem('vilda-vault-session-v2')).toBeNull();
-    const swieza = zaladujStrone({ sesja: sesjaJednorazowa({ zycieMsTemu: 119_000 }), nazwa: 'vilda-eph:abc' });
+    const swieza = zaladujStrone({ sesja: sesjaJednorazowa({ zycieMsTemu: 119_000 }), nazwa: 'vilda-eph:abc', ramka:true });
     expect(swieza.win.sessionStorage.getItem('vilda-vault-session-v2')).not.toBeNull();
   });
 
-  it('bez sesji jednorazowej nic się nie zmienia (zwykłe konto przywraca się jak dotąd)', () => {
+  it('niepełny starszy wpis zwykłego konta jest izolowany przed ekranem logowania', () => {
     const zwykla = { 'vilda-vault-session-v2': JSON.stringify({ v: 2, userId: 'u1', keyB64: 'AAAA' }), sharedUserData: '{}' };
     const { win, klasy } = zaladujStrone({ sesja: zwykla, nazwa: '' });
-    expect(win.sessionStorage.getItem('vilda-vault-session-v2')).not.toBeNull();
-    expect(win.sessionStorage.getItem('sharedUserData')).toBe('{}');
-    expect(klasy.has('vilda-auth-locked')).toBe(false);
+    expect(JSON.parse(win.sessionStorage.getItem('vilda-vault-session-v2'))).toEqual({v:2});
+    expect(win.sessionStorage.getItem('sharedUserData')).toBeNull();
+    expect(klasy.has('vilda-auth-locked')).toBe(true);
   });
 });
 
@@ -118,7 +119,9 @@ describe('P-JEDNORAZOWE-BEZ-PRZYWRACANIA: znacznik karty', () => {
   });
 
   it('znak życia odświeża się przy pagehide tylko w sesji jednorazowej', () => {
-    const { win, wyslij } = zaladujStrone({ sesja: sesjaJednorazowa({ zycieMsTemu: 60_000 }), nazwa: 'vilda-eph:abc' });
+    const { win, wyslij } = zaladujStrone();
+    win.sessionStorage.setItem(FLAGA, '1');
+    win.VildaPersistence.setEphemeralMode(true);
     win.sessionStorage.setItem(ZYCIE, '1');
     wyslij('pagehide');
     expect(Number(win.sessionStorage.getItem(ZYCIE))).toBeGreaterThan(Date.now() - 5000);
@@ -128,11 +131,14 @@ describe('P-JEDNORAZOWE-BEZ-PRZYWRACANIA: znacznik karty', () => {
     expect(zwykla.win.sessionStorage.getItem(ZYCIE)).toBeNull();
   });
 
-  it('ponowne wejście w tryb przy zgodnym znaczniku go nie zmienia (odtworzenie sesji po F5)', () => {
-    const { win } = zaladujStrone({ sesja: sesjaJednorazowa(), nazwa: 'vilda-eph:abc' });
+  it('ponowne ustawienie trybu w tym samym żywym dokumencie zachowuje jego znacznik', () => {
+    const { win } = zaladujStrone();
     win.VildaPersistence.setEphemeralMode(true);
-    expect(win.sessionStorage.getItem(ZNACZNIK)).toBe('abc');
-    expect(win.name).toBe('vilda-eph:abc');
+    const tag = win.sessionStorage.getItem(ZNACZNIK);
+    expect(tag).toBeTruthy();
+    win.VildaPersistence.setEphemeralMode(true);
+    expect(win.sessionStorage.getItem(ZNACZNIK)).toBe(tag);
+    expect(win.name).toBe('vilda-eph:' + tag);
   });
 });
 

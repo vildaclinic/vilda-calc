@@ -313,6 +313,7 @@ for (const [opis, szerokosc] of [['warsztat 1440 px', 1440], ['warsztat 1920 px'
 }
 
 test('skrót „Wpisz pakiet: Tarczyca” z zakładki Badania otwiera pakiet dla wczytanego pacjenta', async ({ page }) => {
+  test.slow(); // Three cold document sign-ins use the real password prompt.
   const patientId = await otworzSejf(page);
   // Karta pacjenta, który nie jest wczytany do formularza: bez skrótu.
   await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, null, null, { activeTab: 'lab' }), patientId);
@@ -323,7 +324,20 @@ test('skrót „Wpisz pakiet: Tarczyca” z zakładki Badania otwiera pakiet dla
   await expect(sekcjaBadan(page).locator('a.vilda-lab-hist-package')).toHaveCount(0);
   await page.evaluate(() => window.VildaAuthUI.hide());
 
+  await page.evaluate(async pid => {
+    await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
+    const record = await window.VildaVault.getPatient(pid);
+    window.applyLoadedData(record.snapshots[0].payload);
+  }, patientId);
   await wczytajPacjenta(page, patientId);
+  // Start autosaves its edited form as the browser leaves for the calculator.
+  await page.locator('#age').fill(String(PACJENTKA.age));
+  await page.locator('#ageMonths').fill(String(PACJENTKA.ageMonths));
+  await page.locator('#ageMonths').blur();
+  await expect.poll(() => page.evaluate(() => {
+    const patient = window.VildaSession.getPatient();
+    return [patient?.age, patient?.ageMonths];
+  })).toEqual([PACJENTKA.age, PACJENTKA.ageMonths]);
   await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, null, null, { activeTab: 'lab' }), patientId);
   await czekajNaBadania(page);
   const skrot = sekcjaBadan(page).locator('a.vilda-lab-hist-package');

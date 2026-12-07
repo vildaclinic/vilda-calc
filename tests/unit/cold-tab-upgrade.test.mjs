@@ -69,3 +69,10 @@ it('does not migrate a guest or an opener-cloned tab into a fresh identity', asy
     expect(win.sessionStorage.getItem('vildaMainSessionV1')).toBeNull();
   }
 });
+
+it('purges a damaged legacy row on a calculator before lazy login is loaded', () => {
+  const win = upgrade({[marker]:'{"broken":'});
+  expect(win.sessionStorage.getItem(marker)).toBeNull();
+  expect(win.sessionStorage.getItem('vildaMainSessionV1')).toBeNull();
+  expect(win.VildaPersistence.awaitLegacyTabSeal()).toBeNull();
+});

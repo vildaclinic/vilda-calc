@@ -1,4 +1,4 @@
-/* vilda_przerwana_praca.js — przerwana praca w aplikacji z ekranu początkowego iPhone'a.
+/* vilda_przerwana_praca.js — wznowienie pracy tej samej karty i potwierdzane przywracanie na iOS.
  *
  * P-PRZERWANA-PRACA (P0-1), decyzja właściciela 2026-12-02: „Zapytać po zalogowaniu”.
  *
@@ -25,8 +25,9 @@
  *    wznawiają formularz i sprawdzają podstawę edycji bez ponownego przeładowania powłoki.
  *    „ODRZUĆ” usuwa koperty konta bez przeładowania.
  *
- * CZEGO TU NIE MA: zmian w logowaniu, sejfie i zapisie. Poza aplikacją z ekranu początkowego, w ramkach
- * paneli, w trybie gościa, „Komputer w pracy” (tylko chmura) i „Zaloguj jednorazowo” moduł nic nie robi.
+ * Po przeładowaniu tej samej karty konto lokalne i „Komputer w pracy” wznawiają roboczy formularz
+ * z krótkotrwałej szyfrowanej koperty w sessionStorage po uwierzytelnieniu właściciela. Powłoka
+ * powiadamia o odtworzeniu własne uwierzytelnione panele. Gość i sesja jednorazowa pomijają tę kopertę.
  * Moduł nigdy nie zapisuje danych pacjenta w dzienniku.
  *
  * Bramka banera aktualizacji (ios26-ui.js) pyta `VildaPrzerwanaPraca.czyAktywne()`: baner nie pojawia się,
@@ -80,8 +81,8 @@
     }
   }
 
-  // Ramka panelu powłoki (?embedded=1) nigdy nie zapisuje ani nie pyta: kartę reprezentuje dokument
-  // najwyższego poziomu, a okno w ramce zakryłoby zresztą tylko panel.
+  // Dokument najwyższego poziomu reprezentuje kartę przy trwałym zapisie iOS
+  // i wyświetla pytanie o przywrócenie nad wszystkimi panelami.
   function osadzony() {
     try {
       var html = dok() && dok().documentElement;
@@ -919,7 +920,7 @@
   const coldKey = "vilda-cold-tab-work-v1";
   let coldReady = false, coldRevision = 0, lastContents = null, lastExpires = 0;
   let sealing = false, captureAgain = false;
-  let restoreAttempt = null, lastRestored = null, scheduleCapture = null;
+  let restoreAttempt = null, lastRestored = null, scheduleCapture = null, restoredTab = null;
   // Revisions contain no patient or account material. All same-tab writers share
   // the top document's serial so a slower panel cannot commit after a newer one.
   const orderKey = Symbol.for("vilda.coldTabWorkOrder");
@@ -945,7 +946,7 @@
   function forgetCold() {
     coldRevision++; recorder.revision++;
     coldReady = false;
-    restoreAttempt = lastRestored = lastContents = null;
+    restoreAttempt = lastRestored = lastContents = restoredTab = null;
     lastExpires = 0;
     usun(sesyjny(), coldKey);
   }
@@ -984,21 +985,45 @@
     }
   }
 
-  function notifyRestored() {
-    // Normal startup learns its patient before modules initialize. After cold
-    // authentication the document began empty; install its verified owner before
-    // the native form resumes. A sibling panel keeps its own ownership boundary.
-    const patient = czytaj(sesyjny(), KLUCZ_PACJENTA), panel = w.VildaPanelPacjent;
-    if (patient && typeof panel?.wczytanie === "function" && panel.nieaktualny?.() === false && panel.wlasciciel?.() === null) panel.wczytanie();
-    // A cold standalone page and the shell's active child both use the authenticated
-    // session. Frame navigation and origin changes during dispatch are harmless.
-    for (const peer of okna()) {
-      try {
-        if (peer.VildaVault?.isUnlocked() && peer.VildaVault.getCurrentUser().userId === activeIdentity()) {
-          peer.document.dispatchEvent(new peer.CustomEvent("vilda:tab-work-restored", {detail:{userId:activeIdentity()}}));
-        }
-      } catch (_) { /* The frame navigated. */ }
+  function deliverRestoredView(peer, receipt) {
+    const doc = peer.document;
+    if (receipt.delivered.has(doc)) return true;
+    if (!peer.VildaVault?.isUnlocked() || peer.VildaVault.getCurrentUser()?.userId !== receipt.userId) return false;
+    const panel = peer.VildaPanelPacjent;
+    // A full navigation began with an empty panel. Bind its verified owner
+    // before the native form resumes. A panel belonging to a different patient
+    // retains its own write guard.
+    if (receipt.patient && panel) {
+      if (panel.nieaktualny?.() || (panel.wlasciciel?.() && panel.wlasciciel() !== receipt.patient)) return false;
+      if (typeof panel.wczytanie === "function" && panel.wlasciciel?.() === null) panel.wczytanie();
     }
+    receipt.delivered.add(doc);
+    doc.dispatchEvent(new peer.CustomEvent("vilda:tab-work-restored", {detail:{userId:receipt.userId}}));
+    return true;
+  }
+
+  // The shell can finish restoring before its active frame has loaded login.
+  // Give the real frame one notification when it joins this live session.
+  function replayForPanel(peer) {
+    try {
+      const receipt = restoredTab, el = peer?.frameElement;
+      if (w.top !== w || !receipt || !peer?.VildaAuthUI?.isBootReady?.() || !el || !el.isConnected || el.hidden || el.getAttribute("aria-hidden") === "true" ||
+          el.ownerDocument !== dok() || el.contentWindow !== peer || Date.now() >= receipt.until ||
+          activeIdentity() !== receipt.userId || karta() !== receipt.tabId ||
+          czytaj(sesyjny(), KLUCZ_PACJENTA) !== receipt.patient) return false;
+      sejf().assertSyncOperationSession(receipt.token);
+      return deliverRestoredView(peer,receipt);
+    } catch (_) { return false; }
+  }
+
+  function notifyRestored() {
+    const uid = activeIdentity();
+    if (!uid) return;
+    const receipt = {userId:uid,tabId:karta(),patient:czytaj(sesyjny(),KLUCZ_PACJENTA),
+      token:sejf().captureSyncOperationSession(),until:Date.now()+120000,delivered:new WeakSet()};
+    restoredTab = receipt;
+    deliverRestoredView(w,receipt);
+    for (const peer of okna()) if (peer !== w) replayForPanel(peer);
   }
 
   async function openColdSnapshot(uid, tabId, raw) {
@@ -1098,12 +1123,13 @@
     d?.addEventListener?.("visibilitychange", captureSoon);
     w.addEventListener?.("beforeunload", captureTabWork);
     w.addEventListener?.("pagehide", () => {
-      coldReady = false; coldRevision++; lastContents = lastRestored = restoreAttempt = null;
+      coldReady = false; coldRevision++; lastContents = lastRestored = restoreAttempt = restoredTab = null;
     });
   }
 
   w.VildaPrzerwanaPraca = Object.freeze({
     restoreTabAfterUnlock: restoreTabAfterUnlock,
+    replayForPanel: replayForPanel,
     tabWorkWritten: () => scheduleCapture?.(),
     __vildaPrzerwanaPraca: true,
     wersja: WERSJA,

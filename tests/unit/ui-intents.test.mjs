@@ -1,4 +1,4 @@
-import { loadVaultPanel } from '../support/vault-panel.mjs';
+import { attachVaultPanel, loadVaultPanel } from '../support/vault-panel.mjs';
 import { fictionalCloudLicense } from '../support/fictional-cloud-license.mjs';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
@@ -33,7 +33,7 @@ function realm({ session = storage(), local = storage(), adapter } = {}) {
     addEventListener: windowEvents.addEventListener.bind(windowEvents),
     removeEventListener: windowEvents.removeEventListener.bind(windowEvents),
     dispatchEvent: windowEvents.dispatchEvent.bind(windowEvents) };
-  win.window = win; win.self = win; win.top = win;
+  win.window = win; win.self = win; attachVaultPanel(win, {withinShell:true});
   for (const file of ['vilda_persistence_adapter.js', 'vilda_crypto.js', 'vilda_vault.js', 'vilda_ui_intents.js']) {
     if (file === 'vilda_vault.js') loadVaultPanel(win, () => loadBrowserScript(file, win), {withinShell:true});
     else loadBrowserScript(file, win);

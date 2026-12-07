@@ -324,6 +324,7 @@ function openTabContext() {
 const tabContext = openTabContext();
 const pausedCloudKey = 'vilda-cloud-locked-cache-v1';
 let attachedSession = null, attachedKey = null, pageGeneration = 0, pageActive = true;
+let heldPrivateView = false, frozenPrivateView = false;
 function discardPausedCloud() {
   try {
     const store = v.sessionStorage;
@@ -363,17 +364,35 @@ function revokePanel(reason) {
   if (reason === 'document-closed') { suspendPanel(); return; }
   if (ot && ot === attachedKey) kn(reason === 'user-removed' ? 'user-removed-elsewhere' : reason || 'session-changed');
 }
-if (!restoreStage) v.addEventListener?.('pagehide', () => {
+if (!restoreStage) v.addEventListener?.('pagehide', event => {
+  if (heldPrivateView && event?.persisted) {
+    // A history entry can restore its old DOM even after a different profile
+    // has signed in. Shield it before the browser freezes the document.
+    frozenPrivateView = true;
+    const html = v.document?.documentElement;
+    html?.classList?.add('vilda-auth-locked');
+    html?.style?.setProperty('display', 'none', 'important');
+    if (html) html.inert = true;
+  }
   if (v === v.top) dropTabSession(tabContext.session, 'document-closed');
   suspendPanel();
 });
-if (!restoreStage) v.addEventListener?.('pageshow', () => {
+if (!restoreStage) v.addEventListener?.('pageshow', event => {
+  if (event?.persisted && frozenPrivateView) {
+    frozenPrivateView = false;
+    // This old document no longer has any authority. Re-enter the same URL
+    // through normal cold startup or the live, authenticated shell.
+    v.document?.body?.replaceChildren?.();
+    v.location?.reload?.();
+    return;
+  }
   if (!pageActive && ot) suspendPanel();
   pageActive = true;
 });
 function Ae() {
   if (!pageActive) { suspendPanel(); throw Bses_blad(); }
   if (restoreStage || !B || !b) return;
+  heldPrivateView = true;
   try {
     if (!v.sessionStorage) return;
     if (attachedKey !== ot) {

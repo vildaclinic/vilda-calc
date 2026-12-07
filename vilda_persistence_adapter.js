@@ -202,7 +202,17 @@ function migrateLegacyTabWork(s, old) {
     let hint;
     try { hint = JSON.parse(raw); } catch {}
     const obsolete = hint && (Object.hasOwn(hint, "keyB64") || Object.hasOwn(hint, "qrSyncIdentityB64"));
-    if (!obsolete && hint?.v !== 3 && !s.getItem(encryptedTabWork)) return;
+    const invalid = raw !== null && !obsolete && hint?.v !== 3;
+    if (!obsolete && !invalid && hint?.v !== 3 && !s.getItem(encryptedTabWork)) return;
+    i.document?.documentElement?.classList?.add("vilda-auth-locked");
+    if (D || s.getItem(Bjr_F)) {
+      // A one-shot profile has no durable credential to reauthenticate. Its
+      // disposable vault and clinical fields end with the top document.
+      s.clear(); D = H = false; g = h = null; Bjr_koniec();
+      i.__vildaEphemeralExpired = true;
+      return;
+    }
+    if (invalid) s.removeItem(Bpp_KLUCZE.sessionRecordKey);
     if (obsolete) {
       s.removeItem(Bpp_KLUCZE.sessionRecordKey);
       try { s.setItem(Bpp_KLUCZE.sessionRecordKey,JSON.stringify({v:2})); } catch {}
