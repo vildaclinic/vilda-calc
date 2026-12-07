@@ -992,13 +992,14 @@
   // and current form before navigation can destroy this document's crypto work.
   async function sealTabBeforeNavigation(isCurrent) {
     if (typeof isCurrent !== "function" || !isCurrent()) return false;
-    while (sealing) {
-      await sealing;
+    // Finishing one encryption can start the next queued capture in finally.
+    for (let pending = sealing; pending; pending = sealing) {
+      await pending;
       if (!isCurrent()) return false;
     }
     if (await captureTabWork(true) !== true) return false;
-    while (sealing) {
-      if (await sealing !== true || !isCurrent()) return false;
+    for (let pending = sealing; pending; pending = sealing) {
+      if (await pending !== true || !isCurrent()) return false;
     }
     return isCurrent();
   }
