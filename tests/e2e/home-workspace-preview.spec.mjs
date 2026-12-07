@@ -1,6 +1,7 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
@@ -362,7 +363,7 @@ test('preview workspace: reference select mirrors native radios, restore, fallba
   expect((await collect(page)).zscore.dataSource).toBe(payload.zscore.dataSource);
   const beforeReload = await collect(page);
   await page.evaluate(() => window.vildaPersistFlushNow({ force: true }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await settledRestore(page);
   await showRestoredAnalysis(page);
   await expect(reference).toHaveValue('PALCZEWSKA');
@@ -435,7 +436,7 @@ test('preview doctor policy: standard restore changes only presentation mode aft
     window.vildaPersistFlushNow({ force: true });
     sessionStorage.setItem('__homeE2eEnableWorkspace', 'true');
   });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await settledRestore(page);
   await expect(page.locator('#resultsModeToggle')).toBeChecked();
   await expect(page.locator('html')).toHaveClass(/vhome-doctor-results/);

@@ -2,7 +2,7 @@ import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fixturePreferences, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, fixturePreferences, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
@@ -106,7 +106,7 @@ test('homepage puberty: cancel is pure, both axes apply while the advanced volum
   const saved = await frame.evaluate(() => { window.vildaPersistFlushNow({ force: true }); return window.VildaDataImportExport.captureCurrentUserDataReadOnly(); });
   expect(saved.puberty).toEqual(before.payload.puberty);
   expect(saved.advanced.testicularVolume).toBe('gt6');
-  await navigateAsFictionalAccount(page, 'Fikcyjna#B1!29', () => page.reload({ waitUntil: 'load' }));
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && !window.VildaDataImportExport?.isMainSessionRestorePending()
     && window.VildaPubertyAssessmentState?.readReadOnly().assessment?.observations.G?.stage === 3);
   await showRestoredAnalysis(frame);
