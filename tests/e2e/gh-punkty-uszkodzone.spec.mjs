@@ -82,7 +82,7 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 860 }], ['tele
     page.on('pageerror', (e) => bledy.push(String(e && e.message)));
     await page.route(/^https:\/\/(?:vilda-sync\.|sync\.vildasync\.com\/)/, (route) => route.abort());
     await zaloguj(page);
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await docproGotowy(page);
     const zapisana = JSON.stringify([P1, null, P2]);
     await page.evaluate((lista) => {
