@@ -5303,7 +5303,7 @@ częściach powłoki.
 
 ## Sesja sejfu w otwartej powłoce
 
-Źródłem zmian sejfu, adaptera, odtwarzania bazy porównania w `vilda_persist_runtime.js` i przyjęcia daty urodzenia podczas odtwarzania wizyty w `vilda_data_import_export.js` jest `tests/fixtures/live-vault-session-source-delta.json` na publicznym `audyt` `f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`. `transformSource` z `tools/source-byte-delta.mjs` nakłada każdą zmianę na dokładny obraz bazowy oraz sprawdza SHA-256 wejścia i wyniku. `tools/sync-import-source-delta.mjs` uwzględnia tę warstwę przy sprawdzaniu pochodzenia sejfu.
+Źródłem zmian sejfu i adaptera jest `tests/fixtures/live-vault-session-source-delta.json` na publicznym `audyt` `f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`. Warstwa obejmuje także przywrócenie bazy porównania i ponowny odczyt podsumowania w `vilda_persist_runtime.js`, przyjęcie daty urodzenia i ręcznie wybranego PAL w `vilda_data_import_export.js` oraz przypisanie odroczonego działania terminarza do zakończonego odblokowania w `vilda_terminarz.js`. `transformSource` z `tools/source-byte-delta.mjs` nakłada każdą zmianę na dokładny obraz bazowy oraz sprawdza SHA-256 wejścia i wyniku. `tools/sync-import-source-delta.mjs` uwzględnia tę warstwę przy sprawdzaniu pochodzenia sejfu.
 
 Polecenia odtworzenia z katalogu głównego repozytorium
 

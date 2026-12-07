@@ -168,12 +168,12 @@
   },
   "vilda_persist_runtime.js": {
     "baseSHA256": "fbe2ffbd1496bdb6c58a46846c94383e9111d79e048b432a8078fba40741414b",
-    "integratedSHA256": "74160b3765b16988e03ee07ab3660a608ec53b1d368dc1f96d979c255e748d98",
+    "integratedSHA256": "c871c779dee28a845416f4271bf98f0a3c319e80a7e4c75277dc14b30dc2e754",
     "changes": [
       {
         "offset": 19527,
         "before": "function comparisonRestorePending(){",
-        "after": "function restoreComparison(globals) {\n  const baseline = Oe(globals.loadedComparisonData) ? j(globals.loadedComparisonData) || globals.loadedComparisonData : null;\n  comparisonRestoreAttempted = true;\n  try {\n    window.lastLoadedData = baseline;\n    window.hasUserModifiedAfterLoad = !!(baseline && globals.hasUserModifiedAfterLoad);\n  } catch {}\n  return baseline;\n}\n// Resume the comparison before calculating the authenticated working form.\n// A full shared restore would also reapply older DOM fields to an unsaved edit.\nfunction restoreTabComparison(userId, patientId) {\n  const vault = window.VildaVault;\n  if (!userId || !patientId || !vault?.isUnlocked() || vault.getCurrentUser()?.userId !== userId\n      || Pp_pacjent() !== patientId || window.VildaPanelPacjent?.nieaktualny?.()) return;\n  const globals = V(se())[b]?.globals || {};\n  const baselinePatient = globals.loadedComparisonData?.visit?.patientId;\n  if (baselinePatient && baselinePatient !== patientId) return;\n  restoreComparison(globals);\n}\nwindow.vildaPersistRestoreComparison = restoreTabComparison;\n\nfunction comparisonRestorePending(){"
+        "after": "function restoreComparison(globals) {\n  const baseline = Oe(globals.loadedComparisonData) ? j(globals.loadedComparisonData) || globals.loadedComparisonData : null;\n  comparisonRestoreAttempted = true;\n  try {\n    window.lastLoadedData = baseline;\n    window.hasUserModifiedAfterLoad = !!(baseline && globals.hasUserModifiedAfterLoad);\n  } catch {}\n  return baseline;\n}\n// Resume the comparison before calculating the authenticated working form.\n// A full shared restore would also reapply older DOM fields to an unsaved edit.\nfunction restoreTabComparison(userId, patientId) {\n  const vault = window.VildaVault;\n  if (!userId || !patientId || !vault?.isUnlocked() || vault.getCurrentUser()?.userId !== userId\n      || Pp_pacjent() !== patientId || window.VildaPanelPacjent?.nieaktualny?.()) return;\n  const globals = V(se())[b]?.globals || {};\n  const baselinePatient = globals.loadedComparisonData?.visit?.patientId;\n  if (baselinePatient && baselinePatient !== patientId) return;\n  restoreComparison(globals);\n  // Auth boot can finish before the encrypted tab restores a new visit. Resume\n  // the native baseline read if that visit still has no presentation decision.\n  const presentation = window.VildaSummaryComparison?.getState();\n  const anchor = window.sessionStorage.getItem('vildaPrevSummaryPid');\n  if (window.sessionStorage.getItem('vildaLoadChoiceV1') === 'new' && (!anchor || anchor === patientId)\n      && presentation?.patientId === patientId && presentation.status === 'unknown') {\n    v(patientId, true, {tlo:true});\n  }\n}\nwindow.vildaPersistRestoreComparison = restoreTabComparison;\n\nfunction comparisonRestorePending(){"
       },
       {
         "offset": 47032,
@@ -184,8 +184,33 @@
   },
   "vilda_data_import_export.js": {
     "baseSHA256": "e95b0106e3716aed87f2a046cb93ef54c11ce2460aff3801ccb2462eaf04953e",
-    "integratedSHA256": "6fe6224da13b46915044d5f0072090581347df29d35dc3faef21763f01aa92f1",
+    "integratedSHA256": "9d9b4cdb1ecf7c9b24093ecf70cd10940c7ad1a7301045f297ebf63f4c5d124d",
     "changes": [
+      {
+        "offset": 171863,
+        "before": "The new visit has its final age here. Reuse the plan's normal selector so\n// an explicit setting is restored against that age's allowed options.\nfunction restoreNewVisitPlanPal(){\n  const plan=r.lastLoadedData?.plan,",
+        "after": "Restore the clinician's selection against the options for the current age.\n// A previously locked form may still have only its empty-age placeholder.\nfunction restoreExplicitPlanPal(plan){\n  const"
+      },
+      {
+        "offset": 172238,
+        "before": "field.value===String",
+        "after": "Number(field.value)===Number"
+      },
+      {
+        "offset": 172438,
+        "before": "field.value!==String",
+        "after": "Number(field.value)!==Number"
+      },
+      {
+        "offset": 173531,
+        "before": "NewVisitPlanPal(",
+        "after": "ExplicitPlanPal(r.lastLoadedData?.plan"
+      },
+      {
+        "offset": 309176,
+        "before": "/* P-PAL-ZAPIS: dotad zawsze __vildaPlanPalTouched=!0 */",
+        "after": "a.isSessionRestore===true&&restoreExplicitPlanPal(e.plan),"
+      },
       {
         "offset": 330086,
         "before": "k(o.getElementById(\"tannerStage\"),u.user.tannerStage!=null&&u.user.tannerStage!==\"\"?String(u.user.tannerStage):\"\")",
@@ -201,6 +226,17 @@
         "offset": 3972,
         "before": "){return new Promise((e,t)=>{try{if(typeof indexedDB>\"u\")return t(new Error(\"IndexedDB not available\"));const n=indexedDB.open(GH_DB_NAME,1);n.onupgradeneeded=function(a){const o=a.target.result;o.objectStoreNames.contains(GH_STORE_NAME)||o.createObjectStore(GH_STORE_NAME,{keyPath:\"id\"})},n.onsuccess=function(a){const o=a.target.result;attachGHTherapyDBVersionChangeHandler(o,\"openGHTherapyDB\"),e(o)},n.onerror=function(a){t(a.target.error)}}catch(n){t(n)}})}function attachGHTherapyDBVersionChangeHandler(e,t){try{if(!e)return e;e.onversionchange=function(){closeGHTherapyDBConnection(e,(t||\"openGHTherapyDB\")+\":onversionchange\")}}catch(n){typeof globalThis<\"u\"&&typeof globalThis.vildaLogSwallowedCatch==\"function\"&&globalThis.vildaLogSwallowedCatch(\"app.js\",n,{step:\"8O-11a-c\",context:t||\"gh-therapy-indexeddb-onversionchange\"})}return e}function closeGHTherapyDBConnection(e,t){try{e&&typeof e.close==\"function\"&&e.close()}catch(n){typeof globalThis<\"u\"&&typeof globalThis.vildaLogSwallowedCatch==\"function\"&&globalThis.vildaLogSwallowedCatch(\"app.js\",n,{step:\"8O-11a-c\",context:t||\"gh-therapy-indexeddb-close\"})}}async function getTherapyPointsFromDB(){let e=null;try{return e=await openGHTherapyDB(),await new Promise((t,n)=>{const a=e.transaction(GH_STORE_NAME,\"readonly\"),i=a.objectStore(GH_STORE_NAME).getAll();let l=[];i.onsuccess=function(){l=Array.isArray(i.result)?i.result:[]},i.onerror=function(){n(i.error)},a.oncomplete=function(){t(l)},a.onerror=function(){n(a.error||i.error)},a.onabort=function(){n(a.error||new Error(\"IndexedDB transaction aborted\"))}})}catch{return[]}finally{closeGHTherapyDBConnection(e,\"getTherapyPointsFromDB\")}}async function clearTherapyPointsInDB(){let e=null;try{return e=await openGHTherapyDB(),",
         "after": "onlyExisting) {\n  return new Promise((resolve, reject) => {\n    if (typeof indexedDB === \"undefined\") throw new Error(\"IndexedDB not available\");\n    const request = indexedDB.open(GH_DB_NAME, 1);\n    let absent = false;\n    request.onupgradeneeded = event => {\n      if (onlyExisting && event.oldVersion === 0) {\n        // Login also clears old state after the monitor has removed this database.\n        // Abort its creation in the upgrade transaction, including across tabs.\n        absent = true;\n        request.transaction.abort();\n        return;\n      }\n      const db = request.result;\n      if (!db.objectStoreNames.contains(GH_STORE_NAME)) db.createObjectStore(GH_STORE_NAME, {keyPath:\"id\"});\n    };\n    request.onsuccess = () => resolve(attachGHTherapyDBVersionChangeHandler(request.result, \"openGHTherapyDB\"));\n    request.onerror = () => absent && request.error?.name === \"AbortError\" ? resolve(null) : reject(request.error);\n  });\n}\nfunction attachGHTherapyDBVersionChangeHandler(e,t){try{if(!e)return e;e.onversionchange=function(){closeGHTherapyDBConnection(e,(t||\"openGHTherapyDB\")+\":onversionchange\")}}catch(n){typeof globalThis<\"u\"&&typeof globalThis.vildaLogSwallowedCatch==\"function\"&&globalThis.vildaLogSwallowedCatch(\"app.js\",n,{step:\"8O-11a-c\",context:t||\"gh-therapy-indexeddb-onversionchange\"})}return e}function closeGHTherapyDBConnection(e,t){try{e&&typeof e.close==\"function\"&&e.close()}catch(n){typeof globalThis<\"u\"&&typeof globalThis.vildaLogSwallowedCatch==\"function\"&&globalThis.vildaLogSwallowedCatch(\"app.js\",n,{step:\"8O-11a-c\",context:t||\"gh-therapy-indexeddb-close\"})}}async function getTherapyPointsFromDB(){let e=null;try{return e=await openGHTherapyDB(),await new Promise((t,n)=>{const a=e.transaction(GH_STORE_NAME,\"readonly\"),i=a.objectStore(GH_STORE_NAME).getAll();let l=[];i.onsuccess=function(){l=Array.isArray(i.result)?i.result:[]},i.onerror=function(){n(i.error)},a.oncomplete=function(){t(l)},a.onerror=function(){n(a.error||i.error)},a.onabort=function(){n(a.error||new Error(\"IndexedDB transaction aborted\"))}})}catch{return[]}finally{closeGHTherapyDBConnection(e,\"getTherapyPointsFromDB\")}}async function clearTherapyPointsInDB(){let e=null;try{e=await openGHTherapyDB(true);if(!e)return true;return "
+      }
+    ]
+  },
+  "vilda_terminarz.js": {
+    "baseSHA256": "157cb56b25a4958575ed934f0cfc1642b8c02e7775ff573757ff7e42bfd42f65",
+    "integratedSHA256": "353ba3391d46d77fe8c94c0f01a11d448d95a3cb91cb864e10e1b8ecf0ddabde",
+    "changes": [
+      {
+        "offset": 370965,
+        "before": " TzReceivedUnlock = true; ready();",
+        "after": "\n      TzReceivedUnlock = true;\n      // Native listeners finish opening the encrypted session before the calendar\n      // binds a read or a deferred action to it. A later lock supersedes this work.\n      var epoch = TzOwnerEpoch;\n      Promise.resolve().then(function () {\n        if (epoch === TzOwnerEpoch && tt() === vault && vault.isUnlocked()) ready();\n      });\n   "
       }
     ]
   }
