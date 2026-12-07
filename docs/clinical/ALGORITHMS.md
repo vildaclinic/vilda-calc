@@ -42045,6 +42045,15 @@ oraz zapis noworodka z kontrolą blokady i niezmienności całego rekordu.
 Obserwacja aktualizacji sesji utworzonej na poprzedniej wersji potwierdza
 edytowalne pole po przeładowaniu i następnym powrocie z DocPro.
 
+Gdy lekarz ponownie uwierzytelnia się po przeładowaniu tej samej karty, aplikacja
+może rozpoznać wcześniej edytowalny formularz nowej, niezapisanej wizyty. Roboczy
+formularz może już mieć imię i nazwisko. Jego identyfikator wizyty, brak przypisanego
+pacjenta, zgodne wartości nazwiska z imieniem oraz płci w zapisanym formularzu i jego
+polach, brak referencji z kartoteki i brak uprzedniej blokady pozwalają zachować
+edycję płci. Klinicysta nadal widzi informację o rozbieżności między imieniem
+a własnym wyborem płci. Wybrana lub wczytana kartoteka podlega zwykłej ochronie
+tożsamości.
+
 ## Świeżo wczytany pacjent wygrywa ze startowym odtworzeniem sesji (P-SWIEZE-WCZYTANIE, SW 1.1.165, 2026-10-05)
 
 **Zmiana kliniczna: NIE** — żaden wzór, próg, jednostka, dawka ani interpretacja. Zmienia się kolejność dwóch kroków przy starcie strony: odtworzenia sesji karty i wczytania pacjenta. Zlecenie właściciela 2026-10-05.

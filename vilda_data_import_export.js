@@ -1910,7 +1910,7 @@ function isConfirmedTabRestore(options){
 }
 function restoreAuthenticatedTabForm(options,userId){
   Ke=false;
-  if(!userId)return Fe(options,true);
+  if(typeof userId!=="string"||!userId)return Fe(options,true);
   const vault=r.VildaVault, apply=A(options,"applyLoadedData","applyLoadedData");
   if(!vault?.isUnlocked?.()||vault.getCurrentUser()?.userId!==userId||typeof apply!=="function")return false;
   let token;

@@ -184,12 +184,12 @@
   },
   "vilda_data_import_export.js": {
     "baseSHA256": "e95b0106e3716aed87f2a046cb93ef54c11ce2460aff3801ccb2462eaf04953e",
-    "integratedSHA256": "9d9b4cdb1ecf7c9b24093ecf70cd10940c7ad1a7301045f297ebf63f4c5d124d",
+    "integratedSHA256": "39ac6852d587040db16c9b20f3fe4c3d150a87828cfa653245562360685e7f70",
     "changes": [
       {
         "offset": 171863,
         "before": "The new visit has its final age here. Reuse the plan's normal selector so\n// an explicit setting is restored against that age's allowed options.\nfunction restoreNewVisitPlanPal(){\n  const plan=r.lastLoadedData?.plan,",
-        "after": "Restore the clinician's selection against the options for the current age.\n// A previously locked form may still have only its empty-age placeholder.\nfunction restoreExplicitPlanPal(plan){\n  const"
+        "after": "Restore the clinician's selection against the options for the current age.\n// A previously locked form may still have only its empty-age placeholder.\n// The authenticated tab may resume a draft that the doctor had not yet saved.\n// The ordinary importer keeps its existing record and identity protection.\nconst confirmedTabRestoreScope=Symbol(\"confirmedTabRestore\");\nfunction isConfirmedTabRestore(options){\n  const scope=options?.[confirmedTabRestoreScope], vault=r.VildaVault;\n  if(options?.isSessionRestore!==true||!scope||vault!==scope.vault||\n      !vault.isUnlocked()||vault.getCurrentUser()?.userId!==scope.userId)return false;\n  try{vault.assertSyncOperationSession(scope.token);return true}catch{return false}\n}\nfunction restoreAuthenticatedTabForm(options,userId){\n  Ke=false;\n  if(typeof userId!==\"string\"||!userId)return Fe(options,true);\n  const vault=r.VildaVault, apply=A(options,\"applyLoadedData\",\"applyLoadedData\");\n  if(!vault?.isUnlocked?.()||vault.getCurrentUser()?.userId!==userId||typeof apply!==\"function\")return false;\n  let token;\n  try{token=vault.captureSyncOperationSession()}catch{return false}\n  const scope={vault,userId,token};\n  const applyLoadedData=(payload,flags)=>apply(payload,{...flags,[confirmedTabRestoreScope]:scope});\n  return Fe({...options,applyLoadedData},true);\n}\nfunction preservesDraftSexControl(payload,options){\n  if(!isConfirmedTabRestore(options)||mainSessionPatientId()||r.lastLoadedData||\n      payload.visit?.patientId!==null||payload.visit.origin!==\"explicit\"||!payload.visit.visitId)return false;\n  const shared=Z()?.readSharedPersist?.(), identity=Gt_tozsamosc(payload), sex=payload.user?.sex;\n  if(!shared?.root||!shared.byId||!identity||![\"M\",\"F\"].includes(sex)||\n      shared.globals?.loadedComparisonData||shared.root.nameLocked||shared.root.sexLocked)return false;\n  return shared.root.sex===sex&&shared.byId.sex===sex&&\n    Gt_tozsamosc({name:shared.root.name})===identity&&Gt_tozsamosc({name:shared.byId.name})===identity;\n}\nfunction restoreExplicitPlanPal(plan){\n  const"
       },
       {
         "offset": 172238,
@@ -205,6 +205,21 @@
         "offset": 173531,
         "before": "NewVisitPlanPal(",
         "after": "ExplicitPlanPal(r.lastLoadedData?.plan"
+      },
+      {
+        "offset": 227566,
+        "before": "()=>(Ke=!1,Fe(t,true)",
+        "after": "userId=>restoreAuthenticatedTabForm(t,userId"
+      },
+      {
+        "offset": 302802,
+        "before": "!!Gt_tozsamosc(e",
+        "after": "(!!Gt_tozsamosc(e)&&!preservesDraftSexControl(e,a)"
+      },
+      {
+        "offset": 305620,
+        "before": "if(!m&&(!a.isSessionRestore||Bwczytany0()))try{M(function(){try{typeof B==\"function\"&&B({skipRecalc:!0,skipPairing:!0})}catch(v){l(\"vilda_data_import_export:applyLoadedData:rehydrate-advanced\",v)}try{typeof r.vildaRehydrateBasicGrowthFromState==\"function\"&&r.vildaRehydrateBasicGrowthFromState(basicHistoryRestoreOptions(e,{skipRecalc:!0}))}catch(v){l(\"vilda_data_import_export:applyLoadedData:rehydrate-basic\",v)}})}catch(c){l(\"vilda_data_import_export:applyLoadedData:rebuild-history-tables\",c)}",
+        "after": "\nconst restoreHistoryTables=!a.isSessionRestore||Bwczytany0();\nconst confirmedAnonymousHistory=!restoreHistoryTables&&!e.visit?.patientId&&isConfirmedTabRestore(a);\n// A confirmed working copy can contain independently entered histories in either\n// table. Rebuild only the tables for which the anonymous draft supplies rows.\nconst hasRows=section=>Array.isArray(section?.data?.measurements)&&section.data.measurements.length>0;\nconst restoreAdvancedHistory=restoreHistoryTables||(confirmedAnonymousHistory&&hasRows(e.advanced));\nconst restoreBasicHistory=restoreHistoryTables||(confirmedAnonymousHistory&&hasRows(e.growthBasic));\nif(!m&&(restoreAdvancedHistory||restoreBasicHistory))try{M(function(){\n  try{if(restoreAdvancedHistory&&typeof B===\"function\")B({skipRecalc:true,skipPairing:true})}\n  catch(error){l(\"vilda_data_import_export:applyLoadedData:rehydrate-advanced\",error)}\n  try{if(restoreBasicHistory&&typeof r.vildaRehydrateBasicGrowthFromState===\"function\")\n    r.vildaRehydrateBasicGrowthFromState(basicHistoryRestoreOptions(e,{skipRecalc:true}))}\n  catch(error){l(\"vilda_data_import_export:applyLoadedData:rehydrate-basic\",error)}\n})}catch(error){l(\"vilda_data_import_export:applyLoadedData:rebuild-history-tables\",error)}\n"
       },
       {
         "offset": 309176,
