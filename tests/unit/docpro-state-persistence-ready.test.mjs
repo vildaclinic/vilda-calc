@@ -6,7 +6,7 @@ const source = fs.readFileSync('docpro_state_persist.js', 'utf8');
 // Fictional UI only. The full production controller runs with controlled timers;
 // these tests do not copy its restore algorithm or any clinical calculation.
 function harness({ saved = null, persistence = true, existingApi, domReady = false } = {}) {
-  const tasks = [], writes = [], readyCallbacks = [], observers = [], documentEvents = [];
+  const tasks = [], writes = [], readyCallbacks = [], observers = [], documentEvents = [], windowEvents = [];
   let now = 0, nextId = 1;
   const details = { id: '', open: true };
   const schedule = (callback, delay = 0) => {
@@ -27,7 +27,7 @@ function harness({ saved = null, persistence = true, existingApi, domReady = fal
     __vildaPersistRestoring: false,
     sessionStorage: { getItem: () => 'fictional-docpro-owner' },
     getComputedStyle: () => ({ display: 'block', visibility: 'visible' }),
-    addEventListener() {}, setTimeout: schedule,
+    addEventListener: (type, callback) => windowEvents.push({ type, callback }), setTimeout: schedule,
   };
   if (!domReady) win.vildaOnReady = (_name, callback) => readyCallbacks.push(callback);
   if (existingApi) win.VildaDocproStatePersistence = existingApi;
@@ -64,6 +64,7 @@ function harness({ saved = null, persistence = true, existingApi, domReady = fal
   }
   return {
     win, details, tasks, writes, observers, documentEvents, start, advanceTo,
+    clearUserState: () => windowEvents.filter(event => event.type === 'vilda:user-state-cleared').forEach(event => event.callback()),
     api: win.VildaDocproStatePersistence,
     mutate: () => observers.filter(observer => !observer.disconnected).forEach(observer => observer.callback()),
   };
@@ -93,6 +94,7 @@ describe('DocPro exposes its actual UI-restoration boundary without changing res
       assertSyncOperationSession: value => { if (value !== revision) throw Error('different owner'); },
     };
     const deliver = userId => h.documentEvents.find(event => event.type === 'vilda:tab-work-restored').callback({ detail: { userId } });
+    h.clearUserState(); // Cold boot cleared the unauthenticated document.
     deliver('fictional-other'); h.advanceTo(100);
     expect(h.details.open).toBe(true);
     deliver('fictional-owner'); h.advanceTo(300);
@@ -101,6 +103,11 @@ describe('DocPro exposes its actual UI-restoration boundary without changing res
     revision++;
     h.advanceTo(5000);
     expect(h.details.open).toBe(true);
+    deliver('fictional-owner');
+    h.clearUserState(); // A new Clear cancels even a confirmed restore.
+    h.advanceTo(8000);
+    expect(h.details.open).toBe(true);
+    expect(h.writes).toEqual([]);
   });
 
   it('publishes a read-only frozen API before the controller starts', () => {
