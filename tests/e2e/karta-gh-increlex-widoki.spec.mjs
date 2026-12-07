@@ -31,7 +31,9 @@ async function otworzKarte(page, punkty, notatki = []) {
   await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.saveUserData === 'function');
-  await page.waitForTimeout(1200);
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await page.waitForFunction(() => !window.VildaPersistence.isAutosaveSuppressed()
+    && !window.VildaDataImportExport.isMainSessionAutosavePaused() && !window.VildaDobAge.restorePending());
   await page.evaluate((pts) => {
     const set = (id, v) => {
       const e = document.getElementById(id);

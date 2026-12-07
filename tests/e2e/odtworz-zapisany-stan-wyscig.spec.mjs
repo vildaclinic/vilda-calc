@@ -1,5 +1,5 @@
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
-import { createFictionalVault, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { wczytajHistorieGh } from '../support/gabinet-gh-wzrost.mjs';
 import { expect, test } from '../support/test-czas.mjs';
@@ -230,7 +230,7 @@ test('Gabinet: późny import GH i dwa odświeżenia zachowują źródło, punkt
   expect(przed.visitId).toBeTruthy();
   for (let odczyt = 0; odczyt <= 2; odczyt++) {
     if (odczyt) {
-      await navigateAsFictionalAccount(page, HASLO, () => page.reload({waitUntil:'load'}));
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
       await readyForPatient(page);
       await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
     }
