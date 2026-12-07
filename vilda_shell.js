@@ -1449,16 +1449,22 @@ function Sn_initialPaneSrc(route){
 // A standalone chart replaces its entry with Start. Only after the same
 // encrypted visit is restored do we push DocPro, so Back stays in this shell.
 function Sn_continueStandaloneVisit(reservation){
-  const transport=a.VildaUiIntents,kind="docpro-visit",raw=transport?.peek(kind);
+  const transport=a.VildaUiIntents,kind="docpro-visit";
+  const entry=a.history.state?.shellNavId;
+  let raw,deadline,ticket;
   function ownsReservation(){
     try{return a.sessionStorage.getItem(transport.reservationKey(kind))===reservation}catch{return false}
   }
-  if(!raw||!ownsReservation())return;
-  // A cold start unlocks the vault and restores the clinical form before it can
-  // recover the visit. Mobile WebKit can take over a minute on this path.
-  const entry=a.history.state?.shellNavId,deadline=Date.now()+90_000;
   const current=()=>c==="start"&&W()==="start"&&a.history.state?.shellNavId===entry&&ownsReservation();
-  let ticket;
+  // The password gate removes the encrypted intent and its random reservation
+  // from storage until it has restored the authenticated owner's tab.
+  function start() {
+    if(!a.VildaVault?.isUnlocked()||!current())return;
+    raw=transport?.peek(kind);
+    if(!raw)return;
+    deadline=Date.now()+90_000;
+    void resume();
+  }
   function notice(){
     ticket?.discardExact();
     Sn_homeNotice("Nie udało się otworzyć DocPro dla tej wizyty. Sprawdź stan Karty pacjenta.");
@@ -1483,7 +1489,8 @@ function Sn_continueStandaloneVisit(reservation){
       if(ticket.consumeExact())P("docpro",true);
     }catch{if(current())notice()}
   }
-  void resume();
+  if(a.VildaVault?.isUnlocked()&&ownsReservation())start();
+  else o.addEventListener("vilda:tab-work-restored",start,{once:true});
 }
 function Sn_hasHomeNavigation(){
   if(a.__VILDA_HOME_GABINET_PREVIEW__!==true)return false;

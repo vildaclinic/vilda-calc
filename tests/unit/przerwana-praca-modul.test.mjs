@@ -281,3 +281,49 @@ it('cofa częściowy zapis roboczy i ponawia odtworzenie z tej samej koperty', a
   expect(restoredEvent).toHaveBeenCalledOnce();
   for (const [name, value] of Object.entries(saved)) expect(a.ss.getItem(name)).toBe(value);
 });
+
+it('nawigacja czeka na najnowszy zaszyfrowany szkic i odmawia przy błędzie zapisu lub zmianie konta', async () => {
+  vi.useFakeTimers({ now: NOW });
+  const a = atrapa(), p = a.win.VildaPersistence, vault = a.win.VildaVault;
+  const key = 'vilda-cold-tab-work-v1';
+  let ticket = 'pierwsza-rezerwacja';
+  p.COLD_WORK_KEYS = {markers:['vilda:ui-intent:docpro-visit:v1'], forms:[]};
+  p.readColdTabWork = () => ({session:{'vilda:ui-intent:docpro-visit:v1':ticket}, scoped:{}});
+  a.zaloguj('fikcyjny-lekarz');
+  const api = zaladuj(a), encrypt = vault.encryptPayloadForCurrentUser;
+  const started = Promise.withResolvers(), gate = Promise.withResolvers();
+  vault.encryptPayloadForCurrentUser = async payload => {
+    started.resolve();
+    await gate.promise;
+    return encrypt(payload);
+  };
+  api.tabWorkWritten();
+  await started.promise;
+  ticket = 'rezerwacja-po-edycji';
+  api.tabWorkWritten();
+  const sameOwner = () => vault.getCurrentUser()?.userId === 'fikcyjny-lekarz';
+  const ready = api.sealTabBeforeNavigation(sameOwner);
+  expect(a.ss.getItem(key)).toBeNull();
+  gate.resolve();
+  expect(await ready).toBe(true);
+  const committed = a.ss.getItem(key), box = JSON.parse(committed);
+  const payload = await vault.decryptPayloadForCurrentUser(box.iv, box.data);
+  expect(payload.session['vilda:ui-intent:docpro-visit:v1']).toBe(ticket);
+
+  const set = a.ss.setItem;
+  a.ss.setItem = (name, value) => {
+    if (name === key) throw new Error('Fikcyjny brak miejsca');
+    set(name, value);
+  };
+  expect(await api.sealTabBeforeNavigation(sameOwner)).toBe(false);
+  expect(a.ss.getItem(key)).toBe(committed);
+  a.ss.setItem = set;
+  const lastGate = Promise.withResolvers();
+  vault.encryptPayloadForCurrentUser = async payload => { await lastGate.promise; return encrypt(payload); };
+  const stale = api.sealTabBeforeNavigation(sameOwner);
+  a.zablokuj('user');
+  a.zaloguj('inny-fikcyjny-lekarz');
+  lastGate.resolve();
+  expect(await stale).toBe(false);
+  expect(a.ss.getItem(key)).toBeNull();
+});

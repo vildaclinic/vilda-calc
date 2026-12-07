@@ -919,7 +919,7 @@
    * above still owns its cross-launch envelopes. */
   const coldKey = "vilda-cold-tab-work-v1";
   let coldReady = false, coldRevision = 0, lastContents = null, lastExpires = 0;
-  let sealing = false, captureAgain = false;
+  let sealing = null, captureAgain = false;
   let restoreAttempt = null, lastRestored = null, scheduleCapture = null, restoredTab = null;
   // Revisions contain no patient or account material. All same-tab writers share
   // the top document's serial so a slower panel cannot commit after a newer one.
@@ -951,7 +951,7 @@
     usun(sesyjny(), coldKey);
   }
 
-  function captureTabWork() {
+  function captureTabWork(force) {
     if (!coldReady || restoreAttempt || !persist()?.TAB_WORK_KEYS) return;
     if (sealing) { captureAgain = true; return; }
     let uid, vault, snapshot, tabId, expiry, generation, order, token;
@@ -963,26 +963,44 @@
       tabId = karta(); if (!tabId) return;
       snapshot = persist().readColdTabWork();
       const contents = JSON.stringify(snapshot);
-      if (contents === lastContents && Math.abs(expiry - lastExpires) < 30000) return;
+      if (force !== true && contents === lastContents && Math.abs(expiry - lastExpires) < 30000) return;
       lastContents = contents; lastExpires = expiry; generation = ++coldRevision; order = ++recorder.revision;
       vault = sejf(); token = vault.captureSyncOperationSession();
       const payload = {namespace:coldKey, version:1, userId:uid, tabId, expires:expiry, mode:trybMagazynu(), ...snapshot};
       const encrypted = vault.encryptPayloadForCurrentUser(payload);
-      sealing = true;
-      encrypted.then(box => {
+      sealing = encrypted.then(box => {
         vault.assertSyncOperationSession(token);
         if (generation !== coldRevision || order !== recorder.revision || uid !== activeIdentity() || tabId !== karta()) return;
-        s.setItem(coldKey, JSON.stringify({v:1, userId:uid, tabId, expiresAtISO:new Date(expiry).toISOString(),
-          iv:box.iv, data:box.data}));
+        const row = JSON.stringify({v:1, userId:uid, tabId, expiresAtISO:new Date(expiry).toISOString(),
+          iv:box.iv, data:box.data});
+        s.setItem(coldKey, row);
+        return s.getItem(coldKey) === row;
       }).catch(() => {
         if (generation === coldRevision) lastContents = null;
+        return false;
       }).finally(() => {
-        sealing = false;
+        sealing = null;
         if (captureAgain) { captureAgain = false; captureTabWork(); }
       });
+      return sealing;
     } catch (_) {
       if (generation === coldRevision) lastContents = null;
     }
+  }
+
+  // A deliberate full-document handoff must commit its newly prepared ticket
+  // and current form before navigation can destroy this document's crypto work.
+  async function sealTabBeforeNavigation(isCurrent) {
+    if (typeof isCurrent !== "function" || !isCurrent()) return false;
+    while (sealing) {
+      await sealing;
+      if (!isCurrent()) return false;
+    }
+    if (await captureTabWork(true) !== true) return false;
+    while (sealing) {
+      if (await sealing !== true || !isCurrent()) return false;
+    }
+    return isCurrent();
   }
 
   function deliverRestoredView(peer, receipt) {
@@ -1150,6 +1168,7 @@
     restoreTabAfterUnlock: restoreTabAfterUnlock,
     replayForPanel: replayForPanel,
     tabWorkWritten: () => scheduleCapture?.(),
+    sealTabBeforeNavigation,
     __vildaPrzerwanaPraca: true,
     wersja: WERSJA,
     czyAktywne: czyAktywne,

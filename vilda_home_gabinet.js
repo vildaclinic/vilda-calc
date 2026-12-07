@@ -648,6 +648,8 @@
         const stored = w.VildaPersistence.readMainSession()?.visit;
         const reservation = w.sessionStorage.getItem(transport.reservationKey(docproNavigation));
         if (!reservation || stored?.patientId !== id || stored.visitId !== visit.visitId || !handoff.current() || !status.isSubmittedFormCurrent(decision.scope)) throw Error();
+        const readyToLeave = () => handoff.current() && status.isSubmittedFormCurrent(decision.scope);
+        if (!await w.VildaPrzerwanaPraca?.sealTabBeforeNavigation(readyToLeave) || !readyToLeave()) throw Error();
         // In WebKit Location.replace defers beforeunload. Navigation.navigate
         // checks the guards inside this call, so cancellation never leaves an
         // exemption for a later Back, reload, tab close or external link.
