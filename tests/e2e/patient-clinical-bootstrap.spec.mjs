@@ -7,10 +7,10 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-
-
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const PRIOR_CLIENT = 'b461364002cbd3f652728b7db38dce0f1f0d9264';
+// Last released client on the database schema understood by PRIOR_CLIENT.
+const CHECKPOINT_WRITER_V5 = 'e184ffb123510518e7e3c0043efadbef8820d986';
 const PASSWORD = 'Fictional#NativeBootstrap2026!';
 const RECOVERY_PASSWORD = 'Fictional#IndependentRecovery2026!';
 const DATABASE = 'clinical-authority-checkpoints-v1';
@@ -20,17 +20,18 @@ const COLD_PAGE = '/__fictional-patient-bootstrap-cold.html';
 const CHECKPOINT_ID = 'fictional-native-bootstrap';
 const historicalSources = new Map();
 
-function historicalSource(file) {
-  if (!historicalSources.has(file)) {
+function historicalSource(file, commit = PRIOR_CLIENT) {
+  const key = commit + ':' + file;
+  if (!historicalSources.has(key)) {
     // Immutable full-history fixture: absence is a failure, never a current-code fallback.
-    historicalSources.set(file, execFileSync('git', ['show', PRIOR_CLIENT + ':' + file], {
+    historicalSources.set(key, execFileSync('git', ['show', key], {
       cwd: ROOT, maxBuffer: 4 * 1024 * 1024,
     }));
   }
-  return historicalSources.get(file);
+  return historicalSources.get(key);
 }
 
-async function routeHarness(context) {
+async function routeHarness(context, { legacyProfile = false } = {}) {
   await registerFictionalPlan(context);
   await context.route('**/*', route => {
     const url = new URL(route.request().url());
@@ -41,10 +42,19 @@ async function routeHarness(context) {
     'vilda_patient_checkpoint_store.js', 'vilda_patient_checkpoint.js'];
   const html = scripts => '<!doctype html><meta charset="utf-8"><title>Fictional patient bootstrap</title>'
     + '<script>localStorage.setItem("vildaRetention", "0")</script>' + scripts.map(script).join('');
+  const accountModules = ['vilda_retention.js', 'vilda_care_plan_model.js',
+    'vilda_care_template_model.js', 'vilda_care_template_store.js', 'vilda_vault.js'];
+  const sourceModules = legacyProfile ? [...modules, ...accountModules]
+    : [...modules, 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js', ...accountModules];
+  if (legacyProfile) {
+    for (const file of sourceModules) {
+      await context.route('**/' + file, route => route.fulfill({
+        contentType: 'text/javascript; charset=utf-8', body: historicalSource(file, CHECKPOINT_WRITER_V5),
+      }));
+    }
+  }
   await context.route('**' + PAGE, route => route.fulfill({ contentType: 'text/html; charset=utf-8',
-    body: html([...modules, 'vilda_patient_record_crypto.js', 'vilda_patient_record_history.js',
-      'vilda_retention.js', 'vilda_care_plan_model.js',
-      'vilda_care_template_model.js', 'vilda_care_template_store.js', 'vilda_vault.js']),
+    body: html(sourceModules),
   }));
   await context.route('**' + COLD_PAGE, route => route.fulfill({ contentType: 'text/html; charset=utf-8',
     body: html(modules),
@@ -228,21 +238,21 @@ test('native vault checkpoints every original typed row atomically without V1 wr
 
 test('current account removal refuses a retained checkpoint before any account or database mutation', async ({ page }) => {
   await nativeVault(page);
-  const result = await page.evaluate(async password => {
+  const result = await page.evaluate(async ({ accountPassword, recoveryPassword }) => {
     const f = window.__fictionalBootstrap;
-    const receipt = await f.vault.createPatientClinicalCheckpoint(password, { id: 'fictional-retained-removal' });
+    const receipt = await f.vault.createPatientClinicalCheckpoint(recoveryPassword, { id: 'fictional-retained-removal' });
     const before = await f.observer.snapshot(f.database), registryBefore = await f.observer.snapshot('vilda_registry');
     const recordBefore = await f.observer.checkpoint(receipt.binding, receipt.id);
     const original = indexedDB.deleteDatabase.bind(indexedDB), deletions = [];
     indexedDB.deleteDatabase = function (name) { deletions.push(name); return original(name); };
     let code;
-    try { await f.vault.removeUser(f.userId); } catch (error) { code = error.code; }
+    try { await f.vault.removeUser(f.userId, accountPassword); } catch (error) { code = error.code; }
     finally { indexedDB.deleteDatabase = original; }
     return { code, deletions, before: f.observer.encoded(before), after: f.observer.encoded(await f.observer.snapshot(f.database)),
       registryBefore: f.observer.encoded(registryBefore), registryAfter: f.observer.encoded(await f.observer.snapshot('vilda_registry')),
       recordBefore, recordAfter: await f.observer.checkpoint(receipt.binding, receipt.id), currentUser: f.vault.getCurrentUser()?.userId,
       userId: f.userId, changes: f.changes };
-  }, RECOVERY_PASSWORD);
+  }, { accountPassword: PASSWORD, recoveryPassword: RECOVERY_PASSWORD });
   expect(result.code).toBe('PATIENT_CHECKPOINT_RETAINED'); expect(result.deletions).toEqual([]);
   expect(result.after).toEqual(result.before); expect(result.registryAfter).toEqual(result.registryBefore);
   expect(result.recordAfter).toEqual(result.recordBefore); expect(result.currentUser).toBe(result.userId);
@@ -303,13 +313,13 @@ for (const mode of ['cloud-only', 'ephemeral', 'custom-adapter', 'missing-web-lo
 
 test('real Web Locks serialize checkpoint creation and account deletion until the retained row is durable', async ({ page }) => {
   await nativeVault(page); await startHeldCheckpoint(page);
-  await page.evaluate(() => {
+  await page.evaluate(accountPassword => {
     const f = window.__fictionalBootstrap;
     f.removalState = 'pending';
-    f.removal = f.vault.removeUser(f.userId).then(
+    f.removal = f.vault.removeUser(f.userId, accountPassword).then(
       result => { f.removalState = 'removed'; return { result }; },
       error => { f.removalState = 'rejected'; return { code: error.code }; });
-  });
+  }, PASSWORD);
   await expect.poll(() => page.evaluate(async () => {
     const locks = await navigator.locks.query();
     return locks.held.some(lock => lock.name.startsWith('patient-clinical-checkpoint-lifecycle:'))
@@ -403,14 +413,17 @@ test('cold recovery retains every typed record after the immutable old client ac
   });
   let context;
   try {
-    context = await launch(); await routeHarness(context);
+    // These real releases shared the v5 user database. The current decoder in
+    // the third process must recover the old checkpoint after actual deletion.
+    context = await launch(); await routeHarness(context, { legacyProfile: true });
     let page = context.pages()[0] || await context.newPage(); await nativeVault(page);
     const source = await page.evaluate(async ({ password, id }) => {
       const f = window.__fictionalBootstrap;
       const receipt = await f.vault.createPatientClinicalCheckpoint(password, { id });
-      return { userId: f.userId, name: f.database, expected: f.observer.encoded(f.before),
+      return { version: f.before.version, userId: f.userId, name: f.database, expected: f.observer.encoded(f.before),
         record: await f.observer.checkpoint(receipt.binding, receipt.id) };
     }, { password: RECOVERY_PASSWORD, id: CHECKPOINT_ID });
+    expect(source.version).toBe(5);
     // Finish the first browser process, including its native IDB connections,
     // before the old client opens the retained profile. The old client's own
     // closing connection may still emit a transient blocked before success.
