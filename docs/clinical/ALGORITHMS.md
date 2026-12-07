@@ -37171,7 +37171,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Wersje.** `vilda_shell.js` 103 → 104 (+ `app.html`), `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, `vilda_gh_therapy_resource_audit.js` 39 → 40 (zawiera odwołanie do `ios26-ui.js`), wpisy precache (append-only), `SW_VERSION` 1.1.701 → 1.1.702 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `vilda_smoke_tests.js`, `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`15ed122`, po scaleniu #1210 i #1190).
 
-**Decyzje właściciela z 2026-12-07.** Wyszukiwarki: wariant a (pomijanie znanych robotów, wyżej); nowe wzorce zrzutów Ustawień (sekcja „Nawigacja”, +16 px) zaakceptowane. **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
+**Decyzje właściciela z 2026-12-07.** Wyszukiwarki: wariant a (pomijanie znanych robotów, wyżej); nowe wzorce zrzutów Ustawień (sekcja „Nawigacja”, +16 px) zaakceptowane i zapisane workflowem „Odśwież wzorce wyglądu” w `83ed126` z przebiegu „Wygląd” dla `3b292da` (4 zrzuty z komputera: `ustawienia--jasny`, `--szklo-4`, `--kontrast-2`, `--ciemne-tlo-1`; 2992 → 3008 i 3040 → 3056 px; pozostałe strony i telefon bez różnic). **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
 ## „Wychodzę” w DocPro i ikony stron zostają w aplikacji (P-WYJSCIE-W-APLIKACJI, SW 1.1.700, `vilda_professional_module.js` 17, 2026-12-05)
 
