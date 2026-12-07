@@ -20,10 +20,9 @@
  *    i niewidoczne), gdy ekran logowania i inne okna zniknęły, a karta jest pusta: „Przywrócić
  *    niezapisane dane pacjenta X?”. Nazwisko pochodzi z kartoteki, nie z koperty. Koperta pacjenta,
  *    którego już nie ma w kartotece, znika bez pytania.
- * 3. „PRZYWRÓĆ”. Odszyfrowany stan karty trafia do jednorazowego klucza w sessionStorage, zamiar otwarcia
- *    wizyty jest wystawiany na nowo dla tej karty (VildaUiIntents.prepare), a aplikacja przeładowuje się
- *    raz. Adapter odtwarza klucze przed wszystkimi skryptami i dalej działa zwykła ścieżka F5: sesja,
- *    formularz, wznowienie wizyty z jej sprawdzeniem podstawy, status „Niezapisane zmiany” i strażnik.
+ * 3. „PRZYWRÓĆ”. Po potwierdzeniu przez zalogowanego właściciela adapter wpisuje zweryfikowane
+ *    dane do kluczy bieżącej karty. Zamiar otwarcia wizyty należy do tej karty. Działające widoki
+ *    wznawiają formularz i sprawdzają podstawę edycji bez ponownego przeładowania powłoki.
  *    „ODRZUĆ” usuwa koperty konta bez przeładowania.
  *
  * CZEGO TU NIE MA: zmian w logowaniu, sejfie i zapisie. Poza aplikacją z ekranu początkowego, w ramkach
@@ -55,7 +54,6 @@
   var ODSTEP_MS = 5000;
   var ZWLOKA_MS = 1000;
   var ZWLOKA_MAX_MS = 3000;
-  var STRAZNIK_PRZELADOWANIA_MS = 5000;
 
   var nazwy = null;
   var klucze = null;
@@ -805,7 +803,6 @@
     if (!rec || rec.userId !== uid || !(rec.expiresAt == null || rec.expiresAt - Date.now() > MIN_SESJA_MS)) return false;
     if (czytaj(s, KLUCZ_PACJENTA) || czytaj(l, stan.wybrana.klucz) !== stan.wybrana.surowy) return false;
     przywracanie = true;
-    var przeladowanie = false;
     try {
       var token = v.captureSyncOperationSession();
       var pacjent = await v.getPatient(stan.tresc.patientId);
@@ -824,50 +821,26 @@
       if (gen !== pokolenie || biezaceKonto() !== uid || czytaj(l, stan.wybrana.klucz) !== stan.wybrana.surowy) return false;
       var tid = karta();
       if (!tid) return false;
-      var odtworz = JSON.stringify({
+      v.assertSyncOperationSession(token);
+      if (czytaj(s, KLUCZ_PACJENTA)) return false;
+      const adapter = persist();
+      const restored = adapter.applyConfirmedInterruptedWork({
         v: 1, userId: uid, tabId: tid, patientId: stan.tresc.patientId, envelopeKey: stan.wybrana.klucz,
         envelopeCapturedAtISO: stan.wybrana.koperta.capturedAtISO, createdAtISO: new Date().toISOString(),
         session: stan.tresc.session, scoped: stan.tresc.scoped,
       });
-      s.setItem(nazwy.restoreKey, odtworz);
-      if (s.getItem(nazwy.restoreKey) !== odtworz) {
-        usun(s, nazwy.restoreKey);
-        return false;
+      if (!restored) return false;
+      usunKopertyKonta(uid);
+      zamknijOkno();
+      if (/\/app\.html$/.test(w.location.pathname) && w.location.hash !== "#/start") {
+        w.location.hash = "#/start";
       }
-      usunKopertyKonta(uid, stan.wybrana.klucz);
-      try {
-        if (/\/app\.html$/.test(w.location.pathname) && w.location.hash !== "#/start") {
-          w.history.replaceState(null, "", w.location.pathname + w.location.search + "#/start");
-        }
-      } catch (e) {
-        /* pomiń */
-      }
-      w.setTimeout(function () {
-        // Przeładowanie nie nastąpiło: nic nie zostało odtworzone, koperta jest nietknięta.
-        usun(sesyjny(), nazwy.restoreKey);
-        przywracanie = false;
-        if (okno) {
-          var b = okno.querySelector(".vilda-przerwana-praca-blad");
-          if (b) {
-            b.textContent = "Nie udało się przywrócić danych. Spróbuj ponownie albo wybierz „Odrzuć”.";
-            b.hidden = false;
-          }
-          okno.querySelectorAll("button").forEach(function (x) {
-            x.disabled = false;
-            x.removeAttribute("aria-busy");
-          });
-          var p = okno.querySelector(".vilda-auth-btn-primary");
-          if (p) p.textContent = "Przywróć";
-        }
-      }, STRAZNIK_PRZELADOWANIA_MS);
-      przeladowanie = true;
-      w.location.reload();
+      notifyRestored();
       return true;
     } catch (e) {
       return false;
     } finally {
-      // Każde wyjście bez przeładowania oddaje zapis kopii i baner aktualizacji.
-      if (!przeladowanie) przywracanie = false;
+      przywracanie = false;
     }
   }
 
@@ -939,7 +912,194 @@
     }
   }
 
+  /* The normal tab already has working fields while unlocked. Keep a sealed checkpoint of
+   * precisely those fields for the password gate after a full-document navigation. It is
+   * scoped to this tab and its existing idle deadline. The independent iOS recovery prompt
+   * above still owns its cross-launch envelopes. */
+  const coldKey = "vilda-cold-tab-work-v1";
+  const intentKinds = ["gh-jump", "pending-patient-load", "open-encounter", "rapid-draft", "docpro-visit"];
+  const intentKeys = ["vilda:gh-jump", "vilda:pendingPatientLoad", "vilda:openEncounter", "vilda:rapidDraft", "vilda:docproVisit"];
+  const intentFields = [EPOKA_INTENCJI].concat(intentKeys, intentKinds.map(k => "vilda:ui-intent:" + k + ":v1"));
+  let coldReady = false, coldRevision = 0, lastContents = null, lastExpires = 0;
+  let restoreAttempt = null, lastRestored = null;
+  // Revisions contain no patient or account material. All same-tab writers share
+  // the top document's serial so a slower panel cannot commit after a newer one.
+  const orderKey = Symbol.for("vilda.coldTabWorkOrder");
+  let recorder = {revision:0};
+  try {
+    const doc = w.top.document;
+    if (!doc[orderKey]) Object.defineProperty(doc, orderKey, {value:recorder});
+    recorder = doc[orderKey];
+  } catch (_) { /* Only a standalone or same-origin reachable tab shares writers. */ }
+
+  function activeIdentity() {
+    const vault = sejf(), p = persist();
+    if (!vault || !p || !vault.isUnlocked() || gosc() || vault.isEphemeralMode?.() ||
+        p.isEphemeralMode?.() || (p.isMemoryPersistenceActive?.() && !vault.isCloudOnlyMode?.())) return null;
+    const user = vault.getCurrentUser();
+    return user && user.userId || null;
+  }
+
+  function coldStored() {
+    try { return JSON.parse(czytaj(sesyjny(), coldKey)); } catch (_) { return null; }
+  }
+
+  function forgetCold() {
+    coldRevision++; recorder.revision++;
+    coldReady = false;
+    restoreAttempt = lastRestored = lastContents = null;
+    lastExpires = 0;
+    usun(sesyjny(), coldKey);
+  }
+
+  function sessionFields() {
+    const p = persist(), fields = p.TAB_WORK_KEYS.session, k = p.KEYS || {};
+    const forms = [k.MAIN_SESSION, k.CLCR_SESSION, k.STEROID_SESSION].filter(Boolean);
+    return {forms, markers:fields.filter(name => !forms.includes(name)).concat(intentFields)};
+  }
+
+  function coldValues() {
+    const p = persist(), keys = p.TAB_WORK_KEYS, s = sesyjny();
+    const scoped = p.getStorage("patient-scoped"), fields = sessionFields();
+    const read = (storage, fields) => Object.fromEntries(fields.map(k => [k, czytaj(storage, k)]));
+    return {session:{...read(s, fields.markers), ...read(p.getStorage("session"), fields.forms)}, scoped:read(scoped, keys.scoped)};
+  }
+
+  function captureTabWork() {
+    if (!coldReady || restoreAttempt || !persist()?.TAB_WORK_KEYS) return;
+    let uid, vault, snapshot, tabId, expiry, generation, order, token;
+    try {
+      uid = activeIdentity(); if (!uid) return;
+      const s = sesyjny(), hint = JSON.parse(s.getItem(persist().DRAFT_KEYS.sessionRecordKey));
+      expiry = hint?.userId === uid ? Math.min(Date.parse(hint.expiresAtISO), Date.now() + MAX_ZYCIE_MS) : 0;
+      if (!(expiry > Date.now())) return;
+      tabId = karta(); if (!tabId) return;
+      snapshot = coldValues();
+      const contents = JSON.stringify(snapshot);
+      if (contents === lastContents && Math.abs(expiry - lastExpires) < 30000) return;
+      lastContents = contents; lastExpires = expiry; generation = ++coldRevision; order = ++recorder.revision;
+      vault = sejf(); token = vault.captureSyncOperationSession();
+      const payload = {namespace:coldKey, version:1, userId:uid, tabId, expires:expiry, mode:trybMagazynu(), ...snapshot};
+      vault.encryptPayloadForCurrentUser(payload).then(box => {
+        vault.assertSyncOperationSession(token);
+        if (generation !== coldRevision || order !== recorder.revision || uid !== activeIdentity() || tabId !== karta()) return;
+        s.setItem(coldKey, JSON.stringify({v:1, userId:uid, tabId, expiresAtISO:new Date(expiry).toISOString(),
+          iv:box.iv, data:box.data}));
+      }).catch(() => {
+        if (generation === coldRevision) lastContents = null;
+      });
+    } catch (_) {
+      if (generation === coldRevision) lastContents = null;
+    }
+  }
+
+  function notifyRestored() {
+    // A cold standalone page and the shell's active child both use the authenticated
+    // session. Frame navigation and origin changes during dispatch are harmless.
+    for (const peer of okna()) {
+      try {
+        if (peer.VildaVault?.isUnlocked() && peer.VildaVault.getCurrentUser().userId === activeIdentity()) {
+          peer.document.dispatchEvent(new peer.CustomEvent("vilda:tab-work-restored", {detail:{userId:activeIdentity()}}));
+        }
+      } catch (_) { /* The frame navigated. */ }
+    }
+  }
+
+  async function openColdSnapshot(uid, tabId, raw) {
+    const s = sesyjny(), envelope = coldStored(), vault = sejf(), token = vault.captureSyncOperationSession();
+    const valid = () => uid === activeIdentity() && karta() === tabId && s.getItem(coldKey) === raw;
+    let invalid = false;
+    try {
+      if (!envelope || envelope.v !== 1 || envelope.userId !== uid || envelope.tabId !== tabId ||
+          !(Date.parse(envelope.expiresAtISO) > Date.now())) { invalid = true; return false; }
+      const data = await vault.decryptPayloadForCurrentUser(envelope.iv, envelope.data);
+      vault.assertSyncOperationSession(token);
+      if (!valid()) return false;
+      if (data?.namespace !== coldKey || data.version !== 1 || data.userId !== uid ||
+          data.tabId !== tabId || data.mode !== trybMagazynu() || !(data.expires > Date.now()) ||
+          data.expires !== Date.parse(envelope.expiresAtISO) || !data.session || !data.scoped) { invalid = true; return false; }
+      const pid = data.session[KLUCZ_PACJENTA];
+      if (pid && (await vault.getPatient(pid))?.patientId !== pid) { invalid = true; return false; }
+      vault.assertSyncOperationSession(token);
+      if (!valid()) return false;
+      const p = persist(), keys = p.TAB_WORK_KEYS, fields = sessionFields(), scoped = p.getStorage("patient-scoped");
+      const writes = [];
+      function apply(storage, names, source) {
+        for (const k of names) {
+          const value = source[k];
+          if (value != null && typeof value !== "string") throw Error("snapshot");
+          if (value == null) storage.removeItem(k); else storage.setItem(k, value);
+          writes.push([storage,k]);
+        }
+      }
+      try {
+        apply(s, fields.markers, data.session);
+        apply(p.getStorage("session"), fields.forms, data.session);
+        apply(scoped, keys.scoped, data.scoped);
+      } catch (_) {
+        for (const [storage,k] of writes) usun(storage,k);
+        return false;
+      }
+      lastRestored = token;
+      notifyRestored();
+      return true;
+    } catch (_) { return false; }
+    finally { if (invalid && valid()) usun(s, coldKey); }
+  }
+
+  function restoreTabAfterUnlock() {
+    if (restoreAttempt) return restoreAttempt;
+    const uid = activeIdentity(), tabId = karta(), s = sesyjny();
+    if (!uid || !tabId || !s) { forgetCold(); return Promise.resolve(false); }
+    if (lastRestored) {
+      try { sejf().assertSyncOperationSession(lastRestored); return Promise.resolve(true); }
+      catch (_) { lastRestored = null; }
+    }
+    const raw = s.getItem(coldKey);
+    if (!raw || coldReady) { coldReady = true; return Promise.resolve(false); }
+    const attempt = openColdSnapshot(uid, tabId, raw).finally(() => {
+      if (restoreAttempt === attempt) { restoreAttempt = null; coldReady = activeIdentity() === uid; }
+    });
+    restoreAttempt = attempt;
+    return attempt;
+  }
+
+  function startCold() {
+    const p = persist(), s = sesyjny();
+    if (!p?.TAB_WORK_KEYS || !p.DRAFT_KEYS || !s) return;
+    const old = coldStored();
+    if (s.getItem(coldKey) && (!old || !(Date.parse(old.expiresAtISO) > Date.now()) || old.tabId !== karta())) forgetCold();
+    const vault = sejf();
+    if (!vault?.onLock || !vault.onUnlock) return;
+    vault.onLock(forgetCold);
+    vault.onUnlock(function() {
+      lastRestored = null;
+      if (!s.getItem(coldKey)) coldReady = true;
+    });
+    coldReady = !!activeIdentity() && !s.getItem(coldKey);
+    let queued = false;
+    const captureSoon = () => {
+      if (queued || !coldReady) return;
+      queued = true;
+      Promise.resolve().then(() => { queued = false; captureTabWork(); });
+    };
+    const d = dok();
+    for (const name of ["input", "change", "focusout", "click", "vilda:patient-loaded", "vilda:home-encounter-changed",
+      "vilda:main-session-restored", "vilda:session-changed"]) d?.addEventListener?.(name, captureSoon);
+    w.addEventListener?.("vilda:tab-work-written", captureSoon);
+    w.addEventListener?.("storage", event => {
+      if (event.key && event.key !== coldKey && (p.TAB_WORK_KEYS.session.includes(event.key) ||
+          p.TAB_WORK_KEYS.scoped.includes(event.key) || intentFields.includes(event.key))) captureSoon();
+    });
+    d?.addEventListener?.("visibilitychange", captureSoon);
+    w.addEventListener?.("beforeunload", captureTabWork);
+    w.addEventListener?.("pagehide", () => {
+      coldReady = false; coldRevision++; lastContents = lastRestored = restoreAttempt = null;
+    });
+  }
+
   w.VildaPrzerwanaPraca = Object.freeze({
+    restoreTabAfterUnlock: restoreTabAfterUnlock,
     __vildaPrzerwanaPraca: true,
     wersja: WERSJA,
     czyAktywne: czyAktywne,
@@ -949,5 +1109,6 @@
     },
   });
 
+  startCold();
   start();
 })(typeof window !== "undefined" ? window : null);

@@ -361,8 +361,8 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
     expect(ZASOBY_WIZYT.size).toBe(65);
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
-    expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
-    expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=2')).toBe(true);
+    expect(wpisy.has('/vilda_przerwana_praca.js?v=2')).toBe(true);
     for (const script of ['/vilda_spreadsheet_export.js?v=1', '/vilda_patient_record_crypto.js?v=1', '/vilda_patient_record_history.js?v=1', '/vilda_sync_epoch.js?v=4', '/vilda_epoch_sync.js?v=6']) {
       expect(ZASOBY_WIZYT.has(script)).toBe(true);
       expect(wpisy.has(script)).toBe(true);

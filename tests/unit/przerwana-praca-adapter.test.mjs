@@ -160,8 +160,26 @@ describe('P-PRZERWANA-PRACA: jednorazowe odtworzenie po „Przywróć”', () =>
   const lokalnePrzed = () => ({ [KLUCZ]: koperta('u-a', 't-stara', { capturedAtISO: ZAPISANO }), ghTherapyPoints: '[]',
     'wagaiwzrost:docproState:v1': '{"stary":1}' });
 
-  it('ta sama karta, konto i ważny rekord: klucze wracają dokładnie, koperta i klucz odtworzenia znikają', () => {
-    const win = zaladuj({ lokalne: lokalnePrzed(), sesja: sesjaPrzywrocenia() });
+  function confirmed(win, session, account = 'u-a') {
+    win.VildaVault = { isUnlocked: () => true, getCurrentUser: () => ({ userId: account }) };
+    return win.VildaPersistence.applyConfirmedInterruptedWork(JSON.parse(session[ODTWORZ]));
+  }
+
+  it('starszy jawny zapis jest usuwany przed zalogowaniem; potwierdzenie innego właściciela nie przywraca formularza', () => {
+    const session = sesjaPrzywrocenia();
+    const stored = lokalnePrzed();
+    const win = zaladuj({ lokalne: stored, sesja: session });
+    expect(win.sessionStorage.getItem(ODTWORZ)).toBeNull();
+    expect(win.VildaPersistence.applyConfirmedInterruptedWork(JSON.parse(session[ODTWORZ]))).toBe(false);
+    expect(confirmed(win, session, 'u-b')).toBe(false);
+    expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBeNull();
+    expect(win.localStorage.getItem(KLUCZ)).toBe(stored[KLUCZ]);
+  });
+
+  it('ta sama karta, konto i ważny rekord: po potwierdzeniu klucze wracają dokładnie i koperta znika', () => {
+    const session = sesjaPrzywrocenia();
+    const win = zaladuj({ lokalne: lokalnePrzed(), sesja: session });
+    expect(confirmed(win, session)).toBe(true);
     expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBe('p-fikcyjny');
     expect(win.sessionStorage.getItem('vildaMainSessionV1')).toBe('{"version":1}');
     expect(win.sessionStorage.getItem('vildaHomeHistoricalEdit')).toBeNull();
@@ -182,6 +200,7 @@ describe('P-PRZERWANA-PRACA: jednorazowe odtworzenie po „Przywróć”', () =>
       if (rekordKonta) sesja[REKORD] = rekordKonta;
       const lok = lokalnePrzed();
       const win = zaladuj({ lokalne: lok, sesja });
+      expect(confirmed(win, sesja)).toBe(false);
       expect(win.sessionStorage.getItem(ODTWORZ)).toBeNull();
       expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBeNull();
       expect(win.localStorage.getItem(KLUCZ)).toBe(lok[KLUCZ]);
@@ -192,6 +211,7 @@ describe('P-PRZERWANA-PRACA: jednorazowe odtworzenie po „Przywróć”', () =>
   it('w ramce panelu nic nie jest odtwarzane', () => {
     const win = zaladuj({ lokalne: lokalnePrzed(), sesja: sesjaPrzywrocenia(), ramka: true });
     expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBeNull();
+    expect(confirmed(win, sesjaPrzywrocenia())).toBe(false);
     expect(win.sessionStorage.getItem(ODTWORZ)).not.toBeNull();
   });
 
@@ -208,6 +228,8 @@ describe('P-PRZERWANA-PRACA: jednorazowe odtworzenie po „Przywróć”', () =>
     const zapis = win.localStorage.setItem;
     win.localStorage.setItem = (k, v) => { if (k === 'sharedUserData') throw new Error('QuotaExceededError'); zapis(k, v); };
     loadBrowserScript('vilda_persistence_adapter.js', win);
+    expect(confirmed(win, sesja)).toBe(false);
+    expect(win.sessionStorage.getItem('vildaHomeHistoricalEdit')).toBe('1');
     expect(win.sessionStorage.getItem('vildaCurrentPatientId')).toBeNull();
     expect(win.localStorage.getItem(KLUCZ)).toBe(lok[KLUCZ]);
   });

@@ -171,8 +171,8 @@
 <script defer src="vilda_ui_intents.js?v=5"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=597"></script>
-<script defer src="vilda_przerwana_praca.js?v=1"></script>
+<script defer src="vilda_auth_ui.js?v=598"></script>
+<script defer src="vilda_przerwana_praca.js?v=2"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
 <script defer src="vilda_version_history_ui.js?v=17"></script>
@@ -1719,8 +1719,7 @@
         { id: 'metabolicSummaryBtn', label: 'Podsumowanie wyników - kliknij i skopiuj' },
         { id: 'dietRecommendationsBtn', label: 'Zalecenia dietetyczne' }
       ];
-      // Wczytaj bieżące ustawienia z localStorage lub domyślnie włącz wszystkie
-      const settings = window.vildaSettingsStorage.readJSON('CARD_VISIBILITY', {});
+      const readCardSettings = () => window.vildaSettingsStorage.readJSON('CARD_VISIBILITY', {});
       const grid = document.getElementById('settingsGrid');
       cardSettings.forEach(function(item) {
         const row = document.createElement('div');
@@ -1736,8 +1735,6 @@
         const checkbox = document.createElement('input');
         checkbox.type = 'checkbox';
         checkbox.id = 'setting-' + item.id;
-        // domyślnie włączone (true) jeśli brak klucza lub ustawienie !== false
-        checkbox.checked = settings[item.id] !== false;
         // jeśli element zależny, zablokuj przełącznik i uzależnij wartość od powiązanego
         if (item.dependsOn) {
           checkbox.disabled = true;
@@ -1750,6 +1747,7 @@
         grid.appendChild(row);
         // Obsługa zdarzeń
         checkbox.addEventListener('change', function() {
+          const settings = readCardSettings();
           settings[item.id] = this.checked;
           // Jeśli ustawiamy planCard, ustawiamy także Kartę konsultacyjną (zależność)
           if (item.id === 'planCard') {
@@ -1770,17 +1768,15 @@
           window.vildaSettingsStorage.writeJSON('CARD_VISIBILITY', settings);
         });
       });
-      // Synchronizacja zależności ustawień planu odchudzania i innych kart.
-      // Nie wyświetlamy osobnej „Karty konsultacyjnej” w panelu ustawień,
-      // lecz jej stan zależy od planCard i jest przechowywany w localStorage.
-      const planCheckbox = document.getElementById('setting-planCard');
-      if (planCheckbox) {
-        planCheckbox.addEventListener('change', function() {
-          settings['planCard'] = this.checked;
-          settings['childConsultCard'] = this.checked;
-          window.vildaSettingsStorage.writeJSON('CARD_VISIBILITY', settings);
-        });
+      function refreshCardSettings() {
+        const settings = readCardSettings();
+        for (const { id } of cardSettings) {
+          document.getElementById('setting-' + id).checked = settings[id] !== false;
+        }
       }
+      refreshCardSettings();
+      document.addEventListener('vilda:session-changed', refreshCardSettings);
+      document.addEventListener('vilda:auth-state-settled', refreshCardSettings);
     });
   </script>
   <!-- Skrypt obsługujący suwak wygładzania siatek Palczewskiej.  

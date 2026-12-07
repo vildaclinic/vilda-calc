@@ -5322,3 +5322,8 @@ JS
 node tools/update-clinical-workspace-base.mjs --write
 npm run podbij-wersje
 ```
+
+
+Odblokowanie po zimnym starcie wznawia pracę uwierzytelnionego właściciela tej karty z krótkotrwałej koperty `vilda-cold-tab-work-v1`. Czytelne źródło `vilda_przerwana_praca.js` korzysta z szyfrowania sejfu, istniejącej listy pól formularzy w adapterze i aktualnego terminu bezczynności. Klient sprawdza właściciela, kartę, tryb przechowywania, czas wewnątrz odszyfrowanej treści oraz dostęp do wskazanego pacjenta. Jawne potwierdzenie przerwanej pracy iOS odtwarza dane w aktualnie odblokowanym dokumencie. Adapter usuwa przejściowy jawny wpis starszych wydań. Zapis tej samej karty pozostaje w sessionStorage również w trybie „Komputer w pracy”. Sesja jednorazowa i gość zachowują własny cykl życia.
+
+Na stronach doładowujących uwierzytelnienie moduł wchodzi poprzez listę zasobów `vilda_session_bridge.js`. Dla `vilda_auth_ui.js` obowiązuje generator `node tools/clinical-audit-auth-delta.mjs --write`. Po ponownym przeliczeniu wersji względem `origin/audyt` paczkę z modułem odtwarza `node tools/build-visit-ui-precache.mjs --write`; uruchomienia obu poleceń bez `--write` sprawdzają spójność.

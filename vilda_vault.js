@@ -397,6 +397,7 @@ function Ta(t){if(!T())return!1;const e=Date.now();return!t&&e-Xn<wa?!1:(Xn=e,Ae
     dropTabSession(attachedSession, Wt);
     discardPausedCloud();
     v.sessionStorage?.removeItem(wn);
+    v.sessionStorage?.removeItem("vilda-cold-tab-work-v1");
   } catch { /* Storage may have been disabled. */ } finally { attachedSession = null; attachedKey = null; }
 }
 async function Qe(options) {
@@ -453,6 +454,7 @@ async function _a() {
     if (hint.v !== 3 || !pending || pending.userId !== hint.userId || !Number.isFinite(expires)
         || Math.min(expires, pending.expires) <= Date.now()) {
       const unexpired = hint.v === 3 && expires > Date.now() && !storage.getItem(gn) && Bkr_konto(hint.userId);
+      if (!unexpired) storage.removeItem("vilda-cold-tab-work-v1");
       if (pending && pending.userId === hint.userId && Math.min(expires, pending.expires) <= Date.now()) dropTabSession(pending, 'idle');
       const pause = !pending && unexpired && !!storage.getItem(rr) && !!storage.getItem(bn);
       const owner = pause ? JSON.stringify({userId:hint.userId, expires}) : null;
@@ -461,6 +463,7 @@ async function _a() {
         try {
           if (!await I().getUserMeta(hint.userId)) {
             Bkr_usunietaSesja(hint.userId);
+            if (!T()) storage.removeItem("vilda-cold-tab-work-v1");
             if (owner && storage.getItem(pausedCloudKey) === owner) discardPausedCloud();
           }
         } catch { /* A storage error does not establish account removal. */ }

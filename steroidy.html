@@ -1997,6 +1997,11 @@
 
         // Najpierw odtwórz zapisany stan
         restoreSteroidSession();
+        document.addEventListener('vilda:tab-work-restored', (event) => {
+          if (event.detail?.userId && window.VildaVault?.getCurrentUser()?.userId === event.detail.userId) {
+            restoreSteroidSession();
+          }
+        });
 
         // Autosave przy każdej zmianie w formularzu
         form.addEventListener('input', scheduleSteroidSave);

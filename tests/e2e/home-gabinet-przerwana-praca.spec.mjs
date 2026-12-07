@@ -1,3 +1,4 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { test, expect } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
@@ -8,7 +9,7 @@ import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 // browsing context starts from an empty form, and an unsaved visit of a record
 // patient survives only as an account-encrypted copy.
 // After that account signs in the app asks whether to restore it; "Przywróć"
-// replays the F5 path.
+// restores the confirmed draft in the current signed-in document.
 // All data are fictional.
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 390, height: 844 } });
 test.setTimeout(240_000);
@@ -157,7 +158,11 @@ test('phone: an unsaved visit is cleared before sign-in and restored after "Przy
   expect(await start.evaluate(() => [window.VildaPrzerwanaPraca.stan().wlaczony, window.VildaPrzerwanaPraca.czyAktywne(),
     document.querySelectorAll('[role=alertdialog]').length])).toEqual([false, false, 0]);
 
-  await Promise.all([page.waitForEvent('load'), question.getByRole('button', { name: 'Przywróć', exact: true }).click()]);
+  const originalDocument = await page.evaluateHandle(() => document);
+  await question.getByRole('button', { name: 'Przywróć', exact: true }).click();
+  await expect(question).toHaveCount(0);
+  expect(await page.evaluate(doc => doc === document, originalDocument)).toBe(true);
+  await originalDocument.dispose();
   const restored = await shellFrame(page, 'Start');
   await useSavedFixturePlan(restored);
   // Without the resumed encounter the restored card would be in browse mode.
@@ -302,7 +307,7 @@ test('phone: a saved visit leaves no copy; F5 during an unsaved visit resumes it
   await offline(context);
   const { opened, frame, ids, visitId } = await unsavedVisit(context);
   // F5 keeps the tab: the visit resumes as before and nothing is asked.
-  await opened.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(opened, PASSWORD, () => opened.reload({ waitUntil: 'load' }));
   const reloaded = await shellFrame(opened, 'Start');
   await useSavedFixturePlan(reloaded);
   await expect.poll(() => encounter(reloaded, ids.a), { timeout: 30_000 }).toEqual({ mode: 'new', busy: false, visitId });
