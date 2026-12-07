@@ -257,7 +257,10 @@ test('zapis nowego pacjenta przed startowym odtworzeniem sesji zamyka to odtworz
   await navigateAsFictionalAccount(page, HASLO, () => page.goto('/index.html', { waitUntil: 'domcontentloaded' }));
   await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked()
     && typeof window.saveUserData === 'function'
-    && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init'),
+    && window.VildaInit && window.VildaInit.isInitialized('app:main-session-restore-init')
+    // A cold login clears the previous owner's form before accepting drafts.
+    // Keep RAF suspended while waiting for this independent account boundary.
+    && !window.VildaPersistence.isClearInProgress() && !window.VildaPersistence.isAutosaveSuppressed(),
   null, { polling: 100, timeout: 30_000 });
 
   const wpisz = (pola) => page.evaluate((p) => {

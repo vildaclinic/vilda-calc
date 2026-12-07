@@ -119,6 +119,22 @@ function restoreTabComparison(userId, patientId) {
 }
 window.vildaPersistRestoreComparison = restoreTabComparison;
 
+// The calendar input can carry the only copy of an unfinished visit's DOB.
+// Commit a genuine complete edit before navigation can interrupt the usual debounce.
+function flushEnteredBirthDate(event) {
+  if (!event.isTrusted) return;
+  const clearing = event.type === "click";
+  if (clearing ? !event.target?.closest?.("#dobClear") : event.target?.id !== "dobInput") return;
+  const input = document.getElementById("dobInput");
+  if (!input || input.disabled || input.readOnly || !Pp_przyjmij(true)) return;
+  if (clearing && input.value !== "") return;
+  if (input.value && window.VildaDobAge?.parseDobInput?.(input.value)?.status !== "ok") return;
+  ce(input, true);
+  x({force:true});
+}
+document.addEventListener("input", flushEnteredBirthDate);
+document.addEventListener("click", flushEnteredBirthDate);
+
 function comparisonRestorePending(){
   if(!comparisonRestoreAttempted)return true;
   try{

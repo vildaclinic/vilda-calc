@@ -1,9 +1,10 @@
 // Clinical scenarios explicitly reauthenticate their synthetic profile after a
 // full navigation. A panel in an active shell may already have the same user.
 export async function unlockFictionalAccount(page, password, userId, { keyboard = false } = {}) {
-  await page.waitForFunction(() => window.VildaVault || window.VildaSession?.ensureAuthLoaded);
+  // A background page can finish authentication while its animation frames are paused.
+  await page.waitForFunction(() => window.VildaVault || window.VildaSession?.ensureAuthLoaded, null, { polling: 100 });
   await page.evaluate(() => window.VildaVault && window.VildaAuthUI ? undefined : window.VildaSession?.ensureAuthLoaded());
-  await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
+  await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady(), null, { polling: 100 });
   const account = await page.evaluate(async userId => {
     const vault = window.VildaVault;
     if (!userId) {
@@ -25,7 +26,7 @@ export async function unlockFictionalAccount(page, password, userId, { keyboard 
     await login.locator('input[type=password]').waitFor({ state: 'hidden' });
   }
   await page.waitForFunction(id => window.VildaVault?.getCurrentUser()?.userId === id
-    && !document.documentElement.classList.contains('vilda-auth-locked'), account.userId);
+    && !document.documentElement.classList.contains('vilda-auth-locked'), account.userId, { polling: 100 });
   return account.userId;
 }
 
