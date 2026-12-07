@@ -1044,22 +1044,35 @@
       vault.assertSyncOperationSession(token);
       if (!valid()) return false;
       const p = persist(), keys = p.TAB_WORK_KEYS, fields = p.COLD_WORK_KEYS, scoped = p.getStorage("patient-scoped");
-      const writes = [];
-      function apply(storage, names, source) {
-        for (const k of names) {
-          const value = source[k];
-          if (value != null && typeof value !== "string") throw Error("snapshot");
-          if (value == null) storage.removeItem(k); else storage.setItem(k, value);
-          writes.push([storage,k]);
+      const changes = [];
+      function collect(storage, names, source) {
+        for (const key of names) {
+          const value = source[key] ?? null;
+          if (value !== null && typeof value !== "string") throw Error("snapshot");
+          const previous = storage.getItem(key);
+          if (value !== previous) changes.push({ storage, key, value, previous });
         }
       }
+      function write(storage, key, value) {
+        if (value === null) storage.removeItem(key); else storage.setItem(key, value);
+      }
+      let applied = 0;
       try {
-        apply(s, fields.markers, data.session);
-        apply(p.getStorage("session"), fields.forms, data.session);
-        apply(scoped, keys.scoped, data.scoped);
+        collect(s, fields.markers, data.session);
+        collect(p.getStorage("session"), fields.forms, data.session);
+        collect(scoped, keys.scoped, data.scoped);
+        for (const {storage,key,value} of changes) {
+          write(storage, key, value);
+          applied++;
+        }
       } catch (_) {
-        for (const [storage,k] of writes) usun(storage,k);
-        return false;
+        // Web Storage writes are individually atomic; a later key can still
+        // fail. Restore exactly the values changed by this attempt.
+        while (applied > 0) {
+          const {storage,key,previous} = changes[--applied];
+          try { write(storage, key, previous); } catch (_) { /* Storage access was revoked. */ }
+        }
+        return null;
       }
       lastRestored = token;
       notifyRestored();
@@ -1086,8 +1099,14 @@
     }
     const raw = s.getItem(coldKey);
     if (!raw || coldReady) { coldReady = true; return Promise.resolve(false); }
-    const attempt = openColdSnapshot(uid, tabId, raw).finally(() => {
-      if (restoreAttempt === attempt) { restoreAttempt = null; coldReady = activeIdentity() === uid; }
+    const attempt = openColdSnapshot(uid, tabId, raw).catch(() => null).then(result => {
+      if (restoreAttempt === attempt) {
+        restoreAttempt = null;
+        // A storage failure leaves the sealed checkpoint available for retry.
+        // A normal invalid/expired checkpoint can be replaced by current work.
+        coldReady = result !== null && activeIdentity() === uid;
+      }
+      return result === true;
     });
     restoreAttempt = attempt;
     return attempt;

@@ -248,3 +248,36 @@ describe('P-PRZERWANA-PRACA: moduł pytania po zalogowaniu (atrapa okna)', () =>
     expect(a.okno()).toBeNull();
   });
 });
+
+
+it('cofa częściowy zapis roboczy i ponawia odtworzenie z tej samej koperty', async () => {
+  const a = atrapa(), p = a.win.VildaPersistence, vault = a.win.VildaVault;
+  const restoredEvent = vi.fn();
+  a.win.CustomEvent = globalThis.CustomEvent;
+  a.win.document.dispatchEvent = restoredEvent;
+  const key = 'vilda-cold-tab-work-v1', tabId = p.getTabId(), userId = 'fikcyjny-lekarz';
+  const patientId = 'fikcyjny-p1', expires = Date.now() + 60000;
+  p.COLD_WORK_KEYS = {markers:['vildaCurrentPatientId','vildaLoadChoiceV1'], forms:['vildaMainSessionV1']};
+  p.getStorage = scope => scope === 'patient-scoped' ? a.ls : a.ss;
+  a.zaloguj(userId);
+  const saved = {vildaCurrentPatientId:patientId, vildaLoadChoiceV1:'restore', vildaMainSessionV1:'fikcyjna sesja'};
+  const box = await vault.encryptPayloadForCurrentUser({namespace:key, version:1, userId, tabId, expires, mode:'local', session:saved, scoped:{}});
+  const raw = JSON.stringify({v:1, userId, tabId, expiresAtISO:new Date(expires).toISOString(), ...box});
+  a.ss.setItem(key, raw);
+  a.ss.setItem('vildaLoadChoiceV1', 'new');
+  zaladuj(a);
+  const set = a.ss.setItem;
+  a.ss.setItem = (name, value) => {
+    if (name === 'vildaMainSessionV1') throw new Error('Fikcyjny brak miejsca');
+    set(name, value);
+  };
+  expect(await a.win.VildaPrzerwanaPraca.restoreTabAfterUnlock()).toBe(false);
+  expect(a.ss.getItem('vildaCurrentPatientId')).toBeNull();
+  expect(a.ss.getItem('vildaLoadChoiceV1')).toBe('new');
+  expect(a.ss.getItem(key)).toBe(raw);
+  expect(restoredEvent).not.toHaveBeenCalled();
+  a.ss.setItem = set;
+  expect(await a.win.VildaPrzerwanaPraca.restoreTabAfterUnlock()).toBe(true);
+  expect(restoredEvent).toHaveBeenCalledOnce();
+  for (const [name, value] of Object.entries(saved)) expect(a.ss.getItem(name)).toBe(value);
+});
