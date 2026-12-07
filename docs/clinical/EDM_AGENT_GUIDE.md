@@ -1,0 +1,94 @@
+# Dokumentacja medyczna (EDM) — instrukcja dla agentów AI
+
+Decyzje właściciela z 7 grudnia 2026. Przeczytaj ten plik przed zmianą, która dotyczy zapisu, poprawiania,
+usuwania, dat, przechowywania, eksportu, wydruku albo udostępniania danych pacjenta. Dotyczy to wizyt, punktów
+leczenia, notatek, planów opieki, badań, Kosza, historii wersji, kopii `.wiw` i synchronizacji.
+
+Przepisy z dosłownymi cytatami i adresami są w [EDM_ZRODLA.md](EDM_ZRODLA.md). Różnice między aplikacją
+a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest opinią prawną.
+
+## 1. Status aplikacji
+
+- Vilda jest na razie **narzędziem wspomagającym decyzje terapeutyczne**, a nie systemem do prowadzenia
+  pełnej dokumentacji medycznej (decyzja właściciela z 2026-12-07).
+- Reguły dokumentacji medycznej bierzemy pod uwagę przy projektowaniu każdej zmiany. Nie wdrażamy ich
+  wszystkich od razu.
+- Każda znana różnica jest wpisana do [listy rozbieżności](EDM_ROZBIEZNOSCI.md) ze statusem.
+
+## 2. Zasady obowiązujące teraz
+
+1. **Punkty leczenia GH zmienia się tylko w wizycie.** Punkt dodaje się, poprawia i usuwa w rozpoczętej
+   albo edytowanej wizycie. W „Tylko odczyt” lista punktów nie ma przycisków dodawania ani „Edytuj”
+   (decyzja 2026-12-07, makieta etapu 3 P-GH-DO-KARTY, plansza E4). Dziś aplikacja działa jeszcze inaczej:
+   rozbieżność R-01.
+   Nowa funkcja zmieniająca zapisane dane pacjenta też działa w otwartej wizycie, chyba że właściciel
+   zdecyduje inaczej.
+2. **Usunięcie punktu.** Punkt dodany w bieżącej, otwartej wizycie można usunąć. Punkt z wcześniejszej
+   wizyty nie znika. Dostaje status unieważnienia z przyczyną i zostaje widoczny jako unieważniony
+   (zasada przyjęta 2026-12-07, wdrożenie później: R-02).
+3. **Odczyt i kopiowanie nie wymagają wizyty.** Podgląd obliczeń i kopiowanie zaleceń w „Tylko odczyt”
+   są dozwolone, bo niczego nie zmieniają w zapisanych danych (decyzja 2026-12-07). Zapis, np. obliczenia
+   w wizycie albo terminu w Terminarzu, wymaga otwartej wizyty.
+4. **Przyczyna poprawki zapisanej wizyty.** Kierunek przyjęty, wymóg odłożony (decyzja 2026-12-07: R-03).
+   Nie wprowadzaj go bez osobnej decyzji właściciela.
+5. **Czas zapisu jest systemowy.** Nie dodawaj funkcji, która nadaje zapisowi chwilę dokonania inną niż
+   rzeczywista. Informacja o przeszłości (punkt wsteczny, leczenie w innym ośrodku) to nowy zapis z bieżącą
+   chwilą zapisu i osobną datą albo wiekiem zdarzenia. Podstawa: rozporządzenie § 1 ust. 6 pkt 4 i § 4
+   ust. 1; ryzyko z art. 270–271 Kodeksu karnego.
+6. **Bez cichego nadpisywania.** Nowa droga zmiany zapisanych danych pacjenta zostawia ślad: kiedy (czas
+   systemowy), co się zmieniło i jaka była poprzednia treść. Jeżeli nie da się tego zapewnić, napisz to
+   w PR i dopisz rozbieżność. Podstawa: rozporządzenie § 1 ust. 6 pkt 1, 3 i 4 oraz § 4 ust. 2.
+7. **Bez nowych dróg trwałego usuwania.** Nie dodawaj automatycznego usuwania danych pacjenta. Nie skracaj
+   przechowywania wersji, Kosza ani kopii bez decyzji właściciela. Istniejące mechanizmy są w liście
+   rozbieżności. Podstawa: art. 29 ustawy o prawach pacjenta (20 lat, 22 lata dla dziecka do ukończenia
+   2. roku życia).
+8. **Nie nazywaj niczego EDM i nie sugeruj raportowania.** Aplikacja nie wystawia elektronicznej
+   dokumentacji medycznej w rozumieniu art. 2 pkt 6 ustawy o systemie informacji w ochronie zdrowia
+   (wymaga ona podpisu kwalifikowanego, zaufanego, osobistego albo przez system ZUS, formatu HL7 CDA i P1).
+   Nie zgłasza zdarzeń medycznych do SIM i nie przesyła danych do SMPT. Teksty interfejsu i dokumentacji
+   nie mogą sugerować, że to robi.
+9. **Plan opieki to nie IPOM.** Nie używaj nazwy „Indywidualny Plan Opieki Medycznej”, bo to dokument POZ
+   prowadzony w P1 (rozporządzenie § 2 ust. 4 pkt 6a i § 50a).
+
+## 3. Reguły do brania pod uwagę
+
+Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów
+dokumentacji medycznej oraz sposobu jej przetwarzania, tekst jednolity Dz.U. 2026 poz. 1391, ze zmianą
+Dz.U. 2026 poz. 1573.
+
+| Reguła | Podstawa |
+|---|---|
+| Wpis powstaje niezwłocznie po udzieleniu świadczenia, z zapewnieniem niezaprzeczalności i integralności danych. | rozporządzenie § 4 ust. 1 |
+| Każdy wpis i każda zmiana mają oznaczenie osoby (imię, nazwisko, tytuł zawodowy, numer prawa wykonywania zawodu). | rozporządzenie § 4 ust. 2, § 10 pkt 3 |
+| System chroni dokumentację przed zmianami poza udokumentowaną procedurą i zapisuje, kto, co i kiedy zmienił. | rozporządzenie § 1 ust. 6 pkt 1, 3 i 4 |
+| Wpisu się nie usuwa. Błędny wpis oznacza się z przyczyną, datą i osobą (przepis wprost dla papieru). W standardzie Centrum e-Zdrowia korekta to nowa wersja, a dokument anulujący przechowuje się razem z anulowanym. | rozporządzenie § 4 ust. 6; PIK HL7 CDA 1.3.2 |
+| Dokumentację wewnętrzną można podpisać wewnętrznym mechanizmem systemu. EDM wymaga jednego z podpisów z § 4 ust. 3. | rozporządzenie § 4 ust. 3 i 4; art. 2 pkt 6 ustawy o SIOZ |
+| System zapewnia wydruk i eksport całości danych w sposób pozwalający odtworzyć je w innym systemie. | rozporządzenie § 1 ust. 6 pkt 7 i 8 |
+| Dostęp mają tylko osoby uprawnione. Dokumentacja jest chroniona przed utratą, więc utrata klucza nie może oznaczać utraty dokumentacji. | rozporządzenie § 1 ust. 4–7 |
+| Wpis z wizyty zawiera m.in. zalecone produkty lecznicze z dawkowaniem w ilości wydanej pacjentowi. | rozporządzenie § 38 ust. 4 pkt 5 |
+| Dokumentację przechowuje się 20 lat od końca roku ostatniego wpisu, a dokumentację dziecka do ukończenia 2. roku życia 22 lata. Żądanie usunięcia danych nie usuwa dokumentacji. | art. 29 ust. 1 ustawy o prawach pacjenta; art. 17 ust. 3 RODO |
+| Każda wizyta, także prywatna, jest zdarzeniem medycznym zgłaszanym do SIM w ciągu 2 dni. | art. 11 ustawy o SIOZ; rozporządzenie o zdarzeniach medycznych (Dz.U. 2025 poz. 866); FAQ Centrum e-Zdrowia |
+
+## 4. Jak pracować
+
+1. Przed zmianą w obszarach wymienionych na początku przeczytaj ten plik i listę rozbieżności.
+2. W opisie PR dodaj krótką sekcję „Dokumentacja medyczna (EDM)”. Napisz, czy zmiana dotyka zapisu,
+   poprawiania, usuwania, dat, przechowywania, eksportu albo udostępniania danych pacjenta, i w jaki sposób.
+3. Nową różnicę z przepisami dopisz do listy rozbieżności jako kolejny numer R-xx. Rozbieżności usuniętej
+   przez zmianę nie kasuj. Zmień jej status i podaj PR.
+4. Nie poprawiaj rozbieżności przy okazji innej pracy. Każda wymaga osobnej decyzji właściciela i osobnego PR.
+5. Nową decyzję właściciela w tej sprawie dopisz z datą w § 2.
+6. Pytania prawnego nie rozstrzygaj sam. Dopisz je do § 5 i napisz o nim właścicielowi.
+
+## 5. Kwestie otwarte (prawnik albo właściciel)
+
+- Czyja jest dokumentacja programu lekowego, jeśli program prowadzi poradnia innego podmiotu z umową
+  z NFZ (rozporządzenie § 51 ust. 2 i § 1 ust. 3). Na razie Vilda tej dokumentacji nie zastępuje.
+- Forma działalności gabinetu: praktyka zawodowa (rozporządzenie § 51–53) czy podmiot leczniczy (§ 36–38).
+- Czym jest „wewnętrzny mechanizm systemu teleinformatycznego” jako podpis (rozporządzenie § 4 ust. 4).
+- Kiedy zapis staje się wpisem i jak długo można poprawiać szkic. Przepisy nie znają okna edycji.
+- Zapis u niewłaściwego pacjenta: jak pogodzić zakaz usuwania z ochroną danych drugiej osoby.
+- Przekazanie lokalnej, zaszyfrowanej dokumentacji do SIM przy zamknięciu praktyki (art. 30a ust. 8–9
+  ustawy o prawach pacjenta, od 1.07.2026).
+- Czy Vilda stanie się systemem EDM w rozumieniu rozporządzenia (UE) 2025/327 (EHDS), z terminami
+  z 2029 i 2031 r.
