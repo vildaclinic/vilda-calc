@@ -1,6 +1,6 @@
 // Clinical scenarios explicitly reauthenticate their synthetic profile after a
 // full navigation. A panel in an active shell may already have the same user.
-export async function unlockFictionalAccount(page, password, userId) {
+export async function unlockFictionalAccount(page, password, userId, { keyboard = false } = {}) {
   await page.waitForFunction(() => window.VildaVault || window.VildaSession?.ensureAuthLoaded);
   await page.evaluate(() => window.VildaVault && window.VildaAuthUI ? undefined : window.VildaSession?.ensureAuthLoaded());
   await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
@@ -19,7 +19,9 @@ export async function unlockFictionalAccount(page, password, userId) {
   if (!account.active) {
     const login = page.locator('#vilda-auth-ui-root');
     await login.locator('input[type=password]').fill(password);
-    await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+    const submit = login.getByRole('button', { name: 'Zaloguj się', exact: true });
+    if (keyboard) await submit.press('Enter');
+    else await submit.click();
     await login.locator('input[type=password]').waitFor({ state: 'hidden' });
   }
   await page.waitForFunction(id => window.VildaVault?.getCurrentUser()?.userId === id
@@ -29,7 +31,7 @@ export async function unlockFictionalAccount(page, password, userId) {
 
 // Run one explicit full navigation and unlock exactly the previously active
 // fictional account. The test supplies its password for this call only.
-export async function navigateAsFictionalAccount(page, password, navigate) {
+export async function navigateAsFictionalAccount(page, password, navigate, loginOptions) {
   const userId = await page.evaluate(() => {
     const owner = window.VildaVault?.getCurrentUser()?.userId;
     if (owner) return owner;
@@ -46,5 +48,5 @@ export async function navigateAsFictionalAccount(page, password, navigate) {
   });
   if (!userId) throw new Error('The scenario must start with its fictional account unlocked.');
   await navigate();
-  await unlockFictionalAccount(page, password, userId);
+  await unlockFictionalAccount(page, password, userId, loginOptions);
 }

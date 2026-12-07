@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaPacjentow, czekajNaZnikniecieRekordu } from '../support/sejf-czekanie.mjs';
 import { loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
@@ -172,8 +172,10 @@ async function otworzFormularzWizyty(karta, x, y, sesjaX) {
     .toMatchObject({ ok: false, reason: 'patient-mismatch', saved: 0 });
   expect(await karta.evaluate(id => window.VildaVault.getPatient(id), y)).toEqual(przed);
 
-  await karta.locator('aside a[href="index.html"]').click();
-  await karta.waitForURL('**/app.html#/start');
+  await navigateAsFictionalAccount(karta, HASLO, async () => {
+    await karta.locator('aside a[href="index.html"]').click();
+    await karta.waitForURL('**/app.html#/start');
+  }, { keyboard: true });
   const start = await shellFrame(karta, 'Start');
   await expect.poll(() => start.evaluate(() => ({
     gotowy: window.VildaAuthUI?.isBootReady(), odblokowany: window.VildaVault?.isUnlocked(),
@@ -239,16 +241,7 @@ test.describe('P-SCALANIE-SEKCJE — kalkulator klirensu: ponowienie zapisu po s
     expect([sesjaX.inputs.Scr, sesjaX.inputs.ScrUnit], 'kontrola: sesja X ze strony').toEqual(['0.9', 'umol']);
 
     // Karta A: świeża karta przeglądarki; X wczytana z Karty pacjenta, zapisana sesja odtworzona do formularza.
-    const A = await context.newPage();
-    await przygotujKarte(A);
-    await A.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
-    await A.waitForFunction(() => Boolean(window.VildaVault));
-    await A.evaluate(async (pw) => {
-      const u = await window.VildaVault.listUsers();
-      await window.VildaVault.unlockUser(u[0].userId, pw);
-    }, HASLO);
-    await navigateAsFictionalAccount(A, HASLO, () => A.reload({ waitUntil: 'load' }));
-    await gotowyKlirens(A);
+    const A = await kartaKlirensu(context);
     await A.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (r) => { if (r) window.applyLoadedData(r); }, null), x);
     await expect.poll(() => A.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready)).toBe(true);
     await A.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
@@ -297,12 +290,7 @@ async function kartaKlirensu(context) {
   const karta = await context.newPage();
   await przygotujKarte(karta);
   await karta.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
-  await karta.waitForFunction(() => Boolean(window.VildaVault));
-  await karta.evaluate(async (pw) => {
-    const u = await window.VildaVault.listUsers();
-    await window.VildaVault.unlockUser(u[0].userId, pw);
-  }, HASLO);
-  await navigateAsFictionalAccount(karta, HASLO, () => karta.reload({ waitUntil: 'load' }));
+  await unlockFictionalAccount(karta, HASLO);
   await gotowyKlirens(karta);
   return karta;
 }
