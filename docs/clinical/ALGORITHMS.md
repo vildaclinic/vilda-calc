@@ -16375,6 +16375,9 @@ Stąd kumulacja: pierwszy błąd tworzył warunki dla wszystkich następnych. Da
 
 ### P-ODTWORZ-WIEK — „Odtwórz zapis" liczył wiek i centyle na dziś zamiast na dzień pomiaru (SW 1.1.198, 2026-10-08, zgłoszenie właściciela)
 
+**Pierwsze przeliczenie po odblokowaniu sejfu.** Po zamknięciu wyboru klawiszem Escape i potwierdzeniu „Odtwórz zapisany stan” formularz przyjmuje datę urodzenia z wybranej wizyty przed obliczeniem centyli. Przykład w Playwright obejmuje fikcyjną dziewczynkę urodzoną 19.05.2026, której 17.06.2026 zmierzono 53,5 cm i 4,2 kg. Przy odtworzeniu 20.07.2026 pierwszy wynik ma odpowiadać wiekowi 29 dni, z masą na 54. i wzrostem na 51. centylu. Na potrzeby obliczenia aplikacja sprawdza powiązanie rekordu z aktywną kartą pacjenta i odblokowaną sesją.
+
+
 **Gabinet, PR 2.** Po wznowieniu korekty historycznej wizyty aplikacja odświeża wiek dopiero z potwierdzonym kontekstem jej pomiaru. Przykład kontrolny obejmuje chłopca urodzonego 17.06.2013 i pomiar z 17.06.2026. Po poprawieniu 158 cm na 159 cm i F5 wiek pomiaru wynosi 13 lat i 0 miesięcy. W listopadzie wiek w nowej wizycie wynosi 13 lat i 5 miesięcy. Źródłem jest zapisana data pomiaru oraz dotychczasowa reguła P-ODTWORZ-WIEK.
 
 
