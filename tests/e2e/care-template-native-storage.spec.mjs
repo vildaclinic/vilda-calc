@@ -302,7 +302,8 @@ test('ordinary native sync retains concurrent plan versions, blocks further edit
     await other.evaluate(({ syncCode, password }) => window.VildaVault.importSyncCode(syncCode, password, {
       label: 'Fikcyjne drugie urządzenie tego samego konta',
     }), { syncCode, password: PASSWORD });
-    await other.reload({ waitUntil: 'load' }); await readyForPatient(other);
+    await navigateAsFictionalAccount(other, PASSWORD, () => other.reload({ waitUntil: 'load' }));
+    await readyForPatient(other);
     await other.evaluate(async () => {
       await window.VildaSyncIntegration.setSyncEnabled(false);
       await window.VildaFileExport.setAutoBackupEnabled(true);
@@ -423,7 +424,7 @@ async function withEarlierNativeDevice(page, browser, baseURL, cloud, run) {
     await other.evaluate(({ code, password }) => window.VildaVault.importSyncCode(code, password, {
       label: 'Fikcyjne urządzenie ze wcześniejszym stanem kart',
     }), { code, password: PASSWORD });
-    await other.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(other, PASSWORD, () => other.reload({ waitUntil: 'load' }));
     await readyForPatient(other, { entitlementFromServer: true });
     await other.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
     const start = cloud.requests.length;
@@ -601,7 +602,8 @@ test('another device moving step evidence to another patient with a lower revisi
     await other.evaluate(({ syncCode, password }) => window.VildaVault.importSyncCode(syncCode, password, {
       label: 'Fikcyjne drugie urządzenie z kopią dowodu kroku',
     }), { syncCode, password: PASSWORD });
-    await other.reload({ waitUntil: 'load' }); await readyForPatient(other);
+    await navigateAsFictionalAccount(other, PASSWORD, () => other.reload({ waitUntil: 'load' }));
+    await readyForPatient(other);
     await other.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
     // The other device receives the document at its first revision.
     const initial = await page.evaluate(() => window.VildaVault.exportSyncPayload());
@@ -687,7 +689,8 @@ test('an actual encrypted parent-only delta hides a stale physical reminder befo
     await other.evaluate(({ syncCode, password }) => window.VildaVault.importSyncCode(syncCode, password, {
       label: 'Fikcyjne urządzenie z opóźnionym przypomnieniem',
     }), { syncCode, password: PASSWORD });
-    await other.reload({ waitUntil: 'load' }); await readyForPatient(other);
+    await navigateAsFictionalAccount(other, PASSWORD, () => other.reload({ waitUntil: 'load' }));
+    await readyForPatient(other);
     await other.evaluate(async () => {
       await window.VildaSyncIntegration.setSyncEnabled(false);
       await window.VildaFileExport.setAutoBackupEnabled(true);
@@ -741,7 +744,8 @@ test('an actual encrypted parent-only delta hides a stale physical reminder befo
     await assertNativeReminderProjection(other, saved.id, ids.a, day, { reminderId, active: false });
     await assertOrdinaryAccount(page, ids, original, requests);
     await assertOrdinaryAccount(other, ids, otherOriginal, otherRequests);
-    await other.reload({ waitUntil: 'load' }); await readyForPatient(other);
+    await navigateAsFictionalAccount(other, PASSWORD, () => other.reload({ waitUntil: 'load' }));
+    await readyForPatient(other);
     expect(await physicalReminder(other)).toEqual(staleChild);
     await assertNativeReminderProjection(other, saved.id, ids.a, day, { reminderId, active: false });
     expect((await other.evaluate(id => window.VildaVault.getCarePlan(id), saved.id)).careContext.facts).toEqual(plan.careContext.facts);
@@ -819,7 +823,8 @@ test('a plan holding the document content instant reaches another device by ever
     const context = await browser.newContext(options); contexts.add(context);
     const other = await context.newPage(); await openNativePage(other);
     await other.evaluate(({ syncCode, password, label }) => window.VildaVault.importSyncCode(syncCode, password, { label }), { syncCode, password: PASSWORD, label });
-    await other.reload({ waitUntil: 'load' }); await readyForPatient(other);
+    await navigateAsFictionalAccount(other, PASSWORD, () => other.reload({ waitUntil: 'load' }));
+    await readyForPatient(other);
     await other.evaluate(() => window.VildaSyncIntegration.setSyncEnabled(false));
     await other.evaluate(payload => window.VildaVault.mergeSyncPayload(payload), initial);
     for (const current of [page, other]) {

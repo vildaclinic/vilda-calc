@@ -203,7 +203,7 @@ test('a single template crosses independent accounts, retains attribution throug
     const plans = await recipient.evaluate(id => window.VildaVault.listCarePlans({ patientId: id }), b.patientId);
     expect(plans).toHaveLength(1);
     const planId = plans[0].id;
-    await recipient.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(recipient, PASSWORD, () => recipient.reload({ waitUntil: 'load' }));
     await readyForPatient(recipient);
     const persisted = await recipient.evaluate(id => window.VildaVault.getPatientNote(id), planId);
     expect(persisted.careContext.nativeState.source.definition).toEqual(imported.definition);

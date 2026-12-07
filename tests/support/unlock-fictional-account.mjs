@@ -30,7 +30,20 @@ export async function unlockFictionalAccount(page, password, userId) {
 // Run one explicit full navigation and unlock exactly the previously active
 // fictional account. The test supplies its password for this call only.
 export async function navigateAsFictionalAccount(page, password, navigate) {
-  const userId = await page.evaluate(() => window.VildaVault.getCurrentUser()?.userId);
+  const userId = await page.evaluate(() => {
+    const owner = window.VildaVault?.getCurrentUser()?.userId;
+    if (owner) return owner;
+    // The initial shell may have created its fixture account inside a panel.
+    const owners = new Set();
+    for (const frame of document.querySelectorAll('iframe')) {
+      if (frame.closest('[hidden], [aria-hidden="true"]')) continue;
+      try {
+        const id = frame.contentWindow?.VildaVault?.getCurrentUser()?.userId;
+        if (id) owners.add(id);
+      } catch { /* A cross-origin frame cannot provide this account. */ }
+    }
+    return owners.size === 1 ? [...owners][0] : null;
+  });
   if (!userId) throw new Error('The scenario must start with its fictional account unlocked.');
   await navigate();
   await unlockFictionalAccount(page, password, userId);

@@ -89,7 +89,7 @@ test.describe('docpro — Nazwisko i Imię w dwóch polach', () => {
     await konto(page);
     await wpisz(page, { lastName: 'Fikcyjna-Dwuczłonowa', firstName: 'Anna Maria', sex: 'K', age: '6', ageMonths: '0', weight: '20', height: '115' });
     await page.waitForTimeout(600);
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await gotowe(page);
     const s = await stan(page);
     expect(s.lastName).toBe('Fikcyjna-Dwuczłonowa');

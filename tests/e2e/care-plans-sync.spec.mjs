@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { CARE_FORM, mutatePlan, noHorizontalOverflow, openCarePlans, readPlan, selectPlan } from '../support/care-plans-fixture.mjs';
-import { careSyncPair, pullUntilPlan, watchCareBeacons } from '../support/care-plans-sync-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { CARE_SYNC_PASSWORD, careSyncPair, pullUntilPlan, watchCareBeacons } from '../support/care-plans-sync-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180000);
@@ -131,7 +132,7 @@ test('care plans sync: an updated phone repairs old note-only data at the alread
     expect(subsequent.action).toBe('up-to-date');
     expect(cloud.requests.filter(request => request.method === 'GET' && request.endpoint === 'blob')).toHaveLength(beforeGETs + 1);
     await noHorizontalOverflow(phone);
-    await phone.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(phone, CARE_SYNC_PASSWORD, () => phone.reload({ waitUntil: 'load' }));
     await phone.waitForFunction(() => window.VildaVault?.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
     expect(await readPlan(phone, plan.id)).toEqual(source);
     const reopened = await openCarePlans(phone);

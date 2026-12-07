@@ -8,7 +8,7 @@ import { readyForPatient } from './centile-live-fixture.mjs';
 // Fresh synthetic accounts only. Every request to the production worker URL is
 // intercepted, including WebSocket; no request reaches an account or server.
 const WORKER = 'https://sync.vildasync.com';
-const PASSWORD = 'Fikcyjny#CareSync2026!aA';
+export const CARE_SYNC_PASSWORD = 'Fikcyjny#CareSync2026!aA';
 const CORS = {
   'access-control-allow-origin': '*', 'access-control-allow-headers': '*',
   'access-control-allow-methods': 'GET,POST,PUT,DELETE,OPTIONS',
@@ -174,10 +174,10 @@ async function openDevice(page, code) {
     if (code) await window.VildaVault.importSyncCode(code, password, { label: 'Fikcyjny telefon planów opieki' });
     else await window.VildaVault.createUser(password, { label: 'Fikcyjny komputer planów opieki', iterations: 10000 });
     sessionStorage.setItem('vilda-sync-pulled-v1', '1');
-  }, { code, password: PASSWORD });
+  }, { code, password: CARE_SYNC_PASSWORD });
   // Finish the initial guest UI boot in a separate document before signing in.
   await page.reload({ waitUntil: 'load' });
-  await unlockFictionalAccount(page, PASSWORD);
+  await unlockFictionalAccount(page, CARE_SYNC_PASSWORD);
   await readyForPatient(page, { entitlementFromServer: true });
   await page.waitForFunction(() => Boolean(window.VildaCarePlans?.mount));
 }
@@ -193,7 +193,7 @@ export async function careSyncPair({ page, context, browser, baseURL, mobileTime
       name: 'Fikcyjna Alicja Synchronizacja', user: { lastName: 'Fikcyjna', firstName: 'Alicja', sex: 'F', age: 12, height: 155, weight: 44 },
     }, { dedup: false })).patientId);
     await page.evaluate(() => window.VildaSync.syncPush());
-    const code = await page.evaluate(password => window.VildaVault.exportSyncCode(password), PASSWORD);
+    const code = await page.evaluate(password => window.VildaVault.exportSyncCode(password), CARE_SYNC_PASSWORD);
     const phone = await mobileContext.newPage(); await openDevice(phone, code);
     const slots = await Promise.all([page, phone].map(device => device.evaluate(async () => (await window.VildaVault.getSyncMaterial()).slotId)));
     expect(slots[0]).toBe(slots[1]);
