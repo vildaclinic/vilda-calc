@@ -1,3 +1,5 @@
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
@@ -84,10 +86,9 @@ test.describe('HOMA-IR — etap dojrzewania z typowanej osi', () => {
 });
 
 test('kreator epikryzy wypełnia G i P z oceny bieżącej wizyty', async ({ page }) => {
-  await terms(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
-  await page.waitForFunction(() => Boolean(window.VildaPubertyAssessmentContext && window.VildaEpicrisisUI));
+  await createFictionalAccount(page);
+  await startAnonymousMeasurement(page);
+  await page.waitForFunction(() => window.VildaProAccess.hasAccess() && Boolean(window.VildaPubertyAssessmentContext && window.VildaEpicrisisUI));
   await czekajNaOdtworzenieSesji(page);
   await page.locator('#sex').selectOption('M');
   await page.locator('#age').fill('12');

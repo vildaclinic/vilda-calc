@@ -775,7 +775,7 @@ async function emptyMenuFixture(page, context, { rapid = false, warm = false } =
   await start.evaluate(() => window.VildaVault.createUser('Fikcyjny#PustyPanel26!', {
     label: 'Fikcyjny lekarz', iterations: 10000,
   }));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, 'Fikcyjny#PustyPanel26!', () => page.reload({ waitUntil: 'load' }));
   start = await waitForActualOwner(page, 'Start');
   if (rapid) {
     await useSavedFixturePlan(page, start);

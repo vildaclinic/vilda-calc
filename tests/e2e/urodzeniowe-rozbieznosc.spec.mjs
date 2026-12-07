@@ -1,3 +1,4 @@
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { expect, test } from '@playwright/test';
 
@@ -188,6 +189,7 @@ test('index: generator epikryzy — krok „Dane urodzeniowe" wypełniony z Kart
   await otworzZKontem(page, 'index.html');
   const pid = await zalozPacjenta(page, { lastName: 'Testowa', firstName: 'Anna', birth: BIRTH, perinatal: PERINATAL });
   await wczytaj(page, pid);
+  await readyForPatient(page, { pro: true });
   await page.evaluate(() => window.VildaEpicrisisUI.show());
   const masa = page.locator('#epi-birth-weight');
   for (let i = 0; i < 6 && !(await masa.isVisible()); i += 1) {
