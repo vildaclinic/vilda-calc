@@ -23,8 +23,6 @@ test.beforeEach(prepareFictionalPlan);
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#DocproPetla!2026a';
-// Odtworzenie stanu DocPro biegnie w przebiegach do 1,5 s po starcie strony (+350 ms na zapis).
-const PO_ODTWORZENIU_MS = 2500;
 // Przed poprawką strona nie dochodziła do load nigdy — limit tylko po to, by test padł z czytelnym powodem.
 const LIMIT_LADOWANIA_MS = 20_000;
 
@@ -64,7 +62,9 @@ async function utworzKonto(page) {
 async function docProGotowe(page) {
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function'
     && Boolean(window.vildaGhIgfPersistApi), null, { timeout: 30_000 });
-  await page.waitForTimeout(PO_ODTWORZENIU_MS);
+  // The unlocked document can receive its authenticated tab state after DOMContentLoaded.
+  await page.evaluate(() => window.VildaPrzerwanaPraca.restoreTabAfterUnlock());
+  await page.waitForFunction(() => window.VildaDocproStatePersistence?.isReady());
 }
 
 async function naDocPro(page) {
