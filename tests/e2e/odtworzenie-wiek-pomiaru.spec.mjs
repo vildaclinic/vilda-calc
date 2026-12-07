@@ -103,7 +103,8 @@ const stan = (page, { wzrost, masa, plec }) => page.evaluate(({ h, m, s }) => {
 
 async function zapiszPacjenta(page, pola) {
   await wpisz(page, pola);
-  await page.waitForTimeout(800);
+  await page.waitForFunction(() => window.VildaDataImportExport?.getSaveReadiness().ready
+    && !window.VildaDobAge.restorePending(), null, { polling: 100 });
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   let pid = null;
   await expect.poll(async () => {
