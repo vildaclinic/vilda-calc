@@ -1,4 +1,5 @@
 import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
 
 // Zlecenie właściciela 2026-09-15: docpro.html ma mieć Nazwisko i Imię w dwóch polach, jak
@@ -87,10 +88,23 @@ test.describe('docpro — Nazwisko i Imię w dwóch polach', () => {
     test.setTimeout(120_000);
     await otworz(page, '/index.html');
     await konto(page);
-    await wpisz(page, { lastName: 'Fikcyjna-Dwuczłonowa', firstName: 'Anna Maria', sex: 'K', age: '6', ageMonths: '0', weight: '20', height: '115' });
-    await page.waitForTimeout(600);
+    await openAnonymousForm(page);
+    for (const [id, value] of Object.entries({ lastName: 'Fikcyjna-Dwuczłonowa', firstName: 'Anna Maria',
+      age: '6', ageMonths: '0', weight: '20', height: '115' })) {
+      await page.locator('#' + id).fill(value);
+    }
+    await page.locator('#sex').selectOption('F');
+    await page.locator('#sex').blur();
+    await expect.poll(() => page.evaluate(() => {
+      const main = window.VildaPersistence.readMainSession();
+      return [main?.user?.lastName, main?.user?.firstName];
+    })).toEqual(['Fikcyjna-Dwuczłonowa', 'Anna Maria']);
     await navigateAsFictionalAccount(page, HASLO, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await gotowe(page);
+    await expect.poll(() => page.evaluate(() => ({
+      restoring: window.VildaDataImportExport.isMainSessionRestorePending(),
+      lastName: document.getElementById('lastName').value,
+    }))).toEqual({ restoring: false, lastName: 'Fikcyjna-Dwuczłonowa' });
     const s = await stan(page);
     expect(s.lastName).toBe('Fikcyjna-Dwuczłonowa');
     expect(s.firstName).toBe('Anna Maria');
