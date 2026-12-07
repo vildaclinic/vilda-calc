@@ -97,6 +97,31 @@ describe('pending diet restore while the real select has no options', () => {
     expect(h.collect().plan).toEqual(saved.plan);
   });
 
+  it('restores a manual PAL from the authenticated session after the locked form emptied its age-specific choices', () => {
+    const h = harness(), pal = h.fields.get('palFactor');
+    let options = [''], selected = '';
+    Object.defineProperty(pal, 'value', {
+      get: () => selected,
+      set(value) { selected = options.includes(value) ? value : ''; },
+    });
+    h.win.energyPopulatePlanPalSelect = vi.fn((field, settings) => {
+      if (settings.ageYears === 13) options = ['1.4', '1.6', '1.8', '2.0'];
+      field.value = Number(settings.value).toFixed(1);
+    });
+    h.restore(patient());
+    expect(h.win.energyPopulatePlanPalSelect).toHaveBeenCalledWith(pal, { ageYears: 13, ageMonthsOpt: 0, value: '1.8' });
+    expect(pal.value).toBe('1.8');
+    expect(h.collect().plan).toMatchObject({ palFactor: 1.8, palWybrany: true });
+
+    const next = patient();
+    next.name = 'Fikcyjny Kolejny Plan';
+    next.plan = { palFactor: 1.4, palWybrany: false };
+    h.restore(next, { isSessionRestore: false });
+    expect(pal.value).toBe('1.4');
+    expect(h.collect().plan).toMatchObject({ palFactor: 1.4, palWybrany: false });
+    expect(h.win.energyPopulatePlanPalSelect).toHaveBeenCalledTimes(1);
+  });
+
   it('restores a saved manual option once, only for the select awaiting initialization', () => {
     const h = harness({ observer: true });
     h.restore(patient(true));
