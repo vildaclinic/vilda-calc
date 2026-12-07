@@ -1,7 +1,8 @@
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -145,7 +146,7 @@ async function prepareDocPro(page, shell, { choice = 'new', route = 'docpro', wa
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     owner = await shellFrame(page, 'DocPro');
   } else {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     owner = page;
   }
   await readyForPatient(owner);
@@ -195,7 +196,7 @@ function expectSlotFree(frames, id) {
 for (const shell of [false, true]) {
   test(`DocPro ${shell ? 'SPA' : 'samodzielne'}: reload nie pokazuje Podsumowania w miejscu siatki`, async ({ page }) => {
     const { id } = await prepareDocPro(page, shell);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     const owner = shell ? await shellFrame(page, 'DocPro') : page;
     // Od tej chwili tylko odczyty: żadnego readyForPatient, update ani zmiany pól.
     await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
@@ -236,7 +237,7 @@ for (const route of ['docpro']) {
       await holdComparisonOnReload(page);
       const { id } = await prepareDocPro(page, shell, { route });
       await page.evaluate(() => sessionStorage.setItem('__e2eHoldComparison', 'true'));
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
       const owner = shell ? await shellFrame(page, 'DocPro') : page;
       await owner.waitForFunction(() => window.__e2eComparisonWaiting);
       await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
@@ -276,7 +277,7 @@ for (const shell of [false, true]) {
     await holdComparisonOnReload(page);
     const { id } = await prepareDocPro(page, shell, { route: 'start', waitForAccountReadyBeforeReload: shell });
     await page.evaluate(() => sessionStorage.setItem('__e2eHoldComparison', 'true'));
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     const owner = shell ? await shellFrame(page, 'Start') : page;
     await showRestoredAnalysis(owner);
     await owner.waitForFunction(() => window.__e2eComparisonWaiting);
@@ -329,7 +330,7 @@ test('DocPro: dopiero potwierdzony brak poprzedniego pomiaru udostępnia zakład
     window.vildaPersistFlushNow({ force: true });
     sessionStorage.setItem('__e2eHoldComparison', 'true');
   });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.__e2eComparisonWaiting);
   await expect(page.locator('#currentSummaryWrap')).toBeHidden();
   await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toBeHidden();
@@ -353,7 +354,7 @@ test('DocPro: brak skryptu siatki nie odsłania wyników przed rozstrzygnięciem
   await page.route(/\/vilda_centile_live_panel\.js(?:\?|$)/u,
     request => blockPanel ? request.abort('failed') : request.continue());
   await page.evaluate(() => sessionStorage.setItem('__e2eHoldComparison', 'true'));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.__e2eComparisonWaiting);
   expect(await page.evaluate(() => Boolean(window.VildaCentileLivePanel))).toBe(false);
   await expect(page.locator('#currentSummaryWrap')).toBeHidden();
@@ -367,10 +368,10 @@ test('DocPro: brak skryptu siatki nie odsłania wyników przed rozstrzygnięciem
   expect(failed.length).toBeGreaterThan(5);
   expect(failed.filter(frame => frame.summaryResults)).toEqual([]);
   blockPanel = false;
-  await Promise.all([
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => Promise.all([
     page.waitForNavigation({ waitUntil: 'load' }),
     page.locator('#vildaCentileLiveRetry').click(),
-  ]);
+  ]));
   await expect.poll(() => page.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ status: 'ready', eligible: true, patientId: id, presentation: 'dedicated' });
   await expect(page.locator('#height')).toHaveValue('159');
@@ -384,7 +385,7 @@ test('DocPro: brak skryptu siatki nie odsłania wyników przed rozstrzygnięciem
 test('DocPro Odtwórz: brak modułu siatki ma dostępne ponowienie także bez watchdogu ścieżki Nowy pomiar', async ({ page }) => {
   await prepareDocPro(page, false, { choice: 'restore' });
   await page.route(/\/vilda_centile_live_panel\.js(?:\?|$)/u, request => request.abort('failed'));
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await expect(page.locator('#currentSummaryContent')).toContainText('159 cm');
   await expect(page.getByRole('tab', { name: 'Podsumowanie', exact: true })).toHaveAttribute('aria-selected', 'true');
   expect(await page.evaluate(() => window.__vildaCentileLiveBootTimer)).toBeUndefined();
@@ -401,7 +402,7 @@ for (const mobile of [false, true]) {
   test(`DocPro ${mobile ? 'mobile' : 'desktop'}: Odtwórz zachowuje legalne Podsumowanie bez siatki`, async ({ page }) => {
     if (mobile) await page.setViewportSize({ width: 390, height: 844 });
     const { id } = await prepareDocPro(page, false, { choice: 'restore' });
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaAuthUI?.isBootReady?.()
       && window.VildaVault?.isUnlocked() && !window.__vildaPersistRestoring
       && !window.VildaDataImportExport?.isMainSessionRestorePending?.());

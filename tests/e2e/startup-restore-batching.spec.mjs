@@ -1,7 +1,8 @@
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 test.beforeEach(prepareFictionalPlan);
@@ -31,8 +32,8 @@ function installReloadSeed() {
       patientId: sessionStorage.getItem('vildaCurrentPatientId'),
     });
   });
-  // Zapis przed nawigacją może uruchomić pagehide. Wstrzyknięcie na początku
-  // następnego dokumentu gwarantuje faktycznie różne kopie shared/main.
+  // Pagehide może ponownie zapisać formularz. Podajemy nowemu dokumentowi dokładne bajty
+  // koperty utworzonej przez produkcyjny zapis i sprawdzonej przez jej właściciela.
   const shell = window === window.top && /\/app\.html$/u.test(location.pathname);
   if (!shell && !/\/(?:index|docpro)\.html$/u.test(location.pathname)) return;
   const raw = sessionStorage.getItem('__e2eStartupRestoreSeed');
@@ -57,8 +58,7 @@ function installReloadSeed() {
     });
   }
   sessionStorage.removeItem('__e2eStartupRestoreSeed');
-  sessionStorage.setItem('sharedUserData', JSON.stringify(seed.shared));
-  sessionStorage.setItem('vildaMainSessionV1', JSON.stringify(seed.main));
+  sessionStorage.setItem('vilda-cold-tab-work-v1', seed.encrypted);
   // Powłokę przygotowujemy przed utworzeniem ramek: sessionStorage jest wspólne
   // dla tej karty. Świadek nie zależy od cyklu życia dokumentu ramki Playwrighta.
   sessionStorage.setItem('__e2eStartupSeedApplied', seed.targetPath || location.pathname);
@@ -66,35 +66,65 @@ function installReloadSeed() {
   window.__e2eStartupSeedApplied = true;
 }
 
+// W odblokowanym dokumencie odtwarzamy kolejność dwóch rzeczywistych zapisów. Starsza
+// kopia shared i nowsza pełna sesja muszą współistnieć w JEDNEJ produkcyjnej kopercie.
+async function captureSealedReload(owner, shared, main, holdAuth = false) {
+  const fields = { shared: JSON.stringify(shared), main: JSON.stringify(main) };
+  await owner.evaluate(fields => {
+    const p = window.VildaPersistence;
+    p.getStorage('patient-scoped').setItem(p.KEYS.SHARED_USER_DATA, fields.shared);
+    p.getStorage('session').setItem(p.KEYS.MAIN_SESSION, fields.main);
+    window.VildaPrzerwanaPraca.tabWorkWritten();
+  }, fields);
+  await expect.poll(() => owner.evaluate(async ({ fields, holdAuth }) => {
+    const encrypted = sessionStorage.getItem('vilda-cold-tab-work-v1');
+    if (!encrypted) return false;
+    const box = JSON.parse(encrypted), p = window.VildaPersistence;
+    const payload = await window.VildaVault.decryptPayloadForCurrentUser(box.iv, box.data);
+    if (payload.scoped[p.KEYS.SHARED_USER_DATA] !== fields.shared || payload.session[p.KEYS.MAIN_SESSION] !== fields.main) return false;
+    sessionStorage.setItem('__e2eStartupRestoreSeed', JSON.stringify({ encrypted, holdAuth, targetPath: location.pathname }));
+    return true;
+  }, { fields, holdAuth }), { message: 'właściciel potwierdza obie różne kopie w jednym szyfrogramie przed F5' }).toBe(true);
+}
+
 test('odtworzenie wybranego pacjenta czeka na sejf i nie zapisuje częściowej sesji', async ({ page }) => {
   const { owner, id } = await open(page, 'start', false);
   const expected = await inputState(owner);
   expect(expected).toMatchObject({ patientId: id, puberty: PUBERTY });
   await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
-  await owner.evaluate(() => {
-    window.vildaPersistFlushNow({ force: true });
-    sessionStorage.setItem('__e2eStartupRestoreSeed', JSON.stringify({
-      main: window.VildaPersistence.readMainSession(),
-      shared: window.VildaPersistence.readShared(), holdAuth: true, targetPath: location.pathname,
-    }));
-  });
+  const userId = await owner.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  await owner.evaluate(() => window.vildaPersistFlushNow({ force: true }));
+  const { shared, main } = await owner.evaluate(() => ({
+    shared: window.VildaPersistence.readShared(), main: window.VildaPersistence.readMainSession(),
+  }));
+  expect(main.user.pubertyAssessment).toEqual(PUBERTY);
+  await captureSealedReload(owner, shared, main, true);
   await page.reload({ waitUntil: 'load' });
   await page.waitForFunction(() => window.__e2eStartupAuthGateStarted
     && window.VildaInit?.isInitialized('app:main-session-restore-init'));
   await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
-  const waiting = await page.evaluate(() => ({
-    unlocked: window.VildaVault.isUnlocked(),
-    pending: window.VildaDataImportExport.isMainSessionRestorePending(),
-    forcedSave: window.vildaSession.saveNow({ force: true }),
-    savedAssessment: window.VildaPersistence.readMainSession()?.user?.pubertyAssessment,
-    clears: window.__e2eStartupPubertyTransitions,
-  }));
+  const waiting = await page.evaluate(() => {
+    const sealed = sessionStorage.getItem('vilda-cold-tab-work-v1');
+    const forcedSave = window.vildaSession.saveNow({ force: true });
+    return {
+      unlocked: window.VildaVault.isUnlocked(),
+      pending: !window.VildaAuthUI.isBootReady() && Boolean(sealed),
+      forcedSave, sealedIntact: sealed === sessionStorage.getItem('vilda-cold-tab-work-v1'),
+      savedAssessment: window.VildaPersistence.readMainSession()?.user?.pubertyAssessment,
+      plaintext: [sessionStorage, localStorage].some(storage => Object.values(storage)
+        .some(value => value.includes('startup-restore-preserve-raw'))),
+      clears: window.__e2eStartupPubertyTransitions,
+    };
+  });
   expect(waiting.unlocked).toBe(false);
   expect(waiting.pending, 'odtwarzanie oczekuje na prawdziwe zakończenie startu sejfu').toBe(true);
   expect(waiting.forcedSave, 'zapis wymuszony także czeka na pełne odtworzenie').toBe(false);
-  expect(waiting.savedAssessment).toEqual(PUBERTY);
+  expect(waiting.sealedIntact, 'zapis nie naruszył oczekującej zaszyfrowanej sesji').toBe(true);
+  expect(waiting.savedAssessment).toBeUndefined();
+  expect(waiting.plaintext, 'ocena fikcyjnego pacjenta czeka w szyfrogramie na hasło').toBe(false);
   expect(waiting.clears, 'żaden odczyt UI nie niszczy oceny przed odblokowaniem sejfu').toEqual([]);
   await page.evaluate(() => window.__e2eStartupAuthGateRelease());
+  await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
   await settled(page);
   await expect.poll(() => inputState(page)).toEqual(expected);
   await checkRestoredDisclosure(page);
@@ -145,7 +175,7 @@ async function open(page, route, shell) {
       await page.evaluate(() => window.VildaShell.navigate('docpro'));
       owner = await shellFrame(page, 'DocPro');
     } else {
-      await page.goto('/docpro.html', { waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
       owner = page;
     }
     await readyForPatient(owner);
@@ -281,10 +311,9 @@ for (const { route, shell } of [
     expect(Number(main.user.height)).toBe(159.4);
     expect(main.user.pubertyAssessment, 'pełna sesja zawiera przenoszoną ocenę pokwitania').toEqual(PUBERTY);
     expect(shared._vildaPersist.byId.height, 'shared celowo zawiera wcześniejszy wzrost').toBe('159');
-    await owner.evaluate(seed => sessionStorage.setItem('__e2eStartupRestoreSeed',
-      JSON.stringify({ ...seed, targetPath: location.pathname })), { shared, main });
+    await captureSealedReload(owner, shared, main);
 
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
     await settled(owner);
     expect(await owner.evaluate(() => sessionStorage.getItem('__e2eStartupSeedApplied')),
@@ -337,7 +366,7 @@ for (const { route, shell } of [
     // bieżącą pustą wartość i późniejszy kompletny zapis sprawdzamy na obu stronach.
     if (route === 'start') {
       await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
-      await page.reload({ waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
       owner = shell ? await shellFrame(page, 'Start') : page;
       await settled(owner);
     }
@@ -352,7 +381,7 @@ for (const { route, shell } of [
     await checkFinalCalculation(owner);
     const filled = await inputState(owner);
     await expect.poll(() => owner.evaluate(() => window.vildaSession.saveNow({ force: true }))).toBe(true);
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
     await settled(owner);
     await expect.poll(() => inputState(owner)).toEqual(filled);
