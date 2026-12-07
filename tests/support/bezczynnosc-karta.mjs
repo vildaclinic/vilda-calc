@@ -153,6 +153,20 @@ export const shortenIdle = (page, idleMs) => page.evaluate(timeout => {
   return count;
 }, idleMs);
 
+// P-BLOKADA-POWLOKI (decyzja właściciela z 2026-12-03): blokada z bezczynności i „Wyloguj się” w powłoce
+// przeładowują powłokę na jej własnym adresie, na Starcie z ekranem logowania — karta nie przechodzi na
+// samodzielny index.html. Adres zmienia się na #/start tuż przed przeładowaniem, więc czekamy na nowy dokument
+// (bez znacznika nadanego staremu), a dopiero potem na gotowy, zablokowany ekran logowania. Znacznik, a nie
+// performance.timeOrigin: zegar testów (test-czas.mjs) podaje tę samą wartość w każdym dokumencie.
+export const shellDocument = page => page.evaluate(() => (window.__e2eShellDocument ||= crypto.randomUUID()));
+export async function expectShellSignIn(page, previousDocument) {
+  await page.waitForFunction(previous => window.__e2eShellDocument !== previous && document.readyState === 'complete'
+    && window.VildaAuthUI?.isBootReady() && window.VildaVault && !window.VildaVault.isUnlocked(), previousDocument, { timeout: 30_000 });
+  const url = new URL(page.url());
+  expect({ path: url.pathname, hash: url.hash }).toEqual({ path: '/app.html', hash: '#/start' });
+  await expect(page.locator('#vilda-auth-ui-root').getByRole('button', { name: /Fikcyjny sejf testu panelu siatek/ })).toBeVisible();
+}
+
 // Logowanie fikcyjnego konta na ekranie logowania dokumentu głównego (powłoka albo samodzielny index.html).
 export async function signIn(page) {
   const login = page.locator('#vilda-auth-ui-root');
