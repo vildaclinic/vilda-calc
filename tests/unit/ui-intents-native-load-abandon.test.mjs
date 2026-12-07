@@ -106,7 +106,9 @@ describe('native encrypted pending-load abandonment', () => {
     resume('fictional-other-owner');
     await flush();
     expect(h.applied).toEqual([]);
-    const loaded = new Promise(resolve => h.document.addEventListener('vilda:patient-loaded', resolve, { once: true }));
+    const loaded = new Promise(resolve => {
+      h.document.addEventListener('vilda:patient-loaded', resolve, { once: true });
+    });
     resume(h.vault.getCurrentUser().userId);
     await loaded;
     expect(h.session.getItem(KEY)).toBeNull();
