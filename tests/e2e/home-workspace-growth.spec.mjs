@@ -136,7 +136,7 @@ test('home growth: explicit volume-only apply preserves Tanner and history, surv
   expect(await frame.evaluate(() => document.getElementById('advTesticularVolume') === window.__growthVolumeNode
     && window.__growthVolumeNode.form === document.getElementById('calcForm'))).toBe(true);
   expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshotCount), id)).toBe(count);
-  await page.reload({ waitUntil: 'load' }); const restored = await shellFrame(page); await readyForPatient(restored);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); const restored = await shellFrame(page); await readyForPatient(restored);
   await showRestoredAnalysis(restored);
   await expect(restored.locator('#advTesticularVolume')).toHaveValue('gt6');
   const reopened = await show(restored);
@@ -425,7 +425,7 @@ test('home growth: new anonymous measurement retains explicit advanced values af
   await dialog.getByRole('tab', { name: 'Dane i pomiary', exact: true }).click();
   await field(dialog, 'advMotherHeight').fill('167'); await apply(dialog).click();
   await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.advanced?.testicularVolume)).toBe('lt4');
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await expect(frame.locator('#advTesticularVolume')).toHaveValue('lt4'); await expect(frame.locator('#advMotherHeight')).toHaveValue('167');
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
 });
@@ -604,7 +604,7 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     const receipt = await frame.evaluate(() => VildaDataImportExport.saveUserDataWithReceipt({}));
     expect(receipt).toMatchObject({ saved: true });
     await expect.poll(() => frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.ghTherapyPoints), id)).toEqual(points);
-    await page.reload({ waitUntil: 'load' }); const restored = await shellFrame(page); await readyForPatient(restored);
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); const restored = await shellFrame(page); await readyForPatient(restored);
     await expect(restored.locator('#advMeasurements [data-gh-id="' + added.id + '"]')).toHaveCount(1);
     expect(await restored.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []))).toEqual(points);
   });
@@ -1077,7 +1077,7 @@ test('home growth regression: blank family and history cancel purely; immediate 
       mother: session?.advanced?.motherHeight, visit: session?.visit,
       history: session?.advanced?.data?.measurements?.some(row => row.ageMonths === 144 && row.height === 153 && row.weight === 40) };
   })).toEqual({ shared: measurements, mother: 167, visit: fast.visit, history: true });
-  await page.reload({ waitUntil: 'load' }); await expect(frame.locator('#advMotherHeight')).toHaveValue('167');
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); await expect(frame.locator('#advMotherHeight')).toHaveValue('167');
   // Shared controls can be restored before the native main-session producer.
   const startup = await frame.evaluate(() => VildaDataImportExport.whenInitialMainSessionRestoreSettled());
   expect(startup.ready).toBe(true);
