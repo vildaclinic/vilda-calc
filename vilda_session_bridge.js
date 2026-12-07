@@ -92,8 +92,19 @@ var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoad
   }
   w.VildaHomeLegacyClinical = Object.freeze({blocked, explain});
   const file = w.location.pathname.split('/').pop();
+  if (w.parent !== w) return;
+  if (file === 'app.html') {
+    // A cold route is selected before the patient's encrypted visit can be read.
+    w.document.addEventListener('vilda:tab-work-restored', function () {
+      const shell = w.VildaShell;
+      if (!shell || !blocked(shell.getCurrentRoute(), null)) return;
+      shell.navigate('start', false);
+      explain();
+    });
+    return;
+  }
   const route = {'docpro.html':'docpro','kalkulator-klirens.html':'klirens'}[file];
-  if (!route || w.parent !== w) return;
+  if (!route) return;
   let redirecting = false;
   function guardStandalone() {
     if (redirecting || !blocked(route, w)) return;
@@ -104,6 +115,7 @@ var h=n.document;h&&(h.readyState==="loading"?h.addEventListener("DOMContentLoad
     w.location.replace('app.html#/start');
   }
   guardStandalone();
+  w.document.addEventListener('vilda:tab-work-restored', guardStandalone);
   w.document.addEventListener('vilda:data-applied', guardStandalone);
   w.document.addEventListener('vilda:main-session-restored', guardStandalone);
 })(window);

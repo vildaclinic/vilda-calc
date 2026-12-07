@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { FICTIONAL_VAULT_PASSWORD, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
@@ -668,12 +668,19 @@ test('an explicitly unspecified sex stays unknown when the clinician opens a leg
   const visits = await visitsOf(frame, id);
   expect(visits).toHaveLength(1);
   expect(visits[0].sex).toBeNull();
-  await page.goto('/app.html?deep=1#/klirens', { waitUntil:'commit' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD,
+    () => page.goto('/app.html?deep=1#/klirens', { waitUntil: 'load' }));
   await assertStart();
-  await page.goto('/docpro.html', { waitUntil:'commit' }).catch(error => {
-    // Engines may report the interrupted document navigation before the redirect.
-    if (!/interrupted|aborted/i.test(error.message)) throw error;
-  });
+  const userId = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady());
+  await page.evaluate(id => window.VildaAuthUI.showLoginForUser(id), userId);
+  const login = page.locator('#vilda-auth-ui-root');
+  await login.locator('input[type=password]').fill(FICTIONAL_VAULT_PASSWORD);
+  await login.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
+  // DocPro redirects after authenticating the visit. Start opens in a new document.
+  await expect(page).toHaveURL(/app\.html[^#]*#\/start$/, { timeout: 45_000 });
+  await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
   await assertStart();
   const active = page.frameLocator('iframe.app-pane[title="Start"]:visible');
   await expect(active.locator('#calcForm')).toBeAttached();
