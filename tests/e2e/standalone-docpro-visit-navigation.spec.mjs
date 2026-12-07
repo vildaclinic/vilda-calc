@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, readyForPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, fictionalPatient, readyForPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
@@ -38,7 +39,10 @@ async function clickDocPro(page) {
 }
 
 async function openDocPro(page, dialogs) {
-  await clickDocPro(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+    await clickDocPro(page);
+    await page.waitForURL(/\/app\.html(?:[?#]|$)/);
+  });
   const frame = await clinicalDocument(page, 'docpro.html');
   expect(dialogs, 'Wejście do DocPro w ramach tej samej wizyty').toEqual([]);
   await readyForPatient(frame);
@@ -135,7 +139,7 @@ for (const { mode, from } of [
       expect(await history(docpro, ids.a)).toEqual(savedVisits);
     }
 
-    await page.goBack();
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goBack());
     const home = await clinicalDocument(page, 'index.html');
     const header = home.locator('#vhomeGabinetHeader');
     await expect(header.getByRole('tab', { name: editing ? 'Analiza' : 'Przegląd', exact: true }))

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { FICTIONAL_VAULT_PASSWORD, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { wybierzBadanie } from '../support/lab-historia-dane.mjs';
 import { expectLabReset } from '../support/lab-session-reset.mjs';
@@ -116,7 +117,7 @@ test('F5 w Lab po przejściu przez Notatnik zachowuje szkic i przypisuje oba wyn
   await expect(page.locator('iframe.app-pane[title="Notatnik"]')).toBeVisible();
   expect(await visits(frame, patientId)).toEqual(before);
   await openLab(page);
-  await page.reload({waitUntil:'load'});
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({waitUntil:'load'}));
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
   await fillPackage(lab);
   expect(await visits(lab, patientId)).toEqual(before);
