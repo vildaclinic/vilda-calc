@@ -293,10 +293,14 @@ test("E2-PR4e1: vilda-event-log-v1 = '1' — dwa urządzenia: notatka idzie kole
   await zapiszKarteNadawcy(page, 'Jan');
   await page.evaluate(() => window.VildaSync.flushOutbox());
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault._eventLog.outboxCount()).total), { timeout: 15_000 }).toBe(0);
+  // Potwierdzenie wysyłki karty opróżnia kolejkę. Jej własny wiersz musi
+  // jeszcze przejść przez odczyt dziennika, zanim notatka będzie następnym.
+  await page.evaluate(() => window.VildaSync.syncPull({ czekajNaDrenaz: true }));
   const { ctxB, pageB, slot, log } = await drugieUrzadzenie(browser, context, atrapa, userId);
   try {
     expect(log, 'B: dziennik włączony').toBe(true);
     const k0 = await kursorStrony(pageB, slot);
+    expect(await kursorStrony(page, slot), 'obie strony odczytały wcześniejsze wiersze').toBe(k0);
     const przed = zadaniaEvents(atrapa).length;
     // A: notatka przez sejf strony — integracja (synchronizacja włączona) woła scheduleFlush, nadawca wysyła po 1,5 s
     const pid = await page.evaluate(async () => {
