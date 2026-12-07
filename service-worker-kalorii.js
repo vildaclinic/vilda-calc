@@ -98,6 +98,8 @@ const SW_FETCH_CACHE_STRATEGY_AUDIT = Object.freeze({
 const CORE_SHELL_URLS = [
   ROOT_DOCUMENT,
   '/manifest.json',
+  // P-POWLOKA-DOMYSLNA: index.html sends bare visits to app.html#/start, so the shell document is required too.
+  '/app.html',
   '/vilda_clinical_crypto.js?v=1',
   '/vilda_clinical_crypto.js?v=2',
   '/vilda_patient_checkpoint_store.js?v=1',
@@ -3169,6 +3171,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_therapy_resource_audit.js?v=37',
   '/vilda_gh_therapy_resource_audit.js?v=38',
   '/vilda_gh_therapy_resource_audit.js?v=39',
+  '/vilda_gh_therapy_resource_audit.js?v=40',
   '/vilda_app_helpers.js',
   '/vilda_app_helpers.js?v=2',
   '/vilda_app_helpers.js?v=3',
@@ -3616,6 +3619,7 @@ const CORE_SHELL_URLS = [
   '/ios26-ui.js?v=47',
   '/ios26-ui.js?v=48',
   '/ios26-ui.js?v=49',
+  '/ios26-ui.js?v=50',
   '/tutorial.js?v=6',
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
@@ -6514,6 +6518,10 @@ function copyHeadersForSyntheticResponse(response) {
 // stored HTML unmarked. Only the worker serving this navigation can authorize it.
 const HOME_ENTRY = '<script data-vilda-home-entry>';
 const ACTIVE_HOME_ENTRY = '<script data-vilda-home-entry data-vilda-home-worker>';
+// P-POWLOKA-DOMYSLNA: index.html redirects a page served by a worker only when the script carries this mark.
+// Only a worker with app.html in CORE_SHELL_URLS adds it; an older worker serves index.html unmarked.
+const SHELL_DEFAULT = '<script data-vilda-shell-default>';
+const ACTIVE_SHELL_DEFAULT = '<script data-vilda-shell-default data-vilda-shell-worker>';
 
 // These are the published PR #1100 documents. Only these exact bytes have
 // the compatible vault and visit modules if a rollback replaces the origin
@@ -6573,6 +6581,7 @@ async function homeNavigationResponse(response, path) {
   let marked;
   if (html.includes(HOME_ENTRY)) {
     marked = html.replace(HOME_ENTRY, ACTIVE_HOME_ENTRY);
+    if (path === ROOT_DOCUMENT) marked = marked.replace(SHELL_DEFAULT, ACTIVE_SHELL_DEFAULT);
   } else {
     const bytes = await response.clone().arrayBuffer();
     const digest = await self.crypto.subtle.digest('SHA-256', bytes);
