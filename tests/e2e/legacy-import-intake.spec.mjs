@@ -1,4 +1,4 @@
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { test, expect } from '@playwright/test';
 import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -25,6 +25,25 @@ async function importOlderVisit(page, frame) {
 
 async function readRecords(frame, ids) {
   return frame.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), ids);
+}
+
+// P14 compares a new visit with the vault only when its source has genuinely
+// changed. Another authenticated tab records a measurement on the same chart.
+async function addConcurrentObservation(page, patientId) {
+  const peer = await page.context().newPage();
+  try {
+    await peer.goto('/index.html');
+    await unlockFictionalAccount(peer, FICTIONAL_VAULT_PASSWORD);
+    return await peer.evaluate(async id => {
+      const head = (await window.VildaVault.getPatient(id)).snapshots[0];
+      const payload = structuredClone(head.payload);
+      payload.advanced.data.measurements.push({ ageMonths: 141, height: 148, weight: 38 });
+      payload.advanced.data.measurements.sort((a, b) => a.ageMonths - b.ageMonths);
+      return (await window.VildaVault.savePatient(payload, { patientId: id, dedup: false })).snapshotId;
+    }, patientId);
+  } finally {
+    await peer.close();
+  }
 }
 
 for (const width of [390, 1440]) {
@@ -76,21 +95,26 @@ for (const width of [390, 1440]) {
     await expect(dialog).toBeHidden();
     await expect(status).toHaveAttribute('data-save-state', 'dirty');
     expect(await readRecords(frame, [ids.a, id])).toEqual(before);
+    const concurrentId = await addConcurrentObservation(page, id);
+    const [priorToSave] = await readRecords(frame, [id]);
+    expect(priorToSave.snapshots[0].snapshotId).toBe(concurrentId);
+    expect(priorToSave.snapshots).toEqual(expect.arrayContaining(before[1].snapshots));
     await header.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
-    // The old file has two different observations at the same age. The
-    // advanced table asks the clinician which one belongs in the new form.
+    // The stored chart has changed. Its historical measurement at age 12
+    // differs from the one projected into the clinician's new form.
     const conflict = frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
+    await expect(conflict).toContainText('wzrost 148 cm, masa 38 kg');
     await expect(conflict).toContainText('wzrost 153 cm, masa 40 kg');
     await expect(conflict).toContainText('wzrost 150 cm, masa 41 kg');
     await conflict.getByRole('button', { name: 'Zapisz to, co w formularzu', exact: true }).click();
-    await expect.poll(async () => (await readRecords(frame, [id]))[0].snapshots.length).toBe(before[1].snapshots.length + 1);
+    await expect.poll(async () => (await readRecords(frame, [id]))[0].snapshots.length).toBe(priorToSave.snapshots.length + 1);
     await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload());
     frame = await shellFrame(page, 'Start');
     await readyForPatient(frame, { pro: true });
     const [other, saved] = await readRecords(frame, [ids.a, id]);
     expect(other).toEqual(before[0]);
-    expect(saved.snapshots).toEqual(expect.arrayContaining(before[1].snapshots));
-    const added = saved.snapshots.find(snapshot => !before[1].snapshots.some(old => old.snapshotId === snapshot.snapshotId));
+    expect(saved.snapshots).toEqual(expect.arrayContaining(priorToSave.snapshots));
+    const added = saved.snapshots.find(snapshot => !priorToSave.snapshots.some(old => old.snapshotId === snapshot.snapshotId));
     expect(added.payload.visit.visitId).toBe(visitId);
     expect(added.payload.user).toMatchObject({ height: 157, weight: 46 });
     expect(added.payload.intake.history).toContainEqual(expect.objectContaining({ ageMonths: 144, height: 153.5, weight: 40 }));
