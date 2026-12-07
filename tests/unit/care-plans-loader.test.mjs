@@ -39,6 +39,7 @@ function environment(careReady = false, missingReminderModule = null) {
     sessionStorage: { getItem: key => key === 'vilda-vault-session-v2' ? 'fictional-session-present' : null },
     VildaSaveStatusIndicator: {},
     VildaVault: { isUnlocked: () => false, getCurrentUser: () => null },
+    VildaPrzerwanaPraca: {},
     VildaAuthUI: { showStartupScreen: startup },
     document: {
       readyState: 'loading',
