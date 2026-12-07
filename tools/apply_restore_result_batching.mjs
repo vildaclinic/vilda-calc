@@ -167,6 +167,15 @@ const currentCheckVariants = new Map(
     }
   ]
 ]);
+// A later AuthUI release lets an authenticated shell panel receive its pending
+// visit after boot. Derive the complete permitted sequence from the reviewed
+// historical image, including its original boot-settled dispatch and handler.
+const authBoot = patches.find(patch => patch.file === 'vilda_auth_ui.js' &&
+  patch.label === 'Publish final boot completion after readiness is true, including failure and guest paths');
+currentCheckVariants.set(authBoot.label, {
+  file: authBoot.file,
+  anchor: authBoot.after.replace('  authBootReady=true;\n', '  authBootReady=true;\n  vildaReplayTabPanel(jt()?.getCurrentUser?.()?.userId);\n'),
+});
 // The preview adds two statements to the same native apply handler so an
 // independent JSON file keeps its restore control until the next chart load.
 // Reverse this complete pair only when checking the original session anchor.
