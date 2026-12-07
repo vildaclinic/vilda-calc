@@ -1474,7 +1474,7 @@ test('a consultation containing only a reminder saves its own visit and leaves t
   await expect(frame.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible();
   expect(await revisions()).toBe(1);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const restored = await shellFrame(page);
   await restored.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
   await expect.poll(() => restored.evaluate(async ({ id, text }) => {
@@ -1498,7 +1498,7 @@ test('a consultation containing only a reminder saves its own visit and leaves t
 
 test('reloading right after saving a reminder keeps its measurement-free visit in history', async ({ page }) => {
   const { ids, visit, text } = await saveReminderOnly(page);
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const frame = await shellFrame(page);
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
   const saved = await frame.evaluate(async ({ id, visitId, text }) => {
