@@ -1,7 +1,7 @@
 {
   "vilda_chrome.js": {
     "baseSHA256": "b92ee2909f8fe218ed378b14f4b9db9283bdaee6c9032b9d19a38e3a959d7668",
-    "integratedSHA256": "f6f291f7917200905137cc88ccdd5e8b672a7272826b8716603767d078725530",
+    "integratedSHA256": "227a1c7fc20ca809c45f9a488069881a844aaacc9ecde9e16349b520b4984b20",
     "changes": [
       {
         "offset": 100796,
@@ -17,6 +17,16 @@
         "offset": 104014,
         "before": "r.VildaPatientSgaUI&&r.VildaAuthUI",
         "after": "r.VildaPatientSgaUI&&r.VildaPrzerwanaPraca&&r.VildaAuthUI"
+      },
+      {
+        "offset": 175201,
+        "before": "true",
+        "after": "\"empty\""
+      },
+      {
+        "offset": 178211,
+        "before": "o&&(",
+        "after": "\nfunction Gv_resumeConfirmedIntent(event){\n  // The cold document can finish its first check while the account handoff is still sealed.\n  // A consumed or abandoned load stays terminal, including after a second notification.\n  var vault=r.VildaVault,user=vault&&vault.getCurrentUser&&vault.getCurrentUser();\n  if(re!==\"empty\"||!user||!event.detail||event.detail.userId!==user.userId)return;\n  if(!r.sessionStorage.getItem(\"vilda:pendingPatientLoad\"))return;\n  re=false;Ne=0;ae();\n}\no&&(o.addEventListener(\"vilda:tab-work-restored\",Gv_resumeConfirmedIntent),"
       }
     ]
   },
