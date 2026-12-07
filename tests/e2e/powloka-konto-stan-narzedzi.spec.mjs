@@ -43,6 +43,10 @@ async function ramka(page, title) {
   await expect(element).toBeVisible();
   const frame = await (await element.elementHandle()).contentFrame();
   await frame.waitForLoadState('load');
+  // Lekki panel ładuje moduły konta po odblokowaniu dokumentu powłoki.
+  const owner = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  await frame.waitForFunction(id => window.VildaAuthUI?.isBootReady?.()
+    && window.VildaVault?.isUnlockSettled?.() && window.VildaVault.getCurrentUser()?.userId === id, owner);
   await odblokowany(frame);
   return frame;
 }
