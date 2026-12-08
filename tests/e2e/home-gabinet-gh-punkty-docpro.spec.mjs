@@ -359,7 +359,7 @@ test('lista robocza niezgodna z dokumentem (druga ramka powłoki): okno odmawia 
   await back.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:therapy-points-changed', { detail: { source: 'gh' } })));
   const block = back.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points-state', '6');
-  await expect(block.locator('.vpt-ghp-note')).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
   await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
   const rows = await block.locator('tbody tr').evaluateAll(list => list.map(row => row.dataset.ghPointId));

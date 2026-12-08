@@ -93,9 +93,11 @@ test('Karta w oknie (Q1): lista widoczna, przyciski nieaktywne z powodem, bez li
   let add = block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
   await expect(add).toBeDisabled();
   await expect(add).toHaveAccessibleDescription(IN_WINDOW);
-  await expect(block.locator('.vpt-ghp-note')).toHaveText(IN_WINDOW);
-  await expect(block.locator('.vpt-ghp-note button, .vpt-ghp-note a')).toHaveCount(0);
-  // Rata 3 (RW-4): punkt wsteczny i „Edytuj” też nieaktywne, opisane tą samą notką.
+  // Powód w dymku przycisku (decyzja właściciela 2026-12-08, bez notki w bloku), bez linków.
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText(IN_WINDOW);
+  await expect(block.locator('.vpt-ghp-note')).toHaveCount(0);
+  await expect(block.locator('.vpt-ghp-tip button, .vpt-ghp-tip a')).toHaveCount(0);
+  // Rata 3 (RW-4): punkt wsteczny i „Edytuj” też nieaktywne, z tym samym powodem w dymkach.
   const retro = block.getByRole('button', { name: 'Dodaj punkt wsteczny' });
   await expect(retro).toBeDisabled();
   await expect(retro).toHaveAccessibleDescription(IN_WINDOW);
@@ -125,7 +127,7 @@ test('Karta w oknie (Q1): lista widoczna, przyciski nieaktywne z powodem, bez li
   add = block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
   await expect(add).toBeDisabled();
   await expect(add).toHaveAccessibleDescription(IN_WINDOW);
-  await expect(block.locator('.vpt-ghp-note button, .vpt-ghp-note a')).toHaveCount(0);
+  await expect(block.locator('.vpt-ghp-tip button, .vpt-ghp-tip a')).toHaveCount(0);
   await expect(block.locator('[data-gh-points-measure-differs]')).toHaveCount(0);
   await closeCardWindow(frame);
 

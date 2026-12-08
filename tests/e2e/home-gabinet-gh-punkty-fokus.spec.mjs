@@ -35,7 +35,9 @@ const active = frame => frame.evaluate(() => {
 
 for (const kanal of ['wizyta', 'poprawka']) {
   test(`usunięcie punktu (kanał „${kanal}”): po potwierdzeniu fokus ani na chwilę nie trafia na „Edytuj” usuniętego punktu — od razu fokus zapasowy bloku, potem wynik`, async ({ page }) => {
-    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Usuniecie-' + kanal, kanalPoprawki: kanal === 'poprawka' });
+    // Krok 3 (R-02): punkty fikstury są z wcześniejszej wizyty — usuwanie w otwartej wizycie na wariancie bez unieważniania.
+    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Usuniecie-' + kanal, kanalPoprawki: kanal === 'poprawka',
+      usuwanieWczesniejszych: kanal === 'wizyta' });
     const visitId = kanal === 'wizyta' ? await newVisit(frame, id) : null;
     if (kanal === 'poprawka') await openTreatment(frame);
     const dialog = await openEdit(frame, 'fikc-fok-3');
@@ -62,7 +64,7 @@ for (const kanal of ['wizyta', 'poprawka']) {
 }
 
 test('kanał „wizyta”: odmowa po „Usuń punkt” w pasku potwierdzenia (punkt zmienił się na liście roboczej) — pasek znika, komunikat w oknie, fokus na „Usuń punkt” w stopce okna (nie na <body>)', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Odmowa-Pasek' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Odmowa-Pasek', usuwanieWczesniejszych: true });
   const visitId = await newVisit(frame, id);
   const dialog = await openEdit(frame, 'fikc-fok-3');
   await dialog.getByRole('button', { name: 'Usuń punkt' }).click();

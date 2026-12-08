@@ -662,6 +662,212 @@
       ? window.ghTherapyPoints.filter((c) => Object(c) === c)
       : [];
   }
+  /* P-GH-UNIEWAZNIENIE (krok 3, R-02; decyzja właściciela 2026-12-08, E): w otwartej wizycie Gabinetu (ta ramka DocPro
+     prowadzi bieżącą wizytę) punktu z wcześniejszej wizyty się nie usuwa — unieważnia się go w Karcie pacjenta (Edytuj ›
+     Unieważnij punkt), z wymaganą przyczyną zapisaną w Notatkach. „Usuń” takiego punktu jest nieaktywny (aria-disabled — zostaje
+     w kolejności fokusu), powód w dymku: po najechaniu, przy fokusie i po dotknięciu; Escape chowa dymek. Punkt z wcześniejszej
+     wizyty = jego id jest na liście ghTherapyPoints zapisanej wizyty pacjenta innej niż otwarta (ta sama reguła co Karta,
+     VildaGhPunktyKarta.model.wczesniejszePunkty). Punkt dodany w tej wizycie usuwa się jak dotąd. Odczyt wizyt asynchroniczny
+     (VildaVault.getPatientVisits), z pamięcią dla pacjenta i wizyty; zanim się skończy (albo po błędzie) usunięcie w otwartej
+     wizycie odmawia (GH_WCZESNIEJSZY_BLAD) i czyta od nowa. Poza otwartą wizytą (samodzielny DocPro, kalkulator bez pacjenta,
+     podgląd wizyty) bez zmian. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-UNIEWAZNIENIE.
+     Przełącznik GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false przywraca usuwanie jak przed krokiem 3 (wariant w testach e2e
+     zapisu wizyty po usunięciu w DocPro; jak DECYZJE.uniewaznianieWczesniejszych w vilda_gh_punkty_karta.js). */
+  const GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = true;
+  const GH_WCZESNIEJSZY_POWOD = 'Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie pacjenta: Edytuj › Unieważnij punkt.';
+  const GH_WCZESNIEJSZY_ODMOWA = 'Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go w Karcie pacjenta (Edytuj › Unieważnij punkt).';
+  const GH_WCZESNIEJSZY_BLAD = 'Nie usunięto: nie udało się sprawdzić, z której wizyty jest punkt. Spróbuj ponownie.';
+  let ghWczesniejsze = null; // { klucz: 'pacjent|wizyta', stan: 'czeka' | 'ok' | 'blad', ids: Set }
+  function ghWizytaOtwarta() {
+    if (!GH_UNIEWAZNIANIE_WCZESNIEJSZYCH) {
+      return null;
+    }
+    try {
+      const writer = window.parent?.VildaShell?.captureHomeVisitWriter?.(window);
+      if (writer?.isCurrent?.() !== true) {
+        return null;
+      }
+      const pid = currentSessionPatientId();
+      const st = pid ? writer.encounter?.state?.(pid) : null;
+      return st && st.visitId ? { pid: String(pid), visitId: st.visitId } : null;
+    } catch {
+      return null;
+    }
+  }
+  function ghWczesniejszeWizyty(wizyta, odNowa) {
+    const klucz = wizyta.pid + '|' + wizyta.visitId;
+    // Błąd odczytu zostaje do ponowienia przy kliknięciu „Usuń” albo zmiany wizyty (bez pętli odczytów przy trwałym błędzie).
+    if (!odNowa && ghWczesniejsze && ghWczesniejsze.klucz === klucz) {
+      return ghWczesniejsze;
+    }
+    // Odczyt od nowa tej samej wizyty (zapis, zmiana stanu wizyty) zostawia do odpowiedzi poprzedni wynik — bez mignięcia
+    // dymków; błąd ponownego odczytu go nie kasuje (jak „Najnowsza wizyta” w Karcie, vilda_gh_punkty_karta.js).
+    const stary = ghWczesniejsze && ghWczesniejsze.klucz === klucz && ghWczesniejsze.stan === 'ok' ? ghWczesniejsze : null;
+    const wpis = { klucz, stan: stary ? 'ok' : 'czeka', ids: stary ? stary.ids : new Set() };
+    ghWczesniejsze = wpis;
+    Promise.resolve()
+      .then(() => window.VildaVault.getPatientVisits(wizyta.pid))
+      .then(
+        (rows) => {
+          if (ghWczesniejsze !== wpis) {
+            return;
+          }
+          const ids = new Set();
+          (Array.isArray(rows) ? rows : []).forEach((row) => {
+            const p = row && row.payload, v = p ? p.visit : null;
+            if (!v || row.patientId !== wizyta.pid || !row.visitId || !row.snapshotId || v.patientId !== wizyta.pid
+              || v.visitId !== row.visitId || row.visitId === wizyta.visitId || row.deletedAtISO || p._visitTrashGroup
+              || p._visitPatientIdentityOnly === true || !Array.isArray(p.ghTherapyPoints)) {
+              return;
+            }
+            p.ghTherapyPoints.forEach((pt) => {
+              if (Object(pt) === pt) {
+                ids.add(String(pt.id));
+              }
+            });
+          });
+          wpis.ids = ids;
+          wpis.stan = 'ok';
+          ghOdswiezUsuwanieWczesniejszych();
+        },
+        () => {
+          if (ghWczesniejsze === wpis && !stary) {
+            wpis.stan = 'blad';
+            ghOdswiezUsuwanieWczesniejszych();
+          }
+        },
+      );
+    return wpis;
+  }
+  // Odmowa usunięcia w otwartej wizycie: punkt z wcześniejszej wizyty albo nieznane pochodzenie (odczyt w toku, błąd).
+  function ghOdmowUsunieciaWczesniejszego(id) {
+    const wizyta = ghWizytaOtwarta();
+    if (!wizyta) {
+      return false;
+    }
+    const wpis = ghWczesniejszeWizyty(wizyta, false);
+    if (wpis.stan === 'ok' && !wpis.ids.has(String(id))) {
+      return false;
+    }
+    if (wpis.stan !== 'ok') {
+      ghWczesniejszeWizyty(wizyta, true);
+    }
+    showInfoOverlay(wpis.stan === 'ok' ? GH_WCZESNIEJSZY_ODMOWA : GH_WCZESNIEJSZY_BLAD);
+    return true;
+  }
+  function ghStylDymku() {
+    if (document.getElementById('ghWczesniejszyStyl')) {
+      return;
+    }
+    const st = document.createElement('style');
+    st.id = 'ghWczesniejszyStyl';
+    st.textContent = '.gh-tipwrap{position:relative;display:inline-block}'
+      + '.gh-tipwrap>.delete-gh-pt-btn[aria-disabled="true"]{opacity:.5;cursor:default}'
+      + '.gh-tip{position:absolute;z-index:30;top:calc(100% + 8px);right:0;box-sizing:border-box;width:max-content;'
+      + 'max-width:min(320px,calc(100vw - 32px));padding:8px 12px;border-radius:8px;background:#14393d;color:#fff;'
+      + 'box-shadow:0 6px 18px rgba(20,57,61,.2);font-size:14px;font-weight:400;line-height:1.45;text-align:left;'
+      + 'white-space:normal;visibility:hidden;opacity:0;pointer-events:none}'
+      + '.gh-tip::after{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}'
+      + '.gh-tipwrap:is(:hover,:focus-within,.is-tip-open):not(.is-tip-closed)>.gh-tip{visibility:visible;opacity:1;pointer-events:auto}';
+    (document.head || document.documentElement).appendChild(st);
+  }
+  function ghZdejmijDymek(btn) {
+    const wrap = btn.parentNode;
+    if (btn.hasAttribute('data-gh-wczesniejszy')) {
+      btn.removeAttribute('data-gh-wczesniejszy');
+      btn.removeAttribute('aria-describedby');
+      // Strażnik wizyty DocPro (podgląd wizyty) zarządza wtedy aria-disabled sam.
+      if (!btn.hasAttribute('data-docpro-visit-readonly')) {
+        btn.removeAttribute('aria-disabled');
+      }
+    }
+    if (wrap && wrap.classList && wrap.classList.contains('gh-tipwrap')) {
+      wrap.parentNode.insertBefore(btn, wrap);
+      wrap.parentNode.removeChild(wrap);
+    }
+  }
+  function ghOdswiezUsuwanieWczesniejszych() {
+    const tbody = document.getElementById('ghTherapyTbody');
+    if (!tbody) {
+      return;
+    }
+    const wizyta = ghWizytaOtwarta(), wpis = wizyta ? ghWczesniejszeWizyty(wizyta, false) : null;
+    tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn) => {
+      const id = btn.getAttribute('data-id');
+      if (!wpis || wpis.stan !== 'ok' || !wpis.ids.has(String(id))) {
+        ghZdejmijDymek(btn);
+        return;
+      }
+      ghStylDymku();
+      let wrap = btn.parentNode;
+      if (!wrap.classList || !wrap.classList.contains('gh-tipwrap')) {
+        wrap = document.createElement('span');
+        wrap.className = 'gh-tipwrap';
+        btn.parentNode.insertBefore(wrap, btn);
+        wrap.appendChild(btn);
+        const tip = document.createElement('span');
+        tip.className = 'gh-tip';
+        tip.setAttribute('role', 'tooltip');
+        tip.id = 'ghWczesniejszyTip-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_');
+        tip.textContent = GH_WCZESNIEJSZY_POWOD;
+        wrap.appendChild(tip);
+      }
+      const tipEl = wrap.querySelector('.gh-tip');
+      if (btn.getAttribute('aria-disabled') !== 'true') {
+        btn.setAttribute('aria-disabled', 'true');
+      }
+      if (tipEl && btn.getAttribute('aria-describedby') !== tipEl.id) {
+        btn.setAttribute('aria-describedby', tipEl.id);
+      }
+      if (!btn.hasAttribute('data-gh-wczesniejszy')) {
+        btn.setAttribute('data-gh-wczesniejszy', '');
+      }
+    });
+  }
+  // Klik w „Usuń” punktu z wcześniejszej wizyty (mysz, dotknięcie, Enter, spacja) pokazuje albo chowa dymek; Escape chowa.
+  function ghPrzelaczDymek(btn) {
+    const wrap = btn.parentNode;
+    if (!wrap || !wrap.classList || !wrap.classList.contains('gh-tipwrap')) {
+      return;
+    }
+    const otwarty = wrap.classList.contains('is-tip-open');
+    document.querySelectorAll('.gh-tipwrap.is-tip-open').forEach((x) => x.classList.remove('is-tip-open'));
+    wrap.classList.remove('is-tip-closed');
+    if (!otwarty) {
+      wrap.classList.add('is-tip-open');
+    }
+  }
+  try {
+    document.addEventListener('keydown', (ev) => {
+      if (ev.key !== 'Escape') {
+        return;
+      }
+      const wrap = ev.target && ev.target.closest ? ev.target.closest('.gh-tipwrap') : null;
+      if (!wrap || wrap.classList.contains('is-tip-closed')) {
+        return;
+      }
+      ev.preventDefault();
+      ev.stopPropagation();
+      wrap.classList.remove('is-tip-open');
+      wrap.classList.add('is-tip-closed');
+    });
+    ['mouseout', 'focusout'].forEach((typ) => document.addEventListener(typ, (ev) => {
+      const wrap = ev.target && ev.target.closest ? ev.target.closest('.gh-tipwrap.is-tip-closed') : null;
+      if (wrap && !wrap.contains(ev.relatedTarget)) {
+        wrap.classList.remove('is-tip-closed');
+      }
+    }));
+    document.addEventListener('pointerdown', (ev) => {
+      const wrap = ev.target && ev.target.closest ? ev.target.closest('.gh-tipwrap') : null;
+      document.querySelectorAll('.gh-tipwrap.is-tip-open').forEach((x) => {
+        if (x !== wrap) {
+          x.classList.remove('is-tip-open');
+        }
+      });
+    }, true);
+  } catch (error) {
+    logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error);
+  }
   function blockIfDamagedPoints(pointsApi) {
     const n = pointsApi.uszkodzone(window.ghTherapyPoints).length;
     if (!n) {
@@ -884,6 +1090,10 @@
       }
       /* P-GH-PUNKTY-USZKODZONE */
       if (blockIfDamagedPoints(pointsApi)) {
+        return;
+      }
+      /* P-GH-UNIEWAZNIENIE: także po potwierdzeniu (wizyta mogła się otworzyć, gdy okno potwierdzenia było na ekranie). */
+      if (ghOdmowUsunieciaWczesniejszego(id)) {
         return;
       }
       window.ghTherapyPoints = window.ghTherapyPoints.filter((pt) => String(pt.id) !== String(id));
@@ -2039,6 +2249,14 @@ ${perKgFormatted} mg/kg/d`;
     tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn) => {
       btn.addEventListener('click', function (ev) {
         const id = this.getAttribute('data-id');
+        /* P-GH-UNIEWAZNIENIE: „Usuń” punktu z wcześniejszej wizyty — tylko dymek z powodem. */
+        if (this.hasAttribute('data-gh-wczesniejszy')) {
+          ghPrzelaczDymek(this);
+          return;
+        }
+        if (ghOdmowUsunieciaWczesniejszego(id)) {
+          return;
+        }
         try {
           showDeleteConfirmOverlay(id);
         } catch {
@@ -2046,6 +2264,12 @@ ${perKgFormatted} mg/kg/d`;
         }
       });
     });
+    /* P-GH-UNIEWAZNIENIE */
+    try {
+      ghOdswiezUsuwanieWczesniejszych();
+    } catch (error) {
+      logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+    }
     tbody.querySelectorAll('.edit-gh-pt-btn').forEach((btn) => {
       btn.addEventListener('click', function (ev) {
         const id = this.getAttribute('data-id');
@@ -4806,6 +5030,37 @@ ${perKgFormatted} mg/kg/d`;
     }
   }
   bootGhTherapyMonitorModule();
+  /* P-GH-UNIEWAZNIENIE: wizyta otwarta, zapisana albo zakończona przy narysowanej tabeli — pochodzenie punktów od nowa.
+     Strażnik wizyty DocPro zmienia data-docpro-visit-mode przy każdej zmianie wizyty na Starcie. Strażnik wpisuje ten atrybut
+     także bez zmiany wartości, przy każdym przemalowaniu po zmianie kontrolek ramki (np. dymek tutaj) — liczy się tylko zmiana
+     wartości, inaczej dymek i strażnik pobudzałyby się nawzajem bez końca. */
+  try {
+    const ghOdNowa = function () {
+      const wizyta = ghWizytaOtwarta();
+      if (wizyta) {
+        ghWczesniejszeWizyty(wizyta, true);
+      } else {
+        ghWczesniejsze = null;
+      }
+      ghOdswiezUsuwanieWczesniejszych();
+    };
+    document.addEventListener('vilda:home-encounter-changed', ghOdNowa);
+    if (typeof MutationObserver === 'function' && document.documentElement) {
+      let ghTrybWizyty = document.documentElement.getAttribute('data-docpro-visit-mode');
+      new MutationObserver(() => {
+        const tryb = document.documentElement.getAttribute('data-docpro-visit-mode');
+        if (tryb !== ghTrybWizyty) {
+          ghTrybWizyty = tryb;
+          ghOdNowa();
+        }
+      }).observe(document.documentElement, {
+        attributes: true,
+        attributeFilter: ['data-docpro-visit-mode'],
+      });
+    }
+  } catch (error) {
+    logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+  }
   try {
     document.addEventListener('vilda:patient-loaded', function () {
       setTimeout(_consumeGhJump, 350);

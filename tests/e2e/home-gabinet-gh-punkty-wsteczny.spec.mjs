@@ -216,9 +216,10 @@ test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczn
   await expect(add).toBeDisabled();
   const note = 'Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.';
   await expect(add).toHaveAccessibleDescription(note);
-  await expect(block.locator('.vpt-ghp-note > span')).toHaveText(note);
-  // Bez „Nowa wizyta” i „Edytuj wizytę z …” w notce — te działania są w nagłówku Gabinetu (odstępstwo od R5, 2026-12-05).
-  await expect(block.locator('.vpt-ghp-note').getByRole('button')).toHaveCount(0);
+  // Powód w dymku przycisku (decyzja właściciela 2026-12-08, bez notki w bloku).
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText(note);
+  // Bez „Nowa wizyta” i „Edytuj wizytę z …” w powodzie — te działania są w nagłówku Gabinetu (odstępstwo od R5, 2026-12-05).
+  await expect(block.locator('.vpt-ghp-tip').getByRole('button')).toHaveCount(0);
   await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(block.locator('tbody [data-treatment-action="gh-edit"]')).toHaveCount(3);
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeEnabled();
@@ -391,7 +392,7 @@ test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji
   const [latest, older] = await visitRows(frame, id);
   const block = frame.locator(BLOCK);
   const retro = block.getByRole('button', { name: 'Dodaj punkt wsteczny' });
-  const note = block.locator('.vpt-ghp-note > span').first();
+  const note = block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip');
   // 5c: starsza wizyta w „Tylko odczyt”.
   await showSavedVisit(frame, id, older.visitId);
   await expect(block).toHaveAttribute('data-gh-points-state', '5');
@@ -483,7 +484,7 @@ test('przeładowanie widoku nieudane: „Zapisano poprawkę. Otwórz wizytę pon
   const retry = block.getByRole('button', { name: 'Odśwież widok wizyty' });
   await expect(retry).toBeVisible();
   // Notka bez „zmieniła się w innym miejscu” (to zmiana z tej karty); zmiany nieaktywne do przeładowania.
-  await expect(block.locator('.vpt-ghp-note > span').first()).toHaveText('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.');
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.');
   await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeDisabled();
   // Bez ponowienia automatycznego.
