@@ -8,7 +8,8 @@
 // sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
-import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import {
   BLOCK, DIALOG, GH, HEADER, NATIVE, point, setup, newVisit, editVisit, openTreatment, encounter, visitRows, visitRow,
@@ -213,9 +214,14 @@ test('ostatni punkt w otwartej wizycie: „Usuń punkt” nieaktywny z widocznym
   const dialog = await openEdit(frame, 'fikc-ost-1');
   const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
   await expect(remove).toBeDisabled();
-  await expect(remove).toHaveAccessibleDescription('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+  await expect(remove).toHaveAccessibleDescription('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
   await expect(dialog.locator('.vpt-ghp-delete-why')).toBeVisible();
-  await expect(dialog.locator('.vpt-ghp-delete-why')).toHaveText('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+  await expect(dialog.locator('.vpt-ghp-delete-why')).toHaveText('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
+  // R-01 (2026-12-07): powód nie odsyła do „Tylko odczyt” (tam nie ma już zmian punktów) i obiecuje poprawę w tym oknie —
+  // pola punktu i „Zapisz zmiany” są dostępne.
+  await expect(dialog.locator('.vpt-ghp-delete-why')).not.toContainText('Tylko odczyt');
+  await expect(dialog.getByLabel('Wzrost (cm)', { exact: true })).toBeEditable();
+  await expect(dialog.getByRole('button', { name: 'Zapisz zmiany' })).toBeEnabled();
 });
 
 test('edycja najnowszej wizyty: punkt wsteczny i edycja punktu — jeden zapis wizyty (nowa rewizja), „Wskaźniki przeliczone.”, bez stanu 6; edycja starszej wizyty (stan 8): wsteczny i „Edytuj” nieaktywne z powodem T4', async ({ page }) => {
@@ -520,7 +526,8 @@ test('„Tylko odczyt”: usunięcie ostatniego punktu działa — po przeładow
   // żadna pamięć przeglądarki nie ma usuniętego punktu.
   await expect.poll(() => sladZ(frame), { timeout: 10_000, message: 'pamięć przeglądarki bez usuniętego punktu' }).toEqual([]);
   // F5: po odtworzeniu strony żadna kopia nie przywraca usuniętego punktu.
-  await page.reload();
+  // Klucz sejfu żyje tylko w pamięci dokumentu: po F5 to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload());
   await readyForPatient(page);
   await page.waitForTimeout(2_000);
   const afterReload = await copies(page);

@@ -5,6 +5,7 @@ import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 import { fixturePreferences, loadPatient as loadPatientBase, readyForPatient, shellFrame } from './centile-live-fixture.mjs';
 
 const PASSWORD = 'Fikcyjny#ClearCurrent2026!aA';
+export const CLEAR_ACCOUNT_PASSWORD = PASSWORD;
 export const CLEAR_DIALOG = /^Zapisać (wpisane dane|zmiany) przed wyczyszczeniem\?$/u;
 
 export const CLOSE_PATIENT = 'Zamknij kartę pacjenta';
@@ -121,7 +122,9 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
   await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, route => {
     const request = route.request(), url = new URL(request.url());
     const endpoint = url.pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
-    const status = request.method() === 'OPTIONS' ? 204 : endpoint === 'entitlement' ? 200 : 404;
+    // A fictional PRO account gets no 'free' answer from its fictional server: every sign-in after a full navigation
+    // checks the plan again (#1217), and 'free' would send an idle form back to the basic calculator.
+    const status = request.method() === 'OPTIONS' ? 204 : endpoint === 'entitlement' && !pro ? 200 : 404;
     network.push({ method: request.method(), endpoint: '/fictional/' + endpoint, status });
     return route.fulfill({ status, headers: { 'access-control-allow-origin': '*',
       'access-control-allow-headers': '*', 'content-type': 'application/json' },

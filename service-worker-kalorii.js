@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.702';
+const SW_VERSION = '1.1.704';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -98,6 +98,8 @@ const SW_FETCH_CACHE_STRATEGY_AUDIT = Object.freeze({
 const CORE_SHELL_URLS = [
   ROOT_DOCUMENT,
   '/manifest.json',
+  // P-POWLOKA-DOMYSLNA: index.html sends bare visits to app.html#/start, so the shell document is required too.
+  '/app.html',
   '/vilda_clinical_crypto.js?v=1',
   '/vilda_clinical_crypto.js?v=2',
   '/vilda_patient_checkpoint_store.js?v=1',
@@ -2811,6 +2813,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=386',
   '/vilda_chrome.js?v=387',
   '/vilda_chrome.js?v=388',
+  '/vilda_chrome.js?v=389',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3168,6 +3171,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_therapy_resource_audit.js?v=37',
   '/vilda_gh_therapy_resource_audit.js?v=38',
   '/vilda_gh_therapy_resource_audit.js?v=39',
+  '/vilda_gh_therapy_resource_audit.js?v=40',
   '/vilda_app_helpers.js',
   '/vilda_app_helpers.js?v=2',
   '/vilda_app_helpers.js?v=3',
@@ -3616,6 +3620,7 @@ const CORE_SHELL_URLS = [
   '/ios26-ui.js?v=47',
   '/ios26-ui.js?v=48',
   '/ios26-ui.js?v=49',
+  '/ios26-ui.js?v=50',
   '/tutorial.js?v=6',
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
@@ -3777,6 +3782,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=13',
   '/vilda_patient_treatment_ui.js?v=14',
   '/vilda_patient_treatment_ui.js?v=15',
+  '/vilda_patient_treatment_ui.js?v=16',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -3790,6 +3796,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=2',
   '/vilda_gh_punkty_karta.js?v=3',
   '/vilda_gh_punkty_karta.js?v=4',
+  '/vilda_gh_punkty_karta.js?v=5',
   '/vilda_home_patient_native_note.js?v=1',
   '/vilda_home_patient_native_note.js?v=2',
   '/vilda_home_patient_native_note.js?v=3',
@@ -4736,6 +4743,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=102',
   '/vilda_shell.js?v=103',
   '/vilda_shell.js?v=104',
+  '/vilda_shell.js?v=105',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -6520,6 +6528,10 @@ function copyHeadersForSyntheticResponse(response) {
 // stored HTML unmarked. Only the worker serving this navigation can authorize it.
 const HOME_ENTRY = '<script data-vilda-home-entry>';
 const ACTIVE_HOME_ENTRY = '<script data-vilda-home-entry data-vilda-home-worker>';
+// P-POWLOKA-DOMYSLNA: index.html redirects a page served by a worker only when the script carries this mark.
+// Only a worker with app.html in CORE_SHELL_URLS adds it; an older worker serves index.html unmarked.
+const SHELL_DEFAULT = '<script data-vilda-shell-default>';
+const ACTIVE_SHELL_DEFAULT = '<script data-vilda-shell-default data-vilda-shell-worker>';
 
 // These are the published PR #1100 documents. Only these exact bytes have
 // the compatible vault and visit modules if a rollback replaces the origin
@@ -6579,6 +6591,7 @@ async function homeNavigationResponse(response, path) {
   let marked;
   if (html.includes(HOME_ENTRY)) {
     marked = html.replace(HOME_ENTRY, ACTIVE_HOME_ENTRY);
+    if (path === ROOT_DOCUMENT) marked = marked.replace(SHELL_DEFAULT, ACTIVE_SHELL_DEFAULT);
   } else {
     const bytes = await response.clone().arrayBuffer();
     const digest = await self.crypto.subtle.digest('SHA-256', bytes);
@@ -8448,8 +8461,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-a7220912172f.json",
-  "sha256": "a7220912172f8d2d6133e8481232adb75dba09f1a5511b862a56fa184c68113e",
+  "url": "/runtime/visit-ui-precache/precache-d2ece1408452.json",
+  "sha256": "d2ece140845261048b8c80d039332723e494e53061788a9b081dd12c7b4cc581",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=5",
@@ -8457,7 +8470,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_przerwana_praca.js?v=2",
-      "sha256": "e77121faf6aa893ca37ba94bf2910623aa75cab014eb142b3fe172581504e606"
+      "sha256": "1fc3f1fe69b249d0d977dd6f96529e244f5d79ef39401d5f3bed6763ce025004"
     },
     {
       "url": "/vilda_visit_context.js?v=2",
@@ -8580,16 +8593,16 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "db7bc5949b6220ec98daaa0885bd045bf60645cb2b0f67b76b1d145495bea071"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=15",
-      "sha256": "74511b3c4a61e91ddc17a58b4f4518ed67bcd6a7b77e86d369ff911d165f20e3"
+      "url": "/vilda_patient_treatment_ui.js?v=16",
+      "sha256": "d9afb63678d9963c3a9171fb1f6525d6ae96369c6018f864008a2cd282119f45"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=9",
       "sha256": "df0ad30959cf1d2e11a6a51bfdb2f55a9f5518f7780cb74db55a980d61dab2e9"
     },
     {
-      "url": "/vilda_gh_punkty_karta.js?v=4",
-      "sha256": "409b4e40b3f9fc0355a0fa2ddcbd15949d16c411ab2ce8c15a0fb962557d910e"
+      "url": "/vilda_gh_punkty_karta.js?v=5",
+      "sha256": "edd2399af2988edcbc0720408b99076e6fd48a104108e0884c3d3f2e97a9114a"
     },
     {
       "url": "/vilda_home_patient_native_note.js?v=3",

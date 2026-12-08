@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA, PORTRAIT_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 // P-MENU-OBROT: native CSS env() and real pages, with only the physical orientation
@@ -58,7 +59,8 @@ async function prepare(page, { shell = false, docpro = false, pwa = false } = {}
   const cdp = await emulatePhone(page, { width: 440, height: 956 });
   let { frame } = await createFictionalVault(page, { shell });
   if (docpro) {
-    await page.goto('/docpro.html', { waitUntil: 'load' });
+    // Pełna nawigacja kończy sesję dokumentu: to samo fikcyjne konto loguje się ponownie (#1217).
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
     await readyForPatient(page);
     const confirmation = page.locator('#professionalConfirmBtn');
     if (await confirmation.isVisible()) await confirmation.click();

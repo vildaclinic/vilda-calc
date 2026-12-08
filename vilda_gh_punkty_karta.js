@@ -224,8 +224,10 @@
     // Tekst wykonawcy przyjęty przez właściciela 2026-12-04.
     odswiezWidok: 'Odśwież widok wizyty',
     // Usunięcie, po którym lista otwartej wizyty byłaby pusta (sonda K0, C3; decyzja właściciela 11 A z 2026-12-04 —
-    // nieaktywne, DECYZJE.usuwanieOstatniegoWWizycie): tekst wykonawcy przyjęty przez właściciela 2026-12-04.
-    ostatniWWizycie: 'Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.',
+    // nieaktywne, DECYZJE.usuwanieOstatniegoWWizycie). Od R-01 (2026-12-07) „Tylko odczyt” nie ma zmian punktów, więc tekst
+    // nie odsyła już tam (dawniej: „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.”). Tekst wykonawcy
+    // z 2026-12-07 — do akceptacji właściciela w PR.
+    ostatniWWizycie: 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.',
     // Zapisany wiersz wizyty ma inną listę punktów niż ostatnia lista zapisana przez Kartę w tej wizycie (sonda K0, C3;
     // decyzja 11 A z 2026-12-04). Tekst wykonawcy przyjęty przez właściciela 2026-12-04.
     zapisBezZmiany: 'Wizyta zapisała się bez zmiany punktów. Sprawdź listę i wprowadź zmianę ponownie.',
@@ -238,7 +240,8 @@
       innaLista: 'Nie usunięto: lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.',
       zablokowana: 'Nie usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.',
       brakModulow: 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę.',
-      ostatniWWizycie: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.'
+      // R-01 (2026-12-07): bez odesłania do „Tylko odczyt”; tekst wykonawcy do akceptacji właściciela w PR.
+      ostatniWWizycie: 'Nie usunięto: jedynego punktu na liście nie można usunąć.'
     }),
     // Zapis poprawki („Tylko odczyt”) przerwany zamknięciem okna przez gospodarza (przebudowa Karty, odtworzenie wspólnego
     // stanu — np. przejście do bazy pacjentów z DocPro w powłoce): wynik ustala odczyt wiersza wizyty (ustalPrzerwana).

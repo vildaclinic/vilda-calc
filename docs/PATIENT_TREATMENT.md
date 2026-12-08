@@ -246,7 +246,9 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   do innego miesiąca. Miesiąc z dwoma różnymi pomiarami nie przyjmie żadnego punktu: „W tym
   miesiącu wieku są już różne pomiary: … oraz …. Zmień wiek.” (wariant do akceptacji).
 - Usunięcie ostatniego punktu w otwartej wizycie — nieaktywne z powodem (decyzja właściciela
-  2026-12-04, 11 A); w „Tylko odczyt” działa.
+  2026-12-04, 11 A): „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym
+  oknie.” (tekst od 2026-12-07, do akceptacji). Od R-01 „Tylko odczyt” nie ma usuwania, więc
+  w Karcie nie ma dziś drogi do pustej listy punktów.
 - Telefon (≤ 600 px): okna punktu wstecznego i edycji są arkuszem; pole „Program” pokazuje sam
   kod programu (np. „SNP”), a mały tekst nagłówka — imię pacjenta: „{pacjent} · uzupełnienie
   dokumentacji” albo „{pacjent} · punkt z {wiek}” (długie imię skrócone wielokropkiem).

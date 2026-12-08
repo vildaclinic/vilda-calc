@@ -407,3 +407,53 @@ it('potwierdzony zapis utrwala ostatnią zmianę pola przed opóźnionym autosav
   const saved = await vault.decryptPayloadForCurrentUser(box.iv, box.data);
   expect(saved.session.vildaMainSessionV1).toBe('151');
 });
+
+it('wyczyszczenie formularza usuwa od razu zapieczętowaną kopię karty; zapis sprzed wyczyszczenia jej nie wskrzesza', async () => {
+  vi.useFakeTimers({ now: NOW });
+  const a = atrapa(), p = a.win.VildaPersistence, vault = a.win.VildaVault;
+  const key = 'vilda-cold-tab-work-v1', sluchacze = {};
+  a.win.addEventListener = (t, f) => { (sluchacze[t] ||= []).push(f); };
+  const wyczysc = () => (sluchacze['vilda:user-state-cleared'] || []).forEach(f => f({}));
+  let pacjent = 'fikcyjny-p1';
+  p.COLD_WORK_KEYS = { markers: ['vildaCurrentPatientId'], forms: [] };
+  p.readColdTabWork = () => ({ session: { vildaCurrentPatientId: pacjent }, scoped: {} });
+  a.zaloguj('fikcyjny-lekarz');
+  const api = zaladuj(a);
+  const sameOwner = () => vault.getCurrentUser()?.userId === 'fikcyjny-lekarz';
+  const odczyt = async () => {
+    const box = JSON.parse(a.ss.getItem(key));
+    return (await vault.decryptPayloadForCurrentUser(box.iv, box.data)).session.vildaCurrentPatientId ?? null;
+  };
+  expect(await api.sealTabBeforeNavigation(sameOwner)).toBe(true);
+  expect(await odczyt()).toBe('fikcyjny-p1');
+
+  // Szyfrowanie rozpoczęte przed wyczyszczeniem kończy się po nim i nie zapisuje kopii.
+  const encrypt = vault.encryptPayloadForCurrentUser, gate = Promise.withResolvers(), started = Promise.withResolvers();
+  vault.encryptPayloadForCurrentUser = async payload => { started.resolve(); await gate.promise; return encrypt(payload); };
+  pacjent = 'fikcyjny-p1-zmieniony';
+  api.tabWorkWritten();
+  await started.promise;
+  pacjent = null;
+  wyczysc();
+  expect(a.ss.getItem(key)).toBeNull();
+  gate.resolve();
+  vault.encryptPayloadForCurrentUser = encrypt;
+  expect(await api.sealTabBeforeNavigation(sameOwner)).toBe(true);
+  expect(await odczyt()).toBeNull();
+});
+
+it('kopia karty czekająca na odtworzenie po zalogowaniu nie znika przy czyszczeniu formularza przy logowaniu', async () => {
+  vi.useFakeTimers({ now: NOW });
+  const a = atrapa(), p = a.win.VildaPersistence;
+  const key = 'vilda-cold-tab-work-v1', sluchacze = {};
+  a.win.addEventListener = (t, f) => { (sluchacze[t] ||= []).push(f); };
+  p.COLD_WORK_KEYS = { markers: ['vildaCurrentPatientId'], forms: [] };
+  p.readColdTabWork = () => ({ session: { vildaCurrentPatientId: null }, scoped: {} });
+  const czekajaca = JSON.stringify({ v: 1, userId: 'fikcyjny-lekarz', tabId: 'karta-teraz',
+    expiresAtISO: new Date(NOW.getTime() + 600000).toISOString(), iv: 'iv', data: '{}' });
+  a.ss.setItem(key, czekajaca);
+  a.zaloguj('fikcyjny-lekarz');
+  zaladuj(a);
+  (sluchacze['vilda:user-state-cleared'] || []).forEach(f => f({}));
+  expect(a.ss.getItem(key)).toBe(czekajaca);
+});

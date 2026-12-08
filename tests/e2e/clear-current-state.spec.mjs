@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { fixturePreferences } from '../support/centile-live-fixture.mjs';
-import { CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, cancelThenDiscard, clearFromMenu, expectPubertyCleared, fillValidPatient,
+import { fixturePreferences, renewFictionalPlan } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { CLEAR_ACCOUNT_PASSWORD, CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, cancelThenDiscard, clearFromMenu, expectPubertyCleared, fillValidPatient,
   finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount,
   openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
@@ -53,7 +54,7 @@ for (const item of [
     }
     await cancelThenDiscard(owner, item);
     if (item.axis === 'G') {
-      await page.reload({ waitUntil: 'load' }); await readyClearPage(page);
+      await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyClearPage(page);
       await expectPubertyCleared(page);
     }
   });
@@ -104,14 +105,15 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
   // DocPro grants the fictional account its required PRO access. Exercise
   // both free calculators first, then the local DocPro close on a saved card.
   for (const path of ['/index.html', '/kalkulator-klirens.html', '/docpro.html']) {
-    if (!page.url().endsWith('/index.html')) { await page.goto('/index.html', { waitUntil: 'load' }); await readyClearPage(page); }
+    // Każda pełna nawigacja kończy sesję dokumentu: to samo fikcyjne konto loguje się ponownie (#1217).
+    if (!page.url().endsWith('/index.html')) { await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' })); await readyClearPage(page); }
     await readyClearPage(page);
     await loadPatient(page, patientId, 'restore');
     await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
     if (path !== '/index.html') {
       // The real entitlement survives the standalone DocPro → Gabinet navigation.
       if (path === '/docpro.html') await fixturePreferences(page, {pro: true});
-      await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page);
+      await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto(path, { waitUntil: 'load' })); await readyClearPage(page);
       if (path === '/docpro.html') await prepareDocProUserFlow(page);
     }
     await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
@@ -135,8 +137,13 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
     } else if (path === '/docpro.html') {
       const close = page.locator('#clearAllDataBtn');
       await expect(close).toHaveAccessibleName(CLOSE_PATIENT);
-      await close.click();
-      await page.waitForURL(/\/index\.html#gabinet$/u, { waitUntil: 'load' });
+      // Zamknięcie pacjenta w samodzielnym DocPro przechodzi na index.html: pełna nawigacja, ponowne logowanie (#1217).
+      await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, async () => {
+        await close.click();
+        await page.waitForURL(/\/index\.html#gabinet$/u, { waitUntil: 'load' });
+      });
+      // The fictional plan of this document follows the new sign-in (the start of the document preceded it).
+      await renewFictionalPlan(page);
       await readyClearPage(page);
       await expect(page.locator('[data-vhome-screen="office"]')).toBeVisible();
       await expect(page.getByRole('dialog', { name: CLOSE_DIALOG })).toHaveCount(0);
@@ -175,7 +182,7 @@ test('restoring the loaded record preserves a saved default PAL through Klirens 
   await readyClearPage(page);
   await expect(page.locator('#palFactor')).not.toHaveValue('');
   await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
-  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await readyClearPage(page);
   await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).toBe('saved');
   // P-KLIRENS-WYCZYSC: pacjenta w Klirensie czyści „Wyczyść” w menu (przycisk na stronie zostawia pacjenta).

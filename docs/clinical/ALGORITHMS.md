@@ -37133,6 +37133,51 @@ względem `audyt` `ae26e072`.
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
 ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
+## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.702, `vilda_shell.js` 104, `vilda_chrome.js` 388, `ios26-ui.js` 50, 2026-12-05)
+
+**Zmiana kliniczna: NIE (zmiana funkcjonalna: nawigacja); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, sejf, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-05 („2a”: przekierować każdego, kto otwiera stronę główną; „3a”: zastąpić przełącznik „Szybki dock (wersja testowa)” przełącznikiem „Otwieraj stronę główną w powłoce aplikacji”, po makiecie) po pytaniu: „jak wejdę na stronę …/vilda-calc/index.html i się zaloguję i kliknę na Szybka ścieżka … to nadal jestem na stronie index.html — tak ma być? kiedy się włącza ta powłoka?”.
+
+**Co było.** Powłoka `app.html` otwierała się z ekranu początkowego (`start_url` `app.html#/start` w `manifest.json`), z menu bocznego (przekazanie do powłoki w `vilda_chrome.js`) i z docka. Wejście z zakładki albo wpisanego adresu (adres katalogu, `index.html`) zostawiało samodzielną stronę główną: bez paneli i bez „Dodaj wyniki badań” w pokwitowaniu Szybkiej ścieżki (`docs/HOME_WORKSPACE_ROLLOUT.md`, „Informacja do wydania: wyniki badań z pokwitowania Szybkiej ścieżki”).
+
+**Co jest.**
+- `index.html`: synchroniczny skrypt `<script data-vilda-shell-default>` w `<head>`, trzeci po `data-vilda-home-entry` i `data-vilda-frame-access`, przed analityką i resztą strony; wyłącznie ASCII. Jedna decyzja, bez nasłuchów: `location.replace('app.html#/start')` — jeden dodatkowy dokument, bez wpisu `index.html` w historii („Wstecz” wraca na stronę sprzed wejścia). Przekierowanie tylko wtedy, gdy spełnione są wszystkie warunki:
+  - okno główne (panel Start `index.html?embedded=1` i każda inna ramka zostają);
+  - `http:` albo `https:`, adres katalogu albo `index.html`, bez zapytania i bez kotwicy (`#gabinet`, powrót z wyszukiwania, debug);
+  - nie robot wyszukiwarki ani podglądu linku (`navigator.userAgent`: Googlebot i pozostałe narzędzia Google, Bingbot, Applebot, DuckDuckBot, YandexBot, Baiduspider, PetalBot, SeznamBot, Slurp, podglądy Facebooka, X, LinkedIn, Slacka i Discorda) — decyzja właściciela z 2026-12-07 (wariant a). Robot widzi kanoniczną stronę główną z opisem i `robots`; zwykłe przeglądarki, także telefony z „bot” w nazwie modelu (np. CUBOT), przechodzą;
+  - zwykła nawigacja — nie „Wstecz”/„Dalej”, nie przeładowanie — i wpis historii bez stanu;
+  - przeglądarka online;
+  - stronę podała sieć albo service worker, który zna tę zmianę (znak `data-vilda-shell-worker`, niżej);
+  - powłoka nie jest wyłączona awaryjnie (`localStorage` `vilda-spa-shell-v1` = `off`, ten sam klucz co przekazanie z menu i dock);
+  - ani to urządzenie (Ustawienia: `localStorage` `vilda-start-shell-v1` = `off`), ani ta karta (`?standalone=1` zapisuje ten klucz w `sessionStorage`) nie wybrały samodzielnej strony;
+  - nie przeglądarka sterowana automatem (`navigator.webdriver`), chyba że test włączył zmianę (`vilda-start-shell-v1` = `on`; `TESTING.md`);
+  - bezpiecznik: przekierowanie stawia w `sessionStorage` `vilda-start-shell-boot-v1`, a zdejmuje go `vilda_shell.js` po starcie powłoki. Gdy znacznik został (powłoka nie wystartowała), kolejne wejście w tej karcie zostaje na `index.html`.
+  Każdy wyjątek (zablokowana pamięć, nietypowy host) — strona zostaje. Skrypt nie czyta sejfu, PRO ani synchronizacji.
+- Pętla niemożliwa: `app.html` przy starcie nie przechodzi na `index.html`, a bezpiecznik zatrzymuje kolejną próbę po nieudanym starcie. Zagnieżdżenie niemożliwe: panel Start jest w ramce.
+- `service-worker-kalorii.js`: `/app.html` w `CORE_SHELL_URLS` (wymagany przy instalacji jak `index.html`; zostaje też w `OPTIONAL_DOCUMENTS`, więc `DOCUMENT_PATHS` bez zmian). `homeNavigationResponse` dopisuje znak `data-vilda-shell-worker` tylko w `index.html` (`ROOT_DOCUMENT`). Strona podana przez starszego workera, który nie gwarantuje `app.html` w pamięci, nie ma znaku i zostaje na miejscu; po aktualizacji workera przekierowanie działa.
+- „Start” w menu bocznym samodzielnej strony (`vilda_chrome.js`, przekazanie do powłoki) i w dolnym docku (`ios26-ui.js`) idzie za tym samym wyborem: przy `vilda-start-shell-v1` = `off` (urządzenie albo karta) link zostaje na `index.html`, który wtedy zostaje samodzielny. Menu czyta wybór przy każdym kliknięciu; dock — przy budowie i ponownie przy każdym użyciu „Start” (dotknięcie, kliknięcie, fokus, środkowy przycisk, menu kontekstowe), po powrocie na stronę z historii i po zmianie w innej karcie, więc wyłączenie w Ustawieniach działa od razu, bez przeładowania. Bez tego wyboru — bez zmian: menu i dock otwierają `app.html#/start`. W samej powłoce „Start” w docku przy wyborze samodzielnej strony wskazuje `index.html`, a powłoka przejmuje ten link jak dotąd i przełącza na panel Start. Pozostałe narzędzia zachowują przekazanie do powłoki; awaryjny klucz `vilda-spa-shell-v1` działa jak dotąd.
+- `vilda_shell.js`: „Otwórz bezpośrednio” na ekranie błędu panelu Start otwiera `index.html?standalone=1` (sam `index.html` odesłałby kartę z powrotem do powłoki); po starcie powłoki zdejmuje znacznik bezpiecznika.
+- `ustawienia.html`, sekcja „Nawigacja” (dawniej „Nawigacja mobilna” z chipem „Mobile” i pozycją „Mobile” w bocznej nawigacji Ustawień; teraz „Nawigacja” w obu miejscach, ikona `navigation`, bez chipu): przełącznik „Otwieraj stronę główną w powłoce aplikacji” zamiast „Szybki dock (wersja testowa)”, który zapisywał `on`, a czytane było tylko `off`. Domyślnie włączony i niczego nie zapisuje; wyłączenie zapisuje `off` na tym urządzeniu. Opis pod przełącznikiem (adres, zakładka, „Start” w menu i docku); przypis sekcji: dock i strzałka dotyczą telefonu, tabletu i wąskiego okna, otwieranie strony głównej w powłoce — każdego urządzenia. Awaryjny klucz powłoki (`vilda-spa-shell-v1`) zostaje poza Ustawieniami. Makieta (komputer i telefon, przed i po) przekazana właścicielowi 2026-12-05. Podgląd design systemu `SettingItem` i jego README zaktualizowane (trzeci wiersz podglądu nadal pokazuje stan zablokowany).
+- `app.html`: ikony (`apple-touch-icon`, ikony karty) i nazwa `apple-mobile-web-app-title` jak w `index.html`, adresami względnymi — stronę dodaje się teraz do ekranu początkowego zwykle z powłoki. Pasek stanu i kolor motywu powłoki bez zmian.
+
+**Ograniczenia.**
+- Pierwsze wejście pobiera jeden dodatkowy dokument HTML (`index.html` przerwany w `<head>`, potem `app.html`).
+- Samodzielna strona główna zostaje offline, po stronie podanej przez starszego workera (do jego aktualizacji), w plikach lokalnych (`file:`), w ramce (w tym podgląd eksportu `tools/home-preview`) i po nieudanym starcie powłoki w tej karcie.
+- Inne strony otwarte wprost (np. `terminarz.html` z zakładki) — bez zmian, zostają samodzielne.
+- Drogi, które z samodzielnej strony przechodzą na sam `index.html`, kończą teraz w powłoce, na panelu Start: wybór pacjenta z „Pacjenci” (zaszyfrowany zamiar wczytania przejmuje panel Start), usunięcie konta i blokada samodzielnej strony (Start z ekranem logowania). Wybór pacjenta w powłoce sprawdza test e2e (niżej); pozostałe istniejące testy e2e tych dróg działają pod bramką automatu, czyli na samodzielnej stronie.
+- Wybór w Ustawieniach dotyczy tylko tego urządzenia i tej przeglądarki (`localStorage`).
+- Wyszukiwarki (decyzja właściciela z 2026-12-07, wariant a): znane roboty wyszukiwarek i podglądów linków zostają na `index.html`, stronie kanonicznej (`https://wagaiwzrost.pl/`, `robots: index, follow`); `app.html` nie ma opisu, adresu kanonicznego ani `robots`. Lista rozpoznaje roboty po nazwie w `User-Agent`; robot spoza listy, który wykonuje JavaScript, przejdzie do powłoki jak przeglądarka.
+
+**Walidacja.**
+- `tests/unit/powloka-domyslna.test.mjs` (45 testów): skrypt wycięty z `index.html` i wykonany w `vm` z atrapą okna — przekierowanie dla `/`, `/index.html`, `/vilda-calc/`, `/vilda-calc/index.html` i `127.0.0.1` (z `replace`, bez wpisu w historii, ze znacznikiem bezpiecznika); 17 przypadków „zostaje” plus 7 robotów (Googlebot na telefonie i komputerze, Search Console, Bingbot, Applebot, YandexBot, podgląd Facebooka); 3 przeglądarki ludzi, w tym telefon CUBOT, przechodzą (inna strona, `index.htm`, `file:`, ramka, zapytanie, kotwica, „Wstecz/Dalej”, przeładowanie, stan historii, offline, stary worker, wyłączona powłoka, wybór urządzenia, wybór karty, automat, bezpiecznik, zablokowana pamięć); `?standalone=1` pamiętane tylko w karcie; worker ze znakiem i brak workera; zgoda testu. Położenie skryptu (trzeci w `<head>`, tylko w `index.html`), samo ASCII, brak nasłuchów i odczytów sejfu/PRO/synchronizacji. Worker: `/app.html` w rdzeniu i w `DOCUMENT_PATHS`, znak tylko w `index.html`, a pomocnik testów offline (`tests/support/worker-navigation-bytes.mjs`) oczekuje tych samych bajtów co `homeNavigationResponse`. `vilda_shell.js`: „Otwórz bezpośrednio” i zdjęcie bezpiecznika po starcie. „Start” w menu (`vilda_chrome.js`) i w docku (`ios26-ui.js`): łatka czyta oba miejsca wyboru i dotyczy tylko Startu; dock czyta wybór ponownie przy użyciu linku, po `pageshow` i zdarzeniu `storage`. Ustawienia: skrypt przełącznika wykonany w `vm` — domyślnie włączony, `off` po wyłączeniu, nic po włączeniu, klucz awaryjny nietknięty.
+- `tests/e2e/powloka-domyslna.spec.mjs` (10 testów, komputer) i `tests/e2e/powloka-domyslna-mobile.spec.mjs` (2, telefon), prawdziwa powłoka, fikcyjne konto i fikcyjna pacjentka: bez zgody testu automat zostaje na `index.html`; Googlebot (`User-Agent`) zostaje na `index.html` z adresem kanonicznym także po zgodzie testu, jednym dokumentem (bez zmiany w `index.html` test czerwony); `/` i `/index.html` → `app.html#/start` dokładnie dwoma dokumentami głównymi, bezpiecznik zdjęty, panel Start na `index.html?embedded=1`, „Wstecz” wraca na stronę sprzed wejścia; zostaje przy `?standalone=1` (także przy kolejnym wejściu w karcie), `#gabinet` (jeden dokument) i wyłączonej powłoce; przeładowanie zostaje; bezpiecznik — przy zablokowanym `vilda_shell.js` karta trafia do `app.html` ze znacznikiem, a następne wejście zostaje na `index.html` jednym dokumentem; Ustawienia — „Nawigacja” w bocznej nawigacji i w nagłówku sekcji, przełącznik domyślnie włączony, „Start” w menu bocznym otwiera powłokę, a po wyłączeniu `index.html` jednym dokumentem, `/` i `/index.html` zostają; scenariusz właściciela — nowa karta, `index.html`, logowanie w powłoce, zapis Szybkiej ścieżki i „Dodaj wyniki badań” w pokwitowaniu; wybór pacjenta B w „Pacjenci” na samodzielnych Notatkach (wczytany A) — `index.html` i `app.html` dwoma dokumentami, panel Start wczytuje B (`vildaCurrentPatientId`, `lastLoadedData`, sesja główna, pole nazwiska), zamiar wczytania zdjęty, zapisane rekordy A i B bez zmian; telefon — Start w powłoce, zalogowany, bez poziomego przewijania, oraz „Start” w docku samodzielnej strony: `app.html#/start`; po wyłączeniu przełącznika w tych samych Ustawieniach dotknięcie „Start” bez przeładowania otwiera `index.html` jednym dokumentem, a na tej samodzielnej stronie „Start” w docku to `index.html` oznaczony jako bieżąca strona; strona zbudowana po zmianie pokazuje `index.html`, a pozostałe pozycje docka dalej prowadzą do powłoki. Przebieg lokalny (Chromium, `desktop-chromium` i `mobile-chromium`) razem z testami offline Klirensu (pH/DZM, Ca/Cit, KTV), `home-entry-rollout`, `powloka-odnosniki-nowe-karty`, `powloka-wskazanie-kliniczne`, `compact-start-footer`, `baza-pacjentow-nawigacja` i `dymki-mobile`: 51 z 53. Dwa czerwone (`home-entry-rollout.spec.mjs:50`, wycofanie do `b401713f` kończy się zablokowanym sejfem; `powloka-wskazanie-kliniczne.spec.mjs:116`, powłoka nie pobiera panelu lab przed kliknięciem baneru) padają identycznie na czystym `origin/audyt` (`5d6fcef`) i w nocnym pełnym przebiegu CI na `audyt` (`3d09ddf2`, 2026-12-05) — nie wynikają z tej zmiany. Po poprawce docka (odczyt przy użyciu) drugi przebieg lokalny: `powloka-domyslna` (komputer i telefon), `ustawienia-nawigacja`, `sidebar-navigation-stability`, `menu-motion-mobile`, `przypomnienia-karta-okno-dock`, `powloka-menu-focus-mobile`, `ui-intent-native-producers` i `klirens-ph-dzm-offline` — 56 z 57. Czerwony `ui-intent-native-producers.spec.mjs:123` pada identycznie na czystym `origin/audyt`: lokalny Chromium podaje przy pominiętym przejściu widoku komunikat „Transition was skipped. skipTransition() called”, a test oczekuje „Transition was skipped”.
+- Kontrola negatywna: test jednostkowy na `index.html` z `origin/audyt` nie znajduje skryptu. Testy e2e z `index.html` z `origin/audyt` (reszta zmian bez zmian): 6 z 9 pierwotnych testów czerwonych; zielone zostają 3, które pilnują zachowanych dróg (automat bez zgody, przeładowanie, wyłączony przełącznik). Mutacje łatek „Start”: bez łatki w `vilda_chrome.js` test Ustawień czerwony (menu po wyłączeniu nadal otwiera powłokę); bez odczytu przy użyciu „Start” w docku test telefonu czerwony (dotknięcie po wyłączeniu otwiera powłokę); bez odczytu przy budowie docka test telefonu czerwony („Start” na samodzielnej stronie głównej nie jest bieżącą stroną).
+- Zaktualizowane asercje istniejących testów (przyczyna: `/app.html` celowo w rdzeniu i w `OPTIONAL_DOCUMENTS`; znak workera w `index.html`): `tests/unit/sw-precache-stron.test.mjs` — kolejka opcjonalna zaczyna się od dokumentów spoza rdzenia; `tests/support/worker-navigation-bytes.mjs` — oczekiwane bajty `index.html` podanego przez worker zawierają też znak `data-vilda-shell-worker`; pozostałe asercje bez zmian.
+- Design system: `npm run design-system -- --strict` i kontrola podglądu `SettingItem` bez uwag.
+
+**Wersje.** `vilda_shell.js` 103 → 104 (+ `app.html`), `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, `vilda_gh_therapy_resource_audit.js` 39 → 40 (zawiera odwołanie do `ios26-ui.js`), wpisy precache (append-only), `SW_VERSION` 1.1.701 → 1.1.702 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `vilda_smoke_tests.js`, `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`15ed122`, po scaleniu #1210 i #1190).
+
+**Decyzje właściciela z 2026-12-07.** Wyszukiwarki: wariant a (pomijanie znanych robotów, wyżej); nowe wzorce zrzutów Ustawień (sekcja „Nawigacja”, +16 px) zaakceptowane i zapisane workflowem „Odśwież wzorce wyglądu” w `83ed126` z przebiegu „Wygląd” dla `3b292da` (4 zrzuty z komputera: `ustawienia--jasny`, `--szklo-4`, `--kontrast-2`, `--ciemne-tlo-1`; 2992 → 3008 i 3040 → 3056 px; pozostałe strony i telefon bez różnic). **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
+
 ## „Wychodzę” w DocPro i ikony stron zostają w aplikacji (P-WYJSCIE-W-APLIKACJI, SW 1.1.700, `vilda_professional_module.js` 17, 2026-12-05)
 
 **Zmiana kliniczna: NIE.** Nawigacja i adresy plików; obliczenia, progi i treść DocPro bez zmian.
@@ -47824,7 +47869,7 @@ punkt” w oknie edycji; stan liczy się przy rysowaniu, ponownie w chwili klikn
 | 9 | pomiar wizyty niegotowy | nieaktywne, `aria-busy` | — | „Trwa przygotowanie danych wizyty. Spróbuj za chwilę.” |
 | 9–13 | otwarta wizyta (pomiar niekompletny, miesiąc zajęty, przerwa — nie blokują zmian) | aktywne | wizyta | powód przycisku „z tej wizyty”, gdy jest |
 | + | (zmiany aktywne) powtórzony identyfikator na liście | wsteczny aktywny, każde „Edytuj” nieaktywne | — | nad tabelą: „Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.” |
-| C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) |
+| C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) [od 2026-12-07, R-01: „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.” — podwpis „2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt”” na końcu wpisu] |
 
 **Zmiana 2026-12-05 (decyzja właściciela).** W 5a–5e i 5x notka bez „Nowa wizyta” · „Edytuj wizytę z …” — podwpis
 „2026-12-05: notka bez linków wizyty” na końcu tego wpisu.
@@ -48005,7 +48050,7 @@ listy.
   lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.”, niezgodność otwartej wizyty „Nie
   usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.”, brak modułów „Nie usunięto: aplikacja
   nie wczytała się w całości. Odśwież stronę.”, ostatni punkt w otwartej wizycie „Nie usunięto: ostatni punkt usuniesz po
-  zakończeniu wizyty, w „Tylko odczyt”.”. Zapis zmiany (nie usunięcia) przy tej samej odmowie — tekst bez zmian.
+  zakończeniu wizyty, w „Tylko odczyt”.” [od 2026-12-07: „Nie usunięto: jedynego punktu na liście nie można usunąć.”]. Zapis zmiany (nie usunięcia) przy tej samej odmowie — tekst bez zmian.
 - Odmowy kanału „poprawka” (zapis i edycja): T13 „Nie zapisano: wizyta zmieniła się w innym miejscu (inna karta albo
   urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.” (`VISIT_REVISION_CHANGED` albo inna rewizja), T14 „Nie
   zapisano: trwa inny zapis danych tego pacjenta. Spróbuj za chwilę.” (`vildaSaveBusy`), T15 „Nie zapisano punktu leczenia.
@@ -48086,7 +48131,7 @@ listy.
 | D2 | usunięcie W 7;0 (kurs z innymi punktami, kurs ostatni) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.” |
 | D3 | W 7;0, Z 7;6, W 8;0 — usunięcie W 7;0 (kurs zamknięty przed późniejszym kursem) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Taki kurs usuniesz na razie w DocPro.”; usunięcie W 8;0 — zgoda |
 | D6 | W 7;0, K 8;0, Z 9;0, W 10;0, K 11;0 — usunięcie Z 9;0 / W 10;0 | „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”. Taki kurs usuniesz na razie w DocPro.” / tekst D2 bez zdania o DocPro (kurs ostatni) |
-| D5 | jedyny punkt listy: „Tylko odczyt” / otwarta wizyta | usunięty (lista pusta) / „Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (w oknie „Usuń punkt” nieaktywny z powodem „Ostatni punkt usuniesz…”) |
+| D5 | jedyny punkt listy: „Tylko odczyt” / otwarta wizyta | usunięty (lista pusta) / „Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (w oknie „Usuń punkt” nieaktywny z powodem „Ostatni punkt usuniesz…”) [od 2026-12-07: „Tylko odczyt” bez usuwania (R-01); otwarta wizyta — „Nie usunięto: jedynego punktu na liście nie można usunąć.”, powód „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.”] |
 | D (kanał) | „Tylko odczyt”, potwierdzenie usunięcia po zmianie wizyty w innej karcie | „Nie usunięto: wizyta zmieniła się w innym miejscu (inna karta albo urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.”, nic nie usunięto |
 | H1 | historia: wizyty 9;9 (17.06.2026, 129 cm, 26,4 kg, wiek kostny 8,5 z badania 9;9), 9;3 (17.12.2025), 8;6 (17.06.2025), karta zaawansowana najnowszej (7;3 17.03.2025 118,9 cm 20,6 kg; 9;3 126 cm 25 kg bez daty; wiersze GH pominięte), lista R1 | „17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg” (nieaktywny — miesiąc z punktem), „17.12.2025 · 9 l. 3 mies. …” (nieaktywny), „9 l. 3 mies. · 126,0 cm · 25,0 kg” (nieaktywny, bez daty), „17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg”, „17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg” (wiek kostny 6,5) |
 | P1 | „Tylko odczyt”, najnowsza wizyta (W 9;3 … K 12;3), edycja masy K 11;3 na „33,4” | poprawka w miejscu: ten sam `snapshotId`, rewizja + 1, nadal jedna wizyta, pozostałe punkty bez zmian; po przeładowaniu „Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczone.” |
@@ -48211,7 +48256,7 @@ Przyjęte przez właściciela 2026-12-04. (15) **Okno punktu przy przejściu do 
 powrocie Start odtwarza wspólny stan i zamyka otwarte okno; niezapisane pola okna przepadają bez pytania (mechanizm
 gospodarza, jak okno raty 2) — znane ograniczenie przyjęte przez właściciela 2026-12-04. (16) Teksty wykonawcy (stała
 `TEKSTY`) — przyjęte przez właściciela 2026-12-04: warianty odmów usunięcia, teksty przerwanego zapisu, błędu historii,
-„Odśwież widok wizyty”, „Ostatni punkt usuniesz…”, „Wizyta zapisała się bez zmiany punktów…”, „Zmiany punktów są w tej
+„Odśwież widok wizyty”, „Ostatni punkt usuniesz…” [zmieniony 2026-12-07, R-01, do akceptacji], „Wizyta zapisała się bez zmiany punktów…”, „Zmiany punktów są w tej
 wizycie…”, „Wybierz rodzaj punktu.”; do akceptacji w PR zostają tylko warianty 12 A „W tym miesiącu wieku jest już pomiar
 {wzrost} cm, {masa} kg. Wpisz te same wartości albo zmień wiek.” i „W tym miesiącu wieku są już różne pomiary: {wzrost1} cm,
 {masa1} kg oraz {wzrost2} cm, {masa2} kg. Zmień wiek.”. (17) **Podwójne pytanie o niezapisane dane** — wybór
@@ -48376,6 +48421,40 @@ głównego pliku raty 2; podmiana przełącznika tylko w odpowiedzi testu, jak w
 w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 
 **Cofnięcie** = przełącznik `zmianyPozaWizyta` na `true` albo rewert PR (dane bez zmian; nic nie migruje).
+
+### 2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt” (R-01; SW 1.1.703, `vilda_gh_punkty_karta.js` 5 — wersja modułu 2, `vilda_patient_treatment_ui.js` 16)
+
+**Zmiana kliniczna: NIE. Zmiana funkcjonalna: tylko tekst dwóch komunikatów.** Blokada usunięcia jedynego punktu
+w otwartej wizycie (C3, decyzja 11 A, `DECYZJE.usuwanieOstatniegoWWizycie = false`) zostaje bez zmian. Po R-01
+w „Tylko odczyt” nie ma już edycji punktów, więc dawne teksty odsyłały lekarza do miejsca bez tej opcji.
+
+**Teksty (wykonawcy, do akceptacji właściciela w PR).** Powód nieaktywnego „Usuń punkt” w oknie edycji
+(`TEKSTY.ostatniWWizycie`): „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” → „Jedynego punktu na
+liście nie usuniesz. Możesz poprawić jego dane w tym oknie.”. Odmowa przy próbie usunięcia
+(`TEKSTY.odmowyUsuniecia.ostatniWWizycie`, ustalenie A6 — przedrostek „Nie usunięto:”): „Nie usunięto: ostatni punkt
+usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” → „Nie usunięto: jedynego punktu na liście nie można usunąć.”.
+Mapowanie w `tekstUsuniecia` bez zmian (para tych dwóch stałych).
+
+**Przypadek (wejście → wynik).** Fikcyjny pacjent z jednym punktem („Włączenie leczenia”, 9 l. 3 mies.), „Nowa wizyta”,
+„Edytuj” przy punkcie → „Usuń punkt” nieaktywny z opisem i widocznym powodem „Jedynego punktu na liście nie usuniesz.
+Możesz poprawić jego dane w tym oknie.”; pole „Wzrost (cm)” edytowalne, „Zapisz zmiany” aktywne. Model: `ocenUsuniecia`
+jedynego punktu w kanale „wizyta” → `{ ok: false, kod: 'ostatni-w-wizycie', komunikat: 'Nie usunięto: jedynego punktu na
+liście nie można usunąć.' }`.
+
+**Otwarte.** W Karcie nie ma dziś drogi do pustej listy punktów: zapis wizyty w Gabinecie gubi pustą listę (sonda K0,
+C3), a „Tylko odczyt” nie ma zmian (R-01). Czy lekarz może usunąć jedyny punkt dodany w tej samej wizycie (instrukcja
+EDM, § 2 pkt 2) — osobna decyzja właściciela.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (oba teksty dosłownie, `stanDzialan` C3, odmowa D5,
+`tekstUsuniecia`); e2e `home-gabinet-gh-punkty-edycja.spec.mjs` („Usuń punkt” nieaktywny z nowym powodem, bez „Tylko
+odczyt”, pola i „Zapisz zmiany” dostępne).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `5c81ac6a` (po scaleniu #1190 i #1211): `vilda_gh_punkty_karta.js` 4 → 5,
+`vilda_patient_treatment_ui.js` 15 → 16 (tylko `GH_POINTS_SRC`; `index.html`), precache (append-only), `SW_VERSION`
+1.1.702 → 1.1.703 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji
+w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = rewert PR (dane bez zmian).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

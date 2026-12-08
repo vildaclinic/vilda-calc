@@ -1199,6 +1199,17 @@
     for (const name of ["input", "change", "focusout", "click", "vilda:patient-loaded", "vilda:home-encounter-changed",
       "vilda:main-session-restored", "vilda:session-changed"]) d?.addEventListener?.(name, captureSoon);
     scheduleCapture = captureSoon;
+    // A cleared form has nothing to resume. Drop the previous sealed copy at once, so a navigation that follows
+    // the clear (DocPro „Zamknij pacjenta” → Start) cannot bring the cleared patient back after sign-in; then seal
+    // the current state again. A copy still waiting for its restore after sign-in (coldReady false) is untouched.
+    const forgetAfterClear = () => {
+      if (!coldReady || restoreAttempt || !activeIdentity()) return;
+      coldRevision++; recorder.revision++; lastContents = null;
+      usun(sesyjny(), coldKey);
+      captureSoon();
+    };
+    w.addEventListener?.("vilda:user-state-cleared", forgetAfterClear);
+    if (d && d !== w) d.addEventListener?.("vilda:user-state-cleared", forgetAfterClear);
     w.addEventListener?.("storage", event => {
       if (event.key && event.key !== coldKey && (p.TAB_WORK_KEYS.session.includes(event.key) ||
           p.TAB_WORK_KEYS.scoped.includes(event.key) || p.COLD_WORK_KEYS.markers.includes(event.key) || p.COLD_WORK_KEYS.forms.includes(event.key))) captureSoon();
