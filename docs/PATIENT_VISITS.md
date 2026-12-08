@@ -46,6 +46,15 @@ wybraniu „Rozpocznij nową wizytę” lub „Edytuj wizytę” w szczegółach
 wizyty. Samo otwarcie Historii wizyt zachowuje bieżący formularz.
 Ponowne wybranie pacjenta z listy otwiera jego ostatnią wizytę.
 
+Zapisana wizyta w „Tylko odczyt” zawsze ma w „Opcjach” nagłówka karty „Edytuj wizytę z …”
+(decyzja właściciela z 2026-12-08, `docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 10). Po odświeżeniu
+strony albo ponownym uruchomieniu aplikacji na telefonie Start pamięta wybranego pacjenta, ale nie
+wizytę, którą pokazywał. Otwarcie karty przyciskiem pacjenta w menu bocznym, w menu telefonu,
+przez „Otwórz kartę pacjenta” w okienku pigułki nagłówka albo „Otwórz kartę” na Starcie czyta wtedy
+ostatnią zapisaną wizytę, tak jak wybór z listy (P-KARTA-PO-ODSWIEZENIU). Przy niezapisanych danych
+albo błędzie zapisu karta tylko się pokazuje, bez odczytu wizyty, jak opisano niżej dla „Zamknij kartę
+pacjenta”.
+
 W Karcie pacjenta i DocPro „Zapisz zmiany” oraz skrót Ctrl+S lub Cmd+S zapisują bieżące dane i pozwalają kontynuować pracę. Kolejny zapis aktualizuje tę samą wizytę. „Zakończ wizytę” zapisuje ostatnie zmiany i otwiera podgląd tej wizyty. Dwie wizyty tego samego dnia rozróżnia `visitId`. Po przejściu do rejestracji nowej osoby można wrócić do rozpoczętej wizyty przyciskiem z nazwą pacjenta i dostępną datą.
 
 Po zmianie masy lub wzrostu zapis korzysta z wyniku szacowanego spożycia energii przeliczonego dla aktualnych pomiarów. Otwarcie archiwalnej wizyty i wybranie „Zakończ wizytę” bez edycji zachowuje jej dotychczasową rewizję.

@@ -134,7 +134,7 @@
       return !!back && back.patientId === id && back.open() === true;
     }
     if (key === 'finish') return finishOpenVisit(id);
-    if (key === 'open') return showOverview();
+    if (key === 'open') return openCard();
     if (key === 'close') return requestPatientClose(button);
     return false;
   }
@@ -830,6 +830,29 @@
     target = id; screen = 'overview'; showMessage(''); render();
     return true;
   }
+  // P-KARTA-PO-ODSWIEZENIU (decyzja właściciela 2026-12-08): after a reload or a
+  // relaunch of the iPhone app Start keeps the selected patient, but not the
+  // read-only visit it displayed. Opening the card from the menu, the header
+  // pill or Start's open card then reads the latest saved visit, as a directory
+  // pick does, so the header names that visit and offers „Edytuj wizytę z …”.
+  // A form with unsaved or failed data keeps the earlier path: the card is only
+  // shown (P-WYCZYSC-START asks its close question there).
+  function visitUnknown(id) {
+    const encounter = w.VildaHomeEncounter, status = encounter.state(id);
+    if (status.busy || status.visitId || encounter.isIdentityOnly(id)) return false;
+    try {
+      const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
+      return decision?.ready === true && decision.state === 'saved';
+    } catch (_) { return false; }
+  }
+  function openCard(key) {
+    const id = selected();
+    if (!selecting && owns(id) && visitUnknown(id)) {
+      void openPatient(id, {intent: 'browse', section: key});
+      return true;
+    }
+    return showOverview(key);
+  }
   function openPatientAction(key) {
     const id = target;
     setVisitMenu(false, true);
@@ -1495,7 +1518,7 @@
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear, addRapidLabResults,
     capturePatientScreen, capturePatientClose, requestPatientClose, attachDirectoryReturn,
     openStandaloneVisitInDocpro, restoreDocproSource, takeDocproDeparture,
-    showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
+    showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => openCard(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),
     visitActions, runVisitAction,
     captureVisitBinding: patientId => screen !== 'start' && target === patientId && owns(patientId)

@@ -37304,6 +37304,26 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
 
+## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW …, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
+
+**Zgłoszenie (2026-12-08).** Po wczytaniu pacjenta z ostatnią wizytą w „Opcjach” nagłówka karty (desktop i telefon) brakowało „Edytuj wizytę z …”. Odtworzenie na fikcyjnym sejfie: po odświeżeniu strony albo ponownym uruchomieniu aplikacji Start pamięta wybranego pacjenta (`sessionStorage`), ale nie wizytę, którą pokazywał (stan roboczy `VildaHomeEncounter` żyje w pamięci; dla podglądu intencja sesji jest celowo czyszczona). Przycisk pacjenta w menu bocznym i w menu telefonu oraz „Otwórz kartę pacjenta” w okienku pigułki (`Cm_openMenuPatient` w `vilda_chrome.js`) przy aktywnym Starcie wołały `VildaHomeGabinet.openOverview()`, a ono tylko pokazywało kartę. Nagłówek nie znał wizyty: bez daty, bez „Tylko odczyt” i bez „Edytuj wizytę z …” (`canEdit` wymaga `visitId` i `snapshotId`), choć pigułka telefonu pisała „Tylko odczyt”, a karta pokazywała pomiar z ostatniej wizyty. Z innego panelu (np. DocPro) ten sam przycisk szedł przez `openPatientCardInStart` i czytał wizytę, dlatego tam działało. Błąd był starszy niż zmiany EDM: ten sam wynik na `4db9aeb` (przed #1219) i `4850819` (przed #1222).
+
+**Decyzja właściciela (2026-12-08).** Zapisana wizyta w „Tylko odczyt” zawsze ma w „Opcjach” „Edytuj wizytę z …” — to udokumentowana droga poprawki zapisanej wizyty (`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 10).
+
+**Zmiana.**
+
+- `vilda_home_gabinet.js`: `openCard(key)` — gdy Start nie zna wizyty wybranego pacjenta (`state().visitId` puste, karta nie jest pustą kartoteką `isIdentityOnly`, brak trwającego odczytu), a formularz jest zapisany (`VildaSaveStatusIndicator.getCurrentDecision()`: `ready` i `state === 'saved'`), czyta ostatnią wizytę przez `openPatient(id, {intent: 'browse', section})`. W pozostałych przypadkach tylko pokazuje kartę (`showOverview`), jak dotąd. Używają jej publiczne `VildaHomeGabinet.openOverview` (menu, pigułka) i „Otwórz kartę” w „Otwartej karcie” na Starcie.
+- Formularz z niezapisanymi danymi albo błędem zapisu zachowuje dotychczasową drogę: „Zamknij kartę pacjenta” w miejscu „Wyczyść” (P-WYCZYSC-START, `Cm_clearReopen`) dalej tylko otwiera kartę i zadaje w niej pytanie o zamknięcie. Gdy Start zna wizytę, przycisk karty nie czyta jej drugi raz (P-KARTA-Z-MENU).
+- `vilda_chrome.js` bez zmian. Starsza ramka Startu bez tej zmiany przy nowszej powłoce zachowuje się jak dotąd.
+
+**Testy.** `tests/e2e/karta-po-odswiezeniu.spec.mjs` (1, desktop): F5 → przycisk pacjenta w pasku bocznym → ostatnia wizyta „Tylko odczyt” z datą, w „Opcjach” „Edytuj wizytę z …” z tą samą etykietą co przed F5; przycisk otwiera do edycji dokładnie tę wizytę. `tests/e2e/karta-po-odswiezeniu-mobile.spec.mjs` (2, telefon): to samo z szuflady menu i z „Otwórz kartę pacjenta” w okienku pigułki. Wspólny scenariusz: `tests/support/karta-po-odswiezeniu.mjs`. Na kodzie sprzed poprawki wszystkie trzy padają (stan wizyty zostaje pusty). Dotychczasowe testy otwierania karty, menu, pigułki i „Wyczyść” po F5 przechodzą (lista w PR).
+
+**Wersje.** …
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Treść § 2 pkt 10 w instrukcji EDM.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
