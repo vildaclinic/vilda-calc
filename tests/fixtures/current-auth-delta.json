@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "870967bc7d7c65b4e50ddca66711236255c94eeab6ce76519aea28c178fd7131",
+  "integratedSHA256": "1b53d2dcb3abcc5a72f9b88d0ad22f73e87d1f9f1ea9046defe550ca1e700d9e",
   "changes": [
     {
       "offset": 2607,
@@ -63,14 +63,59 @@
       "after": ", returnScreen: patientsReturnScreen()"
     },
     {
+      "offset": 319174,
+      "before": "view.setGroups(homeGroups || groups);\n ",
+      "after": "// P-PRZYPOMNIENIA-STAN: the reader lists patients skipped by this read on the\n  // returned array. A patient card names only its own unreadable record; the\n  // account-wide view names all of them.\n  var shown = homeGroups || groups, unreadable = shown && Array.isArray(shown.unreadablePatientIds) ? shown.unreadablePatientIds : [];\n  if (typeof view.setUnreadablePatients === 'function') view.setUnreadablePatients(homeContext\n    ? unreadable.filter(function (id) { return id === homeContext.patientId; }).length : unreadable.length);\n  view.setGroups(shown);\n  // A partial due count must not replace the bell's last complete count or ask\n  // other documents to recount; their strict bell read would fail again.\n  if (!(groups && Array.isArray(groups.unreadablePatientIds) && groups.unreadablePatientIds.length))"
+    },
+    {
+      "offset": 321257,
+      "before": "",
+      "after": "  var unreadablePatients = 0, unreadableMessage = null;\n"
+    },
+    {
+      "offset": 325734,
+      "before": "",
+      "after": "      // P-PRZYPOMNIENIA-STAN: when the unreadable-record sentence replaces the\n      // empty list, the count stays blank (as after a failed read), not \"0\".\n      var unreadableOnly = state.tab === 'active' && !state.rows.length && unreadablePatients > 0;\n"
+    },
+    {
+      "offset": 325852,
+      "before": "",
+      "after": "&& !unreadableOnly "
+    },
+    {
+      "offset": 333663,
+      "before": "",
+      "after": "  function unreadableNotice() {\n    // One reusable status node, so a repeated render is not a new announcement.\n    if (!unreadableMessage) { unreadableMessage = make('p', 'vb22-error'); unreadableMessage.setAttribute('role', 'status'); }\n    unreadableMessage.setAttribute('data-reminders-unreadable', String(unreadablePatients));\n    unreadableMessage.textContent = remUnreadableText(unreadablePatients);\n    return unreadableMessage;\n  }\n"
+    },
+    {
+      "offset": 366984,
+      "before": "",
+      "after": "    if (state.tab === 'active' && unreadablePatients) list.appendChild(unreadableNotice());\n"
+    },
+    {
+      "offset": 368199,
+      "before": "",
+      "after": " && !(state.tab === 'active' && !state.rows.length && unreadablePatients)"
+    },
+    {
       "offset": 381626,
       "before": "i.__VILDA_HOME_GABINET_PREVIEW__ !== true",
       "after": "!homePatientRoute()"
     },
     {
+      "offset": 411867,
+      "before": "",
+      "after": "    setUnreadablePatients: function (count) { if (!alive()) return; unreadablePatients = count > 0 ? count : 0; },\n"
+    },
+    {
       "offset": 421972,
       "before": "return host.id !== 'remindersInline' ||",
       "after": "if (host.id !== 'remindersInline') return true;\n  // A standalone patient close lands in the office before its workspace mounts.\n  // Only the patient overview may later claim this inline reminders host.\n  if (i.__VILDA_HOME_GABINET_PREVIEW__ === true && !i.frameElement && i.location?.hash === '#gabinet'\n    && !HomeRemindersInlineEnabled(host)) return false;\n  return"
+    },
+    {
+      "offset": 423252,
+      "before": "",
+      "after": "// CalendarReadContext lists the patients whose record header one read could not\n// open on the array it returned (unreadablePatientIds). Genitive after a number;\n// a non-breaking space keeps the number with its noun.\nfunction remUnreadableText(count) {\n  return 'Nie udało się odczytać przypomnień ' + count + '\\u00a0' + (count === 1 ? 'pacjenta' : 'pacjentów') + '.';\n}\n"
     },
     {
       "offset": 429820,
@@ -90,12 +135,22 @@
     {
       "offset": 446656,
       "before": "if (!current()) return;\n  var homeGroups;\n  if (homeContext) {\n    try { homeGroups = await owner.vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'); }\n    catch (error) { if (current()) { Ot('readHomeRemindersInline', error); remInlineError(t); } return; }",
-      "after": "try {\n    if (typeof source.createCalendarReader === 'function') {\n      reader = source.createCalendarReader({ isCurrent: current });\n      source = reader;\n    }\n    n = await readDue();"
+      "after": "try {\n    if (typeof source.createCalendarReader === 'function') {\n      // P-PRZYPOMNIENIA-STAN: an unreadable patient header leaves the other\n      // patients' reminders and is reported on the returned rows.\n      reader = source.createCalendarReader({ isCurrent: current, reportUnreadablePatients: true });\n      source = reader;\n    }\n    n = await readDue();"
     },
     {
       "offset": 446951,
       "before": "",
       "after": "    if (homeContext) {\n      phase = 'readHomeRemindersInline';\n      homeGroups = await readDue('9999-12-31T23:59:59.999Z');\n      if (!current()) return;\n    }\n  } catch (error) {\n    if (current()) { Ot(phase, error); remInlineError(t); }\n    return;\n  } finally {\n    if (reader) reader.dispose();\n"
+    },
+    {
+      "offset": 447044,
+      "before": "  remBadgeRecover();\n",
+      "after": ""
+    },
+    {
+      "offset": 447080,
+      "before": "",
+      "after": "  // The bell keeps its strict reader; a partial due read would fail there again.\n  if (!(Array.isArray(n.unreadablePatientIds) && n.unreadablePatientIds.length)) remBadgeRecover();\n"
     },
     {
       "offset": 580007,

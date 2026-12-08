@@ -322,6 +322,46 @@ describe('production inline reminder read boundary', () => {
   });
 });
 
+// P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): the reminders view asks its
+// reader to keep the other patients and to name the skipped ones. A partial
+// read must not recover the bell, whose strict reader would fail again.
+describe('production inline reader for an unreadable patient record', () => {
+  const partial = (rows, ids) => Object.defineProperty(rows, 'unreadablePatientIds', { value: Object.freeze(ids) });
+  function readers(e, ...results) {
+    const made = results.map(rows => ({ listPatientNotesDueByDate: vi.fn().mockResolvedValue(rows), dispose: vi.fn() }));
+    e.vault.createCalendarReader = vi.fn(); made.forEach(reader => e.vault.createCalendarReader.mockReturnValueOnce(reader));
+    return made;
+  }
+  it('requests the report and passes the reported rows unchanged to the view', async () => {
+    const e = environment(), rows = partial(groups('FIKCYJNE CZYTELNE'), ['fikcyjny-nieczytelny']);
+    e.context.remB22Inline = vi.fn();
+    const [scoped] = readers(e, rows);
+    await e.context.Br(e.host);
+    expect(e.vault.createCalendarReader).toHaveBeenCalledOnce();
+    const options = e.vault.createCalendarReader.mock.calls[0][0];
+    expect(Object.keys(options).sort()).toEqual(['isCurrent', 'reportUnreadablePatients']);
+    expect(options.reportUnreadablePatients).toBe(true); expect(options.isCurrent()).toBe(true);
+    expect(scoped.dispose).toHaveBeenCalledOnce();
+    expect(e.context.remB22Inline).toHaveBeenCalledWith(e.host, rows, undefined);
+    expect(e.context.remB22Inline.mock.calls[0][1].unreadablePatientIds).toEqual(['fikcyjny-nieczytelny']);
+    expect(e.host.getAttribute('data-reminders-state')).toBe('ready');
+    expect(e.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+  });
+  it('leaves a failed bell alone after a partial read and recovers it after a complete read', async () => {
+    const e = environment(), refresh = vi.fn();
+    e.context.i.VildaChrome = { refreshRemindersBtn: refresh };
+    e.context.remB22Inline = vi.fn();
+    e.button.setAttribute('data-state', 'error');
+    readers(e, partial(groups('FIKCYJNE CZĘŚCIOWE'), ['fikcyjny-nieczytelny']), partial(groups('FIKCYJNE PEŁNE'), []), groups('FIKCYJNE DAWNE API'));
+    await e.context.Br(e.host);
+    expect(refresh).not.toHaveBeenCalled();
+    await e.context.Br(e.host);
+    expect(refresh).toHaveBeenCalledOnce();
+    await e.context.Br(e.host);
+    expect(refresh).toHaveBeenCalledTimes(2);
+  });
+});
+
 describe('production fullscreen reminder refresh', () => {
   function modal() {
     const e = environment();
@@ -368,6 +408,9 @@ describe('production reminder badge read boundary', () => {
     expect(scope.listPatientNotesDueByDate).toHaveBeenCalledTimes(1);
     const { isCurrent } = e.vault.createCalendarReader.mock.calls[0][0];
     expect(isCurrent()).toBe(true);
+    // P-PRZYPOMNIENIA-STAN: the bell is a count, so its reader stays strict and
+    // an unreadable patient record still shows the bell's read error.
+    expect(Object.keys(e.vault.createCalendarReader.mock.calls[0][0])).toEqual(['isCurrent']);
     if (completion === 'superseded') e.context.E();
     if (completion === 'lock') {
       e.state.unlocked = false;

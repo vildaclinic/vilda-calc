@@ -296,6 +296,8 @@ html dialog.vb22.vb22--stable.vhome-reminders-dialog.vhome-reminders-detached-de
 }
 #vhomePatientRemindersSlot .vb22-row-date { color: var(--vhr-muted); }
 #vhomePatientRemindersSlot .vhome-reminders-empty { margin-inline: var(--space-8px); }
+/* P-PRZYPOMNIENIA-STAN: the unreadable-record sentence keeps the entries' inset. */
+#vhomePatientRemindersSlot p.vb22-error[data-reminders-unreadable] { margin-inline: var(--vhr-overview-pad); }
 #vhomePatientRemindersSlot .vb22-foot {
   padding: var(--space-4px) var(--vhr-overview-inset);
   border-top: var(--border-hairline) solid var(--vhr-line);
