@@ -11,8 +11,7 @@
 
   function clearRecentSession() {
     if (!recentSession) return;
-    recentSession.directory = recentSession.preview = null;
-    recentSession.dates.clear();
+    recentSession.directory = recentSession.ranked = recentSession.preview = null;
     recentSession = null;
   }
 
@@ -21,25 +20,24 @@
       try { vault.assertSyncOperationSession(recentSession.session); return recentSession; } catch (_) {}
     }
     clearRecentSession();
-    recentSession = {vault, session, day:'', dates:new Map(), preview:null, directory:null, revision:0, ranked:false, pruneIndex:false, seenChanges:new Set()};
+    recentSession = {vault, session, preview:null, directory:null, ranked:null, revision:0, indexCleared:false, seenChanges:new Set()};
     return recentSession;
   }
 
   function invalidateDirectory() {
     // Replace the snapshot; reads that are still in flight cannot publish after requestRefresh.
-    recentSession.directory = null;
+    recentSession.directory = recentSession.ranked = null;
     recentSession.revision++;
-    recentSession.ranked = false;
   }
 
+  // P-OSTATNIO-PRZYJECI: the tiles come from the directory, so every change only
+  // needs a new directory read. The tiles stay in view until that read replaces
+  // them; only a confirmed deletion of a named patient removes a tile at once.
   function invalidateRecents(patientId, removed = false) {
     if (!recentSession) return;
     invalidateDirectory();
-    recentSession.pruneIndex = true;
-    if (patientId) recentSession.dates.delete(patientId);
-    else recentSession.dates.clear();
-    if (removed) {
-      recentSession.preview = patientId ? recentSession.preview?.filter(row => row.id !== patientId) ?? null : null;
+    if (removed && patientId && recentSession.preview?.some(row => row.id === patientId)) {
+      recentSession.preview = recentSession.preview.filter(row => row.id !== patientId);
       active?.showRecentPreview();
     }
     active?.requestRefresh();
@@ -47,7 +45,7 @@
   function noteChanged() {
     if (!recentSession) return;
     // A profile revision is stored as a patient note. It can change the name
-    // used by search and as a tie-breaker, without changing any visit date.
+    // used by search and on a tile, without changing the card's save time.
     invalidateDirectory();
     active?.requestRefresh();
   }
@@ -74,7 +72,9 @@
       if (signal.action === 'recount') { active?.requestReminderRefresh(); return; }
       if (['save','delete'].includes(signal.action)) { noteChanged(); return; }
     }
-    invalidateRecents(undefined, signal?.action === 'patient-deleted');
+    // Signals from other documents carry no patient ID. A deleted patient's tile
+    // leaves with the next directory read, which also guards a click on it.
+    invalidateRecents();
   }
   w.addEventListener('storage', event => {
     if (!recentSession || event.key !== 'vilda-note-changed-ping-v1') return;
@@ -110,7 +110,8 @@
     if (!leftWindow) return;
     leftWindow = false;
     // A different browser tab/window may still run an older cached application.
-    invalidateRecents(undefined,true);
+    // Read the directory again in the background; the tiles stay in view.
+    invalidateRecents();
   }
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) leftWindow = true; else returned(); });
   function watchDocuments() {
@@ -140,7 +141,7 @@
     watchDocuments();
     leftWindow = false;
     // A frozen document can miss mutations, including a deletion or a merge.
-    invalidateRecents(undefined,true);
+    invalidateRecents();
   });
 
   function element(tag, className, text) {
@@ -483,7 +484,7 @@
     let displayedRecents, directoryReady, directoryRevision;
     const events = new AbortController(), listen = {signal:events.signal};
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
-    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, recentReader = null, midnight;
+    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, indexReader = null, midnight;
     let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
     let directoryError = false;
     let view = options.initialView === 'office' ? 'office' : 'launch';
@@ -680,115 +681,55 @@
       recent.setAttribute('aria-busy','false');
       recentList.replaceChildren(recentMessage(retryMessage(message)));
     }
-    async function recentVisits(valid, directoryEntries) {
+    // P-OSTATNIO-PRZYJECI (decyzja właściciela 2026-12-08): the same order as
+    // „Ostatnio zapisani” in the patient base — the card saved last comes first.
+    // Only cards with a visit count; the directory leaves out the identity marker
+    // kept for a card whose visits are all in the bin. The tile shows the day of
+    // that save. No visit history is read, so the tiles appear with the directory.
+    function rankRecents(directory) {
+      const ranked = [];
+      for (const person of directory.values()) {
+        const time = person.count > 0 && person.saved ? Date.parse(person.saved) : NaN;
+        if (Number.isFinite(time)) ranked.push({person, time});
+      }
+      ranked.sort((a,b) => b.time - a.time || a.person.name.localeCompare(b.person.name,'pl') ||
+        (a.person.id < b.person.id ? -1 : a.person.id > b.person.id ? 1 : 0));
+      return ranked.slice(0,visibleRecentPatients).map(({person,time}) =>
+        ({id:person.id, name:person.name, date:civilDay(new Date(time))}));
+    }
+    function showRecents() {
       recent.hidden = !get('.vgs-working').hidden;
-      if (recent.hidden) return;
-      if (recentCache.ranked && recentCache.directory === patients) {
-        renderRecents(recentCache.preview);
+      if (directoryError) {
+        if (!recent.hidden) recentError('Nie udało się wczytać kartoteki.');
         return;
       }
-      const model = w.VildaHomeVisitComparisonModel;
-      const readVisit = typeof vault.getRecentVisit === 'function';
-      const readDate = typeof vault.getRecentVisitDay === 'function';
-      if (directoryError) { recentError('Nie udało się wczytać kartoteki.'); return; }
-      if (!readVisit && !readDate && (!vault.getPatientVisits || !model?.clinicalDate)) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-      for (const id of recentCache.dates.keys()) if (!patients.has(id)) recentCache.dates.delete(id);
-      // Directory save times validate cached readings; visit registration breaks ties within a clinical day.
-      const records = [...patients.values()].filter(person => person.count !== 0);
-      const dated = [], cutoff = day;
-      let ownReader;
-      function rankingReader() {
-        if (ownReader === undefined) {
-          ownReader = null;
-          try { recentReader = ownReader = vault.createRecentVisitReader?.({isCurrent:valid}) || null; } catch (_) {}
-        }
-        return ownReader;
-      }
-      async function latestVisit(person) {
-        const directoryEntry = directoryEntries?.get(person.id);
-        const options = {directoryEntry,isCurrent:valid};
-        if (readVisit) return (rankingReader() || vault).getRecentVisit(person.id,cutoff,options);
-        if (readDate) {
-          const day = await vault.getRecentVisitDay(person.id,cutoff,options);
-          return day ? {day,registeredAt:null} : null;
-        }
-        // An older cached Vault script can still supply the same dates.
-        const visits = await vault.getPatientVisits(person.id,{includeProfile:false,directoryEntry});
-        let latest = null;
-        for (const visit of visits) {
-          if (visit.patientId !== person.id) continue;
-          const date = model.clinicalDate(visit);
-          if (date && date <= cutoff && (!latest || date > latest)) latest = date;
-        }
-        return latest ? {day:latest,registeredAt:null} : null;
-      }
-      const pending = [];
-      function append(person, latest) {
-        if (latest) dated.push({id:person.id,name:person.name,date:latest.day,registeredAt:latest.registeredAt});
-      }
-      for (const person of records) {
-        const cached = recentCache.dates.get(person.id);
-        if (person.saved && cached && cached.saved === person.saved && cached.count === person.count) append(person,cached.latest);
-        else pending.push(person);
-      }
-      let index = 0, failed = false;
-      function remember(person, latest) {
-        recentCache.dates.set(person.id,{saved:person.saved,count:person.count,latest});
-        append(person,latest);
-      }
-      async function readSingle() {
-        while (valid() && index < pending.length) {
-          const person = pending[index++];
-          try {
-            const latest = await latestVisit(person);
-            if (valid()) remember(person,latest);
-          } catch (_) { failed = true; }
-        }
-      }
-      async function readPending() {
-        const reader = readVisit && pending.length > 1 && rankingReader();
-        while (valid() && index + 1 < pending.length && typeof reader?.getRecentVisitBatch === 'function') {
-          const people = pending.slice(index,index + 32);
-          const requests = people.map(person => ({patientId:person.id,directoryEntry:directoryEntries?.get(person.id)}));
-          const results = await reader.getRecentVisitBatch(requests,cutoff);
-          if (!valid()) return;
-          if (results === null) break; // This provider uses the single-card operation.
-          if (!Array.isArray(results) || !results.length || results.length > people.length) {
-            throw new Error('Nieprawidłowy wynik odczytu ostatnich wizyt.');
-          }
-          // The reader can yield early so that a waiting writer can proceed.
-          for (const result of results) {
-            const person = pending[index++];
-            if (!result || result.failed || !Object.prototype.hasOwnProperty.call(result,'latest')) failed = true;
-            else remember(person,result.latest);
-          }
-        }
-        await Promise.all([readSingle(),readSingle()]);
-      }
-      try {
-        try { await readPending(); } catch (_) { failed = true; }
-        if (!valid()) return;
-        if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-        dated.sort((a,b) => b.date.localeCompare(a.date)
-          || (b.registeredAt || '').localeCompare(a.registeredAt || '')
-          || a.name.localeCompare(b.name,'pl') || a.id.localeCompare(b.id));
-        const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
+      // A return to an unchanged directory reuses its tiles without ranking again.
+      if (recentCache.ranked !== patients) {
+        const rows = rankRecents(patients), previous = recentCache.preview;
+        // Keep the same array when nothing changed, so the tiles and focus stay.
         if (previous?.length !== rows.length || rows.some((row,i) =>
           row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
-        recentCache.ranked = recentCache.directory === patients;
-        renderRecents(recentCache.preview);
-        // The ranking is usable even if persisting its encrypted metadata fails.
-        // After a deletion even an empty directory may still have obsolete entries on disk.
-        if (recentCache.pruneIndex || !records.length) rankingReader();
-        if (ownReader) {
-          try {
-            await ownReader.finish(records.map(person => person.id));
-            if (valid()) recentCache.pruneIndex = false;
-          } catch (_) {}
-        }
-      } finally {
-        if (ownReader && recentReader === ownReader) { recentReader.dispose(); recentReader = null; }
+        recentCache.ranked = patients;
       }
+      if (!recent.hidden) renderRecents(recentCache.preview);
+    }
+    // The vault's local index of visit dates served only the earlier ranking.
+    // Empty it once per unlocked session through its own reader, so no copy of
+    // a deleted card's or visit's dates stays on this device. The index is
+    // rebuildable and stays out of sync, exports and backups.
+    // An attempt the vault rejects (e.g. one interrupted by a lock) is repeated
+    // by the next office read.
+    function emptyVisitDateIndex() {
+      if (recentCache.indexCleared || indexReader || typeof vault.createRecentVisitReader !== 'function') return;
+      let own;
+      try { own = indexReader = vault.createRecentVisitReader({isCurrent:current}); } catch (_) { return; }
+      recentCache.indexCleared = true;
+      Promise.resolve().then(() => own.finish([])).catch(() => {
+        if (recentSession === recentCache) recentCache.indexCleared = false;
+      }).finally(() => {
+        if (indexReader !== own) return;
+        indexReader = null; own.dispose();
+      });
     }
     function identity(record, full) {
       const cell = element('div','vgs-person'), value = element('div');
@@ -986,12 +927,6 @@
     function updateDate() {
       const now = new Date(), nextDay = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
       day = civilDay(now);
-      if (recentCache.day !== day) {
-        recentCache.day = day; recentCache.dates.clear(); invalidateDirectory();
-        if (recentCache.preview?.some(row => row.date > day)) {
-          recentCache.preview = recentCache.preview.filter(row => row.date <= day);
-        }
-      }
       const label = now.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       for (const date of root.querySelectorAll('.vgs-date time')) {
         date.dateTime = day;
@@ -1029,12 +964,8 @@
         const appointments = calendar.then(source => source && source.listPatientNotesInRange(dateForRead,until));
         const plans = Promise.resolve().then(() => valid() && !w.VildaRemindersPrivacy?.isHidden() ?
           vault.listCarePlans({strict:true,isCurrent:valid}) : []);
-        let directoryEntries;
         directoryReady = (async () => {
-          if (!canReuseDirectory(vault)) {
-            invalidateDirectory();
-            recentCache.dates.clear();
-          }
+          if (!canReuseDirectory(vault)) invalidateDirectory();
           if (recentCache.directory) {
             patients = recentCache.directory;
             directoryError = false;
@@ -1044,7 +975,6 @@
               if (!valid()) return;
               // Vault verification proofs and raw extended headers belong to this
               // read. Only fields used to render/search the office survive a remount.
-              directoryEntries = new Map(rows.map(row => [row.patientId,row]));
               patients = new Map(rows.map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
               directoryError = false;
               if (canReuseDirectory(vault) && rows.every(row => row.lastSavedAtISO)) recentCache.directory = patients;
@@ -1055,18 +985,11 @@
             }
           }
           directoryRevision = recentCache.revision;
-          if (!directoryError && recentCache.preview?.length) {
-            const available = recentCache.preview.filter(row => patients.has(row.id) && patients.get(row.id).count !== 0);
-            if (available.length !== recentCache.preview.length) {
-              recentCache.preview = available;
-              if (!recent.hidden) renderRecents(available);
-            }
-          }
           workingVisit();
           feedback.replaceChildren();
+          showRecents();
           if (!results.hidden) search();
         })();
-        const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid,directoryEntries); });
         const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
           if (!valid()) return;
           // A visit of a patient whose record cannot be read keeps today's error.
@@ -1076,7 +999,8 @@
         const related = (key, promise) => Promise.allSettled([directoryReady,promise]).then(([,result]) => {
           if (valid()) renderRelated(key,result);
         });
-        await Promise.allSettled([recentRead,scheduleRead,related('reminders',reminders),related('care',plans)]);
+        await Promise.allSettled([directoryReady,scheduleRead,related('reminders',reminders),related('care',plans)]);
+        if (valid() && !directoryError) emptyVisitDateIndex();
       } finally { if (reader === ownReader) { ownReader?.dispose(); reader = null; } }
     }
     function scheduleRefresh() {
@@ -1111,7 +1035,6 @@
       sequence++; refreshPending = retry;
       clearTimeout(refreshTimer); refreshTimer = 0;
       reader?.dispose(); reader = null;
-      recentReader?.dispose(); recentReader = null;
     }
     async function refresh() {
       if (view === 'office') {
@@ -1160,6 +1083,7 @@
     function destroy() {
       if (destroyed) return;
       destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); visibilityObserver.disconnect();
+      indexReader?.dispose(); indexReader = null;
       unsubscribePrivacy?.();
       patients = new Map(); closeSearch(); if (dialog.open) dialog.close();
       // Keep the stylesheet attached across views and discard the session DOM.
@@ -1250,7 +1174,6 @@
     active = handle = {scope,vault,destroy,isCurrent:current,refresh() {
       if (!current()) { destroy(); return; }
       invalidateDirectory();
-      recentCache.dates.clear();
       return refresh();
     },requestRefresh,requestReminderRefresh,showView,showRecentPreview() {
       if (officeVisible() && current() && !recent.hidden) renderRecents(recentCache.preview);

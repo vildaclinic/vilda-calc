@@ -37335,6 +37335,57 @@ Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po �
 
 **Akceptacja (2026-12-08).** Właściciel zaakceptował brzmienie § 2 pkt 10 w instrukcji EDM. Zmiana scalona w #1227.
 
+## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.716, `vilda_home_gabinet_start.js` 23, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko kolejność trzech kafelków skrótu na ekranie startowym Gabinetu i data na kafelku. Obliczenia, progi, normy, treść wizyt, zapis do sejfu, synchronizacja, kopie i eksport bez zmian. `vilda_vault.js` bez zmian.
+
+**Zgłoszenie (2026-12-08).** Sekcja „Ostatnio przyjęci” w Gabinecie (trzy kafelki) wczytywała się długo i doładowywała po reszcie ekranu, przeładowywała się po wyjściu z aplikacji i powrocie, a jej kolejność „dziwnie liczyła” pacjentów — inaczej niż „Ostatnio zapisani” w Bazie pacjentów.
+
+**Przyczyna.**
+
+1. Trójkę liczyła reguła daty klinicznej: dla każdej karty z kartoteki Gabinet czytał przez `createRecentVisitReader` (`getRecentVisitBatch`, `getRecentVisit`) ostatnią wizytę z datą nie późniejszą niż dziś i sortował po dniu wizyty, a w tym samym dniu po chwili rozpoczęcia wizyty. Przy 900 fikcyjnych kartach pierwsze wejście odszyfrowywało 2700 zapisów wizyt, a kafelki pojawiały się po kartotece, terminarzu i przypomnieniach.
+2. Powrót do okna aplikacji (`visibilitychange`, `focus`) i `pageshow` z pamięci przeglądarki czyściły podgląd i pamięć dat, więc kafelki znikały i wczytywały się od nowa.
+3. Reguła daty klinicznej pomijała zapisy bez daty wizyty i wizyty z datą przyszłą, a wizytę dopisaną wstecz ustawiała według jej dawnej daty. Baza pacjentów sortuje „Ostatnio zapisani” po chwili ostatniego zapisu karty (`lastSavedAtISO`), więc obie listy się rozjeżdżały.
+
+**Decyzja właściciela (2026-12-08, wariant A).** „Ostatnio przyjęci” w Gabinecie ma tę samą kolejność co „Ostatnio zapisani” w Bazie pacjentów. Kafelek pokazuje dzień ostatniego zapisu karty. Przy powrocie kafelki zostają, a kartoteka odświeża się w tle. Poprawka wcześniejszej wizyty i przeniesienie wizyty do Kosza także przesuwają pacjenta na początek — tak samo jak w Bazie (P-ZMIANA-W-KARCIE: każda zmiana w karcie podnosi `lastSavedAtISO`).
+
+**Zmiana (`vilda_home_gabinet_start.js` 22 → 23).**
+
+- `rankRecents` układa karty z kartoteki (`listPatients`), które mają co najmniej jedną wizytę (`snapshotCount > 0`; kartoteka nie liczy znacznika tożsamości zostawionego po przeniesieniu wszystkich wizyt do Kosza), malejąco po `lastSavedAtISO`. Remis rozstrzyga nazwisko (`localeCompare` „pl”), potem identyfikator karty. Data na kafelku to dzień tego zapisu w strefie urządzenia (`civilDay`). Gabinet nie czyta już historii wizyt do kafelków.
+- Kafelki pojawiają się razem z kartoteką. Zmiana w sejfie, scalenie synchronizacji, powrót do okna i `pageshow` tylko unieważniają kartotekę (`invalidateRecents`). Kafelki zostają na ekranie do końca nowego odczytu, bez szkieletu ładowania. Od razu znika tylko kafelek pacjenta, którego usunięcie potwierdził sejf. Niezmieniona kartoteka nie jest układana drugi raz, a niezmieniona trójka zostawia te same przyciski i fokus.
+- Lokalny, zaszyfrowany indeks dat wizyt (`vilda_recent_visits_v1_<konto>`, klucz `recent-visit-index-v1`) służył tylko poprzedniej regule. `emptyVisitDateIndex` raz na odblokowaną sesję dokumentu opróżnia go przez czytnik sejfu (`finish([])`), po narysowaniu kafelków. Na urządzeniu nie zostają więc daty wizyt usuniętych kart. Indeks jest odtwarzalny i nie trafia do synchronizacji, kopii ani eksportu. Gdy indeksu nie ma, sejf go nie tworzy ani nie zapisuje. Próbę odrzuconą przez sejf (np. przerwaną blokadą) ponawia następny odczyt Gabinetu. Czytnik zamyka się przy zamknięciu widoku.
+- Linia „Otwórz kartę” na Starcie (`getRecentVisitDay`) bez zmian.
+
+**Przypadek syntetyczny (dane fikcyjne).** Pięć kart z wizytą z tego samego dnia 30.11.2026, zapisanych kolejno: Anna (wizyta rozpoczęta 18:00), Borys (17:00), Celina (16:00), Daria (15:00), Ewa (14:00).
+
+- Przed zmianą: kafelki Anna, Borys, Celina (najpóźniej rozpoczęte wizyty).
+- Po zmianie: Ewa, Daria, Celina (ostatnio zapisane karty), tak jak „Ostatnio zapisani” w Bazie; data na kafelku to dzień zapisu.
+- Poprawka masy w wizycie Anny: Anna, Ewa, Daria. Do końca odczytu kartoteki widać poprzednie kafelki, bez szkieletu.
+- Zapis o 23:30 UTC 29.11.2026 w strefie Europe/Warsaw: kafelek pokazuje 30.11.2026.
+
+**Pomiar (fikcyjne konto, 900 kart, 2700 wizyt).** `tests/e2e/gabinet-wydajnosc-900.spec.mjs`, Chromium headless w kontenerze Linux. Wersja „przed” to `audyt` d6f6936 z własną kopią testu, uruchomiona z osobnego `git worktree`. Po 3 przebiegi każdej wersji, naprzemiennie. Liczby bezwzględne zależą od maszyny.
+
+| Faza | Przed | Po |
+|---|---|---|
+| Pierwsze wejście: trzy kafelki widoczne (ms) | 1777–1952 (mediana 1856) | **226–317** (mediana 256) |
+| Pierwsze wejście: do uspokojenia Gabinetu (ms) | 2014–2205 | **516–580** |
+| Pierwsze wejście: odszyfrowane zapisy wizyt | 2700 | **0** |
+| Scalenie synchronizacji przy widocznym Gabinecie (ms) | 1184–1319 | **452–484** |
+| Scalenie w ukrytym Gabinecie i „Wstecz” z Terminarza (ms) | 1408–1859 | **695–854** |
+| F5 i przywrócenie sesji do kafelków (ms) | 3607–3726 | **2578–2866** |
+
+Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartoteki ani wizyt i nie układa trójki; czasy tych faz różnią się tylko w granicach rozrzutu nawigacji.
+
+**Testy.**
+
+- `tests/e2e/home-gabinet-directory.spec.mjs`: kafelki z samej kartoteki, bez odczytu wizyt; jednorazowe opróżnienie indeksu, ponowienie po błędzie i po zamknięciu widoku; karta bez wizyt znika z kafelków; powrót do okna (`visibilitychange`, `focus`) i `pageshow` zostawiają kafelki do końca odczytu kartoteki; dzień zapisu w strefie urządzenia i remis po nazwisku. Sześć nowych testów jest czerwonych na kodzie sprzed zmiany.
+- `tests/e2e/home-gabinet-overview.spec.mjs` („ostatnio przyjęci w Gabinecie”, 4): opróżnienie prawdziwego indeksu w sejfie, Kosz i usunięcie kart; import karty; trójka ostatnio zapisanych kart z miejscem i fokusem po przewinięciu i powrocie; przypadek syntetyczny wyżej.
+- `tests/e2e/gabinet-wydajnosc-900.spec.mjs` z `tests/support/gabinet-wydajnosc-dane.mjs` i `gabinet-wydajnosc-pomiar.mjs`: trójkę tworzą trzy karty zapisane na końcu (419, 18, 673), sprawdzone odczytem kartoteki; liczniki: jedno ułożenie 900 kart, 0 odczytów wizyt i indeksu, jedno opróżnienie indeksu na dokument.
+
+**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.715 → 1.1.716 (numery 1.1.713, 1.1.714 i 1.1.715 nadały równolegle #1232, #1231 i #1234).
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Usunięcie nieużywanego już kodu indeksu dat wizyt z `vilda_vault.js` (wymaga zmiany w `vilda-source`) — osobny PR.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
