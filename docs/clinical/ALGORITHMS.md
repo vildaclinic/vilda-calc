@@ -46188,9 +46188,10 @@ takiej wartości, bez zmiany obliczeń i porównania.
   pomiar, wiersz metryki ma szarą odznakę „z wykresu” (kształt jak odznaka „pacjent”). Warunek jest ten sam, którym
   „Porównaj 2 pomiary” pisze „— brak pomiaru w tym punkcie” (`bezMetryki`). Między pomiarami (kursor nie stoi na
   punkcie) dopisku nie ma — tam wszystkie wartości są z linii, a „~” zostaje jak dotąd;
-- ekran dotykowy: pasek wartości nad siatkami dostaje ten sam dopisek. Dopisek łamie pasek na dwie linie; póki odczyt
-  trwa, pasek nie maleje (siatki pod nim nie skaczą, gdy palec przechodzi przez taki punkt). Wysokość wraca, gdy pasek
-  wraca do podpowiedzi „Przeciągnij po siatce…”.
+- ekran dotykowy: pasek wartości nad siatkami dostaje ten sam dopisek. Dopisek łamie pasek na dwie linie; od
+  pierwszego dopisku do końca odczytu pasek trzyma wysokość dwóch linii (klasa `vb-hold` w arkuszu), więc siatki pod
+  nim nie skaczą, gdy palec przechodzi przez taki punkt. Wysokość wraca, gdy pasek wraca do podpowiedzi „Przeciągnij
+  po siatce…”.
 
 Bez zmian: wartości, centyle i „~” w dymku, „Porównaj 2 pomiary”, analiza trajektorii, „Status”, siatki i dane w
 sejfie. Odznaka „pacjent” zostaje tylko w dymku (pasek na telefonie jej nie miał i nie ma).
