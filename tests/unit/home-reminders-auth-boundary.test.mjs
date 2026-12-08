@@ -203,6 +203,135 @@ describe('optional home reminders native presentation boundary', () => {
     await ctx.switchTab('history');
     expect(read).toHaveBeenCalledTimes(2); expect(ctx.HomeRemindersHistoryReadPhase).toBe('ready'); expect(ctx.state.historyReady).toBe(true);
   });
+  // P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): the production list
+  // render keeps the readable rows and names, in one status sentence, the
+  // patients whose record the read could not open.
+  function controllerMethod(name) {
+    const found = [];
+    (function walk(node, inside) {
+      if (!node || typeof node !== 'object') return;
+      if (node.type === 'FunctionDeclaration' && node.id.name === 'remB22Create') inside = true;
+      if (inside && node.type === 'Property' && node.key?.name === name) found.push(source.slice(...node.value.range));
+      for (const value of Object.values(node)) {
+        if (Array.isArray(value)) value.forEach(child => walk(child, inside));
+        else if (value && typeof value === 'object') walk(value, inside);
+      }
+    })(parse(source, { ecmaVersion: 'latest', range: true }), false);
+    if (found.length !== 1) throw Error('Ambiguous controller method: ' + name);
+    return found[0];
+  }
+  function fakeNode(tag, cls = '', text = '') {
+    const attributes = new Map(), classes = new Set(String(cls || '').split(' ').filter(Boolean));
+    return { tagName: tag.toUpperCase(), textContent: text || '', dataset: {}, children: [], nodeType: 1,
+      classList: { contains: name => classes.has(name) },
+      setAttribute(key, value) { attributes.set(key, String(value)); }, getAttribute: key => attributes.has(key) ? attributes.get(key) : null,
+      appendChild(child) { const at = this.children.indexOf(child); if (at >= 0) this.children.splice(at, 1); this.children.push(child); return child; },
+      querySelectorAll() { return this.children.filter(child => child.dataset.noteId); } };
+  }
+  function listView({ rows = [], visibleRows = rows, presentation = null, context = null } = {}) {
+    const list = fakeNode('div'), alive = { value: true };
+    const ctx = vm.createContext({ alive: () => alive.value, list, full: false, options: {}, HomeRemindersContext: context,
+      HomeRemindersPresentation: presentation, HomeRemindersUpdating: false, HomeRemindersReadPhase: 'ready', HomeRemindersHistoryReadPhase: 'ready',
+      state: { tab: 'active', filter: 'all', query: '', rows, history: [], selected: null, detached: null, editing: false, busy: false,
+        historyLoading: false, historyLimit: 50, savedOutcome: null },
+      unreadablePatients: 0, unreadableMessage: null, clearQueryButton: fakeNode('button', 'vb22-text', 'Wyczyść'),
+      root: { classList: { contains: () => false } }, detail: { children: [] }, Fa: () => '2026-11-18',
+      counts: vi.fn(), visible: () => visibleRows, renderDetail: vi.fn(), mountCare: vi.fn(), mountGlobalSearch: vi.fn(),
+      clear: node => { node.children = []; }, make: fakeNode, textButton: text => fakeNode('button', 'vb22-text', text),
+      rowNode: row => { const node = fakeNode('div', 'vb22-row', row.n.title); node.dataset.noteId = row.n.id; return node; },
+      Jv: () => ({ label: 'Fikcyjna kategoria' }), Ot: (name, error) => { throw error; } });
+    vm.runInContext(['remUnreadableText', 'remB22Day', 'remB22Date', 'remA7DaysLate', 'remA7Category'].map(name => production(name)).join('\n')
+      + '\n' + ['unreadableNotice', 'render', 'status', 'HomeRemindersDateParts', 'HomeRemindersUpdate'].map(name => production(name, 'remB22Create')).join('\n')
+      + '\nvar controller = { setUnreadablePatients: ' + controllerMethod('setUnreadablePatients') + ' };', ctx);
+    return { ctx, list, alive, notices: () => list.children.filter(node => node.getAttribute('data-reminders-unreadable') !== null) };
+  }
+  const readable = [{ n: { id: 'qa-readable', title: 'Fikcyjna czytelna kontrola', dueDateISO: '2026-11-18', category: 'followup' }, g: { patientId: 'fikcyjny-a' } }];
+
+  // A non-breaking space (U+00A0) keeps the number with its noun.
+  it.each([[1, 'Nie udało się odczytać przypomnień 1\u00a0pacjenta.'], [2, 'Nie udało się odczytać przypomnień 2\u00a0pacjentów.'],
+    [5, 'Nie udało się odczytać przypomnień 5\u00a0pacjentów.'], [22, 'Nie udało się odczytać przypomnień 22\u00a0pacjentów.']])(
+    'shows one status sentence above the readable rows for %i skipped patients', (count, sentence) => {
+      const view = listView({ rows: readable });
+      view.ctx.controller.setUnreadablePatients(count); view.ctx.render();
+      const [notice] = view.notices();
+      expect(view.notices()).toHaveLength(1);
+      expect(notice).toBe(view.list.children[0]);
+      expect(notice.tagName).toBe('P'); expect(notice.classList.contains('vb22-error')).toBe(true);
+      expect(notice.getAttribute('role')).toBe('status'); expect(notice.getAttribute('data-reminders-unreadable')).toBe(String(count));
+      expect(notice.textContent).toBe(sentence); expect(notice.textContent).not.toContain('wczytać przypomnień');
+      expect(view.list.children.map(node => node.dataset.noteId).filter(Boolean)).toEqual(['qa-readable']);
+      // A repeated render (filter, refresh) reuses the same status node.
+      view.ctx.render(); expect(view.notices()).toEqual([notice]);
+    });
+
+  it('shows no sentence for a complete read or in history, and replaces only the empty-list text', () => {
+    const complete = listView({ rows: readable });
+    complete.ctx.controller.setUnreadablePatients(0); complete.ctx.render();
+    expect(complete.notices()).toHaveLength(0);
+    const history = listView({ rows: readable, visibleRows: [] });
+    history.ctx.controller.setUnreadablePatients(3); history.ctx.state.tab = 'history'; history.ctx.render();
+    expect(history.notices()).toHaveLength(0);
+    expect(history.list.children.map(node => node.textContent)).toEqual(['Brak wykonanych spraw z terminem.']);
+    for (const context of [null, { patientId: 'fikcyjny-a' }]) {
+      const empty = listView({ context });
+      empty.ctx.render();
+      expect(empty.list.children.map(node => node.textContent)).toEqual([context
+        ? 'Brak przypomnień wybranego pacjenta. Możesz dodać nowe przypomnienie.' : 'Brak przypomnień na dziś. Możesz dodać nowe przypomnienie.']);
+      empty.ctx.controller.setUnreadablePatients(1); empty.ctx.render();
+      expect(empty.list.children.map(node => node.textContent)).toEqual(['Nie udało się odczytać przypomnień 1\u00a0pacjenta.']);
+    }
+    // Readable rows outside the current filter keep the existing filter message.
+    const filtered = listView({ rows: readable, visibleRows: [] });
+    filtered.ctx.controller.setUnreadablePatients(2); filtered.ctx.render();
+    expect(filtered.list.children.map(node => node.textContent)).toEqual(['Nie udało się odczytać przypomnień 2\u00a0pacjentów.', 'Brak spraw w tym filtrze.']);
+    // A closed view ignores the setter; a non-positive count is no sentence.
+    filtered.alive.value = false; filtered.ctx.controller.setUnreadablePatients(4); expect(filtered.ctx.unreadablePatients).toBe(2);
+    filtered.alive.value = true; filtered.ctx.controller.setUnreadablePatients(-1); expect(filtered.ctx.unreadablePatients).toBe(0);
+  });
+
+  it('hands the sentence to the home presentation with the readable entries in the ready phase', () => {
+    const render = vi.fn(), view = listView({ rows: readable, presentation: { render } });
+    view.ctx.controller.setUnreadablePatients(1); view.ctx.render();
+    const snapshot = render.mock.calls.at(-1)[0], [notice] = view.notices();
+    expect(snapshot).toMatchObject({ phase: 'ready', total: 1 });
+    expect(snapshot.entries.map(entry => entry.id)).toEqual(['qa-readable']);
+    expect(snapshot.tailNodes).toContain(notice); expect(snapshot.feedbackNodes).toContain(notice);
+  });
+
+  // Review fix F1: next to the sentence alone, the count is blank as after a
+  // failed read; a "0" could read as "nothing due". Readable rows keep their count.
+  it('leaves the count blank when the sentence stands alone and counts readable rows otherwise', () => {
+    const make = options => { const render = vi.fn(); return { ...listView({ ...options, presentation: { render } }), render }; };
+    const snapshot = view => view.render.mock.calls.at(-1)[0];
+    for (const context of [null, { patientId: 'fikcyjny-a' }]) {
+      const empty = make({ context });
+      empty.ctx.controller.setUnreadablePatients(1); empty.ctx.render();
+      const [notice] = empty.notices();
+      expect(snapshot(empty)).toMatchObject({ phase: 'ready', total: null, entries: [] });
+      expect(snapshot(empty).tailNodes).toEqual([notice]);
+      // A complete empty read still shows "0".
+      empty.ctx.controller.setUnreadablePatients(0); empty.ctx.render();
+      expect(snapshot(empty)).toMatchObject({ phase: 'ready', total: 0, entries: [] });
+    }
+    for (const count of [1, 3]) {
+      const withRows = make({ rows: readable });
+      withRows.ctx.controller.setUnreadablePatients(count); withRows.ctx.render();
+      expect(snapshot(withRows)).toMatchObject({ phase: 'ready', total: 1 });
+      expect(snapshot(withRows).entries.map(entry => entry.id)).toEqual(['qa-readable']);
+    }
+    // Readable rows outside the filter and the history tab keep their count.
+    const filtered = make({ rows: readable, visibleRows: [] });
+    filtered.ctx.controller.setUnreadablePatients(2); filtered.ctx.render();
+    expect(snapshot(filtered)).toMatchObject({ phase: 'ready', total: 0 });
+    const history = make({ visibleRows: [] });
+    history.ctx.controller.setUnreadablePatients(2); history.ctx.state.tab = 'history'; history.ctx.render();
+    expect(snapshot(history)).toMatchObject({ phase: 'ready', total: 0 });
+    // A failed read stays blank whatever the count.
+    const failed = make({});
+    failed.ctx.HomeRemindersReadPhase = 'error'; failed.ctx.render();
+    expect(snapshot(failed).total).toBeNull();
+  });
+
   it('disposes presentation and nested-dialog callbacks once without preventing native cleanup', () => {
     const child = vi.fn(), destroy = vi.fn(() => { throw Error('Fikcyjny błąd dekoratora'); }), logged = vi.fn();
     const ctx = vm.createContext({ HomeRemindersPresentation: { destroy }, HomeRemindersMainCleanup: null, HomeRemindersOutcomeCleanup: child, Ot: logged });

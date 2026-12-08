@@ -95,6 +95,7 @@ describe('Scoped calendar reads preserve public range/due results', () => {
     gate.resolve(); await rejected; expect(header).not.toHaveBeenCalled();
   });
 
+  // Without reportUnreadablePatients (bell, Terminarz) an unreadable header still rejects the read.
   it.each(['note', 'header'])('rejects an unreadable %s instead of returning an incomplete calendar', async kind => {
     const env = await device(), { ids } = await fixture(env);
     function corrupt(cipher) {
@@ -114,5 +115,142 @@ describe('Scoped calendar reads preserve public range/due results', () => {
 
   it('refuses construction while locked', async () => {
     const env = await device(); env.vault.lock('manual'); expect(() => reader(env)).toThrow();
+  });
+});
+
+// P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): a reader created with
+// reportUnreadablePatients keeps the other patients' rows and names the
+// patients that one call skipped, on the returned array.
+describe('Scoped calendar reads report a patient whose header cannot be opened', () => {
+  const report = { reportUnreadablePatients: true };
+  function damage(cipher, kind) {
+    if (kind === 'first-char') return { ...cipher, data: (cipher.data[0] === 'A' ? 'B' : 'A') + cipher.data.slice(1) };
+    const bytes = Buffer.from(cipher.data, 'base64'); bytes[bytes.length - 1] ^= 1;
+    return { ...cipher, data: bytes.toString('base64') };
+  }
+  async function damageHeader(env, patientId, kind = 'last-byte') {
+    const record = await env.adapter.getPatientForUser(env.owner, patientId);
+    await env.adapter.putPatientForUser(env.owner, { ...record, headerCipher: damage(record.headerCipher, kind) });
+  }
+
+  it.each(['last-byte', 'first-char'])('returns the readable rows and the skipped patient after a %s header change', async kind => {
+    const env = await device(), { ids } = await fixture(env);
+    await damageHeader(env, ids[0], kind);
+    const legacyRange = await env.vault.listPatientNotesInRange(...ranges[0]);
+    const legacyDue = await env.vault.listPatientNotesDueByDate(ranges[0][1]);
+    expect(legacyRange.some(note => note.patientId === ids[1])).toBe(true);
+    expect(legacyRange.some(note => note.patientId === ids[0])).toBe(false);
+    const headers = vi.spyOn(env.adapter, 'getPatientForUser'), source = reader(env, report);
+    const range = await source.listPatientNotesInRange(...ranges[0]), due = await source.listPatientNotesDueByDate(ranges[0][1]);
+    expect(range).toEqual(legacyRange); expect(due).toEqual(legacyDue);
+    for (const rows of [range, due]) {
+      expect(rows.unreadablePatientIds).toEqual([ids[0]]);
+      expect(rows.unreadablePatientIds).not.toContain('fictional-removed-patient');
+      expect(Object.isFrozen(rows.unreadablePatientIds)).toBe(true);
+      expect(Object.keys(rows)).toEqual(rows.map((_, index) => String(index)));
+      expect(JSON.parse(JSON.stringify(rows))).toEqual(rows);
+    }
+    expect(headers.mock.calls.filter(([, id]) => id === ids[0])).toHaveLength(1);
+    expect(Object.prototype.hasOwnProperty.call(legacyRange, 'unreadablePatientIds')).toBe(false);
+    expect(Object.prototype.hasOwnProperty.call(legacyDue, 'unreadablePatientIds')).toBe(false);
+    const plain = await reader(env).listPatientNotesInRange('2026-11-02', '2026-11-02T23:59:59.999Z');
+    expect(Object.prototype.hasOwnProperty.call(plain, 'unreadablePatientIds')).toBe(false);
+  });
+
+  it('counts each call separately on one reader', async () => {
+    const env = await device(), { ids } = await fixture(env);
+    await damageHeader(env, ids[0]);
+    const source = reader(env, report);
+    expect((await source.listPatientNotesDueByDate(ranges[0][1])).unreadablePatientIds).toEqual([ids[0]]);
+    const other = await source.listPatientNotesInRange('2026-11-02', '2026-11-02T23:59:59.999Z');
+    expect(other.map(note => note.patientId)).toEqual([ids[1]]);
+    expect(other.unreadablePatientIds).toEqual([]);
+    const empty = await source.listPatientNotesInRange('2026-11-07', '2026-11-08T23:59:59.999Z');
+    expect(empty).toEqual([]); expect(empty.unreadablePatientIds).toEqual([]);
+    expect((await source.listPatientNotesInRange(...ranges[2])).unreadablePatientIds).toEqual([ids[0]]);
+  });
+
+  it('keeps the complete result, decrypt count and absence of writes when every header is readable', async () => {
+    const env = await device(), { notes } = await fixture(env);
+    const expected = await Promise.all([...ranges.map(bounds => env.vault.listPatientNotesInRange(...bounds)), env.vault.listPatientNotesDueByDate('2026-11-05T23:59:59.999Z')]);
+    const reads = vi.spyOn(env.adapter, 'listPatientNotesForUser'), headers = vi.spyOn(env.adapter, 'getPatientForUser');
+    const decrypt = vi.spyOn(env.win.crypto.subtle, 'decrypt');
+    const writes = ['putPatientForUser', 'putSnapshotForUser', 'putPatientNoteForUser'].map(name => vi.spyOn(env.adapter, name));
+    const source = reader(env, report), actual = await Promise.all([...ranges.map(bounds => source.listPatientNotesInRange(...bounds)), source.listPatientNotesDueByDate('2026-11-05T23:59:59.999Z')]);
+    expect(actual).toEqual(expected);
+    actual.forEach(rows => expect(rows.unreadablePatientIds).toEqual([]));
+    expect(reads).toHaveBeenCalledTimes(1); expect(headers).toHaveBeenCalledTimes(3);
+    expect(decrypt).toHaveBeenCalledTimes(notes.length + 2);
+    writes.forEach(write => expect(write).not.toHaveBeenCalled());
+  });
+
+  it.each([
+    ['dispose', { code: 'VAULT_READ_CANCELLED' }], ['cancel', { code: 'VAULT_READ_CANCELLED' }],
+    ['lock', undefined], ['account', undefined],
+  ])('rejects instead of reporting a header that failed after %s', async (phase, expected) => {
+    const env = await device(), { ids } = await fixture(env);
+    await damageHeader(env, ids[0]);
+    let current = true, armed = false, ended = false;
+    const context = reader(env, { ...report, isCurrent: () => current });
+    async function end() {
+      ended = true;
+      if (phase === 'dispose') context.dispose();
+      else if (phase === 'cancel') current = false;
+      else { env.vault.lock('manual'); if (phase === 'account') await env.vault.createUser('Fikcyjny#DrugiKalendarz!2026', { iterations: 10000, label: 'Fikcyjne drugie konto' }); }
+    }
+    const get = env.adapter.getPatientForUser.bind(env.adapter), decrypt = env.win.crypto.subtle.decrypt.bind(env.win.crypto.subtle);
+    vi.spyOn(env.adapter, 'getPatientForUser').mockImplementation(async (user, id) => { const record = await get(user, id); if (id === ids[0]) armed = true; return record; });
+    // The boundary falls inside the failing header decryption, so the record is
+    // already classified as unreadable when the reader checks its session.
+    vi.spyOn(env.win.crypto.subtle, 'decrypt').mockImplementation(async (...args) => {
+      if (armed && args[0]?.additionalData) { armed = false; await end(); }
+      return decrypt(...args);
+    });
+    const pending = context.listPatientNotesDueByDate(ranges[0][1]);
+    if (expected) await expect(pending).rejects.toMatchObject(expected);
+    else await expect(pending).rejects.toBeTruthy();
+    expect(ended).toBe(true);
+  });
+
+  // Review fix F4: the new catch skips only PATIENT_RECORD_INVALID and
+  // PATIENT_RECORD_UNBOUND. Any other error thrown while opening a header, with
+  // the read still current, ends both reads with that same error.
+  it.each([
+    ['a TypeError', () => new TypeError('Fikcyjny błąd odczytu nagłówka')],
+    ['PATIENT_RECORD_UPDATE_REQUIRED', () => Object.assign(new Error('Fikcyjna kartoteka wymaga aktualizacji'), { code: 'PATIENT_RECORD_UPDATE_REQUIRED' })],
+  ])('rejects instead of reporting a header that fails with %s', async (label, create) => {
+    const env = await device(), { ids } = await fixture(env);
+    const get = env.adapter.getPatientForUser.bind(env.adapter), thrown = [];
+    // A copy of the real record whose encrypted header throws when it is opened.
+    vi.spyOn(env.adapter, 'getPatientForUser').mockImplementation(async (user, id) => {
+      const record = await get(user, id);
+      if (id !== ids[0] || !record) return record;
+      const copy = { ...record };
+      Object.defineProperty(copy, 'headerCipher', { enumerable: true, get() { const error = create(); thrown.push(error); throw error; } });
+      return copy;
+    });
+    const source = reader(env, { ...report, isCurrent: () => true });
+    for (const read of [() => source.listPatientNotesInRange(...ranges[0]), () => source.listPatientNotesDueByDate(ranges[0][1])]) {
+      const before = thrown.length, settled = vi.fn();
+      const result = await read().then(rows => { settled(rows); return null; }, error => error);
+      expect(settled).not.toHaveBeenCalled();
+      expect(thrown).toHaveLength(before + 1);
+      expect(result).toBe(thrown.at(-1));
+    }
+  });
+
+  it('still rejects storage failures and unreadable notes', async () => {
+    const env = await device(), { ids } = await fixture(env);
+    const get = env.adapter.getPatientForUser.bind(env.adapter);
+    const storage = vi.spyOn(env.adapter, 'getPatientForUser').mockImplementation(async (user, id) => {
+      if (id === ids[0]) throw new DOMException('Fikcyjna awaria odczytu', 'UnknownError');
+      return get(user, id);
+    });
+    await expect(reader(env, report).listPatientNotesInRange(...ranges[0])).rejects.toMatchObject({ name: 'UnknownError' });
+    storage.mockRestore();
+    const [record] = await env.adapter.listPatientNotesForUser(env.owner);
+    await env.adapter.putPatientNoteForUser(env.owner, { ...record, bodyCipher: damage(record.bodyCipher, 'last-byte') });
+    await expect(reader(env, report).listPatientNotesInRange(...ranges[0])).rejects.toBeTruthy();
+    await expect(reader(env, report).listPatientNotesDueByDate(ranges[0][1])).rejects.toBeTruthy();
   });
 });

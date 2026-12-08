@@ -63,9 +63,25 @@ describe('treatment sync hydration exact outer Vault layer', () => {
     const releaseImage = transformSource(qrImage, false, release);
     expect(hash(releaseImage)).toBe(release.integratedSHA256);
     expect(native(qrImage).replace(previousImport, currentImport)).toBe(native(releaseImage));
-    // The Notebook write-access layer sits outside the native fragment, over the workspace release image.
-    expect(applyNotebookVaultDelta(releaseImage)).toBe(deployedVault);
-    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(releaseImage);
+    // P-PRZYPOMNIENIA-STAN: the opt-in unreadable-patient report changes only
+    // CalendarReadContext, outside the native fragment, over the release image.
+    const calendar = JSON.parse(read('tests/fixtures/przypomnienia-nieczytelna-kartoteka-source-delta.json'))['vilda_vault.js'];
+    expect(calendar.baseSHA256).toBe(release.integratedSHA256);
+    const calendarImage = transformSource(releaseImage, false, calendar);
+    expect(hash(calendarImage)).toBe(calendar.integratedSHA256);
+    expect(transformSource(calendarImage, true, calendar)).toBe(releaseImage);
+    expect(native(calendarImage)).toBe(native(releaseImage));
+    const bytes = Buffer.from(releaseImage), first = bytes.indexOf('function CalendarReadContext(options) {');
+    const last = bytes.indexOf('function PatientListReader(options) {', first);
+    expect(first).toBeGreaterThan(0); expect(last).toBeGreaterThan(first);
+    expect(calendar.changes).toHaveLength(5);
+    for (const change of calendar.changes) {
+      expect(change.offset).toBeGreaterThan(first);
+      expect(change.offset + Buffer.byteLength(change.before)).toBeLessThan(last);
+    }
+    // The Notebook write-access layer sits outside the native fragment, over the calendar image.
+    expect(applyNotebookVaultDelta(calendarImage)).toBe(deployedVault);
+    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(calendarImage);
     expect(native(deployedVault)).toBe(native(releaseImage));
   });
   it.each([
