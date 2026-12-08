@@ -183,6 +183,10 @@
     if (!p) return null;
     const info = { mgPerUnit: p.mgNaSztuke, type: TYP_SUBSTANCJI[p.substancja] };
     if (p.schemat === 'tygodniowy') info.weekly = true;
+    // Teksty GH (2026-12-07): nazwa sztuki w wyniku jak w notce pod tabelą — z danych opakowań (ChPL: wkład,
+    // wstrzykiwacz, fiolka), dopełniacz l.mn. („wkładów: 12”).
+    const j = dane.JEDNOSTKI && Object.prototype.hasOwnProperty.call(dane.JEDNOSTKI, p.jednostka) ? dane.JEDNOSTKI[p.jednostka] : null;
+    if (j) info.unitsWord = j.wiele;
     return info;
   }
 
@@ -269,8 +273,10 @@
     if (lastDigit >= 2 && lastDigit <= 4 && (lastTwo < 12 || lastTwo > 14)) return form2;
     return form5;
   }
-  function formatAmpoulesPL(n) {
-    return `${n} ${pluralizePL(n, 'ampułka', 'ampułki', 'ampułek')}`;
+  // Teksty GH (2026-12-07): somatotropina codziennie (Omnitrope, Genotropin) — wkład, jak w ChPL i w danych opakowań
+  // (vilda_gh_opakowania_dane.js, JEDNOSTKI.wklad i wkladRoztwor); dawniej „ampułka”.
+  function formatCartridgesPL(n) {
+    return `${n} ${pluralizePL(n, 'wkład', 'wkłady', 'wkładów')}`;
   }
   function formatMonthsPL(n) {
     return `${n} ${pluralizePL(n, 'miesiąc', 'miesiące', 'miesięcy')}`;
@@ -289,15 +295,14 @@
   }
 
   /**
-   * Odmiana słowa „iniekcja” dla liczby zabiegów. Używane w tabeli
-   * zapotrzebowania dla tygodniowych preparatów (np. Ngenla), aby
-   * poprawnie wyświetlić liczbę wykonanych zastrzyków.
+   * Odmiana słowa „wstrzyknięcie” dla liczby wstrzyknięć (teksty GH 2026-12-07; dawniej „iniekcja”). Używane
+   * w tabeli zapotrzebowania dla tygodniowych preparatów (np. Ngenla), gdy moduł dawki jest niedostępny.
    *
-   * @param {number} n Liczba iniekcji
+   * @param {number} n Liczba wstrzyknięć
    * @returns {string}
    */
   function formatInjectionsPL(n) {
-    return `${n} ${pluralizePL(n, 'iniekcja', 'iniekcje', 'iniekcji')}`;
+    return `${n} ${pluralizePL(n, 'wstrzyknięcie', 'wstrzyknięcia', 'wstrzyknięć')}`;
   }
 
   // P-GH-DO-KARTY etap 2 krok 3 (daty kontroli): kalendarz dni wolnych i reguły proponowanej daty kontroli są
@@ -353,18 +358,20 @@
   }
 
   /**
-   * Zwraca polską nazwę dnia tygodnia w mianowniku (niedziela, poniedziałek…).
+   * Zwraca dzień tygodnia z przyimkiem w bierniku („w niedzielę”, „we wtorek”…) do zdania „Rozpocznij podawanie
+   * leku …” (teksty GH 2026-12-07; dawniej mianownik: „w niedziela”).
    *
    * @param {Date} d Data
    * @returns {string}
    */
-  function dayNamePl(d){
-    const names = ['niedziela','poniedziałek','wtorek','środa','czwartek','piątek','sobota'];
+  function onDayPl(d){
+    const names = ['w niedzielę','w poniedziałek','we wtorek','w środę','w czwartek','w piątek','w sobotę'];
     return names[d.getDay()];
   }
 
   /**
-   * Formatuje datę do zapisu „dd.mm.rrrrr.” stosowanego w zaleceniach.
+   * Formatuje datę do zapisu „dd.mm.rrrr r.” stosowanego w zaleceniach (teksty GH 2026-12-07: spacja przed „r.”;
+   * dawniej „dd.mm.rrrrr.”). Zwykła spacja, nie niełamliwa: tekst trafia do schowka i dalej do innych systemów.
    *
    * @param {Date} d Data
    * @returns {string}
@@ -373,7 +380,7 @@
     const dd = String(d.getDate()).padStart(2,'0');
     const mm = String(d.getMonth()+1).padStart(2,'0');
     const yyyy = d.getFullYear();
-    return `${dd}.${mm}.${yyyy}r.`;
+    return `${dd}.${mm}.${yyyy} r.`;
   }
 
   /**
@@ -514,7 +521,7 @@
       v = terminarz().wizytaZPunktu(latest, PROGRAMS); // wizyta linkuje istniejący punkt (ghPointId)
     } else {
       if (!_tzEnoughToSave(st)) {
-        _tzToast('Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, waga, wzrost). Teraz możesz tylko sprawdzić dawkę.');
+        _tzToast('Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, masa, wzrost). Teraz możesz tylko sprawdzić dawkę.');
         return;
       }
       v = terminarz().wizytaZKarty(st, null);   // wizyta z bieżącej karty, bez tworzenia punktu (pointType=null, ghPointId=null)
@@ -542,7 +549,7 @@
     if (!pid) {
       warnHtml =
         '<div style="display:flex;gap:9px;align-items:flex-start;background:#FAEEDA;border:1px solid #EF9F27;border-radius:10px;padding:10px 12px;color:#633806;font-size:12.5px;line-height:1.45;margin-bottom:12px;">' +
-        'Pacjent nie jest zapisany. Zapisz go, aby wizyta była powiązana z kartą i pomiarami (wiek, waga, wzrost).</div>' +
+        'Pacjent nie jest zapisany. Zapisz go, aby wizyta była powiązana z kartą i pomiarami (wiek, masa, wzrost).</div>' +
         '<button type="button" id="tzGhSavePatient" style="width:100%;background:#fff;color:#00838d;border:2px solid #00838d;border-radius:11px;padding:10px 14px;font-size:13.5px;font-weight:600;cursor:pointer;margin-bottom:14px;">Zapisz pacjenta</button>';
     }
 
@@ -558,7 +565,7 @@
       '<div style="' + rowWrap + '"><div style="' + rowK + '">Dawka</div><div style="' + rowV + '">' + doseLine + openBadge + '</div></div>' +
       '<div style="' + rowWrap + 'border-bottom:none;"><div style="' + rowK + '">Punkt kontrolny</div><div style="' + rowV + '">' + pointLine + (v.ageMonths != null ? (' · wiek ' + Math.floor(v.ageMonths/12) + ' l ' + (v.ageMonths%12) + ' mies') : '') + '</div></div>';
 
-    var noteHtml = '<div style="font-size:12px;color:#5b6672;background:#f5fafb;border-radius:9px;padding:9px 11px;margin-top:12px;line-height:1.5;">Liczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).</div>';
+    var noteHtml = '<div style="font-size:12px;color:#5b6672;background:#f5fafb;border-radius:9px;padding:9px 11px;margin-top:12px;line-height:1.5;">Dawka zapisuje się jawnie, a nazwa preparatu i program w postaci zaszyfrowanej. Wizyta zostaje powiązana z pomiarem pacjenta (wiek-kotwica).</div>';
 
     var confirmDisabled = !pid;
     var footHtml =
@@ -709,7 +716,7 @@
     // oraz termin kontroli.  Na końcu dodajemy numerację, aby spełnić wymaganie
     // enumeracji punktów (1., 2., 3., …) dla każdego preparatu.
     return zalecenia().somatotropina({ marka: brand, dawkaNaDobe: perDayStr, mgKgDobe: mgKgDayStr, mgKgTydzien: mgKgWeekStr,
-      dni: days, ampulki: formatAmpoulesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: dateStr });
+      dni: days, ampulki: formatCartridgesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: dateStr });
   }
 
   /**
@@ -869,7 +876,7 @@
     // liczbę wydanych ampułek i termin kontroli.  Dodaj numerację punktów, aby
     // zalecenia były czytelne i zgodne z wymaganiami użytkownika.
     return zalecenia().somatotropina({ marka: brand, dawkaNaDobe: perDayStr, mgKgDobe: mgKgDayStr, mgKgTydzien: mgKgWeekStr,
-      dni: days, ampulki: formatAmpoulesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: ctrlDateStr });
+      dni: days, ampulki: formatCartridgesPL(units), mgPreparatu: mgPart, miesiace: monthsStr, data: ctrlDateStr });
   }
 
   /**
@@ -2157,7 +2164,7 @@ function recalc(){
       // Ostrzeżenie dla Ngenla tylko wtedy, gdy dawka różni się od zalecanych 0,66 mg/kg/tydz (po zaokrągleniu
       // do kroku wstrzykiwacza, jeśli moduł dawki zna preparat).
       if (ngenlaDoseDiffersFromRecommended(drug, doseVal, perWeek_mg, weeklyEff, w)) {
-        warn = `Ngenla: zalecana dawka to <strong>0,66&nbsp;mg/kg/tydz</strong> (u Ciebie: <em>${fmt(weeklyEff,3)}&nbsp;mg/kg/tydz</em>).`;
+        warn = `Ngenla: zalecana dawka to <strong>0,66&nbsp;mg/kg/tydz</strong> (u pacjenta: <em>${fmt(weeklyEff,3)}&nbsp;mg/kg/tydz</em>).`;
       }
     } else {
       const rng = weekRangeDaily(prog);
@@ -2261,9 +2268,11 @@ function recalc(){
         return `≈ ${fmt(res.mg,1)} mg  →  wstrzykiwaczy: <strong>${res.units}</strong>; ${injectionsText(drug, perWeek_mg, res.injections)}${(typeof window !== 'undefined' && window.VildaGhOpakowania) ? window.VildaGhOpakowania.dopisek(res.opak) : ''}`;
       } else {
         // codzienne GH / IGF-1: opis ampułek (GH) lub fiolek (Increlex) i opakowań
+        // Teksty GH (2026-12-07): nazwa sztuki z danych opakowań, jak w notce (Omnitrope, Genotropin: wkładów;
+        // Increlex: fiolek); dawniej „ampułek” dla somatotropiny.
+        const containerWord = (unit && unit.unitsWord) ? unit.unitsWord : ((/^Increlex/.test(drug)) ? 'fiolek' : 'ampułek');
         const packs = (/^Omnitrope/.test(drug)) ? Math.ceil(res.units / 5) : null;
-        const packInfo = (packs!=null) ? `; opakowań: ${packs} (po 5 ampułek)` : '';
-        const containerWord = (/^Increlex/.test(drug)) ? 'fiolek' : 'ampułek';
+        const packInfo = (packs!=null) ? `; opakowań: ${packs} (po 5 ${containerWord})` : '';
         return `≈ ${fmt(res.mg,1)} mg  →  ${containerWord}: <strong>${res.units}</strong>${packInfo}${(typeof window !== 'undefined' && window.VildaGhOpakowania) ? window.VildaGhOpakowania.dopisek(res.opak) : ''}`;
       }
     }
@@ -2372,10 +2381,10 @@ function recalc(){
           if (manualGroup) manualGroup.style.display = 'flex';
           // Dane dla 90 dni
           const { startDate: s90, controlDate: c90 } = findSomatrogonDates(90);
-          const dayName90 = dayNamePl(s90);
+          const dayName90 = onDayPl(s90);
           const startStr90 = formatDatePl(s90);
           if (startEl90) {
-            startEl90.textContent = `Rozpocznij podawanie leku w ${dayName90} (${startStr90}), aby badania kontrolne (4. doba po iniekcji) wypadły w dzień roboczy – gdy wydajemy lek na 90 dni`;
+            startEl90.textContent = `Rozpocznij podawanie leku ${dayName90} (${startStr90}), aby badania kontrolne (4. doba po iniekcji) wypadły w dzień roboczy – gdy wydajemy lek na 90 dni`;
           }
           if (copyBtn90) {
             const btnDate = formatDateShort(c90);
@@ -2383,10 +2392,10 @@ function recalc(){
           }
           // Dane dla 180 dni
           const { startDate: s180, controlDate: c180 } = findSomatrogonDates(180);
-          const dayName180 = dayNamePl(s180);
+          const dayName180 = onDayPl(s180);
           const startStr180 = formatDatePl(s180);
           if (startEl180) {
-            startEl180.textContent = `Rozpocznij podawanie leku w ${dayName180} (${startStr180}), aby badania kontrolne (4. doba po iniekcji) wypadły w dzień roboczy – gdy wydajemy lek na 180 dni`;
+            startEl180.textContent = `Rozpocznij podawanie leku ${dayName180} (${startStr180}), aby badania kontrolne (4. doba po iniekcji) wypadły w dzień roboczy – gdy wydajemy lek na 180 dni`;
           }
           if (copyBtn180) {
             const btnDate = formatDateShort(c180);
@@ -2413,10 +2422,10 @@ function recalc(){
                 const therapyDays = diffDays - daty().NGENLA.dobaKontroli;
                 // przygotuj komunikat: użyj daty pierwszej iniekcji, a nie ostatniej
                 const startManual = findFirstInjectionStartForManual(ctrlDate);
-                const dayNameM = dayNamePl(startManual);
+                const dayNameM = onDayPl(startManual);
                 const startStrM = formatDatePl(startManual);
                 if (manualStartEl) {
-                  manualStartEl.textContent = `Rozpocznij podawanie leku w ${dayNameM} (${startStrM}), aby badania kontrolne (4. doba po iniekcji) wypadły w dzień roboczy – dla ustalonej daty kontroli`;
+                  manualStartEl.textContent = `Rozpocznij podawanie leku ${dayNameM} (${startStrM}), aby badania kontrolne (4. doba po iniekcji) wypadły w dzień roboczy – dla ustalonej daty kontroli`;
                 }
                 // aktualizuj przycisk kopiowania
                 if (copyManualBtn) {
