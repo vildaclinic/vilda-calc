@@ -37304,6 +37304,17 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
 
+**Uzupełnienie (2026-12-08, test K10a).** Lekarz wybiera inną osobę w bazie pacjentów otwartej w DocPro, a na Starcie jest otwarta wizyta z niezapisanymi zmianami. DocPro pyta oknem „Zakończ wizytę, zanim otworzysz innego pacjenta” (obie osoby: „Teraz otwarta” i „Otworzysz”). Do SW 1.1.714 po „Odrzuć zmiany i przejdź” Start pytał jeszcze raz, dawnym oknem „Zapisać zmiany przed wczytaniem?”, o tę samą osobę. Odpowiedź DocPro kończyła wizytę, ale nie niosła odrzucenia, więc `guardLeave` w `vilda_home_encounter.js` chronił niezapisane zmiany drugim pytaniem. „Zapisz i wczytaj” w tym drugim oknie zapisywało wizytę wbrew odrzuceniu wybranemu w DocPro (na fikcyjnym sejfie wpis osoby A: 1 → 2). To samo działo się bez otwartego okna punktu GH. Ścieżka zapisu („Zapisz, zakończ wizytę i przejdź”) działała dobrze: zapis raz, bez drugiego pytania. Bez otwartej wizyty pola DocPro są zablokowane, więc tam przypadek nie występuje.
+
+**Decyzja właściciela (2026-12-08): Start przyjmuje odpowiedź DocPro bez drugiego pytania. Odrzucenie odrzuca, zapis zapisuje.** Poprawka (SW 1.1.714):
+- `vilda_unsaved_guard.js`: przycisk odrzucenia wywołuje opcjonalne `onDiscard` i przekazuje, co okno nazwało do odrzucenia: `changes` (niezapisane zmiany) i `clcr` (niezapisany wynik Klirensu). Bez `onDiscard` zachowanie jak dotąd.
+- `vilda_shell.js` (`Sn_homePatient`): odrzucenie w oknie panelu źródłowego trafia do opisu wizyty ze Startu (`confirmDiscard`). Potem przejście jak dotąd.
+- `vilda_home_encounter.js`: `describeVisitSwitch` zapamiętuje stan zapisu Startu z chwili pytania. `confirmDiscard` przyjmuje tylko dla bieżącej wizyty i trzyma je prywatnie (`WeakMap`). `guardLeave` nie pyta, gdy spełnione są wszystkie warunki: ta sama osoba i ta sama wizyta zakończone odrzuceniem; decyzja wskaźnika zapisu gotowa; stan `dirty` przy odrzuconych zmianach albo `saved` przy odrzuconym Klirensie; ta sama treść niezapisanych zmian co w chwili pytania. W każdym innym przypadku (zapis w toku, błąd, inna treść, zmiany, których okno DocPro nie nazwało) Start nadal pyta.
+- `vilda_save_status_indicator.js`: nowe `isSameDecisionContent(scope)` (tylko odczyt). Porównuje sesję konta, sejf, osobę, stan, punkt odniesienia (ostatni zapis) i treść formularza. Pomija numer wczytania, bo gdy Start sprawdza odpowiedź, wczytywanie następnej osoby już go zwiększyło (dlatego `isCurrentDecision` daje wtedy `false`, sprawdzone sondą).
+- Odcinek od pytania do odpowiedzi pilnuje okno DocPro: gdy formularz zmieni się przy otwartym pytaniu, odpowiedź jest nieaktualna („Formularz zmienił się. Wykonaj tę czynność ponownie.”), a pacjent się nie zmienia.
+
+Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
+
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
@@ -37322,9 +37333,9 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Wersje.** `vilda_home_gabinet.js` 42 (pakiet UI wizyt przebudowany); SW 1.1.710 → 1.1.711 (numery 1.1.708, 1.1.709 i 1.1.710 nadały równolegle #1226, #1228 i #1229).
 
-**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Treść § 2 pkt 10 w instrukcji EDM.
+**Akceptacja (2026-12-08).** Właściciel zaakceptował brzmienie § 2 pkt 10 w instrukcji EDM. Zmiana scalona w #1227.
 
-## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.714, `vilda_home_gabinet_start.js` 23, 2026-12-08)
+## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.715, `vilda_home_gabinet_start.js` 23, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko kolejność trzech kafelków skrótu na ekranie startowym Gabinetu i data na kafelku. Obliczenia, progi, normy, treść wizyt, zapis do sejfu, synchronizacja, kopie i eksport bez zmian. `vilda_vault.js` bez zmian.
 
@@ -37371,7 +37382,7 @@ Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartote
 - `tests/e2e/home-gabinet-overview.spec.mjs` („ostatnio przyjęci w Gabinecie”, 4): opróżnienie prawdziwego indeksu w sejfie, Kosz i usunięcie kart; import karty; trójka ostatnio zapisanych kart z miejscem i fokusem po przewinięciu i powrocie; przypadek syntetyczny wyżej.
 - `tests/e2e/gabinet-wydajnosc-900.spec.mjs` z `tests/support/gabinet-wydajnosc-dane.mjs` i `gabinet-wydajnosc-pomiar.mjs`: trójkę tworzą trzy karty zapisane na końcu (419, 18, 673), sprawdzone odczytem kartoteki; liczniki: jedno ułożenie 900 kart, 0 odczytów wizyt i indeksu, jedno opróżnienie indeksu na dokument.
 
-**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.713 → 1.1.714 (numer 1.1.713 nadał równolegle #1232).
+**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.714 → 1.1.715 (numery 1.1.713 i 1.1.714 nadały równolegle #1232 i #1231).
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Usunięcie nieużywanego już kodu indeksu dat wizyt z `vilda_vault.js` (wymaga zmiany w `vilda-source`) — osobny PR.
 
