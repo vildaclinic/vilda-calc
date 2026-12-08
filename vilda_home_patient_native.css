@@ -1097,7 +1097,7 @@ html.vilda-home-workspace body:not(.dark-bg-level-1, .dark-bg-level-2, .high-con
 #vhomePatientOverview .vhome-b1-centile .vilda-siatka-range > span {
   margin-inline-end: var(--space-4px);
 }
-#vhomePatientOverview .vhome-b1-centile :is(.vilda-siatka-range-btn, .vilda-cmp-btn, .vilda-cmp-clear, .vilda-siatka-pdf-btn) {
+#vhomePatientOverview .vhome-b1-centile :is(.vilda-siatka-range-btn, .vilda-cmp-btn, .vilda-cmp-clear) {
   min-height: 40px;
   padding: 7px 11px !important;
   border: var(--border-hairline) solid var(--centile-line, var(--vhome-b1-line)) !important;
@@ -1158,10 +1158,6 @@ html.vilda-home-workspace body:not(.dark-bg-level-1, .dark-bg-level-2, .high-con
   font-size: .875rem;
   line-height: 1.45;
 }
-#vhomePatientOverview .vhome-b1-centile > .vilda-siatka-pdf-btn {
-  justify-self: start;
-  margin: 0 !important;
-}
 #vhomePatientOverview .vhome-b1-centile > .vhome-b1-centile-analysis {
   justify-self: start;
   min-height: 44px;
@@ -1179,7 +1175,7 @@ html.vilda-home-workspace body:not(.dark-bg-level-1, .dark-bg-level-2, .high-con
 #vhomePatientOverview .vhome-b1-centile :is(.vilda-siatka-range > span, .vilda-cmp-hint, .vilda-patient-chart-legend, .vilda-patient-chart-disclaimer) {
   color: var(--centile-muted, var(--text-muted));
 }
-body:not(.dark-bg-level-1, .dark-bg-level-2, .high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) #vhomePatientOverview .vhome-b1-centile :is(.vilda-cmp-btn:not(.on), .vilda-cmp-clear, .vilda-siatka-pdf-btn) {
+body:not(.dark-bg-level-1, .dark-bg-level-2, .high-contrast-level-1, .high-contrast-level-2, .high-contrast-level-3) #vhomePatientOverview .vhome-b1-centile :is(.vilda-cmp-btn:not(.on), .vilda-cmp-clear) {
   color: var(--centile-accent) !important;
   background: #fff !important;
 }
@@ -1226,12 +1222,8 @@ body:not(.dark-bg-level-1, .dark-bg-level-2, .high-contrast-level-1, .high-contr
   #vhomePatientOverview .vhome-b1-centile .vilda-siatka-range-btn:nth-of-type(-n+2) {
     grid-column: span 3;
   }
-  #vhomePatientOverview .vhome-b1-centile :is(.vilda-siatka-range-btn, .vilda-cmp-btn, .vilda-cmp-clear, .vilda-siatka-pdf-btn) {
+  #vhomePatientOverview .vhome-b1-centile :is(.vilda-siatka-range-btn, .vilda-cmp-btn, .vilda-cmp-clear) {
     min-height: 44px;
-  }
-  #vhomePatientOverview .vhome-b1-centile > .vilda-siatka-pdf-btn {
-    justify-self: stretch;
-    width: 100%;
   }
 }
 
