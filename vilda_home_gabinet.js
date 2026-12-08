@@ -39,6 +39,17 @@
     const vault = w.VildaVault;
     return vault?.isUnlocked() && w.VildaAuthUI?.isBootReady() && w.VildaProAccess?.hasAccess() ? vault.getCurrentUser()?.userId || null : null;
   }
+  // P-START-BEZ-FORMULARZA: index.html hides the native form from the first
+  // paint (html.vhome-booting) until this module shows a screen. Without an
+  // account the form is the page itself (guest, account without PRO), so only
+  // the cold checks wait: auth boot and a subscription still being verified.
+  // A sign-in screen hides the whole page; keep the form hidden behind it.
+  function endBoot() { d.documentElement.classList.remove('vhome-booting'); }
+  function bootDecided() {
+    if (!w.VildaAuthUI?.isBootReady?.()) return false;
+    if (!w.VildaVault?.isUnlocked?.()) return !d.documentElement.classList.contains('vilda-auth-locked');
+    return w.VildaProAccess?.getDisplayState?.() !== 'unknown';
+  }
   function selected() {
     try { return w.sessionStorage.getItem('vildaCurrentPatientId'); } catch (_) { return null; }
   }
@@ -355,6 +366,7 @@
     }
     if (view) main.dataset.vhomeScreen = view;
     else delete main.dataset.vhomeScreen;
+    if (view) endBoot();
     renderEntryTrail(view);
     const pane = w.frameElement;
     if (pane?.classList.contains('app-pane')) {
@@ -379,6 +391,7 @@
     if (!account) {
       root.hidden = header.hidden = true;
       setScreen(null);
+      if (bootDecided()) endBoot();
       return;
     }
     if (!rapid && !target && !selecting && !registration && screen === 'start' && entryView === 'launch') resumeRapidDraft();
