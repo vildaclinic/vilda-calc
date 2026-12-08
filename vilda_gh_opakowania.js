@@ -103,8 +103,8 @@
     if (p.schemat === 'tygodniowy') {
       tekst += ', czyli najwyżej ' + dawekNaSztuke(p) + ' dawek tygodniowych z jednego ' + o.j.dopelniacz;
     }
-    return tekst + '. Po tym czasie ' + o.j.jeden + ' się wyrzuca, nawet jeśli ' + o.j.wNim + ' został lek. '
-      + 'Wynik zaokrąglamy w górę.';
+    // Teksty GH (2026-12-07): bez zdania „Wynik zaokrąglamy w górę.” (makieta etapu 3, decyzja właściciela).
+    return tekst + '. Po tym czasie ' + o.j.jeden + ' się wyrzuca, nawet jeśli ' + o.j.wNim + ' został lek.';
   }
 
   /* Dopisek do wiersza wyniku, gdy to ważność, a nie ilość leku, zdecydowała o liczbie. */

@@ -22855,6 +22855,42 @@ w zdaniu modułu („krótko” → „tuż”) czerwieni siatkę.
 0,029 mg/kg/d, 90 dni, 8 wkładów, kontrola 02/03/2027 → cztery numerowane linie, m.in. „3. Wydano lek na 90 dni
 (8 wkładów preparatu Omnitrope a 10 mg)”.
 
+## Teksty kalkulatora GH/IGF-1: wstrzyknięcia, wkłady, daty i notatka Terminarza (P-GH-TEKSTY, `gh_igf_therapy.js`, `vilda_gh_dawka.js`, `vilda_gh_opakowania.js`, 2026-12-07)
+
+**Co się zmieniło.** Same teksty kalkulatora „Leczenie hormonem wzrostu / IGF-1”, uzgodnione z właścicielem przy
+makiecie etapu 3. Liczby, dawki, daty, zaokrąglenia i zapis bez zmian.
+
+| Miejsce | Przed | Po |
+|---|---|---|
+| Tabela zapotrzebowania, Ngenla ponad limit jednego wstrzyknięcia | „39 iniekcji (3 na dawkę)” | „39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia” |
+| Tabela zapotrzebowania, Ngenla, jedno wstrzyknięcie na dawkę | „13 iniekcji” | „13 wstrzyknięć” |
+| Tabela zapotrzebowania, Omnitrope i Genotropin | „ampułek: 28; opakowań: 6 (po 5 ampułek)” | „wkładów: 28; opakowań: 6 (po 5 wkładów)” |
+| Zalecenia kopiowane dla pacjenta, somatotropina codziennie | „(4 ampułki preparatu Omnitrope a 10 mg)” | „(4 wkłady preparatu Omnitrope a 10 mg)” |
+| Daty w zaleceniach i w komunikacie startu Ngenla | „02.03.2027r.” | „02.03.2027 r.” (zwykła spacja, bo tekst idzie do schowka) |
+| Komunikat startu Ngenla | „Rozpocznij podawanie leku w niedziela (…)” | „Rozpocznij podawanie leku w niedzielę (…)” (biernik, „we wtorek”) |
+| Ostrzeżenie dawki Ngenla | „(u Ciebie: …)” | „(u pacjenta: …)” |
+| Notka pod tabelą zapotrzebowania | „… został lek. Wynik zaokrąglamy w górę.” | „… został lek.” |
+| Okno wizyty do Terminarza (2 komunikaty) | „(wiek, waga, wzrost)” | „(wiek, masa, wzrost)” |
+| Okno wizyty do Terminarza, uwaga o szyfrowaniu | „Liczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane.” | „Dawka zapisuje się jawnie, a nazwa preparatu i program w postaci zaszyfrowanej.” |
+
+Pytanie właściciela (2026-12-07): „Ngenla jest podawana raz w tygodniu, więc jak może być napisane «co tydzień
+3 wstrzyknięcia»?”. Liczba w tabeli to dawki tygodniowe × wstrzyknięcia na dawkę (P-GH-INIEKCJE-ZALECENIA); nowy tekst
+mówi wprost, że to jedna dawka tygodniowa podana w kilku wstrzyknięciach tego samego dnia. Okres („Na 90 dni”) jest
+w etykiecie wiersza, więc tekst go nie powtarza. Słowo „wkład” bierze się z danych opakowań (`JEDNOSTKI` w
+`vilda_gh_opakowania_dane.js`, jak w ChPL i w notce pod tabelą). „Uzupełnij wagę” w komunikacie kalkulatora zostaje,
+bo pole DocPro nazywa się „Waga (kg)”. Zapisane wcześniej teksty wyniku (`supplyText` w rekordzie) się nie zmieniają.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana tekstu, bez zmiany liczb: liczba wkładów, wstrzykiwaczy, fiolek
+i wstrzyknięć, dawki, daty kontroli i zaokrąglenia są te same. Zmienia się brzmienie zaleceń kopiowanych dla pacjenta
+(„wkłady” zamiast „ampułki”, „r.” po spacji). Wymaga akceptacji właściciela jako zmiana tekstu zaleceń.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne): Ngenla 24 mg, 40 kg, 26,4 mg/tydz, 90 dni
+(`tests/unit/gh-dawka-podawana.test.mjs`, `E.iniekcje('Ngenla 24 mg', 26.4, 13)`) → „39 wstrzyknięć: dawka raz
+w tygodniu, w 3 wstrzyknięciach tego samego dnia”; Omnitrope 10 mg, 12 kg, 0,025 mg/kg/d
+(`tests/e2e/gh-opakowania-waznosc.spec.mjs`) → tabela „wkładów: 4”, zalecenie „Wydano lek na 90 dni (4 wkłady
+preparatu Omnitrope a 10 mg)”. Siatka kalkulatora (`tests/e2e/gh-kalkulator-siatka.spec.mjs`) ma odtworzony wzorzec;
+różnice wzorca dotyczą wyłącznie powyższych tekstów.
+
 ## Dawka zalecana Ngenla i dawka początkowa IGF-1 kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
 
 **Co się zmieniło.** Trzeci obszar kroku 3 (dawki; zakresy programów przeszły do danych już w pierwszym obszarze):

@@ -108,7 +108,7 @@ describe('Liczba sztuk: większa z liczby z ilości leku i z ważności', () => 
 describe('Teksty dla lekarza', () => {
   it('notka podaje ważność, źródło i to, że sztukę się wyrzuca mimo resztek leku', () => {
     expect(E.notka('Omnitrope 5 mg')).toBe('Liczba wkładów uwzględnia ważność po pierwszym użyciu: 28 dni '
-      + '(ChPL Omnitrope, pkt 6.3). Po tym czasie wkład się wyrzuca, nawet jeśli w nim został lek. Wynik zaokrąglamy w górę.');
+      + '(ChPL Omnitrope, pkt 6.3). Po tym czasie wkład się wyrzuca, nawet jeśli w nim został lek.');
     expect(E.notka('Genotropin 12 mg')).toContain('ważność po przygotowaniu roztworu: 28 dni (ChPL Genotropin, pkt 6.3)');
     expect(E.notka('Ngenla 24 mg')).toContain('28 dni i najwyżej 5 użyć (ChPL Ngenla, pkt 6.3), czyli najwyżej 5 dawek '
       + 'tygodniowych z jednego wstrzykiwacza');
