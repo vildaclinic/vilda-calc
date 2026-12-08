@@ -1,7 +1,7 @@
 {
   "vilda_vault.js": {
-    "baseSHA256": "a7acb0e5e33247452ad20d4898cd45a4af2e0ced13a828572470d10be52d6765",
-    "integratedSHA256": "05075a135a133bb30a87d3040b24d9ac22a62f1faf9db78ef95d36254b79edfd",
+    "baseSHA256": "527bb882bd8c8f12ea0d3a4273aa388ed27fe781221281ceae13d3a0cc55ee0b",
+    "integratedSHA256": "57aa44e949e90b1451112e42af84b34d05ae03c833c0c99af8f2b126057b9d21",
     "changes": [
       {
         "offset": 14131,
@@ -79,22 +79,22 @@
         "after": "try { if (!keepEncryptedCache) v.sessionStorage.removeItem(bn); v.sessionStorage.removeItem(rr); } catch { /* jak ur() */ }"
       },
       {
-        "offset": 1421229,
+        "offset": 1422978,
         "before": "// Assemble a single record before the inherited atomic sessionStorage write.\nfunction QrContinuitySessionRecord(record) {\n  if (!yt) return record;\n  QrContinuityRequire(it instanceof Uint8Array && it.length === 32,\n    'QR_IDENTITY_UNAVAILABLE', 'Brak pełnej tożsamości bieżącej sesji.');\n  return Object.assign({}, record, { qrIdentityVersion: 2, qrSyncIdentityB64: L().bytesToBase64(it) });\n}\nfunction QrContinuityRestoreSeed(record, ephemeral) {\n  if (!ephemeral || record.qrIdentityVersion === undefined) return;\n  let seed;\n  try {\n    QrContinuityRequire(record.qrIdentityVersion === 2 && typeof record.qrSyncIdentityB64 === 'string',\n      'QR_INVALID_IDENTITY', 'Niekompletna tożsamość zapisanej sesji QR.');\n    seed = L().base64ToBytes(record.qrSyncIdentityB64);\n    QrContinuityRequire(seed.length === 32, 'QR_INVALID_IDENTITY', 'Nieprawidłowa tożsamość zapisanej sesji QR.');\n    Zt(it); it = new Uint8Array(seed);\n  } catch (error) { kn('invalid-qr-session'); throw error; }\n  finally { Zt(seed); }\n}\n",
         "after": ""
       },
       {
-        "offset": 1621171,
+        "offset": 1622920,
         "before": "const $s={__vildaVault:!0,",
         "after": "// Older builds put credentials in this record. Remove them at script startup,\n// even on pages that never attempt a session restore.\ntry {\n  const value = v.sessionStorage?.getItem(wn);\n  if (value) {\n    let hint;\n    try { hint = JSON.parse(value); } catch { /* Invalid record. */ }\n    if (!hint || hint.v !== 3 || Object.hasOwn(hint, 'keyB64') || Object.hasOwn(hint, 'qrSyncIdentityB64')) {\n      v.sessionStorage.removeItem(wn);\n      Bpt_sprzatnij();\n      if (v.sessionStorage.getItem(gn)) { v.VildaPersistence?.purgeEphemeralData?.(); Pe(false); }\n    }\n  }\n} catch { /* The storage may be unavailable. */ }\nconst $s={__vildaVault:!0,"
       },
       {
-        "offset": 1621481,
+        "offset": 1623230,
         "before": "listUsers:Ee,isUnlocked:T,getCurrentUser:Ma",
         "after": "listUsers:Ee,isUnlocked:T,isUnlockSettled,getCurrentUser:Ma"
       },
       {
-        "offset": 1621647,
+        "offset": 1623396,
         "before": "kn",
         "after": "reason=>kn(reason)"
       }

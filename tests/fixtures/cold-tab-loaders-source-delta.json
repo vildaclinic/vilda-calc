@@ -1,22 +1,22 @@
 {
   "vilda_chrome.js": {
-    "baseSHA256": "7363684be4e106ff79ecc34c06759f432509fcbdc0ef9c49e2a8c17e3a8b7a18",
-    "integratedSHA256": "9ad1b16ab3a4aa099e6418eb8ea87fa866d2f8266db56860111601e9843ee382",
+    "baseSHA256": "6f734c216c7b280c54028c00ec14777532d8e3f160e4103fab59e8fd155aabf9",
+    "integratedSHA256": "289e0d6ea4cc24db8023e4f06b12b3726897361e3392be105744e3689f3d3688",
     "changes": [
       {
         "offset": 100815,
-        "before": "4",
-        "after": "5"
+        "before": "5",
+        "after": "6"
       },
       {
-        "offset": 102579,
+        "offset": 102573,
         "before": "",
-        "after": "przerwana_praca.js?v=2\",test:function(){return!!r.VildaPrzerwanaPraca}},{type:\"script\",href:\"vilda_"
+        "after": "vilda_przerwana_praca.js?v=2\",test:function(){return!!r.VildaPrzerwanaPraca}},{type:\"script\",href:\""
       },
       {
-        "offset": 102594,
-        "before": "8",
-        "after": "9"
+        "offset": 102592,
+        "before": "599",
+        "after": "600"
       },
       {
         "offset": 104033,
@@ -71,33 +71,33 @@
     ]
   },
   "vilda_session_bridge.js": {
-    "baseSHA256": "d11631e1724955b2aa39407685518411ce8df7f585edb9d0b9a1fbe3715c5f81",
-    "integratedSHA256": "c541af6f6298376e222b281ddb783aa66cbd5ba8d498ee9fb3ce54b0c6bbc3a8",
+    "baseSHA256": "7ba8dad453bf720caac31758618851b58b6de3ee6b2271c0be93ebcc9f24fd91",
+    "integratedSHA256": "93af4e9633437463e24ea75967e3ce418aed7f4c06ec5e138ec7df8e04bec2b6",
     "changes": [
       {
         "offset": 2546,
-        "before": "4",
-        "after": "5"
+        "before": "5",
+        "after": "6"
       },
       {
-        "offset": 4309,
+        "offset": 4303,
         "before": "",
-        "after": "przerwana_praca.js?v=2\",ready:function(){return!!n.VildaPrzerwanaPraca}},{type:\"script\",src:\"vilda_"
+        "after": "vilda_przerwana_praca.js?v=2\",ready:function(){return!!n.VildaPrzerwanaPraca}},{type:\"script\",src:\""
       },
       {
-        "offset": 4324,
-        "before": "8",
-        "after": "9"
+        "offset": 4322,
+        "before": "599",
+        "after": "600"
       },
       {
-        "offset": 9131,
+        "offset": 9126,
         "before": "",
-        "after": "PrzerwanaPraca&&n.Vilda"
+        "after": "VildaPrzerwanaPraca&&n."
       },
       {
-        "offset": 9838,
+        "offset": 9829,
         "before": "",
-        "after": "PrzerwanaPraca&&n.Vilda"
+        "after": "&&n.VildaPrzerwanaPraca"
       },
       {
         "offset": 11967,
@@ -105,9 +105,9 @@
         "after": "8"
       },
       {
-        "offset": 15784,
+        "offset": 15786,
         "before": "",
-        "after": "  if (w.parent !== w) return;\n  if (file === 'app.html') {\n    // A cold route is selected before the patient's encrypted visit can be read.\n    w.document.addEventListener('vilda:tab-work-restored', function () {\n      const shell = w.VildaShell, persistence = w.VildaPersistence;\n      if (!shell || !blocked(shell.getCurrentRoute(), null)) return;\n      // Leaving a pane flushes its own form into the tab's working copy. The legacy pane never held this chart (it\n      // cannot represent an unspecified sex), so the restored chart is written back right after the route change.\n      const chart = persistence?.readMainSession?.() || null;\n      shell.navigate('start', false);\n      try {\n        if (chart && JSON.stringify(persistence.readMainSession()) !== JSON.stringify(chart)) persistence.writeMainSession(chart);\n      } catch (_) {}\n      explain();\n    });\n    return;\n  }\n"
+        "after": "if (w.parent !== w) return;\n  if (file === 'app.html') {\n    // A cold route is selected before the patient's encrypted visit can be read.\n    w.document.addEventListener('vilda:tab-work-restored', function () {\n      const shell = w.VildaShell, persistence = w.VildaPersistence;\n      if (!shell || !blocked(shell.getCurrentRoute(), null)) return;\n      // Leaving a pane flushes its own form into the tab's working copy. The legacy pane never held this chart (it\n      // cannot represent an unspecified sex), so the restored chart is written back right after the route change.\n      const chart = persistence?.readMainSession?.() || null;\n      shell.navigate('start', false);\n      try {\n        if (chart && JSON.stringify(persistence.readMainSession()) !== JSON.stringify(chart)) persistence.writeMainSession(chart);\n      } catch (_) {}\n      explain();\n    });\n    return;\n  }\n  "
       },
       {
         "offset": 15880,
@@ -115,9 +115,9 @@
         "after": ""
       },
       {
-        "offset": 16239,
+        "offset": 16276,
         "before": "",
-        "after": "  w.document.addEventListener('vilda:tab-work-restored', guardStandalone);\n"
+        "after": "tab-work-restored', guardStandalone);\n  w.document.addEventListener('vilda:"
       }
     ]
   },

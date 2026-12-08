@@ -251,7 +251,7 @@
 <script defer src="vilda_persistence_adapter.js?v=43"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=6"></script>
-<script defer src="vilda_session_bridge.js?v=297"></script>
+<script defer src="vilda_session_bridge.js?v=298"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=19"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -277,7 +277,7 @@
 <script defer src="vilda_sync_epoch.js?v=4"></script>
 <script defer src="vilda_patient_record_crypto.js?v=1"></script>
 <script defer src="vilda_patient_record_history.js?v=1"></script>
-<script defer src="vilda_vault.js?v=315"></script>
+<script defer src="vilda_vault.js?v=316"></script>
 <script defer src="vilda_frame_sync.js?v=5"></script>
 <script defer src="vilda_epoch_sync.js?v=6"></script>
 <script defer src="vilda_sync.js?v=63"></script>
@@ -289,10 +289,10 @@
 <script defer src="gh_therapy_segments.js?v=7"></script>
 <!-- P-GH-WAZNOSC: dane i licznik opakowan GH/IGF-1 (waznosc po otwarciu, ChPL 6.3); czyta je karta gh_igf_therapy.js -->
 <script defer src="vilda_gh_opakowania_dane.js?v=2"></script>
-<script defer src="vilda_gh_opakowania.js?v=1"></script>
+<script defer src="vilda_gh_opakowania.js?v=2"></script>
 <!-- P-GH-DAWKA-PODAWANA, P-GH-INCRELEX-PODANIE: kroki i limity jednego wstrzykniecia GH, dawka podawana, Increlex - dawka na podanie (0,04-0,12 mg/kg); czyta je karta gh_igf_therapy.js i monitor gh_therapy_monitor.js -->
 <script defer src="vilda_gh_dawka_dane.js?v=6"></script>
-<script defer src="vilda_gh_dawka.js?v=4"></script>
+<script defer src="vilda_gh_dawka.js?v=5"></script>
 <script defer src="vilda_gh_punkty.js?v=9"></script>
 <script defer src="vilda_gh_programy_dane.js?v=4"></script>
 <script defer src="vilda_gh_punkt_z_wiersza.js?v=10"></script>
@@ -311,7 +311,7 @@
 <link rel="stylesheet" href="vilda_care_plans.css?v=14">
 <script defer src="vilda_care_plans.js?v=18"></script>
 <link rel="stylesheet" href="vilda_reminders.css?v=10" data-reminders-b22="true">
-<link rel="stylesheet" href="vilda_home_reminders.css?v=4">
+<link rel="stylesheet" href="vilda_home_reminders.css?v=5">
 <script defer src="vilda_home_reminders.js?v=5"></script>
 <link rel="stylesheet" href="vilda_global_search.css?v=2">
 <script defer src="vilda_global_search.js?v=8"></script>
@@ -320,7 +320,7 @@
 <script defer src="vilda_ui_intents.js?v=5"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=599"></script>
+<script defer src="vilda_auth_ui.js?v=600"></script>
 <script defer src="vilda_przerwana_praca.js?v=2"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
@@ -385,13 +385,13 @@
 <script defer src="vilda_zrodla_pacjenta.js?v=1"></script>
 <script defer src="vilda_puberty_source.js?v=15"></script>
 <script defer src="vilda_pubertal_status.js?v=6"></script>
-<script defer src="vilda_perinatal_source.js?v=5"></script>
-<script defer src="vilda_ds_source.js?v=7"></script>
+<script defer src="vilda_perinatal_source.js?v=6"></script>
+<script defer src="vilda_ds_source.js?v=8"></script>
 <script defer src="vilda_sga_catchup.js?v=2"></script>
 <script defer src="vilda_patient_narrative.js?v=22"></script>
 <script defer src="vilda_patient_narrative_ui.js?v=14"></script>
 <script defer src="vilda_advanced_growth.js?v=86"></script>
-<script defer src="vilda_adv_history_collapse.js?v=3"></script>
+<script defer src="vilda_adv_history_collapse.js?v=4"></script>
 <script defer src="vilda_growth_method_ledger.js?v=2"></script>
 <script defer src="vilda_growth_prediction_validation_model.js?v=4"></script>
 <script defer src="vilda_spreadsheet_export.js?v=1"></script>
@@ -527,7 +527,7 @@
         ]
       }
       </script>
-<script defer src="vilda_chrome.js?v=389"></script>
+<script defer src="vilda_chrome.js?v=390"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_centile_live_panel.css?v=8">
@@ -1998,7 +1998,7 @@
 <script>
 (function () {
   'use strict';
-  var SRC_GHIGF = 'gh_igf_therapy.js?v=46';
+  var SRC_GHIGF = 'gh_igf_therapy.js?v=47';
   var started = false;
   function loadGhIgf() {
     if (started) return;
@@ -2052,7 +2052,7 @@
     <!-- Skrypt synchronizujący podstawowe dane użytkownika (imię, wiek, płeć, masa i wzrost) pomiędzy
          stronami aplikacji. Plik userData.js zapisuje dane w localStorage i wczytuje je na
          wszystkich podstronach. -->
-    <script src="userData.js?v=8" defer></script>
+    <script src="userData.js?v=9" defer></script>
 
     <!-- Uproszczony moduł „Obliczenia wzrostowe” dla zwykłych użytkowników -->
     <script src="growth-basic-module.js?v=27" defer></script>
@@ -2334,7 +2334,7 @@
        przełączaniu trybu wyników na wąskich ekranach.
        Plik custom-fixes.js implementuje te funkcje poprzez
        obserwację DOM i modyfikację scrollIntoView. -->
-  <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=90" defer></script>
+  <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=91" defer></script>
 
   <!-- Dynamic repositioning of Cole and Advanced Growth cards on mobile/desktop
        views.  This script adjusts the DOM order of these elements only in
@@ -2608,7 +2608,7 @@
   <link rel="stylesheet" href="vilda_home_visit_scene.css?v=3">
   <link rel="stylesheet" href="vilda_home_visit_detail.css?v=2">
   <script defer src="vilda_home_gabinet_quick.js?v=1"></script>
-  <script defer src="vilda_home_gabinet_start.js?v=20"></script>
+  <script defer src="vilda_home_gabinet_start.js?v=21"></script>
   <script defer src="vilda_home_encounter.js?v=19"></script>
   <script defer src="vilda_home_visit_projection.js?v=3"></script>
   <script defer src="vilda_home_visit_scene.js?v=3"></script>

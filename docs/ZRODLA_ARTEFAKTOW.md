@@ -5351,7 +5351,9 @@ Do publicznego PR wchodzą nowy katalog z pakietem precache, manifest, adres rod
 i konfiguracja precache workera. `tests/fixtures/workspace-recovery-source-delta.json` odtwarza
 pełne bajty sejfu po zmianie jedynego adresu importu. Nad tym obrazem leży warstwa uprawnień
 edytora szablonów Notatnika (`tools/notebook-vault-delta.mjs`, poza fragmentem natywnym), więc
-opublikowany sejf powstaje z obu warstw po kolei. `node tools/build-patient-record-workspace.mjs`
+opublikowany sejf powstaje z obu warstw po kolei. Od 2026-12-08 między nimi leży jeszcze warstwa
+`przypomnienia-nieczytelna-kartoteka-source-delta.json` (opis w sekcji „Przypomnienia przy
+nieczytelnej kartotece jednego pacjenta”). `node tools/build-patient-record-workspace.mjs`
 weryfikuje teraz historyczną rodzinę `4e66d55ea4b2` i jej dokładny fragment sejfu.
 `node tools/check_clinical_workspace_boundary.mjs` sprawdza bajty wszystkich 51 modułów bieżących,
 304 historycznych, archiwum i bazę sejfu. Archiwum kliniczne w formacie 2 zawiera treść
@@ -5362,7 +5364,7 @@ swoje przypięte archiwa w formacie 1. Wersje nadaje `npm run podbij-wersje` wzg
 
 ## Sesja sejfu w otwartej powłoce
 
-Źródłem zmian sejfu i adaptera jest `tests/fixtures/live-vault-session-source-delta.json` na publicznym `audyt` `fdec599f31dfb32f2813fd56366d15573bfc35e5` (po scaleniu #1190, #1211 i #1221 do tej gałęzi; wcześniej `72e6c2a09684af2b20850d315f07e3666c2c2fa0`, a przed nim `f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`; obrazy sejfu, adaptera i pozostałych plików warstwy są w obu tych `audyt` identyczne). Wpis sejfu ma te same 19 zamian co pierwotna warstwa, przeniesione na obraz sejfu z `audyt`: ogniwo leży nad warstwą Notatnika (`tools/notebook-vault-delta.mjs`), a `tools/sync-import-source-delta.mjs` prowadzi łańcuch `workspace-recovery` → Notatnik → ta warstwa. Wpisy plików, których `audyt` nie zmienił, są bez zmian. `tests/fixtures/cold-tab-loaders-source-delta.json` dla `vilda_chrome.js` i `vilda_session_bridge.js` przeliczono od obrazów z tego `audyt` (zmiany #1190 i #1211 w tych plikach oraz inne numery `?v=` po `npm run podbij-wersje`); każda warstwa odtwarza bieżący plik dokładnie. Warstwa obejmuje także przywrócenie bazy porównania i ponowny odczyt podsumowania w `vilda_persist_runtime.js`, przyjęcie daty urodzenia, ręcznie wybranego PAL i lokalnego szkicu nieprzypisanej wizyty w `vilda_data_import_export.js`, rozróżnienie fabrycznych pól Klirensu od wpisanego pomiaru w `vilda_save_status_indicator.js` oraz przypisanie odroczonego działania terminarza do zakończonego odblokowania w `vilda_terminarz.js`. `transformSource` z `tools/source-byte-delta.mjs` nakłada każdą zmianę na dokładny obraz bazowy oraz sprawdza SHA-256 wejścia i wyniku. `tools/sync-import-source-delta.mjs` uwzględnia tę warstwę przy sprawdzaniu pochodzenia sejfu.
+Źródłem zmian sejfu i adaptera jest `tests/fixtures/live-vault-session-source-delta.json` na publicznym `audyt` `4850819b` (po scaleniu #1224 i #1223 do tej gałęzi). Obraz sejfu z `audyt` zmienił się w #1224 (warstwa przypomnień `przypomnienia-nieczytelna-kartoteka-source-delta.json` pod warstwą Notatnika); obrazy adaptera i pozostałych plików warstwy są takie same jak w `fdec599f31dfb32f2813fd56366d15573bfc35e5`. Wpis sejfu ma te same 19 zamian co pierwotna warstwa, przeniesione na obraz sejfu z `audyt` (cztery ostatnie przesunięte o 1749 bajtów wstawki przypomnień): ogniwo leży nad warstwą Notatnika (`tools/notebook-vault-delta.mjs`), a `tools/sync-import-source-delta.mjs` prowadzi łańcuch `workspace-recovery` → przypomnienia → Notatnik → ta warstwa. Wpisy plików, których `audyt` nie zmienił, są bez zmian. `tests/fixtures/cold-tab-loaders-source-delta.json` dla `vilda_chrome.js` i `vilda_session_bridge.js` przeliczono od obrazów z tego `audyt` (zmiany #1190 i #1211 w tych plikach oraz inne numery `?v=` po `npm run podbij-wersje`); każda warstwa odtwarza bieżący plik dokładnie. Warstwa obejmuje także przywrócenie bazy porównania i ponowny odczyt podsumowania w `vilda_persist_runtime.js`, przyjęcie daty urodzenia, ręcznie wybranego PAL i lokalnego szkicu nieprzypisanej wizyty w `vilda_data_import_export.js`, rozróżnienie fabrycznych pól Klirensu od wpisanego pomiaru w `vilda_save_status_indicator.js` oraz przypisanie odroczonego działania terminarza do zakończonego odblokowania w `vilda_terminarz.js`. `transformSource` z `tools/source-byte-delta.mjs` nakłada każdą zmianę na dokładny obraz bazowy oraz sprawdza SHA-256 wejścia i wyniku. `tools/sync-import-source-delta.mjs` uwzględnia tę warstwę przy sprawdzaniu pochodzenia sejfu.
 
 Polecenia odtworzenia z katalogu głównego repozytorium
 
@@ -5371,7 +5373,7 @@ node --input-type=module <<'JS'
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { transformSource } from './tools/source-byte-delta.mjs';
-const base = 'fdec599f31dfb32f2813fd56366d15573bfc35e5';
+const base = '4850819bdecab9a8182f26a59ea033c72190275e';
 const layers = Object.assign({}, ...[
   'live-vault-session-source-delta.json', 'cold-tab-loaders-source-delta.json'
 ].map(name => JSON.parse(readFileSync('tests/fixtures/' + name, 'utf8'))));
@@ -5395,6 +5397,69 @@ Na stronach doładowujących uwierzytelnienie `vilda_session_bridge.js` uruchami
 
 
 Przy aktualizacji rzeczywistej instalacji sprzed zmiany adapter usuwa dawny klucz z magazynu przed odczytem formularzy. Dla rozpoznanej, ważnej sesji dotychczasowej karty importuje jej 32 bajty do niewyprowadzalnego uchwytu Web Crypto wyłącznie z uprawnieniem szyfrowania. Uchwyt jednorazowo szyfruje wcześniejsze pola karty. Bufory są zerowane po użyciu. Sejf otwiera dopiero właściwe uwierzytelnienie, które daje możliwość odszyfrowania i sprawdzenia treści. Migracja pomija odziedziczoną kopię karty otwartą przez opener, tryb gościa, sesję jednorazową i przedawnione wpisy. Regresja `tests/e2e/legacy-vault-tab-upgrade.spec.mjs` otwiera pod tym samym originem historyczne pliki z Git i aktualnego klienta.
+
+## Przypomnienia przy nieczytelnej kartotece jednego pacjenta (P-PRZYPOMNIENIA-STAN, 2026-12-08, decyzja właściciela z 2026-12-07)
+
+Opis działania, przypadki i walidacja: `docs/clinical/ALGORITHMS.md`, P-PRZYPOMNIENIA-STAN,
+„Aktualizacja 2026-12-08 — nieczytelna kartoteka jednego pacjenta”. Wersje: `vilda_vault.js` 315,
+`vilda_auth_ui.js` 599, `vilda_home_gabinet_start.js` 21, `vilda_home_reminders.css` 5, SW 1.1.704.
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+Zmienia się wyłącznie czytelna funkcja `CalendarReadContext` (`VildaVault.createCalendarReader`).
+Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1`, `Mo`, `_o`, natywny `readerFactory` i dawne
+publiczne API zostają bajt w bajt.
+
+| Kotwica w `CalendarReadContext` | Co zmieniono | Dlaczego |
+|---|---|---|
+| po `let disposed = false;` | stała `reportUnreadable` (opcja `reportUnreadablePatients === true`) i zbiór `unreadable` | Nowe zachowanie włącza tylko jawna opcja; dzwonek i Terminarz jej nie przekazują. |
+| `const header = await PatientRecordOpenHeader(record);` w `context.patient` | `try/catch`: przy opcji i kodzie `PATIENT_RECORD_INVALID` albo `PATIENT_RECORD_UNBOUND` najpierw `assertCurrent()`, potem pacjent trafia do `unreadable`, a wynik to `null` | `null` traktują `Mo`, `_o` i `PatientPortableNamedRows` jak pacjenta usuniętego. Inne błędy i utrata sesji nadal kończą odczyt. |
+| przed `assertCurrent(); return Object.freeze({` | funkcja `scoped()`: opakowanie `read.patient` liczące pominiętych w jednym wywołaniu i `done(rows)`, które po `copy(rows)` dodaje nieenumerowalne, zamrożone `unreadablePatientIds` | Natywne `Mo` i `PatientPortableNamedRows` pytają o nazwę przez `read.patient`, więc opakowanie widzi oba źródła. Bez opcji `scoped()` zwraca dotychczasowe `context` i `copy`. |
+| `listPatientNotesInRange`, `listPatientNotesDueByDate` | `Mo(start, end, call.read)` / `_o(day, call.read)` i `call.done(rows)` | Liczba pominiętych jest liczona na wywołanie, nie na czytnik. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/przypomnienia-nieczytelna-kartoteka-source-delta.json`:
+
+- pięć podmian bajtów (`offset`, `before`, `after`); przesunięcia są liczone w **bajtach UTF-8 obrazu sprzed
+  Notatnika**, a nie w pliku wdrożonym (fragment Notatnika jest wstawiony wcześniej w pliku);
+- `baseSHA256` = `e7e32982…f0f5` (obraz z `workspace-recovery-source-delta.json`),
+  `integratedSHA256` = `20ae52fe…2167`.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`, więc
+`priorSyncImportSource`, `reviewedSyncImportBase` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją
+przed swoimi kontrolami. Nad nią leży warstwa Notatnika: `tools/notebook-vault-delta.mjs` ma nowe
+`base` (= `integratedSHA256` tej warstwy) i `integrated` (= opublikowany sejf). Odtworzenie:
+
+```sh
+node tools/notebook-vault-delta.mjs              # sprawdza odwracalność warstwy Notatnika
+node tools/update-clinical-workspace-base.mjs --write
+npm run test:repo
+```
+
+`tools/update-clinical-workspace-base.mjs --write` przelicza `baseVaultSHA256` i `publicVaultSHA256` w
+`runtime/clinical-workspace-v1/manifest.json`. `fragmentSHA256`, `sourceFragmentSHA256`,
+`moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają; `vilda-source` nie wymaga
+przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`.
+`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że warstwa nałożona na obraz z
+`workspace-recovery-source-delta.json` daje obraz pod Notatnikiem, że wszystkie podmiany leżą wewnątrz
+`CalendarReadContext` i że blok natywny się nie zmienia.
+
+### Pliki z czytelnymi blokami
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_auth_ui.js`, `Br` (odczyt karty przypomnień) | `reportUnreadablePatients: true` przy `createCalendarReader`; `remBadgeRecover()` tylko po pełnym odczycie | Częściowy odczyt nie może przywrócić dzwonka, którego ścisły odczyt znów by się nie udał. |
+| `vilda_auth_ui.js`, `remB22Inline` | liczba pominiętych przekazywana do widoku (`setUnreadablePatients`) przed `setGroups`; karta pacjenta liczy tylko własną kartotekę; `Tr(...)` tylko po pełnym odczycie | Bez pętli pingów „recount” między dokumentami i bez częściowego licznika w dzwonku. |
+| `vilda_auth_ui.js`, `remB22Create` (`unreadableNotice`, `render`, kontroler `setUnreadablePatients`) i `remUnreadableText` | jeden wielokrotnie używany `p.vb22-error[role=status][data-reminders-unreadable]` nad wpisami zakładki „Do wykonania”; tekst pustej listy pomijany, gdy są pominięci pacjenci; liczba i rzeczownik połączone U+00A0 | Zdanie zamiast błędu całej listy. Klasa `vb22-error` ma istniejący styl i przechodzi do prezentacji domowej. |
+| `vilda_auth_ui.js`, `remB22Create`, `HomeRemindersUpdate` | `total: null` dla prezentacji domowej, gdy w zakładce „Do wykonania” nie ma czytelnych wpisów, a są pominięci pacjenci | Licznik w nagłówku karty jest wtedy pusty jak po błędzie odczytu; „0” obok zdania czytałoby się jak „nic do zrobienia”. |
+| `vilda_home_gabinet_start.js`, `unreadableCount`, `unreadableText`, `renderRelated`, `readOffice`, `scheduleRead` | opcja czytnika; `p.vgs-empty[data-unreadable-patients]` pod podglądem przypomnień albo zamiast pustej listy (liczba i rzeczownik połączone U+00A0); „Dzisiejsze wizyty” z pominiętym pacjentem dalej pokazują błąd odczytu | Start Gabinetu jest jedyną listą przypomnień całego konta w zwykłym wejściu. |
+| `vilda_home_reminders.css`, po regule `.vhome-reminders-empty` karty pacjenta | `#vhomePatientRemindersSlot p.vb22-error[data-reminders-unreadable] { margin-inline: var(--vhr-overview-pad); }` | Zdanie na karcie pacjenta ma te same wcięcia boczne co wpisy (`.vhome-reminders-entry`) i treść nagłówka; inne komunikaty `vb22-error` się nie zmieniają. |
+
+`vilda_chrome.js` (dzwonek) i `vilda_terminarz.js` zostają bez zmian treści; `vilda_chrome.js` i
+`vilda_session_bridge.js` zmieniają tylko wstrzykiwane `?v=`. Warstwę bieżącą `vilda_auth_ui.js`
+odtwarza `node tools/clinical-audit-auth-delta.mjs --write`, a pakiet precache wizyt (zawiera Start
+Gabinetu i `vilda_home_reminders.css`) — `node tools/build-visit-ui-precache.mjs --write`, oba po `npm run podbij-wersje`.
+Archiwum pośrednie zbudowane na tej gałęzi przed poprawką CSS nie było opublikowane, więc nie trafia do
+`historicalPacks`; tam przechodzi tylko archiwum z `origin/audyt` (`precache-5114623e47c1.json`).
 
 ## Łatka P-WYJSCIE-W-APLIKACJI — „Wychodzę” w DocPro zostaje w aplikacji (`vilda_professional_module.js` 16 → 17, 2026-12-05, decyzja właściciela)
 

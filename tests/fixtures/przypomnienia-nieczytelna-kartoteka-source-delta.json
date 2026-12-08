@@ -1,0 +1,33 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "e7e32982f13591139dd2d4b4284f577d7c33eb98e4fc9d5c494ed6266ed6f0f5",
+    "integratedSHA256": "20ae52fe6b68284da4a3b91ba10355924201e38aaa57711e007b509654d12167",
+    "changes": [
+      {
+        "offset": 1176642,
+        "before": "",
+        "after": "  // P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): only a reader created with\n  // reportUnreadablePatients skips a patient whose header cannot be opened and\n  // reports it with the result. Without the option the whole read still fails.\n  const reportUnreadable = !!(options && options.reportUnreadablePatients === true), unreadable = new Set();\n"
+      },
+      {
+        "offset": 1177883,
+        "before": "        const header = await PatientRecordOpenHeader(record);\n",
+        "after": "        let header;\n        try { header = await PatientRecordOpenHeader(record); }\n        catch (error) {\n          // Only a record that cannot be authenticated is skipped. Session,\n          // authority, history-module and storage errors still end the read.\n          if (!reportUnreadable || !error || (error.code !== 'PATIENT_RECORD_INVALID' && error.code !== 'PATIENT_RECORD_UNBOUND')) throw error;\n          assertCurrent(); unreadable.add(patientId); return null;\n        }\n"
+      },
+      {
+        "offset": 1178855,
+        "before": "",
+        "after": "  // Each call reports only the patients that it skipped. Both name lookups\n  // (the range/due rows and native plan work) go through read.patient. The\n  // property is frozen and non-enumerable, so equality and the legacy shape do\n  // not change; a consumer reads it from the returned array before copying it.\n  function scoped() {\n    if (!reportUnreadable) return { read: context, done: copy };\n    const skipped = new Set();\n    return {\n      read: {\n        notes: context.notes,\n        patient: function (patientId) {\n          return context.patient(patientId).then(function (value) {\n            if (value === null && unreadable.has(patientId)) skipped.add(patientId);\n            return value;\n          });\n        }\n      },\n      done: function (rows) {\n        return Object.defineProperty(copy(rows), 'unreadablePatientIds', { value: Object.freeze(Array.from(skipped).sort()) });\n      }\n    };\n  }\n"
+      },
+      {
+        "offset": 1178981,
+        "before": "const rows = await Mo(start, end, context); assertCurrent(); return copy(rows);",
+        "after": "const call = scoped(); const rows = await Mo(start, end, call.read); assertCurrent(); return call.done(rows);"
+      },
+      {
+        "offset": 1179145,
+        "before": "const rows = await _o(day, context); assertCurrent(); return copy(rows);",
+        "after": "const call = scoped(); const rows = await _o(day, call.read); assertCurrent(); return call.done(rows);"
+      }
+    ]
+  }
+}

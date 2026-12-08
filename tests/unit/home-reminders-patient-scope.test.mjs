@@ -189,6 +189,49 @@ describe('selected-patient reminders reuse native data boundaries', () => {
     expect(attributes.get('data-reminders-state')).toBe('ready');
   });
 
+  // P-PRZYPOMNIENIA-STAN: the reader names the patients one read skipped on the
+  // returned array. A patient card reports only its own record; the account-wide
+  // view reports all of them. A partial due count never reaches the bell.
+  function reported(rows, ids) { return Object.defineProperty(rows, 'unreadablePatientIds', { value: Object.freeze(ids) }); }
+  function paintWith(e, view) {
+    e.ctx.remB22Views.set(e.host, view); e.host.setAttribute = vi.fn();
+    Object.assign(e.ctx, { Fa: () => '2026-11-20', Tr: vi.fn(), Nr: vi.fn() });
+    vm.runInContext(['remB22Flat', 'remB22Day', 'remB22Inline'].map(name => production(name)).join('\n'), e.ctx);
+  }
+  it.each([
+    ['another patient', ['B'], 0],
+    ['the selected patient', ['A'], 1],
+    ['the selected and another patient', ['A', 'B'], 1],
+  ])('reports an unreadable record of %s on the patient card only when it is its own', (label, ids, expected) => {
+    const e = base(), context = scope(e);
+    const view = { alive: () => true, homePresentation: true, homeContext: context, setGroups: vi.fn(), setUnreadablePatients: vi.fn() };
+    paintWith(e, view);
+    const due = reported([group('C', [note('C', 'c-today')])], ids), future = reported([group('C', [note('C', 'c-today')])], ids);
+    e.ctx.remB22Inline(e.host, due, future);
+    expect(view.setUnreadablePatients).toHaveBeenCalledExactlyOnceWith(expected);
+    expect(view.setGroups).toHaveBeenCalledExactlyOnceWith(future);
+    expect(view.setUnreadablePatients.mock.invocationCallOrder[0]).toBeLessThan(view.setGroups.mock.invocationCallOrder[0]);
+    expect(e.ctx.Tr).not.toHaveBeenCalled(); expect(e.ctx.Nr).toHaveBeenCalledOnce();
+  });
+  it('reports every skipped record in the account-wide view and keeps the bell count only for a complete read', () => {
+    const e = base();
+    e.ctx.HomeRemindersInlineEnabled = () => false;
+    const view = { alive: () => true, homePresentation: false, homeContext: null, setGroups: vi.fn(), setUnreadablePatients: vi.fn() };
+    paintWith(e, view);
+    const rows = [group('A', [note('A', 'a-today')])];
+    e.ctx.remB22Inline(e.host, reported(rows.slice(), ['B', 'C']));
+    expect(view.setUnreadablePatients).toHaveBeenLastCalledWith(2); expect(e.ctx.Tr).not.toHaveBeenCalled();
+    e.ctx.remB22Inline(e.host, reported(rows.slice(), []));
+    expect(view.setUnreadablePatients).toHaveBeenLastCalledWith(0); expect(e.ctx.Tr).toHaveBeenLastCalledWith(1);
+    e.ctx.remB22Inline(e.host, rows);
+    expect(view.setUnreadablePatients).toHaveBeenLastCalledWith(0); expect(e.ctx.Tr).toHaveBeenCalledTimes(2);
+    // A view without the setter (an older retained view) still paints the rows.
+    const legacy = { alive: () => true, homePresentation: false, homeContext: null, setGroups: vi.fn() };
+    e.ctx.remB22Views.set(e.host, legacy);
+    e.ctx.remB22Inline(e.host, reported(rows.slice(), ['B']));
+    expect(legacy.setGroups).toHaveBeenCalledOnce(); expect(e.ctx.Tr).toHaveBeenCalledTimes(2);
+  });
+
   it('rejects a late scoped read before paint or bell update after a patient change', async () => {
     const e = base(); scope(e);
     let release;

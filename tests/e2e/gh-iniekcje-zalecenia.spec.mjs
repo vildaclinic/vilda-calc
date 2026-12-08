@@ -15,6 +15,8 @@ import { expect, test } from '../support/test-czas.mjs';
 // - Genotropin 5,3 mg, 1,6 mg/d po „Zostaw 5,3 mg” i Genotropin 12 mg, 5,7 mg/d: zalecenia „1,6 mg na dobę
 //   w codziennych wstrzyknięciach podskórnych.” i dymek „Zalecenia zostały skopiowane do schowka.” — bez sygnału,
 //   że wstrzykiwacz tej dawki nie poda.
+// Teksty GH (2026-12-07, pytanie właściciela): „39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego
+// dnia” zamiast „39 iniekcji (3 na dawkę)”; „wkładów” zamiast „ampułek”.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
 test.use({ serviceWorkers: 'block' });
 
@@ -102,7 +104,7 @@ async function recznaData(page, dni) {
   await expect(page.locator('#copyManualDays')).toBeVisible();
 }
 
-test('A: Ngenla 24 mg, 26,4 mg/tydz w 3 wstrzyknięciach po 8,8 mg — 39 i 78 iniekcji; zalecenia 90/180/ręczne z podziałem', async ({ page }) => {
+test('A: Ngenla 24 mg, 26,4 mg/tydz w 3 wstrzyknięciach po 8,8 mg — 39 i 78 wstrzyknięć; zalecenia 90/180/ręczne z podziałem', async ({ page }) => {
   test.setTimeout(120_000);
   await otworzKarte(page);
   await ustaw(page, { masa: 40, program: 'SNP', lek: 'Ngenla 24 mg' });
@@ -110,10 +112,10 @@ test('A: Ngenla 24 mg, 26,4 mg/tydz w 3 wstrzyknięciach po 8,8 mg — 39 i 78 i
   await page.click('#therPenNote button:has-text("Zostaw 24 mg")');
 
   // 90 dni = 13 dawek tygodniowych × 3 wstrzyknięcia; 180 dni = 26 × 3.
-  await expect.poll(() => tabela(page).then((t) => t.w90)).toContain('39 iniekcji (3 na dawkę)');
+  await expect.poll(() => tabela(page).then((t) => t.w90)).toContain('39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia');
   const t = await tabela(page);
-  expect(t.w90).toBe('≈ 343,2 mg → wstrzykiwaczy: 15; 39 iniekcji (3 na dawkę)');
-  expect(t.w180).toBe('≈ 686,4 mg → wstrzykiwaczy: 29; 78 iniekcji (3 na dawkę)');
+  expect(t.w90).toBe('≈ 343,2 mg → wstrzykiwaczy: 15; 39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia');
+  expect(t.w180).toBe('≈ 686,4 mg → wstrzykiwaczy: 29; 78 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia');
 
   const podzial = '2. Dawkę 26,4 mg podaje się w 3 wstrzyknięciach po 8,8 mg, każde w inne miejsce, aby zapobiec lipoatrofii.';
   for (const [id, dni, sztuk] of [['copy90days', 90, 15], ['copy180days', 180, 29]]) {
@@ -129,7 +131,7 @@ test('A: Ngenla 24 mg, 26,4 mg/tydz w 3 wstrzyknięciach po 8,8 mg — 39 i 78 i
   }
 
   await recznaData(page, 94);
-  await expect.poll(() => tabela(page).then((x) => x.reczny)).toBe('≈ 343,2 mg → wstrzykiwaczy: 15; 39 iniekcji (3 na dawkę)');
+  await expect.poll(() => tabela(page).then((x) => x.reczny)).toBe('≈ 343,2 mg → wstrzykiwaczy: 15; 39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia');
   const r = await kopiuj(page, 'copyManualDays');
   expect(r.linie[1]).toBe(podzial);
   expect(r.linie[2]).toBe('3. Wydano lek na 90 dni (wydano 15 wstrzykiwaczy preparatu Ngenla 24 mg)');
@@ -140,24 +142,24 @@ test('B: Ngenla 60 mg — 33 mg (2 × 16,5) i 33,5 mg (17 + 16,5) z podziałem; 
   test.setTimeout(120_000);
   await otworzKarte(page);
   await ustaw(page, { masa: 50, program: 'SNP', lek: 'Ngenla 60 mg' });
-  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 429 mg → wstrzykiwaczy: 8; 26 iniekcji (2 na dawkę)');
-  expect((await tabela(page)).w180).toBe('≈ 858 mg → wstrzykiwaczy: 15; 52 iniekcje (2 na dawkę)');
+  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 429 mg → wstrzykiwaczy: 8; 26 wstrzyknięć: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
+  expect((await tabela(page)).w180).toBe('≈ 858 mg → wstrzykiwaczy: 15; 52 wstrzyknięcia: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
   let k = await kopiuj(page, 'copy90days');
   expect(k.linie[1]).toBe('2. Dawkę 33 mg podaje się w 2 wstrzyknięciach po 16,5 mg, każde w inne miejsce, aby zapobiec '
     + 'lipoatrofii.');
 
   await wpisz(page, '#therDailyDoseAbs', '33.5');
-  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 435,5 mg → wstrzykiwaczy: 8; 26 iniekcji (2 na dawkę)');
+  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 435,5 mg → wstrzykiwaczy: 8; 26 wstrzyknięć: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
   k = await kopiuj(page, 'copy180days');
   expect(k.linie[1]).toBe('2. Dawkę 33,5 mg podaje się w 2 wstrzyknięciach: 17 mg i 16,5 mg, każde w inne miejsce, '
     + 'aby zapobiec lipoatrofii.');
   expect(k.linie[2]).toBe('3. Aktualna dawka hormonu wzrostu to 0,67 mg/kg/tydzień,');
 
-  // Jedno wstrzyknięcie na dawkę: liczba iniekcji i zalecenia jak przed zmianą. Ponowny wybór programu przywraca
+  // Jedno wstrzyknięcie na dawkę: liczba wstrzyknięć i zalecenia jak przed zmianą. Ponowny wybór programu przywraca
   // dawkę domyślną (sama zmiana masy zostawia dawkę podawaną — P-GH-DAWKA-PODAWANA): 0,66 × 40 = 26,4 → 26,5 mg.
   await ustaw(page, { masa: 40, program: 'SNP', lek: 'Ngenla 60 mg' });
-  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 344,5 mg → wstrzykiwaczy: 6; 13 iniekcji');
-  expect((await tabela(page)).w180).toBe('≈ 689 mg → wstrzykiwaczy: 12; 26 iniekcji');
+  await expect.poll(() => tabela(page).then((t) => t.w90)).toBe('≈ 344,5 mg → wstrzykiwaczy: 6; 13 wstrzyknięć');
+  expect((await tabela(page)).w180).toBe('≈ 689 mg → wstrzykiwaczy: 12; 26 wstrzyknięć');
   k = await kopiuj(page, 'copy90days');
   expect(k.linie[1]).toBe('2. Aktualna dawka hormonu wzrostu to 0,66 mg/kg/tydzień,');
   expect(k.linie.join('\n')).not.toContain('wstrzyknięciach');
@@ -176,8 +178,8 @@ test('C: Genotropin poza zakresem jednego wstrzyknięcia — ostrzeżenie dla le
   expect(k.dymek).toBe('Skopiowano zalecenia, ale 1,6 mg to więcej niż 1,5 mg — tyle najwięcej podaje jedno wstrzyknięcie '
     + 'wstrzykiwacza Genotropin 5,3 mg (ulotka Genotropin). Sprawdź dawkę, zanim przekażesz zalecenia pacjentowi.');
   expect(k.ostrzezenie).toBe(true);
-  // Tabela dawek dobowych bez liczby iniekcji — jak dotąd.
-  expect((await tabela(page)).w90).toBe('≈ 144 mg → ampułek: 28');
+  // Tabela dawek dobowych bez liczby wstrzyknięć (teksty GH 2026-12-07: „wkładów”, dawniej „ampułek”).
+  expect((await tabela(page)).w90).toBe('≈ 144 mg → wkładów: 28');
 
   await recznaData(page, 94);
   k = await kopiuj(page, 'copyManualDays');

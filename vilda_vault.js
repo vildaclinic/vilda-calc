@@ -15716,6 +15716,10 @@ async function sn(t){if(!T())throw new Error("Zaloguj si\u0119, by odczyta\u0107
 function CalendarReadContext(options) {
   const session = VaultStrictReadSession({ strict: true, isCurrent: options && options.isCurrent });
   let disposed = false;
+  // P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): only a reader created with
+  // reportUnreadablePatients skips a patient whose header cannot be opened and
+  // reports it with the result. Without the option the whole read still fails.
+  const reportUnreadable = !!(options && options.reportUnreadablePatients === true), unreadable = new Set();
   const pending = new Map();
   function assertCurrent() {
     VaultStrictReadAssert(session);
@@ -15743,7 +15747,14 @@ function CalendarReadContext(options) {
         const record = await I().getPatientForUser(b, patientId);
         assertCurrent();
         if (!record) return null;
-        const header = await PatientRecordOpenHeader(record);
+        let header;
+        try { header = await PatientRecordOpenHeader(record); }
+        catch (error) {
+          // Only a record that cannot be authenticated is skipped. Session,
+          // authority, history-module and storage errors still end the read.
+          if (!reportUnreadable || !error || (error.code !== 'PATIENT_RECORD_INVALID' && error.code !== 'PATIENT_RECORD_UNBOUND')) throw error;
+          assertCurrent(); unreadable.add(patientId); return null;
+        }
         assertCurrent();
         if(!ProfileEnabled())return { patientId: record.patientId, header: header };
         const profileIndex = await once('profile-index', function () { return ProfileHeaderIndex(assertCurrent); });
@@ -15764,13 +15775,35 @@ function CalendarReadContext(options) {
     }
     return value;
   }
+  // Each call reports only the patients that it skipped. Both name lookups
+  // (the range/due rows and native plan work) go through read.patient. The
+  // property is frozen and non-enumerable, so equality and the legacy shape do
+  // not change; a consumer reads it from the returned array before copying it.
+  function scoped() {
+    if (!reportUnreadable) return { read: context, done: copy };
+    const skipped = new Set();
+    return {
+      read: {
+        notes: context.notes,
+        patient: function (patientId) {
+          return context.patient(patientId).then(function (value) {
+            if (value === null && unreadable.has(patientId)) skipped.add(patientId);
+            return value;
+          });
+        }
+      },
+      done: function (rows) {
+        return Object.defineProperty(copy(rows), 'unreadablePatientIds', { value: Object.freeze(Array.from(skipped).sort()) });
+      }
+    };
+  }
   assertCurrent();
   return Object.freeze({
     listPatientNotesInRange: async function (start, end) {
-      assertCurrent(); const rows = await Mo(start, end, context); assertCurrent(); return copy(rows);
+      assertCurrent(); const call = scoped(); const rows = await Mo(start, end, call.read); assertCurrent(); return call.done(rows);
     },
     listPatientNotesDueByDate: async function (day) {
-      assertCurrent(); const rows = await _o(day, context); assertCurrent(); return copy(rows);
+      assertCurrent(); const call = scoped(); const rows = await _o(day, call.read); assertCurrent(); return call.done(rows);
     },
     dispose: function () { disposed = true; pending.clear(); }
   });

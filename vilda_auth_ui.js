@@ -1998,8 +1998,16 @@ function remB22Inline(host, groups, homeGroups) {
   var homePresentation = HomeRemindersInlineEnabled(host), homeContext = homePresentation ? HomeRemindersInlineContext(host) : null;
   if (homeContext && !HomeRemindersContextCurrent(homeContext)) { remInlineHide(host); return; }
   if (!view || !view.alive() || view.homePresentation !== homePresentation || view.homeContext !== homeContext) { if (view) view.destroyCare(); view = remB22Create(host, false, homePresentation ? HomeRemindersInlineViewOptions(host) : {}); remB22Views.set(host, view); }
-  view.setGroups(homeGroups || groups);
-  Tr(remB22Flat(groups).filter(function (row) { return remB22Day(row.n.dueDateISO) <= Fa(); }).length);
+  // P-PRZYPOMNIENIA-STAN: the reader lists patients skipped by this read on the
+  // returned array. A patient card names only its own unreadable record; the
+  // account-wide view names all of them.
+  var shown = homeGroups || groups, unreadable = shown && Array.isArray(shown.unreadablePatientIds) ? shown.unreadablePatientIds : [];
+  if (typeof view.setUnreadablePatients === 'function') view.setUnreadablePatients(homeContext
+    ? unreadable.filter(function (id) { return id === homeContext.patientId; }).length : unreadable.length);
+  view.setGroups(shown);
+  // A partial due count must not replace the bell's last complete count or ask
+  // other documents to recount; their strict bell read would fail again.
+  if (!(groups && Array.isArray(groups.unreadablePatientIds) && groups.unreadablePatientIds.length)) Tr(remB22Flat(groups).filter(function (row) { return remB22Day(row.n.dueDateISO) <= Fa(); }).length);
   Nr();
 }
 function remB22Open(groups, options) {
@@ -2030,6 +2038,7 @@ function remB22Create(host, full, options) {
   var owner = remReadOwner(), vault = owner.vault, root = host, sequence = 0, timer = null;
   var state = { rows: [], history: [], tab: 'active', filter: 'all', query: '', historyQuery: '', selected: null, detached: null, savedOutcome: null, editing: false, busy: false, stale: false, historyReady: false, historyLoading: false, historyLimit: 50 };
   var outcomeRoot = null, outcomeOrigin = null, listContext = null, outcomePrivacyCleanup = null;
+  var unreadablePatients = 0, unreadableMessage = null;
   var privacy = i.VildaRemindersPrivacy, privacyCleanup = null, searchView = null, searchNavigation = null;
   var previousFocus = i.document.activeElement, previousNavHidden = i.document.body.classList.contains('nav-ui-temporarily-hidden');
   /* BEGIN HOME REMINDERS PRESENTATION CONTROLLER */
@@ -2099,9 +2108,12 @@ function remB22Create(host, full, options) {
           entries.push(entry);
         });
       }
+      // P-PRZYPOMNIENIA-STAN: when the unreadable-record sentence replaces the
+      // empty list, the count stays blank (as after a failed read), not "0".
+      var unreadableOnly = state.tab === 'active' && !state.rows.length && unreadablePatients > 0;
       HomeRemindersPresentation.render({
         phase: phase, activeTab: state.tab,
-        total: phase === 'ready' ? rows.length : null, entries: entries, busy: state.busy, editing: state.editing,
+        total: phase === 'ready' && !unreadableOnly ? rows.length : null, entries: entries, busy: state.busy, editing: state.editing,
         inlineFormEditing: root.classList.contains('vb22-form-editing'),
         detachedDetailVisible: !!(full && state.detached && state.detached.n.id === state.selected),
         contextLabel: typeof options.contextLabel === 'string' ? options.contextLabel : '',
@@ -2214,6 +2226,13 @@ function remB22Create(host, full, options) {
   function alive() { return root.isConnected && remReadCurrent(owner) && HomeRemindersContextCurrent(HomeRemindersContext); }
   function clear(node) { while (node.firstChild) node.removeChild(node.firstChild); }
   function make(tag, cls, text) { return remB22Node(tag, cls, text); }
+  function unreadableNotice() {
+    // One reusable status node, so a repeated render is not a new announcement.
+    if (!unreadableMessage) { unreadableMessage = make('p', 'vb22-error'); unreadableMessage.setAttribute('role', 'status'); }
+    unreadableMessage.setAttribute('data-reminders-unreadable', String(unreadablePatients));
+    unreadableMessage.textContent = remUnreadableText(unreadablePatients);
+    return unreadableMessage;
+  }
   function btn(text, cls, fn) { return remB22Button(text, cls, function (event) { if (HomeRemindersContext && !alive()) return; return fn(event); }); }
   function textButton(text, fn) { return btn(text, 'vb22-text', fn); }
   function closed() {
@@ -2651,6 +2670,7 @@ function remB22Create(host, full, options) {
     if (state.tab === 'search') { mountGlobalSearch(); return; }
     list.setAttribute('aria-busy', String(state.tab === 'history' && state.historyLoading));
     if (state.tab === 'active' && state.query.trim()) { clearQueryButton.disabled = state.editing; list.appendChild(clearQueryButton); }
+    if (state.tab === 'active' && unreadablePatients) list.appendChild(unreadableNotice());
     if (state.tab === 'history' && state.historyLoading) {
       var loading = make('p', 'vb22-empty', 'Wczytywanie historii…'); loading.setAttribute('role', 'status'); list.appendChild(loading);
       if (full && !state.editing) renderDetail(); return;
@@ -2663,7 +2683,7 @@ function remB22Create(host, full, options) {
     }
     rows.slice(0, HomeRemindersPresentation && !full && !HomeRemindersPresentation.overview ? 2 : state.tab === 'history' ? state.historyLimit : rows.length).forEach(function (row) { list.appendChild(rowNode(row)); });
     if (state.tab === 'history' && rows.length > state.historyLimit) list.appendChild(textButton('Pokaż kolejne ' + Math.min(50, rows.length - state.historyLimit) + ' spraw', function () { state.historyLimit += 50; render(); }));
-    if (!rows.length) list.appendChild(make('p', 'vb22-empty vild-rem-empty', state.tab === 'history' ? 'Brak wykonanych spraw z terminem.' : state.rows.length ? 'Brak spraw w tym filtrze.' : HomeRemindersContext ? 'Brak przypomnień wybranego pacjenta. Możesz dodać nowe przypomnienie.' : 'Brak przypomnień na dziś. Możesz dodać nowe przypomnienie.'));
+    if (!rows.length && !(state.tab === 'active' && !state.rows.length && unreadablePatients)) list.appendChild(make('p', 'vb22-empty vild-rem-empty', state.tab === 'history' ? 'Brak wykonanych spraw z terminem.' : state.rows.length ? 'Brak spraw w tym filtrze.' : HomeRemindersContext ? 'Brak przypomnień wybranego pacjenta. Możesz dodać nowe przypomnienie.' : 'Brak przypomnień na dziś. Możesz dodać nowe przypomnienie.'));
     list.scrollTop = previousScroll;
     if (full && !state.editing) renderDetail();
     } finally { HomeRemindersUpdate(); }
@@ -3124,6 +3144,7 @@ function remB22Create(host, full, options) {
     destroyCare: function () { HomeRemindersDispose(); if (careView) { careView.destroy(); careView = null; } if (searchView) { searchView.destroy(); searchView = null; } if (privacyCleanup) { privacyCleanup(); privacyCleanup = null; } },
     setReadPhase: function (phase) { if (!alive()) return; HomeRemindersReadPhase = phase; HomeRemindersUpdate(); },
     showReadFailure: function () { if (!alive()) return; HomeRemindersReadPhase = 'error'; clear(list); list.appendChild(remReadErrorContent(full ? refresh : function () { Rr(); })); HomeRemindersUpdate(); },
+    setUnreadablePatients: function (count) { if (!alive()) return; unreadablePatients = count > 0 ? count : 0; },
     setGroups: function (groups) { if (!alive()) return; HomeRemindersReadPhase = 'ready'; state.rows = HomeRemindersRows(groups); if (!state.editing) render(); },
     request: function (request) {
       if (state.editing || !alive()) return;
@@ -3325,6 +3346,12 @@ function remInlineLayout() {
   if (host.style.display === 'none' || !host.childNodes.length && host.getAttribute('aria-busy') !== 'true') { xe(); return; }
   Dr(host);
 }
+// CalendarReadContext lists the patients whose record header one read could not
+// open on the array it returned (unreadablePatientIds). Genitive after a number;
+// a non-breaking space keeps the number with its noun.
+function remUnreadableText(count) {
+  return 'Nie udało się odczytać przypomnień ' + count + '\u00a0' + (count === 1 ? 'pacjenta' : 'pacjentów') + '.';
+}
 function remBadgeRecover() {
   var badge = i.document && i.document.getElementById('vildaRemindersBtn');
   if (badge && badge.getAttribute('data-state') === 'error') {
@@ -3446,7 +3473,9 @@ async function tn(t) {
   }
   try {
     if (typeof source.createCalendarReader === 'function') {
-      reader = source.createCalendarReader({ isCurrent: current });
+      // P-PRZYPOMNIENIA-STAN: an unreadable patient header leaves the other
+      // patients' reminders and is reported on the returned rows.
+      reader = source.createCalendarReader({ isCurrent: current, reportUnreadablePatients: true });
       source = reader;
     }
     n = await readDue();
@@ -3463,8 +3492,9 @@ async function tn(t) {
     if (reader) reader.dispose();
   }
   t.setAttribute('data-reminders-state', 'ready'); t.setAttribute('aria-busy', 'false');
-  remBadgeRecover();
   n = n || [];
+  // The bell keeps its strict reader; a partial due read would fail there again.
+  if (!(Array.isArray(n.unreadablePatientIds) && n.unreadablePatientIds.length)) remBadgeRecover();
   if (typeof remB22Inline === "function") { remB22Inline(t, n, homeGroups); return; }
   {var r=Fa(),o=[],l=[],d=[];n.forEach(function(y){(y.notes||[]).forEach(function(x){var Jd=y.isActivity===!0;if(x.category==="wynik-badania"&&!x.completedAtISO){d.push({name:y.patientName,n:x,act:Jd,g:y});return}var k=String(x.dueDateISO||"").slice(0,10);k&&k<r?o.push({name:y.patientName,n:x,act:Jd,g:y}):l.push({name:y.patientName,n:x,act:Jd,g:y})})}),o.sort(Jc),l.sort(Jc),d.sort(Jc),oe(t);var s=e("div",{class:"vild-rem-card"}),p=o.length+l.length+d.length;if(p===0){s.appendChild(e("div",{class:"vild-rem-head"},[e("span",{class:"vild-rem-bell",html:ii}),e("h2",{class:"vild-rem-ttl",text:"Przypomnienia"})])),s.appendChild(e("div",{class:"vild-rem-empty"},[e("div",{class:"vild-rem-empty-ic",text:"\u2713"}),e("div",{class:"vild-rem-empty-t",text:"Brak przypomnie\u0144 na dzi\u015B"}),e("div",{class:"vild-rem-empty-s",text:"Nic nie wymaga teraz Twojej uwagi."})])),t.appendChild(s),Tr(0),ul();return}s.appendChild(e("div",{class:"vild-rem-head"},[e("span",{class:"vild-rem-bell",html:ii}),e("h2",{class:"vild-rem-ttl",text:"Przypomnienia"}),e("span",{class:"vild-rem-chip",text:String(p)})]));var u=e("div",{class:"vild-rem-body"}),h=oi("over","Zaleg\u0142e",Qa9(o,"over"),o.length),v=oi("today","Dzi\u015B",Qa9(l,"today"),l.length),m=oi("pend","Oczekuj\u0105ce wyniki",Qa9(d,"pend"),d.length);[h,v,m].forEach(function(y){y&&u.appendChild(y)}),s.appendChild(u),s.appendChild(e("div",{class:"vild-rem-foot"},[e("button",{type:"button",class:"vild-rem-all",text:"Poka\u017C wszystkie ("+p+") \u2192",onclick:function(){try{tn({force:!0})}catch{}}})])),t.appendChild(s),Tr(p),Nr()}}function Rr() {
   var host = i.document && i.document.getElementById('remindersInline');
