@@ -14042,6 +14042,53 @@ preferencje pozostają zachowane.
 
 Testy: `tests/unit/reminders-read-state.test.mjs` wycina i uruchamia rzeczywiste funkcje z artefaktów przez AST, z kontrolowanymi odpowiedziami odczytu; `tests/e2e/przypomnienia-stabilnosc.spec.mjs` sprawdza rzeczywistą aplikację i syntetyczny sejf. Dotychczasowe testy dat, kategorii, akcji i synchronizacji pozostają obowiązujące.
 
+**Aktualizacja 2026-12-08 — nieczytelna kartoteka jednego pacjenta (decyzja właściciela z 2026-12-07; SW 1.1.704, `vilda_vault.js` 315, `vilda_auth_ui.js` 599, `vilda_home_gabinet_start.js` 21, `vilda_home_reminders.css` 5).**
+
+*Problem.* Ścisły czytnik kalendarza (`VildaVault.createCalendarReader`, `CalendarReadContext`) odrzucał cały odczyt, gdy nie dało się odszyfrować nagłówka kartoteki jednego pacjenta. Karta „Przypomnienia” na Starcie Gabinetu pokazywała wtedy „Nie udało się wczytać przypomnień.”, a karta przypomnień wybranego pacjenta przechodziła w błąd, choć jego własne wpisy były czytelne.
+
+*Decyzja właściciela.* Widok przypomnień pokazuje przypomnienia pozostałych pacjentów i widoczne zdanie „Nie udało się odczytać przypomnień N pacjenta/pacjentów.”. Osobny, mały PR.
+
+*Sejf.* `createCalendarReader({ isCurrent, reportUnreadablePatients: true })` włącza nowe zachowanie. Bez opcji czytnik działa jak dotąd i nieczytelny nagłówek dalej odrzuca cały odczyt. Z opcją:
+
+- pomijany jest tylko pacjent, którego nagłówek kończy się błędem `PATIENT_RECORD_INVALID` albo `PATIENT_RECORD_UNBOUND` (szyfrogram nie przechodzi uwierzytelnienia albo nie należy do rekordu); taki pacjent znika z wyniku tak samo jak pacjent usunięty;
+- blokada, zmiana konta lub sesji, anulowanie i `dispose` nadal kończą odczyt błędem (`VAULT_LOCKED`, `SESSION_CHANGED`, `VAULT_READ_CANCELLED`), także gdy wypadną w trakcie odszyfrowania nagłówka;
+- nadal przerywają: błąd IndexedDB, `PATIENT_AUTHORITY_UNAVAILABLE`, `PATIENT_RECORD_UPDATE_REQUIRED`, błąd modułu historii oraz nieczytelna treść notatki;
+- obie metody (`listPatientNotesInRange`, `listPatientNotesDueByDate`) zwracają tablicę o dotychczasowym kształcie i kolejności. Dochodzi do niej nieenumerowalne, zamrożone pole `unreadablePatientIds`: posortowane identyfikatory pacjentów pominiętych **w tym wywołaniu**. Liczba jest liczona na wywołanie, nie na czytnik, bo Start Gabinetu czyta jednym czytnikiem przypomnienia i dzisiejsze wizyty. Pole ginie przy kopii tablicy (`slice`, `map`, JSON), więc konsument czyta je z otrzymanego wyniku. Brak pola oznacza 0;
+- nagłówek każdego pacjenta jest odszyfrowywany raz na czytnik; zapisów, pamięci podręcznej poza czytnikiem i zmian w dawnym publicznym API nie ma.
+
+*Gdzie widać zdanie.* Odmiana: 1 → „pacjenta”, każda inna liczba → „pacjentów” (dopełniacz po liczebniku). Liczbę i rzeczownik łączy spacja nierozdzielająca (U+00A0), więc nie rozdziela ich koniec wiersza.
+
+- Start Gabinetu, karta „Przypomnienia”: czytelne wiersze (licznik liczy tylko je), pod nimi zdanie; przy braku czytelnych wierszy zdanie zastępuje „Brak przypomnień na dziś i zaległych.”. Bez przycisku „Spróbuj ponownie” — ponowienie nie naprawi kartoteki. Przy ukryciu treści przypomnień zdania nie ma.
+- Karta przypomnień (`vilda_auth_ui.js`, `remB22Create`): zdanie stoi nad wpisami w zakładce „Do wykonania” i zastępuje tekst pustej listy, gdy nie ma czytelnych wpisów. W widoku całego konta (zwykła karta, gdy przełączniki strony głównej są wyłączone) liczba obejmuje wszystkich pominiętych. Na karcie wybranego pacjenta zdanie pojawia się tylko wtedy, gdy nieczytelna jest kartoteka tego pacjenta; nieczytelna kartoteka innej osoby nie zmienia jego karty. Gdy zdanie zastępuje pustą listę, licznik w nagłówku karty jest pusty, jak po błędzie odczytu, a nie „0”, które lekarz mógłby odczytać jako „nic do zrobienia”. Przy czytelnych wpisach licznik liczy tylko je.
+- Dostępność: w karcie przypomnień zdanie to jeden, wielokrotnie używany element `p.vb22-error` z `role="status"`. Na Starcie Gabinetu to akapit `p.vgs-empty` bez własnej roli, wewnątrz istniejącej treści karty z `aria-live="polite"`. Żaden z nich nie ma `role="alert"`.
+- Wygląd: istniejące klasy (`vb22-error`, `vgs-empty`) i jedna nowa reguła w `vilda_home_reminders.css`: `#vhomePatientRemindersSlot p.vb22-error[data-reminders-unreadable]` dostaje `margin-inline: var(--vhr-overview-pad)`, czyli te same wcięcia boczne co wpisy karty pacjenta i treść jej nagłówka. Wcześniej ramka zdania sięgała krawędzi karty.
+
+*Znane ograniczenie.* Czytnik zwraca tylko identyfikatory pominiętych pacjentów, bez ich wpisów. Zdanie na Starcie Gabinetu liczy więc także pacjenta, którego jedynym pominiętym wpisem na dziś jest wizyta, czyli wpis, który trafiłby do „Dzisiejszych wizyt”, a nie do karty „Przypomnienia”. „Dzisiejsze wizyty” pokazują wtedy własny błąd („Nie udało się wczytać dzisiejszych wizyt.”), więc zdanie może wymienić pacjenta, którego brakujący wpis dotyczy wizyty. Tak samo liczony jest pacjent, którego jedyny pominięty wpis to inny wpis, którego karta „Przypomnienia” nie pokazuje (nieobecność, decyzja planu opieki).
+
+*Bez zmian.*
+
+- Dzwonek (`vilda_chrome.js`) — czytnik bez opcji: przy nieczytelnej kartotece dalej pokazuje `?` i „Nie udało się wczytać przypomnień…”, a ostatni pełny licznik zostaje. Częściowy odczyt w karcie nie przywraca dzwonka (`remBadgeRecover`) i nie wysyła nowego licznika (`Tr`), bo ścisły odczyt dzwonka znów by się nie udał.
+- Terminarz (`vilda_terminarz.js`) — czytnik bez opcji, zachowanie jak dotąd. Częściowy kalendarz mógłby ukryć zajęty termin.
+- „Dzisiejsze wizyty” na Starcie Gabinetu — gdy pominięty pacjent ma wpis w dzisiejszym zakresie, nadal „Nie udało się wczytać dzisiejszych wizyt.”, jak przy dotychczasowym błędzie.
+- Pełny arkusz przypomnień (dzwonek, „Pokaż wszystkie”, odświeżenie po akcji) korzysta z dawnego `listPatientNotesDueByDate`, które już wcześniej pomijało nieczytelną kartotekę bez komunikatu. Ta niespójność jest sprzed zmiany i pozostaje decyzją właściciela.
+- Wzory, progi, kategorie, terminy, statusy, zapis, synchronizacja i schemat danych.
+
+*Przypadki syntetyczne (fikcyjne konto i pacjenci).*
+
+- dwaj pacjenci z przypomnieniami, zniszczony szyfrogram nagłówka B → Start Gabinetu: przypomnienie A i „Nie udało się odczytać przypomnień 1 pacjenta.”; karta pacjenta A: wpisy A bez zdania; dzwonek: `data-state="error"`;
+- czytnik z opcją, zniszczony nagłówek → te same wiersze co dawne publiczne API, `unreadablePatientIds = [id B]`; zakres bez wpisów B na tym samym czytniku → `[]`;
+- czytnik bez opcji (dzwonek, Terminarz) → odczyt odrzucony jak dotąd;
+- zniszczony nagłówek + blokada / zmiana konta / anulowanie / `dispose` w trakcie odszyfrowania → odczyt odrzucony, bez wyniku częściowego;
+- nieczytelna treść notatki przy czytniku z opcją → odczyt odrzucony;
+- błąd IndexedDB przy pobraniu rekordu pacjenta, przy czytniku z opcją → odczyt odrzucony; błąd powstaje przed otwarciem nagłówka, więc nie dochodzi do nowego `catch`;
+- otwarcie nagłówka kończy się innym błędem niż `PATIENT_RECORD_INVALID` / `PATIENT_RECORD_UNBOUND` (fikcyjny `TypeError` albo błąd z kodem `PATIENT_RECORD_UPDATE_REQUIRED`), odczyt nadal bieżący → `listPatientNotesInRange` i `listPatientNotesDueByDate` odrzucają dokładnie ten błąd i nie zwracają wyniku; test nie przechodzi na mutancie, który przy opcji pomija każdy błąd nagłówka;
+- zniszczony nagłówek wybranego pacjenta A, który ma tylko własne przypomnienia → karta pacjenta A: zdanie „Nie udało się odczytać przypomnień 1 pacjenta.”, pusty licznik zamiast „0”, bez tekstu pustej listy; lewa i prawa krawędź zdania jak u wpisów i treści nagłówka (± 1 px) przy 390 i 1440 px, bez poziomego przewijania;
+- liczby 1, 2, 5, 22 → „1 pacjenta”, „2 pacjentów”, „5 pacjentów”, „22 pacjentów” (między liczbą a rzeczownikiem U+00A0).
+
+Testy: `tests/unit/calendar-read-context.test.mjs` (rzeczywisty sejf w pamięci), `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (łańcuch warstw sejfu), `tests/unit/reminders-read-state.test.mjs`, `tests/unit/home-reminders-patient-scope.test.mjs`, `tests/unit/home-reminders-auth-boundary.test.mjs` (funkcje produkcyjne wycięte przez AST), `tests/e2e/home-gabinet-directory.spec.mjs` (Start Gabinetu z atrapą sejfu), `tests/e2e/home-workspace-reminders-patient.spec.mjs` (rzeczywista aplikacja i zaszyfrowany fikcyjny sejf; test „the patient card names its own unreadable record with a blank count, inset like its entries” sprawdza licznik i geometrię zdania na karcie pacjenta; test „an existing encrypted account retains its due and future reminders when one archived record is unreadable” przechodzi bez zmian). Zmiana sejfu poza blokiem natywnym: `docs/ZRODLA_ARTEFAKTOW.md`, „Przypomnienia przy nieczytelnej kartotece jednego pacjenta”.
+
+Wpływ kliniczny: zmienia się to, co lekarz widzi na liście przypomnień — zamiast błędu całej listy widzi przypomnienia pozostałych pacjentów i zdanie o liczbie pacjentów, których przypomnień nie odczytano. Wymaga akceptacji właściciela.
+
 ### P-SZUKAJ-PREZENTACJA — zapisane wyniki i dawki zgodne z Notatkami (2026-11-01)
 
 **Zakres.** Pierwsza z czterech części naprawy Szukaj w Przypomnieniach po

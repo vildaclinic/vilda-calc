@@ -862,3 +862,95 @@ test('Gabinet usuwa pacjenta pominiętego przez aktualną kartotekę przed końc
   await expect(remaining.locator('time')).toHaveText('13.11.2026');
   await expect(recent.getByRole('button')).toHaveCount(1);
 });
+
+// P-PRZYPOMNIENIA-STAN (owner decision 2026-12-07): the calendar reader keeps
+// the other patients' reminders and names, on the returned array, the patients
+// whose record header it could not open. Today's visits keep their read error.
+test('Gabinet pokazuje czytelne przypomnienia i zdanie o pacjencie, którego kartoteki nie udało się odczytać', async ({ page }) => {
+  await openHarness(page);
+  await page.evaluate(() => {
+    window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
+    window.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    const civil = offset => { const date = new Date(); date.setDate(date.getDate() + offset);
+      return [date.getFullYear(), String(date.getMonth() + 1).padStart(2,'0'), String(date.getDate()).padStart(2,'0')].join('-'); };
+    const reported = (rows, ids) => Object.defineProperty(rows, 'unreadablePatientIds', {value:Object.freeze(ids)});
+    const probe = window.unreadableProbe = {
+      options:[], hidden:false, skipped:['fikcyjny-nieczytelny'], visitSkipped:[],
+      reminders:['Fikcyjne pierwsze przypomnienie','Fikcyjne drugie przypomnienie','Fikcyjne trzecie przypomnienie'],
+    };
+    const privacy = new Set();
+    window.VildaRemindersPrivacy = {isHidden:() => probe.hidden,
+      subscribe(fn) { privacy.add(fn); return () => privacy.delete(fn); }};
+    probe.hide = () => { probe.hidden = true; privacy.forEach(fn => fn(true)); };
+    window.VildaVault = {
+      isUnlocked:() => true,
+      getCurrentUser:() => ({userId:'fictional-account'}),
+      captureSyncOperationSession:() => 'test-session',
+      assertSyncOperationSession() {},
+      onLock() {},
+      listPatients:async () => [{patientId:'fikcyjny-czytelny',header:{name:'Anna Fikcyjna',dobISO:'2000-01-11'}}],
+      listCarePlans:async () => [],
+      createCalendarReader(options) {
+        probe.options.push(Object.keys(options).sort().join(',') + ':' + options.reportUnreadablePatients);
+        return {
+          dispose() {},
+          listPatientNotesInRange:async () => reported([{patientId:'fikcyjny-czytelny', category:'followup',
+            dueDateISO:civil(0), dueTime:'09:15', title:'Fikcyjna wizyta dzisiaj'}], probe.visitSkipped.slice()),
+          listPatientNotesDueByDate:async () => reported(probe.reminders.length ? [{patientId:'fikcyjny-czytelny', patientName:'Anna Fikcyjna',
+            notes:probe.reminders.map((title,index) => ({id:'fikcyjna-' + index, category:'reminder-task', title, dueDateISO:civil(-1 - index)}))}] : [],
+          probe.skipped.slice()),
+        };
+      },
+    };
+    window.VildaAuthUI = {isBootReady:() => true};
+    window.VildaProAccess = {hasAccess:() => true};
+  });
+  await page.addScriptTag({path:landingScript});
+  await page.evaluate(() => {
+    window.landing = window.VildaHomeGabinetStart.mount(document.querySelector('main'), {initialView:'office', onSelect() {}, onAll() {}});
+  });
+  const reminders = page.locator('.vgs-reminders .vgs-related-body'), schedule = page.locator('.vgs-schedule-body');
+  const sentence = 'Nie udało się odczytać przypomnień 1 pacjenta.';
+  await expect(reminders.getByRole('button')).toHaveCount(2);
+  await expect(reminders.locator('[data-unreadable-patients]')).toHaveText(sentence);
+  await expect(reminders.locator('[data-unreadable-patients]')).toHaveAttribute('data-unreadable-patients','1');
+  // toHaveText collapses whitespace; the exact text pins the hard space between the number and the noun.
+  expect(await reminders.locator('[data-unreadable-patients]').evaluate(node => node.textContent)).toBe('Nie udało się odczytać przypomnień 1\u00a0pacjenta.');
+  await expect(reminders.locator('.vgs-retry')).toHaveCount(0);
+  await expect(reminders).not.toContainText('Nie udało się wczytać przypomnień');
+  // The count names only the readable reminders; the preview shows two of them.
+  await expect(page.locator('.vgs-reminders .vgs-count')).toHaveText('3');
+  expect(await reminders.evaluate(body => body.lastElementChild.dataset.unreadablePatients)).toBe('1');
+  await expect(schedule).toContainText('Fikcyjna wizyta dzisiaj');
+  expect(await page.evaluate(() => window.unreadableProbe.options)).toEqual(['isCurrent,reportUnreadablePatients:true']);
+
+  // No readable reminder: the sentence replaces the empty-list text.
+  await page.evaluate(async () => {
+    Object.assign(window.unreadableProbe, {reminders:[], skipped:['fikcyjny-nieczytelny','fikcyjny-drugi']});
+    await window.landing.refresh();
+  });
+  await expect(reminders).toHaveText('Nie udało się odczytać przypomnień 2 pacjentów.');
+  expect(await reminders.locator('[data-unreadable-patients]').evaluate(node => node.textContent)).toBe('Nie udało się odczytać przypomnień 2\u00a0pacjentów.');
+  await expect(reminders).not.toContainText('Brak przypomnień na dziś i zaległych.');
+  await expect(page.locator('.vgs-reminders .vgs-count')).toBeHidden();
+
+  // A skipped patient in today's range keeps the existing visit-read error.
+  await page.evaluate(async () => {
+    Object.assign(window.unreadableProbe, {reminders:['Fikcyjne pierwsze przypomnienie'], skipped:[], visitSkipped:['fikcyjny-nieczytelny']});
+    await window.landing.refresh();
+  });
+  await expect(schedule).toContainText('Nie udało się wczytać dzisiejszych wizyt.');
+  await expect(schedule).not.toContainText('Fikcyjna wizyta dzisiaj');
+  await expect(schedule.locator('.vgs-retry')).toHaveCount(1);
+  await expect(reminders).toContainText('Fikcyjne pierwsze przypomnienie');
+  await expect(reminders.locator('[data-unreadable-patients]')).toHaveCount(0);
+
+  // Hidden reminder content shows no sentence.
+  await page.evaluate(async () => {
+    Object.assign(window.unreadableProbe, {skipped:['fikcyjny-nieczytelny'], visitSkipped:[]});
+    window.unreadableProbe.hide();
+    await window.landing.refresh();
+  });
+  await expect(reminders).toHaveText('Treść jest ukryta.');
+  await expect(page.locator('[data-unreadable-patients]')).toHaveCount(0);
+});

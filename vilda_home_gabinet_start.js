@@ -395,6 +395,17 @@
     return rows.sort((a,b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time));
   }
 
+  // P-PRZYPOMNIENIA-STAN: the calendar reader names the patients that one read
+  // skipped because their record header could not be opened. The list exists
+  // only on the array the reader returned, so read it before copying rows.
+  function unreadableCount(rows) {
+    return Array.isArray(rows && rows.unreadablePatientIds) ? rows.unreadablePatientIds.length : 0;
+  }
+  function unreadableText(count) {
+    // A non-breaking space keeps the number with its noun.
+    return 'Nie udało się odczytać przypomnień ' + count + '\u00a0' + (count === 1 ? 'pacjenta' : 'pacjentów') + '.';
+  }
+
   function planRows(plans) {
     const rows = [];
     for (const plan of plans) {
@@ -833,8 +844,14 @@
         return;
       }
       const rows = key === 'care' ? planRows(result.value) : reminderRows(result.value,day);
+      const skipped = key === 'reminders' ? unreadableCount(result.value) : 0;
+      let notice = null;
+      if (skipped) {
+        notice = element('p','vgs-empty',unreadableText(skipped));
+        notice.dataset.unreadablePatients = String(skipped);
+      }
       showCount(key,rows.length);
-      if (!rows.length) { body.append(element('p','vgs-empty',sections[key].empty)); return; }
+      if (!rows.length) { body.append(notice || element('p','vgs-empty',sections[key].empty)); return; }
       const list = element('ul','vgs-related-list');
       for (const row of rows.slice(0,relatedPreviewRows)) {
         const item = element('li'), record = !row.global && patients.get(row.patientId);
@@ -854,6 +871,7 @@
         item.append(button); list.append(item);
       }
       body.append(list);
+      if (notice) body.append(notice);
     }
     function renderSchedule(rows) {
       schedule.replaceChildren();
@@ -902,7 +920,7 @@
       let ownReader;
       const calendar = Promise.resolve().then(() => {
         if (!valid()) return null;
-        reader = ownReader = vault.createCalendarReader({isCurrent:valid});
+        reader = ownReader = vault.createCalendarReader({isCurrent:valid,reportUnreadablePatients:true});
         return reader;
       });
       const until = dateForRead + 'T23:59:59.999Z';
@@ -957,7 +975,8 @@
         const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid,directoryEntries); });
         const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
           if (!valid()) return;
-          if (result.status === 'fulfilled') renderSchedule(result.value);
+          // A visit of a patient whose record cannot be read keeps today's error.
+          if (result.status === 'fulfilled' && !unreadableCount(result.value)) renderSchedule(result.value);
           else { showScheduleCount(null); schedule.replaceChildren(retryMessage('Nie udało się wczytać dzisiejszych wizyt.')); }
         });
         const related = (key, promise) => Promise.allSettled([directoryReady,promise]).then(([,result]) => {
