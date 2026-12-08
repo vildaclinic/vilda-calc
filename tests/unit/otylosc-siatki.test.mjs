@@ -119,7 +119,7 @@ describe('Karta pacjenta (vilda_auth_ui.js): lista siatek i źródło metryki', 
     expect(K.Ob_zrMetryki(WIZYTY[0], 'weight'), 'pomiar wizyty bez źródła').toBeNull();
   });
 
-  it('źródło łatek Karty: wiek bieżącego pomiaru z wizyt; PDF i „Status” na liście wizyt', () => {
+  it('źródło łatek Karty: wiek bieżącego pomiaru z wizyt; „Status” na liście wizyt; bez PDF siatek', () => {
     const src = fs.readFileSync(path.join(ROOT, 'vilda_auth_ui.js'), 'utf8');
     expect(src).toContain('var GdHWizyty=H,GdDzPunktyAkt=null,GdHWykres=H;');
     expect(src).toContain('var On=(GdHWizyty||[]).map(function(pe){return Ma(pe)})');
@@ -127,7 +127,9 @@ describe('Karta pacjenta (vilda_auth_ui.js): lista siatek i źródło metryki', 
     expect(src).toContain('var GdHSiatki=GdHWykres;');
     expect(src).toContain('Ob_dzSiatki(GdHWykres,GdDzPunktyAkt||');
     expect(src).toContain('{ageMonths:I,weight:M,height:D,sex:it}):GdHWykres;GdHSiatki=H;');
-    expect(src).toContain('measurements:H,patientId:t');
+    // P-KARTA-BEZ-PDF-SIATEK (decyzja właściciela 2026-12-08): Karta nie ma już eksportu PDF siatek.
+    expect(src).not.toContain('class:"vilda-siatka-pdf-btn"');
+    expect(src).not.toContain('measurements:H,patientId:t');
     expect(src).toContain('return Ob_dzRysujPunkty(f,wt,Q,mt,u)');
   });
 });

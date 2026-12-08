@@ -37304,9 +37304,9 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
 
-**Uzupełnienie (2026-12-08, test K10a).** Lekarz wybiera inną osobę w bazie pacjentów otwartej w DocPro, a na Starcie jest otwarta wizyta z niezapisanymi zmianami. DocPro pyta oknem „Zakończ wizytę, zanim otworzysz innego pacjenta” (obie osoby: „Teraz otwarta” i „Otworzysz”). Do SW 1.1.713 po „Odrzuć zmiany i przejdź” Start pytał jeszcze raz, dawnym oknem „Zapisać zmiany przed wczytaniem?”, o tę samą osobę. Odpowiedź DocPro kończyła wizytę, ale nie niosła odrzucenia, więc `guardLeave` w `vilda_home_encounter.js` chronił niezapisane zmiany drugim pytaniem. „Zapisz i wczytaj” w tym drugim oknie zapisywało wizytę wbrew odrzuceniu wybranemu w DocPro (na fikcyjnym sejfie wpis osoby A: 1 → 2). To samo działo się bez otwartego okna punktu GH. Ścieżka zapisu („Zapisz, zakończ wizytę i przejdź”) działała dobrze: zapis raz, bez drugiego pytania. Bez otwartej wizyty pola DocPro są zablokowane, więc tam przypadek nie występuje.
+**Uzupełnienie (2026-12-08, test K10a).** Lekarz wybiera inną osobę w bazie pacjentów otwartej w DocPro, a na Starcie jest otwarta wizyta z niezapisanymi zmianami. DocPro pyta oknem „Zakończ wizytę, zanim otworzysz innego pacjenta” (obie osoby: „Teraz otwarta” i „Otworzysz”). Do SW 1.1.714 po „Odrzuć zmiany i przejdź” Start pytał jeszcze raz, dawnym oknem „Zapisać zmiany przed wczytaniem?”, o tę samą osobę. Odpowiedź DocPro kończyła wizytę, ale nie niosła odrzucenia, więc `guardLeave` w `vilda_home_encounter.js` chronił niezapisane zmiany drugim pytaniem. „Zapisz i wczytaj” w tym drugim oknie zapisywało wizytę wbrew odrzuceniu wybranemu w DocPro (na fikcyjnym sejfie wpis osoby A: 1 → 2). To samo działo się bez otwartego okna punktu GH. Ścieżka zapisu („Zapisz, zakończ wizytę i przejdź”) działała dobrze: zapis raz, bez drugiego pytania. Bez otwartej wizyty pola DocPro są zablokowane, więc tam przypadek nie występuje.
 
-**Decyzja właściciela (2026-12-08): Start przyjmuje odpowiedź DocPro bez drugiego pytania. Odrzucenie odrzuca, zapis zapisuje.** Poprawka (SW 1.1.713):
+**Decyzja właściciela (2026-12-08): Start przyjmuje odpowiedź DocPro bez drugiego pytania. Odrzucenie odrzuca, zapis zapisuje.** Poprawka (SW 1.1.714):
 - `vilda_unsaved_guard.js`: przycisk odrzucenia wywołuje opcjonalne `onDiscard` i przekazuje, co okno nazwało do odrzucenia: `changes` (niezapisane zmiany) i `clcr` (niezapisany wynik Klirensu). Bez `onDiscard` zachowanie jak dotąd.
 - `vilda_shell.js` (`Sn_homePatient`): odrzucenie w oknie panelu źródłowego trafia do opisu wizyty ze Startu (`confirmDiscard`). Potem przejście jak dotąd.
 - `vilda_home_encounter.js`: `describeVisitSwitch` zapamiętuje stan zapisu Startu z chwili pytania. `confirmDiscard` przyjmuje tylko dla bieżącej wizyty i trzyma je prywatnie (`WeakMap`). `guardLeave` nie pyta, gdy spełnione są wszystkie warunki: ta sama osoba i ta sama wizyta zakończone odrzuceniem; decyzja wskaźnika zapisu gotowa; stan `dirty` przy odrzuconych zmianach albo `saved` przy odrzuconym Klirensie; ta sama treść niezapisanych zmian co w chwili pytania. W każdym innym przypadku (zapis w toku, błąd, inna treść, zmiany, których okno DocPro nie nazwało) Start nadal pyta.
@@ -46171,7 +46171,8 @@ wzrost, BMI, tempo wzrastania, „Status”, PDF i dane w sejfie bez zmian. Decy
 Na kodzie sprzed zmiany MB-4 i MB-5 nie przechodzą (brak punktu 158); z samą listą siatek, bez zmiany porównania,
 MB-5 nie przechodzi (porównanie odczytuje wzrost i BMI w 158 z linii). Korekta dymka: MB-5 i SI-2
 (`otylosc-siatki.spec.mjs`, wzrost przy rombie „… cm ~…c”) nie przechodzą na SW 1.1.710 (dymek „—”). MB-1…MB-3
-i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania).
+i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania) — wycofany w
+P-KARTA-BEZ-PDF-SIATEK (SW 1.1.713, opis w `docs/ZRODLA_ARTEFAKTOW.md`).
 
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
