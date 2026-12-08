@@ -40,10 +40,11 @@ test('nowa wizyta: okno R10 z wartościami punktu; zmiana wieku, wzrostu, masy, 
     .toEqual([['Włączenie leczenia', false], ['Kontynuacja leczenia', false], ['Zakończenie leczenia', false]]);
   await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Dla 38,0 kg to 0,029 mg/kg/d.');
   await expect(dialog.getByRole('button', { name: '+ Wynik IGF‑1 (opcjonalnie)' })).toHaveAttribute('aria-expanded', 'false');
-  await expect(dialog.locator('.vpt-ghp-dfoot button')).toHaveText(['Usuń punkt', 'Anuluj', 'Zapisz zmiany']);
+  // Krok 3 (R-02): punkt z wcześniejszej wizyty (zapisany przed testem) — „Unieważnij punkt” w miejscu „Usuń punkt” (U1).
+  await expect(dialog.locator('.vpt-ghp-dfoot button')).toHaveText(['Unieważnij punkt', 'Anuluj', 'Zapisz zmiany']);
   await expect(dialog.getByLabel('Wiek: lata', { exact: true })).toBeFocused();
   expect(Math.round((await dialog.boundingBox()).width)).toBe(760);
-  // „Usuń punkt” po lewej, „Anuluj” i „Zapisz zmiany” po prawej (R10:112).
+  // „Unieważnij punkt” (dawniej „Usuń punkt”) po lewej, „Anuluj” i „Zapisz zmiany” po prawej (R10:112).
   const foot = await dialog.locator('.vpt-ghp-dfoot button').evaluateAll(list => list.map(b => Math.round(b.getBoundingClientRect().left)));
   expect(foot[1] - foot[0]).toBeGreaterThan(200);
 
@@ -159,7 +160,8 @@ test('T17: punkt zmieniony w innym miejscu (jak DocPro w drugiej ramce) po otwar
 });
 
 test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — fokus „Nie usuwaj”, ciało bezwładne, Escape wraca do „Usuń punkt”; usunięcie → T10 raz, fokus zapasowy bloku; ostatni punkt otwartej wizyty — „Usuń punkt” nieaktywny z powodem', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Edycja-Usun' });
+  // Punkty fikstury są z wcześniejszej wizyty: mechanikę usuwania sprawdzamy na wariancie bez unieważniania (krok 3, R-02).
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Edycja-Usun', usuwanieWczesniejszych: true });
   const visitId = await newVisit(frame, id);
   await watchStates(frame);
   // Jedyne Włączenie kursu, który ma inne punkty: odmowa „Nie usunięto: …” w oknie, bez paska potwierdzenia.
@@ -208,7 +210,8 @@ test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — 
 });
 
 test('ostatni punkt w otwartej wizycie: „Usuń punkt” aktywny bez powodu (C3, P-GH-PUSTA-LISTA-WIZYTA)', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: [point('fikc-ost-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni' });
+  const { frame, id } = await setup(page, { points: [point('fikc-ost-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni',
+    usuwanieWczesniejszych: true });
   await newVisit(frame, id);
   const dialog = await openEdit(frame, 'fikc-ost-1');
   const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
@@ -221,7 +224,8 @@ test('ostatni punkt w otwartej wizycie: „Usuń punkt” aktywny bez powodu (C3
 
 test('ostatni punkt w otwartej wizycie, wariant DECYZJE.usuwanieOstatniegoWWizycie = false (C3, decyzja 11 A): „Usuń punkt” nieaktywny z widocznym powodem', async ({ page }) => {
   const modul = modulZDecyzja('usuwanieOstatniegoWWizycie', 'false');
-  const { frame, id } = await setup(page, { points: [point('fikc-ost-2', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni', modul });
+  const { frame, id } = await setup(page, { points: [point('fikc-ost-2', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni', modul,
+    usuwanieWczesniejszych: true });
   await newVisit(frame, id);
   const dialog = await openEdit(frame, 'fikc-ost-2');
   const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
@@ -306,7 +310,10 @@ test('T8: powtórzony identyfikator — ostrzeżenie nad tabelą, „Edytuj” n
 
 for (const tryb of ['new', 'edit']) {
   test(`rejestr własnych zmian (${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}): usunięcie ostatniego punktu (C3, P-GH-PUSTA-LISTA-WIZYTA) — sekcja zostaje ze stanem pacjenta bez punktów, zero przejść przez stan 6; zapisana wizyta ma pustą listę, punkt nie wraca`, async ({ page }) => {
-    const { frame, id } = await setup(page, { points: [point('fikc-rej-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Rejestr' });
+    // Nowa wizyta: punkt fikstury jest z wcześniejszej wizyty — wariant bez unieważniania (krok 3, R-02); w edycji najnowszej
+    // punkt należy do edytowanej wizyty i usuwa się w wersji bieżącej.
+    const { frame, id } = await setup(page, { points: [point('fikc-rej-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Rejestr',
+      usuwanieWczesniejszych: tryb === 'new' });
     let visitId;
     if (tryb === 'new') visitId = await newVisit(frame, id);
     else { await openTreatment(frame); await editVisit(frame, id); visitId = (await encounter(frame, id)).visitId; }

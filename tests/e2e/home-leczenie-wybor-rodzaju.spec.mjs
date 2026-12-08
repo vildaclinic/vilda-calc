@@ -136,7 +136,7 @@ test('pacjent bez punktów GH: wybór GH pokazuje sekcję w stanie początkowym;
   const block = section.locator('.vpt-ghp[data-gh-points="nieleczony-odczyt"]');
   await expect(block).toBeVisible();
   await expect(block.getByRole('button', { name: 'Włącz leczenie z tej wizyty' })).toBeDisabled();
-  await expect(block.locator('.vpt-ghp-note')).toContainText(/Włączenie leczenia dodasz w rozpoczętej (lub edytowanej )?wizycie\./);
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toContainText(/Włączenie leczenia dodasz w rozpoczętej (lub edytowanej )?wizycie\./);
   // R6 bez linków „Nowa wizyta” / „Edytuj wizytę z …” w notce (decyzja właściciela 2026-12-05: są w nagłówku Gabinetu).
   await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(section).toContainText('Dawkę oblicza się w DocPro.');

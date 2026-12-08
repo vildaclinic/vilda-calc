@@ -33,11 +33,22 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   ust. 6, przepis wprost dla papieru). W standardzie Centrum e-Zdrowia dokument anulujący przechowuje się
   razem z anulowanym. Decyzja właściciela z 2026-12-07: punkt z bieżącej wizyty można usunąć, a punkt
   z wcześniejszej wizyty dostaje status unieważnienia z przyczyną.
-- **Stan.** „Usuń punkt” w Karcie i „Usuń” w monitorze GH w DocPro usuwają punkt z listy, bez przyczyny
-  i bez śladu unieważnienia na liście. Od 2026-12-08 także jedyny punkt listy otwartej wizyty
-  (P-GH-PUSTA-LISTA-WIZYTA). Wcześniejsze wizyty zachowują swoje listy, a poprzednia wersja edytowanej
-  wizyty — z zastrzeżeniem R-04.
-- **Status.** Odłożone. Zasada przyjęta, termin wdrożenia do ustalenia.
+- **Stan przed wdrożeniem.** „Usuń punkt” w Karcie i „Usuń” w monitorze GH w DocPro usuwały punkt z listy,
+  bez przyczyny i bez śladu unieważnienia na liście. Od 2026-12-08 także jedyny punkt listy otwartej
+  wizyty (P-GH-PUSTA-LISTA-WIZYTA). Wcześniejsze wizyty zachowują swoje listy, a poprzednia wersja
+  edytowanej wizyty — z zastrzeżeniem R-04.
+- **Stan po wdrożeniu (P-GH-UNIEWAZNIENIE, decyzje właściciela 2026-12-08).** W otwartej wizycie punkt
+  z wcześniejszej wizyty ma w Karcie „Unieważnij punkt” z wymaganą przyczyną. Ślad to jedna notatka
+  w Notatkach (kategoria „Leczenie”, tylko do odczytu) z rodzajem, wiekiem, leczeniem i pomiarem punktu,
+  przyczyną i datą wizyty. Punkt zostaje na liście przekreślony ze znaczkiem „Unieważniony”. „Usuń”
+  takiego punktu w DocPro jest nieaktywny w otwartej wizycie. Punkt dodany w tej wizycie usuwa się
+  jak dotąd.
+- **Co zostaje.**
+  - Ślad nie ma oznaczenia osoby (R-06).
+  - Status unieważnienia nie jest polem punktu na liście, tylko notatką. Wizyta z unieważnieniem
+    przeniesiona do Kosza przywraca punkt (decyzja C), a notatka zostaje.
+  - Poza otwartą wizytą DocPro nadal usuwa punkty bez przyczyny (R-10).
+- **Status.** Wdrożone w Karcie i DocPro w PR kroku 3 (P-GH-UNIEWAZNIENIE), z zastrzeżeniami wyżej.
 
 ## R-03. Brak przyczyny poprawki
 

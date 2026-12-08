@@ -16,13 +16,28 @@ export const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay, e
   weight, height, boneAge: null, dose: mgPerDay / weight, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null,
   igf1Unit: 'ng/mL', igf1DaysSinceDose: null, doseAbs: mgPerDay, ...extra });
 
-// Moduł bloku z podmienionym przełącznikiem decyzji (wariant alternatywny do testu, jak rata 2 dla Q1) — plik z dysku,
-// tylko w odpowiedzi tego testu.
+// Moduł bloku z podmienionym przełącznikiem decyzji (wariant alternatywny do testu, jak rata 2 dla Q1) — plik z dysku
+// (albo `zrodlo` — kolejny przełącznik w tym samym wariancie), tylko w odpowiedzi tego testu.
 const MODUL = new URL('../../vilda_gh_punkty_karta.js', import.meta.url);
-export function modulZDecyzja(klucz, wartosc) {
-  const zrodlo = fs.readFileSync(MODUL, 'utf8'), wzor = new RegExp(`(\\b${klucz}: )(true|false)`);
+export function modulZDecyzja(klucz, wartosc, zrodlo = fs.readFileSync(MODUL, 'utf8')) {
+  const wzor = new RegExp(`(\\b${klucz}: )(true|false)`);
   if (!wzor.test(zrodlo)) throw new Error('brak przełącznika ' + klucz);
   return zrodlo.replace(wzor, `$1${wartosc}`);
+}
+
+// Monitor GH DocPro (gh_therapy_monitor.js) w wariancie usuwania jak przed krokiem 3 (R-02): punkt z wcześniejszej wizyty
+// usuwa się „Usuń” w otwartej wizycie (GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false). Dla testów zapisu wizyty po usunięciu
+// w DocPro: `route` — obsługa page.route (zwraca true, gdy odpowiedziała).
+const MONITOR = new URL('../../gh_therapy_monitor.js', import.meta.url);
+export function monitorBezUniewaznien() {
+  const zrodlo = fs.readFileSync(MONITOR, 'utf8'), wzor = /(const GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = )true;/;
+  if (!wzor.test(zrodlo)) throw new Error('brak przełącznika GH_UNIEWAZNIANIE_WCZESNIEJSZYCH');
+  const body = zrodlo.replace(wzor, '$1false;');
+  return route => {
+    if (!new URL(route.request().url()).pathname.endsWith('/gh_therapy_monitor.js')) return false;
+    route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body });
+    return true;
+  };
 }
 
 // older — starsze wizyty pierwszej osoby: [dzień, wiek (lata), wzrost, masa, liczba pierwszych punktów listy] (porównanie wizyt
@@ -30,9 +45,13 @@ export function modulZDecyzja(klucz, wartosc) {
 // kanalPoprawki — R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07): bez otwartej wizyty Karta nie zmienia
 // punktów (DECYZJE.zmianyPozaWizyta = false). Kanał „poprawka” raty 3 zostaje w kodzie, nieosiągalny z interfejsu (decyzja 3 A);
 // jego testy działają na wariancie modułu z przełącznikiem true.
+// usuwanieWczesniejszych — krok 3 (R-02, decyzje właściciela 2026-12-08): w otwartej wizycie punkt z wcześniejszej wizyty
+// (w fiksturze: każdy punkt zapisany przed testem) się unieważnia, nie usuwa. Testy mechaniki usuwania na takich punktach
+// działają na wariancie modułu z DECYZJE.uniewaznianieWczesniejszych = false (usuwanie jak przed krokiem 3).
 export async function setup(page, { points = [], firstName = 'Punkty-Wsteczny', shell = false, age = 13, height = 158,
-  weight = 46, others = [], modul = null, older = [], kanalPoprawki = false } = {}) {
+  weight = 46, others = [], modul = null, older = [], kanalPoprawki = false, usuwanieWczesniejszych = false } = {}) {
   if (kanalPoprawki && !modul) modul = modulZDecyzja('zmianyPozaWizyta', 'true');
+  if (usuwanieWczesniejszych) modul = modulZDecyzja('uniewaznianieWczesniejszych', 'false', modul || undefined);
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
@@ -225,8 +244,10 @@ export async function openEdit(frame, pointId) {
   await expect.poll(async () => {
     const all = block.getByRole('button', { name: /^Pokaż wszystkie/ });
     if (await all.count().catch(() => 0)) await all.click().catch(() => null);
-    index = await block.locator('tbody tr').evaluateAll((rows, wanted) => rows.findIndex(row => row.dataset.ghPointId === wanted
-      && !row.querySelector('[data-treatment-action="gh-edit"]').disabled), pointId).catch(() => -1);
+    index = await block.locator('tbody tr').evaluateAll((rows, wanted) => rows.findIndex(row => {
+      const edit = row.dataset.ghPointId === wanted ? row.querySelector('[data-treatment-action="gh-edit"]') : null;
+      return !!edit && !edit.disabled && edit.getAttribute('aria-disabled') !== 'true';
+    }), pointId).catch(() => -1);
     return index;
   }, { timeout: 15_000, message: 'wiersz punktu ' + pointId + ' z aktywnym „Edytuj”' }).toBeGreaterThanOrEqual(0);
   await block.locator('tbody tr').nth(index).locator('[data-treatment-action="gh-edit"]').click();

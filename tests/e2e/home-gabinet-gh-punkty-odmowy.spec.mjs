@@ -37,7 +37,8 @@ const odmowSejfu = (frame, metoda, pola) => frame.evaluate(({ metoda, pola }) =>
 
 test('kanał „wizyta”: odmowy usunięcia z tożsamości okna — lista okna niezgodna z dokumentem i lista bez wspólnego punktu — zaczynają się od „Nie usunięto:”; nic nie zapisano', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Odmowy-Wizyta' });
+  // Krok 3 (R-02): punkty fikstury są z wcześniejszej wizyty — odmowy usuwania na wariancie bez unieważniania.
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Odmowy-Wizyta', usuwanieWczesniejszych: true });
   const visitId = await newVisit(frame, id);
   const dialog = await openEdit(frame, 'fikc-odm-3');
   await expect(dialog).toHaveAttribute('data-gh-point-channel', 'wizyta');

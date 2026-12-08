@@ -117,7 +117,11 @@ async function finishInDocpro(docpro, start, id, visitId) {
   }).toPass({ timeout: 90_000 });
 }
 
-test('nowa wizyta: jedyny punkt — „Usuń” aktywny, usunięcie opróżnia listę, „Zakończ wizytę” zapisuje wizytę bez punktów; punkt nie wraca', async ({ page }) => {
+// Krok 3 (R-02, P-GH-UNIEWAZNIENIE, decyzja właściciela 2026-12-08, E): punkt z wcześniejszej wizyty (tu: jedyny punkt,
+// zapisany przed testem) w nowej wizycie się nie usuwa — „Usuń” nieaktywny (aria-disabled, w kolejności fokusu) z dymkiem;
+// unieważnia się go w Karcie. Pusta lista po usunięciu punktu dodanego w tej wizycie — test niżej.
+const POWOD_WCZESNIEJSZEGO = 'Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie pacjenta: Edytuj › Unieważnij punkt.';
+test('nowa wizyta: jedyny punkt z wcześniejszej wizyty — „Usuń” nieaktywny z dymkiem (R-02), lista bez zmian; podgląd kartoteki jak dotąd', async ({ page }) => {
   const { start, id } = await setup(page, [W]);
 
   // Podgląd kartoteki (bez otwartej wizyty): przyciski blokuje strażnik wizyty DocPro.
@@ -126,24 +130,45 @@ test('nowa wizyta: jedyny punkt — „Usuń” aktywny, usunięcie opróżnia l
   await openMonitor(docpro);
   await expect(removeButton(docpro, W.id)).toBeDisabled();
   await expect(removeButton(docpro, W.id)).toHaveAttribute('data-docpro-visit-readonly', '');
+  await expect(removeButton(docpro, W.id)).not.toHaveAttribute('data-gh-wczesniejszy');
 
-  // Nowa wizyta na Starcie przy narysowanej już tabeli DocPro: „Usuń” jedynego punktu aktywny, bez powodu blokady.
+  // Nowa wizyta na Starcie przy narysowanej już tabeli DocPro: „Usuń” punktu z wcześniejszej wizyty nieaktywny z dymkiem.
   await go(page, 'Start');
   await openPatientOverview(start, id);
   const visitId = await newVisit(start, id);
   docpro = await go(page, 'DocPro');
   await professionalModule(docpro, 'edit');
   await openMonitor(docpro);
-  await expect(removeButton(docpro, W.id)).not.toHaveAttribute('data-docpro-visit-readonly');
-  await expect(removeButton(docpro, W.id)).not.toHaveAttribute('title');
-  await removeInDocpro(docpro, W.id);
-  await expect.poll(() => lists(docpro)).toEqual([[], []]);
+  const remove = removeButton(docpro, W.id);
+  await expect(remove).not.toHaveAttribute('data-docpro-visit-readonly');
+  await expect(remove).toHaveAttribute('data-gh-wczesniejszy', '', { timeout: 15_000 });
+  await expect(remove).toHaveAttribute('aria-disabled', 'true');
+  await expect(remove).toHaveAccessibleDescription(POWOD_WCZESNIEJSZEGO);
+  const tip = docpro.locator('#ghTherapyTbody .gh-tip');
+  await expect(tip).toHaveText(POWOD_WCZESNIEJSZEGO);
+  await expect(tip).toBeHidden();
+  // Najechanie i fokus pokazują dymek, Escape chowa; klik (dotknięcie) przełącza go i nie otwiera pytania o usunięcie.
+  await remove.hover();
+  await expect(tip).toBeVisible();
+  // Dymek w całości na wierzchu — tabela monitora przewija się w poziomie, a jedyny wiersz nie ma miejsca pod sobą.
+  expect(await tip.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]]
+      .every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+  }), 'dymek nieucięty, nad tabelą').toBe(true);
+  await page.mouse.move(0, 0);
+  await expect(tip).toBeHidden();
+  await remove.focus();
+  await expect(tip).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(tip).toBeHidden();
+  await remove.click({ force: true });
+  await expect(docpro.locator('#ghDeleteOverlay')).toHaveCount(0);
+  await expect(tip).toBeVisible();
+  await expect.poll(() => lists(docpro)).toEqual([[W.id], [W.id]]);
 
   await finishInDocpro(docpro, start, id, visitId);
-  expect(await visitRow(start, id, visitId), 'zakończona wizyta bez punktów').toMatchObject({ points: [] });
-  // Lista robocza Startu po zakończeniu wizyty — pusta (sesja główna nie przywraca usuniętego punktu).
-  await expect.poll(() => lists(start)).toEqual([[], []]);
-  await expect.poll(() => start.evaluate(() => window.VildaPersistence.readMainSession()?.ghTherapyPoints || [])).toEqual([]);
+  expect(await visitRow(start, id, visitId), 'zakończona wizyta z punktem').toMatchObject({ points: [W.id] });
 });
 
 test('pacjent bez punktów: „Włączenie leczenia” dodane w Karcie w nowej wizycie, usunięte w DocPro — „Zakończ wizytę” zapisuje wizytę bez punktów, punkt nie wraca', async ({ page }) => {

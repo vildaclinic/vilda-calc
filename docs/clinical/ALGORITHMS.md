@@ -48915,6 +48915,135 @@ treść = wersja 73), `vilda_data_import_export.js` 143 → 144 (`index.html`, `
 **Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje). Sam przełącznik `usuwanieOstatniegoWWizycie` na `false`
 przywraca blokadę w Karcie, ale nie w DocPro.
 
+### 2026-12-08: unieważnienie punktu z wcześniejszej wizyty z przyczyną w Notatkach; blokada punktu wstecznego przed jedynym Włączeniem; powody nieaktywnych przycisków w dymku (P-GH-UNIEWAZNIENIE; R-02, krok 3; SW 1.1.718, `vilda_gh_punkty_karta.js` 7 — wersja modułu 2, `gh_therapy_monitor.js` 76, `vilda_auth_ui.js` 605)
+
+**Zmiana kliniczna: NIE (bez wzorów, progów i dawek; reguła kursów bez zmian). Zmiana funkcjonalna: TAK — w otwartej
+wizycie punkt z wcześniejszej wizyty unieważnia się z wymaganą przyczyną zamiast usuwać; ślad w Notatkach; punkt zostaje
+na liście przekreślony.** Krok 3 decyzji o usuwaniu punktów (instrukcja EDM, § 2 pkt 2; `docs/clinical/EDM_ROZBIEZNOSCI.md`,
+R-02). Makieta kroku 3 (U1–U6, T1–T3) i decyzje właściciela z 2026-12-08: A — kopia pomiaru punktu znika jak przy
+usunięciu (10 A); B — bez cofania unieważnienia; C — wizyta z unieważnieniem w Koszu przywraca punkt, notatka zostaje;
+D — najpierw notatka, potem lista i zapis wizyty, ponowienie bez drugiej notatki; E — DocPro: „Usuń” punktu
+z wcześniejszej wizyty nieaktywny z powodem w dymku; F — teksty jak w makiecie, blokada punktu wstecznego w wariancie
+węższym; powody nieaktywnych przycisków tylko w dymkach (bez notek).
+
+**Reguła.**
+- *Punkt z wcześniejszej wizyty* (`VildaGhPunktyKarta.model.wczesniejszePunkty`; ta sama reguła w monitorze DocPro):
+  jego `id` jest na liście `payload.ghTherapyPoints` zapisanej wizyty tego pacjenta innej niż otwarta (wiersz
+  `wierszPacjenta`, nie w Koszu — `deletedAtISO`, `_visitTrashGroup` — i nie sama tożsamość). Punkt dodany w tej wizycie
+  usuwa się jak dotąd. Okno edycji ustala to przy otwarciu (pamięć bloku: `getPatientVisits` i notatki pacjenta) i od
+  nowa po odczycie danych okna; etykieta przycisku stopki zmienia się wtedy z „Usuń punkt” na „Unieważnij punkt”.
+- *Pamięć śladów bloku* (`sladyPacjenta`, `czytajSlady`): notatki unieważnień — od nowa przy każdym nowym bloku (przebudowa
+  Karty), zmianie wizyty i zapisie unieważnienia; zapisane wizyty pacjenta (pełny odczyt sejfu) — raz na otwartą wizytę
+  bloku (`wizytyDla`), także po błędzie odczytu (bez ponawiania przy każdym przerysowaniu). Blok przerysowuje się tylko,
+  gdy zmienią się wpisy (`podpisSladow`); pierwszy odczyt bez wpisów niczego nie przerysowuje. Odczyt wizyt przy każdej
+  przebudowie wydłużał serię przebudów po zapisie wizyty (CI: 3–5 pełnych odczytów sejfu, przy 4× spowolnieniu CPU po
+  ~3 s każdy) i przebudowa spóźniona względem `SPOKOJ_MS` urywała dostarczony komunikat zapisu — czytnik słyszał go drugi
+  raz (`home-gabinet-gh-punkty.spec.mjs`: „komunikat po zapisie dociera do czytnika raz”).
+- *Kanał „wizyta”* (`DECYZJE.uniewaznianieWczesniejszych = true`): `ocenUsuniecia` z `opcje.wczesniejsze` odmawia
+  usunięcia punktu z wcześniejszej wizyty („Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go.” —
+  obrona w głąb). `ocenUniewaznienia` = ocena usunięcia w kanale „uniewaznienie”: uszkodzone wpisy, odcisk punktu,
+  `VildaGhPunkty.sprawdzUsuniecie` (reguła kursów), lista „po” = `usun(lista, id)`; bez odmowy „ostatni w wizycie” i bez
+  zdania P-8 o DocPro. Każda odmowa zaczyna się od „Nie unieważniono:”; jedyne Włączenie kursu z innymi punktami — „Nie
+  unieważniono: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw unieważnij
+  pozostałe punkty kursu.”.
+- *Przyczyna* (`ocenPrzyczyne`): wymagany wybór „Wpis omyłkowy” / „Punkt zdublowany” / „Inna przyczyna”; przy „Inna
+  przyczyna” wymagany opis (białe znaki zwinięte, najwyżej 300 znaków). Brak — odmowa w oknie z `aria-invalid` i fokusem
+  na polu; pasek zostaje.
+- *Zapis* (decyzja D): `VildaVault.savePatientNoteOnce(notatka, { isCurrent })` — id
+  `gh-uniewaznienie-{visitId}-{pointId}` (znaki spoza `[A-Za-z0-9_.-]` → `_`), kategoria `treatment`, tytuł „Unieważniono
+  punkt leczenia GH — {wiek}”, treść: linia punktu (rodzaj, wiek, preparat, dawka, program, pomiar), „Przyczyna: …”,
+  „Unieważniono w wizycie {data}. Punkt nie liczy się do wskaźników leczenia; zostaje w zapisie wcześniejszej wizyty.”
+  i linia-znacznik JSON `{"vildaGhUniewaznienie":1, visitId, pointId, dataISO, przyczyna, opis, punkt}` (kopia punktu).
+  Ta sama treść — notatka już jest (`reused`); inna przyczyna przy ponowieniu w tej samej wizycie — odmowa „Nie
+  unieważniono: w tej wizycie zapisano już unieważnienie tego punktu z inną przyczyną — jest w Notatkach. Wybierz tę
+  samą przyczynę.”. Po zapisie notatki: lista robocza bez punktu i zapis wizyty kanałem „wizyta” (jak usunięcie; kopia
+  pomiaru 10 A). Status: „Unieważniono punkt „{rodzaj}” ({wiek}). Przyczyna zapisana w Notatkach. Wskaźniki przeliczą
+  się po zakończeniu wizyty.” (edycja wizyty: „… Wskaźniki przeliczone.”); błąd zapisu wizyty — „Unieważnienie punktu
+  jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”. Notatka nie ma kontekstu wizyty, więc przenosiny
+  wizyty do Kosza jej nie zabierają (decyzja C).
+- *Lista* (`uniewaznioneNaLiscie`): wpisy z notatek pacjenta (`odczytajUniewaznienie`), których punktu nie ma na liście,
+  z datą nie późniejszą niż data pokazanej wizyty; jeden wiersz na punkt (najnowsze unieważnienie). Wiersz przekreślony
+  (`tr.is-invalidated`) w porządku wieku, znaczek „Unieważniony”, druga linia „Unieważniono {data} · Przyczyna: {nazwa
+  albo opis} · zobacz w Notatkach” (przycisk otwiera Notatki). Metryka: „{n} punktów · {k} unieważniony/-e/-ych ·
+  najnowsze u góry”. Wszystkie punkty unieważnione — wiersze pod „Włącz leczenie z tej wizyty”. Unieważniony punkt nie
+  jest na liście, więc nie liczy się do wskaźników.
+- *Notatki* (`vilda_auth_ui.js`, `GhUniewaznienieNotatka`, `GhUniewaznienieTresc`): notatka unieważnienia jest tylko do
+  odczytu (`CareNoteDestination` → `readOnly`), karta i oś czasu pokazują treść bez linii-znacznika.
+- *DocPro* (`gh_therapy_monitor.js`, decyzja E): w otwartej wizycie Gabinetu „Usuń” punktu z wcześniejszej wizyty jest
+  nieaktywny (`aria-disabled`, `data-gh-wczesniejszy`) z dymkiem „Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie
+  pacjenta: Edytuj › Unieważnij punkt.”. Dymek ma `position: fixed` (tabela monitora przewija się w poziomie i ucinałaby
+  go pod ostatnim wierszem): pod przyciskiem, a bez miejsca w oknie — nad nim. Współrzędne to jedyny zapis stylu elementu
+  w dymku (`cssText`; fixture P-STYLE `tests/fixtures/style-elementow.json`: `gh_therapy_monitor.js` 212 → 213 — klasa
+  nie poda położenia zależnego od przycisku). Usunięcie sprawdza to jeszcze raz (także po oknie potwierdzenia); odczyt wizyt
+  w toku albo błąd — odmowa „Nie usunięto: nie udało się sprawdzić, z której wizyty jest punkt. Spróbuj ponownie.”
+  i ponowny odczyt. Zmiana wizyty (`vilda:home-encounter-changed`, zmiana wartości `data-docpro-visit-mode`) czyta wizyty
+  od nowa, a do odpowiedzi zostaje poprzedni wynik (bez mignięcia dymków). Strażnik wizyty DocPro wpisuje ten atrybut
+  także bez zmiany wartości po każdej zmianie kontrolek ramki — liczy się tylko zmiana wartości, inaczej dymek i strażnik
+  pobudzają się nawzajem i blokada nie zostaje. Poza otwartą wizytą bez zmian (R-10). Przełącznik
+  `GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` przywraca usuwanie jak przed krokiem 3.
+- *Punkt wsteczny* (`DECYZJE.blokadaWstecznegoPrzedWlaczeniem = true`, `stanDzialan` → `wsteczny`): w otwartej wizycie,
+  gdy jedynym punktem jest Włączenie z miesiąca wieku pomiaru wizyty albo późniejszego — „Dodaj punkt wsteczny”
+  nieaktywny z powodem „Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten
+  punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.”. Jedyne Włączenie z wcześniejszego miesiąca —
+  aktywny.
+- *Dymki* (`zDymkiem`, `dymkiBloku`; CSS `.vpt-ghp-tipwrap`, `.vpt-ghp-tip`): notka bloku (`.vpt-ghp-note`) usunięta.
+  Nieaktywny przycisk z powodem („Dodaj punkt z tej wizyty” / „Włącz leczenie z tej wizyty”, „Dodaj punkt wsteczny”,
+  „Edytuj”) ma `aria-disabled="true"` i `aria-describedby` dymku `role="tooltip"`; dymek po najechaniu, przy fokusie
+  i po dotknięciu, Escape chowa (WCAG 1.4.13). Klik nieaktywnego przycisku tylko przełącza dymek. Fokus, który
+  użytkownik sam postawił na nieaktywnym przycisku (żeby przeczytać powód), przebudowa bloku albo Karty zostawia na tym
+  przycisku w nowym bloku (`celDostepny`, pamięć fokusu z `dymek`), z dymkiem; nowy komunikat dociera wtedy przez region
+  status. Przycisk, który stał się nieaktywny pod fokusem (np. „Dodaj punkt z tej wizyty” po zapisie punktu) — fokus
+  zapasowy jak dotąd (status z komunikatem albo nagłówek bloku). Bez tego przebudowa po zapisie wizyty zabierała fokus
+  i dymek z „Dodaj punkt wsteczny” (CI, `home-gabinet-gh-punkty-uniewaznienie.spec.mjs`).
+
+**Bez zmian.** Usunięcie punktu dodanego w tej wizycie (także jedynego — P-GH-PUSTA-LISTA-WIZYTA); „Tylko odczyt” bez
+zmian punktów (R-01); reguła kursów i jeden punkt na miesiąc wieku; wcześniejsze wizyty zachowują swoje listy (punkt
+unieważniony zostaje w ich zapisie).
+
+**Przypadki (wejście → wynik; fikcyjny pacjent, punkty W 9 l. 3 mies., K 10 l. 3 mies., K 11 l. 3 mies. w zapisanej
+wizycie).**
+- Nowa wizyta, „Edytuj” K 11;3 → „Unieważnij punkt” → pasek z przyczynami; „Unieważnij punkt” bez wyboru → „Nie
+  unieważniono: wybierz przyczynę unieważnienia.”; „Inna przyczyna” bez opisu → „Nie unieważniono: opisz przyczynę
+  unieważnienia.”; opis „Dawki nie zmieniono” → okno zamknięte, status „Unieważniono punkt „Kontynuacja leczenia”
+  (11 l. 3 mies.). Przyczyna zapisana w Notatkach. Wskaźniki przeliczą się po zakończeniu wizyty.”, zapisana wizyta
+  bez K 11;3, jedna notatka `gh-uniewaznienie-{visitId}-{id}`, wiersz przekreślony z „Unieważniony” i „1 unieważniony”
+  w metryce.
+- Notatka z tym id i inną przyczyną już jest → odmowa konfliktu; ta sama przyczyna → zapis, nadal jedna notatka.
+- „Edytuj” W 9;3 → „Unieważnij punkt” → odmowa reguły kursów (jedyne Włączenie kursu z innymi punktami).
+- Punkt dodany w tej wizycie → „Usuń punkt” jak dotąd.
+- Jedyny punkt W z miesiąca pomiaru wizyty → „Dodaj punkt wsteczny” nieaktywny z dymkiem; W z wcześniejszego miesiąca
+  → aktywny.
+- DocPro w nowej wizycie: „Usuń” punktów z wcześniejszej wizyty `aria-disabled` z dymkiem; punkt dodany w tej wizycie
+  — aktywny. Edycja najnowszej wizyty: jej punkty, których nie ma w żadnej innej zapisanej wizycie — aktywne.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (blok „krok 3”: teksty, `wczesniejszePunkty`, `ocenUsuniecia`
+z `wczesniejsze`, `ocenUniewaznienia`, `tekstUniewaznienia`, `ocenPrzyczyne`, notatka i odczyt, `uniewaznioneNaLiscie`,
+`komunikatPoZmianie`, blokada punktu wstecznego, oba przełączniki); e2e `home-gabinet-gh-punkty-uniewaznienie.spec.mjs`
+(cała droga w Karcie, konflikt notatki, Notatki tylko do odczytu, blokada punktu wstecznego z fokusem przez przebudowę
+Karty, przebudowy Karty w tej samej wizycie bez odczytu wizyt pacjenta, telefon);
+`gh-docpro-jedyny-punkt-wizyta.spec.mjs` (test 1 przepisany: jedyny punkt z wcześniejszej wizyty — „Usuń” nieaktywny
+z dymkiem po najechaniu, fokusie i kliknięciu, Escape chowa, lista i zakończona wizyta bez zmian). Testy usuwania
+w pozostałych plikach e2e — na punktach dodanych w tej wizycie albo w wariancie z wyłączonym unieważnianiem: Karta
+`uniewaznianieWczesniejszych = false` (opcja `usuwanieWczesniejszych` w `tests/support/gh-punkty-karta-r3.mjs`), DocPro
+`GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` (`monitorBezUniewaznien`; `gh-docpro-usuniecie-zapis-wizyty.spec.mjs`
+i `gh-docpro-edycja-lustro-spozycia.spec.mjs` — punkty fikstury są też w pierwszej zapisanej wizycie pacjenta). Asercje
+notki bloku zamienione na dymki. Test stanu 6 (`home-gabinet-gh-punkty.spec.mjs`) odmawia odczytów wizyt bloku aż do
+stanu 6 — blok czyta tę samą listę także dla śladów unieważnień (raz na otwartą wizytę). Telefon: wiersz tabeli ma `position: relative`
+(kotwica dymku „Edytuj”), więc „Edytuj” ma `z-index: var(--z-raised)` — pole dotyku 44 px nie jest zasłonięte
+następnym wierszem. Unit: `care-plan-auth-ui-boundary` i `lab-assessment-history` wyciągają z `vilda_auth_ui.js` także
+`GhUniewaznienieNotatka` i `GhUniewaznienieTresc`.
+
+**Wersje.** `vilda_gh_punkty_karta.js` 6 → 7 (wersja modułu bez zmian: 2), `gh_therapy_monitor.js` 75 → 76,
+`vilda_auth_ui.js` 604 → 605, `vilda_patient_treatment_ui.css` 9 → 10; wstrzykujące `vilda_patient_treatment_ui.js`
+17 → 18, `vilda_chrome.js` 395 → 396 i `vilda_session_bridge.js` 304 → 305; SW 1.1.717 → 1.1.718 — `npm run
+podbij-wersje` po scaleniu `audyt` z #1231, #1234, #1233 i #1235. Pakiet UI wizyt przebudowany (`node tools/build-visit-ui-precache.mjs --write`), warstwa bieżąca łańcucha
+dowodowego Karty odtworzona (`node tools/clinical-audit-auth-delta.mjs --write`). Bez nowego pliku w pamięci offline.
+
+**Cofnięcie** = rewert PR. Notatki unieważnień zostają w Notatkach jako zwykłe notatki „Leczenie” (bez wiersza
+przekreślonego na liście); listy zapisanych wizyt są już bez unieważnionych punktów — nic nie migruje. Same przełączniki
+`uniewaznianieWczesniejszych` i `blokadaWstecznegoPrzedWlaczeniem` na `false` przywracają w Karcie usuwanie i aktywny
+punkt wsteczny; w DocPro — `GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` w `gh_therapy_monitor.js`.
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

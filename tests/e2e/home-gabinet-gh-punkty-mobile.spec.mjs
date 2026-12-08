@@ -29,10 +29,18 @@ const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay) => ({ id
 const POINTS = [point('fikc-tel-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-tel-2', 'continue', 10, 3, 29, 136, 0.9),
   point('fikc-tel-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-tel-4', 'continue', 12, 3, 38, 149, 1.1)];
 
-async function setup(page, { firstName = 'Punkty-Telefon', shell = true } = {}) {
+// usuwanieWczesniejszych — krok 3 (R-02, decyzje właściciela 2026-12-08): punkty fikstury są z wcześniejszej wizyty, więc
+// w otwartej wizycie się je unieważnia. Układ „Usuń punkt” i paska usunięcia sprawdzamy na wariancie modułu bez
+// unieważniania (DECYZJE.uniewaznianieWczesniejszych = false); pasek unieważnienia — home-gabinet-gh-punkty-uniewaznienie.
+async function setup(page, { firstName = 'Punkty-Telefon', shell = true, usuwanieWczesniejszych = false } = {}) {
+  const modul = usuwanieWczesniejszych ? modulZDecyzja('uniewaznianieWczesniejszych', 'false') : null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
+    }
+    return route.continue();
   });
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const patient = fictionalPatient({ firstName, age: 13, height: 158, weight: 46 });
@@ -432,7 +440,7 @@ test('telefon (rata 3): R7 „Edytuj” na końcu drugiej linii z polem dotyku 4
 });
 
 test('telefon (rata 3): edycja w arkuszu — „Usuń punkt” nad parą „Anuluj | Zapisz zmiany”; pasek potwierdzenia: tekst nad parą „Nie usuwaj | Usuń punkt”; Esc wraca; zapis zmiany', async ({ page }) => {
-  const { frame, id } = await setup(page);
+  const { frame, id } = await setup(page, { usuwanieWczesniejszych: true });
   const block = frame.locator(BLOCK);
   await block.locator('tbody tr[data-gh-point-id="fikc-tel-3"] .vpt-ghp-edit').click();
   const dialog = frame.locator(DIALOG);
@@ -579,7 +587,7 @@ test('telefon (R-01, „Tylko odczyt”): lista punktów bez przycisków i bez k
   await block.locator('button[data-treatment-action="gh-show-all"]').tap();
   await expect(block.locator('tbody tr')).toHaveCount(POINTS.length);
   await expect(block.locator('.vpt-ghp-edit')).toHaveCount(0);
-  await expect(block.locator('.vpt-ghp-note')).toHaveCount(0);
+  await expect(block.locator('.vpt-ghp-tip')).toHaveCount(0);
   await expect(block.getByText('Punkt z tej wizyty dodasz')).toHaveCount(0);
   await expect(frame.locator(DIALOG)).toHaveCount(0);
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(0);
@@ -660,7 +668,7 @@ test.describe('plansza R12: telefon 390 × 844 w powłoce', () => {
       more: r(node.querySelector('.vpt-ghp-more')), history: visible(node.querySelector('.vpt-ghp-history-btn')) ? r(node.querySelector('.vpt-ghp-history-btn')) : null };
   });
   test('arkusz R12 i arkusz edycji mieszczą cały formularz nad stopką bez przewijania; etykiety tuż nad polami; pasek usunięcia z ikoną', async ({ page }) => {
-    const { frame } = await setup(page);
+    const { frame } = await setup(page, { usuwanieWczesniejszych: true });
     const ft = Math.round(await frameTop(frame));
     expect(ft, 'warunek testu: ramka pod paskiem aplikacji').toBeGreaterThan(0);
     await frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();

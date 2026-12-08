@@ -354,10 +354,11 @@ describe('pomiar wizyty i komunikaty', () => {
     expect(M.DECYZJE).toEqual({ dodawanieWKarcieWOknie: false, punktWStarszejWizycie: false, programPelnaEtykieta: true,
       programKodNaTelefonie: true, ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
       zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: true,
-      wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: true, zmianyPozaWizyta: false });
-    // R-01 (2026-12-07): zmianyPozaWizyta — ostatnia linia decyzji.
-    expect(Object.keys(M.DECYZJE).slice(-4)).toEqual(['wariantKursuZamknietego', 'igfRozwinietyPrzyWyniku',
-      'usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta']);
+      wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: true, zmianyPozaWizyta: false,
+      uniewaznianieWczesniejszych: true, blokadaWstecznegoPrzedWlaczeniem: true });
+    // R-01 (2026-12-07): zmianyPozaWizyta; krok 3 (2026-12-08): unieważnianie i blokada punktu wstecznego — ostatnie linie.
+    expect(Object.keys(M.DECYZJE).slice(-4)).toEqual(['usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta',
+      'uniewaznianieWczesniejszych', 'blokadaWstecznegoPrzedWlaczeniem']);
   });
 });
 
@@ -394,7 +395,10 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'ocenWstecznego', 'ocenEdycji', 'ocenUsuniecia', 'wierszPacjenta', 'wierszeHistorii', 'zbudujPoprawke',
       'komunikatPoZmianie', 'tekstPotwierdzenia', 'tekstyWstecznego', 'kolizjaPomiaru', 'tekstUsuniecia',
       // Decyzje właściciela 2026-12-04, 10 A (kopie pomiaru punktu).
-      'kopiaPunktu', 'prawdziwyPomiar', 'planKopii', 'lustraPomiaru', 'zdanieKopii']);
+      'kopiaPunktu', 'prawdziwyPomiar', 'planKopii', 'lustraPomiaru', 'zdanieKopii',
+      // Decyzje właściciela 2026-12-08 (R-02: unieważnienie punktu z wcześniejszej wizyty).
+      'wczesniejszePunkty', 'ocenUniewaznienia', 'tekstUniewaznienia', 'ocenPrzyczyne', 'idNotatkiUniewaznienia',
+      'notatkaUniewaznienia', 'odczytajUniewaznienie', 'uniewaznioneNaLiscie', 'trescNotatkiUniewaznienia', 'tekstPrzyczyny']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -2067,9 +2071,11 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     // Kontekst danych reguły 12 A (op.dane) dokładany do tej samej operacji okna — w obu kanałach.
     expect(cialo('zbudujPoprawke')).toContain("ocenOperacji(bazowa, Object.assign({}, op, { dane: dane }), 'poprawka')");
     expect(cialo('zapiszKanalemWizyty')).toContain("op = operacjaOkna(o, rodzaj);");
-    expect(cialo('zapiszKanalemWizyty')).toContain("op.dane = dane;\n    var r = ocenOperacji(L, op, 'wizyta');");
+    expect(cialo('zapiszKanalemWizyty')).toMatch(/op\.dane = dane;\n[\s\S]*?\n    var r = ocenOperacji\(L, op, 'wizyta'\);/);
     expect(cialo('zapiszKanalemPoprawki')).toContain("ocenOperacji(przed, op, 'poprawka')");
-    expect(ile(zrodlo, "'dodano' : (rodzaj === 'edycja' ? 'zmieniono' : 'usunieto')")).toBe(1);
+    expect(ile(zrodlo, "'dodano' : (rodzaj === 'edycja' ? 'zmieniono' : (rodzaj === 'uniewaznienie' ? 'uniewazniono' : 'usunieto'))")).toBe(1);
+    // Krok 3: unieważnienie tylko w kanale „wizyta” — ocenUniewaznienia (lista „po” jak po usunięciu).
+    expect(ile(zrodlo, "op.rodzaj === 'uniewaznienie' && kanal === 'wizyta') return ocenUniewaznienia(")).toBe(1);
     expect(ile(zrodlo, 'o.zmiany.push({ rodzaj: rodzajZmiany(rodzaj),')).toBe(2);
   });
   it('10 A i 12 A: jedna reguła kopii (planKopii) dla obu kanałów; dane okna Startu zmieniane tylko w lustraWizyty, synchronicznie w kroku zapisu listy, po tożsamości okna; kontekst 12 A w obu kanałach', () => {
@@ -2100,7 +2106,9 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(zw.indexOf('var tozsamosc = tozsamoscOkna(o);')).toBeGreaterThan(0);
     expect(zw.indexOf('var tozsamosc = tozsamoscOkna(o);')).toBeLessThan(zw.indexOf('var wynik = z.A.zapisz(r.lista);'));
     expect(zw.indexOf('var wynik = z.A.zapisz(r.lista);')).toBeLessThan(zw.indexOf('lustraWizyty({'));
-    expect(zw).toContain('lustraWizyty({ rodzaj: rodzaj, przed: L, po: r.lista, punkt: punkt, prawdziwy: prawdziwy, biezacy: dane.pomiarOtwartej,\n        startGotowy: dane.startGotowy });');
+    // Krok 3: unieważnienie zmienia listę i kopie pomiaru jak usunięcie (rodzajListy).
+    expect(zw).toContain('lustraWizyty({ rodzaj: rl, przed: L, po: r.lista, punkt: punkt, prawdziwy: prawdziwy, biezacy: dane.pomiarOtwartej,\n        startGotowy: dane.startGotowy });');
+    expect(zw).toContain('var rl = rodzajListy(rodzaj);');
     // Obrona w głąb: dane okna Startu zmieniane i opisywane w pasku tylko przy formularzu gotowym i należącym do wizyty okna.
     expect(cialo('lustraWizyty')).toContain('if (!zmiana || zmiana.startGotowy !== true) return false;');
     expect(cialo('daneKanaluWizyty')).toContain('startGotowy: !!(pm && pm.gotowy)');
@@ -2146,13 +2154,16 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(po).not.toContain('if (!ok) { koniecAktora(a, false); return; }');
   });
   it('odmowa w oknie (oba kanały) w jednym miejscu: odmowaZmiany; przy usuwaniu (prośba i potwierdzenie) — tekstUsuniecia', () => {
-    expect(cialo('odmowaZmiany')).toContain("ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst) : tekst);");
+    const alertOdmowy = "ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)\n      : (o.rodzajZapisu === 'uniewaznienie' ? tekstUniewaznienia(tekst) : tekst));";
+    expect(cialo('odmowaZmiany')).toContain(alertOdmowy);
     // Jedyny tekst odmowy wpisywany do o.alert — z odmowaZmiany; pozostałe wywołania czyszczą komunikat.
-    const wpisy = zrodlo.match(/(?<!function )ustawAlert\(o, [^\n]*?\);/g);
-    expect(wpisy.filter(x => x !== "ustawAlert(o, '');")).toEqual(["ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst) : tekst);"]);
+    const wpisy = zrodlo.match(/(?<!function )ustawAlert\(o, [^\n]*?(\);|\n)/g);
+    expect(wpisy.filter(x => x !== "ustawAlert(o, '');")).toEqual(["ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)\n"]);
+    // Krok 3: odmowa przyczyny unieważnienia też przez odmowaZmiany.
+    expect(cialo('bladPrzyczyny')).toContain("o.rodzajZapisu = 'uniewaznienie';\n    odmowaZmiany(o, r);");
     expect(cialo('zapiszZmiane')).toContain('o.rodzajZapisu = rodzaj;');
     // Prośba o usunięcie czeka na dane okna (10 A: zdanie o kopii pomiaru liczone przed paskiem) — rodzaj ustawiony przed.
-    expect(cialo('prosbaUsuniecia')).toMatch(/o\.rodzajZapisu = 'usuniecie';\n\s+poDanychOkna\(o, function \(\) \{[\s\S]*var r = ocenaUsunieciaOkna\(o\);/);
+    expect(cialo('prosbaUsuniecia')).toMatch(/o\.rodzajZapisu = o\.wczesniejszy === true \? 'uniewaznienie' : 'usuniecie';\n\s+poDanychOkna\(o, function \(\) \{[\s\S]*o\.rodzajZapisu = 'usuniecie';\n\s+var r = ocenaUsunieciaOkna\(o\);/);
     expect(cialo('odmowaWOknie')).toContain('odmowaZmiany(o, r);');
     expect(cialo('odmowaPoprawki')).toContain('odmowaWOknie(o, r);');
   });
@@ -2228,5 +2239,179 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
       expect(M.zbudujPoprawke(row, PID_A, op)).toEqual({ ok: false, kod: 'operacja', komunikat: T.poprawkaBlad, pola: [] });
       expect(M.zbudujPoprawke(pusty, PID_A, op)).toEqual({ ok: false, kod: 'operacja', komunikat: T.poprawkaBlad, pola: [] });
     }
+  });
+});
+
+// ---- Krok 3 (R-02, decyzje właściciela 2026-12-08): unieważnienie punktu z wcześniejszej wizyty ----
+describe('krok 3 — unieważnienie punktu z wcześniejszej wizyty (R-02)', () => {
+  const UW = zamroz([punkt('a', 'start', 9, 3, 26, 130, 0.8), punkt('b', 'continue', 10, 3, 29, 136, 0.9),
+    punkt('c', 'continue', 11, 3, 33, 142, 1.0)]);
+  const K3 = { pid: PID_A, visitId: 'fikc-wizyta-2', dataISO: '2026-12-08' };
+  const INNA = { ok: true, przyczyna: 'inna', opis: 'Dawki nie zmieniono' };
+
+  it('teksty makiety (U1–U6, T1–T3) dosłownie', () => {
+    expect([T.uniewaznijPunkt, T.nieUniewazniaj, T.przyczynaLegenda, T.przyczynaLegendaKrotko, T.opiszPrzyczyne, T.uniewazniony,
+      T.zobaczWNotatkach]).toEqual(['Unieważnij punkt', 'Nie unieważniaj', 'Przyczyna unieważnienia (wymagana)', 'Przyczyna (wymagana)',
+      'Opisz przyczynę', 'Unieważniony', 'zobacz w Notatkach']);
+    expect(T.przyczyny).toEqual({ omylkowy: 'Wpis omyłkowy', zdublowany: 'Punkt zdublowany', inna: 'Inna przyczyna' });
+    expect(T.potwierdzUniewaznij('Kontynuacja leczenia', '11 l. 3 mies.')).toBe('Unieważnić punkt „Kontynuacja leczenia”, 11 l. 3 mies.?');
+    expect(T.uniewaznienieSkutek(true)).toBe('Punkt zostanie na liście przekreślony i przestanie liczyć się do wskaźników — przeliczą się po zakończeniu wizyty. Przyczyna zapisze się w Notatkach.');
+    expect(T.uniewaznienieSkutek(false)).toBe('Punkt zostanie na liście przekreślony i przestanie liczyć się do wskaźników — zostaną przeliczone. Przyczyna zapisze się w Notatkach.');
+    expect(T.wstecznyPrzedWlaczeniem).toBe('Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.');
+    expect([1, 2, 4, 5, 12, 22, 25].map(T.liczbaUniewaznionych)).toEqual(['1 unieważniony', '2 unieważnione', '4 unieważnione',
+      '5 unieważnionych', '12 unieważnionych', '22 unieważnione', '25 unieważnionych']);
+    for (const t of Object.values(T.odmowyUniewaznienia)) expect(t.startsWith('Nie unieważniono: ')).toBe(true);
+  });
+
+  it('wczesniejszePunkty: id punktów z innych zapisanych wizyt pacjenta (bez otwartej, obcych, kosza i samej tożsamości)', () => {
+    const wiersze = [
+      wiersz(PID_A, 'w1', 1, { ghTherapyPoints: [UW[0], UW[1]] }),
+      wiersz(PID_A, 'w2', 1, { ghTherapyPoints: [UW[0], UW[1], { ...UW[2], id: 7 }, null, 'x'] }),
+      wiersz(PID_A, 'otwarta', 1, { ghTherapyPoints: [{ ...UW[2], id: 'z-otwartej' }] }),
+      wiersz(PID_B, 'obca', 1, { ghTherapyPoints: [{ ...UW[2], id: 'obcy' }] }),
+      wiersz(PID_A, 'kosz', 1, { ghTherapyPoints: [{ ...UW[2], id: 'z-kosza' }] }, { deletedAtISO: '2026-12-01T10:00:00Z' }),
+      wiersz(PID_A, 'kosz2', 1, { ghTherapyPoints: [{ ...UW[2], id: 'z-kosza2' }], _visitTrashGroup: 'g' }),
+      wiersz(PID_A, 'tozsamosc', 1, { ghTherapyPoints: [{ ...UW[2], id: 'z-tozsamosci' }], _visitPatientIdentityOnly: true }),
+      wiersz(PID_A, 'bez-listy', 1, { ghTherapyPoints: 'zła' }),
+    ];
+    expect(M.wczesniejszePunkty(wiersze, PID_A, 'otwarta')).toEqual(['a', 'b', '7']);
+    expect(M.wczesniejszePunkty(wiersze, PID_A, 'w2')).toEqual(['a', 'b', 'z-otwartej']);
+    expect(M.wczesniejszePunkty(null, PID_A, 'otwarta')).toEqual([]);
+    expect(M.wczesniejszePunkty(wiersze, null, 'otwarta')).toEqual([]);
+  });
+
+  it('ocenUsuniecia w otwartej wizycie: punkt z wcześniejszej wizyty — odmowa „wczesniejszy”; punkt z tej wizyty i inne kanały bez zmian', () => {
+    const odm = { ok: false, kod: 'wczesniejszy', pola: [], komunikat: 'Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go.' };
+    expect(M.ocenUsuniecia(UW, 'c', M.odciskPunktu(UW[2]), { kanal: 'wizyta', wczesniejsze: ['a', 'b', 'c'] })).toEqual(odm);
+    expect(M.ocenUsuniecia(UW, 'c', M.odciskPunktu(UW[2]), { kanal: 'wizyta', wczesniejsze: ['a', 'b'] }))
+      .toEqual({ ok: true, punkt: UW[2], lista: UW.slice(0, 2) });
+    expect(M.ocenUsuniecia(UW, 'c', M.odciskPunktu(UW[2]), { kanal: 'wizyta' })).toMatchObject({ ok: true });
+    expect(M.ocenUsuniecia(UW, 'c', M.odciskPunktu(UW[2]), { kanal: 'poprawka', wczesniejsze: ['c'] })).toMatchObject({ ok: true });
+    // Przełącznik decyzji: false — usuwanie jak przed krokiem 3.
+    const M_BEZ = modelZDecyzja('uniewaznianieWczesniejszych', false);
+    expect(M_BEZ.ocenUsuniecia(UW, 'c', M_BEZ.odciskPunktu(UW[2]), { kanal: 'wizyta', wczesniejsze: ['c'] })).toMatchObject({ ok: true });
+  });
+
+  it('ocenUniewaznienia: lista „po” jak usunięcie; odmowy reguły kursów z „Nie unieważniono:” i bez zdania o DocPro', () => {
+    expect(M.ocenUniewaznienia(UW, 'c', M.odciskPunktu(UW[2]))).toEqual({ ok: true, punkt: UW[2], lista: UW.slice(0, 2) });
+    expect(M.ocenUniewaznienia(UW, 'a', M.odciskPunktu(UW[0]))).toEqual({ ok: false, kod: 'kurs-bez-wlaczenia', pola: [],
+      komunikat: 'Nie unieważniono: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw unieważnij pozostałe punkty kursu.' });
+    // Kurs zamknięty przed późniejszym kursem (P-8 w usuwaniu) — bez „Taki kurs usuniesz na razie w DocPro.”.
+    const r = M.ocenUniewaznienia(G, 'g-z9', M.odciskPunktu(G[2]));
+    expect(r).toMatchObject({ ok: false, kod: 'kursy-sprzeczne' });
+    expect(r.komunikat.startsWith('Nie unieważniono: kursy leczenia stałyby się sprzeczne.')).toBe(true);
+    expect(r.komunikat).not.toContain('DocPro');
+    // Punkt zmieniony od otwarcia okna i nieznany punkt.
+    expect(M.ocenUniewaznienia(UW, 'c', 'inny-odcisk').komunikat.startsWith('Nie unieważniono: ')).toBe(true);
+    expect(M.ocenUniewaznienia(UW, 'brak', null)).toMatchObject({ ok: false });
+    expect(M.ocenUniewaznienia(UW, 'brak', null).komunikat.startsWith('Nie unieważniono: ')).toBe(true);
+  });
+
+  it('tekstUniewaznienia: przedrostek „Nie unieważniono:”, zdanie o DocPro zdjęte, tekst już z przedrostkiem bez zmian', () => {
+    expect(M.tekstUniewaznienia('Nie zapisano: coś.')).toBe('Nie unieważniono: coś.');
+    expect(M.tekstUniewaznienia('Nie usunięto: coś. ' + A.KOMUNIKATY.kursZamknietyUsuniecie)).toBe('Nie unieważniono: coś.');
+    expect(M.tekstUniewaznienia(T.odmowyUniewaznienia.opis)).toBe(T.odmowyUniewaznienia.opis);
+    expect(M.tekstUniewaznienia(null)).toBe('Nie unieważniono:' + T.odmowyUsuniecia.blad.slice('Nie usunięto:'.length));
+  });
+
+  it('ocenPrzyczyne: wymagany wybór; „Inna przyczyna” wymaga opisu (białe znaki zwinięte, najwyżej 300 znaków); inne bez opisu', () => {
+    expect(M.ocenPrzyczyne({})).toEqual({ ok: false, kod: 'przyczyna', pola: ['przyczyna'], komunikat: T.odmowyUniewaznienia.przyczyna });
+    expect(M.ocenPrzyczyne(null)).toMatchObject({ ok: false, kod: 'przyczyna' });
+    expect(M.ocenPrzyczyne({ przyczyna: 'inna ' })).toMatchObject({ ok: false, kod: 'przyczyna' });
+    expect(M.ocenPrzyczyne({ przyczyna: 'inna', opis: ' \n\t ' })).toEqual({ ok: false, kod: 'opis', pola: ['opis'],
+      komunikat: T.odmowyUniewaznienia.opis });
+    expect(M.ocenPrzyczyne({ przyczyna: 'inna', opis: '  Dawki\n nie   zmieniono  ' })).toEqual({ ok: true, przyczyna: 'inna', opis: 'Dawki nie zmieniono' });
+    expect(M.ocenPrzyczyne({ przyczyna: 'inna', opis: 'x'.repeat(400) }).opis).toHaveLength(300);
+    expect(M.ocenPrzyczyne({ przyczyna: 'omylkowy', opis: 'pominięty' })).toEqual({ ok: true, przyczyna: 'omylkowy', opis: '' });
+    expect(M.ocenPrzyczyne({ przyczyna: 'zdublowany' })).toEqual({ ok: true, przyczyna: 'zdublowany', opis: '' });
+  });
+
+  it('notatka (U4): id z wizyty i punktu, kategoria „Leczenie”, trzy linie dla lekarza i linia-znacznik; odczyt odwrotny', () => {
+    const n = M.notatkaUniewaznienia(UW[2], INNA, K3);
+    expect(n).toMatchObject({ id: 'gh-uniewaznienie-fikc-wizyta-2-c', patientId: PID_A, category: 'treatment',
+      title: 'Unieważniono punkt leczenia GH — 11 l. 3 mies.', clinicalDateISO: '2026-12-08' });
+    const linie = n.body.split('\n');
+    expect(linie.slice(0, 3)).toEqual([
+      'Kontynuacja leczenia, 11 l. 3 mies.: Omnitrope 10 mg, 1,0 mg/d (0,030 mg/kg/d), program SNP; pomiar 142,0 cm · 33,0 kg.',
+      'Przyczyna: Inna przyczyna — Dawki nie zmieniono.',
+      'Unieważniono w wizycie 08.12.2026. Punkt nie liczy się do wskaźników leczenia; zostaje w zapisie wcześniejszej wizyty.']);
+    expect(JSON.parse(linie[3])).toEqual({ vildaGhUniewaznienie: 1, visitId: 'fikc-wizyta-2', pointId: 'c', dataISO: '2026-12-08',
+      przyczyna: 'inna', opis: 'Dawki nie zmieniono', punkt: UW[2] });
+    // Deterministyczna (ponowienie zapisu = ta sama treść — savePatientNoteOnce oddaje wtedy istniejącą notatkę).
+    expect(M.notatkaUniewaznienia(UW[2], INNA, K3)).toEqual(n);
+    expect(M.notatkaUniewaznienia(UW[2], { ok: true, przyczyna: 'zdublowany', opis: '' }, K3).body.split('\n')[1])
+      .toBe('Przyczyna: Punkt zdublowany.');
+    expect(M.odczytajUniewaznienie(n)).toEqual({ noteId: n.id, patientId: PID_A, visitId: 'fikc-wizyta-2', pointId: 'c',
+      dataISO: '2026-12-08', przyczyna: 'inna', opis: 'Dawki nie zmieniono', punkt: UW[2] });
+    expect(M.trescNotatkiUniewaznienia(n)).toBe(linie.slice(0, 3).join('\n'));
+  });
+
+  it('odczytajUniewaznienie: inna notatka, zmieniony znacznik albo niezgodny punkt — null; trescNotatki zwykłej notatki bez zmian', () => {
+    const n = M.notatkaUniewaznienia(UW[2], INNA, K3), linie = n.body.split('\n'), x = JSON.parse(linie[3]);
+    const zZnacznikiem = (zm) => ({ ...n, body: [...linie.slice(0, 3), JSON.stringify({ ...x, ...zm })].join('\n') });
+    expect(M.odczytajUniewaznienie({ ...n, id: 'notatka-1' })).toBeNull();
+    expect(M.odczytajUniewaznienie({ ...n, body: linie.slice(0, 3).join('\n') })).toBeNull();
+    expect(M.odczytajUniewaznienie(zZnacznikiem({ vildaGhUniewaznienie: 2 }))).toBeNull();
+    expect(M.odczytajUniewaznienie(zZnacznikiem({ pointId: 'b' }))).toBeNull();
+    expect(M.odczytajUniewaznienie(zZnacznikiem({ przyczyna: 'inny' }))).toBeNull();
+    expect(M.odczytajUniewaznienie(zZnacznikiem({ dataISO: '8.12.2026' }))).toBeNull();
+    expect(M.odczytajUniewaznienie(null)).toBeNull();
+    const zwykla = { id: 'notatka-1', body: 'Linia 1\n{"a":1}' };
+    expect(M.trescNotatkiUniewaznienia(zwykla)).toBe(zwykla.body);
+  });
+
+  it('idNotatkiUniewaznienia: znaki spoza [A-Za-z0-9_.-] zamienione na „_”', () => {
+    expect(M.idNotatkiUniewaznienia('v 1/ż', 'p"1')).toBe('gh-uniewaznienie-v_1__-p_1');
+    expect(M.idNotatkiUniewaznienia('v-1', 12)).toBe('gh-uniewaznienie-v-1-12');
+  });
+
+  it('uniewaznioneNaLiscie: pacjent, punkt nieobecny na liście, data do dnia pokazanej wizyty, jeden wiersz na punkt (najnowszy)', () => {
+    const wpis = (punktX, visitId, dataISO, przyczyna = 'omylkowy', pid = PID_A) => M.odczytajUniewaznienie({
+      ...M.notatkaUniewaznienia(punktX, { ok: true, przyczyna, opis: '' }, { pid, visitId, dataISO }), patientId: pid });
+    const stary = wpis(UW[2], 'w-1', '2026-11-02', 'zdublowany'), nowy = wpis(UW[2], 'w-3', '2026-12-08');
+    const b = wpis(UW[1], 'w-2', '2026-11-20'), obcy = wpis(UW[0], 'w-x', '2026-11-20', 'omylkowy', PID_B);
+    const lista = [UW[0]];
+    expect(M.uniewaznioneNaLiscie([stary, b, nowy, obcy], lista, PID_A, '2026-12-08').map((x) => [x.pointId, x.noteId]))
+      .toEqual([['c', nowy.noteId], ['b', b.noteId]]);
+    // Starsza wizyta nie pokazuje późniejszych unieważnień.
+    expect(M.uniewaznioneNaLiscie([stary, b, nowy], lista, PID_A, '2026-11-10').map((x) => x.noteId)).toEqual([stary.noteId]);
+    // Punkt wrócił na listę (wizyta z unieważnieniem w Koszu — decyzja C): bez wiersza przekreślonego.
+    expect(M.uniewaznioneNaLiscie([nowy, b], [UW[0], UW[2]], PID_A, '2026-12-08').map((x) => x.pointId)).toEqual(['b']);
+    expect(M.uniewaznioneNaLiscie([nowy, null], lista, PID_A, null).map((x) => x.pointId)).toEqual(['c']);
+    expect(M.uniewaznioneNaLiscie(null, lista, PID_A, '2026-12-08')).toEqual([]);
+  });
+
+  it('tekstPrzyczyny i komunikatPoZmianie („uniewazniono”, także błąd zapisu wizyty)', () => {
+    expect(['omylkowy', 'zdublowany'].map((p) => M.tekstPrzyczyny(p, ''))).toEqual(['Wpis omyłkowy', 'Punkt zdublowany']);
+    expect(M.tekstPrzyczyny('inna', 'Dawki nie zmieniono')).toBe('Dawki nie zmieniono');
+    expect(M.tekstPrzyczyny('inna', '')).toBe('Inna przyczyna');
+    const z = [{ rodzaj: 'uniewazniono', punkt: UW[2] }];
+    expect(M.komunikatPoZmianie(z, 'new', true)).toEqual({ stan: 'ok',
+      tekst: 'Unieważniono punkt „Kontynuacja leczenia” (11 l. 3 mies.). Przyczyna zapisana w Notatkach. Wskaźniki przeliczą się po zakończeniu wizyty.' });
+    expect(M.komunikatPoZmianie(z, 'edit', true).tekst).toBe('Unieważniono punkt „Kontynuacja leczenia” (11 l. 3 mies.). Przyczyna zapisana w Notatkach. Wskaźniki przeliczone.');
+    expect(M.komunikatPoZmianie(z, 'new', false)).toEqual({ stan: 'blad',
+      tekst: 'Unieważnienie punktu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.' });
+  });
+
+  it('„Dodaj punkt wsteczny” (wariant węższy): nieaktywny przy jedynym Włączeniu z miesiąca pomiaru wizyty albo późniejszym', () => {
+    const W = (lata, mies) => [punkt('w', 'start', lata, mies, 28, 133, 0.8)];
+    const AKTYWNY = { aktywne: true, powod: null }, ZABLOKOWANY = { aktywne: false, powod: T.wstecznyPrzedWlaczeniem };
+    expect(M.stanDzialan(we({ lista: W(10, 5), pomiar: pomiar(10, 5) })).wsteczny).toEqual(ZABLOKOWANY);
+    expect(M.stanDzialan(we({ lista: W(10, 6), pomiar: pomiar(10, 5) })).wsteczny).toEqual(ZABLOKOWANY);
+    // Włączenie z wcześniejszego miesiąca, kilka punktów, jedyny punkt inny niż Włączenie — aktywny.
+    expect(M.stanDzialan(we({ lista: W(10, 4), pomiar: pomiar(10, 5) })).wsteczny).toEqual(AKTYWNY);
+    expect(M.stanDzialan(we({ lista: [...W(10, 5), punkt('k', 'continue', 10, 8, 29, 135, 0.9)], pomiar: pomiar(10, 5) })).wsteczny).toEqual(AKTYWNY);
+    expect(M.stanDzialan(we({ lista: [{ ...W(10, 5)[0], type: 'continue' }], pomiar: pomiar(10, 5) })).wsteczny).toEqual(AKTYWNY);
+    // Bez pomiaru wizyty — powód stanu zmian (przygotowanie danych wizyty), nie blokada; „Edytuj” i usuwanie bez zmian.
+    expect(M.stanDzialan(we({ lista: W(10, 5), pomiar: null })).wsteczny).toEqual({ aktywne: false,
+      powod: M.stanDzialan(we({ lista: W(10, 5), pomiar: null })).zmiany.powod });
+    expect(M.stanDzialan(we({ lista: W(10, 5), pomiar: null })).wsteczny.powod).not.toBe(T.wstecznyPrzedWlaczeniem);
+    expect(M.stanDzialan(we({ lista: W(10, 5), pomiar: pomiar(10, 5) }))).toMatchObject({ edycjaWierszy: { aktywne: true },
+      usuwanie: { aktywne: true } });
+    // Przełącznik decyzji: false — aktywny.
+    const M_BEZ = modelZDecyzja('blokadaWstecznegoPrzedWlaczeniem', false);
+    expect(M_BEZ.stanDzialan(we({ lista: W(10, 5), pomiar: pomiar(10, 5) })).wsteczny).toEqual(AKTYWNY);
+    // Bez otwartej wizyty — powód stanu zmian (R-01), nie blokada.
+    expect(M.stanDzialan(we({ lista: R1 })).wsteczny).toEqual(AKTYWNY);
   });
 });
