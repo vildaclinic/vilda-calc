@@ -134,7 +134,7 @@ function nearestVisit(vbx){var best=null,bd=1e9;for(var i=0;i<snapXs.length;i++)
 function visitVal(it,vbx){var pp=it.sc&&it.sc.pts;if(!pp)return null;for(var i=0;i<pp.length;i++){if(pp[i]&&Math.abs(pp[i].x-vbx)<1.5&&typeof pp[i].val=="number"&&isFinite(pp[i].val))return pp[i].val}return null}
 // P-OTYLOSC-SIATKI: źródło punktu pod kursorem („pacjent” — z „Wpisy leczenia”); porównanie podpisuje punkt A/B od pacjenta.
 function visitZr(it,vbx){var pp=it.sc&&it.sc.pts;if(!pp)return null;for(var q=0;q<pp.length;q++){if(pp[q]&&Math.abs(pp[q].x-vbx)<1.5)return pp[q].zr||null}return null}
-// P-SIATKI-SAMA-MASA: w tym wieku jest punkt innej siatki (np. wizyta z samą masą albo romb od pacjenta), a tej metryki nie zmierzono — dymek i porównanie bez wartości z linii między pomiarami.
+// P-SIATKI-SAMA-MASA: w tym wieku jest punkt innej siatki (np. wizyta z samą masą albo romb od pacjenta), a tej metryki nie zmierzono — porównanie bez wartości z linii między pomiarami (dymek jak dotąd: wartość z linii z „~”).
 function bezMetryki(it,vbx){return visitVal(it,vbx)==null&&items.some(function(o){return o!==it&&(visitZr(o,vbx)==="pacjent"||visitVal(o,vbx)!=null)})}
 function pacCmp(a,b){var pa=!1,pb=!1;items.forEach(function(it){visitZr(it,a)==="pacjent"&&(pa=!0);visitZr(it,b)==="pacjent"&&(pb=!0)});if(!pa&&!pb)return"";return'<div class="vilda-cmp-ctx vilda-cmp-pac">◇ '+(pa&&pb?"A i B":pa?"A":"B")+": pomiar od pacjenta z \u201eWpisy leczenia\u201d</div>"}
 function sdsFromBands(bands,xt,yp){if(yp==null)return null;var pts=[];bands.forEach(function(b){var y=yAtX(b,xt);if(y!=null){var c=parseFloat(b.getAttribute("data-vc"));isFinite(c)&&pts.push({z:probit(c/100),y:y})}});if(pts.length<2)return null;pts.sort(function(p,q){return p.z-q.z});var lo=pts[0],hi=pts[pts.length-1];if(yp>=lo.y){var p2=pts[1],s=p2.y-lo.y?(p2.z-lo.z)/(p2.y-lo.y):0;return lo.z+(yp-lo.y)*s}if(yp<=hi.y){var q2=pts[pts.length-2],s2=hi.y-q2.y?(hi.z-q2.z)/(hi.y-q2.y):0;return hi.z+(yp-hi.y)*s2}for(var i=0;i<pts.length-1;i++){var a=pts[i],b=pts[i+1];if(yp<=a.y&&yp>=b.y){var f=a.y-b.y?(a.y-yp)/(a.y-b.y):0;return a.z+(b.z-a.z)*f}}return null}
@@ -164,7 +164,7 @@ function place(vbx,snapped,ax,ay){
   var rows="",bline="";
   items.forEach(function(it){
     var sc=it.sc,mv=visitVal(it,vbx),yv,val=null;
-    if(mv!=null){val=mv;yv=sc.toY?sc.toY(mv):null}else if(!bezMetryki(it,vbx)){yv=it.pat?yAtX(it.pat,vbx):null;if(yv!=null){var ph0=sc.H-sc.padT-sc.padB;val=sc.valMin+(1-(yv-sc.padT)/ph0)*(sc.valMax-sc.valMin)}}
+    if(mv!=null){val=mv;yv=sc.toY?sc.toY(mv):null}else{yv=it.pat?yAtX(it.pat,vbx):null;if(yv!=null){var ph0=sc.H-sc.padT-sc.padB;val=sc.valMin+(1-(yv-sc.padT)/ph0)*(sc.valMax-sc.valMin)}}
     if(yv==null||val==null){it.dot.setAttribute("opacity","0"),it.ring&&it.ring.setAttribute("opacity","0"),rows+='<div class="vilda-tip-r"><span>'+(sc.title||"")+"</span><span>—</span></div>";bline+=(bline?'<span class="vb-s">·</span>':"")+(sc.title||"")+" —";return}
     it.dot.setAttribute("cx",vbx),it.dot.setAttribute("cy",yv),it.dot.setAttribute("opacity","1"),it.dot.setAttribute("r",em?(COARSE?"5.8":"4.7"):(COARSE?"4.6":"3.6"));
     it.ring&&(it.ring.setAttribute("cx",vbx),it.ring.setAttribute("cy",yv),it.ring.setAttribute("opacity",em?"0.9":"0"));
