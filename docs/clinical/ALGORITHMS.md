@@ -48549,7 +48549,7 @@ w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-
 
 **Cofnięcie** = rewert PR (dane bez zmian).
 
-### 2026-12-08: DocPro — jedyny punkt w otwartej wizycie (P-GH-JEDYNY-DOCPRO; SW 1.1.706, `gh_therapy_monitor.js` 74)
+### 2026-12-08: DocPro — jedyny punkt w otwartej wizycie (P-GH-JEDYNY-DOCPRO; SW 1.1.707, `gh_therapy_monitor.js` 74)
 
 **Zmiana kliniczna: NIE. Zmiana funkcjonalna: TAK — monitor GH w DocPro nie usuwa już jedynego punktu przy otwartej
 wizycie.** Skąd: sonda z 2026-12-08 (fikcyjny pacjent, `audyt` `fdec599f`, powłoka). Jedyny punkt „Włączenie leczenia”
@@ -48595,8 +48595,8 @@ Osobno (zastane, bez związku z tą zmianą — to samo na monitorze z `audyt` `
 kliknięte tuż po wejściu w DocPro w nowej wizycie odmawia („Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej
 zakończeniem.”), dopóki dane wizyty się przygotowują; po chwili przechodzi. Test e2e ponawia je jak lekarz.
 
-**Wersje.** `npm run podbij-wersje` względem `audyt` `4850819b` (po scaleniu #1223): `gh_therapy_monitor.js` 73 → 74
-(`docpro.html`), precache (append-only), `SW_VERSION` 1.1.705 → 1.1.706 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
+**Wersje.** `npm run podbij-wersje` względem `audyt` `4ca3d61f` (po scaleniu #1223 i #1222): `gh_therapy_monitor.js` 73 → 74
+(`docpro.html`), precache (append-only), `SW_VERSION` 1.1.706 → 1.1.707 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
 `tests/fixtures/wersje-zasobow.json`; pakiet interfejsu wizyt bez zmian (monitora w nim nie ma).
 
 **Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje).
