@@ -408,7 +408,11 @@ function VildaGuardRunDecision(options, decision) {
   discard.addEventListener("click", function () {
     if (discard.disabled) return;
     if (!currentAction()) { stale(); return; }
-    finish(proceed);
+    // P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-08): a caller that
+    // passes onDiscard learns what this question named for discarding, so the
+    // pane loading the next person does not ask about the same changes again.
+    var shown = Object.freeze({ changes: mainDirty, clcr: clcrPending });
+    finish(typeof options.onDiscard === "function" ? function () { options.onDiscard(shown); } : proceed);
   });
   back.addEventListener("click", function () { if (!back.disabled) finish(cancel); });
   if (dismiss) dismiss.addEventListener("click", function () { if (!dismiss.disabled) finish(cancel); });

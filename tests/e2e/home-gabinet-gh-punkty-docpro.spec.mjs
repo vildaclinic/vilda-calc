@@ -320,12 +320,10 @@ test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy ni
   // in place, the shell does not go back to DocPro).
   await expect(now.locator(DIALOG)).toHaveCount(0);
   expect(await snapshots(now, idA)).toEqual(beforeA);
-  // Then Start asks exactly once more, with its own question about A's unsaved changes („Zapisać zmiany przed wczytaniem?”,
-  // about 0.5 s later): DocPro's answer ends the visit, but unsaved changes in Start stay guarded (guardLeave in
-  // vilda_home_encounter.js). The clinician discards them too. Whether Start should honour DocPro's answer instead is an
-  // open owner's decision (docs/clinical/ALGORITHMS.md, P-WIZYTA-ZMIANA-PACJENTA, „Uzupełnienie 2026-12-08”).
-  // Waits for the real state: the question (answered) or B loaded on Start — no second selection in the directory.
-  expect(await poWyborzeOsoby(page, idB, ODRZUC_I_WCZYTAJ)).toEqual(['Start']);
+  // Start honours DocPro's answer and does not ask a second time (decyzja właściciela 2026-12-08, P-WIZYTA-ZMIANA-PACJENTA in
+  // docs/clinical/ALGORITHMS.md): the discard answered in DocPro discards A's unsaved changes in Start too.
+  // Waits for the real state: a question (answered, then reported) or B loaded on Start — no second selection in the directory.
+  expect(await poWyborzeOsoby(page, idB, ODRZUC_I_WCZYTAJ)).toEqual([]);
   await expect.poll(() => now.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
   await expect(now.locator(DIALOG)).toHaveCount(0);
   const seen = await now.evaluate(() => [...window.__ghpSeenA]);

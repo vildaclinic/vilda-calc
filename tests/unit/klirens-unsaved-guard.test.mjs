@@ -178,3 +178,38 @@ describe('Klirens — rzeczywisty dialog przed utratą oznaczeń', () => {
     expect(patchUnsavedKlirensGuard(source)).toBe(source);
   });
 });
+
+// P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-08): the pane that asked hands its discard to the pane that loads
+// the next person, so Start does not ask about the same changes again (vilda_shell.js, vilda_home_encounter.js).
+describe('P-WIZYTA-ZMIANA-PACJENTA — odrzucenie przekazane dalej (onDiscard)', () => {
+  it('discard calls onDiscard once with what the question named, never onProceed or a save', () => {
+    const h = harness({ mainState: 'dirty' }), shown = [];
+    h.api.run({ ...h.options, onDiscard: value => shown.push(value) });
+    h.button('Odrzuć zmiany i wczytaj').click();
+    expect(shown).toEqual([{ changes: true, clcr: false }]);
+    expect(Object.isFrozen(shown[0])).toBe(true);
+    expect(h.state).toMatchObject({ proceeded: 0, cancelled: 0, saveClicks: 0 });
+    expect(h.visibleButtons()).toEqual([]);
+  });
+
+  it('names a pending Klirens discarded together with the changes', () => {
+    const h = harness({ mainState: 'dirty', pending: true }), shown = [];
+    h.api.run({ ...h.options, onDiscard: value => shown.push(value) });
+    h.button('Odrzuć dane i obliczenie, wczytaj').click();
+    expect(shown).toEqual([{ changes: true, clcr: true }]);
+    expect(h.state).toMatchObject({ proceeded: 0, cancelled: 0, saveClicks: 0 });
+  });
+
+  it('cancel, Escape and a state without a question never call onDiscard', () => {
+    const shown = [], onDiscard = value => shown.push(value);
+    const cancelled = harness({ mainState: 'dirty' }); cancelled.api.run({ ...cancelled.options, onDiscard });
+    cancelled.button('Anuluj').click();
+    const escaped = harness({ mainState: 'dirty' }); escaped.api.run({ ...escaped.options, onDiscard });
+    escaped.key('Escape');
+    const saved = harness({ mainState: 'saved' }); saved.api.run({ ...saved.options, onDiscard });
+    expect(shown).toEqual([]);
+    expect(cancelled.state).toMatchObject({ proceeded: 0, cancelled: 1 });
+    expect(escaped.state).toMatchObject({ proceeded: 0, cancelled: 1 });
+    expect(saved.state).toMatchObject({ proceeded: 1, cancelled: 0 });
+  });
+});

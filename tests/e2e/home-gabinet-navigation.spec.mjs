@@ -278,6 +278,41 @@ test('DocPro keeps an active visit on cancellation and saves its local measureme
   await expectNoLegacyChooser(page);
 });
 
+// P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-08): the discard answered in DocPro's question is final.
+// Start loads the next patient without asking about the same unsaved changes again and writes nothing.
+test('DocPro discards an active visit\'s local measurements and Start loads the next patient without a second question', async ({ page }) => {
+  const { start, ids } = await prepareGabinet(page);
+  await choosePatient(start, 'Antoni');
+  const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
+  const header = start.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  const docpro = await openDocPro(page);
+  await docpro.locator('#height').fill('159');
+  await docpro.locator('#weight').fill('48');
+  // Counts every question Start shows from now on (one can open and close between two assertions).
+  await start.evaluate(() => {
+    window.__startQuestions = 0;
+    new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) if (node.classList?.contains('vug-backdrop')) window.__startQuestions++;
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await selectFromDatabase(page, 'Beata');
+  const guard = docpro.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
+  await expect(guard).toBeHidden();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await expectOverview(start, ids.b, 'Beata', '41');
+  expect(await start.evaluate(() => window.__startQuestions), 'Start nie pyta drugi raz').toBe(0);
+  await expect(start.locator('.vug-backdrop')).toHaveCount(0);
+  expect(await savedVisits(start, ids.a)).toEqual(beforeA);
+  expect(await savedVisits(start, ids.b)).toEqual(beforeB);
+  await expectNoLegacyChooser(page);
+});
+
 for (const visitKind of ['new', 'edit']) {
   test(`Gabinet keeps the ${visitKind} visit and its measurements when the physician cancels a patient change`, async ({ page }) => {
     const { start, ids } = await prepareGabinet(page);
