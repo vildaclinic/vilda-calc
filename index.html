@@ -233,7 +233,27 @@
      Wariant B (fioletowy) — zalogowany, brak PRO.
      Wariant E (turkus)    — niezalogowany.
      Klasy HTML: vilda-pro-active/inactive (bootstrap), vilda-logged-in (auth_ui). -->
-<link href="inline_index_00.css?v=4" rel="stylesheet">
+<link href="inline_index_00.css?v=5" rel="stylesheet">
+
+<!-- P-START-BEZ-FORMULARZA: Start z Gabinetem nie pokazuje pierwotnego formularza, zanim Gabinet wybierze ekran.
+     Ekran Gabinetu powstaje dopiero po odblokowaniu sejfu i sprawdzeniu PRO, czyli po zdarzeniu load. Dotąd po
+     odświeżeniu (także po aktualizacji) ramka Startu przez chwilę pokazywała formularz sprzed Gabinetu.
+     Ten sam wzorzec co bramka PRO i logowania: synchroniczny skrypt w <head>, przed pierwszym malowaniem body.
+     Klasę zdejmuje vilda_home_gabinet.js: przy pierwszym ekranie Gabinetu albo gdy ekranu nie będzie (gość,
+     konto bez PRO; ekran logowania zostawia ją pod sobą). Moduł, który się nie wczytał, nie zdejmie jej, więc
+     robi to load; ostatnia asekuracja to limit czasu. Styl: inline_index_00.css. Opis: docs/clinical/ALGORITHMS.md. -->
+<script>
+(function(){
+  if(window.__VILDA_HOME_GABINET_PREVIEW__!==true)return;
+  try{if(sessionStorage.getItem('VildaGuestMode')==='1')return;}catch(_){}
+  var page=document.documentElement;
+  page.classList.add('vhome-booting');
+  function end(){page.classList.remove('vhome-booting');}
+  window.addEventListener('load',function(){if(!document.getElementById('vhomeGabinet'))end();},{once:true});
+  // Ekran logowania i tak zasłania stronę (vilda-auth-locked), więc limit czeka na jego zamknięcie.
+  (function wait(){window.setTimeout(function(){if(page.classList.contains('vilda-auth-locked'))wait();else end();},8000);})();
+})();
+</script>
 
 <!-- Auth-gate — chowa interfejs aplikacji do czasu rozstrzygnięcia logowania,
      żeby przed pojawieniem się ekranu logowania (oraz po wylogowaniu) na ułamek
@@ -2618,7 +2638,7 @@
   <script defer src="vilda_home_comparison_clinical.js?v=5"></script>
   <script defer src="vilda_home_visit_comparison_model.js?v=3"></script>
   <script defer src="vilda_home_visit_comparison.js?v=6"></script>
-  <script defer src="vilda_home_gabinet.js?v=42"></script>
+  <script defer src="vilda_home_gabinet.js?v=43"></script>
 
   <!-- P-NOWE-URZADZENIE (2026-10-12): okno „Pobierz dane z serwera” po zalogowaniu na nowym urządzeniu.
        Obsługa: vilda_nowe_urzadzenie.js (na każdej stronie z logowaniem, także w powłoce app.html; na innych
