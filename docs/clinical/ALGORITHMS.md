@@ -48911,6 +48911,13 @@ węższym; powody nieaktywnych przycisków tylko w dymkach (bez notek).
   `wierszPacjenta`, nie w Koszu — `deletedAtISO`, `_visitTrashGroup` — i nie sama tożsamość). Punkt dodany w tej wizycie
   usuwa się jak dotąd. Okno edycji ustala to przy otwarciu (pamięć bloku: `getPatientVisits` i notatki pacjenta) i od
   nowa po odczycie danych okna; etykieta przycisku stopki zmienia się wtedy z „Usuń punkt” na „Unieważnij punkt”.
+- *Pamięć śladów bloku* (`sladyPacjenta`, `czytajSlady`): notatki unieważnień — od nowa przy każdym nowym bloku (przebudowa
+  Karty), zmianie wizyty i zapisie unieważnienia; zapisane wizyty pacjenta (pełny odczyt sejfu) — raz na otwartą wizytę
+  bloku (`wizytyDla`), także po błędzie odczytu (bez ponawiania przy każdym przerysowaniu). Blok przerysowuje się tylko,
+  gdy zmienią się wpisy (`podpisSladow`); pierwszy odczyt bez wpisów niczego nie przerysowuje. Odczyt wizyt przy każdej
+  przebudowie wydłużał serię przebudów po zapisie wizyty (CI: 3–5 pełnych odczytów sejfu, przy 4× spowolnieniu CPU po
+  ~3 s każdy) i przebudowa spóźniona względem `SPOKOJ_MS` urywała dostarczony komunikat zapisu — czytnik słyszał go drugi
+  raz (`home-gabinet-gh-punkty.spec.mjs`: „komunikat po zapisie dociera do czytnika raz”).
 - *Kanał „wizyta”* (`DECYZJE.uniewaznianieWczesniejszych = true`): `ocenUsuniecia` z `opcje.wczesniejsze` odmawia
   usunięcia punktu z wcześniejszej wizyty („Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go.” —
   obrona w głąb). `ocenUniewaznienia` = ocena usunięcia w kanale „uniewaznienie”: uszkodzone wpisy, odcisk punktu,
@@ -48961,7 +48968,12 @@ węższym; powody nieaktywnych przycisków tylko w dymkach (bez notek).
 - *Dymki* (`zDymkiem`, `dymkiBloku`; CSS `.vpt-ghp-tipwrap`, `.vpt-ghp-tip`): notka bloku (`.vpt-ghp-note`) usunięta.
   Nieaktywny przycisk z powodem („Dodaj punkt z tej wizyty” / „Włącz leczenie z tej wizyty”, „Dodaj punkt wsteczny”,
   „Edytuj”) ma `aria-disabled="true"` i `aria-describedby` dymku `role="tooltip"`; dymek po najechaniu, przy fokusie
-  i po dotknięciu, Escape chowa (WCAG 1.4.13). Klik nieaktywnego przycisku tylko przełącza dymek.
+  i po dotknięciu, Escape chowa (WCAG 1.4.13). Klik nieaktywnego przycisku tylko przełącza dymek. Fokus, który
+  użytkownik sam postawił na nieaktywnym przycisku (żeby przeczytać powód), przebudowa bloku albo Karty zostawia na tym
+  przycisku w nowym bloku (`celDostepny`, pamięć fokusu z `dymek`), z dymkiem; nowy komunikat dociera wtedy przez region
+  status. Przycisk, który stał się nieaktywny pod fokusem (np. „Dodaj punkt z tej wizyty” po zapisie punktu) — fokus
+  zapasowy jak dotąd (status z komunikatem albo nagłówek bloku). Bez tego przebudowa po zapisie wizyty zabierała fokus
+  i dymek z „Dodaj punkt wsteczny” (CI, `home-gabinet-gh-punkty-uniewaznienie.spec.mjs`).
 
 **Bez zmian.** Usunięcie punktu dodanego w tej wizycie (także jedynego — P-GH-PUSTA-LISTA-WIZYTA); „Tylko odczyt” bez
 zmian punktów (R-01); reguła kursów i jeden punkt na miesiąc wieku; wcześniejsze wizyty zachowują swoje listy (punkt
@@ -48986,7 +48998,8 @@ wizycie).**
 **Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (blok „krok 3”: teksty, `wczesniejszePunkty`, `ocenUsuniecia`
 z `wczesniejsze`, `ocenUniewaznienia`, `tekstUniewaznienia`, `ocenPrzyczyne`, notatka i odczyt, `uniewaznioneNaLiscie`,
 `komunikatPoZmianie`, blokada punktu wstecznego, oba przełączniki); e2e `home-gabinet-gh-punkty-uniewaznienie.spec.mjs`
-(cała droga w Karcie, konflikt notatki, Notatki tylko do odczytu, blokada punktu wstecznego, telefon);
+(cała droga w Karcie, konflikt notatki, Notatki tylko do odczytu, blokada punktu wstecznego z fokusem przez przebudowę
+Karty, przebudowy Karty w tej samej wizycie bez odczytu wizyt pacjenta, telefon);
 `gh-docpro-jedyny-punkt-wizyta.spec.mjs` (test 1 przepisany: jedyny punkt z wcześniejszej wizyty — „Usuń” nieaktywny
 z dymkiem po najechaniu, fokusie i kliknięciu, Escape chowa, lista i zakończona wizyta bez zmian). Testy usuwania
 w pozostałych plikach e2e — na punktach dodanych w tej wizycie albo w wariancie z wyłączonym unieważnianiem: Karta
@@ -48994,7 +49007,7 @@ w pozostałych plikach e2e — na punktach dodanych w tej wizycie albo w warianc
 `GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` (`monitorBezUniewaznien`; `gh-docpro-usuniecie-zapis-wizyty.spec.mjs`
 i `gh-docpro-edycja-lustro-spozycia.spec.mjs` — punkty fikstury są też w pierwszej zapisanej wizycie pacjenta). Asercje
 notki bloku zamienione na dymki. Test stanu 6 (`home-gabinet-gh-punkty.spec.mjs`) odmawia odczytów wizyt bloku aż do
-stanu 6 — blok czyta tę samą listę także dla śladów unieważnień. Telefon: wiersz tabeli ma `position: relative`
+stanu 6 — blok czyta tę samą listę także dla śladów unieważnień (raz na otwartą wizytę). Telefon: wiersz tabeli ma `position: relative`
 (kotwica dymku „Edytuj”), więc „Edytuj” ma `z-index: var(--z-raised)` — pole dotyku 44 px nie jest zasłonięte
 następnym wierszem. Unit: `care-plan-auth-ui-boundary` i `lab-assessment-history` wyciągają z `vilda_auth_ui.js` także
 `GhUniewaznienieNotatka` i `GhUniewaznienieTresc`.

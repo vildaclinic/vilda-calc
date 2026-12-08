@@ -190,6 +190,16 @@ test('reguła kursów przed paskiem; punkt dodany w tej wizycie — „Usuń pun
   await expect(retroTip).toBeHidden();
   await retro.focus();
   await expect(retroTip).toBeVisible();
+  // Przebudowa Karty z fokusem na nieaktywnym przycisku (np. po zapisie wizyty albo synchronizacji): fokus zostaje na nim
+  // w nowym bloku, dymek z powodem — też (nie fokus zapasowy na statusie albo nagłówku).
+  const before = await block.elementHandle();
+  await frame.evaluate(() => window.VildaHomePatient.refresh());
+  await frame.waitForFunction(old => {
+    const node = document.querySelector('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp');
+    return !!node && node !== old;
+  }, before);
+  await expect(retro).toBeFocused();
+  await expect(retroTip).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(retroTip).toBeHidden();
   await retro.click({ force: true });
@@ -226,6 +236,51 @@ test('jedyne Włączenie kursu z innymi punktami — „Nie unieważniono: …�
     + 'punkty. Popraw je w edycji albo najpierw unieważnij pozostałe punkty kursu.');
   await expect(dialog.getByRole('alertdialog')).toHaveCount(0);
   expect(await notes(frame, id)).toEqual([]);
+});
+
+// Ślady unieważnień przy przebudowach Karty: notatki od nowa przy każdej, wszystkie wizyty pacjenta (pełny odczyt sejfu) —
+// raz na otwartą wizytę. Odczyt wizyt przy każdej przebudowie wydłużał serię przebudów po zapisie wizyty na wolnym
+// urządzeniu i komunikat zapisu docierał do czytnika drugi raz (CI, home-gabinet-gh-punkty.spec.mjs).
+test('przebudowy Karty w tej samej wizycie: ślady unieważnień czytają notatki od nowa, wizyt pacjenta nie', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Uniewaznienie-Odczyt' });
+  await newVisit(frame, id);
+  await quiet(frame, id);
+  // Odczyty sejfu wywołane z modułu bloku (stos wywołania).
+  await frame.evaluate(() => {
+    const vault = window.VildaVault, log = window.__ghpOdczyty = [];
+    for (const name of ['getPatientVisits', 'listPatientNotesForPatient']) {
+      const original = vault[name];
+      vault[name] = function (...args) {
+        if ((new Error().stack || '').includes('vilda_gh_punkty_karta.js')) log.push(name);
+        return original.apply(this, args);
+      };
+    }
+  });
+  const reads = async name => (await frame.evaluate(() => window.__ghpOdczyty.slice())).filter(entry => entry === name).length;
+  const REBUILDS = 3;
+  for (let i = 0; i < REBUILDS; i += 1) {
+    const before = await frame.locator(BLOCK).elementHandle();
+    await frame.evaluate(() => window.VildaHomePatient.refresh());
+    await frame.waitForFunction(old => {
+      const block = document.querySelector('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp');
+      return !!block && block !== old;
+    }, before);
+    await quiet(frame, id);
+  }
+  // Odczyty w drodze kończą się: liczba stała przez sekundę.
+  let last = -1;
+  await expect.poll(async () => {
+    const count = (await frame.evaluate(() => window.__ghpOdczyty.length));
+    const stable = count === last;
+    last = count;
+    return stable;
+  }, { intervals: [1000], timeout: 20_000 }).toBe(true);
+  expect(await reads('listPatientNotesForPatient'), 'notatki unieważnień od nowa przy każdej przebudowie').toBeGreaterThanOrEqual(REBUILDS);
+  // W otwartej wizycie blok nie czyta wizyt przy przebudowie (najnowsza wersja — odswiezNajnowsza — tylko w „Tylko odczyt”).
+  expect(await reads('getPatientVisits'), 'bez odczytu wszystkich wizyt dla śladów').toBe(0);
+  // Okno edycji nadal rozpoznaje punkt z wcześniejszej wizyty.
+  const dialog = await openEdit(frame, 'fikc-uw-3');
+  await expect(dialog.locator('.vpt-ghp-dfoot button')).toHaveText(['Unieważnij punkt', 'Anuluj', 'Zapisz zmiany']);
 });
 
 // Projekt WebKit z CI ma widok komputera — ten blok ustawia rozmiar i dotyk iPhone'a (bez zmiany przeglądarki).

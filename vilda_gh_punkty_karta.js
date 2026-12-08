@@ -1710,10 +1710,12 @@
     return maFokus() && (!a || a === d.body || a === d.documentElement || !a.isConnected);
   }
   // klucz — data-gh-point-key przycisku „Edytuj” (rata 3): fokus wraca na „Edytuj” tego samego punktu, nie pierwszego.
-  function zapamietajFokus(pid, akcja, klucz) {
+  // dymek — fokus był na nieaktywnym przycisku z dymkiem (celDostepny): wraca na ten przycisk także nieaktywny.
+  function zapamietajFokus(pid, akcja, klucz, dymek) {
     var bylo = pamiecFokusu && pamiecFokusu.pid === pid ? pamiecFokusu : null;
     pamiecFokusu = { pid: pid, akcja: akcja || (bylo ? bylo.akcja : null),
-      klucz: akcja ? (klucz == null ? null : String(klucz)) : (bylo ? bylo.klucz : null), do: Date.now() + PAMIEC_FOKUSU_MS };
+      klucz: akcja ? (klucz == null ? null : String(klucz)) : (bylo ? bylo.klucz : null),
+      dymek: akcja ? !!dymek : !!(bylo && bylo.dymek), do: Date.now() + PAMIEC_FOKUSU_MS };
   }
   // Przycisk akcji bloku po data-treatment-action (i kluczu punktu) — porównanie dataset, bez budowania selektora z napisu
   // (identyfikator punktu z importu może mieć cudzysłów albo nawias; projekt raty 3, 2.6).
@@ -1860,6 +1862,12 @@
   }
   // Przycisk nieaktywny: disabled (bez powodu — np. zapis albo wczytanie w toku) albo aria-disabled (z powodem w dymku).
   function nieaktywny(b) { return !!b && (b.disabled || b.getAttribute('aria-disabled') === 'true'); }
+  function zDymkiemNieaktywny(b) { return !!b && !b.disabled && b.getAttribute('aria-disabled') === 'true'; }
+  // Cel fokusu po przebudowie bloku: przycisk aktywny; nieaktywny z dymkiem (aria-disabled) tylko wtedy, gdy fokus był już
+  // na nieaktywnym przycisku (dymek: użytkownik sam na niego przeszedł, żeby przeczytać powód) — przebudowa nie zabiera mu
+  // fokusu i dymku, a nowy komunikat dociera przez region status. Przycisk, który stał się nieaktywny pod fokusem (np. „Dodaj
+  // punkt z tej wizyty” po zapisie punktu) — fokus zapasowy jak dotąd.
+  function celDostepny(b, dymek) { return !!b && (!nieaktywny(b) || !!dymek && zDymkiemNieaktywny(b)); }
   // Powód nieaktywnego przycisku w dymku (decyzja właściciela 2026-12-08: jak najmniej etykiet — powód tylko w dymku, po
   // najechaniu, fokusie albo dotknięciu na telefonie; także „Ta wizyta ma już punkt leczenia…”). Przycisk zostaje w kolejności
   // fokusu (aria-disabled zamiast disabled — inaczej dymek nie pokaże się z klawiatury ani po dotknięciu), opis =
@@ -2119,13 +2127,21 @@
   }
 
   // Krok 3 (R-02): ślady unieważnień pacjenta — notatki unieważnień (odczytajUniewaznienie) i zapisane wizyty (punkty
-  // z wcześniejszych wizyt dla okna edycji) — asynchronicznie, z pamięcią per pacjent. Odczyt od nowa: nowy blok (renderInto),
-  // zmiana wizyty (vilda:home-encounter-changed) i zapis unieważnienia (dodajSlad); zmienione wpisy przerysowują bloki
-  // pacjenta. Błąd odczytu — bez wierszy przekreślonych (lista punktów i wskaźniki bez zmian).
-  var slady = new Map(); // pacjent → { stan: 'czeka'|'ok'|'blad', wizyty, wpisy, podpis, stary, odczyt }
-  function sladyPacjenta(pid) {
+  // z wcześniejszych wizyt — wstępna etykieta okna edycji; rozstrzyga odczyt danych okna) — asynchronicznie, z pamięcią per
+  // pacjent. Notatki od nowa: nowy blok (renderInto), zmiana wizyty (vilda:home-encounter-changed) i zapis unieważnienia
+  // (dodajSlad). Wizyty (pełny odczyt sejfu, kosztowny) — raz na otwartą wizytę bloku (wizytyDla), nie przy każdej
+  // przebudowie Karty: seria przebudów po zapisie wizyty nie czeka na nie (komunikat zapisu dociera raz). Blok przerysowuje
+  // się tylko, gdy zmienią się wpisy (podpisSladow; pierwszy odczyt bez wpisów nic nie przerysowuje). Błąd odczytu — bez
+  // wierszy przekreślonych (lista punktów i wskaźniki bez zmian).
+  var slady = new Map(); // pacjent → { stan: 'czeka'|'ok'|'blad', wizyty, wizytyDla, wizyta, wpisy, podpis, stary, odczyt }
+  var BEZ_SLADOW = '[]';
+  function sladyPacjenta(pid, visitId) {
     var s = slady.get(pid);
-    if (!s) { s = { stan: 'czeka', wizyty: null, wpisy: [], podpis: null, stary: true, odczyt: null }; slady.set(pid, s); }
+    if (!s) {
+      s = { stan: 'czeka', wizyty: null, wizytyDla: undefined, wizyta: null, wpisy: [], podpis: null, stary: true, odczyt: null };
+      slady.set(pid, s);
+    }
+    if (visitId !== undefined) { s.wizyta = visitId; if (s.wizytyDla !== visitId) s.stary = true; }
     if (s.stary && !s.odczyt) czytajSlady(pid, s);
     return s;
   }
@@ -2133,24 +2149,29 @@
     return JSON.stringify(wpisy.map(function (u) { return [u.noteId, u.dataISO, u.pointId, u.przyczyna, u.opis]; }));
   }
   function czytajSlady(pid, s) {
-    var V = w.VildaVault, odczyt = {};
+    var V = w.VildaVault, odczyt = {}, wizyta = s.wizyta, zWizytami = !s.wizyty || s.wizytyDla !== wizyta;
     s.stary = false; s.odczyt = odczyt;
     Promise.resolve().then(function () {
-      return Promise.all([V.getPatientVisits(pid),
+      return Promise.all([zWizytami ? V.getPatientVisits(pid) : null,
         typeof V.listPatientNotesForPatient === 'function' ? V.listPatientNotesForPatient(pid) : []]);
     }).then(function (x) {
       if (slady.get(pid) !== s || s.odczyt !== odczyt) return;
       s.odczyt = null;
       var wpisy = (Array.isArray(x[1]) ? x[1] : []).map(odczytajUniewaznienie)
         .filter(function (u) { return u && u.patientId === pid; });
-      var podpis = podpisSladow(wpisy), zmiana = s.stan !== 'ok' || podpis !== s.podpis;
+      var podpis = podpisSladow(wpisy), zmiana = podpis !== (s.podpis == null ? BEZ_SLADOW : s.podpis);
       s.stan = 'ok'; s.podpis = podpis; s.wpisy = wpisy;
-      s.wizyty = (Array.isArray(x[0]) ? x[0] : []).filter(function (r) { return wierszPacjenta(r, pid); });
-      if (s.stary) czytajSlady(pid, s);
+      if (zWizytami) {
+        s.wizyty = (Array.isArray(x[0]) ? x[0] : []).filter(function (r) { return wierszPacjenta(r, pid); });
+        s.wizytyDla = wizyta;
+      }
+      if (s.stary || s.wizytyDla !== s.wizyta) czytajSlady(pid, s);
       if (zmiana) przerysujPacjenta(pid);
     }, function () {
       if (slady.get(pid) !== s || s.odczyt !== odczyt) return;
       s.odczyt = null;
+      // Bez ponawiania przy każdym przerysowaniu: wizyty tej wizyty bloku — dopiero przy następnej zmianie wizyty.
+      if (zWizytami) s.wizytyDla = wizyta;
       if (s.stan === 'czeka') s.stan = 'blad';
     });
   }
@@ -2172,7 +2193,7 @@
   // Wiersze przekreślone bloku: unieważnienia punktów spoza listy bloku do dnia pokazanej wizyty (uniewaznioneNaLiscie).
   function uniewaznioneBloku(pid, we) {
     if (!we.gotowe || !w.VildaVault) return [];
-    var s = sladyPacjenta(pid);
+    var s = sladyPacjenta(pid, we.stanWizyty && we.stanWizyty.visitId || null);
     if (!s.wpisy.length) return [];
     try { return uniewaznioneNaLiscie(s.wpisy, we.lista, pid, we.stanWizyty && we.stanWizyty.date); } catch (e) { return []; }
   }
@@ -2203,11 +2224,13 @@
     var aktywny = d.activeElement, mialFokus = maFokus() && !!(aktywny && c.slot.contains(aktywny));
     var akcjaFokusu = mialFokus && aktywny.dataset ? aktywny.dataset.treatmentAction || null : null;
     var kluczFokusu = akcjaFokusu && aktywny.dataset.ghPointKey != null ? aktywny.dataset.ghPointKey : null;
+    var dymekFokusu = !!akcjaFokusu && zDymkiemNieaktywny(aktywny);
     var fokusNaStatusie = mialFokus && !akcjaFokusu;
     // Fokus poprzedniego bloku tego pacjenta (przebudowa Karty) albo przycisku, który był chwilowo nieaktywny.
     var pamiec = fokusDla(pid), zPamieci = false;
     if (pamiec && (fokusNaStatusie || !mialFokus && nigdzie())) {
       akcjaFokusu = pamiec.akcja; kluczFokusu = pamiec.akcja ? pamiec.klucz : null; fokusNaStatusie = !pamiec.akcja; zPamieci = !mialFokus;
+      dymekFokusu = !!pamiec.akcja && !!pamiec.dymek;
     }
     var root = el('div', 'vpt-ghp'), n = c.id, whyId = 'vptGhpWhy-' + n, tableId = 'vptGhpList-' + n, titleId = 'vptGhpTitle-' + n;
     var dupId = 'vptGhpDup-' + n, wsteczny = null;
@@ -2344,7 +2367,7 @@
     var przywroc = !!(komunikat && komunikat.przywroc && !dzialalPo(komunikat.od) && teraz - komunikat.utworzono < PRZYWROCENIE_MS);
     if (nowy && przywroc && !mialFokus && maFokus()) { fokusNaStatusie = true; akcjaFokusu = null; kluczFokusu = null; zPamieci = false; }
     var celAkcji = przyciskAkcji(root, akcjaFokusu, kluczFokusu);
-    var zapasowy = fokusNaStatusie || !!akcjaFokusu && !(celAkcji && !nieaktywny(celAkcji));
+    var zapasowy = fokusNaStatusie || !!akcjaFokusu && !celDostepny(celAkcji, dymekFokusu);
     // Nowy komunikat dociera ALBO fokusem (status wstawiony od razu z tekstem, gdy fokus i tak idzie na status), ALBO —
     // gdy fokus zostaje gdzie indziej — wpisem do regionu w następnej klatce. Nigdy oba i nigdy drugi raz. Rola alert
     // (błąd zapisu wizyty) tylko przy wpisie do regionu: wstawiony alert z treścią i fokus na nim czytnik czyta osobno.
@@ -2391,17 +2414,17 @@
     }
     if (bezZmian && !nowy) {
       // Fokus z pamięci wraca do istniejącego bloku; przycisk nadal nieaktywny — fokus wróci na niego, gdy się uaktywni.
-      if (zPamieci) fokusuj(); else if (akcjaFokusu && zapasowy) zapamietajFokus(pid, akcjaFokusu, kluczFokusu);
+      if (zPamieci) fokusuj(); else if (akcjaFokusu && zapasowy) zapamietajFokus(pid, akcjaFokusu, kluczFokusu, dymekFokusu);
       return;
     }
 
     function fokusuj() {
-      if (celAkcji && !nieaktywny(celAkcji)) {
+      if (celDostepny(celAkcji, dymekFokusu)) {
         celAkcji.focus({ preventScroll: true });
         if (d.activeElement === celAkcji && pamiecFokusu && pamiecFokusu.pid === pid) pamiecFokusu = null;
       } else if (zapasowy) {
         fokusZapasowy(c);
-        if (akcjaFokusu) zapamietajFokus(pid, akcjaFokusu, kluczFokusu);
+        if (akcjaFokusu) zapamietajFokus(pid, akcjaFokusu, kluczFokusu, dymekFokusu);
       }
       // Fokus wrócił z pamięci do nowego bloku (przebudowa Karty po zapisie mogła przewinąć stronę): blok z komunikatem
       // zapisu w widoku — tylko gdy użytkownik od „Zapisz punkt” niczego nie zrobił.
@@ -2559,7 +2582,8 @@
     var a = d.activeElement;
     // Fokus w bloku wróci do nowego bloku gospodarza (pamięć) — komunikat dostarczony przed chwilą czytnik urwie (urwany).
     if (maFokus() && c.slot && a && c.slot.contains(a)) {
-      zapamietajFokus(c.ctx.patientId, a.dataset ? a.dataset.treatmentAction || null : null, a.dataset ? a.dataset.ghPointKey : null);
+      zapamietajFokus(c.ctx.patientId, a.dataset ? a.dataset.treatmentAction || null : null, a.dataset ? a.dataset.ghPointKey : null,
+        zDymkiemNieaktywny(a));
       urwany(c.komunikat);
     }
     c.zniszczony = true;
