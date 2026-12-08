@@ -62,9 +62,10 @@
 //       C — formularz hasła zostaje z komunikatem odmowy, bez banera; potem w B blokady manual i idle — bez banera;
 //       ustawienia kopii zapasowej (interwał auto-kopii, folder) usunięte tylko dla X.
 //   SCENARIUSZE_PA — [[nazwa, scenariusz, OCZEKIWANE], …] dla PA1–PA3.
-//   dziennikPoPrzywroceniu(kontekst, adres) / OCZEKIWANE_DZIENNIK_PO_PRZYWROCENIU — dziennik dostępu po przywróceniu
-//       sesji: baza dziennika skasowana, przeładowanie z modułem dziennika wczytanym, gdy sejf jest już odblokowany —
-//       baza dziennika jest, jeden wpis odblokowania, zdarzenie sesji zapisane, dziennik spójny.
+//   dziennikPoPrzywroceniu(kontekst, adres) / OCZEKIWANE_DZIENNIK_PO_PRZYWROCENIU — dziennik dostępu po zalogowaniu
+//       w czasie wczytywania modułu dziennika: baza dziennika skasowana, przeładowanie, logowanie tego samego konta, gdy
+//       moduł dziennika jest jeszcze wstrzymany (moduł wczytany przy odblokowanym sejfie) — baza dziennika jest, jeden
+//       wpis odblokowania, zdarzenie sesji zapisane, dziennik spójny.
 //   SCENARIUSZE_PA_2 — PA4–PA13 i PA10b (opisy przy scenariuszach niżej i w tests/e2e/usun-konto-karty-2.spec.mjs).
 //   SCENARIUSZE_PA_PAMIEC — PA14 (a)–(c): pamięć stron Chromium włączona (opisy w tests/e2e/usun-konto-karty-pamiec.spec.mjs).
 //   Wynik scenariusza ma też pole pomiary (czasy w ms: „Usuń konto” od kliknięcia do początku przejścia na index.html,
@@ -679,11 +680,12 @@ export const SCENARIUSZE_PA = Object.freeze([
   ['PA3', pa3, OCZEKIWANE_PA3],
 ]);
 
-// ── Dziennik dostępu po przywróceniu sesji ───────────────────────────────────────────────────────────────────────────
+// ── Dziennik dostępu po zalogowaniu w czasie wczytywania modułu dziennika ────────────────────────────────────────────
 // Konto założone w Ustawieniach, baza dziennika dostępu skasowana (jak narzędziami przeglądarki), przeładowanie; odpowiedź
-// na vilda_audit_log.js wstrzymana do końca startu ekranu logowania z przywróconą sesją (moduł dziennika wczytany, gdy
-// sejf jest już odblokowany). Potem zdarzenie sesji. Wynik: baza dziennika jest, dokładnie jeden wpis odblokowania
-// i zdarzenie sesji, dziennik spójny.
+// na vilda_audit_log.js wstrzymana, aż sejf zostanie odblokowany. Przeładowany dokument startuje zablokowany (#1217),
+// więc odblokowanie daje logowanie tego samego konta, gdy moduł dziennika jest jeszcze wstrzymany — nie przywrócenie
+// sesji. Moduł dziennika wczytuje się więc przy odblokowanym sejfie. Potem zdarzenie sesji. Wynik: baza dziennika jest,
+// dokładnie jeden wpis odblokowania i zdarzenie sesji, dziennik spójny.
 const DZIENNIK = (uid) => `vilda_audit_v1_${uid}`;
 const SKRYPT_DZIENNIKA = /\/vilda_audit_log\.js(\?|$)/;
 export const OCZEKIWANE_DZIENNIK_PO_PRZYWROCENIU = Object.freeze({

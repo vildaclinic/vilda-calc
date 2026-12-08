@@ -310,8 +310,8 @@ for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
       await request.fallback();
     });
     await page.reload({ waitUntil: 'commit' });
-    // The reloaded document starts locked: the same account signs in again (#1217). The shell's own document
-    // does not load the panel controller, so it signs in while its pane still waits for that script.
+    // Przeładowany dokument startuje zablokowany: to samo konto loguje się ponownie (#1217). Dokument powłoki
+    // nie ładuje kontrolera panelu, więc logowanie następuje, gdy jej ramka wciąż czeka na ten skrypt.
     if (shell) await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
     const path = route === 'docpro' ? '/docpro.html' : '/index.html';
     // Przed kontrolerem działa prawdziwy timer HTML. Celowo przekraczamy jego
@@ -322,7 +322,7 @@ for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
     assertSilentInterval(before.frames.filter(frame => frame.path === path));
     releaseScript();
     await page.waitForLoadState('load');
-    // A standalone page shows its sign-in once its scripts, the panel controller included, have run.
+    // Samodzielna strona pokazuje logowanie dopiero po wykonaniu swoich skryptów, także kontrolera panelu.
     if (!shell) await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
     const owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
     if (route === 'start') {

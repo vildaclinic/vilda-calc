@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -390,7 +391,8 @@ test('D3 ten sam pacjent: wpisy w kartach DocPro i otwarte karty wracają po F5'
   }), { timeout: 10_000 }).toEqual({ patientId: ids.a, fluOpen: true, hypertensionOpen: true });
   await expect.poll(async () => (await kopiaRobocza(docA)).byId.sort(), { timeout: 15_000 }).toEqual([...wpisywane].sort());
 
-  await page.reload({ waitUntil: 'load' });
+  // F5 zaczyna dokument zablokowany: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await expect(page).toHaveURL(/#\/docpro$/);
   const doc = await shellFrame(page, 'DocPro');
   await docproGotowe(doc, ids.a, MASA_A);

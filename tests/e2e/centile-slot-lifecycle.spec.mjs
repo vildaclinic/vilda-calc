@@ -522,7 +522,7 @@ for (const shell of [false, true]) {
           await observeClear(page, owner, navigating);
           const action = owner.locator('#clearAllDataBtn');
           if (!previous) await expect(action).toHaveAccessibleName(CLOSE_PATIENT);
-          // Standalone DocPro loads Gabinet as a new document: the same account signs in again (#1217).
+          // Samodzielny DocPro otwiera Gabinet jako nowy dokument: to samo konto loguje się ponownie (#1217).
           if (navigating) {
             await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
               await action.click();

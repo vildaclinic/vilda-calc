@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(150_000);
@@ -36,7 +37,8 @@ async function open(page, { route = 'index', shell = false } = {}) {
       await page.evaluate(() => window.VildaShell.navigate('docpro'));
       frame = await shellFrame(page, 'DocPro');
     } else {
-      await page.goto('/docpro.html', { waitUntil: 'load' });
+      // A full navigation opens a locked document; the same fictional account signs in again (#1217).
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
       frame = page;
     }
     await readyForPatient(frame);

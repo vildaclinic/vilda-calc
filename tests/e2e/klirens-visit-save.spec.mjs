@@ -52,8 +52,8 @@ async function setupVaultPatient(page) {
     }
     return { patientId, unlocked: V.isUnlocked() };
   });
-  // createUser/unlockUser sign the account in without the login form: the Klirens form is inert and its fields are
-  // discarded until the login cleanup ends (#1217). The clinician enters the data after that.
+  // createUser/unlockUser logują konto bez formularza logowania: formularz Klirensu jest nieaktywny (inert), a jego
+  // pola są odrzucane, dopóki nie skończy się sprzątanie po zalogowaniu (#1217). Lekarz wpisuje dane dopiero potem.
   await waitForLoginCleanup(page);
   return setup;
 }

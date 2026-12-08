@@ -757,4 +757,26 @@
     (window.ALL_FORMS_SORTED = typeof u < "u" ? u : window.ALL_FORMS_SORTED),
     (window.applyVersion =
       typeof applyVersion < "u" ? applyVersion : window.applyVersion));
+  // #1217: a full navigation starts this document locked, so S() at
+  // DOMContentLoaded filters the formulas without the patient's age. The age
+  // returns with the post-sign-in restore, which sets the fields without input
+  // events. Filter again once that restore has finished, as at startup on
+  // audyt. Armed only by vilda:tab-work-restored (capture on window: the
+  // sign-in restore may run inside that dispatch), so a signed-in document
+  // keeps its existing triggers. Each listener runs once; S() is idempotent.
+  typeof window.addEventListener == "function" &&
+    window.addEventListener(
+      "vilda:tab-work-restored",
+      () => {
+        const e = (r) => {
+          if (r.type === "vilda:session-changed" && r.detail?.loggedIn !== true)
+            return;
+          document.removeEventListener(r.type, e);
+          S();
+        };
+        document.addEventListener("vilda:session-changed", e);
+        document.addEventListener("vilda:main-session-restored", e);
+      },
+      true,
+    );
 })();

@@ -137,9 +137,16 @@
     <!-- Reserve the chart slot before deferred modules can expose Reminders.
          This contains no patient data; the adapter confirms eligibility later. -->
     <script>
-    (function () {
+    (function reserve(restored) {
       try {
-        if (!sessionStorage.getItem('vildaCurrentPatientId') || sessionStorage.getItem('vildaLoadChoiceV1') !== 'new') return;
+        if (!sessionStorage.getItem('vildaCurrentPatientId') || sessionStorage.getItem('vildaLoadChoiceV1') !== 'new') {
+          // #1217: a shell panel can load while the shell is locked. Its patient then arrives
+          // with the tab's restored work after sign-in, possibly before the chart controller.
+          if (!restored) document.addEventListener('vilda:tab-work-restored', function () {
+            if (!window.VildaCentileLivePanel) reserve(true);
+          }, { once: true });
+          return;
+        }
         document.documentElement.classList.add('vilda-centile-live-booting');
         window.__vildaCentileLivePendingSince = Date.now();
         var bootFailed = false;
@@ -178,7 +185,7 @@
           showBootFeedback();
         }, 15000);
       } catch (_) { /* An unavailable session cannot establish chart ownership. */ }
-    })();
+    })(false);
     </script>
 
     <!-- Zaktualizowany opis: akcentujemy markę Waga i wzrost oraz kluczowe funkcje aplikacji -->

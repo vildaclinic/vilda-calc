@@ -332,6 +332,19 @@ function Sw_blockDocument(entry){
 function Sw_documentGeneration(entry,doc){
   return entry.navigationGeneration+(entry.loaded&&entry.loadedDocument===doc?0:1);
 }
+// #1217: the vault key lives only in each document. A panel that started while
+// the shell was locked holds that locked, patient-less state in memory. Once the
+// shell has signed in and restored the tab's work, the panel publishes nothing
+// until it has joined the signed-in session itself (its vault unlocked and
+// settled; vilda:tab-work-restored follows). A panel without a vault, and every
+// panel while the shell itself is locked, keep their previous behaviour.
+function Sw_awaitsSignedInSession(win){
+  try{
+    var host=a.VildaVault,own=win.VildaVault;
+    if(!host||typeof host.isUnlocked!=="function"||!host.isUnlocked()||!own||typeof own.isUnlocked!=="function")return false;
+    return !own.isUnlocked()||typeof own.isUnlockSettled==="function"&&!own.isUnlockSettled();
+  }catch{return false}
+}
 function Sw_source(win,identityCleanup){
   var entry=l[c],frame=entry&&entry.frame;
   if(!entry||entry.stale||!frame||frame.hidden||frame.isConnected===false||!identityCleanup&&Su_isAppUpdateReloadPending())return null;
@@ -343,6 +356,7 @@ function Sw_source(win,identityCleanup){
     // old document which has just been fenced for reload.
     var expected=new a.URL(d[c].src,a.location.href).pathname;
     if(source.location&&typeof source.location.pathname==="string"&&source.location.pathname!==expected)return null;
+    if(!identityCleanup&&Sw_awaitsSignedInSession(source))return null;
     return {route:c,entry:entry,frame:frame,win:source,doc:doc,generation:Sw_documentGeneration(entry,doc),epoch:Sw_epoch};
   }catch{return null}
 }

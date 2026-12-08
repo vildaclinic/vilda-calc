@@ -80,6 +80,18 @@ try {
     // session-reset listener must also clear the visible working form.
     labPersistence.dispatchUserStateCleared({ source: "auth.resetAppSessionState", moduleScope: "lab" });
   }
+  // #1217: in the app shell only the host document runs this reset. A lab
+  // converter panel of this tab that loaded while the shell was locked joins
+  // the session afterwards without a reset of its own and keeps the choice it
+  // read then. When the sign-in clears the choice here, clear it there too.
+  if (t === "fresh-login" && labPersistence && i.top === i) vildaTabPeers().forEach(function(view) {
+    try {
+      var peer = view.VildaLabConverterRuntime && view.VildaPersistence;
+      if (peer && typeof peer.dispatchUserStateCleared === "function") {
+        peer.dispatchUserStateCleared({ source: "auth.resetAppSessionState", moduleScope: "lab" });
+      }
+    } catch(c) { /* A loading or cross-origin panel has nothing to reset. */ }
+  });
 } catch(c) { Ot("resetAppSessionState:lab-converter ("+(t||"")+")",c) }try{var a=i.document&&i.document.getElementById("miniSummaryContent");a&&(a.innerHTML="");var n=i.document&&i.document.getElementById("miniSummary");n&&(n.style.display="none");var r=n&&typeof n.closest=="function"?n.closest(".decor-sidebar"):i.document&&i.document.querySelector(".desktop-layout .decor-sidebar");r&&r.classList.remove("decor-sidebar--has-content")}catch{}try{if(i.parent&&i.parent!==i){var o=i.parent.document,l=o&&o.getElementById("vildaShellDecor");if(l){var d=o.getElementById("miniSummary");d&&d.parentElement&&d.parentElement.removeChild(d),l.classList.remove("decor-sidebar--has-content"),o.documentElement.classList.remove("vilda-decor-has-content")}}}catch{}}function na(t){if(!t)return"";try{const a=new Date(t).getTime();if(!isFinite(a))return"";const n=Date.now()-a,r=Math.round(n/6e4);if(r<1)return"przed chwil\u0105";if(r<60)return r+" min temu";const o=Math.round(r/60);if(o<24)return o+" godz. temu";const l=Math.round(o/24);if(l<7)return l+(l===1?" dzie\u0144 temu":" dni temu");const d=Math.round(l/7);return d<5?d+(d===1?" tydzie\u0144 temu":" tyg. temu"):new Date(t).toLocaleDateString("pl-PL")}catch{return""}}function Lo(){return te||(!i.document||!i.document.body?null:(te=e("button",{type:"button",class:"vilda-auth-logout"}),te.style.display="none",i.document.body.appendChild(te),te))}function Gi(t){if(Lo(),!te)return;const a=te.cloneNode(!1);te.parentNode&&te.parentNode.replaceChild(a,te),te=a,t==="logout"?(te.title="Zablokuj aplikacj\u0119 i wr\xF3\u0107 do listy u\u017Cytkownik\xF3w",te.appendChild(e("span",{class:"vilda-auth-logout-icon","aria-hidden":"true",text:"\u23FB"})),te.appendChild(e("span",{text:"Wyloguj si\u0119"})),te.addEventListener("click",function(){To(),pn();const n=jt();if(n)try{n.lock("manual")}catch{}}),te.style.display="flex"):t==="login"?(te.title="Zaloguj si\u0119 lub prze\u0142\u0105cz na inne konto",te.appendChild(e("span",{class:"vilda-auth-logout-icon","aria-hidden":"true",text:"\u2192"})),te.appendChild(e("span",{text:"Zaloguj si\u0119"})),te.addEventListener("click",function(){i[ha]=!1,Kn(!1),qa("exit-guest-via-corner"),fn(),me()}),te.style.display="flex"):te.style.display="none"}function Ja(){try{var t=i.document&&i.document.getElementById("vildaProBadge");if(!t)return;var a=i.VildaProAccess,n=!!(a&&typeof a.hasAccess=="function"&&a.hasAccess())||!!(a&&typeof a.proDisplayHint=="function"&&a.proDisplayHint());t.style.display="inline-flex",n?(t.setAttribute("data-pro-state","active"),t.textContent="PRO"):(t.setAttribute("data-pro-state","upgrade"),t.textContent="\u2191 PRO")}catch{}}function Do(){try{var t=i.document&&i.document.getElementById("vildaProBadge");if(!t)return;t.style.display="none",t.removeAttribute("data-pro-state")}catch{}}var Zi=!1;function Oo(){if(!Zi&&!(!i.document||typeof i.document.addEventListener!="function")){Zi=!0;try{i.document.addEventListener("vildaProAccessChanged",function(){try{Ja()}catch{}})}catch{}}}Oo();function pn(){if(Ge){try{Ge.abort()}catch{}Ge=null,Kt(!1)}Yi()}function Yi(){if(aa){try{aa.abort()}catch{}aa=null}}let ya=null;function To(){if(!(ya||!i.document))try{var t=i.document.createElement("div");t.className="vilda-logout-overlay",t.setAttribute("role","status"),t.setAttribute("aria-live","polite"),t.setAttribute("aria-label","Trwa wylogowywanie");var a=i.document.createElement("div");a.className="vilda-logout-overlay__spinner",a.setAttribute("aria-hidden","true");var n=i.document.createElement("div");n.className="vilda-logout-overlay__label",n.textContent="Trwa wylogowywanie\u2026",t.appendChild(a),t.appendChild(n),i.document.body.appendChild(t),ya=t}catch{}}function No(){if(ya){try{ya.parentNode&&ya.parentNode.removeChild(ya)}catch{}ya=null}}function qi(){Gi("logout"),Ja();try{i.document&&i.document.documentElement.classList.add("vilda-logged-in")}catch{}}function Bo(){Gi("login")}function fn(){te&&(te.style.display="none")}function Ro(){fn(),Do();try{i.document&&i.document.documentElement.classList.remove("vilda-logged-in")}catch{}}function Ji(){try{i.document&&i.document.documentElement.classList.add("vilda-auth-locked")}catch{}}function Gn(){try{i.document&&i.document.documentElement.classList.remove("vilda-auth-locked")}catch{}}function Xi(){
   if(Rt||!i.document||!i.document.body)return Rt;
   const existing=i.document.getElementById(Oi);
@@ -1758,6 +1770,16 @@ function remSearchCalendarShell() {
   var shell = i.VildaShell;
   return shell && typeof shell.navigate === 'function' && typeof shell.getCurrentRoute === 'function' ? shell : null;
 }
+// #1217: a full navigation starts its document locked. After the vault unlocks, the sign-in form
+// stays busy until it closes ($t), and that close drops any Search return of this document. A
+// Search handoff is therefore read only after the busy sign-in form has closed.
+function remSearchSignInClosing() {
+  try {
+    var vault = jt();
+    if (!Rt || Rt.style.display === 'none' || Rt.getAttribute('data-busy') !== '1' || !vault || !vault.isUnlocked()) return null;
+  } catch { return null; }
+  return new Promise(function (resolve) { i.document.addEventListener('vilda:auth-hidden', function () { resolve(); }, { once: true }); });
+}
 function remSearchCalendarTransferCurrent(descriptor) {
   var ticket = remSearchReturn;
   return !!(descriptor && ticket && ticket.calendarTransfer === descriptor && ticket.token === descriptor.token
@@ -1777,10 +1799,17 @@ async function remSearchGetCalendarTransfer(token) {
   var ticket = remSearchCurrentReturn(token);
   if (ticket && remSearchCalendarTransferCurrent(ticket.calendarTransfer)) return ticket.calendarTransfer;
   if (ticket || !i.VildaSearchNavigation || !i.VildaAuthUI || !i.VildaAuthUI.isBootReady()) return null;
+  var signIn = remSearchSignInClosing();
+  if (signIn) { await signIn; return remSearchGetCalendarTransfer(token); }
   var owner = remReadOwner(), generation = remSearchReturnSequence;
   if (!remReadCurrent(owner)) return null;
   var saved = await i.VildaSearchNavigation.read(token, { consume: false });
-  if (!saved || saved.id !== token || !remReadCurrent(owner) || generation !== remSearchReturnSequence || remSearchReturn) return null;
+  if (!saved || saved.id !== token || !remReadCurrent(owner) || generation !== remSearchReturnSequence) return null;
+  // #1217: the sign-in delivers the calendar address again while the first delivery still reads
+  // this handoff. A read of the same ticket that finished first already owns it, so both deliveries
+  // receive its one descriptor, as a later call would.
+  if (remSearchReturn) return remSearchReturn.token === token && remSearchCalendarTransferCurrent(remSearchReturn.calendarTransfer)
+    ? remSearchReturn.calendarTransfer : null;
   ticket = { token: token, owner: owner, patientId: saved.targetPatientId || null,
     context: remSearchCopyContext(saved.context), parent: saved.parent || null };
   remSearchReturn = ticket;
@@ -1919,6 +1948,13 @@ if (i.document && i.document.addEventListener) {
   i.document.addEventListener('vilda:auth-boot-settled', function () {
     if (remSearchCalendarShell()) { if (i.VildaSearchNavigation) i.VildaSearchNavigation.clear(); return; }
     remSearchRestoreSource().catch(function () {});
+  });
+  // #1217: a full navigation starts its document locked. The same account then signs in again and
+  // this tab's work is restored. Look for the Search source marker once the sign-in form has
+  // closed, as the boot did when the session resumed without a login.
+  i.document.addEventListener('vilda:tab-work-restored', function () {
+    if (remSearchCalendarShell()) return;
+    Promise.resolve(remSearchSignInClosing()).then(function () { return remSearchRestoreSource(); }).catch(function () {});
   });
   if (i.addEventListener) {
     i.addEventListener('pageshow', function () { remSearchRestoreSource().catch(function () {}); });
@@ -7565,7 +7601,18 @@ function vildaTabWorkRestored(event) {
   const userId = event.detail?.userId;
   if (!userId) return;
   pendingTabWorkOwner = userId;
-  if (i.document.readyState === "loading") {
+  // #1217: deferred scripts still run after readyState has become "interactive". A shell panel
+  // can receive the tab's restored work in that interval, before its later modules have
+  // installed. The form is then restored at DOMContentLoaded, as the startup restore is, so
+  // those modules also receive its events.
+  let startupScripts = i.document.readyState === "loading";
+  if (i.document.readyState === "interactive") {
+    try {
+      const entry = i.performance?.getEntriesByType?.("navigation")?.[0];
+      startupScripts = (entry ? entry.domContentLoadedEventStart : i.performance?.timing?.domContentLoadedEventStart) === 0;
+    } catch { /* Without navigation timing the form is restored at once, as before. */ }
+  }
+  if (startupScripts) {
     i.document.addEventListener("DOMContentLoaded", vildaHydrateTabWork, {once:true});
   } else {
     vildaHydrateTabWork();

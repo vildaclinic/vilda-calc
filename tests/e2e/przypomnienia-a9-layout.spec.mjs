@@ -58,7 +58,9 @@ test.describe('Nagłówek globalnej karty w poprzedniej wersji', () => {
     for (const embedded of [false, true]) {
       let frame = page;
       if (embedded) {
-        await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/app.html#/start')); frame = await shellFrame(page); await readyForPatient(frame);
+        // The current release starts every full document locked and signs in again (#1217); the previous release keeps
+        // the session across a full navigation, so this block still only navigates.
+        await page.goto('/app.html#/start'); frame = await shellFrame(page); await readyForPatient(frame);
         await expect(page.locator('body > header')).toBeVisible();
         expect((await page.locator('body > header').boundingBox()).height).toBeGreaterThan(40);
         await expect(frame.locator('body > header')).toBeHidden();

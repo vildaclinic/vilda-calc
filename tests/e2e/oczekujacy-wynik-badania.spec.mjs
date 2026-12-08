@@ -3,7 +3,8 @@ import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaWynikOczekujacy, otworzBadaniaGabinetu } from '../support/oczekujacy-wynik-karta.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-OCZEKUJACE-WYNIKI (decyzje właściciela 2026-11-15) — strona karty pacjenta. „Opisz wynik” przy oczekującym wyniku
 // zapisuje wynik opisowy (np. biopsja, USG) operacją sejfu saveReminderOutcome — tą samą co „Dodaj wynik do kartoteki”
@@ -147,7 +148,15 @@ for (const poprzednia of [false, true]) {
         } else {
           const otworz = wiersz.getByRole('link', { name: 'Wpisz wynik', exact: true });
           await expect(otworz).toHaveAttribute('href', `przelicznik-jednostek.html?oczekujacy=${id}`);
-          await otworz.click();
+          // Samodzielna strona otwiera Jednostki lab. jako nowy dokument, który startuje zablokowany: to samo fikcyjne
+          // konto loguje się ponownie (#1217). W powłoce przejście zostaje w tym samym dokumencie.
+          if (shell) await otworz.click();
+          else {
+            await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+              await otworz.click();
+              await page.waitForURL(/\/przelicznik-jednostek\.html\?oczekujacy=/, { timeout: 20_000 });
+            });
+          }
         }
         await expect(page).toHaveURL(shell ? /\/app\.html#\/lab/ : /\/przelicznik-jednostek\.html\?oczekujacy=/, { timeout: 20_000 });
         const lab = shell ? await shellFrame(page, 'Jednostki laboratoryjne') : page;

@@ -131,6 +131,16 @@ nie zapisuje jawnego zapytania ani kopii rekordów. Globalny znacznik epoki UI
 w natywnym `sessionStorage` jest losową wartością bez danych konta lub pacjenta.
 Odtworzenie istniejącej sesji pozwala wrócić po przeładowaniu; świeże logowanie,
 blokada, tryb gościa i nowa zwykła nawigacja unieważniają stary kontekst.
+Od #1217 klucz sejfu żyje tylko w pamięci dokumentu, więc oba przejścia
+(do Terminarza i z powrotem) startują zablokowane, a to samo konto loguje się
+ponownie. Pierwsze w dokumencie zalogowanie konta, które kontynuuje
+zapieczętowaną pracę tej karty (`VildaPrzerwanaPraca.continuesTabWork`),
+zachowuje szyfrogram i znacznik epoki, jak dawniej odtworzenie sesji;
+zablokowany start strony z tym modułem zostawia je do tej decyzji. Inne konto,
+karta bez pracy tego konta, drugie logowanie w tym samym dokumencie, blokada,
+wylogowanie i tryb gościa nadal je unieważniają. Terminarz i strona źródłowa
+czytają szyfrogram dopiero po zamknięciu formularza logowania; strona źródłowa
+szuka znacznika powrotu po `vilda:tab-work-restored`, jak dawniej przy starcie.
 
 Kalendarz może odczytać szyfrogram bez zużycia. Dopiero właściwa strona
 źródłowa zużywa go raz przed odtworzeniem Szukaj. Obsługiwane są jawny powrót,

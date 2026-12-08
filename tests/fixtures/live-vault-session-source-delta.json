@@ -310,5 +310,21 @@
         "after": "hasCurrentRenalMeasurements:hasCurrentRenalMeasurements,"
       }
     ]
+  },
+  "inline_ustawienia_04.js": {
+    "baseSHA256": "33f09e4292564cd6093461dcf88a06feacb834eeb5f9f20e651c24abe6c123e7",
+    "integratedSHA256": "6e17a11f5ccd30ff4bcaa8c30c92f31c8040e12f1e5968f10d8d6021893b2cc2",
+    "changes": [
+      {
+        "offset": 8425,
+        "before": "t.onUnlock(re)",
+        "after": "t.onUnlock(/* #1217: w nasluchu onUnlock odblokowanie nie jest jeszcze zakonczone (isUnlockSettled() false), wiec ten odczyt statusu kopii wychodzi \"route-unavailable\"; po nim drugi, juz po zakonczeniu odblokowania - jak na audyt, gdzie ponawialy go zegary strony (250/1500 ms), ktore w zimnym dokumencie mijaja przed zalogowaniem */function(){Promise.resolve(re()).then(re,re)})"
+      },
+      {
+        "offset": 56439,
+        "before": "t.onUnlock(me)",
+        "after": "t.onUnlock(/* #1217: w nasluchu onUnlock odblokowanie nie jest jeszcze zakonczone (isUnlockSettled() false), wiec ten odczyt statusu kopii wychodzi \"route-unavailable\"; po nim drugi, juz po zakonczeniu odblokowania - jak na audyt, gdzie ponawialy go zegary strony (250/1500 ms), ktore w zimnym dokumencie mijaja przed zalogowaniem */function(){Promise.resolve(me()).then(me,me)})"
+      }
+    ]
   }
 }

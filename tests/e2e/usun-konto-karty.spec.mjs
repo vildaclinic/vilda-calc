@@ -6,8 +6,9 @@
 // podpowiedzi czekania; przy dwóch kontach „Kto się loguje?” z banerem tylko z drugim kontem, pamięć PRO usuniętego
 // konta unieważniona raz, logowanie w toku w trzeciej karcie kończy się komunikatem odmowy w formularzu (bez banera),
 // blokady manual i idle — bez banera, ustawienia kopii zapasowej usuniętego konta usunięte, drugiego konta bez zmian.
-// Dziennik dostępu działa przez całą sesję także po przywróceniu sesji: po przeładowaniu z modułem dziennika wczytanym,
-// gdy sejf jest już odblokowany (bazy dziennika nie ma), wpis odblokowania zakłada bazę i zdarzenia sesji są zapisane.
+// Dziennik dostępu działa przez całą sesję także wtedy, gdy moduł dziennika wczytuje się po odblokowaniu sejfu: po
+// przeładowaniu konto loguje się ponownie, zanim moduł dziennika się wczyta (bazy dziennika nie ma; odblokowanie daje
+// logowanie, nie przywrócenie sesji, #1217), wpis odblokowania zakłada bazę i zdarzenia sesji są zapisane.
 // Wyrocznia baz: pełna lista baz przeglądarki po „Usuń konto” — tylko bazy wspólne, żadna baza wspólna sprzed usunięcia
 // nie znika (opis w module). Konto bez biblioteki szablonów. Scenariusze, literały i własny serwer plików repozytorium
 // (port przydzielany przez system, start w teście, zamknięcie w finally) w tests/support/usun-konto-karty-chromium.mjs.
@@ -37,7 +38,7 @@ test.describe('Sejf: „Usuń konto” przy drugiej karcie i w aplikacji zainsta
     });
   }
 
-  test('dziennik dostępu po przywróceniu sesji: bazy dziennika nie ma, moduł dziennika wczytany, gdy sejf jest już odblokowany — wpis odblokowania zakłada bazę, jeden wpis odblokowania, zdarzenie sesji zapisane, dziennik spójny', async ({ context }) => {
+  test('dziennik dostępu po zalogowaniu w czasie wczytywania modułu dziennika: bazy dziennika nie ma, moduł dziennika wczytany, gdy sejf jest już odblokowany logowaniem — wpis odblokowania zakłada bazę, jeden wpis odblokowania, zdarzenie sesji zapisane, dziennik spójny', async ({ context }) => {
     test.setTimeout(60_000);
     const serwer = await startSerwer();
     try {

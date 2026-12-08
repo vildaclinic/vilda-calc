@@ -104,13 +104,27 @@ function Dzz(akcja) {
     d(e);
   }
 }
+var Dzzimny = false;
 try {
-  document.addEventListener("vilda:patient-loaded", function () { setTimeout(Dzstart, 450); });
+  document.addEventListener("vilda:patient-loaded", function () { Dzzimny = false; setTimeout(Dzstart, 450); });
   setTimeout(Dzstart, 900);
   // #1217: po pełnej nawigacji dokument startuje zablokowany (start powyżej nie ma sejfu ani pacjenta karty),
   // a po zalogowaniu nie ma vilda:patient-loaded. Odroczone odtworzenie sesji głównej wpisuje punkty i rysuje
   // tabelę, zanim ustawi płeć. Po nim: tabela od nowa z bieżącą płcią i odczyt dziennika — jak na audyt.
+  // Tylko w takim zimnym dokumencie. vilda:main-session-restored wysyła każde odtworzenie sesji głównej, także
+  // przy każdym przejściu Start → DocPro w powłoce; tam (dokument już zalogowany) monitor zostaje przy liście
+  // z odtworzenia i nie czyta dziennika, jak na audyt. Nasłuch uzbraja więc vilda:tab-work-restored tego dokumentu
+  // (faza przechwytywania na window: odtworzenie może ruszyć w trakcie tego zdarzenia), gdy karta ma sesję główną
+  // do odtworzenia; zużywa go pierwsze vilda:main-session-restored. Wczytanie pacjenta (własny odczyt dziennika
+  // po vilda:patient-loaded) i wyczyszczenie stanu konta rozbrajają nasłuch.
+  window.addEventListener("vilda:tab-work-restored", function () {
+    var P = window.VildaPersistence;
+    try { Dzzimny = !!(P && typeof P.readMainSession == "function" && P.readMainSession()); } catch (e) { Dzzimny = false; }
+  }, true);
+  document.addEventListener("vilda:user-state-cleared", function () { Dzzimny = false; });
   document.addEventListener("vilda:main-session-restored", function () {
+    if (!Dzzimny) return;
+    Dzzimny = false;
     setTimeout(function () { try { l(); } catch (e) { d(e); } Dzstart(); }, 0);
   });
 } catch (e) { /* bez dokumentu (testy) */ }

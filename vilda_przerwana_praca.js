@@ -1140,10 +1140,12 @@
 
   // Read-only, for the sign-in reset: this tab holds a sealed checkpoint of this
   // account's work that restoreTabAfterUnlock will open. Nothing is decrypted or consumed.
+  // Like that restore, only the unlocked account's sealed-work session continues it:
+  // a one-time session or a guest does not.
   function continuesTabWork(userId) {
     const envelope = coldStored();
-    return !!userId && envelope?.v === 1 && envelope.userId === userId && envelope.tabId === karta() &&
-      Date.parse(envelope.expiresAtISO) > Date.now();
+    return !!userId && activeIdentity() === userId && envelope?.v === 1 && envelope.userId === userId &&
+      envelope.tabId === karta() && Date.parse(envelope.expiresAtISO) > Date.now();
   }
 
   function restoreTabAfterUnlock() {

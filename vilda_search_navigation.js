@@ -13,6 +13,25 @@
     'regulamin.html', 'steroidy.html', 'subskrypcja.html', 'terminarz.html', 'ustawienia.html'];
   var ROUTES = ['start', 'docpro', 'lab', 'klirens', 'terminarz'];
   var stores = new Set(), vault = null, ready = false, generation = 0, pending = null, known = null;
+  // #1217: a full navigation starts its document locked. Signing in again as the same account
+  // continues this tab's sealed work (VildaPrzerwanaPraca) where the session used to resume
+  // without a login (trigger 'restore'). Keep this tab's handoff through that first sign-in of
+  // the document, as the resumed session did. Another account, a tab without this account's
+  // sealed work, a second sign-in in the same document, guest mode, a lock and a logout still
+  // clear it. The ciphertext stays bound to its account, tab, marker and expiry (read()).
+  var signedIn = false, carried = null;
+  function continuesTabWork(detail) {
+    try {
+      var work = root.VildaPrzerwanaPraca, userId = detail && detail.userId;
+      return !!(userId && work && typeof work.continuesTabWork === 'function' && work.continuesTabWork(userId) === true);
+    } catch (_) { return false; }
+  }
+  // Until the first sign-in decides, a locked boot of a page that continues sealed tab work
+  // leaves the encrypted handoff in place.
+  function awaitsSignIn() {
+    var work = root.VildaPrzerwanaPraca;
+    return !signedIn && !!(work && typeof work.continuesTabWork === 'function');
+  }
 
   function error(code) { var value = new Error('Nie udało się zachować powrotu do wyszukiwania.'); value.code = code; return value; }
   function text(value, maximum, nullable) {
@@ -121,6 +140,10 @@
   }
   function guest() { return !!(root.VildaAuthUI && typeof root.VildaAuthUI.isGuestMode === 'function' && root.VildaAuthUI.isGuestMode()); }
   function resetUnlocked() {
+    // The sign-in reset (vilda:user-state-cleared) that the continuing account's unlock
+    // notification starts synchronously belongs to that same sign-in.
+    var account = carried && vault && vault.isUnlocked() && !guest() && vault.getCurrentUser();
+    if (account && account.userId === carried) return;
     clearOwner(); ready = !!(vault && vault.isUnlocked() && !guest());
     if (ready) try { storage(); marker(true); } catch {}
   }
@@ -133,14 +156,22 @@
     candidate.onLock(function () { if (vault === candidate) clearOwner(); });
     candidate.onUnlock(function (detail) {
       if (vault !== candidate) return;
-      if (!detail || detail.trigger !== 'restore') clearOwner();
+      var restored = !!detail && detail.trigger === 'restore';
+      var resumed = !restored && !signedIn && continuesTabWork(detail);
+      signedIn = true;
+      if (!restored && !resumed) clearOwner();
       else { generation++; pending = null; known = null; }
+      if (resumed) {
+        carried = detail.userId;
+        Promise.resolve().then(function () { carried = null; });
+      }
       ready = !guest();
       if (ready) try { storage(); marker(true); } catch {}
     });
     // An already unlocked vault may have missed a fresh-login notification.
     // Preserve nothing from that unknown lifecycle; new prepare calls are safe.
     if (candidate.isUnlocked()) {
+      signedIn = true;
       clearOwner(); ready = !guest();
       if (ready) try { storage(); marker(true); } catch {}
     }
@@ -222,7 +253,8 @@
       if (event.detail && event.detail.guest === true) clearOwner();
     });
     root.document.addEventListener('vilda:auth-boot-settled', function () {
-      bind(); if (!vault || !vault.isUnlocked() || guest()) clearOwner();
+      bind();
+      if (!vault || guest() || !vault.isUnlocked() && !awaitsSignIn()) clearOwner();
     });
   }
 })(typeof window !== 'undefined' ? window : typeof globalThis !== 'undefined' ? globalThis : null);

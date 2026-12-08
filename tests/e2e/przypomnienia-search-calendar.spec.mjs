@@ -127,7 +127,9 @@ async function fictionalWriter(page) {
   const userId = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
   const writer = await page.context().newPage();
   await fixturePreferences(writer);
-  await writer.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // The page clock belongs to the whole browser context, and the search fixture already runs it on the clinical day
+  // (the post-login clear deadline must elapse, #1217). Setting it again here would move it behind the fixture's saved
+  // records, so the writer's later saves would look older than them.
   await writer.goto('/index.html', { waitUntil: 'load' });
   await writer.waitForFunction(() => window.VildaAuthUI?.isBootReady());
   if (!await writer.evaluate(() => window.VildaVault.isUnlocked())) {
