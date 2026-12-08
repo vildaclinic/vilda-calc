@@ -49,6 +49,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
    nie mogą sugerować, że to robi.
 9. **Plan opieki to nie IPOM.** Nie używaj nazwy „Indywidualny Plan Opieki Medycznej”, bo to dokument POZ
    prowadzony w P1 (rozporządzenie § 2 ust. 4 pkt 6a i § 50a).
+10. **„Edytuj wizytę” zostaje.** Zapisana wizyta w „Tylko odczyt” zawsze ma w „Opcjach” nagłówka karty
+    „Edytuj wizytę z …” (decyzja właściciela z 2026-12-08). To udokumentowana droga poprawki zapisanej
+    wizyty: poprawka powstaje w otwartej wizycie jako nowa wersja zapisu (pkt 1 i 6). Nie ukrywaj tej opcji
+    ani nie ograniczaj jej czasem w ramach wdrażania zasad EDM. Kierunek zmian to przyczyna poprawki (R-03)
+    i pełna historia wersji (R-04), a nie brak edycji. Brak tej opcji przy zapisanej wizycie to błąd
+    (P-KARTA-PO-ODSWIEZENIU).
 
 ## 3. Reguły do brania pod uwagę
 
