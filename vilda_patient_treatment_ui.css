@@ -924,7 +924,7 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit[aria-disabled="true"] {
   max-width: min(340px, calc(100vw - 32px));
   padding: var(--space-8px) var(--space-12px);
   border-radius: var(--radius-8, 8px);
-  background: #14393d;
+  background: var(--text-heading);
   box-shadow: 0 6px 18px rgba(20, 57, 61, .2);
   color: #fff;
   font-size: 14px;
@@ -1440,7 +1440,7 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
     line-height: inherit;
     text-decoration: underline;
     text-underline-offset: 2px;
-    z-index: 1;
+    z-index: var(--z-raised);
   }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit::after {
     content: "";

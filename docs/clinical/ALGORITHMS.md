@@ -48854,7 +48854,9 @@ węższym; powody nieaktywnych przycisków tylko w dymkach (bez notek).
 - *DocPro* (`gh_therapy_monitor.js`, decyzja E): w otwartej wizycie Gabinetu „Usuń” punktu z wcześniejszej wizyty jest
   nieaktywny (`aria-disabled`, `data-gh-wczesniejszy`) z dymkiem „Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie
   pacjenta: Edytuj › Unieważnij punkt.”. Dymek ma `position: fixed` (tabela monitora przewija się w poziomie i ucinałaby
-  go pod ostatnim wierszem): pod przyciskiem, a bez miejsca w oknie — nad nim. Usunięcie sprawdza to jeszcze raz (także po oknie potwierdzenia); odczyt wizyt
+  go pod ostatnim wierszem): pod przyciskiem, a bez miejsca w oknie — nad nim. Współrzędne to jedyny zapis stylu elementu
+  w dymku (`cssText`; fixture P-STYLE `tests/fixtures/style-elementow.json`: `gh_therapy_monitor.js` 212 → 213 — klasa
+  nie poda położenia zależnego od przycisku). Usunięcie sprawdza to jeszcze raz (także po oknie potwierdzenia); odczyt wizyt
   w toku albo błąd — odmowa „Nie usunięto: nie udało się sprawdzić, z której wizyty jest punkt. Spróbuj ponownie.”
   i ponowny odczyt. Zmiana wizyty (`vilda:home-encounter-changed`, zmiana wartości `data-docpro-visit-mode`) czyta wizyty
   od nowa, a do odpowiedzi zostaje poprzedni wynik (bez mignięcia dymków). Strażnik wizyty DocPro wpisuje ten atrybut
@@ -48903,7 +48905,9 @@ w pozostałych plikach e2e — na punktach dodanych w tej wizycie albo w warianc
 i `gh-docpro-edycja-lustro-spozycia.spec.mjs` — punkty fikstury są też w pierwszej zapisanej wizycie pacjenta). Asercje
 notki bloku zamienione na dymki. Test stanu 6 (`home-gabinet-gh-punkty.spec.mjs`) odmawia odczytów wizyt bloku aż do
 stanu 6 — blok czyta tę samą listę także dla śladów unieważnień. Telefon: wiersz tabeli ma `position: relative`
-(kotwica dymku „Edytuj”), więc „Edytuj” ma `z-index: 1` — pole dotyku 44 px nie jest zasłonięte następnym wierszem.
+(kotwica dymku „Edytuj”), więc „Edytuj” ma `z-index: var(--z-raised)` — pole dotyku 44 px nie jest zasłonięte
+następnym wierszem. Unit: `care-plan-auth-ui-boundary` i `lab-assessment-history` wyciągają z `vilda_auth_ui.js` także
+`GhUniewaznienieNotatka` i `GhUniewaznienieTresc`.
 
 **Wersje.** `vilda_gh_punkty_karta.js` 6 → 7 (wersja modułu bez zmian: 2), `gh_therapy_monitor.js` 75 → 76,
 `vilda_auth_ui.js` 603 → 604, `vilda_patient_treatment_ui.css` 9 → 10; wstrzykujące `vilda_patient_treatment_ui.js`

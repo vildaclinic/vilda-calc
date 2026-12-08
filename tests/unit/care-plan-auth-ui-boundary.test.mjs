@@ -51,7 +51,9 @@ function fixture() {
     oe: host => { host.textContent = ''; }, Me: { observation: { label: 'Obserwacja', color: '#000', bg: '#fff' } },
     gn: () => null, Jo: value => value.title, na: value => value,
     Lh3SavedAssessment: vi.fn(), HrSavedReference: vi.fn(), ClcrNotesCard: vi.fn() };
-  const names = ['CareNoteDestination', 'CareLegacyReminderPlan', 'CareReadNoteAccess', 'CareDeleteCheckedNote', 'CareShowReadOnlyNote', 'ga', 'Xo'];
+  // GhUniewaznienie*: P-GH-UNIEWAZNIENIE helpers used by CareNoteDestination and the Notes list.
+  const names = ['GhUniewaznienieNotatka', 'GhUniewaznienieTresc', 'CareNoteDestination', 'CareLegacyReminderPlan', 'CareReadNoteAccess',
+    'CareDeleteCheckedNote', 'CareShowReadOnlyNote', 'ga', 'Xo'];
   const code = 'const {' + Object.keys(deps).join(',') + '}=deps; var CareEditorSequence=0;\n' + names.map(functionSource).join('\n') + '\nreturn {' + names.join(',') + '};';
   const api = new Function('deps', code)(deps);
   const host = document.createElement('section'); document.body.appendChild(host);

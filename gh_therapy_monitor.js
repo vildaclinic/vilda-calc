@@ -839,15 +839,12 @@
     const nad = b.bottom + ODSTEP + h > vh - MARGINES && b.top - ODSTEP - h >= MARGINES;
     const top = nad ? b.top - ODSTEP - h : b.bottom + ODSTEP;
     const left = Math.max(MARGINES, Math.min(b.right - w, vw - MARGINES - w));
+    // Przodek z transform albo filter zmienia blok zawierający position: fixed — przesunięcie tego bloku względem okna.
+    const r = tip.getBoundingClientRect(), cs = getComputedStyle(tip);
+    const dx = r.left - (parseFloat(cs.left) || 0), dy = r.top - (parseFloat(cs.top) || 0);
     tip.classList.toggle('gh-tip--nad', nad);
-    tip.style.left = Math.round(left) + 'px';
-    tip.style.top = Math.round(top) + 'px';
-    // Przodek z transform albo filter zmienia blok zawierający position: fixed — korekta o rzeczywiste przesunięcie.
-    const r = tip.getBoundingClientRect(), dx = left - r.left, dy = top - r.top;
-    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
-      tip.style.left = Math.round(left + dx) + 'px';
-      tip.style.top = Math.round(top + dy) + 'px';
-    }
+    // Jedyny zapis stylu elementu w dymku: współrzędne zależą od położenia przycisku (P-STYLE: wyjątek — klasa ich nie poda).
+    tip.style.cssText = 'left:' + Math.round(left - dx) + 'px;top:' + Math.round(top - dy) + 'px';
   }
   function ghUmiescWidoczneDymki() {
     document.querySelectorAll('.gh-tipwrap').forEach((wrap) => {
