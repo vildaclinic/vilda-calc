@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.703';
+const SW_VERSION = '1.1.704';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2130,6 +2130,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_reminders.css?v=2',
   '/vilda_home_reminders.css?v=3',
   '/vilda_home_reminders.css?v=4',
+  '/vilda_home_reminders.css?v=5',
   '/vilda_home_reminders_runtime.js?v=1',
   '/vilda_home_reminders_runtime.js?v=2',
   '/vilda_home_reminders_runtime.js?v=3',
@@ -3782,6 +3783,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=13',
   '/vilda_patient_treatment_ui.js?v=14',
   '/vilda_patient_treatment_ui.js?v=15',
+  '/vilda_patient_treatment_ui.js?v=16',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -3795,6 +3797,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=2',
   '/vilda_gh_punkty_karta.js?v=3',
   '/vilda_gh_punkty_karta.js?v=4',
+  '/vilda_gh_punkty_karta.js?v=5',
   '/vilda_home_patient_native_note.js?v=1',
   '/vilda_home_patient_native_note.js?v=2',
   '/vilda_home_patient_native_note.js?v=3',
@@ -3929,6 +3932,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=312',
   '/vilda_vault.js?v=313',
   '/vilda_vault.js?v=314',
+  '/vilda_vault.js?v=315',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -3993,6 +3997,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=596',
   '/vilda_auth_ui.js?v=597',
   '/vilda_auth_ui.js?v=598',
+  '/vilda_auth_ui.js?v=599',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -8453,8 +8458,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-31f50a6c4b04.json",
-  "sha256": "31f50a6c4b0497810ae36924e2e8762d64b02f4eabba496d840fb2d8fe01fbe8",
+  "url": "/runtime/visit-ui-precache/precache-dbe090813420.json",
+  "sha256": "dbe090813420df96f3c6d1a45bd29225947456a5703cb47af0cdceae14833ace",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=6",
@@ -8585,16 +8590,16 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "db7bc5949b6220ec98daaa0885bd045bf60645cb2b0f67b76b1d145495bea071"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=15",
-      "sha256": "74511b3c4a61e91ddc17a58b4f4518ed67bcd6a7b77e86d369ff911d165f20e3"
+      "url": "/vilda_patient_treatment_ui.js?v=16",
+      "sha256": "d9afb63678d9963c3a9171fb1f6525d6ae96369c6018f864008a2cd282119f45"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=9",
       "sha256": "df0ad30959cf1d2e11a6a51bfdb2f55a9f5518f7780cb74db55a980d61dab2e9"
     },
     {
-      "url": "/vilda_gh_punkty_karta.js?v=4",
-      "sha256": "409b4e40b3f9fc0355a0fa2ddcbd15949d16c411ab2ce8c15a0fb962557d910e"
+      "url": "/vilda_gh_punkty_karta.js?v=5",
+      "sha256": "edd2399af2988edcbc0720408b99076e6fd48a104108e0884c3d3f2e97a9114a"
     },
     {
       "url": "/vilda_home_patient_native_note.js?v=3",
@@ -8625,8 +8630,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "bd829c811dfc43f2886ed763049b78c7f463c5e1f3705103a0c61a565dc01d4c"
     },
     {
-      "url": "/vilda_home_reminders.css?v=4",
-      "sha256": "ff037c20c56ea08d6e740406168c5b1842dac021558495078d5dbaec04b282af"
+      "url": "/vilda_home_reminders.css?v=5",
+      "sha256": "27c1b3fa3d9d4b63e08d9689e01048d07993833a584f8051c28541d259bee591"
     },
     {
       "url": "/vilda_home_reminders_runtime.js?v=5",
@@ -8646,7 +8651,7 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/vilda_home_gabinet_start.js?v=21",
-      "sha256": "23fed31654d42c79ab8080382a268035258a72210c9b341d23cd932f2a50a234"
+      "sha256": "a20d1d368f8a47ca7e71a6ddd6903f1d9a6b61fb8f458df1d07e6d9293cb1855"
     },
     {
       "url": "/vilda_home_encounter.js?v=20",

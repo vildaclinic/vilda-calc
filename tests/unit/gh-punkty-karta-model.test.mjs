@@ -422,8 +422,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.',
       'Brak zapisanych pomiarów do wyboru.']);
     expect(T.zapisanyWPunkcie('XYZ')).toBe('XYZ (zapisany w punkcie)');
-    // Sonda K0, C3 — decyzja 11 A (2026-12-04), tekst przyjęty; P-4 — teksty okna wstecznego w otwartej wizycie.
-    expect(T.ostatniWWizycie).toBe('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+    // Sonda K0, C3 — decyzja 11 A (2026-12-04); od R-01 (2026-12-07) tekst bez odesłania do „Tylko odczyt”, do akceptacji
+    // właściciela; P-4 — teksty okna wstecznego w otwartej wizycie.
+    expect(T.ostatniWWizycie).toBe('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
     expect([T.podtytulWstecznyWizyta('Fikcyjny Antoni'), T.notkaWizyta, T.statusWizyta('Kontynuacja leczenia', '7 l. 6 mies.')]).toEqual([
       'Fikcyjny Antoni · uzupełnienie dokumentacji', 'Zapisze się z wizytą po zamknięciu okna.',
       'Dodano: Kontynuacja leczenia, 7 l. 6 mies. Wpisz kolejny punkt.']);
@@ -627,7 +628,7 @@ describe('rata 3 — stan działań: wsteczny, „Edytuj”, usuwanie (tabela st
   it('C3 (sonda K0): w otwartej wizycie usunięcie ostatniego punktu nieaktywne z powodem; w „Tylko odczyt” — aktywne', () => {
     const jeden = [R1[0]];
     expect(M.stanDzialan(we({ lista: jeden }))).toMatchObject({ kanal: 'wizyta', edycjaWierszy: { aktywne: true, powod: null },
-      usuwanie: { aktywne: false, powod: 'Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' } });
+      usuwanie: { aktywne: false, powod: 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.' } });
     expect(M.stanDzialan(odczyt({ lista: jeden }))).toMatchObject({ kanal: 'poprawka', usuwanie: { aktywne: true, powod: null } });
   });
 });
@@ -1116,7 +1117,7 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
     expect(us(L, 's', { kanal: 'poprawka' })).toEqual({ ok: true, punkt: L[0], lista: [] });
     // Odmowa przy kliknięciu (decyzja P-7, A6) — „Nie usunięto:”; powód nieaktywnego „Usuń punkt” (stanDzialan) bez przedrostka.
     expect(us(L, 's', { kanal: 'wizyta' })).toEqual({ ok: false, kod: 'ostatni-w-wizycie', pola: [],
-      komunikat: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' });
+      komunikat: 'Nie usunięto: jedynego punktu na liście nie można usunąć.' });
     expect(us(R1, 'r1-7', { kanal: 'wizyta' }).ok).toBe(true);
   });
   it('D7–D8, odcisk, brak punktu, uszkodzone — wszystkie odmowy zaczynają się od „Nie usunięto:”', () => {
@@ -1138,14 +1139,14 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
 // Okno stosuje tekstUsuniecia do każdej odmowy operacji usunięcia (odmowaZmiany, o.rodzajZapisu — test na źródle niżej).
 describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty przerwanego zapisu, historii i blokady', () => {
   const U = T.odmowyUsuniecia;
-  it('warianty tekstów kanałów dosłownie (teksty przyjęte 2026-12-04); każdy zaczyna się od „Nie usunięto:”', () => {
+  it('warianty tekstów kanałów dosłownie (teksty przyjęte 2026-12-04, ostatniWWizycie z 2026-12-07); każdy zaczyna się od „Nie usunięto:”', () => {
     expect(U).toEqual({
       blad: 'Nie usunięto: nie udało się zapisać zmiany. Spróbuj ponownie.',
       bladListy: 'Nie usunięto: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.',
       innaLista: 'Nie usunięto: lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.',
       zablokowana: 'Nie usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.',
       brakModulow: 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę.',
-      ostatniWWizycie: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' });
+      ostatniWWizycie: 'Nie usunięto: jedynego punktu na liście nie można usunąć.' });
     expect(Object.isFrozen(U)).toBe(true);
     // Wariant listy zmienionej w innym miejscu nie mówi o dodawaniu punktu (tekst raty 2: „Punkt dodasz w DocPro…”).
     expect(T.innaLista).toContain('Punkt dodasz');
