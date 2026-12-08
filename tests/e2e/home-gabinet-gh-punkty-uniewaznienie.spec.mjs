@@ -98,8 +98,9 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   // U3: wiersz przekreślony w porządku wieku ze znaczkiem i drugą linią; metryka z liczbą unieważnionych.
   await expect.poll(() => invalidated(frame), { timeout: 15_000 }).toEqual([{ id: 'fikc-uw-3', chip: 'Unieważniony',
     struck: 'line-through', line: 'Unieważniono 03.12.2026 · Przyczyna: Dawki nie zmieniono · zobacz w Notatkach' }]);
-  expect(await activeIds(frame)).toEqual(['fikc-uw-2', 'fikc-uw-1']);
-  expect(await block.locator('tbody tr').evaluateAll(rows => rows.map(row => row.dataset.ghPointId || row.dataset.ghInvalidatedId
+  // Seria przebudów Karty po zapisie wizyty wyjmuje blok na chwilę z dokumentu — odczyty jednorazowe trafiałyby w tę chwilę.
+  await expect.poll(() => activeIds(frame)).toEqual(['fikc-uw-2', 'fikc-uw-1']);
+  await expect.poll(() => block.locator('tbody tr').evaluateAll(rows => rows.map(row => row.dataset.ghPointId || row.dataset.ghInvalidatedId
     || (row.matches('.vpt-ghp-uw2') ? 'linia' : '?')))).toEqual(['fikc-uw-3', 'linia', 'fikc-uw-2', 'fikc-uw-1']);
   await expect(block.locator('.vpt-ghp-meta')).toContainText('2 · 1 unieważniony · najnowsze na górze');
   // Unieważniony punkt nie ma „Edytuj”.
