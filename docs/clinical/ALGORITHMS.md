@@ -37322,7 +37322,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Wersje.** `vilda_home_gabinet.js` 42 (pakiet UI wizyt przebudowany); SW 1.1.710 → 1.1.711 (numery 1.1.708, 1.1.709 i 1.1.710 nadały równolegle #1226, #1228 i #1229).
 
-**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Treść § 2 pkt 10 w instrukcji EDM.
+**Akceptacja (2026-12-08).** Właściciel zaakceptował brzmienie § 2 pkt 10 w instrukcji EDM. Zmiana scalona w #1227.
 
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
