@@ -37407,6 +37407,30 @@ Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartote
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Usunięcie nieużywanego już kodu indeksu dat wizyt z `vilda_vault.js` (wymaga zmiany w `vilda-source`) — osobny PR.
 
+## Gabinet: „Dzisiejsze wizyty” pokazują oznaczenia z Terminarza (P-DZISIEJSZE-WIZYTY-STATUS, SW 1.1.718, `vilda_home_gabinet_start.js` 24, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko wygląd wierszy kafla „Dzisiejsze wizyty” na ekranie Gabinetu i liczba przy jego tytule. Obliczenia, progi, normy, treść wizyt, zapis do sejfu, synchronizacja, kopie i eksport bez zmian. `vilda_vault.js` i Terminarz bez zmian.
+
+**Zgłoszenie (2026-12-08).** Kafel „Dzisiejsze wizyty” nie reagował na oznaczenie wizyty w Terminarzu jako wykonanej, „nie zgłosił się” albo na jej usunięcie.
+
+**Przyczyna.** Terminarz zapisuje oznaczenie w samym wpisie wizyty: „Wykonane” ustawia `completedAtISO`, „Nie zgłosił się” ustawia `noShowAtISO` (i czyści `completedAtISO`), „Cofnij” czyści oba. Start dostaje sygnał zapisu i ponownie czyta dzisiejsze wizyty, ale `renderSchedule` nie patrzył na te pola, więc wiersz wyglądał jak wizyta zaplanowana. Usunięcie działało: w powłoce z fikcyjnym kontem usunięta wizyta znikała przy powrocie i na żywo.
+
+**Decyzja właściciela (2026-12-08, wariant A).** Wiersz zostaje na swoim miejscu w kolejności godzin i pokazuje oznaczenie jak w Terminarzu:
+
+- wykonana — godzina, nazwisko i powód szare, powód przekreślony, w miejscu przycisku „✓ wykonana”;
+- nie zgłosił się — wiersz w czerwieni Terminarza (#c2271d), powód przekreślony, napis „nie zgłosił się”; przy pacjentce z płcią „F” w kartotece „nie zgłosiła się”. Gdy wpis ma oba pola, wygrywa „nie zgłosił się”, jak w Terminarzu;
+- przy obu oznaczeniach znika „Nowa wizyta”. „Kontynuuj wizytę” i „Kontynuuj edycję” zostają, gdy pacjent ma otwartą wizytę w Gabinecie — oznaczenie w Terminarzu nie chowa niezapisanych danych;
+- liczba przy tytule pokazuje wizyty do przyjęcia (bez oznaczenia), z opisem „Do przyjęcia: N” dla czytnika ekranu. Pojawia się jak dotąd, gdy dzisiejszych wizyt jest więcej niż 3;
+- na komputerze dłuższa lista zaczyna się od pierwszej wizyty do przyjęcia; na telefonie lista się nie przewija.
+
+**Przypadek syntetyczny.** Fikcyjny Antoni i Fikcyjna Beata, sześć dzisiejszych wizyt (08:30, 09:15, 10:00, 11:30, 13:00, 14:00). W Terminarzu: 08:30 „Wykonane”, 09:15 „Nie zgłosił się” (Beata), 13:00 „Usuń”. Po powrocie do Gabinetu: 5 wierszy; 08:30 „✓ wykonana”, 09:15 „nie zgłosiła się”, obie bez „Nowa wizyta”; trzy przyciski „Nowa wizyta”; liczba 3; lista zaczyna się od 10:00. „Cofnij” przy 08:30, gdy Start jest widoczny: wiersz wraca do „Nowa wizyta”, liczba 4.
+
+**Testy.** `tests/e2e/home-gabinet-dzisiejsze-wizyty-status.spec.mjs`: przypadek syntetyczny w powłoce (zapisy takie jak przyciski Terminarza, w ramce Terminarza; powrót „Wstecz” i zmiana na żywo; telefon 390 px bez nachodzenia napisu na nazwisko i bez przewijania w bok) oraz moduł z fikcyjnym sejfem: otwarta wizyta z oznaczeniem, pacjent spoza kartoteki, pierwszeństwo „nie zgłosił się”, układ przy 900 i 300 px. Oba testy są czerwone na kodzie sprzed zmiany.
+
+**Wersje.** `vilda_home_gabinet_start.js` 24, `vilda_home_gabinet_start.css` 15 (pakiet UI wizyt przebudowany); SW 1.1.717 → 1.1.718.
+
+**Co pozostaje decyzją właściciela.** Akceptacja podglądu kafla. Czy liczba ma się pokazywać także przy 3 i mniej wizytach, gdy któraś jest już oznaczona. Czy zostawić „nie zgłosiła się” dla pacjentek (Terminarz zawsze pisze „nie zgłosił się”). Scalenie i wdrożenie.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
