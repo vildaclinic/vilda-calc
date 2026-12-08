@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalAccount, createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalAccount, createFictionalVault, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers:'block' });
@@ -116,12 +117,15 @@ test('Desktopowy Start pomija poprzedni widok przed pierwszą klatką, Wstecz pr
 
 test('Przy zimnym błędzie Start nadal można użyć menu powłoki i ponowić wczytanie', async ({page,context,baseURL}) => {
   await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL).origin, route => route.abort());
-  await createFictionalAccount(page);
+  const account = await createFictionalAccount(page);
+  const userId = await account.evaluate(() => window.VildaVault.getCurrentUser().userId);
   await page.goto('/tests/fixtures/service-worker-runner.html'); // Leave the previous document before creating the cold shell.
   const homeScript = url => url.pathname.endsWith('/vilda_home_gabinet.js');
   let failures = 0;
   await page.route(homeScript,route => { failures++; return route.abort('failed'); });
   await page.goto('/app.html#/terminarz',{waitUntil:'domcontentloaded'});
+  // The cold shell starts locked: the same account signs in again (#1217).
+  await unlockFictionalAccount(page,FICTIONAL_VAULT_PASSWORD,userId);
   const calendar = await shellFrame(page,'Terminarz');
   // Start preloads while the user is in the calendar. Its freshly restored
   // verifier must also select the fixture's local entitled plan.

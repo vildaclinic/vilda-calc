@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-GH-DAWKA-DOMYSLNA (2026-12-01). Karta „Leczenie hormonem wzrostu / IGF-1” w DocPro, wstrzykiwacze dobowe.
 // Reguły (decyzje właściciela):
@@ -55,7 +56,8 @@ async function docProZPacjentem(page, imie) {
   await page.locator('#height').fill('135');
   await page.locator('#height').blur();
   await page.waitForTimeout(300); // zapis sesji wizyty przed przejściem do DocPro
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  // Nowy dokument startuje zablokowany: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await docProGotowe(page, ids.a);
   await expect(page.locator('#weight')).toHaveValue('33');
   return ids.a;
@@ -125,7 +127,8 @@ test('po F5 nietknięta propozycja dalej idzie za masą', async ({ page }) => {
   await expect.poll(() => page.evaluate(() => window.VildaPersistence.readDocproUi()?.moduleStates?.ghTherapy?.drug ?? null),
     { timeout: 15_000 }).toBe('Omnitrope 10 mg');
 
-  await page.reload({ waitUntil: 'load' });
+  // Po F5 dokument startuje zablokowany: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await docProGotowe(page, id);
   await pokazKarte(page);
   await oczekuj(page, 'po F5', { masa: '33', lek: 'Omnitrope 10 mg', podawana: '0.8', kotwica: 'kg' });

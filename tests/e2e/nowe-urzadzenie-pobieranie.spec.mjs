@@ -7,6 +7,7 @@ import {
   zalozKonto,
   zaszyfrowanyBlob,
 } from '../support/atrapa-synchronizacji.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-NOWE-URZADZENIE, etap 2 (decyzja właściciela 2026-10-12, makieta zaakceptowana 2026-10-13). Na „Komputerze
 // prywatnym” aplikacja nie pyta „Pobierz dane z serwera”, tylko od razu pobiera dane: okno na całym ekranie
@@ -45,8 +46,10 @@ async function kontoZDanymiWChmurze(page, context, opcje, { adres = '/app.html#/
   return { zadania, userId };
 }
 
-async function przeladuj(page) {
-  await page.reload({ waitUntil: 'domcontentloaded' });
+// Przeładowany dokument startuje zablokowany (klucz sejfu tylko w pamięci dokumentu, #1217): to samo konto loguje się
+// ponownie hasłem, jak lekarz po przeładowaniu.
+async function przeladuj(page, haslo = HASLO) {
+  await navigateAsFictionalAccount(page, haslo, () => page.reload({ waitUntil: 'domcontentloaded' }));
   await czekajNaOdtworzenieSesji(page);
 }
 
@@ -295,7 +298,7 @@ test('inne konto w tej przeglądarce: pytanie z etapu 1 zamiast samego pobierani
   opcje.blob = await zaszyfrowanyBlob(page, { pacjenci: 2, notatki: 0 });
   opcje.slotNaSerwerze = true;
   await page.evaluate(() => sessionStorage.removeItem('vilda-probe-done-v1'));
-  await przeladuj(page);
+  await przeladuj(page, 'Haslo-Testowe-456');
 
   await expect(naglowek(page, 'Znaleziono Twoje dane na serwerze')).toBeVisible({ timeout: 15_000 });
   expect(bloby(zadania), 'bez zgody nic się nie pobiera').toBe(0);

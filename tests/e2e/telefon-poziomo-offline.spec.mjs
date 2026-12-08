@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { devices, expect, test } from '@playwright/test';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { emulatePhone } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'allow' });
@@ -176,7 +177,7 @@ test('phone landscape assets and shell orientation survive a cold PWA restart wi
 
     await test.step('standalone Start also uses the cached layout module', async () => {
       responses.clear();
-      await page.goto('/index.html', { waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
       await readyForPatient(page);
       expect(responses.get('/index.html'), 'standalone document came from the SW').toBe(true);
       await assertOfflineResources(page, 'index.html', responses);

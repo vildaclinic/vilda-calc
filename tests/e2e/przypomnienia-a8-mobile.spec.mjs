@@ -6,7 +6,8 @@ test.setTimeout(120000);
 const WORKSPACE = 'dialog.vb22-modal';
 
 test('A8 completing a task keeps the active context and the completed details on a phone', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // Keep the clinical day predictable while allowing the post-login clear deadline to elapse (#1217).
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   const { ids } = await createFictionalVault(page);
   const noteIds = await page.evaluate(async patientId => {
     const ids = [];

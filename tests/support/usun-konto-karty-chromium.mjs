@@ -253,10 +253,14 @@ async function wyroczniaPo(f, uid, przed) {
   const lista = await bazyGdy(f, uid, tylkoWspolne(przed));
   return { bazyPo: { tylkoWspolne: tylkoWspolne(przed)(lista) }, lista };
 }
-// Karta zalogowana na konto, które jeszcze nie ma ekranu Ustawień po założeniu: przeładowanie i odtworzenie sesji.
-async function przeladujZalogowana(strona) {
+// Karta zalogowana na konto, które jeszcze nie ma ekranu Ustawień po założeniu: przeładowanie i ponowne zalogowanie
+// tego samego konta (klucz sejfu żyje tylko w pamięci dokumentu, więc przeładowany dokument startuje zablokowany, #1217;
+// logowanie jak zaloguj — przez sejf, bez klikania w ekran logowania).
+async function przeladujZalogowana(strona, uid, haslo = HASLO) {
   await strona.reload({ waitUntil: 'load' });
   await czekajNaSejf(strona);
+  await strona.waitForFunction(() => Boolean(window.VildaAuthUI.isBootReady && window.VildaAuthUI.isBootReady()), null, { timeout: LIMIT_MS });
+  await zaloguj(strona, uid, haslo);
   await strona.waitForFunction(() => window.VildaVault.isUnlocked(), null, { timeout: LIMIT_MS });
 }
 // Oznaczenie bieżących ekranów logowania (przed akcją) i czekanie na nowy: inny węzeł .vilda-auth-screen z tytułem,
@@ -468,7 +472,7 @@ export async function pa1(kontekst, adres) {
     ustaw('lastName', 'Testowy');
     ustaw('firstName', 'Jan');
   });
-  await przeladujZalogowana(a);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   const przed = await bazyPrzed(b, uid, OCZEKIWANE_PA1.bazyPrzed);
   await oznaczEkran(b);
@@ -497,7 +501,7 @@ export async function pa1prim(kontekst, adres) {
   const uid = await zalozKonto(a, KONTO_X);
   await otworz(b, adres, 'app.html#/start');
   await zaloguj(b, uid);
-  await przeladujZalogowana(a);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   const przed = await bazyPrzed(b, uid, OCZEKIWANE_PA1_PRIM.bazyPrzed);
   await oznaczEkran(b);
@@ -523,7 +527,7 @@ async function powlokaZUstawieniami(kontekst, adres) {
   const { strona: p, okna } = await karta(kontekst);
   await otworz(p, adres, 'app.html#/ustawienia');
   const uid = await zalozKonto(p, KONTO_X);
-  await przeladujZalogowana(p);
+  await przeladujZalogowana(p, uid);
   const f = await ramkaUstawien(p);
   await czekajNaUstawienia(f);
   return { p, okna, uid, f };
@@ -643,7 +647,7 @@ export async function pa3(kontekst, adres) {
     Array.from(document.querySelectorAll('#vilda-auth-ui-root .vilda-auth-btn-primary')).find((x) => /Zaloguj/.test(x.textContent)).click();
   }, HASLO);
   await c.waitForFunction(() => window.__wstrzymane === true, null, { timeout: LIMIT_MS });
-  await przeladujZalogowana(a);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   await oznaczEkran(b);
   await usunWUstawieniach(a);
@@ -701,7 +705,14 @@ export async function dziennikPoPrzywroceniu(kontekst, adres) {
     }
     await zadanie.continue();
   });
-  await a.reload({ waitUntil: 'load' });
+  // Przeładowany dokument startuje zablokowany (klucz sejfu tylko w pamięci dokumentu, #1217): to samo konto loguje się
+  // ponownie po starcie ekranu logowania, gdy odpowiedź z modułem dziennika jest jeszcze wstrzymana (zdarzenie load czeka
+  // na ten skrypt).
+  await a.reload({ waitUntil: 'commit' });
+  await czekajNaSejf(a);
+  await a.waitForFunction(() => Boolean(window.VildaAuthUI.isBootReady && window.VildaAuthUI.isBootReady()), null, { timeout: LIMIT_MS });
+  await zaloguj(a, uid);
+  await a.waitForLoadState('load');
   await a.waitForFunction(() => Boolean(window.VildaAuditLog && window.VildaVault && window.VildaVault.isUnlocked()), null, { timeout: LIMIT_MS });
   await a.unroute(SKRYPT_DZIENNIKA);
   const stan = await a.evaluate(async (n) => {
@@ -725,8 +736,8 @@ async function ustawieniaZKontem(kontekst, adres, { zDrugimKontem = false } = {}
   const konta = zDrugimKontem ? await dwaKonta(a) : { uid: await zalozKonto(a, KONTO_X), uidY: null };
   return { a, okna, ...konta };
 }
-async function usunIPrzejdz(a) {
-  await przeladujZalogowana(a);
+async function usunIPrzejdz(a, uid) {
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   const t0 = Date.now();
   await usunWUstawieniach(a);
@@ -746,7 +757,7 @@ async function pa4Wariant(kontekst, adres, zDrugimKontem) {
   await otworz(b, adres, 'index.html');
   await zaloguj(b, uid);
   await oznaczEkran(b);
-  await usunIPrzejdz(a);
+  await usunIPrzejdz(a, uid);
   await czekajNaNowyEkran(b);
   const wynik = { naZywo: await ekran(b), poOdswiezeniu: [] };
   for (let i = 0; i < (zDrugimKontem ? 2 : 1); i += 1) {
@@ -776,7 +787,7 @@ async function pa5Wariant(kontekst, adres, zDrugimKontem) {
   await otworz(b, adres, 'index.html');
   await zaloguj(b, uid);
   await b.goto(`${adres}robots.txt`, { waitUntil: 'load' });
-  await usunIPrzejdz(a);
+  await usunIPrzejdz(a, uid);
   await b.goBack({ waitUntil: 'load' });
   await czekajNaStart(b);
   return { ...(await poStarcie(b, uid)), sesja: (await klucze(b, uid)).sesja };
@@ -807,7 +818,7 @@ export async function pa6(kontekst, adres) {
   await otworz(b, adres, 'app.html#/start');
   await zaloguj(b, uid);
   await oznaczEkran(b);
-  await usunIPrzejdz(a);
+  await usunIPrzejdz(a, uid);
   await czekajNaNowyEkran(b);
   const wynikA = await powlokaPoOdswiezeniu(b);
   const { p, uid: uidP, f } = await powlokaZUstawieniami(kontekst, adres);
@@ -829,7 +840,7 @@ export const OCZEKIWANE_PA7 = Object.freeze({
   start: { manual: START_BEZ_CZYSZCZENIA, idle: START_BEZ_CZYSZCZENIA, wygaslyZapis: START_BEZ_CZYSZCZENIA, wlasneUsuniecie: START_BEZ_CZYSZCZENIA },
 });
 export async function pa7(kontekst, adres) {
-  const { a, okna: oknaA, uidY } = await ustawieniaZKontem(kontekst, adres, { zDrugimKontem: true });
+  const { a, okna: oknaA, uid, uidY } = await ustawieniaZKontem(kontekst, adres, { zDrugimKontem: true });
   const { strona: b, okna: oknaB } = await karta(kontekst);
   await otworz(b, adres, 'index.html');
   const wynik = { start: {} };
@@ -848,7 +859,7 @@ export async function pa7(kontekst, adres) {
   }, KLUCZ_SESJI);
   wynik.start.wygaslyZapis = await odswiezIStart(b, oknaB);
   wynik.wygaslyZapis = tytulyIBanery(await ekranyOd(b));
-  await usunIPrzejdz(a);
+  await usunIPrzejdz(a, uid);
   await czekajNaNowyEkran(a);
   wynik.start.wlasneUsuniecie = await odswiezIStart(a, oknaA);
   wynik.wlasneUsuniecie = tytulyIBanery(await ekranyOd(a));
@@ -897,7 +908,7 @@ export async function pa8(kontekst, adres) {
   await c.keyboard.type(ZNAKI_C);
   await otworz(d, adres, 'index.html');
   await zaloguj(d, uid);
-  await przeladujZalogowana(a);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   for (const s of [b, c, d]) await liczOgloszenia(s);
   const od = { b: await liczbaEkranow(b), c: await liczbaEkranow(c), d: await liczbaEkranow(d) };
@@ -921,7 +932,7 @@ export const OCZEKIWANE_PA9 = Object.freeze({
   b: { ekrany: [ZAPIS_Z_BANEREM('Kto się loguje?', [KONTO_Y])], ekran: ZABLOKOWANA_Z_BANEREM('Kto się loguje?', [KONTO_Y]), banery: [TEKST_BANERA] },
 });
 async function pa9Wariant(kontekst, adres, zDrugimKontem) {
-  const { a } = await ustawieniaZKontem(kontekst, adres, { zDrugimKontem });
+  const { a, uid } = await ustawieniaZKontem(kontekst, adres, { zDrugimKontem });
   const { strona: b } = await karta(kontekst);
   await otworz(b, adres, zDrugimKontem ? 'app.html#/start' : 'index.html');
   const konta = zDrugimKontem ? [KONTO_Y, KONTO_X] : [KONTO_X];
@@ -930,7 +941,7 @@ async function pa9Wariant(kontekst, adres, zDrugimKontem) {
     return Boolean(root && getComputedStyle(root).display !== 'none' && root.querySelectorAll('.vilda-auth-user-card').length === n);
   }, konta.length, { timeout: LIMIT_MS });
   const od = await liczbaEkranow(b);
-  await usunIPrzejdz(a);
+  await usunIPrzejdz(a, uid);
   await czekajNaListe(b, zDrugimKontem ? 'Kto się loguje?' : 'Witamy', zDrugimKontem ? [KONTO_Y] : []);
   return { ekrany: bezPowtorzen(await ekranyOd(b, od)), ekran: await ekran(b), ...(zDrugimKontem ? { banery: await widoczneBanery(b) } : {}) };
 }
@@ -960,7 +971,7 @@ export async function pa10(kontekst, adres) {
   await a.addInitScript(zapamietajStanPrzyciskow);
   await otworz(a, adres, 'ustawienia.html');
   const uid = await zalozKonto(a, KONTO_X);
-  await przeladujZalogowana(a);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   const o = await kartaStarszejWersji(kontekst, adres, uid);
   const przed = await bazyPrzed(o.strona, uid, OCZEKIWANE_PA10.bazyPrzed);
@@ -993,8 +1004,8 @@ export const OCZEKIWANE_PA10B = Object.freeze({
 export async function pa10b(kontekst, adres) {
   const { strona: a, okna } = await karta(kontekst);
   await otworz(a, adres, 'ustawienia.html');
-  await zalozKonto(a, KONTO_X);
-  await przeladujZalogowana(a);
+  const uid = await zalozKonto(a, KONTO_X);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   await a.evaluate(() => {
     const v = window.VildaVault;
@@ -1032,7 +1043,7 @@ export async function pa11(kontekst, adres) {
   const { strona: b } = await karta(kontekst, { trzymaj: true });
   await otworz(b, adres, 'index.html');
   await zaloguj(b, uid);
-  await przeladujZalogowana(a);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   await a.evaluate(() => {
     window.__blocked = null;
@@ -1124,7 +1135,7 @@ export async function pa13(kontekst, adres) {
   const { strona: a, okna } = await karta(kontekst);
   await otworz(a, adres, 'ustawienia.html');
   const uid = await zalozKonto(a, KONTO_X);
-  await przeladujZalogowana(a);
+  await przeladujZalogowana(a, uid);
   await czekajNaUstawienia(a);
   const o = await kartaStarszejWersji(kontekst, adres, uid);
   const przed = await bazyPrzed(o.strona, uid, OCZEKIWANE_PA13.bazyPrzed);
@@ -1207,7 +1218,7 @@ async function powrotPoUsunieciu(kontekst, adres, { zalogowana }) {
   await otworz(b, adres, 'index.html');
   if (zalogowana) await zaloguj(b, uid);
   else await b.waitForFunction(() => document.querySelectorAll('#vilda-auth-ui-root .vilda-auth-user-card').length === 2, null, { timeout: LIMIT_MS });
-  const powrot = await wyjdzIWroc(kontekst, b, adres, () => usunIPrzejdz(a));
+  const powrot = await wyjdzIWroc(kontekst, b, adres, () => usunIPrzejdz(a, uid));
   if (!powrot.tenSam) await czekajNaStart(b);
   await czekajNaListe(b, 'Kto się loguje?', [KONTO_Y]);
   const ekrany = bezPowtorzen(await ekranyOd(b, powrot.tenSam ? powrot.od : 0));

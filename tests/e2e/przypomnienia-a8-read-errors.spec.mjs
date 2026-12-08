@@ -6,7 +6,8 @@ test.setTimeout(120000);
 const WORKSPACE = 'dialog.vb22-modal';
 
 test('A8 Search discards a delayed pre-sync index, exposes a current read failure and recovers by read-only retry', async ({ page }) => {
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // Keep the clinical day predictable while allowing the post-login clear deadline to elapse (#1217).
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   const { ids } = await createFictionalVault(page);
   const noteId = await page.evaluate(async patientId => {
     const vault = window.VildaVault;
@@ -62,7 +63,8 @@ test('A8 Search discards a delayed pre-sync index, exposes a current read failur
 
 test('A8 fast Back after a committed completion refreshes a new step due today', async ({ page }) => {
   await page.setViewportSize({ width: 393, height: 852 });
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // Keep the clinical day predictable while allowing the post-login clear deadline to elapse (#1217).
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   const { ids } = await createFictionalVault(page);
   const parentId = await page.evaluate(async patientId => {
     const vault = window.VildaVault;

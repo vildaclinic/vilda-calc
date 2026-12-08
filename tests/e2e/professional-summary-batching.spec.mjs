@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -9,7 +10,7 @@ for (const route of ['/index.html', '/docpro.html']) {
   test(`${route}: restoration batches the real summary without changing its lines, colors or saved patient`, async ({ page }) => {
     const { ids } = await createFictionalVault(page);
     if (route !== '/index.html') {
-      await page.goto(route, { waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto(route, { waitUntil: 'load' }));
       await readyForPatient(page);
     }
     await loadPatient(page, ids.a, 'restore');

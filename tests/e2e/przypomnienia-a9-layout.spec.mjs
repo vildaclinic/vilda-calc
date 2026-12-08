@@ -1,6 +1,7 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', viewport: { width: 1440, height: 1000 } });
 test.setTimeout(180000);
@@ -9,7 +10,8 @@ const WORKSPACE = 'dialog.vb22-modal';
 const SEARCH = 'Szukaj pacjenta lub sprawy';
 
 async function seed(page, { shell = false, active = 35, history = 62 } = {}) {
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // Keep the clinical day predictable while allowing the post-login clear deadline to elapse (#1217).
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   await page.route('**/*', route => {
     const url = route.request().url();
     return url.startsWith('http://127.0.0.1:') || url.startsWith('data:') || url.startsWith('blob:') ? route.continue() : route.abort();
@@ -56,7 +58,7 @@ test.describe('Nagłówek globalnej karty w poprzedniej wersji', () => {
     for (const embedded of [false, true]) {
       let frame = page;
       if (embedded) {
-        await page.goto('/app.html#/start'); frame = await shellFrame(page); await readyForPatient(frame);
+        await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/app.html#/start')); frame = await shellFrame(page); await readyForPatient(frame);
         await expect(page.locator('body > header')).toBeVisible();
         expect((await page.locator('body > header').boundingBox()).height).toBeGreaterThan(40);
         await expect(frame.locator('body > header')).toBeHidden();
@@ -96,7 +98,7 @@ test.describe('Nagłówek globalnej karty w poprzedniej wersji', () => {
 test('A9 full desktop search stays fixed while the active and historical lists scroll in index, DocPro and the shell', async ({ page }) => {
   const created = await seed(page);
   for (const route of ['/index.html', '/docpro.html', '/app.html#/start']) {
-    if (route !== '/index.html') await page.goto(route);
+    if (route !== '/index.html') await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto(route));
     const frame = route.includes('app.html') ? await shellFrame(page) : page;
     await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
     if (route === '/docpro.html') {
@@ -196,7 +198,7 @@ test('A9 the add form has a reachable sticky cancel cross and both cancellation 
 test('Gabinet odnajduje zakończoną sprawę spoza pierwszej strony w samodzielnej stronie i powłoce', async ({page}) => {
   const created = await seed(page);
   for (const route of ['/index.html', '/app.html#/start']) {
-    await page.goto(route);
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto(route));
     const frame = route.startsWith('/app') ? await shellFrame(page) : page;
     await readyForPatient(frame);
     const workspace = await openFull(page);

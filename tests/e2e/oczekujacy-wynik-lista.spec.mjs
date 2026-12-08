@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-OCZEKUJACE-WYNIKI, etap 2 (decyzja właściciela 2026-11-15; makieta https://claude.ai/artifact/DSmqMe6YuCyj2VuJoBHraQ).
 // Wynik wpisany w Jednostkach lab. bez wejścia z „Badań” też może zamknąć oczekujący wynik: okno przypięcia
@@ -31,7 +32,8 @@ async function przelicznik(page, shell) {
     await lab.waitForLoadState('load');
     return lab;
   }
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  // Pełne wczytanie dokumentu zaczyna się zablokowane: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   return page;
 }
 
@@ -280,7 +282,7 @@ test('wpis podpięty z „Badań” (etap 1) ma pierwszeństwo: okno pokazuje ty
   await loadPatient(page, fixture.ids.b, 'restore');
   const podpiety = await zalozOczekujacy(page, fixture.ids.b, 'Kontrola TSH', '2026-12-01');
   const inny = await zalozOczekujacy(page, fixture.ids.b, 'Kontrola IGF-1', '2026-12-05');
-  await page.goto(`/przelicznik-jednostek.html?oczekujacy=${podpiety}`, { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto(`/przelicznik-jednostek.html?oczekujacy=${podpiety}`, { waitUntil: 'load' }));
   await expect(page.locator('#labPendingStrip .lab-pending-title')).toHaveText('Oczekujący wynik: Kontrola TSH · termin 01.12.26');
 
   await wpiszBadanie(page, 'tsh', 'TSH', 'mIU/L', '2,5');

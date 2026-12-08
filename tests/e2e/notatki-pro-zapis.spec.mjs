@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 const start = '2026-12-01T12:00:00Z';
@@ -7,6 +8,7 @@ const expires = '2026-12-01T12:05:00Z';
 const renewed = '2026-12-02T12:00:00Z';
 const original = 'Fikcyjny szablon';
 const draft = 'Fikcyjny szkic';
+const password = 'Notebook-Fictional-2026!';
 
 async function openNotebook(page, baseURL) {
   await page.context().route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL).origin, route => route.abort());
@@ -16,8 +18,9 @@ async function openNotebook(page, baseURL) {
   });
   await page.goto('/notatki.html');
   await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI?.isBootReady());
-  await page.evaluate(() => window.VildaVault.createUser('Notebook-Fictional-2026!', {label:'Fikcyjne konto', iterations:10000}));
-  await page.reload();
+  await page.evaluate(password => window.VildaVault.createUser(password, {label:'Fikcyjne konto', iterations:10000}), password);
+  // The reload starts a locked document: the same fictional account signs in again (#1217).
+  await navigateAsFictionalAccount(page, password, () => page.reload());
   await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked());
   await page.evaluate(async ({original, expires}) => {
     window.useFictionalPlan().setPlan('pro', expires);

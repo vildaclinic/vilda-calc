@@ -22,7 +22,8 @@ export async function mutatePlan(frame, patientId, planId, action, payload = {})
 }
 
 export async function careFixture(page, { shell = false, seed = true } = {}) {
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // Keep the clinical day predictable while allowing the post-login clear deadline to elapse (#1217).
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   const created = await createFictionalVault(page, { shell });
   await created.frame.waitForFunction(() => Boolean(window.VildaVault?.mutateCarePlan));
   const consent = page.locator('#consent-decline');

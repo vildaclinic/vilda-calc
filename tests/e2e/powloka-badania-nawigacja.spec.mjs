@@ -1,6 +1,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { czekajNaBadania, otworzSejf, sekcjaBadan, wybierzBadanie, zapiszHistorie } from '../support/lab-historia-dane.mjs';
 import { wczytajPacjenta } from '../support/lab-pakiet-dane.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // LAB-HISTORIA PR4: nawigacja karta ↔ przelicznik w prawdziwej powłoce (app.html) na prawdziwym sejfie.
 // Karta badania w zakładce „Badania” otwiera przelicznik z tym badaniem (?badanie=, decyzje 6.15 i 6.23);
@@ -22,7 +23,8 @@ async function ramka(page, tytul) {
 async function powlokaZKarta(page) {
   const patientId = await otworzSejf(page);
   await zapiszHistorie(page, patientId);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  // Pełne przejście do powłoki zaczyna dokument z zablokowanym sejfem (#1217): to samo fikcyjne konto loguje się ponownie.
+  await navigateAsFictionalAccount(page, 'E2e#Badania!2026', () => page.goto('/app.html#/start', { waitUntil: 'load' }));
   const start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault?.isUnlocked() && Boolean(window.VildaAuthUI && window.VildaLabHistoryTab));
   for (const scope of [page, start]) {

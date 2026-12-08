@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-GH-SESJA-LISTA: punkty terapii GH w powłoce app.html nie giną przy przełączaniu paneli. Sesja główna na stronach
 // bez tabeli spożycia (DocPro, klirens) bierze listę punktów GH z pamięci modułu karty, gdy klucz istnieje. Te testy
@@ -57,7 +58,8 @@ async function otworzPowloke(page) {
   let start = await ramka(page, 'Start');
   await start.waitForFunction(() => Boolean(window.VildaVault));
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  // Przeładowanie powłoki zaczyna dokument zablokowany: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked()
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));

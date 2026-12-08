@@ -5,7 +5,8 @@ export const WORKSPACE = 'dialog.vb22-modal';
 export const OUTCOME = 'dialog.vb22-outcome';
 
 export async function actionsFixture(page) {
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // Keep the clinical day predictable while allowing the post-login clear deadline to elapse (#1217).
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   const created = await createFictionalVault(page);
   const notes = await page.evaluate(async ids => {
     const specs = [

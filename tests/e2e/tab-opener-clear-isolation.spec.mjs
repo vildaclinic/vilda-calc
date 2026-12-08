@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { openCommittedPatient } from '../support/save-commit-reference-fixture.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(150_000);
@@ -58,6 +59,7 @@ test('a native opener copy gets its own tab identity and keeps its dirty draft w
   const firstStart = fixture.owner, patientId = fixture.ids.a;
   await ready(firstStart);
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
+  const userId = await firstStart.evaluate(() => window.VildaVault.getCurrentUser().userId);
   const firstTabId = await page.evaluate(() => window.VildaPersistence.getTabId());
   expect(firstTabId).toBeTruthy();
   expect(await firstStart.evaluate(() => window.VildaPersistence.getTabId())).toBe(firstTabId);
@@ -68,6 +70,8 @@ test('a native opener copy gets its own tab identity and keeps its dirty draft w
   ]);
   try {
     await secondPage.waitForLoadState('load');
+    // The popup is a new document and starts locked; the same fictional account signs in there (#1217).
+    await unlockFictionalAccount(secondPage, FICTIONAL_VAULT_PASSWORD, userId);
     let secondStart = await shellFrame(secondPage, 'Start');
     await ready(secondStart);
     const copied = await secondPage.evaluate(() => window.__openerClearObservation.beforeBootstrap);
@@ -105,7 +109,7 @@ test('a native opener copy gets its own tab identity and keeps its dirty draft w
     await secondStart.locator('#height').blur();
     await expect(secondPage.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
     await expect.poll(() => secondStart.evaluate(() => window.VildaPersistence.readMainSession()?.user?.height)).toBe(159);
-    await secondPage.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(secondPage, FICTIONAL_VAULT_PASSWORD, () => secondPage.reload({ waitUntil: 'load' }));
     secondStart = await shellFrame(secondPage, 'Start');
     await ready(secondStart);
     expect(await secondPage.evaluate(() => window.__openerClearObservation.beforeBootstrap.copiedTabId)).toBe(secondTabId);

@@ -1,7 +1,8 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { CLEAR_CALCULATION, CLOSE_PATIENT, clearFromMenu } from '../support/clear-current-state-fixture.mjs';
 import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -489,7 +490,7 @@ async function openChartForm(page, fixture, route, shell) {
     const menu = await visibleChromeMenu(page);
     await menu.locator('a[href="docpro.html"]').click();
     owner = await shellFrame(page, 'DocPro');
-  } else await page.goto('/docpro.html', { waitUntil: 'load' });
+  } else await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await readyForPatient(owner);
   const confirmation = owner.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
@@ -521,8 +522,13 @@ for (const shell of [false, true]) {
           await observeClear(page, owner, navigating);
           const action = owner.locator('#clearAllDataBtn');
           if (!previous) await expect(action).toHaveAccessibleName(CLOSE_PATIENT);
-          await action.click();
-          if (navigating) await page.waitForURL(/\/index\.html#gabinet$/u);
+          // Standalone DocPro loads Gabinet as a new document: the same account signs in again (#1217).
+          if (navigating) {
+            await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+              await action.click();
+              await page.waitForURL(/\/index\.html#gabinet$/u);
+            });
+          } else await action.click();
           const destination = shell ? await shellFrame(page, 'Start') : page;
           if (!previous) {
             if (shell) await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();

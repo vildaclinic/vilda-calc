@@ -1,6 +1,7 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -50,7 +51,10 @@ async function otworz(page, wpisy, previous = false) {
 
 /** Przeładowanie strony z gotowymi danymi + otwarcie bramki PRO. */
 async function pokazKarte(page, previous = false) {
-  await page.reload({ waitUntil: 'load' });
+  // Bieżąca wersja zaczyna każdy pełny dokument zablokowana: to samo fikcyjne konto loguje się ponownie (#1217).
+  // Poprzednia wersja zachowuje sesję po przeładowaniu, więc tam test nadal tylko przeładowuje stronę.
+  if (previous) await page.reload({ waitUntil: 'load' });
+  else await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked());
   await page.evaluate(() => {
     window.useFictionalPlan(window.VildaProAccess);

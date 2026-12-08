@@ -2,6 +2,8 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { writeFile } from 'node:fs/promises';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { GLOBAL_QUERY, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 import { RETURN_TO_SEARCH, actualGhControl, assertSearchContext, contextAtAction } from '../support/search-return-browser-fixture.mjs';
 import { SEARCH_READ_ERROR, assertMissingSearch, beginClinicalReadProof, calendarFrame, changeNote, corruptFictionalCipher,
@@ -136,13 +138,23 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     action = search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true });
     const beforeCalendar = await contextAtAction(search, action);
     const documentId = await page.evaluate(() => window.__lifecycleDocumentId);
-    await action.click();
+    // Outside the shell the calendar is a new document that starts locked: the same account signs in again (#1217).
+    if (shell) await action.click();
+    else await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+      await action.click();
+      await page.waitForURL(/\/terminarz\.html(?:[?#]|$)/);
+    });
     const calendar = await calendarFrame(page, shell);
     await expect(calendar.locator(`#terminarzRoot [data-note-id="${id}"][aria-current="true"]`)).toBeVisible();
     if (!shell) expect(await page.evaluate(() => window.__lifecycleDocumentId)).not.toBe(documentId);
     await created.writer.evaluate(id => window.VildaVault.removePatientNote(id), id);
     const afterDelete = await storedFingerprint(created.writer);
-    await calendar.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+    const back = calendar.getByRole('button', { name: RETURN_TO_SEARCH, exact: true });
+    if (shell) await back.click();
+    else await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+      await back.click();
+      await page.waitForURL(url => !url.pathname.endsWith('/terminarz.html'));
+    });
     search = page.locator('dialog.vb22-modal .vgs');
     await assertMissingSearch(search, { ...beforeCalendar, count: 95 });
     expect(await storedFingerprint(page)).toBe(afterDelete);

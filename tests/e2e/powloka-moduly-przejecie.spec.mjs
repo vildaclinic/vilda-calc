@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-PRZEJECIE-MODULY (zlecenie właściciela 2026-10-06): moduły paneli powłoki nadążają za pacjentem przejętym z sesji
 // karty.
@@ -38,7 +39,8 @@ async function powlokaZKontem(page) {
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  // Przeładowanie powłoki zaczyna dokument zablokowany: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.applyLoadedData === 'function');
   await page.waitForTimeout(2000);

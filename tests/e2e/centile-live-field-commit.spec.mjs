@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120_000);
@@ -15,7 +16,7 @@ async function openMeasurement(page, route, shell) {
       await page.evaluate(() => window.VildaShell.navigate('docpro'));
       owner = await shellFrame(page, 'DocPro');
     } else {
-      await page.goto('/docpro.html', { waitUntil: 'load' });
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
       owner = page;
     }
     await readyForPatient(owner);

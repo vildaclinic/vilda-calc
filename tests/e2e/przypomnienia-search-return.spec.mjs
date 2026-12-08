@@ -1,6 +1,8 @@
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { devices, expect, test } from '@playwright/test';
 import { mutatePlan } from '../support/care-plans-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from '../support/global-search-fixture.mjs';
 import { LONG_QUERY, RETURN_TO_SEARCH, actualGhControl, assertSearchContext, contextAtAction, openLongResult, persistedSearchFingerprint, searchNote, searchReturnFixture } from '../support/search-return-browser-fixture.mjs';
 
@@ -127,8 +129,11 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       for (const exit of ['button', 'browser', 'internal']) {
         const action = search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true });
         const before = await contextAtAction(search, action);
-        await action.click();
-        await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
+        // Each full document load starts locked: the same fictional account signs in again (#1217).
+        await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+          await action.click();
+          await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
+        });
         const calendar = page.locator('#terminarzRoot');
         await expect(calendar).toHaveClass(/tz-view-day/);
         const selected = calendar.locator(`[data-note-id="${created.longNotes[80]}"][aria-current="true"]`);
@@ -136,7 +141,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
         await expect(selected).toBeInViewport();
         await expect(calendar.locator(`[data-tz-selected-summary="${created.longNotes[80]}"]`)).toContainText(`${LONG_QUERY} 081`);
         await expect(page.locator('.vilda-patient-note-editor-overlay, #tzNewTermOverlay, .tz-pop')).toHaveCount(0);
-        if (exit === 'browser') await page.goBack();
+        if (exit === 'browser') await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goBack());
         else {
           if (exit === 'internal') {
             await page.locator('#tzNext').click();
@@ -146,7 +151,10 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
             await calendar.locator('.tz-switch [data-view="week"]').click();
             await expect.poll(() => page.evaluate(() => history.state?.vildaSearchCalendarTarget?.steps)).toBe(2);
           }
-          await calendar.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+          await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+            await calendar.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+            await page.waitForURL(url => !url.pathname.endsWith('/terminarz.html'));
+          });
         }
         search = await assertSearchContext(page, before);
       }
@@ -239,14 +247,21 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     // requested note before testing invalidation of its established return.
     await expect(card.locator(`[data-note-id="${created.notes.biopsy}"]`)).toBeVisible();
     await expect(auth).not.toHaveAttribute('data-busy', '1');
+    const userId = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
     await page.evaluate(() => window.VildaVault.lock('manual'));
     await expect(page.locator('.vgs')).toHaveCount(0);
     await expect(page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true })).toHaveCount(0);
     await auth.getByRole('button', { name: /Fikcyjny sejf testu panelu siatek/ }).click();
     await auth.locator('input[type=password]').fill('E2e#SiatkaNowyPomiar!2026');
+    // The manual lock drops the fixture's fictional PRO plan, so right after this sign-in the Gabinet reloads the
+    // document to leave the PRO workspace (vilda_home_workspace.js; audyt reloads here too, and the fixture grants the
+    // plan again in the new document). The reloaded document starts locked: the same account signs in again (#1217).
+    const reloaded = page.waitForEvent('load');
     await auth.getByRole('button', { name: 'Zaloguj się', exact: true }).click();
     await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
       && !document.documentElement.classList.contains('vilda-auth-locked'));
+    await reloaded;
+    await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
     await page.keyboard.press('Escape');
     await expect(page.locator('.vgs')).toHaveCount(0);
     const fresh = await openGlobalSearch(page);

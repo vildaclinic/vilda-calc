@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-WIEK-NOWY-POMIAR na telefonie (projekt mobile-chromium), na fikcyjnym sejfie: po „Nowy pomiar” przelicznik
 // otwarty natychmiast ma wiek pacjentki; komunikat o braku wieku mieści się na ekranie.
@@ -25,7 +26,8 @@ test('telefon, powłoka: „Nowy pomiar” u drugiego pacjenta → przelicznik o
 test('telefon, strona samodzielna: brak wieku z każdego źródła → „brak wieku” i komunikat na szerokość karty, bez przewijania w bok', async ({ page }) => {
   const fixture = await createFictionalVault(page, { shell: false });
   await loadPatient(page, fixture.ids.b, 'restore');
-  await page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' });
+  // #1217: pełna nawigacja zaczyna dokument zablokowany — to samo fikcyjne konto loguje się ponownie.
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/przelicznik-jednostek.html', { waitUntil: 'load' }));
   await expect.poll(() => page.evaluate(() => window.VildaSession?.getPatient?.()?.name ?? null).catch(() => null)).toBe('Fikcyjny Beata');
   await page.evaluate(() => {
     window.VildaPersistence.updateShared((s, p) => {
@@ -36,7 +38,7 @@ test('telefon, strona samodzielna: brak wieku z każdego źródła → „brak w
     delete main.user.age; delete main.user.ageMonths; delete main.user.dobISO;
     window.VildaPersistence.writeMainSession(main);
   });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await expect.poll(() => page.evaluate(() => window.VildaSession?.getPatient?.()?.name ?? null).catch(() => null)).toBe('Fikcyjny Beata');
   await page.locator('#labSubstance').fill('TSH');
   await page.locator('#labSubstanceDropdown .lab-substance-option[data-id="tsh"]').tap();

@@ -5,7 +5,8 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, FICTIONAL_VAULT_PASSWORD } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'allow' });
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
@@ -100,7 +101,8 @@ test('A7 cold offline: current assets, native completion, next step and persiste
       }, resource);
       expect(actual, 'offline bytes match the reviewed source').toBe(expected);
     }
-    await page.reload({ waitUntil: 'load' });
+    // Each reload starts locked: the same fictional account signs in again, still offline (#1217).
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked());
     const stored = await page.evaluate(async ({ id, patientId }) => ({
       parent: await window.VildaVault.getPatientNote(id), notes: await window.VildaVault.listPatientNotesForPatient(patientId),
@@ -128,7 +130,7 @@ test('A7 cold offline: current assets, native completion, next step and persiste
     await reopened.getByRole('button', { name: 'Ukryj treść Przypomnień', exact: true }).click();
     await expect(reopened.locator('.vilda-reminders-private-cover')).toBeVisible();
     await expect(search).toBeHidden();
-    await page.reload({ waitUntil: 'load' });
+    await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
     await page.waitForFunction(() => window.VildaVault?.isUnlocked());
     await page.locator('#vildaRemindersBtn').click();
     await expect(page.locator('dialog.vb22-modal .vilda-reminders-private-cover')).toBeVisible();

@@ -95,7 +95,8 @@ const scenarios = [{ width: 1440, part: 0, parts: 1 }, { width: 390, part: 0, pa
 for (const { width, part, parts } of scenarios) {
   test(`all Klirens saved parameters and real DocPro scheduler notes stay canonical and read-only at ${width}px${parts > 1 ? ` · część ${part + 1}/${parts}` : ''}`, async ({ page }, testInfo) => {
     await page.setViewportSize({ width, height: 1000 });
-    await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+    // Keep the clinical day predictable while allowing the post-login clear deadline to elapse (#1217).
+    await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
     const created = await createFictionalVault(page, { shell: width === 390 });
     const klirens = buildKlirensSearchCases(created.ids.a);
     expect([...new Set(klirens.map(entry => entry.parameterKey))].sort()).toEqual([...KLIRENS_SEARCH_PARAMETER_KEYS].sort());

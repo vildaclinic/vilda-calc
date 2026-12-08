@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -116,9 +117,10 @@ async function docproZMenu(page, patientId, masa, tryb) {
   return doc;
 }
 
-// Samodzielna strona: docpro.html otwarty adresem.
+// Samodzielna strona: docpro.html otwarty adresem. Pełna nawigacja zaczyna dokument zablokowany: to samo fikcyjne
+// konto loguje się ponownie (#1217).
 async function docproAdresem(page, patientId, masa) {
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await docproGotowe(page, patientId, masa);
 }
 
@@ -307,7 +309,7 @@ test('K5 bez powłoki: index.html → docpro.html (wpis u A) → index.html (B) 
   await docproAdresem(page, ids.a, MASA_A);
   await wpiszUA(page);
 
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
   await useSavedFixturePlan(page);
   await page.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending() && !window.__vildaPersistRestoring);
   await nowaWizyta(page, ids.b, MASA_B, '150');
@@ -321,7 +323,8 @@ test('K6 ten sam pacjent: wartości wpisane w kalkulatorze GH i otwarta karta wr
   await nowaWizyta(start, ids.a, MASA_A, '158');
   const przedF5 = await wpiszUA(await docproZMenu(page, ids.a, MASA_A, 'edit'));
 
-  await page.reload({ waitUntil: 'load' });
+  // F5 zaczyna dokument zablokowany: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await expect(page).toHaveURL(/#\/docpro$/);
   const doc = await shellFrame(page, 'DocPro');
   await docproGotowe(doc, ids.a, MASA_A);

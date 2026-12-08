@@ -1,7 +1,8 @@
 import { expect } from '@playwright/test';
-import { readyForPatient } from './centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, readyForPatient } from './centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { GLOBAL_QUERY, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from './global-search-fixture.mjs';
+import { navigateAsFictionalAccount } from './unlock-fictional-account.mjs';
 
 export const RETURN_TO_SEARCH = '← Wróć do Szukaj';
 export const LONG_QUERY = 'Fikcyjny audyt powrotu';
@@ -97,13 +98,14 @@ export async function searchNote(page, noteId, query) {
 
 // The GH point and its control note come from the actual DocPro monitor and
 // scheduler. No invented ghPointId, replacement producer or intercepted writer.
+// Each full page load starts locked: the fixture's fictional account signs in again (#1217).
 export async function actualGhControl(page, created) {
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
   await readyForPatient(page);
   await page.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
   await openPatientOverview(page, created.ids.a);
   await openVisitAnalysis(page, 'restore');
-  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' }));
   await page.waitForFunction(id => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && window.VildaInit?.isInitialized('app:professional-module') && window.VildaDocproStatePersistence?.isReady()
     && !window.VildaDocproStatePersistence.isRestoring() && sessionStorage.getItem('vildaCurrentPatientId') === id
@@ -132,7 +134,7 @@ export async function actualGhControl(page, created) {
   { patientId: created.ids.a, pointId: point.id });
   expect(note?.id, 'the actual scheduler persisted the linked control').toBeTruthy();
   expect(note.medication.doseUnit).toBe('mg/kg/d');
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   return { point, note };

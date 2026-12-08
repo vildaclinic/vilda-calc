@@ -3,11 +3,13 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { emulatePhone } from '../support/telefon-poziomo.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
+const PASSWORD = 'E2e#FikcyjnyNotatnik!2026';
 const TITLE = 'Fikcyjny szablon podglądu — żółć';
 const BODY = [
   'Fikcyjna treść szablonu, bez danych pacjenta.',
@@ -41,9 +43,9 @@ async function openNotebook(page, { shell, mobile }) {
   // Do próby dotykowej wchodzimy już z odblokowanym kontem w tej samej karcie.
   await page.goto('/notatki.html', { waitUntil: 'load' });
   await page.waitForFunction(() => Boolean(window.VildaVault));
-  const { userId } = await page.evaluate(() => window.VildaVault.createUser('E2e#FikcyjnyNotatnik!2026', {
+  const { userId } = await page.evaluate(password => window.VildaVault.createUser(password, {
     label: 'Fikcyjny sejf podglądu Notatnika', iterations: 10000,
-  }));
+  }), PASSWORD);
   const accountReady = id => window.VildaVault?.isUnlocked()
     && window.VildaVault.getCurrentUser()?.userId === id
     && window.VildaAuthUI?.isBootReady()
@@ -51,7 +53,8 @@ async function openNotebook(page, { shell, mobile }) {
   await page.waitForFunction(accountReady, userId);
   let frame = page;
   if (shell) {
-    await page.goto('/app.html#/notatki', { waitUntil: 'load' });
+    // The shell is a new document and starts locked: the same fictional account signs in again (#1217).
+    await navigateAsFictionalAccount(page, PASSWORD, () => page.goto('/app.html#/notatki', { waitUntil: 'load' }));
     await page.waitForFunction(accountReady, userId);
     frame = await shellFrame(page, 'Notatnik');
     await frame.waitForFunction(accountReady, userId);

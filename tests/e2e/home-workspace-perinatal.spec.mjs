@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, shellFrame, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, loadPatient, shellFrame, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { prepareGabinet, choosePatient, showRestoredAnalysis, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { openMenuPatient, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -171,7 +172,7 @@ test('home perinatal: explicit save survives F5, reaches native DocPro and prese
   await frame.evaluate(value => { window.vildaBirthData = value; }, expected);
   expect(await frame.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().perinatal)).toEqual(PERINATAL);
   expect(await frame.evaluate(patient => window.VildaVault.getPatient(patient).then(value => value.snapshotCount), id)).toBe(count);
-  await page.reload({ waitUntil: 'load' }); const main = await shellFrame(page); await readyForPatient(main);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); const main = await shellFrame(page); await readyForPatient(main);
   await expect.poll(() => main.evaluate(() => window.vildaBirthData)).toEqual(expected);
   await showRestoredAnalysis(main);
   await main.locator('#vhomeGabinetHeader').getByRole('button', {name: 'Zakończ wizytę', exact: true}).click();
@@ -237,7 +238,7 @@ test('home perinatal: a new measurement keeps its encounter and birth data befor
   const saved = (await snapshot(frame)).payload;
   expect(saved.visit).toEqual(before.payload.visit);
   expect(saved.birth.assessment.version).toBe(1);
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page);
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' })); await readyForPatient(page);
   await expect.poll(() => page.evaluate(() => window.vildaBirthData)).toEqual(saved.birth);
   expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
 });

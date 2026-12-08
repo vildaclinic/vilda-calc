@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', isMobile: true, hasTouch: true });
 test.setTimeout(120000);
@@ -140,7 +141,9 @@ test('A7 touch actions keep one workspace, return to the same details, and work 
   const { noteIds } = await seed(page);
   for (const path of ['/index.html', '/docpro.html']) {
     if (path === '/docpro.html') {
-      await page.goto(path); await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
+      // The new document starts locked; the same fictional account signs in again (#1217).
+      await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto(path));
+      await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
       const confirm = page.locator('#professionalConfirmBtn'); if (await confirm.isVisible()) await confirm.tap();
     }
     await open(page); await listPage(page); await noPhoneExpander(page);

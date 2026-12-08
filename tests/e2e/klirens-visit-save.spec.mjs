@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { showClcrResults, showBadaniaView } from '../support/badania-klirens.mjs';
+import { waitForLoginCleanup } from '../support/unlock-fictional-account.mjs';
 
 async function openOptionalDetails(page, selector) {
   for (const details of await page.locator(selector).locator('xpath=ancestor::details').all()) {
@@ -34,7 +35,7 @@ async function openCalculatorGuest(page) {
 }
 
 async function setupVaultPatient(page) {
-  return page.evaluate(async () => {
+  const setup = await page.evaluate(async () => {
     const V = window.VildaVault;
     const user = await V.createUser('Haslo-Testowe-123', { iterations: 1, label: 'E2E' });
     await V.unlockUser(user.userId, 'Haslo-Testowe-123');
@@ -51,6 +52,10 @@ async function setupVaultPatient(page) {
     }
     return { patientId, unlocked: V.isUnlocked() };
   });
+  // createUser/unlockUser sign the account in without the login form: the Klirens form is inert and its fields are
+  // discarded until the login cleanup ends (#1217). The clinician enters the data after that.
+  await waitForLoginCleanup(page);
+  return setup;
 }
 
 async function readClinicalNotes(page, patientId) {

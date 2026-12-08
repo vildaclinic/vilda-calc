@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120000);
@@ -9,8 +10,10 @@ const EDITOR = 'dialog.vb22-outcome';
 
 async function fixture(page) {
   // The interval includes the October daylight-saving transition. Timers remain
-  // real; only Date is fixed so lateness is compared as local calendar days.
-  await page.clock.setFixedTime(new Date('2026-10-29T10:00:00+01:00'));
+  // real; Date starts on the fixed clinical day so lateness is compared as local
+  // calendar days, and keeps running so the post-login clear deadline can elapse
+  // after the fixture's sign-in (#1217).
+  await page.clock.install({ time: new Date('2026-10-29T10:00:00+01:00') });
   const created = await createFictionalVault(page);
   const notes = await page.evaluate(async ids => {
     const records = [];
@@ -146,7 +149,7 @@ test('A7 completion cancellation preserves the selected task and mobile controls
 
 test('A7 is shared by DocPro and required narrative validation protects the patient record', async ({ page }) => {
   const { notes, ids } = await fixture(page);
-  await page.goto('/docpro.html');
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html'));
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI);
   const professionalConfirm = page.locator('#professionalConfirmBtn');
   // This fresh fictional account has no saved professional confirmation.

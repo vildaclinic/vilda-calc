@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -221,7 +222,8 @@ test('E3 edycja W bez zmian i zapis → F5 → „Kontynuacja leczenia”: Omnit
   expect.soft((await zapisanyStan(doc)).ghTherapy, 'zapisany stan karty bez leku i dawki W')
     .toMatchObject({ program: 'SGA', drug: 'Omnitrope 10 mg', dailyDoseAbs: '' });
 
-  await page.reload({ waitUntil: 'load' });
+  // F5 zaczyna dokument zablokowany: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await expect(page).toHaveURL(/#\/docpro$/);
   const doc2 = await shellFrame(page, 'DocPro');
   await docproGotowe(doc2, ids.b, MASA_B);

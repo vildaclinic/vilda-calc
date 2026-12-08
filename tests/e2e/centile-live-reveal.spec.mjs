@@ -1,7 +1,8 @@
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import { showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount, unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -176,7 +177,7 @@ async function fixture(page, { shell = false, route = 'start', narrow = false, m
     if (shell) {
       await page.evaluate(() => window.VildaShell.navigate('docpro'));
       owner = await shellFrame(page, 'DocPro');
-    } else { await page.goto('/docpro.html', { waitUntil: 'load' }); owner = page; }
+    } else { await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, () => page.goto('/docpro.html', { waitUntil: 'load' })); owner = page; }
     await readyForPatient(owner);
     const confirm = owner.locator('#professionalConfirmBtn');
     if (await confirm.isVisible()) await confirm.click();
@@ -299,6 +300,7 @@ function assertImmediate(observed, path, documentId) {
 for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
   test(`${shell ? 'SPA' : 'samodzielnie'} ${route}: neutralny boot przechodzi w komunikat i natychmiastowy SVG bez animacji`, async ({ page }) => {
     const { owner: initial, id } = await fixture(page, { shell, route });
+    const userId = await initial.evaluate(() => window.VildaVault.getCurrentUser().userId);
     await gateOnReload(page);
     await initial.evaluate(() => sessionStorage.setItem('__revealGatePath', location.pathname));
     let releaseScript;
@@ -308,6 +310,9 @@ for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
       await request.fallback();
     });
     await page.reload({ waitUntil: 'commit' });
+    // The reloaded document starts locked: the same account signs in again (#1217). The shell's own document
+    // does not load the panel controller, so it signs in while its pane still waits for that script.
+    if (shell) await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
     const path = route === 'docpro' ? '/docpro.html' : '/index.html';
     // Przed kontrolerem działa prawdziwy timer HTML. Celowo przekraczamy jego
     // granicę, żeby przejęcie oczekiwania nie rozpoczynało następnych 1200 ms.
@@ -317,6 +322,8 @@ for (const shell of [false, true]) for (const route of ['start', 'docpro']) {
     assertSilentInterval(before.frames.filter(frame => frame.path === path));
     releaseScript();
     await page.waitForLoadState('load');
+    // A standalone page shows its sign-in once its scripts, the panel controller included, have run.
+    if (!shell) await unlockFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, userId);
     const owner = shell ? await shellFrame(page, route === 'docpro' ? 'DocPro' : 'Start') : page;
     if (route === 'start') {
       await showRestoredAnalysis(owner);

@@ -1,5 +1,6 @@
 import { devices, expect, test } from '@playwright/test';
-import { fixturePreferences, shellFrame } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, fixturePreferences, shellFrame } from '../support/centile-live-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE, globalSearchFixture, resultFor } from '../support/global-search-fixture.mjs';
 import { RETURN_TO_SEARCH, assertSearchContext, contextAtAction, openLongResult, searchNote, searchReturnFixture } from '../support/search-return-browser-fixture.mjs';
 
@@ -104,6 +105,24 @@ async function openShellLongResult(page, created) {
   return findSearch(page);
 }
 
+// Each full document load starts locked: the same fictional account signs in again (#1217).
+async function openCalendarAsFictionalAccount(page, action) {
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+    await action.click();
+    await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
+  });
+}
+
+async function returnAsFictionalAccount(page, exit = 'button') {
+  await navigateAsFictionalAccount(page, FICTIONAL_VAULT_PASSWORD, async () => {
+    if (exit === 'browser') await page.goBack();
+    else {
+      await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+      await page.waitForURL(url => !url.pathname.endsWith('/terminarz.html'));
+    }
+  });
+}
+
 async function fictionalWriter(page) {
   const userId = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
   const writer = await page.context().newPage();
@@ -137,8 +156,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       const before = await contextAtAction(search, action);
       expect(before).toMatchObject({ count: 96, time: 'future', status: 'open', detail: true });
       expect(before.detailScroll).toBeGreaterThan(1000);
-      await action.click();
-      await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
+      await openCalendarAsFictionalAccount(page, action);
       await selectedCalendar(page, created.longNotes[80], '2027-06-01');
       await noEditor(page);
       // All 96 appointments overlap at 10:30: the selected 81st appointment
@@ -146,8 +164,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       expect(await page.locator('#terminarzRoot .tz-daymore').evaluateAll((nodes, id) =>
         nodes.every(node => !(node.dataset.moreIds || '').split(',').includes(id)), created.longNotes[80])).toBe(true);
       expect(await fingerprint(page, created.ids.a)).toBe(saved);
-      if (exit === 'button') await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
-      else await page.goBack();
+      await returnAsFictionalAccount(page, exit);
       ({ search } = await restoredSearch(page, before));
       expect(await page.evaluate(() => window.__searchCalendarDocumentId)).not.toBe(documentId);
       expect(await fingerprint(page, created.ids.a)).toBe(saved);
@@ -160,8 +177,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     const created = await searchReturnFixture(page);
     let { search } = await openLongResult(page, created);
     const saved = await fingerprint(page, created.ids.a);
-    await search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true }).click();
-    await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
+    await openCalendarAsFictionalAccount(page, search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true }));
     await selectedCalendar(page, created.longNotes[80], '2027-06-01');
     const oldToken = new URLSearchParams(new URL(page.url()).hash.slice(1)).get('vilda-search-return');
     expect(oldToken).toBeTruthy();
@@ -303,8 +319,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       await writer.close();
       await route.continue();
     }, { times: 1 });
-    await action.click();
-    await expect(page).toHaveURL(/\/terminarz\.html(?:[?#]|$)/);
+    await openCalendarAsFictionalAccount(page, action);
     if (change === 'moved') await selectedCalendar(page, created.notes.biopsy, '2027-09-15');
     else {
       await expect(page.locator('#terminarzRoot [data-tz-search-navigation] [role=status]')).toContainText('Nie można');
@@ -313,7 +328,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     }
     await noEditor(page);
     expect(await fingerprint(page, created.ids.a)).toBe(changedFingerprint);
-    await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+    await returnAsFictionalAccount(page);
     const restored = await findSearch(page);
     await expect(restored.search.getByRole('searchbox', { name: GLOBAL_QUERY, exact: true })).toHaveValue(before.query);
     await expect(restored.search.getByRole('combobox', { name: 'Daty wpisów', exact: true })).toHaveValue(before.time);
@@ -346,7 +361,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       const search = await searchNote(page, item.id, item.query);
       const action = search.getByRole('button', { name: 'Otwórz w Terminarzu ↗', exact: true });
       const before = await contextAtAction(search, action);
-      await action.click();
+      await openCalendarAsFictionalAccount(page, action);
       const target = await selectedCalendar(page, item.id, item.date);
       await page.evaluate(() => window.VildaTerminarz.refresh());
       await expect(target).toHaveAttribute('aria-current', 'true');
@@ -364,7 +379,7 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
       }
       await noEditor(page);
       expect(await fingerprint(page, created.ids.a)).toBe(saved);
-      await page.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
+      await returnAsFictionalAccount(page);
       const { search: restored } = await restoredSearch(page, before);
       // Close the restored workspace so the next actual Search starts cleanly.
       await restored.locator('xpath=ancestor::dialog').getByRole('button', { name: 'Zamknij Przypomnienia', exact: true }).click();

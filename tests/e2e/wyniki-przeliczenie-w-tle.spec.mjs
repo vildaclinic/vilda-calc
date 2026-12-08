@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // P-WYNIKI-SPOKOJ (zgłoszenie właściciela 2026-10-12): po P-PANEL-POWROT „to migotanie/skakanie nadal jest, nawet jak
 // strona »nic« nie robi i nie jest na pierwszym planie na macOS/Windows”.
@@ -45,7 +46,8 @@ async function otworzPowloke(page) {
   await page.goto('/app.html', { waitUntil: 'load' });
   let start = await ramka(page, 'Start');
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
-  await page.reload({ waitUntil: 'load' });
+  // Przeładowanie powłoki zaczyna dokument z zablokowanym sejfem (#1217): to samo fikcyjne konto loguje się ponownie.
+  await navigateAsFictionalAccount(page, HASLO, () => page.reload({ waitUntil: 'load' }));
   start = await ramka(page, 'Start');
   await start.waitForFunction(() => window.VildaVault.isUnlocked() && typeof window.update === 'function'
     && !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: 30000 });

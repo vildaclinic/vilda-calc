@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 // These fixtures exercise the real calendar lifecycle. Vault methods are an
 // observable boundary here; encrypted query/result equality is covered by the
@@ -119,9 +120,12 @@ test('Terminarz czeka na prawdziwe odtworzenie sesji, pokazuje siatkę po odblok
   await expect(root.locator('.terminarz-locked')).toHaveText(/Zaloguj się/);
   expect(await page.evaluate(() => window.VildaVault.isUnlocked())).toBe(false);
   await expect(root.locator('.tz-vbody, [data-tz-loading]')).toHaveCount(0);
-  await page.evaluate(() => window.VildaVault.createUser('Fikcyjny#Terminarz2026!', { label: 'Fikcyjne odtworzenie terminarza', iterations: 10000 }));
+  const password = 'Fikcyjny#Terminarz2026!';
+  const { userId } = await page.evaluate(password => window.VildaVault.createUser(password, { label: 'Fikcyjne odtworzenie terminarza', iterations: 10000 }), password);
   await expectRestoring();
   await page.evaluate(() => window.calendarRestore.resume());
+  // The navigated document starts locked; the same fictional account signs in again (#1217).
+  await unlockFictionalAccount(page, password, userId);
   await expect(root.locator('.tz-vbody')).toBeVisible();
   expect(await page.evaluate(() => [window.VildaVault.isUnlocked(), window.calendarRestore.sawLocked])).toEqual([true, false]);
   // A standalone manual lock also redirects to Start. Capture the calendar in the same task as lock().

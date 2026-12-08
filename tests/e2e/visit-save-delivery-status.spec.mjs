@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { createFictionalVault, loadPatient, fictionalPatient } from '../support/centile-live-fixture.mjs';
 import { fictionalCareCloud } from '../support/care-plans-sync-fixture.mjs';
 import { visibleChromeMenu, closeChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 
 test.setTimeout(180_000);
 
@@ -95,6 +96,8 @@ test('samodzielny Start rozpoznaje wyłącznie potwierdzoną wysyłkę aktualnej
   cloud.pauseUploads();
   try{
     await page.reload({waitUntil:'load'});
+    // The reloaded document starts locked; the same fictional account signs in again (#1217).
+    await unlockFictionalAccount(page,password,userId);
     await page.waitForFunction(()=>window.VildaVault?.isUnlocked()&&window.VildaSyncIntegration?.isSyncEnabled());
     const fresh=(await visibleChromeMenu(page)).locator('[data-menu-sync]');
     // The startup pull can report success while the new document has no upload receipt.

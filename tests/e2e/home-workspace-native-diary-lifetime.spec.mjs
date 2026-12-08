@@ -1,7 +1,8 @@
 import { test, expect } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
-import { createFictionalVault, fictionalPatient, loadPatient } from '../support/centile-live-fixture.mjs';
+import { createFictionalVault, fictionalPatient, FICTIONAL_VAULT_PASSWORD, loadPatient } from '../support/centile-live-fixture.mjs';
+import { unlockFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import assert from 'node:assert/strict';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -297,10 +298,13 @@ for(const width of [1440,390])test('actual shell B1 diary fits the visible viewp
 
 // Standalone DocPro has the independent native card. A general card request
 // on Start now intentionally selects that patient for Gabinet instead.
+// The new tab is a new document and starts locked: the same fictional account signs in there (#1217).
 async function independentDocPro(page) {
+  const userId = await page.evaluate(() => VildaVault.getCurrentUser().userId);
   const opened = page.waitForEvent('popup');
   await page.evaluate(() => { window.open('docpro.html', '_blank'); });
   const docpro = await opened;
+  await unlockFictionalAccount(docpro, FICTIONAL_VAULT_PASSWORD, userId);
   await docpro.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
   return docpro;
 }
