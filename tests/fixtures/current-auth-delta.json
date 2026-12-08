@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "356f3d40f2260538e76461c31ce8539f0bd8d2be93c2d126fbb947bb73ad0ef9",
+  "integratedSHA256": "410953ffa71cb6a91cfb83fdbfe2674a28fba25dca1b6e320c24ff1a3caa29ef",
   "changes": [
     {
       "offset": 2607,
@@ -15,17 +15,12 @@
     {
       "offset": 72784,
       "before": "",
-      "after": "// P-SIATKI-SAMA-MASA: w tym wieku jest punkt innej siatki (np. wizyta z samą masą albo romb od pacjenta), a tej metryki nie zmierzono — dymek i porównanie bez wartości z linii między pomiarami.\nfunction bezMetryki(it,vbx){return visitVal(it,vbx)==null&&items.some(function(o){return o!==it&&(visitZr(o,vbx)===\"pacjent\"||visitVal(o,vbx)!=null)})}\n"
+      "after": "// P-SIATKI-SAMA-MASA: w tym wieku jest punkt innej siatki (np. wizyta z samą masą albo romb od pacjenta), a tej metryki nie zmierzono — porównanie bez wartości z linii między pomiarami (dymek jak dotąd: wartość z linii z „~”).\nfunction bezMetryki(it,vbx){return visitVal(it,vbx)==null&&items.some(function(o){return o!==it&&(visitZr(o,vbx)===\"pacjent\"||visitVal(o,vbx)!=null)})}\n"
     },
     {
       "offset": 73845,
       "before": ": punkt od pacjenta bez tej metryki (np. sama masa) — bez wartości z linii między wizytami. */if(mv==null&&items.some(function(o){return o!==it&&visitZr(o,vbx)===\"pacjent\"}",
       "after": ", P-SIATKI-SAMA-MASA: punkt (od pacjenta albo wizyta) bez tej metryki (np. sama masa) — bez wartości z linii między wizytami. */if(bezMetryki(it,vbx"
-    },
-    {
-      "offset": 76841,
-      "before": "",
-      "after": " if(!bezMetryki(it,vbx))"
     },
     {
       "offset": 116773,

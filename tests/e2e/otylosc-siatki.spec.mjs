@@ -148,6 +148,8 @@ test.describe('Wpisy z dziennika leczenia na siatkach i w analizie trajektorii (
     await expect(dymek).toContainText('76,9 kg');
     await expect(dymek.locator('.vilda-tip-pac')).toHaveText('pacjent');
     await expect(dymek.locator('.vilda-tip-a')).toContainText('◇ od pacjenta');
+    // Wzrost przy rombie (sama masa) — z linii między wizytami, centyl z „~” (P-SIATKI-SAMA-MASA: dymek jak dotąd).
+    await expect(dymek.locator('.vilda-tip-r').filter({ hasText: 'Wzrost' }).locator('span').nth(1)).toHaveText(/^\d+ cm ~\d+c$/);
     const wizyta = await srodek(page, 'weight', 2);
     await page.mouse.move(wizyta.x, wizyta.y, { steps: 4 });
     await expect(dymek).toContainText('80,0 kg');

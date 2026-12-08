@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.711';
+const SW_VERSION = '1.1.712';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2821,6 +2821,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=390',
   '/vilda_chrome.js?v=391',
   '/vilda_chrome.js?v=392',
+  '/vilda_chrome.js?v=393',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4010,6 +4011,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=599',
   '/vilda_auth_ui.js?v=600',
   '/vilda_auth_ui.js?v=601',
+  '/vilda_auth_ui.js?v=602',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4163,6 +4165,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=298',
   '/vilda_session_bridge.js?v=299',
   '/vilda_session_bridge.js?v=300',
+  '/vilda_session_bridge.js?v=301',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
