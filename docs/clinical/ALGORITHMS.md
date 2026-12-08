@@ -37304,7 +37304,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
 
-## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.710, 2026-12-08)
+## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
 
@@ -37320,7 +37320,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Testy.** `tests/e2e/karta-po-odswiezeniu.spec.mjs` (1, desktop): F5 → przycisk pacjenta w pasku bocznym → ostatnia wizyta „Tylko odczyt” z datą, w „Opcjach” „Edytuj wizytę z …” z tą samą etykietą co przed F5; przycisk otwiera do edycji dokładnie tę wizytę. `tests/e2e/karta-po-odswiezeniu-mobile.spec.mjs` (2, telefon): to samo z szuflady menu i z „Otwórz kartę pacjenta” w okienku pigułki. Wspólny scenariusz: `tests/support/karta-po-odswiezeniu.mjs`. Na kodzie sprzed poprawki wszystkie trzy padają (stan wizyty zostaje pusty). Dotychczasowe testy otwierania karty, menu, pigułki i „Wyczyść” po F5 przechodzą (lista w PR).
 
-**Wersje.** `vilda_home_gabinet.js` 42 (pakiet UI wizyt przebudowany); SW 1.1.709 → 1.1.710 (numery 1.1.708 i 1.1.709 nadały równolegle #1226 i #1228).
+**Wersje.** `vilda_home_gabinet.js` 42 (pakiet UI wizyt przebudowany); SW 1.1.710 → 1.1.711 (numery 1.1.708, 1.1.709 i 1.1.710 nadały równolegle #1226, #1228 i #1229).
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Treść § 2 pkt 10 w instrukcji EDM.
 
@@ -46101,11 +46101,57 @@ poprzedniej wizyty. Dotąd siatka sugerowała dwie różne masy w jednym wieku i
 trajektorii, „Status”, „Leczenie otyłości”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy do lekarza.
 
 **Poza zakresem (bez zmian).** Starsze wizyty z samą masą (nie ostatnia) nadal nie są na siatkach Karty ani
-w analizie trajektorii, bo lista wizyt Karty ma tylko pomiary ze wzrostem. Pomiar od pacjenta z „+ Kontynuacja”
-z innego miesiąca niż wizyta jest na siatce (romb albo kółko, P-OTYLOSC-SIATKI).
+w analizie trajektorii, bo lista wizyt Karty ma tylko pomiary ze wzrostem — zmienione w P-SIATKI-SAMA-MASA (niżej).
+Pomiar od pacjenta z „+ Kontynuacja” z innego miesiąca niż wizyta jest na siatce (romb albo kółko, P-OTYLOSC-SIATKI).
 
 **Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-1…MB-3 (prawdziwa Karta
 i Gabinet). Na kodzie sprzed zmiany MB-1 i MB-2 nie przechodzą (masa 79 kg w 157 mies.), MB-3 przechodzi.
+
+## Starsze wizyty z samą masą na siatkach Karty i w analizie trajektorii (P-SIATKI-SAMA-MASA, SW 1.1.710, `vilda_auth_ui.js` 601, 2026-12-08)
+
+**Prośba właściciela (2026-12-08).** Po P-SIATKA-MASA-BEZ-WZROSTU: „starsze wizyty z samą masą też powinny się
+pojawiać na siatkach Karty i analizie trajektorii”.
+
+**Stan przed zmianą.** Wizyta z samą masą (bez wzrostu) jest w sejfie i na osi czasu pacjenta
+(`listPatientTimelineEvents`), ale lista wizyt Karty brała tylko pomiary ze wzrostem (`height != null`). Na siatkach
+Karty i w analizie trajektorii była więc tylko wtedy, gdy była ostatnim zapisem (bieżący pomiar). Po kolejnej wizycie
+ze wzrostem znikała z siatki wagi i z analizy.
+
+**Zmiana.** Siatki Karty (zakładka „Siatki centylowe”, wszystkie zakresy) i analiza trajektorii pod nimi biorą listę
+wizyt ze wzrostem uzupełnioną o wizyty z osi czasu z samą masą (masa > 0, bez wzrostu). Reguły:
+- wizyta ze wzrostem z tego samego miesiąca życia (różnica wieku < 1 mies.) wygrywa — wizyta z samą masą jest pomijana;
+  dwie wizyty z samą masą w jednym miesiącu — zostaje pierwsza z osi czasu (nowsza);
+- punkt jest tylko na siatce wagi; wzrost i BMI nie mają w tym wieku punktu;
+- dymek i „Porównaj 2 pomiary” w wieku punktu, w którym danej metryki nie zmierzono (wizyta z samą masą, a także —
+  jak dotąd przy rombach — pomiar od pacjenta), nie odczytują wartości z linii między pomiarami: dymek pokazuje „—”,
+  porównanie „— brak pomiaru w tym punkcie”. Dotąd dymek przy rombie od pacjenta pokazywał wzrost i BMI z linii;
+- wpis z dziennika leczenia z tego samego miesiąca co wizyta z samą masą jest pomijany (wizyta wygrywa, jak przy
+  wizytach ze wzrostem — `pomiaryDoSiatek`).
+
+Bez zmian: lista wizyt w „Status”, kafelki SDS, PDF siatek z Karty, warunek pokazania siatek (choć jedna wizyta
+ze wzrostem — pacjent z samymi wizytami bez wzrostu nadal nie ma siatek w Karcie), tempo wzrastania (liczy tylko
+pomiary ze wzrostem), dane w sejfie, siatki w „Analizie” i na stronie głównej. Oś wieku zakresu „cały okres”
+obejmuje też wiek wizyty z samą masą. Analiza trajektorii — ta sama funkcja (`VildaTrajectoryAnalysis`, `buildPoints` przyjmuje pomiar bez wzrostu,
+BMI bez wzrostu = brak); dochodzi jeden pomiar masy.
+
+**Przypadki syntetyczne** (dane fikcyjne; dziewczynka ur. 20.08.2013; wizyty 12 l. 9 mies. 158 cm / 83,5 kg,
+13 l. 0 mies. 160 / 84,5, 13 l. 1 mies. 160,5 / 84,0, **13 l. 2 mies. (05.11.2026) sama masa 81,0 kg**, dziś
+08.12.2026 = 13 l. 3 mies. 161 cm / 79,0 kg):
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| MB-4 | Karta → „Siatki centylowe” | siatka wagi 153/83,5, 156/84,5, 157/84,0, **158/81,0**, 159/79,0 (dotąd bez 158); wzrost 153/158, 156/160, 157/160,5, 159/161 i BMI 153/33,4, 156/33,0, 157/32,6, 159/30,5 — bez punktu w 158; pełne kółko 159/79; analiza trajektorii „5 pomiarów” (dotąd „4 pomiary”), odcinki wagi 13 l. 1 mies. → 13 l. 2 mies. (SDS +2,51 → +2,35) i 13 l. 2 mies. → 13 l. 3 mies. (+2,35 → +2,24) zamiast jednego 13 l. 1 mies. → 13 l. 3 mies.; nagłówek Wagi bez zmian (83,5 → 79,0 kg, SDS +2,54 → +2,24) |
+| MB-5 | dymek i „Porównaj 2 pomiary” (A = 157, B = 158) | dymek w 158: „81,0 kg”, Wzrost „—”, BMI „—” (bez osłony: „161 cm ~57c” z linii); w 157 wszystkie trzy wartości; porównanie: Wzrost i BMI „— brak pomiaru w tym punkcie”, Waga z wartością |
+
+**Wpływ kliniczny.** Na poglądowej siatce wagi w Karcie i w analizie trajektorii pod nią pojawiają się masy z wizyt
+bez wzrostu (np. masa przysłana przez rodziców i wpisana do wizyty). Analiza trajektorii może dać inne odcinki
+i werdykty odcinków wagi (więcej punktów, krótsze odstępy); werdykt całości liczy się jak dotąd od pierwszego do
+ostatniego pomiaru. Wzrost, BMI, tempo wzrastania, „Status”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy
+do lekarza.
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-4, MB-5 (prawdziwa Karta).
+Na kodzie sprzed zmiany MB-4 i MB-5 nie przechodzą (brak punktu 158); z samą listą siatek bez osłony dymka MB-5 nie
+przechodzi (dymek „161 cm ~57c” w 158). MB-1…MB-3 i e2e `otylosc-siatki.spec.mjs` SI-1…SI-5 bez zmian.
 
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
