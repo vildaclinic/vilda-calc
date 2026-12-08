@@ -224,9 +224,9 @@
     // Tekst wykonawcy przyjęty przez właściciela 2026-12-04.
     odswiezWidok: 'Odśwież widok wizyty',
     // Usunięcie, po którym lista otwartej wizyty byłaby pusta (sonda K0, C3; decyzja właściciela 11 A z 2026-12-04 —
-    // nieaktywne, DECYZJE.usuwanieOstatniegoWWizycie). Od R-01 (2026-12-07) „Tylko odczyt” nie ma zmian punktów, więc tekst
-    // nie odsyła już tam (dawniej: „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.”). Tekst wykonawcy
-    // z 2026-12-07 — do akceptacji właściciela w PR.
+    // nieaktywne przy DECYZJE.usuwanieOstatniegoWWizycie = false; od P-GH-PUSTA-LISTA-WIZYTA przełącznik jest true, więc
+    // tekst zostaje tylko dla wariantu false). Od R-01 (2026-12-07) „Tylko odczyt” nie ma zmian punktów, więc tekst nie odsyła
+    // już tam (dawniej: „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.”). Tekst wykonawcy z 2026-12-07.
     ostatniWWizycie: 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.',
     // Zapisany wiersz wizyty ma inną listę punktów niż ostatnia lista zapisana przez Kartę w tej wizycie (sonda K0, C3;
     // decyzja 11 A z 2026-12-04). Tekst wykonawcy przyjęty przez właściciela 2026-12-04.
@@ -282,7 +282,10 @@
     // VildaGhPunkty.KOMUNIKATY.kursZamknietyUsuniecie („Taki kurs usuniesz na razie w DocPro.”); false — tekst bez tego zdania.
     wariantKursuZamknietego: true,
     igfRozwinietyPrzyWyniku: true, // RW-11: edycja punktu z wynikiem IGF-1 — sekcja IGF-1 rozwinięta
-    usuwanieOstatniegoWWizycie: false, // C3, decyzja 11 A (2026-12-04): usunięcie do pustej listy w otwartej wizycie — nieaktywne z powodem
+    // C3, decyzja 11 A (2026-12-04): usunięcie do pustej listy w otwartej wizycie — false: nieaktywne z powodem. Od
+    // P-GH-PUSTA-LISTA-WIZYTA (2026-12-08; krok 2 decyzji o ostatnim punkcie) zapis wizyty utrwala pustą listę — true:
+    // usunięcie jedynego punktu działa jak usunięcie każdego innego (zapis wizyty, porównanie zapisanego wiersza z listą Karty).
+    usuwanieOstatniegoWWizycie: true,
     // R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07; docs/clinical/EDM_AGENT_GUIDE.md § 2 pkt 1): punkty
     // dodaje się, poprawia i usuwa tylko w rozpoczętej albo edytowanej wizycie. Bez otwartej wizyty („Tylko odczyt”) lista bez
     // „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” i bez notki (makieta etapu 3, plansza E4). Kanał „poprawka”
@@ -470,7 +473,8 @@
     // uszkodzonych wpisów (stan 2); ten sam napis trafia do aria-describedby „Edytuj” i do ostrzeżenia nad tabelą.
     else if (wynik.powtorzoneId) wynik.edycjaWierszy = { aktywne: false, powod: TEKSTY.powtorzoneId + zal().Z.TEKSTY.naprawa };
     else wynik.edycjaWierszy = { aktywne: true, powod: null };
-    // C3 (sonda K0): w otwartej wizycie usunięcie, po którym lista byłaby pusta, nie utrwala się — nieaktywne z powodem.
+    // C3 (sonda K0): w otwartej wizycie usunięcie, po którym lista byłaby pusta, nie utrwalało się — przy
+    // DECYZJE.usuwanieOstatniegoWWizycie = false nieaktywne z powodem (od P-GH-PUSTA-LISTA-WIZYTA przełącznik jest true).
     if (wynik.edycjaWierszy.aktywne && zm.kanal === 'wizyta' && !DECYZJE.usuwanieOstatniegoWWizycie && obiekty(L).length === 1) {
       wynik.usuwanie = { aktywne: false, powod: TEKSTY.ostatniWWizycie };
     } else wynik.usuwanie = { aktywne: wynik.edycjaWierszy.aktywne, powod: wynik.edycjaWierszy.powod };
@@ -1186,8 +1190,9 @@
   }
   // Usunięcie punktu (projekt raty 3, sekcja 5.4): uszkodzone → odcisk (gdy punkt jest jeden) → sprawdzUsuniecie (brak,
   // powtórzone id, reguła zmiany; teksty P-7, P-8) → lista „po” = usun(lista, id). opcje.kanal 'wizyta': usunięcie, po
-  // którym lista byłaby pusta — odmowa odmowyUsuniecia.ostatniWWizycie (sonda K0, C3: w otwartej wizycie nie utrwala się;
-  // decyzja 11 A; powód nieaktywnego „Usuń punkt” w oknie — TEKSTY.ostatniWWizycie, stanDzialan). Każda odmowa — „Nie usunięto:”.
+  // którym lista byłaby pusta — przy DECYZJE.usuwanieOstatniegoWWizycie = false odmowa odmowyUsuniecia.ostatniWWizycie (sonda
+  // K0, C3: w otwartej wizycie nie utrwalało się; decyzja 11 A; powód nieaktywnego „Usuń punkt” w oknie —
+  // TEKSTY.ostatniWWizycie, stanDzialan). Od P-GH-PUSTA-LISTA-WIZYTA przełącznik jest true. Każda odmowa — „Nie usunięto:”.
   // Wynik { ok, punkt (usunięty), lista } albo odmowa.
   function ocenUsuniecia(lista, id, odcisk, opcje) {
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [], o = opcje || {};

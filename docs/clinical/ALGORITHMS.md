@@ -48601,6 +48601,81 @@ zakończeniem.”), dopóki dane wizyty się przygotowują; po chwili przechodzi
 
 **Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje).
 
+**Zdjęte 2026-12-08** razem z naprawą zapisu pustej listy — podwpis P-GH-PUSTA-LISTA-WIZYTA niżej.
+
+### 2026-12-08: zapis wizyty utrwala pustą listę punktów; jedyny punkt usuwa się w otwartej wizycie (P-GH-PUSTA-LISTA-WIZYTA; SW 1.1.708, `vilda_data_import_export.js` 144, `vilda_gh_punkty_karta.js` 6 — wersja modułu 2, `vilda_patient_treatment_ui.js` 17, `gh_therapy_monitor.js` 75)
+
+**Zmiana kliniczna: NIE (bez wzorów, progów i dawek). Zmiana funkcjonalna: TAK — zapis wizyty w Gabinecie utrwala pustą
+listę punktów GH, a lekarz usuwa jedyny punkt w otwartej wizycie w Karcie i w DocPro.** Krok 2 decyzji o ostatnim
+punkcie (opis decyzji z 2026-12-07; krok 1 — P-GH-JEDYNY-DOCPRO wyżej).
+
+**Przyczyna (sonda z 2026-12-08, fikcyjny pacjent, `audyt` `a65664c1`).** Zapis wizyty (`VildaHomeEncounter.save` /
+`finish` → `saveUserDataWithReceipt`) rzutuje zebrany formularz na sesję główną: `prepareNativeSaveCarry` →
+`projectCurrentOwnedFields` → `mergeMainSessionOwnedFields` → `Et`. `Et` wpisuje do pustej listy formularza wartość
+z sesji, więc pusta lista GH dostawała z powrotem usunięty punkt — `collectUserData` dawał `[]`, a
+`VildaVault.savePatient` / `updateSnapshotPayload` dostawał `[punkt]` (nowa wizyta i edycja najnowszej, oba przebiegi).
+Listy otyłości i bisfosfonianów miały już wyjątek „pusty klucz modułu i pusta lista w formularzu = prawdziwe
+usunięcie”; GH nie miał, bo regułę modułu (P-GH-SESJA-LISTA) dostał tylko zapis sesji głównej na stronach bez tabeli
+spożycia. Skutki: w Karcie usunięcie jedynego punktu było nieaktywne (C3, decyzja 11 A), a w DocPro punkt dodany
+w Karcie w tej wizycie i usunięty w monitorze wracał po „Zakończ wizytę” (stąd krok 1). Utrata w DocPro zależy od chwili
+zapisu sesji głównej DocPro: w sondach kroku 1 i w sondzie tego kroku punkt wrócił, w 7 przebiegach testu e2e bez
+łatki — nie; w Karcie wraca za każdym razem.
+
+**Reguła.**
+- `vilda_data_import_export.js`, `mergeMainSessionOwnedFields` (komentarz `P-GH-PUSTA-LISTA-WIZYTA`; łatka:
+  `docs/ZRODLA_ARTEFAKTOW.md`): para `ghTherapyPoints` / `GH_THERAPY_POINTS` dołącza do wyjątku list terapii. Pusta lista
+  GH w formularzu i pusty klucz modułu — lista nie scala się z sesją (zostaje `[]`). Bez klucza modułu (monitor startuje
+  z `[]` przed odczytem pamięci) albo z punktami w module — dawne dopełnienie z sesji; niepusta lista formularza — bez
+  zmian (wygrywa formularz).
+- `vilda_gh_punkty_karta.js`: `DECYZJE.usuwanieOstatniegoWWizycie` `false` → `true`. „Usuń punkt” jedynego punktu
+  w otwartej wizycie aktywny; zapis jak przy każdym usunięciu (lista robocza, aktor zapisu wizyty, porównanie zapisanego
+  wiersza z listą Karty). Wariant `false`, teksty `TEKSTY.ostatniWWizycie` i `odmowyUsuniecia.ostatniWWizycie` zostają
+  w kodzie (testy na wariancie).
+- `gh_therapy_monitor.js`: blok P-GH-JEDYNY-DOCPRO usunięty (treść monitora = wersja 73). „Usuń” przy jedynym punkcie
+  w otwartej wizycie działa jak dotąd poza nią; w podglądzie wizyty przyciski blokuje strażnik wizyty DocPro.
+
+**Bez zmian.** Usuwanie przy co najmniej dwóch punktach; samodzielny DocPro; „Tylko odczyt” bez zmian punktów (R-01).
+Po usunięciu w DocPro wszystkich punktów blok Karty do „Zakończ wizytę” mówi „Lista punktów leczenia różni się od
+zapisanej w tej wizycie…” (brak wspólnego punktu z wersją pokazaną — `docs/PATIENT_TREATMENT.md`, lista efektywna).
+Usuwany jest każdy punkt listy otwartej wizyty, także z wcześniejszej wizyty; unieważnienie zamiast usunięcia
+(instrukcja EDM, § 2 pkt 2; R-02) — osobna decyzja właściciela. Punkt znika tylko z nowej wersji bieżącej wizyty:
+wcześniejsze wizyty zachowują swoje listy, a poprzednia wersja edytowanej wizyty — z zastrzeżeniem R-04 (przycinanie
+historii wersji).
+
+**Przypadki (wejście → wynik).**
+- Fikcyjny pacjent bez punktów, „Nowa wizyta” (160,4 cm, 47,6 kg), Leczenie → GH → „Włącz leczenie z tej wizyty”,
+  dawka 0,7 mg/d → wizyta zapisana z jednym punktem; „Edytuj” → „Usuń punkt” (aktywny) → potwierdzenie → zapisany wiersz
+  wizyty `[]`, status „Usunięto punkt „Włączenie leczenia” (…).”, bez błędu; kopie listy (okno, moduł, zrzut formularza,
+  sesja główna) `[]`; „Zakończ wizytę” → wizyta `[]`, lista robocza `[]`. Przed zmianą: „Usuń punkt” nieaktywny; przy
+  wariancie `true` bez łatki — wiersz z punktem i błąd „Wizyta zapisała się bez zmiany punktów…”.
+- Ten sam początek, punkt usunięty w monitorze DocPro („Usuń” aktywny) → „Zakończ wizytę” w DocPro → nowa wersja wizyty
+  `[]`, listy Startu i DocPro `[]`. Przed zmianą: „Usuń” nieaktywny (krok 1); bez kroku 1 i bez łatki — w sondzie wersja
+  z punktem i listy znów z punktem.
+- Fikcyjny pacjent z punktem z wcześniejszej wizyty (9 l. 3 mies.): nowa wizyta albo edycja najnowszej, Karta, usunięcie
+  → wiersz wizyty `[]`, zero przejść bloku przez stan 6, po „Zakończ wizytę” `[]`.
+- Dwa punkty, edycja zapisanej wizyty, DocPro: usunięcie obu po kolei (ostatni też aktywny) → „Zakończ wizytę” → nowa
+  wersja tej wizyty `[]`.
+- Model: `ocenUsuniecia` jedynego punktu w kanale „wizyta” → `{ ok: true, lista: [] }`; `stanDzialan` → `usuwanie:
+  { aktywne: true }`; wariant `false` — dawna odmowa i powód.
+- Rzut zapisu (`captureCurrentUserDataReadOnly({ base })`, sesja z punktem): moduł `[]` i formularz `[]` → `[]`; brak
+  klucza modułu → punkt z sesji; moduł z punktem i formularz `[]` → punkt z sesji; moduł `[]` i formularz z punktem →
+  punkt formularza. Te same wyniki dla list otyłości i bisfosfonianów.
+
+**Testy.** `tests/unit/main-session-owned-sections.test.mjs` (rzut zapisu, 4 przypadki — pierwszy pada bez łatki);
+`tests/unit/gh-punkty-karta-model.test.mjs` (`DECYZJE`, C3 i D5 dla `true` i wariantu `false`, `tekstUsuniecia`);
+e2e `home-gabinet-gh-punkty-edycja.spec.mjs` (rejestr własnych zmian w nowej wizycie i edycji, pacjent bez punktów —
+padają bez łatki; „Usuń punkt” jedynego punktu aktywny, a w wariancie modułu z przełącznikiem `false` — dawny powód) i `gh-docpro-jedyny-punkt-wizyta.spec.mjs` (przepisany: trzy przypadki DocPro wyżej).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `a65664c1`: `gh_therapy_monitor.js` 74 → 75 (`docpro.html`;
+treść = wersja 73), `vilda_data_import_export.js` 143 → 144 (`index.html`, `docpro.html`, `kalkulator-klirens.html`),
+`vilda_gh_punkty_karta.js` 5 → 6, `vilda_patient_treatment_ui.js` 16 → 17 (tylko `GH_POINTS_SRC`; `index.html`), precache
+(append-only), `SW_VERSION` 1.1.707 → 1.1.708 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
+`tests/fixtures/wersje-zasobow.json`; piny wersji w testach ręcznie; pakiet interfejsu wizyt odtworzony
+(`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje). Sam przełącznik `usuwanieOstatniegoWWizycie` na `false`
+przywraca blokadę w Karcie, ale nie w DocPro.
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

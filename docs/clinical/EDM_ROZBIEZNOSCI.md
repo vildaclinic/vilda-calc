@@ -34,7 +34,9 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   razem z anulowanym. Decyzja właściciela z 2026-12-07: punkt z bieżącej wizyty można usunąć, a punkt
   z wcześniejszej wizyty dostaje status unieważnienia z przyczyną.
 - **Stan.** „Usuń punkt” w Karcie i „Usuń” w monitorze GH w DocPro usuwają punkt z listy, bez przyczyny
-  i bez śladu unieważnienia na liście.
+  i bez śladu unieważnienia na liście. Od 2026-12-08 także jedyny punkt listy otwartej wizyty
+  (P-GH-PUSTA-LISTA-WIZYTA). Wcześniejsze wizyty zachowują swoje listy, a poprzednia wersja edytowanej
+  wizyty — z zastrzeżeniem R-04.
 - **Status.** Odłożone. Zasada przyjęta, termin wdrożenia do ustalenia.
 
 ## R-03. Brak przyczyny poprawki

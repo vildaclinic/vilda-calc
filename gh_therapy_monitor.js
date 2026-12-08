@@ -662,62 +662,6 @@
       ? window.ghTherapyPoints.filter((c) => Object(c) === c)
       : [];
   }
-  /* P-GH-JEDYNY-DOCPRO (2026-12-08): w otwartej wizycie Gabinetu (ta ramka DocPro prowadzi bieżącą wizytę) monitor nie
-     usuwa punktu, po którym lista byłaby pusta. Zapis wizyty nie utrwala pustej listy (sonda K0, C3): punkt wracał po
-     „Zakończ wizytę” bez komunikatu. Ta sama blokada co w Karcie (VildaGhPunktyKarta, DECYZJE.usuwanieOstatniegoWWizycie,
-     decyzja właściciela 11 A); powód jak TEKSTY.ostatniWWizycie Karty (z „Edytuj” zamiast okna edycji), odmowa jak
-     TEKSTY.odmowyUsuniecia.ostatniWWizycie. Poza otwartą wizytą (samodzielny DocPro, kalkulator bez pacjenta, podgląd
-     wizyty) bez zmian. Stan przycisku odświeża się z tabelą i przy zmianie trybu wizyty (data-docpro-visit-mode).
-     Rejestr: docs/clinical/ALGORITHMS.md, P-GH-JEDYNY-DOCPRO. */
-  const GH_JEDYNY_POWOD = 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane przez „Edytuj”.';
-  const GH_JEDYNY_ODMOWA = 'Nie usunięto: jedynego punktu na liście nie można usunąć.';
-  function ghOtwartaWizyta() {
-    // Ten sam test co kalkulator GH (gh_igf_therapy.js): powłoka przypisała tej ramce bieżącą wizytę.
-    try {
-      const writer = window.parent?.VildaShell?.captureHomeVisitWriter?.(window);
-      return writer?.isCurrent?.() === true;
-    } catch {
-      return false;
-    }
-  }
-  function ghUsuniecieOprozniListe(id) {
-    const punkty = validTherapyPoints();
-    return punkty.length > 0 && punkty.every((pt) => String(pt.id) === String(id));
-  }
-  function ghOdmowUsunieciaJedynego(id) {
-    if (!ghUsuniecieOprozniListe(id) || !ghOtwartaWizyta()) {
-      return false;
-    }
-    showInfoOverlay(GH_JEDYNY_ODMOWA);
-    ghOdswiezUsuwanieJedynego();
-    return true;
-  }
-  function ghOdswiezUsuwanieJedynego() {
-    const tbody = document.getElementById('ghTherapyTbody');
-    if (!tbody) {
-      return;
-    }
-    const wizyta = ghOtwartaWizyta();
-    tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn) => {
-      // Zapis tylko przy różnicy. Strażnik wizyty DocPro (vilda_docpro_visit_guard.js) przyjmuje tę wartość jako
-      // własny stan przycisku i nadal blokuje wszystko w podglądzie wizyty.
-      if (wizyta && ghUsuniecieOprozniListe(btn.getAttribute('data-id'))) {
-        if (!btn.disabled) {
-          btn.disabled = true;
-        }
-        if (btn.title !== GH_JEDYNY_POWOD) {
-          btn.title = GH_JEDYNY_POWOD;
-        }
-        if (!btn.hasAttribute('data-gh-jedyny-punkt')) {
-          btn.setAttribute('data-gh-jedyny-punkt', '');
-        }
-      } else if (btn.hasAttribute('data-gh-jedyny-punkt')) {
-        btn.disabled = false;
-        btn.removeAttribute('title');
-        btn.removeAttribute('data-gh-jedyny-punkt');
-      }
-    });
-  }
   function blockIfDamagedPoints(pointsApi) {
     const n = pointsApi.uszkodzone(window.ghTherapyPoints).length;
     if (!n) {
@@ -940,10 +884,6 @@
       }
       /* P-GH-PUNKTY-USZKODZONE */
       if (blockIfDamagedPoints(pointsApi)) {
-        return;
-      }
-      /* P-GH-JEDYNY-DOCPRO: także po potwierdzeniu (wizyta mogła się otworzyć, gdy okno potwierdzenia było na ekranie). */
-      if (ghOdmowUsunieciaJedynego(id)) {
         return;
       }
       window.ghTherapyPoints = window.ghTherapyPoints.filter((pt) => String(pt.id) !== String(id));
@@ -2099,10 +2039,6 @@ ${perKgFormatted} mg/kg/d`;
     tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn) => {
       btn.addEventListener('click', function (ev) {
         const id = this.getAttribute('data-id');
-        /* P-GH-JEDYNY-DOCPRO */
-        if (ghOdmowUsunieciaJedynego(id)) {
-          return;
-        }
         try {
           showDeleteConfirmOverlay(id);
         } catch {
@@ -2110,12 +2046,6 @@ ${perKgFormatted} mg/kg/d`;
         }
       });
     });
-    /* P-GH-JEDYNY-DOCPRO */
-    try {
-      ghOdswiezUsuwanieJedynego();
-    } catch (error) {
-      logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error);
-    }
     tbody.querySelectorAll('.edit-gh-pt-btn').forEach((btn) => {
       btn.addEventListener('click', function (ev) {
         const id = this.getAttribute('data-id');
@@ -4876,19 +4806,6 @@ ${perKgFormatted} mg/kg/d`;
     }
   }
   bootGhTherapyMonitorModule();
-  /* P-GH-JEDYNY-DOCPRO: wizyta otwarta albo zakończona przy narysowanej tabeli. Strażnik wizyty DocPro zmienia wtedy
-     data-docpro-visit-mode (powłoka odświeża go przy każdej zmianie wizyty na Starcie). */
-  try {
-    document.addEventListener('vilda:home-encounter-changed', ghOdswiezUsuwanieJedynego);
-    if (typeof MutationObserver === 'function' && document.documentElement) {
-      new MutationObserver(ghOdswiezUsuwanieJedynego).observe(document.documentElement, {
-        attributes: true,
-        attributeFilter: ['data-docpro-visit-mode'],
-      });
-    }
-  } catch (error) {
-    logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
-  }
   try {
     document.addEventListener('vilda:patient-loaded', function () {
       setTimeout(_consumeGhJump, 350);
