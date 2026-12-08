@@ -121,7 +121,7 @@ test('wizyta z otwartą wizytą w Gabinecie zostaje do kontynuacji, wizyta spoza
       createCalendarReader: () => ({
         dispose() {},
         listPatientNotesDueByDate: async () => [],
-        listPatientNotesInRange: async () => [
+        listPatientNotesInRange: async () => window.todayVisits || [
           { category: 'followup', patientId: 'fictional-m', dueDateISO: today, dueTime: '09:00', title: 'Fikcyjna kontrola Z', noShowAtISO: now },
           { category: 'followup', patientId: 'fictional-f', dueDateISO: today, dueTime: '10:00', title: 'Fikcyjna kontrola F', completedAtISO: now },
           { category: 'followup', patientId: 'external', patientName: 'Fikcyjny gość', isExternal: true, dueDateISO: today,
@@ -136,7 +136,7 @@ test('wizyta z otwartą wizytą w Gabinecie zostaje do kontynuacji, wizyta spoza
   });
   await page.addScriptTag({ path: landingScript });
   await page.evaluate(() => {
-    window.VildaHomeGabinetStart.mount(document.querySelector('main'), { initialView: 'office', onSelect: () => {} });
+    window.landing = window.VildaHomeGabinetStart.mount(document.querySelector('main'), { initialView: 'office', onSelect: () => {} });
   });
   const rows = page.locator('.vgs-schedule-body .vgs-appointment');
   await expect(rows).toHaveCount(4);
@@ -150,7 +150,8 @@ test('wizyta z otwartą wizytą w Gabinecie zostaje do kontynuacji, wizyta spoza
   await expect(rows.nth(2).locator('.vgs-visit-status')).toHaveText('nie zgłosił się');
   await expect(rows.nth(2).getByRole('button')).toHaveCount(0);
   await expect(rows.nth(3).getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeVisible();
-  await expect(page.locator('.vgs-schedule .vgs-count')).toHaveText('1');
+  const count = page.locator('.vgs-schedule .vgs-count');
+  await expect(count).toHaveText('1');
   for (const width of [900, 300]) {
     await page.setViewportSize({ width, height: 900 });
     const mark = await open.locator('.vgs-visit-status').boundingBox();
@@ -159,4 +160,27 @@ test('wizyta z otwartą wizytą w Gabinecie zostaje do kontynuacji, wizyta spoza
       mark.x >= button.x + button.width || button.x >= mark.x + mark.width;
     expect(apart, 'oznaczenie i przycisk nie nachodzą na siebie przy szerokości ' + width).toBe(true);
   }
+  // A short day shows the count once a visit is marked, and not before.
+  const shortDay = marked => page.evaluate(async marked => {
+    const today = new Date().toLocaleDateString('sv-SE');
+    window.todayVisits = ['09:00', '10:00', '11:00'].map((dueTime, index) => ({
+      category: 'followup', patientId: 'fictional-m', dueDateISO: today, dueTime, title: 'Fikcyjna wizyta ' + index,
+      ...(index < marked ? { completedAtISO: new Date().toISOString() } : {}),
+    }));
+    await window.landing.refresh();
+  }, marked);
+  await shortDay(1);
+  await expect(rows).toHaveCount(3);
+  await expect(count).toBeVisible();
+  await expect(count).toHaveText('2');
+  await expect(count).toHaveAttribute('aria-label', 'Do przyjęcia: 2');
+  await expect(page.locator('.vgs-schedule [data-all="schedule"]')).toHaveAttribute('aria-describedby', 'vgs-schedule-title-count');
+  await shortDay(0);
+  await expect(rows.locator('.vgs-visit-status')).toHaveCount(0);
+  await expect(count).toBeHidden();
+  await expect(count).not.toHaveAttribute('aria-label');
+  await expect(page.locator('.vgs-schedule [data-all="schedule"]')).not.toHaveAttribute('aria-describedby');
+  await shortDay(3);
+  await expect(count).toHaveText('0');
+  await expect(count).toBeVisible();
 });

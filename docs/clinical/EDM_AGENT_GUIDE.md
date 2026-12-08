@@ -25,7 +25,20 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
    zdecyduje inaczej.
 2. **Usunięcie punktu.** Punkt dodany w bieżącej, otwartej wizycie można usunąć. Punkt z wcześniejszej
    wizyty nie znika. Dostaje status unieważnienia z przyczyną i zostaje widoczny jako unieważniony
-   (zasada przyjęta 2026-12-07, wdrożenie później: R-02).
+   (zasada przyjęta 2026-12-07). Wdrożenie w Karcie i DocPro: R-02, P-GH-UNIEWAZNIENIE (decyzje
+   właściciela z 2026-12-08, makieta kroku 3):
+   - Przyczyna jest wymagana: „Wpis omyłkowy”, „Punkt zdublowany” albo „Inna przyczyna” z opisem.
+   - Ślad to jedna notatka w Notatkach (kategoria „Leczenie”, tylko do odczytu), zapisana raz.
+     Najpierw notatka, potem lista i zapis wizyty; ponowienie nie tworzy drugiej notatki (decyzja D).
+   - Punkt unieważniony zostaje na liście przekreślony ze znaczkiem „Unieważniony” i nie liczy się
+     do wskaźników. Kopia jego pomiaru w historii pomiarów znika jak przy usunięciu (decyzja A).
+   - Unieważnienia nie cofa się (decyzja B). Wizyta z unieważnieniem przeniesiona do Kosza przywraca
+     punkt, a notatka zostaje (decyzja C).
+   - W DocPro w otwartej wizycie „Usuń” punktu z wcześniejszej wizyty jest nieaktywny, z powodem
+     w dymku. Unieważnia się w Karcie (decyzja E).
+   - Teksty jak w makiecie (decyzja F). Powody nieaktywnych przycisków bloku punktów pokazuje dymek,
+     bez notek w interfejsie.
+   Ślad nie ma jeszcze oznaczenia osoby (R-06).
 3. **Odczyt i kopiowanie nie wymagają wizyty.** Podgląd obliczeń i kopiowanie zaleceń w „Tylko odczyt”
    są dozwolone, bo niczego nie zmieniają w zapisanych danych (decyzja 2026-12-07). Zapis, np. obliczenia
    w wizycie albo terminu w Terminarzu, wymaga otwartej wizyty.

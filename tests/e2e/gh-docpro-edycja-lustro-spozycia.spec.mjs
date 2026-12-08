@@ -8,6 +8,7 @@ import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
+import { monitorBezUniewaznien } from '../support/gh-punkty-karta-r3.mjs';
 
 const PO_PRZEJSCIU_MS = 2600; // the target pane restores the shared state and the main session after a switch
 const POPRZEDNIA = '2026-09-03T10:00:00Z';
@@ -70,8 +71,14 @@ const visitRow = (frame, patientId, visitId) => frame.evaluate(async ({ patientI
 
 // A saved visit whose intake history has the GH point mirrors, reopened with „Edytuj wizytę”. DocPro is opened
 // only after Start has written that history to the main session, so DocPro restores it with the mirrors.
+// The fixture's points are also in the patient's first saved visit (savePatient), so from step 3 (R-02, owner decisions 2026-12-08)
+// DocPro does not delete them in an open visit („Usuń” inactive, invalidation in the Karta). The deletion tests here
+// check the save of the edited visit, so they run on the monitor variant with GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false
+// (as gh-docpro-usuniecie-zapis-wizyty.spec.mjs).
 async function editedVisitInDocPro(page) {
+  const monitorWariant = monitorBezUniewaznien();
   await page.route('**/*', route => {
+    if (monitorWariant(route)) return;
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
   });

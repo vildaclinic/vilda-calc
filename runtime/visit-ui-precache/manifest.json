@@ -131,16 +131,16 @@
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "path": "vilda_patient_treatment_ui.js?v=17",
-      "sha256": "af5aeca386f010d9ccb34c1dcfca408965f8f4a40dc6c72f3cd60b69253d5c36"
+      "path": "vilda_patient_treatment_ui.js?v=18",
+      "sha256": "559ce830c151fe164f777eab474dd121bd973ecfc94b4f3677e5ed8375a5b31d"
     },
     {
-      "path": "vilda_patient_treatment_ui.css?v=9",
-      "sha256": "df0ad30959cf1d2e11a6a51bfdb2f55a9f5518f7780cb74db55a980d61dab2e9"
+      "path": "vilda_patient_treatment_ui.css?v=10",
+      "sha256": "95d18fe34fa5d053b633c9e48d58f3b27cf37cd57085691b886baa3f64c0b1af"
     },
     {
-      "path": "vilda_gh_punkty_karta.js?v=6",
-      "sha256": "57929d0c9a7adf3bac68334d674134f8b1bedcc2d2066f8cec018773b273ec8f"
+      "path": "vilda_gh_punkty_karta.js?v=7",
+      "sha256": "b045e14c2fb87634efb76faf28e1561d76020160b2d1a78f7bfc8fac69b6d1ee"
     },
     {
       "path": "vilda_home_patient_native_note.js?v=3",
@@ -192,7 +192,7 @@
     },
     {
       "path": "vilda_home_gabinet_start.js?v=24",
-      "sha256": "977edf23252e974746233fa5a48531096bfd5b863cca602a623c993488c12e4c"
+      "sha256": "f319f2275d5373a038e9b4670e8f1e3d7a49a4c5fa01f9d33afa9fe1860c1421"
     },
     {
       "path": "vilda_home_encounter.js?v=21",
@@ -264,9 +264,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-99d10e492978.json",
-    "sha256": "99d10e492978139a71c8061e48a3d69fb0c4fca6b62d03cb5818a7b4daf02a62",
-    "byteLength": 2977023
+    "path": "runtime/visit-ui-precache/precache-6eaf1fe2ae53.json",
+    "sha256": "6eaf1fe2ae53d645bfeff29f7acf8d353a340f1812918bde2ad8a93a6e512405",
+    "byteLength": 3027108
   },
   "historicalPacks": [
     {
@@ -633,6 +633,11 @@
       "path": "runtime/visit-ui-precache/precache-abc8f1f532e6.json",
       "sha256": "abc8f1f532e6c09f59c6092ad3e4b21213d54213c021bf59e4f3a65f8f02928d",
       "byteLength": 2974037
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-955684bc6659.json",
+      "sha256": "955684bc665939565e2912e73d22f172441fa23cc411af4aef3cd8aa55e4b060",
+      "byteLength": 3023890
     }
   ]
 }

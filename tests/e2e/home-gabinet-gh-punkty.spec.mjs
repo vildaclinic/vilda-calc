@@ -263,8 +263,8 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   // After the visit ends the tiles count the saved point and the sentence is gone.
   await expect(frame.locator(`${GH} .vilda-kl-gh`)).toContainText('5 punktów kontrolnych');
   await expect(frame.locator(`${GH} [data-treatment-gh-stale]`)).toHaveCount(0);
-  // R-01 (2026-12-07): po zakończeniu wizyty lista bez działań zmiany — bez przycisków, kolumny „Edytuj” i notki.
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toHaveCount(0);
+  // R-01 (2026-12-07): po zakończeniu wizyty lista bez działań zmiany — bez przycisków, kolumny „Edytuj” i powodów (dymków).
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-tip`)).toHaveCount(0);
   await expect(frame.locator(`${BLOCK} .vpt-ghp-actions`)).toHaveCount(0);
   await expect(frame.locator(`${BLOCK} [data-treatment-action="gh-edit"]`)).toHaveCount(0);
   await expect(frame.locator(`${BLOCK} [data-treatment-action^="gh-visit-"]`)).toHaveCount(0);
@@ -291,7 +291,8 @@ test('lista robocza niezgodna z dokumentem: blok nie dodaje punktu, okno odmawia
   if (await frame.locator(DIALOG).count()) await frame.locator(DIALOG).getByRole('button', { name: 'Zamknij' }).click();
   await frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:therapy-points-changed', { detail: { source: 'gh' } })));
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '6');
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
+  // Powód nieaktywnego przycisku — w dymku (decyzja właściciela 2026-12-08, bez notki w bloku).
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip`)).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
   // The list and header keep the shown version.
   await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
@@ -325,7 +326,7 @@ test('lista robocza niezgodna z dokumentem: kopie dokumentu zgodne między sobą
   if (await frame.locator(DIALOG).count()) await frame.locator(DIALOG).getByRole('button', { name: 'Zamknij' }).click();
   await frame.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:therapy-points-changed', { detail: { source: 'gh' } })));
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '6');
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toHaveText(otherList);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip`)).toHaveText(otherList);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription(otherList);
   await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
@@ -385,9 +386,12 @@ const apiPoint = (id, typ, lata, miesiace, masa, wzrost, podawana, preparat, pro
   ({ id, typ, lata, miesiace, masa, wzrost, podawana, preparat, program });
 
 // kanalPoprawki — R-01 (2026-12-07): kanał „poprawka” raty 3 sprawdzamy na wariancie modułu z DECYZJE.zmianyPozaWizyta = true.
+// usuwanieWczesniejszych — krok 3 (R-02): punkty fikstury są z wcześniejszej wizyty; ich usuwanie w otwartej wizycie
+// sprawdzamy na wariancie z DECYZJE.uniewaznianieWczesniejszych = false.
 async function setupWith(page, { points = [], apiPoints = null, age = 13, firstName = 'Punkty-Karta', height = 158, weight = 46,
-  kanalPoprawki = false } = {}) {
-  const modul = kanalPoprawki ? modulZDecyzja('zmianyPozaWizyta', 'true') : null;
+  kanalPoprawki = false, usuwanieWczesniejszych = false } = {}) {
+  let modul = kanalPoprawki ? modulZDecyzja('zmianyPozaWizyta', 'true') : null;
+  if (usuwanieWczesniejszych) modul = modulZDecyzja('uniewaznianieWczesniejszych', 'false', modul || undefined);
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
@@ -470,7 +474,7 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await expect(block2.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveCount(0);
   await expect(block2.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toHaveCount(0);
   await expect(block2.locator('.vpt-ghp-actions')).toHaveCount(0);
-  await expect(block2.locator('.vpt-ghp-note')).toHaveCount(0);
+  await expect(block2.locator('.vpt-ghp-tip')).toHaveCount(0);
   await expect(block2.locator('[data-treatment-action="gh-edit"]')).toHaveCount(0);
   await expect(block2.locator('thead th')).toHaveCount(5);
   await expect(block2.getByRole('button')).toHaveCount(1);
@@ -488,7 +492,7 @@ test('„Tylko odczyt” → „Nowa wizyta” z nagłówka Gabinetu (notka bez 
   const oldVisit = (await frame.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId)).map(row => row.visitId), id));
   expect(oldVisit).toHaveLength(1);
   await openTreatment(frame);
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Nowa wizyta', exact: true })).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-tip`).getByRole('button', { name: 'Nowa wizyta', exact: true })).toHaveCount(0);
   await frame.locator(HEADER).getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
   await expect.poll(async () => (await encounter(frame, id)).mode).toBe('new');
   // „Leczenie” shows the working list of the new visit.
@@ -511,7 +515,7 @@ test('„Tylko odczyt” → „Nowa wizyta” z nagłówka Gabinetu (notka bez 
   await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   await openTreatment(frame);
   await expect(add()).toBeEnabled();
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip`)).toHaveCount(0);
 
   // Two visits; editing the older one keeps the button disabled with its own reason (Q2).
   // A visit save from outside the block (as „Zapisz zmiany”) is a wait (row 7), never row 6; the focus returns to the button.
@@ -550,7 +554,7 @@ test('„Edytuj wizytę z 17.06.2026” z nagłówka Gabinetu (notka bez linków
   const tiles = frame.locator(`${GH} .vilda-kl-gh`);
   await expect(tiles).toBeVisible();
   const tilesBefore = await tiles.innerText();
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true })).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-tip`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true })).toHaveCount(0);
   await editVisitFromHeader(frame, 'Edytuj wizytę z 17.06.2026');
   // Opening the edit restores the visit — under CI load it takes more than the default 5 s (the shared navigation helper
   // gives the restore 90 s).
@@ -712,14 +716,16 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
 test('odmowa odczytu najnowszej wizyty (stan 6) obowiązuje do zmiany wizyty: ponowne otwarcie edycji czyta ją od nowa (stan 13)', async ({ page }) => {
   const { frame, id } = await setupWith(page, { points: POINTS });
   await openTreatment(frame);
-  // One read of the visit list made by the block is refused (as after a vault session change); later reads work.
+  // Reads of the visit list made by the block are refused (as after a vault session change) until the block shows state 6;
+  // later reads work. Step 3 (R-02): the block also reads the same list for invalidation traces, so a single refusal could
+  // land on that read instead of the latest-visit read.
   await frame.evaluate(() => {
     const vault = window.VildaVault, read = vault.getPatientVisits;
-    window.__ghpVisitReads = { refuse: 1, fromBlock: 0 };
+    window.__ghpVisitReads = { refuse: true, fromBlock: 0 };
     vault.getPatientVisits = function (...args) {
       const fromBlock = /vilda_gh_punkty_karta\.js/.test(new Error().stack || '');
       if (fromBlock) window.__ghpVisitReads.fromBlock += 1;
-      if (fromBlock && window.__ghpVisitReads.refuse > 0) { window.__ghpVisitReads.refuse -= 1; return Promise.reject(new Error('fikcyjna odmowa odczytu')); }
+      if (fromBlock && window.__ghpVisitReads.refuse) return Promise.reject(new Error('fikcyjna odmowa odczytu'));
       return read.apply(vault, args);
     };
   });
@@ -734,7 +740,8 @@ test('odmowa odczytu najnowszej wizyty (stan 6) obowiązuje do zmiany wizyty: po
   };
   await editFromHeader();
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '6');
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-note`)).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip`)).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
+  await frame.evaluate(() => { window.__ghpVisitReads.refuse = false; });
   await finishVisit(frame, id);
   await openTreatment(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '5');
@@ -1306,7 +1313,8 @@ test('szybkie przejście do Analizy zaraz po „Zapisz punkt” (K10e): wizyta z
 // komunikat bloku dociera do czytnika raz w ciągu 8 s, a przez 3 s po dostarczeniu fokus się nie zmienia (czytnik nie urywa).
 test('rata 3: nowe komunikaty bloku (poprawka T9 — wariant kanału „poprawka”, nowa wizyta T11 i T10) i status w oknie docierają do czytnika raz w 8 s, bez zmiany fokusu przez 3 s po dostarczeniu', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setupWith(page, { points: POINTS, firstName: 'Punkty-Dziennik', kanalPoprawki: true });
+  const { frame, id } = await setupWith(page, { points: POINTS, firstName: 'Punkty-Dziennik', kanalPoprawki: true,
+    usuwanieWczesniejszych: true });
   await openTreatment(frame);
   await startDeliveryLog(frame);
   const status = frame.locator(`${BLOCK} .vpt-ghp-status`);

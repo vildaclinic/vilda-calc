@@ -59,8 +59,11 @@ async function zakoncz(frame, id) {
 
 // Pacjent z punktami i zwykłą wizytą 13;5 (160,4 cm, 47,6 kg): po niej historia wizyty ma kopie punktów (9;3–12;3).
 // Kanał „odczyt” (imię z końcówką „-odczyt”): wariant modułu z kanałem „poprawka” (R-01, DECYZJE.zmianyPozaWizyta = true).
+// Krok 3 (R-02): po zwykłej wizycie punkty są też w wcześniejszej wizycie (także dla edycji najnowszej), a w otwartej wizycie
+// takie punkty się unieważnia — kopie pomiaru przy usuwaniu sprawdzamy na wariancie bez unieważniania.
 async function przygotuj(page, imie, punkty = POINTS) {
-  const { frame, id } = await setup(page, { points: punkty, firstName: imie, kanalPoprawki: imie.endsWith('-odczyt') });
+  const { frame, id } = await setup(page, { points: punkty, firstName: imie, kanalPoprawki: imie.endsWith('-odczyt'),
+    usuwanieWczesniejszych: true });
   await newVisit(frame, id);
   await finishVisit(frame, id);
   await quiet(frame, id);
@@ -337,7 +340,7 @@ for (const kanal of ['odczyt', 'nowa']) {
 test('10 A (i), nowa: pomiar wcześniejszej wizyty scalony na liście historii z zapisanym pomiarem otwartej wizyty — po zmianie pomiaru w formularzu usunięcie punktu z tego pomiaru bez zdania o kopii, pomiar zostaje', async ({ page }) => {
   // Punkt PW równy pomiarowi zwykłej wizyty 13;5 (160,4 cm, 47,6 kg); nowa wizyta w tym samym miesiącu z tym samym pomiarem.
   const PW = point('fikc-lu-pw', 'continue', 13, 5, 47.6, 160.4, 1.2);
-  const { frame, id } = await setup(page, { points: [...POINTS, PW], firstName: 'Lustro-Scalenie' });
+  const { frame, id } = await setup(page, { points: [...POINTS, PW], firstName: 'Lustro-Scalenie', usuwanieWczesniejszych: true });
   await newVisit(frame, id);
   await finishVisit(frame, id);
   await quiet(frame, id);

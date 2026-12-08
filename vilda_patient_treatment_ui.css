@@ -790,7 +790,6 @@ html.vilda-home-workspace :is(.vhome-treatment, .vpt-ghp-dialog) .vpt-ghp-link {
   cursor: pointer;
   transform: none !important;
 }
-.vhome-treatment .vpt-ghp-note,
 .vhome-treatment .vpt-ghp-status {
   display: flex;
   flex-wrap: wrap;
@@ -802,9 +801,6 @@ html.vilda-home-workspace :is(.vhome-treatment, .vpt-ghp-dialog) .vpt-ghp-link {
   font-size: 15px;
   line-height: 1.45;
 }
-.vhome-treatment .vpt-ghp-note { border: var(--border-hairline) solid var(--line); background: var(--card); color: var(--text-2); }
-.vhome-treatment .vpt-ghp-note > svg { flex: none; color: var(--vpt-accent); }
-.vhome-treatment .vpt-ghp-note > span { flex: 1 1 260px; min-width: 0; }
 .vhome-treatment .vpt-ghp-status { background: #e6f4ec; color: #0f6e56; }
 .vhome-treatment .vpt-ghp-status:empty { display: none; }
 .vhome-treatment .vpt-ghp-status.is-error { background: var(--danger-bg); color: #8f1d1d; }
@@ -910,6 +906,59 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 .vhome-treatment .vpt-ghp :is(.vpt-ghp-status, [data-gh-points-focus], [data-treatment-action]) {
   scroll-margin-block: calc(var(--chrome-strip-height, 64px) + 12px) calc(var(--vilda-shell-dock-h, 0px) + 72px);
 }
+
+/* ---- Krok 3 (R-02, decyzje właściciela 2026-12-08) ---- */
+/* Powód nieaktywnego przycisku tylko w dymku (sA p. 5): przycisk z aria-disabled zostaje w kolejności fokusu; dymek po
+ * najechaniu, przy fokusie i po dotknięciu (.is-tip-open), Escape chowa (.is-tip-closed, WCAG 1.4.13). Pasek ::after łączy
+ * przycisk z dymkiem — kursor przechodzi na dymek bez jego znikania. */
+html.vilda-home-workspace .vhome-treatment .vpt-button[aria-disabled="true"],
+html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit[aria-disabled="true"] { cursor: default; opacity: var(--opacity-disabled-label); filter: none; }
+.vhome-treatment .vpt-ghp-tipwrap { position: relative; display: inline-flex; max-width: 100%; }
+.vhome-treatment .vpt-ghp-tip {
+  position: absolute;
+  z-index: 30;
+  top: calc(100% + 8px);
+  left: 0;
+  box-sizing: border-box;
+  width: max-content;
+  max-width: min(340px, calc(100vw - 32px));
+  padding: var(--space-8px) var(--space-12px);
+  border-radius: var(--radius-8, 8px);
+  background: var(--text-heading);
+  box-shadow: 0 6px 18px rgba(20, 57, 61, .2);
+  color: #fff;
+  font-size: 14px;
+  font-weight: 400;
+  line-height: 1.45;
+  text-align: left;
+  text-decoration: none;
+  white-space: normal;
+  visibility: hidden;
+  opacity: 0;
+  pointer-events: none;
+}
+.vhome-treatment .vpt-ghp-tip::after { content: ""; position: absolute; left: 0; right: 0; top: -10px; height: 10px; }
+.vhome-treatment .vpt-ghp-tipwrap:is(:hover, :focus-within, .is-tip-open):not(.is-tip-closed) > .vpt-ghp-tip { visibility: visible; opacity: 1; pointer-events: auto; }
+/* Ostatni przycisk nagłówka listy i „Edytuj” — dymek od prawej krawędzi (nie wychodzi poza Kartę). */
+.vhome-treatment .vpt-ghp-actions > .vpt-ghp-tipwrap:last-child > .vpt-ghp-tip,
+.vhome-treatment .vpt-ghp-c-akcje .vpt-ghp-tip { left: auto; right: 0; }
+/* Wiersz unieważniony (U3, T2): przekreślony i przygaszony, znaczek „Unieważniony” (inline-block — bez przekreślenia),
+ * druga linia z datą, przyczyną i „zobacz w Notatkach”. */
+.vhome-treatment .vpt-ghp-table tr.is-invalidated td { border-bottom: 0; color: var(--vpt-muted); }
+.vhome-treatment .vpt-ghp-table tr.is-invalidated td:not(.vpt-ghp-c-akcje) { text-decoration: line-through; text-decoration-thickness: 1px; }
+.vhome-treatment .vpt-ghp-chip {
+  display: inline-block;
+  padding: 1px var(--space-6px);
+  border-radius: var(--radius-6);
+  background: var(--danger-bg);
+  color: #8f1d1d;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  text-decoration: none;
+  white-space: nowrap;
+}
+.vhome-treatment .vpt-ghp-table tr.vpt-ghp-uw2 td { padding-top: 0; color: var(--vpt-muted); font-size: 13px; line-height: 1.45; }
 
 /* ---- Okno ---- */
 dialog.vpt-ghp-dialog {
@@ -1269,6 +1318,69 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-confirm .vpt-button {
   transform: none !important;
 }
 html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) .vpt-ghp-danger { border-color: var(--danger) !important; background: var(--danger) !important; color: #fff !important; }
+
+/* Krok 3 — pasek unieważnienia (U2) w miejscu stopki: pytanie, skutek, wymagana przyczyna (trzy możliwości w rzędzie; „Inna
+ * przyczyna” — pole „Opisz przyczynę”), „Nie unieważniaj” | „Unieważnij punkt” od prawej. */
+.vpt-ghp-dialog .vpt-ghp-confirm.vpt-ghp-invalidate { flex-direction: column; align-items: stretch; gap: var(--space-12px); padding-top: var(--space-16px); }
+.vpt-ghp-dialog .vpt-ghp-inv-head { display: flex; align-items: flex-start; gap: var(--space-10px); min-width: 0; }
+.vpt-ghp-dialog .vpt-ghp-inv-text { display: flex; flex-direction: column; gap: var(--space-4px); min-width: 0; color: #8f1d1d; font-size: 15px; line-height: 1.45; }
+.vpt-ghp-dialog .vpt-ghp-inv-q { font-size: 16px; font-weight: 700; }
+.vpt-ghp-dialog .vpt-ghp-reasons { display: flex; flex-direction: column; gap: var(--space-8px); min-width: 0; margin: 0; padding: 0; border: 0; }
+.vpt-ghp-dialog .vpt-ghp-reasons > legend { margin: 0 0 var(--space-8px); padding: 0; color: var(--vpt-ink); font-size: 15px; font-weight: 600; line-height: 1.4; }
+.vpt-ghp-dialog .vpt-ghp-reason-list { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-10px); }
+.vpt-ghp-dialog .vpt-ghp-reason {
+  display: flex;
+  align-items: center;
+  gap: var(--space-10px);
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-12px);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-12);
+  background: #fff;
+  color: var(--vpt-ink);
+  font-size: 15px;
+  line-height: 1.35;
+  cursor: pointer;
+}
+.vpt-ghp-dialog .vpt-ghp-reason:has(input:checked) { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.vpt-ghp-dialog .vpt-ghp-reason:has(input:focus-visible) { outline: var(--border-emphasis) solid var(--primary); outline-offset: 2px; }
+.vpt-ghp-dialog .vpt-ghp-reason:has(input[aria-invalid="true"]) { border-color: var(--danger); }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason input {
+  flex: none;
+  width: 20px;
+  height: 20px;
+  min-height: 0;
+  margin: 0;
+  padding: 0;
+  appearance: none;
+  border: var(--border-emphasis) solid var(--text-muted);
+  border-radius: var(--radius-circle);
+  background: #fff;
+  box-shadow: none;
+}
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason input:checked { border: 6px solid var(--danger); }
+.vpt-ghp-dialog .vpt-ghp-reason input:focus-visible { outline: none; }
+.vpt-ghp-dialog .vpt-ghp-reason-other { display: flex; flex-direction: column; gap: var(--space-6px); min-width: 0; margin: 0; color: var(--vpt-ink); font-size: 15px; font-weight: 500; line-height: 1.4; }
+.vpt-ghp-dialog .vpt-ghp-reason-other[hidden] { display: none; }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-12px);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-12);
+  background: #fff;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-weight: 400;
+}
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-invalid="true"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.vpt-ghp-dialog .vpt-ghp-inv-buttons { display: flex; justify-content: flex-end; gap: var(--space-10px); }
 @container (max-width: 640px) {
   .vpt-ghp-dialog .vpt-ghp-pomiar { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .vpt-ghp-dialog .vpt-ghp-pomiar > .vpt-ghp-full { grid-column: 1 / -1; }
@@ -1307,6 +1419,15 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
    * dotyku 44×44 px przez pseudo-element (bez zmiany wysokości wiersza R7). */
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-akcje { order: 4; width: auto; padding: 0; color: var(--vpt-muted); font-size: 13px; text-align: left; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-akcje::before { content: "\00a0· "; }
+  /* Krok 3: dymek „Edytuj” na całą szerokość wiersza (link stoi na końcu drugiej linii); wiersz unieważniony — druga linia
+   * (data, przyczyna) bez kreski i odstępu nad nią. Wiersz z position: relative maluje się nad poprzednim, więc „Edytuj”
+   * (niżej) ma z-index: 1 — inaczej następny wiersz zasłania dolną połowę jego pola dotyku (::after; przycisk ma
+   * backdrop-filter, więc sam pseudo-element nie wyjdzie nad wiersz). */
+  .vhome-treatment .vpt-ghp-table tr { position: relative; }
+  .vhome-treatment .vpt-ghp-c-akcje .vpt-ghp-tipwrap { position: static; display: inline; }
+  .vhome-treatment .vpt-ghp-c-akcje .vpt-ghp-tip { left: 0; right: auto; top: 100%; width: 100%; max-width: none; }
+  .vhome-treatment .vpt-ghp-table tr.is-invalidated { padding-bottom: 0; }
+  .vhome-treatment .vpt-ghp-table tr.vpt-ghp-uw2 { padding-top: var(--space-2px, 2px); border-top: 0; }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit {
     position: relative;
     display: inline;
@@ -1319,6 +1440,7 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
     line-height: inherit;
     text-decoration: underline;
     text-underline-offset: 2px;
+    z-index: var(--z-raised);
   }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit::after {
     content: "";
@@ -1341,11 +1463,12 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
   .vhome-treatment .vpt-ghp-actions { display: grid; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8px); margin-left: 0; }
   .vhome-treatment .vpt-ghp-actions > :only-child { grid-column: 1 / -1; }
   /* R7:52 (rata 3): „Punkt wsteczny” | „Z tej wizyty” w jednej linii — 15 px, wcięcie 8 px. */
-  html.vilda-home-workspace .vhome-treatment .vpt-ghp-actions > .vpt-button { padding: 0 var(--space-8px); font-size: 15px; }
-  .vhome-treatment .vpt-ghp-note { row-gap: 0; }
-  .vhome-treatment .vpt-ghp-note > span { flex-basis: calc(100% - 30px); }
+  html.vilda-home-workspace .vhome-treatment .vpt-ghp-actions > .vpt-button,
+  html.vilda-home-workspace .vhome-treatment .vpt-ghp-actions > .vpt-ghp-tipwrap > .vpt-button { padding: 0 var(--space-8px); font-size: 15px; }
+  .vhome-treatment :is(.vpt-ghp-actions, .vpt-ghp-start) > .vpt-ghp-tipwrap { display: flex; }
+  .vhome-treatment :is(.vpt-ghp-actions, .vpt-ghp-start) > .vpt-ghp-tipwrap > .vpt-button { flex: 1 1 auto; }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-retry > .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
-  .vhome-treatment .vpt-ghp-start > .vpt-button { flex: 1 1 100%; }
+  .vhome-treatment .vpt-ghp-start > :is(.vpt-button, .vpt-ghp-tipwrap) { flex: 1 1 100%; }
 
   dialog.vpt-ghp-dialog,
   html.vilda-home-workspace dialog.vpt-ghp-dialog.vhome-patient-native-dialog.vhome-b1-child-dialog {
@@ -1426,5 +1549,14 @@ html.vilda-home-workspace .vpt-ghp-dialog :is(.vpt-ghp-confirm, .vpt-ghp-dfoot) 
   /* Pierwsza linia: ikona i (R11:112) i tekst; pod nimi para „Nie usuwaj | Usuń punkt” (RW-14). */
   .vpt-ghp-dialog .vpt-ghp-confirm-icon { grid-column: 1 / -1; grid-row: 1; justify-self: start; align-self: start; margin-top: 2px; }
   .vpt-ghp-dialog .vpt-ghp-confirm-text { grid-column: 1 / -1; grid-row: 1; padding-left: 30px; }
+  /* Krok 3 — pasek unieważnienia na telefonie (U2 telefon): pytanie i krótszy skutek jednym akapitem, przyczyny jedna pod
+   * drugą, para „Nie unieważniaj | Unieważnij punkt”. */
+  .vpt-ghp-dialog .vpt-ghp-confirm.vpt-ghp-invalidate { display: flex; gap: var(--space-10px); padding-top: var(--space-14px); }
+  .vpt-ghp-dialog .vpt-ghp-invalidate .vpt-ghp-confirm-icon { margin-top: 2px; }
+  .vpt-ghp-dialog .vpt-ghp-inv-text { display: block; }
+  .vpt-ghp-dialog .vpt-ghp-inv-q { font-size: 15px; }
+  .vpt-ghp-dialog .vpt-ghp-reason-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-8px); }
+  .vpt-ghp-dialog .vpt-ghp-inv-buttons { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10px); }
+  html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-inv-buttons .vpt-button { padding: 0 var(--space-8px) !important; font-size: 15px; }
 }
 

@@ -195,12 +195,18 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   lub kliknął. Gdy lekarz działa w powłoce `app.html` (nagłówek, menu,
   wyszukiwarka), blok nie zabiera fokusu do ramki. Gdy przejdzie do innego okna
   przeglądarki, fokus zostaje w bloku, a komunikat dociera po powrocie.
-- **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem w notce
-  pod przyciskami. Od 2026-12-05 notka nie ma linków „Nowa wizyta” / „Edytuj wizytę
-  z …” (decyzja właściciela: powielały przyciski nagłówka Gabinetu; odstępstwo od
-  makiety R5/R6) — wizytę rozpoczyna i edytuje nagłówek Gabinetu. Zdanie notki nadal
-  zależy od tego, czy edycja pokazanej wizyty jest dostępna. W Karcie w oknie (AuthUI)
-  przyciski są nieaktywne („Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”).
+- **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem. Od 2026-12-05
+  powód nie ma linków „Nowa wizyta” / „Edytuj wizytę z …” (decyzja właściciela: powielały
+  przyciski nagłówka Gabinetu; odstępstwo od makiety R5/R6) — wizytę rozpoczyna i edytuje
+  nagłówek Gabinetu. Zdanie nadal zależy od tego, czy edycja pokazanej wizyty jest dostępna.
+  W Karcie w oknie (AuthUI) przyciski są nieaktywne („Punkty dodasz i poprawisz w Karcie
+  pacjenta w Gabinecie.”).
+- **Powód nieaktywnego przycisku — w dymku** (decyzja właściciela 2026-12-08, krok 3 R-02):
+  blok nie ma notki pod przyciskami. Powód „Dodaj punkt z tej wizyty” / „Włącz leczenie
+  z tej wizyty”, „Dodaj punkt wsteczny” i „Edytuj” (np. „Ta wizyta ma już punkt leczenia —
+  popraw go przez „Edytuj”.”) pokazuje dymek po najechaniu, przy fokusie klawiatury i po
+  dotknięciu na telefonie; Escape chowa dymek. Nieaktywny przycisk z powodem ma
+  `aria-disabled="true"` (zostaje w kolejności fokusu) i `aria-describedby` dymku.
 - **Punkt wsteczny, edycja i usuwanie (rata 3).** U pacjenta z punktami blok ma „Dodaj
   punkt wsteczny” (przed „Dodaj punkt z tej wizyty”) i „Edytuj” w każdym wierszu (na
   wąskim bloku i telefonie — link na końcu drugiej linii). Pacjent bez punktów — bez
@@ -210,7 +216,8 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   wiersz nieaktywny; błąd odczytu — „Nie udało się odczytać historii pomiarów. Spróbuj
   ponownie.”), rodzaj z listy rozwijalnej, program, preparat, dawka (pusta) i IGF-1;
   „Zapisz i dodaj kolejny” zostawia okno ze statusem. Okno edycji pokazuje wartości punktu
-  (wszystkie pola, także program) i „Usuń punkt” z potwierdzeniem w miejscu stopki. Każde
+  (wszystkie pola, także program) i „Usuń punkt” albo — przy punkcie z wcześniejszej
+  wizyty — „Unieważnij punkt” z potwierdzeniem w miejscu stopki. Każde
   pole liczbowe przyjmuje przecinek; napis nieczytelny blokuje zapis z oznaczeniem pola.
   Jeden punkt na miesiąc wieku obejmuje punkt wsteczny i zmianę wieku; edycję i usunięcie
   sprawdza reguła zmiany listy (P-GH-PUNKTY-ZMIANA). Każda odmowa usunięcia zaczyna się od
@@ -252,9 +259,33 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   w DocPro. Do tej zmiany zapis wizyty dopełniał pustą listę punktem z sesji głównej, więc
   Karta miała to usunięcie nieaktywne (decyzja 11 A z 2026-12-04, przełącznik
   `DECYZJE.usuwanieOstatniegoWWizycie`), a DocPro przy otwartej wizycie od 2026-12-08 też
-  (P-GH-JEDYNY-DOCPRO, zdjęte tą zmianą). Który punkt wolno usunąć, a który tylko unieważnić
-  (instrukcja EDM, § 2 pkt 2; R-02) — osobna decyzja właściciela; dziś obie drogi usuwają
-  każdy punkt listy otwartej wizyty.
+  (P-GH-JEDYNY-DOCPRO, zdjęte tą zmianą). Od kroku 3 (R-02, niżej) usuwa się tylko punkt
+  dodany w tej wizycie; punkt z wcześniejszej wizyty się unieważnia.
+- **Unieważnienie punktu z wcześniejszej wizyty** (R-02, decyzje właściciela 2026-12-08,
+  P-GH-UNIEWAZNIENIE; `docs/clinical/EDM_AGENT_GUIDE.md`, § 2 pkt 2). W otwartej wizycie punkt,
+  którego identyfikator jest na liście innej zapisanej wizyty tego pacjenta (nie w Koszu), ma
+  w oknie edycji „Unieważnij punkt” zamiast „Usuń punkt”. Pasek potwierdzenia pyta
+  „Unieważnić punkt „{rodzaj}”, {wiek}?” i wymaga przyczyny: „Wpis omyłkowy”, „Punkt
+  zdublowany” albo „Inna przyczyna” z polem „Opisz przyczynę” (wymagane). Po „Unieważnij
+  punkt” Karta zapisuje najpierw jedną notatkę w Notatkach (kategoria „Leczenie”, tylko do
+  odczytu: rodzaj, wiek, leczenie i pomiar punktu, przyczyna, data wizyty), potem listę
+  roboczą bez punktu i wizytę. Ponowienie po błędzie nie tworzy drugiej notatki; inna przyczyna
+  przy ponowieniu w tej samej wizycie — odmowa („…Wybierz tę samą przyczynę.”). Punkt zostaje
+  na liście przekreślony ze znaczkiem „Unieważniony” i drugą linią „Unieważniono {data} ·
+  Przyczyna: … · zobacz w Notatkach”; metryka bloku podaje liczbę unieważnionych. Nie liczy się
+  do wskaźników. Kopia pomiaru punktu znika jak przy usunięciu (decyzja A). Unieważnienia nie
+  da się cofnąć (B); wizyta z unieważnieniem przeniesiona do Kosza przywraca punkt, a notatka
+  zostaje (C). Reguła kursów jak przy usunięciu (np. jedyne Włączenie kursu z innymi punktami —
+  odmowa). Monitor GH w DocPro w otwartej wizycie ma „Usuń” takiego punktu nieaktywne
+  z dymkiem „Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie pacjenta: Edytuj ›
+  Unieważnij punkt.” (E). Starsza wizyta w „Tylko odczyt” nie pokazuje późniejszych
+  unieważnień.
+- **„Dodaj punkt wsteczny” przed jedynym Włączeniem** (prośba właściciela 2026-12-08, wariant
+  węższy): w otwartej wizycie, gdy jedynym punktem listy jest „Włączenie leczenia” z miesiąca
+  wieku pomiaru wizyty albo późniejszego, przycisk jest nieaktywny z dymkiem „Punkt wsteczny
+  byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na
+  Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.”. Jedyne Włączenie z wcześniejszego
+  miesiąca — przycisk aktywny (między nim a dziś mogą być prawdziwe Kontynuacje).
 - Telefon (≤ 600 px): okna punktu wstecznego i edycji są arkuszem; pole „Program” pokazuje sam
   kod programu (np. „SNP”), a mały tekst nagłówka — imię pacjenta: „{pacjent} · uzupełnienie
   dokumentacji” albo „{pacjent} · punkt z {wiek}” (długie imię skrócone wielokropkiem).

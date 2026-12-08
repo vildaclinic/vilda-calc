@@ -844,8 +844,13 @@
       showCount('schedule',value);
       const badge = get('.vgs-schedule .vgs-count');
       if (value != null) badge.textContent = String(waiting);
-      if (value != null && waiting !== value) badge.setAttribute('aria-label','Do przyjęcia: ' + waiting);
-      else badge.removeAttribute('aria-label');
+      if (value != null && waiting !== value) {
+        // Once a visit is marked, the count of visits still to be seen is shown
+        // also for a short day.
+        badge.setAttribute('aria-label','Do przyjęcia: ' + waiting);
+        badge.hidden = false;
+        badge.parentElement.setAttribute('aria-describedby',badge.id);
+      } else badge.removeAttribute('aria-label');
       const scrollable = value > visibleAppointmentRows;
       schedule.toggleAttribute('data-scrollable',scrollable);
       if (scrollable) {
