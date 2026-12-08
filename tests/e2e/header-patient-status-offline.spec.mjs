@@ -363,12 +363,17 @@ async function headerAtWidths(page, owner, state, info, mode) {
     if (width < 992) {
       await expect(status).toBeVisible();
       await expect(status).toHaveAttribute('data-save-state', state);
-      await expect(status).toHaveText(state === 'saved' ? 'Zapisano' : 'Niezapisane');
+      // P-WIZYTA-ZMIANA-PACJENTA: przy pacjencie z otwartej karty Gabinetu pigułka ma dwie linie:
+      // „Antoni F. · 13 l.” i stan wizyty. Po zimnym starcie offline karta wraca z tym samym pacjentem.
+      await expect(status.locator('[data-header-patient-line]')).toHaveText(/^Antoni F\. · \d+ (l\.|mies\.)$/u);
+      await expect(status.locator('[data-header-save-label]'))
+        .toHaveText(state === 'saved' ? /^(Wizyta|Edycja) \d{2}\.\d{2} · zapisano$/u : 'Niezapisane zmiany');
     } else {
       await expect(status).toBeHidden();
       const menu = await visibleChromeMenu(page);
       await expect(menu.locator('[data-menu-patient-name]')).toHaveCSS('font-size', '16px');
-      await expect(menu.locator('.chrome-menu-patient-copy small')).toHaveCSS('font-size', '14px');
+      await expect(menu.locator('[data-menu-visit-caption]')).toHaveCSS('font-size', '14px');
+      await expect(menu.locator('[data-menu-patient-meta]')).toHaveCSS('font-size', '14px');
       await expect(menu.locator('[data-menu-save-status]')).toHaveCSS('font-size', '14px');
     }
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth), `${width}px host`).toBeLessThanOrEqual(1);

@@ -18,7 +18,10 @@ export async function createWorkspacePatient(page, payload, { shell, secondPatie
   return { frame, id, otherId, payload };
 }
 
-export async function choosePatient(frame, firstName) {
+// P-WIZYTA-ZMIANA-PACJENTA: przy otwartej wizycie wybór innej osoby zawsze pyta o zakończenie
+// wizyty. `endOpenVisit` to dokładna nazwa przycisku, którą test świadomie wybiera; bez niej
+// nieoczekiwane okno zatrzymuje test, zamiast zostać po cichu zamknięte.
+export async function choosePatient(frame, firstName, { endOpenVisit = '' } = {}) {
   const start = frame.locator('#vhomeGabinetStart');
   const office = start.locator('[data-entry="office"]');
   const search = start.getByRole('searchbox');
@@ -26,6 +29,12 @@ export async function choosePatient(frame, firstName) {
   if (await office.isVisible()) await office.click();
   await search.fill(firstName);
   await start.locator('#vgs-results').getByRole('button', { name: new RegExp(firstName) }).click();
+  if (endOpenVisit) {
+    const dialog = frame.getByRole('dialog', { name: /^(Najpierw zakończ otwartą wizytę|Zakończ wizytę, zanim otworzysz innego pacjenta)$/u });
+    await expect(dialog).toBeVisible({ timeout: 15_000 });
+    await dialog.getByRole('button', { name: endOpenVisit, exact: true }).click();
+    await expect(dialog).toBeHidden();
+  }
   await frame.waitForFunction(() => {
     const card = document.querySelector('#vhomePatientOverview > .vilda-auth-card .vhome-native-patient-card');
     return card?.getClientRects().length && card.dataset.homePatientId === sessionStorage.getItem('vildaCurrentPatientId');

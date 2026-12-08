@@ -10,7 +10,7 @@ const chromeBlock = chrome.slice(chrome.indexOf('/* P-DOKUMENTY-PACJENTA:'), chr
 // Include the actual startup helpers used by the menu projection, including
 // the patient selector; the isolated documents fixture starts without a PID.
 const presentationBlock = chrome.slice(chrome.indexOf('function Ch_retireStartup('), chrome.indexOf('function Ch_refreshSaveState('));
-const patientIdBlock = chrome.slice(chrome.indexOf('function Ce(){'), chrome.indexOf('function rt(){'));
+const patientIdBlock = chrome.slice(chrome.indexOf('function Ce(){'), chrome.indexOf('function rt('));
 const drawerBlock = chrome.slice(chrome.indexOf('function et('), chrome.indexOf('function tt('));
 const docsId = 'patientDocumentsBtnSidebar';
 

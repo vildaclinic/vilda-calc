@@ -46,6 +46,15 @@ wybraniu „Rozpocznij nową wizytę” lub „Edytuj wizytę” w szczegółach
 wizyty. Samo otwarcie Historii wizyt zachowuje bieżący formularz.
 Ponowne wybranie pacjenta z listy otwiera jego ostatnią wizytę.
 
+Zapisana wizyta w „Tylko odczyt” zawsze ma w „Opcjach” nagłówka karty „Edytuj wizytę z …”
+(decyzja właściciela z 2026-12-08, `docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 10). Po odświeżeniu
+strony albo ponownym uruchomieniu aplikacji na telefonie Start pamięta wybranego pacjenta, ale nie
+wizytę, którą pokazywał. Otwarcie karty przyciskiem pacjenta w menu bocznym, w menu telefonu,
+przez „Otwórz kartę pacjenta” w okienku pigułki nagłówka albo „Otwórz kartę” na Starcie czyta wtedy
+ostatnią zapisaną wizytę, tak jak wybór z listy (P-KARTA-PO-ODSWIEZENIU). Przy niezapisanych danych
+albo błędzie zapisu karta tylko się pokazuje, bez odczytu wizyty, jak opisano niżej dla „Zamknij kartę
+pacjenta”.
+
 W Karcie pacjenta i DocPro „Zapisz zmiany” oraz skrót Ctrl+S lub Cmd+S zapisują bieżące dane i pozwalają kontynuować pracę. Kolejny zapis aktualizuje tę samą wizytę. „Zakończ wizytę” zapisuje ostatnie zmiany i otwiera podgląd tej wizyty. Dwie wizyty tego samego dnia rozróżnia `visitId`. Po przejściu do rejestracji nowej osoby można wrócić do rozpoczętej wizyty przyciskiem z nazwą pacjenta i dostępną datą.
 
 Po zmianie masy lub wzrostu zapis korzysta z wyniku szacowanego spożycia energii przeliczonego dla aktualnych pomiarów. Otwarcie archiwalnej wizyty i wybranie „Zakończ wizytę” bez edycji zachowuje jej dotychczasową rewizję.
@@ -61,6 +70,23 @@ Przejście do Gabinetu zachowuje kontekst pracy. „Zamknij kartę pacjenta” o
 Gdy Start albo Gabinet przykrywa pacjenta z niezapisanymi danymi (np. po aktualizacji aplikacji lub ponownym otwarciu aplikacji na telefonie, gdy wizyty nie udało się wznowić), w menu bocznym w miejscu „Wyczyść” jest aktywne „Zamknij kartę pacjenta”. Otwiera ono kartę tego pacjenta i zadaje to samo pytanie o zamknięcie. Przy zapisanym pacjencie przycisk na Starcie pozostaje nieaktywny.
 
 W aplikacji z ekranu początkowego iPhone'a, gdy iOS zamknie aplikację w tle (P-PRZERWANA-PRACA), formularz przed zalogowaniem jest pusty. Jeżeli wizyta pacjenta z kartoteki miała niezapisane zmiany, po zalogowaniu tego samego konta aplikacja pyta „Przywrócić niezapisane dane pacjenta X?”. „Przywróć” otwiera kartę X z wizytą jak po odświeżeniu strony (zmiany niezapisane, strażnik zapisu działa), „Odrzuć” usuwa kopię. Inne konto na tym telefonie niczego nie widzi. Kopia wygasa wtedy, kiedy sesja zablokowałaby się z bezczynności; „Wyloguj się” i zapis wizyty ją usuwają.
+
+### Zmiana pacjenta przy otwartej wizycie (P-WIZYTA-ZMIANA-PACJENTA)
+
+Decyzje właściciela z 2026-12-07 (makiety T0–T6 i E0–E3). Gabinet prowadzi naraz jedną otwartą wizytę.
+
+- **Jedno okno.** Wybór innej osoby w Gabinecie, w bazie pacjentów powłoki albo „Szybka ścieżka” przy otwartej wizycie (nowej lub edytowanej) zawsze pyta o jej zakończenie. Okno pokazuje obie osoby: „Teraz otwarta” (ze stanem: „Zapisano”, „Pusty szkic” albo „Niezapisane zmiany”) i „Otworzysz”.
+  - Niezapisane zmiany: „Zapisz, zakończ wizytę i przejdź”, „Wróć do wizyty”, „Odrzuć zmiany i przejdź”, „Anuluj”. Odrzucenie usuwa tylko zmiany od ostatniego zapisu.
+  - Zapisana wizyta: „Zakończ wizytę i przejdź” (wizyta zostaje w historii), „Wróć do wizyty”, „Anuluj”.
+  - Pusty szkic nowej wizyty: „Zamknij szkic i przejdź” (historia się nie zmienia).
+  - Na telefonie okno jest arkuszem u dołu ekranu i zasłania dolne menu.
+  - Okno w innym panelu (np. baza pacjentów w DocPro) pyta za Start. Start przyjmuje odpowiedź bez drugiego pytania: odrzucenie odrzuca, zapis zapisuje raz (decyzja właściciela z 2026-12-08). Odpowiedź dotyczy tej samej osoby, tej samej wizyty i tych samych zmian. Gdy formularz zmieni się po pytaniu, odpowiedź nie obowiązuje i trzeba wybrać jeszcze raz.
+- **Tylko odczyt.** Przeglądanie karty bez otwartej wizyty zmienia pacjenta bez pytania.
+- **Start.** Nad kafelkami Startu karta „Wizyta w toku” podaje osobę, wiek, datę urodzenia, rodzaj i datę wizyty oraz godzinę otwarcia („otwarta od 10:42”), z przyciskami „Wróć do wizyty” i „Zakończ wizytę”. Przy karcie tylko do odczytu jest to „Otwarta karta” z datą ostatniej wizyty, „Otwórz kartę” i „Zamknij kartę”. „Zakończ wizytę” działa jak przycisk w nagłówku wizyty, więc pusty szkic trzeba najpierw uzupełnić albo zamknąć przy zmianie pacjenta.
+- **Rejestracja nowej osoby** nadal odkłada wizytę. Nad formularzem pasek „Wizyta czeka w tle” prowadzi z powrotem do wizyty. Po założeniu kartoteki otwarcie nowej osoby pyta o zakończenie odłożonej wizyty (jak wyżej).
+- **Nagłówek telefonu.** Pigułka w nagłówku podaje imię, inicjał nazwiska i wiek („Antoni F. · 13 l.”; poniżej 2 lat w miesiącach, poniżej miesiąca w tygodniach), a pod nimi stan: „Tylko odczyt”, „Szkic wizyty 07.12”, „Wizyta 07.12 · zapisano”, „Edycja 17.06 · zapisano”, „Wizyta 07.12 · w tle” albo stan zapisu. Okienko pigułki ma pełne dane (imię i nazwisko, pełny wiek, płeć, datę urodzenia, „Otwórz kartę pacjenta”) oraz otwartą wizytę z godziną otwarcia, „Wróć do wizyty” i „Zakończ wizytę”. Gdy Start nie może potwierdzić otwartej karty (np. w trakcie zapisu), pigułka pokazuje sam stan zapisu, jak wcześniej.
+- **Desktop.** Nagłówek bez zmian. Pasek boczny podaje pod nazwiskiem wiek i datę urodzenia.
+- Godzina otwarcia wizyty (`openedAtISO`) żyje tylko w stanie roboczym karty i w intencji „otwarta wizyta” sesji karty. Nie trafia do zapisu wizyty ani do kartoteki.
 
 W Karcie pacjenta ponowne wybranie „Wczytaj tego pacjenta” sprawdza aktualnie wpisane dane. Przy niezapisanych zmianach lekarz może je zapisać, odrzucić albo anulować wczytywanie. Przy czystym formularzu wystarczy potwierdzić „Wczytaj ponownie”.
 

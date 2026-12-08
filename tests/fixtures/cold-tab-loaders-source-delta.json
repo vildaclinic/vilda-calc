@@ -1,78 +1,83 @@
 {
   "vilda_chrome.js": {
-    "baseSHA256": "6f734c216c7b280c54028c00ec14777532d8e3f160e4103fab59e8fd155aabf9",
-    "integratedSHA256": "289e0d6ea4cc24db8023e4f06b12b3726897361e3392be105744e3689f3d3688",
+    "baseSHA256": "570026a3ebaf96c2c76d30af0f5bc964d18074dc1d2224d6c4f25bb446609256",
+    "integratedSHA256": "7a2fc8e79b76bf6ab4b906c728dcfb98d5ab87da34c18d16a0aa2949ce0079f5",
     "changes": [
       {
-        "offset": 100815,
+        "offset": 104713,
         "before": "5",
         "after": "6"
       },
       {
-        "offset": 102573,
+        "offset": 105519,
+        "before": "1",
+        "after": "2"
+      },
+      {
+        "offset": 106471,
         "before": "",
         "after": "vilda_przerwana_praca.js?v=2\",test:function(){return!!r.VildaPrzerwanaPraca}},{type:\"script\",href:\""
       },
       {
-        "offset": 102592,
-        "before": "599",
-        "after": "600"
+        "offset": 106492,
+        "before": "4",
+        "after": "5"
       },
       {
-        "offset": 104033,
+        "offset": 107931,
         "before": "",
         "after": "&&r.VildaPrzerwanaPraca"
       },
       {
-        "offset": 166757,
+        "offset": 175441,
         "before": "",
         "after": "var current=funct"
       },
       {
-        "offset": 166758,
+        "offset": 175442,
         "before": "f",
         "after": "on"
       },
       {
-        "offset": 166760,
+        "offset": 175444,
         "before": "",
         "after": "){return "
       },
       {
-        "offset": 166802,
+        "offset": 175486,
         "before": "",
         "after": "};\n    if(!current()){receipt.discardExact();return}\n    if(!await r.VildaPrzerwanaPraca?.sealTabBeforeNavigation(current))throw Error();\n    if(current()"
       },
       {
-        "offset": 166826,
+        "offset": 175510,
         "before": "publication.isCurrent()&&receipt.",
         "after": ""
       },
       {
-        "offset": 175201,
+        "offset": 183885,
         "before": "",
         "after": "\"emp"
       },
       {
-        "offset": 175202,
+        "offset": 183886,
         "before": "rue",
         "after": "y\""
       },
       {
-        "offset": 178211,
+        "offset": 186895,
         "before": "",
         "after": "\nfunction Gv_resumeConfirmedIntent(event){\n  // The cold document can finish its first check while the account handoff is still sealed.\n  // A consumed or abandoned load stays terminal, including after a second notification.\n  var vault=r.VildaVault,user=vault&&vault.getCurrentUser&&vault.getCurrentUser();\n  if(re!==\"empty\"||!user||!event.detail||event.detail.userId!==user.userId)return;\n  if(!r.sessionStorage.getItem(\"vilda:pendingPatientLoad\"))return;\n  re=false;Ne=0;ae();\n}\n"
       },
       {
-        "offset": 178215,
+        "offset": 186899,
         "before": "",
         "after": "o.addEventListener(\"vilda:tab-work-restored\",Gv_resumeConfirmedIntent),"
       }
     ]
   },
   "vilda_session_bridge.js": {
-    "baseSHA256": "7ba8dad453bf720caac31758618851b58b6de3ee6b2271c0be93ebcc9f24fd91",
-    "integratedSHA256": "93af4e9633437463e24ea75967e3ce418aed7f4c06ec5e138ec7df8e04bec2b6",
+    "baseSHA256": "5e4873bb34be16b5f5db2690a427b0c5818651903510c6c6af4b4e7b0666436b",
+    "integratedSHA256": "efeaf129ce8295594dcf44cc0c69dddf2bfcde654a2a24f692284a67edb6e4c9",
     "changes": [
       {
         "offset": 2546,
@@ -80,14 +85,19 @@
         "after": "6"
       },
       {
+        "offset": 3352,
+        "before": "1",
+        "after": "2"
+      },
+      {
         "offset": 4303,
         "before": "",
         "after": "vilda_przerwana_praca.js?v=2\",ready:function(){return!!n.VildaPrzerwanaPraca}},{type:\"script\",src:\""
       },
       {
-        "offset": 4322,
-        "before": "599",
-        "after": "600"
+        "offset": 4324,
+        "before": "4",
+        "after": "5"
       },
       {
         "offset": 9126,
@@ -101,8 +111,8 @@
       },
       {
         "offset": 11967,
-        "before": "7",
-        "after": "8"
+        "before": "8",
+        "after": "9"
       },
       {
         "offset": 15786,
@@ -127,8 +137,33 @@
     "changes": [
       {
         "offset": 2293,
-        "before": "function _(){var n=w(),t=p();if(n===t){m();return}if(n&&!t){if(Fs_przywracanie){Fs_ponownie=!0;return}if(Fs_startTrwa()){Fs_poStarcie();return}var s=u();if(s&&s.tryRestoreSession)try{var z=Fs_przywracanie=Promise.resolve(s.tryRestoreSession()).then(function(){Fs_koniec(z)?_():m()}).catch(function(){Fs_koniec(z);a()});return}catch{Fs_przywracanie=null;a();return}a()}else Fs_usuwa()||a()}function Fs_usuwa(){var s=u();try{return!!(s&&typeof s.isRemovingCurrentUser==\"function\"&&s.isRemovingCurrentUser())}catch{return!1}}function g(n){!n||n.type!==\"auth-changed\"||n.sender===c||_()}r&&(r.onmessage=function(n){g(n&&n.data)}),e.addEventListener(\"storage\",function(n){if(!(!n||n.key!==h||!n.newValue)){var t=null;try{t=JSON.parse(n.newValue)}catch{t=null}g(t)}}),e.addEventListener(\"vilda:user-state-cleared\",i),e.addEventListener(\"vilda:guest-mode-changed\",i);var o=!1;function d(){if(!o){var n=u();if(n){o=!0;try{n.onUnlock&&n.onUnlock(function(t){t&&t.trigger===\"login\"&&i()})}catch{}try{n.onLock&&n.onLock(function(){i()})}catch{}}}}",
-        "after": "\n// A cold lazy panel can finish rendering before the shell's password prompt.\n// Join its authenticated same-tab session in place. Reloading this frame on\n// the subsequent auth ping would discard the action the clinician just took.\nfunction Fs_liveShellUser(){\n  try{\n    const host=e.parent, frame=e.frameElement;\n    if(!host || host===e || host!==e.top || !(host.VildaShell?.protokolPanelu>=1) ||\n       !frame?.matches?.(\"iframe.app-pane\") || frame.ownerDocument!==host.document ||\n       frame.contentWindow!==e || !frame.isConnected || frame.hidden || frame.getAttribute(\"aria-hidden\")===\"true\" ||\n       !host.VildaVault?.isUnlockSettled?.())return null;\n    return host.VildaVault.getCurrentUser()?.userId || null;\n  }catch{return null}\n}\nfunction Fs_joinLivePanel(){\n  const session=l(), owner=Fs_liveShellUser();\n  if(!owner || u() || !w() || typeof session?.ensureAuthLoaded!==\"function\")return false;\n  if(Fs_przywracanie){Fs_ponownie=true;return true}\n  const loading=Fs_przywracanie=Promise.resolve().then(()=>{\n    if(Fs_liveShellUser()===owner)return session.ensureAuthLoaded();\n  }).then(()=>{\n    Fs_koniec(loading);\n    if(Fs_liveShellUser()===owner && u())_();\n  }).catch(()=>{Fs_koniec(loading)});\n  return true;\n}\n// A verified password can install the local key before the native login\n// publishes its tab hint. A sibling notification during that interval must\n// be reconciled after this same document finishes unlocking or locking.\nvar Fs_pendingLocalUnlock=false;\nfunction Fs_waitForLocalUnlock(){\n  var vault=u();\n  if(!o || vault?.isUnlockSettled?.()!==false ||\n     typeof vault.onUnlock!==\"function\" || typeof vault.onLock!==\"function\")return false;\n  Fs_pendingLocalUnlock=true;\n  return true;\n}\nfunction Fs_recheckLocalUnlock(){\n  if(!Fs_pendingLocalUnlock)return;\n  Fs_pendingLocalUnlock=false;\n  // The native marker becomes current after all synchronous listeners finish.\n  Promise.resolve().then(_);\n}\nfunction _(){var n=w(),t=p();if(n===t){m();return}if(n&&!t){if(Fs_przywracanie){Fs_ponownie=!0;return}if(Fs_startTrwa()){Fs_poStarcie();return}var s=u();if(s&&s.tryRestoreSession)try{var z=Fs_przywracanie=Promise.resolve(s.tryRestoreSession()).then(function(){Fs_koniec(z)?_():m()}).catch(function(){Fs_koniec(z);a()});return}catch{Fs_przywracanie=null;a();return}if(!Fs_joinLivePanel())a()}else Fs_usuwa()||Fs_waitForLocalUnlock()||a()}function Fs_usuwa(){var s=u();try{return!!(s&&typeof s.isRemovingCurrentUser==\"function\"&&s.isRemovingCurrentUser())}catch{return!1}}function g(n){!n||n.type!==\"auth-changed\"||n.sender===c||_()}r&&(r.onmessage=function(n){g(n&&n.data)}),e.addEventListener(\"storage\",function(n){if(!(!n||n.key!==h||!n.newValue)){var t=null;try{t=JSON.parse(n.newValue)}catch{t=null}g(t)}}),e.addEventListener(\"vilda:user-state-cleared\",i),e.addEventListener(\"vilda:guest-mode-changed\",i);var o=!1;function d(){if(!o){var n=u();if(n){o=!0;try{n.onUnlock&&n.onUnlock(function(t){Fs_recheckLocalUnlock();t&&t.trigger===\"login\"&&i()})}catch{}try{n.onLock&&n.onLock(function(){Fs_recheckLocalUnlock();i()})}catch{}}}}if(v?.readyState===\"loading\")v.addEventListener(\"DOMContentLoaded\",Fs_joinLivePanel,{once:true});\nelse Fs_joinLivePanel();\n"
+        "before": "",
+        "after": "\n// A cold lazy panel can finish rendering before the shell's password prompt.\n// Join its authenticated same-tab session in place. Reloading this frame on\n// the subsequent auth ping would discard the action the clinician just took.\nfunction Fs_liveShellUser(){\n  try{\n    const host=e.parent, frame=e.frameElement;\n    if(!host || host===e || host!==e.top || !(host.VildaShell?.protokolPanelu>=1) ||\n       !frame?.matches?.(\"iframe.app-pane\") || frame.ownerDocument!==host.document ||\n       frame.contentWindow!==e || !frame.isConnected || frame.hidden || frame.getAttribute(\"aria-hidden\")===\"true\" ||\n       !host.VildaVault?.isUnlockSettled?.())return null;\n    return host.VildaVault.getCurrentUser()?.userId || null;\n  }catch{return null}\n}\nfunction Fs_joinLivePanel(){\n  const session=l(), owner=Fs_liveShellUser();\n  if(!owner || u() || !w() || typeof session?.ensureAuthLoaded!==\"function\")return false;\n  if(Fs_przywracanie){Fs_ponownie=true;return true}\n  const loading=Fs_przywracanie=Promise.resolve().then(()=>{\n    if(Fs_liveShellUser()===owner)return session.ensureAuthLoaded();\n  }).then(()=>{\n    Fs_koniec(loading);\n    if(Fs_liveShellUser()===owner && u())_();\n  }).catch(()=>{Fs_koniec(loading)});\n  return true;\n}\n// A verified password can install the local key before the native login\n// publishes its tab hint. A sibling notification during that interval must\n// be reconciled after this same document finishes unlocking or locking.\nvar Fs_pendingLocalUnlock=false;\nfunction Fs_waitForLocalUnlock(){\n  var vault=u();\n  if(!o || vault?.isUnlockSettled?.()!==false ||\n     typeof vault.onUnlock!==\"function\" || typeof vault.onLock!==\"function\")return false;\n  Fs_pendingLocalUnlock=true;\n  return true;\n}\nfunction Fs_recheckLocalUnlock(){\n  if(!Fs_pendingLocalUnlock)return;\n  Fs_pendingLocalUnlock=false;\n  // The native marker becomes current after all synchronous listeners finish.\n  Promise.resolve().then(_);\n}\n"
+      },
+      {
+        "offset": 2657,
+        "before": "",
+        "after": "if(!Fs_joinLivePanel())"
+      },
+      {
+        "offset": 2674,
+        "before": "",
+        "after": "()||Fs_waitForLocalUnlock"
+      },
+      {
+        "offset": 3242,
+        "before": "",
+        "after": "Fs_recheckLocalUnlock();"
+      },
+      {
+        "offset": 3313,
+        "before": "",
+        "after": "Fs_recheckLocalUnlock();"
+      },
+      {
+        "offset": 3329,
+        "before": "",
+        "after": "if(v?.readyState===\"loading\")v.addEventListener(\"DOMContentLoaded\",Fs_joinLivePanel,{once:true});\nelse Fs_joinLivePanel();\n"
       }
     ]
   }

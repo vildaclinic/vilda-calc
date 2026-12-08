@@ -128,17 +128,20 @@ export function grantFictionalProServer(context) {
 export async function openFictionalClearAccount(page, context, { path = '/index.html', width = 1440, shell = false, pro = true } = {}) {
   const network = [];
   if (pro) grantFictionalProServer(context);
+  // Konto bez PRO dostaje od fikcyjnego serwera wiążące „free”. Konto PRO ma plan z fikcyjnego dostawcy
+  // (fixturePreferences/readyForPatient); wiążące „free” cofało go w trakcie testu (fetchPlan → clearToken),
+  // a Start w spoczynku przeładowywał wtedy stronę (vilda_home_workspace.js) — zależnie od chwili odpowiedzi.
+  // Dla PRO (także przyznanego w trakcie scenariusza) serwer jest więc chwilowo niedostępny (503): plan zostaje
+  // nieustalony, nic nie jest cofane. Każde logowanie po pełnej nawigacji sprawdza plan ponownie (#1217).
   await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, route => {
     const request = route.request(), url = new URL(request.url());
     const endpoint = url.pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
-    // A fictional PRO account gets no 'free' answer from its fictional server: every sign-in after a full navigation
-    // checks the plan again (#1217), and 'free' would send an idle form back to the basic calculator.
-    const status = request.method() === 'OPTIONS' ? 204
-      : endpoint === 'entitlement' && !fictionalProServers.has(context) ? 200 : 404;
+    const entitlement = endpoint === 'entitlement', proServer = fictionalProServers.has(context);
+    const status = request.method() === 'OPTIONS' ? 204 : entitlement ? (proServer ? 503 : 200) : 404;
     network.push({ method: request.method(), endpoint: '/fictional/' + endpoint, status });
     return route.fulfill({ status, headers: { 'access-control-allow-origin': '*',
       'access-control-allow-headers': '*', 'content-type': 'application/json' },
-    ...(status === 204 ? {} : { body: JSON.stringify(endpoint === 'entitlement' ? { plan: 'free' } : {}) }) });
+    ...(status === 204 ? {} : { body: JSON.stringify(entitlement && !proServer ? { plan: 'free' } : {}) }) });
   });
   await context.routeWebSocket(/wss?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, socket => {
     network.push({ websocket: 'intercepted-and-closed' }); socket.close();

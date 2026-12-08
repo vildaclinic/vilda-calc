@@ -7,7 +7,7 @@ import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { ODRZUC_I_WCZYTAJ, PYTANIE_PRZED_WCZYTANIEM, modulZDecyzja, poWyborzeOsoby } from '../support/gh-punkty-karta-r3.mjs';
+import { ODRZUC_I_WCZYTAJ, PYTANIE_O_WIZYTE, modulZDecyzja, poWyborzeOsoby } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -300,14 +300,19 @@ test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy ni
 
   const docpro = await go(page, 'DocPro');
   await professionalModule(docpro);
-  // The clinician opens patient B from DocPro and discards A's unsaved data there.
+  // The clinician opens patient B from DocPro. A's visit is open and unsaved, so DocPro asks once to end it
+  // (P-WIZYTA-ZMIANA-PACJENTA: „Zakończ wizytę, zanim otworzysz innego pacjenta”, naming both patients) and the clinician
+  // discards A's changes there.
   {
     await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
     const directory = docpro.locator('.vilda-patient-database');
     await expect(directory).toBeVisible();
     await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
-    const guard = docpro.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM });
-    await guard.getByRole('button', { name: ODRZUC_I_WCZYTAJ }).click();
+    const guard = docpro.getByRole('dialog', { name: PYTANIE_O_WIZYTE });
+    await expect(guard).toBeVisible({ timeout: 15_000 });
+    await expect(guard).toContainText('Punkty-Powloka');
+    await expect(guard).toContainText('Druga-Powloka');
+    await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
     await expect(guard).toBeHidden();
   }
   const now = await shellFrame(page, 'Start');
@@ -315,9 +320,10 @@ test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy ni
   // in place, the shell does not go back to DocPro).
   await expect(now.locator(DIALOG)).toHaveCount(0);
   expect(await snapshots(now, idA)).toEqual(beforeA);
-  // Then Start asks its own question about A's unsaved visit (about 0.5 s later); the clinician discards that visit too.
-  // Waits for the real state: the question (answered) or B loaded on Start — no second selection in the directory.
-  await poWyborzeOsoby(page, idB, ODRZUC_I_WCZYTAJ);
+  // Start honours DocPro's answer and does not ask a second time (decyzja właściciela 2026-12-08, P-WIZYTA-ZMIANA-PACJENTA in
+  // docs/clinical/ALGORITHMS.md): the discard answered in DocPro discards A's unsaved changes in Start too.
+  // Waits for the real state: a question (answered, then reported) or B loaded on Start — no second selection in the directory.
+  expect(await poWyborzeOsoby(page, idB, ODRZUC_I_WCZYTAJ)).toEqual([]);
   await expect.poll(() => now.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
   await expect(now.locator(DIALOG)).toHaveCount(0);
   const seen = await now.evaluate(() => [...window.__ghpSeenA]);

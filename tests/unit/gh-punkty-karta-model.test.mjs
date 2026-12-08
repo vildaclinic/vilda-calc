@@ -45,6 +45,10 @@ function modelZDecyzja(klucz, wartosc) {
 // zmian. Zachowanie raty 3 bez otwartej wizyty (kanał „poprawka”) zostaje w kodzie, nieosiągalne z interfejsu (decyzja 3 A);
 // jego testy działają na wariancie DECYZJE.zmianyPozaWizyta = true.
 const M_POPRAWKA = modelZDecyzja('zmianyPozaWizyta', true);
+// C3 (sonda K0, decyzja 11 A): do P-GH-PUSTA-LISTA-WIZYTA (2026-12-08) zapis wizyty gubił pustą listę, więc usunięcie
+// jedynego punktu w otwartej wizycie było nieaktywne (DECYZJE.usuwanieOstatniegoWWizycie = false). Od naprawy zapisu
+// przełącznik jest true; wariant false zostaje w kodzie i w tych testach.
+const M_C3 = modelZDecyzja('usuwanieOstatniegoWWizycie', false);
 
 const punkt = (id, type, ageYears, ageMonths, weight, height, mgDobe, extra = {}) => ({ id, type, ageYears, ageMonths, weight, height,
   boneAge: null, dose: mgDobe / weight, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, igf1Unit: 'ng/mL',
@@ -350,7 +354,7 @@ describe('pomiar wizyty i komunikaty', () => {
     expect(M.DECYZJE).toEqual({ dodawanieWKarcieWOknie: false, punktWStarszejWizycie: false, programPelnaEtykieta: true,
       programKodNaTelefonie: true, ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
       zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: true,
-      wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: false, zmianyPozaWizyta: false });
+      wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: true, zmianyPozaWizyta: false });
     // R-01 (2026-12-07): zmianyPozaWizyta — ostatnia linia decyzji.
     expect(Object.keys(M.DECYZJE).slice(-4)).toEqual(['wariantKursuZamknietego', 'igfRozwinietyPrzyWyniku',
       'usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta']);
@@ -625,10 +629,16 @@ describe('rata 3 — stan działań: wsteczny, „Edytuj”, usuwanie (tabela st
     expect(M.stanDzialan(we({ lista: dup })).powtorzoneId).toBe(true);
     expect(A.sprawdzZmiane(dup, dup).kod).toBe('powtorzone-id');
   });
-  it('C3 (sonda K0): w otwartej wizycie usunięcie ostatniego punktu nieaktywne z powodem; w „Tylko odczyt” — aktywne', () => {
+  it('C3 (sonda K0): w otwartej wizycie usunięcie ostatniego punktu aktywne (P-GH-PUSTA-LISTA-WIZYTA); wariant false — nieaktywne z powodem', () => {
     const jeden = [R1[0]];
     expect(M.stanDzialan(we({ lista: jeden }))).toMatchObject({ kanal: 'wizyta', edycjaWierszy: { aktywne: true, powod: null },
+      usuwanie: { aktywne: true, powod: null } });
+    expect(M_C3.stanDzialan(we({ lista: jeden }))).toMatchObject({ kanal: 'wizyta', edycjaWierszy: { aktywne: true, powod: null },
       usuwanie: { aktywne: false, powod: 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.' } });
+    // Dwa punkty — usuwanie aktywne w obu wariantach (lista po usunięciu nie jest pusta).
+    for (const model of [M, M_C3]) {
+      expect(model.stanDzialan(we({ lista: R1.slice(0, 2) })).usuwanie).toEqual({ aktywne: true, powod: null });
+    }
     expect(M.stanDzialan(odczyt({ lista: jeden }))).toMatchObject({ kanal: 'poprawka', usuwanie: { aktywne: true, powod: null } });
   });
 });
@@ -1111,14 +1121,17 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
       expect(M2.ocenUsuniecia(lista, id, M2.odciskPunktu(pk)), id).toEqual(M.ocenUsuniecia(lista, id, M.odciskPunktu(pk)));
     }
   });
-  it('D5 i C3: jedyny punkt — zgoda poza otwartą wizytą; w kanale „wizyta” odmowa (lista byłaby pusta)', () => {
+  it('D5 i C3: jedyny punkt — zgoda także w kanale „wizyta” (P-GH-PUSTA-LISTA-WIZYTA); wariant false — odmowa (lista byłaby pusta)', () => {
     const L = zamroz([punkt('s', 'start', 7, 0, 21, 117, 0.5)]);
     expect(us(L, 's')).toEqual({ ok: true, punkt: L[0], lista: [] });
     expect(us(L, 's', { kanal: 'poprawka' })).toEqual({ ok: true, punkt: L[0], lista: [] });
-    // Odmowa przy kliknięciu (decyzja P-7, A6) — „Nie usunięto:”; powód nieaktywnego „Usuń punkt” (stanDzialan) bez przedrostka.
-    expect(us(L, 's', { kanal: 'wizyta' })).toEqual({ ok: false, kod: 'ostatni-w-wizycie', pola: [],
-      komunikat: 'Nie usunięto: jedynego punktu na liście nie można usunąć.' });
+    expect(us(L, 's', { kanal: 'wizyta' })).toEqual({ ok: true, punkt: L[0], lista: [] });
+    // Wariant false: odmowa przy kliknięciu (decyzja P-7, A6) — „Nie usunięto:”; powód nieaktywnego „Usuń punkt”
+    // (stanDzialan) bez przedrostka.
+    expect(M_C3.ocenUsuniecia(L, 's', M_C3.odciskPunktu(L[0]), { kanal: 'wizyta' })).toEqual({ ok: false, kod: 'ostatni-w-wizycie',
+      pola: [], komunikat: 'Nie usunięto: jedynego punktu na liście nie można usunąć.' });
     expect(us(R1, 'r1-7', { kanal: 'wizyta' }).ok).toBe(true);
+    expect(M_C3.ocenUsuniecia(R1, 'r1-7', M_C3.odciskPunktu(R1[6]), { kanal: 'wizyta' }).ok).toBe(true);
   });
   it('D7–D8, odcisk, brak punktu, uszkodzone — wszystkie odmowy zaczynają się od „Nie usunięto:”', () => {
     const dup = [...R1, { ...R1[6], height: 130 }];
@@ -1180,7 +1193,7 @@ describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty 
     expect(M.tekstUsuniecia('Fikcyjny powód odmowy.')).toBe('Nie usunięto: fikcyjny powód odmowy.');
     // Każda odmowa modelu ocenUsuniecia (oba kanały) zaczyna się od „Nie usunięto:” — bez zamiany w oknie.
     const L1 = zamroz([punkt('s', 'start', 7, 0, 21, 117, 0.5)]);
-    for (const r of [M.ocenUsuniecia(L1, 's', M.odciskPunktu(L1[0]), { kanal: 'wizyta' }), M.ocenUsuniecia(R1, 'brak', ''),
+    for (const r of [M_C3.ocenUsuniecia(L1, 's', M_C3.odciskPunktu(L1[0]), { kanal: 'wizyta' }), M.ocenUsuniecia(R1, 'brak', ''),
       M.ocenUsuniecia([...R1, null], 'r1-7', M.odciskPunktu(R1[6])), M.ocenUsuniecia(R1, 'r1-7', M.odciskPunktu({ ...R1[6], height: 1 }))]) {
       expect(r.ok).toBe(false);
       expect(r.komunikat.startsWith('Nie usunięto:'), r.komunikat).toBe(true);

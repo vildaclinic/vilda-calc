@@ -227,6 +227,28 @@
     return wiek.years + ' ' + lata + ' ' + wiek.ageMonths + ' mies.';
   }
 
+  /* P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela A, 2026-12-07): wiek w nagłówku
+     telefonu. Od 2 lat „13 l.", poniżej 2 lat „18 mies.", poniżej miesiąca
+     „3 tyg.", w pierwszym tygodniu „5 dni". Tylko prezentacja; obliczenia
+     wieku i wyniki się nie zmieniają. */
+  function opisWiekuKrotki(wiek) {
+    if (!wiek) return '';
+    if (wiek.totalMonths >= 24) return wiek.years + ' l.';
+    if (wiek.totalMonths >= 1) return wiek.totalMonths + ' mies.';
+    if (wiek.weeks >= 1) return wiek.weeks + ' tyg.';
+    return wiek.days === 1 ? '1 dzień' : wiek.days + ' dni';
+  }
+
+  /* Wiek w kartach i okienkach: „12 lat 8 mies.", „5 mies.", „3 tygodnie";
+     od 18 lat same lata — jak na liście pacjentów na Starcie. */
+  function opisWiekuEtykieta(wiek) {
+    if (!wiek) return '';
+    if (wiek.totalMonths < 1) return opisTygodni(wiek.weeks);
+    if (!wiek.years) return wiek.totalMonths + ' mies.';
+    var lata = wiek.years === 1 ? 'rok' : odmiana(wiek.years, 'lata', 'lat');
+    return wiek.years + ' ' + lata + (wiek.years < 18 && wiek.ageMonths ? ' ' + wiek.ageMonths + ' mies.' : '');
+  }
+
   /* Opis wieku kończy się skrótem „mies.", więc druga kropka dawała „mies..". */
   function zdanie(tekst) {
     return /\.$/.test(tekst) ? tekst : tekst + '.';
@@ -1236,6 +1258,8 @@
     formatDobDisplay: formatDobDisplay,
     ageFromDobISO: ageFromDobISO,
     describeAge: opisWieku,
+    describeAgeShort: opisWiekuKrotki,
+    describeAgeLabel: opisWiekuEtykieta,
     describeWeeks: opisTygodni,
     localToday: dzisLokalnie,
     messages: KOMUNIKAT,

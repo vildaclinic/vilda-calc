@@ -556,3 +556,40 @@ describe('P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card is qualif
     expect(h.storage.has('vildaCurrentPatientId')).toBe(false);
   });
 });
+
+// P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-08): Start honours a discard answered in DocPro only for the same
+// unsaved content. When Start checks it, the next load has already advanced the apply sequence (isCurrentDecision is false).
+describe('P-WIZYTA-ZMIANA-PACJENTA: the same unsaved content once the next load has started (isSameDecisionContent)', () => {
+  const dirty = h => { const value = patient(); value.user.weight = 41; h.setForm(value); };
+  it('stays true when only the apply sequence advanced, read-only', () => {
+    const h = environment({ loaded: true }); dirty(h);
+    const decision = h.api.getCurrentDecision();
+    expect(decision).toMatchObject({ ready: true, state: 'dirty' });
+    h.sequence();
+    expect(h.api.isCurrentDecision(decision.scope)).toBe(false);
+    expect(h.api.isSameDecisionContent(decision.scope)).toBe(true);
+    expect(h.writes).not.toHaveBeenCalled(); expect(h.persist).not.toHaveBeenCalled();
+  });
+  it.each(['edit', 'patient', 'account', 'lock', 'ticket', 'cleared'])('%s makes it false', boundary => {
+    const h = environment({ loaded: true }); dirty(h); let revision = 1;
+    if (boundary === 'ticket') {
+      h.win.VildaVault.captureSyncOperationSession = () => Object.freeze({ revision });
+      h.win.VildaVault.assertSyncOperationSession = token => { if (token.revision !== revision) throw Object.assign(new Error('Fikcyjna zmiana klucza'), { code: 'SESSION_CHANGED' }); };
+    }
+    const decision = h.api.getCurrentDecision();
+    expect(h.api.isSameDecisionContent(decision.scope)).toBe(true);
+    h.sequence();
+    if (boundary === 'edit') { const value = patient(); value.user.weight = 42; h.setForm(value); }
+    if (boundary === 'patient') h.patientId('fictional-other-patient');
+    if (boundary === 'account') h.account();
+    if (boundary === 'lock') { h.lock(); h.unlock(); }
+    if (boundary === 'ticket') revision++;
+    if (boundary === 'cleared') h.api._onUserStateCleared();
+    expect(h.api.isSameDecisionContent(decision.scope)).toBe(false);
+  });
+  it('rejects a scope it did not issue', () => {
+    const h = environment({ loaded: true }); dirty(h);
+    expect(h.api.isSameDecisionContent(Object.freeze({}))).toBe(false);
+    expect(h.api.isSameDecisionContent(null)).toBe(false);
+  });
+});

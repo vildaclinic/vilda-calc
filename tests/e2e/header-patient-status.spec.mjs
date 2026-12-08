@@ -8,6 +8,10 @@ test.setTimeout(150_000);
 
 const STATUS = '#vildaHeaderSaveStatus';
 const LABELS = { saved: 'Zapisano', dirty: 'Niezapisane', new: 'Nowy pacjent', saving: 'Zapisywanie…', error: 'Błąd zapisu' };
+// P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): with a Gabinet chart open, the phone
+// header names the patient (first name, surname initial, age) above the visit and save state.
+const PATIENT_LABELS = { saved: /^((Wizyta|Edycja) \d{2}\.\d{2} · zapisano|Tylko odczyt)$/u, dirty: 'Niezapisane zmiany',
+  saving: 'Zapisywanie…', error: 'Błąd zapisu — dotknij' };
 
 async function emptySyntheticAccount(page, shell) {
   await fixturePreferences(page, { pro: false });
@@ -24,7 +28,7 @@ async function emptySyntheticAccount(page, shell) {
   return owner;
 }
 
-async function expectState(page, state, visible = true) {
+async function expectState(page, state, visible = true, patient = false) {
   const status = page.locator(STATUS);
   await expect(status).toHaveAttribute('data-save-state', state);
   if (state === 'hidden') {
@@ -33,7 +37,8 @@ async function expectState(page, state, visible = true) {
     await expect(status).toHaveAttribute('aria-hidden', 'true');
     return;
   }
-  await expect(status.locator('[data-header-save-label]')).toHaveText(LABELS[state]);
+  await expect(status.locator('[data-header-save-label]')).toHaveText((patient ? PATIENT_LABELS : LABELS)[state]);
+  if (patient) await expect(status.locator('[data-header-patient-line]')).toHaveText(/^Antoni F\. · \d+ (l\.|mies\.)$/u);
   if (visible) await expect(status).toBeVisible();
   else await expect(status).toBeHidden();
 }
@@ -162,13 +167,13 @@ test('Gabinet PRO: nagłówek Analizy wskazuje zapisaną wizytę i niezapisaną 
   await expect(frame.locator('#vhomeGabinetAnalysisTab')).toHaveAttribute('aria-selected', 'true');
   const history = () => frame.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, ids.a);
   const saved = await history();
-  await expectState(page, 'saved');
+  await expectState(page, 'saved', true, true);
   await frame.locator('#height').fill('159');
   await frame.locator('#height').blur();
-  await expectState(page, 'dirty');
+  await expectState(page, 'dirty', true, true);
   await expectPopover(page, 'Niezapisane zmiany');
   await page.setViewportSize({ width: 1280, height: 900 });
-  await expectState(page, 'dirty', false);
+  await expectState(page, 'dirty', false, true);
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
   await frame.locator('#height').fill('158');
   await frame.locator('#height').blur();
@@ -182,7 +187,7 @@ test('Gabinet PRO shell: a delayed failure in the hidden Start cannot overwrite 
   await loadPatient(start, ids.a, 'restore', { clear: true });
   await start.locator('#height').fill('159');
   await start.locator('#height').blur();
-  await expectState(page, 'dirty');
+  await expectState(page, 'dirty', true, true);
   await start.evaluate(() => {
     // This action edits the selected visit and writes a new revision of that snapshot.
     window.VildaVault.updateSnapshotPayload = () => new Promise((resolve, reject) => { window.__headerRejectHiddenSave = reject; });
@@ -190,12 +195,14 @@ test('Gabinet PRO shell: a delayed failure in the hidden Start cannot overwrite 
   await (await visibleChromeMenu(page)).locator('.chrome-menu-save').click();
   await start.waitForFunction(() => typeof window.__headerRejectHiddenSave === 'function');
   await expect.poll(() => start.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saving');
-  await expectState(page, 'saving');
+  await expectState(page, 'saving', true, true);
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   const docpro = await shellFrame(page, 'DocPro');
   await readyForPatient(docpro);
   const confirmation = docpro.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
+  // While the hidden Start is still saving it cannot confirm the open chart, so
+  // the header falls back to the plain save state without the patient line.
   await docpro.locator('#height').fill('160');
   await docpro.locator('#height').blur();
   await expect.poll(() => docpro.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');

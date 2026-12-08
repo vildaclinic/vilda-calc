@@ -208,10 +208,23 @@ test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — 
   expect(await seenStates(frame)).not.toContain('6');
 });
 
-test('ostatni punkt w otwartej wizycie: „Usuń punkt” nieaktywny z widocznym powodem (C3, decyzja 11 A)', async ({ page }) => {
+test('ostatni punkt w otwartej wizycie: „Usuń punkt” aktywny bez powodu (C3, P-GH-PUSTA-LISTA-WIZYTA)', async ({ page }) => {
   const { frame, id } = await setup(page, { points: [point('fikc-ost-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni' });
   await newVisit(frame, id);
   const dialog = await openEdit(frame, 'fikc-ost-1');
+  const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
+  await expect(remove).toBeEnabled();
+  await expect(remove).not.toHaveAccessibleDescription('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
+  await expect(dialog.locator('.vpt-ghp-delete-why')).toBeHidden();
+  await expect(dialog.getByLabel('Wzrost (cm)', { exact: true })).toBeEditable();
+  await expect(dialog.getByRole('button', { name: 'Zapisz zmiany' })).toBeEnabled();
+});
+
+test('ostatni punkt w otwartej wizycie, wariant DECYZJE.usuwanieOstatniegoWWizycie = false (C3, decyzja 11 A): „Usuń punkt” nieaktywny z widocznym powodem', async ({ page }) => {
+  const modul = modulZDecyzja('usuwanieOstatniegoWWizycie', 'false');
+  const { frame, id } = await setup(page, { points: [point('fikc-ost-2', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Ostatni', modul });
+  await newVisit(frame, id);
+  const dialog = await openEdit(frame, 'fikc-ost-2');
   const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
   await expect(remove).toBeDisabled();
   await expect(remove).toHaveAccessibleDescription('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
@@ -293,34 +306,74 @@ test('T8: powtórzony identyfikator — ostrzeżenie nad tabelą, „Edytuj” n
 });
 
 for (const tryb of ['new', 'edit']) {
-  test(`rejestr własnych zmian (${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}): usunięcie ostatniego punktu (przełącznik C3 podmieniony w teście) — sekcja zostaje ze stanem pacjenta bez punktów, zero przejść przez stan 6; zapis wizyty, który gubi zmianę, kończy się widocznym błędem`, async ({ page }) => {
-    const modul = modulZDecyzja('usuwanieOstatniegoWWizycie', 'true');
-    const { frame, id } = await setup(page, { points: [point('fikc-rej-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Rejestr', modul });
+  test(`rejestr własnych zmian (${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}): usunięcie ostatniego punktu (C3, P-GH-PUSTA-LISTA-WIZYTA) — sekcja zostaje ze stanem pacjenta bez punktów, zero przejść przez stan 6; zapisana wizyta ma pustą listę, punkt nie wraca`, async ({ page }) => {
+    const { frame, id } = await setup(page, { points: [point('fikc-rej-1', 'start', 9, 3, 26, 130, 0.8)], firstName: 'Edycja-Rejestr' });
     let visitId;
     if (tryb === 'new') visitId = await newVisit(frame, id);
     else { await openTreatment(frame); await editVisit(frame, id); visitId = (await encounter(frame, id)).visitId; }
     await watchStates(frame);
     const dialog = await openEdit(frame, 'fikc-rej-1');
+    // Jedyny punkt w otwartej wizycie — „Usuń punkt” aktywny (DECYZJE.usuwanieOstatniegoWWizycie = true).
+    await expect(dialog.getByRole('button', { name: 'Usuń punkt' })).toBeEnabled();
     await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
     await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
     await expect(frame.locator(DIALOG)).toHaveCount(0);
     // Sekcja GH zostaje; blok — stan pacjenta bez punktów (R6), nie pusta sekcja i nie stan 6.
     await expect(frame.locator(GH)).toBeVisible();
     await expect.poll(async () => (await visitRow(frame, id, visitId)) !== null && !(await encounter(frame, id)).busy, { timeout: 20_000 }).toBe(true);
-    await page.waitForTimeout(3_000);
-    const saved = await visitRow(frame, id, visitId);
+    // Zapis wizyty przez aktora Karty utrwala pustą listę (do P-GH-PUSTA-LISTA-WIZYTA sesja główna dopełniała ją usuniętym
+    // punktem i blok pokazywał błąd TEKSTY.zapisBezZmiany).
+    await expect.poll(async () => (await visitRow(frame, id, visitId)).points, { timeout: 20_000 }).toEqual([]);
     const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
-    if (saved.points.length) {
-      // Zapis wizyty przywrócił usunięty punkt (sonda K0, C3): widoczny błąd zamiast ciszy.
-      await expect(status).toHaveText('Wizyta zapisała się bez zmiany punktów. Sprawdź listę i wprowadź zmianę ponownie.');
-      await expect(status).toHaveClass(/is-error/);
-    } else {
-      await expect(status).toHaveText(/^Usunięto punkt „Włączenie leczenia” \(9 l\. 3 mies\.\)\./);
-    }
+    await expect(status).toHaveText(/^Usunięto punkt „Włączenie leczenia” \(9 l\. 3 mies\.\)\./);
+    await expect(status).not.toHaveClass(/is-error/);
     expect(await seenStates(frame), 'bez przejścia przez stan 6').not.toContain('6');
-    if (tryb === 'new') expect(saved.points.map(p => p.id), 'nowa wizyta: zapis gubi usunięcie (C3)').toEqual(['fikc-rej-1']);
+    // Kopie listy w stronie (okno, moduł, zrzut formularza, sesja główna) — puste; zakończenie wizyty niczego nie przywraca.
+    expect(await copies(frame)).toEqual({ window: [], module: [], capture: [], session: [], working: [] });
+    await finishVisit(frame, id);
+    expect((await visitRow(frame, id, visitId)).points, 'po „Zakończ wizytę”').toEqual([]);
+    expect(await working(frame)).toEqual([]);
   });
 }
+
+// Omyłkowo włączone leczenie: pacjent bez punktów, „Włącz leczenie z tej wizyty” w nowej wizycie, potem „Edytuj” → „Usuń
+// punkt” w tej samej wizycie. Do P-GH-PUSTA-LISTA-WIZYTA zapis wizyty zostawiał punkt w sejfie (błąd „Wizyta zapisała się bez
+// zmiany punktów…”), a „Zakończ wizytę” utrwalała wizytę z punktem.
+test('pacjent bez punktów: „Włączenie leczenia” z tej wizyty usunięte w tej samej wizycie — wizyta zapisana i zakończona bez punktów', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: [], firstName: 'Omylkowe-Wlaczenie' });
+  await openVisitAnalysis(frame, 'new');
+  await quiet(frame, id);
+  await measure(frame, '160.4', '47.6');
+  await quiet(frame, id);
+  const visitId = (await encounter(frame, id)).visitId;
+  await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
+  await frame.locator(`${NATIVE} [data-treatment-root] [data-treatment-action="new-therapy"]`).click();
+  await frame.locator('#vhomePatientTreatmentChooser').getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }).click();
+  await frame.locator(BLOCK).getByRole('button', { name: 'Włącz leczenie z tej wizyty' }).click();
+  const start = frame.locator(DIALOG);
+  await start.getByLabel('Dawka podawana (mg/dobę)').pressSequentially('0,7');
+  await start.getByRole('button', { name: 'Zapisz Włączenie', exact: true }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(1);
+  const added = (await visitRow(frame, id, visitId)).points[0];
+  expect(added).toMatchObject({ type: 'start', doseAbs: 0.7 });
+
+  const dialog = await openEdit(frame, added.id);
+  await expect(dialog.getByRole('button', { name: 'Usuń punkt' })).toBeEnabled();
+  await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
+  await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId)).points, { timeout: 20_000 }).toEqual([]);
+  const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
+  await expect(status).toHaveText(/^Usunięto punkt „Włączenie leczenia”/);
+  await expect(status).not.toHaveClass(/is-error/);
+  expect(await copies(frame)).toEqual({ window: [], module: [], capture: [], session: [], working: [] });
+
+  await finishVisit(frame, id);
+  expect((await visitRow(frame, id, visitId)).points, 'po „Zakończ wizytę”').toEqual([]);
+  expect(await working(frame)).toEqual([]);
+});
 
 test('zmiana pacjenta w trakcie okna: okno punktu wstecznego (nowa wizyta) i okno edycji („Tylko odczyt”), wybór w bazie pacjentów', async ({ page }) => {
   page.on('dialog', d => d.accept());
@@ -567,10 +620,11 @@ test('zmiana pacjenta po zamknięciu okna, zanim wizyta się zapisze: start Gabi
   await form.getByLabel('Imię', { exact: true }).fill('Start-Druga');
   await form.getByLabel('Pełna data urodzenia', { exact: true }).fill('17-06-2015');
   await form.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
-  // Niezapisana wizyta pierwszej osoby (punkt z okna Karty) — pytanie przed wczytaniem nowej osoby; lekarz odrzuca zmiany.
-  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  // Niezapisana wizyta pierwszej osoby (punkt z okna Karty) — przed wczytaniem nowej osoby okno zakończenia wizyty
+  // (P-WIZYTA-ZMIANA-PACJENTA); lekarz odrzuca zmiany.
+  const guard = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta' });
   await expect(guard).toBeVisible({ timeout: 15_000 });
-  await guard.getByRole('button', { name: 'Odrzuć zmiany i wczytaj' }).click();
+  await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
   await expect(frame.locator(HEADER)).toContainText('Start-Druga', { timeout: 30_000 });
   const idC = await frame.evaluate(async () => (await window.VildaVault.listPatients({ strict: true })).find(e => e.header.firstName === 'Start-Druga')?.patientId);
   expect(idC).toBeTruthy();
@@ -621,15 +675,16 @@ test('zmiana pacjenta po zamknięciu okna punktu — „Zapisz i wczytaj”: wiz
   expect(listaKarty.map(p => [p.id, p.weight])).toEqual([['fikc-zw-a1', 26], ['fikc-zw-a2', 29.4]]);
   expect(await visitRow(frame, idA, visitId)).toBeNull();
 
-  // Baza pacjentów z menu, wybór drugiej osoby: pytanie o niezapisaną wizytę pierwszej — „Zapisz i wczytaj”.
+  // Baza pacjentów z menu, wybór drugiej osoby: okno zakończenia niezapisanej wizyty pierwszej (P-WIZYTA-ZMIANA-PACJENTA)
+  // — „Zapisz, zakończ wizytę i przejdź” (dawniej „Zapisz i wczytaj”).
   await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   const directory = frame.locator('.vilda-patient-database');
   await expect(directory).toBeVisible();
   await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
-  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  const guard = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta' });
   await expect(guard).toBeVisible({ timeout: 15_000 });
   await expect(guard).toContainText('Zapis-Pierwsza');
-  await guard.getByRole('button', { name: 'Zapisz i wczytaj', exact: true }).click();
+  await guard.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true }).click();
   // Druga osoba wczytana na Starcie, bez kolejnego pytania i bez komunikatu strony.
   expect(await poWyborzeOsoby(page, idB, 'Zapisz i wczytaj', { komunikaty })).toEqual([]);
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
@@ -716,10 +771,11 @@ test('zmiana pacjenta po edycji punktu — import punktów do karty zaawansowane
   const directory = frame.locator('.vilda-patient-database');
   await expect(directory).toBeVisible();
   await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
-  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  // P-WIZYTA-ZMIANA-PACJENTA: okno zakończenia wizyty zamiast „Zapisać zmiany przed wczytaniem?”.
+  const guard = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta' });
   await expect(guard).toBeVisible({ timeout: 15_000 });
   expect(await frame.evaluate(() => window.__ghpMostek.zwolnione), 'warunek testu: import nadal czeka w chwili pytania').toBe(0);
-  await guard.getByRole('button', { name: 'Zapisz i wczytaj', exact: true }).click();
+  await guard.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true }).click();
   expect(await poWyborzeOsoby(page, idB, 'Zapisz i wczytaj', { komunikaty })).toEqual([]);
   expect(komunikaty, 'natywne komunikaty strony').toEqual([]);
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);

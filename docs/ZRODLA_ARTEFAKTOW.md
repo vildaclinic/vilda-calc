@@ -5224,6 +5224,35 @@ i `vilda_advanced_growth.js` są bez zmian. Każde wstawienie ma komentarz `P-GH
 
 Testy: `tests/e2e/gh-docpro-edycja-lustro-spozycia.spec.mjs`, `tests/unit/gh-edycja-lustro-spozycia.test.mjs`.
 
+## Łatka P-GH-PUSTA-LISTA-WIZYTA — zapis wizyty utrwala pustą listę punktów GH (`vilda_data_import_export.js` 143 → 144, 2026-12-08)
+
+Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-PUSTA-LISTA-WIZYTA (podwpis P-GH-PUNKTY-KARTA).
+Zmiana wyłącznie w czytelnym obszarze `mergeMainSessionOwnedFields` (scalanie formularza z sesją główną: rzut zapisu
+wizyty `prepareNativeSaveCarry` → `projectCurrentOwnedFields` i `captureCurrentUserDataReadOnly` z `base`); zminifikowana
+część pliku bez zmian. Wstawienie ma komentarz `P-GH-PUSTA-LISTA-WIZYTA`.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| `mergeMainSessionOwnedFields`, blok „Therapy monitors initialize window lists to [] …” | Na liście par lista–klucz modułu dopisana pierwsza para `["ghTherapyPoints","GH_THERAPY_POINTS"]` (obok otyłości i bisfosfonianów) | Pusta lista GH w formularzu i pusty klucz modułu to prawdziwe usunięcie: lista nie trafia do scalenia z sesją (`Et`), więc sesja nie dopełnia jej usuniętym punktem. Bez klucza modułu albo z punktami w module — dawne dopełnienie z sesji. |
+
+```js
+// mergeMainSessionOwnedFields(target, source, previous) — przed scaleniem `incoming` (kopia sesji) do `target` (formularz):
+for (const [lista, klucz] of [['ghTherapyPoints', 'GH_THERAPY_POINTS'],          // P-GH-PUSTA-LISTA-WIZYTA
+                              ['obesityTherapyPoints', 'OBESITY_THERAPY_POINTS'],
+                              ['bisphosTherapyPoints', 'BISPHOS_THERAPY_POINTS']]) {
+  const zModulu = persistence.readModuleJSON(klucz, null), wFormularzu = target[lista];
+  if (Array.isArray(zModulu) && zModulu.length === 0 && Array.isArray(wFormularzu) && wFormularzu.length === 0) {
+    delete incoming[lista];            // jawne usunięcie — bez dopełnienia z sesji
+  }
+}
+```
+
+Testy: `tests/unit/main-session-owned-sections.test.mjs` („visit-save projection of the GH list”),
+`tests/e2e/home-gabinet-gh-punkty-edycja.spec.mjs` (rejestr własnych zmian, pacjent bez punktów),
+`tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs`.
+
 ## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.689, 2026-12-04)
 
 `vilda_home_dialog_history.js` i `vilda_home_gabinet.js` są czytelne i zmieniają się wprost. Koordynator zapamiętuje
@@ -5845,3 +5874,21 @@ Nazwy z artefaktu: `a` — okno powłoki, `l[c]` — wpis aktywnej trasy, `Sw_so
 Nazwy z artefaktu: `v(t)` — zapis stanu kart (`t` z `C()`, pole `savedAt: Date.now()`), `x()` — odczyt (`readDocproUi`), `Tf()` — stan tylko z bieżącym znacznikiem pacjenta, `Tp()` — pacjent karty, `g()` — okno czyszczenia. Stan zapisany przez poprzedni dokument (koperta pracy karty, wcześniejsza ramka DocPro) ma inny `savedAt` i odtwarza się jak dotąd; pominięty jest tylko stan, który ten dokument sam zapisał, zanim dostał dane sesji (zapis bez oceny urodzeniowej SGA). Odtworzenie przy starcie strony (`S()`, `F(t)`) bez zmian.
 
 **Granice.** `vilda_vault.js` (baza sejfu), `vilda_przerwana_praca.js`, `vilda_persist_runtime.js`, kolejność skryptów i publiczne API bez zmian. Nic nie jest zapisywane ani oznaczane jako zmienione, nie wczytuje pacjenta i nie otwiera okien; powtórzone zdarzenie nie ma skutków. Ciepłe dokumenty (zalogowane od startu) nie dostają `vilda:tab-work-restored`, a ich ramki mają odblokowany sejf — bez zmian. Testy: `tests/e2e/po-zalogowaniu-powloka-ramki.spec.mjs`, `tests/unit/powloka-ramka-przed-sesja.test.mjs`, `tests/e2e/centile-live-reveal.spec.mjs` (SPA), `tests/e2e/startup-restore-batching.spec.mjs` (SPA docpro), `tests/e2e/home-workspace-perinatal.spec.mjs`. `?v=` plików (`vilda_auth_ui.js`, `vilda_shell.js`, `docpro_state_persist.js`), wpisy precache i `SW_VERSION` nadaje `npm run podbij-wersje`; strony `index.html` i `docpro.html` są w precache bez `?v=`.
+## Łatka P-KARTA-BEZ-PDF-SIATEK — Karta pacjenta bez eksportu PDF siatek (`vilda_auth_ui.js` 602 → 603, `vilda_home_patient_native.js` 26 → 27, `vilda_home_patient_native.css` 15 → 16, SW 1.1.713, 2026-12-08, decyzja właściciela)
+
+Decyzja właściciela (2026-12-08): „usuń funkcję PDF siatek z Karty pacjenta”. Zakładka „Siatki centylowe” Karty (także w Gabinecie → Przegląd) nie ma już przycisku „⬇ Pobierz PDF (pełne siatki)” (w Gabinecie: „Pobierz pełne siatki (PDF)”) ani okna „Eksport siatek centylowych” (wyniki badań i leczenie na siatce, styl siatki). Pełne siatki i ich PDF zostają w głównym module wzrastania; dopisek pod siatkami Karty („Pełne siatki dostępne w głównym module wzrastania”) bez zmian. Zmiana wprost w artefaktach, bez ponownej minifikacji.
+
+```js
+// vilda_auth_ui.js, część zminifikowana — w se() po dopisku pod siatkami (…„w g\u0142\xF3wnym module wzrastania."})),In();):
+//    było:  var ta=e("button",{type:"button",class:"vilda-siatka-pdf-btn",…});ta.addEventListener("click",function(){…Yl({…,measurements:H,patientId:t,…},ta)…}),Ct.appendChild(ta)
+//    jest:  /* P-KARTA-BEZ-PDF-SIATEK: … */
+// vilda_auth_ui.js — usunięte funkcje używane wyłącznie przez ten eksport (każda miała jedno wywołanie):
+//    Vl (dane dla generateCentileChart), Gl (serie badań do okna), Zl (okresy leczenia do okna),
+//    Yl (okno „Eksport siatek centylowych”), ql (generowanie i pobranie pliku) — w ich miejscu komentarz P-KARTA-BEZ-PDF-SIATEK.
+// vilda_home_patient_native.js, presentCentileCharts — przycisk „Otwórz analizę trajektorii” stoi jak dotąd zaraz po dopisku:
+//    było:  var pdf = panel.querySelector('.vilda-siatka-pdf-btn'); if (pdf) pdf.textContent = 'Pobierz pełne siatki (PDF)'; … panel.insertBefore(analysis, pdf);
+//    jest:  panel.insertBefore(analysis, disclaimer ? disclaimer.nextSibling : null);
+// vilda_home_patient_native.css — usunięte reguły i selektory .vilda-siatka-pdf-btn (trzy listy :is(), dwie reguły).
+```
+
+**Granice.** `window.generateCentileChart` i jego ścieżka `external`/`returnBlob` bez zmian — korzystają z nich siatki strony głównej (`vilda_home_growth_charts.js`), kreator publikacji i test `tests/unit/bone-age-chart-markers.test.mjs`. Pomocnicze funkcje okna używane także gdzie indziej (`ao`, `ja`, `In`, `yi`, `wa`, `vi`, `mi`) zostają. Brak przycisku przypinają `tests/unit/otylosc-siatki.test.mjs` i `tests/e2e/karta-bez-pdf-siatek.spec.mjs` (KP-1 Karta, KP-2 Gabinet: bez PDF, analiza trajektorii po dopisku). Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.

@@ -59,6 +59,14 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
       return false;
     }, patientId, { timeout: restoreTimeout });
     if (await result.jsonValue() === 'overview') break;
+    // P-WIZYTA-ZMIANA-PACJENTA: an open visit is ended in one dialog; like the
+    // ordinary guard below, this helper ends it without saving.
+    const visit = (await foreground()).getByRole('dialog', { name: /^(Najpierw zakończ otwartą wizytę|Zakończ wizytę, zanim otworzysz innego pacjenta)$/ });
+    if (await visit.isVisible()) {
+      await visit.getByRole('button', { name: /^(Odrzuć zmiany i przejdź|Zakończ wizytę i przejdź|Zamknij szkic i przejdź)$/ }).click();
+      await visit.waitFor({ state: 'hidden', timeout: restoreTimeout });
+      continue;
+    }
     const active = await foreground();
     const guard = active.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
     const discardChanges = guard.getByRole('button', { name: /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/ });

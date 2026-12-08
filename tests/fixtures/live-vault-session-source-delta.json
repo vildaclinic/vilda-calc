@@ -203,8 +203,8 @@
     ]
   },
   "vilda_data_import_export.js": {
-    "baseSHA256": "e95b0106e3716aed87f2a046cb93ef54c11ce2460aff3801ccb2462eaf04953e",
-    "integratedSHA256": "4a03e4cc86a2000434326a2f6fe2a143fe3a190ffc6df27f14501a654a3c0df5",
+    "baseSHA256": "499d7fabcd0dc78908e3bad5fcabf8d53ea32b5f2e8a2172e01c453080dd503c",
+    "integratedSHA256": "20baa33946b0c158d6d0dd5d24042ee0300ad88aa35c04cfc33d4190b819aae0",
     "changes": [
       {
         "offset": 130356,
@@ -218,56 +218,496 @@
       },
       {
         "offset": 171863,
-        "before": "The new visit has its final age here. Reuse the plan's normal selector so\n// an explicit setting is restored against that age's allowed options.\nfunction restoreNewVisitPlanPal(){\n  const plan=r.lastLoadedData?.plan,",
-        "after": "Restore the clinician's selection against the options for the current age.\n// A previously locked form may still have only its empty-age placeholder.\n// The authenticated tab may resume a draft that the doctor had not yet saved.\n// The ordinary importer keeps its existing record and identity protection.\nconst confirmedTabRestoreScope=Symbol(\"confirmedTabRestore\");\nfunction isConfirmedTabRestore(options,payload){\n  if(options?.isSessionRestore!==true)return false;\n  const scope=options[confirmedTabRestoreScope], vault=r.VildaVault;\n  if(!scope){\n    try{return !!mainSessionRestoreOwner?.ownsRestoreFlags&&!!payload&&\n      r.top?.VildaPrzerwanaPraca?.matchesRestoredMainSession?.(r.document,payload)===true}catch{return false}\n  }\n  if(vault!==scope.vault||\n      !vault.isUnlocked()||vault.getCurrentUser()?.userId!==scope.userId)return false;\n  try{vault.assertSyncOperationSession(scope.token);return true}catch{return false}\n}\nfunction restoreAuthenticatedTabForm(options,userId){\n  Ke=false;\n  if(typeof userId!==\"string\"||!userId)return Fe(options,true);\n  const vault=r.VildaVault, apply=A(options,\"applyLoadedData\",\"applyLoadedData\");\n  if(!vault?.isUnlocked?.()||vault.getCurrentUser()?.userId!==userId||typeof apply!==\"function\")return false;\n  let token;\n  try{token=vault.captureSyncOperationSession()}catch{return false}\n  const scope={vault,userId,token};\n  const applyLoadedData=(payload,flags)=>apply(payload,{...flags,[confirmedTabRestoreScope]:scope});\n  return Fe({...options,applyLoadedData},true);\n}\nfunction preservesDraftSexControl(payload,options){\n  if(!isConfirmedTabRestore(options,payload)||mainSessionPatientId()||r.lastLoadedData||\n      payload.visit?.patientId!==null||payload.visit.origin!==\"explicit\"||!payload.visit.visitId)return false;\n  const shared=Z()?.readSharedPersist?.(), identity=Gt_tozsamosc(payload), sex=payload.user?.sex;\n  if(!shared?.root||!shared.byId||!identity||![\"M\",\"F\"].includes(sex)||\n      shared.globals?.loadedComparisonData||shared.root.nameLocked||shared.root.sexLocked)return false;\n  return shared.root.sex===sex&&shared.byId.sex===sex&&\n    Gt_tozsamosc({name:shared.root.name})===identity&&Gt_tozsamosc({name:shared.byId.name})===identity;\n}\nfunction restoreExplicitPlanPal(plan){\n  const"
+        "before": "Th",
+        "after": "R"
+      },
+      {
+        "offset": 171866,
+        "before": " new vi",
+        "after": ""
+      },
+      {
+        "offset": 171874,
+        "before": "i",
+        "after": ""
+      },
+      {
+        "offset": 171876,
+        "before": " has its final age he",
+        "after": "o"
+      },
+      {
+        "offset": 171899,
+        "before": ". Reuse",
+        "after": ""
+      },
+      {
+        "offset": 171911,
+        "before": "p",
+        "after": "c"
+      },
+      {
+        "offset": 171913,
+        "before": "",
+        "after": "inici"
+      },
+      {
+        "offset": 171918,
+        "before": "",
+        "after": "selectio"
+      },
+      {
+        "offset": 171919,
+        "before": "ormal",
+        "after": ""
+      },
+      {
+        "offset": 171925,
+        "before": "",
+        "after": "again"
+      },
+      {
+        "offset": 171926,
+        "before": "elec",
+        "after": ""
+      },
+      {
+        "offset": 171931,
+        "before": "or",
+        "after": ""
+      },
+      {
+        "offset": 171934,
+        "before": "",
+        "after": "the option"
+      },
+      {
+        "offset": 171935,
+        "before": "",
+        "after": " f"
+      },
+      {
+        "offset": 171936,
+        "before": "",
+        "after": "r the current age."
+      },
+      {
+        "offset": 171940,
+        "before": "an",
+        "after": "A"
+      },
+      {
+        "offset": 171943,
+        "before": "",
+        "after": "pr"
+      },
+      {
+        "offset": 171944,
+        "before": "xp",
+        "after": "vious"
+      },
+      {
+        "offset": 171947,
+        "before": "icit",
+        "after": "y"
+      },
+      {
+        "offset": 171952,
+        "before": "s",
+        "after": "lock"
+      },
+      {
+        "offset": 171954,
+        "before": "tting",
+        "after": "d"
+      },
+      {
+        "offset": 171960,
+        "before": "is",
+        "after": "form"
+      },
+      {
+        "offset": 171963,
+        "before": "restored",
+        "after": "may"
+      },
+      {
+        "offset": 171972,
+        "before": "",
+        "after": "still have only its empty-"
+      },
+      {
+        "offset": 171974,
+        "before": "",
+        "after": "e pl"
+      },
+      {
+        "offset": 171975,
+        "before": "",
+        "after": "ceholder.\n// The authent"
+      },
+      {
+        "offset": 171976,
+        "before": "n",
+        "after": "cated tab may re"
+      },
+      {
+        "offset": 171978,
+        "before": "",
+        "after": "ume a draf"
+      },
+      {
+        "offset": 171985,
+        "before": "ag",
+        "after": "th"
+      },
+      {
+        "offset": 171988,
+        "before": "'s",
+        "after": ""
+      },
+      {
+        "offset": 171991,
+        "before": "all",
+        "after": "d"
+      },
+      {
+        "offset": 171995,
+        "before": "wed",
+        "after": "ctor"
+      },
+      {
+        "offset": 171999,
+        "before": "",
+        "after": "had n"
+      },
+      {
+        "offset": 172000,
+        "before": "p",
+        "after": ""
+      },
+      {
+        "offset": 172002,
+        "before": "ion",
+        "after": " yet "
+      },
+      {
+        "offset": 172006,
+        "before": "",
+        "after": "aved"
+      },
+      {
+        "offset": 172007,
+        "before": "",
+        "after": "\n// The ordinary importer keeps its existing record and identity protection.\nconst confirmedTabRestoreScope=Symbol(\"confirmedTabRestore\");"
+      },
+      {
+        "offset": 172017,
+        "before": "",
+        "after": "isConfi"
+      },
+      {
+        "offset": 172018,
+        "before": "",
+        "after": "medTabR"
+      },
+      {
+        "offset": 172024,
+        "before": "NewVisitPlanPal",
+        "after": ""
+      },
+      {
+        "offset": 172040,
+        "before": "",
+        "after": "options,payload){\n  if(options?.isSessionRestore!==true)return false;\n  const scope=options[confirmedTabRestoreScope], vault=r.VildaVault;\n  if(!scope){\n    try{return !!mainSessionRestoreOwner?.ownsRestoreFlags&&!!payload&&\n      r.top?.VildaPrzerwanaPraca?.matchesRestoredMainSession?.(r.document,payload)===true}catch{return false}\n  }\n  if(vault!==scope.vault||\n      !vault.isUnlocked()||vault.getCurrentUser()?.userId!==scope.userId)return false;\n  try{vault.assertSyncOperationSession(scope.token);return true}catch{return false}\n}\nfunction restoreAuthenticatedTabForm(options,userId){\n  Ke=false;\n  if(typeof userId!==\"string\"||!userId)return Fe(options,true);\n  const vault=r.VildaVault, apply=A(options,\"applyLoadedData\",\"applyLoadedData\");\n  if(!vault?.isUnlocked?.()||vault.getCurrentUser()?.userId!==userId||typeof apply!==\"function\")return false;\n  let token;\n  try{token=vault.captureSyncOperationSession()}catch{return false}\n  const scope={vault,userId,token};\n  const applyLoadedData=(payload,flags)=>apply(payload,{...flags,[confirmedTabRestoreScope]:scope});\n  return Fe({...options,applyLoadedData},true);\n}\nfunction preservesDraftSexControl(payload,options){\n  if(!isConfirmedTabRestore(options,payload)||mainSessionPatientId()||r.lastLoadedData||\n      payload.visit?.patientId!==null||payload.visit.origin!==\"explicit\"||!payload.visit.visitId)return false;\n  const shared=Z()?.readSharedPersist?.(), identity=Gt_tozsamosc(payload), sex=payload.user?.sex;\n  if(!shared?.root||!shared.byId||!identity||![\"M\",\"F\"].includes(sex)||\n      shared.globals?.loadedComparisonData||shared.root.nameLocked||shared.root.sexLocked)return false;\n  return shared.root.sex===sex&&shared.byId.sex===sex&&\n    Gt_tozsamosc({name:shared.root.name})===identity&&Gt_tozsamosc({name:shared.byId.name})===identity;\n}\nfunction restoreExplicitPlanPal(plan"
+      },
+      {
+        "offset": 172050,
+        "before": " plan=r.lastLoadedData?.plan,",
+        "after": ""
       },
       {
         "offset": 172238,
-        "before": "field.value===String",
-        "after": "Number(field.value)===Number"
+        "before": "",
+        "after": "Number("
+      },
+      {
+        "offset": 172249,
+        "before": "",
+        "after": ")"
+      },
+      {
+        "offset": 172252,
+        "before": "St",
+        "after": "Numbe"
+      },
+      {
+        "offset": 172255,
+        "before": "ing",
+        "after": ""
       },
       {
         "offset": 172438,
-        "before": "field.value!==String",
-        "after": "Number(field.value)!==Number"
+        "before": "",
+        "after": "Number("
+      },
+      {
+        "offset": 172449,
+        "before": "",
+        "after": ")"
+      },
+      {
+        "offset": 172452,
+        "before": "St",
+        "after": "Numbe"
+      },
+      {
+        "offset": 172455,
+        "before": "ing",
+        "after": ""
       },
       {
         "offset": 173531,
-        "before": "NewVisitPlanPal(",
-        "after": "ExplicitPlanPal(r.lastLoadedData?.plan"
+        "before": "NewV",
+        "after": "Expl"
       },
       {
-        "offset": 227566,
-        "before": "()=>(Ke=!1,Fe(t,true)",
-        "after": "userId=>restoreAuthenticatedTabForm(t,userId"
+        "offset": 173536,
+        "before": "s",
+        "after": "c"
       },
       {
-        "offset": 259129,
-        "before": "n=e&&typeof e==\"object\"&&!Array.isArray(e)?e:{},i=t&&typeof t==\"object\"&&!Array.isArray(t)?t:Ge(n);if(o&&(n.name=o,n.nameLocked=!0),a&&a.user&&typeof a.user==\"object\"&&(a.user.age!=null&&(n.age=a.user.age),a.user.ageMonths!=null&&(n.ageMonths=a.user.ageMonths),a.user.weight!=null&&(n.weight=a.user.weight),a.user.height!=null&&(n.height=a.user.height),a.user.waist!=null&&(n.waistCm=a.user.waist),a.user.hip!=null&&(n.hipCm=a.user.hip),n.tannerStage=a.user.tannerStage!=null&&a.user.tannerStage!==\"\"?String(a.user.tannerStage):\"\",a.user.sex||hasExplicitUnspecifiedSex(a.user))){const s=hasExplicitUnspecifiedSex(a.user)?\"\":String(a.user.sex).toUpperCase()===\"F\"?\"F\":\"M\";n.sex=s,(!options||options.isSessionRestore!==!0||!!mainSessionPatientId()||!!Gt_tozsamosc(a)",
-        "after": "keepEditable=!!o&&preservesDraftSexControl(a,options);const n=e&&typeof e==\"object\"&&!Array.isArray(e)?e:{},i=t&&typeof t==\"object\"&&!Array.isArray(t)?t:Ge(n);if(o&&(n.name=o,keepEditable||(n.nameLocked=!0)),a&&a.user&&typeof a.user==\"object\"&&(a.user.age!=null&&(n.age=a.user.age),a.user.ageMonths!=null&&(n.ageMonths=a.user.ageMonths),a.user.weight!=null&&(n.weight=a.user.weight),a.user.height!=null&&(n.height=a.user.height),a.user.waist!=null&&(n.waistCm=a.user.waist),a.user.hip!=null&&(n.hipCm=a.user.hip),n.tannerStage=a.user.tannerStage!=null&&a.user.tannerStage!==\"\"?String(a.user.tannerStage):\"\",a.user.sex||hasExplicitUnspecifiedSex(a.user))){const s=hasExplicitUnspecifiedSex(a.user)?\"\":String(a.user.sex).toUpperCase()===\"F\"?\"F\":\"M\";n.sex=s,(!options||options.isSessionRestore!==!0||!!mainSessionPatientId()||!!Gt_tozsamosc(a)&&!keepEditable"
+        "offset": 173547,
+        "before": "",
+        "after": "r.lastLoadedData?.plan"
       },
       {
-        "offset": 302116,
-        "before": ";if(!m&&L)[\"name\",\"advName\",\"basicGrowthName\",\"fullName\"].forEach(function(v){const w=f(v);if(w){try{w.value=L}catch(T){l(\"vilda_data_import_export:applyLoadedData:name-value\",T,{id:v})}try{w.disabled=!0}catch(T){l(\"vilda_data_import_export:applyLoadedData:name-disabled\",T,{id:v})}(v===\"advName\"||v===\"basicGrowthName\")&&y(w,\"input\")}});if(!m&&a.isSessionRestore===true)restoreExplicitNameParts(e);if(!m&&e.user&&(e.user.sex||hasExplicitUnspecifiedSex(e.user))&&f(\"sex\")){const c=f(\"sex\"),v=hasExplicitUnspecifiedSex(e.user)?\"\":ie(e.user.sex)||\"M\";try{c.value=v}catch(w){l(\"vilda_data_import_export:applyLoadedData:sex-value\",w)}try{(a.isSessionRestore!==!0||!!mainSessionPatientId()||!!Gt_tozsamosc(e",
-        "after": ",keepDraftEditable=!!L&&!m&&preservesDraftSexControl(e,a);if(!m&&L)[\"name\",\"advName\",\"basicGrowthName\",\"fullName\"].forEach(function(v){const w=f(v);if(w){try{w.value=L}catch(T){l(\"vilda_data_import_export:applyLoadedData:name-value\",T,{id:v})}try{if(!keepDraftEditable)w.disabled=!0}catch(T){l(\"vilda_data_import_export:applyLoadedData:name-disabled\",T,{id:v})}(v===\"advName\"||v===\"basicGrowthName\")&&y(w,\"input\")}});if(!m&&a.isSessionRestore===true)restoreExplicitNameParts(e);if(!m&&e.user&&(e.user.sex||hasExplicitUnspecifiedSex(e.user))&&f(\"sex\")){const c=f(\"sex\"),v=hasExplicitUnspecifiedSex(e.user)?\"\":ie(e.user.sex)||\"M\";try{c.value=v}catch(w){l(\"vilda_data_import_export:applyLoadedData:sex-value\",w)}try{(a.isSessionRestore!==!0||!!mainSessionPatientId()||(!!Gt_tozsamosc(e)&&!keepDraftEditable"
+        "offset": 227980,
+        "before": "()",
+        "after": "userId"
       },
       {
-        "offset": 305620,
-        "before": "if(!m&&(!a.isSessionRestore||Bwczytany0()))try{M(function(){try{typeof B==\"function\"&&B({skipRecalc:!0,skipPairing:!0})}catch(v){l(\"vilda_data_import_export:applyLoadedData:rehydrate-advanced\",v)}try{typeof r.vildaRehydrateBasicGrowthFromState==\"function\"&&r.vildaRehydrateBasicGrowthFromState(basicHistoryRestoreOptions(e,{skipRecalc:!0}))}catch(v){l(\"vilda_data_import_export:applyLoadedData:rehydrate-basic\",v)}})}catch(c){l(\"vilda_data_import_export:applyLoadedData:rebuild-history-tables\",c)}",
-        "after": "\nconst restoreHistoryTables=!a.isSessionRestore||Bwczytany0();\nconst confirmedAnonymousHistory=!restoreHistoryTables&&!e.visit?.patientId&&isConfirmedTabRestore(a,e);\n// A confirmed working copy can contain independently entered histories in either\n// table. Rebuild only the tables for which the anonymous draft supplies rows.\nconst hasRows=section=>Array.isArray(section?.data?.measurements)&&section.data.measurements.length>0;\nconst restoreAdvancedHistory=restoreHistoryTables||(confirmedAnonymousHistory&&hasRows(e.advanced));\nconst restoreBasicHistory=restoreHistoryTables||(confirmedAnonymousHistory&&hasRows(e.growthBasic));\nif(!m&&(restoreAdvancedHistory||restoreBasicHistory))try{M(function(){\n  try{if(restoreAdvancedHistory&&typeof B===\"function\")B({skipRecalc:true,skipPairing:true})}\n  catch(error){l(\"vilda_data_import_export:applyLoadedData:rehydrate-advanced\",error)}\n  try{if(restoreBasicHistory&&typeof r.vildaRehydrateBasicGrowthFromState===\"function\")\n    r.vildaRehydrateBasicGrowthFromState(basicHistoryRestoreOptions(e,{skipRecalc:true}))}\n  catch(error){l(\"vilda_data_import_export:applyLoadedData:rehydrate-basic\",error)}\n})}catch(error){l(\"vilda_data_import_export:applyLoadedData:rebuild-history-tables\",error)}\n"
+        "offset": 227984,
+        "before": "(K",
+        "after": "r"
       },
       {
-        "offset": 309176,
-        "before": "/* P-PAL-ZAPIS: dotad zawsze __vildaPlanPalTouched=!0 */",
-        "after": "a.isSessionRestore===true&&restoreExplicitPlanPal(e.plan),"
+        "offset": 227987,
+        "before": "=!1,",
+        "after": "storeAuthenticatedTab"
       },
       {
-        "offset": 330086,
-        "before": "k(o.getElementById(\"tannerStage\"),u.user.tannerStage!=null&&u.user.tannerStage!==\"\"?String(u.user.tannerStage):\"\")",
-        "after": "k(o.getElementById(\"tannerStage\"),u.user.tannerStage!=null&&u.user.tannerStage!==\"\"?String(u.user.tannerStage):\"\");\n        // Restore can be confirmed while the earlier patient-load DOB callback is queued.\n        // Install this visit's date before any percentile is computed from the restored measurements.\n        const dateModel = a.VildaDobAge, patientId = u.visit?.patientId;\n        const panel = a.VildaPanelPacjent;\n        if (u.user.dobISO && patientId && patientId === mainSessionPatientId() &&\n            panel?.wlasciciel?.() === patientId && !panel.nieaktualny() && a.VildaVault?.isUnlocked?.() &&\n            dateModel?.setFromSession && dateModel.readISO() !== u.user.dobISO) {\n          dateModel.setFromSession(u.user.dobISO, {zRekordu:true});\n        }\n      "
+        "offset": 227992,
+        "before": "e",
+        "after": "orm"
       },
       {
-        "offset": 346856,
+        "offset": 227996,
+        "before": "t",
+        "after": "use"
+      },
+      {
+        "offset": 227998,
+        "before": "ue)",
+        "after": "Id"
+      },
+      {
+        "offset": 259543,
+        "before": "",
+        "after": "keepEditable=!!o&&preservesDraftSexControl(a,options);const "
+      },
+      {
+        "offset": 259658,
+        "before": "",
+        "after": "keepEditable||("
+      },
+      {
+        "offset": 259673,
+        "before": "",
+        "after": ")"
+      },
+      {
+        "offset": 260307,
+        "before": "",
+        "after": "&&!keepEditable"
+      },
+      {
+        "offset": 302530,
+        "before": "",
+        "after": ",keepDraftEditable=!!L&&!m&&preservesDraftSexControl(e,a)"
+      },
+      {
+        "offset": 302720,
+        "before": "",
+        "after": "if(!keepDraftEditable)"
+      },
+      {
+        "offset": 303216,
+        "before": "",
+        "after": "("
+      },
+      {
+        "offset": 303232,
+        "before": "",
+        "after": ")&&!keepDraftEditable"
+      },
+      {
+        "offset": 306034,
+        "before": "",
+        "after": "\nconst restoreH"
+      },
+      {
+        "offset": 306035,
+        "before": "f(!m&&(",
+        "after": "storyTables="
+      },
+      {
+        "offset": 306075,
+        "before": "",
+        "after": ";\nconst confirmedAnonymousHistory=!restoreHistoryTables&&!e.visit?.patientId&&isConfirmedTabRestore(a,e);\n// A confirmed working copy can contain independently entered histories in either\n// table. Rebuild only the tables for which the anonymous draft supplies rows.\nconst hasRows=section=>Array.isArray(section?.data?.measurements)&&section.data.measurements.length>0;\nconst restoreAdvancedHistory=restoreHistoryTables||(confirmedAnonymousHistory&&hasRows(e.advanced));\nconst restoreBasicHistory=restoreHistoryTables||(confirmedAnonymousHistory&&hasRows(e.growthBasic));\nif(!m&&(restoreAdvancedHistory||restoreBasicHistory"
+      },
+      {
+        "offset": 306094,
+        "before": "",
+        "after": "\n  "
+      },
+      {
+        "offset": 306098,
+        "before": "",
+        "after": "if(restoreAdvancedHistory&&"
+      },
+      {
+        "offset": 306108,
+        "before": "",
+        "after": "="
+      },
+      {
+        "offset": 306118,
+        "before": "&&",
+        "after": ")"
+      },
+      {
+        "offset": 306134,
+        "before": "!0",
+        "after": "true"
+      },
+      {
+        "offset": 306149,
+        "before": "!0",
+        "after": "true"
+      },
+      {
+        "offset": 306154,
+        "before": "",
+        "after": "\n  "
+      },
+      {
+        "offset": 306160,
+        "before": "v",
+        "after": "error"
+      },
+      {
+        "offset": 306227,
+        "before": "v",
+        "after": "error"
+      },
+      {
+        "offset": 306230,
+        "before": "",
+        "after": "\n  "
+      },
+      {
+        "offset": 306234,
+        "before": "",
+        "after": "if(restoreBasicHistory&&"
+      },
+      {
+        "offset": 306279,
+        "before": "",
+        "after": "="
+      },
+      {
+        "offset": 306289,
+        "before": "&&",
+        "after": ")\n    "
+      },
+      {
+        "offset": 306369,
+        "before": "!0",
+        "after": "true"
+      },
+      {
+        "offset": 306375,
+        "before": "",
+        "after": "\n  "
+      },
+      {
+        "offset": 306381,
+        "before": "v",
+        "after": "error"
+      },
+      {
+        "offset": 306445,
+        "before": "v",
+        "after": "error"
+      },
+      {
+        "offset": 306448,
+        "before": "",
+        "after": "\n"
+      },
+      {
+        "offset": 306457,
+        "before": "c",
+        "after": "error"
+      },
+      {
+        "offset": 306528,
+        "before": "c",
+        "after": "error"
+      },
+      {
+        "offset": 306531,
+        "before": "",
+        "after": "\n"
+      },
+      {
+        "offset": 309590,
+        "before": "/* P-PAL-ZAPI",
+        "after": "a.is"
+      },
+      {
+        "offset": 309604,
+        "before": ": d",
+        "after": "essi"
+      },
+      {
+        "offset": 309608,
+        "before": "",
+        "after": "nRes"
+      },
+      {
+        "offset": 309609,
+        "before": "ad zawsz",
+        "after": "or"
+      },
+      {
+        "offset": 309618,
+        "before": " __vildaPlanPalTouched",
+        "after": ""
+      },
+      {
+        "offset": 309641,
+        "before": "!0 */",
+        "after": "==true&&restoreExplicitPlanPal(e.plan),"
+      },
+      {
+        "offset": 330614,
+        "before": "",
+        "after": ";\n        // Restore can be confirmed while the earlier patient-load DOB callback is queued.\n        // Install this visit's date before any percentile is computed from the restored measurements.\n        const dateModel = a.VildaDobAge, patientId = u.visit?.patientId;\n        const panel = a.VildaPanelPacjent;\n        if (u.user.dobISO && patientId && patientId === mainSessionPatientId() &&\n            panel?.wlasciciel?.() === patientId && !panel.nieaktualny() && a.VildaVault?.isUnlocked?.() &&\n            dateModel?.setFromSession && dateModel.readISO() !== u.user.dobISO) {\n          dateModel.setFromSession(u.user.dobISO, {zRekordu:true});\n        }\n      "
+      },
+      {
+        "offset": 347270,
         "before": "",
         "after": "r.VildaAuthUI?.isTabFormRestorePending?.()===true||"
       }
@@ -296,16 +736,16 @@
     ]
   },
   "vilda_save_status_indicator.js": {
-    "baseSHA256": "18158075ff006ba7bb18d03ce9b316a1dfbbbafd4e805e9d7153dd643c8354b0",
-    "integratedSHA256": "a8fd3950110deb64f957b838d53483f1ba05bb3a240a9353c66dcadc7839a5cc",
+    "baseSHA256": "cc41a7b0c14c915e413604a00837a372a08c397b5300a0b095f2253f2f19bd9b",
+    "integratedSHA256": "40186c8c28ba2bbcb56795d2070d71e2b6db8443308defe9910fbf7a03272164",
     "changes": [
       {
-        "offset": 5231,
+        "offset": 5230,
         "before": "",
-        "after": "}\n// The renal form contains generated controls for every calculator, even before\n// the first patient is entered. Use the same detached clinical representation\n// as the save indicator when the panel decides whether it can adopt a patient.\nfunction hasCurrentRenalMeasurements(){\n  try{\n    const session=n.VildaClcrSessionRuntime?.captureCurrentSessionReadOnly?.();\n    return session ? M(X(P(session)))!==undefined : null;\n  }catch{return null}\n"
+        "after": "\n}\n// The renal form contains generated controls for every calculator, even before\n// the first patient is entered. Use the same detached clinical representation\n// as the save indicator when the panel decides whether it can adopt a patient.\nfunction hasCurrentRenalMeasurements(){\n  try{\n    const session=n.VildaClcrSessionRuntime?.captureCurrentSessionReadOnly?.();\n    return session ? M(X(P(session)))!==undefined : null;\n  }catch{return null}"
       },
       {
-        "offset": 101545,
+        "offset": 102635,
         "before": "",
         "after": "hasCurrentRenalMeasurements:hasCurrentRenalMeasurements,"
       }

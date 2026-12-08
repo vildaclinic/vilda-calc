@@ -37343,6 +37343,61 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
+## Zmiana pacjenta przy otwartej wizycie: jedno okno zakończenia, „Wizyta w toku” na Starcie, pacjent w nagłówku telefonu (P-WIZYTA-ZMIANA-PACJENTA, SW 1.1.706, 2026-12-07)
+
+**Zmiana kliniczna: NIE.** Nawigacja, okna i prezentacja otwartej karty. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Wiek w nagłówku liczy istniejąca funkcja `VildaDobAge.ageFromDobISO` (pełne ukończone miesiące); nowe są tylko jego dwa zapisy słowne.
+
+**Zgłoszenie (2026-12-07).** Na telefonie lekarz nie widział, czyja karta jest otwarta; desktop pokazywał to tylko w pasku bocznym. Przy otwartej wizycie można było wrócić na Start i wczytać kolejnego pacjenta, a pytanie dotyczyło jedynie niezapisanych danych formularza. Zasady dokumentacji medycznej (`docs/clinical/EDM_AGENT_GUIDE.md`): jednoznaczna identyfikacja pacjenta przy każdym wpisie i jeden otwarty kontekst wpisu.
+
+**Decyzje właściciela (2026-12-07, makiety T0–T6 i E0–E3).** 1) Zmiana pacjenta przy otwartej wizycie zawsze wymaga jej zakończenia, jednym oknem. 2) Rejestracja nowej osoby nadal odkłada wizytę, z paskiem „Wizyta czeka w tle” i kartą „Wizyta w toku” na Starcie. 3) Nagłówek telefonu: imię, inicjał nazwiska i wiek; pełne dane w okienku. A) Wiek: od 2 lat „13 l.”, poniżej 2 lat „18 mies.”, poniżej miesiąca „3 tyg.”. B) „Zakończ wizytę” także w okienku nagłówka. C) Godzina otwarcia wizyty („otwarta od 10:42”). D) Desktop: wystarczy pasek boczny (bez pigułki w nagłówku).
+
+**Zmiana.**
+
+- `vilda_unsaved_guard.js`: wariant okna dla `reason: "load"` z opisem otwartej wizyty (`openVisit`). Karty „Teraz otwarta” i „Otworzysz”, stan wizyty („Zapisano”, „Pusty szkic”, „Niezapisane zmiany”), „Wróć do wizyty”, na telefonie arkusz u dołu ekranu zasłaniający dolne menu. Odrzucenie i zapis idą dotychczasową drogą strażnika (`startOwnSave` → `saveUserDataWithReceipt`).
+- `vilda_home_encounter.js`: `describeVisitSwitch` opisuje otwartą wizytę (nowa albo edycja innej osoby niż wybierana) dla strażnika; `openedAtISO` — godzina otwarcia, tylko w stanie roboczym i w intencji sesji karty (`vilda_ui_intents.js`), bez zapisu do wizyty.
+- `vilda_home_gabinet.js`, `vilda_shell.js`: Gabinet, baza pacjentów powłoki i „Szybka ścieżka” przekazują opis wizyty; panel źródłowy pyta raz (`visitEnd`), więc Start nie pyta drugi raz. `getHeaderPatient` (dane pigułki) wymaga potwierdzonej otwartej karty tego konta.
+- `vilda_home_gabinet_start.js`: karta „Wizyta w toku” / „Otwarta karta” nad kafelkami Startu. `vilda_home_gabinet.js`: pasek „Wizyta czeka w tle” nad rejestracją.
+- `vilda_chrome.js`: pigułka telefonu w dwóch liniach, okienko z danymi pacjenta i otwartą wizytą („Wróć do wizyty”, „Zakończ wizytę” — ta sama akcja co w nagłówku wizyty), wiek i data urodzenia pod nazwiskiem w pasku bocznym. `vilda_dob_age.js`: `describeAgeShort`, `describeAgeLabel`.
+
+**Poza zakresem / różnice z makietą.** Brak ustawienia ukrywania nazwiska („A. P.”) — nie istnieje w aplikacji. Pigułka nie pokazuje „Brak pacjenta” (bez pacjenta jest ukryta jak dotąd). Zamiast listy niezapisanych pól (E3) — ogólny stan „Niezapisane zmiany”. Poniżej tygodnia wiek w dniach. W DocPro, gdy DocPro zapisuje wizytę, okienko nie kończy wizyty (podpowiada zakładkę Start). Pusty szkic: „Zakończ wizytę” na Starcie i w okienku jest nieaktywne z tym samym wyjaśnieniem co w nagłówku wizyty. Nota rejestracji stoi nad formularzem, nie przy przycisku (formularz należy do `vilda_auth_ui.js`, bez zmian).
+
+**Testy.** `tests/e2e/wizyta-zmiana-pacjenta.spec.mjs` (6): zapisana wizyta — „Anuluj” nic nie zmienia, „Zakończ wizytę i przejdź” bez nowego zapisu; pusty szkic — „Wróć do wizyty”, potem „Zamknij szkic i przejdź”; tylko odczyt bez pytania; „Szybka ścieżka”; karta na Starcie (oba tryby) i wiek w pasku bocznym; pasek rejestracji. `tests/e2e/wizyta-zmiana-pacjenta-mobile.spec.mjs` (1): pigułka, okienko, arkusz nad ukrytym dolnym menu. `tests/unit/wiek-naglowek-pacjenta.test.mjs` (5) i `tests/unit/ui-intents.test.mjs`. Zaktualizowane oczekiwania: `home-gabinet-navigation`, `header-patient-status`, `header-patient-status-offline` (pigułka po zimnym starcie offline pokazuje pacjenta i stan wizyty), `header-search-menu` i `sidebar-clear` (linia wieku w pasku bocznym ma 14 px jak pozostałe podpisy), `visit-save-delivery-status`, `patient-load-menu-stability`, `home-gabinet-visit-trash` (wybór Beaty po edycji wizyty Antoniego kończy ją jawnie); `home-gabinet-gh-punkty-edycja` (3 testy zmiany pacjenta przy niezapisanej wizycie: „Odrzuć zmiany i przejdź” albo „Zapisz, zakończ wizytę i przejdź” zamiast „Zapisać zmiany przed wczytaniem?”) i `chart-pdf-patient-switch` (to samo okno, „Anuluj”); pomocniki `tests/support/gabinet-visit-navigation.mjs` i `gh-punkty-karta-r3.mjs` odpowiadają na nowe okno tak jak na dotychczasowe (zakończenie bez zapisu albo zapis), a `choosePatient` z `gabinet-patient-fixture.mjs` tylko wtedy, gdy test poda nazwę przycisku (`endOpenVisit`). Fikstura `openFictionalClearAccount` (`tests/support/clear-current-state-fixture.mjs`) odpowiada kontu PRO na `/entitlement` kodem 503 zamiast wiążącego „free”: „free” cofało fikcyjny plan w trakcie testu (`fetchPlan` → `clearToken`), a Start w spoczynku przeładowywał stronę. Przez to `sidebar-clear.spec.mjs` padał także na `audyt` (Klirens zawsze, Start i DocPro bez powłoki niestabilnie). Konta bez PRO nadal dostają „free”.
+
+**Wersje.** vilda_chrome.css 69, vilda_chrome.js 390, vilda_dob_age.js 17, vilda_home_encounter.js 20, vilda_home_gabinet_start.css 14, vilda_home_gabinet_start.js 22, vilda_home_gabinet.css 23, vilda_home_gabinet.js 41, vilda_session_bridge.js 298, vilda_shell.js 105, vilda_ui_intents.js 6, vilda_unsaved_guard.js 18; SW 1.1.705 → 1.1.706.
+
+**Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
+
+**Uzupełnienie (2026-12-08, test K10a).** Lekarz wybiera inną osobę w bazie pacjentów otwartej w DocPro, a na Starcie jest otwarta wizyta z niezapisanymi zmianami. DocPro pyta oknem „Zakończ wizytę, zanim otworzysz innego pacjenta” (obie osoby: „Teraz otwarta” i „Otworzysz”). Do SW 1.1.714 po „Odrzuć zmiany i przejdź” Start pytał jeszcze raz, dawnym oknem „Zapisać zmiany przed wczytaniem?”, o tę samą osobę. Odpowiedź DocPro kończyła wizytę, ale nie niosła odrzucenia, więc `guardLeave` w `vilda_home_encounter.js` chronił niezapisane zmiany drugim pytaniem. „Zapisz i wczytaj” w tym drugim oknie zapisywało wizytę wbrew odrzuceniu wybranemu w DocPro (na fikcyjnym sejfie wpis osoby A: 1 → 2). To samo działo się bez otwartego okna punktu GH. Ścieżka zapisu („Zapisz, zakończ wizytę i przejdź”) działała dobrze: zapis raz, bez drugiego pytania. Bez otwartej wizyty pola DocPro są zablokowane, więc tam przypadek nie występuje.
+
+**Decyzja właściciela (2026-12-08): Start przyjmuje odpowiedź DocPro bez drugiego pytania. Odrzucenie odrzuca, zapis zapisuje.** Poprawka (SW 1.1.714):
+- `vilda_unsaved_guard.js`: przycisk odrzucenia wywołuje opcjonalne `onDiscard` i przekazuje, co okno nazwało do odrzucenia: `changes` (niezapisane zmiany) i `clcr` (niezapisany wynik Klirensu). Bez `onDiscard` zachowanie jak dotąd.
+- `vilda_shell.js` (`Sn_homePatient`): odrzucenie w oknie panelu źródłowego trafia do opisu wizyty ze Startu (`confirmDiscard`). Potem przejście jak dotąd.
+- `vilda_home_encounter.js`: `describeVisitSwitch` zapamiętuje stan zapisu Startu z chwili pytania. `confirmDiscard` przyjmuje tylko dla bieżącej wizyty i trzyma je prywatnie (`WeakMap`). `guardLeave` nie pyta, gdy spełnione są wszystkie warunki: ta sama osoba i ta sama wizyta zakończone odrzuceniem; decyzja wskaźnika zapisu gotowa; stan `dirty` przy odrzuconych zmianach albo `saved` przy odrzuconym Klirensie; ta sama treść niezapisanych zmian co w chwili pytania. W każdym innym przypadku (zapis w toku, błąd, inna treść, zmiany, których okno DocPro nie nazwało) Start nadal pyta.
+- `vilda_save_status_indicator.js`: nowe `isSameDecisionContent(scope)` (tylko odczyt). Porównuje sesję konta, sejf, osobę, stan, punkt odniesienia (ostatni zapis) i treść formularza. Pomija numer wczytania, bo gdy Start sprawdza odpowiedź, wczytywanie następnej osoby już go zwiększyło (dlatego `isCurrentDecision` daje wtedy `false`, sprawdzone sondą).
+- Odcinek od pytania do odpowiedzi pilnuje okno DocPro: gdy formularz zmieni się przy otwartym pytaniu, odpowiedź jest nieaktualna („Formularz zmienił się. Wykonaj tę czynność ponownie.”), a pacjent się nie zmienia.
+
+Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
+
+## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
+
+**Zgłoszenie (2026-12-08).** Po wczytaniu pacjenta z ostatnią wizytą w „Opcjach” nagłówka karty (desktop i telefon) brakowało „Edytuj wizytę z …”. Odtworzenie na fikcyjnym sejfie: po odświeżeniu strony albo ponownym uruchomieniu aplikacji Start pamięta wybranego pacjenta (`sessionStorage`), ale nie wizytę, którą pokazywał (stan roboczy `VildaHomeEncounter` żyje w pamięci; dla podglądu intencja sesji jest celowo czyszczona). Przycisk pacjenta w menu bocznym i w menu telefonu oraz „Otwórz kartę pacjenta” w okienku pigułki (`Cm_openMenuPatient` w `vilda_chrome.js`) przy aktywnym Starcie wołały `VildaHomeGabinet.openOverview()`, a ono tylko pokazywało kartę. Nagłówek nie znał wizyty: bez daty, bez „Tylko odczyt” i bez „Edytuj wizytę z …” (`canEdit` wymaga `visitId` i `snapshotId`), choć pigułka telefonu pisała „Tylko odczyt”, a karta pokazywała pomiar z ostatniej wizyty. Z innego panelu (np. DocPro) ten sam przycisk szedł przez `openPatientCardInStart` i czytał wizytę, dlatego tam działało. Błąd był starszy niż zmiany EDM: ten sam wynik na `4db9aeb` (przed #1219) i `4850819` (przed #1222).
+
+**Decyzja właściciela (2026-12-08).** Zapisana wizyta w „Tylko odczyt” zawsze ma w „Opcjach” „Edytuj wizytę z …” — to udokumentowana droga poprawki zapisanej wizyty (`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 10).
+
+**Zmiana.**
+
+- `vilda_home_gabinet.js`: `openCard(key)` — gdy Start nie zna wizyty wybranego pacjenta (`state().visitId` puste, karta nie jest pustą kartoteką `isIdentityOnly`, brak trwającego odczytu), a formularz jest zapisany (`VildaSaveStatusIndicator.getCurrentDecision()`: `ready` i `state === 'saved'`), czyta ostatnią wizytę przez `openPatient(id, {intent: 'browse', section})`. W pozostałych przypadkach tylko pokazuje kartę (`showOverview`), jak dotąd. Używają jej publiczne `VildaHomeGabinet.openOverview` (menu, pigułka) i „Otwórz kartę” w „Otwartej karcie” na Starcie.
+- Formularz z niezapisanymi danymi albo błędem zapisu zachowuje dotychczasową drogę: „Zamknij kartę pacjenta” w miejscu „Wyczyść” (P-WYCZYSC-START, `Cm_clearReopen`) dalej tylko otwiera kartę i zadaje w niej pytanie o zamknięcie. Gdy Start zna wizytę, przycisk karty nie czyta jej drugi raz (P-KARTA-Z-MENU).
+- `vilda_chrome.js` bez zmian. Starsza ramka Startu bez tej zmiany przy nowszej powłoce zachowuje się jak dotąd.
+
+**Testy.** `tests/e2e/karta-po-odswiezeniu.spec.mjs` (1, desktop): F5 → przycisk pacjenta w pasku bocznym → ostatnia wizyta „Tylko odczyt” z datą, w „Opcjach” „Edytuj wizytę z …” z tą samą etykietą co przed F5; przycisk otwiera do edycji dokładnie tę wizytę. `tests/e2e/karta-po-odswiezeniu-mobile.spec.mjs` (2, telefon): to samo z szuflady menu i z „Otwórz kartę pacjenta” w okienku pigułki. Wspólny scenariusz: `tests/support/karta-po-odswiezeniu.mjs`. Na kodzie sprzed poprawki wszystkie trzy padają (stan wizyty zostaje pusty). Dotychczasowe testy otwierania karty, menu, pigułki i „Wyczyść” po F5 przechodzą (lista w PR).
+
+**Wersje.** `vilda_home_gabinet.js` 42 (pakiet UI wizyt przebudowany); SW 1.1.710 → 1.1.711 (numery 1.1.708, 1.1.709 i 1.1.710 nadały równolegle #1226, #1228 i #1229).
+
+**Akceptacja (2026-12-08).** Właściciel zaakceptował brzmienie § 2 pkt 10 w instrukcji EDM. Zmiana scalona w #1227.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
@@ -46094,6 +46149,142 @@ w historii pomiarów (to pomiary z gabinetu). Progi i reguły werdyktów bez zmi
   i bez dziennika (jak dotąd).
 - e2e `tests/e2e/otylosc-siatki.spec.mjs` SI-1…SI-5.
 
+## Masa bez wzrostu na siatkach Karty pacjenta w wieku swojego pomiaru (P-SIATKA-MASA-BEZ-WZROSTU, SW 1.1.709, `vilda_auth_ui.js` 600, 2026-12-08)
+
+**Zgłoszenie właściciela (2026-12-08).** Pacjentka na Wegovy: „+ Nowa wizyta” → Karta → „Leczenie” → „+ Kontynuacja”
+z masą przysłaną przez rodziców → „Zakończ wizytę”. „Leczenie otyłości”, „Status” i siatki w „Analizie” były
+poprawne, ale poglądowa siatka wagi w Karcie (zakładka „Siatki centylowe”) pokazywała nową, niższą masę w wieku
+POPRZEDNIEJ wizyty — dwie kropki masy w jednym wieku.
+
+**Przyczyna.** Siatki Karty rysują bieżący pomiar (masa, wzrost, BMI ostatniego zapisu) w wieku `pa`, a `pa` brały
+z największego wieku na liście wizyt Karty. Ta lista ma tylko pomiary ze wzrostem (`height != null`). Zapis wizyty
+z samą masą (bez wzrostu) jest na osi czasu sejfu, ale nie na tej liście, więc `pa` było wiekiem ostatniej wizyty
+ze wzrostem. Masa nowej wizyty stawała w tamtym wieku obok masy tamtej wizyty. Dotyczy każdej wizyty z samą masą,
+nie tylko leczenia otyłości (wzorzec był już przed P-OTYLOSC-SIATKI). Wpis z „+ Kontynuacja” nie był przyczyną:
+z tego samego miesiąca życia co wizyta jest pomijany (wizyta wygrywa).
+
+**Zmiana.** Gdy bieżący pomiar ma masę, a nie ma wzrostu, jego wiek na siatkach to wiek zapisu (`I`, pełne miesiące
+z wieku zapisanego w wizycie; bez niego — wiek na dzień pomiaru z daty urodzenia). Z tego samego wieku korzystały
+już analiza trajektorii (`currentAgeMonths`), pas leczenia i PDF siatek z Karty. Bieżący pomiar ze wzrostem — bez
+zmian (wiek z listy wizyt). Siatka wzrostu i BMI bez zmian: pomiar bez wzrostu nie ma na nich punktu. Zakres
+„cały okres / 12 / 6 / 3 mies.” i przybliżenie korzystają z tego samego wieku.
+
+**Przypadki syntetyczne** (dane fikcyjne; dziewczynka ur. 20.08.2013; wizyty 12 l. 9 mies. 158 cm / 83,5 kg,
+13 l. 0 mies. 160 / 84,5 (Włączenie Wegovy), 13 l. 1 mies. 160,5 / 84,0; dziś 08.12.2026 = 13 l. 3 mies.):
+
+| Przypadek | Wejście | Oczekiwany wynik (siatka wagi Karty) |
+|---|---|---|
+| MB-1 | Gabinet: nowa wizyta, „+ Kontynuacja” 07.12.2026 79 kg, w formularzu wizyty 79 kg bez wzrostu, „Zakończ wizytę” | punkty 153/83,5, 156/84,5, 157/84,0, **159/79,0** (dotąd 157/79,0); pełne kółko 159/79; wzrost i BMI bez punktu w 159; to samo w zakresie „6 mies.” |
+| MB-2 | ostatni zapis 13 l. 3 mies., 79 kg, bez wzrostu; bez dziennika leczenia | jak MB-1 |
+| MB-3 (kontrola) | ostatni zapis 13 l. 3 mies., 161 cm / 79 kg | jak dotąd: 159/79,0 na wadze, 159/161 na wzroście, 159/30,5 na BMI |
+
+**Wpływ kliniczny.** Zmienia się wyłącznie położenie bieżącego punktu masy na poglądowej siatce wagi w Karcie, gdy
+ostatnia wizyta nie ma wzrostu: punkt stoi w wieku swojego pomiaru, a linia przebiegu prowadzi do niego od
+poprzedniej wizyty. Dotąd siatka sugerowała dwie różne masy w jednym wieku i płaską trajektorię. Centyle, analiza
+trajektorii, „Status”, „Leczenie otyłości”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Poza zakresem (bez zmian).** Starsze wizyty z samą masą (nie ostatnia) nadal nie są na siatkach Karty ani
+w analizie trajektorii, bo lista wizyt Karty ma tylko pomiary ze wzrostem — zmienione w P-SIATKI-SAMA-MASA (niżej).
+Pomiar od pacjenta z „+ Kontynuacja” z innego miesiąca niż wizyta jest na siatce (romb albo kółko, P-OTYLOSC-SIATKI).
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-1…MB-3 (prawdziwa Karta
+i Gabinet). Na kodzie sprzed zmiany MB-1 i MB-2 nie przechodzą (masa 79 kg w 157 mies.), MB-3 przechodzi.
+
+## Starsze wizyty z samą masą na siatkach Karty i w analizie trajektorii (P-SIATKI-SAMA-MASA, SW 1.1.710, `vilda_auth_ui.js` 601, 2026-12-08)
+
+**Prośba właściciela (2026-12-08).** Po P-SIATKA-MASA-BEZ-WZROSTU: „starsze wizyty z samą masą też powinny się
+pojawiać na siatkach Karty i analizie trajektorii”.
+
+**Stan przed zmianą.** Wizyta z samą masą (bez wzrostu) jest w sejfie i na osi czasu pacjenta
+(`listPatientTimelineEvents`), ale lista wizyt Karty brała tylko pomiary ze wzrostem (`height != null`). Na siatkach
+Karty i w analizie trajektorii była więc tylko wtedy, gdy była ostatnim zapisem (bieżący pomiar). Po kolejnej wizycie
+ze wzrostem znikała z siatki wagi i z analizy.
+
+**Zmiana.** Siatki Karty (zakładka „Siatki centylowe”, wszystkie zakresy) i analiza trajektorii pod nimi biorą listę
+wizyt ze wzrostem uzupełnioną o wizyty z osi czasu z samą masą (masa > 0, bez wzrostu). Reguły:
+- wizyta ze wzrostem z tego samego miesiąca życia (różnica wieku < 1 mies.) wygrywa — wizyta z samą masą jest pomijana;
+  dwie wizyty z samą masą w jednym miesiącu — zostaje pierwsza z osi czasu (nowsza);
+- punkt jest tylko na siatce wagi; wzrost i BMI nie mają w tym wieku punktu;
+- „Porównaj 2 pomiary” w wieku punktu, w którym danej metryki nie zmierzono (wizyta z samą masą, wpis z dziennika
+  bez wzrostu, a jak dotąd także romb od pacjenta), nie odczytuje wartości z linii między pomiarami: „— brak pomiaru
+  w tym punkcie” (bez różnic i werdyktów liczonych z linii). Dotąd tak było tylko przy rombach od pacjenta;
+- dymek bez zmian (decyzja właściciela 2026-12-08): w wizycie z samą masą pokazuje zmierzoną masę, a wzrost i BMI
+  z linii między pomiarami, jak przy rombie od pacjenta — centyl z „~” jak każda pozycja między pomiarami.
+  **Korekta (SW 1.1.712, `vilda_auth_ui.js` 602):** pierwsza wersja (SW 1.1.710) pokazywała w dymku „—” zamiast
+  wzrostu i BMI z linii — także przy rombach od pacjenta, co zmieniało zaakceptowane P-OTYLOSC-SIATKI. Właściciel
+  zdecydował zostawić dymek jak dotąd; korekta przywraca go przy rombach i stosuje to samo w wizycie z samą masą.
+  Uwaga: przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~” (jak dotąd przy rombach) — dlatego od
+  P-DYMEK-Z-WYKRESU (niżej) taka wartość ma dopisek „z wykresu”;
+- wpis z dziennika leczenia z tego samego miesiąca co wizyta z samą masą jest pomijany (wizyta wygrywa, jak przy
+  wizytach ze wzrostem — `pomiaryDoSiatek`).
+
+Bez zmian: lista wizyt w „Status”, kafelki SDS, PDF siatek z Karty, warunek pokazania siatek (choć jedna wizyta
+ze wzrostem — pacjent z samymi wizytami bez wzrostu nadal nie ma siatek w Karcie), tempo wzrastania (liczy tylko
+pomiary ze wzrostem), dane w sejfie, siatki w „Analizie” i na stronie głównej. Oś wieku zakresu „cały okres”
+obejmuje też wiek wizyty z samą masą. Analiza trajektorii — ta sama funkcja (`VildaTrajectoryAnalysis`, `buildPoints` przyjmuje pomiar bez wzrostu,
+BMI bez wzrostu = brak); dochodzi jeden pomiar masy.
+
+**Przypadki syntetyczne** (dane fikcyjne; dziewczynka ur. 20.08.2013; wizyty 12 l. 9 mies. 158 cm / 83,5 kg,
+13 l. 0 mies. 160 / 84,5, 13 l. 1 mies. 160,5 / 84,0, **13 l. 2 mies. (05.11.2026) sama masa 81,0 kg**, dziś
+08.12.2026 = 13 l. 3 mies. 161 cm / 79,0 kg):
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| MB-4 | Karta → „Siatki centylowe” | siatka wagi 153/83,5, 156/84,5, 157/84,0, **158/81,0**, 159/79,0 (dotąd bez 158); wzrost 153/158, 156/160, 157/160,5, 159/161 i BMI 153/33,4, 156/33,0, 157/32,6, 159/30,5 — bez punktu w 158; pełne kółko 159/79; analiza trajektorii „5 pomiarów” (dotąd „4 pomiary”), odcinki wagi 13 l. 1 mies. → 13 l. 2 mies. (SDS +2,51 → +2,35) i 13 l. 2 mies. → 13 l. 3 mies. (+2,35 → +2,24) zamiast jednego 13 l. 1 mies. → 13 l. 3 mies.; nagłówek Wagi bez zmian (83,5 → 79,0 kg, SDS +2,54 → +2,24) |
+| MB-5 | dymek i „Porównaj 2 pomiary” (A = 157, B = 158) | dymek w 158: „81,0 kg”, Wzrost „161 cm ~57c” (z linii, jak przy rombie); w 157 Wzrost „161 cm 57c” (zmierzony, bez „~”); porównanie: Wzrost i BMI „— brak pomiaru w tym punkcie”, Waga z wartością |
+
+**Wpływ kliniczny.** Na poglądowej siatce wagi w Karcie i w analizie trajektorii pod nią pojawiają się masy z wizyt
+bez wzrostu (np. masa przysłana przez rodziców i wpisana do wizyty). Analiza trajektorii może dać inne odcinki
+i werdykty odcinków wagi (więcej punktów, krótsze odstępy); werdykt całości liczy się jak dotąd od pierwszego do
+ostatniego pomiaru. W „Porównaj 2 pomiary” punkt bez wzrostu (wizyta z samą masą, wpis z dziennika z gabinetu bez
+wzrostu) nie ma już wzrostu ani BMI odczytanych z linii — „brak pomiaru w tym punkcie”, jak dotąd przy rombie. Dymek,
+wzrost, BMI, tempo wzrastania, „Status”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-4, MB-5 (prawdziwa Karta).
+Na kodzie sprzed zmiany MB-4 i MB-5 nie przechodzą (brak punktu 158); z samą listą siatek, bez zmiany porównania,
+MB-5 nie przechodzi (porównanie odczytuje wzrost i BMI w 158 z linii). Korekta dymka: MB-5 i SI-2
+(`otylosc-siatki.spec.mjs`, wzrost przy rombie „… cm ~…c”) nie przechodzą na SW 1.1.710 (dymek „—”). MB-1…MB-3
+i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania) — wycofany w
+P-KARTA-BEZ-PDF-SIATEK (SW 1.1.713, opis w `docs/ZRODLA_ARTEFAKTOW.md`).
+
+## Dopisek „z wykresu” w dymku siatek Karty (P-DYMEK-Z-WYKRESU, SW 1.1.715, `vilda_auth_ui.js` 604, 2026-12-08)
+
+**Decyzja właściciela (2026-12-08).** Uwaga z przeglądu P-SIATKI-SAMA-MASA: w punkcie pomiaru, w którym danej metryki
+nie zmierzono (romb od pacjenta, wizyta z samą masą), dymek pokazuje wzrost i BMI odczytane z linii między pomiarami.
+Takie wartości oznacza tylko „~” przy centylu, a przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~”. Wtedy
+„161 cm ≥97c” wygląda jak zmierzony wzrost, choć zapisano tylko masę. Właściciel przyjął dopisek „z wykresu” przy
+takiej wartości, bez zmiany obliczeń i porównania.
+
+**Zmiana.** Karta pacjenta → „Siatki centylowe” (także Gabinet → Przegląd → „Siatki centylowe”):
+- dymek: w punkcie pomiaru, w którym tej metryki nie zmierzono, a inna metryka (albo romb od pacjenta) ma w tym wieku
+  pomiar, wiersz metryki ma szarą odznakę „z wykresu” (kształt jak odznaka „pacjent”). Warunek jest ten sam, którym
+  „Porównaj 2 pomiary” pisze „— brak pomiaru w tym punkcie” (`bezMetryki`). Między pomiarami (kursor nie stoi na
+  punkcie) dopisku nie ma — tam wszystkie wartości są z linii, a „~” zostaje jak dotąd;
+- ekran dotykowy: pasek wartości nad siatkami dostaje ten sam dopisek. Dopisek łamie pasek na dwie linie; od
+  pierwszego dopisku do końca odczytu pasek trzyma wysokość dwóch linii (klasa `vb-hold` w arkuszu), więc siatki pod
+  nim nie skaczą, gdy palec przechodzi przez taki punkt. Wysokość wraca, gdy pasek wraca do podpowiedzi „Przeciągnij
+  po siatce…”.
+
+Bez zmian: wartości, centyle i „~” w dymku, „Porównaj 2 pomiary”, analiza trajektorii, „Status”, siatki i dane w
+sejfie. Odznaka „pacjent” zostaje tylko w dymku (pasek na telefonie jej nie miał i nie ma).
+
+**Przypadki syntetyczne** (dane fikcyjne jak w P-SIATKI-SAMA-MASA: dziewczynka ur. 20.08.2013, wizyty 157 mies.
+160,5 cm / 84,0 kg, 158 mies. sama masa 81,0 kg, 159 mies. 161 cm / 79,0 kg):
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| MB-5 | dymek w 158 (komputer) | Wzrost „161 cm ~57c z wykresu”, Waga „81,0 kg ≥97c” (zmierzona, bez dopisku), BMI „31,6 kg/m² ≥97c z wykresu”; w 157 bez dopisku |
+| SI-2 | dymek przy rombie od pacjenta (sama masa) | Wzrost „… cm ~…c z wykresu”; Waga z odznaką „pacjent”, bez dopisku; w wizycie z gabinetu bez dopisku |
+| ZW-1 | telefon, dotknięcie 158, potem 157 | pasek: „161 cm ~57c z wykresu”, „BMI 31,6 ≥97c z wykresu”, „81,0 kg” bez dopisku; w 157 bez dopisku |
+| ZW-2 | telefon, przeciągnięcie palcem 157 → 159 | pasek w 158 ma dwie linie; dalej (159, bez dopisku) nie maleje, siatka wagi nie przesuwa się |
+
+**Wpływ kliniczny.** Zmienia się tylko oznaczenie w dymku i w pasku: wartość odczytana z linii między pomiarami jest
+podpisana „z wykresu” także przy centylu ≥97 / <3. Liczby i interpretacje bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-5, `tests/e2e/otylosc-siatki.spec.mjs`
+SI-2 (desktop), `tests/e2e/siatka-z-wykresu-mobile.spec.mjs` ZW-1, ZW-2 (telefon) — prawdziwa Karta. Na `vilda_auth_ui.js`
+603 (bez dopisku) wszystkie cztery nie przechodzą; z dopiskiem, ale bez stałej wysokości paska, nie przechodzi ZW-2.
+
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
 **Decyzje właściciela.** Temat D projektu „Leczenie otyłości — wpisy poza wizytą”: po Karcie pacjenta (P-OTYLOSC-SIATKI)
@@ -48596,6 +48787,133 @@ odczyt”, pola i „Zapisz zmiany” dostępne).
 w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 
 **Cofnięcie** = rewert PR (dane bez zmian).
+
+### 2026-12-08: DocPro — jedyny punkt w otwartej wizycie (P-GH-JEDYNY-DOCPRO; SW 1.1.707, `gh_therapy_monitor.js` 74)
+
+**Zmiana kliniczna: NIE. Zmiana funkcjonalna: TAK — monitor GH w DocPro nie usuwa już jedynego punktu przy otwartej
+wizycie.** Skąd: sonda z 2026-12-08 (fikcyjny pacjent, `audyt` `fdec599f`, powłoka). Jedyny punkt „Włączenie leczenia”
+usunięty w monitorze przy otwartej nowej wizycie — punkt dodany w tej wizycie wracał po „Zakończ wizytę” w DocPro bez
+żadnego komunikatu (rewizja wizyty + 1 z punktem; lista robocza, pamięć modułu i sesja główna znów z punktem; dwa
+przebiegi, ten sam wynik), a przy punkcie z wcześniejszej wizyty DocPro nie kończył wizyty („Wizyta nadal jest otwarta.
+Sprawdź stan zapisu przed jej zakończeniem.”). Przyczyna ta sama co blokady C3 w Karcie: zapis wizyty w Gabinecie nie
+utrwala pustej listy (sonda K0). Karta jest przed tym osłonięta (decyzja właściciela 11 A), DocPro nie był.
+
+**Reguła** (`gh_therapy_monitor.js`, komentarze `P-GH-JEDYNY-DOCPRO`): gdy ta ramka DocPro prowadzi bieżącą wizytę
+(`VildaShell.captureHomeVisitWriter(window).isCurrent()`, ten sam test co kalkulator GH w `gh_igf_therapy.js`), a po
+usunięciu punktu lista (bez uszkodzonych wpisów) byłaby pusta:
+- „Usuń” przy tym punkcie nieaktywny, opis (`title`): „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane
+  przez „Edytuj”.” (powód Karty `TEKSTY.ostatniWWizycie` z „Edytuj” zamiast okna edycji); „Edytuj” bez zmian;
+- kliknięcie „Usuń” albo potwierdzenie w oknie usuwania (wizyta mogła się otworzyć przy oknie na ekranie) — nakładka
+  „Nie usunięto: jedynego punktu na liście nie można usunąć.” (odmowa Karty `TEKSTY.odmowyUsuniecia.ostatniWWizycie`),
+  lista, pamięć modułu i sygnały bez zmian;
+- stan przycisku liczy się przy rysowaniu tabeli i przy zmianie trybu wizyty DocPro (`data-docpro-visit-mode`, które
+  zmienia strażnik `vilda_docpro_visit_guard.js`; powłoka odświeża go przy zmianie wizyty na Starcie). W podglądzie
+  wizyty przyciski blokuje dalej strażnik — reguła wtedy nie działa.
+
+Poza otwartą wizytą bez zmian: samodzielny DocPro i kalkulator bez pacjenta usuwają także ostatni punkt (lista pusta,
+`tests/e2e/gh-punkty-charakterystyka.spec.mjs`). Przy co najmniej dwóch punktach usuwanie działa jak dotąd; po nim
+pozostały jedyny punkt dostaje blokadę.
+
+**Przypadki (wejście → wynik).** Fikcyjny pacjent z jednym punktem („Włączenie leczenia”, 9 l. 3 mies.):
+- podgląd kartoteki, DocPro → „Usuń” nieaktywny przez strażnik wizyty, bez reguły jedynego punktu;
+- „Nowa wizyta” na Starcie przy narysowanej tabeli DocPro, DocPro → „Usuń” nieaktywny z opisem jak wyżej, „Edytuj”
+  aktywny; przycisk odblokowany na siłę i kliknięty → nakładka z odmową, bez okna potwierdzenia, lista bez zmian;
+  „Zakończ wizytę” w DocPro → zapisana wizyta z punktem, po niej znowu blokada strażnika podglądu.
+Fikcyjny pacjent z dwoma punktami (W 9 l. 3 mies., K 10 l. 3 mies.), otwarta wizyta: oba „Usuń” aktywne; usunięcie K →
+lista [W], „Usuń” przy W nieaktywny z opisem; „Zakończ wizytę” → zapisana wizyta z [W].
+
+**Testy.** `tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs` (oba przypadki); bez zmian przechodzą
+`tests/e2e/gh-punkty-charakterystyka.spec.mjs` (samodzielny DocPro, usunięcie ostatniego punktu),
+`tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs` (usunięcie jednego z czterech punktów w otwartej wizycie) i testy
+jednostkowe monitora w atrapie (`gh-monitor-atrapa`, `gh-punkty-uszkodzone`, `gh-punkty-siatka`, `gh-punkty-monitor-tryby`).
+
+**Otwarte.** Lekarz nadal nie ma drogi do pustej listy punktów ani w Karcie, ani w DocPro przy otwartej wizycie. Właściwa
+naprawa — zapis pustej listy w wizycie, potem `DECYZJE.usuwanieOstatniegoWWizycie = true` w Karcie i zdjęcie tej blokady —
+oraz reguła, który punkt wolno usunąć (instrukcja EDM, § 2 pkt 2; unieważnienie R-02) — decyzja właściciela.
+Osobno (zastane, bez związku z tą zmianą — to samo na monitorze z `audyt` `fdec599f`): „Zakończ wizytę” w DocPro
+kliknięte tuż po wejściu w DocPro w nowej wizycie odmawia („Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej
+zakończeniem.”), dopóki dane wizyty się przygotowują; po chwili przechodzi. Test e2e ponawia je jak lekarz.
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `4ca3d61f` (po scaleniu #1223 i #1222): `gh_therapy_monitor.js` 73 → 74
+(`docpro.html`), precache (append-only), `SW_VERSION` 1.1.706 → 1.1.707 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
+`tests/fixtures/wersje-zasobow.json`; pakiet interfejsu wizyt bez zmian (monitora w nim nie ma).
+
+**Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje).
+
+**Zdjęte 2026-12-08** razem z naprawą zapisu pustej listy — podwpis P-GH-PUSTA-LISTA-WIZYTA niżej.
+
+### 2026-12-08: zapis wizyty utrwala pustą listę punktów; jedyny punkt usuwa się w otwartej wizycie (P-GH-PUSTA-LISTA-WIZYTA; SW 1.1.708, `vilda_data_import_export.js` 144, `vilda_gh_punkty_karta.js` 6 — wersja modułu 2, `vilda_patient_treatment_ui.js` 17, `gh_therapy_monitor.js` 75)
+
+**Zmiana kliniczna: NIE (bez wzorów, progów i dawek). Zmiana funkcjonalna: TAK — zapis wizyty w Gabinecie utrwala pustą
+listę punktów GH, a lekarz usuwa jedyny punkt w otwartej wizycie w Karcie i w DocPro.** Krok 2 decyzji o ostatnim
+punkcie (opis decyzji z 2026-12-07; krok 1 — P-GH-JEDYNY-DOCPRO wyżej).
+
+**Przyczyna (sonda z 2026-12-08, fikcyjny pacjent, `audyt` `a65664c1`).** Zapis wizyty (`VildaHomeEncounter.save` /
+`finish` → `saveUserDataWithReceipt`) rzutuje zebrany formularz na sesję główną: `prepareNativeSaveCarry` →
+`projectCurrentOwnedFields` → `mergeMainSessionOwnedFields` → `Et`. `Et` wpisuje do pustej listy formularza wartość
+z sesji, więc pusta lista GH dostawała z powrotem usunięty punkt — `collectUserData` dawał `[]`, a
+`VildaVault.savePatient` / `updateSnapshotPayload` dostawał `[punkt]` (nowa wizyta i edycja najnowszej, oba przebiegi).
+Listy otyłości i bisfosfonianów miały już wyjątek „pusty klucz modułu i pusta lista w formularzu = prawdziwe
+usunięcie”; GH nie miał, bo regułę modułu (P-GH-SESJA-LISTA) dostał tylko zapis sesji głównej na stronach bez tabeli
+spożycia. Skutki: w Karcie usunięcie jedynego punktu było nieaktywne (C3, decyzja 11 A), a w DocPro punkt dodany
+w Karcie w tej wizycie i usunięty w monitorze wracał po „Zakończ wizytę” (stąd krok 1). Utrata w DocPro zależy od chwili
+zapisu sesji głównej DocPro: w sondach kroku 1 i w sondzie tego kroku punkt wrócił, w 7 przebiegach testu e2e bez
+łatki — nie; w Karcie wraca za każdym razem.
+
+**Reguła.**
+- `vilda_data_import_export.js`, `mergeMainSessionOwnedFields` (komentarz `P-GH-PUSTA-LISTA-WIZYTA`; łatka:
+  `docs/ZRODLA_ARTEFAKTOW.md`): para `ghTherapyPoints` / `GH_THERAPY_POINTS` dołącza do wyjątku list terapii. Pusta lista
+  GH w formularzu i pusty klucz modułu — lista nie scala się z sesją (zostaje `[]`). Bez klucza modułu (monitor startuje
+  z `[]` przed odczytem pamięci) albo z punktami w module — dawne dopełnienie z sesji; niepusta lista formularza — bez
+  zmian (wygrywa formularz).
+- `vilda_gh_punkty_karta.js`: `DECYZJE.usuwanieOstatniegoWWizycie` `false` → `true`. „Usuń punkt” jedynego punktu
+  w otwartej wizycie aktywny; zapis jak przy każdym usunięciu (lista robocza, aktor zapisu wizyty, porównanie zapisanego
+  wiersza z listą Karty). Wariant `false`, teksty `TEKSTY.ostatniWWizycie` i `odmowyUsuniecia.ostatniWWizycie` zostają
+  w kodzie (testy na wariancie).
+- `gh_therapy_monitor.js`: blok P-GH-JEDYNY-DOCPRO usunięty (treść monitora = wersja 73). „Usuń” przy jedynym punkcie
+  w otwartej wizycie działa jak dotąd poza nią; w podglądzie wizyty przyciski blokuje strażnik wizyty DocPro.
+
+**Bez zmian.** Usuwanie przy co najmniej dwóch punktach; samodzielny DocPro; „Tylko odczyt” bez zmian punktów (R-01).
+Po usunięciu w DocPro wszystkich punktów blok Karty do „Zakończ wizytę” mówi „Lista punktów leczenia różni się od
+zapisanej w tej wizycie…” (brak wspólnego punktu z wersją pokazaną — `docs/PATIENT_TREATMENT.md`, lista efektywna).
+Usuwany jest każdy punkt listy otwartej wizyty, także z wcześniejszej wizyty; unieważnienie zamiast usunięcia
+(instrukcja EDM, § 2 pkt 2; R-02) — osobna decyzja właściciela. Punkt znika tylko z nowej wersji bieżącej wizyty:
+wcześniejsze wizyty zachowują swoje listy, a poprzednia wersja edytowanej wizyty — z zastrzeżeniem R-04 (przycinanie
+historii wersji).
+
+**Przypadki (wejście → wynik).**
+- Fikcyjny pacjent bez punktów, „Nowa wizyta” (160,4 cm, 47,6 kg), Leczenie → GH → „Włącz leczenie z tej wizyty”,
+  dawka 0,7 mg/d → wizyta zapisana z jednym punktem; „Edytuj” → „Usuń punkt” (aktywny) → potwierdzenie → zapisany wiersz
+  wizyty `[]`, status „Usunięto punkt „Włączenie leczenia” (…).”, bez błędu; kopie listy (okno, moduł, zrzut formularza,
+  sesja główna) `[]`; „Zakończ wizytę” → wizyta `[]`, lista robocza `[]`. Przed zmianą: „Usuń punkt” nieaktywny; przy
+  wariancie `true` bez łatki — wiersz z punktem i błąd „Wizyta zapisała się bez zmiany punktów…”.
+- Ten sam początek, punkt usunięty w monitorze DocPro („Usuń” aktywny) → „Zakończ wizytę” w DocPro → nowa wersja wizyty
+  `[]`, listy Startu i DocPro `[]`. Przed zmianą: „Usuń” nieaktywny (krok 1); bez kroku 1 i bez łatki — w sondzie wersja
+  z punktem i listy znów z punktem.
+- Fikcyjny pacjent z punktem z wcześniejszej wizyty (9 l. 3 mies.): nowa wizyta albo edycja najnowszej, Karta, usunięcie
+  → wiersz wizyty `[]`, zero przejść bloku przez stan 6, po „Zakończ wizytę” `[]`.
+- Dwa punkty, edycja zapisanej wizyty, DocPro: usunięcie obu po kolei (ostatni też aktywny) → „Zakończ wizytę” → nowa
+  wersja tej wizyty `[]`.
+- Model: `ocenUsuniecia` jedynego punktu w kanale „wizyta” → `{ ok: true, lista: [] }`; `stanDzialan` → `usuwanie:
+  { aktywne: true }`; wariant `false` — dawna odmowa i powód.
+- Rzut zapisu (`captureCurrentUserDataReadOnly({ base })`, sesja z punktem): moduł `[]` i formularz `[]` → `[]`; brak
+  klucza modułu → punkt z sesji; moduł z punktem i formularz `[]` → punkt z sesji; moduł `[]` i formularz z punktem →
+  punkt formularza. Te same wyniki dla list otyłości i bisfosfonianów.
+
+**Testy.** `tests/unit/main-session-owned-sections.test.mjs` (rzut zapisu, 4 przypadki — pierwszy pada bez łatki);
+`tests/unit/gh-punkty-karta-model.test.mjs` (`DECYZJE`, C3 i D5 dla `true` i wariantu `false`, `tekstUsuniecia`);
+e2e `home-gabinet-gh-punkty-edycja.spec.mjs` (rejestr własnych zmian w nowej wizycie i edycji, pacjent bez punktów —
+padają bez łatki; „Usuń punkt” jedynego punktu aktywny, a w wariancie modułu z przełącznikiem `false` — dawny powód) i `gh-docpro-jedyny-punkt-wizyta.spec.mjs` (przepisany: trzy przypadki DocPro wyżej).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `a65664c1`: `gh_therapy_monitor.js` 74 → 75 (`docpro.html`;
+treść = wersja 73), `vilda_data_import_export.js` 143 → 144 (`index.html`, `docpro.html`, `kalkulator-klirens.html`),
+`vilda_gh_punkty_karta.js` 5 → 6, `vilda_patient_treatment_ui.js` 16 → 17 (tylko `GH_POINTS_SRC`; `index.html`), precache
+(append-only), `SW_VERSION` 1.1.707 → 1.1.708 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
+`tests/fixtures/wersje-zasobow.json`; piny wersji w testach ręcznie; pakiet interfejsu wizyt odtworzony
+(`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje). Sam przełącznik `usuwanieOstatniegoWWizycie` na `false`
+przywraca blokadę w Karcie, ale nie w DocPro.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

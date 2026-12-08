@@ -435,8 +435,6 @@
     });
     var disclaimer = panel.querySelector('.vilda-patient-chart-disclaimer');
     if (disclaimer) disclaimer.textContent = 'Uproszczony podgląd trajektorii.';
-    var pdf = panel.querySelector('.vilda-siatka-pdf-btn');
-    if (pdf) pdf.textContent = 'Pobierz pełne siatki (PDF)';
     var trajectory = null;
     var analysis = button('Otwórz analizę trajektorii', function () {
       if (!trajectory || !current(view) || blocked(view)) return;
@@ -449,7 +447,8 @@
     analysis.hidden = true;
     analysis.dataset.homeCentileAnalysis = '';
     analysis.setAttribute('aria-haspopup', 'dialog');
-    panel.insertBefore(analysis, pdf);
+    // P-KARTA-BEZ-PDF-SIATEK: Karta nie ma już przycisku PDF siatek; analiza stoi tam, gdzie stał — zaraz po dopisku.
+    panel.insertBefore(analysis, disclaimer ? disclaimer.nextSibling : null);
     panel.classList.add('vhome-b1-centile');
     panel.prepend(reference);
 
