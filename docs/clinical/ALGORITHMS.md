@@ -37304,7 +37304,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
 
-## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW …, 2026-12-08)
+## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.708, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
 
@@ -37320,7 +37320,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Testy.** `tests/e2e/karta-po-odswiezeniu.spec.mjs` (1, desktop): F5 → przycisk pacjenta w pasku bocznym → ostatnia wizyta „Tylko odczyt” z datą, w „Opcjach” „Edytuj wizytę z …” z tą samą etykietą co przed F5; przycisk otwiera do edycji dokładnie tę wizytę. `tests/e2e/karta-po-odswiezeniu-mobile.spec.mjs` (2, telefon): to samo z szuflady menu i z „Otwórz kartę pacjenta” w okienku pigułki. Wspólny scenariusz: `tests/support/karta-po-odswiezeniu.mjs`. Na kodzie sprzed poprawki wszystkie trzy padają (stan wizyty zostaje pusty). Dotychczasowe testy otwierania karty, menu, pigułki i „Wyczyść” po F5 przechodzą (lista w PR).
 
-**Wersje.** …
+**Wersje.** `vilda_home_gabinet.js` 42 (pakiet UI wizyt przebudowany); SW 1.1.707 → 1.1.708.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Treść § 2 pkt 10 w instrukcji EDM.
 
