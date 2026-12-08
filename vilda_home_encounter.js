@@ -284,7 +284,7 @@
   function discardedInSwitch(confirmed) {
     const shown = switchDiscards.get(confirmed);
     if (!shown) return false;
-    let decision = null;
+    let decision;
     try { decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.() || null; } catch (_) { decision = null; }
     if (decision?.ready !== true) return false;
     return decision.state === 'dirty' ? shown.changes : decision.state === 'saved' && shown.clcr;
