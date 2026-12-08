@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "1b53d2dcb3abcc5a72f9b88d0ad22f73e87d1f9f1ea9046defe550ca1e700d9e",
+  "integratedSHA256": "320169482f65fbee70427f00751aee0ad6c30ebdccf469546f71a4e099b6d9a3",
   "changes": [
     {
       "offset": 2607,
@@ -171,6 +171,11 @@
       "offset": 666290,
       "before": "",
       "after": ",HomeInline&&HomeInline.shell"
+    },
+    {
+      "offset": 681237,
+      "before": "",
+      "after": ";/* P-SIATKA-MASA-BEZ-WZROSTU: lista wizyt ma tylko pomiary ze wzrostem. Bieżący pomiar bez wzrostu (sama masa) na niej nie stoi, więc wiek ostatniej wizyty ze wzrostem nie jest jego wiekiem — masa trafiałaby na wiek poprzedniej wizyty. Jego wiek to wiek zapisu (I), jak w analizie trajektorii i PDF siatek. */!(D>0)&&M>0&&typeof I==\"number\"&&isFinite(I)&&(pa=I)"
     },
     {
       "offset": 689867,
