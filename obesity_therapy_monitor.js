@@ -107,6 +107,12 @@ function Dzz(akcja) {
 try {
   document.addEventListener("vilda:patient-loaded", function () { setTimeout(Dzstart, 450); });
   setTimeout(Dzstart, 900);
+  // #1217: po pełnej nawigacji dokument startuje zablokowany (start powyżej nie ma sejfu ani pacjenta karty),
+  // a po zalogowaniu nie ma vilda:patient-loaded. Odroczone odtworzenie sesji głównej wpisuje punkty i rysuje
+  // tabelę, zanim ustawi płeć. Po nim: tabela od nowa z bieżącą płcią i odczyt dziennika — jak na audyt.
+  document.addEventListener("vilda:main-session-restored", function () {
+    setTimeout(function () { try { l(); } catch (e) { d(e); } Dzstart(); }, 0);
+  });
 } catch (e) { /* bez dokumentu (testy) */ }
 /* P-OTYLOSC-SKOK (etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”, decyzje właściciela 2026-11-19):
    skok z Karty pacjenta — „Edytuj w DocPro →”, „Dodaj ponownie w DocPro →”, „Włączenie w DocPro →”. Pacjenta wczytuje

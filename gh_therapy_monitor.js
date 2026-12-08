@@ -4095,6 +4095,61 @@ ${perKgFormatted} mg/kg/d`;
           })
       : Promise.resolve(true);
   }
+  /* #1217 (klucz sejfu tylko w pamięci dokumentu): pełna nawigacja startuje dokument ZABLOKOWANY, więc pierwsze
+   odtworzenie (whenInitialMainSessionRestoreSettled) kończy się na pustym formularzu. Pracę karty — zamiar skoku
+   i pacjenta karty — zwraca dopiero vilda:tab-work-restored po zalogowaniu, a sesję główną i układ DocPro odtwarzają
+   później odroczone odtworzenia (vilda_auth_ui.js vildaHydrateTabWork, docpro_state_persist.js). Skok wylądowany
+   w tym oknie był przez nie cofany: karta GH znów zamknięta, zamiar zużyty. Zamiar czeka więc także na ich koniec,
+   tak jak na audyt czekał na pierwsze odtworzenie. Poza tym oknem warunek jest spełniony od razu. */
+  function ghJumpTabRestoreBusy() {
+    try {
+      const api = window.VildaDataImportExport,
+        docpro = window.VildaDocproStatePersistence;
+      return (
+        window.__vildaPersistRestoring === true ||
+        !!(api && typeof api.isMainSessionRestorePending === 'function' && api.isMainSessionRestorePending()) ||
+        !!(docpro && typeof docpro.isRestoring === 'function' && docpro.isRestoring())
+      );
+    } catch {
+      return false;
+    }
+  }
+  function ghJumpWaitForTabRestore(claim) {
+    if (!ghJumpTabRestoreBusy()) {
+      return Promise.resolve(true);
+    }
+    return new Promise(function (resolve) {
+      let done = false,
+        timer = null,
+        quiet = 0,
+        left = 300;
+      const finish = function (result) {
+          if (done) {
+            return;
+          }
+          done = true;
+          window.clearTimeout(timer);
+          const i = claim.abort.indexOf(finish);
+          if (i >= 0) {
+            claim.abort.splice(i, 1);
+          }
+          resolve(result);
+        },
+        // Two quiet samples, 200 ms apart: listeners of the final restore events run first.
+        tick = function () {
+          quiet = ghJumpTabRestoreBusy() ? 0 : quiet + 1;
+          if (quiet >= 2) {
+            finish(true);
+          } else if (--left <= 0) {
+            finish(false);
+          } else {
+            timer = window.setTimeout(tick, 200);
+          }
+        };
+      claim.abort.push(finish);
+      timer = window.setTimeout(tick, 200);
+    });
+  }
   function ghJumpWatchAttempt(claim) {
     if (claim.phase === 'landing') {
       return;
@@ -4253,7 +4308,7 @@ ${perKgFormatted} mg/kg/d`;
       return null;
     }
   }
-  async function _consumeGhJump() {
+  async function _consumeGhJump(loadedPatientId) {
     const raw = ghJumpRaw();
     if (!raw) {
       return;
@@ -4286,6 +4341,10 @@ ${perKgFormatted} mg/kg/d`;
           return;
         }
       }
+      if (!(await ghJumpWaitForTabRestore(claim)) || claim.finished) {
+        ghJumpCancel(claim);
+        return;
+      }
       const transport = window.VildaUiIntents;
       if (!transport || transport.version !== 1) {
         ghJumpCancel(claim);
@@ -4301,6 +4360,11 @@ ${perKgFormatted} mg/kg/d`;
       claim.transportLease = lease;
       const intent = lease.value;
       claim.intent = intent;
+      // #1217: a patient the clinician loaded wins over a leftover jump to another patient. The intent is retired.
+      if (typeof loadedPatientId === 'string' && loadedPatientId && intent.patientId && intent.patientId !== loadedPatientId) {
+        ghJumpCancel(claim);
+        return;
+      }
       if (typeof intent.ts === 'number') {
         claim.expiry = window.setTimeout(
           function () {
@@ -4807,9 +4871,33 @@ ${perKgFormatted} mg/kg/d`;
   }
   bootGhTherapyMonitorModule();
   try {
-    document.addEventListener('vilda:patient-loaded', function () {
+    document.addEventListener('vilda:patient-loaded', function (event) {
+      const loaded = event && event.detail && event.detail.patientId;
+      setTimeout(function () {
+        _consumeGhJump(typeof loaded === 'string' ? loaded : undefined);
+      }, 350);
+    });
+    /* #1217: po zalogowaniu w zimnym dokumencie nie ma vilda:patient-loaded ani hashchange, a auth-boot-settled
+     i start strony minęły na zablokowanym dokumencie. Zamiar wraca z pracą karty (vilda:tab-work-restored), a jej
+     odtworzenie kończy vilda:main-session-restored albo — bez sesji głównej do odtworzenia — samo
+     vilda:session-changed {loggedIn:true} z vildaHydrateTabWork. Nasłuch w fazie przechwytywania na window
+     uzbraja się przed nasłuchem logowania na dokumencie, który to zdarzenie wysyła. */
+    document.addEventListener('vilda:main-session-restored', function () {
       setTimeout(_consumeGhJump, 350);
     });
+    window.addEventListener(
+      'vilda:tab-work-restored',
+      function () {
+        const signedIn = function (event) {
+          if (event && event.detail && event.detail.loggedIn === true) {
+            document.removeEventListener('vilda:session-changed', signedIn);
+            setTimeout(_consumeGhJump, 350);
+          }
+        };
+        document.addEventListener('vilda:session-changed', signedIn);
+      },
+      true,
+    );
     document.addEventListener('vilda:auth-boot-settled', function () {
       setTimeout(_consumeGhJump, 700);
     });

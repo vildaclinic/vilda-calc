@@ -1138,6 +1138,14 @@
     finally { if (invalid && valid()) usun(s, coldKey); }
   }
 
+  // Read-only, for the sign-in reset: this tab holds a sealed checkpoint of this
+  // account's work that restoreTabAfterUnlock will open. Nothing is decrypted or consumed.
+  function continuesTabWork(userId) {
+    const envelope = coldStored();
+    return !!userId && envelope?.v === 1 && envelope.userId === userId && envelope.tabId === karta() &&
+      Date.parse(envelope.expiresAtISO) > Date.now();
+  }
+
   function restoreTabAfterUnlock() {
     if (restoreAttempt) return restoreAttempt;
     const uid = activeIdentity(), tabId = karta(), s = sesyjny();
@@ -1223,6 +1231,7 @@
 
   w.VildaPrzerwanaPraca = Object.freeze({
     restoreTabAfterUnlock: restoreTabAfterUnlock,
+    continuesTabWork,
     replayForPanel: replayForPanel,
     matchesRestoredMainSession,
     tabWorkWritten: () => scheduleCapture?.(),

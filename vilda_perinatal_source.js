@@ -244,6 +244,10 @@
      * sesji karty w innej ramce przychodzi tu jako zdarzenie storage. Bez tego panel po powrocie
      * przyciskiem „Wstecz” liczył dla nowego pacjenta z rekordu poprzedniego. */
     doc.addEventListener('vilda:persist-restored', odswiez);
+    /* #1217: pełna nawigacja zaczyna dokument zablokowany i bez pacjenta (persist-restored
+     * i auth-hidden przychodzą przed nim). Po zalogowaniu pacjenta karty odtwarza dopiero
+     * vilda_przerwana_praca.js i ogłasza to tym zdarzeniem, bez vilda:patient-loaded. */
+    doc.addEventListener('vilda:tab-work-restored', odswiez);
     if (w.__VILDA_HOME_GABINET_PREVIEW__ === true) {
       doc.addEventListener('vildaProAccessChanged', odswiez);
       doc.addEventListener('vilda:patient-profile-changed', odswiez);

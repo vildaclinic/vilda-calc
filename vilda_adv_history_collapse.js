@@ -526,6 +526,16 @@
     zastosuj(biezacyPacjent());
   }
 
+  /** #1217: pełna nawigacja zaczyna dokument zablokowany i bez pacjenta, a logowanie zgłasza
+   *  vilda:user-state-cleared (brakIdWymuszony). Pacjenta karty przywraca potem
+   *  vilda:tab-work-restored, bez vilda:patient-loaded. Lista wraca wtedy do stanu zapisanego pod
+   *  pacjentem, jak na audyt, gdzie świeży dokument zaczynał z pacjentem. Wiersze, które
+   *  odtworzenie formularza dołoży później, oznacza obserwator listy. */
+  function poOdtworzeniuPracyKarty() {
+    brakIdWymuszony = false;
+    zastosuj(biezacyPacjent());
+  }
+
   function poScaleniu() {
     przeniesStaryFormat();
     // Stan przyszedł z innego urządzenia. Nie przestawiamy listy pod ręką kogoś, kto właśnie
@@ -611,6 +621,7 @@
     doc.addEventListener('vilda:json-imported', poImporcie);
     doc.addEventListener('vilda:state-restored', poOdtworzeniu);
     doc.addEventListener('vilda:persist-restored', poOdtworzeniu);
+    doc.addEventListener('vilda:tab-work-restored', poOdtworzeniuPracyKarty);
     doc.addEventListener('vilda:sync-merged', poScaleniu);
     // Wylogowanie i czyszczenie stanu lecą na WINDOW (userData.js, vilda_persist_runtime.js).
     if (typeof w.addEventListener === 'function') {

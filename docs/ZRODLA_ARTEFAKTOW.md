@@ -5459,3 +5459,94 @@ Nazwy z artefaktu: `Lt` — ekran błędu panelu, `d` — trasy powłoki z `dock
 ```
 
 Nazwy z artefaktów: w `vilda_chrome.js` `Pt` — obsługa kliknięć w menu, `l` — trasa powłoki dla linku (`Ue`), `zt` — awaryjny wyłącznik powłoki, `r` — okno; w `ios26-ui.js` `o` — awaryjny wyłącznik, `n` — mapa stron na trasy powłoki, `u` — strona elementu docka, `L` — jego adres. `h` — ścieżka strony z adresu, `Sd_read` — odczyt wyboru (awaryjny wyłącznik, urządzenie, karta), `Sd_sync` — ustawienie adresu „Start” w docku. Przy wyborze samodzielnej strony „Start” zostaje zwykłym linkiem do `index.html`; inne trasy bez zmian. Menu czyta wybór przy każdym kliknięciu; dock — przy budowie i ponownie przy każdym użyciu „Start” (dotknięcie, kliknięcie, fokus, środkowy przycisk, menu kontekstowe), po przywróceniu strony z historii i po zmianie w innej karcie, więc zmiana w Ustawieniach działa bez przeładowania. W samej powłoce (`app.html`) „Start” w docku przy wyborze samodzielnej strony wskazuje `index.html`, a powłoka przejmuje ten link jak dotąd i przełącza na panel Start. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdzają `tests/e2e/powloka-domyslna.spec.mjs` (menu) i `tests/e2e/powloka-domyslna-mobile.spec.mjs` (dock).
+
+## Łatka — moduły po zalogowaniu w zimnym dokumencie (#1217, klucz sejfu tylko w pamięci dokumentu, 2026-12-08)
+
+Opis działania, przypadki syntetyczne i walidacja: `docs/clinical/ALGORITHMS.md`, wpis P-PRZERWANA-PRACA, „Uzupełnienie (2026-12-08): moduły po zalogowaniu w zimnym dokumencie”. Każda poprawka dokłada nasłuch zdarzenia, które po zalogowaniu niesie pacjenta karty (`vilda:tab-work-restored`) albo odtworzony formularz (`vilda:main-session-restored`). Artefaktów nie przebudowano: w zminifikowanych plikach doszły dokładne wstawki w stylu pliku, bez ponownej minifikacji (każda kotwica występuje w pliku raz); czytelne bloki i pliki czytelne zmieniają się wprost.
+
+### Artefakty zminifikowane
+
+```js
+// custom-fixes.js — IIFE strony HOMA-IR. Wstawka między
+//    document.addEventListener("vilda:auth-loaded",function(){S(!1)});   (P-POKWITANIE-KONSUMENCI)
+// a  document.readyState==="loading"?document.addEventListener("DOMContentLoaded",S):S()
+/* #1217: pelna nawigacja startuje dokument zablokowany, z pusta sesja wspolna; pacjent wraca po zalogowaniu z vilda:tab-work-restored. S(!1) uzupelnia tylko puste pola, nie czysci glukozy ani insuliny. */document.addEventListener("vilda:tab-work-restored",function(){S(!1)});
+```
+
+Nazwy z artefaktu: `S(i)` — uzupełnienie pól wieku, płci i etapu dojrzewania ze wspólnej sesji karty, tylko pustych; argument prawdziwy czyści glukozę i insulinę przy zmianie pacjenta, więc wstawka podaje `!1`.
+
+```js
+// obesity_therapy.js — Z(), element tego samego ciągu wyrażeń po przecinku. Wstawka między
+//    [ze,be,ke].forEach(i=>{i&&(i.addEventListener("input",function(){q(),W(),I()}),i.addEventListener("change",function(){q(),W(),I()}))}),
+// a  t.addEventListener("change",function(){W(),a.value="",I({askOffLabel:!0})})
+/* #1217: po zimnym zalogowaniu sesja glowna wpisuje wiek, mase i wzrost bez zdarzen input/change - lista substancji przelicza sie po jej odtworzeniu, jak po userData.js na audyt */document.addEventListener("vilda:main-session-restored",function(){q(),W(),I()}),
+```
+
+Nazwy z artefaktu: `ze`, `be`, `ke` — pola wieku, masy i wzrostu; `q()` — lista „Substancja czynna” (grupy i dopiski „— ChPL od N r.ż.” dla wieku), `W()` — lista preparatów (zachowuje wybór, który nadal pasuje), `I()` — zalecenia; bez `askOffLabel`, więc bez okna o stosowaniu poza ChPL.
+
+```js
+// userData.js — v(), zaraz po uzupełnieniu pól przy starcie. Wstawka między
+//    …c(n,s)}catch(w){a("Zignorowany b\u0142\u0105d pomocniczy w synchronizacji danych u\u017Cytkownika",w)}}}),_();
+// a  function m(){
+/* #1217: pełna nawigacja startuje dokument zablokowany, z pustą sesją wspólną; pacjent wraca po zalogowaniu z vilda:tab-work-restored. Wtedy to samo uzupełnienie, tylko pustych pól, ze zdarzeniami jak wyżej (_: autozapis wstrzymany). Formularz Startu, DocPro i Klirensu z sesją główną wypełnia jej odtworzenie (vilda_auth_ui.js vildaHydrateTabWork, window.vildaSession.restore) i to ono, jak na audyt, ustala jego wartości. */document.addEventListener("vilda:tab-work-restored",function(){const P=l();if(window.vildaSession&&typeof window.vildaSession.restore=="function"&&P&&typeof P.readMainSession=="function"&&P.readMainSession())return;const e=g();d.length=0;i.forEach(({id:r,key:n})=>{const o=document.getElementById(r),u=e[n];if(!o||o.value!==""&&o.value!=null||u==null||u==="")return;try{o.value=String(u),c(o,"")}catch(s){a("Zignorowany b\u0142\u0105d pomocniczy w synchronizacji danych u\u017Cytkownika",s)}}),_()});
+```
+
+Nazwy z artefaktu: `l()` — `VildaPersistence`, `g()` — `VildaPersistence.readShared({ensurePersist:false})`, `i` — lista pól (id → klucz wspólnej sesji), `d` — pola zmienione w bieżącym przebiegu, `c(pole, poprzednia)` — dopisuje pole do `d`, gdy wartość się zmieniła, `_()` — zdarzenia `input`/`change` dla `d` przy `__vildaPersistRestoring=true` (autozapis wstrzymany), `a()` — ostrzeżenie w dzienniku diagnostycznym. W odróżnieniu od uzupełnienia przy starcie wstawka wpisuje także `name` i `sex` tylko do pustych pól i nie przełącza `disabled` (`nameLocked`, `sexLocked`).
+
+```js
+// obesity_therapy_monitor.js — czytelny blok P-OTYLOSC-DZIENNIK, w try zaraz po „setTimeout(Dzstart, 900);”:
+  // #1217: po pełnej nawigacji dokument startuje zablokowany (start powyżej nie ma sejfu ani pacjenta karty),
+  // a po zalogowaniu nie ma vilda:patient-loaded. Odroczone odtworzenie sesji głównej wpisuje punkty i rysuje
+  // tabelę, zanim ustawi płeć. Po nim: tabela od nowa z bieżącą płcią i odczyt dziennika — jak na audyt.
+  document.addEventListener("vilda:main-session-restored", function () {
+    setTimeout(function () { try { l(); } catch (e) { d(e); } Dzstart(); }, 0);
+  });
+```
+
+Nazwy z artefaktu: `l()` — rysowanie tabeli punktów (BMI-SDS z bieżącą płcią `#sex`), `d(e)` — dziennik diagnostyczny modułu, `Dzstart()` — odczyt dziennika leczenia pacjenta karty (jak przy `vilda:patient-loaded`).
+
+```js
+// vilda_auth_ui.js — czytelny blok resetu sesji aplikacji qa(t)
+// 1. było:  function qa(t) {
+//    jest:  function qa(t, unlockUserId) {
+// 2. zaraz po „BscReset();”:
+// #1217: a full navigation starts its document locked. Signing in again as the
+// same account continues this tab's sealed work (VildaPrzerwanaPraca) where the
+// session used to resume without a login. Keep the lab converter's remembered
+// test and units across it, as that session did. Another account, a sign-in
+// without this tab's copy, a lock and a logout still clear them.
+var keptLab = null, labStore = null;
+try {
+  if (t === "fresh-login" && i.VildaPrzerwanaPraca?.continuesTabWork?.(unlockUserId) &&
+      (labStore = i.VildaPersistence?.getStorage?.("local"))) {
+    var labNames = typeof labStore.keys === "function" ? labStore.keys()
+      : Array.from({ length: labStore.length }, function(_, n) { return labStore.key(n); });
+    keptLab = labNames.filter(function(key) { return /^LAB_CONV_(?:SUBSTANCE$|UNIT:)/.test(key); })
+      .map(function(key) { return [key, labStore.getItem(key)]; });
+  }
+} catch(c) { keptLab = null; Ot("resetAppSessionState:lab-kept ("+(t||"")+")",c) }
+// 3. w try po „if (t === "fresh-login") holdFreshLoginForm();”, przed komentarzem „// Resetting a session must also work…”:
+  // The main form's reset removes every module's working data. Put back exactly
+  // these keys, past the autosave write guard; nothing is announced.
+  if (keptLab) keptLab.forEach(function(entry) {
+    if (labStore.getItem(entry[0]) !== entry[1]) labStore.setItem(entry[0], entry[1]);
+  });
+// 4. było:  var labPersistence = i.VildaPersistence;
+//    jest:  var labPersistence = keptLab ? null : i.VildaPersistence;
+//    (przy zachowanym wyborze nie ma też clearModuleState({scope:"lab"}) ani dispatchUserStateCleared zakresu „lab”)
+
+// vilda_auth_ui.js, część zminifikowana — nasłuch onUnlock w Ei, ciąg występuje raz:
+//    było:  if(!l){qa("fresh-login");
+//    jest:  if(!l){qa("fresh-login",a&&a.userId);
+```
+
+Nazwy z artefaktu: `i` — okno, `a` — szczegóły odblokowania (`userId`, `trigger`), `l` — odblokowanie, które wznawia sesję (`trigger` „restore” albo istniejąca wspólna sesja; wtedy `qa` nie jest wołane), `Ot` — dziennik błędów modułu. Pozostałe wywołania `qa` (blokada, ekran startowy, wejście do trybu gościa i wyjście z niego) nie podają drugiego argumentu i działają jak dotąd. Warstwę bieżącą łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtwarza `node tools/clinical-audit-auth-delta.mjs --write` — ponownie po `npm run podbij-wersje`, jeśli zmieni się numer `?v=` wewnątrz pliku.
+
+### Pliki czytelne
+
+- `vilda_ds_source.js`, `vilda_perinatal_source.js` — w `podepnij()` zaraz po `doc.addEventListener('vilda:persist-restored', odswiez);` komentarz `/* #1217: … */` i `doc.addEventListener('vilda:tab-work-restored', odswiez);`. W `vilda_perinatal_source.js` stoi to przed blokiem `if (w.__VILDA_HOME_GABINET_PREVIEW__ === true)`, więc działa także bez przełączników nowej strony głównej.
+- `vilda_adv_history_collapse.js` — nowa funkcja `poOdtworzeniuPracyKarty()` (`brakIdWymuszony = false; zastosuj(biezacyPacjent());`) i w `start()` po nasłuchu `vilda:persist-restored`: `doc.addEventListener('vilda:tab-work-restored', poOdtworzeniuPracyKarty);`.
+- `vilda_przerwana_praca.js` — nowa funkcja tylko do odczytu `continuesTabWork(userId)`: koperta `vilda-cold-tab-work-v1` w `sessionStorage` ma `v === 1`, to samo konto, tę samą kartę i `expiresAtISO` w przyszłości; nic nie jest odszyfrowywane ani zużywane. Eksport: pole `continuesTabWork` w `window.VildaPrzerwanaPraca`. Plik jedzie paczką `runtime/visit-ui-precache`, więc po `npm run podbij-wersje` paczkę odtwarza `node tools/build-visit-ui-precache.mjs --write`.
+- `gh_therapy_monitor.js` (czytelne źródło od P-GH-DO-KARTY) — przed `ghJumpWatchAttempt` funkcje `ghJumpTabRestoreBusy()` i `ghJumpWaitForTabRestore(claim)` (anulowanie przez `claim.abort`, najwyżej 300 próbek co 200 ms). W `_consumeGhJump(loadedPatientId)` (dotąd bez parametru): po sprawdzeniu `whenInitialMainSessionRestoreSettled()`, przed `const transport = window.VildaUiIntents;` — `if (!(await ghJumpWaitForTabRestore(claim)) || claim.finished) { ghJumpCancel(claim); return; }`; po `claim.intent = intent;` — `if (typeof loadedPatientId === 'string' && loadedPatientId && intent.patientId && intent.patientId !== loadedPatientId) { ghJumpCancel(claim); return; }`. Wyzwalacze: `vilda:patient-loaded` przekazuje `event.detail.patientId`; nowe `vilda:main-session-restored` (+350 ms) i nasłuch `vilda:tab-work-restored` na `window` w fazie przechwytywania, który uzbraja jednorazowy nasłuch `vilda:session-changed` z `loggedIn === true` (+350 ms). Nowe funkcje to deklaracje `ghJump*` bez nowych zmiennych modułu, więc wycinanie AST w `tests/unit/gh-obesity-owned-import.test.mjs` działa jak dotąd.
+
+**Granice.** `vilda_vault.js` (baza sejfu), `vilda_urodzeniowe_rozbieznosc.js`, kolejność skryptów i dotychczasowe publiczne API bez zmian; dochodzi tylko `VildaPrzerwanaPraca.continuesTabWork`. Żadna wstawka nie zapisuje, nie oznacza danych jako zmienionych, nie wczytuje pacjenta i nie otwiera okien. Wersje `?v=`, wpisy precache i `SW_VERSION` nadaje `npm run podbij-wersje`, po nim oba generatory wymienione wyżej. Testy: `tests/e2e/po-zalogowaniu-zrodla.spec.mjs`, `tests/e2e/po-zalogowaniu-otylosc.spec.mjs`, `tests/e2e/po-zalogowaniu-formularze.spec.mjs`, `tests/e2e/po-zalogowaniu-gh-skok.spec.mjs`, `tests/e2e/po-zalogowaniu-lab-wybor.spec.mjs`, `tests/unit/zrodla-po-zalogowaniu.test.mjs`.
