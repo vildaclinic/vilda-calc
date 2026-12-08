@@ -37335,7 +37335,7 @@ Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po �
 
 **Akceptacja (2026-12-08).** Właściciel zaakceptował brzmienie § 2 pkt 10 w instrukcji EDM. Zmiana scalona w #1227.
 
-## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.715, `vilda_home_gabinet_start.js` 23, 2026-12-08)
+## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.716, `vilda_home_gabinet_start.js` 23, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko kolejność trzech kafelków skrótu na ekranie startowym Gabinetu i data na kafelku. Obliczenia, progi, normy, treść wizyt, zapis do sejfu, synchronizacja, kopie i eksport bez zmian. `vilda_vault.js` bez zmian.
 
@@ -37382,7 +37382,7 @@ Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartote
 - `tests/e2e/home-gabinet-overview.spec.mjs` („ostatnio przyjęci w Gabinecie”, 4): opróżnienie prawdziwego indeksu w sejfie, Kosz i usunięcie kart; import karty; trójka ostatnio zapisanych kart z miejscem i fokusem po przewinięciu i powrocie; przypadek syntetyczny wyżej.
 - `tests/e2e/gabinet-wydajnosc-900.spec.mjs` z `tests/support/gabinet-wydajnosc-dane.mjs` i `gabinet-wydajnosc-pomiar.mjs`: trójkę tworzą trzy karty zapisane na końcu (419, 18, 673), sprawdzone odczytem kartoteki; liczniki: jedno ułożenie 900 kart, 0 odczytów wizyt i indeksu, jedno opróżnienie indeksu na dokument.
 
-**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.714 → 1.1.715 (numery 1.1.713 i 1.1.714 nadały równolegle #1232 i #1231).
+**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.715 → 1.1.716 (numery 1.1.713, 1.1.714 i 1.1.715 nadały równolegle #1232, #1231 i #1234).
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Usunięcie nieużywanego już kodu indeksu dat wizyt z `vilda_vault.js` (wymaga zmiany w `vilda-source`) — osobny PR.
 
