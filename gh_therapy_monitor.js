@@ -761,13 +761,16 @@
     }
     const st = document.createElement('style');
     st.id = 'ghWczesniejszyStyl';
+    // position: fixed — tabela monitora przewija się w poziomie (overflow-x: auto), więc dymek pod ostatnim wierszem
+    // byłby ucięty; miejsce dymku liczy ghUmiescDymek z położenia przycisku (pod nim, a bez miejsca w oknie — nad nim).
     st.textContent = '.gh-tipwrap{position:relative;display:inline-block}'
       + '.gh-tipwrap>.delete-gh-pt-btn[aria-disabled="true"]{opacity:.5;cursor:default}'
-      + '.gh-tip{position:absolute;z-index:30;top:calc(100% + 8px);right:0;box-sizing:border-box;width:max-content;'
+      + '.gh-tip{position:fixed;z-index:1000;top:0;left:0;box-sizing:border-box;width:max-content;'
       + 'max-width:min(320px,calc(100vw - 32px));padding:8px 12px;border-radius:8px;background:#14393d;color:#fff;'
       + 'box-shadow:0 6px 18px rgba(20,57,61,.2);font-size:14px;font-weight:400;line-height:1.45;text-align:left;'
       + 'white-space:normal;visibility:hidden;opacity:0;pointer-events:none}'
       + '.gh-tip::after{content:"";position:absolute;left:0;right:0;top:-10px;height:10px}'
+      + '.gh-tip.gh-tip--nad::after{top:auto;bottom:-10px}'
       + '.gh-tipwrap:is(:hover,:focus-within,.is-tip-open):not(.is-tip-closed)>.gh-tip{visibility:visible;opacity:1;pointer-events:auto}';
     (document.head || document.documentElement).appendChild(st);
   }
@@ -824,12 +827,42 @@
       }
     });
   }
+  // Dymek pod przyciskiem (wyrównany do jego prawej krawędzi), a gdy pod nim brak miejsca w oknie — nad nim; zawsze w oknie.
+  function ghUmiescDymek(wrap) {
+    const tip = wrap && wrap.querySelector ? wrap.querySelector('.gh-tip') : null;
+    const btn = wrap && wrap.querySelector ? wrap.querySelector('.delete-gh-pt-btn') : null;
+    if (!tip || !btn) {
+      return;
+    }
+    const b = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth;
+    const vh = window.innerHeight, w = tip.offsetWidth, h = tip.offsetHeight, ODSTEP = 8, MARGINES = 8;
+    const nad = b.bottom + ODSTEP + h > vh - MARGINES && b.top - ODSTEP - h >= MARGINES;
+    const top = nad ? b.top - ODSTEP - h : b.bottom + ODSTEP;
+    const left = Math.max(MARGINES, Math.min(b.right - w, vw - MARGINES - w));
+    tip.classList.toggle('gh-tip--nad', nad);
+    tip.style.left = Math.round(left) + 'px';
+    tip.style.top = Math.round(top) + 'px';
+    // Przodek z transform albo filter zmienia blok zawierający position: fixed — korekta o rzeczywiste przesunięcie.
+    const r = tip.getBoundingClientRect(), dx = left - r.left, dy = top - r.top;
+    if (Math.abs(dx) > 0.5 || Math.abs(dy) > 0.5) {
+      tip.style.left = Math.round(left + dx) + 'px';
+      tip.style.top = Math.round(top + dy) + 'px';
+    }
+  }
+  function ghUmiescWidoczneDymki() {
+    document.querySelectorAll('.gh-tipwrap').forEach((wrap) => {
+      if (wrap.matches(':hover, :focus-within, .is-tip-open')) {
+        ghUmiescDymek(wrap);
+      }
+    });
+  }
   // Klik w „Usuń” punktu z wcześniejszej wizyty (mysz, dotknięcie, Enter, spacja) pokazuje albo chowa dymek; Escape chowa.
   function ghPrzelaczDymek(btn) {
     const wrap = btn.parentNode;
     if (!wrap || !wrap.classList || !wrap.classList.contains('gh-tipwrap')) {
       return;
     }
+    ghUmiescDymek(wrap);
     const otwarty = wrap.classList.contains('is-tip-open');
     document.querySelectorAll('.gh-tipwrap.is-tip-open').forEach((x) => x.classList.remove('is-tip-open'));
     wrap.classList.remove('is-tip-closed');
@@ -865,6 +898,14 @@
         }
       });
     }, true);
+    ['mouseover', 'focusin'].forEach((typ) => document.addEventListener(typ, (ev) => {
+      const wrap = ev.target && ev.target.closest ? ev.target.closest('.gh-tipwrap') : null;
+      if (wrap) {
+        ghUmiescDymek(wrap);
+      }
+    }));
+    window.addEventListener('scroll', ghUmiescWidoczneDymki, { capture: true, passive: true });
+    window.addEventListener('resize', ghUmiescWidoczneDymki, { passive: true });
   } catch (error) {
     logGhMonitorWarn('Zignorowany błąd pomocniczy w monitorze terapii GH/IGF-1', error);
   }

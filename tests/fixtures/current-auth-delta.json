@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "f8347c01c4da02403ac8f6a8fd9cfa787617ff2f9110439dd17be5361d11a651",
+  "integratedSHA256": "1cb2041efb1154defa881dc086f9d3143492dcb06836f7be8586c34a7fce8f88",
   "changes": [
     {
       "offset": 2607,
@@ -26,6 +26,21 @@
       "offset": 116773,
       "before": "4\",\"lab_unit_converter.js?v=12",
       "after": "3\",\"lab_unit_converter.js?v=11"
+    },
+    {
+      "offset": 160724,
+      "before": "S.body",
+      "after": "GhUniewaznienieTresc(S)"
+    },
+    {
+      "offset": 166373,
+      "before": "",
+      "after": "// P-GH-UNIEWAZNIENIE (krok 3, R-02; decyzja właściciela 2026-12-08): notatka unieważnienia punktu leczenia GH zapisana\n// przez Kartę pacjenta (VildaGhPunktyKarta: id „gh-uniewaznienie-…”, ostatnia linia treści — znacznik JSON z kopią\n// punktu, z którego Karta rysuje wiersz przekreślony). Ślad unieważnienia: tylko do odczytu (bez „Edytuj” i „Usuń”),\n// a lista notatek i Historia pokazują trzy linie dla lekarza, bez linii-znacznika.\nfunction GhUniewaznienieNotatka(note) {\n  if (!note || typeof note.id !== \"string\" || note.id.indexOf(\"gh-uniewaznienie-\") !== 0 || typeof note.body !== \"string\") return false;\n  var linie = note.body.split(\"\\n\");\n  return linie.length > 1 && linie[linie.length - 1].indexOf('{\"vildaGhUniewaznienie\":1') === 0;\n}\nfunction GhUniewaznienieTresc(note) {\n  if (!GhUniewaznienieNotatka(note)) return note ? note.body : \"\";\n  var linie = note.body.split(\"\\n\");\n  return linie.slice(0, -1).join(\"\\n\");\n}\n"
+    },
+    {
+      "offset": 166435,
+      "before": "",
+      "after": "  if (GhUniewaznienieNotatka(note)) return { kind: \"notes\", noteId: note.id, readOnly: true };\n"
     },
     {
       "offset": 178347,
@@ -241,6 +256,11 @@
       "offset": 793633,
       "before": "er.code===\"PATIENT_DELETED\"",
       "after": "(er.code===\"PATIENT_DELETED\"||er.code===\"PATIENT_PROFILE_MISSING\")"
+    },
+    {
+      "offset": 833520,
+      "before": "t.body",
+      "after": "GhUniewaznienieTresc(t)"
     },
     {
       "offset": 855074,

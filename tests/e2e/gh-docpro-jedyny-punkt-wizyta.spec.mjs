@@ -150,6 +150,12 @@ test('nowa wizyta: jedyny punkt z wcześniejszej wizyty — „Usuń” nieaktyw
   // Najechanie i fokus pokazują dymek, Escape chowa; klik (dotknięcie) przełącza go i nie otwiera pytania o usunięcie.
   await remove.hover();
   await expect(tip).toBeVisible();
+  // Dymek w całości na wierzchu — tabela monitora przewija się w poziomie, a jedyny wiersz nie ma miejsca pod sobą.
+  expect(await tip.evaluate(el => {
+    const r = el.getBoundingClientRect();
+    return [[r.left + 4, r.top + 4], [r.right - 4, r.top + 4], [r.left + 4, r.bottom - 4], [r.right - 4, r.bottom - 4]]
+      .every(([x, y]) => el.contains(document.elementFromPoint(x, y)));
+  }), 'dymek nieucięty, nad tabelą').toBe(true);
   await page.mouse.move(0, 0);
   await expect(tip).toBeHidden();
   await remove.focus();

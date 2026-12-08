@@ -48804,7 +48804,7 @@ treść = wersja 73), `vilda_data_import_export.js` 143 → 144 (`index.html`, `
 **Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje). Sam przełącznik `usuwanieOstatniegoWWizycie` na `false`
 przywraca blokadę w Karcie, ale nie w DocPro.
 
-### 2026-12-08: unieważnienie punktu z wcześniejszej wizyty z przyczyną w Notatkach; blokada punktu wstecznego przed jedynym Włączeniem; powody nieaktywnych przycisków w dymku (P-GH-UNIEWAZNIENIE; R-02, krok 3; WERSJE_NAGLOWEK)
+### 2026-12-08: unieważnienie punktu z wcześniejszej wizyty z przyczyną w Notatkach; blokada punktu wstecznego przed jedynym Włączeniem; powody nieaktywnych przycisków w dymku (P-GH-UNIEWAZNIENIE; R-02, krok 3; SW 1.1.715, `vilda_gh_punkty_karta.js` 7 — wersja modułu 2, `gh_therapy_monitor.js` 76, `vilda_auth_ui.js` 604)
 
 **Zmiana kliniczna: NIE (bez wzorów, progów i dawek; reguła kursów bez zmian). Zmiana funkcjonalna: TAK — w otwartej
 wizycie punkt z wcześniejszej wizyty unieważnia się z wymaganą przyczyną zamiast usuwać; ślad w Notatkach; punkt zostaje
@@ -48853,7 +48853,8 @@ węższym; powody nieaktywnych przycisków tylko w dymkach (bez notek).
   odczytu (`CareNoteDestination` → `readOnly`), karta i oś czasu pokazują treść bez linii-znacznika.
 - *DocPro* (`gh_therapy_monitor.js`, decyzja E): w otwartej wizycie Gabinetu „Usuń” punktu z wcześniejszej wizyty jest
   nieaktywny (`aria-disabled`, `data-gh-wczesniejszy`) z dymkiem „Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie
-  pacjenta: Edytuj › Unieważnij punkt.”. Usunięcie sprawdza to jeszcze raz (także po oknie potwierdzenia); odczyt wizyt
+  pacjenta: Edytuj › Unieważnij punkt.”. Dymek ma `position: fixed` (tabela monitora przewija się w poziomie i ucinałaby
+  go pod ostatnim wierszem): pod przyciskiem, a bez miejsca w oknie — nad nim. Usunięcie sprawdza to jeszcze raz (także po oknie potwierdzenia); odczyt wizyt
   w toku albo błąd — odmowa „Nie usunięto: nie udało się sprawdzić, z której wizyty jest punkt. Spróbuj ponownie.”
   i ponowny odczyt. Zmiana wizyty (`vilda:home-encounter-changed`, zmiana wartości `data-docpro-visit-mode`) czyta wizyty
   od nowa, a do odpowiedzi zostaje poprzedni wynik (bez mignięcia dymków). Strażnik wizyty DocPro wpisuje ten atrybut
@@ -48904,7 +48905,11 @@ notki bloku zamienione na dymki. Test stanu 6 (`home-gabinet-gh-punkty.spec.mjs`
 stanu 6 — blok czyta tę samą listę także dla śladów unieważnień. Telefon: wiersz tabeli ma `position: relative`
 (kotwica dymku „Edytuj”), więc „Edytuj” ma `z-index: 1` — pole dotyku 44 px nie jest zasłonięte następnym wierszem.
 
-**Wersje.** WERSJE_TRESC
+**Wersje.** `vilda_gh_punkty_karta.js` 6 → 7 (wersja modułu bez zmian: 2), `gh_therapy_monitor.js` 75 → 76,
+`vilda_auth_ui.js` 603 → 604, `vilda_patient_treatment_ui.css` 9 → 10; wstrzykujące `vilda_patient_treatment_ui.js`
+17 → 18, `vilda_chrome.js` 394 → 395 i `vilda_session_bridge.js` 303 → 304; SW 1.1.714 → 1.1.715 — `npm run
+podbij-wersje`. Pakiet UI wizyt przebudowany (`node tools/build-visit-ui-precache.mjs --write`), warstwa bieżąca łańcucha
+dowodowego Karty odtworzona (`node tools/clinical-audit-auth-delta.mjs --write`). Bez nowego pliku w pamięci offline.
 
 **Cofnięcie** = rewert PR. Notatki unieważnień zostają w Notatkach jako zwykłe notatki „Leczenie” (bez wiersza
 przekreślonego na liście); listy zapisanych wizyt są już bez unieważnionych punktów — nic nie migruje. Same przełączniki
