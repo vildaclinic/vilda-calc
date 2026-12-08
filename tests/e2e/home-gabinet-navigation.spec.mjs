@@ -313,6 +313,41 @@ test('DocPro discards an active visit\'s local measurements and Start loads the 
   await expectNoLegacyChooser(page);
 });
 
+// The DocPro answer holds only for the same unsaved changes. When the form changes while DocPro's question is open (here
+// a simulated change of a fictional value), DocPro refuses the stale answer: nothing is discarded or saved and the
+// patient stays. (Start's own check of the same content after the answer: tests/unit/save-status-current-decision.test.mjs.)
+test('a DocPro discard does not cover changes made after the question: the answer is refused, nothing switches or saves', async ({ page }) => {
+  const notices = [];
+  page.on('dialog', dialog => { notices.push(dialog.message()); dialog.accept(); });
+  const { start, ids } = await prepareGabinet(page);
+  await choosePatient(start, 'Antoni');
+  const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
+  const header = start.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  const docpro = await openDocPro(page);
+  await docpro.locator('#height').fill('159');
+  await docpro.locator('#weight').fill('48');
+  await selectFromDatabase(page, 'Beata');
+  const guard = docpro.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  await docpro.evaluate(() => {
+    const field = document.getElementById('weight');
+    field.value = '49';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
+  await expect(guard).toBeHidden();
+  await expect.poll(() => notices).toEqual(['Formularz zmienił się. Wykonaj tę czynność ponownie.']);
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  await expect(docpro.locator('#weight')).toHaveValue('49');
+  expect(await docpro.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  await expect(start.locator('.vug-backdrop')).toHaveCount(0);
+  expect(await savedVisits(start, ids.a)).toEqual(beforeA);
+  expect(await savedVisits(start, ids.b)).toEqual(beforeB);
+  await expectNoLegacyChooser(page);
+});
+
 for (const visitKind of ['new', 'edit']) {
   test(`Gabinet keeps the ${visitKind} visit and its measurements when the physician cancels a patient change`, async ({ page }) => {
     const { start, ids } = await prepareGabinet(page);

@@ -80,7 +80,7 @@ Decyzje właściciela z 2026-12-07 (makiety T0–T6 i E0–E3). Gabinet prowadzi
   - Zapisana wizyta: „Zakończ wizytę i przejdź” (wizyta zostaje w historii), „Wróć do wizyty”, „Anuluj”.
   - Pusty szkic nowej wizyty: „Zamknij szkic i przejdź” (historia się nie zmienia).
   - Na telefonie okno jest arkuszem u dołu ekranu i zasłania dolne menu.
-  - Okno w innym panelu (np. baza pacjentów w DocPro) pyta za Start. Start przyjmuje odpowiedź bez drugiego pytania: odrzucenie odrzuca, zapis zapisuje raz (decyzja właściciela z 2026-12-08).
+  - Okno w innym panelu (np. baza pacjentów w DocPro) pyta za Start. Start przyjmuje odpowiedź bez drugiego pytania: odrzucenie odrzuca, zapis zapisuje raz (decyzja właściciela z 2026-12-08). Odpowiedź dotyczy tej samej osoby, tej samej wizyty i tych samych zmian. Gdy formularz zmieni się po pytaniu, odpowiedź nie obowiązuje i trzeba wybrać jeszcze raz.
 - **Tylko odczyt.** Przeglądanie karty bez otwartej wizyty zmienia pacjenta bez pytania.
 - **Start.** Nad kafelkami Startu karta „Wizyta w toku” podaje osobę, wiek, datę urodzenia, rodzaj i datę wizyty oraz godzinę otwarcia („otwarta od 10:42”), z przyciskami „Wróć do wizyty” i „Zakończ wizytę”. Przy karcie tylko do odczytu jest to „Otwarta karta” z datą ostatniej wizyty, „Otwórz kartę” i „Zamknij kartę”. „Zakończ wizytę” działa jak przycisk w nagłówku wizyty, więc pusty szkic trzeba najpierw uzupełnić albo zamknąć przy zmianie pacjenta.
 - **Rejestracja nowej osoby** nadal odkłada wizytę. Nad formularzem pasek „Wizyta czeka w tle” prowadzi z powrotem do wizyty. Po założeniu kartoteki otwarcie nowej osoby pyta o zakończenie odłożonej wizyty (jak wyżej).
