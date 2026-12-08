@@ -163,8 +163,8 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   pokazanej przez gospodarza. Lista robocza musi być zgodna z listą własnego dokumentu
   i — gdy wersja pokazana ma punkty — mieć z nią co najmniej jeden wspólny punkt,
   inaczej blok jest nieaktywny („Nie można teraz potwierdzić otwartej wizyty…”; bez
-  wspólnego punktu, np. gdy w DocPro dodano nowy punkt i usunięto wszystkie dawne —
-  „Lista punktów leczenia różni się od zapisanej w tej wizycie…” do „Zakończ wizytę”).
+  wspólnego punktu, np. po usunięciu w DocPro wszystkich punktów — „Lista punktów
+  leczenia różni się od zapisanej w tej wizycie…” do „Zakończ wizytę”).
   Kafle dzisiejszego panelu liczą się z wersji pokazanej; w nowej wizycie, gdy lista
   robocza różni się od pokazanej, nad nimi stoi „Wskaźniki z wizyty z DD.MM.RRRR —
   przeliczą się po zakończeniu wizyty.”.
@@ -245,14 +245,16 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   pomiar: taki punkt da się poprawić co do dawki, programu, preparatu i IGF-1 albo przenieść
   do innego miesiąca. Miesiąc z dwoma różnymi pomiarami nie przyjmie żadnego punktu: „W tym
   miesiącu wieku są już różne pomiary: … oraz …. Zmień wiek.” (wariant do akceptacji).
-- Usunięcie ostatniego punktu w otwartej wizycie — nieaktywne z powodem (decyzja właściciela
-  2026-12-04, 11 A): „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym
-  oknie.” (tekst od 2026-12-07, do akceptacji). Od R-01 „Tylko odczyt” nie ma usuwania, więc
-  w Karcie nie ma dziś drogi do pustej listy punktów. Od 2026-12-08 (P-GH-JEDYNY-DOCPRO) tak
-  samo monitor GH w DocPro przy otwartej wizycie: „Usuń” przy jedynym punkcie nieaktywny
-  („Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane przez „Edytuj”.”),
-  próba usunięcia — „Nie usunięto: jedynego punktu na liście nie można usunąć.”. Dotąd DocPro
-  usuwał taki punkt, a zapis wizyty po cichu go przywracał.
+- Usunięcie ostatniego punktu w otwartej wizycie działa jak usunięcie każdego innego punktu —
+  w Karcie („Edytuj” → „Usuń punkt”) i w monitorze GH w DocPro („Usuń”). Zapisana i zakończona
+  wizyta ma wtedy pustą listę punktów (P-GH-PUSTA-LISTA-WIZYTA, 2026-12-08). Przykład: omyłkowo
+  włączone leczenie — „Włączenie leczenia” dodane w tej wizycie i usunięte w niej, w Karcie albo
+  w DocPro. Do tej zmiany zapis wizyty dopełniał pustą listę punktem z sesji głównej, więc
+  Karta miała to usunięcie nieaktywne (decyzja 11 A z 2026-12-04, przełącznik
+  `DECYZJE.usuwanieOstatniegoWWizycie`), a DocPro przy otwartej wizycie od 2026-12-08 też
+  (P-GH-JEDYNY-DOCPRO, zdjęte tą zmianą). Który punkt wolno usunąć, a który tylko unieważnić
+  (instrukcja EDM, § 2 pkt 2; R-02) — osobna decyzja właściciela; dziś obie drogi usuwają
+  każdy punkt listy otwartej wizyty.
 - Telefon (≤ 600 px): okna punktu wstecznego i edycji są arkuszem; pole „Program” pokazuje sam
   kod programu (np. „SNP”), a mały tekst nagłówka — imię pacjenta: „{pacjent} · uzupełnienie
   dokumentacji” albo „{pacjent} · punkt z {wiek}” (długie imię skrócone wielokropkiem).
