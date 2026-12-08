@@ -46126,9 +46126,15 @@ wizyt ze wzrostem uzupełnioną o wizyty z osi czasu z samą masą (masa > 0, be
 - wizyta ze wzrostem z tego samego miesiąca życia (różnica wieku < 1 mies.) wygrywa — wizyta z samą masą jest pomijana;
   dwie wizyty z samą masą w jednym miesiącu — zostaje pierwsza z osi czasu (nowsza);
 - punkt jest tylko na siatce wagi; wzrost i BMI nie mają w tym wieku punktu;
-- dymek i „Porównaj 2 pomiary” w wieku punktu, w którym danej metryki nie zmierzono (wizyta z samą masą, a także —
-  jak dotąd przy rombach — pomiar od pacjenta), nie odczytują wartości z linii między pomiarami: dymek pokazuje „—”,
-  porównanie „— brak pomiaru w tym punkcie”. Dotąd dymek przy rombie od pacjenta pokazywał wzrost i BMI z linii;
+- „Porównaj 2 pomiary” w wieku punktu, w którym danej metryki nie zmierzono (wizyta z samą masą, wpis z dziennika
+  bez wzrostu, a jak dotąd także romb od pacjenta), nie odczytuje wartości z linii między pomiarami: „— brak pomiaru
+  w tym punkcie” (bez różnic i werdyktów liczonych z linii). Dotąd tak było tylko przy rombach od pacjenta;
+- dymek bez zmian (decyzja właściciela 2026-12-08): w wizycie z samą masą pokazuje zmierzoną masę, a wzrost i BMI
+  z linii między pomiarami, jak przy rombie od pacjenta — centyl z „~” jak każda pozycja między pomiarami.
+  **Korekta (SW 1.1.712, `vilda_auth_ui.js` 602):** pierwsza wersja (SW 1.1.710) pokazywała w dymku „—” zamiast
+  wzrostu i BMI z linii — także przy rombach od pacjenta, co zmieniało zaakceptowane P-OTYLOSC-SIATKI. Właściciel
+  zdecydował zostawić dymek jak dotąd; korekta przywraca go przy rombach i stosuje to samo w wizycie z samą masą.
+  Uwaga: przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~” (jak dotąd przy rombach);
 - wpis z dziennika leczenia z tego samego miesiąca co wizyta z samą masą jest pomijany (wizyta wygrywa, jak przy
   wizytach ze wzrostem — `pomiaryDoSiatek`).
 
@@ -46145,17 +46151,20 @@ BMI bez wzrostu = brak); dochodzi jeden pomiar masy.
 | Przypadek | Wejście | Oczekiwany wynik |
 |---|---|---|
 | MB-4 | Karta → „Siatki centylowe” | siatka wagi 153/83,5, 156/84,5, 157/84,0, **158/81,0**, 159/79,0 (dotąd bez 158); wzrost 153/158, 156/160, 157/160,5, 159/161 i BMI 153/33,4, 156/33,0, 157/32,6, 159/30,5 — bez punktu w 158; pełne kółko 159/79; analiza trajektorii „5 pomiarów” (dotąd „4 pomiary”), odcinki wagi 13 l. 1 mies. → 13 l. 2 mies. (SDS +2,51 → +2,35) i 13 l. 2 mies. → 13 l. 3 mies. (+2,35 → +2,24) zamiast jednego 13 l. 1 mies. → 13 l. 3 mies.; nagłówek Wagi bez zmian (83,5 → 79,0 kg, SDS +2,54 → +2,24) |
-| MB-5 | dymek i „Porównaj 2 pomiary” (A = 157, B = 158) | dymek w 158: „81,0 kg”, Wzrost „—”, BMI „—” (bez osłony: „161 cm ~57c” z linii); w 157 wszystkie trzy wartości; porównanie: Wzrost i BMI „— brak pomiaru w tym punkcie”, Waga z wartością |
+| MB-5 | dymek i „Porównaj 2 pomiary” (A = 157, B = 158) | dymek w 158: „81,0 kg”, Wzrost „161 cm ~57c” (z linii, jak przy rombie); w 157 Wzrost „161 cm 57c” (zmierzony, bez „~”); porównanie: Wzrost i BMI „— brak pomiaru w tym punkcie”, Waga z wartością |
 
 **Wpływ kliniczny.** Na poglądowej siatce wagi w Karcie i w analizie trajektorii pod nią pojawiają się masy z wizyt
 bez wzrostu (np. masa przysłana przez rodziców i wpisana do wizyty). Analiza trajektorii może dać inne odcinki
 i werdykty odcinków wagi (więcej punktów, krótsze odstępy); werdykt całości liczy się jak dotąd od pierwszego do
-ostatniego pomiaru. Wzrost, BMI, tempo wzrastania, „Status”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy
-do lekarza.
+ostatniego pomiaru. W „Porównaj 2 pomiary” punkt bez wzrostu (wizyta z samą masą, wpis z dziennika z gabinetu bez
+wzrostu) nie ma już wzrostu ani BMI odczytanych z linii — „brak pomiaru w tym punkcie”, jak dotąd przy rombie. Dymek,
+wzrost, BMI, tempo wzrastania, „Status”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy do lekarza.
 
 **Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-4, MB-5 (prawdziwa Karta).
-Na kodzie sprzed zmiany MB-4 i MB-5 nie przechodzą (brak punktu 158); z samą listą siatek bez osłony dymka MB-5 nie
-przechodzi (dymek „161 cm ~57c” w 158). MB-1…MB-3 i e2e `otylosc-siatki.spec.mjs` SI-1…SI-5 bez zmian.
+Na kodzie sprzed zmiany MB-4 i MB-5 nie przechodzą (brak punktu 158); z samą listą siatek, bez zmiany porównania,
+MB-5 nie przechodzi (porównanie odczytuje wzrost i BMI w 158 z linii). Korekta dymka: MB-5 i SI-2
+(`otylosc-siatki.spec.mjs`, wzrost przy rombie „… cm ~…c”) nie przechodzą na SW 1.1.710 (dymek „—”). MB-1…MB-3
+i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania).
 
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
