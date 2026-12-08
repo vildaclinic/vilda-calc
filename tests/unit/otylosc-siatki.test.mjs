@@ -121,8 +121,12 @@ describe('Karta pacjenta (vilda_auth_ui.js): lista siatek i źródło metryki', 
 
   it('źródło łatek Karty: wiek bieżącego pomiaru z wizyt; PDF i „Status” na liście wizyt', () => {
     const src = fs.readFileSync(path.join(ROOT, 'vilda_auth_ui.js'), 'utf8');
-    expect(src).toContain('var GdHWizyty=H,GdDzPunktyAkt=null,GdHSiatki=H;');
+    expect(src).toContain('var GdHWizyty=H,GdDzPunktyAkt=null,GdHWykres=H;');
     expect(src).toContain('var On=(GdHWizyty||[]).map(function(pe){return Ma(pe)})');
+    // P-SIATKI-SAMA-MASA: siatki i analiza — lista wizyt uzupełniona o wizyty z samą masą (GdHWykres); H bez zmian.
+    expect(src).toContain('var GdHSiatki=GdHWykres;');
+    expect(src).toContain('Ob_dzSiatki(GdHWykres,GdDzPunktyAkt||');
+    expect(src).toContain('{ageMonths:I,weight:M,height:D,sex:it}):GdHWykres;GdHSiatki=H;');
     expect(src).toContain('measurements:H,patientId:t');
     expect(src).toContain('return Ob_dzRysujPunkty(f,wt,Q,mt,u)');
   });
