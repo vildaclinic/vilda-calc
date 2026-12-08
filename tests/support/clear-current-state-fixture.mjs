@@ -117,14 +117,24 @@ function installDebounceObserver() {
   };
 }
 
+// Contexts whose fictional server must not answer 'free': the scenario grants the account its fictional PRO plan.
+const fictionalProServers = new WeakSet();
+
+// A scenario that grants the PRO plan midway (fixturePreferences with pro: true) tells its fictional server too.
+export function grantFictionalProServer(context) {
+  fictionalProServers.add(context);
+}
+
 export async function openFictionalClearAccount(page, context, { path = '/index.html', width = 1440, shell = false, pro = true } = {}) {
   const network = [];
+  if (pro) grantFictionalProServer(context);
   await context.route(/https?:\/\/(?:[^/]+\.workers\.dev|sync\.vildasync\.com)(?:\/|$)/, route => {
     const request = route.request(), url = new URL(request.url());
     const endpoint = url.pathname.replace(/^\/v1\/slots\/[^/]+\/?/, '');
     // A fictional PRO account gets no 'free' answer from its fictional server: every sign-in after a full navigation
     // checks the plan again (#1217), and 'free' would send an idle form back to the basic calculator.
-    const status = request.method() === 'OPTIONS' ? 204 : endpoint === 'entitlement' && !pro ? 200 : 404;
+    const status = request.method() === 'OPTIONS' ? 204
+      : endpoint === 'entitlement' && !fictionalProServers.has(context) ? 200 : 404;
     network.push({ method: request.method(), endpoint: '/fictional/' + endpoint, status });
     return route.fulfill({ status, headers: { 'access-control-allow-origin': '*',
       'access-control-allow-headers': '*', 'content-type': 'application/json' },

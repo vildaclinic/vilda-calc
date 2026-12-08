@@ -1,11 +1,12 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { devices, test as nativeTimersTest } from '@playwright/test';
-import { CLEAR_CALCULATION, CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, clearFromMenu,
+import { CLEAR_ACCOUNT_PASSWORD, CLEAR_CALCULATION, CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, clearFromMenu,
   fillValidPatient, finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount, openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { createFictionalAccount, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, readyForPatient, renewFictionalPlan, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { emulatePhone, LANDSCAPE_SAFE_AREA } from '../support/telefon-poziomo.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -80,11 +81,16 @@ for (const item of [
   }
   else await loadPatient(owner, stored.patientId, 'restore');
   await expect(owner.locator('#height')).toHaveValue('150');
-  await clearFromMenu(page, CLOSE_PATIENT);
   if (item.path === '/docpro.html' && !item.shell) {
-    await expect(page).toHaveURL(/\/index\.html#gabinet$/u);
+    // Zamknięcie pacjenta w samodzielnym DocPro przechodzi na index.html: pełna nawigacja, ponowne logowanie (#1217).
+    await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, async () => {
+      await clearFromMenu(page, CLOSE_PATIENT);
+      await page.waitForURL(/\/index\.html#gabinet$/u, { waitUntil: 'load' });
+    });
+    // The fictional plan of this document follows the new sign-in (the start of the document preceded it).
+    await renewFictionalPlan(page);
     await readyClearPage(page);
-  }
+  } else await clearFromMenu(page, CLOSE_PATIENT);
   const home = item.shell ? await shellFrame(page) : page;
   await expect(home.locator('[data-vhome-screen="office"]')).toBeVisible();
   await expect(owner.getByRole('dialog', { name: CLOSE_DIALOG })).toHaveCount(0);
@@ -272,7 +278,7 @@ nativeTimersTest('Klirens menu asks like Start/DocPro before clearing the patien
   const { owner } = await openFictionalClearAccount(page, context);
   const stored = await storedRecordAndNote(owner);
   await loadPatient(owner, stored.patientId, 'restore');
-  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await readyClearPage(page);
   await expect(page.locator('#height')).toHaveValue('150');
   await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('ckid_u25'));
@@ -296,8 +302,11 @@ nativeTimersTest('Klirens menu asks like Start/DocPro before clearing the patien
   await clearFromMenu(page, CLOSE_PATIENT);
   const guard = page.getByRole('dialog', { name: CLOSE_DIALOG });
   await expect(guard).toHaveCount(1);
-  await guard.getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij', exact: true }).click();
-  await page.waitForURL(/\/index\.html#gabinet$/u, {waitUntil:'load'});
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, async () => {
+    await guard.getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij', exact: true }).click();
+    await page.waitForURL(/\/index\.html#gabinet$/u, {waitUntil:'load'});
+  });
+  await renewFictionalPlan(page);
   await useSavedFixturePlan(page);
   await expect(page.locator('[data-vhome-screen="office"]')).toBeVisible();
   await readyClearPage(page);

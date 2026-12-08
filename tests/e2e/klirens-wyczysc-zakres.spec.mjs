@@ -1,5 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { CLEAR_DIALOG, loadPatient, openFictionalClearAccount, readyClearPage } from '../support/clear-current-state-fixture.mjs';
+import { CLEAR_ACCOUNT_PASSWORD, CLEAR_DIALOG, loadPatient, openFictionalClearAccount, readyClearPage } from '../support/clear-current-state-fixture.mjs';
+import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
@@ -47,12 +48,17 @@ async function klirensWithPatientA(page, context) {
   const { owner } = await openFictionalClearAccount(page, context, { pro: false });
   const patientId = await savePatientA(owner);
   await loadPatient(owner, patientId, 'restore');
-  await page.goto('/kalkulator-klirens.html', { waitUntil: 'load' });
+  // Każda pełna nawigacja kończy sesję dokumentu: to samo fikcyjne konto loguje się ponownie (#1217).
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto('/kalkulator-klirens.html', { waitUntil: 'load' }));
   await readyClearPage(page);
   await expect(page.locator('#height')).toHaveValue('140');
   await page.evaluate(() => window.ClcrUiWorkflow.selectFormula('ckid_u25'));
   await expect(page.locator('#formulaPicker')).toHaveValue('ckid_u25');
-  await page.locator('#clcrIdentityBar [data-ident-act="toggle"]').click();
+  // Po zalogowaniu pasek pacjenta wraca do domyślnego zwinięcia, jak przy wejściu z wczytanym pacjentem.
+  const toggle = page.locator('#clcrIdentityBar [data-ident-act="toggle"]');
+  await expect(toggle).toHaveText('Dane pacjenta ▾');
+  await toggle.click();
+  await expect(page.locator('#height')).toBeVisible();
   return patientId;
 }
 
@@ -101,9 +107,9 @@ test('przycisk na stronie czyści tylko dane Klirensu: pacjent, wzór i stan „
   await expect.poll(() => status(page, page)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano na urządzeniu' });
 
   // F5 nie ostrzega o niezapisanych zmianach, a Start nadal ma tego samego pacjenta.
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyClearPage(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
   await readyClearPage(page);
   await expect(page.locator('#name')).toHaveValue('Fikcyjny Bartek Klirens');
   await expect.poll(() => status(page, page)).toEqual({ patientId, indicator: 'saved', decision: 'saved', menu: 'Zapisano na urządzeniu' });
@@ -144,9 +150,9 @@ test('po „Wyczyść” w menu Klirensu Start nie pokazuje „Nowy pacjent”, 
   await menu.getByRole('button', { name: 'Wyczyść', exact: true }).click();
   await expect(page.locator('#height')).toHaveValue('');
   await expect.poll(() => status(page, page)).toEqual({ patientId: null, indicator: 'hidden', decision: 'hidden', menu: 'Brak danych' });
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   await readyClearPage(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto('/index.html', { waitUntil: 'load' }));
   await readyClearPage(page);
   await expect.poll(() => status(page, page)).toEqual({ patientId: null, indicator: 'hidden', decision: 'hidden', menu: 'Brak danych' });
   expect(await tracesOfA(page, 'window.VildaPersistence.readMainSession()')).toEqual([]);
@@ -199,7 +205,7 @@ test('powłoka: „Wyczyść” w menu na Starcie zeruje też ukrytą ramkę Kli
   await expect.poll(() => status(page, owner)).toEqual({ patientId: null, indicator: 'hidden', decision: 'hidden', menu: 'Brak danych' });
   expect(await tracesOfA(owner, 'window.VildaPersistence.readMainSession()')).toEqual([]);
 
-  await page.reload({ waitUntil: 'load' });
+  await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.reload({ waitUntil: 'load' }));
   const start = await shellFrame(page, 'Start');
   await readyClearPage(start);
   expect(await tracesOfA(start, 'window.VildaPersistence.readMainSession()')).toEqual([]);

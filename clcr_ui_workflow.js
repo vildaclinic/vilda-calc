@@ -6611,6 +6611,10 @@
     }
     doc.addEventListener("vilda:patient-loaded", onPatientLoaded);
     doc.addEventListener("vilda:persist-restored", onSharedStateRestored);
+    // Dokument po pełnej nawigacji startuje zablokowany, bez pacjenta. Pacjenta karty
+    // dostarcza dopiero odtworzenie po zalogowaniu (ClcrVisitSave przejmuje go w tym
+    // samym zdarzeniu), więc pasek wraca wtedy do domyślnego zwinięcia (Wariant C).
+    doc.addEventListener("vilda:tab-work-restored", onSharedStateRestored);
     // Pacjent mógł zostać wczytany przed inicjalizacją (odtworzenie sesji).
     if (hasPatient()) {
       setCollapsed(true);

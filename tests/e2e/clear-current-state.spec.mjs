@@ -1,8 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { fixturePreferences, renewFictionalPlan } from '../support/centile-live-fixture.mjs';
-import { navigateAsFictionalAccount } from '../support/unlock-fictional-account.mjs';
+import { navigateAsFictionalAccount, waitForLoginCleanup } from '../support/unlock-fictional-account.mjs';
 import { CLEAR_ACCOUNT_PASSWORD, CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, cancelThenDiscard, clearFromMenu, expectPubertyCleared, fillValidPatient,
-  finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount,
+  finishOwnReceipt, grantFictionalProServer, holdRealSaveReturn, loadPatient, openFictionalClearAccount,
   openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
 } from '../support/clear-current-state-fixture.mjs';
 
@@ -112,7 +112,10 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
     await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
     if (path !== '/index.html') {
       // The real entitlement survives the standalone DocPro → Gabinet navigation.
-      if (path === '/docpro.html') await fixturePreferences(page, {pro: true});
+      if (path === '/docpro.html') {
+        await fixturePreferences(page, {pro: true});
+        grantFictionalProServer(context);
+      }
       await navigateAsFictionalAccount(page, CLEAR_ACCOUNT_PASSWORD, () => page.goto(path, { waitUntil: 'load' })); await readyClearPage(page);
       if (path === '/docpro.html') await prepareDocProUserFlow(page);
     }
@@ -253,6 +256,8 @@ test('a delayed real save return cannot replay Clear after a lock and a differen
     window.VildaVault.lock();
     await window.VildaVault.createUser('Fikcyjny#DrugiOwnerClear2026!aA', { label: 'Drugi fikcyjny właściciel', iterations: 10000 });
   });
+  // createUser signs the second account in without the login form: its form opens after the login cleanup (#1217).
+  await waitForLoginCleanup(page);
   await readyClearPage(page);
   await page.locator('#firstName').fill('Nowy właściciel — zachowaj');
   const before = await patientState(page), clears = await page.evaluate(() => window.__clearSaveProbe.clears);

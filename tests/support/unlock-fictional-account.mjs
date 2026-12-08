@@ -27,28 +27,28 @@ export async function unlockFictionalAccount(page, password, userId, { keyboard 
   }
   await page.waitForFunction(id => window.VildaVault?.getCurrentUser()?.userId === id
     && !document.documentElement.classList.contains('vilda-auth-locked'), account.userId, { polling: 100 });
-  // After a password login the app finishes the login cleanup of the tab's forms: the main form stays inert until the
-  // storage layer has discarded the previous state, then the authenticated working copy may be restored. A scenario that
-  // enters data waits for that window to close, as a clinician cannot type into the inert form (#1217). `settle: false`
-  // keeps the window open for scenarios that inspect it.
-  // A scenario with a fixed or paused clock (page.clock.setFixedTime, pauseAt) never reaches the cleanup deadline; it
-  // does not wait here. The page clock is sampled twice across real time, without relying on the page's own timers.
-  let clockRuns = false;
-  if (settle) {
-    const before = await page.evaluate(() => Date.now());
-    await new Promise(resolve => { setTimeout(resolve, 50); });
-    clockRuns = await page.evaluate(() => Date.now()) !== before;
-  }
-  if (clockRuns) {
-    await page.waitForFunction(() => {
-      const persistence = window.VildaPersistence;
-      if (window.__vildaPersistRestoring || persistence?.isClearInProgress?.()) return false;
-      if (Date.now() < Number(window.__vildaPersistClearUntil || 0)) return false;
-      const form = document.getElementById('calcForm') || document.getElementById('clcrForm');
-      return !form?.inert;
-    }, null, { polling: 100 });
-  }
+  // `settle: false` keeps the login cleanup window open for scenarios that inspect it.
+  if (settle) await waitForLoginCleanup(page);
   return account.userId;
+}
+
+// After a sign-in (the login form or a fixture's VildaVault.createUser) the app finishes the login cleanup of the tab's
+// forms: the main form stays inert until the storage layer has discarded the previous state, then the authenticated
+// working copy may be restored. A scenario that enters data waits for that window to close, as a clinician cannot type
+// into the inert form (#1217).
+// A scenario with a fixed or paused clock (page.clock.setFixedTime, pauseAt) never reaches the cleanup deadline; it
+// does not wait here. The page clock is sampled twice across real time, without relying on the page's own timers.
+export async function waitForLoginCleanup(page) {
+  const before = await page.evaluate(() => Date.now());
+  await new Promise(resolve => { setTimeout(resolve, 50); });
+  if (await page.evaluate(() => Date.now()) === before) return;
+  await page.waitForFunction(() => {
+    const persistence = window.VildaPersistence;
+    if (window.__vildaPersistRestoring || persistence?.isClearInProgress?.()) return false;
+    if (Date.now() < Number(window.__vildaPersistClearUntil || 0)) return false;
+    const form = document.getElementById('calcForm') || document.getElementById('clcrForm');
+    return !form?.inert;
+  }, null, { polling: 100 });
 }
 
 // Run one explicit full navigation and unlock exactly the previously active
