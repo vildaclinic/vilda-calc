@@ -12,6 +12,8 @@
 //   MB-4 wizyta z samą masą między wizytami ze wzrostem — punkt na siatce wagi i pomiar w analizie trajektorii.
 //   MB-5 dymek w tej wizycie: zmierzona masa, wzrost z linii z „~” (jak przy rombie od pacjenta); „Porównaj 2 pomiary”:
 //        wzrost i BMI „brak pomiaru w tym punkcie” (bez różnic liczonych z linii).
+// P-DYMEK-Z-WYKRESU (decyzja właściciela 2026-12-08): w MB-5 wzrost i BMI odczytane z linii mają dopisek „z wykresu”,
+// także BMI „≥97c” bez „~”; zmierzona masa i wizyta ze wzrostem — bez dopisku.
 // Dane pacjentów wyłącznie FIKCYJNE; sejf zakładany na potrzeby testu.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -229,15 +231,20 @@ test.describe('Masa bez wzrostu na siatkach Karty pacjenta stoi w wieku swojego 
     await page.mouse.move(pt.x, pt.y, { steps: 4 });
     const dymek = page.locator('.vilda-siatka-tip');
     // Masa zmierzona w tej wizycie; wzrost jak przy rombie od pacjenta — wartość z linii między wizytami
-    // (160,5 → 161 cm), centyl z „~” jak każda pozycja między pomiarami.
+    // (160,5 → 161 cm), centyl z „~” jak każda pozycja między pomiarami, i dopisek „z wykresu” (P-DYMEK-Z-WYKRESU).
     await expect(dymek).toContainText('81,0 kg');
     const wiersz = (nazwa) => dymek.locator('.vilda-tip-r').filter({ hasText: nazwa }).locator('span').nth(1);
-    await expect(wiersz('Wzrost')).toHaveText('161 cm ~57c');
-    // Kontrola: w wizycie ze wzrostem (157) wzrost zmierzony — centyl bez „~”.
+    await expect(wiersz('Wzrost')).toHaveText('161 cm ~57c z wykresu');
+    // BMI z linii ma centyl ≥97 — bez „~”; tylko dopisek mówi, że to nie pomiar.
+    await expect(wiersz('BMI')).toHaveText(/^\d+,\d \S+ ≥97c z wykresu$/);
+    await expect(wiersz('Waga')).toHaveText(/^81,0 kg (≥97c|\d+c)$/);
+    await expect(dymek.locator('.vilda-tip-zw')).toHaveCount(2);
+    // Kontrola: w wizycie ze wzrostem (157) wzrost zmierzony — centyl bez „~”, bez dopisku.
     const wizyta = await srodek(page, 'weight', 2);
     await page.mouse.move(wizyta.x, wizyta.y, { steps: 4 });
     await expect(dymek).toContainText('84,0 kg');
     await expect(wiersz('Wzrost')).toHaveText(/^161 cm \d+c$/);
+    await expect(dymek.locator('.vilda-tip-zw')).toHaveCount(0);
 
     await page.getByRole('button', { name: /Porównaj 2 pomiary/ }).click();
     const a = await srodek(page, 'weight', 2);

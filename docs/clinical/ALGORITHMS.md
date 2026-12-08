@@ -46192,7 +46192,8 @@ wizyt ze wzrostem uzupełnioną o wizyty z osi czasu z samą masą (masa > 0, be
   **Korekta (SW 1.1.712, `vilda_auth_ui.js` 602):** pierwsza wersja (SW 1.1.710) pokazywała w dymku „—” zamiast
   wzrostu i BMI z linii — także przy rombach od pacjenta, co zmieniało zaakceptowane P-OTYLOSC-SIATKI. Właściciel
   zdecydował zostawić dymek jak dotąd; korekta przywraca go przy rombach i stosuje to samo w wizycie z samą masą.
-  Uwaga: przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~” (jak dotąd przy rombach);
+  Uwaga: przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~” (jak dotąd przy rombach) — dlatego od
+  P-DYMEK-Z-WYKRESU (niżej) taka wartość ma dopisek „z wykresu”;
 - wpis z dziennika leczenia z tego samego miesiąca co wizyta z samą masą jest pomijany (wizyta wygrywa, jak przy
   wizytach ze wzrostem — `pomiaryDoSiatek`).
 
@@ -46224,6 +46225,44 @@ MB-5 nie przechodzi (porównanie odczytuje wzrost i BMI w 158 z linii). Korekta 
 (`otylosc-siatki.spec.mjs`, wzrost przy rombie „… cm ~…c”) nie przechodzą na SW 1.1.710 (dymek „—”). MB-1…MB-3
 i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania) — wycofany w
 P-KARTA-BEZ-PDF-SIATEK (SW 1.1.713, opis w `docs/ZRODLA_ARTEFAKTOW.md`).
+
+## Dopisek „z wykresu” w dymku siatek Karty (P-DYMEK-Z-WYKRESU, SW 1.1.715, `vilda_auth_ui.js` 604, 2026-12-08)
+
+**Decyzja właściciela (2026-12-08).** Uwaga z przeglądu P-SIATKI-SAMA-MASA: w punkcie pomiaru, w którym danej metryki
+nie zmierzono (romb od pacjenta, wizyta z samą masą), dymek pokazuje wzrost i BMI odczytane z linii między pomiarami.
+Takie wartości oznacza tylko „~” przy centylu, a przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~”. Wtedy
+„161 cm ≥97c” wygląda jak zmierzony wzrost, choć zapisano tylko masę. Właściciel przyjął dopisek „z wykresu” przy
+takiej wartości, bez zmiany obliczeń i porównania.
+
+**Zmiana.** Karta pacjenta → „Siatki centylowe” (także Gabinet → Przegląd → „Siatki centylowe”):
+- dymek: w punkcie pomiaru, w którym tej metryki nie zmierzono, a inna metryka (albo romb od pacjenta) ma w tym wieku
+  pomiar, wiersz metryki ma szarą odznakę „z wykresu” (kształt jak odznaka „pacjent”). Warunek jest ten sam, którym
+  „Porównaj 2 pomiary” pisze „— brak pomiaru w tym punkcie” (`bezMetryki`). Między pomiarami (kursor nie stoi na
+  punkcie) dopisku nie ma — tam wszystkie wartości są z linii, a „~” zostaje jak dotąd;
+- ekran dotykowy: pasek wartości nad siatkami dostaje ten sam dopisek. Dopisek łamie pasek na dwie linie; od
+  pierwszego dopisku do końca odczytu pasek trzyma wysokość dwóch linii (klasa `vb-hold` w arkuszu), więc siatki pod
+  nim nie skaczą, gdy palec przechodzi przez taki punkt. Wysokość wraca, gdy pasek wraca do podpowiedzi „Przeciągnij
+  po siatce…”.
+
+Bez zmian: wartości, centyle i „~” w dymku, „Porównaj 2 pomiary”, analiza trajektorii, „Status”, siatki i dane w
+sejfie. Odznaka „pacjent” zostaje tylko w dymku (pasek na telefonie jej nie miał i nie ma).
+
+**Przypadki syntetyczne** (dane fikcyjne jak w P-SIATKI-SAMA-MASA: dziewczynka ur. 20.08.2013, wizyty 157 mies.
+160,5 cm / 84,0 kg, 158 mies. sama masa 81,0 kg, 159 mies. 161 cm / 79,0 kg):
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| MB-5 | dymek w 158 (komputer) | Wzrost „161 cm ~57c z wykresu”, Waga „81,0 kg ≥97c” (zmierzona, bez dopisku), BMI „31,6 kg/m² ≥97c z wykresu”; w 157 bez dopisku |
+| SI-2 | dymek przy rombie od pacjenta (sama masa) | Wzrost „… cm ~…c z wykresu”; Waga z odznaką „pacjent”, bez dopisku; w wizycie z gabinetu bez dopisku |
+| ZW-1 | telefon, dotknięcie 158, potem 157 | pasek: „161 cm ~57c z wykresu”, „BMI 31,6 ≥97c z wykresu”, „81,0 kg” bez dopisku; w 157 bez dopisku |
+| ZW-2 | telefon, przeciągnięcie palcem 157 → 159 | pasek w 158 ma dwie linie; dalej (159, bez dopisku) nie maleje, siatka wagi nie przesuwa się |
+
+**Wpływ kliniczny.** Zmienia się tylko oznaczenie w dymku i w pasku: wartość odczytana z linii między pomiarami jest
+podpisana „z wykresu” także przy centylu ≥97 / <3. Liczby i interpretacje bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-5, `tests/e2e/otylosc-siatki.spec.mjs`
+SI-2 (desktop), `tests/e2e/siatka-z-wykresu-mobile.spec.mjs` ZW-1, ZW-2 (telefon) — prawdziwa Karta. Na `vilda_auth_ui.js`
+603 (bez dopisku) wszystkie cztery nie przechodzą; z dopiskiem, ale bez stałej wysokości paska, nie przechodzi ZW-2.
 
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
