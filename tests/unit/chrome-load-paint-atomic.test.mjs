@@ -19,7 +19,10 @@ it('paints status and all patient actions from one native load snapshot, without
     Ch_saveSource: () => ({ ready: true, api: { getState: () => 'saved' } }),
     Cm_navigationPresentation: read, Cm_bindClear: () => {}, Cm_clearCurrent: { pending: false },
     Cm_clearContext: () => ({ ...owner, patientId: 'patient-a', closePatient: true }),
-    Ch_attr: (button, name, value) => button.setAttribute(name, value) });
+    Ch_attr: (button, name, value) => button.setAttribute(name, value),
+    // P-WIZYTA-ZMIANA-PACJENTA: pigułka z pacjentem dotyczy tylko nagłówka telefonu; ten test
+    // sprawdza pasek boczny bez otwartej karty Gabinetu, więc pigułki nie ma.
+    Ch_headerPatient: () => null, Ch_pillLines: () => null, Ch_pillIcons: {}, Cm_refreshMenuPatientMeta: () => {} });
   vm.runInContext(['Ch_refreshSaveState', 'Cm_refreshClear', 'Cm_refreshNavigationActions', 'Cm_paintPreparation']
     .map(name => funkcjaZ(source, name)).join('\n'), ctx);
   vm.runInContext('Cm_refreshClear()', ctx, { timeout: 1000 });

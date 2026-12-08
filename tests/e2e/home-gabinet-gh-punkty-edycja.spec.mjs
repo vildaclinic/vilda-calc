@@ -565,10 +565,11 @@ test('zmiana pacjenta po zamknięciu okna, zanim wizyta się zapisze: start Gabi
   await form.getByLabel('Imię', { exact: true }).fill('Start-Druga');
   await form.getByLabel('Pełna data urodzenia', { exact: true }).fill('17-06-2015');
   await form.getByRole('button', { name: 'Dodaj pacjenta', exact: true }).click();
-  // Niezapisana wizyta pierwszej osoby (punkt z okna Karty) — pytanie przed wczytaniem nowej osoby; lekarz odrzuca zmiany.
-  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  // Niezapisana wizyta pierwszej osoby (punkt z okna Karty) — przed wczytaniem nowej osoby okno zakończenia wizyty
+  // (P-WIZYTA-ZMIANA-PACJENTA); lekarz odrzuca zmiany.
+  const guard = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta' });
   await expect(guard).toBeVisible({ timeout: 15_000 });
-  await guard.getByRole('button', { name: 'Odrzuć zmiany i wczytaj' }).click();
+  await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
   await expect(frame.locator(HEADER)).toContainText('Start-Druga', { timeout: 30_000 });
   const idC = await frame.evaluate(async () => (await window.VildaVault.listPatients({ strict: true })).find(e => e.header.firstName === 'Start-Druga')?.patientId);
   expect(idC).toBeTruthy();
@@ -619,15 +620,16 @@ test('zmiana pacjenta po zamknięciu okna punktu — „Zapisz i wczytaj”: wiz
   expect(listaKarty.map(p => [p.id, p.weight])).toEqual([['fikc-zw-a1', 26], ['fikc-zw-a2', 29.4]]);
   expect(await visitRow(frame, idA, visitId)).toBeNull();
 
-  // Baza pacjentów z menu, wybór drugiej osoby: pytanie o niezapisaną wizytę pierwszej — „Zapisz i wczytaj”.
+  // Baza pacjentów z menu, wybór drugiej osoby: okno zakończenia niezapisanej wizyty pierwszej (P-WIZYTA-ZMIANA-PACJENTA)
+  // — „Zapisz, zakończ wizytę i przejdź” (dawniej „Zapisz i wczytaj”).
   await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   const directory = frame.locator('.vilda-patient-database');
   await expect(directory).toBeVisible();
   await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
-  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  const guard = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta' });
   await expect(guard).toBeVisible({ timeout: 15_000 });
   await expect(guard).toContainText('Zapis-Pierwsza');
-  await guard.getByRole('button', { name: 'Zapisz i wczytaj', exact: true }).click();
+  await guard.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true }).click();
   // Druga osoba wczytana na Starcie, bez kolejnego pytania i bez komunikatu strony.
   expect(await poWyborzeOsoby(page, idB, 'Zapisz i wczytaj', { komunikaty })).toEqual([]);
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
@@ -714,10 +716,11 @@ test('zmiana pacjenta po edycji punktu — import punktów do karty zaawansowane
   const directory = frame.locator('.vilda-patient-database');
   await expect(directory).toBeVisible();
   await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
-  const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?' });
+  // P-WIZYTA-ZMIANA-PACJENTA: okno zakończenia wizyty zamiast „Zapisać zmiany przed wczytaniem?”.
+  const guard = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta' });
   await expect(guard).toBeVisible({ timeout: 15_000 });
   expect(await frame.evaluate(() => window.__ghpMostek.zwolnione), 'warunek testu: import nadal czeka w chwili pytania').toBe(0);
-  await guard.getByRole('button', { name: 'Zapisz i wczytaj', exact: true }).click();
+  await guard.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true }).click();
   expect(await poWyborzeOsoby(page, idB, 'Zapisz i wczytaj', { komunikaty })).toEqual([]);
   expect(komunikaty, 'natywne komunikaty strony').toEqual([]);
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);

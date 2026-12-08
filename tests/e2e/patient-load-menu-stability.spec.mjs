@@ -304,8 +304,10 @@ test('Gabinet: anulowanie wyboru innej osoby zachowuje niezapisany pomiar i toż
   await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
   await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   await directory.locator(`.pt-row[data-patient-id="${ids.a}"] .pt-row-open`).click();
-  const warning = frame.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/u });
+  // P-WIZYTA-ZMIANA-PACJENTA: the open visit asks to be ended first, in one dialog.
+  const warning = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
   await warning.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(warning).toBeHidden();
   expect(await capturePatientLoadState(frame)).toMatchObject({ patientId: ids.b,
     fields: { height: '151', weight: '42' }, decision: { ready: true, state: 'dirty' },
     reference: before.reference, presentation: null });

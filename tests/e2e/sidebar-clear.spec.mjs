@@ -336,7 +336,8 @@ test('the unified patient actions keep the two existing widths and a separate fu
     await expect(menu.locator('.chrome-menu-footer')).toBeInViewport({ ratio: 1 });
     await expect(menu.locator('[data-menu-patient-name]')).toHaveCSS('font-size', '16px');
     const labels = menu.locator('.chrome-menu-patient-copy small,.chrome-menu-save,.chrome-menu-documents,[data-menu-clear]');
-    await expect(labels).toHaveCount(4);
+    // P-WIZYTA-ZMIANA-PACJENTA: pod nazwiskiem doszła linia z wiekiem i datą urodzenia (też 14px).
+    await expect(labels).toHaveCount(5);
     for (const label of await labels.all()) await expect(label).toHaveCSS('font-size', '14px');
     const nav = menu.getByRole('link', { name: 'Start', exact: true });
     await expect(nav).toHaveCSS('font-size', '14px');

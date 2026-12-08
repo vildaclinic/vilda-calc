@@ -34,7 +34,7 @@ function popover(window = {}, initialId = 'fikcyjny-pacjent-A') {
   const panel = {
     innerHTML: '', hidden: true,
     querySelector: (selector) => selector === '[data-vilda-open-card]' ? button : null,
-    classList: { add: vi.fn() },
+    classList: { add: vi.fn(), remove: vi.fn() },
   };
   // The visible menu legend now uses the same guarded patient entry as the
   // patient button. Run that actual production path with an unlocked owner.
