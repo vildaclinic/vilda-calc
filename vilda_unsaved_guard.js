@@ -5,6 +5,70 @@
  */
 R += ".vug--klirens .vug-btn{min-height:48px;font-size:16px;line-height:1.4;white-space:normal}.vug .vug-btn[hidden]{display:none!important}";
 R += ".vug-native{width:auto;height:auto;max-width:none;max-height:none;margin:0;border:0}.vug-native:not([open]){display:none}.vug-native::backdrop{background:transparent}";
+/* P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): wybór innej osoby
+ * przy otwartej wizycie zawsze pyta o jej zakończenie, w jednym oknie. Zapis idzie
+ * tą samą ścieżką co „Zapisz i wczytaj”; okno nie zmienia danych ani reguł zapisu. */
+R += ".vug--visit{max-width:580px;padding:24px 26px 20px}.vug--visit .vug-head{margin-bottom:14px}" +
+  ".vug-kicker.visit{color:#5a7274}.vug-ic.visit{background:#e0f4f5;color:#00747e}" +
+  ".vug-x{flex:0 0 44px;width:44px;height:44px;margin:-8px -10px 0 auto;border:0;border-radius:10px;background:transparent;color:#4f696e;display:flex;align-items:center;justify-content:center;cursor:pointer;font:inherit;font-size:22px;line-height:1}" +
+  ".vug-x:hover:not(:disabled){background:#f5fafb}.vug-x:disabled{opacity:.5;cursor:default}" +
+  ".vug-switch{display:flex;flex-direction:row;align-items:stretch;gap:10px;margin:4px 0 14px}" +
+  ".vug-card{flex:1 1 0;min-width:0;background:#f4f8f8;border:1px solid #dbe7e8;border-radius:12px;padding:12px 14px}" +
+  ".vug-card.is-dirty{background:#fdf8ef;border-color:#f2cf95}.vug-card.is-target{background:#fff;border-color:#9fcfcc}" +
+  ".vug-card-top{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:4px 8px;min-height:20px}" +
+  ".vug-card-label{font-size:12px;font-weight:600;color:#5a7274;white-space:nowrap}" +
+  ".vug-pill{display:inline-flex;align-items:center;gap:4px;font-size:12.5px;font-weight:600;border-radius:999px;padding:2px 8px;white-space:nowrap}" +
+  ".vug-pill.saved{color:#15803d;background:#eaf6ee}.vug-pill.dirty{color:#7c3a06;background:#fdf0dc}.vug-pill.draft{color:#4f696e;background:#eef3f4}" +
+  ".vug-card-name{font-size:16px;font-weight:650;color:#1d4148;line-height:21px;margin-top:2px;overflow-wrap:anywhere}" +
+  ".vug-card-meta{font-size:13.5px;color:#4f696e;line-height:18px}" +
+  ".vug-card-note{margin-top:8px;font-size:12.5px;font-weight:600;color:#087b7d}" +
+  ".vug-arrow{align-self:center;flex:none;color:#5a7274;font-size:20px;line-height:1}" +
+  ".vug--visit .vug-body{font-size:14.5px;color:#4f696e;line-height:21px;margin:0 0 4px}" +
+  ".vug--visit .vug-actions{flex-direction:row;flex-wrap:wrap;align-items:center;gap:10px;margin-top:18px}" +
+  ".vug--visit .vug-btn{min-height:48px;padding:0 20px;font-size:15px}" +
+  ".vug-backdrop .vug-btn.vug-link{background:transparent !important;border-color:transparent !important;box-shadow:none !important;color:#0b5f66 !important;min-height:44px}" +
+  ".vug-backdrop .vug-btn.vug-link.vug-danger{color:#b91c1c !important}" +
+  ".vug-backdrop .vug-btn.vug-link:hover:not(:disabled){background:#f5fafb !important}" +
+  ".vug--visit .vug-cancel{display:none}.vug-links{display:flex;flex-basis:100%;align-items:center;justify-content:space-between;gap:8px}" +
+  ".vug-links .vug-btn{flex:0 1 auto;white-space:nowrap;padding:0 10px}" +
+  "@media(max-width:520px),(pointer:coarse) and (max-width:1366px){" +
+  // As in mockup T4 the sheet covers the dock; the shell hides it (P-MODALE).
+  ".vug-backdrop.vug-backdrop--sheet{align-items:flex-end;bottom:0}" +
+  ".vug-backdrop--sheet .vug--visit{min-height:0;max-height:100%;overflow:auto;border-radius:24px 24px 0 0;justify-content:flex-start;box-shadow:0 -12px 32px -12px rgba(15,40,45,.35);padding:10px 20px calc(20px + env(safe-area-inset-bottom,0px))}" +
+  ".vug--visit::before{content:\"\";display:block;width:40px;height:4px;border-radius:2px;background:#cbdcde;margin:0 auto 14px;flex:none}" +
+  ".vug--visit .vug-x{display:none}.vug--visit .vug-cancel{display:flex}" +
+  ".vug-switch{flex-direction:column;gap:2px;margin:0 0 12px}.vug-arrow{transform:rotate(90deg);font-size:18px}" +
+  ".vug--visit .vug-card{padding:10px 14px}.vug--visit .vug-body{font-size:14px;line-height:20px}" +
+  ".vug--visit .vug-actions{flex-direction:column;align-items:stretch;margin-top:14px}.vug--visit .vug-btn{font-size:16px}" +
+  ".vug--visit .vug-btn.vug-link{min-height:44px}}";
+function VildaVisitSwitchCard(label, card, pill) {
+  card = card || {};
+  return n("div", { class: "vug-card" + (pill ? pill.className === "dirty" ? " is-dirty" : "" : " is-target") }, [
+    n("div", { class: "vug-card-top" }, [n("span", { class: "vug-card-label", text: label }),
+      pill ? n("span", { class: "vug-pill " + pill.className, text: pill.text }) : null]),
+    n("div", { class: "vug-card-name", text: String(card.name || "Pacjent") }),
+    card.meta ? n("div", { class: "vug-card-meta", text: String(card.meta) }) : null,
+    card.note ? n("div", { class: "vug-card-note", text: String(card.note) }) : null
+  ]);
+}
+function VildaVisitSwitchCopy(visit, mainDirty, copy) {
+  var draft = visit.draft === true, saveAvailable = !!copy.primary;
+  if (mainDirty) {
+    return { variant: "dirty", kicker: "Niezapisane zmiany w otwartej wizycie",
+      title: "Zakończ wizytę, zanim otworzysz innego pacjenta",
+      body: !saveAvailable ? copy.body : draft
+        ? "Nowa wizyta nie jest jeszcze zapisana. Zapisz ją, żeby trafiła do historii pacjenta. Odrzucenie usunie wpisane dane."
+        : "Zapisz zmiany, żeby trafiły do dokumentacji wizyty. Odrzucenie usuwa tylko zmiany wprowadzone od ostatniego zapisu; zapisane wcześniej dane zostają.",
+      primary: saveAvailable ? "Zapisz, zakończ wizytę i przejdź" : "", discard: "Odrzuć zmiany i przejdź", cancel: "Anuluj",
+      pill: { className: "dirty", text: "Niezapisane zmiany" } };
+  }
+  return { variant: "visit", kicker: "Otwarta wizyta", title: "Najpierw zakończ otwartą wizytę",
+    body: draft
+      ? "Nowa wizyta nie ma jeszcze wpisanych danych. Szkic zostanie zamknięty bez zapisu; historia pacjenta się nie zmieni."
+      : "Wizyta jest zapisana i zostanie w historii pacjenta. Poprawki zrobisz później przez „Edytuj wizytę”.",
+    primary: "", discard: draft ? "Zamknij szkic i przejdź" : "Zakończ wizytę i przejdź", cancel: "Anuluj",
+    pill: draft ? { className: "draft", text: "Pusty szkic" } : { className: "saved", text: "Zapisano" } };
+}
 function VildaKlirensGuardHasPending() {
   var root = f, windows = [f], seen = [];
   try {
@@ -119,7 +183,11 @@ function VildaGuardRunDecision(options, decision) {
   var clcrOnly = options.clcrOnly === true;
   var closing = reason === "closePatient";
   var clcrPending = (clcrOnly || closing || reason === "load" || reason === "clear") && VildaKlirensGuardHasPending();
-  if ((clcrOnly || S(state) === "proceed") && !clcrPending) { proceed(); return; }
+  // P-WIZYTA-ZMIANA-PACJENTA: an open visit is ended explicitly even when saved.
+  var visit = reason === "load" && !clcrOnly && !rapid && state !== "new_patient" &&
+    options.openVisit && typeof options.openVisit === "object" ? options.openVisit : null;
+  if (visit && typeof visit.isCurrent === "function" && !visit.isCurrent()) { cancel(); VildaGuardUnavailable(true); return; }
+  if (!visit && (clcrOnly || S(state) === "proceed") && !clcrPending) { proceed(); return; }
   if (decision.legacy) B();
   var doc = p();
   if (!doc || !doc.body) { if (closing) cancel(); else proceed(); return; }
@@ -174,28 +242,39 @@ function VildaGuardRunDecision(options, decision) {
       discard: "Odrzuć niezapisane zmiany i zamknij", cancel: "Wróć do wizyty"
     });
   }
-  var note = [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : ""].filter(Boolean).join(" ");
+  if (visit) copy = VildaVisitSwitchCopy(visit, mainDirty, copy);
+  var note = [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : "",
+    visit && clcrPending && !mainDirty ? "Przejście odrzuci też niezapisane oznaczenia i wynik Klirensu." : ""].filter(Boolean).join(" ");
   P(); b = true;
   var error = n("div", { class: "vug-err", role: "alert" });
   var save = n("button", { class: "vug-btn vug-primary", type: "button", text: copy.primary });
-  var discard = n("button", { class: "vug-btn vug-danger", type: "button", text: copy.discard });
-  var back = n("button", { class: "vug-btn vug-ghost", type: "button", text: copy.cancel });
-  var who = unbound
+  var discard = n("button", { class: visit && !mainDirty ? "vug-btn vug-primary" : visit ? "vug-btn vug-link vug-danger" : "vug-btn vug-danger", type: "button", text: copy.discard });
+  var back = n("button", { class: visit ? "vug-btn vug-link vug-cancel" : "vug-btn vug-ghost", type: "button", text: copy.cancel });
+  var ret = visit ? n("button", { class: "vug-btn vug-ghost", type: "button", text: "Wróć do wizyty" }) : null;
+  var dismiss = visit ? n("button", { class: "vug-x", type: "button", "aria-label": "Anuluj", text: "\u00D7" }) : null;
+  var who = visit
+    ? n("div", { class: "vug-switch" }, [VildaVisitSwitchCard("Teraz otwarta", visit.current, copy.pill),
+      n("span", { class: "vug-arrow", "aria-hidden": "true", text: "→" }),
+      VildaVisitSwitchCard("Otworzysz", visit.target, null)])
+    : unbound
     ? n("div", { class: "vug-who" }, [n("span", { class: "dot dirty" }), n("span", {}, [n("span", { text: "W formularzu: " }), n("b", { text: (unbound.name || "pacjent") + " (bez otwartej karty)" })])])
     : isNew
     ? n("div", { class: "vug-who" }, [n("span", { class: "dot newp" }), n("span", {}, [n("span", { text: "W formularzu: " }), n("b", { text: "nowy pacjent (bez karty)" })])])
     : patient ? n("div", { class: "vug-who" }, [n("span", { class: "dot dirty" }), n("span", {}, [n("span", { text: "Otwarty: " }), n("b", { text: patient })])]) : null;
-  var dialog = n("div", { class: "vug" + (clcrPending ? " vug--klirens" : ""),
+  var actions = !visit ? [save, discard, back]
+    : mainDirty ? [save, ret, n("div", { class: "vug-links" }, [discard, back])] : [save, discard, ret, back];
+  var dialog = n("div", { class: "vug" + (clcrPending ? " vug--klirens" : "") + (visit ? " vug--visit" : ""),
     role: modalOwner ? null : "dialog", "aria-modal": modalOwner ? null : "true", "aria-label": modalOwner ? null : copy.title }, [
-    n("div", { class: "vug-head" }, [n("div", { class: "vug-ic " + copy.variant, "aria-hidden": "true", text: isNew && !unbound ? "＋" : "✎" }),
-      n("div", {}, [n("div", { class: "vug-kicker " + copy.variant, text: copy.kicker }), n("div", { class: "vug-ttl", text: copy.title })])]),
+    n("div", { class: "vug-head" }, [visit ? null : n("div", { class: "vug-ic " + copy.variant, "aria-hidden": "true", text: isNew && !unbound ? "＋" : "✎" }),
+      n("div", {}, [n("div", { class: "vug-kicker " + copy.variant, text: copy.kicker }), n("div", { class: "vug-ttl", text: copy.title })]), dismiss]),
+    visit ? who : null,
     n("p", { class: "vug-body", text: copy.body }), note ? n("p", { class: "vug-body vug-note", text: String(note) }) : null,
-    who, error, n("div", { class: "vug-actions" }, [save, discard, back])
+    visit ? null : who, error, n("div", { class: "vug-actions" }, actions)
   ]);
   // A guard opened from a native dialog needs its own top-layer entry.
   var backdrop = modalOwner
     ? n("dialog", { class: "vug-backdrop vug-native", "aria-label": copy.title }, dialog)
-    : n("div", { class: "vug-backdrop" }, dialog);
+    : n("div", { class: "vug-backdrop" + (visit ? " vug-backdrop--sheet" : "") }, dialog);
   var pending = null, closed = false, failedCloseSave = false;
   save.hidden = !copy.primary;
   save.disabled = saveBlocked;
@@ -227,9 +306,15 @@ function VildaGuardRunDecision(options, decision) {
   function finish(callback) { close(); if (typeof callback === "function") try { callback(); } catch (_) {} }
   function stale() { finish(cancel); VildaGuardUnavailable(true); }
   function showError(message) { error.textContent = message; error.className = "vug-err show"; }
-  function saving(value) { save.disabled = value; discard.disabled = value; back.disabled = value; save.textContent = value ? "Zapisywanie…" : copy.primary; }
+  function saving(value) {
+    save.disabled = value; discard.disabled = value; back.disabled = value;
+    if (ret) ret.disabled = value;
+    if (dismiss) dismiss.disabled = value;
+    save.textContent = value ? "Zapisywanie…" : copy.primary;
+  }
   function currentAction() {
     if (options.isCurrent && !options.isCurrent()) return false;
+    if (visit && typeof visit.isCurrent === "function" && !visit.isCurrent()) return false;
     if (VildaGuardDecisionCurrent(decision)) return true;
     if (!failedCloseSave || !VildaGuardDecisionOwner(decision)) return false;
     const fresh = decision.indicator.getUnchangedDecisionAfterSaveError?.(decision.scope);
@@ -326,6 +411,16 @@ function VildaGuardRunDecision(options, decision) {
     finish(proceed);
   });
   back.addEventListener("click", function () { if (!back.disabled) finish(cancel); });
+  if (dismiss) dismiss.addEventListener("click", function () { if (!dismiss.disabled) finish(cancel); });
+  if (ret) ret.addEventListener("click", function () {
+    if (ret.disabled) return;
+    // The caller records the choice before the pending load is cancelled,
+    // then reopens the visit once that load has released its lock.
+    finish(function () {
+      try { if (typeof visit.onReturn === "function") visit.onReturn(); } catch (_) {}
+      cancel();
+    });
+  });
   function escape(event) {
     if (event && event.key === "Escape") {
       event.stopPropagation();
@@ -335,10 +430,14 @@ function VildaGuardRunDecision(options, decision) {
   }
   doc.addEventListener("keydown", escape, true);
   backdrop.addEventListener("click", function (event) { if (event.target === backdrop && !back.disabled) finish(cancel); });
-  try { (saveBlocked ? back : save.hidden ? discard : save).focus(); } catch (_) {}
+  try {
+    (visit ? (mainDirty ? (save.hidden ? ret : save) : discard) : saveBlocked ? back : save.hidden ? discard : save).focus();
+  } catch (_) {}
   dialog.addEventListener("keydown", function (event) {
     if (event.key !== "Tab") return;
-    var buttons = [save, discard, back].filter(function (button) { return !button.disabled && !button.hidden; });
+    var buttons = [dismiss, save, discard, ret, back].filter(function (button) {
+      return button && !button.disabled && !button.hidden && button.getClientRects().length > 0;
+    });
     if (!buttons.length) return;
     var first = buttons[0], last = buttons[buttons.length - 1], active = doc.activeElement;
     if (event.shiftKey && active === first) { event.preventDefault(); last.focus(); }

@@ -247,7 +247,8 @@ test('DocPro keeps an active visit on cancellation and saves its local measureme
   await docpro.locator('#height').fill('159');
   await docpro.locator('#weight').fill('48');
   await selectFromDatabase(page, 'Beata');
-  const guard = docpro.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+  // P-WIZYTA-ZMIANA-PACJENTA: another person ends the open visit in one question.
+  const guard = docpro.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
   await expect(guard).toBeVisible({ timeout: 15_000 });
   await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(guard).toBeHidden();
@@ -261,9 +262,11 @@ test('DocPro keeps an active visit on cancellation and saves its local measureme
   if (await directory.isVisible()) await clickDirectoryRow(directory, 'Beata');
   else await selectFromDatabase(page, 'Beata');
   await expect(guard).toBeVisible();
-  await guard.getByRole('button', { name: /^Zapisz.*i wczytaj/ }).click();
+  await guard.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true }).click();
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   await expectOverview(start, ids.b, 'Beata', '41');
+  // Start received the confirmation and loaded Beata without a second question.
+  await expect(start.locator('.vug-backdrop')).toHaveCount(0);
 
   const afterA = await savedVisits(start, ids.a);
   const newVisit = afterA.filter(row => row.visitId === visitId);
@@ -327,7 +330,7 @@ for (const visitKind of ['new', 'edit']) {
     await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
     expect(await current()).toEqual(working);
     await selectFromDatabase(page, 'Beata');
-    const guard = start.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+    const guard = start.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
     await expect(guard).toBeVisible({ timeout: 15_000 });
     await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
     await expect(guard).toBeHidden();

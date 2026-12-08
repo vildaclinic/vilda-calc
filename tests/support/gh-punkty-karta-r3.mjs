@@ -308,6 +308,15 @@ export const historyRows = dialog => dialog.locator('.vpt-ghp-history-row').eval
 
 export const PYTANIE_PRZED_WCZYTANIEM = /^Zapisać (wpisane dane|zmiany) przed wczytaniem/;
 export const ODRZUC_I_WCZYTAJ = /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/;
+// P-WIZYTA-ZMIANA-PACJENTA: przy otwartej wizycie Start pyta jednym oknem o jej zakończenie.
+export const PYTANIE_O_WIZYTE = /^(Najpierw zakończ otwartą wizytę|Zakończ wizytę, zanim otworzysz innego pacjenta)$/;
+const ZAKONCZ_BEZ_ZAPISU = /^(Odrzuć zmiany i przejdź|Zakończ wizytę i przejdź|Zamknij szkic i przejdź)$/;
+// Odpowiedź `akcja` z pytania o niezapisane dane w oknie zakończenia wizyty: zapis albo zakończenie bez zapisu.
+async function odpowiedzWizyty(dialog, akcja) {
+  const zapis = /^\^?Zapisz/.test(typeof akcja === 'string' ? akcja : akcja.source);
+  const zapisz = dialog.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true });
+  await (zapis && await zapisz.isVisible() ? zapisz : dialog.getByRole('button', { name: ZAKONCZ_BEZ_ZAPISU })).click({ timeout: 15_000 });
+}
 // Stan powłoki po kliknięciu wiersza osoby `id` w bazie pacjentów: 'pytanie:<tytuł ramki>' — pytanie o niezapisane dane
 // w widocznej ramce (DocPro albo Start) z aktywnymi przyciskami; 'blad:<tekst>' — pytanie z komunikatem błędu (np. zapis się
 // nie udał); 'wczytana' — Start ma tę osobę jako bieżącą, panel pacjenta należy do niej, baza zamknięta i wczytywanie
@@ -348,7 +357,9 @@ export async function poWyborzeOsoby(page, id, akcja, { timeout = 90_000, komuni
     expect(stan, 'błąd w pytaniu o niezapisane dane').not.toMatch(/^blad:/);
     const ramka = stan.slice('pytanie:'.length), frame = await shellFrame(page, ramka);
     expect(pytania.length, 'pytania o niezapisane dane: ' + [...pytania, ramka].join(', ')).toBeLessThan(3);
-    await frame.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM }).getByRole('button', { name: akcja }).click({ timeout: 15_000 });
+    const wizyta = frame.getByRole('dialog', { name: PYTANIE_O_WIZYTE });
+    if (await wizyta.isVisible()) await odpowiedzWizyty(wizyta, akcja);
+    else await frame.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM }).getByRole('button', { name: akcja }).click({ timeout: 15_000 });
     await expect(frame.locator('.vug-backdrop')).toHaveCount(0, { timeout });
     pytania.push(ramka);
   }
