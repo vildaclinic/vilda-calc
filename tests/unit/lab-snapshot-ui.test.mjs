@@ -255,7 +255,8 @@ const tick = () => new Promise((resolve) => { setTimeout(resolve, 0); });
 const KL_GUARD = 'if(t&&t._vildaLtcGenKl!==LtcGen)return;';
 
 function overlays({ withoutGuard = false } = {}) {
-  let source = authSource.slice(authSource.indexOf('async function Kl('), authSource.indexOf('function Vl('));
+  // Kl kończy się przed Jl (od P-KARTA-BEZ-PDF-SIATEK nie ma już Vl, które stało za nią).
+  let source = authSource.slice(authSource.indexOf('async function Kl('), authSource.indexOf('async function Jl('));
   if (withoutGuard) {
     expect(source).toContain(KL_GUARD);
     source = source.replace(KL_GUARD, '');
