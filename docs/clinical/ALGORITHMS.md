@@ -46046,6 +46046,47 @@ w historii pomiarów (to pomiary z gabinetu). Progi i reguły werdyktów bez zmi
   i bez dziennika (jak dotąd).
 - e2e `tests/e2e/otylosc-siatki.spec.mjs` SI-1…SI-5.
 
+## Masa bez wzrostu na siatkach Karty pacjenta w wieku swojego pomiaru (P-SIATKA-MASA-BEZ-WZROSTU, SW 1.1.709, `vilda_auth_ui.js` 600, 2026-12-08)
+
+**Zgłoszenie właściciela (2026-12-08).** Pacjentka na Wegovy: „+ Nowa wizyta” → Karta → „Leczenie” → „+ Kontynuacja”
+z masą przysłaną przez rodziców → „Zakończ wizytę”. „Leczenie otyłości”, „Status” i siatki w „Analizie” były
+poprawne, ale poglądowa siatka wagi w Karcie (zakładka „Siatki centylowe”) pokazywała nową, niższą masę w wieku
+POPRZEDNIEJ wizyty — dwie kropki masy w jednym wieku.
+
+**Przyczyna.** Siatki Karty rysują bieżący pomiar (masa, wzrost, BMI ostatniego zapisu) w wieku `pa`, a `pa` brały
+z największego wieku na liście wizyt Karty. Ta lista ma tylko pomiary ze wzrostem (`height != null`). Zapis wizyty
+z samą masą (bez wzrostu) jest na osi czasu sejfu, ale nie na tej liście, więc `pa` było wiekiem ostatniej wizyty
+ze wzrostem. Masa nowej wizyty stawała w tamtym wieku obok masy tamtej wizyty. Dotyczy każdej wizyty z samą masą,
+nie tylko leczenia otyłości (wzorzec był już przed P-OTYLOSC-SIATKI). Wpis z „+ Kontynuacja” nie był przyczyną:
+z tego samego miesiąca życia co wizyta jest pomijany (wizyta wygrywa).
+
+**Zmiana.** Gdy bieżący pomiar ma masę, a nie ma wzrostu, jego wiek na siatkach to wiek zapisu (`I`, pełne miesiące
+z wieku zapisanego w wizycie; bez niego — wiek na dzień pomiaru z daty urodzenia). Z tego samego wieku korzystały
+już analiza trajektorii (`currentAgeMonths`), pas leczenia i PDF siatek z Karty. Bieżący pomiar ze wzrostem — bez
+zmian (wiek z listy wizyt). Siatka wzrostu i BMI bez zmian: pomiar bez wzrostu nie ma na nich punktu. Zakres
+„cały okres / 12 / 6 / 3 mies.” i przybliżenie korzystają z tego samego wieku.
+
+**Przypadki syntetyczne** (dane fikcyjne; dziewczynka ur. 20.08.2013; wizyty 12 l. 9 mies. 158 cm / 83,5 kg,
+13 l. 0 mies. 160 / 84,5 (Włączenie Wegovy), 13 l. 1 mies. 160,5 / 84,0; dziś 08.12.2026 = 13 l. 3 mies.):
+
+| Przypadek | Wejście | Oczekiwany wynik (siatka wagi Karty) |
+|---|---|---|
+| MB-1 | Gabinet: nowa wizyta, „+ Kontynuacja” 07.12.2026 79 kg, w formularzu wizyty 79 kg bez wzrostu, „Zakończ wizytę” | punkty 153/83,5, 156/84,5, 157/84,0, **159/79,0** (dotąd 157/79,0); pełne kółko 159/79; wzrost i BMI bez punktu w 159; to samo w zakresie „6 mies.” |
+| MB-2 | ostatni zapis 13 l. 3 mies., 79 kg, bez wzrostu; bez dziennika leczenia | jak MB-1 |
+| MB-3 (kontrola) | ostatni zapis 13 l. 3 mies., 161 cm / 79 kg | jak dotąd: 159/79,0 na wadze, 159/161 na wzroście, 159/30,5 na BMI |
+
+**Wpływ kliniczny.** Zmienia się wyłącznie położenie bieżącego punktu masy na poglądowej siatce wagi w Karcie, gdy
+ostatnia wizyta nie ma wzrostu: punkt stoi w wieku swojego pomiaru, a linia przebiegu prowadzi do niego od
+poprzedniej wizyty. Dotąd siatka sugerowała dwie różne masy w jednym wieku i płaską trajektorię. Centyle, analiza
+trajektorii, „Status”, „Leczenie otyłości”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Poza zakresem (bez zmian).** Starsze wizyty z samą masą (nie ostatnia) nadal nie są na siatkach Karty ani
+w analizie trajektorii, bo lista wizyt Karty ma tylko pomiary ze wzrostem. Pomiar od pacjenta z „+ Kontynuacja”
+z innego miesiąca niż wizyta jest na siatce (romb albo kółko, P-OTYLOSC-SIATKI).
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-1…MB-3 (prawdziwa Karta
+i Gabinet). Na kodzie sprzed zmiany MB-1 i MB-2 nie przechodzą (masa 79 kg w 157 mies.), MB-3 przechodzi.
+
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
 **Decyzje właściciela.** Temat D projektu „Leczenie otyłości — wpisy poza wizytą”: po Karcie pacjenta (P-OTYLOSC-SIATKI)
