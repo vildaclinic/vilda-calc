@@ -37304,6 +37304,10 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
 
+**Uzupełnienie (2026-12-08, test K10a).** Lekarz wybiera inną osobę w bazie pacjentów otwartej w DocPro, a na Starcie jest otwarta nowa wizyta z niezapisanymi zmianami. DocPro pyta oknem „Zakończ wizytę, zanim otworzysz innego pacjenta” (obie osoby: „Teraz otwarta” i „Otworzysz”). Po „Odrzuć zmiany i przejdź” Start pyta jeszcze raz, dawnym oknem „Zapisać zmiany przed wczytaniem?”, o tę samą osobę. Kod robi to celowo: odpowiedź panelu źródłowego kończy wizytę, ale niezapisane zmiany na Starcie są nadal chronione (`guardLeave` w `vilda_home_encounter.js`). Rozstrzyga druga odpowiedź. „Zapisz i wczytaj” na Starcie zapisuje wizytę, choć lekarz wybrał w DocPro odrzucenie, a okno DocPro pisało „Odrzucenie usunie wpisane dane”. Na fikcyjnym sejfie przybył wtedy wpis osoby A (1 → 2). To samo dzieje się bez otwartego okna punktu GH. Test K10a (`tests/e2e/home-gabinet-gh-punkty-docpro.spec.mjs`) od #1222 czekał na dawne okno w DocPro i padał. Teraz odpowiada na nowe okno, sprawdza w nim obie osoby i wymaga dokładnie jednego pytania Startu. Kod bez zmian.
+
+Decyzja właściciela: czy Start ma przyjąć odpowiedź DocPro bez drugiego pytania (odrzucenie odrzuca, zapis zapisuje), czy okno DocPro ma uprzedzać, że Start zapyta o niezapisane zmiany.
+
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
