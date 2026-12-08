@@ -37324,7 +37324,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Treść § 2 pkt 10 w instrukcji EDM.
 
-## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.713, `vilda_home_gabinet_start.js` 23, 2026-12-08)
+## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.714, `vilda_home_gabinet_start.js` 23, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko kolejność trzech kafelków skrótu na ekranie startowym Gabinetu i data na kafelku. Obliczenia, progi, normy, treść wizyt, zapis do sejfu, synchronizacja, kopie i eksport bez zmian. `vilda_vault.js` bez zmian.
 
@@ -37371,7 +37371,7 @@ Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartote
 - `tests/e2e/home-gabinet-overview.spec.mjs` („ostatnio przyjęci w Gabinecie”, 4): opróżnienie prawdziwego indeksu w sejfie, Kosz i usunięcie kart; import karty; trójka ostatnio zapisanych kart z miejscem i fokusem po przewinięciu i powrocie; przypadek syntetyczny wyżej.
 - `tests/e2e/gabinet-wydajnosc-900.spec.mjs` z `tests/support/gabinet-wydajnosc-dane.mjs` i `gabinet-wydajnosc-pomiar.mjs`: trójkę tworzą trzy karty zapisane na końcu (419, 18, 673), sprawdzone odczytem kartoteki; liczniki: jedno ułożenie 900 kart, 0 odczytów wizyt i indeksu, jedno opróżnienie indeksu na dokument.
 
-**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.712 → 1.1.713.
+**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.713 → 1.1.714 (numer 1.1.713 nadał równolegle #1232).
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Usunięcie nieużywanego już kodu indeksu dat wizyt z `vilda_vault.js` (wymaga zmiany w `vilda-source`) — osobny PR.
 
@@ -46211,7 +46211,8 @@ wzrost, BMI, tempo wzrastania, „Status”, PDF i dane w sejfie bez zmian. Decy
 Na kodzie sprzed zmiany MB-4 i MB-5 nie przechodzą (brak punktu 158); z samą listą siatek, bez zmiany porównania,
 MB-5 nie przechodzi (porównanie odczytuje wzrost i BMI w 158 z linii). Korekta dymka: MB-5 i SI-2
 (`otylosc-siatki.spec.mjs`, wzrost przy rombie „… cm ~…c”) nie przechodzą na SW 1.1.710 (dymek „—”). MB-1…MB-3
-i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania).
+i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania) — wycofany w
+P-KARTA-BEZ-PDF-SIATEK (SW 1.1.713, opis w `docs/ZRODLA_ARTEFAKTOW.md`).
 
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
