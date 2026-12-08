@@ -87,7 +87,8 @@ for (const entry of ['Baza pacjentów', 'Gabinet']) {
       expect(await exportChart(frame, 'olaf')).toEqual(['pion']);
       expect((await currentState()).status).toBe('dirty');
       await selectFromDatabase(page, frame, 'Antoni');
-      const guard = frame.getByRole('dialog', { name: 'Zapisać zmiany przed wczytaniem?', exact: true });
+      // P-WIZYTA-ZMIANA-PACJENTA: przy otwartej wizycie z niezapisaną zmianą pyta okno zakończenia wizyty.
+      const guard = frame.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
       await expect(guard).toBeVisible();
       await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
       await expect(frame.locator('#weight')).toHaveValue('42');
