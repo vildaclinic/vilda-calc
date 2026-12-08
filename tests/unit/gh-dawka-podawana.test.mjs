@@ -301,23 +301,23 @@ describe('Increlex: dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg n
 // (decyzja właściciela z P-GH-DAWKA-PODAWANA; SmPC 4.2: każde wstrzyknięcie w inne miejsce). Genotropin poza zakresem
 // jednego wstrzyknięcia — bez podziału (osobna decyzja właściciela), tylko ostrzeżenie dla lekarza po skopiowaniu.
 describe('Zalecenia dla pacjenta i liczba iniekcji w tabeli zapotrzebowania', () => {
-  it('iniekcji = dawki tygodniowe × wstrzyknięcia na dawkę (Ngenla ponad limit jednego wstrzyknięcia)', () => {
+  it('wstrzyknięcia = dawki tygodniowe × wstrzyknięcia na dawkę (Ngenla ponad limit jednego wstrzyknięcia)', () => {
     // 90 dni = ⌈90 / 7⌉ = 13 dawek, 180 dni = 26 dawek (jak dotąd w karcie).
-    expect(E.iniekcje('Ngenla 24 mg', 26.4, 13)).toEqual({ dawek: 13, naDawke: 3, razem: 39, tekst: '39 iniekcji (3 na dawkę)' });
-    expect(E.iniekcje('Ngenla 24 mg', 26.4, 26).tekst).toBe('78 iniekcji (3 na dawkę)');
-    expect(E.iniekcje('Ngenla 60 mg', 33, 13).tekst).toBe('26 iniekcji (2 na dawkę)');
-    expect(E.iniekcje('Ngenla 60 mg', 33.5, 13).tekst).toBe('26 iniekcji (2 na dawkę)');
-    expect(E.iniekcje('Ngenla 24 mg', 12.2, 1).tekst).toBe('2 iniekcje (2 na dawkę)');
+    expect(E.iniekcje('Ngenla 24 mg', 26.4, 13)).toEqual({ dawek: 13, naDawke: 3, razem: 39, tekst: '39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia' });
+    expect(E.iniekcje('Ngenla 24 mg', 26.4, 26).tekst).toBe('78 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia');
+    expect(E.iniekcje('Ngenla 60 mg', 33, 13).tekst).toBe('26 wstrzyknięć: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
+    expect(E.iniekcje('Ngenla 60 mg', 33.5, 13).tekst).toBe('26 wstrzyknięć: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
+    expect(E.iniekcje('Ngenla 24 mg', 12.2, 1).tekst).toBe('2 wstrzyknięcia: dawka raz w tygodniu, w 2 wstrzyknięciach tego samego dnia');
     // Jedno wstrzyknięcie na dawkę — liczba jak dotąd, z odmianą.
-    expect(E.iniekcje('Ngenla 60 mg', 26.5, 13)).toEqual({ dawek: 13, naDawke: 1, razem: 13, tekst: '13 iniekcji' });
-    expect(E.iniekcje('Ngenla 24 mg', 12, 1).tekst).toBe('1 iniekcja');
-    expect(E.iniekcje('Ngenla 24 mg', 12, 3).tekst).toBe('3 iniekcje');
-    expect(E.iniekcje('Ngenla 24 mg', 12, 12).tekst).toBe('12 iniekcji');
-    expect(E.iniekcje('Ngenla 24 mg', 12, 22).tekst).toBe('22 iniekcje');
+    expect(E.iniekcje('Ngenla 60 mg', 26.5, 13)).toEqual({ dawek: 13, naDawke: 1, razem: 13, tekst: '13 wstrzyknięć' });
+    expect(E.iniekcje('Ngenla 24 mg', 12, 1).tekst).toBe('1 wstrzyknięcie');
+    expect(E.iniekcje('Ngenla 24 mg', 12, 3).tekst).toBe('3 wstrzyknięcia');
+    expect(E.iniekcje('Ngenla 24 mg', 12, 12).tekst).toBe('12 wstrzyknięć');
+    expect(E.iniekcje('Ngenla 24 mg', 12, 22).tekst).toBe('22 wstrzyknięcia');
     // Bez reguły podziału (Genotropin ponad limit) i nieznany preparat: jedno wstrzyknięcie na dawkę.
     expect(E.iniekcje('Genotropin 5,3 mg', 1.6, 13).naDawke).toBe(1);
-    expect(E.iniekcje('Nieznany', 30, 13).tekst).toBe('13 iniekcji');
-    expect(E.iniekcje('Ngenla 24 mg', 26.4, 0).tekst).toBe('0 iniekcji');
+    expect(E.iniekcje('Nieznany', 30, 13).tekst).toBe('13 wstrzyknięć');
+    expect(E.iniekcje('Ngenla 24 mg', 26.4, 0).tekst).toBe('0 wstrzyknięć');
   });
 
   it('linia o podziale dawki w zaleceniach: równe części w krokach, każde wstrzyknięcie w inne miejsce', () => {
