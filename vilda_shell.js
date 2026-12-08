@@ -1680,10 +1680,13 @@ function Sn_homePatient(kind,id,options,ownSaveCurrent){
         if(source.document.querySelector(".vug-backdrop")){finish(false);return}
         // P-WIZYTA-ZMIANA-PACJENTA: the visit open in Start is ended in this pane's
         // single question. Start then loads the next person without asking again.
+        // A discard answered here is handed to Start too (decyzja właściciela 2026-12-08).
         Sn_visitSwitch(id,options.intent,request).then(function(visit){
           if(!current()||source.document.querySelector(".vug-backdrop")){finish(false);return}
           source.VildaUnsavedGuard.run({reason:"load",openVisit:visit||void 0,
-            onProceed:function(){if(visit)request.visitEnd=visit;navigate()},onCancel:function(){finish(false)}});
+            onProceed:function(){if(visit)request.visitEnd=visit;navigate()},
+            onDiscard:function(shown){if(visit){request.visitEnd=visit;try{visit.confirmDiscard?.(shown)}catch{}}navigate()},
+            onCancel:function(){finish(false)}});
         },function(){finish(false)});
         return;
       }

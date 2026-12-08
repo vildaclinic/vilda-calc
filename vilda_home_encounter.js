@@ -259,7 +259,12 @@
       target = {name: [header?.firstName, header?.lastName].filter(Boolean).join(' ') || header?.name || 'Wybrany pacjent',
         meta: birthLine(header?.dobISO, ageText(header?.dobISO)), note: options.intent === 'new' ? 'Nowa wizyta' : ''};
     }
-    return Object.freeze({
+    // Start's unsaved state as the question about this visit is asked. A discard
+    // answered there applies only while Start still holds exactly this content.
+    let asked;
+    try { asked = w.VildaSaveStatusIndicator?.getCurrentDecision?.() || null; } catch (_) { asked = null; }
+    const askedScope = asked?.ready === true ? asked.scope : null;
+    const descriptor = Object.freeze({
       patientId: scope.patientId, visitId, mode,
       draft: mode === 'new' && !scope.snapshotId,
       current: {name: identity?.displayName || scope.patientName || 'Otwarta wizyta',
@@ -268,18 +273,42 @@
       onReturn() {
         try { options.onReturn?.(); } catch (_) {}
         w.setTimeout(returnToVisit, 0);
+      },
+      // The pane that asked records that the clinician discarded what its
+      // question named: unsaved changes (changes) and an unsaved Klirens (clcr).
+      confirmDiscard(shown) {
+        if (isCurrent() && askedScope) {
+          switchDiscards.set(descriptor, Object.freeze({changes: shown?.changes === true, clcr: shown?.clcr === true, scope: askedScope}));
+        }
       }
     });
+    return descriptor;
+  }
+  // P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-08): Start honours the
+  // answer given in the pane that asked, for the same patient, the same visit and
+  // the same unsaved content. A discard there discards here as well; anything
+  // that question did not name is still guarded by Start's own one.
+  const switchDiscards = new WeakMap();
+  function discardedInSwitch(confirmed) {
+    const shown = switchDiscards.get(confirmed), status = w.VildaSaveStatusIndicator;
+    if (!shown || typeof status?.isSameDecisionContent !== 'function') return false;
+    let decision;
+    try { decision = status.getCurrentDecision() || null; } catch (_) { decision = null; }
+    if (decision?.ready !== true) return false;
+    const named = decision.state === 'dirty' ? shown.changes : decision.state === 'saved' && shown.clcr;
+    try { return named && status.isSameDecisionContent(shown.scope) === true; } catch (_) { return false; }
   }
   async function guardLeave(modalOwner, patientId, transition, choice) {
     const guard = w.VildaUnsavedGuard;
     if (!guard || typeof guard.run !== 'function') return false;
     if (d.querySelector('.vug-backdrop, .vug[role="dialog"]')) return false;
     // A pane that already ended this visit (the shell's source-pane question)
-    // passes its own confirmation. Unsaved changes in Start are still guarded.
+    // passes its own confirmation. A discard answered there needs no second
+    // question; unsaved changes that question did not name are still guarded.
     const confirmed = transition?.visitEnd;
     const ended = !!confirmed && typeof confirmed.isCurrent === 'function' && confirmed.isCurrent() &&
       confirmed.patientId === working?.patientId && confirmed.visitId === working?.visitId;
+    if (ended && discardedInSwitch(confirmed)) return true;
     const openVisit = ended ? null : await describeVisitSwitch(patientId, {intent: choice, onReturn: transition?.onVisitReturn});
     if (d.querySelector('.vug-backdrop, .vug[role="dialog"]')) return false;
     return new Promise(resolve => {
