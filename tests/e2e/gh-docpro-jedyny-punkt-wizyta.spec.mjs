@@ -1,20 +1,21 @@
-// P-GH-JEDYNY-DOCPRO: jedyny punkt leczenia GH w monitorze DocPro przy otwartej wizycie Gabinetu (powłoka app.html).
-// Zapis wizyty nie utrwala pustej listy (sonda K0, C3): punkt usunięty w DocPro wracał po „Zakończ wizytę” bez
-// komunikatu. Monitor zachowuje się jak Karta (decyzja właściciela 11 A): „Usuń” przy jedynym punkcie nieaktywny
-// z powodem, próba usunięcia — odmowa, lista bez zmian. Przy dwóch punktach usuwanie działa, a pozostały punkt
-// dostaje blokadę. Poza otwartą wizytą (samodzielny DocPro) usunięcie ostatniego punktu zostaje — pilnuje tego
-// gh-punkty-charakterystyka.spec.mjs. Osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
+// P-GH-PUSTA-LISTA-WIZYTA: jedyny punkt leczenia GH w monitorze DocPro przy otwartej wizycie Gabinetu (powłoka app.html).
+// Do tej poprawki zapis wizyty dopełniał pustą listę punktem z sesji głównej (sonda K0, C3): punkt usunięty w DocPro wracał
+// po „Zakończ wizytę” bez komunikatu, więc krok 1 (P-GH-JEDYNY-DOCPRO, SW 1.1.707) blokował „Usuń” przy jedynym punkcie.
+// Od naprawy zapisu blokady nie ma: usunięcie jedynego punktu działa jak każdego innego, a zakończona wizyta ma pustą listę —
+// w nowej wizycie (także „Włączenie leczenia” dodane w Karcie w tej wizycie i usunięte w DocPro: bez naprawy punkt wracał
+// po „Zakończ wizytę”) i w edycji zapisanej. Poza otwartą wizytą przyciski blokuje strażnik podglądu wizyty DocPro, a samodzielny
+// DocPro usuwa ostatni punkt jak dotąd (gh-punkty-charakterystyka.spec.mjs). Osoby i punkty leczenia są fikcyjne; sejf
+// efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { BLOCK, DIALOG, HEADER, NATIVE, TREATMENT, quiet } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-03T10:00:00Z' });
 test.setTimeout(240_000);
 
 const PO_PRZEJSCIU_MS = 2600; // the target pane restores the shared state and the main session after a switch
-const POWOD = 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane przez „Edytuj”.';
-const ODMOWA = 'Nie usunięto: jedynego punktu na liście nie można usunąć.';
 const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay) => ({ id, type, ageYears, ageMonths, weight, height,
   boneAge: null, dose: mgPerDay / weight, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null,
   igf1Unit: 'ng/mL', igf1DaysSinceDose: null, doseAbs: mgPerDay });
@@ -56,12 +57,11 @@ async function openMonitor(docpro) {
   await monitor.click();
 }
 const removeButton = (docpro, id) => docpro.locator(`#ghTherapyTbody .delete-gh-pt-btn[data-id="${id}"]`);
-const editButton = (docpro, id) => docpro.locator(`#ghTherapyTbody .edit-gh-pt-btn[data-id="${id}"]`);
-const lists = docpro => docpro.evaluate(() => [(window.ghTherapyPoints || []).map(p => p.id),
+const lists = frame => frame.evaluate(() => [(window.ghTherapyPoints || []).map(p => p.id),
   (window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []) || []).map(p => p.id)]);
-const visitPoints = (frame, patientId, visitId) => frame.evaluate(async ({ patientId, visitId }) => {
+const visitRow = (frame, patientId, visitId) => frame.evaluate(async ({ patientId, visitId }) => {
   const row = (await window.VildaVault.getPatientVisits(patientId)).find(item => item.visitId === visitId);
-  return row ? (row.payload.ghTherapyPoints || []).map(p => p.id) : null;
+  return row ? { rev: row.rev || 0, points: (row.payload.ghTherapyPoints || []).map(p => p.id) } : null;
 }, { patientId, visitId });
 
 async function setup(page, points) {
@@ -76,10 +76,34 @@ async function setup(page, points) {
   await openPatientOverview(fixture.frame, fixture.ids.a);
   return { start: fixture.frame, id: fixture.ids.a };
 }
-async function newVisit(page, start, id) {
+async function newVisit(start, id) {
   await openVisitAnalysis(start, 'new');
   await measure(start, '160.4', '47.6');
   return start.evaluate(pid => window.VildaHomeEncounter.state(pid).visitId, id);
+}
+// „Edytuj wizytę” najnowszej zapisanej wizyty (z historii wizyt).
+async function editLatestVisit(start, id) {
+  await openVisitAnalysis(start, 'restore');
+  await expect.poll(() => start.evaluate(pid => window.VildaHomeEncounter.state(pid).mode, id), { timeout: 30_000 }).toBe('edit');
+  return start.evaluate(pid => window.VildaHomeEncounter.state(pid).visitId, id);
+}
+// Pacjent bez punktów: Karta → Leczenie → nowe leczenie GH → „Włącz leczenie z tej wizyty” z dawką 0,7 mg/d.
+async function startTreatmentInKarta(start) {
+  await start.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await start.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
+  await start.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await start.locator('#vhomePatientTreatmentChooser').getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }).click();
+  await start.locator(BLOCK).getByRole('button', { name: 'Włącz leczenie z tej wizyty' }).click();
+  const dialog = start.locator(DIALOG);
+  await dialog.getByLabel('Dawka podawana (mg/dobę)').pressSequentially('0,7');
+  await dialog.getByRole('button', { name: 'Zapisz Włączenie', exact: true }).click();
+  await expect(start.locator(DIALOG)).toHaveCount(0);
+}
+async function removeInDocpro(docpro, pointId) {
+  await expect(removeButton(docpro, pointId)).toBeEnabled();
+  await removeButton(docpro, pointId).click();
+  await docpro.locator('#ghDeleteOverlay').getByRole('button', { name: 'Usuń', exact: true }).click();
+  await expect(docpro.locator('#ghDeleteOverlay')).toHaveCount(0);
 }
 async function finishInDocpro(docpro, start, id, visitId) {
   // „Zakończ wizytę” w DocPro tuż po wejściu odmawia („Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej
@@ -93,67 +117,76 @@ async function finishInDocpro(docpro, start, id, visitId) {
   }).toPass({ timeout: 90_000 });
 }
 
-test('jedyny punkt: podgląd bez blokady monitora, w otwartej wizycie „Usuń” nieaktywny z powodem, próba usunięcia — odmowa bez zmiany listy; „Zakończ wizytę” zapisuje punkt', async ({ page }) => {
+test('nowa wizyta: jedyny punkt — „Usuń” aktywny, usunięcie opróżnia listę, „Zakończ wizytę” zapisuje wizytę bez punktów; punkt nie wraca', async ({ page }) => {
   const { start, id } = await setup(page, [W]);
 
-  // Podgląd kartoteki (bez otwartej wizyty): przyciski blokuje strażnik wizyty DocPro, nie reguła jedynego punktu.
+  // Podgląd kartoteki (bez otwartej wizyty): przyciski blokuje strażnik wizyty DocPro.
   let docpro = await go(page, 'DocPro');
   await professionalModule(docpro, 'browse');
   await openMonitor(docpro);
   await expect(removeButton(docpro, W.id)).toBeDisabled();
   await expect(removeButton(docpro, W.id)).toHaveAttribute('data-docpro-visit-readonly', '');
-  await expect(removeButton(docpro, W.id)).not.toHaveAttribute('data-gh-jedyny-punkt');
 
-  // Nowa wizyta na Starcie przy narysowanej już tabeli DocPro: blokada po zmianie trybu wizyty.
+  // Nowa wizyta na Starcie przy narysowanej już tabeli DocPro: „Usuń” jedynego punktu aktywny, bez powodu blokady.
   await go(page, 'Start');
   await openPatientOverview(start, id);
-  const visitId = await newVisit(page, start, id);
+  const visitId = await newVisit(start, id);
   docpro = await go(page, 'DocPro');
   await professionalModule(docpro, 'edit');
   await openMonitor(docpro);
-  const remove = removeButton(docpro, W.id);
-  await expect(remove).toBeDisabled();
-  await expect(remove).toHaveAttribute('data-gh-jedyny-punkt', '');
-  await expect(remove).toHaveAccessibleDescription(POWOD);
-  await expect(remove).not.toHaveAttribute('data-docpro-visit-readonly');
-  await expect(editButton(docpro, W.id)).toBeEnabled();
-
-  // Przycisk aktywny mimo reguły (stan sprzed odświeżenia; monitor przywraca blokadę od razu, więc odblokowanie
-  // i kliknięcie w jednym kroku): odmowa, bez okna potwierdzenia, lista bez zmian.
-  await remove.evaluate(button => { button.disabled = false; button.click(); });
-  await expect(docpro.locator('#ghInfoOverlay')).toContainText(ODMOWA);
-  await expect(docpro.locator('#ghDeleteOverlay')).toHaveCount(0);
-  expect(await lists(docpro)).toEqual([[W.id], [W.id]]);
-  await expect(remove).toBeDisabled();
-  await docpro.locator('#ghInfoOverlay').getByRole('button', { name: 'OK', exact: true }).click();
-  await expect(docpro.locator('#ghInfoOverlay')).toHaveCount(0);
+  await expect(removeButton(docpro, W.id)).not.toHaveAttribute('data-docpro-visit-readonly');
+  await expect(removeButton(docpro, W.id)).not.toHaveAttribute('title');
+  await removeInDocpro(docpro, W.id);
+  await expect.poll(() => lists(docpro)).toEqual([[], []]);
 
   await finishInDocpro(docpro, start, id, visitId);
-  expect(await visitPoints(start, id, visitId), 'zapisana wizyta z punktem').toEqual([W.id]);
-  // Po zakończeniu wizyty reguła schodzi, a przyciski blokuje znowu strażnik podglądu.
-  await expect(remove).not.toHaveAttribute('data-gh-jedyny-punkt');
-  await expect(remove).toHaveAttribute('data-docpro-visit-readonly', '');
-  await expect(remove).toBeDisabled();
+  expect(await visitRow(start, id, visitId), 'zakończona wizyta bez punktów').toMatchObject({ points: [] });
+  // Lista robocza Startu po zakończeniu wizyty — pusta (sesja główna nie przywraca usuniętego punktu).
+  await expect.poll(() => lists(start)).toEqual([[], []]);
+  await expect.poll(() => start.evaluate(() => window.VildaPersistence.readMainSession()?.ghTherapyPoints || [])).toEqual([]);
 });
 
-test('dwa punkty w otwartej wizycie: usunięcie jednego działa, pozostały dostaje „Usuń” nieaktywny z powodem; zapis wizyty z jednym punktem', async ({ page }) => {
-  const { start, id } = await setup(page, [W, K]);
-  const visitId = await newVisit(page, start, id);
+test('pacjent bez punktów: „Włączenie leczenia” dodane w Karcie w nowej wizycie, usunięte w DocPro — „Zakończ wizytę” zapisuje wizytę bez punktów, punkt nie wraca', async ({ page }) => {
+  const { start, id } = await setup(page, []);
+  const visitId = await newVisit(start, id);
+  await quiet(start, id);
+  await startTreatmentInKarta(start);
+  await expect.poll(async () => (await visitRow(start, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(1);
+  const saved = await visitRow(start, id, visitId), added = saved.points[0];
+
   const docpro = await go(page, 'DocPro');
   await professionalModule(docpro, 'edit');
   await openMonitor(docpro);
-  for (const pointId of [W.id, K.id]) {
-    await expect(removeButton(docpro, pointId)).toBeEnabled();
-    await expect(removeButton(docpro, pointId)).not.toHaveAttribute('data-gh-jedyny-punkt');
-  }
+  await removeInDocpro(docpro, added);
+  await expect.poll(() => lists(docpro)).toEqual([[], []]);
 
-  await removeButton(docpro, K.id).click();
-  await docpro.locator('#ghDeleteOverlay').getByRole('button', { name: 'Usuń', exact: true }).click();
-  await expect(docpro.locator('#ghDeleteOverlay')).toHaveCount(0);
+  // Bez P-GH-PUSTA-LISTA-WIZYTA zakończona wizyta miała tu znowu punkt (rewizja + 1), a lista robocza wracała do [punkt].
+  await finishInDocpro(docpro, start, id, visitId);
+  const finished = await visitRow(start, id, visitId);
+  expect(finished.points, 'zakończona wizyta bez punktów').toEqual([]);
+  expect(finished.rev, 'nowa wersja tej wizyty').toBeGreaterThan(saved.rev);
+  await expect.poll(() => lists(start)).toEqual([[], []]);
+  await expect.poll(() => lists(docpro)).toEqual([[], []]);
+});
+
+test('edycja zapisanej wizyty: usunięcie obu punktów po kolei (ostatni też) — „Zakończ wizytę” zapisuje nową wersję tej wizyty bez punktów', async ({ page }) => {
+  const { start, id } = await setup(page, [W, K]);
+  const visitId = await editLatestVisit(start, id);
+  const before = await visitRow(start, id, visitId);
+  expect(before.points).toEqual([W.id, K.id]);
+  const docpro = await go(page, 'DocPro');
+  await professionalModule(docpro, 'edit');
+  await openMonitor(docpro);
+
+  await removeInDocpro(docpro, K.id);
   await expect.poll(() => lists(docpro)).toEqual([[W.id], [W.id]]);
-  await expect(removeButton(docpro, W.id)).toBeDisabled();
-  await expect(removeButton(docpro, W.id)).toHaveAccessibleDescription(POWOD);
+  await expect(removeButton(docpro, W.id)).not.toHaveAttribute('title');
+  await removeInDocpro(docpro, W.id);
+  await expect.poll(() => lists(docpro)).toEqual([[], []]);
 
   await finishInDocpro(docpro, start, id, visitId);
-  expect(await visitPoints(start, id, visitId), 'zapisana wizyta bez usuniętego punktu').toEqual([W.id]);
+  const after = await visitRow(start, id, visitId);
+  expect(after.points, 'zakończona edycja bez punktów').toEqual([]);
+  expect(after.rev, 'nowa wersja tej samej wizyty').toBeGreaterThan(before.rev);
+  await expect.poll(() => lists(start)).toEqual([[], []]);
 });

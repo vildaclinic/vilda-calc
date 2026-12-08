@@ -5212,6 +5212,35 @@ i `vilda_advanced_growth.js` są bez zmian. Każde wstawienie ma komentarz `P-GH
 
 Testy: `tests/e2e/gh-docpro-edycja-lustro-spozycia.spec.mjs`, `tests/unit/gh-edycja-lustro-spozycia.test.mjs`.
 
+## Łatka P-GH-PUSTA-LISTA-WIZYTA — zapis wizyty utrwala pustą listę punktów GH (`vilda_data_import_export.js` 143 → 144, 2026-12-08)
+
+Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-PUSTA-LISTA-WIZYTA (podwpis P-GH-PUNKTY-KARTA).
+Zmiana wyłącznie w czytelnym obszarze `mergeMainSessionOwnedFields` (scalanie formularza z sesją główną: rzut zapisu
+wizyty `prepareNativeSaveCarry` → `projectCurrentOwnedFields` i `captureCurrentUserDataReadOnly` z `base`); zminifikowana
+część pliku bez zmian. Wstawienie ma komentarz `P-GH-PUSTA-LISTA-WIZYTA`.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| `mergeMainSessionOwnedFields`, blok „Therapy monitors initialize window lists to [] …” | Na liście par lista–klucz modułu dopisana pierwsza para `["ghTherapyPoints","GH_THERAPY_POINTS"]` (obok otyłości i bisfosfonianów) | Pusta lista GH w formularzu i pusty klucz modułu to prawdziwe usunięcie: lista nie trafia do scalenia z sesją (`Et`), więc sesja nie dopełnia jej usuniętym punktem. Bez klucza modułu albo z punktami w module — dawne dopełnienie z sesji. |
+
+```js
+// mergeMainSessionOwnedFields(target, source, previous) — przed scaleniem `incoming` (kopia sesji) do `target` (formularz):
+for (const [lista, klucz] of [['ghTherapyPoints', 'GH_THERAPY_POINTS'],          // P-GH-PUSTA-LISTA-WIZYTA
+                              ['obesityTherapyPoints', 'OBESITY_THERAPY_POINTS'],
+                              ['bisphosTherapyPoints', 'BISPHOS_THERAPY_POINTS']]) {
+  const zModulu = persistence.readModuleJSON(klucz, null), wFormularzu = target[lista];
+  if (Array.isArray(zModulu) && zModulu.length === 0 && Array.isArray(wFormularzu) && wFormularzu.length === 0) {
+    delete incoming[lista];            // jawne usunięcie — bez dopełnienia z sesji
+  }
+}
+```
+
+Testy: `tests/unit/main-session-owned-sections.test.mjs` („visit-save projection of the GH list”),
+`tests/e2e/home-gabinet-gh-punkty-edycja.spec.mjs` (rejestr własnych zmian, pacjent bez punktów),
+`tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs`.
+
 ## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.689, 2026-12-04)
 
 `vilda_home_dialog_history.js` i `vilda_home_gabinet.js` są czytelne i zmieniają się wprost. Koordynator zapamiętuje

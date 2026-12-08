@@ -2012,9 +2012,12 @@ function mergeMainSessionOwnedFields(target,source,previous){
   // key. Keep their historical merge fallback; an explicit empty module and
   // empty collector together prove a real clear. GH has its existing module
   // authority immediately after this merge in saveMainSessionNow.
+  /* P-GH-PUSTA-LISTA-WIZYTA (2026-12-08): GH ma ten sam dowod wyczyszczenia. Bez niego zapis wizyty (prepareNativeSaveCarry,
+     projectCurrentOwnedFields) dopelnial pusta liste punktow GH lista z sesji glownej (Et) i usuniety ostatni punkt wracal
+     do zapisanej wizyty - w Karcie (Gabinet) i w DocPro. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUSTA-LISTA-WIZYTA. */
   const persistence=Z();
   if(persistence&&typeof persistence.readModuleJSON==="function"){
-    [["obesityTherapyPoints","OBESITY_THERAPY_POINTS"],["bisphosTherapyPoints","BISPHOS_THERAPY_POINTS"]].forEach(function(binding){
+    [["ghTherapyPoints","GH_THERAPY_POINTS"],["obesityTherapyPoints","OBESITY_THERAPY_POINTS"],["bisphosTherapyPoints","BISPHOS_THERAPY_POINTS"]].forEach(function(binding){
       try{
         const points=persistence.readModuleJSON(binding[1],null),current=target[binding[0]];
         if(Array.isArray(points)&&points.length===0&&Array.isArray(current)&&current.length===0)remove(incoming,[binding[0]]);

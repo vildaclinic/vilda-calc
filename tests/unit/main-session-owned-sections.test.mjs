@@ -290,6 +290,34 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(h.main()[field]).toEqual([]);
   });
 
+  // P-GH-PUSTA-LISTA-WIZYTA (2026-12-08): zapis wizyty rzutuje formularz na sesję główną (prepareNativeSaveCarry →
+  // projectCurrentOwnedFields, ta sama ścieżka co captureCurrentUserDataReadOnly z `base`). Pusta lista GH w formularzu
+  // i pusty klucz modułu GH_THERAPY_POINTS to prawdziwe usunięcie — sesja nie dopełnia listy usuniętym punktem. Bez klucza
+  // albo z punktami w module — dawne dopełnienie z sesji (monitor startuje z [] przed odczytem modułu).
+  it.each([
+    ['empty module key and empty collector — explicit clear', [], [], []],
+    ['missing module key — historical session fallback', undefined, [], [{ id: 'fictional-gh-session', ageMonths: 120 }]],
+    ['module with points — no proof of a clear', [{ id: 'fictional-gh-module', ageMonths: 121 }], [],
+      [{ id: 'fictional-gh-session', ageMonths: 120 }]],
+    ['empty module key, nonempty collector — the form wins', [], [{ id: 'fictional-gh-form', ageMonths: 122 }],
+      [{ id: 'fictional-gh-form', ageMonths: 122 }]],
+  ])('visit-save projection of the GH list: %s', (_name, module, collected, expected) => {
+    const source = record(), h = harness(); h.load(source);
+    h.modules.clear();
+    if (module) h.modules.set('GH_THERAPY_POINTS', module);
+    h.win.ghTherapyPoints = clone(collected);
+    const base = { ...h.main(), ghTherapyPoints: [{ id: 'fictional-gh-session', ageMonths: 120 }] };
+    expect(h.api.captureCurrentUserDataReadOnly({ base }).ghTherapyPoints).toEqual(expected);
+    // Obesity and bisphos lists had this rule already; the projection treats all three lists alike.
+    for (const [field, key] of [['obesityTherapyPoints', 'OBESITY_THERAPY_POINTS'], ['bisphosTherapyPoints', 'BISPHOS_THERAPY_POINTS']]) {
+      h.modules.clear();
+      if (module) h.modules.set(key, module);
+      h.win[field] = clone(collected);
+      const other = { ...h.main(), [field]: [{ id: 'fictional-gh-session', ageMonths: 120 }] };
+      expect(h.api.captureCurrentUserDataReadOnly({ base: other })[field], field).toEqual(expected);
+    }
+  });
+
   it('a nonempty current therapy list remains current when no module key exists', () => {
     const source = record(), h = harness(); h.load(source);
     h.modules.clear();
