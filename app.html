@@ -67,6 +67,16 @@
   <meta charset="utf-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover" />
   <link rel="manifest" href="manifest.json">
+  <!-- P-POWLOKA-DOMYSLNA: the home-screen app is now usually added from the shell, so it carries the icon and
+       the name that index.html gives iOS. The status bar and theme colour stay as they were for the shell.
+       Relative icon paths work at the domain root and under /vilda-calc/. -->
+  <meta name="apple-mobile-web-app-title" content="Waga i wzrost">
+  <link rel="apple-touch-icon" sizes="120x120" href="pwa-icons/icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="pwa-icons/icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="pwa-icons/icon-167x167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="pwa-icons/icon-180x180.png">
+  <link rel="icon" type="image/png" sizes="48x48" href="pwa-icons/icon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="pwa-icons/icon-96x96.png">
   <title>Vilda — aplikacja</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
@@ -106,7 +116,7 @@
 <script defer src="vilda_html.js?v=5"></script>
 <script defer src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script defer src="vilda_session_bridge.js?v=295"></script>
+<script defer src="vilda_session_bridge.js?v=296"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=19"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -168,7 +178,7 @@
 <script defer src="vilda_ui_intents.js?v=5"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=597"></script>
+<script defer src="vilda_auth_ui.js?v=598"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
@@ -181,13 +191,13 @@
 <script defer src="vilda_pro_access.js?v=13"></script>
 
   <script src="lucide.min.js?v=1" defer></script>
-  <script src="ios26-ui.js?v=49" defer></script>
+  <script src="ios26-ui.js?v=50" defer></script>
 <link rel="stylesheet" href="vilda_patient_documents.css?v=5">
-<script defer src="vilda_chrome.js?v=386"></script>
+<script defer src="vilda_chrome.js?v=388"></script>
 <script defer src="vilda_terms_gate.js?v=1"></script>
 <script defer src="vilda_tab_guard.js?v=5"></script>
 <script defer src="vilda_save_feedback.js?v=1"></script>
-<script defer src="vilda_shell.js?v=103"></script>
+<script defer src="vilda_shell.js?v=104"></script>
 <script defer src="vilda_frame_sync.js?v=4"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">

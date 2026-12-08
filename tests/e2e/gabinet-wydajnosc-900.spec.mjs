@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { signIn } from '../support/bezczynnosc-karta.mjs';
-import { createFictionalAccount, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { expectShellSignIn, shellDocument, signIn, unlockedVaults } from '../support/bezczynnosc-karta.mjs';
+import { createFictionalAccount, renewFictionalPlan, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { seedGabinetPerformanceData } from '../support/gabinet-wydajnosc-dane.mjs';
 import { installGabinetMetrics } from '../support/gabinet-wydajnosc-pomiar.mjs';
@@ -269,14 +269,18 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
     });
 
     const unlocked = await measure('Blokada i ponowne odblokowanie konta', async () => {
+      const shell = await shellDocument(page);
       await page.evaluate(() => window.VildaVault.lock('manual'));
+      // The shell reloads at Start with the sign-in screen (P-BLOKADA-POWLOKI): every earlier pane
+      // document goes with the old shell document, and nothing in the new one is unlocked.
+      await expectShellSignIn(page, shell);
       await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({ timeout: uiTimeout });
-      await expect(page.locator('iframe.app-pane')).toHaveCount(0);
-      await expect(recentRows(page)).toHaveCount(0);
+      expect((await unlockedVaults(page)).some(Boolean)).toBe(false);
+      // The locked Start pane lists no recent patients (the locked standalone page did not either).
+      await expect(recentRows(await shellFrame(page))).toHaveCount(0);
       await signIn(page);
-      if (new URL(page.url()).pathname.endsWith('/index.html')) {
-        await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded' });
-      }
+      // The manual lock removed the stored fictional plan; the earlier fresh document set it again on start.
+      await renewFictionalPlan(page);
       frame = await restoreShellStart(page);
       milestones.sessionUnlockedMs = await meter.mark();
       await enterOffice();

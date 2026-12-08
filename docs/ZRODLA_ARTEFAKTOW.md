@@ -5347,3 +5347,65 @@ dla pierwszego wystąpienia każdego SHA-256. Dalsze adresy o tym samym skrócie
 te bajty przez pole `source: null`. Worker sprawdza skrót całego pakietu, każdy adres oraz
 skrót pełnej treści, zanim zapisze którykolwiek moduł. Dotychczasowe wydania pobierają
 swoje przypięte archiwa w formacie 1. Wersje nadaje `npm run podbij-wersje` względem `origin/audyt`.
+
+## Łatka P-WYJSCIE-W-APLIKACJI — „Wychodzę” w DocPro zostaje w aplikacji (`vilda_professional_module.js` 16 → 17, 2026-12-05, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „„Wychodzę” w DocPro i ikony stron zostają w aplikacji” (P-WYJSCIE-W-APLIKACJI). W artefakcie zmienia się jeden dokładny ciąg: obsługa przycisku `#professionalExitBtn` w oknie potwierdzenia (`$e`).
+
+```js
+// vilda_professional_module.js
+//    było:  function f(){l();try{window.location.href="/"}catch{window.location.pathname="/"}}
+//    jest:  function f(){/* P-WYJSCIE-W-APLIKACJI … */var h=null,s=null;try{var w=window.parent;w&&w!==window&&w.VildaShell&&typeof w.VildaShell.navigate=="function"&&(h=w,s=w.VildaShell)}catch{h=null,s=null}if(s){try{s.navigate("start",String(h.location.hash||"")!=="#/start");return}catch{}try{h.location.hash="/start"}catch{}return}l();try{window.location.href="index.html"}catch{}}
+```
+
+Nazwy z artefaktu: `l` — chowa okno potwierdzenia i zdejmuje nasłuchy przycisków, `f` — „Wychodzę”, `c` — „Potwierdzam”. Wywołanie `navigate("start", push)` jest tym samym, którego używa marka w `vilda_chrome.js`.
+
+**Granice.** „Potwierdzam”, zapis daty potwierdzenia i warunek 30 dni bez zmian. W panelu powłoki okno potwierdzenia zostaje otwarte (bez `l()`), więc po powrocie do DocPro aplikacja pyta ponownie, a panel nie opuszcza swojego dokumentu. Przypina to `tests/unit/sciezki-wzgledne.test.mjs` i `tests/e2e/docpro-wychodze.spec.mjs`.
+
+## Łatka P-BLOKADA-POWLOKI — blokada w powłoce zostawia kartę w app.html (`vilda_auth_ui.js` 597 → 598, 2026-12-03, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Blokada w powłoce zostawia kartę w app.html”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej `vilda_auth_ui.js` zmienia się jeden dokładny ciąg.
+
+```js
+// vilda_auth_ui.js — czytelny blok między komentarzem nad „function vildaEndTabSession(reason){” a tą funkcją
+function vildaShellHostDocument() { /* dokument główny (i.top === i) z API powłoki (i.VildaShell) albo z klasą
+  vilda-shell-host na <html> (app.html dodaje ją synchronicznie w <head>); każdy dostęp w try/catch → false */ }
+function vildaReloadShellAtStart(location) { /* i.history.replaceState(null, "", pathname + search + "#/start")
+  (błąd pomijany), potem location.reload() — sama zmiana kotwicy nie tworzy nowego dokumentu */ }
+
+// vilda_auth_ui.js, część zminifikowana — dokładny ciąg w nasłuchu onLock w Ei, występuje raz:
+//    było:  if(a==="manual"||a==="idle"){var r=i.location;if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+//    jest:  if(a==="manual"||a==="idle"){var r=i.location;if(vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+```
+
+Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `r` — `i.location`.
+
+**Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 103 → 104, `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Strona główna otwiera się w powłoce aplikacji”. W trzech artefaktach zmieniają się dokładne ciągi opisane niżej, bez ponownej minifikacji.
+
+```js
+// vilda_shell.js — „Otwórz bezpośrednio” na ekranie błędu panelu (Lt):
+//    było:  n&&n.addEventListener("click",function(){try{a.location.href=d[y(c)].dockPath}catch{}})
+//    jest:  n&&n.addEventListener("click",function(){try{var p=d[y(c)].dockPath;/* P-POWLOKA-DOMYSLNA: … */a.location.href=p==="index.html"?"index.html?standalone=1":p}catch{}})
+// vilda_shell.js — start powłoki (pt), zaraz po zdjęciu klasy js-loading:
+//    dodane: /* P-POWLOKA-DOMYSLNA: … */try{a.sessionStorage.removeItem("vilda-start-shell-boot-v1")}catch{}
+```
+
+Nazwy z artefaktu: `Lt` — ekran błędu panelu, `d` — trasy powłoki z `dockPath`, `c` — bieżąca trasa, `pt` — start powłoki. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdza `tests/e2e/powloka-domyslna.spec.mjs` (bezpiecznik).
+
+```js
+// vilda_chrome.js — przekazanie do powłoki z menu bocznego samodzielnej strony (Pt), po „if(!zt())return;”:
+//    dodane: if(l==="start"){var Sd_off=false;try{Sd_off=r.localStorage.getItem("vilda-start-shell-v1")==="off"||r.sessionStorage.getItem("vilda-start-shell-v1")==="off"}catch{}if(Sd_off)return}
+// ios26-ui.js — budowa dolnego docka (Ct):
+//    było:  let o=!0;try{o=window.localStorage.getItem("vilda-spa-shell-v1")!=="off"}catch{o=!0}
+//    jest:  let o=!0,Sd_off=!1;try{…bez zmian…}catch{o=!0}/* P-POWLOKA-DOMYSLNA: … */const Sd_read=()=>{let k,f;try{k=window.localStorage.getItem("vilda-spa-shell-v1")!=="off"}catch{k=!0}try{f=window.localStorage.getItem("vilda-start-shell-v1")==="off"||window.sessionStorage.getItem("vilda-start-shell-v1")==="off"}catch{f=!1}return k&&!f};Sd_off=!Sd_read();
+//    było:  return o&&Object.prototype.hasOwnProperty.call(n,u)&&(L=n[u])
+//    jest:  return o&&!(Sd_off&&u==="index.html")&&Object.prototype.hasOwnProperty.call(n,u)&&(L=n[u])
+//    było:  u.className="mobile-bottom-dock__item",u.href=s.href,
+//    jest:  u.className="mobile-bottom-dock__item",u.href=s.href,s.path==="index.html"&&o&&Object.prototype.hasOwnProperty.call(n,"index.html")&&(()=>{const Sd_plain=h(s.href)==="index.html"?s.href:"index.html",Sd_sync=()=>{u.setAttribute("href",Sd_read()?n["index.html"]:Sd_plain)};["pointerdown","focus","click","auxclick","contextmenu"].forEach(f=>u.addEventListener(f,Sd_sync,!0)),window.addEventListener("pageshow",Sd_sync),window.addEventListener("storage",f=>{(!f?.key||f.key==="vilda-start-shell-v1"||f.key==="vilda-spa-shell-v1")&&Sd_sync()})})(),
+```
+
+Nazwy z artefaktów: w `vilda_chrome.js` `Pt` — obsługa kliknięć w menu, `l` — trasa powłoki dla linku (`Ue`), `zt` — awaryjny wyłącznik powłoki, `r` — okno; w `ios26-ui.js` `o` — awaryjny wyłącznik, `n` — mapa stron na trasy powłoki, `u` — strona elementu docka, `L` — jego adres. `h` — ścieżka strony z adresu, `Sd_read` — odczyt wyboru (awaryjny wyłącznik, urządzenie, karta), `Sd_sync` — ustawienie adresu „Start” w docku. Przy wyborze samodzielnej strony „Start” zostaje zwykłym linkiem do `index.html`; inne trasy bez zmian. Menu czyta wybór przy każdym kliknięciu; dock — przy budowie i ponownie przy każdym użyciu „Start” (dotknięcie, kliknięcie, fokus, środkowy przycisk, menu kontekstowe), po przywróceniu strony z historii i po zmianie w innej karcie, więc zmiana w Ustawieniach działa bez przeładowania. W samej powłoce (`app.html`) „Start” w docku przy wyborze samodzielnej strony wskazuje `index.html`, a powłoka przejmuje ten link jak dotąd i przełącza na panel Start. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdzają `tests/e2e/powloka-domyslna.spec.mjs` (menu) i `tests/e2e/powloka-domyslna-mobile.spec.mjs` (dock).

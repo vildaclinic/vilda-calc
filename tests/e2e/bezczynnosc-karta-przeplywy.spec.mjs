@@ -1,7 +1,8 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
 import {
-  SESSION_RECORD, TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, openShellWithPatient, signIn, startForm, tabState,
+  SESSION_RECORD, TAB_TEST_OPTIONS, expectNoPatientAfterSignIn, expectShellSignIn, openShellWithPatient, shellDocument, signIn,
+  startForm, tabState,
 } from '../support/bezczynnosc-karta.mjs';
 
 // P-BEZCZYNNOSC-KARTA — przepływy, których zmiana nie może naruszyć (odświeżenie przy odblokowanym sejfie,
@@ -88,9 +89,10 @@ test('karta odświeżona po terminie sesji: stan roboczy znika przed logowaniem,
 test('gość w powłoce → „Zaloguj się” → logowanie: dane wpisane przez gościa zostają', async ({ page }) => {
   // Konto istnieje, ale karta pracuje bez logowania.
   await createFictionalVault(page, { shell: true });
+  const shell = await shellDocument(page);
   await page.evaluate(() => window.VildaVault.lock('manual'));
-  await expect(page).toHaveURL(/\/index\.html$/u);
-  await page.goto('/app.html#/start', { waitUntil: 'load' });
+  // Powłoka przeładowuje się na swoim adresie, na Starcie z ekranem logowania (P-BLOKADA-POWLOKI).
+  await expectShellSignIn(page, shell);
   const guest = page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
   await expect(guest).toBeVisible();
   await guest.click();

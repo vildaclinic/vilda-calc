@@ -31,6 +31,20 @@ function okno(dodatki = {}) {
 }
 const { w } = okno();
 const K = w.VildaGhPunktyKarta, M = K.model, A = w.VildaGhPunkty, Z = w.VildaGhPunktZWiersza, T = M.TEKSTY;
+// Model wykonany ze źródła z jedną linią decyzji przestawioną na `wartosc`, w świeżym oknie (jak test P-8 niżej).
+function modelZDecyzja(klucz, wartosc) {
+  const zrodlo = fs.readFileSync(new URL('../../vilda_gh_punkty_karta.js', import.meta.url), 'utf8');
+  const linia = new RegExp(`(\\n {4}${klucz}: )(true|false)`);
+  if (!linia.test(zrodlo)) throw new Error('brak przełącznika ' + klucz);
+  const { w: x } = okno();
+  delete x.VildaGhPunktyKarta;
+  new Function('window', 'globalThis', zrodlo.replace(linia, `$1${wartosc}`))(x, x);
+  return x.VildaGhPunktyKarta.model;
+}
+// R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07): bez otwartej wizyty lista punktów nie ma żadnych
+// zmian. Zachowanie raty 3 bez otwartej wizyty (kanał „poprawka”) zostaje w kodzie, nieosiągalne z interfejsu (decyzja 3 A);
+// jego testy działają na wariancie DECYZJE.zmianyPozaWizyta = true.
+const M_POPRAWKA = modelZDecyzja('zmianyPozaWizyta', true);
 
 const punkt = (id, type, ageYears, ageMonths, weight, height, mgDobe, extra = {}) => ({ id, type, ageYears, ageMonths, weight, height,
   boneAge: null, dose: mgDobe / weight, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, igf1Unit: 'ng/mL',
@@ -148,7 +162,18 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
     expect(s).toMatchObject({ wiersz: 4, aktywny: false, powod: 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.' });
     expect(s).not.toHaveProperty('linki');
   });
-  it('5: bez otwartej wizyty (tylko odczyt): bez linków wizyty (2026-12-05); zdanie o edycji tylko przy pokazanej najnowszej', () => {
+  it('5 (R-01, 2026-12-07): bez otwartej wizyty lista bez przycisku „Dodaj punkt z tej wizyty” i bez notki', () => {
+    const akcje = { start: { enabled: true }, edit: { enabled: true, label: 'Edytuj wizytę z 17.06.2026' } };
+    for (const pokazanaNajnowsza of [true, false]) {
+      expect(M.stanDzialan(we({ wiazanie: null, zrodlo: 'pokazana', akcje, pokazanaNajnowsza }))).toMatchObject({ wiersz: 5,
+        rodzaj: 'lista', aktywny: false, powod: null, bezPrzycisku: true });
+    }
+    expect(M.stanDzialan(we({ wiazanie: null, zrodlo: 'pokazana', akcje: null }))).toMatchObject({ powod: null, bezPrzycisku: true });
+    // Otwarta wizyta: przycisk jak dotąd.
+    expect(M.stanDzialan(we())).toMatchObject({ wiersz: 13, aktywny: true, bezPrzycisku: false });
+  });
+  it('5 (wariant raty 3, zmianyPozaWizyta = true): bez linków wizyty (2026-12-05); zdanie o edycji tylko przy pokazanej najnowszej', () => {
+    const M = M_POPRAWKA;
     const akcje = { start: { enabled: true }, edit: { enabled: true, label: 'Edytuj wizytę z 17.06.2026' } };
     let s = M.stanDzialan(we({ wiazanie: null, zrodlo: 'pokazana', akcje, pokazanaNajnowsza: true }));
     expect(s).toMatchObject({ wiersz: 5, rodzaj: 'lista', powod: 'Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.' });
@@ -325,9 +350,10 @@ describe('pomiar wizyty i komunikaty', () => {
     expect(M.DECYZJE).toEqual({ dodawanieWKarcieWOknie: false, punktWStarszejWizycie: false, programPelnaEtykieta: true,
       programKodNaTelefonie: true, ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
       zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: true,
-      wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: false });
-    expect(Object.keys(M.DECYZJE).slice(-4)).toEqual(['potwierdzenieNowejWizyty', 'wariantKursuZamknietego', 'igfRozwinietyPrzyWyniku',
-      'usuwanieOstatniegoWWizycie']);
+      wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: false, zmianyPozaWizyta: false });
+    // R-01 (2026-12-07): zmianyPozaWizyta — ostatnia linia decyzji.
+    expect(Object.keys(M.DECYZJE).slice(-4)).toEqual(['wariantKursuZamknietego', 'igfRozwinietyPrzyWyniku',
+      'usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta']);
   });
 });
 
@@ -396,8 +422,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.',
       'Brak zapisanych pomiarów do wyboru.']);
     expect(T.zapisanyWPunkcie('XYZ')).toBe('XYZ (zapisany w punkcie)');
-    // Sonda K0, C3 — decyzja 11 A (2026-12-04), tekst przyjęty; P-4 — teksty okna wstecznego w otwartej wizycie.
-    expect(T.ostatniWWizycie).toBe('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+    // Sonda K0, C3 — decyzja 11 A (2026-12-04); od R-01 (2026-12-07) tekst bez odesłania do „Tylko odczyt”, do akceptacji
+    // właściciela; P-4 — teksty okna wstecznego w otwartej wizycie.
+    expect(T.ostatniWWizycie).toBe('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
     expect([T.podtytulWstecznyWizyta('Fikcyjny Antoni'), T.notkaWizyta, T.statusWizyta('Kontynuacja leczenia', '7 l. 6 mies.')]).toEqual([
       'Fikcyjny Antoni · uzupełnienie dokumentacji', 'Zapisze się z wizytą po zamknięciu okna.',
       'Dodano: Kontynuacja leczenia, 7 l. 6 mies. Wpisz kolejny punkt.']);
@@ -433,7 +460,49 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
   });
 });
 
-describe('rata 3 — stan działań: wsteczny, „Edytuj”, usuwanie (tabela stanów raty 3)', () => {
+describe('R-01 (2026-12-07) — bez otwartej wizyty żadnych zmian listy punktów (produkcyjny przełącznik)', () => {
+  const AKCJE = { start: { enabled: true }, edit: { enabled: true, label: 'Edytuj wizytę z 17.06.2026' } };
+  const odczyt = (zmiany = {}) => we({ wiazanie: null, zrodlo: 'pokazana', tryb: 'browse', snapshotId: 'fikc-s2', rewizja: 3,
+    akcje: AKCJE, pokazanaNajnowsza: true, najnowszaWersja: { snapshotId: 'fikc-s2', rev: 3 }, pomiar: null, ...zmiany });
+  const BEZ_ZMIAN = { widoczne: false, aktywne: false, powod: null, oczekiwanie: false };
+  it('przełącznik w źródle: DECYZJE.zmianyPozaWizyta = false', () => {
+    expect(M.DECYZJE.zmianyPozaWizyta).toBe(false);
+    expect(M_POPRAWKA.DECYZJE.zmianyPozaWizyta).toBe(true);
+  });
+  it('„Tylko odczyt” najnowszej wizyty (dawne 5a) i każdy inny podstan (5b–5e, 5x): bez wstecznego, „Edytuj”, usuwania, przycisku i notki', () => {
+    for (const zm of [{}, { najnowszaWersja: undefined, pokazanaNajnowsza: false }, { najnowszaWersja: { snapshotId: 'fikc-s3', rev: 1 } },
+      { najnowszaWersja: { snapshotId: 'fikc-s2', rev: 4 } }, { najnowszaWersja: 'blad' }, { snapshotId: null }, { wymagaNajnowszej: true },
+      { tryb: 'new' }, { lista: [...R1, R1[6]] }, { lista: [R1[0]] }]) {
+      expect(M.stanDzialan(odczyt(zm)), JSON.stringify(zm)).toMatchObject({ wiersz: 5, rodzaj: 'lista', aktywny: false, powod: null,
+        bezPrzycisku: true, zmiany: BEZ_ZMIAN, kanal: null, podstanOdczytu: null, edycjaWierszy: { aktywne: false, powod: null },
+        usuwanie: { aktywne: false, powod: null } });
+    }
+  });
+  it('pacjent bez punktów bez otwartej wizyty: jak dotąd (przycisk „Włącz leczenie z tej wizyty” nieaktywny ze zdaniem raty 2)', () => {
+    expect(M.stanDzialan(odczyt({ lista: [] }))).toMatchObject({ wiersz: 5, rodzaj: 'start', bezPrzycisku: false,
+      powod: 'Włączenie leczenia dodasz w rozpoczętej lub edytowanej wizycie.', zmiany: BEZ_ZMIAN, kanal: null });
+  });
+  it('otwarta wizyta (nowa i edycja najnowszej): wsteczny, „Edytuj” i usuwanie bez zmian (kanał „wizyta”)', () => {
+    const AKTYWNE = { widoczne: true, aktywne: true, powod: null, oczekiwanie: false };
+    expect(M.stanDzialan(we())).toMatchObject({ wiersz: 13, zmiany: AKTYWNE, kanal: 'wizyta', bezPrzycisku: false,
+      usuwanie: { aktywne: true, powod: null } });
+    expect(M.stanDzialan(we({ tryb: 'edit', snapshotId: 'v2', najnowsza: 'v2' }))).toMatchObject({ wiersz: 13, zmiany: AKTYWNE, kanal: 'wizyta' });
+    // Edycja starszej wizyty i Karta w oknie — jak dotąd (nieaktywne z powodem).
+    expect(M.stanDzialan(we({ tryb: 'edit', snapshotId: 'v1', najnowsza: 'v2' }))).toMatchObject({ wiersz: 8,
+      zmiany: { widoczne: true, aktywne: false, powod: 'Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.' } });
+    expect(M.stanDzialan(we({ prezentacja: 'okno', wiazanie: null, akcje: AKCJE }))).toMatchObject({ wiersz: 4,
+      zmiany: { widoczne: true, aktywne: false, powod: T.wOknie } });
+  });
+  it('z wyjątkiem przełącznika oba moduły liczą tak samo (open visit) — jedna reguła', () => {
+    for (const zm of [{}, { tryb: 'edit', snapshotId: 'v2', najnowsza: 'v2' }, { pomiar: pomiar(9, 9) }, { zapisywanie: true }, { gotowe: false }]) {
+      expect(M.stanDzialan(we(zm)), JSON.stringify(zm)).toEqual(M_POPRAWKA.stanDzialan(we(zm)));
+    }
+  });
+});
+
+describe('rata 3 — stan działań: wsteczny, „Edytuj”, usuwanie (tabela stanów raty 3; wariant zmianyPozaWizyta = true, R-01)', () => {
+  // R-01: przypadki bez otwartej wizyty opisują zachowanie zostawione w kodzie (kanał „poprawka”) — na wariancie modułu.
+  const M = M_POPRAWKA;
   const AKCJE = { start: { enabled: true }, edit: { enabled: true, label: 'Edytuj wizytę z 17.06.2026' } };
   const PIERWSZE = 'Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.';
   // „Tylko odczyt” najnowszej wizyty (R5): wersja pokazana fikc-s2, rewizja 3.
@@ -559,7 +628,7 @@ describe('rata 3 — stan działań: wsteczny, „Edytuj”, usuwanie (tabela st
   it('C3 (sonda K0): w otwartej wizycie usunięcie ostatniego punktu nieaktywne z powodem; w „Tylko odczyt” — aktywne', () => {
     const jeden = [R1[0]];
     expect(M.stanDzialan(we({ lista: jeden }))).toMatchObject({ kanal: 'wizyta', edycjaWierszy: { aktywne: true, powod: null },
-      usuwanie: { aktywne: false, powod: 'Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' } });
+      usuwanie: { aktywne: false, powod: 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.' } });
     expect(M.stanDzialan(odczyt({ lista: jeden }))).toMatchObject({ kanal: 'poprawka', usuwanie: { aktywne: true, powod: null } });
   });
 });
@@ -1048,7 +1117,7 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
     expect(us(L, 's', { kanal: 'poprawka' })).toEqual({ ok: true, punkt: L[0], lista: [] });
     // Odmowa przy kliknięciu (decyzja P-7, A6) — „Nie usunięto:”; powód nieaktywnego „Usuń punkt” (stanDzialan) bez przedrostka.
     expect(us(L, 's', { kanal: 'wizyta' })).toEqual({ ok: false, kod: 'ostatni-w-wizycie', pola: [],
-      komunikat: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' });
+      komunikat: 'Nie usunięto: jedynego punktu na liście nie można usunąć.' });
     expect(us(R1, 'r1-7', { kanal: 'wizyta' }).ok).toBe(true);
   });
   it('D7–D8, odcisk, brak punktu, uszkodzone — wszystkie odmowy zaczynają się od „Nie usunięto:”', () => {
@@ -1070,14 +1139,14 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
 // Okno stosuje tekstUsuniecia do każdej odmowy operacji usunięcia (odmowaZmiany, o.rodzajZapisu — test na źródle niżej).
 describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty przerwanego zapisu, historii i blokady', () => {
   const U = T.odmowyUsuniecia;
-  it('warianty tekstów kanałów dosłownie (teksty przyjęte 2026-12-04); każdy zaczyna się od „Nie usunięto:”', () => {
+  it('warianty tekstów kanałów dosłownie (teksty przyjęte 2026-12-04, ostatniWWizycie z 2026-12-07); każdy zaczyna się od „Nie usunięto:”', () => {
     expect(U).toEqual({
       blad: 'Nie usunięto: nie udało się zapisać zmiany. Spróbuj ponownie.',
       bladListy: 'Nie usunięto: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.',
       innaLista: 'Nie usunięto: lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.',
       zablokowana: 'Nie usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.',
       brakModulow: 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę.',
-      ostatniWWizycie: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.' });
+      ostatniWWizycie: 'Nie usunięto: jedynego punktu na liście nie można usunąć.' });
     expect(Object.isFrozen(U)).toBe(true);
     // Wariant listy zmienionej w innym miejscu nie mówi o dodawaniu punktu (tekst raty 2: „Punkt dodasz w DocPro…”).
     expect(T.innaLista).toContain('Punkt dodasz');

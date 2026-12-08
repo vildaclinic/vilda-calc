@@ -213,9 +213,14 @@ test('ostatni punkt w otwartej wizycie: „Usuń punkt” nieaktywny z widocznym
   const dialog = await openEdit(frame, 'fikc-ost-1');
   const remove = dialog.getByRole('button', { name: 'Usuń punkt' });
   await expect(remove).toBeDisabled();
-  await expect(remove).toHaveAccessibleDescription('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+  await expect(remove).toHaveAccessibleDescription('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
   await expect(dialog.locator('.vpt-ghp-delete-why')).toBeVisible();
-  await expect(dialog.locator('.vpt-ghp-delete-why')).toHaveText('Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.');
+  await expect(dialog.locator('.vpt-ghp-delete-why')).toHaveText('Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.');
+  // R-01 (2026-12-07): powód nie odsyła do „Tylko odczyt” (tam nie ma już zmian punktów) i obiecuje poprawę w tym oknie —
+  // pola punktu i „Zapisz zmiany” są dostępne.
+  await expect(dialog.locator('.vpt-ghp-delete-why')).not.toContainText('Tylko odczyt');
+  await expect(dialog.getByLabel('Wzrost (cm)', { exact: true })).toBeEditable();
+  await expect(dialog.getByRole('button', { name: 'Zapisz zmiany' })).toBeEnabled();
 });
 
 test('edycja najnowszej wizyty: punkt wsteczny i edycja punktu — jeden zapis wizyty (nowa rewizja), „Wskaźniki przeliczone.”, bez stanu 6; edycja starszej wizyty (stan 8): wsteczny i „Edytuj” nieaktywne z powodem T4', async ({ page }) => {
@@ -320,7 +325,7 @@ test('zmiana pacjenta w trakcie okna: okno punktu wstecznego (nowa wizyta) i okn
   page.on('dialog', d => d.accept());
   const A = [point('fikc-zm-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-zm-a2', 'continue', 10, 3, 29, 136, 0.9)];
   const B = [point('fikc-zm-b1', 'start', 9, 2, 27, 130, 0.6), point('fikc-zm-b2', 'continue', 10, 2, 30, 136, 0.7)];
-  const { frame, ids } = await setup(page, { points: A, firstName: 'Zmiana-Pierwsza', shell: true,
+  const { frame, ids } = await setup(page, { points: A, firstName: 'Zmiana-Pierwsza', shell: true, kanalPoprawki: true,
     others: [{ firstName: 'Zmiana-Druga', sex: 'F', age: 11, height: 146, weight: 37, points: B }] });
   const [idA, idB] = ids;
   const before = { A: await visitRows(frame, idA), B: await visitRows(frame, idB) };
@@ -385,7 +390,7 @@ test('zmiana pacjenta w trakcie okna: okno edycji, potem „Nowy pacjent” i �
   page.on('dialog', d => d.accept());
   const A = [point('fikc-np-a1', 'start', 9, 3, 26, 130, 0.8), point('fikc-np-a2', 'continue', 10, 3, 29, 136, 0.9)];
   const B = [point('fikc-np-b1', 'start', 9, 2, 27, 130, 0.6)];
-  const { frame, ids } = await setup(page, { points: A, firstName: 'Nowy-Pierwszy',
+  const { frame, ids } = await setup(page, { points: A, firstName: 'Nowy-Pierwszy', kanalPoprawki: true,
     others: [{ firstName: 'Nowy-Druga', sex: 'F', age: 11, points: B }] });
   const [idA, idB] = ids;
   const before = { A: await visitRows(frame, idA), B: await visitRows(frame, idB) };
@@ -435,7 +440,7 @@ const wWidoku = (frame, selector) => frame.locator(selector).evaluate(node => {
 test('„Tylko odczyt” (komputer 1280×720, blok przewinięty do środka): edycja punktu → poprawka w miejscu, „Wskaźniki przeliczone.” raz, po przeładowaniu blok z wynikiem w widoku i fokus w bloku; potem usunięcie punktu → T10 raz', async ({ page }) => {
   page.on('dialog', d => d.accept());
   await page.setViewportSize({ width: 1280, height: 720 });
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Edycja' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Edycja', kanalPoprawki: true });
   const [latest] = await visitRows(frame, id);
   await openTreatment(frame);
   // Blok przewinięty do środka widoku (Karta po otwarciu sekcji jeszcze się układa — przewinięcie, aż się utrzyma).
@@ -493,7 +498,7 @@ test('„Tylko odczyt” (komputer 1280×720, blok przewinięty do środka): edy
 test('„Tylko odczyt”: usunięcie ostatniego punktu działa — po przeładowaniu blok w stanie pacjenta bez punktów (R6) z wynikiem; lista pusta w sejfie, w oknie, module, zrzucie formularza i sesji, także po F5', async ({ page }) => {
   page.on('dialog', d => d.accept());
   const ONE = [point('fikc-ost-1', 'start', 9, 3, 26, 130, 0.8)];
-  const { frame, id } = await setup(page, { points: ONE, firstName: 'Poprawka-Ostatni' });
+  const { frame, id } = await setup(page, { points: ONE, firstName: 'Poprawka-Ostatni', kanalPoprawki: true });
   const [latest] = await visitRows(frame, id);
   await openTreatment(frame);
   const dialog = await openEdit(frame, 'fikc-ost-1');
