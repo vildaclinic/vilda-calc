@@ -37244,7 +37244,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
-## Zmiana pacjenta przy otwartej wizycie: jedno okno zakończenia, „Wizyta w toku” na Starcie, pacjent w nagłówku telefonu (P-WIZYTA-ZMIANA-PACJENTA, SW 1.1.703, 2026-12-07)
+## Zmiana pacjenta przy otwartej wizycie: jedno okno zakończenia, „Wizyta w toku” na Starcie, pacjent w nagłówku telefonu (P-WIZYTA-ZMIANA-PACJENTA, SW 1.1.705, 2026-12-07)
 
 **Zmiana kliniczna: NIE.** Nawigacja, okna i prezentacja otwartej karty. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Wiek w nagłówku liczy istniejąca funkcja `VildaDobAge.ageFromDobISO` (pełne ukończone miesiące); nowe są tylko jego dwa zapisy słowne.
 
@@ -37264,7 +37264,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 **Testy.** `tests/e2e/wizyta-zmiana-pacjenta.spec.mjs` (6): zapisana wizyta — „Anuluj” nic nie zmienia, „Zakończ wizytę i przejdź” bez nowego zapisu; pusty szkic — „Wróć do wizyty”, potem „Zamknij szkic i przejdź”; tylko odczyt bez pytania; „Szybka ścieżka”; karta na Starcie (oba tryby) i wiek w pasku bocznym; pasek rejestracji. `tests/e2e/wizyta-zmiana-pacjenta-mobile.spec.mjs` (1): pigułka, okienko, arkusz nad ukrytym dolnym menu. `tests/unit/wiek-naglowek-pacjenta.test.mjs` (5) i `tests/unit/ui-intents.test.mjs`. Zaktualizowane oczekiwania: `home-gabinet-navigation`, `header-patient-status`, `header-patient-status-offline` (pigułka po zimnym starcie offline pokazuje pacjenta i stan wizyty), `header-search-menu` i `sidebar-clear` (linia wieku w pasku bocznym ma 14 px jak pozostałe podpisy), `visit-save-delivery-status`, `patient-load-menu-stability`, `home-gabinet-visit-trash` (wybór Beaty po edycji wizyty Antoniego kończy ją jawnie); pomocniki `tests/support/gabinet-visit-navigation.mjs` i `gh-punkty-karta-r3.mjs` odpowiadają na nowe okno tak jak na dotychczasowe (zakończenie bez zapisu albo zapis), a `choosePatient` z `gabinet-patient-fixture.mjs` tylko wtedy, gdy test poda nazwę przycisku (`endOpenVisit`). Fikstura `openFictionalClearAccount` (`tests/support/clear-current-state-fixture.mjs`) odpowiada kontu PRO na `/entitlement` kodem 503 zamiast wiążącego „free”: „free” cofało fikcyjny plan w trakcie testu (`fetchPlan` → `clearToken`), a Start w spoczynku przeładowywał stronę. Przez to `sidebar-clear.spec.mjs` padał także na `audyt` (Klirens zawsze, Start i DocPro bez powłoki niestabilnie). Konta bez PRO nadal dostają „free”.
 
-**Wersje.** vilda_chrome.css 69, vilda_chrome.js 389, vilda_dob_age.js 17, vilda_home_encounter.js 20, vilda_home_gabinet_start.css 14, vilda_home_gabinet_start.js 21, vilda_home_gabinet.css 23, vilda_home_gabinet.js 41, vilda_session_bridge.js 297, vilda_shell.js 105, vilda_ui_intents.js 6, vilda_unsaved_guard.js 18; SW 1.1.702 → 1.1.703.
+**Wersje.** vilda_chrome.css 69, vilda_chrome.js 390, vilda_dob_age.js 17, vilda_home_encounter.js 20, vilda_home_gabinet_start.css 14, vilda_home_gabinet_start.js 22, vilda_home_gabinet.css 23, vilda_home_gabinet.js 41, vilda_session_bridge.js 298, vilda_shell.js 105, vilda_ui_intents.js 6, vilda_unsaved_guard.js 18; SW 1.1.704 → 1.1.705.
 
 **Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
 
