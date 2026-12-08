@@ -5503,3 +5503,22 @@ Nazwy z artefaktu: `Lt` — ekran błędu panelu, `d` — trasy powłoki z `dock
 ```
 
 Nazwy z artefaktów: w `vilda_chrome.js` `Pt` — obsługa kliknięć w menu, `l` — trasa powłoki dla linku (`Ue`), `zt` — awaryjny wyłącznik powłoki, `r` — okno; w `ios26-ui.js` `o` — awaryjny wyłącznik, `n` — mapa stron na trasy powłoki, `u` — strona elementu docka, `L` — jego adres. `h` — ścieżka strony z adresu, `Sd_read` — odczyt wyboru (awaryjny wyłącznik, urządzenie, karta), `Sd_sync` — ustawienie adresu „Start” w docku. Przy wyborze samodzielnej strony „Start” zostaje zwykłym linkiem do `index.html`; inne trasy bez zmian. Menu czyta wybór przy każdym kliknięciu; dock — przy budowie i ponownie przy każdym użyciu „Start” (dotknięcie, kliknięcie, fokus, środkowy przycisk, menu kontekstowe), po przywróceniu strony z historii i po zmianie w innej karcie, więc zmiana w Ustawieniach działa bez przeładowania. W samej powłoce (`app.html`) „Start” w docku przy wyborze samodzielnej strony wskazuje `index.html`, a powłoka przejmuje ten link jak dotąd i przełącza na panel Start. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdzają `tests/e2e/powloka-domyslna.spec.mjs` (menu) i `tests/e2e/powloka-domyslna-mobile.spec.mjs` (dock).
+
+## Łatka P-KARTA-BEZ-PDF-SIATEK — Karta pacjenta bez eksportu PDF siatek (`vilda_auth_ui.js` 602 → 603, `vilda_home_patient_native.js` 26 → 27, `vilda_home_patient_native.css` 15 → 16, SW 1.1.713, 2026-12-08, decyzja właściciela)
+
+Decyzja właściciela (2026-12-08): „usuń funkcję PDF siatek z Karty pacjenta”. Zakładka „Siatki centylowe” Karty (także w Gabinecie → Przegląd) nie ma już przycisku „⬇ Pobierz PDF (pełne siatki)” (w Gabinecie: „Pobierz pełne siatki (PDF)”) ani okna „Eksport siatek centylowych” (wyniki badań i leczenie na siatce, styl siatki). Pełne siatki i ich PDF zostają w głównym module wzrastania; dopisek pod siatkami Karty („Pełne siatki dostępne w głównym module wzrastania”) bez zmian. Zmiana wprost w artefaktach, bez ponownej minifikacji.
+
+```js
+// vilda_auth_ui.js, część zminifikowana — w se() po dopisku pod siatkami (…„w g\u0142\xF3wnym module wzrastania."})),In();):
+//    było:  var ta=e("button",{type:"button",class:"vilda-siatka-pdf-btn",…});ta.addEventListener("click",function(){…Yl({…,measurements:H,patientId:t,…},ta)…}),Ct.appendChild(ta)
+//    jest:  /* P-KARTA-BEZ-PDF-SIATEK: … */
+// vilda_auth_ui.js — usunięte funkcje używane wyłącznie przez ten eksport (każda miała jedno wywołanie):
+//    Vl (dane dla generateCentileChart), Gl (serie badań do okna), Zl (okresy leczenia do okna),
+//    Yl (okno „Eksport siatek centylowych”), ql (generowanie i pobranie pliku) — w ich miejscu komentarz P-KARTA-BEZ-PDF-SIATEK.
+// vilda_home_patient_native.js, presentCentileCharts — przycisk „Otwórz analizę trajektorii” stoi jak dotąd zaraz po dopisku:
+//    było:  var pdf = panel.querySelector('.vilda-siatka-pdf-btn'); if (pdf) pdf.textContent = 'Pobierz pełne siatki (PDF)'; … panel.insertBefore(analysis, pdf);
+//    jest:  panel.insertBefore(analysis, disclaimer ? disclaimer.nextSibling : null);
+// vilda_home_patient_native.css — usunięte reguły i selektory .vilda-siatka-pdf-btn (trzy listy :is(), dwie reguły).
+```
+
+**Granice.** `window.generateCentileChart` i jego ścieżka `external`/`returnBlob` bez zmian — korzystają z nich siatki strony głównej (`vilda_home_growth_charts.js`), kreator publikacji i test `tests/unit/bone-age-chart-markers.test.mjs`. Pomocnicze funkcje okna używane także gdzie indziej (`ao`, `ja`, `In`, `yi`, `wa`, `vi`, `mi`) zostają. Brak przycisku przypinają `tests/unit/otylosc-siatki.test.mjs` i `tests/e2e/karta-bez-pdf-siatek.spec.mjs` (KP-1 Karta, KP-2 Gabinet: bez PDF, analiza trajektorii po dopisku). Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
