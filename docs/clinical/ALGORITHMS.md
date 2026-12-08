@@ -48549,6 +48549,58 @@ w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-
 
 **Cofnięcie** = rewert PR (dane bez zmian).
 
+### 2026-12-08: DocPro — jedyny punkt w otwartej wizycie (P-GH-JEDYNY-DOCPRO; SW 1.1.707, `gh_therapy_monitor.js` 74)
+
+**Zmiana kliniczna: NIE. Zmiana funkcjonalna: TAK — monitor GH w DocPro nie usuwa już jedynego punktu przy otwartej
+wizycie.** Skąd: sonda z 2026-12-08 (fikcyjny pacjent, `audyt` `fdec599f`, powłoka). Jedyny punkt „Włączenie leczenia”
+usunięty w monitorze przy otwartej nowej wizycie — punkt dodany w tej wizycie wracał po „Zakończ wizytę” w DocPro bez
+żadnego komunikatu (rewizja wizyty + 1 z punktem; lista robocza, pamięć modułu i sesja główna znów z punktem; dwa
+przebiegi, ten sam wynik), a przy punkcie z wcześniejszej wizyty DocPro nie kończył wizyty („Wizyta nadal jest otwarta.
+Sprawdź stan zapisu przed jej zakończeniem.”). Przyczyna ta sama co blokady C3 w Karcie: zapis wizyty w Gabinecie nie
+utrwala pustej listy (sonda K0). Karta jest przed tym osłonięta (decyzja właściciela 11 A), DocPro nie był.
+
+**Reguła** (`gh_therapy_monitor.js`, komentarze `P-GH-JEDYNY-DOCPRO`): gdy ta ramka DocPro prowadzi bieżącą wizytę
+(`VildaShell.captureHomeVisitWriter(window).isCurrent()`, ten sam test co kalkulator GH w `gh_igf_therapy.js`), a po
+usunięciu punktu lista (bez uszkodzonych wpisów) byłaby pusta:
+- „Usuń” przy tym punkcie nieaktywny, opis (`title`): „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane
+  przez „Edytuj”.” (powód Karty `TEKSTY.ostatniWWizycie` z „Edytuj” zamiast okna edycji); „Edytuj” bez zmian;
+- kliknięcie „Usuń” albo potwierdzenie w oknie usuwania (wizyta mogła się otworzyć przy oknie na ekranie) — nakładka
+  „Nie usunięto: jedynego punktu na liście nie można usunąć.” (odmowa Karty `TEKSTY.odmowyUsuniecia.ostatniWWizycie`),
+  lista, pamięć modułu i sygnały bez zmian;
+- stan przycisku liczy się przy rysowaniu tabeli i przy zmianie trybu wizyty DocPro (`data-docpro-visit-mode`, które
+  zmienia strażnik `vilda_docpro_visit_guard.js`; powłoka odświeża go przy zmianie wizyty na Starcie). W podglądzie
+  wizyty przyciski blokuje dalej strażnik — reguła wtedy nie działa.
+
+Poza otwartą wizytą bez zmian: samodzielny DocPro i kalkulator bez pacjenta usuwają także ostatni punkt (lista pusta,
+`tests/e2e/gh-punkty-charakterystyka.spec.mjs`). Przy co najmniej dwóch punktach usuwanie działa jak dotąd; po nim
+pozostały jedyny punkt dostaje blokadę.
+
+**Przypadki (wejście → wynik).** Fikcyjny pacjent z jednym punktem („Włączenie leczenia”, 9 l. 3 mies.):
+- podgląd kartoteki, DocPro → „Usuń” nieaktywny przez strażnik wizyty, bez reguły jedynego punktu;
+- „Nowa wizyta” na Starcie przy narysowanej tabeli DocPro, DocPro → „Usuń” nieaktywny z opisem jak wyżej, „Edytuj”
+  aktywny; przycisk odblokowany na siłę i kliknięty → nakładka z odmową, bez okna potwierdzenia, lista bez zmian;
+  „Zakończ wizytę” w DocPro → zapisana wizyta z punktem, po niej znowu blokada strażnika podglądu.
+Fikcyjny pacjent z dwoma punktami (W 9 l. 3 mies., K 10 l. 3 mies.), otwarta wizyta: oba „Usuń” aktywne; usunięcie K →
+lista [W], „Usuń” przy W nieaktywny z opisem; „Zakończ wizytę” → zapisana wizyta z [W].
+
+**Testy.** `tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs` (oba przypadki); bez zmian przechodzą
+`tests/e2e/gh-punkty-charakterystyka.spec.mjs` (samodzielny DocPro, usunięcie ostatniego punktu),
+`tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs` (usunięcie jednego z czterech punktów w otwartej wizycie) i testy
+jednostkowe monitora w atrapie (`gh-monitor-atrapa`, `gh-punkty-uszkodzone`, `gh-punkty-siatka`, `gh-punkty-monitor-tryby`).
+
+**Otwarte.** Lekarz nadal nie ma drogi do pustej listy punktów ani w Karcie, ani w DocPro przy otwartej wizycie. Właściwa
+naprawa — zapis pustej listy w wizycie, potem `DECYZJE.usuwanieOstatniegoWWizycie = true` w Karcie i zdjęcie tej blokady —
+oraz reguła, który punkt wolno usunąć (instrukcja EDM, § 2 pkt 2; unieważnienie R-02) — decyzja właściciela.
+Osobno (zastane, bez związku z tą zmianą — to samo na monitorze z `audyt` `fdec599f`): „Zakończ wizytę” w DocPro
+kliknięte tuż po wejściu w DocPro w nowej wizycie odmawia („Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej
+zakończeniem.”), dopóki dane wizyty się przygotowują; po chwili przechodzi. Test e2e ponawia je jak lekarz.
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `4ca3d61f` (po scaleniu #1223 i #1222): `gh_therapy_monitor.js` 73 → 74
+(`docpro.html`), precache (append-only), `SW_VERSION` 1.1.706 → 1.1.707 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
+`tests/fixtures/wersje-zasobow.json`; pakiet interfejsu wizyt bez zmian (monitora w nim nie ma).
+
+**Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje).
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

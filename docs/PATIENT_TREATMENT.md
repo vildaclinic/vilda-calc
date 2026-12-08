@@ -163,8 +163,8 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   pokazanej przez gospodarza. Lista robocza musi być zgodna z listą własnego dokumentu
   i — gdy wersja pokazana ma punkty — mieć z nią co najmniej jeden wspólny punkt,
   inaczej blok jest nieaktywny („Nie można teraz potwierdzić otwartej wizyty…”; bez
-  wspólnego punktu, np. po usunięciu w DocPro wszystkich punktów — „Lista punktów
-  leczenia różni się od zapisanej w tej wizycie…” do „Zakończ wizytę”).
+  wspólnego punktu, np. gdy w DocPro dodano nowy punkt i usunięto wszystkie dawne —
+  „Lista punktów leczenia różni się od zapisanej w tej wizycie…” do „Zakończ wizytę”).
   Kafle dzisiejszego panelu liczą się z wersji pokazanej; w nowej wizycie, gdy lista
   robocza różni się od pokazanej, nad nimi stoi „Wskaźniki z wizyty z DD.MM.RRRR —
   przeliczą się po zakończeniu wizyty.”.
@@ -248,7 +248,11 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
 - Usunięcie ostatniego punktu w otwartej wizycie — nieaktywne z powodem (decyzja właściciela
   2026-12-04, 11 A): „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym
   oknie.” (tekst od 2026-12-07, do akceptacji). Od R-01 „Tylko odczyt” nie ma usuwania, więc
-  w Karcie nie ma dziś drogi do pustej listy punktów.
+  w Karcie nie ma dziś drogi do pustej listy punktów. Od 2026-12-08 (P-GH-JEDYNY-DOCPRO) tak
+  samo monitor GH w DocPro przy otwartej wizycie: „Usuń” przy jedynym punkcie nieaktywny
+  („Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane przez „Edytuj”.”),
+  próba usunięcia — „Nie usunięto: jedynego punktu na liście nie można usunąć.”. Dotąd DocPro
+  usuwał taki punkt, a zapis wizyty po cichu go przywracał.
 - Telefon (≤ 600 px): okna punktu wstecznego i edycji są arkuszem; pole „Program” pokazuje sam
   kod programu (np. „SNP”), a mały tekst nagłówka — imię pacjenta: „{pacjent} · uzupełnienie
   dokumentacji” albo „{pacjent} · punkt z {wiek}” (długie imię skrócone wielokropkiem).
