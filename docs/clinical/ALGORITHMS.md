@@ -37335,7 +37335,7 @@ Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po �
 
 **Akceptacja (2026-12-08).** Właściciel zaakceptował brzmienie § 2 pkt 10 w instrukcji EDM. Zmiana scalona w #1227.
 
-## Start bez mignięcia pierwotnego formularza przy odświeżeniu (P-START-BEZ-FORMULARZA, SW 1.1.715, `vilda_home_gabinet.js` 43, `inline_index_00.css` 5, 2026-12-08)
+## Start bez mignięcia pierwotnego formularza przy odświeżeniu (P-START-BEZ-FORMULARZA, SW 1.1.716, `vilda_home_gabinet.js` 43, `inline_index_00.css` 5, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Tylko to, co Start pokazuje, zanim Gabinet wybierze ekran. Obliczenia, progi, normy, dane, zapis, autosave i synchronizacja bez zmian. Formularz cały czas istnieje i ma swój układ; przez chwilę jest tylko niewidoczny.
 
@@ -37354,7 +37354,7 @@ Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po �
 
 **Testy.** `tests/e2e/start-bez-formularza.spec.mjs` (5, desktop) i `tests/e2e/start-bez-formularza-mobile.spec.mjs` (1, telefon); wspólny próbnik w `tests/support/start-bez-formularza.mjs` sprawdza w każdej klatce okna, czy odsłonięty dokument Startu maluje `#calcForm` przed ekranem Gabinetu (klatki pod szkieletem powłoki się nie liczą). Scenariusze: przeładowanie `app.html#/start` (desktop i telefon), przeładowanie samodzielnego `index.html`, logowanie po blokadzie, konto bez PRO (formularz widoczny, klasy brak), moduł Gabinetu przerwany w sieci (formularz widoczny po `load`). Na kodzie sprzed poprawki cztery pierwsze padają z listą klatek z formularzem (np. desktop w powłoce: 8 klatek od 1914 ms, ostatnia w układzie Gabinetu). `tests/unit/start-bez-formularza.test.mjs` (5) uruchamia skrypt z `<head>`: bez przełącznika i dla gościa klasy brak, przy zablokowanym `sessionStorage` jest, `load` bez `#vhomeGabinet` ją zdejmuje, limit czeka pod ekranem logowania. Dotychczasowe `powloka-pierwsza-klatka-start` (z zimnym błędem modułu Gabinetu), `home-gabinet-start-landing`, `powloka-domyslna`, `karta-po-odswiezeniu` przechodzą. Playwright nie ma tu WebKita — zachowanie w Safari na iPhonie i iPadzie do potwierdzenia przez właściciela.
 
-**Wersje.** `vilda_home_gabinet.js` 43 (pakiet UI wizyt przebudowany), `inline_index_00.css` 5; SW 1.1.714 → 1.1.715.
+**Wersje.** `vilda_home_gabinet.js` 43 (pakiet UI wizyt przebudowany), `inline_index_00.css` 5; SW 1.1.715 → 1.1.716.
 
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
