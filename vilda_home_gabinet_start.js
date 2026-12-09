@@ -195,7 +195,10 @@
     check: '<path d="M20 6 9 17l-5-5"/>',
     pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-    draft: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M8.5 13h7m-7 4h4.5"/>'
+    draft: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M8.5 13h7m-7 4h4.5"/>',
+    phone: '<path d="M5.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 7 7l1.5-2 4 1.5v3a1.5 1.5 0 0 1-1.5 1.5A16.5 16.5 0 0 1 4 5a1.5 1.5 0 0 1 1.5-1.5z"/>',
+    flask: '<path d="M9 3h6m-5 0v6l-5 9.5A1.5 1.5 0 0 0 6.3 21h11.4a1.5 1.5 0 0 0 1.3-2.5L14 9V3M7.5 15h9"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zm4 4a2 2 0 0 0 4 0"/>'
   };
 
   function icon(key) {
@@ -364,7 +367,7 @@
     reminders: {name: 'Przypomnienia', empty: 'Brak przypomnień na dziś i zaległych.'},
     care: {name: 'Plany opieki', empty: 'Brak otwartych planów opieki.'}
   };
-  const relatedPreviewRows = 2;
+  const relatedPreviewRows = 2, mobileReminderRows = 3;
   // The Terminarz marks a visit as done or as a no-show; a no-show wins, as there.
   function visitStatus(entry) {
     return entry.noShowAtISO ? 'noshow' : entry.completedAtISO ? 'done' : '';
@@ -372,6 +375,8 @@
   const visitStatusLabels = {done:'wykonana', noshow:'nie zgłosił się'};
   const visibleAppointmentRows = 3;
   const visibleRecentPatients = 3;
+  // P-OSTATNIO-PRZYJECI-6: a second row is drawn only where the tile has room for all of it.
+  const maxRecentPatients = 6;
   const searchBatchSize = 24;
   const refreshDelay = 75;
 
@@ -385,9 +390,17 @@
 
   function relatedCard(key) {
     return '<section class="vgs-box vgs-related vgs-' + key + '" aria-labelledby="vgs-' + key + '-title-label">' +
-      sectionHeading(key,sections[key].name,'vgs-' + key + '-title') + '<div class="vgs-related-body" aria-live="polite"></div></section>';
+      sectionHeading(key,sections[key].name,'vgs-' + key + '-title') + '<div class="vgs-related-body" aria-live="polite"></div>' +
+      (key === 'reminders' ? '<div class="vgs-rem-undo" role="status"></div>' : '') + '</section>';
   }
 
+  // P-PRZYPOMNIENIA-KAFEL: the kind of a reminder, as the Reminders dialog names it.
+  const reminderKinds = {
+    'reminder-task': ['clipboard','Sprawa do wykonania'], 'reminder-contact': ['phone','Kontakt z pacjentem'],
+    'reminder-exam': ['flask','Organizacja badania'], 'wynik-badania': ['flask','Oczekujący wynik'],
+    followup: ['calendar','Kontrola / wizyta'], observation: ['calendar','Obserwacja'], treatment: ['calendar','Leczenie'],
+    procedura: ['calendar','Procedura'], duty: ['calendar','Dyżur'], clinic: ['calendar','Poradnia'], 'clinic-nfz': ['calendar','Poradnia NFZ']
+  };
   function reminderRows(groups, day) {
     const rows = [];
     for (const group of groups) {
@@ -396,15 +409,30 @@
         if (!dateLabel(due) || due > day || note.category === 'absence' || note.careContext?.role === 'decision' ||
             due === day && !group.isActivity && isAppointment(note)) continue;
         const late = Math.round((Date.parse(day) - Date.parse(due)) / 86400000);
+        const [kindIcon, kindLabel] = reminderKinds[note.category] || ['bell','Inne'];
         rows.push({patientId: group.patientId, name: group.patientName || (group.isActivity ? 'Aktywność' : 'Osoba spoza kartoteki'),
           global: group.isActivity || group.isExternal, title: note.title || 'Przypomnienie',
-          context: {section:'reminders', noteId:note.id}, due, time:note.dueTime || '',
+          context: {section:'reminders', noteId:note.id}, noteId: note.id, category: note.category, dueISO: note.dueDateISO,
+          due, time:note.dueTime || '', late, kindIcon, kindLabel,
           status: late ? late === 1 ? '1 dzień po terminie' : late + ' dni po terminie' : 'Dziś',
           tone: late ? 'overdue' : 'today'});
       }
     }
     return rows.sort((a,b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time));
   }
+  // P-PRZYPOMNIENIA-KAFEL: the tile offers the quick actions of the Reminders
+  // dialog's menu. Clinic hours and duties are not marked as done there, and a
+  // duty is not moved. An awaited result is entered in the dialog, so its
+  // check mark opens the dialog on that reminder.
+  const remindersNotDone = new Set(['duty','clinic','clinic-nfz']);
+  function reminderActions(category) {
+    return {done: !remindersNotDone.has(category), snooze: category !== 'duty', inDialog: category === 'wynik-badania'};
+  }
+  function addDays(day, count) {
+    const [year, month, date] = day.split('-').map(Number);
+    return civilDay(new Date(year, month - 1, date + count));
+  }
+  const undoDelay = 8000;
 
   // P-PRZYPOMNIENIA-STAN: the calendar reader names the patients that one read
   // skipped because their record header could not be opened. The list exists
@@ -491,7 +519,7 @@
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
     let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, indexReader = null, midnight;
     let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
-    let directoryError = false;
+    let directoryError = false, quickPending = false, undoTimer = 0;
     let view = options.initialView === 'office' ? 'office' : 'launch';
     let handle = null;
     const launchStatus = get('.vgs-launch-status');
@@ -657,16 +685,18 @@
       recent.setAttribute('aria-busy',String(rows === null));
       const fragment = doc.createDocumentFragment();
       if (rows === null) {
-        for (let i = 0; i < visibleRecentPatients; i++) {
+        for (let i = 0; i < maxRecentPatients; i++) {
           const item = element('li'), tile = element('span','vgs-recent-row vgs-skeleton');
           item.setAttribute('aria-hidden','true');
+          if (i >= visibleRecentPatients) item.dataset.secondRow = '';
           tile.append(element('span'),element('span')); item.append(tile); fragment.append(item);
         }
       } else if (!rows.length) {
         fragment.append(recentMessage('Brak zapisanych wizyt.'));
       } else {
-        for (const row of rows) {
+        for (const [index, row] of rows.entries()) {
           const item = element('li'), button = action(row,'overview','');
+          if (index >= visibleRecentPatients) item.dataset.secondRow = '';
           button.className = 'vgs-recent-row';
           const time = element('time','',dateLabel(row.date)); time.dateTime = row.date;
           button.title = row.name;
@@ -699,7 +729,7 @@
       }
       ranked.sort((a,b) => b.time - a.time || a.person.name.localeCompare(b.person.name,'pl') ||
         (a.person.id < b.person.id ? -1 : a.person.id > b.person.id ? 1 : 0));
-      return ranked.slice(0,visibleRecentPatients).map(({person,time}) =>
+      return ranked.slice(0,maxRecentPatients).map(({person,time}) =>
         ({id:person.id, name:person.name, date:civilDay(new Date(time))}));
     }
     function showRecents() {
@@ -879,9 +909,196 @@
       button.onclick = () => openAll(button.dataset.all);
       button.disabled = !options.onAll;
     }
+    // P-PRZYPOMNIENIA-KAFEL: today first, then the most recent overdue.
+    function renderReminders(body, rows) {
+      const today = rows.filter(row => !row.late).sort((a,b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      const overdue = rows.filter(row => row.late).sort((a,b) => a.late - b.late || a.time.localeCompare(b.time));
+      const summary = element('span','vgs-rem-summary');
+      for (const [tone, count, label] of [['today',today.length,'dziś'],['overdue',overdue.length,'po terminie']]) {
+        if (!count) continue;
+        const stat = element('span','vgs-rem-stat'); stat.dataset.tone = tone;
+        stat.append(element('strong','',String(count)),' ' + label); summary.append(stat);
+      }
+      get('.vgs-reminders .vgs-heading-row').append(summary);
+      const scroll = element('div','vgs-rem-scroll');
+      let shown = 0;
+      for (const [label, group] of [['Dziś',today],['Po terminie',overdue]]) {
+        if (!group.length) continue;
+        const list = element('ul','vgs-related-list vgs-rem-list'), heading = element('p','vgs-rem-group',label);
+        // On a phone the card lists the first three; the rest are in the Reminders dialog.
+        if (shown >= mobileReminderRows) heading.dataset.extra = '';
+        for (const row of group) {
+          const item = reminderItem(row);
+          if (++shown > mobileReminderRows) item.dataset.extra = '';
+          list.append(item);
+        }
+        scroll.append(heading,list);
+      }
+      const all = element('button','vgs-rem-all','Wszystkie przypomnienia (' + rows.length + ')');
+      all.type = 'button'; all.insertAdjacentHTML('beforeend',icon('chevron'));
+      all.onclick = () => openAll('reminders');
+      body.append(scroll,all);
+    }
+    function reminderItem(row) {
+      const item = element('li','vgs-rem-item'), record = !row.global && patients.get(row.patientId);
+      item.dataset.tone = row.tone;
+      const kind = element('span','vgs-rem-kind'); kind.dataset.kind = row.kindIcon; kind.title = row.kindLabel;
+      kind.insertAdjacentHTML('beforeend',icon(row.kindIcon));
+      const button = element('button','vgs-related-row'); button.type = 'button';
+      button.disabled = !record && !options.onAll;
+      button.onclick = () => record ? select(record,'overview',row.context) : openAll('reminders',row.context);
+      const top = element('span','vgs-row-top'), badge = element('span','vgs-when',row.late ? row.status : row.time || 'Dziś');
+      badge.dataset.tone = row.tone;
+      if (row.late) badge.title = 'Termin: ' + dateLabel(row.due);
+      top.append(element('span','vgs-who',record?.name || row.name || 'Pacjent'),badge);
+      const title = element('span','vgs-row-title',row.title); title.title = row.title;
+      button.append(top,title,element('span','vgs-sr',row.kindLabel + (row.late ? ', termin ' + dateLabel(row.due) : '')));
+      const actions = element('span','vgs-rem-actions'), allowed = reminderActions(row.category);
+      function quick(name, label, run) {
+        const action = element('button','vgs-rem-action'); action.type = 'button'; action.title = label;
+        action.dataset.action = name;
+        action.setAttribute('aria-label',label + ': ' + row.title);
+        action.insertAdjacentHTML('beforeend',icon(name)); action.onclick = run;
+        actions.append(action);
+        return action;
+      }
+      if (allowed.done && allowed.inDialog) quick('check','Wpisz wynik w oknie Przypomnień',() => openAll('reminders',row.context)).disabled = !options.onAll;
+      else if (allowed.done) quick('check','Oznacz jako wykonane',() => completeReminder(row,item));
+      if (allowed.snooze) {
+        const opener = quick('clock','Przełóż termin',() => toggleSnooze(row,item,opener));
+        opener.setAttribute('aria-expanded','false');
+      }
+      item.append(kind,button,actions);
+      return item;
+    }
+    // P-PRZYPOMNIENIA-KAFEL: a reminder is marked as done or moved with the
+    // vault calls of the Reminders dialog's quick menu. The bar under the list
+    // confirms the change and can undo it for a few seconds.
+    const undoBar = get('.vgs-rem-undo');
+    function closeSnooze(focus) {
+      const panel = root.querySelector('.vgs-rem-snooze');
+      if (!panel) return;
+      const opener = panel.parentElement.querySelector('[data-action="clock"]');
+      panel.remove();
+      opener?.setAttribute('aria-expanded','false');
+      opener?.removeAttribute('aria-controls');
+      if (focus) opener?.focus();
+    }
+    function toggleSnooze(row, item, opener) {
+      const open = item.querySelector('.vgs-rem-snooze');
+      closeSnooze();
+      if (open || quickPending || !live()) return;
+      const panel = element('div','vgs-rem-snooze');
+      panel.id = 'vgs-rem-snooze';
+      panel.setAttribute('role','group');
+      panel.setAttribute('aria-label','Przełóż termin: ' + row.title);
+      const choice = (label, run) => {
+        const button = element('button','vgs-rem-choice',label);
+        button.type = 'button'; button.onclick = run;
+        return button;
+      };
+      const tomorrow = addDays(day,1);
+      const pick = choice('Wybierz datę',() => {
+        const input = element('input','vgs-rem-date');
+        input.type = 'date'; input.min = day; input.value = tomorrow; input.required = true;
+        input.setAttribute('aria-label','Nowy termin');
+        const confirm = choice('Przełóż',() => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(input.value) && input.value >= day) snoozeReminder(row,item,input.value);
+          else input.focus();
+        });
+        confirm.dataset.primary = '';
+        pick.replaceWith(input,confirm);
+        input.focus();
+      });
+      panel.append(choice('Jutro',() => snoozeReminder(row,item,tomorrow)),
+        choice('Za tydzień',() => snoozeReminder(row,item,addDays(day,7))),pick);
+      panel.addEventListener('keydown',event => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation(); event.preventDefault();
+        closeSnooze(true);
+      });
+      opener.setAttribute('aria-controls',panel.id);
+      opener.setAttribute('aria-expanded','true');
+      item.append(panel);
+      panel.scrollIntoView({block:'nearest'});
+      panel.querySelector('button').focus();
+    }
+    function hideUndo() {
+      clearTimeout(undoTimer); undoTimer = 0;
+      undoBar.replaceChildren();
+      delete undoBar.dataset.tone;
+    }
+    function showUndo(text, title, undo, tone) {
+      clearTimeout(undoTimer);
+      undoBar.replaceChildren();
+      const message = element('span','vgs-rem-undo-text',text);
+      if (title) message.append(' ',element('span','vgs-rem-undo-title',title));
+      undoBar.append(message);
+      if (tone) undoBar.dataset.tone = tone; else delete undoBar.dataset.tone;
+      if (undo) {
+        const button = element('button','vgs-rem-undo-action','Cofnij');
+        button.type = 'button';
+        button.onclick = async () => {
+          if (quickPending || !live()) return;
+          quickPending = true; button.disabled = true; clearTimeout(undoTimer);
+          try {
+            await undo();
+            if (!current()) return;
+            showUndo('Cofnięto.','',null);
+            requestReminderRefresh();
+          } catch (_) {
+            if (current()) showUndo('Nie udało się cofnąć zmiany. Otwórz okno Przypomnień.','',null,'error');
+          } finally { quickPending = false; }
+        };
+        undoBar.append(button);
+      }
+      undoTimer = w.setTimeout(hideUndo,undo ? undoDelay : undoDelay / 2);
+    }
+    // The bar waits while the pointer or the focus is on it.
+    undoBar.addEventListener('pointerenter',() => { clearTimeout(undoTimer); undoTimer = 0; },listen);
+    undoBar.addEventListener('focusin',() => { clearTimeout(undoTimer); undoTimer = 0; },listen);
+    const resumeUndo = () => {
+      if (undoBar.firstChild && !undoTimer && !undoBar.matches(':hover,:focus-within')) undoTimer = w.setTimeout(hideUndo,undoDelay);
+    };
+    undoBar.addEventListener('pointerleave',resumeUndo,listen);
+    undoBar.addEventListener('focusout',() => w.setTimeout(resumeUndo,0),listen);
+    async function quickReminder(item, run, done) {
+      if (quickPending || !live()) return;
+      quickPending = true;
+      const focused = item.contains(root.activeElement);
+      const enabled = [...item.querySelectorAll('button,input')].filter(control => !control.disabled);
+      item.setAttribute('aria-busy','true');
+      for (const control of enabled) control.disabled = true;
+      try {
+        await run();
+        if (!current()) return;
+        // The row leaves at once; the next read repaints the list and counts.
+        closeSnooze();
+        item.hidden = true;
+        done();
+        requestReminderRefresh();
+        if (focused) undoBar.querySelector('button')?.focus();
+      } catch (_) {
+        if (!current()) return;
+        for (const control of enabled) control.disabled = false;
+        showUndo('Nie udało się zapisać zmiany przypomnienia. Spróbuj ponownie.','',null,'error');
+      } finally {
+        quickPending = false;
+        item.removeAttribute('aria-busy');
+      }
+    }
+    function completeReminder(row, item) {
+      return quickReminder(item,() => vault.completePatientNote(row.noteId),
+        () => showUndo('Oznaczono jako wykonane:',row.title,() => vault.uncompletePatientNote(row.noteId)));
+    }
+    function snoozeReminder(row, item, date) {
+      return quickReminder(item,() => vault.snoozePatientNote(row.noteId,date),
+        () => showUndo('Przełożono na ' + dateLabel(date) + ':',row.title,() => vault.snoozePatientNote(row.noteId,row.dueISO)));
+    }
     function renderRelated(key, result) {
       const body = get('.vgs-' + key + ' .vgs-related-body');
       body.replaceChildren();
+      get('.vgs-' + key + ' .vgs-rem-summary')?.remove();
       if (w.VildaRemindersPrivacy?.isHidden()) {
         showCount(key,null);
         body.append(element('p','vgs-empty','Treść jest ukryta.'));
@@ -899,8 +1116,10 @@
         notice = element('p','vgs-empty',unreadableText(skipped));
         notice.dataset.unreadablePatients = String(skipped);
       }
-      showCount(key,rows.length);
+      // P-PRZYPOMNIENIA-KAFEL: the summary chips replace the header count.
+      showCount(key,key === 'reminders' ? null : rows.length);
       if (!rows.length) { body.append(notice || element('p','vgs-empty',sections[key].empty)); return; }
+      if (key === 'reminders') { renderReminders(body,rows); if (notice) body.append(notice); return; }
       const list = element('ul','vgs-related-list');
       for (const row of rows.slice(0,relatedPreviewRows)) {
         const item = element('li'), record = !row.global && patients.get(row.patientId);
@@ -1082,6 +1301,7 @@
       closeSearch(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
       schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
       for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
+      get('.vgs-rem-summary')?.remove(); hideUndo();
       showScheduleCount(null);
     }
     function visibilityChanged() {
@@ -1111,12 +1331,12 @@
     },listen);
     const unsubscribePrivacy = w.VildaRemindersPrivacy?.subscribe(hidden => {
       if (!current() || view !== 'office') return;
-      if (hidden) for (const key of Object.keys(sections)) renderRelated(key,{status:'fulfilled',value:[]});
+      if (hidden) { hideUndo(); for (const key of Object.keys(sections)) renderRelated(key,{status:'fulfilled',value:[]}); }
       requestRefresh();
     });
     function destroy() {
       if (destroyed) return;
-      destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); visibilityObserver.disconnect();
+      destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); clearTimeout(undoTimer); visibilityObserver.disconnect();
       indexReader?.dispose(); indexReader = null;
       unsubscribePrivacy?.();
       patients = new Map(); closeSearch(); if (dialog.open) dialog.close();

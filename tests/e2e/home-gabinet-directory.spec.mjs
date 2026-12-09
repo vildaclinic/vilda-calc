@@ -349,7 +349,7 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
 
 test('Gabinet nie czyta historii wizyt i raz w sesji opróżnia lokalny indeks dat wizyt', async ({page}) => {
   await openOfficeRefreshHarness(page,4,{recentReader:true});
-  const rows = page.locator('.vgs-recent-row span');
+  const rows = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
   await expect(rows).toHaveText(['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna']);
   const readers = () => page.evaluate(() => window.officeRefresh.indexReaders);
   await expect.poll(readers).toEqual([{reads:[],finished:[[]],disposed:1}]);
@@ -506,7 +506,9 @@ test('Gabinet odświeża otwarte wyniki po zmianie pacjenta i usuwa je przy blok
 
 test('Gabinet pokazuje kafelki przed opróżnieniem indeksu i ponawia je po błędzie zapisu', async ({page}) => {
   await openOfficeRefreshHarness(page,4,{recentReader:true,failIndex:true});
-  const rows = page.locator('.vgs-recent-row span');
+  // P-OSTATNIO-PRZYJECI-6: the fourth patient opens the second row, drawn only in a tall tile.
+  await expect(page.locator('.vgs-recent li[data-second-row] .vgs-recent-row span')).toHaveText(['Dorota Fikcyjna']);
+  const rows = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
   const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
   await expect(rows).toHaveText(initial);
   const readers = () => page.evaluate(() => window.officeRefresh.indexReaders);
@@ -530,7 +532,7 @@ test('Gabinet pokazuje kafelki przed opróżnieniem indeksu i ponawia je po bł�
 
 test('Gabinet zwalnia czytnik indeksu przy zamknięciu widoku i ponawia opróżnienie w nowym widoku', async ({page}) => {
   await openOfficeRefreshHarness(page,4,{recentReader:true,failIndex:true});
-  await expect(page.locator('.vgs-recent-row span')).toHaveCount(3);
+  await expect(page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span')).toHaveCount(3);
   const readers = () => page.evaluate(() => window.officeRefresh.indexReaders);
   await page.evaluate(() => window.officeLanding.destroy());
   expect(await readers()).toEqual([{reads:[],finished:[[]],disposed:1}]);
@@ -540,7 +542,7 @@ test('Gabinet zwalnia czytnik indeksu przy zamknięciu widoku i ponawia opróżn
     window.officeRefresh.failIndexWrite = false;
     window.officeLanding = window.VildaHomeGabinetStart.mount(document.querySelector('main'),{initialView:'office'});
   });
-  await expect(page.locator('.vgs-recent-row span')).toHaveCount(3);
+  await expect(page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span')).toHaveCount(3);
   await expect.poll(readers).toEqual([{reads:[],finished:[[]],disposed:1},{reads:[],finished:[[]],disposed:1}]);
 });
 
@@ -567,7 +569,7 @@ test('karta bez wizyt znika z kafelków, a po skasowaniu wszystkich kart zostaje
 
 test('powrót do Gabinetu odświeża terminarz bez ponownego odczytu kartoteki i historii wizyt', async ({ page }) => {
   await openOfficeRefreshHarness(page,4);
-  const rows = page.locator('.vgs-recent-row span');
+  const rows = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
   const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
   await expect(rows).toHaveText(initial);
   const returnToOffice = remount => page.evaluate(async recreate => {
@@ -590,7 +592,7 @@ test('powrót do Gabinetu odświeża terminarz bez ponownego odczytu kartoteki i
 
 test('zapis i usunięcie uaktualniają trójkę z samej kartoteki, bez czytania wizyt', async ({ page }) => {
   await openOfficeRefreshHarness(page,4);
-  const rows = page.locator('.vgs-recent-row span');
+  const rows = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
   const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
   await expect(rows).toHaveText(initial);
   await page.evaluate(() => {
@@ -614,7 +616,7 @@ test('zapis i usunięcie uaktualniają trójkę z samej kartoteki, bez czytania 
 
 test('korekta po synchronizacji i zmiana nazwiska w nagłówku zmieniają kolejność przy tym samym czasie zapisu', async ({ page }) => {
   await openOfficeRefreshHarness(page,4);
-  const names = page.locator('.vgs-recent-row span');
+  const names = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
   const dates = page.locator('.vgs-recent-row time');
   await expect(names).toHaveText(['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna']);
   await page.evaluate(() => {
@@ -622,7 +624,7 @@ test('korekta po synchronizacji i zmiana nazwiska w nagłówku zmieniają kolejn
     document.dispatchEvent(new CustomEvent('vilda:sync-merged'));
   });
   await page.clock.runFor(100);
-  await expect(dates).toHaveText(Array(3).fill('26.11.2026'));
+  await expect(dates).toHaveText(Array(4).fill('26.11.2026'));
   await page.evaluate(() => {
     const probe = window.officeRefresh;
     probe.renameFromNote(probe.records[3],'Ada Fikcyjna');
@@ -633,7 +635,7 @@ test('korekta po synchronizacji i zmiana nazwiska w nagłówku zmieniają kolejn
 
 test('Gabinet po przywróceniu dokumentu z pamięci historii pokazuje korektę z czasu zawieszenia', async ({ page }) => {
   await openOfficeRefreshHarness(page,4);
-  const names = page.locator('.vgs-recent-row span');
+  const names = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
   await expect(names).toHaveText(['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna']);
   await page.evaluate(() => {
     window.dispatchEvent(new PageTransitionEvent('pagehide',{persisted:true}));
@@ -656,7 +658,7 @@ test('Gabinet po przywróceniu dokumentu z pamięci historii pokazuje korektę z
 for (const leave of ['visibility','focus']) {
   test('powrót do aplikacji (' + leave + ') zostawia kafelki i uaktualnia je po odczycie kartoteki', async ({ page }) => {
     await openOfficeRefreshHarness(page,4);
-    const names = page.locator('.vgs-recent-row span');
+    const names = page.locator('.vgs-recent li:not([data-second-row]) .vgs-recent-row span');
     const initial = ['Anna Fikcyjna','Beata Fikcyjna','Celina Fikcyjna'];
     await expect(names).toHaveText(initial);
     await page.evaluate(leave => {
@@ -946,15 +948,16 @@ test('Gabinet pokazuje czytelne przypomnienia i zdanie o pacjencie, którego kar
   });
   const reminders = page.locator('.vgs-reminders .vgs-related-body'), schedule = page.locator('.vgs-schedule-body');
   const sentence = 'Nie udało się odczytać przypomnień 1 pacjenta.';
-  await expect(reminders.getByRole('button')).toHaveCount(2);
+  await expect(reminders.locator('.vgs-rem-item')).toHaveCount(3);
   await expect(reminders.locator('[data-unreadable-patients]')).toHaveText(sentence);
   await expect(reminders.locator('[data-unreadable-patients]')).toHaveAttribute('data-unreadable-patients','1');
   // toHaveText collapses whitespace; the exact text pins the hard space between the number and the noun.
   expect(await reminders.locator('[data-unreadable-patients]').evaluate(node => node.textContent)).toBe('Nie udało się odczytać przypomnień 1\u00a0pacjenta.');
   await expect(reminders.locator('.vgs-retry')).toHaveCount(0);
   await expect(reminders).not.toContainText('Nie udało się wczytać przypomnień');
-  // The count names only the readable reminders; the preview shows two of them.
-  await expect(page.locator('.vgs-reminders .vgs-count')).toHaveText('3');
+  // P-PRZYPOMNIENIA-KAFEL: the chips count only the readable reminders and replace the header count.
+  await expect(page.locator('.vgs-reminders .vgs-rem-stat')).toHaveText(['3 po terminie']);
+  await expect(page.locator('.vgs-reminders .vgs-count')).toBeHidden();
   expect(await reminders.evaluate(body => body.lastElementChild.dataset.unreadablePatients)).toBe('1');
   await expect(schedule).toContainText('Fikcyjna wizyta dzisiaj');
   expect(await page.evaluate(() => window.unreadableProbe.options)).toEqual(['isCurrent,reportUnreadablePatients:true']);
@@ -968,6 +971,7 @@ test('Gabinet pokazuje czytelne przypomnienia i zdanie o pacjencie, którego kar
   expect(await reminders.locator('[data-unreadable-patients]').evaluate(node => node.textContent)).toBe('Nie udało się odczytać przypomnień 2\u00a0pacjentów.');
   await expect(reminders).not.toContainText('Brak przypomnień na dziś i zaległych.');
   await expect(page.locator('.vgs-reminders .vgs-count')).toBeHidden();
+  await expect(page.locator('.vgs-reminders .vgs-rem-stat')).toHaveCount(0);
 
   // A skipped patient in today's range keeps the existing visit-read error.
   await page.evaluate(async () => {

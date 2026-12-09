@@ -394,7 +394,8 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
     await expect(sectionLink(key)).toHaveAccessibleName(name);
   }
   await expect(office.getByText('Pokaż wszystkie', {exact:true})).toHaveCount(0);
-  const reminder = grid.locator('.vgs-reminders').getByRole('button', { name: new RegExp(reminderTitle) });
+  // P-PRZYPOMNIENIA-KAFEL: the row opens the record; its quick actions carry the title in their names too.
+  const reminder = grid.locator('.vgs-reminders button.vgs-related-row').filter({ hasText: reminderTitle });
   const plan = grid.locator('.vgs-care').getByRole('button', { name: new RegExp(planTitle) });
   await expect(reminder).toBeVisible();
   await expect(plan).toBeVisible();
@@ -549,10 +550,12 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   }, ids);
   const schedule = grid.locator('.vgs-schedule-body');
   await expect(schedule.locator('.vgs-appointment')).toHaveCount(7);
-  for (const section of ['reminders', 'care']) {
-    await expect(grid.locator('.vgs-' + section + ' .vgs-related-row')).toHaveCount(2);
-    await expect(grid.locator('.vgs-' + section + ' .vgs-count')).toHaveText('3');
-  }
+  await expect(grid.locator('.vgs-care .vgs-related-row')).toHaveCount(2);
+  await expect(grid.locator('.vgs-care .vgs-count')).toHaveText('3');
+  // P-PRZYPOMNIENIA-KAFEL: a phone lists three reminders; the chips replace the count.
+  await expect(grid.locator('.vgs-reminders .vgs-related-row').filter({ visible: true })).toHaveCount(3);
+  await expect(grid.locator('.vgs-reminders .vgs-rem-stat')).toHaveText(['3 dziś']);
+  await expect(grid.locator('.vgs-reminders .vgs-count')).toBeHidden();
   await expect(grid.locator('.vgs-schedule .vgs-count')).toHaveText('7');
   expect(await schedule.evaluate(node => node.scrollHeight <= node.clientHeight + 1)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -671,7 +674,8 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     const start = frame.locator('#vhomeGabinetStart');
     const open = start.locator('[data-entry="office"]');
     const recent = start.locator('.vgs-recent ul');
-    const rows = recent.locator('button.vgs-recent-row');
+    // P-OSTATNIO-PRZYJECI-6: the fourth card waits in the second row, drawn only in a tall tile.
+    const rows = recent.locator('li:not([data-second-row]) button.vgs-recent-row');
     const boxes = () => start.locator('.vgs-office-grid > section').evaluateAll(nodes => nodes.map(node => {
       const { x, y, width, height } = node.getBoundingClientRect();
       return { x: x + scrollX, y: y + scrollY, width, height };
@@ -722,11 +726,15 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     const names = ['Fikcyjny Celina', 'Fikcyjny Daniel', 'Fikcyjny Anna'];
     expect(expected.map(row => row.name)).toEqual(names);
     await open.click();
-    await expect(recent.locator('span.vgs-skeleton')).toHaveCount(3);
+    await expect(recent.locator('li:not([data-second-row]) span.vgs-skeleton')).toHaveCount(3);
+    await expect(recent.locator('li[data-second-row] span.vgs-skeleton')).toHaveCount(3);
+    await expect(recent.locator('span.vgs-skeleton').filter({ visible: true })).toHaveCount(3);
     await expect(rows).toHaveCount(0);
     const reserved = await boxes();
     await frame.evaluate(() => window.finishOfficeRead());
     await expect(rows.locator('span')).toHaveText(names);
+    await expect(recent.locator('li[data-second-row] button.vgs-recent-row span')).toHaveText(['Fikcyjny Borys']);
+    await expect(recent.locator('li[data-second-row]')).toBeHidden();
     expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual(expected.map(row => row.day));
     expect(await boxes()).toEqual(reserved);
     const positions = await rows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
@@ -787,7 +795,8 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     const frame = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const start = frame.locator('#vhomeGabinetStart');
     const recent = start.locator('.vgs-recent');
-    const rows = recent.locator('button.vgs-recent-row');
+    // P-OSTATNIO-PRZYJECI-6: the first row; the second is drawn only in a tall tile.
+    const rows = recent.locator('li:not([data-second-row]) button.vgs-recent-row');
     const names = ['Anna', 'Borys', 'Celina', 'Daria', 'Ewa'];
     const day = '2026-11-30';
     const ids = await frame.evaluate(async ({names, day}) => {
@@ -814,6 +823,8 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     const expected = ['Ewa', 'Daria', 'Celina'].map(name => 'Fikcyjny ' + name);
     await start.locator('[data-entry="office"]').click();
     await expect(rows.locator('span')).toHaveText(expected);
+    await expect(recent.locator('li[data-second-row] button.vgs-recent-row span')).toHaveText(['Fikcyjny Borys', 'Fikcyjny Anna']);
+    await expect(recent.locator('li[data-second-row] button.vgs-recent-row').filter({ visible: true })).toHaveCount(0);
     const tiles = async () => Promise.all((await rows.all()).map(async row =>
       [await row.locator('span').textContent(), await row.locator('time').getAttribute('datetime')]));
     expect(await tiles()).toEqual(await savedDay());
