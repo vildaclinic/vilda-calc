@@ -5522,3 +5522,25 @@ Decyzja właściciela (2026-12-08): „usuń funkcję PDF siatek z Karty pacjent
 ```
 
 **Granice.** `window.generateCentileChart` i jego ścieżka `external`/`returnBlob` bez zmian — korzystają z nich siatki strony głównej (`vilda_home_growth_charts.js`), kreator publikacji i test `tests/unit/bone-age-chart-markers.test.mjs`. Pomocnicze funkcje okna używane także gdzie indziej (`ao`, `ja`, `In`, `yi`, `wa`, `vi`, `mi`) zostają. Brak przycisku przypinają `tests/unit/otylosc-siatki.test.mjs` i `tests/e2e/karta-bez-pdf-siatek.spec.mjs` (KP-1 Karta, KP-2 Gabinet: bez PDF, analiza trajektorii po dopisku). Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
+
+## Łatka P-KARTA-SZYBCIEJ — krótsze zamrożenie Karty pacjenta po otwarciu (`custom-fixes.js` 90 → 91, `tutorial.js` 9 → 10, `vilda_patient_documents.js` 12 → 13, SW 1.1.725, 2026-12-09, polecenie właściciela)
+
+Polecenie właściciela (2026-12-09): poprawić czas wczytywania Karty pacjenta, zwłaszcza na starszych urządzeniach, i przełączania jej zakładek. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE** — wzory, progi, dane, zdarzenia i ich kolejność bez zmian; pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-KARTA-SZYBCIEJ. Zmiana wprost w artefaktach, bez ponownej minifikacji.
+
+```js
+// custom-fixes.js, lustro pól — F(): ponowienie „change” 3,2 s po wczytaniu (P-KARTA-LUSTRO-RAZ)
+//    było:  try{Object.keys(a).forEach(function(n){…c.dispatchEvent(new Event("change",{bubbles:!0}));})}catch{}finally{d=!1}
+//    jest:  try{mirrorPresentOnce(function(){Object.keys(a).forEach(function(n){…})})}catch{}finally{d=!1}
+//    nowa funkcja w tym samym IIFE, za F(): mirrorPresentOnce(callback) — VildaHtml.withResultRefreshBatch
+//    jak presentOnce w vilda_home_encounter.js; bez VildaHtml woła callback wprost; błąd karty po ukończonym
+//    przejściu trafia do vildaLogSwallowedCatch("custom-fixes.js", …, {helper:"mirrorPresentOnce"}).
+// tutorial.js, przycisk pomocy na stronie głównej (P-KARTA-POMOC-KLATKA)
+//    było:  function v(){…window.clearTimeout(o.homeResultsSyncTimer),e(),window.requestAnimationFrame(e),…}
+//           …t=document.getElementById("calcForm");if(t){const r=()=>{v()};…
+//    jest:  function v(t){…window.clearTimeout(o.homeResultsSyncTimer),t!==!0&&e(),window.requestAnimationFrame(e),…}
+//           …if(t){/* P-KARTA-POMOC-KLATKA … */const r=()=>{v(!0)};…
+//    Tylko zdarzenia input/change formularza pomijają synchroniczne sprawdzenie; obserwator #results,
+//    pageshow i pierwsze wywołanie działają jak dotąd. Klatka (rAF) i 140 ms zostają.
+```
+
+`vilda_patient_documents.js` jest czytelnym źródłem: `publish()` przechodzi przez `VildaHtml.refreshResult('patient-documents-state', …)` (dawna treść to `publishNow()`), a `readiness()` przekazuje odczytany kontekst widocznego formularza do `owner(false, context)`. Strażnicy: `tests/unit/patient-documents.test.mjs` (blok P-KARTA-DOKUMENTY-RAZ) i `tests/e2e/karta-lustro-raz.spec.mjs` (`app.html`, `index.html`). Wersje: `npm run podbij-wersje`. `vilda_auth_ui.js` bez zmian, więc warstwy łańcucha dowodowego Karty nie przelicza się.

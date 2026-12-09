@@ -33,10 +33,12 @@
     return null;
   }
 
-  function owner(allowInactive) {
+  // readiness() passes the visible context it has just read (P-KARTA-DOKUMENTY-RAZ):
+  // the same check, without a second forced layout of the form and the shell.
+  function owner(allowInactive, knownContext) {
     try {
       if (!handlesPage()) return null;
-      if (!allowInactive && ['separate','preparing'].includes(visibleContext())) return null;
+      if (!allowInactive && ['separate','preparing'].includes(arguments.length > 1 ? knownContext : visibleContext())) return null;
       var frame = w.frameElement;
       if (!allowInactive && frame && (frame.hidden || frame.isConnected === false || frame.getAttribute('aria-hidden') === 'true')) return null;
       var shell = w.parent !== w && w.parent.VildaShell;
@@ -78,14 +80,14 @@
   }
 
   function readiness() {
-    var reason = '', phase = 'ready', current;
+    var reason = '', phase = 'ready', current, context;
     if (!handlesPage()) { reason = 'Aby przygotować dokumenty, otwórz formularz pacjenta lub DocPro.'; phase = 'unavailable'; }
     else if (!professional()) { reason = 'Dokumenty pacjenta są dostępne w trybie PRO lub DocPro.'; phase = 'unavailable'; }
-    else if (visibleContext() === 'separate') { reason = 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.'; phase = 'unavailable'; }
+    else if ((context = visibleContext()) === 'separate') { reason = 'Dokumenty są dostępne w widocznym formularzu pacjenta lub wizyty.'; phase = 'unavailable'; }
     // P-FORMULARZ-BEZ-KARTY: this document may still name the card that is no longer
     // open, so the form's own qualifier is read before the owner check.
     else if (unboundForm()) { reason = 'Dokumenty wymagają otwartej karty pacjenta.'; phase = 'unavailable'; }
-    else if (!(current = owner())) { reason = 'Poczekaj na wczytanie danych pacjenta.'; phase = 'preparing'; }
+    else if (!(current = owner(false, context))) { reason = 'Poczekaj na wczytanie danych pacjenta.'; phase = 'preparing'; }
     else if (w.VildaHomeWorkspace?.hasUnspecifiedSex?.()) { reason = 'Wybierz płeć, aby przygotować dokumenty z wynikami.'; phase = 'unavailable'; }
     else if (!summary && !(w.VildaPatientReportLoader && typeof w.VildaPatientReportLoader.ensure === 'function')) { reason = 'Przygotowywanie dokumentów pacjenta…'; phase = 'preparing'; }
     else if (summary && !sameOwner(summaryOwner, current)) { reason = 'Uzupełnij dane, aby przygotować dokumenty pacjenta.'; phase = 'preparing'; }
@@ -98,7 +100,27 @@
     return { disabled: state.disabled, reason: state.reason, busy: state.busy };
   }
 
+  // P-KARTA-DOKUMENTY-RAZ (2026-12-09): inside a synchronous result restoration
+  // (VildaHtml.withResultRefreshBatch: opening a visit, the DOB restore, the
+  // field mirror replay) every summary render published readiness, and each
+  // readiness check forced a layout of the half-presented form. Publish once,
+  // after the batch's cards are presented. Outside a batch (edits, getState,
+  // dialogs) publication stays immediate. Nothing outlives the batch.
   function publish() {
+    var html = w.VildaHtml;
+    if (!html || typeof html.refreshResult !== 'function') return publishNow();
+    var immediate = true;
+    html.refreshResult('patient-documents-state', function () {
+      if (immediate) return publishNow();
+      // Deferred to the end of the batch: a failed announcement must not turn
+      // the completed restoration into an error. getState() stays current.
+      try { publishNow(); } catch (error) {
+        try { if (typeof w.vildaLogSwallowedCatch === 'function') w.vildaLogSwallowedCatch('vilda_patient_documents.js', error, { helper: 'publish' }); } catch (_) {}
+      }
+    });
+    immediate = false;
+  }
+  function publishNow() {
     // A stale summary and a ready empty summary can have the same public
     // disabled reason. Their presentation phases must still notify the shell.
     var value = readiness(), state = { disabled: value.disabled, reason: value.reason, busy: value.busy }, signature = JSON.stringify(value);

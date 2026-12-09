@@ -543,3 +543,67 @@ describe('P-FORMULARZ-BEZ-KARTY: Dokumenty for a kartoteka form without an open 
     expect(h.api.getState().disabled).toBe(false);
   });
 });
+
+// P-KARTA-DOKUMENTY-RAZ (2026-12-09): a synchronous result restoration (opening a visit,
+// the DOB restore, the field-mirror replay) renders the summary many times. Each render
+// published readiness and each readiness check read the visible form context, which forces
+// a layout. Inside VildaHtml.withResultRefreshBatch the publication now happens once, after
+// the batch's cards, with the final state. Outside a batch it stays immediate. Fictional data.
+describe('P-KARTA-DOKUMENTY-RAZ: one readiness publication per result restoration', () => {
+  function batched() {
+    const h = setup();
+    loadBrowserScript('vilda_html.js', h.w);
+    h.published = [];
+    h.d.addEventListener('vilda:patient-documents-state', event => h.published.push(event.detail));
+    h.context = 'preparing';
+    h.w.VildaDataImportExport.getVisibleFormContext = vi.fn(() => h.context);
+    return h;
+  }
+
+  it('publishes once, after the batch, the state of its last render', () => {
+    const h = batched();
+    h.w.VildaHtml.withResultRefreshBatch(() => {
+      h.api.setSummaryState({ ...ready, shouldShow: false });
+      h.context = 'patient';
+      h.api.setSummaryState(ready);
+      h.api.setSummaryState(ready);
+      expect(h.published).toEqual([]);
+      // Readers outside the event still see the current state during the batch.
+      expect(h.api.getState().disabled).toBe(false);
+    });
+    expect(h.published).toEqual([{ disabled: false, reason: '', busy: false }]);
+  });
+
+  it('reverse: outside a restoration every render still publishes at once', () => {
+    const h = batched();
+    h.api.setSummaryState({ ...ready, shouldShow: false });
+    expect(h.published).toEqual([{ disabled: true, reason: 'Poczekaj na wczytanie danych pacjenta.', busy: false }]);
+    h.context = 'patient';
+    h.api.setSummaryState(ready);
+    expect(h.published.at(-1)).toEqual({ disabled: false, reason: '', busy: false });
+    expect(h.published).toHaveLength(2);
+  });
+
+  it('reads the visible form context once per readiness check, with the same result', () => {
+    const h = batched();
+    h.context = 'patient';
+    h.api.setSummaryState(ready);
+    for (const [context, disabled] of [['patient', false], ['preparing', true], ['separate', true], [null, false]]) {
+      h.context = context;
+      h.w.VildaDataImportExport.getVisibleFormContext.mockClear();
+      expect(h.api.getState().disabled).toBe(disabled);
+      expect(h.w.VildaDataImportExport.getVisibleFormContext).toHaveBeenCalledTimes(1);
+    }
+  });
+
+  it('a failing deferred publication is logged and does not fail the restoration', () => {
+    const h = batched();
+    h.context = 'patient';
+    h.w.vildaLogSwallowedCatch = vi.fn();
+    h.w.VildaHomeWorkspace = { hasUnspecifiedSex: () => { throw new Error('Fikcyjny błąd odczytu płci.'); } };
+    expect(() => h.w.VildaHtml.withResultRefreshBatch(() => { h.api.setSummaryState(ready); return 'ok'; })).not.toThrow();
+    expect(h.w.vildaLogSwallowedCatch).toHaveBeenCalledWith('vilda_patient_documents.js', expect.any(Error), { helper: 'publish' });
+    // Outside a batch the same failure reaches the caller, as before.
+    expect(() => h.api.setSummaryState(ready)).toThrow('Fikcyjny błąd odczytu płci.');
+  });
+});
