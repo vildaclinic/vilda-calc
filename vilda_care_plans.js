@@ -343,6 +343,26 @@
       ? 'Nie można potwierdzić, czy wszystkie zmiany pochodzą z tej samej historii planu. Zachowano dostępne kroki i ustalenia.'
       : 'Wykryto równoległe zmiany tego planu na kilku urządzeniach. Zachowano kroki i ustalenia z obu wersji.';
   }
+  // P-PLANY-KAFEL: the „Do działania” filter of the plan list, for any reader.
+  function needsAction(plan) {
+    if (staged(plan)) {
+      var view = stagedView(plan), action = view && view.nextAction;
+      if (closed(plan)) return false;
+      return !!(action && action.type !== 'startStage') || !!(view && view.attentionItems.some(function (entry) { return entry.type === 'work'; }));
+    }
+    if (plan.syncNeedsReview) return true;
+    if (closed(plan)) return false;
+    return !!plan.needsDecision || !openSteps(plan).length || openSteps(plan).some(function (step) { return step.state === 'pending' && step.reminderDateISO && day(step.reminderDateISO) <= today(); });
+  }
+  // The plan list's line under the title: the next step or what the plan waits for.
+  function nextStepLabel(plan) {
+    var next = dueStep(plan);
+    if (staged(plan)) {
+      var stageView = stagedView(plan), stageAction = stageView && stageView.nextAction;
+      return closed(plan) ? 'Zamknięto: ' + (plan.careContext.closeReason || '') : stageAction && stageAction.type === 'startStage' ? 'Uruchom etap: ' + (stageView.stages.find(function (stage) { return stage.id === stageAction.stageId; }) || {}).title : stageAction && stageAction.type === 'reviewStage' ? 'Potwierdź przegląd zakończonego etapu' : stageAction && ['resolveConflict', 'reviewChangedStage'].includes(stageAction.type) ? 'Plan wymaga sprawdzenia zachowanych danych' : next ? next.title : 'Dalsze postępowanie do ustalenia';
+    }
+    return plan.syncNeedsReview ? (closed(plan) ? 'Plan zamknięty · ' : '') + 'Sprawdź zachowane kroki i ustalenia po synchronizacji' : closed(plan) ? 'Zamknięto: ' + (plan.closeReason || '') : plan.needsDecision || !next ? 'Dalsze postępowanie do ustalenia' : next.title;
+  }
   // Read-only summary of the same native plan projection used by the list.
   // This exposes display labels; it never grants a write capability.
   function describeSummary(plan) {
@@ -350,9 +370,14 @@
     var stagedPlan = staged(plan), view = stagedPlan ? stagedView(plan) : null;
     if (stagedPlan ? !view || view.kind !== 'v2' : !Array.isArray(plan.steps) || !Array.isArray(plan.log) || !['active', 'closed'].includes(plan.status)) return null;
     var state = planState(plan), due = dueStep(plan);
+    // P-PLANY-KAFEL: the next step, its date, the progress and the „Do działania”
+    // filter exactly as a row of the plan list shows them.
+    var listDue = closed(plan) ? null : plan.needsDecision ? plan.decisionDueDateISO : due && due.reminderDateISO;
     return Object.freeze({ stateKind: state[0], stateLabel: state[1],
       stepCount: (stagedPlan ? stagedSteps(plan) : steps(plan)).length,
-      nextDateISO: due && due.reminderDateISO || null });
+      nextDateISO: due && due.reminderDateISO || null,
+      nextText: nextStepLabel(plan), dueDateISO: day(listDue) || null, lateDays: daysLate(listDue), needsAction: needsAction(plan),
+      progress: Object.freeze({ done: doneSteps(plan).length, total: steps(plan).length, label: stagedPlan ? 'rozstrzygniętych' : 'zakończonych' }) });
   }
   function mount(host, options) {
     options = options || {};
@@ -440,18 +465,16 @@
     host.appendChild(root);
     var filterLabels = [['all', 'Otwarte'], ['needs', 'Do działania'], ['waiting', 'Oczekuję'], ['closed', 'Zamknięte']];
     function matchFilter(plan, key) {
+      if (key === 'needs') return needsAction(plan);
       if (staged(plan)) {
-        var view = stagedView(plan), action = view && view.nextAction;
+        var view = stagedView(plan);
         if (key === 'closed') return closed(plan);
         if (closed(plan)) return false;
-        if (key === 'needs') return !!(action && action.type !== 'startStage') || !!(view && view.attentionItems.some(function (entry) { return entry.type === 'work'; }));
         if (key === 'waiting') return !!(view && view.stages && view.stages.some(function (stage) { return stage.controlState === 'active' && stage.steps.some(function (step) { return step.progress === 'waiting'; }); }));
         return true;
       }
       if (key === 'closed') return closed(plan);
-      if (key === 'needs' && plan.syncNeedsReview) return true;
       if (closed(plan)) return false;
-      if (key === 'needs') return plan.needsDecision || !openSteps(plan).length || openSteps(plan).some(function (step) { return step.state === 'pending' && step.reminderDateISO && day(step.reminderDateISO) <= today(); });
       if (key === 'waiting') return openSteps(plan).some(function (step) { return step.state === 'waiting'; });
       return true;
     }
@@ -512,8 +535,7 @@
         var next = dueStep(plan), due = plan.needsDecision ? plan.decisionDueDateISO : next && next.reminderDateISO;
         var meta = node('span', 'vcp-row-meta'); meta.appendChild(node('span', 'vcp-date', date(closed(plan) ? staged(plan) ? plan.careContext.closedAtISO : plan.closedAtISO : due)));
         meta.appendChild(plan.syncNeedsReview || closed(plan) ? planBadge(plan) : due && day(due) <= today() ? dateBadge(due) : planBadge(plan)); row.appendChild(meta);
-        var stageView = stagedView(plan), stageAction = stageView && stageView.nextAction;
-        var nextText = staged(plan) ? closed(plan) ? 'Zamknięto: ' + (plan.careContext.closeReason || '') : stageAction && stageAction.type === 'startStage' ? 'Uruchom etap: ' + (stageView.stages.find(function (stage) { return stage.id === stageAction.stageId; }) || {}).title : stageAction && stageAction.type === 'reviewStage' ? 'Potwierdź przegląd zakończonego etapu' : stageAction && ['resolveConflict', 'reviewChangedStage'].includes(stageAction.type) ? 'Plan wymaga sprawdzenia zachowanych danych' : next ? next.title : 'Dalsze postępowanie do ustalenia' : plan.syncNeedsReview ? (closed(plan) ? 'Plan zamknięty · ' : '') + 'Sprawdź zachowane kroki i ustalenia po synchronizacji' : closed(plan) ? 'Zamknięto: ' + (plan.closeReason || '') : plan.needsDecision || !next ? 'Dalsze postępowanie do ustalenia' : next.title;
+        var nextText = nextStepLabel(plan);
         row.appendChild(node('span', 'vcp-row-next', nextText));
         row.appendChild(node('span', 'vcp-row-progress', doneSteps(plan).length + ' z ' + steps(plan).length + (staged(plan) ? ' kroków rozstrzygniętych' : ' kroków zakończonych')));
         row.setAttribute('aria-current', String(state.selected === plan.id)); row.disabled = state.editing || state.busy; list.appendChild(row);

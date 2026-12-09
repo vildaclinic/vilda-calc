@@ -367,7 +367,7 @@
     reminders: {name: 'Przypomnienia', empty: 'Brak przypomnień na dziś i zaległych.'},
     care: {name: 'Plany opieki', empty: 'Brak otwartych planów opieki.'}
   };
-  const relatedPreviewRows = 2, mobileReminderRows = 3;
+  const relatedPreviewRows = 2, mobileReminderRows = 3, mobilePlanRows = 3;
   // The Terminarz marks a visit as done or as a no-show; a no-show wins, as there.
   function visitStatus(entry) {
     return entry.noShowAtISO ? 'noshow' : entry.completedAtISO ? 'done' : '';
@@ -445,18 +445,29 @@
     return 'Nie udało się odczytać przypomnień ' + count + '\u00a0' + (count === 1 ? 'pacjenta' : 'pacjentów') + '.';
   }
 
+  // P-PLANY-KAFEL: every open plan with the next step, its date and the progress,
+  // as the plan list shows them.
   function planRows(plans) {
     const rows = [];
     for (const plan of plans) {
       const status = plan.careContext?.version === 2 ? plan.careContext.status : plan.status;
       if (status !== 'active') continue;
-      const summary = w.VildaCarePlans?.describeSummary(plan);
-      const date = String(plan.createdAtISO || '').slice(0,10);
+      const summary = w.VildaCarePlans?.describeSummary(plan), progress = summary?.progress;
       rows.push({patientId:plan.patientId, name:plan.patientName, title:plan.title || 'Plan opieki',
-        context:{section:'care',planId:plan.id}, status:summary?.stateLabel || 'Otwarty',
-        tone:'neutral', date:dateLabel(date) && date, order:plan.createdAtISO || ''});
+        context:{section:'care',planId:plan.id}, kind:summary?.stateKind || 'planned', status:summary?.stateLabel || 'Otwarty',
+        needs:!!summary?.needsAction, next:summary?.nextText || '', due:summary?.dueDateISO || '', late:summary?.lateDays || 0,
+        done:progress?.done || 0, steps:progress?.total || 0, resolved:progress?.label || 'zakończonych', order:plan.createdAtISO || ''});
     }
-    return rows.sort((a,b) => b.order.localeCompare(a.order));
+    return rows;
+  }
+  // Plans to act on come first: today, then overdue from the most recent (owner
+  // decision 2026-12-09, as in the Reminders tile), then the rest of the group by
+  // date. The other plans follow from the nearest date; a plan with no date is last.
+  function planGroups(rows, day) {
+    const dated = row => Boolean(row.due) && row.due <= day;
+    const byDate = (a,b) => (a.due || '9999').localeCompare(b.due || '9999') || b.order.localeCompare(a.order);
+    const needs = rows.filter(row => row.needs).sort((a,b) => dated(b) - dated(a) || (dated(a) ? a.late - b.late || b.order.localeCompare(a.order) : byDate(a,b)));
+    return [needs, rows.filter(row => !row.needs).sort(byDate)];
   }
 
   function landingSurface(host) {
@@ -925,8 +936,8 @@
     }
     function updateReminderCounts(rows) {
       const late = rows.filter(row => row.late).length;
-      get('.vgs-rem-summary')?.replaceWith(reminderSummary(rows.length - late,late));
-      const all = get('.vgs-rem-all');
+      get('.vgs-reminders .vgs-rem-summary')?.replaceWith(reminderSummary(rows.length - late,late));
+      const all = get('.vgs-reminders .vgs-rem-all');
       if (all?.firstChild?.nodeType === 3) all.firstChild.textContent = 'Wszystkie przypomnienia (' + rows.length + ')';
     }
     function renderReminders(body, rows) {
@@ -951,6 +962,62 @@
       all.type = 'button'; all.insertAdjacentHTML('beforeend',icon('chevron'));
       all.onclick = () => openAll('reminders');
       body.append(scroll,all);
+    }
+    // P-PLANY-KAFEL: the tile lists every open plan, scrolls inside on a computer
+    // and shows the first three on a phone, like the Reminders tile.
+    function renderPlans(body, rows) {
+      const [needs, other] = planGroups(rows,day);
+      const summary = element('span','vgs-rem-summary');
+      for (const [tone, count, label] of [['today',needs.length,'do działania'],['neutral',other.length,'w toku']]) {
+        if (!count) continue;
+        const stat = element('span','vgs-rem-stat'); stat.dataset.tone = tone;
+        stat.append(element('strong','',String(count)),' ' + label); summary.append(stat);
+      }
+      get('.vgs-care .vgs-heading-row').append(summary);
+      const scroll = element('div','vgs-rem-scroll');
+      let shown = 0;
+      for (const [label, group] of [['Do działania',needs],['W toku',other]]) {
+        if (!group.length) continue;
+        const list = element('ul','vgs-related-list vgs-rem-list vgs-plan-list'), heading = element('p','vgs-rem-group',label);
+        if (shown >= mobilePlanRows) heading.dataset.extra = '';
+        for (const row of group) {
+          const item = planItem(row);
+          if (++shown > mobilePlanRows) item.dataset.extra = '';
+          list.append(item);
+        }
+        scroll.append(heading,list);
+      }
+      const all = element('button','vgs-rem-all','Wszystkie plany opieki (' + rows.length + ')');
+      all.type = 'button'; all.insertAdjacentHTML('beforeend',icon('chevron'));
+      all.onclick = () => openAll('care');
+      body.append(scroll,all);
+    }
+    function planItem(row) {
+      const item = element('li','vgs-rem-item vgs-plan-item'), record = !row.global && patients.get(row.patientId);
+      // The ring repeats the progress the row's hidden label reads out.
+      const ring = element('span','vgs-plan-ring'), share = row.steps ? row.done / row.steps : 0, length = 2 * Math.PI * 14;
+      ring.title = row.done + ' z ' + row.steps + ' kroków ' + row.resolved; ring.setAttribute('aria-hidden','true');
+      ring.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/>' + (share > 0 ?
+        '<circle cx="16" cy="16" r="14" stroke-dasharray="' + (share * length).toFixed(2) + ' ' + length.toFixed(2) + '"/>' : '') + '</svg>');
+      ring.append(element('span','vgs-plan-ring-text',row.steps ? row.done + '/' + row.steps : '–'));
+      const button = element('button','vgs-related-row'); button.type = 'button';
+      button.disabled = !record && !options.onAll;
+      button.onclick = () => record ? select(record,'overview',row.context) : openAll('care',row.context);
+      const dated = row.due && row.due <= day;
+      let text = row.status, tone = 'neutral';
+      if (dated) { text = row.late ? row.late + (row.late === 1 ? ' dzień' : ' dni') + ' po terminie' : 'dziś'; tone = row.late ? 'overdue' : 'today'; }
+      else if (row.kind === 'decision') tone = 'today';
+      else if (row.kind === 'waiting') tone = 'waiting';
+      else if (row.due) text = dateLabel(row.due);
+      const top = element('span','vgs-row-top'), badge = element('span','vgs-when',text);
+      badge.dataset.tone = tone;
+      if (dated || row.due) badge.title = 'Termin: ' + dateLabel(row.due);
+      top.append(element('span','vgs-who',record?.name || row.name || 'Pacjent'),badge);
+      const title = element('span','vgs-row-title',row.title); title.title = row.title;
+      const next = element('span','vgs-plan-next',row.next); next.title = row.next;
+      button.append(top,title,next,element('span','vgs-sr',row.status + ', ' + row.done + ' z ' + row.steps + ' kroków ' + row.resolved));
+      item.append(ring,button);
+      return item;
     }
     function reminderItem(row) {
       const item = element('li','vgs-rem-item'), record = !row.global && patients.get(row.patientId);
@@ -1291,36 +1358,14 @@
         notice = element('p','vgs-empty',unreadableText(skipped));
         notice.dataset.unreadablePatients = String(skipped);
       }
-      // P-PRZYPOMNIENIA-KAFEL: the summary chips replace the header count.
-      showCount(key,key === 'reminders' ? null : rows.length);
+      // P-PRZYPOMNIENIA-KAFEL, P-PLANY-KAFEL: the summary chips replace the header count.
+      showCount(key,null);
       if (!rows.length) { body.append(notice || element('p','vgs-empty',sections[key].empty)); return; }
-      if (key === 'reminders') {
-        renderReminders(body,rows); if (notice) body.append(notice);
-        // P-PRZYPOMNIENIA-WIDOK: a new read keeps the list where it was scrolled.
-        const scroll = body.querySelector('.vgs-rem-scroll');
-        if (scroll && kept) scroll.scrollTop = kept;
-        return;
-      }
-      const list = element('ul','vgs-related-list');
-      for (const row of rows.slice(0,relatedPreviewRows)) {
-        const item = element('li'), record = !row.global && patients.get(row.patientId);
-        const button = element('button','vgs-related-row');
-        button.type = 'button';
-        button.disabled = !record && !options.onAll;
-        button.onclick = () => record ? select(record,'overview',row.context) : openAll(key,row.context);
-        const top = element('span','vgs-row-top'), badge = element('span','vgs-when',row.status);
-        badge.dataset.tone = row.tone;
-        top.append(element('span','vgs-who',record?.name || row.name || 'Pacjent'),badge);
-        button.append(top,element('span','vgs-row-title',row.title));
-        if (row.date) {
-          const date = element('time','vgs-row-meta',dateLabel(row.date));
-          date.dateTime = row.date;
-          button.append(date);
-        }
-        item.append(button); list.append(item);
-      }
-      body.append(list);
-      if (notice) body.append(notice);
+      if (key === 'care') renderPlans(body,rows);
+      else { renderReminders(body,rows); if (notice) body.append(notice); }
+      // P-PRZYPOMNIENIA-WIDOK: a new read keeps the list where it was scrolled.
+      const scroll = body.querySelector('.vgs-rem-scroll');
+      if (scroll && kept) scroll.scrollTop = kept;
     }
     // P-DZISIEJSZE-WIZYTY-STATUS: a visit marked in the Terminarz keeps its row
     // and shows the mark. A handled visit offers no new visit; an open one
@@ -1481,8 +1526,8 @@
       patients = new Map(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
       closeSearch(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
       schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
-      for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
-      get('.vgs-rem-summary')?.remove(); hideUndo();
+      for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); get('.vgs-' + key + ' .vgs-rem-summary')?.remove(); showCount(key,null); }
+      hideUndo();
       showScheduleCount(null);
     }
     function visibilityChanged() {
