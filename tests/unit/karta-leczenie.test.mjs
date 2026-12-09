@@ -1848,6 +1848,18 @@ describe('P-GH-WSKAZNIKI (etap 4c-2) — tabela wskaźników, kafel tempa i zdan
     expect(tabela(k).map((r) => r[3])).toEqual(['−1,26', '−1,57', '−2,06']);
   });
 
+  it('kurs bez punktu Włączenia: przycisk „Zmiana od 1. punktu”, opis i baza od 1. punktu — panel nie mówi „od włączenia”', () => {
+    const BEZ_STARTU = [GHP('bs-1', 'continue', 9, 7, 25, 122, 0.025), GHP('bs-2', 'continue', 10, 1, 27, 125.5, 0.025)];
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: BEZ_STARTU });
+    expect(przyciski(k).map(tekst)).toEqual(['Wartości', 'Zmiana od 1. punktu', 'Zmiana od poprzedniego punktu']);
+    przyciski(k)[1].click();
+    expect(przyciski(k)[1].getAttribute('data-kw')).toBe('wlaczenie');
+    const opis = tekst(k.gh.widok('analiza').querySelector('.vilda-kw-opis'));
+    expect(opis.startsWith('hSDS i hSDS − mpSDS od 1. punktu (9 l. 7 mies.)')).toBe(true);
+    expect(tekst(k.gh.widok('analiza'))).not.toContain('od włączenia');
+    expect(tabela(k).map((r) => r[0])).toEqual(['10 l. 1 mies.', '9 l. 7 mies.']);
+  });
+
   it('bez modułu wskaźników (strona bez skryptu): kafel tempa „—”, bez tabeli i bez zdania B.64; Karta się składa', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { bezWskaznikow: true });
     expect(k.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '—', sub: null, kolor: null });

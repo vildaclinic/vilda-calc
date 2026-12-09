@@ -49452,15 +49452,19 @@ siatki Karty); rysowany jest bieżący kurs (`biezacyKurs`).
   (`aria-pressed`): wartości (tempo z dopiskiem „z N mies.” albo „odstęp N mies.”), zmiana od włączenia (tempo od
   pierwszego tempa w leczeniu, wiersz bazowy „0,0 odniesienie X”), zmiana od poprzedniego punktu („—”, gdy poprzedni
   punkt nie ma wartości). Zmiany liczone przed zaokrągleniem, jak w monitorze (6,85 − 8,7 → „−1,9”). Linia pod tytułem
-  opisuje widok (MPH albo „brak wzrostu rodziców”). Wybrany widok pamiętany na pacjenta do nowego otwarcia pacjenta.
+  opisuje widok (MPH albo „brak wzrostu rodziców”). Kurs bez punktu Włączenia: przycisk „Zmiana od 1. punktu” i opis „…od
+  1. punktu (wiek)” — jak kafle panelu, które bez Włączenia mówią „od 1. punktu” (panel nie mówi wtedy „od włączenia”).
+  Wybrany widok pamiętany na pacjenta do nowego otwarcia pacjenta.
 - **Zdanie programu B.64** (`VildaGhResponseB64.ocen` z tempem i oknem kafla): w „Przeglądzie” pod kaflami i w „Analizie”
   pod tabelą, czerwone poniżej progu; bez tempa — bez zdania.
 - **12a w zdaniu B.64** (`vilda_gh_response_b64.js` 2 → 3, Karta i DocPro): „poniżej progu” wtedy, gdy tempo zaokrąglone
   do 0,1 jest mniejsze niż 2 — tempo pokazane jako „2,0” nie jest już „poniżej progu 2 cm/rok” (dotąd przy 1,95–1,99).
   W JS `1.95.toFixed(1)` daje „1.9”, więc 1,95 jest pokazane i oceniane jako 1,9.
 - **Bez zmian w 4c-2:** monitor DocPro (tabela, tempo z krótkich odstępów), prognoza wzrostu ostatecznego, kafle „wg
-  preparatu” (9a), „Trend dawki”. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3; do tego czasu
-  w otwartej wizycie tabela i zdanie liczą się z zapisanych wizyt, jak kafle.
+  preparatu” (9a), „Trend dawki”. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3 (przyjęte
+  2026-12-09, plansza R6, pyt. 1); do tego czasu w otwartej wizycie tabela i zdanie liczą się z zapisanych wizyt, jak kafle.
+- **Odbiór wykonania:** zrzuty z działającego kodu na makiecie etapu 4c (plansze R1–R5) przyjęte przez właściciela
+  2026-12-09 („1–2 według rekomendacji”, plansza R6).
 
 **Przypadki ekranowe `wejście → wynik`** (dane fikcyjne; chłopiec, rodzice 165 i 180 cm, MPH 179 cm; zrzuty: makieta
 etapu 4c, plansze R1–R5):

@@ -5646,8 +5646,11 @@ function Kw_sekcja(Kw, pid) {
     Kw_wiersze(Kw, w).forEach(function (tr) { tbody.appendChild(tr); });
     przyciski.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-kw") === w ? "true" : "false"); });
   }
+  // Kurs bez punktu Włączenia: zmiany liczą się od 1. punktu i tak nazywa je przycisk (jak opis widoku i kafle panelu).
+  var maStart = Kw.wiersze.some(function (r) { return r.punkt && r.punkt.type === "start"; });
   Kw_WIDOKI.forEach(function (x) {
-    var b = e("button", { type: "button", class: "vilda-kw-widok", "data-kw": x[0], "aria-pressed": "false", text: x[1] });
+    var etykieta = x[0] === "wlaczenie" && !maStart ? "Zmiana od 1. punktu" : x[1];
+    var b = e("button", { type: "button", class: "vilda-kw-widok", "data-kw": x[0], "aria-pressed": "false", text: etykieta });
     b.addEventListener("click", function () {
       if (pid != null) Kw_widoki[pid] = x[0];
       pokaz(x[0]);
