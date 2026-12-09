@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "7d03dea8516c622008039bec8d3cf370286c10074bc12a76bec27bc16bafb6bf",
+  "integratedSHA256": "e0e82bd1b8f7d75c00e699e9da19a2489d5a072075849dd0ece93be6d06037b1",
   "changes": [
     {
       "offset": 2607,
@@ -196,6 +196,76 @@
       "offset": 580007,
       "before": "6",
       "after": "3"
+    },
+    {
+      "offset": 604880,
+      "before": "if (o && !o.tlo) { Ko_zapomnij(o.patientId);",
+      "after": "// Gabinet przebudowuje Kartę (bez tlo) także po zapisie wizyty — tam pamięć widoku karty GH kończy nowe wczytanie\n  // pacjenta albo wyczyszczenie danych (Kg_nowePrzyjecie), żeby lekarz nie tracił zakładki „Punkty leczenia” po zapisie.\n  if (o && !o.tlo) { Ko_zapomnij(o.patientId); if (!o.homeContext)"
+    },
+    {
+      "offset": 624302,
+      "before": "",
+      "after": "/** Gabinet (decyzje właściciela 2026-12-09, Z6 p. 2): „Przegląd” przy każdym otwarciu Karty, potem pamięć zakładki dla\n    pacjenta — także przez przebudowy Karty po zapisie wizyty (zapis punktu w „Punktach leczenia”). Otwarcie to wczytanie\n    pacjenta (vilda:patient-loaded, poza wczytaniem po zapisie) albo wyczyszczenie danych; wzór: stan „otwartej sekcji GH”\n    w vilda_patient_treatment_ui.js (forgetGhOpened). */\nfunction Kg_nowePrzyjecie(ev) {\n  var d = ev && ev.detail;\n  if (ev && ev.type === \"vilda:patient-loaded\" && d && d.source === \"save\") return;\n  Kg_widoki = {};\n}\ntry {\n  if (i.document && typeof i.document.addEventListener == \"function\") {\n    i.document.addEventListener(\"vilda:patient-loaded\", Kg_nowePrzyjecie);\n    i.document.addEventListener(\"vilda:user-state-cleared\", Kg_nowePrzyjecie);\n  }\n  if (typeof i.addEventListener == \"function\") i.addEventListener(\"vilda:user-state-cleared\", Kg_nowePrzyjecie);\n} catch (x) { /* bez nasłuchu — pamięć zakładki do przeładowania strony */ }\n"
+    },
+    {
+      "offset": 628577,
+      "before": "",
+      "after": "/** Wybrana zakładka w widocznej części paska (telefon: pasek przewija się w bok tylko w sobie, strona nie). */\nfunction Kg_widocznaZakladka(seg, b) {\n  if (!seg || !b || !seg.clientWidth || seg.scrollWidth <= seg.clientWidth) return;\n  var l = b.offsetLeft - seg.offsetLeft, p = l + b.offsetWidth, x = seg.scrollLeft, m = 16;\n  if (l - m < x) seg.scrollLeft = Math.max(0, l - m);\n  else if (p + m > x + seg.clientWidth) seg.scrollLeft = p + m - seg.clientWidth;\n}\n"
+    },
+    {
+      "offset": 629108,
+      "before": "",
+      "after": ", gniazda (Gabinet: zakładki „Wydanie leku” i „Punkty leczenia” wypełniane przez\n    sekcję GH Karty)"
+    },
+    {
+      "offset": 629705,
+      "before": "",
+      "after": ", czeka = null"
+    },
+    {
+      "offset": 629835,
+      "before": "",
+      "after": "  // P-GH-WYDANIE-KARTA, zakładki (decyzje właściciela 2026-12-09, makieta Z1–Z6): w Gabinecie „Wydanie leku” i „Punkty\n  // leczenia” po „Przeglądzie” — gniazda, które wypełnia sekcja GH Karty (vilda_patient_treatment_ui.js, zdarzenie\n  // „vilda-kg-gniazda”); puste gniazdo nie ma zakładki. Karta w oknie (bez o.gniazda) — bez zmian.\n  if (o.gniazda) {\n    widoki.push({ id: \"wydanie\", nazwa: \"Wydanie leku\", tresc: e(\"div\", { class: \"vilda-kg-gniazdo\" }), gniazdo: true });\n    widoki.push({ id: \"punkty\", nazwa: \"Punkty leczenia\", tresc: e(\"div\", { class: \"vilda-kg-gniazdo\" }), gniazdo: true });\n  }\n"
+    },
+    {
+      "offset": 630799,
+      "before": "",
+      "after": "  function jest(w) {\n    return widoki.some(function (x) { return x.id === w && (!x.gniazdo || x.tresc.firstChild); });\n  }\n"
+    },
+    {
+      "offset": 630842,
+      "before": "widoki.some(function (x) { return x.id === w; }",
+      "after": "jest(w"
+    },
+    {
+      "offset": 631084,
+      "before": "Kg_widoki[pid] = w;",
+      "after": "{ Kg_widoki[pid] = w; czeka = null; }"
+    },
+    {
+      "offset": 631152,
+      "before": "",
+      "after": "    Kg_widocznaZakladka(seg, tabs[widoki.map(function (x) { return x.id; }).indexOf(w)]);\n"
+    },
+    {
+      "offset": 631240,
+      "before": "",
+      "after": "  if (o.gniazda) {\n    karta.setAttribute(\"data-kg-gniazda\", \"\");\n    // detail: { wydanie, punkty } — węzeł albo null (zakładka znika); detail.przyjete = true. Zapamiętany widok, którego\n    // gniazdo przy budowie karty było jeszcze puste (czeka), wraca, gdy się wypełni — o ile lekarz nie wybrał innego.\n    // detail.pokaz: blok punktów czeka z fokusem na tę przebudowę (vilda_patient_treatment_ui.js) — wybór jak lekarza.\n    karta.addEventListener(\"vilda-kg-gniazda\", function (ev) {\n      var d = ev.detail || {}, wybrany = null;\n      widoki.forEach(function (x, j) {\n        if (!x.gniazdo) return;\n        var wezel = d[x.id] && typeof d[x.id] == \"object\" ? d[x.id] : null;\n        oe(x.tresc);\n        if (wezel) x.tresc.appendChild(wezel);\n        tabs[j].hidden = !wezel;\n        if (tabs[j].getAttribute(\"aria-selected\") === \"true\") wybrany = x.id;\n      });\n      if (d.pokaz && jest(d.pokaz)) wybierz(d.pokaz, true);\n      else if (czeka && jest(czeka)) { wybierz(czeka, false); czeka = null; }\n      else if (wybrany && !jest(wybrany)) wybierz(\"przeglad\", false);\n      d.przyjete = true;\n    });\n  }\n"
+    },
+    {
+      "offset": 631362,
+      "before": "",
+      "after": "  widoki.forEach(function (x, j) { if (x.gniazdo) tabs[j].hidden = true; });\n  if (!jest(start) && widoki.some(function (x) { return x.id === start && x.gniazdo; })) czeka = start;\n"
+    },
+    {
+      "offset": 632852,
+      "before": "",
+      "after": "      // Pasek zakładek przewijany w bok (telefon): wybrana zakładka widoczna także po pierwszym pokazaniu karty.\n      var roSeg = new i.ResizeObserver(function () {\n        if (!seg.isConnected) { roSeg.disconnect(); return; }\n        Kg_widocznaZakladka(seg, tabs.filter(function (t) { return t.getAttribute(\"aria-selected\") === \"true\"; })[0]);\n      });\n      roSeg.observe(seg);\n"
+    },
+    {
+      "offset": 634625,
+      "before": "",
+      "after": "        gniazda: !!o.homeContext,\n"
     },
     {
       "offset": 650468,

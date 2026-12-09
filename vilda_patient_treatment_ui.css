@@ -1459,6 +1459,8 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
   .vpt-ghp-short { display: inline; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { display: none; }
   .vhome-treatment .vpt-ghp-head > .vpt-ghp-meta { margin-left: auto; }
+  /* W zakładce „Punkty leczenia” nie ma tytułu po lewej — link „wszystkie N” od lewej krawędzi. */
+  .vhome-treatment .vilda-kg-gniazdo .vpt-ghp-head > .vpt-ghp-meta { margin-left: 0; }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-head .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   .vhome-treatment .vpt-ghp-actions { display: grid; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8px); margin-left: 0; }
   .vhome-treatment .vpt-ghp-actions > :only-child { grid-column: 1 / -1; }
@@ -1560,3 +1562,166 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-inv-buttons .vpt-button { padding: 0 var(--space-8px) !important; font-size: 15px; }
 }
 
+
+/* P-GH-DO-KARTY etap 3 — blok „Dawka i wydanie leku” pod kaflami sekcji GH (vilda_gh_wydanie_karta.js; makieta E1–E7,
+ * T1–T3). Układ zależy od szerokości bloku (kontener vpt-gw, próg 560 px — telefon i wąska Karta): pola dawki w dwóch
+ * kolumnach, preparat w pełnym wierszu, przyciski w dwóch kolumnach, notka ChPL pod przyciskami (decyzja D 2026-12-07).
+ * Globalne reguły pól i szkło przycisków (style.css, ios26-v2.css) są tu nadpisane, jak w bloku punktów. */
+.vhome-treatment .vpt-gw-slot { min-width: 0; }
+/* Zakładki „Wydanie leku” i „Punkty leczenia” karty GH (decyzje 2026-12-09, makieta Z1–Z6; gniazda Kg_karta): treść
+ * zaczyna się tuż pod paskiem zakładek, jak kafelki „Przeglądu”. */
+.vhome-treatment .vilda-kg-gniazdo { min-width: 0; }
+.vhome-treatment .vilda-kg-gniazdo > * > :is(.vpt-gw, .vpt-ghp),
+.vhome-treatment .vilda-kg-gniazdo .vpt-gh-points-state { margin-top: 0; }
+.vhome-treatment .vpt-gw { --vpt-muted: var(--text-muted); container: vpt-gw / inline-size; display: flex; flex-direction: column; gap: var(--space-14px); min-width: 0; margin-top: var(--space-16px); }
+.vhome-treatment .vpt-gw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4px) var(--space-12px); min-width: 0; }
+.vhome-treatment .vpt-gw-title { margin: 0; color: var(--vpt-ink); font-size: 16px; font-weight: 600; line-height: 1.4; }
+.vhome-treatment .vpt-gw-meta { margin: 0; }
+html.vilda-home-workspace .vhome-treatment .vpt-gw-toggle { align-self: center; margin-left: auto; }
+.vhome-treatment .vpt-gw-body { display: flex; flex-direction: column; gap: var(--space-14px); min-width: 0; }
+.vhome-treatment .vpt-gw-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 28px minmax(0, 1fr); gap: var(--space-12px); align-items: end; min-width: 0; }
+.vhome-treatment .vpt-gw-field { display: flex; flex-direction: column; gap: var(--space-6px); min-width: 0; }
+.vhome-treatment .vpt-gw-field > label { margin: 0; color: var(--vpt-ink); font-size: 15px; font-weight: 500; line-height: 1.4; }
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-input {
+  box-sizing: border-box;
+  width: 100%;
+  min-width: 0;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-12px);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-12);
+  background: #fff;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+  font-variant-numeric: tabular-nums;
+  text-overflow: ellipsis;
+}
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-input[aria-invalid="true"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+.vhome-treatment .vpt-gw-fx { position: relative; display: block; min-width: 0; }
+.vhome-treatment .vpt-gw-unit { position: absolute; top: 50%; right: var(--space-12px); transform: translateY(-50%); color: var(--vpt-muted); font-size: 15px; line-height: 1; white-space: nowrap; pointer-events: none; }
+/* Miejsce na jednostkę: odstęp od prawej krawędzi + szerokość jednostki (Inter 15 px: mg/d 37, mg/kg/d 59, mg/kg/tydz 81,
+ * „mg/kg na podanie” 127 px) + 6 px przerwy. */
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="s"] .vpt-gw-input { padding-right: 56px; }
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="m"] .vpt-gw-input { padding-right: 80px; }
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="l"] .vpt-gw-input { padding-right: 102px; }
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="xl"] .vpt-gw-input { padding-right: 148px; }
+.vhome-treatment .vpt-gw-swap { display: flex; align-items: center; justify-content: center; height: 44px; color: var(--vpt-muted); }
+.vhome-treatment .vpt-gw-line { margin: 0; color: var(--vpt-ink); font-size: 17px; line-height: 1.45; }
+.vhome-treatment :is(.vpt-gw-line, .vpt-gw-supply, .vpt-gw-control) b { color: var(--vpt-ink); font-weight: 600; }
+.vhome-treatment .vpt-gw-warn { display: flex; align-items: flex-start; gap: var(--space-8px); margin: 0; color: var(--warning); font-size: 15px; line-height: 1.45; }
+.vhome-treatment .vpt-gw-warn > svg { flex: none; margin-top: 2px; }
+.vhome-treatment .vpt-gw-notes { display: flex; flex-direction: column; gap: 2px; margin-top: calc(-1 * var(--space-6px)); }
+.vhome-treatment .vpt-gw-notes:empty { display: none; }
+.vhome-treatment .vpt-gw-pen { display: flex; gap: var(--space-12px); padding: var(--space-12px) var(--space-14px); border: var(--border-hairline) solid #f0d2a8; border-radius: var(--radius-12); background: var(--warning-bg); color: var(--vpt-ink); }
+.vhome-treatment .vpt-gw-pen > svg { flex: none; margin-top: 2px; color: var(--warning); }
+.vhome-treatment .vpt-gw-pen-copy { display: flex; flex-direction: column; gap: var(--space-8px); min-width: 0; font-size: 14px; line-height: 1.5; }
+.vhome-treatment .vpt-gw-pen-copy > strong { font-size: 15px; font-weight: 600; }
+.vhome-treatment .vpt-gw-pen-actions { display: flex; flex-wrap: wrap; gap: var(--space-10px); }
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-quiet { color: var(--vpt-ink) !important; }
+.vhome-treatment .vpt-gw-box { display: flex; flex-direction: column; gap: var(--space-10px); min-width: 0; padding: var(--space-14px) var(--space-16px); border: var(--border-hairline) solid var(--vhome-b1-line, #e1eded); border-radius: var(--radius-12); background: var(--card); }
+.vhome-treatment .vpt-gw-period { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8px) var(--space-14px); min-width: 0; }
+.vhome-treatment .vpt-gw-plabel { flex: none; color: var(--vpt-ink); font-size: 15px; font-weight: 500; }
+.vhome-treatment .vpt-gw-chips { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: var(--space-8px); width: min(420px, 100%); }
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-chip {
+  box-sizing: border-box;
+  min-width: 0;
+  min-height: 44px !important;
+  margin: 0;
+  padding: 0 var(--space-14px) !important;
+  border: var(--border-hairline) solid var(--line) !important;
+  border-radius: var(--radius-12) !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: var(--vpt-ink) !important;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  white-space: nowrap;
+  cursor: pointer;
+  transform: none !important;
+}
+html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-chip[aria-pressed="true"] { border-color: var(--primary) !important; background: #e6f3f4 !important; box-shadow: inset 0 0 0 1px var(--primary) !important; color: var(--primary) !important; }
+.vhome-treatment .vpt-gw-custom { display: grid; grid-template-columns: minmax(0, 200px) 28px minmax(0, 200px); gap: var(--space-12px); align-items: end; }
+.vhome-treatment .vpt-gw-perr { margin: 0; color: var(--danger); font-size: 15px; line-height: 1.45; }
+.vhome-treatment .vpt-gw-perr.is-hint { color: var(--vpt-muted); }
+.vhome-treatment .vpt-gw-supply { margin: 0; color: var(--vpt-ink); font-size: 17px; line-height: 1.45; }
+.vhome-treatment .vpt-gw-control { margin: 0; color: var(--text); font-size: 18px; font-weight: 600; line-height: 1.45; }
+.vhome-treatment .vpt-gw-start { margin: 0; color: var(--vpt-ink); font-size: 15px; line-height: 1.45; }
+.vhome-treatment .vpt-gw-chpl { margin: 0; color: var(--vpt-muted); font-size: 13px; line-height: 1.45; }
+.vhome-treatment .vpt-gw-actions { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-10px); min-width: 0; }
+.vhome-treatment .vpt-gw-status { display: flex; align-items: flex-start; gap: var(--space-8px); margin: 0; padding: var(--space-8px) var(--space-12px); border-left: 4px solid #15803d; border-radius: var(--radius-8); background: #f2fbf5; color: var(--vpt-ink); font-size: 15px; line-height: 1.4; }
+.vhome-treatment .vpt-gw-status:empty { display: none; }
+.vhome-treatment .vpt-gw-status > svg { flex: none; margin-top: 1px; color: #15803d; }
+.vhome-treatment .vpt-gw-status.is-ostrzezenie { border-left-color: var(--warning); background: var(--warning-bg); }
+.vhome-treatment .vpt-gw-status.is-ostrzezenie > svg { color: var(--warning); }
+.vhome-treatment .vpt-gw-status.is-blad { border-left-color: var(--danger); background: var(--danger-bg); }
+.vhome-treatment .vpt-gw-status.is-blad > svg { color: var(--danger); }
+.vhome-treatment .vpt-gw-nomass { display: flex; align-items: center; gap: var(--space-10px); margin: 0; color: var(--vpt-ink); font-size: 15px; line-height: 1.45; }
+.vhome-treatment .vpt-gw-nomass > svg { flex: none; color: var(--warning); }
+html.vilda-home-workspace .vhome-treatment .vpt-gw-nomass .vpt-ghp-link { display: inline; min-height: 0 !important; }
+@container vpt-gw (max-width: 560px) {
+  .vhome-treatment .vpt-gw-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-10px); }
+  .vhome-treatment .vpt-gw-grid > .vpt-gw-f-preparat { grid-column: 1 / -1; }
+  .vhome-treatment .vpt-gw-grid > .vpt-gw-swap { display: none; }
+  .vhome-treatment .vpt-gw-grid.is-dlugie > .vpt-gw-field { grid-column: 1 / -1; }
+  /* Makieta T1: jednostka 14 px, 10 px od krawędzi. */
+  .vhome-treatment .vpt-gw-unit { right: var(--space-10px); font-size: 14px; }
+  html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="s"] .vpt-gw-input { padding-right: 50px; }
+  html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="m"] .vpt-gw-input { padding-right: 72px; }
+  html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="l"] .vpt-gw-input { padding-right: 92px; }
+  html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-fx[data-dl="xl"] .vpt-gw-input { padding-right: 136px; }
+  .vhome-treatment :is(.vpt-gw-line, .vpt-gw-supply) { font-size: 16px; line-height: 1.4; }
+  .vhome-treatment .vpt-gw-notes { gap: var(--space-4px); font-size: 13px; line-height: 1.45; }
+  .vhome-treatment .vpt-gw-box { gap: var(--space-8px); padding: var(--space-12px); }
+  .vhome-treatment .vpt-gw-period { flex-direction: column; align-items: stretch; }
+  .vhome-treatment .vpt-gw-chips { width: 100%; }
+  /* Pole daty (systemowe, z ikoną kalendarza) potrzebuje więcej miejsca niż liczba dni. */
+  .vhome-treatment .vpt-gw-custom { grid-template-columns: minmax(0, 2fr) 22px minmax(0, 3fr); gap: var(--space-6px); }
+  html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-input[type="date"] { padding: 0 var(--space-8px); }
+  /* Makieta T1: chipy okresu 14 px z wąskim wcięciem — „Inny okres” mieści się w trzeciej kolumnie. */
+  html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-chip { padding: 0 var(--space-4px) !important; font-size: 14px; }
+  .vhome-treatment .vpt-gw-control { font-size: 16px; font-weight: 400; text-align: center; }
+  .vhome-treatment .vpt-gw-actions { order: 1; }
+  .vhome-treatment .vpt-gw-chpl { order: 2; }
+  .vhome-treatment .vpt-gw-actions { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8px); }
+  html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-actions > .vpt-button { justify-content: center; min-width: 0; padding: 0 var(--space-10px); font-size: 15px; white-space: nowrap; }
+  /* Makieta T1: przyciski bez ikon, żeby napis mieścił się w jednym wierszu. */
+  .vhome-treatment .vpt-gw-actions > .vpt-button > svg { display: none; }
+  .vhome-treatment .vpt-gw-actions > .vpt-gw-status { grid-column: 1 / -1; font-size: 14px; }
+}
+/* Okno „Dodaj wizytę kontrolną” (treść 1:1 z DocPro) — szkielet okna punktu (vpt-ghp-dialog). */
+dialog.vpt-ghp-dialog.vpt-gw-dialog { --vpt-ghp-width: 480px; }
+.vpt-gw-dialog .vpt-gw-rows { display: flex; flex-direction: column; margin: 0; }
+.vpt-gw-dialog .vpt-gw-row { display: flex; align-items: flex-start; gap: var(--space-10px); padding: var(--space-10px) 0; border-bottom: var(--border-hairline) solid var(--vpt-soft-line, #edf2f3); }
+.vpt-gw-dialog .vpt-gw-row:last-child { border-bottom: 0; }
+.vpt-gw-dialog .vpt-gw-row > dt { flex: 0 0 132px; margin: 0; color: var(--text-muted); font-size: 14px; line-height: 1.45; }
+.vpt-gw-dialog .vpt-gw-row > dd { flex: 1 1 auto; min-width: 0; margin: 0; color: var(--text); font-size: 15px; font-weight: 500; line-height: 1.45; overflow-wrap: anywhere; }
+.vpt-gw-dialog .vpt-gw-sub { display: block; color: var(--text-muted); font-size: 13px; font-weight: 400; }
+.vpt-gw-dialog .vpt-gw-badge { display: inline-block; margin-left: var(--space-6px); padding: 1px var(--space-6px); border-radius: 5px; font-size: 12px; font-weight: 500; }
+.vpt-gw-dialog .vpt-gw-badge.is-lock { background: #faeeda; color: #7a5d12; }
+.vpt-gw-dialog .vpt-gw-badge.is-open { background: #e1f5ee; color: #0f6e56; }
+.vpt-gw-dialog .vpt-gw-timewrap { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-8px); }
+.vpt-gw-dialog .vpt-gw-durwrap { display: inline-flex; align-items: center; gap: var(--space-6px); }
+html.vilda-home-workspace .vpt-gw-dialog .vpt-gw-input {
+  box-sizing: border-box;
+  min-height: 44px;
+  margin: 0;
+  padding: 0 var(--space-10px);
+  border: var(--border-hairline) solid var(--line);
+  border-radius: var(--radius-12);
+  background: #fff;
+  box-shadow: none;
+  color: var(--text);
+  font: inherit;
+  font-size: 16px;
+}
+html.vilda-home-workspace .vpt-gw-dialog .vpt-gw-dur { width: 88px; }
+.vpt-gw-dialog .vpt-gw-dnote { margin: 0; padding: var(--space-10px) var(--space-12px); border-radius: var(--radius-8); background: #f5fafb; color: var(--text-muted); font-size: 14px; line-height: 1.5; }
+.vpt-gw-dialog .vpt-gw-derr { margin: 0; color: var(--danger); font-size: 15px; line-height: 1.45; }
+@media (max-width: 600px) {
+  .vpt-gw-dialog .vpt-gw-row { flex-direction: column; gap: 2px; }
+  .vpt-gw-dialog .vpt-gw-row > dt { flex: none; }
+}

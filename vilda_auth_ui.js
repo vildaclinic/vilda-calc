@@ -4917,7 +4917,9 @@ function Kl_leczenie(o) {
   var s = (o && o.rekord) || {}, lista = [], obWpis = null, gotowe = false, paski = [], ro = null, szer = null;
   // P-KARTA-LECZENIE, etap 2: widok karty leczenia przetrwa tylko odświeżenie Karty po synchronizacji (o.tlo);
   // etap 3 — także widok karty leczenia GH (osobna pamięć).
-  if (o && !o.tlo) { Ko_zapomnij(o.patientId); Kg_zapomnij(o.patientId); }
+  // Gabinet przebudowuje Kartę (bez tlo) także po zapisie wizyty — tam pamięć widoku karty GH kończy nowe wczytanie
+  // pacjenta albo wyczyszczenie danych (Kg_nowePrzyjecie), żeby lekarz nie tracił zakładki „Punkty leczenia” po zapisie.
+  if (o && !o.tlo) { Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }
   // P-KARTA-LECZENIE, etap 3: grupa GH to karta leczenia GH z przełącznikiem (Kg_grupa; bez karty — bloki jak w etapie 1).
   var gh = Kg_grupa(o, s);
   if (gh) lista.push({ el: gh.el, dane: gh.dane });
@@ -5217,6 +5219,22 @@ var Kg_widoki = {};
 function Kg_zapomnij(patientId) {
   delete Kg_widoki[patientId];
 }
+/** Gabinet (decyzje właściciela 2026-12-09, Z6 p. 2): „Przegląd” przy każdym otwarciu Karty, potem pamięć zakładki dla
+    pacjenta — także przez przebudowy Karty po zapisie wizyty (zapis punktu w „Punktach leczenia”). Otwarcie to wczytanie
+    pacjenta (vilda:patient-loaded, poza wczytaniem po zapisie) albo wyczyszczenie danych; wzór: stan „otwartej sekcji GH”
+    w vilda_patient_treatment_ui.js (forgetGhOpened). */
+function Kg_nowePrzyjecie(ev) {
+  var d = ev && ev.detail;
+  if (ev && ev.type === "vilda:patient-loaded" && d && d.source === "save") return;
+  Kg_widoki = {};
+}
+try {
+  if (i.document && typeof i.document.addEventListener == "function") {
+    i.document.addEventListener("vilda:patient-loaded", Kg_nowePrzyjecie);
+    i.document.addEventListener("vilda:user-state-cleared", Kg_nowePrzyjecie);
+  }
+  if (typeof i.addEventListener == "function") i.addEventListener("vilda:user-state-cleared", Kg_nowePrzyjecie);
+} catch (x) { /* bez nasłuchu — pamięć zakładki do przeładowania strony */ }
 /** Punkty GH, z których Pl rysuje „Trend leczenia GH”: Włączenie, Kontynuacja i Zakończenie z liczbową dawką. Jeden
     filtr dla Pl i karty leczenia GH — widok „Trend dawki” jest dokładnie wtedy, gdy Pl rysuje trend z punktów. */
 function Kg_punktyTrendu(t) {
@@ -5286,11 +5304,19 @@ function Kg_kafelki(pods, prz) {
       : [p.dhsdsSub ? { t: p.dhsdsSub } : null]), p.dhsdsCls)
   ]);
 }
+/** Wybrana zakładka w widocznej części paska (telefon: pasek przewija się w bok tylko w sobie, strona nie). */
+function Kg_widocznaZakladka(seg, b) {
+  if (!seg || !b || !seg.clientWidth || seg.scrollWidth <= seg.clientWidth) return;
+  var l = b.offsetLeft - seg.offsetLeft, p = l + b.offsetWidth, x = seg.scrollLeft, m = 16;
+  if (l - m < x) seg.scrollLeft = Math.max(0, l - m);
+  else if (p + m > x + seg.clientWidth) seg.scrollLeft = p + m - seg.clientWidth;
+}
 /** Karta leczenia GH. o: podsumowanie (element wl w trybie karty — bez siatki pól), panel (element kl w trybie karty —
     panel bez belki — albo null), trend (blok Pl w ramce albo null), poTrendzie (rejestruje jednorazowe wywołanie po
     narysowaniu trendu, gdy jeszcze go nie ma), wy ({ podsumowanie, panel } — obiekty wyjściowe wl i kl), patientId, widok
     (widok na start z opcji otwarcia Karty, np. „trend”), wyjscie (dostaje pokaz(widok): widok, przewinięcie do karty
-    i fokus na widoku przełącznika). Zwraca kontener podsumowania jako kartę. */
+    i fokus na widoku przełącznika), gniazda (Gabinet: zakładki „Wydanie leku” i „Punkty leczenia” wypełniane przez
+    sekcję GH Karty). Zwraca kontener podsumowania jako kartę. */
 function Kg_karta(o) {
   var karta = o.podsumowanie, wy = o.wy || {}, pods = wy.podsumowanie || {}, pan = wy.panel || {};
   var pid = o.patientId, prz = o.panel ? pan.przeglad || null : null;
@@ -5301,9 +5327,16 @@ function Kg_karta(o) {
   var cichy = Kg_cichyNaglowek(pods);
   if (cichy && pods.glowa) pods.glowa.appendChild(cichy);
 
-  var widoki = [], tabs = [], ro = null, szer = null;
+  var widoki = [], tabs = [], ro = null, szer = null, czeka = null;
   var przeglad = e("div", {}, [Kg_kafelki(pods, prz)]);
   widoki.push({ id: "przeglad", nazwa: "Przegląd", tresc: przeglad });
+  // P-GH-WYDANIE-KARTA, zakładki (decyzje właściciela 2026-12-09, makieta Z1–Z6): w Gabinecie „Wydanie leku” i „Punkty
+  // leczenia” po „Przeglądzie” — gniazda, które wypełnia sekcja GH Karty (vilda_patient_treatment_ui.js, zdarzenie
+  // „vilda-kg-gniazda”); puste gniazdo nie ma zakładki. Karta w oknie (bez o.gniazda) — bez zmian.
+  if (o.gniazda) {
+    widoki.push({ id: "wydanie", nazwa: "Wydanie leku", tresc: e("div", { class: "vilda-kg-gniazdo" }), gniazdo: true });
+    widoki.push({ id: "punkty", nazwa: "Punkty leczenia", tresc: e("div", { class: "vilda-kg-gniazdo" }), gniazdo: true });
+  }
   if (o.trend) widoki.push({ id: "trend", nazwa: "Trend dawki", tresc: o.trend });
   if (o.panel) {
     var cicha = Kg_cichaAnaliza(pods);
@@ -5318,18 +5351,45 @@ function Kg_karta(o) {
     tabs.push(b);
     return e("div", { class: "vilda-kg-widok vilda-kg-widok--" + w.id, role: "tabpanel", id: idPanel, "aria-labelledby": idTab }, [w.tresc]);
   });
+  function jest(w) {
+    return widoki.some(function (x) { return x.id === w && (!x.gniazdo || x.tresc.firstChild); });
+  }
   function wybierz(w, pamietaj) {
-    if (!widoki.some(function (x) { return x.id === w; })) w = "przeglad";
+    if (!jest(w)) w = "przeglad";
     widoki.forEach(function (x, j) {
       tabs[j].setAttribute("aria-selected", x.id === w ? "true" : "false");
       panele[j].hidden = x.id !== w;
     });
-    if (pamietaj) Kg_widoki[pid] = w;
+    if (pamietaj) { Kg_widoki[pid] = w; czeka = null; }
     if (w === "przeglad") Ko_podpisy(przeglad);
+    Kg_widocznaZakladka(seg, tabs[widoki.map(function (x) { return x.id; }).indexOf(w)]);
   }
   karta.appendChild(seg);
   panele.forEach(function (p) { karta.appendChild(p); });
+  if (o.gniazda) {
+    karta.setAttribute("data-kg-gniazda", "");
+    // detail: { wydanie, punkty } — węzeł albo null (zakładka znika); detail.przyjete = true. Zapamiętany widok, którego
+    // gniazdo przy budowie karty było jeszcze puste (czeka), wraca, gdy się wypełni — o ile lekarz nie wybrał innego.
+    // detail.pokaz: blok punktów czeka z fokusem na tę przebudowę (vilda_patient_treatment_ui.js) — wybór jak lekarza.
+    karta.addEventListener("vilda-kg-gniazda", function (ev) {
+      var d = ev.detail || {}, wybrany = null;
+      widoki.forEach(function (x, j) {
+        if (!x.gniazdo) return;
+        var wezel = d[x.id] && typeof d[x.id] == "object" ? d[x.id] : null;
+        oe(x.tresc);
+        if (wezel) x.tresc.appendChild(wezel);
+        tabs[j].hidden = !wezel;
+        if (tabs[j].getAttribute("aria-selected") === "true") wybrany = x.id;
+      });
+      if (d.pokaz && jest(d.pokaz)) wybierz(d.pokaz, true);
+      else if (czeka && jest(czeka)) { wybierz(czeka, false); czeka = null; }
+      else if (wybrany && !jest(wybrany)) wybierz("przeglad", false);
+      d.przyjete = true;
+    });
+  }
   var start = o.widok && widoki.some(function (x) { return x.id === o.widok; }) ? o.widok : Kg_widoki[pid] || "przeglad";
+  widoki.forEach(function (x, j) { if (x.gniazdo) tabs[j].hidden = true; });
+  if (!jest(start) && widoki.some(function (x) { return x.id === start && x.gniazdo; })) czeka = start;
   wybierz(start, start === o.widok);
   if (o.wyjscie) {
     o.wyjscie.pokaz = function (w) {
@@ -5359,6 +5419,12 @@ function Kg_karta(o) {
         Ko_podpisy(przeglad);
       });
       ro.observe(przeglad);
+      // Pasek zakładek przewijany w bok (telefon): wybrana zakładka widoczna także po pierwszym pokazaniu karty.
+      var roSeg = new i.ResizeObserver(function () {
+        if (!seg.isConnected) { roSeg.disconnect(); return; }
+        Kg_widocznaZakladka(seg, tabs.filter(function (t) { return t.getAttribute("aria-selected") === "true"; })[0]);
+      });
+      roSeg.observe(seg);
     }
   } catch (x) { /* bez obserwatora — podpisy w jednej linii albo zawinięte przez przeglądarkę */ }
   return karta;
@@ -5393,6 +5459,7 @@ function Kg_grupa(o, s) {
       var wyj = {};
       var karta = Kg_karta({
         podsumowanie: b.pods, panel: b.panel, trend: trend, wy: b.wy, patientId: o.patientId, widok: o.widokGh, wyjscie: wyj,
+        gniazda: !!o.homeContext,
         poTrendzie: function (f) { if (trend && !narysowany) poRysunku = f; }
       });
       return { el: e("div", { class: "vilda-kl-gh" }, [karta]), dane: Kl_daneGh(b.wy.podsumowanie, b.wy.panel), trend: !!trend, pokaz: wyj.pokaz || null };

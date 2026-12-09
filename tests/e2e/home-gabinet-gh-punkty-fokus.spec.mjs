@@ -7,7 +7,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import {
   BLOCK, DIALOG, NATIVE, point, setup, newVisit, openTreatment, visitRow, visitRows, startDeliveryLog, deliveries, fill,
-  invalidFields, openEdit, openRetro
+  invalidFields, openEdit, openRetro, showGhBlock
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -98,7 +98,7 @@ test.describe('wąskie okno komputera (560 px) w powłoce app.html', () => {
     const select = frame.locator(`${NATIVE} .vhome-b1-mobile-select`);
     if (await select.isVisible()) await select.selectOption('treatment');
     else await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-    await expect(frame.locator(BLOCK)).toBeVisible();
+    await showGhBlock(frame);
     await frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
     const dialog = frame.locator(DIALOG);
     await expect(dialog).toBeVisible();

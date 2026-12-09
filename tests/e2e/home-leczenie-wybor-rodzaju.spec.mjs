@@ -163,8 +163,13 @@ test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na l
   await expect(panel.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.locator('.vilda-gh-summary-head')).toBeHidden();
   await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toHaveAttribute('href', 'docpro.html');
-  await expect(section).toContainText('Dawkę oblicza się w DocPro.');
-  // Rata 2: blok „Punkty leczenia” (ładowany przy pokazaniu sekcji) — tylko odczyt, bez otwartej wizyty.
+  // Etap 3: blok „Dawka i wydanie leku” zamiast stopki „Dawkę oblicza się w DocPro.” — w zakładce „Wydanie leku” karty GH
+  // (decyzje właściciela 2026-12-09, makieta Z1–Z6); moduł bloku wczytuje się przy pokazaniu zakładki.
+  await panel.getByRole('tab', { name: 'Wydanie leku', exact: true }).click();
+  await expect(section.locator('[data-treatment-gh-wydanie] .vpt-gw')).toContainText('Dawka i wydanie leku');
+  await expect(section).not.toContainText('Dawkę oblicza się w DocPro.');
+  // Rata 2: blok „Punkty leczenia” w swojej zakładce — tylko odczyt, bez otwartej wizyty.
+  await panel.getByRole('tab', { name: 'Punkty leczenia', exact: true }).click();
   await expect(section.locator('.vpt-ghp[data-gh-points="odczyt"] tbody tr')).toHaveCount(2);
   // Today's panel switch keeps working inside the section.
   await panel.getByRole('tab', { name: 'Analiza', exact: true }).click();

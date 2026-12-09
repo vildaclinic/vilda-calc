@@ -74,7 +74,7 @@ describe('moduł: API, skutki ładowania', () => {
     expect(x.VildaGhPunktyKarta.wersja).toBe(2);
     expect(Object.isFrozen(x.VildaGhPunktyKarta) && Object.isFrozen(x.VildaGhPunktyKarta.model)).toBe(true);
     // Rata 3 (KR-3, sonda K0 C2): rejestr własnych zmian listy roboczej dla gospodarza (sharesGhPoint).
-    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'wlasneZmiany', 'model']);
+    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'czekaFokus', 'wlasneZmiany', 'model']);
     for (const nazwa of ['refreshGHTherapyMonitor', 'ghAddTherapyPoint', 'ghAddRetroPoint']) expect(x[nazwa]).toBeUndefined();
     // blur okna: fokus wyszedł z dokumentu do powłoki app.html albo innej ramki — działanie użytkownika poza blokiem; całe
     // okno przeglądarki w tle — nie, do powrotu fokusu do okna (focus).
@@ -398,7 +398,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'kopiaPunktu', 'prawdziwyPomiar', 'planKopii', 'lustraPomiaru', 'zdanieKopii',
       // Decyzje właściciela 2026-12-08 (R-02: unieważnienie punktu z wcześniejszej wizyty).
       'wczesniejszePunkty', 'ocenUniewaznienia', 'tekstUniewaznienia', 'ocenPrzyczyne', 'idNotatkiUniewaznienia',
-      'notatkaUniewaznienia', 'odczytajUniewaznienie', 'uniewaznioneNaLiscie', 'trescNotatkiUniewaznienia', 'tekstPrzyczyny']);
+      'notatkaUniewaznienia', 'odczytajUniewaznienie', 'uniewaznioneNaLiscie', 'trescNotatkiUniewaznienia', 'tekstPrzyczyny',
+      // Etap 3 (P-GH-WYDANIE-KARTA): program i preparat bieżącego kursu dla bloku „Dawka i wydanie leku”.
+      'programPozaEdycji']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 

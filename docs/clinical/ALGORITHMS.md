@@ -49125,6 +49125,171 @@ przekreślonego na liście); listy zapisanych wizyt są już bez unieważnionych
 `uniewaznianieWczesniejszych` i `blokadaWstecznegoPrzedWlaczeniem` na `false` przywracają w Karcie usuwanie i aktywny
 punkt wsteczny; w DocPro — `GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` w `gh_therapy_monitor.js`.
 
+## P-GH-WYDANIE-KARTA — blok „Dawka i wydanie leku” w Karcie pacjenta (P-GH-DO-KARTY, etap 3; SW 1.1.722, nowe `vilda_gh_wydanie.js` 1 i `vilda_gh_wydanie_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js` 19, `vilda_patient_treatment_ui.css` 11, `vilda_gh_punkty_karta.js` 8 — wersja modułu 2, zakładki karty GH: `vilda_auth_ui.js` 606, `vilda_auth_ui.css` 98, 2026-12-09)
+
+**Zmiana kliniczna: TAK (funkcjonalna, do akceptacji klinicznej właściciela), bez nowego wzoru, progu, jednostki ani
+dawki.** Sekcja GH Karty pacjenta w Gabinecie dostaje blok „Dawka i wydanie leku” w zakładce „Wydanie leku” karty
+leczenia GH (zakładki — niżej):
+preparat, „Dawka podawana” ⇄ „Dawka na kg”, linia dawki i notki, „Wydanie leku” (90 dni, 180 dni, „Inny okres” —
+liczba dni ⇄ data kontroli), zapotrzebowanie, proponowana data kontroli, „Kopiuj zalecenia” i „Zaplanuj kontrolę”.
+Liczby, daty i teksty liczy model `vilda_gh_wydanie.js` (`VildaGhWydanie`, bez DOM), który przenosi 1:1 reguły kalkulatora
+DocPro (`gh_igf_therapy.js`: `applyDefaults`, `applyGivenDoseDefaults`, `onPerKgInputGivenDose`, `onGivenDoseInput`,
+`onPerDoseKgInput`, `keepGivenDoseAfterDrugChange`, `recalc` z `needForDays` i `lineFor`, daty kontroli, zdania zaleceń,
+dane wizyty kontrolnej `_tzCardState`/`_tzLatestPoint`/`_tzEnoughToSave`/`_tzFmtNaPodanie`) z tymi samymi działaniami
+w tej samej kolejności. Zmiany funkcjonalne: obliczenie dawki i wydanie leku w Karcie (dotąd tylko DocPro); dawka
+Kontynuacji w oknie „Dodaj punkt z tej wizyty” z obliczenia tej wizyty (E3). Kalkulator DocPro, `vilda_vault.js`,
+`vilda_data_import_export.js`, `VildaGhPunkty`, `VildaGhTerminarz` i dane programów, dawek i opakowań — bez zmian.
+**Status: do akceptacji klinicznej właściciela** (agent nie nadaje statusu „zwalidowany klinicznie”).
+
+**Źródło.** Makieta etapu 3 (plansze E1–E7, T1–T3) i decyzje właściciela: sD (2026-12-06, „wszystkie zalecane”: wariant
+B, preparat z bieżącego kursu, punkt z obliczenia, wartości w pamięci strony i odtworzenie z obliczenia wizyty, „Tylko
+odczyt” = podgląd, zapis preparatu, dawki i okresu, bez punktów — bez bloku, kurs zakończony — zwinięty, Karta w oknie —
+bez kalkulatora, teksty 1:1), sQ i sE (2026-12-07: „Inny okres”, dawka startowa = propozycja programu, systemowe pole daty,
+notka ChPL pod przyciskami na telefonie, „Kopiuj zalecenia” aktywne i „Zaplanuj kontrolę” nieaktywne bez dopisku
+w „Tylko odczyt”, bez linii kroku poza Ngenlą), Z6 (2026-12-09, „1–6 według rekomendacji”: zakładki), odbiór
+wykonania — plansze W0–W12 i ZW5 (2026-12-09, „A–D i 1–14 według rekomendacji”). Plan:
+`docs/GH_DO_KARTY_PLAN.md`, Etap 3.
+
+**Zakładki karty leczenia GH (decyzje właściciela 2026-12-09, makieta Z1–Z6; zmiana układu, bez zmiany obliczeń).**
+- Kolejność: „Przegląd” · „Wydanie leku” · „Punkty leczenia” · „Trend dawki” · „Analiza” („Trend dawki” — jak dotąd tylko
+  przy punktach z dawką, `Kg_maTrend`). „Wydanie leku” — blok dawki; „Punkty leczenia” — blok punktów
+  (P-GH-PUNKTY-KARTA). Bloki nie stoją już pod przełącznikiem w każdej zakładce.
+- Na start „Przegląd” przy każdym otwarciu Karty; potem Karta pamięta wybraną zakładkę dla pacjenta (`Kg_widoki`, jak
+  dotąd) — także przy odświeżeniu Karty po synchronizacji, gdy zakładka wypełni się po zbudowaniu karty; wybór lekarza
+  w międzyczasie ma pierwszeństwo. Gabinet przebudowuje Kartę także po zapisie wizyty (zapis punktu, „Zapisz zmiany”) —
+  to nie jest otwarcie: zakładka zostaje. Otwarciem w Gabinecie jest wczytanie pacjenta (`vilda:patient-loaded` poza
+  `source: 'save'`, także ponowne otwarcie tego samego pacjenta) i wyczyszczenie danych (`vilda:user-state-cleared`) —
+  wtedy pamięć zakładek znika (`Kg_nowePrzyjecie`). Karta w oknie — każde otwarcie od „Przeglądu”, jak dotąd.
+- Gdy blok punktów czeka z fokusem na przebudowę Karty (`VildaGhPunktyKarta.czekaFokus(patientId)`, np. pierwszy punkt
+  kursu zapisany poprawką — blok przechodzi spod nagłówka sekcji do zakładki), karta pokazuje „Punkty leczenia”
+  (`detail.pokaz`) i zapamiętuje ten wybór: fokus i wynik zapisu nie trafiają do ukrytej zakładki.
+- Bez tytułów „Dawka i wydanie leku” i „Punkty leczenia” nad treścią zakładek (tytuły zostają dla czytnika ekranu, klasa
+  `vpt-ghp-sr`); zostaje linia „Masa … · pomiar z tej wizyty”. W „Punktach leczenia” linia „N punktów leczenia · najnowsze
+  na górze · pokaż wszystkie” (dotąd „N · …” obok tytułu) jest też fokusem zapasowym bloku zamiast tytułu.
+- Kurs zakończony: zakładka „Wydanie leku” zostaje, a w niej blok zwinięty („Kurs zakończono w …”, „Rozwiń”) — zakładki
+  nie zmieniają miejsc.
+- Telefon: pasek zakładek w jednym rzędzie przewija się w bok tylko w sobie (strona się nie przesuwa), urwany brzeg
+  pokazuje, że zakładek jest więcej, wybrana zakładka jest zawsze w widocznej części paska (`Kg_widocznaZakladka`).
+- Mechanizm: karta leczenia GH (`Kg_karta`, `vilda_auth_ui.js`) w Gabinecie (`homeContext`) ma dwa gniazda
+  (`data-kg-gniazda`); sekcja GH Karty (`vilda_patient_treatment_ui.js`) przy każdym rysowaniu podaje im bloki
+  zdarzeniem `vilda-kg-gniazda` (`{ wydanie, punkty, pokaz }`, `null` — bez zakładki). Puste gniazdo nie ma zakładki (np.
+  Karta w oknie Gabinetu ma „Punkty leczenia”, a bez kalkulatora — bez „Wydania leku”). Bez karty z gniazdami (pierwsze
+  punkty w otwartej wizycie, karta GH bez przełącznika po błędzie rysunku, pacjent bez punktów) bloki stoją pod
+  nagłówkiem sekcji, z tytułami, jak dotąd. Karta pacjenta w oknie poza Gabinetem — przełącznik bez zmian.
+- Ładowanie modułów na żądanie (gdy blok ma wymiary) działa w zakładkach: moduł bloku wczytuje się przy pierwszym
+  pokazaniu jego zakładki (zob. „Ładowanie”).
+
+**Wejścia.**
+- Punkty leczenia: lista efektywna sekcji (`ghPoints`, jak P-GH-PUNKTY-KARTA). Program i preparat bloku —
+  `VildaGhPunktyKarta.model.programPozaEdycji(lista)` (reguła monitora DocPro, jak okno punktu wstecznego); program spoza
+  danych → pierwszy program danych; preparat spoza programu → preparat domyślny programu. Koniec kursu —
+  `VildaTrajectoryAnalysis.ghKursy` (ostatni kurs z Zakończeniem).
+- Masa: `VildaDataImportExport.captureCurrentUserDataReadOnly().user.weight` (`parseFloat`, jak DocPro), tylko gdy
+  formularz gotowy (`getSaveReadiness().ready`), bez odtwarzania stanu i daty urodzenia, zrzut należy do pacjenta Karty,
+  a w otwartej wizycie — do tej wizyty. Stan przejściowy formularza — niegotowy (zapis, wczytanie, przywracanie wieku);
+  w „Tylko odczyt” Karta pokazuje wizytę, a stan wizyty jeszcze żadnej (formularz pusty po wczytaniu pacjenta, przed
+  przywróceniem sesji); masa znikła z formularza bez zmiany pola `#weight` przez lekarza (zdarzenie zaufane), gdy blok liczył
+  już z masy tego klucza — blok zostaje przy ostatnim znanym pomiarze (bez chwilowego „nie ma masy”) i czyta formularz
+  ponownie co 300 ms, najwyżej 20 razy (formularz bywa wypełniany bez zdarzenia `change`); potem jeszcze raz, czytając
+  formularz, jaki jest (stan trwały). Pole masy wyczyszczone przez lekarza — od razu „nie ma masy”.
+- Tryb: `VildaHomeEncounter.state(pid)` — `mode` ∈ {new, edit} z `visitId` → wizyta (zapis); inaczej „Tylko odczyt”
+  (podgląd na pomiarze wizyty pokazanej w Karcie).
+- „Teraz” dat kontroli: chwila rysowania (`new Date()` gospodarza), jak DocPro.
+
+**Stany bloku (teksty dosłownie).**
+
+| Warunek | Widok |
+|---|---|
+| Karta w oknie albo brak punktów leczenia | bloku nie ma; stopka sekcji „Dawkę oblicza się w DocPro.” zostaje |
+| brak modułu modelu, danych albo modułu punktów | „Nie udało się pokazać kalkulatora dawki. Odśwież aplikację.” |
+| stan wizyty nieznany albo formularz niegotowy bez znanego pomiaru | „Wczytywanie danych wizyty…” |
+| ostatni kurs zakończony | nagłówek z „Kurs zakończono w {wiek}”, „Rozwiń”/„Zwiń” (`aria-expanded`), treść zwinięta |
+| brak masy | „Uzupełnij masę w pomiarze tej wizyty (Analiza).” (odnośnik otwiera Analizę); w „Tylko odczyt”: „W pomiarze tej wizyty nie ma masy.” |
+| pełny | nagłówek „Masa {kg} kg · pomiar z tej wizyty ({data})” albo „· pomiar z wizyty {data}”, kalkulator |
+
+Ładowanie (Karta, `vilda_patient_treatment_ui.js`): przy pierwszym pokazaniu bloku (w zakładkach — jego zakładki), po
+module punktów; jedna obietnica na dokument; błąd lub 15 s bez odpowiedzi — „Nie udało się wczytać kalkulatora dawki.
+Sprawdź połączenie i spróbuj ponownie.” i „Spróbuj ponownie”; moduł innej wersji — „Aplikacja ma nową wersję. Odśwież
+aplikację, aby obliczyć dawkę.” Bez modułu punktów (zależność): bloki pod nagłówkiem sekcji — blok dawki się chowa,
+komunikat i jedno „Spróbuj ponownie” są w bloku „Punkty leczenia”; w zakładkach — komunikat i „Spróbuj ponownie” w obu
+zakładkach (widać jedną naraz). Ponowienie przebudowuje sekcję i wczytuje oba moduły.
+
+**Pola i okres.** Wpis z przecinkiem (zamiana na kropkę), przeliczenie przy każdym wpisie (`input`), formatowanie
+z przecinkiem przy wyjściu z pola — kotwica i zaokrąglenia jak w DocPro. Okres: 90 dni, 180 dni, „Inny okres”: liczba
+dni (tylko cyfry, > 0) albo data kontroli (systemowe pole daty, `min` = dziś); wpisane dni → data jak dla 90/180 dni
+(najbliższy dzień roboczy), zapotrzebowanie na wpisane dni; wybrana data → dni z różnicy dat (przy Ngenli −4 doby), jak
+„Ustalona data kontroli” w DocPro. Błędy okresu: „Wpisz liczbę dni albo wybierz datę kontroli.” (podpowiedź), „Wpisz
+liczbę dni większą od zera.”, „Wybierz poprawną datę kontroli.”, „Ta data kontroli jest za wczesna. Wybierz późniejszą.”
+Ngenla: panel zmiany wstrzykiwacza (`role=note`, „Zmień na …” / „Zostaw …”), linia podziału dawki, notka kroku.
+
+**Zapis obliczenia w wizycie.** Tylko w otwartej wizycie (ta sama `visitId`, aktualna Karta):
+`VildaGhWydanie.obliczenieWizyty(stan, wynik, okres)` → `VildaDataImportExport.setVisitGhCalculation` (kształt wersji 1:
+`program`, `drug`, `schedule`, `doseText`, `weightKg`, `perDayMg`, `perWeekMg`, `mgKgDay`, `mgKgWeek`, przy poprawnym
+okresie `days` i `supplyText`) — ten sam zapis co karta DocPro (`payload.ghCalculation`). Kiedy: po `change` w bloku
+(pole, preparat, okres, Enter), po „Kopiuj zalecenia” i przed oknem „Zaplanuj kontrolę”; nigdy przy samym otwarciu bloku;
+ten sam wynik drugi raz się nie zapisuje. „Zakończ wizytę” zapisuje obliczenie w sejfie z wizytą. Odtworzenie: po
+ponownym otwarciu wizyty blok bierze preparat (gdy w programie), dawkę podawaną (`podawanaZObliczenia`; dawka równa
+propozycji nie zmienia kotwicy pól) i okres (90 i 180 jako chip, inne dni jako „Inny okres”) z
+`getVisitGhCalculation()`. „Tylko odczyt” niczego nie zapisuje.
+
+**Kopiowanie i kontrola.** „Kopiuj zalecenia”: tekst zaleceń modelu (`tekstZalecen`, jak DocPro) przez `VildaSchowek`;
+w bloku (`role=status`): „Zalecenia zostały skopiowane do schowka.”, ostrzeżenie modelu (`ostrzezenieKopii`) albo „Nie udało
+się skopiować zaleceń do schowka.” „Zaplanuj kontrolę” (nieaktywne w „Tylko odczyt”): okno „Dodaj wizytę kontrolną”
+z treścią i tekstami okna DocPro (`_tzOpenVisitModal`) — termin z okresu, godzina, długość (20 min, 5–1440), typ,
+preparat i program (pod kłódką), dawka (jawna), punkt kontrolny. Dane wizyty: `VildaGhWydanie.wizytaKontrolna` — ostatni
+punkt wg wieku zgodny z obliczeniem (`VildaGhTerminarz.punktZgodnyZKarta`: preparat, program, dawka na kg do 3 miejsc) →
+wizyta linkuje punkt (`wizytaZPunktu`); inaczej wizyta z obliczenia bez punktu (`wizytaZKarty`), gdy jest komplet pomiaru
+i dawki; bez kompletu — „Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, masa, wzrost). Teraz możesz
+tylko sprawdzić dawkę.” Zapis: `VildaVault.savePatientNote(VildaGhTerminarz.wpis(…))`; po zapisie w bloku „Dodano wizytę
+kontrolną do Terminarza.”, błąd w oknie (`role=alert`): „Nie udało się dodać wizyty. Sprawdź, czy jesteś zalogowany.”
+Okno: `showModal`, Esc i „Anuluj” zamykają bez zapisu, fokus wraca na „Zaplanuj kontrolę”, systemowe Wstecz (telefon)
+przez `registerBack` gospodarza.
+
+**Punkt z obliczenia (E3, `vilda_gh_punkty_karta.js`).** `domyslneFormularza(lista, 'continue', obliczenie)`: obliczenie
+wizyty (`getVisitGhCalculation`) wersji 1, program w danych, preparat w programie i schemat preparatu = `schedule` →
+program, preparat i dawka podawana z obliczenia (`VildaGhWydanie.podawanaZObliczenia`: mg/dobę, mg/tydzień przy Ngenli,
+połowa dawki dobowej na podanie przy Increlexie); inaczej, przy Włączeniu, Zakończeniu i bez modelu bloku — jak dotąd
+z ostatniego punktu kursu. Eksport `model.programPozaEdycji` (funkcja bez zmian).
+
+**Przebudowa Karty.** Blok nie zgłasza edycji gospodarzowi (`isEditing()` = false), więc nie wstrzymuje przebudowy ani
+zapisu obliczenia. Stan pól jest w pamięci strony (klucz: pacjent, tryb, wizyta albo data wersji pokazanej; do 24
+stanów); przy przebudowie blok zapamiętuje pole z fokusem i zaznaczenie i oddaje je nowemu blokowi (do 10 s; kliknięcie
+poza blokiem kasuje). Blok przelicza się przy `vilda:visit-gh-calculation-changed`, `vilda:home-encounter-changed`,
+`vilda:patient-loaded`, `vilda:main-session-restored`, `vilda:state-restored` i zmianie `#weight`, `#height`, `#age`,
+`#ageMonths`; `vilda:user-state-cleared` czyści stany i zamyka okno. Blok stoi nad „Punktami leczenia”, a Karta ma
+wyłączone kotwiczenie przewijania (`overflow-anchor: none`): zmiana wysokości bloku bez działania lekarza w bloku (odczyt
+formularza, stan przejściowy, przebudowa widoku) przewija najbliższy przewijany kontener o tyle, o ile przesunął się
+element z fokusem pod blokiem (np. przycisk albo komunikat bloku punktów po poprawce), bez animacji (`behavior: 'instant'`,
+arkusz ma `scroll-behavior: smooth`), więc ten element zostaje w miejscu.
+
+**Rozstrzygnięcia wykonawcy (przyjęte przez właściciela 2026-12-09, „A–D i 1–14 według rekomendacji”).** Notka zaokrąglenia zostaje (DocPro ją pokazuje); okres z wybranej
+daty odtwarza się po ponownym otwarciu jako liczba dni; potwierdzenia i ostrzeżenia w bloku (`role=status`, jak na
+planszy T2), nie w dymku; ostrzeżenie dawki jako bursztynowa linia; dopisek „– gdy wydajemy lek na N dni” w tekście
+rozpoczęcia Ngenli przy „Inny okres”; przy „Inny okres” bez wiersza proponowanej daty (data jest w polu); w oknie kontroli
+bez wiersza właściciela; w oknie punktu (E3) bez drugiego dopisku mg/kg obok pola dawki — okno pokazuje już „dla {masa} kg
+to … mg/kg/d”; stopka „Dawkę oblicza się w DocPro.” zostaje tam, gdzie bloku nie ma.
+
+**Ograniczenia.** Wizyta kontrolna linkuje ostatni punkt, gdy dawka na kg obliczenia zgadza się z nim do 3 miejsc po
+przecinku — wtedy wpis w Terminarzu ma dawkę i pomiar tego punktu, nie nowego obliczenia (zachowanie DocPro 1:1, np.
+1,4 mg/d przy 47,6 kg i ostatni punkt 1,1 mg/d przy 38 kg: oba 0,029 mg/kg/d). Decyzja właściciela 2026-12-09 (pytanie
+13, W7): osobny PR po tym — punkt dowiązywany tylko przy zgodnej dawce w mg/d i masie, w Karcie i w DocPro naraz (wspólna
+`punktZgodnyZKarta`); szczegóły przyjęte 2026-12-09 (plansze P1–P3, „13.1–13.5 według rekomendacji”): masa do 0,1 kg,
+dawka do 0,01 mg/d (Ngenla: tygodniowa / 7, jak `doseAbs` punktu), punkt bez masy nie jest dowiązywany, wpis bez
+dowiązania jak dziś przy braku zgodnego punktu (bez `ghPointId`; po Włączeniu z inną masą rodzaj leku „zmiana dawki”),
+zapisane wpisy bez zmian, PR po scaleniu tego. Karta w oknie nie ma „Wydania leku” do etapu 5 (ZW5, A); kierunek na etap 5 —
+zakładka tylko do odczytu z ostatnim zapisanym obliczeniem (makieta przed etapem). Kalkulator DocPro działa dalej do etapu 5.
+Wartości pól spoza zapisanego obliczenia (np. niezatwierdzony wpis w „Tylko odczyt”) giną przy przeładowaniu strony.
+
+**Testy.** `tests/unit/gh-wydanie-siatka.test.mjs` — test różnicowy modelu: 651 przypadków zamrożonej siatki kalkulatora
+(`tests/fixtures/gh-kalkulator-wzorzec.json`, 570 głównych i 81 dat; zdarzenia lekarza: fokus, wpis, wyjście z pola),
+porównanie pól, notek, ostrzeżeń, zapotrzebowania, dat, obliczenia (co do bitu), obliczenia wizyty i tekstów zaleceń;
+kontrola dodatnia (zmiana reguły modelu daje różnicę). `tests/unit/gh-wydanie-karta.test.mjs` — ładowanie przez Kartę
+(kolejność, ponowienie, limit, wersja), E3 (`domyslneFormularza` z obliczeniem i bez), `wizytaKontrolna`.
+`tests/e2e/home-gabinet-gh-wydanie.spec.mjs` (E1 z zapisem i odtworzeniem, E3, E4, E5, E6, E7, „Zaplanuj kontrolę”
+z zapisem w Terminarzu, fokus przy przebudowie, pacjent bez punktów) i `tests/e2e/home-gabinet-gh-wydanie-mobile.spec.mjs`
+(T1–T3: układ, wartości mieszczą się w polach, chipy i przyciski w jednym wierszu, cele 44 px, bez przewijania w bok).
+Wszystkie dane fikcyjne.
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

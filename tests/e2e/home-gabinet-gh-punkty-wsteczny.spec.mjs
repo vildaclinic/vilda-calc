@@ -374,7 +374,7 @@ test('„Tylko odczyt” (5a): „Zapisz i dodaj kolejny” ×2 i „Zamknij” 
   expect((await deliveries(frame, 'Odświeżam widok wizyty…')).length, 'status przeładowania najwyżej raz').toBeLessThanOrEqual(1);
   // Karta z nową listą (6 punktów), formularz po przeładowaniu ma nową listę; stan 5a (najnowsza = pokazana).
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '5');
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('6 · najnowsze na górze');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('6 punktów leczenia · najnowsze na górze');
   expect(await working(frame)).toEqual([...POINTS.map(p => p.id), rows[0].points[4].id, rows[0].points[5].id]);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
   expect((await visitRows(frame, id)).length, 'bez nowej wizyty').toBe(3);

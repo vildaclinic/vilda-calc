@@ -14,6 +14,7 @@ import { test as testCzas } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, fixturePreferences, readyForPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { startPwaUpdateServer } from '../support/pwa-update-server.mjs';
+import { chooseGhTab, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const PASSWORD = 'E2e#SiatkaNowyPomiar!2026';
@@ -57,6 +58,7 @@ async function openTreatment(page) {
   await expect(page.locator(NATIVE)).toBeVisible();
   await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
   await expect(page.locator(GH)).toBeVisible();
+  await showGhBlock(page); // zakładka „Punkty leczenia” karty GH (decyzje 2026-12-09)
 }
 
 test.describe('PWA', () => {
@@ -187,24 +189,35 @@ testCzas.describe('Online', () => {
 
     await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
     const section = page.locator(GH);
-    await expect(section.locator('.vpt-gh-points-state')).toHaveText('Nie udało się wczytać punktów leczenia. Sprawdź połączenie i spróbuj ponownie.');
-    expect(requests).toHaveLength(1);
-    // Reszta sekcji działa: nagłówek z listy, stopka z DocPro, przycisk ponowienia.
+    // Reszta sekcji działa: nagłówek z listy. Zakładki karty GH (decyzje 2026-12-09): „Przegląd” na start, moduł bloku
+    // pobierany dopiero przy pokazaniu zakładki „Punkty leczenia” albo „Wydanie leku”.
     await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 4 punkty leczenia');
-    await expect(section).toContainText('Dawkę oblicza się w DocPro.');
+    expect(requests).toEqual([]);
+    await chooseGhTab(page, 'Punkty leczenia');
+    await expect(section.locator('[data-treatment-gh-points] .vpt-gh-points-state')).toHaveText('Nie udało się wczytać punktów leczenia. Sprawdź połączenie i spróbuj ponownie.');
+    expect(requests).toHaveLength(1);
+    await expect(section.getByRole('button', { name: 'Spróbuj ponownie' })).toHaveCount(1);
     await expect(page.locator(BLOCK)).toHaveCount(0);
+    // Blok „Dawka i wydanie leku” (etap 3) zależy od modułu punktów; w swojej zakładce — własny komunikat i jedno
+    // „Spróbuj ponownie” (blok punktów jest w innej, ukrytej zakładce).
+    await chooseGhTab(page, 'Wydanie leku');
+    await expect(section.locator('[data-treatment-gh-wydanie]')).toHaveText(/^Nie udało się wczytać kalkulatora dawki\. Sprawdź połączenie i spróbuj ponownie\./);
+    expect(requests).toHaveLength(2);
+    await expect(section.getByRole('button', { name: 'Spróbuj ponownie' })).toHaveCount(1);
     expect(await page.evaluate(m => document.querySelectorAll(`script[src*="${m}"]`).length, MODULE)).toBe(0);
 
     fail = false;
     await section.getByRole('button', { name: 'Spróbuj ponownie' }).click();
+    await expect(section.locator('[data-treatment-gh-wydanie] .vpt-gw')).toBeVisible();
+    expect(requests).toHaveLength(3);
+    await chooseGhTab(page, 'Punkty leczenia');
     await expect(page.locator(BLOCK)).toBeVisible();
-    await expect(page.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 · najnowsze na górze');
-    expect(requests).toHaveLength(2);
+    await expect(page.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 punkty leczenia · najnowsze na górze');
     // Przełączenie zakładek nie pobiera modułu ponownie; w dokumencie jest jeden <script>.
     await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="antro"]`).click();
     await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
     await expect(page.locator(BLOCK)).toBeVisible();
-    expect(requests).toHaveLength(2);
+    expect(requests).toHaveLength(3);
     expect(await page.evaluate(m => document.querySelectorAll(`script[src*="${m}"]`).length, MODULE)).toBe(1);
   });
 });

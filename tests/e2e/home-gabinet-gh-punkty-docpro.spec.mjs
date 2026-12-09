@@ -7,7 +7,7 @@ import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { ODRZUC_I_WCZYTAJ, PYTANIE_O_WIZYTE, modulZDecyzja, poWyborzeOsoby } from '../support/gh-punkty-karta-r3.mjs';
+import { ODRZUC_I_WCZYTAJ, PYTANIE_O_WIZYTE, modulZDecyzja, poWyborzeOsoby, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -93,7 +93,7 @@ async function openTreatment(frame) {
   await overview.click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  await showGhBlock(frame); // zakładka „Punkty leczenia” karty GH (decyzje 2026-12-09)
 }
 async function professionalModule(docpro) {
   await readyForPatient(docpro);
@@ -160,7 +160,7 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   expect(await back.evaluate(id => window.VildaHomeEncounter.state(id).mode, idA)).toBe('browse');
   await openTreatment(back);
   await expect(back.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
-  await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 · najnowsze na górze');
+  await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 punkty leczenia · najnowsze na górze');
   await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
   await back.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
   expect(await back.locator(`${BLOCK} tbody tr`).evaluateAll(rows => rows.map(row => row.dataset.ghPointId))).not.toContain(readOnlyId);
@@ -179,7 +179,9 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   await openTreatment(back);
   const block = back.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
-  await expect(block.locator('.vpt-ghp-meta')).toContainText(`${expected.length} · najnowsze na górze`);
+  // Zakładka „Punkty leczenia”: „N punktów leczenia · najnowsze na górze” (odmiana z modelu bloku).
+  const ile = await back.evaluate(n => window.VildaGhPunktyKarta.model.punktyLeczenia(n), expected.length);
+  await expect(block.locator('.vpt-ghp-meta')).toContainText(`${ile} · najnowsze na górze`);
   await expect(block.locator('tbody tr').first()).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
