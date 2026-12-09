@@ -391,7 +391,7 @@
   function relatedCard(key) {
     return '<section class="vgs-box vgs-related vgs-' + key + '" aria-labelledby="vgs-' + key + '-title-label">' +
       sectionHeading(key,sections[key].name,'vgs-' + key + '-title') + '<div class="vgs-related-body" aria-live="polite"></div>' +
-      (key === 'reminders' ? '<div class="vgs-rem-undo" role="status"></div>' : '') + '</section>';
+      (key === 'reminders' ? '<p class="vgs-sr vgs-rem-live" role="status"></p>' : '') + '</section>';
   }
 
   // P-PRZYPOMNIENIA-KAFEL: the kind of a reminder, as the Reminders dialog names it.
@@ -519,7 +519,11 @@
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
     let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, indexReader = null, midnight;
     let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
-    let directoryError = false, quickPending = false, undoTimer = 0;
+    let directoryError = false, quickPending = false;
+    // P-PRZYPOMNIENIA-WIDOK: confirmations shown in place of reminder rows.
+    const slots = new Set();
+    let deferredReminders = null, settleTimer = 0, lastTilePress = 0, keyboardIntent = false;
+    const unlocked = new WeakMap();
     let view = options.initialView === 'office' ? 'office' : 'launch';
     let handle = null;
     const launchStatus = get('.vgs-launch-status');
@@ -910,16 +914,25 @@
       button.disabled = !options.onAll;
     }
     // P-PRZYPOMNIENIA-KAFEL: today first, then the most recent overdue.
-    function renderReminders(body, rows) {
-      const today = rows.filter(row => !row.late).sort((a,b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
-      const overdue = rows.filter(row => row.late).sort((a,b) => a.late - b.late || a.time.localeCompare(b.time));
+    function reminderSummary(today, overdue) {
       const summary = element('span','vgs-rem-summary');
-      for (const [tone, count, label] of [['today',today.length,'dziś'],['overdue',overdue.length,'po terminie']]) {
+      for (const [tone, count, label] of [['today',today,'dziś'],['overdue',overdue,'po terminie']]) {
         if (!count) continue;
         const stat = element('span','vgs-rem-stat'); stat.dataset.tone = tone;
         stat.append(element('strong','',String(count)),' ' + label); summary.append(stat);
       }
-      get('.vgs-reminders .vgs-heading-row').append(summary);
+      return summary;
+    }
+    function updateReminderCounts(rows) {
+      const late = rows.filter(row => row.late).length;
+      get('.vgs-rem-summary')?.replaceWith(reminderSummary(rows.length - late,late));
+      const all = get('.vgs-rem-all');
+      if (all?.firstChild?.nodeType === 3) all.firstChild.textContent = 'Wszystkie przypomnienia (' + rows.length + ')';
+    }
+    function renderReminders(body, rows) {
+      const today = rows.filter(row => !row.late).sort((a,b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      const overdue = rows.filter(row => row.late).sort((a,b) => a.late - b.late || a.time.localeCompare(b.time));
+      get('.vgs-reminders .vgs-heading-row').append(reminderSummary(today.length,overdue.length));
       const scroll = element('div','vgs-rem-scroll');
       let shown = 0;
       for (const [label, group] of [['Dziś',today],['Po terminie',overdue]]) {
@@ -941,7 +954,7 @@
     }
     function reminderItem(row) {
       const item = element('li','vgs-rem-item'), record = !row.global && patients.get(row.patientId);
-      item.dataset.tone = row.tone;
+      item.dataset.tone = row.tone; item.dataset.noteId = row.noteId;
       const kind = element('span','vgs-rem-kind'); kind.dataset.kind = row.kindIcon; kind.title = row.kindLabel;
       kind.insertAdjacentHTML('beforeend',icon(row.kindIcon));
       const button = element('button','vgs-related-row'); button.type = 'button';
@@ -972,9 +985,21 @@
       return item;
     }
     // P-PRZYPOMNIENIA-KAFEL: a reminder is marked as done or moved with the
-    // vault calls of the Reminders dialog's quick menu. The bar under the list
-    // confirms the change and can undo it for a few seconds.
-    const undoBar = get('.vgs-rem-undo');
+    // vault calls of the Reminders dialog's quick menu.
+    // P-PRZYPOMNIENIA-WIDOK: the confirmation takes the row's place, at the
+    // row's height, with its own „Cofnij”. Nothing on the screen moves at the
+    // tap. The list changes only after every confirmation has ended and the
+    // tile is idle, in one short animation (none with reduced motion).
+    const liveRegion = get('.vgs-rem-live');
+    root.addEventListener('keydown',event => { if (!event.altKey && !event.ctrlKey && !event.metaKey) keyboardIntent = true; },{...listen,capture:true});
+    root.addEventListener('pointerdown',event => {
+      keyboardIntent = false;
+      if (event.target.closest?.('.vgs-reminders')) lastTilePress = Date.now();
+    },{...listen,capture:true});
+    function announce(text) {
+      liveRegion.textContent = '';
+      w.setTimeout(() => { if (current()) liveRegion.textContent = text; },50);
+    }
     function closeSnooze(focus) {
       const panel = root.querySelector('.vgs-rem-snooze');
       if (!panel) return;
@@ -983,6 +1008,8 @@
       opener?.setAttribute('aria-expanded','false');
       opener?.removeAttribute('aria-controls');
       if (focus) opener?.focus();
+      // P-PRZYPOMNIENIA-WIDOK: a list read while the choices were open follows now.
+      if (deferredReminders) settle();
     }
     function toggleSnooze(row, item, opener) {
       const open = item.querySelector('.vgs-rem-snooze');
@@ -1020,83 +1047,231 @@
       opener.setAttribute('aria-controls',panel.id);
       opener.setAttribute('aria-expanded','true');
       item.append(panel);
+      // P-PRZYPOMNIENIA-WIDOK: the panel's scroll margin keeps it above the
+      // phone's bottom navigation. A tap does not move the focus; a key does.
       panel.scrollIntoView({block:'nearest'});
-      panel.querySelector('button').focus();
+      revealAboveDock(panel);
+      if (keyboardIntent) panel.querySelector('button').focus({preventScroll:true});
     }
-    function hideUndo() {
-      clearTimeout(undoTimer); undoTimer = 0;
-      undoBar.replaceChildren();
-      delete undoBar.dataset.tone;
+    // custom-fixes.js turns scrollIntoView into a no-op on phones for anything
+    // outside the Gabinet header, which includes this shadow tree. The page is
+    // scrolled here by what the panel and its scroll margin (the bottom
+    // navigation) stick out below the window.
+    function revealAboveDock(element) {
+      const rect = element.getBoundingClientRect();
+      const below = rect.bottom + (parseFloat(getComputedStyle(element).scrollMarginBottom) || 0) - w.innerHeight;
+      const room = rect.top - (parseFloat(getComputedStyle(element).scrollMarginTop) || 0) - 96;
+      if (below > 0 && room > 0) w.scrollBy({top: Math.min(below,room), behavior: 'smooth'});
     }
-    function showUndo(text, title, undo, tone) {
-      clearTimeout(undoTimer);
-      undoBar.replaceChildren();
-      const message = element('span','vgs-rem-undo-text',text);
-      if (title) message.append(' ',element('span','vgs-rem-undo-title',title));
-      undoBar.append(message);
-      if (tone) undoBar.dataset.tone = tone; else delete undoBar.dataset.tone;
+    function rowError(item, text) {
+      item.querySelector('.vgs-rem-error')?.remove();
+      const error = element('p','vgs-rem-error',text);
+      item.append(error); announce(text);
+      w.setTimeout(() => error.remove(),undoDelay);
+    }
+    function slotText(slot, label, title, tone) {
+      const text = element('span','vgs-rem-confirm-text');
+      text.append(element('strong','',label));
+      if (title) text.append(' ',element('span','vgs-rem-confirm-title',title));
+      slot.box.replaceChildren(slot.mark,text);
+      if (tone) slot.item.dataset.tone = tone;
+    }
+    function startSlotTimer(slot, delay) {
+      clearTimeout(slot.timer);
+      slot.timer = w.setTimeout(() => { slot.expired = true; settle(); },delay);
+    }
+    function openSlot(item, row, kind, label, undo, keyboard) {
+      for (const old of item.querySelectorAll('.vgs-rem-snooze,.vgs-rem-error')) old.remove();
+      const opener = item.querySelector('[data-action="clock"]');
+      opener?.setAttribute('aria-expanded','false'); opener?.removeAttribute('aria-controls');
+      // The row stays, hidden, in the same grid cell, so the confirmation keeps its height.
+      const slot = {item, row, timer: 0, expired: false, box: element('div','vgs-rem-confirm')};
+      slot.mark = element('span','vgs-rem-confirm-icon');
+      slot.mark.insertAdjacentHTML('beforeend',icon(kind === 'moved' ? 'clock' : 'check'));
+      item.dataset.slot = kind;
+      // A list read before this action is out of date; settle() reads again without one.
+      deferredReminders = null;
+      slotText(slot,label,row.title);
+      item.append(slot.box);
+      slots.add(slot);
+      announce(label + ' ' + row.title + (undo ? '. Można cofnąć.' : ''));
       if (undo) {
-        const button = element('button','vgs-rem-undo-action','Cofnij');
+        const button = element('button','vgs-rem-confirm-undo','Cofnij');
+        const shown = Date.now();
         button.type = 'button';
+        button.setAttribute('aria-label','Cofnij: ' + row.title);
         button.onclick = async () => {
-          if (quickPending || !live()) return;
-          quickPending = true; button.disabled = true; clearTimeout(undoTimer);
+          // The second tap of a double tap on ✓ lands here; it is not an undo.
+          if (Date.now() - shown < 600 || quickPending || !live() || slot.expired) return;
+          quickPending = true; button.disabled = true; clearTimeout(slot.timer);
           try {
-            await undo();
+            const undone = await undo();
             if (!current()) return;
-            showUndo('Cofnięto.','',null);
+            // P-PRZYPOMNIENIA-COFNIJ: a later change of the reminder stays; nothing was written.
+            if (undone === false) {
+              button.remove();
+              slotText(slot,'Nie cofnięto: przypomnienie zmieniło się w międzyczasie. Sprawdź je w oknie Przypomnień.','','error');
+              announce('Nie cofnięto: przypomnienie zmieniło się w międzyczasie.');
+              startSlotTimer(slot,undoDelay);
+            } else restoreSlot(slot,keyboard);
             requestReminderRefresh();
           } catch (_) {
-            if (current()) showUndo('Nie udało się cofnąć zmiany. Otwórz okno Przypomnień.','',null,'error');
+            if (!current()) return;
+            button.remove();
+            slotText(slot,'Nie udało się cofnąć zmiany. Otwórz okno Przypomnień.','','error');
+            announce('Nie udało się cofnąć zmiany.');
+            startSlotTimer(slot,undoDelay);
           } finally { quickPending = false; }
         };
-        undoBar.append(button);
+        slot.box.append(button);
+        if (keyboard) button.focus({preventScroll:true});
+      } else if (keyboard) {
+        // Without „Cofnij” the keyboard focus stays on the confirmation, not on the page.
+        slot.box.tabIndex = -1; slot.box.focus({preventScroll:true});
       }
-      undoTimer = w.setTimeout(hideUndo,undo ? undoDelay : undoDelay / 2);
+      // The confirmation waits while the pointer or the keyboard focus is on it.
+      const hold = () => { if (!slot.expired) clearTimeout(slot.timer); };
+      const resume = () => {
+        if (!slot.expired && slots.has(slot) && !item.matches(':hover') && !item.contains(root.activeElement)) startSlotTimer(slot,undoDelay / 2);
+      };
+      item.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') hold(); },listen);
+      item.addEventListener('pointerleave',event => { if (event.pointerType === 'mouse') resume(); },listen);
+      item.addEventListener('focusin',hold,listen);
+      item.addEventListener('focusout',() => w.setTimeout(resume,0),listen);
+      startSlotTimer(slot,undo ? undoDelay : undoDelay / 2);
     }
-    // The bar waits while the pointer or the focus is on it.
-    undoBar.addEventListener('pointerenter',() => { clearTimeout(undoTimer); undoTimer = 0; },listen);
-    undoBar.addEventListener('focusin',() => { clearTimeout(undoTimer); undoTimer = 0; },listen);
-    const resumeUndo = () => {
-      if (undoBar.firstChild && !undoTimer && !undoBar.matches(':hover,:focus-within')) undoTimer = w.setTimeout(hideUndo,undoDelay);
-    };
-    undoBar.addEventListener('pointerleave',resumeUndo,listen);
-    undoBar.addEventListener('focusout',() => w.setTimeout(resumeUndo,0),listen);
+    function restoreSlot(slot, keyboard) {
+      clearTimeout(slot.timer);
+      slots.delete(slot);
+      if (!slots.size) deferredReminders = null;
+      const {item, row} = slot;
+      delete item.dataset.slot;
+      item.dataset.tone = row.tone;
+      slot.box.remove();
+      // The controls the quick action switched off come back; the others stay as the row drew them.
+      for (const control of unlocked.get(item) || []) control.disabled = false;
+      announce('Cofnięto: ' + row.title);
+      if (keyboard) item.querySelector('.vgs-rem-action')?.focus({preventScroll:true});
+      settle();
+    }
+    function clearSlots() {
+      for (const slot of slots) clearTimeout(slot.timer);
+      slots.clear(); deferredReminders = null;
+      clearTimeout(settleTimer); settleTimer = 0;
+    }
+    function hideUndo() { clearSlots(); liveRegion.textContent = ''; }
+    // The list changes when no confirmation is left, no choice of a date is
+    // open and the tile was not touched for a moment, so a row never moves
+    // under a finger.
+    function settle() {
+      clearTimeout(settleTimer); settleTimer = 0;
+      if (!current() || !slots.size && !deferredReminders || [...slots].some(slot => !slot.expired)) return;
+      const tile = get('.vgs-reminders');
+      const wait = 1200 - (Date.now() - lastTilePress);
+      if (wait > 0 || tile.querySelector('.vgs-rem-snooze')) {
+        settleTimer = w.setTimeout(settle,Math.max(wait,400));
+        return;
+      }
+      const focused = [...slots].some(slot => slot.item.contains(root.activeElement));
+      const result = deferredReminders;
+      clearSlots();
+      if (result) applyReminders(result,focused); else requestReminderRefresh();
+    }
+    function applyReminders(result, focused) {
+      const body = get('.vgs-reminders .vgs-related-body');
+      const motion = !w.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof body.animate === 'function';
+      const before = new Map();
+      if (motion) for (const item of body.querySelectorAll('.vgs-rem-item:not([data-slot])')) {
+        if (item.getClientRects().length) before.set(item.dataset.noteId,item.getBoundingClientRect().top);
+      }
+      const height = body.getBoundingClientRect().height;
+      // The focus stays on the same control of the same reminder when it is still listed.
+      const active = body.contains(root.activeElement) ? root.activeElement : null;
+      const owner = active?.closest('.vgs-rem-item')?.dataset.noteId;
+      const control = active?.dataset.action || (active?.matches('.vgs-related-row') ? 'row' : '');
+      renderRelated('reminders',result);
+      const row = owner && [...body.querySelectorAll('.vgs-rem-item')].find(item => item.dataset.noteId === owner);
+      const same = row && (control === 'row' ? row.querySelector('.vgs-related-row') : control && row.querySelector('[data-action="' + control + '"]'));
+      if (same) same.focus({preventScroll:true});
+      else if (focused || active) (body.querySelector('.vgs-rem-action') || get('.vgs-reminders h2 a, .vgs-reminders h2 button'))?.focus({preventScroll:true});
+      if (!motion) return;
+      const after = body.getBoundingClientRect().height;
+      for (const item of body.querySelectorAll('.vgs-rem-item')) {
+        if (!item.getClientRects().length) continue;
+        const top = before.get(item.dataset.noteId), now = item.getBoundingClientRect().top;
+        if (top === undefined) item.animate([{opacity:0},{opacity:1}],{duration:200,delay:150,easing:'ease-out',fill:'backwards'});
+        else if (Math.abs(top - now) > 1) item.animate([{transform:'translateY(' + (top - now) + 'px)'},{transform:'none'}],{duration:220,easing:'ease-out'});
+      }
+      if (Math.abs(after - height) > 1) body.animate([{height:height + 'px',overflow:'hidden'},{height:after + 'px',overflow:'hidden'}],{duration:220,easing:'ease-out'});
+    }
     async function quickReminder(item, run, done) {
       if (quickPending || !live()) return;
       quickPending = true;
-      const focused = item.contains(root.activeElement);
+      const keyboard = keyboardIntent && item.contains(root.activeElement);
       const enabled = [...item.querySelectorAll('button,input')].filter(control => !control.disabled);
       item.setAttribute('aria-busy','true');
       for (const control of enabled) control.disabled = true;
+      unlocked.set(item,enabled);
+      item.querySelector('.vgs-rem-error')?.remove();
       try {
-        await run();
+        const result = await run();
         if (!current()) return;
-        // The row leaves at once; the next read repaints the list and counts.
-        closeSnooze();
-        item.hidden = true;
-        done();
+        await done(result,keyboard);
+        if (!current()) return;
         requestReminderRefresh();
-        if (focused) undoBar.querySelector('button')?.focus();
       } catch (_) {
         if (!current()) return;
         for (const control of enabled) control.disabled = false;
-        showUndo('Nie udało się zapisać zmiany przypomnienia. Spróbuj ponownie.','',null,'error');
+        rowError(item,'Nie udało się zapisać zmiany przypomnienia. Spróbuj ponownie.');
       } finally {
         quickPending = false;
         item.removeAttribute('aria-busy');
       }
     }
+    // P-PRZYPOMNIENIA-COFNIJ: „Cofnij” writes back only over the version its own
+    // action saved. The vault refuses the write (baseRev, baseUpdatedAtISO, as in
+    // Terminarz) when the reminder changed since, here or after a sync. Without a
+    // confirmed version the confirmation offers no „Cofnij”.
+    async function savedVersion(row, result, matches) {
+      try {
+        const note = await vault.getPatientNote(row.noteId);
+        if (!note || !matches(note) || !Number.isSafeInteger(note.rev) || typeof note.updatedAtISO !== 'string') return null;
+        // A plain save reports the moment it wrote; another moment is a later change.
+        if (result?.updated !== true && typeof result?.updatedAtISO === 'string' && result.updatedAtISO !== note.updatedAtISO) return null;
+        return {patientId: note.patientId, baseRev: note.rev, baseUpdatedAtISO: note.updatedAtISO};
+      } catch (_) { return null; }
+    }
+    function undoTo(row, base, fields) {
+      if (!base || typeof vault.savePatientNote !== 'function') return null;
+      return async () => {
+        const result = await vault.savePatientNote({id: row.noteId, patientId: base.patientId, ...fields,
+          baseRev: base.baseRev, baseUpdatedAtISO: base.baseUpdatedAtISO});
+        return !(result?.conflict || result?.updated === false || result?.saved === false);
+      };
+    }
     function completeReminder(row, item) {
-      return quickReminder(item,() => vault.completePatientNote(row.noteId),
-        () => showUndo('Oznaczono jako wykonane:',row.title,() => vault.uncompletePatientNote(row.noteId)));
+      return quickReminder(item,() => vault.completePatientNote(row.noteId),async (result, keyboard) => {
+        const base = await savedVersion(row,result,note => Boolean(note.completedAtISO) && !note.noShowAtISO);
+        if (current()) openSlot(item,row,'done','Wykonane:',undoTo(row,base,{completedAtISO: null, noShowAtISO: null}),keyboard);
+      });
     }
     function snoozeReminder(row, item, date) {
-      return quickReminder(item,() => vault.snoozePatientNote(row.noteId,date),
-        () => showUndo('Przełożono na ' + dateLabel(date) + ':',row.title,() => vault.snoozePatientNote(row.noteId,row.dueISO)));
+      return quickReminder(item,() => vault.snoozePatientNote(row.noteId,date),async (result, keyboard) => {
+        const base = await savedVersion(row,result,note => String(note.dueDateISO || '').startsWith(date) && !note.completedAtISO && !note.noShowAtISO);
+        if (current()) openSlot(item,row,'moved','Przełożono na ' + dateLabel(date) + ':',
+          undoTo(row,base,{dueDateISO: row.dueISO, completedAtISO: null, noShowAtISO: null}),keyboard);
+      });
     }
     function renderRelated(key, result) {
+      if (key === 'reminders' && (slots.size || root.querySelector('.vgs-rem-snooze')) && result.status === 'fulfilled' &&
+        !w.VildaRemindersPrivacy?.isHidden()) {
+        // P-PRZYPOMNIENIA-WIDOK: the counts follow at once; the rows wait (settle).
+        deferredReminders = result;
+        updateReminderCounts(reminderRows(result.value,day));
+        return;
+      }
       const body = get('.vgs-' + key + ' .vgs-related-body');
+      const kept = body.querySelector('.vgs-rem-scroll')?.scrollTop || 0;
       body.replaceChildren();
       get('.vgs-' + key + ' .vgs-rem-summary')?.remove();
       if (w.VildaRemindersPrivacy?.isHidden()) {
@@ -1119,7 +1294,13 @@
       // P-PRZYPOMNIENIA-KAFEL: the summary chips replace the header count.
       showCount(key,key === 'reminders' ? null : rows.length);
       if (!rows.length) { body.append(notice || element('p','vgs-empty',sections[key].empty)); return; }
-      if (key === 'reminders') { renderReminders(body,rows); if (notice) body.append(notice); return; }
+      if (key === 'reminders') {
+        renderReminders(body,rows); if (notice) body.append(notice);
+        // P-PRZYPOMNIENIA-WIDOK: a new read keeps the list where it was scrolled.
+        const scroll = body.querySelector('.vgs-rem-scroll');
+        if (scroll && kept) scroll.scrollTop = kept;
+        return;
+      }
       const list = element('ul','vgs-related-list');
       for (const row of rows.slice(0,relatedPreviewRows)) {
         const item = element('li'), record = !row.global && patients.get(row.patientId);
@@ -1336,7 +1517,7 @@
     });
     function destroy() {
       if (destroyed) return;
-      destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); clearTimeout(undoTimer); visibilityObserver.disconnect();
+      destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); clearSlots(); visibilityObserver.disconnect();
       indexReader?.dispose(); indexReader = null;
       unsubscribePrivacy?.();
       patients = new Map(); closeSearch(); if (dialog.open) dialog.close();

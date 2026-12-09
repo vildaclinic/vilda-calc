@@ -699,18 +699,25 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
 .vgs-office .vgs-rem-choice:hover { background: var(--vgs-hover); }
 .vgs-office .vgs-rem-choice[data-primary] { border-color: var(--vgs-brand); background: var(--vgs-brand); color: #fff; }
 .vgs-office .vgs-rem-date { height: 2.25rem; padding: 0 var(--space-0-5); border: var(--border-hairline) solid var(--vgs-line); border-radius: .6rem; background: #fff; color: var(--vgs-ink); font: inherit; font-size: .875rem; }
-/* The bar under the list confirms a quick action and can undo it. */
-.vgs-office .vgs-rem-undo { display: flex; flex: none; align-items: center; gap: var(--space-0-5); margin: 0 var(--vgs-inset) var(--space-0-6); padding: var(--space-0-25) var(--space-0-25) var(--space-0-25) var(--space-0-85); border-radius: .7rem; background: var(--vgs-ink); color: #fff; font-size: .875rem; }
-.vgs-office .vgs-rem-undo:empty { margin: 0; padding: 0; }
-.vgs-office .vgs-rem-undo[data-tone="error"] { background: #fbecee; color: #9b3340; }
-.vgs-office .vgs-rem-undo-text { flex: 1 1 auto; min-width: 0; overflow: hidden; padding-block: var(--space-0-45); text-overflow: ellipsis; white-space: nowrap; }
-.vgs-office .vgs-rem-undo[data-tone="error"] .vgs-rem-undo-text { white-space: normal; }
-.vgs-office .vgs-rem-undo-title { font-weight: 600; }
-.vgs-office .vgs-rem-undo-action { flex: none; min-height: 2.25rem; padding: 0 var(--space-0-85); border: 0; border-radius: var(--radius-0-5rem); background: transparent; color: #9fe6e8; font-size: .875rem; font-weight: 700; }
-.vgs-office .vgs-rem-undo-action:hover { background: #ffffff1f; }
+/* P-PRZYPOMNIENIA-WIDOK: a quick action's confirmation takes the row's place, at its height, with its own „Cofnij”. */
+/* Each part of the hidden row keeps its own column; the confirmation covers all three. */
+.vgs-office .vgs-rem-item[data-slot] > .vgs-rem-kind { grid-area: 1 / 1; }
+.vgs-office .vgs-rem-item[data-slot] > .vgs-related-row { grid-area: 1 / 2; }
+.vgs-office .vgs-rem-item[data-slot] > .vgs-rem-actions { grid-area: 1 / 3; }
+.vgs-office .vgs-rem-item[data-slot] > :not(.vgs-rem-confirm) { visibility: hidden; }
+.vgs-office .vgs-rem-confirm { display: flex; grid-area: 1 / 1 / 2 / -1; align-items: center; gap: var(--space-0-5); min-width: 0; padding-block: var(--space-0-45); color: var(--vgs-ink); font-size: .9375rem; }
+.vgs-office .vgs-rem-confirm-icon { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-circle); background: #e3f4ec; color: #1f7a4d; }
+.vgs-office .vgs-rem-item[data-slot="moved"] .vgs-rem-confirm-icon { background: #edf7f6; color: #087e83; }
+.vgs-office .vgs-rem-confirm-text { flex: 1 1 auto; min-width: 0; }
+.vgs-office .vgs-rem-confirm-title { color: var(--vgs-muted); }
+.vgs-office .vgs-rem-item[data-tone="error"] .vgs-rem-confirm { color: #9b3340; }
+.vgs-office .vgs-rem-item[data-tone="error"] .vgs-rem-confirm-icon { background: #fbecee; color: #9b3340; }
+.vgs-office .vgs-rem-confirm-undo { flex: none; min-height: 2.25rem; padding: 0 var(--space-0-85); border: var(--border-hairline) solid var(--vgs-line); border-radius: .6rem; background: #fff; color: var(--vgs-link); font-size: .875rem; font-weight: 700; }
+.vgs-office .vgs-rem-confirm-undo:hover { background: var(--vgs-hover); }
+.vgs-office .vgs-rem-error { grid-column: 2 / -1; margin: 0; padding: 0 0 var(--space-0-45); color: #9b3340; font-size: .875rem; }
 @media (any-pointer: coarse) {
   .vgs-office .vgs-rem-action { width: 2.75rem; height: 2.75rem; }
-  .vgs-office :is(.vgs-rem-choice,.vgs-rem-undo-action) { min-height: 2.75rem; }
+  .vgs-office :is(.vgs-rem-choice,.vgs-rem-confirm-undo) { min-height: 2.75rem; }
   .vgs-office .vgs-rem-date { height: 2.75rem; }
 }
 .vgs-office .vgs-recent-message .vgs-empty { padding: 0; }
@@ -735,6 +742,8 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
   .vgs-office .vgs-rem-scroll { flex: none; overflow: visible; contain: none; }
   .vgs-office .vgs-rem-item .vgs-row-title { white-space: normal; overflow-wrap: anywhere; }
   .vgs-office .vgs-rem-scroll [data-extra] { display: none; }
+  /* P-PRZYPOMNIENIA-WIDOK: an opened choice stays above the phone's bottom navigation. */
+  .vgs-office .vgs-rem-snooze { scroll-margin-bottom: calc(var(--mobile-dock-effective-height,0px) + var(--space-1)); }
 }
 @container vgs-office (max-width: 26.875rem) {
   .vgs-office .vgs-recent ul {

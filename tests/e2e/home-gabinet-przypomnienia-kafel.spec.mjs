@@ -5,7 +5,9 @@ import { createFictionalVault, fictionalPatient } from '../support/centile-live-
 // P-PRZYPOMNIENIA-KAFEL (owner decision 2026-12-09): the Start tile lists
 // today's reminders by time, then the overdue ones from the most recent. Each
 // row can be marked as done or moved with the Reminders dialog's quick vault
-// calls, and the bar under the list undoes the change for a few seconds.
+// calls. P-PRZYPOMNIENIA-WIDOK: the confirmation takes the row's place with its
+// own „Cofnij”; the list changes once, after the confirmations, when the tile is
+// idle. P-PRZYPOMNIENIA-COFNIJ: „Cofnij” writes over its own version only.
 // P-OSTATNIO-PRZYJECI-6: a tall Gabinet shows a second row of recent patients.
 const landingScript = fileURLToPath(new URL('../../vilda_home_gabinet_start.js', import.meta.url));
 
@@ -22,6 +24,8 @@ function civil(offset) {
 }
 
 async function openHarness(page) {
+  // The page's clock is moved past the 8 s confirmations instead of waiting.
+  await page.clock.install();
   await page.route('**/test-gabinet-przypomnienia.html', route => route.fulfill({
     contentType: 'text/html', body: '<link rel="stylesheet" href="/vilda_home_gabinet_start.css"><main id="home"></main>',
   }));
@@ -30,7 +34,8 @@ async function openHarness(page) {
     window.__VILDA_HOME_WORKSPACE_PREVIEW__ = true;
     window.__VILDA_HOME_GABINET_PREVIEW__ = true;
     const civil = offset => { const date = new Date(); date.setDate(date.getDate() + offset); return date.toLocaleDateString('sv-SE'); };
-    const note = (id, offset, category, title, dueTime = '') => ({ id, category, title, dueDateISO: civil(offset) + 'T00:00:00.000Z', ...(dueTime ? { dueTime } : {}) });
+    const note = (id, offset, category, title, dueTime = '') => ({ id, category, title, dueDateISO: civil(offset) + 'T00:00:00.000Z',
+      rev: 1, updatedAtISO: '2026-01-01T00:00:00.000Z', ...(dueTime ? { dueTime } : {}) });
     const probe = window.remProbe = {
       calls: [], all: [], fail: false,
       notes: [
@@ -44,11 +49,13 @@ async function openHarness(page) {
       ],
     };
     const find = id => probe.notes.find(note => note.id === id);
+    // Every write is a new version, as in the vault (rev, updatedAtISO).
     const act = (name, id, change) => {
       probe.calls.push([name, id, ...(change.dueDateISO ? [change.dueDateISO] : [])]);
       if (probe.fail) return Promise.reject(new Error('fikcyjny błąd zapisu'));
-      Object.assign(find(id), change);
-      return Promise.resolve({ id });
+      const target = Object.assign(find(id), change);
+      target.rev += 1; target.updatedAtISO = new Date(Date.UTC(2026, 0, 1, 0, 0, target.rev)).toISOString();
+      return Promise.resolve({ id, updatedAtISO: target.updatedAtISO });
     };
     window.VildaVault = {
       isUnlocked: () => true,
@@ -66,6 +73,16 @@ async function openHarness(page) {
       }),
       completePatientNote: id => act('complete', id, { completedAtISO: new Date().toISOString() }),
       uncompletePatientNote: id => act('uncomplete', id, { completedAtISO: null }),
+      getPatientNote: async id => ({ ...find(id), patientId: 'fikcyjny-pacjent' }),
+      // The vault refuses a write over another version (baseRev, baseUpdatedAtISO).
+      savePatientNote: ({ id, patientId, baseRev, baseUpdatedAtISO, ...change }) => {
+        const target = find(id);
+        if (target.rev !== baseRev || target.updatedAtISO !== baseUpdatedAtISO) {
+          probe.calls.push(['conflict', id]);
+          return Promise.resolve({ conflict: true, current: { ...target } });
+        }
+        return act('save', id, change);
+      },
       snoozePatientNote: (id, date) => act('snooze', id, { dueDateISO: /T/.test(date) ? date : date + 'T00:00:00.000Z' }),
     };
     window.VildaAuthUI = { isBootReady: () => true };
@@ -105,24 +122,45 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   expect(await page.evaluate(() => window.remProbe.all)).toEqual([['reminders', 'fikcyjna-5']]);
   expect(await page.evaluate(() => window.remProbe.calls)).toEqual([]);
 
-  // Done, then undone from the bar.
-  const bar = tile.locator('.vgs-rem-undo');
-  await expect(bar).toBeEmpty();
-  await row('Fikcyjne: telefon do rodzica').getByRole('button', { name: 'Oznacz jako wykonane: Fikcyjne: telefon do rodzica' }).click();
-  await expect(bar).toContainText('Oznaczono jako wykonane: Fikcyjne: telefon do rodzica');
-  await expect(bar).toHaveAttribute('role', 'status');
-  await expect(items).toHaveCount(6);
+  // Done: the confirmation takes the row's place and nothing on the screen moves.
+  const boxes = () => items.evaluateAll(rows => rows.map(row => { const box = row.getBoundingClientRect(); return [Math.round(box.top), Math.round(box.height)]; }));
+  // Rows are found by their reminder: a refused „Cofnij” replaces the title with the message.
+  const phone = tile.locator('[data-note-id="fikcyjna-45"]');
+  const done = phone.getByRole('button', { name: 'Oznacz jako wykonane: Fikcyjne: telefon do rodzica' });
+  await done.scrollIntoViewIfNeeded();
+  const before = await boxes();
+  await done.click();
+  await expect(phone).toHaveAttribute('data-slot', 'done');
+  await expect(phone.locator('.vgs-rem-confirm-text')).toHaveText('Wykonane: Fikcyjne: telefon do rodzica');
+  await expect(tile.locator('.vgs-rem-live')).toHaveAttribute('role', 'status');
+  await expect(tile.locator('.vgs-rem-live')).toHaveText('Wykonane: Fikcyjne: telefon do rodzica. Można cofnąć.');
+  // The counts follow at once; the rows wait.
   await expect(tile.locator('.vgs-rem-stat')).toHaveText(['3 dziś', '3 po terminie']);
-  await expect(bar.getByRole('button', { name: 'Cofnij' })).toBeFocused();
-  await bar.getByRole('button', { name: 'Cofnij' }).click();
-  await expect(bar).toHaveText('Cofnięto.');
+  await expect(tile.getByRole('button', { name: 'Wszystkie przypomnienia (6)' })).toBeVisible();
   await expect(items).toHaveCount(7);
-  expect(await page.evaluate(() => window.remProbe.calls)).toEqual([['complete', 'fikcyjna-45'], ['uncomplete', 'fikcyjna-45']]);
+  expect(await boxes()).toEqual(before);
+  const undo = phone.getByRole('button', { name: 'Cofnij: Fikcyjne: telefon do rodzica' });
+  // A mouse click leaves the focus where it was.
+  await expect(undo).not.toBeFocused();
+  // The second tap of a double tap, right after the confirmation shows, is not an undo.
+  await undo.evaluate(button => button.click());
+  await expect(phone).toHaveAttribute('data-slot', 'done');
+  await page.clock.fastForward(700);
+  await undo.click();
+  await expect(phone).not.toHaveAttribute('data-slot');
+  await expect(phone.getByRole('button', { name: /^Oznacz jako wykonane/ })).toBeEnabled();
+  await expect(tile.locator('.vgs-rem-live')).toHaveText('Cofnięto: Fikcyjne: telefon do rodzica');
+  await expect(tile.locator('.vgs-rem-stat')).toHaveText(['3 dziś', '4 po terminie']);
+  expect(await boxes()).toEqual(before);
+  expect(await page.evaluate(() => window.remProbe.calls)).toEqual([['complete', 'fikcyjna-45'], ['save', 'fikcyjna-45']]);
+  expect(await page.evaluate(() => window.remProbe.notes.find(note => note.id === 'fikcyjna-45').completedAtISO)).toBeNull();
 
-  // Moved to tomorrow, then back to its own date.
-  const clock = row('Fikcyjne: wysłać skierowanie').getByRole('button', { name: 'Przełóż termin: Fikcyjne: wysłać skierowanie' });
+  // Moved to tomorrow, then back to its own date. A key opens the choices with the focus on them.
+  const referral = tile.locator('[data-note-id="fikcyjna-210"]');
+  const clock = referral.getByRole('button', { name: 'Przełóż termin: Fikcyjne: wysłać skierowanie' });
   await expect(clock).toHaveAttribute('aria-expanded', 'false');
-  await clock.click();
+  await clock.focus();
+  await page.keyboard.press('Enter');
   await expect(clock).toHaveAttribute('aria-expanded', 'true');
   const menu = tile.getByRole('group', { name: 'Przełóż termin: Fikcyjne: wysłać skierowanie' });
   await expect(menu.getByRole('button')).toHaveText(['Jutro', 'Za tydzień', 'Wybierz datę']);
@@ -131,14 +169,35 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   await expect(menu).toHaveCount(0);
   await expect(clock).toBeFocused();
   await expect(clock).toHaveAttribute('aria-expanded', 'false');
+  // A click opens them and leaves the focus on ⏱.
   await clock.click();
+  await expect(menu.getByRole('button', { name: 'Jutro' })).not.toBeFocused();
   await menu.getByRole('button', { name: 'Jutro' }).click();
-  await expect(bar).toContainText('Przełożono na ' + civil(1).split('-').reverse().join('.') + ': Fikcyjne: wysłać skierowanie');
-  await expect(items).toHaveCount(6);
-  await bar.getByRole('button', { name: 'Cofnij' }).click();
+  await expect(referral).toHaveAttribute('data-slot', 'moved');
+  await expect(referral.locator('.vgs-rem-confirm-text')).toHaveText('Przełożono na ' + civil(1).split('-').reverse().join('.') + ': Fikcyjne: wysłać skierowanie');
   await expect(items).toHaveCount(7);
+  await page.clock.fastForward(700);
+  await referral.getByRole('button', { name: /^Cofnij/ }).click();
+  await expect(referral).not.toHaveAttribute('data-slot');
+  await expect(clock).toHaveAttribute('aria-expanded', 'false');
   expect((await page.evaluate(() => window.remProbe.calls)).slice(2)).toEqual([
-    ['snooze', 'fikcyjna-210', civil(1) + 'T00:00:00.000Z'], ['snooze', 'fikcyjna-210', civil(-210) + 'T00:00:00.000Z']]);
+    ['snooze', 'fikcyjna-210', civil(1) + 'T00:00:00.000Z'], ['save', 'fikcyjna-210', civil(-210) + 'T00:00:00.000Z']]);
+
+  // P-PRZYPOMNIENIA-COFNIJ: a change made in between stays; „Cofnij” writes nothing.
+  await phone.getByRole('button', { name: /^Przełóż termin/ }).click();
+  await tile.getByRole('group', { name: 'Przełóż termin: Fikcyjne: telefon do rodzica' }).getByRole('button', { name: 'Jutro' }).click();
+  await expect(phone).toHaveAttribute('data-slot', 'moved');
+  await page.evaluate(() => window.VildaVault.completePatientNote('fikcyjna-45'));
+  await page.clock.fastForward(700);
+  await phone.getByRole('button', { name: /^Cofnij/ }).click();
+  await expect(phone.locator('.vgs-rem-confirm-text')).toHaveText('Nie cofnięto: przypomnienie zmieniło się w międzyczasie. Sprawdź je w oknie Przypomnień.');
+  await expect(phone).toHaveAttribute('data-tone', 'error');
+  await expect(phone.getByRole('button', { name: /^Cofnij/ })).toHaveCount(0);
+  expect((await page.evaluate(() => window.remProbe.calls)).slice(4)).toEqual([
+    ['snooze', 'fikcyjna-45', civil(1) + 'T00:00:00.000Z'], ['complete', 'fikcyjna-45'], ['conflict', 'fikcyjna-45']]);
+  const kept = await page.evaluate(() => window.remProbe.notes.find(note => note.id === 'fikcyjna-45'));
+  expect(kept.completedAtISO).toBeTruthy();
+  expect(kept.dueDateISO).toBe(civil(1) + 'T00:00:00.000Z');
 
   // A chosen date.
   await row('Fikcyjna poradnia').getByRole('button', { name: /^Przełóż termin/ }).click();
@@ -149,23 +208,48 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   await expect(input).toHaveValue(civil(1));
   await input.fill(civil(10));
   await chosen.getByRole('button', { name: 'Przełóż' }).click();
-  await expect(bar).toContainText('Przełożono na ' + civil(10).split('-').reverse().join('.'));
-  await expect(items).toHaveCount(6);
+  await expect(row('Fikcyjna poradnia').locator('.vgs-rem-confirm-text')).toHaveText('Przełożono na ' + civil(10).split('-').reverse().join('.') + ': Fikcyjna poradnia');
+  // A confirmation under the mouse pointer waits for it to leave.
+  await page.mouse.move(0, 0);
   expect((await page.evaluate(() => window.remProbe.calls)).at(-1)).toEqual(['snooze', 'fikcyjna-2', civil(10) + 'T00:00:00.000Z']);
 
-  // A failed write keeps the row and its buttons.
+  // After the confirmations the list changes once, with a short animation.
+  await expect(tile.locator('.vgs-rem-stat')).toHaveText(['3 dziś', '2 po terminie']);
+  await expect(items).toHaveCount(7);
+  await page.clock.fastForward(9000);
+  const moving = await tile.evaluate(element => element.getAnimations({ subtree: true }).length);
+  await expect(items).toHaveCount(5);
+  await expect(tile.locator('[data-slot]')).toHaveCount(0);
+  expect(moving).toBeGreaterThan(0);
+
+  // A failed write keeps the row and its buttons; the message is in that row.
   await page.evaluate(() => { window.remProbe.fail = true; });
   const recipe = row('Fikcyjne: przedłużyć receptę');
   await recipe.getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
-  await expect(bar).toHaveText('Nie udało się zapisać zmiany przypomnienia. Spróbuj ponownie.');
-  await expect(bar).toHaveAttribute('data-tone', 'error');
-  await expect(recipe).toBeVisible();
+  await expect(recipe.locator('.vgs-rem-error')).toHaveText('Nie udało się zapisać zmiany przypomnienia. Spróbuj ponownie.');
+  await expect(recipe).not.toHaveAttribute('data-slot');
   await expect(recipe.getByRole('button', { name: /^Oznacz jako wykonane/ })).toBeEnabled();
 
   // A phone lists three reminders; the rest are in the dialog.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(items.filter({ visible: true })).toHaveCount(3);
-  await expect(tile.getByRole('button', { name: 'Wszystkie przypomnienia (6)' })).toBeVisible();
+  await expect(tile.getByRole('button', { name: 'Wszystkie przypomnienia (5)' })).toBeVisible();
+});
+
+test('ograniczenie ruchu: lista układa się bez animacji', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  const tile = await openHarness(page);
+  const items = tile.locator('.vgs-rem-item');
+  await expect(items).toHaveCount(7);
+  const phone = tile.locator('[data-note-id="fikcyjna-45"]');
+  await phone.getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
+  await expect(phone).toHaveAttribute('data-slot', 'done');
+  await expect(tile.locator('.vgs-rem-stat')).toHaveText(['3 dziś', '3 po terminie']);
+  await page.mouse.move(0, 0);
+  await page.clock.fastForward(9000);
+  const moving = await tile.evaluate(element => element.getAnimations({ subtree: true }).length);
+  await expect(items).toHaveCount(6);
+  expect(moving).toBe(0);
 });
 
 test.describe('powłoka', () => {
@@ -208,24 +292,27 @@ test.describe('powłoka', () => {
     expect(Math.abs(tall.page - tall.height)).toBeLessThanOrEqual(2);
     expect(tall.tile).toBeGreaterThan(tall.minimum * 1.5);
 
-    const bar = tile.locator('.vgs-rem-undo');
-    await items.filter({ hasText: 'Fikcyjne: sprawdzić wynik TSH' }).getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
-    await expect(bar).toContainText('Oznaczono jako wykonane: Fikcyjne: sprawdzić wynik TSH');
-    await expect(items).toHaveCount(1);
     const read = id => start.evaluate(id => window.VildaVault.getPatientNote(id), id);
-    expect((await read(notes.done)).completedAtISO).toBeTruthy();
-    await bar.getByRole('button', { name: 'Cofnij' }).click();
+    const tsh = items.filter({ hasText: 'Fikcyjne: sprawdzić wynik TSH' });
+    await tsh.getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
+    await expect(tsh.locator('.vgs-rem-confirm-text')).toHaveText('Wykonane: Fikcyjne: sprawdzić wynik TSH');
     await expect(items).toHaveCount(2);
+    expect((await read(notes.done)).completedAtISO).toBeTruthy();
+    await page.waitForTimeout(700);
+    await tsh.getByRole('button', { name: /^Cofnij/ }).click();
+    await expect(tsh).not.toHaveAttribute('data-slot');
     expect((await read(notes.done)).completedAtISO || null).toBeNull();
 
-    await items.filter({ hasText: 'Fikcyjne: oddzwonić do mamy' }).getByRole('button', { name: /^Przełóż termin/ }).click();
+    const mother = items.filter({ hasText: 'Fikcyjne: oddzwonić do mamy' });
+    await mother.getByRole('button', { name: /^Przełóż termin/ }).click();
     await tile.getByRole('button', { name: 'Za tydzień' }).click();
-    await expect(bar).toContainText('Przełożono na ' + civil(7).split('-').reverse().join('.'));
-    await expect(items).toHaveCount(1);
+    await expect(mother.locator('.vgs-rem-confirm-text')).toHaveText('Przełożono na ' + civil(7).split('-').reverse().join('.') + ': Fikcyjne: oddzwonić do mamy');
     expect(String((await read(notes.moved)).dueDateISO).slice(0, 10)).toBe(civil(7));
-    await bar.getByRole('button', { name: 'Cofnij' }).click();
-    await expect(items).toHaveCount(2);
+    await page.waitForTimeout(700);
+    await mother.getByRole('button', { name: /^Cofnij/ }).click();
+    await expect(mother).not.toHaveAttribute('data-slot');
     expect(String((await read(notes.moved)).dueDateISO).slice(0, 10)).toBe(civil(0));
+    await expect(items).toHaveCount(2);
 
     // A lower window keeps one row of recent patients and still fills the height.
     await page.setViewportSize({ width: 1440, height: 800 });
@@ -234,5 +321,68 @@ test.describe('powłoka', () => {
     expect(low.page).toBeGreaterThanOrEqual(low.height - 2);
     expect(low.tile).toBeGreaterThanOrEqual(low.minimum - 1);
     expect(low.tile).toBeLessThan(tall.tile);
+  });
+
+  // P-PRZYPOMNIENIA-COFNIJ: „Cofnij” writes over the version its own action saved
+  // only; the vault refuses it after a later change. A care plan step undoes as before.
+  test('Cofnij nie nadpisuje nowszej zmiany przypomnienia w sejfie', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 934 });
+    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+    const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, {
+      a: named('Antoni', 'Fikcyjny', 'M', 13), b: named('Beata', 'Fikcyjna', 'F', 12), c: named('Celina', 'Fikcyjna', 'F', 9),
+    });
+    const notes = await start.evaluate(async ({ ids, dates }) => {
+      const vault = window.VildaVault, saved = {};
+      for (const [key, patient, date, category, title] of [
+        ['moved', 'a', dates.today, 'reminder-contact', 'Fikcyjne: oddzwonić do mamy'],
+        ['done', 'b', dates.overdue, 'reminder-task', 'Fikcyjne: sprawdzić wynik TSH'],
+      ]) saved[key] = (await vault.savePatientNote({ patientId: ids[patient], category, title, dueDateISO: date })).id;
+      const plan = await vault.mutateCarePlan({ patientId: ids.c, action: 'create', operationId: 'fikcyjny-cofnij-plan', title: 'Fikcyjny plan kontroli' });
+      await vault.mutateCarePlan({ patientId: ids.c, planId: plan.planId, baseRev: plan.plan.rev, operationId: 'fikcyjny-cofnij-krok',
+        action: 'addStep', step: { title: 'Fikcyjny krok: kontrola wzrostu', kind: 'Kontrola', state: 'planned', reminderDateISO: dates.step } });
+      saved.step = (await vault.listPatientNotesForPatient(ids.c)).find(note => note.careContext?.role === 'step')?.id;
+      return saved;
+    }, { ids, dates: { today: civil(0), overdue: civil(-3), step: civil(-9) } });
+    expect(notes.step).toBeTruthy();
+    await start.locator('#vhomeGabinetStart [data-entry="office"]').click();
+    const tile = start.locator('#vhomeGabinetStart .vgs-reminders');
+    const items = tile.locator('.vgs-rem-item');
+    await expect(items).toHaveCount(3, { timeout: 30_000 });
+    const read = id => start.evaluate(async id => {
+      const note = await window.VildaVault.getPatientNote(id);
+      return { due: String(note.dueDateISO).slice(0, 10), completed: Boolean(note.completedAtISO) };
+    }, id);
+    const refused = 'Nie cofnięto: przypomnienie zmieniło się w międzyczasie. Sprawdź je w oknie Przypomnień.';
+
+    // Moved on the tile, then done elsewhere: the reminder stays done, on its new date.
+    const mother = tile.locator(`[data-note-id="${notes.moved}"]`);
+    await mother.getByRole('button', { name: /^Przełóż termin/ }).click();
+    await tile.getByRole('button', { name: 'Jutro' }).click();
+    await expect(mother).toHaveAttribute('data-slot', 'moved');
+    await start.evaluate(id => window.VildaVault.completePatientNote(id), notes.moved);
+    await page.waitForTimeout(700);
+    await mother.getByRole('button', { name: /^Cofnij/ }).click();
+    await expect(mother.locator('.vgs-rem-confirm-text')).toHaveText(refused);
+    expect(await read(notes.moved)).toEqual({ due: civil(1), completed: true });
+
+    // Done on the tile, then saved again elsewhere: it stays done.
+    const tsh = tile.locator(`[data-note-id="${notes.done}"]`);
+    await tsh.getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
+    await expect(tsh).toHaveAttribute('data-slot', 'done');
+    await start.evaluate(id => window.VildaVault.completePatientNote(id), notes.done);
+    await page.waitForTimeout(700);
+    await tsh.getByRole('button', { name: /^Cofnij/ }).click();
+    await expect(tsh.locator('.vgs-rem-confirm-text')).toHaveText(refused);
+    expect(await read(notes.done)).toEqual({ due: civil(-3), completed: true });
+
+    // A care plan step with no change in between is undone.
+    const step = tile.locator(`[data-note-id="${notes.step}"]`);
+    await step.getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
+    await expect(step).toHaveAttribute('data-slot', 'done');
+    expect((await read(notes.step)).completed).toBe(true);
+    await page.waitForTimeout(700);
+    await step.getByRole('button', { name: /^Cofnij/ }).click();
+    await expect(step).not.toHaveAttribute('data-slot');
+    expect(await read(notes.step)).toEqual({ due: civil(-9), completed: false });
   });
 });

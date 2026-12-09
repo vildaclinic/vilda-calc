@@ -1608,12 +1608,12 @@
   "sha256": "87575cac6078f869b8ed5742c4d3ec4f9969b4bcaec2e1464758d83fa85464db"
  },
  "vilda_home_gabinet_start.css": {
-  "v": 16,
-  "sha256": "f410955f65a06eba6a44adc19c01b3792c1cee078413a50842392211e1137444"
+  "v": 17,
+  "sha256": "8d447ae34b3b788061f9f8552a9b699947df936e7c7275815b0e6c0191abe1ae"
  },
  "vilda_home_gabinet_start.js": {
-  "v": 25,
-  "sha256": "c10856ce4377d294684454310b5738e35ea8bc8bc07d9a353873598c5e763ff7"
+  "v": 26,
+  "sha256": "e56df7a4ba5f7abec06e4f91939923a10d45896280127c5541c14cc0552cc0f7"
  },
  "vilda_home_growth.js": {
   "v": 13,
