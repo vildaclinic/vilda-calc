@@ -49089,7 +49089,8 @@ B, preparat z bieżącego kursu, punkt z obliczenia, wartości w pamięci strony
 odczyt” = podgląd, zapis preparatu, dawki i okresu, bez punktów — bez bloku, kurs zakończony — zwinięty, Karta w oknie —
 bez kalkulatora, teksty 1:1), sQ i sE (2026-12-07: „Inny okres”, dawka startowa = propozycja programu, systemowe pole daty,
 notka ChPL pod przyciskami na telefonie, „Kopiuj zalecenia” aktywne i „Zaplanuj kontrolę” nieaktywne bez dopisku
-w „Tylko odczyt”, bez linii kroku poza Ngenlą), Z6 (2026-12-09, „1–6 według rekomendacji”: zakładki). Plan:
+w „Tylko odczyt”, bez linii kroku poza Ngenlą), Z6 (2026-12-09, „1–6 według rekomendacji”: zakładki), odbiór
+wykonania — plansze W0–W12 i ZW5 (2026-12-09, „A–D i 1–14 według rekomendacji”). Plan:
 `docs/GH_DO_KARTY_PLAN.md`, Etap 3.
 
 **Zakładki karty leczenia GH (decyzje właściciela 2026-12-09, makieta Z1–Z6; zmiana układu, bez zmiany obliczeń).**
@@ -49204,7 +49205,7 @@ formularza, stan przejściowy, przebudowa widoku) przewija najbliższy przewijan
 element z fokusem pod blokiem (np. przycisk albo komunikat bloku punktów po poprawce), bez animacji (`behavior: 'instant'`,
 arkusz ma `scroll-behavior: smooth`), więc ten element zostaje w miejscu.
 
-**Rozstrzygnięcia wykonawcy (do odbioru właściciela).** Notka zaokrąglenia zostaje (DocPro ją pokazuje); okres z wybranej
+**Rozstrzygnięcia wykonawcy (przyjęte przez właściciela 2026-12-09, „A–D i 1–14 według rekomendacji”).** Notka zaokrąglenia zostaje (DocPro ją pokazuje); okres z wybranej
 daty odtwarza się po ponownym otwarciu jako liczba dni; potwierdzenia i ostrzeżenia w bloku (`role=status`, jak na
 planszy T2), nie w dymku; ostrzeżenie dawki jako bursztynowa linia; dopisek „– gdy wydajemy lek na N dni” w tekście
 rozpoczęcia Ngenli przy „Inny okres”; przy „Inny okres” bez wiersza proponowanej daty (data jest w polu); w oknie kontroli
@@ -49213,7 +49214,10 @@ to … mg/kg/d”; stopka „Dawkę oblicza się w DocPro.” zostaje tam, gdzie
 
 **Ograniczenia.** Wizyta kontrolna linkuje ostatni punkt, gdy dawka na kg obliczenia zgadza się z nim do 3 miejsc po
 przecinku — wtedy wpis w Terminarzu ma dawkę i pomiar tego punktu, nie nowego obliczenia (zachowanie DocPro 1:1, np.
-1,4 mg/d przy 47,6 kg i ostatni punkt 1,1 mg/d przy 38 kg: oba 0,029 mg/kg/d). Kalkulator DocPro działa dalej do etapu 5.
+1,4 mg/d przy 47,6 kg i ostatni punkt 1,1 mg/d przy 38 kg: oba 0,029 mg/kg/d). Decyzja właściciela 2026-12-09 (pytanie
+13, W7): osobny PR po tym — punkt dowiązywany tylko przy zgodnej dawce w mg/d i masie, w Karcie i w DocPro naraz (wspólna
+`punktZgodnyZKarta`); makieta przed kodem. Karta w oknie nie ma „Wydania leku” do etapu 5 (ZW5, A); kierunek na etap 5 —
+zakładka tylko do odczytu z ostatnim zapisanym obliczeniem (makieta przed etapem). Kalkulator DocPro działa dalej do etapu 5.
 Wartości pól spoza zapisanego obliczenia (np. niezatwierdzony wpis w „Tylko odczyt”) giną przy przeładowaniu strony.
 
 **Testy.** `tests/unit/gh-wydanie-siatka.test.mjs` — test różnicowy modelu: 651 przypadków zamrożonej siatki kalkulatora

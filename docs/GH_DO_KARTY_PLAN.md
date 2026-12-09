@@ -6,8 +6,9 @@ krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta za
 (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bloku bez linków wizyty
 (decyzja właściciela 2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (zasady dokumentacji medycznej,
 decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07, blok „Dawka i wydanie leku”
-w Karcie — PR z 2026-12-09 (do odbioru); zakładki „Wydanie leku” i „Punkty leczenia” karty GH — decyzja właściciela
-2026-12-09 (makieta Z1–Z6, w tym samym PR).**
+w Karcie — PR #1238, wykonanie przyjęte przez właściciela 2026-12-09 (plansze W i ZW5 „według rekomendacji”);
+zakładki „Wydanie leku” i „Punkty leczenia” karty GH — decyzja właściciela 2026-12-09 (makieta Z1–Z6, w tym samym PR);
+dowiązanie punktu w oknie „Dodaj wizytę kontrolną” — osobny PR po #1238 (decyzja 2026-12-09, makieta przed kodem).**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -336,7 +337,7 @@ z pomiarów:
   przechowywania i odtwarzania ustala się z właścicielem przed kodowaniem etapu 3. Jedno spostrzeżenie z tego obszaru
   wykonawca przekazał właścicielowi poza repozytorium (`SECURITY.md`).
 
-**Wykonanie etapu 3 (2026-12-09, P-GH-WYDANIE-KARTA, do odbioru właściciela).** Makieta zaakceptowana 2026-12-07
+**Wykonanie etapu 3 (2026-12-09, P-GH-WYDANIE-KARTA, przyjęte przez właściciela 2026-12-09).** Makieta zaakceptowana 2026-12-07
 (wariant B, decyzje sD z 2026-12-06 oraz sQ i sE z 2026-12-07) zastąpiła osadzanie kalkulatora DocPro. Zamiast
 `ensureMounted()` jest zwarty blok „Dawka i wydanie leku” pod kaflami: model `vilda_gh_wydanie.js` (bez DOM, przeniesione
 1:1 reguły `gh_igf_therapy.js`; test różnicowy `tests/unit/gh-wydanie-siatka.test.mjs` odtwarza wszystkie 651 przypadków
@@ -348,6 +349,25 @@ Analizę; „Tylko odczyt” — podgląd bez zapisu; zapis obliczenia w wizycie
 działa — sprawdza go E2E; cele dotyku 44 px. „Dodaj punkt z tej wizyty” → Kontynuacja bierze dawkę z obliczenia (E3).
 Kalkulator DocPro zostaje bez zmian do etapu 5. Opis: `docs/PATIENT_TREATMENT.md`, rejestr: `docs/clinical/ALGORITHMS.md`,
 P-GH-WYDANIE-KARTA.
+
+**Odbiór wykonania (decyzja właściciela 2026-12-09, „A–D i 1–14 według rekomendacji”, płótno „Makieta GH etap 3”, plansze
+W0–W12 i ZW1–ZW5).** Przyjęte bez zmian: notka zaokrąglenia do kroku 0,1 mg zostaje; okres wybrany datą wraca po ponownym
+otwarciu wizyty jako liczba dni (dokładna data — ewentualnie osobny PR z zapisem daty w wizycie); komunikat o skopiowaniu
+zaleceń w bloku, nie w dymku; ostrzeżenie dawki poza zakresem jako bursztynowa linia bez blokady; dwa teksty Ngenli
+z DocPro 1:1; przy „Inny okres” bez wiersza proponowanej daty; okno „Dodaj wizytę kontrolną” z wierszami DocPro; w oknie
+punktu jedna linia przeliczenia na kg; stopka „Dawkę oblicza się w DocPro.” tam, gdzie bloku nie ma — do etapu 5; cztery
+komunikaty błędów „Inny okres”; blok bez chwilowego „braku masy” przy zapisie i wczytaniu; jeden „Spróbuj ponownie”;
+telefon T1–T3. Zakładki (ZW5): A — Karta w oknie ma „Punkty leczenia” (tylko odczyt), bez „Wydania leku”, do etapu 5;
+kierunek na etap 5 (makieta przed etapem): „Wydanie leku” w Karcie w oknie tylko do odczytu — ostatnie zapisane obliczenie
+z datą wizyty i zdanie „Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.”; B — zakładka zostaje po
+zapisie punktu, „Zapisz zmiany” i „Zakończ wizytę”, „Przegląd” wraca przy ponownym otwarciu pacjenta; C — przy pierwszym
+punkcie kursu Karta sama pokazuje „Punkty leczenia”; D — wykonanie zgodne z Z1–Z5.
+
+**Pytanie 13 (W7) — osobny PR po #1238.** Okno „Dodaj wizytę kontrolną” dowiązuje ostatni punkt kursu, gdy zgadzają się
+preparat, program i dawka na kg (`VildaGhTerminarz.punktZgodnyZKarta`, `vilda_gh_dawka_dane.js`, wspólne dla Karty
+i DocPro). Przy tej samej dawce na kg i innej masie wpis w Terminarzu dostaje mg/d i masę starego punktu (np. 1,10 mg/d
+przy 38 kg zamiast 1,4 mg/d przy 47,6 kg z obliczenia). Decyzja: punkt dowiązywany tylko, gdy zgadza się też dawka w mg/d
+i masa, w Karcie i w DocPro naraz; makieta przed kodem.
 
 ### Etap 4 — punkty leczenia w Karcie
 
