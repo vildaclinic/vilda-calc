@@ -134,10 +134,19 @@ nagłówek dzisiejszego panelu (kursy z `VildaTrajectoryAnalysis.ghKursy`). Nie 
 dawek i niczego nie zapisuje.
 
 - Pacjent z punktami GH: sekcja jest widoczna od wejścia w „Leczenie”. Pod
-  nagłówkiem sekcji stoi dzisiejszy panel („Przegląd | Trend dawki | Analiza”) bez
-  przerysowania; jego własny nagłówek jest ukryty stylem. Pod panelem — blok
-  „Dawka i wydanie leku” (etap 3, niżej; tylko w Karcie w Gabinecie) i blok
-  „Punkty leczenia” (etap 4a, rata 2, niżej). Stopka: „Przejdź do DocPro”; tam, gdzie
+  nagłówkiem sekcji stoi dzisiejszy panel bez przerysowania; jego własny nagłówek
+  jest ukryty stylem. Zakładki panelu (decyzje właściciela 2026-12-09, makieta
+  Z1–Z6): „Przegląd” · „Wydanie leku” · „Punkty leczenia” · „Trend dawki” ·
+  „Analiza”. „Wydanie leku” ma blok „Dawka i wydanie leku” (etap 3, niżej; tylko
+  w Karcie w Gabinecie), „Punkty leczenia” — blok „Punkty leczenia” (etap 4a,
+  rata 2, niżej); oba bez tytułów nad treścią. Panel ma dla nich gniazda
+  (`data-kg-gniazda`), a sekcja podaje bloki zdarzeniem `vilda-kg-gniazda`
+  (`{ wydanie, punkty, pokaz }`; `null` — bez zakładki). Na start „Przegląd”, potem
+  Karta pamięta zakładkę dla pacjenta, także przez przebudowę po zapisie wizyty
+  (otwarcie to wczytanie pacjenta albo wyczyszczenie danych); blok punktów
+  czekający z fokusem na przebudowę dostaje zakładkę „Punkty leczenia” (`pokaz`).
+  Na telefonie pasek zakładek przewija się w bok tylko w sobie. Bez panelu z gniazdami (pierwsze punkty w otwartej wizycie, panel
+  bez przełącznika) bloki stoją pod panelem, z tytułami. Stopka: „Przejdź do DocPro”; tam, gdzie
   bloku dawki nie ma (Karta w oknie, pacjent bez punktów), także „Dawkę oblicza się
   w DocPro.”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną
   z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje w „Monitorowaniu leczenia”.

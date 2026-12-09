@@ -93,11 +93,29 @@ export async function measure(frame, height, weight) {
   await frame.locator('#height').blur();
   await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
 }
-export async function openTreatment(frame) {
+// Zakładka karty leczenia GH w Gabinecie (decyzje właściciela 2026-12-09): „Przegląd”, „Wydanie leku”, „Punkty leczenia”,
+// „Trend dawki”, „Analiza”. Pacjent bez karty GH (bez zapisanych punktów) ma bloki pod nagłówkiem sekcji, bez zakładek.
+export const ghTab = (frame, name) => frame.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name, exact: true });
+export async function chooseGhTab(frame, name) {
+  const tab = ghTab(frame, name);
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+// Karta → Leczenie; blok punktów w zakładce „Punkty leczenia” (o ile karta GH ma zakładki).
+export async function openTreatment(frame, { tab = 'Punkty leczenia' } = {}) {
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  await showGhBlock(frame, tab);
+}
+// Pokazuje blok zakładki (tab) karty GH; bez zakładek blok punktów stoi pod nagłówkiem sekcji.
+export async function showGhBlock(frame, tab = 'Punkty leczenia') {
+  const target = ghTab(frame, tab);
+  await expect.poll(async () => await target.isVisible() || await frame.locator(BLOCK).isVisible(), { timeout: 30_000 }).toBe(true);
+  if (await target.isVisible()) {
+    if (await target.getAttribute('aria-selected') !== 'true') await chooseGhTab(frame, tab);
+  }
+  if (tab === 'Punkty leczenia') await expect(frame.locator(BLOCK)).toBeVisible();
 }
 export async function analysis(frame) {
   const tab = frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true });
@@ -113,13 +131,13 @@ export async function quiet(frame, id) {
   }, id, { timeout: 60_000 });
 }
 // Nowa wizyta z pomiarem (Analiza), potem Karta → Leczenie.
-export async function newVisit(frame, id, height = '160.4', weight = '47.6') {
+export async function newVisit(frame, id, height = '160.4', weight = '47.6', options = {}) {
   await openVisitAnalysis(frame, 'new');
   await quiet(frame, id);
   await measure(frame, height, weight);
   await quiet(frame, id);
   const visitId = (await encounter(frame, id)).visitId;
-  await openTreatment(frame);
+  await openTreatment(frame, options);
   return visitId;
 }
 // „Edytuj wizytę z …” z nagłówka Gabinetu (menu „Opcje”), jak robi to lekarz: notka bloku nie ma linków „Nowa wizyta”
@@ -130,11 +148,11 @@ export async function editVisitFromHeader(frame, label) {
   await header.getByRole('button', { name: label, exact: true }).click();
 }
 // Edycja wizyty z historii (domyślnie najnowszej) — „restore”, potem Karta → Leczenie.
-export async function editVisit(frame, id, visitId = undefined) {
+export async function editVisit(frame, id, visitId = undefined, options = {}) {
   await openVisitAnalysis(frame, 'restore', visitId);
   await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('edit');
   await quiet(frame, id);
-  await openTreatment(frame);
+  await openTreatment(frame, options);
 }
 export const visitRows = (frame, id) => frame.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId))
   .map(row => ({ visitId: row.visitId, snapshotId: row.snapshotId, rev: row.rev,

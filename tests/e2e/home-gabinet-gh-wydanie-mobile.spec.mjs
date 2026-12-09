@@ -2,7 +2,8 @@
 // 2026-12-07): pola dawki w dwóch kolumnach, preparat na całą szerokość; jednostki i wartości mieszczą się w polach (także
 // Ngenla — długa jednostka, pola jedno pod drugim); chipy okresu w trzech kolumnach; „Inny okres” z systemowym polem daty;
 // przyciski „Kopiuj zalecenia” i „Zaplanuj kontrolę” obok siebie w jednym wierszu, notka ChPL pod nimi; okno Terminarza
-// jako arkusz; „Tylko odczyt” (T3). Bez przewijania w bok, cele dotyku ≥ 44 px. Osoby i punkty są fikcyjne; sejf efemeryczny.
+// jako arkusz; „Tylko odczyt” (T3). Blok w zakładce „Wydanie leku” (decyzje 2026-12-09, Z4), pasek zakładek przewija się
+// w bok tylko w sobie. Bez przewijania strony w bok, cele dotyku ≥ 44 px. Osoby i punkty są fikcyjne; sejf efemeryczny.
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -47,9 +48,23 @@ async function setup(page, { visit = true } = {}) {
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
+  // Blok dawki w zakładce „Wydanie leku” karty leczenia GH (decyzje właściciela 2026-12-09, Z4–Z5).
+  const tab = frame.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name: 'Wydanie leku', exact: true });
+  await tab.tap();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator(GW)).toBeVisible();
   return { ...fixture, frame, id };
 }
+// Pasek zakładek karty GH: przewija się w bok tylko w sobie; wybrana zakładka cała w widocznej części paska.
+const tabBar = frame => frame.evaluate(() => {
+  const seg = document.querySelector('.vilda-kg-seg'), box = seg.getBoundingClientRect();
+  const selected = seg.querySelector('[aria-selected="true"]').getBoundingClientRect();
+  const tabs = [...seg.querySelectorAll('[role="tab"]')].filter(tab => tab.getClientRects().length);
+  return { scrolls: seg.scrollWidth > seg.clientWidth, overflowX: getComputedStyle(seg).overflowX,
+    selectedInside: selected.left >= box.left - 1 && selected.right <= box.right + 1,
+    inCard: box.right <= seg.parentElement.getBoundingClientRect().right + 1,
+    heights: tabs.map(tab => Math.round(tab.getBoundingClientRect().height)), oneRow: new Set(tabs.map(tab => Math.round(tab.getBoundingClientRect().top))).size === 1 };
+});
 // Pola bloku, w których wartość nie mieści się obok jednostki (wartość przewinięta albo ucięta).
 const cramped = frame => frame.evaluate(() => [...document.querySelectorAll('.vpt-gw .vpt-gw-input')]
   .filter(input => input.getClientRects().length && input.scrollWidth > input.clientWidth).map(input => input.dataset.gw));
@@ -90,6 +105,17 @@ test('T1: nowa wizyta na telefonie — układ pól, chipów i przycisków; warto
   expect(await overflowing(frame)).toEqual([]);
   expect(await smallTargets(frame)).toEqual([]);
   expect(await horizontalScroll(frame)).toBe(false);
+  // Pięć zakładek w jednym rzędzie, pasek przewijany w sobie (Z4); cele dotyku ≥ 44 px.
+  const bar = await tabBar(frame);
+  expect(bar).toMatchObject({ scrolls: true, overflowX: 'auto', selectedInside: true, inCard: true, oneRow: true });
+  expect(bar.heights.every(height => height >= TOUCH)).toBe(true);
+  const analiza = frame.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name: 'Analiza', exact: true });
+  await analiza.tap();
+  await expect(analiza).toHaveAttribute('aria-selected', 'true');
+  expect((await tabBar(frame)).selectedInside).toBe(true);
+  expect(await horizontalScroll(frame)).toBe(false);
+  await frame.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name: 'Wydanie leku', exact: true }).tap();
+  await expect(gw).toBeVisible();
 
   // Ngenla: długa jednostka — pola dawki jedno pod drugim, nic nie jest ucięte.
   await gw.locator('[data-gw="preparat"]').selectOption('Ngenla 24 mg');

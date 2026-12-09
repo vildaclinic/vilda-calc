@@ -73,7 +73,7 @@ function karta(opcje) {
     Gw_pasy: typeof Gw_pasy == 'function' ? Gw_pasy : null,
     Ko_pierwszeZdanie: typeof Ko_pierwszeZdanie == 'function' ? Ko_pierwszeZdanie : null, Ko_CZESTOSC: typeof Ko_CZESTOSC == 'object' ? Ko_CZESTOSC : null,
     Kg: typeof Kg_karta == 'function' ? { Kg_punktyTrendu, Kg_maTrend, Kg_opcjeKarty, Kg_dawkaCz, Gwl_inc } : null,
-    Gp: typeof Gp_biezacy == 'function' ? { Gp_biezacy, Gp_program, Gwl_isInc, Gwl_all } : null };`)(
+    Gp: typeof Gp_biezacy == 'function' ? { Gp_biezacy, Gp_program, Gwl_isInc, Gwl_all } : null, okno: i };`)(
     okno(opcje), () => null, (gdzie, blad) => bledy.push(`${gdzie}: ${blad && blad.message}`),
     (t) => { if (!t) return; while (t.firstChild) t.removeChild(t.firstChild); });
 }
@@ -1337,7 +1337,7 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     a.gh.zakladki[2].click();
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { tlo: true }).gh.wybrany).toBe('analiza');
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }).gh.wybrany).toBe('przeglad');
-    expect(AUTH).toContain('if (o && !o.tlo) { Ko_zapomnij(o.patientId); Kg_zapomnij(o.patientId); }');
+    expect(AUTH).toContain('if (o && !o.tlo) { Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }');
   });
 
   it('opcja widokGh „trend” (notatka GH): karta na „Trendzie dawki” i pokazGh; bez „Trendu dawki” — „Przegląd” i Karta na „Siatkach centylowych”', () => {
@@ -1393,6 +1393,124 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     expect(k.r.tresc.querySelectorAll('.vilda-kg-karta, .vilda-kg-seg, .vilda-kg-cichy')).toHaveLength(0);
     expect(k.r.trendGh).toBe(false);
     expect(k.karta.przelacznik).toEqual(['Przegląd', 'Wpisy (2)', 'Analiza']);
+  });
+});
+
+describe('P-GH-WYDANIE-KARTA — zakładki „Wydanie leku” i „Punkty leczenia” karty GH w Gabinecie (decyzje 2026-12-09, Z1–Z6)', () => {
+  const GABINET = { homeContext: { patientId: 'pacjent-fikcyjny' } };
+  // Sekcja GH Karty (vilda_patient_treatment_ui.js) wysyła do karty zdarzenie „vilda-kg-gniazda” z blokami (null — bez bloku).
+  const wypelnij = (k, detail) => {
+    const zdarzenie = { type: 'vilda-kg-gniazda', detail: { przyjete: false, ...detail } };
+    (k.gh.el.sluchacze.get('vilda-kg-gniazda') || []).forEach((fn) => fn(zdarzenie));
+    return zdarzenie.detail.przyjete;
+  };
+  const blok = (k, nazwa) => { const el = k.gh.el.ownerDocument.createElement('div'); el.className = nazwa; return el; };
+  const widoczne = (k) => k.gh.zakladki.filter((b) => !b.hidden).map(tekst);
+
+  it('Karta w oknie (bez homeContext): przełącznik jak dotąd, bez gniazd i bez słuchacza', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
+    expect(k.gh.przelacznik).toEqual(['Przegląd', 'Trend dawki', 'Analiza']);
+    expect(k.gh.el.getAttribute('data-kg-gniazda')).toBeNull();
+    expect(k.gh.el.sluchacze.has('vilda-kg-gniazda')).toBe(false);
+  });
+
+  it('Gabinet: puste gniazda bez zakładek; po wypełnieniu kolejność Przegląd · Wydanie leku · Punkty leczenia · Trend dawki · Analiza', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], undefined, GABINET);
+    expect(k.gh.el.getAttribute('data-kg-gniazda')).toBe('');
+    expect(k.gh.przelacznik).toEqual(['Przegląd', 'Wydanie leku', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
+    expect(widoczne(k)).toEqual(['Przegląd', 'Trend dawki', 'Analiza']);
+    expect([k.gh.wybrany, k.gh.widoczne]).toEqual(['przeglad', ['przeglad']]);
+    const wydanie = blok(k, 'vpt-gw-slot'), punkty = blok(k, 'vpt-gh-points');
+    expect(wypelnij(k, { wydanie, punkty })).toBe(true);
+    expect(widoczne(k)).toEqual(['Przegląd', 'Wydanie leku', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
+    expect(k.gh.wybrany).toBe('przeglad');
+    expect(k.gh.widok('wydanie').contains(wydanie)).toBe(true);
+    expect(k.gh.widok('punkty').contains(punkty)).toBe(true);
+    expect(k.gh.widok('wydanie').getAttribute('role')).toBe('tabpanel');
+    expect(k.gh.widok('wydanie').getAttribute('aria-labelledby')).toBe(k.gh.zakladki[1].id);
+    k.gh.zakladki[1].click();
+    expect(kartaGh(k.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'wydanie', widoczne: ['wydanie'] }));
+    k.gh.zakladki[2].click();
+    expect(kartaGh(k.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'punkty', widoczne: ['punkty'] }));
+    // Przebudowa sekcji GH: nowe bloki zastępują stare, wybrana zakładka zostaje.
+    const nowe = blok(k, 'vpt-gh-points');
+    wypelnij(k, { wydanie: blok(k, 'vpt-gw-slot'), punkty: nowe });
+    expect(k.gh.widok('punkty').querySelector('.vilda-kg-gniazdo').children).toEqual([nowe]);
+    expect(kartaGh(k.r.tresc).wybrany).toBe('punkty');
+  });
+
+  it('bez bloku (null) zakładka znika; gdy była wybrana — „Przegląd”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], undefined, GABINET);
+    wypelnij(k, { wydanie: blok(k, 'vpt-gw-slot'), punkty: blok(k, 'vpt-gh-points') });
+    k.gh.zakladki[1].click();
+    wypelnij(k, { wydanie: null, punkty: blok(k, 'vpt-gh-points') });
+    expect(widoczne(k)).toEqual(['Przegląd', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
+    expect(k.gh.widok('wydanie').querySelector('.vilda-kg-gniazdo').children).toHaveLength(0);
+    expect(kartaGh(k.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'przeglad', widoczne: ['przeglad'] }));
+  });
+
+  it('wybrana zakładka gniazda wraca po odświeżeniu po synchronizacji (tlo), gdy gniazdo się wypełni', () => {
+    const K = karta();
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points') });
+    a.gh.zakladki[2].click();
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { ...GABINET, tlo: true });
+    expect(b.gh.wybrany).toBe('przeglad'); // gniazdo jeszcze puste
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    expect(kartaGh(b.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'punkty', widoczne: ['punkty'] }));
+  });
+
+  it('Gabinet przebudowuje Kartę po zapisie wizyty (bez tlo) — zakładka zostaje; nowe wczytanie pacjenta albo wyczyszczenie danych — „Przegląd”', () => {
+    const K = karta();
+    const otworz = (opcje = GABINET) => {
+      const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, opcje);
+      wypelnij(k, { wydanie: blok(k, 'vpt-gw-slot'), punkty: blok(k, 'vpt-gh-points') });
+      return kartaGh(k.r.tresc).wybrany;
+    };
+    const zdarzenie = (type, detail) => K.okno.document.dispatchEvent({ type, detail });
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points') });
+    a.gh.zakladki[2].click();
+    expect(otworz()).toBe('punkty'); // przebudowa po zapisie punktu
+    zdarzenie('vilda:patient-loaded', { patientId: 'pacjent-fikcyjny', source: 'save' });
+    expect(otworz()).toBe('punkty'); // wczytanie po zapisie wizyty to nie otwarcie
+    zdarzenie('vilda:patient-loaded', { patientId: 'pacjent-fikcyjny', source: 'pick' });
+    expect(otworz()).toBe('przeglad'); // ponowne otwarcie tego samego pacjenta
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    b.gh.zakladki[1].click();
+    expect(otworz()).toBe('wydanie');
+    zdarzenie('vilda:user-state-cleared', {});
+    expect(otworz()).toBe('przeglad');
+    // Karta w oknie (bez homeContext): każde otwarcie od „Przeglądu”, jak dotąd.
+    const c = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K });
+    c.gh.zakladki[1].click();
+    expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }).gh.wybrany).toBe('przeglad');
+  });
+
+  it('pokaz: blok punktów czeka z fokusem na przebudowę — karta pokazuje „Punkty leczenia” i zapamiętuje wybór', () => {
+    const K = karta();
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points'), pokaz: 'punkty' })).toBe(true);
+    expect(kartaGh(a.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'punkty', widoczne: ['punkty'] }));
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    expect(kartaGh(b.r.tresc).wybrany).toBe('punkty');
+    // Bez bloku punktów (null) prośba nic nie zmienia.
+    const c = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K: karta() }, GABINET);
+    wypelnij(c, { wydanie: blok(c, 'vpt-gw-slot'), punkty: null, pokaz: 'punkty' });
+    expect(kartaGh(c.r.tresc).wybrany).toBe('przeglad');
+  });
+
+  it('lekarz wybrał inną zakładkę, zanim gniazdo się wypełniło — zapamiętany widok nie wraca', () => {
+    const K = karta();
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points') });
+    a.gh.zakladki[1].click();
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { ...GABINET, tlo: true });
+    b.gh.zakladki[4].click();
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    expect(kartaGh(b.r.tresc).wybrany).toBe('analiza');
   });
 });
 

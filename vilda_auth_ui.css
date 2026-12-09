@@ -3817,6 +3817,33 @@ textarea.vdo-input {
   margin-top: 0;
 }
 
+/* Pasek zakładek (P-GH-WYDANIE-KARTA, decyzje 2026-12-09, makieta Z4–Z5): w Gabinecie (karta z gniazdami,
+   data-kg-gniazda) do pięciu zakładek — w wąskiej karcie pasek przewija się w bok tylko w sobie (strona się nie
+   przesuwa), urwany brzeg pokazuje, że zakładek jest więcej, a wybraną widać zawsze (Kg_widocznaZakladka); zakładka
+   ma szerokość według nazwy (style.css daje przyciskom na telefonie width: 100%). Zakładka pustego gniazda jest
+   ukryta. Karta w oknie poza Gabinetem — bez zmian. */
+.vilda-kg-karta[data-kg-gniazda] > .vilda-kg-seg {
+  max-width: 100%;
+  box-sizing: border-box;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+}
+
+.vilda-kg-karta[data-kg-gniazda] > .vilda-kg-seg::-webkit-scrollbar {
+  display: none;
+}
+
+.vilda-kg-karta[data-kg-gniazda] > .vilda-kg-seg > button {
+  flex: 0 0 auto;
+  width: auto;
+  white-space: nowrap;
+}
+
+.vilda-kg-karta[data-kg-gniazda] > .vilda-kg-seg > button[hidden] {
+  display: none;
+}
+
 /* Przegląd: kolor wartości jak kafelki panelu (.vilda-gha-tile.good / .bad); jednostka i podpis szare */
 .vilda-kg-kafel--good .vilda-ko-v {
   color: #1a8f5c;

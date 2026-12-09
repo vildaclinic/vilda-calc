@@ -13,9 +13,11 @@
  * Moduł nie liczy dawek ani wskaźników i nie ma własnych wzorów: teksty dawki — VildaGhDawka.opisDawkiPunktu, opisPola,
  * zakresProgramu; dawka domyślna — VildaGhPunkty.podawanaZPunktu (rata 1). Nie wystawia nazw monitora DocPro.
  * Ładuje go vilda_patient_treatment_ui.js przy pierwszym pokazaniu sekcji GH; listę efektywną (robocza / pokazana) podaje
- * gospodarz w ctx.points(). Style: klasy vpt-ghp-* w vilda_patient_treatment_ui.css (bez stylów wpisanych w elementy).
+ * gospodarz w ctx.points(). W zakładce „Punkty leczenia” karty leczenia GH (ctx.zakladka; decyzje właściciela 2026-12-09,
+ * makieta Z1–Z6) tytuł bloku jest tylko dla czytnika, a linia „N punktów leczenia · najnowsze na górze” — fokusem
+ * zapasowym. Style: klasy vpt-ghp-* w vilda_patient_treatment_ui.css (bez stylów wpisanych w elementy).
  *
- * API: renderInto(slot, ctx) → { destroy, isEditing, requestClose }; zamknijOkno(patientId?); model (funkcje czyste dla
+ * API: renderInto(slot, ctx) → { destroy, isEditing, requestClose }; zamknijOkno(patientId?); czekaFokus(patientId); model (funkcje czyste dla
  * testów). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-KARTA.
  *
  * Wersja 2 (P-GH-DO-KARTY etap 4a, rata 3; decyzje właściciela 2026-12-03 — wszystkie warianty zalecane; makieta R1,
@@ -2274,11 +2276,16 @@
         root.append(tytulUw, tabela(c, [], true, null, tableId, titleId, null, uniewaznione));
       }
     } else {
-      var head = el('div', 'vpt-ghp-head'), h = el('h5', 'vpt-ghp-title', TEKSTY.tytul);
-      h.id = titleId; h.tabIndex = -1; h.dataset.ghPointsFocus = '';
+      // W zakładce „Punkty leczenia” (decyzja 2026-12-09, Z6 p. 5) tytuł tylko dla czytnika, a fokusem zapasowym jest
+      // widoczna linia „N punktów leczenia · najnowsze na górze”.
+      var wZakladce = !!ctx.zakladka;
+      var head = el('div', 'vpt-ghp-head'), h = el('h5', wZakladce ? 'vpt-ghp-title vpt-ghp-sr' : 'vpt-ghp-title', TEKSTY.tytul);
+      h.id = titleId;
       var lista = we.gotowe ? porzadek(we.lista) : obiekty(we.lista), ile = lista.length, wszystkie = pokazWszystkie.get(pid) === true;
       var meta = el('p', 'vpt-meta vpt-ghp-meta');
-      meta.appendChild(el('span', 'vpt-ghp-long', ile + (uniewaznione.length ? ' · ' + TEKSTY.liczbaUniewaznionych(uniewaznione.length) : '')
+      (wZakladce ? meta : h).tabIndex = -1; (wZakladce ? meta : h).dataset.ghPointsFocus = '';
+      meta.appendChild(el('span', 'vpt-ghp-long', (wZakladce ? punktyLeczenia(ile) : ile)
+        + (uniewaznione.length ? ' · ' + TEKSTY.liczbaUniewaznionych(uniewaznione.length) : '')
         + ' · ' + TEKSTY.najnowsze + (ile > 3 ? ' · ' : '')));
       if (ile > 3) {
         var all = el('button', 'vpt-ghp-link');
@@ -4959,6 +4966,9 @@
     wersja: 2,
     renderInto: renderInto,
     zamknijOkno: zamknijOknoPubliczne,
+    // Fokus w bloku czeka na przebudowę Karty (pamiecFokusu tego pacjenta) — gospodarz pokazuje wtedy zakładkę
+    // „Punkty leczenia” karty GH, żeby fokus i wynik zapisu nie trafiły do ukrytej zakładki (pierwszy punkt kursu).
+    czekaFokus: function (patientId) { return !!fokusDla(patientId); },
     // Rejestr własnych zmian listy roboczej (rata 3; gospodarz: sharesGhPoint) — null przy innym pacjencie karty, wizycie,
     // trybie albo wersji pokazanej; inaczej zamrożona kopia { lista, usuniete }.
     wlasneZmiany: wlasneZmiany,

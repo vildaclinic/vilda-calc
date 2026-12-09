@@ -1,6 +1,7 @@
 /* vilda_gh_wydanie_karta.js — blok „Dawka i wydanie leku” w sekcji GH Karty pacjenta (VildaGhWydanieKarta, wersja 1).
  *
- * P-GH-DO-KARTY, etap 3 (decyzje właściciela 2026-12-06 i 2026-12-07; makieta E1–E7, T1–T3). Blok pod kaflami sekcji GH:
+ * P-GH-DO-KARTY, etap 3 (decyzje właściciela 2026-12-06 i 2026-12-07; makieta E1–E7, T1–T3). Blok w zakładce „Wydanie
+ * leku” karty leczenia GH (decyzje 2026-12-09, Z1–Z6; ctx.zakladka — tytuł tylko dla czytnika), a bez zakładek pod kaflami:
  * preparat (z bieżącego kursu), „Dawka podawana” ⇄ „Dawka na kg”, linia dawki i notki, „Wydanie leku” (90 dni, 180 dni,
  * „Inny okres” — liczba dni ⇄ data kontroli), zapotrzebowanie, proponowana data kontroli, „Kopiuj zalecenia”
  * i „Zaplanuj kontrolę” (okno „Dodaj wizytę kontrolną” jak w DocPro). Wszystkie liczby i teksty liczy model
@@ -313,7 +314,8 @@
   function zamiana(klasa) { var s = el('span', 'vpt-gw-swap' + (klasa ? ' ' + klasa : '')); s.setAttribute('aria-hidden', 'true'); s.appendChild(ikona('zamiana')); return s; }
 
   function naglowek(c, we, meta) {
-    var head = el('div', 'vpt-gw-head'), h = el('h5', 'vpt-gw-title', TEKSTY.tytul);
+    // W zakładce „Wydanie leku” (decyzja 2026-12-09, Z6 p. 5) tytuł tylko dla czytnika — nazwę mówi zakładka.
+    var head = el('div', 'vpt-gw-head'), h = el('h5', c.ctx.zakladka ? 'vpt-gw-title vpt-ghp-sr' : 'vpt-gw-title', TEKSTY.tytul);
     h.id = idPola(c, 'tytul');
     head.appendChild(h);
     if (meta) { var mt = el('p', 'vpt-meta vpt-gw-meta', meta); head.appendChild(mt); c.e.meta = mt; }

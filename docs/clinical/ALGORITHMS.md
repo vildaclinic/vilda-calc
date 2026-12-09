@@ -49068,10 +49068,11 @@ przekreślonego na liście); listy zapisanych wizyt są już bez unieważnionych
 `uniewaznianieWczesniejszych` i `blokadaWstecznegoPrzedWlaczeniem` na `false` przywracają w Karcie usuwanie i aktywny
 punkt wsteczny; w DocPro — `GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` w `gh_therapy_monitor.js`.
 
-## P-GH-WYDANIE-KARTA — blok „Dawka i wydanie leku” w Karcie pacjenta (P-GH-DO-KARTY, etap 3; SW 1.1.720, nowe `vilda_gh_wydanie.js` 1 i `vilda_gh_wydanie_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js` 19, `vilda_patient_treatment_ui.css` 11, `vilda_gh_punkty_karta.js` 8 — wersja modułu 2, 2026-12-09)
+## P-GH-WYDANIE-KARTA — blok „Dawka i wydanie leku” w Karcie pacjenta (P-GH-DO-KARTY, etap 3; SW 1.1.720, nowe `vilda_gh_wydanie.js` 1 i `vilda_gh_wydanie_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js` 19, `vilda_patient_treatment_ui.css` 11, `vilda_gh_punkty_karta.js` 8 — wersja modułu 2, zakładki karty GH: `vilda_auth_ui.js` 606, `vilda_auth_ui.css` 98, 2026-12-09)
 
 **Zmiana kliniczna: TAK (funkcjonalna, do akceptacji klinicznej właściciela), bez nowego wzoru, progu, jednostki ani
-dawki.** Sekcja GH Karty pacjenta w Gabinecie dostaje blok „Dawka i wydanie leku” pod kaflami, nad punktami leczenia:
+dawki.** Sekcja GH Karty pacjenta w Gabinecie dostaje blok „Dawka i wydanie leku” w zakładce „Wydanie leku” karty
+leczenia GH (zakładki — niżej):
 preparat, „Dawka podawana” ⇄ „Dawka na kg”, linia dawki i notki, „Wydanie leku” (90 dni, 180 dni, „Inny okres” —
 liczba dni ⇄ data kontroli), zapotrzebowanie, proponowana data kontroli, „Kopiuj zalecenia” i „Zaplanuj kontrolę”.
 Liczby, daty i teksty liczy model `vilda_gh_wydanie.js` (`VildaGhWydanie`, bez DOM), który przenosi 1:1 reguły kalkulatora
@@ -49088,7 +49089,37 @@ B, preparat z bieżącego kursu, punkt z obliczenia, wartości w pamięci strony
 odczyt” = podgląd, zapis preparatu, dawki i okresu, bez punktów — bez bloku, kurs zakończony — zwinięty, Karta w oknie —
 bez kalkulatora, teksty 1:1), sQ i sE (2026-12-07: „Inny okres”, dawka startowa = propozycja programu, systemowe pole daty,
 notka ChPL pod przyciskami na telefonie, „Kopiuj zalecenia” aktywne i „Zaplanuj kontrolę” nieaktywne bez dopisku
-w „Tylko odczyt”, bez linii kroku poza Ngenlą). Plan: `docs/GH_DO_KARTY_PLAN.md`, Etap 3.
+w „Tylko odczyt”, bez linii kroku poza Ngenlą), Z6 (2026-12-09, „1–6 według rekomendacji”: zakładki). Plan:
+`docs/GH_DO_KARTY_PLAN.md`, Etap 3.
+
+**Zakładki karty leczenia GH (decyzje właściciela 2026-12-09, makieta Z1–Z6; zmiana układu, bez zmiany obliczeń).**
+- Kolejność: „Przegląd” · „Wydanie leku” · „Punkty leczenia” · „Trend dawki” · „Analiza” („Trend dawki” — jak dotąd tylko
+  przy punktach z dawką, `Kg_maTrend`). „Wydanie leku” — blok dawki; „Punkty leczenia” — blok punktów
+  (P-GH-PUNKTY-KARTA). Bloki nie stoją już pod przełącznikiem w każdej zakładce.
+- Na start „Przegląd” przy każdym otwarciu Karty; potem Karta pamięta wybraną zakładkę dla pacjenta (`Kg_widoki`, jak
+  dotąd) — także przy odświeżeniu Karty po synchronizacji, gdy zakładka wypełni się po zbudowaniu karty; wybór lekarza
+  w międzyczasie ma pierwszeństwo. Gabinet przebudowuje Kartę także po zapisie wizyty (zapis punktu, „Zapisz zmiany”) —
+  to nie jest otwarcie: zakładka zostaje. Otwarciem w Gabinecie jest wczytanie pacjenta (`vilda:patient-loaded` poza
+  `source: 'save'`, także ponowne otwarcie tego samego pacjenta) i wyczyszczenie danych (`vilda:user-state-cleared`) —
+  wtedy pamięć zakładek znika (`Kg_nowePrzyjecie`). Karta w oknie — każde otwarcie od „Przeglądu”, jak dotąd.
+- Gdy blok punktów czeka z fokusem na przebudowę Karty (`VildaGhPunktyKarta.czekaFokus(patientId)`, np. pierwszy punkt
+  kursu zapisany poprawką — blok przechodzi spod nagłówka sekcji do zakładki), karta pokazuje „Punkty leczenia”
+  (`detail.pokaz`) i zapamiętuje ten wybór: fokus i wynik zapisu nie trafiają do ukrytej zakładki.
+- Bez tytułów „Dawka i wydanie leku” i „Punkty leczenia” nad treścią zakładek (tytuły zostają dla czytnika ekranu, klasa
+  `vpt-ghp-sr`); zostaje linia „Masa … · pomiar z tej wizyty”. W „Punktach leczenia” linia „N punktów leczenia · najnowsze
+  na górze · pokaż wszystkie” (dotąd „N · …” obok tytułu) jest też fokusem zapasowym bloku zamiast tytułu.
+- Kurs zakończony: zakładka „Wydanie leku” zostaje, a w niej blok zwinięty („Kurs zakończono w …”, „Rozwiń”) — zakładki
+  nie zmieniają miejsc.
+- Telefon: pasek zakładek w jednym rzędzie przewija się w bok tylko w sobie (strona się nie przesuwa), urwany brzeg
+  pokazuje, że zakładek jest więcej, wybrana zakładka jest zawsze w widocznej części paska (`Kg_widocznaZakladka`).
+- Mechanizm: karta leczenia GH (`Kg_karta`, `vilda_auth_ui.js`) w Gabinecie (`homeContext`) ma dwa gniazda
+  (`data-kg-gniazda`); sekcja GH Karty (`vilda_patient_treatment_ui.js`) przy każdym rysowaniu podaje im bloki
+  zdarzeniem `vilda-kg-gniazda` (`{ wydanie, punkty, pokaz }`, `null` — bez zakładki). Puste gniazdo nie ma zakładki (np.
+  Karta w oknie Gabinetu ma „Punkty leczenia”, a bez kalkulatora — bez „Wydania leku”). Bez karty z gniazdami (pierwsze
+  punkty w otwartej wizycie, karta GH bez przełącznika po błędzie rysunku, pacjent bez punktów) bloki stoją pod
+  nagłówkiem sekcji, z tytułami, jak dotąd. Karta pacjenta w oknie poza Gabinetem — przełącznik bez zmian.
+- Ładowanie modułów na żądanie (gdy blok ma wymiary) działa w zakładkach: moduł bloku wczytuje się przy pierwszym
+  pokazaniu jego zakładki (zob. „Ładowanie”).
 
 **Wejścia.**
 - Punkty leczenia: lista efektywna sekcji (`ghPoints`, jak P-GH-PUNKTY-KARTA). Program i preparat bloku —
@@ -49118,11 +49149,12 @@ w „Tylko odczyt”, bez linii kroku poza Ngenlą). Plan: `docs/GH_DO_KARTY_PLA
 | brak masy | „Uzupełnij masę w pomiarze tej wizyty (Analiza).” (odnośnik otwiera Analizę); w „Tylko odczyt”: „W pomiarze tej wizyty nie ma masy.” |
 | pełny | nagłówek „Masa {kg} kg · pomiar z tej wizyty ({data})” albo „· pomiar z wizyty {data}”, kalkulator |
 
-Ładowanie (Karta, `vilda_patient_treatment_ui.js`): przy pierwszym pokazaniu sekcji, po module punktów; jedna obietnica
-na dokument; błąd lub 15 s bez odpowiedzi — „Nie udało się wczytać kalkulatora dawki. Sprawdź połączenie i spróbuj
-ponownie.” i „Spróbuj ponownie”; moduł innej wersji — „Aplikacja ma nową wersję. Odśwież aplikację, aby obliczyć dawkę.”
-Bez modułu punktów (zależność) blok się chowa: komunikat i jedno „Spróbuj ponownie” są w bloku „Punkty leczenia”, a
-ponowienie przebudowuje sekcję i wczytuje oba moduły.
+Ładowanie (Karta, `vilda_patient_treatment_ui.js`): przy pierwszym pokazaniu bloku (w zakładkach — jego zakładki), po
+module punktów; jedna obietnica na dokument; błąd lub 15 s bez odpowiedzi — „Nie udało się wczytać kalkulatora dawki.
+Sprawdź połączenie i spróbuj ponownie.” i „Spróbuj ponownie”; moduł innej wersji — „Aplikacja ma nową wersję. Odśwież
+aplikację, aby obliczyć dawkę.” Bez modułu punktów (zależność): bloki pod nagłówkiem sekcji — blok dawki się chowa,
+komunikat i jedno „Spróbuj ponownie” są w bloku „Punkty leczenia”; w zakładkach — komunikat i „Spróbuj ponownie” w obu
+zakładkach (widać jedną naraz). Ponowienie przebudowuje sekcję i wczytuje oba moduły.
 
 **Pola i okres.** Wpis z przecinkiem (zamiana na kropkę), przeliczenie przy każdym wpisie (`input`), formatowanie
 z przecinkiem przy wyjściu z pola — kotwica i zaokrąglenia jak w DocPro. Okres: 90 dni, 180 dni, „Inny okres”: liczba

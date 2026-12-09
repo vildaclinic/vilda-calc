@@ -6,7 +6,8 @@ krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta za
 (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bloku bez linków wizyty
 (decyzja właściciela 2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (zasady dokumentacji medycznej,
 decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07, blok „Dawka i wydanie leku”
-w Karcie — PR z 2026-12-09 (do odbioru).**
+w Karcie — PR z 2026-12-09 (do odbioru); zakładki „Wydanie leku” i „Punkty leczenia” karty GH — decyzja właściciela
+2026-12-09 (makieta Z1–Z6, w tym samym PR).**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -290,6 +291,12 @@ obszary po kolei, każdy w osobnym PR, z siatką kalkulatora bez zmiany wzorca j
   tabela D12) przejdzie z Kartą. Później: jeden kalendarz dni wolnych dla karty i Terminarza.
 
 ### Etap 3 — kalkulator w Karcie
+
+**Układ (decyzja właściciela 2026-12-09, makieta Z1–Z6, „1–6 według rekomendacji”).** Blok dawki i blok punktów
+nie stoją pod przełącznikiem karty GH w każdej zakładce: karta ma zakładki „Przegląd” · „Wydanie leku” · „Punkty
+leczenia” · „Trend dawki” · „Analiza”; na start „Przegląd”, potem pamięć zakładki dla pacjenta; telefon — pasek
+przewijany w bok tylko w sobie; kurs zakończony — „Wydanie leku” zostaje z blokiem zwiniętym; bez tytułów bloków nad
+treścią zakładek. Opis: `docs/clinical/ALGORITHMS.md`, P-GH-WYDANIE-KARTA, „Zakładki karty leczenia GH”.
 
 Analiza wstępna sprawdziła w przeglądarce, że zminifikowana część obecnego pliku kalkulatora działa osadzona
 na `index.html` bez zmian: liczy dawkę, zapotrzebowanie na 90 i 180 dni i na własną liczbę dni, kopiuje zalecenia,

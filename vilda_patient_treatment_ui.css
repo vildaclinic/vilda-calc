@@ -1459,6 +1459,8 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
   .vpt-ghp-short { display: inline; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { display: none; }
   .vhome-treatment .vpt-ghp-head > .vpt-ghp-meta { margin-left: auto; }
+  /* W zakładce „Punkty leczenia” nie ma tytułu po lewej — link „wszystkie N” od lewej krawędzi. */
+  .vhome-treatment .vilda-kg-gniazdo .vpt-ghp-head > .vpt-ghp-meta { margin-left: 0; }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-head .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   .vhome-treatment .vpt-ghp-actions { display: grid; flex: 1 1 100%; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: var(--space-8px); margin-left: 0; }
   .vhome-treatment .vpt-ghp-actions > :only-child { grid-column: 1 / -1; }
@@ -1566,6 +1568,11 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
  * kolumnach, preparat w pełnym wierszu, przyciski w dwóch kolumnach, notka ChPL pod przyciskami (decyzja D 2026-12-07).
  * Globalne reguły pól i szkło przycisków (style.css, ios26-v2.css) są tu nadpisane, jak w bloku punktów. */
 .vhome-treatment .vpt-gw-slot { min-width: 0; }
+/* Zakładki „Wydanie leku” i „Punkty leczenia” karty GH (decyzje 2026-12-09, makieta Z1–Z6; gniazda Kg_karta): treść
+ * zaczyna się tuż pod paskiem zakładek, jak kafelki „Przeglądu”. */
+.vhome-treatment .vilda-kg-gniazdo { min-width: 0; }
+.vhome-treatment .vilda-kg-gniazdo > * > :is(.vpt-gw, .vpt-ghp),
+.vhome-treatment .vilda-kg-gniazdo .vpt-gh-points-state { margin-top: 0; }
 .vhome-treatment .vpt-gw { --vpt-muted: var(--text-muted); container: vpt-gw / inline-size; display: flex; flex-direction: column; gap: var(--space-14px); min-width: 0; margin-top: var(--space-16px); }
 .vhome-treatment .vpt-gw-head { display: flex; flex-wrap: wrap; align-items: baseline; gap: var(--space-4px) var(--space-12px); min-width: 0; }
 .vhome-treatment .vpt-gw-title { margin: 0; color: var(--vpt-ink); font-size: 16px; font-weight: 600; line-height: 1.4; }

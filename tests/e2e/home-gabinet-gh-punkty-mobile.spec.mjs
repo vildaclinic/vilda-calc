@@ -8,7 +8,7 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
-import { modulZDecyzja } from '../support/gh-punkty-karta-r3.mjs';
+import { modulZDecyzja, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -57,8 +57,8 @@ async function setup(page, { firstName = 'Punkty-Telefon', shell = true, usuwani
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-  // Moduł bloku wczytuje się dopiero przy pokazaniu sekcji GH.
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  // Moduł bloku wczytuje się dopiero przy pokazaniu zakładki „Punkty leczenia” karty GH.
+  await showGhBlock(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'wizyta');
   return { ...fixture, frame, id };
 }
@@ -570,7 +570,7 @@ async function setupOdczyt(page, { kanalPoprawki = false, firstName = 'Poprawka-
   const frame = fixture.frame;
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  await showGhBlock(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
   return { ...fixture, frame, id };
 }

@@ -12,7 +12,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { editVisitFromHeader, fill, modulZDecyzja, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
+import { editVisitFromHeader, fill, modulZDecyzja, openEdit, openRetro, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -53,8 +53,8 @@ async function openTreatment(frame) {
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  // The block module loads on demand when the GH section is shown.
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  // The block module loads on demand when the „Punkty leczenia” tab of the GH card is shown.
+  await showGhBlock(frame);
 }
 const visits = (frame, id) => frame.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId))
   .map(row => ({ visitId: row.visitId, rev: row.rev, points: (row.payload.ghTherapyPoints || []).map(p => [p.id, p.type, p.ageYears, p.ageMonths]) })), id);
@@ -145,7 +145,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
   await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 4 punkty leczenia');
   await expect(block.locator('.vpt-ghp-title')).toHaveText('Punkty leczenia');
-  await expect(block.locator('.vpt-ghp-meta')).toContainText('4 · najnowsze na górze');
+  await expect(block.locator('.vpt-ghp-meta')).toContainText('4 punkty leczenia · najnowsze na górze');
   await expect(block.locator('tbody tr')).toHaveCount(3);
   await expect(block.locator('tbody tr').first()).toContainText('12 l. 3 mies.');
   await expect(block.locator('tbody tr').first()).toContainText('1,1 mg/d');
@@ -272,7 +272,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await openTreatment(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toBeEmpty();
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('5 · najnowsze na górze');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('5 punktów leczenia · najnowsze na górze');
   // After the visit ends the tiles count the saved point and the sentence is gone.
   await expect(frame.locator(`${GH} .vilda-kl-gh`)).toContainText('5 punktów kontrolnych');
   await expect(frame.locator(`${GH} [data-treatment-gh-stale]`)).toHaveCount(0);
@@ -461,7 +461,7 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await openTreatment(frame);
   const block = frame.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points', 'odczyt');
-  await expect(block.locator('.vpt-ghp-meta')).toContainText('6 · najnowsze na górze');
+  await expect(block.locator('.vpt-ghp-meta')).toContainText('6 punktów leczenia · najnowsze na górze');
   expect(await rowIds(frame)).toEqual(['fikc-lista-k2', 'fikc-lista-w2', 'fikc-lista-z1']);
   await expect(block.locator('tbody tr').nth(1)).toContainText('11 l. 3 mies.Włączenie');
   await expect(block.locator('tbody tr').nth(2)).toContainText('11 l. 3 mies.Zakończenie');
