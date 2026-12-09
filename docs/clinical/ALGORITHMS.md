@@ -37431,6 +37431,31 @@ Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartote
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Terminarz nadal zawsze pisze „nie zgłosił się” — ewentualne ujednolicenie to osobna zmiana.
 
+## Gabinet: kafel „Przypomnienia” — dziś i zaległe od najświeższych, szybkie akcje z „Cofnij”; Gabinet wypełnia okno, a „Ostatnio przyjęci” do 6 osób (P-PRZYPOMNIENIA-KAFEL, P-OSTATNIO-PRZYJECI-6, SW 1.1.720, `vilda_home_gabinet_start.js` 25, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Zmienia się układ i kolejność kafla „Przypomnienia” na ekranie Gabinetu, wysokość kafli Gabinetu na komputerze i liczba kafelków „Ostatnio przyjęci”. Obliczenia, progi, normy i treść przypomnień bez zmian. Nowe są dwie akcje na kaflu. Zapisują one w sejfie to samo co szybkie menu okna Przypomnień: oznaczenie wykonania i przełożenie terminu. `vilda_vault.js` i okno Przypomnień bez zmian.
+
+**Zgłoszenie (2026-12-09).** Kafel pokazywał tylko dwa najstarsze zaległe przypomnienia. Dzisiejsze nie były widoczne, nawet gdy było ich kilka.
+
+**Decyzje właściciela (2026-12-09; makieta na komputer i telefon zaakceptowana, potem wariant A dla „Ostatnio przyjęci”).**
+
+- Na górze kafla przypomnienia na dziś według godziny; bez godziny na końcu dnia. Pod nimi zaległe od najświeższych. Przy tytule kafla dwie plakietki: „N dziś” i „N po terminie”. Zastępują one dotychczasową liczbę.
+- Każdy wiersz ma ikonę rodzaju (sprawa do wykonania, kontakt z pacjentem, badanie lub wynik, wizyta), nazwisko, treść i plakietkę: godzinę, „Dziś” albo „N dni po terminie”. Dokładną datę terminu widać po najechaniu i czyta ją czytnik ekranu. Kliknięcie wiersza otwiera kartę pacjenta, jak dotąd.
+- ✓ „Oznacz jako wykonane” wywołuje `completePatientNote`, tak jak „Zrobione” w menu okna Przypomnień. ⏱ „Przełóż termin” otwiera pod wierszem wybór: „Jutro”, „Za tydzień” albo „Wybierz datę” (od dziś). Wybór wywołuje `snoozePatientNote`, tak jak „Przełóż…” w tym menu. Akcje są tylko tam, gdzie daje je menu okna. Przy dyżurze nie ma żadnej. Przy poradni jest tylko „Przełóż”. Oczekujący wynik (`wynik-badania`) wpisuje się w oknie, dlatego jego ✓ otwiera okno Przypomnień na tym przypomnieniu.
+- Po akcji wiersz znika, a pasek pod listą potwierdza zmianę, np. „Oznaczono jako wykonane: …” albo „Przełożono na dd.mm.rrrr: …”, i przez 8 sekund pokazuje „Cofnij”. Pasek czeka, dopóki jest na nim kursor albo fokus. „Cofnij” przy wykonaniu wywołuje `uncompletePatientNote`. Przy przełożeniu przywraca pierwotny `dueDateISO` przez `snoozePatientNote`. Błąd zapisu zostawia wiersz z czynnymi przyciskami i pokazuje komunikat w pasku.
+- Na komputerze Gabinet wypełnia wysokość okna, jak strona Start. Lista przypomnień przewija się wewnątrz kafla, a cień u dołu pokazuje, że jest więcej. Kafle nie są niższe niż dotąd. Na telefonie kafel pokazuje 3 pierwsze przypomnienia, a resztę przycisk „Wszystkie przypomnienia (N)”. Przyciski dotykowe mają co najmniej 44 px.
+- „Ostatnio przyjęci” (wariant A): ranking zwraca do 6 osób. Drugi rząd pojawia się tylko wtedy, gdy mieści się w kaflu w całości, czyli od około 1000 px wysokości okna. Kafel nie rośnie dla niego. Karty bez zmian; na telefonie jeden rząd, jak dotąd.
+
+**Skutek dla pracy klinicznej.** Najstarsze zaległe sprawy schodzą w kaflu niżej. Ich liczbę zawsze pokazuje plakietka „po terminie”, a pełna lista jest w oknie Przypomnień. Szybkie akcje nie zapisują opisu wykonania ani kolejnego kroku. Do tego służy, jak dotąd, formularz w oknie Przypomnień.
+
+**Przypadek syntetyczny.** Fikcyjna Anna z przypomnieniami: dyżur dziś 08:00, „oddzwonić do mamy” dziś 14:30, „przedłużyć receptę” dziś bez godziny, poradnia 2 dni temu, wynik IGF-1 5 dni temu, telefon 45 dni temu, skierowanie 210 dni temu. Kafel: „Dziś” 08:00, 14:30, „Dziś”; „Po terminie” 2, 5, 45, 210 dni; plakietki „3 dziś”, „4 po terminie”. ✓ przy telefonie: wiersz znika, „3 po terminie”, „Cofnij” przywraca. ⏱ „Jutro” przy skierowaniu: termin jutro, „Cofnij” wraca do daty sprzed 210 dni. ✓ przy wyniku IGF-1 otwiera okno Przypomnień na tym przypomnieniu. Na telefonie widać 3 wiersze i „Wszystkie przypomnienia (N)”.
+
+**Testy.** `tests/e2e/home-gabinet-przypomnienia-kafel.spec.mjs`: przypadek syntetyczny na module z fikcyjnym sejfem (kolejność, plakietki, akcje według rodzaju, ✓ i „Cofnij”, „Jutro” i „Cofnij”, „Wybierz datę”, Escape zamyka wybór, błąd zapisu, telefon 3 wiersze). Do tego powłoka z fikcyjnym kontem: zapis i cofnięcie w sejfie, Gabinet do dołu okna, 6 pacjentów przy 1440×1040 i 3 przy 1440×800. `tests/e2e/home-gabinet-przypomnienia-kafel-mobile.spec.mjs`: telefon w powłoce: 3 wiersze, cele dotykowe ≥ 44 px, przełożenie i „Cofnij”, jeden rząd ostatnich pacjentów, brak przewijania w bok. `tests/e2e/home-gabinet-directory.spec.mjs` uwzględnia plakietki zamiast liczby i czwartego pacjenta w drugim rzędzie.
+
+**Wersje.** `vilda_home_gabinet_start.js` 25, `vilda_home_gabinet_start.css` 16 (pakiet UI wizyt przebudowany); SW 1.1.719 → 1.1.720.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
