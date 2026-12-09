@@ -367,7 +367,12 @@ punkcie kursu Karta sama pokazuje „Punkty leczenia”; D — wykonanie zgodne 
 preparat, program i dawka na kg (`VildaGhTerminarz.punktZgodnyZKarta`, `vilda_gh_dawka_dane.js`, wspólne dla Karty
 i DocPro). Przy tej samej dawce na kg i innej masie wpis w Terminarzu dostaje mg/d i masę starego punktu (np. 1,10 mg/d
 przy 38 kg zamiast 1,4 mg/d przy 47,6 kg z obliczenia). Decyzja: punkt dowiązywany tylko, gdy zgadza się też dawka w mg/d
-i masa, w Karcie i w DocPro naraz; makieta przed kodem.
+i masa, w Karcie i w DocPro naraz; makieta przed kodem. **Makieta P1–P3 przyjęta 2026-12-09 („13.1–13.5 według
+rekomendacji”):** masa porównywana do 0,1 kg, dawka do 0,01 mg/d (Ngenla: dawka tygodniowa / 7, jak `doseAbs` punktu);
+punkt bez zapisanej masy nie jest dowiązywany — wpis z obliczenia; wpis bez dowiązania zapisuje się jak dziś przy braku
+zgodnego punktu (bez `ghPointId`; gdy ostatni punkt to Włączenie z inną masą, rodzaj leku we wpisie „zmiana dawki”);
+wpisy już zapisane w Terminarzu bez zmian; PR po scaleniu #1238. DocPro ma ten sam błąd (wspólna funkcja) — zrzuty
+przed/po na planszach P1–P2.
 
 ### Etap 4 — punkty leczenia w Karcie
 

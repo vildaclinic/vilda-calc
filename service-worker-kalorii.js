@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.720';
+const SW_VERSION = '1.1.722';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2174,6 +2174,8 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet_start.css?v=13',
   '/vilda_home_gabinet_start.css?v=14',
   '/vilda_home_gabinet_start.css?v=15',
+  '/vilda_home_gabinet_start.css?v=16',
+  '/vilda_home_gabinet_start.css?v=17',
   '/vilda_home_gabinet_quick.js?v=1',
   '/vilda_home_gabinet_start.js?v=1',
   '/vilda_home_gabinet_start.js?v=2',
@@ -2199,6 +2201,8 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet_start.js?v=22',
   '/vilda_home_gabinet_start.js?v=23',
   '/vilda_home_gabinet_start.js?v=24',
+  '/vilda_home_gabinet_start.js?v=25',
+  '/vilda_home_gabinet_start.js?v=26',
   '/vilda_home_encounter.js?v=1',
   '/vilda_home_encounter.js?v=2',
   '/vilda_home_encounter.js?v=3',
@@ -8513,8 +8517,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-98bdc0006604.json",
-  "sha256": "98bdc0006604270f129255c90bd0303562a08f8a8048c0c50e6401085ee28534",
+  "url": "/runtime/visit-ui-precache/precache-cad91627cb83.json",
+  "sha256": "cad91627cb8387d11be7cbc345c032706938d92590083e91aa9c30571c520daf",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=6",
@@ -8705,16 +8709,16 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "5811871460622328764d1fe123e2fe4c0a99f0c18e7e81297f876efc162825bd"
     },
     {
-      "url": "/vilda_home_gabinet_start.css?v=15",
-      "sha256": "665a2b774cb55e4fd3123775fa42920a4e7e92b77e775212b41288f307d8b92d"
+      "url": "/vilda_home_gabinet_start.css?v=17",
+      "sha256": "8d447ae34b3b788061f9f8552a9b699947df936e7c7275815b0e6c0191abe1ae"
     },
     {
       "url": "/vilda_home_gabinet_quick.js?v=1",
       "sha256": "87575cac6078f869b8ed5742c4d3ec4f9969b4bcaec2e1464758d83fa85464db"
     },
     {
-      "url": "/vilda_home_gabinet_start.js?v=24",
-      "sha256": "f319f2275d5373a038e9b4670e8f1e3d7a49a4c5fa01f9d33afa9fe1860c1421"
+      "url": "/vilda_home_gabinet_start.js?v=26",
+      "sha256": "e56df7a4ba5f7abec06e4f91939923a10d45896280127c5541c14cc0552cc0f7"
     },
     {
       "url": "/vilda_home_encounter.js?v=21",
