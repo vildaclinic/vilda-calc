@@ -4316,7 +4316,7 @@ textarea.vdo-input {
    poniżej progu (decyzja 4). */
 .vilda-kw-b64 {
   margin: 0;
-  color: #44535c;
+  color: var(--text-2);
   font-size: 14px;
   line-height: 1.5;
 }
@@ -4326,18 +4326,18 @@ textarea.vdo-input {
 }
 
 .vilda-kg-widok--przeglad .vilda-kw-b64 {
-  margin-top: 12px;
+  margin-top: var(--space-12px);
 }
 
 /* Tabela „Wskaźniki w kolejnych punktach” w „Analizie”, pod kaflami „Wzrastanie” (N1). */
 .vilda-gha-sec.vilda-kw-sec {
-  margin-top: 16px;
+  margin-top: var(--space-16px);
 }
 
 .vilda-kw {
   display: flex;
   flex-direction: column;
-  gap: 10px;
+  gap: var(--space-10px);
   min-width: 0;
 }
 
@@ -4346,7 +4346,7 @@ textarea.vdo-input {
   flex-wrap: wrap;
   align-items: flex-end;
   justify-content: space-between;
-  gap: 8px 16px;
+  gap: var(--space-8px) var(--space-16px);
 }
 
 .vilda-kw-opis {
@@ -4362,7 +4362,7 @@ textarea.vdo-input {
 .vilda-kw-widoki {
   display: inline-flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: var(--space-6px);
 }
 
 .vilda-kw-widoki > .vilda-kw-widok {
@@ -4371,9 +4371,9 @@ textarea.vdo-input {
   width: auto !important;
   min-height: 40px !important;
   margin: 0 !important;
-  padding: 8px 12px !important;
-  border: 2px solid var(--primary, #00838d) !important;
-  border-radius: 999px !important;
+  padding: var(--space-8px) var(--space-12px) !important;
+  border: var(--border-emphasis) solid var(--primary, #00838d) !important;
+  border-radius: var(--radius-pill) !important;
   background: #fff !important;
   box-shadow: none !important;
   color: var(--primary, #00838d) !important;
@@ -4393,7 +4393,7 @@ textarea.vdo-input {
 }
 
 .vilda-kw-widoki > .vilda-kw-widok:focus-visible {
-  outline: 2px solid var(--primary, #00838d);
+  outline: var(--border-emphasis) solid var(--primary, #00838d);
   outline-offset: 2px;
 }
 
@@ -4405,7 +4405,7 @@ textarea.vdo-input {
 .vilda-kw-tab {
   width: 100%;
   border-collapse: collapse;
-  color: #14393d;
+  color: var(--text-heading);
   font-size: 15px;
   font-variant-numeric: tabular-nums;
 }
@@ -4427,18 +4427,18 @@ textarea.vdo-input {
 }
 
 .vilda-kw-tab th {
-  padding: 6px 8px;
-  border-bottom: 1px solid #d5e7e8;
+  padding: var(--space-6px) var(--space-8px);
+  border-bottom: var(--border-hairline) solid #d5e7e8;
   background: transparent;
-  color: #5a7274;
+  color: var(--text-muted);
   font-size: 13px;
   font-weight: 600;
   text-align: left;
 }
 
 .vilda-kw-tab td {
-  padding: 7px 8px;
-  border-bottom: 1px solid #edf3f3;
+  padding: 7px var(--space-8px);
+  border-bottom: var(--border-hairline) solid #edf3f3;
   vertical-align: top;
 }
 
@@ -4448,8 +4448,8 @@ textarea.vdo-input {
 }
 
 .vilda-kw-dop {
-  margin-left: 6px;
-  color: #5a7274;
+  margin-left: var(--space-6px);
+  color: var(--text-muted);
   font-size: 13px;
 }
 
@@ -4482,7 +4482,7 @@ textarea.vdo-input {
 
   .vilda-kw-tab th,
   .vilda-kw-tab td {
-    padding: 6px 4px;
+    padding: var(--space-6px) var(--space-4px);
   }
 
   .vilda-kw-tab th:first-child,

@@ -151,6 +151,10 @@
       "sha256": "67538749ec2dea66e8e3bcfc556ddfd0962f8e29ff1bfbf17f8943f770922169"
     },
     {
+      "path": "vilda_gh_wskazniki.js?v=1",
+      "sha256": "46f03a7fb9b8b93984cf474a0b1a56d0b35a20663361131cfc29847b53ffe01c"
+    },
+    {
       "path": "vilda_home_patient_native_note.js?v=3",
       "sha256": "6d300f953231efd812ffe12ff3c5575ff3b33f821e6ed6b4a07b4281dafcde98"
     },
@@ -272,9 +276,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-50d23b69252b.json",
-    "sha256": "50d23b69252bf40260d9452e61b94fadb6387f60dac02548039f6a0cd1b49297",
-    "byteLength": 3184604
+    "path": "runtime/visit-ui-precache/precache-8dce21e04066.json",
+    "sha256": "8dce21e040661f5a70e671a7117b919e88c4ebc241fd583296eeb68a397661af",
+    "byteLength": 3197538
   },
   "historicalPacks": [
     {
@@ -671,6 +675,11 @@
       "path": "runtime/visit-ui-precache/precache-a6027f733189.json",
       "sha256": "a6027f7331893427e184812233a3efeffc36f55942d022984459125714cffa26",
       "byteLength": 3179729
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-50d23b69252b.json",
+      "sha256": "50d23b69252bf40260d9452e61b94fadb6387f60dac02548039f6a0cd1b49297",
+      "byteLength": 3184604
     }
   ]
 }

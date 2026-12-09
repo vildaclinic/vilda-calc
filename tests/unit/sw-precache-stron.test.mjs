@@ -363,9 +363,11 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // cache keys remain required; the single archive keeps the 600-request cap.
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
     // P-GH-WYDANIE-KARTA: vilda_gh_wydanie.js i vilda_gh_wydanie_karta.js (kalkulator dawki w Karcie) w tej samej paczce.
-    expect(ZASOBY_WIZYT.size).toBe(67);
+    // P-GH-WSKAZNIKI 4c-2: vilda_gh_wskazniki.js (wskaźniki punktów GH w Karcie) w tej samej paczce — bez własnego żądania instalacji.
+    expect(ZASOBY_WIZYT.size).toBe(68);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie_karta.js?v=1')).toBe(true);
+    expect(ZASOBY_WIZYT.has('/vilda_gh_wskazniki.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_patient_sga_ui.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_przerwana_praca.js?v=1')).toBe(true);
     expect(wpisy.has('/vilda_przerwana_praca.js?v=1')).toBe(true);

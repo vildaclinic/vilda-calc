@@ -3844,6 +3844,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=8',
   '/vilda_gh_wydanie.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=1',
+  '/vilda_gh_wskazniki.js?v=1',
   '/vilda_home_patient_native_note.js?v=1',
   '/vilda_home_patient_native_note.js?v=2',
   '/vilda_home_patient_native_note.js?v=3',
@@ -5838,7 +5839,6 @@ const OPTIONAL_ASSETS = [
   '/gh_therapy_segments.js?v=7',
   '/vilda_gh_response_b64.js?v=2',
   '/vilda_gh_response_b64.js?v=3',
-  '/vilda_gh_wskazniki.js?v=1',
   '/vilda_diet_plan_ui.js?v=16',
   '/vilda_diet_plan_ui.js?v=17',
   '/vilda_diet_plan_ui.js?v=18',
@@ -8533,8 +8533,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-50d23b69252b.json",
-  "sha256": "50d23b69252bf40260d9452e61b94fadb6387f60dac02548039f6a0cd1b49297",
+  "url": "/runtime/visit-ui-precache/precache-8dce21e04066.json",
+  "sha256": "8dce21e040661f5a70e671a7117b919e88c4ebc241fd583296eeb68a397661af",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=6",
@@ -8683,6 +8683,10 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_gh_wydanie_karta.js?v=1",
       "sha256": "67538749ec2dea66e8e3bcfc556ddfd0962f8e29ff1bfbf17f8943f770922169"
+    },
+    {
+      "url": "/vilda_gh_wskazniki.js?v=1",
+      "sha256": "46f03a7fb9b8b93984cf474a0b1a56d0b35a20663361131cfc29847b53ffe01c"
     },
     {
       "url": "/vilda_home_patient_native_note.js?v=3",
@@ -8956,6 +8960,7 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_gh_punkty_karta.js', 'text/javascript; charset=utf-8'],
     ['/vilda_gh_wydanie.js', 'text/javascript; charset=utf-8'],
     ['/vilda_gh_wydanie_karta.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_gh_wskazniki.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_native_note.js', 'text/javascript; charset=utf-8'],
     ['/vilda_icd10_pl_data.js', 'text/javascript; charset=utf-8'],
     ['/vilda_icd10_search.js', 'text/javascript; charset=utf-8'],
