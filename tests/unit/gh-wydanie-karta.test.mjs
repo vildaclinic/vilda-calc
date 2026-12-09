@@ -184,10 +184,21 @@ describe('„Zaplanuj kontrolę”: dane wizyty kontrolnej', () => {
     return s;
   };
   const pomiar = { age: '13', ageMonths: '5', height: '160.4', weight: '47.6' };
-  it('ostatni punkt zgodny z obliczeniem (preparat, program, dawka na kg do 3 miejsc) → wizyta linkuje punkt', () => {
+  // P-GH-KONTROLA-DOWIAZANIE (decyzja właściciela 2026-12-09, pytanie 13, makieta P1): ta sama dawka na kg nie wystarcza —
+  // punkt musi mieć też tę samą masę i dawkę w mg/d.
+  it('ostatni punkt z tą samą dawką na kg, ale inną masą i mg/d (1,1 mg/d przy 38 kg) → wizyta z obliczenia bez punktu', () => {
     const s = stan(47.6, 0.029);
     expect(s.obliczenie.mgKgDay.toFixed(3)).toBe(KURS[2].dose.toFixed(3));
-    expect(W.wizytaKontrolna(s, pomiar, KURS)).toMatchObject({ ghPointId: 'fikc-w3', pointType: 'continue', mgDay: 1.1, weight: 38 });
+    expect(W.wizytaKontrolna(s, pomiar, KURS)).toMatchObject({ ghPointId: null, pointType: null, weight: 47.6, height: 160.4,
+      ageMonths: 161, mgDay: expect.closeTo(1.4, 9) });
+  });
+  it('ostatni punkt zgodny z obliczeniem (preparat, program, dawka na kg, masa, mg/d) → wizyta linkuje punkt', () => {
+    const s = stan(47.6, 0.029);
+    const kurs = [...KURS, punkt('fikc-w4', 'continue', 13, 5, 47.6, 160.4, 1.4)];
+    expect(W.wizytaKontrolna(s, pomiar, kurs)).toMatchObject({ ghPointId: 'fikc-w4', pointType: 'continue', mgDay: 1.4, weight: 47.6 });
+    // Masa inna o 0,1 kg albo dawka inna o 0,1 mg/d — już bez punktu.
+    expect(W.wizytaKontrolna(s, pomiar, [...KURS, punkt('fikc-w5', 'continue', 13, 5, 47.7, 160.4, 1.4)]).ghPointId).toBeNull();
+    expect(W.wizytaKontrolna(s, pomiar, [...KURS, punkt('fikc-w6', 'continue', 13, 5, 47.6, 160.4, 1.38)]).ghPointId).toBeNull();
   });
   it('inna dawka → wizyta z obliczenia bez punktu (pomiar tej wizyty); bez kompletu pomiaru → null', () => {
     const s = stan(47.6, 0.025);
