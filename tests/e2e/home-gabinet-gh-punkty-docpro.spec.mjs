@@ -179,7 +179,9 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   await openTreatment(back);
   const block = back.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
-  await expect(block.locator('.vpt-ghp-meta')).toContainText(`${expected.length} · najnowsze na górze`);
+  // Zakładka „Punkty leczenia”: „N punktów leczenia · najnowsze na górze” (odmiana z modelu bloku).
+  const ile = await back.evaluate(n => window.VildaGhPunktyKarta.model.punktyLeczenia(n), expected.length);
+  await expect(block.locator('.vpt-ghp-meta')).toContainText(`${ile} · najnowsze na górze`);
   await expect(block.locator('tbody tr').first()).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();

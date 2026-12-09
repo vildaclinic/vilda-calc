@@ -54,10 +54,7 @@ test('E1: nowa wizyta — masa z pomiaru, propozycja programu, mg/kg z zaokrągl
   await expect(gw).toBeVisible();
   await expect(gw).toHaveAttribute('role', 'region');
   // Zakładka „Wydanie leku” przed „Punktami leczenia”.
-  expect(await frame.locator(GH).evaluate(section => {
-    const block = section.querySelector('.vpt-gw'), points = section.querySelector('.vpt-ghp');
-    return !!(block.compareDocumentPosition(points) & Node.DOCUMENT_POSITION_FOLLOWING);
-  })).toBe(true);
+  await expect(frame.locator(`${GH} .vilda-kg-seg [role="tab"]:visible`)).toHaveText(['Przegląd', 'Wydanie leku', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
   // Tytuł tylko dla czytnika (nazwę mówi zakładka); widoczna linia masy.
   await expect(gw.locator('.vpt-gw-title')).toHaveText('Dawka i wydanie leku');
   await expect(gw.locator('.vpt-gw-title')).toHaveClass(/vpt-ghp-sr/);
@@ -387,6 +384,8 @@ test('zakładki karty GH: „Przegląd” na start, kolejność Przegląd · Wyd
   await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
   await quiet(frame, id);
   await finishVisit(frame, id);
+  // Po „Zakończ wizytę” Karta wraca do „Statusu” (jak dotąd); w „Leczeniu” karta GH zostaje przy „Punktach leczenia”.
+  await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
   await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator(POINTS_BLOCK)).toBeVisible();
   // Ponowne otwarcie pacjenta (wczytanie z bazy pacjentów) — od „Przeglądu”.

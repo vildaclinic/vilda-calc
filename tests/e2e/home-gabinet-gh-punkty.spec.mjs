@@ -12,7 +12,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { editVisitFromHeader, fill, modulZDecyzja, openEdit, openRetro, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
+import { chooseGhTab, editVisitFromHeader, fill, modulZDecyzja, openEdit, openRetro, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -152,13 +152,16 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(block.locator('tbody tr').first()).toContainText('149,0 cm · 38,0 kg');
   await block.getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
   await expect(block.locator('tbody tr')).toHaveCount(4);
-  // Etap 3: blok „Dawka i wydanie leku” zamiast stopki „Dawkę oblicza się w DocPro.”.
+  // Etap 3: blok „Dawka i wydanie leku” zamiast stopki „Dawkę oblicza się w DocPro.” — w zakładce „Wydanie leku”.
+  await chooseGhTab(frame, 'Wydanie leku');
   await expect(section.locator('[data-treatment-gh-wydanie] .vpt-gw')).toContainText('Dawka i wydanie leku');
   await expect(section).not.toContainText('Dawkę oblicza się w DocPro.');
-  // AuthUI tiles of the shown version (decision 5): unchanged until the visit ends (K5/Q3).
-  const tiles = section.locator('.vilda-kl-gh');
-  await expect(tiles).toBeVisible();
-  await expect(tiles).toContainText('4 punkty kontrolne');
+  await chooseGhTab(frame, 'Punkty leczenia');
+  // AuthUI tiles of the shown version (decision 5): unchanged until the visit ends (K5/Q3). The tiles are in the
+  // „Przegląd” tab, hidden while „Punkty leczenia” is selected (text read the same way before and after).
+  await expect(section.locator('.vilda-kl-gh')).toBeVisible();
+  await expect(section.locator('.vilda-kl-gh')).toContainText('4 punkty kontrolne');
+  const tiles = section.locator('.vilda-kl-gh .vilda-kg-widok--przeglad');
   const tilesBefore = await tiles.innerText();
   await expect(section.locator('[data-treatment-gh-stale]')).toHaveCount(0);
 
@@ -250,7 +253,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(blockAfter.locator('tbody tr').first()).toContainText('13 l. 5 mies.ta wizyta');
   await expect(blockAfter.locator('tbody tr.is-this-visit')).toHaveCount(1);
   await expect(section.locator('[data-treatment-gh-stale]')).toHaveText('Wskaźniki z wizyty z 17.06.2026 — przeliczą się po zakończeniu wizyty.');
-  await expect(section.locator('.vilda-kl-gh')).toHaveText(tilesBefore, { useInnerText: true });
+  await expect(section.locator('.vilda-kl-gh .vilda-kg-widok--przeglad')).toHaveText(tilesBefore, { useInnerText: true });
   // The sentence stands above the tiles, outside the AuthUI panel.
   expect(await section.evaluate(node => {
     const stale = node.querySelector('[data-treatment-gh-stale]'), panel = node.querySelector('.vpt-gh-panel');
@@ -564,8 +567,8 @@ test('„Tylko odczyt” → „Nowa wizyta” z nagłówka Gabinetu (notka bez 
 test('„Edytuj wizytę z 17.06.2026” z nagłówka Gabinetu (notka bez linków wizyty): zmiana masy w Analizie i punkt z tej wizyty → jedna nowa rewizja ma oba; „Wskaźniki przeliczone.” i przeliczone kafle', async ({ page }) => {
   const { frame, id } = await setupWith(page, { points: POINTS });
   await openTreatment(frame);
-  const tiles = frame.locator(`${GH} .vilda-kl-gh`);
-  await expect(tiles).toBeVisible();
+  const tiles = frame.locator(`${GH} .vilda-kl-gh .vilda-kg-widok--przeglad`); // kafle „Przeglądu” (ukryte w „Punktach leczenia”)
+  await expect(tiles).toBeAttached();
   const tilesBefore = await tiles.innerText();
   await expect(frame.locator(`${BLOCK} .vpt-ghp-tip`).getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true })).toHaveCount(0);
   await editVisitFromHeader(frame, 'Edytuj wizytę z 17.06.2026');
@@ -594,7 +597,7 @@ test('„Edytuj wizytę z 17.06.2026” z nagłówka Gabinetu (notka bez linków
   expect(saved.points[4]).toMatchObject({ type: 'continue', age: [13, 0], weight: 46.5, height: 158, drug: 'Omnitrope 10 mg' });
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 0 mies., 1,1 mg/d). Wskaźniki przeliczone.');
   // Edit: the tiles are recomputed from the saved version, no stale-tiles sentence.
-  await expect(frame.locator(`${GH} .vilda-kl-gh`)).not.toHaveText(tilesBefore);
+  await expect(frame.locator(`${GH} .vilda-kl-gh .vilda-kg-widok--przeglad`)).not.toHaveText(tilesBefore);
   await expect(frame.locator(`${GH} [data-treatment-gh-stale]`)).toHaveCount(0);
   expect(await encounter(frame, id)).toMatchObject({ mode: 'edit', visitId, revision: 1, busy: false });
 });
@@ -1026,10 +1029,12 @@ test('komunikat urwany przebudową Karty: po kliknięciu poza blokiem nie wraca 
   await frame.waitForFunction(() => window.__ghpDeliveries.some(entry => entry.text.includes('Zapisano punkt')), null, { timeout: 8_000 });
   expect(await focusInBlock(frame), 'wynik dostarczony fokusem w bloku').toBe(true);
   // Within 3 s of the delivery the host rebuilds the card with the focus in the block: the focus moves to the new block's
-  // heading and the screen reader cuts the receipt off.
-  const heading = await frame.locator(`${BLOCK} .vpt-ghp-title`).getAttribute('id');
+  // fallback focus (in the „Punkty leczenia” tab — the line „N punktów leczenia · najnowsze na górze”) and the screen
+  // reader cuts the receipt off.
+  await frame.locator(`${BLOCK} [data-gh-points-focus]`).evaluate(node => { node.dataset.przedPrzebudowa = ''; });
   await frame.evaluate(() => window.VildaHomePatient.refresh());
-  await frame.waitForFunction(old => document.activeElement?.matches('.vpt-ghp-title') && document.activeElement.id !== old, heading, { timeout: 5_000 });
+  await frame.waitForFunction(() => document.activeElement?.matches('.vpt-ghp [data-gh-points-focus]')
+    && !('przedPrzebudowa' in document.activeElement.dataset), null, { timeout: 5_000 });
   expect(await cutAfter(frame, 'Zapisano punkt'), 'przebudowa przeniosła fokus po dostarczeniu').not.toBeNull();
   await clickPlainTextOutsideBlock(frame);
   expect(await frame.evaluate(() => document.activeElement === document.body)).toBe(true);
@@ -1039,7 +1044,8 @@ test('komunikat urwany przebudową Karty: po kliknięciu poza blokiem nie wraca 
 });
 
 test('przewinięcie kółkiem zaraz po „Zapisz punkt”: przebudowa Karty i komunikat nie cofają strony', async ({ page }) => {
-  await page.setViewportSize({ width: 1440, height: 700 });
+  // Bloki w zakładkach (decyzje 2026-12-09) stoją wyżej niż pod kaflami — niższe okno, żeby blok był poniżej pierwszego ekranu.
+  await page.setViewportSize({ width: 1440, height: 600 });
   const { frame, id } = await setupWith(page, { points: POINTS });
   const visitId = await newVisitWithMeasurement(frame, id);
   await openTreatment(frame);
