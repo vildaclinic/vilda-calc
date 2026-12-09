@@ -49385,6 +49385,56 @@ Karta: okno i wpis bez dowiązania, potem punkt z tej wizyty i wpis z dowiązani
 — DocPro N3 (okno „1,40 mg/d”, „47,6 kg”, wpis bez `ghPointId`, rodzaj `change`); wzorzec N1–N2 (12 wpisów) bez zmian.
 Wszystkie dane fikcyjne.
 
+## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa (P-GH-DO-KARTY, etap 4c, PR 4c-1; nowy `vilda_gh_wskazniki.js`, wersja modułu 1, 2026-12-09)
+
+**Zmiana kliniczna: TAK (reguły przyjęte przez właściciela 2026-12-09: makieta etapu 4c, odpowiedzi „1–14 według
+rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i „12b według rekomendacji”; `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela
+i wskaźniki”). W tym PR bez wpływu na ekran:** moduł nie jest jeszcze ładowany przez żadną stronę. Karta pacjenta
+(tabela wskaźników, kafel tempa, zdanie B.64) przechodzi na niego w PR 4c-2, który dopisze tu skutki na ekranie i podbije
+wersje. Monitor DocPro zostaje bez zmian do etapu 5 (poza 12a, które 4c-2 wprowadzi w Karcie i w DocPro naraz).
+
+**Co liczy.** `VildaGhWskazniki.policz({ punkty, hsds, mpSds })` — dla każdego punktu GH: hSDS, tempo wzrastania,
+hSDS − mpSDS oraz zmianę każdej z tych wartości od włączenia i od poprzedniego punktu. Kolejność punktów, kursy
+(`VildaTrajectoryAnalysis.ghKursy`, punkty spoza kursów w kursie, w którym stoją wg wieku), bazy zmian (hSDS i hSDS −
+mpSDS z punktu Włączenia kursu, a bez niego pierwsza wartość kursu; tempo od pierwszego tempa kursu — decyzja 8)
+i wiek punktu w pełnych miesiącach — 1:1 z `computeTherapyMetrics()` monitora (`gh_therapy_monitor.js`). hSDS liczy
+rdzeń centyli tak jak monitor (`hsdsZRdzenia`: `calcPercentileStats(…, 'HT', {wiekMies:null})`, P-WIEK-POMIARU-2).
+
+**Reguła tempa (decyzja 12b, wariant A).** Tempo punktu = odcinek od najbliższego wcześniejszego punktu tego samego
+kursu, który ma wzrost i leży co najmniej 6 mies. wcześniej, do tego punktu (`VildaTempoWzrastania.odcinek`, P-TEMPO).
+Bez takiego punktu — bez tempa (także w tabeli); `tempoBrakOdstepMies` podaje wtedy odstęp do najbliższego
+wcześniejszego pomiaru (napis „odstęp N mies. — tempo od 6 mies.” w 4c-2). Kafel tempa, wiersz „ta wizyta” i zdanie
+B.64 biorą tempo ostatniego punktu bieżącego kursu (`ostatni`), więc zawsze mówią o tej samej liczbie, z ostatnim
+pomiarem. *Źródło progu:* załącznik programu lekowego B.64 — monitorowanie co 180 dni i niezadowalający efekt leczenia przy
+tempie poniżej 2 cm/rok; cytat i opis jak w GROWTH-GH-B64. Moduł nie wprowadza nowego progu: 180 dni i 2 cm/rok są już
+w `vilda_gh_response_b64.js` (`OKNO_PROGRAMU_LAT`, `PROG_CM_ROK`). Punkty GH mają wiek w pełnych
+miesiącach: 6 mies. to zawsze co najmniej 181 dni, 5 mies. najwyżej 153 — próg 180 dni to tu 6 mies.
+*Różnica wobec dotychczasowych reguł:* monitor DocPro liczy tempo między kolejnymi punktami, także z odstępu krótszego
+niż 6 mies. (flaga „krótki odstęp”), a kafel tempa Karty przy braku punktu sprzed 6 mies. brał ostatni krótki odcinek
+(P-TEMPO decyzja 1, 2026-09-15). Według 12b tempo z krótkiego odstępu w Karcie nie powstaje. Przy wizytach co co
+najmniej 6 mies. wynik jest identyczny z monitorem.
+
+**Kolor kafla tempa (decyzja 12 i 12a).** `kolorTempa(v)` na liczbie widocznej — tempie zaokrąglonym do 0,1 tak jak
+zapis „5,0” (`toFixed(1)`): poniżej 2,0 cm/rok `danger` (czerwony), od 2,0 do 3,0 włącznie `warning` (bursztynowy),
+powyżej 3,0 `primary` (turkusowy); bez tempa `null` (szary). Tokeny kolorów wyników aplikacji (`style.css`:
+`--danger`, `--warning`, `--primary`). Kolor nie jest oceną kliniczną; oceną według programu jest zdanie B.64.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; plansza N7 makiety):
+- Włączenie 9;5 125,0 cm, kontrole co 6 mies. do 11;5 136,0 cm, potem 11;11 136,9 cm i 12;2 137,8 cm → wiersz 12;2:
+  tempo 2,4 cm/rok z 9 mies. (od 11;5), kolor bursztynowy, zdanie B.64 „…wynosi 2,4 cm/rok (z 9 mies.) — powyżej progu
+  2 cm/rok…”; monitor DocPro: 3,6 cm/rok z 3 mies. („krótki odstęp”), zdanie o 1,8 cm/rok „poniżej progu”;
+- Włączenie 9;5 125,0 cm, kontrola 9;9 127,4 cm (4 mies.), kontrola 10;3 130,0 cm → 9;9 bez tempa, odstęp 4 mies.;
+  10;3 5,2 cm/rok z 6 mies. (od 9;9), zmiana od włączenia 0 (monitor: 9;9 7,2 cm/rok „krótki odstęp”, 10;3 −2,0);
+- tempo 1,94 → czerwony; 1,96 (widoczne 2,0) → bursztynowy; 3,04 (widoczne 3,0) → bursztynowy; 3,06 → turkusowy.
+
+**Testy.** `tests/unit/gh-wskazniki.test.mjs` (24) — test różnicowy z PRAWDZIWYM monitorem DocPro w atrapie
+(`tests/support/gh-monitor-atrapa.mjs`, `metryki: true`): kurs co 6 mies. bez mpSDS i z mpSDS, wznowienie (dwa kursy,
+numer kursu, bieżący kurs), kurs bez Włączenia, kolejność listy — każdy wskaźnik każdego punktu równy monitorowi;
+wizyty nieregularne i pierwsza kontrola po 4 mies. — różni się tylko tempo, z wartościami jak wyżej; zdanie B.64
+z prawdziwego `vilda_gh_response_b64.js`; punkt bez wzrostu; granice koloru; moduł bez silnika tempa i bez reguły
+kursów (bez tempa, jedna grupa — zależności zapisane w `tests/support/load-browser-script.mjs`). Testy nie stanowią
+walidacji klinicznej.
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

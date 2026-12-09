@@ -508,6 +508,44 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
 - **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2). Wymaganie właściciela
   z 2026-12-02: kafle wskaźników przeliczają się od razu po zapisie punktu, także w nowej wizycie (lista robocza
   wizyty, nie ostatnia zakończona wizyta).
+  **Decyzje właściciela 2026-12-09** (makieta etapu 4c, plansze D1–D3, N1–N7, T1–T2, Q; odpowiedzi „1–14 według
+  rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i 12b):
+  1. Tabela wskaźników każdego punktu w zakładce „Analiza”, pod kaflami „Wzrastanie” (N1); „Punkty leczenia” bez tabeli.
+  2. Trzy widoki przełączane przyciskami: wartości, zmiana od włączenia, zmiana od poprzedniego punktu (N2).
+  3. Najnowszy punkt na górze, wiersz „ta wizyta” zaznaczony.
+  4. Zdanie B.64 słowo w słowo jak w DocPro — w „Przeglądzie” pod kaflami i w „Analizie” pod tabelą, czerwone poniżej
+     progu (N4).
+  5. Po zapisie, poprawie i usunięciu punktu od razu przeliczają się „Przegląd”, „Analiza”, zdanie B.64 i „Trend dawki”,
+     bez linii „przeliczą się po zakończeniu wizyty” (N3).
+  6. Prognoza wzrostu ostatecznego w 4c jak dziś, z własną linią „przeliczy się po zakończeniu wizyty”; przejście na dane
+     z tej wizyty — osobny krok z makietą.
+  7. Liczby te same co w DocPro, sprawdzone testem; zmienia się tylko zapis. Wyjątek: tempo (12b). DocPro bez zmian do
+     etapu 5, poza 12a.
+  8. „Zmiana tempa od włączenia” liczona od pierwszego tempa w leczeniu, jak w DocPro, z opisem pod tytułem tabeli.
+  9. „Odpowiedź na leczenie wg preparatu” tylko przy co najmniej dwóch preparatach. **9a:** zostają dzisiejsze kafle
+     Karty w „Analizie” (bez nowej tabeli); w 4c tylko przeliczają się od razu.
+  10. W „Punktach leczenia” przy punkcie wiek kostny (gdy wpisany) i preparat (gdy kurs ma więcej niż jeden); IGF-1
+      zostaje w „Trendzie dawki”.
+  11. Kafle wyglądają jak dziś, przepisane do czytelnego kodu; tempo zawsze z jednym miejscem po przecinku („5,0”).
+  12. Kolor kafla tempa — kolory wyników aplikacji: poniżej 2 cm/rok czerwony (`--danger`), od 2 do 3 cm/rok włącznie
+      bursztynowy (`--warning`), powyżej 3 cm/rok turkusowy (`--primary`); bez tempa szary. **12a:** granice liczone na
+      tempie zaokrąglonym do 0,1, czyli na liczbie widocznej (1,9 czerwony, 2,0–3,0 bursztynowy, 3,1 turkusowy); zdanie
+      B.64 porównuje z progiem 2 cm/rok tę samą zaokrągloną liczbę, w Karcie i w DocPro naraz (dziś przy 1,95–1,99 pisze
+      „2,0 cm/rok — poniżej progu”).
+      **12b (N7):** tempo tylko z odstępu co najmniej 180 dni, wariant A — dla każdego punktu od niego wstecz do
+      najbliższego wcześniejszego punktu tego samego kursu oddalonego o co najmniej 6 mies. (punkty mają wiek w pełnych
+      miesiącach: 6 mies. to zawsze ≥ 181 dni, 5 mies. najwyżej 153). Kafel tempa, wiersz „ta wizyta” i zdanie B.64
+      pokazują tę samą liczbę, zawsze z ostatnim pomiarem. Bez takiego punktu — bez tempa, także w tabeli: kafel „—”
+      z dopiskiem „odstęp N mies. — tempo od 6 mies.”, bez zdania B.64. To zastępuje w Karcie zapasowe tempo „krótki
+      odstęp” z P-TEMPO decyzji 1 (2026-09-15). Przy wizytach co co najmniej 6 mies. wynik jest ten sam co w DocPro;
+      przy nieregularnych tabela Karty różni się od DocPro, który zostaje bez zmian do etapu 5.
+  13. Telefon jak T1–T2.
+  14. Trzy PR: **4c-1** czytelny moduł wskaźników z testem zgodności z DocPro, bez widocznej zmiany; **4c-2** tabela,
+      przełącznik widoków, zdanie B.64, kolory kafla tempa oraz 12a i 12b; **4c-3** przeliczanie od razu i dopiski
+      w liście punktów.
+  **4c-1 (2026-12-09):** czytelny moduł `vilda_gh_wskazniki.js` (`VildaGhWskazniki`) z regułą tempa 12b i kolorem
+  12/12a, jeszcze nieładowany przez żadną stronę; test różnicowy z prawdziwym monitorem DocPro
+  `tests/unit/gh-wskazniki.test.mjs`. `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.
