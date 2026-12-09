@@ -390,7 +390,8 @@
  * do Terminarza; 2026-12-02).
  *
  * Sekcja dopisana do tego pliku jak VildaGhZalecenia i VildaGhDaty (wariant A, decyzja właściciela 2026-12-02): bez
- * nowego wpisu w pamięci offline. Przeniesione 1:1 z gh_igf_therapy.js: _tzFmtNum, _tzPointMatchesCard,
+ * nowego wpisu w pamięci offline. Przeniesione 1:1 z gh_igf_therapy.js (zgodność punktu od 2026-12-09 sprawdza też masę
+ * i dawkę w mg/d — P-GH-KONTROLA-DOWIAZANIE): _tzFmtNum, _tzPointMatchesCard,
  * _tzVisitFromPoint, _tzVisitFromCard, _tzPerDoseParts, _tzDoseText, _tzDoseLine i składanie wpisu z _tzSaveVisit.
  * Funkcje są czyste: dostają dane wizyty (z punktu leczenia albo z karty) i zwracają tekst lub obiekt wpisu.
  * W karcie zostają: zapis (VildaVault.savePatientNote — sejf sam dzieli wpis na pola jawne i szyfrowane), okno
@@ -428,6 +429,11 @@
   // Dawkę porównujemy w JEDNOSTCE punktu: leki tygodniowe (Ngenla / mg/kg/tydz) zestawiamy
   // z mgKgWeek karty, dzienne z mgKgDay. Wcześniej zawsze brano mgKgDay, przez co punkty
   // Ngenla (dawka tygodniowa) nigdy nie pasowały → tworzyły się duplikaty.
+  // P-GH-KONTROLA-DOWIAZANIE (decyzja właściciela 2026-12-09, pytanie 13, makieta P1–P3): punkt pasuje tylko, gdy
+  // zgadza się też masa (do 0,1 kg) i dawka w mg/d (do 0,01 mg) — inaczej wizyta przy tej samej dawce na kg dostawała
+  // mg/d i pomiar starego punktu (np. 1,1 mg/d przy 38 kg zamiast 1,4 mg/d przy 47,6 kg z karty). Dawka punktu w mg/d:
+  // doseAbs (Ngenla: tygodniowa / 7), a bez niego dose × masa (tygodniowa: dose / 7 × masa), jak dobowa monitora.
+  // Punkt bez masy nie pasuje. Ta sama funkcja służy oknu w Karcie i w DocPro.
   function punktZgodnyZKarta(pt, st) {
     if (!pt || !st) return false;
     if (String(pt.drug || '') !== String(st.drug || '')) return false;
@@ -436,7 +442,12 @@
     var d1 = (typeof pt.dose === 'number') ? pt.dose : NaN;
     var d2 = weekly ? st.mgKgWeek : st.mgKgDay;
     d2 = (typeof d2 === 'number') ? d2 : NaN;
-    return (isFinite(d1) && isFinite(d2)) ? d1.toFixed(3) === d2.toFixed(3) : false;
+    if (!((isFinite(d1) && isFinite(d2)) ? d1.toFixed(3) === d2.toFixed(3) : false)) return false;
+    var w1 = (typeof pt.weight === 'number') ? pt.weight : NaN, w2 = (typeof st.weight === 'number') ? st.weight : NaN;
+    if (!(isFinite(w1) && isFinite(w2) && w1.toFixed(1) === w2.toFixed(1))) return false;
+    var m1 = (typeof pt.doseAbs === 'number' && isFinite(pt.doseAbs)) ? pt.doseAbs : (weekly ? d1 / 7 * w1 : d1 * w1);
+    var m2 = (typeof st.mgDay === 'number') ? st.mgDay : NaN;
+    return isFinite(m1) && isFinite(m2) && m1.toFixed(2) === m2.toFixed(2);
   }
 
   // Dane wizyty z punktu leczenia (wizyta linkuje punkt przez ghPointId). programy — tabela programów karty

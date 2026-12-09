@@ -311,6 +311,51 @@ test('„Zaplanuj kontrolę”: okno z terminem z okresu, „Dodaj do Terminarza
     .toBe(before + 1);
 });
 
+// P-GH-KONTROLA-DOWIAZANIE (decyzja właściciela 2026-12-09, pytanie 13, makieta P1–P2): ostatni punkt kursu ma tę samą
+// dawkę na kg (1,1 mg/d przy 38 kg = 0,029), ale inną masę i mg/d niż obliczenie (1,4 mg/d przy 47,6 kg) — okno i wpis
+// biorą wartości z obliczenia, bez dowiązania punktu. Po „Dodaj punkt z tej wizyty” wpis dowiązuje nowy punkt.
+test('„Zaplanuj kontrolę”: punkt z tą samą dawką na kg, ale inną masą i mg/d nie jest dowiązany; punkt z tej wizyty — jest', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Dowiazanie' });
+  await newVisit(frame, id, undefined, undefined, WYDANIE);
+  const gw = frame.locator(GW);
+  await type(gw.locator('[data-gw="kg"]'), '0,03');
+  await gw.locator('[data-gw="kg"]').press('Enter');
+  await expect.poll(async () => (await calculation(frame))?.doseText).toBe('1,4 mg/d');
+  const notes = () => frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId))
+    .filter(n => n.category === 'treatment').map(n => ({ gh: n.ghPointId || null, body: n.body || '' })), id);
+  const dialog = frame.locator('#vhomeGhControlDialog');
+  await gw.locator('[data-gw="zaplanuj"]').click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('0,029 mg/kg/d · 1,40 mg/d');
+  await expect(dialog).toContainText('47,6 kg · 160,4 cm');
+  await expect(dialog).not.toContainText('38,0 kg');
+  await dialog.getByRole('button', { name: 'Dodaj do Terminarza' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await notes()).length).toBe(1);
+  const [bezPunktu] = await notes();
+  expect(bezPunktu.gh).toBeNull();
+  expect(bezPunktu.body).toContain('Masa: 47,6 kg.');
+  // Zwykły przebieg: najpierw punkt z tej wizyty (masa i dawka z obliczenia), potem kontrola — wpis dowiązuje ten punkt.
+  await chooseGhTab(frame, 'Punkty leczenia');
+  await frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty', exact: true }).click();
+  const pointDialog = frame.locator('#vhomeGhPointDialog');
+  await expect(pointDialog).toBeVisible();
+  await pointDialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  await expect(pointDialog.getByLabel('Dawka podawana (mg/dobę)')).toHaveValue('1,4');
+  await pointDialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(pointDialog).toBeHidden();
+  await chooseGhTab(frame, 'Wydanie leku');
+  await frame.locator(GW).locator('[data-gw="zaplanuj"]').click();
+  await expect(dialog).toBeVisible();
+  await expect(dialog).toContainText('47,6 kg · 160,4 cm');
+  await dialog.getByRole('button', { name: 'Dodaj do Terminarza' }).click();
+  await expect(dialog).toBeHidden();
+  await expect.poll(async () => (await notes()).length).toBe(2);
+  const zPunktem = (await notes()).find(n => n.gh);
+  expect(zPunktem && zPunktem.gh).toMatch(/\S/);
+  expect(POINTS.map(p => p.id)).not.toContain(zPunktem.gh);
+});
+
 test('fokus i wpis w polu dawki przetrwają przebudowę Karty', async ({ page }) => {
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Fokus' });
   await newVisit(frame, id, undefined, undefined, WYDANIE);

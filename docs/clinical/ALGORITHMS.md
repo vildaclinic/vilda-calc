@@ -22768,7 +22768,8 @@ składa czytelny moduł `VildaGhTerminarz`, osobna sekcja `vilda_gh_dawka_dane.j
 nowego wpisu w pamięci offline). Przeniesione 1:1 z karty:
 
 - **Wybór danych wizyty:** zgodność ostatniego punktu leczenia z kartą — ten sam preparat, program i dawka do
-  3 miejsc po przecinku w jednostce punktu (`punktZgodnyZKarta`); wizyta z punktu, z `ghPointId`, rodzajem punktu
+  3 miejsc po przecinku w jednostce punktu (`punktZgodnyZKarta`; od SW 1.1.723 także masa do 0,1 kg i dawka do
+  0,01 mg/d — P-GH-KONTROLA-DOWIAZANIE); wizyta z punktu, z `ghPointId`, rodzajem punktu
   i wiekiem punktu (`wizytaZPunktu`), albo z bieżącej karty, bez punktu (`wizytaZKarty`). Który punkt jest ostatni
   (wg wieku, P-GH-WZNOWIENIE część 2), nadal wybiera karta.
 - **Wpis** (`wpis`): tytuł „Leczenie rhGH” albo — dla Increlex i programu IGF-1 — „Leczenie IGF-1 (mekasermina)”
@@ -49237,7 +49238,8 @@ w bloku (`role=status`): „Zalecenia zostały skopiowane do schowka.”, ostrze
 się skopiować zaleceń do schowka.” „Zaplanuj kontrolę” (nieaktywne w „Tylko odczyt”): okno „Dodaj wizytę kontrolną”
 z treścią i tekstami okna DocPro (`_tzOpenVisitModal`) — termin z okresu, godzina, długość (20 min, 5–1440), typ,
 preparat i program (pod kłódką), dawka (jawna), punkt kontrolny. Dane wizyty: `VildaGhWydanie.wizytaKontrolna` — ostatni
-punkt wg wieku zgodny z obliczeniem (`VildaGhTerminarz.punktZgodnyZKarta`: preparat, program, dawka na kg do 3 miejsc) →
+punkt wg wieku zgodny z obliczeniem (`VildaGhTerminarz.punktZgodnyZKarta`: preparat, program, dawka na kg do 3 miejsc;
+od SW 1.1.723 także masa i dawka w mg/d — P-GH-KONTROLA-DOWIAZANIE) →
 wizyta linkuje punkt (`wizytaZPunktu`); inaczej wizyta z obliczenia bez punktu (`wizytaZKarty`), gdy jest komplet pomiaru
 i dawki; bez kompletu — „Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, masa, wzrost). Teraz możesz
 tylko sprawdzić dawkę.” Zapis: `VildaVault.savePatientNote(VildaGhTerminarz.wpis(…))`; po zapisie w bloku „Dodano wizytę
@@ -49269,14 +49271,10 @@ rozpoczęcia Ngenli przy „Inny okres”; przy „Inny okres” bez wiersza pro
 bez wiersza właściciela; w oknie punktu (E3) bez drugiego dopisku mg/kg obok pola dawki — okno pokazuje już „dla {masa} kg
 to … mg/kg/d”; stopka „Dawkę oblicza się w DocPro.” zostaje tam, gdzie bloku nie ma.
 
-**Ograniczenia.** Wizyta kontrolna linkuje ostatni punkt, gdy dawka na kg obliczenia zgadza się z nim do 3 miejsc po
-przecinku — wtedy wpis w Terminarzu ma dawkę i pomiar tego punktu, nie nowego obliczenia (zachowanie DocPro 1:1, np.
-1,4 mg/d przy 47,6 kg i ostatni punkt 1,1 mg/d przy 38 kg: oba 0,029 mg/kg/d). Decyzja właściciela 2026-12-09 (pytanie
-13, W7): osobny PR po tym — punkt dowiązywany tylko przy zgodnej dawce w mg/d i masie, w Karcie i w DocPro naraz (wspólna
-`punktZgodnyZKarta`); szczegóły przyjęte 2026-12-09 (plansze P1–P3, „13.1–13.5 według rekomendacji”): masa do 0,1 kg,
-dawka do 0,01 mg/d (Ngenla: tygodniowa / 7, jak `doseAbs` punktu), punkt bez masy nie jest dowiązywany, wpis bez
-dowiązania jak dziś przy braku zgodnego punktu (bez `ghPointId`; po Włączeniu z inną masą rodzaj leku „zmiana dawki”),
-zapisane wpisy bez zmian, PR po scaleniu tego. Karta w oknie nie ma „Wydania leku” do etapu 5 (ZW5, A); kierunek na etap 5 —
+**Ograniczenia.** W tym wydaniu wizyta kontrolna linkowała ostatni punkt, gdy dawka na kg obliczenia zgadzała się z nim
+do 3 miejsc po przecinku — wtedy wpis w Terminarzu miał dawkę i pomiar tego punktu, nie nowego obliczenia (zachowanie
+DocPro 1:1, np. 1,4 mg/d przy 47,6 kg i ostatni punkt 1,1 mg/d przy 38 kg: oba 0,029 mg/kg/d). Poprawione w Karcie
+i w DocPro naraz w P-GH-KONTROLA-DOWIAZANIE (niżej, SW 1.1.723). Karta w oknie nie ma „Wydania leku” do etapu 5 (ZW5, A); kierunek na etap 5 —
 zakładka tylko do odczytu z ostatnim zapisanym obliczeniem (makieta przed etapem). Kalkulator DocPro działa dalej do etapu 5.
 Wartości pól spoza zapisanego obliczenia (np. niezatwierdzony wpis w „Tylko odczyt”) giną przy przeładowaniu strony.
 
@@ -49288,6 +49286,53 @@ kontrola dodatnia (zmiana reguły modelu daje różnicę). `tests/unit/gh-wydani
 `tests/e2e/home-gabinet-gh-wydanie.spec.mjs` (E1 z zapisem i odtworzeniem, E3, E4, E5, E6, E7, „Zaplanuj kontrolę”
 z zapisem w Terminarzu, fokus przy przebudowie, pacjent bez punktów) i `tests/e2e/home-gabinet-gh-wydanie-mobile.spec.mjs`
 (T1–T3: układ, wartości mieszczą się w polach, chipy i przyciski w jednym wierszu, cele 44 px, bez przewijania w bok).
+Wszystkie dane fikcyjne.
+
+## P-GH-KONTROLA-DOWIAZANIE — wizyta kontrolna dowiązuje punkt leczenia tylko przy zgodnej masie i dawce w mg/d (P-GH-DO-KARTY, pytanie 13; SW 1.1.723, `vilda_gh_dawka_dane.js` 7, 2026-12-09)
+
+**Zmiana kliniczna: TAK (funkcjonalna, przyjęta przez właściciela 2026-12-09: pytanie 13 „według rekomendacji”, makieta
+P1–P3 i szczegóły „13.1–13.5 według rekomendacji”), bez nowego wzoru, progu, jednostki ani dawki.** Okno „Dodaj wizytę
+kontrolną” (Karta pacjenta: „Zaplanuj kontrolę” w zakładce „Wydanie leku”; DocPro: „Dodaj wizytę kontrolną do
+Terminarza”) dowiązywało ostatni punkt kursu, gdy zgadzały się preparat, program i dawka na kg do 3 miejsc po przecinku.
+Przy tej samej dawce na kg i innej masie okno i wpis w Terminarzu dostawały dawkę w mg/d, masę i wzrost starego punktu,
+nie bieżącego obliczenia (np. obliczenie 1,4 mg/d przy 47,6 kg, ostatni punkt 1,1 mg/d przy 38 kg — oba 0,029 mg/kg/d —
+wpis „Masa: 38,0 kg”, dawka 1,10 mg/d).
+
+**Reguła.** `VildaGhTerminarz.punktZgodnyZKarta(pt, st)` (`vilda_gh_dawka_dane.js`, jedna funkcja dla Karty
+i DocPro) zwraca prawdę tylko, gdy jednocześnie:
+1. preparat i program jak dotąd równe;
+2. dawka na kg jak dotąd równa do 3 miejsc w jednostce punktu (mg/kg/d albo mg/kg/tydz przy Ngenli);
+3. masa punktu i karty — obie liczby — równe do 0,1 kg (`toFixed(1)`); punkt bez zapisanej masy nie pasuje (13.2);
+4. dawka w mg/d równa do 0,01 mg (`toFixed(2)`): po stronie punktu `doseAbs` (zawsze mg/d; Ngenla — tygodniowa / 7),
+   a gdy go brak — dawka na kg × masa (Ngenla: / 7); po stronie karty `mgDay` obliczenia (Ngenla — tygodniowa / 7,
+   Increlex — dawka dobowa, 2 podania); bez `mgDay` punkt nie pasuje.
+
+Dokładność porównania = dokładność wyświetlana w oknie (masa 1 miejsce, mg/d 2 miejsca) (13.1). Gdy punkt nie pasuje,
+wpis powstaje z bieżącego obliczenia jak dotąd przy braku zgodnego punktu (`wizytaZKarty`): bez `ghPointId`, z masą,
+wzrostem i wiekiem karty; rodzaj leku we wpisie wynika z typu ostatniego punktu jak dotąd (po Włączeniu z inną masą
+„zmiana dawki”, `change`) (13.3). Wpisy zapisane wcześniej w Terminarzu bez zmian — reguła działa od następnego zapisu
+(13.4). Punkt dodany z tej wizyty („Dodaj punkt z tej wizyty” z obliczenia) ma tę samą masę i dawkę, więc dalej jest
+dowiązywany.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna wyboru danych wpisu w Terminarzu; liczby, teksty, okno, zapis
+i rodzaj leku bez zmian. Jedyna różnica wobec poprzedniej wersji: część punktów, które pasowały, nie pasuje (zawężenie
+warunku). Nic nie dowiązuje się częściej niż dotąd.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne):
+- obliczenie Omnitrope 10 mg, SNP, 0,029 mg/kg/d, 47,6 kg, 1,4 mg/d; ostatni punkt Kontynuacja 38 kg, 1,1 mg/d →
+  bez dowiązania, okno „0,029 mg/kg/d · 1,40 mg/d”, „47,6 kg”, wpis „Masa: 47,6 kg.”, bez `ghPointId`;
+- to samo, ostatni punkt z tej wizyty 47,6 kg, 1,4 mg/d → dowiązanie punktu (`ghPointId`);
+- punkt 47,7 kg albo 1,38 mg/d (dawka na kg ta sama do 3 miejsc) → bez dowiązania;
+- punkt bez masy → bez dowiązania; punkt bez `doseAbs`, 47,6 kg, 0,029 mg/kg/d → mg/d z dawki na kg i masy;
+- Ngenla 24 mg, 0,66 mg/kg/tydz, 33 kg, `doseAbs` = 0,66 × 33 / 7, karta ta sama dawka tygodniowa → dowiązanie.
+
+**Testy.** `tests/unit/gh-notatka-terminarza.test.mjs` — wyrocznią jest stara funkcja sprzed P-GH-DO-KARTY
+(`_tzPointMatchesCard`) z dopisanym warunkiem masy i mg/d wprost ze specyfikacji; 20 000 losowych przypadków (generator
+wyrównuje masę i mg/d wokół granic 0,05 kg i 0,005 mg), przypadki ręczne wyżej i kontrola dodatnia (m.in. masa do
+1 kg, mg/d do 0,1, Ngenla bez / 7) — każda zmiana wykryta. `tests/unit/gh-wydanie-karta.test.mjs` —
+`VildaGhWydanie.wizytaKontrolna` dla przypadków P1 i punktu z tej wizyty. `tests/e2e/home-gabinet-gh-wydanie.spec.mjs` —
+Karta: okno i wpis bez dowiązania, potem punkt z tej wizyty i wpis z dowiązaniem. `tests/e2e/gh-notatka-terminarza.spec.mjs`
+— DocPro N3 (okno „1,40 mg/d”, „47,6 kg”, wpis bez `ghPointId`, rodzaj `change`); wzorzec N1–N2 (12 wpisów) bez zmian.
 Wszystkie dane fikcyjne.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
