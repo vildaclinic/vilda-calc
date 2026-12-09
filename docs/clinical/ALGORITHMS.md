@@ -37517,6 +37517,28 @@ Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysoko
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
+## Gabinet: kafel „Plany opieki” — grupy „Do działania” i „W toku”, następny krok, termin i postęp każdego planu (P-PLANY-KAFEL, SW 1.1.725, `vilda_home_gabinet_start.js` 27, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, co kafel „Plany opieki” w Gabinecie pokazuje i w jakiej kolejności. Kafel nadal tylko czyta plany: stan planów, kroki, terminy, wyniki, progi i normy bez zmian. Nie ma szybkich akcji, bo sejf wymaga opisu wykonania kroku, a kroki z terminem i tak trafiają do kafla „Przypomnienia”.
+
+**Zgłoszenie i decyzje właściciela (2026-12-09).** Kafel pokazywał dwa ostatnio utworzone plany z datą utworzenia i samym stanem („Zaplanowany”), bez następnego kroku i postępu. Plan z krokiem po terminie mógł się nie zmieścić. Właściciel zaakceptował makietę na komputer i telefon oraz wybrał: w grupie „Do działania” najpierw dziś, potem po terminie od najświeższych (jak w kaflu „Przypomnienia”); pierścień postępu zostaje; telefon pokazuje 3 plany.
+
+**Co pokazuje kafel.**
+- Liczniki przy tytule: „N do działania” i „N w toku” zamiast samej liczby planów.
+- Grupa „Do działania” liczy dokładnie to samo co filtr „Do działania” pełnej listy planów (`needsAction` w `vilda_care_plans.js`, wspólne dla listy i kafla): krok na dziś lub po terminie, dalsze postępowanie do ustalenia, plan do przeglądu, akcja etapu planu etapowego. Kolejność: dziś, potem po terminie od najmniejszej liczby dni, potem plany bez terminu (do ustalenia, do przeglądu) według daty.
+- Grupa „W toku”: pozostałe otwarte plany, od najbliższego terminu; plan bez terminu na końcu.
+- Wiersz: pacjent, nazwa planu, następny krok z tym samym tekstem co na pełnej liście (`nextStepLabel`), plakietka („dziś”, „N dni po terminie”, stan planu albo data następnego kroku) i pierścień postępu „wykonane/wszystkie” z opisem „X z Y kroków zakończonych” (w planie etapowym „rozstrzygniętych”) dla czytników ekranu.
+- Komputer: wszystkie otwarte plany, lista przewija się w kaflu. Telefon: 3 pierwsze plany. Na dole przycisk „Wszystkie plany opieki (N)”. Kliknięcie wiersza otwiera plan w karcie pacjenta, jak dotąd.
+- `describeSummary` (tylko do odczytu) zwraca dodatkowo `nextText`, `dueDateISO`, `lateDays`, `needsAction` i `progress`, liczone tymi samymi funkcjami co wiersz pełnej listy. Filtr „Do działania” i tekst następnego kroku pełnej listy wydzielono do wspólnych funkcji bez zmiany ich działania.
+
+**Przypadek syntetyczny.** Fikcyjne konto, 7 pacjentów, 7 otwartych planów: krok na dziś, krok 3 i 12 dni po terminie, wszystkie kroki wykonane (dalsze postępowanie do ustalenia), oczekiwanie na wynik, kroki za 14 i 45 dni. Kafel: „4 do działania”, „3 w toku”; kolejność Celina (dziś, do ustalenia), Bartosz (dziś), Gabriela (3 dni po terminie), Amelia (12 dni po terminie), Dawid (oczekuję na wynik), Ewa (za 14 dni), Filip (za 45 dni). Pełna lista planów pokazuje te same liczby w filtrach („Do działania” 4, „Otwarte” 7).
+
+**Testy.** `tests/e2e/home-gabinet-plany-kafel.spec.mjs` (komputer: liczniki, grupy, kolejność, plakietki, następne kroki, pierścienie, opis dla czytników, przewijanie w kaflu bez przewijania strony, zgodność z filtrami pełnej listy) i `tests/e2e/home-gabinet-plany-kafel-mobile.spec.mjs` (telefon: 3 plany, liczniki, przycisk pełnej listy); oba nie przechodzą na kodzie sprzed zmiany. `tests/e2e/home-gabinet-overview.spec.mjs` sprawdza na telefonie 3 plany i licznik zamiast liczby przy tytule, a `tests/e2e/care-plans.spec.mjs` („Gabinet — przegląd planów”) — wszystkie 9 planów w kaflu, licznik i przycisk pełnej listy. Kafel „Przypomnienia” odświeża teraz tylko własne liczniki i przycisk pełnej listy (selektory ograniczone do kafla), bo oba kafle mają te same elementy.
+
+**Wersje.** `vilda_care_plans.js` 19, `vilda_home_gabinet_start.js` 27, `vilda_home_gabinet_start.css` 19, `vilda_chrome.js` 398, `vilda_session_bridge.js` 307 (pakiet UI wizyt przebudowany); SW 1.1.724 → 1.1.725.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)

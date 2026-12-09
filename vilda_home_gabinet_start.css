@@ -655,14 +655,14 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
 .vgs-office .vgs-when[data-tone="today"] { color: #875615; }
 .vgs-office .vgs-box .vgs-empty { padding: var(--space-12px) var(--vgs-inset); font-size: .9375rem; }
 /* P-PRZYPOMNIENIA-KAFEL: the card keeps the grid's row height and scrolls inside. */
-.vgs-office .vgs-reminders .vgs-heading-row { flex-wrap: wrap; row-gap: 0; }
-.vgs-office .vgs-reminders .vgs-heading-row h2 { flex: 0 0 auto; }
+.vgs-office :is(.vgs-reminders,.vgs-care) .vgs-heading-row { flex-wrap: wrap; row-gap: 0; }
+.vgs-office :is(.vgs-reminders,.vgs-care) .vgs-heading-row h2 { flex: 0 0 auto; }
 .vgs-office .vgs-rem-summary { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-0-35); margin-inline-start: auto; padding-inline-end: var(--vgs-inset); }
 .vgs-office .vgs-rem-stat { display: inline-flex; align-items: baseline; gap: var(--space-0-25); padding: .15rem var(--space-0-6); border-radius: var(--radius-pill); font-size: .8125rem; font-weight: 600; white-space: nowrap; }
 .vgs-office .vgs-rem-stat strong { font-size: .9375rem; font-variant-numeric: tabular-nums; }
 .vgs-office .vgs-rem-stat[data-tone="today"], .vgs-office .vgs-rem-item .vgs-when[data-tone="today"] { background: #fbf3e4; color: #875615; }
 .vgs-office .vgs-rem-stat[data-tone="overdue"], .vgs-office .vgs-rem-item .vgs-when[data-tone="overdue"] { background: #fbecee; color: #9b3340; }
-.vgs-office .vgs-reminders .vgs-related-body:has(.vgs-rem-scroll) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+.vgs-office :is(.vgs-reminders,.vgs-care) .vgs-related-body:has(.vgs-rem-scroll) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
 /* P-PRZYPOMNIENIA-PRZEWIJANIE: the list positions the rows' hidden screen-reader labels, so it clips them
    with the rows; otherwise the labels of rows scrolled out of view extend the page below its footer. */
 .vgs-office .vgs-rem-scroll { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; contain: size; scrollbar-gutter: stable; }
@@ -701,6 +701,17 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
 .vgs-office .vgs-rem-choice:hover { background: var(--vgs-hover); }
 .vgs-office .vgs-rem-choice[data-primary] { border-color: var(--vgs-brand); background: var(--vgs-brand); color: #fff; }
 .vgs-office .vgs-rem-date { height: 2.25rem; padding: 0 var(--space-0-5); border: var(--border-hairline) solid var(--vgs-line); border-radius: .6rem; background: #fff; color: var(--vgs-ink); font: inherit; font-size: .875rem; }
+/* P-PLANY-KAFEL: each plan shows its progress ring, next step and the date or state. */
+.vgs-office .vgs-rem-stat[data-tone="neutral"] { background: #eef3f4; color: #486068; }
+.vgs-office .vgs-when[data-tone="waiting"] { color: #2f5d9e; }
+.vgs-office .vgs-plan-item { grid-template-columns: 2.25rem minmax(0,1fr); }
+.vgs-office .vgs-plan-ring { position: relative; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; }
+.vgs-office .vgs-plan-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.vgs-office .vgs-plan-ring circle { fill: none; stroke: #e3ecee; stroke-width: 3; }
+.vgs-office .vgs-plan-ring circle + circle { stroke: #087e83; stroke-linecap: round; }
+.vgs-office .vgs-plan-ring-text { color: #486068; font-size: .625rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.vgs-office .vgs-plan-next { overflow: hidden; color: var(--vgs-muted); font-size: .875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.vgs-office .vgs-plan-next::before { content: "→ "; }
 /* P-PRZYPOMNIENIA-WIDOK: a quick action's confirmation takes the row's place, at its height, with its own „Cofnij”. */
 /* Each part of the hidden row keeps its own column; the confirmation covers all three. */
 .vgs-office .vgs-rem-item[data-slot] > .vgs-rem-kind { grid-area: 1 / 1; }
@@ -739,7 +750,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
   .vgs-office .vgs-heading-row { --vgs-heading-height: 3.25rem; }
   .vgs-office .vgs-recent { padding-top: var(--space-0-65); }
   .vgs-office .vgs-schedule-body[data-scrollable] { max-height: none; overflow: visible; }
-  .vgs-office .vgs-reminders .vgs-related-body:has(.vgs-rem-scroll) { flex: none; }
+  .vgs-office :is(.vgs-reminders,.vgs-care) .vgs-related-body:has(.vgs-rem-scroll) { flex: none; }
   .vgs-office .vgs-rem-summary { flex-basis: 100%; justify-content: flex-start; margin: -.35rem 0 var(--space-0-25); padding-inline: var(--vgs-inset); }
   .vgs-office .vgs-rem-scroll { flex: none; overflow: visible; contain: none; }
   .vgs-office .vgs-rem-item .vgs-row-title { white-space: normal; overflow-wrap: anywhere; }
