@@ -131,7 +131,7 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   const before = await boxes();
   await done.click();
   await expect(phone).toHaveAttribute('data-slot', 'done');
-  await expect(phone.locator('.vgs-rem-confirm')).toHaveText('Wykonane: Fikcyjne: telefon do rodzica');
+  await expect(phone.locator('.vgs-rem-confirm-text')).toHaveText('Wykonane: Fikcyjne: telefon do rodzica');
   await expect(tile.locator('.vgs-rem-live')).toHaveAttribute('role', 'status');
   await expect(tile.locator('.vgs-rem-live')).toHaveText('Wykonane: Fikcyjne: telefon do rodzica. Można cofnąć.');
   // The counts follow at once; the rows wait.
@@ -174,7 +174,7 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   await expect(menu.getByRole('button', { name: 'Jutro' })).not.toBeFocused();
   await menu.getByRole('button', { name: 'Jutro' }).click();
   await expect(referral).toHaveAttribute('data-slot', 'moved');
-  await expect(referral.locator('.vgs-rem-confirm')).toHaveText('Przełożono na ' + civil(1).split('-').reverse().join('.') + ': Fikcyjne: wysłać skierowanie');
+  await expect(referral.locator('.vgs-rem-confirm-text')).toHaveText('Przełożono na ' + civil(1).split('-').reverse().join('.') + ': Fikcyjne: wysłać skierowanie');
   await expect(items).toHaveCount(7);
   await page.clock.fastForward(700);
   await referral.getByRole('button', { name: /^Cofnij/ }).click();
@@ -190,7 +190,7 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   await page.evaluate(() => window.VildaVault.completePatientNote('fikcyjna-45'));
   await page.clock.fastForward(700);
   await phone.getByRole('button', { name: /^Cofnij/ }).click();
-  await expect(phone.locator('.vgs-rem-confirm')).toHaveText('Nie cofnięto: przypomnienie zmieniło się w międzyczasie. Sprawdź je w oknie Przypomnień.');
+  await expect(phone.locator('.vgs-rem-confirm-text')).toHaveText('Nie cofnięto: przypomnienie zmieniło się w międzyczasie. Sprawdź je w oknie Przypomnień.');
   await expect(phone).toHaveAttribute('data-tone', 'error');
   await expect(phone.getByRole('button', { name: /^Cofnij/ })).toHaveCount(0);
   expect((await page.evaluate(() => window.remProbe.calls)).slice(4)).toEqual([
@@ -208,7 +208,7 @@ test('kafel: dziś według godziny, potem zaległe od najświeższych, akcje jak
   await expect(input).toHaveValue(civil(1));
   await input.fill(civil(10));
   await chosen.getByRole('button', { name: 'Przełóż' }).click();
-  await expect(row('Fikcyjna poradnia').locator('.vgs-rem-confirm')).toHaveText('Przełożono na ' + civil(10).split('-').reverse().join('.') + ': Fikcyjna poradnia');
+  await expect(row('Fikcyjna poradnia').locator('.vgs-rem-confirm-text')).toHaveText('Przełożono na ' + civil(10).split('-').reverse().join('.') + ': Fikcyjna poradnia');
   // A confirmation under the mouse pointer waits for it to leave.
   await page.mouse.move(0, 0);
   expect((await page.evaluate(() => window.remProbe.calls)).at(-1)).toEqual(['snooze', 'fikcyjna-2', civil(10) + 'T00:00:00.000Z']);
@@ -295,7 +295,7 @@ test.describe('powłoka', () => {
     const read = id => start.evaluate(id => window.VildaVault.getPatientNote(id), id);
     const tsh = items.filter({ hasText: 'Fikcyjne: sprawdzić wynik TSH' });
     await tsh.getByRole('button', { name: /^Oznacz jako wykonane/ }).click();
-    await expect(tsh.locator('.vgs-rem-confirm')).toHaveText('Wykonane: Fikcyjne: sprawdzić wynik TSH');
+    await expect(tsh.locator('.vgs-rem-confirm-text')).toHaveText('Wykonane: Fikcyjne: sprawdzić wynik TSH');
     await expect(items).toHaveCount(2);
     expect((await read(notes.done)).completedAtISO).toBeTruthy();
     await page.waitForTimeout(700);
@@ -306,7 +306,7 @@ test.describe('powłoka', () => {
     const mother = items.filter({ hasText: 'Fikcyjne: oddzwonić do mamy' });
     await mother.getByRole('button', { name: /^Przełóż termin/ }).click();
     await tile.getByRole('button', { name: 'Za tydzień' }).click();
-    await expect(mother.locator('.vgs-rem-confirm')).toHaveText('Przełożono na ' + civil(7).split('-').reverse().join('.') + ': Fikcyjne: oddzwonić do mamy');
+    await expect(mother.locator('.vgs-rem-confirm-text')).toHaveText('Przełożono na ' + civil(7).split('-').reverse().join('.') + ': Fikcyjne: oddzwonić do mamy');
     expect(String((await read(notes.moved)).dueDateISO).slice(0, 10)).toBe(civil(7));
     await page.waitForTimeout(700);
     await mother.getByRole('button', { name: /^Cofnij/ }).click();
@@ -362,7 +362,7 @@ test.describe('powłoka', () => {
     await start.evaluate(id => window.VildaVault.completePatientNote(id), notes.moved);
     await page.waitForTimeout(700);
     await mother.getByRole('button', { name: /^Cofnij/ }).click();
-    await expect(mother.locator('.vgs-rem-confirm')).toHaveText(refused);
+    await expect(mother.locator('.vgs-rem-confirm-text')).toHaveText(refused);
     expect(await read(notes.moved)).toEqual({ due: civil(1), completed: true });
 
     // Done on the tile, then saved again elsewhere: it stays done.
@@ -372,7 +372,7 @@ test.describe('powłoka', () => {
     await start.evaluate(id => window.VildaVault.completePatientNote(id), notes.done);
     await page.waitForTimeout(700);
     await tsh.getByRole('button', { name: /^Cofnij/ }).click();
-    await expect(tsh.locator('.vgs-rem-confirm')).toHaveText(refused);
+    await expect(tsh.locator('.vgs-rem-confirm-text')).toHaveText(refused);
     expect(await read(notes.done)).toEqual({ due: civil(-3), completed: true });
 
     // A care plan step with no change in between is undone.

@@ -65,7 +65,7 @@ test('telefon: trzy przypomnienia, akcje dotykowe, przełożenie z Cofnij w miej
   for (const choice of await menu.getByRole('button').all()) expect((await choice.boundingBox()).height).toBeGreaterThanOrEqual(44);
   await menu.getByRole('button', { name: 'Jutro' }).tap();
   await expect(first).toHaveAttribute('data-slot', 'moved');
-  await expect(first.locator('.vgs-rem-confirm')).toHaveText('Przełożono na ' + civil(1).split('-').reverse().join('.') + ': Fikcyjne: przedłużyć receptę');
+  await expect(first.locator('.vgs-rem-confirm-text')).toHaveText('Przełożono na ' + civil(1).split('-').reverse().join('.') + ': Fikcyjne: przedłużyć receptę');
   await expect(items).toHaveCount(5);
   await expect(items.filter({ visible: true })).toHaveCount(3);
   const undo = first.getByRole('button', { name: /^Cofnij/ });

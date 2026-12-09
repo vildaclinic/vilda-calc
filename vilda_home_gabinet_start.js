@@ -1084,15 +1084,15 @@
       for (const old of item.querySelectorAll('.vgs-rem-snooze,.vgs-rem-error')) old.remove();
       const opener = item.querySelector('[data-action="clock"]');
       opener?.setAttribute('aria-expanded','false'); opener?.removeAttribute('aria-controls');
-      item.style.setProperty('--vgs-slot-height',item.getBoundingClientRect().height + 'px');
-      const slot = {item, row, saved: [...item.childNodes], timer: 0, expired: false, box: element('div','vgs-rem-confirm')};
+      // The row stays, hidden, in the same grid cell, so the confirmation keeps its height.
+      const slot = {item, row, timer: 0, expired: false, box: element('div','vgs-rem-confirm')};
       slot.mark = element('span','vgs-rem-confirm-icon');
       slot.mark.insertAdjacentHTML('beforeend',icon(kind === 'moved' ? 'clock' : 'check'));
       item.dataset.slot = kind;
       // A list read before this action is out of date; settle() reads again without one.
       deferredReminders = null;
       slotText(slot,label,row.title);
-      item.replaceChildren(slot.box);
+      item.append(slot.box);
       slots.add(slot);
       announce(label + ' ' + row.title + (undo ? '. Można cofnąć.' : ''));
       if (undo) {
@@ -1123,7 +1123,7 @@
             startSlotTimer(slot,undoDelay);
           } finally { quickPending = false; }
         };
-        item.append(button);
+        slot.box.append(button);
         if (keyboard) button.focus({preventScroll:true});
       } else if (keyboard) {
         // Without „Cofnij” the keyboard focus stays on the confirmation, not on the page.
@@ -1147,8 +1147,7 @@
       const {item, row} = slot;
       delete item.dataset.slot;
       item.dataset.tone = row.tone;
-      item.style.removeProperty('--vgs-slot-height');
-      item.replaceChildren(...slot.saved);
+      slot.box.remove();
       // The controls the quick action switched off come back; the others stay as the row drew them.
       for (const control of unlocked.get(item) || []) control.disabled = false;
       announce('Cofnięto: ' + row.title);
