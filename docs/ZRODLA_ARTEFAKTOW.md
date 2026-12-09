@@ -5543,6 +5543,7 @@ Decyzje właściciela (2026-12-09): „1–14 według rekomendacji” ze zmianą
 // 9. Kg_zapomnij: także delete Kw_widoki[patientId]; Kg_nowePrzyjecie: także Kw_widoki = {};
 // 10. nowy czytelny blok P-GH-WSKAZNIKI przed function Pl(t,a,Kg_o){ — Kw_WIDOKI, Kw_widoki, Kw_policz, Kw_tempo, Kw_sds,
 //     Kw_odWiersza, Kw_kafelTempa, Kw_zdanie, Kw_punktow, Kw_opis, Kw_komorka, Kw_wiersze, Kw_sekcja, Kw_licznik.
+//     Kurs bez punktu Włączenia: przycisk widoku „Zmiana od 1. punktu” zamiast „Zmiana od włączenia” (Kw_sekcja, maStart).
 // vilda_auth_ui.css — nowy rozdział „P-GH-WSKAZNIKI, etap 4c-2”: kolory kafla tempa (.tempo-danger|warning|primary,
 //    .vilda-kg-kafel--tempo-*), .vilda-kw-b64, .vilda-kw-* (przełącznik, tabela bez ramek i pasków motywu, telefon ≤ 560 px).
 // vilda_gh_response_b64.js — VERSION '2' → '3'; ponizej = Number(v.toFixed(1)) < PROG_CM_ROK (12a, Karta i DocPro).
