@@ -46629,6 +46629,83 @@ Wynik jest identyczny przed zmianą i po niej. Zmieniają się tylko czasy i lic
 - `summary-card-layout.test.mjs`: 2 z 2.
 - E2E: 2 z 2, 296–297 przebudów, w tym 133 w jednym zadaniu.
 
+### P-KARTA-SZYBCIEJ — krótsze zamrożenie Karty pacjenta po otwarciu, zwłaszcza na starszych urządzeniach (SW 1.1.726, `custom-fixes.js` 91, `vilda_patient_documents.js` 13, `tutorial.js` 10, 2026-12-09, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Zdarzenia formularza, obliczenia i ich kolejność też nie. Zmienia się tylko liczba powtórzeń tej samej pracy przy prezentacji. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** „Spróbuj przeprowadzić poprawę czasu wczytywania się karty pacjenta zwłaszcza na starszych urządzeniach oraz przełączania się pomiędzy różnymi zakładkami karty pacjenta” (2026-12-09).
+
+**Pomiar.** Tymczasowy test Playwright, poza repozytorium, z danymi fikcyjnymi. Fikcyjny chłopiec „Fikcyjny Pomiarowy” miał 16 wizyt co ok. 3 miesiące, 30 wyników badań (TSH, fT4, IGF-1), 15 notatek, 4 kontrole i 2 plany opieki. Ścieżka: `app.html` → Gabinet → „Ostatnio przyjęci” → wiersz pacjenta. Potem zakładki w kolejności: Przegląd, Leczenie, Trajektoria, Notatki, Oś czasu, Badania, Plany opieki, Przypomnienia, i drugi raz: Przegląd, Trajektoria, Badania, Notatki. „Starsze urządzenie” to czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersja „przed” to `audyt` 8b73016, uruchomiony z osobnego `git worktree`. Wersje mierzono naprzemiennie, po 5 powtórzeń, w Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana z 5 powtórzeń na wersję, czterokrotne spowolnienie procesora, czasy w ms. W nawiasie podany jest zakres wszystkich 5 powtórzeń.
+
+| Miara | Przed (`audyt` 8b73016) | Po | Zmiana |
+|---|---|---|---|
+| Od kliknięcia wiersza do pokazania karty | 5349 (4283–13750) | 4968 (4341–6060) | w granicach rozrzutu |
+| Zadanie ponowienia lustra pól (ok. 3,2 s po wczytaniu) | 1918 (1753–3530) | 567 (529–795) | −70% |
+| Najdłuższe pojedyncze zadanie od kliknięcia do wyciszenia | 1985 (1819–3652) | 1019 (968–1181) | −49% |
+| Suma długich zadań (>50 ms) od kliknięcia do wyciszenia | 5278 (4602–9096) | 3799 (3266–4200) | −28% |
+| Łączna praca głównego wątku od kliknięcia do wyciszenia (`TaskDuration`) | 8425 (7225–15050) | 6900 (5839–7515) | −18% |
+| w tym skrypt (`ScriptDuration`) | 4953 | 3996 | −19% |
+| w tym style i układ (`RecalcStyleDuration` + `LayoutDuration`) | 2215 | 1610 | −27% |
+| Pierwsze wejście na 8 zakładek: suma czasu od kliknięcia do końca ostatniego długiego zadania | 2590 | 2495 | w granicach rozrzutu |
+| Ponowne wejście na 4 zakładki: to samo | 483 | 575 | w granicach rozrzutu |
+| Najdłuższe zadanie przy zakładce | 111 | 114 | bez zmian |
+
+„Wyciszenie” oznacza 1 s bez długiego zadania po ponowieniu lustra pól. Pomiar zakładek zaczyna się dopiero po wyciszeniu karty, więc nie obejmuje przypadku, gdy lekarz klika zakładkę tuż po otwarciu. W tym przypadku kliknięcie czeka najwyżej na koniec najdłuższego zadania: ok. 2 s przed zmianą i ok. 1 s po niej.
+
+**Przyczyna (profil CPU, liczniki wywołań).**
+
+1. *Lustro pól* (`custom-fixes.js`, P-ODTWORZ-ZYWO) 3,2 s po `vilda:patient-loaded` i `vilda:state-restored` ponawia `change` sześciu pól pacjenta (imię i nazwisko, wiek, miesiące, masa, wzrost, płeć) w jednym zadaniu. Każde pole wywołuje pełne przeliczenie i 4–8 przebudów „Podsumowania wyników”. Każda przebudowa ogłaszała gotowość Dokumentów (`setSummaryState` → `publish` → `readiness`). Każde ogłoszenie dwa razy czytało kontekst widocznego formularza (`getVisibleFormContext`: `querySelectorAll` w ramce i w powłoce oraz `getClientRects`), więc wymuszało układ strony w połowie przeliczeń. To jedno zadanie trwało przy czterokrotnym spowolnieniu 1,6–3,0 s, z czego ok. 1,1 s zajmowały same wymuszone układy. Na wolnej maszynie trafiało przed zbudowaniem karty, więc wydłużało też samo otwarcie, i blokowało pierwsze kliknięcie zakładki.
+2. Poza lustrem każda przebudowa podsumowania przy otwarciu wołała `getVisibleFormContext` dwa razy: w `readiness()` i w `owner()`. Przy jednym otwarciu było to 521 wywołań.
+3. `tutorial.js` przy każdym `input` i `change` formularza synchronicznie sprawdzał styl `#results` (`getComputedStyle`), żeby schować przycisk pomocy. W Gabinecie `#results` jest ukryte, więc przycisk nigdy nie jest „rozstrzygnięty” i sprawdzenie biegnie przy każdym zdarzeniu. Wczytanie wizyty wysyła ich dziesiątki, a każde wymuszało przeliczenie stylów. Przy jednym otwarciu kosztowało to ok. 190 ms przy czterokrotnym spowolnieniu.
+
+**Zmiana.**
+
+1. `custom-fixes.js` 90 → 91, P-KARTA-LUSTRO-RAZ. Ponowienie `change` działa w zakresie `VildaHtml.withResultRefreshBatch` (`mirrorPresentOnce`), tak jak oba przebiegi otwarcia wizyty (`presentOnce`, P-GABINET-OTWARCIE-KARTY). Zdarzenia, ich kolejność, kontrole autora (`mirrorWriterCurrent`) i zapis sesji się nie zmieniają. Każda karta wyników rysuje się raz, po ostatnim polu, z końcowym modelem. Błąd rysowania karty po ukończonym przejściu trafia do dziennika. Wcześniej taki błąd też nie przerywał przejścia, bo zatrzymywała go granica `dispatchEvent`. Nic nie przeżywa zadania.
+2. `vilda_patient_documents.js` 12 → 13, P-KARTA-DOKUMENTY-RAZ. `publish()` idzie przez `VildaHtml.refreshResult('patient-documents-state', …)`. W zakresie odtwarzania (otwarcie wizyty, przyjęcie daty urodzenia, lustro pól) Dokumenty ogłaszają gotowość raz, po kartach, ze stanem końcowym. Poza zakresem (edycja, okna, `getState`) ogłoszenie jest natychmiastowe jak dotąd. `readiness()` przekazuje odczytany kontekst do `owner()`, więc jedno sprawdzenie gotowości czyta widoczny formularz raz. Między tymi odczytami biegnie tylko `unboundForm()`, który niczego nie zmienia, więc wynik jest ten sam.
+3. `tutorial.js` 9 → 10, P-KARTA-POMOC-KLATKA. Zdarzenie formularza sprawdza widoczność wyników w najbliższej klatce (`requestAnimationFrame`, przed malowaniem) i po 140 ms, jak dotąd. Odpada tylko sprawdzenie synchroniczne. Obserwator `#results`, `pageshow` i pierwsze sprawdzenie są bez zmian. Stan przycisku pomocy jest ustalony przed malowaniem, więc na ekranie nic się nie zmienia.
+
+**Zakładki.** Zakładki nie dostały osobnej zmiany. Pierwsze wejście kosztuje głównie budowa samej zakładki: notatki, oś czasu, badania z wykresem, plany opieki i przypomnienia. Do tego dochodzi pomiar układu menu, którego i tak potrzebuje najbliższe malowanie. W profilu nie znalazłem powtórzeń tej samej pracy, które dałoby się usunąć bez zmiany modułów. Zakładki zyskują pośrednio: lustro pól nie blokuje już głównego wątku na 1,6–3,0 s tuż po otwarciu, więc pierwsze kliknięcie nie czeka. Ponowne wejście na Notatki, Oś czasu i Badania nie buduje ich od nowa (bez zmian). Plany opieki przebudowują się przy każdym kliknięciu (`CarePatientRender`). Ewentualna zmiana należy do modułu planów, opis niżej.
+
+**Czego nie zmieniono i dlaczego (do decyzji właściciela).**
+
+- *Odświeżenia menu i stanu zapisu w powłoce (`vilda_chrome.js`, ok. 0,7 s przy czterokrotnym spowolnieniu na otwarcie).* Sprawdziłem scalanie odświeżeń z mikrozadań w jedno. Liczba wywołań spadła tylko ze 166 do 156, bo odświeżenia przychodzą z osobnych zadań. Zysk był za mały wobec ryzyka zmiany kolejności, więc wycofałem zmianę.
+- *Ogłoszenie `vilda:dob-restored` w zakresie prezentacji.* Odbiorca w `app.js` liczy wtedy pełne `update()`, a podsumowanie rysuje się 4–5 razy, ok. 140 ms przy czterokrotnym spowolnieniu. Przejrzałem 15 odbiorców tego zdarzenia i żaden nie czyta kart wyników synchronicznie. P-GABINET-OTWARCIE-KARTY celowo kończy jednak zakres przed ogłoszeniem, więc zmiana wymaga decyzji właściciela.
+- *Zwykłe przeliczenie po zdarzeniu formularza (`debouncedUpdate`, `app.js`).* Jedno `update()` rysuje podsumowanie 5–8 razy, bo przebudowę wywołuje każdy setter modelu. Dotyczy to też edycji. Zasada P-ODTWARZANIE-WYNIKOW mówi, że zwykłe wywołania rysują natychmiast, więc zmiana wymaga decyzji właściciela.
+- *Kolejność otwarcia.* Karta czeka na oba przebiegi wczytania, przyjęcie daty, ogłoszenie `vilda:dob-restored` i odczyt notatek z sejfu. Pokazanie karty przed wczytaniem formularza skróciłoby czas widoczny dla lekarza najbardziej. To zmiana architektury, więc pozostaje propozycją.
+- *Lustro pól dla kolejnych pacjentów w karcie przeglądarki.* Bez zmian, zgodnie z wcześniejszą decyzją właściciela.
+
+**Dowód równoważności.** Test pomiarowy z opcją zrzutu zapisał stan końcowy w dwóch chwilach: po otwarciu karty (po lustrze pól i wyciszeniu) oraz po przejściu wszystkich zakładek. Zrzut obejmował:
+
+- HTML `#results`, `#currentSummaryCard`, `#vhomePatientOverview` (cała karta pacjenta) i `#vhomeGabinetHeader`;
+- rekord `captureCurrentUserDataReadOnly()` i wartości pól formularza;
+- `VildaPatientDocuments.getState()` i stan przycisku pomocy;
+- cały `sessionStorage`, w tym `vildaMainSessionV1` i `sharedUserData`;
+- szufladę menu i przyciski stanu zapisu w powłoce.
+
+Porównano próbki „przed” i „po”: przy normalnej prędkości 2 przebiegi „przed” i 2 „po”, w obu chwilach. Przy czterokrotnym spowolnieniu 5 przebiegów każdej wersji w obu chwilach, czyli 50 porównań „przed”/„po”, a dla odniesienia także po 20 porównań „przed”/„przed” i „po”/„po”. Żadne porównanie nie zakończyło się błędem. Przy normalnej prędkości wszystkie były identyczne. Przy spowolnieniu 28 z 50 porównań „przed”/„po” było identycznych. W pozostałych 22 różnił się tylko skład kluczy `sharedUserData._vildaPersist.byId` (49 albo 50 wpisów), a wartości wspólnych kluczy były identyczne. Tę samą różnicę dało 12 z 20 porównań „przed”/„przed”, więc wynika ona z chwili zapisu zależnej od obciążenia, a nie ze zmiany. Przed porównaniem znormalizowano znaczniki czasu i losowe identyfikatory: konta, wizyt, kart przeglądarki, wierszy spożycia (`adv-intake-…`), klucza sesji sejfu i skrótu przypięcia. Te same pola różnią się między dwoma przebiegami wersji „przed”.
+
+**Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne).** „Fikcyjny Pomiarowy”, chłopiec, ostatnia wizyta: 13 lat, 158 cm, 46 kg. Akcja: Gabinet → „Ostatnio przyjęci” → wiersz. Oczekiwane: karta pacjenta z tym samym „Podsumowaniem wyników”, te same wyniki, ta sama sesja i ten sam stan Dokumentów przed zmianą i po niej. Zmieniają się tylko czasy i liczba przebudów.
+
+**Strażnicy.**
+
+- `tests/unit/patient-documents.test.mjs`, 4 nowe testy w bloku P-KARTA-DOKUMENTY-RAZ:
+  - jedno ogłoszenie po zakresie, ze stanem ostatniej przebudowy;
+  - natychmiastowe ogłoszenia poza zakresem;
+  - jeden odczyt kontekstu na sprawdzenie gotowości, z tym samym wynikiem;
+  - błąd odroczonego ogłoszenia trafia do dziennika i nie psuje odtworzenia.
+- `tests/unit/form-mirror-writer-authority.test.mjs`, 3 nowe testy w bloku P-KARTA-LUSTRO-RAZ:
+  - te same sześć zdarzeń `change` i jedna prezentacja po ostatnim;
+  - natychmiastowa prezentacja poza ponowieniem;
+  - błąd karty po ukończonym ponowieniu trafia do dziennika.
+- `tests/e2e/karta-lustro-raz.spec.mjs`, nowy, 2 testy (`app.html`, `index.html`). Liczy pracę w zadaniu ponowienia lustra po otwarciu karty z Gabinetu: przebudowy podsumowania, odczyty widocznego formularza i odczyty stylu `#results`. Sprawdza też, że ponowienie nadal wysyła zdarzenia `change` i że narysowane podsumowanie jest identyczne z natychmiastowym odświeżeniem końcowego modelu. Test nie mierzy czasu.
+
+**Zmierzone czerwone** na `audyt` 8b73016:
+- `patient-documents.test.mjs`: 3 z 4. Odwrotny test natychmiastowego ogłoszenia jest zielony.
+- `form-mirror-writer-authority.test.mjs`: 2 z 3. Odwrotny test jest zielony.
+- E2E: 2 z 2 (`app.html` i `index.html`). W jednym zadaniu ponowienia było 36 przebudów podsumowania i 144 odczyty widocznego formularza, a odczyt stylu `#results` biegł w samym zdarzeniu `input` (`{event: 1, frame: 0}`). Po zmianie: 1 przebudowa, 1 odczyt i `{event: 0, frame: 1}`, oba testy zielone.
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,

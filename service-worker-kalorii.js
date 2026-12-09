@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.725';
+const SW_VERSION = '1.1.726';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3657,6 +3657,7 @@ const CORE_SHELL_URLS = [
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
   '/tutorial.js?v=9',
+  '/tutorial.js?v=10',
   '/bp_module.js',
   '/bp_module.js?v=4',
   '/circumference_module.js',
@@ -4236,6 +4237,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_patient_documents.js?v=10',
   '/vilda_patient_documents.js?v=11',
   '/vilda_patient_documents.js?v=12',
+  '/vilda_patient_documents.js?v=13',
   '/vilda_patient_documents.css?v=1',
   '/vilda_patient_documents.css?v=2',
   '/vilda_patient_documents.css?v=3',
@@ -5060,6 +5062,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=88',
   '/custom-fixes.js?v=89',
   '/custom-fixes.js?v=90',
+  '/custom-fixes.js?v=91',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',
