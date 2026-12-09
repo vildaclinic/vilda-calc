@@ -1164,12 +1164,12 @@
   "sha256": "e277d8f3787228ed7bad34ebc873873d7be0147cd43ee7dc3c8f393377c83c5d"
  },
  "vilda_auth_ui.css": {
-  "v": 98,
-  "sha256": "0edd16077998e6825370efd16da731d8b6cd216c94b593403a14b5beaca47b7e"
+  "v": 99,
+  "sha256": "f6203b5a8fa8fcfb1b9086731b8748c11cb9cc07ad8795660f1e92fd6798a678"
  },
  "vilda_auth_ui.js": {
-  "v": 606,
-  "sha256": "e0e82bd1b8f7d75c00e699e9da19a2489d5a072075849dd0ece93be6d06037b1"
+  "v": 607,
+  "sha256": "5b222699804c44f081e7959185de8af07dc653ecf954eb88a229dc11a4f96321"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1292,8 +1292,8 @@
   "sha256": "89cdd4a812e212a2dea077757ba282c6a5f1c418e0af6af02b612e0732c8ec31"
  },
  "vilda_chrome.js": {
-  "v": 398,
-  "sha256": "78ca995773c85301b12100ce3de610630fc7eb59aa79a527618d9df5baaa7a6d"
+  "v": 399,
+  "sha256": "5594be29a63c6491a42ffabaa139e911b5b26b1845b8f8628e5b79a99aa285b2"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -1524,12 +1524,16 @@
   "sha256": "ea355411b3418a90d8f18e3b92daed2e5adc77d7d7556ccd6b69218f2a081789"
  },
  "vilda_gh_response_b64.js": {
-  "v": 2,
-  "sha256": "7c0c3219853e1fba70d40b9866b163a4f226acc79ca8f86352a1648d9e28dab5"
+  "v": 3,
+  "sha256": "fb63d318c56971f378c54871426ff987a7c3358588d8d9e333b64cd14454826b"
  },
  "vilda_gh_therapy_resource_audit.js": {
   "v": 40,
   "sha256": "5c438c790f4ec4cf2582ba1bd50df3209a60ffdb8af0c5671d7577db3efbfe48"
+ },
+ "vilda_gh_wskazniki.js": {
+  "v": 1,
+  "sha256": "46f03a7fb9b8b93984cf474a0b1a56d0b35a20663361131cfc29847b53ffe01c"
  },
  "vilda_gh_wydanie.js": {
   "v": 1,
@@ -2220,8 +2224,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 307,
-  "sha256": "2651459adef480ef725314c1be6fa04a6ec349d5a6b68d9d2df1c7582998c7cf"
+  "v": 308,
+  "sha256": "03163947daa9b58387abbbc5a9fedf3fda36571f029c10c01bfb1db3d41ac619"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
