@@ -24,7 +24,7 @@ for (const [entry, shell] of [['app.html', true], ['index.html', false]]) {
     await expect(row).toBeVisible();
 
     await frame.evaluate(() => {
-      const counts = window.__lustroRaz = { runs: 0, changes: 0, summary: 0, published: 0, context: 0, resultsStyle: 0, inside: false };
+      const counts = window.__lustroRaz = { runs: 0, changes: 0, summary: 0, published: 0, context: 0, inside: false };
       const fields = new Set(['name', 'fullName', 'age', 'ageMonths', 'weight', 'height', 'sex']);
       // custom-fixes.js reads the global timer when it schedules the replay.
       const setTimer = window.setTimeout;
@@ -42,11 +42,6 @@ for (const [entry, shell] of [['app.html', true], ['index.html', false]]) {
       document.addEventListener('vilda:patient-documents-state', () => { if (counts.inside) counts.published++; });
       const data = window.VildaDataImportExport, read = data.getVisibleFormContext;
       data.getVisibleFormContext = function (...args) { if (counts.inside) counts.context++; return read.apply(this, args); };
-      const style = window.getComputedStyle;
-      window.getComputedStyle = function (node, ...rest) {
-        if (counts.inside && node?.id === 'results') counts.resultsStyle++;
-        return style.call(this, node, ...rest);
-      };
     });
     await row.click();
     await frame.waitForFunction(patientId => {
@@ -61,17 +56,36 @@ for (const [entry, shell] of [['app.html', true], ['index.html', false]]) {
       window.updateProfessionalSummaryCard();
       return { ...window.__lustroRaz, presented, immediate: view(), documents: window.VildaPatientDocuments.getState() };
     });
+    // P-KARTA-POMOC-KLATKA: until the help launcher is resolved (results shown with age,
+    // weight and height), every form event checks the visibility of #results. Loading a
+    // visit sends dozens of them. The check stays, once, in the next frame (before paint),
+    // not inside the event. Measured on audyt 8b73016: {event: 1, frame: 0}.
+    const help = await frame.evaluate(() => new Promise(resolve => {
+      window.VildaPersistence.removeKey('session', 'wwOnboardingLauncherResolved:2026-03');
+      const field = document.querySelector('#calcForm #weight');
+      const style = window.getComputedStyle;
+      const reads = { event: 0, frame: 0 };
+      let phase = 'event';
+      window.getComputedStyle = function (node, ...rest) {
+        if (node?.id === 'results') reads[phase]++;
+        return style.call(this, node, ...rest);
+      };
+      field.dispatchEvent(new Event('input', { bubbles: true }));
+      phase = 'frame';
+      requestAnimationFrame(() => requestAnimationFrame(() => { window.getComputedStyle = style; resolve(reads); }));
+    }));
     // The replay still runs: the same field events, one pass.
     expect(result.runs).toBe(1);
     expect(result.changes).toBeGreaterThanOrEqual(4);
-    // Measured on audyt 8b73016: 21-30 summary renders, 21-30 readiness publications
-    // and twice as many visible-context reads, with a style read of #results per field.
+    // Measured on audyt 8b73016: 36 summary renders and 144 visible-context reads in
+    // this one task; after the change 1 and 1.
     expect(result.summary).toBeLessThanOrEqual(2);
     expect(result.published).toBeLessThanOrEqual(1);
     expect(result.context).toBeLessThanOrEqual(6);
-    expect(result.resultsStyle).toBe(0);
     expect(result.presented.lines.length).toBeGreaterThan(0);
     expect(result.presented).toEqual(result.immediate);
     expect(result.documents.disabled).toBe(false);
+    expect(help.event).toBe(0);
+    expect(help.frame).toBeGreaterThan(0);
   });
 }
