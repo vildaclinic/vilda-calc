@@ -550,8 +550,10 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   }, ids);
   const schedule = grid.locator('.vgs-schedule-body');
   await expect(schedule.locator('.vgs-appointment')).toHaveCount(7);
-  await expect(grid.locator('.vgs-care .vgs-related-row')).toHaveCount(2);
-  await expect(grid.locator('.vgs-care .vgs-count')).toHaveText('3');
+  // P-PLANY-KAFEL: a phone lists three plans; the chips replace the count.
+  await expect(grid.locator('.vgs-care .vgs-related-row').filter({ visible: true })).toHaveCount(3);
+  await expect(grid.locator('.vgs-care .vgs-rem-stat')).toHaveText(['3 do działania']);
+  await expect(grid.locator('.vgs-care .vgs-count')).toBeHidden();
   // P-PRZYPOMNIENIA-KAFEL: a phone lists three reminders; the chips replace the count.
   await expect(grid.locator('.vgs-reminders .vgs-related-row').filter({ visible: true })).toHaveCount(3);
   await expect(grid.locator('.vgs-reminders .vgs-rem-stat')).toHaveText(['3 dziś']);
