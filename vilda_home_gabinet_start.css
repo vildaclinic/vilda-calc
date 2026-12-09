@@ -362,6 +362,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   --vgs-line: #d9e4e6;
   --vgs-inset: var(--space-1-25);
   --vgs-hover: #f0f7f7;
+  --vgs-noshow: #c2271d;
   width: 100%;
   margin: 0;
   display: block;
@@ -572,6 +573,21 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
+/* P-DZISIEJSZE-WIZYTY-STATUS: the marks follow the Terminarz, grey for done
+   and its red for a no-show. The mark takes the place of „Nowa wizyta”. */
+.vgs-office .vgs-visit-status {
+  grid-area: action;
+  justify-self: end;
+  color: var(--vgs-muted);
+  font-size: .875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.vgs-office .vgs-appointment > .vgs-visit-status:has(+ button) { grid-area: 2 / 3; }
+.vgs-office .vgs-visit-status + button { grid-area: 1 / 3; }
+.vgs-office .vgs-appointment[data-status] :is(.vgs-hour,.vgs-name,.vgs-unlisted,.vgs-reason) { color: var(--vgs-muted); }
+.vgs-office .vgs-appointment[data-status] .vgs-reason { text-decoration: line-through; }
+.vgs-office .vgs-appointment[data-status="noshow"] :is(.vgs-hour,.vgs-name,.vgs-unlisted,.vgs-reason,.vgs-visit-status) { color: var(--vgs-noshow); }
 .vgs-office .vgs-schedule-body[data-scrollable] { max-height: 13rem; overflow-y: auto; scrollbar-gutter: stable; }
 .vgs-office .vgs-schedule-body[data-scrollable]:focus-visible { outline: var(--border-emphasis) solid var(--vgs-link); outline-offset: -3px; }
 .vgs-office .vgs-related-list { padding-inline: var(--vgs-inset); }
@@ -647,7 +663,8 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
 @container vgs-office (max-width: 430px) {
   .vgs-office .vgs-appointment { grid-template-columns: 2.8rem minmax(0,1fr) auto; column-gap: var(--space-0-45); }
   .vgs-office .vgs-appointment .vgs-reason { grid-column: 2 / -1; }
-  .vgs-office .vgs-appointment > button { grid-row: 1; }
+  .vgs-office .vgs-appointment > :is(button,.vgs-visit-status) { grid-row: 1; }
+  .vgs-office .vgs-appointment > .vgs-visit-status:has(+ button) { grid-area: 3 / 2 / 4 / -1; justify-self: start; }
   .vgs-office .vgs-appointment .vgs-hour { align-self: start; padding-top: .72rem; }
 }
 @container vgs-office (max-width: 420px) {
@@ -661,6 +678,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
     grid-template-columns: 2.8rem minmax(0,1fr);
     grid-template-areas: 'time person' '. reason' '. action';
   }
-  .vgs-office .vgs-appointment > button { grid-row: 3; justify-self: start; margin-top: .2rem; }
+  .vgs-office .vgs-appointment > :is(button,.vgs-visit-status) { grid-area: auto / 2; grid-row: 3; justify-self: start; margin-top: .2rem; }
+  .vgs-office .vgs-appointment > .vgs-visit-status:has(+ button) { grid-row: 4; }
   .vgs-office .vgs-appointment .vgs-hour { padding-top: .125rem; }
 }

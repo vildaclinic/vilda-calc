@@ -178,7 +178,7 @@
     const name = header.name || [header.lastName, header.firstName].filter(Boolean).join(' ') || 'Pacjent bez nazwiska';
     const dob = header.dobISO || '';
     const visitName = header.visitHeaderName || '';
-    return {id: record.patientId, name, visitName, dob, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
+    return {id: record.patientId, name, visitName, dob, sex: header.sex === 'F' ? 'F' : '', saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
   }
 
   function initials(name) {
@@ -365,6 +365,11 @@
     care: {name: 'Plany opieki', empty: 'Brak otwartych planów opieki.'}
   };
   const relatedPreviewRows = 2;
+  // The Terminarz marks a visit as done or as a no-show; a no-show wins, as there.
+  function visitStatus(entry) {
+    return entry.noShowAtISO ? 'noshow' : entry.completedAtISO ? 'done' : '';
+  }
+  const visitStatusLabels = {done:'wykonana', noshow:'nie zgłosił się'};
   const visibleAppointmentRows = 3;
   const visibleRecentPatients = 3;
   const searchBatchSize = 24;
@@ -835,8 +840,17 @@
       if (badge.hidden) badge.parentElement.removeAttribute('aria-describedby');
       else badge.parentElement.setAttribute('aria-describedby',badge.id);
     }
-    function showScheduleCount(value) {
+    function showScheduleCount(value, waiting = value) {
       showCount('schedule',value);
+      const badge = get('.vgs-schedule .vgs-count');
+      if (value != null) badge.textContent = String(waiting);
+      if (value != null && waiting !== value) {
+        // Once a visit is marked, the count of visits still to be seen is shown
+        // also for a short day.
+        badge.setAttribute('aria-label','Do przyjęcia: ' + waiting);
+        badge.hidden = false;
+        badge.parentElement.setAttribute('aria-describedby',badge.id);
+      } else badge.removeAttribute('aria-label');
       const scrollable = value > visibleAppointmentRows;
       schedule.toggleAttribute('data-scrollable',scrollable);
       if (scrollable) {
@@ -908,20 +922,40 @@
       body.append(list);
       if (notice) body.append(notice);
     }
+    // P-DZISIEJSZE-WIZYTY-STATUS: a visit marked in the Terminarz keeps its row
+    // and shows the mark. A handled visit offers no new visit; an open one
+    // can still be continued. The count shows visits still to be seen.
     function renderSchedule(rows) {
       schedule.replaceChildren();
       const visits = rows.filter(row => isAppointment(row) && !row.isActivity && String(row.dueDateISO).slice(0,10) === day);
-      showScheduleCount(visits.length);
+      showScheduleCount(visits.length,visits.filter(visit => !visitStatus(visit)).length);
       visits.sort((a,b) => (a.dueTime || '99:99').localeCompare(b.dueTime || '99:99'));
       if (!visits.length) { schedule.append(element('p','vgs-empty','Brak wizyt zaplanowanych na dziś.')); return; }
+      let next = null;
       for (const visit of visits) {
-        const patient = patients.get(visit.patientId);
+        const patient = patients.get(visit.patientId), status = visitStatus(visit);
         const row = element('div','vgs-appointment');
         row.append(element('span','vgs-hour',visit.dueTime || 'Cały dzień'));
         row.append(patient ? identity(patient,false) : element('strong','vgs-unlisted',visit.patientName || 'Pacjent spoza kartoteki'));
         row.append(element('span','vgs-reason',visit.title || ''));
-        if (patient) row.append(visitAction(patient));
+        if (status) {
+          row.dataset.status = status;
+          const mark = element('span','vgs-visit-status',status === 'noshow' && patient?.sex === 'F' ? 'nie zgłosiła się' : visitStatusLabels[status]);
+          if (status === 'done') {
+            const tick = element('span','','✓ ');
+            tick.setAttribute('aria-hidden','true');
+            mark.prepend(tick);
+          }
+          row.append(mark);
+        } else next ??= row;
+        const open = patient && ['new','edit'].includes(w.VildaHomeEncounter?.state(patient.id)?.mode);
+        if (patient && (!status || open)) row.append(visitAction(patient));
         schedule.append(row);
+      }
+      // A long day scrolls; start at the first visit that is still to be seen.
+      if (next && schedule.hasAttribute('data-scrollable')) {
+        schedule.scrollTop = 0;
+        schedule.scrollTop = next.getBoundingClientRect().top - schedule.firstElementChild.getBoundingClientRect().top;
       }
     }
     function updateDate() {
