@@ -37489,7 +37489,7 @@ Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartote
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
-## Gabinet na komputerze: strona nie przewija się pod stopkę, gdy przypomnień jest więcej, niż widać w kaflu (P-PRZYPOMNIENIA-PRZEWIJANIE, SW 1.1.723, `vilda_home_gabinet_start.css` 18, 2026-12-09)
+## Gabinet na komputerze: strona nie przewija się pod stopkę, gdy przypomnień jest więcej, niż widać w kaflu (P-PRZYPOMNIENIA-PRZEWIJANIE, SW 1.1.724, `vilda_home_gabinet_start.css` 18, 2026-12-09)
 
 **Zmiana kliniczna: NIE.** Wyniki, progi, normy, treść przypomnień i ich zapis bez zmian. Wygląd kafli bez zmian (zrzut 1560×880 przed i po poprawce identyczny co do piksela).
 
@@ -37513,7 +37513,7 @@ Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysoko
 
 **Testy.** `tests/e2e/home-gabinet-przypomnienia-kafel.spec.mjs`, „komputer: ukryte wiersze przypomnień nie wydłużają strony Gabinetu”: przy 1560×880, 1440×812 i 1920×1080 strona nie ma przewijania, a lista w kaflu ma; przy 1280×720 dokument kończy się na stopce. Na kodzie sprzed poprawki test nie przechodzi (168 px przy 1560×880).
 
-**Wersje.** `vilda_home_gabinet_start.css` 18 (pakiet UI wizyt przebudowany); SW 1.1.722 → 1.1.723.
+**Wersje.** `vilda_home_gabinet_start.css` 18 (pakiet UI wizyt przebudowany); SW 1.1.723 → 1.1.724.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
