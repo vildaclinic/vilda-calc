@@ -195,7 +195,10 @@
     check: '<path d="M20 6 9 17l-5-5"/>',
     pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
     eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
-    draft: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M8.5 13h7m-7 4h4.5"/>'
+    draft: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M8.5 13h7m-7 4h4.5"/>',
+    phone: '<path d="M5.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 7 7l1.5-2 4 1.5v3a1.5 1.5 0 0 1-1.5 1.5A16.5 16.5 0 0 1 4 5a1.5 1.5 0 0 1 1.5-1.5z"/>',
+    flask: '<path d="M9 3h6m-5 0v6l-5 9.5A1.5 1.5 0 0 0 6.3 21h11.4a1.5 1.5 0 0 0 1.3-2.5L14 9V3M7.5 15h9"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zm4 4a2 2 0 0 0 4 0"/>'
   };
 
   function icon(key) {
@@ -364,7 +367,7 @@
     reminders: {name: 'Przypomnienia', empty: 'Brak przypomnień na dziś i zaległych.'},
     care: {name: 'Plany opieki', empty: 'Brak otwartych planów opieki.'}
   };
-  const relatedPreviewRows = 2;
+  const relatedPreviewRows = 2, mobileReminderRows = 5;
   // The Terminarz marks a visit as done or as a no-show; a no-show wins, as there.
   function visitStatus(entry) {
     return entry.noShowAtISO ? 'noshow' : entry.completedAtISO ? 'done' : '';
@@ -388,6 +391,13 @@
       sectionHeading(key,sections[key].name,'vgs-' + key + '-title') + '<div class="vgs-related-body" aria-live="polite"></div></section>';
   }
 
+  // P-PRZYPOMNIENIA-KAFEL (podgląd): the kind of a reminder, as the Reminders dialog names it.
+  const reminderKinds = {
+    'reminder-task': ['clipboard','Sprawa do wykonania'], 'reminder-contact': ['phone','Kontakt z pacjentem'],
+    'reminder-exam': ['flask','Organizacja badania'], 'wynik-badania': ['flask','Oczekujący wynik'],
+    followup: ['calendar','Kontrola / wizyta'], observation: ['calendar','Obserwacja'], treatment: ['calendar','Leczenie'],
+    procedura: ['calendar','Procedura'], duty: ['calendar','Dyżur'], clinic: ['calendar','Poradnia'], 'clinic-nfz': ['calendar','Poradnia NFZ']
+  };
   function reminderRows(groups, day) {
     const rows = [];
     for (const group of groups) {
@@ -396,9 +406,10 @@
         if (!dateLabel(due) || due > day || note.category === 'absence' || note.careContext?.role === 'decision' ||
             due === day && !group.isActivity && isAppointment(note)) continue;
         const late = Math.round((Date.parse(day) - Date.parse(due)) / 86400000);
+        const [kindIcon, kindLabel] = reminderKinds[note.category] || ['bell','Inne'];
         rows.push({patientId: group.patientId, name: group.patientName || (group.isActivity ? 'Aktywność' : 'Osoba spoza kartoteki'),
           global: group.isActivity || group.isExternal, title: note.title || 'Przypomnienie',
-          context: {section:'reminders', noteId:note.id}, due, time:note.dueTime || '',
+          context: {section:'reminders', noteId:note.id}, due, time:note.dueTime || '', late, kindIcon, kindLabel,
           status: late ? late === 1 ? '1 dzień po terminie' : late + ' dni po terminie' : 'Dziś',
           tone: late ? 'overdue' : 'today'});
       }
@@ -879,9 +890,63 @@
       button.onclick = () => openAll(button.dataset.all);
       button.disabled = !options.onAll;
     }
+    // P-PRZYPOMNIENIA-KAFEL (podgląd): today first, then the most recent overdue.
+    function renderReminders(body, rows) {
+      const today = rows.filter(row => !row.late).sort((a,b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      const overdue = rows.filter(row => row.late).sort((a,b) => a.late - b.late || a.time.localeCompare(b.time));
+      const summary = element('span','vgs-rem-summary');
+      for (const [tone, count, label] of [['today',today.length,'dziś'],['overdue',overdue.length,'po terminie']]) {
+        if (!count) continue;
+        const stat = element('span','vgs-rem-stat'); stat.dataset.tone = tone;
+        stat.append(element('strong','',String(count)),' ' + label); summary.append(stat);
+      }
+      get('.vgs-reminders .vgs-heading-row').append(summary);
+      const scroll = element('div','vgs-rem-scroll');
+      let shown = 0;
+      for (const [label, group] of [['Dziś',today],['Po terminie',overdue]]) {
+        if (!group.length) continue;
+        const list = element('ul','vgs-related-list vgs-rem-list'), heading = element('p','vgs-rem-group',label);
+        // On a phone the card lists the first five; the rest are in the Reminders dialog.
+        if (shown >= mobileReminderRows) heading.dataset.extra = '';
+        for (const row of group) {
+          const item = reminderItem(row);
+          if (++shown > mobileReminderRows) item.dataset.extra = '';
+          list.append(item);
+        }
+        scroll.append(heading,list);
+      }
+      const all = element('button','vgs-rem-all','Wszystkie przypomnienia (' + rows.length + ')');
+      all.type = 'button'; all.insertAdjacentHTML('beforeend',icon('chevron'));
+      all.onclick = () => openAll('reminders');
+      body.append(scroll,all);
+    }
+    function reminderItem(row) {
+      const item = element('li','vgs-rem-item'), record = !row.global && patients.get(row.patientId);
+      item.dataset.tone = row.tone;
+      const kind = element('span','vgs-rem-kind'); kind.dataset.kind = row.kindIcon; kind.title = row.kindLabel;
+      kind.insertAdjacentHTML('beforeend',icon(row.kindIcon));
+      const button = element('button','vgs-related-row'); button.type = 'button';
+      button.disabled = !record && !options.onAll;
+      button.onclick = () => record ? select(record,'overview',row.context) : openAll('reminders',row.context);
+      const top = element('span','vgs-row-top'), badge = element('span','vgs-when',row.late ? row.status : row.time || 'Dziś');
+      badge.dataset.tone = row.tone;
+      if (row.late) badge.title = 'Termin: ' + dateLabel(row.due);
+      top.append(element('span','vgs-who',record?.name || row.name || 'Pacjent'),badge);
+      const title = element('span','vgs-row-title',row.title); title.title = row.title;
+      button.append(top,title,element('span','vgs-sr',row.kindLabel + (row.late ? ', termin ' + dateLabel(row.due) : '')));
+      const actions = element('span','vgs-rem-actions');
+      for (const [name, label] of [['check','Oznacz jako wykonane'],['clock','Przełóż termin']]) {
+        const action = element('button','vgs-rem-action'); action.type = 'button'; action.title = label;
+        action.setAttribute('aria-label',label + ': ' + row.title);
+        action.insertAdjacentHTML('beforeend',icon(name)); actions.append(action);
+      }
+      item.append(kind,button,actions);
+      return item;
+    }
     function renderRelated(key, result) {
       const body = get('.vgs-' + key + ' .vgs-related-body');
       body.replaceChildren();
+      get('.vgs-' + key + ' .vgs-rem-summary')?.remove();
       if (w.VildaRemindersPrivacy?.isHidden()) {
         showCount(key,null);
         body.append(element('p','vgs-empty','Treść jest ukryta.'));
@@ -899,8 +964,10 @@
         notice = element('p','vgs-empty',unreadableText(skipped));
         notice.dataset.unreadablePatients = String(skipped);
       }
-      showCount(key,rows.length);
+      // P-PRZYPOMNIENIA-KAFEL (podgląd): the summary chips replace the header count.
+      showCount(key,key === 'reminders' ? null : rows.length);
       if (!rows.length) { body.append(notice || element('p','vgs-empty',sections[key].empty)); return; }
+      if (key === 'reminders') { renderReminders(body,rows); if (notice) body.append(notice); return; }
       const list = element('ul','vgs-related-list');
       for (const row of rows.slice(0,relatedPreviewRows)) {
         const item = element('li'), record = !row.global && patients.get(row.patientId);

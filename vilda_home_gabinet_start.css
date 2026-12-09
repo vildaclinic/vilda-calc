@@ -278,6 +278,25 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   flex: 1 0 0px;
   padding-bottom: clamp(2px,calc(10dvh - 3rem),var(--chrome-form-gap));
 }
+/* P-PRZYPOMNIENIA-KAFEL (podgląd): the Gabinet page fills the window like the Start page. */
+@media (min-width: 992px) {
+  html.vilda-form-layout:not(.vilda-embedded,.vilda-phone) body > .desktop-layout:has(> [data-vhome-screen="office"]) {
+    container: vgs-office-page / inline-size;
+    flex: 1 0 0px;
+  }
+}
+html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="office"]) {
+  container: vgs-office-page / inline-size;
+  flex: 1 0 0px;
+}
+@container vgs-office-page (min-width: 0px) {
+  .main-content[data-vhome-screen="office"] { display: flex; flex-direction: column; min-height: 100%; }
+  [data-vhome-screen="office"] #vhomeGabinet:not([hidden]) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  [data-vhome-screen="office"] #vhomeGabinetStart:not([hidden]) { flex: 1 0 auto; display: grid; }
+  [data-vhome-screen="office"] .vhome-gabinet-start { display: grid; }
+  :host > .vgs-office:not([hidden]) { display: flex; flex-direction: column; gap: 0; }
+  .vgs-office > .vgs-office-grid { flex: 1 0 auto; }
+}
 @container vgs-desktop (min-width: 0px) {
   .main-content[data-vhome-screen="start"] {
     display: flex;
@@ -630,6 +649,38 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
 .vgs-office .vgs-when[data-tone="overdue"] { color: #9b3340; }
 .vgs-office .vgs-when[data-tone="today"] { color: #875615; }
 .vgs-office .vgs-box .vgs-empty { padding: var(--space-12px) var(--vgs-inset); font-size: .9375rem; }
+/* P-PRZYPOMNIENIA-KAFEL (podgląd): the card keeps the grid's row height and scrolls inside. */
+.vgs-office .vgs-reminders .vgs-heading-row { flex-wrap: wrap; row-gap: 0; }
+.vgs-office .vgs-reminders .vgs-heading-row h2 { flex: 0 0 auto; }
+.vgs-office .vgs-rem-summary { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: .35rem; margin-inline-start: auto; padding-inline-end: var(--vgs-inset); }
+.vgs-office .vgs-rem-stat { display: inline-flex; align-items: baseline; gap: .25rem; padding: .15rem .6rem; border-radius: var(--radius-pill); font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+.vgs-office .vgs-rem-stat strong { font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.vgs-office .vgs-rem-stat[data-tone="today"], .vgs-office .vgs-rem-item .vgs-when[data-tone="today"] { background: #fbf3e4; color: #875615; }
+.vgs-office .vgs-rem-stat[data-tone="overdue"], .vgs-office .vgs-rem-item .vgs-when[data-tone="overdue"] { background: #fbecee; color: #9b3340; }
+.vgs-office .vgs-reminders .vgs-related-body:has(.vgs-rem-scroll) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+.vgs-office .vgs-rem-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; contain: size; scrollbar-gutter: stable; }
+.vgs-office .vgs-rem-group { position: sticky; top: 0; z-index: 1; margin: 0; padding: .3rem var(--vgs-inset) .15rem; background: #fff; color: var(--vgs-muted); font-size: .6875rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.vgs-office .vgs-rem-list + .vgs-rem-group { margin-top: .35rem; }
+.vgs-office .vgs-rem-item { display: grid; grid-template-columns: 2rem minmax(0,1fr) auto; align-items: center; column-gap: var(--space-0-5); }
+.vgs-office .vgs-rem-item > .vgs-related-row { padding-block: .45rem; }
+.vgs-office .vgs-rem-kind { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: 50%; background: #edf7f6; color: #087e83; }
+.vgs-office .vgs-rem-kind[data-kind="phone"] { background: #eaf1fb; color: #2f5d9e; }
+.vgs-office .vgs-rem-kind[data-kind="flask"] { background: #efeefb; color: #4b46a8; }
+.vgs-office .vgs-rem-kind[data-kind="calendar"] { background: #f1f4f5; color: #486068; }
+.vgs-office .vgs-rem-kind svg { width: 1rem; height: 1rem; }
+.vgs-office .vgs-rem-item .vgs-row-top { align-items: center; }
+.vgs-office .vgs-rem-item .vgs-when { padding: .05rem .5rem; border-radius: var(--radius-pill); font-size: .8125rem; }
+.vgs-office .vgs-rem-item .vgs-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.vgs-office .vgs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vgs-office .vgs-rem-actions { display: flex; gap: .3rem; }
+.vgs-office .vgs-rem-action { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; min-height: 0; padding: 0; border: var(--border-hairline) solid var(--vgs-line); border-radius: .6rem; background: #fff; color: var(--vgs-link); }
+.vgs-office .vgs-rem-action svg { width: 1.05rem; height: 1.05rem; }
+.vgs-office .vgs-rem-action:hover { background: var(--vgs-hover); }
+:host > :where(.vgs-office) .vgs-rem-item button.vgs-related-row:hover { background: transparent; }
+.vgs-office .vgs-rem-item:has(> button.vgs-related-row:hover) { background: var(--vgs-hover); }
+.vgs-office .vgs-rem-all { display: inline-flex; flex: none; align-items: center; gap: .2rem; align-self: flex-start; min-height: 2.75rem; margin: 0 var(--vgs-inset); padding: 0; border: 0; background: transparent; color: var(--vgs-link); font-size: .875rem; font-weight: 620; }
+.vgs-office .vgs-rem-all svg { width: .95rem; height: .95rem; }
+@media (any-pointer: coarse) { .vgs-office .vgs-rem-action { width: 2.75rem; height: 2.75rem; } }
 .vgs-office .vgs-recent-message .vgs-empty { padding: 0; }
 .vgs-office .vgs-person small { font-size: .9375rem; }
 @container vgs-office (max-width: 45rem) {
@@ -647,6 +698,11 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   .vgs-office .vgs-heading-row { --vgs-heading-height: 3.25rem; }
   .vgs-office .vgs-recent { padding-top: var(--space-0-65); }
   .vgs-office .vgs-schedule-body[data-scrollable] { max-height: none; overflow: visible; }
+  .vgs-office .vgs-reminders .vgs-related-body:has(.vgs-rem-scroll) { flex: none; }
+  .vgs-office .vgs-rem-summary { flex-basis: 100%; justify-content: flex-start; margin: -.35rem 0 .25rem; padding-inline: var(--vgs-inset); }
+  .vgs-office .vgs-rem-scroll { flex: none; overflow: visible; contain: none; }
+  .vgs-office .vgs-rem-item .vgs-row-title { white-space: normal; overflow-wrap: anywhere; }
+  .vgs-office .vgs-rem-scroll [data-extra] { display: none; }
 }
 @container vgs-office (max-width: 26.875rem) {
   .vgs-office .vgs-recent ul {
