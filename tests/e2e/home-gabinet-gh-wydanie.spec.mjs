@@ -241,25 +241,39 @@ test('formularz w stanie przejściowym: masa znika bez zmiany pola przez lekarza
   await expect(gw.locator('.vpt-gw-nomass')).toHaveText('Uzupełnij masę w pomiarze tej wizyty (Analiza).', { timeout: 2_000 });
 });
 
-test('stan trwały bez masy po ponownych odczytach: blok niższy, a przycisk punktów leczenia z fokusem zostaje w miejscu', async ({ page }) => {
+test('stan trwały bez masy po ponownych odczytach: blok niższy, a element z fokusem w punktach leczenia zostaje w miejscu', async ({ page }) => {
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Kotwica' });
   await newVisit(frame, id);
   const gw = frame.locator(GW);
   await expect(gw.locator('[data-gw="preparat"]')).toBeVisible();
   const add = frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
-  await add.evaluate(node => node.scrollIntoView({ block: 'center' }));
+  await add.evaluate(node => node.scrollIntoView({ block: 'center', behavior: 'instant' }));
   await add.focus();
-  const top = () => add.evaluate(node => Math.round(node.getBoundingClientRect().top));
-  const before = await top(), heightBefore = await gw.evaluate(node => node.getBoundingClientRect().height);
+  const heightBefore = await gw.evaluate(node => node.getBoundingClientRect().height);
   // Masa znika z formularza bez zdarzenia lekarza; blok czyta formularz ponownie (20 × 300 ms), potem bierze go, jaki jest.
+  // Blok punktów reaguje na brak masy po swojemu (przycisk nieaktywny, fokus na tytule bloku) — pomiar w chwili zmiany
+  // bloku dawki: element z fokusem w ostatniej klatce przed nią i zaraz po niej (po przewinięciu wyrównującym).
   await frame.evaluate(() => {
+    window.__gwKotwica = null;
+    let ostatnia = null;
+    const probka = () => {
+      const a = document.activeElement;
+      ostatnia = a && a !== document.body ? { el: a, top: a.getBoundingClientRect().top } : null;
+      if (!window.__gwKotwica) requestAnimationFrame(probka);
+    };
+    requestAnimationFrame(probka);
+    new MutationObserver(() => {
+      if (window.__gwKotwica || !document.querySelector('.vpt-gw .vpt-gw-nomass')) return;
+      const a = document.activeElement;
+      window.__gwKotwica = { tenSam: !!ostatnia && ostatnia.el === a, wPunktach: !!a?.closest('.vpt-ghp'),
+        przesuniecie: ostatnia && a ? Math.round(a.getBoundingClientRect().top - ostatnia.top) : null };
+    }).observe(document.querySelector('.vhome-native-patient-card'), { childList: true, subtree: true });
     document.getElementById('weight').value = '';
     document.dispatchEvent(new CustomEvent('vilda:visit-gh-calculation-changed'));
   });
   await expect(gw.locator('.vpt-gw-nomass')).toBeVisible({ timeout: 15_000 });
   expect(await gw.evaluate(node => node.getBoundingClientRect().height)).toBeLessThan(heightBefore - 100);
-  await expect(add).toBeFocused();
-  expect(Math.abs(await top() - before), 'przycisk z fokusem w tym samym miejscu').toBeLessThanOrEqual(1);
+  expect(await frame.evaluate(() => window.__gwKotwica)).toEqual({ tenSam: true, wPunktach: true, przesuniecie: 0 });
 });
 
 test('„Zaplanuj kontrolę”: okno z terminem z okresu, „Dodaj do Terminarza” zapisuje wizytę kontrolną; fokus wraca na przycisk', async ({ page }) => {

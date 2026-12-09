@@ -49169,7 +49169,8 @@ poza blokiem kasuje). Blok przelicza się przy `vilda:visit-gh-calculation-chang
 `#ageMonths`; `vilda:user-state-cleared` czyści stany i zamyka okno. Blok stoi nad „Punktami leczenia”, a Karta ma
 wyłączone kotwiczenie przewijania (`overflow-anchor: none`): zmiana wysokości bloku bez działania lekarza w bloku (odczyt
 formularza, stan przejściowy, przebudowa widoku) przewija najbliższy przewijany kontener o tyle, o ile przesunął się
-element z fokusem pod blokiem (np. przycisk albo komunikat bloku punktów po poprawce), więc ten element zostaje w miejscu.
+element z fokusem pod blokiem (np. przycisk albo komunikat bloku punktów po poprawce), bez animacji (`behavior: 'instant'`,
+arkusz ma `scroll-behavior: smooth`), więc ten element zostaje w miejscu.
 
 **Rozstrzygnięcia wykonawcy (do odbioru właściciela).** Notka zaokrąglenia zostaje (DocPro ją pokazuje); okres z wybranej
 daty odtwarza się po ponownym otwarciu jako liczba dni; potwierdzenia i ostrzeżenia w bloku (`role=status`, jak na

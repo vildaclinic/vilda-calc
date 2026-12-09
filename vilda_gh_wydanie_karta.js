@@ -583,8 +583,9 @@
     if (!kotwica || !kotwica.isConnected) return;
     var delta = kotwica.getBoundingClientRect().top - przed;
     if (Math.abs(delta) < 1) return;
+    // Bez animacji (arkusz może mieć scroll-behavior: smooth) — element nie „odpływa” na chwilę.
     var p = przewijany(kotwica);
-    if (p) p.scrollTop += delta; else w.scrollBy(0, delta);
+    if (p) p.scrollTo({ top: p.scrollTop + delta, behavior: 'instant' }); else w.scrollBy({ top: delta, behavior: 'instant' });
   }
   function przewijany(el) {
     for (var n = el.parentElement; n && n !== d.body && n !== d.documentElement; n = n.parentElement) {

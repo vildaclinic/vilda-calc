@@ -118,7 +118,7 @@ async function clickPlainTextOutsideBlock(frame) {
     };
     let found = candidates.find(inView);
     for (const node of found ? [] : candidates) {
-      node.scrollIntoView({ block: 'center' });
+      node.scrollIntoView({ block: 'center', behavior: 'instant' });
       if (inView(node)) { found = node; break; }
     }
     if (found) found.dataset.ghpPlainText = '';
@@ -796,7 +796,7 @@ test('pamięć fokusu bloku kończy się po kliknięciu poza blokiem: przebudowa
     };
     let found = candidates.find(inView);
     for (const node of found ? [] : candidates) {
-      node.scrollIntoView({ block: 'center' });
+      node.scrollIntoView({ block: 'center', behavior: 'instant' });
       if (inView(node)) { found = node; break; }
     }
     if (found) found.dataset.ghpPlainText = '';
