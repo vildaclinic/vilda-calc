@@ -10,7 +10,8 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 const uiTimeout = 90_000;
 const launcher = frame => frame.locator('#vhomeGabinetStart [data-entry="office"]');
-const recentRows = frame => frame.locator('#vhomeGabinetStart button.vgs-recent-row');
+// P-OSTATNIO-PRZYJECI-6: the measured three are the first row; a tall window adds a second one.
+const recentRows = frame => frame.locator('#vhomeGabinetStart li:not([data-second-row]) > button.vgs-recent-row');
 
 async function navigateMenu(page, href, title) {
   const menu = await visibleChromeMenu(page);

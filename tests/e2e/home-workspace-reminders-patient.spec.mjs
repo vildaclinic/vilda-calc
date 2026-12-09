@@ -582,7 +582,8 @@ test('Gabinet start lists the readable reminders and one sentence when another p
   await expect(reminders.locator('[data-unreadable-patients]')).toHaveCount(0);
 
   // Open A from the Gabinet reminder while every record is readable.
-  await reminders.getByRole('button', { name: /Fikcyjna A zaległa kontrola/ }).click();
+  // P-PRZYPOMNIENIA-KAFEL: the row opens the record; its quick actions name the reminder too.
+  await reminders.locator('button.vgs-related-row').filter({ hasText: 'Fikcyjna A zaległa kontrola' }).click();
   const host = frame.locator('#vhomePatientOverview #remindersInline');
   await expect(host).toContainText('Fikcyjna A zaległa kontrola');
   await settled(frame);

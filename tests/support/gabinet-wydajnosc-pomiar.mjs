@@ -273,7 +273,9 @@ export async function installGabinetMetrics(page) {
       const result = await frame.waitForFunction(key => {
         if (document.hidden || window.frameElement?.hidden) return;
         const root = document.querySelector('.vhome-gabinet-start')?.shadowRoot;
-        const buttons = root?.querySelectorAll('button.vgs-recent-row[title]');
+        // P-OSTATNIO-PRZYJECI-6: the first row always shows three cards. A second row
+        // of up to three more appears only when the window is tall enough for it.
+        const buttons = root?.querySelectorAll('li:not([data-second-row]) > button.vgs-recent-row[title]');
         if (buttons?.length !== 3) return;
         for (const button of buttons) {
           if (!button.title || !button.querySelector('time')?.dateTime || !button.getClientRects().length ||
