@@ -127,8 +127,13 @@
     return d instanceof Date && !isNaN(d.getTime())
       ? d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0') : '';
   }
-  // Notatki modułu zaleceń są kontrolowanym HTML (VildaGhZalecenia); blok w Karcie pokazuje ich tekst.
-  function tekstZHtml(html) { return String(html || '').replace(/<[^>]*>/g, '').replace(/&nbsp;/g, NBSP); }
+  // Notatki modułu zaleceń są kontrolowanym HTML (VildaGhZalecenia); blok w Karcie pokazuje ich tekst (textContent).
+  // Znaczniki usuwane do skutku (żaden nie powstaje ze sklejenia resztek), potem pozostałe „<” i „>”.
+  function tekstZHtml(html) {
+    var t = String(html || ''), poprzedni;
+    do { poprzedni = t; t = t.replace(/<[^<>]*>/g, ''); } while (t !== poprzedni);
+    return t.replace(/[<>]/g, '').replace(/&nbsp;/g, NBSP);
+  }
 
   // ---- Stan pól (odpowiednik pól karty DocPro i jej zmiennych modułu) ----
   function hasGivenDoseRules(drug) { var m = mod(); return !!(m && m.preparat(drug)); }
