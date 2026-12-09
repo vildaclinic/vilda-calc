@@ -189,9 +189,11 @@ testCzas.describe('Online', () => {
     const section = page.locator(GH);
     await expect(section.locator('.vpt-gh-points-state')).toHaveText('Nie udało się wczytać punktów leczenia. Sprawdź połączenie i spróbuj ponownie.');
     expect(requests).toHaveLength(1);
-    // Reszta sekcji działa: nagłówek z listy, stopka z DocPro, przycisk ponowienia.
+    // Reszta sekcji działa: nagłówek z listy, jeden przycisk ponowienia — blok „Dawka i wydanie leku” (etap 3) zależy od
+    // modułu punktów, więc się chowa, bez drugiego komunikatu i drugiego „Spróbuj ponownie”.
     await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 4 punkty leczenia');
-    await expect(section).toContainText('Dawkę oblicza się w DocPro.');
+    await expect(section.locator('[data-treatment-gh-wydanie]')).toBeHidden();
+    await expect(section.getByRole('button', { name: 'Spróbuj ponownie' })).toHaveCount(1);
     await expect(page.locator(BLOCK)).toHaveCount(0);
     expect(await page.evaluate(m => document.querySelectorAll(`script[src*="${m}"]`).length, MODULE)).toBe(0);
 
@@ -199,6 +201,7 @@ testCzas.describe('Online', () => {
     await section.getByRole('button', { name: 'Spróbuj ponownie' }).click();
     await expect(page.locator(BLOCK)).toBeVisible();
     await expect(page.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 · najnowsze na górze');
+    await expect(section.locator('[data-treatment-gh-wydanie] .vpt-gw')).toBeVisible();
     expect(requests).toHaveLength(2);
     // Przełączenie zakładek nie pobiera modułu ponownie; w dokumencie jest jeden <script>.
     await page.locator(`${NATIVE} .vhome-b1-nav [data-tab="antro"]`).click();

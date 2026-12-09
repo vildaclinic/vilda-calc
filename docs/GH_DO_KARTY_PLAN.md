@@ -5,7 +5,8 @@ krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta za
 2026-12-02, rata 1 (reguły i dane) scalona (#1185); rata 2 (lista punktów, „Dodaj punkt z tej wizyty”, Włączenie) scalona
 (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bloku bez linków wizyty
 (decyzja właściciela 2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (zasady dokumentacji medycznej,
-decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07.**
+decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07, blok „Dawka i wydanie leku”
+w Karcie — PR z 2026-12-09 (do odbioru).**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -328,6 +329,19 @@ z pomiarów:
   przechowywania i odtwarzania ustala się z właścicielem przed kodowaniem etapu 3. Jedno spostrzeżenie z tego obszaru
   wykonawca przekazał właścicielowi poza repozytorium (`SECURITY.md`).
 
+**Wykonanie etapu 3 (2026-12-09, P-GH-WYDANIE-KARTA, do odbioru właściciela).** Makieta zaakceptowana 2026-12-07
+(wariant B, decyzje sD z 2026-12-06 oraz sQ i sE z 2026-12-07) zastąpiła osadzanie kalkulatora DocPro. Zamiast
+`ensureMounted()` jest zwarty blok „Dawka i wydanie leku” pod kaflami: model `vilda_gh_wydanie.js` (bez DOM, przeniesione
+1:1 reguły `gh_igf_therapy.js`; test różnicowy `tests/unit/gh-wydanie-siatka.test.mjs` odtwarza wszystkie 651 przypadków
+zamrożonej siatki) i widok `vilda_gh_wydanie_karta.js` (paczka interfejsu wizyt, ładowany na żądanie). Wymagania
+z pomiarów wyżej: cykl życia — wartości w pamięci strony, blok rysuje się na nowo po każdej przebudowie Karty i wraca do
+pola z fokusem; zakładki „Monitorowanie” nie ma; program i preparat z bieżącego kursu (`programPozaEdycji` modułu
+punktów, ta sama reguła co monitor DocPro); masa i data pomiaru w nagłówku bloku, komunikat o braku masy wskazuje
+Analizę; „Tylko odczyt” — podgląd bez zapisu; zapis obliczenia w wizycie strony głównej (`setVisitGhCalculation`)
+działa — sprawdza go E2E; cele dotyku 44 px. „Dodaj punkt z tej wizyty” → Kontynuacja bierze dawkę z obliczenia (E3).
+Kalkulator DocPro zostaje bez zmian do etapu 5. Opis: `docs/PATIENT_TREATMENT.md`, rejestr: `docs/clinical/ALGORITHMS.md`,
+P-GH-WYDANIE-KARTA.
+
 ### Etap 4 — punkty leczenia w Karcie
 
 - **Nie ładujemy obecnego monitora na `index.html`.** Jego kopia wierszy pomiarów i mostek punktów na stronie głównej
@@ -345,7 +359,8 @@ z pomiarów:
   2. przyciski przy liście punktów; krótka lista (3 ostatnie i „pokaż wszystkie”) wchodzi do Karty już w 4a;
   3. Kontynuacja domyślnie zaznaczona; w polu dawki ostatnia podawana; przy Włączeniu pole puste;
   4. wynik IGF-1 domyślnie zwinięty;
-  5. stopka „Dawkę oblicza się w DocPro.” tylko do etapu 3, link do DocPro do etapu 5;
+  5. stopka „Dawkę oblicza się w DocPro.” tylko do etapu 3, link do DocPro do etapu 5 (etap 3: stopka zostaje tylko
+     tam, gdzie bloku dawki nie ma — Karta w oknie i pacjent bez punktów);
   6. dwa sposoby dodania: „z tej wizyty” (pomiar z otwartej wizyty) i „punkt wsteczny” (pomiar wpisany ręcznie,
      bez tworzenia wizyty, z „Zapisz i dodaj kolejny” i „Wybierz z historii pomiarów”);
   7. edycja każdego punktu (wszystkie pola, także wiek, wzrost i masa — punkt nie jest powiązany z wizytą)

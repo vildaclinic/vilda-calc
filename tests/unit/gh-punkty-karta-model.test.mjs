@@ -398,7 +398,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'kopiaPunktu', 'prawdziwyPomiar', 'planKopii', 'lustraPomiaru', 'zdanieKopii',
       // Decyzje właściciela 2026-12-08 (R-02: unieważnienie punktu z wcześniejszej wizyty).
       'wczesniejszePunkty', 'ocenUniewaznienia', 'tekstUniewaznienia', 'ocenPrzyczyne', 'idNotatkiUniewaznienia',
-      'notatkaUniewaznienia', 'odczytajUniewaznienie', 'uniewaznioneNaLiscie', 'trescNotatkiUniewaznienia', 'tekstPrzyczyny']);
+      'notatkaUniewaznienia', 'odczytajUniewaznienie', 'uniewaznioneNaLiscie', 'trescNotatkiUniewaznienia', 'tekstPrzyczyny',
+      // Etap 3 (P-GH-WYDANIE-KARTA): program i preparat bieżącego kursu dla bloku „Dawka i wydanie leku”.
+      'programPozaEdycji']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 

@@ -472,7 +472,20 @@
   // dawka = VildaGhPunkty.podawanaZPunktu (null — pole puste, gdy schematu nie da się przenieść). Włączenie: dawka pusta
   // (decyzja 3); przy wznowieniu program i preparat ostatniego punktu poprzedniego kursu, u pacjenta bez punktów —
   // pierwszy program z danych i jego preparat domyślny.
-  function domyslneFormularza(lista, typ) {
+  // Etap 3 (E3, decyzja właściciela 2026-12-06): Kontynuacja bierze program, preparat i dawkę podawaną z obliczenia tej
+  // wizyty (blok „Dawka i wydanie leku” albo karta DocPro — getVisitGhCalculation), gdy program i preparat są w danych,
+  // a schemat obliczenia jest schematem preparatu; dawka — VildaGhWydanie.podawanaZObliczenia (ta sama jednostka co
+  // podawanaZPunktu). Bez obliczenia albo bez modułu kalkulatora — jak dotąd (ostatni punkt kursu).
+  function zObliczenia(o, P, z) {
+    var Wy = w.VildaGhWydanie;
+    if (!o || typeof o !== 'object' || o.version !== 1 || !Wy || typeof Wy.podawanaZObliczenia !== 'function') return null;
+    if (!P.some(function (x) { return x.kod === o.program; }) || z.Z.preparatyProgramu(z.D, o.program).indexOf(o.drug) < 0) return null;
+    var r = z.E && typeof z.E.preparat === 'function' ? z.E.preparat(o.drug) : null;
+    if (!r || r.schemat !== o.schedule) return null;
+    var podawana = Wy.podawanaZObliczenia(o);
+    return podawana == null ? null : { program: o.program, preparat: o.drug, podawana: podawana };
+  }
+  function domyslneFormularza(lista, typ, obliczenie) {
     var z = zal(), L = obiekty(lista), P = z.D && Array.isArray(z.D.programy) ? z.D.programy : [];
     var kursy = z.G.ghKursy(L), ost = kursy.length ? kursy[kursy.length - 1] : null;
     var ostatni = ostatniKursu(L, ost);
@@ -482,8 +495,17 @@
     var preparat = ostatni && leki.indexOf(ostatni.drug) >= 0 ? ostatni.drug
       : (dane && leki.indexOf(dane.preparatDomyslny) >= 0 ? dane.preparatDomyslny : (leki[0] || ''));
     var podawana = typ === 'start' || !ostatni ? null : z.A.podawanaZPunktu(ostatni, preparat);
+    var zw = typ === 'continue' ? zObliczenia(obliczenie, P, z) : null;
+    if (zw) return { program: zw.program, preparat: zw.preparat, podawana: zw.podawana, ostatni: ostatni, powodPustej: null, zObliczenia: true };
     return { program: prog, preparat: preparat, podawana: podawana, ostatni: typ === 'start' ? null : ostatni,
       powodPustej: typ !== 'start' && ostatni && podawana == null ? TEKSTY.innySchemat : null };
+  }
+  // Obliczenie dawki zapisane w otwartej wizycie (albo czekające na zapis) — null, gdy go nie ma.
+  function obliczenieWizyty() {
+    try {
+      var X = w.VildaDataImportExport, o = X && typeof X.getVisitGhCalculation === 'function' ? X.getVisitGhCalculation() : null;
+      return o && o.version === 1 ? o : null;
+    } catch (e) { return null; }
   }
 
   // Pomiar wizyty ze zrzutu formularza (captureCurrentUserDataReadOnly): wiek, wzrost, masa i wiek kostny TEJ wizyty
@@ -4264,7 +4286,7 @@
 
   function zbudujPola(o, body, stopka) {
     var z = zal(), D = z.D, programy = D.programy;
-    var dom = domyslneFormularza(o.L0, o.typ);
+    var dom = domyslneFormularza(o.L0, o.typ, obliczenieWizyty());
     o.ostatni = dom.ostatni; o.przeniesiona = dom.podawana; o.powodPustej = dom.powodPustej;
     var grid = el('div', 'vpt-ghp-grid');
     o.program = el('select');
@@ -4989,7 +5011,9 @@
       odczytajUniewaznienie: odczytajUniewaznienie,
       uniewaznioneNaLiscie: uniewaznioneNaLiscie,
       trescNotatkiUniewaznienia: trescNotatkiUniewaznienia,
-      tekstPrzyczyny: tekstPrzyczyny
+      tekstPrzyczyny: tekstPrzyczyny,
+      // Etap 3 (blok „Dawka i wydanie leku”): program i preparat bieżącego kursu poza edycją punktu.
+      programPozaEdycji: programPozaEdycji
     })
   });
 })(typeof window !== 'undefined' ? window : null);

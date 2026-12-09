@@ -103,13 +103,24 @@ const cutAfter = async (frame, text) => {
 async function clickPlainTextOutsideBlock(frame) {
   const text = await frame.evaluate(() => {
     document.querySelectorAll('[data-ghp-plain-text]').forEach(node => delete node.dataset.ghpPlainText);
-    const found = [...document.querySelectorAll('.vhome-native-patient-card :is(p, h2, h3, h4, span)')].find(node => {
+    // Sekcja GH (z blokiem „Dawka i wydanie leku”) bywa wyższa niż widok: bez tekstu poza nią w widoku — przewinięcie do
+    // pierwszego takiego tekstu Karty.
+    const candidates = [...document.querySelectorAll('.vhome-native-patient-card :is(p, h2, h3, h4, span)')].filter(node => {
       const rect = node.getBoundingClientRect();
-      if (rect.width < 20 || rect.height < 10 || rect.top < 0 || rect.bottom > innerHeight) return false;
-      if (node.closest('[tabindex], button, a, input, select, textarea, label, dialog, [data-treatment-module="gh-igf"]')) return false;
+      return rect.width >= 20 && rect.height >= 10
+        && !node.closest('[tabindex], button, a, input, select, textarea, label, dialog, [data-treatment-module="gh-igf"]');
+    });
+    const inView = node => {
+      const rect = node.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > innerHeight) return false;
       const hit = document.elementFromPoint(rect.left + 3, rect.top + 3);
       return hit && node.contains(hit) && !hit.closest('[tabindex], button, a, input, select, textarea, label');
-    });
+    };
+    let found = candidates.find(inView);
+    for (const node of found ? [] : candidates) {
+      node.scrollIntoView({ block: 'center' });
+      if (inView(node)) { found = node; break; }
+    }
     if (found) found.dataset.ghpPlainText = '';
     return found ? found.textContent.trim() : null;
   });
@@ -141,7 +152,9 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(block.locator('tbody tr').first()).toContainText('149,0 cm · 38,0 kg');
   await block.getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
   await expect(block.locator('tbody tr')).toHaveCount(4);
-  await expect(section).toContainText('Dawkę oblicza się w DocPro.');
+  // Etap 3: blok „Dawka i wydanie leku” zamiast stopki „Dawkę oblicza się w DocPro.”.
+  await expect(section.locator('[data-treatment-gh-wydanie] .vpt-gw')).toContainText('Dawka i wydanie leku');
+  await expect(section).not.toContainText('Dawkę oblicza się w DocPro.');
   // AuthUI tiles of the shown version (decision 5): unchanged until the visit ends (K5/Q3).
   const tiles = section.locator('.vilda-kl-gh');
   await expect(tiles).toBeVisible();
@@ -768,13 +781,24 @@ test('pamięć fokusu bloku kończy się po kliknięciu poza blokiem: przebudowa
   // A mouse click on plain text of the card outside the block (no focusable ancestor): the focus falls to <body> without
   // focusin.
   const text = await frame.evaluate(() => {
-    const found = [...document.querySelectorAll('.vhome-native-patient-card :is(p, h2, h3, h4, span)')].find(node => {
+    // Sekcja GH (z blokiem „Dawka i wydanie leku”) bywa wyższa niż widok: bez tekstu poza nią w widoku — przewinięcie do
+    // pierwszego takiego tekstu Karty.
+    const candidates = [...document.querySelectorAll('.vhome-native-patient-card :is(p, h2, h3, h4, span)')].filter(node => {
       const rect = node.getBoundingClientRect();
-      if (rect.width < 20 || rect.height < 10 || rect.top < 0 || rect.bottom > innerHeight) return false;
-      if (node.closest('[tabindex], button, a, input, select, textarea, label, dialog, [data-treatment-module="gh-igf"]')) return false;
+      return rect.width >= 20 && rect.height >= 10
+        && !node.closest('[tabindex], button, a, input, select, textarea, label, dialog, [data-treatment-module="gh-igf"]');
+    });
+    const inView = node => {
+      const rect = node.getBoundingClientRect();
+      if (rect.top < 0 || rect.bottom > innerHeight) return false;
       const hit = document.elementFromPoint(rect.left + 3, rect.top + 3);
       return hit && node.contains(hit) && !hit.closest('[tabindex], button, a, input, select, textarea, label');
-    });
+    };
+    let found = candidates.find(inView);
+    for (const node of found ? [] : candidates) {
+      node.scrollIntoView({ block: 'center' });
+      if (inView(node)) { found = node; break; }
+    }
     if (found) found.dataset.ghpPlainText = '';
     return found ? found.textContent.trim() : null;
   });

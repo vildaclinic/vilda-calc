@@ -64,7 +64,9 @@ describe('independent visit UI resources in one verified transport', () => {
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
-    expect(urls).toHaveLength(65);
+    expect(urls).toHaveLength(67);
+    expect(urls).toContain('/vilda_gh_wydanie.js?v=1');
+    expect(urls).toContain('/vilda_gh_wydanie_karta.js?v=1');
     expect(urls).toContain('/vilda_spreadsheet_export.js?v=1');
     expect(urls).toContain('/vilda_patient_record_crypto.js?v=1');
     expect(urls).toContain('/vilda_patient_record_history.js?v=1');
@@ -72,7 +74,7 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_sync_epoch.js?v=4');
     expect(urls).toContain('/vilda_epoch_sync.js?v=6');
     // P-GH-DO-KARTY etap 4a (rata 2): blok punktów leczenia ładowany na żądanie z vilda_patient_treatment_ui.js.
-    expect(urls).toContain('/vilda_gh_punkty_karta.js?v=7');
+    expect(urls).toContain('/vilda_gh_punkty_karta.js?v=8');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=4');
     expect(urls).toContain('/vilda_home_gabinet.css?v=23');
     expect(urls).toContain('/vilda_home_gabinet_start.css?v=15');
@@ -109,8 +111,8 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_home_patient.css?v=2');
     expect(urls).toContain('/vilda_home_patient_native.js?v=27');
     expect(urls).toContain('/vilda_home_patient_native.css?v=16');
-    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=18');
-    expect(urls).toContain('/vilda_patient_treatment_ui.css?v=10');
+    expect(urls).toContain('/vilda_patient_treatment_ui.js?v=19');
+    expect(urls).toContain('/vilda_patient_treatment_ui.css?v=11');
     expect(urls).toContain('/vilda_home_patient_native_note.js?v=3');
     expect(urls).toContain('/vilda_icd10_pl_data.js?v=1');
     expect(urls).toContain('/vilda_icd10_search.js?v=1');

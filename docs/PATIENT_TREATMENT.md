@@ -136,8 +136,10 @@ dawek i niczego nie zapisuje.
 - Pacjent z punktami GH: sekcja jest widoczna od wejścia w „Leczenie”. Pod
   nagłówkiem sekcji stoi dzisiejszy panel („Przegląd | Trend dawki | Analiza”) bez
   przerysowania; jego własny nagłówek jest ukryty stylem. Pod panelem — blok
-  „Punkty leczenia” (etap 4a, rata 2, niżej). Stopka: „Dawkę oblicza się w DocPro.”
-  i „Przejdź do DocPro”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną
+  „Dawka i wydanie leku” (etap 3, niżej; tylko w Karcie w Gabinecie) i blok
+  „Punkty leczenia” (etap 4a, rata 2, niżej). Stopka: „Przejdź do DocPro”; tam, gdzie
+  bloku dawki nie ma (Karta w oknie, pacjent bez punktów), także „Dawkę oblicza się
+  w DocPro.”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną
   z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje w „Monitorowaniu leczenia”.
 - Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym (nagłówek
   „Nie zapisano jeszcze punktów leczenia.”, „Włącz leczenie z tej wizyty”, stopka
@@ -294,6 +296,44 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
 
 Stany, teksty, ścieżki zapisu i ograniczenia: `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA
 (raty 2 i 3).
+
+### Dawka i wydanie leku GH w Karcie (P-GH-DO-KARTY, etap 3 — P-GH-WYDANIE-KARTA)
+
+Blok „Dawka i wydanie leku” stoi pod kaflami sekcji GH, nad punktami leczenia (makieta
+etapu 3, decyzje właściciela 2026-12-06 i 2026-12-07). Liczy model
+`vilda_gh_wydanie.js` (`VildaGhWydanie`, bez DOM, 1:1 z kalkulatorem DocPro), rysuje
+`vilda_gh_wydanie_karta.js` (`VildaGhWydanieKarta`). Oba pliki są w paczce interfejsu
+wizyt, nie w `index.html`: `vilda_patient_treatment_ui.js` ładuje je przy pokazaniu
+sekcji, po module punktów (program i preparat bieżącego kursu).
+
+- **Kiedy jest.** Tylko w Karcie w Gabinecie i tylko u pacjenta z punktami leczenia.
+  Kurs zakończony — blok zwinięty („Kurs zakończono w …”, „Rozwiń”). Brak masy
+  w pomiarze — komunikat z odnośnikiem do Analizy.
+- **Co pokazuje.** Preparat (z bieżącego kursu), „Dawka podawana” ⇄ „Dawka na kg”
+  (na starcie propozycja programu), linia dawki, notki, „Wydanie leku”: 90 dni,
+  180 dni, „Inny okres” (liczba dni ⇄ systemowe pole daty kontroli), zapotrzebowanie,
+  proponowana data kontroli, „Kopiuj zalecenia”, „Zaplanuj kontrolę” (okno „Dodaj
+  wizytę kontrolną” — wpis w Terminarzu, jak w DocPro).
+- **Masa.** Z pomiaru otwartej wizyty; w „Tylko odczyt” — z wizyty pokazanej w Karcie
+  (podgląd).
+- **Zapis.** W otwartej wizycie obliczenie (preparat, dawka, okres) zapisuje się
+  w wizycie (`payload.ghCalculation`, `setVisitGhCalculation`, ten sam kształt co
+  DocPro) po zmianie w bloku, po kopiowaniu zaleceń i przed oknem kontroli — nie przy
+  samym otwarciu. „Zakończ wizytę” zapisuje je w sejfie razem z wizytą; ponowne
+  otwarcie wizyty odtwarza preparat, dawkę i okres. „Tylko odczyt” niczego nie zapisuje,
+  „Zaplanuj kontrolę” jest tam nieaktywne, „Kopiuj zalecenia” działa.
+- **Punkt z obliczenia.** „Dodaj punkt z tej wizyty” → Kontynuacja bierze program,
+  preparat i dawkę z obliczenia tej wizyty (gdy pasuje do danych programów i schematu
+  preparatu); bez obliczenia — jak dotąd z ostatniego punktu kursu.
+- **Przebudowa Karty.** Wpisane wartości są w pamięci strony (pacjent i wizyta);
+  odświeżenie Karty ich nie gubi, a fokus wraca do pola, w którym lekarz pisał.
+  Podczas zapisu i wczytywania formularza blok zostaje przy ostatnim znanym pomiarze
+  (bez chwilowego „nie ma masy”), a zmiana jego wysokości nie przesuwa elementu
+  z fokusem w punktach leczenia.
+- **Brak sieci.** Gdy nie wczyta się moduł punktów, blok się chowa; jedno „Spróbuj
+  ponownie” w bloku punktów wczytuje oba.
+
+Stany, teksty i ograniczenia: `docs/clinical/ALGORITHMS.md`, P-GH-WYDANIE-KARTA.
 
 Bieżący formularz z niezapisanymi zmianami, trwającym zapisem lub niepewnym
 wynikiem zapisu korzysta z natywnej ochrony `beforeunload`. Odmowa odświeżenia
