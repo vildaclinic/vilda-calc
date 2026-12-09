@@ -5523,7 +5523,7 @@ Decyzja właściciela (2026-12-08): „usuń funkcję PDF siatek z Karty pacjent
 
 **Granice.** `window.generateCentileChart` i jego ścieżka `external`/`returnBlob` bez zmian — korzystają z nich siatki strony głównej (`vilda_home_growth_charts.js`), kreator publikacji i test `tests/unit/bone-age-chart-markers.test.mjs`. Pomocnicze funkcje okna używane także gdzie indziej (`ao`, `ja`, `In`, `yi`, `wa`, `vi`, `mi`) zostają. Brak przycisku przypinają `tests/unit/otylosc-siatki.test.mjs` i `tests/e2e/karta-bez-pdf-siatek.spec.mjs` (KP-1 Karta, KP-2 Gabinet: bez PDF, analiza trajektorii po dopisku). Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
 
-## Łatka P-KARTA-SZYBCIEJ — krótsze zamrożenie Karty pacjenta po otwarciu (`custom-fixes.js` 90 → 91, `tutorial.js` 9 → 10, `vilda_patient_documents.js` 12 → 13, SW 1.1.725, 2026-12-09, polecenie właściciela)
+## Łatka P-KARTA-SZYBCIEJ — krótsze zamrożenie Karty pacjenta po otwarciu (`custom-fixes.js` 90 → 91, `tutorial.js` 9 → 10, `vilda_patient_documents.js` 12 → 13, SW 1.1.726, 2026-12-09, polecenie właściciela)
 
 Polecenie właściciela (2026-12-09): poprawić czas wczytywania Karty pacjenta, zwłaszcza na starszych urządzeniach, i przełączania jej zakładek. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE** — wzory, progi, dane, zdarzenia i ich kolejność bez zmian; pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-KARTA-SZYBCIEJ. Zmiana wprost w artefaktach, bez ponownej minifikacji.
 

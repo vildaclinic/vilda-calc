@@ -732,8 +732,8 @@
   "sha256": "e4858029b2edec7d28658533f7a2ddb38dabb66d593a32781eb84747cdff347a"
  },
  "custom-fixes.js": {
-  "v": 90,
-  "sha256": "24ab70d3edfeacc4bdba4b0333c61085b2bd4c2279397f5682e2f69e62635a32"
+  "v": 91,
+  "sha256": "f85b999bd9a22af889945f250d410bbf28893cc39e6b95141a31b1ebfeb45c92"
  },
  "docpro_state_persist.js": {
   "v": 11,
@@ -1100,8 +1100,8 @@
   "sha256": "f348b4a8a396692ed9cf26f7d33f5cd9f6f0b17a7c06adb9d5f51563b2b8130e"
  },
  "tutorial.js": {
-  "v": 9,
-  "sha256": "6d3588f42f523712b36f0b2f4eae884fb81502f7eef7a575c1956a43e2a5e930"
+  "v": 10,
+  "sha256": "ab721faed1d462223ee1e13863228dd447ce13dcf55ecaa50aa1c5e62f37bfd1"
  },
  "tw2_data.js": {
   "v": 4,
@@ -1984,8 +1984,8 @@
   "sha256": "52cebabfeafaea1f4ecf45a3e34e178501441b199430a294e6757e3f9da7f9a7"
  },
  "vilda_patient_documents.js": {
-  "v": 12,
-  "sha256": "e18061623fc32b1029f21f03e95db195693235820954334edcb10c7f3e65a5a3"
+  "v": 13,
+  "sha256": "28e1e398d08b3cb4a08a2af9b5d4d343ec87e9037ea413e3481a2f3dc40fbd0f"
  },
  "vilda_patient_identity_protocol.js": {
   "v": 1,
