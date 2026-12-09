@@ -663,7 +663,9 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
 .vgs-office .vgs-rem-stat[data-tone="today"], .vgs-office .vgs-rem-item .vgs-when[data-tone="today"] { background: #fbf3e4; color: #875615; }
 .vgs-office .vgs-rem-stat[data-tone="overdue"], .vgs-office .vgs-rem-item .vgs-when[data-tone="overdue"] { background: #fbecee; color: #9b3340; }
 .vgs-office .vgs-reminders .vgs-related-body:has(.vgs-rem-scroll) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
-.vgs-office .vgs-rem-scroll { flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; contain: size; scrollbar-gutter: stable; }
+/* P-PRZYPOMNIENIA-PRZEWIJANIE: the list positions the rows' hidden screen-reader labels, so it clips them
+   with the rows; otherwise the labels of rows scrolled out of view extend the page below its footer. */
+.vgs-office .vgs-rem-scroll { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; contain: size; scrollbar-gutter: stable; }
 .vgs-office .vgs-rem-scroll {
   background:
     linear-gradient(#fff0, #fff 70%) bottom / 100% 2rem no-repeat local,

@@ -323,6 +323,43 @@ test.describe('powłoka', () => {
     expect(low.tile).toBeLessThan(tall.tile);
   });
 
+  // P-PRZYPOMNIENIA-PRZEWIJANIE (owner report 2026-12-09): with more reminders than
+  // the tile shows, the Gabinet page scrolled below its footer although everything
+  // fitted the window. The rows' screen-reader labels hidden in the list must stay
+  // clipped by the list.
+  test('komputer: ukryte wiersze przypomnień nie wydłużają strony Gabinetu', async ({ page }) => {
+    await page.setViewportSize({ width: 1560, height: 880 });
+    await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
+    const { frame: start, ids } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true }, {
+      a: named('Antoni', 'Fikcyjny', 'M', 13), b: named('Beata', 'Fikcyjna', 'F', 12), c: named('Celina', 'Fikcyjna', 'F', 9),
+    });
+    await start.evaluate(async ({ ids, dates }) => {
+      const keys = ['a', 'b', 'c'];
+      for (const [index, date] of dates.entries()) {
+        await window.VildaVault.savePatientNote({ patientId: ids[keys[index % 3]], category: index % 2 ? 'reminder-contact' : 'reminder-task',
+          title: 'Fikcyjne przypomnienie ' + (index + 1), dueDateISO: date });
+      }
+    }, { ids, dates: [-2, -5, -9, -12, -20, -31, -45, -60, -210].map(civil) });
+    await start.locator('#vhomeGabinetStart [data-entry="office"]').click();
+    const items = start.locator('#vhomeGabinetStart .vgs-reminders .vgs-rem-item');
+    await expect(items).toHaveCount(9, { timeout: 30_000 });
+    await expect(start.locator('#vhomeGabinetStart .vgs-recent li button').first()).toBeVisible({ timeout: 30_000 });
+
+    const measure = () => start.evaluate(() => {
+      const root = document.scrollingElement;
+      const list = document.querySelector('#vhomeGabinetStart .vhome-gabinet-start').shadowRoot.querySelector('.vgs-rem-scroll');
+      const content = Math.max(...[...document.body.children].map(node => node.getBoundingClientRect().bottom)) + root.scrollTop;
+      return { scroll: root.scrollHeight - root.clientHeight, below: root.scrollHeight - Math.ceil(content), listScrolls: list.scrollHeight > list.clientHeight + 1 };
+    });
+    for (const [width, height] of [[1560, 880], [1440, 812], [1920, 1080]]) {
+      await page.setViewportSize({ width, height });
+      await expect.poll(measure, { message: `${width}×${height}` }).toEqual({ scroll: 0, below: 0, listScrolls: true });
+    }
+    // A short window scrolls to the footer under the tiles, and no further.
+    await page.setViewportSize({ width: 1280, height: 720 });
+    await expect.poll(async () => (await measure()).below, { message: '1280×720' }).toBeLessThanOrEqual(0);
+  });
+
   // P-PRZYPOMNIENIA-COFNIJ: „Cofnij” writes over the version its own action saved
   // only; the vault refuses it after a later change. A care plan step undoes as before.
   test('Cofnij nie nadpisuje nowszej zmiany przypomnienia w sejfie', async ({ page }) => {

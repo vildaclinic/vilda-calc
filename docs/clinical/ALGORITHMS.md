@@ -37488,6 +37488,34 @@ Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartote
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
+## Gabinet na komputerze: strona nie przewija się pod stopkę, gdy przypomnień jest więcej, niż widać w kaflu (P-PRZYPOMNIENIA-PRZEWIJANIE, SW 1.1.723, `vilda_home_gabinet_start.css` 18, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Wyniki, progi, normy, treść przypomnień i ich zapis bez zmian. Wygląd kafli bez zmian (zrzut 1560×880 przed i po poprawce identyczny co do piksela).
+
+**Zgłoszenie (właściciel, 2026-12-09, zrzut z komputera).** Wszystkie elementy Gabinetu mieszczą się w oknie, a główny kontener i tak da się przewinąć w górę.
+
+**Przyczyna (pomiar, nie założenie).** Każdy wiersz kafla „Przypomnienia” ma ukryty opis dla czytników ekranu (`.vgs-sr`: rodzaj sprawy i termin), ustawiony `position: absolute`. Lista przewija się wewnątrz kafla (`.vgs-rem-scroll`, P-PRZYPOMNIENIA-KAFEL), ale nie była elementem odniesienia dla tych opisów — był nim cały kafel. Lista nie przycinała więc opisów wierszy schowanych poza jej widokiem, a te wystawały pod stopkę i wydłużały dokument. Im więcej przypomnień, tym dalej dało się przewinąć. Pomiar w Chromium, powłoka, fikcyjne konto z 9 przypomnieniami:
+
+| Okno | Przewinięcie przed | Po poprawce |
+|---|---|---|
+| 1560×880 | 168 px | 0 |
+| 1512×862 | 177 px | 0 |
+| 1440×812 | 201 px | 0 |
+| 1920×1080 | 69 px | 0 |
+| 1280×720 | 290 px | 88 px |
+
+Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysokość i wypełniają okno, a stopka leży pod nimi.
+
+**Poprawka.** `.vgs-office .vgs-rem-scroll` dostaje `position: relative`, więc ukryte opisy wierszy są przycinane razem z wierszami. Czytniki ekranu czytają je jak dotąd.
+
+**Przypadek syntetyczny.** Fikcyjne konto, 3 pacjentów, 9 zaległych przypomnień (2–210 dni). Gabinet w oknie 1560×880: lista przypomnień przewija się w kaflu, a strona nie przewija się wcale. W oknie 1280×720 strona przewija się dokładnie do końca stopki.
+
+**Testy.** `tests/e2e/home-gabinet-przypomnienia-kafel.spec.mjs`, „komputer: ukryte wiersze przypomnień nie wydłużają strony Gabinetu”: przy 1560×880, 1440×812 i 1920×1080 strona nie ma przewijania, a lista w kaflu ma; przy 1280×720 dokument kończy się na stopce. Na kodzie sprzed poprawki test nie przechodzi (168 px przy 1560×880).
+
+**Wersje.** `vilda_home_gabinet_start.css` 18 (pakiet UI wizyt przebudowany); SW 1.1.722 → 1.1.723.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
