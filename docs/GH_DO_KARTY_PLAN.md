@@ -372,7 +372,8 @@ rekomendacji”):** masa porównywana do 0,1 kg, dawka do 0,01 mg/d (Ngenla: daw
 punkt bez zapisanej masy nie jest dowiązywany — wpis z obliczenia; wpis bez dowiązania zapisuje się jak dziś przy braku
 zgodnego punktu (bez `ghPointId`; gdy ostatni punkt to Włączenie z inną masą, rodzaj leku we wpisie „zmiana dawki”);
 wpisy już zapisane w Terminarzu bez zmian; PR po scaleniu #1238. DocPro ma ten sam błąd (wspólna funkcja) — zrzuty
-przed/po na planszach P1–P2.
+przed/po na planszach P1–P2. **Wykonane (SW 1.1.723, `vilda_gh_dawka_dane.js` 7):** reguła
+we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORITHMS.md`, P-GH-KONTROLA-DOWIAZANIE.
 
 ### Etap 4 — punkty leczenia w Karcie
 

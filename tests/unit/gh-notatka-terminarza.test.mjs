@@ -11,6 +11,9 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 //   parserem z bieżącego gh_igf_therapy.js), z prawdziwym VildaGhDawka i atrapą zapisu.
 // Losowe, powtarzalne przypadki (także wartości spoza normalnego zakresu: brak, NaN, tekst, zero, ujemne) i przypadki
 // wybrane ręcznie. Okno i cały wpis z prawdziwego DocPro sprawdza tests/e2e/gh-notatka-terminarza.spec.mjs.
+// Jedna zamierzona różnica (P-GH-KONTROLA-DOWIAZANIE, decyzja właściciela 2026-12-09, pytanie 13, makieta P1–P3):
+// punktZgodnyZKarta = dawna zgodność ORAZ ta sama masa (0,1 kg) i dawka w mg/d (0,01 mg) — reguła zgodnaMasaIDawka niżej,
+// zapisana w teście wprost z decyzji, nie skopiowana z modułu.
 
 const ZRODLO_MODULU = readFileSync(new URL('../../vilda_gh_dawka_dane.js', import.meta.url), 'utf8');
 const ZRODLO_KARTY = readFileSync(new URL('../../gh_igf_therapy.js', import.meta.url), 'utf8');
@@ -58,6 +61,19 @@ const N = karta(wN);
 wN.__karta = N;
 
 // Wynik albo wyjątek (porównujemy też to, że obie wersje rzucają w tych samych przypadkach).
+// Decyzja 2026-12-09 (13.1, 13.2): masa obu do 0,1 kg; dawka punktu w mg/d (doseAbs, a bez niego dose × masa, przy dawce
+// tygodniowej dose / 7 × masa) i mgDay karty do 0,01 mg; punkt albo karta bez masy lub dawki w mg/d — niezgodne.
+function zgodnaMasaIDawka(pt, st) {
+  const liczba = (x) => typeof x === 'number' && Number.isFinite(x);
+  if (!liczba(pt.weight) || !liczba(st.weight) || pt.weight.toFixed(1) !== st.weight.toFixed(1)) return false;
+  const tygodniowa = Boolean(pt.doseUnit) && /tydz/.test(pt.doseUnit);
+  const mgPunktu = liczba(pt.doseAbs) ? pt.doseAbs : (tygodniowa ? pt.dose / 7 * pt.weight : pt.dose * pt.weight);
+  return liczba(mgPunktu) && liczba(st.mgDay) && mgPunktu.toFixed(2) === st.mgDay.toFixed(2);
+}
+const zgodnoscOczekiwana = (pt, st) => {
+  const dawna = wynik(() => O._tzPointMatchesCard(pt, st));
+  return dawna.ok === true ? { ok: zgodnaMasaIDawka(pt, st) } : dawna;
+};
 function wynik(f) {
   try { return { ok: f() }; } catch (e) { return { wyjatek: e instanceof TypeError ? 'TypeError' : 'inny' }; }
 }
@@ -108,6 +124,15 @@ function przypadek(los) {
     const przesuniecie = z([0, 0, 0.0004, -0.0004, 0.0006, 0.004]);
     const dawka = typeof pt.dose === 'number' ? pt.dose + przesuniecie : pt.dose;
     if (pt.doseUnit && /tydz/.test(pt.doseUnit)) st.mgKgWeek = dawka; else st.mgKgDay = dawka;
+    // Zwykle ta sama masa i dawka w mg/d co w punkcie (przesunięcia wokół granic 0,1 kg i 0,01 mg), czasem losowe.
+    if (los() < 0.8) {
+      const masa = z([0, 0, 0, 0.04, -0.04, 0.06, 0.3]);
+      st.weight = typeof pt.weight === 'number' ? pt.weight + masa : pt.weight;
+      const mg = typeof pt.doseAbs === 'number' ? pt.doseAbs
+        : (typeof pt.dose === 'number' && typeof pt.weight === 'number' ? pt.dose * pt.weight : pt.doseAbs);
+      const mgPrzesuniecie = z([0, 0, 0, 0.004, -0.004, 0.006, 0.03]);
+      st.mgDay = typeof mg === 'number' ? mg + mgPrzesuniecie : mg;
+    }
   }
   const termin = [z(PULE.patientId), z(PULE.dueDateISO), z(PULE.dueTime), z(PULE.durationMin)];
   return { v, pt, st, termin, typ: z(PULE.pointType) };
@@ -117,7 +142,7 @@ function przypadek(los) {
 function porownaj(p, opis, T = wN.VildaGhTerminarz, N = wN.__karta) {
   const { v, pt, st, termin, typ } = p;
   const zapisN = (...a) => { const w = N.__okno; w.__zapisy.length = 0; const r = wynik(() => N._tzSaveVisit(...a)); return { r, wpis: w.__zapisy[0] }; };
-  expect(wynik(() => T.punktZgodnyZKarta(pt, st)), `${opis} punktZgodnyZKarta`).toEqual(wynik(() => O._tzPointMatchesCard(pt, st)));
+  expect(wynik(() => T.punktZgodnyZKarta(pt, st)), `${opis} punktZgodnyZKarta`).toEqual(zgodnoscOczekiwana(pt, st));
   const zPunktuO = wynik(() => O._tzVisitFromPoint(pt)), zPunktuN = wynik(() => T.wizytaZPunktu(pt, PROGRAMY));
   const zKartyO = wynik(() => O._tzVisitFromCard(st, typ)), zKartyN = wynik(() => T.wizytaZKarty(st, typ));
   for (const [nazwa, a, b] of [['wizytaZPunktu', zPunktuO, zPunktuN], ['wizytaZKarty', zKartyO, zKartyN]]) {
@@ -145,17 +170,20 @@ describe('VildaGhTerminarz = dawna notatka wizyty kontrolnej karty GH/IGF-1', ()
     for (const f of Object.values(O)) expect(typeof f).toBe('function');
   });
 
-  it('20 000 losowych przypadków: zgodność punktu, dane wizyty, cały wpis, linia dawki w oknie — bez różnic', () => {
+  it('20 000 losowych przypadków: zgodność punktu (dawna ORAZ masa i mg/d), dane wizyty, cały wpis, linia dawki w oknie — bez różnic', () => {
     const los = losowy(20261202);
-    let zgodnych = 0;
+    let zgodnych = 0, zgodnychTeraz = 0;
     for (let i = 0; i < 20000; i++) {
       const p = przypadek(los);
       if (O._tzPointMatchesCard(p.pt, p.st)) zgodnych++;
+      if (T.punktZgodnyZKarta(p.pt, p.st)) zgodnychTeraz++;
       porownaj(p, `#${i}`);
     }
-    // Obie gałęzie wyboru (wizyta z punktu i z karty) występują licznie.
+    // Obie gałęzie wyboru (wizyta z punktu i z karty) występują licznie — także po dodaniu masy i mg/d.
     expect(zgodnych).toBeGreaterThan(1000);
     expect(zgodnych).toBeLessThan(19000);
+    expect(zgodnychTeraz).toBeGreaterThan(300);
+    expect(zgodnychTeraz).toBeLessThan(zgodnych);
   }, 120_000);
 
   it('liczba = _tzFmtNum dla liczb, braków, tekstu i wartości granicznych (0, 1, 2, 3 miejsca)', () => {
@@ -191,15 +219,34 @@ describe('VildaGhTerminarz = dawna notatka wizyty kontrolnej karty GH/IGF-1', ()
     expect(wi.title).toBe('Leczenie IGF-1 (mekasermina)');
     expect(wi.body).toContain('Dawka: 2 × 0,8 mg na dobę (0,04 mg/kg na podanie).');
     expect(T.liniaDawki(igf, fmtNaPodanie(igf))).toBe('2 × 0,8 mg na dobę · 0,04 mg/kg na podanie');
-    // Zgodność punktu z kartą: dawka do 3 miejsc w jednostce punktu.
-    expect(T.punktZgodnyZKarta({ drug: 'Ngenla 24 mg', program: 'SNP', dose: 0.6606, doseUnit: 'mg/kg/tydz' },
-      { drug: 'Ngenla 24 mg', program: 'SNP', mgKgDay: 0.094, mgKgWeek: 0.6609 })).toBe(true);
-    expect(T.punktZgodnyZKarta({ drug: 'Omnitrope 10 mg', program: 'SNP', dose: 0.026, doseUnit: 'mg/kg/d' },
-      { drug: 'Omnitrope 10 mg', program: 'SNP', mgKgDay: 0.0266 })).toBe(false);
+    // Zgodność punktu z kartą: dawka do 3 miejsc w jednostce punktu, masa do 0,1 kg, dawka w mg/d do 0,01 mg.
+    expect(T.punktZgodnyZKarta({ drug: 'Ngenla 24 mg', program: 'SNP', dose: 0.6606, doseUnit: 'mg/kg/tydz', weight: 33,
+      doseAbs: 0.6606 * 33 / 7 }, { drug: 'Ngenla 24 mg', program: 'SNP', mgKgDay: 0.094, mgKgWeek: 0.6609, weight: 33,
+      mgDay: 0.6606 * 33 / 7 })).toBe(true);
+    expect(T.punktZgodnyZKarta({ drug: 'Omnitrope 10 mg', program: 'SNP', dose: 0.026, doseUnit: 'mg/kg/d', weight: 38, doseAbs: 1 },
+      { drug: 'Omnitrope 10 mg', program: 'SNP', mgKgDay: 0.0266, weight: 38, mgDay: 1 })).toBe(false);
+    // Makieta P1 (pytanie 13): ta sama dawka na kg (0,029), inna masa i mg/d → bez punktu; ta sama masa i mg/d → punkt.
+    const stary = { drug: 'Omnitrope 10 mg', program: 'SNP', dose: 1.1 / 38, doseUnit: 'mg/kg/d', weight: 38, doseAbs: 1.1 };
+    const karta14 = { drug: 'Omnitrope 10 mg', program: 'SNP', mgKgDay: 1.4 / 47.6, mgKgWeek: 9.8 / 47.6, weight: 47.6, mgDay: 1.4 };
+    expect(O._tzPointMatchesCard(stary, karta14)).toBe(true);
+    expect(T.punktZgodnyZKarta(stary, karta14)).toBe(false);
+    const nowy = { ...stary, dose: 1.4 / 47.6, weight: 47.6, doseAbs: 1.4 };
+    expect(T.punktZgodnyZKarta(nowy, karta14)).toBe(true);
+    // 13.2: punkt bez masy nie pasuje; punkt bez doseAbs — dawka w mg/d z dose × masa (tygodniowa: dose / 7 × masa).
+    expect(T.punktZgodnyZKarta({ ...nowy, weight: null }, karta14)).toBe(false);
+    expect(T.punktZgodnyZKarta({ ...nowy, doseAbs: undefined }, karta14)).toBe(true);
+    expect(T.punktZgodnyZKarta({ ...nowy, doseAbs: undefined }, { ...karta14, mgDay: 1.5 })).toBe(false);
+    expect(T.punktZgodnyZKarta({ ...nowy, weight: 47.64 }, karta14)).toBe(true);
+    expect(T.punktZgodnyZKarta({ ...nowy, weight: 47.7 }, karta14)).toBe(false);
+    expect(T.punktZgodnyZKarta(nowy, { ...karta14, mgDay: null })).toBe(false);
+    expect(T.punktZgodnyZKarta({ drug: 'Ngenla 24 mg', program: 'SNP', dose: 21.8 / 33, doseUnit: 'mg/kg/tydz', weight: 33 },
+      { drug: 'Ngenla 24 mg', program: 'SNP', mgKgWeek: 21.8 / 33, weight: 33, mgDay: 21.8 / 7 })).toBe(true);
   });
 
-  it('porównanie wykrywa zmianę: zmieniony moduł (zdanie, dawka do 2 miejsc, długość, Increlex, ghPointId, granica wieku) nie przechodzi porownaj()', () => {
+  it('porównanie wykrywa zmianę: zmieniony moduł (zdanie, dawka do 2 miejsc, masa, mg/d, długość, Increlex, ghPointId, granica wieku) nie przechodzi porownaj()', () => {
     for (const [stare, nowe] of [["'Masa: '", "'Masa ciała: '"], ['d1.toFixed(3) === d2.toFixed(3)', 'd1.toFixed(2) === d2.toFixed(2)'],
+      ['w1.toFixed(1) === w2.toFixed(1)', 'w1.toFixed(0) === w2.toFixed(0)'], ['m1.toFixed(2) === m2.toFixed(2)', 'm1.toFixed(1) === m2.toFixed(1)'],
+      ['(weekly ? d1 / 7 * w1 : d1 * w1)', '(d1 * w1)'],
       ['dlugoscMin: 20', 'dlugoscMin: 15'], ["' mg/kg na podanie'", "' mg/kg/podanie'"],
       ['payload.ghPointId = String(v.ghPointId)', 'payload.ghPointId = v.ghPointId'], ['(t > 0 && t < 1000)', '(t > 0 && t <= 1000)']]) {
       expect(ZRODLO_MODULU.split(stare).length - 1, stare).toBe(1);

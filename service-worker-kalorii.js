@@ -3573,6 +3573,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_dawka_dane.js?v=4',
   '/vilda_gh_dawka_dane.js?v=5',
   '/vilda_gh_dawka_dane.js?v=6',
+  '/vilda_gh_dawka_dane.js?v=7',
   '/vilda_gh_dawka.js?v=1',
   '/vilda_gh_dawka.js?v=2',
   '/vilda_gh_dawka.js?v=3',
