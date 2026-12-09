@@ -61,7 +61,7 @@ async function kartaPacjenta(page, punkty) {
 test('Karta pacjenta, GH bez punktu „Włączenie leczenia": karta nie podaje wieku 1. kontroli jako wieku włączenia', async ({ page }) => {
   test.setTimeout(120_000);
   // Chłopiec; dwa punkty „Kontynuacja": 9 l. 7 mies. (122 cm) i 10 l. 0 mies. (127 cm). Brak „start".
-  // Odstęp 5 mies. — tempo idzie drogą „od włączenia" (krótki odstęp), którą ta zmiana przepisuje.
+  // Odstęp 5 mies. — P-GH-WSKAZNIKI 12b (2026-12-09): krócej niż 6 mies. tempa nie ma (dotąd „krótki odstęp" od włączenia).
   const { karta, panel } = await kartaPacjenta(page, [
     { id: 'gh-e2e-c1', type: 'continue', ageYears: 9, ageMonths: 7, height: 122, weight: 25, program: 'SNP', drug: 'Genotropin 12 mg', dose: 0.025, doseUnit: 'mg/kg/d' },
     { id: 'gh-e2e-c2', type: 'continue', ageYears: 10, ageMonths: 0, height: 127, weight: 27, program: 'SNP', drug: 'Genotropin 12 mg', dose: 0.025, doseUnit: 'mg/kg/d' },
@@ -84,7 +84,7 @@ test('Karta pacjenta, GH bez punktu „Włączenie leczenia": karta nie podaje w
   expect(panel).not.toContain('od włączenia');
   expect(panel).toContain('Wzrost w 1. punkcie122 cm');
   expect(panel).toContain('Przyrost od 1. punktu+5,0 cmprzez 5 mies.');
-  expect(panel).toContain('Tempo wzrastania12 cm/rokod 1. punktu (z 5 mies., krótki odstęp)');
+  expect(panel).toContain('Tempo wzrastania—odstęp 5 mies. — tempo od 6 mies.');
   expect(panel).toMatch(/Odpowiedź \(ΔhSDS\)[+−-]?\d+,\d{2}od 1\. punktu \(brak punktu włączenia\)/);
 });
 
@@ -99,7 +99,7 @@ test('Karta pacjenta, GH z punktem „Włączenie leczenia": karta podaje wiek w
   expect(karta).not.toContain('Brak punktu włączenia');
   expect(panel).toContain('Wzrost przy włączeniu122 cm');
   expect(panel).toContain('Przyrost całkowity+5,0 cmprzez 5 mies.');
-  expect(panel).toContain('Tempo wzrastania12 cm/rokod włączenia (z 5 mies., krótki odstęp)');
+  expect(panel).toContain('Tempo wzrastania—odstęp 5 mies. — tempo od 6 mies.'); // 12b: dotąd „12 cm/rok … krótki odstęp"
   expect(panel).toMatch(/Odpowiedź \(ΔhSDS\)[+−-]?\d+,\d{2}catch-up od włączenia/);
   expect(panel).not.toContain('1. punkt');
 });

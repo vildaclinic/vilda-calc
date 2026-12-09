@@ -76,17 +76,18 @@ describe('Panel porównania i warstwa GH Karty pacjenta liczą przez odcinek()',
     expect(src).toContain('(_tk?" (kr\\u00F3tki odst\\u0119p)":"")');
   });
 
-  it('kafelek „Tempo wzrastania" w warstwie GH: odcinek() i odstęp w podpisie, bez velocityCmPerYear', () => {
-    expect(src).toContain('Tq.odcinek({ageMonths:Se(M),height:M.height},{ageMonths:D,height:p.height})');
-    // P-GH-BEZ-STARTU (2026-09-29): bez punktu „Włączenie leczenia" (Gk=false) podpis mówi „od 1. punktu", nie „od włączenia".
-    expect(src).toContain('(M||Mk&&Mk!==c?"ost. okres":Gk?"od w\\u0142\\u0105czenia":"od 1. punktu")+" (z "+Math.round(Fo.gapM)+" mies."+(Fo.krotki?", kr\\u00F3tki odst\\u0119p":"")+")"');
-    // P-TEMPO decyzja 1 (zgłoszenie właściciela 2026-09-15): pacjent leczony 5 mies. miał pusty
-    // kafelek „—", choć przyrost całkowity był liczony. Bez punktu ≥ 6 mies. wstecz tempo idzie
-    // z ostatniego dostępnego odcinka, z oznaczeniem i bez zielonego werdyktu.
-    expect(src).toContain('var Mk=null;if(!Fo){for(var bk=d.length-2;bk>=0;bk--)if(typeof d[bk].height=="number"&&isFinite(d[bk].height)&&D-Se(d[bk])>0){Mk=d[bk];break}');
-    expect(src).toContain('fe(F!=null&&!(Fo&&Fo.krotki)?"good":"","Tempo wzrastania"');
-    expect(src, 'nota panelu mówi, jak liczony jest krótki odstęp').toContain('przy kr\\u00F3tszym odst\\u0119pie liczone z ostatniego odcinka');
+  it('kafelek „Tempo wzrastania" w warstwie GH: z modułu wskaźników (odcinek() w nim), bez zapasowego krótkiego odstępu', () => {
+    // P-GH-WSKAZNIKI (etap 4c-2, decyzja 12b z 2026-12-09): kafel bierze tempo ostatniego punktu bieżącego kursu z czytelnego
+    // modułu VildaGhWskazniki — od punktu wstecz do najbliższego punktu ≥ 6 mies. Zapasowe tempo z krótszego odcinka
+    // („krótki odstęp”, P-TEMPO decyzja 1 z 2026-09-15) w kaflu znika: bez takiego punktu kafel pokazuje „—”.
+    expect(src).toContain('var Kw=Kw_policz(t,a,n,o),Kt=Kw_kafelTempa(Kw),F=Kt.v,S=Kt.sub;');
+    expect(src).toContain('k.push(fe(Kt.cls,"Tempo wzrastania",Kt.tekst,F!=null?"cm/rok":"",S));');
+    expect(src, 'stara para F/S z zapasem „krótki odstęp” zniknęła').not.toContain('var Mk=null;if(!Fo){');
+    expect(src).not.toContain('Fo&&Fo.krotki');
+    expect(src, 'nota panelu mówi, jak liczone jest tempo').toContain('od ostatniego punktu wstecz do najbli\\u017Cszego punktu oddalonego o co najmniej 6 mies.');
     expect(src, 'stare wywołanie adaptera app.js zniknęło').not.toContain('velocityCmPerYear(M.height');
+    const modul = zrodlo('vilda_gh_wskazniki.js');
+    expect(modul, 'tempo liczy wyłącznie silnik P-TEMPO').toContain('odcinek({ ageMonths: wiekMies(q), height: hq }, { ageMonths: m, height: h })');
   });
 });
 

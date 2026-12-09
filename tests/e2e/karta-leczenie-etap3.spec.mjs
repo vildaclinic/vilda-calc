@@ -203,7 +203,7 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     const opis = await opisKartyGh(page);
     expect(opis.cichy).toBe('Program SNP · 2 punkty kontrolne w kursie (5 łącznie)');
     expect(opis.kafelki).toEqual([['Preparat i dawka', '0,033 mg/kg/d', 'Genotropin 12 mg'], ['Czas leczenia', '12 mies.', 'od 10 l. 0 mies.'],
-      ['Tempo wzrastania', '7 cm/rok', 'ost. okres (z 12 mies.)'], ['Odpowiedź (ΔhSDS)', '+0,37', 'hSDS −1,77 → −1,40']]);
+      ['Tempo wzrastania', '7,0 cm/rok', 'ost. okres (z 12 mies.)'], ['Odpowiedź (ΔhSDS)', '+0,37', 'hSDS −1,77 → −1,40']]);
     await widokGh(page, 'trend').click();
     await expect.poll(async () => (await trendKarty(page)).odcinki, { message: 'trend % dawki: 3 odcinki w kursach (bez odcinka przez przerwę)' }).toBe(6);
     await widokGh(page, 'analiza').click();

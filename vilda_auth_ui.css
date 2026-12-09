@@ -4292,3 +4292,220 @@ textarea.vdo-input {
 .vilda-przerwana-praca-arkusz [hidden] {
   display: none !important;
 }
+
+/* ── P-GH-WSKAZNIKI, etap 4c-2 (decyzje właściciela 2026-12-09, makieta etapu 4c: N1, N2, N4, T1, T2) ──
+   Kolor kafla „Tempo wzrastania” wg liczby widocznej (decyzje 12 i 12a) — kolory wyników aplikacji: poniżej 2,0 cm/rok
+   czerwony (--danger), 2,0–3,0 bursztynowy (--warning), powyżej 3,0 turkusowy (--primary); bez tempa szary (bez klasy).
+   Ten sam kolor w kafelku panelu „Analizy” (.vilda-gha-tile) i w „Przeglądzie” (.vilda-kg-kafel--*). */
+.vilda-gha-tile.tempo-danger .vilda-gha-v,
+.vilda-kg-kafel--tempo-danger .vilda-ko-v {
+  color: var(--danger, #c62828);
+}
+
+.vilda-gha-tile.tempo-warning .vilda-gha-v,
+.vilda-kg-kafel--tempo-warning .vilda-ko-v {
+  color: var(--warning, #b45309);
+}
+
+.vilda-gha-tile.tempo-primary .vilda-gha-v,
+.vilda-kg-kafel--tempo-primary .vilda-ko-v {
+  color: var(--primary, #00838d);
+}
+
+/* Zdanie programu B.64 (słowo w słowo jak w DocPro): w „Przeglądzie” pod kaflami, w „Analizie” pod tabelą; czerwone
+   poniżej progu (decyzja 4). */
+.vilda-kw-b64 {
+  margin: 0;
+  color: #44535c;
+  font-size: 14px;
+  line-height: 1.5;
+}
+
+.vilda-kw-b64.is-ponizej {
+  color: var(--danger, #c62828);
+}
+
+.vilda-kg-widok--przeglad .vilda-kw-b64 {
+  margin-top: 12px;
+}
+
+/* Tabela „Wskaźniki w kolejnych punktach” w „Analizie”, pod kaflami „Wzrastanie” (N1). */
+.vilda-gha-sec.vilda-kw-sec {
+  margin-top: 16px;
+}
+
+.vilda-kw {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  min-width: 0;
+}
+
+.vilda-kw-gora {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: flex-end;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+
+.vilda-kw-opis {
+  flex: 1 1 280px;
+  margin: 0;
+  color: #56727b;
+  font-size: 13px;
+  line-height: 1.4;
+}
+
+/* Przełącznik widoków: trzy przyciski z aria-pressed (jak okresy w „Wydaniu leku”), wypełniony wybrany (N1, T2).
+   !important — przeciw globalnemu stylowi przycisków motywu (tło, padding, uniesienie przy :hover). */
+.vilda-kw-widoki {
+  display: inline-flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.vilda-kw-widoki > .vilda-kw-widok {
+  box-sizing: border-box;
+  flex: 0 0 auto;
+  width: auto !important;
+  min-height: 40px !important;
+  margin: 0 !important;
+  padding: 8px 12px !important;
+  border: 2px solid var(--primary, #00838d) !important;
+  border-radius: 999px !important;
+  background: #fff !important;
+  box-shadow: none !important;
+  color: var(--primary, #00838d) !important;
+  font: inherit !important;
+  font-size: 14px !important;
+  font-weight: 600 !important;
+  line-height: 1.2 !important;
+  text-transform: none !important;
+  letter-spacing: normal !important;
+  transform: none !important;
+  cursor: pointer;
+}
+
+.vilda-kw-widoki > .vilda-kw-widok[aria-pressed="true"] {
+  background: var(--primary, #00838d) !important;
+  color: #fff !important;
+}
+
+.vilda-kw-widoki > .vilda-kw-widok:focus-visible {
+  outline: 2px solid var(--primary, #00838d);
+  outline-offset: 2px;
+}
+
+.vilda-kw-przewin {
+  min-width: 0;
+  overflow-x: auto;
+}
+
+.vilda-kw-tab {
+  width: 100%;
+  border-collapse: collapse;
+  color: #14393d;
+  font-size: 15px;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Motyw strony daje komórkom ramkę z każdej strony, th turkusowe tło, a wierszom paski i podświetlenie
+   (style.css: th, td { border }, thead th, tbody tr:nth-child(odd), tbody tr:hover) — w karcie tylko linie
+   poziome, bez pasków, jak na makiecie N1/N2. */
+.vilda-kw-tab,
+.vilda-kw-tab tbody tr,
+.vilda-kw-tab tbody tr:nth-child(odd),
+.vilda-kw-tab tbody tr:hover {
+  margin: 0;
+  background: transparent;
+}
+
+.vilda-kw-tab th,
+.vilda-kw-tab td {
+  border: 0;
+}
+
+.vilda-kw-tab th {
+  padding: 6px 8px;
+  border-bottom: 1px solid #d5e7e8;
+  background: transparent;
+  color: #5a7274;
+  font-size: 13px;
+  font-weight: 600;
+  text-align: left;
+}
+
+.vilda-kw-tab td {
+  padding: 7px 8px;
+  border-bottom: 1px solid #edf3f3;
+  vertical-align: top;
+}
+
+.vilda-kw-tab th:first-child,
+.vilda-kw-tab td:first-child {
+  width: 26%;
+}
+
+.vilda-kw-dop {
+  margin-left: 6px;
+  color: #5a7274;
+  font-size: 13px;
+}
+
+.vilda-kw-rodzaj::before {
+  content: "· ";
+}
+
+.vilda-kw-sr {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip: rect(0 0 0 0);
+  white-space: nowrap;
+}
+
+/* Telefon (T2): przyciski pełnej wysokości dotyku, dopiski w drugiej linii komórki, tabela bez przewijania w bok. */
+@media (max-width: 560px) {
+  .vilda-kw-widoki {
+    display: flex;
+  }
+
+  .vilda-kw-widoki > .vilda-kw-widok {
+    min-height: 44px !important;
+  }
+
+  .vilda-kw-tab {
+    font-size: 14px;
+  }
+
+  .vilda-kw-tab th,
+  .vilda-kw-tab td {
+    padding: 6px 4px;
+  }
+
+  .vilda-kw-tab th:first-child,
+  .vilda-kw-tab td:first-child {
+    width: auto;
+  }
+
+  /* Wiek w jednej linii („12 l. 11 mies.”), jak na T2 — kolumny liczb zwężają się. */
+  .vilda-kw-tab td:first-child {
+    white-space: nowrap;
+  }
+
+  .vilda-kw-dop {
+    display: block;
+    margin-left: 0;
+    font-size: 11px;
+  }
+
+  .vilda-kw-rodzaj {
+    font-size: 12px;
+  }
+
+  .vilda-kw-rodzaj::before {
+    content: none;
+  }
+}
