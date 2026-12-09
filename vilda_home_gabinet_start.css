@@ -538,7 +538,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
   gap: var(--space-0-25);
   width: 100%;
   height: 100%;
-  padding: var(--space-0-65) var(--space-0-5);
+  padding: var(--space-0-55) var(--space-0-6);
   border: var(--border-hairline) solid #c9e2dd;
   border-radius: var(--radius-9);
   background: #eff8f4;
@@ -548,8 +548,9 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
   line-height: 1.25;
   text-align: start;
 }
-.vgs-office button.vgs-recent-row > span {
+.vgs-office button.vgs-recent-row > .vgs-recent-name {
   display: -webkit-box;
+  flex: none;
   block-size: 2lh;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
@@ -561,7 +562,22 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
 .vgs-office .vgs-search > .vgs-recent ul { container: vgs-recent / size; flex: 1 1 auto; }
 .vgs-office .vgs-recent li[data-second-row] { display: none; }
 @container vgs-recent (min-height: 11.5rem) { .vgs-office .vgs-recent li[data-second-row] { display: block; } }
-.vgs-office .vgs-recent-row time { color: var(--vgs-muted); font-size: .875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+.vgs-office .vgs-recent-row time { font-variant-numeric: tabular-nums; }
+/* P-PACJENCI-KAFEL: under the name the age and when the card was last saved. */
+.vgs-office .vgs-recent-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-0-4);
+  width: 100%;
+  color: var(--vgs-muted);
+  font-size: .8125rem;
+  font-weight: 450;
+}
+.vgs-nowrap { white-space: nowrap; }
+/* P-PACJENCI-KAFEL: in search results a new visit is outlined; a visit in progress stays filled. */
+:host > :where(.vgs-start) .vgs-found-row .vgs-primary.vgs-quiet { border-color: #9cc6c4; background: #fff; color: var(--vgs-link); }
+:host > :where(.vgs-start) .vgs-found-row .vgs-primary.vgs-quiet:hover { border-color: var(--vgs-link); background: var(--vgs-hover); }
 .vgs-office .vgs-skeleton { justify-content: center; gap: var(--space-0-5); }
 .vgs-office .vgs-skeleton > span { width: 85%; height: .625rem; border-radius: var(--radius-pill); background: #c1d2d0; }
 .vgs-office .vgs-skeleton > span + span { width: 60%; background: #d0dddb; }
@@ -759,16 +775,13 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
   .vgs-office .vgs-rem-snooze { scroll-margin-bottom: calc(var(--mobile-dock-effective-height,0px) + var(--space-1)); }
 }
 @container vgs-office (max-width: 26.875rem) {
-  .vgs-office .vgs-recent ul {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: max(6.375rem,calc((100% - var(--space-0-5) * 2) / 2.2));
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
-  }
-  .vgs-office .vgs-recent li { scroll-snap-align: start; }
+  /* P-PACJENCI-KAFEL: on a phone the three recent patients are rows, one under another. */
+  .vgs-office .vgs-search > .vgs-recent ul { container-type: normal; grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; min-height: 0; }
+  .vgs-office .vgs-recent li[data-second-row] { display: none; }
+  .vgs-office .vgs-recent-row { min-height: 3.5rem; }
+  .vgs-office button.vgs-recent-row { flex-direction: row; align-items: center; gap: var(--space-0-65); padding: var(--space-0-5) var(--space-0-7); }
+  .vgs-office button.vgs-recent-row > .vgs-recent-name { flex: 1 1 auto; min-width: 0; block-size: auto; -webkit-line-clamp: 1; }
+  .vgs-office .vgs-recent-meta { flex: none; flex-direction: column; align-items: flex-end; width: auto; text-align: end; }
 }
 @container vgs-office (max-width: 430px) {
   .vgs-office .vgs-appointment { grid-template-columns: 2.8rem minmax(0,1fr) auto; column-gap: var(--space-0-45); }
@@ -779,9 +792,6 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="of
 }
 @container vgs-office (max-width: 420px) {
   .vgs-office .vgs-appointment .vgs-name { font-size: .9375rem; }
-}
-@container vgs-office (max-width: 12rem) {
-  .vgs-office .vgs-recent ul { --vgs-recent-height: 7.25rem; }
 }
 @container vgs-office (max-width: 315px) {
   .vgs-office .vgs-appointment {
