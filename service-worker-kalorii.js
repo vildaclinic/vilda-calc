@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.728';
+const SW_VERSION = '1.1.729';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3740,6 +3740,7 @@ const CORE_SHELL_URLS = [
   '/vilda_pro_ui.js?v=1',
   '/vilda_pro_ui.js?v=2',
   '/vilda_pro_ui.js?v=3',
+  '/vilda_pro_ui.js?v=4',
   '/jspdf.umd.min.js?v=1',
   '/html2canvas.min.js?v=1',
   '/vilda_puberty_assessment.js?v=1',
@@ -6345,6 +6346,7 @@ const OPTIONAL_ASSETS = [
   '/inline_docpro_00.css?v=1',
   '/inline_docpro_00.css?v=2',
   '/inline_docpro_00.css?v=3',
+  '/inline_docpro_00.css?v=4',
   '/inline_docpro_01.css?v=1',
   '/inline_docpro_01.css?v=2',
   '/inline_docpro_01.css?v=3',
