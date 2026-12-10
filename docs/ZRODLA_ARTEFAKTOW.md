@@ -5575,7 +5575,7 @@ Decyzje właściciela (2026-12-09): „1–14 według rekomendacji” ze zmianą
 
 **Granice.** Monitor DocPro (`gh_therapy_monitor.js`) bez zmian — liczy jak dotąd, z krótkimi odstępami; zmienia się w nim tylko zdanie B.64 (12a) przez wspólny moduł. Silnik tempa Karty dla innych kafli (`VildaTempoWzrastania` poza GH) bez zmian. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3. Bez modułu wskaźników (strona bez skryptu) kafel tempa „—”, bez tabeli i zdania. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-WSKAZNIKI (etap 4c-2)”), `tests/unit/tempo-gh-porownanie.test.mjs`, `tests/unit/gh-odpowiedz-b64.test.mjs`; E2E `karta-gh-tempo-krotki-odstep`, `karta-gh-bez-punktu-wlaczenia`, `karta-leczenie*`. Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/update-clinical-workspace-base.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
 
-## Łatka P-MENU-CHIP-BEZ-ZMIAN — chip pacjenta bez pozornych zapisów (`vilda_chrome.js` 399 → 400, SW 1.1.729, 2026-12-10, polecenie właściciela)
+## Łatka P-MENU-CHIP-BEZ-ZMIAN — chip pacjenta bez pozornych zapisów (`vilda_chrome.js` 399 → 400, SW 1.1.730, 2026-12-10, polecenie właściciela)
 
 Polecenie właściciela (2026-12-10): „zrób odświeżanie menu przy otwarciu karty”, po zestawieniu zysku przed i po: „Wdrażaj.”. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-MENU-CHIP-BEZ-ZMIAN. Zmiana wprost w artefakcie, bez ponownej minifikacji.
 

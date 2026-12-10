@@ -37561,6 +37561,28 @@ Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysoko
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
+## DocPro: ekran ładowania zamiast mignięcia banera „DocPro wymaga planu Vilda PRO” przy pierwszym wejściu (P-DOCPRO-PRO-LADOWANIE, SW 1.1.729, `vilda_pro_ui.js` 4, `inline_docpro_00.css` 4, 2026-12-10)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, co DocPro pokazuje, zanim plan PRO zostanie potwierdzony. Dostęp do DocPro nadal rozstrzyga `VildaProAccess.hasAccess()` (zweryfikowany podpis tokenu), wyniki i obliczenia bez zmian.
+
+**Zgłoszenie właściciela (2026-12-10).** Przy pierwszym po uruchomieniu aplikacji przejściu do DocPro, zwłaszcza szybkim, subskrybent PRO widział przez chwilę ekran „DocPro wymaga planu Vilda PRO” z przyciskiem „Odblokuj Vilda PRO”, a dopiero potem DocPro. Właściciel wolał ekran ładowania niż komunikat sugerujący brak planu. Makietę (komputer i telefon) zaakceptował przed wdrożeniem.
+
+**Przyczyna (pomiar, nie założenie).** Synchroniczny skrypt startowy w `<head>` `docpro.html` szukał sesji sejfu (`vilda-vault-session-v2`, z niej `userId`) w `localStorage`, a sejf zapisuje ją wyłącznie w `sessionStorage` karty (ramki powłoki dzielą je z kartą). Skrypt nigdy nie znajdował użytkownika, więc zawsze ustawiał `vilda-pro-inactive` i baner. Dodatkowo `VildaProUi` przy `DOMContentLoaded` brał pod uwagę tylko `hasAccess()`, które jest fałszem do końca asynchronicznej weryfikacji podpisu. Baner znikał dopiero po potwierdzeniu planu. Dotyczyło to tylko pierwszego wczytania ramki DocPro po starcie; kolejne przejścia używają już wczytanej ramki. Pomiar (Chromium, prawdziwa powłoka, fikcyjne konto z podpowiedzią PRO na urządzeniu, potwierdzenie planu zasymulowane 0,6 s po `DOMContentLoaded`): baner widoczny od ok. 0,14 s do ok. 1,9 s od startu dokumentu.
+
+**Co się dzieje teraz.**
+- Skrypt startowy czyta sesję z `sessionStorage` (zapasowo `localStorage`). Gdy dla bieżącego konta jest na urządzeniu ślad planu PRO (token `vilda-pro-token-v1:`, ważna podpowiedź `vilda-pro-ui-hint-v1:` albo ważny zapamiętany plan `vilda-pro-plan-v1:`), strona startuje w stanie `vilda-pro-pending`: treść i baner ukryte, widać ekran ładowania (`#proGateLoading`, `role="status"`: wskaźnik i „Wczytywanie DocPro…”). Bez sesji w karcie ślad oznacza dowolny token lub podpowiedź PRO na urządzeniu — tak samo jak `VildaProAccess.getDisplayState()` zwraca wtedy „unknown”.
+- Bez śladu planu PRO: `vilda-pro-inactive` i baner od pierwszej klatki, jak dotąd.
+- `VildaProUi` rozstrzyga stan: `hasAccess()` → „pro” (treść); w przeciwnym razie `getDisplayState() === "unknown"` → ekran ładowania, inaczej „free” (baner i zdarzenie `vilda:pro-gate-active`). Podmieniony `hasAccess` (podgląd Startu, testy) nadal rozstrzyga o treści.
+- Ekran ładowania pojawia się płynnie po 0,3 s, więc szybkie potwierdzenie nie pokazuje niczego poza pustym miejscem. Przy `prefers-reduced-motion` wskaźnik się nie obraca.
+- Po 8 s bez rozstrzygnięcia (np. brak sieci przy wygasłym tokenie) strona pokazuje baner, jak dawniej, i nie wraca do ekranu ładowania, dopóki plan nie zostanie potwierdzony. Gdyby `vilda_pro_ui.js` w ogóle się nie wczytał, skrypt startowy po 10 s zamienia ekran ładowania na baner.
+- Ekran ładowania jest tylko w DocPro. Kalkulator (`index.html`), Ustawienia i Subskrypcja nie mają `#proGateLoading`, więc stan „unknown” traktują jak dawniej (jak „free”). Ich skrypty startowe nadal czytają dawny globalny klucz `vilda-pro-plan-v1` — poza zakresem tej zmiany.
+
+**Testy.** `tests/unit/docpro-pro-ladowanie.test.mjs` (14): skrypt startowy z `docpro.html` uruchomiony w fałszywym oknie — sesja w `sessionStorage` z podpowiedzią, tokenem lub planem PRO daje ekran ładowania; brak śladu, wygasła podpowiedź, ślad innego konta i plan „free” dają baner; bez sesji dowolny token daje ekran ładowania; błąd pamięci daje baner; zabezpieczenie 10 s. `VildaProUi`: potwierdzenie, odrzucenie, limit 8 s bez powrotu do ładowania, strona bez ekranu ładowania, brak modułu i błąd odczytu, podmieniony `hasAccess`. Na kodzie sprzed poprawki 6 z 14 nie przechodzi. `tests/e2e/docpro-pro-ladowanie.spec.mjs` (2): prawdziwy sejf w `docpro.html`, dziennik widoczności od pierwszej klatki — przy podpowiedzi PRO baner ani razu, ekran ładowania, potem treść; bez planu baner od pierwszej klatki i ani razu ekran ładowania. Na kodzie sprzed poprawki pierwszy test nie przechodzi (baner od 0,06 s do 1,5 s).
+
+**Wersje.** `vilda_pro_ui.js` 4 (`docpro.html`, `index.html`, `subskrypcja.html`, `ustawienia.html`), `inline_docpro_00.css` 4; SW 1.1.728 → 1.1.729.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Sprawdzenie na iPhonie w PWA (testowano tylko w Chromium).
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
@@ -46728,7 +46750,7 @@ Porównano próbki „przed” i „po”: przy normalnej prędkości 2 przebieg
 - `form-mirror-writer-authority.test.mjs`: 2 z 3. Odwrotny test jest zielony.
 - E2E: 2 z 2 (`app.html` i `index.html`). W jednym zadaniu ponowienia było 36 przebudów podsumowania i 144 odczyty widocznego formularza, a odczyt stylu `#results` biegł w samym zdarzeniu `input` (`{event: 1, frame: 0}`). Po zmianie: 1 przebudowa, 1 odczyt i `{event: 0, frame: 1}`, oba testy zielone.
 
-### P-MENU-CHIP-BEZ-ZMIAN — mniej odświeżeń menu przy otwartej Karcie pacjenta (SW 1.1.729, `vilda_chrome.js` 400, 2026-12-10, polecenie właściciela)
+### P-MENU-CHIP-BEZ-ZMIAN — mniej odświeżeń menu przy otwartej Karcie pacjenta (SW 1.1.730, `vilda_chrome.js` 400, 2026-12-10, polecenie właściciela)
 
 **Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Chip pacjenta, menu i pasek zapisu pokazują to samo co wcześniej. Mniej jest tylko pozornych zapisów do DOM i wywołanych przez nie przebudów menu. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
 

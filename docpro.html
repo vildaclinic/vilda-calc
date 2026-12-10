@@ -170,34 +170,40 @@
      i przed renderem body (żeby nie było flash treści bez blokady). -->
 <script>
 (function(){
-  // Anti-flash: synchroniczny, optymistyczny odczyt stanu PRO BIEZACEGO uzytkownika
-  // (bez weryfikacji podpisu - autorytatywnie koryguje VildaProUi.refresh() po
-  // zaladowaniu pro_access/pro_ui). Klucze sa per-user (od 8Q-10); dawny odczyt
-  // globalnego 'vilda-pro-plan-v1' byl martwy -> baner migal u kazdego subskrybenta.
+  // Anti-flash: synchroniczny odczyt stanu PRO BIEZACEGO uzytkownika, bez weryfikacji
+  // podpisu. Sesja sejfu (userId) jest w sessionStorage karty, nie w localStorage
+  // (dawny odczyt z localStorage zawsze dawal "brak PRO" -> baner migal u subskrybenta).
+  // Gdy na urzadzeniu jest slad planu PRO, strona startuje w stanie "pending" (ekran
+  // ladowania) i dopiero VildaProUi.refresh() po weryfikacji pokazuje tresc albo baner.
+  var cls='vilda-pro-inactive';
   try{
-    var uid=null;
-    try{ var s=localStorage.getItem('vilda-vault-session-v2'); if(s){ uid=(JSON.parse(s)||{}).userId||null; } }catch(_){}
-    var pro=false;
+    var ls=window.localStorage, uid=null;
+    var who=function(store){ try{ var s=store&&store.getItem('vilda-vault-session-v2'); return s?((JSON.parse(s)||{}).userId||null):null; }catch(_){ return null; } };
+    uid=who(window.sessionStorage)||who(ls);
+    var seen=false;
     if(uid){
-      try{
-        var tok=localStorage.getItem('vilda-pro-token-v1:'+uid);
-        if(tok){ var p0=tok.split('.')[0];
-          if(p0){ var b=p0.replace(/-/g,'+').replace(/_/g,'/'); while(b.length%4)b+='='; var pl=JSON.parse(atob(b));
-            var exp=(typeof pl.exp==='number')?(pl.exp<1e12?pl.exp*1000:pl.exp):0;
-            if(pl.plan==='pro'&&exp>Date.now())pro=true; } }
-      }catch(_){}
-      if(!pro){ try{ var h=localStorage.getItem('vilda-pro-ui-hint-v1:'+uid); if(h){ var hp=JSON.parse(h);
-        if(hp&&hp.pro===true&&typeof hp.until==='number'&&hp.until>Date.now())pro=true; } }catch(_){} }
-      if(!pro){ try{ var c=localStorage.getItem('vilda-pro-plan-v1:'+uid); if(c){ var cp=JSON.parse(c);
-        if(cp&&cp.plan==='pro'&&cp.validUntil&&new Date(cp.validUntil).getTime()>Date.now())pro=true; } }catch(_){} }
+      try{ if(ls.getItem('vilda-pro-token-v1:'+uid))seen=true; }catch(_){}
+      if(!seen){ try{ var h=ls.getItem('vilda-pro-ui-hint-v1:'+uid); if(h){ var hp=JSON.parse(h);
+        if(hp&&hp.pro===true&&typeof hp.until==='number'&&hp.until>Date.now())seen=true; } }catch(_){} }
+      if(!seen){ try{ var c=ls.getItem('vilda-pro-plan-v1:'+uid); if(c){ var cp=JSON.parse(c);
+        if(cp&&cp.plan==='pro'&&cp.validUntil&&new Date(cp.validUntil).getTime()>Date.now())seen=true; } }catch(_){} }
+    }else{
+      // Bez sesji w tej karcie VildaProAccess.getDisplayState() zwraca "unknown",
+      // jesli na urzadzeniu lezy dowolny token lub podpowiedz PRO - to samo tutaj.
+      try{ for(var i=0;i<ls.length;i++){ var k=ls.key(i)||'';
+        if(k.indexOf('vilda-pro-token-v1:')===0||k.indexOf('vilda-pro-ui-hint-v1:')===0){ seen=true; break; } } }catch(_){}
     }
-    document.documentElement.classList.add(pro?'vilda-pro-active':'vilda-pro-inactive');
-  }catch(_){document.documentElement.classList.add('vilda-pro-inactive');}
+    if(seen)cls='vilda-pro-pending';
+  }catch(_){}
+  document.documentElement.classList.add(cls);
+  // Zabezpieczenie: gdyby VildaProUi sie nie wczytal, ekran ladowania nie zostaje na zawsze.
+  if(cls==='vilda-pro-pending')setTimeout(function(){ var d=document.documentElement;
+    if(!window.VildaProUi&&d.classList.contains('vilda-pro-pending')){ d.classList.remove('vilda-pro-pending'); d.classList.add('vilda-pro-inactive'); } },10000);
 })();
 </script>
 
 <!-- PRO-gate style — baner i blokada treści DocPro gdy brak PRO. -->
-<link href="inline_docpro_00.css?v=3" rel="stylesheet">
+<link href="inline_docpro_00.css?v=4" rel="stylesheet">
 
 <script defer src="vilda_logger.js?v=2"></script>
 <script defer src="vilda_html.js?v=5"></script>
@@ -284,7 +290,7 @@
 <script defer src="vilda_data_safety_explainer.js?v=5"></script>
 <script defer src="vilda_crypto_strength_explainer.js?v=6"></script>
 <script defer src="vilda_pro_access.js?v=13"></script>
-<script defer src="vilda_pro_ui.js?v=3"></script>
+<script defer src="vilda_pro_ui.js?v=4"></script>
 <script defer src="vilda_file_export.js?v=12"></script>
 <script defer src="vilda_deps.js?v=98"></script>
 <script defer src="vilda_update_hooks.js?v=7"></script>
@@ -504,6 +510,12 @@
          aby zawartość nie wychodziła poza obszar menu. -->
     <!-- PRO-gate: baner wyświetlany gdy użytkownik nie ma aktywnego planu PRO.
          Kontrolowany przez klasy CSS ustawiane przez bootstrap script w <head>. -->
+    <!-- PRO-gate: ekran ładowania, gdy na urządzeniu jest ślad planu PRO, ale plan nie jest
+         jeszcze potwierdzony (html.vilda-pro-pending). Zastępuje mylące mignięcie banera. -->
+    <div id="proGateLoading" role="status" aria-live="polite">
+      <span class="pro-gate-spinner" aria-hidden="true"></span>
+      <p class="pro-gate-loading-text">Wczytywanie DocPro…</p>
+    </div>
     <div id="proGateBanner">
       <div class="pro-gate-card">
         <div class="pro-gate-icon">🔒</div>
