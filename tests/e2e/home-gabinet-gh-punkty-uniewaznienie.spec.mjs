@@ -102,7 +102,9 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   await expect.poll(() => activeIds(frame)).toEqual(['fikc-uw-2', 'fikc-uw-1']);
   await expect.poll(() => block.locator('tbody tr').evaluateAll(rows => rows.map(row => row.dataset.ghPointId || row.dataset.ghInvalidatedId
     || (row.matches('.vpt-ghp-uw2') ? 'linia' : '?')))).toEqual(['fikc-uw-3', 'linia', 'fikc-uw-2', 'fikc-uw-1']);
-  await expect(block.locator('.vpt-ghp-meta')).toContainText('2 · 1 unieważniony · najnowsze na górze');
+  // 4c-3 (decyzja 1): karta z listy roboczej ma zakładki, więc blok stoi w zakładce „Punkty leczenia” z widoczną linią
+  // „N punktów leczenia · …” (decyzje 2026-12-09, Z6 p. 5); dotąd po unieważnieniu blok stał pod kaflami karty zapisanej.
+  await expect(block.locator('.vpt-ghp-meta')).toContainText('2 punkty leczenia · 1 unieważniony · najnowsze na górze');
   // Unieważniony punkt nie ma „Edytuj”.
   await expect(block.locator('tr.is-invalidated [data-treatment-action="gh-edit"]')).toHaveCount(0);
 
