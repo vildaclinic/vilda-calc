@@ -89,7 +89,7 @@
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
   <link href="vilda_patients_list.css?v=16" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
-  <link href="ustawienia.css?v=20" rel="stylesheet">
+  <link href="ustawienia.css?v=21" rel="stylesheet">
 
 <!-- PRO-gate bootstrap — synchroniczny, bez migania.
      Ustawia klasę vilda-pro-active / vilda-pro-inactive na <html>
@@ -269,6 +269,12 @@
             <div class="settings-subnav-group-label">Konto</div>
             <a class="settings-subnav-link" data-target="settings-section-account" href="#settings-section-account">
               <i data-lucide="shield"></i>Bezpieczeństwo
+            </a>
+          </div>
+          <div class="settings-subnav-group">
+            <div class="settings-subnav-group-label">Aplikacja</div>
+            <a class="settings-subnav-link" data-target="settings-section-update" href="#settings-section-update">
+              <i data-lucide="refresh-cw"></i>Aktualizacje
             </a>
           </div>
         </nav>
@@ -1568,6 +1574,55 @@
               </div>
             </div>
           </details>
+
+          <!-- P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji” (makieta zaakceptowana 2026-12-10). Dostępna bez
+               logowania (nie ma jej na liście sekcji z kłódką). Stan, znacznik i przyciski ustawia inline_ustawienia_07.js;
+               linia „Wersja aplikacji” na dole strony zostaje bez zmian. -->
+          <div class="settings-group-label">Aplikacja</div>
+          <details class="settings-accordion" id="settings-section-update">
+            <summary>
+              <span class="settings-accordion-index" aria-hidden="true"><i data-lucide="refresh-cw"></i></span>
+              <div class="settings-accordion-copy">
+                <h2 class="settings-accordion-title">Aktualizacje aplikacji</h2>
+                <p class="settings-accordion-text">Wersja na tym urządzeniu i sprawdzanie, czy jest nowsza.</p>
+              </div>
+              <div class="settings-accordion-meta">
+                <span class="settings-mini-chip settings-update-chip" id="appUpdateChip" hidden></span>
+              </div>
+              <span class="settings-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="settings-accordion-panel">
+              <div class="settings-panel-inner">
+                <div class="settings-control-grid">
+                  <div class="settings-control-card settings-control-card--wide" id="appUpdateCard">
+                    <div class="settings-control-header">
+                      <h3 class="settings-control-title">Wersja na tym urządzeniu</h3>
+                      <span class="settings-tag" id="appUpdateVersion" translate="no">sprawdzam…</span>
+                    </div>
+                    <div class="settings-update-status" id="appUpdateStatus" data-stan="start" role="status" aria-live="polite" aria-atomic="true">
+                      <span class="settings-update-status__ico" id="appUpdateIcon" aria-hidden="true">
+                        <svg data-ikona="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+                        <svg data-ikona="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M20 6 9 17l-5-5"/></svg>
+                        <svg data-ikona="nowa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>
+                        <svg data-ikona="pauza" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" hidden><path d="M9 5v14"/><path d="M15 5v14"/></svg>
+                        <svg data-ikona="blad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                        <span data-ikona="krecioly" class="settings-update-spinner" hidden></span>
+                      </span>
+                      <div class="settings-update-status__copy">
+                        <p class="settings-update-status__title" id="appUpdateTitle">Sprawdź, czy jest nowa wersja</p>
+                        <p class="settings-update-status__sub" id="appUpdateSub"></p>
+                      </div>
+                    </div>
+                    <div class="settings-update-actions">
+                      <button type="button" id="appUpdateCheckBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small">Sprawdź aktualizacje</button>
+                      <button type="button" id="appUpdateApplyBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small" hidden>Zaktualizuj teraz</button>
+                    </div>
+                    <p class="settings-inline-note settings-update-note">Aplikacja sama sprawdza nowe wersje przy uruchomieniu i po powrocie do niej. Tutaj sprawdzisz od razu.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- ⚠️ Strefa niebezpieczna — akordeon (domyślnie zamknięty).
@@ -2579,6 +2634,6 @@
 
   <script defer src="inline_ustawienia_06.js?v=3"></script>
 
-  <script defer src="inline_ustawienia_07.js?v=6"></script>
+  <script defer src="inline_ustawienia_07.js?v=7"></script>
 </body>
 </html>

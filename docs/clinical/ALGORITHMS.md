@@ -37583,6 +37583,31 @@ Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysoko
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Sprawdzenie na iPhonie w PWA (testowano tylko w Chromium).
 
+## Ustawienia: sekcja „Aktualizacje aplikacji” — wersja na urządzeniu, „Sprawdź aktualizacje” i „Zaktualizuj teraz” (P-AKTUALIZACJE-USTAWIENIA, SW 1.1.732, `inline_ustawienia_07.js` 7, `ustawienia.css` 21, 2026-12-10)
+
+**Zmiana kliniczna: NIE.** Sekcja nie zapisuje ani nie zmienia żadnych danych. Pokazuje wersję aplikacji, na żądanie pyta serwer o nowszą i uruchamia aktualizację tą samą drogą co „Aktualizuj” w banerze.
+
+**Prośba właściciela (2026-12-10).** Funkcja w Ustawieniach do sprawdzania najnowszej wersji aplikacji i jej aktualizacji. Właściciel zaakceptował makietę (komputer i telefon, wszystkie stany) i rekomendacje: (1) sekcja na końcu listy, w grupie „Aplikacja”, przed „Strefą niebezpieczną”; (2) linia „Wersja aplikacji” na dole strony zostaje bez zmian, razem z ukrytym odblokowaniem dziennika synchronizacji; (3) „Zaktualizuj teraz” blokowane w tych samych sytuacjach co baner; (4) bez „Co nowego”.
+
+**Jak było.** Aplikacja sama sprawdza nową wersję przy starcie i po powrocie do niej (`reg.update()` nie częściej niż raz na 60 s), pobiera ją w tle i pokazuje baner „Dostępna nowa wersja” z „Aktualizuj”. Nie było sposobu, żeby sprawdzić od razu, ani miejsca, które mówi, że wersja jest aktualna.
+
+**Co się dzieje teraz.**
+- Sekcja `#settings-section-update` w `ustawienia.html`, link „Aktualizacje” w podnawigacji. Działa bez logowania (nie jest na liście sekcji z kłódką).
+- Numer wersji pochodzi z działającego service workera (wiadomość `VILDA_WERSJA`, ta sama co w linii „Wersja aplikacji”).
+- „Sprawdź aktualizacje”: `reg.update()` z limitem 30 s, potem jeden ze stanów: „Masz najnowszą wersję” z godziną sprawdzenia, „Pobieranie nowej wersji…” (praca może trwać dalej) albo „Nowa wersja X jest gotowa”. Bez sieci albo przy błędzie serwera: „Nie udało się sprawdzić” i „Spróbuj ponownie”; obecna wersja działa dalej.
+- Sekcja śledzi też wersję pobraną samoczynnie (zdarzenia `updatefound` i `statechange`, powrót do karty), więc po samoczynnym pobraniu pokazuje „gotowa” bez klikania.
+- Nieudana instalacja nowej wersji (przejście workera z „installing” do „redundant”) jest zapamiętana od chwili wykrycia aktualizacji. Jeśli instalacja wykryta przez „Sprawdź aktualizacje” nie powiedzie się w dowolnym momencie (w trakcie „Sprawdzam…”, przed odpowiedzią `update()`, w chwili przejścia do „Pobieranie…” albo później), sekcja pokazuje „Nie udało się pobrać nowej wersji”, a nigdy „Masz najnowszą wersję”. Worker, który rejestracja jeszcze pokazuje jako instalowany, choć jest już „redundant”, liczy się jako nieudany. Nieudana instalacja z samoczynnego sprawdzenia wraca do stanu początkowego bez błędu.
+- „Zaktualizuj teraz”: najpierw ta sama bramka co baner (P-AKTUALIZACJA-BRAMKA, `VildaServiceWorkerClientLifecycle.updateBannerGateReasons()` z okna powłoki). Gdy trwa logowanie, pierwsza synchronizacja, przenoszenie danych na nowe urządzenie, okno przerwanej pracy albo wczytywanie z chmury, przycisk jest nieaktywny, a sekcja mówi, po czym będzie można zaktualizować; stan odświeża się co sekundę tylko w tym czasie. Bez blokady: `SKIP_WAITING` do czekającego workera, a po zmianie kontrolera `VildaShell.reloadForAppUpdate` w powłoce (jak baner) albo `location.reload()` poza nią. Gdy nowa wersja nie przejmie strony w 30 s: „Nie udało się uruchomić nowej wersji”.
+- Znacznik przy tytule zwiniętej sekcji („Aktualna”, „Nowa wersja”, „Nie sprawdzono”), na telefonie pod tytułem.
+- Baner działa jak dotąd i może pokazać się niezależnie od sekcji.
+- Kod w ASCII (polskie znaki przez `\u`), wyłącznie `textContent` i atrybuty, bez `innerHTML`, stylów w elementach, pamięci przeglądarki i zapytań sieciowych poza `reg.update()`.
+
+**Testy.** `tests/unit/aktualizacje-ustawienia.test.mjs` (16): cały `inline_ustawienia_07.js` w fałszywym oknie — stany po starcie, sprawdzeniu, pobieraniu, błędach i limicie, nieudana instalacja w czterech chwilach (A4b; na kodzie bez zapamiętania błędu trzy z czterech nie przechodzą), bramka i jej zdjęcie, `SKIP_WAITING` i przeładowanie przez powłokę, brak service workera, strona bez sekcji; strażnicy kodu (miejsce bloku, ASCII, zakazane API) i HTML (miejsce sekcji, podnawigacja, poza kłódką, unikalne identyfikatory, `role="status"`). `tests/e2e/aktualizacje-ustawienia.spec.mjs` (2) na prawdziwym service workerze z symulowanym wdrożeniem nowej wersji: `ustawienia.html` (aktualna → gotowa → blokada przy logowaniu → „Zaktualizuj teraz” daje nową wersję → bez sieci) oraz powłoka (aktualizacja z ramki Ustawień przeładowuje powłokę). `tests/e2e/aktualizacje-ustawienia-mobile.spec.mjs` (1): znacznik pod tytułem zwiniętej sekcji, bez przewijania w bok. Na kodzie sprzed zmiany wszystkie nowe testy nie przechodzą.
+
+**Wersje.** `inline_ustawienia_07.js` 7, `ustawienia.css` 21; SW 1.1.731 → 1.1.732.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Sprawdzenie na iPhonie w PWA (testowano tylko w Chromium).
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
