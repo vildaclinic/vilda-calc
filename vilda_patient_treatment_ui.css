@@ -1773,7 +1773,7 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chip {
   border: var(--border-hairline) solid var(--vpt-compact-line) !important;
   border-radius: var(--radius-pill) !important;
   background: var(--vpt-compact-soft) !important;
-  color: #14393d !important;
+  color: var(--text-heading) !important;
   font: inherit;
   font-size: 15px;
   font-weight: 600;
@@ -1812,7 +1812,7 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu {
   position: absolute;
   top: calc(100% + var(--space-8px));
   right: 0;
-  z-index: 40;
+  z-index: var(--z-date-popover);
   box-sizing: border-box;
   display: flex;
   flex-direction: column;
@@ -1836,7 +1836,7 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-item {
   border: 0 !important;
   border-radius: var(--radius-8) !important;
   background: transparent !important;
-  color: #14393d !important;
+  color: var(--text-heading) !important;
   font: inherit;
   font-size: 15px;
   line-height: 1.35;
@@ -1865,7 +1865,7 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch {
   border: var(--border-hairline) solid var(--vpt-compact-line) !important;
   border-radius: var(--radius-pill) !important;
   background: #fff !important;
-  color: #14393d !important;
+  color: var(--text-heading) !important;
   font: inherit;
   font-size: 15px;
   cursor: pointer;
@@ -1875,7 +1875,7 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch {
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch[aria-selected="true"] { border-color: var(--vpt-compact-accent) !important; background: #e3f2f2 !important; font-weight: 600; }
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-state { color: var(--vpt-compact-muted); font-weight: 400; white-space: nowrap; }
-html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #1f8a70; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: var(--radius-circle); background: #1f8a70; }
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-dot[data-closed] { background: #9aaeb3; }
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6px) var(--space-10px); }
 html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-title-row > h4 { margin: 0; }
