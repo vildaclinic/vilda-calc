@@ -1170,7 +1170,11 @@
       var ticket = ++sequence; state.loading = true; if (!state.loaded) render();
       try {
         var provider = typeof vault.getCarePlanApplicationProvider === 'function' ? vault.getCarePlanApplicationProvider() : null;
-        var result = await Promise.all([vault.listCarePlans(options.patientId ? { patientId: options.patientId } : {}), vault.listPatients(), provider && typeof provider.getCapability === 'function' ? Promise.resolve().then(function () { return provider.getCapability(); }).catch(function () { return { available: false }; }) : null]);
+        // P-PLANY-ODCZYT: w karcie jednego pacjenta katalog pacjentow (pelny odczyt bazy) czytamy przy pierwszym
+        // wczytaniu, a w tle przy dodawaniu planu (create); kolejne odswiezenia listy planow uzywaja go ponownie.
+        // Zmiana rekordu pacjenta przebudowuje karte, a z nia ten widok (vilda_auth_ui.js).
+        var reusePatients = !!options.patientId && state.loaded;
+        var result = await Promise.all([vault.listCarePlans(options.patientId ? { patientId: options.patientId } : {}), reusePatients ? state.patients : vault.listPatients(), provider && typeof provider.getCapability === 'function' ? Promise.resolve().then(function () { return provider.getCapability(); }).catch(function () { return { available: false }; }) : null]);
         if (!current() || ticket !== sequence) return;
         var nextPlans = Array.isArray(result[0]) ? result[0] : [], nextPatients = Array.isArray(result[1]) ? result[1] : [];
         function snapshot(plans, patients) { return JSON.stringify([plans.slice().sort(function (a, b) { return a.id.localeCompare(b.id); }), patients.map(function (entry) { return [entry.patientId, patientName(entry)]; }).sort()]); }
@@ -1458,6 +1462,14 @@
       if (!state.loaded) return;
       if (!current() || state.editing || state.busy) return;
       if (!options.full && options.requestExpand) { options.requestExpand(null, true); return; }
+      if (options.patientId) {
+        // P-PLANY-ODCZYT: okno otwiera sie od razu; katalog do wyszukiwarki pacjentow odswieza sie w tle
+        // (wyszukiwanie czyta state.patients przy kazdym wpisaniu).
+        Promise.resolve().then(function () { return vault.listPatients(); }).then(function (freshPatients) {
+          if (!current() || !Array.isArray(freshPatients)) return;
+          state.patients = freshPatients; state.names.clear(); freshPatients.forEach(function (patient) { state.names.set(patient.patientId, patientName(patient)); });
+        }).catch(function () { /* Zostaje katalog z ostatniego pelnego odczytu. */ });
+      }
       showEditor('Dodaj plan opieki', null, function (model) {
         var modes = node('nav', 'vcp-create-modes'); modes.setAttribute('aria-label', 'Sposób utworzenia planu');
         var emptyMode = button('Pusty plan', 'is-active'); emptyMode.setAttribute('aria-pressed', 'true'); modes.appendChild(emptyMode);
