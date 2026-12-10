@@ -124,7 +124,7 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (tel
     const g = await geometriaPaska(pasek);
     expect(g).toEqual(expect.objectContaining({ pigulka: null, wylewa: false, strzalka: true, idz: false }));
     expect(g.czcionka).toBeGreaterThanOrEqual(12.8);
-    const pelne = ['0,033 mg/kg/d', '12 mies.', 'tempo 7 cm/rok', 'ΔhSDS +0,37'];
+    const pelne = ['0,033 mg/kg/d', '12 mies.', 'tempo 7,0 cm/rok', 'ΔhSDS +0,37'];
     expect(g.wartosci).toBe(pelne.slice(0, pelne.length - g.pominiete).join(' · '));
     expect(g.pominiete).toBeLessThanOrEqual(2);
     await expect(pasek.locator('.vilda-kl-pasek-stan')).toHaveText('aktywne');

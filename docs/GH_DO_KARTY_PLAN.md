@@ -546,6 +546,12 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   **4c-1 (2026-12-09):** czytelny moduł `vilda_gh_wskazniki.js` (`VildaGhWskazniki`) z regułą tempa 12b i kolorem
   12/12a, jeszcze nieładowany przez żadną stronę; test różnicowy z prawdziwym monitorem DocPro
   `tests/unit/gh-wskazniki.test.mjs`. `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI.
+  **4c-2 (2026-12-09):** Karta liczy z modułu kafel tempa (12b, kolory 12/12a, zapis „7,0”), w „Analizie” tabelę
+  „Wskaźniki w kolejnych punktach” z trzema widokami i zdanie B.64 (w „Przeglądzie” pod kaflami, w „Analizie” pod
+  tabelą); 12a w zdaniu B.64 także w DocPro. Zrzuty z działającego kodu: makieta etapu 4c, plansze R1–R5; odbiór
+  wykonania przyjęty 2026-12-09 („1–2 według rekomendacji”, plansza R6): wykonanie zgodne z makietą, wiersz „ta wizyta”
+  przechodzi do 4c-3 (dopiero tam punkt tej wizyty jest w tabeli przed „Zakończ wizytę”). Kurs bez Włączenia: przycisk
+  „Zmiana od 1. punktu” (reguła Karty „od 1. punktu” bez Włączenia). `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI, „Na ekranie (4c-2)”.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.

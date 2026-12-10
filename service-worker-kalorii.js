@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.727';
+const SW_VERSION = '1.1.728';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2842,6 +2842,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=396',
   '/vilda_chrome.js?v=397',
   '/vilda_chrome.js?v=398',
+  '/vilda_chrome.js?v=399',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3163,6 +3164,7 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=96',
   '/vilda_auth_ui.css?v=97',
   '/vilda_auth_ui.css?v=98',
+  '/vilda_auth_ui.css?v=99',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -3844,6 +3846,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=8',
   '/vilda_gh_wydanie.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=1',
+  '/vilda_gh_wskazniki.js?v=1',
   '/vilda_home_patient_native_note.js?v=1',
   '/vilda_home_patient_native_note.js?v=2',
   '/vilda_home_patient_native_note.js?v=3',
@@ -4051,6 +4054,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=604',
   '/vilda_auth_ui.js?v=605',
   '/vilda_auth_ui.js?v=606',
+  '/vilda_auth_ui.js?v=607',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4211,6 +4215,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=305',
   '/vilda_session_bridge.js?v=306',
   '/vilda_session_bridge.js?v=307',
+  '/vilda_session_bridge.js?v=308',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5835,6 +5840,7 @@ const OPTIONAL_ASSETS = [
   '/gh_therapy_segments.js?v=6',
   '/gh_therapy_segments.js?v=7',
   '/vilda_gh_response_b64.js?v=2',
+  '/vilda_gh_response_b64.js?v=3',
   '/vilda_diet_plan_ui.js?v=16',
   '/vilda_diet_plan_ui.js?v=17',
   '/vilda_diet_plan_ui.js?v=18',
@@ -8529,8 +8535,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-7a579fe49b7f.json",
-  "sha256": "7a579fe49b7ff77b388371b08c7641b296baecc8938efebff265cdd26b579dea",
+  "url": "/runtime/visit-ui-precache/precache-e751f99b38cd.json",
+  "sha256": "e751f99b38cd2df91beec3d1dd6c0e1c216a308f4a46bc53739a93cee9f1b964",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=6",
@@ -8679,6 +8685,10 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
     {
       "url": "/vilda_gh_wydanie_karta.js?v=1",
       "sha256": "67538749ec2dea66e8e3bcfc556ddfd0962f8e29ff1bfbf17f8943f770922169"
+    },
+    {
+      "url": "/vilda_gh_wskazniki.js?v=1",
+      "sha256": "46f03a7fb9b8b93984cf474a0b1a56d0b35a20663361131cfc29847b53ffe01c"
     },
     {
       "url": "/vilda_home_patient_native_note.js?v=3",
@@ -8952,6 +8962,7 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_gh_punkty_karta.js', 'text/javascript; charset=utf-8'],
     ['/vilda_gh_wydanie.js', 'text/javascript; charset=utf-8'],
     ['/vilda_gh_wydanie_karta.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_gh_wskazniki.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_native_note.js', 'text/javascript; charset=utf-8'],
     ['/vilda_icd10_pl_data.js', 'text/javascript; charset=utf-8'],
     ['/vilda_icd10_search.js', 'text/javascript; charset=utf-8'],
