@@ -5642,3 +5642,63 @@ npm run test:repo
 | `vilda_care_plans.js`, `create` | przy `options.patientId` odczyt `vault.listPatients()` w tle przed `showEditor`, aktualizacja `state.patients` i `state.names`, gdy widok jest nadal bieżący; błąd zostawia poprzedni katalog | Okno „Dodaj plan opieki” otwiera się od razu, a wyszukiwarka pacjentów (czyta `state.patients` przy każdym wpisaniu) dostaje świeży katalog. |
 
 Strażnicy: `tests/unit/plany-odczyt-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z trybem „cała baza”), `tests/unit/plany-odczyt-ui.test.mjs` (widok planów), `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (warstwa sejfu) i `tests/e2e/plany-odczyt.spec.mjs` (`app.html`). Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`), a pakiet precache wizyt `node tools/build-visit-ui-precache.mjs`.
+
+## Łatka P-PRZYPOMNIENIA-KARTA — „+ Dodaj przypomnienie” w Karcie czyta tylko tego pacjenta, a jego plany równolegle z katalogiem (`vilda_vault.js` 316 → 317, `vilda_auth_ui.js` 608 → 609, SW 1.1.733, 2026-12-10, polecenie właściciela)
+
+Polecenie właściciela (2026-12-10): „w karcie pacjenta jest zakładka Przypomnienia i w niej jest przycisk "+ Dodaj przypomnienie" zbadaj dlaczego zwłaszcza na starszych kompach po kliknięciu tego przycisku trzeba dużo czekać żeby się coś pojawiło. Analizuj.” Po zestawieniu zysku przed i po właściciel zgodził się na obie poprawki („wdrażaj obie”), ze zmianą sejfu. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna, dowód równoważności i przypadki są w `docs/clinical/ALGORITHMS.md`, P-PRZYPOMNIENIA-KARTA. Zmiany wprowadzono wprost w artefaktach, bez ponownej minifikacji. `vilda_chrome.js` 401 → 402 i `vilda_session_bridge.js` 309 → 310 zmieniają tylko odwołania `?v=` do nowych wersji (`npm run podbij-wersje`).
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1` i natywny adapter zostają bajt w bajt. Nowa funkcja jest asynchroniczną metodą eksportu `$s`, więc natywna pętla owija ją tak samo jak pozostałe metody.
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| przed `function CalendarReadContext(options) {` | — | `async function RemDueForPatient(patientId, day)`. Działa tak: blokada → „Zaloguj się…”; pusty albo nietekstowy `patientId` → błąd „brak patientId”; identyfikator aktywności (`se`) albo osoby spoza bazy (`jt`) → `_o(day)`, jak dotąd. W innym przypadku `_o(day, { notes: () => Fn(patientId), patient: id => id === patientId ? ct(id) (błąd → null) : null })`, a z wyniku zostaje grupa tego pacjenta (`patientId` zgodny, bez `isActivity` i `isExternal`). | Okno przypomnień z Karty pokazuje tylko tego pacjenta, a `_o` bez czytnika odszyfrowuje wszystkie notatki (`ht()`) i otwiera kartę (`ct`) każdego pacjenta z terminem. `Fn` to ten sam rzutowany odczyt notatek jednego pacjenta (indeks `byPatient`), którego używa reszta sejfu. Gdy rekord nie daje się odczytać, grupa jest pomijana, tak jak w `_o` bez czytnika. |
+| eksport `$s` | `listPatientNotesDueByDate:_o,` | `listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,` | Nowa metoda publiczna. Starszy interfejs bez niej obsługuje `RemHomeDue` w `vilda_auth_ui.js`. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/przypomnienia-karta-source-delta.json`:
+
+- dwie podmiany bajtów (`offset`, `before`, `after`) na przesunięciach 1 177 254 i 1 627 131;
+- przesunięcia są liczone w **bajtach UTF-8 obrazu sprzed Notatnika**, a nie w pliku wdrożonym;
+- `baseSHA256` = `39f8d49f…a098` (obraz z `plany-odczyt-source-delta.json`), `integratedSHA256` = `994f15428ebafb1ecb47b6e7149a824e5043aebcda8204988f69a9867a0f57af`.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`. Dzięki temu `priorSyncImportSource`, `reviewedSyncImportBase` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją przed swoimi kontrolami. Nad nią leży warstwa Notatnika: `tools/notebook-vault-delta.mjs` ma nowe `base` (= `integratedSHA256` tej warstwy) i nowe `integrated` = `ac0476aab65fac01a8bae0a7b4ea7f0b75c682ae887e7d5cfea0ea7bc5148b14` (opublikowany sejf). Odtworzenie:
+
+```sh
+node tools/notebook-vault-delta.mjs              # sprawdza odwracalność warstwy Notatnika
+node tools/update-clinical-workspace-base.mjs --write
+npm run test:repo
+```
+
+`tools/update-clinical-workspace-base.mjs --write` przelicza w `runtime/clinical-workspace-v1/manifest.json`:
+
+- `baseVaultSHA256`: `caa7ab1f…839f` → `2c2b36ed…e735`;
+- `publicVaultSHA256`: `89b1715a…d248` → `ac0476aa…8b14`.
+
+`fragmentSHA256`, `sourceFragmentSHA256`, `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają. `vilda-source` nie wymaga przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`.
+
+`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że:
+
+- warstwa nałożona na obraz warstwy planów daje obraz pod Notatnikiem i jest odwracalna;
+- pierwsza podmiana leży przed `CalendarReadContext` i niesie oznaczenie `P-PRZYPOMNIENIA-KARTA`;
+- druga podmiana jest w eksporcie;
+- obie są poza blokiem natywnym, a blok natywny się nie zmienia.
+
+### Pliki z czytelnymi blokami
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_auth_ui.js`, przed `function remB22Request(options) {` | `RemHomeDue(vault, patientId)`: `listPatientNotesDueForPatient(patientId, '9999-12-31T23:59:59.999Z')`, gdy sejf ją ma i `patientId` jest niepustym tekstem; w innym przypadku dawne `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')` | Jedno miejsce wyboru odczytu dla okna z Karty, ze zgodnością ze starszym sejfem. |
+| `vilda_auth_ui.js`, `HomeRemindersReadGroups` | przy `HomeRemindersContext`: `RemHomeDue(vault, HomeRemindersContext.patientId)` | Odświeżenie okna z Karty po zapisie, wykonaniu albo usunięciu przypomnienia czyta tylko tego pacjenta. Okno całego konta czyta jak dotąd. |
+| `vilda_auth_ui.js`, `tn` (otwarcie okna) | przy `homeContext`: `await RemHomeDue(vault, homeContext.patientId)` | Okno z Karty otwiera się po odczycie jednego pacjenta, a nie całej bazy. |
+| `vilda_auth_ui.js`, `addReminder`, po deklaracji `patientHeaders` | `carePrefetch`: przy `HomeRemindersContext` od razu `vault.listCarePlans({ patientId })`; odrzucenie przechwycone, bez nieobsłużonego błędu | Plany pacjenta czytają się równolegle z `listPatients`, a nie dopiero po nim. |
+| `vilda_auth_ui.js`, `loadCareChoices` | pierwszy wybór tego samego pacjenta bierze `carePrefetch.promise`, potem `carePrefetch = null`; inny pacjent i „Wczytaj plany ponownie” czytają od nowa | Ten sam odczyt i ta sama obsługa błędu, co wcześniej; zmienia się tylko chwila startu. |
+
+Strażnicy:
+
+- `tests/unit/przypomnienia-karta-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z dziennikiem odczytów);
+- `tests/unit/home-reminders-patient-scope.test.mjs` i `tests/unit/reminders-a7-eligibility.test.mjs` (okno z Karty);
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (warstwa sejfu);
+- `tests/e2e/przypomnienia-karta-odczyt.spec.mjs` (`app.html`).
+
+Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`). Pakiet precache wizyt sprawdzono przez `node tools/build-visit-ui-precache.mjs`; przebudowa nie była potrzebna.

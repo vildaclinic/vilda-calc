@@ -6,7 +6,7 @@ import { authProductionFunction } from '../support/search-return-auth-harness.mj
 const source = fs.readFileSync(new URL('../../vilda_auth_ui.js', import.meta.url), 'utf8');
 const runtime = fs.readFileSync(new URL('../../vilda_home_reminders_runtime.js', import.meta.url), 'utf8');
 const production = (name, parent) => authProductionFunction(source, name, parent);
-const globals = ['HomeRemindersPresentationRequested', 'remInlineHide', 'HomeRemindersContextCurrent', 'HomeRemindersInlineContext', 'HomeRemindersInlineViewOptions', 'HomeRemindersDisposeEditors', 'HomeRemindersDisposeScope'];
+const globals = ['RemHomeDue', 'HomeRemindersPresentationRequested', 'remInlineHide', 'HomeRemindersContextCurrent', 'HomeRemindersInlineContext', 'HomeRemindersInlineViewOptions', 'HomeRemindersDisposeEditors', 'HomeRemindersDisposeScope'];
 const own = ['HomeRemindersOwnNote', 'HomeRemindersOwnRow', 'HomeRemindersRows', 'HomeRemindersCurrent', 'HomeRemindersReadGroups'];
 const note = (patientId, id, extra = {}) => ({ patientId, id, dueDateISO: '2026-11-20', category: 'followup', ...extra });
 const group = (patientId, notes) => ({ patientId, patientName: 'Fikcyjny ' + patientId, notes });
@@ -311,6 +311,21 @@ describe('selected-patient reminders reuse native data boundaries', () => {
     e.ctx.HomeRemindersContext = null; await e.ctx.HomeRemindersReadGroups();
     expect(e.ctx.vault.listPatientNotesDueByDate).toHaveBeenLastCalledWith();
   });
+
+  it('P-PRZYPOMNIENIA-KARTA: reads only the selected patient future reminders when the vault offers it', async () => {
+    const e = base(), context = scope(e), own = [group('A', [note('A', 'a')])];
+    e.ctx.vault = { listPatientNotesDueByDate: vi.fn().mockResolvedValue([]), listPatientNotesDueForPatient: vi.fn().mockResolvedValue(own) };
+    expect(await e.ctx.HomeRemindersReadGroups()).toBe(own);
+    expect(e.ctx.vault.listPatientNotesDueForPatient.mock.calls).toEqual([['A', '9999-12-31T23:59:59.999Z']]);
+    expect(e.ctx.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+    // The account-wide view and an empty patient id keep the whole-base read.
+    e.ctx.HomeRemindersContext = null; await e.ctx.HomeRemindersReadGroups();
+    expect(e.ctx.vault.listPatientNotesDueByDate.mock.calls).toEqual([[]]);
+    await e.ctx.RemHomeDue(e.ctx.vault, '');
+    expect(e.ctx.vault.listPatientNotesDueByDate).toHaveBeenLastCalledWith('9999-12-31T23:59:59.999Z');
+    expect(e.ctx.vault.listPatientNotesDueForPatient).toHaveBeenCalledOnce();
+    expect(context.patientId).toBe('A');
+  });
 });
 
 describe('selected-patient initial read failure', () => {
@@ -330,6 +345,22 @@ describe('selected-patient initial read failure', () => {
     e.state.current = false;
     expect(e.ctx.HomeRemindersShowReadFailure({ homeContext: context })).toBe(false);
     expect(open).toHaveBeenCalledOnce();
+  });
+
+  it('P-PRZYPOMNIENIA-KARTA: the scoped opener reads only the selected patient and keeps the scoped error dialog', async () => {
+    const e = base(), context = scope(e), failed = vi.fn(), open = vi.fn((groups, options) => {
+      e.ctx.remB22Full = { homeContext: options.homeContext, alive: () => e.state.current, showReadFailure: failed };
+    });
+    e.owner.vault = { isUnlocked: () => true, listPatientNotesDueByDate: vi.fn().mockResolvedValue([]),
+      listPatientNotesDueForPatient: vi.fn().mockRejectedValue(Error('Fikcyjna awaria odczytu pacjenta')) };
+    Object.assign(e.ctx, { remB22Open: open, remMaybeReadSequence: 0, remMaybeForced: null,
+      jt: () => e.owner.vault, remSearchDropReturn: vi.fn(), Fa: () => '2026-11-20', wn: vi.fn(),
+      Ot: vi.fn(), remShowReadError: vi.fn() });
+    vm.runInContext(production('HomeRemindersShowReadFailure') + '\n' + production('tn'), e.ctx);
+    expect(await e.ctx.tn({ force: true, homePresentation: true, homeContext: context, contextLabel: 'Fikcyjny A', showPatientName: false })).toBe(false);
+    expect(e.owner.vault.listPatientNotesDueForPatient.mock.calls).toEqual([['A', '9999-12-31T23:59:59.999Z']]);
+    expect(e.owner.vault.listPatientNotesDueByDate).not.toHaveBeenCalled();
+    expect(failed).toHaveBeenCalledOnce(); expect(e.ctx.remShowReadError).not.toHaveBeenCalled();
   });
 
   it('leaves the default global read-error path and daily reader unchanged', async () => {
