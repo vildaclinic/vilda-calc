@@ -15,6 +15,9 @@
   // GH jest dostępny tylko wtedy, gdy gospodarz Karty podał punkty wizyty i dzisiejszy panel (options.ghTherapy);
   // bez tego „Dodaj leczenie” otwiera od razu formularz, jak przed etapem 1. Moduł niczego tu nie liczy ani nie zapisuje.
   var GH_MODULE = 'gh-igf', GH_SELECTED = 'module:gh-igf', GH_NAME = 'Leczenie hormonem wzrostu / IGF-1';
+  // F2: klasa <html> z natychmiastowym przewijaniem na czas przerysowania sekcji GH (vilda_patient_treatment_ui.css, keepGhPlace;
+  // tej samej klasy używa podmiana Karty w vilda_auth_ui.js).
+  var GH_INSTANT_SCROLL = 'vpt-instant-scroll';
   var chooser = null, chooserSerial = 0;
   // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” ładowany przy pierwszym pokazaniu sekcji GH
   // (zasada 7 planu). Moduł z innej wersji (dokument sprzed aktualizacji) nie jest używany — prośba o odświeżenie.
@@ -1489,7 +1492,7 @@
     if (view.disposed || !view.parked) return false;
     view.parked = false;
     options = options || {};
-    var vault = options.vault || w.VildaVault, user = null;
+    var vault = options.vault || w.VildaVault, user;
     try { user = vault && vault === view.vault && vault.isUnlocked() ? vault.getCurrentUser() : null; } catch (_) { user = null; }
     if (!host || host.nodeType !== 1 || !host.isConnected || options.patientId !== view.patientId || !user || user.userId !== view.userId
       || loadedSequence() !== view.loadedSequence || !!options.compact !== !!view.options.compact
@@ -1588,8 +1591,31 @@
     Array.from(instances).forEach(function (view) {
       if (!view.gh || view.phase !== 'ready' || !current(view)) return;
       if (ghEditing(view) || activeEditor && activeEditor.owner === view) { view.pendingRender = true; return; }
-      render(view);
+      keepGhPlace(view, function () { render(view); });
     });
+  }
+  // F2 (decyzje właściciela 2026-12-10): przerysowanie po zapisie w otwartej wizycie nie przewija strony — sekcja GH widoczna
+  // na ekranie zostaje w tym samym miejscu. Przy wymianie karty z zakładkami przeglądarka przesuwa przewinięcie w trakcie
+  // (treść wymieniana nad i pod blokiem z fokusem, przeniesienie tego bloku do nowej karty), a ponieważ strona ma płynne
+  // przewijanie (scroll-behavior: smooth), robi to animacją, która rusza dopiero po tym zadaniu — pomiar niżej nie widziałby
+  // przesunięcia (telefon, unieważnienie punktu: strona zjeżdżała o 196 px). Na czas przerysowania przewijanie jest więc
+  // natychmiastowe (klasa GH_INSTANT_SCROLL na <html>): przesunięcie jest widoczne od razu i wraca w tym samym zadaniu.
+  function keepGhPlace(view, draw) {
+    var section = ghSection(view), before = null, root = d.documentElement;
+    if (section && section.isConnected) {
+      var box = section.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < w.innerHeight) before = box.top;
+    }
+    var instant = before != null && !!root && !root.classList.contains(GH_INSTANT_SCROLL);
+    if (instant) root.classList.add(GH_INSTANT_SCROLL);
+    try {
+      draw();
+      if (before == null || ghSection(view) !== section || !section.isConnected || typeof w.scrollBy !== 'function') return;
+      var shift = section.getBoundingClientRect().top - before;
+      if (Math.abs(shift) >= 1) w.scrollBy({ top: shift, left: 0, behavior: 'instant' });
+    } finally {
+      if (instant) root.classList.remove(GH_INSTANT_SCROLL);
+    }
   }
   d.addEventListener('vilda:therapy-points-changed', function (event) { if (event && event.detail && event.detail.source === 'gh') redrawGh(); });
   d.addEventListener('vilda:home-encounter-changed', redrawGh);

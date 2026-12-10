@@ -38,6 +38,18 @@ async function invalidateBar(dialog) {
   return bar;
 }
 
+
+// Przebudowa Karty (VildaHomePatient.refresh): czeka na nową Kartę z blokiem punktów. Blok zachowany przy przebudowie (F)
+// jest tym samym elementem — znakiem końca przebudowy jest nowy element Karty.
+async function rebuildCard(frame) {
+  const card = await frame.locator('.vhome-native-patient-card').elementHandle();
+  await frame.evaluate(() => window.VildaHomePatient.refresh());
+  await frame.waitForFunction(old => {
+    const next = document.querySelector('.vhome-native-patient-card');
+    return !!next && next !== old && !old.isConnected && !!next.querySelector('[data-treatment-module="gh-igf"] .vpt-ghp');
+  }, card);
+  await card.dispose();
+}
 test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna notatka „Leczenie”, wizyta bez punktu, wiersz przekreślony; Notatki tylko do odczytu bez linii programu', async ({ page }) => {
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Uniewaznienie' });
   const visitId = await newVisit(frame, id);
@@ -194,14 +206,13 @@ test('reguła kursów przed paskiem; punkt dodany w tej wizycie — „Usuń pun
   await expect(retroTip).toBeHidden();
   await retro.focus();
   await expect(retroTip).toBeVisible();
-  // Przebudowa Karty z fokusem na nieaktywnym przycisku (np. po zapisie wizyty albo synchronizacji): fokus zostaje na nim
-  // w nowym bloku, dymek z powodem — też (nie fokus zapasowy na statusie albo nagłówku).
+  // Przebudowa Karty z fokusem na nieaktywnym przycisku (np. po zapisie wizyty albo synchronizacji): blok przechodzi do nowej
+  // Karty tym samym elementem (F, decyzje właściciela 2026-12-10), fokus zostaje na przycisku, dymek z powodem — też (nie
+  // fokus zapasowy na statusie albo nagłówku).
   const before = await block.elementHandle();
-  await frame.evaluate(() => window.VildaHomePatient.refresh());
-  await frame.waitForFunction(old => {
-    const node = document.querySelector('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp');
-    return !!node && node !== old;
-  }, before);
+  await rebuildCard(frame);
+  expect(await before.evaluate(node => node.isConnected
+    && node === document.querySelector('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp'))).toBe(true);
   await expect(retro).toBeFocused();
   await expect(retroTip).toBeVisible();
   await page.keyboard.press('Escape');
@@ -263,12 +274,7 @@ test('przebudowy Karty w tej samej wizycie: ślady unieważnień czytają notatk
   const reads = async name => (await frame.evaluate(() => window.__ghpOdczyty.slice())).filter(entry => entry === name).length;
   const REBUILDS = 3;
   for (let i = 0; i < REBUILDS; i += 1) {
-    const before = await frame.locator(BLOCK).elementHandle();
-    await frame.evaluate(() => window.VildaHomePatient.refresh());
-    await frame.waitForFunction(old => {
-      const block = document.querySelector('.vhome-native-patient-card [data-treatment-module="gh-igf"] .vpt-ghp');
-      return !!block && block !== old;
-    }, before);
+    await rebuildCard(frame);
     await quiet(frame, id);
   }
   // Odczyty w drodze kończą się: liczba stała przez sekundę.

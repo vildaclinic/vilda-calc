@@ -186,8 +186,37 @@ przebudowuje Kartę kilka razy. Sekcja „Leczenie” nie jest przy tym budowana
   dostarczeniem komunikatu, więc komunikat nie wraca drugi raz, także gdy lekarz przeniesie fokus przed końcem spokoju.
   Region wyciszony albo niesłyszalny (ramka pod inną powierzchnią powłoki, okno modalne, okno przeglądarki w tle) — zwykłą
   drogą, jak dotąd.
+- **Blok zachowany przy przebudowie czyta stan od nowa.** `odswiez()` bloku punktów czyta ponownie najnowszą wizytę
+  pacjenta i notatki unieważnień (`czytajPonownie`, jak nowy blok), więc zmiana zrobiona w innym miejscu nie umyka.
+- **„Zakończ wizytę”.** Zapis zakończonej wizyty zmienia jej stan źródłowy (`sourceSnapshotId`), ale wizyta jest ta sama
+  (`visitId`). Karta Gabinetu (`vilda_home_patient.js`, `ownsInline` → `sameVisit`) zostaje wtedy na miejscu i czyta się od
+  nowa, zamiast zniknąć z „Wczytywanie karty pacjenta…”; moduł leczenia przechodzi do nowej Karty jak przy każdej
+  przebudowie. Inna wizyta, brak wizyty albo otwarty edytor — jak dotąd.
+- **Plakietka „ta wizyta” zostaje przez zapis.** W trakcie zapisu wizyty formularz bywa chwilowo niegotowy, a Gabinet
+  przez ok. 250 ms nie potwierdza otwartej wizyty (wiązanie zablokowane). Blok bierze wtedy do samego wyglądu (plakietka,
+  ostrzeżenie o innym pomiarze, dymek zajętego miesiąca) ostatni gotowy pomiar tej samej wizyty (`pomiarDoWidoku`,
+  `vilda_gh_punkty_karta.js`), więc wiersz nie traci plakietki, żeby zaraz ją odzyskać. Przyciski i okno punktu biorą
+  pomiar tylko z gotowego formularza, jak dotąd.
+- **Odmowa przeniesienia.** Gdy moduł odmówi `adopt` (np. wczytany nowy zapis), gospodarz niszczy go, zanim zniknie stara
+  Karta, i dopiero potem ją usuwa (`retire`) — nowy moduł zastaje fokus „nigdzie” i przywraca go jak przed F.
+- **Strona nie przewija się przy przebudowie (F2).** Przeglądarka przesuwa przewinięcie w trakcie przebudowy (kotwiczenie
+  przewijania przy treści wymienianej nad i pod blokiem z fokusem, przeniesienie tego bloku do nowej karty). Strona ma
+  płynne przewijanie (`scroll-behavior: smooth`), więc takie przesunięcie byłoby animacją, która rusza dopiero po
+  przebudowie — pomiar w jej trakcie go nie widzi (telefon, unieważnienie punktu: strona zjeżdżała o 196 px). Dlatego:
+  - przerysowanie sekcji GH po zapisie (`keepGhPlace`, `vilda_patient_treatment_ui.js`) zapamiętuje położenie sekcji widocznej
+    na ekranie i przywraca je w tym samym zadaniu;
+  - podmiana Karty przenosząca moduł (`vilda_auth_ui.js`, `keepsPrevious()`) przywraca położenie strony sprzed podmiany;
+  - na czas obu `<html>` dostaje klasę `vpt-instant-scroll` (`vilda_patient_treatment_ui.css`: `scroll-behavior: auto`),
+    więc przesunięcie jest natychmiastowe i wraca, zanim przeglądarka narysuje klatkę.
 - **Telefon.** Strona przesuwa się najwyżej o tyle, ile trzeba, żeby linia stanu z fokusem wyszła spod nagłówka Gabinetu
-  (`scroll-padding-top`), tak jak dotąd po zapisie punktu.
+  albo znad dolnego menu (`scroll-padding`, marginesy przewijania linii stanu), tak jak dotąd po zapisie punktu.
+- **Testy** (`tests/e2e/home-gabinet-gh-zapis-bez-migania.spec.mjs` i `…-mobile.spec.mjs`, pomocnik
+  `tests/support/gh-zapis-bez-migania.mjs`, procesor spowolniony 4×). Obserwator sprawdza każdą klatkę przed malowaniem:
+  ta sama sekcja GH, bez „Wczytywanie”, ta sama zakładka, plakietka „ta wizyta” nie znika, by wrócić, fokus na linii stanu
+  i komunikat czytany raz. Położenie sekcji
+  liczy się bez wysokości przypiętego nagłówka Gabinetu (`--gb-workspace-header-height`: nagłówek rośnie z treścią, np.
+  +4 px po „Zakończ wizytę”, a to nie przewinięcie). Dozwolone przesunięcie to 2 px na zaokrąglenia plus odsłonięcie linii
+  stanu z fokusem spod nagłówka albo znad dolnego menu, liczone w każdej klatce z jej bieżącego położenia i wysokości.
 
 ### Punkty leczenia GH w Karcie (P-GH-DO-KARTY, etap 4a, raty 2 i 3 — P-GH-PUNKTY-KARTA)
 

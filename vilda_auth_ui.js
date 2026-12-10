@@ -6232,10 +6232,21 @@ HomeEndRead(GdBilet);if(HomeInline){
   HomeInline.refreshOtherTabs = false;
   // F (decyzje właściciela 2026-12-10): przebudowa przenosząca moduł leczenia dokłada nową Kartę obok poprzedniej; poprzednia
   // znika, gdy moduł przejdzie do nowej (vilda_home_patient_native.js), a resztę powłoki czyści linia po mounted().
-  if(HomePatientPresentation.keepsPrevious&&HomePatientPresentation.keepsPrevious())HomeInline.shell.appendChild(Eo);
-  else HomeInline.shell.replaceChildren(Eo);
-  HomePatientPresentation.mounted();
-  Array.prototype.slice.call(HomeInline.shell.childNodes).forEach(function(n){if(n!==Eo)HomeInline.shell.removeChild(n)});
+  // F2: strona zostaje w miejscu. Przeglądarka przesuwa przewinięcie w trakcie podmiany (kotwiczenie z górnym marginesem
+  // przewijania Gabinetu, przeniesienie bloku z fokusem do nowej Karty), a przy płynnym przewijaniu strony robi to animacją
+  // po tym zadaniu. Na czas podmiany przewijanie jest więc natychmiastowe (klasa vpt-instant-scroll na <html>,
+  // vilda_patient_treatment_ui.css) i położenie sprzed podmiany wraca w tym samym zadaniu, przed narysowaniem klatki (odczyt
+  // po całej podmianie, nie w jej trakcie).
+  var KpPrzeniesienie=!!(HomePatientPresentation.keepsPrevious&&HomePatientPresentation.keepsPrevious()),KpPrzewiniecie=KpPrzeniesienie?i.scrollY:null;
+  var KpKorzen=i.document.documentElement,KpNatychmiast=KpPrzeniesienie&&!KpKorzen.classList.contains("vpt-instant-scroll");
+  if(KpNatychmiast)KpKorzen.classList.add("vpt-instant-scroll");
+  try{
+    if(KpPrzeniesienie)HomeInline.shell.appendChild(Eo);
+    else HomeInline.shell.replaceChildren(Eo);
+    HomePatientPresentation.mounted();
+    Array.prototype.slice.call(HomeInline.shell.childNodes).forEach(function(n){if(n!==Eo)HomeInline.shell.removeChild(n)});
+    if(KpPrzeniesienie&&Math.abs(i.scrollY-KpPrzewiniecie)>=1&&typeof i.scrollTo==="function")i.scrollTo({top:KpPrzewiniecie,left:i.scrollX,behavior:"instant"});
+  }finally{if(KpNatychmiast)KpKorzen.classList.remove("vpt-instant-scroll");}
   // A deep link may choose a different tab while the vault read is pending.
   if(HomeInline.selected!==(r&&r.activeTab))i.VildaHomePatientNative.selectInline(HomeInline.selected);
 }else {Zt(Eo,{noLogo:!0}),remSearchBindReturn(Eo,SearchReturnToken),HomePatientPresentation&&HomePatientPresentation.mounted(),GdOdtworzPrzewiniecie(GdScrollKarty),xa={patientId:t,odcisk:GdOdcisk,el:Eo,restoreTab:function(ct){ct==="care"&&CarePatientRender(),ct==="notes"&&!ue&&(ue=!0,da()),ct==="timeline"&&!Ae&&(Ae=!0,Ue()),ct==="lab"&&!GdLabOnce&&(GdLabOnce=!0,GdLabRender()),ua(Kl_zakladka(ct,KlL)||"antro")}};}Kg_poOtwarciu(KlL,r);

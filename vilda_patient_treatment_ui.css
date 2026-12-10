@@ -1733,3 +1733,7 @@ html.vilda-home-workspace .vpt-gw-dialog .vpt-gw-dur { width: 88px; }
   .vpt-gw-dialog .vpt-gw-row { flex-direction: column; gap: 2px; }
   .vpt-gw-dialog .vpt-gw-row > dt { flex: none; }
 }
+/* F2 (decyzje właściciela 2026-12-10): na czas przerysowania sekcji GH po zapisie (vilda_patient_treatment_ui.js, keepGhPlace)
+   i podmiany Karty przenoszącej moduł leczenia (vilda_auth_ui.js) przewijanie strony jest natychmiastowe — przesunięcie,
+   które przeglądarka robi w trakcie, wraca w tym samym zadaniu zamiast płynnej animacji po nim. */
+html.vpt-instant-scroll, html.vpt-instant-scroll body { scroll-behavior: auto !important; }

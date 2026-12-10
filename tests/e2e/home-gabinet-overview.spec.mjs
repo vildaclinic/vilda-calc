@@ -2343,10 +2343,16 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   const editedDetail = compact.locator(`[data-treatment-detail-id="${episodeIds[1]}"]`);
   await editedDetail.getByRole('button', { name: 'Edytuj leczenie', exact: true }).click();
   const previousPanel = await compact.elementHandle();
+  const previousCard = await frame.locator('.vhome-native-patient-card').elementHandle();
   await editor.getByLabel('Uwagi i ustalenia').fill('Fikcyjny zapis kontroli drugiej terapii');
   await editor.getByRole('button', { name: 'Zapisz', exact: true }).click();
   await expect(editor).toBeHidden();
-  await expect.poll(() => previousPanel.evaluate(node => !node.isConnected)).toBe(true);
+  // Zapis przebudowuje Kartę; sekcja „Leczenie” przechodzi do nowej Karty tym samym elementem (F, decyzje właściciela
+  // 2026-12-10) — z rozwiniętym „Przebiegiem” edytowanej terapii.
+  await expect.poll(() => previousCard.evaluate(node => !node.isConnected)).toBe(true);
+  expect(await previousPanel.evaluate(node => node.isConnected
+    && node === document.querySelector('.vhome-native-patient-card .vhome-treatment.vpt-compact'))).toBe(true);
+  await previousCard.dispose();
   await previousPanel.dispose();
   await expect(editedDetail.getByText('Fikcyjny zapis kontroli drugiej terapii', { exact: true })).toBeVisible();
   expect(await visits()).toEqual(beforeRemoval);

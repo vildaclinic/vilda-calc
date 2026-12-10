@@ -1013,9 +1013,10 @@ test('okno przeglądarki w tle zaraz po „Zapisz punkt”: po powrocie fokus w 
   });
 });
 
-// A receipt cut off by a card rebuild right after its delivery reaches the screen reader once more — but not when the doctor
-// acted after the cut (here: a click on plain text outside the block): they moved on.
-test('komunikat urwany przebudową Karty: po kliknięciu poza blokiem nie wraca drugi raz', async ({ page }) => {
+// A card rebuild right after the receipt's delivery (F, owner decisions 2026-12-10, F3): the block moves to the new card as the
+// same element, the focus stays on its status line and the screen reader is not cut off — the receipt is not repeated, also
+// not after the doctor acted (here: a click on plain text outside the block).
+test('przebudowa Karty tuż po komunikacie zapisu: fokus zostaje na linii stanu, komunikat raz — też po kliknięciu poza blokiem', async ({ page }) => {
   const { frame, id } = await setupWith(page, { points: POINTS });
   const visitId = await newVisitWithMeasurement(frame, id);
   await openTreatment(frame);
@@ -1027,19 +1028,22 @@ test('komunikat urwany przebudową Karty: po kliknięciu poza blokiem nie wraca 
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
   await frame.waitForFunction(() => window.__ghpDeliveries.some(entry => entry.text.includes('Zapisano punkt')), null, { timeout: 8_000 });
   expect(await focusInBlock(frame), 'wynik dostarczony fokusem w bloku').toBe(true);
-  // Within 3 s of the delivery the host rebuilds the card with the focus in the block: the focus moves to the new block's
-  // fallback focus (in the „Punkty leczenia” tab — the line „N punktów leczenia · najnowsze na górze”) and the screen
-  // reader cuts the receipt off.
-  await frame.locator(`${BLOCK} [data-gh-points-focus]`).evaluate(node => { node.dataset.przedPrzebudowa = ''; });
+  // Within 3 s of the delivery the host rebuilds the card with the focus in the block.
+  const status = await frame.locator(`${BLOCK} .vpt-ghp-status`).elementHandle();
+  const card = await frame.locator(NATIVE).elementHandle();
   await frame.evaluate(() => window.VildaHomePatient.refresh());
-  await frame.waitForFunction(() => document.activeElement?.matches('.vpt-ghp [data-gh-points-focus]')
-    && !('przedPrzebudowa' in document.activeElement.dataset), null, { timeout: 5_000 });
-  expect(await cutAfter(frame, 'Zapisano punkt'), 'przebudowa przeniosła fokus po dostarczeniu').not.toBeNull();
+  await frame.waitForFunction(old => {
+    const next = document.querySelector('.vhome-native-patient-card');
+    return !!next && next !== old && !old.isConnected;
+  }, card);
+  expect(await status.evaluate(node => node.isConnected && document.activeElement === node), 'fokus na tej samej linii stanu').toBe(true);
+  expect(await cutAfter(frame, 'Zapisano punkt'), 'przebudowa nie przeniosła fokusu po dostarczeniu').toBeNull();
   await clickPlainTextOutsideBlock(frame);
   expect(await frame.evaluate(() => document.activeElement === document.body)).toBe(true);
   await page.waitForTimeout(3000);
-  expect(await deliveries(frame, 'Zapisano punkt'), 'bez powtórzenia po działaniu lekarza').toHaveLength(1);
+  expect(await deliveries(frame, 'Zapisano punkt'), 'bez powtórzenia').toHaveLength(1);
   expect(await focusInBlock(frame), 'fokus nie wraca do bloku').toBe(false);
+  await card.dispose(); await status.dispose();
 });
 
 test('przewinięcie kółkiem zaraz po „Zapisz punkt”: przebudowa Karty i komunikat nie cofają strony', async ({ page }) => {

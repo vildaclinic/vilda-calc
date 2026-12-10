@@ -2128,9 +2128,12 @@
     if (!we.gotowe) return we;
     if (b && !b.blocked) {
       we.pomiar = pomiarWizyty(b.visitContext.visitId);
+      we.pomiarWidoku = pomiarDoWidoku(pid, b.visitContext.visitId, we.pomiar);
       if (st.mode === 'edit') we.najnowsza = najnowsza(c, st);
-      // V (decyzje 2026-12-10): punkt dodany w tej wizycie z miesiąca wieku pomiaru — odznaka, Q8 i dymek zajętego miesiąca.
-      if (we.pomiar && we.pomiar.kompletny && we.zrodlo === 'wizyta' && !we.niespojna) we.taWizyta = taWizytaPacjenta(pid, st, we.lista, we.pomiar.wiekMies);
+    } else if (b && st.visitId && (we.zapisywanie || we.zajeta)) {
+      // F1: w trakcie zapisu wizyty Gabinet chwilowo nie potwierdza otwartej wizyty (wiązanie zablokowane) — wygląd z ostatniego
+      // pomiaru tej samej wizyty (pomiarDoWidoku), bez działań.
+      we.pomiarWidoku = pomiarDoWidoku(pid, st.visitId, null);
     } else if (!b && ctx.presentation === 'gabinet') {
       try { we.akcje = w.VildaHomeGabinet && typeof w.VildaHomeGabinet.visitActions === 'function' ? w.VildaHomeGabinet.visitActions(pid) : null; }
       catch (e) { we.akcje = null; }
@@ -2148,7 +2151,21 @@
         }
       }
     }
+    // V (decyzje 2026-12-10): punkt dodany w tej wizycie z miesiąca wieku pomiaru — odznaka, Q8 i dymek zajętego miesiąca.
+    var pw = we.pomiarWidoku;
+    if (pw && pw.kompletny && we.zrodlo === 'wizyta' && !we.niespojna) we.taWizyta = taWizytaPacjenta(pid, st, we.lista, pw.wiekMies);
     return we;
+  }
+
+  // F1 (decyzje właściciela 2026-12-10): pomiar wizyty do samego wyglądu bloku (plakietka „ta wizyta”, ostrzeżenie Q8,
+  // dymek zajętego miesiąca). Formularz chwilowo niegotowy (zapis albo wczytanie wizyty) albo wiązanie wizyty chwilowo
+  // zablokowane w trakcie zapisu — ostatni gotowy pomiar tej samej wizyty pacjenta, żeby wiersz nie tracił plakietki na czas
+  // zapisu; działania (przyciski, okno punktu) biorą tylko pomiar z gotowego formularza (we.pomiar).
+  var pomiaryWidoku = new Map(); // pacjent → { visitId, pomiar }
+  function pomiarDoWidoku(pid, visitId, pm) {
+    if (pm && pm.gotowy) { pomiaryWidoku.set(pid, { visitId: visitId, pomiar: pm }); return pm; }
+    var z = pomiaryWidoku.get(pid);
+    return z && z.visitId === visitId ? z.pomiar : pm;
   }
 
   // Pomiar otwartej wizyty — tylko gdy formularz jest gotowy i należy do tej wizyty; inaczej { gotowy: false }.
@@ -2457,7 +2474,7 @@
     if (stan.rodzaj === 'lista') {
       var A = w.VildaGhPunkty;
       if (stan.uszkodzone) root.appendChild(el('p', 'vpt-ghp-warn', A.komunikatyUszkodzonych(stan.uszkodzone).ostrzezenie));
-      var pm = roboczy && we.pomiar && we.pomiar.kompletny ? we.pomiar : null;
+      var pm = roboczy && we.pomiarWidoku && we.pomiarWidoku.kompletny ? we.pomiarWidoku : null;
       // V (decyzje 2026-12-10): odznaka i ostrzeżenie Q8 tylko przy punkcie dodanym w tej wizycie (we.taWizyta);
       // powiązanie nieznane (odczyt wizyt w toku, błąd) — bez odznaki i bez ostrzeżenia.
       var idTej = pm && we.taWizyta && we.taWizyta.stan === 'ok' ? we.taWizyta.id : null;
@@ -2757,13 +2774,18 @@
     c.slot = null; c.root = null; c.status = null; c.komunikat = null;
   }
 
+  // Najnowsza wizyta pacjenta (odswiezNajnowsza) i ślady unieważnień czytane ponownie przy najbliższym rysowaniu bloku:
+  // nowy blok (renderInto) albo blok zachowany przy przebudowie Karty (odswiez).
+  function czytajPonownie(pid) {
+    var prefiks = String(pid) + '|';
+    najnowsze.forEach(function (x, k) { if (k.indexOf(prefiks) === 0) x.stary = true; });
+    oznaczSlady(pid);
+  }
+
   function renderInto(slot, ctx) {
     if (!slot || !ctx || typeof ctx.points !== 'function' || typeof ctx.isCurrent !== 'function') return null;
     obserwujSejf();
-    // Najnowsza wizyta pacjenta czytana ponownie przy pierwszym rysowaniu nowego bloku (odswiezNajnowsza).
-    var prefiks = String(ctx.patientId) + '|';
-    najnowsze.forEach(function (x, k) { if (k.indexOf(prefiks) === 0) x.stary = true; });
-    oznaczSlady(ctx.patientId);
+    czytajPonownie(ctx.patientId);
     var c = { slot: slot, ctx: ctx, id: ++serial, zniszczony: false, abort: new w.AbortController(), root: null, status: null,
       komunikat: null, odroczony: false, ponowienie: 0, ponowienia: 0, dostarczenie: 0, widok: null, dymek: null, dymekZamkniety: null };
     bloki.add(c);
@@ -2773,8 +2795,9 @@
     return Object.freeze({
       destroy: function () { zniszcz(c); },
       // F (2026-12-10): blok zostaje przy renderze sekcji GH gospodarza — gospodarz prosi o ponowne narysowanie (bez zmian — bez
-      // zmiany w dokumencie).
-      odswiez: function () { rysuj(c); },
+      // zmiany w dokumencie). Jak nowy blok: najnowsza wizyta i notatki unieważnień czytane od nowa (zmiana w innym miejscu —
+      // 5d, unieważnienie z innej karty); bez przebudowy elementów nie ma czego urwać, więc bez okresu spokoju.
+      odswiez: function () { if (c.zniszczony) return; czytajPonownie(c.ctx.patientId); rysuj(c); },
       isEditing: function () { return !!(okno && okno.c === c && !okno.zamkniete); },
       requestClose: function () { return !okno || okno.c !== c || prosbaZamkniecia(okno); }
     });

@@ -253,10 +253,13 @@
     var carried = view.carriedTreatment;
     view.carriedTreatment = null;
     if (carried) {
-      var adopted = false;
+      var adopted;
       try { adopted = carried.adopt(view.treatmentBody, view.treatmentOptions, function () { retire(view); }) === true; } catch (_) { adopted = false; }
       if (adopted) { view.treatment = carried; retire(view); return; }
+      // Refused (e.g. newly applied data): the module leaves while its focus is still in the previous card (its blocks remember
+      // the focus), then the previous card goes — the new module finds the focus nowhere and restores it, as before F.
       carried.destroy();
+      retire(view);
     }
     view.treatment = module.mount(view.treatmentBody, view.treatmentOptions);
   }

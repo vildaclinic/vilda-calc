@@ -607,8 +607,9 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
     (4); osobny PR po PR zakładek, test E2E na spowolnionym procesorze (5). Wykonanie:
     `docs/PATIENT_TREATMENT.md`, „Sekcja „Leczenie” po zapisie w otwartej wizycie” — moduł leczenia odświeża się bez
     „Wczytywanie” i przechodzi do nowej Karty (`park` / `adopt`), sekcja GH wymienia panel karty z blokami przeniesionymi
-    `moveBefore`, linia stanu bloku punktów zostaje tym samym elementem; testy:
-    `tests/e2e/home-gabinet-gh-zapis-bez-migania.spec.mjs` i `…-mobile.spec.mjs` (procesor ×4).
+    `moveBefore`, linia stanu bloku punktów zostaje tym samym elementem, „Zakończ wizytę” zostawia Kartę tej samej wizyty
+    na miejscu, a położenie strony przy przebudowie wraca w tym samym zadaniu (przewijanie na ten czas natychmiastowe);
+    testy: `tests/e2e/home-gabinet-gh-zapis-bez-migania.spec.mjs` i `…-mobile.spec.mjs` (procesor ×4).
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.
