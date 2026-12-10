@@ -9,7 +9,8 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
-  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, encounter, visitRow, finishVisit, openEdit, openTreatment, quiet, measure
+  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, encounter, visitRow, finishVisit, openEdit, openTreatment, quiet, measure,
+  showGhBlock
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -45,7 +46,7 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   const bar = await invalidateBar(dialog);
   // U2: pytanie, skutek i 10 A (kopia pomiaru w danych otwartej wizyty zniknie z punktem — decyzja A).
   await expect(bar).toHaveAccessibleDescription('Unieważnić punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Punkt zostanie na liście przekreślony '
-    + 'i przestanie liczyć się do wskaźników — przeliczą się po zakończeniu wizyty. Przyczyna zapisze się w Notatkach. '
+    + 'i przestanie liczyć się do wskaźników — zostaną przeliczone. Przyczyna zapisze się w Notatkach. '
     + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie z historii pomiarów.');
   await expect(bar.getByRole('button', { name: 'Nie unieważniaj' })).toBeFocused();
   await expect(dialog.locator('.vpt-ghp-dbody')).toHaveAttribute('inert', '');
@@ -82,7 +83,7 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 20_000 })
     .toEqual(['fikc-uw-1', 'fikc-uw-2']);
   await expect(block.locator('.vpt-ghp-status')).toHaveText('Unieważniono punkt „Kontynuacja leczenia” (11 l. 3 mies.). '
-    + 'Przyczyna zapisana w Notatkach. Wskaźniki przeliczą się po zakończeniu wizyty.');
+    + 'Przyczyna zapisana w Notatkach. Wskaźniki przeliczone.');
   // Decyzja D: jedna notatka z id wizyty i punktu; bez kontekstu wizyty (decyzja C — Kosz wizyty jej nie zabiera).
   const saved = await notes(frame, id);
   expect(saved).toHaveLength(1);
@@ -102,7 +103,9 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   await expect.poll(() => activeIds(frame)).toEqual(['fikc-uw-2', 'fikc-uw-1']);
   await expect.poll(() => block.locator('tbody tr').evaluateAll(rows => rows.map(row => row.dataset.ghPointId || row.dataset.ghInvalidatedId
     || (row.matches('.vpt-ghp-uw2') ? 'linia' : '?')))).toEqual(['fikc-uw-3', 'linia', 'fikc-uw-2', 'fikc-uw-1']);
-  await expect(block.locator('.vpt-ghp-meta')).toContainText('2 · 1 unieważniony · najnowsze na górze');
+  // 4c-3 (decyzja 1): karta z listy roboczej ma zakładki, więc blok stoi w zakładce „Punkty leczenia” z widoczną linią
+  // „N punktów leczenia · …” (decyzje 2026-12-09, Z6 p. 5); dotąd po unieważnieniu blok stał pod kaflami karty zapisanej.
+  await expect(block.locator('.vpt-ghp-meta')).toContainText('2 punkty leczenia · 1 unieważniony · najnowsze na górze');
   // Unieważniony punkt nie ma „Edytuj”.
   await expect(block.locator('tr.is-invalidated [data-treatment-action="gh-edit"]')).toHaveCount(0);
 
@@ -298,6 +301,8 @@ test.describe('telefon', () => {
     await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
     await expect(frame.locator(NATIVE)).toBeVisible();
     await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
+    // Od zakładek karty GH (P-GH-WYDANIE-KARTA, decyzje 2026-12-09) blok punktów jest w zakładce „Punkty leczenia”.
+    await showGhBlock(frame, 'Punkty leczenia');
     const block = frame.locator(BLOCK);
     await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
     await block.locator('tbody tr[data-gh-point-id="fikc-uw-3"] .vpt-ghp-edit').click();

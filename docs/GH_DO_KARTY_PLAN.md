@@ -552,6 +552,46 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   wykonania przyjęty 2026-12-09 („1–2 według rekomendacji”, plansza R6): wykonanie zgodne z makietą, wiersz „ta wizyta”
   przechodzi do 4c-3 (dopiero tam punkt tej wizyty jest w tabeli przed „Zakończ wizytę”). Kurs bez Włączenia: przycisk
   „Zmiana od 1. punktu” (reguła Karty „od 1. punktu” bez Włączenia). `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI, „Na ekranie (4c-2)”.
+  **4c-3 — decyzje właściciela 2026-12-10** (makieta etapu 4c, plansze S1–S7; odpowiedź „1–8 według rekomendacji”):
+  1. W nowej wizycie po zapisie, poprawie, usunięciu i unieważnieniu punktu „Przegląd”, „Analiza” (kafle, tabela, zdanie
+     B.64, kafle „wg preparatu”, nagłówek „ostatnia kontrola w wieku …”) i „Trend dawki” od razu uwzględniają punkt tej
+     wizyty; linia „Wskaźniki z wizyty z … — przeliczą się po zakończeniu wizyty.” znika (S1–S2).
+  2. Wiersz „ta wizyta” w tabeli „Wskaźniki w kolejnych punktach” wygląda jak w „Punktach leczenia” (tło i odznaka
+     „ta wizyta”) i jest zaznaczony w każdej wizycie otwartej w Gabinecie: nowej, w edycji i „Tylko odczyt” (S3).
+     W nowej wizycie i w edycji to ten sam punkt, który zaznacza lista punktów; w „Tylko odczyt” — punkt pokazanej
+     wizyty (lista punktów nie ma wtedy odznaki, jak dotąd).
+  3. Prognoza wzrostu ostatecznego zostaje z zapisanej wizyty; tylko w nowej wizycie pod jej kaflami linia „Prognoza
+     z wizyty z DD.MM.RRRR — przeliczy się po zakończeniu wizyty.”. Bez zapisanej prognozy — bez linii (S2).
+  4. Teksty w nowej wizycie jak dziś w edycji wizyty: po zmianie „Wskaźniki przeliczone.”, w paskach potwierdzenia
+     „Wskaźniki zostaną przeliczone.” i „— zostaną przeliczone.” (S4).
+  5. Komputer: preparat pod dawką na kilogram (tylko gdy kurs ma więcej niż jeden preparat), wiek kostny pod pomiarem
+     („wiek kostny 12,0 l.”, tylko gdy wpisany) (S3).
+  6. Telefon (dawka na kilogram ukryta): preparat i wiek kostny w trzeciej linii wiersza, np. „Genotropin 12 mg · wiek
+     kostny 12,0 l.” (S6).
+  7. Pierwsze Włączenie w nowej wizycie u pacjenta bez punktów: karta z zakładkami od razu, otwarta na „Punktach
+     leczenia”, z komunikatem „… Wskaźniki przeliczone.” zamiast „Wskaźniki leczenia pojawią się po zakończeniu wizyty.” (S5).
+  8. Jeden PR dla całego 4c-3.
+  **4c-3 — odbiór i poprawka „ta wizyta” (decyzje właściciela 2026-12-10, „U5 1–3 i V 1–5 według rekomendacji”;
+  makieta etapu 4c, plansze U1–U5 i V1–V3):**
+  - U5: wykonanie U1–U4 zgodne z makietą S1–S6 (1); w „Tylko odczyt” lista „Punkty leczenia” bez odznaki „ta wizyta”,
+    tabela w „Analizie” z odznaką (2); zielone „0,00” kafla „Odpowiedź (ΔhSDS)” przy jednym punkcie — osobny mały PR
+    z makietą (3).
+  - V (zgłoszenie innego agenta, potwierdzone na danych fikcyjnych): odznaka „ta wizyta” w liście i w tabeli tylko przy
+    punkcie dodanym w tej wizycie i z jej miesiąca wieku — id punktu nie ma na liście żadnej wizyty zapisanej przed nią;
+    bez pewnego powiązania (historia się wczytuje, błąd odczytu) — bez odznaki (1); ostrzeżenie o innym pomiarze tylko
+    dla takiego punktu (2); dymek przycisku przy miesiącu zajętym przez punkt dodany wcześniej: „W tym miesiącu wieku
+    jest już punkt leczenia — jeden punkt na miesiąc.”, przy punkcie dodanym w tej wizycie — jak dotąd (3); w „Tylko
+    odczyt” i w edycji starszej wizyty wcześniejsze są tylko wizyty z wcześniejszą datą pomiaru (ten sam dzień — też
+    wcześniej) (4); w PR 4c-3 (5).
+  **4c-3 (2026-12-10):** sekcja GH Karty w Gabinecie (`vilda_patient_treatment_ui.js`) buduje kartę GH z listy roboczej
+  otwartej wizyty przez `VildaKartaGh.zbuduj` (`vilda_auth_ui.js`; kontekst — płeć, siatka, zaawansowane obliczenia, data
+  pokazanej wizyty — zapisany przy budowie Karty w Gabinecie) i zaznacza wiersz „ta wizyta” przez
+  `VildaKartaGh.oznaczWizyte` (wersja 2: id punktu dodanego w tej wizycie z `VildaGhPunktyKarta.punktWizyty`; wiek
+  wizyty z formularza otwartej wizyty albo z pokazanej wersji w „Tylko odczyt”). Reguła V: `punktDodanyWWizycie`.
+  Teksty bloku punktów: `DECYZJE.przeliczanieOdRazu`; dopiski wiersza: `wielePreparatow`, `dopiskiWiersza`
+  (`vilda_gh_punkty_karta.js`). Gdy karty z listy roboczej nie da się zbudować (brak API albo kontekstu), sekcja zostaje
+  przy karcie zapisanej wizyty z dotychczasową linią „przeliczą się po zakończeniu wizyty”. `docs/clinical/ALGORITHMS.md`,
+  P-GH-WSKAZNIKI, „Na ekranie (4c-3)”.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.

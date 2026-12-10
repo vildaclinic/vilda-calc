@@ -874,6 +874,11 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 .vhome-treatment td:is(.vpt-ghp-c-nakg, .vpt-ghp-c-pomiar) { color: var(--vpt-muted); }
 .vhome-treatment .vpt-ghp-table tr { background: transparent; }
 .vhome-treatment .vpt-ghp-table tr.is-this-visit { background: #eef7f2; }
+/* 4c-3 (decyzje właściciela 2026-12-10, 5–6; makieta S3, S6): preparat pod dawką na kilogram (kurs z więcej niż jednym
+ * preparatem), wiek kostny pod pomiarem (gdy wpisany). Trzecia linia wiersza (vpt-ghp-c-dop) — tylko w układzie dwóch
+ * linii (blok do 800 px; telefon nie ma dawki na kilogram). */
+.vhome-treatment .vpt-ghp-dop { display: block; width: max-content; margin-top: var(--space-6px); white-space: nowrap; }
+.vhome-treatment .vpt-ghp-table td.vpt-ghp-c-dop { display: none; }
 .vhome-treatment .vpt-ghp-badge {
   display: inline-block;
   margin-left: var(--space-4px);
@@ -1415,6 +1420,9 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { order: 3; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg:empty { display: none; }
   .vhome-treatment .vpt-ghp-table tr.is-this-visit { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
+  /* 4c-3 (S6): preparat i wiek kostny w trzeciej linii — „Genotropin 12 mg · wiek kostny 12,0 l.”. */
+  .vhome-treatment .vpt-ghp-table .vpt-ghp-dop { display: none; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-dop { display: block; flex: 1 1 100%; order: 5; margin-top: var(--space-4px); color: var(--vpt-muted); font-size: 13px; }
   /* Rata 3 (R7:53, RW-15): „Edytuj” ostatnią komórką drugiej linii, separator jak pozostałe komórki, wygląd linku; pole
    * dotyku 44×44 px przez pseudo-element (bez zmiany wysokości wiersza R7). */
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-akcje { order: 4; width: auto; padding: 0; color: var(--vpt-muted); font-size: 13px; text-align: left; }

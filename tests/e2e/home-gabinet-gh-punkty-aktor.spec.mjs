@@ -118,7 +118,7 @@ test('powłoka: zapis wizyty przez aktora wstrzymany w sejfie, lekarz przechodzi
   await release(frame);
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id).length ?? 0, { timeout: 20_000 }).toBe(4);
   // Wynik aktora w bloku Karty (ramka Startu w tle; obserwator stanu bloku od chwili przed zapisem).
-  const ZAPISANO = 'Zapisano punkt „Kontynuacja leczenia” (12 l. 1 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.';
+  const ZAPISANO = 'Zapisano punkt „Kontynuacja leczenia” (12 l. 1 mies., 1,1 mg/d). Wskaźniki przeliczone.';
   await expect.poll(async () => (await blockLog(frame)).map(x => x.status), { timeout: 20_000 }).toContain(ZAPISANO);
   await page.waitForTimeout(2_000);
   const statuses = (await blockLog(frame)).map(x => x.status);
