@@ -37583,7 +37583,7 @@ Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysoko
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Sprawdzenie na iPhonie w PWA (testowano tylko w Chromium).
 
-## Ustawienia: sekcja „Aktualizacje aplikacji” — wersja na urządzeniu, „Sprawdź aktualizacje” i „Zaktualizuj teraz” (P-AKTUALIZACJE-USTAWIENIA, SW 1.1.731, `inline_ustawienia_07.js` 7, `ustawienia.css` 21, 2026-12-10)
+## Ustawienia: sekcja „Aktualizacje aplikacji” — wersja na urządzeniu, „Sprawdź aktualizacje” i „Zaktualizuj teraz” (P-AKTUALIZACJE-USTAWIENIA, SW 1.1.732, `inline_ustawienia_07.js` 7, `ustawienia.css` 21, 2026-12-10)
 
 **Zmiana kliniczna: NIE.** Sekcja nie zapisuje ani nie zmienia żadnych danych. Pokazuje wersję aplikacji, na żądanie pyta serwer o nowszą i uruchamia aktualizację tą samą drogą co „Aktualizuj” w banerze.
 
@@ -37604,7 +37604,7 @@ Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysoko
 
 **Testy.** `tests/unit/aktualizacje-ustawienia.test.mjs` (16): cały `inline_ustawienia_07.js` w fałszywym oknie — stany po starcie, sprawdzeniu, pobieraniu, błędach i limicie, nieudana instalacja w czterech chwilach (A4b; na kodzie bez zapamiętania błędu trzy z czterech nie przechodzą), bramka i jej zdjęcie, `SKIP_WAITING` i przeładowanie przez powłokę, brak service workera, strona bez sekcji; strażnicy kodu (miejsce bloku, ASCII, zakazane API) i HTML (miejsce sekcji, podnawigacja, poza kłódką, unikalne identyfikatory, `role="status"`). `tests/e2e/aktualizacje-ustawienia.spec.mjs` (2) na prawdziwym service workerze z symulowanym wdrożeniem nowej wersji: `ustawienia.html` (aktualna → gotowa → blokada przy logowaniu → „Zaktualizuj teraz” daje nową wersję → bez sieci) oraz powłoka (aktualizacja z ramki Ustawień przeładowuje powłokę). `tests/e2e/aktualizacje-ustawienia-mobile.spec.mjs` (1): znacznik pod tytułem zwiniętej sekcji, bez przewijania w bok. Na kodzie sprzed zmiany wszystkie nowe testy nie przechodzą.
 
-**Wersje.** `inline_ustawienia_07.js` 7, `ustawienia.css` 21; SW 1.1.730 → 1.1.731.
+**Wersje.** `inline_ustawienia_07.js` 7, `ustawienia.css` 21; SW 1.1.731 → 1.1.732.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Sprawdzenie na iPhonie w PWA (testowano tylko w Chromium).
 
