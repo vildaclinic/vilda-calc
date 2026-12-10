@@ -79,9 +79,38 @@ describe('treatment sync hydration exact outer Vault layer', () => {
       expect(change.offset).toBeGreaterThan(first);
       expect(change.offset + Buffer.byteLength(change.before)).toBeLessThan(last);
     }
-    // The Notebook write-access layer sits outside the native fragment, over the calendar image.
-    expect(applyNotebookVaultDelta(calendarImage)).toBe(deployedVault);
-    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(calendarImage);
+    // P-PLANY-ODCZYT: one patient's care plans, profile notes, lab series and treatment
+    // periods read only that patient's notes. Four replacements outside the native
+    // fragment, over the calendar image, each inside its own reader.
+    const plans = JSON.parse(read('tests/fixtures/plany-odczyt-source-delta.json'))['vilda_vault.js'];
+    expect(plans.baseSHA256).toBe(calendar.integratedSHA256);
+    const plansImage = transformSource(calendarImage, false, plans);
+    expect(hash(plansImage)).toBe(plans.integratedSHA256);
+    expect(transformSource(plansImage, true, plans)).toBe(calendarImage);
+    expect(native(plansImage)).toBe(native(calendarImage));
+    const calendarBytes = Buffer.from(calendarImage);
+    const reader = (start, end) => {
+      const from = calendarBytes.indexOf(start), to = calendarBytes.indexOf(end, from + 1);
+      expect(from).toBeGreaterThan(0); expect(to).toBeGreaterThan(from);
+      expect(calendarBytes.indexOf(start, from + 1)).toBe(-1);
+      return [from, to];
+    };
+    const readers = [
+      reader('async function CareMvpList(options) {', 'async function CareMvpDetachHistoricalParent('),
+      reader('async function Po(t) {', 'async function Ao(t){'),
+      reader('async function Ao(t){', 'function Fr(t,e){'),
+      reader('async function ProfileRawNotes(patientId, check, index) {', 'async function ProfileLegacyToken(data) {')
+    ];
+    expect(plans.changes).toHaveLength(4);
+    plans.changes.forEach((change, index) => {
+      const [from, to] = readers[index];
+      expect(change.offset).toBeGreaterThanOrEqual(from);
+      expect(change.offset + Buffer.byteLength(change.before)).toBeLessThan(to);
+      expect(change.after).toContain('P-PLANY-ODCZYT');
+    });
+    // The Notebook write-access layer sits outside the native fragment, over the plans image.
+    expect(applyNotebookVaultDelta(plansImage)).toBe(deployedVault);
+    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(plansImage);
     expect(native(deployedVault)).toBe(native(releaseImage));
   });
   it.each([

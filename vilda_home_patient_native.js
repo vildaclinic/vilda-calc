@@ -245,7 +245,7 @@
     if (view.inline) {
       if (view.inline.selected === 'lab' && key !== 'lab') view.inline.labView?.clearDescriptionNotice?.();
       view.inline.selected = key;
-      const retainedTab = view.inline.refreshOtherTabs === 'lab' ? 'lab' : 'notes';
+      const retainedTab = view.inline.refreshOtherTabs === 'lab' ? 'lab' : view.inline.refreshOtherTabs === 'care' ? 'care' : 'notes';
       if (key !== retainedTab && view.inline.refreshOtherTabs) {
         view.inline.refreshOtherTabs = false;
         w.VildaHomePatient.refresh();
