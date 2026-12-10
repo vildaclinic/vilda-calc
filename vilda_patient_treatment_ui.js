@@ -710,7 +710,9 @@
       view.gh.markTimer = 0;
       var mark = ghVisitPoint(view, points), api = ghCardApi();
       if (api) { try { api.oznaczWizyte(panel, mark.id); } catch (_) { /* Without the row mark. */ } }
-      if (mark.wait && tries > 1) ghMarkLater(view, panel, points, tries - 1);
+      // The form recovered while the points module was never requested: the mark waits for the table, as in ghMarkVisit.
+      if (mark.wait) { if (tries > 1) ghMarkLater(view, panel, points, tries - 1); }
+      else if (mark.load) ghMarkWhenShown(view, panel, points);
     }, 250);
   }
   // ---- Blok „Punkty leczenia” (vilda_gh_punkty_karta.js, ładowany na żądanie) ----

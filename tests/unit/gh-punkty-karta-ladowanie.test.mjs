@@ -199,3 +199,51 @@ describe('ładowanie bloku punktów leczenia na żądanie', () => {
     expect(s.skrypty()).toHaveLength(1);
   });
 });
+
+// P-GH-WSKAZNIKI etap 4c-3 (decyzja V5): wiersz „ta wizyta” w tabeli „Analizy” i w liście „Punkty leczenia” wskazuje ten sam punkt.
+// Gdy sekcja powstaje, zanim formularz wizyty jest gotowy, oznaczanie czeka (ghMarkLater). Jeśli po odzyskaniu formularza
+// moduł punktów nie był jeszcze wczytywany, oznaczanie ma go wczytać przy pokazaniu tabeli — tak jak ghMarkVisit od razu.
+describe('wiersz „ta wizyta” w tabeli: oczekiwanie na formularz, potem wczytanie modułu punktów', () => {
+  function oznaczanie(odpowiedzi) {
+    const timery = [], oznaczone = [], tabela = { klasa: 'vilda-kw' };
+    const panel = { querySelector: (s) => (s === '.vilda-kw' ? tabela : null) };
+    const kontekst = vm.createContext({
+      w: { setTimeout: (f) => { timery.push(f); return timery.length; }, clearTimeout: () => {} },
+      current: () => true,
+      ghCardApi: () => ({ oznaczWizyte: (p, id) => { oznaczone.push(id); } }),
+      ghVisitPoint: vi.fn(() => odpowiedzi.shift() || { id: null, wait: false }),
+      whenShown: vi.fn((view, el, f) => { if (el === tabela) f(); }),
+      loadGhPoints: vi.fn(() => Promise.resolve(true)),
+      GH_MARK_TRIES: 120,
+    });
+    for (const nazwa of ['ghMarkVisit', 'ghMarkWhenShown', 'ghMarkLater']) vm.runInContext(funkcja(nazwa), kontekst);
+    const view = { gh: { markTimer: 0, current: panel } };
+    const kolejnyTimer = () => { const f = timery.shift(); f(); };
+    return { kontekst, view, panel, oznaczone, kolejnyTimer, timery };
+  }
+
+  it('formularz nie gotowy → po odzyskaniu moduł niewczytany: wczytanie przy pokazaniu tabeli i oznaczenie punktu tej wizyty', async () => {
+    const { kontekst, view, panel, oznaczone, kolejnyTimer, timery } = oznaczanie([
+      { id: null, wait: true },
+      { id: null, wait: false, load: true },
+      { id: 'p3', wait: false },
+    ]);
+    kontekst.ghMarkVisit(view, panel, { lista: [] });
+    expect(oznaczone).toEqual([null]);
+    expect(timery).toHaveLength(1);
+    kolejnyTimer();
+    expect(kontekst.whenShown).toHaveBeenCalledTimes(1);
+    expect(kontekst.loadGhPoints).toHaveBeenCalledTimes(1);
+    await czekaj();
+    expect(oznaczone).toEqual([null, null, 'p3']);
+    expect(timery).toHaveLength(0);
+  });
+
+  it('dalsze czekanie na formularz ponawia co 250 ms bez wczytywania modułu; wyczerpany limit kończy pętlę', () => {
+    const { kontekst, view, panel, kolejnyTimer, timery } = oznaczanie([{ id: null, wait: true }, { id: null, wait: true }]);
+    kontekst.ghMarkLater(view, panel, { lista: [] }, 1);
+    kolejnyTimer();
+    expect(timery).toHaveLength(0);
+    expect(kontekst.loadGhPoints).not.toHaveBeenCalled();
+  });
+});

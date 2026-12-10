@@ -49775,7 +49775,10 @@ Decyzje właściciela 2026-12-10 („1–8 według rekomendacji”, makieta etap
   wiek wizyty: w nowej wizycie i w edycji z formularza wizyty (gdy formularz jest gotowy i należy do tej wizyty), w „Tylko
   odczyt” z pokazanej wersji. Zaznaczenie czeka na formularz, moduł „Punktów leczenia” (wczytywany dopiero, gdy tabela
   jest widoczna — jak bloki pozostałych zakładek) i odczyt wizyt pacjenta do 30 s (`VildaKartaGh.oznaczWizyte` z id
-  punktu, `VildaGhPunktyKarta.punktWizyty`). Tło i odznaka „ta wizyta” jak w „Punktach
+  punktu, `VildaGhPunktyKarta.punktWizyty`). Gdy formularz staje się gotowy dopiero po zbudowaniu sekcji (np. po ponownym
+  otwarciu aplikacji w otwartej wizycie), a modułu jeszcze nie wczytywano, oczekiwanie przechodzi we wczytanie modułu
+  przy widocznej tabeli — tak samo jak przy formularzu gotowym od razu (`ghMarkLater` → `ghMarkWhenShown`; uwaga
+  przeglądu automatycznego w PR #1252). Tło i odznaka „ta wizyta” jak w „Punktach
   leczenia”, w każdym widoku tabeli. Karta w oknie nie zaznacza niczego.
 - **Punkt „ta wizyta” (V — decyzje właściciela 2026-12-10, „U5 1–3 i V 1–5 według rekomendacji”, makieta etapu 4c,
   plansze V1–V3).** Zmiana kliniczna: NIE — zmienia się tylko oznaczenie i dwa teksty pomocnicze, bez zmiany obliczeń.
