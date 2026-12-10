@@ -5598,3 +5598,47 @@ Polecenie właściciela (2026-12-10): „zrób odświeżanie menu przy otwarciu 
 ```
 
 Nazwy z artefaktu: `e` — `#vildaPatientChip`, `t` — `#vildaPatientValue`, `n` — wartość pacjenta w szufladzie menu, `a` — etykieta chipu, `Q` — powiadomienie o stanie pacjenta (wołane jak dotąd przy każdym odświeżeniu), `J` — inicjały, `dt` — wiek tekstem, `Se` — ikona pustego chipu, `X` — klucz ostatniego pacjenta. Gdy coś się różni, biegnie dawna sekwencja zapisów w tej samej kolejności. Gdy wszystko jest już takie, jak byłoby po zapisie, nic się nie zapisuje, więc obserwatory klasy chipu (nagłówek powłoki i źródło zapisu w ramce) nie uruchamiają pełnego `Ch_refreshSaveState`. Cykliczne sprawdzanie co 1,5 s zostaje bez zmian. Strażnicy: `tests/unit/menu-chip-bez-zmian.test.mjs` (kod produkcyjny wycięty z artefaktu) i `tests/e2e/menu-chip-bez-zmian.spec.mjs` (`app.html`, `index.html`). Wersje: `npm run podbij-wersje`. `vilda_auth_ui.js` bez zmian, więc warstw łańcucha dowodowego Karty nie przelicza się.
+
+## Łatka P-PLANY-ODCZYT — plany opieki, profil, serie badań i okresy leczenia czytają tylko jednego pacjenta; karta bez przebudowy po zmianie planu (`vilda_vault.js` 315 → 316, `vilda_auth_ui.js` 607 → 608, `vilda_care_plans.js` 19 → 20, `vilda_home_patient_native.js` 27 → 28, SW 1.1.731, 2026-12-10, polecenie właściciela)
+
+Polecenie właściciela (2026-12-10): „zrób plany opieki przy kliknięciu zakładki, tak to się nie raz bardzo długo wczytuje a jeszcze dłużej trwa dodanie nowego przypomnienia w tej zakładce w karcie pacjenta”. Po zestawieniu zysku przed i po właściciel zgodził się na cały pakiet, ze zmianą sejfu. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna, dowód równoważności i przypadki: `docs/clinical/ALGORITHMS.md`, P-PLANY-ODCZYT. Zmiany wprost w artefaktach, bez ponownej minifikacji.
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1` i natywny adapter zostają bajt w bajt. Natywny adapter ignoruje drugi argument `listPatientNotesForUser` i zwraca wszystkie notatki, więc każdy zmieniony czytnik zachowuje własny filtr po `patientId`.
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `CareMvpList` (`listCarePlans`) | `listPatientNotesForUser(account)` i `listPatientsForUser(account)` | dla niepustego tekstowego `patientId`: `listPatientNotesForUser(account, patientId)` z filtrem `note.patientId === patientId` i `[getPatientForUser(account, patientId)]` z filtrem `patient.patientId === patientId`; w innym przypadku dawne pełne odczyty | Zakładka „Plany opieki” i odświeżenie po zapisie kroku nie czytają całej bazy. Dalszy filtr po `patientId` i kolejność wyniku bez zmian. |
+| `Po` (`listPatientLabSeries`) | `I().listPatientNotesForUser(b)` | `I().listPatientNotesForUser(b, t)` | Tylko notatki pacjenta `t`; dawny filtr zostaje. |
+| `Ao` (`listPatientTreatmentPeriods`) | `I().listPatientNotesForUser(b)` | `I().listPatientNotesForUser(b,t)` | Jak wyżej. |
+| `ProfileRawNotes` (blok PATIENT PROFILE V1) | `index = index \|\| await ProfileHeaderIndex(check)` | nowe `ProfileOwnHeaderRows(patientId, check)` przed nim; `ProfileRawNotes` z gotowym indeksem bierze z indeksu, bez indeksu i z niepustym tekstowym `patientId` woła `ProfileOwnHeaderRows`, w innym przypadku dawny `ProfileHeaderIndex` | `ProfileOwnHeaderRows` sprawdza sesję tak jak `ProfileHeaderIndex` (`check()`, konto `b`, klucz `ot`, adapter `I()`, `Bses_blad()`) i zwraca te same wiersze `prf-` tego pacjenta w tej samej kolejności (indeks `byPatient` jest uporządkowany po `id`, jak pełny odczyt). Profil pacjenta czytany 4 razy na zapis kroku i 7 razy przy otwarciu karty nie buduje indeksu z całej bazy. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/plany-odczyt-source-delta.json`:
+
+- cztery podmiany bajtów (`offset`, `before`, `after`) na przesunięciach 1 013 004, 1 153 852, 1 157 188 i 1 582 477; przesunięcia są liczone w **bajtach UTF-8 obrazu sprzed Notatnika**, a nie w pliku wdrożonym;
+- `baseSHA256` = `20ae52fe…2167` (obraz z `przypomnienia-nieczytelna-kartoteka-source-delta.json`), `integratedSHA256` = `39f8d49f6493f72618086e8e23039bfc69b5aee2fc79e662ea8f7378540da098`.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`, więc `priorSyncImportSource`, `reviewedSyncImportBase` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją przed swoimi kontrolami. Nad nią leży warstwa Notatnika: `tools/notebook-vault-delta.mjs` ma nowe `base` (= `integratedSHA256` tej warstwy) i `integrated` = `89b1715ac42c1345a069643cdee43c3120061da4a6b13cb40c8e71922d3d9248` (opublikowany sejf). Odtworzenie:
+
+```sh
+node tools/notebook-vault-delta.mjs              # sprawdza odwracalność warstwy Notatnika
+node tools/update-clinical-workspace-base.mjs --write
+npm run test:repo
+```
+
+`tools/update-clinical-workspace-base.mjs --write` przelicza `baseVaultSHA256` (`7ed283bb…9bc1` → `caa7ab1f…839f`) i `publicVaultSHA256` (`527bb882…ee0b` → `89b1715a…d248`) w `runtime/clinical-workspace-v1/manifest.json`. `fragmentSHA256`, `sourceFragmentSHA256`, `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają; `vilda-source` nie wymaga przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`. `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że warstwa nałożona na obraz warstwy przypomnień daje obraz pod Notatnikiem, że jest odwracalna, że cztery podmiany leżą wyłącznie w `CareMvpList`, `Po`, `Ao` i `ProfileRawNotes` (każda z oznaczeniem `P-PLANY-ODCZYT`) i że blok natywny się nie zmienia.
+
+### Pliki z czytelnymi blokami
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_auth_ui.js`, przed `GdOdciskKarty` w renderowaniu karty | `GdOdciskBezPlanow(t, a)`: odcisk karty (`GdOdciskKarty`) z notatek bez notatek planów (kategoria `care-plan` albo `careContext.planId` tekstem) | Rozpoznaje odczyt, który różni się od wyrenderowanej karty tylko planami i ich przypomnieniami. |
+| `vilda_auth_ui.js`, skrót „ten sam odcisk” | `HomeInline.refreshOtherTabs = HomeInline.refreshOtherTabs === 'care' ? 'care' : true` | Późniejszy odczyt bez zmian nie kasuje znacznika „przebuduj przy przejściu”. |
+| `vilda_auth_ui.js`, nowy skrót po nim | przy `HomeInline.selected === 'care'`, `r.activeTab === 'care'`, zamontowanym widoku planów, bez nawigacji do rekordu (`HomeInlineFocus`, `r.carePlanId`), z tą samą wyrenderowaną kartą i tym samym `GdOdciskBezPlanow`: `refreshOtherTabs = 'care'` i koniec bez przebudowy | Widok planów odświeża się sam na te same zdarzenia sejfu (`observeVault` → `scheduleRefresh`); drugie odświeżenie stąd przerwałoby jego trwający odczyt. |
+| `vilda_auth_ui.js`, po `HomeInline.notesFingerprint = GdOdcisk` | `HomeInline.otherNotesFingerprint = GdOdciskBezPlanow(l, GdNotatki)` | Punkt odniesienia dla skrótu. |
+| `vilda_home_patient_native.js`, `select` | `retainedTab` przyjmuje też `'care'` | Przejście z „Planów opieki” na dowolną inną zakładkę przebudowuje kartę z aktualnymi notatkami, jak dotąd dla Notatek i Badań. |
+| `vilda_care_plans.js`, `refresh` | `reusePatients = !!options.patientId && state.loaded`; wtedy `state.patients` zamiast `vault.listPatients()` | W Karcie jednego pacjenta pełny katalog (odszyfrowanie wszystkich rekordów) tylko przy pierwszym wczytaniu. Pełny widok planów bez zmian. |
+| `vilda_care_plans.js`, `create` | przy `options.patientId` odczyt `vault.listPatients()` w tle przed `showEditor`, aktualizacja `state.patients` i `state.names`, gdy widok jest nadal bieżący; błąd zostawia poprzedni katalog | Okno „Dodaj plan opieki” otwiera się od razu, a wyszukiwarka pacjentów (czyta `state.patients` przy każdym wpisaniu) dostaje świeży katalog. |
+
+Strażnicy: `tests/unit/plany-odczyt-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z trybem „cała baza”), `tests/unit/plany-odczyt-ui.test.mjs` (widok planów), `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (warstwa sejfu) i `tests/e2e/plany-odczyt.spec.mjs` (`app.html`). Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`), a pakiet precache wizyt `node tools/build-visit-ui-precache.mjs`.

@@ -1544,6 +1544,9 @@ function GdSgaResumeRefresh(patientId,onPick,listOptions,tile){
     if(target){var position=GdPrzewiniecieKarty();target.focus({preventScroll:true});GdOdtworzPrzewiniecie(position)}
   }).catch(function(error){Ot("odswiezenie SGA po synchronizacji",error)});
 }
+function GdOdciskBezPlanow(t,a){
+  return Array.isArray(a)?GdOdciskKarty(t,a.filter(function(note){return !(note&&(note.category==="care-plan"||note.careContext&&typeof note.careContext.planId==="string"))})):null;
+}
 function GdOdciskKarty(t,a){
   if(!t||!Array.isArray(a))return null;
   try{return JSON.stringify([t,a,_i()])}catch{return null}
@@ -5786,12 +5789,23 @@ if(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&
    !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&
    HomeInline.shell.firstElementChild === HomeInline.renderedCard) {
   if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {
-    HomeInline.refreshOtherTabs = true;
+    HomeInline.refreshOtherTabs = HomeInline.refreshOtherTabs === 'care' ? 'care' : true;
     // Plans have a separate store. The mounted controller rereads it while
     // retaining the selection and validating the referenced record.
     if(r.activeTab === 'care') await HomeInline.careView.refresh();
     return;
   }
+}
+/* P-PLANY-ODCZYT: przy otwartej zakladce Plany zmiana samego planu opieki (notatka care-plan i notatki nalezace do
+   planu, np. jego przypomnienia: careContext.planId) nie przebudowuje calej karty. Rekord i pozostale notatki sa bez
+   zmian. Widok planow odswieza sie sam na te same zdarzenia sejfu (observeVault -> scheduleRefresh w
+   vilda_care_plans.js); drugie odswiezenie stad przerwaloby jego trwajacy odczyt. Inne zakladki (Notatki pokazuja
+   projekcje planow, Przypomnienia ich kroki) przebuduja sie przy przejsciu: refreshOtherTabs 'care'. */
+if(HomeInline && r?._homeInlineRender && HomeInline.selected === 'care' && r.activeTab === 'care' && HomeInline.careView &&
+   !HomeInlineFocus && !r.carePlanId && HomeInline.shell.firstElementChild === HomeInline.renderedCard &&
+   HomeInline.otherNotesFingerprint != null && HomeInline.otherNotesFingerprint === GdOdciskBezPlanow(l,GdNotatki)) {
+  HomeInline.refreshOtherTabs = 'care';
+  return;
 }
 if(GdTlo&&GdOdcisk!==null&&xa&&xa.odcisk===GdOdcisk){HomeEndRead(GdBilet);return}var d=l&&Array.isArray(l.snapshots)?l.snapshots:[];
 // A patient may have only documents. The public vault omits the storage
@@ -6109,6 +6123,7 @@ if(HomePatientRequested&&i.VildaHomePatientNative&&typeof i.VildaHomePatientNati
 HomeEndRead(GdBilet);if(HomeInline){
   if(!HomePatientPresentation){HomeInline.showError();return}
   HomeInline.notesFingerprint = GdOdcisk;
+  HomeInline.otherNotesFingerprint = GdOdciskBezPlanow(l,GdNotatki);
   HomeInline.renderedCard = Eo;
   HomeInline.refreshOtherTabs = false;
   HomeInline.shell.replaceChildren(Eo);

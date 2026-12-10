@@ -1,0 +1,28 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "20ae52fe6b68284da4a3b91ba10355924201e38aaa57711e007b509654d12167",
+    "integratedSHA256": "39f8d49f6493f72618086e8e23039bfc69b5aee2fc79e662ea8f7378540da098",
+    "changes": [
+      {
+        "offset": 1013004,
+        "before": "  const notes = await adapter.listPatientNotesForUser(account), plans = [];\n  VaultStrictReadAssert(strictSession);\n  const patientRecords = await adapter.listPatientsForUser(account);\n",
+        "after": "  /* P-PLANY-ODCZYT: plany jednego pacjenta czytaja tylko jego notatki (indeks byPatient) i jego rekord,\n     nie cala baze. Filtr patientId ponizej i kolejnosc wyniku bez zmian. */\n  const ownPatient = typeof patientId === 'string' && patientId !== '';\n  const notes = ownPatient\n    ? (await adapter.listPatientNotesForUser(account, patientId)).filter(function (note) { return note && note.patientId === patientId; })\n    : await adapter.listPatientNotesForUser(account), plans = [];\n  VaultStrictReadAssert(strictSession);\n  const patientRecords = ownPatient\n    ? [await adapter.getPatientForUser(account, patientId)].filter(function (patient) { return patient && patient.patientId === patientId; })\n    : await adapter.listPatientsForUser(account);\n"
+      },
+      {
+        "offset": 1153852,
+        "before": "  const notes = await I().listPatientNotesForUser(b), groups = {};\n",
+        "after": "  /* P-PLANY-ODCZYT: tylko notatki tego pacjenta (indeks byPatient); filtr patientId ponizej bez zmian. */\n  const notes = await I().listPatientNotesForUser(b, t), groups = {};\n"
+      },
+      {
+        "offset": 1157188,
+        "before": "throw new Error(\"listPatientTreatmentPeriods: brak patientId.\");const e=await I().listPatientNotesForUser(b),n=[];",
+        "after": "throw new Error(\"listPatientTreatmentPeriods: brak patientId.\");/* P-PLANY-ODCZYT: tylko notatki tego pacjenta (indeks byPatient); filtr patientId bez zmian. */const e=await I().listPatientNotesForUser(b,t),n=[];"
+      },
+      {
+        "offset": 1582477,
+        "before": "async function ProfileRawNotes(patientId, check, index) {\n  index = index || await ProfileHeaderIndex(check);\n  const stored = index.get(patientId) || [];\n",
+        "after": "async function ProfileOwnHeaderRows(patientId, check) {\n  /* P-PLANY-ODCZYT: bez gotowego indeksu czytamy tylko notatki tego pacjenta (indeks byPatient), nie cala\n     baze. Te same wiersze 'prf-' w tej samej kolejnosci co ProfileHeaderIndex(check).get(patientId). */\n  if (check) check();\n  const account = b, key = ot, adapter = I();\n  const stored = await adapter.listPatientNotesForUser(account, patientId); if (check) check();\n  if (!T() || b !== account || ot !== key || I() !== adapter) throw Bses_blad();\n  return stored.filter(function (row) { return row && typeof row.id === 'string' && row.id.indexOf('prf-') === 0 && row.patientId === patientId; });\n}\nasync function ProfileRawNotes(patientId, check, index) {\n  const stored = index ? index.get(patientId) || []\n    : typeof patientId === 'string' && patientId ? await ProfileOwnHeaderRows(patientId, check)\n    : (await ProfileHeaderIndex(check)).get(patientId) || [];\n"
+      }
+    ]
+  }
+}

@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "5b222699804c44f081e7959185de8af07dc653ecf954eb88a229dc11a4f96321",
+  "integratedSHA256": "f821e58af95fecdb5797adcc6dcd763c9853d078cd6fb7ef0bed27735bb14282",
   "changes": [
     {
       "offset": 2607,
@@ -101,6 +101,11 @@
       "offset": 237517,
       "before": "",
       "after": ", returnScreen: patientsReturnScreen()"
+    },
+    {
+      "offset": 249061,
+      "before": "",
+      "after": "function GdOdciskBezPlanow(t,a){\n  return Array.isArray(a)?GdOdciskKarty(t,a.filter(function(note){return !(note&&(note.category===\"care-plan\"||note.careContext&&typeof note.careContext.planId===\"string\"))})):null;\n}\n"
     },
     {
       "offset": 319174,
@@ -290,7 +295,7 @@
     {
       "offset": 650468,
       "before": "",
-      "after": "\n// The result controller owns its save acknowledgement. A background notes read may\n// retain it only for this mounted chart and an outcome still confirmed by its vault.\nif(HomeInline && r?._homeInlineRender && !HomeInlineFocus && !r.labFocusNoteId &&\n   HomeInline.selected === 'lab' && r.activeTab === 'lab' && HomeInline.labView &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(HomeInline.labView.confirmsDescription?.(GdNotatki) && HomeInline.labRecordFingerprint !== null &&\n     HomeInline.labRecordFingerprint === GdOdciskKarty(l,[])) {\n    HomeInline.refreshOtherTabs = 'lab';\n    await HomeInline.labView.refresh();\n    return;\n  }\n}\n// Keep the current reading position across equivalent background reads.\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&\n   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {\n    HomeInline.refreshOtherTabs = true;\n    // Plans have a separate store. The mounted controller rereads it while\n    // retaining the selection and validating the referenced record.\n    if(r.activeTab === 'care') await HomeInline.careView.refresh();\n    return;\n  }\n}\n"
+      "after": "\n// The result controller owns its save acknowledgement. A background notes read may\n// retain it only for this mounted chart and an outcome still confirmed by its vault.\nif(HomeInline && r?._homeInlineRender && !HomeInlineFocus && !r.labFocusNoteId &&\n   HomeInline.selected === 'lab' && r.activeTab === 'lab' && HomeInline.labView &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(HomeInline.labView.confirmsDescription?.(GdNotatki) && HomeInline.labRecordFingerprint !== null &&\n     HomeInline.labRecordFingerprint === GdOdciskKarty(l,[])) {\n    HomeInline.refreshOtherTabs = 'lab';\n    await HomeInline.labView.refresh();\n    return;\n  }\n}\n// Keep the current reading position across equivalent background reads.\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === r.activeTab &&\n   !HomeInlineFocus && !r.carePlanId && GdOdcisk !== null && HomeInline.notesFingerprint === GdOdcisk &&\n   HomeInline.shell.firstElementChild === HomeInline.renderedCard) {\n  if(r.activeTab === 'notes' || r.activeTab === 'care' && HomeInline.careView) {\n    HomeInline.refreshOtherTabs = HomeInline.refreshOtherTabs === 'care' ? 'care' : true;\n    // Plans have a separate store. The mounted controller rereads it while\n    // retaining the selection and validating the referenced record.\n    if(r.activeTab === 'care') await HomeInline.careView.refresh();\n    return;\n  }\n}\n/* P-PLANY-ODCZYT: przy otwartej zakladce Plany zmiana samego planu opieki (notatka care-plan i notatki nalezace do\n   planu, np. jego przypomnienia: careContext.planId) nie przebudowuje calej karty. Rekord i pozostale notatki sa bez\n   zmian. Widok planow odswieza sie sam na te same zdarzenia sejfu (observeVault -> scheduleRefresh w\n   vilda_care_plans.js); drugie odswiezenie stad przerwaloby jego trwajacy odczyt. Inne zakladki (Notatki pokazuja\n   projekcje planow, Przypomnienia ich kroki) przebuduja sie przy przejsciu: refreshOtherTabs 'care'. */\nif(HomeInline && r?._homeInlineRender && HomeInline.selected === 'care' && r.activeTab === 'care' && HomeInline.careView &&\n   !HomeInlineFocus && !r.carePlanId && HomeInline.shell.firstElementChild === HomeInline.renderedCard &&\n   HomeInline.otherNotesFingerprint != null && HomeInline.otherNotesFingerprint === GdOdciskBezPlanow(l,GdNotatki)) {\n  HomeInline.refreshOtherTabs = 'care';\n  return;\n}\n"
     },
     {
       "offset": 654887,
@@ -350,7 +355,7 @@
     {
       "offset": 710092,
       "before": "",
-      "after": "  HomeInline.notesFingerprint = GdOdcisk;\n  HomeInline.renderedCard = Eo;\n  HomeInline.refreshOtherTabs = false;\n"
+      "after": "  HomeInline.notesFingerprint = GdOdcisk;\n  HomeInline.otherNotesFingerprint = GdOdciskBezPlanow(l,GdNotatki);\n  HomeInline.renderedCard = Eo;\n  HomeInline.refreshOtherTabs = false;\n"
     },
     {
       "offset": 788471,
