@@ -140,6 +140,20 @@ export async function newVisit(frame, id, height = '160.4', weight = '47.6', opt
   await openTreatment(frame, options);
   return visitId;
 }
+// Punkt „z tej wizyty” dodany oknem Karty (kanał „wizyta”). Reguła V (decyzje właściciela 2026-12-10): odznaka „ta wizyta”,
+// ostrzeżenie o innym pomiarze i dymek „Ta wizyta ma już punkt…” tylko przy punkcie DODANYM w tej wizycie — punkt zapisany
+// w fiksturze (wcześniejsza wizyta) ich nie dostaje.
+export async function addVisitPoint(frame, dose = '1,2') {
+  const block = frame.locator(BLOCK);
+  await block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' }).click();
+  const dialog = frame.locator(DIALOG);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  await dialog.getByLabel('Dawka podawana (mg/dobę)').fill(dose);
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(block.locator('tbody tr.is-this-visit')).toHaveCount(1, { timeout: 30_000 });
+}
 // „Edytuj wizytę z …” z nagłówka Gabinetu (menu „Opcje”), jak robi to lekarz: notka bloku nie ma linków „Nowa wizyta”
 // ani „Edytuj wizytę z …” (decyzja właściciela 2026-12-05, odstępstwo od makiety R5/R6). Nagłówek otwiera Analizę.
 export async function editVisitFromHeader(frame, label) {

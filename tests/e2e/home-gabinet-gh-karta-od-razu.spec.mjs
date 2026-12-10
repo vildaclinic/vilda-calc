@@ -92,6 +92,46 @@ test('nowa wizyta: punkt z tej wizyty — karta przeliczona od razu, wiersz „t
   expect(errors).toEqual([]);
 });
 
+// V (decyzje właściciela 2026-12-10, makieta V1–V3): odznaka „ta wizyta” (lista i tabela), ostrzeżenie o innym pomiarze
+// i dymek „Ta wizyta ma już punkt…” — tylko przy punkcie DODANYM w tej wizycie. Punkt z wcześniejszej wizyty z tego samego
+// miesiąca wieku: bez odznaki, bez ostrzeżenia, dymek „jeden punkt na miesiąc”; także w „Tylko odczyt” po zakończeniu.
+test('V: punkt z wcześniejszej wizyty w tym samym miesiącu wieku — bez odznaki i ostrzeżenia, dymek „jeden punkt na miesiąc”', async ({ page }) => {
+  const errors = [];
+  page.on('pageerror', error => errors.push(String(error)));
+  const wczesniejszy = point('fikc-od-9', 'continue', 13, 5, 42.6, 152.1, 1.2, { drug: G });
+  const lista = [...KURS, wczesniejszy];
+  const { frame, id } = await setup(page, { points: lista, firstName: 'Bez-Odznaki', age: 13, height: 152.1, weight: 42.6 });
+  await openVisitAnalysis(frame, 'new');
+  await quiet(frame, id);
+  await measure(frame, '152.4', '43.0'); // inny pomiar niż punkt z wcześniejszej wizyty (152,1 cm, 42,6 kg)
+  await quiet(frame, id);
+  await treatment(frame, 'Punkty leczenia');
+  // Powiązanie rozstrzygnięte (wizyty pacjenta wczytane): w tej wizycie nie dodano punktu.
+  const punktWizyty = () => frame.evaluate(({ pid, lista }) => window.VildaGhPunktyKarta.punktWizyty(pid, lista, 13 * 12 + 5), { pid: id, lista });
+  await expect.poll(punktWizyty, { timeout: 30_000 }).toEqual({ stan: 'ok', id: null });
+  await expect(frame.locator(`${BLOCK} tbody tr[data-gh-point-id="fikc-od-9"]`)).toBeVisible();
+  await expect(frame.locator(`${BLOCK} tr.is-this-visit, ${BLOCK} .vpt-ghp-badge`)).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} [data-gh-points-measure-differs]`)).toHaveCount(0);
+  const przycisk = frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' });
+  await expect(przycisk).toHaveAttribute('aria-disabled', 'true');
+  const dymek = await przycisk.evaluate(b => (b.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean)
+    .map(i => (document.getElementById(i) || {}).textContent || '').join(' '));
+  expect(dymek).toContain('W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.');
+  expect(dymek).not.toContain('Ta wizyta ma już punkt leczenia');
+  await chooseGhTab(frame, 'Analiza');
+  await expect(frame.locator(`${GH} .vilda-kw-tab tbody tr`)).toHaveCount(9);
+  await expect(taWizyta(frame)).toHaveCount(0);
+  await expect(frame.locator(`${GH} .vilda-kw-ta`)).toHaveCount(0);
+
+  // „Tylko odczyt” tej wizyty: wcześniejsza wizyta (z tym punktem) jest wcześniejsza — w tabeli dalej bez odznaki.
+  await finishVisit(frame, id);
+  await treatment(frame, 'Analiza');
+  await expect.poll(punktWizyty, { timeout: 30_000 }).toEqual({ stan: 'ok', id: null });
+  await expect(frame.locator(`${GH} .vilda-kw-tab tbody tr`)).toHaveCount(9);
+  await expect(taWizyta(frame)).toHaveCount(0);
+  expect(errors).toEqual([]);
+});
+
 test('decyzja 7: pierwsze Włączenie w nowej wizycie — karta z zakładkami od razu, otwarta na „Punktach leczenia”', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));

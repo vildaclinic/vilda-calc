@@ -614,7 +614,7 @@
   // ---- Etap 4c-3: karta GH z listy roboczej otwartej wizyty (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-10, makieta S1–S7) ----
   function ghCardApi() {
     var api = w.VildaKartaGh;
-    return api && api.wersja === 1 && typeof api.zbuduj === 'function' && typeof api.oznaczWizyte === 'function' ? api : null;
+    return api && api.wersja === 2 && typeof api.zbuduj === 'function' && typeof api.oznaczWizyte === 'function' ? api : null;
   }
   function ghListKey(list) {
     return (Array.isArray(list) ? list : []).map(function (point) { return Object(point) === point ? String(point.id) + ':' + ghPointKey(point) : '-'; }).join('|');
@@ -632,7 +632,7 @@
     var prognosis = points.mode !== 'new' ? null : gh.date
       ? 'Prognoza z wizyty z ' + dateLabel(gh.date) + ' — przeliczy się po zakończeniu wizyty.'
       : 'Prognoza z poprzedniej wizyty — przeliczy się po zakończeniu wizyty.';
-    try { panel = api ? api.zbuduj(view.patientId, points.lista.slice(), { prognoza: prognosis, taWizyta: ghVisitAge(view, points) }) : null; } catch (_) { panel = null; }
+    try { panel = api ? api.zbuduj(view.patientId, points.lista.slice(), { prognoza: prognosis, taWizyta: ghVisitPoint(view, points).id }) : null; } catch (_) { panel = null; }
     dropBuiltGh(view);
     if (!panel || panel.nodeType !== 1) return { panel: gh.panel, first: false };
     gh.built = { key: key, panel: panel };
@@ -664,22 +664,53 @@
       return visit && visit.mode === 'browse' ? view.gh.ageMonths : null;
     } catch (_) { return null; }
   }
-  // The open visit's form can be briefly not ready (the visit is being saved after a point change): the mark waits for it.
+  // V (owner decisions 2026-12-10, mockup V1–V3): the „ta wizyta” row is the point ADDED in the visit open in Gabinet — its id
+  // is on no list of a visit saved before it — from that visit's age month (the points module: punktWizyty, from the patient's
+  // visits read once per open visit). { id: String|null, wait, load }: wait — the form is not ready, the points module is
+  // loading or the visits are being read (ask again); load — the points module is not loaded yet (the „Punkty leczenia” tab
+  // has not been shown). Without a certain link — no mark.
+  function ghVisitPoint(view, points) {
+    var gabinet = view.options.cardPresentation === 'gabinet', age = ghVisitAge(view, points);
+    if (age == null) return { id: null, wait: gabinet && points.zrodlo === 'wizyta' };
+    var api = ghPointsApi();
+    if (!api && !w.VildaGhPunktyKarta && !ghPointsLoading) return { id: null, wait: false, load: true };
+    if (!api || typeof api.punktWizyty !== 'function') return { id: null, wait: !w.VildaGhPunktyKarta && !!ghPointsLoading };
+    var r = null;
+    try { r = api.punktWizyty(view.patientId, points.lista.slice(), age); } catch (_) { r = null; }
+    if (!r || r.stan === 'blad') return { id: null, wait: false };
+    if (r.stan === 'czeka') return { id: null, wait: true };
+    return { id: r.id == null ? null : String(r.id), wait: false };
+  }
+  // The open visit's form can be briefly not ready (the visit is being saved after a point change) and the visits are read
+  // once per open visit (slow vaults: seconds): the mark waits for both, at most GH_MARK_TRIES × 250 ms. The points module
+  // is requested only once the indicators table has a box (its „Analiza” tab is shown) — like the blocks of the other tabs.
+  var GH_MARK_TRIES = 120;
   function ghMarkVisit(view, panel, points) {
     var api = ghCardApi();
     w.clearTimeout(view.gh.markTimer); view.gh.markTimer = 0;
     if (!api || !panel) return;
-    var age = ghVisitAge(view, points);
-    try { api.oznaczWizyte(panel, age); } catch (_) { /* The table stays without the row mark. */ }
-    if (age == null && points.zrodlo === 'wizyta') ghMarkLater(view, panel, points, 20);
+    var mark = ghVisitPoint(view, points);
+    try { api.oznaczWizyte(panel, mark.id); } catch (_) { /* The table stays without the row mark. */ }
+    if (mark.wait) ghMarkLater(view, panel, points, GH_MARK_TRIES);
+    else if (mark.load) ghMarkWhenShown(view, panel, points);
+  }
+  function ghMarkWhenShown(view, panel, points) {
+    var table = panel.querySelector('.vilda-kw');
+    if (!table) return;
+    whenShown(view, table, function () {
+      if (!current(view) || !view.gh || view.gh.current !== panel) return;
+      loadGhPoints().then(function (ok) {
+        if (ok && current(view) && view.gh && view.gh.current === panel) ghMarkVisit(view, panel, points);
+      });
+    });
   }
   function ghMarkLater(view, panel, points, tries) {
     view.gh.markTimer = w.setTimeout(function () {
       if (!current(view) || !view.gh || view.gh.current !== panel) return;
       view.gh.markTimer = 0;
-      var age = ghVisitAge(view, points), api = ghCardApi();
-      if (age != null && api) { try { api.oznaczWizyte(panel, age); } catch (_) { /* Without the row mark. */ } }
-      else if (tries > 1) ghMarkLater(view, panel, points, tries - 1);
+      var mark = ghVisitPoint(view, points), api = ghCardApi();
+      if (api) { try { api.oznaczWizyte(panel, mark.id); } catch (_) { /* Without the row mark. */ } }
+      if (mark.wait && tries > 1) ghMarkLater(view, panel, points, tries - 1);
     }, 250);
   }
   // ---- Blok „Punkty leczenia” (vilda_gh_punkty_karta.js, ładowany na żądanie) ----

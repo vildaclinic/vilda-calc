@@ -571,10 +571,23 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   7. Pierwsze Włączenie w nowej wizycie u pacjenta bez punktów: karta z zakładkami od razu, otwarta na „Punktach
      leczenia”, z komunikatem „… Wskaźniki przeliczone.” zamiast „Wskaźniki leczenia pojawią się po zakończeniu wizyty.” (S5).
   8. Jeden PR dla całego 4c-3.
+  **4c-3 — odbiór i poprawka „ta wizyta” (decyzje właściciela 2026-12-10, „U5 1–3 i V 1–5 według rekomendacji”;
+  makieta etapu 4c, plansze U1–U5 i V1–V3):**
+  - U5: wykonanie U1–U4 zgodne z makietą S1–S6 (1); w „Tylko odczyt” lista „Punkty leczenia” bez odznaki „ta wizyta”,
+    tabela w „Analizie” z odznaką (2); zielone „0,00” kafla „Odpowiedź (ΔhSDS)” przy jednym punkcie — osobny mały PR
+    z makietą (3).
+  - V (zgłoszenie innego agenta, potwierdzone na danych fikcyjnych): odznaka „ta wizyta” w liście i w tabeli tylko przy
+    punkcie dodanym w tej wizycie i z jej miesiąca wieku — id punktu nie ma na liście żadnej wizyty zapisanej przed nią;
+    bez pewnego powiązania (historia się wczytuje, błąd odczytu) — bez odznaki (1); ostrzeżenie o innym pomiarze tylko
+    dla takiego punktu (2); dymek przycisku przy miesiącu zajętym przez punkt dodany wcześniej: „W tym miesiącu wieku
+    jest już punkt leczenia — jeden punkt na miesiąc.”, przy punkcie dodanym w tej wizycie — jak dotąd (3); w „Tylko
+    odczyt” i w edycji starszej wizyty wcześniejsze są tylko wizyty z wcześniejszą datą pomiaru (ten sam dzień — też
+    wcześniej) (4); w PR 4c-3 (5).
   **4c-3 (2026-12-10):** sekcja GH Karty w Gabinecie (`vilda_patient_treatment_ui.js`) buduje kartę GH z listy roboczej
   otwartej wizyty przez `VildaKartaGh.zbuduj` (`vilda_auth_ui.js`; kontekst — płeć, siatka, zaawansowane obliczenia, data
   pokazanej wizyty — zapisany przy budowie Karty w Gabinecie) i zaznacza wiersz „ta wizyta” przez
-  `VildaKartaGh.oznaczWizyte` (wiek wizyty z formularza otwartej wizyty albo z pokazanej wersji w „Tylko odczyt”).
+  `VildaKartaGh.oznaczWizyte` (wersja 2: id punktu dodanego w tej wizycie z `VildaGhPunktyKarta.punktWizyty`; wiek
+  wizyty z formularza otwartej wizyty albo z pokazanej wersji w „Tylko odczyt”). Reguła V: `punktDodanyWWizycie`.
   Teksty bloku punktów: `DECYZJE.przeliczanieOdRazu`; dopiski wiersza: `wielePreparatow`, `dopiskiWiersza`
   (`vilda_gh_punkty_karta.js`). Gdy karty z listy roboczej nie da się zbudować (brak API albo kontekstu), sekcja zostaje
   przy karcie zapisanej wizyty z dotychczasową linią „przeliczą się po zakończeniu wizyty”. `docs/clinical/ALGORITHMS.md`,

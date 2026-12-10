@@ -5589,10 +5589,11 @@ Decyzje właściciela (2026-12-10): „1–8 według rekomendacji”; plan `docs
 // 3. Kl_leczenie: przed Kg_grupa — if (o && o.homeContext) Kg_zapiszKontekst(o, s);
 // 4. Kg_grupa (bloki): if (o.taWizyta != null) wy.panel.taWizyta = o.taWizyta; if (o.prognozaLinia) wy.panel.prognozaLinia = …;
 // 5. Kg_nowePrzyjecie: przy vilda:user-state-cleared także Kg_konteksty = {};
-// 6. Kw_wiersze(Kw, widok, ta): wiersz punktu z wiekiem ta — class "is-this-visit" i odznaka span.vilda-kw-ta „ta wizyta”;
-//    Kw_sekcja(Kw, pid, taWizyta): wiek w tabeli, odświeżenie przez Kw_odswiez (WeakMap) bez przebudowy przy tym samym wierszu.
-// 7. nowy czytelny blok po var Kw_licznik = 0; — Kw_wiekWizyty, Kw_odswiez, Kg_konteksty, Kg_zapiszKontekst
-//    i window.VildaKartaGh = { wersja: 1, zbuduj(patientId, punkty, opcje), oznaczWizyte(panel, wiekM) }.
+// 6. Kw_wiersze(Kw, widok, ta): wiersz punktu o id ta (String(r.punkt.id) === ta; reguła V z 2026-12-10 — punkt dodany
+//    w tej wizycie, nie wiek) — class "is-this-visit" i odznaka span.vilda-kw-ta „ta wizyta”;
+//    Kw_sekcja(Kw, pid, taWizyta): id w tabeli, odświeżenie przez Kw_odswiez (WeakMap) bez przebudowy przy tym samym wierszu.
+// 7. nowy czytelny blok po var Kw_licznik = 0; — Kw_idWizyty, Kw_odswiez, Kg_konteksty, Kg_zapiszKontekst
+//    i window.VildaKartaGh = { wersja: 2, zbuduj(patientId, punkty, opcje), oznaczWizyte(panel, idPunktu) }.
 // vilda_auth_ui.css — po .vilda-kw-rodzaj::before: tło wiersza .vilda-kw-tab tbody tr.is-this-visit i odznaka .vilda-kw-ta.
 ```
 

@@ -5636,8 +5636,9 @@ function Kw_wiersze(Kw, widok, ta) {
       m = Kw_komorka(Kw_sds(r.roznicaMp));
     }
     var tr = e("tr", {}, [wiek, h, t, m]);
-    // Etap 4c-3 (decyzja 2): punkt wizyty otwartej w Gabinecie — tło i odznaka jak w „Punktach leczenia”.
-    if (ta != null && Se(r.punkt) === ta) {
+    // Etap 4c-3 (decyzja 2): punkt wizyty otwartej w Gabinecie — tło i odznaka jak w „Punktach leczenia”. V (decyzje
+    // 2026-12-10): punkt dodany w tej wizycie — po id punktu, nie po wieku.
+    if (ta != null && r.punkt && r.punkt.id != null && String(r.punkt.id) === ta) {
       tr.className = "is-this-visit";
       wiek.insertBefore(e("span", { class: "vilda-kw-ta", text: "ta wizyta" }), wiek.childNodes[1] || null);
     }
@@ -5651,7 +5652,7 @@ function Kw_wiersze(Kw, widok, ta) {
 function Kw_sekcja(Kw, pid, taWizyta) {
   if (!Kw || !Kw.wiersze.length) return [];
   Kw_licznik += 1;
-  var idOpis = "vilda-kw-" + Kw_licznik + "-opis", widok = Kw_widoki[pid] || "wartosci", ta = Kw_wiekWizyty(taWizyta);
+  var idOpis = "vilda-kw-" + Kw_licznik + "-opis", widok = Kw_widoki[pid] || "wartosci", ta = Kw_idWizyty(taWizyta);
   var opis = e("p", { class: "vilda-kw-opis", id: idOpis }), tbody = e("tbody"), przyciski = [];
   var grupa = e("div", { class: "vilda-kw-widoki", role: "group", "aria-label": "Widok wskaźników" });
   function pokaz(w) {
@@ -5680,9 +5681,9 @@ function Kw_sekcja(Kw, pid, taWizyta) {
   ]);
   pokaz(widok);
   var kw = e("div", { class: "vilda-kw" }, [e("div", { class: "vilda-kw-gora" }, [opis, grupa]), e("div", { class: "vilda-kw-przewin" }, [tabela]), Kw_zdanie(Kw.b64)].filter(Boolean));
-  // Etap 4c-3: sekcja GH Karty podaje wiek wizyty otwartej w Gabinecie (VildaKartaGh.oznaczWizyte) — wiersze rysują się
+  // Etap 4c-3: sekcja GH Karty podaje punkt wizyty otwartej w Gabinecie (VildaKartaGh.oznaczWizyte) — wiersze rysują się
   // na nowo tylko przy innym punkcie „ta wizyta”.
-  if (Kw_odswiez) Kw_odswiez.set(kw, function (v) { v = Kw_wiekWizyty(v); if (v !== ta) { ta = v; pokaz(widok); } });
+  if (Kw_odswiez) Kw_odswiez.set(kw, function (v) { v = Kw_idWizyty(v); if (v !== ta) { ta = v; pokaz(widok); } });
   return [
     e("div", { class: "vilda-gha-sec vilda-kw-sec" }, [i.document.createTextNode("Wskaźniki w kolejnych punktach"), e("span", { class: "vilda-gha-tag a", text: "A" })]),
     kw
@@ -5691,16 +5692,18 @@ function Kw_sekcja(Kw, pid, taWizyta) {
 var Kw_licznik = 0;
 /* P-GH-DO-KARTY, etap 4c-3 (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-10, makieta etapu 4c: S1–S7; plan:
    docs/GH_DO_KARTY_PLAN.md, „4c-3”; opis: docs/clinical/ALGORITHMS.md, P-GH-WSKAZNIKI, „Na ekranie (4c-3)”).
-   - wiersz „ta wizyta” (decyzja 2): sekcja GH Karty w Gabinecie (vilda_patient_treatment_ui.js) podaje wiek (miesiące)
-     wizyty otwartej w Gabinecie — nowej, w edycji albo w „Tylko odczyt”; tabela „Wskaźniki w kolejnych punktach” zaznacza
-     wiersz punktu z tym wiekiem. Wiek trzyma sama tabela (Kw_odswiez), więc Karta w oknie nie zaznacza niczego.
+   - wiersz „ta wizyta” (decyzja 2; V — decyzje 2026-12-10, makieta V1–V3): sekcja GH Karty w Gabinecie
+     (vilda_patient_treatment_ui.js) podaje id punktu dodanego w wizycie otwartej w Gabinecie — nowej, w edycji albo
+     w „Tylko odczyt” (moduł „Punktów leczenia”, punktWizyty: id nie ma na liście żadnej wcześniejszej wizyty, miesiąc
+     wieku pomiaru tej wizyty); tabela „Wskaźniki w kolejnych punktach” zaznacza wiersz punktu z tym id. Bez pewnego
+     powiązania — bez zaznaczenia. Id trzyma sama tabela (Kw_odswiez), więc Karta w oknie nie zaznacza niczego.
    - Kg_konteksty: dane budowy karty GH Gabinetu (płeć, siatka, zaawansowane obliczenia i data pokazanej wizyty), zapisane
      przy budowie Karty (Kl_leczenie). VildaKartaGh.zbuduj buduje z nich kartę GH z innej listy punktów — listy roboczej
      otwartej wizyty — tą samą drogą co Kl_leczenie (Kg_grupa): „Przegląd”, „Analiza” i „Trend dawki” od razu po zapisie,
      poprawie, usunięciu albo unieważnieniu punktu (decyzja 1), także pierwszy punkt pacjenta bez punktów (decyzja 7).
      Prognoza zostaje z zaawansowanych obliczeń pokazanej wizyty; opcje.prognoza zastępuje linię „Prognozy wg danych z …”
      (decyzja 3). Wyczyszczenie danych usuwa kontekst (Kg_nowePrzyjecie). */
-function Kw_wiekWizyty(v) { return typeof v == "number" && isFinite(v) && v > 0 ? Math.round(v) : null; }
+function Kw_idWizyty(v) { return typeof v == "string" && v !== "" ? v : null; }
 var Kw_odswiez = typeof WeakMap == "function" ? new WeakMap() : null;
 var Kg_konteksty = {};
 function Kg_zapiszKontekst(o, s) {
@@ -5709,28 +5712,29 @@ function Kg_zapiszKontekst(o, s) {
 }
 try {
   i.VildaKartaGh = Object.freeze({
-    wersja: 1,
+    /* Wersja 2 (V, decyzje 2026-12-10): „ta wizyta” to id punktu (String), nie wiek wizyty. */
+    wersja: 2,
     /** Karta GH Gabinetu z listy punktów (lista robocza otwartej wizyty): element .vilda-kl-gh albo null (brak kontekstu
         Karty tego pacjenta, brak punktów albo błąd budowy). opcje.prognoza — tekst linii pod kaflami prognozy;
-        opcje.taWizyta — wiek (miesiące) wizyty otwartej w Gabinecie. */
+        opcje.taWizyta — id (String) punktu dodanego w wizycie otwartej w Gabinecie. */
     zbuduj: function (patientId, punkty, opcje) {
       var k = patientId != null ? Kg_konteksty[patientId] : null;
       if (!k || !Array.isArray(punkty)) return null;
       try {
         var gh = Kg_grupa({ patientId: k.patientId, plec: k.plec, zaawansowane: k.zaawansowane, siatka: k.siatka, widokGh: null,
           homeContext: true, prognozaLinia: opcje && opcje.prognoza ? String(opcje.prognoza) : null,
-          taWizyta: opcje ? Kw_wiekWizyty(opcje.taWizyta) : null },
+          taWizyta: opcje ? Kw_idWizyty(opcje.taWizyta) : null },
           { ghTherapyPoints: punkty.slice(), timestampISO: k.timestampISO });
         return gh ? gh.el : null;
       } catch (x) { Ot("karta leczenie gh lista robocza", x); return null; }
     },
-    /** Wiek (miesiące) wizyty otwartej w Gabinecie (null — brak takiej wizyty) dla tabel wskaźników w panelu: tabela
-        rysuje się na nowo tylko przy innym wierszu „ta wizyta”. */
-    oznaczWizyte: function (panel, wiekM) {
+    /** Id (String) punktu dodanego w wizycie otwartej w Gabinecie (null — brak takiego punktu albo powiązanie nieznane)
+        dla tabel wskaźników w panelu: tabela rysuje się na nowo tylko przy innym wierszu „ta wizyta”. */
+    oznaczWizyte: function (panel, idPunktu) {
       if (!Kw_odswiez || !panel || typeof panel.querySelectorAll != "function") return;
       Array.prototype.forEach.call(panel.querySelectorAll(".vilda-kw"), function (el) {
         var f = Kw_odswiez.get(el);
-        if (f) { try { f(wiekM); } catch (x) { Ot("karta leczenie gh ta wizyta", x); } }
+        if (f) { try { f(idPunktu); } catch (x) { Ot("karta leczenie gh ta wizyta", x); } }
       });
     }
   });

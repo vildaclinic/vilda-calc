@@ -1869,8 +1869,9 @@ describe('P-GH-WSKAZNIKI (etap 4c-2) — tabela wskaźników, kafel tempa i zdan
 });
 
 // Etap 4c-3 (decyzje właściciela 2026-12-10, makieta etapu 4c: S1–S7): sekcja GH Karty w Gabinecie buduje kartę GH z listy
-// roboczej otwartej wizyty (VildaKartaGh.zbuduj — kontekst z budowy Karty w Gabinecie) i podaje wiek wizyty otwartej
-// w Gabinecie (VildaKartaGh.oznaczWizyte). Dane fikcyjne; hSDS z liniowej atrapy (beforeAll).
+// roboczej otwartej wizyty (VildaKartaGh.zbuduj — kontekst z budowy Karty w Gabinecie) i podaje punkt wizyty otwartej
+// w Gabinecie (VildaKartaGh.oznaczWizyte). V (decyzje 2026-12-10, makieta V1–V3): „ta wizyta” to id punktu dodanego w tej
+// wizycie (VildaKartaGh wersja 2), nie wiek. Dane fikcyjne; hSDS z liniowej atrapy (beforeAll).
 describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizyty i wiersz „ta wizyta”', () => {
   const GABINET = { homeContext: { patientId: 'pacjent-fikcyjny' } };
   // Punkt tej wizyty: 10 l. 6 mies. (126 mies.), 6 mies. po ostatnim zapisanym.
@@ -1890,7 +1891,7 @@ describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizy
 
   it('bez Karty zbudowanej w Gabinecie (brak kontekstu) zbuduj zwraca null; Karta w oknie kontekstu nie zapisuje', () => {
     const K = karta();
-    expect(K.okno.VildaKartaGh.wersja).toBe(1);
+    expect(K.okno.VildaKartaGh.wersja).toBe(2);
     expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).toBeNull();
     zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }); // Karta w oknie
     expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).toBeNull();
@@ -1904,7 +1905,7 @@ describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizy
     const K = karta();
     const zapisana = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
     expect(zapisana.gh.kafelki[2].v).toBe('6,9 cm/rok');
-    const z = zListy(K, [...G1, K3], { taWizyta: 126 });
+    const z = zListy(K, [...G1, K3], { taWizyta: 'g-k3' });
     expect(bledy).toEqual([]);
     expect(z.el.className).toContain('vilda-kl-gh');
     // 135,0 − 132,4 = 2,6 cm w 6 mies. → 5,2 cm/rok (12b: od wizyty wstecz, odstęp ≥ 180 dni)
@@ -1926,32 +1927,35 @@ describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizy
   it('decyzja 2: odznaka i tło przy każdym widoku tabeli; „Włączenie” zostaje przy wierszu „ta wizyta”', () => {
     const K = karta();
     zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
-    const z = zListy(K, G1, { taWizyta: 84 });
+    const z = zListy(K, G1, { taWizyta: 'g-w' });
     expect(wiersze(z.gh).map((r) => [r[0], r[1]])).toEqual([[false, '10 l. 0 mies.'], [false, '8 l. 0 mies.'], [true, '7 l. 0 mies.ta wizytaWłączenie']]);
     z.gh.widok('analiza').querySelectorAll('.vilda-kw-widok')[2].click();
     expect(wiersze(z.gh).map((r) => r[0])).toEqual([false, false, true]);
   });
 
-  it('oznaczWizyte: tabela karty zapisanej zaznacza wiersz wizyty otwartej i zdejmuje zaznaczenie; inny element — bez błędu', () => {
+  it('oznaczWizyte: tabela karty zapisanej zaznacza wiersz punktu wizyty otwartej (po id, V) i zdejmuje zaznaczenie; inny element — bez błędu', () => {
     const K = karta();
     const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
-    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]); // bez wieku wizyty — nic
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]); // bez punktu wizyty — nic
     const tabelaPrzed = k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr');
-    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 96);
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 'g-k1');
     expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, true, false]);
     const pierwszy = k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr');
-    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 96.2); // ten sam wiersz — tabela się nie przerysowuje
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 'g-k1'); // ten sam wiersz — tabela się nie przerysowuje
     expect(k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr')).toBe(pierwszy);
     expect(pierwszy).not.toBe(tabelaPrzed);
     K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, null);
     expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
-    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 130); // wiek bez punktu — nic
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 'inny-punkt'); // id spoza listy — nic
     expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
-    expect(() => K.okno.VildaKartaGh.oznaczWizyte(null, 96)).not.toThrow();
+    // V: wiek (dawne API wersji 1) nie zaznacza niczego — punkt „ta wizyta” wskazuje tylko id.
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 96);
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    expect(() => K.okno.VildaKartaGh.oznaczWizyte(null, 'g-k1')).not.toThrow();
     expect(bledy).toEqual([]);
   });
 
-  it('Karta w oknie: bez wiersza „ta wizyta” (wiek wizyty podaje tylko sekcja GH Gabinetu)', () => {
+  it('Karta w oknie: bez wiersza „ta wizyta” (punkt wizyty podaje tylko sekcja GH Gabinetu)', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
     expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
     expect(k.gh.widok('analiza').querySelectorAll('.vilda-kw-ta')).toHaveLength(0);
@@ -1963,22 +1967,22 @@ describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizy
     const k = zbuduj(rekord, [], { K }, { ...GABINET, zaawansowane: PROGNOZA });
     expect(prognozy(k.gh.widok('analiza'))).toEqual(['Prognozy wg danych z 17.06.2026.']);
     const linia = 'Prognoza z wizyty z 17.06.2026 — przeliczy się po zakończeniu wizyty.';
-    const nowa = zListy(K, [...G1, K3], { taWizyta: 126, prognoza: linia });
+    const nowa = zListy(K, [...G1, K3], { taWizyta: 'g-k3', prognoza: linia });
     expect(prognozy(nowa.gh.widok('analiza'))).toEqual([linia]);
     expect(nowa.gh.widok('analiza').querySelectorAll('[data-kg-prognoza-wizyta]')).toHaveLength(1);
     expect(tekst(nowa.gh.widok('analiza'))).toContain('172,4');
     // edycja wizyty (bez linii nowej wizyty) — jak w karcie zapisanej
-    expect(prognozy(zListy(K, [...G1, K3], { taWizyta: 126 }).gh.widok('analiza'))).toEqual(['Prognozy wg danych z 17.06.2026.']);
+    expect(prognozy(zListy(K, [...G1, K3], { taWizyta: 'g-k3' }).gh.widok('analiza'))).toEqual(['Prognozy wg danych z 17.06.2026.']);
     // bez zapisanej prognozy linia nowej wizyty się nie pokazuje
     const K2 = karta();
     zbuduj(rekord, [], { K: K2 }, GABINET);
-    expect(prognozy(zListy(K2, [...G1, K3], { taWizyta: 126, prognoza: linia }).gh.widok('analiza'))).toEqual([]);
+    expect(prognozy(zListy(K2, [...G1, K3], { taWizyta: 'g-k3', prognoza: linia }).gh.widok('analiza'))).toEqual([]);
   });
 
   it('decyzja 7: pierwszy punkt pacjenta bez punktów — karta z zakładkami z listy roboczej; wyczyszczenie danych usuwa kontekst', () => {
     const K = karta();
     zbuduj({ plec: 'M', ghTherapyPoints: [] }, [], { K }, GABINET);
-    const z = zListy(K, [GHP('p-w', 'start', 9, 0, 25, 121.0, 0.03)], { taWizyta: 108 });
+    const z = zListy(K, [GHP('p-w', 'start', 9, 0, 25, 121.0, 0.03)], { taWizyta: 'p-w' });
     expect(z).not.toBeNull();
     expect(z.gh.przelacznik[0]).toBe('Przegląd');
     expect(wiersze(z.gh)).toEqual([[true, '9 l. 0 mies.ta wizytaWłączenie', expect.any(String), '—', '—']]);

@@ -49672,11 +49672,35 @@ Decyzje właściciela 2026-12-10 („1–8 według rekomendacji”, makieta etap
   znika. Pierwsze Włączenie u pacjenta bez punktów: karta z zakładkami od razu, otwarta na „Punktach leczenia”
   (komunikat i fokus przy liście). Gdy karty z listy roboczej nie da się zbudować (brak API albo kontekstu Karty),
   sekcja zostaje przy karcie zapisanej wizyty z dotychczasową linią. Karta w oknie — bez zmian (karta zapisanej wersji).
-- **Wiersz „ta wizyta” (decyzja 2).** Tabela „Wskaźniki w kolejnych punktach” zaznacza punkt, którego wiek (pełne
-  miesiące) równa się wiekowi wizyty otwartej w Gabinecie: w nowej wizycie i w edycji — wiek z formularza wizyty (gdy
-  formularz jest gotowy i należy do tej wizyty; w trakcie zapisu wizyty zaznaczenie czeka do 5 s), w „Tylko odczyt” —
-  wiek pokazanej wersji (`VildaKartaGh.oznaczWizyte`). Tło i odznaka „ta wizyta” jak w „Punktach leczenia”, w każdym
-  widoku tabeli. Karta w oknie nie zaznacza niczego.
+- **Wiersz „ta wizyta” (decyzja 2; reguła V z 2026-12-10).** Tabela „Wskaźniki w kolejnych punktach” zaznacza punkt
+  dodany w wizycie otwartej w Gabinecie (nowej, w edycji albo w „Tylko odczyt”) — patrz „Punkt „ta wizyta” (V)” niżej;
+  wiek wizyty: w nowej wizycie i w edycji z formularza wizyty (gdy formularz jest gotowy i należy do tej wizyty), w „Tylko
+  odczyt” z pokazanej wersji. Zaznaczenie czeka na formularz, moduł „Punktów leczenia” (wczytywany dopiero, gdy tabela
+  jest widoczna — jak bloki pozostałych zakładek) i odczyt wizyt pacjenta do 30 s (`VildaKartaGh.oznaczWizyte` z id
+  punktu, `VildaGhPunktyKarta.punktWizyty`). Tło i odznaka „ta wizyta” jak w „Punktach
+  leczenia”, w każdym widoku tabeli. Karta w oknie nie zaznacza niczego.
+- **Punkt „ta wizyta” (V — decyzje właściciela 2026-12-10, „U5 1–3 i V 1–5 według rekomendacji”, makieta etapu 4c,
+  plansze V1–V3).** Zmiana kliniczna: NIE — zmienia się tylko oznaczenie i dwa teksty pomocnicze, bez zmiany obliczeń.
+  Dotąd „ta wizyta” był każdy punkt z tego samego miesiąca wieku co pomiar wizyty, więc punkt dodany we wcześniejszej
+  wizycie w tym samym miesiącu wieku dostawał odznakę, ostrzeżenie Q8 namawiało do poprawienia go pomiarem tej wizyty,
+  a dymek przycisku mówił „Ta wizyta ma już punkt leczenia”. Teraz (`punktDodanyWWizycie`, `vilda_gh_punkty_karta.js`):
+  1. punkt „ta wizyta” to punkt z miesiąca wieku pomiaru tej wizyty, którego id nie ma na liście punktów żadnej wizyty
+     pacjenta zapisanej przed nią (z pominięciem wizyt w Koszu, obcych i samej tożsamości); dokładnie jeden taki punkt
+     w tym miesiącu, inaczej — żaden;
+  2. „przed nią” (V3 p. 4) — inne wizyty z datą pomiaru nie późniejszą niż data tej wizyty albo bez daty pomiaru; ten sam
+     dzień liczy się jako wcześniej. Wizyty zapisane później (w „Tylko odczyt” i w edycji starszej wizyty) też mają ten
+     punkt na liście, więc się nie liczą;
+  3. bez pewnego powiązania (wizyty pacjenta jeszcze się wczytują albo odczyt się nie udał) — bez odznaki i bez
+     ostrzeżenia;
+  4. odznaka w „Punktach leczenia” (nowa wizyta i edycja) i w tabeli wskaźników — tylko przy tym punkcie; ostrzeżenie
+     „Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.” (Q8) — tylko dla niego (V3
+     p. 2);
+  5. dymek nieaktywnego „Dodaj punkt z tej wizyty” przy zajętym miesiącu: „Ta wizyta ma już punkt leczenia — popraw go
+     przez „Edytuj”.” tylko, gdy miesiąc zajmuje punkt dodany w tej wizycie; inaczej (także przy nieznanym powiązaniu)
+     „W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.” (V3 p. 3). Reguła „jeden punkt na miesiąc
+     wieku” bez zmian — przycisk dalej nieaktywny.
+  Wizyty pacjenta czyta się raz na otwartą wizytę (ten sam odczyt co ślady unieważnień, `sladyPacjenta`); blok, który
+  czekał na ten odczyt, rysuje się raz po nim.
 - **Prognoza (decyzja 3).** Kafle prognozy wzrostu ostatecznego zostają z zaawansowanych obliczeń pokazanej (zapisanej)
   wizyty. Tylko w nowej wizycie zamiast „Prognozy wg danych z DD.MM.RRRR.” linia „Prognoza z wizyty z DD.MM.RRRR —
   przeliczy się po zakończeniu wizyty.” (data pokazanej wizyty); bez zapisanej prognozy — bez linii.
@@ -49694,14 +49718,22 @@ Decyzje właściciela 2026-12-10 („1–8 według rekomendacji”, makieta etap
 - ta sama nowa wizyta, zapisana prognoza Bayley-Pinneau 172,4 cm z wizyty 17.06.2026 → kafel 172,4 cm i linia „Prognoza
   z wizyty z 17.06.2026 — przeliczy się po zakończeniu wizyty.”; po „Zakończ wizytę” — karta zapisanej wizyty z linią
   „Prognozy wg danych z …”, bez linii nowej wizyty;
-- „Tylko odczyt” wizyty 8;0 → w tabeli zaznaczony wiersz 8 l. 0 mies.;
+- „Tylko odczyt” wizyty 8;0, w której dodano punkt 8;0 → w tabeli zaznaczony wiersz 8 l. 0 mies.; ta sama wizyta, gdy
+  punkt 8;0 był już na liście wcześniejszej wizyty → bez zaznaczenia;
+- (V, makieta V1) punkt 13;5 152,1 cm / 42,6 kg dodany w wizycie z wcześniejszego dnia, nowa wizyta w tym samym miesiącu
+  wieku z pomiarem 152,4 cm / 43,0 kg, bez nowego punktu → bez odznaki (lista i tabela), bez ostrzeżenia o innym
+  pomiarze, dymek „W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.”; punkt dodany w tej nowej
+  wizycie → odznaka i (przy innym pomiarze) ostrzeżenie jak dotąd;
+- (V) „Tylko odczyt” wizyty z 20.11, która dodała punkt 11;3, gdy wizyta z 08.12 też ma go na liście → odznaka przy
+  11;3 (wizyta późniejsza się nie liczy); ten sam punkt na liście wizyty z tego samego dnia → bez odznaki;
 - kurs Omnitrope 10 mg → od 11;5 Genotropin 12 mg, wiek kostny 12 przy 12;5 → przy każdym punkcie kursu preparat; przy
   12;5 „wiek kostny 12,0 l.”; kurs z jednym preparatem — bez preparatu.
 
 **Testy (4c-3).** `tests/unit/karta-leczenie.test.mjs` (opis „P-GH-WSKAZNIKI (etap 4c-3)”: karta z listy roboczej, brak
-kontekstu, wiersz „ta wizyta” i `oznaczWizyte`, Karta w oknie, linia prognozy, pierwszy punkt, wyczyszczenie danych),
-`tests/unit/gh-punkty-karta-model.test.mjs` (dopiski wiersza, teksty nowej wizyty); E2E
-`home-gabinet-gh-karta-od-razu.spec.mjs` (nowa wizyta, prognoza, „Tylko odczyt” po zakończeniu, pierwsze Włączenie)
+kontekstu, wiersz „ta wizyta” i `oznaczWizyte` po id punktu, Karta w oknie, linia prognozy, pierwszy punkt, wyczyszczenie
+danych), `tests/unit/gh-punkty-karta-model.test.mjs` (dopiski wiersza, teksty nowej wizyty; V: `punktDodanyWWizycie`,
+Q8 i dymek zajętego miesiąca); E2E `home-gabinet-gh-karta-od-razu.spec.mjs` (nowa wizyta, prognoza, „Tylko odczyt” po
+zakończeniu, pierwsze Włączenie; V: punkt z wcześniejszej wizyty w tym samym miesiącu wieku)
 i `home-gabinet-gh-karta-od-razu-mobile.spec.mjs` (trzecia linia na telefonie) oraz teksty w `home-gabinet-gh-punkty*.spec.mjs`.
 Testy nie stanowią walidacji klinicznej.
 
