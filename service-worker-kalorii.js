@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.736';
+const SW_VERSION = '1.1.737';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3839,6 +3839,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=19',
   '/vilda_patient_treatment_ui.js?v=20',
   '/vilda_patient_treatment_ui.js?v=21',
+  '/vilda_patient_treatment_ui.js?v=22',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -8563,8 +8564,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-cc7bffa7a8c8.json",
-  "sha256": "cc7bffa7a8c866d7c47a1305d51df8365a0e936909da690659999aa36ace43b9",
+  "url": "/runtime/visit-ui-precache/precache-fd1446455dd2.json",
+  "sha256": "fd1446455dd23de3ad7ea04ac2833585e65a466d9a0623661c3c058877883935",
   "files": [
     {
       "url": "/vilda_ui_intents.js?v=6",
@@ -8695,8 +8696,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=21",
-      "sha256": "ff17071ee522fc22c1b5827e44fb2b4c89a08d5d720843aee0eb3d2afd363cf8"
+      "url": "/vilda_patient_treatment_ui.js?v=22",
+      "sha256": "613d88d610ff8b26c6a6e7cb52b2d4b7bb50dd68899a1e5079b5e243f1df80fd"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=13",

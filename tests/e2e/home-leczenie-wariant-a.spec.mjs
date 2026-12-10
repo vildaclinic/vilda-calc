@@ -160,9 +160,12 @@ test('dwa zakończone leczenia: „Zakończone (2)” rozwija drugi rząd z ich 
   await expect(sub).toHaveText(['Dieta fikcyjna', 'Suplementacja witaminy D']);
   await expect(sub.nth(0)).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator(DETAIL).locator('.vpt-title-row h4')).toHaveText('Dieta fikcyjna');
+  // Przegląd PR #1255: zakończone leczenie bez daty początku nie gubi daty zakończenia (brak osobnego wiersza „Zakończenie”).
+  await expect(frame.locator(DETAIL).locator('.vpt-heading .vpt-meta').first()).toHaveText('Postępowanie niefarmakologiczne · do 01.09.2024');
   await sub.nth(1).click();
   await expect(frame.locator(`${SWITCHER} .vpt-switcher-sub [role="tab"]`).nth(1)).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator(DETAIL).locator('.vpt-title-row h4')).toHaveText('Suplementacja witaminy D');
+  await expect(frame.locator(DETAIL).locator('.vpt-heading .vpt-meta').first()).toHaveText('Farmakoterapia · 14.01.2025–30.09.2025');
   await expect(frame.locator(GH)).toBeHidden();
   await switchTabs(frame).nth(0).click();
   await expect(frame.locator(`${SWITCHER} .vpt-switcher-sub`)).toHaveCount(0);
