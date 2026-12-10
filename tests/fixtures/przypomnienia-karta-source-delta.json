@@ -1,0 +1,18 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "39f8d49f6493f72618086e8e23039bfc69b5aee2fc79e662ea8f7378540da098",
+    "integratedSHA256": "994f15428ebafb1ecb47b6e7149a824e5043aebcda8204988f69a9867a0f57af",
+    "changes": [
+      {
+        "offset": 1177254,
+        "before": "function CalendarReadContext(options) {\n",
+        "after": "/* P-PRZYPOMNIENIA-KARTA: okno przypomnien otwarte z Karty pacjenta pokazuje tylko tego pacjenta. Czyta notatki\n   tylko tego pacjenta (indeks byPatient, Fn) i jego karte, zamiast odszyfrowac wszystkie notatki bazy i otworzyc\n   karte kazdego pacjenta z terminem. Filtr terminow, kolejnosc, rzutowanie planow i nazwa jak w\n   listPatientNotesDueByDate (_o) bez czytnika: blad odczytu pacjenta pomija jego grupe. Identyfikatory zastepcze\n   (aktywnosc, osoba spoza bazy) czytaja cala baze jak dotad. */\nasync function RemDueForPatient(patientId, day) {\n  if (!T()) throw new Error(\"Zaloguj si\\u0119, by sprawdzi\\u0107 przypomnienia.\");\n  if (typeof patientId !== 'string' || !patientId) throw new Error('listPatientNotesDueForPatient: brak patientId.');\n  if (patientId === se || patientId === jt) return _o(day);\n  const rows = await _o(day, {\n    notes: function () { return Fn(patientId); },\n    patient: async function (id) { if (id !== patientId) return null; try { return await ct(id); } catch (_) { return null; } }\n  });\n  return rows.filter(function (group) { return !!group && group.patientId === patientId && !group.isActivity && !group.isExternal; });\n}\nfunction CalendarReadContext(options) {\n"
+      },
+      {
+        "offset": 1627131,
+        "before": "listPatientNotesDueByDate:_o,",
+        "after": "listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,"
+      }
+    ]
+  }
+}

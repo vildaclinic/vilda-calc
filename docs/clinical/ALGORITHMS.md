@@ -46903,6 +46903,69 @@ Szczegóły kotwic, warstwy sejfu i odtworzenia w `docs/ZRODLA_ARTEFAKTOW.md`, P
 
 **Sejf.** Zmiana jest nową, zewnętrzną warstwą źródłową `tests/fixtures/plany-odczyt-source-delta.json` nad warstwą P-PRZYPOMNIENIA-STAN. Sejf się zmienił — przy następnej pracy w `vilda-source` weź nową bazę z `runtime/clinical-workspace-v1/manifest.json` na `audyt`.
 
+### P-PRZYPOMNIENIA-KARTA — szybsze „+ Dodaj przypomnienie” w Karcie pacjenta (SW 1.1.733, `vilda_vault.js` 317, `vilda_auth_ui.js` 609, 2026-12-10, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, treść przypomnień i planów, zapis i synchronizacja się nie zmieniają. Okno przypomnień otwarte z Karty pokazuje te same przypomnienia w tej samej kolejności co wcześniej, ale czyta tylko terminy tego pacjenta, a nie całej bazy. Plany opieki pacjenta do formularza czytają się równolegle z katalogiem pacjentów, a nie po nim. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** „w karcie pacjenta jest zakładka Przypomnienia i w niej jest przycisk "+ Dodaj przypomnienie" zbadaj dlaczego zwłaszcza na starszych kompach po kliknięciu tego przycisku trzeba dużo czekać żeby się coś pojawiło. Analizuj.” (2026-12-10). Po zestawieniu zysku przed i po właściciel zgodził się na obie poprawki („wdrażaj obie”), ze zmianą sejfu.
+
+**Pomiar.** Tymczasowy test Playwright poza repozytorium. Fikcyjna baza: 151 pacjentów. 150 „innych” ma wizytę, 20 notatek (co druga to wynik TSH) i kontrolę z terminem, a co piąty plan opieki z 3 krokami. Pacjent docelowy ma 6 wizyt, 8 notatek, 4 przypomnienia i 3 plany po 5 kroków. Razem ok. 3300 notatek. Ścieżka: `app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → zakładka „Przypomnienia” → 3 razy „+ Dodaj przypomnienie”; między kliknięciami „Anuluj” i zamknięcie okna. Co klatkę sprawdzano, kiedy widać okno, formularz, wybranego pacjenta i aktywny przycisk „Zapisz przypomnienie”. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersje: c1336bf6 (przed P-PLANY-ODCZYT), 2476b905 (`audyt` z P-PLANY-ODCZYT, „przed”), prototyp z samą poprawką 1 i prototyp z obiema („po”). Wdrożony kod różni się od mierzonego prototypu jednym słowem komentarza i leży na `audyt` 17200039 (P-AKTUALIZACJE-USTAWIENIA, bez związku z przypomnieniami). Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana, czasy w ms od kliknięcia. Kliknięcia: 9 (c1336bf6), 12 (przed), 6 (sama poprawka 1), 9 (po).
+
+| Miara | c1336bf6 | Przed (2476b905) | Sama poprawka 1 | Po (obie) |
+|---|---|---|---|---|
+| Okno przypomnień widoczne | 29 943 | 2096 (1708–2933) | 330 | 347 (192–575) |
+| Pacjent wybrany w formularzu | 30 170 | 2678 | 898 | 674 |
+| „Zapisz przypomnienie” aktywny | 30 935 | 3481 (2904–4207) | 1694 | 717 (605–2086) |
+| Praca głównego wątku (`TaskDuration`) | 21 549 | 3178 | 1786 | 1884 |
+| Koniec pracy (ostatnie długie zadanie) | 30 804 | 3211 | 1625 | 1648 |
+
+Śledzenie odczytów IndexedDB na jedno kliknięcie. Przed: cztery pełne odczyty notatek (`patientNotes` bez zakresu, po 3333 wiersze), w tym jeden dla terminów okna, oraz 151 odczytów notatek profilu (`patientNotes.byPatient`) i 151 odczytów wizyt (`snapshots.byPatient`), po jednym na każdego pacjenta z terminem. Po: terminy okna czytają 33 notatki tego pacjenta i 6 jego wizyt. Zostają trzy pełne odczyty notatek spoza okna: jeden dla katalogu pacjentów w formularzu i dwa dla licznika dzwonka w menu (niżej).
+
+**Przyczyna.**
+
+1. *Terminy okna.* `tn` (otwarcie okna) i `HomeRemindersReadGroups` (odświeżenie po zapisie) w oknie z Karty wołały `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')`, czyli terminy **wszystkich** pacjentów. Sejf (`_o` bez czytnika) odszyfrowuje wtedy wszystkie notatki bazy, a dla każdego pacjenta z terminem otwiera kartę (`ct`: nagłówek, profil i wszystkie wizyty), żeby wziąć jego nazwę. Okno pokazuje potem tylko wiersze pacjenta z Karty (`HomeRemindersOwnRow`). Okno otwiera się dopiero po tym odczycie. Przed P-PLANY-ODCZYT każdy z tych nagłówków dodatkowo budował indeks profilu z całej bazy, stąd ok. 30 s.
+2. *Plany pacjenta w formularzu.* Formularz czytał najpierw cały katalog pacjentów (`listPatients`), żeby znaleźć znanego już pacjenta z Karty, a dopiero potem jego plany (`listCarePlans({ patientId })`). Do końca drugiego odczytu „Zapisz przypomnienie” jest nieaktywny.
+
+**Zmiana.**
+
+1. `vilda_vault.js`: nowe `listPatientNotesDueForPatient(patientId, day)` (`RemDueForPatient`). Woła `_o(day, read)` z czytnikiem: notatki tylko tego pacjenta (`Fn(patientId)`, indeks `byPatient`, to samo rzutowanie planów co `ht`) i karta tylko tego pacjenta (`ct(patientId)`; błąd odczytu daje `null`, czyli pominięcie grupy, jak w `_o` bez czytnika). Wynik zawężony do grupy tego pacjenta. Identyfikatory zastępcze (aktywność, osoba spoza bazy) czytają całą bazę jak dotąd. Bez niepustego tekstowego `patientId` funkcja zgłasza błąd.
+2. `vilda_auth_ui.js`: `RemHomeDue(vault, patientId)` woła `listPatientNotesDueForPatient(patientId, '9999-12-31T23:59:59.999Z')`, a przy starszym sejfie bez tej funkcji albo bez `patientId` dawne `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')`. Używają go `tn` z `homeContext` i `HomeRemindersReadGroups` z `HomeRemindersContext`. Okno całego konta (dzwonek poza Kartą, wyszukiwanie) czyta jak dotąd.
+3. `vilda_auth_ui.js`, `addReminder`: w oknie z Karty odczyt `listCarePlans({ patientId })` startuje od razu, równolegle z `listPatients`. `loadCareChoices` bierze ten wynik przy pierwszym wyborze tego pacjenta; „Wczytaj plany ponownie” czyta od nowa. Błąd wczytania planów pokazuje się jak dotąd.
+
+Szczegóły kotwic, warstwy sejfu i odtworzenia w `docs/ZRODLA_ARTEFAKTOW.md`, P-PRZYPOMNIENIA-KARTA.
+
+**Czego nie zmieniono i dlaczego.**
+
+- *Katalog pacjentów w formularzu* (`listPatients`, ok. 0,3 s przy spowolnieniu): formularz bierze z niego nazwę i datę urodzenia pacjenta. Lżejszy odczyt jednego pacjenta byłby nową ścieżką; nie był mierzony ani uzgodniony.
+- *Licznik dzwonka w menu* (`refreshRemindersBtn` w `tn`) czyta całą bazę w tle przy każdym otwarciu okna. Pominięcie go zmieniłoby chwilę odświeżania dzwonka. To decyzja właściciela.
+- *Zakładka „Przypomnienia” w Karcie* (`Br`) czyta przy wejściu terminy całej bazy dwa razy (licznik dzwonka i lista karty). Poza zakresem polecenia.
+- *Synchronizacja w tle* (`wn(2500)` w `tn`) przy włączonej synchronizacji. Nie dało się jej zmierzyć bez serwera.
+
+**Dowód równoważności.** Test jednostkowy na prawdziwym `vilda_vault.js` z adapterem pamięciowym. Dwóch fikcyjnych pacjentów ma przypomnienia wszystkich rodzajów (zaległe, dzisiejsze, przyszłe, odległe o ponad rok, wykonane, „nie zgłosił się”, wizyta w gabinecie wczoraj i jutro, nieobecność, wynik z terminem, notatka bez terminu) i plan z krokiem. Do tego dochodzą wpis aktywności i wpis osoby spoza bazy. Dla trzech dat granicznych `listPatientNotesDueForPatient(A, dzień)` jest identyczne z `listPatientNotesDueByDate(dzień)` zawężonym do grupy A (porównanie całych obiektów). Adapter-pośrednik pokazuje, że pytano tylko o notatki, rekord i wizyty A. W przeglądarce okno z Karty po zapisie nowego przypomnienia pokazuje te same sprawy pacjenta co przed zmianą, bez spraw innego pacjenta, aktywności i spraw wykonanych.
+
+**Przypadki syntetyczne (wejście → oczekiwany wynik, dane fikcyjne).**
+
+1. Pacjenci A i B z przypomnieniami wszystkich rodzajów, wpis aktywności, wpis spoza bazy. `listPatientNotesDueForPatient(A, '9999-12-31T23:59:59.999Z')` → jedna grupa A: zaległe, dzisiejsze, przyszłe, wizyta jutro, wynik i termin za rok; bez wykonanych, „nie zgłosił się”, wizyty wczoraj, nieobecności i notatki bez terminu; identyczne z pełnym odczytem zawężonym do A. To samo dla dzisiejszej granicy i granicy za 2 dni.
+2. `listPatientNotesDueForPatient(ACTIVITY_PATIENT_ID | EXTERNAL_PATIENT_ID, …)` → pełny wynik `listPatientNotesDueByDate`. Pusty, brakujący albo nietekstowy `patientId` → błąd „brak patientId”.
+3. Rekord A usunięty, notatki zostały → `[]`, jak pełny odczyt.
+4. Zablokowany sejf → błąd „Zaloguj się…”.
+5. Karta A, „+ Dodaj przypomnienie” → formularz z wybranym A, „Przypomnienie dotyczy wybranego pacjenta.”, „Zapisz przypomnienie” aktywny. Odczyty: `listPatientNotesDueForPatient(A, '9999-12-31T23:59:59.999Z')` raz, żadnego `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')`, `listCarePlans({ patientId: A })` raz i nie później niż `listPatients`. Po zapisie nowej sprawy lista okna: dwie sprawy A i nowa; bez sprawy B, aktywności i sprawy wykonanej.
+
+**Strażnicy.**
+
+- `tests/unit/przypomnienia-karta-vault.test.mjs`, nowy, 4 testy: przypadki 1–4 na prawdziwym sejfie.
+- `tests/unit/home-reminders-patient-scope.test.mjs`: 2 nowe testy (odświeżenie i otwarcie okna z Karty czytają tylko pacjenta; błąd tego odczytu otwiera dawne okno błędu Karty). `RemHomeDue` dołączony do wyciętych funkcji produkcyjnych.
+- `tests/unit/reminders-a7-eligibility.test.mjs`: granice przyszłych terminów w oknie z Karty to teraz `RemHomeDue` (wołany przez `tn` i `HomeRemindersReadGroups`) i odczyt karty `Br`; domyślne granice dzienne bez zmian.
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`: nowa warstwa P-PRZYPOMNIENIA-KARTA (baza = obraz P-PLANY-ODCZYT, odwracalność, blok natywny bez zmian, wstawka przed `CalendarReadContext` i eksport po `listPatientNotesDueByDate`, obie poza blokiem natywnym).
+- `tests/e2e/przypomnienia-karta-odczyt.spec.mjs`, nowy: przypadek 5 w `app.html`. Test nie mierzy czasu.
+- `tests/e2e/home-workspace-reminders-patient.spec.mjs`: pomocnik `failNextTopScopedRead` psuje też nowy odczyt, więc dawne sprawdzenie okna błędu Karty nadal obejmuje otwarcie z Karty.
+
+**Zmierzone czerwone** na `audyt` 17200039: `przypomnienia-karta-vault` 4 z 4 (brak funkcji), `przypomnienia-karta-odczyt.spec.mjs` (brak odczytu tylko pacjenta). Ten sam test e2e na prototypie z samą poprawką 1: plany startują po katalogu. Mutacja `Fn(patientId)` → `ht()` w sejfie: `przypomnienia-karta-vault` test 1 czerwony. Po zmianie wszystkie testy są zielone.
+
+**Sejf.** Zmiana jest nową, zewnętrzną warstwą źródłową `tests/fixtures/przypomnienia-karta-source-delta.json` nad warstwą P-PLANY-ODCZYT. Sejf się zmienił — przy następnej pracy w `vilda-source` weź nową bazę z `runtime/clinical-workspace-v1/manifest.json` na `audyt`.
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,
