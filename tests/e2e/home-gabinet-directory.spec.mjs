@@ -285,10 +285,10 @@ async function openOfficeRefreshHarness(page, patientCount = 1, {missingHook, em
       const {day} = records.find(row => row.id === id);
       return read('recents',{day,registeredAt:day + 'T09:00:00.000Z'});
     }
-    function directoryRow({id,name,day,saved,count = 1}) {
+    function directoryRow({id,name,day,saved,count = 1,dob}) {
       // P-OSTATNIO-PRZYJECI: the card's save time orders the tiles. `day` is the
-      // save day of a record; `saved` sets an exact time.
-      return {patientId:id, header:{name}, snapshotCount:count, lastSavedAtISO:saved ?? day + 'T09:00:00.000Z'};
+      // save day of a record; `saved` sets an exact time; `dob` the birth date.
+      return {patientId:id, header:dob ? {name,dobISO:dob} : {name}, snapshotCount:count, lastSavedAtISO:saved ?? day + 'T09:00:00.000Z'};
     }
     window.VildaVault = {
       isUnlocked:() => Boolean(account),
@@ -624,13 +624,102 @@ test('korekta po synchronizacji i zmiana nazwiska w nagłówku zmieniają kolejn
     document.dispatchEvent(new CustomEvent('vilda:sync-merged'));
   });
   await page.clock.runFor(100);
-  await expect(dates).toHaveText(Array(4).fill('26.11.2026'));
+  // P-PACJENCI-KAFEL: the card says how long ago it was saved; the title keeps the date.
+  await expect(dates).toHaveText(Array(4).fill('4 dni temu'));
+  await expect(dates.first()).toHaveAttribute('title','Ostatni zapis: 26.11.2026');
   await page.evaluate(() => {
     const probe = window.officeRefresh;
     probe.renameFromNote(probe.records[3],'Ada Fikcyjna');
   });
   await page.clock.runFor(100);
   await expect(names).toHaveText(['Ada Fikcyjna','Anna Fikcyjna','Beata Fikcyjna']);
+});
+
+// P-PACJENCI-KAFEL (owner decision 2026-12-09): a recent card shows the name, the
+// age and the day of the last save: today, yesterday, a few days ago, and from a
+// week on the date. No initials. A new day redraws the cards.
+test('karta ostatnio przyjętego pokazuje wiek i dzień ostatniego zapisu, a po północy przelicza go od nowa', async ({ page }) => {
+  const directory = [
+    {id:'p1',name:'Anna Fikcyjna',day:'2026-11-30',dob:'2016-11-30'},
+    {id:'p2',name:'Bożena Fikcyjna-Testowa',day:'2026-11-29',dob:'2023-05-10'},
+    {id:'p3',name:'Celina Fikcyjna',day:'2026-11-27',dob:'1980-02-02'},
+    {id:'p4',name:'Dorota Fikcyjna',day:'2026-11-24'},
+    {id:'p5',name:'Ewa Fikcyjna',day:'2026-11-23',dob:'2026-03-15'},
+    {id:'p6',name:'Filip Fikcyjny',day:'2026-10-01',dob:'2025-11-30'},
+  ];
+  await openOfficeRefreshHarness(page, directory.length, {directory});
+  const cards = page.locator('button.vgs-recent-row');
+  await expect(cards.locator('.vgs-recent-name')).toHaveText(directory.map(row => row.name));
+  const meta = () => cards.evaluateAll(nodes => nodes.map(node => {
+    const small = node.querySelector('.vgs-recent-meta'), time = small.querySelector('time');
+    return [small.firstChild?.nodeType === 3 ? small.firstChild.data : '', time.textContent, time.dateTime, time.title];
+  }));
+  expect(await meta()).toEqual([
+    ['10 lat','dziś','2026-11-30','Ostatni zapis: 30.11.2026'],
+    ['3 lata 6 mies.','wczoraj','2026-11-29','Ostatni zapis: 29.11.2026'],
+    ['46 lat','3 dni temu','2026-11-27','Ostatni zapis: 27.11.2026'],
+    ['','6 dni temu','2026-11-24','Ostatni zapis: 24.11.2026'],
+    ['8 mies.','23.11.2026','2026-11-23','Ostatni zapis: 23.11.2026'],
+    ['1 rok','01.10.2026','2026-10-01','Ostatni zapis: 01.10.2026'],
+  ]);
+  await expect(page.locator('.vgs-recent-avatar, .vgs-recent .vgs-avatar')).toHaveCount(0);
+  // In a narrow card the name keeps its two lines above the age and the day
+  // (the app's spacing tokens come from its main stylesheet).
+  await page.addStyleTag({url:'/style.css'});
+  await page.setViewportSize({width:960,height:720});
+  const overlaps = await cards.evaluateAll(nodes => nodes.filter(node => node.getClientRects().length).map(node => {
+    const label = node.querySelector('.vgs-recent-name'), name = label.getBoundingClientRect();
+    const meta = node.querySelector('.vgs-recent-meta').getBoundingClientRect(), lines = name.height / parseFloat(getComputedStyle(label).lineHeight);
+    return [Math.round(node.getBoundingClientRect().width), Math.round(lines * 10) / 10, name.bottom <= meta.top + .5, meta.bottom <= node.getBoundingClientRect().bottom];
+  }));
+  expect(overlaps.length).toBe(3);
+  for (const [width, lines, nameAbove, metaInside] of overlaps) {
+    expect(width).toBeLessThan(160);
+    expect(lines).toBe(2);
+    expect(nameAbove).toBe(true);
+    expect(metaInside).toBe(true);
+  }
+  await page.clock.fastForward(14 * 60 * 60 * 1000);
+  await expect(cards.first().locator('time')).toHaveText('wczoraj');
+  expect((await meta()).map(row => row[1])).toEqual(['wczoraj','2 dni temu','4 dni temu','24.11.2026','23.11.2026','01.10.2026']);
+});
+
+// P-PACJENCI-KAFEL: in search results a new visit is an outlined button, so a visit
+// in progress is the only filled one; the age and the birth date each keep one line.
+test('wyniki wyszukiwania: „Nowa wizyta” obrysowana, otwarta wizyta wypełniona, wiek i data urodzenia bez łamania', async ({ page }) => {
+  const directory = [
+    {id:'p1',name:'Żuraw Fikcyjny',day:'2026-11-30',dob:'2016-11-30'},
+    {id:'p2',name:'Żuraw Testowy',day:'2026-11-29',dob:'2019-04-02'},
+  ];
+  await openOfficeRefreshHarness(page, directory.length, {directory});
+  await page.evaluate(async () => {
+    sessionStorage.setItem('vildaCurrentPatientId','p2');
+    window.VildaHomeEncounter = {state:id => id === 'p2' ? {mode:'new',date:'2026-11-30'} : {mode:'browse'}};
+    await window.officeLanding.refresh();
+  });
+  await page.clock.resume();
+  await page.getByRole('searchbox').fill('zuraw');
+  const results = page.getByRole('region',{name:'Wyniki wyszukiwania pacjentów'});
+  const rows = results.getByRole('listitem');
+  await expect(rows).toHaveCount(2);
+  const fresh = rows.filter({hasText:'Żuraw Fikcyjny'}).getByRole('button',{name:'Nowa wizyta',exact:true});
+  const open = rows.filter({hasText:'Żuraw Testowy'}).getByRole('button',{name:'Kontynuuj wizytę',exact:true});
+  await expect(fresh).toHaveClass(/\bvgs-quiet\b/);
+  await expect(open).not.toHaveClass(/\bvgs-quiet\b/);
+  const look = button => button.evaluate(node => [getComputedStyle(node).backgroundColor, getComputedStyle(node).color]);
+  const [freshBackground, freshText] = await look(fresh), [openBackground, openText] = await look(open);
+  expect(freshBackground).toBe('rgb(255, 255, 255)');
+  expect(freshText).toBe('rgb(0, 107, 116)');
+  expect(openBackground).toBe('rgb(0, 124, 132)');
+  expect(openText).toBe('rgb(255, 255, 255)');
+  const details = rows.filter({hasText:'Żuraw Fikcyjny'}).locator('small');
+  await expect(details).toHaveText('10 lat · ur. 30.11.2016');
+  expect(await details.locator('.vgs-nowrap').evaluateAll(nodes => nodes.map(node =>
+    [node.textContent, getComputedStyle(node).whiteSpace, node.getClientRects().length]))).toEqual([
+    ['10 lat','nowrap',1], ['ur. 30.11.2016','nowrap',1],
+  ]);
+  await fresh.click();
+  expect(await page.evaluate(() => window.officeRefresh.selected)).toEqual(['p1']);
 });
 
 test('Gabinet po przywróceniu dokumentu z pamięci historii pokazuje korektę z czasu zawieszenia', async ({ page }) => {
@@ -711,13 +800,16 @@ test('kafelek pokazuje dzień ostatniego zapisu w strefie urządzenia, a remis r
   ]});
   const rows = page.locator('.vgs-recent-row');
   await expect(rows.locator('span')).toHaveText(['Zofia Fikcyjna','Agata Fikcyjna','Bogna Fikcyjna']);
-  expect(await rows.locator('time').evaluateAll(times => times.map(time => [time.dateTime,time.textContent]))).toEqual([
-    ['2026-11-30','30.11.2026'], ['2026-11-29','29.11.2026'], ['2026-11-29','29.11.2026'],
+  // P-PACJENCI-KAFEL: the card says the day relative to today; the title keeps the date.
+  expect(await rows.locator('time').evaluateAll(times => times.map(time => [time.dateTime,time.textContent,time.title]))).toEqual([
+    ['2026-11-30','dziś','Ostatni zapis: 30.11.2026'], ['2026-11-29','wczoraj','Ostatni zapis: 29.11.2026'],
+    ['2026-11-29','wczoraj','Ostatni zapis: 29.11.2026'],
   ]);
   // Midnight refreshes the date of the office, not the tiles' save days.
   await page.clock.fastForward(13 * 60 * 60 * 1000);
   await expect(rows.locator('span')).toHaveText(['Zofia Fikcyjna','Agata Fikcyjna','Bogna Fikcyjna']);
   await expect(rows.locator('time').first()).toHaveAttribute('datetime','2026-11-30');
+  await expect(rows.locator('time').first()).toHaveText('wczoraj');
 });
 
 for (const missingHook of ['onPatientDirectoryChanged','onPatientNoteChanged']) {

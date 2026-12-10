@@ -3,7 +3,7 @@ import { createFictionalVault, fictionalPatient } from '../support/centile-live-
 
 // P-PRZYPOMNIENIA-KAFEL (owner decision 2026-12-09): a phone lists the first
 // three reminders, with touch-sized quick actions; the rest are in the
-// Reminders dialog. Recent patients keep one row on a phone.
+// Reminders dialog. Three recent patients show on a phone.
 // P-PRZYPOMNIENIA-WIDOK: the confirmation takes the row's place, so nothing moves
 // under the finger, and the choices of a date open above the bottom navigation.
 function named(firstName, lastName, sex, age) {
@@ -13,9 +13,11 @@ function named(firstName, lastName, sex, age) {
   return record;
 }
 
+// The browser runs in Europe/Warsaw (playwright.config.mjs), so days are counted
+// there too, not in the test runner's zone (which differ around midnight).
 function civil(offset) {
-  const date = new Date(); date.setDate(date.getDate() + offset);
-  return date.toLocaleDateString('sv-SE');
+  const [year, month, day] = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' }).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10);
 }
 
 test.use({ serviceWorkers: 'block' });
@@ -50,7 +52,7 @@ test('telefon: trzy przypomnienia, akcje dotykowe, przełożenie z Cofnij w miej
   expect(shown[2]).toBe('Fikcyjne: sprawdzić wynik TSH');
   await expect(tile.locator('.vgs-rem-stat')).toHaveText(['2 dziś', '3 po terminie']);
   await expect(tile.getByRole('button', { name: 'Wszystkie przypomnienia (5)' })).toBeVisible();
-  // Recent patients stay in one row on a phone.
+  // P-PACJENCI-KAFEL: a phone shows three recent patients, one under another.
   await expect(host.locator('.vgs-recent li button')).toHaveCount(6, { timeout: 30_000 });
   await expect(host.locator('.vgs-recent li button').filter({ visible: true })).toHaveCount(3);
 

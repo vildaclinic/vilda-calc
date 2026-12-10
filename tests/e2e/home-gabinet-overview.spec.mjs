@@ -662,7 +662,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await expect(start.locator('.vgs-found-row .vgs-name')).toHaveText('Fikcyjna Dorota');
   });
 
-  test('trzy ostatnio zapisane karty zachowują miejsce i fokus po przesunięciu i powrocie', async ({ page, context }) => {
+  test('trzy ostatnio zapisane karty zachowują miejsce i fokus po przesunięciu i powrocie', async ({ page }) => {
     const empty = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const emptyStart = empty.locator('#vhomeGabinetStart');
     await emptyStart.locator('[data-entry="office"]').click();
@@ -745,19 +745,14 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     expect(await recent.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 
     await page.setViewportSize({width:390, height:844});
-    await expect.poll(() => recent.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+    // P-PACJENCI-KAFEL (wariant A): na telefonie trzy karty stoją pod sobą, bez przewijania w bok.
+    await expect.poll(() => rows.evaluateAll(nodes => new Set(nodes.map(node => Math.round(node.getBoundingClientRect().x))).size)).toBe(1);
+    expect(await recent.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    const tops = await rows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+    expect(tops[0]).toBeLessThan(tops[1]);
+    expect(tops[1]).toBeLessThan(tops[2]);
     const phoneBoxes = await boxes();
     await recent.scrollIntoViewIfNeeded();
-    const rect = await recent.boundingBox();
-    const y = rect.y + rect.height / 2, startX = rect.x + rect.width * 0.8;
-    const touch = await context.newCDPSession(page);
-    await touch.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x:startX, y}]});
-    for (const part of [.15, .35, .55]) {
-      await touch.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:startX - rect.width * part, y}]});
-    }
-    await touch.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
-    await touch.detach();
-    await expect.poll(() => recent.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
     await expect(rows.last()).toBeInViewport({ratio:0.95});
     await expect(frame.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'office');
     expect(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);

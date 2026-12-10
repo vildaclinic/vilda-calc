@@ -18,9 +18,11 @@ function named(firstName, lastName, sex, age) {
   return record;
 }
 
+// The browser runs in Europe/Warsaw (playwright.config.mjs), so days are counted
+// there too, not in the test runner's zone (which differ around midnight).
 function civil(offset) {
-  const date = new Date(); date.setDate(date.getDate() + offset);
-  return date.toLocaleDateString('sv-SE');
+  const [year, month, day] = new Date().toLocaleDateString('sv-SE', { timeZone: 'Europe/Warsaw' }).split('-').map(Number);
+  return new Date(Date.UTC(year, month - 1, day + offset)).toISOString().slice(0, 10);
 }
 
 async function openHarness(page) {

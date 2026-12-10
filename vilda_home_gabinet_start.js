@@ -169,6 +169,15 @@
     return years + ' ' + label + (years < 18 && months % 12 ? ' ' + months % 12 + ' mies.' : '');
   }
 
+  // P-PACJENCI-KAFEL: the day of a card's last save as said aloud: today,
+  // yesterday, a few days ago, and from a week on the date itself.
+  function relativeDay(date, day) {
+    if (!dateLabel(date) || !dateLabel(day)) return '';
+    const utc = iso => Date.UTC(+iso.slice(0,4), +iso.slice(5,7) - 1, +iso.slice(8,10));
+    const days = Math.round((utc(day) - utc(date)) / 864e5);
+    return days === 0 ? 'dziś' : days === 1 ? 'wczoraj' : days > 1 && days < 7 ? days + ' dni temu' : dateLabel(date);
+  }
+
   function normalized(text) {
     return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pl').replace(/ł/g,'l').trim();
   }
@@ -525,7 +534,7 @@
     const feedback = get('.vgs-feedback'), schedule = get('.vgs-schedule-body');
     const recent = get('.vgs-recent'), recentList = recent.querySelector('ul');
     const recentCache = sessionRecents(vault,session);
-    let displayedRecents, directoryReady, directoryRevision;
+    let displayedRecents, displayedDay, directoryReady, directoryRevision;
     const events = new AbortController(), listen = {signal:events.signal};
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
     let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, indexReader = null, midnight;
@@ -582,11 +591,15 @@
       button.onclick = () => select(record,mode);
       return button;
     }
-    function visitAction(record) {
+    function visitAction(record, quiet = false) {
       const encounter = w.VildaHomeEncounter?.state(record.id);
       if (encounter?.mode === 'new') return action(record,'overview','Kontynuuj wizytę',true);
       if (encounter?.mode === 'edit') return action(record,'overview','Kontynuuj edycję',true);
-      return action(record,'start','Nowa wizyta');
+      const button = action(record,'start','Nowa wizyta');
+      // P-PACJENCI-KAFEL: in search results a new visit is outlined, so a visit
+      // in progress is the only filled button in the list.
+      if (quiet) button.classList.add('vgs-quiet');
+      return button;
     }
     function workingVisit() {
       const host = get('.vgs-working');
@@ -695,8 +708,9 @@
       return item;
     }
     function renderRecents(rows) {
-      if (displayedRecents === rows) return;
-      displayedRecents = rows;
+      // The cards show the age and the day relative to today, so a new day redraws them.
+      if (displayedRecents === rows && displayedDay === day) return;
+      displayedRecents = rows; displayedDay = day;
       recent.setAttribute('aria-busy',String(rows === null));
       const fragment = doc.createDocumentFragment();
       if (rows === null) {
@@ -713,9 +727,14 @@
           const item = element('li'), button = action(row,'overview','');
           if (index >= visibleRecentPatients) item.dataset.secondRow = '';
           button.className = 'vgs-recent-row';
-          const time = element('time','',dateLabel(row.date)); time.dateTime = row.date;
+          // P-PACJENCI-KAFEL: the name, the age and when the card was last saved.
+          // An open visit replaces this list with its own card, so none shows here.
+          const meta = element('small','vgs-recent-meta',ageLabel(row.dob,day));
+          const time = element('time','',relativeDay(row.date,day));
+          time.dateTime = row.date; time.title = 'Ostatni zapis: ' + dateLabel(row.date);
+          meta.append(time);
           button.title = row.name;
-          button.append(element('span','',row.name),time);
+          button.append(element('span','vgs-recent-name',row.name),meta);
           item.append(button); fragment.append(item);
         }
       }
@@ -745,7 +764,7 @@
       ranked.sort((a,b) => b.time - a.time || a.person.name.localeCompare(b.person.name,'pl') ||
         (a.person.id < b.person.id ? -1 : a.person.id > b.person.id ? 1 : 0));
       return ranked.slice(0,maxRecentPatients).map(({person,time}) =>
-        ({id:person.id, name:person.name, date:civilDay(new Date(time))}));
+        ({id:person.id, name:person.name, dob:person.dob, date:civilDay(new Date(time))}));
     }
     function showRecents() {
       recent.hidden = !get('.vgs-working').hidden;
@@ -758,7 +777,7 @@
         const rows = rankRecents(patients), previous = recentCache.preview;
         // Keep the same array when nothing changed, so the tiles and focus stay.
         if (previous?.length !== rows.length || rows.some((row,i) =>
-          row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
+          row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name || row.dob !== previous[i].dob)) recentCache.preview = rows;
         recentCache.ranked = patients;
       }
       if (!recent.hidden) renderRecents(recentCache.preview);
@@ -786,7 +805,14 @@
       value.append(action(record,'overview',record.name));
       if (record.visitName) value.append(element('small','','W zapisie wizyty: ' + record.visitName));
       const age = ageLabel(record.dob,day), dob = full && dateLabel(record.dob);
-      if (age || dob) value.append(element('small','',[age,dob && 'ur. ' + dob].filter(Boolean).join(' · ')));
+      // P-PACJENCI-KAFEL: the age and the birth date each stay on one line.
+      if (age || dob) {
+        const meta = element('small');
+        if (age) meta.append(element('span','vgs-nowrap',age));
+        if (age && dob) meta.append(' · ');
+        if (dob) meta.append(element('span','vgs-nowrap','ur. ' + dob));
+        value.append(meta);
+      }
       cell.append(element('span','vgs-avatar',initials(record.name)),value);
       cell.firstElementChild.setAttribute('aria-hidden','true');
       return cell;
@@ -811,7 +837,7 @@
         row.setAttribute('role','listitem');
         row.setAttribute('aria-posinset',String(i + 1));
         row.setAttribute('aria-setsize',String(matches.length));
-        row.append(identity(matches[i],true),visitAction(matches[i]));
+        row.append(identity(matches[i],true),visitAction(matches[i],true));
         fragment.append(row);
       }
       if (fragment.childElementCount) searchList.append(fragment);
