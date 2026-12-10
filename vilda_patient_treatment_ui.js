@@ -675,7 +675,7 @@
     var api = ghPointsApi();
     if (!api && !w.VildaGhPunktyKarta && !ghPointsLoading) return { id: null, wait: false, load: true };
     if (!api || typeof api.punktWizyty !== 'function') return { id: null, wait: !w.VildaGhPunktyKarta && !!ghPointsLoading };
-    var r = null;
+    var r;
     try { r = api.punktWizyty(view.patientId, points.lista.slice(), age); } catch (_) { r = null; }
     if (!r || r.stan === 'blad') return { id: null, wait: false };
     if (r.stan === 'czeka') return { id: null, wait: true };
