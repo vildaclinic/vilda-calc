@@ -546,6 +546,403 @@
   }
 })(window);
 /* /P-SYNC-WIDOK-KOLEJKI */
+/* P-AKTUALIZACJE-USTAWIENIA (makieta zaakceptowana przez wlasciciela 2026-12-10; decyzje: sekcja na koncu listy
+   w grupie "Aplikacja", linia "Wersja aplikacji" na dole zostaje bez zmian, blokady jak przy banerze, bez "Co nowego"):
+   sekcja "Aktualizacje aplikacji" (#settings-section-update, ustawienia.html). Kod w tym pliku, a nie w nowym (limit
+   zadan instalacji SW, jak P-WERSJA-APLIKACJI); blok stoi przed blokiem wersji, ktory musi zostac ostatni.
+   - Numer wersji: ten sam odczyt co linia na dole (VildaWersjaAplikacji.odczytaj, wolany leniwie, bo blok wersji
+     wykonuje sie po tym bloku).
+   - "Sprawdz aktualizacje": registration.update() z limitem Bau_LIMIT_MS. Bez sieci (navigator.onLine === false),
+     po odrzuceniu albo po limicie: "Nie udalo sie sprawdzic"; obecna wersja dziala dalej. Po update(): instalowany SW
+     -> "Pobieranie nowej wersji" (numer z pytania VILDA_WERSJA do instalowanego SW), oczekujacy -> "gotowa", inaczej
+     "Masz najnowsza wersje" z godzina sprawdzenia (tylko w pamieci strony, bez zapisu).
+   - "Zaktualizuj teraz": SKIP_WAITING do registration.waiting, tak jak "Aktualizuj" w banerze; przeladowanie robi
+     istniejacy nasluch controllerchange (ios26-ui.js -> VildaShell.reloadForAppUpdate w powloce). Zapas: gdy po
+     controllerchange strona zyje dluzej niz Bau_ZAPAS_MS (np. strona bez kontrolera po twardym odswiezeniu), blok sam
+     prosi powloke o przeladowanie, a bez powloki przeladowuje strone. Gdy controllerchange nie przyjdzie w
+     Bau_LIMIT_MS: komunikat bledu, bez przeladowania.
+   - Blokady jak baner (P-AKTUALIZACJA-BRAMKA): powody z VildaServiceWorkerClientLifecycle.updateBannerGateReasons
+     okna najwyzszego (powloka), a gdy go nie ma - tego okna. Z powodem przycisk jest nieaktywny ("wstrzymana");
+     stan sprawdzany co Bau_TAKT_MS tylko wtedy, gdy czeka nowa wersja.
+   - Bez zapisow w magazynach, bez innerHTML i bez stylow w kodzie: tekst przez textContent, ikony i przyciski przez
+     atrybut hidden, wyglad przez data-stan / data-ton (ustawienia.css). Okno wylacznie przez w.*.
+   Testy: tests/unit/aktualizacje-ustawienia.test.mjs, tests/e2e/aktualizacje-ustawienia.spec.mjs. */
+(function (w) {
+  'use strict';
+  var Bau_LIMIT_MS = 30000;
+  var Bau_ZAPAS_MS = 3000;
+  var Bau_TAKT_MS = 1000;
+  var Bau_MIN_MS = 500;
+  var Bau_WZOR = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/;
+  var Bau_POWODY = {
+    'logowanie': 'Zaktualizujesz j\u0105 po zalogowaniu.',
+    'start-synchronizacji': 'Zaktualizujesz j\u0105 po zako\u0144czeniu synchronizacji. Ponowne uruchomienie teraz przerwa\u0142oby pobieranie danych.',
+    'nowe-urzadzenie': 'Zaktualizujesz j\u0105 po zako\u0144czeniu przenoszenia danych na to urz\u0105dzenie.',
+    'przerwana-praca': 'Zaktualizujesz j\u0105 po zamkni\u0119ciu okna przerwanej pracy.',
+    'tryb-chmurowy': 'Zaktualizujesz j\u0105 po wczytaniu danych z chmury.'
+  };
+  var Bau_POWOD_INNY = 'Zaktualizujesz j\u0105, gdy sko\u0144czy si\u0119 trwaj\u0105ca operacja.';
+  var Bau = {
+    stan: 'start', aktywna: null, nowa: null, czas: null, blad: null, powod: null,
+    trwa: false, zMojegoSprawdzenia: false, zegar: 0, czekanie: 0, start: false, odczytano: false, pokolenie: 0
+  };
+  var Bau_sledzone = [];
+
+  function Bau_el(id) {
+    var d = w.document;
+    return d && typeof d.getElementById == 'function' ? d.getElementById(id) : null;
+  }
+  function Bau_sw() {
+    try { return (w.navigator && w.navigator.serviceWorker) || null; } catch (x) { return null; }
+  }
+  async function Bau_rejestracja() {
+    var sw = Bau_sw();
+    if (!sw || typeof sw.getRegistration != 'function') return null;
+    try { return (await sw.getRegistration()) || null; } catch (x) { return null; }
+  }
+  function Bau_czekaj(ms) {
+    return new Promise(function (gotowe) { w.setTimeout(gotowe, ms); });
+  }
+
+  // Pytanie jednego workera o numer (jak P-WERSJA-APLIKACJI); cisza dluzej niz 2 s albo odpowiedz spoza wzoru = null.
+  function Bau_zapytaj(worker) {
+    return new Promise(function (gotowe) {
+      var kanal = null, zegar = null, koniec = false;
+      function zakoncz(v) {
+        if (koniec) return;
+        koniec = true;
+        if (zegar !== null) w.clearTimeout(zegar);
+        try { kanal.port1.onmessage = null; kanal.port1.close(); } catch (x) { /* brak kanalu */ }
+        gotowe(v);
+      }
+      try {
+        if (!worker || typeof worker.postMessage != 'function' || typeof w.MessageChannel != 'function') { zakoncz(null); return; }
+        kanal = new w.MessageChannel();
+        kanal.port1.onmessage = function (e) {
+          var d = e && e.data;
+          zakoncz(d && d.type === 'VILDA_WERSJA' && typeof d.wersja == 'string' && Bau_WZOR.test(d.wersja) ? d.wersja : null);
+        };
+        zegar = w.setTimeout(function () { zakoncz(null); }, 2000);
+        worker.postMessage({ type: 'VILDA_WERSJA' }, [kanal.port2]);
+      } catch (x) {
+        zakoncz(null);
+      }
+    });
+  }
+
+  function Bau_powody() {
+    var okna = [];
+    try { if (w.top && w.top !== w) okna.push(w.top); } catch (x) { /* obce okno */ }
+    okna.push(w);
+    for (var i = 0; i < okna.length; i++) {
+      try {
+        var lc = okna[i].VildaServiceWorkerClientLifecycle;
+        if (lc && typeof lc.updateBannerGateReasons == 'function') {
+          var r = lc.updateBannerGateReasons();
+          return Array.isArray(r) ? r.slice() : [];
+        }
+      } catch (x) { /* nastepne okno */ }
+    }
+    return [];
+  }
+
+  function Bau_godzina(d) {
+    var hh = String(d.getHours()), mm = String(d.getMinutes());
+    return (hh.length < 2 ? '0' + hh : hh) + ':' + (mm.length < 2 ? '0' + mm : mm);
+  }
+  function Bau_kiedy() {
+    var d = Bau.czas;
+    if (!d) return '';
+    var teraz = new Date();
+    var dzis = d.getFullYear() === teraz.getFullYear() && d.getMonth() === teraz.getMonth() && d.getDate() === teraz.getDate();
+    if (dzis) return 'Sprawdzono dzi\u015b o ' + Bau_godzina(d) + '.';
+    var dd = String(d.getDate()), mo = String(d.getMonth() + 1);
+    return 'Sprawdzono ' + (dd.length < 2 ? '0' + dd : dd) + '.' + (mo.length < 2 ? '0' + mo : mo) + '.' + d.getFullYear() + ' o ' + Bau_godzina(d) + '.';
+  }
+
+  // Widok stanu: [znacznik, ton znacznika, ikona, tytul, opis, sprawdzanie (null = ukryty), aktywne sprawdzanie, zastosuj (null = ukryty), aktywne zastosuj].
+  function Bau_widok() {
+    var nowa = Bau.nowa ? 'Nowa wersja ' + Bau.nowa : 'Nowa wersja';
+    switch (Bau.stan) {
+      case 'sprawdzam':
+        return ['Sprawdzam\u2026', 'neutralny', 'krecioly', 'Sprawdzam, czy jest nowa wersja\u2026', 'To potrwa kilka sekund.', 'Sprawdzam\u2026', false, null, false];
+      case 'aktualna':
+        return ['Aktualna', 'ok', 'ok', 'Masz najnowsz\u0105 wersj\u0119', Bau_kiedy(), 'Sprawd\u017a aktualizacje', true, null, false];
+      case 'pobieranie':
+        return ['Pobieranie\u2026', 'neutralny', 'krecioly', (Bau.nowa ? 'Pobieranie nowej wersji ' + Bau.nowa : 'Pobieranie nowej wersji') + '\u2026',
+          'Mo\u017cesz dalej pracowa\u0107. Gdy pobieranie si\u0119 sko\u0144czy, pojawi si\u0119 przycisk \u201eZaktualizuj teraz\u201d.', 'Sprawd\u017a aktualizacje', false, null, false];
+      case 'gotowa':
+        return ['Nowa wersja', 'nowa', 'nowa', nowa + ' jest gotowa',
+          'Aplikacja uruchomi si\u0119 ponownie, tak jak po \u201eAktualizuj\u201d w banerze. Trwa to kilka sekund.', null, false, 'Zaktualizuj teraz', true];
+      case 'wstrzymana':
+        return ['Nowa wersja', 'nowa', 'pauza', nowa + ' jest gotowa', Bau_POWODY[Bau.powod] || Bau_POWOD_INNY, null, false, 'Zaktualizuj teraz', false];
+      case 'aktualizuje':
+        return ['Nowa wersja', 'nowa', 'krecioly', 'Uruchamiam ponownie z now\u0105 wersj\u0105\u2026', 'Trwa to kilka sekund.', null, false, 'Zaktualizuj teraz', false];
+      case 'blad':
+        if (Bau.blad === 'pobieranie') {
+          return ['Nie sprawdzono', 'blad', 'blad', 'Nie uda\u0142o si\u0119 pobra\u0107 nowej wersji', 'Spr\u00f3buj ponownie za chwil\u0119. Obecna wersja dzia\u0142a dalej.', 'Spr\u00f3buj ponownie', true, null, false];
+        }
+        if (Bau.blad === 'uruchomienie') {
+          return ['Nowa wersja', 'nowa', 'blad', 'Nie uda\u0142o si\u0119 uruchomi\u0107 nowej wersji',
+            'Zamknij wszystkie karty aplikacji i otw\u00f3rz j\u0105 ponownie. Obecna wersja dzia\u0142a dalej.', 'Sprawd\u017a aktualizacje', true, null, false];
+        }
+        return ['Nie sprawdzono', 'blad', 'blad', 'Nie uda\u0142o si\u0119 sprawdzi\u0107',
+          (Bau.blad === 'offline' ? 'Brak po\u0142\u0105czenia z internetem. Spr\u00f3buj ponownie, gdy b\u0119dziesz online.' : 'Serwer nie odpowiedzia\u0142. Spr\u00f3buj ponownie za chwil\u0119.') + ' Obecna wersja dzia\u0142a dalej.',
+          'Spr\u00f3buj ponownie', true, null, false];
+      case 'brak':
+        return [null, null, 'blad', 'Sprawdzanie aktualizacji jest niedost\u0119pne',
+          'Ta przegl\u0105darka nie pozwala aplikacji dzia\u0142a\u0107 w tle (np. w trybie prywatnym). Najnowsza wersja wczytuje si\u0119 po od\u015bwie\u017ceniu strony.', 'Sprawd\u017a aktualizacje', false, null, false];
+      default:
+        return [null, null, 'start', 'Sprawd\u017a, czy jest nowa wersja', '', 'Sprawd\u017a aktualizacje', true, null, false];
+    }
+  }
+
+  function Bau_tekst(el, t) {
+    if (el && el.textContent !== t) el.textContent = t;
+  }
+  function Bau_ukryj(el, ukryty) {
+    if (!el) return;
+    if (ukryty) { if (!el.hasAttribute('hidden')) el.setAttribute('hidden', ''); } else if (el.hasAttribute('hidden')) el.removeAttribute('hidden');
+  }
+  function Bau_atr(el, n, v) {
+    if (el && el.getAttribute(n) !== v) el.setAttribute(n, v);
+  }
+
+  function Bau_rysuj() {
+    var status = Bau_el('appUpdateStatus');
+    if (!status) return;
+    var v = Bau_widok();
+    var chip = Bau_el('appUpdateChip');
+    if (chip) {
+      Bau_ukryj(chip, !v[0]);
+      Bau_tekst(chip, v[0] || '');
+      Bau_atr(chip, 'data-ton', v[1] || 'neutralny');
+    }
+    Bau_atr(status, 'data-stan', Bau.stan);
+    var ikony = Bau_el('appUpdateIcon');
+    var lista = ikony && typeof ikony.querySelectorAll == 'function' ? ikony.querySelectorAll('[data-ikona]') : [];
+    for (var i = 0; i < lista.length; i++) Bau_ukryj(lista[i], lista[i].getAttribute('data-ikona') !== v[2]);
+    Bau_tekst(Bau_el('appUpdateTitle'), v[3]);
+    Bau_tekst(Bau_el('appUpdateSub'), v[4] || '');
+    Bau_tekst(Bau_el('appUpdateVersion'), Bau.aktywna || (Bau.odczytano ? 'nieustalona' : 'sprawdzam\u2026'));
+    var sprawdz = Bau_el('appUpdateCheckBtn');
+    if (sprawdz) {
+      Bau_ukryj(sprawdz, v[5] === null);
+      if (v[5] !== null) Bau_tekst(sprawdz, v[5]);
+      sprawdz.disabled = !v[6];
+    }
+    var zastosuj = Bau_el('appUpdateApplyBtn');
+    if (zastosuj) {
+      Bau_ukryj(zastosuj, v[7] === null);
+      zastosuj.disabled = !v[8];
+    }
+  }
+
+  // Zegar blokad: dziala tylko, gdy czeka nowa wersja (gotowa albo wstrzymana).
+  function Bau_takt() {
+    if (Bau.stan !== 'gotowa' && Bau.stan !== 'wstrzymana') { Bau_zegarStop(); return; }
+    var r = Bau_powody();
+    var stan = r.length ? 'wstrzymana' : 'gotowa', powod = r.length ? r[0] : null;
+    if (stan !== Bau.stan || powod !== Bau.powod) { Bau.stan = stan; Bau.powod = powod; Bau_rysuj(); }
+  }
+  function Bau_zegarStart() {
+    if (!Bau.zegar) Bau.zegar = w.setInterval(Bau_takt, Bau_TAKT_MS);
+  }
+  function Bau_zegarStop() {
+    if (Bau.zegar) { w.clearInterval(Bau.zegar); Bau.zegar = 0; }
+  }
+  function Bau_ustawCzeka(nowa) {
+    Bau.nowa = nowa || Bau.nowa;
+    Bau.stan = 'gotowa';
+    Bau_takt();
+    Bau_rysuj();
+    Bau_zegarStart();
+  }
+
+  function Bau_sledz(reg) {
+    var nowy = reg && reg.installing;
+    if (!nowy || typeof nowy.addEventListener != 'function' || Bau_sledzone.indexOf(nowy) >= 0) return;
+    Bau_sledzone.push(nowy);
+    nowy.addEventListener('statechange', function () {
+      if (nowy.state === 'redundant') {
+        if (Bau.stan === 'pobieranie') {
+          if (Bau.zMojegoSprawdzenia) { Bau.stan = 'blad'; Bau.blad = 'pobieranie'; } else Bau.stan = 'start';
+          Bau.zMojegoSprawdzenia = false;
+          Bau_rysuj();
+        }
+        return;
+      }
+      Bau_odczytaj();
+    });
+  }
+
+  // Odczyt bez sieci: numer obecnej wersji oraz oczekujacy / instalowany SW. Nie cofa wyniku recznego sprawdzenia.
+  // Nowszy odczyt wygrywa (pokolenie), jak w bloku wersji.
+  async function Bau_odczytaj() {
+    Bau.pokolenie += 1;
+    var nr = Bau.pokolenie;
+    var wa = w.VildaWersjaAplikacji;
+    var o;
+    try { o = wa && typeof wa.odczytaj == 'function' ? await wa.odczytaj() : null; } catch (x) { o = null; }
+    if (nr !== Bau.pokolenie) return;
+    Bau.odczytano = true;
+    if (o && o.stan === 'ok' && o.aktywna) Bau.aktywna = o.aktywna;
+    else if (o && o.stan === 'starsza') Bau.aktywna = 'nieznana';
+    if (Bau.stan === 'sprawdzam' || Bau.stan === 'aktualizuje') { Bau_rysuj(); return; }
+    var reg = await Bau_rejestracja();
+    if (nr !== Bau.pokolenie) return;
+    if (reg && reg.waiting) {
+      Bau.zMojegoSprawdzenia = false;
+      var numer = (o && o.oczekujaca) || (await Bau_zapytaj(reg.waiting));
+      if (nr !== Bau.pokolenie) return;
+      Bau_ustawCzeka(numer);
+      return;
+    }
+    if (reg && reg.installing) {
+      Bau_sledz(reg);
+      if (Bau.stan !== 'pobieranie') {
+        Bau.stan = 'pobieranie';
+        Bau.nowa = null;
+        Bau_rysuj();
+        var instalowana = await Bau_zapytaj(reg.installing);
+        if (nr !== Bau.pokolenie) return;
+        if (Bau.stan === 'pobieranie') Bau.nowa = instalowana;
+      }
+      Bau_rysuj();
+      return;
+    }
+    if (Bau.stan === 'gotowa' || Bau.stan === 'wstrzymana' || Bau.stan === 'pobieranie') { Bau.stan = 'start'; Bau.nowa = null; }
+    if (!Bau_sw()) Bau.stan = 'brak';
+    Bau_rysuj();
+  }
+
+  async function Bau_sprawdz() {
+    if (Bau.trwa || Bau.stan === 'aktualizuje') return;
+    Bau.trwa = true;
+    try {
+      Bau.blad = null;
+      var sw = Bau_sw();
+      if (!sw || typeof sw.getRegistration != 'function') { Bau.stan = 'brak'; return; }
+      if (w.navigator && w.navigator.onLine === false) { Bau.stan = 'blad'; Bau.blad = 'offline'; return; }
+      Bau.stan = 'sprawdzam';
+      Bau_rysuj();
+      var poczatek = Date.now();
+      var reg = await Bau_rejestracja();
+      if (!reg) { Bau.stan = 'brak'; return; }
+      var wynik = 'ok';
+      if (!reg.waiting) {
+        var zegar = 0;
+        wynik = await Promise.race([
+          Promise.resolve().then(function () { return reg.update(); }).then(function () { return 'ok'; }, function () { return 'blad'; }),
+          new Promise(function (gotowe) { zegar = w.setTimeout(function () { gotowe('limit'); }, Bau_LIMIT_MS); })
+        ]);
+        w.clearTimeout(zegar);
+      }
+      var reszta = Bau_MIN_MS - (Date.now() - poczatek);
+      if (reszta > 0) await Bau_czekaj(reszta);
+      if (wynik !== 'ok') {
+        Bau.stan = 'blad';
+        Bau.blad = w.navigator && w.navigator.onLine === false ? 'offline' : 'serwer';
+        return;
+      }
+      if (reg.waiting) { Bau.stan = 'start'; Bau.trwa = false; await Bau_odczytaj(); return; }
+      if (reg.installing) {
+        Bau.zMojegoSprawdzenia = true;
+        Bau.stan = 'start';
+        Bau.trwa = false;
+        await Bau_odczytaj();
+        return;
+      }
+      Bau.stan = 'aktualna';
+      Bau.czas = new Date();
+    } finally {
+      Bau.trwa = false;
+      Bau_rysuj();
+    }
+  }
+
+  function Bau_przeladuj() {
+    try {
+      var p = w.parent;
+      if (p && p !== w && p.VildaShell && typeof p.VildaShell.reloadForAppUpdate == 'function') { p.VildaShell.reloadForAppUpdate('ustawienia-aktualizacje'); return; }
+    } catch (x) { /* obca ramka */ }
+    try { if (w.VildaShell && typeof w.VildaShell.reloadForAppUpdate == 'function') { w.VildaShell.reloadForAppUpdate('ustawienia-aktualizacje'); return; } } catch (x) { /* dalej */ }
+    try { w.location.reload(); } catch (x) { /* nic */ }
+  }
+
+  async function Bau_zastosuj() {
+    if (Bau.stan !== 'gotowa') return;
+    var r = Bau_powody();
+    if (r.length) { Bau.stan = 'wstrzymana'; Bau.powod = r[0]; Bau_rysuj(); return; }
+    var reg = await Bau_rejestracja();
+    var czeka = reg && reg.waiting;
+    if (!czeka || typeof czeka.postMessage != 'function') { Bau.stan = 'start'; await Bau_odczytaj(); return; }
+    Bau_zegarStop();
+    Bau.stan = 'aktualizuje';
+    Bau_rysuj();
+    var sw = Bau_sw();
+    var przyszla = false;
+    function poZmianie() {
+      if (przyszla) return;
+      przyszla = true;
+      if (Bau.czekanie) { w.clearTimeout(Bau.czekanie); Bau.czekanie = 0; }
+      w.setTimeout(Bau_przeladuj, Bau_ZAPAS_MS);
+    }
+    try { if (sw && typeof sw.addEventListener == 'function') sw.addEventListener('controllerchange', poZmianie); } catch (x) { /* bez nasluchu */ }
+    Bau.czekanie = w.setTimeout(function () {
+      Bau.czekanie = 0;
+      if (przyszla) return;
+      Bau.stan = 'blad';
+      Bau.blad = 'uruchomienie';
+      Bau_rysuj();
+    }, Bau_LIMIT_MS);
+    try {
+      czeka.postMessage({ type: 'SKIP_WAITING' });
+    } catch (x) {
+      w.clearTimeout(Bau.czekanie);
+      Bau.czekanie = 0;
+      Bau.stan = 'blad';
+      Bau.blad = 'uruchomienie';
+      Bau_rysuj();
+    }
+  }
+
+  function Bau_wlacz() {
+    if (Bau.start) return;
+    Bau.start = true;
+    if (!Bau_el('appUpdateStatus')) return;
+    var sprawdz = Bau_el('appUpdateCheckBtn'), zastosuj = Bau_el('appUpdateApplyBtn');
+    if (sprawdz && typeof sprawdz.addEventListener == 'function') sprawdz.addEventListener('click', function () { Bau_sprawdz(); });
+    if (zastosuj && typeof zastosuj.addEventListener == 'function') zastosuj.addEventListener('click', function () { Bau_zastosuj(); });
+    Bau_rysuj();
+    Bau_odczytaj();
+    var sw = Bau_sw();
+    if (sw && sw.ready && typeof sw.ready.then == 'function') {
+      sw.ready.then(function (reg) {
+        Bau_odczytaj();
+        if (reg && typeof reg.addEventListener == 'function') {
+          reg.addEventListener('updatefound', function () { Bau_sledz(reg); Bau_odczytaj(); });
+        }
+      }, function () { /* bez rejestracji */ });
+    }
+    var d = w.document;
+    if (d && typeof d.addEventListener == 'function') {
+      d.addEventListener('visibilitychange', function () { if (d.visibilityState === 'visible') Bau_odczytaj(); });
+    }
+  }
+
+  w.VildaAktualizacjeUstawien = Object.freeze({
+    sprawdz: Bau_sprawdz, zastosuj: Bau_zastosuj, odczytaj: Bau_odczytaj,
+    stan: function () { return { stan: Bau.stan, aktywna: Bau.aktywna, nowa: Bau.nowa, blad: Bau.blad, powod: Bau.powod }; }
+  });
+  // Start po wykonaniu calego pliku (blok wersji ponizej definiuje VildaWersjaAplikacji).
+  if (w.document && w.document.readyState === 'loading' && typeof w.document.addEventListener == 'function') {
+    w.document.addEventListener('DOMContentLoaded', Bau_wlacz);
+  } else if (w.document) {
+    Promise.resolve().then(Bau_wlacz);
+  }
+})(window);
+/* /P-AKTUALIZACJE-USTAWIENIA */
 /* P-WERSJA-APLIKACJI (E2-PR1w; decyzja wlasciciela 4 z 2026-10-29 i decyzje z 2026-11-02; docs/SYNC_PRZYROSTOWA_PLAN.md):
    linia "Wersja aplikacji" na dole Ustawien (#settingsAppVersionValue), widoczna zawsze (takze bez logowania i w ramce
    powloki). Kod jest w tym pliku, a nie w nowym: kazdy nowy plik w pamieci offline to dodatkowe zadanie instalacji SW
