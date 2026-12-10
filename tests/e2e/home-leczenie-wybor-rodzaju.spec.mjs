@@ -5,6 +5,7 @@
 import { expect, test } from '@playwright/test';
 import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { treatmentMenuAction } from '../support/leczenie-dzialania.mjs';
 
 const CARD = '#vhomePatientOverview';
 const HEADER = '#vhomeGabinetHeader';
@@ -51,7 +52,9 @@ async function openTreatment(frame) {
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(CARD).locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await expect(frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`)).toBeEnabled();
+  // P-LECZENIE-WARIANT-A: przy zapisach „Dodaj leczenie” jest w menu „⋯” — gotowość widać po linii rozpoznań.
+  await expect(frame.locator(TREATMENT)).not.toHaveAttribute('aria-busy', 'true');
+  await expect(frame.locator(`${TREATMENT} .vpt-dx-line`)).toBeVisible();
 }
 async function records(frame, id) {
   return frame.evaluate(async patientId => ({
@@ -157,7 +160,7 @@ test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na l
   const section = frame.locator(GH);
   await expect(section).toBeVisible();
   await expect(section).toHaveAccessibleName('Leczenie hormonem wzrostu (rhGH)');
-  await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 2 punkty leczenia');
+  await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · od 9 l. 0 mies. · 2 punkty leczenia');
   const panel = section.locator('.vilda-kg-karta');
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
@@ -178,14 +181,12 @@ test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na l
   const legacy = frame.locator(`${TREATMENT} .vpt-legacy[aria-label="Monitorowanie leczenia"]`);
   await expect(legacy.locator('.vilda-ko-karta')).toBeVisible();
   await expect(legacy.locator('.vilda-kg-karta')).toHaveCount(0);
-  // GH list entry derived from points, without a stored episode.
-  const card = frame.locator(`${TREATMENT} .vpt-gh-card`);
-  await expect(card).toContainText('Leczenie hormonem wzrostu (rhGH)');
-  await expect(card).toContainText('Program lekowy SNP');
-  await expect(card.locator('.vpt-badge')).toHaveText('Aktywne');
-  await expect(card).toContainText('9 l. 0 mies.');
-  await expect(card.getByRole('button', { name: 'Przebieg' })).toHaveAttribute('aria-current', 'true');
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  // GH derived from points, without a stored episode. P-LECZENIE-WARIANT-A: one therapy — no tile with „Przebieg”
+  // and no switcher; state and start age stand in the section heading; „Dodaj leczenie” is in the „⋯” menu.
+  await expect(frame.locator(`${TREATMENT} .vpt-gh-card`)).toHaveCount(0);
+  await expect(frame.locator(`${TREATMENT} .vpt-switcher`)).toHaveCount(0);
+  await expect(section.locator('.vpt-title-row .vpt-badge')).toHaveText('Aktywne');
+  await treatmentMenuAction(frame, TREATMENT, 'new-therapy');
   const option = frame.locator(CHOOSER).getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' });
   await expect(option).toHaveAccessibleDescription('Aktywne · pokaż przebieg leczenia');
   await option.click();
@@ -202,8 +203,8 @@ test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na l
 test('pacjent po Zakończeniu leczenia GH: stan „Zakończone” na liście i w oknie wyboru', async ({ page }) => {
   const { frame } = await setup(page, ghPatient({ closed: true }));
   await openTreatment(frame);
-  await expect(frame.locator(`${TREATMENT} .vpt-gh-card .vpt-badge`)).toHaveText('Zakończone');
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await expect(frame.locator(`${GH} .vpt-title-row .vpt-badge`)).toHaveText('Zakończone');
+  await treatmentMenuAction(frame, TREATMENT, 'new-therapy');
   await expect(frame.locator(CHOOSER).getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }))
     .toHaveAccessibleDescription('Zakończone · pokaż przebieg leczenia');
 });

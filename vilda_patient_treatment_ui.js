@@ -114,6 +114,10 @@
     control.addEventListener('click', function (event) { if (current(view) && view.phase === 'ready') callback(event.currentTarget); }, { signal: view.renderAbort.signal });
     return control;
   }
+  function titledHeading(title, detail, action, state) {
+    var header = heading(title, detail, action), copy = header.firstChild, h = copy.firstChild, row = node('div', 'vpt-title-row');
+    copy.replaceChild(row, h); row.append(h, treatmentStatus(state)); return header;
+  }
   function heading(title, detail, action) {
     var header = node('div', 'vpt-heading'), copy = node('div', 'vpt-heading-copy');
     copy.appendChild(node('h4', '', title)); if (detail) copy.appendChild(node('p', 'vpt-meta', detail));
@@ -295,10 +299,15 @@
     return [ghProgramLabel(gh), pointsLabel(gh.count) + (gh.course ? ' w kursie' : ''), gh.course ? 'kurs ' + gh.course.number + ' z ' + gh.course.of : '']
       .filter(Boolean).join(' · ');
   }
+  function ghMetaCompact(gh) {
+    var start = gh.start ? ghAgeLabel(gh.start) : '';
+    return [ghProgramLabel(gh), start ? 'od ' + start : '', pointsLabel(gh.count) + (gh.course ? ' w kursie' : ''), gh.course ? 'kurs ' + gh.course.number + ' z ' + gh.course.of : '']
+      .filter(Boolean).join(' · ');
+  }
   var icons = {
     syringe: ['m18 2 4 4', 'm17 7 3-3', 'M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5', 'm9 11 4 4', 'm5 19-3 3', 'm14 4 6 6'],
     file: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M16 13H8', 'M16 17H8'],
-    chevron: ['m9 18 6-6-6-6'], close: ['M18 6 6 18', 'm6 6 12 12'], external: ['M7 7h10v10', 'M7 17 17 7']
+    chevron: ['m9 18 6-6-6-6'], more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'], close: ['M18 6 6 18', 'm6 6 12 12'], external: ['M7 7h10v10', 'M7 17 17 7']
   };
   function icon(name, size) {
     var ns = 'http://www.w3.org/2000/svg', svg = d.createElementNS(ns, 'svg');
@@ -313,6 +322,81 @@
     var link = node('a', 'vpt-button vpt-docpro' + (primary ? ' vpt-primary' : ' vpt-text'), 'Przejdź do DocPro');
     link.href = 'docpro.html'; link.dataset.treatmentAction = 'gh-docpro'; link.appendChild(icon('external', 16));
     return link;
+  }
+  // P-LECZENIE-WARIANT-A (makieta „Wariant A”, wybór właściciela 2026-12-10): w Karcie Gabinetu rozpoznania stoją
+  // w jednej linii — chip na rozpoznanie (otwiera to samo okno co dawne „Edytuj”) i menu „⋯” z działaniami. Bez zapisów
+  // przyciski zostają widoczne (plansza stanów, panel 3); menu jest zawsze, gdy „Dodaj leczenie” nie stoi na widoku.
+  function closeMenu(view, focusTrigger) {
+    var menu = view.menu; if (!menu) return;
+    view.menu = null; menu.abort.abort(); menu.list.remove();
+    if (menu.trigger.isConnected) { menu.trigger.setAttribute('aria-expanded', 'false'); if (focusTrigger) menu.trigger.focus({ preventScroll: true }); }
+  }
+  function menuItem(view, label, detail, action, id, callback, primary) {
+    var item = node('button', 'vpt-menu-item'); item.type = 'button'; item.setAttribute('role', 'menuitem'); item.tabIndex = -1;
+    item.dataset.menuAction = action; if (id) item.dataset.menuId = id; if (primary) item.dataset.primary = '';
+    item.appendChild(node('span', 'vpt-menu-label', label)); if (detail) item.appendChild(node('span', 'vpt-menu-detail', detail));
+    item.addEventListener('click', function () {
+      var trigger = view.menu && view.menu.trigger; closeMenu(view, true);
+      if (current(view) && view.phase === 'ready') callback(trigger);
+    }, { signal: view.renderAbort.signal });
+    return item;
+  }
+  function openMenu(view, trigger) {
+    if (view.menu) { closeMenu(view, true); return; }
+    var list = node('div', 'vpt-menu'), abort = new w.AbortController(), signal = { signal: abort.signal };
+    list.id = 'vptMenu-' + view.serial; list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Rozpoznania i leczenie');
+    list.appendChild(menuItem(view, 'Dodaj rozpoznanie', '', 'new-diagnosis', null, function () { diagnosisEditor(view); }));
+    view.data.diagnoses.forEach(function (dto) {
+      var date = dto.context.dateISO ? dateLabel(dto.context.dateISO) : '';
+      list.appendChild(menuItem(view, 'Edytuj rozpoznanie ' + (dto.context.code || dto.context.name), date ? 'zmiana w wizycie z ' + date : '',
+        'edit-diagnosis', dto.id, function () { diagnosisEditor(view, dto); }));
+    });
+    list.appendChild(node('div', 'vpt-menu-sep')); list.lastChild.setAttribute('role', 'separator');
+    list.appendChild(menuItem(view, 'Dodaj leczenie', '', 'new-therapy', null, function (opener) { addTherapy(view, opener); }, true));
+    view.menu = { list: list, trigger: trigger, abort: abort };
+    view.renderAbort.signal.addEventListener('abort', function () { if (view.menu && view.menu.list === list) { view.menu = null; abort.abort(); } }, signal);
+    trigger.setAttribute('aria-expanded', 'true'); trigger.parentNode.appendChild(list);
+    var items = function () { return Array.from(list.querySelectorAll('[role="menuitem"]')); };
+    list.addEventListener('keydown', function (event) {
+      var all = items(), at = all.indexOf(d.activeElement);
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(view, true); }
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); all[(at + (event.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+      else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); all[event.key === 'Home' ? 0 : all.length - 1].focus(); }
+      else if (event.key === 'Tab') closeMenu(view, false);
+    }, signal);
+    d.addEventListener('pointerdown', function (event) { if (!list.contains(event.target) && !trigger.contains(event.target)) closeMenu(view, false); }, Object.assign({ capture: true }, signal));
+    items()[0].focus({ preventScroll: true });
+  }
+  function renderDiagnosisLine(view, menu) {
+    var section = node('section', 'vpt-section vpt-diagnoses vpt-dx-line'), list = view.data.diagnoses;
+    section.setAttribute('aria-label', 'Rozpoznania');
+    section.appendChild(node('span', 'vpt-dx-label', list.length > 1 ? 'Rozpoznania' : 'Rozpoznanie'));
+    var chips = node('div', 'vpt-dx-chips');
+    if (!list.length) chips.appendChild(node('span', 'vpt-dx-none', 'nie uzupełniono'));
+    list.forEach(function (dto) {
+      var chip = button(view, '', 'edit-diagnosis', dto.id, function () { diagnosisEditor(view, dto); });
+      var date = dateLabel(dto.context.dateISO), closed = dto.context.status !== 'active';
+      chip.className = 'vpt-dx-chip'; chip.dataset.treatmentDiagnosisId = dto.id; if (closed) chip.dataset.closed = '';
+      chip.setAttribute('aria-label', 'Rozpoznanie ' + diagnosisLabel(dto) + (closed ? ', zamknięte' : '') + ', ' + date + ' — szczegóły');
+      chip.title = diagnosisLabel(dto);
+      chip.append(node('span', 'vpt-dx-name', (dto.context.code ? dto.context.code + ' ' : '') + dto.context.name),
+        node('span', 'vpt-dx-date', '· ' + (closed ? 'zamknięte · ' : '') + date));
+      chips.appendChild(chip);
+    });
+    section.appendChild(chips);
+    if (!list.length) section.appendChild(button(view, 'Dodaj rozpoznanie', 'new-diagnosis', null, function () { diagnosisEditor(view); }));
+    if (list.length || menu) {
+      var wrap = node('div', 'vpt-menu-wrap'), trigger = node('button', 'vpt-menu-button');
+      trigger.type = 'button'; trigger.dataset.treatmentAction = 'treatment-menu';
+      trigger.setAttribute('aria-label', 'Działania: rozpoznania i leczenie'); trigger.setAttribute('aria-haspopup', 'menu');
+      trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', 'vptMenu-' + view.serial);
+      trigger.appendChild(icon('more', 20));
+      trigger.addEventListener('click', function () { if (current(view) && view.phase === 'ready') openMenu(view, trigger); }, { signal: view.renderAbort.signal });
+      wrap.appendChild(trigger); section.appendChild(wrap);
+    }
+    var growthCode = growthDiagnosisCode(view);
+    if (growthCode) section.appendChild(renderGrowthReference(growthCode));
+    return section;
   }
   function renderDiagnoses(view) {
     var section = node('section', 'vpt-section vpt-diagnoses'), compact = view.options.compact;
@@ -369,7 +453,12 @@
     var context = dto.context, compact = view.options.compact, section = node('section', 'vpt-section vpt-detail');
     section.dataset.treatmentDetailId = dto.id; section.tabIndex = -1;
     var edit = button(view, 'Edytuj leczenie', 'edit-therapy', dto.id, function () { episodeEditor(view, dto); });
-    section.appendChild(heading(compact ? 'Przebieg leczenia' : context.title, compact ? '' : 'Zapis leczenia i dokumentacja kontroli.', edit));
+    if (compact) {
+      var start = context.startDateISO ? dateLabel(context.startDateISO) : '', end = context.endDateISO ? dateLabel(context.endDateISO) : '';
+      var span = context.status === 'closed' && start && end ? start + '–' + end : start ? 'od ' + start : '';
+      var count = context.followups.length, entries = !count ? '' : count === 1 ? '1 wpis' : count + (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? ' wpisy' : ' wpisów');
+      section.appendChild(titledHeading(context.title, [methodNames[context.method] || methodNames.other, span, entries].filter(Boolean).join(' · '), edit, context.status));
+    } else section.appendChild(heading(context.title, 'Zapis leczenia i dokumentacja kontroli.', edit));
     if (compact) {
       section.setAttribute('aria-label', 'Przebieg leczenia — ' + context.title);
       if (context.diagnosisIds.length) section.appendChild(line('Powiązane z', indication(view, dto), 'diagnosis'));
@@ -379,7 +468,7 @@
       section.append(state, line('Metoda', methodNames[context.method] || methodNames.other), line('Rozpoznanie', indication(view, dto)), line('Początek', dateLabel(context.startDateISO)));
     }
     var endDate = dateLabel(context.endDateISO);
-    if (context.status === 'closed' && (!compact || endDate !== 'Brak daty')) section.appendChild(line('Zakończenie', endDate, 'end'));
+    if (context.status === 'closed' && !compact) section.appendChild(line('Zakończenie', endDate, 'end'));
     if (context.method === 'pharmacological') {
       if (!compact || context.medication) section.appendChild(line(compact ? 'Preparat' : 'Zapisany preparat', context.medication || 'Nie zapisano preparatu', 'medicine'));
       if (!compact || context.dose) section.appendChild(line(compact ? 'Dawka' : 'Zapisana dawka', context.dose || 'Nie zapisano dawki', 'dose'));
@@ -524,9 +613,67 @@
   }
   function openGhSection(view) {
     if (!current(view) || !view.gh) return;
-    if (ghState(view)) { if (view.options.compact) view.selected = GH_SELECTED; }
-    else ghOpened.set(view.patientId, true);
+    if (!ghState(view)) ghOpened.set(view.patientId, true);
+    if (view.options.compact) view.selected = GH_SELECTED;
     render(view); revealGh(view);
+  }
+  // Przełącznik leczeń (Wariant A, plansza stanów, panel 2): zastępuje kafle z „Przebiegiem”, gdy leczeń jest co najmniej
+  // dwa. Aktywne mają własne pozycje; zakończone — jedną „Zakończone (n)”, a przy n > 1 drugi rząd z ich nazwami.
+  function itemId(entry) { return entry.gh || entry.ghPending ? GH_SELECTED : entry.episode.id; }
+  function shortTitle(entry) {
+    if (!entry.gh && !entry.ghPending) return entry.title;
+    var match = /\(([^)]+)\)\s*$/.exec(entry.title); return match ? match[1] : entry.title;
+  }
+  function switchTab(view, entry, label, state, selected, panelId) {
+    var tab = button(view, '', 'select-therapy', itemId(entry), function () { view.selected = itemId(entry); render(view); });
+    tab.className = 'vpt-switch'; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+    tab.setAttribute('aria-controls', panelId); tab.tabIndex = selected ? 0 : -1;
+    var dot = node('span', 'vpt-switch-dot'); dot.setAttribute('aria-hidden', 'true'); if (state === 'closed') dot.dataset.closed = '';
+    tab.append(dot, node('span', 'vpt-switch-name', label)); if (state === 'active') tab.appendChild(node('span', 'vpt-switch-state', '· aktywne'));
+    return tab;
+  }
+  function tabKeys(list) {
+    list.addEventListener('keydown', function (event) {
+      if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].indexOf(event.key) < 0) return;
+      var tabs = Array.from(list.querySelectorAll('[role="tab"]')), at = tabs.indexOf(d.activeElement); if (at < 0) return;
+      event.preventDefault();
+      var next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (at + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      tabs[next].focus();
+    });
+  }
+  function renderSwitcher(view, items, panelId) {
+    var wrap = node('div', 'vpt-switcher'), labelId = 'vptSwitchLabel-' + view.serial;
+    var label = node('span', 'vpt-dx-label', 'Leczenia'); label.id = labelId; wrap.appendChild(label);
+    var active = items.filter(function (entry) { return !entry.closed; }), closed = items.filter(function (entry) { return entry.closed; });
+    var group = active.length > 0 && closed.length > 0, list = node('div', 'vpt-switcher-tabs'); list.setAttribute('role', 'tablist'); list.setAttribute('aria-labelledby', labelId);
+    var selectedClosed = closed.some(function (entry) { return itemId(entry) === view.selected; });
+    (group ? active : items).forEach(function (entry) {
+      list.appendChild(switchTab(view, entry, shortTitle(entry), entry.closed ? 'closed' : 'active', itemId(entry) === view.selected, panelId));
+    });
+    if (group) {
+      var first = closed[0], all = switchTab(view, first, 'Zakończone (' + closed.length + ')', 'closed', selectedClosed, panelId);
+      all.dataset.treatmentId = 'closed-group'; list.appendChild(all);
+    }
+    tabKeys(list); wrap.appendChild(list);
+    if (group && selectedClosed && closed.length > 1) {
+      var sub = node('div', 'vpt-switcher-tabs vpt-switcher-sub'); sub.setAttribute('role', 'tablist'); sub.setAttribute('aria-label', 'Leczenia zakończone');
+      closed.forEach(function (entry) { sub.appendChild(switchTab(view, entry, shortTitle(entry), 'closed', itemId(entry) === view.selected, panelId)); });
+      tabKeys(sub); wrap.appendChild(sub);
+    }
+    return wrap;
+  }
+  // Telefon: rząd przełącznika przewija się w bok w sobie; po przebudowie wybrana pozycja wraca na widok (bez przewijania strony).
+  function revealSelectedTab(switcher) {
+    Array.from(switcher.querySelectorAll('[role="tablist"]')).forEach(function (list) {
+      var tab = list.querySelector('[aria-selected="true"]'); if (!tab || list.scrollWidth <= list.clientWidth) return;
+      var box = list.getBoundingClientRect(), rect = tab.getBoundingClientRect();
+      if (rect.right > box.right) list.scrollLeft += rect.right - box.right; else if (rect.left < box.left) list.scrollLeft -= box.left - rect.left;
+    });
+  }
+  function renderNoTherapy(view) {
+    var box = node('div', 'vpt-no-therapy'); box.appendChild(node('p', '', 'Nie zapisano jeszcze leczenia.'));
+    box.appendChild(addTherapyButton(view, button(view, 'Dodaj leczenie', 'new-therapy', null, function (control) { addTherapy(view, control); }, true)));
+    return box;
   }
   function renderGhEpisode(view, gh) {
     var compact = view.options.compact, selected = view.selected === GH_SELECTED;
@@ -553,7 +700,8 @@
   function renderGhSection(view, gh, points) {
     var section = node('section', 'vpt-section vpt-gh'), headingId = 'vptGhHeading-' + view.serial;
     section.dataset.treatmentModule = GH_MODULE; section.tabIndex = -1; section.setAttribute('aria-labelledby', headingId);
-    var head = heading(gh ? gh.name : GH_NAME, gh ? ghMeta(gh) : 'Nie zapisano jeszcze punktów leczenia.');
+    var head = view.options.compact && gh ? titledHeading(gh.name, ghMetaCompact(gh), null, gh.active ? 'active' : 'closed')
+      : heading(gh ? gh.name : GH_NAME, gh ? ghMeta(gh) : 'Nie zapisano jeszcze punktów leczenia.');
     var title = head.querySelector('h4'); title.id = headingId; nameInto(title, gh ? gh.name : GH_NAME); section.appendChild(head);
     var footer = node('div', 'vpt-gh-footer'), working = points.zrodlo === 'wizyta';
     var shown = { panel: null, first: false };
@@ -596,7 +744,8 @@
     footer.appendChild(docProLink(false));
     if (!gh && GH_CANCEL_WHILE_EMPTY && ghOpened.get(view.patientId) === true) {
       footer.appendChild(button(view, 'Anuluj', 'gh-cancel', null, function () {
-        ghOpened.delete(view.patientId); render(view); focusHint(view, { action: 'new-therapy' });
+        // Wariant A: „Dodaj leczenie” bywa w menu „⋯” — wtedy fokus wraca na „⋯”.
+        ghOpened.delete(view.patientId); render(view); focusHint(view, { action: 'new-therapy' }) || focusHint(view, { action: 'treatment-menu' });
       }));
     }
     section.appendChild(footer); return section;
@@ -923,7 +1072,9 @@
       return;
     }
     if (view.add) view.add.disabled = false;
-    view.content.appendChild(renderDiagnoses(view));
+    var compactView = view.options.compact;
+    if (!compactView) view.content.appendChild(renderDiagnoses(view));
+    var diagnosisSlot = compactView ? view.content.appendChild(node('div', 'vpt-dx-slot')) : null;
     if (view.data.unsupported.length) {
       var unsupported = node('section', 'vpt-section'); unsupported.appendChild(heading('Pozostałe zapisy leczenia', 'Te zapisy pochodzą z nowszej wersji aplikacji i pozostają tylko do odczytu.'));
       view.data.unsupported.forEach(function (dto) {
@@ -941,20 +1092,34 @@
       || !!points && points.zrodlo === 'pokazana' && ghOwnCorrection(view.patientId));
     var items = episodes.map(function (entry) { return { episode: entry, closed: entry.context.status === 'closed', title: entry.context.title }; });
     if (gh) items.push({ gh: gh, closed: !gh.active, title: gh.name });
+    else if (compactView && opened) items.push({ ghPending: true, closed: false, title: GH_NAME });
     items.sort(function (a, b) { return a.closed - b.closed || a.title.localeCompare(b.title, 'pl'); });
     if (view.focusId && episodes.some(function (entry) { return entry.id === view.focusId; })) view.selected = view.focusId;
-    if (view.selected === GH_SELECTED ? !gh : view.selected && !episodes.some(function (entry) { return entry.id === view.selected; })) view.selected = null;
+    if (view.selected === GH_SELECTED ? !(gh || compactView && opened) : view.selected && !episodes.some(function (entry) { return entry.id === view.selected; })) view.selected = null;
     if (view.options.compact) {
-      if (!view.selected) view.selected = items[0] ? (items[0].gh ? GH_SELECTED : items[0].episode.id) : null;
+      if (!view.selected) view.selected = items[0] ? itemId(items[0]) : null;
       view.options.onSelection?.(view.selected);
     }
-    if (items.length) {
+    if (compactView) {
+      var panelId = 'vptTherapyPanel-' + view.serial, noTherapy = !items.length && !view.legacyNodes.length && !opened;
+      diagnosisSlot.replaceWith(renderDiagnosisLine(view, !noTherapy));
+      if (items.length > 1) revealSelectedTab(view.content.appendChild(renderSwitcher(view, items, panelId)));
+      var picked = episodes.find(function (entry) { return entry.id === view.selected; });
+      if (picked) { var detail = renderDetail(view, picked); detail.id = panelId; if (items.length > 1) detail.setAttribute('role', 'tabpanel'); view.content.appendChild(detail); }
+      else if (noTherapy) view.content.appendChild(renderNoTherapy(view));
+      if (gh || opened) {
+        var ghCard = renderGhSection(view, gh, points);
+        if (view.selected !== GH_SELECTED) ghCard.hidden = true;
+        else { ghCard.id = panelId; if (items.length > 1) ghCard.setAttribute('role', 'tabpanel'); }
+        view.content.appendChild(ghCard);
+      }
+    } else if (items.length) {
       var grid = node('div', 'vpt-episode-grid');
       items.forEach(function (entry) { grid.appendChild(entry.gh ? renderGhEpisode(view, entry.gh) : renderEpisode(view, entry.episode)); });
       view.content.appendChild(grid);
       var chosen = episodes.find(function (entry) { return entry.id === view.selected; }); if (chosen) view.content.appendChild(renderDetail(view, chosen));
     } else if (!view.legacyNodes.length && !opened) view.content.appendChild(blank('Nie zapisano jeszcze leczenia.'));
-    if (gh || opened) view.content.appendChild(renderGhSection(view, gh, points));
+    if (!compactView && (gh || opened)) view.content.appendChild(renderGhSection(view, gh, points));
     adoptGh(view);
     if (!applyRecordFocus(view)) focusHint(view, view.restoreHint);
     clearFocusHint(view);

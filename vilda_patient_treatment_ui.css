@@ -1733,3 +1733,172 @@ html.vilda-home-workspace .vpt-gw-dialog .vpt-gw-dur { width: 88px; }
   .vpt-gw-dialog .vpt-gw-row { flex-direction: column; gap: 2px; }
   .vpt-gw-dialog .vpt-gw-row > dt { flex: none; }
 }
+
+/* P-LECZENIE-WARIANT-A (makieta „Wariant A”, wybór właściciela 2026-12-10): linia rozpoznań z menu „⋯”, przełącznik
+   leczeń zamiast kafli z „Przebiegiem”, nagłówek kafla leczenia ze stanem i początkiem. Tylko Karta w Gabinecie. */
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8px) var(--space-10px);
+  min-height: 56px;
+  padding: var(--space-6px) var(--space-6px) var(--space-6px) var(--space-14px);
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-label {
+  color: var(--vpt-compact-muted);
+  font-size: 12px;
+  font-weight: 600;
+  letter-spacing: .06em;
+  line-height: 1.4;
+  text-transform: uppercase;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chips {
+  display: flex;
+  flex: 1 1 0;
+  flex-wrap: wrap;
+  gap: var(--space-6px);
+  min-width: 0;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-none { color: var(--vpt-compact-muted); font-size: 15px; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chip {
+  box-sizing: border-box;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-4px);
+  max-width: min(100%, 420px);
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-6px) var(--space-12px);
+  border: var(--border-hairline) solid var(--vpt-compact-line) !important;
+  border-radius: var(--radius-pill) !important;
+  background: var(--vpt-compact-soft) !important;
+  color: #14393d !important;
+  font: inherit;
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 1.3;
+  cursor: pointer;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chip[data-closed] { background: #fff !important; color: var(--vpt-compact-muted) !important; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chip:hover { border-color: #91bfc3 !important; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-date { flex: 0 0 auto; color: var(--vpt-compact-muted); font-weight: 400; white-space: nowrap; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line > .vpt-button { flex: 0 0 auto; width: auto; margin: 0; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line > .vpt-growth-reference { flex: 1 0 100%; margin: var(--space-4px) var(--space-8px) var(--space-8px) 0; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-wrap { position: relative; flex: 0 0 auto; margin-inline-start: auto; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-button {
+  box-sizing: border-box;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 44px;
+  height: 44px;
+  margin: 0;
+  padding: 0;
+  border: var(--border-hairline) solid var(--vpt-compact-line) !important;
+  border-radius: var(--radius-10) !important;
+  background: #fff !important;
+  color: var(--vpt-compact-accent) !important;
+  cursor: pointer;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-button svg { stroke-width: 3; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-button[aria-expanded="true"] { background: #e3f2f2 !important; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu {
+  position: absolute;
+  top: calc(100% + var(--space-8px));
+  right: 0;
+  z-index: 40;
+  box-sizing: border-box;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  width: 300px;
+  max-width: calc(100vw - 32px);
+  padding: var(--space-6px);
+  border: var(--border-hairline) solid var(--vpt-compact-line);
+  border-radius: var(--radius-12);
+  background: #fff;
+  box-shadow: 0 8px 28px #00515829;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-item {
+  width: 100%;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-8px) var(--space-12px);
+  border: 0 !important;
+  border-radius: var(--radius-8) !important;
+  background: transparent !important;
+  color: #14393d !important;
+  font: inherit;
+  font-size: 15px;
+  line-height: 1.35;
+  text-align: left;
+  cursor: pointer;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-item:is(:hover, :focus-visible) { background: var(--vpt-compact-soft) !important; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-item[data-primary] { color: var(--vpt-compact-accent) !important; font-weight: 600; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-detail { color: var(--vpt-compact-muted); font-size: 13px; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-menu-sep { height: 1px; margin: var(--space-4px) var(--space-8px); background: #e4eef0; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6px) var(--space-10px); }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher-tabs { display: flex; flex-wrap: wrap; gap: var(--space-6px); min-width: 0; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher-sub { flex: 1 0 100%; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch {
+  box-sizing: border-box;
+  width: auto;
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-8px);
+  max-width: 100%;
+  min-height: 44px;
+  margin: 0;
+  padding: var(--space-8px) var(--space-14px);
+  border: var(--border-hairline) solid var(--vpt-compact-line) !important;
+  border-radius: var(--radius-pill) !important;
+  background: #fff !important;
+  color: #14393d !important;
+  font: inherit;
+  font-size: 15px;
+  cursor: pointer;
+  box-shadow: none !important;
+  transform: none !important;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch[aria-selected="true"] { border-color: var(--vpt-compact-accent) !important; background: #e3f2f2 !important; font-weight: 600; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-name { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-state { color: var(--vpt-compact-muted); font-weight: 400; white-space: nowrap; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-dot { flex: 0 0 auto; width: 8px; height: 8px; border-radius: 50%; background: #1f8a70; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch-dot[data-closed] { background: #9aaeb3; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-title-row { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-6px) var(--space-10px); }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-title-row > h4 { margin: 0; }
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: var(--space-12px);
+  padding: var(--space-14px) var(--space-16px);
+  border: var(--border-hairline) dashed var(--vpt-compact-line);
+  border-radius: var(--radius-12);
+  background: #fff;
+}
+html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy > p { margin: 0; color: var(--vpt-compact-muted); }
+@media (max-width: 680px) {
+  /* Telefon (plansza „Wariant A — telefon”): chip rozpoznania i „⋯” w jednym wierszu, bez etykiety. */
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line { flex-wrap: nowrap; padding-inline-start: var(--space-8px); }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line > .vpt-dx-label { display: none; }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-line:is(:has(> .vpt-growth-reference), :has(> .vpt-button)) { flex-wrap: wrap; }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-chip { max-width: 100%; }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-dx-date { display: none; }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher > .vpt-dx-label { display: none; }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
+  html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch { flex: 0 0 auto; }
+}

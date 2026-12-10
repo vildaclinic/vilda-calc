@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { fictionalPatient } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { treatmentAdd } from '../support/leczenie-dzialania.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(180_000);
@@ -140,12 +141,13 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   const treatment = card.getByRole('tab', { name: 'Leczenie', exact: true });
   const editor = frame.locator('#vhomePatientTreatmentDialog');
   const query = editor.getByRole('combobox', { name: 'Kod ICD-10 · opcjonalnie', exact: true });
-  const launcher = card.locator('[data-treatment-action="new-diagnosis"]');
   const upcoming = card.locator('[data-treatment-growth-reference]');
   async function openTreatment() {
     await header(frame).getByRole('tab', { name: 'Przegląd', exact: true }).click();
     await treatment.click();
-    await launcher.click();
+    // P-LECZENIE-WARIANT-A: przy zapisanych rozpoznaniach „Dodaj rozpoznanie” jest w menu „⋯”.
+    await expect(card.locator('[data-treatment-root] .vpt-dx-line')).toBeVisible();
+    await treatmentAdd(frame, '#vhomePatientOverview [data-treatment-root]', 'new-diagnosis');
     await expect(editor).toBeVisible();
   }
   await openTreatment();
@@ -153,7 +155,7 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   await expect(editor.locator('[data-treatment-growth-reference-preview]')).toContainText('Po zapisie nowe wizyty będą korzystać z siatek Zemel 2015.');
   await discardTreatmentDraft(page, editor);
   expect(await diagnoses(frame, id)).toEqual([]);
-  await expect(card.getByText('Brak rozpoznań.', { exact: true })).toBeVisible();
+  await expect(card.locator('.vpt-dx-line .vpt-dx-none')).toHaveText('nie uzupełniono');
   await expect(upcoming).toHaveCount(0);
 
   await openTreatment();
@@ -178,7 +180,7 @@ test('Leczenie accepts the coded diagnosis for new visits while the archived OLA
   await button(editor, 'Zapisz').click();
   await expect(editor).toBeHidden();
   await expect.poll(() => diagnoses(frame, id)).toHaveLength(2);
-  await expect(card.getByText(/^J45\.9 — /)).toBeVisible();
+  await expect(card.locator('.vpt-dx-chip .vpt-dx-name', { hasText: /^J45\.9 / })).toBeVisible();
   await expect(upcoming).toHaveCount(0);
 
   await openTreatment();
