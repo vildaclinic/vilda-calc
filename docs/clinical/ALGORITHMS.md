@@ -37539,6 +37539,28 @@ Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysoko
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
 
+## Gabinet: kafel „Pacjenci” — wiek i dzień ostatniego zapisu na kartach „Ostatnio przyjęci”, obrysowana „Nowa wizyta” w wynikach, wiersze na telefonie (P-PACJENCI-KAFEL, SW 1.1.727, `vilda_home_gabinet_start.js` 28, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko wygląd kafla „Pacjenci” w Gabinecie. Kafel nie liczy niczego nowego i niczego nie zapisuje: kolejność „Ostatnio przyjętych” (czas ostatniego zapisu karty, P-OSTATNIO-PRZYJECI), ich liczba (3, a 6, gdy drugi rząd mieści się w całości, P-OSTATNIO-PRZYJECI-6), wyszukiwanie, wynik i akcje bez zmian. Wiek liczy ta sama funkcja co w wynikach wyszukiwania (`ageLabel`, z daty urodzenia w nagłówku karty).
+
+**Zgłoszenie i decyzje właściciela (2026-12-09).** Karty „Ostatnio przyjęci” pokazywały tylko nazwisko i datę ostatniego zapisu; w wynikach wyszukiwania każdy wiersz miał wypełniony przycisk „Nowa wizyta”, więc wizyta w toku się nie wyróżniała; na telefonie trzecia karta paska przewijanego w bok była ucięta, a data urodzenia w wynikach łamała się w połowie. Właściciel zaakceptował makietę na komputer i telefon z zastrzeżeniem: bez inicjałów w kółku, nigdzie. Wybrał też: bez przycisku „+ Nowy pacjent” w nagłówku kafla; „Nowa wizyta” w wynikach jako przycisk obrysowany; na telefonie wariant A (wiersze pod sobą).
+
+**Co pokazuje kafel.**
+- Karta „Ostatnio przyjęci”: imię i nazwisko (do 2 linii), pod nim wiek i dzień ostatniego zapisu: „dziś”, „wczoraj”, „N dni temu” (2–6 dni), od 7 dni data. Pełna data w podpowiedzi („Ostatni zapis: dd.mm.rrrr”) i w atrybucie `datetime`. Karta bez daty urodzenia pokazuje sam dzień. Po północy karty przeliczają opis od nowa (także wiek).
+- W wąskich kartach (np. okno 1280 px) nazwisko zachowuje dwie linie, a wiek i dzień przechodzą do dwóch linii pod nim, bez nachodzenia.
+- Plakietki „w toku” na karcie nie ma: otwarta wizyta jest zawsze wizytą bieżącego pacjenta i Gabinet pokazuje wtedy kartę „Rozpoczęta wizyta” zamiast całej sekcji „Ostatnio przyjęci”, więc taka plakietka nie mogłaby się pokazać.
+- Wyniki wyszukiwania i „Lista”: „Nowa wizyta” jest przyciskiem obrysowanym (białe tło), a „Kontynuuj wizytę” / „Kontynuuj edycję” zostają wypełnione. Wiek i „ur. data” nie łamią się w środku (każde w jednej linii).
+- Telefon: 3 ostatnio przyjętych jako wiersze na całą szerokość, jeden pod drugim; nazwisko w jednej linii (dłuższe skracane „…”, pełne w podpowiedzi), wiek i dzień po prawej. Bez paska przewijanego w bok. Kafel jest przez to wyższy o ok. 95 px.
+- Bez inicjałów w kółku i bez przycisku „+ Nowy pacjent”.
+
+**Przypadek syntetyczny.** Fikcyjny dzień 30.11.2026, 6 fikcyjnych kart zapisanych 30.11, 29.11, 27.11, 24.11, 23.11 i 01.10.2026 (urodzeni 30.11.2016, 10.05.2023, 02.02.1980, bez daty, 15.03.2026, 30.11.2025). Karty: „10 lat · dziś”, „3 lata 6 mies. · wczoraj”, „46 lat · 3 dni temu”, „6 dni temu”, „8 mies. · 23.11.2026”, „1 rok · 01.10.2026”. Po północy: „wczoraj”, „2 dni temu”, „4 dni temu”, potem daty.
+
+**Testy.** `tests/e2e/home-gabinet-directory.spec.mjs`: nowy test kart (wiek, dzień względem dziś, podpowiedź z datą, brak inicjałów, dwie linie nazwiska w wąskiej karcie, przeliczenie po północy) i nowy test wyników wyszukiwania (obrysowana „Nowa wizyta”, wypełnione „Kontynuuj wizytę”, wiek i data urodzenia bez łamania); testy korekty po synchronizacji i dnia zapisu w strefie urządzenia oczekują teraz opisu względem dziś („4 dni temu”, „dziś”, „wczoraj”) i daty w podpowiedzi. `tests/e2e/home-gabinet-pacjenci-kafel-mobile.spec.mjs` (telefon: 3 wiersze na całą szerokość jeden pod drugim, nazwisko w jednej linii, wiek i dzień po prawej, bez przewijania w bok, bez inicjałów). Nowe testy nie przechodzą na kodzie sprzed zmiany. `tests/e2e/home-gabinet-overview.spec.mjs` („trzy ostatnio zapisane karty…”) sprawdza na telefonie trzy karty pod sobą zamiast dawnego paska przewijanego w bok; fokus, Enter i powrót bez zmian. Przy okazji poprawiono błąd samych testów kafli „Przypomnienia” i „Plany opieki”: pomocnicze `civil()` liczyły dni w strefie procesu testów, a przeglądarka w testach działa zawsze w strefie Europe/Warsaw, więc między 23:00 a 24:00 UTC „jutro” różniło się o dzień i testy padały (także na `audyt`). Teraz liczą dni w strefie Europe/Warsaw.
+
+**Wersje.** `vilda_home_gabinet_start.js` 28, `vilda_home_gabinet_start.css` 20 (pakiet UI wizyt przebudowany); SW 1.1.726 → 1.1.727.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
 **Zgłoszenie (2026-09-29).** Test `tests/e2e/powloka-przelaczanie-paneli.spec.mjs` (`:147`, `:172`, oba z P-POWLOKA-PANELE)
