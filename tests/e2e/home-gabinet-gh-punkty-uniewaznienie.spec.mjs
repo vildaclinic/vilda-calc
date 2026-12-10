@@ -9,7 +9,8 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
-  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, encounter, visitRow, finishVisit, openEdit, openTreatment, quiet, measure
+  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, encounter, visitRow, finishVisit, openEdit, openTreatment, quiet, measure,
+  showGhBlock
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -300,6 +301,8 @@ test.describe('telefon', () => {
     await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
     await expect(frame.locator(NATIVE)).toBeVisible();
     await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
+    // Od zakładek karty GH (P-GH-WYDANIE-KARTA, decyzje 2026-12-09) blok punktów jest w zakładce „Punkty leczenia”.
+    await showGhBlock(frame, 'Punkty leczenia');
     const block = frame.locator(BLOCK);
     await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
     await block.locator('tbody tr[data-gh-point-id="fikc-uw-3"] .vpt-ghp-edit').click();
