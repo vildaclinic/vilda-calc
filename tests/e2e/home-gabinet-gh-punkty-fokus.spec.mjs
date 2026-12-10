@@ -23,7 +23,7 @@ const logFocus = frame => frame.evaluate(() => {
   document.addEventListener('focusin', event => {
     const a = event.target;
     log.push({ t: Math.round(performance.now() - t0), tag: a.tagName, name: a.getAttribute('aria-label') || (a.textContent || '').trim().slice(0, 80),
-      key: a.dataset ? a.dataset.ghPointKey || null : null, inDialog: !!a.closest('#vhomeGhPointDialog') });
+      key: a.dataset ? a.dataset.ghPointKey || null : null, inDialog: !!a.closest('#vhomeGhPointDialog'), inBlock: !!a.closest('.vpt-ghp') });
   }, true);
 });
 const focusLog = frame => frame.evaluate(() => window.__ghpFokus.slice());
@@ -52,14 +52,18 @@ for (const kanal of ['wizyta', 'poprawka']) {
       await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 20_000 })
         .toEqual(['fikc-fok-1', 'fikc-fok-2']);
     } else expect((await visitRows(frame, id))[0].points.map(p => p.id)).toEqual(['fikc-fok-1', 'fikc-fok-2']);
+    // Po zapisie wizyty Karta przebudowuje się jeszcze (ponowne wczytanie leczenia, nowa karta GH): fokus wraca z pamięci bloku
+    // — test czeka, aż się ustali na statusie albo fokusie zapasowym bloku.
+    await expect.poll(() => frame.evaluate(() => document.activeElement.matches('.vpt-ghp .vpt-ghp-status, .vpt-ghp [data-gh-points-focus]')),
+      { timeout: 15_000 }).toBe(true);
     const log = await focusLog(frame);
     // Po kliknięciu w pasku: żadnego fokusu na „Edytuj” (ani usuniętego, ani innego punktu); pierwszy fokus poza oknem —
-    // nagłówek albo status bloku.
+    // nagłówek albo status bloku; każdy fokus poza oknem — w bloku punktów (nigdy inna kontrolka strony).
     expect(log.filter(x => x.key || /^Edytuj/.test(x.name)), JSON.stringify(log)).toEqual([]);
     const first = log.find(x => !x.inDialog);
     expect(first, JSON.stringify(log)).toBeTruthy();
     expect(['H5', 'P']).toContain(first.tag);
-    expect(await frame.evaluate(() => document.activeElement.matches('.vpt-ghp .vpt-ghp-status, .vpt-ghp [data-gh-points-focus]'))).toBe(true);
+    expect(log.filter(x => !x.inDialog && (!x.inBlock || !['H5', 'P'].includes(x.tag))), JSON.stringify(log)).toEqual([]);
   });
 }
 
