@@ -122,6 +122,8 @@ Okno wyboru to `<dialog id="vhomePatientTreatmentChooser">` z nazwą
 i Shift+Tab krążą w oknie, Esc i „Zamknij wybór leczenia” zamykają tylko to okno
 i wracają na „Dodaj leczenie”. Po „Inne leczenie” formularz otwiera się tak, jakby
 wywołał go „Dodaj leczenie”, więc po jego zamknięciu fokus wraca na ten przycisk.
+W Karcie w Gabinecie „Dodaj leczenie” bywa pozycją menu „⋯” (P-LECZENIE-WARIANT-A,
+niżej) — wtedy fokus wraca na „⋯”.
 Na telefonie okno jest wyśrodkowane nad dolnym menu powłoki.
 
 Sekcję GH karmi gospodarz Karty (`vilda_home_patient_native.js`) opcją
@@ -148,8 +150,9 @@ dawek i niczego nie zapisuje.
   Na telefonie pasek zakładek przewija się w bok tylko w sobie. Bez panelu z gniazdami (pierwsze punkty w otwartej wizycie, panel
   bez przełącznika) bloki stoją pod panelem, z tytułami. Stopka: „Przejdź do DocPro”; tam, gdzie
   bloku dawki nie ma (Karta w oknie, pacjent bez punktów), także „Dawkę oblicza się
-  w DocPro.”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną
-  z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje w „Monitorowaniu leczenia”.
+  w DocPro.”. Leczenie GH jest też pozycją listy leczeń (w Karcie w Gabinecie — przełącznika
+  leczeń, „rhGH”), wyprowadzoną z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje
+  w „Monitorowaniu leczenia”.
 - Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym (nagłówek
   „Nie zapisano jeszcze punktów leczenia.”, „Włącz leczenie z tej wizyty”, stopka
   z „Przejdź do DocPro” i „Anuluj”). Stan nie jest zapisywany; „Anuluj” (dopóki lista
@@ -159,6 +162,50 @@ dawek i niczego nie zapisuje.
   przekazuje otwartą wizytę albo pokazuje dotychczasowy komunikat.
 
 Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
+
+### Układ zakładki „Leczenie” w Karcie w Gabinecie (P-LECZENIE-WARIANT-A)
+
+Decyzja właściciela z 2026-12-10: makieta „Wariant A” (komputer, telefon i plansza stanów;
+plik makiety poza repozytorium) ze szczegółami 1–6 z zestawienia przed i po. Zmiana dotyczy
+tylko układu kompaktowego modułu (`compact: true`, Karta w Gabinecie); Karta w oknie
+i dotychczasowa Karta w `vilda_auth_ui.js` zostają bez zmian. Zapisy, okna edycji, sekcja GH
+i jej panel są te same — zmienia się tylko, gdzie stoją.
+
+- **Linia rozpoznań** zamiast sekcji „Rozpoznania” z przyciskami: etykieta „Rozpoznanie”
+  (przy kilku „Rozpoznania”), chip na każde rozpoznanie (kod, nazwa, „· data”, przy
+  zamkniętym „· zamknięte · data”) i przycisk „⋯” (44 × 44 px). Chip otwiera to samo okno
+  co dawne „Edytuj” — edycja w wizycie z datą rozpoznania, jak dotąd. Bez rozpoznań:
+  „nie uzupełniono” i widoczny przycisk „Dodaj rozpoznanie”. Pod linią — jak dotąd — zdanie
+  o siatkach Zemel 2015, gdy rozpoznanie je wybiera.
+- **Menu „⋯”** (`role="menu"`): „Dodaj rozpoznanie”, „Edytuj rozpoznanie …” z dopiskiem
+  „zmiana w wizycie z …” dla każdego rozpoznania, separator, „Dodaj leczenie”. Strzałki,
+  Home i End przechodzą po pozycjach, Esc zamyka menu (nie Kartę) i wraca na „⋯”, Tab i klik
+  obok zamykają je bez przenoszenia fokusu. Okno otwarte z menu oddaje fokus „⋯”.
+  Menu jest zawsze, gdy „Dodaj leczenie” nie stoi na widoku (są rozpoznania, leczenia albo
+  panel „Monitorowania leczenia”); u pacjenta bez żadnych zapisów oba przyciski są widoczne.
+- **Przełącznik leczeń** zamiast kafli z „Przebiegiem”, gdy leczeń jest co najmniej dwa
+  (`role="tablist"`, strzałki w lewo i w prawo przenoszą fokus): aktywne mają własne
+  pozycje z kropką stanu, zakończone — jedną „Zakończone (n)”, a przy n > 1 drugi rząd
+  z ich nazwami. Leczenie GH ma w przełączniku nazwę „rhGH”, inne — swój tytuł (za długi
+  skraca wielokropek). Wybór zostaje przy przejściu na inną zakładkę Karty (jak dotąd
+  `selectedTreatmentId`). Przy jednym leczeniu przełącznika nie ma.
+- **Wybrane leczenie** stoi pod przełącznikiem. Leczenie inne niż GH: nagłówek z tytułem,
+  stanem („Aktywne” / „Zakończone”), metodą, „od <data>” (zakończone: „<początek>–<koniec>”)
+  i liczbą wpisów (bez „0 wpisów”), dalej to, co dotąd otwierał „Przebieg”. Sekcja GH
+  przy wyborze innego leczenia jest schowana (`hidden`), nie usunięta — jej panel, wybrana
+  zakładka i wykres „Trend dawki” zostają. Nagłówek sekcji GH ma stan i dopisek
+  „od <wiek Włączenia>” z dawnego kafla.
+- **Pacjent bez leczenia** (bez panelu „Monitorowania leczenia”): „Nie zapisano jeszcze
+  leczenia.” z widocznym „Dodaj leczenie”.
+- **Telefon** (do 680 px): chip rozpoznania bez daty i bez etykiety, w jednym wierszu z „⋯”;
+  przełącznik w jednym rzędzie przewijanym w bok tylko w sobie.
+
+Pomiar przed i po (fikcyjny pacjent, jedno rozpoznanie i rhGH): na komputerze 1440 × 900
+kafel GH zaczyna się 272 px wyżej (570 → 298 px od góry okna), na laptopie 1366 × 768
+widać go w całości (było 63%), na telefonie połowę (było 0%); nad kaflem jeden przycisk
+działań („⋯”) zamiast czterech; zakładka niższa o 40% (662 → 394 px). Testy:
+`tests/e2e/home-leczenie-wariant-a.spec.mjs`, `home-leczenie-wariant-a-mobile.spec.mjs`;
+pomocniki działań dla pozostałych testów: `tests/support/leczenie-dzialania.mjs`.
 
 ### Punkty leczenia GH w Karcie (P-GH-DO-KARTY, etap 4a, raty 2 i 3 — P-GH-PUNKTY-KARTA)
 

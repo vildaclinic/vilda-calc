@@ -12,6 +12,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { treatmentAdd } from '../support/leczenie-dzialania.mjs';
 import { chooseGhTab, editVisitFromHeader, fill, modulZDecyzja, openEdit, openRetro, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
@@ -143,7 +144,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
 
   const block = frame.locator(BLOCK), section = frame.locator(GH);
   await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
-  await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+  await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
   await expect(block.locator('.vpt-ghp-title')).toHaveText('Punkty leczenia');
   await expect(block.locator('.vpt-ghp-meta')).toContainText('4 punkty leczenia · najnowsze na górze');
   await expect(block.locator('tbody tr')).toHaveCount(3);
@@ -247,7 +248,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
 
   // One point per age month: the button stays disabled with its reason; the effective list is the working one.
   const blockAfter = frame.locator(BLOCK);
-  await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 5 punktów leczenia');
+  await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 5 punktów leczenia');
   await expect(blockAfter.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
   await expect(blockAfter.getByRole('button', { name: 'Dodaj punkt z tej wizyty' }))
     .toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
@@ -310,7 +311,7 @@ test('lista robocza niezgodna z dokumentem: blok nie dodaje punktu, okno odmawia
   await expect(frame.locator(`${BLOCK} .vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip`)).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
   // The list and header keep the shown version.
-  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
   await expect(frame.locator(`${BLOCK} tbody`)).not.toContainText('8 l. 1 mies.');
   const saved = await frame.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId))
     .map(row => (row.payload.ghTherapyPoints || []).map(p => p.id)), id);
@@ -344,7 +345,7 @@ test('lista robocza niezgodna z dokumentem: kopie dokumentu zgodne między sobą
   await expect(frame.locator(`${BLOCK} .vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip`)).toHaveText(otherList);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription(otherList);
-  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
   expect(await rowIds(frame)).toEqual(['fikc-karta-4', 'fikc-karta-3', 'fikc-karta-2']);
   const saved = await frame.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId))
     .map(row => (row.payload.ghTherapyPoints || []).map(p => p.id)), id);
@@ -676,7 +677,7 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
   await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', 'fikc-karta-docpro');
   await expect(block.locator('tbody tr.is-this-visit')).toContainText('160,4 cm · 47,1 kg');
   await expect(block.locator('[data-gh-points-measure-differs]')).toHaveText('Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.');
-  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 5 punktów leczenia');
+  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 5 punktów leczenia');
 
   // The table layout follows the block's width (container, 800 px), not the window's. 1440 px: columns as R1/R4, every
   // cell on one line, also with the „ta wizyta” badge. 1280, 1024 and 820 px (narrow block next to the workspace panel):
@@ -864,7 +865,7 @@ test('komunikat pod oknem modalnym Karty (wybór leczenia): czytnik go nie słys
   await startDeliveryLog(frame);
   await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
   await expect(frame.locator(DIALOG)).toHaveCount(0);
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).first().click();
+  await treatmentAdd(frame, TREATMENT, 'new-therapy');
   const chooser = frame.locator('dialog[open]');
   await expect(chooser).toHaveCount(1);
   const text = 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.';
@@ -1043,8 +1044,9 @@ test('komunikat urwany przebudową Karty: po kliknięciu poza blokiem nie wraca 
 });
 
 test('przewinięcie kółkiem zaraz po „Zapisz punkt”: przebudowa Karty i komunikat nie cofają strony', async ({ page }) => {
-  // Bloki w zakładkach (decyzje 2026-12-09) stoją wyżej niż pod kaflami — niższe okno, żeby blok był poniżej pierwszego ekranu.
-  await page.setViewportSize({ width: 1440, height: 600 });
+  // Bloki w zakładkach (decyzje 2026-12-09) stoją wyżej niż pod kaflami, a od P-LECZENIE-WARIANT-A kafel GH stoi zaraz pod
+  // linią rozpoznań — niższe okno, żeby blok był poniżej pierwszego ekranu.
+  await page.setViewportSize({ width: 1440, height: 400 });
   const { frame, id } = await setupWith(page, { points: POINTS });
   const visitId = await newVisitWithMeasurement(frame, id);
   await openTreatment(frame);
@@ -1269,10 +1271,11 @@ test('pacjent bez punktów (R6): Włączenie z tej wizyty — zakres programu, �
   expect((await visitRow(frame, id, visitId)).points[0]).toMatchObject({ type: 'start', age: [13, 5], program: 'SNP',
     drug: 'Omnitrope 10 mg', doseAbs: 0.7, weight: 47, height: 160.4 });
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Włączenie leczenia” (13 l. 5 mies., 0,7 mg/d). Wskaźniki przeliczone.');
-  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 1 punkt leczenia');
+  await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 13 l. 5 mies. · 1 punkt leczenia');
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'wizyta');
   await expect(frame.locator(`${GH} .vpt-gh-footer`).getByRole('button', { name: 'Anuluj', exact: true })).toHaveCount(0);
-  await expect(frame.locator(`${TREATMENT} .vpt-gh-card`)).toHaveCount(1);
+  // P-LECZENIE-WARIANT-A: jedno leczenie — bez kafla na liście; stan stoi w nagłówku sekcji GH.
+  await expect(frame.locator(`${GH} .vpt-title-row .vpt-badge`)).toHaveText('Aktywne');
 });
 
 test('wznowienie (K6): kurs zakończony w programie ZT → domyślnie Włączenie, program i preparat poprzedniego kursu, dawka pusta', async ({ page }) => {
