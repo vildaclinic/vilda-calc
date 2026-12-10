@@ -5544,3 +5544,27 @@ Polecenie właściciela (2026-12-09): poprawić czas wczytywania Karty pacjenta,
 ```
 
 `vilda_patient_documents.js` jest czytelnym źródłem: `publish()` przechodzi przez `VildaHtml.refreshResult('patient-documents-state', …)` (dawna treść to `publishNow()`), a `readiness()` przekazuje odczytany kontekst widocznego formularza do `owner(false, context)`. Strażnicy: `tests/unit/patient-documents.test.mjs` (blok P-KARTA-DOKUMENTY-RAZ) i `tests/e2e/karta-lustro-raz.spec.mjs` (`app.html`, `index.html`). Wersje: `npm run podbij-wersje`. `vilda_auth_ui.js` bez zmian, więc warstwy łańcucha dowodowego Karty nie przelicza się.
+
+## Łatka P-MENU-CHIP-BEZ-ZMIAN — chip pacjenta bez pozornych zapisów (`vilda_chrome.js` 398 → 399, SW 1.1.728, 2026-12-10, polecenie właściciela)
+
+Polecenie właściciela (2026-12-10): „zrób odświeżanie menu przy otwarciu karty”, po zestawieniu zysku przed i po: „Wdrażaj.”. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-MENU-CHIP-BEZ-ZMIAN. Zmiana wprost w artefakcie, bez ponownej minifikacji.
+
+```js
+// vilda_chrome.js — odświeżenie chipu pacjenta (Cm_patientChipRefresh, wołane z C()):
+//    było:  var a=e.querySelector(".chip-label");a&&(a.style.display=r.VildaGuestMode===!0?"none":"");
+//    jest:  var a=e.querySelector(".chip-label"),display=r.VildaGuestMode===!0?"none":"";a&&a.style.display!==display&&(a.style.display=display);
+//    było:  if(!i||!i.name){Q({hasPatient:!1}),e.classList.add("is-empty"),e.classList.remove("has-patient");var d=e.querySelector(".chip-icon");
+//           d&&(d.innerHTML=Se),t.textContent="Brak",n&&(n.textContent="—"),X="";return}
+//    jest:  if(!i||!i.name){Q({hasPatient:!1});var d=e.querySelector(".chip-icon");if(!(e.classList.contains("is-empty")&&!e.classList.contains("has-patient")
+//           &&(!d||d.innerHTML===Cm_chipEmptyIcon())&&t.textContent==="Brak"&&(!n||n.textContent==="—")&&X==="")){…dawne zapisy bez zmian…}X="";return}
+//    było:  Q({hasPatient:!0}),e.classList.remove("is-empty"),e.classList.add("has-patient");var c=e.querySelector(".chip-icon");c&&(c.textContent=J(i.name));
+//           …var p=v.join(" \xB7 ");t.textContent=i.name,n&&(n.textContent=p),X=v.join("|")
+//    jest:  Q({hasPatient:!0});var c=e.querySelector(".chip-icon"),initials=J(i.name);…var p=v.join(" \xB7 "),key=v.join("|");
+//           if(!(e.classList.contains("has-patient")&&!e.classList.contains("is-empty")&&(!c||c.textContent===initials)&&t.textContent===i.name
+//           &&(!n||n.textContent===p)&&X===key)){e.classList.remove("is-empty"),e.classList.add("has-patient");c&&(c.textContent=initials);
+//           t.textContent=i.name,n&&(n.textContent=p)}X=key
+//    nowa funkcja tuż przed Cm_patientChipRefresh: Cm_chipEmptyIcon() — raz zapamiętany innerHTML ikony pustego chipu
+//    po przejściu Se przez parser (przeglądarka zapisuje <path/> jako <path></path>), żeby porównanie było dokładne.
+```
+
+Nazwy z artefaktu: `e` — `#vildaPatientChip`, `t` — `#vildaPatientValue`, `n` — wartość pacjenta w szufladzie menu, `a` — etykieta chipu, `Q` — powiadomienie o stanie pacjenta (wołane jak dotąd przy każdym odświeżeniu), `J` — inicjały, `dt` — wiek tekstem, `Se` — ikona pustego chipu, `X` — klucz ostatniego pacjenta. Gdy coś się różni, biegnie dawna sekwencja zapisów w tej samej kolejności. Gdy wszystko jest już takie, jak byłoby po zapisie, nic się nie zapisuje, więc obserwatory klasy chipu (nagłówek powłoki i źródło zapisu w ramce) nie uruchamiają pełnego `Ch_refreshSaveState`. Cykliczne sprawdzanie co 1,5 s zostaje bez zmian. Strażnicy: `tests/unit/menu-chip-bez-zmian.test.mjs` (kod produkcyjny wycięty z artefaktu) i `tests/e2e/menu-chip-bez-zmian.spec.mjs` (`app.html`, `index.html`). Wersje: `npm run podbij-wersje`. `vilda_auth_ui.js` bez zmian, więc warstw łańcucha dowodowego Karty nie przelicza się.

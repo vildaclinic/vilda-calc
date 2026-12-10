@@ -46728,6 +46728,61 @@ Porównano próbki „przed” i „po”: przy normalnej prędkości 2 przebieg
 - `form-mirror-writer-authority.test.mjs`: 2 z 3. Odwrotny test jest zielony.
 - E2E: 2 z 2 (`app.html` i `index.html`). W jednym zadaniu ponowienia było 36 przebudów podsumowania i 144 odczyty widocznego formularza, a odczyt stylu `#results` biegł w samym zdarzeniu `input` (`{event: 1, frame: 0}`). Po zmianie: 1 przebudowa, 1 odczyt i `{event: 0, frame: 1}`, oba testy zielone.
 
+### P-MENU-CHIP-BEZ-ZMIAN — mniej odświeżeń menu przy otwartej Karcie pacjenta (SW 1.1.728, `vilda_chrome.js` 399, 2026-12-10, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Chip pacjenta, menu i pasek zapisu pokazują to samo co wcześniej. Mniej jest tylko pozornych zapisów do DOM i wywołanych przez nie przebudów menu. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** Po P-KARTA-SZYBCIEJ właściciel wybrał z listy dalszych kroków: „zrób odświeżanie menu przy otwarciu karty” (2026-12-10). Po zestawieniu zysku przed i po: „Wdrażaj.”.
+
+**Pomiar.** Ten sam tymczasowy test Playwright co w P-KARTA-SZYBCIEJ, poza repozytorium, z tym samym fikcyjnym pacjentem i tą samą ścieżką (`app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → 8 zakładek → ponownie 4 zakładki). Doszła jedna miara: 6 s bezczynności przy otwartej karcie po wyciszeniu, przed zakładkami. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersja „przed” to `audyt` 875e1f53 z osobnego `git worktree`. `vilda_chrome.js` nie zmienił się w `audyt` od tego commitu do 87e43e7a, na którym leży ta zmiana. Trzy serie naprzemienne: 5, 6 i 6 par. W dwóch pierwszych „po” biegło zaraz po „przed”, w trzeciej odwrotnie. Razem 17 przebiegów na wersję, Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana z 17 przebiegów na wersję, czterokrotne spowolnienie procesora, czasy w ms.
+
+| Miara | Przed (`audyt` 875e1f53) | Po | Zmiana |
+|---|---|---|---|
+| Praca głównego wątku przez 6 s bezczynności przy otwartej karcie | 266 | 69 | −74% |
+| w tym style i układ | 64 | 2 | −97% |
+| Łączna praca głównego wątku od kliknięcia do wyciszenia (`TaskDuration`) | 6615 | 6028 | −9% |
+| w tym skrypt (`ScriptDuration`) | 3876 | 3325 | −14% |
+| w tym style i układ (`RecalcStyleDuration` + `LayoutDuration`) | 1456 | 1270 | −13% |
+| Zadanie ponowienia lustra pól (ok. 3,2 s po wczytaniu) | 657 | 451 | −31% |
+| Od kliknięcia wiersza do pokazania karty | 4526 | 4737 | w granicach rozrzutu |
+| Najdłuższe pojedyncze zadanie od kliknięcia do wyciszenia | 1070 | 1057 | bez zmian |
+| Pierwsze wejście na 8 zakładek: praca od kliknięcia do wyciszenia | 2371 | 2328 | −2%, w granicach rozrzutu |
+| Ponowne wejście na 4 zakładki: to samo | 654 | 540 | −17% |
+| Liczba przeliczeń stylów przy zakładkach | 185 | 166 | −10% |
+
+Liczba przeliczeń układu i liczba węzłów DOM przy zakładkach są takie same. W dwóch pierwszych seriach zakładki „po” wychodziły nieco gorzej, w trzeciej, z odwróconą kolejnością, lepiej (−22% i −35%). Kolejność pomiaru wpływa więc na wynik zakładek mocniej niż sama zmiana. Uczciwy wniosek: zakładki zyskują najwyżej trochę, główny zysk to brak pracy w tle przy otwartej karcie.
+
+Osobny przebieg z licznikiem wywołań (ten sam scenariusz, czterokrotne spowolnienie): pełne `Ch_refreshSaveState` przy otwarciu wołało się przed zmianą 187 razy (powłoka 123, ramka 64, razem ok. 0,97 s), po zmianie 131 razy (85 + 46, ok. 0,45 s). Wywołań z obserwatorów chipu było 76, po zmianie 20. Przed zmianą odświeżenia trwały co 0,75–1,5 s przez cały czas otwartej karty. Po zmianie ostatnie jest ok. 6,2 s po kliknięciu.
+
+**Przyczyna.** `Cm_patientChipRefresh` w `vilda_chrome.js` (wołane przez `C()`) przy każdym wywołaniu robiło `classList.add`/`classList.remove` na chipie pacjenta i przepisywało jego teksty, nawet gdy nic się nie zmieniało. Przeglądarka zapisuje atrybut `class` także bez zmiany wartości. Obserwatory atrybutów chipu w powłoce (nagłówek, `#vildaPatientChip`) i w ramce (źródło stanu zapisu, `Ch_saveObserver`) dostawały wtedy rekord i uruchamiały pełne `Ch_refreshSaveState`. To z kolei przelicza przycisk „Wyczyść” z wymuszonym układem (`getComputedStyle`, `getClientRects`) i akcje nawigacji (`querySelectorAll`). `C()` biegnie przy każdym `input`/`change` pól imienia, wieku, miesięcy i płci, czyli dziesiątki razy przy wczytaniu wizyty. Biegnie też z `setInterval` co 1,5 s. Jego warunek porównuje surowy klucz pól (`name|age|ageMonths|sex`) z kluczem sformatowanym (`imię|7 l. 3 mies.|♀`), więc nigdy się nie zgadza i `C()` biegnie przez cały czas otwartej karty.
+
+**Zmiana.** `vilda_chrome.js` 398 → 399. `Cm_patientChipRefresh` najpierw sprawdza, czy chip, ikona, wartość, wartość w szufladzie menu i klucz `X` są już dokładnie takie, jakie byłyby po zapisie. Jeśli tak, nic nie zapisuje. Jeśli cokolwiek się różni, biegnie dawna sekwencja zapisów w tej samej kolejności. Etykieta chipu (tryb gościa) dostaje styl tylko wtedy, gdy jest inny. Powiadomienie `Q({hasPatient})` jest wołane przy każdym odświeżeniu jak dotąd. Dla pustego chipu porównanie ikony używa raz zapamiętanego wyniku parsera (`Cm_chipEmptyIcon`), bo przeglądarka zapisuje `<path/>` jako `<path></path>`. Szczegóły w `docs/ZRODLA_ARTEFAKTOW.md`, P-MENU-CHIP-BEZ-ZMIAN.
+
+**Czego nie zmieniono i dlaczego.**
+
+- *Cykliczne sprawdzanie chipu co 1,5 s z porównaniem kluczy w dwóch formatach.* Po zmianie takie odświeżenie niczego nie zapisuje, więc kosztuje tylko odczyt kilku pól. Usunięcie interwału albo zmiana jego warunku mogłyby zmienić zachowanie w rzadkich sytuacjach (zmiana pól bez zdarzenia), więc zostaje.
+- *Pozostałe źródła `Ch_refreshSaveState`* (zdarzenia własne, obserwator `#appPanes`, `Cm_scheduleClear`). Są to odświeżenia po rzeczywistych zmianach stanu. Wcześniej sprawdziłem scalanie mikrozadań (P-KARTA-SZYBCIEJ), zysk był za mały.
+
+**Dowód równoważności.** Test pomiarowy z opcją zrzutu zapisał stan końcowy w dwóch chwilach: po otwarciu karty (po lustrze pól i wyciszeniu) oraz po przejściu wszystkich zakładek. Zrzut obejmował to samo co w P-KARTA-SZYBCIEJ: HTML `#results`, `#currentSummaryCard`, `#vhomePatientOverview` i `#vhomeGabinetHeader`, rekord `captureCurrentUserDataReadOnly()`, wartości pól, `VildaPatientDocuments.getState()`, stan przycisku pomocy i `sessionStorage`. Doszły chip pacjenta, szuflada menu, pigułka stanu zapisu i przyciski menu w powłoce. Przy normalnej prędkości porównano 2 przebiegi „przed” i 2 „po” w obu chwilach. Wszystkie 12 porównań „przed”/„po” było identycznych, po tej samej normalizacji znaczników czasu i losowych identyfikatorów.
+
+**Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne).**
+
+1. Chip z pacjentem „Zosia Fikcyjna”, 7 l. 3 mies., dziewczynka. Akcja: sześć kolejnych odświeżeń z tymi samymi danymi. Oczekiwane: zero zapisów do DOM, wartość „Zosia Fikcyjna”, w szufladzie „Zosia Fikcyjna · 7 l. 3 mies. · ♀”, klucz `Zosia Fikcyjna|7 l. 3 mies.|♀`, `Q({hasPatient:true})` sześć razy.
+2. Ten sam chip, potem inny pacjent. Oczekiwane: dawne zapisy w dawnej kolejności (klasy, ikona, wartość, szuflada).
+
+**Strażnicy.**
+
+- `tests/unit/menu-chip-bez-zmian.test.mjs`, nowy, 4 testy na kodzie wyciętym z artefaktu:
+  - ten sam pacjent: zero zapisów, ten sam stan, `Q` przy każdym odświeżeniu;
+  - inny pacjent: dawne zapisy w dawnej kolejności;
+  - pusty chip: ikona zapisana raz, kolejne odświeżenia bez zapisów;
+  - tryb gościa: styl etykiety zapisany raz.
+- `tests/e2e/menu-chip-bez-zmian.spec.mjs`, nowy, 2 testy (`app.html`, `index.html`). Otwiera fikcyjnego pacjenta z Gabinetu, czeka na wyciszenie i liczy przez 4 s zapisy atrybutu `class` chipu pacjenta w powłoce i w ramce. Oczekiwane: zero, chip z pacjentem. Test nie mierzy czasu.
+
+**Zmierzone czerwone** na `audyt` 875e1f53: test jednostkowy 4 z 4. E2E 2 z 2: w ciągu 4 s chip dostał 6 pozornych zapisów klasy w powłoce i 4 w ramce. Po zmianie wszystkie testy są zielone.
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,
