@@ -5545,7 +5545,37 @@ Polecenie właściciela (2026-12-09): poprawić czas wczytywania Karty pacjenta,
 
 `vilda_patient_documents.js` jest czytelnym źródłem: `publish()` przechodzi przez `VildaHtml.refreshResult('patient-documents-state', …)` (dawna treść to `publishNow()`), a `readiness()` przekazuje odczytany kontekst widocznego formularza do `owner(false, context)`. Strażnicy: `tests/unit/patient-documents.test.mjs` (blok P-KARTA-DOKUMENTY-RAZ) i `tests/e2e/karta-lustro-raz.spec.mjs` (`app.html`, `index.html`). Wersje: `npm run podbij-wersje`. `vilda_auth_ui.js` bez zmian, więc warstwy łańcucha dowodowego Karty nie przelicza się.
 
-## Łatka P-MENU-CHIP-BEZ-ZMIAN — chip pacjenta bez pozornych zapisów (`vilda_chrome.js` 398 → 399, SW 1.1.728, 2026-12-10, polecenie właściciela)
+## Łatka P-GH-WSKAZNIKI, etap 4c-2 — tabela wskaźników punktów GH, kolor kafla tempa i zdanie B.64 w Karcie (`vilda_auth_ui.js`, `vilda_auth_ui.css`, `vilda_gh_response_b64.js` 3, 2026-12-09, decyzje właściciela z makiety etapu 4c)
+
+Decyzje właściciela (2026-12-09): „1–14 według rekomendacji” ze zmianą pyt. 12 (kolory kafla tempa), 9a, 12a, „12b według rekomendacji”; plan `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela i wskaźniki”; opis kliniczny `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI, „Na ekranie (4c-2)”. Karta liczy wskaźniki z czytelnego modułu `vilda_gh_wskazniki.js` (PR 4c-1), a zdanie B.64 z `vilda_gh_response_b64.js`. Zmiana wprost w artefakcie, bez ponownej minifikacji: skrypt łatki `patch_auth.py` z czytelnym blokiem `kw_blok.js` (na bazie `origin/audyt` f34f52d8), każda kotwica występuje dokładnie raz.
+
+```js
+// vilda_auth_ui.js — część zminifikowana, kl (panel „Analizy” GH):
+// 1. kafel tempa:  było  var F=null,S=null,Tq=i.VildaTempoWzrastania; … k.push(fe(F!=null&&!(Fo&&Fo.krotki)?"good":"","Tempo wzrastania",…,S));
+//                  jest  /* P-GH-WSKAZNIKI … */var Kw=Kw_policz(t,a,n,o),Kt=Kw_kafelTempa(Kw),F=Kt.v,S=Kt.sub;k.push(fe(Kt.cls,"Tempo wzrastania",Kt.tekst,F!=null?"cm/rok":"",S));
+// 2. Kl_wy.tempo=F!=null?Kt.tekst+" cm/rok":""          (pasek leczenia — ta sama liczba co kafel)
+// 3. tempoV:Kt.tekst                                     („Przegląd”)
+// 4. tempoCls:Kt.cls,b64:Kw&&Kw.b64||null                (kolor kafla „Przeglądu” i zdanie B.64 pod kaflami)
+// 5. po e("div",{class:"vilda-gha-grid"},k)];  →  C=C.concat(Kw_sekcja(Kw,Kl_wy&&Kl_wy.pid));   (tabela i zdanie pod „Wzrastaniem”)
+// 6. notka panelu: „Tempo — od ostatniego punktu wstecz do najbliższego punktu oddalonego o co najmniej 6 mies. (180 dni
+//    programu B.64); bez takiego punktu tempa nie ma.” (było: „…przy krótszym odstępie liczone z ostatniego odcinka…”)
+// vilda_auth_ui.js — części czytelne:
+// 7. Kg_grupa: panel: tryb ? { karta: true, pid: o.patientId } : { pid: o.patientId }   (pamięć widoku tabeli na pacjenta)
+// 8. Kg_karta: var przeglad = e("div", {}, [Kg_kafelki(pods, prz), Kw_zdanie(prz && prz.b64)]);
+// 9. Kg_zapomnij: także delete Kw_widoki[patientId]; Kg_nowePrzyjecie: także Kw_widoki = {};
+// 10. nowy czytelny blok P-GH-WSKAZNIKI przed function Pl(t,a,Kg_o){ — Kw_WIDOKI, Kw_widoki, Kw_policz, Kw_tempo, Kw_sds,
+//     Kw_odWiersza, Kw_kafelTempa, Kw_zdanie, Kw_punktow, Kw_opis, Kw_komorka, Kw_wiersze, Kw_sekcja, Kw_licznik.
+//     Kurs bez punktu Włączenia: przycisk widoku „Zmiana od 1. punktu” zamiast „Zmiana od włączenia” (Kw_sekcja, maStart).
+// vilda_auth_ui.css — nowy rozdział „P-GH-WSKAZNIKI, etap 4c-2”: kolory kafla tempa (.tempo-danger|warning|primary,
+//    .vilda-kg-kafel--tempo-*), .vilda-kw-b64, .vilda-kw-* (przełącznik, tabela bez ramek i pasków motywu, telefon ≤ 560 px).
+// vilda_gh_response_b64.js — VERSION '2' → '3'; ponizej = Number(v.toFixed(1)) < PROG_CM_ROK (12a, Karta i DocPro).
+// Strony z Kartą (app, index, kalkulator-klirens, notatki, subskrypcja, terminarz, ustawienia): <script defer> dla
+//    vilda_gh_wskazniki.js i vilda_gh_response_b64.js po vilda_trajectory_analysis.js; docpro.html — tylko vilda_gh_wskazniki.js.
+```
+
+**Granice.** Monitor DocPro (`gh_therapy_monitor.js`) bez zmian — liczy jak dotąd, z krótkimi odstępami; zmienia się w nim tylko zdanie B.64 (12a) przez wspólny moduł. Silnik tempa Karty dla innych kafli (`VildaTempoWzrastania` poza GH) bez zmian. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3. Bez modułu wskaźników (strona bez skryptu) kafel tempa „—”, bez tabeli i zdania. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-WSKAZNIKI (etap 4c-2)”), `tests/unit/tempo-gh-porownanie.test.mjs`, `tests/unit/gh-odpowiedz-b64.test.mjs`; E2E `karta-gh-tempo-krotki-odstep`, `karta-gh-bez-punktu-wlaczenia`, `karta-leczenie*`. Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/update-clinical-workspace-base.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
+
+## Łatka P-MENU-CHIP-BEZ-ZMIAN — chip pacjenta bez pozornych zapisów (`vilda_chrome.js` 399 → 400, SW 1.1.729, 2026-12-10, polecenie właściciela)
 
 Polecenie właściciela (2026-12-10): „zrób odświeżanie menu przy otwarciu karty”, po zestawieniu zysku przed i po: „Wdrażaj.”. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-MENU-CHIP-BEZ-ZMIAN. Zmiana wprost w artefakcie, bez ponownej minifikacji.
 

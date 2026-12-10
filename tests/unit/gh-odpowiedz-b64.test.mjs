@@ -44,7 +44,20 @@ describe('Ocena względem progu', () => {
 
   it('granica: 2,0 cm/rok NIE jest „poniżej 2 cm/rok"', () => {
     expect(B.ocen({ tempoCmRok: 2, oknoLat: 1 }).ponizejProgu).toBe(false);
-    expect(B.ocen({ tempoCmRok: 1.99, oknoLat: 1 }).ponizejProgu).toBe(true);
+    expect(B.ocen({ tempoCmRok: 1.94, oknoLat: 1 }).ponizejProgu).toBe(true);
+  });
+
+  it('decyzja 12a (P-GH-WSKAZNIKI, 2026-12-09): próg na liczbie widocznej — 1,95–1,99 to „2,0”, nie poniżej progu', () => {
+    // Do wersji 2 tempo 1,97 dawało zdanie „2,0 cm/rok — poniżej progu 2 cm/rok”.
+    for (const v of [1.951, 1.97, 1.99]) { // 1.95 w zapisie binarnym to 1,9499… — toFixed(1) daje „1,9” (poniżej)
+      const w = B.ocen({ tempoCmRok: v, oknoLat: 1 });
+      expect(w.ponizejProgu).toBe(false);
+      expect(w.tekst).toMatch(/wynosi 2,0 cm\/rok \(z 12 mies\.\) — powyżej progu 2 cm\/rok/);
+    }
+    const w = B.ocen({ tempoCmRok: 1.949, oknoLat: 1 });
+    expect(w.ponizejProgu).toBe(true);
+    expect(w.tekst).toMatch(/wynosi 1,9 cm\/rok \(z 12 mies\.\) — poniżej progu 2 cm\/rok/);
+    expect(B.VERSION).toBe('3');
   });
 
   it('tempo ujemne (utrata wzrostu z błędu pomiaru) też jest poniżej progu', () => {

@@ -16,11 +16,16 @@
  * werdyktu — kryterium formalne programu nie jest stosowane do tempa przeliczonego z okresu
  * krotszego, niz program przewiduje; modul mowi, ze nie zastosowal kryterium, i dlaczego.
  * `ocenOstatni` bierze ostatni punkt z oknem >= 180 dni; gdy zadnego nie ma — odmowa.
+ *
+ * PROG NA LICZBIE WIDOCZNEJ (P-GH-WSKAZNIKI, decyzja wlasciciela 12a z 2026-12-09, wersja 3):
+ * tempo porownujemy z progiem 2 cm/rok po zaokragleniu do 0,1 — tak, jak stoi w zdaniu („2,0 cm/rok”).
+ * Do wersji 2 tempo 1,95–1,99 dawalo zdanie „2,0 cm/rok — ponizej progu 2 cm/rok”. Ta sama regula
+ * w DocPro i w Karcie pacjenta (kolor kafla tempa, vilda_gh_wskazniki.js kolorTempa).
  */
 (function (w) {
   'use strict';
 
-  var VERSION = '2';
+  var VERSION = '3';
 
   var PROG_CM_ROK = 2;        // B.64, kryteria wylaczenia
   var OKNO_PROGRAMU_LAT = 0.5; // B.64, monitorowanie co 180 dni
@@ -82,7 +87,8 @@
       };
     }
 
-    var ponizej = v < PROG_CM_ROK;
+    // Decyzja 12a: liczba widoczna (toFixed(1), jak fmt(v, 1) w zdaniu) — 1,95 to „2,0”, czyli nie ponizej progu.
+    var ponizej = Number(v.toFixed(1)) < PROG_CM_ROK;
     var zdanie = 'Tempo wzrastania w trakcie leczenia hormonem wzrostu wynosi '
       + fmt(v, 1) + ' cm/rok';
     if (okno != null) zdanie += ' (z ' + miesiace(okno) + ' mies.)';

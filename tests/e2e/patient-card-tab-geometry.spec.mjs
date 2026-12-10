@@ -98,7 +98,10 @@ async function fixture(page, context, baseURL, shell) {
 
 const phone = devices['iPhone 15 Pro'];
 for (const profile of [
-  { name: 'desktop shell', shell: true, use: { viewport: { width: 1440, height: 1000 } } },
+  // P-GH-WSKAZNIKI, etap 4c-2: „Przegląd” GH kończy zdanie programu B.64 (trzy linie, decyzja właściciela 4 z makiety
+  // etapu 4c), więc krótki widok leczenia jest o 75 px wyższy (914 px przy 884 px obszaru powłoki przy oknie 1000 px).
+  // 1060 px zachowuje założenie profilu: przegląd mieści się bez przewijania, a widok wykresu nadal ma własne przewijanie.
+  { name: 'desktop shell', shell: true, use: { viewport: { width: 1440, height: 1060 } } },
   // P-ROZPOZNANIA, rata 1: the treatment tab now starts with the "Rozpoznania pacjenta" section, so the short
   // treatment overview is one block taller (1004 px with a 1000 px viewport). 1100 px keeps this profile's premise:
   // the overview fits without scrolling while the chart view still needs a scroll owner.

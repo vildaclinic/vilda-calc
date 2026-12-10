@@ -46728,13 +46728,13 @@ Porównano próbki „przed” i „po”: przy normalnej prędkości 2 przebieg
 - `form-mirror-writer-authority.test.mjs`: 2 z 3. Odwrotny test jest zielony.
 - E2E: 2 z 2 (`app.html` i `index.html`). W jednym zadaniu ponowienia było 36 przebudów podsumowania i 144 odczyty widocznego formularza, a odczyt stylu `#results` biegł w samym zdarzeniu `input` (`{event: 1, frame: 0}`). Po zmianie: 1 przebudowa, 1 odczyt i `{event: 0, frame: 1}`, oba testy zielone.
 
-### P-MENU-CHIP-BEZ-ZMIAN — mniej odświeżeń menu przy otwartej Karcie pacjenta (SW 1.1.728, `vilda_chrome.js` 399, 2026-12-10, polecenie właściciela)
+### P-MENU-CHIP-BEZ-ZMIAN — mniej odświeżeń menu przy otwartej Karcie pacjenta (SW 1.1.729, `vilda_chrome.js` 400, 2026-12-10, polecenie właściciela)
 
 **Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Chip pacjenta, menu i pasek zapisu pokazują to samo co wcześniej. Mniej jest tylko pozornych zapisów do DOM i wywołanych przez nie przebudów menu. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
 
 **Polecenie.** Po P-KARTA-SZYBCIEJ właściciel wybrał z listy dalszych kroków: „zrób odświeżanie menu przy otwarciu karty” (2026-12-10). Po zestawieniu zysku przed i po: „Wdrażaj.”.
 
-**Pomiar.** Ten sam tymczasowy test Playwright co w P-KARTA-SZYBCIEJ, poza repozytorium, z tym samym fikcyjnym pacjentem i tą samą ścieżką (`app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → 8 zakładek → ponownie 4 zakładki). Doszła jedna miara: 6 s bezczynności przy otwartej karcie po wyciszeniu, przed zakładkami. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersja „przed” to `audyt` 875e1f53 z osobnego `git worktree`. `vilda_chrome.js` nie zmienił się w `audyt` od tego commitu do 87e43e7a, na którym leży ta zmiana. Trzy serie naprzemienne: 5, 6 i 6 par. W dwóch pierwszych „po” biegło zaraz po „przed”, w trzeciej odwrotnie. Razem 17 przebiegów na wersję, Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+**Pomiar.** Ten sam tymczasowy test Playwright co w P-KARTA-SZYBCIEJ, poza repozytorium, z tym samym fikcyjnym pacjentem i tą samą ścieżką (`app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → 8 zakładek → ponownie 4 zakładki). Doszła jedna miara: 6 s bezczynności przy otwartej karcie po wyciszeniu, przed zakładkami. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersja „przed” to `audyt` 875e1f53 z osobnego `git worktree`. `vilda_chrome.js` nie zmienił się w `audyt` od tego commitu do 87e43e7a, na którym zmianę przygotowano. Późniejsza wersja 399 z `audyt` (P-GH-WSKAZNIKI etap 4c-2) zmienia w nim tylko numery wersji `vilda_auth_ui.js` i `vilda_auth_ui.css` w leniwym stosie, nie chip ani menu. Trzy serie naprzemienne: 5, 6 i 6 par. W dwóch pierwszych „po” biegło zaraz po „przed”, w trzeciej odwrotnie. Razem 17 przebiegów na wersję, Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
 
 Mediana z 17 przebiegów na wersję, czterokrotne spowolnienie procesora, czasy w ms.
 
@@ -46758,7 +46758,7 @@ Osobny przebieg z licznikiem wywołań (ten sam scenariusz, czterokrotne spowoln
 
 **Przyczyna.** `Cm_patientChipRefresh` w `vilda_chrome.js` (wołane przez `C()`) przy każdym wywołaniu robiło `classList.add`/`classList.remove` na chipie pacjenta i przepisywało jego teksty, nawet gdy nic się nie zmieniało. Przeglądarka zapisuje atrybut `class` także bez zmiany wartości. Obserwatory atrybutów chipu w powłoce (nagłówek, `#vildaPatientChip`) i w ramce (źródło stanu zapisu, `Ch_saveObserver`) dostawały wtedy rekord i uruchamiały pełne `Ch_refreshSaveState`. To z kolei przelicza przycisk „Wyczyść” z wymuszonym układem (`getComputedStyle`, `getClientRects`) i akcje nawigacji (`querySelectorAll`). `C()` biegnie przy każdym `input`/`change` pól imienia, wieku, miesięcy i płci, czyli dziesiątki razy przy wczytaniu wizyty. Biegnie też z `setInterval` co 1,5 s. Jego warunek porównuje surowy klucz pól (`name|age|ageMonths|sex`) z kluczem sformatowanym (`imię|7 l. 3 mies.|♀`), więc nigdy się nie zgadza i `C()` biegnie przez cały czas otwartej karty.
 
-**Zmiana.** `vilda_chrome.js` 398 → 399. `Cm_patientChipRefresh` najpierw sprawdza, czy chip, ikona, wartość, wartość w szufladzie menu i klucz `X` są już dokładnie takie, jakie byłyby po zapisie. Jeśli tak, nic nie zapisuje. Jeśli cokolwiek się różni, biegnie dawna sekwencja zapisów w tej samej kolejności. Etykieta chipu (tryb gościa) dostaje styl tylko wtedy, gdy jest inny. Powiadomienie `Q({hasPatient})` jest wołane przy każdym odświeżeniu jak dotąd. Dla pustego chipu porównanie ikony używa raz zapamiętanego wyniku parsera (`Cm_chipEmptyIcon`), bo przeglądarka zapisuje `<path/>` jako `<path></path>`. Szczegóły w `docs/ZRODLA_ARTEFAKTOW.md`, P-MENU-CHIP-BEZ-ZMIAN.
+**Zmiana.** `vilda_chrome.js` 399 → 400. `Cm_patientChipRefresh` najpierw sprawdza, czy chip, ikona, wartość, wartość w szufladzie menu i klucz `X` są już dokładnie takie, jakie byłyby po zapisie. Jeśli tak, nic nie zapisuje. Jeśli cokolwiek się różni, biegnie dawna sekwencja zapisów w tej samej kolejności. Etykieta chipu (tryb gościa) dostaje styl tylko wtedy, gdy jest inny. Powiadomienie `Q({hasPatient})` jest wołane przy każdym odświeżeniu jak dotąd. Dla pustego chipu porównanie ikony używa raz zapamiętanego wyniku parsera (`Cm_chipEmptyIcon`), bo przeglądarka zapisuje `<path/>` jako `<path></path>`. Szczegóły w `docs/ZRODLA_ARTEFAKTOW.md`, P-MENU-CHIP-BEZ-ZMIAN.
 
 **Czego nie zmieniono i dlaczego.**
 
@@ -49539,13 +49539,13 @@ Karta: okno i wpis bez dowiązania, potem punkt z tej wizyty i wpis z dowiązani
 — DocPro N3 (okno „1,40 mg/d”, „47,6 kg”, wpis bez `ghPointId`, rodzaj `change`); wzorzec N1–N2 (12 wpisów) bez zmian.
 Wszystkie dane fikcyjne.
 
-## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa (P-GH-DO-KARTY, etap 4c, PR 4c-1; nowy `vilda_gh_wskazniki.js`, wersja modułu 1, 2026-12-09)
+## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa, tabela w Karcie (P-GH-DO-KARTY, etap 4c, PR 4c-1 i 4c-2; `vilda_gh_wskazniki.js` 1, `vilda_gh_response_b64.js` 3, 2026-12-09)
 
 **Zmiana kliniczna: TAK (reguły przyjęte przez właściciela 2026-12-09: makieta etapu 4c, odpowiedzi „1–14 według
 rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i „12b według rekomendacji”; `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela
-i wskaźniki”). W tym PR bez wpływu na ekran:** moduł nie jest jeszcze ładowany przez żadną stronę. Karta pacjenta
-(tabela wskaźników, kafel tempa, zdanie B.64) przechodzi na niego w PR 4c-2, który dopisze tu skutki na ekranie i podbije
-wersje. Monitor DocPro zostaje bez zmian do etapu 5 (poza 12a, które 4c-2 wprowadzi w Karcie i w DocPro naraz).
+i wskaźniki”). PR 4c-1 — sam moduł, bez wpływu na ekran; PR 4c-2 — Karta pacjenta liczy z niego kafel tempa, tabelę
+wskaźników i zdanie B.64 (skutki na ekranie: „Na ekranie (4c-2)” niżej).** Monitor DocPro zostaje bez zmian do etapu 5,
+poza 12a w zdaniu B.64 (wspólny moduł, Karta i DocPro naraz).
 
 **Co liczy.** `VildaGhWskazniki.policz({ punkty, hsds, mpSds })` — dla każdego punktu GH: hSDS, tempo wzrastania,
 hSDS − mpSDS oraz zmianę każdej z tych wartości od włączenia i od poprzedniego punktu. Kolejność punktów, kursy
@@ -49588,6 +49588,54 @@ wizyty nieregularne i pierwsza kontrola po 4 mies. — różni się tylko tempo,
 z prawdziwego `vilda_gh_response_b64.js`; punkt bez wzrostu; granice koloru; moduł bez silnika tempa i bez reguły
 kursów (bez tempa, jedna grupa — zależności zapisane w `tests/support/load-browser-script.mjs`). Testy nie stanowią
 walidacji klinicznej.
+
+**Na ekranie (4c-2, 2026-12-09).** Karta pacjenta (`vilda_auth_ui.js`, czytelny blok `Kw_*` przed `Pl`; łatka:
+`docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-WSKAZNIKI, etap 4c-2”) ładuje `vilda_gh_wskazniki.js` i `vilda_gh_response_b64.js`
+na stronach z Kartą. Punkty GH grupy (start, kontynuacja, zakończenie) idą do `VildaGhWskazniki.policz` z hSDS jak kafle
+„Analizy” (siatka rekordu) i mpSDS z `VildaTrajectoryAnalysis.buildClinicalContext` (wzrost rodziców — ta sama droga co
+siatki Karty); rysowany jest bieżący kurs (`biezacyKurs`).
+- **Kafel „Tempo wzrastania”** („Przegląd” i „Analiza”, ta sama liczba co pasek leczenia): tempo ostatniego punktu wg 12b,
+  zawsze z jedną cyfrą po przecinku (decyzja 11: „7,0”, dotąd „7”); podpis „ost. okres (z N mies.)”, gdy tempo liczy się
+  od poprzedniego punktu, albo „od {wiek} (z N mies.)”, gdy od wcześniejszego (N7: „od 11 l. 5 mies. (z 9 mies.)”); bez
+  tempa „—” i „odstęp N mies. — tempo od 6 mies.”. Kolor wg `kolorTempa` (12, 12a). Zapasowe tempo „krótki odstęp”
+  (P-TEMPO decyzja 1) i notka „przy krótszym odstępie liczone z ostatniego odcinka” znikają z Karty; notka panelu:
+  „Tempo — od ostatniego punktu wstecz do najbliższego punktu oddalonego o co najmniej 6 mies. (180 dni programu B.64);
+  bez takiego punktu tempa nie ma.”
+- **„Analiza”, sekcja „Wskaźniki w kolejnych punktach”** (warstwa A) pod kaflami „Wzrastanie”: tabela Wiek | hSDS | Tempo
+  (cm/rok) | hSDS − mpSDS, najnowszy punkt na górze, przy wieku „Włączenie”/„Zakończenie”; przełącznik trzech widoków
+  (`aria-pressed`): wartości (tempo z dopiskiem „z N mies.” albo „odstęp N mies.”), zmiana od włączenia (tempo od
+  pierwszego tempa w leczeniu, wiersz bazowy „0,0 odniesienie X”), zmiana od poprzedniego punktu („—”, gdy poprzedni
+  punkt nie ma wartości). Zmiany liczone przed zaokrągleniem, jak w monitorze (6,85 − 8,7 → „−1,9”). Linia pod tytułem
+  opisuje widok (MPH albo „brak wzrostu rodziców”). Kurs bez punktu Włączenia: przycisk „Zmiana od 1. punktu” i opis „…od
+  1. punktu (wiek)” — jak kafle panelu, które bez Włączenia mówią „od 1. punktu” (panel nie mówi wtedy „od włączenia”).
+  Wybrany widok pamiętany na pacjenta do nowego otwarcia pacjenta.
+- **Zdanie programu B.64** (`VildaGhResponseB64.ocen` z tempem i oknem kafla): w „Przeglądzie” pod kaflami i w „Analizie”
+  pod tabelą, czerwone poniżej progu; bez tempa — bez zdania.
+- **12a w zdaniu B.64** (`vilda_gh_response_b64.js` 2 → 3, Karta i DocPro): „poniżej progu” wtedy, gdy tempo zaokrąglone
+  do 0,1 jest mniejsze niż 2 — tempo pokazane jako „2,0” nie jest już „poniżej progu 2 cm/rok” (dotąd przy 1,95–1,99).
+  W JS `1.95.toFixed(1)` daje „1.9”, więc 1,95 jest pokazane i oceniane jako 1,9.
+- **Bez zmian w 4c-2:** monitor DocPro (tabela, tempo z krótkich odstępów), prognoza wzrostu ostatecznego, kafle „wg
+  preparatu” (9a), „Trend dawki”. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3 (przyjęte
+  2026-12-09, plansza R6, pyt. 1); do tego czasu w otwartej wizycie tabela i zdanie liczą się z zapisanych wizyt, jak kafle.
+- **Odbiór wykonania:** zrzuty z działającego kodu na makiecie etapu 4c (plansze R1–R5) przyjęte przez właściciela
+  2026-12-09 („1–2 według rekomendacji”, plansza R6).
+
+**Przypadki ekranowe `wejście → wynik`** (dane fikcyjne; chłopiec, rodzice 165 i 180 cm, MPH 179 cm; zrzuty: makieta
+etapu 4c, plansze R1–R5):
+- kontrole co 6 mies. od 9;5 (121 cm) do 12;5 (141,3 cm) → kafel 5,0 cm/rok turkusowy „ost. okres (z 6 mies.)”, zdanie
+  „…wynosi 5,0 cm/rok (z 6 mies.) — powyżej progu…”; tabela 12;5: −1,87 · 5,0 z 6 mies. · −1,92; widok „zmiana od
+  włączenia” 12;5: +0,95 · −3,8 · +0,95 (odniesienie 8,8 z 9;11);
+- jak wyżej, ale 11;11 136,9 cm i 12;2 137,8 cm (N7) → kafel 2,4 cm/rok bursztynowy „od 11 l. 5 mies. (z 9 mies.)”,
+  wiersz 11;11: 1,8 z 6 mies.; zdanie o 2,4 cm/rok, powyżej progu;
+- ostatnie tempo 1,6 cm/rok z 6 mies. → kafel czerwony, zdanie czerwone „…poniżej progu 2 cm/rok, przy którym program
+  lekowy B.64 definiuje efekt leczenia jako niezadowalający…”;
+- Włączenie 9;5 i kontrola 9;9 → kafel „—”, „odstęp 4 mies. — tempo od 6 mies.”; tabela 9;9 „— odstęp 4 mies.”; bez zdania.
+
+**Testy (4c-2).** `tests/unit/karta-leczenie.test.mjs` (opis „P-GH-WSKAZNIKI (etap 4c-2)”: tabela, widoki, zdanie w obu
+miejscach, N7, kolory, krótki odstęp, mpSDS, brak modułu), `tests/unit/tempo-gh-porownanie.test.mjs` (kafel z modułu),
+`tests/unit/gh-odpowiedz-b64.test.mjs` (12a: 1,951–1,99 → „2,0 … powyżej progu”, 1,949 → „1,9 … poniżej”);
+E2E `karta-gh-tempo-krotki-odstep.spec.mjs` i `karta-gh-bez-punktu-wlaczenia.spec.mjs` (12b zamiast „krótkiego odstępu”),
+`karta-leczenie*.spec.mjs` („7,0 cm/rok”). Testy nie stanowią walidacji klinicznej.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

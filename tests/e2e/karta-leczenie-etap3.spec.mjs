@@ -14,6 +14,8 @@ const G1_PRZEGLAD = [['Preparat i dawka', '0,033 mg/kg/d', 'Genotropin 12 mg'], 
   ['Tempo wzrastania', '6,2 cm/rok', 'ost. okres (z 6 mies.)'], ['Odpowiedź (ΔhSDS)', '+1,47', 'hSDS −2,87 → −1,40']];
 const ZIELONY = 'rgb(26, 143, 92)';
 const CIEMNY = 'rgb(14, 42, 48)';
+// P-GH-WSKAZNIKI (4c-2, decyzja 12): kafel tempa powyżej 3,0 cm/rok w kolorze --primary (turkusowy), nie zielony.
+const TURKUSOWY = 'rgb(0, 131, 141)';
 
 async function leczenie(page) {
   await zakladki(page).filter({ hasText: 'Leczenie' }).click();
@@ -56,7 +58,7 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     const opis = await opisKartyGh(page);
     expect(opis).toEqual(expect.objectContaining({ przelacznik: ['Przegląd', 'Trend dawki', 'Analiza'], wybrany: 'Przegląd', widoczne: ['przeglad'],
       nad: [], kafelki: G1_PRZEGLAD }));
-    expect(opis.kolory).toEqual([CIEMNY, CIEMNY, ZIELONY, ZIELONY]);
+    expect(opis.kolory).toEqual([CIEMNY, CIEMNY, TURKUSOWY, ZIELONY]);
     await expect(page.getByRole('tablist', { name: 'Leczony hormonem wzrostu (rhGH) — widok karty' })).toBeVisible();
     const gory = await k.locator('.vilda-ko-kafel').evaluateAll((ts) => ts.map((t) => Math.round(t.getBoundingClientRect().top)));
     expect(new Set(gory).size, 'komputer: kafelki 1 × 4').toBe(1);
@@ -203,7 +205,7 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     const opis = await opisKartyGh(page);
     expect(opis.cichy).toBe('Program SNP · 2 punkty kontrolne w kursie (5 łącznie)');
     expect(opis.kafelki).toEqual([['Preparat i dawka', '0,033 mg/kg/d', 'Genotropin 12 mg'], ['Czas leczenia', '12 mies.', 'od 10 l. 0 mies.'],
-      ['Tempo wzrastania', '7 cm/rok', 'ost. okres (z 12 mies.)'], ['Odpowiedź (ΔhSDS)', '+0,37', 'hSDS −1,77 → −1,40']]);
+      ['Tempo wzrastania', '7,0 cm/rok', 'ost. okres (z 12 mies.)'], ['Odpowiedź (ΔhSDS)', '+0,37', 'hSDS −1,77 → −1,40']]);
     await widokGh(page, 'trend').click();
     await expect.poll(async () => (await trendKarty(page)).odcinki, { message: 'trend % dawki: 3 odcinki w kursach (bez odcinka przez przerwę)' }).toBe(6);
     await widokGh(page, 'analiza').click();
