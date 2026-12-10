@@ -160,6 +160,35 @@ dawek i niczego nie zapisuje.
 
 Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
 
+### Sekcja „Leczenie” po zapisie w otwartej wizycie (F, decyzje właściciela 2026-12-10)
+
+Decyzje „F 1–5 według rekomendacji” (makieta etapu 4c, plansze F1–F3; `docs/GH_DO_KARTY_PLAN.md`, „Po 4c-3”).
+Zapis w otwartej wizycie (punkt dodany, poprawiony, usunięty albo unieważniony, „Zapisz zmiany”, „Zakończ wizytę”)
+przebudowuje Kartę kilka razy. Sekcja „Leczenie” nie jest przy tym budowana od nowa:
+
+- **Odświeżenie bez „Wczytywanie”.** Moduł (`vilda_patient_treatment_ui.js`) przy ponownym odczycie dokumentacji
+  zostawia dotychczasową treść: bez „Wczytywanie dokumentacji leczenia…” i bez `aria-busy`. Gdy odczytane dane są takie
+  same jak pokazane, nic nie rysuje. Gdy się zmieniły, sekcja GH zostaje tym samym elementem: nowy panel karty GH staje
+  przed starym, bloki „Punkty leczenia” i „Dawka i wydanie leku” przechodzą do niego (`moveBefore`, fokus w nich zostaje;
+  zdarzenie `vilda-kg-gniazda`), a dopiero potem stary panel znika. Pozostałe bloki dostają `odswiez()`.
+- **Przebudowa Karty dla tego samego pacjenta.** Gospodarz (`vilda_home_patient_native.js`) przenosi moduł do nowej Karty
+  zamiast montować go od nowa: `park()` na starej Karcie, `adopt(host, options, moved)` na nowej. Moduł odmawia
+  (`false` — wtedy montaż od nowa, jak dotąd), gdy zmienił się pacjent, użytkownik, wczytany zapis
+  (`getApplyLoadedDataSequence`), układ (Gabinet / okno, `compact`) albo gdy trwa edycja leczenia lub otwarty jest wybór
+  rodzaju leczenia. Nowa Karta wchodzi do powłoki obok starej (`keepsPrevious()`, `vilda_auth_ui.js`), moduł przechodzi
+  wprost do niej, a stara Karta znika w `moved` — przed jakimkolwiek odczytem układu. Element z fokusem nie stoi więc
+  nigdzie indziej w dokumencie i przeglądarka nie przewija do niego strony (F2).
+- **Pomiary paska zakładek w następnej klatce.** Wybór zakładki karty GH w czasie wymiany panelu (`vilda-kg-gniazda`) mierzy
+  pasek zakładek i podpisy kafelków w następnej klatce. Pomiar w trakcie wymiany wymuszałby układ z dwoma panelami naraz,
+  a wtedy zakotwiczenie przewijania przesuwa stronę (na telefonie o wysokość paska, ok. 60 px).
+- **Linia stanu bloku punktów zostaje tym samym elementem** (`vilda_gh_punkty_karta.js`, `trzymaj`). Gdy fokus jest na linii
+  stanu, przebudowa bloku wstawia nową treść wokół niej, a jej nowy tekst ogłasza region `status`. Ten wpis jest
+  dostarczeniem komunikatu, więc komunikat nie wraca drugi raz, także gdy lekarz przeniesie fokus przed końcem spokoju.
+  Region wyciszony albo niesłyszalny (ramka pod inną powierzchnią powłoki, okno modalne, okno przeglądarki w tle) — zwykłą
+  drogą, jak dotąd.
+- **Telefon.** Strona przesuwa się najwyżej o tyle, ile trzeba, żeby linia stanu z fokusem wyszła spod nagłówka Gabinetu
+  (`scroll-padding-top`), tak jak dotąd po zapisie punktu.
+
 ### Punkty leczenia GH w Karcie (P-GH-DO-KARTY, etap 4a, raty 2 i 3 — P-GH-PUNKTY-KARTA)
 
 Blok „Punkty leczenia” rysuje `vilda_gh_punkty_karta.js` (`VildaGhPunktyKarta`, paczka

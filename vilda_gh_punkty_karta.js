@@ -2324,6 +2324,24 @@
     return wynik;
   }
 
+  // F3: nowa treść bloku (nowy) w dotychczasowym korzeniu (stary) wokół dotychczasowej linii stanu (staryStatus) — korzeń
+  // i linia stanu zostają tymi samymi elementami; atrybuty i tekst linii stanu z nowej (tekst tylko, gdy inny).
+  function przepiszAtrybuty(z, na) {
+    Array.from(na.attributes).forEach(function (a) { if (!z.hasAttribute(a.name)) na.removeAttribute(a.name); });
+    Array.from(z.attributes).forEach(function (a) { if (na.getAttribute(a.name) !== a.value) na.setAttribute(a.name, a.value); });
+  }
+  function scalZachowujacStatus(stary, nowy, staryStatus, nowyStatus) {
+    przepiszAtrybuty(nowy, stary);
+    przepiszAtrybuty(nowyStatus, staryStatus);
+    var taSamaTresc = staryStatus.childNodes.length === nowyStatus.childNodes.length
+      && Array.from(staryStatus.childNodes).every(function (x, i) { return x.isEqualNode(nowyStatus.childNodes[i]); });
+    if (!taSamaTresc) staryStatus.replaceChildren.apply(staryStatus, Array.from(nowyStatus.childNodes));
+    var lista = Array.from(nowy.childNodes), i = lista.indexOf(nowyStatus);
+    Array.from(stary.childNodes).forEach(function (x) { if (x !== staryStatus) stary.removeChild(x); });
+    lista.slice(0, i).forEach(function (x) { stary.insertBefore(x, staryStatus); });
+    lista.slice(i + 1).forEach(function (x) { stary.appendChild(x); });
+    return !taSamaTresc;
+  }
   function rysuj(c) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var ctx = c.ctx, pid = ctx.patientId, we = zbierz(c), stan = stanDzialan(we);
@@ -2504,7 +2522,23 @@
       status.setAttribute('role', rola);
     }
     var bezZmian = rowny;
-    if (!bezZmian) {
+    // F3 (decyzje właściciela 2026-12-10, makieta F1–F3): fokus na linii stanu przy zmianie treści bloku zostaje — linia stanu
+    // jest tym samym elementem (nowa treść bloku wokół niej, jej nowy tekst ogłasza region), fokus się nie rusza i komunikat
+    // nie jest urywany ani czytany drugi raz.
+    var trzymaj = !bezZmian && mialFokus && !zPamieci && !!c.status && aktywny === c.status && !!c.root && c.status.parentNode === c.root
+      && c.slot.firstElementChild === c.root && status.parentNode === root;
+    if (trzymaj) {
+      rozlaczWidok(c);
+      var wpisany = scalZachowujacStatus(c.root, root, c.status, status);
+      root = c.root;
+      // Nowy tekst w linii stanu z fokusem ogłasza jej region (rola status) — to jest dostarczenie komunikatu: także odroczony
+      // nie wraca później drugi raz (np. gdy lekarz przeniesie fokus, zanim minie spokój). Region wyciszony albo niesłyszalny
+      // (ramka pod inną powierzchnią, okno modalne, okno w tle) — dostarczenie zwykłą drogą.
+      if (wpisany && tekstStatusu && !komunikat.dostarczono && !cichy && slyszalny(c.status)) {
+        dostarczony(komunikat); odroczony = false; nowy = false; fokusemNaStatus = false;
+        if (komunikat.K && mozePrzewinac(komunikat)) widoczny(c.status);
+      }
+    } else if (!bezZmian) {
       rozlaczWidok(c);
       // Zmiana treści z fokusem w bloku tuż po dostarczeniu komunikatu przenosi fokus — komunikat dotrze jeszcze raz.
       if (mialFokus && komunikat === c.komunikat && urwany(komunikat)) odroczony = true;
@@ -2552,6 +2586,8 @@
     if (!akcjaFokusu && !fokusNaStatusie) { if (nowy) oglos(c, S, komunikat, blad); return; }
     // Bez zmian w bloku: fokus w bloku przenosi się tylko na status z nowym komunikatem; fokus „nigdzie” wraca jak zwykle.
     if (bezZmian) { if (fokusemNaStatus || !mialFokus && nigdzie()) fokusuj(); poFokusie(); return; }
+    // F3: fokus został na tej samej linii stanu — nowy komunikat dociera jej tekstem (region), bez ruchu fokusu.
+    if (trzymaj) { if (fokusemNaStatus) fokusuj(); poFokusie(); return; }
     // Gospodarz montuje blok przed wstawieniem sekcji do dokumentu — wtedy fokus po wstawieniu (mikrozadanie). Gdy gospodarz
     // sam przywrócił fokus w nowym bloku (focusHint), pamięć fokusu jest zbędna.
     function poWstawieniu() {
@@ -2736,6 +2772,9 @@
     rysuj(c);
     return Object.freeze({
       destroy: function () { zniszcz(c); },
+      // F (2026-12-10): blok zostaje przy renderze sekcji GH gospodarza — gospodarz prosi o ponowne narysowanie (bez zmian — bez
+      // zmiany w dokumencie).
+      odswiez: function () { rysuj(c); },
       isEditing: function () { return !!(okno && okno.c === c && !okno.zamkniete); },
       requestClose: function () { return !okno || okno.c !== c || prosbaZamkniecia(okno); }
     });
@@ -4708,6 +4747,9 @@
     var akcja = o.tryb === 'wsteczny' ? 'gh-add-retro' : (o.tryb === 'edycja' ? 'gh-edit' : null);
     bloki.forEach(function (c) {
       if (c.ctx.patientId !== pid || !c.slot || !c.slot.isConnected) return;
+      // F3 (2026-12-10): blok już dał fokus linii stanu z nowym komunikatem (rysowanie przy zamknięciu okna) — fokus zostaje
+      // na niej; przeniesienie na nagłówek kazałoby czytnikowi czytać dalej, a komunikat zapisu przyjdzie w tej samej linii.
+      if (c.status && c.status.isConnected && d.activeElement === c.status && c.status.textContent) return;
       var cel = akcja ? (usunieto ? null : przyciskAkcji(c.slot, akcja, o.tryb === 'edycja' ? o.klucz : null))
         : c.slot.querySelector('[data-treatment-action="gh-add-visit"],[data-treatment-action="gh-start"]');
       if (cel && !nieaktywny(cel)) cel.focus({ preventScroll: true });

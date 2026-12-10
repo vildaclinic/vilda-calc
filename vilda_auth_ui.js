@@ -5328,6 +5328,16 @@ function Kg_kafelki(pods, prz) {
       : [p.dhsdsSub ? { t: p.dhsdsSub } : null]), p.dhsdsCls)
   ]);
 }
+// F (decyzje właściciela 2026-12-10): węzeł do gniazda karty bez utraty fokusu — Element.moveBefore, gdy oba są w dokumencie;
+// inaczej zwykłe wstawienie i fokus z powrotem na ten sam element.
+function Kg_przenies(gniazdo, wezel) {
+  if (typeof gniazdo.moveBefore === "function" && gniazdo.isConnected && wezel.isConnected) {
+    try { gniazdo.moveBefore(wezel, null); return; } catch (x) { /* inne drzewo — zwykłe wstawienie */ }
+  }
+  var a = i.document.activeElement, wSrodku = !!(a && a !== i.document.body && wezel.contains(a));
+  gniazdo.appendChild(wezel);
+  if (wSrodku && a.isConnected && i.document.activeElement !== a) { try { a.focus({ preventScroll: true }); } catch (x) { /* brak fokusu */ } }
+}
 /** Wybrana zakładka w widocznej części paska (telefon: pasek przewija się w bok tylko w sobie, strona nie). */
 function Kg_widocznaZakladka(seg, b) {
   if (!seg || !b || !seg.clientWidth || seg.scrollWidth <= seg.clientWidth) return;
@@ -5379,15 +5389,24 @@ function Kg_karta(o) {
   function jest(w) {
     return widoki.some(function (x) { return x.id === w && (!x.gniazdo || x.tresc.firstChild); });
   }
-  function wybierz(w, pamietaj) {
+  // pozniej: wybór w czasie przebudowy sekcji GH (zdarzenie „vilda-kg-gniazda”) — pomiary (podpisy kafelków, pasek zakładek)
+  // w następnej klatce, gdy poprzedni panel już zniknął: pomiar w trakcie wymiany wymusza układ z oboma panelami naraz, a wtedy
+  // zakotwiczenie przewijania przesuwa stronę (F2, decyzja właściciela 2026-12-10: strona się nie przewija).
+  function wybierz(w, pamietaj, pozniej) {
     if (!jest(w)) w = "przeglad";
     widoki.forEach(function (x, j) {
       tabs[j].setAttribute("aria-selected", x.id === w ? "true" : "false");
       panele[j].hidden = x.id !== w;
     });
     if (pamietaj) { Kg_widoki[pid] = w; czeka = null; }
-    if (w === "przeglad") Ko_podpisy(przeglad);
-    Kg_widocznaZakladka(seg, tabs[widoki.map(function (x) { return x.id; }).indexOf(w)]);
+    var b = tabs[widoki.map(function (x) { return x.id; }).indexOf(w)];
+    var zmierz = function () {
+      if (!seg.isConnected || b.getAttribute("aria-selected") !== "true") return;
+      if (w === "przeglad") Ko_podpisy(przeglad);
+      Kg_widocznaZakladka(seg, b);
+    };
+    if (pozniej && typeof i.requestAnimationFrame == "function") i.requestAnimationFrame(zmierz);
+    else { if (w === "przeglad") Ko_podpisy(przeglad); Kg_widocznaZakladka(seg, b); }
   }
   karta.appendChild(seg);
   panele.forEach(function (p) { karta.appendChild(p); });
@@ -5401,14 +5420,16 @@ function Kg_karta(o) {
       widoki.forEach(function (x, j) {
         if (!x.gniazdo) return;
         var wezel = d[x.id] && typeof d[x.id] == "object" ? d[x.id] : null;
-        oe(x.tresc);
-        if (wezel) x.tresc.appendChild(wezel);
+        // F (decyzje właściciela 2026-12-10, F1–F3): blok, który już stoi w gnieździe, zostaje (ten sam element, fokus
+        // w nim też); blok przenoszony z innego miejsca dokumentu wchodzi przez moveBefore — fokus w nim zostaje.
+        Array.prototype.slice.call(x.tresc.childNodes).forEach(function (n) { if (n !== wezel) x.tresc.removeChild(n); });
+        if (wezel && wezel.parentNode !== x.tresc) Kg_przenies(x.tresc, wezel);
         tabs[j].hidden = !wezel;
         if (tabs[j].getAttribute("aria-selected") === "true") wybrany = x.id;
       });
-      if (d.pokaz && jest(d.pokaz)) wybierz(d.pokaz, true);
-      else if (czeka && jest(czeka)) { wybierz(czeka, false); czeka = null; }
-      else if (wybrany && !jest(wybrany)) wybierz("przeglad", false);
+      if (d.pokaz && jest(d.pokaz)) wybierz(d.pokaz, true, true);
+      else if (czeka && jest(czeka)) { wybierz(czeka, false, true); czeka = null; }
+      else if (wybrany && !jest(wybrany)) wybierz("przeglad", false, true);
       d.przyjete = true;
     });
   }
@@ -6209,8 +6230,12 @@ HomeEndRead(GdBilet);if(HomeInline){
   HomeInline.otherNotesFingerprint = GdOdciskBezPlanow(l,GdNotatki);
   HomeInline.renderedCard = Eo;
   HomeInline.refreshOtherTabs = false;
-  HomeInline.shell.replaceChildren(Eo);
+  // F (decyzje właściciela 2026-12-10): przebudowa przenosząca moduł leczenia dokłada nową Kartę obok poprzedniej; poprzednia
+  // znika, gdy moduł przejdzie do nowej (vilda_home_patient_native.js), a resztę powłoki czyści linia po mounted().
+  if(HomePatientPresentation.keepsPrevious&&HomePatientPresentation.keepsPrevious())HomeInline.shell.appendChild(Eo);
+  else HomeInline.shell.replaceChildren(Eo);
   HomePatientPresentation.mounted();
+  Array.prototype.slice.call(HomeInline.shell.childNodes).forEach(function(n){if(n!==Eo)HomeInline.shell.removeChild(n)});
   // A deep link may choose a different tab while the vault read is pending.
   if(HomeInline.selected!==(r&&r.activeTab))i.VildaHomePatientNative.selectInline(HomeInline.selected);
 }else {Zt(Eo,{noLogo:!0}),remSearchBindReturn(Eo,SearchReturnToken),HomePatientPresentation&&HomePatientPresentation.mounted(),GdOdtworzPrzewiniecie(GdScrollKarty),xa={patientId:t,odcisk:GdOdcisk,el:Eo,restoreTab:function(ct){ct==="care"&&CarePatientRender(),ct==="notes"&&!ue&&(ue=!0,da()),ct==="timeline"&&!Ae&&(Ae=!0,Ue()),ct==="lab"&&!GdLabOnce&&(GdLabOnce=!0,GdLabRender()),ua(Kl_zakladka(ct,KlL)||"antro")}};}Kg_poOtwarciu(KlL,r);
