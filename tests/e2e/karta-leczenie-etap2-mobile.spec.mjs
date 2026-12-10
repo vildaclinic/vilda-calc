@@ -35,6 +35,14 @@ test.describe('Karta pacjenta — karta leczenia otyłości (telefon)', () => {
     expect(seg.w).toBeLessThanOrEqual(seg.c + 1);
     expect(seg.r).toBeLessThanOrEqual(seg.k);
     expect(await bezPrzewijaniaWBok(page)).toBe(true);
+    // Zakładka w stanie najechania (na telefonie zostaje w nim po stuknięciu) nie podnosi się ani nie powiększa, rząd
+    // zostaje równy (decyzje G1–G2, 2026-12-10).
+    await zakladkiKarty.nth(1).hover();
+    await expect.poll(() => zakladkiKarty.nth(1).evaluate((b) => b.matches(':hover'))).toBe(true);
+    await zakladkiKarty.nth(1).evaluate((b) => Promise.all(b.getAnimations().map((a) => a.finished)));
+    const poNajechaniu = await zakladkiKarty.evaluateAll((bs) => bs.map((b) => ({ t: b.getBoundingClientRect().top, tr: getComputedStyle(b).transform })));
+    expect(poNajechaniu.map((x) => x.tr)).toEqual(['none', 'none', 'none']);
+    expect(Math.max(...poNajechaniu.map((x) => x.t)) - Math.min(...poNajechaniu.map((x) => x.t)), 'zakładki w jednej linii').toBeLessThan(0.5);
 
     const kafelki = await k.locator('.vilda-ko-kafel').evaluateAll((ts) => ts.map((t) => { const r = t.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.top)]; }));
     expect(new Set(kafelki.map((x) => x[1])).size, 'kafelki 2 × 2: dwa wiersze').toBe(2);

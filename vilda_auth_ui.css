@@ -3844,6 +3844,22 @@ textarea.vdo-input {
   display: none;
 }
 
+/* Stała geometria przełączników zakładek .vilda-oba-seg (decyzje G1–G3, 2026-12-10, makieta G1–G3): karta GH,
+   karta „Kontrola otyłości” (.vilda-ko-seg), „Cykle leczenia” (.vilda-ob-seg) i przełącznik wykresu dawki
+   otyłości. Globalne podnoszenie przycisku (style.css button:hover / :focus-visible, translateY(-1px)
+   scale(1.02); ios26 button._pressed, scale(.96)) nie przesuwa ani nie powiększa zakładki — także na telefonie,
+   gdzie stuknięta zakładka zostaje w stanie najechania. W zamian, tylko przy myszy, zakładka pod kursorem (nie
+   wybrana) dostaje jasne tło, jak zakładki karty pacjenta; wybrana zostaje z gradientem. */
+.vilda-oba-seg button {
+  transform: none !important;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .vilda-oba-seg button:not([aria-selected="true"]):hover {
+    background: rgba(255, 255, 255, .7) !important;
+  }
+}
+
 /* Przegląd: kolor wartości jak kafelki panelu (.vilda-gha-tile.good / .bad); jednostka i podpis szare */
 .vilda-kg-kafel--good .vilda-ko-v {
   color: #1a8f5c;

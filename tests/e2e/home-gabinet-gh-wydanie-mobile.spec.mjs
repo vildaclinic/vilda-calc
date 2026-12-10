@@ -63,7 +63,10 @@ const tabBar = frame => frame.evaluate(() => {
   return { scrolls: seg.scrollWidth > seg.clientWidth, overflowX: getComputedStyle(seg).overflowX,
     selectedInside: selected.left >= box.left - 1 && selected.right <= box.right + 1,
     inCard: box.right <= seg.parentElement.getBoundingClientRect().right + 1,
-    heights: tabs.map(tab => Math.round(tab.getBoundingClientRect().height)), oneRow: new Set(tabs.map(tab => Math.round(tab.getBoundingClientRect().top))).size === 1 };
+    heights: tabs.map(tab => Math.round(tab.getBoundingClientRect().height)), oneRow: new Set(tabs.map(tab => Math.round(tab.getBoundingClientRect().top))).size === 1,
+    // Stuknięta zakładka zostaje w stanie najechania — bez podniesienia i powiększenia (decyzje G1–G2, 2026-12-10).
+    transforms: [...new Set(tabs.map(tab => getComputedStyle(tab).transform))],
+    topSpread: Math.max(...tabs.map(tab => tab.getBoundingClientRect().top)) - Math.min(...tabs.map(tab => tab.getBoundingClientRect().top)) };
 });
 // Pola bloku, w których wartość nie mieści się obok jednostki (wartość przewinięta albo ucięta).
 const cramped = frame => frame.evaluate(() => [...document.querySelectorAll('.vpt-gw .vpt-gw-input')]
@@ -107,12 +110,17 @@ test('T1: nowa wizyta na telefonie — układ pól, chipów i przycisków; warto
   expect(await horizontalScroll(frame)).toBe(false);
   // Pięć zakładek w jednym rzędzie, pasek przewijany w sobie (Z4); cele dotyku ≥ 44 px.
   const bar = await tabBar(frame);
-  expect(bar).toMatchObject({ scrolls: true, overflowX: 'auto', selectedInside: true, inCard: true, oneRow: true });
+  expect(bar).toMatchObject({ scrolls: true, overflowX: 'auto', selectedInside: true, inCard: true, oneRow: true, transforms: ['none'] });
   expect(bar.heights.every(height => height >= TOUCH)).toBe(true);
   const analiza = frame.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name: 'Analiza', exact: true });
   await analiza.tap();
   await expect(analiza).toHaveAttribute('aria-selected', 'true');
-  expect((await tabBar(frame)).selectedInside).toBe(true);
+  // Przeglądarka ustawia stan najechania chwilę po stuknięciu; pomiar po jego ustawieniu i końcu przejść.
+  await expect.poll(() => analiza.evaluate(tab => tab.matches(':hover'))).toBe(true);
+  await analiza.evaluate(tab => Promise.all(tab.getAnimations().map(animation => animation.finished)));
+  const poStuknieciu = await tabBar(frame);
+  expect(poStuknieciu).toMatchObject({ selectedInside: true, transforms: ['none'] });
+  expect(poStuknieciu.topSpread).toBeLessThan(0.5);
   expect(await horizontalScroll(frame)).toBe(false);
   await frame.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name: 'Wydanie leku', exact: true }).tap();
   await expect(gw).toBeVisible();
