@@ -1944,6 +1944,13 @@ function remB22Flat(groups) {
   }); });
   return rows;
 }
+/* P-PRZYPOMNIENIA-KARTA: okno z Karty pokazuje tylko wiersze tego pacjenta (HomeRemindersOwnRow), wiec czyta
+   tylko jego terminy. Starszy sejf bez listPatientNotesDueForPatient czyta cala baze jak dotad. */
+function RemHomeDue(vault, patientId) {
+  return typeof vault.listPatientNotesDueForPatient === 'function' && typeof patientId === 'string' && patientId
+    ? vault.listPatientNotesDueForPatient(patientId, '9999-12-31T23:59:59.999Z')
+    : vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z');
+}
 function remB22Request(options) {
   var target = i;
   try { if (i.top && i.top.VildaAuthUI) target = i.top; } catch {}
@@ -2143,7 +2150,7 @@ function remB22Create(host, full, options) {
   function HomeRemindersOwnRow(row) { return !HomeRemindersContext || !!(row && row.g && row.g.patientId === HomeRemindersContext.patientId && !row.g.isActivity && !row.g.isExternal && HomeRemindersOwnNote(row.n)); }
   function HomeRemindersRows(groups) { return remB22Flat(groups).filter(HomeRemindersOwnRow); }
   function HomeRemindersCurrent() { return remReadCurrent(owner) && HomeRemindersContextCurrent(HomeRemindersContext); }
-  function HomeRemindersReadGroups() { return HomeRemindersContext ? vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z') : vault.listPatientNotesDueByDate(); }
+  function HomeRemindersReadGroups() { return HomeRemindersContext ? RemHomeDue(vault, HomeRemindersContext.patientId) : vault.listPatientNotesDueByDate(); }
   function HomeRemindersOpenPatient(patientId, noteId) {
     if (!HomeRemindersContext) return false;
     if (!alive() || state.busy || state.editing || patientId !== HomeRemindersContext.patientId) return false;
@@ -2937,6 +2944,11 @@ function remB22Create(host, full, options) {
     }); patientSelected.appendChild(clearPatient);
     var patientFeedback = make('div', 'vb22-patient-feedback'); picker.appendChild(searchWrap); picker.appendChild(patientSelected); picker.appendChild(patientStatus); picker.appendChild(patientResults); picker.appendChild(patientFeedback); form.appendChild(picker);
     var patientHeaders = [], selectedPatient = null, patientsReady = false, patientLoading = false;
+    /* P-PRZYPOMNIENIA-KARTA: w oknie z Karty pacjent jest znany od razu, wiec jego plany czytaja sie rownolegle z
+       naglowkiem. Ten sam odczyt (listCarePlans tego pacjenta); wynik bierze tylko pierwszy wybor tego pacjenta. */
+    var carePrefetch = HomeRemindersContext && typeof vault.listCarePlans === 'function'
+      ? { patientId: HomeRemindersContext.patientId, promise: vault.listCarePlans({ patientId: HomeRemindersContext.patientId }) } : null;
+    if (carePrefetch) carePrefetch.promise.catch(function () {});
     function pickerAlive() { return alive() && state.editing && form.isConnected; }
     function patientMetadata(record) {
       var header = record.header || {}, dob = remB22Day(header.dobISO);
@@ -2993,7 +3005,9 @@ function remB22Create(host, full, options) {
       clearCareChoices(); if (typeof vault.listCarePlans !== 'function') return;
       var ticket = careChoicesTicket; careChoicesLoading = true; updatePatientSave();
       try {
-        var plans = await vault.listCarePlans({ patientId: patientId });
+        var request = carePrefetch && carePrefetch.patientId === patientId ? carePrefetch.promise : vault.listCarePlans({ patientId: patientId });
+        carePrefetch = null;
+        var plans = await request;
         if (!pickerAlive() || ticket !== careChoicesTicket || !selectedPatient || selectedPatient.patientId !== patientId) return;
         careChoices = (plans || []).filter(CareLegacyReminderPlan);
         careChoices.forEach(function (plan) { var option = make('option', '', plan.title); option.value = plan.id; careChoice.appendChild(option); }); careChoiceLabel.hidden = !careChoices.length;
@@ -3399,7 +3413,7 @@ async function tn(t) {
     if (forced) remMaybeForced = { sequence: sequence, owner: owner };
     if (forced) { try { wn(2500); } catch {} } else await wn(2500);
     if (sequence !== remMaybeReadSequence || !remReadCurrent(owner) || !searchReturnCurrent()) return false;
-    var groups = homeContext ? await vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z') : await vault.listPatientNotesDueByDate();
+    var groups = homeContext ? await RemHomeDue(vault, homeContext.patientId) : await vault.listPatientNotesDueByDate();
     if (sequence !== remMaybeReadSequence || !remReadCurrent(owner) || !searchReturnCurrent()) return false;
     try { if (i.VildaChrome && typeof i.VildaChrome.refreshRemindersBtn === 'function') i.VildaChrome.refreshRemindersBtn(); } catch {}
     if ((!groups || !groups.length) && typeof remB22Open !== "function") return false;

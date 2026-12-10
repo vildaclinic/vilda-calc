@@ -86,12 +86,18 @@ async function chooseReminderAction(dialog, noteId, name) {
 const stored = (frame, id) => frame.evaluate(id => window.VildaVault.getPatientNote(id), id);
 async function failNextTopScopedRead(page) {
   await page.evaluate(() => {
-    const native = window.VildaVault.listPatientNotesDueByDate; let fail = true;
-    window.VildaVault.listPatientNotesDueByDate = function (...args) {
-      if (fail && String(args[0] || '').startsWith('9999-12-31')) {
-        fail = false; return Promise.reject(Error('Fikcyjny błąd otwarcia przypomnień pacjenta.'));
-      }
+    // P-PRZYPOMNIENIA-KARTA: the scoped dialog reads only the selected patient's future reminders
+    // (listPatientNotesDueForPatient); an older vault falls back to the whole-base future read.
+    const vault = window.VildaVault, native = vault.listPatientNotesDueByDate, own = vault.listPatientNotesDueForPatient;
+    let fail = true;
+    const fault = () => { fail = false; return Promise.reject(Error('Fikcyjny błąd otwarcia przypomnień pacjenta.')); };
+    vault.listPatientNotesDueByDate = function (...args) {
+      if (fail && String(args[0] || '').startsWith('9999-12-31')) return fault();
       return native.apply(this, args);
+    };
+    if (own) vault.listPatientNotesDueForPatient = function (...args) {
+      if (fail && String(args[1] || '').startsWith('9999-12-31')) return fault();
+      return own.apply(this, args);
     };
   });
 }

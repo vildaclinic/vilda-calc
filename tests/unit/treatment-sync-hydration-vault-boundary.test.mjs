@@ -108,9 +108,29 @@ describe('treatment sync hydration exact outer Vault layer', () => {
       expect(change.offset + Buffer.byteLength(change.before)).toBeLessThan(to);
       expect(change.after).toContain('P-PLANY-ODCZYT');
     });
-    // The Notebook write-access layer sits outside the native fragment, over the plans image.
-    expect(applyNotebookVaultDelta(plansImage)).toBe(deployedVault);
-    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(plansImage);
+    // P-PRZYPOMNIENIA-KARTA: the reminders window opened from a patient card reads that
+    // patient's due notes only. A new reader before CalendarReadContext and its export
+    // after listPatientNotesDueByDate, both outside the native fragment, over the plans image.
+    const reminders = JSON.parse(read('tests/fixtures/przypomnienia-karta-source-delta.json'))['vilda_vault.js'];
+    expect(reminders.baseSHA256).toBe(plans.integratedSHA256);
+    const remindersImage = transformSource(plansImage, false, reminders);
+    expect(hash(remindersImage)).toBe(reminders.integratedSHA256);
+    expect(transformSource(remindersImage, true, reminders)).toBe(plansImage);
+    expect(native(remindersImage)).toBe(native(plansImage));
+    const plansBytes = Buffer.from(plansImage), nativeStart = plansBytes.indexOf('/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */'),
+      nativeEnd = plansBytes.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */');
+    expect(nativeStart).toBeGreaterThan(0); expect(nativeEnd).toBeGreaterThan(nativeStart);
+    expect(reminders.changes).toHaveLength(2);
+    expect(reminders.changes[0].before).toBe('function CalendarReadContext(options) {\n');
+    expect(reminders.changes[0].after.endsWith('function CalendarReadContext(options) {\n')).toBe(true);
+    expect(reminders.changes[0].after).toContain('P-PRZYPOMNIENIA-KARTA');
+    expect(reminders.changes[0].offset + Buffer.byteLength(reminders.changes[0].before)).toBeLessThan(nativeStart);
+    expect(reminders.changes[1]).toMatchObject({ before: 'listPatientNotesDueByDate:_o,',
+      after: 'listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,' });
+    expect(reminders.changes[1].offset).toBeGreaterThan(nativeEnd);
+    // The Notebook write-access layer sits outside the native fragment, over the reminders image.
+    expect(applyNotebookVaultDelta(remindersImage)).toBe(deployedVault);
+    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(remindersImage);
     expect(native(deployedVault)).toBe(native(releaseImage));
   });
   it.each([

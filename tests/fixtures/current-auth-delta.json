@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "6c3de5414bbb696be861460f4b480d9d26c2908683dea1c7d61137ff00c99bc8",
+  "integratedSHA256": "a0c9b4caaa8126aeaf6dea74438e1fbe3ad49dcfb0e4d84ab434796bb0ec01d5",
   "changes": [
     {
       "offset": 2607,
@@ -108,6 +108,11 @@
       "after": "function GdOdciskBezPlanow(t,a){\n  return Array.isArray(a)?GdOdciskKarty(t,a.filter(function(note){return !(note&&(note.category===\"care-plan\"||note.careContext&&typeof note.careContext.planId===\"string\"))})):null;\n}\n"
     },
     {
+      "offset": 317517,
+      "before": "",
+      "after": "/* P-PRZYPOMNIENIA-KARTA: okno z Karty pokazuje tylko wiersze tego pacjenta (HomeRemindersOwnRow), wiec czyta\n   tylko jego terminy. Starszy sejf bez listPatientNotesDueForPatient czyta cala baze jak dotad. */\nfunction RemHomeDue(vault, patientId) {\n  return typeof vault.listPatientNotesDueForPatient === 'function' && typeof patientId === 'string' && patientId\n    ? vault.listPatientNotesDueForPatient(patientId, '9999-12-31T23:59:59.999Z')\n    : vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z');\n}\n"
+    },
+    {
       "offset": 319174,
       "before": "view.setGroups(homeGroups || groups);\n ",
       "after": "// P-PRZYPOMNIENIA-STAN: the reader lists patients skipped by this read on the\n  // returned array. A patient card names only its own unreadable record; the\n  // account-wide view names all of them.\n  var shown = homeGroups || groups, unreadable = shown && Array.isArray(shown.unreadablePatientIds) ? shown.unreadablePatientIds : [];\n  if (typeof view.setUnreadablePatients === 'function') view.setUnreadablePatients(homeContext\n    ? unreadable.filter(function (id) { return id === homeContext.patientId; }).length : unreadable.length);\n  view.setGroups(shown);\n  // A partial due count must not replace the bell's last complete count or ask\n  // other documents to recount; their strict bell read would fail again.\n  if (!(groups && Array.isArray(groups.unreadablePatientIds) && groups.unreadablePatientIds.length))"
@@ -126,6 +131,11 @@
       "offset": 325852,
       "before": "",
       "after": "&& !unreadableOnly "
+    },
+    {
+      "offset": 330231,
+      "before": "vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'",
+      "after": "RemHomeDue(vault, HomeRemindersContext.patientId"
     },
     {
       "offset": 333663,
@@ -148,6 +158,16 @@
       "after": "!homePatientRoute()"
     },
     {
+      "offset": 394004,
+      "before": "",
+      "after": "    /* P-PRZYPOMNIENIA-KARTA: w oknie z Karty pacjent jest znany od razu, wiec jego plany czytaja sie rownolegle z\n       naglowkiem. Ten sam odczyt (listCarePlans tego pacjenta); wynik bierze tylko pierwszy wybor tego pacjenta. */\n    var carePrefetch = HomeRemindersContext && typeof vault.listCarePlans === 'function'\n      ? { patientId: HomeRemindersContext.patientId, promise: vault.listCarePlans({ patientId: HomeRemindersContext.patientId }) } : null;\n    if (carePrefetch) carePrefetch.promise.catch(function () {});\n"
+    },
+    {
+      "offset": 399806,
+      "before": "plans = await vault.listCarePlans({ patientId: patientId })",
+      "after": "request = carePrefetch && carePrefetch.patientId === patientId ? carePrefetch.promise : vault.listCarePlans({ patientId: patientId });\n        carePrefetch = null;\n        var plans = await request"
+    },
+    {
       "offset": 411867,
       "before": "",
       "after": "    setUnreadablePatients: function (count) { if (!alive()) return; unreadablePatients = count > 0 ? count : 0; },\n"
@@ -161,6 +181,11 @@
       "offset": 423252,
       "before": "",
       "after": "// CalendarReadContext lists the patients whose record header one read could not\n// open on the array it returned (unreadablePatientIds). Genitive after a number;\n// a non-breaking space keeps the number with its noun.\nfunction remUnreadableText(count) {\n  return 'Nie udało się odczytać przypomnień ' + count + '\\u00a0' + (count === 1 ? 'pacjenta' : 'pacjentów') + '.';\n}\n"
+    },
+    {
+      "offset": 427927,
+      "before": "vault.listPatientNotesDueByDate('9999-12-31T23:59:59.999Z'",
+      "after": "RemHomeDue(vault, homeContext.patientId"
     },
     {
       "offset": 429820,
