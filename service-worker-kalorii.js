@@ -828,6 +828,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_07.js?v=4',
   '/inline_ustawienia_07.js?v=5',
   '/inline_ustawienia_07.js?v=6',
+  '/inline_ustawienia_07.js?v=7',
 
   '/sidebar.css',
   '/vilda_chrome.css',
@@ -6351,6 +6352,7 @@ const OPTIONAL_ASSETS = [
   '/ustawienia.css?v=18',
   '/ustawienia.css?v=19',
   '/ustawienia.css?v=20',
+  '/ustawienia.css?v=21',
   '/edu-video-ui.css?v=20261002v4',
   '/edu-video-ui.css?v=20261003v4',
   '/edu-video-ui.css?v=20261002v7',

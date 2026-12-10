@@ -1731,6 +1731,151 @@ body.dark-bg-level-2 .settings-content>.settings-app-version {
   color: var(--text-2)
 }
 
+/* P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji” (makieta zaakceptowana 2026-12-10). Stan w data-stan
+   ustawia inline_ustawienia_07.js: start, sprawdzam, aktualna, pobieranie, gotowa, wstrzymana, aktualizuje, blad, brak. */
+.settings-update-status {
+  display: flex;
+  gap: var(--space-0-75);
+  align-items: flex-start;
+  padding: var(--space-0-8) var(--space-0-9);
+  margin: var(--space-0-35) 0 .2rem;
+  border-radius: .8rem;
+  background: var(--tint-teal);
+  border: var(--border-hairline) solid var(--line-teal-soft)
+}
+
+.settings-update-status__ico {
+  flex: 0 0 auto;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-circle);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  background: #fff;
+  color: #0e857f;
+  border: var(--border-hairline) solid var(--line-teal-soft)
+}
+
+.settings-update-status__ico svg {
+  width: 18px;
+  height: 18px
+}
+
+.settings-update-status__ico [hidden] {
+  display: none
+}
+
+.settings-update-status__copy {
+  min-width: 0
+}
+
+.settings-update-status__title {
+  margin: 0;
+  font-weight: 700;
+  font-size: .95rem;
+  color: var(--text-strong)
+}
+
+.settings-update-status__sub {
+  margin: .15rem 0 0;
+  font-size: .86rem;
+  line-height: 1.4;
+  color: #4b5b63
+}
+
+.settings-update-status__sub:empty {
+  display: none
+}
+
+.settings-update-status[data-stan=pobieranie],
+.settings-update-status[data-stan=gotowa],
+.settings-update-status[data-stan=wstrzymana],
+.settings-update-status[data-stan=aktualizuje] {
+  background: #eef4ff;
+  border-color: #c8d9ff
+}
+
+.settings-update-status[data-stan=pobieranie] .settings-update-status__ico,
+.settings-update-status[data-stan=gotowa] .settings-update-status__ico,
+.settings-update-status[data-stan=wstrzymana] .settings-update-status__ico,
+.settings-update-status[data-stan=aktualizuje] .settings-update-status__ico {
+  color: #073f94;
+  border-color: #c8d9ff
+}
+
+.settings-update-status[data-stan=blad] {
+  background: var(--warning-bg);
+  border-color: #f3d2a6
+}
+
+.settings-update-status[data-stan=blad] .settings-update-status__ico {
+  color: var(--warning);
+  border-color: #f3d2a6
+}
+
+.settings-update-spinner {
+  width: 18px;
+  height: 18px;
+  border-radius: var(--radius-circle);
+  border: 2.5px solid var(--line-teal);
+  border-top-color: var(--brand);
+  animation: settingsUpdateSpin .8s linear infinite
+}
+
+@keyframes settingsUpdateSpin {
+  to {
+    transform: rotate(360deg)
+  }
+}
+
+@media (prefers-reduced-motion:reduce) {
+  .settings-update-spinner {
+    animation: none;
+    transform: rotate(45deg)
+  }
+}
+
+.settings-update-actions {
+  display: flex;
+  gap: var(--space-0-5);
+  flex-wrap: wrap;
+  margin-top: var(--space-0-6)
+}
+
+.settings-update-actions [hidden] {
+  display: none
+}
+
+.settings-update-note {
+  margin-top: var(--space-0-55)
+}
+
+.settings-update-chip[hidden] {
+  display: none
+}
+
+.settings-update-chip[data-ton=ok] {
+  background: #e7f6ee;
+  border-color: #bfe3cf;
+  color: #1d6b43;
+  font-weight: 700
+}
+
+.settings-update-chip[data-ton=nowa] {
+  background: #e0ebff;
+  border-color: #b9cff7;
+  color: #073f94;
+  font-weight: 700
+}
+
+.settings-update-chip[data-ton=blad] {
+  background: var(--warning-bg);
+  border-color: #f3d2a6;
+  color: #8a4307;
+  font-weight: 700
+}
+
 @media(max-width:880px) {
   .settings-two-panel {
     display: block
@@ -1827,6 +1972,18 @@ body.dark-bg-level-2 .settings-content>.settings-app-version {
   .settings-accordion-text,
   .settings-accordion-meta {
     display: none
+  }
+  /* P-AKTUALIZACJE-USTAWIENIA: znacznik stanu aktualizacji zostaje widoczny pod tytułem, żeby „Nowa wersja”
+     było widać bez otwierania sekcji; pusty (hidden) nie zajmuje miejsca. */
+  #settings-section-update .settings-accordion-meta:has(.settings-update-chip:not([hidden])) {
+    display: flex;
+    grid-column: 2 / 3;
+    grid-row: 2;
+    margin-top: var(--space-0-35)
+  }
+  #settings-section-update .settings-update-chip {
+    padding: .28rem var(--space-0-6);
+    font-size: .78rem
   }
   .settings-chevron {
     grid-column: 3;

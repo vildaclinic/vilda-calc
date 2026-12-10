@@ -992,8 +992,8 @@
   "sha256": "27d0824a285d3f62c67f4af7741eac870c6c6286c8c4c4944bce464165b9d301"
  },
  "inline_ustawienia_07.js": {
-  "v": 6,
-  "sha256": "dc0927136f9be6aa28b74a6cc9e321e5ef27e0cec7329c5784c3a61ea9c84cb7"
+  "v": 7,
+  "sha256": "aa91b538cc1355a596068172de83d7a39f5a32660ee4d19ea04822b744048ac8"
  },
  "ios26-ui.js": {
   "v": 50,
@@ -1112,8 +1112,8 @@
   "sha256": "f8bfdea911f05d6eb2344fc34048be239b754f819b3a4f88f0ff35fbe3eb9ad4"
  },
  "ustawienia.css": {
-  "v": 20,
-  "sha256": "fd4f8871ffc8de64c81df47dee24f641b3fd374eb86995ccb68aebd6567baf09"
+  "v": 21,
+  "sha256": "1b2a9c7a67aa110868d23369e5e2b0b8bd9eb878fac6293f643a44afb790da32"
  },
  "vilda_activity_burn.js": {
   "v": 1,
