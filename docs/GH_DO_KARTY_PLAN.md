@@ -592,6 +592,19 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   (`vilda_gh_punkty_karta.js`). Gdy karty z listy roboczej nie da się zbudować (brak API albo kontekstu), sekcja zostaje
   przy karcie zapisanej wizyty z dotychczasową linią „przeliczą się po zakończeniu wizyty”. `docs/clinical/ALGORITHMS.md`,
   P-GH-WSKAZNIKI, „Na ekranie (4c-3)”.
+  **Po 4c-3 — zakładki i zapis punktu (decyzje właściciela 2026-12-10, „G 1–4 i F 1–5 według rekomendacji”; makieta
+  etapu 4c, plansze G1–G3 i F1–F3):**
+  - G (zakładki): zakładka nie podnosi się ani nie powiększa — po stuknięciu na telefonie i pod kursorem na komputerze
+    (1); to samo w pozostałych przełącznikach `.vilda-oba-seg` — karta „Kontrola otyłości”, „Cykle leczenia”,
+    przełącznik wykresu dawki otyłości; jedna reguła stylu (2); na komputerze, tylko przy myszy, zakładka pod kursorem
+    (nie wybrana) dostaje jasne tło, jak zakładki karty pacjenta; na telefonie nic (3); jeden mały PR (4). Wykonanie:
+    `vilda_auth_ui.css`, reguła po pasku zakładek karty GH.
+  - F (sekcja „Leczenie” po zapisie w otwartej wizycie): sekcja zostaje na miejscu i zmienia się raz, gdy nowe dane są
+    gotowe — bez „Wczytywanie dokumentacji leczenia…” i bez starej karty z zapisanej wizyty (1); strona się nie
+    przewija, wybrana zakładka zostaje (2); fokus zostaje na linii stanu przez cały zapis („Zapisywanie wizyty…” →
+    „Zapisano punkt…”), komunikat czytany raz (3); dotyczy każdego zapisu w otwartej wizycie — dodanie, poprawa,
+    usunięcie i unieważnienie punktu, „Zapisz zmiany” — na komputerze i telefonie; „Zakończ wizytę” też bez migania
+    (4); osobny PR po PR zakładek, test E2E na spowolnionym procesorze (5).
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.

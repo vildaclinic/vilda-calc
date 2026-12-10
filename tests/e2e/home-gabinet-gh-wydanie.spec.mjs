@@ -5,7 +5,7 @@
 // z obliczenia (E3), Ngenla (E5), „Tylko odczyt” (E4), kurs zakończony (E6), brak masy (E7), formularz w stanie
 // przejściowym, fokus przy przebudowie Karty i pacjent bez punktów (bez bloku). Zakładki karty GH (decyzje 2026-12-09):
 // „Przegląd” na start, potem „Wydanie leku” i „Punkty leczenia” bez tytułów bloków. Wszystkie osoby i punkty leczenia są
-// fikcyjne; sejf efemeryczny.
+// fikcyjne; sejf efemeryczny. Zakładki pod kursorem i z fokusem — bez podniesienia (decyzje G1–G3, 2026-12-10).
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { chooseGhTab, encounter, finishVisit, ghTab, measure, newVisit, openTreatment, quiet, setup, editVisit } from '../support/gh-punkty-karta-r3.mjs';
@@ -384,6 +384,36 @@ test('pacjent bez punktów: bez bloku, w stopce sekcji „Dawkę oblicza się w 
   await expect(frame.locator(GH)).toContainText('Dawkę oblicza się w DocPro.');
   await expect(frame.locator(GW)).toHaveCount(0);
   await expect(frame.locator(`${GH} [data-treatment-gh-wydanie]`)).toHaveCount(0);
+});
+
+test('zakładki karty GH pod kursorem: bez podniesienia i powiększenia; niewybrana — jasne tło, wybrana — bez zmian (decyzje G1–G3, 2026-12-10)', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wydanie-Kursor' });
+  await newVisit(frame, id, undefined, undefined, { tab: 'Przegląd' });
+  await chooseGhTab(frame, 'Punkty leczenia');
+  const seg = frame.locator(`${GH} .vilda-kg-seg`);
+  const look = name => seg.getByRole('tab', { name, exact: true }).evaluate(tab => {
+    const style = getComputedStyle(tab), rect = tab.getBoundingClientRect();
+    return { transform: style.transform, background: style.backgroundColor, image: style.backgroundImage, top: rect.top, height: rect.height };
+  });
+  const before = { trend: await look('Trend dawki'), selected: await look('Punkty leczenia') };
+  expect(before.trend).toMatchObject({ transform: 'none', background: 'rgba(0, 0, 0, 0)', image: 'none' });
+  expect(before.selected.image).toContain('linear-gradient');
+  // Niewybrana zakładka pod kursorem: jasne tło, ta sama pozycja i wysokość.
+  await seg.getByRole('tab', { name: 'Trend dawki', exact: true }).hover();
+  await expect.poll(async () => (await look('Trend dawki')).background).toBe('rgba(255, 255, 255, 0.7)');
+  const hovered = await look('Trend dawki');
+  expect(hovered).toMatchObject({ transform: 'none', top: before.trend.top, height: before.trend.height });
+  // Wybrana zakładka pod kursorem: gradient bez zmian, bez podniesienia.
+  await seg.getByRole('tab', { name: 'Punkty leczenia', exact: true }).hover();
+  await expect.poll(async () => (await look('Trend dawki')).background).toBe('rgba(0, 0, 0, 0)');
+  const selected = await look('Punkty leczenia');
+  expect(selected).toMatchObject({ transform: 'none', top: before.selected.top, height: before.selected.height, image: before.selected.image });
+  // Fokus z klawiatury (globalne :focus-visible też podnosi przyciski) — zakładka zostaje w miejscu.
+  await seg.getByRole('tab', { name: 'Punkty leczenia', exact: true }).focus();
+  await page.keyboard.press('Tab');
+  await expect(ghTab(frame, 'Trend dawki')).toBeFocused();
+  expect(await seg.getByRole('tab', { name: 'Trend dawki', exact: true }).evaluate(tab => tab.matches(':focus-visible'))).toBe(true);
+  expect(await look('Trend dawki')).toMatchObject({ transform: 'none', top: before.trend.top });
 });
 
 test('zakładki karty GH: „Przegląd” na start, kolejność Przegląd · Wydanie leku · Punkty leczenia · Trend dawki · Analiza; bloki bez tytułów; wybór zostaje przy przebudowie Karty, zapisie punktu i końcu wizyty; ponowne otwarcie pacjenta — „Przegląd”', async ({ page }) => {
