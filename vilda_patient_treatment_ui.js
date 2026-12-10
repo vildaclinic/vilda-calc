@@ -282,7 +282,8 @@
     if (!value || typeof value !== 'object' || !Array.isArray(value.points)) return null;
     var panel = value.panel && value.panel.nodeType === 1 ? value.panel : null;
     return { points: Object.freeze(value.points.slice()), panel: panel, slot: null, pointsSlot: null, pointsView: null,
-      wydanieSlot: null, wydanieView: null, tabbed: false,
+      wydanieSlot: null, wydanieView: null, tabbed: false, built: null, current: null, markTimer: 0,
+      ageMonths: typeof value.visitAgeMonths === 'number' && isFinite(value.visitAgeMonths) && value.visitAgeMonths > 0 ? Math.round(value.visitAgeMonths) : null,
       date: /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') ? value.date : '' };
   }
   function pointsLabel(count) {
@@ -555,12 +556,17 @@
     var head = heading(gh ? gh.name : GH_NAME, gh ? ghMeta(gh) : 'Nie zapisano jeszcze punktów leczenia.');
     var title = head.querySelector('h4'); title.id = headingId; nameInto(title, gh ? gh.name : GH_NAME); section.appendChild(head);
     var footer = node('div', 'vpt-gh-footer'), working = points.zrodlo === 'wizyta';
+    var shown = { panel: null, first: false };
     if (gh) {
       // The slot keeps the monitor typography rules scoped to .vpt-legacy.
       view.gh.slot = node('div', 'vpt-gh-panel vpt-legacy');
-      if (view.gh.panel) {
-        // Q3: the panel's tiles come from the shown version (decision 5); a new visit's working list may differ.
-        if (GH_STALE_TILES_NOTE && working && points.mode === 'new' && !sameGhList(points.lista, view.gh.points)) {
+      shown = ghPanelFor(view, points);
+      view.gh.current = shown.panel;
+      ghMarkVisit(view, shown.panel, points);
+      if (shown.panel) {
+        // Q3: without the working list's card (host API missing or failed) the tiles come from the shown version
+        // (decision 5) and say so; with it (4c-3, decision 1) they are this visit's.
+        if (GH_STALE_TILES_NOTE && shown.panel === view.gh.panel && working && points.mode === 'new' && !sameGhList(points.lista, view.gh.points)) {
           var stale = node('p', 'vpt-meta vpt-gh-stale', view.gh.date
             ? 'Wskaźniki z wizyty z ' + dateLabel(view.gh.date) + ' — przeliczą się po zakończeniu wizyty.'
             : 'Wskaźniki z poprzedniej wizyty — przeliczą się po zakończeniu wizyty.');
@@ -568,17 +574,18 @@
         }
         section.appendChild(view.gh.slot);
       } else section.appendChild(blank(working ? 'Wskaźniki leczenia pojawią się po zakończeniu wizyty.' : 'Nie udało się pokazać przebiegu leczenia.'));
-    } else view.gh.slot = null;
+    } else { view.gh.slot = null; view.gh.current = null; dropBuiltGh(view); }
     // Zakładki (P-GH-WYDANIE-KARTA, decyzje właściciela 2026-12-09, makieta Z1–Z6): karta leczenia GH gospodarza
     // z gniazdami dostaje oba bloki — „Wydanie leku” i „Punkty leczenia” po „Przeglądzie”, bez tytułów bloków. Bez karty
     // z gniazdami (pierwsze punkty w otwartej wizycie, karta bez przełącznika) bloki stoją pod kaflami, z tytułami.
-    var tabs = view.gh.panel ? ghTabsHost(view.gh.panel) : null;
+    var host = gh ? shown.panel : view.gh.panel, tabs = host ? ghTabsHost(host) : null;
     if (tabs && !gh) { ghTabsFill(tabs, null, null); tabs = null; }
     view.gh.tabbed = !!tabs;
     // Fokus bloku punktów czeka na tę przebudowę (np. pierwszy punkt zapisany poprawką — blok przechodzi spod kafli do
-    // zakładki): karta pokazuje „Punkty leczenia”. Sprawdzane przed budową bloku, który pamięć fokusu zużywa.
+    // zakładki): karta pokazuje „Punkty leczenia”. Sprawdzane przed budową bloku, który pamięć fokusu zużywa. Pierwsza
+    // karta z listy roboczej pacjenta bez punktów (4c-3, decyzja 7) też otwiera się na „Punktach leczenia”.
     var api = tabs ? ghPointsApi() : null;
-    var show = api && typeof api.czekaFokus === 'function' && api.czekaFokus(view.patientId) ? 'punkty' : null;
+    var show = api && typeof api.czekaFokus === 'function' && api.czekaFokus(view.patientId) || tabs && shown.first ? 'punkty' : null;
     // Etap 3: kalkulator dawki (Karta w Gabinecie, pacjent z punktami); Karta w oknie zostaje przy DocPro.
     var wydanie = gh && points.lista.length ? ghWydanieBlock(view) : null, punkty = ghPointsBlock(view);
     if (!tabs || !ghTabsFill(tabs, wydanie, punkty, show)) {
@@ -603,6 +610,77 @@
     var detail = { wydanie: wydanie || null, punkty: punkty || null, pokaz: show || null, przyjete: false };
     try { card.dispatchEvent(new w.CustomEvent('vilda-kg-gniazda', { detail: detail })); } catch (_) { return false; }
     return detail.przyjete === true;
+  }
+  // ---- Etap 4c-3: karta GH z listy roboczej otwartej wizyty (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-10, makieta S1–S7) ----
+  function ghCardApi() {
+    var api = w.VildaKartaGh;
+    return api && api.wersja === 1 && typeof api.zbuduj === 'function' && typeof api.oznaczWizyte === 'function' ? api : null;
+  }
+  function ghListKey(list) {
+    return (Array.isArray(list) ? list : []).map(function (point) { return Object(point) === point ? String(point.id) + ':' + ghPointKey(point) : '-'; }).join('|');
+  }
+  // The panel the section shows: the host's panel of the shown version, or — when the open visit's working list differs from
+  // it — the host's card built from the working list (decision 1; the first point of a patient without points, decision 7).
+  // The built card is kept for the same list and mode. { panel, first }: first — the first card of a section without one.
+  function ghPanelFor(view, points) {
+    var gh = view.gh;
+    if (points.zrodlo !== 'wizyta' || !points.lista.length || sameGhList(points.lista, gh.points)) { dropBuiltGh(view); return { panel: gh.panel, first: false }; }
+    var key = (points.mode || '') + '#' + ghListKey(points.lista);
+    if (gh.built && gh.built.key === key) return { panel: gh.built.panel, first: false };
+    var api = ghCardApi(), panel, before = !!gh.built;
+    // Decision 3: the prognosis stays from the shown version; in a new visit it says so.
+    var prognosis = points.mode !== 'new' ? null : gh.date
+      ? 'Prognoza z wizyty z ' + dateLabel(gh.date) + ' — przeliczy się po zakończeniu wizyty.'
+      : 'Prognoza z poprzedniej wizyty — przeliczy się po zakończeniu wizyty.';
+    try { panel = api ? api.zbuduj(view.patientId, points.lista.slice(), { prognoza: prognosis, taWizyta: ghVisitAge(view, points) }) : null; } catch (_) { panel = null; }
+    dropBuiltGh(view);
+    if (!panel || panel.nodeType !== 1) return { panel: gh.panel, first: false };
+    gh.built = { key: key, panel: panel };
+    return { panel: panel, first: !gh.panel && !before };
+  }
+  function dropBuiltGh(view) {
+    var gh = view && view.gh, built = gh && gh.built;
+    if (!built) return;
+    gh.built = null;
+    if (gh.current === built.panel) gh.current = null;
+    built.panel.remove(); wipe(built.panel);
+  }
+  // Decision 2: the month age of the visit open in Gabinet — new or edited (its form, as the points list) or „Tylko odczyt”
+  // (the shown version). null: Karta w oknie, no open visit, the form not ready.
+  function ghVisitAge(view, points) {
+    if (view.options.cardPresentation !== 'gabinet') return null;
+    try {
+      if (points.zrodlo === 'wizyta') {
+        var binding = view.options.captureVisitBinding?.(view.patientId) || null, visitId = binding && binding.visitContext && binding.visitContext.visitId;
+        var X = w.VildaDataImportExport;
+        if (!visitId || !X || typeof X.getSaveReadiness !== 'function' || !X.getSaveReadiness().ready || w.__vildaPersistRestoring) return null;
+        if (w.VildaDobAge && typeof w.VildaDobAge.restorePending === 'function' && w.VildaDobAge.restorePending()) return null;
+        var snap = X.captureCurrentUserDataReadOnly(), user = snap && snap.user || {};
+        if (!snap || !snap.visit || snap.visit.visitId !== visitId) return null;
+        var years = Number(user.age), months = Number(user.ageMonths) || 0;
+        return user.age != null && user.age !== '' && isFinite(years) && years >= 0 && years * 12 + months > 0 ? Math.round(years * 12 + months) : null;
+      }
+      var visit = w.VildaHomeEncounter && typeof w.VildaHomeEncounter.state === 'function' ? w.VildaHomeEncounter.state(view.patientId) : null;
+      return visit && visit.mode === 'browse' ? view.gh.ageMonths : null;
+    } catch (_) { return null; }
+  }
+  // The open visit's form can be briefly not ready (the visit is being saved after a point change): the mark waits for it.
+  function ghMarkVisit(view, panel, points) {
+    var api = ghCardApi();
+    w.clearTimeout(view.gh.markTimer); view.gh.markTimer = 0;
+    if (!api || !panel) return;
+    var age = ghVisitAge(view, points);
+    try { api.oznaczWizyte(panel, age); } catch (_) { /* The table stays without the row mark. */ }
+    if (age == null && points.zrodlo === 'wizyta') ghMarkLater(view, panel, points, 20);
+  }
+  function ghMarkLater(view, panel, points, tries) {
+    view.gh.markTimer = w.setTimeout(function () {
+      if (!current(view) || !view.gh || view.gh.current !== panel) return;
+      view.gh.markTimer = 0;
+      var age = ghVisitAge(view, points), api = ghCardApi();
+      if (age != null && api) { try { api.oznaczWizyte(panel, age); } catch (_) { /* Without the row mark. */ } }
+      else if (tries > 1) ghMarkLater(view, panel, points, tries - 1);
+    }, 250);
   }
   // ---- Blok „Punkty leczenia” (vilda_gh_punkty_karta.js, ładowany na żądanie) ----
   function ghPointsApi() {
@@ -778,8 +856,12 @@
   // reorder its own container (obesity redraw); the panel is adopted back here.
   function adoptGh(view) {
     var gh = view.gh;
-    if (!gh || !gh.panel) return;
-    if (gh.slot && gh.slot.isConnected && gh.panel.parentNode !== gh.slot) gh.slot.appendChild(gh.panel);
+    if (!gh) return;
+    // 4c-3: while the section shows the working list's card, the host's panel of the shown version stays out of the page.
+    var shown = gh.current || null;
+    if (gh.panel && shown && shown !== gh.panel && gh.panel.parentNode) gh.panel.remove();
+    if (shown && gh.slot && gh.slot.isConnected && shown.parentNode !== gh.slot) gh.slot.appendChild(shown);
+    if (!gh.panel) return;
     if (view.legacy) view.legacy.hidden = view.legacyNodes.every(function (entry) { return !entry.querySelector('*') || entry === gh.panel; });
   }
   function render(view) {
@@ -794,7 +876,8 @@
     dropGhPoints(view);
     // wipe() clears every descendant; the host's live GH panel is detached first.
     if (view.gh && view.gh.panel && view.content.contains(view.gh.panel)) view.gh.panel.remove();
-    if (view.gh) view.gh.slot = null;
+    if (view.gh && view.gh.built && view.content.contains(view.gh.built.panel)) view.gh.built.panel.remove();
+    if (view.gh) { view.gh.slot = null; view.gh.current = null; }
     view.renderAbort.abort(); view.renderAbort = new w.AbortController(); wipe(view.content);
     if (view.phase !== 'ready') {
       view.content.appendChild(blank(view.phase === 'error' ? 'Nie udało się odczytać dokumentacji leczenia.' : 'Wczytywanie dokumentacji leczenia…'));
@@ -1179,6 +1262,8 @@
     if (activeEditor && activeEditor.owner === view) closeEditor(activeEditor, true, false);
     if (chooser && chooser.owner === view) closeChooser(chooser, false);
     dropGhPoints(view);
+    dropBuiltGh(view);
+    if (view.gh) { w.clearTimeout(view.gh.markTimer); view.gh.markTimer = 0; }
     if (view.gh && view.gh.panel && !view.root.contains(view.gh.panel)) wipe(view.gh.panel);
     clearFocusHint(view); view.renderAbort.abort(); view.ownerAbort.abort(); if (view.scope) view.scope.dispose();
     wipe(view.root); view.root.remove(); view.data = null; view.legacyNodes = []; view.options = {}; view.scope = null;

@@ -46,7 +46,7 @@ for (const kanal of ['wizyta', 'poprawka']) {
     await logFocus(frame);
     await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
     await expect(frame.locator(DIALOG)).toHaveCount(0);
-    const message = 'Usunięto punkt „Kontynuacja leczenia” (11 l. 3 mies.). Wskaźniki ' + (kanal === 'wizyta' ? 'przeliczą się po zakończeniu wizyty.' : 'przeliczone.');
+    const message = 'Usunięto punkt „Kontynuacja leczenia” (11 l. 3 mies.). Wskaźniki przeliczone.';
     await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(message, { timeout: 30_000 });
     if (kanal === 'wizyta') {
       await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 20_000 })

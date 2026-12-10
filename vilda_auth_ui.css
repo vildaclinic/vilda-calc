@@ -4457,6 +4457,26 @@ textarea.vdo-input {
   content: "· ";
 }
 
+/* Etap 4c-3 (decyzja 2): wiersz punktu wizyty otwartej w Gabinecie — tło i odznaka jak w „Punktach leczenia”. */
+.vilda-kw-tab tbody tr.is-this-visit,
+.vilda-kw-tab tbody tr.is-this-visit:nth-child(odd),
+.vilda-kw-tab tbody tr.is-this-visit:hover {
+  background: #eef7f2;
+}
+
+.vilda-kw-ta {
+  display: inline-block;
+  margin-left: var(--space-4px);
+  padding: 1px var(--space-6px);
+  border-radius: var(--radius-6);
+  background: #e6f4ec;
+  color: #0f6e56;
+  font-size: 12px;
+  font-weight: 700;
+  line-height: 1.5;
+  white-space: nowrap;
+}
+
 .vilda-kw-sr {
   position: absolute;
   width: 1px;

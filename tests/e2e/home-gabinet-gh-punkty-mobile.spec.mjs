@@ -266,7 +266,7 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-pane-modal-open'));
   const visitId = await frame.evaluate(patientId => window.VildaHomeEncounter.state(patientId).visitId, id);
   await expect.poll(async () => (await visits(frame, id)).find(row => row.visitId === visitId)?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczone.');
   await expect(frame.locator(`${BLOCK} tbody tr`).first()).toContainText('13 l. 5 mies.');
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(1);
 });
@@ -300,7 +300,7 @@ test('telefon: po zapisie punktu komunikat R4 w widoku ramki, nad dolnym menu i 
     expect(await onTop(page, box.center, offset + (box.top + box.bottom) / 2), `${after} ms: status nad dolnym menu`).toBe('iframe');
     expect(await onTop(page, box.center, offset + box.bottom - 4), `${after} ms: dół statusu nad dymkiem zapisu`).toBe('iframe');
   }
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczone.');
   const visitId = await frame.evaluate(patientId => window.VildaHomeEncounter.state(patientId).visitId, id);
   expect((await visits(frame, id)).find(row => row.visitId === visitId)?.points).toHaveLength(5);
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(1);
@@ -462,7 +462,7 @@ test('telefon (rata 3): edycja w arkuszu — „Usuń punkt” nad parą „Anul
   const parts = await bar.evaluate(node => [...node.querySelectorAll('.vpt-ghp-confirm-text, button')].map(x => ({ text: x.innerText,
     top: Math.round(x.getBoundingClientRect().top), left: Math.round(x.getBoundingClientRect().left) })));
   // 10 A: kopia pomiaru punktu w danych otwartej wizyty (lustro w tabeli spożycia) zniknie z punktem — zdanie na końcu tekstu.
-  expect(parts.map(p => p.text)).toEqual(['Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty. '
+  expect(parts.map(p => p.text)).toEqual(['Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone. '
     + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.', 'Nie usuwaj', 'Usuń punkt']);
   expect(parts[1].top).toBeGreaterThan(parts[0].top);
   expect(parts[1].top).toBe(parts[2].top);
@@ -480,7 +480,7 @@ test('telefon (rata 3): edycja w arkuszu — „Usuń punkt” nad parą „Anul
   const saved = await frame.evaluate(async ({ patientId, visitId }) => (await window.VildaVault.getPatientVisits(patientId))
     .find(row => row.visitId === visitId).payload.ghTherapyPoints.find(p => p.id === 'fikc-tel-3').weight, { patientId: id, visitId });
   expect(saved).toBe(33.2);
-  await expect(block.locator('.vpt-ghp-status')).toHaveText('Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(block.locator('.vpt-ghp-status')).toHaveText('Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczone.');
 });
 
 // Decyzje właściciela z 2026-12-04 (telefon ≤ 600 px): pole „Program” w oknach raty 3 z samym kodem programu (opcje listy

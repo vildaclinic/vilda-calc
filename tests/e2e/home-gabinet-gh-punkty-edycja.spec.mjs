@@ -67,7 +67,7 @@ test('nowa wizyta: okno R10 z wartościami punktu; zmiana wieku, wzrostu, masy, 
   expect(saved.map(p => p.id)).toEqual(POINTS.map(p => p.id));
   expect(saved[3]).toMatchObject({ id: 'fikc-ed-4', type: 'end', age: [12, 6], height: 150.5, weight: 38.6, program: other.kod, drug: other.lek, doseAbs: 1.2 });
   expect(saved.slice(0, 3)).toEqual((await visitRows(frame, id)).find(row => row.visitId !== visitId).points.slice(0, 3));
-  const message = `Zapisano zmiany punktu „Zakończenie leczenia” (12 l. 6 mies., 1,2 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.`;
+  const message = `Zapisano zmiany punktu „Zakończenie leczenia” (12 l. 6 mies., 1,2 mg/d). Wskaźniki przeliczone.`;
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(message);
   // Fokus zostaje w bloku: na statusie z wynikiem (komunikat dociera fokusem) albo na „Edytuj” tego samego punktu.
   await expect.poll(() => frame.evaluate(() => {
@@ -176,9 +176,9 @@ test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — 
   await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
   const bar = dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' });
   await expect(bar).toBeVisible();
-  // P-5: w nowej wizycie zakończenie „Wskaźniki przeliczą się po zakończeniu wizyty.”; nazwa i wiek zapisanego punktu.
+  // P-5 (od 4c-3, decyzja 4): także w nowej wizycie zakończenie R11 „Wskaźniki zostaną przeliczone.”; nazwa i wiek zapisanego punktu.
   // 10 A: pomiar punktu (bez pokrycia w pomiarach) ma kopię w danych otwartej wizyty (lustro w tabeli spożycia) — zdanie o niej.
-  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty. '
+  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone. '
     + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.');
   await expect(bar.getByRole('button', { name: 'Nie usuwaj' })).toBeFocused();
   await expect(dialog.locator('.vpt-ghp-dbody')).toHaveAttribute('inert', '');
@@ -200,7 +200,7 @@ test('R11: odmowa reguły przed paskiem; pasek alertdialog w miejscu stopki — 
   await expect(frame.locator(DIALOG)).toHaveCount(0);
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 20_000 })
     .toEqual(['fikc-ed-1', 'fikc-ed-2', 'fikc-ed-4']);
-  const message = 'Usunięto punkt „Kontynuacja leczenia” (11 l. 3 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.';
+  const message = 'Usunięto punkt „Kontynuacja leczenia” (11 l. 3 mies.). Wskaźniki przeliczone.';
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(message);
   // Wiersz zniknął — fokus zapasowy bloku (status z wynikiem albo nagłówek), nie pierwszy „Edytuj”.
   expect(await frame.evaluate(() => document.activeElement.matches('.vpt-ghp .vpt-ghp-status, .vpt-ghp [data-gh-points-focus]'))).toBe(true);

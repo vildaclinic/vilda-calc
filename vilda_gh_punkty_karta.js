@@ -70,6 +70,8 @@
     najnowsze: 'najnowsze na górze',
     pokazWszystkie: 'pokaż wszystkie',
     pokazMniej: 'pokaż mniej',
+    // 4c-3 (decyzja 5): wiek kostny punktu pod pomiarem — „wiek kostny 12,0 l.”.
+    wiekKostnyPunktu: function (lata) { return 'wiek kostny ' + lata + ' l.'; },
     taWizyta: 'ta wizyta',
     kolumny: Object.freeze({ wiek: 'Wiek', rodzaj: 'Rodzaj', dawka: 'Dawka', naKg: 'Dawka na kilogram', pomiar: 'Pomiar',
       dzialania: 'Działania' }),
@@ -327,7 +329,11 @@
     zmianyWStarszejWizycie: false, // RW-5: edycja starszej wizyty — nieaktywne z powodem TEKSTY.starsza
     dawkaWstecznegoPusta: true, // P-3: dawka punktu wstecznego pusta, także po „Zapisz i dodaj kolejny”
     notkaOtwartejWizyty: true, // P-4: okno wsteczne w otwartej wizycie — własny podtytuł, notka i status (false: R9 dosłownie)
-    potwierdzenieNowejWizyty: true, // P-5: potwierdzenie usunięcia w nowej wizycie kończy się TEKSTY.przeliczaPoZakonczeniu
+    potwierdzenieNowejWizyty: false, // P-5: potwierdzenie usunięcia w nowej wizycie kończy się TEKSTY.przeliczaPoZakonczeniu; 4c-3 (decyzja 4, 2026-12-10): false — jak w edycji wizyty
+    // P-GH-WSKAZNIKI, 4c-3 (decyzje właściciela 2026-12-10, makieta S4): karta GH przelicza się od razu po zmianie punktu także
+    // w nowej wizycie, więc teksty nowej wizyty są te same co w edycji wizyty: „Wskaźniki przeliczone.” po zmianie
+    // i „…zostaną przeliczone.” w pasku unieważnienia. false — dawne „…przeliczą się po zakończeniu wizyty.”.
+    przeliczanieOdRazu: true,
     // P-8: odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem
     // VildaGhPunkty.KOMUNIKATY.kursZamknietyUsuniecie („Taki kurs usuniesz na razie w DocPro.”); false — tekst bez tego zdania.
     wariantKursuZamknietego: true,
@@ -432,6 +438,32 @@
       .map(function (x) { x.m = wiekM(x.p); x.r = Object.prototype.hasOwnProperty.call(RANGA_LISTY, x.p.type) ? RANGA_LISTY[x.p.type] : 3; return x; })
       .sort(function (a, b) { return (b.m > 0) - (a.m > 0) || b.m - a.m || a.r - b.r || a.i - b.i; })
       .map(function (x) { return x.p; });
+  }
+
+  // P-GH-WSKAZNIKI, 4c-3 (decyzje właściciela 2026-12-10, 5–6; makieta S3, S6): dopiski wiersza listy — preparat, gdy kurs
+  // punktu ma więcej niż jeden preparat, i wiek kostny punktu, gdy wpisany. Kursy jak we wskaźnikach Karty
+  // (VildaGhWskazniki.grupyKursow: reguła kursów, punkty spoza kursów jak w monitorze); bez modułu — cała lista jako jeden kurs.
+  // Zwraca Map punkt → true, gdy jego kurs ma więcej niż jeden preparat.
+  function wielePreparatow(lista) {
+    var mapa = new Map(), grupy = null;
+    var punkty = (Array.isArray(lista) ? lista : []).filter(function (p) { return Object(p) === p; });
+    try {
+      var W = w.VildaGhWskazniki, TA = w.VildaTrajectoryAnalysis;
+      if (W && typeof W.grupyKursow === 'function') grupy = W.grupyKursow(punkty, TA && typeof TA.ghKursy === 'function' ? TA.ghKursy : null).grupy;
+    } catch (e) { grupy = null; }
+    if (!Array.isArray(grupy)) grupy = [{ punkty: punkty }];
+    grupy.forEach(function (g) {
+      var leki = {}, pk = Array.isArray(g && g.punkty) ? g.punkty : [];
+      pk.forEach(function (p) { if (Object(p) === p && !pustePole(p.drug)) leki[String(p.drug).trim()] = true; });
+      var wiele = Object.keys(leki).length > 1;
+      pk.forEach(function (p) { mapa.set(p, wiele); });
+    });
+    return mapa;
+  }
+  function dopiskiWiersza(p, wiele) {
+    var bk = p && p.boneAge != null && String(p.boneAge).trim() !== '' ? Number(p.boneAge) : NaN;
+    return { preparat: wiele && p && !pustePole(p.drug) ? String(p.drug).trim() : '',
+      wiekKostny: isFinite(bk) && bk > 0 ? TEKSTY.wiekKostnyPunktu(miara(bk)) : '' };
   }
 
   function wierszListy(p) {
@@ -689,7 +721,7 @@
     if (!ok) return { stan: 'blad', tekst: TEKSTY.bladWizyty };
     var dawka = w.VildaGhDawka.opisDawkiPunktu(punkt).dawka;
     return { stan: 'ok', tekst: TEKSTY.zapisano(w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[punkt.type] || 'punkt', wiekPunktu(punkt),
-      dawka && dawka !== '—' ? dawka : '') + (tryb === 'new' ? TEKSTY.przelicza : TEKSTY.przeliczone) };
+      dawka && dawka !== '—' ? dawka : '') + (tryb === 'new' && !DECYZJE.przeliczanieOdRazu ? TEKSTY.przelicza : TEKSTY.przeliczone) };
   }
 
   // Punkt „ta wizyta” (miesiąc wieku pomiaru) z innym wzrostem lub masą niż pomiar wizyty (Q8).
@@ -1590,8 +1622,8 @@
   // w kolejności (unieważnienie — krok 3: TEKSTY.uniewazniono, błąd zapisu wizyty — bladWizytyUniewaznienie).
   // Jedno dodanie — tekst raty 2 (komunikatPoZapisie); edycja — zapisanoZmiany; usunięcie — usunieto; kilka dodań
   // („Zapisz i dodaj kolejny”) — zapisanoKilka z ostatnim punktem; inna mieszanka — tekst ostatniej zmiany. Zakończenie:
-  // nowa wizyta (tryb 'new') — „Wskaźniki przeliczą się po zakończeniu wizyty.”, edycja wizyty i „Tylko odczyt” ('browse',
-  // po przeładowaniu wizyty) — „Wskaźniki przeliczone.”. ok = false: w otwartej wizycie — błąd zapisu wizyty według rodzaju
+  // „Wskaźniki przeliczone.” (nowa wizyta od 4c-3, DECYZJE.przeliczanieOdRazu; bez niego — „Wskaźniki przeliczą się po
+  // zakończeniu wizyty.”), edycja wizyty i „Tylko odczyt” ('browse', po przeładowaniu wizyty) — „Wskaźniki przeliczone.”. ok = false: w otwartej wizycie — błąd zapisu wizyty według rodzaju
   // jedynej zmiany, po kilku zmianach — bladWizytyKilka (KR-10); w „Tylko odczyt” — poprawka zapisana,
   // widok nieodświeżony. Bez zmian — null.
   function komunikatPoZmianie(zmiany, tryb, ok) {
@@ -1605,7 +1637,7 @@
         : (ost.rodzaj === 'usunieto' ? TEKSTY.bladWizytyUsuniecie
           : (ost.rodzaj === 'uniewazniono' ? TEKSTY.bladWizytyUniewaznienie : TEKSTY.bladWizyty)) };
     }
-    var p = ost.punkt, sufiks = tryb === 'new' ? TEKSTY.przelicza : TEKSTY.przeliczone;
+    var p = ost.punkt, sufiks = tryb === 'new' && !DECYZJE.przeliczanieOdRazu ? TEKSTY.przelicza : TEKSTY.przeliczone;
     if (lista.length > 1 && lista.every(function (x) { return x.rodzaj === 'dodano'; })) {
       return { stan: 'ok', tekst: TEKSTY.zapisanoKilka(lista.length, nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
     }
@@ -1615,8 +1647,8 @@
     return komunikatPoZapisie(p, tryb, true);
   }
 
-  // Potwierdzenie usunięcia (R11): nazwa i wiek ZAPISANEGO punktu; w nowej wizycie (decyzja P-5) — „…przeliczą się
-  // po zakończeniu wizyty.”, poza nią R11 dosłownie. kopia — z punktem zniknie też kopia jego pomiaru w historii pomiarów
+  // Potwierdzenie usunięcia (R11): nazwa i wiek ZAPISANEGO punktu; R11 dosłownie („…zostaną przeliczone.”), od 4c-3 także
+  // w nowej wizycie (decyzja P-5 przy DECYZJE.potwierdzenieNowejWizyty — „…przeliczą się po zakończeniu wizyty.”). kopia — z punktem zniknie też kopia jego pomiaru w historii pomiarów
   // (10 A; liczone przez kanał przed pokazaniem paska): na końcu zdanie zdanieKopii.
   function tekstPotwierdzenia(punkt, tryb, kopia) {
     return TEKSTY.potwierdzUsun(nazwaRodzaju(punkt), wiekPunktu(punkt))
@@ -2524,7 +2556,7 @@
     th.appendChild(tr); t.appendChild(th);
     var tb = el('tbody');
     tb.setAttribute('role', 'rowgroup');
-    var klucze = kluczePunktow(lista);
+    var klucze = kluczePunktow(lista), preparaty = wielePreparatow(lista);
     // Wiersze aktywne (porządek listy) i przekreślone (unieważnione — kopia punktu z notatki) według wieku: przekreślony przed
     // pierwszym aktywnym z młodszego miesiąca. Zwinięta lista: wszystkie wiersze, gdy aktywnych ≤ 3, inaczej do trzeciego
     // aktywnego (przekreślone pomiędzy — też).
@@ -2544,8 +2576,13 @@
       r.setAttribute('role', 'row'); r.dataset.ghPointId = wl.id;
       var tw = el('td', 'vpt-ghp-c-wiek', wl.wiek);
       if (pm && wl.wiekM === pm.wiekMies) { r.classList.add('is-this-visit'); tw.appendChild(el('span', 'vpt-ghp-badge', TEKSTY.taWizyta)); }
-      var komorki = [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)),
-        el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar))];
+      var nk = el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), pmk = el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar));
+      var komorki = [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)), nk, pmk];
+      // 4c-3 (decyzje 5–6): preparat pod dawką na kilogram, wiek kostny pod pomiarem; w dwóch liniach (blok do 800 px,
+      // telefon — bez dawki na kilogram) oba w trzeciej linii wiersza (komórka vpt-ghp-c-dop, na szerokim bloku ukryta).
+      var dop = dopiskiWiersza(p, preparaty.get(p) === true);
+      if (dop.preparat) nk.appendChild(el('span', 'vpt-ghp-dop', dop.preparat));
+      if (dop.wiekKostny) pmk.appendChild(el('span', 'vpt-ghp-dop', dop.wiekKostny));
       if (zAkcjami) {
         // „Edytuj” (R1:92 — przycisk tekstowy; do 800 px bloku i na telefonie — link na końcu drugiej linii, R7:53). Nazwa
         // dostępna zaczyna się od widocznego tekstu (T21; WCAG 2.5.3), aria-haspopup jak pozostałe przyciski okien.
@@ -2562,6 +2599,7 @@
           ? zDymkiem(c, b, edycja.powod, edycja.tipId + '-' + i, 'edytuj:' + klucz) : b);
         komorki.push(ta);
       }
+      if (dop.preparat || dop.wiekKostny) komorki.push(el('td', 'vpt-ghp-c-dop', [dop.preparat, dop.wiekKostny].filter(Boolean).join(' · ')));
       komorki.forEach(function (x) { x.setAttribute('role', 'cell'); r.appendChild(x); });
       tb.appendChild(r);
     });
@@ -3663,7 +3701,7 @@
     ik.classList.add('vpt-ghp-confirm-icon');
     opis.id = tekstId;
     var skutek = el('span', 'vpt-ghp-inv-effect');
-    skutek.append(el('span', 'vpt-ghp-long', TEKSTY.uniewaznienieSkutek(o.K.mode === 'new')),
+    skutek.append(el('span', 'vpt-ghp-long', TEKSTY.uniewaznienieSkutek(o.K.mode === 'new' && !DECYZJE.przeliczanieOdRazu)),
       el('span', 'vpt-ghp-short', TEKSTY.uniewaznienieSkutekKrotko));
     if (o.kopiaZnika) skutek.append(' ' + TEKSTY.pomiarZniknieUniewaznienie(miara(dodatnia(p.height)), miara(dodatnia(p.weight)), wiekPunktu(p)));
     opis.append(el('strong', 'vpt-ghp-inv-q', TEKSTY.potwierdzUniewaznij(nazwaRodzaju(p), wiekPunktu(p))), ' ', skutek);
@@ -5023,7 +5061,10 @@
       trescNotatkiUniewaznienia: trescNotatkiUniewaznienia,
       tekstPrzyczyny: tekstPrzyczyny,
       // Etap 3 (blok „Dawka i wydanie leku”): program i preparat bieżącego kursu poza edycją punktu.
-      programPozaEdycji: programPozaEdycji
+      programPozaEdycji: programPozaEdycji,
+      // Etap 4c-3 (decyzje właściciela 2026-12-10, 5–6): preparat i wiek kostny przy punkcie w „Punktach leczenia”.
+      wielePreparatow: wielePreparatow,
+      dopiskiWiersza: dopiskiWiersza
     })
   });
 })(typeof window !== 'undefined' ? window : null);

@@ -50,7 +50,11 @@
     native.legacyPanels.forEach(function (item) { panel = panel || item && item.querySelector?.('.vilda-kl-gh') || null; });
     // P-GH-DO-KARTY etap 4a (rata 2): the shown visit's date names the version of the panel's indicators.
     var date = payload.visit && typeof payload.visit.clinicalDateISO === 'string' ? payload.visit.clinicalDateISO : '';
-    return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel, date: date });
+    // P-GH-DO-KARTY etap 4c-3 (decyzja 2): the shown visit's age in months — „ta wizyta” of a visit shown in „Tylko odczyt”.
+    var user = payload.user && typeof payload.user === 'object' ? payload.user : {}, years = Number(user.age), months = Number(user.ageMonths) || 0;
+    var age = user.age != null && user.age !== '' && isFinite(years) && years >= 0 && years * 12 + months > 0 ? Math.round(years * 12 + months) : null;
+    return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel, date: date,
+      visitAgeMonths: age });
   }
   function blocked(view) {
     return !!(view.treatment?.isEditing?.() || view.note?.isEditing?.() || view.dialogCleanups.size

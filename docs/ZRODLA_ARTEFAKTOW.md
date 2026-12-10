@@ -5575,6 +5575,29 @@ Decyzje właściciela (2026-12-09): „1–14 według rekomendacji” ze zmianą
 
 **Granice.** Monitor DocPro (`gh_therapy_monitor.js`) bez zmian — liczy jak dotąd, z krótkimi odstępami; zmienia się w nim tylko zdanie B.64 (12a) przez wspólny moduł. Silnik tempa Karty dla innych kafli (`VildaTempoWzrastania` poza GH) bez zmian. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3. Bez modułu wskaźników (strona bez skryptu) kafel tempa „—”, bez tabeli i zdania. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-WSKAZNIKI (etap 4c-2)”), `tests/unit/tempo-gh-porownanie.test.mjs`, `tests/unit/gh-odpowiedz-b64.test.mjs`; E2E `karta-gh-tempo-krotki-odstep`, `karta-gh-bez-punktu-wlaczenia`, `karta-leczenie*`. Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/update-clinical-workspace-base.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
 
+## Łatka P-GH-WSKAZNIKI, etap 4c-3 — karta GH z listy roboczej otwartej wizyty i wiersz „ta wizyta” (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-10, decyzje właściciela z makiety etapu 4c, plansze S1–S7)
+
+Decyzje właściciela (2026-12-10): „1–8 według rekomendacji”; plan `docs/GH_DO_KARTY_PLAN.md`, „4c-3”; opis `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI, „Na ekranie (4c-3)”. Zmiana wprost w artefakcie, bez ponownej minifikacji; każda kotwica występuje dokładnie raz. Pliki czytelne tej zmiany (`vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_home_patient_native.js` i ich CSS) nie są artefaktami.
+
+```js
+// vilda_auth_ui.js — część zminifikowana, kl (panel „Analizy” GH):
+// 1. C=C.concat(Kw_sekcja(Kw,Kl_wy&&Kl_wy.pid));  →  C=C.concat(Kw_sekcja(Kw,Kl_wy&&Kl_wy.pid,Kl_wy&&Kl_wy.taWizyta));
+// 2. prognoza:  było  bt.length&&r&&C.push(e("div",{class:"vilda-gha-sub",…,text:"Prognozy wg danych z "+zl(r)+"."}))
+//               jest  bt.length&&Kl_wy&&Kl_wy.prognozaLinia?C.push(e("div",{class:"vilda-gha-sub","data-kg-prognoza-wizyta":"",
+//                     style:"margin:8px 2px 0;",text:Kl_wy.prognozaLinia})):bt.length&&r&&C.push(…jak było…)
+// vilda_auth_ui.js — części czytelne:
+// 3. Kl_leczenie: przed Kg_grupa — if (o && o.homeContext) Kg_zapiszKontekst(o, s);
+// 4. Kg_grupa (bloki): if (o.taWizyta != null) wy.panel.taWizyta = o.taWizyta; if (o.prognozaLinia) wy.panel.prognozaLinia = …;
+// 5. Kg_nowePrzyjecie: przy vilda:user-state-cleared także Kg_konteksty = {};
+// 6. Kw_wiersze(Kw, widok, ta): wiersz punktu z wiekiem ta — class "is-this-visit" i odznaka span.vilda-kw-ta „ta wizyta”;
+//    Kw_sekcja(Kw, pid, taWizyta): wiek w tabeli, odświeżenie przez Kw_odswiez (WeakMap) bez przebudowy przy tym samym wierszu.
+// 7. nowy czytelny blok po var Kw_licznik = 0; — Kw_wiekWizyty, Kw_odswiez, Kg_konteksty, Kg_zapiszKontekst
+//    i window.VildaKartaGh = { wersja: 1, zbuduj(patientId, punkty, opcje), oznaczWizyte(panel, wiekM) }.
+// vilda_auth_ui.css — po .vilda-kw-rodzaj::before: tło wiersza .vilda-kw-tab tbody tr.is-this-visit i odznaka .vilda-kw-ta.
+```
+
+**Granice.** Karta w oknie bez zmian (karta zapisanej wersji, bez wiersza „ta wizyta”). Bez `VildaKartaGh` albo bez kontekstu Karty sekcja GH Gabinetu zostaje przy karcie zapisanej wizyty z dotychczasową linią „przeliczą się po zakończeniu wizyty”. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-WSKAZNIKI (etap 4c-3)”), `tests/unit/gh-punkty-karta-model.test.mjs`, `tests/unit/home-patient-native-diary-boundary.test.mjs`; E2E `home-gabinet-gh-karta-od-razu*.spec.mjs`. Wersje: `npm run podbij-wersje`; łańcuch dowodowy Karty: `node tools/clinical-audit-auth-delta.mjs --write` i `node tools/update-clinical-workspace-base.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
+
 ## Łatka P-MENU-CHIP-BEZ-ZMIAN — chip pacjenta bez pozornych zapisów (`vilda_chrome.js` 399 → 400, SW 1.1.730, 2026-12-10, polecenie właściciela)
 
 Polecenie właściciela (2026-12-10): „zrób odświeżanie menu przy otwarciu karty”, po zestawieniu zysku przed i po: „Wdrażaj.”. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-MENU-CHIP-BEZ-ZMIAN. Zmiana wprost w artefakcie, bez ponownej minifikacji.

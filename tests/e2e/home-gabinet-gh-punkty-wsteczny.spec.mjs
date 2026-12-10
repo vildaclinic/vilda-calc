@@ -125,7 +125,7 @@ test('nowa wizyta: okno R9 z tekstami otwartej wizyty, „20,1”/„117,5” �
   expect(saved.points[5]).toMatchObject({ type: 'continue', age: [8, 6], weight: 20.6, height: 119, doseAbs: 0.5 });
   await page.waitForTimeout(1_500);
   expect((await visitRow(frame, id, visitId)).rev, 'jeden zapis wizyty').toBe(0);
-  const message = 'Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 8 l. 6 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.';
+  const message = 'Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 8 l. 6 mies.). Wskaźniki przeliczone.';
   await expect(block.locator('.vpt-ghp-status')).toHaveText(message);
   await page.waitForTimeout(8_000);
   expect(await deliveries(frame, message), 'komunikat T11 dociera raz').toHaveLength(1);
@@ -199,7 +199,7 @@ test('walidacja przy kliknięciu: wszystkie złe pola naraz z aria-invalid (tak�
   expect(after.slice(0, before.length).map(p => p[0])).toEqual(before);
   expect(after.slice(before.length).map(p => p.slice(1))).toEqual([['continue', 12, 3]]);
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(after.length);
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (12 l. 3 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (12 l. 3 mies., 1,1 mg/d). Wskaźniki przeliczone.');
 });
 
 test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczny” i „Edytuj” aktywne, notka R5 dosłownie, bez linków wizyty (decyzja właściciela 2026-12-05); okno R9 z tekstami „Tylko odczyt”', async ({ page }) => {

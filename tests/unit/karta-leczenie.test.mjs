@@ -1867,3 +1867,124 @@ describe('P-GH-WSKAZNIKI (etap 4c-2) — tabela wskaźników, kafel tempa i zdan
     expect(zdania(k)).toEqual({ przeglad: [], analiza: [] });
   });
 });
+
+// Etap 4c-3 (decyzje właściciela 2026-12-10, makieta etapu 4c: S1–S7): sekcja GH Karty w Gabinecie buduje kartę GH z listy
+// roboczej otwartej wizyty (VildaKartaGh.zbuduj — kontekst z budowy Karty w Gabinecie) i podaje wiek wizyty otwartej
+// w Gabinecie (VildaKartaGh.oznaczWizyte). Dane fikcyjne; hSDS z liniowej atrapy (beforeAll).
+describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizyty i wiersz „ta wizyta”', () => {
+  const GABINET = { homeContext: { patientId: 'pacjent-fikcyjny' } };
+  // Punkt tej wizyty: 10 l. 6 mies. (126 mies.), 6 mies. po ostatnim zapisanym.
+  const K3 = GHP('g-k3', 'continue', 10, 6, 31, 135.0, 0.033);
+  const PROGNOZA = { data: { bayleyPinneau: { available: true, predictedAdultHeightCm: 172.4 } } };
+  const wiersze = (gh) => gh.widok('analiza').querySelectorAll('.vilda-kw-tab tbody tr')
+    .map((tr) => [tr.className === 'is-this-visit', ...tr.children.map(tekst)]);
+  const zListy = (K, punkty, opcje) => {
+    const el = K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', punkty, opcje);
+    if (!el) return null;
+    const host = K.okno.document.createElement('div');
+    host.appendChild(el);
+    return { el, gh: kartaGh(host) };
+  };
+  const prognozy = (korzen) => korzen.querySelectorAll('.vilda-gha-sub').map(tekst)
+    .filter((t) => /^Prognoz/.test(t));
+
+  it('bez Karty zbudowanej w Gabinecie (brak kontekstu) zbuduj zwraca null; Karta w oknie kontekstu nie zapisuje', () => {
+    const K = karta();
+    expect(K.okno.VildaKartaGh.wersja).toBe(1);
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).toBeNull();
+    zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }); // Karta w oknie
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).toBeNull();
+    zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(K.okno.VildaKartaGh.zbuduj('inny-pacjent', [...G1, K3])).toBeNull();
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', 'nie lista')).toBeNull();
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).not.toBeNull();
+  });
+
+  it('decyzje 1–2: karta z listy roboczej liczy punkt tej wizyty (kafel tempa, tabela, zdanie B.64); wiersz „ta wizyta” z odznaką', () => {
+    const K = karta();
+    const zapisana = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(zapisana.gh.kafelki[2].v).toBe('6,9 cm/rok');
+    const z = zListy(K, [...G1, K3], { taWizyta: 126 });
+    expect(bledy).toEqual([]);
+    expect(z.el.className).toContain('vilda-kl-gh');
+    // 135,0 − 132,4 = 2,6 cm w 6 mies. → 5,2 cm/rok (12b: od wizyty wstecz, odstęp ≥ 180 dni)
+    expect(z.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '5,2 cm/rok', sub: 'ost. okres (z 6 mies.)', kolor: 'tempo-primary' });
+    expect(wiersze(z.gh)).toEqual([
+      [true, '10 l. 6 mies.ta wizyta', expect.any(String), '5,2z 6 mies.', '—'],
+      [false, '10 l. 0 mies.', '−0,84', '6,9z 24 mies.', '—'],
+      [false, '8 l. 0 mies.', '−1,15', '8,7z 12 mies.', '—'],
+      [false, '7 l. 0 mies.Włączenie', '−1,64', '—', '—'],
+    ]);
+    const odznaka = z.gh.widok('analiza').querySelector('.vilda-kw-ta');
+    expect(tekst(odznaka)).toBe('ta wizyta');
+    expect(odznaka.parentNode.children.map((c) => c.className).filter(Boolean)).toEqual(['vilda-kw-ta']); // przed rodzajem punktu
+    expect(tekst(z.gh.widok('przeglad').querySelector('.vilda-kw-b64'))).toMatch(/wynosi 5,2 cm\/rok \(z 6 mies\.\) — powyżej progu 2 cm\/rok/);
+    // Zakładki karty Gabinetu jak w karcie zapisanej (homeContext).
+    expect(z.gh.przelacznik).toEqual(zapisana.gh.przelacznik);
+  });
+
+  it('decyzja 2: odznaka i tło przy każdym widoku tabeli; „Włączenie” zostaje przy wierszu „ta wizyta”', () => {
+    const K = karta();
+    zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    const z = zListy(K, G1, { taWizyta: 84 });
+    expect(wiersze(z.gh).map((r) => [r[0], r[1]])).toEqual([[false, '10 l. 0 mies.'], [false, '8 l. 0 mies.'], [true, '7 l. 0 mies.ta wizytaWłączenie']]);
+    z.gh.widok('analiza').querySelectorAll('.vilda-kw-widok')[2].click();
+    expect(wiersze(z.gh).map((r) => r[0])).toEqual([false, false, true]);
+  });
+
+  it('oznaczWizyte: tabela karty zapisanej zaznacza wiersz wizyty otwartej i zdejmuje zaznaczenie; inny element — bez błędu', () => {
+    const K = karta();
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]); // bez wieku wizyty — nic
+    const tabelaPrzed = k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr');
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 96);
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, true, false]);
+    const pierwszy = k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr');
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 96.2); // ten sam wiersz — tabela się nie przerysowuje
+    expect(k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr')).toBe(pierwszy);
+    expect(pierwszy).not.toBe(tabelaPrzed);
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, null);
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 130); // wiek bez punktu — nic
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    expect(() => K.okno.VildaKartaGh.oznaczWizyte(null, 96)).not.toThrow();
+    expect(bledy).toEqual([]);
+  });
+
+  it('Karta w oknie: bez wiersza „ta wizyta” (wiek wizyty podaje tylko sekcja GH Gabinetu)', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    expect(k.gh.widok('analiza').querySelectorAll('.vilda-kw-ta')).toHaveLength(0);
+  });
+
+  it('decyzja 3: prognoza z pokazanej wizyty; linia nowej wizyty zastępuje „Prognozy wg danych z …”; bez prognozy — bez linii', () => {
+    const K = karta();
+    const rekord = { plec: 'M', ghTherapyPoints: G1, timestampISO: '2026-06-17T10:00:00.000Z' };
+    const k = zbuduj(rekord, [], { K }, { ...GABINET, zaawansowane: PROGNOZA });
+    expect(prognozy(k.gh.widok('analiza'))).toEqual(['Prognozy wg danych z 17.06.2026.']);
+    const linia = 'Prognoza z wizyty z 17.06.2026 — przeliczy się po zakończeniu wizyty.';
+    const nowa = zListy(K, [...G1, K3], { taWizyta: 126, prognoza: linia });
+    expect(prognozy(nowa.gh.widok('analiza'))).toEqual([linia]);
+    expect(nowa.gh.widok('analiza').querySelectorAll('[data-kg-prognoza-wizyta]')).toHaveLength(1);
+    expect(tekst(nowa.gh.widok('analiza'))).toContain('172,4');
+    // edycja wizyty (bez linii nowej wizyty) — jak w karcie zapisanej
+    expect(prognozy(zListy(K, [...G1, K3], { taWizyta: 126 }).gh.widok('analiza'))).toEqual(['Prognozy wg danych z 17.06.2026.']);
+    // bez zapisanej prognozy linia nowej wizyty się nie pokazuje
+    const K2 = karta();
+    zbuduj(rekord, [], { K: K2 }, GABINET);
+    expect(prognozy(zListy(K2, [...G1, K3], { taWizyta: 126, prognoza: linia }).gh.widok('analiza'))).toEqual([]);
+  });
+
+  it('decyzja 7: pierwszy punkt pacjenta bez punktów — karta z zakładkami z listy roboczej; wyczyszczenie danych usuwa kontekst', () => {
+    const K = karta();
+    zbuduj({ plec: 'M', ghTherapyPoints: [] }, [], { K }, GABINET);
+    const z = zListy(K, [GHP('p-w', 'start', 9, 0, 25, 121.0, 0.03)], { taWizyta: 108 });
+    expect(z).not.toBeNull();
+    expect(z.gh.przelacznik[0]).toBe('Przegląd');
+    expect(wiersze(z.gh)).toEqual([[true, '9 l. 0 mies.ta wizytaWłączenie', expect.any(String), '—', '—']]);
+    K.okno.document.dispatchEvent({ type: 'vilda:patient-loaded', detail: { patientId: 'pacjent-fikcyjny', source: 'pick' } });
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', G1)).not.toBeNull(); // wczytanie po budowie Karty — kontekst zostaje
+    K.okno.document.dispatchEvent({ type: 'vilda:user-state-cleared', detail: {} });
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', G1)).toBeNull();
+  });
+});

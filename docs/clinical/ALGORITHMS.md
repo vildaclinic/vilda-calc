@@ -49561,7 +49561,7 @@ Karta: okno i wpis bez dowiązania, potem punkt z tej wizyty i wpis z dowiązani
 — DocPro N3 (okno „1,40 mg/d”, „47,6 kg”, wpis bez `ghPointId`, rodzaj `change`); wzorzec N1–N2 (12 wpisów) bez zmian.
 Wszystkie dane fikcyjne.
 
-## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa, tabela w Karcie (P-GH-DO-KARTY, etap 4c, PR 4c-1 i 4c-2; `vilda_gh_wskazniki.js` 1, `vilda_gh_response_b64.js` 3, 2026-12-09)
+## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa, tabela w Karcie (P-GH-DO-KARTY, etap 4c, PR 4c-1, 4c-2 i 4c-3; `vilda_gh_wskazniki.js` 1, `vilda_gh_response_b64.js` 3, 2026-12-09, 4c-3 2026-12-10)
 
 **Zmiana kliniczna: TAK (reguły przyjęte przez właściciela 2026-12-09: makieta etapu 4c, odpowiedzi „1–14 według
 rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i „12b według rekomendacji”; `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela
@@ -49658,6 +49658,52 @@ miejscach, N7, kolory, krótki odstęp, mpSDS, brak modułu), `tests/unit/tempo-
 `tests/unit/gh-odpowiedz-b64.test.mjs` (12a: 1,951–1,99 → „2,0 … powyżej progu”, 1,949 → „1,9 … poniżej”);
 E2E `karta-gh-tempo-krotki-odstep.spec.mjs` i `karta-gh-bez-punktu-wlaczenia.spec.mjs` (12b zamiast „krótkiego odstępu”),
 `karta-leczenie*.spec.mjs` („7,0 cm/rok”). Testy nie stanowią walidacji klinicznej.
+
+**Na ekranie (4c-3, 2026-12-10).** Zmiana kliniczna: NIE — te same obliczenia (`VildaGhWskazniki`, B.64, prognoza
+z zaawansowanych obliczeń), liczone wcześniej: na liście roboczej otwartej wizyty zamiast dopiero po „Zakończ wizytę”.
+Decyzje właściciela 2026-12-10 („1–8 według rekomendacji”, makieta etapu 4c, plansze S1–S7; `docs/GH_DO_KARTY_PLAN.md`,
+„4c-3”).
+- **Karta z listy roboczej (decyzje 1 i 7).** W nowej wizycie i w edycji wizyty sekcja GH Karty w Gabinecie
+  (`vilda_patient_treatment_ui.js`, `ghPanelFor`) buduje kartę GH z listy punktów otwartej wizyty
+  (`VildaKartaGh.zbuduj`, `vilda_auth_ui.js`): tą samą drogą co Karta (`Kg_grupa`), z kontekstem zapisanym przy budowie
+  Karty w Gabinecie (płeć, siatka, zaawansowane obliczenia, data pokazanej wizyty). Po zapisie, poprawie, usunięciu
+  i unieważnieniu punktu „Przegląd” (kafle, zdanie B.64, nagłówek), „Analiza” (kafle, tabela, kafle „wg preparatu”)
+  i „Trend dawki” od razu liczą punkt tej wizyty; linia „Wskaźniki z wizyty z … — przeliczą się po zakończeniu wizyty.”
+  znika. Pierwsze Włączenie u pacjenta bez punktów: karta z zakładkami od razu, otwarta na „Punktach leczenia”
+  (komunikat i fokus przy liście). Gdy karty z listy roboczej nie da się zbudować (brak API albo kontekstu Karty),
+  sekcja zostaje przy karcie zapisanej wizyty z dotychczasową linią. Karta w oknie — bez zmian (karta zapisanej wersji).
+- **Wiersz „ta wizyta” (decyzja 2).** Tabela „Wskaźniki w kolejnych punktach” zaznacza punkt, którego wiek (pełne
+  miesiące) równa się wiekowi wizyty otwartej w Gabinecie: w nowej wizycie i w edycji — wiek z formularza wizyty (gdy
+  formularz jest gotowy i należy do tej wizyty; w trakcie zapisu wizyty zaznaczenie czeka do 5 s), w „Tylko odczyt” —
+  wiek pokazanej wersji (`VildaKartaGh.oznaczWizyte`). Tło i odznaka „ta wizyta” jak w „Punktach leczenia”, w każdym
+  widoku tabeli. Karta w oknie nie zaznacza niczego.
+- **Prognoza (decyzja 3).** Kafle prognozy wzrostu ostatecznego zostają z zaawansowanych obliczeń pokazanej (zapisanej)
+  wizyty. Tylko w nowej wizycie zamiast „Prognozy wg danych z DD.MM.RRRR.” linia „Prognoza z wizyty z DD.MM.RRRR —
+  przeliczy się po zakończeniu wizyty.” (data pokazanej wizyty); bez zapisanej prognozy — bez linii.
+- **Teksty (decyzja 4).** W nowej wizycie jak w edycji wizyty: „… Wskaźniki przeliczone.” po zmianie punktu,
+  „Wskaźniki zostaną przeliczone.” i „— zostaną przeliczone.” w paskach potwierdzenia (`DECYZJE.przeliczanieOdRazu`).
+- **Dopiski przy punkcie (decyzje 5 i 6).** Preparat — tylko gdy kurs punktu ma więcej niż jeden preparat (kursy jak we
+  wskaźnikach, `VildaGhWskazniki.grupyKursow`; bez modułu — cała lista jako jeden kurs); wiek kostny — gdy wpisany,
+  „wiek kostny X l.” (zapis jak inne miary listy: 12 → „12,0”). Komputer: preparat pod dawką na kilogram, wiek kostny pod
+  pomiarem; telefon: trzecia linia wiersza „preparat · wiek kostny …”.
+
+**Przypadki ekranowe 4c-3 `wejście → wynik`** (dane fikcyjne):
+- Włączenie 7;0 110 cm, kontrole 8;0 118,7 cm i 10;0 132,4 cm; nowa wizyta 10;6, punkt 135,0 cm → bez „Zakończ wizytę”:
+  kafel tempa 5,2 cm/rok „ost. okres (z 6 mies.)” (dotąd 6,9 cm/rok z zapisanej wizyty), tabela 4 wiersze, na górze
+  „10 l. 6 mies. ta wizyta · 5,2 z 6 mies.”; zdanie B.64 o 5,2 cm/rok;
+- ta sama nowa wizyta, zapisana prognoza Bayley-Pinneau 172,4 cm z wizyty 17.06.2026 → kafel 172,4 cm i linia „Prognoza
+  z wizyty z 17.06.2026 — przeliczy się po zakończeniu wizyty.”; po „Zakończ wizytę” — karta zapisanej wizyty z linią
+  „Prognozy wg danych z …”, bez linii nowej wizyty;
+- „Tylko odczyt” wizyty 8;0 → w tabeli zaznaczony wiersz 8 l. 0 mies.;
+- kurs Omnitrope 10 mg → od 11;5 Genotropin 12 mg, wiek kostny 12 przy 12;5 → przy każdym punkcie kursu preparat; przy
+  12;5 „wiek kostny 12,0 l.”; kurs z jednym preparatem — bez preparatu.
+
+**Testy (4c-3).** `tests/unit/karta-leczenie.test.mjs` (opis „P-GH-WSKAZNIKI (etap 4c-3)”: karta z listy roboczej, brak
+kontekstu, wiersz „ta wizyta” i `oznaczWizyte`, Karta w oknie, linia prognozy, pierwszy punkt, wyczyszczenie danych),
+`tests/unit/gh-punkty-karta-model.test.mjs` (dopiski wiersza, teksty nowej wizyty); E2E
+`home-gabinet-gh-karta-od-razu.spec.mjs` (nowa wizyta, prognoza, „Tylko odczyt” po zakończeniu, pierwsze Włączenie)
+i `home-gabinet-gh-karta-od-razu-mobile.spec.mjs` (trzecia linia na telefonie) oraz teksty w `home-gabinet-gh-punkty*.spec.mjs`.
+Testy nie stanowią walidacji klinicznej.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

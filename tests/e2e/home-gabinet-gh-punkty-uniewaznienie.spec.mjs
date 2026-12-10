@@ -45,7 +45,7 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   const bar = await invalidateBar(dialog);
   // U2: pytanie, skutek i 10 A (kopia pomiaru w danych otwartej wizyty zniknie z punktem — decyzja A).
   await expect(bar).toHaveAccessibleDescription('Unieważnić punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Punkt zostanie na liście przekreślony '
-    + 'i przestanie liczyć się do wskaźników — przeliczą się po zakończeniu wizyty. Przyczyna zapisze się w Notatkach. '
+    + 'i przestanie liczyć się do wskaźników — zostaną przeliczone. Przyczyna zapisze się w Notatkach. '
     + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie z historii pomiarów.');
   await expect(bar.getByRole('button', { name: 'Nie unieważniaj' })).toBeFocused();
   await expect(dialog.locator('.vpt-ghp-dbody')).toHaveAttribute('inert', '');
@@ -82,7 +82,7 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 20_000 })
     .toEqual(['fikc-uw-1', 'fikc-uw-2']);
   await expect(block.locator('.vpt-ghp-status')).toHaveText('Unieważniono punkt „Kontynuacja leczenia” (11 l. 3 mies.). '
-    + 'Przyczyna zapisana w Notatkach. Wskaźniki przeliczą się po zakończeniu wizyty.');
+    + 'Przyczyna zapisana w Notatkach. Wskaźniki przeliczone.');
   // Decyzja D: jedna notatka z id wizyty i punktu; bez kontekstu wizyty (decyzja C — Kosz wizyty jej nie zabiera).
   const saved = await notes(frame, id);
   expect(saved).toHaveLength(1);

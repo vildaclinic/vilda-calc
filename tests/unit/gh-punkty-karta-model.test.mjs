@@ -331,10 +331,10 @@ describe('pomiar wizyty i komunikaty', () => {
     expect(M.kluczPomiaru(pomiar(10, 5))).toBe(M.kluczPomiaru(pomiar(10, 5)));
     expect(M.kluczPomiaru(pomiar(10, 5, 132.1, 28))).not.toBe(M.kluczPomiaru(pomiar(10, 5)));
   });
-  it('komunikat po zapisie (decyzja 5): nowa wizyta / edycja / błąd zapisu wizyty', () => {
+  it('komunikat po zapisie (decyzja 5; 4c-3 decyzja 4 — nowa wizyta jak edycja): nowa wizyta / edycja / błąd zapisu wizyty', () => {
     const p = punkt('n', 'continue', 10, 5, 27.9, 132.1, 0.8);
     expect(M.komunikatPoZapisie(p, 'new', true)).toEqual({ stan: 'ok',
-      tekst: 'Zapisano punkt „Kontynuacja leczenia” (10 l. 5 mies., 0,8 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.' });
+      tekst: 'Zapisano punkt „Kontynuacja leczenia” (10 l. 5 mies., 0,8 mg/d). Wskaźniki przeliczone.' });
     expect(M.komunikatPoZapisie(p, 'edit', true).tekst).toBe('Zapisano punkt „Kontynuacja leczenia” (10 l. 5 mies., 0,8 mg/d). Wskaźniki przeliczone.');
     expect(M.komunikatPoZapisie(p, 'new', false)).toEqual({ stan: 'blad', tekst: 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.' });
   });
@@ -353,7 +353,7 @@ describe('pomiar wizyty i komunikaty', () => {
     // Q5 na telefonie (decyzja właściciela 2026-12-04): okna raty 3 przy ≤ 600 px — pole „Program” z samym kodem.
     expect(M.DECYZJE).toEqual({ dodawanieWKarcieWOknie: false, punktWStarszejWizycie: false, programPelnaEtykieta: true,
       programKodNaTelefonie: true, ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
-      zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: true,
+      zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: false, przeliczanieOdRazu: true,
       wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: true, zmianyPozaWizyta: false,
       uniewaznianieWczesniejszych: true, blokadaWstecznegoPrzedWlaczeniem: true });
     // R-01 (2026-12-07): zmianyPozaWizyta; krok 3 (2026-12-08): unieważnianie i blokada punktu wstecznego — ostatnie linie.
@@ -400,7 +400,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'wczesniejszePunkty', 'ocenUniewaznienia', 'tekstUniewaznienia', 'ocenPrzyczyne', 'idNotatkiUniewaznienia',
       'notatkaUniewaznienia', 'odczytajUniewaznienie', 'uniewaznioneNaLiscie', 'trescNotatkiUniewaznienia', 'tekstPrzyczyny',
       // Etap 3 (P-GH-WYDANIE-KARTA): program i preparat bieżącego kursu dla bloku „Dawka i wydanie leku”.
-      'programPozaEdycji']);
+      'programPozaEdycji',
+      // Etap 4c-3 (P-GH-WSKAZNIKI, decyzje 2026-12-10, 5–6): preparat i wiek kostny przy punkcie listy.
+      'wielePreparatow', 'dopiskiWiersza']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -1223,10 +1225,10 @@ describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty 
 
 describe('rata 3 — potwierdzenie usunięcia i komunikat po zmianie (R11, P-5, decyzja 5)', () => {
   const nowy = punkt('n', 'continue', 7, 6, 20.6, 118.9, 0.5);
-  it('tekstPotwierdzenia: R11 dosłownie; w nowej wizycie — „…przeliczą się po zakończeniu wizyty.” (P-5)', () => {
+  it('tekstPotwierdzenia: R11 dosłownie, od 4c-3 także w nowej wizycie (P-5 wyłączone, decyzja 4 z 2026-12-10)', () => {
     expect(M.tekstPotwierdzenia(R10, 'edit')).toBe('Usunąć punkt „Kontynuacja leczenia”, 9 l. 9 mies.? Wskaźniki zostaną przeliczone.');
     expect(M.tekstPotwierdzenia(R10, 'browse')).toBe('Usunąć punkt „Kontynuacja leczenia”, 9 l. 9 mies.? Wskaźniki zostaną przeliczone.');
-    expect(M.tekstPotwierdzenia(R10, 'new')).toBe('Usunąć punkt „Kontynuacja leczenia”, 9 l. 9 mies.? Wskaźniki przeliczą się po zakończeniu wizyty.');
+    expect(M.tekstPotwierdzenia(R10, 'new')).toBe('Usunąć punkt „Kontynuacja leczenia”, 9 l. 9 mies.? Wskaźniki zostaną przeliczone.');
   });
   it('jedno dodanie = komunikat raty 2 (komunikatPoZapisie) w trybach nowa / edycja / odczyt', () => {
     for (const tryb of ['new', 'edit', 'browse']) {
@@ -1238,18 +1240,18 @@ describe('rata 3 — potwierdzenie usunięcia i komunikat po zmianie (R11, P-5, 
   it('kilka dodań („Zapisz i dodaj kolejny”, T11) w trybach nowa / edycja / odczyt', () => {
     const dwa = [{ rodzaj: 'dodano', punkt: R1[1] }, { rodzaj: 'dodano', punkt: nowy }];
     expect(M.komunikatPoZmianie(dwa, 'new', true)).toEqual({ stan: 'ok',
-      tekst: 'Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 7 l. 6 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.' });
+      tekst: 'Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 7 l. 6 mies.). Wskaźniki przeliczone.' });
     expect(M.komunikatPoZmianie(dwa, 'edit', true).tekst).toBe('Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 7 l. 6 mies.). Wskaźniki przeliczone.');
     const piec = Array.from({ length: 5 }, () => ({ rodzaj: 'dodano', punkt: G[4] }));
     expect(M.komunikatPoZmianie(piec, 'browse', true).tekst).toBe('Zapisano 5 punktów leczenia (ostatni: „Kontynuacja leczenia”, 11 l. 0 mies.). Wskaźniki przeliczone.');
   });
   it('edycja (T9) i usunięcie (T10) w trybach nowa / edycja / odczyt; mieszanka — tekst ostatniej zmiany', () => {
     expect(M.komunikatPoZmianie([{ rodzaj: 'zmieniono', punkt: R10 }], 'new', true)).toEqual({ stan: 'ok',
-      tekst: 'Zapisano zmiany punktu „Kontynuacja leczenia” (9 l. 9 mies., 0,8 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.' });
+      tekst: 'Zapisano zmiany punktu „Kontynuacja leczenia” (9 l. 9 mies., 0,8 mg/d). Wskaźniki przeliczone.' });
     expect(M.komunikatPoZmianie([{ rodzaj: 'zmieniono', punkt: R10 }], 'edit', true).tekst)
       .toBe('Zapisano zmiany punktu „Kontynuacja leczenia” (9 l. 9 mies., 0,8 mg/d). Wskaźniki przeliczone.');
     expect(M.komunikatPoZmianie([{ rodzaj: 'usunieto', punkt: R10 }], 'new', true).tekst)
-      .toBe('Usunięto punkt „Kontynuacja leczenia” (9 l. 9 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.');
+      .toBe('Usunięto punkt „Kontynuacja leczenia” (9 l. 9 mies.). Wskaźniki przeliczone.');
     expect(M.komunikatPoZmianie([{ rodzaj: 'usunieto', punkt: R10 }], 'browse', true).tekst)
       .toBe('Usunięto punkt „Kontynuacja leczenia” (9 l. 9 mies.). Wskaźniki przeliczone.');
     expect(M.komunikatPoZmianie([{ rodzaj: 'zmieniono', punkt: R10 }], 'browse', true)).toEqual({ stan: 'ok',
@@ -1670,7 +1672,7 @@ describe('10 A — planKopii: jedna reguła „które wiersze i jak” dla obu k
     expect(M.zdanieKopii(punkt('x', 'continue', 9, 9, 26.45, 129.4, 0.8))).toBe('Pomiar 129,4 cm, 26,45 kg z 9 l. 9 mies. zniknie też z historii pomiarów.');
     expect(M.tekstPotwierdzenia(lu3, 'browse', true)).toBe('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone. '
       + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.');
-    expect(M.tekstPotwierdzenia(lu3, 'new', true)).toBe('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty. '
+    expect(M.tekstPotwierdzenia(lu3, 'new', true)).toBe('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone. '
       + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.');
     expect(M.tekstPotwierdzenia(lu3, 'edit', false)).toBe('Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone.');
     expect(T.pomiarZniknie('1', '2', '3')).toBe('Pomiar 1 cm, 2 kg z 3 zniknie też z historii pomiarów.');
@@ -2389,7 +2391,7 @@ describe('krok 3 — unieważnienie punktu z wcześniejszej wizyty (R-02)', () =
     expect(M.tekstPrzyczyny('inna', '')).toBe('Inna przyczyna');
     const z = [{ rodzaj: 'uniewazniono', punkt: UW[2] }];
     expect(M.komunikatPoZmianie(z, 'new', true)).toEqual({ stan: 'ok',
-      tekst: 'Unieważniono punkt „Kontynuacja leczenia” (11 l. 3 mies.). Przyczyna zapisana w Notatkach. Wskaźniki przeliczą się po zakończeniu wizyty.' });
+      tekst: 'Unieważniono punkt „Kontynuacja leczenia” (11 l. 3 mies.). Przyczyna zapisana w Notatkach. Wskaźniki przeliczone.' });
     expect(M.komunikatPoZmianie(z, 'edit', true).tekst).toBe('Unieważniono punkt „Kontynuacja leczenia” (11 l. 3 mies.). Przyczyna zapisana w Notatkach. Wskaźniki przeliczone.');
     expect(M.komunikatPoZmianie(z, 'new', false)).toEqual({ stan: 'blad',
       tekst: 'Unieważnienie punktu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.' });
@@ -2415,5 +2417,56 @@ describe('krok 3 — unieważnienie punktu z wcześniejszej wizyty (R-02)', () =
     expect(M_BEZ.stanDzialan(we({ lista: W(10, 5), pomiar: pomiar(10, 5) })).wsteczny).toEqual(AKTYWNY);
     // Bez otwartej wizyty — powód stanu zmian (R-01), nie blokada.
     expect(M.stanDzialan(we({ lista: R1 })).wsteczny).toEqual(AKTYWNY);
+  });
+});
+
+// Etap 4c-3 (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-10, 5–6; makieta etapu 4c: S3, S6): dopiski wiersza „Punktów
+// leczenia” — preparat, gdy kurs punktu ma więcej niż jeden preparat (kursy jak we wskaźnikach Karty, VildaGhWskazniki
+// .grupyKursow), i wiek kostny punktu, gdy wpisany. Rysunek komórek i telefon: tests/e2e/home-gabinet-gh-karta-od-razu.spec.mjs.
+describe('etap 4c-3 — dopiski wiersza listy: preparat (kurs z więcej niż jednym preparatem) i wiek kostny', () => {
+  const zWskaznikami = () => {
+    const { w: x } = okno();
+    loadBrowserScript('vilda_gh_wskazniki.js', x);
+    return x.VildaGhPunktyKarta.model;
+  };
+  const wiele = (Mx, lista) => { const m = Mx.wielePreparatow(lista); return lista.map((p) => m.get(p)); };
+
+  it('jeden preparat w kursie — bez preparatu; zmiana preparatu w kursie — preparat przy każdym punkcie kursu', () => {
+    expect(wiele(M, R1)).toEqual(R1.map(() => false));
+    const zmiana = [...R1.slice(0, 5), punkt('r1-x', 'continue', 9, 3, 25.1, 125.9, 0.7, { drug: 'Genotropin 12 mg' })];
+    expect(wiele(M, zmiana)).toEqual(zmiana.map(() => true));
+    expect(M.dopiskiWiersza(zmiana[0], true)).toEqual({ preparat: 'Omnitrope 10 mg', wiekKostny: '' });
+    expect(M.dopiskiWiersza(zmiana[5], true)).toEqual({ preparat: 'Genotropin 12 mg', wiekKostny: '' });
+    expect(M.dopiskiWiersza(zmiana[5], false)).toEqual({ preparat: '', wiekKostny: '' });
+  });
+
+  it('kursy osobno (moduł wskaźników): kurs zakończony Omnitrope i wznowienie Genotropin — bez preparatu; bez modułu — jedna lista', () => {
+    const DWA = [...ZAMKNIETY.slice(0, 2), punkt('z-3b', 'end', 9, 0, 25, 125, 0.7),
+      punkt('n-1', 'start', 11, 0, 30, 134, 0.9, { drug: 'Genotropin 12 mg' }), punkt('n-2', 'continue', 11, 6, 31, 137, 0.9, { drug: 'Genotropin 12 mg' })];
+    expect(wiele(zWskaznikami(), DWA)).toEqual([false, false, false, false, false]);
+    expect(wiele(M, DWA)).toEqual([true, true, true, true, true]);
+    // zmiana preparatu w kursie zakończonym (ZAMKNIETY: Omnitrope → Genotropin przy Zakończeniu) — tylko jego punkty
+    const Mw = zWskaznikami();
+    const TRZY = [...ZAMKNIETY, ...DWA.slice(3)];
+    expect(wiele(Mw, TRZY)).toEqual([true, true, true, false, false]);
+  });
+
+  it('punkt bez preparatu w kursie z dwoma — bez dopisku preparatu; pusta lista i nie-obiekty bez błędu', () => {
+    const lista = [punkt('a', 'start', 7, 0, 21, 117, 0.5), punkt('b', 'continue', 7, 6, 22, 119.5, 0.6, { drug: '' }),
+      punkt('c', 'continue', 8, 0, 23, 120, 0.6, { drug: 'Genotropin 12 mg' })];
+    expect(wiele(M, lista)).toEqual([true, true, true]);
+    expect(M.dopiskiWiersza(lista[1], true).preparat).toBe('');
+    expect(M.wielePreparatow([]).size).toBe(0);
+    expect(M.wielePreparatow(null).size).toBe(0);
+    expect(M.wielePreparatow([null, 1, lista[0]]).get(lista[0])).toBe(false);
+  });
+
+  it('wiek kostny: „wiek kostny 12,0 l.”, ułamek bez zmian; brak, pusty, zero i tekst — bez dopisku', () => {
+    const z = (boneAge) => M.dopiskiWiersza(punkt('bk', 'continue', 12, 0, 40, 150, 1.2, { boneAge }), false).wiekKostny;
+    expect(z(12)).toBe('wiek kostny 12,0 l.');
+    expect(z(11.5)).toBe('wiek kostny 11,5 l.');
+    expect(z('10.75')).toBe('wiek kostny 10,75 l.');
+    expect([z(null), z(''), z('  '), z(0), z('abc'), z(undefined)]).toEqual(['', '', '', '', '', '']);
+    expect(T.wiekKostnyPunktu('9,5')).toBe('wiek kostny 9,5 l.');
   });
 });

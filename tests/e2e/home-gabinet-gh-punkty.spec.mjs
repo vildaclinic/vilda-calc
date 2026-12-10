@@ -157,8 +157,9 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   await expect(section.locator('[data-treatment-gh-wydanie] .vpt-gw')).toContainText('Dawka i wydanie leku');
   await expect(section).not.toContainText('Dawkę oblicza się w DocPro.');
   await chooseGhTab(frame, 'Punkty leczenia');
-  // AuthUI tiles of the shown version (decision 5): unchanged until the visit ends (K5/Q3). The tiles are in the
-  // „Przegląd” tab, hidden while „Punkty leczenia” is selected (text read the same way before and after).
+  // AuthUI tiles of the shown version until the working list changes; 4c-3 (decision 1, 2026-12-10): then the card is
+  // rebuilt from the working list at once. The tiles are in the „Przegląd” tab, hidden while „Punkty leczenia” is selected
+  // (text read the same way before and after).
   await expect(section.locator('.vilda-kl-gh')).toBeVisible();
   await expect(section.locator('.vilda-kl-gh')).toContainText('4 punkty kontrolne');
   const tiles = section.locator('.vilda-kl-gh .vilda-kg-widok--przeglad');
@@ -220,7 +221,7 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
   expect(saved.points.slice(0, 4)).toEqual(POINTS.map(p => [p.id, p.type, p.ageYears, p.ageMonths]));
   expect(saved.points[4].slice(1)).toEqual(['continue', 13, 5]);
   const status = frame.locator(`${BLOCK} .vpt-ghp-status`);
-  await expect(status).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(status).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczone.');
   await expect(status).toHaveAttribute('role', 'status');
   await expect(frame.locator('#vildaSaveFeedback')).toHaveAttribute('data-state', 'saved');
   // Focus stays in the block through the card rebuilds after the visit save (WCAG 2.4.3), not on <body>: on the receipt
@@ -252,13 +253,11 @@ test('nowa wizyta: „Dodaj punkt z tej wizyty” → Kontynuacja → zapis wizy
     .toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
   await expect(blockAfter.locator('tbody tr').first()).toContainText('13 l. 5 mies.ta wizyta');
   await expect(blockAfter.locator('tbody tr.is-this-visit')).toHaveCount(1);
-  await expect(section.locator('[data-treatment-gh-stale]')).toHaveText('Wskaźniki z wizyty z 17.06.2026 — przeliczą się po zakończeniu wizyty.');
-  await expect(section.locator('.vilda-kl-gh .vilda-kg-widok--przeglad')).toHaveText(tilesBefore, { useInnerText: true });
-  // The sentence stands above the tiles, outside the AuthUI panel.
-  expect(await section.evaluate(node => {
-    const stale = node.querySelector('[data-treatment-gh-stale]'), panel = node.querySelector('.vpt-gh-panel');
-    return !panel.contains(stale) && !!(stale.compareDocumentPosition(panel) & Node.DOCUMENT_POSITION_FOLLOWING);
-  })).toBe(true);
+  // 4c-3 (decision 1): the card counts this visit's point at once — no „przeliczą się po zakończeniu wizyty” sentence.
+  await expect(section.locator('[data-treatment-gh-stale]')).toHaveCount(0);
+  await expect(section.locator('.vilda-kl-gh')).toContainText('5 punktów kontrolnych');
+  await expect(section.locator('.vilda-kl-gh .vilda-kg-widok--przeglad')).not.toHaveText(tilesBefore, { useInnerText: true });
+  await expect(section.locator('.vilda-kl-gh')).toHaveCount(1);
   // The receipt survives card rebuilds and visit notifications (it is shown until the visit ends).
   await frame.evaluate(() => { window.VildaHomePatient.refresh(); document.dispatchEvent(new CustomEvent('vilda:home-encounter-changed')); });
   await expect(frame.locator(BLOCK)).toBeVisible();
@@ -638,7 +637,7 @@ test('krok 1 i 2: strzałki wybierają Zakończenie (Włączenie pominięte), da
   const row = await visitRow(frame, id, visitId);
   expect(row.points.filter(p => p.type === 'end')).toHaveLength(1);
   expect(row.points[4]).toMatchObject({ type: 'end', age: [13, 5], doseAbs: 1.1 });
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Zakończenie leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Zakończenie leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczone.');
   await expect(frame.locator(`${BLOCK} tbody tr`).first()).toContainText('Zakończenie');
   // The header and the list entry follow the working list: the course is closed.
   await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toContainText('5 punktów leczenia');
@@ -1159,7 +1158,7 @@ test('Ngenla: etykieta i dawka tygodniowa ostatniego punktu; zapis w jednostce t
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(3);
   const saved = (await visitRow(frame, id, visitId)).points[2];
   expect(saved).toMatchObject({ type: 'continue', age: [13, 5], drug: 'Ngenla 24 mg', doseUnit: 'mg/kg/tydz' });
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 26 mg/tydz · 3 wstrzyknięcia). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 26 mg/tydz · 3 wstrzyknięcia). Wskaźniki przeliczone.');
 });
 
 test('Increlex: pełna etykieta programu, dawka na podanie, ostrzeżenie o największej dawce (Q6); punkt bez preparatu → pole puste z powodem, zmiana schematu czyści pole', async ({ page }) => {
@@ -1269,7 +1268,7 @@ test('pacjent bez punktów (R6): Włączenie z tej wizyty — zakres programu, �
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(1);
   expect((await visitRow(frame, id, visitId)).points[0]).toMatchObject({ type: 'start', age: [13, 5], program: 'SNP',
     drug: 'Omnitrope 10 mg', doseAbs: 0.7, weight: 47, height: 160.4 });
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Włączenie leczenia” (13 l. 5 mies., 0,7 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Włączenie leczenia” (13 l. 5 mies., 0,7 mg/d). Wskaźniki przeliczone.');
   await expect(frame.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 1 punkt leczenia');
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'wizyta');
   await expect(frame.locator(`${GH} .vpt-gh-footer`).getByRole('button', { name: 'Anuluj', exact: true })).toHaveCount(0);
@@ -1327,7 +1326,7 @@ test('szybkie przejście do Analizy zaraz po „Zapisz punkt” (K10e): wizyta z
   } catch (_) { /* not saved: the block must say so */ }
   await openTreatment(frame);
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(saved
-    ? 'Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.'
+    ? 'Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczone.'
     : 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.');
   // The message reaches the screen reader once, after the return — not later, with a redraw unrelated to the user.
   const said = saved ? 'Zapisano punkt' : 'wizyty nie zapisano';
@@ -1376,7 +1375,7 @@ test('rata 3: nowe komunikaty bloku (poprawka T9 — wariant kanału „poprawka
   await expect(done).toHaveText(second);
   await dialog.locator('.vpt-ghp-foot-close').click();
   await expect(frame.locator(DIALOG)).toHaveCount(0);
-  await raz('Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 8 l. 6 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await raz('Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 8 l. 6 mies.). Wskaźniki przeliczone.');
   expect(await deliveries(frame, first), 'status w oknie raz').toHaveLength(1);
   expect(await deliveries(frame, second), 'drugi status w oknie raz').toHaveLength(1);
   // Ta sama wizyta: usunięcie punktu z potwierdzeniem — T10 raz.
@@ -1384,5 +1383,5 @@ test('rata 3: nowe komunikaty bloku (poprawka T9 — wariant kanału „poprawka
   await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
   await dialog.getByRole('alertdialog', { name: 'Potwierdź usunięcie' }).getByRole('button', { name: 'Usuń punkt' }).click();
   await expect(frame.locator(DIALOG)).toHaveCount(0);
-  await raz('Usunięto punkt „Kontynuacja leczenia” (12 l. 3 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await raz('Usunięto punkt „Kontynuacja leczenia” (12 l. 3 mies.). Wskaźniki przeliczone.');
 });
