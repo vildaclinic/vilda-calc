@@ -33,20 +33,25 @@ export async function editDiagnosis(frame, root, id) {
   else await frame.locator(`${root} [data-treatment-diagnosis-id="${id}"] [data-treatment-action="edit-diagnosis"]`).click();
 }
 
-/** Szczegóły leczenia: pozycja przełącznika (także w grupie „Zakończone”) albo „Przebieg” na kaflu (pełny układ). */
+/** Szczegóły leczenia: pozycja przełącznika (także w grupie „Zakończone”) albo „Przebieg” na kaflu (pełny układ).
+ * Po zapisie widok może przebudować się jeszcze raz (zdarzenie zmiany notatki z sejfu przychodzi po zamknięciu okna):
+ * na chwilę znika wtedy przełącznik, a kliknięcie trafione w tej chwili przepada. Dlatego klik i sprawdzenie idą razem
+ * w ponawianej próbie, po zakończonym wczytywaniu (`aria-busy`). */
 export async function showTherapy(frame, root, id) {
+  const detail = frame.locator(`${root} [data-treatment-detail-id="${id}"]`);
   if (!await compact(frame, root)) {
     await frame.locator(`${root} [data-treatment-therapy-id="${id}"] [data-treatment-action="show-therapy"]`).click();
-  } else {
-    const tab = frame.locator(`${root} .vpt-switch[data-treatment-id="${id}"]`);
-    // Jedno leczenie — bez przełącznika, szczegóły już widać.
-    if (await frame.locator(`${root} .vpt-switcher`).count()) {
-      if (await tab.count()) await tab.click();
-      else {
-        await frame.locator(`${root} .vpt-switch[data-treatment-id="closed-group"]`).click();
-        if (await tab.count()) await tab.click();
-      }
-    }
+    await expect(detail).toBeVisible();
+    return;
   }
-  await expect(frame.locator(`${root} [data-treatment-detail-id="${id}"]`)).toBeVisible();
+  const tab = frame.locator(`${root} .vpt-switch[data-treatment-id="${id}"]`);
+  const closedGroup = frame.locator(`${root} .vpt-switch[data-treatment-id="closed-group"]`);
+  await expect(async () => {
+    await expect(frame.locator(root)).not.toHaveAttribute('aria-busy', 'true', { timeout: 2000 });
+    // Jedno leczenie — bez przełącznika, szczegóły już widać.
+    if (await detail.isVisible()) return;
+    if (!await tab.count() && await closedGroup.count()) await closedGroup.click({ timeout: 2000 });
+    await tab.click({ timeout: 2000 });
+    await expect(detail).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 20_000 });
 }
