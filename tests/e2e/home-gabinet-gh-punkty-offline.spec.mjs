@@ -191,7 +191,7 @@ testCzas.describe('Online', () => {
     const section = page.locator(GH);
     // Reszta sekcji działa: nagłówek z listy. Zakładki karty GH (decyzje 2026-12-09): „Przegląd” na start, moduł bloku
     // pobierany dopiero przy pokazaniu zakładki „Punkty leczenia” albo „Wydanie leku”.
-    await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+    await expect(section.locator('.vpt-heading .vpt-meta')).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
     expect(requests).toEqual([]);
     await chooseGhTab(page, 'Punkty leczenia');
     await expect(section.locator('[data-treatment-gh-points] .vpt-gh-points-state')).toHaveText('Nie udało się wczytać punktów leczenia. Sprawdź połączenie i spróbuj ponownie.');

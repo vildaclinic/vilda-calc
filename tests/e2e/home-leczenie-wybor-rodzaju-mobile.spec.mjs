@@ -26,7 +26,9 @@ async function setup(page, payload) {
   await frame.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-  await expect(frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`)).toBeEnabled();
+  // P-LECZENIE-WARIANT-A: „Dodaj leczenie” jest widocznym przyciskiem tylko u pacjenta bez zapisów; u leczonego — w menu „⋯”.
+  await expect(frame.locator(TREATMENT)).not.toHaveAttribute('aria-busy', 'true');
+  await expect(frame.locator(`${TREATMENT} .vpt-dx-line`)).toBeVisible();
   return { ...fixture, id };
 }
 async function dockTop(page) {
@@ -41,6 +43,7 @@ async function frameOffset(frame) {
 
 test('telefon: okno wyboru leży nad dolnym menu i mieści się bez przewijania w bok', async ({ page }) => {
   const { frame } = await setup(page);
+  await expect(frame.locator(`${TREATMENT} .vpt-no-therapy [data-treatment-action="new-therapy"]`)).toBeEnabled();
   const top = await dockTop(page), offset = await frameOffset(frame);
   await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).tap();
   const chooser = frame.locator(CHOOSER); await expect(chooser).toBeVisible();

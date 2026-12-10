@@ -2036,12 +2036,12 @@
   "sha256": "6c6301404ebc85daac4eafee80d5089bc048f5a67a1471b98f4263d8f3d90e16"
  },
  "vilda_patient_treatment_ui.css": {
-  "v": 12,
-  "sha256": "9ceba9de5a427461126a1894911244447d2be40fc1bba3d5f3b00b7e69295487"
+  "v": 13,
+  "sha256": "3b73df5760764028d6c008f8983239df0ba81095c3e167976f7f6bc0d9d87671"
  },
  "vilda_patient_treatment_ui.js": {
-  "v": 20,
-  "sha256": "f1314b241b3f501286bf429cba44df4af3c12213612a80bec7ff68d2fd391f7b"
+  "v": 21,
+  "sha256": "ff17071ee522fc22c1b5827e44fb2b4c89a08d5d720843aee0eb3d2afd363cf8"
  },
  "vilda_patients_list.css": {
   "v": 16,

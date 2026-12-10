@@ -2282,27 +2282,33 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   else await treatment.click();
   const compact = card.locator('.vhome-treatment.vpt-compact');
   await expect(compact).toBeVisible();
-  for (const title of ['Rozpoznania', 'Przebieg leczenia', 'Wpisy']) {
+  // P-LECZENIE-WARIANT-A: the diagnosis line with its chip, the „Leczenia” switcher instead of tiles with „Przebieg”,
+  // and the selected therapy's details (its own title and „Wpisy”) under the switcher.
+  await expect(compact.locator('.vpt-dx-line .vpt-dx-label')).toHaveText('Rozpoznanie');
+  for (const title of ['Fikcyjne leczenie A', 'Wpisy']) {
     await expect(compact.getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
   await expect(compact.getByRole('heading', { name: 'Leczenie', exact: true })).toHaveCount(0);
-  const selectedEpisode = compact.locator(`[data-treatment-therapy-id="${episodeIds[0]}"]`);
-  await expect(selectedEpisode).toHaveAttribute('data-selected');
-  await expect(selectedEpisode.getByRole('button', { name: 'Przebieg', exact: true })).toHaveAttribute('aria-current', 'true');
-  await expect(selectedEpisode.locator('[data-treatment-action="edit-therapy"]')).toBeHidden();
+  await expect(compact.locator('.vpt-episode-card')).toHaveCount(0);
+  const selectedEpisode = compact.locator(`.vpt-switch[data-treatment-id="${episodeIds[0]}"]`);
+  await expect(selectedEpisode).toHaveAttribute('aria-selected', 'true');
+  await expect(compact.locator('.vpt-switch')).toHaveText(['Fikcyjne leczenie A· aktywne', 'Zakończone (1)']);
   for (const [width, height] of [[1440, 1000], [390, 844], [320, 720]]) {
     await page.setViewportSize({ width, height });
+    // The switcher row scrolls sideways only within itself on a phone; the row itself stays inside the card.
     await expect.poll(() => compact.evaluate(root => {
       if (!root.isConnected) return false;
-      const cards = [...root.querySelectorAll('.vpt-episode-card')].map(node => node.getBoundingClientRect());
-      return cards.length === 2 && cards.every(box => box.width > 0 && box.left >= 0 && box.right <= innerWidth + 0.5) &&
-        root.scrollWidth <= root.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 &&
-        cards.every((box, index) => cards.slice(index + 1).every(other =>
-          Math.min(box.right, other.right) - Math.max(box.left, other.left) <= 0.5 ||
-          Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) <= 0.5));
-    }), { message: 'Inline treatment cards fit without overlap at ' + width }).toBe(true);
+      const box = root.getBoundingClientRect(), rect = node => node.getBoundingClientRect();
+      const inside = r => r.width > 0 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+      const apart = rects => rects.every((r, index) => rects.slice(index + 1).every(other =>
+        Math.min(r.right, other.right) - Math.max(r.left, other.left) <= 0.5 ||
+        Math.min(r.bottom, other.bottom) - Math.max(r.top, other.top) <= 0.5));
+      const line = [...root.querySelectorAll('.vpt-dx-chip, .vpt-menu-button')].map(rect);
+      const row = root.querySelector('.vpt-switcher-tabs'), tabs = [...row.querySelectorAll('.vpt-switch')].map(rect);
+      return line.length === 2 && tabs.length === 2 && line.every(inside) && inside(rect(row)) &&
+        root.scrollWidth <= root.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 && apart(line) && apart(tabs);
+    }), { message: 'Diagnosis line and therapy switcher fit without overlap at ' + width }).toBe(true);
   }
-  await selectedEpisode.getByRole('button', { name: 'Przebieg', exact: true }).click();
   const detail = compact.locator(`[data-treatment-detail-id="${episodeIds[0]}"]`);
   await detail.getByRole('button', { name: 'Edytuj leczenie', exact: true }).click();
   await expect(editor).toHaveClass(/\bvpt-compact\b/);
@@ -2311,7 +2317,7 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
   expect(await visits()).toEqual(beforeRemoval);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const edit = card.locator(`[data-treatment-diagnosis-id="${note.id}"]`).getByRole('button', { name: 'Edytuj', exact: true });
+  const edit = card.locator(`.vpt-dx-chip[data-treatment-diagnosis-id="${note.id}"]`);
   await treatment.click();
   await edit.click();
   await expect(editor.getByText('Powiązanie z wizytą z ' + date, { exact: true })).toBeVisible();
@@ -2338,8 +2344,7 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await treatment.click();
   await page.setViewportSize({ width: 320, height: 720 });
-  const secondEpisode = compact.locator(`[data-treatment-therapy-id="${episodeIds[1]}"]`);
-  await secondEpisode.getByRole('button', { name: 'Przebieg', exact: true }).click();
+  await compact.locator('.vpt-switch[data-treatment-id="closed-group"]').click();
   const editedDetail = compact.locator(`[data-treatment-detail-id="${episodeIds[1]}"]`);
   await editedDetail.getByRole('button', { name: 'Edytuj leczenie', exact: true }).click();
   const previousPanel = await compact.elementHandle();

@@ -161,7 +161,7 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   await openTreatment(back);
   await expect(back.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
   await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 punkty leczenia · najnowsze na górze');
-  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
   await back.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
   expect(await back.locator(`${BLOCK} tbody tr`).evaluateAll(rows => rows.map(row => row.dataset.ghPointId))).not.toContain(readOnlyId);
   expect((await snapshots(back, idA)).flatMap(row => row.gh)).not.toContain(readOnlyId);
@@ -369,7 +369,7 @@ test('lista robocza niezgodna z dokumentem (druga ramka powłoki): okno odmawia 
   await expect(block).toHaveAttribute('data-gh-points-state', '6');
   await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
-  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
   const rows = await block.locator('tbody tr').evaluateAll(list => list.map(row => row.dataset.ghPointId));
   expect(rows.filter(id => IDS_B.includes(id))).toEqual([]);
   // Nothing was saved.
