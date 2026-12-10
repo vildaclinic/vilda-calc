@@ -584,9 +584,14 @@
   var Bau_POWOD_INNY = 'Zaktualizujesz j\u0105, gdy sko\u0144czy si\u0119 trwaj\u0105ca operacja.';
   var Bau = {
     stan: 'start', aktywna: null, nowa: null, czas: null, blad: null, powod: null,
-    trwa: false, zMojegoSprawdzenia: false, zegar: 0, czekanie: 0, start: false, odczytano: false, pokolenie: 0
+    trwa: false, zegar: 0, czekanie: 0, start: false, odczytano: false, pokolenie: 0
   };
+  // Instalacje nowej wersji: sledzone (nasluch statechange), nieudane (installing -> redundant) i wykryte przez
+  // ostatnie reczne sprawdzenie. Blad instalacji jest zapamietany od chwili wykrycia aktualizacji, wiec nie ginie,
+  // gdy zdarzy sie w trakcie "Sprawdzam..." albo zanim sekcja przejdzie do "Pobieranie...".
   var Bau_sledzone = [];
+  var Bau_nieudane = [];
+  var Bau_wykryte = [];
 
   function Bau_el(id) {
     var d = w.document;
@@ -759,20 +764,33 @@
     Bau_zegarStart();
   }
 
-  function Bau_sledz(reg) {
-    var nowy = reg && reg.installing;
-    if (!nowy || typeof nowy.addEventListener != 'function' || Bau_sledzone.indexOf(nowy) >= 0) return;
+  function Bau_nieudana(sw) { return Bau_nieudane.indexOf(sw) >= 0; }
+
+  // Blad pobierania z wlasnego sprawdzenia: pokazany raz, potem lista wykrytych czysta.
+  function Bau_bladMojej() {
+    for (var i = 0; i < Bau_wykryte.length; i++) {
+      if (Bau_nieudana(Bau_wykryte[i])) { Bau_wykryte = []; Bau.stan = 'blad'; Bau.blad = 'pobieranie'; Bau.nowa = null; return true; }
+    }
+    return false;
+  }
+
+  // nowy = worker z reg.installing. Gdy w chwili zalozenia nasluchu jest juz "redundant", instalacja sie nie udala
+  // (zainstalowany worker bylby w reg.waiting, nie w reg.installing).
+  function Bau_sledz(nowy) {
+    if (!nowy || Bau_sledzone.indexOf(nowy) >= 0) return;
     Bau_sledzone.push(nowy);
+    var ostatni = nowy.state;
+    if (ostatni === 'redundant') { Bau_nieudane.push(nowy); return; }
+    if (typeof nowy.addEventListener != 'function') return;
     nowy.addEventListener('statechange', function () {
-      if (nowy.state === 'redundant') {
-        if (Bau.stan === 'pobieranie') {
-          if (Bau.zMojegoSprawdzenia) { Bau.stan = 'blad'; Bau.blad = 'pobieranie'; } else Bau.stan = 'start';
-          Bau.zMojegoSprawdzenia = false;
-          Bau_rysuj();
-        }
-        return;
-      }
-      Bau_odczytaj();
+      var byl = ostatni;
+      ostatni = nowy.state;
+      if (nowy.state !== 'redundant') { Bau_odczytaj(); return; }
+      if (byl === 'installing' && !Bau_nieudana(nowy)) Bau_nieudane.push(nowy);
+      // W trakcie "Sprawdzam..." i "Aktualizuje..." wynik ustala tamta sciezka.
+      if (Bau.stan === 'sprawdzam' || Bau.stan === 'aktualizuje') return;
+      if ((Bau.stan === 'pobieranie' || Bau.stan === 'start') && Bau_bladMojej()) { Bau_rysuj(); return; }
+      if (Bau.stan === 'pobieranie') { Bau.stan = 'start'; Bau.nowa = null; Bau_rysuj(); }
     });
   }
 
@@ -792,14 +810,13 @@
     var reg = await Bau_rejestracja();
     if (nr !== Bau.pokolenie) return;
     if (reg && reg.waiting) {
-      Bau.zMojegoSprawdzenia = false;
       var numer = (o && o.oczekujaca) || (await Bau_zapytaj(reg.waiting));
       if (nr !== Bau.pokolenie) return;
       Bau_ustawCzeka(numer);
       return;
     }
-    if (reg && reg.installing) {
-      Bau_sledz(reg);
+    if (reg && reg.installing) Bau_sledz(reg.installing);
+    if (reg && reg.installing && !Bau_nieudana(reg.installing)) {
       if (Bau.stan !== 'pobieranie') {
         Bau.stan = 'pobieranie';
         Bau.nowa = null;
@@ -811,6 +828,7 @@
       Bau_rysuj();
       return;
     }
+    if ((Bau.stan === 'start' || Bau.stan === 'pobieranie') && Bau_bladMojej()) { Bau_rysuj(); return; }
     if (Bau.stan === 'gotowa' || Bau.stan === 'wstrzymana' || Bau.stan === 'pobieranie') { Bau.stan = 'start'; Bau.nowa = null; }
     if (!Bau_sw()) Bau.stan = 'brak';
     Bau_rysuj();
@@ -825,34 +843,46 @@
       if (!sw || typeof sw.getRegistration != 'function') { Bau.stan = 'brak'; return; }
       if (w.navigator && w.navigator.onLine === false) { Bau.stan = 'blad'; Bau.blad = 'offline'; return; }
       Bau.stan = 'sprawdzam';
+      Bau_wykryte = [];
       Bau_rysuj();
       var poczatek = Date.now();
       var reg = await Bau_rejestracja();
       if (!reg) { Bau.stan = 'brak'; return; }
       var wynik = 'ok';
+      var sprawdzam = true;
+      // Kazda instalacja zauwazona od klikniecia (updatefound, odpowiedz update(), koniec czekania) jest "moja".
+      var zapamietaj = function () {
+        var i = sprawdzam ? reg.installing : null;
+        if (i && Bau_wykryte.indexOf(i) < 0) { Bau_wykryte.push(i); Bau_sledz(i); }
+      };
       if (!reg.waiting) {
+        if (typeof reg.addEventListener == 'function') reg.addEventListener('updatefound', zapamietaj);
         var zegar = 0;
         wynik = await Promise.race([
           Promise.resolve().then(function () { return reg.update(); }).then(function () { return 'ok'; }, function () { return 'blad'; }),
           new Promise(function (gotowe) { zegar = w.setTimeout(function () { gotowe('limit'); }, Bau_LIMIT_MS); })
         ]);
         w.clearTimeout(zegar);
+        zapamietaj();
       }
       var reszta = Bau_MIN_MS - (Date.now() - poczatek);
       if (reszta > 0) await Bau_czekaj(reszta);
+      zapamietaj();
+      sprawdzam = false;
+      if (typeof reg.removeEventListener == 'function') reg.removeEventListener('updatefound', zapamietaj);
       if (wynik !== 'ok') {
         Bau.stan = 'blad';
         Bau.blad = w.navigator && w.navigator.onLine === false ? 'offline' : 'serwer';
         return;
       }
       if (reg.waiting) { Bau.stan = 'start'; Bau.trwa = false; await Bau_odczytaj(); return; }
-      if (reg.installing) {
-        Bau.zMojegoSprawdzenia = true;
+      if (reg.installing && !Bau_nieudana(reg.installing)) {
         Bau.stan = 'start';
         Bau.trwa = false;
         await Bau_odczytaj();
         return;
       }
+      if (Bau_bladMojej()) return;
       Bau.stan = 'aktualna';
       Bau.czas = new Date();
     } finally {
@@ -921,7 +951,7 @@
       sw.ready.then(function (reg) {
         Bau_odczytaj();
         if (reg && typeof reg.addEventListener == 'function') {
-          reg.addEventListener('updatefound', function () { Bau_sledz(reg); Bau_odczytaj(); });
+          reg.addEventListener('updatefound', function () { Bau_sledz(reg.installing); Bau_odczytaj(); });
         }
       }, function () { /* bez rejestracji */ });
     }

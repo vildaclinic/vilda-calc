@@ -11,6 +11,9 @@
 //   A3  nowa wersja: update() → instalowany SW → „Pobieranie nowej wersji X…” → installed → „Nowa wersja X jest gotowa”.
 //   A4  instalacja nieudana (redundant) po własnym sprawdzeniu → „Nie udało się pobrać nowej wersji”;
 //       po instalacji z automatycznego sprawdzenia → powrót do „start” bez błędu.
+//   A4b błąd instalacji zapamiętany od chwili wykrycia aktualizacji: nieudana w pierwszych 500 ms („Sprawdzam…”),
+//       nieudana przed odpowiedzią update(), nieudana w chwili oddania sprawdzenia odczytowi oraz worker, który jest już
+//       „redundant”, choć rejestracja jeszcze go pokazuje — zawsze „Nie udało się pobrać nowej wersji”, nigdy „Masz najnowszą”.
 //   A5  update() odrzuca → „Serwer nie odpowiedział…”; bez sieci (onLine false) → „Brak połączenia…”, bez update().
 //   A6  update() wisi → po 30 s „Serwer nie odpowiedział…”.     A7  podwójne kliknięcie → jedno update().
 //   A8  blokady z powłoki (top.VildaServiceWorkerClientLifecycle.updateBannerGateReasons): „wstrzymana”, przycisk
@@ -248,6 +251,71 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     auto.zmienStan('redundant');
     await tury();
     expect(widok(o2)).toMatchObject({ stan: 'start', chip: null });
+  });
+
+  it('A4b: instalacja nieudana w trakcie „Sprawdzam…” — błąd pobierania, nie „Masz najnowszą wersję”', async () => {
+    vi.useFakeTimers();
+    // (1) nieudana 100 ms po kliknięciu, jeszcze w czasie najkrótszego „Sprawdzam…”
+    const nowy = worker('1.0.1', 'installing');
+    const reg = rejestracja({ update: (r) => { r.installing = nowy; r.dispatchEvent(new Event('updatefound')); return r; } });
+    const o = okno({ reg });
+    await start(o);
+    o.el.appUpdateCheckBtn.click();
+    await vi.advanceTimersByTimeAsync(100);
+    await tury();
+    expect(widok(o).stan).toBe('sprawdzam');
+    nowy.zmienStan('redundant');
+    reg.installing = null;
+    await vi.advanceTimersByTimeAsync(400);
+    await tury();
+    expect(widok(o)).toMatchObject({ stan: 'blad', tytul: 'Nie udało się pobrać nowej wersji', ton: 'blad',
+      sprawdz: { tekst: 'Spróbuj ponownie', aktywny: true } });
+    // ponowne sprawdzenie bez nowej wersji nie dziedziczy starego błędu
+    reg.update.mockImplementation(async () => reg);
+    o.el.appUpdateCheckBtn.click();
+    await vi.advanceTimersByTimeAsync(500);
+    await tury();
+    expect(widok(o).stan).toBe('aktualna');
+
+    // (2) nieudana zanim update() odpowie: rejestracja zgłasza updatefound, instalacja pada, dopiero potem odpowiedź
+    const n2 = worker('1.0.2', 'installing');
+    let odpowiedz;
+    const reg2 = rejestracja({ update: (r) => { r.installing = n2; r.dispatchEvent(new Event('updatefound')); return new Promise((ok) => { odpowiedz = () => ok(r); }); } });
+    const o2 = okno({ reg: reg2 });
+    await start(o2);
+    o2.el.appUpdateCheckBtn.click();
+    await tury();
+    n2.zmienStan('redundant');
+    reg2.installing = null;
+    odpowiedz();
+    await vi.advanceTimersByTimeAsync(500);
+    await tury();
+    expect(widok(o2)).toMatchObject({ stan: 'blad', tytul: 'Nie udało się pobrać nowej wersji' });
+
+    // (3) worker już „redundant”, zanim sekcja go zobaczyła, a rejestracja jeszcze pokazuje go jako instalowany
+    //     (przeglądarka zmienia stan workera i rejestrację w osobnych zadaniach; statechange minęło przed nasłuchem)
+    const n3 = worker('1.0.3', 'redundant');
+    const reg3 = rejestracja({ update: (r) => { r.installing = n3; return r; } });
+    const o3 = okno({ reg: reg3 });
+    await start(o3);
+    o3.el.appUpdateCheckBtn.click();
+    await vi.advanceTimersByTimeAsync(500);
+    await tury();
+    expect(widok(o3)).toMatchObject({ stan: 'blad', tytul: 'Nie udało się pobrać nowej wersji' });
+
+    // (4) nieudana tuż po oddaniu sprawdzenia odczytowi (stan „start” na chwilę przed „Pobieranie…”)
+    const n4 = worker('1.0.4', 'installing');
+    const reg4 = rejestracja({ update: (r) => { r.installing = n4; return r; } });
+    const o4 = okno({ reg: reg4 });
+    await start(o4);
+    o4.el.appUpdateCheckBtn.click();
+    await vi.advanceTimersByTimeAsync(500);
+    reg4.installing = null;
+    n4.zmienStan('redundant');
+    await tury();
+    await vi.advanceTimersByTimeAsync(0);
+    await tury();
+    expect(widok(o4)).toMatchObject({ stan: 'blad', tytul: 'Nie udało się pobrać nowej wersji' });
   });
 
   it('A5: update() odrzuca — „Serwer nie odpowiedział…”; bez sieci — „Brak połączenia…” bez update()', async () => {
