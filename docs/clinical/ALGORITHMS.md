@@ -46830,6 +46830,79 @@ Osobny przebieg z licznikiem wywołań (ten sam scenariusz, czterokrotne spowoln
 
 **Zmierzone czerwone** na `audyt` 875e1f53: test jednostkowy 4 z 4. E2E 2 z 2: w ciągu 4 s chip dostał 6 pozornych zapisów klasy w powłoce i 4 w ramce. Po zmianie wszystkie testy są zielone.
 
+### P-PLANY-ODCZYT — szybsza zakładka „Plany opieki” i dodawanie kroku z przypomnieniem w Karcie pacjenta (SW 1.1.731, `vilda_vault.js` 316, `vilda_auth_ui.js` 608, `vilda_care_plans.js` 20, `vilda_home_patient_native.js` 28, 2026-12-10, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, treść planów, kroków i przypomnień, zapis i synchronizacja się nie zmieniają. Sejf zwraca te same plany, serie badań, okresy leczenia i ten sam profil pacjenta co wcześniej. Czyta tylko notatki i rekord tego pacjenta, o którego pytano, a nie całą bazę. Karta przy otwartej zakładce „Plany opieki” nie przebudowuje się po zmianie samego planu. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** „zrób plany opieki przy kliknięciu zakładki, tak to się nie raz bardzo długo wczytuje a jeszcze dłużej trwa dodanie nowego przypomnienia w tej zakładce w karcie pacjenta” (2026-12-10). Po zestawieniu zysku przed i po właściciel zgodził się na cały pakiet pięciu poprawek, ze zmianą sejfu, po scaleniu P-MENU-CHIP-BEZ-ZMIAN (#1248).
+
+**Pomiar.** Tymczasowy test Playwright poza repozytorium. Fikcyjna baza: 151 pacjentów. 150 „innych” ma wizytę, 20 notatek (co druga to wynik TSH) i kontrolę, a co piąty plan opieki z 3 krokami. Pacjent docelowy ma 6 wizyt, 8 notatek i 3 plany po 5 kroków. Razem ok. 3300 notatek. Ścieżka: `app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → 5 kliknięć „Plany opieki” na przemian z „Status” → plan → 3 razy „+ Dodaj krok” z dniem przypomnienia za 14 dni. Zapis mierzony w stałym oknie 8 s od kliknięcia „Dodaj krok”. Co klatkę sprawdzano, czy zakładka pokazuje listę planów, czy „Wczytywanie planów…” i czy karta została zastąpiona. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). „Przed” to 7cb82989 (`audyt` 87e43e7a z P-MENU-CHIP-BEZ-ZMIAN), „po” to ta sama wersja z pięcioma poprawkami. Wdrożony kod różni się od mierzonego prototypu tylko komentarzami i jedną gałęzią zabezpieczającą dla identyfikatora pacjenta, który nie jest niepustym tekstem. Cztery pary naprzemienne, w parach 2 i 4 „po” biegło pierwsze. Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana, czterokrotne spowolnienie procesora, czasy w ms. Zapis kroku: 12 zapisów na wersję. Kolejne kliknięcia zakładki: 16 na wersję. Otwarcie karty: 4 na wersję.
+
+| Miara | Przed (7cb82989) | Po | Zmiana |
+|---|---|---|---|
+| Zapis kroku: nowy krok widoczny na liście | 871 | 872 | bez zmian |
+| Zapis kroku: koniec pracy w tle (ostatni odczyt sejfu) | 7439 (6700–10 500) | 3077 (2300–4100) | −58% |
+| Zapis kroku: praca głównego wątku w oknie 8 s (`TaskDuration`) | 7243 | 4244 | −41% |
+| Zapis kroku: długie zadania (> 50 ms) razem | 2874 | 1446 | −50% |
+| Zapis kroku: klatki z „Wczytywanie planów…” | 39 (15–53) | 0 | brak mignięcia |
+| Zapis kroku: przebudowy karty | 1 | 0 | |
+| Kolejne kliknięcie zakładki: koniec pracy | 717 | 201 | −72% |
+| Kolejne kliknięcie zakładki: praca głównego wątku | 626 | 330 | −47% |
+| Pierwsze kliknięcie zakładki: lista planów widoczna | 879 | 812 | −8%, w granicach rozrzutu |
+| Otwarcie „+ Dodaj krok”: formularz widoczny | 565 | 518 | −8%, w granicach rozrzutu |
+| Otwarcie karty: koniec pracy | 17 361 | 14 123 | −19% (w innych seriach od −2% do −28%) |
+
+Osobna seria (4 pary, ta sama ścieżka) z jedną grupą poprawek naraz. Same poprawki sejfu (1–3 niżej) skróciły pracę po zapisie o ok. 25%, a kliknięcie zakładki o ok. 24%. Sama poprawka karty (4) usunęła mignięcie i skróciła pracę po zapisie o ok. 18%. Największy efekt daje cały pakiet.
+
+Śledzenie odczytów IndexedDB po zmianie, ta sama ścieżka: zapis kroku czyta całą bazę notatek (`patientNotes` bez zakresu, 3330 wierszy) już tylko raz, w `PatientPortableGuardIntent` w bloku natywnym (niżej). Plany, profil, serie badań i okresy leczenia czytają po 31–93 wiersze z indeksu `byPatient`. Przy otwarciu karty zostają trzy pełne odczyty notatek spoza zakresu tej zmiany (ogólne `listCarePlans()` dla przypomnień, `ht`, `ProfileHeaderIndex` z gotowym indeksem dla wielu pacjentów).
+
+**Przyczyna.**
+
+1. *`listCarePlans({ patientId })`* (`CareMvpList` w `vilda_vault.js`) czytało wszystkie notatki wszystkich pacjentów (`listPatientNotesForUser(account)`) i wszystkie rekordy pacjentów (`listPatientsForUser`), a dopiero potem filtrowało po `patientId`. Działo się to przy każdym kliknięciu zakładki i każdym odświeżeniu po zapisie.
+2. *Profil pacjenta.* `ProfileRawNotes` bez gotowego indeksu budowało indeks nagłówków profilu z całej bazy (`ProfileHeaderIndex`), żeby wziąć wiersze jednego pacjenta. Biegło to 4 razy przy każdym zapisie kroku i 7 razy przy otwarciu karty.
+3. *`listPatientLabSeries` i `listPatientTreatmentPeriods`* czytały wszystkie notatki i filtrowały po pacjencie.
+4. *Karta.* Zdarzenie sejfu po zapisie planu → odczyt karty (`VildaHomePatient`) → odcisk notatek inny (notatka planu i notatki przypomnień jego kroków) → pełna przebudowa karty (`renderHomePatientInline`). Razem z nią szło ponowne zamontowanie widoku planów od zera, z napisem „Wczytywanie planów…” i ponownym odczytem planów i katalogu.
+5. *Widok planów* (`vilda_care_plans.js`) przy każdym odświeżeniu czytał pełny katalog pacjentów (`listPatients`, odszyfrowanie wszystkich rekordów), także w Karcie jednego pacjenta.
+
+**Zmiana.**
+
+1. `vilda_vault.js`: `CareMvpList` dla niepustego tekstowego `patientId` czyta tylko notatki tego pacjenta (`listPatientNotesForUser(account, patientId)`, indeks `byPatient`) i jego rekord (`getPatientForUser`). Dawny filtr po `patientId` zostaje, bo natywny adapter obszaru roboczego ignoruje drugi argument i zwraca wszystkie notatki. Bez `patientId` (pełny widok planów, przypomnienia) odczyt jest dawny.
+2. `vilda_vault.js`: nowe `ProfileOwnHeaderRows(patientId, check)` czyta notatki jednego pacjenta, sprawdza sesję jak `ProfileHeaderIndex` i zwraca te same wiersze `prf-` w tej samej kolejności. `ProfileRawNotes` używa go, gdy nie dostało gotowego indeksu. Z gotowym indeksem (odczyty wielu pacjentów) albo bez poprawnego `patientId` działa jak dotąd.
+3. `vilda_vault.js`: `listPatientLabSeries` i `listPatientTreatmentPeriods` przekazują `patientId` do `listPatientNotesForUser`; filtr po pacjencie zostaje.
+4. `vilda_auth_ui.js` + `vilda_home_patient_native.js`: gdy otwarta jest zakładka „Plany opieki”, a nowy odczyt karty różni się od wyrenderowanego tylko notatkami planów (kategoria `care-plan` albo `careContext.planId`, np. przypomnienia kroków), karta nie przebudowuje się. Rekord i pozostałe notatki muszą mieć ten sam odcisk (`GdOdciskBezPlanow`). Widok planów odświeża się sam na te same zdarzenia sejfu (`observeVault` → `scheduleRefresh`). Karta zapamiętuje `refreshOtherTabs = 'care'`, więc przejście na dowolną inną zakładkę przebudowuje ją z aktualnymi notatkami, jak dotąd dla Notatek i Badań. Dawny skrót „ten sam odcisk” zachowuje `'care'`, jeśli już było ustawione.
+5. `vilda_care_plans.js`: w Karcie jednego pacjenta (`mount` z `patientId`) katalog pacjentów jest czytany przy pierwszym wczytaniu, a kolejne odświeżenia listy planów używają go ponownie. „Dodaj plan opieki” otwiera okno od razu i odświeża katalog do wyszukiwarki w tle; błąd tego odczytu zostawia poprzedni katalog. Zmiana rekordu pacjenta przebudowuje kartę, a z nią widok. Pełny widok planów czyta katalog przy każdym odświeżeniu jak dotąd.
+
+Szczegóły kotwic, warstwy sejfu i odtworzenia w `docs/ZRODLA_ARTEFAKTOW.md`, P-PLANY-ODCZYT.
+
+**Czego nie zmieniono i dlaczego.**
+
+- *`PatientPortableGuardIntent` w bloku natywnym* czyta całą bazę raz na zapis kroku. Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1` musi zostać bajt w bajt.
+- *Pełne odczyty przy otwarciu karty z innych modułów* (ogólne `listCarePlans()` dla przypomnień, katalog pacjentów w Gabinecie). Są poza zakresem polecenia.
+- *Nagłówek karty i inne zakładki przy otwartych „Planach opieki”.* Nie pokazują notatek planów poza zakładkami Notatki, Przypomnienia i Historia, a te przebudowują się przy przejściu na nie. Przyciski zakładek nie mają liczników.
+
+**Dowód równoważności.** Test jednostkowy na prawdziwym `vilda_vault.js` z adapterem pamięciowym, dwoma fikcyjnymi pacjentami i planami. Adapter-pośrednik notuje, o czyje notatki pytano, i ma tryb „cała baza”, w którym ignoruje `patientId`, jak adapter natywny i jak dawny pełny odczyt. `listCarePlans({ patientId })`, `listPatientLabSeries`, `listPatientTreatmentPeriods` i `getPatient` zwracają w obu trybach identyczne wyniki, a w trybie zwykłym pytają adapter tylko o tego pacjenta. W przeglądarce po zapisie kroku lista planów, nowy krok i jego przypomnienie są takie same jak przed zmianą. Po przejściu na „Notatki” karta jest przebudowana z aktualnymi notatkami.
+
+**Przypadki syntetyczne (wejście → oczekiwany wynik, dane fikcyjne).**
+
+1. Dwóch fikcyjnych pacjentów A i B, każdy z planem i notatkami. `listCarePlans({ patientId: A })` → tylko plan A; adapter zapytany wyłącznie o notatki A; wynik identyczny z trybem „cała baza”.
+2. `listCarePlans()` i `listCarePlans({ patientId: 42 })` → dawny pełny odczyt (adapter zapytany bez pacjenta).
+3. Plan pacjenta, którego rekord usunięto → plan ukryty, jak dotąd.
+4. Karta z otwartą zakładką „Plany opieki”, dodanie kroku z dniem przypomnienia → krok widoczny, karta niezastąpiona, zero klatek „Wczytywanie planów…”. Przejście na „Notatki” → karta przebudowana.
+5. Widok planów w Karcie pacjenta, trzy odświeżenia → `listCarePlans` 3 razy, `listPatients` raz. „Dodaj plan” → formularz od razu, `listPatients` jeszcze raz w tle. Pełny widok, trzy odświeżenia → `listPatients` 3 razy.
+
+**Strażnicy.**
+
+- `tests/unit/plany-odczyt-vault.test.mjs`, nowy, 3 testy: przypadki 1–3 na prawdziwym sejfie.
+- `tests/unit/plany-odczyt-ui.test.mjs`, nowy, 4 testy: przypadek 5, w tym błąd odczytu katalogu w tle.
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`: nowa warstwa P-PLANY-ODCZYT (baza = obraz warstwy przypomnień, odwracalność, blok natywny bez zmian, 4 podmiany wyłącznie w czytnikach planów, serii badań, okresów leczenia i profilu, każda z oznaczeniem `P-PLANY-ODCZYT`).
+- `tests/e2e/plany-odczyt.spec.mjs`, nowy: przypadek 4 w `app.html`. Test nie mierzy czasu.
+
+**Zmierzone czerwone** na `audyt` 9e70357d: `plany-odczyt-vault` test 1 (adapter pytany bez pacjenta), `plany-odczyt-ui` 3 z 4 (katalog czytany przy każdym odświeżeniu, brak odczytu w tle), `plany-odczyt.spec.mjs` na 9e70357d z samą warstwą sejfu, bez zmian karty i widoku: 1 przebudowa karty, 1 nowa zakładka planów, 4 klatki „Wczytywanie planów…”. Po zmianie wszystkie testy są zielone.
+
+**Sejf.** Zmiana jest nową, zewnętrzną warstwą źródłową `tests/fixtures/plany-odczyt-source-delta.json` nad warstwą P-PRZYPOMNIENIA-STAN. Sejf się zmienił — przy następnej pracy w `vilda-source` weź nową bazę z `runtime/clinical-workspace-v1/manifest.json` na `audyt`.
+
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
 **Zmiana kliniczna: NIE (uśpiona).** Wzory, progi, jednostki, interpretacje, reguły scalania (`Le`), format kopii,
