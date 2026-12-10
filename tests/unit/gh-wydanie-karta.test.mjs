@@ -55,7 +55,7 @@ const czekaj = () => new Promise((r) => { setTimeout(r, 0); });
 describe('Karta ładuje blok „Dawka i wydanie leku” na żądanie', () => {
   it('adresy z ?v= w napisach JS (paczka wizyt i strażnik precache je widzą); oczekiwana wersja widoku 1', () => {
     expect(eval(stala('GH_WYDANIE_SRC'))).toBe('vilda_gh_wydanie.js?v=1');
-    expect(eval(stala('GH_WYDANIE_UI_SRC'))).toBe('vilda_gh_wydanie_karta.js?v=1');
+    expect(eval(stala('GH_WYDANIE_UI_SRC'))).toBe('vilda_gh_wydanie_karta.js?v=2');
     expect(Number(stala('GH_WYDANIE_VERSION'))).toBe(1);
     const w = { document: { readyState: 'complete', addEventListener() {} }, addEventListener() {} };
     for (const plik of ['vilda_gh_wydanie.js', 'vilda_gh_wydanie_karta.js']) loadBrowserScript(plik, w);
@@ -74,7 +74,7 @@ describe('Karta ładuje blok „Dawka i wydanie leku” na żądanie', () => {
     w.VildaGhWydanie = { wersja: 1 };
     skrypty()[0].emit('load');
     await czekaj();
-    expect(skrypty().map((s) => s.src)).toEqual(['vilda_gh_wydanie.js?v=1', 'vilda_gh_wydanie_karta.js?v=1']);
+    expect(skrypty().map((s) => s.src)).toEqual(['vilda_gh_wydanie.js?v=1', 'vilda_gh_wydanie_karta.js?v=2']);
     w.VildaGhWydanieKarta = { wersja: 1, renderInto() {} };
     skrypty()[1].emit('load');
     await expect(a).resolves.toBe(true);
