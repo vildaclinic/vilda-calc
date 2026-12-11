@@ -4,6 +4,8 @@
 // wizyty z własną linią, tylko w nowej wizycie (3); teksty kończą się „Wskaźniki przeliczone.” (4); przy punkcie preparat
 // (kurs z więcej niż jednym preparatem) i wiek kostny (5); pierwsze Włączenie pokazuje kartę z zakładkami otwartą na
 // „Punktach leczenia” (7). Telefon (6): home-gabinet-gh-karta-od-razu-mobile.spec.mjs.
+// P-GH-JEDEN-PUNKT (decyzje właściciela 2026-12-11, U5.3, H1–H8): przy jednym punkcie kursu „Odpowiedź (ΔhSDS)”
+// i „Przyrost całkowity” to „—” w zwykłym kolorze z „po następnej kontroli” (dotąd zielone „0,00” i „0,0 cm”).
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
@@ -158,7 +160,17 @@ test('decyzja 7: pierwsze Włączenie w nowej wizycie — karta z zakładkami od
   await expect(status(frame)).toBeFocused();
   await chooseGhTab(frame, 'Przegląd');
   await expect(frame.locator(`${GH} .vilda-kg-widok--przeglad`)).toContainText('0,03 mg/kg/d');
+  // U5.3 (H1, H2): jeden punkt — bez zielonego „0,00”
+  const odp = kafel(frame, 'Odpowiedź (ΔhSDS)');
+  await expect(odp.locator('.vilda-ko-v')).toHaveText('—');
+  await expect(odp.locator('.vilda-ko-sub')).toHaveText('po następnej kontroli');
+  await expect(odp).not.toHaveClass(/vilda-kg-kafel--good/);
   await chooseGhTab(frame, 'Analiza');
   await expect(taWizyta(frame)).toHaveCount(1);
+  const analiza = nazwa => frame.locator(`${GH} .vilda-gha-tile`).filter({ has: frame.locator('.vilda-gha-k', { hasText: nazwa }) });
+  await expect(analiza('Odpowiedź (ΔhSDS)')).toHaveClass('vilda-gha-tile');
+  await expect(analiza('Odpowiedź (ΔhSDS)').locator('.vilda-gha-v')).toHaveText('—');
+  await expect(analiza('Przyrost całkowity').locator('.vilda-gha-v')).toHaveText('—');
+  await expect(analiza('Przyrost całkowity').locator('.vilda-gha-sub')).toHaveText('po następnej kontroli');
   expect(errors).toEqual([]);
 });

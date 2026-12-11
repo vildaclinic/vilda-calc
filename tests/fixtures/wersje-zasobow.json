@@ -1168,8 +1168,8 @@
   "sha256": "8ca2b34fdad0492c9072e1ca7196f9c098358cdf57fa691efb36318addd491c4"
  },
  "vilda_auth_ui.js": {
-  "v": 611,
-  "sha256": "7c7d4f2947d4370b12f25b000d6e03e8fcd3a1e416079337ae1ae1248013a2ef"
+  "v": 612,
+  "sha256": "c85dc3b6e05b1d62646cf63e749d9ab758685ec52cb47489b0c48ea2d33d31e7"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1292,8 +1292,8 @@
   "sha256": "89cdd4a812e212a2dea077757ba282c6a5f1c418e0af6af02b612e0732c8ec31"
  },
  "vilda_chrome.js": {
-  "v": 405,
-  "sha256": "1dafc98f32d9be2366ba5ce95347487682d7f65ca3396eace89916d24d347539"
+  "v": 406,
+  "sha256": "3ca3b51b176556e8e951dd469d8c6fc49bb56ad0bca21d769290724a3079d020"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,
@@ -2224,8 +2224,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 313,
-  "sha256": "3574b666df124dcdf0fa5535fa70e7e0476047fddfd01c43f3bbca2434c423c7"
+  "v": 314,
+  "sha256": "1001d9d137d5e5f6561213d6ac437690dfae65e032fb0211be7b6347d8da8a22"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,

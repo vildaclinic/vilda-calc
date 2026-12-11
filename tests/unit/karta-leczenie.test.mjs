@@ -619,6 +619,62 @@ describe('P-GH-WZNOWIENIE — przypadki z przeglądu: ten sam miesiąc, dwa Wł�
   });
 });
 
+// P-GH-JEDEN-PUNKT (decyzje właściciela 2026-12-11, U5.3, H1–H8; docs/clinical/ALGORITHMS.md): bieżący kurs z jednym punktem —
+// początek i koniec to ten sam punkt, więc ΔhSDS i przyrost to nie wynik, tylko brak drugiego pomiaru. Dotąd: zielone „0,00”
+// z „hSDS −1,20 → −1,20”, „Przyrost całkowity 0,0 cm” i „ΔhSDS 0,00” w pasku leczenia.
+const G_JEDEN = [GHP('j-w', 'start', 9, 5, 27, 131, 0.03)];
+const G_JEDEN_BEZ_STARTU = [GHP('jb-k', 'continue', 9, 5, 27, 131, 0.03)];
+const GR_JEDEN = [...GR3, GHP('rj-w2', 'start', 10, 0, 27, 130, 0.03)];
+describe('P-GH-JEDEN-PUNKT — „Odpowiedź (ΔhSDS)” i przyrost przy jednym punkcie bieżącego kursu (U5.3)', () => {
+  it('H1: samo Włączenie — „Przegląd” i „Analiza”: „—” w zwykłym kolorze, „po następnej kontroli”; pasek bez „ΔhSDS”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G_JEDEN });
+    expect(k.gh.kafelki[3]).toEqual({ k: 'Odpowiedź (ΔhSDS)', v: '—', sub: 'po następnej kontroli', kolor: null });
+    const odp = kafelekPanelu(k, 'Odpowiedź (ΔhSDS)');
+    expect([odp.v, odp.sub, odp.tile.className]).toEqual(['—', 'po następnej kontroli', 'vilda-gha-tile']);
+    expect(k.kafel('Przyrost całkowity')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.paski[0].czesci).toEqual(['0,03 mg/kg/d']);
+    expect(k.paski[0].wartosci).not.toContain('ΔhSDS');
+  });
+
+  it('H5: tempo, czas i wzrosty jak dotąd — tempo „—” bez podpisu, czas „—” · „od 9 l. 5 mies.”, oba wzrosty z punktu', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G_JEDEN });
+    expect(k.gh.kafelki[1]).toEqual({ k: 'Czas leczenia', v: '—', sub: 'od 9 l. 5 mies.', kolor: null });
+    expect(k.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '—', sub: null, kolor: null });
+    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '—', sub: null });
+    expect(k.kafel('Wzrost przy włączeniu').v).toBe('131 cm');
+    expect(k.kafel('Wzrost ostatni').v).toBe('131 cm');
+  });
+
+  it('H2: jedyny punkt to Kontynuacja (kurs bez Włączenia) — ten sam podpis, przyrost „od 1. punktu”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G_JEDEN_BEZ_STARTU });
+    expect(k.gh.kafelki[3]).toEqual({ k: 'Odpowiedź (ΔhSDS)', v: '—', sub: 'po następnej kontroli', kolor: null });
+    expect(k.kafel('Odpowiedź (ΔhSDS)')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.kafel('Przyrost od 1. punktu')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.paski[0].czesci).not.toContainEqual(expect.stringMatching(/ΔhSDS/));
+  });
+
+  it('H6: wznowienie — nowy kurs z samym Włączeniem: „—” i „po następnej kontroli”, choć poprzedni kurs ma wynik', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: GR_JEDEN });
+    expect(znaczniki(k)).toEqual(['aktywne', 'kurs 2 z 2']);
+    expect(k.gh.kafelki[3]).toEqual({ k: 'Odpowiedź (ΔhSDS)', v: '—', sub: 'po następnej kontroli', kolor: null });
+    expect(k.kafel('Przyrost całkowity')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.paski[0].czesci).toEqual(['0,03 mg/kg/d']);
+  });
+
+  it('od drugiego punktu jak dotąd: G_KROTKI (dwa punkty, 5 mies.) — „+0,45”, zielony, przyrost i pasek z ΔhSDS', () => {
+    const k = zbuduj({ plec: 'F', ghTherapyPoints: G_KROTKI });
+    expect(k.gh.kafelki[3]).toEqual(expect.objectContaining({ v: '+0,45', kolor: 'good' }));
+    expect(k.kafel('Przyrost całkowity').sub).toBe('przez 5 mies.');
+    expect(k.paski[0].czesci).toContain('ΔhSDS +0,45');
+  });
+
+  it('W2 (Kontynuacja po Zakończeniu, jeden punkt kursu) — zostaje „brak Włączenia po Zakończeniu”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: GR2 });
+    expect(k.kafel('Odpowiedź (ΔhSDS)')).toEqual({ v: '—', sub: 'brak Włączenia po Zakończeniu' });
+    expect(k.kafel('Przyrost od Włączenia')).toEqual({ v: '—', sub: 'brak Włączenia po Zakończeniu' });
+  });
+});
+
 describe('P-GH-WZNOWIENIE — trend GH i pas na siatkach (B.4, B.5, GR7)', () => {
   it('GR7 trend (mg/kg/d): linia dawki przerwana między Zakończeniem (9 l.) a ponownym Włączeniem (10 l.)', () => {
     const K = karta();

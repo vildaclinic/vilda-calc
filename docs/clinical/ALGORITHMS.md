@@ -49901,6 +49901,39 @@ zakończeniu, pierwsze Włączenie; V: punkt z wcześniejszej wizyty w tym samym
 i `home-gabinet-gh-karta-od-razu-mobile.spec.mjs` (trzecia linia na telefonie) oraz teksty w `home-gabinet-gh-punkty*.spec.mjs`.
 Testy nie stanowią walidacji klinicznej.
 
+## P-GH-JEDEN-PUNKT — Karta: „Odpowiedź (ΔhSDS)” i przyrost przy jednym punkcie bieżącego kursu (U5.3, SW 1.1.739, `vilda_auth_ui.js` 612, 2026-12-11)
+
+**Decyzje właściciela (2026-12-11, „H 1–8 według rekomendacji”; makieta etapu 4c, plansze H1–H3; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „U5.3”).** Dotąd przy jednym punkcie bieżącego kursu GH (samo Włączenie, samodzielna
+Kontynuacja, nowy kurs po wznowieniu) początek i koniec kursu to był ten sam punkt, więc karta GH liczyła ΔhSDS = hSDS −
+hSDS = 0,00 i malowała kafel na zielono (każdy wynik ≥ 0), z podpisem „hSDS −1,20 → −1,20”; „Przyrost całkowity”
+pokazywał „0,0 cm”, a pasek leczenia Karty w oknie „ΔhSDS 0,00”. Po 4c-3 widać to od razu po „Włącz leczenie z tej
+wizyty” w nowej wizycie.
+
+**Reguła.** `kl` (`vilda_auth_ui.js`) wyznacza `Gw_jeden` — bieżący kurs ma jeden punkt (punkt początkowy jest punktem
+ostatnim albo kurs ma mniej niż dwa punkty). Wtedy:
+
+| Miejsce | Dotąd | Teraz |
+|---|---|---|
+| „Odpowiedź (ΔhSDS)” — „Przegląd” i „Analiza”, Gabinet i Karta w oknie | „0,00”, zielony, „hSDS −1,20 → −1,20” / „catch-up od włączenia” | „—”, zwykły kolor, „po następnej kontroli” |
+| „Przyrost całkowity” / „Przyrost od 1. punktu” („Analiza”) | „0,0 cm”, bez podpisu | „—”, „po następnej kontroli” |
+| pasek leczenia (Karta w oknie) | „0,03 mg/kg/d · ΔhSDS 0,00” | „0,03 mg/kg/d” |
+| „Tempo wzrastania”, „Czas leczenia”, wzrosty, tabela wskaźników | — | bez zmian (tempo ma własną regułę 6 mies., P-GH-WSKAZNIKI, decyzja 12b) |
+
+Kurs W2 (Kontynuacja po Zakończeniu bez Włączenia) zostaje przy „brak Włączenia po Zakończeniu” — ten podpis ma
+pierwszeństwo. Od drugiego punktu wszystko jak dotąd: wartość, kolor (≥ 0 zielony, < 0 czerwony) i podpis. DocPro
+(`gh_therapy_monitor.js`) bez zmian do etapu 5.
+
+**Przykłady (dane fikcyjne).** Samo Włączenie 9 l. 5 mies., 131 cm, 27 kg, 0,03 mg/kg/d → „Odpowiedź (ΔhSDS)”: „—” ·
+„po następnej kontroli”; „Przyrost całkowity”: „—” · „po następnej kontroli”; pasek: „0,03 mg/kg/d”. Kurs W 7 l. 0 mies.
+→ K 8 l. 0 mies. → Z 9 l. 0 mies., potem Włączenie 10 l. 0 mies. → „kurs 2 z 2”, „—” · „po następnej kontroli”. Dwa
+punkty (W 9 l. 7 mies. 122 cm → K 10 l. 0 mies. 127 cm) → „+0,45”, zielony, przyrost „przez 5 mies.”.
+
+**Testy.** `tests/unit/karta-leczenie.test.mjs` (opis „P-GH-JEDEN-PUNKT”: samo Włączenie, sama Kontynuacja, wznowienie,
+tempo i czas bez zmian, dwa punkty i W2 jak dotąd; trzy pierwsze padają na kodzie sprzed zmiany);
+`tests/e2e/home-gabinet-gh-karta-od-razu.spec.mjs` („decyzja 7”: pierwsze Włączenie w nowej wizycie — „Przegląd”
+i „Analiza”; pada na kodzie sprzed zmiany z „0,00”).
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;
