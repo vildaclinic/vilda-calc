@@ -909,6 +909,10 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 /* L 4: linia „Kurs bez „Włączenia leczenia”…” nad tabelą punktów. */
 .vhome-treatment .vpt-ghp-note { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
 .vhome-treatment .vpt-ghp-warn { margin: 0; color: var(--warning); font-size: 15px; line-height: 1.45; }
+/* M 1–5 (decyzje właściciela 2026-12-11; makieta M2, M3): przycisk naprawy pod ostrzeżeniem i dopisek „ten sam identyfikator”
+ * pod wiekiem w wierszu (w liście dwuliniowej komórka wieku jest elementem flex, więc dopisek zostaje pod wiekiem). */
+.vhome-treatment .vpt-ghp-fix { display: flex; flex-wrap: wrap; gap: var(--space-8px); }
+.vhome-treatment .vpt-ghp-dup { display: block; margin-top: var(--space-2px, 2px); color: var(--warning); font-size: 13px; font-weight: 400; line-height: 1.45; white-space: nowrap; }
 .vhome-treatment .vpt-ghp-status:focus-visible { outline: var(--border-emphasis) solid var(--vpt-accent); outline-offset: 2px; }
 /* Fokus po zapisie i po przebudowie Karty przewija blok do widoku (block: nearest) — z dala od paska i dolnego menu powłoki
  * oraz od dymku „Zapisano · godzina” po zapisie wizyty (vilda_save_feedback.css: min. 48px, 10px nad dolnym menu). */
@@ -1484,6 +1488,10 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
   .vhome-treatment :is(.vpt-ghp-actions, .vpt-ghp-start) > .vpt-ghp-tipwrap > .vpt-button { flex: 1 1 auto; }
   html.vilda-home-workspace .vhome-treatment .vpt-ghp-retry > .vpt-ghp-link { display: inline-flex; align-items: center; min-height: 44px !important; }
   .vhome-treatment .vpt-ghp-start > :is(.vpt-button, .vpt-ghp-tipwrap) { flex: 1 1 100%; }
+  /* M 11: przycisk naprawy na całą szerokość (makieta M2, M3). */
+  .vhome-treatment .vpt-ghp-fix > :is(.vpt-button, .vpt-ghp-tipwrap) { flex: 1 1 100%; }
+  .vhome-treatment .vpt-ghp-fix > .vpt-ghp-tipwrap { display: flex; }
+  .vhome-treatment .vpt-ghp-fix > .vpt-ghp-tipwrap > .vpt-button { flex: 1 1 auto; }
 
   dialog.vpt-ghp-dialog,
   html.vilda-home-workspace dialog.vpt-ghp-dialog.vhome-patient-native-dialog.vhome-b1-child-dialog {

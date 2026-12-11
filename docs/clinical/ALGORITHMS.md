@@ -48374,7 +48374,7 @@ w pełnych miesiącach).
 | # | Warunek | Przycisk | Powód pod przyciskiem |
 |---|---|---|---|
 | 1 | brak modułów / wersji (`VildaGhPunkty` 5, `VildaGhPunktZWiersza` 2, dane programów, `ghKursy`) | nieaktywny | „Aplikacja nie wczytała się w całości. Odśwież stronę.” |
-| 2 | uszkodzone wpisy listy | nieaktywny | `komunikatyUszkodzonych(n).tresc` + „ Naprawa: DocPro → Monitorowanie leczenia GH.” (ostrzeżenie nad tabelą) |
+| 2 | uszkodzone wpisy listy | nieaktywny | `komunikatyUszkodzonych(n).tresc` + „ Naprawa: DocPro → Monitorowanie leczenia GH.” (ostrzeżenie nad tabelą) [od 2026-12-11, M 1–12: w otwartej wizycie w Gabinecie „ Usuń go przyciskiem „Usuń uszkodzony wpis” pod ostrzeżeniem.”, poza nią „ Usuniesz go w Karcie pacjenta w Gabinecie, w otwartej wizycie.” — P-GH-NAPRAWA] |
 | 3 | zapis wizyty w toku (aktor) | nieaktywny | — (status „Zapisywanie wizyty…”) |
 | 4 | Karta w oknie (Q1) | nieaktywny | „Punkt dodasz w Karcie pacjenta w Gabinecie.” (bez linków; od raty 3: „Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”) |
 | 5 | brak otwartej wizyty, pacjent leczony | nieaktywny | „Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.” + „Nowa wizyta” · „Edytuj wizytę z DD.MM.RRRR” (edycja tylko, gdy pokazana wersja jest najnowsza); bez linku edycji: „Punkt z tej wizyty dodasz w rozpoczętej wizycie.” |
@@ -48669,7 +48669,7 @@ punkt” w oknie edycji; stan liczy się przy rysowaniu, ponownie w chwili klikn
 | 8 | edycja starszej wizyty (Q2) | nieaktywne | — | „Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.” |
 | 9 | pomiar wizyty niegotowy | nieaktywne, `aria-busy` | — | „Trwa przygotowanie danych wizyty. Spróbuj za chwilę.” |
 | 9–13 | otwarta wizyta (pomiar niekompletny, miesiąc zajęty, przerwa — nie blokują zmian) | aktywne | wizyta | powód przycisku „z tej wizyty”, gdy jest |
-| + | (zmiany aktywne) powtórzony identyfikator na liście | wsteczny aktywny, każde „Edytuj” nieaktywne | — | nad tabelą: „Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.” |
+| + | (zmiany aktywne) powtórzony identyfikator na liście | wsteczny aktywny, każde „Edytuj” nieaktywne | — | nad tabelą: „Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.” [od 2026-12-11, M 4: ostrzeżenie z wiekami punktów i „Napraw identyfikatory” — P-GH-NAPRAWA] |
 | C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) [od 2026-12-07, R-01: „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.” — podwpis „2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt”” na końcu wpisu] |
 
 **Zmiana 2026-12-05 (decyzja właściciela).** W 5a–5e i 5x notka bez „Nowa wizyta” · „Edytuj wizytę z …” — podwpis
@@ -49973,6 +49973,99 @@ Wcześniejszy zakończony kurs (leczenie, przerwa, wznowienie u nas) — osobny 
 `kursBezWlaczenia`: sama Kontynuacja, dwie Kontynuacje, po dopisaniu Włączenia, kurs z Włączeniem, pusta lista);
 `tests/e2e/home-gabinet-gh-punkty.spec.mjs` („pacjent leczony wcześniej (L 1–12)”: dwa przyciski pod opisem, „Anuluj”
 z fokusem, okno Kontynuacji, zapis `type: 'continue'` w wizycie, linia, wsteczne Włączenie domyślne, linia znika).
+
+## P-GH-NAPRAWA — Karta: naprawa uszkodzonych wpisów i powtórzonych identyfikatorów listy punktów GH (decyzje M 1–12, SW 1.1.741, `vilda_gh_punkty_karta.js` 12, `vilda_gh_punkt_z_wiersza.js` 11, `gh_therapy_monitor.js` 77, 2026-12-11)
+
+**Decyzje właściciela (2026-12-11, „M 1–12 według rekomendacji”; makieta etapu 4c, plansze M1–M5; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „M — naprawa uszkodzonych punktów w Karcie”).** Dotąd Karta przy uszkodzonej liście punktów
+blokowała zmiany i odsyłała „Naprawa: DocPro → Monitorowanie leczenia GH.”. Po etapie 5 (GH wyłączony w DocPro) naprawy
+nie byłoby gdzie zrobić. Zmiana kliniczna: NIE — dane żadnego punktu leczenia się nie zmieniają; zmienia się tylko
+sposób naprawy listy.
+
+**Uszkodzony wpis bez danych (M 1–3).** Wpis listy, który nie jest obiektem punktu (`VildaGhPunkty.bezUszkodzonych`).
+W otwartej wizycie w Gabinecie (M 8) pod ostrzeżeniem „Lista punktów zawiera 1 uszkodzony wpis bez danych. Nie jest
+pokazywany w tabeli. Zapisywanie i usuwanie punktów jest wstrzymane, dopóki go nie usuniesz.” stoi przycisk „Usuń
+uszkodzony wpis” (przy kilku: „Usuń uszkodzone wpisy (n)”). Jedno kliknięcie, bez paska potwierdzenia (wpis nie ma
+danych): z listy znikają tylko uszkodzone wpisy, punkty zostają te same i w tej samej kolejności; zapis kanałem wizyty
+(rejestr własnych zmian, lista robocza, aktor zapisu wizyty); linia stanu „Usunięto 1 uszkodzony wpis bez danych.
+Pozostałe punkty się nie zmieniły.” (formy: 1 wpis, 2–4 wpisy, 5+ wpisów, 22 wpisy), fokus na linii stanu (przycisk
+znika), przyciski od razu aktywne. Dymki nieaktywnych przycisków: `komunikatyUszkodzonych(n).tresc` + „ Usuń go
+przyciskiem „Usuń uszkodzony wpis” pod ostrzeżeniem.”.
+
+**Powtórzony identyfikator (M 4–6).** Ostrzeżenie nad tabelą wymienia punkty (kolejność listy, najnowsze na górze):
+„Dwa punkty na liście (9 l. 6 mies. i 9 l. 0 mies.) mają ten sam identyfikator, więc nie da się ich bezpiecznie
+edytować ani usuwać. Napraw identyfikatory — dane punktów się nie zmienią.” (trzy i więcej: „Punkty na liście (…, … i …)
+mają powtórzone identyfikatory, …”); wiersze tych punktów mają pod wiekiem dopisek „ten sam identyfikator”; „Edytuj”
+nieaktywne z tym tekstem; „Dodaj punkt wsteczny” aktywny jak dotąd. „Napraw identyfikatory” (bez potwierdzenia): w każdej
+grupie punktów o jednym identyfikatorze pierwszy (kolejność zapisu listy) zostaje; późniejszy punkt o danych takich jak
+punkt już widziany w grupie — dokładna kopia — znika; punkt z innymi danymi dostaje nowy identyfikator pochodny:
+pierwotny identyfikator z dopiskiem „~n” i kolejną liczbą (`x` → `x~n1`, przy kolizji z listą `x~n2` …; ponowna naprawa
+punktu `x~n1` daje `x~n1~n1`), z identyfikatorem na początku rekordu i pozostałymi polami bez zmian.
+Linia stanu: „Usunięto powtórzoną kopię punktu 9 l. 0 mies. Naprawiono identyfikatory: punkt 9 l. 6 mies. ma nowy
+identyfikator. Dane punktów się nie zmieniły.” (każde zdanie tylko, gdy dotyczy; liczba mnoga: „kopie punktów …”,
+„punkty … mają nowe identyfikatory.”).
+
+**Dokładna kopia (uwaga z przeglądu do PR #1260, 2026-12-11).** Kopia to punkt o tych samych danych we WSZYSTKICH
+zapisanych polach poza identyfikatorem, także w polach zagnieżdżonych (obiekty i tablice na dowolnej głębokości),
+z dokładnością do kolejności kluczy obiektu; kolejność elementów tablicy się liczy. Porównanie (`odciskDanych`, postać
+kanoniczna `kanon`) odróżnia `null` od braku pola i od `undefined`, `NaN` od `null`, `0` od `-0` i liczbę od napisu
+(`5` ≠ `"5"`); obiekt z cyklem nie zatrzymuje naprawy (punkt z cyklem nigdy nie jest kopią). Każda różnica → oba punkty
+zostają, późniejszy dostaje nowy identyfikator. Do tej poprawki odcisk (`JSON.stringify` z listą kluczy z poziomu
+punktu) gubił klucze zagnieżdżone, więc punkt różny tylko w polu zagnieżdżonym znikał jako „kopia”. Przykład (dane
+fikcyjne): dwa punkty `x` 10 l. 3 mies. (Kontynuacja, 29,0 kg, 136,0 cm, 0,9 mg/d), jeden z `zrodlo: { osrodek: "A" }`,
+drugi z `zrodlo: { osrodek: "B" }`, oraz trzeci — dokładna kopia pierwszego z kluczami w innej kolejności → „Usunięto
+powtórzoną kopię punktu 10 l. 3 mies. Naprawiono identyfikatory: punkt 10 l. 3 mies. ma nowy identyfikator. Dane punktów
+się nie zmieniły.”; lista: `x` (A), `x~n1` (B); zapisana wizyta i lista po ponownym otwarciu strony takie same, kopia
+nie wraca (przedtem znikał też punkt B: „Usunięto powtórzone kopie punktów 10 l. 3 mies. i 10 l. 3 mies.”).
+
+**Punkt z wcześniejszej wizyty po naprawie (M 6).** Punkt, który był w zapisanej wcześniejszej wizycie, a naprawa dała mu
+nowy identyfikator, dalej liczy się jako punkt z wcześniejszej wizyty: usuwa się tylko przez „Unieważnij punkt” i nie
+dostaje odznaki „ta wizyta”, także po późniejszej poprawce jego pomiaru, dawki czy preparatu. Reguła (Karta
+`wczesniejszePunkty(wizyty, pid, visitId, lista)` i `idPrzedNaprawa`, DocPro `ghZWczesniejszej`): punkt listy jest
+z wcześniejszej wizyty, gdy jego identyfikator albo którykolwiek identyfikator sprzed naprawy (odcinane kolejno końcówki
+„~n” z liczbą) był na liście wcześniejszej wizyty. Rozpoznanie nie zależy od danych punktu. Przykład (uwaga przeglądu do
+PR #1260): wcześniejsza wizyta ma dwa punkty `x` (10 l. 3 mies. i 11 l. 3 mies.); naprawa daje drugiemu `x~n1`;
+poprawka dawki `x~n1` z 1,0 na 1,1 mg/d → „Edytuj” dalej pokazuje „Unieważnij punkt”, a DocPro „Usuń” nieaktywny
+z dymkiem „Punkt z wcześniejszej wizyty. …” (do tej poprawki rozpoznanie szło po danych, więc po zmianie dawki punkt
+dawał się usunąć bez śladu). Przypadek ostrożny: punkt z dopiskiem „~n”, którego pierwotny identyfikator był we
+wcześniejszej wizycie, liczy się jako wcześniejszy nawet wtedy, gdy powtórzenie powstało dopiero w tej wizycie (dziś
+niemożliwe: każdy nowy punkt dostaje `noweId()`); unieważnienie zamiast usunięcia zostawia wtedy ślad, nic nie ginie.
+
+**Gdzie (M 8, M 9).** Przyciski naprawy tylko tam, gdzie „Dodaj punkt wsteczny”: Karta w Gabinecie, otwarta wizyta
+(nowa albo edycja najnowszej). W „Tylko odczyt” i w Karcie w oknie ostrzeżenia kończą się „Usuniesz go w Karcie
+pacjenta w Gabinecie, w otwartej wizycie.” / „Naprawisz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.”, bez
+przycisku. Panel „Zapisz jako punkt leczenia GH” na Starcie: „ Usuniesz go w Karcie pacjenta w Gabinecie, w otwartej
+wizycie.” zamiast „ Naprawa: DocPro → Monitorowanie leczenia GH.”. Bez notatki w Notatkach (M 7). Błąd zapisu wizyty po
+naprawie: „Naprawa listy punktów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”; nieudany zapis listy
+— tekst błędu zapisu punktu.
+
+**DocPro (M 10).** „Usuń” obu punktów z powtórzonym identyfikatorem — w każdym kontekście (także samodzielny
+`docpro.html`) — nieaktywny (`aria-disabled`) z dymkiem „Dwa punkty mają ten sam identyfikator — napraw je w Karcie
+pacjenta.” (klik pokazuje dymek; każdy przycisk ma własny dymek); filtr po identyfikatorze usunąłby oba punkty. Gdy
+usunięcie przyjdzie inną drogą: „Nie usunięto: dwa punkty mają ten sam identyfikator — napraw je w Karcie pacjenta.”.
+Pozostałe przyciski DocPro bez zmian do etapu 5.
+
+**Przykład (dane fikcyjne).** Lista w kolejności zapisu: 7 l. 0 mies. Włączenie (`r1-1`), 9 l. 0 mies. (`x`, 25,0 kg,
+125,0 cm, 0,7 mg/d), 9 l. 6 mies. (`x`, 26,0 kg, 128,0 cm, 0,8 mg/d), 9 l. 0 mies. (`x`, dane jak drugi punkt). Ostrzeżenie:
+„Punkty na liście (9 l. 6 mies., 9 l. 0 mies. i 9 l. 0 mies.) mają powtórzone identyfikatory, …”. „Napraw identyfikatory”
+→ 9 l. 0 mies. zostaje z `x`, jego kopia znika, 9 l. 6 mies. dostaje nowy identyfikator; linia „Usunięto powtórzoną
+kopię punktu 9 l. 0 mies. Naprawiono identyfikatory: punkt 9 l. 6 mies. ma nowy identyfikator. Dane punktów się nie
+zmieniły.”; „Edytuj” aktywne.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` („M 1–12”: teksty słowo w słowo i formy liczby, `kanalNaprawy`,
+`naprawUszkodzone`, `naprawIdentyfikatory` — kopia, nowe id bez kolizji, trzy punkty, punkty bez id, `wczesniejszePunkty`
+z listą, „ta wizyta” i odmowa usunięcia po naprawie, `idPrzedNaprawa`, „M 6 po poprawce danych” — test pada na
+rozpoznaniu po danych, `komunikatPoZmianie`);
+`tests/e2e/home-gabinet-gh-punkty-naprawa.spec.mjs` (nowa wizyta: usunięcie uszkodzonego wpisu, zapisana wizyta, bez
+notatki; „Tylko odczyt”: oba ostrzeżenia bez przycisku; M 6: naprawa, poprawka dawki, ponownie „Unieważnij punkt”;
+telefon 390 px; DocPro: „Usuń” z dymkiem); `tests/e2e/home-gabinet-gh-punkty-edycja.spec.mjs` (T8: ostrzeżenie,
+dopiski, „Napraw identyfikatory”, identyfikator `fikc-t8-3~n1`); `tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs`
+(DocPro w powłoce: punkt `~n1` z poprawioną dawką — „Usuń” nieaktywny jak przy punkcie z wcześniejszej wizyty).
+Wzorzec DocPro (`tests/unit/gh-punkty-siatka.test.mjs`): M 10 zmienia dokładnie 4 przypadki ścieżki Z5 („Usuń” przy
+powtórzonym id, z modułem dawki i bez) — wynik: bez zapisu, bez komunikatu, lista bez zmian; klasyfikator
+`wplywPowtorzonychId`, nowe pole wzorca `kategorieBezPowtorzonychId` (pozostałe przypadki = wynik z bazy 3855858);
+kontrola negatywna: monitor bez reguły M 10 wywraca każdy z 4. `tests/unit/gh-nowe-id-monitor.test.mjs`: kontrola
+negatywna usuwania przy powtórzonym id oczekuje teraz odmowy (lista 4 punktów bez zmian).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

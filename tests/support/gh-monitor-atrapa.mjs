@@ -391,6 +391,9 @@ function utworzDokument(poDolaczeniu) {
         },
       };
     }
+    // Decyzja M 10 (2026-12-11): klik w „Usuń” punktu z powtórzonym identyfikatorem pokazuje dymek, a monitor liczy jego
+    // położenie z prostokąta przycisku. Atrapa nie ma układu strony — prostokąt zerowy (położenia dymku siatka nie sprawdza).
+    getBoundingClientRect() { return { x: 0, y: 0, top: 0, right: 0, bottom: 0, left: 0, width: 0, height: 0 }; }
     get id() { return this._id; }
     set id(v) { this._id = String(v); zmiana(); }
     get className() { return this._atr.get('class') ?? ''; }

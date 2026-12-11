@@ -677,7 +677,36 @@
   const GH_WCZESNIEJSZY_POWOD = 'Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie pacjenta: Edytuj › Unieważnij punkt.';
   const GH_WCZESNIEJSZY_ODMOWA = 'Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go w Karcie pacjenta (Edytuj › Unieważnij punkt).';
   const GH_WCZESNIEJSZY_BLAD = 'Nie usunięto: nie udało się sprawdzić, z której wizyty jest punkt. Spróbuj ponownie.';
+  /* Decyzja właściciela M 10 (2026-12-11): dwa punkty o tym samym identyfikatorze — „Usuń” w jednym wierszu usuwał oba
+     (filtr po id). „Usuń” takich punktów nieaktywny z dymkiem (w każdym kontekście DocPro, także bez otwartej wizyty);
+     naprawa — „Napraw identyfikatory” w Karcie pacjenta (decyzje M 4–5). Poza tym DocPro bez zmian. */
+  const GH_POWTORZONE_POWOD = 'Dwa punkty mają ten sam identyfikator — napraw je w Karcie pacjenta.';
+  const GH_POWTORZONE_ODMOWA = 'Nie usunięto: dwa punkty mają ten sam identyfikator — napraw je w Karcie pacjenta.';
   let ghWczesniejsze = null; // { klucz: 'pacjent|wizyta', stan: 'czeka' | 'ok' | 'blad', ids: Set }
+  // Identyfikatory (String) powtórzone na liście punktów (wpisy niebędące obiektem pomijane).
+  function ghPowtorzoneIds() {
+    const ile = new Map();
+    validTherapyPoints().forEach((pt) => {
+      const k = String(pt.id);
+      ile.set(k, (ile.get(k) || 0) + 1);
+    });
+    return new Set([...ile].filter(([, n]) => n > 1).map(([k]) => k));
+  }
+  /* M 6: punkt z wcześniejszej wizyty — jego id albo id sprzed „Napraw identyfikatory” w Karcie (identyfikator z naprawy:
+     pierwotny + „~n” + numer, np. „x~n1”, po kolejnej naprawie „x~n1~n1”) jest na liście wcześniejszej wizyty. Ta sama reguła
+     co Karta (VildaGhPunktyKarta.model.wczesniejszePunkty, idPrzedNaprawa); nie zależy od danych punktu, więc poprawka dawki
+     czy pomiaru w tej wizycie jej nie zmienia. */
+  const GH_ID_NAPRAWY = /^([\s\S]*?)~n\d+$/;
+  function ghZWczesniejszej(wpis, id) {
+    for (let k = String(id); k != null; ) {
+      if (wpis.ids.has(k)) {
+        return true;
+      }
+      const m = GH_ID_NAPRAWY.exec(k);
+      k = m ? m[1] : null;
+    }
+    return false;
+  }
   function ghWizytaOtwarta() {
     if (!GH_UNIEWAZNIANIE_WCZESNIEJSZYCH) {
       return null;
@@ -746,7 +775,7 @@
       return false;
     }
     const wpis = ghWczesniejszeWizyty(wizyta, false);
-    if (wpis.stan === 'ok' && !wpis.ids.has(String(id))) {
+    if (wpis.stan === 'ok' && !ghZWczesniejszej(wpis, id)) {
       return false;
     }
     if (wpis.stan !== 'ok') {
@@ -776,6 +805,7 @@
   }
   function ghZdejmijDymek(btn) {
     const wrap = btn.parentNode;
+    btn.removeAttribute('data-gh-powtorzone');
     if (btn.hasAttribute('data-gh-wczesniejszy')) {
       btn.removeAttribute('data-gh-wczesniejszy');
       btn.removeAttribute('aria-describedby');
@@ -795,9 +825,15 @@
       return;
     }
     const wizyta = ghWizytaOtwarta(), wpis = wizyta ? ghWczesniejszeWizyty(wizyta, false) : null;
-    tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn) => {
+    const powtorzone = ghPowtorzoneIds();
+    // M 10: powtórzony identyfikator — w każdym kontekście (przed powodem „z wcześniejszej wizyty”: najpierw naprawa listy).
+    // Atrybut data-gh-wczesniejszy oznacza „Usuń” nieaktywny z dymkiem (klik pokazuje dymek) dla obu powodów.
+    tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn, i) => {
       const id = btn.getAttribute('data-id');
-      if (!wpis || wpis.stan !== 'ok' || !wpis.ids.has(String(id))) {
+      const powtorzony = powtorzone.has(String(id));
+      const powod = powtorzony ? GH_POWTORZONE_POWOD
+        : (wpis && wpis.stan === 'ok' && ghZWczesniejszej(wpis, id) ? GH_WCZESNIEJSZY_POWOD : null);
+      if (!powod) {
         ghZdejmijDymek(btn);
         return;
       }
@@ -811,11 +847,23 @@
         const tip = document.createElement('span');
         tip.className = 'gh-tip';
         tip.setAttribute('role', 'tooltip');
-        tip.id = 'ghWczesniejszyTip-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_');
-        tip.textContent = GH_WCZESNIEJSZY_POWOD;
         wrap.appendChild(tip);
       }
       const tipEl = wrap.querySelector('.gh-tip');
+      // Powtórzony identyfikator: dwa dymki — numer wiersza w id elementu (aria-describedby wskazuje własny dymek); id
+      // ustawiany przy każdym odświeżeniu, bo powód może zmienić się z „wcześniejszej wizyty” na powtórzony identyfikator.
+      const tipId = 'ghWczesniejszyTip-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_') + (powtorzony ? '-' + i : '');
+      if (tipEl && tipEl.id !== tipId) {
+        tipEl.id = tipId;
+      }
+      if (tipEl && tipEl.textContent !== powod) {
+        tipEl.textContent = powod;
+      }
+      if (powtorzony && !btn.hasAttribute('data-gh-powtorzone')) {
+        btn.setAttribute('data-gh-powtorzone', '');
+      } else if (!powtorzony && btn.hasAttribute('data-gh-powtorzone')) {
+        btn.removeAttribute('data-gh-powtorzone');
+      }
       if (btn.getAttribute('aria-disabled') !== 'true') {
         btn.setAttribute('aria-disabled', 'true');
       }
@@ -1128,6 +1176,11 @@
       }
       /* P-GH-PUNKTY-USZKODZONE */
       if (blockIfDamagedPoints(pointsApi)) {
+        return;
+      }
+      /* M 10: filtr po id usunąłby oba punkty o tym samym identyfikatorze. */
+      if (ghPowtorzoneIds().has(String(id))) {
+        showInfoOverlay(GH_POWTORZONE_ODMOWA);
         return;
       }
       /* P-GH-UNIEWAZNIENIE: także po potwierdzeniu (wizyta mogła się otworzyć, gdy okno potwierdzenia było na ekranie). */

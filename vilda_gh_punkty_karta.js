@@ -155,7 +155,6 @@
     starszaOdczyt: 'Punkt wsteczny i edycję zrobisz w najnowszej wizycie.',
     zmienionaGdzieIndziej: 'Ta wizyta zmieniła się w innym miejscu. Otwórz ją ponownie z historii, aby dodać albo poprawić punkt.',
     bladNajnowszej: 'Nie można teraz sprawdzić, czy to najnowsza wizyta. Otwórz ją ponownie z historii.',
-    powtorzoneId: 'Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro.',
     edytuj: 'Edytuj',
     edytujPunkt: function (nazwa, wiek) { return 'Edytuj punkt „' + nazwa + '”, ' + wiek; },
     // Okno punktu wstecznego (R9; telefon R12). Teksty otwartej wizyty — decyzja właściciela P-4. Telefon (decyzja
@@ -317,6 +316,31 @@
     // Notatka (U4): tytuł, trzy linie dla lekarza, czwarta — znacznik dla programu (Notatki jej nie pokazują).
     notatkaTytul: function (wiek) { return 'Unieważniono punkt leczenia GH — ' + wiek; },
     notatkaWizyta: function (data) { return 'Unieważniono w wizycie ' + data + '. Punkt nie liczy się do wskaźników leczenia; zostaje w zapisie wcześniejszej wizyty.'; },
+    // Naprawa listy punktów w Karcie (decyzje M 1–12, 2026-12-11; makieta etapu 4c, M2–M4). Uszkodzone wpisy: dymek
+    // nieaktywnych przycisków w otwartej wizycie w Gabinecie (M 9; poza nią — VildaGhPunktZWiersza.TEKSTY.naprawa), ostrzeżenie
+    // w Karcie w oknie i bez otwartej wizyty (M 8) i linia po usunięciu (M 3).
+    usunPrzyciskiem: function (n, przycisk) { return 'Usuń ' + (n === 1 ? 'go' : 'je') + ' przyciskiem „' + przycisk + '” pod ostrzeżeniem.'; },
+    usunietoUszkodzone: function (n) { return 'Usunięto ' + n + ' ' + formaWpisow(n) + ' bez danych. Pozostałe punkty się nie zmieniły.'; },
+    // Powtórzony identyfikator (M 4–5): ostrzeżenie z wiekiem punktów (porządek listy — najnowsze na górze), dopisek w ich
+    // wierszach, przycisk i linia po naprawie. wGabinecie — naprawa w tej wizycie; inaczej, gdzie ją zrobić (M 8).
+    powtorzoneOstrzezenie: function (wieki, wGabinecie) {
+      return (wieki.length === 2 ? 'Dwa punkty na liście (' + wieki[0] + ' i ' + wieki[1] + ') mają ten sam identyfikator'
+        : 'Punkty na liście (' + listaWiekow(wieki) + ') mają powtórzone identyfikatory')
+        + ', więc nie da się ich bezpiecznie edytować ani usuwać. '
+        + (wGabinecie ? 'Napraw identyfikatory — dane punktów się nie zmienią.' : 'Naprawisz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+    },
+    naprawIdentyfikatory: 'Napraw identyfikatory',
+    tenSamId: 'ten sam identyfikator',
+    naprawionoId: function (kopie, nowe) {
+      var zdania = [];
+      if (kopie.length) zdania.push(kopie.length === 1 ? 'Usunięto powtórzoną kopię punktu ' + zKropka(kopie[0])
+        : 'Usunięto powtórzone kopie punktów ' + zKropka(listaWiekow(kopie)));
+      if (nowe.length) zdania.push('Naprawiono identyfikatory: ' + (nowe.length === 1 ? 'punkt ' + nowe[0] + ' ma nowy identyfikator.'
+        : 'punkty ' + listaWiekow(nowe) + ' mają nowe identyfikatory.') + ' Dane punktów się nie zmieniły.');
+      return zdania.join(' ');
+    },
+    // Błąd zapisu wizyty po naprawie (tekst wykonawcy — wzór bladWizytyUsuniecie).
+    bladWizytyNaprawa: 'Naprawa listy punktów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
     // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy; makieta U6, T3).
     wstecznyPrzedWlaczeniem: 'Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.'
   });
@@ -433,6 +457,15 @@
   function lekKrotko(x) { return String(x).replace('.', ','); }
   // Zdanie zakończone kropką: tekst kończący się kropką (np. wiek „7 l. 6 mies.”) bez drugiej.
   function zKropka(tekst) { var t = String(tekst); return /\.$/.test(t) ? t : t + '.'; }
+  // „1 uszkodzony wpis / 2 uszkodzone wpisy / 5 uszkodzonych wpisów” — ta sama odmiana co VildaGhPunkty.komunikatyUszkodzonych.
+  function formaWpisow(n) {
+    var j = n % 10, t = n % 100;
+    return n === 1 ? 'uszkodzony wpis' : j >= 2 && j <= 4 && (t < 12 || t > 14) ? 'uszkodzone wpisy' : 'uszkodzonych wpisów';
+  }
+  // „a i b”, „a, b i c”.
+  function listaWiekow(wieki) {
+    return wieki.length < 2 ? wieki.join('') : wieki.slice(0, -1).join(', ') + ' i ' + wieki[wieki.length - 1];
+  }
   // „N punkt / punkty / punktów leczenia” — ta sama odmiana co nagłówek sekcji GH (pointsLabel w vilda_patient_treatment_ui.js).
   function punktyLeczenia(n) {
     var t = n % 100, j = n % 10;
@@ -598,13 +631,18 @@
   // usuwanie { aktywne, powod } — „Usuń punkt” w oknie edycji.
   function stanDzialan(we) {
     var wynik = stanPrzycisku(we);
-    var L = we.lista, start = wynik.rodzaj === 'start', zm = stanZmian(we, start);
+    var L = we.lista, start = wynik.rodzaj === 'start', zm = stanZmian(we, start), kn = kanalNaprawy(we);
     wynik.zmiany = zm.zmiany; wynik.kanal = zm.kanal; wynik.podstanOdczytu = zm.podstanOdczytu;
     wynik.powtorzoneId = !start && !!we.gotowe && maPowtorzoneId(L);
+    // Naprawa listy (decyzje M 1–12, 2026-12-11): najpierw uszkodzone wpisy, potem powtórzony identyfikator (reguły kursów
+    // pomijają uszkodzone wpisy, więc powtórzenie widać dopiero na liście bez nich). Przycisk naprawy — w otwartej wizycie
+    // w Gabinecie (kanalNaprawy, M 8); ostrzeżenie — także poza nią, z informacją, gdzie naprawić.
+    wynik.naprawa = { rodzaj: wynik.uszkodzone ? 'uszkodzone' : (wynik.powtorzoneId ? 'identyfikatory' : null),
+      widoczna: kn.widoczna, aktywna: kn.aktywna, oczekiwanie: kn.oczekiwanie, powod: kn.powod };
     if (!zm.zmiany.aktywne) wynik.edycjaWierszy = { aktywne: false, powod: zm.zmiany.powod };
-    // T8 (projekt raty 3, 2.7): tekst ustaleń A9 + droga naprawy VildaGhPunktZWiersza.TEKSTY.naprawa — jak ostrzeżenie
-    // uszkodzonych wpisów (stan 2); ten sam napis trafia do aria-describedby „Edytuj” i do ostrzeżenia nad tabelą.
-    else if (wynik.powtorzoneId) wynik.edycjaWierszy = { aktywne: false, powod: TEKSTY.powtorzoneId + zal().Z.TEKSTY.naprawa };
+    // M 4 (zamiast T8): ostrzeżenie z wiekiem punktów o tym samym identyfikatorze; ten sam napis trafia do aria-describedby
+    // „Edytuj” i do ostrzeżenia nad tabelą.
+    else if (wynik.powtorzoneId) wynik.edycjaWierszy = { aktywne: false, powod: tekstPowtorzonych(L, kn.widoczna) };
     else wynik.edycjaWierszy = { aktywne: true, powod: null };
     // C3 (sonda K0): w otwartej wizycie usunięcie, po którym lista byłaby pusta, nie utrwalało się — przy
     // DECYZJE.usuwanieOstatniegoWWizycie = false nieaktywne z powodem (od P-GH-PUSTA-LISTA-WIZYTA przełącznik jest true).
@@ -636,7 +674,7 @@
     function stop(wiersz, powod) { wynik.wiersz = wiersz; wynik.powod = powod || null; return wynik; }
     if (!we.gotowe) return stop(1, TEKSTY.brakModulow);
     var n = A.uszkodzone(L).length;
-    if (n) { wynik.uszkodzone = n; return stop(2, A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa); }
+    if (n) { wynik.uszkodzone = n; return stop(2, trescUszkodzonych(n, kanalNaprawy(we).widoczna)); }
     if (we.zapisywanie) { wynik.zapisywanie = true; return stop(3, null); }
     if (we.prezentacja !== 'gabinet' && !DECYZJE.dodawanieWKarcieWOknie) return stop(4, TEKSTY.wOknie);
     // Wizyta chwilowo zajęta (np. „Zapisz zmiany” w nagłówku): wiązanie jest wtedy zablokowane — to oczekiwanie, nie wiersz 6.
@@ -705,7 +743,7 @@
     if (start) return out;
     if (!we.gotowe) return nie(TEKSTY.brakModulow);
     var n = z.A.uszkodzone(L).length;
-    if (n) return nie(z.A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa);
+    if (n) return nie(trescUszkodzonych(n, kanalNaprawy(we).widoczna));
     if (we.zapisywanie) return nie(null);
     if (we.prezentacja !== 'gabinet' && !DECYZJE.zmianyWKarcieWOknie) return nie(TEKSTY.wOknie);
     if (we.zajeta && (!we.wiazanie || we.wiazanie.blocked)) return nie(null, true);
@@ -736,11 +774,128 @@
   }
 
   // Dwa punkty listy (obiekty) o tym samym String(id) — także dwa punkty bez id (jak VildaGhPunkty: reguła zmiany odmawia
-  // każdej edycji i każdego usunięcia, naprawa w DocPro).
+  // każdej edycji i każdego usunięcia; naprawa — „Napraw identyfikatory”, M 4–5).
   function maPowtorzoneId(lista) {
     var byly = Object.create(null), jest = false;
     obiekty(lista).forEach(function (p) { var k = '#' + String(p.id); if (byly[k]) jest = true; byly[k] = true; });
     return jest;
+  }
+  // Punkty listy, których String(id) ma też inny punkt — w porządku listy (najnowsze na górze), z dopiskiem w wierszu (M 4).
+  function punktyPowtorzone(lista) {
+    var ile = Object.create(null), L = obiekty(lista);
+    L.forEach(function (p) { var k = '#' + String(p.id); ile[k] = (ile[k] || 0) + 1; });
+    return porzadek(L).filter(function (p) { return ile['#' + String(p.id)] > 1; });
+  }
+  function tekstPowtorzonych(lista, wGabinecie) {
+    return TEKSTY.powtorzoneOstrzezenie(punktyPowtorzone(lista).map(wiekPunktu), !!wGabinecie);
+  }
+  // Treść o uszkodzonych wpisach (VildaGhPunkty.komunikatyUszkodzonych) z drogą naprawy (M 9): w otwartej wizycie w Gabinecie
+  // — przycisk pod ostrzeżeniem; poza nią — Karta w Gabinecie, w otwartej wizycie (VildaGhPunktZWiersza.TEKSTY.naprawa).
+  function trescUszkodzonych(n, wGabinecie) {
+    var z = zal(), k = z.A.komunikatyUszkodzonych(n);
+    return k.tresc + (wGabinecie ? ' ' + TEKSTY.usunPrzyciskiem(n, k.przycisk) : z.Z.TEKSTY.naprawa(n));
+  }
+  // Ostrzeżenie nad tabelą (M 2, M 8): w otwartej wizycie w Gabinecie jak dotąd (przycisk pod nim); poza nią dwa pierwsze
+  // zdania i to, gdzie usunąć wpis.
+  function ostrzezenieUszkodzonych(n, wGabinecie) {
+    var z = zal(), t = z.A.komunikatyUszkodzonych(n).ostrzezenie, i = t.indexOf(' Zapisywanie i usuwanie');
+    return wGabinecie || i < 0 ? t : t.slice(0, i) + z.Z.TEKSTY.naprawa(n);
+  }
+  // Gdzie działa naprawa listy (M 8): tam, gdzie „Dodaj punkt wsteczny” — kanał „wizyta”, otwarta wizyta w Gabinecie. Te same
+  // warunki co stanZmian, bez uszkodzonych wpisów i pacjenta bez punktów (lista z samymi uszkodzonymi wpisami też się
+  // naprawia). { widoczna — przycisk w bloku (otwarta wizyta, także chwilowo zajęta), aktywna, oczekiwanie (aria-busy), powod }.
+  function kanalNaprawy(we) {
+    var k = { widoczna: false, aktywna: false, oczekiwanie: false, powod: null };
+    function nie(powod, czeka) { k.widoczna = true; k.powod = powod || null; k.oczekiwanie = !!czeka; return k; }
+    if (!we.gotowe || we.prezentacja !== 'gabinet') return k;
+    if (we.zapisywanie) return nie(null);
+    if (we.zajeta && (!we.wiazanie || we.wiazanie.blocked)) return we.wiazanie ? nie(null, true) : k;
+    if (!we.wiazanie) return k;
+    if (we.wiazanie.blocked || we.niespojna || we.zrodlo !== 'wizyta') {
+      return nie(we.wiazanie.message || (we.niespojna === 'bez-wspolnego' ? TEKSTY.innaLista : TEKSTY.zablokowana));
+    }
+    if (we.tryb === 'edit') {
+      if (we.najnowsza === undefined) return nie(null, true);
+      if (we.najnowsza === 'blad') return nie(TEKSTY.zablokowana);
+      if (we.najnowsza !== we.snapshotId && !DECYZJE.zmianyWStarszejWizycie) return nie(TEKSTY.starsza);
+    }
+    if (!we.pomiar || !we.pomiar.gotowy) return nie(TEKSTY.pomiarNiegotowy, true);
+    k.widoczna = true; k.aktywna = true;
+    return k;
+  }
+
+  // ---------- naprawa listy (decyzje M 1–12; funkcje czyste) ----------
+  // Usunięcie uszkodzonych wpisów (M 1): lista bez wpisów niebędących obiektem — punkty te same i w tej samej kolejności (jak
+  // „Usuń uszkodzony wpis” w DocPro). { ok (były uszkodzone), liczba, lista }.
+  function naprawUszkodzone(lista) {
+    var A = zal().A, L = Array.isArray(lista) ? lista : [], n = A.uszkodzone(L).length;
+    return { ok: n > 0, liczba: n, lista: n ? A.bezUszkodzonych(L) : L.slice() };
+  }
+  // Dane punktu bez identyfikatora w postaci kanonicznej — „dokładna kopia” to punkt o tych samych danych we WSZYSTKICH
+  // polach poza id, także zagnieżdżonych (uwaga z przeglądu 11.12: JSON.stringify z tablicą kluczy przepuszcza na każdym
+  // poziomie tylko klucze z poziomu punktu, więc punkty różne w polu zagnieżdżonym wyglądały jak kopia i jeden znikał).
+  // Klucze posortowane na każdym poziomie; liczba po wartości (NaN, ±Infinity i -0 osobno); undefined, brak klucza i null
+  // są różne; obiekt w cyklu — znacznik unikalny. W razie wątpliwości punkty są różne i oba zostają (M 5).
+  var licznikCyklu = 0;
+  function kanon(x, stos) {
+    if (x === undefined) return 'u';
+    if (x === null) return 'null';
+    if (typeof x === 'number') return 'n' + (Object.is(x, -0) ? '-0' : String(x));
+    if (typeof x === 'string') return JSON.stringify(x);
+    if (typeof x === 'boolean') return x ? 'true' : 'false';
+    if (typeof x !== 'object') return typeof x + ':' + String(x);
+    if (stos.indexOf(x) >= 0) { licznikCyklu += 1; return '~cykl' + licznikCyklu; }
+    stos.push(x);
+    var t = Array.isArray(x)
+      ? '[' + Array.prototype.map.call(x, function (v) { return kanon(v, stos); }).join(',') + ']'
+      : '{' + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ':' + kanon(x[k], stos); }).join(',') + '}';
+    stos.pop();
+    return t;
+  }
+  function odciskDanych(p) {
+    var stos = [p];
+    return '{' + Object.keys(p).filter(function (k) { return k !== 'id'; }).sort().map(function (k) {
+      return JSON.stringify(k) + ':' + kanon(p[k], stos);
+    }).join(',') + '}';
+  }
+  // Identyfikator z naprawy (M 5–6): pierwotny identyfikator + „~n” + numer, np. „x~n1” (po kolejnej naprawie „x~n1~n1”).
+  // Pierwotny identyfikator zostaje w nowym, więc pochodzenie punktu (M 6, wczesniejszePunkty; DocPro ghZWczesniejszej)
+  // nie zależy od jego danych — poprawka dawki czy pomiaru w tej wizycie go nie zmienia. idPrzedNaprawa — identyfikator
+  // sprzed ostatniej naprawy albo null (zwykły identyfikator).
+  var ID_NAPRAWY = /^([\s\S]*?)~n\d+$/;
+  function idPrzedNaprawa(id) {
+    var m = ID_NAPRAWY.exec(String(id));
+    return m ? m[1] : null;
+  }
+  // Naprawa identyfikatorów (M 5): w każdej grupie punktów o tym samym String(id), w kolejności listy, pierwszy zostaje;
+  // kolejny z danymi już widzianymi w tej grupie to dokładna kopia — znika; kolejny z innymi danymi dostaje identyfikator
+  // z naprawy (pierwotny + „~n” + najmniejszy numer bez kolizji z identyfikatorami listy), reszta danych bez zmian, id na
+  // początku rekordu. Wpisy niebędące obiektem zostają na miejscu (naprawia je naprawUszkodzone). { ok (była zmiana), lista,
+  // kopie: [punkt usunięty], nowe: [{ punkt (z nowym id), stareId }] }.
+  function naprawIdentyfikatory(lista) {
+    var L = Array.isArray(lista) ? lista : [];
+    var zajete = Object.create(null), grupy = Object.create(null), po = [], kopie = [], nowe = [];
+    obiekty(L).forEach(function (p) { zajete['#' + String(p.id)] = true; });
+    L.forEach(function (p) {
+      if (Object(p) !== p) { po.push(p); return; }
+      var k = '#' + String(p.id), od = odciskDanych(p);
+      if (!grupy[k]) { grupy[k] = [od]; po.push(p); return; }
+      if (grupy[k].indexOf(od) >= 0) { kopie.push(p); return; }
+      grupy[k].push(od);
+      var id, n = 0;
+      do { n += 1; id = String(p.id) + '~n' + n; } while (zajete['#' + id]);
+      zajete['#' + id] = true;
+      var q = { id: id };
+      Object.keys(p).forEach(function (x) { if (x !== 'id') q[x] = p[x]; });
+      nowe.push({ punkt: q, stareId: String(p.id) });
+      po.push(q);
+    });
+    return { ok: kopie.length + nowe.length > 0, lista: po, kopie: kopie, nowe: nowe };
+  }
+  // Linia po naprawie (M 3, M 5) — z wyniku naprawUszkodzone albo naprawIdentyfikatory.
+  function tekstNaprawy(rodzaj, r) {
+    return rodzaj === 'uszkodzone' ? TEKSTY.usunietoUszkodzone(r.liczba)
+      : TEKSTY.naprawionoId(porzadek(r.kopie).map(wiekPunktu), porzadek(r.nowe.map(function (x) { return x.punkt; })).map(wiekPunktu));
   }
 
   function komunikatPoZapisie(punkt, tryb, ok) {
@@ -1261,7 +1416,7 @@
   function ocenWstecznego(lista, pomiar, wybor, dane) {
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [];
     var n = A.uszkodzone(L).length;
-    if (n) return odmowaOkna('uszkodzone', A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa);
+    if (n) return odmowaOkna('uszkodzone', trescUszkodzonych(n, true));
     var pm = pomiarOkna(pomiar), wb = wyborOkna(wybor), zlePola = odmowaPol(pm, wb);
     if (zlePola) return zlePola;
     if (z.Z.zajetyMiesiac(L, pm.wiekMies)) return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac, ['lata', 'miesiace']);
@@ -1285,7 +1440,7 @@
   function ocenEdycji(lista, id, odcisk, pomiar, wybor, dane) {
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [];
     var n = A.uszkodzone(L).length;
-    if (n) return odmowaOkna('uszkodzone', A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa);
+    if (n) return odmowaOkna('uszkodzone', trescUszkodzonych(n, true));
     var ps = punktyOId(L, id);
     if (!ps.length) return odmowaOkna('brak-punktu', A.KOMUNIKATY.brakPunktu);
     if (ps.length > 1) return odmowaOkna('powtorzone-id', A.KOMUNIKATY.powtorzoneId);
@@ -1351,7 +1506,7 @@
   function ocenUsuniecia(lista, id, odcisk, opcje) {
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [], o = opcje || {};
     var n = A.uszkodzone(L).length;
-    if (n) return odmowaOkna('uszkodzone', naUsuniecie(A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa));
+    if (n) return odmowaOkna('uszkodzone', naUsuniecie(trescUszkodzonych(n, true)));
     var ps = punktyOId(L, id);
     if (ps.length === 1 && odciskPunktu(ps[0]) !== odcisk) return odmowaOkna('punkt-zmieniony', naUsuniecie(TEKSTY.punktZmieniony));
     // R-02 (krok 3): w otwartej wizycie punktu z wcześniejszej wizyty się nie usuwa — unieważnia (opcje.wczesniejsze —
@@ -1379,7 +1534,11 @@
   // Identyfikatory (String(id)) punktów z list ghTherapyPoints zapisanych wizyt pacjenta pid innych niż visitId (otwarta
   // wizyta: nowa albo edytowana). Wiersz obcy, w koszu i sama tożsamość — pomijane (jak wierszeHistorii). Punkt, którego id
   // nie ma na żadnej z nich, dodano w tej wizycie.
-  function wczesniejszePunkty(wizyty, pid, visitId) {
+  // M 6 (decyzja właściciela 2026-12-11): lista — bieżąca lista punktów. Punkt z identyfikatorem z naprawy („x~n1”,
+  // idPrzedNaprawa) jest z wcześniejszej wizyty, gdy identyfikator sprzed naprawy (także po kilku naprawach) jest na liście
+  // wcześniejszej wizyty — usuwa się go tylko przez „Unieważnij punkt”, także po poprawce jego danych w tej wizycie. Bez
+  // listy — same identyfikatory.
+  function wczesniejszePunkty(wizyty, pid, visitId, lista) {
     var byly = Object.create(null), wynik = [];
     (Array.isArray(wizyty) ? wizyty : []).forEach(function (row) {
       if (!wierszPacjenta(row, pid) || row.visitId === visitId || row.deletedAtISO || row.payload._visitTrashGroup
@@ -1388,6 +1547,13 @@
         var k = String(p.id);
         if (!byly['#' + k]) { byly['#' + k] = true; wynik.push(k); }
       });
+    });
+    obiekty(lista).forEach(function (p) {
+      var k = String(p.id);
+      if (byly['#' + k]) return;
+      for (var b = idPrzedNaprawa(k); b != null; b = idPrzedNaprawa(b)) {
+        if (byly['#' + b]) { byly['#' + k] = true; wynik.push(k); return; }
+      }
     });
     return wynik;
   }
@@ -1406,7 +1572,7 @@
       return !dp || dp <= data;
     });
     var byly = Object.create(null);
-    wczesniejszePunkty(przed, pid, visitId).forEach(function (k) { byly['#' + k] = true; });
+    wczesniejszePunkty(przed, pid, visitId, lista).forEach(function (k) { byly['#' + k] = true; });
     var kandydaci = obiekty(lista).filter(function (p) { return wiekM(p) === wiekMies; });
     if (kandydaci.length !== 1 || kandydaci[0].id == null || kandydaci[0].id === '') return null;
     var id = String(kandydaci[0].id);
@@ -1684,8 +1850,11 @@
       if (lista.length > 1) return { stan: 'blad', tekst: TEKSTY.bladWizytyKilka };
       return { stan: 'blad', tekst: ost.rodzaj === 'zmieniono' ? TEKSTY.bladWizytyZmiana
         : (ost.rodzaj === 'usunieto' ? TEKSTY.bladWizytyUsuniecie
-          : (ost.rodzaj === 'uniewazniono' ? TEKSTY.bladWizytyUniewaznienie : TEKSTY.bladWizyty)) };
+          : (ost.rodzaj === 'uniewazniono' ? TEKSTY.bladWizytyUniewaznienie
+            : (ost.rodzaj === 'naprawiono' ? TEKSTY.bladWizytyNaprawa : TEKSTY.bladWizyty))) };
     }
+    // Naprawa listy (M 3, M 5): linia z chwili naprawy — bez dopisku o wskaźnikach (dane punktów się nie zmieniły).
+    if (ost.rodzaj === 'naprawiono') return { stan: 'ok', tekst: String(ost.tekst || '') };
     var p = ost.punkt, sufiks = tryb === 'new' && !DECYZJE.przeliczanieOdRazu ? TEKSTY.przelicza : TEKSTY.przeliczone;
     if (lista.length > 1 && lista.every(function (x) { return x.rodzaj === 'dodano'; })) {
       return { stan: 'ok', tekst: TEKSTY.zapisanoKilka(lista.length, nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
@@ -2501,9 +2670,11 @@
     // Powody nieaktywnych przycisków — w dymkach przy przyciskach (decyzja właściciela 2026-12-08), bez notki w bloku.
     // „Edytuj” nieaktywne z powodem zmian — dymek przy każdym „Edytuj” (tabela).
     if (ponow) { if (status.parentNode === root) status.after(ponow); else root.appendChild(ponow); }
+    // Lista z samymi uszkodzonymi wpisami (pacjent „bez punktów”): ostrzeżenie i „Usuń uszkodzony wpis” pod przyciskami (M 1).
+    if (stan.rodzaj === 'start' && stan.uszkodzone) blokNaprawy(c, root, stan, we, dupId, whyId);
     if (stan.rodzaj === 'lista') {
-      var A = w.VildaGhPunkty;
-      if (stan.uszkodzone) root.appendChild(el('p', 'vpt-ghp-warn', A.komunikatyUszkodzonych(stan.uszkodzone).ostrzezenie));
+      // M 1–5: uszkodzone wpisy albo powtórzony identyfikator — ostrzeżenie (z informacją, gdzie naprawić) i przycisk naprawy.
+      if (stan.uszkodzone) blokNaprawy(c, root, stan, we, dupId, whyId);
       var pm = roboczy && we.pomiarWidoku && we.pomiarWidoku.kompletny ? we.pomiarWidoku : null;
       // V (decyzje 2026-12-10): odznaka i ostrzeżenie Q8 tylko przy punkcie dodanym w tej wizycie (we.taWizyta);
       // powiązanie nieznane (odczyt wizyt w toku, błąd) — bez odznaki i bez ostrzeżenia.
@@ -2513,24 +2684,23 @@
         rozny.dataset.ghPointsMeasureDiffers = '';
         root.appendChild(rozny);
       }
-      // Stan „+” (projekt raty 3, sekcja 3): powtórzony identyfikator na liście — ostrzeżenie T8 nad tabelą, „Edytuj”
-      // nieaktywne (opisane tym ostrzeżeniem), wsteczny aktywny.
+      // Stan „+” (projekt raty 3, sekcja 3): powtórzony identyfikator na liście — ostrzeżenie nad tabelą (M 4: z wiekiem
+      // punktów; poza otwartą wizytą — gdzie naprawić), „Napraw identyfikatory” pod nim, „Edytuj” nieaktywne (przy aktywnych
+      // zmianach opisane tym ostrzeżeniem), wsteczny aktywny; wiersze tych punktów z dopiskiem „ten sam identyfikator”.
       // Stany oczekiwania (wiersze 7, 5b, 9 „niegotowy” — C5): każde „Edytuj” nieaktywne z aria-busy, jak przycisk wsteczny.
       var edycja = { widoczne: stan.zmiany.widoczne, aktywne: stan.edycjaWierszy.aktywne, opisId: null, powod: null,
         oczekiwanie: !!stan.zmiany.oczekiwanie, tipId: whyId + '-edytuj' };
-      if (stan.zmiany.aktywne && stan.powtorzoneId) {
-        var dubel = el('p', 'vpt-ghp-warn', stan.edycjaWierszy.powod);
-        dubel.id = dupId; dubel.dataset.ghPointsDuplicateId = '';
-        root.appendChild(dubel);
-        edycja.opisId = dupId;
-      } else if (!edycja.aktywne && stan.edycjaWierszy.powod) edycja.powod = stan.edycjaWierszy.powod;
+      var powtorzone = stan.naprawa.rodzaj === 'identyfikatory' ? punktyPowtorzone(we.lista) : [];
+      if (powtorzone.length) blokNaprawy(c, root, stan, we, dupId, whyId);
+      if (stan.zmiany.aktywne && stan.powtorzoneId) edycja.opisId = dupId;
+      else if (!edycja.aktywne && stan.edycjaWierszy.powod) edycja.powod = stan.edycjaWierszy.powod;
       // L 4 (2026-12-11): dopóki bieżący kurs nie ma Włączenia — przypomnienie, tylko przy „Dodaj punkt wsteczny”.
       if (DECYZJE.pierwszyPunktKontynuacja && we.gotowe && wsteczny && kursBezWlaczenia(we.lista)) {
         var bezW = el('p', 'vpt-ghp-note', TEKSTY.kursBezWlaczenia);
         bezW.dataset.ghPointsNoStart = '';
         root.appendChild(bezW);
       }
-      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione));
+      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone));
     }
 
     // Nowy komunikat czeka, aż blok przestanie się przebudowywać (SPOKOJ_MS bez przebudowy pacjenta) i wyjdzie ze stanu
@@ -2668,6 +2838,68 @@
   // stały przy zmianie kolejności (edycja wieku), jednoznaczny także przy powtórzonym id. Punkt do edycji szuka się po kluczu
   // w ŚWIEŻEJ liście w chwili kliknięcia (punktKlucza), nigdy z domknięcia przycisku (przy równym DOM rysuj zostawia stare
   // przyciski i ich domknięcia).
+  // Ostrzeżenie naprawy listy i przycisk pod nim (decyzje M 1–5, M 8): uszkodzone wpisy albo powtórzony identyfikator.
+  // Przycisk tylko w otwartej wizycie w Gabinecie (stan.naprawa.widoczna); nieaktywny — z powodem w dymku albo z aria-busy.
+  // Wynik — element ostrzeżenia (id dupId przy powtórzonym identyfikatorze: opis nieaktywnych „Edytuj”) albo null.
+  function blokNaprawy(c, root, stan, we, dupId, whyId) {
+    var nap = stan.naprawa, rodzaj = nap && nap.rodzaj;
+    if (!rodzaj) return null;
+    var A = zal().A, uszk = rodzaj === 'uszkodzone';
+    var ostrz = el('p', 'vpt-ghp-warn', uszk ? ostrzezenieUszkodzonych(stan.uszkodzone, nap.widoczna) : tekstPowtorzonych(we.lista, nap.widoczna));
+    if (uszk) ostrz.dataset.ghPointsDamaged = '';
+    else { ostrz.id = dupId; ostrz.dataset.ghPointsDuplicateId = ''; }
+    root.appendChild(ostrz);
+    if (!nap.widoczna) return ostrz;
+    var akcja = uszk ? 'gh-fix-damaged' : 'gh-fix-ids';
+    var b = przycisk('vpt-button', uszk ? A.komunikatyUszkodzonych(stan.uszkodzone).przycisk : TEKSTY.naprawIdentyfikatory, akcja);
+    var box = el('div', 'vpt-ghp-fix');
+    if (!nap.aktywna && nap.powod) box.appendChild(zDymkiem(c, b, nap.powod, whyId + '-naprawa', 'naprawa'));
+    else { b.disabled = !nap.aktywna; box.appendChild(b); }
+    if (nap.oczekiwanie) b.setAttribute('aria-busy', 'true');
+    b.addEventListener('click', function () { naprawListe(c, rodzaj); }, { signal: c.abort.signal });
+    root.appendChild(box);
+    return ostrz;
+  }
+
+  // Naprawa listy z bloku (M 1–7): stan liczy się od nowa w chwili kliknięcia; kanał „wizyta” jak okno punktu — świeża lista
+  // robocza (VildaGhPunkty.wczytaj), rejestr własnych zmian PRZED zapisem listy, VildaGhPunkty.zapisz (nieudany — rejestr
+  // i lista dokumentu cofnięte, błąd w statusie), mostek do karty zaawansowanej, wskaźnik zapisu formularza i aktor zapisu
+  // wizyty z linią po naprawie (komunikatPoZmianie). Bez paska potwierdzenia (M 2), bez notatki (M 7), bez kopii pomiaru
+  // (dane punktów się nie zmieniają). Fokus: przycisk znika z przebudową bloku — fokus zapasowy, linia stanu (M 2).
+  function naprawListe(c, rodzaj) {
+    if (c.zniszczony || !c.ctx.isCurrent()) return;
+    var we = zbierz(c), stan = stanDzialan(we), nap = stan.naprawa;
+    if (!nap.aktywna || nap.rodzaj !== rodzaj || okno) { rysuj(c); return; }
+    var vault = w.VildaVault, user, token;
+    try { user = vault.getCurrentUser(); token = vault.captureSyncOperationSession(); } catch (e) { return; }
+    var st = we.stanWizyty, b = we.wiazanie, pid = c.ctx.patientId;
+    if (!user || st.busy || !b || b.blocked || !b.visitContext || st.visitId !== b.visitContext.visitId) { rysuj(c); return; }
+    var K = { pid: pid, kanal: 'wizyta', visitId: b.visitContext.visitId, mode: st.mode, revision: st.revision,
+      snapshotId: st.snapshotId, userId: user.userId, token: token, vault: vault, dataISO: dzien(b.visitContext.clinicalDateISO) };
+    var z = zal(), L = z.A.wczytaj();
+    var r = rodzaj === 'uszkodzone' ? naprawUszkodzone(L) : naprawIdentyfikatory(L);
+    if (!r.ok) { rysuj(c); return; }
+    var tekst = tekstNaprawy(rodzaj, r);
+    wyniki.delete(kluczWizyty(pid, K.visitId)); uwagi.delete(pid);
+    var poprzedni = zapamietajWlasne(K, r.lista, []);
+    var wynik = z.A.zapisz(r.lista);
+    if (!wynik.modul) {
+      cofniecieWlasnych(poprzedni);
+      try { w.ghTherapyPoints = L; } catch (e) { /* okno tylko do odczytu */ }
+      uwagi.set(pid, Object.assign(komunikatNowy(z.Z.TEKSTY.bladZapisu, Date.now(), true), { stan: 'blad' }));
+      rysuj(c);
+      return;
+    }
+    var zwloka = z.Z.importDoKarty();
+    try {
+      var S = w.VildaSaveStatusIndicator;
+      if (S && typeof S.notifyExternalChange === 'function') S.notifyExternalChange('gh-point-saved');
+    } catch (e) { /* wskaźnik sam przeliczy stan */ }
+    zarejestruj(K, [{ rodzaj: 'naprawiono', punkt: {}, tekst: tekst }], r.lista,
+      Date.now() + (zwloka == null ? 0 : zwloka) + ZAPAS_MOSTKA_MS);
+    zaplanujRysowanie();
+  }
+
   function kluczePunktow(lista) {
     var ile = Object.create(null);
     return lista.map(function (p) {
@@ -2682,7 +2914,8 @@
   }
 
   // idTej — String(id) punktu „ta wizyta” (punktDodanyWWizycie; V, decyzje 2026-12-10) albo null: bez odznaki.
-  function tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione) {
+  // powtorzone — punkty o powtórzonym identyfikatorze (M 4): dopisek „ten sam identyfikator” pod wiekiem.
+  function tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone) {
     var t = el('table', 'vpt-ghp-table');
     t.id = tableId; t.setAttribute('aria-labelledby', titleId); t.setAttribute('role', 'table');
     var th = el('thead'), tr = el('tr');
@@ -2721,6 +2954,10 @@
       r.setAttribute('role', 'row'); r.dataset.ghPointId = wl.id;
       var tw = el('td', 'vpt-ghp-c-wiek', wl.wiek);
       if (idTej != null && wl.id === idTej) { r.classList.add('is-this-visit'); tw.appendChild(el('span', 'vpt-ghp-badge', TEKSTY.taWizyta)); }
+      if (Array.isArray(powtorzone) && powtorzone.indexOf(p) >= 0) {
+        r.dataset.ghPointDuplicate = '';
+        tw.appendChild(el('span', 'vpt-ghp-dup', TEKSTY.tenSamId));
+      }
       var nk = el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), pmk = el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar));
       var komorki = [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)), nk, pmk];
       // 4c-3 (decyzje 5–6): preparat pod dawką na kilogram, wiek kostny pod pomiarem; w dwóch liniach (blok do 800 px,
@@ -2946,7 +3183,7 @@
       wczesniejszy: false, pasekRodzaj: null, przyczynaWybor: { przyczyna: null, opis: '' } };
     if (tryb === 'edycja' && K.kanal === 'wizyta' && DECYZJE.uniewaznianieWczesniejszych) {
       var sl = slady.get(pid);
-      o.wczesniejszy = sl && sl.stan === 'ok' && sl.wizyty ? wczesniejszePunkty(sl.wizyty, pid, K.visitId).indexOf(o.punktId) >= 0 : null;
+      o.wczesniejszy = sl && sl.stan === 'ok' && sl.wizyty ? wczesniejszePunkty(sl.wizyty, pid, K.visitId, L0).indexOf(o.punktId) >= 0 : null;
     }
     o.wartosci = tryb === 'edycja' ? wartosciEdycji(punkt, L0) : wartosciWstecznego(L0);
     o.igf = !!o.wartosci.igf;
@@ -3564,7 +3801,7 @@
   function ustalWczesniejszy(o) {
     if (o.tryb !== 'edycja' || o.K.kanal !== 'wizyta' || !DECYZJE.uniewaznianieWczesniejszych) { o.wczesniejszy = false; return false; }
     if (!o.dane || o.dane.stan !== 'ok') return o.wczesniejszy;
-    o.wczesniejszy = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId).indexOf(o.punktId) >= 0;
+    o.wczesniejszy = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, o.L0).indexOf(o.punktId) >= 0;
     if (!o.zamkniete && !o.potwierdzenie) etykietaUsun(o);
     return o.wczesniejszy;
   }
@@ -4020,7 +4257,7 @@
     op.dane = dane;
     // Krok 3 (obrona w głąb): punktu z wcześniejszej wizyty się nie usuwa (ocenUsuniecia — TEKSTY.usuniecieWczesniejszego).
     if (rodzaj === 'usuniecie' && DECYZJE.uniewaznianieWczesniejszych && o.dane && o.dane.stan === 'ok') {
-      op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId);
+      op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L);
     }
     var r = ocenOperacji(L, op, 'wizyta');
     if (!r.ok) {
@@ -4870,7 +5107,7 @@
     if (tozsamosc) { odmowa(o, tozsamosc === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana); return; }
     if (!gotoweModuly()) { odmowa(o, z.A && z.A.KOMUNIKATY ? z.A.KOMUNIKATY.odswiez : TEKSTY.brakModulow); return; }
     var L = z.A.wczytaj(), n = z.A.uszkodzone(L).length;
-    if (n) { odmowa(o, z.A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa); return; }
+    if (n) { odmowa(o, trescUszkodzonych(n, true)); return; }
     // S8: zapis = pomiar pokazany w oknie.
     var pm = pomiarWizyty(o.K.visitId);
     if (!pm.gotowy) { odmowa(o, TEKSTY.pomiarNiegotowy); return; }
@@ -5240,7 +5477,17 @@
       wielePreparatow: wielePreparatow,
       dopiskiWiersza: dopiskiWiersza,
       // Decyzje L 1–12 (2026-12-11): ostatni kurs bez Włączenia — linia TEKSTY.kursBezWlaczenia.
-      kursBezWlaczenia: kursBezWlaczenia
+      kursBezWlaczenia: kursBezWlaczenia,
+      // Decyzje M 1–12 (2026-12-11): naprawa uszkodzonych wpisów i powtórzonych identyfikatorów w Karcie.
+      kanalNaprawy: kanalNaprawy,
+      naprawUszkodzone: naprawUszkodzone,
+      naprawIdentyfikatory: naprawIdentyfikatory,
+      idPrzedNaprawa: idPrzedNaprawa,
+      tekstNaprawy: tekstNaprawy,
+      punktyPowtorzone: punktyPowtorzone,
+      tekstPowtorzonych: tekstPowtorzonych,
+      trescUszkodzonych: trescUszkodzonych,
+      ostrzezenieUszkodzonych: ostrzezenieUszkodzonych
     })
   });
 })(typeof window !== 'undefined' ? window : null);

@@ -4,8 +4,8 @@ import { describe, expect, it } from 'vitest';
 import { opcjePrzedApi, rodzaje, zrodlo } from '../support/gh-monitor-atrapa.mjs';
 import {
   KATEGORIE, KATEGORIE_ODMOW, LISTY, NOWE_ID, PLIK_WZORCA, PLIKI, idReprezentatywnych, kanon, korzen, pierwszaRoznica,
-  podsumowanieKategorii, siatka, wplywProgramuBiezacego, wplywProgramuEdycji, wplywRegulyKursow, wykonajNaSwiezej,
-  wykonajPrzypadki, zProgramemEdytowanego, zProgramemNowego,
+  podsumowanieKategorii, siatka, wplywPowtorzonychId, wplywProgramuBiezacego, wplywProgramuEdycji, wplywRegulyKursow,
+  wykonajNaSwiezej, wykonajPrzypadki, zProgramemEdytowanego, zProgramemNowego,
 } from '../scripts/gh-punkty-wzorzec.mjs';
 
 // P-GH-PUNKTY-TESTY: złota siatka punktów terapii GH. Ok. 10 tys. kombinacji ścieżek Z1 (nowy punkt z karty), Z2 (edycja
@@ -40,6 +40,11 @@ import {
 // W+bez-id → ZT, W+obce-pole → IGF-1) zapisuje dziś program punktu: przypadek reprezentatywny = wynik wzorca z programem
 // edytowanego punktu od zapisu dalej (zProgramemEdytowanego), każdy przypadek — zapis z tym programem, a skrót kategorii
 // liczony z wyniku z programem cofniętym do programu Włączenia = skrót BAZA. Wzorzec bez zmian.
+// M 10 (decyzja właściciela 2026-12-11, P-GH-NAPRAWA): „Usuń” punktu, którego String(id) ma też inny punkt listy, tylko
+// pokazuje dymek (dotąd znikały wszystkie punkty o tym String(id)). Przypadki, które to zmienia (wplywPowtorzonychId: Z5
+// bez „Anuluj” na listach „duplikat” i „dwa-bez-id”, z modułem dawki i bez), muszą skończyć się bez zapisu, bez komunikatu
+// i z listą bez zmian; pozostałe porównujemy ze skrótami BAZA policzonymi bez nich (kategorieBezPowtorzonychId — nowe pole
+// wzorca, reszta wzorca bez zmian).
 
 const wzorzec = JSON.parse(fs.readFileSync(path.join(korzen, PLIK_WZORCA), 'utf8'));
 const przypadki = siatka();
@@ -62,8 +67,9 @@ const OPISY = {
     + 'dni; „ngenla 60 mg” jako dobowy — stan obecny — do decyzji (pytanie 30)',
   'Z4-bez-modulu': 'Z4 punkt wsteczny bez VildaGhDawka: od D6 odmowa z prośbą o odświeżenie strony, bez zapisu, '
     + 'formularz wsteczny otwarty (dawniej Increlex bez ×2; pytanie 27)',
-  Z5: 'Z5 usuwanie przyciskiem i nakładką potwierdzenia: znikają wszystkie punkty o tym samym String(id), także wszystkie '
-    + 'bez id; „Anuluj” niczego nie zapisuje — stan obecny — do decyzji (pytanie 18)',
+  Z5: 'Z5 usuwanie przyciskiem i nakładką potwierdzenia: znika punkt o niepowtórzonym String(id); przy String(id) '
+    + 'powtórzonym na liście (także kilka punktów bez id) „Usuń” tylko pokazuje dymek — bez zapisu (M 10, decyzja '
+    + 'właściciela 2026-12-11; dotąd znikały wszystkie takie punkty); „Anuluj” niczego nie zapisuje',
   'Z1-odmowy': 'odmowy Z1: zajęty typ, zła masa, wiek lub wzrost, pusty preparat lub program — bez zapisu, dokładny tekst nakładki',
   'Z2-odmowy': 'odmowy Z2 (każda na świeżej atrapie): zajęty typ, zła masa, wiek, wzrost lub dawka, pusty preparat — bez '
     + 'zapisu, formularz edycji zostaje otwarty',
@@ -133,6 +139,19 @@ function naruszenieRegulyKursow(p, w, wplyw) {
 }
 const WPLYW = new Map(przypadki.map((p) => [p.id, wplywRegulyKursow(p)]));
 const zmienionaRegula = (p) => !!WPLYW.get(p.id);
+// M 10: usunięcie punktu o powtórzonym String(id) — klik pokazuje dymek: dziennik pusty, bez komunikatu i powiadomień,
+// lista w oknie i w pamięci modułu taka jak przed kliknięciem, formularze zamknięte.
+const POWTORZONE_ID = new Set(przypadki.filter(wplywPowtorzonychId).map((p) => p.id));
+const zmienionePowtorzone = (p) => POWTORZONE_ID.has(p.id);
+function naruszeniePowtorzonych(p, w) {
+  const r = rodzaje(w.dziennik).join(',');
+  if (r !== '') return `M 10: usunięcie przy powtórzonym id z wpisami ${r}`;
+  if (w.komunikat !== null) return `M 10: komunikat ${w.komunikat}`;
+  if (w.powiadomienia.length) return `M 10: powiadomienia ${w.powiadomienia.join(',')}`;
+  if (kanon(w.lista) !== kanon(LISTY[p.lista]) || kanon(w.modul) !== kanon(LISTY[p.lista])) return 'M 10: lista zmieniona';
+  if (w.edycjaWidoczna || w.wstecznyWidoczny) return 'M 10: formularz otwarty';
+  return null;
+}
 // Edycja zmieniona regułą kursów kończy się odmową z otwartym formularzem — na świeżej atrapie.
 const doWykonania = (lista) => lista.map((p) => (zmienionaRegula(p) && p.sciezka === 'Z2' && !p.swieza ? { ...p, swieza: true } : p));
 // P-GH-PROGRAM-BIEZACY: przypadki ze zmienionym programem nowego punktu i oczekiwany wynik przypadku reprezentatywnego.
@@ -183,6 +202,8 @@ describe('Złota siatka punktów GH — budowa siatki i wzorca', () => {
       expect(wzorzec.kategorieZModulemDawki[k].przypadki, k).toBe(przypadki.filter((p) => p.kategoria === k && p.modulDawki).length);
       expect(wzorzec.kategorieRegulaKursow[k].przypadki, k)
         .toBe(przypadki.filter((p) => p.kategoria === k && p.modulDawki && !zmienionaRegula(p)).length);
+      expect(wzorzec.kategorieBezPowtorzonychId[k].przypadki, k)
+        .toBe(przypadki.filter((p) => p.kategoria === k && p.modulDawki && !zmienionaRegula(p) && !zmienionePowtorzone(p)).length);
     }
     const zapisy = KATEGORIE.reduce((s, k) => s + wzorzec.kategorie[k].zapisy, 0);
     const odmowy = KATEGORIE_ODMOW.reduce((s, k) => s + wzorzec.kategorie[k].przypadki, 0);
@@ -207,6 +228,24 @@ describe('Złota siatka punktów GH — budowa siatki i wzorca', () => {
     expect(zmienione.some((p) => p.kategoria === 'Z5' || !p.modulDawki)).toBe(false);
     // Większość przypadków bez zmian (skróty z BAZA).
     expect(zmienione.length).toBeLessThan(przypadki.filter((p) => p.modulDawki).length / 4);
+  });
+
+  it('M 10: usunięcie przy powtórzonym String(id) zmienia tylko Z5 bez „Anuluj” na listach „duplikat” (fikc-dup) i „dwa-bez-id” (punkty bez id), z modułem dawki i bez', () => {
+    const zmienione = przypadki.filter(zmienionePowtorzone);
+    expect(zmienione.map((p) => [p.lista, String(p.cel), p.modulDawki]).sort()).toEqual([
+      ['duplikat', 'fikc-dup', false], ['duplikat', 'fikc-dup', true],
+      ['dwa-bez-id', 'undefined', false], ['dwa-bez-id', 'undefined', true]]);
+    expect(zmienione.some((p) => zmienionaRegula(p) || PROGRAM_BIEZACY.get(p.id) || PROGRAM_EDYCJI.get(p.id))).toBe(false);
+    // „W+bez-id” ma jeden punkt bez id — „Usuń” działa jak dotąd.
+    expect(przypadki.some((p) => p.sciezka === 'Z5' && p.lista === 'W+bez-id' && zmienionePowtorzone(p))).toBe(false);
+    // Kontrola negatywna: kopia monitora bez reguły M 10 (dymek i odmowa przy powtórzonym String(id)) — każdy z tych
+    // przypadków narusza „bez zapisu, lista bez zmian”.
+    const monitor = zrodlo('gh_therapy_monitor.js');
+    const [dymek, odmowa] = ['    const powtorzone = ghPowtorzoneIds();', '      if (ghPowtorzoneIds().has(String(id))) {'];
+    expect([monitor.split(dymek).length - 1, monitor.split(odmowa).length - 1]).toEqual([1, 1]);
+    const bezM10 = monitor.replace(dymek, () => '    const powtorzone = new Set();').replace(odmowa, () => '      if (false) {');
+    const wyniki = wykonajPrzypadki(zmienione.map((p) => ({ ...p, swieza: true })), { 'gh_therapy_monitor.js': bezM10 });
+    expect(zmienione.filter((p) => naruszeniePowtorzonych(p, wyniki.get(p.id)) === null).map((p) => p.id)).toEqual([]);
   });
 
   it('P-GH-PROGRAM-BIEZACY: program bieżący zmienia tylko nowy punkt z karty na listach z innym programem ostatniego punktu (W+bez-id → ZT, W+obce-pole → IGF-1; dotąd SNP Włączenia)', () => {
@@ -267,6 +306,10 @@ describe('Złota siatka punktów GH — prawdziwy monitor daje wynik wzorca', ()
           expect(naruszenieRegulyKursow(r.wejscie, w, WPLYW.get(r.wejscie.id)), r.wejscie.id).toBeNull();
           continue;
         }
+        if (zmienionePowtorzone(r.wejscie)) {
+          expect(naruszeniePowtorzonych(r.wejscie, w), r.wejscie.id).toBeNull();
+          continue;
+        }
         // P-GH-PROGRAM-BIEZACY i P-GH-PROGRAM-EDYCJA: wynik wzorca z programem bieżącym nowego punktu albo z programem
         // edytowanego punktu (oczekiwany).
         expect(w, r.wejscie.id).toEqual(oczekiwany(r));
@@ -276,6 +319,7 @@ describe('Złota siatka punktów GH — prawdziwy monitor daje wynik wzorca', ()
       // przypadki zmienione regułą kursów — odmowa z tekstem reguły kursów).
       const naruszenia = zModulem.map((p) => [p.id, zmienionaRegula(p)
         ? naruszenieRegulyKursow(p, wyniki.get(p.id), WPLYW.get(p.id))
+        : zmienionePowtorzone(p) ? naruszeniePowtorzonych(p, wyniki.get(p.id))
         : PROGRAM_BIEZACY.get(p.id) ? naruszenieProgramu(p, wyniki.get(p.id))
           : PROGRAM_EDYCJI.get(p.id) ? naruszenieProgramuEdycji(p, wyniki.get(p.id)) : naruszenie(p, wyniki.get(p.id))]).filter(([, n]) => n);
       expect(naruszenia).toEqual([]);
@@ -283,14 +327,17 @@ describe('Złota siatka punktów GH — prawdziwy monitor daje wynik wzorca', ()
       // kanonicznym każdego przypadku; skróty z BAZA (kategorieRegulaKursow). P-GH-PROGRAM-BIEZACY i P-GH-PROGRAM-EDYCJA:
       // przypadki ze zmienionym programem nowego albo edytowanego punktu wchodzą z programem cofniętym do programu Włączenia
       // (reszta wyniku jak BAZA).
-      const bezZmiany = zModulem.filter((p) => !zmienionaRegula(p));
+      // M 10: bez przypadków usunięcia przy powtórzonym String(id) — skróty z BAZA bez nich (kategorieBezPowtorzonychId).
+      const bezZmiany = zModulem.filter((p) => !zmienionaRegula(p) && !zmienionePowtorzone(p));
       expect(podsumowanieKategorii(bezZmiany, doBazy(bezZmiany, wyniki))[kategoria], PODPOWIEDZ)
-        .toEqual(wzorzec.kategorieRegulaKursow[kategoria]);
+        .toEqual(wzorzec.kategorieBezPowtorzonychId[kategoria]);
 
       // D6: każdy przypadek bez modułu dawki — odmowa bez zapisu.
       const bez = bezModuluDawki(czesc);
       const wynikiBez = wykonajPrzypadki(bez);
-      const naruszeniaBez = bez.map((p) => [p.id, naruszenieBezModuluDawki(p, wynikiBez.get(p.id))]).filter(([, n]) => n);
+      // M 10: „Usuń” przy powtórzonym String(id) pokazuje dymek, zanim monitor sięgnie po moduł dawki.
+      const naruszeniaBez = bez.map((p) => [p.id, zmienionePowtorzone(p) ? naruszeniePowtorzonych(p, wynikiBez.get(p.id))
+        : naruszenieBezModuluDawki(p, wynikiBez.get(p.id))]).filter(([, n]) => n);
       expect(naruszeniaBez).toEqual([]);
       expect(bez.length + zModulem.length).toBe(czesc.length);
     }, 120_000);
@@ -302,8 +349,9 @@ describe('Złota siatka punktów GH — atrapa użyta ponownie nie przenosi stan
     for (const r of reprezentatywne) {
       const p = wedlugId.get(r.wejscie.id);
       const w = wykonajNaSwiezej(p);
-      // D6: bez modułu dawki odmowa zamiast wyniku wzorca; P-GH-WZNOWIENIE, część 2: odmowa reguły kursów.
-      if (!p.modulDawki) expect(naruszenieBezModuluDawki(p, w), r.wejscie.id).toBeNull();
+      // D6: bez modułu dawki odmowa zamiast wyniku wzorca; P-GH-WZNOWIENIE, część 2: odmowa reguły kursów; M 10: dymek.
+      if (zmienionePowtorzone(p)) expect(naruszeniePowtorzonych(p, w), r.wejscie.id).toBeNull();
+      else if (!p.modulDawki) expect(naruszenieBezModuluDawki(p, w), r.wejscie.id).toBeNull();
       else if (zmienionaRegula(p)) expect(naruszenieRegulyKursow(p, w, WPLYW.get(p.id)), r.wejscie.id).toBeNull();
       else expect(pierwszaRoznica(oczekiwany(r), w), r.wejscie.id).toBeNull();
     }
@@ -393,8 +441,9 @@ const KONTROLE = [
 
 describe('Złota siatka punktów GH — kontrole negatywne', () => {
   // Przypadki reprezentatywne z modułem dawki (bez modułu monitor od D6 odmawia, zanim sięgnie po API), bez przypadków
-  // zmienionych regułą kursów (P-GH-WZNOWIENIE, część 2 — ich wynik i tak różni się od wzorca).
-  const zModulemRepr = reprezentatywne.filter((r) => r.wejscie.modulDawki && !zmienionaRegula(r.wejscie));
+  // zmienionych regułą kursów (P-GH-WZNOWIENIE, część 2) i przez M 10 — ich wynik i tak różni się od wzorca.
+  const zModulemRepr = reprezentatywne.filter((r) => r.wejscie.modulDawki && !zmienionaRegula(r.wejscie)
+    && !zmienionePowtorzone(r.wejscie));
   const wejscia = zModulemRepr.map((r) => wedlugId.get(r.wejscie.id));
 
   for (const k of KONTROLE) {

@@ -171,6 +171,33 @@ test('nowa wizyta: jedyny punkt z wcześniejszej wizyty — „Usuń” nieaktyw
   expect(await visitRow(start, id, visitId), 'zakończona wizyta z punktem').toMatchObject({ points: [W.id] });
 });
 
+// M 6 po poprawce danych (uwaga przeglądu do PR #1260): punkt z identyfikatorem pochodnym po „Napraw identyfikatory”
+// (fikc-jp-2~n1) z poprawioną już dawką — DocPro rozpoznaje go jako punkt z wcześniejszej wizyty po identyfikatorze sprzed
+// naprawy, nie po danych: „Usuń” nieaktywny z dymkiem, jak przy każdym punkcie z wcześniejszej wizyty.
+test('nowa wizyta: punkt z nowym identyfikatorem po naprawie i z poprawioną dawką — „Usuń” w DocPro nieaktywny jak przy punkcie z wcześniejszej wizyty', async ({ page }) => {
+  const K2 = point(K.id, 'continue', 11, 3, 33, 142, 1.0);
+  const { start, id } = await setup(page, [W, K, K2]);
+  await newVisit(start, id);
+  // Stan po „Napraw identyfikatory” i poprawce dawki w Karcie (sam interfejs Karty: home-gabinet-gh-punkty-naprawa.spec.mjs).
+  const NOWY = K.id + '~n1';
+  await start.evaluate(({ nowy, k2 }) => {
+    const A = window.VildaGhPunkty, L = A.wczytaj();
+    A.zapisz([L[0], L[1], { ...k2, id: nowy, doseAbs: 1.2, dose: 1.2 / k2.weight }]);
+  }, { nowy: NOWY, k2: K2 });
+  await quiet(start, id);
+  const docpro = await go(page, 'DocPro');
+  await professionalModule(docpro, 'edit');
+  await openMonitor(docpro);
+  await expect.poll(() => lists(docpro)).toEqual([[W.id, K.id, NOWY], [W.id, K.id, NOWY]]);
+  const remove = removeButton(docpro, NOWY);
+  await expect(remove).toHaveAttribute('data-gh-wczesniejszy', '', { timeout: 15_000 });
+  await expect(remove).toHaveAttribute('aria-disabled', 'true');
+  await expect(remove).toHaveAccessibleDescription(POWOD_WCZESNIEJSZEGO);
+  await remove.click({ force: true });
+  await expect(docpro.locator('#ghDeleteOverlay')).toHaveCount(0);
+  await expect.poll(() => lists(docpro)).toEqual([[W.id, K.id, NOWY], [W.id, K.id, NOWY]]);
+});
+
 test('pacjent bez punktów: „Włączenie leczenia” dodane w Karcie w nowej wizycie, usunięte w DocPro — „Zakończ wizytę” zapisuje wizytę bez punktów, punkt nie wraca', async ({ page }) => {
   const { start, id } = await setup(page, []);
   const visitId = await newVisit(start, id);

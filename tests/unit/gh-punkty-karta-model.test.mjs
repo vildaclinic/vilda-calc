@@ -68,6 +68,12 @@ const we = (zmiany = {}) => ({ gotowe: true, lista: R1, zrodlo: 'wizyta', niespo
   tryb: 'new', snapshotId: null, najnowsza: undefined, pomiar: pomiar(10, 5), zapisywanie: false, akcje: null,
   pokazanaNajnowsza: false, ...zmiany });
 
+// Decyzje M 1–12 (2026-12-11): droga naprawy uszkodzonych wpisów w otwartej wizycie w Gabinecie (przycisk pod ostrzeżeniem)
+// i poza nią (Karta w Gabinecie, w otwartej wizycie — VildaGhPunktZWiersza.TEKSTY.naprawa).
+const NAPRAWA_W = (n) => A.komunikatyUszkodzonych(n).tresc + (n === 1 ? ' Usuń go przyciskiem „Usuń uszkodzony wpis” pod ostrzeżeniem.'
+  : ' Usuń je przyciskiem „Usuń uszkodzone wpisy (' + n + ')” pod ostrzeżeniem.');
+const NAPRAWA_POZA = (n) => A.komunikatyUszkodzonych(n).tresc + (n === 1 ? ' Usuniesz go' : ' Usuniesz je') + ' w Karcie pacjenta w Gabinecie, w otwartej wizycie.';
+
 describe('moduł: API, skutki ładowania', () => {
   it('wersja 2 (rata 3: nowy model i CSS okien — RW-22); zamrożone API; bez nazw monitora DocPro; tylko nasłuchy poziomu modułu', () => {
     const { w: x, wlasne } = okno();
@@ -153,10 +159,16 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
   it('1: brak modułów', () => {
     expect(M.stanDzialan(we({ gotowe: false }))).toMatchObject({ wiersz: 1, aktywny: false, powod: 'Aplikacja nie wczytała się w całości. Odśwież stronę.' });
   });
-  it('2: uszkodzone wpisy listy — tekst odmowy API z drogą naprawy', () => {
+  it('2: uszkodzone wpisy listy — tekst odmowy API z drogą naprawy (M 9: przycisk pod ostrzeżeniem; poza wizytą — Karta w Gabinecie)', () => {
     const s = M.stanDzialan(we({ lista: [...R1, null] }));
-    expect(s).toMatchObject({ wiersz: 2, aktywny: false, uszkodzone: 1 });
-    expect(s.powod).toBe(A.komunikatyUszkodzonych(1).tresc + Z.TEKSTY.naprawa);
+    expect(s).toMatchObject({ wiersz: 2, aktywny: false, uszkodzone: 1,
+      naprawa: { rodzaj: 'uszkodzone', widoczna: true, aktywna: true, oczekiwanie: false, powod: null } });
+    expect(s.powod).toBe(NAPRAWA_W(1));
+    expect(s.powod).toBe('Nie zapisano: lista punktów leczenia tego pacjenta zawiera 1 uszkodzony wpis bez danych. Usuń go, aby zapisywać punkty. Pozostałe punkty się nie zmienią. Usuń go przyciskiem „Usuń uszkodzony wpis” pod ostrzeżeniem.');
+    const okno = M.stanDzialan(we({ lista: [...R1, null, 3], prezentacja: 'okno', wiazanie: null }));
+    expect(okno).toMatchObject({ wiersz: 2, uszkodzone: 2, naprawa: { rodzaj: 'uszkodzone', widoczna: false, aktywna: false } });
+    expect(okno.powod).toBe(NAPRAWA_POZA(2));
+    expect(okno.zmiany.powod).toBe(NAPRAWA_POZA(2));
   });
   it('3: zapis wizyty w toku — bez powodu', () => {
     expect(M.stanDzialan(we({ zapisywanie: true }))).toMatchObject({ wiersz: 3, aktywny: false, powod: null, zapisywanie: true });
@@ -432,22 +444,25 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       // Etap 4c-3 (P-GH-WSKAZNIKI, decyzje 2026-12-10, 5–6): preparat i wiek kostny przy punkcie listy.
       'wielePreparatow', 'dopiskiWiersza',
       // Decyzje L 1–12 (2026-12-11): pacjent leczony wcześniej — ostatni kurs bez Włączenia.
-      'kursBezWlaczenia']);
+      'kursBezWlaczenia',
+      // Decyzje M 1–12 (2026-12-11): naprawa uszkodzonych wpisów i powtórzonych identyfikatorów w Karcie.
+      'kanalNaprawy', 'naprawUszkodzone', 'naprawIdentyfikatory', 'idPrzedNaprawa', 'tekstNaprawy', 'punktyPowtorzone', 'tekstPowtorzonych',
+      'trescUszkodzonych', 'ostrzezenieUszkodzonych']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
   it('nowe teksty decyzji właściciela (P-6, ustalenia A9) dosłownie', () => {
     expect(T.zajetyWczesniej).toBe('W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.');
-    expect([T.zajety, T.pomiarRozny, T.wOknie, T.starsza, T.starszaOdczyt, T.zmienionaGdzieIndziej, T.bladNajnowszej,
-      T.powtorzoneId]).toEqual([
+    expect([T.zajety, T.pomiarRozny, T.wOknie, T.starsza, T.starszaOdczyt, T.zmienionaGdzieIndziej, T.bladNajnowszej]).toEqual([
       'Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.',
       'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.',
       'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.',
       'Punkty dodasz i poprawisz w najnowszej albo nowej wizycie.',
       'Punkt wsteczny i edycję zrobisz w najnowszej wizycie.',
       'Ta wizyta zmieniła się w innym miejscu. Otwórz ją ponownie z historii, aby dodać albo poprawić punkt.',
-      'Nie można teraz sprawdzić, czy to najnowsza wizyta. Otwórz ją ponownie z historii.',
-      'Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro.']);
+      'Nie można teraz sprawdzić, czy to najnowsza wizyta. Otwórz ją ponownie z historii.']);
+    // M 4 (2026-12-11): tekst T8 („…zrobisz na razie w DocPro.”) zastąpiony ostrzeżeniem z wiekiem punktów.
+    expect(T.powtorzoneId).toBeUndefined();
     expect(T.zapisanoZmiany('Kontynuacja leczenia', '9 l. 9 mies.', '0,8 mg/d')).toBe('Zapisano zmiany punktu „Kontynuacja leczenia” (9 l. 9 mies., 0,8 mg/d).');
     expect(T.usunieto('Kontynuacja leczenia', '9 l. 9 mies.')).toBe('Usunięto punkt „Kontynuacja leczenia” (9 l. 9 mies.).');
     expect(T.zapisanoKilka(2, 'Kontynuacja leczenia', '7 l. 6 mies.')).toBe('Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 7 l. 6 mies.).');
@@ -637,15 +652,17 @@ describe('rata 3 — stan działań: wsteczny, „Edytuj”, usuwanie (tabela st
     expect(M.stanDzialan(we({ lista: L, pomiar: pomiar(10, 0) }))).toMatchObject({ wiersz: 11, zmiany: AKTYWNE, kanal: 'wizyta' });
     expect(M.stanDzialan(we())).toMatchObject({ wiersz: 13, zmiany: AKTYWNE, kanal: 'wizyta', usuwanie: { aktywne: true, powod: null } });
   });
-  it('powtórzone id na liście (T8): wsteczny aktywny, „Edytuj” i usuwanie nieaktywne z powodem — w obu kanałach', () => {
-    const dup = [...R1, { ...R1[6], height: 130 }];
-    // T8 (projekt 2.7): tekst ustaleń A9 i droga naprawy (Z.TEKSTY.naprawa) — jak ostrzeżenie uszkodzonych wpisów (stan 2);
-    // ten napis idzie do aria-describedby „Edytuj” i do ostrzeżenia nad tabelą.
-    const T8 = 'Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.';
-    expect(T8).toBe(T.powtorzoneId + Z.TEKSTY.naprawa);
+  it('powtórzone id na liście (M 4, dawniej T8): wsteczny aktywny, „Edytuj” i usuwanie nieaktywne z powodem — w obu kanałach', () => {
+    const dup = [...R1, { ...R1[5], id: 'r1-7' }];
+    // M 4 (decyzja 2026-12-11): ostrzeżenie z wiekiem obu punktów (najnowszy pierwszy) i naprawą w tej wizycie; ten napis
+    // idzie do aria-describedby „Edytuj” i do ostrzeżenia nad tabelą. Poza otwartą wizytą — gdzie naprawić.
+    const W = 'Dwa punkty na liście (9 l. 9 mies. i 9 l. 3 mies.) mają ten sam identyfikator, więc nie da się ich bezpiecznie edytować ani usuwać. Napraw identyfikatory — dane punktów się nie zmienią.';
+    const POZA = 'Dwa punkty na liście (9 l. 9 mies. i 9 l. 3 mies.) mają ten sam identyfikator, więc nie da się ich bezpiecznie edytować ani usuwać. Naprawisz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.';
     expect(M.stanDzialan(we({ lista: dup }))).toMatchObject({ wiersz: 13, zmiany: AKTYWNE, kanal: 'wizyta', powtorzoneId: true,
-      edycjaWierszy: { aktywne: false, powod: T8 }, usuwanie: { aktywne: false, powod: T8 } });
-    expect(M.stanDzialan(odczyt({ lista: dup }))).toMatchObject({ kanal: 'poprawka', powtorzoneId: true, edycjaWierszy: { aktywne: false, powod: T8 } });
+      edycjaWierszy: { aktywne: false, powod: W }, usuwanie: { aktywne: false, powod: W },
+      naprawa: { rodzaj: 'identyfikatory', widoczna: true, aktywna: true } });
+    expect(M.stanDzialan(odczyt({ lista: dup }))).toMatchObject({ kanal: 'poprawka', powtorzoneId: true, edycjaWierszy: { aktywne: false, powod: POZA },
+      naprawa: { rodzaj: 'identyfikatory', widoczna: false, aktywna: false } });
     // Dwa punkty bez id (String(undefined)) — tak samo jak w VildaGhPunkty.sprawdzZmiane.
     const bezId = [{ ...R1[0], id: undefined }, { ...R1[1], id: undefined }];
     expect(M.stanDzialan(we({ lista: bezId })).powtorzoneId).toBe(true);
@@ -843,7 +860,7 @@ describe('rata 3 — ocenWstecznego (dodanie: sprawdzRodzaj, jeden punkt na mies
     expect(wsteczny('7', '3', 'continue', { program: '' })).toEqual({ ok: false, kod: 'program', komunikat: 'Wybierz program i preparat.',
       pola: ['program', 'preparat'] });
     const u = M.ocenWstecznego([...R1, null], M.pomiarZPol(pola('7', '3', '118,9', '20,6')), { typ: 'continue', ...SNP, podawana: '0,5' });
-    expect(u).toEqual({ ok: false, kod: 'uszkodzone', komunikat: A.komunikatyUszkodzonych(1).tresc + Z.TEKSTY.naprawa, pola: [] });
+    expect(u).toEqual({ ok: false, kod: 'uszkodzone', komunikat: NAPRAWA_W(1), pola: [] });
   });
   it('pomiar podany surowo (bez pomiarZPol) normalizuje się tak samo', () => {
     const r = M.ocenWstecznego(R, { surowe: pola('7', '3', '118,9', '20,6') }, { typ: 'continue', ...SNP, podawana: '0,5' });
@@ -1182,7 +1199,7 @@ describe('rata 3 — ocenUsuniecia (sekcja 5.4; teksty P-7, P-8; C3)', () => {
       komunikat: 'Nie usunięto: tego punktu nie ma już na liście punktów leczenia.' });
     const u = M.ocenUsuniecia([...R1, null], 'r1-7', M.odciskPunktu(R1[6]));
     expect(u).toMatchObject({ ok: false, kod: 'uszkodzone' });
-    expect(u.komunikat).toBe('Nie usunięto:' + (A.komunikatyUszkodzonych(1).tresc + Z.TEKSTY.naprawa).slice('Nie zapisano:'.length));
+    expect(u.komunikat).toBe('Nie usunięto:' + NAPRAWA_W(1).slice('Nie zapisano:'.length));
   });
 });
 
@@ -1217,7 +1234,7 @@ describe('rata 3 — odmowy usunięcia zawsze „Nie usunięto:” (A6), teksty 
       [T.ostatniWWizycie, U.ostatniWWizycie],
       [Z.TEKSTY.bladZapisu, U.bladListy],
       [A.KOMUNIKATY.odswiez, 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.'],
-      [A.komunikatyUszkodzonych(2).tresc + Z.TEKSTY.naprawa, 'Nie usunięto:' + (A.komunikatyUszkodzonych(2).tresc + Z.TEKSTY.naprawa).slice('Nie zapisano:'.length)],
+      [NAPRAWA_W(2), 'Nie usunięto:' + NAPRAWA_W(2).slice('Nie zapisano:'.length)],
     ];
     for (const [wejscie, wynik] of kanalu) {
       expect(M.tekstUsuniecia(wejscie), wejscie).toBe(wynik);
@@ -1471,7 +1488,7 @@ describe('rata 3 — zbudujPoprawke (kanał „poprawka”: operacja liczona na 
     }
     const uszk = zamroz(wiersz(PID_A, 'fikc-wizyta-A', 3, { ...PAYLOAD(), ghTherapyPoints: [...structuredClone(R1), null] }));
     expect(M.zbudujPoprawke(uszk, PID_A, wstecznyOp('7', '3'))).toEqual({ ok: false, kod: 'uszkodzone',
-      komunikat: A.komunikatyUszkodzonych(1).tresc + Z.TEKSTY.naprawa, pola: [] });
+      komunikat: NAPRAWA_W(1), pola: [] });
   });
   it('wiersz innego pacjenta albo z wizytą innego pacjenta → { ok:false } bez ładunku', () => {
     const op = usuniecie(LA, 'r1-7');
@@ -2544,5 +2561,184 @@ describe('etap 4c-3 — dopiski wiersza listy: preparat (kurs z więcej niż jed
     expect(z('10.75')).toBe('wiek kostny 10,75 l.');
     expect([z(null), z(''), z('  '), z(0), z('abc'), z(undefined)]).toEqual(['', '', '', '', '', '']);
     expect(T.wiekKostnyPunktu('9,5')).toBe('wiek kostny 9,5 l.');
+  });
+});
+
+// Decyzje M 1–12 (2026-12-11; makieta etapu 4c, M1–M5): naprawa listy punktów w Karcie zamiast w DocPro. Dane fikcyjne.
+describe('M 1–12 — naprawa uszkodzonych wpisów i powtórzonych identyfikatorów w Karcie', () => {
+
+  it('teksty makiety M2–M4 dosłownie', () => {
+    expect([1, 3, 5, 12, 22].map(T.usunietoUszkodzone)).toEqual([
+      'Usunięto 1 uszkodzony wpis bez danych. Pozostałe punkty się nie zmieniły.',
+      'Usunięto 3 uszkodzone wpisy bez danych. Pozostałe punkty się nie zmieniły.',
+      'Usunięto 5 uszkodzonych wpisów bez danych. Pozostałe punkty się nie zmieniły.',
+      'Usunięto 12 uszkodzonych wpisów bez danych. Pozostałe punkty się nie zmieniły.',
+      'Usunięto 22 uszkodzone wpisy bez danych. Pozostałe punkty się nie zmieniły.']);
+    expect(T.usunPrzyciskiem(1, 'Usuń uszkodzony wpis')).toBe('Usuń go przyciskiem „Usuń uszkodzony wpis” pod ostrzeżeniem.');
+    expect(Z.TEKSTY.naprawa(1)).toBe(' Usuniesz go w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+    expect(Z.TEKSTY.naprawa(3)).toBe(' Usuniesz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+    expect(M.ostrzezenieUszkodzonych(1, true)).toBe(A.komunikatyUszkodzonych(1).ostrzezenie);
+    expect(M.ostrzezenieUszkodzonych(1, false)).toBe('Lista punktów zawiera 1 uszkodzony wpis bez danych. Nie jest pokazywany w tabeli. Usuniesz go w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+    expect(M.ostrzezenieUszkodzonych(2, false)).toBe('Lista punktów zawiera 2 uszkodzone wpisy bez danych. Nie są pokazywane w tabeli. Usuniesz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+    expect([M.trescUszkodzonych(1, true), M.trescUszkodzonych(2, false)]).toEqual([NAPRAWA_W(1), NAPRAWA_POZA(2)]);
+    expect([T.naprawIdentyfikatory, T.tenSamId]).toEqual(['Napraw identyfikatory', 'ten sam identyfikator']);
+    expect(T.powtorzoneOstrzezenie(['9 l. 6 mies.', '9 l. 0 mies.'], true)).toBe('Dwa punkty na liście (9 l. 6 mies. i 9 l. 0 mies.) mają ten sam identyfikator, więc nie da się ich bezpiecznie edytować ani usuwać. Napraw identyfikatory — dane punktów się nie zmienią.');
+    expect(T.powtorzoneOstrzezenie(['9 l. 6 mies.', '9 l. 0 mies.', '8 l. 0 mies.'], false)).toBe('Punkty na liście (9 l. 6 mies., 9 l. 0 mies. i 8 l. 0 mies.) mają powtórzone identyfikatory, więc nie da się ich bezpiecznie edytować ani usuwać. Naprawisz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+    expect(T.naprawionoId(['9 l. 0 mies.'], [])).toBe('Usunięto powtórzoną kopię punktu 9 l. 0 mies.');
+    expect(T.naprawionoId([], ['9 l. 6 mies.'])).toBe('Naprawiono identyfikatory: punkt 9 l. 6 mies. ma nowy identyfikator. Dane punktów się nie zmieniły.');
+    expect(T.naprawionoId(['9 l. 0 mies.', '8 l. 0 mies.'], ['9 l. 6 mies.', '8 l. 6 mies.'])).toBe('Usunięto powtórzone kopie punktów 9 l. 0 mies. i 8 l. 0 mies. Naprawiono identyfikatory: punkty 9 l. 6 mies. i 8 l. 6 mies. mają nowe identyfikatory. Dane punktów się nie zmieniły.');
+    expect(T.bladWizytyNaprawa).toBe('Naprawa listy punktów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.');
+  });
+
+  it('kanalNaprawy (M 8): tam, gdzie „Dodaj punkt wsteczny” — otwarta wizyta w Gabinecie; poza nią przycisku nie ma', () => {
+    const AKT = { widoczna: true, aktywna: true, oczekiwanie: false, powod: null }, BRAK = { widoczna: false, aktywna: false, oczekiwanie: false, powod: null };
+    expect(M.kanalNaprawy(we())).toEqual(AKT);
+    expect(M.kanalNaprawy(we({ tryb: 'edit', snapshotId: 's1', najnowsza: 's1' }))).toEqual(AKT);
+    expect(M.kanalNaprawy(we({ prezentacja: 'okno', wiazanie: null }))).toEqual(BRAK);
+    expect(M.kanalNaprawy(we({ prezentacja: 'okno' }))).toEqual(BRAK);
+    expect(M.kanalNaprawy(we({ wiazanie: null, tryb: 'browse', zrodlo: 'pokazana' }))).toEqual(BRAK);
+    expect(M.kanalNaprawy(we({ gotowe: false }))).toEqual(BRAK);
+    expect(M.kanalNaprawy(we({ zapisywanie: true }))).toEqual({ widoczna: true, aktywna: false, oczekiwanie: false, powod: null });
+    expect(M.kanalNaprawy(we({ zajeta: true, wiazanie: { blocked: true } }))).toEqual({ widoczna: true, aktywna: false, oczekiwanie: true, powod: null });
+    expect(M.kanalNaprawy(we({ wiazanie: { blocked: true, message: T.innaLista } }))).toMatchObject({ widoczna: true, aktywna: false, powod: T.innaLista });
+    expect(M.kanalNaprawy(we({ tryb: 'edit', snapshotId: 's1', najnowsza: 's2' }))).toMatchObject({ widoczna: true, aktywna: false, powod: T.starsza });
+    expect(M.kanalNaprawy(we({ tryb: 'edit', snapshotId: 's1', najnowsza: undefined }))).toMatchObject({ widoczna: true, oczekiwanie: true });
+    expect(M.kanalNaprawy(we({ pomiar: { gotowy: false } }))).toMatchObject({ widoczna: true, aktywna: false, oczekiwanie: true, powod: T.pomiarNiegotowy });
+  });
+
+  it('naprawUszkodzone (M 1): z listy znikają tylko wpisy bez danych, punkty te same i w tej samej kolejności', () => {
+    const L = zamroz([R1[0], null, R1[1], 'x', R1[2], 7]);
+    const r = M.naprawUszkodzone(L);
+    expect(r).toMatchObject({ ok: true, liczba: 3 });
+    expect(r.lista).toEqual([R1[0], R1[1], R1[2]]);
+    r.lista.forEach((p, i) => expect(p).toBe([R1[0], R1[1], R1[2]][i]));
+    expect(M.naprawUszkodzone(R1)).toMatchObject({ ok: false, liczba: 0 });
+    expect(M.naprawUszkodzone(R1).lista).toEqual(R1);
+    expect(M.tekstNaprawy('uszkodzone', r)).toBe('Usunięto 3 uszkodzone wpisy bez danych. Pozostałe punkty się nie zmieniły.');
+    // Lista z samymi uszkodzonymi wpisami (pacjent „bez punktów”): naprawa też jest dostępna.
+    expect(M.stanDzialan(we({ lista: [null] }))).toMatchObject({ rodzaj: 'start', wiersz: 2, uszkodzone: 1,
+      naprawa: { rodzaj: 'uszkodzone', widoczna: true, aktywna: true } });
+  });
+
+  it('naprawIdentyfikatory (M 5): dokładna kopia znika; punkt z innymi danymi dostaje identyfikator z naprawy („x~n1”) na początku rekordu; reszta bez zmian', () => {
+    const a = punkt('x', 'continue', 9, 0, 25, 125, 0.7), b = punkt('x', 'continue', 9, 6, 26, 128, 0.8);
+    const L = zamroz([R1[0], a, b, { ...a }]);
+    // Przykład z ALGORITHMS.md, P-GH-NAPRAWA.
+    expect(M.tekstPowtorzonych(L, true)).toBe('Punkty na liście (9 l. 6 mies., 9 l. 0 mies. i 9 l. 0 mies.) mają powtórzone '
+      + 'identyfikatory, więc nie da się ich bezpiecznie edytować ani usuwać. Napraw identyfikatory — dane punktów się nie zmienią.');
+    const r = M.naprawIdentyfikatory(L);
+    expect(r.ok).toBe(true);
+    expect(r.lista.map((p) => p.id)).toEqual(['r1-1', 'x', 'x~n1']);
+    expect(r.lista[0]).toBe(R1[0]);
+    expect(r.lista[1]).toBe(L[1]);
+    expect(Object.keys(r.lista[2])).toEqual(Object.keys(b));
+    expect({ ...r.lista[2], id: 'x' }).toEqual(b);
+    expect(r.kopie).toEqual([L[3]]);
+    expect(r.nowe).toEqual([{ punkt: r.lista[2], stareId: 'x' }]);
+    expect(M.tekstNaprawy('identyfikatory', r)).toBe('Usunięto powtórzoną kopię punktu 9 l. 0 mies. Naprawiono identyfikatory: punkt 9 l. 6 mies. ma nowy identyfikator. Dane punktów się nie zmieniły.');
+    // Po naprawie lista nie ma powtórzeń: reguła zmiany przyjmuje edycję, a Karta odblokowuje „Edytuj”.
+    expect(M.punktyPowtorzone(r.lista)).toEqual([]);
+    expect(A.sprawdzZmiane(r.lista, r.lista).ok).toBe(true);
+    expect(M.stanDzialan(we({ lista: r.lista }))).toMatchObject({ powtorzoneId: false, edycjaWierszy: { aktywne: true }, naprawa: { rodzaj: null } });
+    // Lista bez powtórzeń — bez zmian.
+    expect(M.naprawIdentyfikatory(R1)).toMatchObject({ ok: false, kopie: [], nowe: [] });
+  });
+
+  it('naprawIdentyfikatory (uwaga z przeglądu 11.12): kopia tylko przy tych samych danych we wszystkich polach poza id, także zagnieżdżonych — punkty różne w polu zagnieżdżonym zostają oba', () => {
+    const a = punkt('x', 'continue', 9, 0, 25, 125, 0.7);
+    // Przed poprawką odcisk z JSON.stringify(p, klucze) gubił pola zagnieżdżone i każda z tych par była „kopią” — jeden punkt znikał.
+    const pary = [
+      [{ ...a, zrodlo: { osrodek: 'Fikcyjny A' } }, { ...a, zrodlo: { osrodek: 'Fikcyjny B' } }],
+      [{ ...a, historia: [{ igf1: 210 }] }, { ...a, historia: [{ igf1: 340 }] }],
+      [{ ...a, zrodlo: { osrodek: 'Fikcyjny A' } }, { ...a, zrodlo: { osrodek: 'Fikcyjny A', uwaga: 'x' } }],
+      [{ ...a, igf1: NaN }, { ...a, igf1: null }],
+      [{ ...a, igf1: undefined }, { ...a }],
+      [{ ...a, dose: 0 }, { ...a, dose: -0 }],
+    ];
+    for (const [p, q] of pary) {
+      const r = M.naprawIdentyfikatory(zamroz([p, q]));
+      expect(r.kopie).toEqual([]);
+      expect(r.lista.map((x) => x.id)).toEqual(['x', 'x~n1']);
+      expect(r.lista[0]).toBe(p);
+      expect({ ...r.lista[1], id: 'x' }).toEqual(q);
+    }
+    // Dokładna kopia (te same dane także w polach zagnieżdżonych, inna kolejność kluczy) — znika jak dotąd.
+    const p = { ...a, zrodlo: { osrodek: 'Fikcyjny A', daty: ['2026-06-17'] } };
+    const kopia = { zrodlo: { daty: ['2026-06-17'], osrodek: 'Fikcyjny A' }, ...a };
+    const r = M.naprawIdentyfikatory(zamroz([p, kopia]));
+    expect(r.kopie).toEqual([kopia]);
+    expect(r.lista).toEqual([p]);
+    // Obiekt w cyklu (nie z zapisu JSON) — bez zawieszenia; punkty uznane za różne.
+    const c1 = { ...a }, c2 = { ...a };
+    c1.ja = c1; c2.ja = c2;
+    expect(M.naprawIdentyfikatory([c1, c2]).lista.map((x) => x.id)).toEqual(['x', 'x~n1']);
+  });
+
+  it('naprawIdentyfikatory: identyfikator z naprawy omija identyfikatory listy; trzy punkty o jednym id (kopia drugiego); punkty bez id; wpisy uszkodzone zostają; idPrzedNaprawa', () => {
+    const p1 = punkt('k', 'start', 7, 0, 21, 117, 0.5), p2 = punkt('k', 'continue', 7, 6, 22, 119.5, 0.6);
+    const p3 = punkt('k', 'continue', 8, 6, 24, 123, 0.6);
+    const L = zamroz([p1, p2, { ...p2 }, punkt('k~n1', 'continue', 8, 0, 23, 120, 0.6), p3, null]);
+    const r = M.naprawIdentyfikatory(L);
+    expect(r.lista.map((p) => (p ? p.id : p))).toEqual(['k', 'k~n2', 'k~n1', 'k~n3', null]);
+    expect(r.kopie).toEqual([L[2]]);
+    expect(r.nowe.map((x) => [x.punkt.id, x.stareId])).toEqual([['k~n2', 'k'], ['k~n3', 'k']]);
+    const bezId = zamroz([{ ...p1, id: undefined }, { ...p2, id: undefined }]);
+    const rb = M.naprawIdentyfikatory(bezId);
+    expect(rb.lista.map((p) => p.id)).toEqual([undefined, 'undefined~n1']);
+    expect(Object.keys(rb.lista[1])[0]).toBe('id');
+    // Liczbowy identyfikator (dawne dane DocPro) — identyfikator z naprawy jest napisem.
+    expect(M.naprawIdentyfikatory([{ ...p1, id: 1700000000000 }, { ...p2, id: 1700000000000 }]).lista[1].id).toBe('1700000000000~n1');
+    // idPrzedNaprawa: identyfikator sprzed ostatniej naprawy albo null.
+    expect(['x~n1', 'x~n1~n2', 'fikc-"t8"[2]~n12', 'x', 'x~n', 'x~na', '~n1', 'x~n1y', 7].map(M.idPrzedNaprawa))
+      .toEqual(['x', 'x~n1', 'fikc-"t8"[2]', null, null, null, '', null, null]);
+  });
+
+  it('wczesniejszePunkty z listą (M 6): punkt z identyfikatorem z naprawy jest z wcześniejszej wizyty, gdy jego pierwotne id było na jej liście — niezależnie od danych; punkt tej wizyty — nie', () => {
+    const a = punkt('x', 'continue', 9, 0, 25, 125, 0.7), b = punkt('x', 'continue', 9, 6, 26, 128, 0.8);
+    const w1 = wiersz(PID_A, 'w1', 1, { ghTherapyPoints: [a, b] }, { clinicalDateISO: '2026-06-17' });
+    const naprawiona = M.naprawIdentyfikatory([a, b]).lista;
+    const nowy = punkt('c', 'continue', 10, 0, 27, 131, 0.8);
+    expect(M.wczesniejszePunkty([w1], PID_A, 'otwarta')).toEqual(['x']);
+    expect(M.wczesniejszePunkty([w1], PID_A, 'otwarta', [...naprawiona, nowy])).toEqual(['x', 'x~n1']);
+    // Punktu z pierwotnym identyfikatorem nie ma już na liście (np. unieważniony) — pochodzenie zostaje.
+    expect(M.wczesniejszePunkty([w1], PID_A, 'otwarta', [naprawiona[1]])).toEqual(['x', 'x~n1']);
+    // Po kolejnej naprawie („x~n1~n1”) — tak samo; identyfikator z naprawy bez pierwotnego na liście wcześniejszej wizyty — nie.
+    expect(M.wczesniejszePunkty([w1], PID_A, 'otwarta', [{ ...b, id: 'x~n1~n1' }, { ...b, id: 'y~n1' }])).toEqual(['x', 'x~n1~n1']);
+    // „ta wizyta”: punkt 9 l. 6 mies. z identyfikatorem z naprawy to wciąż punkt wcześniejszej wizyty — bez odznaki.
+    expect(M.punktDodanyWWizycie([w1], PID_A, 'otwarta', '2026-12-08', naprawiona, 114)).toBeNull();
+    expect(M.punktDodanyWWizycie([w1], PID_A, 'otwarta', '2026-12-08', [...naprawiona, nowy], 120)).toBe('c');
+    // Usunięcie w otwartej wizycie: punkt z identyfikatorem z naprawy — odmowa „wczesniejszy” (tylko „Unieważnij punkt”).
+    const wcz = M.wczesniejszePunkty([w1], PID_A, 'otwarta', naprawiona);
+    const u = M.ocenUsuniecia(naprawiona, 'x~n1', M.odciskPunktu(naprawiona[1]), { kanal: 'wizyta', wczesniejsze: wcz });
+    expect(u).toMatchObject({ ok: false, kod: 'wczesniejszy' });
+  });
+
+  it('M 6 po poprawce danych (uwaga przeglądu do PR #1260): zmiana dawki punktu z identyfikatorem z naprawy w tej wizycie nie czyni go punktem tej wizyty', () => {
+    const a = punkt('x', 'start', 9, 0, 25, 125, 0.7), b = punkt('x', 'continue', 9, 6, 26, 128, 0.8);
+    const w1 = wiersz(PID_A, 'w1', 1, { ghTherapyPoints: [a, b] }, { clinicalDateISO: '2026-06-17' });
+    const naprawiona = M.naprawIdentyfikatory([a, b]).lista;
+    const e = edycja(naprawiona, 'x~n1', {}, { podawana: '0,9' });
+    expect(e.ok).toBe(true);
+    const po = e.lista;
+    expect(po.find((p) => p.id === 'x~n1').doseAbs).toBe(0.9);
+    const wcz = M.wczesniejszePunkty([w1], PID_A, 'otwarta', po);
+    expect(wcz).toContain('x~n1');
+    const zmieniony = po.find((p) => p.id === 'x~n1');
+    expect(M.ocenUsuniecia(po, 'x~n1', M.odciskPunktu(zmieniony), { kanal: 'wizyta', wczesniejsze: wcz }))
+      .toMatchObject({ ok: false, kod: 'wczesniejszy' });
+    expect(M.ocenUniewaznienia(po, 'x~n1', M.odciskPunktu(zmieniony)).ok).toBe(true);
+    expect(M.punktDodanyWWizycie([w1], PID_A, 'otwarta', '2026-12-08', po, 114)).toBeNull();
+  });
+
+  it('komunikatPoZmianie: linia naprawy bez dopisku o wskaźnikach; błąd zapisu wizyty — własny tekst', () => {
+    const zm = [{ rodzaj: 'naprawiono', punkt: {}, tekst: T.usunietoUszkodzone(1) }];
+    expect(M.komunikatPoZmianie(zm, 'new', true)).toEqual({ stan: 'ok', tekst: 'Usunięto 1 uszkodzony wpis bez danych. Pozostałe punkty się nie zmieniły.' });
+    expect(M.komunikatPoZmianie(zm, 'edit', false)).toEqual({ stan: 'blad', tekst: T.bladWizytyNaprawa });
+  });
+
+  it('ostrzeżenie o powtórzonym id wymienia tylko punkty z powtórzonym id; przy uszkodzonych wpisach najpierw ich naprawa', () => {
+    const dup = [...R1, { ...R1[0], id: 'r1-7' }];
+    expect(M.punktyPowtorzone(dup).map((p) => M.wierszListy(p).wiek)).toEqual(['9 l. 9 mies.', '7 l. 0 mies.']);
+    expect(M.stanDzialan(we({ lista: [...dup, null] }))).toMatchObject({ uszkodzone: 1, naprawa: { rodzaj: 'uszkodzone' } });
   });
 });
