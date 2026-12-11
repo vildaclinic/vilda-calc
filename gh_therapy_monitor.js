@@ -2096,6 +2096,34 @@ ${perKgFormatted} mg/kg/d`;
     return metryki.filter((item) => item && item.Gw_kurs === ost);
   }
   /** Wiek nowego punktu (karta: #age, #ageMonths) albo edytowanego (formularz edycji) dla reguly kursow. */
+  /* ZM 5–7 (decyzja właściciela 2026-12-11, makieta etapu 4c, WK3 i WK6 w. 3): jeden punkt leczenia na wiek w latach
+     i miesiącach — jak w Karcie pacjenta (VildaGhPunktZWiersza.zajetyMiesiac, wiek punktu = round(lata × 12 + miesiące)).
+     DocPro do etapu 5 odmawia przycisków Włączenie / Kontynuacja / Zakończenie leczenia, punktu wstecznego i „Edytuj”
+     ze zmianą wieku na wiek zajęty przez inny punkt — oknem „Informacja” z tekstem ogólnym, tym samym co w Karcie. Edycja
+     bez zmiany wieku nie jest sprawdzana (dawne pary z jednego wieku nie blokują poprawki wartości). */
+  function ghWiekPunktuMies(p) {
+    return Math.round((Number(p.ageYears) || 0) * 12 + (Number(p.ageMonths) || 0));
+  }
+  function ghTekstZajetegoWieku(wiekM) {
+    const m = Math.round(Number(wiekM) || 0);
+    return `W wieku ${Math.floor(m / 12)} l. ${m % 12} mies. pacjent ma już punkt leczenia GH.`;
+  }
+  function ghZajetyWiek(wiekNowy, edytowany) {
+    if (!(wiekNowy > 0)) {
+      return false;
+    }
+    const m = Math.round(wiekNowy);
+    const lista = (Array.isArray(window.ghTherapyPoints) ? window.ghTherapyPoints : []).filter(
+      (p) => p && typeof p === 'object',
+    );
+    if (edytowany != null) {
+      const stary = lista.find((p) => String(p.id) === String(edytowany));
+      if (stary && ghWiekPunktuMies(stary) === m) {
+        return false;
+      }
+    }
+    return lista.some((p) => (edytowany == null || String(p.id) !== String(edytowany)) && ghWiekPunktuMies(p) === m);
+  }
   function ghWiekNowegoPunktu(pointsApi, edytowany) {
     return edytowany != null
       ? pointsApi.wiekMiesZPol(editFieldValue('ghEditAge'), editFieldValue('ghEditAgeMonths'))
@@ -3041,10 +3069,16 @@ ${perKgFormatted} mg/kg/d`;
     if (blockIfDamagedPoints(pointsApi)) {
       return;
     }
+    /* ZM 5–6: wiek zajęty przez inny punkt (ten sam wiek idzie potem do reguły kursów) */
+    const wiekNowy = ghWiekNowegoPunktu(pointsApi, currentEditingId);
+    if (ghZajetyWiek(wiekNowy, currentEditingId)) {
+      showInfoOverlay(ghTekstZajetegoWieku(wiekNowy));
+      return;
+    }
     {
       const check = pointsApi.sprawdzRodzaj(window.ghTherapyPoints, type, {
         pomin: currentEditingId,
-        wiekM: ghWiekNowegoPunktu(pointsApi, currentEditingId),
+        wiekM: wiekNowy,
       });
       if (!check.ok) {
         showInfoOverlay(check.komunikat);
@@ -5065,11 +5099,17 @@ ${perKgFormatted} mg/kg/d`;
       if (blockIfDamagedPoints(pointsApi)) {
         return;
       }
+      /* ZM 5: punkt wsteczny w wieku zajętym przez inny punkt */
+      var wiekWsteczny = pointsApi.wiekMiesZPol(
+        (document.getElementById('ghRetroAge') || {}).value,
+        (document.getElementById('ghRetroAgeMonths') || {}).value,
+      );
+      if (ghZajetyWiek(wiekWsteczny, null)) {
+        showInfoOverlay(ghTekstZajetegoWieku(wiekWsteczny));
+        return;
+      }
       var typeCheck = pointsApi.sprawdzRodzaj(window.ghTherapyPoints, pointType, {
-        wiekM: pointsApi.wiekMiesZPol(
-          (document.getElementById('ghRetroAge') || {}).value,
-          (document.getElementById('ghRetroAgeMonths') || {}).value,
-        ),
+        wiekM: wiekWsteczny,
       });
       if (!typeCheck.ok) {
         showInfoOverlay(typeCheck.komunikat);

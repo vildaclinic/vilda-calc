@@ -661,6 +661,22 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   `naprawUszkodzone`, `naprawIdentyfikatory`, `kanalNaprawy`, `wczesniejszePunkty` z listą, `idPrzedNaprawa`), `vilda_gh_punkt_z_wiersza.js`
   (`TEKSTY.naprawa`), `gh_therapy_monitor.js` (M 6, M 10), `vilda_patient_treatment_ui.css`;
   `docs/clinical/ALGORITHMS.md`, P-GH-NAPRAWA.
+- **WK i ZM — jeden punkt na wiek (decyzje właściciela 2026-12-11; makieta etapu 4c, plansze WK1–WK6):** uwaga innego
+  agenta — DocPro zapisał wcześniejsze Włączenie i późniejszą Kontynuację w jednym wieku (10 l. 5 mies.), a Karta odmówiła
+  dopisania Włączenia. WK 1–4 „według rekomendacji”: reguła „jeden punkt leczenia na wiek w latach i miesiącach” zostaje
+  w Karcie, także dla pary Włączenie i Kontynuacja (1); teksty Karty mówią, co zrobić, gdy leczenie zaczęło się w tym
+  samym wieku — najpierw makieta (2); DocPro do etapu 5 odmawia punktu w zajętym wieku tym samym tekstem co Karta (3);
+  wykrywanie i naprawa par już zapisanych w DocPro — makieta przed etapem 5, razem z L 8 (4). ZM 1–9 „według
+  rekomendacji”: podpowiedź w oknie „Kontynuacja leczenia” (1); odmowa Włączenia wstecznego w wieku jedynej Kontynuacji
+  z podpowiedzią „Edytuj › Rodzaj punktu”, w wersji „z tej wizyty” i „z wcześniejszej wizyty” (2); inne zajęte wieki —
+  tekst ogólny (3); „Edytuj” Kontynuacji na Włączenie bez zmian (4); DocPro odmawia punktu wstecznego i przycisków
+  Włączenie / Kontynuacja / Zakończenie w zajętym wieku (5) oraz „Edytuj” ze zmianą wieku na zajęty (6), tylko tekstem
+  ogólnym (7); telefon jak WK4 (8); jeden PR po #1260 (9). Brzmienie: właściciel odrzucił zwrot „w tym miesiącu wieku”
+  („brzmi nie po polsku”) — każdy tekst podaje konkretny wiek; siedem brzmień z planszy WK6 przyjętych „tak, wszystkie
+  siedem w tym samym PR” (także cztery dotychczasowe komunikaty z tym zwrotem: dymek „Dodaj punkt z tej wizyty” i trzy
+  komunikaty o innym pomiarze). Wykonanie: `vilda_gh_punkty_karta.js` (`tekstZajetegoWieku`), `vilda_gh_punkt_z_wiersza.js`
+  (`TEKSTY.zajetyMiesiac`), `gh_therapy_monitor.js` (`ghZajetyWiek`, `ghTekstZajetegoWieku`); `docs/clinical/ALGORITHMS.md`,
+  P-GH-JEDEN-WIEK.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.

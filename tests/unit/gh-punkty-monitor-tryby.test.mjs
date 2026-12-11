@@ -177,7 +177,6 @@ const ZMIANY_REGULY = {
   // Włączenie (10 l. 3 mies.) po Kontynuacji 9,5 l. — za nią; Włączenie z miesiąca Kontynuacji (9,5 l.) — za nią;
   // Kontynuacja z miesiąca Włączenia (9 l. 0 mies.) — przed nim.
   'karta start, dawny format': { wiersze: (w) => [w[1], w[0]] },
-  'wsteczny start, dawny format': { wiersze: (w) => [w[1], w[0]] },
   'edycja start, Ngenla, IGF-1 bez dni': { wiersze: (w) => [w[1], w[0]] },
   'edycja continue, Ngenla, IGF-1 bez dni': { wiersze: (w) => [w[1], w[0]] },
   // Wpis bez wieku (pusta tablica, pusty obiekt — bez id) na początku; dawniej za Włączeniem (rodzaj inny niż start).
@@ -185,8 +184,58 @@ const ZMIANY_REGULY = {
   'wpis pusty obiekt: karta, wsteczny, edycja wiersza bez id': { wiersze: (w) => ['undefined', ...w.filter((x) => x !== 'undefined')] },
 };
 
+// ZM 5–7 (zmiana kliniczna, decyzje właściciela 2026-12-11, makieta etapu 4c WK3, WK5, WK6 w. 3): jeden punkt leczenia
+// na wiek w latach i miesiącach, jak w Karcie pacjenta. Punkt z karty (przyciski W/K/Z), wsteczny i „Edytuj” ze zmianą
+// wieku na wiek innego punktu — odmowa oknem „Informacja” z tekstem ogólnym Karty, bez zapisu. Scenariusze, w których
+// monitor sprzed API zapisywał drugi punkt w tym samym wieku: od kroku `krok` odmowa, lista jak po poprzednim kroku;
+// kroki wcześniejsze — jak wyrocznia.
+const ZAJETY_WIEK = (wiek) => `W wieku ${wiek} pacjent ma już punkt leczenia GH.`;
+const ZMIANY_ZM = {
+  // Włączenie albo Kontynuacja 9 l. 6 mies. przy Kontynuacji 9,5 l. w dawnym formacie (dotąd zapis drugiego punktu).
+  'wsteczny start, dawny format': { krok: 1, tekst: ZAJETY_WIEK('9 l. 6 mies.') },
+  'wsteczny continue, dawny format': { krok: 1, tekst: ZAJETY_WIEK('9 l. 6 mies.') },
+  // Zakończenie 9 l. 6 mies. przy Kontynuacji 9,5 l. w dawnym formacie.
+  'wsteczny end, dawny format': { krok: 1, tekst: ZAJETY_WIEK('9 l. 6 mies.') },
+  // Edycja wpisu bez wieku na 9 l. 0 mies. — wiek Włączenia (dotąd drugi punkt w 9 l. 0 mies.).
+  'wpis tablica: karta, wsteczny, edycja wiersza bez id': { krok: 3, tekst: ZAJETY_WIEK('9 l. 0 mies.') },
+  'wpis pusty obiekt: karta, wsteczny, edycja wiersza bez id': { krok: 3, tekst: ZAJETY_WIEK('9 l. 0 mies.') },
+  // Włączenie z karty 10 l. 3 mies. po Kontynuacji z karty 10 l. 3 mies.: dotąd też odmowa, ale tekstem reguły kursów
+  // („ma już Włączenie”); wiek zajęty sprawdzany jest pierwszy — jak w Karcie (ocenWstecznego, ZM 5).
+  'dwa zapisy z rzędu: wsteczny, potem karta': { krok: 3, tekst: ZAJETY_WIEK('10 l. 3 mies.'), dotad: 'odmowa' },
+};
+
 function porownaj(scenariusz) {
   const z = przebieg(scenariusz, TERAZ).zrzuty;
+  const zm = ZMIANY_ZM[scenariusz.nazwa];
+  if (zm) {
+    const b = przebieg(scenariusz, PRZED_API).zrzuty;
+    const przed = zm.krok > 1 ? z[zm.krok - 2] : przebieg({ ...scenariusz, kroki: [] }, TERAZ).atrapa.stan();
+    for (let i = 0; i < z.length; i += 1) {
+      if (i < zm.krok - 1) {
+        const { api: _a, ...zt } = z[i];
+        const { api: _b, ...zbDawne } = b[i];
+        const zb = zRegulaKursow(zbDawne);
+        const zmiana = ZMIANY_REGULY[scenariusz.nazwa];
+        if (zmiana && zmiana.wiersze) zb.wiersze = zmiana.wiersze(zb.wiersze);
+        const { wynik } = idNaPostacSprzedApi(kanon(zt));
+        expect(wynik, `${scenariusz.nazwa} — krok ${i + 1}`).toBe(kanon(zb));
+        continue;
+      }
+      expect(z[i].komunikat, `${scenariusz.nazwa} — krok ${i + 1}`).toBe(zm.tekst);
+      // Dziennik zrzutu jest narastający: w tym kroku bez zapisu modułu i bez rozgłoszenia.
+      const nowe = z[i].dziennik.slice((i > 0 ? z[i - 1] : przed).dziennik.length);
+      expect(nowe.filter((w) => w.rodzaj === 'M' || w.rodzaj === 'BC'), scenariusz.nazwa).toEqual([]);
+      expect(kanon(z[i].okno), scenariusz.nazwa).toBe(kanon(przed.okno));
+      expect(z[i].modul, scenariusz.nazwa).toBe(zm.krok > 1 ? przed.modul : przed.modulSurowy);
+      // Kontrola: monitor sprzed API w tym kroku zapisywał drugi punkt w tym samym wieku (dotad 'zapis') albo odmawiał
+      // innym tekstem (dotad 'odmowa').
+      const noweB = b[i].dziennik.slice(i > 0 ? b[i - 1].dziennik.length : 0);
+      const dotad = zm.dotad || 'zapis';
+      expect(noweB.some((w) => w.rodzaj === 'M'), `${scenariusz.nazwa} — wyrocznia: ${dotad}`).toBe(dotad === 'zapis');
+      if (dotad === 'odmowa') expect(b[i].komunikat, scenariusz.nazwa).not.toBe(zm.tekst);
+    }
+    return { z, b };
+  }
   const zmiana = ZMIANY_REGULY[scenariusz.nazwa];
   if (zmiana && zmiana.odmowa) {
     // Inna decyzja: bez wyroczni. Dzisiejszy monitor odmawia z tekstem reguły kursów, bez zapisu, lista bez zmian.
@@ -323,6 +372,7 @@ describe('Monitor GH: dzisiejszy monitor z modułem VildaGhPunkty i monitor sprz
   it('ZMIANY_REGULY dotyczą istniejących scenariuszy (literówka w nazwie nie wyłącza porównania po cichu)', () => {
     const nazwy = new Set([...ZWYKLE, ...Z3, ...OBIEKTY, ...BRZEGI].map((x) => x.nazwa));
     expect(Object.keys(ZMIANY_REGULY).filter((n) => !nazwy.has(n))).toEqual([]);
+    expect(Object.keys(ZMIANY_ZM).filter((n) => !nazwy.has(n))).toEqual([]);
   });
 });
 

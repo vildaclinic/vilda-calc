@@ -168,10 +168,10 @@ test('walidacja przy kliknięciu: wszystkie złe pola naraz z aria-invalid (tak�
   await expect(alert).toHaveText(WARTOSCI);
   expect(await invalidFields(dialog)).toEqual(['wiekKostny', 'igf1']);
 
-  // Zajęty miesiąc (decyzja 4): punkt 10 l. 3 mies. już jest — odmowa przy polach wieku.
+  // Zajęty miesiąc (decyzja 4): punkt 10 l. 3 mies. już jest — odmowa przy polach wieku, z wiekiem (WK6 w. 3).
   await fill(dialog, { lata: '10', miesiace: '3', wiekKostny: '', igf1: '' });
   await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
-  await expect(alert).toHaveText('W tym miesiącu wieku jest już punkt leczenia GH.');
+  await expect(alert).toHaveText('W wieku 10 l. 3 mies. pacjent ma już punkt leczenia GH.');
   expect(await invalidFields(dialog)).toEqual(['lata', 'miesiace']);
 
   // Udany zapis „i kolejny” (Kontynuacja 12;3 w drugim kursie).
@@ -520,7 +520,7 @@ test('„Wybierz z historii pomiarów” (komputer, „Tylko odczyt”): lista p
     const sect = node.querySelector('.vpt-ghp-sect'), list = node.querySelector('.vpt-ghp-history'), pomiar = node.querySelector('.vpt-ghp-pomiar');
     return sect.nextElementSibling === list && list.nextElementSibling === pomiar;
   })).toBe(true);
-  const why = 'W tym miesiącu wieku jest już punkt leczenia GH.';
+  const why = 'W wieku 10 l. 0 mies. pacjent ma już punkt leczenia GH.';
   await expect(dialog.locator('.vpt-ghp-history-row')).toHaveCount(7);
   await expect(list).not.toHaveAttribute('aria-busy', 'true');
   expect(await historyRows(dialog)).toEqual([
@@ -572,7 +572,7 @@ test('„Wybierz z historii pomiarów” w otwartej wizycie (kanał „wizyta”
   await history.click();
   await expect(dialog.locator('.vpt-ghp-history-row')).toHaveCount(7);
   expect((await historyRows(dialog)).find(r => r.text.startsWith('17.06.2024'))).toEqual({ text: '17.06.2024 · 11 l. 0 mies. · 143,0 cm · 36,0 kg',
-    disabled: true, why: 'W tym miesiącu wieku jest już punkt leczenia GH.' });
+    disabled: true, why: 'W wieku 11 l. 0 mies. pacjent ma już punkt leczenia GH.' });
   await dialog.locator('.vpt-ghp-foot-close').click();
   await expect(frame.locator(DIALOG)).toHaveCount(0);
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 30_000 }).toBe(5);

@@ -318,12 +318,19 @@ describe('P-GH-WZNOWIENIE, część 2 — monitor DocPro: wznowienie leczenia (G
     expect(a.pole('ghTherapySegmentsSection').style.display).toBe('');
   });
 
-  it('GW1: Kontynuacja z miesiąca wznowienia (10;0) przyjęta — w kursie 2, przed Włączeniem (przy równym wieku Kontynuacja → Włączenie)', () => {
+  // ZM 5–7 (zmiana kliniczna, decyzje właściciela 2026-12-11): jeden punkt leczenia na wiek w latach i miesiącach — jak
+  // w Karcie pacjenta. Dotąd Kontynuacja z miesiąca wznowienia (10;0) była przyjmowana (w kursie 2, przed Włączeniem).
+  it('GW1 (ZM 5): Kontynuacja z karty w wieku Włączenia wznowienia (10;0) — odmowa „W wieku 10 l. 0 mies. …”, bez zapisu; 10;1 — przyjęta w kursie 2', () => {
     const a = monitorGh([...KURS_1, M_W10]);
     a.dodajZKarty('continue', karta(10, 0, 130));
+    expect(a.stan().komunikat).toBe('W wieku 10 l. 0 mies. pacjent ma już punkt leczenia GH.');
+    expect(rodzaje(a.stan().dziennik).filter((r) => r === 'M' || r === 'BC')).toEqual([]);
+    expect(a.stan().okno).toEqual([...KURS_1, M_W10]);
+    a.zamknijKomunikat();
+    a.dodajZKarty('continue', karta(10, 1, 130.6));
     expect(a.stan().komunikat).toBeNull();
-    expect(wiersze(a)).toEqual(['#program: ZT', 'm-w7', 'm-k8', 'm-z9', '#kurs: Kurs 2 — wznowienie w wieku 10 l. 0 mies.', nowyId(a), 'm-w10']);
-    expect(metryka(a, nowyId(a))).toMatchObject({ Gw_kurs: 2, hSDS_deltaBase: 0 });
+    expect(wiersze(a)).toEqual(['#program: ZT', 'm-w7', 'm-k8', 'm-z9', '#kurs: Kurs 2 — wznowienie w wieku 10 l. 0 mies.', 'm-w10', nowyId(a)]);
+    expect(metryka(a, nowyId(a))).toMatchObject({ Gw_kurs: 2 });
   });
 
   it('GW1: wznowienie przyciskiem karty — Włączenie z bieżącej wizyty po Zakończeniu przyjęte', () => {
@@ -394,7 +401,9 @@ describe('P-GH-WZNOWIENIE, część 2 — monitor DocPro: odmowy reguły kursów
 describe('P-GH-WZNOWIENIE, część 2 — monitor DocPro: stary zapis W2 i edycja (GW5, GW7)', () => {
   const W2 = [M_W7, M_Z9, M_K10];
 
-  it('GW5: W 7;0 → Z 9;0 → K 10;0 (stary zapis): podpowiedź W2, Kontynuacja odmawiana; Włączenie 10;6 — odmowa, 10;0 — przyjęte i Kontynuacja znów przechodzi', () => {
+  // ZM 5 (2026-12-11): Włączenie wsteczne w wieku Kontynuacji (10;0) — dotąd przyjęte — dziś odmowa „wiek zajęty”; wznowienie
+  // dopisuje się w wieku wcześniejszym (9;6) albo zmienia Kontynuację na Włączenie przez „Edytuj” (GW5b).
+  it('GW5: W 7;0 → Z 9;0 → K 10;0 (stary zapis): podpowiedź W2, Kontynuacja odmawiana; Włączenie 10;6 — odmowa reguły, 10;0 — odmowa „wiek zajęty”, 9;6 — przyjęte i Kontynuacja znów przechodzi', () => {
     const a = monitorGh(W2);
     expect(podpowiedz(a)).toBe('Kurs 2 (po „Zakończeniu leczenia”) nie ma punktu „Włączenie leczenia”. Dodaj go (także wstecznie) — w wieku nie późniejszym niż pierwszy punkt tego kursu (10 l. 0 mies.) — aby czas leczenia, tempo i zmiany liczyły się od wznowienia.');
     expect(wiersze(a)).toEqual(['#program: SGA', 'm-w7', 'm-z9', '#kurs: Kurs 2 — bez Włączenia (pierwszy punkt w wieku 10 l. 0 mies.)', 'm-k10']);
@@ -405,15 +414,28 @@ describe('P-GH-WZNOWIENIE, część 2 — monitor DocPro: stary zapis W2 i edycj
     expect(a.stan().komunikat).toBe(TXT.wlaczeniePozniej);
     a.zamknijKomunikat();
     a.dodajWsteczny(wsteczny('start', 10, 0, 130), { otworz: false });
+    expect(a.stan().komunikat).toBe('W wieku 10 l. 0 mies. pacjent ma już punkt leczenia GH.');
+    expect(a.stan().okno).toEqual(W2);
+    a.zamknijKomunikat();
+    a.dodajWsteczny(wsteczny('start', 9, 6, 127), { otworz: false });
     expect(a.stan().komunikat).toBeNull();
-    const w10 = nowyId(a);
+    const w96 = nowyId(a);
     expect(podpowiedz(a)).toBeNull();
-    expect(wiersze(a)).toEqual(['#program: SGA', 'm-w7', 'm-z9', '#kurs: Kurs 2 — wznowienie w wieku 10 l. 0 mies.', 'm-k10', w10]);
-    // Baza metryk kursu 2 = jego Włączenie (ten sam miesiąc co K 10;0).
-    expect(metryka(a, 'm-k10')).toMatchObject({ Gw_kurs: 2, hSDS_deltaBase: 0, gv_abs: null });
+    expect(wiersze(a)).toEqual(['#program: SGA', 'm-w7', 'm-z9', '#kurs: Kurs 2 — wznowienie w wieku 9 l. 6 mies.', w96, 'm-k10']);
+    // Baza metryk kursu 2 = jego Włączenie 9;6; tempo 127 → 130 cm w 6 mies. = 6 cm/rok.
+    expect(metryka(a, 'm-k10')).toMatchObject({ Gw_kurs: 2 });
+    expect(metryka(a, 'm-k10').gv_abs).toBeCloseTo(6, 9);
     a.dodajZKarty('continue', karta(11, 0, 137));
     expect(a.stan().komunikat).toBeNull();
     expect(metryka(a, nowyId(a)).gv_abs).toBeCloseTo(7, 9);
+  });
+
+  it('GW5b (ZM 5): Kontynuacja 10;0 kursu bez Włączenia — „Edytuj” na Włączenie bez zmiany wieku przyjęte (wiek punktu nie jest sprawdzany)', () => {
+    const a = monitorGh(W2);
+    a.edytuj('m-k10', {}, 'start');
+    expect(a.stan().komunikat).toBeNull();
+    expect(a.stan().okno.find((p) => p.id === 'm-k10')).toMatchObject({ type: 'start', ageYears: 10, ageMonths: 0 });
+    expect(podpowiedz(a)).toBeNull();
   });
 
   it('GW7: edycja K → W w kursie z Włączeniem — odmowa; Z → K przy kursie 2 — przyjęta (jeden kurs z drugim Włączeniem, jak po scaleniu duplikatów)', () => {
@@ -629,10 +651,16 @@ describe('P-GH-WZNOWIENIE, część 2 — monitor DocPro: edycja po wznowieniu (
     expect(b.stan().komunikat).toBe(TXT.zakonczenieNieOstatnie);
   });
 
-  it('Włączenie i Zakończenie w tym samym miesiącu — osobny tekst odmowy', () => {
+  it('Włączenie i Zakończenie w tym samym miesiącu — od ZM 5 (2026-12-11) najpierw odmowa „wiek zajęty”; osobny tekst reguły kursów przy edycji dawnej pary bez zmiany wieku', () => {
     const a = monitorGh([M_W7]);
     a.dodajZKarty('end', karta(7, 0, 110));
-    expect(a.stan().komunikat).toBe('„Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego kursu.');
+    expect(a.stan().komunikat).toBe('W wieku 7 l. 0 mies. pacjent ma już punkt leczenia GH.');
     expect(a.stan().okno).toEqual([M_W7]);
+    // Dawna para z jednego wieku (zapis sprzed ZM): edycja Kontynuacji 7;0 na Zakończenie bez zmiany wieku — reguła kursów.
+    const K7 = MP('m-k7', 'continue', 7, 0, 110);
+    const b = monitorGh([M_W7, K7]);
+    b.edytuj('m-k7', {}, 'end');
+    expect(b.stan().komunikat).toBe('„Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego kursu.');
+    expect(b.stan().okno).toEqual([M_W7, K7]);
   });
 });

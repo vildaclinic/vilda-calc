@@ -45,9 +45,11 @@ const P2 = {
   dose: 0.8 / 27, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP',
   igf1: null, igf1Unit: 'ng/mL', igf1DaysSinceDose: null, doseAbs: 0.8,
 };
-// Odmowa drugiego Włączenia: monitor sprzed API — dawny tekst; dzisiejszy — tekst reguły kursów (P-GH-WZNOWIENIE, część 2).
+// Odmowa drugiego Włączenia z karty (9 l. 0 mies., po Kontynuacji z karty w tym samym wieku): monitor sprzed API — dawny
+// tekst; dzisiejszy — od ZM 5 (zmiana kliniczna, decyzja właściciela 2026-12-11) najpierw jeden punkt na wiek w latach
+// i miesiącach, tekstem ogólnym Karty, przed regułą kursów (dawniej tekst reguły kursów, P-GH-WZNOWIENIE, część 2).
 const DRUGIE_WLACZENIE = 'Punkt „Włączenie leczenia” został już dodany.';
-const DRUGIE_WLACZENIE_KURSU = 'Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”.';
+const ZAJETY_WIEK_9_0 = 'W wieku 9 l. 0 mies. pacjent ma już punkt leczenia GH.';
 
 async function zaloguj(page) {
   await page.addInitScript(() => {
@@ -205,19 +207,19 @@ test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitor
     expect.soft(tekstMonitora.includes(teraz ? O_PROGRAM_KARTY_TERAZ : O_PROGRAM_KARTY), `${wariant}: O() wpisuje program punktu`).toBe(true);
     expect.soft(teraz ? O_LEK_I_DAWKA_KARTY_TERAZ.test(tekstMonitora) : tekstMonitora.includes(O_LEK_I_DAWKA_KARTY),
       `${wariant}: O() nie wpisuje leku ani dawki punktu`).toBe(false);
-    wyniki[wariant] = await czynnosciLekarza(page, wariant === 'teraz' ? DRUGIE_WLACZENIE_KURSU : DRUGIE_WLACZENIE);
+    wyniki[wariant] = await czynnosciLekarza(page, wariant === 'teraz' ? ZAJETY_WIEK_9_0 : DRUGIE_WLACZENIE);
     expect(bledy, `pageerror (${wariant})`).toEqual([]);
     await kontekst.close();
   }
 
   const z = wyniki.teraz;
   const b = wyniki.przedApi;
-  // Ta sama odmowa drugiego Włączenia, dziś tekstem reguły kursów (P-GH-WZNOWIENIE, część 2).
-  const tekstKursow = (k) => (k.stan.komunikat === DRUGIE_WLACZENIE ? { ...k.stan, komunikat: DRUGIE_WLACZENIE_KURSU } : k.stan);
+  // Ta sama odmowa drugiego Włączenia (bez zapisu), dziś tekstem „wiek zajęty” (ZM 5).
+  const tekstKursow = (k) => (k.stan.komunikat === DRUGIE_WLACZENIE ? { ...k.stan, komunikat: ZAJETY_WIEK_9_0 } : k.stan);
   expect(z.map((k) => k.stan)).toEqual(b.map(tekstKursow));
   // Sens kroków: wsteczny dopisał punkt, edycja nie zmieniła długości, karta dopisała, odmowa bez zmian, usunięcie.
   expect(z.map((k) => JSON.parse(k.stan.modul).length)).toEqual([3, 3, 4, 4, 3]);
-  expect(z[3].stan.komunikat).toBe(DRUGIE_WLACZENIE_KURSU);
+  expect(z[3].stan.komunikat).toBe(ZAJETY_WIEK_9_0);
   expect(JSON.parse(z[1].stan.modul)[1]).toMatchObject({ id: P2.id, weight: 27.6, height: 126 });
   // P-GH-EDYCJA-KARTA: punkt z karty po edycji P2 ma lek i dawkę karty (propozycja 0,7 mg/d przy 29 kg), a nie P2 (0,8).
   const zKarty = JSON.parse(z[2].stan.modul).find((p) => p.ageYears === 9);
@@ -225,12 +227,13 @@ test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitor
 
   // Każda ścieżka zaczyna od bramki uszkodzonych wpisów (P-GH-PUNKTY-USZKODZONE). Id nowego punktu (wsteczny, karta)
   // z noweId() (P-GH-NOWE-ID-MONITOR). P-GH-WZNOWIENIE, część 2: otwarcie formularza wstecznego bierze rodzaje
-  // z dostepneRodzaje, a przed regułą rodzaju monitor liczy wiek punktu (wiekMiesZPol).
+  // z dostepneRodzaje, a przed regułą rodzaju monitor liczy wiek punktu (wiekMiesZPol). ZM 5: wiek zajęty — odmowa przed
+  // regułą rodzaju (bez sprawdzRodzaj).
   expect(z.map((k) => k.api)).toEqual([
     ['dostepneRodzaje', 'uszkodzone', 'wiekMiesZPol', 'sprawdzRodzaj', 'polaZPodawanej', 'noweId', 'punkt', 'zapisz'],
     ['uszkodzone', 'wiekMiesZPol', 'sprawdzRodzaj', 'polaZPodawanej', 'zmienWMiejscu', 'zapisz'],
     ['uszkodzone', 'wiekMiesZPol', 'sprawdzRodzaj', 'jednostkaDawki', 'dniIgf', 'normalizujWiek', 'sprawdzWartosci', 'noweId', 'zapisz'],
-    ['uszkodzone', 'wiekMiesZPol', 'sprawdzRodzaj'],
+    ['uszkodzone', 'wiekMiesZPol'],
     ['uszkodzone', 'zapisz'],
   ]);
   expect(b.flatMap((k) => k.api)).toEqual([]);

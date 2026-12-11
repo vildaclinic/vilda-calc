@@ -1312,8 +1312,11 @@ test('pacjent leczony wcześniej (L 1–12): pierwszy punkt jako Kontynuacja, li
   await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'continue');
   await expect(dialog.locator('.vpt-ghp-step')).toHaveText('pierwszy punkt kursu');
   await expect(dialog.getByRole('heading', { name: 'Kontynuacja leczenia' })).toBeVisible();
-  await expect(dialog.locator('.vpt-ghp-first-hint')).toHaveText('Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.');
-  await expect(dialog).toHaveAccessibleDescription('Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.');
+  // ZM 1 i WK6 w. 1 (2026-12-11): dopisek z wiekiem pomiaru tej wizyty — gdy leczenie włączono w tym samym wieku.
+  const PODPOWIEDZ_K = 'Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”. '
+    + 'Jeśli leczenie włączono, gdy pacjent miał 13 l. 5 mies., czyli tyle samo co w tej wizycie, zamknij okno i wybierz „Włącz leczenie z tej wizyty”, a dawkę z innego ośrodka zapisz w notatce.';
+  await expect(dialog.locator('.vpt-ghp-first-hint')).toHaveText(PODPOWIEDZ_K);
+  await expect(dialog).toHaveAccessibleDescription(PODPOWIEDZ_K);
   await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Wpisz dawkę podawaną. Zakres programu SNP: 0,014–0,047 mg/kg/d.');
   const save = dialog.getByRole('button', { name: 'Zapisz Kontynuację', exact: true });
   await expect(save).toBeDisabled();
@@ -1334,6 +1337,12 @@ test('pacjent leczony wcześniej (L 1–12): pierwszy punkt jako Kontynuacja, li
   // L 5: okno punktu wstecznego bez zmian — przy kursie bez Włączenia domyślnie „Włączenie leczenia”.
   const retro = await openRetro(frame);
   await expect(retro.getByLabel('Rodzaj punktu')).toHaveValue('start');
+  // ZM 2 i WK6 w. 2 (2026-12-11): Włączenie w wieku Kontynuacji z tej wizyty — odmowa z podpowiedzią „Edytuj › Rodzaj punktu”.
+  await fill(retro, { lata: '13', miesiace: '5', wzrost: '160,4', masa: '47,0', dawka: '0,5' });
+  await retro.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(retro.locator('.vpt-ghp-alert')).toHaveText('W wieku 13 l. 5 mies. pacjent ma już Kontynuację z tej wizyty. '
+    + 'Jeśli leczenie włączono w tym wieku, zmień ją na Włączenie: Edytuj › Rodzaj punktu.');
+  expect((await visitRow(frame, id, visitId)).points).toHaveLength(1);
   await fill(retro, { lata: '10', miesiace: '5', wzrost: '138,0', masa: '31,0', dawka: '0,5' });
   await retro.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
   await expect(frame.locator(DIALOG)).toHaveCount(0);
