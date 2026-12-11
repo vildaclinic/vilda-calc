@@ -650,12 +650,13 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   „Napraw identyfikatory” (4); naprawa: dokładna kopia innego punktu znika, punkt z innymi danymi dostaje nowy
   identyfikator, dane żadnego punktu się nie zmieniają (5); punkt z nowym identyfikatorem, który był w zapisanej
   wcześniejszej wizycie, dalej liczy się jako punkt z wcześniejszej wizyty (usuwa się tylko przez „Unieważnij punkt”) —
-  rozpoznanie po danych punktu (6); obie naprawy bez notatki w Notatkach (7); naprawa tam, gdzie „Dodaj punkt
+  rozpoznanie po identyfikatorze sprzed naprawy (nowy identyfikator to pierwotny z dopiskiem „~n1”), niezależne od
+  danych, więc trwa także po poprawce dawki — poprawka po uwadze przeglądu do PR #1260 (6); obie naprawy bez notatki w Notatkach (7); naprawa tam, gdzie „Dodaj punkt
   wsteczny” (otwarta wizyta w Gabinecie), poza nią ostrzeżenie mówi, gdzie naprawić (8); dymki przycisków i panel
   „Zapisz jako punkt leczenia GH” na Starcie wskazują Kartę zamiast „Naprawa: DocPro → …” (9); DocPro: „Usuń” punktów
   z powtórzonym identyfikatorem nieaktywny z dymkiem „Dwa punkty mają ten sam identyfikator — napraw je w Karcie
   pacjenta.” (10); telefon jak M2–M3 (11); jeden PR (12). Wykonanie: `vilda_gh_punkty_karta.js` (`naprawListe`,
-  `naprawUszkodzone`, `naprawIdentyfikatory`, `kanalNaprawy`, `wczesniejszePunkty` z listą), `vilda_gh_punkt_z_wiersza.js`
+  `naprawUszkodzone`, `naprawIdentyfikatory`, `kanalNaprawy`, `wczesniejszePunkty` z listą, `idPrzedNaprawa`), `vilda_gh_punkt_z_wiersza.js`
   (`TEKSTY.naprawa`), `gh_therapy_monitor.js` (M 6, M 10), `vilda_patient_treatment_ui.css`;
   `docs/clinical/ALGORITHMS.md`, P-GH-NAPRAWA.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna

@@ -682,7 +682,7 @@
      naprawa — „Napraw identyfikatory” w Karcie pacjenta (decyzje M 4–5). Poza tym DocPro bez zmian. */
   const GH_POWTORZONE_POWOD = 'Dwa punkty mają ten sam identyfikator — napraw je w Karcie pacjenta.';
   const GH_POWTORZONE_ODMOWA = 'Nie usunięto: dwa punkty mają ten sam identyfikator — napraw je w Karcie pacjenta.';
-  let ghWczesniejsze = null; // { klucz: 'pacjent|wizyta', stan: 'czeka' | 'ok' | 'blad', ids: Set, odciski: Map }
+  let ghWczesniejsze = null; // { klucz: 'pacjent|wizyta', stan: 'czeka' | 'ok' | 'blad', ids: Set }
   // Identyfikatory (String) powtórzone na liście punktów (wpisy niebędące obiektem pomijane).
   function ghPowtorzoneIds() {
     const ile = new Map();
@@ -692,25 +692,20 @@
     });
     return new Set([...ile].filter(([, n]) => n > 1).map(([k]) => k));
   }
-  // Dane punktu bez identyfikatora (klucze posortowane) — jak odciskDanych w vilda_gh_punkty_karta.js.
-  function ghOdciskDanych(pt) {
-    return JSON.stringify(pt, Object.keys(pt).filter((k) => k !== 'id').sort());
-  }
-  /* M 6: punkt z wcześniejszej wizyty — jego id jest na liście wcześniejszej wizyty albo (po „Napraw identyfikatory” w Karcie)
-     ma te same dane co punkt wcześniejszej wizyty, którego id ma nadal inny punkt bieżącej listy (ta sama reguła co Karta,
-     VildaGhPunktyKarta.model.wczesniejszePunkty z listą). */
+  /* M 6: punkt z wcześniejszej wizyty — jego id albo id sprzed „Napraw identyfikatory” w Karcie (identyfikator z naprawy:
+     pierwotny + „~n” + numer, np. „x~n1”, po kolejnej naprawie „x~n1~n1”) jest na liście wcześniejszej wizyty. Ta sama reguła
+     co Karta (VildaGhPunktyKarta.model.wczesniejszePunkty, idPrzedNaprawa); nie zależy od danych punktu, więc poprawka dawki
+     czy pomiaru w tej wizycie jej nie zmienia. */
+  const GH_ID_NAPRAWY = /^([\s\S]*?)~n\d+$/;
   function ghZWczesniejszej(wpis, id) {
-    const k = String(id);
-    if (wpis.ids.has(k)) {
-      return true;
+    for (let k = String(id); k != null; ) {
+      if (wpis.ids.has(k)) {
+        return true;
+      }
+      const m = GH_ID_NAPRAWY.exec(k);
+      k = m ? m[1] : null;
     }
-    const lista = validTherapyPoints(), pt = lista.find((x) => String(x.id) === k);
-    const ids = pt && wpis.odciski ? wpis.odciski.get(ghOdciskDanych(pt)) : null;
-    if (!ids) {
-      return false;
-    }
-    const naLiscie = new Set(lista.map((x) => String(x.id)));
-    return ids.some((e) => e !== k && naLiscie.has(e));
+    return false;
   }
   function ghWizytaOtwarta() {
     if (!GH_UNIEWAZNIANIE_WCZESNIEJSZYCH) {
@@ -737,7 +732,7 @@
     // Odczyt od nowa tej samej wizyty (zapis, zmiana stanu wizyty) zostawia do odpowiedzi poprzedni wynik — bez mignięcia
     // dymków; błąd ponownego odczytu go nie kasuje (jak „Najnowsza wizyta” w Karcie, vilda_gh_punkty_karta.js).
     const stary = ghWczesniejsze && ghWczesniejsze.klucz === klucz && ghWczesniejsze.stan === 'ok' ? ghWczesniejsze : null;
-    const wpis = { klucz, stan: stary ? 'ok' : 'czeka', ids: stary ? stary.ids : new Set(), odciski: stary ? stary.odciski : new Map() };
+    const wpis = { klucz, stan: stary ? 'ok' : 'czeka', ids: stary ? stary.ids : new Set() };
     ghWczesniejsze = wpis;
     Promise.resolve()
       .then(() => window.VildaVault.getPatientVisits(wizyta.pid))
@@ -746,7 +741,7 @@
           if (ghWczesniejsze !== wpis) {
             return;
           }
-          const ids = new Set(), odciski = new Map();
+          const ids = new Set();
           (Array.isArray(rows) ? rows : []).forEach((row) => {
             const p = row && row.payload, v = p ? p.visit : null;
             if (!v || row.patientId !== wizyta.pid || !row.visitId || !row.snapshotId || v.patientId !== wizyta.pid
@@ -757,13 +752,10 @@
             p.ghTherapyPoints.forEach((pt) => {
               if (Object(pt) === pt) {
                 ids.add(String(pt.id));
-                const od = ghOdciskDanych(pt);
-                odciski.set(od, (odciski.get(od) || []).concat(String(pt.id)));
               }
             });
           });
           wpis.ids = ids;
-          wpis.odciski = odciski;
           wpis.stan = 'ok';
           ghOdswiezUsuwanieWczesniejszych();
         },

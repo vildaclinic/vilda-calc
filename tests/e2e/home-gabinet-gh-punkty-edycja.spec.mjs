@@ -322,7 +322,8 @@ test('T8 i M 4–5: powtórzony identyfikator — ostrzeżenie nad tabelą z wie
   await expect(block.locator('.vpt-ghp-status')).toBeFocused();
   const po = await frame.evaluate(() => window.VildaGhPunkty.wczytaj());
   expect(po.map(p => p.id).slice(0, 3)).toEqual(przed.map(p => p.id).slice(0, 3));
-  expect(po[3].id).not.toBe('fikc-t8-3');
+  // M 6 (uwaga przeglądu do PR #1260): nowy identyfikator pochodny — pierwotny z dopiskiem „~n1”.
+  expect(po[3].id).toBe('fikc-t8-3~n1');
   expect(new Set(po.map(p => p.id)).size).toBe(4);
   expect({ ...po[3], id: przed[3].id }).toEqual(przed[3]);
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeEnabled();

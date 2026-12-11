@@ -10,7 +10,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
-  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, openTreatment, encounter, visitRow, quiet, measure, showGhBlock
+  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, openTreatment, encounter, visitRow, quiet, measure, showGhBlock, openEdit, fill
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -89,6 +89,35 @@ for (const [opis, lista, selektor, tekst] of [
     }
   });
 }
+
+// M 6 po poprawce danych (uwaga przeglądu do PR #1260): punkt, który przy naprawie identyfikatorów dostał identyfikator
+// pochodny (fikc-nap-2~n1), dalej jest punktem z wcześniejszej wizyty także po zmianie jego dawki — „Unieważnij punkt”, nie
+// „Usuń punkt”. Do tej poprawki rozpoznawanie szło po danych punktu, więc po poprawce dawki punkt dawał się usunąć bez śladu.
+test('M 6: punkt z nowym identyfikatorem po naprawie zostaje punktem z wcześniejszej wizyty także po poprawce dawki — „Unieważnij punkt”', async ({ page }) => {
+  const lista = [POINTS[0], POINTS[1], { ...POINTS[2], id: POINTS[1].id }];
+  const { frame, id } = await setup(page, { points: lista, firstName: 'Naprawa-Tozsamosc' });
+  const visitId = await newVisit(frame, id);
+  const block = frame.locator(BLOCK);
+  await block.getByRole('button', { name: 'Napraw identyfikatory' }).click();
+  await expect(block.locator('.vpt-ghp-status')).toHaveText('Naprawiono identyfikatory: punkt 11 l. 3 mies. ma nowy identyfikator. Dane punktów się nie zmieniły.', { timeout: 20_000 });
+  const NOWY = POINTS[1].id + '~n1';
+  expect(JSON.parse(await modul(frame)).map(p => p.id)).toEqual([POINTS[0].id, POINTS[1].id, NOWY]);
+
+  let dialog = await openEdit(frame, NOWY);
+  await expect(dialog.locator('.vpt-ghp-dfoot button')).toHaveText(['Unieważnij punkt', 'Anuluj', 'Zapisz zmiany']);
+  await fill(dialog, { dawka: '1,1' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => JSON.parse(await modul(frame)).find(p => p.id === NOWY)?.doseAbs, { timeout: 20_000 }).toBe(1.1);
+
+  dialog = await openEdit(frame, NOWY);
+  await expect(dialog.locator('.vpt-ghp-dfoot button')).toHaveText(['Unieważnij punkt', 'Anuluj', 'Zapisz zmiany']);
+  await dialog.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await quiet(frame, id);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 30_000 })
+    .toEqual([POINTS[0].id, POINTS[1].id, NOWY]);
+});
 
 test.describe('telefon (390 px)', () => {
   test.use({ viewport: { width: 390, height: 844 }, hasTouch: true, isMobile: true });

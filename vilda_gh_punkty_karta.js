@@ -835,13 +835,22 @@
   function odciskDanych(p) {
     return JSON.stringify(p, Object.keys(p).filter(function (k) { return k !== 'id'; }).sort());
   }
+  // Identyfikator z naprawy (M 5–6): pierwotny identyfikator + „~n” + numer, np. „x~n1” (po kolejnej naprawie „x~n1~n1”).
+  // Pierwotny identyfikator zostaje w nowym, więc pochodzenie punktu (M 6, wczesniejszePunkty; DocPro ghZWczesniejszej)
+  // nie zależy od jego danych — poprawka dawki czy pomiaru w tej wizycie go nie zmienia. idPrzedNaprawa — identyfikator
+  // sprzed ostatniej naprawy albo null (zwykły identyfikator).
+  var ID_NAPRAWY = /^([\s\S]*?)~n\d+$/;
+  function idPrzedNaprawa(id) {
+    var m = ID_NAPRAWY.exec(String(id));
+    return m ? m[1] : null;
+  }
   // Naprawa identyfikatorów (M 5): w każdej grupie punktów o tym samym String(id), w kolejności listy, pierwszy zostaje;
-  // kolejny z danymi już widzianymi w tej grupie to dokładna kopia — znika; kolejny z innymi danymi dostaje nowy
-  // identyfikator (noweId — VildaGhPunkty.noweId; bez kolizji z identyfikatorami listy), reszta danych bez zmian, id na
+  // kolejny z danymi już widzianymi w tej grupie to dokładna kopia — znika; kolejny z innymi danymi dostaje identyfikator
+  // z naprawy (pierwotny + „~n” + najmniejszy numer bez kolizji z identyfikatorami listy), reszta danych bez zmian, id na
   // początku rekordu. Wpisy niebędące obiektem zostają na miejscu (naprawia je naprawUszkodzone). { ok (była zmiana), lista,
   // kopie: [punkt usunięty], nowe: [{ punkt (z nowym id), stareId }] }.
-  function naprawIdentyfikatory(lista, noweId) {
-    var L = Array.isArray(lista) ? lista : [], gen = typeof noweId === 'function' ? noweId : zal().A.noweId;
+  function naprawIdentyfikatory(lista) {
+    var L = Array.isArray(lista) ? lista : [];
     var zajete = Object.create(null), grupy = Object.create(null), po = [], kopie = [], nowe = [];
     obiekty(L).forEach(function (p) { zajete['#' + String(p.id)] = true; });
     L.forEach(function (p) {
@@ -850,8 +859,8 @@
       if (!grupy[k]) { grupy[k] = [od]; po.push(p); return; }
       if (grupy[k].indexOf(od) >= 0) { kopie.push(p); return; }
       grupy[k].push(od);
-      var id;
-      do { id = String(gen()); } while (zajete['#' + id]);
+      var id, n = 0;
+      do { n += 1; id = String(p.id) + '~n' + n; } while (zajete['#' + id]);
       zajete['#' + id] = true;
       var q = { id: id };
       Object.keys(p).forEach(function (x) { if (x !== 'id') q[x] = p[x]; });
@@ -1502,30 +1511,27 @@
   // Identyfikatory (String(id)) punktów z list ghTherapyPoints zapisanych wizyt pacjenta pid innych niż visitId (otwarta
   // wizyta: nowa albo edytowana). Wiersz obcy, w koszu i sama tożsamość — pomijane (jak wierszeHistorii). Punkt, którego id
   // nie ma na żadnej z nich, dodano w tej wizycie.
-  // M 6 (decyzja właściciela 2026-12-11): lista — bieżąca lista punktów. Punkt, który dostał nowy identyfikator przy „Napraw
-  // identyfikatory”, rozpoznaje się po danych: te same dane (bez id) co punkt wcześniejszej wizyty, którego identyfikator ma
-  // nadal inny punkt bieżącej listy (ten, który go zachował) — też jest z wcześniejszej wizyty (usuwa się go tylko przez
-  // „Unieważnij punkt”). Bez listy — same identyfikatory.
+  // M 6 (decyzja właściciela 2026-12-11): lista — bieżąca lista punktów. Punkt z identyfikatorem z naprawy („x~n1”,
+  // idPrzedNaprawa) jest z wcześniejszej wizyty, gdy identyfikator sprzed naprawy (także po kilku naprawach) jest na liście
+  // wcześniejszej wizyty — usuwa się go tylko przez „Unieważnij punkt”, także po poprawce jego danych w tej wizycie. Bez
+  // listy — same identyfikatory.
   function wczesniejszePunkty(wizyty, pid, visitId, lista) {
-    var byly = Object.create(null), wynik = [], odciski = Object.create(null), poDanych = Array.isArray(lista);
+    var byly = Object.create(null), wynik = [];
     (Array.isArray(wizyty) ? wizyty : []).forEach(function (row) {
       if (!wierszPacjenta(row, pid) || row.visitId === visitId || row.deletedAtISO || row.payload._visitTrashGroup
         || row.payload._visitPatientIdentityOnly === true || !Array.isArray(row.payload.ghTherapyPoints)) return;
       obiekty(row.payload.ghTherapyPoints).forEach(function (p) {
         var k = String(p.id);
         if (!byly['#' + k]) { byly['#' + k] = true; wynik.push(k); }
-        if (poDanych) { var od = '#' + odciskDanych(p); (odciski[od] = odciski[od] || []).push(k); }
       });
     });
-    if (poDanych) {
-      var naLiscie = Object.create(null), L = obiekty(lista);
-      L.forEach(function (p) { naLiscie['#' + String(p.id)] = true; });
-      L.forEach(function (p) {
-        var k = String(p.id), ids = odciski['#' + odciskDanych(p)];
-        if (byly['#' + k] || !ids || !ids.some(function (e) { return e !== k && naLiscie['#' + e]; })) return;
-        byly['#' + k] = true; wynik.push(k);
-      });
-    }
+    obiekty(lista).forEach(function (p) {
+      var k = String(p.id);
+      if (byly['#' + k]) return;
+      for (var b = idPrzedNaprawa(k); b != null; b = idPrzedNaprawa(b)) {
+        if (byly['#' + b]) { byly['#' + k] = true; wynik.push(k); return; }
+      }
+    });
     return wynik;
   }
   // V (decyzje właściciela 2026-12-10, makieta V1–V3): punkt „ta wizyta” — dodany w tej wizycie (jego id nie ma na liście
@@ -5453,6 +5459,7 @@
       kanalNaprawy: kanalNaprawy,
       naprawUszkodzone: naprawUszkodzone,
       naprawIdentyfikatory: naprawIdentyfikatory,
+      idPrzedNaprawa: idPrzedNaprawa,
       tekstNaprawy: tekstNaprawy,
       punktyPowtorzone: punktyPowtorzone,
       tekstPowtorzonych: tekstPowtorzonych,

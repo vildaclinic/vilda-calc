@@ -49998,19 +49998,25 @@ edytować ani usuwać. Napraw identyfikatory — dane punktów się nie zmienią
 mają powtórzone identyfikatory, …”); wiersze tych punktów mają pod wiekiem dopisek „ten sam identyfikator”; „Edytuj”
 nieaktywne z tym tekstem; „Dodaj punkt wsteczny” aktywny jak dotąd. „Napraw identyfikatory” (bez potwierdzenia): w każdej
 grupie punktów o jednym identyfikatorze pierwszy (kolejność zapisu listy) zostaje; późniejszy punkt o danych takich jak
-punkt już widziany w grupie — dokładna kopia — znika; punkt z innymi danymi dostaje nowy identyfikator
-(`VildaGhPunkty.noweId`, bez kolizji z listą), z identyfikatorem na początku rekordu i pozostałymi polami bez zmian.
+punkt już widziany w grupie — dokładna kopia — znika; punkt z innymi danymi dostaje nowy identyfikator pochodny:
+pierwotny identyfikator z dopiskiem „~n” i kolejną liczbą (`x` → `x~n1`, przy kolizji z listą `x~n2` …; ponowna naprawa
+punktu `x~n1` daje `x~n1~n1`), z identyfikatorem na początku rekordu i pozostałymi polami bez zmian.
 Linia stanu: „Usunięto powtórzoną kopię punktu 9 l. 0 mies. Naprawiono identyfikatory: punkt 9 l. 6 mies. ma nowy
 identyfikator. Dane punktów się nie zmieniły.” (każde zdanie tylko, gdy dotyczy; liczba mnoga: „kopie punktów …”,
 „punkty … mają nowe identyfikatory.”).
 
 **Punkt z wcześniejszej wizyty po naprawie (M 6).** Punkt, który był w zapisanej wcześniejszej wizycie, a naprawa dała mu
 nowy identyfikator, dalej liczy się jako punkt z wcześniejszej wizyty: usuwa się tylko przez „Unieważnij punkt” i nie
-dostaje odznaki „ta wizyta”. Reguła (Karta `wczesniejszePunkty(wizyty, pid, visitId, lista)`, DocPro
-`ghZWczesniejszej`): punkt listy jest z wcześniejszej wizyty, gdy jego identyfikator był na liście wcześniejszej wizyty
-albo gdy jego dane (wszystkie pola poza identyfikatorem) są takie same jak dane punktu wcześniejszej wizyty o innym
-identyfikatorze, który nadal jest na liście (ten drugi punkt — pierwotny właściciel identyfikatora). Same dane, bez
-pierwotnego punktu na liście, nie wystarczą.
+dostaje odznaki „ta wizyta”, także po późniejszej poprawce jego pomiaru, dawki czy preparatu. Reguła (Karta
+`wczesniejszePunkty(wizyty, pid, visitId, lista)` i `idPrzedNaprawa`, DocPro `ghZWczesniejszej`): punkt listy jest
+z wcześniejszej wizyty, gdy jego identyfikator albo którykolwiek identyfikator sprzed naprawy (odcinane kolejno końcówki
+„~n” z liczbą) był na liście wcześniejszej wizyty. Rozpoznanie nie zależy od danych punktu. Przykład (uwaga przeglądu do
+PR #1260): wcześniejsza wizyta ma dwa punkty `x` (10 l. 3 mies. i 11 l. 3 mies.); naprawa daje drugiemu `x~n1`;
+poprawka dawki `x~n1` z 1,0 na 1,1 mg/d → „Edytuj” dalej pokazuje „Unieważnij punkt”, a DocPro „Usuń” nieaktywny
+z dymkiem „Punkt z wcześniejszej wizyty. …” (do tej poprawki rozpoznanie szło po danych, więc po zmianie dawki punkt
+dawał się usunąć bez śladu). Przypadek ostrożny: punkt z dopiskiem „~n”, którego pierwotny identyfikator był we
+wcześniejszej wizycie, liczy się jako wcześniejszy nawet wtedy, gdy powtórzenie powstało dopiero w tej wizycie (dziś
+niemożliwe: każdy nowy punkt dostaje `noweId()`); unieważnienie zamiast usunięcia zostawia wtedy ślad, nic nie ginie.
 
 **Gdzie (M 8, M 9).** Przyciski naprawy tylko tam, gdzie „Dodaj punkt wsteczny”: Karta w Gabinecie, otwarta wizyta
 (nowa albo edycja najnowszej). W „Tylko odczyt” i w Karcie w oknie ostrzeżenia kończą się „Usuniesz go w Karcie
@@ -50035,10 +50041,13 @@ zmieniły.”; „Edytuj” aktywne.
 
 **Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` („M 1–12”: teksty słowo w słowo i formy liczby, `kanalNaprawy`,
 `naprawUszkodzone`, `naprawIdentyfikatory` — kopia, nowe id bez kolizji, trzy punkty, punkty bez id, `wczesniejszePunkty`
-z listą, „ta wizyta” i odmowa usunięcia po naprawie, `komunikatPoZmianie`);
+z listą, „ta wizyta” i odmowa usunięcia po naprawie, `idPrzedNaprawa`, „M 6 po poprawce danych” — test pada na
+rozpoznaniu po danych, `komunikatPoZmianie`);
 `tests/e2e/home-gabinet-gh-punkty-naprawa.spec.mjs` (nowa wizyta: usunięcie uszkodzonego wpisu, zapisana wizyta, bez
-notatki; „Tylko odczyt”: oba ostrzeżenia bez przycisku; telefon 390 px; DocPro: „Usuń” z dymkiem);
-`tests/e2e/home-gabinet-gh-punkty-edycja.spec.mjs` (T8: ostrzeżenie, dopiski, „Napraw identyfikatory”).
+notatki; „Tylko odczyt”: oba ostrzeżenia bez przycisku; M 6: naprawa, poprawka dawki, ponownie „Unieważnij punkt”;
+telefon 390 px; DocPro: „Usuń” z dymkiem); `tests/e2e/home-gabinet-gh-punkty-edycja.spec.mjs` (T8: ostrzeżenie,
+dopiski, „Napraw identyfikatory”, identyfikator `fikc-t8-3~n1`); `tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs`
+(DocPro w powłoce: punkt `~n1` z poprawioną dawką — „Usuń” nieaktywny jak przy punkcie z wcześniejszej wizyty).
 Wzorzec DocPro (`tests/unit/gh-punkty-siatka.test.mjs`): M 10 zmienia dokładnie 4 przypadki ścieżki Z5 („Usuń” przy
 powtórzonym id, z modułem dawki i bez) — wynik: bez zapisu, bez komunikatu, lista bez zmian; klasyfikator
 `wplywPowtorzonychId`, nowe pole wzorca `kategorieBezPowtorzonychId` (pozostałe przypadki = wynik z bazy 3855858);
