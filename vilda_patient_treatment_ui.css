@@ -1902,3 +1902,8 @@ html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-no-therapy > p { mar
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switcher-tabs { flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; }
   html.vilda-home-workspace .vhome-treatment.vpt-compact .vpt-switch { flex: 0 0 auto; }
 }
+
+/* F2 (decyzje właściciela 2026-12-10): na czas przerysowania sekcji GH po zapisie (vilda_patient_treatment_ui.js, keepGhPlace)
+   i podmiany Karty przenoszącej moduł leczenia (vilda_auth_ui.js) przewijanie strony jest natychmiastowe — przesunięcie,
+   które przeglądarka robi w trakcie, wraca w tym samym zadaniu zamiast płynnej animacji po nim. */
+html.vpt-instant-scroll, html.vpt-instant-scroll body { scroll-behavior: auto !important; }

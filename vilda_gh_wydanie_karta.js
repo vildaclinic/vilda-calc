@@ -908,6 +908,8 @@
     Promise.resolve().then(function () { if (!c.zniszczony) przywrocFokus(c); });
     return Object.freeze({
       destroy: function () { zniszcz(c); },
+      // F (2026-12-10): blok zostaje przy renderze sekcji GH gospodarza — gospodarz prosi o ponowny odczyt stanu.
+      odswiez: function () { if (!c.zniszczony) odswiez(c); },
       // Blok nie wstrzymuje przebudowy Karty (wartości i fokus wracają z pamięci); okno kontroli żyje poza blokiem.
       isEditing: function () { return false; },
       requestClose: function () { return true; }

@@ -163,7 +163,23 @@
   function ownsInline(scope, id) {
     return !!(scope && inline === scope && scope.patientId === id && scope.host.isConnected
       && scope.host === byId('vhomePatientOverview') && !scope.host.hidden
-      && statusSnapshotId(id) === scope.snapshotId && current(scope.owner));
+      && current(scope.owner) && sameVisit(scope, id));
+  }
+  // F4 (decyzje właściciela 2026-12-10): Karta należy do stanu wizyty, z którego pokazuje dane. Gdy ten stan zmieni się
+  // w obrębie tej samej wizyty — „Zakończ wizytę” zapisuje ją jako nowy stan źródłowy — Karta zostaje na miejscu i czyta się
+  // od nowa (bez „Wczytywanie karty pacjenta…”; sekcja „Leczenie” przechodzi do nowej Karty), zamiast zniknąć. Każdy, kto
+  // sprawdza Kartę (Karta, sekcja „Leczenie”, odczyty w toku), widzi to samo. Odczyt w toku przestaje się liczyć, jak przy
+  // ukryciu strony (readSeq), a po nim Karta czyta się od nowa. Inna wizyta, brak wizyty albo otwarty edytor — jak dotąd.
+  function sameVisit(scope, id) {
+    var encounter = w.VildaHomeEncounter?.state?.(id), snapshotId = encounter?.sourceSnapshotId || encounter?.snapshotId || null;
+    var visitId = encounter?.visitId || null;
+    if (snapshotId === scope.snapshotId) { scope.visitId = visitId; return true; }
+    if (!snapshotId || !visitId || visitId !== scope.visitId || w.VildaHomePatientNative?.hasOpenInlineEditor?.()) return false;
+    scope.snapshotId = snapshotId;
+    if (scope.pending) { scope.readInterrupted = true; scope.readSeq = (scope.readSeq || 0) + 1; }
+    scope.needsRead = true;
+    schedule();
+    return true;
   }
   function closeInline(force) {
     if (!inline) return true;
@@ -233,6 +249,7 @@
     var waiting = el('p', 'vhome-patient-empty', 'Wczytywanie karty pacjenta…');
     waiting.setAttribute('role', 'status'); shell.appendChild(waiting); host.replaceChildren(shell);
     inline = { host: host, shell: shell, initialStatus: waiting, owner: active, patientId: id, snapshotId: statusSnapshotId(id),
+      visitId: w.VildaHomeEncounter?.state?.(id)?.visitId || null,
       selected: options.activeTab || 'antro', focusNoteId: options.focusNoteId || null, needsRead: true, pending: false,
       workspaceHeader: options.workspaceHeader === true,
       onClose: options.onClose, onAnalysis: options.onAnalysis, showError: function () { inlineIssue(this); } };
