@@ -4,8 +4,9 @@
 // komunikat dociera do czytnika raz (F3); dodanie, poprawa, unieważnienie i usunięcie punktu, „Zapisz zmiany”, „Zakończ
 // wizytę” (F4); procesor spowolniony 4× (F5). Telefon: home-gabinet-gh-zapis-bez-migania-mobile.spec.mjs.
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
-import { test } from '../support/test-czas.mjs';
+import { expect, test } from '../support/test-czas.mjs';
 import { przygotuj, dodanie, poprawa, uniewaznienie, usuniecie, zapiszZmiany, zakonczenie } from '../support/gh-zapis-bez-migania.mjs';
+import { GH, finishVisit, quiet, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
   chwila: '2026-12-03T10:00:00Z' });
@@ -24,4 +25,22 @@ test('usunięcie punktu dodanego w tej wizycie, „Zapisz zmiany” i „Zakońc
   await usuniecie(page, frame, id, PROG);
   await zapiszZmiany(page, frame, id, PROG);
   await zakonczenie(page, frame, id, PROG);
+});
+
+// Przegląd PR #1257: blok „Dawka i wydanie leku” zostaje przy „Zakończ wizytę” (ten sam element), a masę podpisuje datą
+// zakończonej wizyty — kontekst bloku czyta datę pokazanej wizyty na bieżąco, nie z chwili montażu.
+test('„Zakończ wizytę” w zakładce „Wydanie leku”: blok zostaje i podpisuje masę datą zakończonej wizyty', async ({ page }) => {
+  const { frame, id } = await przygotuj(page, 'Migotanie-Wydanie');
+  await showGhBlock(frame, 'Wydanie leku');
+  const blok = frame.locator(`${GH} .vpt-gw`);
+  const data = await frame.evaluate(patientId => {
+    const [r, m, d] = String(window.VildaHomeEncounter.state(patientId).date).slice(0, 10).split('-');
+    return `${d}.${m}.${r}`;
+  }, id);
+  await expect(blok).toContainText(`Masa 47,6 kg · pomiar z tej wizyty (${data})`);
+  await blok.evaluate(node => { node.__fmTenSam = true; });
+  await finishVisit(frame, id);
+  await quiet(frame, id);
+  await expect(blok).toContainText(`Masa 47,6 kg · pomiar z wizyty ${data}`, { timeout: 30_000 });
+  expect(await blok.evaluate(node => node.__fmTenSam === true), 'blok zachowany (F1)').toBe(true);
 });

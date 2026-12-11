@@ -243,6 +243,10 @@ przebudowuje Kartę kilka razy. Sekcja „Leczenie” nie jest przy tym budowana
   (`visitId`). Karta Gabinetu (`vilda_home_patient.js`, `ownsInline` → `sameVisit`) zostaje wtedy na miejscu i czyta się od
   nowa, zamiast zniknąć z „Wczytywanie karty pacjenta…”; moduł leczenia przechodzi do nowej Karty jak przy każdej
   przebudowie. Inna wizyta, brak wizyty albo otwarty edytor — jak dotąd.
+- **Kontekst zachowanych bloków czyta się na bieżąco.** Bloki „Punkty leczenia” i „Dawka i wydanie leku” zostają przy
+  przeniesieniu modułu do nowej Karty, więc ich kontekst (`ghPointsContext`, `ghWydanieContext`) czyta to, co nowa Karta
+  może zmienić — etykietę pacjenta, układ zakładek i datę pokazanej wizyty — w chwili użycia, nie montażu. Po „Zakończ
+  wizytę” blok dawki podpisuje więc masę datą zakończonej wizyty i bierze jej stan „Tylko odczyt”, nie poprzedniej.
 - **Plakietka „ta wizyta” zostaje przez zapis.** W trakcie zapisu wizyty formularz bywa chwilowo niegotowy, a Gabinet
   przez ok. 250 ms nie potwierdza otwartej wizyty (wiązanie zablokowane). Blok bierze wtedy do samego wyglądu (plakietka,
   ostrzeżenie o innym pomiarze, dymek zajętego miesiąca) ostatni gotowy pomiar tej samej wizyty (`pomiarDoWidoku`,

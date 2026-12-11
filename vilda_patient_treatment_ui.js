@@ -1013,12 +1013,15 @@
     if (view && view.gh) { view.gh.pointsView = null; view.gh.pointsSlot = null; }
     if (points) { try { points.destroy(); } catch (_) { /* The block clears itself on its next guard. */ } }
   }
+  // F (przegląd PR #1257): blok zostaje przy przeniesieniu modułu do nowej Karty (adopt), więc to, co nowa Karta może zmienić
+  // (etykieta pacjenta, układ zakładek, data pokazanej wizyty — np. po „Zakończ wizytę”), kontekst czyta na bieżąco.
+  function ghPatientLabel(view) { return typeof view.options.patientLabel === 'string' ? view.options.patientLabel : ''; }
   function ghPointsContext(view) {
     return Object.freeze({
       patientId: view.patientId,
-      patientLabel: typeof view.options.patientLabel === 'string' ? view.options.patientLabel : '',
+      get patientLabel() { return ghPatientLabel(view); },
       presentation: view.options.cardPresentation === 'gabinet' ? 'gabinet' : 'okno',
-      zakladka: !!(view.gh && view.gh.tabbed),
+      get zakladka() { return !!(view.gh && view.gh.tabbed); },
       points: function () { return ghPoints(view); },
       captureVisitBinding: function (id) { return current(view) && typeof view.options.captureVisitBinding === 'function' ? view.options.captureVisitBinding(id) || null : null; },
       isCurrent: function () { return current(view) && !!view.gh && view.phase === 'ready'; },
@@ -1106,10 +1109,10 @@
   function ghWydanieContext(view) {
     return Object.freeze({
       patientId: view.patientId,
-      patientLabel: typeof view.options.patientLabel === 'string' ? view.options.patientLabel : '',
+      get patientLabel() { return ghPatientLabel(view); },
       presentation: view.options.cardPresentation === 'gabinet' ? 'gabinet' : 'okno',
-      shownDate: view.gh ? view.gh.date : '',
-      zakladka: !!(view.gh && view.gh.tabbed),
+      get shownDate() { return view.gh ? view.gh.date : ''; },
+      get zakladka() { return !!(view.gh && view.gh.tabbed); },
       points: function () { return ghPoints(view); },
       isCurrent: function () { return current(view) && !!view.gh && view.phase === 'ready'; },
       onDialog: function (dialog, metadata) { return typeof view.options.onDialog === 'function' ? view.options.onDialog(dialog, metadata) : null; },
