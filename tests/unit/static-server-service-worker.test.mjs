@@ -9,7 +9,7 @@ import { afterEach, describe, expect, it } from 'vitest';
 const ROOT = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const SCRIPT = 'tests/support/static-server.mjs';
 const EXPECTED_PATHS = [
-  '/vilda_ui_intents.js', '/vilda_przerwana_praca.js',
+  '/inter-font.css', '/vilda_ui_intents.js', '/vilda_przerwana_praca.js',
   '/vilda_patient_record_crypto.js', '/vilda_patient_record_history.js', '/vilda_sync_epoch.js', '/vilda_epoch_sync.js', '/vilda_spreadsheet_export.js',
   '/vilda_docpro_visit_guard.js',
   '/vilda_visit_context.js', '/vilda_visit_history_ui.js', '/vilda_visit_history_ui.css',

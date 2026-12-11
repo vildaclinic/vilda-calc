@@ -15,7 +15,7 @@ const contentTypes = new Map([
 // Każdy test ma własne źródło i własny stan wdrożenia. Service worker zachowuje
 // pełny produkcyjny precache oraz logikę install/activate/fetch; zmienia się
 // wyłącznie numer wersji, tak jak przy publikacji kolejnej wersji aplikacji.
-export async function startPwaUpdateServer() {
+export async function startPwaUpdateServer({ initialWorker } = {}) {
   const source = fs.readFileSync(path.join(root, 'service-worker-kalorii.js'), 'utf8');
   const version = /const SW_VERSION = '([^']+)';/u.exec(source)?.[1];
   if (!version) throw new Error('Nie znaleziono produkcyjnej wersji SW');
@@ -28,7 +28,8 @@ export async function startPwaUpdateServer() {
         'Cache-Control': 'no-store', 'Content-Type': contentTypes.get('.js'),
         'Service-Worker-Allowed': '/',
       });
-      response.end(source.replace(/const SW_VERSION = '[^']+';/u,
+      const worker = deployment === 1 && initialWorker ? initialWorker : source;
+      response.end(worker.replace(/const SW_VERSION = '[^']+';/u,
         `const SW_VERSION = '${currentVersion()}';`));
       return;
     }
@@ -58,7 +59,7 @@ export async function startPwaUpdateServer() {
     deployNextVersion() { deployment += 1; return this.cacheName(); },
     close: () => new Promise((resolve, reject) => {
       server.close(error => (error ? reject(error) : resolve()));
-      server.closeIdleConnections();
+      server.closeAllConnections();
     }),
   };
 }

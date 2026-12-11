@@ -6,8 +6,8 @@
     script-src  'self' 'unsafe-inline'
                 https://cdnjs.cloudflare.com
                 https://cdn.jsdelivr.net;
-    style-src   'self' 'unsafe-inline' https://fonts.googleapis.com;
-    font-src    'self' https://fonts.gstatic.com data:;
+    style-src   'self' 'unsafe-inline';
+    font-src    'self' data:;
     img-src     'self' data: blob: https:;
     connect-src 'self'
                 https://vilda-sync.maciej-4b9.workers.dev
@@ -78,9 +78,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="pwa-icons/icon-48x48.png">
   <link rel="icon" type="image/png" sizes="96x96" href="pwa-icons/icon-96x96.png">
   <title>Vilda — aplikacja</title>
-  <link rel="preconnect" href="https://fonts.googleapis.com">
-  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet" media="print" onload="this.media='all'"/><noscript><link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600&display=swap" rel="stylesheet"/></noscript>
+  <link href="inter-font.css?v=1" rel="stylesheet" integrity="sha384-fjXVFI3skLQcJfgfmUEJCwXCJzYNB14UCR/HH8do4SxVVRX2T3kSWHdWtzXDZI80">
   <link href="ios26-v2.css?v=27" rel="stylesheet">
   <link href="style.css?v=100" rel="stylesheet">
   <link href="sidebar.css" rel="stylesheet">
