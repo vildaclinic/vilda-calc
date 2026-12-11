@@ -752,8 +752,8 @@
   "sha256": "e3393a412e2478ef25a59a244e7228a789756d726813fde5cf7b974745e00bbd"
  },
  "gh_therapy_monitor.js": {
-  "v": 76,
-  "sha256": "6f0f7aa57499902f505bac292ad553b8f924d255d0f405fe8adcabf0e320062c"
+  "v": 77,
+  "sha256": "00a70de0589b75949651debd00f74f111f010d2ee0882eca4dfeae12ad949d75"
  },
  "gh_therapy_segments.js": {
   "v": 7,
@@ -1512,16 +1512,16 @@
   "sha256": "a392d978cea2fc9ee92bd758a376cb0eb17f34365244972fb0fb3f5ceb84d4a9"
  },
  "vilda_gh_punkt_z_wiersza.js": {
-  "v": 10,
-  "sha256": "9679c5464e427ffaa8cea6c909924db98e84a6a5984daaf69ba4cfeff0eec441"
+  "v": 11,
+  "sha256": "b1b5a9bffed742206fc5d7ca97c2215cccb28a3e006b71bf6b7c538c9c64555e"
  },
  "vilda_gh_punkty.js": {
   "v": 9,
   "sha256": "855bd47b5422acf7a6794125dbec53b3ddc8e5bcdb72ed28c5fb280b4b95497a"
  },
  "vilda_gh_punkty_karta.js": {
-  "v": 11,
-  "sha256": "5dd9396a6dda3645cc8b336240583fa3a552b0d0933a447e85deece3b84d1927"
+  "v": 12,
+  "sha256": "175036037633812ee665d9a18c59c4bfc61dcea6459d7419c5719e18c7229a9c"
  },
  "vilda_gh_response_b64.js": {
   "v": 3,
@@ -2036,12 +2036,12 @@
   "sha256": "6c6301404ebc85daac4eafee80d5089bc048f5a67a1471b98f4263d8f3d90e16"
  },
  "vilda_patient_treatment_ui.css": {
-  "v": 15,
-  "sha256": "6e49eba872e86e0d9707d98a86681e5053247207530c23f88aa2202010baed7c"
+  "v": 16,
+  "sha256": "3f38738ddee5ceb6fe278cfc71f54a18fa8b94d86ffe675f6bc78e35647c07ca"
  },
  "vilda_patient_treatment_ui.js": {
-  "v": 24,
-  "sha256": "0af40a0b0b291dfb6c69c4df82dedd6052f450546ce376b9f2aee9ec286aa6f2"
+  "v": 25,
+  "sha256": "000ed2f19ac49ed3d71c995e25df0d73b3fc45f3f86dd93b4e3732f90e02af9c"
  },
  "vilda_patients_list.css": {
   "v": 16,

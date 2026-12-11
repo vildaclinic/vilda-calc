@@ -282,7 +282,7 @@ test('edycja najnowszej wizyty: punkt wsteczny i edycja punktu — jeden zapis w
   }
 });
 
-test('T8: powtórzony identyfikator — ostrzeżenie nad tabelą, „Edytuj” nieaktywne z opisem, wsteczny aktywny; identyfikator z cudzysłowem nie psuje fokusu', async ({ page }) => {
+test('T8 i M 4–5: powtórzony identyfikator — ostrzeżenie nad tabelą z wiekami obu punktów, „Edytuj” nieaktywne z opisem, wsteczny aktywny, „Napraw identyfikatory” daje punktowi nowy identyfikator; identyfikator z cudzysłowem nie psuje fokusu', async ({ page }) => {
   const list = [point('fikc-t8-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-"t8"[2]', 'continue', 10, 3, 29, 136, 0.9),
     point('fikc-t8-3', 'continue', 11, 3, 33, 142, 1.0)];
   const { frame, id } = await setup(page, { points: list, firstName: 'Edycja-Dubel' });
@@ -297,15 +297,36 @@ test('T8: powtórzony identyfikator — ostrzeżenie nad tabelą, „Edytuj” n
   await frame.evaluate(p => { const A = window.VildaGhPunkty; A.zapisz(A.wczytaj().concat([p])); },
     point('fikc-t8-3', 'continue', 12, 3, 38, 149, 1.1));
   const block = frame.locator(BLOCK);
-  const T8 = 'Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.';
+  // M 4 (makieta M3): ostrzeżenie wymienia oba punkty, wiersze mają dopisek, pod ostrzeżeniem „Napraw identyfikatory”.
+  const T8 = 'Dwa punkty na liście (12 l. 3 mies. i 11 l. 3 mies.) mają ten sam identyfikator, więc nie da się ich bezpiecznie edytować ani usuwać. Napraw identyfikatory — dane punktów się nie zmienią.';
   await expect(block.locator('[data-gh-points-duplicate-id]')).toHaveText(T8);
   await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) {
     await expect(edit).toBeDisabled();
     await expect(edit).toHaveAccessibleDescription(T8);
   }
+  await expect(block.locator('tbody tr[data-gh-point-duplicate] .vpt-ghp-dup')).toHaveText(['ten sam identyfikator', 'ten sam identyfikator']);
   // Ostrzeżenie stoi nad tabelą.
   expect(await block.evaluate(node => node.querySelector('[data-gh-points-duplicate-id]').compareDocumentPosition(node.querySelector('table')) & Node.DOCUMENT_POSITION_FOLLOWING)).toBeTruthy();
+
+  // M 5: punkt z innymi danymi dostaje nowy identyfikator; dane punktów i kolejność bez zmian; bez notatki w Notatkach (M 7).
+  const przed = await frame.evaluate(() => window.VildaGhPunkty.wczytaj());
+  const fix = block.getByRole('button', { name: 'Napraw identyfikatory' });
+  await expect(fix).toBeEnabled();
+  await fix.click();
+  await expect(block.locator('.vpt-ghp-status')).toHaveText('Naprawiono identyfikatory: punkt 12 l. 3 mies. ma nowy identyfikator. Dane punktów się nie zmieniły.', { timeout: 20_000 });
+  await expect(block.locator('[data-gh-points-duplicate-id]')).toHaveCount(0);
+  await expect(block.locator('tbody tr[data-gh-point-duplicate]')).toHaveCount(0);
+  await expect(block.getByRole('button', { name: 'Napraw identyfikatory' })).toHaveCount(0);
+  // Przycisk zniknął — fokus na linii stanu.
+  await expect(block.locator('.vpt-ghp-status')).toBeFocused();
+  const po = await frame.evaluate(() => window.VildaGhPunkty.wczytaj());
+  expect(po.map(p => p.id).slice(0, 3)).toEqual(przed.map(p => p.id).slice(0, 3));
+  expect(po[3].id).not.toBe('fikc-t8-3');
+  expect(new Set(po.map(p => p.id)).size).toBe(4);
+  expect({ ...po[3], id: przed[3].id }).toEqual(przed[3]);
+  for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeEnabled();
+  expect(await frame.evaluate(async patientId => (await window.VildaVault.listPatientNotesForPatient(patientId)).length, id), 'M 7: bez notatki').toBe(0);
 });
 
 for (const tryb of ['new', 'edit']) {

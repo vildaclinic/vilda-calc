@@ -640,6 +640,24 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   wsteczna sprzed Włączenia dalej przyjmowana — ograniczenie (13) z 2026-12-04). Wykonanie: `vilda_gh_punkty_karta.js`
   (`DECYZJE.pierwszyPunktKontynuacja`, `kursBezWlaczenia`), `vilda_patient_treatment_ui.css`,
   `vilda_home_patient_native.js` (fokus po przebudowie); `docs/clinical/ALGORITHMS.md`, P-GH-PIERWSZA-KONTYNUACJA.
+  **M — naprawa uszkodzonych punktów w Karcie (decyzje właściciela 2026-12-11, „M 1–12 według rekomendacji”; makieta
+  etapu 4c, plansze M1–M5):** Karta nie odsyła już z naprawą listy do DocPro. Uszkodzony wpis bez danych: pod
+  ostrzeżeniem przycisk „Usuń uszkodzony wpis” („Usuń uszkodzone wpisy (n)”) (1), jedno kliknięcie bez paska
+  potwierdzenia (2), linia „Usunięto 1 uszkodzony wpis bez danych. Pozostałe punkty się nie zmieniły.”, przyciski od
+  razu aktywne (3). Powtórzony identyfikator: ostrzeżenie wymienia oba punkty („Dwa punkty na liście (9 l. 6 mies.
+  i 9 l. 0 mies.) mają ten sam identyfikator, więc nie da się ich bezpiecznie edytować ani usuwać. Napraw
+  identyfikatory — dane punktów się nie zmienią.”), wiersze mają dopisek „ten sam identyfikator”, pod ostrzeżeniem
+  „Napraw identyfikatory” (4); naprawa: dokładna kopia innego punktu znika, punkt z innymi danymi dostaje nowy
+  identyfikator, dane żadnego punktu się nie zmieniają (5); punkt z nowym identyfikatorem, który był w zapisanej
+  wcześniejszej wizycie, dalej liczy się jako punkt z wcześniejszej wizyty (usuwa się tylko przez „Unieważnij punkt”) —
+  rozpoznanie po danych punktu (6); obie naprawy bez notatki w Notatkach (7); naprawa tam, gdzie „Dodaj punkt
+  wsteczny” (otwarta wizyta w Gabinecie), poza nią ostrzeżenie mówi, gdzie naprawić (8); dymki przycisków i panel
+  „Zapisz jako punkt leczenia GH” na Starcie wskazują Kartę zamiast „Naprawa: DocPro → …” (9); DocPro: „Usuń” punktów
+  z powtórzonym identyfikatorem nieaktywny z dymkiem „Dwa punkty mają ten sam identyfikator — napraw je w Karcie
+  pacjenta.” (10); telefon jak M2–M3 (11); jeden PR (12). Wykonanie: `vilda_gh_punkty_karta.js` (`naprawListe`,
+  `naprawUszkodzone`, `naprawIdentyfikatory`, `kanalNaprawy`, `wczesniejszePunkty` z listą), `vilda_gh_punkt_z_wiersza.js`
+  (`TEKSTY.naprawa`), `gh_therapy_monitor.js` (M 6, M 10), `vilda_patient_treatment_ui.css`;
+  `docs/clinical/ALGORITHMS.md`, P-GH-NAPRAWA.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.

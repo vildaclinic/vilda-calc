@@ -60,7 +60,9 @@
     odswiez: 'Nie zapisano: aplikacja nie wczytała się w całości. Odśwież stronę i spróbuj ponownie.',
     bladZapisu: 'Nie zapisano punktu leczenia: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.',
     pomiarZmieniony: 'Pomiar w wierszu się zmienił. Sprawdź dane w panelu i zapisz ponownie.',
-    naprawa: ' Naprawa: DocPro → Monitorowanie leczenia GH.'
+    // Droga naprawy uszkodzonych wpisów listy (decyzja właściciela M 9, 2026-12-11): Karta pacjenta w Gabinecie, w otwartej
+    // wizycie („Usuń uszkodzony wpis” pod ostrzeżeniem); n — liczba wpisów (go / je). Dawniej: „Naprawa: DocPro → …”.
+    naprawa: function (n) { return ' Usuniesz ' + (Number(n) === 1 ? 'go' : 'je') + ' w Karcie pacjenta w Gabinecie, w otwartej wizycie.'; }
   });
 
   function domyslneZrodlo(wiek) {
@@ -634,7 +636,7 @@
     if (!A || !gotowe()) { pokazBlad(p, TEKSTY.odswiez); return; }
     var L = A.wczytaj();
     var uszk = A.uszkodzone(L).length;
-    if (uszk) { pokazBlad(p, A.komunikatyUszkodzonych(uszk).tresc + TEKSTY.naprawa); return; }
+    if (uszk) { pokazBlad(p, A.komunikatyUszkodzonych(uszk).tresc + TEKSTY.naprawa(uszk)); return; }
     var pomiar = pomiarWiersza(wartosciWiersza(r));
     // Zapis = pomiar pokazany w panelu. Wiersz zmieniony bez zdarzenia (albo w tej samej klatce co klik): odśwież
     // panel i poproś o ponowny zapis, zamiast zapisać wartości, których lekarz nie widział.

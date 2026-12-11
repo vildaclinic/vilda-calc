@@ -677,7 +677,41 @@
   const GH_WCZESNIEJSZY_POWOD = 'Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie pacjenta: Edytuj › Unieważnij punkt.';
   const GH_WCZESNIEJSZY_ODMOWA = 'Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go w Karcie pacjenta (Edytuj › Unieważnij punkt).';
   const GH_WCZESNIEJSZY_BLAD = 'Nie usunięto: nie udało się sprawdzić, z której wizyty jest punkt. Spróbuj ponownie.';
-  let ghWczesniejsze = null; // { klucz: 'pacjent|wizyta', stan: 'czeka' | 'ok' | 'blad', ids: Set }
+  /* Decyzja właściciela M 10 (2026-12-11): dwa punkty o tym samym identyfikatorze — „Usuń” w jednym wierszu usuwał oba
+     (filtr po id). „Usuń” takich punktów nieaktywny z dymkiem (w każdym kontekście DocPro, także bez otwartej wizyty);
+     naprawa — „Napraw identyfikatory” w Karcie pacjenta (decyzje M 4–5). Poza tym DocPro bez zmian. */
+  const GH_POWTORZONE_POWOD = 'Dwa punkty mają ten sam identyfikator — napraw je w Karcie pacjenta.';
+  const GH_POWTORZONE_ODMOWA = 'Nie usunięto: dwa punkty mają ten sam identyfikator — napraw je w Karcie pacjenta.';
+  let ghWczesniejsze = null; // { klucz: 'pacjent|wizyta', stan: 'czeka' | 'ok' | 'blad', ids: Set, odciski: Map }
+  // Identyfikatory (String) powtórzone na liście punktów (wpisy niebędące obiektem pomijane).
+  function ghPowtorzoneIds() {
+    const ile = new Map();
+    validTherapyPoints().forEach((pt) => {
+      const k = String(pt.id);
+      ile.set(k, (ile.get(k) || 0) + 1);
+    });
+    return new Set([...ile].filter(([, n]) => n > 1).map(([k]) => k));
+  }
+  // Dane punktu bez identyfikatora (klucze posortowane) — jak odciskDanych w vilda_gh_punkty_karta.js.
+  function ghOdciskDanych(pt) {
+    return JSON.stringify(pt, Object.keys(pt).filter((k) => k !== 'id').sort());
+  }
+  /* M 6: punkt z wcześniejszej wizyty — jego id jest na liście wcześniejszej wizyty albo (po „Napraw identyfikatory” w Karcie)
+     ma te same dane co punkt wcześniejszej wizyty, którego id ma nadal inny punkt bieżącej listy (ta sama reguła co Karta,
+     VildaGhPunktyKarta.model.wczesniejszePunkty z listą). */
+  function ghZWczesniejszej(wpis, id) {
+    const k = String(id);
+    if (wpis.ids.has(k)) {
+      return true;
+    }
+    const lista = validTherapyPoints(), pt = lista.find((x) => String(x.id) === k);
+    const ids = pt && wpis.odciski ? wpis.odciski.get(ghOdciskDanych(pt)) : null;
+    if (!ids) {
+      return false;
+    }
+    const naLiscie = new Set(lista.map((x) => String(x.id)));
+    return ids.some((e) => e !== k && naLiscie.has(e));
+  }
   function ghWizytaOtwarta() {
     if (!GH_UNIEWAZNIANIE_WCZESNIEJSZYCH) {
       return null;
@@ -703,7 +737,7 @@
     // Odczyt od nowa tej samej wizyty (zapis, zmiana stanu wizyty) zostawia do odpowiedzi poprzedni wynik — bez mignięcia
     // dymków; błąd ponownego odczytu go nie kasuje (jak „Najnowsza wizyta” w Karcie, vilda_gh_punkty_karta.js).
     const stary = ghWczesniejsze && ghWczesniejsze.klucz === klucz && ghWczesniejsze.stan === 'ok' ? ghWczesniejsze : null;
-    const wpis = { klucz, stan: stary ? 'ok' : 'czeka', ids: stary ? stary.ids : new Set() };
+    const wpis = { klucz, stan: stary ? 'ok' : 'czeka', ids: stary ? stary.ids : new Set(), odciski: stary ? stary.odciski : new Map() };
     ghWczesniejsze = wpis;
     Promise.resolve()
       .then(() => window.VildaVault.getPatientVisits(wizyta.pid))
@@ -712,7 +746,7 @@
           if (ghWczesniejsze !== wpis) {
             return;
           }
-          const ids = new Set();
+          const ids = new Set(), odciski = new Map();
           (Array.isArray(rows) ? rows : []).forEach((row) => {
             const p = row && row.payload, v = p ? p.visit : null;
             if (!v || row.patientId !== wizyta.pid || !row.visitId || !row.snapshotId || v.patientId !== wizyta.pid
@@ -723,10 +757,13 @@
             p.ghTherapyPoints.forEach((pt) => {
               if (Object(pt) === pt) {
                 ids.add(String(pt.id));
+                const od = ghOdciskDanych(pt);
+                odciski.set(od, (odciski.get(od) || []).concat(String(pt.id)));
               }
             });
           });
           wpis.ids = ids;
+          wpis.odciski = odciski;
           wpis.stan = 'ok';
           ghOdswiezUsuwanieWczesniejszych();
         },
@@ -746,7 +783,7 @@
       return false;
     }
     const wpis = ghWczesniejszeWizyty(wizyta, false);
-    if (wpis.stan === 'ok' && !wpis.ids.has(String(id))) {
+    if (wpis.stan === 'ok' && !ghZWczesniejszej(wpis, id)) {
       return false;
     }
     if (wpis.stan !== 'ok') {
@@ -776,6 +813,7 @@
   }
   function ghZdejmijDymek(btn) {
     const wrap = btn.parentNode;
+    btn.removeAttribute('data-gh-powtorzone');
     if (btn.hasAttribute('data-gh-wczesniejszy')) {
       btn.removeAttribute('data-gh-wczesniejszy');
       btn.removeAttribute('aria-describedby');
@@ -795,9 +833,15 @@
       return;
     }
     const wizyta = ghWizytaOtwarta(), wpis = wizyta ? ghWczesniejszeWizyty(wizyta, false) : null;
-    tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn) => {
+    const powtorzone = ghPowtorzoneIds();
+    // M 10: powtórzony identyfikator — w każdym kontekście (przed powodem „z wcześniejszej wizyty”: najpierw naprawa listy).
+    // Atrybut data-gh-wczesniejszy oznacza „Usuń” nieaktywny z dymkiem (klik pokazuje dymek) dla obu powodów.
+    tbody.querySelectorAll('.delete-gh-pt-btn').forEach((btn, i) => {
       const id = btn.getAttribute('data-id');
-      if (!wpis || wpis.stan !== 'ok' || !wpis.ids.has(String(id))) {
+      const powtorzony = powtorzone.has(String(id));
+      const powod = powtorzony ? GH_POWTORZONE_POWOD
+        : (wpis && wpis.stan === 'ok' && ghZWczesniejszej(wpis, id) ? GH_WCZESNIEJSZY_POWOD : null);
+      if (!powod) {
         ghZdejmijDymek(btn);
         return;
       }
@@ -811,11 +855,21 @@
         const tip = document.createElement('span');
         tip.className = 'gh-tip';
         tip.setAttribute('role', 'tooltip');
-        tip.id = 'ghWczesniejszyTip-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_');
-        tip.textContent = GH_WCZESNIEJSZY_POWOD;
         wrap.appendChild(tip);
       }
       const tipEl = wrap.querySelector('.gh-tip');
+      // Powtórzony identyfikator: dwa dymki — numer wiersza w id elementu (aria-describedby wskazuje własny dymek); id
+      // ustawiany przy każdym odświeżeniu, bo powód może zmienić się z „wcześniejszej wizyty” na powtórzony identyfikator.
+      const tipId = 'ghWczesniejszyTip-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_') + (powtorzony ? '-' + i : '');
+      if (tipEl && tipEl.id !== tipId) {
+        tipEl.id = tipId;
+      }
+      if (tipEl && tipEl.textContent !== powod) {
+        tipEl.textContent = powod;
+      }
+      if (powtorzony !== btn.hasAttribute('data-gh-powtorzone')) {
+        btn.toggleAttribute('data-gh-powtorzone', powtorzony);
+      }
       if (btn.getAttribute('aria-disabled') !== 'true') {
         btn.setAttribute('aria-disabled', 'true');
       }
@@ -1128,6 +1182,11 @@
       }
       /* P-GH-PUNKTY-USZKODZONE */
       if (blockIfDamagedPoints(pointsApi)) {
+        return;
+      }
+      /* M 10: filtr po id usunąłby oba punkty o tym samym identyfikatorze. */
+      if (ghPowtorzoneIds().has(String(id))) {
+        showInfoOverlay(GH_POWTORZONE_ODMOWA);
         return;
       }
       /* P-GH-UNIEWAZNIENIE: także po potwierdzeniu (wizyta mogła się otworzyć, gdy okno potwierdzenia było na ekranie). */
