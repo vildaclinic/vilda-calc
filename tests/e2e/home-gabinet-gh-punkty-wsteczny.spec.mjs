@@ -9,7 +9,7 @@ import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
   BLOCK, DIALOG, GH, HEADER, NATIVE, TREATMENT, quiet, measure, point, setup, newVisit, openTreatment, encounter, visitRows, visitRow, watchStates, seenStates,
   startDeliveryLog, deliveries, fill, fieldValues, invalidFields, openRetro, working, watchBlock, blockLog, comparison,
-  showSavedVisit, correctInVault, historyRows, copies, editVisitFromHeader
+  showSavedVisit, correctInVault, historyRows, copies, editVisitFromHeader, addVisitPoint
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -125,7 +125,7 @@ test('nowa wizyta: okno R9 z tekstami otwartej wizyty, „20,1”/„117,5” �
   expect(saved.points[5]).toMatchObject({ type: 'continue', age: [8, 6], weight: 20.6, height: 119, doseAbs: 0.5 });
   await page.waitForTimeout(1_500);
   expect((await visitRow(frame, id, visitId)).rev, 'jeden zapis wizyty').toBe(0);
-  const message = 'Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 8 l. 6 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.';
+  const message = 'Zapisano 2 punkty leczenia (ostatni: „Kontynuacja leczenia”, 8 l. 6 mies.). Wskaźniki przeliczone.';
   await expect(block.locator('.vpt-ghp-status')).toHaveText(message);
   await page.waitForTimeout(8_000);
   expect(await deliveries(frame, message), 'komunikat T11 dociera raz').toHaveLength(1);
@@ -199,12 +199,12 @@ test('walidacja przy kliknięciu: wszystkie złe pola naraz z aria-invalid (tak�
   expect(after.slice(0, before.length).map(p => p[0])).toEqual(before);
   expect(after.slice(before.length).map(p => p.slice(1))).toEqual([['continue', 12, 3]]);
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(after.length);
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (12 l. 3 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (12 l. 3 mies., 1,1 mg/d). Wskaźniki przeliczone.');
 });
 
 test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczny” i „Edytuj” aktywne, notka R5 dosłownie, bez linków wizyty (decyzja właściciela 2026-12-05); okno R9 z tekstami „Tylko odczyt”', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wsteczny-Odczyt' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wsteczny-Odczyt', kanalPoprawki: true });
   const before = await visitRows(frame, id);
   await openTreatment(frame);
   const block = frame.locator(BLOCK);
@@ -216,9 +216,10 @@ test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczn
   await expect(add).toBeDisabled();
   const note = 'Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie. Punkt wsteczny i edycję możesz zrobić teraz.';
   await expect(add).toHaveAccessibleDescription(note);
-  await expect(block.locator('.vpt-ghp-note > span')).toHaveText(note);
-  // Bez „Nowa wizyta” i „Edytuj wizytę z …” w notce — te działania są w nagłówku Gabinetu (odstępstwo od R5, 2026-12-05).
-  await expect(block.locator('.vpt-ghp-note').getByRole('button')).toHaveCount(0);
+  // Powód w dymku przycisku (decyzja właściciela 2026-12-08, bez notki w bloku).
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText(note);
+  // Bez „Nowa wizyta” i „Edytuj wizytę z …” w powodzie — te działania są w nagłówku Gabinetu (odstępstwo od R5, 2026-12-05).
+  await expect(block.locator('.vpt-ghp-tip').getByRole('button')).toHaveCount(0);
   await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(block.locator('tbody [data-treatment-action="gh-edit"]')).toHaveCount(3);
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeEnabled();
@@ -260,8 +261,10 @@ test('pacjent bez punktów (R6): bez „Dodaj punkt wsteczny” i bez „Edytuj�
 });
 
 test('szerokości komputera 1440/1280/1024/820 px: tabela z szóstą kolumną „Edytuj” (każda komórka w jednej linii, także z plakietką „ta wizyta”) albo lista dwuliniowa z „Edytuj” na końcu drugiej linii; okno R9 w ekranie, bez przewijania w bok', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: [...POINTS, point('fikc-wst-tw', 'continue', 13, 5, 47.6, 160.4, 1.2)], firstName: 'Wsteczny-Szerokosci' });
+  // Reguła V (2026-12-10): plakietka „ta wizyta” tylko przy punkcie dodanym w tej wizycie — punkt 13;5 dodany oknem Karty.
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wsteczny-Szerokosci' });
   await newVisit(frame, id);
+  await addVisitPoint(frame, '1,2');
   const block = frame.locator(BLOCK);
   await expect(block.locator('tbody tr.is-this-visit')).toHaveCount(1);
   const layout = () => block.evaluate(node => {
@@ -317,7 +320,7 @@ const STARSZE = [['2024-06-17', 11, 143, 36, 2], ['2025-06-17', 12, 150, 41, 3]]
 
 test('„Tylko odczyt” (5a): „Zapisz i dodaj kolejny” ×2 i „Zamknij” → dwie poprawki w miejscu najnowszej wizyty (ten sam zapis, rewizja +2, bez nowej wizyty); status w oknie i T11 raz; przeładowanie widoku z aria-busy: nowa lista, „Edytuj wizytę z …” i porównanie w Analizie działają', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Wsteczny', older: STARSZE });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Wsteczny', older: STARSZE, kanalPoprawki: true });
   const before = await visitRows(frame, id);
   expect(before).toHaveLength(3);
   const latest = before[0];
@@ -373,7 +376,7 @@ test('„Tylko odczyt” (5a): „Zapisz i dodaj kolejny” ×2 i „Zamknij” 
   expect((await deliveries(frame, 'Odświeżam widok wizyty…')).length, 'status przeładowania najwyżej raz').toBeLessThanOrEqual(1);
   // Karta z nową listą (6 punktów), formularz po przeładowaniu ma nową listę; stan 5a (najnowsza = pokazana).
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points-state', '5');
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('6 · najnowsze na górze');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('6 punktów leczenia · najnowsze na górze');
   expect(await working(frame)).toEqual([...POINTS.map(p => p.id), rows[0].points[4].id, rows[0].points[5].id]);
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled();
   expect((await visitRows(frame, id)).length, 'bez nowej wizyty').toBe(3);
@@ -387,11 +390,11 @@ test('„Tylko odczyt” (5a): „Zapisz i dodaj kolejny” ×2 i „Zamknij” 
 });
 
 test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji w sejfie — inna karta albo urządzenie) i 5e (błąd odczytu najnowszej) — wsteczny i „Edytuj” nieaktywne z powodem w notce', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Stany', older: STARSZE });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Stany', older: STARSZE, kanalPoprawki: true });
   const [latest, older] = await visitRows(frame, id);
   const block = frame.locator(BLOCK);
   const retro = block.getByRole('button', { name: 'Dodaj punkt wsteczny' });
-  const note = block.locator('.vpt-ghp-note > span').first();
+  const note = block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip');
   // 5c: starsza wizyta w „Tylko odczyt”.
   await showSavedVisit(frame, id, older.visitId);
   await expect(block).toHaveAttribute('data-gh-points-state', '5');
@@ -432,7 +435,7 @@ test('„Tylko odczyt”: stany 5c (pokazana starsza wizyta), 5d (zmiana rewizji
 
 test('konflikt rewizji między otwarciem okna a zapisem (zmiana tej wizyty w innej karcie): T13 w oknie, nic nie zapisano; „Zamknij” bez przeładowania', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Konflikt' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Konflikt', kanalPoprawki: true });
   await openTreatment(frame);
   const dialog = await openRetro(frame);
   await fill(dialog, { lata: '8', miesiace: '3', wzrost: '117,5', masa: '20,1', dawka: '0,5' });
@@ -454,7 +457,7 @@ test('konflikt rewizji między otwarciem okna a zapisem (zmiana tej wizyty w inn
 });
 
 test('przeładowanie widoku nieudane: „Zapisano poprawkę. Otwórz wizytę ponownie, aby zobaczyć zmiany.” z „Odśwież widok wizyty” — bez ponowienia automatycznego; ponowienie po kliknięciu przeładowuje widok', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Bez-Odswiezenia' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Bez-Odswiezenia', kanalPoprawki: true });
   const [latest] = await visitRows(frame, id);
   await openTreatment(frame);
   // Jedno wczytanie wizyty przez VildaHomeEncounter odrzucone (jak chwilowy błąd odczytu sejfu).
@@ -483,7 +486,7 @@ test('przeładowanie widoku nieudane: „Zapisano poprawkę. Otwórz wizytę pon
   const retry = block.getByRole('button', { name: 'Odśwież widok wizyty' });
   await expect(retry).toBeVisible();
   // Notka bez „zmieniła się w innym miejscu” (to zmiana z tej karty); zmiany nieaktywne do przeładowania.
-  await expect(block.locator('.vpt-ghp-note > span').first()).toHaveText('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.');
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText('Punkt z tej wizyty dodasz w rozpoczętej lub edytowanej wizycie.');
   await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeDisabled();
   // Bez ponowienia automatycznego.
@@ -503,7 +506,7 @@ const HISTORIA = [point('fikc-his-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-
   point('fikc-his-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-his-4', 'continue', 12, 3, 38, 149, 1.1)];
 
 test('„Wybierz z historii pomiarów” (komputer, „Tylko odczyt”): lista pod nagłówkiem „Pomiar” z zapisanych wizyt tej osoby, najnowsze na górze, zajęty miesiąc nieaktywny z dopiskiem; wybór wpisuje wartości, zwija listę i stawia fokus na wieku; punkt zapisuje się z tymi wartościami', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: HISTORIA, firstName: 'Poprawka-Historia', older: STARSZE,
+  const { frame, id } = await setup(page, { points: HISTORIA, firstName: 'Poprawka-Historia', older: STARSZE, kanalPoprawki: true,
     others: [{ firstName: 'Historia-Druga', sex: 'F', age: 11, height: 146, weight: 37, points: [] }] });
   await openTreatment(frame);
   const dialog = await openRetro(frame);
@@ -578,7 +581,7 @@ test('„Wybierz z historii pomiarów” w otwartej wizycie (kanał „wizyta”
 
 test('poprawka zapisana, a pokazana wizyta zaraz potem zajęta (jak przy synchronizacji): „Zapisz i dodaj kolejny” zamyka okno, w bloku „Zapisano poprawkę…” z ponowieniem — nie cisza; ponowienie przeładowuje widok', async ({ page }) => {
   page.on('dialog', d => d.accept());
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Zajeta' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Poprawka-Zajeta', kanalPoprawki: true });
   const [latest] = await visitRows(frame, id);
   await openTreatment(frame);
   const dialog = await openRetro(frame);

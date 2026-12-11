@@ -99,6 +99,29 @@ html.vilda-pro-inactive:not(.vilda-logged-in) .vilda-pro-gate-banner--login { di
 html.vilda-auth-locked body > *:not(#vilda-auth-ui-root):not(.vilda-logout-overlay):not(.vds-overlay):not(.vcs-overlay):not(#vilda-terms-gate) {
   visibility: hidden !important;
 }
+/* P-START-BEZ-FORMULARZA: do wyboru ekranu Gabinetu (html.vhome-booting, skrypt w <head> index.html) pierwotny
+   formularz jest niewidoczny i nieklikalny, ale ma układ: moduły mierzą go przy starcie. Ekran Gabinetu odsłania
+   treść w tej samej klatce, w której go ustawiono (.main-content[data-vhome-screen]). Nakładki spoza
+   .main-content (logowanie, regulamin, pobieranie danych) malują się jak dotąd.
+   W ramce powłoki zostaje napis „Ładowanie…” jak w .app-shell-skeleton (vilda_shell.css), w tym samym miejscu
+   ramki, więc po zdarzeniu load nie ma pustej klatki. \000141 to „Ł”. */
+html.vhome-booting .main-content:not([data-vhome-screen]) {
+  visibility: hidden !important;
+}
+html.vilda-embedded.vhome-booting:not(.vilda-auth-locked) .main-content:not([data-vhome-screen])::before {
+  content: "\000141adowanie\2026";
+  visibility: visible;
+  position: fixed;
+  inset: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: var(--space-24px);
+  box-sizing: border-box;
+  color: #9aa8aa;
+  font: 500 .9rem/1.4 system-ui,sans-serif;
+  pointer-events: none;
+}
 
 /* === P-HISTORIA-ZWIJANA: „Poprzednie pomiary” w karcie „Zaawansowane obliczenia wzrostowe” ===
    Nagłówek-przełącznik z licznikiem (vilda_adv_history_collapse.js). Wygląd przycisku (szkło)

@@ -3,6 +3,7 @@
 import { expect, test } from '@playwright/test';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { editDiagnosis, showTherapy, treatmentAdd } from '../support/leczenie-dzialania.mjs';
 
 const CARD = '#vhomePatientOverview';
 const HEADER = '#vhomeGabinetHeader';
@@ -104,7 +105,9 @@ async function selectSection(frame, key) {
 async function openTreatment(frame) {
   await openCard(frame); await selectSection(frame, 'treatment');
   await expect(frame.locator(TREATMENT)).toBeVisible();
-  await expect(frame.locator(TREATMENT).getByRole('button', { name: 'Dodaj rozpoznanie', exact: true })).toBeEnabled();
+  // P-LECZENIE-WARIANT-A: przy zapisach „Dodaj rozpoznanie” jest w menu „⋯” — gotowość widać po linii rozpoznań.
+  await expect(frame.locator(TREATMENT)).not.toHaveAttribute('aria-busy', 'true');
+  await expect(frame.locator(`${TREATMENT} .vpt-diagnoses`)).toBeVisible();
   return frame.locator(TREATMENT);
 }
 async function closeCard(frame) {
@@ -169,7 +172,7 @@ async function saveEditor(frame) {
 // P-GH-DO-KARTY, etap 1: „Dodaj leczenie” opens the choice of treatment
 // kind; „Inne leczenie” is the unchanged free-text therapy form.
 async function openOtherTherapy(frame) {
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await treatmentAdd(frame, TREATMENT, 'new-therapy');
   const chooser = frame.locator(CHOOSER); await expect(chooser).toBeVisible();
   await chooser.getByRole('button', { name: 'Inne leczenie', exact: true }).click();
   await expect(chooser).toHaveCount(0);
@@ -181,7 +184,7 @@ async function chooseDiagnosisCode(editor, code, { query = code, manual = false 
   await expect(editor.locator('input[type="hidden"][name="code"]')).toHaveValue(code);
 }
 async function createDiagnosis(frame, { name, code = '', manual = false }) {
-  await frame.locator(`${TREATMENT} [data-treatment-action="new-diagnosis"]`).click();
+  await treatmentAdd(frame, TREATMENT, 'new-diagnosis');
   const editor = frame.locator(EDITOR); await expect(editor).toBeVisible(); await geometry(frame, EDITOR);
   await editor.locator('[name="name"]').fill(name);
   if (code) await chooseDiagnosisCode(editor, code, { manual });
@@ -197,7 +200,7 @@ async function createEpisode(frame, { title, diagnosisIds, method = 'nonpharmaco
   await saveEditor(frame);
 }
 async function addFollowup(frame, episodeId, dateISO, body) {
-  await frame.locator(`${TREATMENT} [data-treatment-therapy-id="${episodeId}"] [data-treatment-action="show-therapy"]`).click();
+  await showTherapy(frame, TREATMENT, episodeId);
   await frame.locator(`${TREATMENT} [data-treatment-detail-id="${episodeId}"] [data-treatment-action="new-followup"]`).click();
   const editor = frame.locator(EDITOR); await expect(editor).toBeVisible();
   await editor.locator('[name="dateISO"]').fill(dateISO); await editor.locator('[name="body"]').fill(body); await saveEditor(frame);
@@ -348,7 +351,7 @@ test('B1 diagnosis deletion: patient-chart editors confirm removal, preserve ind
   expect(treatmentBefore.episodes[0].baseNote.visitContext ?? null).toBeNull();
   expect(await clinical(frame)).toEqual(clinicalBefore);
   const targetRow = frame.locator(`${TREATMENT} [data-treatment-diagnosis-id="${target.id}"]`);
-  await targetRow.getByRole('button', { name: 'Edytuj', exact: true }).click();
+  await editDiagnosis(frame, TREATMENT, target.id);
   await expect(editor).toBeVisible();
   await expect(editor.getByText('Zapis w kartotece pacjenta', { exact: true })).toBeVisible();
   await expect(remove).toBeEnabled();
@@ -486,7 +489,7 @@ test('B1 treatment: a delayed real pre-write read cannot save after closing the 
     finally { scope.dispose(); }
   }, id);
   await openTreatment(frame);
-  await frame.locator(`${TREATMENT} [data-treatment-therapy-id="${seeded.id}"] [data-treatment-action="show-therapy"]`).click();
+  await showTherapy(frame, TREATMENT, seeded.id);
   await frame.locator(`${TREATMENT} [data-treatment-detail-id="${seeded.id}"] [data-treatment-action="edit-therapy"]`).click();
   await frame.locator(`${EDITOR} [name="title"]`).fill('Fikcyjna zmiana, której nie wolno zapisać po zmianie właściciela.');
   const beforeA = await records(frame, id), beforeB = await records(frame, ids.b);
@@ -785,7 +788,7 @@ test('ICD-10: pending search cannot overwrite a saved code, physician names rema
   await createDiagnosis(frame, { name: customName, code: 'I10' });
   const selected = (await treatmentState(frame, id)).diagnoses[0];
   expect(selected.context).toMatchObject({ code: 'I10', name: customName });
-  await frame.locator(`${TREATMENT} [data-treatment-diagnosis-id="${selected.id}"] [data-treatment-action="edit-diagnosis"]`).click();
+  await editDiagnosis(frame, TREATMENT, selected.id);
   const editor = frame.locator(EDITOR), query = editor.locator('.vpt-icd10-query');
   await expect(editor.locator('.vpt-icd10-selected .vpt-icd10-official')).toHaveText('I10 — Nadciśnienie samoistne (pierwotne)');
   await query.fill('powiklan nerkowymi');
@@ -813,7 +816,7 @@ test('ICD-10: pending search cannot overwrite a saved code, physician names rema
   await createDiagnosis(frame, { name: manualName, code: manualCode, manual: true });
   let manual = (await treatmentState(frame, id)).diagnoses.find(row => row.id !== canonical.id);
   expect(manual.context).toMatchObject({ name: manualName, code: manualCode });
-  await frame.locator(`${TREATMENT} [data-treatment-diagnosis-id="${manual.id}"] [data-treatment-action="edit-diagnosis"]`).click();
+  await editDiagnosis(frame, TREATMENT, manual.id);
   await expect(editor.locator('.vpt-icd10-selected .vpt-icd10-official')).toHaveText('Kod ręczny: ' + manualCode);
   await query.fill(''); await expect(editor.locator('[name="code"]')).toHaveValue('');
   await expect(editor.locator('[name="name"]')).toHaveValue(manualName); await saveEditor(frame);

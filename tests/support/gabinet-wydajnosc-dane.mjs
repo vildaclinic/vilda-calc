@@ -21,15 +21,19 @@ export async function seedGabinetPerformanceData(frame) {
     }
 
     const day = daysAgo(0);
-    // Najnowsze daty należą do kart z różnych miejsc kartoteki. Kolejność zapisu
-    // ani kolejność alfabetyczna nie wystarczy do odtworzenia oczekiwanej trójki.
+    // P-OSTATNIO-PRZYJECI: trójka to karty zapisane ostatnio, jak „Ostatnio zapisani”
+    // w Bazie pacjentów. Zapisujemy je na końcu, w kolejności odwrotnej do oczekiwanej.
+    // Pochodzą z różnych miejsc kartoteki, więc kolejność alfabetyczna ani numer karty
+    // nie odtwarza trójki. Kafelek pokazuje dzień tego zapisu, czyli dzisiejszy.
     const rankedNumbers = [419, 18, 673, 114];
+    const lastSaved = rankedNumbers.slice(0, 3).reverse();
+    const order = records.map((_, index) => index + 1).filter(number => !lastSaved.includes(number)).concat(lastSaved);
     const expectedRecents = [];
     let promotionCandidate;
     let snapshotCount = 0, appointmentCount = 0, carePlanCount = 0;
 
-    for (const [index, patient] of records.entries()) {
-      const number = index + 1;
+    for (const number of order) {
+      const patient = records[number - 1];
       const rank = rankedNumbers.indexOf(number);
       const lastVisitDaysAgo = rank < 0 ? 7 + number % 30 : rank + 1;
       let patientId;
@@ -51,7 +55,7 @@ export async function seedGabinetPerformanceData(frame) {
       }
 
       if (rank >= 0 && rank < 3) {
-        expectedRecents[rank] = { patientId, name: patient.name, date: daysAgo(lastVisitDaysAgo) };
+        expectedRecents[rank] = { patientId, name: patient.name, date: day };
       } else if (rank === 3) {
         promotionCandidate = {
           patientId, name: patient.name, firstName: patient.user.firstName, lastName: patient.user.lastName,
@@ -72,6 +76,12 @@ export async function seedGabinetPerformanceData(frame) {
         if (!plan.saved) throw new Error('Nie udało się zapisać fikcyjnego planu dla karty ' + number);
         carePlanCount++;
       }
+    }
+    // Kolejność zapisów potwierdza sama kartoteka, tak jak czyta ją Gabinet.
+    const saved = (await vault.listPatients({ strict: true })).filter(row => row.snapshotCount > 0)
+      .sort((a, b) => Date.parse(b.lastSavedAtISO) - Date.parse(a.lastSavedAtISO)).slice(0, 3);
+    if (saved.map(row => row.patientId).join() !== expectedRecents.map(row => row.patientId).join()) {
+      throw new Error('Ostatnie zapisy fikcyjnych kart nie dały oczekiwanej trójki.');
     }
     return { day, patientCount: records.length, snapshotCount, appointmentCount, carePlanCount,
       expectedRecents, promotionCandidate };

@@ -26,7 +26,9 @@ async function setup(page, payload) {
   await frame.locator('#vhomeGabinetHeader').getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-  await expect(frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`)).toBeEnabled();
+  // P-LECZENIE-WARIANT-A: „Dodaj leczenie” jest widocznym przyciskiem tylko u pacjenta bez zapisów; u leczonego — w menu „⋯”.
+  await expect(frame.locator(TREATMENT)).not.toHaveAttribute('aria-busy', 'true');
+  await expect(frame.locator(`${TREATMENT} .vpt-dx-line`)).toBeVisible();
   return { ...fixture, id };
 }
 async function dockTop(page) {
@@ -41,6 +43,7 @@ async function frameOffset(frame) {
 
 test('telefon: okno wyboru leży nad dolnym menu i mieści się bez przewijania w bok', async ({ page }) => {
   const { frame } = await setup(page);
+  await expect(frame.locator(`${TREATMENT} .vpt-no-therapy [data-treatment-action="new-therapy"]`)).toBeEnabled();
   const top = await dockTop(page), offset = await frameOffset(frame);
   await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).tap();
   const chooser = frame.locator(CHOOSER); await expect(chooser).toBeVisible();
@@ -74,7 +77,9 @@ test('telefon: pacjent leczony ma sekcję GH z dzisiejszym panelem bez przewijan
   await expect(section).toBeVisible();
   await expect(section.locator('.vilda-kg-karta').getByRole('tab', { name: 'Przegląd', exact: true })).toBeVisible();
   await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toBeVisible();
-  // P-GH-DO-KARTY etap 4a (rata 2): blok „Punkty leczenia” w układzie telefonu (wiersze dwulinijkowe).
+  // P-GH-DO-KARTY etap 4a (rata 2): blok „Punkty leczenia” w układzie telefonu (wiersze dwulinijkowe) — w zakładce
+  // „Punkty leczenia” karty GH (decyzje właściciela 2026-12-09).
+  await section.locator('.vilda-kg-karta').getByRole('tab', { name: 'Punkty leczenia', exact: true }).tap();
   await expect(section.locator('.vpt-ghp tbody tr')).toHaveCount(1);
   await expect(section.locator('.vpt-ghp thead')).toBeHidden();
   expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);

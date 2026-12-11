@@ -1,10 +1,14 @@
 # Leczenie hormonem wzrostu / IGF-1 w Karcie pacjenta — plan przeniesienia z DocPro (P-GH-DO-KARTY)
 
-Stan na 2026-12-05: **etap 1 scalony do `audyt` (#1139); etap 2 scalony (krok 1 — #1144; krok 2 — #1147, #1151;
+Stan na 2026-12-07: **etap 1 scalony do `audyt` (#1139); etap 2 scalony (krok 1 — #1144; krok 2 — #1147, #1151;
 krok 3 — #1162, #1163, #1165, #1171, #1173, #1176, #1180); etap 4a: makieta zaakceptowana 2026-12-01, decyzje
 2026-12-02, rata 1 (reguły i dane) scalona (#1185); rata 2 (lista punktów, „Dodaj punkt z tej wizyty”, Włączenie) scalona
 (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bloku bez linków wizyty
-(decyzja właściciela 2026-12-05) w PR.**
+(decyzja właściciela 2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (zasady dokumentacji medycznej,
+decyzja właściciela 2026-12-07) w PR #1220; etap 3: makieta zaakceptowana 2026-12-07, blok „Dawka i wydanie leku”
+w Karcie — PR #1238, wykonanie przyjęte przez właściciela 2026-12-09 (plansze W i ZW5 „według rekomendacji”);
+zakładki „Wydanie leku” i „Punkty leczenia” karty GH — decyzja właściciela 2026-12-09 (makieta Z1–Z6, w tym samym PR);
+dowiązanie punktu w oknie „Dodaj wizytę kontrolną” — osobny PR po #1238 (decyzja 2026-12-09, makieta przed kodem).**
 Dokument utrwala analizę, pomiary i proponowane etapy, żeby kolejne PR-y i inne wątki nie odtwarzały ich z rozmowy.
 Decyzje właściciela z 2026-12-01: D1 = B; D9 = propozycja z planu (potwierdzone po przeglądzie etapu 1), odstępstwa
 etapu 1 od makiety przyjęte; D2–D8, D10, D11 i reguła CI siatki — sekcja „Decyzje do podjęcia” (rozstrzygnięcia
@@ -112,8 +116,8 @@ i nie jest objęta etapem 1.
 | 0 | Warunki wstępne: scalenie #1120, makieta etapu 1, spis obliczeń bez czytelnego źródła, decyzje właściciela | brak | #1120 scalony 2026-11-30; makieta gotowa; spis obliczeń i lista testów gotowe poza repozytorium; decyzje otwarte |
 | 1 | „Dodaj leczenie” otwiera wybór rodzaju leczenia; rejestr modułów; sekcja GH w „Leczeniu” z dzisiejszym panelem i przejściem do DocPro | brak — bez zmiany zapisu i obliczeń | D1 = B, D9 potwierdzone, odstępstwa od makiety przyjęte (2026-12-01); scalony 2026-12-01 (#1139) — opis wykonania niżej |
 | 2 | Zestaw testów kalkulatora; czytelne źródło obu plików GH; wyjęcie obliczeń do czytelnych modułów (także `gh_therapy_segments.js`) | refaktoryzacja: wyniki bez zmian, wykazane testem różnicowym; bez takiego dowodu zmiana kliniczna (§3) | krok 1 scalony (#1144); D5, D6, D8, D10 i CI rozstrzygnięte 2026-12-01; krok 2 scalony (#1147 kalkulator, #1151 monitor); krok 3 w toku — tabela programów (#1162), przeliczenia jednostek (#1163), dawki (#1165), teksty (#1171), daty kontroli (#1173), notatka do Terminarza (#1176) i dawki odniesienia (#1180) scalone — krok 3 zakończony |
-| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01 |
-| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bez linków wizyty (2026-12-05) w PR |
+| 3 | Kalkulator dawki i wydania leku w sekcji GH; wynik zapisany w otwartej wizycie | funkcjonalna: ten sam kod obliczeń, nowe miejsce i zapis w wizycie; makieta | po etapie 2 (D7: najpierw wyjęcie obliczeń); D2, D4, D10 rozstrzygnięte 2026-12-01; makieta (wariant B: blok „Dawka i wydanie leku”) zaakceptowana 2026-12-07, decyzje 1–8 z 2026-12-06 i A–D z 2026-12-07 |
+| 4a | Wpis w Karcie: pierwsze Włączenie i punkt z pomiaru bieżącej wizyty | funkcjonalna: te same reguły `VildaGhPunkty`; makieta | po etapie 1; D11 = tak, z makietą do akceptacji (2026-12-01); makieta zaakceptowana 2026-12-01, decyzje 2026-12-02; rata 1 (reguły i dane) scalona (#1185); rata 2 (lista, „z tej wizyty”, Włączenie) scalona (#1189); rata 3 (punkt wsteczny, edycja, usuwanie, „Tylko odczyt”) scalona (#1205); notka bez linków wizyty (2026-12-05) scalona (#1209); R-01 — bez zmian punktów poza wizytą (2026-12-07) w PR |
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
 | 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
@@ -289,6 +293,12 @@ obszary po kolei, każdy w osobnym PR, z siatką kalkulatora bez zmiany wzorca j
 
 ### Etap 3 — kalkulator w Karcie
 
+**Układ (decyzja właściciela 2026-12-09, makieta Z1–Z6, „1–6 według rekomendacji”).** Blok dawki i blok punktów
+nie stoją pod przełącznikiem karty GH w każdej zakładce: karta ma zakładki „Przegląd” · „Wydanie leku” · „Punkty
+leczenia” · „Trend dawki” · „Analiza”; na start „Przegląd”, potem pamięć zakładki dla pacjenta; telefon — pasek
+przewijany w bok tylko w sobie; kurs zakończony — „Wydanie leku” zostaje z blokiem zwiniętym; bez tytułów bloków nad
+treścią zakładek. Opis: `docs/clinical/ALGORITHMS.md`, P-GH-WYDANIE-KARTA, „Zakładki karty leczenia GH”.
+
 Analiza wstępna sprawdziła w przeglądarce, że zminifikowana część obecnego pliku kalkulatora działa osadzona
 na `index.html` bez zmian: liczy dawkę, zapotrzebowanie na 90 i 180 dni i na własną liczbę dni, kopiuje zalecenia,
 dodaje wizytę w Terminarzu. Do zrobienia jest czytelny gospodarz i zmiana w czytelnym bloku z #1120. Wymagania
@@ -327,6 +337,44 @@ z pomiarów:
   przechowywania i odtwarzania ustala się z właścicielem przed kodowaniem etapu 3. Jedno spostrzeżenie z tego obszaru
   wykonawca przekazał właścicielowi poza repozytorium (`SECURITY.md`).
 
+**Wykonanie etapu 3 (2026-12-09, P-GH-WYDANIE-KARTA, przyjęte przez właściciela 2026-12-09).** Makieta zaakceptowana 2026-12-07
+(wariant B, decyzje sD z 2026-12-06 oraz sQ i sE z 2026-12-07) zastąpiła osadzanie kalkulatora DocPro. Zamiast
+`ensureMounted()` jest zwarty blok „Dawka i wydanie leku” pod kaflami: model `vilda_gh_wydanie.js` (bez DOM, przeniesione
+1:1 reguły `gh_igf_therapy.js`; test różnicowy `tests/unit/gh-wydanie-siatka.test.mjs` odtwarza wszystkie 651 przypadków
+zamrożonej siatki) i widok `vilda_gh_wydanie_karta.js` (paczka interfejsu wizyt, ładowany na żądanie). Wymagania
+z pomiarów wyżej: cykl życia — wartości w pamięci strony, blok rysuje się na nowo po każdej przebudowie Karty i wraca do
+pola z fokusem; zakładki „Monitorowanie” nie ma; program i preparat z bieżącego kursu (`programPozaEdycji` modułu
+punktów, ta sama reguła co monitor DocPro); masa i data pomiaru w nagłówku bloku, komunikat o braku masy wskazuje
+Analizę; „Tylko odczyt” — podgląd bez zapisu; zapis obliczenia w wizycie strony głównej (`setVisitGhCalculation`)
+działa — sprawdza go E2E; cele dotyku 44 px. „Dodaj punkt z tej wizyty” → Kontynuacja bierze dawkę z obliczenia (E3).
+Kalkulator DocPro zostaje bez zmian do etapu 5. Opis: `docs/PATIENT_TREATMENT.md`, rejestr: `docs/clinical/ALGORITHMS.md`,
+P-GH-WYDANIE-KARTA.
+
+**Odbiór wykonania (decyzja właściciela 2026-12-09, „A–D i 1–14 według rekomendacji”, płótno „Makieta GH etap 3”, plansze
+W0–W12 i ZW1–ZW5).** Przyjęte bez zmian: notka zaokrąglenia do kroku 0,1 mg zostaje; okres wybrany datą wraca po ponownym
+otwarciu wizyty jako liczba dni (dokładna data — ewentualnie osobny PR z zapisem daty w wizycie); komunikat o skopiowaniu
+zaleceń w bloku, nie w dymku; ostrzeżenie dawki poza zakresem jako bursztynowa linia bez blokady; dwa teksty Ngenli
+z DocPro 1:1; przy „Inny okres” bez wiersza proponowanej daty; okno „Dodaj wizytę kontrolną” z wierszami DocPro; w oknie
+punktu jedna linia przeliczenia na kg; stopka „Dawkę oblicza się w DocPro.” tam, gdzie bloku nie ma — do etapu 5; cztery
+komunikaty błędów „Inny okres”; blok bez chwilowego „braku masy” przy zapisie i wczytaniu; jeden „Spróbuj ponownie”;
+telefon T1–T3. Zakładki (ZW5): A — Karta w oknie ma „Punkty leczenia” (tylko odczyt), bez „Wydania leku”, do etapu 5;
+kierunek na etap 5 (makieta przed etapem): „Wydanie leku” w Karcie w oknie tylko do odczytu — ostatnie zapisane obliczenie
+z datą wizyty i zdanie „Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.”; B — zakładka zostaje po
+zapisie punktu, „Zapisz zmiany” i „Zakończ wizytę”, „Przegląd” wraca przy ponownym otwarciu pacjenta; C — przy pierwszym
+punkcie kursu Karta sama pokazuje „Punkty leczenia”; D — wykonanie zgodne z Z1–Z5.
+
+**Pytanie 13 (W7) — osobny PR po #1238.** Okno „Dodaj wizytę kontrolną” dowiązuje ostatni punkt kursu, gdy zgadzają się
+preparat, program i dawka na kg (`VildaGhTerminarz.punktZgodnyZKarta`, `vilda_gh_dawka_dane.js`, wspólne dla Karty
+i DocPro). Przy tej samej dawce na kg i innej masie wpis w Terminarzu dostaje mg/d i masę starego punktu (np. 1,10 mg/d
+przy 38 kg zamiast 1,4 mg/d przy 47,6 kg z obliczenia). Decyzja: punkt dowiązywany tylko, gdy zgadza się też dawka w mg/d
+i masa, w Karcie i w DocPro naraz; makieta przed kodem. **Makieta P1–P3 przyjęta 2026-12-09 („13.1–13.5 według
+rekomendacji”):** masa porównywana do 0,1 kg, dawka do 0,01 mg/d (Ngenla: dawka tygodniowa / 7, jak `doseAbs` punktu);
+punkt bez zapisanej masy nie jest dowiązywany — wpis z obliczenia; wpis bez dowiązania zapisuje się jak dziś przy braku
+zgodnego punktu (bez `ghPointId`; gdy ostatni punkt to Włączenie z inną masą, rodzaj leku we wpisie „zmiana dawki”);
+wpisy już zapisane w Terminarzu bez zmian; PR po scaleniu #1238. DocPro ma ten sam błąd (wspólna funkcja) — zrzuty
+przed/po na planszach P1–P2. **Wykonane (SW 1.1.723, `vilda_gh_dawka_dane.js` 7):** reguła
+we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORITHMS.md`, P-GH-KONTROLA-DOWIAZANIE.
+
 ### Etap 4 — punkty leczenia w Karcie
 
 - **Nie ładujemy obecnego monitora na `index.html`.** Jego kopia wierszy pomiarów i mostek punktów na stronie głównej
@@ -344,7 +392,8 @@ z pomiarów:
   2. przyciski przy liście punktów; krótka lista (3 ostatnie i „pokaż wszystkie”) wchodzi do Karty już w 4a;
   3. Kontynuacja domyślnie zaznaczona; w polu dawki ostatnia podawana; przy Włączeniu pole puste;
   4. wynik IGF-1 domyślnie zwinięty;
-  5. stopka „Dawkę oblicza się w DocPro.” tylko do etapu 3, link do DocPro do etapu 5;
+  5. stopka „Dawkę oblicza się w DocPro.” tylko do etapu 3, link do DocPro do etapu 5 (etap 3: stopka zostaje tylko
+     tam, gdzie bloku dawki nie ma — Karta w oknie i pacjent bez punktów);
   6. dwa sposoby dodania: „z tej wizyty” (pomiar z otwartej wizyty) i „punkt wsteczny” (pomiar wpisany ręcznie,
      bez tworzenia wizyty, z „Zapisz i dodaj kolejny” i „Wybierz z historii pomiarów”);
   7. edycja każdego punktu (wszystkie pola, także wiek, wzrost i masa — punkt nie jest powiązany z wizytą)
@@ -441,17 +490,156 @@ z pomiarów:
   Włączeniem, usunięcie punktu bez ostrzeżenia (RW-18), opis wpływu na wartości pochodne; luka Włączenia sprzed lat —
   do etapu 5 (niżej). Stany, okna, ścieżki zapisu, przypadki i znane ograniczenia: `docs/clinical/ALGORITHMS.md`,
   P-GH-PUNKTY-KARTA, rata 3.
-- **4a, notka bez linków wizyty (decyzja właściciela 2026-12-05; w PR).** Notka pod przyciskami bloku nie ma już linków
+- **4a, notka bez linków wizyty (decyzja właściciela 2026-12-05; scalona — #1209).** Notka pod przyciskami bloku nie ma już linków
   „Nowa wizyta” i „Edytuj wizytę z …” (powielały przyciski nagłówka Gabinetu; zasada: jak najmniej powielonych etykiet
   w UI) — we wszystkich stanach, w których były: lista punktów w „Tylko odczyt” (stan 5, podstany 5a–5e) i pacjent bez
   punktów (R6). Tekst notki i dobór zdania (edycja wizyty dostępna albo nie) bez zmian. Świadome odstępstwo od makiety
   R5/R6. `VildaGhPunktyKarta` zostaje w wersji 2; `VildaHomeGabinet.runVisitAction` zostaje w API Gabinetu, ale nic go
   już nie wywołuje (do decyzji: usunąć w osobnym PR). `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3, podwpis
   z 2026-12-05.
+- **4a, R-01 — bez zmian punktów poza wizytą (decyzja właściciela 2026-12-07; PR #1220).** Zasady dokumentacji medycznej
+  (`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 1, rozbieżność R-01): punkty dodaje się, poprawia i usuwa tylko
+  w rozpoczętej albo edytowanej wizycie. W „Tylko odczyt” blok nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”,
+  „Edytuj” ani notki (makieta etapu 3, plansza E4). Przełącznik `DECYZJE.zmianyPozaWizyta = false`; kanał „poprawka”
+  raty 3 zostaje w kodzie, nieosiągalny z interfejsu (decyzja 3 A: usunięcie kodu — osobna decyzja), a jego testy działają
+  na wariancie modułu z przełącznikiem `true`. Pacjent bez punktów, otwarta wizyta, edycja starszej wizyty i Karta w oknie
+  — bez zmian. `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA, rata 3, podwpis z 2026-12-07.
 - **4b — pozostałe działania na punktach** z DocPro w Karcie (edycja, usuwanie i punkt wsteczny są w 4a).
 - **4c — tabela i wskaźniki** jako czytelny moduł na podstawie odtworzonego źródła (etap 2). Wymaganie właściciela
   z 2026-12-02: kafle wskaźników przeliczają się od razu po zapisie punktu, także w nowej wizycie (lista robocza
   wizyty, nie ostatnia zakończona wizyta).
+  **Decyzje właściciela 2026-12-09** (makieta etapu 4c, plansze D1–D3, N1–N7, T1–T2, Q; odpowiedzi „1–14 według
+  rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i 12b):
+  1. Tabela wskaźników każdego punktu w zakładce „Analiza”, pod kaflami „Wzrastanie” (N1); „Punkty leczenia” bez tabeli.
+  2. Trzy widoki przełączane przyciskami: wartości, zmiana od włączenia, zmiana od poprzedniego punktu (N2).
+  3. Najnowszy punkt na górze, wiersz „ta wizyta” zaznaczony.
+  4. Zdanie B.64 słowo w słowo jak w DocPro — w „Przeglądzie” pod kaflami i w „Analizie” pod tabelą, czerwone poniżej
+     progu (N4).
+  5. Po zapisie, poprawie i usunięciu punktu od razu przeliczają się „Przegląd”, „Analiza”, zdanie B.64 i „Trend dawki”,
+     bez linii „przeliczą się po zakończeniu wizyty” (N3).
+  6. Prognoza wzrostu ostatecznego w 4c jak dziś, z własną linią „przeliczy się po zakończeniu wizyty”; przejście na dane
+     z tej wizyty — osobny krok z makietą.
+  7. Liczby te same co w DocPro, sprawdzone testem; zmienia się tylko zapis. Wyjątek: tempo (12b). DocPro bez zmian do
+     etapu 5, poza 12a.
+  8. „Zmiana tempa od włączenia” liczona od pierwszego tempa w leczeniu, jak w DocPro, z opisem pod tytułem tabeli.
+  9. „Odpowiedź na leczenie wg preparatu” tylko przy co najmniej dwóch preparatach. **9a:** zostają dzisiejsze kafle
+     Karty w „Analizie” (bez nowej tabeli); w 4c tylko przeliczają się od razu.
+  10. W „Punktach leczenia” przy punkcie wiek kostny (gdy wpisany) i preparat (gdy kurs ma więcej niż jeden); IGF-1
+      zostaje w „Trendzie dawki”.
+  11. Kafle wyglądają jak dziś, przepisane do czytelnego kodu; tempo zawsze z jednym miejscem po przecinku („5,0”).
+  12. Kolor kafla tempa — kolory wyników aplikacji: poniżej 2 cm/rok czerwony (`--danger`), od 2 do 3 cm/rok włącznie
+      bursztynowy (`--warning`), powyżej 3 cm/rok turkusowy (`--primary`); bez tempa szary. **12a:** granice liczone na
+      tempie zaokrąglonym do 0,1, czyli na liczbie widocznej (1,9 czerwony, 2,0–3,0 bursztynowy, 3,1 turkusowy); zdanie
+      B.64 porównuje z progiem 2 cm/rok tę samą zaokrągloną liczbę, w Karcie i w DocPro naraz (dziś przy 1,95–1,99 pisze
+      „2,0 cm/rok — poniżej progu”).
+      **12b (N7):** tempo tylko z odstępu co najmniej 180 dni, wariant A — dla każdego punktu od niego wstecz do
+      najbliższego wcześniejszego punktu tego samego kursu oddalonego o co najmniej 6 mies. (punkty mają wiek w pełnych
+      miesiącach: 6 mies. to zawsze ≥ 181 dni, 5 mies. najwyżej 153). Kafel tempa, wiersz „ta wizyta” i zdanie B.64
+      pokazują tę samą liczbę, zawsze z ostatnim pomiarem. Bez takiego punktu — bez tempa, także w tabeli: kafel „—”
+      z dopiskiem „odstęp N mies. — tempo od 6 mies.”, bez zdania B.64. To zastępuje w Karcie zapasowe tempo „krótki
+      odstęp” z P-TEMPO decyzji 1 (2026-09-15). Przy wizytach co co najmniej 6 mies. wynik jest ten sam co w DocPro;
+      przy nieregularnych tabela Karty różni się od DocPro, który zostaje bez zmian do etapu 5.
+  13. Telefon jak T1–T2.
+  14. Trzy PR: **4c-1** czytelny moduł wskaźników z testem zgodności z DocPro, bez widocznej zmiany; **4c-2** tabela,
+      przełącznik widoków, zdanie B.64, kolory kafla tempa oraz 12a i 12b; **4c-3** przeliczanie od razu i dopiski
+      w liście punktów.
+  **4c-1 (2026-12-09):** czytelny moduł `vilda_gh_wskazniki.js` (`VildaGhWskazniki`) z regułą tempa 12b i kolorem
+  12/12a, jeszcze nieładowany przez żadną stronę; test różnicowy z prawdziwym monitorem DocPro
+  `tests/unit/gh-wskazniki.test.mjs`. `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI.
+  **4c-2 (2026-12-09):** Karta liczy z modułu kafel tempa (12b, kolory 12/12a, zapis „7,0”), w „Analizie” tabelę
+  „Wskaźniki w kolejnych punktach” z trzema widokami i zdanie B.64 (w „Przeglądzie” pod kaflami, w „Analizie” pod
+  tabelą); 12a w zdaniu B.64 także w DocPro. Zrzuty z działającego kodu: makieta etapu 4c, plansze R1–R5; odbiór
+  wykonania przyjęty 2026-12-09 („1–2 według rekomendacji”, plansza R6): wykonanie zgodne z makietą, wiersz „ta wizyta”
+  przechodzi do 4c-3 (dopiero tam punkt tej wizyty jest w tabeli przed „Zakończ wizytę”). Kurs bez Włączenia: przycisk
+  „Zmiana od 1. punktu” (reguła Karty „od 1. punktu” bez Włączenia). `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI, „Na ekranie (4c-2)”.
+  **4c-3 — decyzje właściciela 2026-12-10** (makieta etapu 4c, plansze S1–S7; odpowiedź „1–8 według rekomendacji”):
+  1. W nowej wizycie po zapisie, poprawie, usunięciu i unieważnieniu punktu „Przegląd”, „Analiza” (kafle, tabela, zdanie
+     B.64, kafle „wg preparatu”, nagłówek „ostatnia kontrola w wieku …”) i „Trend dawki” od razu uwzględniają punkt tej
+     wizyty; linia „Wskaźniki z wizyty z … — przeliczą się po zakończeniu wizyty.” znika (S1–S2).
+  2. Wiersz „ta wizyta” w tabeli „Wskaźniki w kolejnych punktach” wygląda jak w „Punktach leczenia” (tło i odznaka
+     „ta wizyta”) i jest zaznaczony w każdej wizycie otwartej w Gabinecie: nowej, w edycji i „Tylko odczyt” (S3).
+     W nowej wizycie i w edycji to ten sam punkt, który zaznacza lista punktów; w „Tylko odczyt” — punkt pokazanej
+     wizyty (lista punktów nie ma wtedy odznaki, jak dotąd).
+  3. Prognoza wzrostu ostatecznego zostaje z zapisanej wizyty; tylko w nowej wizycie pod jej kaflami linia „Prognoza
+     z wizyty z DD.MM.RRRR — przeliczy się po zakończeniu wizyty.”. Bez zapisanej prognozy — bez linii (S2).
+  4. Teksty w nowej wizycie jak dziś w edycji wizyty: po zmianie „Wskaźniki przeliczone.”, w paskach potwierdzenia
+     „Wskaźniki zostaną przeliczone.” i „— zostaną przeliczone.” (S4).
+  5. Komputer: preparat pod dawką na kilogram (tylko gdy kurs ma więcej niż jeden preparat), wiek kostny pod pomiarem
+     („wiek kostny 12,0 l.”, tylko gdy wpisany) (S3).
+  6. Telefon (dawka na kilogram ukryta): preparat i wiek kostny w trzeciej linii wiersza, np. „Genotropin 12 mg · wiek
+     kostny 12,0 l.” (S6).
+  7. Pierwsze Włączenie w nowej wizycie u pacjenta bez punktów: karta z zakładkami od razu, otwarta na „Punktach
+     leczenia”, z komunikatem „… Wskaźniki przeliczone.” zamiast „Wskaźniki leczenia pojawią się po zakończeniu wizyty.” (S5).
+  8. Jeden PR dla całego 4c-3.
+  **4c-3 — odbiór i poprawka „ta wizyta” (decyzje właściciela 2026-12-10, „U5 1–3 i V 1–5 według rekomendacji”;
+  makieta etapu 4c, plansze U1–U5 i V1–V3):**
+  - U5: wykonanie U1–U4 zgodne z makietą S1–S6 (1); w „Tylko odczyt” lista „Punkty leczenia” bez odznaki „ta wizyta”,
+    tabela w „Analizie” z odznaką (2); zielone „0,00” kafla „Odpowiedź (ΔhSDS)” przy jednym punkcie — osobny mały PR
+    z makietą (3).
+  - V (zgłoszenie innego agenta, potwierdzone na danych fikcyjnych): odznaka „ta wizyta” w liście i w tabeli tylko przy
+    punkcie dodanym w tej wizycie i z jej miesiąca wieku — id punktu nie ma na liście żadnej wizyty zapisanej przed nią;
+    bez pewnego powiązania (historia się wczytuje, błąd odczytu) — bez odznaki (1); ostrzeżenie o innym pomiarze tylko
+    dla takiego punktu (2); dymek przycisku przy miesiącu zajętym przez punkt dodany wcześniej: „W tym miesiącu wieku
+    jest już punkt leczenia — jeden punkt na miesiąc.”, przy punkcie dodanym w tej wizycie — jak dotąd (3); w „Tylko
+    odczyt” i w edycji starszej wizyty wcześniejsze są tylko wizyty z wcześniejszą datą pomiaru (ten sam dzień — też
+    wcześniej) (4); w PR 4c-3 (5).
+  **4c-3 (2026-12-10):** sekcja GH Karty w Gabinecie (`vilda_patient_treatment_ui.js`) buduje kartę GH z listy roboczej
+  otwartej wizyty przez `VildaKartaGh.zbuduj` (`vilda_auth_ui.js`; kontekst — płeć, siatka, zaawansowane obliczenia, data
+  pokazanej wizyty — zapisany przy budowie Karty w Gabinecie) i zaznacza wiersz „ta wizyta” przez
+  `VildaKartaGh.oznaczWizyte` (wersja 2: id punktu dodanego w tej wizycie z `VildaGhPunktyKarta.punktWizyty`; wiek
+  wizyty z formularza otwartej wizyty albo z pokazanej wersji w „Tylko odczyt”). Reguła V: `punktDodanyWWizycie`.
+  Teksty bloku punktów: `DECYZJE.przeliczanieOdRazu`; dopiski wiersza: `wielePreparatow`, `dopiskiWiersza`
+  (`vilda_gh_punkty_karta.js`). Gdy karty z listy roboczej nie da się zbudować (brak API albo kontekstu), sekcja zostaje
+  przy karcie zapisanej wizyty z dotychczasową linią „przeliczą się po zakończeniu wizyty”. `docs/clinical/ALGORITHMS.md`,
+  P-GH-WSKAZNIKI, „Na ekranie (4c-3)”.
+  **Po 4c-3 — zakładki i zapis punktu (decyzje właściciela 2026-12-10, „G 1–4 i F 1–5 według rekomendacji”; makieta
+  etapu 4c, plansze G1–G3 i F1–F3):**
+  - G (zakładki): zakładka nie podnosi się ani nie powiększa — po stuknięciu na telefonie i pod kursorem na komputerze
+    (1); to samo w pozostałych przełącznikach `.vilda-oba-seg` — karta „Kontrola otyłości”, „Cykle leczenia”,
+    przełącznik wykresu dawki otyłości; jedna reguła stylu (2); na komputerze, tylko przy myszy, zakładka pod kursorem
+    (nie wybrana) dostaje jasne tło, jak zakładki karty pacjenta; na telefonie nic (3); jeden mały PR (4). Wykonanie:
+    `vilda_auth_ui.css`, reguła po pasku zakładek karty GH.
+  - F (sekcja „Leczenie” po zapisie w otwartej wizycie): sekcja zostaje na miejscu i zmienia się raz, gdy nowe dane są
+    gotowe — bez „Wczytywanie dokumentacji leczenia…” i bez starej karty z zapisanej wizyty (1); strona się nie
+    przewija, wybrana zakładka zostaje (2); fokus zostaje na linii stanu przez cały zapis („Zapisywanie wizyty…” →
+    „Zapisano punkt…”), komunikat czytany raz (3); dotyczy każdego zapisu w otwartej wizycie — dodanie, poprawa,
+    usunięcie i unieważnienie punktu, „Zapisz zmiany” — na komputerze i telefonie; „Zakończ wizytę” też bez migania
+    (4); osobny PR po PR zakładek, test E2E na spowolnionym procesorze (5). Wykonanie:
+    `docs/PATIENT_TREATMENT.md`, „Sekcja „Leczenie” po zapisie w otwartej wizycie” — moduł leczenia odświeża się bez
+    „Wczytywanie” i przechodzi do nowej Karty (`park` / `adopt`), sekcja GH wymienia panel karty z blokami przeniesionymi
+    `moveBefore`, linia stanu bloku punktów zostaje tym samym elementem, „Zakończ wizytę” zostawia Kartę tej samej wizyty
+    na miejscu, a położenie strony przy przebudowie wraca w tym samym zadaniu (przewijanie na ten czas natychmiastowe);
+    testy: `tests/e2e/home-gabinet-gh-zapis-bez-migania.spec.mjs` i `…-mobile.spec.mjs` (procesor ×4).
+  **U5.3 — kafel „Odpowiedź (ΔhSDS)” przy jednym punkcie (decyzje właściciela 2026-12-11, „H 1–8 według rekomendacji”;
+  makieta etapu 4c, plansze H1–H3):** przy jednym punkcie bieżącego kursu początek i koniec to ten sam punkt, więc
+  ΔhSDS wychodził 0,00 i był zielony. Teraz „Odpowiedź (ΔhSDS)” w „Przeglądzie” i w „Analizie”, w Gabinecie i w Karcie
+  w oknie: „—” w zwykłym kolorze (1) z podpisem „po następnej kontroli” (2); „Przyrost całkowity” („Przyrost od 1.
+  punktu”) tak samo zamiast „0,0 cm” (3); pasek leczenia Karty w oknie bez części „ΔhSDS” (4); „Tempo wzrastania” jak
+  dotąd — „—” bez podpisu, bo tempo ma własną regułę 6 mies. (5); to samo po wznowieniu, gdy nowy kurs ma jeden punkt;
+  kurs W2 (Kontynuacja po Zakończeniu) zostaje przy „brak Włączenia po Zakończeniu” (6); DocPro bez zmian do etapu 5
+  (7); osobny mały PR (8). Wykonanie: `vilda_auth_ui.js` (`kl`, `Gw_PO_KONTROLI`); `docs/clinical/ALGORITHMS.md`,
+  P-GH-JEDEN-PUNKT.
+  **L — pacjent leczony wcześniej: pierwszy punkt jako Kontynuacja (decyzje właściciela 2026-12-11, „L 1–12 według
+  rekomendacji”; makieta etapu 4c, plansze L1–L3):** zamiast zamiany dotychczasowego Włączenia na Kontynuację (pierwsza
+  propozycja L2 — odrzucona: punkt, który był Włączeniem, nie staje się potem Kontynuacją) Karta działa jak DocPro:
+  pierwszy punkt z pomiarem tej wizyty może być Kontynuacją, a Włączenie i wcześniejsze punkty lekarz dopisuje potem
+  wstecz. Pacjent bez punktów ma obok „Włącz leczenie z tej wizyty” drugorzędny przycisk „Kontynuuj leczenie z tej
+  wizyty” (1–2); opis nad przyciskami „Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent
+  był już leczony wcześniej — „Kontynuacja leczenia”.”, okno „Kontynuacja leczenia” z podpowiedzią „Pacjent był leczony
+  wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt
+  wsteczny”.” i przyciskiem „Zapisz Kontynuację” (3); dopóki bieżący kurs nie ma Włączenia, nad tabelą linia „Kurs bez
+  „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.” — tylko tam, gdzie jest
+  „Dodaj punkt wsteczny” (Gabinet, otwarta wizyta) (4); okno punktu wstecznego bez zmian — przy kursie bez Włączenia
+  domyślnie „Włączenie leczenia”, „Zapisz i dodaj kolejny” do kolejnych punktów (5); żaden punkt nie zmienia rodzaju,
+  „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane jak dotąd (6); pomyłka w tej samej wizycie
+  (jedyny punkt to Włączenie z tej wizyty) — jak dotąd „Edytuj” na Kontynuację albo „Usuń punkt” i „Kontynuuj leczenie
+  z tej wizyty”; dymek nieaktywnego „Dodaj punkt wsteczny” bez zmian (7); pacjenci, którym od 2026-12-03 Karta zapisała
+  Włączenie zamiast Kontynuacji i którzy mają co najmniej 2 punkty — poprawka w DocPro (dwa kroki) do etapu 5; pytanie
+  wraca przed etapem 5 (8); wcześniejszy zakończony kurs — osobny krok z makietą (9); DocPro bez zmian do etapu 5 (10);
+  telefon — przyciski jeden pod drugim (11); jeden PR (12). Model punktów i reguły kursów bez zmian (Kontynuacja
+  wsteczna sprzed Włączenia dalej przyjmowana — ograniczenie (13) z 2026-12-04). Wykonanie: `vilda_gh_punkty_karta.js`
+  (`DECYZJE.pierwszyPunktKontynuacja`, `kursBezWlaczenia`), `vilda_patient_treatment_ui.css`,
+  `vilda_home_patient_native.js` (fokus po przebudowie); `docs/clinical/ALGORITHMS.md`, P-GH-PIERWSZA-KONTYNUACJA.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.
@@ -469,7 +657,10 @@ z pomiarów:
   już Włączenie, a wsteczne Zakończenie przed nim nie ma czego zamknąć. W Karcie jedyna droga działa tylko przy kursie
   z JEDNYM punktem: edycja tego Włączenia na Kontynuację, potem wsteczne Włączenie. Przy dwóch i więcej punktach zostaje
   DocPro. Zanim GH w DocPro stanie się tylko do odczytu, Karta musi pozwolić wpisać taką historię (wymaga makiety
-  i decyzji).
+  i decyzji). **Rozstrzygnięte 2026-12-11 (decyzje L 1–12, etap 4):** pierwszy punkt z tej wizyty może być
+  Kontynuacją, Włączenie i wcześniejsze punkty dopisuje się wstecz — jak w DocPro. Zostaje: pacjenci zapisani wcześniej
+  z Włączeniem zamiast Kontynuacji (co najmniej 2 punkty) — pytanie do właściciela przed etapem 5 (L 8); wcześniejszy
+  zakończony kurs — osobny krok (L 9).
 - Odnośniki („Zobacz w DocPro”, skok do punktu GH, Terminarz) prowadzą do Karty. Powstają m.in. w zminifikowanym
   `vilda_auth_ui.js`; ich zmiana to udokumentowana łatka artefaktu (`docs/ZRODLA_ARTEFAKTOW.md`).
 - Kalkulator i monitor GH w DocPro najpierw tylko do odczytu ze wskazaniem Karty, potem wyłączone — poza tym, co zostaje

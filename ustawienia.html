@@ -82,12 +82,12 @@
   <link href="ios26-v2.css?v=27" rel="stylesheet">
   <link href="style.css?v=100" rel="stylesheet">
   <link href="sidebar.css" rel="stylesheet">
-  <link href="vilda_chrome.css?v=68" rel="stylesheet">
-  <link href="vilda_auth_ui.css?v=97" rel="stylesheet">
+  <link href="vilda_chrome.css?v=69" rel="stylesheet">
+  <link href="vilda_auth_ui.css?v=101" rel="stylesheet">
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
   <link href="vilda_patients_list.css?v=16" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
-  <link href="ustawienia.css?v=20" rel="stylesheet">
+  <link href="ustawienia.css?v=21" rel="stylesheet">
 
 <!-- PRO-gate bootstrap — synchroniczny, bez migania.
      Ustawia klasę vilda-pro-active / vilda-pro-inactive na <html>
@@ -110,7 +110,7 @@
 <script defer src="vilda_html.js?v=5"></script>
 <script defer src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script defer src="vilda_session_bridge.js?v=293"></script>
+<script defer src="vilda_session_bridge.js?v=314"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=19"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -135,7 +135,7 @@
 <script defer src="vilda_sync_epoch.js?v=4"></script>
 <script defer src="vilda_patient_record_crypto.js?v=1"></script>
 <script defer src="vilda_patient_record_history.js?v=1"></script>
-<script defer src="vilda_vault.js?v=312"></script>
+<script defer src="vilda_vault.js?v=317"></script>
 <script defer src="vilda_frame_sync.js?v=4"></script>
 <script defer src="vilda_epoch_sync.js?v=6"></script>
 <script defer src="vilda_sync.js?v=63"></script>
@@ -159,17 +159,19 @@
 <script defer src="vilda_postepy_doroslego_wydruk.js?v=6"></script>
 <script defer src="vilda_werdykt.js?v=7"></script>
 <script defer src="vilda_trajectory_analysis.js?v=50"></script>
+<script defer src="vilda_gh_wskazniki.js?v=1"></script>
+<script defer src="vilda_gh_response_b64.js?v=3"></script>
 <link rel="stylesheet" href="vilda_care_plans.css?v=14">
-<script defer src="vilda_care_plans.js?v=18"></script>
+<script defer src="vilda_care_plans.js?v=20"></script>
 <link rel="stylesheet" href="vilda_reminders.css?v=10" data-reminders-b22="true">
 <link rel="stylesheet" href="vilda_global_search.css?v=2">
 <script defer src="vilda_global_search.js?v=8"></script>
 <script defer src="vilda_global_search_view.js?v=7"></script>
 <script defer src="vilda_search_navigation.js?v=1"></script>
-<script defer src="vilda_ui_intents.js?v=5"></script>
+<script defer src="vilda_ui_intents.js?v=6"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=597"></script>
+<script defer src="vilda_auth_ui.js?v=612"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
@@ -182,7 +184,7 @@
 <script defer src="vilda_data_safety_explainer.js?v=5"></script>
 <script defer src="vilda_crypto_strength_explainer.js?v=6"></script>
 <script defer src="vilda_pro_access.js?v=13"></script>
-<script defer src="vilda_pro_ui.js?v=3"></script>
+<script defer src="vilda_pro_ui.js?v=4"></script>
 <script defer src="vilda_file_export.js?v=12"></script>
 <script defer src="vilda_deps.js?v=98"></script>
   
@@ -190,8 +192,8 @@
 
   <!-- Ładujemy bibliotekę ikon Lucide do wyświetlania ikon w menu bocznym -->
   <script src="lucide.min.js?v=1" defer></script>
-  <script src="ios26-ui.js?v=49" defer></script>
-<script defer src="vilda_chrome.js?v=384"></script>
+  <script src="ios26-ui.js?v=50" defer></script>
+<script defer src="vilda_chrome.js?v=406"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -222,7 +224,7 @@
               <i data-lucide="palette"></i>Wygląd
             </a>
             <a class="settings-subnav-link" data-target="settings-section-mobile" href="#settings-section-mobile">
-              <i data-lucide="smartphone"></i>Mobile
+              <i data-lucide="navigation"></i>Nawigacja
             </a>
           </div>
           <div class="settings-subnav-group">
@@ -265,6 +267,12 @@
             <div class="settings-subnav-group-label">Konto</div>
             <a class="settings-subnav-link" data-target="settings-section-account" href="#settings-section-account">
               <i data-lucide="shield"></i>Bezpieczeństwo
+            </a>
+          </div>
+          <div class="settings-subnav-group">
+            <div class="settings-subnav-group-label">Aplikacja</div>
+            <a class="settings-subnav-link" data-target="settings-section-update" href="#settings-section-update">
+              <i data-lucide="refresh-cw"></i>Aktualizacje
             </a>
           </div>
         </nav>
@@ -412,21 +420,20 @@
 
           <details class="settings-accordion" id="settings-section-mobile">
             <summary>
-              <span class="settings-accordion-index" aria-hidden="true"><i data-lucide="smartphone"></i></span>
+              <span class="settings-accordion-index" aria-hidden="true"><i data-lucide="navigation"></i></span>
               <div class="settings-accordion-copy">
-                <h2 class="settings-accordion-title">Nawigacja mobilna</h2>
-                <p class="settings-accordion-text">Osobno sterujesz dolnym dockiem i strzałką „powrót na górę”.</p>
+                <h2 class="settings-accordion-title">Nawigacja</h2>
+                <p class="settings-accordion-text">Strona główna w powłoce aplikacji, dolny dock i strzałka „powrót na górę”.</p>
               </div>
               <div class="settings-accordion-meta">
                 <span class="settings-mini-chip">3 przełączniki</span>
-                <span class="settings-mini-chip">Mobile</span>
               </div>
               <span class="settings-chevron" aria-hidden="true">⌄</span>
             </summary>
             <div class="settings-accordion-panel">
               <div class="settings-panel-inner">
                 <p class="settings-section-note">
-                  Ustawienia mobilne dotyczą tylko elementów nawigacyjnych i nie zmieniają układu wersji desktopowej.
+                  Dock i strzałka dotyczą telefonu, tabletu i wąskiego okna. Otwieranie strony głównej w powłoce działa na każdym urządzeniu.
                 </p>
                 <div id="mobileUiSettingsGrid" class="settings-grid">
                   <div class="setting-item">
@@ -444,30 +451,36 @@
                     </label>
                   </div>
                   <div class="setting-item">
-                    <span>Szybki dock (wersja testowa)</span>
+                    <span>Otwieraj stronę główną w powłoce aplikacji</span>
                     <label class="switch">
-                      <input type="checkbox" id="fastDockShellSetting">
+                      <input type="checkbox" id="startInShellSetting" checked>
                       <span class="slider"></span>
                     </label>
                   </div>
                 </div>
-                <p class="settings-section-note" id="fastDockShellNote">
-                  Eksperyment: zakładki Terminarz i Lab przełączają się natychmiast (bez przeładowania). Po zmianie odśwież stronę. Możesz też wejść bezpośrednio na <code>app.html</code>.
+                <p class="settings-section-note" id="startInShellNote">
+                  Wejście na stronę główną (adres, zakładka, „Start” w menu i docku) otwiera od razu powłokę aplikacji, jak zainstalowana aplikacja: szybkie przełączanie narzędzi i „Dodaj wyniki badań” w Szybkiej ścieżce. Wyłącz, jeśli na tym urządzeniu wolisz samodzielną stronę główną. Zmiana działa od następnego wejścia.
                 </p>
               </div>
             </div>
           </details>
           <script>
+          /* P-POWLOKA-DOMYSLNA: the switch replaces „Szybki dock (wersja testowa)”, whose stored 'on' changed nothing (only 'off' is ever read).
+             It controls whether the main page opens in the shell: the redirect in index.html (data-vilda-shell-default) and
+             „Start” in the side menu (vilda_chrome.js) and the dock (ios26-ui.js), which with 'off' stay on index.html.
+             Other routes keep the shell handoff.
+             On is the default and stores nothing; off stores 'off' on this device. The shell's own kill switch
+             (vilda-spa-shell-v1) is a different, emergency key and stays out of the settings. */
           (function () {
             try {
-              var cb = document.getElementById('fastDockShellSetting');
+              var cb = document.getElementById('startInShellSetting');
               if (!cb) return;
-              var KEY = 'vilda-spa-shell-v1';
-              try { cb.checked = (window.localStorage.getItem(KEY) === 'on'); } catch (e) { cb.checked = false; }
+              var KEY = 'vilda-start-shell-v1';
+              try { cb.checked = (window.localStorage.getItem(KEY) !== 'off'); } catch (e) { cb.checked = true; }
               cb.addEventListener('change', function () {
                 try {
-                  if (cb.checked) window.localStorage.setItem(KEY, 'on');
-                  else window.localStorage.removeItem(KEY);
+                  if (cb.checked) window.localStorage.removeItem(KEY);
+                  else window.localStorage.setItem(KEY, 'off');
                 } catch (e) { /* noop */ }
               });
             } catch (e) { /* noop */ }
@@ -1559,6 +1572,55 @@
               </div>
             </div>
           </details>
+
+          <!-- P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji” (makieta zaakceptowana 2026-12-10). Dostępna bez
+               logowania (nie ma jej na liście sekcji z kłódką). Stan, znacznik i przyciski ustawia inline_ustawienia_07.js;
+               linia „Wersja aplikacji” na dole strony zostaje bez zmian. -->
+          <div class="settings-group-label">Aplikacja</div>
+          <details class="settings-accordion" id="settings-section-update">
+            <summary>
+              <span class="settings-accordion-index" aria-hidden="true"><i data-lucide="refresh-cw"></i></span>
+              <div class="settings-accordion-copy">
+                <h2 class="settings-accordion-title">Aktualizacje aplikacji</h2>
+                <p class="settings-accordion-text">Wersja na tym urządzeniu i sprawdzanie, czy jest nowsza.</p>
+              </div>
+              <div class="settings-accordion-meta">
+                <span class="settings-mini-chip settings-update-chip" id="appUpdateChip" hidden></span>
+              </div>
+              <span class="settings-chevron" aria-hidden="true">⌄</span>
+            </summary>
+            <div class="settings-accordion-panel">
+              <div class="settings-panel-inner">
+                <div class="settings-control-grid">
+                  <div class="settings-control-card settings-control-card--wide" id="appUpdateCard">
+                    <div class="settings-control-header">
+                      <h3 class="settings-control-title">Wersja na tym urządzeniu</h3>
+                      <span class="settings-tag" id="appUpdateVersion" translate="no">sprawdzam…</span>
+                    </div>
+                    <div class="settings-update-status" id="appUpdateStatus" data-stan="start" role="status" aria-live="polite" aria-atomic="true">
+                      <span class="settings-update-status__ico" id="appUpdateIcon" aria-hidden="true">
+                        <svg data-ikona="start" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 12a9 9 0 0 1 15-6.7L21 8"/><path d="M21 3v5h-5"/><path d="M21 12a9 9 0 0 1-15 6.7L3 16"/><path d="M3 21v-5h5"/></svg>
+                        <svg data-ikona="ok" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M20 6 9 17l-5-5"/></svg>
+                        <svg data-ikona="nowa" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg>
+                        <svg data-ikona="pauza" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" hidden><path d="M9 5v14"/><path d="M15 5v14"/></svg>
+                        <svg data-ikona="blad" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" hidden><path d="M12 9v4"/><path d="M12 17h.01"/><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0z"/></svg>
+                        <span data-ikona="krecioly" class="settings-update-spinner" hidden></span>
+                      </span>
+                      <div class="settings-update-status__copy">
+                        <p class="settings-update-status__title" id="appUpdateTitle">Sprawdź, czy jest nowa wersja</p>
+                        <p class="settings-update-status__sub" id="appUpdateSub"></p>
+                      </div>
+                    </div>
+                    <div class="settings-update-actions">
+                      <button type="button" id="appUpdateCheckBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small">Sprawdź aktualizacje</button>
+                      <button type="button" id="appUpdateApplyBtn" class="vilda-auth-btn vilda-auth-btn-primary vilda-auth-btn-small" hidden>Zaktualizuj teraz</button>
+                    </div>
+                    <p class="settings-inline-note settings-update-note">Aplikacja sama sprawdza nowe wersje przy uruchomieniu i po powrocie do niej. Tutaj sprawdzisz od razu.</p>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </details>
         </div>
 
         <!-- ⚠️ Strefa niebezpieczna — akordeon (domyślnie zamknięty).
@@ -2570,6 +2632,6 @@
 
   <script defer src="inline_ustawienia_06.js?v=3"></script>
 
-  <script defer src="inline_ustawienia_07.js?v=6"></script>
+  <script defer src="inline_ustawienia_07.js?v=7"></script>
 </body>
 </html>

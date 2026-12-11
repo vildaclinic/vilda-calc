@@ -53,6 +53,55 @@
       page.style.setProperty('display', 'none', 'important');
     })();
   </script>
+  <script data-vilda-shell-default>
+    // P-POWLOKA-DOMYSLNA: a fresh, bare top-level visit to the site root or to index.html continues in the
+    // app shell (app.html#/start), like the installed app (manifest start_url). One decision, made here from
+    // the address, the frame position, the navigation type, the serving worker's mark and a few opt-out keys;
+    // never from vault, PRO or sync state, and no listeners. Every doubt keeps today's standalone page.
+    // Cannot loop: app.html never navigates to index.html while it boots, and this tab skips the redirect
+    // once a shell it was sent to did not finish booting (circuit breaker below).
+    // Cannot nest: the Start pane (index.html?embedded=1) and every other frame fail the top-window check.
+    (() => {
+      try {
+        const w = window, l = w.location, KEY = 'vilda-start-shell-v1', BOOT = 'vilda-start-shell-boot-v1';
+        if (w.top !== w) return;
+        if (l.protocol !== 'https:' && l.protocol !== 'http:') return;
+        if (!/\/(?:index\.html)?$/.test(l.pathname)) return;
+        // Search engines and link previews keep the canonical standalone page (owner decision 2026-12-07,
+        // option a): app.html has no description, canonical address or robots tag.
+        if (/googlebot|google-inspectiontool|googleother|adsbot-google|storebot-google|bingbot|bingpreview|applebot|duckduckbot|yandex(?:bot|renderresourcesbot)|baiduspider|petalbot|seznambot|slurp|facebookexternalhit|twitterbot|linkedinbot|slackbot|discordbot/i.test(String(w.navigator.userAgent || ''))) return;
+        const ss = w.sessionStorage, ls = w.localStorage;
+        // Escape hatch (shell error screen, support): stay, and keep this tab standalone for later bare visits.
+        if (new URLSearchParams(l.search).get('standalone') === '1') {
+          try { ss.setItem(KEY, 'off'); } catch (_) { /* stay anyway */ }
+          return;
+        }
+        // A query or a hash carries state only the standalone page reads (#gabinet, search return, debug).
+        if (l.search || l.hash) return;
+        // Back/forward and reload keep the page the entry already shows; a state means index.html owns the entry.
+        const nav = w.performance && w.performance.getEntriesByType && w.performance.getEntriesByType('navigation')[0];
+        if (nav && (nav.type === 'back_forward' || nav.type === 'reload')) return;
+        if (w.history.state !== null) return;
+        // Offline: index.html is the guaranteed cached document.
+        if (w.navigator.onLine === false) return;
+        // A page served by a service worker redirects only when that worker knows this change: it marks this
+        // script and keeps app.html in its required cache. An older worker serves the page as it was.
+        const sw = w.navigator.serviceWorker;
+        if (sw && sw.controller && !document.currentScript.hasAttribute('data-vilda-shell-worker')) return;
+        // The whole shell is off (same key as the sidebar handoff and the dock).
+        if (ls.getItem('vilda-spa-shell-v1') === 'off') return;
+        // This device chose the standalone page (Settings), or this tab did (?standalone=1).
+        if (ls.getItem(KEY) === 'off' || ss.getItem(KEY) === 'off') return;
+        // Browser automation keeps the standalone page unless a test opts in (TESTING.md, P-POWLOKA-DOMYSLNA).
+        if (w.navigator.webdriver === true && ls.getItem(KEY) !== 'on') return;
+        // Circuit breaker: the shell clears this once it has booted. Still set means the last one did not.
+        if (ss.getItem(BOOT) !== null) return;
+        ss.setItem(BOOT, '1');
+        // replace(): no index.html entry is left for Back.
+        l.replace('app.html#/start');
+      } catch (_) { /* blocked storage or an unusual host: stay on index.html */ }
+    })();
+  </script>
   <meta name="referrer" content="strict-origin-when-cross-origin">
   <meta http-equiv="Permissions-Policy"
         content="geolocation=(), camera=(), microphone=(), payment=(), usb=(), bluetooth=()">
@@ -154,8 +203,8 @@
 <link href="ios26-v2.css?v=27" rel="stylesheet">
 <link href="style.css?v=100" rel="stylesheet">
 <link href="sidebar.css" rel="stylesheet">
-<link href="vilda_chrome.css?v=68" rel="stylesheet">
-<link href="vilda_auth_ui.css?v=97" rel="stylesheet">
+<link href="vilda_chrome.css?v=69" rel="stylesheet">
+<link href="vilda_auth_ui.css?v=101" rel="stylesheet">
 <link href="vilda_patient_sga_ui.css?v=1" rel="stylesheet">
 <link href="vilda_patients_list.css?v=16" rel="stylesheet">
 <link href="vilda_urodzeniowe_rozbieznosc.css?v=1" rel="stylesheet" />
@@ -182,7 +231,27 @@
      Wariant B (fioletowy) — zalogowany, brak PRO.
      Wariant E (turkus)    — niezalogowany.
      Klasy HTML: vilda-pro-active/inactive (bootstrap), vilda-logged-in (auth_ui). -->
-<link href="inline_index_00.css?v=4" rel="stylesheet">
+<link href="inline_index_00.css?v=5" rel="stylesheet">
+
+<!-- P-START-BEZ-FORMULARZA: Start z Gabinetem nie pokazuje pierwotnego formularza, zanim Gabinet wybierze ekran.
+     Ekran Gabinetu powstaje dopiero po odblokowaniu sejfu i sprawdzeniu PRO, czyli po zdarzeniu load. Dotąd po
+     odświeżeniu (także po aktualizacji) ramka Startu przez chwilę pokazywała formularz sprzed Gabinetu.
+     Ten sam wzorzec co bramka PRO i logowania: synchroniczny skrypt w <head>, przed pierwszym malowaniem body.
+     Klasę zdejmuje vilda_home_gabinet.js: przy pierwszym ekranie Gabinetu albo gdy ekranu nie będzie (gość,
+     konto bez PRO; ekran logowania zostawia ją pod sobą). Moduł, który się nie wczytał, nie zdejmie jej, więc
+     robi to load; ostatnia asekuracja to limit czasu. Styl: inline_index_00.css. Opis: docs/clinical/ALGORITHMS.md. -->
+<script>
+(function(){
+  if(window.__VILDA_HOME_GABINET_PREVIEW__!==true)return;
+  try{if(sessionStorage.getItem('VildaGuestMode')==='1')return;}catch(_){}
+  var page=document.documentElement;
+  page.classList.add('vhome-booting');
+  function end(){page.classList.remove('vhome-booting');}
+  window.addEventListener('load',function(){if(!document.getElementById('vhomeGabinet'))end();},{once:true});
+  // Ekran logowania i tak zasłania stronę (vilda-auth-locked), więc limit czeka na jego zamknięcie.
+  (function wait(){window.setTimeout(function(){if(page.classList.contains('vilda-auth-locked'))wait();else end();},8000);})();
+})();
+</script>
 
 <!-- Auth-gate — chowa interfejs aplikacji do czasu rozstrzygnięcia logowania,
      żeby przed pojawieniem się ekranu logowania (oraz po wylogowaniu) na ułamek
@@ -200,7 +269,7 @@
 <script defer src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
 <script defer src="vilda_panel_pacjent.js?v=5"></script>
-<script defer src="vilda_session_bridge.js?v=293"></script>
+<script defer src="vilda_session_bridge.js?v=314"></script>
 <script defer src="vilda_init.js?v=6"></script>
 <script defer src="vilda_crypto.js?v=19"></script>
 <script defer src="vilda_retention.js?v=2"></script>
@@ -226,7 +295,7 @@
 <script defer src="vilda_sync_epoch.js?v=4"></script>
 <script defer src="vilda_patient_record_crypto.js?v=1"></script>
 <script defer src="vilda_patient_record_history.js?v=1"></script>
-<script defer src="vilda_vault.js?v=312"></script>
+<script defer src="vilda_vault.js?v=317"></script>
 <script defer src="vilda_frame_sync.js?v=4"></script>
 <script defer src="vilda_epoch_sync.js?v=6"></script>
 <script defer src="vilda_sync.js?v=63"></script>
@@ -238,10 +307,10 @@
 <script defer src="gh_therapy_segments.js?v=7"></script>
 <!-- P-GH-WAZNOSC: dane i licznik opakowan GH/IGF-1 (waznosc po otwarciu, ChPL 6.3); czyta je karta gh_igf_therapy.js -->
 <script defer src="vilda_gh_opakowania_dane.js?v=2"></script>
-<script defer src="vilda_gh_opakowania.js?v=1"></script>
+<script defer src="vilda_gh_opakowania.js?v=2"></script>
 <!-- P-GH-DAWKA-PODAWANA, P-GH-INCRELEX-PODANIE: kroki i limity jednego wstrzykniecia GH, dawka podawana, Increlex - dawka na podanie (0,04-0,12 mg/kg); czyta je karta gh_igf_therapy.js i monitor gh_therapy_monitor.js -->
-<script defer src="vilda_gh_dawka_dane.js?v=6"></script>
-<script defer src="vilda_gh_dawka.js?v=4"></script>
+<script defer src="vilda_gh_dawka_dane.js?v=7"></script>
+<script defer src="vilda_gh_dawka.js?v=5"></script>
 <script defer src="vilda_gh_punkty.js?v=9"></script>
 <script defer src="vilda_gh_programy_dane.js?v=4"></script>
 <script defer src="vilda_gh_punkt_z_wiersza.js?v=10"></script>
@@ -258,18 +327,18 @@
 <script defer src="vilda_postepy_doroslego_wydruk.js?v=6"></script>
 <script defer src="vilda_werdykt.js?v=7"></script>
 <link rel="stylesheet" href="vilda_care_plans.css?v=14">
-<script defer src="vilda_care_plans.js?v=18"></script>
+<script defer src="vilda_care_plans.js?v=20"></script>
 <link rel="stylesheet" href="vilda_reminders.css?v=10" data-reminders-b22="true">
-<link rel="stylesheet" href="vilda_home_reminders.css?v=4">
+<link rel="stylesheet" href="vilda_home_reminders.css?v=5">
 <script defer src="vilda_home_reminders.js?v=5"></script>
 <link rel="stylesheet" href="vilda_global_search.css?v=2">
 <script defer src="vilda_global_search.js?v=8"></script>
 <script defer src="vilda_global_search_view.js?v=7"></script>
 <script defer src="vilda_search_navigation.js?v=1"></script>
-<script defer src="vilda_ui_intents.js?v=5"></script>
+<script defer src="vilda_ui_intents.js?v=6"></script>
 <script defer src="vilda_patients_list.js?v=18"></script>
 <script defer src="vilda_visit_context.js?v=2"></script>
-<script defer src="vilda_auth_ui.js?v=597"></script>
+<script defer src="vilda_auth_ui.js?v=612"></script>
 <script defer src="vilda_przerwana_praca.js?v=1"></script>
 <script defer src="vilda_urodzeniowe_rozbieznosc.js?v=1"></script>
 <script defer src="vilda_cykle_leczenia.js?v=17"></script>
@@ -283,19 +352,19 @@
 <script defer src="vilda_data_safety_explainer.js?v=5"></script>
 <script defer src="vilda_crypto_strength_explainer.js?v=6"></script>
 <script defer src="vilda_pro_access.js?v=13"></script>
-<script defer src="vilda_pro_ui.js?v=3"></script>
+<script defer src="vilda_pro_ui.js?v=4"></script>
 <script defer src="vilda_file_export.js?v=12"></script>
 <script defer src="vilda_deps.js?v=98"></script>
 <script defer src="vilda_update_hooks.js?v=7"></script>
 <script defer src="vilda_centile_chart_header.js?v=1"></script>
-<script src="vilda_gh_therapy_resource_audit.js?v=39" defer></script>
+<script src="vilda_gh_therapy_resource_audit.js?v=40" defer></script>
 <script defer src="vilda_dymek.js?v=1"></script>
 <script defer src="vilda_app_helpers.js?v=3"></script>
 <script defer src="vilda_food_data.js?v=1"></script>
 <script defer src="vilda_macro_practice.js?v=3"></script>
 <script defer src="vilda_activity_burn.js?v=1"></script>
 <script defer src="vilda_food_summary.js?v=3"></script>
-<script defer src="vilda_dob_age.js?v=16"></script>
+<script defer src="vilda_dob_age.js?v=17"></script>
 <script defer src="vilda_lab_neonatal_context.js?v=5"></script>
 <script defer src="vilda_status_bar.js?v=1"></script>
 <script defer src="vilda_puberty_assessment.js?v=3"></script>
@@ -303,7 +372,7 @@
 <script defer src="vilda_puberty_assessment_context.js?v=2"></script>
 <script defer src="vilda_puberty_assessment_ui.js?v=2"></script>
 <script defer src="vilda_save_feedback.js?v=1"></script>
-<script defer src="vilda_data_import_export.js?v=143"></script>
+<script defer src="vilda_data_import_export.js?v=144"></script>
 <script defer src="vilda_baseline_pacjenta.js?v=6"></script>
 <script defer src="vilda_pola_tozsamosci.js?v=4"></script>
 <script defer src="vilda_imiona_plec_dane.js?v=1"></script>
@@ -314,8 +383,8 @@
 <script defer src="clcr_sodium_dzm.js?v=1"></script>
 <script defer src="clcr_potassium_dzm.js?v=1"></script>
 <script defer src="clcr_urate_creatinine.js?v=1"></script>
-<script defer src="vilda_save_status_indicator.js?v=57"></script>
-<script defer src="vilda_unsaved_guard.js?v=17"></script>
+<script defer src="vilda_save_status_indicator.js?v=58"></script>
+<script defer src="vilda_unsaved_guard.js?v=19"></script>
 <script defer src="vilda_khamis_roche.js?v=2"></script>
 <script defer src="vilda_blum_iss.js?v=2"></script>
 <script defer src="tw2_data.js?v=4"></script>
@@ -326,6 +395,8 @@
 <script defer src="vilda_bmi.js?v=10"></script><script defer src="vilda_masa.js?v=1"></script><script defer src="vilda_farmakoterapia.js?v=1"></script><script defer src="vilda_raport_plan.js?v=22"></script>
 <script defer src="vilda_tempo_wzrastania.js?v=3"></script>
 <script defer src="vilda_trajectory_analysis.js?v=50"></script>
+<script defer src="vilda_gh_wskazniki.js?v=1"></script>
+<script defer src="vilda_gh_response_b64.js?v=3"></script>
 <script defer src="vilda_prediction_drift.js?v=1"></script>
 <script defer src="hv_donald_data.js?v=2"></script>
 <script defer src="hv_kelly_data.js?v=3"></script>
@@ -399,17 +470,17 @@
   <meta name="apple-mobile-web-app-title" content="Waga i wzrost">
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
   <meta name="msapplication-TileColor" content="#00838d">
-  <meta name="msapplication-TileImage" content="/pwa-icons/icon-144x144.png">
-  <!-- iOS touch icons from canonical /pwa-icons/ server directory -->
-  <link rel="apple-touch-icon" sizes="120x120" href="/pwa-icons/icon-120x120.png">
-  <link rel="apple-touch-icon" sizes="152x152" href="/pwa-icons/icon-152x152.png">
-  <link rel="apple-touch-icon" sizes="167x167" href="/pwa-icons/icon-167x167.png">
-  <link rel="apple-touch-icon" sizes="180x180" href="/pwa-icons/icon-180x180.png">
-  <!-- Browser tab icons from canonical /pwa-icons/ server directory -->
-  <link rel="icon" type="image/png" sizes="48x48" href="/pwa-icons/icon-48x48.png">
-  <link rel="icon" type="image/png" sizes="96x96" href="/pwa-icons/icon-96x96.png">
-  <link rel="icon" type="image/png" sizes="144x144" href="/pwa-icons/icon-144x144.png">
-  <link rel="icon" type="image/png" sizes="512x512" href="/pwa-icons/icon-512x512.png">
+  <meta name="msapplication-TileImage" content="pwa-icons/icon-144x144.png">
+  <!-- iOS touch icons from the pwa-icons/ directory (relative: works at the domain root and under /vilda-calc/) -->
+  <link rel="apple-touch-icon" sizes="120x120" href="pwa-icons/icon-120x120.png">
+  <link rel="apple-touch-icon" sizes="152x152" href="pwa-icons/icon-152x152.png">
+  <link rel="apple-touch-icon" sizes="167x167" href="pwa-icons/icon-167x167.png">
+  <link rel="apple-touch-icon" sizes="180x180" href="pwa-icons/icon-180x180.png">
+  <!-- Browser tab icons from the pwa-icons/ directory (relative) -->
+  <link rel="icon" type="image/png" sizes="48x48" href="pwa-icons/icon-48x48.png">
+  <link rel="icon" type="image/png" sizes="96x96" href="pwa-icons/icon-96x96.png">
+  <link rel="icon" type="image/png" sizes="144x144" href="pwa-icons/icon-144x144.png">
+  <link rel="icon" type="image/png" sizes="512x512" href="pwa-icons/icon-512x512.png">
   <script type="application/ld+json">
       {
         "@context": "https://schema.org",
@@ -476,7 +547,7 @@
         ]
       }
       </script>
-<script defer src="vilda_chrome.js?v=384"></script>
+<script defer src="vilda_chrome.js?v=406"></script>
 <link href="vilda_lab_assessment_ui.css?v=13" rel="stylesheet">
 <link href="vilda_lab_history_tab.css?v=14" rel="stylesheet">
   <link rel="stylesheet" href="vilda_centile_live_panel.css?v=8">
@@ -1807,7 +1878,7 @@
 <script defer src="vitalSigns.js?v=6"></script>
 <script src="adult_vitals.js?v=6" defer></script>
 <script defer src="vilda_growth_reference_data.js?v=1"></script>
-<script defer src="vilda_professional_module.js?v=16"></script>
+<script defer src="vilda_professional_module.js?v=17"></script>
 <script defer src="vilda_persist_runtime.js?v=33"></script>
 <script defer src="vilda_schowek.js?v=5"></script>
 <script defer src="vilda_raport_naglowek.js?v=10"></script>
@@ -1947,7 +2018,7 @@
 <script>
 (function () {
   'use strict';
-  var SRC_GHIGF = 'gh_igf_therapy.js?v=46';
+  var SRC_GHIGF = 'gh_igf_therapy.js?v=47';
   var started = false;
   function loadGhIgf() {
     if (started) return;
@@ -2208,9 +2279,9 @@
 <script defer src="inline_index_05.js?v=7"></script>
 <!-- Liquid iOS26 UI script: applies glassmorphism and micro‑interactions. The version query
      string busts the service worker cache so updated code is loaded immediately. -->
-<script src="ios26-ui.js?v=49" defer></script>
+<script src="ios26-ui.js?v=50" defer></script>
 <!-- Guided tutorial for first‑time users -->
-<script src="tutorial.js?v=9" defer></script>
+<script src="tutorial.js?v=10" defer></script>
 
 <!-- Moduł ciśnienia krwi: oblicza percentyle ciśnienia na podstawie wieku,
      wzrostu, płci oraz wprowadzonych wartości skurczowych i rozkurczowych.
@@ -2283,7 +2354,7 @@
        przełączaniu trybu wyników na wąskich ekranach.
        Plik custom-fixes.js implementuje te funkcje poprzez
        obserwację DOM i modyfikację scrollIntoView. -->
-  <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=90" defer></script>
+  <script defer src="vilda_tab_guard.js?v=5"></script><script src="custom-fixes.js?v=91" defer></script>
 
   <!-- Dynamic repositioning of Cole and Advanced Growth cards on mobile/desktop
        views.  This script adjusts the DOM order of these elements only in
@@ -2311,7 +2382,7 @@
   <script defer src="vilda_centile_landscape.js?v=3"></script>
   <script defer src="vilda_centile_live_data.js?v=9"></script>
   <script defer src="vilda_centile_live_colors.js?v=3"></script>
-  <script defer src="vilda_patient_documents.js?v=12"></script>
+  <script defer src="vilda_patient_documents.js?v=13"></script>
   <script defer src="vilda_summary_layout.js?v=4"></script>
   <script defer src="vilda_summary_tabs.js?v=5"></script>
   <script defer src="vilda_centile_live_render.js?v=6"></script>
@@ -2540,25 +2611,25 @@
   <link rel="stylesheet" href="vilda_home_patient_note_host.css?v=1">
   <script defer src="vilda_home_patient_data.js?v=4"></script>
   <script defer src="vilda_home_patient_note_host.js?v=2"></script>
-  <link rel="stylesheet" href="vilda_home_patient_native.css?v=15">
-  <link rel="stylesheet" href="vilda_patient_treatment_ui.css?v=9">
+  <link rel="stylesheet" href="vilda_home_patient_native.css?v=16">
+  <link rel="stylesheet" href="vilda_patient_treatment_ui.css?v=15">
   <link rel="stylesheet" href="vilda_icd10_picker.css?v=5">
   <script defer src="vilda_icd10_favorites.js?v=1"></script>
-  <script defer src="vilda_patient_treatment_ui.js?v=14"></script>
+  <script defer src="vilda_patient_treatment_ui.js?v=24"></script>
   <script defer src="vilda_home_patient_native_note.js?v=3"></script>
-  <script defer src="vilda_home_patient_native.js?v=26"></script>
-  <script defer src="vilda_home_patient.js?v=13"></script>
+  <script defer src="vilda_home_patient_native.js?v=31"></script>
+  <script defer src="vilda_home_patient.js?v=14"></script>
   <link rel="stylesheet" href="vilda_home_diet_bmi.css?v=1">
   <link rel="stylesheet" href="vilda_home_diet.css?v=6">
   <script defer src="vilda_home_diet.js?v=8"></script>
   <script defer src="vilda_home_reminders_runtime.js?v=5"></script>
-  <link rel="stylesheet" href="vilda_home_gabinet.css?v=22">
-  <link rel="stylesheet" href="vilda_home_gabinet_start.css?v=13">
+  <link rel="stylesheet" href="vilda_home_gabinet.css?v=23">
+  <link rel="stylesheet" href="vilda_home_gabinet_start.css?v=20">
   <link rel="stylesheet" href="vilda_home_visit_scene.css?v=3">
   <link rel="stylesheet" href="vilda_home_visit_detail.css?v=2">
   <script defer src="vilda_home_gabinet_quick.js?v=1"></script>
-  <script defer src="vilda_home_gabinet_start.js?v=20"></script>
-  <script defer src="vilda_home_encounter.js?v=19"></script>
+  <script defer src="vilda_home_gabinet_start.js?v=28"></script>
+  <script defer src="vilda_home_encounter.js?v=21"></script>
   <script defer src="vilda_home_visit_projection.js?v=3"></script>
   <script defer src="vilda_home_visit_scene.js?v=3"></script>
   <script defer src="vilda_home_visit_detail.js?v=5"></script>
@@ -2567,7 +2638,7 @@
   <script defer src="vilda_home_comparison_clinical.js?v=5"></script>
   <script defer src="vilda_home_visit_comparison_model.js?v=3"></script>
   <script defer src="vilda_home_visit_comparison.js?v=6"></script>
-  <script defer src="vilda_home_gabinet.js?v=40"></script>
+  <script defer src="vilda_home_gabinet.js?v=43"></script>
 
   <!-- P-NOWE-URZADZENIE (2026-10-12): okno „Pobierz dane z serwera” po zalogowaniu na nowym urządzeniu.
        Obsługa: vilda_nowe_urzadzenie.js (na każdej stronie z logowaniem, także w powłoce app.html; na innych

@@ -39,6 +39,17 @@
     const vault = w.VildaVault;
     return vault?.isUnlocked() && w.VildaAuthUI?.isBootReady() && w.VildaProAccess?.hasAccess() ? vault.getCurrentUser()?.userId || null : null;
   }
+  // P-START-BEZ-FORMULARZA: index.html hides the native form from the first
+  // paint (html.vhome-booting) until this module shows a screen. Without an
+  // account the form is the page itself (guest, account without PRO), so only
+  // the cold checks wait: auth boot and a subscription still being verified.
+  // A sign-in screen hides the whole page; keep the form hidden behind it.
+  function endBoot() { d.documentElement.classList.remove('vhome-booting'); }
+  function bootDecided() {
+    if (!w.VildaAuthUI?.isBootReady?.()) return false;
+    if (!w.VildaVault?.isUnlocked?.()) return !d.documentElement.classList.contains('vilda-auth-locked');
+    return w.VildaProAccess?.getDisplayState?.() !== 'unknown';
+  }
   function selected() {
     try { return w.sessionStorage.getItem('vildaCurrentPatientId'); } catch (_) { return null; }
   }
@@ -90,6 +101,53 @@
       return showAnalysis();
     }
     return {patientId, visitId:visit.visitId, name, date:visit.dateCertain ? visit.date : '', isCurrent, open};
+  }
+  // P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): the phone header
+  // shows the open card's first name, surname initial and age; its popover shows
+  // the full identity and the open visit. Presentation of the selected owner only.
+  function getHeaderPatient() {
+    const id = selected();
+    if (!owns(id)) return null;
+    const identity = w.VildaHomePatient?.getPatientPresentation?.(id);
+    if (!identity || identity.patientId !== id) return null;
+    const visit = w.VildaHomeEncounter.state(id), open = visit.mode === 'new' || visit.mode === 'edit';
+    const dob = w.VildaDobAge, age = dob?.ageFromDobISO?.(identity.dobISO);
+    return Object.freeze({patientId: id, firstName: identity.firstName || '', lastName: identity.lastName || '',
+      displayName: identity.displayName || identity.name || '', dobISO: identity.dobISO || '', sex: identity.sex || '',
+      ageShort: age && dob.describeAgeShort ? dob.describeAgeShort(age) : '',
+      ageLabel: age && dob.describeAgeLabel ? dob.describeAgeLabel(age) : '',
+      mode: visit.mode, visitId: visit.visitId, date: visit.dateCertain ? visit.date : null,
+      draft: visit.mode === 'new' && !visit.snapshotId, openedAtISO: open ? visit.openedAtISO : null,
+      parked: open && !!registration, busy: !!visit.busy || selecting,
+      finishReason: open ? w.VildaHomeEncounter.manualSaveReason(id) || '' : '',
+      finish: () => finishOpenVisit(id)});
+  }
+  // „Zakończ wizytę” from the header popover (decision B) runs the visit's own
+  // Finish action on its own screen, as if the clinician pressed it there.
+  async function finishOpenVisit(id) {
+    const visit = w.VildaHomeEncounter.state(id);
+    if (!owns(id) || selecting || visit.busy || (visit.mode !== 'new' && visit.mode !== 'edit')) return false;
+    if (screen === 'start' || target !== id || registration || historyView || isRapidIntake()) {
+      const back = captureVisitReturn({fromTool: true});
+      if (!back || back.patientId !== id || back.open() !== true) return false;
+    }
+    const button = header.querySelector('[data-home-encounter]');
+    if (!button || button.disabled || button.dataset.homeEncounter !== 'finish') return false;
+    return runEncounter(id, 'finish');
+  }
+  // P-WIZYTA-ZMIANA-PACJENTA: the open-card panel on Start (mockups T1/E1/E2).
+  // Return reopens the visit, Finish runs its own action, and a read-only chart
+  // opens or closes through the same paths as the header and the menu.
+  async function openCardAction(key, id, button) {
+    if (!owns(id) || selected() !== id || selecting) return false;
+    if (key === 'return') {
+      const back = captureVisitReturn({fromTool: true});
+      return !!back && back.patientId === id && back.open() === true;
+    }
+    if (key === 'finish') return finishOpenVisit(id);
+    if (key === 'open') return openCard();
+    if (key === 'close') return requestPatientClose(button);
+    return false;
   }
   function capturePatientScreen(id) {
     if (!owns(id)) return () => false;
@@ -308,6 +366,7 @@
     }
     if (view) main.dataset.vhomeScreen = view;
     else delete main.dataset.vhomeScreen;
+    if (view) endBoot();
     renderEntryTrail(view);
     const pane = w.frameElement;
     if (pane?.classList.contains('app-pane')) {
@@ -332,6 +391,7 @@
     if (!account) {
       root.hidden = header.hidden = true;
       setScreen(null);
+      if (bootDecided()) endBoot();
       return;
     }
     if (!rapid && !target && !selecting && !registration && screen === 'start' && entryView === 'launch') resumeRapidDraft();
@@ -351,6 +411,7 @@
       setScreen('registration');
       header.hidden = overview.hidden = landing.hidden = rapidHeader.hidden = true;
       registrationHost.hidden = false;
+      renderParkedVisit();
       return;
     }
     if (isRapidIntake() && selected()) { clearRapidUI(); screen = 'start'; }
@@ -369,6 +430,7 @@
       header.hidden = overview.hidden = true; landing.hidden = false;
       if (picker?.isCurrent?.() === false) destroyPicker();
       if (!picker) picker = w.VildaHomeGabinetStart.mount(landing, {onSelect:selectPatient,
+        openCard: {describe: getHeaderPatient, run: openCardAction},
         initialView:entryView, onViewChange: view => {
           entryView = view;
           if (['start','office'].includes(main.dataset.vhomeScreen)) setScreen('start');
@@ -422,6 +484,30 @@
     sequence++; selecting = false; pendingNote = pendingOfficeRecord = null; target = null; section = 'antro'; screen = 'start';
     showMessage(''); render();
     return true;
+  }
+  // P-WIZYTA-ZMIANA-PACJENTA (makieta T5): registering another person parks the
+  // open visit. The strip names it and returns to it. Creating the record opens
+  // the new person, and the change-patient dialog then asks to end the visit.
+  function renderParkedVisit() {
+    const strip = registrationHost.querySelector('[data-registration-parked]');
+    const person = registration ? getHeaderPatient() : null;
+    if (!person?.parked) { strip.hidden = true; strip.replaceChildren(); return; }
+    const initial = person.lastName ? Array.from(person.lastName)[0] + '.' : '';
+    const name = [person.firstName, initial].filter(Boolean).join(' ') || person.displayName || 'Pacjent';
+    const day = person.date ? person.date.split('-').reverse().join('.') : '';
+    const signature = [person.patientId, person.visitId, name, day].join('|');
+    if (strip.dataset.signature === signature && !strip.hidden) return;
+    strip.dataset.signature = signature;
+    strip.innerHTML = '<div class="gb-parked-box"><span class="gb-parked-icon" aria-hidden="true"><svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M9 6v12M15 6v12"/></svg></span>' +
+      '<div class="gb-parked-copy"><strong>Wizyta czeka w tle</strong><span></span></div><button type="button" class="gb-parked-return">Wróć do wizyty</button></div>' +
+      '<p class="gb-parked-note"><svg aria-hidden="true" viewBox="0 0 24 24" width="16" height="16" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 7.5v.01"/></svg><span></span></p>';
+    strip.querySelector('.gb-parked-copy span').textContent = [name, day].filter(Boolean).join(' · ');
+    strip.querySelector('.gb-parked-note span').textContent = 'Po założeniu kartoteki zapytamy, czy zakończyć otwartą wizytę (' + name + ').';
+    strip.querySelector('.gb-parked-return').onclick = () => {
+      const back = captureVisitReturn({fromTool: true});
+      if (back && back.patientId === person.patientId) back.open();
+    };
+    strip.hidden = false;
   }
   function clearRegistration(quiet = false) {
     const item = registration;
@@ -757,6 +843,29 @@
     target = id; screen = 'overview'; showMessage(''); render();
     return true;
   }
+  // P-KARTA-PO-ODSWIEZENIU (decyzja właściciela 2026-12-08): after a reload or a
+  // relaunch of the iPhone app Start keeps the selected patient, but not the
+  // read-only visit it displayed. Opening the card from the menu, the header
+  // pill or Start's open card then reads the latest saved visit, as a directory
+  // pick does, so the header names that visit and offers „Edytuj wizytę z …”.
+  // A form with unsaved or failed data keeps the earlier path: the card is only
+  // shown (P-WYCZYSC-START asks its close question there).
+  function visitUnknown(id) {
+    const encounter = w.VildaHomeEncounter, status = encounter.state(id);
+    if (status.busy || status.visitId || encounter.isIdentityOnly(id)) return false;
+    try {
+      const decision = w.VildaSaveStatusIndicator?.getCurrentDecision?.();
+      return decision?.ready === true && decision.state === 'saved';
+    } catch (_) { return false; }
+  }
+  function openCard(key) {
+    const id = selected();
+    if (!selecting && owns(id) && visitUnknown(id)) {
+      void openPatient(id, {intent: 'browse', section: key});
+      return true;
+    }
+    return showOverview(key);
+  }
   function openPatientAction(key) {
     const id = target;
     setVisitMenu(false, true);
@@ -831,7 +940,8 @@
     selecting = true; showMessage('');
     try {
       if (load) {
-        const loaded = await w.VildaHomeEncounter.load(id, intent === 'browse' ? 'restore' : intent, options.savedRow || null, current, options.onApply);
+        const loaded = await w.VildaHomeEncounter.load(id, intent === 'browse' ? 'restore' : intent, options.savedRow || null, current, options.onApply,
+          {visitEnd: options.visitEnd || null, onVisitReturn: options.onVisitReturn});
         if (!loaded) return false;
       }
       vault.assertSyncOperationSession(session);
@@ -996,9 +1106,13 @@
     const allowed = () => generation === sequence && account === access() && screen === 'start' &&
       (!w.frameElement?.classList.contains('app-pane') || w.parent.VildaShell?.getCurrentRoute() === 'start');
     // Switching from a chart or a parked draft follows the usual unsaved-work decision.
+    // An open visit is ended first (P-WIZYTA-ZMIANA-PACJENTA, decyzja właściciela 2026-12-07).
     if (selected() || w.VildaDataImportExport.anyDataEntered()) {
+      const openVisit = await w.VildaHomeEncounter.describeVisitSwitch?.(null,
+        {target: {name: 'Szybka ścieżka', meta: 'Nowe obliczenie bez karty pacjenta'}});
+      if (!allowed()) return false;
       const proceed = await new Promise(resolve => {
-        w.VildaUnsavedGuard.run({reason:'load', onProceed:() => resolve(true), onCancel:() => resolve(false)});
+        w.VildaUnsavedGuard.run({reason:'load', openVisit, onProceed:() => resolve(true), onCancel:() => resolve(false)});
       });
       if (!proceed || !allowed()) return false;
     }
@@ -1274,7 +1388,7 @@
       '<span class="gb-readonly-badge" hidden><span>Tylko odczyt</span></span></div></div></div>' +
       '<div class="gb-patient-nav"><div class="gb-patient-tabs" role="tablist" aria-label="Karta pacjenta"></div></div></div></div>' +
       '<div id="gbRapidHeader" hidden><h1 id="gbRapidTitle">Analiza</h1></div>' +
-      '<section id="vhomeGabinetRegistration" hidden aria-labelledby="gbRegistrationTitle"><div class="gb-registration-heading">' +
+      '<section id="vhomeGabinetRegistration" hidden aria-labelledby="gbRegistrationTitle"><div class="gb-parked" data-registration-parked hidden></div><div class="gb-registration-heading">' +
       '<h1 id="gbRegistrationTitle">Dodaj pacjenta</h1></div><div data-registration-form></div></section>' +
       '<dialog id="gbRapidMatches" aria-labelledby="gbRapidMatchTitle"></dialog><div class="vhome-gabinet-message" role="status"></div><div id="vhomePatientOverview" hidden></div><section id="vhomeVisitHistory" hidden></section>';
     header = root.querySelector('#vhomeGabinetHeader');
@@ -1413,11 +1527,11 @@
   w.addEventListener('pagehide', () => { dismissHistory(); clearRegistration(true); if (main) setScreen(null); sequence++; selecting = false; detach(true); if (picker) destroyPicker(); });
   w.VildaHomeGabinet = Object.freeze({
     isAvailable: () => Boolean(access()),
-    getVisibleFormContext, captureVisitReturn,
+    getVisibleFormContext, captureVisitReturn, getHeaderPatient,
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear, addRapidLabResults,
     capturePatientScreen, capturePatientClose, requestPatientClose, attachDirectoryReturn,
     openStandaloneVisitInDocpro, restoreDocproSource, takeDocproDeparture,
-    showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => showOverview(key),
+    showStart, showAnalysis, selectPatient, openPatient, prepareLabEntry, visitMeasurementsReadOnly, openVisitHistory, openOverview: (key = 'antro') => openCard(key),
     openReminders: () => screen !== 'start' && showOverview('reminders'),
     visitActions, runVisitAction,
     captureVisitBinding: patientId => screen !== 'start' && target === patientId && owns(patientId)

@@ -93,7 +93,8 @@ function setup() {
   const source = [
     // Use the real ownership guard used by the production Notes reader.
     between(auth, 'var remReadEpoch =', 'function remInlineState('),
-    between(auth, 'function CareNoteDestination(', 'function CareLegacyReminderPlan('),
+    // P-GH-UNIEWAZNIENIE: CareNoteDestination and the Notes list use the invalidation-note helpers right above it.
+    between(auth, 'function GhUniewaznienieNotatka(', 'function CareLegacyReminderPlan('),
     between(auth, 'function Lh3HasAssessment(', 'async function Xo('),
     between(auth, 'async function Xo(', '// Rata D (P6)'),
     between(auth, 'function $r(', 'var Ta='),

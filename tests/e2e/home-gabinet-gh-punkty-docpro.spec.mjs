@@ -7,7 +7,7 @@ import { naPelnymChromium } from '../support/pelny-chromium.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { ODRZUC_I_WCZYTAJ, PYTANIE_PRZED_WCZYTANIEM, poWyborzeOsoby } from '../support/gh-punkty-karta-r3.mjs';
+import { ODRZUC_I_WCZYTAJ, PYTANIE_O_WIZYTE, modulZDecyzja, poWyborzeOsoby, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -41,10 +41,17 @@ const visitRow = (frame, id, visitId) => frame.evaluate(async ({ patientId, visi
   return row ? { rev: row.rev, gh: (row.payload.ghTherapyPoints || []).map(p => p.id) } : null;
 }, { patientId: id, visitId });
 
-async function setup(page) {
+// kanalPoprawki — R-01 (decyzja właściciela 2026-12-07): bez otwartej wizyty Karta nie zmienia punktów; kanał „poprawka” raty 3
+// sprawdzamy na wariancie modułu z DECYZJE.zmianyPozaWizyta = true.
+async function setup(page, { kanalPoprawki = false } = {}) {
+  const modul = kanalPoprawki ? modulZDecyzja('zmianyPozaWizyta', 'true') : null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
+    }
+    return route.continue();
   });
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const a = fictionalPatient({ firstName: 'Punkty-Powloka', age: 13, height: 158, weight: 46 });
@@ -86,7 +93,7 @@ async function openTreatment(frame) {
   await overview.click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  await showGhBlock(frame); // zakładka „Punkty leczenia” karty GH (decyzje 2026-12-09)
 }
 async function professionalModule(docpro) {
   await readyForPatient(docpro);
@@ -153,8 +160,8 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   expect(await back.evaluate(id => window.VildaHomeEncounter.state(id).mode, idA)).toBe('browse');
   await openTreatment(back);
   await expect(back.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
-  await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 · najnowsze na górze');
-  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+  await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 punkty leczenia · najnowsze na górze');
+  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
   await back.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
   expect(await back.locator(`${BLOCK} tbody tr`).evaluateAll(rows => rows.map(row => row.dataset.ghPointId))).not.toContain(readOnlyId);
   expect((await snapshots(back, idA)).flatMap(row => row.gh)).not.toContain(readOnlyId);
@@ -172,7 +179,9 @@ test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liści
   await openTreatment(back);
   const block = back.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
-  await expect(block.locator('.vpt-ghp-meta')).toContainText(`${expected.length} · najnowsze na górze`);
+  // Zakładka „Punkty leczenia”: „N punktów leczenia · najnowsze na górze” (odmiana z modelu bloku).
+  const ile = await back.evaluate(n => window.VildaGhPunktyKarta.model.punktyLeczenia(n), expected.length);
+  await expect(block.locator('.vpt-ghp-meta')).toContainText(`${ile} · najnowsze na górze`);
   await expect(block.locator('tbody tr').first()).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', docproId);
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
@@ -293,14 +302,19 @@ test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy ni
 
   const docpro = await go(page, 'DocPro');
   await professionalModule(docpro);
-  // The clinician opens patient B from DocPro and discards A's unsaved data there.
+  // The clinician opens patient B from DocPro. A's visit is open and unsaved, so DocPro asks once to end it
+  // (P-WIZYTA-ZMIANA-PACJENTA: „Zakończ wizytę, zanim otworzysz innego pacjenta”, naming both patients) and the clinician
+  // discards A's changes there.
   {
     await (await visibleChromeMenu(page)).getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
     const directory = docpro.locator('.vilda-patient-database');
     await expect(directory).toBeVisible();
     await directory.locator(`.pt-row[data-patient-id="${idB}"] .pt-row-open`).click();
-    const guard = docpro.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM });
-    await guard.getByRole('button', { name: ODRZUC_I_WCZYTAJ }).click();
+    const guard = docpro.getByRole('dialog', { name: PYTANIE_O_WIZYTE });
+    await expect(guard).toBeVisible({ timeout: 15_000 });
+    await expect(guard).toContainText('Punkty-Powloka');
+    await expect(guard).toContainText('Druga-Powloka');
+    await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
     await expect(guard).toBeHidden();
   }
   const now = await shellFrame(page, 'Start');
@@ -308,9 +322,10 @@ test('zmiana pacjenta w DocPro przy otwartym oknie Karty (K10a): blok A nigdy ni
   // in place, the shell does not go back to DocPro).
   await expect(now.locator(DIALOG)).toHaveCount(0);
   expect(await snapshots(now, idA)).toEqual(beforeA);
-  // Then Start asks its own question about A's unsaved visit (about 0.5 s later); the clinician discards that visit too.
-  // Waits for the real state: the question (answered) or B loaded on Start — no second selection in the directory.
-  await poWyborzeOsoby(page, idB, ODRZUC_I_WCZYTAJ);
+  // Start honours DocPro's answer and does not ask a second time (decyzja właściciela 2026-12-08, P-WIZYTA-ZMIANA-PACJENTA in
+  // docs/clinical/ALGORITHMS.md): the discard answered in DocPro discards A's unsaved changes in Start too.
+  // Waits for the real state: a question (answered, then reported) or B loaded on Start — no second selection in the directory.
+  expect(await poWyborzeOsoby(page, idB, ODRZUC_I_WCZYTAJ)).toEqual([]);
   await expect.poll(() => now.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(idB);
   await expect(now.locator(DIALOG)).toHaveCount(0);
   const seen = await now.evaluate(() => [...window.__ghpSeenA]);
@@ -352,9 +367,9 @@ test('lista robocza niezgodna z dokumentem (druga ramka powłoki): okno odmawia 
   await back.evaluate(() => document.dispatchEvent(new CustomEvent('vilda:therapy-points-changed', { detail: { source: 'gh' } })));
   const block = back.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points-state', '6');
-  await expect(block.locator('.vpt-ghp-note')).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
+  await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toHaveText('Nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.');
   await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
-  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · 4 punkty leczenia');
+  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
   const rows = await block.locator('tbody tr').evaluateAll(list => list.map(row => row.dataset.ghPointId));
   expect(rows.filter(id => IDS_B.includes(id))).toEqual([]);
   // Nothing was saved.
@@ -424,7 +439,7 @@ const latestRow = (frame, id) => frame.evaluate(async patientId => {
 }, id);
 
 test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza pacjentów z DocPro w czasie zapisu poprawki', async ({ page }) => {
-  const { start, idA, idB } = await setup(page);
+  const { start, idA, idB } = await setup(page, { kanalPoprawki: true });
   const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
   await openTreatment(start);
   await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
@@ -472,7 +487,7 @@ test('zmiana pacjenta w trakcie łańcucha poprawek („Tylko odczyt”): baza p
 });
 
 test('zmiana pacjenta w trakcie przeładowania widoku po poprawce', async ({ page }) => {
-  const { start, idA, idB } = await setup(page);
+  const { start, idA, idB } = await setup(page, { kanalPoprawki: true });
   const beforeA = await latestRow(start, idA), beforeB = await snapshots(start, idB);
   await openTreatment(start);
   await start.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();

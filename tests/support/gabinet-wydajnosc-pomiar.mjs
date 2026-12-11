@@ -75,16 +75,16 @@ function instrument(key) {
     }
   });
 
-  // The current Gabinet ranking is the nonempty dated array, immediately
-  // before the three displayed rows are taken. Verify the initiating module
-  // only for that row shape. Record lengths and elapsed time, never row values.
+  // The Gabinet ranking (P-OSTATNIO-PRZYJECI) sorts the directory's cards with a
+  // visit by their last save, immediately before the three displayed rows are
+  // taken. Verify the initiating module only for that row shape. Record lengths
+  // and elapsed time, never row values.
   const sort = Array.prototype.sort;
   Array.prototype.sort = function (...args) {
     const current = sample;
     if (!current) return sort.apply(this, args);
     const first = this?.[0];
-    if (!first || typeof first !== 'object' || !Object.hasOwn(first, 'registeredAt') ||
-        !Object.hasOwn(first, 'date') || !Object.hasOwn(first, 'name') || !Object.hasOwn(first, 'id') ||
+    if (!first || typeof first !== 'object' || !Object.hasOwn(first, 'person') || !Object.hasOwn(first, 'time') ||
         !new Error().stack?.includes('/vilda_home_gabinet_start.js')) return sort.apply(this, args);
     current.recentSortCalls++;
     current.recentSortCandidateCounts.push(this.length);
@@ -273,7 +273,9 @@ export async function installGabinetMetrics(page) {
       const result = await frame.waitForFunction(key => {
         if (document.hidden || window.frameElement?.hidden) return;
         const root = document.querySelector('.vhome-gabinet-start')?.shadowRoot;
-        const buttons = root?.querySelectorAll('button.vgs-recent-row[title]');
+        // P-OSTATNIO-PRZYJECI-6: the first row always shows three cards. A second row
+        // of up to three more appears only when the window is tall enough for it.
+        const buttons = root?.querySelectorAll('li:not([data-second-row]) > button.vgs-recent-row[title]');
         if (buttons?.length !== 3) return;
         for (const button of buttons) {
           if (!button.title || !button.querySelector('time')?.dateTime || !button.getClientRects().length ||

@@ -62,12 +62,12 @@ test('A: Omnitrope 10 mg, 12 kg, 0,3 mg/d — 4 i 7 wkładów zamiast 3 i 6, z d
   await ustaw(page, { masa: 12, program: 'SNP', lek: 'Omnitrope 10 mg', dawka: 0.025 });
   await expect.poll(() => wynik(page).then((r) => r.calc), { timeout: 15000 }).toEqual({ u90: 4, u180: 7 });
   const r = await wynik(page);
-  expect(r.w90).toContain('ampułek: 4');
+  expect(r.w90).toContain('wkładów: 4');
   expect(r.w90).toContain('uwzględniono ważność 28 dni (z samej ilości leku: 3)');
-  expect(r.w180).toContain('ampułek: 7');
+  expect(r.w180).toContain('wkładów: 7');
   expect(r.w180).toContain('(z samej ilości leku: 6)');
   expect(r.notka).toBe('Liczba wkładów uwzględnia ważność po pierwszym użyciu: 28 dni (ChPL Omnitrope, pkt 6.3). '
-    + 'Po tym czasie wkład się wyrzuca, nawet jeśli w nim został lek. Wynik zaokrąglamy w górę.');
+    + 'Po tym czasie wkład się wyrzuca, nawet jeśli w nim został lek.');
 });
 
 test('B: Omnitrope 10 mg, 40 kg, 1,0 mg/d — wynik z ilości leku jak dotąd (9 i 18), bez dopisku', async ({ page }) => {
@@ -76,7 +76,7 @@ test('B: Omnitrope 10 mg, 40 kg, 1,0 mg/d — wynik z ilości leku jak dotąd (9
   await ustaw(page, { masa: 40, program: 'SNP', lek: 'Omnitrope 10 mg', dawka: 0.025 });
   await expect.poll(() => wynik(page).then((r) => r.calc), { timeout: 15000 }).toEqual({ u90: 9, u180: 18 });
   const r = await wynik(page);
-  expect(r.w90).toContain('ampułek: 9');
+  expect(r.w90).toContain('wkładów: 9');
   expect(r.w90).not.toContain('uwzględniono ważność');
 });
 
@@ -125,7 +125,7 @@ test('E: zalecenia przy ręcznej dacie kontroli — Omnitrope, Increlex i Ngenla
   await otworz(page);
   await ustaw(page, { masa: 12, program: 'SNP', lek: 'Omnitrope 10 mg', dawka: 0.025 });
   await expect.poll(() => wynik(page).then((r) => r.calc && r.calc.u90), { timeout: 15000 }).toBe(4);
-  expect(await zalecenieNaDni(page, 90)).toContain('Wydano lek na 90 dni (4 ampułki preparatu Omnitrope a 10 mg)');
+  expect(await zalecenieNaDni(page, 90)).toContain('Wydano lek na 90 dni (4 wkłady preparatu Omnitrope a 10 mg)');
 
   await ustaw(page, { masa: 10, program: 'IGF-1', lek: 'Increlex 40 mg', dawka: 0.08 });
   await expect.poll(() => wynik(page).then((r) => r.calc && r.calc.u90), { timeout: 15000 }).toBe(3);

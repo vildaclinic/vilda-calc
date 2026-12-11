@@ -98,7 +98,9 @@ test('katalog ICD-10 działa przy pierwszym otwarciu formularza rozpoznania po z
     const karta = page.locator('#vhomePatientOverview .vhome-native-patient-card');
     await karta.locator('.vhome-b1-nav [data-tab="treatment"]').click();
     const sekcja = karta.locator('[data-treatment-root] .vpt-diagnoses');
-    await expect(sekcja).toContainText('Brak rozpoznań.');
+    // P-LECZENIE-WARIANT-A: w Karcie w Gabinecie pusta linia rozpoznań mówi „nie uzupełniono”, a u pacjenta bez zapisów
+    // „Dodaj rozpoznanie” zostaje widocznym przyciskiem w tej linii.
+    await expect(sekcja.locator('.vpt-dx-none')).toHaveText('nie uzupełniono');
     await sekcja.getByRole('button', { name: 'Dodaj rozpoznanie' }).click();
     const arkusz = page.locator('#vhomePatientTreatmentDialog');
     await expect(arkusz.locator('.vpt-icd10-query')).toBeVisible({ timeout: 15000 });
@@ -114,7 +116,7 @@ test('katalog ICD-10 działa przy pierwszym otwarciu formularza rozpoznania po z
     await arkusz.locator('[name="name"]').fill('Niedoczynność przysadki');
     await arkusz.locator('button[type="submit"]').click();
     await expect(arkusz).toHaveCount(0);
-    await expect(sekcja.locator('[data-treatment-diagnosis-id] strong')).toHaveText('E23.0 — Niedoczynność przysadki');
+    await expect(sekcja.locator('.vpt-dx-chip .vpt-dx-name')).toHaveText('E23.0 Niedoczynność przysadki');
     const zapisane = await page.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id))
       .filter(n => n.treatmentContext).map(n => n.treatmentContext), pid);
     expect(zapisane).toEqual([{ schemaVersion: 1, kind: 'diagnosis', name: 'Niedoczynność przysadki', code: 'E23.0',

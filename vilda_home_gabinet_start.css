@@ -221,6 +221,40 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
 @media (prefers-reduced-motion: no-preference) {
   :host > :where(.vgs-launch) .vgs-launch-tile { transition: border-color 160ms ease, box-shadow 160ms ease, background-color 160ms ease; }
 }
+/* P-WIZYTA-ZMIANA-PACJENTA (makiety T1/E1/E2): the chart that stays open, above the tiles. */
+.vgs-open-card {
+  display: grid; grid-template-columns: minmax(0,1fr) auto; align-items: center; gap: var(--space-0-75) var(--space-1-25);
+  margin-bottom: clamp(.75rem,1.5vw,1.25rem); padding: var(--space-1) clamp(1rem,2vw,1.6rem);
+  border: var(--border-hairline) solid #a8cecc; border-radius: var(--radius-16); background: #fff; box-shadow: 0 3px 9px -4px #23484b18;
+  align-self: start;
+}
+.vgs-open-main { display: grid; gap: var(--space-0-3); min-width: 0; }
+.vgs-open-head { display: flex; align-items: center; flex-wrap: wrap; gap: var(--space-0-5) var(--space-0-75); }
+.vgs-open-kicker { color: #4f6b70; font-size: .75rem; font-weight: 700; letter-spacing: .08em; line-height: 1.3; text-transform: uppercase; }
+.vgs-open-pill {
+  display: inline-flex; align-items: center; gap: var(--space-0-3); padding: .15rem var(--space-0-6); border-radius: var(--radius-pill);
+  color: #166534; background: #eaf6ee; font-size: .8125rem; font-weight: 620; line-height: 1.35; white-space: nowrap;
+}
+.vgs-open-pill svg { width: .95rem; height: .95rem; flex: none; }
+.vgs-open-pill[data-tone="dirty"], .vgs-open-pill[data-tone="read"] { color: #7a4a06; background: #fdf3df; }
+.vgs-open-pill[data-tone="error"] { color: #a12a1f; background: #fdecea; }
+.vgs-open-pill[data-tone="draft"], .vgs-open-pill[data-tone="busy"] { color: #2c5862; background: #edf4f6; }
+.vgs-open-identity { display: flex; align-items: baseline; flex-wrap: wrap; gap: 0 var(--space-0-75); min-width: 0; }
+.vgs-open-name { color: #173b42; font-size: clamp(1.125rem,1.6vw,1.3rem); font-weight: 660; line-height: 1.3; letter-spacing: -.02em; overflow-wrap: anywhere; }
+.vgs-open-meta { color: var(--vgs-muted); font-size: .9375rem; line-height: 1.4; }
+.vgs-open-line { display: flex; align-items: center; gap: var(--space-0-45); color: #36555b; font-size: .9375rem; line-height: 1.4; }
+.vgs-open-line svg { width: 1.05rem; height: 1.05rem; flex: none; color: #55767b; }
+.vgs-open-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-0-65); }
+:host > .vgs-launch .vgs-open-actions button { min-width: 9.5rem; }
+:host > .vgs-launch .vgs-open-actions button:disabled { opacity: var(--opacity-disabled-label); cursor: default; }
+.vgs-open-note { grid-column: 1/-1; color: var(--vgs-muted); font-size: .875rem; line-height: 1.4; }
+@media (max-width: 720px) {
+  .vgs-open-card { grid-template-columns: minmax(0,1fr); padding: var(--space-0-85) var(--space-1); border-radius: .8rem; margin-bottom: var(--space-0-65); }
+  .vgs-open-head { justify-content: space-between; }
+  .vgs-open-identity { display: grid; gap: .1rem; }
+  .vgs-open-actions { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); }
+  :host > .vgs-launch .vgs-open-actions button { min-width: 0; }
+}
 
 /* The outer window decides when the sidebar appears. The same flex column
    then divides the real page height between content, footer and optional dock. */
@@ -244,6 +278,25 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   flex: 1 0 0px;
   padding-bottom: clamp(2px,calc(10dvh - 3rem),var(--chrome-form-gap));
 }
+/* P-PRZYPOMNIENIA-KAFEL: the Gabinet page fills the window like the Start page. */
+@media (min-width: 992px) {
+  html.vilda-form-layout:not(.vilda-embedded,.vilda-phone) body > .desktop-layout:has(> [data-vhome-screen="office"]) {
+    container: vgs-office-page / inline-size;
+    flex: 1 0 0px;
+  }
+}
+html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="office"]) {
+  container: vgs-office-page / inline-size;
+  flex: 1 0 0px;
+}
+@container vgs-office-page (min-width: 0px) {
+  .main-content[data-vhome-screen="office"] { display: flex; flex-direction: column; min-height: 100%; }
+  [data-vhome-screen="office"] #vhomeGabinet:not([hidden]) { flex: 1 0 auto; display: flex; flex-direction: column; }
+  [data-vhome-screen="office"] #vhomeGabinetStart:not([hidden]) { flex: 1 0 auto; display: grid; }
+  [data-vhome-screen="office"] .vhome-gabinet-start { display: grid; }
+  :host > .vgs-office:not([hidden]) { display: flex; flex-direction: column; gap: 0; }
+  .vgs-office > .vgs-office-grid { flex: 1 0 auto; }
+}
 @container vgs-desktop (min-width: 0px) {
   .main-content[data-vhome-screen="start"] {
     display: flex;
@@ -261,6 +314,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
     padding-block: clamp(.25rem,calc(4dvh - 1rem),1rem);
   }
   .vgs-launch { grid-template-rows: auto 1fr; }
+  .vgs-launch:has(> .vgs-open-card:not([hidden])) { grid-template-rows: auto auto 1fr; }
   .vgs-launch .vgs-heading {
     padding-block: 0 clamp(.375rem,1.5dvh,1.4rem);
     margin-bottom: clamp(.375rem,2dvh,1.45rem);
@@ -327,6 +381,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   --vgs-line: #d9e4e6;
   --vgs-inset: var(--space-1-25);
   --vgs-hover: #f0f7f7;
+  --vgs-noshow: #c2271d;
   width: 100%;
   margin: 0;
   display: block;
@@ -483,7 +538,7 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   gap: var(--space-0-25);
   width: 100%;
   height: 100%;
-  padding: var(--space-0-65) var(--space-0-5);
+  padding: var(--space-0-55) var(--space-0-6);
   border: var(--border-hairline) solid #c9e2dd;
   border-radius: var(--radius-9);
   background: #eff8f4;
@@ -493,15 +548,36 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   line-height: 1.25;
   text-align: start;
 }
-.vgs-office button.vgs-recent-row > span {
+.vgs-office button.vgs-recent-row > .vgs-recent-name {
   display: -webkit-box;
+  flex: none;
   block-size: 2lh;
   -webkit-box-orient: vertical;
   -webkit-line-clamp: 2;
   overflow: hidden;
   overflow-wrap: anywhere;
 }
-.vgs-office .vgs-recent-row time { color: var(--vgs-muted); font-size: .875rem; font-weight: 400; font-variant-numeric: tabular-nums; }
+/* P-OSTATNIO-PRZYJECI-6: the list fills the tile without sizing it; the second row shows only when it fits whole. */
+.vgs-office .vgs-search > .vgs-recent:not([hidden]) { display: flex; flex: 1 1 auto; flex-direction: column; min-height: 0; }
+.vgs-office .vgs-search > .vgs-recent ul { container: vgs-recent / size; flex: 1 1 auto; }
+.vgs-office .vgs-recent li[data-second-row] { display: none; }
+@container vgs-recent (min-height: 11.5rem) { .vgs-office .vgs-recent li[data-second-row] { display: block; } }
+.vgs-office .vgs-recent-row time { font-variant-numeric: tabular-nums; }
+/* P-PACJENCI-KAFEL: under the name the age and when the card was last saved. */
+.vgs-office .vgs-recent-meta {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 0 var(--space-0-4);
+  width: 100%;
+  color: var(--vgs-muted);
+  font-size: .8125rem;
+  font-weight: 450;
+}
+.vgs-nowrap { white-space: nowrap; }
+/* P-PACJENCI-KAFEL: in search results a new visit is outlined; a visit in progress stays filled. */
+:host > :where(.vgs-start) .vgs-found-row .vgs-primary.vgs-quiet { border-color: #9cc6c4; background: #fff; color: var(--vgs-link); }
+:host > :where(.vgs-start) .vgs-found-row .vgs-primary.vgs-quiet:hover { border-color: var(--vgs-link); background: var(--vgs-hover); }
 .vgs-office .vgs-skeleton { justify-content: center; gap: var(--space-0-5); }
 .vgs-office .vgs-skeleton > span { width: 85%; height: .625rem; border-radius: var(--radius-pill); background: #c1d2d0; }
 .vgs-office .vgs-skeleton > span + span { width: 60%; background: #d0dddb; }
@@ -537,6 +613,21 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   font-size: .875rem;
   overflow-wrap: anywhere;
 }
+/* P-DZISIEJSZE-WIZYTY-STATUS: the marks follow the Terminarz, grey for done
+   and its red for a no-show. The mark takes the place of „Nowa wizyta”. */
+.vgs-office .vgs-visit-status {
+  grid-area: action;
+  justify-self: end;
+  color: var(--vgs-muted);
+  font-size: .875rem;
+  font-weight: 600;
+  white-space: nowrap;
+}
+.vgs-office .vgs-appointment > .vgs-visit-status:has(+ button) { grid-area: 2 / 3; }
+.vgs-office .vgs-visit-status + button { grid-area: 1 / 3; }
+.vgs-office .vgs-appointment[data-status] :is(.vgs-hour,.vgs-name,.vgs-unlisted,.vgs-reason) { color: var(--vgs-muted); }
+.vgs-office .vgs-appointment[data-status] .vgs-reason { text-decoration: line-through; }
+.vgs-office .vgs-appointment[data-status="noshow"] :is(.vgs-hour,.vgs-name,.vgs-unlisted,.vgs-reason,.vgs-visit-status) { color: var(--vgs-noshow); }
 .vgs-office .vgs-schedule-body[data-scrollable] { max-height: 13rem; overflow-y: auto; scrollbar-gutter: stable; }
 .vgs-office .vgs-schedule-body[data-scrollable]:focus-visible { outline: var(--border-emphasis) solid var(--vgs-link); outline-offset: -3px; }
 .vgs-office .vgs-related-list { padding-inline: var(--vgs-inset); }
@@ -579,6 +670,85 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
 .vgs-office .vgs-when[data-tone="overdue"] { color: #9b3340; }
 .vgs-office .vgs-when[data-tone="today"] { color: #875615; }
 .vgs-office .vgs-box .vgs-empty { padding: var(--space-12px) var(--vgs-inset); font-size: .9375rem; }
+/* P-PRZYPOMNIENIA-KAFEL: the card keeps the grid's row height and scrolls inside. */
+.vgs-office :is(.vgs-reminders,.vgs-care) .vgs-heading-row { flex-wrap: wrap; row-gap: 0; }
+.vgs-office :is(.vgs-reminders,.vgs-care) .vgs-heading-row h2 { flex: 0 0 auto; }
+.vgs-office .vgs-rem-summary { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: var(--space-0-35); margin-inline-start: auto; padding-inline-end: var(--vgs-inset); }
+.vgs-office .vgs-rem-stat { display: inline-flex; align-items: baseline; gap: var(--space-0-25); padding: .15rem var(--space-0-6); border-radius: var(--radius-pill); font-size: .8125rem; font-weight: 600; white-space: nowrap; }
+.vgs-office .vgs-rem-stat strong { font-size: .9375rem; font-variant-numeric: tabular-nums; }
+.vgs-office .vgs-rem-stat[data-tone="today"], .vgs-office .vgs-rem-item .vgs-when[data-tone="today"] { background: #fbf3e4; color: #875615; }
+.vgs-office .vgs-rem-stat[data-tone="overdue"], .vgs-office .vgs-rem-item .vgs-when[data-tone="overdue"] { background: #fbecee; color: #9b3340; }
+.vgs-office :is(.vgs-reminders,.vgs-care) .vgs-related-body:has(.vgs-rem-scroll) { display: flex; flex: 1 1 0; flex-direction: column; min-height: 0; }
+/* P-PRZYPOMNIENIA-PRZEWIJANIE: the list positions the rows' hidden screen-reader labels, so it clips them
+   with the rows; otherwise the labels of rows scrolled out of view extend the page below its footer. */
+.vgs-office .vgs-rem-scroll { position: relative; flex: 1 1 0; min-height: 0; overflow-y: auto; overscroll-behavior: contain; contain: size; scrollbar-gutter: stable; }
+.vgs-office .vgs-rem-scroll {
+  background:
+    linear-gradient(#fff0, #fff 70%) bottom / 100% 2rem no-repeat local,
+    radial-gradient(farthest-side at 50% 100%, #183f4633, #0000) bottom / 100% .75rem no-repeat scroll;
+}
+.vgs-office .vgs-rem-group { position: sticky; top: 0; z-index: var(--z-raised); margin: 0; padding: var(--space-0-3) var(--vgs-inset) .15rem; background: #fff; color: var(--vgs-muted); font-size: .6875rem; font-weight: 700; letter-spacing: .07em; text-transform: uppercase; }
+.vgs-office .vgs-rem-list + .vgs-rem-group { margin-top: var(--space-0-35); }
+.vgs-office .vgs-rem-item { display: grid; grid-template-columns: 2rem minmax(0,1fr) auto; align-items: center; column-gap: var(--space-0-5); }
+.vgs-office .vgs-rem-item > .vgs-related-row { padding-block: var(--space-0-45); }
+.vgs-office .vgs-rem-kind { display: grid; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-circle); background: #edf7f6; color: #087e83; }
+.vgs-office .vgs-rem-kind[data-kind="phone"] { background: #eaf1fb; color: #2f5d9e; }
+.vgs-office .vgs-rem-kind[data-kind="flask"] { background: #efeefb; color: #4b46a8; }
+.vgs-office .vgs-rem-kind[data-kind="calendar"] { background: #f1f4f5; color: #486068; }
+.vgs-office .vgs-rem-kind svg { width: 1rem; height: 1rem; }
+.vgs-office .vgs-rem-item .vgs-row-top { align-items: center; }
+.vgs-office .vgs-rem-item .vgs-when { padding: .05rem var(--space-0-5); border-radius: var(--radius-pill); font-size: .8125rem; }
+.vgs-office .vgs-rem-item .vgs-row-title { overflow: hidden; text-overflow: ellipsis; white-space: nowrap; overflow-wrap: normal; }
+.vgs-office .vgs-sr { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+.vgs-office .vgs-rem-actions { display: flex; gap: var(--space-0-3); }
+.vgs-office .vgs-rem-action { display: grid; place-items: center; width: 2.25rem; height: 2.25rem; min-height: 0; padding: 0; border: var(--border-hairline) solid var(--vgs-line); border-radius: .6rem; background: #fff; color: var(--vgs-link); }
+.vgs-office .vgs-rem-action svg { width: 1.05rem; height: 1.05rem; }
+.vgs-office .vgs-rem-action:hover { background: var(--vgs-hover); }
+:host > :where(.vgs-office) .vgs-rem-item button.vgs-related-row:hover { background: transparent; }
+.vgs-office .vgs-rem-item:has(> button.vgs-related-row:hover) { background: var(--vgs-hover); }
+.vgs-office .vgs-rem-all { display: inline-flex; flex: none; align-items: center; gap: .2rem; align-self: flex-start; min-height: 2.75rem; margin: 0 var(--vgs-inset); padding: 0; border: 0; background: transparent; color: var(--vgs-link); font-size: .875rem; font-weight: 620; }
+.vgs-office .vgs-rem-all svg { width: .95rem; height: .95rem; }
+.vgs-office .vgs-rem-action[aria-expanded="true"] { border-color: var(--vgs-link); background: var(--vgs-hover); }
+.vgs-office .vgs-rem-action:disabled { opacity: var(--opacity-disabled-label); cursor: default; }
+.vgs-office .vgs-rem-item[aria-busy="true"] { cursor: progress; }
+/* The quick move opens under its reminder: tomorrow, in a week or a chosen date. */
+.vgs-office .vgs-rem-snooze { display: flex; flex-wrap: wrap; align-items: center; grid-column: 2 / -1; gap: var(--space-0-35); padding: 0 0 var(--space-0-6); }
+.vgs-office .vgs-rem-choice { min-height: 2.25rem; padding: 0 var(--space-0-85); border: var(--border-hairline) solid var(--vgs-line); border-radius: var(--radius-pill); background: #fff; color: var(--vgs-link); font-size: .875rem; font-weight: 600; }
+.vgs-office .vgs-rem-choice:hover { background: var(--vgs-hover); }
+.vgs-office .vgs-rem-choice[data-primary] { border-color: var(--vgs-brand); background: var(--vgs-brand); color: #fff; }
+.vgs-office .vgs-rem-date { height: 2.25rem; padding: 0 var(--space-0-5); border: var(--border-hairline) solid var(--vgs-line); border-radius: .6rem; background: #fff; color: var(--vgs-ink); font: inherit; font-size: .875rem; }
+/* P-PLANY-KAFEL: each plan shows its progress ring, next step and the date or state. */
+.vgs-office .vgs-rem-stat[data-tone="neutral"] { background: #eef3f4; color: #486068; }
+.vgs-office .vgs-when[data-tone="waiting"] { color: #2f5d9e; }
+.vgs-office .vgs-plan-item { grid-template-columns: 2.25rem minmax(0,1fr); }
+.vgs-office .vgs-plan-ring { position: relative; display: grid; place-items: center; width: 2.25rem; height: 2.25rem; }
+.vgs-office .vgs-plan-ring svg { position: absolute; inset: 0; width: 100%; height: 100%; transform: rotate(-90deg); }
+.vgs-office .vgs-plan-ring circle { fill: none; stroke: #e3ecee; stroke-width: 3; }
+.vgs-office .vgs-plan-ring circle + circle { stroke: #087e83; stroke-linecap: round; }
+.vgs-office .vgs-plan-ring-text { color: #486068; font-size: .625rem; font-weight: 700; font-variant-numeric: tabular-nums; letter-spacing: -.02em; }
+.vgs-office .vgs-plan-next { overflow: hidden; color: var(--vgs-muted); font-size: .875rem; line-height: 1.3; text-overflow: ellipsis; white-space: nowrap; }
+.vgs-office .vgs-plan-next::before { content: "→ "; }
+/* P-PRZYPOMNIENIA-WIDOK: a quick action's confirmation takes the row's place, at its height, with its own „Cofnij”. */
+/* Each part of the hidden row keeps its own column; the confirmation covers all three. */
+.vgs-office .vgs-rem-item[data-slot] > .vgs-rem-kind { grid-area: 1 / 1; }
+.vgs-office .vgs-rem-item[data-slot] > .vgs-related-row { grid-area: 1 / 2; }
+.vgs-office .vgs-rem-item[data-slot] > .vgs-rem-actions { grid-area: 1 / 3; }
+.vgs-office .vgs-rem-item[data-slot] > :not(.vgs-rem-confirm) { visibility: hidden; }
+.vgs-office .vgs-rem-confirm { display: flex; grid-area: 1 / 1 / 2 / -1; align-items: center; gap: var(--space-0-5); min-width: 0; padding-block: var(--space-0-45); color: var(--vgs-ink); font-size: .9375rem; }
+.vgs-office .vgs-rem-confirm-icon { display: grid; flex: none; place-items: center; width: 2rem; height: 2rem; border-radius: var(--radius-circle); background: #e3f4ec; color: #1f7a4d; }
+.vgs-office .vgs-rem-item[data-slot="moved"] .vgs-rem-confirm-icon { background: #edf7f6; color: #087e83; }
+.vgs-office .vgs-rem-confirm-text { flex: 1 1 auto; min-width: 0; }
+.vgs-office .vgs-rem-confirm-title { color: var(--vgs-muted); }
+.vgs-office .vgs-rem-item[data-tone="error"] .vgs-rem-confirm { color: #9b3340; }
+.vgs-office .vgs-rem-item[data-tone="error"] .vgs-rem-confirm-icon { background: #fbecee; color: #9b3340; }
+.vgs-office .vgs-rem-confirm-undo { flex: none; min-height: 2.25rem; padding: 0 var(--space-0-85); border: var(--border-hairline) solid var(--vgs-line); border-radius: .6rem; background: #fff; color: var(--vgs-link); font-size: .875rem; font-weight: 700; }
+.vgs-office .vgs-rem-confirm-undo:hover { background: var(--vgs-hover); }
+.vgs-office .vgs-rem-error { grid-column: 2 / -1; margin: 0; padding: 0 0 var(--space-0-45); color: #9b3340; font-size: .875rem; }
+@media (any-pointer: coarse) {
+  .vgs-office .vgs-rem-action { width: 2.75rem; height: 2.75rem; }
+  .vgs-office :is(.vgs-rem-choice,.vgs-rem-confirm-undo) { min-height: 2.75rem; }
+  .vgs-office .vgs-rem-date { height: 2.75rem; }
+}
 .vgs-office .vgs-recent-message .vgs-empty { padding: 0; }
 .vgs-office .vgs-person small { font-size: .9375rem; }
 @container vgs-office (max-width: 45rem) {
@@ -596,36 +766,39 @@ html.vilda-form-host-desktop body > .desktop-layout:has(> [data-vhome-screen="st
   .vgs-office .vgs-heading-row { --vgs-heading-height: 3.25rem; }
   .vgs-office .vgs-recent { padding-top: var(--space-0-65); }
   .vgs-office .vgs-schedule-body[data-scrollable] { max-height: none; overflow: visible; }
+  .vgs-office :is(.vgs-reminders,.vgs-care) .vgs-related-body:has(.vgs-rem-scroll) { flex: none; }
+  .vgs-office .vgs-rem-summary { flex-basis: 100%; justify-content: flex-start; margin: -.35rem 0 var(--space-0-25); padding-inline: var(--vgs-inset); }
+  .vgs-office .vgs-rem-scroll { flex: none; overflow: visible; contain: none; }
+  .vgs-office .vgs-rem-item .vgs-row-title { white-space: normal; overflow-wrap: anywhere; }
+  .vgs-office .vgs-rem-scroll [data-extra] { display: none; }
+  /* P-PRZYPOMNIENIA-WIDOK: an opened choice stays above the phone's bottom navigation. */
+  .vgs-office .vgs-rem-snooze { scroll-margin-bottom: calc(var(--mobile-dock-effective-height,0px) + var(--space-1)); }
 }
 @container vgs-office (max-width: 26.875rem) {
-  .vgs-office .vgs-recent ul {
-    grid-template-columns: none;
-    grid-auto-flow: column;
-    grid-auto-columns: max(6.375rem,calc((100% - var(--space-0-5) * 2) / 2.2));
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-    scroll-snap-type: x proximity;
-  }
-  .vgs-office .vgs-recent li { scroll-snap-align: start; }
+  /* P-PACJENCI-KAFEL: on a phone the three recent patients are rows, one under another. */
+  .vgs-office .vgs-search > .vgs-recent ul { container-type: normal; grid-template-columns: minmax(0,1fr); grid-auto-rows: auto; min-height: 0; }
+  .vgs-office .vgs-recent li[data-second-row] { display: none; }
+  .vgs-office .vgs-recent-row { min-height: 3.5rem; }
+  .vgs-office button.vgs-recent-row { flex-direction: row; align-items: center; gap: var(--space-0-65); padding: var(--space-0-5) var(--space-0-7); }
+  .vgs-office button.vgs-recent-row > .vgs-recent-name { flex: 1 1 auto; min-width: 0; block-size: auto; -webkit-line-clamp: 1; }
+  .vgs-office .vgs-recent-meta { flex: none; flex-direction: column; align-items: flex-end; width: auto; text-align: end; }
 }
 @container vgs-office (max-width: 430px) {
   .vgs-office .vgs-appointment { grid-template-columns: 2.8rem minmax(0,1fr) auto; column-gap: var(--space-0-45); }
   .vgs-office .vgs-appointment .vgs-reason { grid-column: 2 / -1; }
-  .vgs-office .vgs-appointment > button { grid-row: 1; }
+  .vgs-office .vgs-appointment > :is(button,.vgs-visit-status) { grid-row: 1; }
+  .vgs-office .vgs-appointment > .vgs-visit-status:has(+ button) { grid-area: 3 / 2 / 4 / -1; justify-self: start; }
   .vgs-office .vgs-appointment .vgs-hour { align-self: start; padding-top: .72rem; }
 }
 @container vgs-office (max-width: 420px) {
   .vgs-office .vgs-appointment .vgs-name { font-size: .9375rem; }
-}
-@container vgs-office (max-width: 12rem) {
-  .vgs-office .vgs-recent ul { --vgs-recent-height: 7.25rem; }
 }
 @container vgs-office (max-width: 315px) {
   .vgs-office .vgs-appointment {
     grid-template-columns: 2.8rem minmax(0,1fr);
     grid-template-areas: 'time person' '. reason' '. action';
   }
-  .vgs-office .vgs-appointment > button { grid-row: 3; justify-self: start; margin-top: .2rem; }
+  .vgs-office .vgs-appointment > :is(button,.vgs-visit-status) { grid-area: auto / 2; grid-row: 3; justify-self: start; margin-top: .2rem; }
+  .vgs-office .vgs-appointment > .vgs-visit-status:has(+ button) { grid-row: 4; }
   .vgs-office .vgs-appointment .vgs-hour { padding-top: .125rem; }
 }

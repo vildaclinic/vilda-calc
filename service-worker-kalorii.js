@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.697';
+const SW_VERSION = '1.1.741';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -98,6 +98,8 @@ const SW_FETCH_CACHE_STRATEGY_AUDIT = Object.freeze({
 const CORE_SHELL_URLS = [
   ROOT_DOCUMENT,
   '/manifest.json',
+  // P-POWLOKA-DOMYSLNA: index.html sends bare visits to app.html#/start, so the shell document is required too.
+  '/app.html',
   '/inter-font.css?v=1',
   '/vilda_clinical_crypto.js?v=1',
   '/vilda_clinical_crypto.js?v=2',
@@ -775,6 +777,7 @@ const CORE_SHELL_URLS = [
   '/inline_notatki_00.js?v=9',
   '/inline_notatki_00.js?v=10',
   '/inline_notatki_00.js?v=11',
+  '/inline_notatki_00.js?v=12',
   '/inline_subskrypcja_00.js?v=1',
   '/inline_subskrypcja_00.js?v=2',
   '/inline_subskrypcja_00.js?v=3',
@@ -826,6 +829,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_07.js?v=4',
   '/inline_ustawienia_07.js?v=5',
   '/inline_ustawienia_07.js?v=6',
+  '/inline_ustawienia_07.js?v=7',
 
   '/sidebar.css',
   '/vilda_chrome.css',
@@ -1313,6 +1317,7 @@ const CORE_SHELL_URLS = [
   '/vilda_ui_intents.js?v=3',
   '/vilda_ui_intents.js?v=4',
   '/vilda_ui_intents.js?v=5',
+  '/vilda_ui_intents.js?v=6',
   '/vilda_przerwana_praca.js?v=1',
   '/vilda_patient_record_crypto.js?v=1',
   '/vilda_patient_record_history.js?v=1',
@@ -1651,6 +1656,57 @@ const CORE_SHELL_URLS = [
   '/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/index.mjs',
   '/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/journal.mjs',
   '/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/protocol.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-owner/format.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-owner/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-owner/journal.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-owner/protocol.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/format.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/journal.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/protocol.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root/codec.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root/crypto.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/account-root/journal.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-snapshot/crypto.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-snapshot/format.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/adapter.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/capture.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/conflict-dialog.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/conflict-service.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/legacy-guard.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/legacy-plan-workspace.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/marker-store.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/onboarding.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/plan-service.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/portable-plan.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/runtime.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/setup-dialog.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/context.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/dialog.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/material.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/package.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/provider.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/bootstrap.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/codec.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/common.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/authority.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/common.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/context.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/crypto.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/journal.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/protocol.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/store.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/wire.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/crypto.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/format.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/index.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/journal.mjs',
+  '/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/protocol.mjs',
   // END CLINICAL WORKSPACE PRECACHE V1
   // Template editing is loaded on demand; keep its complete bundle available
   // for a first library visit after a genuine offline restart.
@@ -1689,6 +1745,8 @@ const CORE_SHELL_URLS = [
   '/vilda_care_plans.js?v=16',
   '/vilda_care_plans.js?v=17',
   '/vilda_care_plans.js?v=18',
+  '/vilda_care_plans.js?v=19',
+  '/vilda_care_plans.js?v=20',
     '/vilda_auth_ui.js?v=16',
   '/vilda_auth_ui.js?v=17',
   '/vilda_auth_ui.js?v=18',
@@ -2076,6 +2134,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_reminders.css?v=2',
   '/vilda_home_reminders.css?v=3',
   '/vilda_home_reminders.css?v=4',
+  '/vilda_home_reminders.css?v=5',
   '/vilda_home_reminders_runtime.js?v=1',
   '/vilda_home_reminders_runtime.js?v=2',
   '/vilda_home_reminders_runtime.js?v=3',
@@ -2103,6 +2162,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet.css?v=20',
   '/vilda_home_gabinet.css?v=21',
   '/vilda_home_gabinet.css?v=22',
+  '/vilda_home_gabinet.css?v=23',
   '/vilda_home_gabinet_start.css?v=1',
   '/vilda_home_gabinet_start.css?v=2',
   '/vilda_home_gabinet_start.css?v=3',
@@ -2116,6 +2176,13 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet_start.css?v=11',
   '/vilda_home_gabinet_start.css?v=12',
   '/vilda_home_gabinet_start.css?v=13',
+  '/vilda_home_gabinet_start.css?v=14',
+  '/vilda_home_gabinet_start.css?v=15',
+  '/vilda_home_gabinet_start.css?v=16',
+  '/vilda_home_gabinet_start.css?v=17',
+  '/vilda_home_gabinet_start.css?v=18',
+  '/vilda_home_gabinet_start.css?v=19',
+  '/vilda_home_gabinet_start.css?v=20',
   '/vilda_home_gabinet_quick.js?v=1',
   '/vilda_home_gabinet_start.js?v=1',
   '/vilda_home_gabinet_start.js?v=2',
@@ -2137,6 +2204,14 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet_start.js?v=18',
   '/vilda_home_gabinet_start.js?v=19',
   '/vilda_home_gabinet_start.js?v=20',
+  '/vilda_home_gabinet_start.js?v=21',
+  '/vilda_home_gabinet_start.js?v=22',
+  '/vilda_home_gabinet_start.js?v=23',
+  '/vilda_home_gabinet_start.js?v=24',
+  '/vilda_home_gabinet_start.js?v=25',
+  '/vilda_home_gabinet_start.js?v=26',
+  '/vilda_home_gabinet_start.js?v=27',
+  '/vilda_home_gabinet_start.js?v=28',
   '/vilda_home_encounter.js?v=1',
   '/vilda_home_encounter.js?v=2',
   '/vilda_home_encounter.js?v=3',
@@ -2156,6 +2231,8 @@ const CORE_SHELL_URLS = [
   '/vilda_home_encounter.js?v=17',
   '/vilda_home_encounter.js?v=18',
   '/vilda_home_encounter.js?v=19',
+  '/vilda_home_encounter.js?v=20',
+  '/vilda_home_encounter.js?v=21',
   '/vilda_home_gabinet.js?v=1',
   '/vilda_home_gabinet.js?v=2',
   '/vilda_home_gabinet.js?v=3',
@@ -2196,6 +2273,9 @@ const CORE_SHELL_URLS = [
   '/vilda_home_gabinet.js?v=38',
   '/vilda_home_gabinet.js?v=39',
   '/vilda_home_gabinet.js?v=40',
+  '/vilda_home_gabinet.js?v=41',
+  '/vilda_home_gabinet.js?v=42',
+  '/vilda_home_gabinet.js?v=43',
   '/vilda_home_visit_scene.css?v=1',
   '/vilda_home_visit_scene.css?v=2',
   '/vilda_home_visit_scene.css?v=3',
@@ -2308,6 +2388,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient.js?v=11',
   '/vilda_home_patient.js?v=12',
   '/vilda_home_patient.js?v=13',
+  '/vilda_home_patient.js?v=14',
   '/vilda_home_patient.css?v=1',
   '/vilda_home_patient.css?v=2',
   '/vilda_home_growth_views.js?v=1',
@@ -2751,6 +2832,28 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=382',
   '/vilda_chrome.js?v=383',
   '/vilda_chrome.js?v=384',
+  '/vilda_chrome.js?v=385',
+  '/vilda_chrome.js?v=386',
+  '/vilda_chrome.js?v=387',
+  '/vilda_chrome.js?v=388',
+  '/vilda_chrome.js?v=389',
+  '/vilda_chrome.js?v=390',
+  '/vilda_chrome.js?v=391',
+  '/vilda_chrome.js?v=392',
+  '/vilda_chrome.js?v=393',
+  '/vilda_chrome.js?v=394',
+  '/vilda_chrome.js?v=395',
+  '/vilda_chrome.js?v=396',
+  '/vilda_chrome.js?v=397',
+  '/vilda_chrome.js?v=398',
+  '/vilda_chrome.js?v=399',
+  '/vilda_chrome.js?v=400',
+  '/vilda_chrome.js?v=401',
+  '/vilda_chrome.js?v=402',
+  '/vilda_chrome.js?v=403',
+  '/vilda_chrome.js?v=404',
+  '/vilda_chrome.js?v=405',
+  '/vilda_chrome.js?v=406',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -2989,6 +3092,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.css?v=66',
   '/vilda_chrome.css?v=67',
   '/vilda_chrome.css?v=68',
+  '/vilda_chrome.css?v=69',
   '/vilda_auth_ui.css',
   '/vilda_auth_ui.css?v=9',
   '/vilda_auth_ui.css?v=10',
@@ -3070,6 +3174,10 @@ const CORE_SHELL_URLS = [
   '/vilda_auth_ui.css?v=95',
   '/vilda_auth_ui.css?v=96',
   '/vilda_auth_ui.css?v=97',
+  '/vilda_auth_ui.css?v=98',
+  '/vilda_auth_ui.css?v=99',
+  '/vilda_auth_ui.css?v=100',
+  '/vilda_auth_ui.css?v=101',
   '/vilda_urodzeniowe_rozbieznosc.css?v=1',
   '/vilda_file_export.js',
   '/vilda_file_export.js?v=4',
@@ -3107,6 +3215,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_therapy_resource_audit.js?v=37',
   '/vilda_gh_therapy_resource_audit.js?v=38',
   '/vilda_gh_therapy_resource_audit.js?v=39',
+  '/vilda_gh_therapy_resource_audit.js?v=40',
   '/vilda_app_helpers.js',
   '/vilda_app_helpers.js?v=2',
   '/vilda_app_helpers.js?v=3',
@@ -3205,6 +3314,7 @@ const CORE_SHELL_URLS = [
   '/vilda_professional_module.js?v=14',
   '/vilda_professional_module.js?v=15',
   '/vilda_professional_module.js?v=16',
+  '/vilda_professional_module.js?v=17',
   '/vilda_persist_runtime.js',
   '/vilda_persist_runtime.js?v=2',
   '/vilda_persist_runtime.js?v=3',
@@ -3352,6 +3462,7 @@ const CORE_SHELL_URLS = [
   '/vilda_save_status_indicator.js?v=55',
   '/vilda_save_status_indicator.js?v=56',
   '/vilda_save_status_indicator.js?v=57',
+  '/vilda_save_status_indicator.js?v=58',
   '/vilda_unsaved_guard.js?v=1',
   '/vilda_unsaved_guard.js?v=2',
   '/vilda_unsaved_guard.js?v=3',
@@ -3369,6 +3480,8 @@ const CORE_SHELL_URLS = [
   '/vilda_unsaved_guard.js?v=15',
   '/vilda_unsaved_guard.js?v=16',
   '/vilda_unsaved_guard.js?v=17',
+  '/vilda_unsaved_guard.js?v=18',
+  '/vilda_unsaved_guard.js?v=19',
   '/vilda_diet_recommendations.js',
   '/vilda_diet_recommendations.js?v=3',
   '/vilda_diet_recommendations.js?v=4',
@@ -3470,19 +3583,23 @@ const CORE_SHELL_URLS = [
   '/gh_igf_therapy.js?v=44',
   '/gh_igf_therapy.js?v=45',
   '/gh_igf_therapy.js?v=46',
+  '/gh_igf_therapy.js?v=47',
   '/vilda_gh_opakowania_dane.js?v=1',
   '/vilda_gh_opakowania_dane.js?v=2',
   '/vilda_gh_opakowania.js?v=1',
+  '/vilda_gh_opakowania.js?v=2',
   '/vilda_gh_dawka_dane.js?v=1',
   '/vilda_gh_dawka_dane.js?v=2',
   '/vilda_gh_dawka_dane.js?v=3',
   '/vilda_gh_dawka_dane.js?v=4',
   '/vilda_gh_dawka_dane.js?v=5',
   '/vilda_gh_dawka_dane.js?v=6',
+  '/vilda_gh_dawka_dane.js?v=7',
   '/vilda_gh_dawka.js?v=1',
   '/vilda_gh_dawka.js?v=2',
   '/vilda_gh_dawka.js?v=3',
   '/vilda_gh_dawka.js?v=4',
+  '/vilda_gh_dawka.js?v=5',
   '/vilda_gh_punkty.js?v=1',
   '/vilda_gh_punkty.js?v=2',
   '/vilda_gh_punkty.js?v=3',
@@ -3552,10 +3669,12 @@ const CORE_SHELL_URLS = [
   '/ios26-ui.js?v=47',
   '/ios26-ui.js?v=48',
   '/ios26-ui.js?v=49',
+  '/ios26-ui.js?v=50',
   '/tutorial.js?v=6',
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
   '/tutorial.js?v=9',
+  '/tutorial.js?v=10',
   '/bp_module.js',
   '/bp_module.js?v=4',
   '/circumference_module.js',
@@ -3634,6 +3753,7 @@ const CORE_SHELL_URLS = [
   '/vilda_pro_ui.js?v=1',
   '/vilda_pro_ui.js?v=2',
   '/vilda_pro_ui.js?v=3',
+  '/vilda_pro_ui.js?v=4',
   '/jspdf.umd.min.js?v=1',
   '/html2canvas.min.js?v=1',
   '/vilda_puberty_assessment.js?v=1',
@@ -3683,6 +3803,11 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient_native.js?v=24',
   '/vilda_home_patient_native.js?v=25',
   '/vilda_home_patient_native.js?v=26',
+  '/vilda_home_patient_native.js?v=27',
+  '/vilda_home_patient_native.js?v=28',
+  '/vilda_home_patient_native.js?v=29',
+  '/vilda_home_patient_native.js?v=30',
+  '/vilda_home_patient_native.js?v=31',
   '/vilda_home_patient_native.css?v=1',
   '/vilda_home_patient_native.css?v=2',
   '/vilda_home_patient_native.css?v=3',
@@ -3698,6 +3823,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_patient_native.css?v=13',
   '/vilda_home_patient_native.css?v=14',
   '/vilda_home_patient_native.css?v=15',
+  '/vilda_home_patient_native.css?v=16',
   '/vilda_patient_treatment_ui.js?v=1',
   '/vilda_patient_treatment_ui.js?v=2',
   '/vilda_patient_treatment_ui.js?v=3',
@@ -3712,6 +3838,16 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=12',
   '/vilda_patient_treatment_ui.js?v=13',
   '/vilda_patient_treatment_ui.js?v=14',
+  '/vilda_patient_treatment_ui.js?v=15',
+  '/vilda_patient_treatment_ui.js?v=16',
+  '/vilda_patient_treatment_ui.js?v=17',
+  '/vilda_patient_treatment_ui.js?v=18',
+  '/vilda_patient_treatment_ui.js?v=19',
+  '/vilda_patient_treatment_ui.js?v=20',
+  '/vilda_patient_treatment_ui.js?v=21',
+  '/vilda_patient_treatment_ui.js?v=22',
+  '/vilda_patient_treatment_ui.js?v=23',
+  '/vilda_patient_treatment_ui.js?v=24',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -3721,9 +3857,27 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.css?v=7',
   '/vilda_patient_treatment_ui.css?v=8',
   '/vilda_patient_treatment_ui.css?v=9',
+  '/vilda_patient_treatment_ui.css?v=10',
+  '/vilda_patient_treatment_ui.css?v=11',
+  '/vilda_patient_treatment_ui.css?v=12',
+  '/vilda_patient_treatment_ui.css?v=13',
+  '/vilda_patient_treatment_ui.css?v=14',
+  '/vilda_patient_treatment_ui.css?v=15',
   '/vilda_gh_punkty_karta.js?v=1',
   '/vilda_gh_punkty_karta.js?v=2',
   '/vilda_gh_punkty_karta.js?v=3',
+  '/vilda_gh_punkty_karta.js?v=4',
+  '/vilda_gh_punkty_karta.js?v=5',
+  '/vilda_gh_punkty_karta.js?v=6',
+  '/vilda_gh_punkty_karta.js?v=7',
+  '/vilda_gh_punkty_karta.js?v=8',
+  '/vilda_gh_punkty_karta.js?v=9',
+  '/vilda_gh_punkty_karta.js?v=10',
+  '/vilda_gh_punkty_karta.js?v=11',
+  '/vilda_gh_wydanie.js?v=1',
+  '/vilda_gh_wydanie_karta.js?v=1',
+  '/vilda_gh_wydanie_karta.js?v=2',
+  '/vilda_gh_wskazniki.js?v=1',
   '/vilda_home_patient_native_note.js?v=1',
   '/vilda_home_patient_native_note.js?v=2',
   '/vilda_home_patient_native_note.js?v=3',
@@ -3856,6 +4010,11 @@ const OPTIONAL_ASSETS = [
   '/vilda_vault.js?v=310',
   '/vilda_vault.js?v=311',
   '/vilda_vault.js?v=312',
+  '/vilda_vault.js?v=313',
+  '/vilda_vault.js?v=314',
+  '/vilda_vault.js?v=315',
+  '/vilda_vault.js?v=316',
+  '/vilda_vault.js?v=317',
   '/vilda_auth_ui.js?v=535',
   '/vilda_auth_ui.js?v=536',
   '/vilda_auth_ui.js?v=537',
@@ -3919,6 +4078,21 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=595',
   '/vilda_auth_ui.js?v=596',
   '/vilda_auth_ui.js?v=597',
+  '/vilda_auth_ui.js?v=598',
+  '/vilda_auth_ui.js?v=599',
+  '/vilda_auth_ui.js?v=600',
+  '/vilda_auth_ui.js?v=601',
+  '/vilda_auth_ui.js?v=602',
+  '/vilda_auth_ui.js?v=603',
+  '/vilda_auth_ui.js?v=604',
+  '/vilda_auth_ui.js?v=605',
+  '/vilda_auth_ui.js?v=606',
+  '/vilda_auth_ui.js?v=607',
+  '/vilda_auth_ui.js?v=608',
+  '/vilda_auth_ui.js?v=609',
+  '/vilda_auth_ui.js?v=610',
+  '/vilda_auth_ui.js?v=611',
+  '/vilda_auth_ui.js?v=612',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4065,6 +4239,27 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=291',
   '/vilda_session_bridge.js?v=292',
   '/vilda_session_bridge.js?v=293',
+  '/vilda_session_bridge.js?v=294',
+  '/vilda_session_bridge.js?v=295',
+  '/vilda_session_bridge.js?v=296',
+  '/vilda_session_bridge.js?v=297',
+  '/vilda_session_bridge.js?v=298',
+  '/vilda_session_bridge.js?v=299',
+  '/vilda_session_bridge.js?v=300',
+  '/vilda_session_bridge.js?v=301',
+  '/vilda_session_bridge.js?v=302',
+  '/vilda_session_bridge.js?v=303',
+  '/vilda_session_bridge.js?v=304',
+  '/vilda_session_bridge.js?v=305',
+  '/vilda_session_bridge.js?v=306',
+  '/vilda_session_bridge.js?v=307',
+  '/vilda_session_bridge.js?v=308',
+  '/vilda_session_bridge.js?v=309',
+  '/vilda_session_bridge.js?v=310',
+  '/vilda_session_bridge.js?v=311',
+  '/vilda_session_bridge.js?v=312',
+  '/vilda_session_bridge.js?v=313',
+  '/vilda_session_bridge.js?v=314',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -4093,6 +4288,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_patient_documents.js?v=10',
   '/vilda_patient_documents.js?v=11',
   '/vilda_patient_documents.js?v=12',
+  '/vilda_patient_documents.js?v=13',
   '/vilda_patient_documents.css?v=1',
   '/vilda_patient_documents.css?v=2',
   '/vilda_patient_documents.css?v=3',
@@ -4658,6 +4854,9 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=101',
   '/vilda_shell.js?v=102',
   '/vilda_shell.js?v=103',
+  '/vilda_shell.js?v=104',
+  '/vilda_shell.js?v=105',
+  '/vilda_shell.js?v=106',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -4914,6 +5113,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=88',
   '/custom-fixes.js?v=89',
   '/custom-fixes.js?v=90',
+  '/custom-fixes.js?v=91',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',
@@ -5228,6 +5428,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_dob_age.js?v=14',
   '/vilda_dob_age.js?v=15',
   '/vilda_dob_age.js?v=16',
+  '/vilda_dob_age.js?v=17',
   '/vilda_advanced_growth.js?v=50',
   '/vilda_advanced_growth.js?v=51',
   '/vilda_advanced_growth.js?v=52',
@@ -5316,6 +5517,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=141',
   '/vilda_data_import_export.js?v=142',
   '/vilda_data_import_export.js?v=143',
+  '/vilda_data_import_export.js?v=144',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -5674,11 +5876,15 @@ const OPTIONAL_ASSETS = [
   '/gh_therapy_monitor.js?v=71',
   '/gh_therapy_monitor.js?v=72',
   '/gh_therapy_monitor.js?v=73',
+  '/gh_therapy_monitor.js?v=74',
+  '/gh_therapy_monitor.js?v=75',
+  '/gh_therapy_monitor.js?v=76',
   '/gh_therapy_segments.js?v=4',
   '/gh_therapy_segments.js?v=5',
   '/gh_therapy_segments.js?v=6',
   '/gh_therapy_segments.js?v=7',
   '/vilda_gh_response_b64.js?v=2',
+  '/vilda_gh_response_b64.js?v=3',
   '/vilda_diet_plan_ui.js?v=16',
   '/vilda_diet_plan_ui.js?v=17',
   '/vilda_diet_plan_ui.js?v=18',
@@ -6173,6 +6379,7 @@ const OPTIONAL_ASSETS = [
   '/ustawienia.css?v=18',
   '/ustawienia.css?v=19',
   '/ustawienia.css?v=20',
+  '/ustawienia.css?v=21',
   '/edu-video-ui.css?v=20261002v4',
   '/edu-video-ui.css?v=20261003v4',
   '/edu-video-ui.css?v=20261002v7',
@@ -6183,6 +6390,7 @@ const OPTIONAL_ASSETS = [
   '/inline_docpro_00.css?v=1',
   '/inline_docpro_00.css?v=2',
   '/inline_docpro_00.css?v=3',
+  '/inline_docpro_00.css?v=4',
   '/inline_docpro_01.css?v=1',
   '/inline_docpro_01.css?v=2',
   '/inline_docpro_01.css?v=3',
@@ -6196,6 +6404,7 @@ const OPTIONAL_ASSETS = [
   '/inline_index_00.css?v=2',
   '/inline_index_00.css?v=3',
   '/inline_index_00.css?v=4',
+  '/inline_index_00.css?v=5',
   '/inline_index_01.css?v=1',
   '/inline_instrukcja_00.css?v=1',
   '/inline_kalkulator_klirens_00.css?v=1',
@@ -6445,6 +6654,10 @@ function copyHeadersForSyntheticResponse(response) {
 // stored HTML unmarked. Only the worker serving this navigation can authorize it.
 const HOME_ENTRY = '<script data-vilda-home-entry>';
 const ACTIVE_HOME_ENTRY = '<script data-vilda-home-entry data-vilda-home-worker>';
+// P-POWLOKA-DOMYSLNA: index.html redirects a page served by a worker only when the script carries this mark.
+// Only a worker with app.html in CORE_SHELL_URLS adds it; an older worker serves index.html unmarked.
+const SHELL_DEFAULT = '<script data-vilda-shell-default>';
+const ACTIVE_SHELL_DEFAULT = '<script data-vilda-shell-default data-vilda-shell-worker>';
 
 // These are the published PR #1100 documents. Only these exact bytes have
 // the compatible vault and visit modules if a rollback replaces the origin
@@ -6504,6 +6717,7 @@ async function homeNavigationResponse(response, path) {
   let marked;
   if (html.includes(HOME_ENTRY)) {
     marked = html.replace(HOME_ENTRY, ACTIVE_HOME_ENTRY);
+    if (path === ROOT_DOCUMENT) marked = marked.replace(SHELL_DEFAULT, ACTIVE_SHELL_DEFAULT);
   } else {
     const bytes = await response.clone().arrayBuffer();
     const digest = await self.crypto.subtle.digest('SHA-256', bytes);
@@ -6944,211 +7158,415 @@ async function openReusablePreviousShellCaches() {
 // an exact immutable entry copied from a previous cache never seeds this map.
 // BEGIN CLINICAL WORKSPACE PACK CONFIG
 const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/precache-2356b3328f9c.json",
-  "sha256": "2356b3328f9c290ce779c7ed413da33f81ff8acde3436dc87dbc5a4da167d50e",
+  "url": "/runtime/clinical-workspace-v1/de2941385723/precache-2e33bcd13537.json",
+  "sha256": "2e33bcd135372a36c48bd6e7a8a8140d5612d755b3878e11a3505bbf97321f01",
   "files": [
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/format.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-owner/format.mjs",
       "sha256": "954d9bf17b6c220920a458381837db743176ecf1fcd0af0ea6f40bed52ddb1f7"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/index.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-owner/index.mjs",
       "sha256": "38f755ff8713f0af1868ae5ba1d9744aa9ff4da270272e0b5443ee2f74904820"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/journal.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-owner/journal.mjs",
       "sha256": "8b2361d639b2cafb11c3a5cefa524eb023f03e172cd0d69462ee69e721835694"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/protocol.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-owner/protocol.mjs",
       "sha256": "537f701448368f1a4a5aeed84e1cf761edfd935f306477b6af33ae5222abe5d6"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/format.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/format.mjs",
       "sha256": "fc03b0f64b05b5dbf30d42e3275f1bde427ca58ec52904194ded700ac6f756af"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/index.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/index.mjs",
       "sha256": "cce922bdd34962bea36d93e52e1ca079ccf1fad6ae9b397961bf280c49f5cbd3"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/journal.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/journal.mjs",
       "sha256": "005c8f07f0806a12fcace69b858f674c6bd08deb6a9e17720a352dd3ff94f563"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/protocol.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root-registration/protocol.mjs",
       "sha256": "2b8a41b2918ccdfd3a342d8db2a667ba39fbe25a1f350904c87f999ec44f0182"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/codec.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root/codec.mjs",
       "sha256": "15b396505672f7b54ef6811503110076c7795e2499e9ea75ba663f0a13605e85"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/crypto.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root/crypto.mjs",
       "sha256": "5b72ecf4222288baac2ac2e55270ad25455a25973b27980e9e4e86122e952081"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/index.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root/index.mjs",
       "sha256": "dbd0f34a1559e887549ead1bfa0008059836317306ee3d5595254b51ca203df8"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/journal.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/account-root/journal.mjs",
       "sha256": "8f2588b2d88bc2d58088dde76bb6c68982f9fd3d88c7dc78fcdc3a6f000bcee1"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-snapshot/crypto.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-snapshot/crypto.mjs",
       "sha256": "c250afae9ddff70f4cafe1b3df102e51b1adb45538bfaf0fe1454d03e3b8b876"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-snapshot/format.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-snapshot/format.mjs",
       "sha256": "99d39a7c7c6b5f3586600ba0dafe1e0ab00392987095621e545f440660b088d9"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/adapter.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/adapter.mjs",
       "sha256": "ecaa518187e5760e83a25e39851887dfee9b037661bf1c88a00f58fb4e8e6d90"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/capture.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/capture.mjs",
       "sha256": "6f758d8185c7fdc5ad3b7d5d6803a3df0632e06ad8c7930e84e00fe55c94f28b"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/conflict-dialog.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/conflict-dialog.mjs",
       "sha256": "ad2c07bfb190a97c5edbe035d419ac93fe048f76dd30f7eb179aa9807980f448"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/conflict-service.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/conflict-service.mjs",
       "sha256": "8f76bbc9960c5efb2f70ed4b5814f736e43b811df665f8d06624969b54c63326"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/index.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/index.mjs",
       "sha256": "b122a501a9537253ffebc808b547cb1c7fc953c57fe99b3f5fa122cc9f739b2e"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/legacy-guard.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/legacy-guard.mjs",
       "sha256": "2e0ebd83e349afe997d36eef0dcc6e99d85352962c04df52996526eecf0a5019"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/legacy-plan-workspace.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/legacy-plan-workspace.mjs",
       "sha256": "1d7e72d5bc527a6b626523f42e84f7021300fc6e3ff354f2414cdb2f8c3c82c9"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/marker-store.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/marker-store.mjs",
       "sha256": "807b2e611bfeaec223f123eacecab411aaca1b16c13e12571ff26ded1c5cf510"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/onboarding.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/onboarding.mjs",
       "sha256": "eb365fd399956231d0eda4cfee600b871502b6abcfb19311a8e4efb9afa4a5b1"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/plan-service.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/plan-service.mjs",
       "sha256": "e90502a4894ae6a475dee3929ffd09fa849f4081814119cefa2f2fe95a4ab56c"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/portable-plan.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/portable-plan.mjs",
       "sha256": "7b7ee52858435ddddd01f9e040dfe9c08b905376de4fa6de60a1546d8f337e30"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/runtime.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/runtime.mjs",
       "sha256": "bf5f8a6879830bb8b87c446d13c796701399cd1205c8d9016b479360bbd4c8b5"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/setup-dialog.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-native/setup-dialog.mjs",
       "sha256": "bb3ff82ffa3caa3db99782efedb77fd7c0c3803af5f21d6bdc43e9d46f1bbf61"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/context.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/context.mjs",
       "sha256": "8df9a6b170de196ed75efdd7e9170e9b1a0b18f7a2ac1ffabbcda4088a2f8d33"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/dialog.mjs",
-      "sha256": "7ea504245293cc79d7017e08fabf06e34e146bc329c3016fb4541feb86545b9c"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/dialog.mjs",
+      "sha256": "2312f375b787277998a59461644fbb605e27c7fd06d8bce35983ac78b0933c86"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/index.mjs",
-      "sha256": "2317ac6f06fb75fd8cfd4e647ecf347176dcd902959b49904db30ff26a583fad"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/index.mjs",
+      "sha256": "da4676da642892cc3f8df9fba5e187260cb799e9c18aa9eef979b48f73c6849b"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/material.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/material.mjs",
       "sha256": "f23e39b77cd71076c4a7e69760c4d7fbe3e0d747f5e308f7418b9d949bf30be4"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/package.mjs",
-      "sha256": "62745b56352395769c08e17a77dad70f254ca870cddc54bd0476838eadd55ae2"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/package.mjs",
+      "sha256": "61d32d19530b28c2b95d48b4774f57d0e7f6cfc90873655636e19b3a8e33139d"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/provider.mjs",
-      "sha256": "298639a5093c526c8ee61e169350ff02a0bb9f53cddf9f68cf6f0269ef19e830"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-recovery/provider.mjs",
+      "sha256": "d172fa06b80fa0480ed0f68c29634629e1ed11a70b9efa87232aa1074aff249f"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/bootstrap.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/bootstrap.mjs",
       "sha256": "7b1d79cb012417e8fca95385e6113dec49bfd4fdf81db044b7afb564e25c2d7c"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/codec.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/codec.mjs",
       "sha256": "a5007f0cbf95dd67fe37f4f163e4119031417b5be5abfcb28fe0db697f497894"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/common.mjs",
-      "sha256": "5cfe328bd3547f9b8ebadcbc122bf98413b4e3665362f8171b3f486be036e990"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/common.mjs",
+      "sha256": "355e82f99ec556802e1129f4a8a81a3550e77664863efe2524a40ee58fa42bcb"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/index.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace-source/index.mjs",
       "sha256": "4d0447050ab2a9bb5f290af8b871a2d14fd16eddc3b79c49c372a57ecf1eb213"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/authority.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/authority.mjs",
       "sha256": "31b31ef4215d8f44047cccfa0c173b7d9a5aa47c4544e63b6dcae21b4ddc7245"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/common.mjs",
-      "sha256": "bd992a80068e1a77786c350e5d26d19a3db5861309ca14903059fc84cd8f5d94"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/common.mjs",
+      "sha256": "ef819403a5217ec42a938069358f4ca3ceb810aa63035153b11ea00c03f76f8e"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/context.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/context.mjs",
       "sha256": "5a850c82481890e59f9974291ef90db1f361f3789cf96aaa4942458ebb2e21d4"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/crypto.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/crypto.mjs",
       "sha256": "9b000cfda2bca7a6d0f0e98c95215346474dc20f6049ad3f817269ef54bad41d"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/index.mjs",
-      "sha256": "9d5f0e60a019787b4b353cb63668fd3a68d9266589d4703daac6d870cd9bf1e8"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/index.mjs",
+      "sha256": "ec379f6d73db862072a3b70af9dec069b6d88744b432096c4b24ff38614b9444"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/journal.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/journal.mjs",
       "sha256": "fde3c97979e3ec676f8344604b4730e60e087fbaab8ef4abd1bf281bc734fd4f"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/protocol.mjs",
-      "sha256": "0ff7d02abfbf1fd45dcf914f18c7dc37d671450b2fe5c94d1b1fda1c59d0b7dc"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/protocol.mjs",
+      "sha256": "02b8f8c29cac88e2bca5e4d6d8ccc02d37de3eeb10a5c1eca5e14fc382226e26"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/store.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/store.mjs",
       "sha256": "f7479294cc39d38afc57f9598097353ee0cf56e8d8ed37c703d9e59329d993ca"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/wire.mjs",
-      "sha256": "bdd9a34577aeaff9f42961130ba5184656a6ef14e29eb9cc6bd033c6e2b54443"
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-clinical-workspace/wire.mjs",
+      "sha256": "3e7ac609c0a1099ab9c01fd2b7ddb21787d68bfbbc55b6031a08a8a8571d66c1"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/crypto.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/crypto.mjs",
       "sha256": "68229d844e977a0d680ba706bcf9a4b4e2554cc4868fd826b9871854e3beca73"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/format.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/format.mjs",
       "sha256": "2bd94a8937c409d1f0e8e61ebcb84115a7b934c9f951a91061fa53d98f27a5eb"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/index.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/index.mjs",
       "sha256": "e2e3c2294c6efefc28a59074d622d80fd4fad7adbdfc97856596e0fbaeafacc4"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/journal.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/journal.mjs",
       "sha256": "9b0a7025b0e2f5cf4ab5d3c8c385b26352b1859b8da5fa1ecaee70382886f4aa"
     },
     {
-      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/protocol.mjs",
+      "url": "/runtime/clinical-workspace-v1/de2941385723/client/patient-identity-enrollment/protocol.mjs",
+      "sha256": "ed4b1c7f8fa5e2a45430ee33490dcecb895753111a39d09dee9aa36dc965b368"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/format.mjs",
+      "sha256": "954d9bf17b6c220920a458381837db743176ecf1fcd0af0ea6f40bed52ddb1f7"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/index.mjs",
+      "sha256": "38f755ff8713f0af1868ae5ba1d9744aa9ff4da270272e0b5443ee2f74904820"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/journal.mjs",
+      "sha256": "8b2361d639b2cafb11c3a5cefa524eb023f03e172cd0d69462ee69e721835694"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/protocol.mjs",
+      "sha256": "537f701448368f1a4a5aeed84e1cf761edfd935f306477b6af33ae5222abe5d6"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/format.mjs",
+      "sha256": "fc03b0f64b05b5dbf30d42e3275f1bde427ca58ec52904194ded700ac6f756af"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/index.mjs",
+      "sha256": "cce922bdd34962bea36d93e52e1ca079ccf1fad6ae9b397961bf280c49f5cbd3"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/journal.mjs",
+      "sha256": "005c8f07f0806a12fcace69b858f674c6bd08deb6a9e17720a352dd3ff94f563"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/protocol.mjs",
+      "sha256": "2b8a41b2918ccdfd3a342d8db2a667ba39fbe25a1f350904c87f999ec44f0182"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/codec.mjs",
+      "sha256": "15b396505672f7b54ef6811503110076c7795e2499e9ea75ba663f0a13605e85"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/crypto.mjs",
+      "sha256": "5b72ecf4222288baac2ac2e55270ad25455a25973b27980e9e4e86122e952081"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/index.mjs",
+      "sha256": "dbd0f34a1559e887549ead1bfa0008059836317306ee3d5595254b51ca203df8"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/journal.mjs",
+      "sha256": "8f2588b2d88bc2d58088dde76bb6c68982f9fd3d88c7dc78fcdc3a6f000bcee1"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-snapshot/crypto.mjs",
+      "sha256": "c250afae9ddff70f4cafe1b3df102e51b1adb45538bfaf0fe1454d03e3b8b876"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-snapshot/format.mjs",
+      "sha256": "99d39a7c7c6b5f3586600ba0dafe1e0ab00392987095621e545f440660b088d9"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/adapter.mjs",
+      "sha256": "ecaa1549260face2cefbb01e2535071f0783f79c55fb2267a6803dc3c9f2eed0"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/capture.mjs",
+      "sha256": "a1806863a3b993c3f0cd969c780130de97c0a72bc49349e3aa46800a0119eb23"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/conflict-dialog.mjs",
+      "sha256": "ad2c07bfb190a97c5edbe035d419ac93fe048f76dd30f7eb179aa9807980f448"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/conflict-service.mjs",
+      "sha256": "8f76bbc9960c5efb2f70ed4b5814f736e43b811df665f8d06624969b54c63326"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/index.mjs",
+      "sha256": "b122a501a9537253ffebc808b547cb1c7fc953c57fe99b3f5fa122cc9f739b2e"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/legacy-guard.mjs",
+      "sha256": "2e0ebd83e349afe997d36eef0dcc6e99d85352962c04df52996526eecf0a5019"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/legacy-plan-workspace.mjs",
+      "sha256": "1d7e72d5bc527a6b626523f42e84f7021300fc6e3ff354f2414cdb2f8c3c82c9"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/marker-store.mjs",
+      "sha256": "807b2e611bfeaec223f123eacecab411aaca1b16c13e12571ff26ded1c5cf510"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/onboarding.mjs",
+      "sha256": "eb365fd399956231d0eda4cfee600b871502b6abcfb19311a8e4efb9afa4a5b1"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/plan-service.mjs",
+      "sha256": "e90502a4894ae6a475dee3929ffd09fa849f4081814119cefa2f2fe95a4ab56c"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/portable-plan.mjs",
+      "sha256": "7b7ee52858435ddddd01f9e040dfe9c08b905376de4fa6de60a1546d8f337e30"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/runtime.mjs",
+      "sha256": "bf5f8a6879830bb8b87c446d13c796701399cd1205c8d9016b479360bbd4c8b5"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/setup-dialog.mjs",
+      "sha256": "bb3ff82ffa3caa3db99782efedb77fd7c0c3803af5f21d6bdc43e9d46f1bbf61"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/context.mjs",
+      "sha256": "8df9a6b170de196ed75efdd7e9170e9b1a0b18f7a2ac1ffabbcda4088a2f8d33"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/dialog.mjs",
+      "sha256": "7ea504245293cc79d7017e08fabf06e34e146bc329c3016fb4541feb86545b9c"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/index.mjs",
+      "sha256": "2317ac6f06fb75fd8cfd4e647ecf347176dcd902959b49904db30ff26a583fad"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/material.mjs",
+      "sha256": "f23e39b77cd71076c4a7e69760c4d7fbe3e0d747f5e308f7418b9d949bf30be4"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/package.mjs",
+      "sha256": "62745b56352395769c08e17a77dad70f254ca870cddc54bd0476838eadd55ae2"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/provider.mjs",
+      "sha256": "298639a5093c526c8ee61e169350ff02a0bb9f53cddf9f68cf6f0269ef19e830"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/bootstrap.mjs",
+      "sha256": "7b1d79cb012417e8fca95385e6113dec49bfd4fdf81db044b7afb564e25c2d7c"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/codec.mjs",
+      "sha256": "df0e4df152e82f457f2b053617b0fee4ea33a70139aabeca32d4c33a3ccc4351"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/common.mjs",
+      "sha256": "5cfe328bd3547f9b8ebadcbc122bf98413b4e3665362f8171b3f486be036e990"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/index.mjs",
+      "sha256": "4d0447050ab2a9bb5f290af8b871a2d14fd16eddc3b79c49c372a57ecf1eb213"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/authority.mjs",
+      "sha256": "31b31ef4215d8f44047cccfa0c173b7d9a5aa47c4544e63b6dcae21b4ddc7245"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/common.mjs",
+      "sha256": "bd992a80068e1a77786c350e5d26d19a3db5861309ca14903059fc84cd8f5d94"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/context.mjs",
+      "sha256": "5a850c82481890e59f9974291ef90db1f361f3789cf96aaa4942458ebb2e21d4"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/crypto.mjs",
+      "sha256": "9b000cfda2bca7a6d0f0e98c95215346474dc20f6049ad3f817269ef54bad41d"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/index.mjs",
+      "sha256": "9d5f0e60a019787b4b353cb63668fd3a68d9266589d4703daac6d870cd9bf1e8"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/journal.mjs",
+      "sha256": "fde3c97979e3ec676f8344604b4730e60e087fbaab8ef4abd1bf281bc734fd4f"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/protocol.mjs",
+      "sha256": "0ff7d02abfbf1fd45dcf914f18c7dc37d671450b2fe5c94d1b1fda1c59d0b7dc"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/store.mjs",
+      "sha256": "f7479294cc39d38afc57f9598097353ee0cf56e8d8ed37c703d9e59329d993ca"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/wire.mjs",
+      "sha256": "bdd9a34577aeaff9f42961130ba5184656a6ef14e29eb9cc6bd033c6e2b54443"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/crypto.mjs",
+      "sha256": "68229d844e977a0d680ba706bcf9a4b4e2554cc4868fd826b9871854e3beca73"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/format.mjs",
+      "sha256": "2bd94a8937c409d1f0e8e61ebcb84115a7b934c9f951a91061fa53d98f27a5eb"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/index.mjs",
+      "sha256": "e2e3c2294c6efefc28a59074d622d80fd4fad7adbdfc97856596e0fbaeafacc4"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/journal.mjs",
+      "sha256": "9b0a7025b0e2f5cf4ab5d3c8c385b26352b1859b8da5fa1ecaee70382886f4aa"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/protocol.mjs",
       "sha256": "ed4b1c7f8fa5e2a45430ee33490dcecb895753111a39d09dee9aa36dc965b368"
     },
     {
@@ -7549,6 +7967,210 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
     },
     {
       "url": "/runtime/clinical-workspace-v1/4002da88b355/client/patient-identity-enrollment/protocol.mjs",
+      "sha256": "ed4b1c7f8fa5e2a45430ee33490dcecb895753111a39d09dee9aa36dc965b368"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/format.mjs",
+      "sha256": "954d9bf17b6c220920a458381837db743176ecf1fcd0af0ea6f40bed52ddb1f7"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/index.mjs",
+      "sha256": "38f755ff8713f0af1868ae5ba1d9744aa9ff4da270272e0b5443ee2f74904820"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/journal.mjs",
+      "sha256": "8b2361d639b2cafb11c3a5cefa524eb023f03e172cd0d69462ee69e721835694"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-owner/protocol.mjs",
+      "sha256": "537f701448368f1a4a5aeed84e1cf761edfd935f306477b6af33ae5222abe5d6"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/format.mjs",
+      "sha256": "fc03b0f64b05b5dbf30d42e3275f1bde427ca58ec52904194ded700ac6f756af"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/index.mjs",
+      "sha256": "cce922bdd34962bea36d93e52e1ca079ccf1fad6ae9b397961bf280c49f5cbd3"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/journal.mjs",
+      "sha256": "005c8f07f0806a12fcace69b858f674c6bd08deb6a9e17720a352dd3ff94f563"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root-registration/protocol.mjs",
+      "sha256": "2b8a41b2918ccdfd3a342d8db2a667ba39fbe25a1f350904c87f999ec44f0182"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/codec.mjs",
+      "sha256": "15b396505672f7b54ef6811503110076c7795e2499e9ea75ba663f0a13605e85"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/crypto.mjs",
+      "sha256": "5b72ecf4222288baac2ac2e55270ad25455a25973b27980e9e4e86122e952081"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/index.mjs",
+      "sha256": "dbd0f34a1559e887549ead1bfa0008059836317306ee3d5595254b51ca203df8"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/account-root/journal.mjs",
+      "sha256": "8f2588b2d88bc2d58088dde76bb6c68982f9fd3d88c7dc78fcdc3a6f000bcee1"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-snapshot/crypto.mjs",
+      "sha256": "c250afae9ddff70f4cafe1b3df102e51b1adb45538bfaf0fe1454d03e3b8b876"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-snapshot/format.mjs",
+      "sha256": "99d39a7c7c6b5f3586600ba0dafe1e0ab00392987095621e545f440660b088d9"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/adapter.mjs",
+      "sha256": "ecaa518187e5760e83a25e39851887dfee9b037661bf1c88a00f58fb4e8e6d90"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/capture.mjs",
+      "sha256": "6f758d8185c7fdc5ad3b7d5d6803a3df0632e06ad8c7930e84e00fe55c94f28b"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/conflict-dialog.mjs",
+      "sha256": "ad2c07bfb190a97c5edbe035d419ac93fe048f76dd30f7eb179aa9807980f448"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/conflict-service.mjs",
+      "sha256": "8f76bbc9960c5efb2f70ed4b5814f736e43b811df665f8d06624969b54c63326"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/index.mjs",
+      "sha256": "b122a501a9537253ffebc808b547cb1c7fc953c57fe99b3f5fa122cc9f739b2e"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/legacy-guard.mjs",
+      "sha256": "2e0ebd83e349afe997d36eef0dcc6e99d85352962c04df52996526eecf0a5019"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/legacy-plan-workspace.mjs",
+      "sha256": "1d7e72d5bc527a6b626523f42e84f7021300fc6e3ff354f2414cdb2f8c3c82c9"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/marker-store.mjs",
+      "sha256": "807b2e611bfeaec223f123eacecab411aaca1b16c13e12571ff26ded1c5cf510"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/onboarding.mjs",
+      "sha256": "eb365fd399956231d0eda4cfee600b871502b6abcfb19311a8e4efb9afa4a5b1"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/plan-service.mjs",
+      "sha256": "e90502a4894ae6a475dee3929ffd09fa849f4081814119cefa2f2fe95a4ab56c"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/portable-plan.mjs",
+      "sha256": "7b7ee52858435ddddd01f9e040dfe9c08b905376de4fa6de60a1546d8f337e30"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/runtime.mjs",
+      "sha256": "bf5f8a6879830bb8b87c446d13c796701399cd1205c8d9016b479360bbd4c8b5"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-native/setup-dialog.mjs",
+      "sha256": "bb3ff82ffa3caa3db99782efedb77fd7c0c3803af5f21d6bdc43e9d46f1bbf61"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/context.mjs",
+      "sha256": "8df9a6b170de196ed75efdd7e9170e9b1a0b18f7a2ac1ffabbcda4088a2f8d33"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/dialog.mjs",
+      "sha256": "7ea504245293cc79d7017e08fabf06e34e146bc329c3016fb4541feb86545b9c"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/index.mjs",
+      "sha256": "2317ac6f06fb75fd8cfd4e647ecf347176dcd902959b49904db30ff26a583fad"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/material.mjs",
+      "sha256": "f23e39b77cd71076c4a7e69760c4d7fbe3e0d747f5e308f7418b9d949bf30be4"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/package.mjs",
+      "sha256": "62745b56352395769c08e17a77dad70f254ca870cddc54bd0476838eadd55ae2"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-recovery/provider.mjs",
+      "sha256": "298639a5093c526c8ee61e169350ff02a0bb9f53cddf9f68cf6f0269ef19e830"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/bootstrap.mjs",
+      "sha256": "7b1d79cb012417e8fca95385e6113dec49bfd4fdf81db044b7afb564e25c2d7c"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/codec.mjs",
+      "sha256": "a5007f0cbf95dd67fe37f4f163e4119031417b5be5abfcb28fe0db697f497894"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/common.mjs",
+      "sha256": "5cfe328bd3547f9b8ebadcbc122bf98413b4e3665362f8171b3f486be036e990"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace-source/index.mjs",
+      "sha256": "4d0447050ab2a9bb5f290af8b871a2d14fd16eddc3b79c49c372a57ecf1eb213"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/authority.mjs",
+      "sha256": "31b31ef4215d8f44047cccfa0c173b7d9a5aa47c4544e63b6dcae21b4ddc7245"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/common.mjs",
+      "sha256": "bd992a80068e1a77786c350e5d26d19a3db5861309ca14903059fc84cd8f5d94"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/context.mjs",
+      "sha256": "5a850c82481890e59f9974291ef90db1f361f3789cf96aaa4942458ebb2e21d4"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/crypto.mjs",
+      "sha256": "9b000cfda2bca7a6d0f0e98c95215346474dc20f6049ad3f817269ef54bad41d"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/index.mjs",
+      "sha256": "9d5f0e60a019787b4b353cb63668fd3a68d9266589d4703daac6d870cd9bf1e8"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/journal.mjs",
+      "sha256": "fde3c97979e3ec676f8344604b4730e60e087fbaab8ef4abd1bf281bc734fd4f"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/protocol.mjs",
+      "sha256": "0ff7d02abfbf1fd45dcf914f18c7dc37d671450b2fe5c94d1b1fda1c59d0b7dc"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/store.mjs",
+      "sha256": "f7479294cc39d38afc57f9598097353ee0cf56e8d8ed37c703d9e59329d993ca"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-clinical-workspace/wire.mjs",
+      "sha256": "bdd9a34577aeaff9f42961130ba5184656a6ef14e29eb9cc6bd033c6e2b54443"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/crypto.mjs",
+      "sha256": "68229d844e977a0d680ba706bcf9a4b4e2554cc4868fd826b9871854e3beca73"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/format.mjs",
+      "sha256": "2bd94a8937c409d1f0e8e61ebcb84115a7b934c9f951a91061fa53d98f27a5eb"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/index.mjs",
+      "sha256": "e2e3c2294c6efefc28a59074d622d80fd4fad7adbdfc97856596e0fbaeafacc4"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/journal.mjs",
+      "sha256": "9b0a7025b0e2f5cf4ab5d3c8c385b26352b1859b8da5fa1ecaee70382886f4aa"
+    },
+    {
+      "url": "/runtime/clinical-workspace-v1/4e66d55ea4b2/client/patient-identity-enrollment/protocol.mjs",
       "sha256": "ed4b1c7f8fa5e2a45430ee33490dcecb895753111a39d09dee9aa36dc965b368"
     },
     {
@@ -7958,210 +8580,6 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
     {
       "url": "/runtime/clinical-workspace-v1/e410c8725541/client/patient-identity-enrollment/protocol.mjs",
       "sha256": "ed4b1c7f8fa5e2a45430ee33490dcecb895753111a39d09dee9aa36dc965b368"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/format.mjs",
-      "sha256": "954d9bf17b6c220920a458381837db743176ecf1fcd0af0ea6f40bed52ddb1f7"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/index.mjs",
-      "sha256": "38f755ff8713f0af1868ae5ba1d9744aa9ff4da270272e0b5443ee2f74904820"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/journal.mjs",
-      "sha256": "8b2361d639b2cafb11c3a5cefa524eb023f03e172cd0d69462ee69e721835694"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-owner/protocol.mjs",
-      "sha256": "537f701448368f1a4a5aeed84e1cf761edfd935f306477b6af33ae5222abe5d6"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/format.mjs",
-      "sha256": "fc03b0f64b05b5dbf30d42e3275f1bde427ca58ec52904194ded700ac6f756af"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/index.mjs",
-      "sha256": "cce922bdd34962bea36d93e52e1ca079ccf1fad6ae9b397961bf280c49f5cbd3"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/journal.mjs",
-      "sha256": "005c8f07f0806a12fcace69b858f674c6bd08deb6a9e17720a352dd3ff94f563"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root-registration/protocol.mjs",
-      "sha256": "2b8a41b2918ccdfd3a342d8db2a667ba39fbe25a1f350904c87f999ec44f0182"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/codec.mjs",
-      "sha256": "15b396505672f7b54ef6811503110076c7795e2499e9ea75ba663f0a13605e85"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/crypto.mjs",
-      "sha256": "5b72ecf4222288baac2ac2e55270ad25455a25973b27980e9e4e86122e952081"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/index.mjs",
-      "sha256": "dbd0f34a1559e887549ead1bfa0008059836317306ee3d5595254b51ca203df8"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/account-root/journal.mjs",
-      "sha256": "8f2588b2d88bc2d58088dde76bb6c68982f9fd3d88c7dc78fcdc3a6f000bcee1"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-snapshot/crypto.mjs",
-      "sha256": "c250afae9ddff70f4cafe1b3df102e51b1adb45538bfaf0fe1454d03e3b8b876"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-snapshot/format.mjs",
-      "sha256": "99d39a7c7c6b5f3586600ba0dafe1e0ab00392987095621e545f440660b088d9"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/adapter.mjs",
-      "sha256": "ecaa1549260face2cefbb01e2535071f0783f79c55fb2267a6803dc3c9f2eed0"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/capture.mjs",
-      "sha256": "a1806863a3b993c3f0cd969c780130de97c0a72bc49349e3aa46800a0119eb23"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/conflict-dialog.mjs",
-      "sha256": "ad2c07bfb190a97c5edbe035d419ac93fe048f76dd30f7eb179aa9807980f448"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/conflict-service.mjs",
-      "sha256": "8f76bbc9960c5efb2f70ed4b5814f736e43b811df665f8d06624969b54c63326"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/index.mjs",
-      "sha256": "b122a501a9537253ffebc808b547cb1c7fc953c57fe99b3f5fa122cc9f739b2e"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/legacy-guard.mjs",
-      "sha256": "2e0ebd83e349afe997d36eef0dcc6e99d85352962c04df52996526eecf0a5019"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/legacy-plan-workspace.mjs",
-      "sha256": "1d7e72d5bc527a6b626523f42e84f7021300fc6e3ff354f2414cdb2f8c3c82c9"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/marker-store.mjs",
-      "sha256": "807b2e611bfeaec223f123eacecab411aaca1b16c13e12571ff26ded1c5cf510"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/onboarding.mjs",
-      "sha256": "eb365fd399956231d0eda4cfee600b871502b6abcfb19311a8e4efb9afa4a5b1"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/plan-service.mjs",
-      "sha256": "e90502a4894ae6a475dee3929ffd09fa849f4081814119cefa2f2fe95a4ab56c"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/portable-plan.mjs",
-      "sha256": "7b7ee52858435ddddd01f9e040dfe9c08b905376de4fa6de60a1546d8f337e30"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/runtime.mjs",
-      "sha256": "bf5f8a6879830bb8b87c446d13c796701399cd1205c8d9016b479360bbd4c8b5"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-native/setup-dialog.mjs",
-      "sha256": "bb3ff82ffa3caa3db99782efedb77fd7c0c3803af5f21d6bdc43e9d46f1bbf61"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/context.mjs",
-      "sha256": "8df9a6b170de196ed75efdd7e9170e9b1a0b18f7a2ac1ffabbcda4088a2f8d33"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/dialog.mjs",
-      "sha256": "7ea504245293cc79d7017e08fabf06e34e146bc329c3016fb4541feb86545b9c"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/index.mjs",
-      "sha256": "2317ac6f06fb75fd8cfd4e647ecf347176dcd902959b49904db30ff26a583fad"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/material.mjs",
-      "sha256": "f23e39b77cd71076c4a7e69760c4d7fbe3e0d747f5e308f7418b9d949bf30be4"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/package.mjs",
-      "sha256": "62745b56352395769c08e17a77dad70f254ca870cddc54bd0476838eadd55ae2"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-recovery/provider.mjs",
-      "sha256": "298639a5093c526c8ee61e169350ff02a0bb9f53cddf9f68cf6f0269ef19e830"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/bootstrap.mjs",
-      "sha256": "7b1d79cb012417e8fca95385e6113dec49bfd4fdf81db044b7afb564e25c2d7c"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/codec.mjs",
-      "sha256": "df0e4df152e82f457f2b053617b0fee4ea33a70139aabeca32d4c33a3ccc4351"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/common.mjs",
-      "sha256": "5cfe328bd3547f9b8ebadcbc122bf98413b4e3665362f8171b3f486be036e990"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace-source/index.mjs",
-      "sha256": "4d0447050ab2a9bb5f290af8b871a2d14fd16eddc3b79c49c372a57ecf1eb213"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/authority.mjs",
-      "sha256": "31b31ef4215d8f44047cccfa0c173b7d9a5aa47c4544e63b6dcae21b4ddc7245"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/common.mjs",
-      "sha256": "bd992a80068e1a77786c350e5d26d19a3db5861309ca14903059fc84cd8f5d94"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/context.mjs",
-      "sha256": "5a850c82481890e59f9974291ef90db1f361f3789cf96aaa4942458ebb2e21d4"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/crypto.mjs",
-      "sha256": "9b000cfda2bca7a6d0f0e98c95215346474dc20f6049ad3f817269ef54bad41d"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/index.mjs",
-      "sha256": "9d5f0e60a019787b4b353cb63668fd3a68d9266589d4703daac6d870cd9bf1e8"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/journal.mjs",
-      "sha256": "fde3c97979e3ec676f8344604b4730e60e087fbaab8ef4abd1bf281bc734fd4f"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/protocol.mjs",
-      "sha256": "0ff7d02abfbf1fd45dcf914f18c7dc37d671450b2fe5c94d1b1fda1c59d0b7dc"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/store.mjs",
-      "sha256": "f7479294cc39d38afc57f9598097353ee0cf56e8d8ed37c703d9e59329d993ca"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-clinical-workspace/wire.mjs",
-      "sha256": "bdd9a34577aeaff9f42961130ba5184656a6ef14e29eb9cc6bd033c6e2b54443"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/crypto.mjs",
-      "sha256": "68229d844e977a0d680ba706bcf9a4b4e2554cc4868fd826b9871854e3beca73"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/format.mjs",
-      "sha256": "2bd94a8937c409d1f0e8e61ebcb84115a7b934c9f951a91061fa53d98f27a5eb"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/index.mjs",
-      "sha256": "e2e3c2294c6efefc28a59074d622d80fd4fad7adbdfc97856596e0fbaeafacc4"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/journal.mjs",
-      "sha256": "9b0a7025b0e2f5cf4ab5d3c8c385b26352b1859b8da5fa1ecaee70382886f4aa"
-    },
-    {
-      "url": "/runtime/clinical-workspace-v1/0278bf7106c2/client/patient-identity-enrollment/protocol.mjs",
-      "sha256": "ed4b1c7f8fa5e2a45430ee33490dcecb895753111a39d09dee9aa36dc965b368"
     }
   ]
 });
@@ -8169,16 +8587,16 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-ff5b2142b4cb.json",
-  "sha256": "ff5b2142b4cb5ad1c3de273e35f1d601c50d244961d3d0e03cc886697c15df67",
+  "url": "/runtime/visit-ui-precache/precache-465456fc9055.json",
+  "sha256": "465456fc90555a2609f2efc0d048858d1806e8b849b2cd021d5e106f879cd93d",
   "files": [
     {
       "url": "/inter-font.css?v=1",
       "sha256": "efb033c80f6d962e4b82b9b651a43962710c4f91c2302b0e89a2b61108a96b60"
     },
     {
-      "url": "/vilda_ui_intents.js?v=5",
-      "sha256": "926f3ef66fffd8c2b587aa72ae9db163c07622cbf72d4869e988c4bb43436f1f"
+      "url": "/vilda_ui_intents.js?v=6",
+      "sha256": "25f4d3161afc679e86279158192b281900741b0b3eb27cd137f6c055b7b5d304"
     },
     {
       "url": "/vilda_przerwana_praca.js?v=1",
@@ -8289,32 +8707,44 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "0280464c2496960fc20568b398fd0bb3f2dd7d57429cd70e6aa9452cab97b56b"
     },
     {
-      "url": "/vilda_home_patient.js?v=13",
-      "sha256": "e09f7f3df7df17e91e8c493793e428a1ba1dc5a6f98160474c7b5f889670ca40"
+      "url": "/vilda_home_patient.js?v=14",
+      "sha256": "069a191bc2b389086baac1525db3ff0da9d1fdcb89cc6170f67eaf40bab6692f"
     },
     {
       "url": "/vilda_home_patient.css?v=2",
       "sha256": "4d53f179f8ae5629b88b21f4682b768881ee395a69b295777ad37d0e3f398a36"
     },
     {
-      "url": "/vilda_home_patient_native.js?v=26",
-      "sha256": "06f81383438a2cd4ca235a6db8f1dccf4b85f72246463ae5a1510867b9ae50c6"
+      "url": "/vilda_home_patient_native.js?v=31",
+      "sha256": "ae147d6b44e108c4681649265f07156a8a96d2dfd6889a0f8dc938dec8b52556"
     },
     {
-      "url": "/vilda_home_patient_native.css?v=15",
-      "sha256": "db7bc5949b6220ec98daaa0885bd045bf60645cb2b0f67b76b1d145495bea071"
+      "url": "/vilda_home_patient_native.css?v=16",
+      "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=14",
-      "sha256": "ac86848dadfd575bca51653c5a3d35b27bc20e0fd31d4add3bce22858021a3fb"
+      "url": "/vilda_patient_treatment_ui.js?v=24",
+      "sha256": "0af40a0b0b291dfb6c69c4df82dedd6052f450546ce376b9f2aee9ec286aa6f2"
     },
     {
-      "url": "/vilda_patient_treatment_ui.css?v=9",
-      "sha256": "df0ad30959cf1d2e11a6a51bfdb2f55a9f5518f7780cb74db55a980d61dab2e9"
+      "url": "/vilda_patient_treatment_ui.css?v=15",
+      "sha256": "6e49eba872e86e0d9707d98a86681e5053247207530c23f88aa2202010baed7c"
     },
     {
-      "url": "/vilda_gh_punkty_karta.js?v=3",
-      "sha256": "2fdad92cd5169b3c9e5cb81a2db3fbe3c21957668a3a95175d6aeae12fbf9b7c"
+      "url": "/vilda_gh_punkty_karta.js?v=11",
+      "sha256": "5dd9396a6dda3645cc8b336240583fa3a552b0d0933a447e85deece3b84d1927"
+    },
+    {
+      "url": "/vilda_gh_wydanie.js?v=1",
+      "sha256": "2570e0c005d02c147ec39f37de69ea7052502167fea1565bca7b0b4e80ece029"
+    },
+    {
+      "url": "/vilda_gh_wydanie_karta.js?v=2",
+      "sha256": "53a2753965dcd0f88511f11bad196f80043633be2a01d2205a7a51db79f5ae36"
+    },
+    {
+      "url": "/vilda_gh_wskazniki.js?v=1",
+      "sha256": "46f03a7fb9b8b93984cf474a0b1a56d0b35a20663361131cfc29847b53ffe01c"
     },
     {
       "url": "/vilda_home_patient_native_note.js?v=3",
@@ -8345,36 +8775,36 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "bd829c811dfc43f2886ed763049b78c7f463c5e1f3705103a0c61a565dc01d4c"
     },
     {
-      "url": "/vilda_home_reminders.css?v=4",
-      "sha256": "ff037c20c56ea08d6e740406168c5b1842dac021558495078d5dbaec04b282af"
+      "url": "/vilda_home_reminders.css?v=5",
+      "sha256": "27c1b3fa3d9d4b63e08d9689e01048d07993833a584f8051c28541d259bee591"
     },
     {
       "url": "/vilda_home_reminders_runtime.js?v=5",
       "sha256": "b7b406d18613b8207ea56fb4e2a2e8f975f337c2b2523a967bf7655a874c469f"
     },
     {
-      "url": "/vilda_home_gabinet.css?v=22",
-      "sha256": "05f808648e6a0b3596f7556744c7d115a4d49036f2f37cd96419ba71507de61e"
+      "url": "/vilda_home_gabinet.css?v=23",
+      "sha256": "5811871460622328764d1fe123e2fe4c0a99f0c18e7e81297f876efc162825bd"
     },
     {
-      "url": "/vilda_home_gabinet_start.css?v=13",
-      "sha256": "6f21d3cddb3c0d369ed685b8fbb86f032903b471f8750cefdc34cc189bf077cc"
+      "url": "/vilda_home_gabinet_start.css?v=20",
+      "sha256": "ff045e09df8552cef72a3601a98ec0452a026c54e11205280e5c8d8289ffe039"
     },
     {
       "url": "/vilda_home_gabinet_quick.js?v=1",
       "sha256": "87575cac6078f869b8ed5742c4d3ec4f9969b4bcaec2e1464758d83fa85464db"
     },
     {
-      "url": "/vilda_home_gabinet_start.js?v=20",
-      "sha256": "f52a33264330c1681019c82fd24b9057d5135d71f2161268748af4eeaa698c6d"
+      "url": "/vilda_home_gabinet_start.js?v=28",
+      "sha256": "2952afa5c0155fbba5bee53274ebbb7d9b8b39f3c3ac4d7c93c66b85d37f5716"
     },
     {
-      "url": "/vilda_home_encounter.js?v=19",
-      "sha256": "46e3a852519427331ff9a1fb74397fbc0ba9168ed54a206465d18379d2680e1f"
+      "url": "/vilda_home_encounter.js?v=21",
+      "sha256": "d00f9839f538d901109f06e4f8bc4f9001b996eeb462d5adba9eae94e8458b9e"
     },
     {
-      "url": "/vilda_home_gabinet.js?v=40",
-      "sha256": "9aa8966778220ad135b9c41b920f36d1a51a8ce5c5983111b49fd10edb4846e6"
+      "url": "/vilda_home_gabinet.js?v=43",
+      "sha256": "a2f94fc8f7ea7433ad7f026b4120ef936bdd0b521cc4dcf45397fbf2229e2bb2"
     },
     {
       "url": "/vilda_home_visit_scene.css?v=3",
@@ -8546,7 +8976,7 @@ function createClinicalWorkspacePrecacheState(config = CLINICAL_WORKSPACE_PRECAC
       || !/^[a-f0-9]{64}$/.test(file.sha256))) {
     throw new Error('Invalid clinical workspace precache configuration');
   }
-  return createVerifiedPrecachePackState(config, expected, () => 'text/javascript; charset=utf-8', previousShellCaches);
+  return createVerifiedPrecachePackState(config, expected, () => 'text/javascript; charset=utf-8', previousShellCaches, 2);
 }
 
 function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShellCaches = []) {
@@ -8587,6 +9017,9 @@ function createVisitUIPrecacheState(config = VISIT_UI_PRECACHE_PACK, previousShe
     ['/vilda_patient_treatment_ui.js', 'text/javascript; charset=utf-8'],
     ['/vilda_patient_treatment_ui.css', 'text/css; charset=utf-8'],
     ['/vilda_gh_punkty_karta.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_gh_wydanie.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_gh_wydanie_karta.js', 'text/javascript; charset=utf-8'],
+    ['/vilda_gh_wskazniki.js', 'text/javascript; charset=utf-8'],
     ['/vilda_home_patient_native_note.js', 'text/javascript; charset=utf-8'],
     ['/vilda_icd10_pl_data.js', 'text/javascript; charset=utf-8'],
     ['/vilda_icd10_search.js', 'text/javascript; charset=utf-8'],
@@ -8640,7 +9073,7 @@ const VERIFIED_PACK_MAX_INDIVIDUAL_FETCHES = 3;
 
 // Both callers validate their own fixed resource allowlist before using this
 // shared transport. Every source must match the pinned bytes and MIME.
-function createVerifiedPrecachePackState(config, expected, contentTypeFor, previousShellCaches) {
+function createVerifiedPrecachePackState(config, expected, contentTypeFor, previousShellCaches, schemaVersion = 1) {
   const digest = async bytes => Array.from(new Uint8Array(await self.crypto.subtle.digest('SHA-256', bytes)))
     .map(byte => byte.toString(16).padStart(2, '0')).join('');
   const exactKeys = (value, keys) => value !== null && typeof value === 'object' && !Array.isArray(value)
@@ -8695,21 +9128,29 @@ function createVerifiedPrecachePackState(config, expected, contentTypeFor, previ
     const bytes = await response.arrayBuffer();
     if (await digest(bytes) !== config.sha256) throw new Error('Verified precache pack digest mismatch');
     const pack = JSON.parse(new TextDecoder('utf-8', { fatal: true }).decode(bytes));
-    if (!exactKeys(pack, ['schemaVersion', 'files']) || pack.schemaVersion !== 1
+    if (!exactKeys(pack, ['schemaVersion', 'files']) || pack.schemaVersion !== schemaVersion
       || !Array.isArray(pack.files) || pack.files.length !== expected.size) {
       throw new Error('Invalid verified precache pack');
     }
-    const files = await Promise.all(pack.files.map(async (file, index) => {
+    const byDigest = new Map(), files = new Map();
+    for (const [index, file] of pack.files.entries()) {
       const pinned = config.files[index];
       if (!exactKeys(file, ['path', 'sha256', 'source']) || file.path !== pinned.url.slice(1)
-        || file.sha256 !== pinned.sha256 || typeof file.source !== 'string') {
+        || file.sha256 !== pinned.sha256) {
         throw new Error('Unexpected verified precache member');
       }
-      const source = new TextEncoder().encode(file.source);
-      if (await digest(source) !== pinned.sha256) throw new Error('Verified precache resource digest mismatch');
-      return [pinned.url, source];
-    }));
-    return new Map(files);
+      let source = byDigest.get(pinned.sha256);
+      if (source) {
+        if (file.source !== null) throw new Error('Unexpected repeated precache source');
+      } else {
+        if (typeof file.source !== 'string') throw new Error('Missing verified precache source');
+        source = new TextEncoder().encode(file.source);
+        if (await digest(source) !== pinned.sha256) throw new Error('Verified precache resource digest mismatch');
+        if (schemaVersion === 2) byDigest.set(pinned.sha256, source);
+      }
+      files.set(pinned.url, source);
+    }
+    return files;
   };
   const load = async () => {
     const reused = previousShellCaches.length ? await loadFromPreviousShells() : null;

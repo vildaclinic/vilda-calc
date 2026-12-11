@@ -118,7 +118,9 @@ Decyzja właściciela: „Etap 3, karta leczenia GH” (2026-11-21), według mak
   nazwy programu; telefon — pod znacznikiem), bez przycisków. „Preparaty (historia)”, ramka „Brak punktu włączenia…”
   i informacja W2 zostają nad przełącznikiem.
 - Przełącznik „Przegląd | Trend dawki | Analiza”, domyślnie „Przegląd”; „Trend dawki” tylko wtedy, gdy trend rysuje się
-  z punktów GH (inaczej „Przegląd | Analiza”, a trend z Terminarza zostaje w „Siatkach centylowych”).
+  z punktów GH (inaczej „Przegląd | Analiza”, a trend z Terminarza zostaje w „Siatkach centylowych”). W Gabinecie po
+  „Przeglądzie” także „Wydanie leku” i „Punkty leczenia” (P-GH-DO-KARTY, decyzje właściciela 2026-12-09; opis:
+  `docs/clinical/ALGORITHMS.md`, P-GH-WYDANIE-KARTA).
 - Przegląd: kafelki Preparat i dawka, Czas leczenia (bez Włączenia „Czas od 1. punktu”), Tempo wzrastania, Odpowiedź
   (ΔhSDS) — z tych samych obliczeń co pola podsumowania i kafelki panelu (bieżący kurs), komputer 1 × 4, telefon 2 × 2.
 - Trend dawki: dzisiejszy „Trend leczenia GH” w białej ramce, bez własnego nagłówka; znika z „Siatek centylowych”, gdy

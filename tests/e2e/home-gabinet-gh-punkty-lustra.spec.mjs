@@ -58,8 +58,12 @@ async function zakoncz(frame, id) {
 }
 
 // Pacjent z punktami i zwykłą wizytą 13;5 (160,4 cm, 47,6 kg): po niej historia wizyty ma kopie punktów (9;3–12;3).
+// Kanał „odczyt” (imię z końcówką „-odczyt”): wariant modułu z kanałem „poprawka” (R-01, DECYZJE.zmianyPozaWizyta = true).
+// Krok 3 (R-02): po zwykłej wizycie punkty są też w wcześniejszej wizycie (także dla edycji najnowszej), a w otwartej wizycie
+// takie punkty się unieważnia — kopie pomiaru przy usuwaniu sprawdzamy na wariancie bez unieważniania.
 async function przygotuj(page, imie, punkty = POINTS) {
-  const { frame, id } = await setup(page, { points: punkty, firstName: imie });
+  const { frame, id } = await setup(page, { points: punkty, firstName: imie, kanalPoprawki: imie.endsWith('-odczyt'),
+    usuwanieWczesniejszych: true });
   await newVisit(frame, id);
   await finishVisit(frame, id);
   await quiet(frame, id);
@@ -85,7 +89,8 @@ async function domknij(frame, id, kanal, wynik) {
   expect(await frame.evaluate(() => { window.calculateBasicGrowth(); return Array.isArray(window.basicGrowthData?.measurements); })).toBe(true);
   await zakoncz(frame, id);
 }
-const zakonczenie = kanal => (kanal === 'nowa' ? ' Wskaźniki przeliczą się po zakończeniu wizyty.' : ' Wskaźniki przeliczone.');
+// 4c-3 (decyzja 4, 2026-12-10): nowa wizyta kończy komunikat jak edycja wizyty.
+const zakonczenie = () => ' Wskaźniki przeliczone.';
 
 // Oś czasu Karty: wpisy z nagłówkiem „{wiek} · {data}” — pomiary („Wzrost … · Waga …”) i liczba zdarzeń „Leczenie rhGH”.
 async function osCzasu(frame) {
@@ -160,7 +165,7 @@ for (const kanal of ['nowa', 'edycja', 'odczyt']) {
     const dialog = await openEdit(frame, 'fikc-lu-3');
     await fill(dialog, { wzrost: '143,7', masa: '34,6' });
     await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await domknij(frame, id, kanal, `Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d).${zakonczenie(kanal)}`);
+    await domknij(frame, id, kanal, `Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d).${zakonczenie()}`);
     expect(wMiesiacu(await historia(frame, id), 135)).toEqual({ intake: [[135, 143.7, 34.6]], gb: [[135, 143.7, 34.6]] });
     const wiek = wpisyWieku(await osCzasu(frame), '11 lat 3 mies.');
     expect(wiek).toEqual({ pomiary: ['Wzrost 143.7 cm · Waga 34.6 kg'], leczenie: 1 });
@@ -179,7 +184,7 @@ for (const kanal of ['nowa', 'odczyt']) {
     const dialog = await openEdit(frame, 'fikc-lu-3');
     await fill(dialog, { miesiace: '6' });
     await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await domknij(frame, id, kanal, `Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 6 mies., 1,0 mg/d).${zakonczenie(kanal)}`);
+    await domknij(frame, id, kanal, `Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 6 mies., 1,0 mg/d).${zakonczenie()}`);
     const h = await historia(frame, id);
     expect(wMiesiacu(h, 135)).toEqual({ intake: [], gb: [] });
     expect(wMiesiacu(h, 138)).toEqual({ intake: [[138, 142, 33]], gb: [[138, 142, 33]] });
@@ -215,11 +220,9 @@ for (const kanal of ['nowa', 'odczyt']) {
     const dialog = await openEdit(frame, 'fikc-lu-5');
     await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
     const bar = dialog.getByRole('alertdialog');
-    await expect(bar).toHaveAccessibleDescription(kanal === 'nowa'
-      ? 'Usunąć punkt „Kontynuacja leczenia”, 13 l. 0 mies.? Wskaźniki przeliczą się po zakończeniu wizyty.'
-      : 'Usunąć punkt „Kontynuacja leczenia”, 13 l. 0 mies.? Wskaźniki zostaną przeliczone.');
+    await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 13 l. 0 mies.? Wskaźniki zostaną przeliczone.');
     await bar.getByRole('button', { name: 'Usuń punkt' }).click();
-    await domknij(frame, id, kanal, `Usunięto punkt „Kontynuacja leczenia” (13 l. 0 mies.).${zakonczenie(kanal)}`);
+    await domknij(frame, id, kanal, `Usunięto punkt „Kontynuacja leczenia” (13 l. 0 mies.).${zakonczenie()}`);
     const h = await historia(frame, id);
     expect(h.points).not.toContain('fikc-lu-5');
     expect(wMiesiacu(h, 156)).toEqual({ intake: [[156, 158, 46]], gb: [[156, 158, 46]] });
@@ -244,7 +247,7 @@ for (const kanal of ['odczyt', 'nowa']) {
     const indeks = (await historyRows(dialog)).findIndex(r => r.text === '17.06.2026 · 13 l. 0 mies. · 158,0 cm · 46,0 kg');
     await dialog.locator('.vpt-ghp-history-row').nth(indeks).click();
     await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
-    await domknij(frame, id, kanal, `Zapisano punkt „Kontynuacja leczenia” (13 l. 0 mies., 1,2 mg/d).${zakonczenie(kanal)}`);
+    await domknij(frame, id, kanal, `Zapisano punkt „Kontynuacja leczenia” (13 l. 0 mies., 1,2 mg/d).${zakonczenie()}`);
     const h = await historia(frame, id);
     expect(h.points).toHaveLength(5);
     expect(wMiesiacu(h, 156)).toEqual({ intake: [[156, 158, 46]], gb: [[156, 158, 46]] });
@@ -271,7 +274,7 @@ for (const kanal of ['odczyt', 'nowa']) {
     // Te same wartości (±0,05) — ten sam pomiar: zapis.
     await fill(dialog, { wzrost: '145,04', masa: '35,0' });
     await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
-    await domknij(frame, id, kanal, `Zapisano punkt „Kontynuacja leczenia” (11 l. 9 mies., 1,0 mg/d).${zakonczenie(kanal)}`);
+    await domknij(frame, id, kanal, `Zapisano punkt „Kontynuacja leczenia” (11 l. 9 mies., 1,0 mg/d).${zakonczenie()}`);
     expect((await historia(frame, id)).points).toHaveLength(5);
   });
 }
@@ -306,7 +309,7 @@ for (const [kanal, wzrost] of [['odczyt', '141,0'], ['nowa', '141,03']]) {
     // 10 l. 0 mies.: wiersz karty zaawansowanej 141 cm, 33 kg (fikstura).
     await fill(dialog, { lata: '10', miesiace: '0', wzrost, masa: '33,0', dawka: '0,9' });
     await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
-    await domknij(frame, id, kanal, `Zapisano punkt „Kontynuacja leczenia” (10 l. 0 mies., 0,9 mg/d).${zakonczenie(kanal)}`);
+    await domknij(frame, id, kanal, `Zapisano punkt „Kontynuacja leczenia” (10 l. 0 mies., 0,9 mg/d).${zakonczenie()}`);
     expect((await historia(frame, id)).points).toHaveLength(5);
     await kolejnaWizyta(frame, id);
     expect((await historia(frame, id)).points).toHaveLength(5);
@@ -323,7 +326,7 @@ for (const kanal of ['odczyt', 'nowa']) {
     const dialog = await openEdit(frame, 'fikc-lu-4');
     await fill(dialog, { lata: '13', miesiace: '5', wzrost: '160,4', masa: '47,6' });
     await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await domknij(frame, id, kanal, `Zapisano zmiany punktu „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d).${zakonczenie(kanal)}`);
+    await domknij(frame, id, kanal, `Zapisano zmiany punktu „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d).${zakonczenie()}`);
     const po = await historia(frame, id);
     expect(wMiesiacu(po, 147)).toEqual({ intake: [], gb: [] });
     // growthBasic trzyma pomiar wizyty w polach bieżących — w measurements nie ma wiersza 13;5 (oba kanały jednakowo).
@@ -336,7 +339,7 @@ for (const kanal of ['odczyt', 'nowa']) {
 test('10 A (i), nowa: pomiar wcześniejszej wizyty scalony na liście historii z zapisanym pomiarem otwartej wizyty — po zmianie pomiaru w formularzu usunięcie punktu z tego pomiaru bez zdania o kopii, pomiar zostaje', async ({ page }) => {
   // Punkt PW równy pomiarowi zwykłej wizyty 13;5 (160,4 cm, 47,6 kg); nowa wizyta w tym samym miesiącu z tym samym pomiarem.
   const PW = point('fikc-lu-pw', 'continue', 13, 5, 47.6, 160.4, 1.2);
-  const { frame, id } = await setup(page, { points: [...POINTS, PW], firstName: 'Lustro-Scalenie' });
+  const { frame, id } = await setup(page, { points: [...POINTS, PW], firstName: 'Lustro-Scalenie', usuwanieWczesniejszych: true });
   await newVisit(frame, id);
   await finishVisit(frame, id);
   await quiet(frame, id);
@@ -359,14 +362,14 @@ test('10 A (i), nowa: pomiar wcześniejszej wizyty scalony na liście historii z
   const dialog = await openEdit(frame, 'fikc-lu-pw');
   await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
   const bar = dialog.getByRole('alertdialog');
-  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 13 l. 5 mies.? Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(bar).toHaveAccessibleDescription('Usunąć punkt „Kontynuacja leczenia”, 13 l. 5 mies.? Wskaźniki zostaną przeliczone.');
   await bar.getByRole('button', { name: 'Usuń punkt' }).click();
   await expect(frame.locator(DIALOG)).toHaveCount(0, { timeout: 20_000 });
   // Pomiar wcześniejszej wizyty w tabeli „Podstawowe wzrastanie” zostaje.
   expect(await frame.evaluate(() => [...document.querySelectorAll('#basicGrowthMeasurements .measure-row')]
     .map(r => ['.bg-age-years', '.bg-age-months', '.bg-height', '.bg-weight'].map(s => r.querySelector(s)?.value))
     .filter(v => v[0] === '13' && v[1] === '5'))).toEqual([['13', '5', '160.4', '47.6']]);
-  await domknij(frame, id, 'nowa', 'Usunięto punkt „Kontynuacja leczenia” (13 l. 5 mies.). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await domknij(frame, id, 'nowa', 'Usunięto punkt „Kontynuacja leczenia” (13 l. 5 mies.). Wskaźniki przeliczone.');
   const h = await historia(frame, id);
   expect(h.points).not.toContain('fikc-lu-pw');
   expect(wMiesiacu(h, 161).gb).toEqual([[161, 160.4, 47.6]]);

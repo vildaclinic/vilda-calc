@@ -8,6 +8,12 @@ Ten plik obowiązuje w całym repozytorium. Vilda jest aplikacją medyczną; bł
 - `main` jest gałęzią historyczną. Nie twórz od niej gałęzi i nie próbuj jej „wyrównywać”.
 - Używaj gałęzi `agent/<krótki-opis>` i draft pull requestu do `audyt`.
 - Gdy właściciel ma jeszcze poczekać ze scaleniem, od chwili otwarcia PR umieść w jego tytule dokładny tekst `NIE SCALAĆ`. Utrzymuj go także podczas testów i poprawek. Usuń go dopiero po sprawdzeniu końcowego commita i wszystkich warunków scalenia. Jeśli gotowy PR znów wymaga pracy, przywróć oznaczenie przed kolejnym pushem.
+- **Kiedy zdjąć `NIE SCALAĆ` (polecenie właściciela z 2026-12-09).** Właściciel czyta ten napis dosłownie: jest w tytule — agent uważa, że PR nie jest gotowy; nie ma go — PR jest gotowy do scalenia przez właściciela. Agent zdejmuje napis sam, bez pytania, gdy jednocześnie:
+  1. wszystko, co wymagało decyzji lub akceptacji właściciela (makieta, pytania, odbiór kliniczny), jest przyjęte i zapisane w PR i dokumentacji;
+  2. wszystkie kontrole CI na końcowym commicie są zakończone i zielone (żadna nie jest w toku);
+  3. PR nie ma konfliktu z `audyt`, a opis PR odpowiada końcowemu commitowi.
+
+  Wtedy agent w tym samym kroku usuwa `NIE SCALAĆ` z tytułu, zmienia szkic na gotowy do przeglądu (ready for review) i pisze właścicielowi, że PR jest gotowy. Nie wolno nazywać PR „gotowym”, dopóki napis jest w tytule; gdy czegoś brakuje (np. odpowiedzi właściciela albo trwającego CI), napis zostaje, a agent mówi wprost, na co czeka.
 - Nie commituj ani nie pushuj bezpośrednio do `audyt`.
 - Nie scalaj PR, nie publikuj wydania i nie wdrażaj produkcji bez wyraźnego polecenia właściciela.
 - Rozwijana aplikacja to pliki z gałęzi `audyt` publikowane przez GitHub Pages pod `https://vildaclinic.github.io/vilda-calc/`. Właściciel i agenci pracują na plikach w GitHubie; scalenie PR do `audyt` uruchamia publikację na tej stronie. To, czy zmiana jest już na stronie, sprawdzaj tam.
@@ -97,6 +103,7 @@ Przed zmianą danych, łączenia źródeł, wygładzania, skal lub punktu pacjen
 - `app.html` jest powłoką SPA-lite; funkcjonalne strony działają w ramkach same-origin i samodzielnie.
 - Stan pacjenta w obrębie karty oraz stan konta mają różne cykle życia. Nie przenoś danych między `sessionStorage`, `localStorage`, IndexedDB i adapterami bez pełnej analizy.
 - Każda karta kliniczna powinna liczyć wyłącznie własne dane. Stan UI i wartości pochodne nie mogą bez potrzeby oznaczać danych pacjenta jako zmienionych.
+- Przed zmianą zapisu, poprawiania, usuwania, dat, przechowywania, eksportu albo udostępniania danych pacjenta przeczytaj [instrukcję dokumentacji medycznej (EDM)](docs/clinical/EDM_AGENT_GUIDE.md). Vilda jest na razie narzędziem wspomagającym decyzje terapeutyczne. Reguły dokumentacji bierzemy pod uwagę, a różnice z nimi prowadzimy w [liście rozbieżności](docs/clinical/EDM_ROZBIEZNOSCI.md) (decyzja właściciela z 2026-12-07).
 - Wydzielone moduły „Szacowanego spożycia energii” mają osobne odpowiedzialności:
   - `vilda_estimated_intake_input_model.js` — model wejściowy;
   - `vilda_estimated_intake.js` — model obliczeniowy;

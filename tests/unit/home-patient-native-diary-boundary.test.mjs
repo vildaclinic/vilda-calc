@@ -52,7 +52,7 @@ function nativePanelArguments(requested = false, withTreatment = true) {
     oe: element => { element.children.length = 0; }, r: null, GdTlo: false, Kl_IKONA: '', at: () => '',
     Kg_grupa: () => withTreatment ? { el: expected.gh } : null, Kl_kolejnosc: nodes => nodes,
     Kr_sekcja: () => ({ el: expected.diagnoses }),
-    Ko_zapomnij() {}, Kg_zapomnij() {},
+    Ko_zapomnij() {}, Kg_zapomnij() {}, Kg_zapiszKontekst() {}, // P-GH-WSKAZNIKI 4c-3: kontekst karty GH Gabinetu
     O: node('native patient heading'), s: { ghTherapyPoints: [], timestampISO: '2026-11-19T12:00:00Z' },
     S: {}, y: {}, h: {}, t: 'fictional-diary-patient', GdNotatki: [], m: {},
     Ob_dz: (...args) => { diaryArguments = args; return withTreatment ? expected.diary : null; },

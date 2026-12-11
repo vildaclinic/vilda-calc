@@ -7,7 +7,7 @@
 import { expect, test } from '../support/test-czas.mjs';
 import {
   BLOCK, DIALOG, NATIVE, point, setup, newVisit, openTreatment, visitRow, visitRows, startDeliveryLog, deliveries, fill,
-  invalidFields, openEdit, openRetro
+  invalidFields, openEdit, openRetro, showGhBlock
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -23,7 +23,7 @@ const logFocus = frame => frame.evaluate(() => {
   document.addEventListener('focusin', event => {
     const a = event.target;
     log.push({ t: Math.round(performance.now() - t0), tag: a.tagName, name: a.getAttribute('aria-label') || (a.textContent || '').trim().slice(0, 80),
-      key: a.dataset ? a.dataset.ghPointKey || null : null, inDialog: !!a.closest('#vhomeGhPointDialog') });
+      key: a.dataset ? a.dataset.ghPointKey || null : null, inDialog: !!a.closest('#vhomeGhPointDialog'), inBlock: !!a.closest('.vpt-ghp') });
   }, true);
 });
 const focusLog = frame => frame.evaluate(() => window.__ghpFokus.slice());
@@ -35,7 +35,9 @@ const active = frame => frame.evaluate(() => {
 
 for (const kanal of ['wizyta', 'poprawka']) {
   test(`usunięcie punktu (kanał „${kanal}”): po potwierdzeniu fokus ani na chwilę nie trafia na „Edytuj” usuniętego punktu — od razu fokus zapasowy bloku, potem wynik`, async ({ page }) => {
-    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Usuniecie-' + kanal });
+    // Krok 3 (R-02): punkty fikstury są z wcześniejszej wizyty — usuwanie w otwartej wizycie na wariancie bez unieważniania.
+    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Usuniecie-' + kanal, kanalPoprawki: kanal === 'poprawka',
+      usuwanieWczesniejszych: kanal === 'wizyta' });
     const visitId = kanal === 'wizyta' ? await newVisit(frame, id) : null;
     if (kanal === 'poprawka') await openTreatment(frame);
     const dialog = await openEdit(frame, 'fikc-fok-3');
@@ -44,25 +46,29 @@ for (const kanal of ['wizyta', 'poprawka']) {
     await logFocus(frame);
     await dialog.getByRole('alertdialog').getByRole('button', { name: 'Usuń punkt' }).click();
     await expect(frame.locator(DIALOG)).toHaveCount(0);
-    const message = 'Usunięto punkt „Kontynuacja leczenia” (11 l. 3 mies.). Wskaźniki ' + (kanal === 'wizyta' ? 'przeliczą się po zakończeniu wizyty.' : 'przeliczone.');
+    const message = 'Usunięto punkt „Kontynuacja leczenia” (11 l. 3 mies.). Wskaźniki przeliczone.';
     await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(message, { timeout: 30_000 });
     if (kanal === 'wizyta') {
       await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 20_000 })
         .toEqual(['fikc-fok-1', 'fikc-fok-2']);
     } else expect((await visitRows(frame, id))[0].points.map(p => p.id)).toEqual(['fikc-fok-1', 'fikc-fok-2']);
+    // Po zapisie wizyty Karta przebudowuje się jeszcze (ponowne wczytanie leczenia, nowa karta GH): fokus wraca z pamięci bloku
+    // — test czeka, aż się ustali na statusie albo fokusie zapasowym bloku.
+    await expect.poll(() => frame.evaluate(() => document.activeElement.matches('.vpt-ghp .vpt-ghp-status, .vpt-ghp [data-gh-points-focus]')),
+      { timeout: 15_000 }).toBe(true);
     const log = await focusLog(frame);
     // Po kliknięciu w pasku: żadnego fokusu na „Edytuj” (ani usuniętego, ani innego punktu); pierwszy fokus poza oknem —
-    // nagłówek albo status bloku.
+    // nagłówek albo status bloku; każdy fokus poza oknem — w bloku punktów (nigdy inna kontrolka strony).
     expect(log.filter(x => x.key || /^Edytuj/.test(x.name)), JSON.stringify(log)).toEqual([]);
     const first = log.find(x => !x.inDialog);
     expect(first, JSON.stringify(log)).toBeTruthy();
     expect(['H5', 'P']).toContain(first.tag);
-    expect(await frame.evaluate(() => document.activeElement.matches('.vpt-ghp .vpt-ghp-status, .vpt-ghp [data-gh-points-focus]'))).toBe(true);
+    expect(log.filter(x => !x.inDialog && (!x.inBlock || !['H5', 'P'].includes(x.tag))), JSON.stringify(log)).toEqual([]);
   });
 }
 
 test('kanał „wizyta”: odmowa po „Usuń punkt” w pasku potwierdzenia (punkt zmienił się na liście roboczej) — pasek znika, komunikat w oknie, fokus na „Usuń punkt” w stopce okna (nie na <body>)', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Odmowa-Pasek' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Odmowa-Pasek', usuwanieWczesniejszych: true });
   const visitId = await newVisit(frame, id);
   const dialog = await openEdit(frame, 'fikc-fok-3');
   await dialog.getByRole('button', { name: 'Usuń punkt' }).click();
@@ -91,12 +97,12 @@ test.describe('wąskie okno komputera (560 px) w powłoce app.html', () => {
   test.use({ viewport: { width: 560, height: 900 } });
   test('pułapka Tab: fokus na nagłówku okna (po otwarciu) — Shift+Tab idzie na ostatni element okna, nie do powłoki; Tab z ostatniego — na pierwszy', async ({ page }) => {
     page.on('dialog', d => d.accept());
-    const { frame } = await setup(page, { points: POINTS, firstName: 'Fokus-Pulapka', shell: true });
+    const { frame } = await setup(page, { points: POINTS, firstName: 'Fokus-Pulapka', shell: true, kanalPoprawki: true });
     await expect(frame.locator(NATIVE)).toBeVisible();
     const select = frame.locator(`${NATIVE} .vhome-b1-mobile-select`);
     if (await select.isVisible()) await select.selectOption('treatment');
     else await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-    await expect(frame.locator(BLOCK)).toBeVisible();
+    await showGhBlock(frame);
     await frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
     const dialog = frame.locator(DIALOG);
     await expect(dialog).toBeVisible();
@@ -196,7 +202,7 @@ test('stan oczekiwania (pomiar wizyty niegotowy: data urodzenia w trakcie odtwar
 });
 
 test('„Tylko odczyt”, zapis poprawki w toku (odczyt sejfu spowolniony): fokus zostaje na „Zapisz zmiany” w oknie; „Zapisz zmiany” z aria-busy, „Anuluj”, X i „Usuń punkt” nieaktywne (aria-disabled) — Escape i klik nic nie robią; po zapisie okno się zamyka', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Zapis-Poprawki' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Zapis-Poprawki', kanalPoprawki: true });
   await openTreatment(frame);
   const dialog = await openEdit(frame, 'fikc-fok-3');
   await fill(dialog, { masa: '33,4' });
@@ -242,7 +248,7 @@ const bramaOdczytu = frame => frame.evaluate(() => {
 const zwolnijBrame = frame => frame.evaluate(() => window.__ghpBrama.zwolnij());
 
 test('„Tylko odczyt”, odczyt danych okna w toku („Usuń punkt” czeka): „Usuń punkt” z aria-busy, a „Anuluj” i X aktywne — Escape zamyka okno, nic nie usunięto; zmiana szerokości w czasie odczytu — przebudowa okna po odczycie', async ({ page }) => {
-  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Odczyt-Danych' });
+  const { frame, id } = await setup(page, { points: POINTS, firstName: 'Fokus-Odczyt-Danych', kanalPoprawki: true });
   await openTreatment(frame);
   const edytuj = frame.locator(`${BLOCK} tbody tr[data-gh-point-id="fikc-fok-3"] [data-treatment-action="gh-edit"]`);
   await expect(edytuj).toBeEnabled({ timeout: 20_000 });

@@ -2,6 +2,25 @@
 
 Stan na 2026-09-29 (`audyt` `d79d9d8`). Ustalenia z przeglądu pełnej historii `vilda-calc` (`audyt`, `main` i 73 gałęzie) oraz prywatnych repozytoriów właściciela dostępnych przez GitHub (P-ZRODLA, polecenie właściciela 2026-09-29).
 
+## Uprawnienia edytora szablonów Notatnika
+
+Czytelne źródło kontroli zapisu, przypięcia i usunięcia szablonu oraz punkty
+włączenia w istniejącym edytorze zawiera `tools/patch-notebook-write-access.mjs`.
+Uruchom `node tools/patch-notebook-write-access.mjs`, aby odtworzyć ten fragment
+`inline_notatki_00.js`. Kolejne uruchomienie daje identyczny plik.
+
+Sejf przyjmuje zmianę szablonu dla bieżącej sesji. Transakcja IndexedDB
+sprawdza uprawnienie po uzyskaniu dostępu do magazynów i zapisuje wiersz oraz
+nagrobek razem. W chronionej przestrzeni V1 sejf sprawdza PRO i tożsamość sesji
+przed przekazaniem zmiany do szeregowanego zapisu. Przyjęte wiersze trafiają do
+jednej lokalnej rewizji przestrzeni i jej kolejki wysyłki. Zmiana rewizji
+bazowej przerywa zapis. Kolejne żądanie edycji znów wymaga bieżącego PRO.
+Czytelny fragment znajduje się w
+`tools/notebook-vault-mutation.fragment.txt`. Polecenie
+`node tools/notebook-vault-delta.mjs --write` odtwarza zmianę w dokładnej
+wersji sejfu z gałęzi bazowej. Polecenie bez opcji sprawdza jej odwracalność.
+Po zmianie obrazu sejfu uruchom `node tools/update-clinical-workspace-base.mjs --write`.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
@@ -5193,6 +5212,35 @@ i `vilda_advanced_growth.js` są bez zmian. Każde wstawienie ma komentarz `P-GH
 
 Testy: `tests/e2e/gh-docpro-edycja-lustro-spozycia.spec.mjs`, `tests/unit/gh-edycja-lustro-spozycia.test.mjs`.
 
+## Łatka P-GH-PUSTA-LISTA-WIZYTA — zapis wizyty utrwala pustą listę punktów GH (`vilda_data_import_export.js` 143 → 144, 2026-12-08)
+
+Opis działania i przyczyny: `docs/clinical/ALGORITHMS.md`, wpis P-GH-PUSTA-LISTA-WIZYTA (podwpis P-GH-PUNKTY-KARTA).
+Zmiana wyłącznie w czytelnym obszarze `mergeMainSessionOwnedFields` (scalanie formularza z sesją główną: rzut zapisu
+wizyty `prepareNativeSaveCarry` → `projectCurrentOwnedFields` i `captureCurrentUserDataReadOnly` z `base`); zminifikowana
+część pliku bez zmian. Wstawienie ma komentarz `P-GH-PUSTA-LISTA-WIZYTA`.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| `mergeMainSessionOwnedFields`, blok „Therapy monitors initialize window lists to [] …” | Na liście par lista–klucz modułu dopisana pierwsza para `["ghTherapyPoints","GH_THERAPY_POINTS"]` (obok otyłości i bisfosfonianów) | Pusta lista GH w formularzu i pusty klucz modułu to prawdziwe usunięcie: lista nie trafia do scalenia z sesją (`Et`), więc sesja nie dopełnia jej usuniętym punktem. Bez klucza modułu albo z punktami w module — dawne dopełnienie z sesji. |
+
+```js
+// mergeMainSessionOwnedFields(target, source, previous) — przed scaleniem `incoming` (kopia sesji) do `target` (formularz):
+for (const [lista, klucz] of [['ghTherapyPoints', 'GH_THERAPY_POINTS'],          // P-GH-PUSTA-LISTA-WIZYTA
+                              ['obesityTherapyPoints', 'OBESITY_THERAPY_POINTS'],
+                              ['bisphosTherapyPoints', 'BISPHOS_THERAPY_POINTS']]) {
+  const zModulu = persistence.readModuleJSON(klucz, null), wFormularzu = target[lista];
+  if (Array.isArray(zModulu) && zModulu.length === 0 && Array.isArray(wFormularzu) && wFormularzu.length === 0) {
+    delete incoming[lista];            // jawne usunięcie — bez dopełnienia z sesji
+  }
+}
+```
+
+Testy: `tests/unit/main-session-owned-sections.test.mjs` („visit-save projection of the GH list”),
+`tests/e2e/home-gabinet-gh-punkty-edycja.spec.mjs` (rejestr własnych zmian, pacjent bez punktów),
+`tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs`.
+
 ## Łatka — zamknięcie okna Startu nie cofa nowszych wpisów powłoki (`vilda_home_dialog_history.js` 2 → 3, `vilda_home_gabinet.js` 39 → 40, `vilda_shell.js` 100 → 101, `vilda_auth_ui.js` 595 → 596, SW 1.1.689, 2026-12-04)
 
 `vilda_home_dialog_history.js` i `vilda_home_gabinet.js` są czytelne i zmieniają się wprost. Koordynator zapamiętuje
@@ -5300,3 +5348,381 @@ wydanie. Granicę obu transportów sprawdza `node tools/check_clinical_workspace
 Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
 od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
 częściach powłoki.
+
+### Pierwszy import dziennika i podgląd kopii chronionej kartoteki
+
+Źródłem rodziny `de2941385723` jest `vildaclinic/vilda-source` w rewizji
+`ca8c264ef2b353a21a868758f7418fd04b93a960`. Składacz bierze opublikowany adapter,
+przypisania rekordów i bazę sejfu z `vilda-calc@f4bbb0d1a97d05c11aa1cc991fb229a6e3a2a70f`.
+W katalogu zawierającym osobne checkouty tych dwóch rewizji odtwórz wydanie na kopii bazy.
+
+```sh
+mkdir odtworzony-runtime
+git -C vilda-calc archive HEAD | tar -x -C odtworzony-runtime
+(cd vilda-source && npm ci)
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime
+node vilda-source/tools/build-clinical-workspace-runtime.mjs --public-base vilda-calc --output odtworzony-runtime --check
+```
+
+Do publicznego PR wchodzą nowy katalog z pakietem precache, manifest, adres rodziny w sejfie
+i konfiguracja precache workera. `tests/fixtures/workspace-recovery-source-delta.json` odtwarza
+pełne bajty sejfu po zmianie jedynego adresu importu. Nad tym obrazem leży warstwa uprawnień
+edytora szablonów Notatnika (`tools/notebook-vault-delta.mjs`, poza fragmentem natywnym), więc
+opublikowany sejf powstaje z obu warstw po kolei. Od 2026-12-08 między nimi leży jeszcze warstwa
+`przypomnienia-nieczytelna-kartoteka-source-delta.json` (opis w sekcji „Przypomnienia przy
+nieczytelnej kartotece jednego pacjenta”). `node tools/build-patient-record-workspace.mjs`
+weryfikuje teraz historyczną rodzinę `4e66d55ea4b2` i jej dokładny fragment sejfu.
+`node tools/check_clinical_workspace_boundary.mjs` sprawdza bajty wszystkich 51 modułów bieżących,
+304 historycznych, archiwum i bazę sejfu. Archiwum kliniczne w formacie 2 zawiera treść
+dla pierwszego wystąpienia każdego SHA-256. Dalsze adresy o tym samym skrócie wskazują
+te bajty przez pole `source: null`. Worker sprawdza skrót całego pakietu, każdy adres oraz
+skrót pełnej treści, zanim zapisze którykolwiek moduł. Dotychczasowe wydania pobierają
+swoje przypięte archiwa w formacie 1. Wersje nadaje `npm run podbij-wersje` względem `origin/audyt`.
+
+## Przypomnienia przy nieczytelnej kartotece jednego pacjenta (P-PRZYPOMNIENIA-STAN, 2026-12-08, decyzja właściciela z 2026-12-07)
+
+Opis działania, przypadki i walidacja: `docs/clinical/ALGORITHMS.md`, P-PRZYPOMNIENIA-STAN,
+„Aktualizacja 2026-12-08 — nieczytelna kartoteka jednego pacjenta”. Wersje: `vilda_vault.js` 315,
+`vilda_auth_ui.js` 599, `vilda_home_gabinet_start.js` 21, `vilda_home_reminders.css` 5, SW 1.1.704.
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+Zmienia się wyłącznie czytelna funkcja `CalendarReadContext` (`VildaVault.createCalendarReader`).
+Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1`, `Mo`, `_o`, natywny `readerFactory` i dawne
+publiczne API zostają bajt w bajt.
+
+| Kotwica w `CalendarReadContext` | Co zmieniono | Dlaczego |
+|---|---|---|
+| po `let disposed = false;` | stała `reportUnreadable` (opcja `reportUnreadablePatients === true`) i zbiór `unreadable` | Nowe zachowanie włącza tylko jawna opcja; dzwonek i Terminarz jej nie przekazują. |
+| `const header = await PatientRecordOpenHeader(record);` w `context.patient` | `try/catch`: przy opcji i kodzie `PATIENT_RECORD_INVALID` albo `PATIENT_RECORD_UNBOUND` najpierw `assertCurrent()`, potem pacjent trafia do `unreadable`, a wynik to `null` | `null` traktują `Mo`, `_o` i `PatientPortableNamedRows` jak pacjenta usuniętego. Inne błędy i utrata sesji nadal kończą odczyt. |
+| przed `assertCurrent(); return Object.freeze({` | funkcja `scoped()`: opakowanie `read.patient` liczące pominiętych w jednym wywołaniu i `done(rows)`, które po `copy(rows)` dodaje nieenumerowalne, zamrożone `unreadablePatientIds` | Natywne `Mo` i `PatientPortableNamedRows` pytają o nazwę przez `read.patient`, więc opakowanie widzi oba źródła. Bez opcji `scoped()` zwraca dotychczasowe `context` i `copy`. |
+| `listPatientNotesInRange`, `listPatientNotesDueByDate` | `Mo(start, end, call.read)` / `_o(day, call.read)` i `call.done(rows)` | Liczba pominiętych jest liczona na wywołanie, nie na czytnik. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/przypomnienia-nieczytelna-kartoteka-source-delta.json`:
+
+- pięć podmian bajtów (`offset`, `before`, `after`); przesunięcia są liczone w **bajtach UTF-8 obrazu sprzed
+  Notatnika**, a nie w pliku wdrożonym (fragment Notatnika jest wstawiony wcześniej w pliku);
+- `baseSHA256` = `e7e32982…f0f5` (obraz z `workspace-recovery-source-delta.json`),
+  `integratedSHA256` = `20ae52fe…2167`.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`, więc
+`priorSyncImportSource`, `reviewedSyncImportBase` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją
+przed swoimi kontrolami. Nad nią leży warstwa Notatnika: `tools/notebook-vault-delta.mjs` ma nowe
+`base` (= `integratedSHA256` tej warstwy) i `integrated` (= opublikowany sejf). Odtworzenie:
+
+```sh
+node tools/notebook-vault-delta.mjs              # sprawdza odwracalność warstwy Notatnika
+node tools/update-clinical-workspace-base.mjs --write
+npm run test:repo
+```
+
+`tools/update-clinical-workspace-base.mjs --write` przelicza `baseVaultSHA256` i `publicVaultSHA256` w
+`runtime/clinical-workspace-v1/manifest.json`. `fragmentSHA256`, `sourceFragmentSHA256`,
+`moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają; `vilda-source` nie wymaga
+przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`.
+`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że warstwa nałożona na obraz z
+`workspace-recovery-source-delta.json` daje obraz pod Notatnikiem, że wszystkie podmiany leżą wewnątrz
+`CalendarReadContext` i że blok natywny się nie zmienia.
+
+### Pliki z czytelnymi blokami
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_auth_ui.js`, `Br` (odczyt karty przypomnień) | `reportUnreadablePatients: true` przy `createCalendarReader`; `remBadgeRecover()` tylko po pełnym odczycie | Częściowy odczyt nie może przywrócić dzwonka, którego ścisły odczyt znów by się nie udał. |
+| `vilda_auth_ui.js`, `remB22Inline` | liczba pominiętych przekazywana do widoku (`setUnreadablePatients`) przed `setGroups`; karta pacjenta liczy tylko własną kartotekę; `Tr(...)` tylko po pełnym odczycie | Bez pętli pingów „recount” między dokumentami i bez częściowego licznika w dzwonku. |
+| `vilda_auth_ui.js`, `remB22Create` (`unreadableNotice`, `render`, kontroler `setUnreadablePatients`) i `remUnreadableText` | jeden wielokrotnie używany `p.vb22-error[role=status][data-reminders-unreadable]` nad wpisami zakładki „Do wykonania”; tekst pustej listy pomijany, gdy są pominięci pacjenci; liczba i rzeczownik połączone U+00A0 | Zdanie zamiast błędu całej listy. Klasa `vb22-error` ma istniejący styl i przechodzi do prezentacji domowej. |
+| `vilda_auth_ui.js`, `remB22Create`, `HomeRemindersUpdate` | `total: null` dla prezentacji domowej, gdy w zakładce „Do wykonania” nie ma czytelnych wpisów, a są pominięci pacjenci | Licznik w nagłówku karty jest wtedy pusty jak po błędzie odczytu; „0” obok zdania czytałoby się jak „nic do zrobienia”. |
+| `vilda_home_gabinet_start.js`, `unreadableCount`, `unreadableText`, `renderRelated`, `readOffice`, `scheduleRead` | opcja czytnika; `p.vgs-empty[data-unreadable-patients]` pod podglądem przypomnień albo zamiast pustej listy (liczba i rzeczownik połączone U+00A0); „Dzisiejsze wizyty” z pominiętym pacjentem dalej pokazują błąd odczytu | Start Gabinetu jest jedyną listą przypomnień całego konta w zwykłym wejściu. |
+| `vilda_home_reminders.css`, po regule `.vhome-reminders-empty` karty pacjenta | `#vhomePatientRemindersSlot p.vb22-error[data-reminders-unreadable] { margin-inline: var(--vhr-overview-pad); }` | Zdanie na karcie pacjenta ma te same wcięcia boczne co wpisy (`.vhome-reminders-entry`) i treść nagłówka; inne komunikaty `vb22-error` się nie zmieniają. |
+
+`vilda_chrome.js` (dzwonek) i `vilda_terminarz.js` zostają bez zmian treści; `vilda_chrome.js` i
+`vilda_session_bridge.js` zmieniają tylko wstrzykiwane `?v=`. Warstwę bieżącą `vilda_auth_ui.js`
+odtwarza `node tools/clinical-audit-auth-delta.mjs --write`, a pakiet precache wizyt (zawiera Start
+Gabinetu i `vilda_home_reminders.css`) — `node tools/build-visit-ui-precache.mjs --write`, oba po `npm run podbij-wersje`.
+Archiwum pośrednie zbudowane na tej gałęzi przed poprawką CSS nie było opublikowane, więc nie trafia do
+`historicalPacks`; tam przechodzi tylko archiwum z `origin/audyt` (`precache-5114623e47c1.json`).
+
+## Łatka P-WYJSCIE-W-APLIKACJI — „Wychodzę” w DocPro zostaje w aplikacji (`vilda_professional_module.js` 16 → 17, 2026-12-05, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „„Wychodzę” w DocPro i ikony stron zostają w aplikacji” (P-WYJSCIE-W-APLIKACJI). W artefakcie zmienia się jeden dokładny ciąg: obsługa przycisku `#professionalExitBtn` w oknie potwierdzenia (`$e`).
+
+```js
+// vilda_professional_module.js
+//    było:  function f(){l();try{window.location.href="/"}catch{window.location.pathname="/"}}
+//    jest:  function f(){/* P-WYJSCIE-W-APLIKACJI … */var h=null,s=null;try{var w=window.parent;w&&w!==window&&w.VildaShell&&typeof w.VildaShell.navigate=="function"&&(h=w,s=w.VildaShell)}catch{h=null,s=null}if(s){try{s.navigate("start",String(h.location.hash||"")!=="#/start");return}catch{}try{h.location.hash="/start"}catch{}return}l();try{window.location.href="index.html"}catch{}}
+```
+
+Nazwy z artefaktu: `l` — chowa okno potwierdzenia i zdejmuje nasłuchy przycisków, `f` — „Wychodzę”, `c` — „Potwierdzam”. Wywołanie `navigate("start", push)` jest tym samym, którego używa marka w `vilda_chrome.js`.
+
+**Granice.** „Potwierdzam”, zapis daty potwierdzenia i warunek 30 dni bez zmian. W panelu powłoki okno potwierdzenia zostaje otwarte (bez `l()`), więc po powrocie do DocPro aplikacja pyta ponownie, a panel nie opuszcza swojego dokumentu. Przypina to `tests/unit/sciezki-wzgledne.test.mjs` i `tests/e2e/docpro-wychodze.spec.mjs`.
+
+## Łatka P-BLOKADA-POWLOKI — blokada w powłoce zostawia kartę w app.html (`vilda_auth_ui.js` 597 → 598, 2026-12-03, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Blokada w powłoce zostawia kartę w app.html”. Czytelny blok wstawiony wprost do artefaktu, bez ponownej minifikacji; w części zminifikowanej `vilda_auth_ui.js` zmienia się jeden dokładny ciąg.
+
+```js
+// vilda_auth_ui.js — czytelny blok między komentarzem nad „function vildaEndTabSession(reason){” a tą funkcją
+function vildaShellHostDocument() { /* dokument główny (i.top === i) z API powłoki (i.VildaShell) albo z klasą
+  vilda-shell-host na <html> (app.html dodaje ją synchronicznie w <head>); każdy dostęp w try/catch → false */ }
+function vildaReloadShellAtStart(location) { /* i.history.replaceState(null, "", pathname + search + "#/start")
+  (błąd pomijany), potem location.reload() — sama zmiana kotwicy nie tworzy nowego dokumentu */ }
+
+// vilda_auth_ui.js, część zminifikowana — dokładny ciąg w nasłuchu onLock w Ei, występuje raz:
+//    było:  if(a==="manual"||a==="idle"){var r=i.location;if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+//    jest:  if(a==="manual"||a==="idle"){var r=i.location;if(vildaShellHostDocument()){vildaReloadShellAtStart(r);return}if(r&&r.pathname&&!r.pathname.endsWith("index.html")&&r.pathname!=="/"){r.replace("index.html");return}}
+```
+
+Nazwy z artefaktu użyte w nowym kodzie: `i` — okno, `a` — powód blokady, `r` — `i.location`.
+
+**Granice.** Oba pomocniki zostają w wycinku od `var authBootReady=false;` do `function uo(` (jak pomocnicy P-BEZCZYNNOSC-KARTA; ten fragment wycinają uprzęże `tests/unit/auth-boot-readiness.test.mjs`, `tests/unit/sejf-usun-konto-karty-2.test.mjs` i `tests/unit/bezczynnosc-karta.test.mjs`). Miejsce wywołania i położenie pomocników przypina `tests/unit/blokada-powloki.test.mjs`. `vilda_shell.js`, `vilda_frame_sync.js`, `vilda_vault.js` i kolejność skryptów bez zmian; strony ładujące `vilda_auth_ui.js` i wpisy precache zmieniają tylko `?v=` (`npm run podbij-wersje`). Warstwa bieżąca łańcucha dowodowego Karty odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Łatka P-POWLOKA-DOMYSLNA — strona główna otwiera się w powłoce (`vilda_shell.js` 103 → 104, `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, 2026-12-05, decyzja właściciela)
+
+Opis działania i walidacja: `docs/clinical/ALGORITHMS.md`, „Strona główna otwiera się w powłoce aplikacji”. W trzech artefaktach zmieniają się dokładne ciągi opisane niżej, bez ponownej minifikacji.
+
+```js
+// vilda_shell.js — „Otwórz bezpośrednio” na ekranie błędu panelu (Lt):
+//    było:  n&&n.addEventListener("click",function(){try{a.location.href=d[y(c)].dockPath}catch{}})
+//    jest:  n&&n.addEventListener("click",function(){try{var p=d[y(c)].dockPath;/* P-POWLOKA-DOMYSLNA: … */a.location.href=p==="index.html"?"index.html?standalone=1":p}catch{}})
+// vilda_shell.js — start powłoki (pt), zaraz po zdjęciu klasy js-loading:
+//    dodane: /* P-POWLOKA-DOMYSLNA: … */try{a.sessionStorage.removeItem("vilda-start-shell-boot-v1")}catch{}
+```
+
+Nazwy z artefaktu: `Lt` — ekran błędu panelu, `d` — trasy powłoki z `dockPath`, `c` — bieżąca trasa, `pt` — start powłoki. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdza `tests/e2e/powloka-domyslna.spec.mjs` (bezpiecznik).
+
+```js
+// vilda_chrome.js — przekazanie do powłoki z menu bocznego samodzielnej strony (Pt), po „if(!zt())return;”:
+//    dodane: if(l==="start"){var Sd_off=false;try{Sd_off=r.localStorage.getItem("vilda-start-shell-v1")==="off"||r.sessionStorage.getItem("vilda-start-shell-v1")==="off"}catch{}if(Sd_off)return}
+// ios26-ui.js — budowa dolnego docka (Ct):
+//    było:  let o=!0;try{o=window.localStorage.getItem("vilda-spa-shell-v1")!=="off"}catch{o=!0}
+//    jest:  let o=!0,Sd_off=!1;try{…bez zmian…}catch{o=!0}/* P-POWLOKA-DOMYSLNA: … */const Sd_read=()=>{let k,f;try{k=window.localStorage.getItem("vilda-spa-shell-v1")!=="off"}catch{k=!0}try{f=window.localStorage.getItem("vilda-start-shell-v1")==="off"||window.sessionStorage.getItem("vilda-start-shell-v1")==="off"}catch{f=!1}return k&&!f};Sd_off=!Sd_read();
+//    było:  return o&&Object.prototype.hasOwnProperty.call(n,u)&&(L=n[u])
+//    jest:  return o&&!(Sd_off&&u==="index.html")&&Object.prototype.hasOwnProperty.call(n,u)&&(L=n[u])
+//    było:  u.className="mobile-bottom-dock__item",u.href=s.href,
+//    jest:  u.className="mobile-bottom-dock__item",u.href=s.href,s.path==="index.html"&&o&&Object.prototype.hasOwnProperty.call(n,"index.html")&&(()=>{const Sd_plain=h(s.href)==="index.html"?s.href:"index.html",Sd_sync=()=>{u.setAttribute("href",Sd_read()?n["index.html"]:Sd_plain)};["pointerdown","focus","click","auxclick","contextmenu"].forEach(f=>u.addEventListener(f,Sd_sync,!0)),window.addEventListener("pageshow",Sd_sync),window.addEventListener("storage",f=>{(!f?.key||f.key==="vilda-start-shell-v1"||f.key==="vilda-spa-shell-v1")&&Sd_sync()})})(),
+```
+
+Nazwy z artefaktów: w `vilda_chrome.js` `Pt` — obsługa kliknięć w menu, `l` — trasa powłoki dla linku (`Ue`), `zt` — awaryjny wyłącznik powłoki, `r` — okno; w `ios26-ui.js` `o` — awaryjny wyłącznik, `n` — mapa stron na trasy powłoki, `u` — strona elementu docka, `L` — jego adres. `h` — ścieżka strony z adresu, `Sd_read` — odczyt wyboru (awaryjny wyłącznik, urządzenie, karta), `Sd_sync` — ustawienie adresu „Start” w docku. Przy wyborze samodzielnej strony „Start” zostaje zwykłym linkiem do `index.html`; inne trasy bez zmian. Menu czyta wybór przy każdym kliknięciu; dock — przy budowie i ponownie przy każdym użyciu „Start” (dotknięcie, kliknięcie, fokus, środkowy przycisk, menu kontekstowe), po przywróceniu strony z historii i po zmianie w innej karcie, więc zmiana w Ustawieniach działa bez przeładowania. W samej powłoce (`app.html`) „Start” w docku przy wyborze samodzielnej strony wskazuje `index.html`, a powłoka przejmuje ten link jak dotąd i przełącza na panel Start. Przypina to `tests/unit/powloka-domyslna.test.mjs`; zachowanie sprawdzają `tests/e2e/powloka-domyslna.spec.mjs` (menu) i `tests/e2e/powloka-domyslna-mobile.spec.mjs` (dock).
+
+## Łatka P-KARTA-BEZ-PDF-SIATEK — Karta pacjenta bez eksportu PDF siatek (`vilda_auth_ui.js` 602 → 603, `vilda_home_patient_native.js` 26 → 27, `vilda_home_patient_native.css` 15 → 16, SW 1.1.713, 2026-12-08, decyzja właściciela)
+
+Decyzja właściciela (2026-12-08): „usuń funkcję PDF siatek z Karty pacjenta”. Zakładka „Siatki centylowe” Karty (także w Gabinecie → Przegląd) nie ma już przycisku „⬇ Pobierz PDF (pełne siatki)” (w Gabinecie: „Pobierz pełne siatki (PDF)”) ani okna „Eksport siatek centylowych” (wyniki badań i leczenie na siatce, styl siatki). Pełne siatki i ich PDF zostają w głównym module wzrastania; dopisek pod siatkami Karty („Pełne siatki dostępne w głównym module wzrastania”) bez zmian. Zmiana wprost w artefaktach, bez ponownej minifikacji.
+
+```js
+// vilda_auth_ui.js, część zminifikowana — w se() po dopisku pod siatkami (…„w g\u0142\xF3wnym module wzrastania."})),In();):
+//    było:  var ta=e("button",{type:"button",class:"vilda-siatka-pdf-btn",…});ta.addEventListener("click",function(){…Yl({…,measurements:H,patientId:t,…},ta)…}),Ct.appendChild(ta)
+//    jest:  /* P-KARTA-BEZ-PDF-SIATEK: … */
+// vilda_auth_ui.js — usunięte funkcje używane wyłącznie przez ten eksport (każda miała jedno wywołanie):
+//    Vl (dane dla generateCentileChart), Gl (serie badań do okna), Zl (okresy leczenia do okna),
+//    Yl (okno „Eksport siatek centylowych”), ql (generowanie i pobranie pliku) — w ich miejscu komentarz P-KARTA-BEZ-PDF-SIATEK.
+// vilda_home_patient_native.js, presentCentileCharts — przycisk „Otwórz analizę trajektorii” stoi jak dotąd zaraz po dopisku:
+//    było:  var pdf = panel.querySelector('.vilda-siatka-pdf-btn'); if (pdf) pdf.textContent = 'Pobierz pełne siatki (PDF)'; … panel.insertBefore(analysis, pdf);
+//    jest:  panel.insertBefore(analysis, disclaimer ? disclaimer.nextSibling : null);
+// vilda_home_patient_native.css — usunięte reguły i selektory .vilda-siatka-pdf-btn (trzy listy :is(), dwie reguły).
+```
+
+**Granice.** `window.generateCentileChart` i jego ścieżka `external`/`returnBlob` bez zmian — korzystają z nich siatki strony głównej (`vilda_home_growth_charts.js`), kreator publikacji i test `tests/unit/bone-age-chart-markers.test.mjs`. Pomocnicze funkcje okna używane także gdzie indziej (`ao`, `ja`, `In`, `yi`, `wa`, `vi`, `mi`) zostają. Brak przycisku przypinają `tests/unit/otylosc-siatki.test.mjs` i `tests/e2e/karta-bez-pdf-siatek.spec.mjs` (KP-1 Karta, KP-2 Gabinet: bez PDF, analiza trajektorii po dopisku). Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
+
+## Łatka P-KARTA-SZYBCIEJ — krótsze zamrożenie Karty pacjenta po otwarciu (`custom-fixes.js` 90 → 91, `tutorial.js` 9 → 10, `vilda_patient_documents.js` 12 → 13, SW 1.1.726, 2026-12-09, polecenie właściciela)
+
+Polecenie właściciela (2026-12-09): poprawić czas wczytywania Karty pacjenta, zwłaszcza na starszych urządzeniach, i przełączania jej zakładek. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE** — wzory, progi, dane, zdarzenia i ich kolejność bez zmian; pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-KARTA-SZYBCIEJ. Zmiana wprost w artefaktach, bez ponownej minifikacji.
+
+```js
+// custom-fixes.js, lustro pól — F(): ponowienie „change” 3,2 s po wczytaniu (P-KARTA-LUSTRO-RAZ)
+//    było:  try{Object.keys(a).forEach(function(n){…c.dispatchEvent(new Event("change",{bubbles:!0}));})}catch{}finally{d=!1}
+//    jest:  try{mirrorPresentOnce(function(){Object.keys(a).forEach(function(n){…})})}catch{}finally{d=!1}
+//    nowa funkcja w tym samym IIFE, za F(): mirrorPresentOnce(callback) — VildaHtml.withResultRefreshBatch
+//    jak presentOnce w vilda_home_encounter.js; bez VildaHtml woła callback wprost; błąd karty po ukończonym
+//    przejściu trafia do vildaLogSwallowedCatch("custom-fixes.js", …, {helper:"mirrorPresentOnce"}).
+// tutorial.js, przycisk pomocy na stronie głównej (P-KARTA-POMOC-KLATKA)
+//    było:  function v(){…window.clearTimeout(o.homeResultsSyncTimer),e(),window.requestAnimationFrame(e),…}
+//           …t=document.getElementById("calcForm");if(t){const r=()=>{v()};…
+//    jest:  function v(t){…window.clearTimeout(o.homeResultsSyncTimer),t!==!0&&e(),window.requestAnimationFrame(e),…}
+//           …if(t){/* P-KARTA-POMOC-KLATKA … */const r=()=>{v(!0)};…
+//    Tylko zdarzenia input/change formularza pomijają synchroniczne sprawdzenie; obserwator #results,
+//    pageshow i pierwsze wywołanie działają jak dotąd. Klatka (rAF) i 140 ms zostają.
+```
+
+`vilda_patient_documents.js` jest czytelnym źródłem: `publish()` przechodzi przez `VildaHtml.refreshResult('patient-documents-state', …)` (dawna treść to `publishNow()`), a `readiness()` przekazuje odczytany kontekst widocznego formularza do `owner(false, context)`. Strażnicy: `tests/unit/patient-documents.test.mjs` (blok P-KARTA-DOKUMENTY-RAZ) i `tests/e2e/karta-lustro-raz.spec.mjs` (`app.html`, `index.html`). Wersje: `npm run podbij-wersje`. `vilda_auth_ui.js` bez zmian, więc warstwy łańcucha dowodowego Karty nie przelicza się.
+
+## Łatka P-GH-WSKAZNIKI, etap 4c-2 — tabela wskaźników punktów GH, kolor kafla tempa i zdanie B.64 w Karcie (`vilda_auth_ui.js`, `vilda_auth_ui.css`, `vilda_gh_response_b64.js` 3, 2026-12-09, decyzje właściciela z makiety etapu 4c)
+
+Decyzje właściciela (2026-12-09): „1–14 według rekomendacji” ze zmianą pyt. 12 (kolory kafla tempa), 9a, 12a, „12b według rekomendacji”; plan `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela i wskaźniki”; opis kliniczny `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI, „Na ekranie (4c-2)”. Karta liczy wskaźniki z czytelnego modułu `vilda_gh_wskazniki.js` (PR 4c-1), a zdanie B.64 z `vilda_gh_response_b64.js`. Zmiana wprost w artefakcie, bez ponownej minifikacji: skrypt łatki `patch_auth.py` z czytelnym blokiem `kw_blok.js` (na bazie `origin/audyt` f34f52d8), każda kotwica występuje dokładnie raz.
+
+```js
+// vilda_auth_ui.js — część zminifikowana, kl (panel „Analizy” GH):
+// 1. kafel tempa:  było  var F=null,S=null,Tq=i.VildaTempoWzrastania; … k.push(fe(F!=null&&!(Fo&&Fo.krotki)?"good":"","Tempo wzrastania",…,S));
+//                  jest  /* P-GH-WSKAZNIKI … */var Kw=Kw_policz(t,a,n,o),Kt=Kw_kafelTempa(Kw),F=Kt.v,S=Kt.sub;k.push(fe(Kt.cls,"Tempo wzrastania",Kt.tekst,F!=null?"cm/rok":"",S));
+// 2. Kl_wy.tempo=F!=null?Kt.tekst+" cm/rok":""          (pasek leczenia — ta sama liczba co kafel)
+// 3. tempoV:Kt.tekst                                     („Przegląd”)
+// 4. tempoCls:Kt.cls,b64:Kw&&Kw.b64||null                (kolor kafla „Przeglądu” i zdanie B.64 pod kaflami)
+// 5. po e("div",{class:"vilda-gha-grid"},k)];  →  C=C.concat(Kw_sekcja(Kw,Kl_wy&&Kl_wy.pid));   (tabela i zdanie pod „Wzrastaniem”)
+// 6. notka panelu: „Tempo — od ostatniego punktu wstecz do najbliższego punktu oddalonego o co najmniej 6 mies. (180 dni
+//    programu B.64); bez takiego punktu tempa nie ma.” (było: „…przy krótszym odstępie liczone z ostatniego odcinka…”)
+// vilda_auth_ui.js — części czytelne:
+// 7. Kg_grupa: panel: tryb ? { karta: true, pid: o.patientId } : { pid: o.patientId }   (pamięć widoku tabeli na pacjenta)
+// 8. Kg_karta: var przeglad = e("div", {}, [Kg_kafelki(pods, prz), Kw_zdanie(prz && prz.b64)]);
+// 9. Kg_zapomnij: także delete Kw_widoki[patientId]; Kg_nowePrzyjecie: także Kw_widoki = {};
+// 10. nowy czytelny blok P-GH-WSKAZNIKI przed function Pl(t,a,Kg_o){ — Kw_WIDOKI, Kw_widoki, Kw_policz, Kw_tempo, Kw_sds,
+//     Kw_odWiersza, Kw_kafelTempa, Kw_zdanie, Kw_punktow, Kw_opis, Kw_komorka, Kw_wiersze, Kw_sekcja, Kw_licznik.
+//     Kurs bez punktu Włączenia: przycisk widoku „Zmiana od 1. punktu” zamiast „Zmiana od włączenia” (Kw_sekcja, maStart).
+// vilda_auth_ui.css — nowy rozdział „P-GH-WSKAZNIKI, etap 4c-2”: kolory kafla tempa (.tempo-danger|warning|primary,
+//    .vilda-kg-kafel--tempo-*), .vilda-kw-b64, .vilda-kw-* (przełącznik, tabela bez ramek i pasków motywu, telefon ≤ 560 px).
+// vilda_gh_response_b64.js — VERSION '2' → '3'; ponizej = Number(v.toFixed(1)) < PROG_CM_ROK (12a, Karta i DocPro).
+// Strony z Kartą (app, index, kalkulator-klirens, notatki, subskrypcja, terminarz, ustawienia): <script defer> dla
+//    vilda_gh_wskazniki.js i vilda_gh_response_b64.js po vilda_trajectory_analysis.js; docpro.html — tylko vilda_gh_wskazniki.js.
+```
+
+**Granice.** Monitor DocPro (`gh_therapy_monitor.js`) bez zmian — liczy jak dotąd, z krótkimi odstępami; zmienia się w nim tylko zdanie B.64 (12a) przez wspólny moduł. Silnik tempa Karty dla innych kafli (`VildaTempoWzrastania` poza GH) bez zmian. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3. Bez modułu wskaźników (strona bez skryptu) kafel tempa „—”, bez tabeli i zdania. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-WSKAZNIKI (etap 4c-2)”), `tests/unit/tempo-gh-porownanie.test.mjs`, `tests/unit/gh-odpowiedz-b64.test.mjs`; E2E `karta-gh-tempo-krotki-odstep`, `karta-gh-bez-punktu-wlaczenia`, `karta-leczenie*`. Wersje: `npm run podbij-wersje`; warstwa bieżąca łańcucha dowodowego Karty: `node tools/update-clinical-workspace-base.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
+
+## Łatka P-GH-WSKAZNIKI, etap 4c-3 — karta GH z listy roboczej otwartej wizyty i wiersz „ta wizyta” (`vilda_auth_ui.js`, `vilda_auth_ui.css`, 2026-12-10, decyzje właściciela z makiety etapu 4c, plansze S1–S7)
+
+Decyzje właściciela (2026-12-10): „1–8 według rekomendacji”; plan `docs/GH_DO_KARTY_PLAN.md`, „4c-3”; opis `docs/clinical/ALGORITHMS.md`, P-GH-WSKAZNIKI, „Na ekranie (4c-3)”. Zmiana wprost w artefakcie, bez ponownej minifikacji; każda kotwica występuje dokładnie raz. Pliki czytelne tej zmiany (`vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_home_patient_native.js` i ich CSS) nie są artefaktami.
+
+```js
+// vilda_auth_ui.js — część zminifikowana, kl (panel „Analizy” GH):
+// 1. C=C.concat(Kw_sekcja(Kw,Kl_wy&&Kl_wy.pid));  →  C=C.concat(Kw_sekcja(Kw,Kl_wy&&Kl_wy.pid,Kl_wy&&Kl_wy.taWizyta));
+// 2. prognoza:  było  bt.length&&r&&C.push(e("div",{class:"vilda-gha-sub",…,text:"Prognozy wg danych z "+zl(r)+"."}))
+//               jest  bt.length&&Kl_wy&&Kl_wy.prognozaLinia?C.push(e("div",{class:"vilda-gha-sub","data-kg-prognoza-wizyta":"",
+//                     style:"margin:8px 2px 0;",text:Kl_wy.prognozaLinia})):bt.length&&r&&C.push(…jak było…)
+// vilda_auth_ui.js — części czytelne:
+// 3. Kl_leczenie: przed Kg_grupa — if (o && o.homeContext) Kg_zapiszKontekst(o, s);
+// 4. Kg_grupa (bloki): if (o.taWizyta != null) wy.panel.taWizyta = o.taWizyta; if (o.prognozaLinia) wy.panel.prognozaLinia = …;
+// 5. Kg_nowePrzyjecie: przy vilda:user-state-cleared także Kg_konteksty = {};
+// 6. Kw_wiersze(Kw, widok, ta): wiersz punktu o id ta (String(r.punkt.id) === ta; reguła V z 2026-12-10 — punkt dodany
+//    w tej wizycie, nie wiek) — class "is-this-visit" i odznaka span.vilda-kw-ta „ta wizyta”;
+//    Kw_sekcja(Kw, pid, taWizyta): id w tabeli, odświeżenie przez Kw_odswiez (WeakMap) bez przebudowy przy tym samym wierszu.
+// 7. nowy czytelny blok po var Kw_licznik = 0; — Kw_idWizyty, Kw_odswiez, Kg_konteksty, Kg_zapiszKontekst
+//    i window.VildaKartaGh = { wersja: 2, zbuduj(patientId, punkty, opcje), oznaczWizyte(panel, idPunktu) }.
+// vilda_auth_ui.css — po .vilda-kw-rodzaj::before: tło wiersza .vilda-kw-tab tbody tr.is-this-visit i odznaka .vilda-kw-ta.
+```
+
+**Granice.** Karta w oknie bez zmian (karta zapisanej wersji, bez wiersza „ta wizyta”). Bez `VildaKartaGh` albo bez kontekstu Karty sekcja GH Gabinetu zostaje przy karcie zapisanej wizyty z dotychczasową linią „przeliczą się po zakończeniu wizyty”. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-WSKAZNIKI (etap 4c-3)”), `tests/unit/gh-punkty-karta-model.test.mjs`, `tests/unit/home-patient-native-diary-boundary.test.mjs`; E2E `home-gabinet-gh-karta-od-razu*.spec.mjs`. Wersje: `npm run podbij-wersje`; łańcuch dowodowy Karty: `node tools/clinical-audit-auth-delta.mjs --write` i `node tools/update-clinical-workspace-base.mjs --write`; pakiet wizyt: `node tools/build-visit-ui-precache.mjs --write`.
+
+## Łatka P-MENU-CHIP-BEZ-ZMIAN — chip pacjenta bez pozornych zapisów (`vilda_chrome.js` 399 → 400, SW 1.1.730, 2026-12-10, polecenie właściciela)
+
+Polecenie właściciela (2026-12-10): „zrób odświeżanie menu przy otwarciu karty”, po zestawieniu zysku przed i po: „Wdrażaj.”. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna i dowód równoważności: `docs/clinical/ALGORITHMS.md`, P-MENU-CHIP-BEZ-ZMIAN. Zmiana wprost w artefakcie, bez ponownej minifikacji.
+
+```js
+// vilda_chrome.js — odświeżenie chipu pacjenta (Cm_patientChipRefresh, wołane z C()):
+//    było:  var a=e.querySelector(".chip-label");a&&(a.style.display=r.VildaGuestMode===!0?"none":"");
+//    jest:  var a=e.querySelector(".chip-label"),display=r.VildaGuestMode===!0?"none":"";a&&a.style.display!==display&&(a.style.display=display);
+//    było:  if(!i||!i.name){Q({hasPatient:!1}),e.classList.add("is-empty"),e.classList.remove("has-patient");var d=e.querySelector(".chip-icon");
+//           d&&(d.innerHTML=Se),t.textContent="Brak",n&&(n.textContent="—"),X="";return}
+//    jest:  if(!i||!i.name){Q({hasPatient:!1});var d=e.querySelector(".chip-icon");if(!(e.classList.contains("is-empty")&&!e.classList.contains("has-patient")
+//           &&(!d||d.innerHTML===Cm_chipEmptyIcon())&&t.textContent==="Brak"&&(!n||n.textContent==="—")&&X==="")){…dawne zapisy bez zmian…}X="";return}
+//    było:  Q({hasPatient:!0}),e.classList.remove("is-empty"),e.classList.add("has-patient");var c=e.querySelector(".chip-icon");c&&(c.textContent=J(i.name));
+//           …var p=v.join(" \xB7 ");t.textContent=i.name,n&&(n.textContent=p),X=v.join("|")
+//    jest:  Q({hasPatient:!0});var c=e.querySelector(".chip-icon"),initials=J(i.name);…var p=v.join(" \xB7 "),key=v.join("|");
+//           if(!(e.classList.contains("has-patient")&&!e.classList.contains("is-empty")&&(!c||c.textContent===initials)&&t.textContent===i.name
+//           &&(!n||n.textContent===p)&&X===key)){e.classList.remove("is-empty"),e.classList.add("has-patient");c&&(c.textContent=initials);
+//           t.textContent=i.name,n&&(n.textContent=p)}X=key
+//    nowa funkcja tuż przed Cm_patientChipRefresh: Cm_chipEmptyIcon() — raz zapamiętany innerHTML ikony pustego chipu
+//    po przejściu Se przez parser (przeglądarka zapisuje <path/> jako <path></path>), żeby porównanie było dokładne.
+```
+
+Nazwy z artefaktu: `e` — `#vildaPatientChip`, `t` — `#vildaPatientValue`, `n` — wartość pacjenta w szufladzie menu, `a` — etykieta chipu, `Q` — powiadomienie o stanie pacjenta (wołane jak dotąd przy każdym odświeżeniu), `J` — inicjały, `dt` — wiek tekstem, `Se` — ikona pustego chipu, `X` — klucz ostatniego pacjenta. Gdy coś się różni, biegnie dawna sekwencja zapisów w tej samej kolejności. Gdy wszystko jest już takie, jak byłoby po zapisie, nic się nie zapisuje, więc obserwatory klasy chipu (nagłówek powłoki i źródło zapisu w ramce) nie uruchamiają pełnego `Ch_refreshSaveState`. Cykliczne sprawdzanie co 1,5 s zostaje bez zmian. Strażnicy: `tests/unit/menu-chip-bez-zmian.test.mjs` (kod produkcyjny wycięty z artefaktu) i `tests/e2e/menu-chip-bez-zmian.spec.mjs` (`app.html`, `index.html`). Wersje: `npm run podbij-wersje`. `vilda_auth_ui.js` bez zmian, więc warstw łańcucha dowodowego Karty nie przelicza się.
+
+## Łatka P-PLANY-ODCZYT — plany opieki, profil, serie badań i okresy leczenia czytają tylko jednego pacjenta; karta bez przebudowy po zmianie planu (`vilda_vault.js` 315 → 316, `vilda_auth_ui.js` 607 → 608, `vilda_care_plans.js` 19 → 20, `vilda_home_patient_native.js` 27 → 28, SW 1.1.731, 2026-12-10, polecenie właściciela)
+
+Polecenie właściciela (2026-12-10): „zrób plany opieki przy kliknięciu zakładki, tak to się nie raz bardzo długo wczytuje a jeszcze dłużej trwa dodanie nowego przypomnienia w tej zakładce w karcie pacjenta”. Po zestawieniu zysku przed i po właściciel zgodził się na cały pakiet, ze zmianą sejfu. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna, dowód równoważności i przypadki: `docs/clinical/ALGORITHMS.md`, P-PLANY-ODCZYT. Zmiany wprost w artefaktach, bez ponownej minifikacji.
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1` i natywny adapter zostają bajt w bajt. Natywny adapter ignoruje drugi argument `listPatientNotesForUser` i zwraca wszystkie notatki, więc każdy zmieniony czytnik zachowuje własny filtr po `patientId`.
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `CareMvpList` (`listCarePlans`) | `listPatientNotesForUser(account)` i `listPatientsForUser(account)` | dla niepustego tekstowego `patientId`: `listPatientNotesForUser(account, patientId)` z filtrem `note.patientId === patientId` i `[getPatientForUser(account, patientId)]` z filtrem `patient.patientId === patientId`; w innym przypadku dawne pełne odczyty | Zakładka „Plany opieki” i odświeżenie po zapisie kroku nie czytają całej bazy. Dalszy filtr po `patientId` i kolejność wyniku bez zmian. |
+| `Po` (`listPatientLabSeries`) | `I().listPatientNotesForUser(b)` | `I().listPatientNotesForUser(b, t)` | Tylko notatki pacjenta `t`; dawny filtr zostaje. |
+| `Ao` (`listPatientTreatmentPeriods`) | `I().listPatientNotesForUser(b)` | `I().listPatientNotesForUser(b,t)` | Jak wyżej. |
+| `ProfileRawNotes` (blok PATIENT PROFILE V1) | `index = index \|\| await ProfileHeaderIndex(check)` | nowe `ProfileOwnHeaderRows(patientId, check)` przed nim; `ProfileRawNotes` z gotowym indeksem bierze z indeksu, bez indeksu i z niepustym tekstowym `patientId` woła `ProfileOwnHeaderRows`, w innym przypadku dawny `ProfileHeaderIndex` | `ProfileOwnHeaderRows` sprawdza sesję tak jak `ProfileHeaderIndex` (`check()`, konto `b`, klucz `ot`, adapter `I()`, `Bses_blad()`) i zwraca te same wiersze `prf-` tego pacjenta w tej samej kolejności (indeks `byPatient` jest uporządkowany po `id`, jak pełny odczyt). Profil pacjenta czytany 4 razy na zapis kroku i 7 razy przy otwarciu karty nie buduje indeksu z całej bazy. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/plany-odczyt-source-delta.json`:
+
+- cztery podmiany bajtów (`offset`, `before`, `after`) na przesunięciach 1 013 004, 1 153 852, 1 157 188 i 1 582 477; przesunięcia są liczone w **bajtach UTF-8 obrazu sprzed Notatnika**, a nie w pliku wdrożonym;
+- `baseSHA256` = `20ae52fe…2167` (obraz z `przypomnienia-nieczytelna-kartoteka-source-delta.json`), `integratedSHA256` = `39f8d49f6493f72618086e8e23039bfc69b5aee2fc79e662ea8f7378540da098`.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`, więc `priorSyncImportSource`, `reviewedSyncImportBase` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją przed swoimi kontrolami. Nad nią leży warstwa Notatnika: `tools/notebook-vault-delta.mjs` ma nowe `base` (= `integratedSHA256` tej warstwy) i `integrated` = `89b1715ac42c1345a069643cdee43c3120061da4a6b13cb40c8e71922d3d9248` (opublikowany sejf). Odtworzenie:
+
+```sh
+node tools/notebook-vault-delta.mjs              # sprawdza odwracalność warstwy Notatnika
+node tools/update-clinical-workspace-base.mjs --write
+npm run test:repo
+```
+
+`tools/update-clinical-workspace-base.mjs --write` przelicza `baseVaultSHA256` (`7ed283bb…9bc1` → `caa7ab1f…839f`) i `publicVaultSHA256` (`527bb882…ee0b` → `89b1715a…d248`) w `runtime/clinical-workspace-v1/manifest.json`. `fragmentSHA256`, `sourceFragmentSHA256`, `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają; `vilda-source` nie wymaga przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`. `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że warstwa nałożona na obraz warstwy przypomnień daje obraz pod Notatnikiem, że jest odwracalna, że cztery podmiany leżą wyłącznie w `CareMvpList`, `Po`, `Ao` i `ProfileRawNotes` (każda z oznaczeniem `P-PLANY-ODCZYT`) i że blok natywny się nie zmienia.
+
+### Pliki z czytelnymi blokami
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_auth_ui.js`, przed `GdOdciskKarty` w renderowaniu karty | `GdOdciskBezPlanow(t, a)`: odcisk karty (`GdOdciskKarty`) z notatek bez notatek planów (kategoria `care-plan` albo `careContext.planId` tekstem) | Rozpoznaje odczyt, który różni się od wyrenderowanej karty tylko planami i ich przypomnieniami. |
+| `vilda_auth_ui.js`, skrót „ten sam odcisk” | `HomeInline.refreshOtherTabs = HomeInline.refreshOtherTabs === 'care' ? 'care' : true` | Późniejszy odczyt bez zmian nie kasuje znacznika „przebuduj przy przejściu”. |
+| `vilda_auth_ui.js`, nowy skrót po nim | przy `HomeInline.selected === 'care'`, `r.activeTab === 'care'`, zamontowanym widoku planów, bez nawigacji do rekordu (`HomeInlineFocus`, `r.carePlanId`), z tą samą wyrenderowaną kartą i tym samym `GdOdciskBezPlanow`: `refreshOtherTabs = 'care'` i koniec bez przebudowy | Widok planów odświeża się sam na te same zdarzenia sejfu (`observeVault` → `scheduleRefresh`); drugie odświeżenie stąd przerwałoby jego trwający odczyt. |
+| `vilda_auth_ui.js`, po `HomeInline.notesFingerprint = GdOdcisk` | `HomeInline.otherNotesFingerprint = GdOdciskBezPlanow(l, GdNotatki)` | Punkt odniesienia dla skrótu. |
+| `vilda_home_patient_native.js`, `select` | `retainedTab` przyjmuje też `'care'` | Przejście z „Planów opieki” na dowolną inną zakładkę przebudowuje kartę z aktualnymi notatkami, jak dotąd dla Notatek i Badań. |
+| `vilda_care_plans.js`, `refresh` | `reusePatients = !!options.patientId && state.loaded`; wtedy `state.patients` zamiast `vault.listPatients()` | W Karcie jednego pacjenta pełny katalog (odszyfrowanie wszystkich rekordów) tylko przy pierwszym wczytaniu. Pełny widok planów bez zmian. |
+| `vilda_care_plans.js`, `create` | przy `options.patientId` odczyt `vault.listPatients()` w tle przed `showEditor`, aktualizacja `state.patients` i `state.names`, gdy widok jest nadal bieżący; błąd zostawia poprzedni katalog | Okno „Dodaj plan opieki” otwiera się od razu, a wyszukiwarka pacjentów (czyta `state.patients` przy każdym wpisaniu) dostaje świeży katalog. |
+
+Strażnicy: `tests/unit/plany-odczyt-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z trybem „cała baza”), `tests/unit/plany-odczyt-ui.test.mjs` (widok planów), `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (warstwa sejfu) i `tests/e2e/plany-odczyt.spec.mjs` (`app.html`). Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`), a pakiet precache wizyt `node tools/build-visit-ui-precache.mjs`.
+
+## Łatka P-PRZYPOMNIENIA-KARTA — „+ Dodaj przypomnienie” w Karcie czyta tylko tego pacjenta, a jego plany równolegle z katalogiem (`vilda_vault.js` 316 → 317, `vilda_auth_ui.js` 608 → 609, SW 1.1.733, 2026-12-10, polecenie właściciela)
+
+Polecenie właściciela (2026-12-10): „w karcie pacjenta jest zakładka Przypomnienia i w niej jest przycisk "+ Dodaj przypomnienie" zbadaj dlaczego zwłaszcza na starszych kompach po kliknięciu tego przycisku trzeba dużo czekać żeby się coś pojawiło. Analizuj.” Po zestawieniu zysku przed i po właściciel zgodził się na obie poprawki („wdrażaj obie”), ze zmianą sejfu. Refaktoryzacja wydajnościowa, **zmiana kliniczna: NIE**. Pomiar, przyczyna, dowód równoważności i przypadki są w `docs/clinical/ALGORITHMS.md`, P-PRZYPOMNIENIA-KARTA. Zmiany wprowadzono wprost w artefaktach, bez ponownej minifikacji. `vilda_chrome.js` 401 → 402 i `vilda_session_bridge.js` 309 → 310 zmieniają tylko odwołania `?v=` do nowych wersji (`npm run podbij-wersje`).
+
+### `vilda_vault.js` (artefakt zminifikowany, poza blokiem natywnym)
+
+Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1` i natywny adapter zostają bajt w bajt. Nowa funkcja jest asynchroniczną metodą eksportu `$s`, więc natywna pętla owija ją tak samo jak pozostałe metody.
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| przed `function CalendarReadContext(options) {` | — | `async function RemDueForPatient(patientId, day)`. Działa tak: blokada → „Zaloguj się…”; pusty albo nietekstowy `patientId` → błąd „brak patientId”; identyfikator aktywności (`se`) albo osoby spoza bazy (`jt`) → `_o(day)`, jak dotąd. W innym przypadku `_o(day, { notes: () => Fn(patientId), patient: id => id === patientId ? ct(id) (błąd → null) : null })`, a z wyniku zostaje grupa tego pacjenta (`patientId` zgodny, bez `isActivity` i `isExternal`). | Okno przypomnień z Karty pokazuje tylko tego pacjenta, a `_o` bez czytnika odszyfrowuje wszystkie notatki (`ht()`) i otwiera kartę (`ct`) każdego pacjenta z terminem. `Fn` to ten sam rzutowany odczyt notatek jednego pacjenta (indeks `byPatient`), którego używa reszta sejfu. Gdy rekord nie daje się odczytać, grupa jest pomijana, tak jak w `_o` bez czytnika. |
+| eksport `$s` | `listPatientNotesDueByDate:_o,` | `listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,` | Nowa metoda publiczna. Starszy interfejs bez niej obsługuje `RemHomeDue` w `vilda_auth_ui.js`. |
+
+Zmianę niesie publiczna warstwa `tests/fixtures/przypomnienia-karta-source-delta.json`:
+
+- dwie podmiany bajtów (`offset`, `before`, `after`) na przesunięciach 1 177 254 i 1 627 131;
+- przesunięcia są liczone w **bajtach UTF-8 obrazu sprzed Notatnika**, a nie w pliku wdrożonym;
+- `baseSHA256` = `39f8d49f…a098` (obraz z `plany-odczyt-source-delta.json`), `integratedSHA256` = `994f15428ebafb1ecb47b6e7149a824e5043aebcda8204988f69a9867a0f57af`.
+
+Warstwa jest ostatnią pozycją listy `revisions` w `tools/sync-import-source-delta.mjs`. Dzięki temu `priorSyncImportSource`, `reviewedSyncImportBase` i `tools/check_clinical_workspace_boundary.mjs` zdejmują ją przed swoimi kontrolami. Nad nią leży warstwa Notatnika: `tools/notebook-vault-delta.mjs` ma nowe `base` (= `integratedSHA256` tej warstwy) i nowe `integrated` = `ac0476aab65fac01a8bae0a7b4ea7f0b75c682ae887e7d5cfea0ea7bc5148b14` (opublikowany sejf). Odtworzenie:
+
+```sh
+node tools/notebook-vault-delta.mjs              # sprawdza odwracalność warstwy Notatnika
+node tools/update-clinical-workspace-base.mjs --write
+npm run test:repo
+```
+
+`tools/update-clinical-workspace-base.mjs --write` przelicza w `runtime/clinical-workspace-v1/manifest.json`:
+
+- `baseVaultSHA256`: `caa7ab1f…839f` → `2c2b36ed…e735`;
+- `publicVaultSHA256`: `89b1715a…d248` → `ac0476aa…8b14`.
+
+`fragmentSHA256`, `sourceFragmentSHA256`, `moduleTreeSHA256` i `nativeIntegrationBaseVaultSHA256` się nie zmieniają. `vilda-source` nie wymaga przebudowy, ale przy następnej pracy w nim trzeba wziąć nową bazę sejfu z manifestu na `audyt`.
+
+`tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` sprawdza, że:
+
+- warstwa nałożona na obraz warstwy planów daje obraz pod Notatnikiem i jest odwracalna;
+- pierwsza podmiana leży przed `CalendarReadContext` i niesie oznaczenie `P-PRZYPOMNIENIA-KARTA`;
+- druga podmiana jest w eksporcie;
+- obie są poza blokiem natywnym, a blok natywny się nie zmienia.
+
+### Pliki z czytelnymi blokami
+
+| Plik i kotwica | Co dodano | Dlaczego |
+|---|---|---|
+| `vilda_auth_ui.js`, przed `function remB22Request(options) {` | `RemHomeDue(vault, patientId)`: `listPatientNotesDueForPatient(patientId, '9999-12-31T23:59:59.999Z')`, gdy sejf ją ma i `patientId` jest niepustym tekstem; w innym przypadku dawne `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')` | Jedno miejsce wyboru odczytu dla okna z Karty, ze zgodnością ze starszym sejfem. |
+| `vilda_auth_ui.js`, `HomeRemindersReadGroups` | przy `HomeRemindersContext`: `RemHomeDue(vault, HomeRemindersContext.patientId)` | Odświeżenie okna z Karty po zapisie, wykonaniu albo usunięciu przypomnienia czyta tylko tego pacjenta. Okno całego konta czyta jak dotąd. |
+| `vilda_auth_ui.js`, `tn` (otwarcie okna) | przy `homeContext`: `await RemHomeDue(vault, homeContext.patientId)` | Okno z Karty otwiera się po odczycie jednego pacjenta, a nie całej bazy. |
+| `vilda_auth_ui.js`, `addReminder`, po deklaracji `patientHeaders` | `carePrefetch`: przy `HomeRemindersContext` od razu `vault.listCarePlans({ patientId })`; odrzucenie przechwycone, bez nieobsłużonego błędu | Plany pacjenta czytają się równolegle z `listPatients`, a nie dopiero po nim. |
+| `vilda_auth_ui.js`, `loadCareChoices` | pierwszy wybór tego samego pacjenta bierze `carePrefetch.promise`, potem `carePrefetch = null`; inny pacjent i „Wczytaj plany ponownie” czytają od nowa | Ten sam odczyt i ta sama obsługa błędu, co wcześniej; zmienia się tylko chwila startu. |
+
+Strażnicy:
+
+- `tests/unit/przypomnienia-karta-vault.test.mjs` (prawdziwy sejf, adapter pamięciowy z dziennikiem odczytów);
+- `tests/unit/home-reminders-patient-scope.test.mjs` i `tests/unit/reminders-a7-eligibility.test.mjs` (okno z Karty);
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (warstwa sejfu);
+- `tests/e2e/przypomnienia-karta-odczyt.spec.mjs` (`app.html`).
+
+Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`). Pakiet precache wizyt sprawdzono przez `node tools/build-visit-ui-precache.mjs`; przebudowa nie była potrzebna.

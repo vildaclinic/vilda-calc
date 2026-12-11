@@ -170,7 +170,7 @@ test('A: Start bez monitora — zapis przez API: moduł, 1 zdarzenie, 1 komunika
   // Rata 3 (RW-22): wersja modułu 2 (punkt wsteczny, edycja, usuwanie).
   expect(await page.evaluate(() => new Promise((resolve) => {
     const s = document.createElement('script');
-    s.src = 'vilda_gh_punkty_karta.js?v=3';
+    s.src = 'vilda_gh_punkty_karta.js?v=11';
     s.onload = () => resolve({ wersja: window.VildaGhPunktyKarta?.wersja, monitor: typeof window.refreshGHTherapyMonitor,
       dodajPunkt: typeof window.ghAddTherapyPoint, wsteczny: typeof window.ghAddRetroPoint });
     s.onerror = () => resolve(null);

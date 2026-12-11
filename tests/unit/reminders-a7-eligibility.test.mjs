@@ -131,7 +131,7 @@ describe('A7 reminder eligibility returns to the pre-B2.2 daily boundary', () =>
     for (const key of ['future', 'pendingFuture', 'lectureFuture']) expect(all).not.toContain(notes[key]);
   });
 
-  it('keeps native default cutoffs and adds explicit future reads only at the three scoped Home boundaries', () => {
+  it('keeps native default cutoffs and adds explicit future reads only at the scoped Home boundaries', () => {
     const body = productionNode('Br').body;
     const helper = body.body.find(node => node.type === 'FunctionDeclaration' && node.id.name === 'readDue');
     expect(helper.params).toMatchObject([{ type: 'RestElement', argument: { name: 'args' } }]);
@@ -144,8 +144,19 @@ describe('A7 reminder eligibility returns to the pre-B2.2 daily boundary', () =>
     const reads = findNodes(ast, node => node.type === 'CallExpression' && !forwarded.includes(node)
       && (direct(node) || node.callee.name === 'readDue'));
     const scoped = reads.filter(node => node.arguments.length);
-    expect(scoped).toHaveLength(3);
+    // P-PRZYPOMNIENIA-KARTA: the two Home dialog boundaries (tn, HomeRemindersReadGroups) share RemHomeDue.
+    // It reads only the selected patient's future reminders, or the whole base on a vault without that reader.
+    expect(scoped).toHaveLength(2);
     expect(scoped.every(node => node.arguments.length === 1 && node.arguments[0].value === '9999-12-31T23:59:59.999Z')).toBe(true);
+    const homeDue = productionNode('RemHomeDue');
+    expect(findNodes(homeDue, node => scoped.includes(node))).toHaveLength(1);
+    const ownReads = findNodes(ast, node => node.type === 'CallExpression' && node.callee?.property?.name === 'listPatientNotesDueForPatient');
+    expect(ownReads).toHaveLength(1);
+    expect(findNodes(homeDue, node => ownReads.includes(node))).toEqual(ownReads);
+    expect(ownReads[0].arguments).toMatchObject([{ type: 'Identifier', name: 'patientId' }, { value: '9999-12-31T23:59:59.999Z' }]);
+    expect(findNodes(ast, node => node.type === 'CallExpression' && node.callee.name === 'RemHomeDue')).toHaveLength(2);
+    expect(productionFunction('HomeRemindersReadGroups')).toContain('return HomeRemindersContext ? RemHomeDue(vault, HomeRemindersContext.patientId) :');
+    expect(productionFunction('tn')).toContain('var groups = homeContext ? await RemHomeDue(vault, homeContext.patientId) :');
     const homeBranches = findNodes(body, node => node.type === 'IfStatement' && node.test.name === 'homeContext');
     expect(homeBranches).toHaveLength(1);
     const inlineFuture = scoped.filter(node => node.callee?.name === 'readDue');

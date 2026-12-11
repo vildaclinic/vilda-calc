@@ -16,19 +16,42 @@ export const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay, e
   weight, height, boneAge: null, dose: mgPerDay / weight, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null,
   igf1Unit: 'ng/mL', igf1DaysSinceDose: null, doseAbs: mgPerDay, ...extra });
 
-// Moduł bloku z podmienionym przełącznikiem decyzji (wariant alternatywny do testu, jak rata 2 dla Q1) — plik z dysku,
-// tylko w odpowiedzi tego testu.
+// Moduł bloku z podmienionym przełącznikiem decyzji (wariant alternatywny do testu, jak rata 2 dla Q1) — plik z dysku
+// (albo `zrodlo` — kolejny przełącznik w tym samym wariancie), tylko w odpowiedzi tego testu.
 const MODUL = new URL('../../vilda_gh_punkty_karta.js', import.meta.url);
-export function modulZDecyzja(klucz, wartosc) {
-  const zrodlo = fs.readFileSync(MODUL, 'utf8'), wzor = new RegExp(`(\\b${klucz}: )(true|false)`);
+export function modulZDecyzja(klucz, wartosc, zrodlo = fs.readFileSync(MODUL, 'utf8')) {
+  const wzor = new RegExp(`(\\b${klucz}: )(true|false)`);
   if (!wzor.test(zrodlo)) throw new Error('brak przełącznika ' + klucz);
   return zrodlo.replace(wzor, `$1${wartosc}`);
 }
 
+// Monitor GH DocPro (gh_therapy_monitor.js) w wariancie usuwania jak przed krokiem 3 (R-02): punkt z wcześniejszej wizyty
+// usuwa się „Usuń” w otwartej wizycie (GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false). Dla testów zapisu wizyty po usunięciu
+// w DocPro: `route` — obsługa page.route (zwraca true, gdy odpowiedziała).
+const MONITOR = new URL('../../gh_therapy_monitor.js', import.meta.url);
+export function monitorBezUniewaznien() {
+  const zrodlo = fs.readFileSync(MONITOR, 'utf8'), wzor = /(const GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = )true;/;
+  if (!wzor.test(zrodlo)) throw new Error('brak przełącznika GH_UNIEWAZNIANIE_WCZESNIEJSZYCH');
+  const body = zrodlo.replace(wzor, '$1false;');
+  return route => {
+    if (!new URL(route.request().url()).pathname.endsWith('/gh_therapy_monitor.js')) return false;
+    route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body });
+    return true;
+  };
+}
+
 // older — starsze wizyty pierwszej osoby: [dzień, wiek (lata), wzrost, masa, liczba pierwszych punktów listy] (porównanie wizyt
 // w Analizie ma wtedy poprzednią wizytę; wzorzec sondy przeładowania).
+// kanalPoprawki — R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07): bez otwartej wizyty Karta nie zmienia
+// punktów (DECYZJE.zmianyPozaWizyta = false). Kanał „poprawka” raty 3 zostaje w kodzie, nieosiągalny z interfejsu (decyzja 3 A);
+// jego testy działają na wariancie modułu z przełącznikiem true.
+// usuwanieWczesniejszych — krok 3 (R-02, decyzje właściciela 2026-12-08): w otwartej wizycie punkt z wcześniejszej wizyty
+// (w fiksturze: każdy punkt zapisany przed testem) się unieważnia, nie usuwa. Testy mechaniki usuwania na takich punktach
+// działają na wariancie modułu z DECYZJE.uniewaznianieWczesniejszych = false (usuwanie jak przed krokiem 3).
 export async function setup(page, { points = [], firstName = 'Punkty-Wsteczny', shell = false, age = 13, height = 158,
-  weight = 46, others = [], modul = null, older = [] } = {}) {
+  weight = 46, others = [], modul = null, older = [], kanalPoprawki = false, usuwanieWczesniejszych = false } = {}) {
+  if (kanalPoprawki && !modul) modul = modulZDecyzja('zmianyPozaWizyta', 'true');
+  if (usuwanieWczesniejszych) modul = modulZDecyzja('uniewaznianieWczesniejszych', 'false', modul || undefined);
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
@@ -70,11 +93,29 @@ export async function measure(frame, height, weight) {
   await frame.locator('#height').blur();
   await frame.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
 }
-export async function openTreatment(frame) {
+// Zakładka karty leczenia GH w Gabinecie (decyzje właściciela 2026-12-09): „Przegląd”, „Wydanie leku”, „Punkty leczenia”,
+// „Trend dawki”, „Analiza”. Pacjent bez karty GH (bez zapisanych punktów) ma bloki pod nagłówkiem sekcji, bez zakładek.
+export const ghTab = (frame, name) => frame.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name, exact: true });
+export async function chooseGhTab(frame, name) {
+  const tab = ghTab(frame, name);
+  await tab.click();
+  await expect(tab).toHaveAttribute('aria-selected', 'true');
+}
+// Karta → Leczenie; blok punktów w zakładce „Punkty leczenia” (o ile karta GH ma zakładki).
+export async function openTreatment(frame, { tab = 'Punkty leczenia' } = {}) {
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  await showGhBlock(frame, tab);
+}
+// Pokazuje blok zakładki (tab) karty GH; bez zakładek blok punktów stoi pod nagłówkiem sekcji.
+export async function showGhBlock(frame, tab = 'Punkty leczenia') {
+  const target = ghTab(frame, tab);
+  await expect.poll(async () => await target.isVisible() || await frame.locator(BLOCK).isVisible(), { timeout: 30_000 }).toBe(true);
+  if (await target.isVisible()) {
+    if (await target.getAttribute('aria-selected') !== 'true') await chooseGhTab(frame, tab);
+  }
+  if (tab === 'Punkty leczenia') await expect(frame.locator(BLOCK)).toBeVisible();
 }
 export async function analysis(frame) {
   const tab = frame.locator(HEADER).getByRole('tab', { name: 'Analiza', exact: true });
@@ -90,14 +131,28 @@ export async function quiet(frame, id) {
   }, id, { timeout: 60_000 });
 }
 // Nowa wizyta z pomiarem (Analiza), potem Karta → Leczenie.
-export async function newVisit(frame, id, height = '160.4', weight = '47.6') {
+export async function newVisit(frame, id, height = '160.4', weight = '47.6', options = {}) {
   await openVisitAnalysis(frame, 'new');
   await quiet(frame, id);
   await measure(frame, height, weight);
   await quiet(frame, id);
   const visitId = (await encounter(frame, id)).visitId;
-  await openTreatment(frame);
+  await openTreatment(frame, options);
   return visitId;
+}
+// Punkt „z tej wizyty” dodany oknem Karty (kanał „wizyta”). Reguła V (decyzje właściciela 2026-12-10): odznaka „ta wizyta”,
+// ostrzeżenie o innym pomiarze i dymek „Ta wizyta ma już punkt…” tylko przy punkcie DODANYM w tej wizycie — punkt zapisany
+// w fiksturze (wcześniejsza wizyta) ich nie dostaje.
+export async function addVisitPoint(frame, dose = '1,2') {
+  const block = frame.locator(BLOCK);
+  await block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' }).click();
+  const dialog = frame.locator(DIALOG);
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
+  await dialog.getByLabel('Dawka podawana (mg/dobę)').fill(dose);
+  await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(block.locator('tbody tr.is-this-visit')).toHaveCount(1, { timeout: 30_000 });
 }
 // „Edytuj wizytę z …” z nagłówka Gabinetu (menu „Opcje”), jak robi to lekarz: notka bloku nie ma linków „Nowa wizyta”
 // ani „Edytuj wizytę z …” (decyzja właściciela 2026-12-05, odstępstwo od makiety R5/R6). Nagłówek otwiera Analizę.
@@ -107,11 +162,11 @@ export async function editVisitFromHeader(frame, label) {
   await header.getByRole('button', { name: label, exact: true }).click();
 }
 // Edycja wizyty z historii (domyślnie najnowszej) — „restore”, potem Karta → Leczenie.
-export async function editVisit(frame, id, visitId = undefined) {
+export async function editVisit(frame, id, visitId = undefined, options = {}) {
   await openVisitAnalysis(frame, 'restore', visitId);
   await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('edit');
   await quiet(frame, id);
-  await openTreatment(frame);
+  await openTreatment(frame, options);
 }
 export const visitRows = (frame, id) => frame.evaluate(async patientId => (await window.VildaVault.getPatientVisits(patientId))
   .map(row => ({ visitId: row.visitId, snapshotId: row.snapshotId, rev: row.rev,
@@ -221,8 +276,10 @@ export async function openEdit(frame, pointId) {
   await expect.poll(async () => {
     const all = block.getByRole('button', { name: /^Pokaż wszystkie/ });
     if (await all.count().catch(() => 0)) await all.click().catch(() => null);
-    index = await block.locator('tbody tr').evaluateAll((rows, wanted) => rows.findIndex(row => row.dataset.ghPointId === wanted
-      && !row.querySelector('[data-treatment-action="gh-edit"]').disabled), pointId).catch(() => -1);
+    index = await block.locator('tbody tr').evaluateAll((rows, wanted) => rows.findIndex(row => {
+      const edit = row.dataset.ghPointId === wanted ? row.querySelector('[data-treatment-action="gh-edit"]') : null;
+      return !!edit && !edit.disabled && edit.getAttribute('aria-disabled') !== 'true';
+    }), pointId).catch(() => -1);
     return index;
   }, { timeout: 15_000, message: 'wiersz punktu ' + pointId + ' z aktywnym „Edytuj”' }).toBeGreaterThanOrEqual(0);
   await block.locator('tbody tr').nth(index).locator('[data-treatment-action="gh-edit"]').click();
@@ -304,6 +361,15 @@ export const historyRows = dialog => dialog.locator('.vpt-ghp-history-row').eval
 
 export const PYTANIE_PRZED_WCZYTANIEM = /^Zapisać (wpisane dane|zmiany) przed wczytaniem/;
 export const ODRZUC_I_WCZYTAJ = /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/;
+// P-WIZYTA-ZMIANA-PACJENTA: przy otwartej wizycie Start pyta jednym oknem o jej zakończenie.
+export const PYTANIE_O_WIZYTE = /^(Najpierw zakończ otwartą wizytę|Zakończ wizytę, zanim otworzysz innego pacjenta)$/;
+const ZAKONCZ_BEZ_ZAPISU = /^(Odrzuć zmiany i przejdź|Zakończ wizytę i przejdź|Zamknij szkic i przejdź)$/;
+// Odpowiedź `akcja` z pytania o niezapisane dane w oknie zakończenia wizyty: zapis albo zakończenie bez zapisu.
+async function odpowiedzWizyty(dialog, akcja) {
+  const zapis = /^\^?Zapisz/.test(typeof akcja === 'string' ? akcja : akcja.source);
+  const zapisz = dialog.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true });
+  await (zapis && await zapisz.isVisible() ? zapisz : dialog.getByRole('button', { name: ZAKONCZ_BEZ_ZAPISU })).click({ timeout: 15_000 });
+}
 // Stan powłoki po kliknięciu wiersza osoby `id` w bazie pacjentów: 'pytanie:<tytuł ramki>' — pytanie o niezapisane dane
 // w widocznej ramce (DocPro albo Start) z aktywnymi przyciskami; 'blad:<tekst>' — pytanie z komunikatem błędu (np. zapis się
 // nie udał); 'wczytana' — Start ma tę osobę jako bieżącą, panel pacjenta należy do niej, baza zamknięta i wczytywanie
@@ -344,7 +410,9 @@ export async function poWyborzeOsoby(page, id, akcja, { timeout = 90_000, komuni
     expect(stan, 'błąd w pytaniu o niezapisane dane').not.toMatch(/^blad:/);
     const ramka = stan.slice('pytanie:'.length), frame = await shellFrame(page, ramka);
     expect(pytania.length, 'pytania o niezapisane dane: ' + [...pytania, ramka].join(', ')).toBeLessThan(3);
-    await frame.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM }).getByRole('button', { name: akcja }).click({ timeout: 15_000 });
+    const wizyta = frame.getByRole('dialog', { name: PYTANIE_O_WIZYTE });
+    if (await wizyta.isVisible()) await odpowiedzWizyty(wizyta, akcja);
+    else await frame.getByRole('dialog', { name: PYTANIE_PRZED_WCZYTANIEM }).getByRole('button', { name: akcja }).click({ timeout: 15_000 });
     await expect(frame.locator('.vug-backdrop')).toHaveCount(0, { timeout });
     pytania.push(ramka);
   }

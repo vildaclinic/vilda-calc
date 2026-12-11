@@ -8,6 +8,7 @@ import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
+import { monitorBezUniewaznien } from '../support/gh-punkty-karta-r3.mjs';
 
 const PO_PRZEJSCIU_MS = 2600; // the target pane restores the shared state and the main session after a switch
 const POPRZEDNIA = '2026-09-03T10:00:00Z', BIEZACA = new Date('2026-12-03T10:00:00Z');
@@ -72,10 +73,15 @@ const visitRow = (frame, patientId, visitId) => frame.evaluate(async ({ patientI
 
 // A previous saved visit, then a new visit with today's measurement and DocPro opened only after Start has written
 // the calculated intake history (with the GH point mirrors) to the main session that DocPro restores.
+// Krok 3 (R-02, decyzje właściciela 2026-12-08): w otwartej wizycie punkt z wcześniejszej wizyty się unieważnia (w Karcie),
+// a „Usuń” w DocPro jest dla niego nieaktywny. Ten zapis po usunięciu w DocPro sprawdzamy na wariancie monitora
+// z usuwaniem jak przed krokiem 3 (GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false).
 async function newVisitWithDeletedPoint(page) {
+  const monitor = monitorBezUniewaznien();
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    return monitor(route) || route.continue();
   });
   const a = fictionalPatient({ firstName: 'Usuwany-Punkt', age: 13, height: 158, weight: 46 });
   a.ghTherapyPoints = POINTS;

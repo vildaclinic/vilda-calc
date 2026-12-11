@@ -61,7 +61,14 @@ function okno(opcje = {}) {
   const w = { document: doc };
   loadBrowserScript('vilda_cykle_leczenia.js', w); // + obesity_response_criteria.js (zależność)
   loadBrowserScript('vilda_tempo_wzrastania.js', w);
+  // P-GH-WSKAZNIKI (etap 4c-2): kafel tempa, tabela wskaźników i zdanie B.64 z modułów stron Karty. Moduł wskaźników ładuje
+  // trajektorię jako zależność; „bez trajektorii” zdejmuje ją po załadowaniu (moduł liczy wtedy jeden kurs, jak Karta).
+  if (opcje.bezWskaznikow !== true) {
+    loadBrowserScript('vilda_gh_wskazniki.js', w);
+    loadBrowserScript('vilda_gh_response_b64.js', w);
+  }
   if (opcje.bezTrajektorii !== true) loadBrowserScript('vilda_trajectory_analysis.js', w); // ghKursy (P-GH-WZNOWIENIE)
+  else delete w.VildaTrajectoryAnalysis;
   if (opcje.odcinki) loadBrowserScript('gh_therapy_segments.js', w); // % dawki zalecanej w trendzie i odcinki leków
   if (opcje.bezKryteriow) delete w.ObesityResponseCriteria; // „Moduł progów ChPL niezaładowany”
   return w;
@@ -73,7 +80,7 @@ function karta(opcje) {
     Gw_pasy: typeof Gw_pasy == 'function' ? Gw_pasy : null,
     Ko_pierwszeZdanie: typeof Ko_pierwszeZdanie == 'function' ? Ko_pierwszeZdanie : null, Ko_CZESTOSC: typeof Ko_CZESTOSC == 'object' ? Ko_CZESTOSC : null,
     Kg: typeof Kg_karta == 'function' ? { Kg_punktyTrendu, Kg_maTrend, Kg_opcjeKarty, Kg_dawkaCz, Gwl_inc } : null,
-    Gp: typeof Gp_biezacy == 'function' ? { Gp_biezacy, Gp_program, Gwl_isInc, Gwl_all } : null };`)(
+    Gp: typeof Gp_biezacy == 'function' ? { Gp_biezacy, Gp_program, Gwl_isInc, Gwl_all } : null, okno: i };`)(
     okno(opcje), () => null, (gdzie, blad) => bledy.push(`${gdzie}: ${blad && blad.message}`),
     (t) => { if (!t) return; while (t.firstChild) t.removeChild(t.firstChild); });
 }
@@ -164,7 +171,7 @@ function kartaGh(korzen) {
     nad: el.children.slice(1, el.children.indexOf(seg)).map(tekst),
     kafelki: el.querySelectorAll('.vilda-ko-kafel').map((t) => ({
       k: tekst(t.querySelector('.vilda-ko-k')), v: tekst(t.querySelector('.vilda-ko-v')), sub: tekst(t.querySelector('.vilda-ko-sub')),
-      kolor: (/vilda-kg-kafel--(\w+)/.exec(t.className) || [])[1] || null,
+      kolor: (/vilda-kg-kafel--([\w-]+)/.exec(t.className) || [])[1] || null,
     })),
     cicha: tekst(el.querySelector('.vilda-ko-cicha')),
   };
@@ -353,9 +360,11 @@ describe('P-KARTA-LECZENIE — wartości paska GH z tego samego rysunku co bloki
     expect(k.kafel('Odpowiedź (ΔhSDS)')).toEqual({ v: '+0,51', sub: 'od 1. punktu (brak punktu włączenia)' });
   });
 
-  it('krótki odstęp (P-TEMPO-6): kafelek pokazuje tempo z oznaczeniem, pasek je pomija', () => {
+  it('krótki odstęp (P-GH-WSKAZNIKI, decyzja 12b): bez tempa — „odstęp 5 mies. — tempo od 6 mies.”, pasek je pomija', () => {
+    // Do etapu 4c-2 (P-TEMPO decyzja 1): „12 cm/rok · od włączenia (z 5 mies., krótki odstęp)”. Decyzja 12b z 2026-12-09:
+    // tempo tylko z odstępu ≥ 6 mies. (180 dni programu B.64), także w kaflu.
     const k = zbuduj({ plec: 'F', ghTherapyPoints: G_KROTKI });
-    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '12 cm/rok', sub: 'od włączenia (z 5 mies., krótki odstęp)' });
+    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '—', sub: 'odstęp 5 mies. — tempo od 6 mies.' });
     expect(k.paski[0].czesci).toEqual(['0,025 mg/kg/d', '5 mies.', 'ΔhSDS +0,45']);
     expect(k.kafel('Odpowiedź (ΔhSDS)').v).toBe('+0,45');
   });
@@ -504,10 +513,11 @@ describe('P-GH-WZNOWIENIE — podsumowanie i „Dane analityczne” GH od bież�
     expect(tekst(k.r.tresc.querySelector('.vilda-gha-sec'))).toBe('Wzrastanie — kurs 2 z 2A');
     expect(k.kafel('Wzrost przy włączeniu')).toEqual({ v: '130 cm', sub: 'hSDS −1,27 · 10 l. 0 mies.' });
     expect(k.kafel('Przyrost całkowity')).toEqual({ v: '+7,0 cm', sub: 'przez 12 mies.' });
-    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '7 cm/rok', sub: 'ost. okres (z 12 mies.)' });
+    // decyzja 11 (P-GH-WSKAZNIKI): tempo zawsze z jedną cyfrą po przecinku — „7,0”, dotąd „7”.
+    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '7,0 cm/rok', sub: 'ost. okres (z 12 mies.)' });
     expect(k.kafel('Odpowiedź (ΔhSDS)')).toEqual({ v: '+0,18', sub: 'catch-up od włączenia' });
     // dotąd: „leczenie zakończone”, Włączenie 7 l. 0 mies., 48 mies., ΔhSDS +0,55 (od pierwszego Włączenia, przerwa liczona)
-    expect(k.paski).toEqual([expect.objectContaining({ id: 'gh', stan: 'aktywne', czesci: ['0,033 mg/kg/d', '12 mies.', 'tempo 7 cm/rok', 'ΔhSDS +0,18'] })]);
+    expect(k.paski).toEqual([expect.objectContaining({ id: 'gh', stan: 'aktywne', czesci: ['0,033 mg/kg/d', '12 mies.', 'tempo 7,0 cm/rok', 'ΔhSDS +0,18'] })]);
   });
 
   it('GR1 + otyłość trwająca (D2): GH wznowione jest aktywne — pasek i blok GH przed otyłością (dotąd po niej)', () => {
@@ -562,16 +572,17 @@ describe('P-GH-WZNOWIENIE — podsumowanie i „Dane analityczne” GH od bież�
 
   it('W2 z dwiema Kontynuacjami po Zakończeniu: tempo z punktów kursu zostaje; pasek bez czasu i ΔhSDS', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: [...GR2, GHP('r2-k2', 'continue', 11, 0, 30, 137, 0.033)] });
-    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '7 cm/rok', sub: 'ost. okres (z 12 mies.)' });
+    // decyzja 11 (P-GH-WSKAZNIKI): tempo zawsze z jedną cyfrą po przecinku — „7,0”, dotąd „7”.
+    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '7,0 cm/rok', sub: 'ost. okres (z 12 mies.)' });
     expect(k.kafel('Odpowiedź (ΔhSDS)').v).toBe('—');
-    expect(k.paski[0].czesci).toEqual(['0,033 mg/kg/d', 'tempo 7 cm/rok']);
+    expect(k.paski[0].czesci).toEqual(['0,033 mg/kg/d', 'tempo 7,0 cm/rok']);
   });
 
   it('GR3 / GR6: jeden kurs (W → K → Z, bez startu, krótki odstęp, Increlex) — rysunek identyczny jak bez modułu kursów', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: GR3 });
     expect(znaczniki(k)).toEqual(['leczenie zakończone']);
     expect(k.gh.cichy).toBe('Program SNP · 3 punkty kontrolne'); // etap 3: dotąd pole „Punkty kontrolne: 3”
-    expect(k.paski[0]).toEqual(expect.objectContaining({ stan: 'leczenie zakończone', czesci: ['0,03 mg/kg/d', '24 mies.', 'tempo 6 cm/rok', 'ΔhSDS +0,18'] }));
+    expect(k.paski[0]).toEqual(expect.objectContaining({ stan: 'leczenie zakończone', czesci: ['0,03 mg/kg/d', '24 mies.', 'tempo 6,0 cm/rok', 'ΔhSDS +0,18'] }));
     for (const pts of [GR3, GR3.slice().reverse(), G1, G_BEZ_STARTU, G_KROTKI, G_INCRELEX, G_ZAKONCZONE]) {
       const z = zbuduj({ plec: 'M', ghTherapyPoints: pts });
       const bez = zbuduj({ plec: 'M', ghTherapyPoints: pts }, [], { bezTrajektorii: true });
@@ -605,6 +616,62 @@ describe('P-GH-WZNOWIENIE — przypadki z przeglądu: ten sam miesiąc, dwa Wł�
     const gh = (pe) => Lt(pe, 'GH', '#0F6E56');
     const pts = [GHP('d-w8', 'start', 8, 0, 21, 117, 0.03), GHP('d-w7', 'start', 7, 0, 18, 110, 0.025), GHP('d-k9', 'continue', 9, 0, 24, 123, 0.03)];
     expect(K.Gw_pasy(pts, gh)).toEqual({ startAgeM: 84, endAgeM: 120, active: true, label: 'GH', color: '#0F6E56' });
+  });
+});
+
+// P-GH-JEDEN-PUNKT (decyzje właściciela 2026-12-11, U5.3, H1–H8; docs/clinical/ALGORITHMS.md): bieżący kurs z jednym punktem —
+// początek i koniec to ten sam punkt, więc ΔhSDS i przyrost to nie wynik, tylko brak drugiego pomiaru. Dotąd: zielone „0,00”
+// z „hSDS −1,20 → −1,20”, „Przyrost całkowity 0,0 cm” i „ΔhSDS 0,00” w pasku leczenia.
+const G_JEDEN = [GHP('j-w', 'start', 9, 5, 27, 131, 0.03)];
+const G_JEDEN_BEZ_STARTU = [GHP('jb-k', 'continue', 9, 5, 27, 131, 0.03)];
+const GR_JEDEN = [...GR3, GHP('rj-w2', 'start', 10, 0, 27, 130, 0.03)];
+describe('P-GH-JEDEN-PUNKT — „Odpowiedź (ΔhSDS)” i przyrost przy jednym punkcie bieżącego kursu (U5.3)', () => {
+  it('H1: samo Włączenie — „Przegląd” i „Analiza”: „—” w zwykłym kolorze, „po następnej kontroli”; pasek bez „ΔhSDS”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G_JEDEN });
+    expect(k.gh.kafelki[3]).toEqual({ k: 'Odpowiedź (ΔhSDS)', v: '—', sub: 'po następnej kontroli', kolor: null });
+    const odp = kafelekPanelu(k, 'Odpowiedź (ΔhSDS)');
+    expect([odp.v, odp.sub, odp.tile.className]).toEqual(['—', 'po następnej kontroli', 'vilda-gha-tile']);
+    expect(k.kafel('Przyrost całkowity')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.paski[0].czesci).toEqual(['0,03 mg/kg/d']);
+    expect(k.paski[0].wartosci).not.toContain('ΔhSDS');
+  });
+
+  it('H5: tempo, czas i wzrosty jak dotąd — tempo „—” bez podpisu, czas „—” · „od 9 l. 5 mies.”, oba wzrosty z punktu', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G_JEDEN });
+    expect(k.gh.kafelki[1]).toEqual({ k: 'Czas leczenia', v: '—', sub: 'od 9 l. 5 mies.', kolor: null });
+    expect(k.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '—', sub: null, kolor: null });
+    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '—', sub: null });
+    expect(k.kafel('Wzrost przy włączeniu').v).toBe('131 cm');
+    expect(k.kafel('Wzrost ostatni').v).toBe('131 cm');
+  });
+
+  it('H2: jedyny punkt to Kontynuacja (kurs bez Włączenia) — ten sam podpis, przyrost „od 1. punktu”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G_JEDEN_BEZ_STARTU });
+    expect(k.gh.kafelki[3]).toEqual({ k: 'Odpowiedź (ΔhSDS)', v: '—', sub: 'po następnej kontroli', kolor: null });
+    expect(k.kafel('Odpowiedź (ΔhSDS)')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.kafel('Przyrost od 1. punktu')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.paski[0].czesci).not.toContainEqual(expect.stringMatching(/ΔhSDS/));
+  });
+
+  it('H6: wznowienie — nowy kurs z samym Włączeniem: „—” i „po następnej kontroli”, choć poprzedni kurs ma wynik', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: GR_JEDEN });
+    expect(znaczniki(k)).toEqual(['aktywne', 'kurs 2 z 2']);
+    expect(k.gh.kafelki[3]).toEqual({ k: 'Odpowiedź (ΔhSDS)', v: '—', sub: 'po następnej kontroli', kolor: null });
+    expect(k.kafel('Przyrost całkowity')).toEqual({ v: '—', sub: 'po następnej kontroli' });
+    expect(k.paski[0].czesci).toEqual(['0,03 mg/kg/d']);
+  });
+
+  it('od drugiego punktu jak dotąd: G_KROTKI (dwa punkty, 5 mies.) — „+0,45”, zielony, przyrost i pasek z ΔhSDS', () => {
+    const k = zbuduj({ plec: 'F', ghTherapyPoints: G_KROTKI });
+    expect(k.gh.kafelki[3]).toEqual(expect.objectContaining({ v: '+0,45', kolor: 'good' }));
+    expect(k.kafel('Przyrost całkowity').sub).toBe('przez 5 mies.');
+    expect(k.paski[0].czesci).toContain('ΔhSDS +0,45');
+  });
+
+  it('W2 (Kontynuacja po Zakończeniu, jeden punkt kursu) — zostaje „brak Włączenia po Zakończeniu”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: GR2 });
+    expect(k.kafel('Odpowiedź (ΔhSDS)')).toEqual({ v: '—', sub: 'brak Włączenia po Zakończeniu' });
+    expect(k.kafel('Przyrost od Włączenia')).toEqual({ v: '—', sub: 'brak Włączenia po Zakończeniu' });
   });
 });
 
@@ -1121,19 +1188,20 @@ describe('P-KARTA-LECZENIE, etap 3 — karta leczenia GH: nagłówek, przełącz
     expect(kartaGh(k.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'analiza', widoczne: ['analiza'] }));
   });
 
-  it('G1 Przegląd: 0,033 mg/kg/d · Genotropin 12 mg; 36 mies. · od 7 l. 0 mies.; 6,9 cm/rok · ost. okres (zielony); +0,80 · hSDS −1,64 → −0,84 (zielony)', () => {
+  it('G1 Przegląd: 0,033 mg/kg/d · Genotropin 12 mg; 36 mies. · od 7 l. 0 mies.; 6,9 cm/rok · ost. okres (turkusowy, > 3 cm/rok); +0,80 · hSDS −1,64 → −0,84 (zielony)', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
     expect(k.gh.kafelki).toEqual([
       { k: 'Preparat i dawka', v: '0,033 mg/kg/d', sub: 'Genotropin 12 mg', kolor: null },
       { k: 'Czas leczenia', v: '36 mies.', sub: 'od 7 l. 0 mies.', kolor: null },
-      { k: 'Tempo wzrastania', v: '6,9 cm/rok', sub: 'ost. okres (z 24 mies.)', kolor: 'good' },
+      // P-GH-WSKAZNIKI, decyzja 12: kolor tempa jak wyniki aplikacji — powyżej 3,0 cm/rok turkusowy (dotąd zielony „good”).
+      { k: 'Tempo wzrastania', v: '6,9 cm/rok', sub: 'ost. okres (z 24 mies.)', kolor: 'tempo-primary' },
       { k: 'Odpowiedź (ΔhSDS)', v: '+0,80', sub: 'hSDS −1,64 → −0,84', kolor: 'good' },
     ]);
     expect(k.gh.el.querySelector('.vilda-ko-kafelki').children).toHaveLength(4);
     // te same liczby co kafelki panelu z tego samego rysunku (i pasek leczenia)
     expect(kafelekPanelu(k, 'Przyrost całkowity').sub).toBe(`przez ${k.gh.kafelki[1].v}`);
     const tempo = kafelekPanelu(k, 'Tempo wzrastania');
-    expect([tempo.v, tempo.sub, tempo.tile.className]).toEqual([k.gh.kafelki[2].v, k.gh.kafelki[2].sub, 'vilda-gha-tile good']);
+    expect([tempo.v, tempo.sub, tempo.tile.className]).toEqual([k.gh.kafelki[2].v, k.gh.kafelki[2].sub, 'vilda-gha-tile tempo-primary']);
     const odp = kafelekPanelu(k, 'Odpowiedź (ΔhSDS)');
     expect([odp.v, odp.tile.className]).toEqual([k.gh.kafelki[3].v, 'vilda-gha-tile good']);
     expect(k.gh.kafelki[3].sub).toBe(`${hsdsZPodpisu(kafelekPanelu(k, 'Wzrost przy włączeniu').sub)} → ${hsdsZPodpisu(kafelekPanelu(k, 'Wzrost ostatni').sub).slice(5)}`);
@@ -1193,7 +1261,8 @@ describe('P-KARTA-LECZENIE, etap 3 — karta leczenia GH: nagłówek, przełącz
     const panel = an.querySelector('.vilda-gha-panel');
     expect(panel.getAttribute('style')).toBeNull();
     expect(an.querySelectorAll('.vilda-gha-btn')).toHaveLength(0);
-    expect(an.querySelectorAll('.vilda-gha-sec').map(tekst)).toEqual(['WzrastanieA', 'Prognoza wzrostu ostatecznegoB']);
+    // P-GH-WSKAZNIKI (4c-2, decyzja 1): tabela wskaźników pod kaflami „Wzrastanie”.
+    expect(an.querySelectorAll('.vilda-gha-sec').map(tekst)).toEqual(['WzrastanieA', 'Wskaźniki w kolejnych punktachA', 'Prognoza wzrostu ostatecznegoB']);
     // treść panelu jak „📊 Dane analityczne” poza kartą (kl bez trybu karty — panel pod belką)
     const K = karta();
     const dzis = K.kl(G1, 'M', {}, undefined, null, {});
@@ -1283,7 +1352,7 @@ describe('P-KARTA-LECZENIE, etap 3 — przypadki karty leczenia GH (wartości z 
     expect(k.gh.kafelki).toEqual([
       { k: 'Preparat i dawka', v: '0,033 mg/kg/d', sub: 'Genotropin 12 mg', kolor: null },
       { k: 'Czas leczenia', v: '12 mies.', sub: 'od 10 l. 0 mies.', kolor: null },
-      { k: 'Tempo wzrastania', v: '7 cm/rok', sub: 'ost. okres (z 12 mies.)', kolor: 'good' },
+      { k: 'Tempo wzrastania', v: '7,0 cm/rok', sub: 'ost. okres (z 12 mies.)', kolor: 'tempo-primary' },
       { k: 'Odpowiedź (ΔhSDS)', v: '+0,18', sub: 'hSDS −1,27 → −1,09', kolor: 'good' },
     ]);
     expect(sciezkaDawki(k.gh.widok('trend'))[0]).toContain(' M 461.0 111.7 ');
@@ -1337,7 +1406,7 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     a.gh.zakladki[2].click();
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { tlo: true }).gh.wybrany).toBe('analiza');
     expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }).gh.wybrany).toBe('przeglad');
-    expect(AUTH).toContain('if (o && !o.tlo) { Ko_zapomnij(o.patientId); Kg_zapomnij(o.patientId); }');
+    expect(AUTH).toContain('if (o && !o.tlo) { Ko_zapomnij(o.patientId); if (!o.homeContext) Kg_zapomnij(o.patientId); }');
   });
 
   it('opcja widokGh „trend” (notatka GH): karta na „Trendzie dawki” i pokazGh; bez „Trendu dawki” — „Przegląd” i Karta na „Siatkach centylowych”', () => {
@@ -1393,6 +1462,124 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     expect(k.r.tresc.querySelectorAll('.vilda-kg-karta, .vilda-kg-seg, .vilda-kg-cichy')).toHaveLength(0);
     expect(k.r.trendGh).toBe(false);
     expect(k.karta.przelacznik).toEqual(['Przegląd', 'Wpisy (2)', 'Analiza']);
+  });
+});
+
+describe('P-GH-WYDANIE-KARTA — zakładki „Wydanie leku” i „Punkty leczenia” karty GH w Gabinecie (decyzje 2026-12-09, Z1–Z6)', () => {
+  const GABINET = { homeContext: { patientId: 'pacjent-fikcyjny' } };
+  // Sekcja GH Karty (vilda_patient_treatment_ui.js) wysyła do karty zdarzenie „vilda-kg-gniazda” z blokami (null — bez bloku).
+  const wypelnij = (k, detail) => {
+    const zdarzenie = { type: 'vilda-kg-gniazda', detail: { przyjete: false, ...detail } };
+    (k.gh.el.sluchacze.get('vilda-kg-gniazda') || []).forEach((fn) => fn(zdarzenie));
+    return zdarzenie.detail.przyjete;
+  };
+  const blok = (k, nazwa) => { const el = k.gh.el.ownerDocument.createElement('div'); el.className = nazwa; return el; };
+  const widoczne = (k) => k.gh.zakladki.filter((b) => !b.hidden).map(tekst);
+
+  it('Karta w oknie (bez homeContext): przełącznik jak dotąd, bez gniazd i bez słuchacza', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
+    expect(k.gh.przelacznik).toEqual(['Przegląd', 'Trend dawki', 'Analiza']);
+    expect(k.gh.el.getAttribute('data-kg-gniazda')).toBeNull();
+    expect(k.gh.el.sluchacze.has('vilda-kg-gniazda')).toBe(false);
+  });
+
+  it('Gabinet: puste gniazda bez zakładek; po wypełnieniu kolejność Przegląd · Wydanie leku · Punkty leczenia · Trend dawki · Analiza', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], undefined, GABINET);
+    expect(k.gh.el.getAttribute('data-kg-gniazda')).toBe('');
+    expect(k.gh.przelacznik).toEqual(['Przegląd', 'Wydanie leku', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
+    expect(widoczne(k)).toEqual(['Przegląd', 'Trend dawki', 'Analiza']);
+    expect([k.gh.wybrany, k.gh.widoczne]).toEqual(['przeglad', ['przeglad']]);
+    const wydanie = blok(k, 'vpt-gw-slot'), punkty = blok(k, 'vpt-gh-points');
+    expect(wypelnij(k, { wydanie, punkty })).toBe(true);
+    expect(widoczne(k)).toEqual(['Przegląd', 'Wydanie leku', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
+    expect(k.gh.wybrany).toBe('przeglad');
+    expect(k.gh.widok('wydanie').contains(wydanie)).toBe(true);
+    expect(k.gh.widok('punkty').contains(punkty)).toBe(true);
+    expect(k.gh.widok('wydanie').getAttribute('role')).toBe('tabpanel');
+    expect(k.gh.widok('wydanie').getAttribute('aria-labelledby')).toBe(k.gh.zakladki[1].id);
+    k.gh.zakladki[1].click();
+    expect(kartaGh(k.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'wydanie', widoczne: ['wydanie'] }));
+    k.gh.zakladki[2].click();
+    expect(kartaGh(k.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'punkty', widoczne: ['punkty'] }));
+    // Przebudowa sekcji GH: nowe bloki zastępują stare, wybrana zakładka zostaje.
+    const nowe = blok(k, 'vpt-gh-points');
+    wypelnij(k, { wydanie: blok(k, 'vpt-gw-slot'), punkty: nowe });
+    expect(k.gh.widok('punkty').querySelector('.vilda-kg-gniazdo').children).toEqual([nowe]);
+    expect(kartaGh(k.r.tresc).wybrany).toBe('punkty');
+  });
+
+  it('bez bloku (null) zakładka znika; gdy była wybrana — „Przegląd”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], undefined, GABINET);
+    wypelnij(k, { wydanie: blok(k, 'vpt-gw-slot'), punkty: blok(k, 'vpt-gh-points') });
+    k.gh.zakladki[1].click();
+    wypelnij(k, { wydanie: null, punkty: blok(k, 'vpt-gh-points') });
+    expect(widoczne(k)).toEqual(['Przegląd', 'Punkty leczenia', 'Trend dawki', 'Analiza']);
+    expect(k.gh.widok('wydanie').querySelector('.vilda-kg-gniazdo').children).toHaveLength(0);
+    expect(kartaGh(k.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'przeglad', widoczne: ['przeglad'] }));
+  });
+
+  it('wybrana zakładka gniazda wraca po odświeżeniu po synchronizacji (tlo), gdy gniazdo się wypełni', () => {
+    const K = karta();
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points') });
+    a.gh.zakladki[2].click();
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { ...GABINET, tlo: true });
+    expect(b.gh.wybrany).toBe('przeglad'); // gniazdo jeszcze puste
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    expect(kartaGh(b.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'punkty', widoczne: ['punkty'] }));
+  });
+
+  it('Gabinet przebudowuje Kartę po zapisie wizyty (bez tlo) — zakładka zostaje; nowe wczytanie pacjenta albo wyczyszczenie danych — „Przegląd”', () => {
+    const K = karta();
+    const otworz = (opcje = GABINET) => {
+      const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, opcje);
+      wypelnij(k, { wydanie: blok(k, 'vpt-gw-slot'), punkty: blok(k, 'vpt-gh-points') });
+      return kartaGh(k.r.tresc).wybrany;
+    };
+    const zdarzenie = (type, detail) => K.okno.document.dispatchEvent({ type, detail });
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points') });
+    a.gh.zakladki[2].click();
+    expect(otworz()).toBe('punkty'); // przebudowa po zapisie punktu
+    zdarzenie('vilda:patient-loaded', { patientId: 'pacjent-fikcyjny', source: 'save' });
+    expect(otworz()).toBe('punkty'); // wczytanie po zapisie wizyty to nie otwarcie
+    zdarzenie('vilda:patient-loaded', { patientId: 'pacjent-fikcyjny', source: 'pick' });
+    expect(otworz()).toBe('przeglad'); // ponowne otwarcie tego samego pacjenta
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    b.gh.zakladki[1].click();
+    expect(otworz()).toBe('wydanie');
+    zdarzenie('vilda:user-state-cleared', {});
+    expect(otworz()).toBe('przeglad');
+    // Karta w oknie (bez homeContext): każde otwarcie od „Przeglądu”, jak dotąd.
+    const c = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K });
+    c.gh.zakladki[1].click();
+    expect(zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }).gh.wybrany).toBe('przeglad');
+  });
+
+  it('pokaz: blok punktów czeka z fokusem na przebudowę — karta pokazuje „Punkty leczenia” i zapamiętuje wybór', () => {
+    const K = karta();
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points'), pokaz: 'punkty' })).toBe(true);
+    expect(kartaGh(a.r.tresc)).toEqual(expect.objectContaining({ wybrany: 'punkty', widoczne: ['punkty'] }));
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    expect(kartaGh(b.r.tresc).wybrany).toBe('punkty');
+    // Bez bloku punktów (null) prośba nic nie zmienia.
+    const c = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K: karta() }, GABINET);
+    wypelnij(c, { wydanie: blok(c, 'vpt-gw-slot'), punkty: null, pokaz: 'punkty' });
+    expect(kartaGh(c.r.tresc).wybrany).toBe('przeglad');
+  });
+
+  it('lekarz wybrał inną zakładkę, zanim gniazdo się wypełniło — zapamiętany widok nie wraca', () => {
+    const K = karta();
+    const a = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    wypelnij(a, { wydanie: blok(a, 'vpt-gw-slot'), punkty: blok(a, 'vpt-gh-points') });
+    a.gh.zakladki[1].click();
+    const b = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { ...GABINET, tlo: true });
+    b.gh.zakladki[4].click();
+    wypelnij(b, { wydanie: blok(b, 'vpt-gw-slot'), punkty: blok(b, 'vpt-gh-points') });
+    expect(kartaGh(b.r.tresc).wybrany).toBe('analiza');
   });
 });
 
@@ -1614,5 +1801,250 @@ describe('P-GH-PREPARAT-BIEZACY — Karta opisuje bieżący preparat (Increlex �
     expect(Gp.Gwl_isInc('Genotropin 12 mg', 'SNP')).toBe(false);
     expect(Gp.Gwl_all([{ drug: 'Increlex 40 mg', program: 'IGF-1' }, { drug: null, program: 'IGF-1' }])).toBe(true);
     expect(Gp.Gwl_all([{ drug: 'Increlex 40 mg', program: 'IGF-1' }, { drug: 'Genotropin 12 mg', program: 'IGF-1' }])).toBe(false);
+  });
+});
+
+// ── P-GH-WSKAZNIKI, etap 4c-2 (decyzje właściciela 2026-12-09, makieta etapu 4c: N1, N2, N4, N7) ────────────────────
+// Karta rysuje wskaźniki z czytelnego modułu VildaGhWskazniki (liczby: tests/unit/gh-wskazniki.test.mjs — test różnicowy
+// z monitorem DocPro); tu: kafel tempa (12, 12a, 12b), tabela w „Analizie” z trzema widokami (1, 2, 3, 8) i zdanie B.64
+// w „Przeglądzie” i w „Analizie” (4). Dane fikcyjne; hSDS z liniowej atrapy (beforeAll).
+describe('P-GH-WSKAZNIKI (etap 4c-2) — tabela wskaźników, kafel tempa i zdanie B.64 w Karcie', () => {
+  // N7: wizyty co 6 mies. do 11 l. 5 mies., potem 11 l. 11 mies. i 12 l. 2 mies. (3 mies. po poprzedniej).
+  const N7 = [GHP('n7-w', 'start', 9, 5, 26, 125.0, 0.025), GHP('n7-1', 'continue', 9, 11, 27, 129.4, 0.025),
+    GHP('n7-2', 'continue', 10, 5, 28, 132.3, 0.025), GHP('n7-3', 'continue', 10, 11, 29, 134.9, 0.025),
+    GHP('n7-4', 'continue', 11, 5, 30, 136.0, 0.025), GHP('n7-5', 'continue', 11, 11, 31, 136.9, 0.025),
+    GHP('n7-6', 'continue', 12, 2, 31.5, 137.8, 0.025)];
+  // Tempo poniżej progu: 0,9 cm w 6 mies. = 1,8 cm/rok.
+  const WOLNO = [GHP('wl-w', 'start', 10, 0, 28, 130.0, 0.025), GHP('wl-k', 'continue', 10, 6, 28.5, 130.9, 0.025)];
+  const tabela = (k) => {
+    const an = k.gh.widok('analiza');
+    return an.querySelectorAll('.vilda-kw-tab tbody tr').map((tr) => tr.children.map(tekst));
+  };
+  const przyciski = (k) => k.gh.widok('analiza').querySelectorAll('.vilda-kw-widok');
+  const zdania = (k) => ({
+    przeglad: k.gh.widok('przeglad').querySelectorAll('.vilda-kw-b64').map((p) => ({ t: tekst(p), cls: p.className })),
+    analiza: k.gh.widok('analiza').querySelectorAll('.vilda-kw-b64').map((p) => ({ t: tekst(p), cls: p.className })),
+  });
+
+  it('G1 — tabela „Wartości”: najnowszy punkt na górze, tempo z jedną cyfrą i odstępem, Włączenie bez tempa; bez wzrostu rodziców „—”', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
+    const an = k.gh.widok('analiza');
+    expect(tekst(an.querySelector('.vilda-kw-opis'))).toBe('3 punkty · najnowsze na górze · hSDS − mpSDS: brak wzrostu rodziców');
+    expect(tabela(k)).toEqual([
+      ['10 l. 0 mies.', '−0,84', '6,9z 24 mies.', '—'],
+      ['8 l. 0 mies.', '−1,15', '8,7z 12 mies.', '—'],
+      ['7 l. 0 mies.Włączenie', '−1,64', '—', '—'],
+    ]);
+    expect(an.querySelectorAll('.vilda-kw-tab th').map(tekst)).toEqual(['Wiek', 'hSDS', 'Tempo (cm/rok)', 'hSDS − mpSDS']);
+    expect(przyciski(k).map((b) => [tekst(b), b.getAttribute('aria-pressed')])).toEqual([
+      ['Wartości', 'true'], ['Zmiana od włączenia', 'false'], ['Zmiana od poprzedniego punktu', 'false']]);
+    expect(an.querySelector('.vilda-kw-widoki').getAttribute('role')).toBe('group');
+  });
+
+  it('G1 — „Zmiana od włączenia” i „od poprzedniego punktu” (N2): bazy jak w DocPro, tempo od pierwszego tempa w leczeniu', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
+    przyciski(k)[1].click();
+    expect(przyciski(k).map((b) => b.getAttribute('aria-pressed'))).toEqual(['false', 'true', 'false']);
+    expect(tekst(k.gh.widok('analiza').querySelector('.vilda-kw-opis')))
+      .toBe('hSDS i hSDS − mpSDS od Włączenia (7 l. 0 mies.) · tempo od pierwszego tempa w leczeniu (8 l. 0 mies.: 8,7 cm/rok)');
+    expect(tabela(k)).toEqual([
+      // zmiana liczona z tempa przed zaokrągleniem (6,85 − 8,7 = −1,85 → „−1,9”), jak w DocPro (decyzja 7)
+      ['10 l. 0 mies.', '+0,80', '−1,9', '—'],
+      ['8 l. 0 mies.', '+0,49', '0,0odniesienie 8,7', '—'],
+      ['7 l. 0 mies.Włączenie', '0,00', '—', '—'],
+    ]);
+    przyciski(k)[2].click();
+    expect(tabela(k)).toEqual([
+      ['10 l. 0 mies.', '+0,31', '−1,9', '—'],
+      ['8 l. 0 mies.', '+0,49', '—', '—'],
+      ['7 l. 0 mies.Włączenie', '—', '—', '—'],
+    ]);
+  });
+
+  it('G1 — zdanie B.64 (słowo w słowo z modułu B.64) w „Przeglądzie” pod kaflami i w „Analizie” pod tabelą', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
+    const tekstB64 = 'Tempo wzrastania w trakcie leczenia hormonem wzrostu wynosi 6,9 cm/rok (z 24 mies.) — powyżej progu 2 cm/rok, '
+      + 'poniżej którego program lekowy B.64 uznaje efekt leczenia za niezadowalający. To kryterium programu, nie ocena '
+      + 'kliniczna; o wyłączeniu decyduje Zespół Koordynacyjny ds. Stosowania Hormonu Wzrostu.';
+    expect(zdania(k)).toEqual({ przeglad: [{ t: tekstB64, cls: 'vilda-kw-b64' }], analiza: [{ t: tekstB64, cls: 'vilda-kw-b64' }] });
+  });
+
+  it('N7 (decyzja 12b, wariant A): kafel, wiersz ostatniego punktu i zdanie — 2,4 cm/rok z 9 mies.; kafel bursztynowy', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: N7 });
+    expect(k.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '2,4 cm/rok', sub: 'od 11 l. 5 mies. (z 9 mies.)', kolor: 'tempo-warning' });
+    expect(k.kafel('Tempo wzrastania')).toEqual({ v: '2,4 cm/rok', sub: 'od 11 l. 5 mies. (z 9 mies.)' });
+    expect(tabela(k).slice(0, 3).map((r) => r[2])).toEqual(['2,4z 9 mies.', '1,8z 6 mies.', '2,2z 6 mies.']);
+    const z = zdania(k);
+    expect(z.przeglad[0].t).toMatch(/^Tempo wzrastania w trakcie leczenia hormonem wzrostu wynosi 2,4 cm\/rok \(z 9 mies\.\) — powyżej progu 2 cm\/rok/);
+    expect(z.analiza).toEqual(z.przeglad);
+    expect(k.paski[0].czesci).toContain('tempo 2,4 cm/rok');
+  });
+
+  it('poniżej progu: kafel czerwony, zdanie czerwone (is-ponizej) w obu widokach', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: WOLNO });
+    expect(k.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '1,8 cm/rok', sub: 'ost. okres (z 6 mies.)', kolor: 'tempo-danger' });
+    const z = zdania(k);
+    expect(z.przeglad).toEqual([{ t: expect.stringMatching(/wynosi 1,8 cm\/rok \(z 6 mies\.\) — poniżej progu 2 cm\/rok, przy którym program lekowy B\.64 definiuje/), cls: 'vilda-kw-b64 is-ponizej' }]);
+    expect(z.analiza).toEqual(z.przeglad);
+  });
+
+  it('krótki odstęp od Włączenia: kafel „—” z „odstęp 5 mies. — tempo od 6 mies.”, szary; wiersz bez tempa; bez zdania B.64', () => {
+    const k = zbuduj({ plec: 'F', ghTherapyPoints: G_KROTKI });
+    expect(k.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '—', sub: 'odstęp 5 mies. — tempo od 6 mies.', kolor: null });
+    expect(tabela(k)[0][2]).toBe('—odstęp 5 mies.');
+    expect(zdania(k)).toEqual({ przeglad: [], analiza: [] });
+  });
+
+  it('wzrost rodziców: kolumna hSDS − mpSDS z mpSDS wspólnego budowniczego kontekstu Karty, MPH w linii opisu', () => {
+    const K = karta();
+    K.okno.vildaMpSdsStats = (mph) => ({ sd: (mph - 176) / 7, percentile: 50 }); // atrapa rdzenia mpSDS
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, { zaawansowane: { motherHeight: '165', fatherHeight: '180' } });
+    expect(tekst(k.gh.widok('analiza').querySelector('.vilda-kw-opis'))).toBe('3 punkty · najnowsze na górze · hSDS − mpSDS: odniesienie do wzrostu rodziców (MPH 179 cm)');
+    // mpSDS = (179 − 176) / 7 = 0,43; hSDS − mpSDS w 10 l.: −0,836 − 0,429 = −1,26
+    expect(tabela(k).map((r) => r[3])).toEqual(['−1,26', '−1,57', '−2,06']);
+  });
+
+  it('kurs bez punktu Włączenia: przycisk „Zmiana od 1. punktu”, opis i baza od 1. punktu — panel nie mówi „od włączenia”', () => {
+    const BEZ_STARTU = [GHP('bs-1', 'continue', 9, 7, 25, 122, 0.025), GHP('bs-2', 'continue', 10, 1, 27, 125.5, 0.025)];
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: BEZ_STARTU });
+    expect(przyciski(k).map(tekst)).toEqual(['Wartości', 'Zmiana od 1. punktu', 'Zmiana od poprzedniego punktu']);
+    przyciski(k)[1].click();
+    expect(przyciski(k)[1].getAttribute('data-kw')).toBe('wlaczenie');
+    const opis = tekst(k.gh.widok('analiza').querySelector('.vilda-kw-opis'));
+    expect(opis.startsWith('hSDS i hSDS − mpSDS od 1. punktu (9 l. 7 mies.)')).toBe(true);
+    expect(tekst(k.gh.widok('analiza'))).not.toContain('od włączenia');
+    expect(tabela(k).map((r) => r[0])).toEqual(['10 l. 1 mies.', '9 l. 7 mies.']);
+  });
+
+  it('bez modułu wskaźników (strona bez skryptu): kafel tempa „—”, bez tabeli i bez zdania B.64; Karta się składa', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { bezWskaznikow: true });
+    expect(k.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '—', sub: null, kolor: null });
+    expect(k.gh.widok('analiza').querySelectorAll('.vilda-kw-tab')).toHaveLength(0);
+    expect(zdania(k)).toEqual({ przeglad: [], analiza: [] });
+  });
+});
+
+// Etap 4c-3 (decyzje właściciela 2026-12-10, makieta etapu 4c: S1–S7): sekcja GH Karty w Gabinecie buduje kartę GH z listy
+// roboczej otwartej wizyty (VildaKartaGh.zbuduj — kontekst z budowy Karty w Gabinecie) i podaje punkt wizyty otwartej
+// w Gabinecie (VildaKartaGh.oznaczWizyte). V (decyzje 2026-12-10, makieta V1–V3): „ta wizyta” to id punktu dodanego w tej
+// wizycie (VildaKartaGh wersja 2), nie wiek. Dane fikcyjne; hSDS z liniowej atrapy (beforeAll).
+describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizyty i wiersz „ta wizyta”', () => {
+  const GABINET = { homeContext: { patientId: 'pacjent-fikcyjny' } };
+  // Punkt tej wizyty: 10 l. 6 mies. (126 mies.), 6 mies. po ostatnim zapisanym.
+  const K3 = GHP('g-k3', 'continue', 10, 6, 31, 135.0, 0.033);
+  const PROGNOZA = { data: { bayleyPinneau: { available: true, predictedAdultHeightCm: 172.4 } } };
+  const wiersze = (gh) => gh.widok('analiza').querySelectorAll('.vilda-kw-tab tbody tr')
+    .map((tr) => [tr.className === 'is-this-visit', ...tr.children.map(tekst)]);
+  const zListy = (K, punkty, opcje) => {
+    const el = K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', punkty, opcje);
+    if (!el) return null;
+    const host = K.okno.document.createElement('div');
+    host.appendChild(el);
+    return { el, gh: kartaGh(host) };
+  };
+  const prognozy = (korzen) => korzen.querySelectorAll('.vilda-gha-sub').map(tekst)
+    .filter((t) => /^Prognoz/.test(t));
+
+  it('bez Karty zbudowanej w Gabinecie (brak kontekstu) zbuduj zwraca null; Karta w oknie kontekstu nie zapisuje', () => {
+    const K = karta();
+    expect(K.okno.VildaKartaGh.wersja).toBe(2);
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).toBeNull();
+    zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }); // Karta w oknie
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).toBeNull();
+    zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(K.okno.VildaKartaGh.zbuduj('inny-pacjent', [...G1, K3])).toBeNull();
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', 'nie lista')).toBeNull();
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', [...G1, K3])).not.toBeNull();
+  });
+
+  it('decyzje 1–2: karta z listy roboczej liczy punkt tej wizyty (kafel tempa, tabela, zdanie B.64); wiersz „ta wizyta” z odznaką', () => {
+    const K = karta();
+    const zapisana = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(zapisana.gh.kafelki[2].v).toBe('6,9 cm/rok');
+    const z = zListy(K, [...G1, K3], { taWizyta: 'g-k3' });
+    expect(bledy).toEqual([]);
+    expect(z.el.className).toContain('vilda-kl-gh');
+    // 135,0 − 132,4 = 2,6 cm w 6 mies. → 5,2 cm/rok (12b: od wizyty wstecz, odstęp ≥ 180 dni)
+    expect(z.gh.kafelki[2]).toEqual({ k: 'Tempo wzrastania', v: '5,2 cm/rok', sub: 'ost. okres (z 6 mies.)', kolor: 'tempo-primary' });
+    expect(wiersze(z.gh)).toEqual([
+      [true, '10 l. 6 mies.ta wizyta', expect.any(String), '5,2z 6 mies.', '—'],
+      [false, '10 l. 0 mies.', '−0,84', '6,9z 24 mies.', '—'],
+      [false, '8 l. 0 mies.', '−1,15', '8,7z 12 mies.', '—'],
+      [false, '7 l. 0 mies.Włączenie', '−1,64', '—', '—'],
+    ]);
+    const odznaka = z.gh.widok('analiza').querySelector('.vilda-kw-ta');
+    expect(tekst(odznaka)).toBe('ta wizyta');
+    expect(odznaka.parentNode.children.map((c) => c.className).filter(Boolean)).toEqual(['vilda-kw-ta']); // przed rodzajem punktu
+    expect(tekst(z.gh.widok('przeglad').querySelector('.vilda-kw-b64'))).toMatch(/wynosi 5,2 cm\/rok \(z 6 mies\.\) — powyżej progu 2 cm\/rok/);
+    // Zakładki karty Gabinetu jak w karcie zapisanej (homeContext).
+    expect(z.gh.przelacznik).toEqual(zapisana.gh.przelacznik);
+  });
+
+  it('decyzja 2: odznaka i tło przy każdym widoku tabeli; „Włączenie” zostaje przy wierszu „ta wizyta”', () => {
+    const K = karta();
+    zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    const z = zListy(K, G1, { taWizyta: 'g-w' });
+    expect(wiersze(z.gh).map((r) => [r[0], r[1]])).toEqual([[false, '10 l. 0 mies.'], [false, '8 l. 0 mies.'], [true, '7 l. 0 mies.ta wizytaWłączenie']]);
+    z.gh.widok('analiza').querySelectorAll('.vilda-kw-widok')[2].click();
+    expect(wiersze(z.gh).map((r) => r[0])).toEqual([false, false, true]);
+  });
+
+  it('oznaczWizyte: tabela karty zapisanej zaznacza wiersz punktu wizyty otwartej (po id, V) i zdejmuje zaznaczenie; inny element — bez błędu', () => {
+    const K = karta();
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 }, [], { K }, GABINET);
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]); // bez punktu wizyty — nic
+    const tabelaPrzed = k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr');
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 'g-k1');
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, true, false]);
+    const pierwszy = k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr');
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 'g-k1'); // ten sam wiersz — tabela się nie przerysowuje
+    expect(k.gh.widok('analiza').querySelector('.vilda-kw-tab tbody tr')).toBe(pierwszy);
+    expect(pierwszy).not.toBe(tabelaPrzed);
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, null);
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 'inny-punkt'); // id spoza listy — nic
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    // V: wiek (dawne API wersji 1) nie zaznacza niczego — punkt „ta wizyta” wskazuje tylko id.
+    K.okno.VildaKartaGh.oznaczWizyte(k.gh.el, 96);
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    expect(() => K.okno.VildaKartaGh.oznaczWizyte(null, 'g-k1')).not.toThrow();
+    expect(bledy).toEqual([]);
+  });
+
+  it('Karta w oknie: bez wiersza „ta wizyta” (punkt wizyty podaje tylko sekcja GH Gabinetu)', () => {
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: G1 });
+    expect(wiersze(k.gh).map((r) => r[0])).toEqual([false, false, false]);
+    expect(k.gh.widok('analiza').querySelectorAll('.vilda-kw-ta')).toHaveLength(0);
+  });
+
+  it('decyzja 3: prognoza z pokazanej wizyty; linia nowej wizyty zastępuje „Prognozy wg danych z …”; bez prognozy — bez linii', () => {
+    const K = karta();
+    const rekord = { plec: 'M', ghTherapyPoints: G1, timestampISO: '2026-06-17T10:00:00.000Z' };
+    const k = zbuduj(rekord, [], { K }, { ...GABINET, zaawansowane: PROGNOZA });
+    expect(prognozy(k.gh.widok('analiza'))).toEqual(['Prognozy wg danych z 17.06.2026.']);
+    const linia = 'Prognoza z wizyty z 17.06.2026 — przeliczy się po zakończeniu wizyty.';
+    const nowa = zListy(K, [...G1, K3], { taWizyta: 'g-k3', prognoza: linia });
+    expect(prognozy(nowa.gh.widok('analiza'))).toEqual([linia]);
+    expect(nowa.gh.widok('analiza').querySelectorAll('[data-kg-prognoza-wizyta]')).toHaveLength(1);
+    expect(tekst(nowa.gh.widok('analiza'))).toContain('172,4');
+    // edycja wizyty (bez linii nowej wizyty) — jak w karcie zapisanej
+    expect(prognozy(zListy(K, [...G1, K3], { taWizyta: 'g-k3' }).gh.widok('analiza'))).toEqual(['Prognozy wg danych z 17.06.2026.']);
+    // bez zapisanej prognozy linia nowej wizyty się nie pokazuje
+    const K2 = karta();
+    zbuduj(rekord, [], { K: K2 }, GABINET);
+    expect(prognozy(zListy(K2, [...G1, K3], { taWizyta: 'g-k3', prognoza: linia }).gh.widok('analiza'))).toEqual([]);
+  });
+
+  it('decyzja 7: pierwszy punkt pacjenta bez punktów — karta z zakładkami z listy roboczej; wyczyszczenie danych usuwa kontekst', () => {
+    const K = karta();
+    zbuduj({ plec: 'M', ghTherapyPoints: [] }, [], { K }, GABINET);
+    const z = zListy(K, [GHP('p-w', 'start', 9, 0, 25, 121.0, 0.03)], { taWizyta: 'p-w' });
+    expect(z).not.toBeNull();
+    expect(z.gh.przelacznik[0]).toBe('Przegląd');
+    expect(wiersze(z.gh)).toEqual([[true, '9 l. 0 mies.ta wizytaWłączenie', expect.any(String), '—', '—']]);
+    K.okno.document.dispatchEvent({ type: 'vilda:patient-loaded', detail: { patientId: 'pacjent-fikcyjny', source: 'pick' } });
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', G1)).not.toBeNull(); // wczytanie po budowie Karty — kontekst zostaje
+    K.okno.document.dispatchEvent({ type: 'vilda:user-state-cleared', detail: {} });
+    expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', G1)).toBeNull();
   });
 });

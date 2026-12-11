@@ -279,14 +279,22 @@
     return podzial(lek, wartosc).wstrzykniec || 1;
   }
 
-  /* Liczba iniekcji w tabeli zapotrzebowania: dawki × wstrzyknięcia na dawkę.
-     { dawek, naDawke, razem, tekst: '13 iniekcji' albo '39 iniekcji (3 na dawkę)' }. */
+  /* Liczba wstrzyknięć w tabeli zapotrzebowania: dawki × wstrzyknięcia na dawkę.
+     { dawek, naDawke, razem, tekst: '13 wstrzyknięć' albo '39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach
+     tego samego dnia' }. Teksty GH (2026-12-07, pytanie właściciela): dawniej '39 iniekcji (3 na dawkę)' — czytało się
+     jak kilka dawek; to jedna dawka tygodniowa podzielona na kilka wstrzyknięć w tym samym dniu. Okres jest w etykiecie
+     wiersza („Na 90 dni”), więc tekst go nie powtarza. */
   function iniekcje(lek, wartosc, dawek) {
     var d = typeof dawek === 'number' && isFinite(dawek) && dawek > 0 ? Math.round(dawek) : 0;
     var n = wstrzyknienNaDawke(lek, wartosc);
     var razem = d * n;
-    var tekst = razem + ' ' + odmiana(razem, 'iniekcja', 'iniekcje', 'iniekcji');
-    return { dawek: d, naDawke: n, razem: razem, tekst: n > 1 && razem > 0 ? tekst + ' (' + n + ' na dawkę)' : tekst };
+    var tekst = razem + ' ' + odmiana(razem, 'wstrzyknięcie', 'wstrzyknięcia', 'wstrzyknięć');
+    if (n > 1 && razem > 0) {
+      var p = preparat(lek);
+      tekst += ': ' + (p && p.schemat === 'tygodniowy' ? 'dawka raz w tygodniu, w ' + n + ' wstrzyknięciach tego samego dnia'
+        : 'każda dawka w ' + n + ' wstrzyknięciach');
+    }
+    return { dawek: d, naDawke: n, razem: razem, tekst: tekst };
   }
 
   /* Linia zaleceń dla pacjenta, gdy dawka wymaga kilku wstrzyknięć (równe części w krokach, jak w komunikacie karty):

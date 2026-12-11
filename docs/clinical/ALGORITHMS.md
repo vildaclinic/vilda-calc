@@ -14042,6 +14042,53 @@ preferencje pozostają zachowane.
 
 Testy: `tests/unit/reminders-read-state.test.mjs` wycina i uruchamia rzeczywiste funkcje z artefaktów przez AST, z kontrolowanymi odpowiedziami odczytu; `tests/e2e/przypomnienia-stabilnosc.spec.mjs` sprawdza rzeczywistą aplikację i syntetyczny sejf. Dotychczasowe testy dat, kategorii, akcji i synchronizacji pozostają obowiązujące.
 
+**Aktualizacja 2026-12-08 — nieczytelna kartoteka jednego pacjenta (decyzja właściciela z 2026-12-07; SW 1.1.704, `vilda_vault.js` 315, `vilda_auth_ui.js` 599, `vilda_home_gabinet_start.js` 21, `vilda_home_reminders.css` 5).**
+
+*Problem.* Ścisły czytnik kalendarza (`VildaVault.createCalendarReader`, `CalendarReadContext`) odrzucał cały odczyt, gdy nie dało się odszyfrować nagłówka kartoteki jednego pacjenta. Karta „Przypomnienia” na Starcie Gabinetu pokazywała wtedy „Nie udało się wczytać przypomnień.”, a karta przypomnień wybranego pacjenta przechodziła w błąd, choć jego własne wpisy były czytelne.
+
+*Decyzja właściciela.* Widok przypomnień pokazuje przypomnienia pozostałych pacjentów i widoczne zdanie „Nie udało się odczytać przypomnień N pacjenta/pacjentów.”. Osobny, mały PR.
+
+*Sejf.* `createCalendarReader({ isCurrent, reportUnreadablePatients: true })` włącza nowe zachowanie. Bez opcji czytnik działa jak dotąd i nieczytelny nagłówek dalej odrzuca cały odczyt. Z opcją:
+
+- pomijany jest tylko pacjent, którego nagłówek kończy się błędem `PATIENT_RECORD_INVALID` albo `PATIENT_RECORD_UNBOUND` (szyfrogram nie przechodzi uwierzytelnienia albo nie należy do rekordu); taki pacjent znika z wyniku tak samo jak pacjent usunięty;
+- blokada, zmiana konta lub sesji, anulowanie i `dispose` nadal kończą odczyt błędem (`VAULT_LOCKED`, `SESSION_CHANGED`, `VAULT_READ_CANCELLED`), także gdy wypadną w trakcie odszyfrowania nagłówka;
+- nadal przerywają: błąd IndexedDB, `PATIENT_AUTHORITY_UNAVAILABLE`, `PATIENT_RECORD_UPDATE_REQUIRED`, błąd modułu historii oraz nieczytelna treść notatki;
+- obie metody (`listPatientNotesInRange`, `listPatientNotesDueByDate`) zwracają tablicę o dotychczasowym kształcie i kolejności. Dochodzi do niej nieenumerowalne, zamrożone pole `unreadablePatientIds`: posortowane identyfikatory pacjentów pominiętych **w tym wywołaniu**. Liczba jest liczona na wywołanie, nie na czytnik, bo Start Gabinetu czyta jednym czytnikiem przypomnienia i dzisiejsze wizyty. Pole ginie przy kopii tablicy (`slice`, `map`, JSON), więc konsument czyta je z otrzymanego wyniku. Brak pola oznacza 0;
+- nagłówek każdego pacjenta jest odszyfrowywany raz na czytnik; zapisów, pamięci podręcznej poza czytnikiem i zmian w dawnym publicznym API nie ma.
+
+*Gdzie widać zdanie.* Odmiana: 1 → „pacjenta”, każda inna liczba → „pacjentów” (dopełniacz po liczebniku). Liczbę i rzeczownik łączy spacja nierozdzielająca (U+00A0), więc nie rozdziela ich koniec wiersza.
+
+- Start Gabinetu, karta „Przypomnienia”: czytelne wiersze (licznik liczy tylko je), pod nimi zdanie; przy braku czytelnych wierszy zdanie zastępuje „Brak przypomnień na dziś i zaległych.”. Bez przycisku „Spróbuj ponownie” — ponowienie nie naprawi kartoteki. Przy ukryciu treści przypomnień zdania nie ma.
+- Karta przypomnień (`vilda_auth_ui.js`, `remB22Create`): zdanie stoi nad wpisami w zakładce „Do wykonania” i zastępuje tekst pustej listy, gdy nie ma czytelnych wpisów. W widoku całego konta (zwykła karta, gdy przełączniki strony głównej są wyłączone) liczba obejmuje wszystkich pominiętych. Na karcie wybranego pacjenta zdanie pojawia się tylko wtedy, gdy nieczytelna jest kartoteka tego pacjenta; nieczytelna kartoteka innej osoby nie zmienia jego karty. Gdy zdanie zastępuje pustą listę, licznik w nagłówku karty jest pusty, jak po błędzie odczytu, a nie „0”, które lekarz mógłby odczytać jako „nic do zrobienia”. Przy czytelnych wpisach licznik liczy tylko je.
+- Dostępność: w karcie przypomnień zdanie to jeden, wielokrotnie używany element `p.vb22-error` z `role="status"`. Na Starcie Gabinetu to akapit `p.vgs-empty` bez własnej roli, wewnątrz istniejącej treści karty z `aria-live="polite"`. Żaden z nich nie ma `role="alert"`.
+- Wygląd: istniejące klasy (`vb22-error`, `vgs-empty`) i jedna nowa reguła w `vilda_home_reminders.css`: `#vhomePatientRemindersSlot p.vb22-error[data-reminders-unreadable]` dostaje `margin-inline: var(--vhr-overview-pad)`, czyli te same wcięcia boczne co wpisy karty pacjenta i treść jej nagłówka. Wcześniej ramka zdania sięgała krawędzi karty.
+
+*Znane ograniczenie.* Czytnik zwraca tylko identyfikatory pominiętych pacjentów, bez ich wpisów. Zdanie na Starcie Gabinetu liczy więc także pacjenta, którego jedynym pominiętym wpisem na dziś jest wizyta, czyli wpis, który trafiłby do „Dzisiejszych wizyt”, a nie do karty „Przypomnienia”. „Dzisiejsze wizyty” pokazują wtedy własny błąd („Nie udało się wczytać dzisiejszych wizyt.”), więc zdanie może wymienić pacjenta, którego brakujący wpis dotyczy wizyty. Tak samo liczony jest pacjent, którego jedyny pominięty wpis to inny wpis, którego karta „Przypomnienia” nie pokazuje (nieobecność, decyzja planu opieki).
+
+*Bez zmian.*
+
+- Dzwonek (`vilda_chrome.js`) — czytnik bez opcji: przy nieczytelnej kartotece dalej pokazuje `?` i „Nie udało się wczytać przypomnień…”, a ostatni pełny licznik zostaje. Częściowy odczyt w karcie nie przywraca dzwonka (`remBadgeRecover`) i nie wysyła nowego licznika (`Tr`), bo ścisły odczyt dzwonka znów by się nie udał.
+- Terminarz (`vilda_terminarz.js`) — czytnik bez opcji, zachowanie jak dotąd. Częściowy kalendarz mógłby ukryć zajęty termin.
+- „Dzisiejsze wizyty” na Starcie Gabinetu — gdy pominięty pacjent ma wpis w dzisiejszym zakresie, nadal „Nie udało się wczytać dzisiejszych wizyt.”, jak przy dotychczasowym błędzie.
+- Pełny arkusz przypomnień (dzwonek, „Pokaż wszystkie”, odświeżenie po akcji) korzysta z dawnego `listPatientNotesDueByDate`, które już wcześniej pomijało nieczytelną kartotekę bez komunikatu. Ta niespójność jest sprzed zmiany i pozostaje decyzją właściciela.
+- Wzory, progi, kategorie, terminy, statusy, zapis, synchronizacja i schemat danych.
+
+*Przypadki syntetyczne (fikcyjne konto i pacjenci).*
+
+- dwaj pacjenci z przypomnieniami, zniszczony szyfrogram nagłówka B → Start Gabinetu: przypomnienie A i „Nie udało się odczytać przypomnień 1 pacjenta.”; karta pacjenta A: wpisy A bez zdania; dzwonek: `data-state="error"`;
+- czytnik z opcją, zniszczony nagłówek → te same wiersze co dawne publiczne API, `unreadablePatientIds = [id B]`; zakres bez wpisów B na tym samym czytniku → `[]`;
+- czytnik bez opcji (dzwonek, Terminarz) → odczyt odrzucony jak dotąd;
+- zniszczony nagłówek + blokada / zmiana konta / anulowanie / `dispose` w trakcie odszyfrowania → odczyt odrzucony, bez wyniku częściowego;
+- nieczytelna treść notatki przy czytniku z opcją → odczyt odrzucony;
+- błąd IndexedDB przy pobraniu rekordu pacjenta, przy czytniku z opcją → odczyt odrzucony; błąd powstaje przed otwarciem nagłówka, więc nie dochodzi do nowego `catch`;
+- otwarcie nagłówka kończy się innym błędem niż `PATIENT_RECORD_INVALID` / `PATIENT_RECORD_UNBOUND` (fikcyjny `TypeError` albo błąd z kodem `PATIENT_RECORD_UPDATE_REQUIRED`), odczyt nadal bieżący → `listPatientNotesInRange` i `listPatientNotesDueByDate` odrzucają dokładnie ten błąd i nie zwracają wyniku; test nie przechodzi na mutancie, który przy opcji pomija każdy błąd nagłówka;
+- zniszczony nagłówek wybranego pacjenta A, który ma tylko własne przypomnienia → karta pacjenta A: zdanie „Nie udało się odczytać przypomnień 1 pacjenta.”, pusty licznik zamiast „0”, bez tekstu pustej listy; lewa i prawa krawędź zdania jak u wpisów i treści nagłówka (± 1 px) przy 390 i 1440 px, bez poziomego przewijania;
+- liczby 1, 2, 5, 22 → „1 pacjenta”, „2 pacjentów”, „5 pacjentów”, „22 pacjentów” (między liczbą a rzeczownikiem U+00A0).
+
+Testy: `tests/unit/calendar-read-context.test.mjs` (rzeczywisty sejf w pamięci), `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs` (łańcuch warstw sejfu), `tests/unit/reminders-read-state.test.mjs`, `tests/unit/home-reminders-patient-scope.test.mjs`, `tests/unit/home-reminders-auth-boundary.test.mjs` (funkcje produkcyjne wycięte przez AST), `tests/e2e/home-gabinet-directory.spec.mjs` (Start Gabinetu z atrapą sejfu), `tests/e2e/home-workspace-reminders-patient.spec.mjs` (rzeczywista aplikacja i zaszyfrowany fikcyjny sejf; test „the patient card names its own unreadable record with a blank count, inset like its entries” sprawdza licznik i geometrię zdania na karcie pacjenta; test „an existing encrypted account retains its due and future reminders when one archived record is unreadable” przechodzi bez zmian). Zmiana sejfu poza blokiem natywnym: `docs/ZRODLA_ARTEFAKTOW.md`, „Przypomnienia przy nieczytelnej kartotece jednego pacjenta”.
+
+Wpływ kliniczny: zmienia się to, co lekarz widzi na liście przypomnień — zamiast błędu całej listy widzi przypomnienia pozostałych pacjentów i zdanie o liczbie pacjentów, których przypomnień nie odczytano. Wymaga akceptacji właściciela.
+
 ### P-SZUKAJ-PREZENTACJA — zapisane wyniki i dawki zgodne z Notatkami (2026-11-01)
 
 **Zakres.** Pierwsza z czterech części naprawy Szukaj w Przypomnieniach po
@@ -22721,7 +22768,8 @@ składa czytelny moduł `VildaGhTerminarz`, osobna sekcja `vilda_gh_dawka_dane.j
 nowego wpisu w pamięci offline). Przeniesione 1:1 z karty:
 
 - **Wybór danych wizyty:** zgodność ostatniego punktu leczenia z kartą — ten sam preparat, program i dawka do
-  3 miejsc po przecinku w jednostce punktu (`punktZgodnyZKarta`); wizyta z punktu, z `ghPointId`, rodzajem punktu
+  3 miejsc po przecinku w jednostce punktu (`punktZgodnyZKarta`; od SW 1.1.723 także masa do 0,1 kg i dawka do
+  0,01 mg/d — P-GH-KONTROLA-DOWIAZANIE); wizyta z punktu, z `ghPointId`, rodzajem punktu
   i wiekiem punktu (`wizytaZPunktu`), albo z bieżącej karty, bez punktu (`wizytaZKarty`). Który punkt jest ostatni
   (wg wieku, P-GH-WZNOWIENIE część 2), nadal wybiera karta.
 - **Wpis** (`wpis`): tytuł „Leczenie rhGH” albo — dla Increlex i programu IGF-1 — „Leczenie IGF-1 (mekasermina)”
@@ -22807,6 +22855,42 @@ w zdaniu modułu („krótko” → „tuż”) czerwieni siatkę.
 **Przypadek `wejście → oczekiwany wynik`** (`tests/unit/gh-programy-dane.test.mjs`, dane fikcyjne): Omnitrope, 0,8 mg/d,
 0,029 mg/kg/d, 90 dni, 8 wkładów, kontrola 02/03/2027 → cztery numerowane linie, m.in. „3. Wydano lek na 90 dni
 (8 wkładów preparatu Omnitrope a 10 mg)”.
+
+## Teksty kalkulatora GH/IGF-1: wstrzyknięcia, wkłady, daty i notatka Terminarza (P-GH-TEKSTY, `gh_igf_therapy.js`, `vilda_gh_dawka.js`, `vilda_gh_opakowania.js`, 2026-12-07)
+
+**Co się zmieniło.** Same teksty kalkulatora „Leczenie hormonem wzrostu / IGF-1”, uzgodnione z właścicielem przy
+makiecie etapu 3. Liczby, dawki, daty, zaokrąglenia i zapis bez zmian.
+
+| Miejsce | Przed | Po |
+|---|---|---|
+| Tabela zapotrzebowania, Ngenla ponad limit jednego wstrzyknięcia | „39 iniekcji (3 na dawkę)” | „39 wstrzyknięć: dawka raz w tygodniu, w 3 wstrzyknięciach tego samego dnia” |
+| Tabela zapotrzebowania, Ngenla, jedno wstrzyknięcie na dawkę | „13 iniekcji” | „13 wstrzyknięć” |
+| Tabela zapotrzebowania, Omnitrope i Genotropin | „ampułek: 28; opakowań: 6 (po 5 ampułek)” | „wkładów: 28; opakowań: 6 (po 5 wkładów)” |
+| Zalecenia kopiowane dla pacjenta, somatotropina codziennie | „(4 ampułki preparatu Omnitrope a 10 mg)” | „(4 wkłady preparatu Omnitrope a 10 mg)” |
+| Daty w zaleceniach i w komunikacie startu Ngenla | „02.03.2027r.” | „02.03.2027 r.” (zwykła spacja, bo tekst idzie do schowka) |
+| Komunikat startu Ngenla | „Rozpocznij podawanie leku w niedziela (…)” | „Rozpocznij podawanie leku w niedzielę (…)” (biernik, „we wtorek”) |
+| Ostrzeżenie dawki Ngenla | „(u Ciebie: …)” | „(u pacjenta: …)” |
+| Notka pod tabelą zapotrzebowania | „… został lek. Wynik zaokrąglamy w górę.” | „… został lek.” |
+| Okno wizyty do Terminarza (2 komunikaty) | „(wiek, waga, wzrost)” | „(wiek, masa, wzrost)” |
+| Okno wizyty do Terminarza, uwaga o szyfrowaniu | „Liczba dawki trafia jawnie; nazwa preparatu, program i ghPointId są szyfrowane.” | „Dawka zapisuje się jawnie, a nazwa preparatu i program w postaci zaszyfrowanej.” |
+
+Pytanie właściciela (2026-12-07): „Ngenla jest podawana raz w tygodniu, więc jak może być napisane «co tydzień
+3 wstrzyknięcia»?”. Liczba w tabeli to dawki tygodniowe × wstrzyknięcia na dawkę (P-GH-INIEKCJE-ZALECENIA); nowy tekst
+mówi wprost, że to jedna dawka tygodniowa podana w kilku wstrzyknięciach tego samego dnia. Okres („Na 90 dni”) jest
+w etykiecie wiersza, więc tekst go nie powtarza. Słowo „wkład” bierze się z danych opakowań (`JEDNOSTKI` w
+`vilda_gh_opakowania_dane.js`, jak w ChPL i w notce pod tabelą). „Uzupełnij wagę” w komunikacie kalkulatora zostaje,
+bo pole DocPro nazywa się „Waga (kg)”. Zapisane wcześniej teksty wyniku (`supplyText` w rekordzie) się nie zmieniają.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana tekstu, bez zmiany liczb: liczba wkładów, wstrzykiwaczy, fiolek
+i wstrzyknięć, dawki, daty kontroli i zaokrąglenia są te same. Zmienia się brzmienie zaleceń kopiowanych dla pacjenta
+(„wkłady” zamiast „ampułki”, „r.” po spacji). Wymaga akceptacji właściciela jako zmiana tekstu zaleceń.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne): Ngenla 24 mg, 40 kg, 26,4 mg/tydz, 90 dni
+(`tests/unit/gh-dawka-podawana.test.mjs`, `E.iniekcje('Ngenla 24 mg', 26.4, 13)`) → „39 wstrzyknięć: dawka raz
+w tygodniu, w 3 wstrzyknięciach tego samego dnia”; Omnitrope 10 mg, 12 kg, 0,025 mg/kg/d
+(`tests/e2e/gh-opakowania-waznosc.spec.mjs`) → tabela „wkładów: 4”, zalecenie „Wydano lek na 90 dni (4 wkłady
+preparatu Omnitrope a 10 mg)”. Siatka kalkulatora (`tests/e2e/gh-kalkulator-siatka.spec.mjs`) ma odtworzony wzorzec;
+różnice wzorca dotyczą wyłącznie powyższych tekstów.
 
 ## Dawka zalecana Ngenla i dawka początkowa IGF-1 kalkulatora GH/IGF-1 jako dane (P-GH-DO-KARTY, etap 2, krok 3; `vilda_gh_dawka_dane.js` wersja 3, `gh_igf_therapy.js`, 2026-12-02)
 
@@ -35042,7 +35126,7 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 **Co jest.**
 - Aktywność: rzeczywiste wejście (mousedown, keydown, touchstart, scroll, pointerdown) w dowolnym dokumencie karty odświeża znacznik aktywności i licznik bezczynności wszystkich dokumentów tej karty — `VildaAuthUI.recordActivity` woła w pozostałych dokumentach drzewa ramek `recordPeerActivity` (odbiór bez dalszego rozsyłania i bez zapisu sesji). Zdarzenie wysłane skryptem (`isTrusted === false`) zostaje lokalne. Inne karty przeglądarki nie są sprzęgane. Limity bez zmian: 20 minut, tryb chmurowy 10 minut albo wybór z Ustawień, „zaufane urządzenie” 7 dni.
 - Strona w ramce bez czynnego własnego modułu konta (otwarta przed zalogowaniem: HOMA-IR, Steroidy, Cukrzyca, Materiały) przekazuje rzeczywiste wejście do dokumentu powłoki (`vilda_session_bridge.js`) — tylko dopóki karta ma zapis sesji sejfu; po końcu sesji karty wejście w panelu, który zaraz się przeładuje, niczego nie podtrzymuje.
-- Blokada z bezczynności i „Wyloguj się” obejmują w tym samym kroku wszystkie dokumenty karty; każdy przechodzi własną, dotychczasową obsługę blokady. Po blokadzie z bezczynności karta przechodzi na ekran logowania `index.html` (jak dotąd po blokadzie dokumentu powłoki i po „Wyloguj się”). Blokada ręczna rozpoczęta w panelu zostawia powłokę na dotychczasowej drodze (przeładowanie do własnego ekranu logowania).
+- Blokada z bezczynności i „Wyloguj się” obejmują w tym samym kroku wszystkie dokumenty karty; każdy przechodzi własną, dotychczasową obsługę blokady. Po blokadzie z bezczynności karta przechodzi na ekran logowania `index.html` (jak dotąd po blokadzie dokumentu powłoki i po „Wyloguj się”). *(Aktualizacja 2026-12-03, P-BLOKADA-POWLOKI: powłoka `app.html` przeładowuje się teraz na własnym adresie, na Starcie z ekranem logowania; na `index.html` przechodzą tylko samodzielne strony.)* Blokada ręczna rozpoczęta w panelu zostawia powłokę na dotychczasowej drodze (przeładowanie do własnego ekranu logowania).
 - Stan roboczy pacjenta jest po blokadzie czyszczony niezawodnie: przy każdej blokadzie w dokumencie, w którym się zaczęła — także bez formularza wizyty — oraz przy starcie zablokowanej strony, która zastała stan po zakończonej sesji (istniejący warunek `authNeedsCleanup`). Obejmuje sesje formularzy i stan modułów (`VildaPersistence.clearUserState`) oraz znaczniki wczytanego pacjenta; wykonuje się tylko wtedy, gdy karta nie ma zapisu sesji sejfu. Znacznik pacjenta panelu HOMA-IR (`vildaHomaIdentityRefV1`) jest opróżniany, a nie usuwany: pusty nie pasuje do żadnego pacjenta, więc panel nadal czyści swoje pola glukozy i insuliny, gdy zmieni się pacjent (bez znacznika panel ich nie czyści).
 - Bez zmian: tryb gościa i dane gościa przy logowaniu w powłoce, odświeżenie strony przy odblokowanym sejfie (pacjent i ocena pokwitania zostają), tryb chmurowy i jednorazowy (sprzątanie robi sejf), usuwanie konta, powiadomienia między kartami (`vilda_frame_sync.js`), `vilda_vault.js` (baza sejfu bez zmian), kolejność skryptów. Publiczne API: dochodzi `VildaAuthUI.recordPeerActivity`.
 
@@ -35058,7 +35142,34 @@ raporcie dla właściciela (bez zmian w kodzie synchronizacji w tym PR).
 
 **Wersje.** `vilda_auth_ui.js` 567 → 568 (8 stron), `vilda_session_bridge.js` 217 → 218 (22 strony), `vilda_chrome.js` 301 → 302 (22 strony; razem z listą w `vilda_session_bridge.js` wstrzykuje `vilda_auth_ui.js` z nowym `?v=`), wpisy precache (append-only), `SW_VERSION` 1.1.549 → 1.1.550 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` po scaleniu `origin/audyt` (`04fbc4f`). „Do decyzji”: brak. `vilda_vault.js` bez zmian (`node tools/check_clinical_workspace_boundary.mjs`: bez zmiany manifestów).
 
-**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; ekran logowania po blokadzie z bezczynności (teraz zawsze `index.html`, jak po „Wyloguj się”; pozostanie w powłoce wymagałoby zmiany nawigacji powłoki przy blokadzie — poza zakresem); dane gościa po „Zaloguj się” i odświeżeniu strony przed zalogowaniem (teraz czyszczone zawsze — patrz „Ograniczenia”; gdyby miały zostawać, to osobna zmiana z własnym testem); scalenie i wdrożenie.
+**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; ekran logowania po blokadzie z bezczynności (teraz zawsze `index.html`, jak po „Wyloguj się”; pozostanie w powłoce wymagałoby zmiany nawigacji powłoki przy blokadzie — poza zakresem); *(rozstrzygnięte 2026-12-03 — P-BLOKADA-POWLOKI: powłoka zostaje na swoim adresie)* dane gościa po „Zaloguj się” i odświeżeniu strony przed zalogowaniem (teraz czyszczone zawsze — patrz „Ograniczenia”; gdyby miały zostawać, to osobna zmiana z własnym testem); scalenie i wdrożenie.
+
+## Blokada w powłoce zostawia kartę w app.html (P-BLOKADA-POWLOKI, SW 1.1.701, `vilda_auth_ui.js` 598, 2026-12-03)
+
+**Zmiana kliniczna: NIE (zmiana funkcjonalna); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-03 („zrób poprawkę w osobnym PR”) po zgłoszeniu: w Szybkiej ścieżce po zapisaniu pacjenta zniknął przycisk „Dodaj wyniki badań”, bo „zamiast app.html#/start włącza się index.html”. Rozstrzyga otwarty punkt P-BEZCZYNNOSC-KARTA „ekran logowania po blokadzie z bezczynności”.
+
+**Co było.** Blokada z bezczynności (licznik dowolnego dokumentu karty) i „Wyloguj się” z menu powłoki przenosiły całą kartę z `app.html` na samodzielny `index.html` (`location.replace("index.html")` w obsłudze blokady modułu konta). Ekran logowania wyglądał tak samo, więc po zalogowaniu lekarz pracował w `index.html` bez powłoki. Tam nie ma paneli ani akcji, które jej wymagają: w pokwitowaniu Szybkiej ścieżki brakowało „Dodaj wyniki badań” (pokazywany tylko w powłoce — `docs/HOME_WORKSPACE_ROLLOUT.md`, „Informacja do wydania: wyniki badań z pokwitowania Szybkiej ścieżki”), a adres `app.html` wracał dopiero po ręcznym wejściu z zakładki lub ekranu początkowego.
+
+**Co jest.**
+- Dokument powłoki (dokument główny `app.html`: `VildaShell` albo klasa `vilda-shell-host`) przy blokadzie z bezczynności albo ręcznej przeładowuje się na własnym adresie z kotwicą `#/start`: najpierw `history.replaceState` (sama zmiana kotwicy nie tworzy nowego dokumentu), potem `location.reload()`. Start pokazuje ekran logowania jak dotąd `index.html`; po zalogowaniu Gabinet działa w powłoce, a pokwitowanie Szybkiej ścieżki ma „Następny pacjent”, „Skopiuj podsumowanie wyników”, „Dodaj wyniki badań”, „Otwórz kartę pacjenta”.
+- Zawsze Start, nie bieżący panel: część paneli (np. „Jednostki lab.”) działa bez konta i po przeładowaniu nie pokazałaby ekranu logowania.
+- Przeładowanie wymienia wszystkie dokumenty paneli, jak dotąd wyjście ze strony. Kolejność kroków blokady bez zmian: stan roboczy karty jest czyszczony, a pozostałe dokumenty karty blokowane (P-BEZCZYNNOSC-KARTA) przed przeładowaniem.
+- Blokada ręczna zaczęta w panelu — bez zmian: powłoka przeładowuje się po powiadomieniu (`VildaFrameSync.resync()`).
+- Samodzielne strony (każda strona otwarta poza powłoką) — bez zmian: blokada z bezczynności i ręczna prowadzą na `index.html`; `index.html` i `/` zostają na miejscu.
+- Bez zmian: inne powody blokady, tryb gościa, odświeżenie przy odblokowanym sejfie, P-PRZERWANA-PRACA (pytanie o niezapisaną wizytę po zalogowaniu działa w powłoce), `vilda_vault.js` (baza sejfu bez zmian), `vilda_shell.js`, kolejność skryptów i publiczne API.
+
+**Ograniczenia.** Przeładowanie zawsze otwiera Start — panel, w którym karta była przed blokadą, trzeba otworzyć ponownie (jak dotąd po przejściu na `index.html`). Niezapisany stan roboczy wizyty nie przetrwa blokady (jak dotąd). Karta otwarta wprost na `index.html` (np. z zakładki) nadal działa bez powłoki — to nie jest skutek blokady.
+
+**Walidacja.**
+- `tests/unit/blokada-powloki.test.mjs` (10 testów): produkcyjne `vildaShellHostDocument` i `vildaReloadShellAtStart` wycięte po nazwie — dokument powłoki (API powłoki albo klasa), samodzielna strona, panel w ramce, niedostępne okno główne; adres z kotwicą panelu, Startu i bez kotwicy → ten sam dokument na `#/start` i jedno przeładowanie, także gdy zmiana adresu jest odrzucona; przypięcie miejsca wywołania w obsłudze blokady i położenia pomocników w wycinku startu modułu konta.
+- `tests/e2e/blokada-powloki.spec.mjs` (3 testy, komputer) i `tests/e2e/blokada-powloki-mobile.spec.mjs` (1 test, telefon): prawdziwa powłoka, fikcyjne konto i fikcyjna pacjentka. Bezczynność przy otwartych „Jednostkach lab.” — żadna nawigacja dokumentu głównego poza `app.html`, ekran logowania na `#/start`, po zalogowaniu zapis Szybkiej ścieżki i pełna lista akcji pokwitowania z „Dodaj wyniki badań”; „Wyloguj się” w powłoce — `app.html#/start` z ekranem logowania; samodzielna strona (`notatki.html`) — bezczynność nadal prowadzi na `index.html`; telefon: bezczynność w trakcie Szybkiej ścieżki, po zalogowaniu „Dodaj wyniki badań”, bez poziomego przewijania.
+- Kontrola negatywna na kodzie sprzed zmiany (`origin/audyt` `ca696f9`, ten sam `vilda_auth_ui.js` co w `02d9eaa`): test jednostkowy nie startuje (brak funkcji); z 4 testów e2e 3 czerwone (bezczynność w powłoce na komputerze i telefonie, „Wyloguj się”), a test samodzielnej strony zielony także tam (pilnuje zachowanej drogi). Mutacja: cofnięte samo wywołanie w obsłudze blokady przy zachowanych pomocnikach — test jednostkowy czerwony (1 z 10, przypięcie okablowania).
+- Zaktualizowane asercje istniejących testów, które utrwalały przejście powłoki na `index.html` (przyczyna: ta decyzja właściciela; liczba asercji bez zmian albo większa): `tests/e2e/bezczynnosc-karta.spec.mjs` (blokada z licznika ukrytej ramki, „Wyloguj się”), `bezczynnosc-karta-przeplywy.spec.mjs` (gość → logowanie: powłoka już jest na ekranie logowania, bez ręcznego wejścia na `app.html`), `bezczynnosc-karta-zasieg.spec.mjs` (strona bez modułu konta: nowy dokument powłoki od razu na `#/homa` przez `replaceState` i przeładowanie; dwie karty), `home-gabinet-przerwana-praca.spec.mjs` (pytanie zamykane przez blokadę w powłoce; zamknięcie pytania przez sam moduł sprawdzane na samodzielnym `index.html`, jedynym miejscu, gdzie blokada nie przeładowuje strony), `sidebar-navigation-stability.spec.mjs` i `gabinet-wydajnosc-900.spec.mjs` (po blokadzie zamiast „brak paneli” — nowy dokument powłoki na `#/start`, w którym żaden sejf nie jest odblokowany; pozostałe asercje bez zmian). W `gabinet-wydajnosc-900` po zalogowaniu fikcyjny plan PRO ustawia ponownie nowy pomocnik `renewFictionalPlan` (`tests/support/centile-live-fixture.mjs`). Blokada ręczna usuwa zapamiętany plan (`VildaProAccess.invalidateCache` w obsłudze blokady, bez zmian), a dotąd odtwarzał go start świeżego dokumentu po `page.goto`. Przeładowana powłoka startuje przed zalogowaniem i po nim nie dostaje `vilda:session-changed`. Pierwszy przebieg CI tego PR był przez to czerwony; przyczynę odtworzyłem lokalnie. Aplikacji to nie dotyczy: dostęp PRO opiera się na podpisanym tokenie, którego blokada nie usuwa. Wspólne odczyty `shellDocument` i `expectShellSignIn` w `tests/support/bezczynnosc-karta.mjs` (nowy dokument rozpoznawany po znaczniku okna, nie po `performance.timeOrigin`, który zegar testów `test-czas.mjs` podaje taki sam w każdym dokumencie).
+- Przebiegi lokalne (Chromium, projekty `desktop-chromium` i `mobile-chromium`) przed scaleniem `origin/audyt` (`ca696f9`): nowe testy 4/4; `bezczynnosc-karta*`, `home-gabinet-przerwana-praca`, `blokada-powloki*` 33/33; test blokady w `sidebar-navigation-stability` 1/1. Po scaleniu `origin/audyt` (`02d9eaa`) i nadaniu wersji `npm test`: 1046 plików, 35 157 testów zielonych (17 pominiętych), lint, składnia i testy PRO czyste.
+
+**Wersje.** `vilda_auth_ui.js` 597 → 598, `vilda_chrome.js` 386 → 387 i `vilda_session_bridge.js` 295 → 296 (oba wstrzykują `vilda_auth_ui.js` z nowym `?v=`), strony ładujące te pliki, wpisy precache (append-only), `SW_VERSION` 1.1.700 → 1.1.701 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` po scaleniu `origin/audyt` (`e099807`, po #1210). „Do decyzji”: brak. Warstwa bieżąca łańcucha dowodowego Karty (`tests/fixtures/current-auth-delta.json`) odtworzona przez `node tools/clinical-audit-auth-delta.mjs --write`; pakiet wizyt bez zmian. `vilda_vault.js` bez zmian.
+
+**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
 
 ## Tryb chmurowy: teksty zgodne z tym, co zostaje na komputerze (P-CHMURA-OPIS, SW 1.1.385, `vilda_vault.js` 227, `vilda_auth_ui.js` 507, `vilda_chrome.js` 175, 2026-10-26)
 
@@ -37100,6 +37211,402 @@ względem `audyt` `ae26e072`.
 
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
 ustalenia 1 i 2 w `vilda_advanced_growth.js`.
+
+## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.702, `vilda_shell.js` 104, `vilda_chrome.js` 388, `ios26-ui.js` 50, 2026-12-05)
+
+**Zmiana kliniczna: NIE (zmiana funkcjonalna: nawigacja); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, sejf, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-05 („2a”: przekierować każdego, kto otwiera stronę główną; „3a”: zastąpić przełącznik „Szybki dock (wersja testowa)” przełącznikiem „Otwieraj stronę główną w powłoce aplikacji”, po makiecie) po pytaniu: „jak wejdę na stronę …/vilda-calc/index.html i się zaloguję i kliknę na Szybka ścieżka … to nadal jestem na stronie index.html — tak ma być? kiedy się włącza ta powłoka?”.
+
+**Co było.** Powłoka `app.html` otwierała się z ekranu początkowego (`start_url` `app.html#/start` w `manifest.json`), z menu bocznego (przekazanie do powłoki w `vilda_chrome.js`) i z docka. Wejście z zakładki albo wpisanego adresu (adres katalogu, `index.html`) zostawiało samodzielną stronę główną: bez paneli i bez „Dodaj wyniki badań” w pokwitowaniu Szybkiej ścieżki (`docs/HOME_WORKSPACE_ROLLOUT.md`, „Informacja do wydania: wyniki badań z pokwitowania Szybkiej ścieżki”).
+
+**Co jest.**
+- `index.html`: synchroniczny skrypt `<script data-vilda-shell-default>` w `<head>`, trzeci po `data-vilda-home-entry` i `data-vilda-frame-access`, przed analityką i resztą strony; wyłącznie ASCII. Jedna decyzja, bez nasłuchów: `location.replace('app.html#/start')` — jeden dodatkowy dokument, bez wpisu `index.html` w historii („Wstecz” wraca na stronę sprzed wejścia). Przekierowanie tylko wtedy, gdy spełnione są wszystkie warunki:
+  - okno główne (panel Start `index.html?embedded=1` i każda inna ramka zostają);
+  - `http:` albo `https:`, adres katalogu albo `index.html`, bez zapytania i bez kotwicy (`#gabinet`, powrót z wyszukiwania, debug);
+  - nie robot wyszukiwarki ani podglądu linku (`navigator.userAgent`: Googlebot i pozostałe narzędzia Google, Bingbot, Applebot, DuckDuckBot, YandexBot, Baiduspider, PetalBot, SeznamBot, Slurp, podglądy Facebooka, X, LinkedIn, Slacka i Discorda) — decyzja właściciela z 2026-12-07 (wariant a). Robot widzi kanoniczną stronę główną z opisem i `robots`; zwykłe przeglądarki, także telefony z „bot” w nazwie modelu (np. CUBOT), przechodzą;
+  - zwykła nawigacja — nie „Wstecz”/„Dalej”, nie przeładowanie — i wpis historii bez stanu;
+  - przeglądarka online;
+  - stronę podała sieć albo service worker, który zna tę zmianę (znak `data-vilda-shell-worker`, niżej);
+  - powłoka nie jest wyłączona awaryjnie (`localStorage` `vilda-spa-shell-v1` = `off`, ten sam klucz co przekazanie z menu i dock);
+  - ani to urządzenie (Ustawienia: `localStorage` `vilda-start-shell-v1` = `off`), ani ta karta (`?standalone=1` zapisuje ten klucz w `sessionStorage`) nie wybrały samodzielnej strony;
+  - nie przeglądarka sterowana automatem (`navigator.webdriver`), chyba że test włączył zmianę (`vilda-start-shell-v1` = `on`; `TESTING.md`);
+  - bezpiecznik: przekierowanie stawia w `sessionStorage` `vilda-start-shell-boot-v1`, a zdejmuje go `vilda_shell.js` po starcie powłoki. Gdy znacznik został (powłoka nie wystartowała), kolejne wejście w tej karcie zostaje na `index.html`.
+  Każdy wyjątek (zablokowana pamięć, nietypowy host) — strona zostaje. Skrypt nie czyta sejfu, PRO ani synchronizacji.
+- Pętla niemożliwa: `app.html` przy starcie nie przechodzi na `index.html`, a bezpiecznik zatrzymuje kolejną próbę po nieudanym starcie. Zagnieżdżenie niemożliwe: panel Start jest w ramce.
+- `service-worker-kalorii.js`: `/app.html` w `CORE_SHELL_URLS` (wymagany przy instalacji jak `index.html`; zostaje też w `OPTIONAL_DOCUMENTS`, więc `DOCUMENT_PATHS` bez zmian). `homeNavigationResponse` dopisuje znak `data-vilda-shell-worker` tylko w `index.html` (`ROOT_DOCUMENT`). Strona podana przez starszego workera, który nie gwarantuje `app.html` w pamięci, nie ma znaku i zostaje na miejscu; po aktualizacji workera przekierowanie działa.
+- „Start” w menu bocznym samodzielnej strony (`vilda_chrome.js`, przekazanie do powłoki) i w dolnym docku (`ios26-ui.js`) idzie za tym samym wyborem: przy `vilda-start-shell-v1` = `off` (urządzenie albo karta) link zostaje na `index.html`, który wtedy zostaje samodzielny. Menu czyta wybór przy każdym kliknięciu; dock — przy budowie i ponownie przy każdym użyciu „Start” (dotknięcie, kliknięcie, fokus, środkowy przycisk, menu kontekstowe), po powrocie na stronę z historii i po zmianie w innej karcie, więc wyłączenie w Ustawieniach działa od razu, bez przeładowania. Bez tego wyboru — bez zmian: menu i dock otwierają `app.html#/start`. W samej powłoce „Start” w docku przy wyborze samodzielnej strony wskazuje `index.html`, a powłoka przejmuje ten link jak dotąd i przełącza na panel Start. Pozostałe narzędzia zachowują przekazanie do powłoki; awaryjny klucz `vilda-spa-shell-v1` działa jak dotąd.
+- `vilda_shell.js`: „Otwórz bezpośrednio” na ekranie błędu panelu Start otwiera `index.html?standalone=1` (sam `index.html` odesłałby kartę z powrotem do powłoki); po starcie powłoki zdejmuje znacznik bezpiecznika.
+- `ustawienia.html`, sekcja „Nawigacja” (dawniej „Nawigacja mobilna” z chipem „Mobile” i pozycją „Mobile” w bocznej nawigacji Ustawień; teraz „Nawigacja” w obu miejscach, ikona `navigation`, bez chipu): przełącznik „Otwieraj stronę główną w powłoce aplikacji” zamiast „Szybki dock (wersja testowa)”, który zapisywał `on`, a czytane było tylko `off`. Domyślnie włączony i niczego nie zapisuje; wyłączenie zapisuje `off` na tym urządzeniu. Opis pod przełącznikiem (adres, zakładka, „Start” w menu i docku); przypis sekcji: dock i strzałka dotyczą telefonu, tabletu i wąskiego okna, otwieranie strony głównej w powłoce — każdego urządzenia. Awaryjny klucz powłoki (`vilda-spa-shell-v1`) zostaje poza Ustawieniami. Makieta (komputer i telefon, przed i po) przekazana właścicielowi 2026-12-05. Podgląd design systemu `SettingItem` i jego README zaktualizowane (trzeci wiersz podglądu nadal pokazuje stan zablokowany).
+- `app.html`: ikony (`apple-touch-icon`, ikony karty) i nazwa `apple-mobile-web-app-title` jak w `index.html`, adresami względnymi — stronę dodaje się teraz do ekranu początkowego zwykle z powłoki. Pasek stanu i kolor motywu powłoki bez zmian.
+
+**Ograniczenia.**
+- Pierwsze wejście pobiera jeden dodatkowy dokument HTML (`index.html` przerwany w `<head>`, potem `app.html`).
+- Samodzielna strona główna zostaje offline, po stronie podanej przez starszego workera (do jego aktualizacji), w plikach lokalnych (`file:`), w ramce (w tym podgląd eksportu `tools/home-preview`) i po nieudanym starcie powłoki w tej karcie.
+- Inne strony otwarte wprost (np. `terminarz.html` z zakładki) — bez zmian, zostają samodzielne.
+- Drogi, które z samodzielnej strony przechodzą na sam `index.html`, kończą teraz w powłoce, na panelu Start: wybór pacjenta z „Pacjenci” (zaszyfrowany zamiar wczytania przejmuje panel Start), usunięcie konta i blokada samodzielnej strony (Start z ekranem logowania). Wybór pacjenta w powłoce sprawdza test e2e (niżej); pozostałe istniejące testy e2e tych dróg działają pod bramką automatu, czyli na samodzielnej stronie.
+- Wybór w Ustawieniach dotyczy tylko tego urządzenia i tej przeglądarki (`localStorage`).
+- Wyszukiwarki (decyzja właściciela z 2026-12-07, wariant a): znane roboty wyszukiwarek i podglądów linków zostają na `index.html`, stronie kanonicznej (`https://wagaiwzrost.pl/`, `robots: index, follow`); `app.html` nie ma opisu, adresu kanonicznego ani `robots`. Lista rozpoznaje roboty po nazwie w `User-Agent`; robot spoza listy, który wykonuje JavaScript, przejdzie do powłoki jak przeglądarka.
+
+**Walidacja.**
+- `tests/unit/powloka-domyslna.test.mjs` (45 testów): skrypt wycięty z `index.html` i wykonany w `vm` z atrapą okna — przekierowanie dla `/`, `/index.html`, `/vilda-calc/`, `/vilda-calc/index.html` i `127.0.0.1` (z `replace`, bez wpisu w historii, ze znacznikiem bezpiecznika); 17 przypadków „zostaje” plus 7 robotów (Googlebot na telefonie i komputerze, Search Console, Bingbot, Applebot, YandexBot, podgląd Facebooka); 3 przeglądarki ludzi, w tym telefon CUBOT, przechodzą (inna strona, `index.htm`, `file:`, ramka, zapytanie, kotwica, „Wstecz/Dalej”, przeładowanie, stan historii, offline, stary worker, wyłączona powłoka, wybór urządzenia, wybór karty, automat, bezpiecznik, zablokowana pamięć); `?standalone=1` pamiętane tylko w karcie; worker ze znakiem i brak workera; zgoda testu. Położenie skryptu (trzeci w `<head>`, tylko w `index.html`), samo ASCII, brak nasłuchów i odczytów sejfu/PRO/synchronizacji. Worker: `/app.html` w rdzeniu i w `DOCUMENT_PATHS`, znak tylko w `index.html`, a pomocnik testów offline (`tests/support/worker-navigation-bytes.mjs`) oczekuje tych samych bajtów co `homeNavigationResponse`. `vilda_shell.js`: „Otwórz bezpośrednio” i zdjęcie bezpiecznika po starcie. „Start” w menu (`vilda_chrome.js`) i w docku (`ios26-ui.js`): łatka czyta oba miejsca wyboru i dotyczy tylko Startu; dock czyta wybór ponownie przy użyciu linku, po `pageshow` i zdarzeniu `storage`. Ustawienia: skrypt przełącznika wykonany w `vm` — domyślnie włączony, `off` po wyłączeniu, nic po włączeniu, klucz awaryjny nietknięty.
+- `tests/e2e/powloka-domyslna.spec.mjs` (10 testów, komputer) i `tests/e2e/powloka-domyslna-mobile.spec.mjs` (2, telefon), prawdziwa powłoka, fikcyjne konto i fikcyjna pacjentka: bez zgody testu automat zostaje na `index.html`; Googlebot (`User-Agent`) zostaje na `index.html` z adresem kanonicznym także po zgodzie testu, jednym dokumentem (bez zmiany w `index.html` test czerwony); `/` i `/index.html` → `app.html#/start` dokładnie dwoma dokumentami głównymi, bezpiecznik zdjęty, panel Start na `index.html?embedded=1`, „Wstecz” wraca na stronę sprzed wejścia; zostaje przy `?standalone=1` (także przy kolejnym wejściu w karcie), `#gabinet` (jeden dokument) i wyłączonej powłoce; przeładowanie zostaje; bezpiecznik — przy zablokowanym `vilda_shell.js` karta trafia do `app.html` ze znacznikiem, a następne wejście zostaje na `index.html` jednym dokumentem; Ustawienia — „Nawigacja” w bocznej nawigacji i w nagłówku sekcji, przełącznik domyślnie włączony, „Start” w menu bocznym otwiera powłokę, a po wyłączeniu `index.html` jednym dokumentem, `/` i `/index.html` zostają; scenariusz właściciela — nowa karta, `index.html`, logowanie w powłoce, zapis Szybkiej ścieżki i „Dodaj wyniki badań” w pokwitowaniu; wybór pacjenta B w „Pacjenci” na samodzielnych Notatkach (wczytany A) — `index.html` i `app.html` dwoma dokumentami, panel Start wczytuje B (`vildaCurrentPatientId`, `lastLoadedData`, sesja główna, pole nazwiska), zamiar wczytania zdjęty, zapisane rekordy A i B bez zmian; telefon — Start w powłoce, zalogowany, bez poziomego przewijania, oraz „Start” w docku samodzielnej strony: `app.html#/start`; po wyłączeniu przełącznika w tych samych Ustawieniach dotknięcie „Start” bez przeładowania otwiera `index.html` jednym dokumentem, a na tej samodzielnej stronie „Start” w docku to `index.html` oznaczony jako bieżąca strona; strona zbudowana po zmianie pokazuje `index.html`, a pozostałe pozycje docka dalej prowadzą do powłoki. Przebieg lokalny (Chromium, `desktop-chromium` i `mobile-chromium`) razem z testami offline Klirensu (pH/DZM, Ca/Cit, KTV), `home-entry-rollout`, `powloka-odnosniki-nowe-karty`, `powloka-wskazanie-kliniczne`, `compact-start-footer`, `baza-pacjentow-nawigacja` i `dymki-mobile`: 51 z 53. Dwa czerwone (`home-entry-rollout.spec.mjs:50`, wycofanie do `b401713f` kończy się zablokowanym sejfem; `powloka-wskazanie-kliniczne.spec.mjs:116`, powłoka nie pobiera panelu lab przed kliknięciem baneru) padają identycznie na czystym `origin/audyt` (`5d6fcef`) i w nocnym pełnym przebiegu CI na `audyt` (`3d09ddf2`, 2026-12-05) — nie wynikają z tej zmiany. Po poprawce docka (odczyt przy użyciu) drugi przebieg lokalny: `powloka-domyslna` (komputer i telefon), `ustawienia-nawigacja`, `sidebar-navigation-stability`, `menu-motion-mobile`, `przypomnienia-karta-okno-dock`, `powloka-menu-focus-mobile`, `ui-intent-native-producers` i `klirens-ph-dzm-offline` — 56 z 57. Czerwony `ui-intent-native-producers.spec.mjs:123` pada identycznie na czystym `origin/audyt`: lokalny Chromium podaje przy pominiętym przejściu widoku komunikat „Transition was skipped. skipTransition() called”, a test oczekuje „Transition was skipped”.
+- Kontrola negatywna: test jednostkowy na `index.html` z `origin/audyt` nie znajduje skryptu. Testy e2e z `index.html` z `origin/audyt` (reszta zmian bez zmian): 6 z 9 pierwotnych testów czerwonych; zielone zostają 3, które pilnują zachowanych dróg (automat bez zgody, przeładowanie, wyłączony przełącznik). Mutacje łatek „Start”: bez łatki w `vilda_chrome.js` test Ustawień czerwony (menu po wyłączeniu nadal otwiera powłokę); bez odczytu przy użyciu „Start” w docku test telefonu czerwony (dotknięcie po wyłączeniu otwiera powłokę); bez odczytu przy budowie docka test telefonu czerwony („Start” na samodzielnej stronie głównej nie jest bieżącą stroną).
+- Zaktualizowane asercje istniejących testów (przyczyna: `/app.html` celowo w rdzeniu i w `OPTIONAL_DOCUMENTS`; znak workera w `index.html`): `tests/unit/sw-precache-stron.test.mjs` — kolejka opcjonalna zaczyna się od dokumentów spoza rdzenia; `tests/support/worker-navigation-bytes.mjs` — oczekiwane bajty `index.html` podanego przez worker zawierają też znak `data-vilda-shell-worker`; pozostałe asercje bez zmian.
+- Design system: `npm run design-system -- --strict` i kontrola podglądu `SettingItem` bez uwag.
+
+**Wersje.** `vilda_shell.js` 103 → 104 (+ `app.html`), `vilda_chrome.js` 387 → 388, `ios26-ui.js` 49 → 50, `vilda_gh_therapy_resource_audit.js` 39 → 40 (zawiera odwołanie do `ios26-ui.js`), wpisy precache (append-only), `SW_VERSION` 1.1.701 → 1.1.702 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `vilda_smoke_tests.js`, `tests/fixtures/wersje-zasobow.json` — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`15ed122`, po scaleniu #1210 i #1190).
+
+**Decyzje właściciela z 2026-12-07.** Wyszukiwarki: wariant a (pomijanie znanych robotów, wyżej); nowe wzorce zrzutów Ustawień (sekcja „Nawigacja”, +16 px) zaakceptowane i zapisane workflowem „Odśwież wzorce wyglądu” w `83ed126` z przebiegu „Wygląd” dla `3b292da` (4 zrzuty z komputera: `ustawienia--jasny`, `--szklo-4`, `--kontrast-2`, `--ciemne-tlo-1`; 2992 → 3008 i 3040 → 3056 px; pozostałe strony i telefon bez różnic). **Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
+
+## „Wychodzę” w DocPro i ikony stron zostają w aplikacji (P-WYJSCIE-W-APLIKACJI, SW 1.1.700, `vilda_professional_module.js` 17, 2026-12-05)
+
+**Zmiana kliniczna: NIE.** Nawigacja i adresy plików; obliczenia, progi i treść DocPro bez zmian.
+
+**Objaw.** Aplikacja działa na GitHub Pages pod `https://vildaclinic.github.io/vilda-calc/`. Dwa miejsca używały ścieżek od korzenia serwera, które wychodzą poza `/vilda-calc/`:
+
+1. „Wychodzę” w oknie potwierdzenia lekarza w DocPro (`#professionalExitBtn`) przechodziło na `/`, czyli na `https://vildaclinic.github.io/`. Samodzielny DocPro opuszczał aplikację. W powłoce `app.html` na `/` przechodziła sama ramka panelu DocPro, więc panel opuszczał swój dokument.
+2. Ikony kart przeglądarki i ekranu początkowego iOS (`rel="icon"`, `apple-touch-icon`, `msapplication-TileImage`) w `index.html`, `docpro.html`, `kalkulator-klirens.html`, `przelicznik-jednostek.html` i `steroidy.html` wskazywały `/pwa-icons/…`. Pod `/vilda-calc/` te adresy nie należą do aplikacji. `przelicznik-jednostek.html` pokazywał też `<img src="/pwa-icons/icon-48x48.png">` w treści strony. Manifest od dawna używa `./pwa-icons/…`.
+
+**Zmiana.**
+
+- „Wychodzę” w panelu powłoki przełącza powłokę na Start (`VildaShell.navigate("start", …)`, jak marka w `vilda_chrome.js`; awaryjnie `#/start` w adresie powłoki). Okno potwierdzenia zostaje otwarte w DocPro, więc po powrocie aplikacja pyta ponownie, jak dotąd po ponownym wejściu na stronę. Samodzielny DocPro przechodzi na `index.html` adresem względnym.
+- Ikony i obraz w treści wskazują `pwa-icons/…` względnie. Działa to i pod `/vilda-calc/`, i na hostingu z korzenia.
+
+**Poza zakresem.** `cukrzyca.html` odtwarza film `/videos/przelicznik_doposilkowy.mp4`, którego nie ma w repozytorium; ścieżki nie zmieniono, bo względna też nie wskazałaby istniejącego pliku.
+
+**Testy.** `tests/unit/sciezki-wzgledne.test.mjs` (3): żadna strona nie wskazuje pliku istniejącego w repozytorium przez korzeń serwera; ikony względne; „Wychodzę” w powłoce przełącza na Start przed jakąkolwiek nawigacją ramki, a samodzielnie idzie na `index.html`. Na kodzie sprzed zmiany wszystkie 3 są czerwone. `tests/e2e/docpro-wychodze.spec.mjs` (2): samodzielny DocPro kończy na `/index.html`; w powłoce adres to `app.html#/start`, ramka DocPro zostaje na swoim dokumencie bez nawigacji, a po powrocie okno potwierdzenia jest widoczne i „Potwierdzam” je zamyka. Przebieg lokalny (Chromium, `desktop-chromium`): 2/2 zielone.
+
+**Związek z innymi PR.** Samodzielny DocPro po „Wychodzę” trafia na `index.html`; gdy wejdzie też P-POWLOKA-DOMYSLNA (strona główna otwiera się w powłoce), ten adres przejdzie dalej do `app.html#/start`. Ten PR i równoległe P-BLOKADA-POWLOKI oraz P-POWLOKA-DOMYSLNA nadają tę samą kolejną `SW_VERSION` — PR scalany później scala `audyt` i ponownie uruchamia `npm run podbij-wersje`.
+
+**Wersje.** `vilda_professional_module.js` 16 → 17, strony ładujące go i zmienione strony HTML w pamięci SW, wpis precache (append-only), `SW_VERSION` 1.1.699 → 1.1.700 — nadane przez `npm run podbij-wersje` względem `origin/audyt` (`72e6c2a`, po scaleniu #1220).
+
+**Co pozostaje decyzją właściciela.** Potwierdzenie klasyfikacji; scalenie i wdrożenie.
+
+## Zmiana pacjenta przy otwartej wizycie: jedno okno zakończenia, „Wizyta w toku” na Starcie, pacjent w nagłówku telefonu (P-WIZYTA-ZMIANA-PACJENTA, SW 1.1.706, 2026-12-07)
+
+**Zmiana kliniczna: NIE.** Nawigacja, okna i prezentacja otwartej karty. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Wiek w nagłówku liczy istniejąca funkcja `VildaDobAge.ageFromDobISO` (pełne ukończone miesiące); nowe są tylko jego dwa zapisy słowne.
+
+**Zgłoszenie (2026-12-07).** Na telefonie lekarz nie widział, czyja karta jest otwarta; desktop pokazywał to tylko w pasku bocznym. Przy otwartej wizycie można było wrócić na Start i wczytać kolejnego pacjenta, a pytanie dotyczyło jedynie niezapisanych danych formularza. Zasady dokumentacji medycznej (`docs/clinical/EDM_AGENT_GUIDE.md`): jednoznaczna identyfikacja pacjenta przy każdym wpisie i jeden otwarty kontekst wpisu.
+
+**Decyzje właściciela (2026-12-07, makiety T0–T6 i E0–E3).** 1) Zmiana pacjenta przy otwartej wizycie zawsze wymaga jej zakończenia, jednym oknem. 2) Rejestracja nowej osoby nadal odkłada wizytę, z paskiem „Wizyta czeka w tle” i kartą „Wizyta w toku” na Starcie. 3) Nagłówek telefonu: imię, inicjał nazwiska i wiek; pełne dane w okienku. A) Wiek: od 2 lat „13 l.”, poniżej 2 lat „18 mies.”, poniżej miesiąca „3 tyg.”. B) „Zakończ wizytę” także w okienku nagłówka. C) Godzina otwarcia wizyty („otwarta od 10:42”). D) Desktop: wystarczy pasek boczny (bez pigułki w nagłówku).
+
+**Zmiana.**
+
+- `vilda_unsaved_guard.js`: wariant okna dla `reason: "load"` z opisem otwartej wizyty (`openVisit`). Karty „Teraz otwarta” i „Otworzysz”, stan wizyty („Zapisano”, „Pusty szkic”, „Niezapisane zmiany”), „Wróć do wizyty”, na telefonie arkusz u dołu ekranu zasłaniający dolne menu. Odrzucenie i zapis idą dotychczasową drogą strażnika (`startOwnSave` → `saveUserDataWithReceipt`).
+- `vilda_home_encounter.js`: `describeVisitSwitch` opisuje otwartą wizytę (nowa albo edycja innej osoby niż wybierana) dla strażnika; `openedAtISO` — godzina otwarcia, tylko w stanie roboczym i w intencji sesji karty (`vilda_ui_intents.js`), bez zapisu do wizyty.
+- `vilda_home_gabinet.js`, `vilda_shell.js`: Gabinet, baza pacjentów powłoki i „Szybka ścieżka” przekazują opis wizyty; panel źródłowy pyta raz (`visitEnd`), więc Start nie pyta drugi raz. `getHeaderPatient` (dane pigułki) wymaga potwierdzonej otwartej karty tego konta.
+- `vilda_home_gabinet_start.js`: karta „Wizyta w toku” / „Otwarta karta” nad kafelkami Startu. `vilda_home_gabinet.js`: pasek „Wizyta czeka w tle” nad rejestracją.
+- `vilda_chrome.js`: pigułka telefonu w dwóch liniach, okienko z danymi pacjenta i otwartą wizytą („Wróć do wizyty”, „Zakończ wizytę” — ta sama akcja co w nagłówku wizyty), wiek i data urodzenia pod nazwiskiem w pasku bocznym. `vilda_dob_age.js`: `describeAgeShort`, `describeAgeLabel`.
+
+**Poza zakresem / różnice z makietą.** Brak ustawienia ukrywania nazwiska („A. P.”) — nie istnieje w aplikacji. Pigułka nie pokazuje „Brak pacjenta” (bez pacjenta jest ukryta jak dotąd). Zamiast listy niezapisanych pól (E3) — ogólny stan „Niezapisane zmiany”. Poniżej tygodnia wiek w dniach. W DocPro, gdy DocPro zapisuje wizytę, okienko nie kończy wizyty (podpowiada zakładkę Start). Pusty szkic: „Zakończ wizytę” na Starcie i w okienku jest nieaktywne z tym samym wyjaśnieniem co w nagłówku wizyty. Nota rejestracji stoi nad formularzem, nie przy przycisku (formularz należy do `vilda_auth_ui.js`, bez zmian).
+
+**Testy.** `tests/e2e/wizyta-zmiana-pacjenta.spec.mjs` (6): zapisana wizyta — „Anuluj” nic nie zmienia, „Zakończ wizytę i przejdź” bez nowego zapisu; pusty szkic — „Wróć do wizyty”, potem „Zamknij szkic i przejdź”; tylko odczyt bez pytania; „Szybka ścieżka”; karta na Starcie (oba tryby) i wiek w pasku bocznym; pasek rejestracji. `tests/e2e/wizyta-zmiana-pacjenta-mobile.spec.mjs` (1): pigułka, okienko, arkusz nad ukrytym dolnym menu. `tests/unit/wiek-naglowek-pacjenta.test.mjs` (5) i `tests/unit/ui-intents.test.mjs`. Zaktualizowane oczekiwania: `home-gabinet-navigation`, `header-patient-status`, `header-patient-status-offline` (pigułka po zimnym starcie offline pokazuje pacjenta i stan wizyty), `header-search-menu` i `sidebar-clear` (linia wieku w pasku bocznym ma 14 px jak pozostałe podpisy), `visit-save-delivery-status`, `patient-load-menu-stability`, `home-gabinet-visit-trash` (wybór Beaty po edycji wizyty Antoniego kończy ją jawnie); `home-gabinet-gh-punkty-edycja` (3 testy zmiany pacjenta przy niezapisanej wizycie: „Odrzuć zmiany i przejdź” albo „Zapisz, zakończ wizytę i przejdź” zamiast „Zapisać zmiany przed wczytaniem?”) i `chart-pdf-patient-switch` (to samo okno, „Anuluj”); pomocniki `tests/support/gabinet-visit-navigation.mjs` i `gh-punkty-karta-r3.mjs` odpowiadają na nowe okno tak jak na dotychczasowe (zakończenie bez zapisu albo zapis), a `choosePatient` z `gabinet-patient-fixture.mjs` tylko wtedy, gdy test poda nazwę przycisku (`endOpenVisit`). Fikstura `openFictionalClearAccount` (`tests/support/clear-current-state-fixture.mjs`) odpowiada kontu PRO na `/entitlement` kodem 503 zamiast wiążącego „free”: „free” cofało fikcyjny plan w trakcie testu (`fetchPlan` → `clearToken`), a Start w spoczynku przeładowywał stronę. Przez to `sidebar-clear.spec.mjs` padał także na `audyt` (Klirens zawsze, Start i DocPro bez powłoki niestabilnie). Konta bez PRO nadal dostają „free”.
+
+**Wersje.** vilda_chrome.css 69, vilda_chrome.js 390, vilda_dob_age.js 17, vilda_home_encounter.js 20, vilda_home_gabinet_start.css 14, vilda_home_gabinet_start.js 22, vilda_home_gabinet.css 23, vilda_home_gabinet.js 41, vilda_session_bridge.js 298, vilda_shell.js 105, vilda_ui_intents.js 6, vilda_unsaved_guard.js 18; SW 1.1.705 → 1.1.706.
+
+**Co pozostaje decyzją właściciela.** Odbiór wyglądu na urządzeniu; różnice z makietą wyżej; scalenie i wdrożenie.
+
+**Uzupełnienie (2026-12-08, test K10a).** Lekarz wybiera inną osobę w bazie pacjentów otwartej w DocPro, a na Starcie jest otwarta wizyta z niezapisanymi zmianami. DocPro pyta oknem „Zakończ wizytę, zanim otworzysz innego pacjenta” (obie osoby: „Teraz otwarta” i „Otworzysz”). Do SW 1.1.714 po „Odrzuć zmiany i przejdź” Start pytał jeszcze raz, dawnym oknem „Zapisać zmiany przed wczytaniem?”, o tę samą osobę. Odpowiedź DocPro kończyła wizytę, ale nie niosła odrzucenia, więc `guardLeave` w `vilda_home_encounter.js` chronił niezapisane zmiany drugim pytaniem. „Zapisz i wczytaj” w tym drugim oknie zapisywało wizytę wbrew odrzuceniu wybranemu w DocPro (na fikcyjnym sejfie wpis osoby A: 1 → 2). To samo działo się bez otwartego okna punktu GH. Ścieżka zapisu („Zapisz, zakończ wizytę i przejdź”) działała dobrze: zapis raz, bez drugiego pytania. Bez otwartej wizyty pola DocPro są zablokowane, więc tam przypadek nie występuje.
+
+**Decyzja właściciela (2026-12-08): Start przyjmuje odpowiedź DocPro bez drugiego pytania. Odrzucenie odrzuca, zapis zapisuje.** Poprawka (SW 1.1.714):
+- `vilda_unsaved_guard.js`: przycisk odrzucenia wywołuje opcjonalne `onDiscard` i przekazuje, co okno nazwało do odrzucenia: `changes` (niezapisane zmiany) i `clcr` (niezapisany wynik Klirensu). Bez `onDiscard` zachowanie jak dotąd.
+- `vilda_shell.js` (`Sn_homePatient`): odrzucenie w oknie panelu źródłowego trafia do opisu wizyty ze Startu (`confirmDiscard`). Potem przejście jak dotąd.
+- `vilda_home_encounter.js`: `describeVisitSwitch` zapamiętuje stan zapisu Startu z chwili pytania. `confirmDiscard` przyjmuje tylko dla bieżącej wizyty i trzyma je prywatnie (`WeakMap`). `guardLeave` nie pyta, gdy spełnione są wszystkie warunki: ta sama osoba i ta sama wizyta zakończone odrzuceniem; decyzja wskaźnika zapisu gotowa; stan `dirty` przy odrzuconych zmianach albo `saved` przy odrzuconym Klirensie; ta sama treść niezapisanych zmian co w chwili pytania. W każdym innym przypadku (zapis w toku, błąd, inna treść, zmiany, których okno DocPro nie nazwało) Start nadal pyta.
+- `vilda_save_status_indicator.js`: nowe `isSameDecisionContent(scope)` (tylko odczyt). Porównuje sesję konta, sejf, osobę, stan, punkt odniesienia (ostatni zapis) i treść formularza. Pomija numer wczytania, bo gdy Start sprawdza odpowiedź, wczytywanie następnej osoby już go zwiększyło (dlatego `isCurrentDecision` daje wtedy `false`, sprawdzone sondą).
+- Odcinek od pytania do odpowiedzi pilnuje okno DocPro: gdy formularz zmieni się przy otwartym pytaniu, odpowiedź jest nieaktualna („Formularz zmienił się. Wykonaj tę czynność ponownie.”), a pacjent się nie zmienia.
+
+Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
+
+## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
+
+**Zgłoszenie (2026-12-08).** Po wczytaniu pacjenta z ostatnią wizytą w „Opcjach” nagłówka karty (desktop i telefon) brakowało „Edytuj wizytę z …”. Odtworzenie na fikcyjnym sejfie: po odświeżeniu strony albo ponownym uruchomieniu aplikacji Start pamięta wybranego pacjenta (`sessionStorage`), ale nie wizytę, którą pokazywał (stan roboczy `VildaHomeEncounter` żyje w pamięci; dla podglądu intencja sesji jest celowo czyszczona). Przycisk pacjenta w menu bocznym i w menu telefonu oraz „Otwórz kartę pacjenta” w okienku pigułki (`Cm_openMenuPatient` w `vilda_chrome.js`) przy aktywnym Starcie wołały `VildaHomeGabinet.openOverview()`, a ono tylko pokazywało kartę. Nagłówek nie znał wizyty: bez daty, bez „Tylko odczyt” i bez „Edytuj wizytę z …” (`canEdit` wymaga `visitId` i `snapshotId`), choć pigułka telefonu pisała „Tylko odczyt”, a karta pokazywała pomiar z ostatniej wizyty. Z innego panelu (np. DocPro) ten sam przycisk szedł przez `openPatientCardInStart` i czytał wizytę, dlatego tam działało. Błąd był starszy niż zmiany EDM: ten sam wynik na `4db9aeb` (przed #1219) i `4850819` (przed #1222).
+
+**Decyzja właściciela (2026-12-08).** Zapisana wizyta w „Tylko odczyt” zawsze ma w „Opcjach” „Edytuj wizytę z …” — to udokumentowana droga poprawki zapisanej wizyty (`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 10).
+
+**Zmiana.**
+
+- `vilda_home_gabinet.js`: `openCard(key)` — gdy Start nie zna wizyty wybranego pacjenta (`state().visitId` puste, karta nie jest pustą kartoteką `isIdentityOnly`, brak trwającego odczytu), a formularz jest zapisany (`VildaSaveStatusIndicator.getCurrentDecision()`: `ready` i `state === 'saved'`), czyta ostatnią wizytę przez `openPatient(id, {intent: 'browse', section})`. W pozostałych przypadkach tylko pokazuje kartę (`showOverview`), jak dotąd. Używają jej publiczne `VildaHomeGabinet.openOverview` (menu, pigułka) i „Otwórz kartę” w „Otwartej karcie” na Starcie.
+- Formularz z niezapisanymi danymi albo błędem zapisu zachowuje dotychczasową drogę: „Zamknij kartę pacjenta” w miejscu „Wyczyść” (P-WYCZYSC-START, `Cm_clearReopen`) dalej tylko otwiera kartę i zadaje w niej pytanie o zamknięcie. Gdy Start zna wizytę, przycisk karty nie czyta jej drugi raz (P-KARTA-Z-MENU).
+- `vilda_chrome.js` bez zmian. Starsza ramka Startu bez tej zmiany przy nowszej powłoce zachowuje się jak dotąd.
+
+**Testy.** `tests/e2e/karta-po-odswiezeniu.spec.mjs` (1, desktop): F5 → przycisk pacjenta w pasku bocznym → ostatnia wizyta „Tylko odczyt” z datą, w „Opcjach” „Edytuj wizytę z …” z tą samą etykietą co przed F5; przycisk otwiera do edycji dokładnie tę wizytę. `tests/e2e/karta-po-odswiezeniu-mobile.spec.mjs` (2, telefon): to samo z szuflady menu i z „Otwórz kartę pacjenta” w okienku pigułki. Wspólny scenariusz: `tests/support/karta-po-odswiezeniu.mjs`. Na kodzie sprzed poprawki wszystkie trzy padają (stan wizyty zostaje pusty). Dotychczasowe testy otwierania karty, menu, pigułki i „Wyczyść” po F5 przechodzą (lista w PR).
+
+**Wersje.** `vilda_home_gabinet.js` 42 (pakiet UI wizyt przebudowany); SW 1.1.710 → 1.1.711 (numery 1.1.708, 1.1.709 i 1.1.710 nadały równolegle #1226, #1228 i #1229).
+
+**Akceptacja (2026-12-08).** Właściciel zaakceptował brzmienie § 2 pkt 10 w instrukcji EDM. Zmiana scalona w #1227.
+
+## Start bez mignięcia pierwotnego formularza przy odświeżeniu (P-START-BEZ-FORMULARZA, SW 1.1.717, `vilda_home_gabinet.js` 43, `inline_index_00.css` 5, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Tylko to, co Start pokazuje, zanim Gabinet wybierze ekran. Obliczenia, progi, normy, dane, zapis, autosave i synchronizacja bez zmian. Formularz cały czas istnieje i ma swój układ; przez chwilę jest tylko niewidoczny.
+
+**Zgłoszenie (2026-12-08).** Wejście na `app.html#/start` pokazuje nową stronę startową („Rozpocznij pracę”). Przy przeładowaniu, także po aktualizacji, przez „sekundę” prześwitywał stary formularz.
+
+**Przyczyna.** Ekran Gabinetu powstaje dopiero wtedy, gdy `VildaHomeGabinet` ma konto: odblokowany sejf (z sesji, asynchronicznie), gotowy rozruch logowania i potwierdzony PRO (`access()` w `vilda_home_gabinet.js`). To następuje po zdarzeniu `load`. Powłoka chowa „Ładowanie…” właśnie na `load` ramki (`X()` w `vilda_shell.js`); osłonę do gotowości ekranu ma tylko kliknięty Start (`Sn_target.launch`), nie przeładowanie. Między tymi chwilami `.main-content` ramki nie miał jeszcze `data-vhome-screen`, więc było widać pierwotny `#calcForm` (najpierw w dawnym układzie, potem w układzie `vilda-home-workspace`). Zmierzone na fikcyjnym sejfie (Chromium, desktop): powłoka ~350 ms, samodzielny `index.html` ~300 ms (formularz widoczny już w trakcie parsowania), po zalogowaniu na zablokowanym Starcie ~240 ms. Po aktualizacji pliki idą z sieci, więc okno bywa dłuższe.
+
+**Zmiana.**
+
+- `index.html`: synchroniczny skrypt w `<head>` (po `inline_index_00.css`, wzorzec bramki PRO i logowania) przy włączonym Gabinecie (`window.__VILDA_HOME_GABINET_PREVIEW__ === true`, ustawionym wcześniej przez `data-vilda-home-entry`; skrypt go tylko czyta) dodaje `html.vhome-booting`. Pomija tryb gościa (`sessionStorage.VildaGuestMode === '1'`). Klasę zdejmuje sam, gdy po `load` nie ma `#vhomeGabinet` (moduł Gabinetu się nie wczytał), oraz po 8 s; limit nie mija pod ekranem logowania (`vilda-auth-locked`), który i tak zasłania stronę.
+- `inline_index_00.css`: `html.vhome-booting .main-content:not([data-vhome-screen])` ma `visibility: hidden` — formularz zachowuje układ (moduły mierzą go przy starcie), ale się nie maluje i nie przyjmuje kliknięć ani fokusu. Ekran Gabinetu odsłania treść w tej samej klatce, w której go ustawiono. Nakładki spoza `.main-content` (logowanie, regulamin, pobieranie danych z serwera) malują się jak dotąd. W ramce powłoki zostaje napis „Ładowanie…” w stylu i miejscu `.app-shell-skeleton` (`vilda_shell.css`); zrzut ramki w tym stanie jest piksel w piksel taki jak szkielet powłoki (desktop 1440×1000 i telefon 393×852), więc po `load` nie ma pustej klatki.
+- `vilda_home_gabinet.js`: `setScreen()` z niepustym ekranem zdejmuje klasę. Bez konta `render()` zdejmuje ją, gdy wiadomo, że ekranu Gabinetu nie będzie: rozruch logowania gotowy i albo sejf zamknięty bez ekranu logowania (gość), albo konto bez PRO (`getDisplayState()` inne niż `unknown`) — wtedy formularz jest stroną, czyli kalkulatorem podstawowym, jak dotąd.
+- `vilda_shell.js`, przełączniki Gabinetu, `data-vilda-home-entry` i service worker (poza numerami) bez zmian.
+
+**Zachowanie.** Odświeżenie Startu z PRO, w powłoce i na samodzielnej stronie: „Ładowanie…” (w powłoce) albo pusta treść pod nagłówkiem (samodzielnie), potem od razu „Rozpocznij pracę” albo ekran otwartej karty. Logowanie na zablokowanym Starcie: po odblokowaniu od razu ekran Gabinetu. Konto bez PRO, gość i Start bez działającego modułu Gabinetu: formularz jak dotąd (konto bez PRO — po rozruchu logowania; brak modułu — po `load`). Konto, którego PRO jest nadal sprawdzane bez wyniku (np. bez sieci i bez zapisanego tokenu), widzi formularz po 8 s zamiast od razu.
+
+**Testy.** `tests/e2e/start-bez-formularza.spec.mjs` (5, desktop) i `tests/e2e/start-bez-formularza-mobile.spec.mjs` (1, telefon); wspólny próbnik w `tests/support/start-bez-formularza.mjs` sprawdza w każdej klatce okna, czy odsłonięty dokument Startu maluje `#calcForm` przed ekranem Gabinetu (klatki pod szkieletem powłoki się nie liczą). Scenariusze: przeładowanie `app.html#/start` (desktop i telefon), przeładowanie samodzielnego `index.html`, logowanie po blokadzie, konto bez PRO (formularz widoczny, klasy brak), moduł Gabinetu przerwany w sieci (formularz widoczny po `load`). Na kodzie sprzed poprawki cztery pierwsze padają z listą klatek z formularzem (np. desktop w powłoce: 8 klatek od 1914 ms, ostatnia w układzie Gabinetu). `tests/unit/start-bez-formularza.test.mjs` (5) uruchamia skrypt z `<head>`: bez przełącznika i dla gościa klasy brak, przy zablokowanym `sessionStorage` jest, `load` bez `#vhomeGabinet` ją zdejmuje, limit czeka pod ekranem logowania. Dotychczasowe `powloka-pierwsza-klatka-start` (z zimnym błędem modułu Gabinetu), `home-gabinet-start-landing`, `powloka-domyslna`, `karta-po-odswiezeniu` przechodzą. Playwright nie ma tu WebKita — zachowanie w Safari na iPhonie i iPadzie do potwierdzenia przez właściciela.
+
+**Wersje.** `vilda_home_gabinet.js` 43 (pakiet UI wizyt przebudowany), `inline_index_00.css` 5; SW 1.1.716 → 1.1.717.
+
+## Gabinet: „Ostatnio przyjęci” w kolejności ostatniego zapisu karty, jak w Bazie pacjentów (P-OSTATNIO-PRZYJECI, SW 1.1.716, `vilda_home_gabinet_start.js` 23, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko kolejność trzech kafelków skrótu na ekranie startowym Gabinetu i data na kafelku. Obliczenia, progi, normy, treść wizyt, zapis do sejfu, synchronizacja, kopie i eksport bez zmian. `vilda_vault.js` bez zmian.
+
+**Zgłoszenie (2026-12-08).** Sekcja „Ostatnio przyjęci” w Gabinecie (trzy kafelki) wczytywała się długo i doładowywała po reszcie ekranu, przeładowywała się po wyjściu z aplikacji i powrocie, a jej kolejność „dziwnie liczyła” pacjentów — inaczej niż „Ostatnio zapisani” w Bazie pacjentów.
+
+**Przyczyna.**
+
+1. Trójkę liczyła reguła daty klinicznej: dla każdej karty z kartoteki Gabinet czytał przez `createRecentVisitReader` (`getRecentVisitBatch`, `getRecentVisit`) ostatnią wizytę z datą nie późniejszą niż dziś i sortował po dniu wizyty, a w tym samym dniu po chwili rozpoczęcia wizyty. Przy 900 fikcyjnych kartach pierwsze wejście odszyfrowywało 2700 zapisów wizyt, a kafelki pojawiały się po kartotece, terminarzu i przypomnieniach.
+2. Powrót do okna aplikacji (`visibilitychange`, `focus`) i `pageshow` z pamięci przeglądarki czyściły podgląd i pamięć dat, więc kafelki znikały i wczytywały się od nowa.
+3. Reguła daty klinicznej pomijała zapisy bez daty wizyty i wizyty z datą przyszłą, a wizytę dopisaną wstecz ustawiała według jej dawnej daty. Baza pacjentów sortuje „Ostatnio zapisani” po chwili ostatniego zapisu karty (`lastSavedAtISO`), więc obie listy się rozjeżdżały.
+
+**Decyzja właściciela (2026-12-08, wariant A).** „Ostatnio przyjęci” w Gabinecie ma tę samą kolejność co „Ostatnio zapisani” w Bazie pacjentów. Kafelek pokazuje dzień ostatniego zapisu karty. Przy powrocie kafelki zostają, a kartoteka odświeża się w tle. Poprawka wcześniejszej wizyty i przeniesienie wizyty do Kosza także przesuwają pacjenta na początek — tak samo jak w Bazie (P-ZMIANA-W-KARCIE: każda zmiana w karcie podnosi `lastSavedAtISO`).
+
+**Zmiana (`vilda_home_gabinet_start.js` 22 → 23).**
+
+- `rankRecents` układa karty z kartoteki (`listPatients`), które mają co najmniej jedną wizytę (`snapshotCount > 0`; kartoteka nie liczy znacznika tożsamości zostawionego po przeniesieniu wszystkich wizyt do Kosza), malejąco po `lastSavedAtISO`. Remis rozstrzyga nazwisko (`localeCompare` „pl”), potem identyfikator karty. Data na kafelku to dzień tego zapisu w strefie urządzenia (`civilDay`). Gabinet nie czyta już historii wizyt do kafelków.
+- Kafelki pojawiają się razem z kartoteką. Zmiana w sejfie, scalenie synchronizacji, powrót do okna i `pageshow` tylko unieważniają kartotekę (`invalidateRecents`). Kafelki zostają na ekranie do końca nowego odczytu, bez szkieletu ładowania. Od razu znika tylko kafelek pacjenta, którego usunięcie potwierdził sejf. Niezmieniona kartoteka nie jest układana drugi raz, a niezmieniona trójka zostawia te same przyciski i fokus.
+- Lokalny, zaszyfrowany indeks dat wizyt (`vilda_recent_visits_v1_<konto>`, klucz `recent-visit-index-v1`) służył tylko poprzedniej regule. `emptyVisitDateIndex` raz na odblokowaną sesję dokumentu opróżnia go przez czytnik sejfu (`finish([])`), po narysowaniu kafelków. Na urządzeniu nie zostają więc daty wizyt usuniętych kart. Indeks jest odtwarzalny i nie trafia do synchronizacji, kopii ani eksportu. Gdy indeksu nie ma, sejf go nie tworzy ani nie zapisuje. Próbę odrzuconą przez sejf (np. przerwaną blokadą) ponawia następny odczyt Gabinetu. Czytnik zamyka się przy zamknięciu widoku.
+- Linia „Otwórz kartę” na Starcie (`getRecentVisitDay`) bez zmian.
+
+**Przypadek syntetyczny (dane fikcyjne).** Pięć kart z wizytą z tego samego dnia 30.11.2026, zapisanych kolejno: Anna (wizyta rozpoczęta 18:00), Borys (17:00), Celina (16:00), Daria (15:00), Ewa (14:00).
+
+- Przed zmianą: kafelki Anna, Borys, Celina (najpóźniej rozpoczęte wizyty).
+- Po zmianie: Ewa, Daria, Celina (ostatnio zapisane karty), tak jak „Ostatnio zapisani” w Bazie; data na kafelku to dzień zapisu.
+- Poprawka masy w wizycie Anny: Anna, Ewa, Daria. Do końca odczytu kartoteki widać poprzednie kafelki, bez szkieletu.
+- Zapis o 23:30 UTC 29.11.2026 w strefie Europe/Warsaw: kafelek pokazuje 30.11.2026.
+
+**Pomiar (fikcyjne konto, 900 kart, 2700 wizyt).** `tests/e2e/gabinet-wydajnosc-900.spec.mjs`, Chromium headless w kontenerze Linux. Wersja „przed” to `audyt` d6f6936 z własną kopią testu, uruchomiona z osobnego `git worktree`. Po 3 przebiegi każdej wersji, naprzemiennie. Liczby bezwzględne zależą od maszyny.
+
+| Faza | Przed | Po |
+|---|---|---|
+| Pierwsze wejście: trzy kafelki widoczne (ms) | 1777–1952 (mediana 1856) | **226–317** (mediana 256) |
+| Pierwsze wejście: do uspokojenia Gabinetu (ms) | 2014–2205 | **516–580** |
+| Pierwsze wejście: odszyfrowane zapisy wizyt | 2700 | **0** |
+| Scalenie synchronizacji przy widocznym Gabinecie (ms) | 1184–1319 | **452–484** |
+| Scalenie w ukrytym Gabinecie i „Wstecz” z Terminarza (ms) | 1408–1859 | **695–854** |
+| F5 i przywrócenie sesji do kafelków (ms) | 3607–3726 | **2578–2866** |
+
+Przy „Wstecz” z DocPro i Terminarza Gabinet w obu wersjach nie czyta kartoteki ani wizyt i nie układa trójki; czasy tych faz różnią się tylko w granicach rozrzutu nawigacji.
+
+**Testy.**
+
+- `tests/e2e/home-gabinet-directory.spec.mjs`: kafelki z samej kartoteki, bez odczytu wizyt; jednorazowe opróżnienie indeksu, ponowienie po błędzie i po zamknięciu widoku; karta bez wizyt znika z kafelków; powrót do okna (`visibilitychange`, `focus`) i `pageshow` zostawiają kafelki do końca odczytu kartoteki; dzień zapisu w strefie urządzenia i remis po nazwisku. Sześć nowych testów jest czerwonych na kodzie sprzed zmiany.
+- `tests/e2e/home-gabinet-overview.spec.mjs` („ostatnio przyjęci w Gabinecie”, 4): opróżnienie prawdziwego indeksu w sejfie, Kosz i usunięcie kart; import karty; trójka ostatnio zapisanych kart z miejscem i fokusem po przewinięciu i powrocie; przypadek syntetyczny wyżej.
+- `tests/e2e/gabinet-wydajnosc-900.spec.mjs` z `tests/support/gabinet-wydajnosc-dane.mjs` i `gabinet-wydajnosc-pomiar.mjs`: trójkę tworzą trzy karty zapisane na końcu (419, 18, 673), sprawdzone odczytem kartoteki; liczniki: jedno ułożenie 900 kart, 0 odczytów wizyt i indeksu, jedno opróżnienie indeksu na dokument.
+
+**Wersje.** `vilda_home_gabinet_start.js` 23 (pakiet UI wizyt przebudowany); SW 1.1.715 → 1.1.716 (numery 1.1.713, 1.1.714 i 1.1.715 nadały równolegle #1232, #1231 i #1234).
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Usunięcie nieużywanego już kodu indeksu dat wizyt z `vilda_vault.js` (wymaga zmiany w `vilda-source`) — osobny PR.
+
+## Gabinet: „Dzisiejsze wizyty” pokazują oznaczenia z Terminarza (P-DZISIEJSZE-WIZYTY-STATUS, SW 1.1.719, `vilda_home_gabinet_start.js` 24, 2026-12-08)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko wygląd wierszy kafla „Dzisiejsze wizyty” na ekranie Gabinetu i liczba przy jego tytule. Obliczenia, progi, normy, treść wizyt, zapis do sejfu, synchronizacja, kopie i eksport bez zmian. `vilda_vault.js` i Terminarz bez zmian.
+
+**Zgłoszenie (2026-12-08).** Kafel „Dzisiejsze wizyty” nie reagował na oznaczenie wizyty w Terminarzu jako wykonanej, „nie zgłosił się” albo na jej usunięcie.
+
+**Przyczyna.** Terminarz zapisuje oznaczenie w samym wpisie wizyty: „Wykonane” ustawia `completedAtISO`, „Nie zgłosił się” ustawia `noShowAtISO` (i czyści `completedAtISO`), „Cofnij” czyści oba. Start dostaje sygnał zapisu i ponownie czyta dzisiejsze wizyty, ale `renderSchedule` nie patrzył na te pola, więc wiersz wyglądał jak wizyta zaplanowana. Usunięcie działało: w powłoce z fikcyjnym kontem usunięta wizyta znikała przy powrocie i na żywo.
+
+**Decyzja właściciela (2026-12-08, wariant A; podgląd kafla na komputerze i telefonie zaakceptowany; „nie zgłosiła się” dla pacjentek zostaje).** Wiersz zostaje na swoim miejscu w kolejności godzin i pokazuje oznaczenie jak w Terminarzu:
+
+- wykonana — godzina, nazwisko i powód szare, powód przekreślony, w miejscu przycisku „✓ wykonana”;
+- nie zgłosił się — wiersz w czerwieni Terminarza (#c2271d), powód przekreślony, napis „nie zgłosił się”; przy pacjentce z płcią „F” w kartotece „nie zgłosiła się”. Gdy wpis ma oba pola, wygrywa „nie zgłosił się”, jak w Terminarzu;
+- przy obu oznaczeniach znika „Nowa wizyta”. „Kontynuuj wizytę” i „Kontynuuj edycję” zostają, gdy pacjent ma otwartą wizytę w Gabinecie — oznaczenie w Terminarzu nie chowa niezapisanych danych;
+- liczba przy tytule pokazuje wizyty do przyjęcia (bez oznaczenia), z opisem „Do przyjęcia: N” dla czytnika ekranu. Pojawia się, gdy dzisiejszych wizyt jest więcej niż 3 albo gdy choć jedna jest już oznaczona — także przy krótszym dniu (decyzja właściciela z 2026-12-08). Bez oznaczeń krótki dzień nie ma liczby, jak dotąd;
+- na komputerze dłuższa lista zaczyna się od pierwszej wizyty do przyjęcia; na telefonie lista się nie przewija.
+
+**Przypadek syntetyczny.** Fikcyjny Antoni i Fikcyjna Beata, sześć dzisiejszych wizyt (08:30, 09:15, 10:00, 11:30, 13:00, 14:00). W Terminarzu: 08:30 „Wykonane”, 09:15 „Nie zgłosił się” (Beata), 13:00 „Usuń”. Po powrocie do Gabinetu: 5 wierszy; 08:30 „✓ wykonana”, 09:15 „nie zgłosiła się”, obie bez „Nowa wizyta”; trzy przyciski „Nowa wizyta”; liczba 3; lista zaczyna się od 10:00. „Cofnij” przy 08:30, gdy Start jest widoczny: wiersz wraca do „Nowa wizyta”, liczba 4.
+
+**Testy.** `tests/e2e/home-gabinet-dzisiejsze-wizyty-status.spec.mjs`: przypadek syntetyczny w powłoce (zapisy takie jak przyciski Terminarza, w ramce Terminarza; powrót „Wstecz” i zmiana na żywo; telefon 390 px bez nachodzenia napisu na nazwisko i bez przewijania w bok) oraz moduł z fikcyjnym sejfem: otwarta wizyta z oznaczeniem, pacjent spoza kartoteki, pierwszeństwo „nie zgłosił się”, układ przy 900 i 300 px; dzień z 3 wizytami — liczba 2 po oznaczeniu jednej, brak liczby bez oznaczeń, 0 po oznaczeniu wszystkich. Oba testy są czerwone na kodzie sprzed zmiany.
+
+**Wersje.** `vilda_home_gabinet_start.js` 24, `vilda_home_gabinet_start.css` 15 (pakiet UI wizyt przebudowany); SW 1.1.718 → 1.1.719 (numer 1.1.718 nadał równolegle #1236).
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Terminarz nadal zawsze pisze „nie zgłosił się” — ewentualne ujednolicenie to osobna zmiana.
+
+## Gabinet: kafel „Przypomnienia” — dziś i zaległe od najświeższych, szybkie akcje z „Cofnij”; Gabinet wypełnia okno, a „Ostatnio przyjęci” do 6 osób (P-PRZYPOMNIENIA-KAFEL, P-OSTATNIO-PRZYJECI-6, SW 1.1.720, `vilda_home_gabinet_start.js` 25, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Zmienia się układ i kolejność kafla „Przypomnienia” na ekranie Gabinetu, wysokość kafli Gabinetu na komputerze i liczba kafelków „Ostatnio przyjęci”. Obliczenia, progi, normy i treść przypomnień bez zmian. Nowe są dwie akcje na kaflu. Zapisują one w sejfie to samo co szybkie menu okna Przypomnień: oznaczenie wykonania i przełożenie terminu. `vilda_vault.js` i okno Przypomnień bez zmian.
+
+**Zgłoszenie (2026-12-09).** Kafel pokazywał tylko dwa najstarsze zaległe przypomnienia. Dzisiejsze nie były widoczne, nawet gdy było ich kilka.
+
+**Decyzje właściciela (2026-12-09; makieta na komputer i telefon zaakceptowana, potem wariant A dla „Ostatnio przyjęci”).**
+
+- Na górze kafla przypomnienia na dziś według godziny; bez godziny na końcu dnia. Pod nimi zaległe od najświeższych. Przy tytule kafla dwie plakietki: „N dziś” i „N po terminie”. Zastępują one dotychczasową liczbę.
+- Każdy wiersz ma ikonę rodzaju (sprawa do wykonania, kontakt z pacjentem, badanie lub wynik, wizyta), nazwisko, treść i plakietkę: godzinę, „Dziś” albo „N dni po terminie”. Dokładną datę terminu widać po najechaniu i czyta ją czytnik ekranu. Kliknięcie wiersza otwiera kartę pacjenta, jak dotąd.
+- ✓ „Oznacz jako wykonane” wywołuje `completePatientNote`, tak jak „Zrobione” w menu okna Przypomnień. ⏱ „Przełóż termin” otwiera pod wierszem wybór: „Jutro”, „Za tydzień” albo „Wybierz datę” (od dziś). Wybór wywołuje `snoozePatientNote`, tak jak „Przełóż…” w tym menu. Akcje są tylko tam, gdzie daje je menu okna. Przy dyżurze nie ma żadnej. Przy poradni jest tylko „Przełóż”. Oczekujący wynik (`wynik-badania`) wpisuje się w oknie, dlatego jego ✓ otwiera okno Przypomnień na tym przypomnieniu.
+- Po akcji wiersz znika, a pasek pod listą potwierdza zmianę, np. „Oznaczono jako wykonane: …” albo „Przełożono na dd.mm.rrrr: …”, i przez 8 sekund pokazuje „Cofnij”. *(Zastąpione 2026-12-09: potwierdzenie w miejscu wiersza i „Cofnij” tylko na własną wersję — P-PRZYPOMNIENIA-WIDOK i P-PRZYPOMNIENIA-COFNIJ, niżej.)* Pasek czeka, dopóki jest na nim kursor albo fokus. „Cofnij” przy wykonaniu wywołuje `uncompletePatientNote`. Przy przełożeniu przywraca pierwotny `dueDateISO` przez `snoozePatientNote`. Błąd zapisu zostawia wiersz z czynnymi przyciskami i pokazuje komunikat w pasku.
+- Na komputerze Gabinet wypełnia wysokość okna, jak strona Start. Lista przypomnień przewija się wewnątrz kafla, a cień u dołu pokazuje, że jest więcej. Kafle nie są niższe niż dotąd. Na telefonie kafel pokazuje 3 pierwsze przypomnienia, a resztę przycisk „Wszystkie przypomnienia (N)”. Przyciski dotykowe mają co najmniej 44 px.
+- „Ostatnio przyjęci” (wariant A): ranking zwraca do 6 osób. Drugi rząd pojawia się tylko wtedy, gdy mieści się w kaflu w całości, czyli od około 1000 px wysokości okna. Kafel nie rośnie dla niego. Karty bez zmian; na telefonie jeden rząd, jak dotąd.
+
+**Skutek dla pracy klinicznej.** Najstarsze zaległe sprawy schodzą w kaflu niżej. Ich liczbę zawsze pokazuje plakietka „po terminie”, a pełna lista jest w oknie Przypomnień. Szybkie akcje nie zapisują opisu wykonania ani kolejnego kroku. Do tego służy, jak dotąd, formularz w oknie Przypomnień.
+
+**Przypadek syntetyczny.** Fikcyjna Anna z przypomnieniami: dyżur dziś 08:00, „oddzwonić do mamy” dziś 14:30, „przedłużyć receptę” dziś bez godziny, poradnia 2 dni temu, wynik IGF-1 5 dni temu, telefon 45 dni temu, skierowanie 210 dni temu. Kafel: „Dziś” 08:00, 14:30, „Dziś”; „Po terminie” 2, 5, 45, 210 dni; plakietki „3 dziś”, „4 po terminie”. ✓ przy telefonie: wiersz znika, „3 po terminie”, „Cofnij” przywraca. ⏱ „Jutro” przy skierowaniu: termin jutro, „Cofnij” wraca do daty sprzed 210 dni. ✓ przy wyniku IGF-1 otwiera okno Przypomnień na tym przypomnieniu. Na telefonie widać 3 wiersze i „Wszystkie przypomnienia (N)”.
+
+**Testy.** `tests/e2e/home-gabinet-przypomnienia-kafel.spec.mjs`: przypadek syntetyczny na module z fikcyjnym sejfem (kolejność, plakietki, akcje według rodzaju, ✓ i „Cofnij”, „Jutro” i „Cofnij”, „Wybierz datę”, Escape zamyka wybór, błąd zapisu, telefon 3 wiersze). Do tego powłoka z fikcyjnym kontem: zapis i cofnięcie w sejfie, Gabinet do dołu okna, 6 pacjentów przy 1440×1040 i 3 przy 1440×800. `tests/e2e/home-gabinet-przypomnienia-kafel-mobile.spec.mjs`: telefon w powłoce: 3 wiersze, cele dotykowe ≥ 44 px, przełożenie i „Cofnij”, jeden rząd ostatnich pacjentów, brak przewijania w bok. `tests/e2e/home-gabinet-directory.spec.mjs` uwzględnia plakietki zamiast liczby i czwartego pacjenta w drugim rzędzie. `tests/e2e/home-gabinet-overview.spec.mjs` i `tests/e2e/home-workspace-reminders-patient.spec.mjs` klikają wiersz przypomnienia, a nie jego szybkie akcje, i sprawdzają pierwszy rząd „Ostatnio przyjęci”. `tests/e2e/gabinet-wydajnosc-900.spec.mjs` mierzy czas do pokazania pierwszego rzędu trzech kart, bo lista ma teraz do sześciu kart, a drugi rząd zależy od wysokości okna.
+
+**Wersje.** `vilda_home_gabinet_start.js` 25, `vilda_home_gabinet_start.css` 16 (pakiet UI wizyt przebudowany); SW 1.1.719 → 1.1.720.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
+## Gabinet: kafel „Przypomnienia” — „Cofnij” nie nadpisuje nowszej zmiany, a potwierdzenie stoi w miejscu wiersza, więc widok nie skacze (P-PRZYPOMNIENIA-COFNIJ, P-PRZYPOMNIENIA-WIDOK, SW 1.1.721, `vilda_home_gabinet_start.js` 26, `vilda_home_gabinet_start.css` 17, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Wyniki, progi, normy i treść przypomnień bez zmian. Zmienia się to, kiedy „Cofnij” na kaflu zapisuje w sejfie, oraz układ potwierdzeń szybkich akcji. `vilda_vault.js` i okno Przypomnień bez zmian.
+
+**Zgłoszenie 1 (po scaleniu P-PRZYPOMNIENIA-KAFEL, 2026-12-09).** Starsze „Cofnij” mogło nadpisać nowszą zmianę przypomnienia. Odtworzone na fikcyjnym koncie: ⏱ „Jutro” na kaflu, potem „wykonane” zapisane w sejfie, potem „Cofnij” — termin wrócił na dziś, a oznaczenie „wykonane” zostało skasowane. Tak samo ✓ na kaflu, ponowny zapis, „Cofnij” — przypomnienie wróciło do otwartych. Przyczyna: „Cofnij” zapisywało stare wartości bez sprawdzenia wersji.
+
+**Zgłoszenie 2 (właściciel, 2026-12-09).** Na telefonie po ✓ lub ⏱ cały widok skacze i się przesuwa. Pomiar na dzisiejszym kodzie (iPhone 15 Pro w Chromium, powłoka, dane fikcyjne):
+
+- wiersz znikał od razu, a ok. 0,1 s później lista dobierała następne przypomnienie — dwa przeskoki układu po każdej akcji, największy po „Przełóż → Jutro”;
+- pod palcem pojawiał się inny wiersz: podwójne dotknięcie ✓ w odstępie 0,15–0,5 s oznaczało jako wykonane dwa różne przypomnienia, a pasek pokazywał tylko drugie;
+- pasek „Cofnij” powiększał kafel o 52 px, na telefonie leżał pod dolnym paskiem nawigacji (przycisk zasłonięty), a po zniknięciu kafel kurczył się o 61 px;
+- fokus przechodził na „Cofnij” także po dotknięciu palcem; w Chromium wstrzymywało to odliczanie, więc pasek nie znikał;
+- panel „Przełóż” przy wierszu nisko na ekranie rozwijał się pod dolny pasek, bo `custom-fixes.js` wyłącza na telefonach przewijanie do elementu (`scrollIntoView`) poza nagłówkiem Gabinetu;
+- na komputerze każde odświeżenie listy przewijało ją z powrotem na górę.
+
+**Decyzje właściciela (2026-12-09).** Zaakceptowana ochrona „Cofnij” z komunikatem odmowy, potem makieta zachowania na telefon i komputer („Akceptuję, wdrażaj”). Potwierdzenie w miejscu wiersza zastępuje pasek pod listą z wcześniejszej makiety.
+
+- **P-PRZYPOMNIENIA-COFNIJ.** Po akcji kafel czyta przypomnienie (`getPatientNote`) i zapamiętuje wersję zapisaną przez tę akcję (`rev`, `updatedAtISO`). „Cofnij” zapisuje przez `savePatientNote` z `baseRev` i `baseUpdatedAtISO`, jak Terminarz; sejf odmawia w tej samej operacji, gdy przypomnienie zmieniło się w międzyczasie — tutaj, w innej karcie albo po synchronizacji. Wtedy nic nie jest zapisywane, a w miejscu wiersza widać: „Nie cofnięto: przypomnienie zmieniło się w międzyczasie. Sprawdź je w oknie Przypomnień.” Gdy wersji nie da się potwierdzić, potwierdzenie nie ma „Cofnij”. Cofnięcie wykonania czyści `completedAtISO` i `noShowAtISO`; cofnięcie przełożenia przywraca pierwotny `dueDateISO`. Przy kroku planu opieki zapis idzie ścieżką sejfu dla przypomnień z planu, która tak samo odmawia na starszym `baseRev`. Zmiany z innego urządzenia, która jeszcze nie dotarła, w 8 sekundach nie da się wykryć; po synchronizacji rozstrzyga ją sejf według swoich zasad.
+- **P-PRZYPOMNIENIA-WIDOK.** Po ✓ albo wyborze terminu wiersz zamienia się w potwierdzenie o tej samej wysokości: „Wykonane: …” albo „Przełożono na dd.mm.rrrr: …”, z własnym „Cofnij”. Nic na ekranie się nie przesuwa. „Cofnij” przyjmuje dotknięcie dopiero po 0,6 s, więc drugie dotknięcie z podwójnego ✓ niczego nie cofa ani nie zamyka. Potwierdzenie znika po 8 s (bez „Cofnij” po 4 s); kursor myszy lub fokus na nim wstrzymuje odliczanie. Plakietki „dziś / po terminie” i „Wszystkie przypomnienia (N)” zmieniają się od razu, a wiersze dopiero wtedy, gdy nie ma już potwierdzeń, żaden wybór terminu nie jest otwarty i kafel nie był dotykany od 1,2 s — jednym ruchem (0,2 s), bez ruchu przy systemowym „ogranicz ruch”. Lista zachowuje miejsce przewinięcia i fokus na tym samym przycisku tego samego przypomnienia. Fokus przechodzi na wybór terminu lub „Cofnij” tylko przy pracy z klawiatury. Panel „Przełóż” na telefonie sam przesuwa ekran nad dolny pasek. Błąd zapisu widać pod wierszem, którego dotyczy. Komunikaty czyta czytnik ekranu (ukryty region statusu).
+
+**Skutek dla pracy klinicznej.** Przypadkowe podwójne dotknięcie nie zamyka drugiego przypomnienia. „Cofnij” nie kasuje wykonania ani nowego terminu zapisanego w międzyczasie.
+
+**Przypadek syntetyczny.** Fikcyjny „telefon do rodzica” sprzed 45 dni: ✓ — w miejscu wiersza „Wykonane: …”, pozostałe wiersze nieruchome, plakietka „3 po terminie”; „Cofnij” po 0,6 s przywraca wiersz w tym samym miejscu. ⏱ „Jutro”, potem „wykonane” zapisane gdzie indziej, potem „Cofnij” — odmowa, przypomnienie zostaje wykonane z jutrzejszym terminem. Telefon: podwójne dotknięcie ✓ przy „pierwsze” zamyka tylko „pierwsze”; wybór terminu przy trzecim wierszu kończy się nad dolnym paskiem.
+
+**Testy.** `tests/e2e/home-gabinet-przypomnienia-kafel.spec.mjs`: moduł z fikcyjnym sejfem, który odmawia zapisu na inną wersję (potwierdzenie w miejscu wiersza bez przesunięć, drugie kliknięcie w 0,6 s nie cofa, „Cofnij” w miejscu, wybór terminu klawiaturą i myszą, odmowa po zmianie w międzyczasie, jedno ułożenie listy z animacją po potwierdzeniach, błąd w wierszu, „ogranicz ruch” bez animacji); powłoka z fikcyjnym kontem: zapis i „Cofnij” w sejfie oraz odmowa po przełożeniu i po ponownym zapisie, „Cofnij” kroku planu opieki. `tests/e2e/home-gabinet-przypomnienia-kafel-mobile.spec.mjs`: telefon w powłoce — „Cofnij” w miejscu wiersza, niezasłonięte i ≥ 44 px; dotknięcie ✓ niczego nie przesuwa; podwójne dotknięcie zamyka jedno przypomnienie; wybór terminu nad dolnym paskiem.
+
+**Poza zakresem.** `custom-fixes.js` wyłącza `scrollIntoView` na telefonach w całej aplikacji (poza nagłówkiem Gabinetu); nie zmieniane.
+
+**Wersje.** `vilda_home_gabinet_start.js` 26, `vilda_home_gabinet_start.css` 17 (pakiet UI wizyt przebudowany); SW 1.1.720 → 1.1.721.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
+## Gabinet na komputerze: strona nie przewija się pod stopkę, gdy przypomnień jest więcej, niż widać w kaflu (P-PRZYPOMNIENIA-PRZEWIJANIE, SW 1.1.724, `vilda_home_gabinet_start.css` 18, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Wyniki, progi, normy, treść przypomnień i ich zapis bez zmian. Wygląd kafli bez zmian (zrzut 1560×880 przed i po poprawce identyczny co do piksela).
+
+**Zgłoszenie (właściciel, 2026-12-09, zrzut z komputera).** Wszystkie elementy Gabinetu mieszczą się w oknie, a główny kontener i tak da się przewinąć w górę.
+
+**Przyczyna (pomiar, nie założenie).** Każdy wiersz kafla „Przypomnienia” ma ukryty opis dla czytników ekranu (`.vgs-sr`: rodzaj sprawy i termin), ustawiony `position: absolute`. Lista przewija się wewnątrz kafla (`.vgs-rem-scroll`, P-PRZYPOMNIENIA-KAFEL), ale nie była elementem odniesienia dla tych opisów — był nim cały kafel. Lista nie przycinała więc opisów wierszy schowanych poza jej widokiem, a te wystawały pod stopkę i wydłużały dokument. Im więcej przypomnień, tym dalej dało się przewinąć. Pomiar w Chromium, powłoka, fikcyjne konto z 9 przypomnieniami:
+
+| Okno | Przewinięcie przed | Po poprawce |
+|---|---|---|
+| 1560×880 | 168 px | 0 |
+| 1512×862 | 177 px | 0 |
+| 1440×812 | 201 px | 0 |
+| 1920×1080 | 69 px | 0 |
+| 1280×720 | 290 px | 88 px |
+
+Przy 1280×720 pozostałe 88 px jest poprawne: kafle mają tam minimalną wysokość i wypełniają okno, a stopka leży pod nimi.
+
+**Poprawka.** `.vgs-office .vgs-rem-scroll` dostaje `position: relative`, więc ukryte opisy wierszy są przycinane razem z wierszami. Czytniki ekranu czytają je jak dotąd.
+
+**Przypadek syntetyczny.** Fikcyjne konto, 3 pacjentów, 9 zaległych przypomnień (2–210 dni). Gabinet w oknie 1560×880: lista przypomnień przewija się w kaflu, a strona nie przewija się wcale. W oknie 1280×720 strona przewija się dokładnie do końca stopki.
+
+**Testy.** `tests/e2e/home-gabinet-przypomnienia-kafel.spec.mjs`, „komputer: ukryte wiersze przypomnień nie wydłużają strony Gabinetu”: przy 1560×880, 1440×812 i 1920×1080 strona nie ma przewijania, a lista w kaflu ma; przy 1280×720 dokument kończy się na stopce. Na kodzie sprzed poprawki test nie przechodzi (168 px przy 1560×880).
+
+**Wersje.** `vilda_home_gabinet_start.css` 18 (pakiet UI wizyt przebudowany); SW 1.1.723 → 1.1.724.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
+## Gabinet: kafel „Plany opieki” — grupy „Do działania” i „W toku”, następny krok, termin i postęp każdego planu (P-PLANY-KAFEL, SW 1.1.725, `vilda_home_gabinet_start.js` 27, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, co kafel „Plany opieki” w Gabinecie pokazuje i w jakiej kolejności. Kafel nadal tylko czyta plany: stan planów, kroki, terminy, wyniki, progi i normy bez zmian. Nie ma szybkich akcji, bo sejf wymaga opisu wykonania kroku, a kroki z terminem i tak trafiają do kafla „Przypomnienia”.
+
+**Zgłoszenie i decyzje właściciela (2026-12-09).** Kafel pokazywał dwa ostatnio utworzone plany z datą utworzenia i samym stanem („Zaplanowany”), bez następnego kroku i postępu. Plan z krokiem po terminie mógł się nie zmieścić. Właściciel zaakceptował makietę na komputer i telefon oraz wybrał: w grupie „Do działania” najpierw dziś, potem po terminie od najświeższych (jak w kaflu „Przypomnienia”); pierścień postępu zostaje; telefon pokazuje 3 plany.
+
+**Co pokazuje kafel.**
+- Liczniki przy tytule: „N do działania” i „N w toku” zamiast samej liczby planów.
+- Grupa „Do działania” liczy dokładnie to samo co filtr „Do działania” pełnej listy planów (`needsAction` w `vilda_care_plans.js`, wspólne dla listy i kafla): krok na dziś lub po terminie, dalsze postępowanie do ustalenia, plan do przeglądu, akcja etapu planu etapowego. Kolejność: dziś, potem po terminie od najmniejszej liczby dni, potem plany bez terminu (do ustalenia, do przeglądu) według daty.
+- Grupa „W toku”: pozostałe otwarte plany, od najbliższego terminu; plan bez terminu na końcu.
+- Wiersz: pacjent, nazwa planu, następny krok z tym samym tekstem co na pełnej liście (`nextStepLabel`), plakietka („dziś”, „N dni po terminie”, stan planu albo data następnego kroku) i pierścień postępu „wykonane/wszystkie” z opisem „X z Y kroków zakończonych” (w planie etapowym „rozstrzygniętych”) dla czytników ekranu.
+- Komputer: wszystkie otwarte plany, lista przewija się w kaflu. Telefon: 3 pierwsze plany. Na dole przycisk „Wszystkie plany opieki (N)”. Kliknięcie wiersza otwiera plan w karcie pacjenta, jak dotąd.
+- `describeSummary` (tylko do odczytu) zwraca dodatkowo `nextText`, `dueDateISO`, `lateDays`, `needsAction` i `progress`, liczone tymi samymi funkcjami co wiersz pełnej listy. Filtr „Do działania” i tekst następnego kroku pełnej listy wydzielono do wspólnych funkcji bez zmiany ich działania.
+
+**Przypadek syntetyczny.** Fikcyjne konto, 7 pacjentów, 7 otwartych planów: krok na dziś, krok 3 i 12 dni po terminie, wszystkie kroki wykonane (dalsze postępowanie do ustalenia), oczekiwanie na wynik, kroki za 14 i 45 dni. Kafel: „4 do działania”, „3 w toku”; kolejność Celina (dziś, do ustalenia), Bartosz (dziś), Gabriela (3 dni po terminie), Amelia (12 dni po terminie), Dawid (oczekuję na wynik), Ewa (za 14 dni), Filip (za 45 dni). Pełna lista planów pokazuje te same liczby w filtrach („Do działania” 4, „Otwarte” 7).
+
+**Testy.** `tests/e2e/home-gabinet-plany-kafel.spec.mjs` (komputer: liczniki, grupy, kolejność, plakietki, następne kroki, pierścienie, opis dla czytników, przewijanie w kaflu bez przewijania strony, zgodność z filtrami pełnej listy) i `tests/e2e/home-gabinet-plany-kafel-mobile.spec.mjs` (telefon: 3 plany, liczniki, przycisk pełnej listy); oba nie przechodzą na kodzie sprzed zmiany. `tests/e2e/home-gabinet-overview.spec.mjs` sprawdza na telefonie 3 plany i licznik zamiast liczby przy tytule, a `tests/e2e/care-plans.spec.mjs` („Gabinet — przegląd planów”) — wszystkie 9 planów w kaflu, licznik i przycisk pełnej listy. Kafel „Przypomnienia” odświeża teraz tylko własne liczniki i przycisk pełnej listy (selektory ograniczone do kafla), bo oba kafle mają te same elementy.
+
+**Wersje.** `vilda_care_plans.js` 19, `vilda_home_gabinet_start.js` 27, `vilda_home_gabinet_start.css` 19, `vilda_chrome.js` 398, `vilda_session_bridge.js` 307 (pakiet UI wizyt przebudowany); SW 1.1.724 → 1.1.725.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
+## Gabinet: kafel „Pacjenci” — wiek i dzień ostatniego zapisu na kartach „Ostatnio przyjęci”, obrysowana „Nowa wizyta” w wynikach, wiersze na telefonie (P-PACJENCI-KAFEL, SW 1.1.727, `vilda_home_gabinet_start.js` 28, 2026-12-09)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko wygląd kafla „Pacjenci” w Gabinecie. Kafel nie liczy niczego nowego i niczego nie zapisuje: kolejność „Ostatnio przyjętych” (czas ostatniego zapisu karty, P-OSTATNIO-PRZYJECI), ich liczba (3, a 6, gdy drugi rząd mieści się w całości, P-OSTATNIO-PRZYJECI-6), wyszukiwanie, wynik i akcje bez zmian. Wiek liczy ta sama funkcja co w wynikach wyszukiwania (`ageLabel`, z daty urodzenia w nagłówku karty).
+
+**Zgłoszenie i decyzje właściciela (2026-12-09).** Karty „Ostatnio przyjęci” pokazywały tylko nazwisko i datę ostatniego zapisu; w wynikach wyszukiwania każdy wiersz miał wypełniony przycisk „Nowa wizyta”, więc wizyta w toku się nie wyróżniała; na telefonie trzecia karta paska przewijanego w bok była ucięta, a data urodzenia w wynikach łamała się w połowie. Właściciel zaakceptował makietę na komputer i telefon z zastrzeżeniem: bez inicjałów w kółku, nigdzie. Wybrał też: bez przycisku „+ Nowy pacjent” w nagłówku kafla; „Nowa wizyta” w wynikach jako przycisk obrysowany; na telefonie wariant A (wiersze pod sobą).
+
+**Co pokazuje kafel.**
+- Karta „Ostatnio przyjęci”: imię i nazwisko (do 2 linii), pod nim wiek i dzień ostatniego zapisu: „dziś”, „wczoraj”, „N dni temu” (2–6 dni), od 7 dni data. Pełna data w podpowiedzi („Ostatni zapis: dd.mm.rrrr”) i w atrybucie `datetime`. Karta bez daty urodzenia pokazuje sam dzień. Po północy karty przeliczają opis od nowa (także wiek).
+- W wąskich kartach (np. okno 1280 px) nazwisko zachowuje dwie linie, a wiek i dzień przechodzą do dwóch linii pod nim, bez nachodzenia.
+- Plakietki „w toku” na karcie nie ma: otwarta wizyta jest zawsze wizytą bieżącego pacjenta i Gabinet pokazuje wtedy kartę „Rozpoczęta wizyta” zamiast całej sekcji „Ostatnio przyjęci”, więc taka plakietka nie mogłaby się pokazać.
+- Wyniki wyszukiwania i „Lista”: „Nowa wizyta” jest przyciskiem obrysowanym (białe tło), a „Kontynuuj wizytę” / „Kontynuuj edycję” zostają wypełnione. Wiek i „ur. data” nie łamią się w środku (każde w jednej linii).
+- Telefon: 3 ostatnio przyjętych jako wiersze na całą szerokość, jeden pod drugim; nazwisko w jednej linii (dłuższe skracane „…”, pełne w podpowiedzi), wiek i dzień po prawej. Bez paska przewijanego w bok. Kafel jest przez to wyższy o ok. 95 px.
+- Bez inicjałów w kółku i bez przycisku „+ Nowy pacjent”.
+
+**Przypadek syntetyczny.** Fikcyjny dzień 30.11.2026, 6 fikcyjnych kart zapisanych 30.11, 29.11, 27.11, 24.11, 23.11 i 01.10.2026 (urodzeni 30.11.2016, 10.05.2023, 02.02.1980, bez daty, 15.03.2026, 30.11.2025). Karty: „10 lat · dziś”, „3 lata 6 mies. · wczoraj”, „46 lat · 3 dni temu”, „6 dni temu”, „8 mies. · 23.11.2026”, „1 rok · 01.10.2026”. Po północy: „wczoraj”, „2 dni temu”, „4 dni temu”, potem daty.
+
+**Testy.** `tests/e2e/home-gabinet-directory.spec.mjs`: nowy test kart (wiek, dzień względem dziś, podpowiedź z datą, brak inicjałów, dwie linie nazwiska w wąskiej karcie, przeliczenie po północy) i nowy test wyników wyszukiwania (obrysowana „Nowa wizyta”, wypełnione „Kontynuuj wizytę”, wiek i data urodzenia bez łamania); testy korekty po synchronizacji i dnia zapisu w strefie urządzenia oczekują teraz opisu względem dziś („4 dni temu”, „dziś”, „wczoraj”) i daty w podpowiedzi. `tests/e2e/home-gabinet-pacjenci-kafel-mobile.spec.mjs` (telefon: 3 wiersze na całą szerokość jeden pod drugim, nazwisko w jednej linii, wiek i dzień po prawej, bez przewijania w bok, bez inicjałów). Nowe testy nie przechodzą na kodzie sprzed zmiany. `tests/e2e/home-gabinet-overview.spec.mjs` („trzy ostatnio zapisane karty…”) sprawdza na telefonie trzy karty pod sobą zamiast dawnego paska przewijanego w bok; fokus, Enter i powrót bez zmian. Przy okazji poprawiono błąd samych testów kafli „Przypomnienia” i „Plany opieki”: pomocnicze `civil()` liczyły dni w strefie procesu testów, a przeglądarka w testach działa zawsze w strefie Europe/Warsaw, więc między 23:00 a 24:00 UTC „jutro” różniło się o dzień i testy padały (także na `audyt`). Teraz liczą dni w strefie Europe/Warsaw.
+
+**Wersje.** `vilda_home_gabinet_start.js` 28, `vilda_home_gabinet_start.css` 20 (pakiet UI wizyt przebudowany); SW 1.1.726 → 1.1.727.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie.
+
+## DocPro: ekran ładowania zamiast mignięcia banera „DocPro wymaga planu Vilda PRO” przy pierwszym wejściu (P-DOCPRO-PRO-LADOWANIE, SW 1.1.729, `vilda_pro_ui.js` 4, `inline_docpro_00.css` 4, 2026-12-10)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, co DocPro pokazuje, zanim plan PRO zostanie potwierdzony. Dostęp do DocPro nadal rozstrzyga `VildaProAccess.hasAccess()` (zweryfikowany podpis tokenu), wyniki i obliczenia bez zmian.
+
+**Zgłoszenie właściciela (2026-12-10).** Przy pierwszym po uruchomieniu aplikacji przejściu do DocPro, zwłaszcza szybkim, subskrybent PRO widział przez chwilę ekran „DocPro wymaga planu Vilda PRO” z przyciskiem „Odblokuj Vilda PRO”, a dopiero potem DocPro. Właściciel wolał ekran ładowania niż komunikat sugerujący brak planu. Makietę (komputer i telefon) zaakceptował przed wdrożeniem.
+
+**Przyczyna (pomiar, nie założenie).** Synchroniczny skrypt startowy w `<head>` `docpro.html` szukał sesji sejfu (`vilda-vault-session-v2`, z niej `userId`) w `localStorage`, a sejf zapisuje ją wyłącznie w `sessionStorage` karty (ramki powłoki dzielą je z kartą). Skrypt nigdy nie znajdował użytkownika, więc zawsze ustawiał `vilda-pro-inactive` i baner. Dodatkowo `VildaProUi` przy `DOMContentLoaded` brał pod uwagę tylko `hasAccess()`, które jest fałszem do końca asynchronicznej weryfikacji podpisu. Baner znikał dopiero po potwierdzeniu planu. Dotyczyło to tylko pierwszego wczytania ramki DocPro po starcie; kolejne przejścia używają już wczytanej ramki. Pomiar (Chromium, prawdziwa powłoka, fikcyjne konto z podpowiedzią PRO na urządzeniu, potwierdzenie planu zasymulowane 0,6 s po `DOMContentLoaded`): baner widoczny od ok. 0,14 s do ok. 1,9 s od startu dokumentu.
+
+**Co się dzieje teraz.**
+- Skrypt startowy czyta sesję z `sessionStorage` (zapasowo `localStorage`). Gdy dla bieżącego konta jest na urządzeniu ślad planu PRO (token `vilda-pro-token-v1:`, ważna podpowiedź `vilda-pro-ui-hint-v1:` albo ważny zapamiętany plan `vilda-pro-plan-v1:`), strona startuje w stanie `vilda-pro-pending`: treść i baner ukryte, widać ekran ładowania (`#proGateLoading`, `role="status"`: wskaźnik i „Wczytywanie DocPro…”). Bez sesji w karcie ślad oznacza dowolny token lub podpowiedź PRO na urządzeniu — tak samo jak `VildaProAccess.getDisplayState()` zwraca wtedy „unknown”.
+- Bez śladu planu PRO: `vilda-pro-inactive` i baner od pierwszej klatki, jak dotąd.
+- `VildaProUi` rozstrzyga stan: `hasAccess()` → „pro” (treść); w przeciwnym razie `getDisplayState() === "unknown"` → ekran ładowania, inaczej „free” (baner i zdarzenie `vilda:pro-gate-active`). Podmieniony `hasAccess` (podgląd Startu, testy) nadal rozstrzyga o treści.
+- Ekran ładowania pojawia się płynnie po 0,3 s, więc szybkie potwierdzenie nie pokazuje niczego poza pustym miejscem. Przy `prefers-reduced-motion` wskaźnik się nie obraca.
+- Po 8 s bez rozstrzygnięcia (np. brak sieci przy wygasłym tokenie) strona pokazuje baner, jak dawniej, i nie wraca do ekranu ładowania, dopóki plan nie zostanie potwierdzony. Gdyby `vilda_pro_ui.js` w ogóle się nie wczytał, skrypt startowy po 10 s zamienia ekran ładowania na baner.
+- Ekran ładowania jest tylko w DocPro. Kalkulator (`index.html`), Ustawienia i Subskrypcja nie mają `#proGateLoading`, więc stan „unknown” traktują jak dawniej (jak „free”). Ich skrypty startowe nadal czytają dawny globalny klucz `vilda-pro-plan-v1` — poza zakresem tej zmiany.
+
+**Testy.** `tests/unit/docpro-pro-ladowanie.test.mjs` (14): skrypt startowy z `docpro.html` uruchomiony w fałszywym oknie — sesja w `sessionStorage` z podpowiedzią, tokenem lub planem PRO daje ekran ładowania; brak śladu, wygasła podpowiedź, ślad innego konta i plan „free” dają baner; bez sesji dowolny token daje ekran ładowania; błąd pamięci daje baner; zabezpieczenie 10 s. `VildaProUi`: potwierdzenie, odrzucenie, limit 8 s bez powrotu do ładowania, strona bez ekranu ładowania, brak modułu i błąd odczytu, podmieniony `hasAccess`. Na kodzie sprzed poprawki 6 z 14 nie przechodzi. `tests/e2e/docpro-pro-ladowanie.spec.mjs` (2): prawdziwy sejf w `docpro.html`, dziennik widoczności od pierwszej klatki — przy podpowiedzi PRO baner ani razu, ekran ładowania, potem treść; bez planu baner od pierwszej klatki i ani razu ekran ładowania. Na kodzie sprzed poprawki pierwszy test nie przechodzi (baner od 0,06 s do 1,5 s).
+
+**Wersje.** `vilda_pro_ui.js` 4 (`docpro.html`, `index.html`, `subskrypcja.html`, `ustawienia.html`), `inline_docpro_00.css` 4; SW 1.1.728 → 1.1.729.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Sprawdzenie na iPhonie w PWA (testowano tylko w Chromium).
+
+## Ustawienia: sekcja „Aktualizacje aplikacji” — wersja na urządzeniu, „Sprawdź aktualizacje” i „Zaktualizuj teraz” (P-AKTUALIZACJE-USTAWIENIA, SW 1.1.732, `inline_ustawienia_07.js` 7, `ustawienia.css` 21, 2026-12-10)
+
+**Zmiana kliniczna: NIE.** Sekcja nie zapisuje ani nie zmienia żadnych danych. Pokazuje wersję aplikacji, na żądanie pyta serwer o nowszą i uruchamia aktualizację tą samą drogą co „Aktualizuj” w banerze.
+
+**Prośba właściciela (2026-12-10).** Funkcja w Ustawieniach do sprawdzania najnowszej wersji aplikacji i jej aktualizacji. Właściciel zaakceptował makietę (komputer i telefon, wszystkie stany) i rekomendacje: (1) sekcja na końcu listy, w grupie „Aplikacja”, przed „Strefą niebezpieczną”; (2) linia „Wersja aplikacji” na dole strony zostaje bez zmian, razem z ukrytym odblokowaniem dziennika synchronizacji; (3) „Zaktualizuj teraz” blokowane w tych samych sytuacjach co baner; (4) bez „Co nowego”.
+
+**Jak było.** Aplikacja sama sprawdza nową wersję przy starcie i po powrocie do niej (`reg.update()` nie częściej niż raz na 60 s), pobiera ją w tle i pokazuje baner „Dostępna nowa wersja” z „Aktualizuj”. Nie było sposobu, żeby sprawdzić od razu, ani miejsca, które mówi, że wersja jest aktualna.
+
+**Co się dzieje teraz.**
+- Sekcja `#settings-section-update` w `ustawienia.html`, link „Aktualizacje” w podnawigacji. Działa bez logowania (nie jest na liście sekcji z kłódką).
+- Numer wersji pochodzi z działającego service workera (wiadomość `VILDA_WERSJA`, ta sama co w linii „Wersja aplikacji”).
+- „Sprawdź aktualizacje”: `reg.update()` z limitem 30 s, potem jeden ze stanów: „Masz najnowszą wersję” z godziną sprawdzenia, „Pobieranie nowej wersji…” (praca może trwać dalej) albo „Nowa wersja X jest gotowa”. Bez sieci albo przy błędzie serwera: „Nie udało się sprawdzić” i „Spróbuj ponownie”; obecna wersja działa dalej.
+- Sekcja śledzi też wersję pobraną samoczynnie (zdarzenia `updatefound` i `statechange`, powrót do karty), więc po samoczynnym pobraniu pokazuje „gotowa” bez klikania.
+- Nieudana instalacja nowej wersji (przejście workera z „installing” do „redundant”) jest zapamiętana od chwili wykrycia aktualizacji. Jeśli instalacja wykryta przez „Sprawdź aktualizacje” nie powiedzie się w dowolnym momencie (w trakcie „Sprawdzam…”, przed odpowiedzią `update()`, w chwili przejścia do „Pobieranie…” albo później), sekcja pokazuje „Nie udało się pobrać nowej wersji”, a nigdy „Masz najnowszą wersję”. Worker, który rejestracja jeszcze pokazuje jako instalowany, choć jest już „redundant”, liczy się jako nieudany. Nieudana instalacja z samoczynnego sprawdzenia wraca do stanu początkowego bez błędu.
+- „Zaktualizuj teraz”: najpierw ta sama bramka co baner (P-AKTUALIZACJA-BRAMKA, `VildaServiceWorkerClientLifecycle.updateBannerGateReasons()` z okna powłoki). Gdy trwa logowanie, pierwsza synchronizacja, przenoszenie danych na nowe urządzenie, okno przerwanej pracy albo wczytywanie z chmury, przycisk jest nieaktywny, a sekcja mówi, po czym będzie można zaktualizować; stan odświeża się co sekundę tylko w tym czasie. Bez blokady: `SKIP_WAITING` do czekającego workera, a po zmianie kontrolera `VildaShell.reloadForAppUpdate` w powłoce (jak baner) albo `location.reload()` poza nią. Gdy nowa wersja nie przejmie strony w 30 s: „Nie udało się uruchomić nowej wersji”.
+- Znacznik przy tytule zwiniętej sekcji („Aktualna”, „Nowa wersja”, „Nie sprawdzono”), na telefonie pod tytułem.
+- Baner działa jak dotąd i może pokazać się niezależnie od sekcji.
+- Kod w ASCII (polskie znaki przez `\u`), wyłącznie `textContent` i atrybuty, bez `innerHTML`, stylów w elementach, pamięci przeglądarki i zapytań sieciowych poza `reg.update()`.
+
+**Testy.** `tests/unit/aktualizacje-ustawienia.test.mjs` (16): cały `inline_ustawienia_07.js` w fałszywym oknie — stany po starcie, sprawdzeniu, pobieraniu, błędach i limicie, nieudana instalacja w czterech chwilach (A4b; na kodzie bez zapamiętania błędu trzy z czterech nie przechodzą), bramka i jej zdjęcie, `SKIP_WAITING` i przeładowanie przez powłokę, brak service workera, strona bez sekcji; strażnicy kodu (miejsce bloku, ASCII, zakazane API) i HTML (miejsce sekcji, podnawigacja, poza kłódką, unikalne identyfikatory, `role="status"`). `tests/e2e/aktualizacje-ustawienia.spec.mjs` (2) na prawdziwym service workerze z symulowanym wdrożeniem nowej wersji: `ustawienia.html` (aktualna → gotowa → blokada przy logowaniu → „Zaktualizuj teraz” daje nową wersję → bez sieci) oraz powłoka (aktualizacja z ramki Ustawień przeładowuje powłokę). `tests/e2e/aktualizacje-ustawienia-mobile.spec.mjs` (1): znacznik pod tytułem zwiniętej sekcji, bez przewijania w bok. Na kodzie sprzed zmiany wszystkie nowe testy nie przechodzą.
+
+**Wersje.** `inline_ustawienia_07.js` 7, `ustawienia.css` 21; SW 1.1.731 → 1.1.732.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Sprawdzenie na iPhonie w PWA (testowano tylko w Chromium).
 
 ## Karta porównania po „Odtwórz zapis”: spóźniony odczyt z sejfu nie przywraca porównania na Start ani w DocPro (P-POWLOKA-WYSCIG, SW 1.1.112, `vilda_summary_cards.js` 50, 2026-09-30)
 
@@ -45843,6 +46350,142 @@ w historii pomiarów (to pomiary z gabinetu). Progi i reguły werdyktów bez zmi
   i bez dziennika (jak dotąd).
 - e2e `tests/e2e/otylosc-siatki.spec.mjs` SI-1…SI-5.
 
+## Masa bez wzrostu na siatkach Karty pacjenta w wieku swojego pomiaru (P-SIATKA-MASA-BEZ-WZROSTU, SW 1.1.709, `vilda_auth_ui.js` 600, 2026-12-08)
+
+**Zgłoszenie właściciela (2026-12-08).** Pacjentka na Wegovy: „+ Nowa wizyta” → Karta → „Leczenie” → „+ Kontynuacja”
+z masą przysłaną przez rodziców → „Zakończ wizytę”. „Leczenie otyłości”, „Status” i siatki w „Analizie” były
+poprawne, ale poglądowa siatka wagi w Karcie (zakładka „Siatki centylowe”) pokazywała nową, niższą masę w wieku
+POPRZEDNIEJ wizyty — dwie kropki masy w jednym wieku.
+
+**Przyczyna.** Siatki Karty rysują bieżący pomiar (masa, wzrost, BMI ostatniego zapisu) w wieku `pa`, a `pa` brały
+z największego wieku na liście wizyt Karty. Ta lista ma tylko pomiary ze wzrostem (`height != null`). Zapis wizyty
+z samą masą (bez wzrostu) jest na osi czasu sejfu, ale nie na tej liście, więc `pa` było wiekiem ostatniej wizyty
+ze wzrostem. Masa nowej wizyty stawała w tamtym wieku obok masy tamtej wizyty. Dotyczy każdej wizyty z samą masą,
+nie tylko leczenia otyłości (wzorzec był już przed P-OTYLOSC-SIATKI). Wpis z „+ Kontynuacja” nie był przyczyną:
+z tego samego miesiąca życia co wizyta jest pomijany (wizyta wygrywa).
+
+**Zmiana.** Gdy bieżący pomiar ma masę, a nie ma wzrostu, jego wiek na siatkach to wiek zapisu (`I`, pełne miesiące
+z wieku zapisanego w wizycie; bez niego — wiek na dzień pomiaru z daty urodzenia). Z tego samego wieku korzystały
+już analiza trajektorii (`currentAgeMonths`), pas leczenia i PDF siatek z Karty. Bieżący pomiar ze wzrostem — bez
+zmian (wiek z listy wizyt). Siatka wzrostu i BMI bez zmian: pomiar bez wzrostu nie ma na nich punktu. Zakres
+„cały okres / 12 / 6 / 3 mies.” i przybliżenie korzystają z tego samego wieku.
+
+**Przypadki syntetyczne** (dane fikcyjne; dziewczynka ur. 20.08.2013; wizyty 12 l. 9 mies. 158 cm / 83,5 kg,
+13 l. 0 mies. 160 / 84,5 (Włączenie Wegovy), 13 l. 1 mies. 160,5 / 84,0; dziś 08.12.2026 = 13 l. 3 mies.):
+
+| Przypadek | Wejście | Oczekiwany wynik (siatka wagi Karty) |
+|---|---|---|
+| MB-1 | Gabinet: nowa wizyta, „+ Kontynuacja” 07.12.2026 79 kg, w formularzu wizyty 79 kg bez wzrostu, „Zakończ wizytę” | punkty 153/83,5, 156/84,5, 157/84,0, **159/79,0** (dotąd 157/79,0); pełne kółko 159/79; wzrost i BMI bez punktu w 159; to samo w zakresie „6 mies.” |
+| MB-2 | ostatni zapis 13 l. 3 mies., 79 kg, bez wzrostu; bez dziennika leczenia | jak MB-1 |
+| MB-3 (kontrola) | ostatni zapis 13 l. 3 mies., 161 cm / 79 kg | jak dotąd: 159/79,0 na wadze, 159/161 na wzroście, 159/30,5 na BMI |
+
+**Wpływ kliniczny.** Zmienia się wyłącznie położenie bieżącego punktu masy na poglądowej siatce wagi w Karcie, gdy
+ostatnia wizyta nie ma wzrostu: punkt stoi w wieku swojego pomiaru, a linia przebiegu prowadzi do niego od
+poprzedniej wizyty. Dotąd siatka sugerowała dwie różne masy w jednym wieku i płaską trajektorię. Centyle, analiza
+trajektorii, „Status”, „Leczenie otyłości”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Poza zakresem (bez zmian).** Starsze wizyty z samą masą (nie ostatnia) nadal nie są na siatkach Karty ani
+w analizie trajektorii, bo lista wizyt Karty ma tylko pomiary ze wzrostem — zmienione w P-SIATKI-SAMA-MASA (niżej).
+Pomiar od pacjenta z „+ Kontynuacja” z innego miesiąca niż wizyta jest na siatce (romb albo kółko, P-OTYLOSC-SIATKI).
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-1…MB-3 (prawdziwa Karta
+i Gabinet). Na kodzie sprzed zmiany MB-1 i MB-2 nie przechodzą (masa 79 kg w 157 mies.), MB-3 przechodzi.
+
+## Starsze wizyty z samą masą na siatkach Karty i w analizie trajektorii (P-SIATKI-SAMA-MASA, SW 1.1.710, `vilda_auth_ui.js` 601, 2026-12-08)
+
+**Prośba właściciela (2026-12-08).** Po P-SIATKA-MASA-BEZ-WZROSTU: „starsze wizyty z samą masą też powinny się
+pojawiać na siatkach Karty i analizie trajektorii”.
+
+**Stan przed zmianą.** Wizyta z samą masą (bez wzrostu) jest w sejfie i na osi czasu pacjenta
+(`listPatientTimelineEvents`), ale lista wizyt Karty brała tylko pomiary ze wzrostem (`height != null`). Na siatkach
+Karty i w analizie trajektorii była więc tylko wtedy, gdy była ostatnim zapisem (bieżący pomiar). Po kolejnej wizycie
+ze wzrostem znikała z siatki wagi i z analizy.
+
+**Zmiana.** Siatki Karty (zakładka „Siatki centylowe”, wszystkie zakresy) i analiza trajektorii pod nimi biorą listę
+wizyt ze wzrostem uzupełnioną o wizyty z osi czasu z samą masą (masa > 0, bez wzrostu). Reguły:
+- wizyta ze wzrostem z tego samego miesiąca życia (różnica wieku < 1 mies.) wygrywa — wizyta z samą masą jest pomijana;
+  dwie wizyty z samą masą w jednym miesiącu — zostaje pierwsza z osi czasu (nowsza);
+- punkt jest tylko na siatce wagi; wzrost i BMI nie mają w tym wieku punktu;
+- „Porównaj 2 pomiary” w wieku punktu, w którym danej metryki nie zmierzono (wizyta z samą masą, wpis z dziennika
+  bez wzrostu, a jak dotąd także romb od pacjenta), nie odczytuje wartości z linii między pomiarami: „— brak pomiaru
+  w tym punkcie” (bez różnic i werdyktów liczonych z linii). Dotąd tak było tylko przy rombach od pacjenta;
+- dymek bez zmian (decyzja właściciela 2026-12-08): w wizycie z samą masą pokazuje zmierzoną masę, a wzrost i BMI
+  z linii między pomiarami, jak przy rombie od pacjenta — centyl z „~” jak każda pozycja między pomiarami.
+  **Korekta (SW 1.1.712, `vilda_auth_ui.js` 602):** pierwsza wersja (SW 1.1.710) pokazywała w dymku „—” zamiast
+  wzrostu i BMI z linii — także przy rombach od pacjenta, co zmieniało zaakceptowane P-OTYLOSC-SIATKI. Właściciel
+  zdecydował zostawić dymek jak dotąd; korekta przywraca go przy rombach i stosuje to samo w wizycie z samą masą.
+  Uwaga: przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~” (jak dotąd przy rombach) — dlatego od
+  P-DYMEK-Z-WYKRESU (niżej) taka wartość ma dopisek „z wykresu”;
+- wpis z dziennika leczenia z tego samego miesiąca co wizyta z samą masą jest pomijany (wizyta wygrywa, jak przy
+  wizytach ze wzrostem — `pomiaryDoSiatek`).
+
+Bez zmian: lista wizyt w „Status”, kafelki SDS, PDF siatek z Karty, warunek pokazania siatek (choć jedna wizyta
+ze wzrostem — pacjent z samymi wizytami bez wzrostu nadal nie ma siatek w Karcie), tempo wzrastania (liczy tylko
+pomiary ze wzrostem), dane w sejfie, siatki w „Analizie” i na stronie głównej. Oś wieku zakresu „cały okres”
+obejmuje też wiek wizyty z samą masą. Analiza trajektorii — ta sama funkcja (`VildaTrajectoryAnalysis`, `buildPoints` przyjmuje pomiar bez wzrostu,
+BMI bez wzrostu = brak); dochodzi jeden pomiar masy.
+
+**Przypadki syntetyczne** (dane fikcyjne; dziewczynka ur. 20.08.2013; wizyty 12 l. 9 mies. 158 cm / 83,5 kg,
+13 l. 0 mies. 160 / 84,5, 13 l. 1 mies. 160,5 / 84,0, **13 l. 2 mies. (05.11.2026) sama masa 81,0 kg**, dziś
+08.12.2026 = 13 l. 3 mies. 161 cm / 79,0 kg):
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| MB-4 | Karta → „Siatki centylowe” | siatka wagi 153/83,5, 156/84,5, 157/84,0, **158/81,0**, 159/79,0 (dotąd bez 158); wzrost 153/158, 156/160, 157/160,5, 159/161 i BMI 153/33,4, 156/33,0, 157/32,6, 159/30,5 — bez punktu w 158; pełne kółko 159/79; analiza trajektorii „5 pomiarów” (dotąd „4 pomiary”), odcinki wagi 13 l. 1 mies. → 13 l. 2 mies. (SDS +2,51 → +2,35) i 13 l. 2 mies. → 13 l. 3 mies. (+2,35 → +2,24) zamiast jednego 13 l. 1 mies. → 13 l. 3 mies.; nagłówek Wagi bez zmian (83,5 → 79,0 kg, SDS +2,54 → +2,24) |
+| MB-5 | dymek i „Porównaj 2 pomiary” (A = 157, B = 158) | dymek w 158: „81,0 kg”, Wzrost „161 cm ~57c” (z linii, jak przy rombie); w 157 Wzrost „161 cm 57c” (zmierzony, bez „~”); porównanie: Wzrost i BMI „— brak pomiaru w tym punkcie”, Waga z wartością |
+
+**Wpływ kliniczny.** Na poglądowej siatce wagi w Karcie i w analizie trajektorii pod nią pojawiają się masy z wizyt
+bez wzrostu (np. masa przysłana przez rodziców i wpisana do wizyty). Analiza trajektorii może dać inne odcinki
+i werdykty odcinków wagi (więcej punktów, krótsze odstępy); werdykt całości liczy się jak dotąd od pierwszego do
+ostatniego pomiaru. W „Porównaj 2 pomiary” punkt bez wzrostu (wizyta z samą masą, wpis z dziennika z gabinetu bez
+wzrostu) nie ma już wzrostu ani BMI odczytanych z linii — „brak pomiaru w tym punkcie”, jak dotąd przy rombie. Dymek,
+wzrost, BMI, tempo wzrastania, „Status”, PDF i dane w sejfie bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-4, MB-5 (prawdziwa Karta).
+Na kodzie sprzed zmiany MB-4 i MB-5 nie przechodzą (brak punktu 158); z samą listą siatek, bez zmiany porównania,
+MB-5 nie przechodzi (porównanie odczytuje wzrost i BMI w 158 z linii). Korekta dymka: MB-5 i SI-2
+(`otylosc-siatki.spec.mjs`, wzrost przy rombie „… cm ~…c”) nie przechodzą na SW 1.1.710 (dymek „—”). MB-1…MB-3
+i SI-1, SI-3…SI-5 bez zmian. PDF siatek z Karty celowo bez zmian (decyzja właściciela 2026-12-08: funkcja do wycofania) — wycofany w
+P-KARTA-BEZ-PDF-SIATEK (SW 1.1.713, opis w `docs/ZRODLA_ARTEFAKTOW.md`).
+
+## Dopisek „z wykresu” w dymku siatek Karty (P-DYMEK-Z-WYKRESU, SW 1.1.715, `vilda_auth_ui.js` 604, 2026-12-08)
+
+**Decyzja właściciela (2026-12-08).** Uwaga z przeglądu P-SIATKI-SAMA-MASA: w punkcie pomiaru, w którym danej metryki
+nie zmierzono (romb od pacjenta, wizyta z samą masą), dymek pokazuje wzrost i BMI odczytane z linii między pomiarami.
+Takie wartości oznacza tylko „~” przy centylu, a przy centylu ≥97 albo <3 dymek pisze „≥97c” / „<3c” bez „~”. Wtedy
+„161 cm ≥97c” wygląda jak zmierzony wzrost, choć zapisano tylko masę. Właściciel przyjął dopisek „z wykresu” przy
+takiej wartości, bez zmiany obliczeń i porównania.
+
+**Zmiana.** Karta pacjenta → „Siatki centylowe” (także Gabinet → Przegląd → „Siatki centylowe”):
+- dymek: w punkcie pomiaru, w którym tej metryki nie zmierzono, a inna metryka (albo romb od pacjenta) ma w tym wieku
+  pomiar, wiersz metryki ma szarą odznakę „z wykresu” (kształt jak odznaka „pacjent”). Warunek jest ten sam, którym
+  „Porównaj 2 pomiary” pisze „— brak pomiaru w tym punkcie” (`bezMetryki`). Między pomiarami (kursor nie stoi na
+  punkcie) dopisku nie ma — tam wszystkie wartości są z linii, a „~” zostaje jak dotąd;
+- ekran dotykowy: pasek wartości nad siatkami dostaje ten sam dopisek. Dopisek łamie pasek na dwie linie; od
+  pierwszego dopisku do końca odczytu pasek trzyma wysokość dwóch linii (klasa `vb-hold` w arkuszu), więc siatki pod
+  nim nie skaczą, gdy palec przechodzi przez taki punkt. Wysokość wraca, gdy pasek wraca do podpowiedzi „Przeciągnij
+  po siatce…”.
+
+Bez zmian: wartości, centyle i „~” w dymku, „Porównaj 2 pomiary”, analiza trajektorii, „Status”, siatki i dane w
+sejfie. Odznaka „pacjent” zostaje tylko w dymku (pasek na telefonie jej nie miał i nie ma).
+
+**Przypadki syntetyczne** (dane fikcyjne jak w P-SIATKI-SAMA-MASA: dziewczynka ur. 20.08.2013, wizyty 157 mies.
+160,5 cm / 84,0 kg, 158 mies. sama masa 81,0 kg, 159 mies. 161 cm / 79,0 kg):
+
+| Przypadek | Wejście | Oczekiwany wynik |
+|---|---|---|
+| MB-5 | dymek w 158 (komputer) | Wzrost „161 cm ~57c z wykresu”, Waga „81,0 kg ≥97c” (zmierzona, bez dopisku), BMI „31,6 kg/m² ≥97c z wykresu”; w 157 bez dopisku |
+| SI-2 | dymek przy rombie od pacjenta (sama masa) | Wzrost „… cm ~…c z wykresu”; Waga z odznaką „pacjent”, bez dopisku; w wizycie z gabinetu bez dopisku |
+| ZW-1 | telefon, dotknięcie 158, potem 157 | pasek: „161 cm ~57c z wykresu”, „BMI 31,6 ≥97c z wykresu”, „81,0 kg” bez dopisku; w 157 bez dopisku |
+| ZW-2 | telefon, przeciągnięcie palcem 157 → 159 | pasek w 158 ma dwie linie; dalej (159, bez dopisku) nie maleje, siatka wagi nie przesuwa się |
+
+**Wpływ kliniczny.** Zmienia się tylko oznaczenie w dymku i w pasku: wartość odczytana z linii między pomiarami jest
+podpisana „z wykresu” także przy centylu ≥97 / <3. Liczby i interpretacje bez zmian. Decyzja kliniczna należy do lekarza.
+
+**Testy.** Dane wyłącznie fikcyjne. e2e `tests/e2e/siatka-masa-bez-wzrostu.spec.mjs` MB-5, `tests/e2e/otylosc-siatki.spec.mjs`
+SI-2 (desktop), `tests/e2e/siatka-z-wykresu-mobile.spec.mjs` ZW-1, ZW-2 (telefon) — prawdziwa Karta. Na `vilda_auth_ui.js`
+603 (bez dopisku) wszystkie cztery nie przechodzą; z dopiskiem, ale bez stałej wysokości paska, nie przechodzi ZW-2.
+
 ## Pomiary od pacjenta w całej aplikacji (P-OTYLOSC-STRONA, SW 1.1.563, `vilda_cykle_leczenia.js` 12, `vilda_centile_live_*`, `vilda_professional_summary.js` 3, `vilda_trajectory_analysis.js` 48, `vilda_summary_cards.js` 66, `inline_index_04.js` 30, 2026-11-20)
 
 **Decyzje właściciela.** Temat D projektu „Leczenie otyłości — wpisy poza wizytą”: po Karcie pacjenta (P-OTYLOSC-SIATKI)
@@ -46054,6 +46697,274 @@ Wynik jest identyczny przed zmianą i po niej. Zmieniają się tylko czasy i lic
 - `gabinet-otwarcie-karty.test.mjs`: 4 z 6. Przyjęcie daty dawało 2 prezentacje zamiast 1, „Odtwórz” 50 zamiast 1. Błąd karty po odtworzeniu porzucał prezentację; tylko w atrapie, bo w aplikacji pochłaniała go granica `dispatchEvent`.
 - `summary-card-layout.test.mjs`: 2 z 2.
 - E2E: 2 z 2, 296–297 przebudów, w tym 133 w jednym zadaniu.
+
+### P-KARTA-SZYBCIEJ — krótsze zamrożenie Karty pacjenta po otwarciu, zwłaszcza na starszych urządzeniach (SW 1.1.726, `custom-fixes.js` 91, `vilda_patient_documents.js` 13, `tutorial.js` 10, 2026-12-09, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Zdarzenia formularza, obliczenia i ich kolejność też nie. Zmienia się tylko liczba powtórzeń tej samej pracy przy prezentacji. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** „Spróbuj przeprowadzić poprawę czasu wczytywania się karty pacjenta zwłaszcza na starszych urządzeniach oraz przełączania się pomiędzy różnymi zakładkami karty pacjenta” (2026-12-09).
+
+**Pomiar.** Tymczasowy test Playwright, poza repozytorium, z danymi fikcyjnymi. Fikcyjny chłopiec „Fikcyjny Pomiarowy” miał 16 wizyt co ok. 3 miesiące, 30 wyników badań (TSH, fT4, IGF-1), 15 notatek, 4 kontrole i 2 plany opieki. Ścieżka: `app.html` → Gabinet → „Ostatnio przyjęci” → wiersz pacjenta. Potem zakładki w kolejności: Przegląd, Leczenie, Trajektoria, Notatki, Oś czasu, Badania, Plany opieki, Przypomnienia, i drugi raz: Przegląd, Trajektoria, Badania, Notatki. „Starsze urządzenie” to czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersja „przed” to `audyt` 8b73016, uruchomiony z osobnego `git worktree`. Wersje mierzono naprzemiennie, po 5 powtórzeń, w Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana z 5 powtórzeń na wersję, czterokrotne spowolnienie procesora, czasy w ms. W nawiasie podany jest zakres wszystkich 5 powtórzeń.
+
+| Miara | Przed (`audyt` 8b73016) | Po | Zmiana |
+|---|---|---|---|
+| Od kliknięcia wiersza do pokazania karty | 5349 (4283–13750) | 4968 (4341–6060) | w granicach rozrzutu |
+| Zadanie ponowienia lustra pól (ok. 3,2 s po wczytaniu) | 1918 (1753–3530) | 567 (529–795) | −70% |
+| Najdłuższe pojedyncze zadanie od kliknięcia do wyciszenia | 1985 (1819–3652) | 1019 (968–1181) | −49% |
+| Suma długich zadań (>50 ms) od kliknięcia do wyciszenia | 5278 (4602–9096) | 3799 (3266–4200) | −28% |
+| Łączna praca głównego wątku od kliknięcia do wyciszenia (`TaskDuration`) | 8425 (7225–15050) | 6900 (5839–7515) | −18% |
+| w tym skrypt (`ScriptDuration`) | 4953 | 3996 | −19% |
+| w tym style i układ (`RecalcStyleDuration` + `LayoutDuration`) | 2215 | 1610 | −27% |
+| Pierwsze wejście na 8 zakładek: suma czasu od kliknięcia do końca ostatniego długiego zadania | 2590 | 2495 | w granicach rozrzutu |
+| Ponowne wejście na 4 zakładki: to samo | 483 | 575 | w granicach rozrzutu |
+| Najdłuższe zadanie przy zakładce | 111 | 114 | bez zmian |
+
+„Wyciszenie” oznacza 1 s bez długiego zadania po ponowieniu lustra pól. Pomiar zakładek zaczyna się dopiero po wyciszeniu karty, więc nie obejmuje przypadku, gdy lekarz klika zakładkę tuż po otwarciu. W tym przypadku kliknięcie czeka najwyżej na koniec najdłuższego zadania: ok. 2 s przed zmianą i ok. 1 s po niej.
+
+**Przyczyna (profil CPU, liczniki wywołań).**
+
+1. *Lustro pól* (`custom-fixes.js`, P-ODTWORZ-ZYWO) 3,2 s po `vilda:patient-loaded` i `vilda:state-restored` ponawia `change` sześciu pól pacjenta (imię i nazwisko, wiek, miesiące, masa, wzrost, płeć) w jednym zadaniu. Każde pole wywołuje pełne przeliczenie i 4–8 przebudów „Podsumowania wyników”. Każda przebudowa ogłaszała gotowość Dokumentów (`setSummaryState` → `publish` → `readiness`). Każde ogłoszenie dwa razy czytało kontekst widocznego formularza (`getVisibleFormContext`: `querySelectorAll` w ramce i w powłoce oraz `getClientRects`), więc wymuszało układ strony w połowie przeliczeń. To jedno zadanie trwało przy czterokrotnym spowolnieniu 1,6–3,0 s, z czego ok. 1,1 s zajmowały same wymuszone układy. Na wolnej maszynie trafiało przed zbudowaniem karty, więc wydłużało też samo otwarcie, i blokowało pierwsze kliknięcie zakładki.
+2. Poza lustrem każda przebudowa podsumowania przy otwarciu wołała `getVisibleFormContext` dwa razy: w `readiness()` i w `owner()`. Przy jednym otwarciu było to 521 wywołań.
+3. `tutorial.js` przy każdym `input` i `change` formularza synchronicznie sprawdzał styl `#results` (`getComputedStyle`), żeby schować przycisk pomocy. W Gabinecie `#results` jest ukryte, więc przycisk nigdy nie jest „rozstrzygnięty” i sprawdzenie biegnie przy każdym zdarzeniu. Wczytanie wizyty wysyła ich dziesiątki, a każde wymuszało przeliczenie stylów. Przy jednym otwarciu kosztowało to ok. 190 ms przy czterokrotnym spowolnieniu.
+
+**Zmiana.**
+
+1. `custom-fixes.js` 90 → 91, P-KARTA-LUSTRO-RAZ. Ponowienie `change` działa w zakresie `VildaHtml.withResultRefreshBatch` (`mirrorPresentOnce`), tak jak oba przebiegi otwarcia wizyty (`presentOnce`, P-GABINET-OTWARCIE-KARTY). Zdarzenia, ich kolejność, kontrole autora (`mirrorWriterCurrent`) i zapis sesji się nie zmieniają. Każda karta wyników rysuje się raz, po ostatnim polu, z końcowym modelem. Błąd rysowania karty po ukończonym przejściu trafia do dziennika. Wcześniej taki błąd też nie przerywał przejścia, bo zatrzymywała go granica `dispatchEvent`. Nic nie przeżywa zadania.
+2. `vilda_patient_documents.js` 12 → 13, P-KARTA-DOKUMENTY-RAZ. `publish()` idzie przez `VildaHtml.refreshResult('patient-documents-state', …)`. W zakresie odtwarzania (otwarcie wizyty, przyjęcie daty urodzenia, lustro pól) Dokumenty ogłaszają gotowość raz, po kartach, ze stanem końcowym. Poza zakresem (edycja, okna, `getState`) ogłoszenie jest natychmiastowe jak dotąd. `readiness()` przekazuje odczytany kontekst do `owner()`, więc jedno sprawdzenie gotowości czyta widoczny formularz raz. Między tymi odczytami biegnie tylko `unboundForm()`, który niczego nie zmienia, więc wynik jest ten sam.
+3. `tutorial.js` 9 → 10, P-KARTA-POMOC-KLATKA. Zdarzenie formularza sprawdza widoczność wyników w najbliższej klatce (`requestAnimationFrame`, przed malowaniem) i po 140 ms, jak dotąd. Odpada tylko sprawdzenie synchroniczne. Obserwator `#results`, `pageshow` i pierwsze sprawdzenie są bez zmian. Stan przycisku pomocy jest ustalony przed malowaniem, więc na ekranie nic się nie zmienia.
+
+**Zakładki.** Zakładki nie dostały osobnej zmiany. Pierwsze wejście kosztuje głównie budowa samej zakładki: notatki, oś czasu, badania z wykresem, plany opieki i przypomnienia. Do tego dochodzi pomiar układu menu, którego i tak potrzebuje najbliższe malowanie. W profilu nie znalazłem powtórzeń tej samej pracy, które dałoby się usunąć bez zmiany modułów. Zakładki zyskują pośrednio: lustro pól nie blokuje już głównego wątku na 1,6–3,0 s tuż po otwarciu, więc pierwsze kliknięcie nie czeka. Ponowne wejście na Notatki, Oś czasu i Badania nie buduje ich od nowa (bez zmian). Plany opieki przebudowują się przy każdym kliknięciu (`CarePatientRender`). Ewentualna zmiana należy do modułu planów, opis niżej.
+
+**Czego nie zmieniono i dlaczego (do decyzji właściciela).**
+
+- *Odświeżenia menu i stanu zapisu w powłoce (`vilda_chrome.js`, ok. 0,7 s przy czterokrotnym spowolnieniu na otwarcie).* Sprawdziłem scalanie odświeżeń z mikrozadań w jedno. Liczba wywołań spadła tylko ze 166 do 156, bo odświeżenia przychodzą z osobnych zadań. Zysk był za mały wobec ryzyka zmiany kolejności, więc wycofałem zmianę.
+- *Ogłoszenie `vilda:dob-restored` w zakresie prezentacji.* Odbiorca w `app.js` liczy wtedy pełne `update()`, a podsumowanie rysuje się 4–5 razy, ok. 140 ms przy czterokrotnym spowolnieniu. Przejrzałem 15 odbiorców tego zdarzenia i żaden nie czyta kart wyników synchronicznie. P-GABINET-OTWARCIE-KARTY celowo kończy jednak zakres przed ogłoszeniem, więc zmiana wymaga decyzji właściciela.
+- *Zwykłe przeliczenie po zdarzeniu formularza (`debouncedUpdate`, `app.js`).* Jedno `update()` rysuje podsumowanie 5–8 razy, bo przebudowę wywołuje każdy setter modelu. Dotyczy to też edycji. Zasada P-ODTWARZANIE-WYNIKOW mówi, że zwykłe wywołania rysują natychmiast, więc zmiana wymaga decyzji właściciela.
+- *Kolejność otwarcia.* Karta czeka na oba przebiegi wczytania, przyjęcie daty, ogłoszenie `vilda:dob-restored` i odczyt notatek z sejfu. Pokazanie karty przed wczytaniem formularza skróciłoby czas widoczny dla lekarza najbardziej. To zmiana architektury, więc pozostaje propozycją.
+- *Lustro pól dla kolejnych pacjentów w karcie przeglądarki.* Bez zmian, zgodnie z wcześniejszą decyzją właściciela.
+
+**Dowód równoważności.** Test pomiarowy z opcją zrzutu zapisał stan końcowy w dwóch chwilach: po otwarciu karty (po lustrze pól i wyciszeniu) oraz po przejściu wszystkich zakładek. Zrzut obejmował:
+
+- HTML `#results`, `#currentSummaryCard`, `#vhomePatientOverview` (cała karta pacjenta) i `#vhomeGabinetHeader`;
+- rekord `captureCurrentUserDataReadOnly()` i wartości pól formularza;
+- `VildaPatientDocuments.getState()` i stan przycisku pomocy;
+- cały `sessionStorage`, w tym `vildaMainSessionV1` i `sharedUserData`;
+- szufladę menu i przyciski stanu zapisu w powłoce.
+
+Porównano próbki „przed” i „po”: przy normalnej prędkości 2 przebiegi „przed” i 2 „po”, w obu chwilach. Przy czterokrotnym spowolnieniu 5 przebiegów każdej wersji w obu chwilach, czyli 50 porównań „przed”/„po”, a dla odniesienia także po 20 porównań „przed”/„przed” i „po”/„po”. Żadne porównanie nie zakończyło się błędem. Przy normalnej prędkości wszystkie były identyczne. Przy spowolnieniu 28 z 50 porównań „przed”/„po” było identycznych. W pozostałych 22 różnił się tylko skład kluczy `sharedUserData._vildaPersist.byId` (49 albo 50 wpisów), a wartości wspólnych kluczy były identyczne. Tę samą różnicę dało 12 z 20 porównań „przed”/„przed”, więc wynika ona z chwili zapisu zależnej od obciążenia, a nie ze zmiany. Przed porównaniem znormalizowano znaczniki czasu i losowe identyfikatory: konta, wizyt, kart przeglądarki, wierszy spożycia (`adv-intake-…`), klucza sesji sejfu i skrótu przypięcia. Te same pola różnią się między dwoma przebiegami wersji „przed”.
+
+**Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne).** „Fikcyjny Pomiarowy”, chłopiec, ostatnia wizyta: 13 lat, 158 cm, 46 kg. Akcja: Gabinet → „Ostatnio przyjęci” → wiersz. Oczekiwane: karta pacjenta z tym samym „Podsumowaniem wyników”, te same wyniki, ta sama sesja i ten sam stan Dokumentów przed zmianą i po niej. Zmieniają się tylko czasy i liczba przebudów.
+
+**Strażnicy.**
+
+- `tests/unit/patient-documents.test.mjs`, 4 nowe testy w bloku P-KARTA-DOKUMENTY-RAZ:
+  - jedno ogłoszenie po zakresie, ze stanem ostatniej przebudowy;
+  - natychmiastowe ogłoszenia poza zakresem;
+  - jeden odczyt kontekstu na sprawdzenie gotowości, z tym samym wynikiem;
+  - błąd odroczonego ogłoszenia trafia do dziennika i nie psuje odtworzenia.
+- `tests/unit/form-mirror-writer-authority.test.mjs`, 3 nowe testy w bloku P-KARTA-LUSTRO-RAZ:
+  - te same sześć zdarzeń `change` i jedna prezentacja po ostatnim;
+  - natychmiastowa prezentacja poza ponowieniem;
+  - błąd karty po ukończonym ponowieniu trafia do dziennika.
+- `tests/e2e/karta-lustro-raz.spec.mjs`, nowy, 2 testy (`app.html`, `index.html`). Liczy pracę w zadaniu ponowienia lustra po otwarciu karty z Gabinetu: przebudowy podsumowania, odczyty widocznego formularza i odczyty stylu `#results`. Sprawdza też, że ponowienie nadal wysyła zdarzenia `change` i że narysowane podsumowanie jest identyczne z natychmiastowym odświeżeniem końcowego modelu. Test nie mierzy czasu.
+
+**Zmierzone czerwone** na `audyt` 8b73016:
+- `patient-documents.test.mjs`: 3 z 4. Odwrotny test natychmiastowego ogłoszenia jest zielony.
+- `form-mirror-writer-authority.test.mjs`: 2 z 3. Odwrotny test jest zielony.
+- E2E: 2 z 2 (`app.html` i `index.html`). W jednym zadaniu ponowienia było 36 przebudów podsumowania i 144 odczyty widocznego formularza, a odczyt stylu `#results` biegł w samym zdarzeniu `input` (`{event: 1, frame: 0}`). Po zmianie: 1 przebudowa, 1 odczyt i `{event: 0, frame: 1}`, oba testy zielone.
+
+### P-MENU-CHIP-BEZ-ZMIAN — mniej odświeżeń menu przy otwartej Karcie pacjenta (SW 1.1.730, `vilda_chrome.js` 400, 2026-12-10, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, dane, zapis i synchronizacja się nie zmieniają. Chip pacjenta, menu i pasek zapisu pokazują to samo co wcześniej. Mniej jest tylko pozornych zapisów do DOM i wywołanych przez nie przebudów menu. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** Po P-KARTA-SZYBCIEJ właściciel wybrał z listy dalszych kroków: „zrób odświeżanie menu przy otwarciu karty” (2026-12-10). Po zestawieniu zysku przed i po: „Wdrażaj.”.
+
+**Pomiar.** Ten sam tymczasowy test Playwright co w P-KARTA-SZYBCIEJ, poza repozytorium, z tym samym fikcyjnym pacjentem i tą samą ścieżką (`app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → 8 zakładek → ponownie 4 zakładki). Doszła jedna miara: 6 s bezczynności przy otwartej karcie po wyciszeniu, przed zakładkami. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersja „przed” to `audyt` 875e1f53 z osobnego `git worktree`. `vilda_chrome.js` nie zmienił się w `audyt` od tego commitu do 87e43e7a, na którym zmianę przygotowano. Późniejsza wersja 399 z `audyt` (P-GH-WSKAZNIKI etap 4c-2) zmienia w nim tylko numery wersji `vilda_auth_ui.js` i `vilda_auth_ui.css` w leniwym stosie, nie chip ani menu. Trzy serie naprzemienne: 5, 6 i 6 par. W dwóch pierwszych „po” biegło zaraz po „przed”, w trzeciej odwrotnie. Razem 17 przebiegów na wersję, Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana z 17 przebiegów na wersję, czterokrotne spowolnienie procesora, czasy w ms.
+
+| Miara | Przed (`audyt` 875e1f53) | Po | Zmiana |
+|---|---|---|---|
+| Praca głównego wątku przez 6 s bezczynności przy otwartej karcie | 266 | 69 | −74% |
+| w tym style i układ | 64 | 2 | −97% |
+| Łączna praca głównego wątku od kliknięcia do wyciszenia (`TaskDuration`) | 6615 | 6028 | −9% |
+| w tym skrypt (`ScriptDuration`) | 3876 | 3325 | −14% |
+| w tym style i układ (`RecalcStyleDuration` + `LayoutDuration`) | 1456 | 1270 | −13% |
+| Zadanie ponowienia lustra pól (ok. 3,2 s po wczytaniu) | 657 | 451 | −31% |
+| Od kliknięcia wiersza do pokazania karty | 4526 | 4737 | w granicach rozrzutu |
+| Najdłuższe pojedyncze zadanie od kliknięcia do wyciszenia | 1070 | 1057 | bez zmian |
+| Pierwsze wejście na 8 zakładek: praca od kliknięcia do wyciszenia | 2371 | 2328 | −2%, w granicach rozrzutu |
+| Ponowne wejście na 4 zakładki: to samo | 654 | 540 | −17% |
+| Liczba przeliczeń stylów przy zakładkach | 185 | 166 | −10% |
+
+Liczba przeliczeń układu i liczba węzłów DOM przy zakładkach są takie same. W dwóch pierwszych seriach zakładki „po” wychodziły nieco gorzej, w trzeciej, z odwróconą kolejnością, lepiej (−22% i −35%). Kolejność pomiaru wpływa więc na wynik zakładek mocniej niż sama zmiana. Uczciwy wniosek: zakładki zyskują najwyżej trochę, główny zysk to brak pracy w tle przy otwartej karcie.
+
+Osobny przebieg z licznikiem wywołań (ten sam scenariusz, czterokrotne spowolnienie): pełne `Ch_refreshSaveState` przy otwarciu wołało się przed zmianą 187 razy (powłoka 123, ramka 64, razem ok. 0,97 s), po zmianie 131 razy (85 + 46, ok. 0,45 s). Wywołań z obserwatorów chipu było 76, po zmianie 20. Przed zmianą odświeżenia trwały co 0,75–1,5 s przez cały czas otwartej karty. Po zmianie ostatnie jest ok. 6,2 s po kliknięciu.
+
+**Przyczyna.** `Cm_patientChipRefresh` w `vilda_chrome.js` (wołane przez `C()`) przy każdym wywołaniu robiło `classList.add`/`classList.remove` na chipie pacjenta i przepisywało jego teksty, nawet gdy nic się nie zmieniało. Przeglądarka zapisuje atrybut `class` także bez zmiany wartości. Obserwatory atrybutów chipu w powłoce (nagłówek, `#vildaPatientChip`) i w ramce (źródło stanu zapisu, `Ch_saveObserver`) dostawały wtedy rekord i uruchamiały pełne `Ch_refreshSaveState`. To z kolei przelicza przycisk „Wyczyść” z wymuszonym układem (`getComputedStyle`, `getClientRects`) i akcje nawigacji (`querySelectorAll`). `C()` biegnie przy każdym `input`/`change` pól imienia, wieku, miesięcy i płci, czyli dziesiątki razy przy wczytaniu wizyty. Biegnie też z `setInterval` co 1,5 s. Jego warunek porównuje surowy klucz pól (`name|age|ageMonths|sex`) z kluczem sformatowanym (`imię|7 l. 3 mies.|♀`), więc nigdy się nie zgadza i `C()` biegnie przez cały czas otwartej karty.
+
+**Zmiana.** `vilda_chrome.js` 399 → 400. `Cm_patientChipRefresh` najpierw sprawdza, czy chip, ikona, wartość, wartość w szufladzie menu i klucz `X` są już dokładnie takie, jakie byłyby po zapisie. Jeśli tak, nic nie zapisuje. Jeśli cokolwiek się różni, biegnie dawna sekwencja zapisów w tej samej kolejności. Etykieta chipu (tryb gościa) dostaje styl tylko wtedy, gdy jest inny. Powiadomienie `Q({hasPatient})` jest wołane przy każdym odświeżeniu jak dotąd. Dla pustego chipu porównanie ikony używa raz zapamiętanego wyniku parsera (`Cm_chipEmptyIcon`), bo przeglądarka zapisuje `<path/>` jako `<path></path>`. Szczegóły w `docs/ZRODLA_ARTEFAKTOW.md`, P-MENU-CHIP-BEZ-ZMIAN.
+
+**Czego nie zmieniono i dlaczego.**
+
+- *Cykliczne sprawdzanie chipu co 1,5 s z porównaniem kluczy w dwóch formatach.* Po zmianie takie odświeżenie niczego nie zapisuje, więc kosztuje tylko odczyt kilku pól. Usunięcie interwału albo zmiana jego warunku mogłyby zmienić zachowanie w rzadkich sytuacjach (zmiana pól bez zdarzenia), więc zostaje.
+- *Pozostałe źródła `Ch_refreshSaveState`* (zdarzenia własne, obserwator `#appPanes`, `Cm_scheduleClear`). Są to odświeżenia po rzeczywistych zmianach stanu. Wcześniej sprawdziłem scalanie mikrozadań (P-KARTA-SZYBCIEJ), zysk był za mały.
+
+**Dowód równoważności.** Test pomiarowy z opcją zrzutu zapisał stan końcowy w dwóch chwilach: po otwarciu karty (po lustrze pól i wyciszeniu) oraz po przejściu wszystkich zakładek. Zrzut obejmował to samo co w P-KARTA-SZYBCIEJ: HTML `#results`, `#currentSummaryCard`, `#vhomePatientOverview` i `#vhomeGabinetHeader`, rekord `captureCurrentUserDataReadOnly()`, wartości pól, `VildaPatientDocuments.getState()`, stan przycisku pomocy i `sessionStorage`. Doszły chip pacjenta, szuflada menu, pigułka stanu zapisu i przyciski menu w powłoce. Przy normalnej prędkości porównano 2 przebiegi „przed” i 2 „po” w obu chwilach. Wszystkie 12 porównań „przed”/„po” było identycznych, po tej samej normalizacji znaczników czasu i losowych identyfikatorów.
+
+**Przypadek syntetyczny (wejście → oczekiwany wynik, dane fikcyjne).**
+
+1. Chip z pacjentem „Zosia Fikcyjna”, 7 l. 3 mies., dziewczynka. Akcja: sześć kolejnych odświeżeń z tymi samymi danymi. Oczekiwane: zero zapisów do DOM, wartość „Zosia Fikcyjna”, w szufladzie „Zosia Fikcyjna · 7 l. 3 mies. · ♀”, klucz `Zosia Fikcyjna|7 l. 3 mies.|♀`, `Q({hasPatient:true})` sześć razy.
+2. Ten sam chip, potem inny pacjent. Oczekiwane: dawne zapisy w dawnej kolejności (klasy, ikona, wartość, szuflada).
+
+**Strażnicy.**
+
+- `tests/unit/menu-chip-bez-zmian.test.mjs`, nowy, 4 testy na kodzie wyciętym z artefaktu:
+  - ten sam pacjent: zero zapisów, ten sam stan, `Q` przy każdym odświeżeniu;
+  - inny pacjent: dawne zapisy w dawnej kolejności;
+  - pusty chip: ikona zapisana raz, kolejne odświeżenia bez zapisów;
+  - tryb gościa: styl etykiety zapisany raz.
+- `tests/e2e/menu-chip-bez-zmian.spec.mjs`, nowy, 2 testy (`app.html`, `index.html`). Otwiera fikcyjnego pacjenta z Gabinetu, czeka na wyciszenie i liczy przez 4 s zapisy atrybutu `class` chipu pacjenta w powłoce i w ramce. Oczekiwane: zero, chip z pacjentem. Test nie mierzy czasu.
+
+**Zmierzone czerwone** na `audyt` 875e1f53: test jednostkowy 4 z 4. E2E 2 z 2: w ciągu 4 s chip dostał 6 pozornych zapisów klasy w powłoce i 4 w ramce. Po zmianie wszystkie testy są zielone.
+
+### P-PLANY-ODCZYT — szybsza zakładka „Plany opieki” i dodawanie kroku z przypomnieniem w Karcie pacjenta (SW 1.1.731, `vilda_vault.js` 316, `vilda_auth_ui.js` 608, `vilda_care_plans.js` 20, `vilda_home_patient_native.js` 28, 2026-12-10, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, treść planów, kroków i przypomnień, zapis i synchronizacja się nie zmieniają. Sejf zwraca te same plany, serie badań, okresy leczenia i ten sam profil pacjenta co wcześniej. Czyta tylko notatki i rekord tego pacjenta, o którego pytano, a nie całą bazę. Karta przy otwartej zakładce „Plany opieki” nie przebudowuje się po zmianie samego planu. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** „zrób plany opieki przy kliknięciu zakładki, tak to się nie raz bardzo długo wczytuje a jeszcze dłużej trwa dodanie nowego przypomnienia w tej zakładce w karcie pacjenta” (2026-12-10). Po zestawieniu zysku przed i po właściciel zgodził się na cały pakiet pięciu poprawek, ze zmianą sejfu, po scaleniu P-MENU-CHIP-BEZ-ZMIAN (#1248).
+
+**Pomiar.** Tymczasowy test Playwright poza repozytorium. Fikcyjna baza: 151 pacjentów. 150 „innych” ma wizytę, 20 notatek (co druga to wynik TSH) i kontrolę, a co piąty plan opieki z 3 krokami. Pacjent docelowy ma 6 wizyt, 8 notatek i 3 plany po 5 kroków. Razem ok. 3300 notatek. Ścieżka: `app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → 5 kliknięć „Plany opieki” na przemian z „Status” → plan → 3 razy „+ Dodaj krok” z dniem przypomnienia za 14 dni. Zapis mierzony w stałym oknie 8 s od kliknięcia „Dodaj krok”. Co klatkę sprawdzano, czy zakładka pokazuje listę planów, czy „Wczytywanie planów…” i czy karta została zastąpiona. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). „Przed” to 7cb82989 (`audyt` 87e43e7a z P-MENU-CHIP-BEZ-ZMIAN), „po” to ta sama wersja z pięcioma poprawkami. Wdrożony kod różni się od mierzonego prototypu tylko komentarzami i jedną gałęzią zabezpieczającą dla identyfikatora pacjenta, który nie jest niepustym tekstem. Cztery pary naprzemienne, w parach 2 i 4 „po” biegło pierwsze. Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana, czterokrotne spowolnienie procesora, czasy w ms. Zapis kroku: 12 zapisów na wersję. Kolejne kliknięcia zakładki: 16 na wersję. Otwarcie karty: 4 na wersję.
+
+| Miara | Przed (7cb82989) | Po | Zmiana |
+|---|---|---|---|
+| Zapis kroku: nowy krok widoczny na liście | 871 | 872 | bez zmian |
+| Zapis kroku: koniec pracy w tle (ostatni odczyt sejfu) | 7439 (6700–10 500) | 3077 (2300–4100) | −58% |
+| Zapis kroku: praca głównego wątku w oknie 8 s (`TaskDuration`) | 7243 | 4244 | −41% |
+| Zapis kroku: długie zadania (> 50 ms) razem | 2874 | 1446 | −50% |
+| Zapis kroku: klatki z „Wczytywanie planów…” | 39 (15–53) | 0 | brak mignięcia |
+| Zapis kroku: przebudowy karty | 1 | 0 | |
+| Kolejne kliknięcie zakładki: koniec pracy | 717 | 201 | −72% |
+| Kolejne kliknięcie zakładki: praca głównego wątku | 626 | 330 | −47% |
+| Pierwsze kliknięcie zakładki: lista planów widoczna | 879 | 812 | −8%, w granicach rozrzutu |
+| Otwarcie „+ Dodaj krok”: formularz widoczny | 565 | 518 | −8%, w granicach rozrzutu |
+| Otwarcie karty: koniec pracy | 17 361 | 14 123 | −19% (w innych seriach od −2% do −28%) |
+
+Osobna seria (4 pary, ta sama ścieżka) z jedną grupą poprawek naraz. Same poprawki sejfu (1–3 niżej) skróciły pracę po zapisie o ok. 25%, a kliknięcie zakładki o ok. 24%. Sama poprawka karty (4) usunęła mignięcie i skróciła pracę po zapisie o ok. 18%. Największy efekt daje cały pakiet.
+
+Śledzenie odczytów IndexedDB po zmianie, ta sama ścieżka: zapis kroku czyta całą bazę notatek (`patientNotes` bez zakresu, 3330 wierszy) już tylko raz, w `PatientPortableGuardIntent` w bloku natywnym (niżej). Plany, profil, serie badań i okresy leczenia czytają po 31–93 wiersze z indeksu `byPatient`. Przy otwarciu karty zostają trzy pełne odczyty notatek spoza zakresu tej zmiany (ogólne `listCarePlans()` dla przypomnień, `ht`, `ProfileHeaderIndex` z gotowym indeksem dla wielu pacjentów).
+
+**Przyczyna.**
+
+1. *`listCarePlans({ patientId })`* (`CareMvpList` w `vilda_vault.js`) czytało wszystkie notatki wszystkich pacjentów (`listPatientNotesForUser(account)`) i wszystkie rekordy pacjentów (`listPatientsForUser`), a dopiero potem filtrowało po `patientId`. Działo się to przy każdym kliknięciu zakładki i każdym odświeżeniu po zapisie.
+2. *Profil pacjenta.* `ProfileRawNotes` bez gotowego indeksu budowało indeks nagłówków profilu z całej bazy (`ProfileHeaderIndex`), żeby wziąć wiersze jednego pacjenta. Biegło to 4 razy przy każdym zapisie kroku i 7 razy przy otwarciu karty.
+3. *`listPatientLabSeries` i `listPatientTreatmentPeriods`* czytały wszystkie notatki i filtrowały po pacjencie.
+4. *Karta.* Zdarzenie sejfu po zapisie planu → odczyt karty (`VildaHomePatient`) → odcisk notatek inny (notatka planu i notatki przypomnień jego kroków) → pełna przebudowa karty (`renderHomePatientInline`). Razem z nią szło ponowne zamontowanie widoku planów od zera, z napisem „Wczytywanie planów…” i ponownym odczytem planów i katalogu.
+5. *Widok planów* (`vilda_care_plans.js`) przy każdym odświeżeniu czytał pełny katalog pacjentów (`listPatients`, odszyfrowanie wszystkich rekordów), także w Karcie jednego pacjenta.
+
+**Zmiana.**
+
+1. `vilda_vault.js`: `CareMvpList` dla niepustego tekstowego `patientId` czyta tylko notatki tego pacjenta (`listPatientNotesForUser(account, patientId)`, indeks `byPatient`) i jego rekord (`getPatientForUser`). Dawny filtr po `patientId` zostaje, bo natywny adapter obszaru roboczego ignoruje drugi argument i zwraca wszystkie notatki. Bez `patientId` (pełny widok planów, przypomnienia) odczyt jest dawny.
+2. `vilda_vault.js`: nowe `ProfileOwnHeaderRows(patientId, check)` czyta notatki jednego pacjenta, sprawdza sesję jak `ProfileHeaderIndex` i zwraca te same wiersze `prf-` w tej samej kolejności. `ProfileRawNotes` używa go, gdy nie dostało gotowego indeksu. Z gotowym indeksem (odczyty wielu pacjentów) albo bez poprawnego `patientId` działa jak dotąd.
+3. `vilda_vault.js`: `listPatientLabSeries` i `listPatientTreatmentPeriods` przekazują `patientId` do `listPatientNotesForUser`; filtr po pacjencie zostaje.
+4. `vilda_auth_ui.js` + `vilda_home_patient_native.js`: gdy otwarta jest zakładka „Plany opieki”, a nowy odczyt karty różni się od wyrenderowanego tylko notatkami planów (kategoria `care-plan` albo `careContext.planId`, np. przypomnienia kroków), karta nie przebudowuje się. Rekord i pozostałe notatki muszą mieć ten sam odcisk (`GdOdciskBezPlanow`). Widok planów odświeża się sam na te same zdarzenia sejfu (`observeVault` → `scheduleRefresh`). Karta zapamiętuje `refreshOtherTabs = 'care'`, więc przejście na dowolną inną zakładkę przebudowuje ją z aktualnymi notatkami, jak dotąd dla Notatek i Badań. Dawny skrót „ten sam odcisk” zachowuje `'care'`, jeśli już było ustawione.
+5. `vilda_care_plans.js`: w Karcie jednego pacjenta (`mount` z `patientId`) katalog pacjentów jest czytany przy pierwszym wczytaniu, a kolejne odświeżenia listy planów używają go ponownie. „Dodaj plan opieki” otwiera okno od razu i odświeża katalog do wyszukiwarki w tle; błąd tego odczytu zostawia poprzedni katalog. Zmiana rekordu pacjenta przebudowuje kartę, a z nią widok. Pełny widok planów czyta katalog przy każdym odświeżeniu jak dotąd.
+
+Szczegóły kotwic, warstwy sejfu i odtworzenia w `docs/ZRODLA_ARTEFAKTOW.md`, P-PLANY-ODCZYT.
+
+**Czego nie zmieniono i dlaczego.**
+
+- *`PatientPortableGuardIntent` w bloku natywnym* czyta całą bazę raz na zapis kroku. Blok `BEGIN/END VILDA CLINICAL WORKSPACE NATIVE V1` musi zostać bajt w bajt.
+- *Pełne odczyty przy otwarciu karty z innych modułów* (ogólne `listCarePlans()` dla przypomnień, katalog pacjentów w Gabinecie). Są poza zakresem polecenia.
+- *Nagłówek karty i inne zakładki przy otwartych „Planach opieki”.* Nie pokazują notatek planów poza zakładkami Notatki, Przypomnienia i Historia, a te przebudowują się przy przejściu na nie. Przyciski zakładek nie mają liczników.
+
+**Dowód równoważności.** Test jednostkowy na prawdziwym `vilda_vault.js` z adapterem pamięciowym, dwoma fikcyjnymi pacjentami i planami. Adapter-pośrednik notuje, o czyje notatki pytano, i ma tryb „cała baza”, w którym ignoruje `patientId`, jak adapter natywny i jak dawny pełny odczyt. `listCarePlans({ patientId })`, `listPatientLabSeries`, `listPatientTreatmentPeriods` i `getPatient` zwracają w obu trybach identyczne wyniki, a w trybie zwykłym pytają adapter tylko o tego pacjenta. W przeglądarce po zapisie kroku lista planów, nowy krok i jego przypomnienie są takie same jak przed zmianą. Po przejściu na „Notatki” karta jest przebudowana z aktualnymi notatkami.
+
+**Przypadki syntetyczne (wejście → oczekiwany wynik, dane fikcyjne).**
+
+1. Dwóch fikcyjnych pacjentów A i B, każdy z planem i notatkami. `listCarePlans({ patientId: A })` → tylko plan A; adapter zapytany wyłącznie o notatki A; wynik identyczny z trybem „cała baza”.
+2. `listCarePlans()` i `listCarePlans({ patientId: 42 })` → dawny pełny odczyt (adapter zapytany bez pacjenta).
+3. Plan pacjenta, którego rekord usunięto → plan ukryty, jak dotąd.
+4. Karta z otwartą zakładką „Plany opieki”, dodanie kroku z dniem przypomnienia → krok widoczny, karta niezastąpiona, zero klatek „Wczytywanie planów…”. Przejście na „Notatki” → karta przebudowana.
+5. Widok planów w Karcie pacjenta, trzy odświeżenia → `listCarePlans` 3 razy, `listPatients` raz. „Dodaj plan” → formularz od razu, `listPatients` jeszcze raz w tle. Pełny widok, trzy odświeżenia → `listPatients` 3 razy.
+
+**Strażnicy.**
+
+- `tests/unit/plany-odczyt-vault.test.mjs`, nowy, 3 testy: przypadki 1–3 na prawdziwym sejfie.
+- `tests/unit/plany-odczyt-ui.test.mjs`, nowy, 4 testy: przypadek 5, w tym błąd odczytu katalogu w tle.
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`: nowa warstwa P-PLANY-ODCZYT (baza = obraz warstwy przypomnień, odwracalność, blok natywny bez zmian, 4 podmiany wyłącznie w czytnikach planów, serii badań, okresów leczenia i profilu, każda z oznaczeniem `P-PLANY-ODCZYT`).
+- `tests/e2e/plany-odczyt.spec.mjs`, nowy: przypadek 4 w `app.html`. Test nie mierzy czasu.
+
+**Zmierzone czerwone** na `audyt` 9e70357d: `plany-odczyt-vault` test 1 (adapter pytany bez pacjenta), `plany-odczyt-ui` 3 z 4 (katalog czytany przy każdym odświeżeniu, brak odczytu w tle), `plany-odczyt.spec.mjs` na 9e70357d z samą warstwą sejfu, bez zmian karty i widoku: 1 przebudowa karty, 1 nowa zakładka planów, 4 klatki „Wczytywanie planów…”. Po zmianie wszystkie testy są zielone.
+
+**Sejf.** Zmiana jest nową, zewnętrzną warstwą źródłową `tests/fixtures/plany-odczyt-source-delta.json` nad warstwą P-PRZYPOMNIENIA-STAN. Sejf się zmienił — przy następnej pracy w `vilda-source` weź nową bazę z `runtime/clinical-workspace-v1/manifest.json` na `audyt`.
+
+### P-PRZYPOMNIENIA-KARTA — szybsze „+ Dodaj przypomnienie” w Karcie pacjenta (SW 1.1.733, `vilda_vault.js` 317, `vilda_auth_ui.js` 609, 2026-12-10, polecenie właściciela)
+
+**Zmiana kliniczna: NIE.** Wzory, progi, tabele, treść przypomnień i planów, zapis i synchronizacja się nie zmieniają. Okno przypomnień otwarte z Karty pokazuje te same przypomnienia w tej samej kolejności co wcześniej, ale czyta tylko terminy tego pacjenta, a nie całej bazy. Plany opieki pacjenta do formularza czytają się równolegle z katalogiem pacjentów, a nie po nim. Klasyfikacja: refaktoryzacja wydajnościowa (AGENTS.md § 2).
+
+**Polecenie.** „w karcie pacjenta jest zakładka Przypomnienia i w niej jest przycisk "+ Dodaj przypomnienie" zbadaj dlaczego zwłaszcza na starszych kompach po kliknięciu tego przycisku trzeba dużo czekać żeby się coś pojawiło. Analizuj.” (2026-12-10). Po zestawieniu zysku przed i po właściciel zgodził się na obie poprawki („wdrażaj obie”), ze zmianą sejfu.
+
+**Pomiar.** Tymczasowy test Playwright poza repozytorium. Fikcyjna baza: 151 pacjentów. 150 „innych” ma wizytę, 20 notatek (co druga to wynik TSH) i kontrolę z terminem, a co piąty plan opieki z 3 krokami. Pacjent docelowy ma 6 wizyt, 8 notatek, 4 przypomnienia i 3 plany po 5 kroków. Razem ok. 3300 notatek. Ścieżka: `app.html` → Gabinet → „Ostatnio przyjęci” → wiersz → zakładka „Przypomnienia” → 3 razy „+ Dodaj przypomnienie”; między kliknięciami „Anuluj” i zamknięcie okna. Co klatkę sprawdzano, kiedy widać okno, formularz, wybranego pacjenta i aktywny przycisk „Zapisz przypomnienie”. Czterokrotne spowolnienie procesora (CDP `Emulation.setCPUThrottlingRate`). Wersje: c1336bf6 (przed P-PLANY-ODCZYT), 2476b905 (`audyt` z P-PLANY-ODCZYT, „przed”), prototyp z samą poprawką 1 i prototyp z obiema („po”). Wdrożony kod różni się od mierzonego prototypu jednym słowem komentarza i leży na `audyt` 17200039 (P-AKTUALIZACJE-USTAWIENIA, bez związku z przypomnieniami). Chromium headless w kontenerze Linux. Bezwzględne liczby zależą od maszyny, więc porównywać należy tylko kolumny tej samej tabeli.
+
+Mediana, czasy w ms od kliknięcia. Kliknięcia: 9 (c1336bf6), 12 (przed), 6 (sama poprawka 1), 9 (po).
+
+| Miara | c1336bf6 | Przed (2476b905) | Sama poprawka 1 | Po (obie) |
+|---|---|---|---|---|
+| Okno przypomnień widoczne | 29 943 | 2096 (1708–2933) | 330 | 347 (192–575) |
+| Pacjent wybrany w formularzu | 30 170 | 2678 | 898 | 674 |
+| „Zapisz przypomnienie” aktywny | 30 935 | 3481 (2904–4207) | 1694 | 717 (605–2086) |
+| Praca głównego wątku (`TaskDuration`) | 21 549 | 3178 | 1786 | 1884 |
+| Koniec pracy (ostatnie długie zadanie) | 30 804 | 3211 | 1625 | 1648 |
+
+Śledzenie odczytów IndexedDB na jedno kliknięcie. Przed: cztery pełne odczyty notatek (`patientNotes` bez zakresu, po 3333 wiersze), w tym jeden dla terminów okna, oraz 151 odczytów notatek profilu (`patientNotes.byPatient`) i 151 odczytów wizyt (`snapshots.byPatient`), po jednym na każdego pacjenta z terminem. Po: terminy okna czytają 33 notatki tego pacjenta i 6 jego wizyt. Zostają trzy pełne odczyty notatek spoza okna: jeden dla katalogu pacjentów w formularzu i dwa dla licznika dzwonka w menu (niżej).
+
+**Przyczyna.**
+
+1. *Terminy okna.* `tn` (otwarcie okna) i `HomeRemindersReadGroups` (odświeżenie po zapisie) w oknie z Karty wołały `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')`, czyli terminy **wszystkich** pacjentów. Sejf (`_o` bez czytnika) odszyfrowuje wtedy wszystkie notatki bazy, a dla każdego pacjenta z terminem otwiera kartę (`ct`: nagłówek, profil i wszystkie wizyty), żeby wziąć jego nazwę. Okno pokazuje potem tylko wiersze pacjenta z Karty (`HomeRemindersOwnRow`). Okno otwiera się dopiero po tym odczycie. Przed P-PLANY-ODCZYT każdy z tych nagłówków dodatkowo budował indeks profilu z całej bazy, stąd ok. 30 s.
+2. *Plany pacjenta w formularzu.* Formularz czytał najpierw cały katalog pacjentów (`listPatients`), żeby znaleźć znanego już pacjenta z Karty, a dopiero potem jego plany (`listCarePlans({ patientId })`). Do końca drugiego odczytu „Zapisz przypomnienie” jest nieaktywny.
+
+**Zmiana.**
+
+1. `vilda_vault.js`: nowe `listPatientNotesDueForPatient(patientId, day)` (`RemDueForPatient`). Woła `_o(day, read)` z czytnikiem: notatki tylko tego pacjenta (`Fn(patientId)`, indeks `byPatient`, to samo rzutowanie planów co `ht`) i karta tylko tego pacjenta (`ct(patientId)`; błąd odczytu daje `null`, czyli pominięcie grupy, jak w `_o` bez czytnika). Wynik zawężony do grupy tego pacjenta. Identyfikatory zastępcze (aktywność, osoba spoza bazy) czytają całą bazę jak dotąd. Bez niepustego tekstowego `patientId` funkcja zgłasza błąd.
+2. `vilda_auth_ui.js`: `RemHomeDue(vault, patientId)` woła `listPatientNotesDueForPatient(patientId, '9999-12-31T23:59:59.999Z')`, a przy starszym sejfie bez tej funkcji albo bez `patientId` dawne `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')`. Używają go `tn` z `homeContext` i `HomeRemindersReadGroups` z `HomeRemindersContext`. Okno całego konta (dzwonek poza Kartą, wyszukiwanie) czyta jak dotąd.
+3. `vilda_auth_ui.js`, `addReminder`: w oknie z Karty odczyt `listCarePlans({ patientId })` startuje od razu, równolegle z `listPatients`. `loadCareChoices` bierze ten wynik przy pierwszym wyborze tego pacjenta; „Wczytaj plany ponownie” czyta od nowa. Błąd wczytania planów pokazuje się jak dotąd.
+
+Szczegóły kotwic, warstwy sejfu i odtworzenia w `docs/ZRODLA_ARTEFAKTOW.md`, P-PRZYPOMNIENIA-KARTA.
+
+**Czego nie zmieniono i dlaczego.**
+
+- *Katalog pacjentów w formularzu* (`listPatients`, ok. 0,3 s przy spowolnieniu): formularz bierze z niego nazwę i datę urodzenia pacjenta. Lżejszy odczyt jednego pacjenta byłby nową ścieżką; nie był mierzony ani uzgodniony.
+- *Licznik dzwonka w menu* (`refreshRemindersBtn` w `tn`) czyta całą bazę w tle przy każdym otwarciu okna. Pominięcie go zmieniłoby chwilę odświeżania dzwonka. To decyzja właściciela.
+- *Zakładka „Przypomnienia” w Karcie* (`Br`) czyta przy wejściu terminy całej bazy dwa razy (licznik dzwonka i lista karty). Poza zakresem polecenia.
+- *Synchronizacja w tle* (`wn(2500)` w `tn`) przy włączonej synchronizacji. Nie dało się jej zmierzyć bez serwera.
+
+**Dowód równoważności.** Test jednostkowy na prawdziwym `vilda_vault.js` z adapterem pamięciowym. Dwóch fikcyjnych pacjentów ma przypomnienia wszystkich rodzajów (zaległe, dzisiejsze, przyszłe, odległe o ponad rok, wykonane, „nie zgłosił się”, wizyta w gabinecie wczoraj i jutro, nieobecność, wynik z terminem, notatka bez terminu) i plan z krokiem. Do tego dochodzą wpis aktywności i wpis osoby spoza bazy. Dla trzech dat granicznych `listPatientNotesDueForPatient(A, dzień)` jest identyczne z `listPatientNotesDueByDate(dzień)` zawężonym do grupy A (porównanie całych obiektów). Adapter-pośrednik pokazuje, że pytano tylko o notatki, rekord i wizyty A. W przeglądarce okno z Karty po zapisie nowego przypomnienia pokazuje te same sprawy pacjenta co przed zmianą, bez spraw innego pacjenta, aktywności i spraw wykonanych.
+
+**Przypadki syntetyczne (wejście → oczekiwany wynik, dane fikcyjne).**
+
+1. Pacjenci A i B z przypomnieniami wszystkich rodzajów, wpis aktywności, wpis spoza bazy. `listPatientNotesDueForPatient(A, '9999-12-31T23:59:59.999Z')` → jedna grupa A: zaległe, dzisiejsze, przyszłe, wizyta jutro, wynik i termin za rok; bez wykonanych, „nie zgłosił się”, wizyty wczoraj, nieobecności i notatki bez terminu; identyczne z pełnym odczytem zawężonym do A. To samo dla dzisiejszej granicy i granicy za 2 dni.
+2. `listPatientNotesDueForPatient(ACTIVITY_PATIENT_ID | EXTERNAL_PATIENT_ID, …)` → pełny wynik `listPatientNotesDueByDate`. Pusty, brakujący albo nietekstowy `patientId` → błąd „brak patientId”.
+3. Rekord A usunięty, notatki zostały → `[]`, jak pełny odczyt.
+4. Zablokowany sejf → błąd „Zaloguj się…”.
+5. Karta A, „+ Dodaj przypomnienie” → formularz z wybranym A, „Przypomnienie dotyczy wybranego pacjenta.”, „Zapisz przypomnienie” aktywny. Odczyty: `listPatientNotesDueForPatient(A, '9999-12-31T23:59:59.999Z')` raz, żadnego `listPatientNotesDueByDate('9999-12-31T23:59:59.999Z')`, `listCarePlans({ patientId: A })` raz i nie później niż `listPatients`. Po zapisie nowej sprawy lista okna: dwie sprawy A i nowa; bez sprawy B, aktywności i sprawy wykonanej.
+
+**Strażnicy.**
+
+- `tests/unit/przypomnienia-karta-vault.test.mjs`, nowy, 4 testy: przypadki 1–4 na prawdziwym sejfie.
+- `tests/unit/home-reminders-patient-scope.test.mjs`: 2 nowe testy (odświeżenie i otwarcie okna z Karty czytają tylko pacjenta; błąd tego odczytu otwiera dawne okno błędu Karty). `RemHomeDue` dołączony do wyciętych funkcji produkcyjnych.
+- `tests/unit/reminders-a7-eligibility.test.mjs`: granice przyszłych terminów w oknie z Karty to teraz `RemHomeDue` (wołany przez `tn` i `HomeRemindersReadGroups`) i odczyt karty `Br`; domyślne granice dzienne bez zmian.
+- `tests/unit/treatment-sync-hydration-vault-boundary.test.mjs`: nowa warstwa P-PRZYPOMNIENIA-KARTA (baza = obraz P-PLANY-ODCZYT, odwracalność, blok natywny bez zmian, wstawka przed `CalendarReadContext` i eksport po `listPatientNotesDueByDate`, obie poza blokiem natywnym).
+- `tests/e2e/przypomnienia-karta-odczyt.spec.mjs`, nowy: przypadek 5 w `app.html`. Test nie mierzy czasu.
+- `tests/e2e/home-workspace-reminders-patient.spec.mjs`: pomocnik `failNextTopScopedRead` psuje też nowy odczyt, więc dawne sprawdzenie okna błędu Karty nadal obejmuje otwarcie z Karty.
+
+**Zmierzone czerwone** na `audyt` 17200039: `przypomnienia-karta-vault` 4 z 4 (brak funkcji), `przypomnienia-karta-odczyt.spec.mjs` (brak odczytu tylko pacjenta). Ten sam test e2e na prototypie z samą poprawką 1: plany startują po katalogu. Mutacja `Fn(patientId)` → `ht()` w sejfie: `przypomnienia-karta-vault` test 1 czerwony. Po zmianie wszystkie testy są zielone.
+
+**Sejf.** Zmiana jest nową, zewnętrzną warstwą źródłową `tests/fixtures/przypomnienia-karta-source-delta.json` nad warstwą P-PLANY-ODCZYT. Sejf się zmienił — przy następnej pracy w `vilda-source` weź nową bazę z `runtime/clinical-workspace-v1/manifest.json` na `audyt`.
 
 ## Dziennik zdarzeń: odsyłanie wpisów Kosza po zastosowaniu zmiany z innego urządzenia — uśpione (P-ZBIEZNOSC-ZDARZEN, E3-PR0d, SW 1.1.560, `vilda_vault.js` 282, 2026-11-19)
 
@@ -47759,10 +48670,15 @@ punkt” w oknie edycji; stan liczy się przy rysowaniu, ponownie w chwili klikn
 | 9 | pomiar wizyty niegotowy | nieaktywne, `aria-busy` | — | „Trwa przygotowanie danych wizyty. Spróbuj za chwilę.” |
 | 9–13 | otwarta wizyta (pomiar niekompletny, miesiąc zajęty, przerwa — nie blokują zmian) | aktywne | wizyta | powód przycisku „z tej wizyty”, gdy jest |
 | + | (zmiany aktywne) powtórzony identyfikator na liście | wsteczny aktywny, każde „Edytuj” nieaktywne | — | nad tabelą: „Dwa punkty na liście mają ten sam identyfikator — edycję i usuwanie zrobisz na razie w DocPro. Naprawa: DocPro → Monitorowanie leczenia GH.” |
-| C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) |
+| C3 | kanał „wizyta”, lista z jednym punktem | „Usuń punkt” nieaktywny | — | „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (decyzja właściciela 11 A z 2026-12-04; tekst przyjęty) [od 2026-12-07, R-01: „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.” — podwpis „2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt”” na końcu wpisu] |
 
 **Zmiana 2026-12-05 (decyzja właściciela).** W 5a–5e i 5x notka bez „Nowa wizyta” · „Edytuj wizytę z …” — podwpis
 „2026-12-05: notka bez linków wizyty” na końcu tego wpisu.
+
+**Zmiana 2026-12-07 (R-01, decyzja właściciela).** Bez otwartej wizyty (wiersz 5, podstany 5a–5e i 5x) lista bez
+przycisków zmian, bez kolumny „Edytuj” i bez notki; kanał „poprawka” nieosiągalny z interfejsu — podwpis „2026-12-07:
+R-01 — punkty zmienia tylko otwarta wizyta” na końcu tego wpisu. Tabela stanów niżej opisuje kanał „poprawka” w kodzie
+(przełącznik `DECYZJE.zmianyPozaWizyta = true`).
 
 **Okna** (ten sam dialog co rata 2; telefon ≤ 600 px — arkusz od 60 px od góry ekranu, w powłoce `app.html` od górnej
 krawędzi ramki pod paskiem aplikacji). **Telefon (≤ 600 px; decyzje właściciela 2026-12-04).** Mały tekst nagłówka
@@ -47935,7 +48851,7 @@ listy.
   lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.”, niezgodność otwartej wizyty „Nie
   usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.”, brak modułów „Nie usunięto: aplikacja
   nie wczytała się w całości. Odśwież stronę.”, ostatni punkt w otwartej wizycie „Nie usunięto: ostatni punkt usuniesz po
-  zakończeniu wizyty, w „Tylko odczyt”.”. Zapis zmiany (nie usunięcia) przy tej samej odmowie — tekst bez zmian.
+  zakończeniu wizyty, w „Tylko odczyt”.” [od 2026-12-07: „Nie usunięto: jedynego punktu na liście nie można usunąć.”]. Zapis zmiany (nie usunięcia) przy tej samej odmowie — tekst bez zmian.
 - Odmowy kanału „poprawka” (zapis i edycja): T13 „Nie zapisano: wizyta zmieniła się w innym miejscu (inna karta albo
   urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.” (`VISIT_REVISION_CHANGED` albo inna rewizja), T14 „Nie
   zapisano: trwa inny zapis danych tego pacjenta. Spróbuj za chwilę.” (`vildaSaveBusy`), T15 „Nie zapisano punktu leczenia.
@@ -48016,7 +48932,7 @@ listy.
 | D2 | usunięcie W 7;0 (kurs z innymi punktami, kurs ostatni) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu.” |
 | D3 | W 7;0, Z 7;6, W 8;0 — usunięcie W 7;0 (kurs zamknięty przed późniejszym kursem) | „Nie usunięto: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw usuń pozostałe punkty kursu. Taki kurs usuniesz na razie w DocPro.”; usunięcie W 8;0 — zgoda |
 | D6 | W 7;0, K 8;0, Z 9;0, W 10;0, K 11;0 — usunięcie Z 9;0 / W 10;0 | „Nie usunięto: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”. Taki kurs usuniesz na razie w DocPro.” / tekst D2 bez zdania o DocPro (kurs ostatni) |
-| D5 | jedyny punkt listy: „Tylko odczyt” / otwarta wizyta | usunięty (lista pusta) / „Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (w oknie „Usuń punkt” nieaktywny z powodem „Ostatni punkt usuniesz…”) |
+| D5 | jedyny punkt listy: „Tylko odczyt” / otwarta wizyta | usunięty (lista pusta) / „Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” (w oknie „Usuń punkt” nieaktywny z powodem „Ostatni punkt usuniesz…”) [od 2026-12-07: „Tylko odczyt” bez usuwania (R-01); otwarta wizyta — „Nie usunięto: jedynego punktu na liście nie można usunąć.”, powód „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.”] |
 | D (kanał) | „Tylko odczyt”, potwierdzenie usunięcia po zmianie wizyty w innej karcie | „Nie usunięto: wizyta zmieniła się w innym miejscu (inna karta albo urządzenie). Zamknij okno i otwórz wizytę ponownie z historii.”, nic nie usunięto |
 | H1 | historia: wizyty 9;9 (17.06.2026, 129 cm, 26,4 kg, wiek kostny 8,5 z badania 9;9), 9;3 (17.12.2025), 8;6 (17.06.2025), karta zaawansowana najnowszej (7;3 17.03.2025 118,9 cm 20,6 kg; 9;3 126 cm 25 kg bez daty; wiersze GH pominięte), lista R1 | „17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg” (nieaktywny — miesiąc z punktem), „17.12.2025 · 9 l. 3 mies. …” (nieaktywny), „9 l. 3 mies. · 126,0 cm · 25,0 kg” (nieaktywny, bez daty), „17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg”, „17.03.2025 · 7 l. 3 mies. · 118,9 cm · 20,6 kg” (wiek kostny 6,5) |
 | P1 | „Tylko odczyt”, najnowsza wizyta (W 9;3 … K 12;3), edycja masy K 11;3 na „33,4” | poprawka w miejscu: ten sam `snapshotId`, rewizja + 1, nadal jedna wizyta, pozostałe punkty bez zmian; po przeładowaniu „Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczone.” |
@@ -48141,7 +49057,7 @@ Przyjęte przez właściciela 2026-12-04. (15) **Okno punktu przy przejściu do 
 powrocie Start odtwarza wspólny stan i zamyka otwarte okno; niezapisane pola okna przepadają bez pytania (mechanizm
 gospodarza, jak okno raty 2) — znane ograniczenie przyjęte przez właściciela 2026-12-04. (16) Teksty wykonawcy (stała
 `TEKSTY`) — przyjęte przez właściciela 2026-12-04: warianty odmów usunięcia, teksty przerwanego zapisu, błędu historii,
-„Odśwież widok wizyty”, „Ostatni punkt usuniesz…”, „Wizyta zapisała się bez zmiany punktów…”, „Zmiany punktów są w tej
+„Odśwież widok wizyty”, „Ostatni punkt usuniesz…” [zmieniony 2026-12-07, R-01, do akceptacji], „Wizyta zapisała się bez zmiany punktów…”, „Zmiany punktów są w tej
 wizycie…”, „Wybierz rodzaj punktu.”; do akceptacji w PR zostają tylko warianty 12 A „W tym miesiącu wieku jest już pomiar
 {wzrost} cm, {masa} kg. Wpisz te same wartości albo zmień wiek.” i „W tym miesiącu wieku są już różne pomiary: {wzrost1} cm,
 {masa1} kg oraz {wzrost2} cm, {masa2} kg. Zmień wiek.”. (17) **Podwójne pytanie o niezapisane dane** — wybór
@@ -48256,6 +49172,807 @@ w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`;
 interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
 
 **Cofnięcie** = rewert PR (linki w notce wracają; dane bez zmian).
+
+### 2026-12-07: R-01 — punkty zmienia tylko otwarta wizyta (zasady dokumentacji medycznej, decyzja właściciela; plansza E4 makiety etapu 3; SW 1.1.699, `vilda_gh_punkty_karta.js` 4 — wersja modułu 2, `vilda_patient_treatment_ui.js` 15)
+
+**Zmiana kliniczna: NIE (wyniki, wskaźniki, dawki, teksty komunikatów, zapis wizyty i synchronizacja bez zmian).
+Zmiana funkcjonalna: TAK** — w „Tylko odczyt” nie ma już punktu wstecznego, edycji ani usuwania punktu (kanał
+„poprawka” raty 3). Punkty leczenia GH dodaje się, poprawia i usuwa wyłącznie w rozpoczętej albo edytowanej wizycie
+(kanał „wizyta”, bez zmian). Podstawa: zasady prowadzenia dokumentacji medycznej spisane w
+`docs/clinical/EDM_AGENT_GUIDE.md` § 2 pkt 1 — zmiany zapisanej dokumentacji tylko według udokumentowanej procedury,
+z oznaczeniem osoby i czasu (rozporządzenie MZ w sprawie dokumentacji medycznej, § 1 ust. 6 pkt 1, 3 i 4; § 4 ust. 2;
+źródła: `docs/clinical/EDM_ZRODLA.md`); rozbieżność R-01 w `docs/clinical/EDM_ROZBIEZNOSCI.md`. Decyzja właściciela z 2026-12-07 (odbiór makiety etapu 3 P-GH-DO-KARTY, plansza E4;
+zakres A: wejścia ukryte, kod kanału „poprawka” zostaje uśpiony).
+
+**Reguła.** Bez otwartej wizyty (`!we.wiazanie`) i z co najmniej jednym punktem leczenia (wiersz 5 tabeli raty 2,
+podstany 5a–5e i 5x raty 3) blok „Punkty leczenia” pokazuje samą listę: bez „Dodaj punkt z tej wizyty”, bez „Dodaj punkt
+wsteczny”, bez kolumny „Edytuj” (tabela ma 5 kolumn; na telefonie lista dwuliniowa bez „Edytuj”) i bez notki. Jedyny
+przycisk bloku to „pokaż wszystkie” / „pokaż mniej” przy więcej niż 3 punktach. Wcześniejsze wiersze tabeli działają
+jak dotąd (1 moduły, 2 uszkodzone punkty, 3 zapis w toku, 4 Karta w oknie, 7 wizyta chwilowo zajęta — przyciski
+nieaktywne, z powodem albo oczekiwaniem). Pacjent bez punktów bez otwartej wizyty (5n, R6) bez zmian: nieaktywny
+„Włącz leczenie z tej wizyty” z notką „Włączenie leczenia dodasz w rozpoczętej (lub edytowanej) wizycie.”. Otwarta
+wizyta (wiersze 6, 8–13) bez zmian.
+
+**Kod.** `vilda_gh_punkty_karta.js`: nowy zamrożony przełącznik `DECYZJE.zmianyPozaWizyta = false`. `stanPrzycisku`:
+w gałęzi bez wiązania, dla listy z punktami, `bezPrzycisku: true` i wiersz 5 bez powodu (nowe pole wyniku, domyślnie
+`false`). `stanZmian`: w tej gałęzi `zmiany.widoczne = false`, `kanal = null`. Rysowanie: przycisk główny nie trafia do
+bloku przy `bezPrzycisku`, pusty kontener działań też nie. Z przełącznikiem `true` blok działa jak w racie 3 (tabela
+stanów 5a–5e, kanał „poprawka”, przeładowanie C1); kod kanału zostaje bez zmian. `VildaGhPunktyKarta.wersja` i
+`GH_POINTS_VERSION` zostają 2 (gospodarz nie czyta nowego pola). DocPro (monitor punktów leczenia GH bez wizyty) poza
+zakresem — R-10 do sprawdzenia.
+
+**Przypadki (wejście → wynik).** Fikcyjny pacjent z 4 punktami, „Tylko odczyt” najnowszej wizyty, komputer 1440 px →
+lista 3 najnowszych punktów, 5 kolumn, w bloku jeden przycisk („Pokaż wszystkie 4 punkty leczenia”), 0 elementów
+`.vpt-ghp-note`, `.vpt-ghp-actions` i `[data-treatment-action="gh-edit"]`; sejf bez zmian. Ten sam pacjent na telefonie
+(iPhone, powłoka) → jak wyżej, bez przewijania w bok. Ten sam pacjent po „Nowa wizyta” → wsteczny, „Edytuj” i „Dodaj punkt
+z tej wizyty” jak w racie 3 (kanał „wizyta”). Model: `stanDzialan` dla `{ gotowe, lista z punktami, prezentacja:
+'gabinet', wiazanie: null }` → `{ wiersz: 5, powod: null, bezPrzycisku: true, zmiany: { widoczne: false }, kanal: null }`
+we wszystkich podstanach 5a–5e i 5x.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (przełącznik w `DECYZJE`; wiersz 5 i podstany 5a–5e, 5x bez
+działań; kanał „poprawka” na wariancie z przełącznikiem `true`). E2E: zachowanie domyślne —
+`home-gabinet-gh-punkty.spec.mjs` (lista w „Tylko odczyt” i po „Zakończ wizytę”) i
+`home-gabinet-gh-punkty-mobile.spec.mjs` (telefon); kanał „poprawka” — dotychczasowe testy raty 3 na wariancie modułu
+(`kanalPoprawki: true` w `setup` z `tests/support/gh-punkty-karta-r3.mjs` i w pomocnikach plików `-docpro`, `-mobile`,
+głównego pliku raty 2; podmiana przełącznika tylko w odpowiedzi testu, jak wariant Q1).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `537ac2cc`: `vilda_gh_punkty_karta.js` 3 → 4,
+`vilda_patient_treatment_ui.js` 14 → 15 (tylko `GH_POINTS_SRC`; `index.html`), precache (append-only), `SW_VERSION`
+1.1.698 → 1.1.699 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji
+w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = przełącznik `zmianyPozaWizyta` na `true` albo rewert PR (dane bez zmian; nic nie migruje).
+
+### 2026-12-07: komunikat o jedynym punkcie bez „Tylko odczyt” (R-01; SW 1.1.703, `vilda_gh_punkty_karta.js` 5 — wersja modułu 2, `vilda_patient_treatment_ui.js` 16)
+
+**Zmiana kliniczna: NIE. Zmiana funkcjonalna: tylko tekst dwóch komunikatów.** Blokada usunięcia jedynego punktu
+w otwartej wizycie (C3, decyzja 11 A, `DECYZJE.usuwanieOstatniegoWWizycie = false`) zostaje bez zmian. Po R-01
+w „Tylko odczyt” nie ma już edycji punktów, więc dawne teksty odsyłały lekarza do miejsca bez tej opcji.
+
+**Teksty (wykonawcy, do akceptacji właściciela w PR).** Powód nieaktywnego „Usuń punkt” w oknie edycji
+(`TEKSTY.ostatniWWizycie`): „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” → „Jedynego punktu na
+liście nie usuniesz. Możesz poprawić jego dane w tym oknie.”. Odmowa przy próbie usunięcia
+(`TEKSTY.odmowyUsuniecia.ostatniWWizycie`, ustalenie A6 — przedrostek „Nie usunięto:”): „Nie usunięto: ostatni punkt
+usuniesz po zakończeniu wizyty, w „Tylko odczyt”.” → „Nie usunięto: jedynego punktu na liście nie można usunąć.”.
+Mapowanie w `tekstUsuniecia` bez zmian (para tych dwóch stałych).
+
+**Przypadek (wejście → wynik).** Fikcyjny pacjent z jednym punktem („Włączenie leczenia”, 9 l. 3 mies.), „Nowa wizyta”,
+„Edytuj” przy punkcie → „Usuń punkt” nieaktywny z opisem i widocznym powodem „Jedynego punktu na liście nie usuniesz.
+Możesz poprawić jego dane w tym oknie.”; pole „Wzrost (cm)” edytowalne, „Zapisz zmiany” aktywne. Model: `ocenUsuniecia`
+jedynego punktu w kanale „wizyta” → `{ ok: false, kod: 'ostatni-w-wizycie', komunikat: 'Nie usunięto: jedynego punktu na
+liście nie można usunąć.' }`.
+
+**Otwarte.** W Karcie nie ma dziś drogi do pustej listy punktów: zapis wizyty w Gabinecie gubi pustą listę (sonda K0,
+C3), a „Tylko odczyt” nie ma zmian (R-01). Czy lekarz może usunąć jedyny punkt dodany w tej samej wizycie (instrukcja
+EDM, § 2 pkt 2) — osobna decyzja właściciela.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (oba teksty dosłownie, `stanDzialan` C3, odmowa D5,
+`tekstUsuniecia`); e2e `home-gabinet-gh-punkty-edycja.spec.mjs` („Usuń punkt” nieaktywny z nowym powodem, bez „Tylko
+odczyt”, pola i „Zapisz zmiany” dostępne).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `5c81ac6a` (po scaleniu #1190 i #1211): `vilda_gh_punkty_karta.js` 4 → 5,
+`vilda_patient_treatment_ui.js` 15 → 16 (tylko `GH_POINTS_SRC`; `index.html`), precache (append-only), `SW_VERSION`
+1.1.702 → 1.1.703 (+ pin w `tests/unit/klirens-ui-model.test.mjs`), `tests/fixtures/wersje-zasobow.json`; piny wersji
+w testach ręcznie; pakiet interfejsu wizyt odtworzony (`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = rewert PR (dane bez zmian).
+
+### 2026-12-08: DocPro — jedyny punkt w otwartej wizycie (P-GH-JEDYNY-DOCPRO; SW 1.1.707, `gh_therapy_monitor.js` 74)
+
+**Zmiana kliniczna: NIE. Zmiana funkcjonalna: TAK — monitor GH w DocPro nie usuwa już jedynego punktu przy otwartej
+wizycie.** Skąd: sonda z 2026-12-08 (fikcyjny pacjent, `audyt` `fdec599f`, powłoka). Jedyny punkt „Włączenie leczenia”
+usunięty w monitorze przy otwartej nowej wizycie — punkt dodany w tej wizycie wracał po „Zakończ wizytę” w DocPro bez
+żadnego komunikatu (rewizja wizyty + 1 z punktem; lista robocza, pamięć modułu i sesja główna znów z punktem; dwa
+przebiegi, ten sam wynik), a przy punkcie z wcześniejszej wizyty DocPro nie kończył wizyty („Wizyta nadal jest otwarta.
+Sprawdź stan zapisu przed jej zakończeniem.”). Przyczyna ta sama co blokady C3 w Karcie: zapis wizyty w Gabinecie nie
+utrwala pustej listy (sonda K0). Karta jest przed tym osłonięta (decyzja właściciela 11 A), DocPro nie był.
+
+**Reguła** (`gh_therapy_monitor.js`, komentarze `P-GH-JEDYNY-DOCPRO`): gdy ta ramka DocPro prowadzi bieżącą wizytę
+(`VildaShell.captureHomeVisitWriter(window).isCurrent()`, ten sam test co kalkulator GH w `gh_igf_therapy.js`), a po
+usunięciu punktu lista (bez uszkodzonych wpisów) byłaby pusta:
+- „Usuń” przy tym punkcie nieaktywny, opis (`title`): „Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane
+  przez „Edytuj”.” (powód Karty `TEKSTY.ostatniWWizycie` z „Edytuj” zamiast okna edycji); „Edytuj” bez zmian;
+- kliknięcie „Usuń” albo potwierdzenie w oknie usuwania (wizyta mogła się otworzyć przy oknie na ekranie) — nakładka
+  „Nie usunięto: jedynego punktu na liście nie można usunąć.” (odmowa Karty `TEKSTY.odmowyUsuniecia.ostatniWWizycie`),
+  lista, pamięć modułu i sygnały bez zmian;
+- stan przycisku liczy się przy rysowaniu tabeli i przy zmianie trybu wizyty DocPro (`data-docpro-visit-mode`, które
+  zmienia strażnik `vilda_docpro_visit_guard.js`; powłoka odświeża go przy zmianie wizyty na Starcie). W podglądzie
+  wizyty przyciski blokuje dalej strażnik — reguła wtedy nie działa.
+
+Poza otwartą wizytą bez zmian: samodzielny DocPro i kalkulator bez pacjenta usuwają także ostatni punkt (lista pusta,
+`tests/e2e/gh-punkty-charakterystyka.spec.mjs`). Przy co najmniej dwóch punktach usuwanie działa jak dotąd; po nim
+pozostały jedyny punkt dostaje blokadę.
+
+**Przypadki (wejście → wynik).** Fikcyjny pacjent z jednym punktem („Włączenie leczenia”, 9 l. 3 mies.):
+- podgląd kartoteki, DocPro → „Usuń” nieaktywny przez strażnik wizyty, bez reguły jedynego punktu;
+- „Nowa wizyta” na Starcie przy narysowanej tabeli DocPro, DocPro → „Usuń” nieaktywny z opisem jak wyżej, „Edytuj”
+  aktywny; przycisk odblokowany na siłę i kliknięty → nakładka z odmową, bez okna potwierdzenia, lista bez zmian;
+  „Zakończ wizytę” w DocPro → zapisana wizyta z punktem, po niej znowu blokada strażnika podglądu.
+Fikcyjny pacjent z dwoma punktami (W 9 l. 3 mies., K 10 l. 3 mies.), otwarta wizyta: oba „Usuń” aktywne; usunięcie K →
+lista [W], „Usuń” przy W nieaktywny z opisem; „Zakończ wizytę” → zapisana wizyta z [W].
+
+**Testy.** `tests/e2e/gh-docpro-jedyny-punkt-wizyta.spec.mjs` (oba przypadki); bez zmian przechodzą
+`tests/e2e/gh-punkty-charakterystyka.spec.mjs` (samodzielny DocPro, usunięcie ostatniego punktu),
+`tests/e2e/gh-docpro-usuniecie-zapis-wizyty.spec.mjs` (usunięcie jednego z czterech punktów w otwartej wizycie) i testy
+jednostkowe monitora w atrapie (`gh-monitor-atrapa`, `gh-punkty-uszkodzone`, `gh-punkty-siatka`, `gh-punkty-monitor-tryby`).
+
+**Otwarte.** Lekarz nadal nie ma drogi do pustej listy punktów ani w Karcie, ani w DocPro przy otwartej wizycie. Właściwa
+naprawa — zapis pustej listy w wizycie, potem `DECYZJE.usuwanieOstatniegoWWizycie = true` w Karcie i zdjęcie tej blokady —
+oraz reguła, który punkt wolno usunąć (instrukcja EDM, § 2 pkt 2; unieważnienie R-02) — decyzja właściciela.
+Osobno (zastane, bez związku z tą zmianą — to samo na monitorze z `audyt` `fdec599f`): „Zakończ wizytę” w DocPro
+kliknięte tuż po wejściu w DocPro w nowej wizycie odmawia („Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej
+zakończeniem.”), dopóki dane wizyty się przygotowują; po chwili przechodzi. Test e2e ponawia je jak lekarz.
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `4ca3d61f` (po scaleniu #1223 i #1222): `gh_therapy_monitor.js` 73 → 74
+(`docpro.html`), precache (append-only), `SW_VERSION` 1.1.706 → 1.1.707 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
+`tests/fixtures/wersje-zasobow.json`; pakiet interfejsu wizyt bez zmian (monitora w nim nie ma).
+
+**Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje).
+
+**Zdjęte 2026-12-08** razem z naprawą zapisu pustej listy — podwpis P-GH-PUSTA-LISTA-WIZYTA niżej.
+
+### 2026-12-08: zapis wizyty utrwala pustą listę punktów; jedyny punkt usuwa się w otwartej wizycie (P-GH-PUSTA-LISTA-WIZYTA; SW 1.1.708, `vilda_data_import_export.js` 144, `vilda_gh_punkty_karta.js` 6 — wersja modułu 2, `vilda_patient_treatment_ui.js` 17, `gh_therapy_monitor.js` 75)
+
+**Zmiana kliniczna: NIE (bez wzorów, progów i dawek). Zmiana funkcjonalna: TAK — zapis wizyty w Gabinecie utrwala pustą
+listę punktów GH, a lekarz usuwa jedyny punkt w otwartej wizycie w Karcie i w DocPro.** Krok 2 decyzji o ostatnim
+punkcie (opis decyzji z 2026-12-07; krok 1 — P-GH-JEDYNY-DOCPRO wyżej).
+
+**Przyczyna (sonda z 2026-12-08, fikcyjny pacjent, `audyt` `a65664c1`).** Zapis wizyty (`VildaHomeEncounter.save` /
+`finish` → `saveUserDataWithReceipt`) rzutuje zebrany formularz na sesję główną: `prepareNativeSaveCarry` →
+`projectCurrentOwnedFields` → `mergeMainSessionOwnedFields` → `Et`. `Et` wpisuje do pustej listy formularza wartość
+z sesji, więc pusta lista GH dostawała z powrotem usunięty punkt — `collectUserData` dawał `[]`, a
+`VildaVault.savePatient` / `updateSnapshotPayload` dostawał `[punkt]` (nowa wizyta i edycja najnowszej, oba przebiegi).
+Listy otyłości i bisfosfonianów miały już wyjątek „pusty klucz modułu i pusta lista w formularzu = prawdziwe
+usunięcie”; GH nie miał, bo regułę modułu (P-GH-SESJA-LISTA) dostał tylko zapis sesji głównej na stronach bez tabeli
+spożycia. Skutki: w Karcie usunięcie jedynego punktu było nieaktywne (C3, decyzja 11 A), a w DocPro punkt dodany
+w Karcie w tej wizycie i usunięty w monitorze wracał po „Zakończ wizytę” (stąd krok 1). Utrata w DocPro zależy od chwili
+zapisu sesji głównej DocPro: w sondach kroku 1 i w sondzie tego kroku punkt wrócił, w 7 przebiegach testu e2e bez
+łatki — nie; w Karcie wraca za każdym razem.
+
+**Reguła.**
+- `vilda_data_import_export.js`, `mergeMainSessionOwnedFields` (komentarz `P-GH-PUSTA-LISTA-WIZYTA`; łatka:
+  `docs/ZRODLA_ARTEFAKTOW.md`): para `ghTherapyPoints` / `GH_THERAPY_POINTS` dołącza do wyjątku list terapii. Pusta lista
+  GH w formularzu i pusty klucz modułu — lista nie scala się z sesją (zostaje `[]`). Bez klucza modułu (monitor startuje
+  z `[]` przed odczytem pamięci) albo z punktami w module — dawne dopełnienie z sesji; niepusta lista formularza — bez
+  zmian (wygrywa formularz).
+- `vilda_gh_punkty_karta.js`: `DECYZJE.usuwanieOstatniegoWWizycie` `false` → `true`. „Usuń punkt” jedynego punktu
+  w otwartej wizycie aktywny; zapis jak przy każdym usunięciu (lista robocza, aktor zapisu wizyty, porównanie zapisanego
+  wiersza z listą Karty). Wariant `false`, teksty `TEKSTY.ostatniWWizycie` i `odmowyUsuniecia.ostatniWWizycie` zostają
+  w kodzie (testy na wariancie).
+- `gh_therapy_monitor.js`: blok P-GH-JEDYNY-DOCPRO usunięty (treść monitora = wersja 73). „Usuń” przy jedynym punkcie
+  w otwartej wizycie działa jak dotąd poza nią; w podglądzie wizyty przyciski blokuje strażnik wizyty DocPro.
+
+**Bez zmian.** Usuwanie przy co najmniej dwóch punktach; samodzielny DocPro; „Tylko odczyt” bez zmian punktów (R-01).
+Po usunięciu w DocPro wszystkich punktów blok Karty do „Zakończ wizytę” mówi „Lista punktów leczenia różni się od
+zapisanej w tej wizycie…” (brak wspólnego punktu z wersją pokazaną — `docs/PATIENT_TREATMENT.md`, lista efektywna).
+Usuwany jest każdy punkt listy otwartej wizyty, także z wcześniejszej wizyty; unieważnienie zamiast usunięcia
+(instrukcja EDM, § 2 pkt 2; R-02) — osobna decyzja właściciela. Punkt znika tylko z nowej wersji bieżącej wizyty:
+wcześniejsze wizyty zachowują swoje listy, a poprzednia wersja edytowanej wizyty — z zastrzeżeniem R-04 (przycinanie
+historii wersji).
+
+**Przypadki (wejście → wynik).**
+- Fikcyjny pacjent bez punktów, „Nowa wizyta” (160,4 cm, 47,6 kg), Leczenie → GH → „Włącz leczenie z tej wizyty”,
+  dawka 0,7 mg/d → wizyta zapisana z jednym punktem; „Edytuj” → „Usuń punkt” (aktywny) → potwierdzenie → zapisany wiersz
+  wizyty `[]`, status „Usunięto punkt „Włączenie leczenia” (…).”, bez błędu; kopie listy (okno, moduł, zrzut formularza,
+  sesja główna) `[]`; „Zakończ wizytę” → wizyta `[]`, lista robocza `[]`. Przed zmianą: „Usuń punkt” nieaktywny; przy
+  wariancie `true` bez łatki — wiersz z punktem i błąd „Wizyta zapisała się bez zmiany punktów…”.
+- Ten sam początek, punkt usunięty w monitorze DocPro („Usuń” aktywny) → „Zakończ wizytę” w DocPro → nowa wersja wizyty
+  `[]`, listy Startu i DocPro `[]`. Przed zmianą: „Usuń” nieaktywny (krok 1); bez kroku 1 i bez łatki — w sondzie wersja
+  z punktem i listy znów z punktem.
+- Fikcyjny pacjent z punktem z wcześniejszej wizyty (9 l. 3 mies.): nowa wizyta albo edycja najnowszej, Karta, usunięcie
+  → wiersz wizyty `[]`, zero przejść bloku przez stan 6, po „Zakończ wizytę” `[]`.
+- Dwa punkty, edycja zapisanej wizyty, DocPro: usunięcie obu po kolei (ostatni też aktywny) → „Zakończ wizytę” → nowa
+  wersja tej wizyty `[]`.
+- Model: `ocenUsuniecia` jedynego punktu w kanale „wizyta” → `{ ok: true, lista: [] }`; `stanDzialan` → `usuwanie:
+  { aktywne: true }`; wariant `false` — dawna odmowa i powód.
+- Rzut zapisu (`captureCurrentUserDataReadOnly({ base })`, sesja z punktem): moduł `[]` i formularz `[]` → `[]`; brak
+  klucza modułu → punkt z sesji; moduł z punktem i formularz `[]` → punkt z sesji; moduł `[]` i formularz z punktem →
+  punkt formularza. Te same wyniki dla list otyłości i bisfosfonianów.
+
+**Testy.** `tests/unit/main-session-owned-sections.test.mjs` (rzut zapisu, 4 przypadki — pierwszy pada bez łatki);
+`tests/unit/gh-punkty-karta-model.test.mjs` (`DECYZJE`, C3 i D5 dla `true` i wariantu `false`, `tekstUsuniecia`);
+e2e `home-gabinet-gh-punkty-edycja.spec.mjs` (rejestr własnych zmian w nowej wizycie i edycji, pacjent bez punktów —
+padają bez łatki; „Usuń punkt” jedynego punktu aktywny, a w wariancie modułu z przełącznikiem `false` — dawny powód) i `gh-docpro-jedyny-punkt-wizyta.spec.mjs` (przepisany: trzy przypadki DocPro wyżej).
+
+**Wersje.** `npm run podbij-wersje` względem `audyt` `a65664c1`: `gh_therapy_monitor.js` 74 → 75 (`docpro.html`;
+treść = wersja 73), `vilda_data_import_export.js` 143 → 144 (`index.html`, `docpro.html`, `kalkulator-klirens.html`),
+`vilda_gh_punkty_karta.js` 5 → 6, `vilda_patient_treatment_ui.js` 16 → 17 (tylko `GH_POINTS_SRC`; `index.html`), precache
+(append-only), `SW_VERSION` 1.1.707 → 1.1.708 (+ pin w `tests/unit/klirens-ui-model.test.mjs`),
+`tests/fixtures/wersje-zasobow.json`; piny wersji w testach ręcznie; pakiet interfejsu wizyt odtworzony
+(`node tools/build-visit-ui-precache.mjs --write`).
+
+**Cofnięcie** = rewert PR (dane bez zmian; nic nie migruje). Sam przełącznik `usuwanieOstatniegoWWizycie` na `false`
+przywraca blokadę w Karcie, ale nie w DocPro.
+
+### 2026-12-08: unieważnienie punktu z wcześniejszej wizyty z przyczyną w Notatkach; blokada punktu wstecznego przed jedynym Włączeniem; powody nieaktywnych przycisków w dymku (P-GH-UNIEWAZNIENIE; R-02, krok 3; SW 1.1.718, `vilda_gh_punkty_karta.js` 7 — wersja modułu 2, `gh_therapy_monitor.js` 76, `vilda_auth_ui.js` 605)
+
+**Zmiana kliniczna: NIE (bez wzorów, progów i dawek; reguła kursów bez zmian). Zmiana funkcjonalna: TAK — w otwartej
+wizycie punkt z wcześniejszej wizyty unieważnia się z wymaganą przyczyną zamiast usuwać; ślad w Notatkach; punkt zostaje
+na liście przekreślony.** Krok 3 decyzji o usuwaniu punktów (instrukcja EDM, § 2 pkt 2; `docs/clinical/EDM_ROZBIEZNOSCI.md`,
+R-02). Makieta kroku 3 (U1–U6, T1–T3) i decyzje właściciela z 2026-12-08: A — kopia pomiaru punktu znika jak przy
+usunięciu (10 A); B — bez cofania unieważnienia; C — wizyta z unieważnieniem w Koszu przywraca punkt, notatka zostaje;
+D — najpierw notatka, potem lista i zapis wizyty, ponowienie bez drugiej notatki; E — DocPro: „Usuń” punktu
+z wcześniejszej wizyty nieaktywny z powodem w dymku; F — teksty jak w makiecie, blokada punktu wstecznego w wariancie
+węższym; powody nieaktywnych przycisków tylko w dymkach (bez notek).
+
+**Reguła.**
+- *Punkt z wcześniejszej wizyty* (`VildaGhPunktyKarta.model.wczesniejszePunkty`; ta sama reguła w monitorze DocPro):
+  jego `id` jest na liście `payload.ghTherapyPoints` zapisanej wizyty tego pacjenta innej niż otwarta (wiersz
+  `wierszPacjenta`, nie w Koszu — `deletedAtISO`, `_visitTrashGroup` — i nie sama tożsamość). Punkt dodany w tej wizycie
+  usuwa się jak dotąd. Okno edycji ustala to przy otwarciu (pamięć bloku: `getPatientVisits` i notatki pacjenta) i od
+  nowa po odczycie danych okna; etykieta przycisku stopki zmienia się wtedy z „Usuń punkt” na „Unieważnij punkt”.
+- *Pamięć śladów bloku* (`sladyPacjenta`, `czytajSlady`): notatki unieważnień — od nowa przy każdym nowym bloku (przebudowa
+  Karty), zmianie wizyty i zapisie unieważnienia; zapisane wizyty pacjenta (pełny odczyt sejfu) — raz na otwartą wizytę
+  bloku (`wizytyDla`), także po błędzie odczytu (bez ponawiania przy każdym przerysowaniu). Blok przerysowuje się tylko,
+  gdy zmienią się wpisy (`podpisSladow`); pierwszy odczyt bez wpisów niczego nie przerysowuje. Odczyt wizyt przy każdej
+  przebudowie wydłużał serię przebudów po zapisie wizyty (CI: 3–5 pełnych odczytów sejfu, przy 4× spowolnieniu CPU po
+  ~3 s każdy) i przebudowa spóźniona względem `SPOKOJ_MS` urywała dostarczony komunikat zapisu — czytnik słyszał go drugi
+  raz (`home-gabinet-gh-punkty.spec.mjs`: „komunikat po zapisie dociera do czytnika raz”).
+- *Kanał „wizyta”* (`DECYZJE.uniewaznianieWczesniejszych = true`): `ocenUsuniecia` z `opcje.wczesniejsze` odmawia
+  usunięcia punktu z wcześniejszej wizyty („Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go.” —
+  obrona w głąb). `ocenUniewaznienia` = ocena usunięcia w kanale „uniewaznienie”: uszkodzone wpisy, odcisk punktu,
+  `VildaGhPunkty.sprawdzUsuniecie` (reguła kursów), lista „po” = `usun(lista, id)`; bez odmowy „ostatni w wizycie” i bez
+  zdania P-8 o DocPro. Każda odmowa zaczyna się od „Nie unieważniono:”; jedyne Włączenie kursu z innymi punktami — „Nie
+  unieważniono: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw unieważnij
+  pozostałe punkty kursu.”.
+- *Przyczyna* (`ocenPrzyczyne`): wymagany wybór „Wpis omyłkowy” / „Punkt zdublowany” / „Inna przyczyna”; przy „Inna
+  przyczyna” wymagany opis (białe znaki zwinięte, najwyżej 300 znaków). Brak — odmowa w oknie z `aria-invalid` i fokusem
+  na polu; pasek zostaje.
+- *Zapis* (decyzja D): `VildaVault.savePatientNoteOnce(notatka, { isCurrent })` — id
+  `gh-uniewaznienie-{visitId}-{pointId}` (znaki spoza `[A-Za-z0-9_.-]` → `_`), kategoria `treatment`, tytuł „Unieważniono
+  punkt leczenia GH — {wiek}”, treść: linia punktu (rodzaj, wiek, preparat, dawka, program, pomiar), „Przyczyna: …”,
+  „Unieważniono w wizycie {data}. Punkt nie liczy się do wskaźników leczenia; zostaje w zapisie wcześniejszej wizyty.”
+  i linia-znacznik JSON `{"vildaGhUniewaznienie":1, visitId, pointId, dataISO, przyczyna, opis, punkt}` (kopia punktu).
+  Ta sama treść — notatka już jest (`reused`); inna przyczyna przy ponowieniu w tej samej wizycie — odmowa „Nie
+  unieważniono: w tej wizycie zapisano już unieważnienie tego punktu z inną przyczyną — jest w Notatkach. Wybierz tę
+  samą przyczynę.”. Po zapisie notatki: lista robocza bez punktu i zapis wizyty kanałem „wizyta” (jak usunięcie; kopia
+  pomiaru 10 A). Status: „Unieważniono punkt „{rodzaj}” ({wiek}). Przyczyna zapisana w Notatkach. Wskaźniki przeliczą
+  się po zakończeniu wizyty.” (edycja wizyty: „… Wskaźniki przeliczone.”); błąd zapisu wizyty — „Unieważnienie punktu
+  jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”. Notatka nie ma kontekstu wizyty, więc przenosiny
+  wizyty do Kosza jej nie zabierają (decyzja C).
+- *Lista* (`uniewaznioneNaLiscie`): wpisy z notatek pacjenta (`odczytajUniewaznienie`), których punktu nie ma na liście,
+  z datą nie późniejszą niż data pokazanej wizyty; jeden wiersz na punkt (najnowsze unieważnienie). Wiersz przekreślony
+  (`tr.is-invalidated`) w porządku wieku, znaczek „Unieważniony”, druga linia „Unieważniono {data} · Przyczyna: {nazwa
+  albo opis} · zobacz w Notatkach” (przycisk otwiera Notatki). Metryka: „{n} punktów · {k} unieważniony/-e/-ych ·
+  najnowsze u góry”. Wszystkie punkty unieważnione — wiersze pod „Włącz leczenie z tej wizyty”. Unieważniony punkt nie
+  jest na liście, więc nie liczy się do wskaźników.
+- *Notatki* (`vilda_auth_ui.js`, `GhUniewaznienieNotatka`, `GhUniewaznienieTresc`): notatka unieważnienia jest tylko do
+  odczytu (`CareNoteDestination` → `readOnly`), karta i oś czasu pokazują treść bez linii-znacznika.
+- *DocPro* (`gh_therapy_monitor.js`, decyzja E): w otwartej wizycie Gabinetu „Usuń” punktu z wcześniejszej wizyty jest
+  nieaktywny (`aria-disabled`, `data-gh-wczesniejszy`) z dymkiem „Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie
+  pacjenta: Edytuj › Unieważnij punkt.”. Dymek ma `position: fixed` (tabela monitora przewija się w poziomie i ucinałaby
+  go pod ostatnim wierszem): pod przyciskiem, a bez miejsca w oknie — nad nim. Współrzędne to jedyny zapis stylu elementu
+  w dymku (`cssText`; fixture P-STYLE `tests/fixtures/style-elementow.json`: `gh_therapy_monitor.js` 212 → 213 — klasa
+  nie poda położenia zależnego od przycisku). Usunięcie sprawdza to jeszcze raz (także po oknie potwierdzenia); odczyt wizyt
+  w toku albo błąd — odmowa „Nie usunięto: nie udało się sprawdzić, z której wizyty jest punkt. Spróbuj ponownie.”
+  i ponowny odczyt. Zmiana wizyty (`vilda:home-encounter-changed`, zmiana wartości `data-docpro-visit-mode`) czyta wizyty
+  od nowa, a do odpowiedzi zostaje poprzedni wynik (bez mignięcia dymków). Strażnik wizyty DocPro wpisuje ten atrybut
+  także bez zmiany wartości po każdej zmianie kontrolek ramki — liczy się tylko zmiana wartości, inaczej dymek i strażnik
+  pobudzają się nawzajem i blokada nie zostaje. Poza otwartą wizytą bez zmian (R-10). Przełącznik
+  `GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` przywraca usuwanie jak przed krokiem 3.
+- *Punkt wsteczny* (`DECYZJE.blokadaWstecznegoPrzedWlaczeniem = true`, `stanDzialan` → `wsteczny`): w otwartej wizycie,
+  gdy jedynym punktem jest Włączenie z miesiąca wieku pomiaru wizyty albo późniejszego — „Dodaj punkt wsteczny”
+  nieaktywny z powodem „Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten
+  punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.”. Jedyne Włączenie z wcześniejszego miesiąca —
+  aktywny.
+- *Dymki* (`zDymkiem`, `dymkiBloku`; CSS `.vpt-ghp-tipwrap`, `.vpt-ghp-tip`): notka bloku (`.vpt-ghp-note`) usunięta.
+  Nieaktywny przycisk z powodem („Dodaj punkt z tej wizyty” / „Włącz leczenie z tej wizyty”, „Dodaj punkt wsteczny”,
+  „Edytuj”) ma `aria-disabled="true"` i `aria-describedby` dymku `role="tooltip"`; dymek po najechaniu, przy fokusie
+  i po dotknięciu, Escape chowa (WCAG 1.4.13). Klik nieaktywnego przycisku tylko przełącza dymek. Fokus, który
+  użytkownik sam postawił na nieaktywnym przycisku (żeby przeczytać powód), przebudowa bloku albo Karty zostawia na tym
+  przycisku w nowym bloku (`celDostepny`, pamięć fokusu z `dymek`), z dymkiem; nowy komunikat dociera wtedy przez region
+  status. Przycisk, który stał się nieaktywny pod fokusem (np. „Dodaj punkt z tej wizyty” po zapisie punktu) — fokus
+  zapasowy jak dotąd (status z komunikatem albo nagłówek bloku). Bez tego przebudowa po zapisie wizyty zabierała fokus
+  i dymek z „Dodaj punkt wsteczny” (CI, `home-gabinet-gh-punkty-uniewaznienie.spec.mjs`).
+
+**Bez zmian.** Usunięcie punktu dodanego w tej wizycie (także jedynego — P-GH-PUSTA-LISTA-WIZYTA); „Tylko odczyt” bez
+zmian punktów (R-01); reguła kursów i jeden punkt na miesiąc wieku; wcześniejsze wizyty zachowują swoje listy (punkt
+unieważniony zostaje w ich zapisie).
+
+**Przypadki (wejście → wynik; fikcyjny pacjent, punkty W 9 l. 3 mies., K 10 l. 3 mies., K 11 l. 3 mies. w zapisanej
+wizycie).**
+- Nowa wizyta, „Edytuj” K 11;3 → „Unieważnij punkt” → pasek z przyczynami; „Unieważnij punkt” bez wyboru → „Nie
+  unieważniono: wybierz przyczynę unieważnienia.”; „Inna przyczyna” bez opisu → „Nie unieważniono: opisz przyczynę
+  unieważnienia.”; opis „Dawki nie zmieniono” → okno zamknięte, status „Unieważniono punkt „Kontynuacja leczenia”
+  (11 l. 3 mies.). Przyczyna zapisana w Notatkach. Wskaźniki przeliczą się po zakończeniu wizyty.”, zapisana wizyta
+  bez K 11;3, jedna notatka `gh-uniewaznienie-{visitId}-{id}`, wiersz przekreślony z „Unieważniony” i „1 unieważniony”
+  w metryce.
+- Notatka z tym id i inną przyczyną już jest → odmowa konfliktu; ta sama przyczyna → zapis, nadal jedna notatka.
+- „Edytuj” W 9;3 → „Unieważnij punkt” → odmowa reguły kursów (jedyne Włączenie kursu z innymi punktami).
+- Punkt dodany w tej wizycie → „Usuń punkt” jak dotąd.
+- Jedyny punkt W z miesiąca pomiaru wizyty → „Dodaj punkt wsteczny” nieaktywny z dymkiem; W z wcześniejszego miesiąca
+  → aktywny.
+- DocPro w nowej wizycie: „Usuń” punktów z wcześniejszej wizyty `aria-disabled` z dymkiem; punkt dodany w tej wizycie
+  — aktywny. Edycja najnowszej wizyty: jej punkty, których nie ma w żadnej innej zapisanej wizycie — aktywne.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (blok „krok 3”: teksty, `wczesniejszePunkty`, `ocenUsuniecia`
+z `wczesniejsze`, `ocenUniewaznienia`, `tekstUniewaznienia`, `ocenPrzyczyne`, notatka i odczyt, `uniewaznioneNaLiscie`,
+`komunikatPoZmianie`, blokada punktu wstecznego, oba przełączniki); e2e `home-gabinet-gh-punkty-uniewaznienie.spec.mjs`
+(cała droga w Karcie, konflikt notatki, Notatki tylko do odczytu, blokada punktu wstecznego z fokusem przez przebudowę
+Karty, przebudowy Karty w tej samej wizycie bez odczytu wizyt pacjenta, telefon);
+`gh-docpro-jedyny-punkt-wizyta.spec.mjs` (test 1 przepisany: jedyny punkt z wcześniejszej wizyty — „Usuń” nieaktywny
+z dymkiem po najechaniu, fokusie i kliknięciu, Escape chowa, lista i zakończona wizyta bez zmian). Testy usuwania
+w pozostałych plikach e2e — na punktach dodanych w tej wizycie albo w wariancie z wyłączonym unieważnianiem: Karta
+`uniewaznianieWczesniejszych = false` (opcja `usuwanieWczesniejszych` w `tests/support/gh-punkty-karta-r3.mjs`), DocPro
+`GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` (`monitorBezUniewaznien`; `gh-docpro-usuniecie-zapis-wizyty.spec.mjs`
+i `gh-docpro-edycja-lustro-spozycia.spec.mjs` — punkty fikstury są też w pierwszej zapisanej wizycie pacjenta). Asercje
+notki bloku zamienione na dymki. Test stanu 6 (`home-gabinet-gh-punkty.spec.mjs`) odmawia odczytów wizyt bloku aż do
+stanu 6 — blok czyta tę samą listę także dla śladów unieważnień (raz na otwartą wizytę). Telefon: wiersz tabeli ma `position: relative`
+(kotwica dymku „Edytuj”), więc „Edytuj” ma `z-index: var(--z-raised)` — pole dotyku 44 px nie jest zasłonięte
+następnym wierszem. Unit: `care-plan-auth-ui-boundary` i `lab-assessment-history` wyciągają z `vilda_auth_ui.js` także
+`GhUniewaznienieNotatka` i `GhUniewaznienieTresc`.
+
+**Wersje.** `vilda_gh_punkty_karta.js` 6 → 7 (wersja modułu bez zmian: 2), `gh_therapy_monitor.js` 75 → 76,
+`vilda_auth_ui.js` 604 → 605, `vilda_patient_treatment_ui.css` 9 → 10; wstrzykujące `vilda_patient_treatment_ui.js`
+17 → 18, `vilda_chrome.js` 395 → 396 i `vilda_session_bridge.js` 304 → 305; SW 1.1.717 → 1.1.718 — `npm run
+podbij-wersje` po scaleniu `audyt` z #1231, #1234, #1233 i #1235. Pakiet UI wizyt przebudowany (`node tools/build-visit-ui-precache.mjs --write`), warstwa bieżąca łańcucha
+dowodowego Karty odtworzona (`node tools/clinical-audit-auth-delta.mjs --write`). Bez nowego pliku w pamięci offline.
+
+**Cofnięcie** = rewert PR. Notatki unieważnień zostają w Notatkach jako zwykłe notatki „Leczenie” (bez wiersza
+przekreślonego na liście); listy zapisanych wizyt są już bez unieważnionych punktów — nic nie migruje. Same przełączniki
+`uniewaznianieWczesniejszych` i `blokadaWstecznegoPrzedWlaczeniem` na `false` przywracają w Karcie usuwanie i aktywny
+punkt wsteczny; w DocPro — `GH_UNIEWAZNIANIE_WCZESNIEJSZYCH = false` w `gh_therapy_monitor.js`.
+
+## P-GH-WYDANIE-KARTA — blok „Dawka i wydanie leku” w Karcie pacjenta (P-GH-DO-KARTY, etap 3; SW 1.1.722, nowe `vilda_gh_wydanie.js` 1 i `vilda_gh_wydanie_karta.js` 1 w paczce interfejsu wizyt, `vilda_patient_treatment_ui.js` 19, `vilda_patient_treatment_ui.css` 11, `vilda_gh_punkty_karta.js` 8 — wersja modułu 2, zakładki karty GH: `vilda_auth_ui.js` 606, `vilda_auth_ui.css` 98, 2026-12-09)
+
+**Zmiana kliniczna: TAK (funkcjonalna, do akceptacji klinicznej właściciela), bez nowego wzoru, progu, jednostki ani
+dawki.** Sekcja GH Karty pacjenta w Gabinecie dostaje blok „Dawka i wydanie leku” w zakładce „Wydanie leku” karty
+leczenia GH (zakładki — niżej):
+preparat, „Dawka podawana” ⇄ „Dawka na kg”, linia dawki i notki, „Wydanie leku” (90 dni, 180 dni, „Inny okres” —
+liczba dni ⇄ data kontroli), zapotrzebowanie, proponowana data kontroli, „Kopiuj zalecenia” i „Zaplanuj kontrolę”.
+Liczby, daty i teksty liczy model `vilda_gh_wydanie.js` (`VildaGhWydanie`, bez DOM), który przenosi 1:1 reguły kalkulatora
+DocPro (`gh_igf_therapy.js`: `applyDefaults`, `applyGivenDoseDefaults`, `onPerKgInputGivenDose`, `onGivenDoseInput`,
+`onPerDoseKgInput`, `keepGivenDoseAfterDrugChange`, `recalc` z `needForDays` i `lineFor`, daty kontroli, zdania zaleceń,
+dane wizyty kontrolnej `_tzCardState`/`_tzLatestPoint`/`_tzEnoughToSave`/`_tzFmtNaPodanie`) z tymi samymi działaniami
+w tej samej kolejności. Zmiany funkcjonalne: obliczenie dawki i wydanie leku w Karcie (dotąd tylko DocPro); dawka
+Kontynuacji w oknie „Dodaj punkt z tej wizyty” z obliczenia tej wizyty (E3). Kalkulator DocPro, `vilda_vault.js`,
+`vilda_data_import_export.js`, `VildaGhPunkty`, `VildaGhTerminarz` i dane programów, dawek i opakowań — bez zmian.
+**Status: do akceptacji klinicznej właściciela** (agent nie nadaje statusu „zwalidowany klinicznie”).
+
+**Źródło.** Makieta etapu 3 (plansze E1–E7, T1–T3) i decyzje właściciela: sD (2026-12-06, „wszystkie zalecane”: wariant
+B, preparat z bieżącego kursu, punkt z obliczenia, wartości w pamięci strony i odtworzenie z obliczenia wizyty, „Tylko
+odczyt” = podgląd, zapis preparatu, dawki i okresu, bez punktów — bez bloku, kurs zakończony — zwinięty, Karta w oknie —
+bez kalkulatora, teksty 1:1), sQ i sE (2026-12-07: „Inny okres”, dawka startowa = propozycja programu, systemowe pole daty,
+notka ChPL pod przyciskami na telefonie, „Kopiuj zalecenia” aktywne i „Zaplanuj kontrolę” nieaktywne bez dopisku
+w „Tylko odczyt”, bez linii kroku poza Ngenlą), Z6 (2026-12-09, „1–6 według rekomendacji”: zakładki), odbiór
+wykonania — plansze W0–W12 i ZW5 (2026-12-09, „A–D i 1–14 według rekomendacji”). Plan:
+`docs/GH_DO_KARTY_PLAN.md`, Etap 3.
+
+**Zakładki karty leczenia GH (decyzje właściciela 2026-12-09, makieta Z1–Z6; zmiana układu, bez zmiany obliczeń).**
+- Kolejność: „Przegląd” · „Wydanie leku” · „Punkty leczenia” · „Trend dawki” · „Analiza” („Trend dawki” — jak dotąd tylko
+  przy punktach z dawką, `Kg_maTrend`). „Wydanie leku” — blok dawki; „Punkty leczenia” — blok punktów
+  (P-GH-PUNKTY-KARTA). Bloki nie stoją już pod przełącznikiem w każdej zakładce.
+- Na start „Przegląd” przy każdym otwarciu Karty; potem Karta pamięta wybraną zakładkę dla pacjenta (`Kg_widoki`, jak
+  dotąd) — także przy odświeżeniu Karty po synchronizacji, gdy zakładka wypełni się po zbudowaniu karty; wybór lekarza
+  w międzyczasie ma pierwszeństwo. Gabinet przebudowuje Kartę także po zapisie wizyty (zapis punktu, „Zapisz zmiany”) —
+  to nie jest otwarcie: zakładka zostaje. Otwarciem w Gabinecie jest wczytanie pacjenta (`vilda:patient-loaded` poza
+  `source: 'save'`, także ponowne otwarcie tego samego pacjenta) i wyczyszczenie danych (`vilda:user-state-cleared`) —
+  wtedy pamięć zakładek znika (`Kg_nowePrzyjecie`). Karta w oknie — każde otwarcie od „Przeglądu”, jak dotąd.
+- Gdy blok punktów czeka z fokusem na przebudowę Karty (`VildaGhPunktyKarta.czekaFokus(patientId)`, np. pierwszy punkt
+  kursu zapisany poprawką — blok przechodzi spod nagłówka sekcji do zakładki), karta pokazuje „Punkty leczenia”
+  (`detail.pokaz`) i zapamiętuje ten wybór: fokus i wynik zapisu nie trafiają do ukrytej zakładki.
+- Bez tytułów „Dawka i wydanie leku” i „Punkty leczenia” nad treścią zakładek (tytuły zostają dla czytnika ekranu, klasa
+  `vpt-ghp-sr`); zostaje linia „Masa … · pomiar z tej wizyty”. W „Punktach leczenia” linia „N punktów leczenia · najnowsze
+  na górze · pokaż wszystkie” (dotąd „N · …” obok tytułu) jest też fokusem zapasowym bloku zamiast tytułu.
+- Kurs zakończony: zakładka „Wydanie leku” zostaje, a w niej blok zwinięty („Kurs zakończono w …”, „Rozwiń”) — zakładki
+  nie zmieniają miejsc.
+- Telefon: pasek zakładek w jednym rzędzie przewija się w bok tylko w sobie (strona się nie przesuwa), urwany brzeg
+  pokazuje, że zakładek jest więcej, wybrana zakładka jest zawsze w widocznej części paska (`Kg_widocznaZakladka`).
+- Mechanizm: karta leczenia GH (`Kg_karta`, `vilda_auth_ui.js`) w Gabinecie (`homeContext`) ma dwa gniazda
+  (`data-kg-gniazda`); sekcja GH Karty (`vilda_patient_treatment_ui.js`) przy każdym rysowaniu podaje im bloki
+  zdarzeniem `vilda-kg-gniazda` (`{ wydanie, punkty, pokaz }`, `null` — bez zakładki). Puste gniazdo nie ma zakładki (np.
+  Karta w oknie Gabinetu ma „Punkty leczenia”, a bez kalkulatora — bez „Wydania leku”). Bez karty z gniazdami (pierwsze
+  punkty w otwartej wizycie, karta GH bez przełącznika po błędzie rysunku, pacjent bez punktów) bloki stoją pod
+  nagłówkiem sekcji, z tytułami, jak dotąd. Karta pacjenta w oknie poza Gabinetem — przełącznik bez zmian.
+- Ładowanie modułów na żądanie (gdy blok ma wymiary) działa w zakładkach: moduł bloku wczytuje się przy pierwszym
+  pokazaniu jego zakładki (zob. „Ładowanie”).
+
+**Wejścia.**
+- Punkty leczenia: lista efektywna sekcji (`ghPoints`, jak P-GH-PUNKTY-KARTA). Program i preparat bloku —
+  `VildaGhPunktyKarta.model.programPozaEdycji(lista)` (reguła monitora DocPro, jak okno punktu wstecznego); program spoza
+  danych → pierwszy program danych; preparat spoza programu → preparat domyślny programu. Koniec kursu —
+  `VildaTrajectoryAnalysis.ghKursy` (ostatni kurs z Zakończeniem).
+- Masa: `VildaDataImportExport.captureCurrentUserDataReadOnly().user.weight` (`parseFloat`, jak DocPro), tylko gdy
+  formularz gotowy (`getSaveReadiness().ready`), bez odtwarzania stanu i daty urodzenia, zrzut należy do pacjenta Karty,
+  a w otwartej wizycie — do tej wizyty. Stan przejściowy formularza — niegotowy (zapis, wczytanie, przywracanie wieku);
+  w „Tylko odczyt” Karta pokazuje wizytę, a stan wizyty jeszcze żadnej (formularz pusty po wczytaniu pacjenta, przed
+  przywróceniem sesji); masa znikła z formularza bez zmiany pola `#weight` przez lekarza (zdarzenie zaufane), gdy blok liczył
+  już z masy tego klucza — blok zostaje przy ostatnim znanym pomiarze (bez chwilowego „nie ma masy”) i czyta formularz
+  ponownie co 300 ms, najwyżej 20 razy (formularz bywa wypełniany bez zdarzenia `change`); potem jeszcze raz, czytając
+  formularz, jaki jest (stan trwały). Pole masy wyczyszczone przez lekarza — od razu „nie ma masy”.
+- Tryb: `VildaHomeEncounter.state(pid)` — `mode` ∈ {new, edit} z `visitId` → wizyta (zapis); inaczej „Tylko odczyt”
+  (podgląd na pomiarze wizyty pokazanej w Karcie).
+- „Teraz” dat kontroli: chwila rysowania (`new Date()` gospodarza), jak DocPro.
+
+**Stany bloku (teksty dosłownie).**
+
+| Warunek | Widok |
+|---|---|
+| Karta w oknie albo brak punktów leczenia | bloku nie ma; stopka sekcji „Dawkę oblicza się w DocPro.” zostaje |
+| brak modułu modelu, danych albo modułu punktów | „Nie udało się pokazać kalkulatora dawki. Odśwież aplikację.” |
+| stan wizyty nieznany albo formularz niegotowy bez znanego pomiaru | „Wczytywanie danych wizyty…” |
+| ostatni kurs zakończony | nagłówek z „Kurs zakończono w {wiek}”, „Rozwiń”/„Zwiń” (`aria-expanded`), treść zwinięta |
+| brak masy | „Uzupełnij masę w pomiarze tej wizyty (Analiza).” (odnośnik otwiera Analizę); w „Tylko odczyt”: „W pomiarze tej wizyty nie ma masy.” |
+| pełny | nagłówek „Masa {kg} kg · pomiar z tej wizyty ({data})” albo „· pomiar z wizyty {data}”, kalkulator |
+
+Ładowanie (Karta, `vilda_patient_treatment_ui.js`): przy pierwszym pokazaniu bloku (w zakładkach — jego zakładki), po
+module punktów; jedna obietnica na dokument; błąd lub 15 s bez odpowiedzi — „Nie udało się wczytać kalkulatora dawki.
+Sprawdź połączenie i spróbuj ponownie.” i „Spróbuj ponownie”; moduł innej wersji — „Aplikacja ma nową wersję. Odśwież
+aplikację, aby obliczyć dawkę.” Bez modułu punktów (zależność): bloki pod nagłówkiem sekcji — blok dawki się chowa,
+komunikat i jedno „Spróbuj ponownie” są w bloku „Punkty leczenia”; w zakładkach — komunikat i „Spróbuj ponownie” w obu
+zakładkach (widać jedną naraz). Ponowienie przebudowuje sekcję i wczytuje oba moduły.
+
+**Pola i okres.** Wpis z przecinkiem (zamiana na kropkę), przeliczenie przy każdym wpisie (`input`), formatowanie
+z przecinkiem przy wyjściu z pola — kotwica i zaokrąglenia jak w DocPro. Okres: 90 dni, 180 dni, „Inny okres”: liczba
+dni (tylko cyfry, > 0) albo data kontroli (systemowe pole daty, `min` = dziś); wpisane dni → data jak dla 90/180 dni
+(najbliższy dzień roboczy), zapotrzebowanie na wpisane dni; wybrana data → dni z różnicy dat (przy Ngenli −4 doby), jak
+„Ustalona data kontroli” w DocPro. Błędy okresu: „Wpisz liczbę dni albo wybierz datę kontroli.” (podpowiedź), „Wpisz
+liczbę dni większą od zera.”, „Wybierz poprawną datę kontroli.”, „Ta data kontroli jest za wczesna. Wybierz późniejszą.”
+Ngenla: panel zmiany wstrzykiwacza (`role=note`, „Zmień na …” / „Zostaw …”), linia podziału dawki, notka kroku.
+
+**Zapis obliczenia w wizycie.** Tylko w otwartej wizycie (ta sama `visitId`, aktualna Karta):
+`VildaGhWydanie.obliczenieWizyty(stan, wynik, okres)` → `VildaDataImportExport.setVisitGhCalculation` (kształt wersji 1:
+`program`, `drug`, `schedule`, `doseText`, `weightKg`, `perDayMg`, `perWeekMg`, `mgKgDay`, `mgKgWeek`, przy poprawnym
+okresie `days` i `supplyText`) — ten sam zapis co karta DocPro (`payload.ghCalculation`). Kiedy: po `change` w bloku
+(pole, preparat, okres, Enter), po „Kopiuj zalecenia” i przed oknem „Zaplanuj kontrolę”; nigdy przy samym otwarciu bloku;
+ten sam wynik drugi raz się nie zapisuje. „Zakończ wizytę” zapisuje obliczenie w sejfie z wizytą. Odtworzenie: po
+ponownym otwarciu wizyty blok bierze preparat (gdy w programie), dawkę podawaną (`podawanaZObliczenia`; dawka równa
+propozycji nie zmienia kotwicy pól) i okres (90 i 180 jako chip, inne dni jako „Inny okres”) z
+`getVisitGhCalculation()`. „Tylko odczyt” niczego nie zapisuje.
+
+**Kopiowanie i kontrola.** „Kopiuj zalecenia”: tekst zaleceń modelu (`tekstZalecen`, jak DocPro) przez `VildaSchowek`;
+w bloku (`role=status`): „Zalecenia zostały skopiowane do schowka.”, ostrzeżenie modelu (`ostrzezenieKopii`) albo „Nie udało
+się skopiować zaleceń do schowka.” „Zaplanuj kontrolę” (nieaktywne w „Tylko odczyt”): okno „Dodaj wizytę kontrolną”
+z treścią i tekstami okna DocPro (`_tzOpenVisitModal`) — termin z okresu, godzina, długość (20 min, 5–1440), typ,
+preparat i program (pod kłódką), dawka (jawna), punkt kontrolny. Dane wizyty: `VildaGhWydanie.wizytaKontrolna` — ostatni
+punkt wg wieku zgodny z obliczeniem (`VildaGhTerminarz.punktZgodnyZKarta`: preparat, program, dawka na kg do 3 miejsc;
+od SW 1.1.723 także masa i dawka w mg/d — P-GH-KONTROLA-DOWIAZANIE) →
+wizyta linkuje punkt (`wizytaZPunktu`); inaczej wizyta z obliczenia bez punktu (`wizytaZKarty`), gdy jest komplet pomiaru
+i dawki; bez kompletu — „Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, masa, wzrost). Teraz możesz
+tylko sprawdzić dawkę.” Zapis: `VildaVault.savePatientNote(VildaGhTerminarz.wpis(…))`; po zapisie w bloku „Dodano wizytę
+kontrolną do Terminarza.”, błąd w oknie (`role=alert`): „Nie udało się dodać wizyty. Sprawdź, czy jesteś zalogowany.”
+Okno: `showModal`, Esc i „Anuluj” zamykają bez zapisu, fokus wraca na „Zaplanuj kontrolę”, systemowe Wstecz (telefon)
+przez `registerBack` gospodarza.
+
+**Punkt z obliczenia (E3, `vilda_gh_punkty_karta.js`).** `domyslneFormularza(lista, 'continue', obliczenie)`: obliczenie
+wizyty (`getVisitGhCalculation`) wersji 1, program w danych, preparat w programie i schemat preparatu = `schedule` →
+program, preparat i dawka podawana z obliczenia (`VildaGhWydanie.podawanaZObliczenia`: mg/dobę, mg/tydzień przy Ngenli,
+połowa dawki dobowej na podanie przy Increlexie); inaczej, przy Włączeniu, Zakończeniu i bez modelu bloku — jak dotąd
+z ostatniego punktu kursu. Eksport `model.programPozaEdycji` (funkcja bez zmian).
+
+**Przebudowa Karty.** Blok nie zgłasza edycji gospodarzowi (`isEditing()` = false), więc nie wstrzymuje przebudowy ani
+zapisu obliczenia. Stan pól jest w pamięci strony (klucz: pacjent, tryb, wizyta albo data wersji pokazanej; do 24
+stanów); przy przebudowie blok zapamiętuje pole z fokusem i zaznaczenie i oddaje je nowemu blokowi (do 10 s; kliknięcie
+poza blokiem kasuje). Blok przelicza się przy `vilda:visit-gh-calculation-changed`, `vilda:home-encounter-changed`,
+`vilda:patient-loaded`, `vilda:main-session-restored`, `vilda:state-restored` i zmianie `#weight`, `#height`, `#age`,
+`#ageMonths`; `vilda:user-state-cleared` czyści stany i zamyka okno. Blok stoi nad „Punktami leczenia”, a Karta ma
+wyłączone kotwiczenie przewijania (`overflow-anchor: none`): zmiana wysokości bloku bez działania lekarza w bloku (odczyt
+formularza, stan przejściowy, przebudowa widoku) przewija najbliższy przewijany kontener o tyle, o ile przesunął się
+element z fokusem pod blokiem (np. przycisk albo komunikat bloku punktów po poprawce), bez animacji (`behavior: 'instant'`,
+arkusz ma `scroll-behavior: smooth`), więc ten element zostaje w miejscu.
+
+**Rozstrzygnięcia wykonawcy (przyjęte przez właściciela 2026-12-09, „A–D i 1–14 według rekomendacji”).** Notka zaokrąglenia zostaje (DocPro ją pokazuje); okres z wybranej
+daty odtwarza się po ponownym otwarciu jako liczba dni; potwierdzenia i ostrzeżenia w bloku (`role=status`, jak na
+planszy T2), nie w dymku; ostrzeżenie dawki jako bursztynowa linia; dopisek „– gdy wydajemy lek na N dni” w tekście
+rozpoczęcia Ngenli przy „Inny okres”; przy „Inny okres” bez wiersza proponowanej daty (data jest w polu); w oknie kontroli
+bez wiersza właściciela; w oknie punktu (E3) bez drugiego dopisku mg/kg obok pola dawki — okno pokazuje już „dla {masa} kg
+to … mg/kg/d”; stopka „Dawkę oblicza się w DocPro.” zostaje tam, gdzie bloku nie ma.
+
+**Ograniczenia.** W tym wydaniu wizyta kontrolna linkowała ostatni punkt, gdy dawka na kg obliczenia zgadzała się z nim
+do 3 miejsc po przecinku — wtedy wpis w Terminarzu miał dawkę i pomiar tego punktu, nie nowego obliczenia (zachowanie
+DocPro 1:1, np. 1,4 mg/d przy 47,6 kg i ostatni punkt 1,1 mg/d przy 38 kg: oba 0,029 mg/kg/d). Poprawione w Karcie
+i w DocPro naraz w P-GH-KONTROLA-DOWIAZANIE (niżej, SW 1.1.723). Karta w oknie nie ma „Wydania leku” do etapu 5 (ZW5, A); kierunek na etap 5 —
+zakładka tylko do odczytu z ostatnim zapisanym obliczeniem (makieta przed etapem). Kalkulator DocPro działa dalej do etapu 5.
+Wartości pól spoza zapisanego obliczenia (np. niezatwierdzony wpis w „Tylko odczyt”) giną przy przeładowaniu strony.
+
+**Testy.** `tests/unit/gh-wydanie-siatka.test.mjs` — test różnicowy modelu: 651 przypadków zamrożonej siatki kalkulatora
+(`tests/fixtures/gh-kalkulator-wzorzec.json`, 570 głównych i 81 dat; zdarzenia lekarza: fokus, wpis, wyjście z pola),
+porównanie pól, notek, ostrzeżeń, zapotrzebowania, dat, obliczenia (co do bitu), obliczenia wizyty i tekstów zaleceń;
+kontrola dodatnia (zmiana reguły modelu daje różnicę). `tests/unit/gh-wydanie-karta.test.mjs` — ładowanie przez Kartę
+(kolejność, ponowienie, limit, wersja), E3 (`domyslneFormularza` z obliczeniem i bez), `wizytaKontrolna`.
+`tests/e2e/home-gabinet-gh-wydanie.spec.mjs` (E1 z zapisem i odtworzeniem, E3, E4, E5, E6, E7, „Zaplanuj kontrolę”
+z zapisem w Terminarzu, fokus przy przebudowie, pacjent bez punktów) i `tests/e2e/home-gabinet-gh-wydanie-mobile.spec.mjs`
+(T1–T3: układ, wartości mieszczą się w polach, chipy i przyciski w jednym wierszu, cele 44 px, bez przewijania w bok).
+Wszystkie dane fikcyjne.
+
+## P-GH-KONTROLA-DOWIAZANIE — wizyta kontrolna dowiązuje punkt leczenia tylko przy zgodnej masie i dawce w mg/d (P-GH-DO-KARTY, pytanie 13; SW 1.1.723, `vilda_gh_dawka_dane.js` 7, 2026-12-09)
+
+**Zmiana kliniczna: TAK (funkcjonalna, przyjęta przez właściciela 2026-12-09: pytanie 13 „według rekomendacji”, makieta
+P1–P3 i szczegóły „13.1–13.5 według rekomendacji”), bez nowego wzoru, progu, jednostki ani dawki.** Okno „Dodaj wizytę
+kontrolną” (Karta pacjenta: „Zaplanuj kontrolę” w zakładce „Wydanie leku”; DocPro: „Dodaj wizytę kontrolną do
+Terminarza”) dowiązywało ostatni punkt kursu, gdy zgadzały się preparat, program i dawka na kg do 3 miejsc po przecinku.
+Przy tej samej dawce na kg i innej masie okno i wpis w Terminarzu dostawały dawkę w mg/d, masę i wzrost starego punktu,
+nie bieżącego obliczenia (np. obliczenie 1,4 mg/d przy 47,6 kg, ostatni punkt 1,1 mg/d przy 38 kg — oba 0,029 mg/kg/d —
+wpis „Masa: 38,0 kg”, dawka 1,10 mg/d).
+
+**Reguła.** `VildaGhTerminarz.punktZgodnyZKarta(pt, st)` (`vilda_gh_dawka_dane.js`, jedna funkcja dla Karty
+i DocPro) zwraca prawdę tylko, gdy jednocześnie:
+1. preparat i program jak dotąd równe;
+2. dawka na kg jak dotąd równa do 3 miejsc w jednostce punktu (mg/kg/d albo mg/kg/tydz przy Ngenli);
+3. masa punktu i karty — obie liczby — równe do 0,1 kg (`toFixed(1)`); punkt bez zapisanej masy nie pasuje (13.2);
+4. dawka w mg/d równa do 0,01 mg (`toFixed(2)`): po stronie punktu `doseAbs` (zawsze mg/d; Ngenla — tygodniowa / 7),
+   a gdy go brak — dawka na kg × masa (Ngenla: / 7); po stronie karty `mgDay` obliczenia (Ngenla — tygodniowa / 7,
+   Increlex — dawka dobowa, 2 podania); bez `mgDay` punkt nie pasuje.
+
+Dokładność porównania = dokładność wyświetlana w oknie (masa 1 miejsce, mg/d 2 miejsca) (13.1). Gdy punkt nie pasuje,
+wpis powstaje z bieżącego obliczenia jak dotąd przy braku zgodnego punktu (`wizytaZKarty`): bez `ghPointId`, z masą,
+wzrostem i wiekiem karty; rodzaj leku we wpisie wynika z typu ostatniego punktu jak dotąd (po Włączeniu z inną masą
+„zmiana dawki”, `change`) (13.3). Wpisy zapisane wcześniej w Terminarzu bez zmian — reguła działa od następnego zapisu
+(13.4). Punkt dodany z tej wizyty („Dodaj punkt z tej wizyty” z obliczenia) ma tę samą masę i dawkę, więc dalej jest
+dowiązywany.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna wyboru danych wpisu w Terminarzu; liczby, teksty, okno, zapis
+i rodzaj leku bez zmian. Jedyna różnica wobec poprzedniej wersji: część punktów, które pasowały, nie pasuje (zawężenie
+warunku). Nic nie dowiązuje się częściej niż dotąd.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne):
+- obliczenie Omnitrope 10 mg, SNP, 0,029 mg/kg/d, 47,6 kg, 1,4 mg/d; ostatni punkt Kontynuacja 38 kg, 1,1 mg/d →
+  bez dowiązania, okno „0,029 mg/kg/d · 1,40 mg/d”, „47,6 kg”, wpis „Masa: 47,6 kg.”, bez `ghPointId`;
+- to samo, ostatni punkt z tej wizyty 47,6 kg, 1,4 mg/d → dowiązanie punktu (`ghPointId`);
+- punkt 47,7 kg albo 1,38 mg/d (dawka na kg ta sama do 3 miejsc) → bez dowiązania;
+- punkt bez masy → bez dowiązania; punkt bez `doseAbs`, 47,6 kg, 0,029 mg/kg/d → mg/d z dawki na kg i masy;
+- Ngenla 24 mg, 0,66 mg/kg/tydz, 33 kg, `doseAbs` = 0,66 × 33 / 7, karta ta sama dawka tygodniowa → dowiązanie.
+
+**Testy.** `tests/unit/gh-notatka-terminarza.test.mjs` — wyrocznią jest stara funkcja sprzed P-GH-DO-KARTY
+(`_tzPointMatchesCard`) z dopisanym warunkiem masy i mg/d wprost ze specyfikacji; 20 000 losowych przypadków (generator
+wyrównuje masę i mg/d wokół granic 0,05 kg i 0,005 mg), przypadki ręczne wyżej i kontrola dodatnia (m.in. masa do
+1 kg, mg/d do 0,1, Ngenla bez / 7) — każda zmiana wykryta. `tests/unit/gh-wydanie-karta.test.mjs` —
+`VildaGhWydanie.wizytaKontrolna` dla przypadków P1 i punktu z tej wizyty. `tests/e2e/home-gabinet-gh-wydanie.spec.mjs` —
+Karta: okno i wpis bez dowiązania, potem punkt z tej wizyty i wpis z dowiązaniem. `tests/e2e/gh-notatka-terminarza.spec.mjs`
+— DocPro N3 (okno „1,40 mg/d”, „47,6 kg”, wpis bez `ghPointId`, rodzaj `change`); wzorzec N1–N2 (12 wpisów) bez zmian.
+Wszystkie dane fikcyjne.
+
+## P-GH-WSKAZNIKI — wskaźniki punktów leczenia GH w czytelnym module: tempo tylko z odstępu co najmniej 6 mies., kolor kafla tempa, tabela w Karcie (P-GH-DO-KARTY, etap 4c, PR 4c-1, 4c-2 i 4c-3; `vilda_gh_wskazniki.js` 1, `vilda_gh_response_b64.js` 3, 2026-12-09, 4c-3 2026-12-10)
+
+**Zmiana kliniczna: TAK (reguły przyjęte przez właściciela 2026-12-09: makieta etapu 4c, odpowiedzi „1–14 według
+rekomendacji” ze zmianą pyt. 12, potem 9a, 12a i „12b według rekomendacji”; `docs/GH_DO_KARTY_PLAN.md`, „4c — tabela
+i wskaźniki”). PR 4c-1 — sam moduł, bez wpływu na ekran; PR 4c-2 — Karta pacjenta liczy z niego kafel tempa, tabelę
+wskaźników i zdanie B.64 (skutki na ekranie: „Na ekranie (4c-2)” niżej).** Monitor DocPro zostaje bez zmian do etapu 5,
+poza 12a w zdaniu B.64 (wspólny moduł, Karta i DocPro naraz).
+
+**Co liczy.** `VildaGhWskazniki.policz({ punkty, hsds, mpSds })` — dla każdego punktu GH: hSDS, tempo wzrastania,
+hSDS − mpSDS oraz zmianę każdej z tych wartości od włączenia i od poprzedniego punktu. Kolejność punktów, kursy
+(`VildaTrajectoryAnalysis.ghKursy`, punkty spoza kursów w kursie, w którym stoją wg wieku), bazy zmian (hSDS i hSDS −
+mpSDS z punktu Włączenia kursu, a bez niego pierwsza wartość kursu; tempo od pierwszego tempa kursu — decyzja 8)
+i wiek punktu w pełnych miesiącach — 1:1 z `computeTherapyMetrics()` monitora (`gh_therapy_monitor.js`). hSDS liczy
+rdzeń centyli tak jak monitor (`hsdsZRdzenia`: `calcPercentileStats(…, 'HT', {wiekMies:null})`, P-WIEK-POMIARU-2).
+
+**Reguła tempa (decyzja 12b, wariant A).** Tempo punktu = odcinek od najbliższego wcześniejszego punktu tego samego
+kursu, który ma wzrost i leży co najmniej 6 mies. wcześniej, do tego punktu (`VildaTempoWzrastania.odcinek`, P-TEMPO).
+Bez takiego punktu — bez tempa (także w tabeli); `tempoBrakOdstepMies` podaje wtedy odstęp do najbliższego
+wcześniejszego pomiaru (napis „odstęp N mies. — tempo od 6 mies.” w 4c-2). Kafel tempa, wiersz „ta wizyta” i zdanie
+B.64 biorą tempo ostatniego punktu bieżącego kursu (`ostatni`), więc zawsze mówią o tej samej liczbie, z ostatnim
+pomiarem. *Źródło progu:* załącznik programu lekowego B.64 — monitorowanie co 180 dni i niezadowalający efekt leczenia przy
+tempie poniżej 2 cm/rok; cytat i opis jak w GROWTH-GH-B64. Moduł nie wprowadza nowego progu: 180 dni i 2 cm/rok są już
+w `vilda_gh_response_b64.js` (`OKNO_PROGRAMU_LAT`, `PROG_CM_ROK`). Punkty GH mają wiek w pełnych
+miesiącach: 6 mies. to zawsze co najmniej 181 dni, 5 mies. najwyżej 153 — próg 180 dni to tu 6 mies.
+*Różnica wobec dotychczasowych reguł:* monitor DocPro liczy tempo między kolejnymi punktami, także z odstępu krótszego
+niż 6 mies. (flaga „krótki odstęp”), a kafel tempa Karty przy braku punktu sprzed 6 mies. brał ostatni krótki odcinek
+(P-TEMPO decyzja 1, 2026-09-15). Według 12b tempo z krótkiego odstępu w Karcie nie powstaje. Przy wizytach co co
+najmniej 6 mies. wynik jest identyczny z monitorem.
+
+**Kolor kafla tempa (decyzja 12 i 12a).** `kolorTempa(v)` na liczbie widocznej — tempie zaokrąglonym do 0,1 tak jak
+zapis „5,0” (`toFixed(1)`): poniżej 2,0 cm/rok `danger` (czerwony), od 2,0 do 3,0 włącznie `warning` (bursztynowy),
+powyżej 3,0 `primary` (turkusowy); bez tempa `null` (szary). Tokeny kolorów wyników aplikacji (`style.css`:
+`--danger`, `--warning`, `--primary`). Kolor nie jest oceną kliniczną; oceną według programu jest zdanie B.64.
+
+**Przypadki `wejście → oczekiwany wynik`** (dane fikcyjne; plansza N7 makiety):
+- Włączenie 9;5 125,0 cm, kontrole co 6 mies. do 11;5 136,0 cm, potem 11;11 136,9 cm i 12;2 137,8 cm → wiersz 12;2:
+  tempo 2,4 cm/rok z 9 mies. (od 11;5), kolor bursztynowy, zdanie B.64 „…wynosi 2,4 cm/rok (z 9 mies.) — powyżej progu
+  2 cm/rok…”; monitor DocPro: 3,6 cm/rok z 3 mies. („krótki odstęp”), zdanie o 1,8 cm/rok „poniżej progu”;
+- Włączenie 9;5 125,0 cm, kontrola 9;9 127,4 cm (4 mies.), kontrola 10;3 130,0 cm → 9;9 bez tempa, odstęp 4 mies.;
+  10;3 5,2 cm/rok z 6 mies. (od 9;9), zmiana od włączenia 0 (monitor: 9;9 7,2 cm/rok „krótki odstęp”, 10;3 −2,0);
+- tempo 1,94 → czerwony; 1,96 (widoczne 2,0) → bursztynowy; 3,04 (widoczne 3,0) → bursztynowy; 3,06 → turkusowy.
+
+**Testy.** `tests/unit/gh-wskazniki.test.mjs` (24) — test różnicowy z PRAWDZIWYM monitorem DocPro w atrapie
+(`tests/support/gh-monitor-atrapa.mjs`, `metryki: true`): kurs co 6 mies. bez mpSDS i z mpSDS, wznowienie (dwa kursy,
+numer kursu, bieżący kurs), kurs bez Włączenia, kolejność listy — każdy wskaźnik każdego punktu równy monitorowi;
+wizyty nieregularne i pierwsza kontrola po 4 mies. — różni się tylko tempo, z wartościami jak wyżej; zdanie B.64
+z prawdziwego `vilda_gh_response_b64.js`; punkt bez wzrostu; granice koloru; moduł bez silnika tempa i bez reguły
+kursów (bez tempa, jedna grupa — zależności zapisane w `tests/support/load-browser-script.mjs`). Testy nie stanowią
+walidacji klinicznej.
+
+**Na ekranie (4c-2, 2026-12-09).** Karta pacjenta (`vilda_auth_ui.js`, czytelny blok `Kw_*` przed `Pl`; łatka:
+`docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-WSKAZNIKI, etap 4c-2”) ładuje `vilda_gh_wskazniki.js` i `vilda_gh_response_b64.js`
+na stronach z Kartą. Punkty GH grupy (start, kontynuacja, zakończenie) idą do `VildaGhWskazniki.policz` z hSDS jak kafle
+„Analizy” (siatka rekordu) i mpSDS z `VildaTrajectoryAnalysis.buildClinicalContext` (wzrost rodziców — ta sama droga co
+siatki Karty); rysowany jest bieżący kurs (`biezacyKurs`).
+- **Kafel „Tempo wzrastania”** („Przegląd” i „Analiza”, ta sama liczba co pasek leczenia): tempo ostatniego punktu wg 12b,
+  zawsze z jedną cyfrą po przecinku (decyzja 11: „7,0”, dotąd „7”); podpis „ost. okres (z N mies.)”, gdy tempo liczy się
+  od poprzedniego punktu, albo „od {wiek} (z N mies.)”, gdy od wcześniejszego (N7: „od 11 l. 5 mies. (z 9 mies.)”); bez
+  tempa „—” i „odstęp N mies. — tempo od 6 mies.”. Kolor wg `kolorTempa` (12, 12a). Zapasowe tempo „krótki odstęp”
+  (P-TEMPO decyzja 1) i notka „przy krótszym odstępie liczone z ostatniego odcinka” znikają z Karty; notka panelu:
+  „Tempo — od ostatniego punktu wstecz do najbliższego punktu oddalonego o co najmniej 6 mies. (180 dni programu B.64);
+  bez takiego punktu tempa nie ma.”
+- **„Analiza”, sekcja „Wskaźniki w kolejnych punktach”** (warstwa A) pod kaflami „Wzrastanie”: tabela Wiek | hSDS | Tempo
+  (cm/rok) | hSDS − mpSDS, najnowszy punkt na górze, przy wieku „Włączenie”/„Zakończenie”; przełącznik trzech widoków
+  (`aria-pressed`): wartości (tempo z dopiskiem „z N mies.” albo „odstęp N mies.”), zmiana od włączenia (tempo od
+  pierwszego tempa w leczeniu, wiersz bazowy „0,0 odniesienie X”), zmiana od poprzedniego punktu („—”, gdy poprzedni
+  punkt nie ma wartości). Zmiany liczone przed zaokrągleniem, jak w monitorze (6,85 − 8,7 → „−1,9”). Linia pod tytułem
+  opisuje widok (MPH albo „brak wzrostu rodziców”). Kurs bez punktu Włączenia: przycisk „Zmiana od 1. punktu” i opis „…od
+  1. punktu (wiek)” — jak kafle panelu, które bez Włączenia mówią „od 1. punktu” (panel nie mówi wtedy „od włączenia”).
+  Wybrany widok pamiętany na pacjenta do nowego otwarcia pacjenta.
+- **Zdanie programu B.64** (`VildaGhResponseB64.ocen` z tempem i oknem kafla): w „Przeglądzie” pod kaflami i w „Analizie”
+  pod tabelą, czerwone poniżej progu; bez tempa — bez zdania.
+- **12a w zdaniu B.64** (`vilda_gh_response_b64.js` 2 → 3, Karta i DocPro): „poniżej progu” wtedy, gdy tempo zaokrąglone
+  do 0,1 jest mniejsze niż 2 — tempo pokazane jako „2,0” nie jest już „poniżej progu 2 cm/rok” (dotąd przy 1,95–1,99).
+  W JS `1.95.toFixed(1)` daje „1.9”, więc 1,95 jest pokazane i oceniane jako 1,9.
+- **Bez zmian w 4c-2:** monitor DocPro (tabela, tempo z krótkich odstępów), prognoza wzrostu ostatecznego, kafle „wg
+  preparatu” (9a), „Trend dawki”. Wiersz „ta wizyta” i przeliczanie od razu po zapisie punktu — PR 4c-3 (przyjęte
+  2026-12-09, plansza R6, pyt. 1); do tego czasu w otwartej wizycie tabela i zdanie liczą się z zapisanych wizyt, jak kafle.
+- **Odbiór wykonania:** zrzuty z działającego kodu na makiecie etapu 4c (plansze R1–R5) przyjęte przez właściciela
+  2026-12-09 („1–2 według rekomendacji”, plansza R6).
+
+**Przypadki ekranowe `wejście → wynik`** (dane fikcyjne; chłopiec, rodzice 165 i 180 cm, MPH 179 cm; zrzuty: makieta
+etapu 4c, plansze R1–R5):
+- kontrole co 6 mies. od 9;5 (121 cm) do 12;5 (141,3 cm) → kafel 5,0 cm/rok turkusowy „ost. okres (z 6 mies.)”, zdanie
+  „…wynosi 5,0 cm/rok (z 6 mies.) — powyżej progu…”; tabela 12;5: −1,87 · 5,0 z 6 mies. · −1,92; widok „zmiana od
+  włączenia” 12;5: +0,95 · −3,8 · +0,95 (odniesienie 8,8 z 9;11);
+- jak wyżej, ale 11;11 136,9 cm i 12;2 137,8 cm (N7) → kafel 2,4 cm/rok bursztynowy „od 11 l. 5 mies. (z 9 mies.)”,
+  wiersz 11;11: 1,8 z 6 mies.; zdanie o 2,4 cm/rok, powyżej progu;
+- ostatnie tempo 1,6 cm/rok z 6 mies. → kafel czerwony, zdanie czerwone „…poniżej progu 2 cm/rok, przy którym program
+  lekowy B.64 definiuje efekt leczenia jako niezadowalający…”;
+- Włączenie 9;5 i kontrola 9;9 → kafel „—”, „odstęp 4 mies. — tempo od 6 mies.”; tabela 9;9 „— odstęp 4 mies.”; bez zdania.
+
+**Testy (4c-2).** `tests/unit/karta-leczenie.test.mjs` (opis „P-GH-WSKAZNIKI (etap 4c-2)”: tabela, widoki, zdanie w obu
+miejscach, N7, kolory, krótki odstęp, mpSDS, brak modułu), `tests/unit/tempo-gh-porownanie.test.mjs` (kafel z modułu),
+`tests/unit/gh-odpowiedz-b64.test.mjs` (12a: 1,951–1,99 → „2,0 … powyżej progu”, 1,949 → „1,9 … poniżej”);
+E2E `karta-gh-tempo-krotki-odstep.spec.mjs` i `karta-gh-bez-punktu-wlaczenia.spec.mjs` (12b zamiast „krótkiego odstępu”),
+`karta-leczenie*.spec.mjs` („7,0 cm/rok”). Testy nie stanowią walidacji klinicznej.
+
+**Na ekranie (4c-3, 2026-12-10).** Zmiana kliniczna: NIE — te same obliczenia (`VildaGhWskazniki`, B.64, prognoza
+z zaawansowanych obliczeń), liczone wcześniej: na liście roboczej otwartej wizyty zamiast dopiero po „Zakończ wizytę”.
+Decyzje właściciela 2026-12-10 („1–8 według rekomendacji”, makieta etapu 4c, plansze S1–S7; `docs/GH_DO_KARTY_PLAN.md`,
+„4c-3”).
+- **Karta z listy roboczej (decyzje 1 i 7).** W nowej wizycie i w edycji wizyty sekcja GH Karty w Gabinecie
+  (`vilda_patient_treatment_ui.js`, `ghPanelFor`) buduje kartę GH z listy punktów otwartej wizyty
+  (`VildaKartaGh.zbuduj`, `vilda_auth_ui.js`): tą samą drogą co Karta (`Kg_grupa`), z kontekstem zapisanym przy budowie
+  Karty w Gabinecie (płeć, siatka, zaawansowane obliczenia, data pokazanej wizyty). Po zapisie, poprawie, usunięciu
+  i unieważnieniu punktu „Przegląd” (kafle, zdanie B.64, nagłówek), „Analiza” (kafle, tabela, kafle „wg preparatu”)
+  i „Trend dawki” od razu liczą punkt tej wizyty; linia „Wskaźniki z wizyty z … — przeliczą się po zakończeniu wizyty.”
+  znika. Pierwsze Włączenie u pacjenta bez punktów: karta z zakładkami od razu, otwarta na „Punktach leczenia”
+  (komunikat i fokus przy liście). Gdy karty z listy roboczej nie da się zbudować (brak API albo kontekstu Karty),
+  sekcja zostaje przy karcie zapisanej wizyty z dotychczasową linią. Karta w oknie — bez zmian (karta zapisanej wersji).
+- **Wiersz „ta wizyta” (decyzja 2; reguła V z 2026-12-10).** Tabela „Wskaźniki w kolejnych punktach” zaznacza punkt
+  dodany w wizycie otwartej w Gabinecie (nowej, w edycji albo w „Tylko odczyt”) — patrz „Punkt „ta wizyta” (V)” niżej;
+  wiek wizyty: w nowej wizycie i w edycji z formularza wizyty (gdy formularz jest gotowy i należy do tej wizyty), w „Tylko
+  odczyt” z pokazanej wersji. Zaznaczenie czeka na formularz, moduł „Punktów leczenia” (wczytywany dopiero, gdy tabela
+  jest widoczna — jak bloki pozostałych zakładek) i odczyt wizyt pacjenta do 30 s (`VildaKartaGh.oznaczWizyte` z id
+  punktu, `VildaGhPunktyKarta.punktWizyty`). Gdy formularz staje się gotowy dopiero po zbudowaniu sekcji (np. po ponownym
+  otwarciu aplikacji w otwartej wizycie), a modułu jeszcze nie wczytywano, oczekiwanie przechodzi we wczytanie modułu
+  przy widocznej tabeli — tak samo jak przy formularzu gotowym od razu (`ghMarkLater` → `ghMarkWhenShown`; uwaga
+  przeglądu automatycznego w PR #1252). Tło i odznaka „ta wizyta” jak w „Punktach
+  leczenia”, w każdym widoku tabeli. Karta w oknie nie zaznacza niczego.
+- **Punkt „ta wizyta” (V — decyzje właściciela 2026-12-10, „U5 1–3 i V 1–5 według rekomendacji”, makieta etapu 4c,
+  plansze V1–V3).** Zmiana kliniczna: NIE — zmienia się tylko oznaczenie i dwa teksty pomocnicze, bez zmiany obliczeń.
+  Dotąd „ta wizyta” był każdy punkt z tego samego miesiąca wieku co pomiar wizyty, więc punkt dodany we wcześniejszej
+  wizycie w tym samym miesiącu wieku dostawał odznakę, ostrzeżenie Q8 namawiało do poprawienia go pomiarem tej wizyty,
+  a dymek przycisku mówił „Ta wizyta ma już punkt leczenia”. Teraz (`punktDodanyWWizycie`, `vilda_gh_punkty_karta.js`):
+  1. punkt „ta wizyta” to punkt z miesiąca wieku pomiaru tej wizyty, którego id nie ma na liście punktów żadnej wizyty
+     pacjenta zapisanej przed nią (z pominięciem wizyt w Koszu, obcych i samej tożsamości); dokładnie jeden taki punkt
+     w tym miesiącu, inaczej — żaden;
+  2. „przed nią” (V3 p. 4) — inne wizyty z datą pomiaru nie późniejszą niż data tej wizyty albo bez daty pomiaru; ten sam
+     dzień liczy się jako wcześniej. Wizyty zapisane później (w „Tylko odczyt” i w edycji starszej wizyty) też mają ten
+     punkt na liście, więc się nie liczą;
+  3. bez pewnego powiązania (wizyty pacjenta jeszcze się wczytują albo odczyt się nie udał) — bez odznaki i bez
+     ostrzeżenia;
+  4. odznaka w „Punktach leczenia” (nowa wizyta i edycja) i w tabeli wskaźników — tylko przy tym punkcie; ostrzeżenie
+     „Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.” (Q8) — tylko dla niego (V3
+     p. 2);
+  5. dymek nieaktywnego „Dodaj punkt z tej wizyty” przy zajętym miesiącu: „Ta wizyta ma już punkt leczenia — popraw go
+     przez „Edytuj”.” tylko, gdy miesiąc zajmuje punkt dodany w tej wizycie; inaczej (także przy nieznanym powiązaniu)
+     „W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.” (V3 p. 3). Reguła „jeden punkt na miesiąc
+     wieku” bez zmian — przycisk dalej nieaktywny.
+  Wizyty pacjenta czyta się raz na otwartą wizytę (ten sam odczyt co ślady unieważnień, `sladyPacjenta`); blok, który
+  czekał na ten odczyt, rysuje się raz po nim.
+- **Prognoza (decyzja 3).** Kafle prognozy wzrostu ostatecznego zostają z zaawansowanych obliczeń pokazanej (zapisanej)
+  wizyty. Tylko w nowej wizycie zamiast „Prognozy wg danych z DD.MM.RRRR.” linia „Prognoza z wizyty z DD.MM.RRRR —
+  przeliczy się po zakończeniu wizyty.” (data pokazanej wizyty); bez zapisanej prognozy — bez linii.
+- **Teksty (decyzja 4).** W nowej wizycie jak w edycji wizyty: „… Wskaźniki przeliczone.” po zmianie punktu,
+  „Wskaźniki zostaną przeliczone.” i „— zostaną przeliczone.” w paskach potwierdzenia (`DECYZJE.przeliczanieOdRazu`).
+- **Dopiski przy punkcie (decyzje 5 i 6).** Preparat — tylko gdy kurs punktu ma więcej niż jeden preparat (kursy jak we
+  wskaźnikach, `VildaGhWskazniki.grupyKursow`; bez modułu — cała lista jako jeden kurs); wiek kostny — gdy wpisany,
+  „wiek kostny X l.” (zapis jak inne miary listy: 12 → „12,0”). Komputer: preparat pod dawką na kilogram, wiek kostny pod
+  pomiarem; telefon: trzecia linia wiersza „preparat · wiek kostny …”.
+
+**Przypadki ekranowe 4c-3 `wejście → wynik`** (dane fikcyjne):
+- Włączenie 7;0 110 cm, kontrole 8;0 118,7 cm i 10;0 132,4 cm; nowa wizyta 10;6, punkt 135,0 cm → bez „Zakończ wizytę”:
+  kafel tempa 5,2 cm/rok „ost. okres (z 6 mies.)” (dotąd 6,9 cm/rok z zapisanej wizyty), tabela 4 wiersze, na górze
+  „10 l. 6 mies. ta wizyta · 5,2 z 6 mies.”; zdanie B.64 o 5,2 cm/rok;
+- ta sama nowa wizyta, zapisana prognoza Bayley-Pinneau 172,4 cm z wizyty 17.06.2026 → kafel 172,4 cm i linia „Prognoza
+  z wizyty z 17.06.2026 — przeliczy się po zakończeniu wizyty.”; po „Zakończ wizytę” — karta zapisanej wizyty z linią
+  „Prognozy wg danych z …”, bez linii nowej wizyty;
+- „Tylko odczyt” wizyty 8;0, w której dodano punkt 8;0 → w tabeli zaznaczony wiersz 8 l. 0 mies.; ta sama wizyta, gdy
+  punkt 8;0 był już na liście wcześniejszej wizyty → bez zaznaczenia;
+- (V, makieta V1) punkt 13;5 152,1 cm / 42,6 kg dodany w wizycie z wcześniejszego dnia, nowa wizyta w tym samym miesiącu
+  wieku z pomiarem 152,4 cm / 43,0 kg, bez nowego punktu → bez odznaki (lista i tabela), bez ostrzeżenia o innym
+  pomiarze, dymek „W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.”; punkt dodany w tej nowej
+  wizycie → odznaka i (przy innym pomiarze) ostrzeżenie jak dotąd;
+- (V) „Tylko odczyt” wizyty z 20.11, która dodała punkt 11;3, gdy wizyta z 08.12 też ma go na liście → odznaka przy
+  11;3 (wizyta późniejsza się nie liczy); ten sam punkt na liście wizyty z tego samego dnia → bez odznaki;
+- kurs Omnitrope 10 mg → od 11;5 Genotropin 12 mg, wiek kostny 12 przy 12;5 → przy każdym punkcie kursu preparat; przy
+  12;5 „wiek kostny 12,0 l.”; kurs z jednym preparatem — bez preparatu.
+
+**Testy (4c-3).** `tests/unit/karta-leczenie.test.mjs` (opis „P-GH-WSKAZNIKI (etap 4c-3)”: karta z listy roboczej, brak
+kontekstu, wiersz „ta wizyta” i `oznaczWizyte` po id punktu, Karta w oknie, linia prognozy, pierwszy punkt, wyczyszczenie
+danych), `tests/unit/gh-punkty-karta-model.test.mjs` (dopiski wiersza, teksty nowej wizyty; V: `punktDodanyWWizycie`,
+Q8 i dymek zajętego miesiąca); E2E `home-gabinet-gh-karta-od-razu.spec.mjs` (nowa wizyta, prognoza, „Tylko odczyt” po
+zakończeniu, pierwsze Włączenie; V: punkt z wcześniejszej wizyty w tym samym miesiącu wieku)
+i `home-gabinet-gh-karta-od-razu-mobile.spec.mjs` (trzecia linia na telefonie) oraz teksty w `home-gabinet-gh-punkty*.spec.mjs`.
+Testy nie stanowią walidacji klinicznej.
+
+## P-GH-JEDEN-PUNKT — Karta: „Odpowiedź (ΔhSDS)” i przyrost przy jednym punkcie bieżącego kursu (U5.3, SW 1.1.739, `vilda_auth_ui.js` 612, 2026-12-11)
+
+**Decyzje właściciela (2026-12-11, „H 1–8 według rekomendacji”; makieta etapu 4c, plansze H1–H3; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „U5.3”).** Dotąd przy jednym punkcie bieżącego kursu GH (samo Włączenie, samodzielna
+Kontynuacja, nowy kurs po wznowieniu) początek i koniec kursu to był ten sam punkt, więc karta GH liczyła ΔhSDS = hSDS −
+hSDS = 0,00 i malowała kafel na zielono (każdy wynik ≥ 0), z podpisem „hSDS −1,20 → −1,20”; „Przyrost całkowity”
+pokazywał „0,0 cm”, a pasek leczenia Karty w oknie „ΔhSDS 0,00”. Po 4c-3 widać to od razu po „Włącz leczenie z tej
+wizyty” w nowej wizycie.
+
+**Reguła.** `kl` (`vilda_auth_ui.js`) wyznacza `Gw_jeden` — bieżący kurs ma jeden punkt (punkt początkowy jest punktem
+ostatnim albo kurs ma mniej niż dwa punkty). Wtedy:
+
+| Miejsce | Dotąd | Teraz |
+|---|---|---|
+| „Odpowiedź (ΔhSDS)” — „Przegląd” i „Analiza”, Gabinet i Karta w oknie | „0,00”, zielony, „hSDS −1,20 → −1,20” / „catch-up od włączenia” | „—”, zwykły kolor, „po następnej kontroli” |
+| „Przyrost całkowity” / „Przyrost od 1. punktu” („Analiza”) | „0,0 cm”, bez podpisu | „—”, „po następnej kontroli” |
+| pasek leczenia (Karta w oknie) | „0,03 mg/kg/d · ΔhSDS 0,00” | „0,03 mg/kg/d” |
+| „Tempo wzrastania”, „Czas leczenia”, wzrosty, tabela wskaźników | — | bez zmian (tempo ma własną regułę 6 mies., P-GH-WSKAZNIKI, decyzja 12b) |
+
+Kurs W2 (Kontynuacja po Zakończeniu bez Włączenia) zostaje przy „brak Włączenia po Zakończeniu” — ten podpis ma
+pierwszeństwo. Od drugiego punktu wszystko jak dotąd: wartość, kolor (≥ 0 zielony, < 0 czerwony) i podpis. DocPro
+(`gh_therapy_monitor.js`) bez zmian do etapu 5.
+
+**Przykłady (dane fikcyjne).** Samo Włączenie 9 l. 5 mies., 131 cm, 27 kg, 0,03 mg/kg/d → „Odpowiedź (ΔhSDS)”: „—” ·
+„po następnej kontroli”; „Przyrost całkowity”: „—” · „po następnej kontroli”; pasek: „0,03 mg/kg/d”. Kurs W 7 l. 0 mies.
+→ K 8 l. 0 mies. → Z 9 l. 0 mies., potem Włączenie 10 l. 0 mies. → „kurs 2 z 2”, „—” · „po następnej kontroli”. Dwa
+punkty (W 9 l. 7 mies. 122 cm → K 10 l. 0 mies. 127 cm) → „+0,45”, zielony, przyrost „przez 5 mies.”.
+
+**Testy.** `tests/unit/karta-leczenie.test.mjs` (opis „P-GH-JEDEN-PUNKT”: samo Włączenie, sama Kontynuacja, wznowienie,
+tempo i czas bez zmian, dwa punkty i W2 jak dotąd; trzy pierwsze padają na kodzie sprzed zmiany);
+`tests/e2e/home-gabinet-gh-karta-od-razu.spec.mjs` („decyzja 7”: pierwsze Włączenie w nowej wizycie — „Przegląd”
+i „Analiza”; pada na kodzie sprzed zmiany z „0,00”).
+
+## P-GH-PIERWSZA-KONTYNUACJA — Karta: pacjent leczony wcześniej, pierwszy punkt jako Kontynuacja (decyzje L 1–12, SW 1.1.740, `vilda_gh_punkty_karta.js` 11, 2026-12-11)
+
+**Decyzje właściciela (2026-12-11, „L 1–12 według rekomendacji”; makieta etapu 4c, plansze L1–L3; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „L — pacjent leczony wcześniej”).** Dotąd pacjent bez punktów miał w Karcie tylko „Włącz
+leczenie z tej wizyty” (ustalenie A7 z 2026-12-03), więc u dziecka przeniesionego z innego ośrodka w trakcie leczenia
+lekarz musiał zapisać „Włączenie” w dniu pierwszej wizyty u nas. Gdy dokumentacja z poprzedniego ośrodka przychodziła po
+kolejnych wizytach, prawdziwego Włączenia nie dało się już dopisać w Karcie (jedno Włączenie w kursie, „Edytuj”
+Włączenia na Kontynuację zablokowane przy kursie z innymi punktami) — zostawał DocPro. Właściciel odrzucił zamianę
+dotychczasowego Włączenia na Kontynuację (punkt, który był Włączeniem, nie staje się potem Kontynuacją) i wybrał przebieg
+z DocPro: pierwszy wpis to Kontynuacja, potem Włączenie i wcześniejsze punkty wstecz.
+
+**Reguła.** Zmiana dotyczy tylko bloku punktów w Karcie (`vilda_gh_punkty_karta.js`, `DECYZJE.pierwszyPunktKontynuacja`):
+
+| Miejsce | Dotąd | Teraz |
+|---|---|---|
+| pacjent bez punktów | opis „Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.”, jeden przycisk „Włącz leczenie z tej wizyty” | opis „Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.”; pod nim „Włącz leczenie z tej wizyty” i drugorzędny „Kontynuuj leczenie z tej wizyty” (ten sam stan i powód w dymku; telefon — jeden pod drugim) |
+| okno z „Kontynuuj leczenie z tej wizyty” | — | „pierwszy punkt kursu”, tytuł „Kontynuacja leczenia”, podpowiedź (opis okna) „Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.”, pomiar tej wizyty, zakres programu jak przy Włączeniu, „Zapisz Kontynuację”; „Anuluj” — fokus wraca na „Kontynuuj leczenie z tej wizyty” |
+| lista, bieżący kurs (`ghKursy`) bez Włączenia, przy „Dodaj punkt wsteczny” | — | nad tabelą linia „Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.” (bez niej w Karcie w oknie i poza otwartą wizytą) |
+| „Dodaj punkt wsteczny”, „Edytuj”, „Usuń punkt”, reguły kursów (`VildaGhPunkty.sprawdzRodzaj`, `sprawdzZmiane`) | — | bez zmian: przy kursie bez Włączenia okno wsteczne domyślnie „Włączenie leczenia”; jedno Włączenie w kursie; „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane; Kontynuacja wsteczna sprzed Włączenia przyjmowana (ograniczenie (13) z 2026-12-04) |
+
+Żaden punkt nie zmienia rodzaju sam. Wskaźniki karty GH liczą się jak dotąd: przy kursie bez Włączenia „Czas od 1.
+punktu” (od pierwszego punktu), po dopisaniu Włączenia — „Czas leczenia” od Włączenia. DocPro bez zmian do etapu 5.
+
+**Przykład (dane fikcyjne, makieta L2).** Chłopiec 10 l. 5 mies., SNP, leczony od 7 l. 5 mies. w innym ośrodku, nowa
+wizyta 128,5 cm, 26,0 kg. „Kontynuuj leczenie z tej wizyty”, 0,8 mg/d → „Zapisano punkt „Kontynuacja leczenia” (10 l. 5
+mies., 0,8 mg/d). Wskaźniki przeliczone.”, linia „Kurs bez „Włączenia leczenia”…”, „Przegląd”: „Czas od 1. punktu — od 10 l.
+5 mies.”, tempo i ΔhSDS „—”. „Dodaj punkt wsteczny” → domyślnie Włączenie: 7 l. 5 mies., 112,0 cm, 19,0 kg, 0,6 mg/d; potem
+Kontynuacje 8 l. 5 mies. (117,5 cm, 21,0 kg, 0,65) i 9 l. 5 mies. (123,0 cm, 23,5 kg, 0,75) → linii nie ma, punkt 10 l. 5
+mies. dalej Kontynuacją, „Przegląd”: 36 mies. „od 7 l. 5 mies.”, tempo 5,5 cm/rok (z 12 mies.), ΔhSDS +0,59 (hSDS −2,87 →
+−2,28).
+
+**Poza zakresem.** Pacjenci, którym od 2026-12-03 Karta zapisała Włączenie zamiast Kontynuacji i którzy mają co
+najmniej 2 punkty — poprawka w DocPro (dwa kroki) do etapu 5, pytanie do właściciela przed etapem 5 (L 8).
+Wcześniejszy zakończony kurs (leczenie, przerwa, wznowienie u nas) — osobny krok z makietą (L 9).
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (teksty L słowo w słowo, `DECYZJE.pierwszyPunktKontynuacja`,
+`kursBezWlaczenia`: sama Kontynuacja, dwie Kontynuacje, po dopisaniu Włączenia, kurs z Włączeniem, pusta lista);
+`tests/e2e/home-gabinet-gh-punkty.spec.mjs` („pacjent leczony wcześniej (L 1–12)”: dwa przyciski pod opisem, „Anuluj”
+z fokusem, okno Kontynuacji, zapis `type: 'continue'` w wizycie, linia, wsteczne Włączenie domyślne, linia znika).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

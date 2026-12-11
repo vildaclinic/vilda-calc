@@ -177,10 +177,12 @@ for (const previous of [true, false]) {
       const start = created.frame.locator('#vhomeGabinetStart');
       await start.locator('[data-entry="office"]').click();
       const care = start.getByRole('region', { name: 'Plany opieki', exact: true });
-      await expect(care.locator('.vgs-count')).toHaveText(String(plans.length));
-      await expect(care.locator('.vgs-related-body button')).toHaveCount(2);
+      // P-PLANY-KAFEL: the tile lists every open plan and its chips replace the count.
+      await expect(care.locator('.vgs-rem-stat')).toHaveText([plans.length + ' do działania']);
+      await expect(care.locator('.vgs-count')).toBeHidden();
+      await expect(care.locator('.vgs-related-row')).toHaveCount(plans.length);
+      await expect(care.getByRole('button', { name: 'Wszystkie plany opieki (' + plans.length + ')', exact: true })).toBeVisible();
       const open = care.getByRole('heading', { level: 2 }).getByRole('button', { name: 'Plany opieki', exact: true });
-      await expect(open).toHaveAccessibleDescription(String(plans.length));
       await open.click();
       await expect(created.frame.locator('dialog.vb22-modal[open]')).toHaveCount(0);
     }

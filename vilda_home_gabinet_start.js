@@ -11,8 +11,7 @@
 
   function clearRecentSession() {
     if (!recentSession) return;
-    recentSession.directory = recentSession.preview = null;
-    recentSession.dates.clear();
+    recentSession.directory = recentSession.ranked = recentSession.preview = null;
     recentSession = null;
   }
 
@@ -21,25 +20,24 @@
       try { vault.assertSyncOperationSession(recentSession.session); return recentSession; } catch (_) {}
     }
     clearRecentSession();
-    recentSession = {vault, session, day:'', dates:new Map(), preview:null, directory:null, revision:0, ranked:false, pruneIndex:false, seenChanges:new Set()};
+    recentSession = {vault, session, preview:null, directory:null, ranked:null, revision:0, indexCleared:false, seenChanges:new Set()};
     return recentSession;
   }
 
   function invalidateDirectory() {
     // Replace the snapshot; reads that are still in flight cannot publish after requestRefresh.
-    recentSession.directory = null;
+    recentSession.directory = recentSession.ranked = null;
     recentSession.revision++;
-    recentSession.ranked = false;
   }
 
+  // P-OSTATNIO-PRZYJECI: the tiles come from the directory, so every change only
+  // needs a new directory read. The tiles stay in view until that read replaces
+  // them; only a confirmed deletion of a named patient removes a tile at once.
   function invalidateRecents(patientId, removed = false) {
     if (!recentSession) return;
     invalidateDirectory();
-    recentSession.pruneIndex = true;
-    if (patientId) recentSession.dates.delete(patientId);
-    else recentSession.dates.clear();
-    if (removed) {
-      recentSession.preview = patientId ? recentSession.preview?.filter(row => row.id !== patientId) ?? null : null;
+    if (removed && patientId && recentSession.preview?.some(row => row.id === patientId)) {
+      recentSession.preview = recentSession.preview.filter(row => row.id !== patientId);
       active?.showRecentPreview();
     }
     active?.requestRefresh();
@@ -47,7 +45,7 @@
   function noteChanged() {
     if (!recentSession) return;
     // A profile revision is stored as a patient note. It can change the name
-    // used by search and as a tie-breaker, without changing any visit date.
+    // used by search and on a tile, without changing the card's save time.
     invalidateDirectory();
     active?.requestRefresh();
   }
@@ -74,7 +72,9 @@
       if (signal.action === 'recount') { active?.requestReminderRefresh(); return; }
       if (['save','delete'].includes(signal.action)) { noteChanged(); return; }
     }
-    invalidateRecents(undefined, signal?.action === 'patient-deleted');
+    // Signals from other documents carry no patient ID. A deleted patient's tile
+    // leaves with the next directory read, which also guards a click on it.
+    invalidateRecents();
   }
   w.addEventListener('storage', event => {
     if (!recentSession || event.key !== 'vilda-note-changed-ping-v1') return;
@@ -110,7 +110,8 @@
     if (!leftWindow) return;
     leftWindow = false;
     // A different browser tab/window may still run an older cached application.
-    invalidateRecents(undefined,true);
+    // Read the directory again in the background; the tiles stay in view.
+    invalidateRecents();
   }
   doc.addEventListener('visibilitychange', () => { if (doc.hidden) leftWindow = true; else returned(); });
   function watchDocuments() {
@@ -140,7 +141,7 @@
     watchDocuments();
     leftWindow = false;
     // A frozen document can miss mutations, including a deletion or a merge.
-    invalidateRecents(undefined,true);
+    invalidateRecents();
   });
 
   function element(tag, className, text) {
@@ -168,6 +169,15 @@
     return years + ' ' + label + (years < 18 && months % 12 ? ' ' + months % 12 + ' mies.' : '');
   }
 
+  // P-PACJENCI-KAFEL: the day of a card's last save as said aloud: today,
+  // yesterday, a few days ago, and from a week on the date itself.
+  function relativeDay(date, day) {
+    if (!dateLabel(date) || !dateLabel(day)) return '';
+    const utc = iso => Date.UTC(+iso.slice(0,4), +iso.slice(5,7) - 1, +iso.slice(8,10));
+    const days = Math.round((utc(day) - utc(date)) / 864e5);
+    return days === 0 ? 'dziś' : days === 1 ? 'wczoraj' : days > 1 && days < 7 ? days + ' dni temu' : dateLabel(date);
+  }
+
   function normalized(text) {
     return String(text || '').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLocaleLowerCase('pl').replace(/ł/g,'l').trim();
   }
@@ -177,7 +187,7 @@
     const name = header.name || [header.lastName, header.firstName].filter(Boolean).join(' ') || 'Pacjent bez nazwiska';
     const dob = header.dobISO || '';
     const visitName = header.visitHeaderName || '';
-    return {id: record.patientId, name, visitName, dob, saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
+    return {id: record.patientId, name, visitName, dob, sex: header.sex === 'F' ? 'F' : '', saved:record.lastSavedAtISO, count:record.snapshotCount, query: normalized([name, header.firstName, header.lastName, visitName, dob, dateLabel(dob)].filter(Boolean).join(' '))};
   }
 
   function initials(name) {
@@ -189,7 +199,15 @@
     chevron: '<path d="m9 5 7 7-7 7"/>',
     clipboard: '<rect x="5" y="5" width="14" height="16" rx="2"/><rect x="8" y="2.5" width="8" height="5" rx="1.5"/>',
     calendar: '<rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 11h18"/>',
-    search: '<circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/>'
+    search: '<circle cx="10.5" cy="10.5" r="6.7"/><path d="m16 16 5 5"/>',
+    clock: '<circle cx="12" cy="12" r="8.5"/><path d="M12 7.5V12l3 2"/>',
+    check: '<path d="M20 6 9 17l-5-5"/>',
+    pencil: '<path d="M4 20h4L19 9l-4-4L4 16zM13.5 6.5l4 4"/>',
+    eye: '<path d="M2.5 12S6 5.5 12 5.5 21.5 12 21.5 12 18 18.5 12 18.5 2.5 12 2.5 12z"/><circle cx="12" cy="12" r="2.8"/>',
+    draft: '<path d="M14 3H6.5A1.5 1.5 0 0 0 5 4.5v15A1.5 1.5 0 0 0 6.5 21h11a1.5 1.5 0 0 0 1.5-1.5V8zM14 3v5h5M8.5 13h7m-7 4h4.5"/>',
+    phone: '<path d="M5.5 3.5h3l1.5 4-2 1.5a11 11 0 0 0 7 7l1.5-2 4 1.5v3a1.5 1.5 0 0 1-1.5 1.5A16.5 16.5 0 0 1 4 5a1.5 1.5 0 0 1 1.5-1.5z"/>',
+    flask: '<path d="M9 3h6m-5 0v6l-5 9.5A1.5 1.5 0 0 0 6.3 21h11.4a1.5 1.5 0 0 0 1.3-2.5L14 9V3M7.5 15h9"/>',
+    bell: '<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2h-15zm4 4a2 2 0 0 0 4 0"/>'
   };
 
   function icon(key) {
@@ -358,9 +376,16 @@
     reminders: {name: 'Przypomnienia', empty: 'Brak przypomnień na dziś i zaległych.'},
     care: {name: 'Plany opieki', empty: 'Brak otwartych planów opieki.'}
   };
-  const relatedPreviewRows = 2;
+  const relatedPreviewRows = 2, mobileReminderRows = 3, mobilePlanRows = 3;
+  // The Terminarz marks a visit as done or as a no-show; a no-show wins, as there.
+  function visitStatus(entry) {
+    return entry.noShowAtISO ? 'noshow' : entry.completedAtISO ? 'done' : '';
+  }
+  const visitStatusLabels = {done:'wykonana', noshow:'nie zgłosił się'};
   const visibleAppointmentRows = 3;
   const visibleRecentPatients = 3;
+  // P-OSTATNIO-PRZYJECI-6: a second row is drawn only where the tile has room for all of it.
+  const maxRecentPatients = 6;
   const searchBatchSize = 24;
   const refreshDelay = 75;
 
@@ -374,9 +399,17 @@
 
   function relatedCard(key) {
     return '<section class="vgs-box vgs-related vgs-' + key + '" aria-labelledby="vgs-' + key + '-title-label">' +
-      sectionHeading(key,sections[key].name,'vgs-' + key + '-title') + '<div class="vgs-related-body" aria-live="polite"></div></section>';
+      sectionHeading(key,sections[key].name,'vgs-' + key + '-title') + '<div class="vgs-related-body" aria-live="polite"></div>' +
+      (key === 'reminders' ? '<p class="vgs-sr vgs-rem-live" role="status"></p>' : '') + '</section>';
   }
 
+  // P-PRZYPOMNIENIA-KAFEL: the kind of a reminder, as the Reminders dialog names it.
+  const reminderKinds = {
+    'reminder-task': ['clipboard','Sprawa do wykonania'], 'reminder-contact': ['phone','Kontakt z pacjentem'],
+    'reminder-exam': ['flask','Organizacja badania'], 'wynik-badania': ['flask','Oczekujący wynik'],
+    followup: ['calendar','Kontrola / wizyta'], observation: ['calendar','Obserwacja'], treatment: ['calendar','Leczenie'],
+    procedura: ['calendar','Procedura'], duty: ['calendar','Dyżur'], clinic: ['calendar','Poradnia'], 'clinic-nfz': ['calendar','Poradnia NFZ']
+  };
   function reminderRows(groups, day) {
     const rows = [];
     for (const group of groups) {
@@ -385,28 +418,65 @@
         if (!dateLabel(due) || due > day || note.category === 'absence' || note.careContext?.role === 'decision' ||
             due === day && !group.isActivity && isAppointment(note)) continue;
         const late = Math.round((Date.parse(day) - Date.parse(due)) / 86400000);
+        const [kindIcon, kindLabel] = reminderKinds[note.category] || ['bell','Inne'];
         rows.push({patientId: group.patientId, name: group.patientName || (group.isActivity ? 'Aktywność' : 'Osoba spoza kartoteki'),
           global: group.isActivity || group.isExternal, title: note.title || 'Przypomnienie',
-          context: {section:'reminders', noteId:note.id}, due, time:note.dueTime || '',
+          context: {section:'reminders', noteId:note.id}, noteId: note.id, category: note.category, dueISO: note.dueDateISO,
+          due, time:note.dueTime || '', late, kindIcon, kindLabel,
           status: late ? late === 1 ? '1 dzień po terminie' : late + ' dni po terminie' : 'Dziś',
           tone: late ? 'overdue' : 'today'});
       }
     }
     return rows.sort((a,b) => a.due.localeCompare(b.due) || a.time.localeCompare(b.time));
   }
+  // P-PRZYPOMNIENIA-KAFEL: the tile offers the quick actions of the Reminders
+  // dialog's menu. Clinic hours and duties are not marked as done there, and a
+  // duty is not moved. An awaited result is entered in the dialog, so its
+  // check mark opens the dialog on that reminder.
+  const remindersNotDone = new Set(['duty','clinic','clinic-nfz']);
+  function reminderActions(category) {
+    return {done: !remindersNotDone.has(category), snooze: category !== 'duty', inDialog: category === 'wynik-badania'};
+  }
+  function addDays(day, count) {
+    const [year, month, date] = day.split('-').map(Number);
+    return civilDay(new Date(year, month - 1, date + count));
+  }
+  const undoDelay = 8000;
 
+  // P-PRZYPOMNIENIA-STAN: the calendar reader names the patients that one read
+  // skipped because their record header could not be opened. The list exists
+  // only on the array the reader returned, so read it before copying rows.
+  function unreadableCount(rows) {
+    return Array.isArray(rows && rows.unreadablePatientIds) ? rows.unreadablePatientIds.length : 0;
+  }
+  function unreadableText(count) {
+    // A non-breaking space keeps the number with its noun.
+    return 'Nie udało się odczytać przypomnień ' + count + '\u00a0' + (count === 1 ? 'pacjenta' : 'pacjentów') + '.';
+  }
+
+  // P-PLANY-KAFEL: every open plan with the next step, its date and the progress,
+  // as the plan list shows them.
   function planRows(plans) {
     const rows = [];
     for (const plan of plans) {
       const status = plan.careContext?.version === 2 ? plan.careContext.status : plan.status;
       if (status !== 'active') continue;
-      const summary = w.VildaCarePlans?.describeSummary(plan);
-      const date = String(plan.createdAtISO || '').slice(0,10);
+      const summary = w.VildaCarePlans?.describeSummary(plan), progress = summary?.progress;
       rows.push({patientId:plan.patientId, name:plan.patientName, title:plan.title || 'Plan opieki',
-        context:{section:'care',planId:plan.id}, status:summary?.stateLabel || 'Otwarty',
-        tone:'neutral', date:dateLabel(date) && date, order:plan.createdAtISO || ''});
+        context:{section:'care',planId:plan.id}, kind:summary?.stateKind || 'planned', status:summary?.stateLabel || 'Otwarty',
+        needs:!!summary?.needsAction, next:summary?.nextText || '', due:summary?.dueDateISO || '', late:summary?.lateDays || 0,
+        done:progress?.done || 0, steps:progress?.total || 0, resolved:progress?.label || 'zakończonych', order:plan.createdAtISO || ''});
     }
-    return rows.sort((a,b) => b.order.localeCompare(a.order));
+    return rows;
+  }
+  // Plans to act on come first: today, then overdue from the most recent (owner
+  // decision 2026-12-09, as in the Reminders tile), then the rest of the group by
+  // date. The other plans follow from the nearest date; a plan with no date is last.
+  function planGroups(rows, day) {
+    const dated = row => Boolean(row.due) && row.due <= day;
+    const byDate = (a,b) => (a.due || '9999').localeCompare(b.due || '9999') || b.order.localeCompare(a.order);
+    const needs = rows.filter(row => row.needs).sort((a,b) => dated(b) - dated(a) || (dated(a) ? a.late - b.late || b.order.localeCompare(a.order) : byDate(a,b)));
+    return [needs, rows.filter(row => !row.needs).sort(byDate)];
   }
 
   function landingSurface(host) {
@@ -438,6 +508,7 @@
     const launcher = element('section','vgs-start vgs-launch');
     launcher.setAttribute('aria-labelledby','vgs-launch-title');
     launcher.innerHTML = '<div class="vgs-heading"><h1 id="vgs-launch-title">Rozpocznij pracę</h1><div class="vgs-date">' + icon('calendar') + '<time></time></div></div>' +
+      '<section class="vgs-open-card" aria-labelledby="vgs-open-kicker vgs-open-name" hidden></section>' +
       '<div class="vgs-launch-tiles">' + entries.map(card).join('') + '</div><p class="vgs-launch-status" role="status"></p>';
     const page = element('section','vgs-start vgs-office');
     let day = civilDay(new Date());
@@ -463,12 +534,16 @@
     const feedback = get('.vgs-feedback'), schedule = get('.vgs-schedule-body');
     const recent = get('.vgs-recent'), recentList = recent.querySelector('ul');
     const recentCache = sessionRecents(vault,session);
-    let displayedRecents, directoryReady, directoryRevision;
+    let displayedRecents, displayedDay, directoryReady, directoryRevision;
     const events = new AbortController(), listen = {signal:events.signal};
     const pane = w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
-    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, recentReader = null, midnight;
+    let sequence = 0, busy = false, destroyed = false, patients = new Map(), reader = null, indexReader = null, midnight;
     let reading = null, refreshTask = null, refreshPending = null, refreshTimer = 0, suspended = false;
-    let directoryError = false;
+    let directoryError = false, quickPending = false;
+    // P-PRZYPOMNIENIA-WIDOK: confirmations shown in place of reminder rows.
+    const slots = new Set();
+    let deferredReminders = null, settleTimer = 0, lastTilePress = 0, keyboardIntent = false;
+    const unlocked = new WeakMap();
     let view = options.initialView === 'office' ? 'office' : 'launch';
     let handle = null;
     const launchStatus = get('.vgs-launch-status');
@@ -516,11 +591,15 @@
       button.onclick = () => select(record,mode);
       return button;
     }
-    function visitAction(record) {
+    function visitAction(record, quiet = false) {
       const encounter = w.VildaHomeEncounter?.state(record.id);
       if (encounter?.mode === 'new') return action(record,'overview','Kontynuuj wizytę',true);
       if (encounter?.mode === 'edit') return action(record,'overview','Kontynuuj edycję',true);
-      return action(record,'start','Nowa wizyta');
+      const button = action(record,'start','Nowa wizyta');
+      // P-PACJENCI-KAFEL: in search results a new visit is outlined, so a visit
+      // in progress is the only filled button in the list.
+      if (quiet) button.classList.add('vgs-quiet');
+      return button;
     }
     function workingVisit() {
       const host = get('.vgs-working');
@@ -535,31 +614,127 @@
         action(patient,'overview',patient.name));
       host.append(tile,identity,visitAction(patient)); host.hidden = false;
     }
+    // P-WIZYTA-ZMIANA-PACJENTA (makiety T1/E1/E2, 2026-12-07): the launcher keeps
+    // the chart that stays open in view, so leaving a visit for Start never hides
+    // it. An open visit offers Return and Finish; read-only browsing offers the
+    // chart and Close. The owner (options.openCard) decides every action.
+    let openCardVisit = null, openCardMarkup = '';
+    function timeLabel(iso) {
+      const date = iso ? new Date(iso) : null;
+      return date && !Number.isNaN(date.getTime()) ? String(date.getHours()).padStart(2,'0') + ':' + String(date.getMinutes()).padStart(2,'0') : '';
+    }
+    function openCardPill(person) {
+      if (person.mode !== 'new' && person.mode !== 'edit') return {tone:'read', label:'Tylko odczyt', glyph:'eye'};
+      let save = '';
+      try { save = w.VildaSaveStatusIndicator?.getState?.() || ''; } catch (_) {}
+      if (save === 'saving') return {tone:'busy', label:'Zapisywanie…', glyph:'clock'};
+      if (save === 'error') return {tone:'error', label:'Błąd zapisu', glyph:'pencil'};
+      if (save === 'dirty') return {tone:'dirty', label:'Niezapisane zmiany', glyph:'pencil'};
+      if (person.draft) return {tone:'draft', label:'Pusty szkic', glyph:'draft'};
+      return {tone:'saved', label:'Zapisano', glyph:'check'};
+    }
+    function readLastVisit(id) {
+      const reading = openCardVisit = {id, day:undefined};
+      const valid = () => openCardVisit === reading && current();
+      Promise.resolve().then(() => typeof vault.getRecentVisitDay === 'function'
+        ? vault.getRecentVisitDay(id, day, {isCurrent:valid}) : null).then(value => value || null, () => null).then(value => {
+        if (!valid()) return;
+        reading.day = value;
+        renderOpenCard();
+      });
+    }
+    function renderOpenCard() {
+      const box = get('.vgs-open-card');
+      let person = null;
+      try { person = view === 'launch' && current() ? options.openCard?.describe?.() || null : null; } catch (_) {}
+      if (!person?.patientId) {
+        openCardVisit = null; openCardMarkup = '';
+        box.hidden = true; box.replaceChildren();
+        return;
+      }
+      const open = person.mode === 'new' || person.mode === 'edit';
+      if (open) openCardVisit = null;
+      else if (openCardVisit?.id !== person.patientId) readLastVisit(person.patientId);
+      const pill = openCardPill(person);
+      const name = [person.firstName, person.lastName].filter(Boolean).join(' ') || person.displayName || 'Pacjent';
+      const meta = [person.ageLabel, dateLabel(person.dobISO) && 'ur. ' + dateLabel(person.dobISO)].filter(Boolean).join(' · ');
+      let line, glyph = 'calendar';
+      if (open) {
+        const opened = timeLabel(person.openedAtISO);
+        line = (person.mode === 'edit' ? 'Edycja wizyty' : 'Nowa wizyta') + (person.date ? ' ' + dateLabel(person.date) : '') +
+          (opened ? ' · otwarta od ' + opened : '');
+        glyph = 'clock';
+      } else {
+        const known = openCardVisit?.id === person.patientId ? openCardVisit.day : undefined;
+        line = known === undefined ? '' : known ? 'Ostatnia wizyta ' + dateLabel(known) : 'Brak zapisanych wizyt';
+      }
+      const reason = open ? person.finishReason || (person.busy ? 'Poczekaj na zakończenie bieżącej operacji.' : '') : '';
+      const actions = open
+        ? [['return','Wróć do wizyty',true,false],['finish','Zakończ wizytę',false,!!reason]]
+        : [['open','Otwórz kartę',true,!!person.busy],['close','Zamknij kartę',false,!!person.busy]];
+      const markup = '<div class="vgs-open-main"><div class="vgs-open-head"><span class="vgs-open-kicker" id="vgs-open-kicker">' +
+        (open ? 'Wizyta w toku' : 'Otwarta karta') + '</span><span class="vgs-open-pill" data-tone="' + pill.tone + '">' + icon(pill.glyph) +
+        '<span></span></span></div><div class="vgs-open-identity"><strong class="vgs-open-name" id="vgs-open-name"></strong>' +
+        '<span class="vgs-open-meta"></span></div><p class="vgs-open-line">' + icon(glyph) + '<span></span></p></div>' +
+        '<div class="vgs-open-actions">' + actions.map(([key,, primary, disabled]) => '<button type="button" class="' +
+          (primary ? 'vgs-primary' : 'vgs-secondary') + '" data-open-card="' + key + '"' + (disabled ? ' disabled' : '') + '></button>').join('') +
+        '</div><p class="vgs-open-note"></p>';
+      const signature = markup + '\u0000' + [pill.label, name, meta, line, reason, ...actions.map(item => item[1])].join('\u0000');
+      if (signature === openCardMarkup && !box.hidden) return;
+      const focused = root.activeElement?.closest?.('[data-open-card]')?.dataset.openCard || '';
+      openCardMarkup = signature;
+      box.innerHTML = markup;
+      box.querySelector('.vgs-open-pill span').textContent = pill.label;
+      box.querySelector('.vgs-open-name').textContent = name;
+      box.querySelector('.vgs-open-meta').textContent = meta;
+      box.querySelector('.vgs-open-line span').textContent = line;
+      box.querySelector('.vgs-open-line').hidden = !line;
+      box.querySelector('.vgs-open-meta').hidden = !meta;
+      const note = box.querySelector('.vgs-open-note');
+      note.textContent = reason; note.hidden = !reason;
+      box.dataset.mode = open ? 'visit' : 'browse';
+      for (const [key, label] of actions) {
+        const button = box.querySelector('[data-open-card="' + key + '"]');
+        button.textContent = label;
+        if (key === 'finish' && reason) button.title = reason;
+        button.onclick = () => openEntry(() => options.openCard?.run?.(key, person.patientId, button));
+      }
+      box.hidden = false;
+      if (focused) box.querySelector('[data-open-card="' + focused + '"]:not(:disabled)')?.focus({preventScroll:true});
+    }
     function recentMessage(content) {
       const item = element('li','vgs-recent-message');
       item.append(content);
       return item;
     }
     function renderRecents(rows) {
-      if (displayedRecents === rows) return;
-      displayedRecents = rows;
+      // The cards show the age and the day relative to today, so a new day redraws them.
+      if (displayedRecents === rows && displayedDay === day) return;
+      displayedRecents = rows; displayedDay = day;
       recent.setAttribute('aria-busy',String(rows === null));
       const fragment = doc.createDocumentFragment();
       if (rows === null) {
-        for (let i = 0; i < visibleRecentPatients; i++) {
+        for (let i = 0; i < maxRecentPatients; i++) {
           const item = element('li'), tile = element('span','vgs-recent-row vgs-skeleton');
           item.setAttribute('aria-hidden','true');
+          if (i >= visibleRecentPatients) item.dataset.secondRow = '';
           tile.append(element('span'),element('span')); item.append(tile); fragment.append(item);
         }
       } else if (!rows.length) {
         fragment.append(recentMessage('Brak zapisanych wizyt.'));
       } else {
-        for (const row of rows) {
+        for (const [index, row] of rows.entries()) {
           const item = element('li'), button = action(row,'overview','');
+          if (index >= visibleRecentPatients) item.dataset.secondRow = '';
           button.className = 'vgs-recent-row';
-          const time = element('time','',dateLabel(row.date)); time.dateTime = row.date;
+          // P-PACJENCI-KAFEL: the name, the age and when the card was last saved.
+          // An open visit replaces this list with its own card, so none shows here.
+          const meta = element('small','vgs-recent-meta',ageLabel(row.dob,day));
+          const time = element('time','',relativeDay(row.date,day));
+          time.dateTime = row.date; time.title = 'Ostatni zapis: ' + dateLabel(row.date);
+          meta.append(time);
           button.title = row.name;
-          button.append(element('span','',row.name),time);
+          button.append(element('span','vgs-recent-name',row.name),meta);
           item.append(button); fragment.append(item);
         }
       }
@@ -575,122 +750,69 @@
       recent.setAttribute('aria-busy','false');
       recentList.replaceChildren(recentMessage(retryMessage(message)));
     }
-    async function recentVisits(valid, directoryEntries) {
+    // P-OSTATNIO-PRZYJECI (decyzja właściciela 2026-12-08): the same order as
+    // „Ostatnio zapisani” in the patient base — the card saved last comes first.
+    // Only cards with a visit count; the directory leaves out the identity marker
+    // kept for a card whose visits are all in the bin. The tile shows the day of
+    // that save. No visit history is read, so the tiles appear with the directory.
+    function rankRecents(directory) {
+      const ranked = [];
+      for (const person of directory.values()) {
+        const time = person.count > 0 && person.saved ? Date.parse(person.saved) : NaN;
+        if (Number.isFinite(time)) ranked.push({person, time});
+      }
+      ranked.sort((a,b) => b.time - a.time || a.person.name.localeCompare(b.person.name,'pl') ||
+        (a.person.id < b.person.id ? -1 : a.person.id > b.person.id ? 1 : 0));
+      return ranked.slice(0,maxRecentPatients).map(({person,time}) =>
+        ({id:person.id, name:person.name, dob:person.dob, date:civilDay(new Date(time))}));
+    }
+    function showRecents() {
       recent.hidden = !get('.vgs-working').hidden;
-      if (recent.hidden) return;
-      if (recentCache.ranked && recentCache.directory === patients) {
-        renderRecents(recentCache.preview);
+      if (directoryError) {
+        if (!recent.hidden) recentError('Nie udało się wczytać kartoteki.');
         return;
       }
-      const model = w.VildaHomeVisitComparisonModel;
-      const readVisit = typeof vault.getRecentVisit === 'function';
-      const readDate = typeof vault.getRecentVisitDay === 'function';
-      if (directoryError) { recentError('Nie udało się wczytać kartoteki.'); return; }
-      if (!readVisit && !readDate && (!vault.getPatientVisits || !model?.clinicalDate)) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-      for (const id of recentCache.dates.keys()) if (!patients.has(id)) recentCache.dates.delete(id);
-      // Directory save times validate cached readings; visit registration breaks ties within a clinical day.
-      const records = [...patients.values()].filter(person => person.count !== 0);
-      const dated = [], cutoff = day;
-      let ownReader;
-      function rankingReader() {
-        if (ownReader === undefined) {
-          ownReader = null;
-          try { recentReader = ownReader = vault.createRecentVisitReader?.({isCurrent:valid}) || null; } catch (_) {}
-        }
-        return ownReader;
-      }
-      async function latestVisit(person) {
-        const directoryEntry = directoryEntries?.get(person.id);
-        const options = {directoryEntry,isCurrent:valid};
-        if (readVisit) return (rankingReader() || vault).getRecentVisit(person.id,cutoff,options);
-        if (readDate) {
-          const day = await vault.getRecentVisitDay(person.id,cutoff,options);
-          return day ? {day,registeredAt:null} : null;
-        }
-        // An older cached Vault script can still supply the same dates.
-        const visits = await vault.getPatientVisits(person.id,{includeProfile:false,directoryEntry});
-        let latest = null;
-        for (const visit of visits) {
-          if (visit.patientId !== person.id) continue;
-          const date = model.clinicalDate(visit);
-          if (date && date <= cutoff && (!latest || date > latest)) latest = date;
-        }
-        return latest ? {day:latest,registeredAt:null} : null;
-      }
-      const pending = [];
-      function append(person, latest) {
-        if (latest) dated.push({id:person.id,name:person.name,date:latest.day,registeredAt:latest.registeredAt});
-      }
-      for (const person of records) {
-        const cached = recentCache.dates.get(person.id);
-        if (person.saved && cached && cached.saved === person.saved && cached.count === person.count) append(person,cached.latest);
-        else pending.push(person);
-      }
-      let index = 0, failed = false;
-      function remember(person, latest) {
-        recentCache.dates.set(person.id,{saved:person.saved,count:person.count,latest});
-        append(person,latest);
-      }
-      async function readSingle() {
-        while (valid() && index < pending.length) {
-          const person = pending[index++];
-          try {
-            const latest = await latestVisit(person);
-            if (valid()) remember(person,latest);
-          } catch (_) { failed = true; }
-        }
-      }
-      async function readPending() {
-        const reader = readVisit && pending.length > 1 && rankingReader();
-        while (valid() && index + 1 < pending.length && typeof reader?.getRecentVisitBatch === 'function') {
-          const people = pending.slice(index,index + 32);
-          const requests = people.map(person => ({patientId:person.id,directoryEntry:directoryEntries?.get(person.id)}));
-          const results = await reader.getRecentVisitBatch(requests,cutoff);
-          if (!valid()) return;
-          if (results === null) break; // This provider uses the single-card operation.
-          if (!Array.isArray(results) || !results.length || results.length > people.length) {
-            throw new Error('Nieprawidłowy wynik odczytu ostatnich wizyt.');
-          }
-          // The reader can yield early so that a waiting writer can proceed.
-          for (const result of results) {
-            const person = pending[index++];
-            if (!result || result.failed || !Object.prototype.hasOwnProperty.call(result,'latest')) failed = true;
-            else remember(person,result.latest);
-          }
-        }
-        await Promise.all([readSingle(),readSingle()]);
-      }
-      try {
-        try { await readPending(); } catch (_) { failed = true; }
-        if (!valid()) return;
-        if (failed) { recentError('Nie udało się wczytać ostatnich wizyt.'); return; }
-        dated.sort((a,b) => b.date.localeCompare(a.date)
-          || (b.registeredAt || '').localeCompare(a.registeredAt || '')
-          || a.name.localeCompare(b.name,'pl') || a.id.localeCompare(b.id));
-        const rows = dated.slice(0,visibleRecentPatients), previous = recentCache.preview;
+      // A return to an unchanged directory reuses its tiles without ranking again.
+      if (recentCache.ranked !== patients) {
+        const rows = rankRecents(patients), previous = recentCache.preview;
+        // Keep the same array when nothing changed, so the tiles and focus stay.
         if (previous?.length !== rows.length || rows.some((row,i) =>
-          row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name)) recentCache.preview = rows;
-        recentCache.ranked = recentCache.directory === patients;
-        renderRecents(recentCache.preview);
-        // The ranking is usable even if persisting its encrypted metadata fails.
-        // After a deletion even an empty directory may still have obsolete entries on disk.
-        if (recentCache.pruneIndex || !records.length) rankingReader();
-        if (ownReader) {
-          try {
-            await ownReader.finish(records.map(person => person.id));
-            if (valid()) recentCache.pruneIndex = false;
-          } catch (_) {}
-        }
-      } finally {
-        if (ownReader && recentReader === ownReader) { recentReader.dispose(); recentReader = null; }
+          row.id !== previous[i].id || row.date !== previous[i].date || row.name !== previous[i].name || row.dob !== previous[i].dob)) recentCache.preview = rows;
+        recentCache.ranked = patients;
       }
+      if (!recent.hidden) renderRecents(recentCache.preview);
+    }
+    // The vault's local index of visit dates served only the earlier ranking.
+    // Empty it once per unlocked session through its own reader, so no copy of
+    // a deleted card's or visit's dates stays on this device. The index is
+    // rebuildable and stays out of sync, exports and backups.
+    // An attempt the vault rejects (e.g. one interrupted by a lock) is repeated
+    // by the next office read.
+    function emptyVisitDateIndex() {
+      if (recentCache.indexCleared || indexReader || typeof vault.createRecentVisitReader !== 'function') return;
+      let own;
+      try { own = indexReader = vault.createRecentVisitReader({isCurrent:current}); } catch (_) { return; }
+      recentCache.indexCleared = true;
+      Promise.resolve().then(() => own.finish([])).catch(() => {
+        if (recentSession === recentCache) recentCache.indexCleared = false;
+      }).finally(() => {
+        if (indexReader !== own) return;
+        indexReader = null; own.dispose();
+      });
     }
     function identity(record, full) {
       const cell = element('div','vgs-person'), value = element('div');
       value.append(action(record,'overview',record.name));
       if (record.visitName) value.append(element('small','','W zapisie wizyty: ' + record.visitName));
       const age = ageLabel(record.dob,day), dob = full && dateLabel(record.dob);
-      if (age || dob) value.append(element('small','',[age,dob && 'ur. ' + dob].filter(Boolean).join(' · ')));
+      // P-PACJENCI-KAFEL: the age and the birth date each stay on one line.
+      if (age || dob) {
+        const meta = element('small');
+        if (age) meta.append(element('span','vgs-nowrap',age));
+        if (age && dob) meta.append(' · ');
+        if (dob) meta.append(element('span','vgs-nowrap','ur. ' + dob));
+        value.append(meta);
+      }
       cell.append(element('span','vgs-avatar',initials(record.name)),value);
       cell.firstElementChild.setAttribute('aria-hidden','true');
       return cell;
@@ -715,7 +837,7 @@
         row.setAttribute('role','listitem');
         row.setAttribute('aria-posinset',String(i + 1));
         row.setAttribute('aria-setsize',String(matches.length));
-        row.append(identity(matches[i],true),visitAction(matches[i]));
+        row.append(identity(matches[i],true),visitAction(matches[i],true));
         fragment.append(row);
       }
       if (fragment.childElementCount) searchList.append(fragment);
@@ -789,8 +911,17 @@
       if (badge.hidden) badge.parentElement.removeAttribute('aria-describedby');
       else badge.parentElement.setAttribute('aria-describedby',badge.id);
     }
-    function showScheduleCount(value) {
+    function showScheduleCount(value, waiting = value) {
       showCount('schedule',value);
+      const badge = get('.vgs-schedule .vgs-count');
+      if (value != null) badge.textContent = String(waiting);
+      if (value != null && waiting !== value) {
+        // Once a visit is marked, the count of visits still to be seen is shown
+        // also for a short day.
+        badge.setAttribute('aria-label','Do przyjęcia: ' + waiting);
+        badge.hidden = false;
+        badge.parentElement.setAttribute('aria-describedby',badge.id);
+      } else badge.removeAttribute('aria-label');
       const scrollable = value > visibleAppointmentRows;
       schedule.toggleAttribute('data-scrollable',scrollable);
       if (scrollable) {
@@ -819,9 +950,423 @@
       button.onclick = () => openAll(button.dataset.all);
       button.disabled = !options.onAll;
     }
+    // P-PRZYPOMNIENIA-KAFEL: today first, then the most recent overdue.
+    function reminderSummary(today, overdue) {
+      const summary = element('span','vgs-rem-summary');
+      for (const [tone, count, label] of [['today',today,'dziś'],['overdue',overdue,'po terminie']]) {
+        if (!count) continue;
+        const stat = element('span','vgs-rem-stat'); stat.dataset.tone = tone;
+        stat.append(element('strong','',String(count)),' ' + label); summary.append(stat);
+      }
+      return summary;
+    }
+    function updateReminderCounts(rows) {
+      const late = rows.filter(row => row.late).length;
+      get('.vgs-reminders .vgs-rem-summary')?.replaceWith(reminderSummary(rows.length - late,late));
+      const all = get('.vgs-reminders .vgs-rem-all');
+      if (all?.firstChild?.nodeType === 3) all.firstChild.textContent = 'Wszystkie przypomnienia (' + rows.length + ')';
+    }
+    function renderReminders(body, rows) {
+      const today = rows.filter(row => !row.late).sort((a,b) => (a.time || '99:99').localeCompare(b.time || '99:99'));
+      const overdue = rows.filter(row => row.late).sort((a,b) => a.late - b.late || a.time.localeCompare(b.time));
+      get('.vgs-reminders .vgs-heading-row').append(reminderSummary(today.length,overdue.length));
+      const scroll = element('div','vgs-rem-scroll');
+      let shown = 0;
+      for (const [label, group] of [['Dziś',today],['Po terminie',overdue]]) {
+        if (!group.length) continue;
+        const list = element('ul','vgs-related-list vgs-rem-list'), heading = element('p','vgs-rem-group',label);
+        // On a phone the card lists the first three; the rest are in the Reminders dialog.
+        if (shown >= mobileReminderRows) heading.dataset.extra = '';
+        for (const row of group) {
+          const item = reminderItem(row);
+          if (++shown > mobileReminderRows) item.dataset.extra = '';
+          list.append(item);
+        }
+        scroll.append(heading,list);
+      }
+      const all = element('button','vgs-rem-all','Wszystkie przypomnienia (' + rows.length + ')');
+      all.type = 'button'; all.insertAdjacentHTML('beforeend',icon('chevron'));
+      all.onclick = () => openAll('reminders');
+      body.append(scroll,all);
+    }
+    // P-PLANY-KAFEL: the tile lists every open plan, scrolls inside on a computer
+    // and shows the first three on a phone, like the Reminders tile.
+    function renderPlans(body, rows) {
+      const [needs, other] = planGroups(rows,day);
+      const summary = element('span','vgs-rem-summary');
+      for (const [tone, count, label] of [['today',needs.length,'do działania'],['neutral',other.length,'w toku']]) {
+        if (!count) continue;
+        const stat = element('span','vgs-rem-stat'); stat.dataset.tone = tone;
+        stat.append(element('strong','',String(count)),' ' + label); summary.append(stat);
+      }
+      get('.vgs-care .vgs-heading-row').append(summary);
+      const scroll = element('div','vgs-rem-scroll');
+      let shown = 0;
+      for (const [label, group] of [['Do działania',needs],['W toku',other]]) {
+        if (!group.length) continue;
+        const list = element('ul','vgs-related-list vgs-rem-list vgs-plan-list'), heading = element('p','vgs-rem-group',label);
+        if (shown >= mobilePlanRows) heading.dataset.extra = '';
+        for (const row of group) {
+          const item = planItem(row);
+          if (++shown > mobilePlanRows) item.dataset.extra = '';
+          list.append(item);
+        }
+        scroll.append(heading,list);
+      }
+      const all = element('button','vgs-rem-all','Wszystkie plany opieki (' + rows.length + ')');
+      all.type = 'button'; all.insertAdjacentHTML('beforeend',icon('chevron'));
+      all.onclick = () => openAll('care');
+      body.append(scroll,all);
+    }
+    function planItem(row) {
+      const item = element('li','vgs-rem-item vgs-plan-item'), record = !row.global && patients.get(row.patientId);
+      // The ring repeats the progress the row's hidden label reads out.
+      const ring = element('span','vgs-plan-ring'), share = row.steps ? row.done / row.steps : 0, length = 2 * Math.PI * 14;
+      ring.title = row.done + ' z ' + row.steps + ' kroków ' + row.resolved; ring.setAttribute('aria-hidden','true');
+      ring.insertAdjacentHTML('beforeend','<svg aria-hidden="true" viewBox="0 0 32 32"><circle cx="16" cy="16" r="14"/>' + (share > 0 ?
+        '<circle cx="16" cy="16" r="14" stroke-dasharray="' + (share * length).toFixed(2) + ' ' + length.toFixed(2) + '"/>' : '') + '</svg>');
+      ring.append(element('span','vgs-plan-ring-text',row.steps ? row.done + '/' + row.steps : '–'));
+      const button = element('button','vgs-related-row'); button.type = 'button';
+      button.disabled = !record && !options.onAll;
+      button.onclick = () => record ? select(record,'overview',row.context) : openAll('care',row.context);
+      const dated = row.due && row.due <= day;
+      let text = row.status, tone = 'neutral';
+      if (dated) { text = row.late ? row.late + (row.late === 1 ? ' dzień' : ' dni') + ' po terminie' : 'dziś'; tone = row.late ? 'overdue' : 'today'; }
+      else if (row.kind === 'decision') tone = 'today';
+      else if (row.kind === 'waiting') tone = 'waiting';
+      else if (row.due) text = dateLabel(row.due);
+      const top = element('span','vgs-row-top'), badge = element('span','vgs-when',text);
+      badge.dataset.tone = tone;
+      if (dated || row.due) badge.title = 'Termin: ' + dateLabel(row.due);
+      top.append(element('span','vgs-who',record?.name || row.name || 'Pacjent'),badge);
+      const title = element('span','vgs-row-title',row.title); title.title = row.title;
+      const next = element('span','vgs-plan-next',row.next); next.title = row.next;
+      button.append(top,title,next,element('span','vgs-sr',row.status + ', ' + row.done + ' z ' + row.steps + ' kroków ' + row.resolved));
+      item.append(ring,button);
+      return item;
+    }
+    function reminderItem(row) {
+      const item = element('li','vgs-rem-item'), record = !row.global && patients.get(row.patientId);
+      item.dataset.tone = row.tone; item.dataset.noteId = row.noteId;
+      const kind = element('span','vgs-rem-kind'); kind.dataset.kind = row.kindIcon; kind.title = row.kindLabel;
+      kind.insertAdjacentHTML('beforeend',icon(row.kindIcon));
+      const button = element('button','vgs-related-row'); button.type = 'button';
+      button.disabled = !record && !options.onAll;
+      button.onclick = () => record ? select(record,'overview',row.context) : openAll('reminders',row.context);
+      const top = element('span','vgs-row-top'), badge = element('span','vgs-when',row.late ? row.status : row.time || 'Dziś');
+      badge.dataset.tone = row.tone;
+      if (row.late) badge.title = 'Termin: ' + dateLabel(row.due);
+      top.append(element('span','vgs-who',record?.name || row.name || 'Pacjent'),badge);
+      const title = element('span','vgs-row-title',row.title); title.title = row.title;
+      button.append(top,title,element('span','vgs-sr',row.kindLabel + (row.late ? ', termin ' + dateLabel(row.due) : '')));
+      const actions = element('span','vgs-rem-actions'), allowed = reminderActions(row.category);
+      function quick(name, label, run) {
+        const action = element('button','vgs-rem-action'); action.type = 'button'; action.title = label;
+        action.dataset.action = name;
+        action.setAttribute('aria-label',label + ': ' + row.title);
+        action.insertAdjacentHTML('beforeend',icon(name)); action.onclick = run;
+        actions.append(action);
+        return action;
+      }
+      if (allowed.done && allowed.inDialog) quick('check','Wpisz wynik w oknie Przypomnień',() => openAll('reminders',row.context)).disabled = !options.onAll;
+      else if (allowed.done) quick('check','Oznacz jako wykonane',() => completeReminder(row,item));
+      if (allowed.snooze) {
+        const opener = quick('clock','Przełóż termin',() => toggleSnooze(row,item,opener));
+        opener.setAttribute('aria-expanded','false');
+      }
+      item.append(kind,button,actions);
+      return item;
+    }
+    // P-PRZYPOMNIENIA-KAFEL: a reminder is marked as done or moved with the
+    // vault calls of the Reminders dialog's quick menu.
+    // P-PRZYPOMNIENIA-WIDOK: the confirmation takes the row's place, at the
+    // row's height, with its own „Cofnij”. Nothing on the screen moves at the
+    // tap. The list changes only after every confirmation has ended and the
+    // tile is idle, in one short animation (none with reduced motion).
+    const liveRegion = get('.vgs-rem-live');
+    root.addEventListener('keydown',event => { if (!event.altKey && !event.ctrlKey && !event.metaKey) keyboardIntent = true; },{...listen,capture:true});
+    root.addEventListener('pointerdown',event => {
+      keyboardIntent = false;
+      if (event.target.closest?.('.vgs-reminders')) lastTilePress = Date.now();
+    },{...listen,capture:true});
+    function announce(text) {
+      liveRegion.textContent = '';
+      w.setTimeout(() => { if (current()) liveRegion.textContent = text; },50);
+    }
+    function closeSnooze(focus) {
+      const panel = root.querySelector('.vgs-rem-snooze');
+      if (!panel) return;
+      const opener = panel.parentElement.querySelector('[data-action="clock"]');
+      panel.remove();
+      opener?.setAttribute('aria-expanded','false');
+      opener?.removeAttribute('aria-controls');
+      if (focus) opener?.focus();
+      // P-PRZYPOMNIENIA-WIDOK: a list read while the choices were open follows now.
+      if (deferredReminders) settle();
+    }
+    function toggleSnooze(row, item, opener) {
+      const open = item.querySelector('.vgs-rem-snooze');
+      closeSnooze();
+      if (open || quickPending || !live()) return;
+      const panel = element('div','vgs-rem-snooze');
+      panel.id = 'vgs-rem-snooze';
+      panel.setAttribute('role','group');
+      panel.setAttribute('aria-label','Przełóż termin: ' + row.title);
+      const choice = (label, run) => {
+        const button = element('button','vgs-rem-choice',label);
+        button.type = 'button'; button.onclick = run;
+        return button;
+      };
+      const tomorrow = addDays(day,1);
+      const pick = choice('Wybierz datę',() => {
+        const input = element('input','vgs-rem-date');
+        input.type = 'date'; input.min = day; input.value = tomorrow; input.required = true;
+        input.setAttribute('aria-label','Nowy termin');
+        const confirm = choice('Przełóż',() => {
+          if (/^\d{4}-\d{2}-\d{2}$/.test(input.value) && input.value >= day) snoozeReminder(row,item,input.value);
+          else input.focus();
+        });
+        confirm.dataset.primary = '';
+        pick.replaceWith(input,confirm);
+        input.focus();
+      });
+      panel.append(choice('Jutro',() => snoozeReminder(row,item,tomorrow)),
+        choice('Za tydzień',() => snoozeReminder(row,item,addDays(day,7))),pick);
+      panel.addEventListener('keydown',event => {
+        if (event.key !== 'Escape') return;
+        event.stopPropagation(); event.preventDefault();
+        closeSnooze(true);
+      });
+      opener.setAttribute('aria-controls',panel.id);
+      opener.setAttribute('aria-expanded','true');
+      item.append(panel);
+      // P-PRZYPOMNIENIA-WIDOK: the panel's scroll margin keeps it above the
+      // phone's bottom navigation. A tap does not move the focus; a key does.
+      panel.scrollIntoView({block:'nearest'});
+      revealAboveDock(panel);
+      if (keyboardIntent) panel.querySelector('button').focus({preventScroll:true});
+    }
+    // custom-fixes.js turns scrollIntoView into a no-op on phones for anything
+    // outside the Gabinet header, which includes this shadow tree. The page is
+    // scrolled here by what the panel and its scroll margin (the bottom
+    // navigation) stick out below the window.
+    function revealAboveDock(element) {
+      const rect = element.getBoundingClientRect();
+      const below = rect.bottom + (parseFloat(getComputedStyle(element).scrollMarginBottom) || 0) - w.innerHeight;
+      const room = rect.top - (parseFloat(getComputedStyle(element).scrollMarginTop) || 0) - 96;
+      if (below > 0 && room > 0) w.scrollBy({top: Math.min(below,room), behavior: 'smooth'});
+    }
+    function rowError(item, text) {
+      item.querySelector('.vgs-rem-error')?.remove();
+      const error = element('p','vgs-rem-error',text);
+      item.append(error); announce(text);
+      w.setTimeout(() => error.remove(),undoDelay);
+    }
+    function slotText(slot, label, title, tone) {
+      const text = element('span','vgs-rem-confirm-text');
+      text.append(element('strong','',label));
+      if (title) text.append(' ',element('span','vgs-rem-confirm-title',title));
+      slot.box.replaceChildren(slot.mark,text);
+      if (tone) slot.item.dataset.tone = tone;
+    }
+    function startSlotTimer(slot, delay) {
+      clearTimeout(slot.timer);
+      slot.timer = w.setTimeout(() => { slot.expired = true; settle(); },delay);
+    }
+    function openSlot(item, row, kind, label, undo, keyboard) {
+      for (const old of item.querySelectorAll('.vgs-rem-snooze,.vgs-rem-error')) old.remove();
+      const opener = item.querySelector('[data-action="clock"]');
+      opener?.setAttribute('aria-expanded','false'); opener?.removeAttribute('aria-controls');
+      // The row stays, hidden, in the same grid cell, so the confirmation keeps its height.
+      const slot = {item, row, timer: 0, expired: false, box: element('div','vgs-rem-confirm')};
+      slot.mark = element('span','vgs-rem-confirm-icon');
+      slot.mark.insertAdjacentHTML('beforeend',icon(kind === 'moved' ? 'clock' : 'check'));
+      item.dataset.slot = kind;
+      // A list read before this action is out of date; settle() reads again without one.
+      deferredReminders = null;
+      slotText(slot,label,row.title);
+      item.append(slot.box);
+      slots.add(slot);
+      announce(label + ' ' + row.title + (undo ? '. Można cofnąć.' : ''));
+      if (undo) {
+        const button = element('button','vgs-rem-confirm-undo','Cofnij');
+        const shown = Date.now();
+        button.type = 'button';
+        button.setAttribute('aria-label','Cofnij: ' + row.title);
+        button.onclick = async () => {
+          // The second tap of a double tap on ✓ lands here; it is not an undo.
+          if (Date.now() - shown < 600 || quickPending || !live() || slot.expired) return;
+          quickPending = true; button.disabled = true; clearTimeout(slot.timer);
+          try {
+            const undone = await undo();
+            if (!current()) return;
+            // P-PRZYPOMNIENIA-COFNIJ: a later change of the reminder stays; nothing was written.
+            if (undone === false) {
+              button.remove();
+              slotText(slot,'Nie cofnięto: przypomnienie zmieniło się w międzyczasie. Sprawdź je w oknie Przypomnień.','','error');
+              announce('Nie cofnięto: przypomnienie zmieniło się w międzyczasie.');
+              startSlotTimer(slot,undoDelay);
+            } else restoreSlot(slot,keyboard);
+            requestReminderRefresh();
+          } catch (_) {
+            if (!current()) return;
+            button.remove();
+            slotText(slot,'Nie udało się cofnąć zmiany. Otwórz okno Przypomnień.','','error');
+            announce('Nie udało się cofnąć zmiany.');
+            startSlotTimer(slot,undoDelay);
+          } finally { quickPending = false; }
+        };
+        slot.box.append(button);
+        if (keyboard) button.focus({preventScroll:true});
+      } else if (keyboard) {
+        // Without „Cofnij” the keyboard focus stays on the confirmation, not on the page.
+        slot.box.tabIndex = -1; slot.box.focus({preventScroll:true});
+      }
+      // The confirmation waits while the pointer or the keyboard focus is on it.
+      const hold = () => { if (!slot.expired) clearTimeout(slot.timer); };
+      const resume = () => {
+        if (!slot.expired && slots.has(slot) && !item.matches(':hover') && !item.contains(root.activeElement)) startSlotTimer(slot,undoDelay / 2);
+      };
+      item.addEventListener('pointerenter',event => { if (event.pointerType === 'mouse') hold(); },listen);
+      item.addEventListener('pointerleave',event => { if (event.pointerType === 'mouse') resume(); },listen);
+      item.addEventListener('focusin',hold,listen);
+      item.addEventListener('focusout',() => w.setTimeout(resume,0),listen);
+      startSlotTimer(slot,undo ? undoDelay : undoDelay / 2);
+    }
+    function restoreSlot(slot, keyboard) {
+      clearTimeout(slot.timer);
+      slots.delete(slot);
+      if (!slots.size) deferredReminders = null;
+      const {item, row} = slot;
+      delete item.dataset.slot;
+      item.dataset.tone = row.tone;
+      slot.box.remove();
+      // The controls the quick action switched off come back; the others stay as the row drew them.
+      for (const control of unlocked.get(item) || []) control.disabled = false;
+      announce('Cofnięto: ' + row.title);
+      if (keyboard) item.querySelector('.vgs-rem-action')?.focus({preventScroll:true});
+      settle();
+    }
+    function clearSlots() {
+      for (const slot of slots) clearTimeout(slot.timer);
+      slots.clear(); deferredReminders = null;
+      clearTimeout(settleTimer); settleTimer = 0;
+    }
+    function hideUndo() { clearSlots(); liveRegion.textContent = ''; }
+    // The list changes when no confirmation is left, no choice of a date is
+    // open and the tile was not touched for a moment, so a row never moves
+    // under a finger.
+    function settle() {
+      clearTimeout(settleTimer); settleTimer = 0;
+      if (!current() || !slots.size && !deferredReminders || [...slots].some(slot => !slot.expired)) return;
+      const tile = get('.vgs-reminders');
+      const wait = 1200 - (Date.now() - lastTilePress);
+      if (wait > 0 || tile.querySelector('.vgs-rem-snooze')) {
+        settleTimer = w.setTimeout(settle,Math.max(wait,400));
+        return;
+      }
+      const focused = [...slots].some(slot => slot.item.contains(root.activeElement));
+      const result = deferredReminders;
+      clearSlots();
+      if (result) applyReminders(result,focused); else requestReminderRefresh();
+    }
+    function applyReminders(result, focused) {
+      const body = get('.vgs-reminders .vgs-related-body');
+      const motion = !w.matchMedia?.('(prefers-reduced-motion: reduce)').matches && typeof body.animate === 'function';
+      const before = new Map();
+      if (motion) for (const item of body.querySelectorAll('.vgs-rem-item:not([data-slot])')) {
+        if (item.getClientRects().length) before.set(item.dataset.noteId,item.getBoundingClientRect().top);
+      }
+      const height = body.getBoundingClientRect().height;
+      // The focus stays on the same control of the same reminder when it is still listed.
+      const active = body.contains(root.activeElement) ? root.activeElement : null;
+      const owner = active?.closest('.vgs-rem-item')?.dataset.noteId;
+      const control = active?.dataset.action || (active?.matches('.vgs-related-row') ? 'row' : '');
+      renderRelated('reminders',result);
+      const row = owner && [...body.querySelectorAll('.vgs-rem-item')].find(item => item.dataset.noteId === owner);
+      const same = row && (control === 'row' ? row.querySelector('.vgs-related-row') : control && row.querySelector('[data-action="' + control + '"]'));
+      if (same) same.focus({preventScroll:true});
+      else if (focused || active) (body.querySelector('.vgs-rem-action') || get('.vgs-reminders h2 a, .vgs-reminders h2 button'))?.focus({preventScroll:true});
+      if (!motion) return;
+      const after = body.getBoundingClientRect().height;
+      for (const item of body.querySelectorAll('.vgs-rem-item')) {
+        if (!item.getClientRects().length) continue;
+        const top = before.get(item.dataset.noteId), now = item.getBoundingClientRect().top;
+        if (top === undefined) item.animate([{opacity:0},{opacity:1}],{duration:200,delay:150,easing:'ease-out',fill:'backwards'});
+        else if (Math.abs(top - now) > 1) item.animate([{transform:'translateY(' + (top - now) + 'px)'},{transform:'none'}],{duration:220,easing:'ease-out'});
+      }
+      if (Math.abs(after - height) > 1) body.animate([{height:height + 'px',overflow:'hidden'},{height:after + 'px',overflow:'hidden'}],{duration:220,easing:'ease-out'});
+    }
+    async function quickReminder(item, run, done) {
+      if (quickPending || !live()) return;
+      quickPending = true;
+      const keyboard = keyboardIntent && item.contains(root.activeElement);
+      const enabled = [...item.querySelectorAll('button,input')].filter(control => !control.disabled);
+      item.setAttribute('aria-busy','true');
+      for (const control of enabled) control.disabled = true;
+      unlocked.set(item,enabled);
+      item.querySelector('.vgs-rem-error')?.remove();
+      try {
+        const result = await run();
+        if (!current()) return;
+        await done(result,keyboard);
+        if (!current()) return;
+        requestReminderRefresh();
+      } catch (_) {
+        if (!current()) return;
+        for (const control of enabled) control.disabled = false;
+        rowError(item,'Nie udało się zapisać zmiany przypomnienia. Spróbuj ponownie.');
+      } finally {
+        quickPending = false;
+        item.removeAttribute('aria-busy');
+      }
+    }
+    // P-PRZYPOMNIENIA-COFNIJ: „Cofnij” writes back only over the version its own
+    // action saved. The vault refuses the write (baseRev, baseUpdatedAtISO, as in
+    // Terminarz) when the reminder changed since, here or after a sync. Without a
+    // confirmed version the confirmation offers no „Cofnij”.
+    async function savedVersion(row, result, matches) {
+      try {
+        const note = await vault.getPatientNote(row.noteId);
+        if (!note || !matches(note) || !Number.isSafeInteger(note.rev) || typeof note.updatedAtISO !== 'string') return null;
+        // A plain save reports the moment it wrote; another moment is a later change.
+        if (result?.updated !== true && typeof result?.updatedAtISO === 'string' && result.updatedAtISO !== note.updatedAtISO) return null;
+        return {patientId: note.patientId, baseRev: note.rev, baseUpdatedAtISO: note.updatedAtISO};
+      } catch (_) { return null; }
+    }
+    function undoTo(row, base, fields) {
+      if (!base || typeof vault.savePatientNote !== 'function') return null;
+      return async () => {
+        const result = await vault.savePatientNote({id: row.noteId, patientId: base.patientId, ...fields,
+          baseRev: base.baseRev, baseUpdatedAtISO: base.baseUpdatedAtISO});
+        return !(result?.conflict || result?.updated === false || result?.saved === false);
+      };
+    }
+    function completeReminder(row, item) {
+      return quickReminder(item,() => vault.completePatientNote(row.noteId),async (result, keyboard) => {
+        const base = await savedVersion(row,result,note => Boolean(note.completedAtISO) && !note.noShowAtISO);
+        if (current()) openSlot(item,row,'done','Wykonane:',undoTo(row,base,{completedAtISO: null, noShowAtISO: null}),keyboard);
+      });
+    }
+    function snoozeReminder(row, item, date) {
+      return quickReminder(item,() => vault.snoozePatientNote(row.noteId,date),async (result, keyboard) => {
+        const base = await savedVersion(row,result,note => String(note.dueDateISO || '').startsWith(date) && !note.completedAtISO && !note.noShowAtISO);
+        if (current()) openSlot(item,row,'moved','Przełożono na ' + dateLabel(date) + ':',
+          undoTo(row,base,{dueDateISO: row.dueISO, completedAtISO: null, noShowAtISO: null}),keyboard);
+      });
+    }
     function renderRelated(key, result) {
+      if (key === 'reminders' && (slots.size || root.querySelector('.vgs-rem-snooze')) && result.status === 'fulfilled' &&
+        !w.VildaRemindersPrivacy?.isHidden()) {
+        // P-PRZYPOMNIENIA-WIDOK: the counts follow at once; the rows wait (settle).
+        deferredReminders = result;
+        updateReminderCounts(reminderRows(result.value,day));
+        return;
+      }
       const body = get('.vgs-' + key + ' .vgs-related-body');
+      const kept = body.querySelector('.vgs-rem-scroll')?.scrollTop || 0;
       body.replaceChildren();
+      get('.vgs-' + key + ' .vgs-rem-summary')?.remove();
       if (w.VildaRemindersPrivacy?.isHidden()) {
         showCount(key,null);
         body.append(element('p','vgs-empty','Treść jest ukryta.'));
@@ -833,53 +1378,60 @@
         return;
       }
       const rows = key === 'care' ? planRows(result.value) : reminderRows(result.value,day);
-      showCount(key,rows.length);
-      if (!rows.length) { body.append(element('p','vgs-empty',sections[key].empty)); return; }
-      const list = element('ul','vgs-related-list');
-      for (const row of rows.slice(0,relatedPreviewRows)) {
-        const item = element('li'), record = !row.global && patients.get(row.patientId);
-        const button = element('button','vgs-related-row');
-        button.type = 'button';
-        button.disabled = !record && !options.onAll;
-        button.onclick = () => record ? select(record,'overview',row.context) : openAll(key,row.context);
-        const top = element('span','vgs-row-top'), badge = element('span','vgs-when',row.status);
-        badge.dataset.tone = row.tone;
-        top.append(element('span','vgs-who',record?.name || row.name || 'Pacjent'),badge);
-        button.append(top,element('span','vgs-row-title',row.title));
-        if (row.date) {
-          const date = element('time','vgs-row-meta',dateLabel(row.date));
-          date.dateTime = row.date;
-          button.append(date);
-        }
-        item.append(button); list.append(item);
+      const skipped = key === 'reminders' ? unreadableCount(result.value) : 0;
+      let notice = null;
+      if (skipped) {
+        notice = element('p','vgs-empty',unreadableText(skipped));
+        notice.dataset.unreadablePatients = String(skipped);
       }
-      body.append(list);
+      // P-PRZYPOMNIENIA-KAFEL, P-PLANY-KAFEL: the summary chips replace the header count.
+      showCount(key,null);
+      if (!rows.length) { body.append(notice || element('p','vgs-empty',sections[key].empty)); return; }
+      if (key === 'care') renderPlans(body,rows);
+      else { renderReminders(body,rows); if (notice) body.append(notice); }
+      // P-PRZYPOMNIENIA-WIDOK: a new read keeps the list where it was scrolled.
+      const scroll = body.querySelector('.vgs-rem-scroll');
+      if (scroll && kept) scroll.scrollTop = kept;
     }
+    // P-DZISIEJSZE-WIZYTY-STATUS: a visit marked in the Terminarz keeps its row
+    // and shows the mark. A handled visit offers no new visit; an open one
+    // can still be continued. The count shows visits still to be seen.
     function renderSchedule(rows) {
       schedule.replaceChildren();
       const visits = rows.filter(row => isAppointment(row) && !row.isActivity && String(row.dueDateISO).slice(0,10) === day);
-      showScheduleCount(visits.length);
+      showScheduleCount(visits.length,visits.filter(visit => !visitStatus(visit)).length);
       visits.sort((a,b) => (a.dueTime || '99:99').localeCompare(b.dueTime || '99:99'));
       if (!visits.length) { schedule.append(element('p','vgs-empty','Brak wizyt zaplanowanych na dziś.')); return; }
+      let next = null;
       for (const visit of visits) {
-        const patient = patients.get(visit.patientId);
+        const patient = patients.get(visit.patientId), status = visitStatus(visit);
         const row = element('div','vgs-appointment');
         row.append(element('span','vgs-hour',visit.dueTime || 'Cały dzień'));
         row.append(patient ? identity(patient,false) : element('strong','vgs-unlisted',visit.patientName || 'Pacjent spoza kartoteki'));
         row.append(element('span','vgs-reason',visit.title || ''));
-        if (patient) row.append(visitAction(patient));
+        if (status) {
+          row.dataset.status = status;
+          const mark = element('span','vgs-visit-status',status === 'noshow' && patient?.sex === 'F' ? 'nie zgłosiła się' : visitStatusLabels[status]);
+          if (status === 'done') {
+            const tick = element('span','','✓ ');
+            tick.setAttribute('aria-hidden','true');
+            mark.prepend(tick);
+          }
+          row.append(mark);
+        } else next ??= row;
+        const open = patient && ['new','edit'].includes(w.VildaHomeEncounter?.state(patient.id)?.mode);
+        if (patient && (!status || open)) row.append(visitAction(patient));
         schedule.append(row);
+      }
+      // A long day scrolls; start at the first visit that is still to be seen.
+      if (next && schedule.hasAttribute('data-scrollable')) {
+        schedule.scrollTop = 0;
+        schedule.scrollTop = next.getBoundingClientRect().top - schedule.firstElementChild.getBoundingClientRect().top;
       }
     }
     function updateDate() {
       const now = new Date(), nextDay = new Date(now.getFullYear(),now.getMonth(),now.getDate()+1);
       day = civilDay(now);
-      if (recentCache.day !== day) {
-        recentCache.day = day; recentCache.dates.clear(); invalidateDirectory();
-        if (recentCache.preview?.some(row => row.date > day)) {
-          recentCache.preview = recentCache.preview.filter(row => row.date <= day);
-        }
-      }
       const label = now.toLocaleDateString('pl-PL',{weekday:'long',day:'numeric',month:'long',year:'numeric'});
       for (const date of root.querySelectorAll('.vgs-date time')) {
         date.dateTime = day;
@@ -902,7 +1454,7 @@
       let ownReader;
       const calendar = Promise.resolve().then(() => {
         if (!valid()) return null;
-        reader = ownReader = vault.createCalendarReader({isCurrent:valid});
+        reader = ownReader = vault.createCalendarReader({isCurrent:valid,reportUnreadablePatients:true});
         return reader;
       });
       const until = dateForRead + 'T23:59:59.999Z';
@@ -917,12 +1469,8 @@
         const appointments = calendar.then(source => source && source.listPatientNotesInRange(dateForRead,until));
         const plans = Promise.resolve().then(() => valid() && !w.VildaRemindersPrivacy?.isHidden() ?
           vault.listCarePlans({strict:true,isCurrent:valid}) : []);
-        let directoryEntries;
         directoryReady = (async () => {
-          if (!canReuseDirectory(vault)) {
-            invalidateDirectory();
-            recentCache.dates.clear();
-          }
+          if (!canReuseDirectory(vault)) invalidateDirectory();
           if (recentCache.directory) {
             patients = recentCache.directory;
             directoryError = false;
@@ -932,7 +1480,6 @@
               if (!valid()) return;
               // Vault verification proofs and raw extended headers belong to this
               // read. Only fields used to render/search the office survive a remount.
-              directoryEntries = new Map(rows.map(row => [row.patientId,row]));
               patients = new Map(rows.map(patientRow).sort((a,b)=>a.name.localeCompare(b.name,'pl')).map(record=>[record.id,record]));
               directoryError = false;
               if (canReuseDirectory(vault) && rows.every(row => row.lastSavedAtISO)) recentCache.directory = patients;
@@ -943,27 +1490,22 @@
             }
           }
           directoryRevision = recentCache.revision;
-          if (!directoryError && recentCache.preview?.length) {
-            const available = recentCache.preview.filter(row => patients.has(row.id) && patients.get(row.id).count !== 0);
-            if (available.length !== recentCache.preview.length) {
-              recentCache.preview = available;
-              if (!recent.hidden) renderRecents(available);
-            }
-          }
           workingVisit();
           feedback.replaceChildren();
+          showRecents();
           if (!results.hidden) search();
         })();
-        const recentRead = directoryReady.then(() => { if (valid()) return recentVisits(valid,directoryEntries); });
         const scheduleRead = Promise.allSettled([directoryReady,appointments]).then(([,result]) => {
           if (!valid()) return;
-          if (result.status === 'fulfilled') renderSchedule(result.value);
+          // A visit of a patient whose record cannot be read keeps today's error.
+          if (result.status === 'fulfilled' && !unreadableCount(result.value)) renderSchedule(result.value);
           else { showScheduleCount(null); schedule.replaceChildren(retryMessage('Nie udało się wczytać dzisiejszych wizyt.')); }
         });
         const related = (key, promise) => Promise.allSettled([directoryReady,promise]).then(([,result]) => {
           if (valid()) renderRelated(key,result);
         });
-        await Promise.allSettled([recentRead,scheduleRead,related('reminders',reminders),related('care',plans)]);
+        await Promise.allSettled([directoryReady,scheduleRead,related('reminders',reminders),related('care',plans)]);
+        if (valid() && !directoryError) emptyVisitDateIndex();
       } finally { if (reader === ownReader) { ownReader?.dispose(); reader = null; } }
     }
     function scheduleRefresh() {
@@ -998,7 +1540,6 @@
       sequence++; refreshPending = retry;
       clearTimeout(refreshTimer); refreshTimer = 0;
       reader?.dispose(); reader = null;
-      recentReader?.dispose(); recentReader = null;
     }
     async function refresh() {
       if (view === 'office') {
@@ -1007,11 +1548,12 @@
         return runRefresh();
       }
       if (!current()) { destroy(); return; }
-      cancelRefresh(); updateDate();
+      cancelRefresh(); updateDate(); renderOpenCard();
       patients = new Map(); recentList.replaceChildren(); recent.hidden = true; displayedRecents = undefined;
       closeSearch(); get('.vgs-working').replaceChildren(); get('.vgs-working').hidden = true;
       schedule.replaceChildren(); feedback.replaceChildren(); query.value = '';
-      for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); showCount(key,null); }
+      for (const key of Object.keys(sections)) { get('.vgs-' + key + ' .vgs-related-body').replaceChildren(); get('.vgs-' + key + ' .vgs-rem-summary')?.remove(); showCount(key,null); }
+      hideUndo();
       showScheduleCount(null);
     }
     function visibilityChanged() {
@@ -1024,6 +1566,7 @@
       }
       if (day !== civilDay(new Date())) { updateDate(); requestRefresh(); }
       else scheduleRefresh();
+      if (view === 'launch') renderOpenCard();
     }
     const visibilityObserver = new w.MutationObserver(visibilityChanged);
     function observeVisibility() {
@@ -1040,12 +1583,13 @@
     },listen);
     const unsubscribePrivacy = w.VildaRemindersPrivacy?.subscribe(hidden => {
       if (!current() || view !== 'office') return;
-      if (hidden) for (const key of Object.keys(sections)) renderRelated(key,{status:'fulfilled',value:[]});
+      if (hidden) { hideUndo(); for (const key of Object.keys(sections)) renderRelated(key,{status:'fulfilled',value:[]}); }
       requestRefresh();
     });
     function destroy() {
       if (destroyed) return;
-      destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); visibilityObserver.disconnect();
+      destroyed = true; cancelRefresh(); events.abort(); clearTimeout(midnight); clearSlots(); visibilityObserver.disconnect();
+      indexReader?.dispose(); indexReader = null;
       unsubscribePrivacy?.();
       patients = new Map(); closeSearch(); if (dialog.open) dialog.close();
       // Keep the stylesheet attached across views and discard the session DOM.
@@ -1088,8 +1632,10 @@
     doc.addEventListener('focusin',offSearch,listen);
     doc.addEventListener('vilda:home-encounter-changed',() => {
       if (searchState) searchState.directory = null; // Active visits can change the action on a result row.
+      if (view === 'launch' && current()) renderOpenCard();
       requestRefresh();
     },listen);
+    doc.addEventListener('vilda:home-screen-changed',() => { if (view === 'launch' && current()) renderOpenCard(); },listen);
     function showView(next, focus = false) {
       if (!live()) return;
       view = next === 'office' ? 'office' : 'launch';
@@ -1134,7 +1680,6 @@
     active = handle = {scope,vault,destroy,isCurrent:current,refresh() {
       if (!current()) { destroy(); return; }
       invalidateDirectory();
-      recentCache.dates.clear();
       return refresh();
     },requestRefresh,requestReminderRefresh,showView,showRecentPreview() {
       if (officeVisible() && current() && !recent.hidden) renderRecents(recentCache.preview);

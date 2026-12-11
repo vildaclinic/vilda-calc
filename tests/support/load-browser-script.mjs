@@ -64,6 +64,14 @@ const ZALEZNOSCI = {
   // VildaGhProgramyDane.dawkiOdniesienia; bez niej ghRecommendedDose i ghDosePercent zwracają null — cicho,
   // więc test bez pliku danych sprawdzałby brak procentu zamiast reguły z produkcji (strony ładują oba pliki).
   'gh_therapy_segments.js': ['vilda_gh_programy_dane.js'],
+  // P-GH-DO-KARTY etap 3: model bloku „Dawka i wydanie leku” czyta dane programów, dawek, opakowań i dat; bez któregoś
+  // z nich gotowy() zwraca false, a blok się nie pokazuje — test bez tych plików sprawdzałby pusty blok, nie obliczenia.
+  'vilda_gh_wydanie.js': ['vilda_gh_opakowania_dane.js', 'vilda_gh_opakowania.js', 'vilda_gh_dawka_dane.js', 'vilda_gh_dawka.js',
+    'vilda_gh_programy_dane.js'],
+  // P-GH-DO-KARTY etap 4c (P-GH-WSKAZNIKI): wskaźniki punktów GH biorą tempo z VildaTempoWzrastania.odcinek, a kursy
+  // z VildaTrajectoryAnalysis.ghKursy; bez nich wiersze są bez tempa i w jednym kursie — cicho, więc test bez tych
+  // plików sprawdzałby uboższy wynik zamiast reguły z produkcji.
+  'vilda_gh_wskazniki.js': ['vilda_tempo_wzrastania.js', 'vilda_trajectory_analysis.js'],
 };
 
 // Zaleznosci sa PRZECHODNIE i wykonywane RAZ na dane okno.

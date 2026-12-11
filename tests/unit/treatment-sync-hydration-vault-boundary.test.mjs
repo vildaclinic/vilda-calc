@@ -1,3 +1,4 @@
+import { applyNotebookVaultDelta, restoreNotebookVaultBaseline } from '../../tools/notebook-vault-delta.mjs';
 import { applySyncImportSource, priorSyncImportSource } from '../../tools/sync-import-source-delta.mjs';
 import { transformSource } from '../../tools/source-byte-delta.mjs';
 import { applyBackupVisitFingerprintDelta, restoreBackupVisitFingerprintBaseline } from '../../tools/backup-visit-fingerprint-vault-delta.mjs';
@@ -48,9 +49,89 @@ describe('treatment sync hydration exact outer Vault layer', () => {
 
     const qrLayer = JSON.parse(read('tests/fixtures/qr-pairing-source-delta.json'))['vilda_vault.js'];
     expect(qrLayer.baseSHA256).toBe(gateLayer.integratedSHA256);
-    expect(transformSource(gateImage, false, qrLayer)).toBe(deployedVault);
-    expect(transformSource(deployedVault, true, qrLayer)).toBe(gateImage);
-    expect(native(deployedVault)).toBe(native(gateImage));
+    const qrImage = priorSyncImportSource('vilda_vault.js', deployedVault, qrLayer.integratedSHA256);
+    expect(transformSource(gateImage, false, qrLayer)).toBe(qrImage);
+    expect(transformSource(qrImage, true, qrLayer)).toBe(gateImage);
+    expect(native(qrImage)).toBe(native(gateImage));
+    const release = JSON.parse(read('tests/fixtures/workspace-recovery-source-delta.json'))['vilda_vault.js'];
+    const workspace = JSON.parse(read('runtime/clinical-workspace-v1/manifest.json'));
+    expect(release.baseSHA256).toBe(qrLayer.integratedSHA256);
+    expect(release.changes).toHaveLength(1);
+    const previousImport = 'runtime/clinical-workspace-v1/4e66d55ea4b2/client/';
+    const currentImport = 'runtime/clinical-workspace-v1/' + workspace.moduleTreeSHA256.slice(0, 12) + '/client/';
+    expect(release.changes[0]).toMatchObject({ before: previousImport, after: currentImport });
+    const releaseImage = transformSource(qrImage, false, release);
+    expect(hash(releaseImage)).toBe(release.integratedSHA256);
+    expect(native(qrImage).replace(previousImport, currentImport)).toBe(native(releaseImage));
+    // P-PRZYPOMNIENIA-STAN: the opt-in unreadable-patient report changes only
+    // CalendarReadContext, outside the native fragment, over the release image.
+    const calendar = JSON.parse(read('tests/fixtures/przypomnienia-nieczytelna-kartoteka-source-delta.json'))['vilda_vault.js'];
+    expect(calendar.baseSHA256).toBe(release.integratedSHA256);
+    const calendarImage = transformSource(releaseImage, false, calendar);
+    expect(hash(calendarImage)).toBe(calendar.integratedSHA256);
+    expect(transformSource(calendarImage, true, calendar)).toBe(releaseImage);
+    expect(native(calendarImage)).toBe(native(releaseImage));
+    const bytes = Buffer.from(releaseImage), first = bytes.indexOf('function CalendarReadContext(options) {');
+    const last = bytes.indexOf('function PatientListReader(options) {', first);
+    expect(first).toBeGreaterThan(0); expect(last).toBeGreaterThan(first);
+    expect(calendar.changes).toHaveLength(5);
+    for (const change of calendar.changes) {
+      expect(change.offset).toBeGreaterThan(first);
+      expect(change.offset + Buffer.byteLength(change.before)).toBeLessThan(last);
+    }
+    // P-PLANY-ODCZYT: one patient's care plans, profile notes, lab series and treatment
+    // periods read only that patient's notes. Four replacements outside the native
+    // fragment, over the calendar image, each inside its own reader.
+    const plans = JSON.parse(read('tests/fixtures/plany-odczyt-source-delta.json'))['vilda_vault.js'];
+    expect(plans.baseSHA256).toBe(calendar.integratedSHA256);
+    const plansImage = transformSource(calendarImage, false, plans);
+    expect(hash(plansImage)).toBe(plans.integratedSHA256);
+    expect(transformSource(plansImage, true, plans)).toBe(calendarImage);
+    expect(native(plansImage)).toBe(native(calendarImage));
+    const calendarBytes = Buffer.from(calendarImage);
+    const reader = (start, end) => {
+      const from = calendarBytes.indexOf(start), to = calendarBytes.indexOf(end, from + 1);
+      expect(from).toBeGreaterThan(0); expect(to).toBeGreaterThan(from);
+      expect(calendarBytes.indexOf(start, from + 1)).toBe(-1);
+      return [from, to];
+    };
+    const readers = [
+      reader('async function CareMvpList(options) {', 'async function CareMvpDetachHistoricalParent('),
+      reader('async function Po(t) {', 'async function Ao(t){'),
+      reader('async function Ao(t){', 'function Fr(t,e){'),
+      reader('async function ProfileRawNotes(patientId, check, index) {', 'async function ProfileLegacyToken(data) {')
+    ];
+    expect(plans.changes).toHaveLength(4);
+    plans.changes.forEach((change, index) => {
+      const [from, to] = readers[index];
+      expect(change.offset).toBeGreaterThanOrEqual(from);
+      expect(change.offset + Buffer.byteLength(change.before)).toBeLessThan(to);
+      expect(change.after).toContain('P-PLANY-ODCZYT');
+    });
+    // P-PRZYPOMNIENIA-KARTA: the reminders window opened from a patient card reads that
+    // patient's due notes only. A new reader before CalendarReadContext and its export
+    // after listPatientNotesDueByDate, both outside the native fragment, over the plans image.
+    const reminders = JSON.parse(read('tests/fixtures/przypomnienia-karta-source-delta.json'))['vilda_vault.js'];
+    expect(reminders.baseSHA256).toBe(plans.integratedSHA256);
+    const remindersImage = transformSource(plansImage, false, reminders);
+    expect(hash(remindersImage)).toBe(reminders.integratedSHA256);
+    expect(transformSource(remindersImage, true, reminders)).toBe(plansImage);
+    expect(native(remindersImage)).toBe(native(plansImage));
+    const plansBytes = Buffer.from(plansImage), nativeStart = plansBytes.indexOf('/* BEGIN VILDA CLINICAL WORKSPACE NATIVE V1 */'),
+      nativeEnd = plansBytes.indexOf('/* END VILDA CLINICAL WORKSPACE NATIVE V1 */');
+    expect(nativeStart).toBeGreaterThan(0); expect(nativeEnd).toBeGreaterThan(nativeStart);
+    expect(reminders.changes).toHaveLength(2);
+    expect(reminders.changes[0].before).toBe('function CalendarReadContext(options) {\n');
+    expect(reminders.changes[0].after.endsWith('function CalendarReadContext(options) {\n')).toBe(true);
+    expect(reminders.changes[0].after).toContain('P-PRZYPOMNIENIA-KARTA');
+    expect(reminders.changes[0].offset + Buffer.byteLength(reminders.changes[0].before)).toBeLessThan(nativeStart);
+    expect(reminders.changes[1]).toMatchObject({ before: 'listPatientNotesDueByDate:_o,',
+      after: 'listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,' });
+    expect(reminders.changes[1].offset).toBeGreaterThan(nativeEnd);
+    // The Notebook write-access layer sits outside the native fragment, over the reminders image.
+    expect(applyNotebookVaultDelta(remindersImage)).toBe(deployedVault);
+    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(remindersImage);
+    expect(native(deployedVault)).toBe(native(releaseImage));
   });
   it.each([
     ['vilda_vault.js', 'brama-zrodlo-wizyty-source-delta.json', 'let QrPairingPending = null', 'function QrContinuitySessionRecord('],

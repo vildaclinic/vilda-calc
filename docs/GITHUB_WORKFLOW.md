@@ -45,7 +45,7 @@ flowchart LR
 3. Agent otwiera draft PR do `audyt` z oznaczeniem `NIE SCALAĆ` w tytule. Dopóki właściciel widzi ten napis, czeka ze scaleniem.
 4. GitHub uruchamia testy; czerwony wynik wymaga diagnozy.
 5. Przy zmianie klinicznej właściciel sprawdza źródło i przypadki regresyjne.
-6. Gdy końcowy commit przeszedł kontrole i wszystkie warunki scalenia są spełnione, agent usuwa `NIE SCALAĆ` z tytułu i informuje właściciela. Właściciel decyduje o `Squash and merge`. Jeśli przed scaleniem potrzebne są kolejne poprawki, agent przywraca oznaczenie przed wypchnięciem zmian.
+6. Gdy końcowy commit przeszedł kontrole i wszystkie warunki scalenia są spełnione, agent usuwa `NIE SCALAĆ` z tytułu i informuje właściciela. Warunki (polecenie właściciela z 2026-12-09, pełny opis w `AGENTS.md`, rozdz. 1): wszystko, co wymagało decyzji właściciela, jest przyjęte i zapisane; wszystkie kontrole CI na końcowym commicie są zakończone i zielone; brak konfliktu z `audyt`; opis PR odpowiada końcowemu commitowi. Agent robi to sam, bez pytania, razem ze zmianą szkicu na gotowy do przeglądu. Dopóki napis jest w tytule, agent nie nazywa PR gotowym. Właściciel decyduje o `Squash and merge`. Jeśli przed scaleniem potrzebne są kolejne poprawki, agent przywraca oznaczenie przed wypchnięciem zmian.
 7. Sprawdź wynik GitHub Pages. W obecnej konfiguracji commit na `audyt` może uruchomić deployment, dlatego scalenie należy traktować jako potencjalną publikację. Docelowo produkcja powinna wymagać osobnego, ręcznego zatwierdzenia.
 
 ## Nowa strona główna

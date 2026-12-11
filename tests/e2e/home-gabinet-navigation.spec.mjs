@@ -247,7 +247,8 @@ test('DocPro keeps an active visit on cancellation and saves its local measureme
   await docpro.locator('#height').fill('159');
   await docpro.locator('#weight').fill('48');
   await selectFromDatabase(page, 'Beata');
-  const guard = docpro.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+  // P-WIZYTA-ZMIANA-PACJENTA: another person ends the open visit in one question.
+  const guard = docpro.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
   await expect(guard).toBeVisible({ timeout: 15_000 });
   await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(guard).toBeHidden();
@@ -261,9 +262,11 @@ test('DocPro keeps an active visit on cancellation and saves its local measureme
   if (await directory.isVisible()) await clickDirectoryRow(directory, 'Beata');
   else await selectFromDatabase(page, 'Beata');
   await expect(guard).toBeVisible();
-  await guard.getByRole('button', { name: /^Zapisz.*i wczytaj/ }).click();
+  await guard.getByRole('button', { name: 'Zapisz, zakończ wizytę i przejdź', exact: true }).click();
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   await expectOverview(start, ids.b, 'Beata', '41');
+  // Start received the confirmation and loaded Beata without a second question.
+  await expect(start.locator('.vug-backdrop')).toHaveCount(0);
 
   const afterA = await savedVisits(start, ids.a);
   const newVisit = afterA.filter(row => row.visitId === visitId);
@@ -271,6 +274,76 @@ test('DocPro keeps an active visit on cancellation and saves its local measureme
   expect(newVisit).toHaveLength(1);
   expect(Number(newVisit[0].weight)).toBe(48);
   expect(Number(newVisit[0].height)).toBe(159);
+  expect(await savedVisits(start, ids.b)).toEqual(beforeB);
+  await expectNoLegacyChooser(page);
+});
+
+// P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-08): the discard answered in DocPro's question is final.
+// Start loads the next patient without asking about the same unsaved changes again and writes nothing.
+test('DocPro discards an active visit\'s local measurements and Start loads the next patient without a second question', async ({ page }) => {
+  const { start, ids } = await prepareGabinet(page);
+  await choosePatient(start, 'Antoni');
+  const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
+  const header = start.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  const docpro = await openDocPro(page);
+  await docpro.locator('#height').fill('159');
+  await docpro.locator('#weight').fill('48');
+  // Counts every question Start shows from now on (one can open and close between two assertions).
+  await start.evaluate(() => {
+    window.__startQuestions = 0;
+    new MutationObserver(records => {
+      for (const record of records) {
+        for (const node of record.addedNodes) if (node.classList?.contains('vug-backdrop')) window.__startQuestions++;
+      }
+    }).observe(document.body, { childList: true, subtree: true });
+  });
+  await selectFromDatabase(page, 'Beata');
+  const guard = docpro.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
+  await expect(guard).toBeHidden();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await expectOverview(start, ids.b, 'Beata', '41');
+  expect(await start.evaluate(() => window.__startQuestions), 'Start nie pyta drugi raz').toBe(0);
+  await expect(start.locator('.vug-backdrop')).toHaveCount(0);
+  expect(await savedVisits(start, ids.a)).toEqual(beforeA);
+  expect(await savedVisits(start, ids.b)).toEqual(beforeB);
+  await expectNoLegacyChooser(page);
+});
+
+// The DocPro answer holds only for the same unsaved changes. When the form changes while DocPro's question is open (here
+// a simulated change of a fictional value), DocPro refuses the stale answer: nothing is discarded or saved and the
+// patient stays. (Start's own check of the same content after the answer: tests/unit/save-status-current-decision.test.mjs.)
+test('a DocPro discard does not cover changes made after the question: the answer is refused, nothing switches or saves', async ({ page }) => {
+  const notices = [];
+  page.on('dialog', dialog => { notices.push(dialog.message()); dialog.accept(); });
+  const { start, ids } = await prepareGabinet(page);
+  await choosePatient(start, 'Antoni');
+  const beforeA = await savedVisits(start, ids.a), beforeB = await savedVisits(start, ids.b);
+  const header = start.locator('#vhomeGabinetHeader');
+  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  const docpro = await openDocPro(page);
+  await docpro.locator('#height').fill('159');
+  await docpro.locator('#weight').fill('48');
+  await selectFromDatabase(page, 'Beata');
+  const guard = docpro.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
+  await expect(guard).toBeVisible({ timeout: 15_000 });
+  await docpro.evaluate(() => {
+    const field = document.getElementById('weight');
+    field.value = '49';
+    field.dispatchEvent(new Event('input', { bubbles: true }));
+  });
+  await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
+  await expect(guard).toBeHidden();
+  await expect.poll(() => notices).toEqual(['Formularz zmienił się. Wykonaj tę czynność ponownie.']);
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  await expect(docpro.locator('#weight')).toHaveValue('49');
+  expect(await docpro.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  await expect(start.locator('.vug-backdrop')).toHaveCount(0);
+  expect(await savedVisits(start, ids.a)).toEqual(beforeA);
   expect(await savedVisits(start, ids.b)).toEqual(beforeB);
   await expectNoLegacyChooser(page);
 });
@@ -327,7 +400,7 @@ for (const visitKind of ['new', 'edit']) {
     await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
     expect(await current()).toEqual(working);
     await selectFromDatabase(page, 'Beata');
-    const guard = start.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+    const guard = start.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
     await expect(guard).toBeVisible({ timeout: 15_000 });
     await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
     await expect(guard).toBeHidden();

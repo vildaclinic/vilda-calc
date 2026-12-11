@@ -168,3 +168,30 @@ test('N2: wizyta kontrolna przy zgodnym punkcie leczenia — wpis z punktu (ghPo
   zapisz('N2', wynik);
   porownaj('N2', wynik);
 });
+
+// P-GH-KONTROLA-DOWIAZANIE (decyzja właściciela 2026-12-09, pytanie 13, makieta P2): ostatni punkt ma tę samą dawkę
+// na kg co karta (1,1 mg/d przy 38 kg i 1,4 mg/d przy 47,6 kg — obie 0,029 mg/kg/d), ale inną masę i dawkę w mg/d.
+// Okno i wpis biorą wartości z karty, bez ghPointId (dawniej: dawka i pomiar starego punktu).
+test('N3: punkt z tą samą dawką na kg, ale inną masą i mg/d — okno i wpis z karty, bez dowiązania punktu', async ({ page }) => {
+  test.setTimeout(180_000);
+  await otworzDocPro(page);
+  const punkt = { id: 'fikc-n3-stary', type: 'continue', ageYears: 12, ageMonths: 3, weight: 38, height: 149, boneAge: null,
+    dose: 1.1 / 38, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, igf1Unit: 'ng/mL',
+    igf1DaysSinceDose: null, doseAbs: 1.1 };
+  await page.evaluate((p) => {
+    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true });
+    window.refreshGHTherapyMonitor();
+  }, punkt);
+  await ustaw(page, { masa: 47.6, program: 'SNP', lek: 'Omnitrope 10 mg' });
+  await page.evaluate(() => window.ghActivateTab('rec'));
+  await page.fill('#therDailyDoseAbs', '1.4');
+  await page.press('#therDailyDoseAbs', 'Tab');
+  await expect.poll(() => page.evaluate(() => Math.round(window.ghTherapyCalc.perDayMg * 100) / 100)).toBe(1.4);
+  const { okno, wpis } = await wizyta(page, 'tzAdd90');
+  expect(okno).toContain('0,029 mg/kg/d · 1,40 mg/d');
+  expect(okno).toContain('47,6 kg · 130,0 cm');
+  expect(okno).not.toContain('38,0 kg');
+  expect('ghPointId' in wpis).toBe(false);
+  expect(wpis.body).toContain('Masa: 47,6 kg.');
+  expect(wpis.medication).toMatchObject({ action: 'change', doseUnit: 'mg/kg/d' });
+});

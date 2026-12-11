@@ -225,7 +225,7 @@ test.describe('Karta pacjenta — zakładka „Leczenie” i pasek leczenia (kom
     await expect(paski(page)).toHaveCount(1);
     const pasek = page.getByRole('button', { name: 'Leczony hormonem wzrostu (rhGH): otwórz zakładkę Leczenie' });
     expect(await opisPaska(pasek)).toEqual(expect.objectContaining({ odznaka: 'Leczony hormonem wzrostu (rhGH)', stan: 'aktywne',
-      wartosci: '0,033 mg/kg/d · 12 mies. · tempo 7 cm/rok · ΔhSDS +0,37', pigulka: null, pominiete: '0' }));
+      wartosci: '0,033 mg/kg/d · 12 mies. · tempo 7,0 cm/rok · ΔhSDS +0,37', pigulka: null, pominiete: '0' }));
     await pasek.click();
     await expect(aktywna(page)).toHaveText('Leczenie');
     const lecz = tresc(page, 'leczenie');

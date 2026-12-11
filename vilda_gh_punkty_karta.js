@@ -13,9 +13,11 @@
  * Moduł nie liczy dawek ani wskaźników i nie ma własnych wzorów: teksty dawki — VildaGhDawka.opisDawkiPunktu, opisPola,
  * zakresProgramu; dawka domyślna — VildaGhPunkty.podawanaZPunktu (rata 1). Nie wystawia nazw monitora DocPro.
  * Ładuje go vilda_patient_treatment_ui.js przy pierwszym pokazaniu sekcji GH; listę efektywną (robocza / pokazana) podaje
- * gospodarz w ctx.points(). Style: klasy vpt-ghp-* w vilda_patient_treatment_ui.css (bez stylów wpisanych w elementy).
+ * gospodarz w ctx.points(). W zakładce „Punkty leczenia” karty leczenia GH (ctx.zakladka; decyzje właściciela 2026-12-09,
+ * makieta Z1–Z6) tytuł bloku jest tylko dla czytnika, a linia „N punktów leczenia · najnowsze na górze” — fokusem
+ * zapasowym. Style: klasy vpt-ghp-* w vilda_patient_treatment_ui.css (bez stylów wpisanych w elementy).
  *
- * API: renderInto(slot, ctx) → { destroy, isEditing, requestClose }; zamknijOkno(patientId?); model (funkcje czyste dla
+ * API: renderInto(slot, ctx) → { destroy, isEditing, requestClose }; zamknijOkno(patientId?); czekaFokus(patientId); model (funkcje czyste dla
  * testów). Rejestr: docs/clinical/ALGORITHMS.md, P-GH-PUNKTY-KARTA.
  *
  * Wersja 2 (P-GH-DO-KARTY etap 4a, rata 3; decyzje właściciela 2026-12-03 — wszystkie warianty zalecane; makieta R1,
@@ -65,9 +67,17 @@
     dodajKrotko: 'Z tej wizyty',
     wlacz: 'Włącz leczenie z tej wizyty',
     startOpis: 'Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.',
+    // Pacjent leczony wcześniej (decyzje L 1–12, 2026-12-11; makieta etapu 4c, L2): pierwszy punkt z pomiarem tej wizyty może
+    // być Kontynuacją — Włączenie i wcześniejsze punkty lekarz dopisuje potem przez „Dodaj punkt wsteczny” (jak w DocPro).
+    startOpisZKontynuacja: 'Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.',
+    kontynuuj: 'Kontynuuj leczenie z tej wizyty',
+    kontynuacjaPierwsza: 'Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.',
+    kursBezWlaczenia: 'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.',
     najnowsze: 'najnowsze na górze',
     pokazWszystkie: 'pokaż wszystkie',
     pokazMniej: 'pokaż mniej',
+    // 4c-3 (decyzja 5): wiek kostny punktu pod pomiarem — „wiek kostny 12,0 l.”.
+    wiekKostnyPunktu: function (lata) { return 'wiek kostny ' + lata + ' l.'; },
     taWizyta: 'ta wizyta',
     kolumny: Object.freeze({ wiek: 'Wiek', rodzaj: 'Rodzaj', dawka: 'Dawka', naKg: 'Dawka na kilogram', pomiar: 'Pomiar',
       dzialania: 'Działania' }),
@@ -86,6 +96,9 @@
     pomiarBrak: 'Uzupełnij wzrost i masę w pomiarze tej wizyty (Analiza).',
     pomiarNiegotowy: 'Trwa przygotowanie danych wizyty. Spróbuj za chwilę.',
     zajety: 'Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.',
+    // V (decyzja właściciela 2026-12-10, makieta V3 p. 3): miesiąc wieku zajęty przez punkt dodany wcześniej (albo
+    // powiązanie z wizytą nieznane) — przycisk „Dodaj punkt z tej wizyty” nieaktywny z tym powodem.
+    zajetyWczesniej: 'W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.',
     pomiarRozny: 'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.',
     zamknietoZmiana: 'Formularz punktu zamknięto, bo zmieniła się wizyta. Nic nie zapisano.',
     // Okno.
@@ -122,6 +135,7 @@
     wstecz: 'Wstecz',
     zapiszPunkt: 'Zapisz punkt',
     zapiszWlaczenie: 'Zapisz Włączenie',
+    zapiszKontynuacje: 'Zapisz Kontynuację',
     potwierdzZamkniecie: 'Masz niezapisane zmiany. Odrzucić je i zamknąć formularz?',
     pomiarZmieniony: 'Pomiar wizyty się zmienił. Sprawdź dane w oknie i zapisz ponownie.',
     // Wynik zapisu wizyty (decyzja 5).
@@ -224,8 +238,10 @@
     // Tekst wykonawcy przyjęty przez właściciela 2026-12-04.
     odswiezWidok: 'Odśwież widok wizyty',
     // Usunięcie, po którym lista otwartej wizyty byłaby pusta (sonda K0, C3; decyzja właściciela 11 A z 2026-12-04 —
-    // nieaktywne, DECYZJE.usuwanieOstatniegoWWizycie): tekst wykonawcy przyjęty przez właściciela 2026-12-04.
-    ostatniWWizycie: 'Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.',
+    // nieaktywne przy DECYZJE.usuwanieOstatniegoWWizycie = false; od P-GH-PUSTA-LISTA-WIZYTA przełącznik jest true, więc
+    // tekst zostaje tylko dla wariantu false). Od R-01 (2026-12-07) „Tylko odczyt” nie ma zmian punktów, więc tekst nie odsyła
+    // już tam (dawniej: „Ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.”). Tekst wykonawcy z 2026-12-07.
+    ostatniWWizycie: 'Jedynego punktu na liście nie usuniesz. Możesz poprawić jego dane w tym oknie.',
     // Zapisany wiersz wizyty ma inną listę punktów niż ostatnia lista zapisana przez Kartę w tej wizycie (sonda K0, C3;
     // decyzja 11 A z 2026-12-04). Tekst wykonawcy przyjęty przez właściciela 2026-12-04.
     zapisBezZmiany: 'Wizyta zapisała się bez zmiany punktów. Sprawdź listę i wprowadź zmianę ponownie.',
@@ -238,7 +254,8 @@
       innaLista: 'Nie usunięto: lista punktów tej wizyty zmieniła się w innym miejscu. Zamknij okno i sprawdź listę.',
       zablokowana: 'Nie usunięto: nie można teraz potwierdzić otwartej wizyty. Otwórz formularz ponownie.',
       brakModulow: 'Nie usunięto: aplikacja nie wczytała się w całości. Odśwież stronę.',
-      ostatniWWizycie: 'Nie usunięto: ostatni punkt usuniesz po zakończeniu wizyty, w „Tylko odczyt”.'
+      // R-01 (2026-12-07): bez odesłania do „Tylko odczyt”; tekst wykonawcy do akceptacji właściciela w PR.
+      ostatniWWizycie: 'Nie usunięto: jedynego punktu na liście nie można usunąć.'
     }),
     // Zapis poprawki („Tylko odczyt”) przerwany zamknięciem okna przez gospodarza (przebudowa Karty, odtworzenie wspólnego
     // stanu — np. przejście do bazy pacjentów z DocPro w powłoce): wynik ustala odczyt wiersza wizyty (ustalPrzerwana).
@@ -253,7 +270,55 @@
     // istniejący tekst aplikacji (vilda_data_import_export.js i vilda_auth_ui.js, P-ZAPISY-DWIE-KARTY), w statusie okna.
     czekamNaZapis: 'Czekam — ten pacjent jest zapisywany w innej karcie',
     // Lista „Rodzaj punktu” w edycji punktu zapisanego bez rodzaju W/K/Z (dawne dane): opcja bez wyboru.
-    rodzajBrak: '—'
+    rodzajBrak: '—',
+
+    // ---- Krok 3 (R-02, decyzje właściciela 2026-12-08; makieta https://claude.ai/artifact/GAyoSwk8cXmsNwt125cxhZ, U1–U6,
+    // T1–T3): punkt z wcześniejszej wizyty unieważnia się z wymaganą przyczyną, punkt z tej wizyty usuwa jak dotąd ----
+    uniewaznijPunkt: 'Unieważnij punkt',
+    nieUniewazniaj: 'Nie unieważniaj',
+    potwierdzUniewaznienieEtykieta: 'Potwierdź unieważnienie',
+    potwierdzUniewaznij: function (nazwa, wiek) { return 'Unieważnić punkt „' + nazwa + '”, ' + wiek + '?'; },
+    // Zdanie paska (U2): w nowej wizycie „…przeliczą się po zakończeniu wizyty.”, w edycji wizyty „…zostaną przeliczone.”.
+    uniewaznienieSkutek: function (poZakonczeniu) {
+      return 'Punkt zostanie na liście przekreślony i przestanie liczyć się do wskaźników — '
+        + (poZakonczeniu ? 'przeliczą się po zakończeniu wizyty.' : 'zostaną przeliczone.') + ' Przyczyna zapisze się w Notatkach.';
+    },
+    // Telefon (U2 telefon): krótsze zdanie paska.
+    uniewaznienieSkutekKrotko: 'Zostanie na liście przekreślony i przestanie liczyć się do wskaźników. Przyczyna zapisze się w Notatkach.',
+    // 10 A przy unieważnieniu (decyzja A z 2026-12-08: kopia pomiaru znika jak przy usunięciu).
+    pomiarZniknieUniewaznienie: function (wzrost, masa, wiek) { return 'Pomiar ' + wzrost + ' cm, ' + masa + ' kg z ' + wiek + ' zniknie z historii pomiarów.'; },
+    przyczynaLegenda: 'Przyczyna unieważnienia (wymagana)',
+    przyczynaLegendaKrotko: 'Przyczyna (wymagana)',
+    przyczyny: Object.freeze({ omylkowy: 'Wpis omyłkowy', zdublowany: 'Punkt zdublowany', inna: 'Inna przyczyna' }),
+    opiszPrzyczyne: 'Opisz przyczynę',
+    // Odmowy unieważnienia — każda zaczyna się od „Nie unieważniono:” (jak „Nie usunięto:”, decyzja P-7). Teksty wykonawcy
+    // (pola przyczyny, zapis notatki, punkt z tej wizyty) do akceptacji właściciela w PR; konflikt — makieta (decyzja D).
+    odmowyUniewaznienia: Object.freeze({
+      przyczyna: 'Nie unieważniono: wybierz przyczynę unieważnienia.',
+      opis: 'Nie unieważniono: opisz przyczynę unieważnienia.',
+      konflikt: 'Nie unieważniono: w tej wizycie zapisano już unieważnienie tego punktu z inną przyczyną — jest w Notatkach. Wybierz tę samą przyczynę.',
+      notatka: 'Nie unieważniono: nie udało się zapisać przyczyny w Notatkach. Spróbuj ponownie.',
+      zTejWizyty: 'Nie unieważniono: ten punkt dodano w tej wizycie. Zamknij okno i otwórz edycję ponownie.',
+      // Reguła kursów bez zmian (VildaGhPunkty.sprawdzUsuniecie, kurs bez Włączenia) — wariant tekstu dla unieważnienia.
+      kursBezWlaczenia: 'Nie unieważniono: to jedyne „Włączenie leczenia” kursu, który ma inne punkty. Popraw je w edycji albo najpierw unieważnij pozostałe punkty kursu.'
+    }),
+    // Odmowa usunięcia punktu z wcześniejszej wizyty (obrona w głąb — przycisk okna jest wtedy „Unieważnij punkt”).
+    usuniecieWczesniejszego: 'Nie usunięto: ten punkt jest z wcześniejszej wizyty — unieważnij go.',
+    uniewazniono: function (nazwa, wiek) { return 'Unieważniono punkt „' + nazwa + '” (' + wiek + '). Przyczyna zapisana w Notatkach.'; },
+    bladWizytyUniewaznienie: 'Unieważnienie punktu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // Lista (U3, T2): wiersz przekreślony ze znaczkiem i druga linia; liczba w metryce.
+    uniewazniony: 'Unieważniony',
+    liczbaUniewaznionych: function (n) {
+      var t = n % 100, j = n % 10;
+      return n + (n === 1 ? ' unieważniony' : j >= 2 && j <= 4 && (t < 12 || t > 14) ? ' unieważnione' : ' unieważnionych');
+    },
+    liniaUniewaznienia: function (data) { return 'Unieważniono ' + data + ' · Przyczyna: '; },
+    zobaczWNotatkach: 'zobacz w Notatkach',
+    // Notatka (U4): tytuł, trzy linie dla lekarza, czwarta — znacznik dla programu (Notatki jej nie pokazują).
+    notatkaTytul: function (wiek) { return 'Unieważniono punkt leczenia GH — ' + wiek; },
+    notatkaWizyta: function (data) { return 'Unieważniono w wizycie ' + data + '. Punkt nie liczy się do wskaźników leczenia; zostaje w zapisie wcześniejszej wizyty.'; },
+    // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy; makieta U6, T3).
+    wstecznyPrzedWlaczeniem: 'Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.'
   });
   // Przykład w polu dawki: dla schematu dobowego jak makieta R3/R6; pozostałe z VildaGhPunktZWiersza.poleDawki.
   var PRZYKLAD_DAWKI = Object.freeze({ dobowy: 'np. 0,6' });
@@ -274,12 +339,35 @@
     zmianyWStarszejWizycie: false, // RW-5: edycja starszej wizyty — nieaktywne z powodem TEKSTY.starsza
     dawkaWstecznegoPusta: true, // P-3: dawka punktu wstecznego pusta, także po „Zapisz i dodaj kolejny”
     notkaOtwartejWizyty: true, // P-4: okno wsteczne w otwartej wizycie — własny podtytuł, notka i status (false: R9 dosłownie)
-    potwierdzenieNowejWizyty: true, // P-5: potwierdzenie usunięcia w nowej wizycie kończy się TEKSTY.przeliczaPoZakonczeniu
+    potwierdzenieNowejWizyty: false, // P-5: potwierdzenie usunięcia w nowej wizycie kończy się TEKSTY.przeliczaPoZakonczeniu; 4c-3 (decyzja 4, 2026-12-10): false — jak w edycji wizyty
+    // P-GH-WSKAZNIKI, 4c-3 (decyzje właściciela 2026-12-10, makieta S4): karta GH przelicza się od razu po zmianie punktu także
+    // w nowej wizycie, więc teksty nowej wizyty są te same co w edycji wizyty: „Wskaźniki przeliczone.” po zmianie
+    // i „…zostaną przeliczone.” w pasku unieważnienia. false — dawne „…przeliczą się po zakończeniu wizyty.”.
+    przeliczanieOdRazu: true,
     // P-8: odmowa usunięcia punktu kursu zamkniętego przed późniejszym kursem kończy się zdaniem
     // VildaGhPunkty.KOMUNIKATY.kursZamknietyUsuniecie („Taki kurs usuniesz na razie w DocPro.”); false — tekst bez tego zdania.
     wariantKursuZamknietego: true,
     igfRozwinietyPrzyWyniku: true, // RW-11: edycja punktu z wynikiem IGF-1 — sekcja IGF-1 rozwinięta
-    usuwanieOstatniegoWWizycie: false // C3, decyzja 11 A (2026-12-04): usunięcie do pustej listy w otwartej wizycie — nieaktywne z powodem
+    // C3, decyzja 11 A (2026-12-04): usunięcie do pustej listy w otwartej wizycie — false: nieaktywne z powodem. Od
+    // P-GH-PUSTA-LISTA-WIZYTA (2026-12-08; krok 2 decyzji o ostatnim punkcie) zapis wizyty utrwala pustą listę — true:
+    // usunięcie jedynego punktu działa jak usunięcie każdego innego (zapis wizyty, porównanie zapisanego wiersza z listą Karty).
+    usuwanieOstatniegoWWizycie: true,
+    // R-01 (zasady dokumentacji medycznej, decyzja właściciela 2026-12-07; docs/clinical/EDM_AGENT_GUIDE.md § 2 pkt 1): punkty
+    // dodaje się, poprawia i usuwa tylko w rozpoczętej albo edytowanej wizycie. Bez otwartej wizyty („Tylko odczyt”) lista bez
+    // „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” i bez notki (makieta etapu 3, plansza E4). Kanał „poprawka”
+    // zostaje w kodzie, nieosiągalny z interfejsu (decyzja 3 A z 2026-12-07); true — zachowanie raty 3 (testy tego kanału).
+    zmianyPozaWizyta: false,
+    // R-02 (decyzja właściciela 2026-12-08; EDM_AGENT_GUIDE § 2): w otwartej wizycie punkt z wcześniejszej wizyty (jego id jest
+    // na liście innej zapisanej wizyty pacjenta) unieważnia się z wymaganą przyczyną zapisaną raz w Notatkach; punkt z tej
+    // wizyty — „Usuń punkt” jak dotąd. false — każdy punkt usuwany jak w kroku 2 (wariant testów mechanizmu usuwania).
+    uniewaznianieWczesniejszych: true,
+    // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy): jedynym punktem listy jest Włączenie
+    // z miesiąca wieku pomiaru wizyty albo późniejsze — każdy punkt wsteczny wypadłby przed nim.
+    blokadaWstecznegoPrzedWlaczeniem: true,
+    // Decyzje L 1–12 (2026-12-11; makieta etapu 4c, L1–L3): pacjent bez punktów — drugi przycisk „Kontynuuj leczenie z tej
+    // wizyty” (pierwszy punkt jako Kontynuacja z pomiarem tej wizyty), a w liście, dopóki bieżący kurs nie ma Włączenia i jest
+    // „Dodaj punkt wsteczny”, linia TEKSTY.kursBezWlaczenia. Żaden punkt nie zmienia rodzaju (L 6). false — jak przed L.
+    pierwszyPunktKontynuacja: true
   });
   var KROTKO = Object.freeze({ start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' });
   var RODZAJE = ['start', 'continue', 'end'];
@@ -352,6 +440,14 @@
   }
   // Liczba z jednostką w komórce listy w jednej linii („149,0 cm”, „0,9 mg/d”); wiersz łamie się tylko przy „ · ”. Sam widok.
   function bezLamania(tekst) { return String(tekst).replace(/(\d) (?=[^\s\d·—])/g, '$1 '); }
+  // Ostatni kurs listy (ghKursy) bez punktu „Włączenie leczenia” — pierwszy punkt zapisany jako Kontynuacja (L 4).
+  function kursBezWlaczenia(lista) {
+    var z = zal(), kursy;
+    if (!z.G || typeof z.G.ghKursy !== 'function') return false;
+    try { kursy = z.G.ghKursy(obiekty(lista)); } catch (e) { return false; }
+    var ost = kursy.length ? kursy[kursy.length - 1] : null;
+    return !!ost && !(ost.punkty || []).some(function (p) { return p && p.type === 'start'; });
+  }
   function leczony(lista) {
     return obiekty(lista).some(function (p) { return RODZAJE.indexOf(p.type) >= 0; });
   }
@@ -364,6 +460,32 @@
       .map(function (x) { x.m = wiekM(x.p); x.r = Object.prototype.hasOwnProperty.call(RANGA_LISTY, x.p.type) ? RANGA_LISTY[x.p.type] : 3; return x; })
       .sort(function (a, b) { return (b.m > 0) - (a.m > 0) || b.m - a.m || a.r - b.r || a.i - b.i; })
       .map(function (x) { return x.p; });
+  }
+
+  // P-GH-WSKAZNIKI, 4c-3 (decyzje właściciela 2026-12-10, 5–6; makieta S3, S6): dopiski wiersza listy — preparat, gdy kurs
+  // punktu ma więcej niż jeden preparat, i wiek kostny punktu, gdy wpisany. Kursy jak we wskaźnikach Karty
+  // (VildaGhWskazniki.grupyKursow: reguła kursów, punkty spoza kursów jak w monitorze); bez modułu — cała lista jako jeden kurs.
+  // Zwraca Map punkt → true, gdy jego kurs ma więcej niż jeden preparat.
+  function wielePreparatow(lista) {
+    var mapa = new Map(), grupy = null;
+    var punkty = (Array.isArray(lista) ? lista : []).filter(function (p) { return Object(p) === p; });
+    try {
+      var W = w.VildaGhWskazniki, TA = w.VildaTrajectoryAnalysis;
+      if (W && typeof W.grupyKursow === 'function') grupy = W.grupyKursow(punkty, TA && typeof TA.ghKursy === 'function' ? TA.ghKursy : null).grupy;
+    } catch (e) { grupy = null; }
+    if (!Array.isArray(grupy)) grupy = [{ punkty: punkty }];
+    grupy.forEach(function (g) {
+      var leki = {}, pk = Array.isArray(g && g.punkty) ? g.punkty : [];
+      pk.forEach(function (p) { if (Object(p) === p && !pustePole(p.drug)) leki[String(p.drug).trim()] = true; });
+      var wiele = Object.keys(leki).length > 1;
+      pk.forEach(function (p) { mapa.set(p, wiele); });
+    });
+    return mapa;
+  }
+  function dopiskiWiersza(p, wiele) {
+    var bk = p && p.boneAge != null && String(p.boneAge).trim() !== '' ? Number(p.boneAge) : NaN;
+    return { preparat: wiele && p && !pustePole(p.drug) ? String(p.drug).trim() : '',
+      wiekKostny: isFinite(bk) && bk > 0 ? TEKSTY.wiekKostnyPunktu(miara(bk)) : '' };
   }
 
   function wierszListy(p) {
@@ -406,7 +528,20 @@
   // dawka = VildaGhPunkty.podawanaZPunktu (null — pole puste, gdy schematu nie da się przenieść). Włączenie: dawka pusta
   // (decyzja 3); przy wznowieniu program i preparat ostatniego punktu poprzedniego kursu, u pacjenta bez punktów —
   // pierwszy program z danych i jego preparat domyślny.
-  function domyslneFormularza(lista, typ) {
+  // Etap 3 (E3, decyzja właściciela 2026-12-06): Kontynuacja bierze program, preparat i dawkę podawaną z obliczenia tej
+  // wizyty (blok „Dawka i wydanie leku” albo karta DocPro — getVisitGhCalculation), gdy program i preparat są w danych,
+  // a schemat obliczenia jest schematem preparatu; dawka — VildaGhWydanie.podawanaZObliczenia (ta sama jednostka co
+  // podawanaZPunktu). Bez obliczenia albo bez modułu kalkulatora — jak dotąd (ostatni punkt kursu).
+  function zObliczenia(o, P, z) {
+    var Wy = w.VildaGhWydanie;
+    if (!o || typeof o !== 'object' || o.version !== 1 || !Wy || typeof Wy.podawanaZObliczenia !== 'function') return null;
+    if (!P.some(function (x) { return x.kod === o.program; }) || z.Z.preparatyProgramu(z.D, o.program).indexOf(o.drug) < 0) return null;
+    var r = z.E && typeof z.E.preparat === 'function' ? z.E.preparat(o.drug) : null;
+    if (!r || r.schemat !== o.schedule) return null;
+    var podawana = Wy.podawanaZObliczenia(o);
+    return podawana == null ? null : { program: o.program, preparat: o.drug, podawana: podawana };
+  }
+  function domyslneFormularza(lista, typ, obliczenie) {
     var z = zal(), L = obiekty(lista), P = z.D && Array.isArray(z.D.programy) ? z.D.programy : [];
     var kursy = z.G.ghKursy(L), ost = kursy.length ? kursy[kursy.length - 1] : null;
     var ostatni = ostatniKursu(L, ost);
@@ -416,8 +551,17 @@
     var preparat = ostatni && leki.indexOf(ostatni.drug) >= 0 ? ostatni.drug
       : (dane && leki.indexOf(dane.preparatDomyslny) >= 0 ? dane.preparatDomyslny : (leki[0] || ''));
     var podawana = typ === 'start' || !ostatni ? null : z.A.podawanaZPunktu(ostatni, preparat);
+    var zw = typ === 'continue' ? zObliczenia(obliczenie, P, z) : null;
+    if (zw) return { program: zw.program, preparat: zw.preparat, podawana: zw.podawana, ostatni: ostatni, powodPustej: null, zObliczenia: true };
     return { program: prog, preparat: preparat, podawana: podawana, ostatni: typ === 'start' ? null : ostatni,
       powodPustej: typ !== 'start' && ostatni && podawana == null ? TEKSTY.innySchemat : null };
+  }
+  // Obliczenie dawki zapisane w otwartej wizycie (albo czekające na zapis) — null, gdy go nie ma.
+  function obliczenieWizyty() {
+    try {
+      var X = w.VildaDataImportExport, o = X && typeof X.getVisitGhCalculation === 'function' ? X.getVisitGhCalculation() : null;
+      return o && o.version === 1 ? o : null;
+    } catch (e) { return null; }
   }
 
   // Pomiar wizyty ze zrzutu formularza (captureCurrentUserDataReadOnly): wiek, wzrost, masa i wiek kostny TEJ wizyty
@@ -462,17 +606,33 @@
     // uszkodzonych wpisów (stan 2); ten sam napis trafia do aria-describedby „Edytuj” i do ostrzeżenia nad tabelą.
     else if (wynik.powtorzoneId) wynik.edycjaWierszy = { aktywne: false, powod: TEKSTY.powtorzoneId + zal().Z.TEKSTY.naprawa };
     else wynik.edycjaWierszy = { aktywne: true, powod: null };
-    // C3 (sonda K0): w otwartej wizycie usunięcie, po którym lista byłaby pusta, nie utrwala się — nieaktywne z powodem.
+    // C3 (sonda K0): w otwartej wizycie usunięcie, po którym lista byłaby pusta, nie utrwalało się — przy
+    // DECYZJE.usuwanieOstatniegoWWizycie = false nieaktywne z powodem (od P-GH-PUSTA-LISTA-WIZYTA przełącznik jest true).
     if (wynik.edycjaWierszy.aktywne && zm.kanal === 'wizyta' && !DECYZJE.usuwanieOstatniegoWWizycie && obiekty(L).length === 1) {
       wynik.usuwanie = { aktywne: false, powod: TEKSTY.ostatniWWizycie };
     } else wynik.usuwanie = { aktywne: wynik.edycjaWierszy.aktywne, powod: wynik.edycjaWierszy.powod };
+    // Krok 3 (prośba właściciela 2026-12-08, wariant węższy): „Dodaj punkt wsteczny” — stan zmian; w otwartej wizycie przy
+    // jedynym Włączeniu z miesiąca wieku pomiaru wizyty albo późniejszym — nieaktywny z powodem TEKSTY.wstecznyPrzedWlaczeniem.
+    wynik.wsteczny = { aktywne: zm.zmiany.aktywne, powod: zm.zmiany.aktywne ? null : zm.zmiany.powod };
+    if (zm.zmiany.aktywne && zm.kanal === 'wizyta' && DECYZJE.blokadaWstecznegoPrzedWlaczeniem && jedyneWlaczenieWizyty(L, we.pomiar)) {
+      wynik.wsteczny = { aktywne: false, powod: TEKSTY.wstecznyPrzedWlaczeniem };
+    }
     return wynik;
+  }
+  // Jedynym punktem listy jest Włączenie z miesiąca wieku pomiaru wizyty albo późniejsze (wiek pomiaru z formularza — także
+  // przy pomiarze bez wzrostu albo masy). Jedyne Włączenie z wcześniejszego miesiąca — false: między nim a dziś mogą być
+  // prawdziwe Kontynuacje (makieta, notka „Blokada punktu wstecznego”).
+  function jedyneWlaczenieWizyty(lista, pm) {
+    var P = obiekty(lista);
+    if (P.length !== 1 || P[0].type !== 'start' || !pm || pm.lata == null || !isFinite(pm.lata)) return false;
+    var wiek = Math.round(pm.lata * 12 + (Number(pm.miesiace) || 0)), m = wiekM(P[0]);
+    return wiek > 0 && m > 0 && m >= wiek;
   }
   function stanPrzycisku(we) {
     var z = zal(), L = we.lista, A = z.A;
     var start = !leczony(L);
     var wynik = { wiersz: 0, rodzaj: start ? 'start' : 'lista', aktywny: false, powod: null, oczekiwanie: false,
-      zapisywanie: false, uszkodzone: 0, zajety: false };
+      zapisywanie: false, uszkodzone: 0, zajety: false, bezPrzycisku: false };
     function stop(wiersz, powod) { wynik.wiersz = wiersz; wynik.powod = powod || null; return wynik; }
     if (!we.gotowe) return stop(1, TEKSTY.brakModulow);
     var n = A.uszkodzone(L).length;
@@ -484,6 +644,8 @@
     if (!we.wiazanie) {
       var akcje = we.akcje || {}, edycja = !!(akcje.edit && akcje.edit.enabled && we.pokazanaNajnowsza);
       if (start) return stop(5, edycja ? TEKSTY.bezWizytyStart : TEKSTY.bezWizytyStartNowa);
+      // R-01 (2026-12-07): lista bez otwartej wizyty — bez przycisku „Dodaj punkt z tej wizyty” i bez notki (plansza E4).
+      if (!DECYZJE.zmianyPozaWizyta) { wynik.bezPrzycisku = true; return stop(5, null); }
       // Notka R5: zdanie raty 2 i — według wersji pokazanej — drugie zdanie o punkcie wstecznym i edycji (rata 3).
       return stop(5, stanOdczytu(we, edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa).powod);
     }
@@ -498,7 +660,11 @@
     var pm = we.pomiar;
     if (!pm || !pm.gotowy) return stop(9, TEKSTY.pomiarNiegotowy);
     if (!pm.kompletny) return stop(9, TEKSTY.pomiarBrak);
-    if (z.Z.zajetyMiesiac(L, pm.wiekMies)) { wynik.zajety = true; return stop(10, TEKSTY.zajety); }
+    if (z.Z.zajetyMiesiac(L, pm.wiekMies)) {
+      // V (makieta V3 p. 3): „Ta wizyta ma już punkt…” tylko, gdy miesiąc zajmuje punkt dodany w tej wizycie (we.taWizyta).
+      wynik.zajety = true;
+      return stop(10, we.taWizyta && we.taWizyta.stan === 'ok' && we.taWizyta.id != null ? TEKSTY.zajety : TEKSTY.zajetyWczesniej);
+    }
     var r = rodzajeKroku1(L, pm.wiekMies);
     if (!RODZAJE.some(function (t) { return r[t].ok; })) return stop(11, z.Z.TEKSTY.przerwa);
     wynik.aktywny = true;
@@ -544,6 +710,8 @@
     if (we.prezentacja !== 'gabinet' && !DECYZJE.zmianyWKarcieWOknie) return nie(TEKSTY.wOknie);
     if (we.zajeta && (!we.wiazanie || we.wiazanie.blocked)) return nie(null, true);
     if (!we.wiazanie) {
+      // R-01 (2026-12-07): bez otwartej wizyty żadnych zmian listy — wsteczny i „Edytuj” niewidoczne.
+      if (!DECYZJE.zmianyPozaWizyta) { zmiany.widoczne = false; return out; }
       var akcje = we.akcje || {}, edycja = !!(akcje.edit && akcje.edit.enabled && we.pokazanaNajnowsza);
       var o = stanOdczytu(we, edycja ? TEKSTY.bezWizyty : TEKSTY.bezWizytyNowa);
       out.podstanOdczytu = o.podstan;
@@ -579,14 +747,16 @@
     if (!ok) return { stan: 'blad', tekst: TEKSTY.bladWizyty };
     var dawka = w.VildaGhDawka.opisDawkiPunktu(punkt).dawka;
     return { stan: 'ok', tekst: TEKSTY.zapisano(w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[punkt.type] || 'punkt', wiekPunktu(punkt),
-      dawka && dawka !== '—' ? dawka : '') + (tryb === 'new' ? TEKSTY.przelicza : TEKSTY.przeliczone) };
+      dawka && dawka !== '—' ? dawka : '') + (tryb === 'new' && !DECYZJE.przeliczanieOdRazu ? TEKSTY.przelicza : TEKSTY.przeliczone) };
   }
 
-  // Punkt „ta wizyta” (miesiąc wieku pomiaru) z innym wzrostem lub masą niż pomiar wizyty (Q8).
-  function rozniSiePomiarem(lista, pm) {
-    if (!pm || !pm.kompletny) return false;
+  // Punkt „ta wizyta” z innym wzrostem lub masą niż pomiar wizyty (Q8). V (decyzja właściciela 2026-12-10, makieta V3
+  // p. 2): tylko punkt dodany w tej wizycie (idTej — punktDodanyWWizycie) z miesiąca wieku pomiaru; bez pewnego powiązania
+  // (idTej null) — bez ostrzeżenia: inny pomiar kilka tygodni po wcześniejszej wizycie to nie błąd tamtej wizyty.
+  function rozniSiePomiarem(lista, pm, idTej) {
+    if (!pm || !pm.kompletny || idTej == null) return false;
     return obiekty(lista).some(function (p) {
-      return wiekM(p) === pm.wiekMies && (Number(p.height) !== pm.wzrost || Number(p.weight) !== pm.masa);
+      return String(p.id) === String(idTej) && wiekM(p) === pm.wiekMies && (Number(p.height) !== pm.wzrost || Number(p.weight) !== pm.masa);
     });
   }
 
@@ -1174,8 +1344,9 @@
   }
   // Usunięcie punktu (projekt raty 3, sekcja 5.4): uszkodzone → odcisk (gdy punkt jest jeden) → sprawdzUsuniecie (brak,
   // powtórzone id, reguła zmiany; teksty P-7, P-8) → lista „po” = usun(lista, id). opcje.kanal 'wizyta': usunięcie, po
-  // którym lista byłaby pusta — odmowa odmowyUsuniecia.ostatniWWizycie (sonda K0, C3: w otwartej wizycie nie utrwala się;
-  // decyzja 11 A; powód nieaktywnego „Usuń punkt” w oknie — TEKSTY.ostatniWWizycie, stanDzialan). Każda odmowa — „Nie usunięto:”.
+  // którym lista byłaby pusta — przy DECYZJE.usuwanieOstatniegoWWizycie = false odmowa odmowyUsuniecia.ostatniWWizycie (sonda
+  // K0, C3: w otwartej wizycie nie utrwalało się; decyzja 11 A; powód nieaktywnego „Usuń punkt” w oknie —
+  // TEKSTY.ostatniWWizycie, stanDzialan). Od P-GH-PUSTA-LISTA-WIZYTA przełącznik jest true. Każda odmowa — „Nie usunięto:”.
   // Wynik { ok, punkt (usunięty), lista } albo odmowa.
   function ocenUsuniecia(lista, id, odcisk, opcje) {
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [], o = opcje || {};
@@ -1183,13 +1354,136 @@
     if (n) return odmowaOkna('uszkodzone', naUsuniecie(A.komunikatyUszkodzonych(n).tresc + z.Z.TEKSTY.naprawa));
     var ps = punktyOId(L, id);
     if (ps.length === 1 && odciskPunktu(ps[0]) !== odcisk) return odmowaOkna('punkt-zmieniony', naUsuniecie(TEKSTY.punktZmieniony));
+    // R-02 (krok 3): w otwartej wizycie punktu z wcześniejszej wizyty się nie usuwa — unieważnia (opcje.wczesniejsze —
+    // wczesniejszePunkty zapisanych wizyt pacjenta; bez nich bez tej odmowy).
+    if (o.kanal === 'wizyta' && DECYZJE.uniewaznianieWczesniejszych && Array.isArray(o.wczesniejsze)
+      && o.wczesniejsze.indexOf(String(id)) >= 0) return odmowaOkna('wczesniejszy', TEKSTY.usuniecieWczesniejszego);
     var r = A.sprawdzUsuniecie(L, id);
-    if (!r.ok) return odmowaOkna(r.kod, wariantUsuniecia(r.komunikat));
+    if (!r.ok) return odmowaOkna(r.kod, o.kanal === 'uniewaznienie' ? r.komunikat : wariantUsuniecia(r.komunikat));
     var po = A.usun(L, id);
     if (o.kanal === 'wizyta' && !DECYZJE.usuwanieOstatniegoWWizycie && !obiekty(po).length) {
       return odmowaOkna('ostatni-w-wizycie', TEKSTY.odmowyUsuniecia.ostatniWWizycie);
     }
     return { ok: true, punkt: ps[0], lista: po };
+  }
+
+  // ---------- krok 3: unieważnienie punktu z wcześniejszej wizyty (R-02; funkcje czyste) ----------
+  // Bez nowych reguł klinicznych: lista „po” unieważnieniu to lista po usunięciu tego punktu (te same reguły kursów —
+  // VildaGhPunkty.sprawdzUsuniecie, ta sama kopia pomiaru 10 A — decyzja A). Ślad: notatka kategorii „Leczenie” zapisana raz
+  // (VildaVault.savePatientNoteOnce, id z wizyty i punktu — ponowienie nie zrobi drugiej notatki, decyzja D), z trzema
+  // liniami dla lekarza i linią-znacznikiem (JSON) z kopią punktu — z niej lista rysuje wiersz przekreślony.
+
+  var PRZYCZYNY = ['omylkowy', 'zdublowany', 'inna'];
+  var PREFIKS_NOTATKI = 'gh-uniewaznienie-', ZNACZNIK_NOTATKI = 'vildaGhUniewaznienie', OPIS_MAX = 300;
+  var PRZEDROSTEK_UNIEWAZNIENIA = 'Nie unieważniono:';
+  // Identyfikatory (String(id)) punktów z list ghTherapyPoints zapisanych wizyt pacjenta pid innych niż visitId (otwarta
+  // wizyta: nowa albo edytowana). Wiersz obcy, w koszu i sama tożsamość — pomijane (jak wierszeHistorii). Punkt, którego id
+  // nie ma na żadnej z nich, dodano w tej wizycie.
+  function wczesniejszePunkty(wizyty, pid, visitId) {
+    var byly = Object.create(null), wynik = [];
+    (Array.isArray(wizyty) ? wizyty : []).forEach(function (row) {
+      if (!wierszPacjenta(row, pid) || row.visitId === visitId || row.deletedAtISO || row.payload._visitTrashGroup
+        || row.payload._visitPatientIdentityOnly === true || !Array.isArray(row.payload.ghTherapyPoints)) return;
+      obiekty(row.payload.ghTherapyPoints).forEach(function (p) {
+        var k = String(p.id);
+        if (!byly['#' + k]) { byly['#' + k] = true; wynik.push(k); }
+      });
+    });
+    return wynik;
+  }
+  // V (decyzje właściciela 2026-12-10, makieta V1–V3): punkt „ta wizyta” — dodany w tej wizycie (jego id nie ma na liście
+  // żadnej wizyty pacjenta zapisanej przed nią) i z miesiąca wieku jej pomiaru (wiekMies). Przed nią (V3 p. 4) — wizyty inne
+  // niż visitId z datą pomiaru (dataPomiaruWizyty) nie późniejszą niż dataISO tej wizyty albo bez daty pomiaru; ten sam dzień
+  // liczy się jako wcześniej. Wizyty zapisane później (w „Tylko odczyt” i w edycji starszej wizyty) też mają ten punkt na
+  // liście, więc się nie liczą. Bez daty tej wizyty — każda inna wizyta. Zwraca String(id) albo null (żaden punkt albo więcej
+  // niż jeden w tym miesiącu, punkt bez id).
+  function punktDodanyWWizycie(wizyty, pid, visitId, dataISO, lista, wiekMies) {
+    if (!(wiekMies > 0)) return null;
+    var data = dzien(typeof dataISO === 'string' ? dataISO.slice(0, 10) : null);
+    var przed = (Array.isArray(wizyty) ? wizyty : []).filter(function (row) {
+      if (!data || !wierszPacjenta(row, pid)) return true;
+      var dp = dataPomiaruWizyty(row);
+      return !dp || dp <= data;
+    });
+    var byly = Object.create(null);
+    wczesniejszePunkty(przed, pid, visitId).forEach(function (k) { byly['#' + k] = true; });
+    var kandydaci = obiekty(lista).filter(function (p) { return wiekM(p) === wiekMies; });
+    if (kandydaci.length !== 1 || kandydaci[0].id == null || kandydaci[0].id === '') return null;
+    var id = String(kandydaci[0].id);
+    return byly['#' + id] ? null : id;
+  }
+  // Unieważnienie (projekt jak ocenUsuniecia): uszkodzone → odcisk → sprawdzUsuniecie (reguła kursów) → lista „po” = usun.
+  // Bez odmowy „ostatni w wizycie” i bez zdania P-8 o DocPro (tam punktu z wcześniejszej wizyty się nie usuwa). Każda
+  // odmowa — „Nie unieważniono:”.
+  function ocenUniewaznienia(lista, id, odcisk) {
+    var r = ocenUsuniecia(lista, id, odcisk, { kanal: 'uniewaznienie' });
+    if (!r.ok) r.komunikat = r.kod === 'kurs-bez-wlaczenia' ? TEKSTY.odmowyUniewaznienia.kursBezWlaczenia : tekstUniewaznienia(r.komunikat);
+    return r;
+  }
+  function tekstUniewaznienia(tekst) {
+    if (typeof tekst === 'string' && tekst.indexOf(PRZEDROSTEK_UNIEWAZNIENIA) === 0) return tekst;
+    var t = tekstUsuniecia(tekst), A = zal().A, zdanie = A && A.KOMUNIKATY ? ' ' + A.KOMUNIKATY.kursZamknietyUsuniecie : null;
+    if (zdanie && t.slice(-zdanie.length) === zdanie) t = t.slice(0, -zdanie.length);
+    return t.indexOf(PRZEDROSTEK_USUNIECIA) === 0 ? PRZEDROSTEK_UNIEWAZNIENIA + t.slice(PRZEDROSTEK_USUNIECIA.length) : t;
+  }
+  // Przyczyna z pól paska: { przyczyna, opis } → poprawna { ok, przyczyna, opis } albo odmowa (pole do aria-invalid).
+  function ocenPrzyczyne(wybor) {
+    var x = wybor || {}, p = PRZYCZYNY.indexOf(x.przyczyna) >= 0 ? x.przyczyna : null;
+    var opis = typeof x.opis === 'string' ? x.opis.replace(/\s+/g, ' ').trim().slice(0, OPIS_MAX) : '';
+    if (!p) return odmowaOkna('przyczyna', TEKSTY.odmowyUniewaznienia.przyczyna, ['przyczyna']);
+    if (p === 'inna' && !opis) return odmowaOkna('opis', TEKSTY.odmowyUniewaznienia.opis, ['opis']);
+    return { ok: true, przyczyna: p, opis: p === 'inna' ? opis : '' };
+  }
+  function idNotatkiUniewaznienia(visitId, pointId) {
+    function bezpieczny(x) { return String(x).replace(/[^A-Za-z0-9_.-]/g, '_'); }
+    return PREFIKS_NOTATKI + bezpieczny(visitId) + '-' + bezpieczny(pointId);
+  }
+  // Tekst przyczyny: „Inna przyczyna” — opis lekarza, inne — nazwa przyczyny (lista, U3/T2).
+  function tekstPrzyczyny(przyczyna, opis) { return przyczyna === 'inna' && opis ? opis : TEKSTY.przyczyny[przyczyna]; }
+  // Notatka unieważnienia (U4) dla savePatientNoteOnce: punkt — punkt świeżej listy; przyczyna — ocenPrzyczyne; k — { pid,
+  // visitId (otwarta wizyta), dataISO (data tej wizyty) }. Treść deterministyczna (ponowienie = ta sama treść).
+  function notatkaUniewaznienia(punkt, przyczyna, k) {
+    var p = punkt, wl = wierszListy(p), wiek = wiekPunktu(p), data = dataTekstu(k.dataISO);
+    var dawka = wl.dawka && wl.dawka !== '—' ? wl.dawka + (wl.naKg && wl.naKg !== '—' ? ' (' + wl.naKg + ')' : '') : null;
+    var leczenie = [pustePole(p.drug) ? null : String(p.drug), dawka, pustePole(p.program) ? null : 'program ' + p.program]
+      .filter(function (x) { return x; }).join(', ');
+    var linia1 = nazwaRodzaju(p) + ', ' + wiek + (leczenie ? ': ' + leczenie : '') + (wl.pomiar !== '—' ? '; pomiar ' + wl.pomiar : '');
+    var linia2 = 'Przyczyna: ' + TEKSTY.przyczyny[przyczyna.przyczyna] + (przyczyna.opis ? ' — ' + przyczyna.opis : '');
+    var znacznik = { visitId: String(k.visitId), pointId: String(p.id), dataISO: k.dataISO, przyczyna: przyczyna.przyczyna,
+      opis: przyczyna.opis || '', punkt: kopiaDanych(p) };
+    var json = JSON.stringify(Object.assign({}, (function () { var x = {}; x[ZNACZNIK_NOTATKI] = 1; return x; })(), znacznik));
+    return { id: idNotatkiUniewaznienia(k.visitId, p.id), patientId: k.pid, category: 'treatment', title: TEKSTY.notatkaTytul(wiek),
+      body: [zKropka(linia1), /[.!?…]$/.test(linia2) ? linia2 : linia2 + '.', TEKSTY.notatkaWizyta(data), json].join('\n'),
+      clinicalDateISO: k.dataISO };
+  }
+  // Wpis unieważnienia z notatki (listPatientNotesForPatient): id z przedrostkiem i ostatnia linia-znacznik z kopią punktu.
+  // Inna notatka albo uszkodzony znacznik — null.
+  function odczytajUniewaznienie(note) {
+    if (Object(note) !== note || typeof note.id !== 'string' || note.id.indexOf(PREFIKS_NOTATKI) !== 0 || typeof note.body !== 'string') return null;
+    var linie = note.body.split('\n'), x;
+    try { x = JSON.parse(linie[linie.length - 1]); } catch (e) { return null; }
+    if (Object(x) !== x || x[ZNACZNIK_NOTATKI] !== 1 || typeof x.pointId !== 'string' || Object(x.punkt) !== x.punkt
+      || String(x.punkt.id) !== x.pointId || PRZYCZYNY.indexOf(x.przyczyna) < 0 || !dzien(x.dataISO)) return null;
+    return { noteId: note.id, patientId: note.patientId, visitId: typeof x.visitId === 'string' ? x.visitId : null,
+      pointId: x.pointId, dataISO: x.dataISO, przyczyna: x.przyczyna, opis: typeof x.opis === 'string' ? x.opis : '', punkt: x.punkt };
+  }
+  // Wiersze przekreślone listy: wpisy (odczytajUniewaznienie) pacjenta pid, których punktu nie ma na liście; doDnia — data
+  // pokazanej wizyty ('RRRR-MM-DD'): wpisy późniejsze pomijane (starsza wizyta nie pokazuje późniejszych unieważnień).
+  // Jeden wiersz na punkt — najnowsze unieważnienie (punkt może wrócić, gdy wizyta z unieważnieniem trafi do Kosza — decyzja C
+  // — i zostać unieważniony ponownie).
+  function uniewaznioneNaLiscie(wpisy, lista, pid, doDnia) {
+    var na = Object.create(null), byly = Object.create(null);
+    obiekty(lista).forEach(function (p) { na['#' + String(p.id)] = true; });
+    return (Array.isArray(wpisy) ? wpisy : []).filter(function (x) {
+      return x && x.patientId === pid && !na['#' + x.pointId] && (!dzien(doDnia) || x.dataISO <= doDnia);
+    }).sort(function (a, b) { return b.dataISO.localeCompare(a.dataISO) || a.noteId.localeCompare(b.noteId); })
+      .filter(function (x) { if (byly['#' + x.pointId]) return false; byly['#' + x.pointId] = true; return true; });
+  }
+  // Treść notatki bez linii-znacznika (Notatki pokazują trzy linie; ta sama reguła w vilda_auth_ui.js).
+  function trescNotatkiUniewaznienia(note) {
+    if (!odczytajUniewaznienie(note)) return note && typeof note.body === 'string' ? note.body : '';
+    var linie = note.body.split('\n');
+    return linie.slice(0, -1).join('\n');
   }
 
   // Wiersz sejfu i jego payload.visit należą do pacjenta pid — ta sama reguła co belongs w
@@ -1240,11 +1534,17 @@
     var op = Object(operacja) === operacja ? operacja : {};
     if (op.rodzaj === 'wsteczny') return ocenWstecznego(L, op.pomiar, op.wybor, op.dane);
     if (op.rodzaj === 'edycja') return ocenEdycji(L, op.id, op.odcisk, op.pomiar, op.wybor, op.dane);
-    if (op.rodzaj === 'usuniecie') return ocenUsuniecia(L, op.id, op.odcisk, { kanal: kanal });
+    if (op.rodzaj === 'usuniecie') return ocenUsuniecia(L, op.id, op.odcisk, { kanal: kanal, wczesniejsze: op.wczesniejsze });
+    // Krok 3: unieważnienie tylko w otwartej wizycie (kanał „wizyta”) — lista „po” jak po usunięciu (ocenUniewaznienia).
+    if (op.rodzaj === 'uniewaznienie' && kanal === 'wizyta') return ocenUniewaznienia(L, op.id, op.odcisk);
     return odmowaOkna('operacja', TEKSTY.poprawkaBlad);
   }
   // Wpis zmiany w oknie i komunikacie (komunikatPoZmianie) dla rodzaju operacji okna.
-  function rodzajZmiany(rodzaj) { return rodzaj === 'wsteczny' ? 'dodano' : (rodzaj === 'edycja' ? 'zmieniono' : 'usunieto'); }
+  function rodzajZmiany(rodzaj) {
+    return rodzaj === 'wsteczny' ? 'dodano' : (rodzaj === 'edycja' ? 'zmieniono' : (rodzaj === 'uniewaznienie' ? 'uniewazniono' : 'usunieto'));
+  }
+  // Rodzaj zmiany LISTY (punktyZmiany, kopie pomiaru 10 A, rejestr własnych zmian): unieważnienie zmienia listę jak usunięcie.
+  function rodzajListy(rodzaj) { return rodzaj === 'uniewaznienie' ? 'usuniecie' : rodzaj; }
   function zbudujPoprawke(row, pid, operacja, opcje) {
     if (!wierszPacjenta(row, pid)) return { ok: false, kod: 'obcy' };
     var o = opcje || {}, op = Object(operacja) === operacja ? operacja : {};
@@ -1367,11 +1667,12 @@
     });
   }
 
-  // Komunikat w bloku po zmianie listy (decyzja 5): zmiany [{ rodzaj: 'dodano'|'zmieniono'|'usunieto', punkt }] w kolejności.
+  // Komunikat w bloku po zmianie listy (decyzja 5): zmiany [{ rodzaj: 'dodano'|'zmieniono'|'usunieto'|'uniewazniono', punkt }]
+  // w kolejności (unieważnienie — krok 3: TEKSTY.uniewazniono, błąd zapisu wizyty — bladWizytyUniewaznienie).
   // Jedno dodanie — tekst raty 2 (komunikatPoZapisie); edycja — zapisanoZmiany; usunięcie — usunieto; kilka dodań
   // („Zapisz i dodaj kolejny”) — zapisanoKilka z ostatnim punktem; inna mieszanka — tekst ostatniej zmiany. Zakończenie:
-  // nowa wizyta (tryb 'new') — „Wskaźniki przeliczą się po zakończeniu wizyty.”, edycja wizyty i „Tylko odczyt” ('browse',
-  // po przeładowaniu wizyty) — „Wskaźniki przeliczone.”. ok = false: w otwartej wizycie — błąd zapisu wizyty według rodzaju
+  // „Wskaźniki przeliczone.” (nowa wizyta od 4c-3, DECYZJE.przeliczanieOdRazu; bez niego — „Wskaźniki przeliczą się po
+  // zakończeniu wizyty.”), edycja wizyty i „Tylko odczyt” ('browse', po przeładowaniu wizyty) — „Wskaźniki przeliczone.”. ok = false: w otwartej wizycie — błąd zapisu wizyty według rodzaju
   // jedynej zmiany, po kilku zmianach — bladWizytyKilka (KR-10); w „Tylko odczyt” — poprawka zapisana,
   // widok nieodświeżony. Bez zmian — null.
   function komunikatPoZmianie(zmiany, tryb, ok) {
@@ -1382,19 +1683,21 @@
       if (tryb === 'browse') return { stan: 'blad', tekst: TEKSTY.poprawkaBezOdswiezenia };
       if (lista.length > 1) return { stan: 'blad', tekst: TEKSTY.bladWizytyKilka };
       return { stan: 'blad', tekst: ost.rodzaj === 'zmieniono' ? TEKSTY.bladWizytyZmiana
-        : (ost.rodzaj === 'usunieto' ? TEKSTY.bladWizytyUsuniecie : TEKSTY.bladWizyty) };
+        : (ost.rodzaj === 'usunieto' ? TEKSTY.bladWizytyUsuniecie
+          : (ost.rodzaj === 'uniewazniono' ? TEKSTY.bladWizytyUniewaznienie : TEKSTY.bladWizyty)) };
     }
-    var p = ost.punkt, sufiks = tryb === 'new' ? TEKSTY.przelicza : TEKSTY.przeliczone;
+    var p = ost.punkt, sufiks = tryb === 'new' && !DECYZJE.przeliczanieOdRazu ? TEKSTY.przelicza : TEKSTY.przeliczone;
     if (lista.length > 1 && lista.every(function (x) { return x.rodzaj === 'dodano'; })) {
       return { stan: 'ok', tekst: TEKSTY.zapisanoKilka(lista.length, nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
     }
     if (ost.rodzaj === 'zmieniono') return { stan: 'ok', tekst: TEKSTY.zapisanoZmiany(nazwaRodzaju(p), wiekPunktu(p), dawkaTekstu(p)) + sufiks };
     if (ost.rodzaj === 'usunieto') return { stan: 'ok', tekst: TEKSTY.usunieto(nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
+    if (ost.rodzaj === 'uniewazniono') return { stan: 'ok', tekst: TEKSTY.uniewazniono(nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
     return komunikatPoZapisie(p, tryb, true);
   }
 
-  // Potwierdzenie usunięcia (R11): nazwa i wiek ZAPISANEGO punktu; w nowej wizycie (decyzja P-5) — „…przeliczą się
-  // po zakończeniu wizyty.”, poza nią R11 dosłownie. kopia — z punktem zniknie też kopia jego pomiaru w historii pomiarów
+  // Potwierdzenie usunięcia (R11): nazwa i wiek ZAPISANEGO punktu; R11 dosłownie („…zostaną przeliczone.”), od 4c-3 także
+  // w nowej wizycie (decyzja P-5 przy DECYZJE.potwierdzenieNowejWizyty — „…przeliczą się po zakończeniu wizyty.”). kopia — z punktem zniknie też kopia jego pomiaru w historii pomiarów
   // (10 A; liczone przez kanał przed pokazaniem paska): na końcu zdanie zdanieKopii.
   function tekstPotwierdzenia(punkt, tryb, kopia) {
     return TEKSTY.potwierdzUsun(nazwaRodzaju(punkt), wiekPunktu(punkt))
@@ -1512,10 +1815,12 @@
     return maFokus() && (!a || a === d.body || a === d.documentElement || !a.isConnected);
   }
   // klucz — data-gh-point-key przycisku „Edytuj” (rata 3): fokus wraca na „Edytuj” tego samego punktu, nie pierwszego.
-  function zapamietajFokus(pid, akcja, klucz) {
+  // dymek — fokus był na nieaktywnym przycisku z dymkiem (celDostepny): wraca na ten przycisk także nieaktywny.
+  function zapamietajFokus(pid, akcja, klucz, dymek) {
     var bylo = pamiecFokusu && pamiecFokusu.pid === pid ? pamiecFokusu : null;
     pamiecFokusu = { pid: pid, akcja: akcja || (bylo ? bylo.akcja : null),
-      klucz: akcja ? (klucz == null ? null : String(klucz)) : (bylo ? bylo.klucz : null), do: Date.now() + PAMIEC_FOKUSU_MS };
+      klucz: akcja ? (klucz == null ? null : String(klucz)) : (bylo ? bylo.klucz : null),
+      dymek: akcja ? !!dymek : !!(bylo && bylo.dymek), do: Date.now() + PAMIEC_FOKUSU_MS };
   }
   // Przycisk akcji bloku po data-treatment-action (i kluczu punktu) — porównanie dataset, bez budowania selektora z napisu
   // (identyfikator punktu z importu może mieć cudzysłów albo nawias; projekt raty 3, 2.6).
@@ -1660,6 +1965,76 @@
     else b.textContent = tekst;
     return b;
   }
+  // Przycisk nieaktywny: disabled (bez powodu — np. zapis albo wczytanie w toku) albo aria-disabled (z powodem w dymku).
+  function nieaktywny(b) { return !!b && (b.disabled || b.getAttribute('aria-disabled') === 'true'); }
+  function zDymkiemNieaktywny(b) { return !!b && !b.disabled && b.getAttribute('aria-disabled') === 'true'; }
+  // Cel fokusu po przebudowie bloku: przycisk aktywny; nieaktywny z dymkiem (aria-disabled) tylko wtedy, gdy fokus był już
+  // na nieaktywnym przycisku (dymek: użytkownik sam na niego przeszedł, żeby przeczytać powód) — przebudowa nie zabiera mu
+  // fokusu i dymku, a nowy komunikat dociera przez region status. Przycisk, który stał się nieaktywny pod fokusem (np. „Dodaj
+  // punkt z tej wizyty” po zapisie punktu) — fokus zapasowy jak dotąd.
+  function celDostepny(b, dymek) { return !!b && (!nieaktywny(b) || !!dymek && zDymkiemNieaktywny(b)); }
+  // Powód nieaktywnego przycisku w dymku (decyzja właściciela 2026-12-08: jak najmniej etykiet — powód tylko w dymku, po
+  // najechaniu, fokusie albo dotknięciu na telefonie; także „Ta wizyta ma już punkt leczenia…”). Przycisk zostaje w kolejności
+  // fokusu (aria-disabled zamiast disabled — inaczej dymek nie pokaże się z klawiatury ani po dotknięciu), opis =
+  // tekst dymku (aria-describedby). Klik nic nie robi poza pokazaniem/schowaniem dymku (slad dymków w renderInto);
+  // Escape chowa dymek (WCAG 1.4.13). Stan dymku (c.dymek, c.dymekZamkniety) przeżywa przebudowę bloku.
+  function zDymkiem(c, b, powod, tipId, klucz) {
+    var wrap = el('span', 'vpt-ghp-tipwrap'), tip = el('span', 'vpt-ghp-tip', powod);
+    tip.id = tipId; tip.setAttribute('role', 'tooltip');
+    b.disabled = false;
+    b.setAttribute('aria-disabled', 'true');
+    b.setAttribute('aria-describedby', tipId);
+    wrap.dataset.ghTip = klucz;
+    if (c.dymek === klucz) wrap.classList.add('is-tip-open');
+    if (c.dymekZamkniety === klucz) wrap.classList.add('is-tip-closed');
+    wrap.append(b, tip);
+    return wrap;
+  }
+  function dymkiBloku(c) {
+    var sygnal = { signal: c.abort.signal }, slot = c.slot;
+    function wrapy() { return c.root ? Array.prototype.slice.call(c.root.querySelectorAll('.vpt-ghp-tipwrap')) : []; }
+    function zamknij() {
+      c.dymek = null;
+      wrapy().forEach(function (x) { x.classList.remove('is-tip-open'); });
+    }
+    // Klik (mysz, dotknięcie, Enter, spacja) w przycisk z dymkiem: pokaż/schowaj dymek; działanie przycisku nie rusza.
+    slot.addEventListener('click', function (event) {
+      var b = event.target && event.target.closest ? event.target.closest('button[aria-disabled="true"]') : null;
+      var wrap = b && b.parentNode && b.parentNode.classList && b.parentNode.classList.contains('vpt-ghp-tipwrap') ? b.parentNode : null;
+      if (!wrap || !slot.contains(wrap)) return;
+      event.preventDefault(); event.stopImmediatePropagation();
+      var klucz = wrap.dataset.ghTip, otwarty = c.dymek === klucz;
+      zamknij();
+      c.dymekZamkniety = null;
+      wrap.classList.remove('is-tip-closed');
+      if (!otwarty) { c.dymek = klucz; wrap.classList.add('is-tip-open'); }
+    }, Object.assign({ capture: true }, sygnal));
+    slot.addEventListener('keydown', function (event) {
+      if (event.key !== 'Escape') return;
+      var wrap = event.target && event.target.closest ? event.target.closest('.vpt-ghp-tipwrap') : null;
+      if (!wrap || !slot.contains(wrap) || wrap.classList.contains('is-tip-closed')) return;
+      event.preventDefault(); event.stopPropagation();
+      zamknij();
+      c.dymekZamkniety = wrap.dataset.ghTip;
+      wrap.classList.add('is-tip-closed');
+    }, sygnal);
+    // Dymek schowany Escape wraca przy następnym najechaniu albo fokusie.
+    function odnow(event) {
+      var wrap = event.target && event.target.closest ? event.target.closest('.vpt-ghp-tipwrap.is-tip-closed') : null;
+      if (!wrap || wrap.contains(event.relatedTarget)) return;
+      wrap.classList.remove('is-tip-closed');
+      if (c.dymekZamkniety === wrap.dataset.ghTip) c.dymekZamkniety = null;
+    }
+    slot.addEventListener('mouseout', odnow, sygnal);
+    slot.addEventListener('focusout', odnow, sygnal);
+    // Dotknięcie albo klik poza otwartym dymkiem chowa go.
+    d.addEventListener('pointerdown', function (event) {
+      if (!c.dymek) return;
+      var wrap = event.target && event.target.closest ? event.target.closest('.vpt-ghp-tipwrap') : null;
+      if (wrap && wrap.dataset.ghTip === c.dymek && slot.contains(wrap)) return;
+      zamknij();
+    }, Object.assign({ capture: true }, sygnal));
+  }
   function wpiszStatus(status, tekst, blad) {
     status.replaceChildren(ikona(blad ? 'info' : 'ok'), el('span', '', tekst));
   }
@@ -1772,7 +2147,12 @@
     if (!we.gotowe) return we;
     if (b && !b.blocked) {
       we.pomiar = pomiarWizyty(b.visitContext.visitId);
+      we.pomiarWidoku = pomiarDoWidoku(pid, b.visitContext.visitId, we.pomiar);
       if (st.mode === 'edit') we.najnowsza = najnowsza(c, st);
+    } else if (b && st.visitId && (we.zapisywanie || we.zajeta)) {
+      // F1: w trakcie zapisu wizyty Gabinet chwilowo nie potwierdza otwartej wizyty (wiązanie zablokowane) — wygląd z ostatniego
+      // pomiaru tej samej wizyty (pomiarDoWidoku), bez działań.
+      we.pomiarWidoku = pomiarDoWidoku(pid, st.visitId, null);
     } else if (!b && ctx.presentation === 'gabinet') {
       try { we.akcje = w.VildaHomeGabinet && typeof w.VildaHomeGabinet.visitActions === 'function' ? w.VildaHomeGabinet.visitActions(pid) : null; }
       catch (e) { we.akcje = null; }
@@ -1790,7 +2170,21 @@
         }
       }
     }
+    // V (decyzje 2026-12-10): punkt dodany w tej wizycie z miesiąca wieku pomiaru — odznaka, Q8 i dymek zajętego miesiąca.
+    var pw = we.pomiarWidoku;
+    if (pw && pw.kompletny && we.zrodlo === 'wizyta' && !we.niespojna) we.taWizyta = taWizytaPacjenta(pid, st, we.lista, pw.wiekMies);
     return we;
+  }
+
+  // F1 (decyzje właściciela 2026-12-10): pomiar wizyty do samego wyglądu bloku (plakietka „ta wizyta”, ostrzeżenie Q8,
+  // dymek zajętego miesiąca). Formularz chwilowo niegotowy (zapis albo wczytanie wizyty) albo wiązanie wizyty chwilowo
+  // zablokowane w trakcie zapisu — ostatni gotowy pomiar tej samej wizyty pacjenta, żeby wiersz nie tracił plakietki na czas
+  // zapisu; działania (przyciski, okno punktu) biorą tylko pomiar z gotowego formularza (we.pomiar).
+  var pomiaryWidoku = new Map(); // pacjent → { visitId, pomiar }
+  function pomiarDoWidoku(pid, visitId, pm) {
+    if (pm && pm.gotowy) { pomiaryWidoku.set(pid, { visitId: visitId, pomiar: pm }); return pm; }
+    var z = pomiaryWidoku.get(pid);
+    return z && z.visitId === visitId ? z.pomiar : pm;
   }
 
   // Pomiar otwartej wizyty — tylko gdy formularz jest gotowy i należy do tej wizyty; inaczej { gotowy: false }.
@@ -1856,6 +2250,96 @@
     return undefined;
   }
 
+  // Krok 3 (R-02): ślady unieważnień pacjenta — notatki unieważnień (odczytajUniewaznienie) i zapisane wizyty (punkty
+  // z wcześniejszych wizyt — wstępna etykieta okna edycji; rozstrzyga odczyt danych okna) — asynchronicznie, z pamięcią per
+  // pacjent. Notatki od nowa: nowy blok (renderInto), zmiana wizyty (vilda:home-encounter-changed) i zapis unieważnienia
+  // (dodajSlad). Wizyty (pełny odczyt sejfu, kosztowny) — raz na otwartą wizytę bloku (wizytyDla), nie przy każdej
+  // przebudowie Karty: seria przebudów po zapisie wizyty nie czeka na nie (komunikat zapisu dociera raz). Blok przerysowuje
+  // się tylko, gdy zmienią się wpisy (podpisSladow; pierwszy odczyt bez wpisów nic nie przerysowuje). Błąd odczytu — bez
+  // wierszy przekreślonych (lista punktów i wskaźniki bez zmian).
+  var slady = new Map(); // pacjent → { stan: 'czeka'|'ok'|'blad', wizyty, wizytyDla, wizyta, wpisy, podpis, stary, odczyt }
+  var BEZ_SLADOW = '[]';
+  function sladyPacjenta(pid, visitId) {
+    var s = slady.get(pid);
+    if (!s) {
+      s = { stan: 'czeka', wizyty: null, wizytyDla: undefined, wizytyBlad: false, wizyta: null, wpisy: [], podpis: null, stary: true, odczyt: null };
+      slady.set(pid, s);
+    }
+    if (visitId !== undefined) { s.wizyta = visitId; if (s.wizytyDla !== visitId) s.stary = true; }
+    if (s.stary && !s.odczyt) czytajSlady(pid, s);
+    return s;
+  }
+  function podpisSladow(wpisy) {
+    return JSON.stringify(wpisy.map(function (u) { return [u.noteId, u.dataISO, u.pointId, u.przyczyna, u.opis]; }));
+  }
+  function czytajSlady(pid, s) {
+    var V = w.VildaVault, odczyt = {}, wizyta = s.wizyta, zWizytami = !s.wizyty || s.wizytyDla !== wizyta;
+    s.stary = false; s.odczyt = odczyt;
+    Promise.resolve().then(function () {
+      return Promise.all([zWizytami ? V.getPatientVisits(pid) : null,
+        typeof V.listPatientNotesForPatient === 'function' ? V.listPatientNotesForPatient(pid) : []]);
+    }).then(function (x) {
+      if (slady.get(pid) !== s || s.odczyt !== odczyt) return;
+      s.odczyt = null;
+      var wpisy = (Array.isArray(x[1]) ? x[1] : []).map(odczytajUniewaznienie)
+        .filter(function (u) { return u && u.patientId === pid; });
+      var podpis = podpisSladow(wpisy), zmiana = podpis !== (s.podpis == null ? BEZ_SLADOW : s.podpis);
+      s.stan = 'ok'; s.podpis = podpis; s.wpisy = wpisy;
+      if (zWizytami) {
+        s.wizyty = (Array.isArray(x[0]) ? x[0] : []).filter(function (r) { return wierszPacjenta(r, pid); });
+        s.wizytyDla = wizyta; s.wizytyBlad = false;
+      }
+      if (s.stary || s.wizytyDla !== s.wizyta) czytajSlady(pid, s);
+      // V: bloki, które czekały na wizyty (punkt „ta wizyta”), rysują się raz — pozostałe bez przerysowania.
+      if (zmiana) przerysujPacjenta(pid);
+      else if (zWizytami) bloki.forEach(function (c) { if (c.ctx.patientId === pid && c.czekaTaWizyta && c.ctx.isCurrent()) rysuj(c); });
+    }, function () {
+      if (slady.get(pid) !== s || s.odczyt !== odczyt) return;
+      s.odczyt = null;
+      // Bez ponawiania przy każdym przerysowaniu: wizyty tej wizyty bloku — dopiero przy następnej zmianie wizyty.
+      if (zWizytami) { s.wizytyDla = wizyta; s.wizytyBlad = true; }
+      if (s.stan === 'czeka') s.stan = 'blad';
+    });
+  }
+  function oznaczSlady(pid) {
+    slady.forEach(function (s, k) { if (pid == null || k === pid) s.stary = true; });
+  }
+  // Zapisane unieważnienie — od razu w pamięci (wiersz przekreślony bez czekania na odczyt), potem odczyt od nowa.
+  function dodajSlad(pid, note) {
+    var u = odczytajUniewaznienie(note), s = sladyPacjenta(pid);
+    if (!u || u.patientId !== pid) return;
+    if (!s.wpisy.some(function (x) { return x.noteId === u.noteId; })) s.wpisy = s.wpisy.concat([u]);
+    s.podpis = podpisSladow(s.wpisy);
+    if (s.stan !== 'ok' && s.wizyty) s.stan = 'ok';
+    s.stary = true;
+  }
+  function przerysujPacjenta(pid) {
+    bloki.forEach(function (x) { if (x.ctx.patientId === pid && x.ctx.isCurrent()) rysuj(x); });
+  }
+  // Wiersze przekreślone bloku: unieważnienia punktów spoza listy bloku do dnia pokazanej wizyty (uniewaznioneNaLiscie).
+  function uniewaznioneBloku(pid, we) {
+    if (!we.gotowe || !w.VildaVault) return [];
+    var s = sladyPacjenta(pid, we.stanWizyty && we.stanWizyty.visitId || null);
+    if (!s.wpisy.length) return [];
+    try { return uniewaznioneNaLiscie(s.wpisy, we.lista, pid, we.stanWizyty && we.stanWizyty.date); } catch (e) { return []; }
+  }
+  // V (decyzje właściciela 2026-12-10): punkt „ta wizyta” wizyty st (VildaHomeEncounter.state) z listy lista i miesiąca
+  // wieku wiekMies — z wizyt pacjenta wczytanych dla tej wizyty (sladyPacjenta, raz na otwartą wizytę). { stan: 'ok', id }
+  // (id — String(id) punktu dodanego w tej wizycie albo null), { stan: 'czeka' } (odczyt wizyt w toku) albo
+  // { stan: 'blad' } (błąd odczytu — do zmiany wizyty). Bez punktu w tym miesiącu albo bez wizyty — od razu { ok, null }.
+  function taWizytaPacjenta(pid, st, lista, wiekMies) {
+    if (!(wiekMies > 0) || !st || !st.visitId || !obiekty(lista).some(function (p) { return wiekM(p) === wiekMies; })) {
+      return { stan: 'ok', id: null };
+    }
+    if (!w.VildaVault) return { stan: 'blad' };
+    var s = sladyPacjenta(pid, st.visitId);
+    if (s.wizytyDla !== st.visitId) return { stan: 'czeka' };
+    if (s.wizytyBlad) return { stan: 'blad' };
+    if (!s.wizyty) return { stan: 'czeka' };
+    try { return { stan: 'ok', id: punktDodanyWWizycie(s.wizyty, pid, st.visitId, st.date, lista, wiekMies) }; }
+    catch (e) { return { stan: 'blad' }; }
+  }
+
   function wynikDlaBloku(pid, st) {
     var wynik = null;
     wyniki.forEach(function (x, k) {
@@ -1876,37 +2360,82 @@
     return wynik;
   }
 
+  // F3: nowa treść bloku (nowy) w dotychczasowym korzeniu (stary) wokół dotychczasowej linii stanu (staryStatus) — korzeń
+  // i linia stanu zostają tymi samymi elementami; atrybuty i tekst linii stanu z nowej (tekst tylko, gdy inny).
+  function przepiszAtrybuty(z, na) {
+    Array.from(na.attributes).forEach(function (a) { if (!z.hasAttribute(a.name)) na.removeAttribute(a.name); });
+    Array.from(z.attributes).forEach(function (a) { if (na.getAttribute(a.name) !== a.value) na.setAttribute(a.name, a.value); });
+  }
+  function scalZachowujacStatus(stary, nowy, staryStatus, nowyStatus) {
+    przepiszAtrybuty(nowy, stary);
+    przepiszAtrybuty(nowyStatus, staryStatus);
+    var taSamaTresc = staryStatus.childNodes.length === nowyStatus.childNodes.length
+      && Array.from(staryStatus.childNodes).every(function (x, i) { return x.isEqualNode(nowyStatus.childNodes[i]); });
+    if (!taSamaTresc) staryStatus.replaceChildren.apply(staryStatus, Array.from(nowyStatus.childNodes));
+    var lista = Array.from(nowy.childNodes), i = lista.indexOf(nowyStatus);
+    Array.from(stary.childNodes).forEach(function (x) { if (x !== staryStatus) stary.removeChild(x); });
+    lista.slice(0, i).forEach(function (x) { stary.insertBefore(x, staryStatus); });
+    lista.slice(i + 1).forEach(function (x) { stary.appendChild(x); });
+    return !taSamaTresc;
+  }
   function rysuj(c) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var ctx = c.ctx, pid = ctx.patientId, we = zbierz(c), stan = stanDzialan(we);
     var aktywny = d.activeElement, mialFokus = maFokus() && !!(aktywny && c.slot.contains(aktywny));
     var akcjaFokusu = mialFokus && aktywny.dataset ? aktywny.dataset.treatmentAction || null : null;
     var kluczFokusu = akcjaFokusu && aktywny.dataset.ghPointKey != null ? aktywny.dataset.ghPointKey : null;
+    var dymekFokusu = !!akcjaFokusu && zDymkiemNieaktywny(aktywny);
     var fokusNaStatusie = mialFokus && !akcjaFokusu;
     // Fokus poprzedniego bloku tego pacjenta (przebudowa Karty) albo przycisku, który był chwilowo nieaktywny.
     var pamiec = fokusDla(pid), zPamieci = false;
     if (pamiec && (fokusNaStatusie || !mialFokus && nigdzie())) {
       akcjaFokusu = pamiec.akcja; kluczFokusu = pamiec.akcja ? pamiec.klucz : null; fokusNaStatusie = !pamiec.akcja; zPamieci = !mialFokus;
+      dymekFokusu = !!pamiec.akcja && !!pamiec.dymek;
     }
+    // V: blok czeka na wizyty pacjenta (punkt „ta wizyta”) — rysuje się raz po ich wczytaniu (czytajSlady).
+    c.czekaTaWizyta = !!(we.taWizyta && we.taWizyta.stan === 'czeka');
     var root = el('div', 'vpt-ghp'), n = c.id, whyId = 'vptGhpWhy-' + n, tableId = 'vptGhpList-' + n, titleId = 'vptGhpTitle-' + n;
-    var dupId = 'vptGhpDup-' + n, wsteczny = null;
+    var dupId = 'vptGhpDup-' + n, wsteczny = null, kontynuacja = null;
     var roboczy = we.zrodlo === 'wizyta' && !we.niespojna;
     root.dataset.ghPoints = stan.rodzaj === 'start' ? (roboczy ? 'nieleczony' : 'nieleczony-odczyt') : (roboczy ? 'wizyta' : 'odczyt');
     root.dataset.ghPointsState = String(stan.wiersz);
-    var glowny;
+    var glowny, uniewaznione = uniewaznioneBloku(pid, we);
     if (stan.rodzaj === 'start') {
-      var poczatek = el('div', 'vpt-ghp-start'), opisStartu = el('p', '', TEKSTY.startOpis);
+      var zKontynuacja = DECYZJE.pierwszyPunktKontynuacja;
+      var poczatek = el('div', 'vpt-ghp-start'), opisStartu = el('p', '', zKontynuacja ? TEKSTY.startOpisZKontynuacja : TEKSTY.startOpis);
       opisStartu.tabIndex = -1; opisStartu.dataset.ghPointsFocus = '';
       poczatek.appendChild(opisStartu);
       glowny = przycisk('vpt-button vpt-primary', TEKSTY.wlacz, 'gh-start');
-      poczatek.appendChild(glowny);
+      poczatek.appendChild(!stan.aktywny && stan.powod ? zDymkiem(c, glowny, stan.powod, whyId, 'glowny') : glowny);
+      if (zKontynuacja) {
+        // L 1–2: drugorzędny przycisk obok „Włącz leczenie…”, ten sam stan i powód (osobny dymek).
+        poczatek.dataset.ghStartButtons = '2';
+        kontynuacja = przycisk('vpt-button', TEKSTY.kontynuuj, 'gh-start-continue');
+        kontynuacja.setAttribute('aria-haspopup', 'dialog');
+        poczatek.appendChild(!stan.aktywny && stan.powod ? zDymkiem(c, kontynuacja, stan.powod, whyId + '-kontynuacja', 'kontynuacja') : kontynuacja);
+        if (kontynuacja.getAttribute('aria-disabled') !== 'true') kontynuacja.disabled = !stan.aktywny;
+        if (stan.oczekiwanie) kontynuacja.setAttribute('aria-busy', 'true');
+        kontynuacja.addEventListener('click', function () { otworzZBloku(c, 'start', kontynuacja, 'continue'); }, { signal: c.abort.signal });
+      }
       root.appendChild(poczatek);
+      // Wszystkie punkty unieważnione: wiersze przekreślone pod „Włącz leczenie…” (ślad zostaje widoczny).
+      if (uniewaznione.length) {
+        var tytulUw = el('h5', 'vpt-ghp-title vpt-ghp-sr', TEKSTY.tytul);
+        tytulUw.id = titleId;
+        root.append(tytulUw, tabela(c, [], true, null, tableId, titleId, null, uniewaznione));
+      }
     } else {
-      var head = el('div', 'vpt-ghp-head'), h = el('h5', 'vpt-ghp-title', TEKSTY.tytul);
-      h.id = titleId; h.tabIndex = -1; h.dataset.ghPointsFocus = '';
+      // W zakładce „Punkty leczenia” (decyzja 2026-12-09, Z6 p. 5) tytuł tylko dla czytnika, a fokusem zapasowym jest
+      // widoczna linia „N punktów leczenia · najnowsze na górze”.
+      var wZakladce = !!ctx.zakladka;
+      var head = el('div', 'vpt-ghp-head'), h = el('h5', wZakladce ? 'vpt-ghp-title vpt-ghp-sr' : 'vpt-ghp-title', TEKSTY.tytul);
+      h.id = titleId;
       var lista = we.gotowe ? porzadek(we.lista) : obiekty(we.lista), ile = lista.length, wszystkie = pokazWszystkie.get(pid) === true;
       var meta = el('p', 'vpt-meta vpt-ghp-meta');
-      meta.appendChild(el('span', 'vpt-ghp-long', ile + ' · ' + TEKSTY.najnowsze + (ile > 3 ? ' · ' : '')));
+      (wZakladce ? meta : h).tabIndex = -1; (wZakladce ? meta : h).dataset.ghPointsFocus = '';
+      meta.appendChild(el('span', 'vpt-ghp-long', (wZakladce ? punktyLeczenia(ile) : ile)
+        + (uniewaznione.length ? ' · ' + TEKSTY.liczbaUniewaznionych(uniewaznione.length) : '')
+        + ' · ' + TEKSTY.najnowsze + (ile > 3 ? ' · ' : '')));
       if (ile > 3) {
         var all = el('button', 'vpt-ghp-link');
         all.type = 'button'; all.dataset.treatmentAction = 'gh-show-all';
@@ -1925,20 +2454,24 @@
       // Rata 3 (R1, R5, R7): „Dodaj punkt wsteczny” (drugorzędny, krótko „Punkt wsteczny”) PRZED „Dodaj punkt z tej wizyty”.
       // Stan liczy się od nowa w chwili kliknięcia (otworzZmiane); pacjent bez punktów (R6) — bez przycisku.
       if (stan.zmiany.widoczne) {
+        // Krok 3: stan „Dodaj punkt wsteczny” — stan.wsteczny (stan zmian i blokada przy jedynym Włączeniu); powód w dymku.
         wsteczny = przycisk('vpt-button', TEKSTY.dodajWsteczny, 'gh-add-retro', TEKSTY.dodajWstecznyKrotko);
         wsteczny.setAttribute('aria-haspopup', 'dialog');
-        wsteczny.disabled = !stan.zmiany.aktywne;
+        wsteczny.disabled = !stan.wsteczny.aktywne;
         if (stan.zmiany.oczekiwanie) wsteczny.setAttribute('aria-busy', 'true');
         wsteczny.addEventListener('click', function () { otworzZmiane(c, 'wsteczny', wsteczny, null); }, { signal: c.abort.signal });
-        akcje.appendChild(wsteczny);
+        akcje.appendChild(!stan.wsteczny.aktywne && stan.wsteczny.powod
+          ? zDymkiem(c, wsteczny, stan.wsteczny.powod, whyId + '-wsteczny', 'wsteczny') : wsteczny);
       }
       glowny = przycisk('vpt-button vpt-primary', TEKSTY.dodaj, 'gh-add-visit', TEKSTY.dodajKrotko);
-      akcje.appendChild(glowny);
-      head.append(h, meta, akcje);
+      // R-01: bez otwartej wizyty przycisk nie trafia do bloku (pusty kontener działań też nie).
+      if (!stan.bezPrzycisku) akcje.appendChild(!stan.aktywny && stan.powod ? zDymkiem(c, glowny, stan.powod, whyId, 'glowny') : glowny);
+      head.append(h, meta);
+      if (akcje.childNodes.length) head.appendChild(akcje);
       root.appendChild(head);
     }
     glowny.setAttribute('aria-haspopup', 'dialog');
-    glowny.disabled = !stan.aktywny;
+    if (glowny.getAttribute('aria-disabled') !== 'true') glowny.disabled = !stan.aktywny;
     if (stan.oczekiwanie) glowny.setAttribute('aria-busy', 'true');
     glowny.addEventListener('click', function () { otworzZBloku(c, stan.rodzaj === 'start' ? 'start' : 'lista', glowny); }, { signal: c.abort.signal });
 
@@ -1965,31 +2498,17 @@
       ponow.appendChild(ponowPrzycisk);
     }
 
-    // Powód nieaktywnych zmian (rata 3: wsteczny, „Edytuj”) — w każdym wierszu tabeli stanów ten sam tekst co powód przycisku
-    // „z tej wizyty”, więc jedna notka opisuje oba; inny tekst (zmiana tabeli) — osobne zdanie w tej samej notce.
-    var powodZmian = stan.zmiany.widoczne && !stan.zmiany.aktywne ? stan.zmiany.powod : null;
-    if (stan.powod || powodZmian) {
-      // Opis przycisku = sam powód. Notka bez linków wizyty (decyzja właściciela 2026-12-05).
-      var nota = el('div', 'vpt-ghp-note'), powod = el('span', '', stan.powod || powodZmian);
-      powod.id = whyId;
-      nota.append(ikona('info'), powod);
-      var opisZmian = powodZmian ? whyId : null;
-      if (powodZmian && stan.powod && powodZmian !== stan.powod) {
-        var drugi = el('span', '', powodZmian);
-        drugi.id = whyId + '-zmiany'; opisZmian = drugi.id;
-        nota.appendChild(drugi);
-      }
-      if (stan.powod) glowny.setAttribute('aria-describedby', whyId);
-      if (wsteczny && opisZmian) wsteczny.setAttribute('aria-describedby', opisZmian);
-      if (stan.rodzaj === 'start') root.appendChild(nota);
-      else root.insertBefore(nota, status.nextSibling);
-    }
+    // Powody nieaktywnych przycisków — w dymkach przy przyciskach (decyzja właściciela 2026-12-08), bez notki w bloku.
+    // „Edytuj” nieaktywne z powodem zmian — dymek przy każdym „Edytuj” (tabela).
     if (ponow) { if (status.parentNode === root) status.after(ponow); else root.appendChild(ponow); }
     if (stan.rodzaj === 'lista') {
       var A = w.VildaGhPunkty;
       if (stan.uszkodzone) root.appendChild(el('p', 'vpt-ghp-warn', A.komunikatyUszkodzonych(stan.uszkodzone).ostrzezenie));
-      var pm = roboczy && we.pomiar && we.pomiar.kompletny ? we.pomiar : null;
-      if (DECYZJE.ostrzezenieRoznegoPomiaru && roboczy && rozniSiePomiarem(we.lista, pm)) {
+      var pm = roboczy && we.pomiarWidoku && we.pomiarWidoku.kompletny ? we.pomiarWidoku : null;
+      // V (decyzje 2026-12-10): odznaka i ostrzeżenie Q8 tylko przy punkcie dodanym w tej wizycie (we.taWizyta);
+      // powiązanie nieznane (odczyt wizyt w toku, błąd) — bez odznaki i bez ostrzeżenia.
+      var idTej = pm && we.taWizyta && we.taWizyta.stan === 'ok' ? we.taWizyta.id : null;
+      if (DECYZJE.ostrzezenieRoznegoPomiaru && roboczy && rozniSiePomiarem(we.lista, pm, idTej)) {
         var rozny = el('p', 'vpt-ghp-warn', TEKSTY.pomiarRozny);
         rozny.dataset.ghPointsMeasureDiffers = '';
         root.appendChild(rozny);
@@ -1997,15 +2516,21 @@
       // Stan „+” (projekt raty 3, sekcja 3): powtórzony identyfikator na liście — ostrzeżenie T8 nad tabelą, „Edytuj”
       // nieaktywne (opisane tym ostrzeżeniem), wsteczny aktywny.
       // Stany oczekiwania (wiersze 7, 5b, 9 „niegotowy” — C5): każde „Edytuj” nieaktywne z aria-busy, jak przycisk wsteczny.
-      var edycja = { widoczne: stan.zmiany.widoczne, aktywne: stan.edycjaWierszy.aktywne, opisId: null,
-        oczekiwanie: !!stan.zmiany.oczekiwanie };
+      var edycja = { widoczne: stan.zmiany.widoczne, aktywne: stan.edycjaWierszy.aktywne, opisId: null, powod: null,
+        oczekiwanie: !!stan.zmiany.oczekiwanie, tipId: whyId + '-edytuj' };
       if (stan.zmiany.aktywne && stan.powtorzoneId) {
         var dubel = el('p', 'vpt-ghp-warn', stan.edycjaWierszy.powod);
         dubel.id = dupId; dubel.dataset.ghPointsDuplicateId = '';
         root.appendChild(dubel);
         edycja.opisId = dupId;
-      } else if (!edycja.aktywne && stan.edycjaWierszy.powod) edycja.opisId = powodZmian ? opisZmian : null;
-      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, pm, tableId, titleId, edycja));
+      } else if (!edycja.aktywne && stan.edycjaWierszy.powod) edycja.powod = stan.edycjaWierszy.powod;
+      // L 4 (2026-12-11): dopóki bieżący kurs nie ma Włączenia — przypomnienie, tylko przy „Dodaj punkt wsteczny”.
+      if (DECYZJE.pierwszyPunktKontynuacja && we.gotowe && wsteczny && kursBezWlaczenia(we.lista)) {
+        var bezW = el('p', 'vpt-ghp-note', TEKSTY.kursBezWlaczenia);
+        bezW.dataset.ghPointsNoStart = '';
+        root.appendChild(bezW);
+      }
+      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione));
     }
 
     // Nowy komunikat czeka, aż blok przestanie się przebudowywać (SPOKOJ_MS bez przebudowy pacjenta) i wyjdzie ze stanu
@@ -2029,7 +2554,7 @@
     var przywroc = !!(komunikat && komunikat.przywroc && !dzialalPo(komunikat.od) && teraz - komunikat.utworzono < PRZYWROCENIE_MS);
     if (nowy && przywroc && !mialFokus && maFokus()) { fokusNaStatusie = true; akcjaFokusu = null; kluczFokusu = null; zPamieci = false; }
     var celAkcji = przyciskAkcji(root, akcjaFokusu, kluczFokusu);
-    var zapasowy = fokusNaStatusie || !!akcjaFokusu && !(celAkcji && !celAkcji.disabled);
+    var zapasowy = fokusNaStatusie || !!akcjaFokusu && !celDostepny(celAkcji, dymekFokusu);
     // Nowy komunikat dociera ALBO fokusem (status wstawiony od razu z tekstem, gdy fokus i tak idzie na status), ALBO —
     // gdy fokus zostaje gdzie indziej — wpisem do regionu w następnej klatce. Nigdy oba i nigdy drugi raz. Rola alert
     // (błąd zapisu wizyty) tylko przy wpisie do regionu: wstawiony alert z treścią i fokus na nim czytnik czyta osobno.
@@ -2050,7 +2575,23 @@
       status.setAttribute('role', rola);
     }
     var bezZmian = rowny;
-    if (!bezZmian) {
+    // F3 (decyzje właściciela 2026-12-10, makieta F1–F3): fokus na linii stanu przy zmianie treści bloku zostaje — linia stanu
+    // jest tym samym elementem (nowa treść bloku wokół niej, jej nowy tekst ogłasza region), fokus się nie rusza i komunikat
+    // nie jest urywany ani czytany drugi raz.
+    var trzymaj = !bezZmian && mialFokus && !zPamieci && !!c.status && aktywny === c.status && !!c.root && c.status.parentNode === c.root
+      && c.slot.firstElementChild === c.root && status.parentNode === root;
+    if (trzymaj) {
+      rozlaczWidok(c);
+      var wpisany = scalZachowujacStatus(c.root, root, c.status, status);
+      root = c.root;
+      // Nowy tekst w linii stanu z fokusem ogłasza jej region (rola status) — to jest dostarczenie komunikatu: także odroczony
+      // nie wraca później drugi raz (np. gdy lekarz przeniesie fokus, zanim minie spokój). Region wyciszony albo niesłyszalny
+      // (ramka pod inną powierzchnią, okno modalne, okno w tle) — dostarczenie zwykłą drogą.
+      if (wpisany && tekstStatusu && !komunikat.dostarczono && !cichy && slyszalny(c.status)) {
+        dostarczony(komunikat); odroczony = false; nowy = false; fokusemNaStatus = false;
+        if (komunikat.K && mozePrzewinac(komunikat)) widoczny(c.status);
+      }
+    } else if (!bezZmian) {
       rozlaczWidok(c);
       // Zmiana treści z fokusem w bloku tuż po dostarczeniu komunikatu przenosi fokus — komunikat dotrze jeszcze raz.
       if (mialFokus && komunikat === c.komunikat && urwany(komunikat)) odroczony = true;
@@ -2076,17 +2617,17 @@
     }
     if (bezZmian && !nowy) {
       // Fokus z pamięci wraca do istniejącego bloku; przycisk nadal nieaktywny — fokus wróci na niego, gdy się uaktywni.
-      if (zPamieci) fokusuj(); else if (akcjaFokusu && zapasowy) zapamietajFokus(pid, akcjaFokusu, kluczFokusu);
+      if (zPamieci) fokusuj(); else if (akcjaFokusu && zapasowy) zapamietajFokus(pid, akcjaFokusu, kluczFokusu, dymekFokusu);
       return;
     }
 
     function fokusuj() {
-      if (celAkcji && !celAkcji.disabled) {
+      if (celDostepny(celAkcji, dymekFokusu)) {
         celAkcji.focus({ preventScroll: true });
         if (d.activeElement === celAkcji && pamiecFokusu && pamiecFokusu.pid === pid) pamiecFokusu = null;
       } else if (zapasowy) {
         fokusZapasowy(c);
-        if (akcjaFokusu) zapamietajFokus(pid, akcjaFokusu, kluczFokusu);
+        if (akcjaFokusu) zapamietajFokus(pid, akcjaFokusu, kluczFokusu, dymekFokusu);
       }
       // Fokus wrócił z pamięci do nowego bloku (przebudowa Karty po zapisie mogła przewinąć stronę): blok z komunikatem
       // zapisu w widoku — tylko gdy użytkownik od „Zapisz punkt” niczego nie zrobił.
@@ -2098,6 +2639,8 @@
     if (!akcjaFokusu && !fokusNaStatusie) { if (nowy) oglos(c, S, komunikat, blad); return; }
     // Bez zmian w bloku: fokus w bloku przenosi się tylko na status z nowym komunikatem; fokus „nigdzie” wraca jak zwykle.
     if (bezZmian) { if (fokusemNaStatus || !mialFokus && nigdzie()) fokusuj(); poFokusie(); return; }
+    // F3: fokus został na tej samej linii stanu — nowy komunikat dociera jej tekstem (region), bez ruchu fokusu.
+    if (trzymaj) { if (fokusemNaStatus) fokusuj(); poFokusie(); return; }
     // Gospodarz montuje blok przed wstawieniem sekcji do dokumentu — wtedy fokus po wstawieniu (mikrozadanie). Gdy gospodarz
     // sam przywrócił fokus w nowym bloku (focusHint), pamięć fokusu jest zbędna.
     function poWstawieniu() {
@@ -2138,7 +2681,8 @@
     return i >= 0 ? L[i] : null;
   }
 
-  function tabela(c, lista, wszystkie, pm, tableId, titleId, edycja) {
+  // idTej — String(id) punktu „ta wizyta” (punktDodanyWWizycie; V, decyzje 2026-12-10) albo null: bez odznaki.
+  function tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione) {
     var t = el('table', 'vpt-ghp-table');
     t.id = tableId; t.setAttribute('aria-labelledby', titleId); t.setAttribute('role', 'table');
     var th = el('thead'), tr = el('tr');
@@ -2146,7 +2690,8 @@
     var kolumny = [['wiek', TEKSTY.kolumny.wiek], ['rodzaj', TEKSTY.kolumny.rodzaj], ['dawka', TEKSTY.kolumny.dawka],
       ['nakg', null, TEKSTY.kolumny.naKg], ['pomiar', TEKSTY.kolumny.pomiar]];
     // Szósta kolumna (R1:91, 90 px bez tekstu) — nagłówek tylko dla czytnika.
-    if (edycja && edycja.widoczne) kolumny.push(['akcje', null, TEKSTY.kolumny.dzialania]);
+    var zAkcjami = !!(edycja && edycja.widoczne);
+    if (zAkcjami) kolumny.push(['akcje', null, TEKSTY.kolumny.dzialania]);
     kolumny.forEach(function (k) {
       var x = el('th', 'vpt-ghp-c-' + k[0]);
       x.scope = 'col'; x.setAttribute('role', 'columnheader');
@@ -2156,15 +2701,34 @@
     th.appendChild(tr); t.appendChild(th);
     var tb = el('tbody');
     tb.setAttribute('role', 'rowgroup');
-    var klucze = kluczePunktow(lista);
-    (wszystkie ? lista : lista.slice(0, 3)).forEach(function (p, i) {
+    var klucze = kluczePunktow(lista), preparaty = wielePreparatow(lista);
+    // Wiersze aktywne (porządek listy) i przekreślone (unieważnione — kopia punktu z notatki) według wieku: przekreślony przed
+    // pierwszym aktywnym z młodszego miesiąca. Zwinięta lista: wszystkie wiersze, gdy aktywnych ≤ 3, inaczej do trzeciego
+    // aktywnego (przekreślone pomiędzy — też).
+    var wiersze = lista.map(function (p, i) { return { p: p, i: i }; });
+    (Array.isArray(uniewaznione) ? uniewaznione : []).forEach(function (u) {
+      var m = wiekM(u.punkt), k = wiersze.findIndex(function (x) { return m > 0 && !(wiekM(x.p) >= m); });
+      wiersze.splice(k < 0 ? wiersze.length : k, 0, { u: u, p: u.punkt });
+    });
+    if (!wszystkie && lista.length > 3) {
+      var aktywnych = 0;
+      wiersze = wiersze.filter(function (x) { if (x.u) return aktywnych < 3; aktywnych += 1; return aktywnych <= 3; });
+    }
+    wiersze.forEach(function (x) {
+      if (x.u) { wierszUniewaznienia(c, tb, x.u, kolumny.length, zAkcjami); return; }
+      var p = x.p, i = x.i;
       var wl = wierszListy(p), r = el('tr');
       r.setAttribute('role', 'row'); r.dataset.ghPointId = wl.id;
       var tw = el('td', 'vpt-ghp-c-wiek', wl.wiek);
-      if (pm && wl.wiekM === pm.wiekMies) { r.classList.add('is-this-visit'); tw.appendChild(el('span', 'vpt-ghp-badge', TEKSTY.taWizyta)); }
-      var komorki = [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)),
-        el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar))];
-      if (edycja && edycja.widoczne) {
+      if (idTej != null && wl.id === idTej) { r.classList.add('is-this-visit'); tw.appendChild(el('span', 'vpt-ghp-badge', TEKSTY.taWizyta)); }
+      var nk = el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), pmk = el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar));
+      var komorki = [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)), nk, pmk];
+      // 4c-3 (decyzje 5–6): preparat pod dawką na kilogram, wiek kostny pod pomiarem; w dwóch liniach (blok do 800 px,
+      // telefon — bez dawki na kilogram) oba w trzeciej linii wiersza (komórka vpt-ghp-c-dop, na szerokim bloku ukryta).
+      var dop = dopiskiWiersza(p, preparaty.get(p) === true);
+      if (dop.preparat) nk.appendChild(el('span', 'vpt-ghp-dop', dop.preparat));
+      if (dop.wiekKostny) pmk.appendChild(el('span', 'vpt-ghp-dop', dop.wiekKostny));
+      if (zAkcjami) {
         // „Edytuj” (R1:92 — przycisk tekstowy; do 800 px bloku i na telefonie — link na końcu drugiej linii, R7:53). Nazwa
         // dostępna zaczyna się od widocznego tekstu (T21; WCAG 2.5.3), aria-haspopup jak pozostałe przyciski okien.
         var ta = el('td', 'vpt-ghp-c-akcje'), b = el('button', 'vpt-ghp-edit', TEKSTY.edytuj), klucz = klucze[i];
@@ -2175,14 +2739,44 @@
         if (!edycja.aktywne && edycja.opisId) b.setAttribute('aria-describedby', edycja.opisId);
         if (!edycja.aktywne && edycja.oczekiwanie) b.setAttribute('aria-busy', 'true');
         b.addEventListener('click', function () { otworzZmiane(c, 'edycja', b, klucz); }, { signal: c.abort.signal });
-        ta.appendChild(b);
+        // Powód nieaktywnego „Edytuj” — w dymku (decyzja właściciela 2026-12-08); powtórzony id — ostrzeżenie nad tabelą.
+        ta.appendChild(!edycja.aktywne && edycja.powod && !edycja.opisId
+          ? zDymkiem(c, b, edycja.powod, edycja.tipId + '-' + i, 'edytuj:' + klucz) : b);
         komorki.push(ta);
       }
+      if (dop.preparat || dop.wiekKostny) komorki.push(el('td', 'vpt-ghp-c-dop', [dop.preparat, dop.wiekKostny].filter(Boolean).join(' · ')));
       komorki.forEach(function (x) { x.setAttribute('role', 'cell'); r.appendChild(x); });
       tb.appendChild(r);
     });
     t.appendChild(tb);
     return t;
+  }
+  // Wiersz przekreślony (U3/T2): kopia punktu z notatki, chip „Unieważniony” (w kolumnie działań; bez niej — przy rodzaju)
+  // i druga linia: data unieważnienia, przyczyna, „zobacz w Notatkach” (Gabinet › Notatki). Bez „Edytuj” — unieważnienia
+  // się nie cofa (decyzja B).
+  function wierszUniewaznienia(c, tb, u, kolumn, zAkcjami) {
+    var wl = wierszListy(u.punkt), r = el('tr', 'is-invalidated'), chip = el('span', 'vpt-ghp-chip', TEKSTY.uniewazniony);
+    r.setAttribute('role', 'row'); r.dataset.ghInvalidatedId = String(u.pointId);
+    var rodzaj = el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj);
+    var komorki = [el('td', 'vpt-ghp-c-wiek', wl.wiek), rodzaj, el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)),
+      el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar))];
+    if (zAkcjami) { var ta = el('td', 'vpt-ghp-c-akcje'); ta.appendChild(chip); komorki.push(ta); }
+    else rodzaj.append(' ', chip);
+    komorki.forEach(function (x) { x.setAttribute('role', 'cell'); r.appendChild(x); });
+    var r2 = el('tr', 'vpt-ghp-uw2'), td = el('td', 'vpt-ghp-uw-line'), data = dataTekstu(u.dataISO);
+    r2.setAttribute('role', 'row'); r2.dataset.ghInvalidatedLine = String(u.pointId);
+    td.colSpan = kolumn; td.setAttribute('role', 'cell');
+    var link = el('button', 'vpt-ghp-link', TEKSTY.zobaczWNotatkach);
+    link.type = 'button'; link.dataset.treatmentAction = 'gh-notes';
+    link.addEventListener('click', function () {
+      if (!c.ctx.isCurrent()) return;
+      try { if (w.VildaHomeGabinet && typeof w.VildaHomeGabinet.openOverview === 'function') w.VildaHomeGabinet.openOverview('notes'); }
+      catch (e) { /* Notatki bez Gabinetu — wiersz zostaje */ }
+    }, { signal: c.abort.signal });
+    td.append(el('span', 'vpt-ghp-long', TEKSTY.liniaUniewaznienia(data)), el('span', 'vpt-ghp-short', data + ' · '),
+      tekstPrzyczyny(u.przyczyna, u.opis), ' · ', link);
+    r2.appendChild(td);
+    tb.append(r, r2);
   }
 
   var zaplanowane = false;
@@ -2200,7 +2794,8 @@
     var a = d.activeElement;
     // Fokus w bloku wróci do nowego bloku gospodarza (pamięć) — komunikat dostarczony przed chwilą czytnik urwie (urwany).
     if (maFokus() && c.slot && a && c.slot.contains(a)) {
-      zapamietajFokus(c.ctx.patientId, a.dataset ? a.dataset.treatmentAction || null : null, a.dataset ? a.dataset.ghPointKey : null);
+      zapamietajFokus(c.ctx.patientId, a.dataset ? a.dataset.treatmentAction || null : null, a.dataset ? a.dataset.ghPointKey : null,
+        zDymkiemNieaktywny(a));
       urwany(c.komunikat);
     }
     c.zniszczony = true;
@@ -2215,19 +2810,30 @@
     c.slot = null; c.root = null; c.status = null; c.komunikat = null;
   }
 
+  // Najnowsza wizyta pacjenta (odswiezNajnowsza) i ślady unieważnień czytane ponownie przy najbliższym rysowaniu bloku:
+  // nowy blok (renderInto) albo blok zachowany przy przebudowie Karty (odswiez).
+  function czytajPonownie(pid) {
+    var prefiks = String(pid) + '|';
+    najnowsze.forEach(function (x, k) { if (k.indexOf(prefiks) === 0) x.stary = true; });
+    oznaczSlady(pid);
+  }
+
   function renderInto(slot, ctx) {
     if (!slot || !ctx || typeof ctx.points !== 'function' || typeof ctx.isCurrent !== 'function') return null;
     obserwujSejf();
-    // Najnowsza wizyta pacjenta czytana ponownie przy pierwszym rysowaniu nowego bloku (odswiezNajnowsza).
-    var prefiks = String(ctx.patientId) + '|';
-    najnowsze.forEach(function (x, k) { if (k.indexOf(prefiks) === 0) x.stary = true; });
+    czytajPonownie(ctx.patientId);
     var c = { slot: slot, ctx: ctx, id: ++serial, zniszczony: false, abort: new w.AbortController(), root: null, status: null,
-      komunikat: null, odroczony: false, ponowienie: 0, ponowienia: 0, dostarczenie: 0, widok: null };
+      komunikat: null, odroczony: false, ponowienie: 0, ponowienia: 0, dostarczenie: 0, widok: null, dymek: null, dymekZamkniety: null };
     bloki.add(c);
+    dymkiBloku(c);
     przebudowano(ctx.patientId);
     rysuj(c);
     return Object.freeze({
       destroy: function () { zniszcz(c); },
+      // F (2026-12-10): blok zostaje przy renderze sekcji GH gospodarza — gospodarz prosi o ponowne narysowanie (bez zmian — bez
+      // zmiany w dokumencie). Jak nowy blok: najnowsza wizyta i notatki unieważnień czytane od nowa (zmiana w innym miejscu —
+      // 5d, unieważnienie z innej karty); bez przebudowy elementów nie ma czego urwać, więc bez okresu spokoju.
+      odswiez: function () { if (c.zniszczony) return; czytajPonownie(c.ctx.patientId); rysuj(c); },
       isEditing: function () { return !!(okno && okno.c === c && !okno.zamkniete); },
       requestClose: function () { return !okno || okno.c !== c || prosbaZamkniecia(okno); }
     });
@@ -2235,7 +2841,7 @@
 
   // ---------- okno ----------
 
-  function otworzZBloku(c, tryb, opener) {
+  function otworzZBloku(c, tryb, opener, typPierwszego) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var we = zbierz(c), stan = stanDzialan(we);
     if (!stan.aktywny) { rysuj(c); return; }
@@ -2250,7 +2856,7 @@
     wyniki.delete(kluczWizyty(pid, K.visitId)); uwagi.delete(pid);
     var L0 = we.lista, pierwszy = !leczony(L0);
     var o = { c: c, ctx: c.ctx, K: K, pm: we.pomiar, kluczPm: kluczPomiaru(we.pomiar), L0: L0, krok: pierwszy ? 2 : 1,
-      typ: pierwszy ? 'start' : null, pierwszy: pierwszy, opener: opener || null, zamkniete: false, zapisywanie: false,
+      typ: pierwszy ? (typPierwszego === 'continue' && DECYZJE.pierwszyPunktKontynuacja ? 'continue' : 'start') : null, pierwszy: pierwszy, opener: opener || null, zamkniete: false, zapisywanie: false,
       dirty: false, abort: new w.AbortController(), id: ++serial, release: null, releaseBack: null, igf: false,
       komunikatSchematu: '', zwlokaOstrzezenia: 0 };
     if (!pierwszy) o.typ = rodzajeKroku1(L0, o.pm.wiekMies).domyslny;
@@ -2296,7 +2902,8 @@
   function otworzZmiane(c, tryb, opener, klucz) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var we = zbierz(c), stan = stanDzialan(we);
-    if (!stan.zmiany.aktywne || !stan.kanal || tryb === 'edycja' && !stan.edycjaWierszy.aktywne) { rysuj(c); return; }
+    if (!stan.zmiany.aktywne || !stan.kanal || tryb === 'edycja' && !stan.edycjaWierszy.aktywne
+      || tryb === 'wsteczny' && !stan.wsteczny.aktywne) { rysuj(c); return; }
     var punkt = null;
     if (tryb === 'edycja') {
       punkt = punktKlucza(we.lista, klucz);
@@ -2311,7 +2918,7 @@
       var b = we.wiazanie;
       if (!b || b.blocked || !b.visitContext || st.visitId !== b.visitContext.visitId) { rysuj(c); return; }
       K = { pid: pid, kanal: 'wizyta', visitId: b.visitContext.visitId, mode: st.mode, revision: st.revision,
-        snapshotId: st.snapshotId, userId: user.userId, token: token, vault: vault };
+        snapshotId: st.snapshotId, userId: user.userId, token: token, vault: vault, dataISO: dzien(b.visitContext.clinicalDateISO) };
     } else {
       if (st.mode !== 'browse' || !st.snapshotId || !st.visitId) { rysuj(c); return; }
       K = { pid: pid, kanal: 'poprawka', visitId: st.visitId, mode: 'browse', revision: st.revision, snapshotId: st.snapshotId,
@@ -2333,7 +2940,14 @@
       historiaWiersze: null, historiaOdczyt: 0,
       // Decyzje 10 A i 12 A: zapisane wizyty pacjenta okna (wczytajDaneOkna — przy otwarciu okna; tylko w obiekcie okna)
       // i rozstrzygnięcie paska potwierdzenia (z punktem zniknie też kopia jego pomiaru).
-      dane: null, daneOdczyt: 0, czekaNaDane: false, kopiaZnika: false };
+      dane: null, daneOdczyt: 0, czekaNaDane: false, kopiaZnika: false,
+      // Krok 3 (R-02): punkt z wcześniejszej wizyty (true — „Unieważnij punkt”, false — „Usuń punkt”, null — jeszcze nieznane:
+      // rozstrzyga odczyt danych okna), rodzaj paska potwierdzenia ('usuniecie' | 'uniewaznienie') i wybór przyczyny.
+      wczesniejszy: false, pasekRodzaj: null, przyczynaWybor: { przyczyna: null, opis: '' } };
+    if (tryb === 'edycja' && K.kanal === 'wizyta' && DECYZJE.uniewaznianieWczesniejszych) {
+      var sl = slady.get(pid);
+      o.wczesniejszy = sl && sl.stan === 'ok' && sl.wizyty ? wczesniejszePunkty(sl.wizyty, pid, K.visitId).indexOf(o.punktId) >= 0 : null;
+    }
     o.wartosci = tryb === 'edycja' ? wartosciEdycji(punkt, L0) : wartosciWstecznego(L0);
     o.igf = !!o.wartosci.igf;
     var dialog = el('dialog', 'vpt-ghp-dialog');
@@ -2532,6 +3146,7 @@
       var usun = el('button', 'vpt-ghp-textbtn vpt-ghp-delete', TEKSTY.usunPunkt);
       usun.type = 'button'; usun.dataset.ghPointAction = 'delete';
       o.usun = usun;
+      etykietaUsun(o);
       o.stopka.appendChild(usun);
       if (!o.usuwanie.aktywne) {
         usun.disabled = true;
@@ -2733,12 +3348,22 @@
   // prosbaZamkniecia, klawiszOkna), ale przyciski zostają w kolejności fokusu: fokus nie spada na <body> z przycisku, którym
   // lekarz zapisywał, a czytnik mówi „niedostępny”; przyciski zapisu (i „Usuń punkt” w pasku) z aria-busy. „Usuń punkt”
   // nieaktywny z powodem (o.usuwanie) — disabled jak dotąd.
+  // „Usuń punkt” / „Unieważnij punkt” (krok 3, U1): punkt z wcześniejszej wizyty (o.wczesniejszy) — unieważnienie.
+  function etykietaUsun(o) {
+    if (!o.usun) return;
+    var uw = o.wczesniejszy === true, tekst = uw ? TEKSTY.uniewaznijPunkt : TEKSTY.usunPunkt;
+    if (o.usun.textContent !== tekst) o.usun.textContent = tekst;
+    o.usun.dataset.ghPointDeleteKind = uw ? 'uniewaznienie' : 'usuniecie';
+  }
   function przyciskiZmiany(o) {
     var zapis = !!o.zapisywanie;
     if (o.usun) o.usun.disabled = !o.usuwanie.aktywne;
+    etykietaUsun(o);
     [o.zapisz, o.kolejny].forEach(function (b) { if (b) b.disabled = false; });
     var x = o.dialog.querySelector('.vpt-ghp-dhead [data-gh-point-action="close"]');
     var pasek = o.pasek ? Array.prototype.slice.call(o.pasek.querySelectorAll('button')) : [];
+    // Pola przyczyny w pasku unieważnienia — nieaktywne w czasie zapisu notatki i listy.
+    if (o.pasek) Array.prototype.forEach.call(o.pasek.querySelectorAll('input'), function (x) { x.disabled = zapis && !o.czekaNaDane; });
     // Odczyt danych okna (poDanychOkna, o.czekaNaDane) — zamknięcie okna („Anuluj”/„Zamknij” w stopce, X) zostaje aktywne.
     var zamykanie = o.czekaNaDane ? [o.lewy, x] : [];
     [o.zapisz, o.kolejny, o.usun, o.lewy, x].concat(pasek).forEach(function (b) {
@@ -2746,7 +3371,8 @@
       if (zapis && !b.disabled && zamykanie.indexOf(b) < 0) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
       // Zajęty: zapis (oba przyciski zapisu, „Usuń punkt” w pasku); prośba o usunięcie czekająca na dane okna — „Usuń punkt”.
       var zajety = zapis && (b === o.zapisz || b === o.kolejny || b.dataset.ghPointAction === 'confirm-delete'
-        || b === o.usun && o.czekaNaDane && o.rodzajZapisu === 'usuniecie');
+        || b.dataset.ghPointAction === 'confirm-invalidate'
+        || b === o.usun && o.czekaNaDane && (o.rodzajZapisu === 'usuniecie' || o.rodzajZapisu === 'uniewaznienie'));
       if (zajety) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
     });
   }
@@ -2759,7 +3385,8 @@
     if (o.pola) POLA_ZMIANY.forEach(function (k) { if (o.pola[k]) o.pola[k].removeAttribute('aria-invalid'); });
     ((r && r.pola) || []).forEach(function (k) { if (o.pola && o.pola[k]) o.pola[k].setAttribute('aria-invalid', 'true'); });
     var tekst = r && r.komunikat ? r.komunikat : TEKSTY.poprawkaBlad;
-    ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst) : tekst);
+    ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)
+      : (o.rodzajZapisu === 'uniewaznienie' ? tekstUniewaznienia(tekst) : tekst));
     przyciskiZmiany(o);
   }
   // Komunikat odmowy w oknie punktu wstecznego i edycji: region alert (o.alert). Po przebudowie okna (zmiana szerokości)
@@ -2927,9 +3554,19 @@
         if (!Array.isArray(rows)) { dane.stan = 'blad'; return true; }
         dane.wizyty = rows.filter(function (r) { return wierszPacjenta(r, K.pid); });
         dane.stan = 'ok';
+        ustalWczesniejszy(o);
         return true;
       });
     return dane.obietnica;
+  }
+  // Krok 3: punkt okna edycji z wcześniejszej wizyty — z zapisanych wizyt okna (o.dane; rozstrzyga etykietę przycisku
+  // i rodzaj paska). Poza otwartą wizytą i przy wyłączonej decyzji — zawsze false (usuwanie jak w kroku 2).
+  function ustalWczesniejszy(o) {
+    if (o.tryb !== 'edycja' || o.K.kanal !== 'wizyta' || !DECYZJE.uniewaznianieWczesniejszych) { o.wczesniejszy = false; return false; }
+    if (!o.dane || o.dane.stan !== 'ok') return o.wczesniejszy;
+    o.wczesniejszy = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId).indexOf(o.punktId) >= 0;
+    if (!o.zamkniete && !o.potwierdzenie) etykietaUsun(o);
+    return o.wczesniejszy;
   }
   // Działanie okna, które potrzebuje danych (zapis w kanale „wizyta”, prośba o usunięcie): dane gotowe — od razu; w drodze
   // albo po błędzie odczytu (wtedy odczyt od nowa) — przyciski zapisu z aria-busy (o.zapisywanie) do końca odczytu, potem
@@ -3143,11 +3780,15 @@
   }
   // Zdanie o kopii pomiaru (10 A) liczone przed pokazaniem paska z danych kanału (kopiaZnikaPrzyUsunieciu) — po danych okna
   // (poDanychOkna: odczyt w drodze — „Usuń punkt” z aria-busy do jego końca).
+  // Krok 3: punkt z wcześniejszej wizyty (ustalWczesniejszy po danych okna) — pasek unieważnienia z przyczyną zamiast paska
+  // usunięcia; ocena na świeżej liście tymi samymi regułami (ocenUniewaznienia).
   function prosbaUsuniecia(o) {
     if (o.zamkniete || o.zapisywanie || o.potwierdzenie || !o.usuwanie.aktywne) return;
-    o.rodzajZapisu = 'usuniecie';
+    o.rodzajZapisu = o.wczesniejszy === true ? 'uniewaznienie' : 'usuniecie';
     poDanychOkna(o, function () {
       if (o.zamkniete || o.zapisywanie || o.potwierdzenie) return;
+      if (ustalWczesniejszy(o)) { prosbaUniewaznienia(o); return; }
+      o.rodzajZapisu = 'usuniecie';
       var r = ocenaUsunieciaOkna(o);
       if (r.obcy) { zamknijWymuszone(o, false, true); return; }
       if (!r.ok) { odmowaZmiany(o, r); return; }
@@ -3155,10 +3796,30 @@
       catch (e) { o.kopiaZnika = false; }
       ustawAlert(o, '');
       o.gotowe.textContent = '';
+      o.pasekRodzaj = 'usuniecie';
       pokazPasek(o, true);
     });
   }
+  function ocenaUniewaznieniaOkna(o) {
+    var t = tozsamoscOkna(o);
+    if (t === 'obcy') return { obcy: true };
+    if (t) return { ok: false, komunikat: t === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana, pola: [] };
+    if (!gotoweModuly()) return { ok: false, komunikat: zal().A.KOMUNIKATY.odswiez, pola: [] };
+    return ocenUniewaznienia(zal().A.wczytaj(), o.punktId, o.odcisk);
+  }
+  function prosbaUniewaznienia(o) {
+    o.rodzajZapisu = 'uniewaznienie';
+    var r = ocenaUniewaznieniaOkna(o);
+    if (r.obcy) { zamknijWymuszone(o, false, true); return; }
+    if (!r.ok) { odmowaZmiany(o, r); return; }
+    try { o.kopiaZnika = kopiaZnikaPrzyUsunieciu(o, r.punkt, zal().A.wczytaj()); } catch (e) { o.kopiaZnika = false; }
+    ustawAlert(o, '');
+    o.gotowe.textContent = '';
+    o.pasekRodzaj = 'uniewaznienie';
+    pokazPasek(o, true);
+  }
   function pokazPasek(o, fokus) {
+    if (o.pasekRodzaj === 'uniewaznienie') { pokazPasekUniewaznienia(o, fokus); return; }
     o.potwierdzenie = true;
     var n = o.id, tekstId = 'vptGhp-' + n + '-usun-tekst';
     var pasek = el('div', 'vpt-ghp-confirm'), tekst = el('span', 'vpt-ghp-confirm-text', tekstPotwierdzenia(o.punkt, o.K.mode, o.kopiaZnika));
@@ -3179,9 +3840,90 @@
     o.body.inert = true;
     if (fokus) nie.focus({ preventScroll: true });
   }
+  // Pasek unieważnienia (U2; telefon — U2 telefon): pytanie z nazwą i wiekiem ZAPISANEGO punktu, skutek (nowa wizyta —
+  // przeliczenie po zakończeniu), zdanie o kopii pomiaru (10 A), wymagana przyczyna (trzy możliwości; „Inna przyczyna” —
+  // pole „Opisz przyczynę”), „Nie unieważniaj” i „Unieważnij punkt”. Wybór przyczyny trwa w o.przyczynaWybor (przebudowa okna,
+  // odmowa i ponowne otwarcie paska w tym samym oknie). Fokus na „Nie unieważniaj” (jak „Nie usuwaj”).
+  function pokazPasekUniewaznienia(o, fokus) {
+    o.potwierdzenie = true;
+    var n = o.id, tekstId = 'vptGhp-' + n + '-uw-tekst', p = o.punkt, wyb = o.przyczynaWybor;
+    var pasek = el('div', 'vpt-ghp-confirm vpt-ghp-invalidate');
+    pasek.setAttribute('role', 'alertdialog');
+    pasek.setAttribute('aria-label', TEKSTY.potwierdzUniewaznienieEtykieta);
+    pasek.setAttribute('aria-describedby', tekstId);
+    var gora = el('div', 'vpt-ghp-inv-head'), ik = ikona('info'), opis = el('div', 'vpt-ghp-inv-text');
+    ik.classList.add('vpt-ghp-confirm-icon');
+    opis.id = tekstId;
+    var skutek = el('span', 'vpt-ghp-inv-effect');
+    skutek.append(el('span', 'vpt-ghp-long', TEKSTY.uniewaznienieSkutek(o.K.mode === 'new' && !DECYZJE.przeliczanieOdRazu)),
+      el('span', 'vpt-ghp-short', TEKSTY.uniewaznienieSkutekKrotko));
+    if (o.kopiaZnika) skutek.append(' ' + TEKSTY.pomiarZniknieUniewaznienie(miara(dodatnia(p.height)), miara(dodatnia(p.weight)), wiekPunktu(p)));
+    opis.append(el('strong', 'vpt-ghp-inv-q', TEKSTY.potwierdzUniewaznij(nazwaRodzaju(p), wiekPunktu(p))), ' ', skutek);
+    gora.append(ik, opis);
+    var fs = el('fieldset', 'vpt-ghp-reasons'), lg = el('legend'), radia = el('div', 'vpt-ghp-reason-list');
+    lg.append(el('span', 'vpt-ghp-long', TEKSTY.przyczynaLegenda), el('span', 'vpt-ghp-short', TEKSTY.przyczynaLegendaKrotko));
+    PRZYCZYNY.forEach(function (k) {
+      var l = el('label', 'vpt-ghp-reason'), r = el('input');
+      r.type = 'radio'; r.name = 'vptGhp-' + n + '-przyczyna'; r.value = k; r.dataset.ghReason = '';
+      r.checked = wyb.przyczyna === k;
+      l.append(r, el('span', '', TEKSTY.przyczyny[k]));
+      if (r.checked) l.classList.add('is-checked');
+      radia.appendChild(l);
+    });
+    var inna = el('label', 'vpt-ghp-reason-other'), pole = poleTekstowe('text');
+    pole.dataset.ghReasonText = ''; pole.maxLength = OPIS_MAX; pole.value = wyb.opis || '';
+    pole.setAttribute('autocomplete', 'off');
+    inna.append(el('span', '', TEKSTY.opiszPrzyczyne), pole);
+    inna.hidden = wyb.przyczyna !== 'inna';
+    fs.append(lg, radia, inna);
+    var przyciski = el('div', 'vpt-ghp-inv-buttons');
+    var nie = el('button', 'vpt-button', TEKSTY.nieUniewazniaj), tak = el('button', 'vpt-button vpt-ghp-danger', TEKSTY.uniewaznijPunkt);
+    nie.type = 'button'; nie.dataset.ghPointAction = 'cancel-delete';
+    tak.type = 'button'; tak.dataset.ghPointAction = 'confirm-invalidate';
+    przyciski.append(nie, tak);
+    pasek.append(gora, fs, przyciski);
+    if (o.pasek) o.pasek.remove();
+    o.pasek = pasek; o.pasekPole = pole;
+    o.stopka.hidden = true;
+    o.stopka.after(pasek);
+    o.body.inert = true;
+    if (fokus) nie.focus({ preventScroll: true });
+  }
+  // Pola paska unieważnienia (przechwytPol): wybór przyczyny, pole „Opisz przyczynę” widoczne tylko przy „Inna przyczyna”.
+  function polePaska(o, cel) {
+    var wyb = o.przyczynaWybor;
+    if (cel.dataset && cel.dataset.ghReason != null && cel.checked) {
+      wyb.przyczyna = cel.value;
+      Array.prototype.forEach.call(o.pasek.querySelectorAll('.vpt-ghp-reason'), function (l) {
+        var r = l.querySelector('input');
+        l.classList.toggle('is-checked', !!r && r.checked);
+        if (r) r.removeAttribute('aria-invalid');
+      });
+      var inna = o.pasek.querySelector('.vpt-ghp-reason-other');
+      if (inna) inna.hidden = wyb.przyczyna !== 'inna';
+    } else if (cel.dataset && cel.dataset.ghReasonText != null) {
+      wyb.opis = cel.value;
+      cel.removeAttribute('aria-invalid');
+    }
+    if (alertOkna(o)) ustawAlert(o, '');
+  }
+  // Odmowa przyczyny (brak wyboru, pusty opis „Inna przyczyna”, konflikt notatki): komunikat okna (odmowaZmiany — jedno
+  // miejsce odmów), pasek zostaje, pole z aria-invalid i fokus na nim.
+  function bladPrzyczyny(o, r) {
+    o.rodzajZapisu = 'uniewaznienie';
+    odmowaZmiany(o, r);
+    if (!o.pasek) return;
+    var cel = r.pola.indexOf('opis') >= 0 ? o.pasek.querySelector('[data-gh-reason-text]') : null;
+    if (r.pola.indexOf('przyczyna') >= 0) {
+      Array.prototype.forEach.call(o.pasek.querySelectorAll('[data-gh-reason]'), function (x) { x.setAttribute('aria-invalid', 'true'); });
+      cel = o.pasek.querySelector('[data-gh-reason]');
+    } else if (cel) cel.setAttribute('aria-invalid', 'true');
+    if (cel) cel.focus({ preventScroll: true });
+  }
   function ukryjPasek(o, fokus) {
     if (!o.potwierdzenie) return;
     o.potwierdzenie = false;
+    o.pasekPole = null;
     if (o.pasek) { o.pasek.remove(); o.pasek = null; }
     o.stopka.hidden = false;
     o.body.inert = false;
@@ -3192,10 +3934,56 @@
     zapiszZmiane(o, 'usuniecie', false);
   }
 
+  // ---- unieważnianie (krok 3, R-02; decyzje właściciela 2026-12-08 A–F) ----
+  // „Unieważnij punkt” w pasku: przyczyna (ocenPrzyczyne) → dane okna (poDanychOkna) → zapis notatki → lista i wizyta.
+  function potwierdzUniewaznienie(o) {
+    if (o.zamkniete || o.zapisywanie || !o.potwierdzenie || o.pasekRodzaj !== 'uniewaznienie') return;
+    o.rodzajZapisu = 'uniewaznienie';
+    var pr = ocenPrzyczyne(o.przyczynaWybor);
+    if (!pr.ok) { bladPrzyczyny(o, pr); return; }
+    poDanychOkna(o, function () { if (!o.zamkniete && !o.zapisywanie) zapiszNotatkeUniewaznienia(o, pr); });
+  }
+  // Decyzja D: najpierw notatka (ślad przyczyny), potem lista roboczna i zapis wizyty. Notatka: savePatientNoteOnce z id
+  // z wizyty i punktu (idNotatkiUniewaznienia) — ponowienie po błędzie listy albo wizyty z tą samą przyczyną nie robi drugiej
+  // notatki (reused), z inną przyczyną — odmowa konflikt (notatka w Notatkach zostaje jedyna). isCurrent sejfu — tożsamość
+  // okna (pod blokadą pacjenta, tuż przed zapisem). Bez kontekstu wizyty w notatce: przy wizycie w Koszu notatka zostaje
+  // (decyzja C). Po notatce — zapiszKanalemWizyty('uniewaznienie'): te same sprawdzenia synchronicznie, lista „po” jak przy
+  // usunięciu, kopie pomiaru (10 A, decyzja A), okno zamyka się, aktor zapisuje wizytę.
+  function zapiszNotatkeUniewaznienia(o, pr) {
+    var z = zal(), K = o.K, t = tozsamoscOkna(o);
+    if (t === 'obcy') { zamknijWymuszone(o, false, true); return; }
+    if (t) { odmowaWOknie(o, { komunikat: t === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana, pola: [] }); return; }
+    if (!gotoweModuly()) { odmowaWOknie(o, { komunikat: z.A.KOMUNIKATY.odswiez, pola: [] }); return; }
+    if (!ustalWczesniejszy(o)) { odmowaWOknie(o, { komunikat: TEKSTY.odmowyUniewaznienia.zTejWizyty, pola: [] }); return; }
+    var r = ocenUniewaznienia(z.A.wczytaj(), o.punktId, o.odcisk), note;
+    if (!r.ok) { odmowaWOknie(o, r); return; }
+    try {
+      if (!K.dataISO || typeof K.vault.savePatientNoteOnce !== 'function') throw new Error('notatka');
+      note = notatkaUniewaznienia(r.punkt, pr, { pid: K.pid, visitId: K.visitId, dataISO: K.dataISO });
+    } catch (e) { odmowaWOknie(o, { komunikat: TEKSTY.odmowyUniewaznienia.notatka, pola: [] }); return; }
+    o.zapisywanie = true; przyciskiZmiany(o);
+    Promise.resolve().then(function () {
+      return K.vault.savePatientNoteOnce(note, { isCurrent: function () { return tozsamoscOkna(o) === null; } });
+    }).then(function (x) { return x || {}; }, function () { return { blad: true }; }).then(function (wynik) {
+      if (o.zamkniete || okno !== o) { if (wynik.saved) dodajSlad(K.pid, note); return; }
+      o.zapisywanie = false; przyciskiZmiany(o);
+      if (!wynik.saved) {
+        var t2 = tozsamoscOkna(o);
+        if (t2 === 'obcy') { zamknijWymuszone(o, false, true); return; }
+        bladPrzyczyny(o, odmowaOkna('notatka', wynik.conflict ? TEKSTY.odmowyUniewaznienia.konflikt
+          : (t2 ? (t2 === 'innaLista' ? tekstUniewaznienia(TEKSTY.innaLista) : tekstUniewaznienia(TEKSTY.zablokowana))
+            : TEKSTY.odmowyUniewaznienia.notatka), wynik.conflict ? ['przyczyna'] : []));
+        return;
+      }
+      dodajSlad(K.pid, note);
+      zapiszKanalemWizyty(o, 'uniewaznienie', false);
+    });
+  }
+
   // Zapis zmiany kanałem okna (K.kanal). rodzaj: 'wsteczny' | 'edycja' | 'usuniecie'; dalej — „Zapisz i dodaj kolejny”.
   function zapiszZmiane(o, rodzaj, dalej) {
     if (o.zamkniete || o.zapisywanie) return;
-    if (rodzaj !== 'usuniecie' && o.potwierdzenie) return;
+    if (rodzajListy(rodzaj) !== 'usuniecie' && o.potwierdzenie) return;
     // Rodzaj operacji dla tekstu odmowy (odmowaZmiany) — także odmów po await w kanale „poprawka”.
     o.rodzajZapisu = rodzaj;
     var kanal = KANALY[o.K.kanal];
@@ -3230,18 +4018,23 @@
     var L = z.A.wczytaj(), dane, op = operacjaOkna(o, rodzaj);
     try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaWOknie(o, { komunikat: TEKSTY.poprawkaBlad, pola: [] }); return; }
     op.dane = dane;
+    // Krok 3 (obrona w głąb): punktu z wcześniejszej wizyty się nie usuwa (ocenUsuniecia — TEKSTY.usuniecieWczesniejszego).
+    if (rodzaj === 'usuniecie' && DECYZJE.uniewaznianieWczesniejszych && o.dane && o.dane.stan === 'ok') {
+      op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId);
+    }
     var r = ocenOperacji(L, op, 'wizyta');
     if (!r.ok) {
       odmowaWOknie(o, r);
       return;
     }
     // 10 A: stary pomiar punktu prawdziwym pomiarem (lista historii albo pomiar otwartej wizyty) — kopie zostają.
-    var pz = punktyZmiany({ rodzaj: rodzaj, przed: L, punkt: r.punkt }), prawdziwy = pz ? prawdziwyPomiar(pz.stary, dane) : true;
+    var rl = rodzajListy(rodzaj);
+    var pz = punktyZmiany({ rodzaj: rl, przed: L, punkt: r.punkt }), prawdziwy = pz ? prawdziwyPomiar(pz.stary, dane) : true;
     // RW-13: „Zapisz zmiany” bez żadnej zmiany — zamknięcie bez zapisu i bez komunikatu.
     if (rodzaj === 'edycja' && r.bezZmian) { o.dirty = false; zamknijOkno(o, { fokus: true }); return; }
     o.zapisywanie = true; przyciskiZmiany(o);
     var K = o.K, punkt = r.punkt;
-    var poprzedni = zapamietajWlasne(K, r.lista, rodzaj === 'usuniecie' ? [o.punktId] : []);
+    var poprzedni = zapamietajWlasne(K, r.lista, rl === 'usuniecie' ? [o.punktId] : []);
     var wynik = z.A.zapisz(r.lista);
     if (!wynik.modul) {
       cofniecieWlasnych(poprzedni);
@@ -3256,7 +4049,7 @@
       if (S && typeof S.notifyExternalChange === 'function') S.notifyExternalChange('gh-point-saved');
     } catch (e) { /* wskaźnik sam przeliczy stan */ }
     try {
-      lustraWizyty({ rodzaj: rodzaj, przed: L, po: r.lista, punkt: punkt, prawdziwy: prawdziwy, biezacy: dane.pomiarOtwartej,
+      lustraWizyty({ rodzaj: rl, przed: L, po: r.lista, punkt: punkt, prawdziwy: prawdziwy, biezacy: dane.pomiarOtwartej,
         startGotowy: dane.startGotowy });
     } catch (e) { /* błąd w danych okna Startu nie cofa zapisanej listy punktów */ }
     o.zmiany.push({ rodzaj: rodzajZmiany(rodzaj), punkt: kopiaDanych(punkt) });
@@ -3278,7 +4071,7 @@
   function operacjaOkna(o, rodzaj) {
     var op = { rodzaj: rodzaj };
     if (rodzaj !== 'wsteczny') { op.id = o.punktId; op.odcisk = o.odcisk; }
-    if (rodzaj !== 'usuniecie') { op.pomiar = pomiarOknaZmiany(o); op.wybor = wyborOknaZmiany(o); }
+    if (rodzajListy(rodzaj) !== 'usuniecie') { op.pomiar = pomiarOknaZmiany(o); op.wybor = wyborOknaZmiany(o); }
     return op;
   }
 
@@ -3624,6 +4417,13 @@
     zamknij.appendChild(ikona('x'));
     head.append(kopia, zamknij);
     var body = el('div', 'vpt-ghp-dbody');
+    if (o.pierwszy && o.typ === 'continue') {
+      // L 3: pierwszy punkt jako Kontynuacja — podpowiedź na górze okna, opis okna (aria-describedby).
+      var pk = el('p', 'vpt-ghp-first-hint', TEKSTY.kontynuacjaPierwsza);
+      pk.id = 'vptGhpFirst-' + n;
+      dialog.setAttribute('aria-describedby', pk.id);
+      body.appendChild(pk);
+    } else dialog.removeAttribute('aria-describedby');
     o.linia = el('p', 'vpt-ghp-measure');
     liniaPomiaru(o);
     body.appendChild(o.linia);
@@ -3692,7 +4492,7 @@
 
   function zbudujPola(o, body, stopka) {
     var z = zal(), D = z.D, programy = D.programy;
-    var dom = domyslneFormularza(o.L0, o.typ);
+    var dom = domyslneFormularza(o.L0, o.typ, obliczenieWizyty());
     o.ostatni = dom.ostatni; o.przeniesiona = dom.podawana; o.powodPustej = dom.powodPustej;
     var grid = el('div', 'vpt-ghp-grid');
     o.program = el('select');
@@ -3735,7 +4535,8 @@
     if (o.typ === 'end') stopka.appendChild(el('p', 'vpt-ghp-summary-note', TEKSTY.zamykaKurs));
     var lewy = el('button', 'vpt-button vpt-text', o.pierwszy ? TEKSTY.anuluj : TEKSTY.wstecz);
     lewy.type = 'button'; lewy.dataset.ghPointAction = o.pierwszy ? 'close' : 'back';
-    o.zapisz = el('button', 'vpt-button vpt-primary', o.typ === 'start' ? TEKSTY.zapiszWlaczenie : TEKSTY.zapiszPunkt);
+    o.zapisz = el('button', 'vpt-button vpt-primary', o.typ === 'start' ? TEKSTY.zapiszWlaczenie
+      : (o.pierwszy && o.typ === 'continue' ? TEKSTY.zapiszKontynuacje : TEKSTY.zapiszPunkt));
     o.zapisz.type = 'button'; o.zapisz.dataset.ghPointAction = 'save';
     o.lewy = lewy;
     stopka.append(lewy, o.zapisz);
@@ -3810,7 +4611,7 @@
     var masa = miara(o.pm.masa);
     p.replaceChildren();
     if (o.komunikatSchematu && !sz) { p.textContent = o.komunikatSchematu; return; }
-    if (o.typ === 'start') {
+    if (o.typ === 'start' || o.pierwszy) {
       var zk = z.E.zakresProgramu(o.program.value, o.preparat.value);
       if (zk) {
         p.append(TEKSTY.wpiszDawke + ' ' + TEKSTY.zakres(o.program.value, zk.tekst));
@@ -3891,6 +4692,7 @@
       else if (akcja === 'delete') prosbaUsuniecia(o);
       else if (akcja === 'cancel-delete') ukryjPasek(o, true);
       else if (akcja === 'confirm-delete') potwierdzUsuniecie(o);
+      else if (akcja === 'confirm-invalidate') potwierdzUniewaznienie(o);
       return;
     }
     if (akcja === 'close') prosbaZamkniecia(o);
@@ -3917,6 +4719,7 @@
     if (!o || o.zamkniete || !event.target || !o.dialog.contains(event.target)) return;
     event.stopImmediatePropagation();
     if (o.zapisywanie) return;
+    if (o.tryb && o.pasek && o.pasek.contains(event.target)) { polePaska(o, event.target); return; }
     if (o.tryb) {
       o.dirty = true;
       if (alertOkna(o) && event.type === 'input') ustawAlert(o, '');
@@ -3959,7 +4762,7 @@
     // Tak samo, gdy fokus jest poza tym dokumentem (powłoka app.html — nagłówek, menu, inna powierzchnia powłoki):
     // przywrócenie fokusu przez okno modalne przeniosłoby go do ramki i zamknęło powierzchnię powłoki, na której pracuje
     // użytkownik.
-    var bezPowrotu = (!maFokus() || o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto'; })) && o.opener
+    var bezPowrotu = (!maFokus() || o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono'; })) && o.opener
       && o.opener.isConnected && !o.opener.inert ? o.opener : null;
     if (bezPowrotu) bezPowrotu.inert = true;
     if (o.dialog.open) { try { o.dialog.close(); } catch (e) { /* okno już zamknięte */ } }
@@ -4004,16 +4807,20 @@
     // Punkt usunięty z tego okna: jego „Edytuj” (opener) stoi jeszcze w bloku do przebudowy (kanał „poprawka” — do
     // przeładowania widoku), ale punktu już nie ma — od razu fokus zapasowy bloku (status z wynikiem albo nagłówek), nigdy
     // „Edytuj” usuniętego punktu ani pierwsze „Edytuj” (projekt raty 3, 2.5).
-    var usunieto = !!(o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto'; }));
-    if (!usunieto && opener && opener.isConnected && !opener.disabled) { opener.focus({ preventScroll: true }); return; }
+    var usunieto = !!(o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono'; }));
+    if (!usunieto && opener && opener.isConnected && !nieaktywny(opener)) { opener.focus({ preventScroll: true }); return; }
     // Przycisk otwierający zniknął z przebudową bloku: ten sam przycisk w nowym bloku (punkt wsteczny; „Edytuj” — po kluczu
     // punktu); nieaktywny — fokus zapasowy bloku i pamięć fokusu (wróci na przycisk, gdy się uaktywni).
     var akcja = o.tryb === 'wsteczny' ? 'gh-add-retro' : (o.tryb === 'edycja' ? 'gh-edit' : null);
     bloki.forEach(function (c) {
       if (c.ctx.patientId !== pid || !c.slot || !c.slot.isConnected) return;
+      // F3 (2026-12-10): blok już dał fokus linii stanu z nowym komunikatem (rysowanie przy zamknięciu okna) — fokus zostaje
+      // na niej; przeniesienie na nagłówek kazałoby czytnikowi czytać dalej, a komunikat zapisu przyjdzie w tej samej linii.
+      if (c.status && c.status.isConnected && d.activeElement === c.status && c.status.textContent) return;
       var cel = akcja ? (usunieto ? null : przyciskAkcji(c.slot, akcja, o.tryb === 'edycja' ? o.klucz : null))
-        : c.slot.querySelector('[data-treatment-action="gh-add-visit"],[data-treatment-action="gh-start"]');
-      if (cel && !cel.disabled) cel.focus({ preventScroll: true });
+        : (o.pierwszy && o.typ === 'continue' && c.slot.querySelector('[data-treatment-action="gh-start-continue"]'))
+          || c.slot.querySelector('[data-treatment-action="gh-add-visit"],[data-treatment-action="gh-start"]');
+      if (cel && !nieaktywny(cel)) cel.focus({ preventScroll: true });
       else {
         fokusZapasowy(c);
         if (akcja && cel) zapamietajFokus(pid, akcja, o.tryb === 'edycja' ? o.klucz : null);
@@ -4255,7 +5062,7 @@
     sprawdzeniaWizyty.forEach(function (t) { w.clearTimeout(t); });
     sprawdzeniaWizyty.clear();
     aktorzy.clear(); wyniki.clear(); uwagi.clear(); pokazWszystkie.clear(); najnowsze.clear(); przebudowy.clear(); pamiecFokusu = null;
-    przeladowania.clear();
+    przeladowania.clear(); slady.clear();
     wlasne = null;
     // Zapis poprawki w toku: bez wyniku (ustalPrzerwana) — blokada sejfu albo wyczyszczony stan.
     if (okno) { okno.bezWyniku = true; zamknijWymuszone(okno, false, true); }
@@ -4302,7 +5109,7 @@
     var det = event && event.detail, pid = det && det.patientId ? String(det.patientId) : null;
     if (det && det.source === 'save' && (!pid || !okno || pid === okno.K.pid)) return;
     // Przeładowanie widoku po poprawce innego pacjenta — porzucone (jego wynik nie trafi do żadnego bloku).
-    [pokazWszystkie, uwagi, przebudowy, przeladowania].forEach(function (m) { Array.from(m.keys()).forEach(function (k) { if (k !== pid) m.delete(k); }); });
+    [pokazWszystkie, uwagi, przebudowy, przeladowania, slady].forEach(function (m) { Array.from(m.keys()).forEach(function (k) { if (k !== pid) m.delete(k); }); });
     if (pamiecFokusu && pamiecFokusu.pid !== pid) pamiecFokusu = null;
     if (wlasne && wlasne.pid !== pid) wlasne = null;
     Array.from(wyniki.keys()).forEach(function (k) { if (wyniki.get(k).K.pid !== pid) wyniki.delete(k); });
@@ -4316,6 +5123,8 @@
     d.addEventListener(nazwa, function () { if (okno) zamknijWymuszone(okno, false, true); });
   });
   d.addEventListener('vilda:home-encounter-changed', function () {
+    // Ślady unieważnień (krok 3) — od nowa przy następnym rysowaniu (wizyta w Koszu, zapis wizyty, inna wizyta).
+    oznaczSlady(null);
     // Odmowa albo limit odczytu najnowszej wizyty obowiązuje do zmiany wizyty: ponowne otwarcie (każda zmiana wysyła to
     // zdarzenie) czyta ją od nowa. Nie przy samym rysowaniu — trwała odmowa dałaby pętlę odczyt → odmowa → rysuj.
     var bylBlad = false;
@@ -4361,6 +5170,16 @@
     wersja: 2,
     renderInto: renderInto,
     zamknijOkno: zamknijOknoPubliczne,
+    // Fokus w bloku czeka na przebudowę Karty (pamiecFokusu tego pacjenta) — gospodarz pokazuje wtedy zakładkę
+    // „Punkty leczenia” karty GH, żeby fokus i wynik zapisu nie trafiły do ukrytej zakładki (pierwszy punkt kursu).
+    czekaFokus: function (patientId) { return !!fokusDla(patientId); },
+    // V (decyzje właściciela 2026-12-10; makieta V1–V3): punkt „ta wizyta” wizyty otwartej teraz w Gabinecie (nowej, w edycji
+    // albo w „Tylko odczyt”) dla tabeli wskaźników karty GH — lista punktów karty i wiek (miesiące) pomiaru tej wizyty.
+    // { stan: 'ok', id: String|null }, { stan: 'czeka' } (wizyty pacjenta się wczytują — gospodarz pyta ponownie) albo
+    // { stan: 'blad' }. Bez pewnego powiązania gospodarz nie zaznacza wiersza.
+    punktWizyty: function (patientId, lista, wiekMies) {
+      try { return taWizytaPacjenta(patientId, stanWizyty(patientId), lista, wiekMies); } catch (e) { return { stan: 'blad' }; }
+    },
     // Rejestr własnych zmian listy roboczej (rata 3; gospodarz: sharesGhPoint) — null przy innym pacjencie karty, wizycie,
     // trybie albo wersji pokazanej; inaczej zamrożona kopia { lista, usuniete }.
     wlasneZmiany: wlasneZmiany,
@@ -4402,7 +5221,26 @@
       prawdziwyPomiar: prawdziwyPomiar,
       planKopii: planKopii,
       lustraPomiaru: lustraPomiaru,
-      zdanieKopii: zdanieKopii
+      zdanieKopii: zdanieKopii,
+      // Krok 3 (R-02, decyzje właściciela 2026-12-08): unieważnianie punktu z wcześniejszej wizyty.
+      wczesniejszePunkty: wczesniejszePunkty,
+      punktDodanyWWizycie: punktDodanyWWizycie,
+      ocenUniewaznienia: ocenUniewaznienia,
+      tekstUniewaznienia: tekstUniewaznienia,
+      ocenPrzyczyne: ocenPrzyczyne,
+      idNotatkiUniewaznienia: idNotatkiUniewaznienia,
+      notatkaUniewaznienia: notatkaUniewaznienia,
+      odczytajUniewaznienie: odczytajUniewaznienie,
+      uniewaznioneNaLiscie: uniewaznioneNaLiscie,
+      trescNotatkiUniewaznienia: trescNotatkiUniewaznienia,
+      tekstPrzyczyny: tekstPrzyczyny,
+      // Etap 3 (blok „Dawka i wydanie leku”): program i preparat bieżącego kursu poza edycją punktu.
+      programPozaEdycji: programPozaEdycji,
+      // Etap 4c-3 (decyzje właściciela 2026-12-10, 5–6): preparat i wiek kostny przy punkcie w „Punktach leczenia”.
+      wielePreparatow: wielePreparatow,
+      dopiskiWiersza: dopiskiWiersza,
+      // Decyzje L 1–12 (2026-12-11): ostatni kurs bez Włączenia — linia TEKSTY.kursBezWlaczenia.
+      kursBezWlaczenia: kursBezWlaczenia
     })
   });
 })(typeof window !== 'undefined' ? window : null);

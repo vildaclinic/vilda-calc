@@ -9,7 +9,7 @@
   var order = ['antro', 'treatment', 'traj', 'notes', 'timeline', 'lab', 'care'];
   var names = { antro: 'Status', treatment: 'Leczenie', traj: 'Siatki centylowe', notes: 'Notatki', timeline: 'Historia', lab: 'Badania', care: 'Plany opieki', reminders: 'Przypomnienia' };
   var focusActions = new Set(['new-diagnosis', 'edit-diagnosis', 'new-therapy', 'edit-therapy', 'show-therapy', 'show-gh', 'new-followup', 'edit-followup',
-    'gh-add-visit', 'gh-start', 'gh-show-all', 'gh-points-retry']);
+    'gh-add-visit', 'gh-start', 'gh-start-continue', 'gh-show-all', 'gh-points-retry']);
 
   function node(tag, className, value) {
     var item = d.createElement(tag);
@@ -50,7 +50,11 @@
     native.legacyPanels.forEach(function (item) { panel = panel || item && item.querySelector?.('.vilda-kl-gh') || null; });
     // P-GH-DO-KARTY etap 4a (rata 2): the shown visit's date names the version of the panel's indicators.
     var date = payload.visit && typeof payload.visit.clinicalDateISO === 'string' ? payload.visit.clinicalDateISO : '';
-    return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel, date: date });
+    // P-GH-DO-KARTY etap 4c-3 (decyzja 2): the shown visit's age in months — „ta wizyta” of a visit shown in „Tylko odczyt”.
+    var user = payload.user && typeof payload.user === 'object' ? payload.user : {}, years = Number(user.age), months = Number(user.ageMonths) || 0;
+    var age = user.age != null && user.age !== '' && isFinite(years) && years >= 0 && years * 12 + months > 0 ? Math.round(years * 12 + months) : null;
+    return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel, date: date,
+      visitAgeMonths: age });
   }
   function blocked(view) {
     return !!(view.treatment?.isEditing?.() || view.note?.isEditing?.() || view.dialogCleanups.size
@@ -144,7 +148,14 @@
     if (view.menuBack) { view.menuBack(); view.menuBack = null; }
     if (focus && current(view)) view.menuToggle.focus({ preventScroll: true });
   }
-  function destroy(view) {
+  // F: the previous card (kept while the treatment module moves over) leaves the document and is cleared.
+  function retire(view) {
+    var old = view && view.retiredRoot;
+    if (!old) return;
+    view.retiredRoot = null;
+    wipe(old);
+  }
+  function destroy(view, keepRoot) {
     if (!view || view.disposed) return;
     view.disposed = true; hideMenu(view, false);
     view.identityRead += 1;
@@ -163,6 +174,7 @@
     var disposeNativeViews = view.disposeNativeViews; view.disposeNativeViews = null;
     if (typeof disposeNativeViews === 'function') disposeNativeViews();
     if (view.treatment) view.treatment.destroy();
+    if (view.carriedTreatment) { view.carriedTreatment.destroy(); view.carriedTreatment = null; }
     if (view.note) view.note.destroy();
     view.dialogCleanups.forEach(function (cleanup) { cleanup(); }); view.dialogCleanups.clear();
     if (view.back) view.back();
@@ -173,7 +185,8 @@
     w.removeEventListener('vilda:user-state-cleared', view.ownerChanged);
     if (active === view) active = null;
     if (view.reminderSlot) w.VildaHomeRemindersRuntime?.unmountOverview?.(view.reminderSlot);
-    wipe(view.root);
+    retire(view);
+    if (!keepRoot) wipe(view.root);
     view.root = null; view.panels = null; view.tabs = null; view.treatment = null;
     view.identityLabel = null; view.treatmentOptions = null; view.patientName = ''; view.ghTherapy = null;
     view.nativeActions = null; view.measurementContext = null;
@@ -237,6 +250,17 @@
         treatmentSummary(view, summary); view.changed(); w.VildaHomePatient?.refresh?.();
       }
     };
+    var carried = view.carriedTreatment;
+    view.carriedTreatment = null;
+    if (carried) {
+      var adopted;
+      try { adopted = carried.adopt(view.treatmentBody, view.treatmentOptions, function () { retire(view); }) === true; } catch (_) { adopted = false; }
+      if (adopted) { view.treatment = carried; retire(view); return; }
+      // Refused (e.g. newly applied data): the module leaves while its focus is still in the previous card (its blocks remember
+      // the focus), then the previous card goes — the new module finds the focus nowhere and restores it, as before F.
+      carried.destroy();
+      retire(view);
+    }
     view.treatment = module.mount(view.treatmentBody, view.treatmentOptions);
   }
   function select(view, key) {
@@ -245,7 +269,7 @@
     if (view.inline) {
       if (view.inline.selected === 'lab' && key !== 'lab') view.inline.labView?.clearDescriptionNotice?.();
       view.inline.selected = key;
-      const retainedTab = view.inline.refreshOtherTabs === 'lab' ? 'lab' : 'notes';
+      const retainedTab = view.inline.refreshOtherTabs === 'lab' ? 'lab' : view.inline.refreshOtherTabs === 'care' ? 'care' : 'notes';
       if (key !== retainedTab && view.inline.refreshOtherTabs) {
         view.inline.refreshOtherTabs = false;
         w.VildaHomePatient.refresh();
@@ -435,8 +459,6 @@
     });
     var disclaimer = panel.querySelector('.vilda-patient-chart-disclaimer');
     if (disclaimer) disclaimer.textContent = 'Uproszczony podgląd trajektorii.';
-    var pdf = panel.querySelector('.vilda-siatka-pdf-btn');
-    if (pdf) pdf.textContent = 'Pobierz pełne siatki (PDF)';
     var trajectory = null;
     var analysis = button('Otwórz analizę trajektorii', function () {
       if (!trajectory || !current(view) || blocked(view)) return;
@@ -449,7 +471,8 @@
     analysis.hidden = true;
     analysis.dataset.homeCentileAnalysis = '';
     analysis.setAttribute('aria-haspopup', 'dialog');
-    panel.insertBefore(analysis, pdf);
+    // P-KARTA-BEZ-PDF-SIATEK: Karta nie ma już przycisku PDF siatek; analiza stoi tam, gdzie stał — zaraz po dopisku.
+    panel.insertBefore(analysis, disclaimer ? disclaimer.nextSibling : null);
     panel.classList.add('vhome-b1-centile');
     panel.prepend(reference);
 
@@ -639,10 +662,23 @@
     }
     groups.push(view.summary); host.replaceChildren.apply(host, groups);
   }
+  // F (decyzje właściciela 2026-12-10, F1–F4): przebudowa Karty w Gabinecie dla tego samego pacjenta (zapis w otwartej wizycie)
+  // przenosi moduł leczenia do nowej Karty (VildaPatientTreatment: park → adopt) — sekcja „Leczenie” zostaje na miejscu,
+  // bez „Wczytywanie”, z fokusem i wybraną zakładką karty GH. Poprzednia Karta zostaje w dokumencie (retiredRoot), aż moduł
+  // przejdzie wprost do nowej (gospodarz dokłada nową obok: keepsPrevious), i wtedy znika — element z fokusem nie stoi po drodze
+  // gdzie indziej, więc przeglądarka nie przewija strony. Moduł w edycji albo inna Karta — montaż od nowa, jak dotąd.
+  function carryTreatment(view, native) {
+    if (!view || !native.inline || view.inline !== native.inline || view.patientId !== native.patientId || !current(view)) return null;
+    var treatment = view.treatment;
+    if (!treatment || typeof treatment.park !== 'function' || typeof treatment.adopt !== 'function' || blocked(view)) return null;
+    try { if (treatment.park() !== true) return null; } catch (_) { return null; }
+    view.treatment = null;
+    return treatment;
+  }
   function decorate(native) {
     if (!native || !native.root || !native.patientId || typeof native.isCurrent !== 'function' || typeof native.selectTreatment !== 'function') return null;
-    var focus = captureFocus(active, native);
-    if (active) destroy(active);
+    var focus = captureFocus(active, native), carried = carryTreatment(active, native), retired = carried ? active.root : null;
+    if (active) destroy(active, !!carried);
     var vault = w.VildaVault, token;
     try { token = vault.captureSyncOperationSession(); } catch (_) { return null; }
     var root = native.root, view = {
@@ -655,8 +691,9 @@
       registerBack: native.registerBack, legacy: native.legacyPanels.filter(Boolean), legacySummary: native.legacySummary || '', ghTherapy: ghTherapy(native),
       tabs: [], panels: [], treatment: null, note: null, treatmentFocus: native.focusNoteId || null, dialogCleanups: new Set(), menuBack: null, observer: null, back: null, mounted: false,
       deferred: false, resumeQueued: false, resumeNativeRefresh: native.resumeRefresh, pendingFocus: focus, cancelFocus: null, restoringFocus: false,
-      identityRead: 0, identityLabel: null, treatmentOptions: null, profileChanged: null
+      identityRead: 0, identityLabel: null, treatmentOptions: null, profileChanged: null, carriedTreatment: carried, retiredRoot: retired
     };
+    if (retired) Promise.resolve().then(function () { retire(view); });
     active = view; var suffix = String(++serial);
     root.classList.add('vhome-native-patient-card'); root.dataset.homePatientId = view.patientId;
     var header = null, menuWrap = null;
@@ -807,7 +844,7 @@
         armFocus(view); select(view, view.selected);
         // The connected hidden treatment host may perform its guarded read.
         // Status must include persisted generic therapies on first opening.
-        mountTreatment(view);
+        mountTreatment(view); retire(view);
         var shell = root.parentElement, heading = header?.querySelector('h2');
         if (heading) {
           heading.id = 'vhomePatientNativeHeading-' + suffix;
@@ -827,6 +864,8 @@
         if (view.workspaceHeader && current(view)) d.dispatchEvent(new w.CustomEvent('vilda:home-patient-inline-mounted', { detail: { patientId: view.patientId } }));
       },
       destroy: function () { destroy(view); },
+      // F: the host adds this card next to the previous one (kept until the treatment module moved over) instead of replacing it.
+      keepsPrevious: function () { return !!view.retiredRoot && view.retiredRoot.isConnected; },
       isCurrent: function () { return current(view); }
     });
   }

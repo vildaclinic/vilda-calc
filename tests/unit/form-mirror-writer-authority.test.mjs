@@ -172,3 +172,47 @@ describe('form mirror keeps the active source and same visit through queued deli
     expect(Object.fromEntries(Object.entries(h.start.fields).map(([id, field]) => [id, field.value]))).toEqual(before);
   });
 });
+
+// P-KARTA-LUSTRO-RAZ (2026-12-09): the delayed replay dispatches `change` to the six patient
+// fields in one callback; each one recalculated and redrew the result cards and the summary.
+// The replay now presents result cards once, after its last field, like opening a visit
+// (presentOnce). Events, their order and the mirror's own checks are unchanged. Fictional data.
+describe('P-KARTA-LUSTRO-RAZ: one presentation per delayed replay', () => {
+  function presenting() {
+    const h = harness();
+    loadBrowserScript('vilda_html.js', h.docpro.win);
+    const renders = [];
+    for (const field of Object.values(h.docpro.fields)) field.addEventListener('change', () => {
+      h.docpro.win.VildaHtml.refreshResult('fictional-summary', () => renders.push(h.docpro.dispatched.length));
+    });
+    h.docpro.dispatched.length = 0;
+    return { h, renders };
+  }
+
+  it('replays the same six change events and presents the cards once, after the last one', () => {
+    const { h, renders } = presenting();
+    h.docpro.queue(); vi.advanceTimersByTime(3199);
+    expect(renders).toEqual([]);
+    vi.advanceTimersByTime(1);
+    expect(h.docpro.dispatched.map(event => [event.id, event.type])).toEqual(
+      ['name', 'age', 'ageMonths', 'weight', 'height', 'sex'].map(id => [id, 'change']));
+    expect(renders).toEqual([6]);
+  });
+
+  it('reverse: a change outside the replay presents at once', () => {
+    const { h, renders } = presenting();
+    h.docpro.fields.weight.dispatchEvent({ type: 'change' });
+    expect(renders).toEqual([1]);
+  });
+
+  it('a card failing after the completed replay is logged, the replay itself is not undone', () => {
+    const { h } = presenting();
+    h.docpro.win.vildaLogSwallowedCatch = vi.fn();
+    h.docpro.fields.sex.addEventListener('change', () => {
+      h.docpro.win.VildaHtml.refreshResult('fictional-failing-card', () => { throw new Error('Fikcyjny błąd karty.'); });
+    });
+    h.docpro.queue(); vi.advanceTimersByTime(3200);
+    expect(h.docpro.dispatched).toHaveLength(6);
+    expect(h.docpro.win.vildaLogSwallowedCatch).toHaveBeenCalledWith('custom-fixes.js', expect.any(Error), { helper: 'mirrorPresentOnce' });
+  });
+});

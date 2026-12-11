@@ -122,6 +122,8 @@ Okno wyboru to `<dialog id="vhomePatientTreatmentChooser">` z nazwą
 i Shift+Tab krążą w oknie, Esc i „Zamknij wybór leczenia” zamykają tylko to okno
 i wracają na „Dodaj leczenie”. Po „Inne leczenie” formularz otwiera się tak, jakby
 wywołał go „Dodaj leczenie”, więc po jego zamknięciu fokus wraca na ten przycisk.
+W Karcie w Gabinecie „Dodaj leczenie” bywa pozycją menu „⋯” (P-LECZENIE-WARIANT-A,
+niżej) — wtedy fokus wraca na „⋯”.
 Na telefonie okno jest wyśrodkowane nad dolnym menu powłoki.
 
 Sekcję GH karmi gospodarz Karty (`vilda_home_patient_native.js`) opcją
@@ -134,11 +136,23 @@ nagłówek dzisiejszego panelu (kursy z `VildaTrajectoryAnalysis.ghKursy`). Nie 
 dawek i niczego nie zapisuje.
 
 - Pacjent z punktami GH: sekcja jest widoczna od wejścia w „Leczenie”. Pod
-  nagłówkiem sekcji stoi dzisiejszy panel („Przegląd | Trend dawki | Analiza”) bez
-  przerysowania; jego własny nagłówek jest ukryty stylem. Pod panelem — blok
-  „Punkty leczenia” (etap 4a, rata 2, niżej). Stopka: „Dawkę oblicza się w DocPro.”
-  i „Przejdź do DocPro”. Leczenie GH jest też pozycją listy leczeń, wyprowadzoną
-  z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje w „Monitorowaniu leczenia”.
+  nagłówkiem sekcji stoi dzisiejszy panel bez przerysowania; jego własny nagłówek
+  jest ukryty stylem. Zakładki panelu (decyzje właściciela 2026-12-09, makieta
+  Z1–Z6): „Przegląd” · „Wydanie leku” · „Punkty leczenia” · „Trend dawki” ·
+  „Analiza”. „Wydanie leku” ma blok „Dawka i wydanie leku” (etap 3, niżej; tylko
+  w Karcie w Gabinecie), „Punkty leczenia” — blok „Punkty leczenia” (etap 4a,
+  rata 2, niżej); oba bez tytułów nad treścią. Panel ma dla nich gniazda
+  (`data-kg-gniazda`), a sekcja podaje bloki zdarzeniem `vilda-kg-gniazda`
+  (`{ wydanie, punkty, pokaz }`; `null` — bez zakładki). Na start „Przegląd”, potem
+  Karta pamięta zakładkę dla pacjenta, także przez przebudowę po zapisie wizyty
+  (otwarcie to wczytanie pacjenta albo wyczyszczenie danych); blok punktów
+  czekający z fokusem na przebudowę dostaje zakładkę „Punkty leczenia” (`pokaz`).
+  Na telefonie pasek zakładek przewija się w bok tylko w sobie. Bez panelu z gniazdami (pierwsze punkty w otwartej wizycie, panel
+  bez przełącznika) bloki stoją pod panelem, z tytułami. Stopka: „Przejdź do DocPro”; tam, gdzie
+  bloku dawki nie ma (Karta w oknie, pacjent bez punktów), także „Dawkę oblicza się
+  w DocPro.”. Leczenie GH jest też pozycją listy leczeń (w Karcie w Gabinecie — przełącznika
+  leczeń, „rhGH”), wyprowadzoną z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje
+  w „Monitorowaniu leczenia”.
 - Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym (nagłówek
   „Nie zapisano jeszcze punktów leczenia.”, „Włącz leczenie z tej wizyty”, stopka
   z „Przejdź do DocPro” i „Anuluj”). Stan nie jest zapisywany; „Anuluj” (dopóki lista
@@ -148,6 +162,116 @@ dawek i niczego nie zapisuje.
   przekazuje otwartą wizytę albo pokazuje dotychczasowy komunikat.
 
 Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
+
+### Układ zakładki „Leczenie” w Karcie w Gabinecie (P-LECZENIE-WARIANT-A)
+
+Decyzja właściciela z 2026-12-10: makieta „Wariant A” (komputer, telefon i plansza stanów;
+plik makiety poza repozytorium) ze szczegółami 1–6 z zestawienia przed i po. Zmiana dotyczy
+tylko układu kompaktowego modułu (`compact: true`, Karta w Gabinecie); Karta w oknie
+i dotychczasowa Karta w `vilda_auth_ui.js` zostają bez zmian. Zapisy, okna edycji, sekcja GH
+i jej panel są te same — zmienia się tylko, gdzie stoją.
+
+- **Linia rozpoznań** zamiast sekcji „Rozpoznania” z przyciskami: etykieta „Rozpoznanie”
+  (przy kilku „Rozpoznania”), chip na każde rozpoznanie (kod, nazwa, „· data”, przy
+  zamkniętym „· zamknięte · data”) i przycisk „⋯” (44 × 44 px). Chip otwiera to samo okno
+  co dawne „Edytuj” — edycja w wizycie z datą rozpoznania, jak dotąd. Bez rozpoznań:
+  „nie uzupełniono” i widoczny przycisk „Dodaj rozpoznanie”. Pod linią — jak dotąd — zdanie
+  o siatkach Zemel 2015, gdy rozpoznanie je wybiera.
+- **Menu „⋯”** (`role="menu"`): „Dodaj rozpoznanie”, „Edytuj rozpoznanie …” z dopiskiem
+  „zmiana w wizycie z …” dla każdego rozpoznania, separator, „Dodaj leczenie”. Strzałki,
+  Home i End przechodzą po pozycjach, Esc zamyka menu (nie Kartę) i wraca na „⋯”, Tab i klik
+  obok zamykają je bez przenoszenia fokusu. Okno otwarte z menu oddaje fokus „⋯”.
+  Menu jest zawsze, gdy „Dodaj leczenie” nie stoi na widoku (są rozpoznania, leczenia albo
+  panel „Monitorowania leczenia”); u pacjenta bez żadnych zapisów oba przyciski są widoczne.
+- **Przełącznik leczeń** zamiast kafli z „Przebiegiem”, gdy leczeń jest co najmniej dwa
+  (`role="tablist"`, strzałki w lewo i w prawo przenoszą fokus): aktywne mają własne
+  pozycje z kropką stanu, zakończone — jedną „Zakończone (n)”, a przy n > 1 drugi rząd
+  z ich nazwami. Leczenie GH ma w przełączniku nazwę „rhGH”, inne — swój tytuł (za długi
+  skraca wielokropek). Wybór zostaje przy przejściu na inną zakładkę Karty (jak dotąd
+  `selectedTreatmentId`). Przy jednym leczeniu przełącznika nie ma.
+- **Wybrane leczenie** stoi pod przełącznikiem. Leczenie inne niż GH: nagłówek z tytułem,
+  stanem („Aktywne” / „Zakończone”), metodą, „od <data>” (zakończone: „<początek>–<koniec>”,
+  a bez daty początku „do <koniec>” — osobnego wiersza „Zakończenie” tu nie ma; poprawka
+  z przeglądu PR #1255) i liczbą wpisów (bez „0 wpisów”), dalej to, co dotąd otwierał „Przebieg”. Sekcja GH
+  przy wyborze innego leczenia jest schowana (`hidden`), nie usunięta — jej panel, wybrana
+  zakładka i wykres „Trend dawki” zostają. Nagłówek sekcji GH ma stan i dopisek
+  „od <wiek Włączenia>” z dawnego kafla.
+- **Pacjent bez leczenia** (bez panelu „Monitorowania leczenia”): „Nie zapisano jeszcze
+  leczenia.” z widocznym „Dodaj leczenie”.
+- **Telefon** (do 680 px): chip rozpoznania bez daty i bez etykiety, w jednym wierszu z „⋯”;
+  przełącznik w jednym rzędzie przewijanym w bok tylko w sobie.
+
+Pomiar przed i po (fikcyjny pacjent, jedno rozpoznanie i rhGH): na komputerze 1440 × 900
+kafel GH zaczyna się 272 px wyżej (570 → 298 px od góry okna), na laptopie 1366 × 768
+widać go w całości (było 63%), na telefonie połowę (było 0%); nad kaflem jeden przycisk
+działań („⋯”) zamiast czterech; zakładka niższa o 40% (662 → 394 px). Testy:
+`tests/e2e/home-leczenie-wariant-a.spec.mjs`, `home-leczenie-wariant-a-mobile.spec.mjs`;
+pomocniki działań dla pozostałych testów: `tests/support/leczenie-dzialania.mjs`.
+
+### Sekcja „Leczenie” po zapisie w otwartej wizycie (F, decyzje właściciela 2026-12-10)
+
+Decyzje „F 1–5 według rekomendacji” (makieta etapu 4c, plansze F1–F3; `docs/GH_DO_KARTY_PLAN.md`, „Po 4c-3”).
+Zapis w otwartej wizycie (punkt dodany, poprawiony, usunięty albo unieważniony, „Zapisz zmiany”, „Zakończ wizytę”)
+przebudowuje Kartę kilka razy. Sekcja „Leczenie” nie jest przy tym budowana od nowa:
+
+- **Odświeżenie bez „Wczytywanie”.** Moduł (`vilda_patient_treatment_ui.js`) przy ponownym odczycie dokumentacji
+  zostawia dotychczasową treść: bez „Wczytywanie dokumentacji leczenia…” i bez `aria-busy`. Gdy odczytane dane są takie
+  same jak pokazane, nic nie rysuje. Gdy się zmieniły, sekcja GH zostaje tym samym elementem: nowy panel karty GH staje
+  przed starym, bloki „Punkty leczenia” i „Dawka i wydanie leku” przechodzą do niego (`moveBefore`, fokus w nich zostaje;
+  zdarzenie `vilda-kg-gniazda`), a dopiero potem stary panel znika. Pozostałe bloki dostają `odswiez()`.
+  W układzie Wariantu A (Karta w Gabinecie) reszta zakładki — linia rozpoznań, przełącznik leczeń, wybrane leczenie —
+  buduje się od nowa przed zachowaną sekcją GH, a sekcja dostaje od nowa stan panelu przełącznika (`hidden`, `id`,
+  `role="tabpanel"`).
+- **Przebudowa Karty dla tego samego pacjenta.** Gospodarz (`vilda_home_patient_native.js`) przenosi moduł do nowej Karty
+  zamiast montować go od nowa: `park()` na starej Karcie, `adopt(host, options, moved)` na nowej. Moduł odmawia
+  (`false` — wtedy montaż od nowa, jak dotąd), gdy zmienił się pacjent, użytkownik, wczytany zapis
+  (`getApplyLoadedDataSequence`), układ (Gabinet / okno, `compact`) albo gdy trwa edycja leczenia lub otwarty jest wybór
+  rodzaju leczenia. Nowa Karta wchodzi do powłoki obok starej (`keepsPrevious()`, `vilda_auth_ui.js`), moduł przechodzi
+  wprost do niej, a stara Karta znika w `moved` — przed jakimkolwiek odczytem układu. Element z fokusem nie stoi więc
+  nigdzie indziej w dokumencie i przeglądarka nie przewija do niego strony (F2).
+- **Pomiary paska zakładek w następnej klatce.** Wybór zakładki karty GH w czasie wymiany panelu (`vilda-kg-gniazda`) mierzy
+  pasek zakładek i podpisy kafelków w następnej klatce. Pomiar w trakcie wymiany wymuszałby układ z dwoma panelami naraz,
+  a wtedy zakotwiczenie przewijania przesuwa stronę (na telefonie o wysokość paska, ok. 60 px).
+- **Linia stanu bloku punktów zostaje tym samym elementem** (`vilda_gh_punkty_karta.js`, `trzymaj`). Gdy fokus jest na linii
+  stanu, przebudowa bloku wstawia nową treść wokół niej, a jej nowy tekst ogłasza region `status`. Ten wpis jest
+  dostarczeniem komunikatu, więc komunikat nie wraca drugi raz, także gdy lekarz przeniesie fokus przed końcem spokoju.
+  Region wyciszony albo niesłyszalny (ramka pod inną powierzchnią powłoki, okno modalne, okno przeglądarki w tle) — zwykłą
+  drogą, jak dotąd.
+- **Blok zachowany przy przebudowie czyta stan od nowa.** `odswiez()` bloku punktów czyta ponownie najnowszą wizytę
+  pacjenta i notatki unieważnień (`czytajPonownie`, jak nowy blok), więc zmiana zrobiona w innym miejscu nie umyka.
+- **„Zakończ wizytę”.** Zapis zakończonej wizyty zmienia jej stan źródłowy (`sourceSnapshotId`), ale wizyta jest ta sama
+  (`visitId`). Karta Gabinetu (`vilda_home_patient.js`, `ownsInline` → `sameVisit`) zostaje wtedy na miejscu i czyta się od
+  nowa, zamiast zniknąć z „Wczytywanie karty pacjenta…”; moduł leczenia przechodzi do nowej Karty jak przy każdej
+  przebudowie. Inna wizyta, brak wizyty albo otwarty edytor — jak dotąd.
+- **Kontekst zachowanych bloków czyta się na bieżąco.** Bloki „Punkty leczenia” i „Dawka i wydanie leku” zostają przy
+  przeniesieniu modułu do nowej Karty, więc ich kontekst (`ghPointsContext`, `ghWydanieContext`) czyta to, co nowa Karta
+  może zmienić — etykietę pacjenta, układ zakładek i datę pokazanej wizyty — w chwili użycia, nie montażu. Po „Zakończ
+  wizytę” blok dawki podpisuje więc masę datą zakończonej wizyty i bierze jej stan „Tylko odczyt”, nie poprzedniej.
+- **Plakietka „ta wizyta” zostaje przez zapis.** W trakcie zapisu wizyty formularz bywa chwilowo niegotowy, a Gabinet
+  przez ok. 250 ms nie potwierdza otwartej wizyty (wiązanie zablokowane). Blok bierze wtedy do samego wyglądu (plakietka,
+  ostrzeżenie o innym pomiarze, dymek zajętego miesiąca) ostatni gotowy pomiar tej samej wizyty (`pomiarDoWidoku`,
+  `vilda_gh_punkty_karta.js`), więc wiersz nie traci plakietki, żeby zaraz ją odzyskać. Przyciski i okno punktu biorą
+  pomiar tylko z gotowego formularza, jak dotąd.
+- **Odmowa przeniesienia.** Gdy moduł odmówi `adopt` (np. wczytany nowy zapis), gospodarz niszczy go, zanim zniknie stara
+  Karta, i dopiero potem ją usuwa (`retire`) — nowy moduł zastaje fokus „nigdzie” i przywraca go jak przed F.
+- **Strona nie przewija się przy przebudowie (F2).** Przeglądarka przesuwa przewinięcie w trakcie przebudowy (kotwiczenie
+  przewijania przy treści wymienianej nad i pod blokiem z fokusem, przeniesienie tego bloku do nowej karty). Strona ma
+  płynne przewijanie (`scroll-behavior: smooth`), więc takie przesunięcie byłoby animacją, która rusza dopiero po
+  przebudowie — pomiar w jej trakcie go nie widzi (telefon, unieważnienie punktu: strona zjeżdżała o 196 px). Dlatego:
+  - przerysowanie sekcji GH po zapisie (`keepGhPlace`, `vilda_patient_treatment_ui.js`) zapamiętuje położenie sekcji widocznej
+    na ekranie i przywraca je w tym samym zadaniu;
+  - podmiana Karty przenosząca moduł (`vilda_auth_ui.js`, `keepsPrevious()`) przywraca położenie strony sprzed podmiany;
+  - na czas obu `<html>` dostaje klasę `vpt-instant-scroll` (`vilda_patient_treatment_ui.css`: `scroll-behavior: auto`),
+    więc przesunięcie jest natychmiastowe i wraca, zanim przeglądarka narysuje klatkę.
+- **Telefon.** Strona przesuwa się najwyżej o tyle, ile trzeba, żeby linia stanu z fokusem wyszła spod nagłówka Gabinetu
+  albo znad dolnego menu (`scroll-padding`, marginesy przewijania linii stanu), tak jak dotąd po zapisie punktu.
+- **Testy** (`tests/e2e/home-gabinet-gh-zapis-bez-migania.spec.mjs` i `…-mobile.spec.mjs`, pomocnik
+  `tests/support/gh-zapis-bez-migania.mjs`, procesor spowolniony 4×). Obserwator sprawdza każdą klatkę przed malowaniem:
+  ta sama sekcja GH, bez „Wczytywanie”, ta sama zakładka, plakietka „ta wizyta” nie znika, by wrócić, fokus na linii stanu
+  i komunikat czytany raz. Położenie sekcji
+  liczy się bez wysokości przypiętego nagłówka Gabinetu (`--gb-workspace-header-height`: nagłówek rośnie z treścią, np.
+  +4 px po „Zakończ wizytę”, a to nie przewinięcie). Dozwolone przesunięcie to 2 px na zaokrąglenia plus odsłonięcie linii
+  stanu z fokusem spod nagłówka albo znad dolnego menu, liczone w każdej klatce z jej bieżącego położenia i wysokości.
 
 ### Punkty leczenia GH w Karcie (P-GH-DO-KARTY, etap 4a, raty 2 i 3 — P-GH-PUNKTY-KARTA)
 
@@ -195,12 +319,18 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   lub kliknął. Gdy lekarz działa w powłoce `app.html` (nagłówek, menu,
   wyszukiwarka), blok nie zabiera fokusu do ramki. Gdy przejdzie do innego okna
   przeglądarki, fokus zostaje w bloku, a komunikat dociera po powrocie.
-- **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem w notce
-  pod przyciskami. Od 2026-12-05 notka nie ma linków „Nowa wizyta” / „Edytuj wizytę
-  z …” (decyzja właściciela: powielały przyciski nagłówka Gabinetu; odstępstwo od
-  makiety R5/R6) — wizytę rozpoczyna i edytuje nagłówek Gabinetu. Zdanie notki nadal
-  zależy od tego, czy edycja pokazanej wizyty jest dostępna. W Karcie w oknie (AuthUI)
-  przyciski są nieaktywne („Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”).
+- **Bez otwartej wizyty** („Tylko odczyt”) przycisk jest nieaktywny z powodem. Od 2026-12-05
+  powód nie ma linków „Nowa wizyta” / „Edytuj wizytę z …” (decyzja właściciela: powielały
+  przyciski nagłówka Gabinetu; odstępstwo od makiety R5/R6) — wizytę rozpoczyna i edytuje
+  nagłówek Gabinetu. Zdanie nadal zależy od tego, czy edycja pokazanej wizyty jest dostępna.
+  W Karcie w oknie (AuthUI) przyciski są nieaktywne („Punkty dodasz i poprawisz w Karcie
+  pacjenta w Gabinecie.”).
+- **Powód nieaktywnego przycisku — w dymku** (decyzja właściciela 2026-12-08, krok 3 R-02):
+  blok nie ma notki pod przyciskami. Powód „Dodaj punkt z tej wizyty” / „Włącz leczenie
+  z tej wizyty”, „Dodaj punkt wsteczny” i „Edytuj” (np. „Ta wizyta ma już punkt leczenia —
+  popraw go przez „Edytuj”.”) pokazuje dymek po najechaniu, przy fokusie klawiatury i po
+  dotknięciu na telefonie; Escape chowa dymek. Nieaktywny przycisk z powodem ma
+  `aria-disabled="true"` (zostaje w kolejności fokusu) i `aria-describedby` dymku.
 - **Punkt wsteczny, edycja i usuwanie (rata 3).** U pacjenta z punktami blok ma „Dodaj
   punkt wsteczny” (przed „Dodaj punkt z tej wizyty”) i „Edytuj” w każdym wierszu (na
   wąskim bloku i telefonie — link na końcu drugiej linii). Pacjent bez punktów — bez
@@ -210,14 +340,20 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   wiersz nieaktywny; błąd odczytu — „Nie udało się odczytać historii pomiarów. Spróbuj
   ponownie.”), rodzaj z listy rozwijalnej, program, preparat, dawka (pusta) i IGF-1;
   „Zapisz i dodaj kolejny” zostawia okno ze statusem. Okno edycji pokazuje wartości punktu
-  (wszystkie pola, także program) i „Usuń punkt” z potwierdzeniem w miejscu stopki. Każde
+  (wszystkie pola, także program) i „Usuń punkt” albo — przy punkcie z wcześniejszej
+  wizyty — „Unieważnij punkt” z potwierdzeniem w miejscu stopki. Każde
   pole liczbowe przyjmuje przecinek; napis nieczytelny blokuje zapis z oznaczeniem pola.
   Jeden punkt na miesiąc wieku obejmuje punkt wsteczny i zmianę wieku; edycję i usunięcie
   sprawdza reguła zmiany listy (P-GH-PUNKTY-ZMIANA). Każda odmowa usunięcia zaczyna się od
   „Nie usunięto:”. Na telefonie oba okna są arkuszem od 60 px od góry ekranu (w powłoce
   `app.html` — od górnej krawędzi ramki, pod paskiem aplikacji).
 - **Gdzie działają zmiany.** W otwartej wizycie (nowej albo edycji najnowszej) zmiany trafiają
-  do listy roboczej, a wizyta zapisuje się raz, po zamknięciu okna. W „Tylko odczyt”
+  do listy roboczej, a wizyta zapisuje się raz, po zamknięciu okna. **Od R-01 (zasady
+  dokumentacji medycznej, decyzja właściciela 2026-12-07) tylko tam:** w „Tylko odczyt” blok
+  nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” ani notki
+  (`DECYZJE.zmianyPozaWizyta = false`; `docs/clinical/EDM_AGENT_GUIDE.md`). Dalsza część tego
+  punktu opisuje kanał „poprawka”, który zostaje w kodzie, nieosiągalny z interfejsu (wariant
+  `zmianyPozaWizyta = true`, decyzja 3 A). W „Tylko odczyt”
   najnowszej wizyty (notka: „… Punkt wsteczny i edycję możesz zrobić teraz.”) każda zmiana
   to poprawka tej wizyty w miejscu, bez nowej wizyty (`docs/PATIENT_VISITS.md`); po zamknięciu
   okna Karta przeładowuje pokazaną wizytę i pokazuje wynik („… Wskaźniki przeliczone.”);
@@ -240,8 +376,40 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   pomiar: taki punkt da się poprawić co do dawki, programu, preparatu i IGF-1 albo przenieść
   do innego miesiąca. Miesiąc z dwoma różnymi pomiarami nie przyjmie żadnego punktu: „W tym
   miesiącu wieku są już różne pomiary: … oraz …. Zmień wiek.” (wariant do akceptacji).
-- Usunięcie ostatniego punktu w otwartej wizycie — nieaktywne z powodem (decyzja właściciela
-  2026-12-04, 11 A); w „Tylko odczyt” działa.
+- Usunięcie ostatniego punktu w otwartej wizycie działa jak usunięcie każdego innego punktu —
+  w Karcie („Edytuj” → „Usuń punkt”) i w monitorze GH w DocPro („Usuń”). Zapisana i zakończona
+  wizyta ma wtedy pustą listę punktów (P-GH-PUSTA-LISTA-WIZYTA, 2026-12-08). Przykład: omyłkowo
+  włączone leczenie — „Włączenie leczenia” dodane w tej wizycie i usunięte w niej, w Karcie albo
+  w DocPro. Do tej zmiany zapis wizyty dopełniał pustą listę punktem z sesji głównej, więc
+  Karta miała to usunięcie nieaktywne (decyzja 11 A z 2026-12-04, przełącznik
+  `DECYZJE.usuwanieOstatniegoWWizycie`), a DocPro przy otwartej wizycie od 2026-12-08 też
+  (P-GH-JEDYNY-DOCPRO, zdjęte tą zmianą). Od kroku 3 (R-02, niżej) usuwa się tylko punkt
+  dodany w tej wizycie; punkt z wcześniejszej wizyty się unieważnia.
+- **Unieważnienie punktu z wcześniejszej wizyty** (R-02, decyzje właściciela 2026-12-08,
+  P-GH-UNIEWAZNIENIE; `docs/clinical/EDM_AGENT_GUIDE.md`, § 2 pkt 2). W otwartej wizycie punkt,
+  którego identyfikator jest na liście innej zapisanej wizyty tego pacjenta (nie w Koszu), ma
+  w oknie edycji „Unieważnij punkt” zamiast „Usuń punkt”. Pasek potwierdzenia pyta
+  „Unieważnić punkt „{rodzaj}”, {wiek}?” i wymaga przyczyny: „Wpis omyłkowy”, „Punkt
+  zdublowany” albo „Inna przyczyna” z polem „Opisz przyczynę” (wymagane). Po „Unieważnij
+  punkt” Karta zapisuje najpierw jedną notatkę w Notatkach (kategoria „Leczenie”, tylko do
+  odczytu: rodzaj, wiek, leczenie i pomiar punktu, przyczyna, data wizyty), potem listę
+  roboczą bez punktu i wizytę. Ponowienie po błędzie nie tworzy drugiej notatki; inna przyczyna
+  przy ponowieniu w tej samej wizycie — odmowa („…Wybierz tę samą przyczynę.”). Punkt zostaje
+  na liście przekreślony ze znaczkiem „Unieważniony” i drugą linią „Unieważniono {data} ·
+  Przyczyna: … · zobacz w Notatkach”; metryka bloku podaje liczbę unieważnionych. Nie liczy się
+  do wskaźników. Kopia pomiaru punktu znika jak przy usunięciu (decyzja A). Unieważnienia nie
+  da się cofnąć (B); wizyta z unieważnieniem przeniesiona do Kosza przywraca punkt, a notatka
+  zostaje (C). Reguła kursów jak przy usunięciu (np. jedyne Włączenie kursu z innymi punktami —
+  odmowa). Monitor GH w DocPro w otwartej wizycie ma „Usuń” takiego punktu nieaktywne
+  z dymkiem „Punkt z wcześniejszej wizyty. Unieważnisz go w Karcie pacjenta: Edytuj ›
+  Unieważnij punkt.” (E). Starsza wizyta w „Tylko odczyt” nie pokazuje późniejszych
+  unieważnień.
+- **„Dodaj punkt wsteczny” przed jedynym Włączeniem** (prośba właściciela 2026-12-08, wariant
+  węższy): w otwartej wizycie, gdy jedynym punktem listy jest „Włączenie leczenia” z miesiąca
+  wieku pomiaru wizyty albo późniejszego, przycisk jest nieaktywny z dymkiem „Punkt wsteczny
+  byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na
+  Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.”. Jedyne Włączenie z wcześniejszego
+  miesiąca — przycisk aktywny (między nim a dziś mogą być prawdziwe Kontynuacje).
 - Telefon (≤ 600 px): okna punktu wstecznego i edycji są arkuszem; pole „Program” pokazuje sam
   kod programu (np. „SNP”), a mały tekst nagłówka — imię pacjenta: „{pacjent} · uzupełnienie
   dokumentacji” albo „{pacjent} · punkt z {wiek}” (długie imię skrócone wielokropkiem).
@@ -250,6 +418,44 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
 
 Stany, teksty, ścieżki zapisu i ograniczenia: `docs/clinical/ALGORITHMS.md`, P-GH-PUNKTY-KARTA
 (raty 2 i 3).
+
+### Dawka i wydanie leku GH w Karcie (P-GH-DO-KARTY, etap 3 — P-GH-WYDANIE-KARTA)
+
+Blok „Dawka i wydanie leku” stoi pod kaflami sekcji GH, nad punktami leczenia (makieta
+etapu 3, decyzje właściciela 2026-12-06 i 2026-12-07). Liczy model
+`vilda_gh_wydanie.js` (`VildaGhWydanie`, bez DOM, 1:1 z kalkulatorem DocPro), rysuje
+`vilda_gh_wydanie_karta.js` (`VildaGhWydanieKarta`). Oba pliki są w paczce interfejsu
+wizyt, nie w `index.html`: `vilda_patient_treatment_ui.js` ładuje je przy pokazaniu
+sekcji, po module punktów (program i preparat bieżącego kursu).
+
+- **Kiedy jest.** Tylko w Karcie w Gabinecie i tylko u pacjenta z punktami leczenia.
+  Kurs zakończony — blok zwinięty („Kurs zakończono w …”, „Rozwiń”). Brak masy
+  w pomiarze — komunikat z odnośnikiem do Analizy.
+- **Co pokazuje.** Preparat (z bieżącego kursu), „Dawka podawana” ⇄ „Dawka na kg”
+  (na starcie propozycja programu), linia dawki, notki, „Wydanie leku”: 90 dni,
+  180 dni, „Inny okres” (liczba dni ⇄ systemowe pole daty kontroli), zapotrzebowanie,
+  proponowana data kontroli, „Kopiuj zalecenia”, „Zaplanuj kontrolę” (okno „Dodaj
+  wizytę kontrolną” — wpis w Terminarzu, jak w DocPro).
+- **Masa.** Z pomiaru otwartej wizyty; w „Tylko odczyt” — z wizyty pokazanej w Karcie
+  (podgląd).
+- **Zapis.** W otwartej wizycie obliczenie (preparat, dawka, okres) zapisuje się
+  w wizycie (`payload.ghCalculation`, `setVisitGhCalculation`, ten sam kształt co
+  DocPro) po zmianie w bloku, po kopiowaniu zaleceń i przed oknem kontroli — nie przy
+  samym otwarciu. „Zakończ wizytę” zapisuje je w sejfie razem z wizytą; ponowne
+  otwarcie wizyty odtwarza preparat, dawkę i okres. „Tylko odczyt” niczego nie zapisuje,
+  „Zaplanuj kontrolę” jest tam nieaktywne, „Kopiuj zalecenia” działa.
+- **Punkt z obliczenia.** „Dodaj punkt z tej wizyty” → Kontynuacja bierze program,
+  preparat i dawkę z obliczenia tej wizyty (gdy pasuje do danych programów i schematu
+  preparatu); bez obliczenia — jak dotąd z ostatniego punktu kursu.
+- **Przebudowa Karty.** Wpisane wartości są w pamięci strony (pacjent i wizyta);
+  odświeżenie Karty ich nie gubi, a fokus wraca do pola, w którym lekarz pisał.
+  Podczas zapisu i wczytywania formularza blok zostaje przy ostatnim znanym pomiarze
+  (bez chwilowego „nie ma masy”), a zmiana jego wysokości nie przesuwa elementu
+  z fokusem w punktach leczenia.
+- **Brak sieci.** Gdy nie wczyta się moduł punktów, blok się chowa; jedno „Spróbuj
+  ponownie” w bloku punktów wczytuje oba.
+
+Stany, teksty i ograniczenia: `docs/clinical/ALGORITHMS.md`, P-GH-WYDANIE-KARTA.
 
 Bieżący formularz z niezapisanymi zmianami, trwającym zapisem lub niepewnym
 wynikiem zapisu korzysta z natywnej ochrony `beforeunload`. Odmowa odświeżenia

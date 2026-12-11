@@ -15,12 +15,20 @@
   // GH jest dostępny tylko wtedy, gdy gospodarz Karty podał punkty wizyty i dzisiejszy panel (options.ghTherapy);
   // bez tego „Dodaj leczenie” otwiera od razu formularz, jak przed etapem 1. Moduł niczego tu nie liczy ani nie zapisuje.
   var GH_MODULE = 'gh-igf', GH_SELECTED = 'module:gh-igf', GH_NAME = 'Leczenie hormonem wzrostu / IGF-1';
+  // F2: klasa <html> z natychmiastowym przewijaniem na czas przerysowania sekcji GH (vilda_patient_treatment_ui.css, keepGhPlace;
+  // tej samej klasy używa podmiana Karty w vilda_auth_ui.js).
+  var GH_INSTANT_SCROLL = 'vpt-instant-scroll';
   var chooser = null, chooserSerial = 0;
   // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA): blok „Punkty leczenia” ładowany przy pierwszym pokazaniu sekcji GH
   // (zasada 7 planu). Moduł z innej wersji (dokument sprzed aktualizacji) nie jest używany — prośba o odświeżenie.
   // Rata 3 (RW-22): moduł w wersji 2 (punkt wsteczny, edycja, usuwanie) — wersja modułu i GH_POINTS_VERSION zmieniają się
   // razem (test krzyżowy w tests/unit/gh-punkty-karta-model.test.mjs); ?v= ustawia skrypt wersji.
-  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=3', GH_POINTS_VERSION = 2, ghPointsLoading = null;
+  var GH_POINTS_SRC = 'vilda_gh_punkty_karta.js?v=11', GH_POINTS_VERSION = 2, ghPointsLoading = null;
+  // P-GH-DO-KARTY etap 3: blok „Dawka i wydanie leku” pod kaflami (model vilda_gh_wydanie.js, widok
+  // vilda_gh_wydanie_karta.js) — ładowany po bloku punktów (program i preparat kursu: VildaGhPunktyKarta.model), tylko
+  // w Karcie Gabinetu i tylko u pacjenta z punktami leczenia. Wersja modułu i GH_WYDANIE_VERSION zmieniają się razem.
+  var GH_WYDANIE_SRC = 'vilda_gh_wydanie.js?v=1', GH_WYDANIE_UI_SRC = 'vilda_gh_wydanie_karta.js?v=2', GH_WYDANIE_VERSION = 1;
+  var ghWydanieLoading = null;
   // Rozstrzygnięcia raty 2 czekające na odpowiedź właściciela (Q3, Q4) — jedna linia na decyzję.
   var GH_STALE_TILES_NOTE = true; // Q3: zdanie nad kaflami, gdy lista robocza nowej wizyty różni się od pokazanej wersji
   var GH_CANCEL_WHILE_EMPTY = true; // Q4: „Anuluj” w sekcji otwartej z okna wyboru, dopóki lista jest pusta
@@ -55,6 +63,36 @@
       try { field.value = ''; if ('checked' in field) field.checked = false; } catch (_) { /* Readonly native controls may reject a reset. */ }
     });
     root.replaceChildren(); descendants.forEach(function (element) { element.textContent = ''; });
+  }
+  // F (decyzje właściciela 2026-12-10, makieta F1–F3): węzeł przenoszony w dokumencie zostaje z fokusem — Element.moveBefore
+  // (fokus i stan elementu bez zmian); silnik bez niego albo węzeł spoza dokumentu — zwykłe wstawienie, a fokus wraca na ten
+  // sam element.
+  function moveNode(parent, child, before) {
+    before = before || null;
+    if (child === before || child.parentNode === parent && child.nextSibling === before) return;
+    if (typeof parent.moveBefore === 'function' && parent.isConnected && child.isConnected) {
+      try { parent.moveBefore(child, before); return; } catch (_) { /* Another tree: plain insertion below. */ }
+    }
+    var focused = d.activeElement, inside = !!(focused && focused !== d.body && child.contains(focused));
+    parent.insertBefore(child, before);
+    if (inside && focused.isConnected && d.activeElement !== focused) {
+      try { focused.focus({ preventScroll: true }); } catch (_) { /* Focus stays where the engine left it. */ }
+    }
+  }
+  // Dzieci rodzica w podanej kolejności: istniejące węzły przenosi moveNode (fokus w nich zostaje), nowe wstawia, pozostałe
+  // usuwa i czyści; drop(węzeł) — przed wyczyszczeniem (np. odłączenie panelu gospodarza).
+  function placeChildren(parent, list, drop) {
+    var at = parent.firstChild;
+    list.forEach(function (child) {
+      if (child === at) { at = at.nextSibling; return; }
+      moveNode(parent, child, at);
+    });
+    while (at) {
+      var next = at.nextSibling;
+      if (drop) drop(at);
+      at.remove(); if (at.nodeType === 1) wipe(at);
+      at = next;
+    }
   }
   function dateLabel(value) {
     return /^\d{4}-\d{2}-\d{2}$/.test(value || '') ? value.slice(8, 10) + '.' + value.slice(5, 7) + '.' + value.slice(0, 4) : 'Brak daty';
@@ -108,6 +146,10 @@
     if (id) control.dataset.treatmentId = id;
     control.addEventListener('click', function (event) { if (current(view) && view.phase === 'ready') callback(event.currentTarget); }, { signal: view.renderAbort.signal });
     return control;
+  }
+  function titledHeading(title, detail, action, state) {
+    var header = heading(title, detail, action), copy = header.firstChild, h = copy.firstChild, row = node('div', 'vpt-title-row');
+    copy.replaceChild(row, h); row.append(h, treatmentStatus(state)); return header;
   }
   function heading(title, detail, action) {
     var header = node('div', 'vpt-heading'), copy = node('div', 'vpt-heading-copy');
@@ -277,6 +319,8 @@
     if (!value || typeof value !== 'object' || !Array.isArray(value.points)) return null;
     var panel = value.panel && value.panel.nodeType === 1 ? value.panel : null;
     return { points: Object.freeze(value.points.slice()), panel: panel, slot: null, pointsSlot: null, pointsView: null,
+      wydanieSlot: null, wydanieView: null, tabbed: false, built: null, current: null, markTimer: 0, park: null, kept: null, retired: null,
+      ageMonths: typeof value.visitAgeMonths === 'number' && isFinite(value.visitAgeMonths) && value.visitAgeMonths > 0 ? Math.round(value.visitAgeMonths) : null,
       date: /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') ? value.date : '' };
   }
   function pointsLabel(count) {
@@ -288,10 +332,15 @@
     return [ghProgramLabel(gh), pointsLabel(gh.count) + (gh.course ? ' w kursie' : ''), gh.course ? 'kurs ' + gh.course.number + ' z ' + gh.course.of : '']
       .filter(Boolean).join(' · ');
   }
+  function ghMetaCompact(gh) {
+    var start = gh.start ? ghAgeLabel(gh.start) : '';
+    return [ghProgramLabel(gh), start ? 'od ' + start : '', pointsLabel(gh.count) + (gh.course ? ' w kursie' : ''), gh.course ? 'kurs ' + gh.course.number + ' z ' + gh.course.of : '']
+      .filter(Boolean).join(' · ');
+  }
   var icons = {
     syringe: ['m18 2 4 4', 'm17 7 3-3', 'M19 9 8.7 19.3c-1 1-2.5 1-3.4 0l-.6-.6c-1-1-1-2.5 0-3.4L15 5', 'm9 11 4 4', 'm5 19-3 3', 'm14 4 6 6'],
     file: ['M15 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V7Z', 'M14 2v4a2 2 0 0 0 2 2h4', 'M16 13H8', 'M16 17H8'],
-    chevron: ['m9 18 6-6-6-6'], close: ['M18 6 6 18', 'm6 6 12 12'], external: ['M7 7h10v10', 'M7 17 17 7']
+    chevron: ['m9 18 6-6-6-6'], more: ['M5 12h.01', 'M12 12h.01', 'M19 12h.01'], close: ['M18 6 6 18', 'm6 6 12 12'], external: ['M7 7h10v10', 'M7 17 17 7']
   };
   function icon(name, size) {
     var ns = 'http://www.w3.org/2000/svg', svg = d.createElementNS(ns, 'svg');
@@ -306,6 +355,81 @@
     var link = node('a', 'vpt-button vpt-docpro' + (primary ? ' vpt-primary' : ' vpt-text'), 'Przejdź do DocPro');
     link.href = 'docpro.html'; link.dataset.treatmentAction = 'gh-docpro'; link.appendChild(icon('external', 16));
     return link;
+  }
+  // P-LECZENIE-WARIANT-A (makieta „Wariant A”, wybór właściciela 2026-12-10): w Karcie Gabinetu rozpoznania stoją
+  // w jednej linii — chip na rozpoznanie (otwiera to samo okno co dawne „Edytuj”) i menu „⋯” z działaniami. Bez zapisów
+  // przyciski zostają widoczne (plansza stanów, panel 3); menu jest zawsze, gdy „Dodaj leczenie” nie stoi na widoku.
+  function closeMenu(view, focusTrigger) {
+    var menu = view.menu; if (!menu) return;
+    view.menu = null; menu.abort.abort(); menu.list.remove();
+    if (menu.trigger.isConnected) { menu.trigger.setAttribute('aria-expanded', 'false'); if (focusTrigger) menu.trigger.focus({ preventScroll: true }); }
+  }
+  function menuItem(view, label, detail, action, id, callback, primary) {
+    var item = node('button', 'vpt-menu-item'); item.type = 'button'; item.setAttribute('role', 'menuitem'); item.tabIndex = -1;
+    item.dataset.menuAction = action; if (id) item.dataset.menuId = id; if (primary) item.dataset.primary = '';
+    item.appendChild(node('span', 'vpt-menu-label', label)); if (detail) item.appendChild(node('span', 'vpt-menu-detail', detail));
+    item.addEventListener('click', function () {
+      var trigger = view.menu && view.menu.trigger; closeMenu(view, true);
+      if (current(view) && view.phase === 'ready') callback(trigger);
+    }, { signal: view.renderAbort.signal });
+    return item;
+  }
+  function openMenu(view, trigger) {
+    if (view.menu) { closeMenu(view, true); return; }
+    var list = node('div', 'vpt-menu'), abort = new w.AbortController(), signal = { signal: abort.signal };
+    list.id = 'vptMenu-' + view.serial; list.setAttribute('role', 'menu'); list.setAttribute('aria-label', 'Rozpoznania i leczenie');
+    list.appendChild(menuItem(view, 'Dodaj rozpoznanie', '', 'new-diagnosis', null, function () { diagnosisEditor(view); }));
+    view.data.diagnoses.forEach(function (dto) {
+      var date = dto.context.dateISO ? dateLabel(dto.context.dateISO) : '';
+      list.appendChild(menuItem(view, 'Edytuj rozpoznanie ' + (dto.context.code || dto.context.name), date ? 'zmiana w wizycie z ' + date : '',
+        'edit-diagnosis', dto.id, function () { diagnosisEditor(view, dto); }));
+    });
+    list.appendChild(node('div', 'vpt-menu-sep')); list.lastChild.setAttribute('role', 'separator');
+    list.appendChild(menuItem(view, 'Dodaj leczenie', '', 'new-therapy', null, function (opener) { addTherapy(view, opener); }, true));
+    view.menu = { list: list, trigger: trigger, abort: abort };
+    view.renderAbort.signal.addEventListener('abort', function () { if (view.menu && view.menu.list === list) { view.menu = null; abort.abort(); } }, signal);
+    trigger.setAttribute('aria-expanded', 'true'); trigger.parentNode.appendChild(list);
+    var items = function () { return Array.from(list.querySelectorAll('[role="menuitem"]')); };
+    list.addEventListener('keydown', function (event) {
+      var all = items(), at = all.indexOf(d.activeElement);
+      if (event.key === 'Escape') { event.preventDefault(); event.stopPropagation(); closeMenu(view, true); }
+      else if (event.key === 'ArrowDown' || event.key === 'ArrowUp') { event.preventDefault(); all[(at + (event.key === 'ArrowDown' ? 1 : all.length - 1)) % all.length].focus(); }
+      else if (event.key === 'Home' || event.key === 'End') { event.preventDefault(); all[event.key === 'Home' ? 0 : all.length - 1].focus(); }
+      else if (event.key === 'Tab') closeMenu(view, false);
+    }, signal);
+    d.addEventListener('pointerdown', function (event) { if (!list.contains(event.target) && !trigger.contains(event.target)) closeMenu(view, false); }, Object.assign({ capture: true }, signal));
+    items()[0].focus({ preventScroll: true });
+  }
+  function renderDiagnosisLine(view, menu) {
+    var section = node('section', 'vpt-section vpt-diagnoses vpt-dx-line'), list = view.data.diagnoses;
+    section.setAttribute('aria-label', 'Rozpoznania');
+    section.appendChild(node('span', 'vpt-dx-label', list.length > 1 ? 'Rozpoznania' : 'Rozpoznanie'));
+    var chips = node('div', 'vpt-dx-chips');
+    if (!list.length) chips.appendChild(node('span', 'vpt-dx-none', 'nie uzupełniono'));
+    list.forEach(function (dto) {
+      var chip = button(view, '', 'edit-diagnosis', dto.id, function () { diagnosisEditor(view, dto); });
+      var date = dateLabel(dto.context.dateISO), closed = dto.context.status !== 'active';
+      chip.className = 'vpt-dx-chip'; chip.dataset.treatmentDiagnosisId = dto.id; if (closed) chip.dataset.closed = '';
+      chip.setAttribute('aria-label', 'Rozpoznanie ' + diagnosisLabel(dto) + (closed ? ', zamknięte' : '') + ', ' + date + ' — szczegóły');
+      chip.title = diagnosisLabel(dto);
+      chip.append(node('span', 'vpt-dx-name', (dto.context.code ? dto.context.code + ' ' : '') + dto.context.name),
+        node('span', 'vpt-dx-date', '· ' + (closed ? 'zamknięte · ' : '') + date));
+      chips.appendChild(chip);
+    });
+    section.appendChild(chips);
+    if (!list.length) section.appendChild(button(view, 'Dodaj rozpoznanie', 'new-diagnosis', null, function () { diagnosisEditor(view); }));
+    if (list.length || menu) {
+      var wrap = node('div', 'vpt-menu-wrap'), trigger = node('button', 'vpt-menu-button');
+      trigger.type = 'button'; trigger.dataset.treatmentAction = 'treatment-menu';
+      trigger.setAttribute('aria-label', 'Działania: rozpoznania i leczenie'); trigger.setAttribute('aria-haspopup', 'menu');
+      trigger.setAttribute('aria-expanded', 'false'); trigger.setAttribute('aria-controls', 'vptMenu-' + view.serial);
+      trigger.appendChild(icon('more', 20));
+      trigger.addEventListener('click', function () { if (current(view) && view.phase === 'ready') openMenu(view, trigger); }, { signal: view.renderAbort.signal });
+      wrap.appendChild(trigger); section.appendChild(wrap);
+    }
+    var growthCode = growthDiagnosisCode(view);
+    if (growthCode) section.appendChild(renderGrowthReference(growthCode));
+    return section;
   }
   function renderDiagnoses(view) {
     var section = node('section', 'vpt-section vpt-diagnoses'), compact = view.options.compact;
@@ -362,7 +486,15 @@
     var context = dto.context, compact = view.options.compact, section = node('section', 'vpt-section vpt-detail');
     section.dataset.treatmentDetailId = dto.id; section.tabIndex = -1;
     var edit = button(view, 'Edytuj leczenie', 'edit-therapy', dto.id, function () { episodeEditor(view, dto); });
-    section.appendChild(heading(compact ? 'Przebieg leczenia' : context.title, compact ? '' : 'Zapis leczenia i dokumentacja kontroli.', edit));
+    if (compact) {
+      var start = context.startDateISO ? dateLabel(context.startDateISO) : '', end = context.endDateISO ? dateLabel(context.endDateISO) : '';
+      // P-LECZENIE-WARIANT-A (przegląd PR #1255): zakończone leczenie bez daty początku (obie daty są opcjonalne) zachowuje
+      // datę zakończenia w opisie — w układzie kompaktowym nie ma osobnego wiersza „Zakończenie”.
+      var closed = context.status === 'closed';
+      var span = closed && start && end ? start + '–' + end : start ? 'od ' + start : closed && end ? 'do ' + end : '';
+      var count = context.followups.length, entries = !count ? '' : count === 1 ? '1 wpis' : count + (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? ' wpisy' : ' wpisów');
+      section.appendChild(titledHeading(context.title, [methodNames[context.method] || methodNames.other, span, entries].filter(Boolean).join(' · '), edit, context.status));
+    } else section.appendChild(heading(context.title, 'Zapis leczenia i dokumentacja kontroli.', edit));
     if (compact) {
       section.setAttribute('aria-label', 'Przebieg leczenia — ' + context.title);
       if (context.diagnosisIds.length) section.appendChild(line('Powiązane z', indication(view, dto), 'diagnosis'));
@@ -372,7 +504,7 @@
       section.append(state, line('Metoda', methodNames[context.method] || methodNames.other), line('Rozpoznanie', indication(view, dto)), line('Początek', dateLabel(context.startDateISO)));
     }
     var endDate = dateLabel(context.endDateISO);
-    if (context.status === 'closed' && (!compact || endDate !== 'Brak daty')) section.appendChild(line('Zakończenie', endDate, 'end'));
+    if (context.status === 'closed' && !compact) section.appendChild(line('Zakończenie', endDate, 'end'));
     if (context.method === 'pharmacological') {
       if (!compact || context.medication) section.appendChild(line(compact ? 'Preparat' : 'Zapisany preparat', context.medication || 'Nie zapisano preparatu', 'medicine'));
       if (!compact || context.dose) section.appendChild(line(compact ? 'Dawka' : 'Zapisana dawka', context.dose || 'Nie zapisano dawki', 'dose'));
@@ -517,9 +649,67 @@
   }
   function openGhSection(view) {
     if (!current(view) || !view.gh) return;
-    if (ghState(view)) { if (view.options.compact) view.selected = GH_SELECTED; }
-    else ghOpened.set(view.patientId, true);
+    if (!ghState(view)) ghOpened.set(view.patientId, true);
+    if (view.options.compact) view.selected = GH_SELECTED;
     render(view); revealGh(view);
+  }
+  // Przełącznik leczeń (Wariant A, plansza stanów, panel 2): zastępuje kafle z „Przebiegiem”, gdy leczeń jest co najmniej
+  // dwa. Aktywne mają własne pozycje; zakończone — jedną „Zakończone (n)”, a przy n > 1 drugi rząd z ich nazwami.
+  function itemId(entry) { return entry.gh || entry.ghPending ? GH_SELECTED : entry.episode.id; }
+  function shortTitle(entry) {
+    if (!entry.gh && !entry.ghPending) return entry.title;
+    var match = /\(([^)]+)\)\s*$/.exec(entry.title); return match ? match[1] : entry.title;
+  }
+  function switchTab(view, entry, label, state, selected, panelId) {
+    var tab = button(view, '', 'select-therapy', itemId(entry), function () { view.selected = itemId(entry); render(view); });
+    tab.className = 'vpt-switch'; tab.setAttribute('role', 'tab'); tab.setAttribute('aria-selected', selected ? 'true' : 'false');
+    tab.setAttribute('aria-controls', panelId); tab.tabIndex = selected ? 0 : -1;
+    var dot = node('span', 'vpt-switch-dot'); dot.setAttribute('aria-hidden', 'true'); if (state === 'closed') dot.dataset.closed = '';
+    tab.append(dot, node('span', 'vpt-switch-name', label)); if (state === 'active') tab.appendChild(node('span', 'vpt-switch-state', '· aktywne'));
+    return tab;
+  }
+  function tabKeys(list) {
+    list.addEventListener('keydown', function (event) {
+      if (['ArrowRight', 'ArrowLeft', 'Home', 'End'].indexOf(event.key) < 0) return;
+      var tabs = Array.from(list.querySelectorAll('[role="tab"]')), at = tabs.indexOf(d.activeElement); if (at < 0) return;
+      event.preventDefault();
+      var next = event.key === 'Home' ? 0 : event.key === 'End' ? tabs.length - 1 : (at + (event.key === 'ArrowRight' ? 1 : tabs.length - 1)) % tabs.length;
+      tabs[next].focus();
+    });
+  }
+  function renderSwitcher(view, items, panelId) {
+    var wrap = node('div', 'vpt-switcher'), labelId = 'vptSwitchLabel-' + view.serial;
+    var label = node('span', 'vpt-dx-label', 'Leczenia'); label.id = labelId; wrap.appendChild(label);
+    var active = items.filter(function (entry) { return !entry.closed; }), closed = items.filter(function (entry) { return entry.closed; });
+    var group = active.length > 0 && closed.length > 0, list = node('div', 'vpt-switcher-tabs'); list.setAttribute('role', 'tablist'); list.setAttribute('aria-labelledby', labelId);
+    var selectedClosed = closed.some(function (entry) { return itemId(entry) === view.selected; });
+    (group ? active : items).forEach(function (entry) {
+      list.appendChild(switchTab(view, entry, shortTitle(entry), entry.closed ? 'closed' : 'active', itemId(entry) === view.selected, panelId));
+    });
+    if (group) {
+      var first = closed[0], all = switchTab(view, first, 'Zakończone (' + closed.length + ')', 'closed', selectedClosed, panelId);
+      all.dataset.treatmentId = 'closed-group'; list.appendChild(all);
+    }
+    tabKeys(list); wrap.appendChild(list);
+    if (group && selectedClosed && closed.length > 1) {
+      var sub = node('div', 'vpt-switcher-tabs vpt-switcher-sub'); sub.setAttribute('role', 'tablist'); sub.setAttribute('aria-label', 'Leczenia zakończone');
+      closed.forEach(function (entry) { sub.appendChild(switchTab(view, entry, shortTitle(entry), 'closed', itemId(entry) === view.selected, panelId)); });
+      tabKeys(sub); wrap.appendChild(sub);
+    }
+    return wrap;
+  }
+  // Telefon: rząd przełącznika przewija się w bok w sobie; po przebudowie wybrana pozycja wraca na widok (bez przewijania strony).
+  function revealSelectedTab(switcher) {
+    Array.from(switcher.querySelectorAll('[role="tablist"]')).forEach(function (list) {
+      var tab = list.querySelector('[aria-selected="true"]'); if (!tab || list.scrollWidth <= list.clientWidth) return;
+      var box = list.getBoundingClientRect(), rect = tab.getBoundingClientRect();
+      if (rect.right > box.right) list.scrollLeft += rect.right - box.right; else if (rect.left < box.left) list.scrollLeft -= box.left - rect.left;
+    });
+  }
+  function renderNoTherapy(view) {
+    var box = node('div', 'vpt-no-therapy'); box.appendChild(node('p', '', 'Nie zapisano jeszcze leczenia.'));
+    box.appendChild(addTherapyButton(view, button(view, 'Dodaj leczenie', 'new-therapy', null, function (control) { addTherapy(view, control); }, true)));
+    return box;
   }
   function renderGhEpisode(view, gh) {
     var compact = view.options.compact, selected = view.selected === GH_SELECTED;
@@ -543,34 +733,242 @@
     if (compact && selected) course.setAttribute('aria-current', 'true');
     actions.appendChild(course); card.appendChild(actions); return card;
   }
-  function renderGhSection(view, gh, points) {
-    var section = node('section', 'vpt-section vpt-gh'), headingId = 'vptGhHeading-' + view.serial;
-    section.dataset.treatmentModule = GH_MODULE; section.tabIndex = -1; section.setAttribute('aria-labelledby', headingId);
-    var head = heading(gh ? gh.name : GH_NAME, gh ? ghMeta(gh) : 'Nie zapisano jeszcze punktów leczenia.');
-    var title = head.querySelector('h4'); title.id = headingId; nameInto(title, gh ? gh.name : GH_NAME); section.appendChild(head);
+  // F (decyzje właściciela 2026-12-10, F1–F3): section — istniejąca sekcja GH tej Karty (render po zapisie, przebudowa Karty):
+  // zmienia się w miejscu; panel w gnieździe zostaje, gdy jest ten sam, a bloki „Punkty leczenia” i „Wydanie leku” zostają
+  // (ten sam element, stan i fokus), gdy są zamontowane, a układ zakładek się nie zmienił. Bez sekcji — budowa od nowa.
+  function renderGhSection(view, gh, points, section) {
+    var reuse = !!section, headingId = 'vptGhHeading-' + view.serial;
+    if (!section) {
+      section = node('section', 'vpt-section vpt-gh');
+      section.dataset.treatmentModule = GH_MODULE; section.tabIndex = -1; section.setAttribute('aria-labelledby', headingId);
+    }
+    var head = view.options.compact && gh ? titledHeading(gh.name, ghMetaCompact(gh), null, gh.active ? 'active' : 'closed')
+      : heading(gh ? gh.name : GH_NAME, gh ? ghMeta(gh) : 'Nie zapisano jeszcze punktów leczenia.');
+    var title = head.querySelector('h4'); title.id = headingId; nameInto(title, gh ? gh.name : GH_NAME);
+    var parts = [head];
     var footer = node('div', 'vpt-gh-footer'), working = points.zrodlo === 'wizyta';
+    var shown = { panel: null, first: false };
+    // F: panels leaving in this render (the previous card, the previous host card's panel) stay until the kept blocks have
+    // moved into the new panel — the new panel goes in before them, so a focused block never stands elsewhere on the page.
+    var retired = view.gh.retired || [];
+    view.gh.retired = null;
     if (gh) {
       // The slot keeps the monitor typography rules scoped to .vpt-legacy.
-      view.gh.slot = node('div', 'vpt-gh-panel vpt-legacy');
-      if (view.gh.panel) {
-        // Q3: the panel's tiles come from the shown version (decision 5); a new visit's working list may differ.
-        if (GH_STALE_TILES_NOTE && working && points.mode === 'new' && !sameGhList(points.lista, view.gh.points)) {
+      if (!reuse || !view.gh.slot) view.gh.slot = node('div', 'vpt-gh-panel vpt-legacy');
+      if (reuse && view.gh.slot.parentNode !== section) section.appendChild(view.gh.slot);
+      shown = ghPanelFor(view, points, retired);
+      view.gh.current = shown.panel;
+      ghMarkVisit(view, shown.panel, points);
+      if (shown.panel) {
+        // Q3: without the working list's card (host API missing or failed) the tiles come from the shown version
+        // (decision 5) and say so; with it (4c-3, decision 1) they are this visit's.
+        if (GH_STALE_TILES_NOTE && shown.panel === view.gh.panel && working && points.mode === 'new' && !sameGhList(points.lista, view.gh.points)) {
           var stale = node('p', 'vpt-meta vpt-gh-stale', view.gh.date
             ? 'Wskaźniki z wizyty z ' + dateLabel(view.gh.date) + ' — przeliczą się po zakończeniu wizyty.'
             : 'Wskaźniki z poprzedniej wizyty — przeliczą się po zakończeniu wizyty.');
-          stale.dataset.treatmentGhStale = ''; section.appendChild(stale);
+          stale.dataset.treatmentGhStale = ''; parts.push(stale);
         }
-        section.appendChild(view.gh.slot);
-      } else section.appendChild(blank(working ? 'Wskaźniki leczenia pojawią się po zakończeniu wizyty.' : 'Nie udało się pokazać przebiegu leczenia.'));
-    } else view.gh.slot = null;
-    section.appendChild(ghPointsBlock(view));
-    footer.append(node('p', 'vpt-meta', 'Dawkę oblicza się w DocPro.'), docProLink(false));
+        if (shown.panel.parentNode !== view.gh.slot) moveNode(view.gh.slot, shown.panel, view.gh.slot.firstChild);
+        parts.push(view.gh.slot);
+      } else parts.push(blank(working ? 'Wskaźniki leczenia pojawią się po zakończeniu wizyty.' : 'Nie udało się pokazać przebiegu leczenia.'));
+    } else {
+      if (view.gh.slot) { rescueGhBlocks(view, view.gh.slot); if (view.gh.panel && view.gh.slot.contains(view.gh.panel)) view.gh.panel.remove(); }
+      view.gh.slot = null; view.gh.current = null; retireBuiltGh(view, retired);
+    }
+    // Zakładki (P-GH-WYDANIE-KARTA, decyzje właściciela 2026-12-09, makieta Z1–Z6): karta leczenia GH gospodarza
+    // z gniazdami dostaje oba bloki — „Wydanie leku” i „Punkty leczenia” po „Przeglądzie”, bez tytułów bloków. Bez karty
+    // z gniazdami (pierwsze punkty w otwartej wizycie, karta bez przełącznika) bloki stoją pod kaflami, z tytułami.
+    var host = gh ? shown.panel : view.gh.panel, tabs = host ? ghTabsHost(host) : null;
+    if (tabs && !gh) { ghTabsFill(tabs, null, null); tabs = null; }
+    var tabbed = !!tabs, wantWydanie = !!(gh && points.lista.length) && view.options.cardPresentation === 'gabinet';
+    // F: zamontowany blok przy tym samym układzie zakładek zostaje (kontekst bloku zna układ z chwili montażu).
+    var keepPoints = reuse && !!view.gh.pointsView && !!view.gh.pointsSlot && view.gh.tabbed === tabbed;
+    var keepWydanie = reuse && wantWydanie && !!view.gh.wydanieView && !!view.gh.wydanieSlot && view.gh.tabbed === tabbed;
+    // The dose block first: it remembers the focused field before its slot leaves.
+    if (!keepWydanie) dropGhWydanie(view);
+    if (!keepPoints) dropGhPointsBlock(view);
+    view.gh.tabbed = tabbed;
+    view.gh.kept = [keepWydanie ? view.gh.wydanieView : null, keepPoints ? view.gh.pointsView : null].filter(Boolean);
+    // Fokus bloku punktów czeka na tę przebudowę (np. pierwszy punkt zapisany poprawką — blok przechodzi spod kafli do
+    // zakładki): karta pokazuje „Punkty leczenia”. Sprawdzane przed budową bloku, który pamięć fokusu zużywa. Pierwsza
+    // karta z listy roboczej pacjenta bez punktów (4c-3, decyzja 7) też otwiera się na „Punktach leczenia”.
+    var api = tabs ? ghPointsApi() : null;
+    var show = api && typeof api.czekaFokus === 'function' && api.czekaFokus(view.patientId) || tabs && shown.first ? 'punkty' : null;
+    // Etap 3: kalkulator dawki (Karta w Gabinecie, pacjent z punktami); Karta w oknie zostaje przy DocPro.
+    var wydanie = wantWydanie ? (keepWydanie ? view.gh.wydanieSlot : ghWydanieBlock(view)) : null;
+    var punkty = keepPoints ? view.gh.pointsSlot : ghPointsBlock(view);
+    if (!tabs || !ghTabsFill(tabs, wydanie, punkty, show)) {
+      if (wydanie) parts.push(wydanie);
+      parts.push(punkty);
+    }
+    // The slot keeps the shown panel only; a leaving panel hands any block still inside over first (rescueGhBlocks).
+    if (view.gh.slot) Array.from(view.gh.slot.childNodes).forEach(function (child) {
+      if (child === view.gh.current) return;
+      rescueGhBlocks(view, child); child.remove();
+      if (retired.indexOf(child) >= 0 && child.nodeType === 1) wipe(child);
+    });
+    retired.forEach(function (panel) {
+      if (panel === view.gh.current || panel === view.gh.panel) return;
+      if (panel.parentNode) { rescueGhBlocks(view, panel); panel.remove(); }
+      wipe(panel);
+    });
+    if (!wydanie) footer.appendChild(node('p', 'vpt-meta', 'Dawkę oblicza się w DocPro.'));
+    footer.appendChild(docProLink(false));
     if (!gh && GH_CANCEL_WHILE_EMPTY && ghOpened.get(view.patientId) === true) {
       footer.appendChild(button(view, 'Anuluj', 'gh-cancel', null, function () {
-        ghOpened.delete(view.patientId); render(view); focusHint(view, { action: 'new-therapy' });
+        // Wariant A: „Dodaj leczenie” bywa w menu „⋯” — wtedy fokus wraca na „⋯”.
+        ghOpened.delete(view.patientId); render(view); focusHint(view, { action: 'new-therapy' }) || focusHint(view, { action: 'treatment-menu' });
       }));
     }
-    section.appendChild(footer); return section;
+    parts.push(footer);
+    placeChildren(section, parts, function (old) { if (view.gh && view.gh.panel && old.contains(view.gh.panel)) view.gh.panel.remove(); });
+    view.gh.park = null;
+    return section;
+  }
+  // F: blok zostający w tym renderze opuszcza panel, który wychodzi ze strony (karta innej listy, panel poprzedniej Karty
+  // gospodarza), na przechowanie w sekcji — przez moveNode, więc fokus w nim zostaje; w tym samym renderze trafia na miejsce.
+  function rescueGhBlocks(view, from) {
+    var gh = view && view.gh, section = ghSection(view);
+    if (!gh || !from || !section) return;
+    [gh.wydanieSlot, gh.pointsSlot].forEach(function (slot) {
+      if (!slot || slot === from || !from.contains(slot)) return;
+      if (!gh.park || gh.park.parentNode !== section) { gh.park = node('div', 'vpt-gh-park'); section.appendChild(gh.park); }
+      moveNode(gh.park, slot, null);
+    });
+  }
+  // F: zostające bloki czytają stan od nowa po renderze sekcji (bez zmian — bez zmiany w dokumencie).
+  function ghRefreshKept(view) {
+    var kept = view.gh && view.gh.kept;
+    if (!kept) return;
+    view.gh.kept = null;
+    kept.forEach(function (block) {
+      if (block && typeof block.odswiez === 'function') { try { block.odswiez(); } catch (_) { /* The block redraws on its next event. */ } }
+    });
+  }
+  // The host's GH card with tab slots (vilda_auth_ui.js, Kg_karta: data-kg-gniazda, event „vilda-kg-gniazda”).
+  function ghTabsHost(panel) {
+    try { return panel.matches('[data-kg-gniazda]') ? panel : panel.querySelector('[data-kg-gniazda]'); } catch (_) { return null; }
+  }
+  // Puts the blocks into the card's tabs (null removes a tab; show — the tab to select); false when the card did not take them.
+  function ghTabsFill(card, wydanie, punkty, show) {
+    var detail = { wydanie: wydanie || null, punkty: punkty || null, pokaz: show || null, przyjete: false };
+    try { card.dispatchEvent(new w.CustomEvent('vilda-kg-gniazda', { detail: detail })); } catch (_) { return false; }
+    return detail.przyjete === true;
+  }
+  // ---- Etap 4c-3: karta GH z listy roboczej otwartej wizyty (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-10, makieta S1–S7) ----
+  function ghCardApi() {
+    var api = w.VildaKartaGh;
+    return api && api.wersja === 2 && typeof api.zbuduj === 'function' && typeof api.oznaczWizyte === 'function' ? api : null;
+  }
+  function ghListKey(list) {
+    return (Array.isArray(list) ? list : []).map(function (point) { return Object(point) === point ? String(point.id) + ':' + ghPointKey(point) : '-'; }).join('|');
+  }
+  // The panel the section shows: the host's panel of the shown version, or — when the open visit's working list differs from
+  // it — the host's card built from the working list (decision 1; the first point of a patient without points, decision 7).
+  // The built card is kept for the same list and mode. { panel, first }: first — the first card of a section without one.
+  // F: retired — panels replaced in this render (the previous card of the working list) wait there until the kept blocks have
+  // moved into the new panel (renderGhSection); without it they leave at once.
+  function retireBuiltGh(view, retired) {
+    var gh = view.gh, built = gh && gh.built;
+    if (!built) return;
+    if (!retired) { dropBuiltGh(view); return; }
+    gh.built = null;
+    if (gh.current === built.panel) gh.current = null;
+    retired.push(built.panel);
+  }
+  function ghPanelFor(view, points, retired) {
+    var gh = view.gh;
+    if (points.zrodlo !== 'wizyta' || !points.lista.length || sameGhList(points.lista, gh.points)) { retireBuiltGh(view, retired); return { panel: gh.panel, first: false }; }
+    var key = (points.mode || '') + '#' + ghListKey(points.lista);
+    if (gh.built && gh.built.key === key) return { panel: gh.built.panel, first: false };
+    var api = ghCardApi(), panel, before = !!gh.built;
+    // Decision 3: the prognosis stays from the shown version; in a new visit it says so.
+    var prognosis = points.mode !== 'new' ? null : gh.date
+      ? 'Prognoza z wizyty z ' + dateLabel(gh.date) + ' — przeliczy się po zakończeniu wizyty.'
+      : 'Prognoza z poprzedniej wizyty — przeliczy się po zakończeniu wizyty.';
+    try { panel = api ? api.zbuduj(view.patientId, points.lista.slice(), { prognoza: prognosis, taWizyta: ghVisitPoint(view, points).id }) : null; } catch (_) { panel = null; }
+    retireBuiltGh(view, retired);
+    if (!panel || panel.nodeType !== 1) return { panel: gh.panel, first: false };
+    gh.built = { key: key, panel: panel };
+    return { panel: panel, first: !gh.panel && !before };
+  }
+  function dropBuiltGh(view) {
+    var gh = view && view.gh, built = gh && gh.built;
+    if (!built) return;
+    gh.built = null;
+    if (gh.current === built.panel) gh.current = null;
+    rescueGhBlocks(view, built.panel);
+    built.panel.remove(); wipe(built.panel);
+  }
+  // Decision 2: the month age of the visit open in Gabinet — new or edited (its form, as the points list) or „Tylko odczyt”
+  // (the shown version). null: Karta w oknie, no open visit, the form not ready.
+  function ghVisitAge(view, points) {
+    if (view.options.cardPresentation !== 'gabinet') return null;
+    try {
+      if (points.zrodlo === 'wizyta') {
+        var binding = view.options.captureVisitBinding?.(view.patientId) || null, visitId = binding && binding.visitContext && binding.visitContext.visitId;
+        var X = w.VildaDataImportExport;
+        if (!visitId || !X || typeof X.getSaveReadiness !== 'function' || !X.getSaveReadiness().ready || w.__vildaPersistRestoring) return null;
+        if (w.VildaDobAge && typeof w.VildaDobAge.restorePending === 'function' && w.VildaDobAge.restorePending()) return null;
+        var snap = X.captureCurrentUserDataReadOnly(), user = snap && snap.user || {};
+        if (!snap || !snap.visit || snap.visit.visitId !== visitId) return null;
+        var years = Number(user.age), months = Number(user.ageMonths) || 0;
+        return user.age != null && user.age !== '' && isFinite(years) && years >= 0 && years * 12 + months > 0 ? Math.round(years * 12 + months) : null;
+      }
+      var visit = w.VildaHomeEncounter && typeof w.VildaHomeEncounter.state === 'function' ? w.VildaHomeEncounter.state(view.patientId) : null;
+      return visit && visit.mode === 'browse' ? view.gh.ageMonths : null;
+    } catch (_) { return null; }
+  }
+  // V (owner decisions 2026-12-10, mockup V1–V3): the „ta wizyta” row is the point ADDED in the visit open in Gabinet — its id
+  // is on no list of a visit saved before it — from that visit's age month (the points module: punktWizyty, from the patient's
+  // visits read once per open visit). { id: String|null, wait, load }: wait — the form is not ready, the points module is
+  // loading or the visits are being read (ask again); load — the points module is not loaded yet (the „Punkty leczenia” tab
+  // has not been shown). Without a certain link — no mark.
+  function ghVisitPoint(view, points) {
+    var gabinet = view.options.cardPresentation === 'gabinet', age = ghVisitAge(view, points);
+    if (age == null) return { id: null, wait: gabinet && points.zrodlo === 'wizyta' };
+    var api = ghPointsApi();
+    if (!api && !w.VildaGhPunktyKarta && !ghPointsLoading) return { id: null, wait: false, load: true };
+    if (!api || typeof api.punktWizyty !== 'function') return { id: null, wait: !w.VildaGhPunktyKarta && !!ghPointsLoading };
+    var r;
+    try { r = api.punktWizyty(view.patientId, points.lista.slice(), age); } catch (_) { r = null; }
+    if (!r || r.stan === 'blad') return { id: null, wait: false };
+    if (r.stan === 'czeka') return { id: null, wait: true };
+    return { id: r.id == null ? null : String(r.id), wait: false };
+  }
+  // The open visit's form can be briefly not ready (the visit is being saved after a point change) and the visits are read
+  // once per open visit (slow vaults: seconds): the mark waits for both, at most GH_MARK_TRIES × 250 ms. The points module
+  // is requested only once the indicators table has a box (its „Analiza” tab is shown) — like the blocks of the other tabs.
+  var GH_MARK_TRIES = 120;
+  function ghMarkVisit(view, panel, points) {
+    var api = ghCardApi();
+    w.clearTimeout(view.gh.markTimer); view.gh.markTimer = 0;
+    if (!api || !panel) return;
+    var mark = ghVisitPoint(view, points);
+    try { api.oznaczWizyte(panel, mark.id); } catch (_) { /* The table stays without the row mark. */ }
+    if (mark.wait) ghMarkLater(view, panel, points, GH_MARK_TRIES);
+    else if (mark.load) ghMarkWhenShown(view, panel, points);
+  }
+  function ghMarkWhenShown(view, panel, points) {
+    var table = panel.querySelector('.vilda-kw');
+    if (!table) return;
+    whenShown(view, table, function () {
+      if (!current(view) || !view.gh || view.gh.current !== panel) return;
+      loadGhPoints().then(function (ok) {
+        if (ok && current(view) && view.gh && view.gh.current === panel) ghMarkVisit(view, panel, points);
+      });
+    });
+  }
+  function ghMarkLater(view, panel, points, tries) {
+    view.gh.markTimer = w.setTimeout(function () {
+      if (!current(view) || !view.gh || view.gh.current !== panel) return;
+      view.gh.markTimer = 0;
+      var mark = ghVisitPoint(view, points), api = ghCardApi();
+      if (api) { try { api.oznaczWizyte(panel, mark.id); } catch (_) { /* Without the row mark. */ } }
+      // The form recovered while the points module was never requested: the mark waits for the table, as in ghMarkVisit.
+      if (mark.wait) { if (tries > 1) ghMarkLater(view, panel, points, tries - 1); }
+      else if (mark.load) ghMarkWhenShown(view, panel, points);
+    }, 250);
   }
   // ---- Blok „Punkty leczenia” (vilda_gh_punkty_karta.js, ładowany na żądanie) ----
   function ghPointsApi() {
@@ -598,17 +996,32 @@
     });
     return ghPointsLoading;
   }
-  function ghEditing(view) { return !!(view && view.gh && view.gh.pointsView && view.gh.pointsView.isEditing()); }
+  function ghEditing(view) {
+    return !!(view && view.gh && (view.gh.pointsView && view.gh.pointsView.isEditing() || view.gh.wydanieView && view.gh.wydanieView.isEditing()));
+  }
   function dropGhPoints(view) {
+    // The dose block first: it remembers the focused field before the section is wiped.
+    dropGhWydanie(view); dropGhPointsBlock(view);
+  }
+  function dropGhWydanie(view) {
+    var wydanie = view && view.gh && view.gh.wydanieView;
+    if (view && view.gh) { view.gh.wydanieView = null; view.gh.wydanieSlot = null; }
+    if (wydanie) { try { wydanie.destroy(); } catch (_) { /* The block clears itself on its next guard. */ } }
+  }
+  function dropGhPointsBlock(view) {
     var points = view && view.gh && view.gh.pointsView;
     if (view && view.gh) { view.gh.pointsView = null; view.gh.pointsSlot = null; }
     if (points) { try { points.destroy(); } catch (_) { /* The block clears itself on its next guard. */ } }
   }
+  // F (przegląd PR #1257): blok zostaje przy przeniesieniu modułu do nowej Karty (adopt), więc to, co nowa Karta może zmienić
+  // (etykieta pacjenta, układ zakładek, data pokazanej wizyty — np. po „Zakończ wizytę”), kontekst czyta na bieżąco.
+  function ghPatientLabel(view) { return typeof view.options.patientLabel === 'string' ? view.options.patientLabel : ''; }
   function ghPointsContext(view) {
     return Object.freeze({
       patientId: view.patientId,
-      patientLabel: typeof view.options.patientLabel === 'string' ? view.options.patientLabel : '',
+      get patientLabel() { return ghPatientLabel(view); },
       presentation: view.options.cardPresentation === 'gabinet' ? 'gabinet' : 'okno',
+      get zakladka() { return !!(view.gh && view.gh.tabbed); },
       points: function () { return ghPoints(view); },
       captureVisitBinding: function (id) { return current(view) && typeof view.options.captureVisitBinding === 'function' ? view.options.captureVisitBinding(id) || null : null; },
       isCurrent: function () { return current(view) && !!view.gh && view.phase === 'ready'; },
@@ -659,12 +1072,94 @@
     whenShown(view, slot, function () { startGhPoints(view, slot); });
     return slot;
   }
+  // ---- Blok „Dawka i wydanie leku” (etap 3; vilda_gh_wydanie.js + vilda_gh_wydanie_karta.js, ładowane na żądanie) ----
+  function ghWydanieApi() {
+    var api = w.VildaGhWydanieKarta, model = w.VildaGhWydanie;
+    return api && api.wersja === GH_WYDANIE_VERSION && typeof api.renderInto === 'function' && model && model.wersja === 1 ? api : null;
+  }
+  // One script request; a failed or timed-out request removes its script (retry allowed), as loadGhPoints.
+  function loadScript(src, ready) {
+    if (ready()) return Promise.resolve(true);
+    return new Promise(function (resolve) {
+      var script = d.createElement('script'), settled = false, timer = 0;
+      function finish(ok) {
+        if (settled) return; settled = true; w.clearTimeout(timer);
+        if (!ok) script.remove();
+        resolve(ok);
+      }
+      script.async = false; script.src = src;
+      script.addEventListener('load', function () { finish(!!ready()); });
+      script.addEventListener('error', function () { finish(false); });
+      timer = w.setTimeout(function () { finish(false); }, 15000);
+      (d.head || d.documentElement).appendChild(script);
+    });
+  }
+  function loadGhWydanie() {
+    if (ghWydanieApi()) return Promise.resolve(true);
+    if (w.VildaGhWydanieKarta) return Promise.resolve(false);
+    if (ghWydanieLoading) return ghWydanieLoading;
+    ghWydanieLoading = loadGhPoints().then(function (ok) {
+      if (!ok) return false;
+      return loadScript(GH_WYDANIE_SRC, function () { return !!w.VildaGhWydanie; }).then(function (model) {
+        return model ? loadScript(GH_WYDANIE_UI_SRC, function () { return !!ghWydanieApi(); }) : false;
+      });
+    }).then(function (ok) { if (!ok) ghWydanieLoading = null; return ok; });
+    return ghWydanieLoading;
+  }
+  function ghWydanieContext(view) {
+    return Object.freeze({
+      patientId: view.patientId,
+      get patientLabel() { return ghPatientLabel(view); },
+      presentation: view.options.cardPresentation === 'gabinet' ? 'gabinet' : 'okno',
+      get shownDate() { return view.gh ? view.gh.date : ''; },
+      get zakladka() { return !!(view.gh && view.gh.tabbed); },
+      points: function () { return ghPoints(view); },
+      isCurrent: function () { return current(view) && !!view.gh && view.phase === 'ready'; },
+      onDialog: function (dialog, metadata) { return typeof view.options.onDialog === 'function' ? view.options.onDialog(dialog, metadata) : null; },
+      registerBack: function (callback) { return typeof view.options.registerBack === 'function' ? view.options.registerBack(callback) : null; }
+    });
+  }
+  function mountGhWydanie(view, slot, api) {
+    slot.replaceChildren();
+    try { view.gh.wydanieView = api.renderInto(slot, ghWydanieContext(view)); }
+    catch (_) { view.gh.wydanieView = null; slot.replaceChildren(node('p', 'vpt-meta', 'Nie udało się pokazać kalkulatora dawki. Odśwież aplikację.')); }
+  }
+  function ghWydanieBlock(view) {
+    if (view.options.cardPresentation !== 'gabinet') return null;
+    var slot = node('div', 'vpt-gw-slot'); slot.dataset.treatmentGhWydanie = '';
+    view.gh.wydanieSlot = slot;
+    var api = ghWydanieApi();
+    if (api) { mountGhWydanie(view, slot, api); return slot; }
+    if (w.VildaGhWydanieKarta) { slot.appendChild(node('p', 'vpt-meta', 'Aplikacja ma nową wersję. Odśwież aplikację, aby obliczyć dawkę.')); return slot; }
+    whenShown(view, slot, function () {
+      loadGhWydanie().then(function (ok) {
+        if (!current(view) || !view.gh || view.gh.wydanieSlot !== slot || !slot.isConnected) return;
+        var loaded = ok ? ghWydanieApi() : null;
+        if (loaded) { mountGhWydanie(view, slot, loaded); return; }
+        // Bez modułu punktów (zależność kalkulatora) komunikat (i „Spróbuj ponownie”) jest w bloku „Punkty leczenia”; ponowienie
+        // przebudowuje sekcję i wczytuje oba moduły. W zakładkach blok punktów jest w innej zakładce — komunikat w obu.
+        if (!ghPointsApi() && !view.gh.tabbed) { slot.replaceChildren(); slot.hidden = true; return; }
+        slot.replaceChildren(node('p', 'vpt-meta', w.VildaGhWydanieKarta ? 'Aplikacja ma nową wersję. Odśwież aplikację, aby obliczyć dawkę.'
+          : 'Nie udało się wczytać kalkulatora dawki. Sprawdź połączenie i spróbuj ponownie.'));
+        if (!w.VildaGhWydanieKarta) {
+          slot.appendChild(button(view, 'Spróbuj ponownie', 'gh-wydanie-retry', null, function () {
+            render(view); var section = ghSection(view); if (section) section.focus({ preventScroll: true });
+          }));
+        }
+      });
+    });
+    return slot;
+  }
   // The host's live panel moves into the GH section. The native card may later
   // reorder its own container (obesity redraw); the panel is adopted back here.
   function adoptGh(view) {
     var gh = view.gh;
-    if (!gh || !gh.panel) return;
-    if (gh.slot && gh.slot.isConnected && gh.panel.parentNode !== gh.slot) gh.slot.appendChild(gh.panel);
+    if (!gh) return;
+    // 4c-3: while the section shows the working list's card, the host's panel of the shown version stays out of the page.
+    var shown = gh.current || null;
+    if (gh.panel && shown && shown !== gh.panel && gh.panel.parentNode) gh.panel.remove();
+    if (shown && gh.slot && gh.slot.isConnected && shown.parentNode !== gh.slot) moveNode(gh.slot, shown, null);
+    if (!gh.panel) return;
     if (view.legacy) view.legacy.hidden = view.legacyNodes.every(function (entry) { return !entry.querySelector('*') || entry === gh.panel; });
   }
   function render(view) {
@@ -675,11 +1170,21 @@
     var focused = d.activeElement, hint = focused && view.root.contains(focused) && focused.matches('button[data-treatment-action]')
       ? { action: focused.dataset.treatmentAction, id: focused.dataset.treatmentId } : view.restoreHint;
     rememberFocusHint(view, hint);
-    // wipe() clears every descendant; the host's live GH panel is detached first.
-    if (view.gh && view.gh.panel && view.content.contains(view.gh.panel)) view.gh.panel.remove();
-    if (view.gh) view.gh.slot = null;
-    dropGhPoints(view);
-    view.renderAbort.abort(); view.renderAbort = new w.AbortController(); wipe(view.content);
+    // F (decyzje właściciela 2026-12-10, F1–F3): gotowa sekcja GH zostaje tym samym elementem i zmienia się w miejscu
+    // (renderGhSection) — jej bloki zostają ze stanem i fokusem; reszta treści buduje się od nowa jak dotąd.
+    var section = view.phase === 'ready' && view.gh ? ghSection(view) : null;
+    if (section && section.parentNode !== view.content) section = null;
+    if (!section) {
+      // The GH blocks remember their focused field first: in the card's tabs they live inside the host's panel.
+      dropGhPoints(view);
+      // wipe() clears every descendant; the host's live GH panel is detached first.
+      if (view.gh && view.gh.panel && view.content.contains(view.gh.panel)) view.gh.panel.remove();
+      if (view.gh && view.gh.built && view.content.contains(view.gh.built.panel)) view.gh.built.panel.remove();
+      if (view.gh) { view.gh.slot = null; view.gh.current = null; view.gh.retired = null; }
+    }
+    view.renderAbort.abort(); view.renderAbort = new w.AbortController();
+    if (section) Array.from(view.content.childNodes).forEach(function (child) { if (child !== section) { child.remove(); if (child.nodeType === 1) wipe(child); } });
+    else wipe(view.content);
     if (view.phase !== 'ready') {
       view.content.appendChild(blank(view.phase === 'error' ? 'Nie udało się odczytać dokumentacji leczenia.' : 'Wczytywanie dokumentacji leczenia…'));
       if (view.phase === 'error') {
@@ -691,7 +1196,10 @@
       return;
     }
     if (view.add) view.add.disabled = false;
-    view.content.appendChild(renderDiagnoses(view));
+    var compactView = view.options.compact;
+    // Wariant A: w Karcie Gabinetu linia rozpoznań zamiast sekcji — jej menu zależy od tego, czy jest jakieś leczenie (niżej).
+    var out = [], diagnosisAt = out.length;
+    out.push(compactView ? null : renderDiagnoses(view));
     if (view.data.unsupported.length) {
       var unsupported = node('section', 'vpt-section'); unsupported.appendChild(heading('Pozostałe zapisy leczenia', 'Te zapisy pochodzą z nowszej wersji aplikacji i pozostają tylko do odczytu.'));
       view.data.unsupported.forEach(function (dto) {
@@ -699,7 +1207,7 @@
         item.appendChild(node('h5', '', dto.baseNote && dto.baseNote.title || 'Zapis leczenia'));
         if (dto.baseNote && typeof dto.baseNote.body === 'string') item.appendChild(node('p', 'vpt-note', dto.baseNote.body));
         unsupported.appendChild(item);
-      }); view.content.appendChild(unsupported);
+      }); out.push(unsupported);
     }
     // GH is a list entry derived from the visit's points, never a stored episode.
     var points = view.gh ? ghPoints(view) : null, gh = points ? ghState(view, points) : null, episodes = view.data.episodes.slice();
@@ -709,23 +1217,61 @@
       || !!points && points.zrodlo === 'pokazana' && ghOwnCorrection(view.patientId));
     var items = episodes.map(function (entry) { return { episode: entry, closed: entry.context.status === 'closed', title: entry.context.title }; });
     if (gh) items.push({ gh: gh, closed: !gh.active, title: gh.name });
+    else if (compactView && opened) items.push({ ghPending: true, closed: false, title: GH_NAME });
     items.sort(function (a, b) { return a.closed - b.closed || a.title.localeCompare(b.title, 'pl'); });
     if (view.focusId && episodes.some(function (entry) { return entry.id === view.focusId; })) view.selected = view.focusId;
-    if (view.selected === GH_SELECTED ? !gh : view.selected && !episodes.some(function (entry) { return entry.id === view.selected; })) view.selected = null;
+    if (view.selected === GH_SELECTED ? !(gh || compactView && opened) : view.selected && !episodes.some(function (entry) { return entry.id === view.selected; })) view.selected = null;
     if (view.options.compact) {
-      if (!view.selected) view.selected = items[0] ? (items[0].gh ? GH_SELECTED : items[0].episode.id) : null;
+      if (!view.selected) view.selected = items[0] ? itemId(items[0]) : null;
       view.options.onSelection?.(view.selected);
     }
-    if (items.length) {
+    var switcher = null, panelId = 'vptTherapyPanel-' + view.serial;
+    if (compactView) {
+      var noTherapy = !items.length && !view.legacyNodes.length && !opened;
+      out[diagnosisAt] = renderDiagnosisLine(view, !noTherapy);
+      if (items.length > 1) out.push(switcher = renderSwitcher(view, items, panelId));
+      var picked = episodes.find(function (entry) { return entry.id === view.selected; });
+      if (picked) { var detail = renderDetail(view, picked); detail.id = panelId; if (items.length > 1) detail.setAttribute('role', 'tabpanel'); out.push(detail); }
+      else if (noTherapy) out.push(renderNoTherapy(view));
+    } else if (items.length) {
       var grid = node('div', 'vpt-episode-grid');
       items.forEach(function (entry) { grid.appendChild(entry.gh ? renderGhEpisode(view, entry.gh) : renderEpisode(view, entry.episode)); });
-      view.content.appendChild(grid);
-      var chosen = episodes.find(function (entry) { return entry.id === view.selected; }); if (chosen) view.content.appendChild(renderDetail(view, chosen));
-    } else if (!view.legacyNodes.length && !opened) view.content.appendChild(blank('Nie zapisano jeszcze leczenia.'));
-    if (gh || opened) view.content.appendChild(renderGhSection(view, gh, points));
+      out.push(grid);
+      var chosen = episodes.find(function (entry) { return entry.id === view.selected; }); if (chosen) out.push(renderDetail(view, chosen));
+    } else if (!view.legacyNodes.length && !opened) out.push(blank('Nie zapisano jeszcze leczenia.'));
+    var ghCard = null;
+    if (section) {
+      out.forEach(function (child) { if (child) view.content.insertBefore(child, section); });
+      if (gh || opened) ghCard = renderGhSection(view, gh, points, section);
+      else dropGhSection(view, section);
+    } else {
+      out.forEach(function (child) { if (child) view.content.appendChild(child); });
+      if (gh || opened) ghCard = view.content.appendChild(renderGhSection(view, gh, points, null));
+    }
+    // Wariant A: karta GH to panel przełącznika leczeń (ukryta, gdy wybrane jest inne leczenie); zachowana sekcja dostaje
+    // stan panelu od nowa.
+    if (ghCard && compactView) {
+      ghCard.hidden = view.selected !== GH_SELECTED;
+      if (ghCard.hidden) { ghCard.removeAttribute('id'); ghCard.removeAttribute('role'); }
+      else { ghCard.id = panelId; if (items.length > 1) ghCard.setAttribute('role', 'tabpanel'); else ghCard.removeAttribute('role'); }
+    }
+    if (switcher) revealSelectedTab(switcher);
     adoptGh(view);
-    if (!applyRecordFocus(view)) focusHint(view, view.restoreHint);
+    // Focus that stayed on its element (a kept GH block) stays there; otherwise the hint or the record focus applies.
+    var stayed = !!(focused && focused !== d.body && focused.isConnected && d.activeElement === focused && view.root.contains(focused));
+    if (!applyRecordFocus(view) && !stayed) focusHint(view, view.restoreHint);
     clearFocusHint(view);
+    ghRefreshKept(view);
+  }
+  // F: the GH section leaves (no points and not opened from the chooser): its blocks and panels go with it.
+  function dropGhSection(view, section) {
+    dropGhPoints(view);
+    if (view.gh) {
+      if (view.gh.panel && section.contains(view.gh.panel)) view.gh.panel.remove();
+      dropBuiltGh(view);
+      view.gh.slot = null; view.gh.current = null; view.gh.kept = null; view.gh.park = null; view.gh.retired = null;
+    }
+    section.remove(); wipe(section);
   }
   function changed(view) {
     if (!current(view)) return;
@@ -733,20 +1279,28 @@
     if (typeof view.options.onChange === 'function') view.options.onChange(summary(view));
   }
   async function refresh(view) {
+    if (view.parked) { view.pendingRefresh = true; return false; }
     if (!actorCurrent(view)) { destroy(view); return false; }
     if (!view.root.isConnected) { view.pendingRefresh = true; return false; }
     if (activeEditor && activeEditor.owner === view || ghEditing(view)) { view.pendingRefresh = true; return false; }
-    var read = ++view.readGeneration; view.pendingRefresh = false; view.phase = 'loading'; view.data = null;
-    view.root.setAttribute('aria-busy', 'true'); status(view, ''); render(view); emitSummary(view);
+    // F (decyzje właściciela 2026-12-10, F1): ponowny odczyt gotowej dokumentacji (zapis wizyty, przebudowa Karty) nie pokazuje
+    // „Wczytywanie dokumentacji leczenia…” — treść zostaje, aż nowe dane będą gotowe, i zmienia się raz, tylko gdy są inne.
+    var soft = view.phase === 'ready' && !!view.data;
+    var read = ++view.readGeneration; view.pendingRefresh = false; status(view, '');
+    if (!soft) { view.phase = 'loading'; view.data = null; view.root.setAttribute('aria-busy', 'true'); render(view); emitSummary(view); }
     try {
       if (!view.scope) view.scope = w.VildaPatientTreatmentStore.createScope({ vault: view.vault, patientId: view.patientId, isCurrent: function () { return current(view); } });
       var next = await view.scope.read();
       if (!current(view) || read !== view.readGeneration) return false;
+      if (soft && view.data && !view.pendingRender && !view.restoreHint && !view.focusId && sameTreatmentData(view.data, next)) return true;
       view.data = next; view.phase = 'ready'; view.root.removeAttribute('aria-busy'); render(view); emitSummary(view); return true;
     } catch (_) {
       if (!current(view) || read !== view.readGeneration) return false;
       view.data = null; view.phase = 'error'; view.root.removeAttribute('aria-busy'); render(view); emitSummary(view); return false;
     }
+  }
+  function sameTreatmentData(a, b) {
+    try { return JSON.stringify(a) === JSON.stringify(b); } catch (_) { return false; }
   }
   function requestRefresh(view) {
     if (view.disposed) return;
@@ -1059,10 +1613,12 @@
   w.addEventListener('input', editorInput, true); w.addEventListener('change', editorInput, true);
   function destroy(view) {
     if (!view || view.disposed) return;
-    view.disposed = true; view.readGeneration += 1;
+    view.disposed = true; view.parked = false; view.readGeneration += 1;
     if (activeEditor && activeEditor.owner === view) closeEditor(activeEditor, true, false);
     if (chooser && chooser.owner === view) closeChooser(chooser, false);
     dropGhPoints(view);
+    dropBuiltGh(view);
+    if (view.gh) { w.clearTimeout(view.gh.markTimer); view.gh.markTimer = 0; }
     if (view.gh && view.gh.panel && !view.root.contains(view.gh.panel)) wipe(view.gh.panel);
     clearFocusHint(view); view.renderAbort.abort(); view.ownerAbort.abort(); if (view.scope) view.scope.dispose();
     wipe(view.root); view.root.remove(); view.data = null; view.legacyNodes = []; view.options = {}; view.scope = null;
@@ -1073,6 +1629,7 @@
   }
   function inspect() {
     Array.from(instances).forEach(function (view) {
+      if (view.parked) return;
       if (!actorCurrent(view) || view.wasConnected && !view.root.isConnected) destroy(view);
       else if (view.root.isConnected) { view.wasConnected = true; adoptGh(view); if (view.pendingRefresh && !view.refreshQueued) requestRefresh(view); }
     });
@@ -1090,6 +1647,70 @@
       });
     });
   }
+  // F (decyzje właściciela 2026-12-10, F1–F4): przebudowa Karty po zapisie w otwartej wizycie (vilda_home_patient_native.js)
+  // przenosi ten moduł do nowej Karty tego samego pacjenta zamiast montować nowy. park(): moduł odłącza się od gospodarza
+  // (korzeń zostaje na miejscu w poprzedniej Karcie, która czeka w dokumencie); adopt(host, options): korzeń przechodzi
+  // wprost do nowego gospodarza (moveNode — fokus zostaje, a element z fokusem nie stoi po drodze gdzie indziej, więc
+  // przeglądarka nie przewija do niego strony) z jego opcjami, panelami i panelem GH — sekcje, bloki GH i fokus zostają,
+  // bez ponownego „Wczytywanie”. Niezgodny gospodarz (inny pacjent, sejf, użytkownik, wczytanie danych, układ) — false:
+  // gospodarz niszczy moduł i montuje nowy, jak dotąd. Moduł nieprzyjęty w tym samym zadaniu niszczy się sam.
+  function park(view) {
+    if (view.disposed || view.parked || !current(view) || activeEditor && activeEditor.owner === view || ghEditing(view)
+      || chooser && chooser.owner === view) return false;
+    view.parked = true;
+    Promise.resolve().then(function () { if (view.parked) destroy(view); });
+    return true;
+  }
+  // moved: the host's callback right after the root reached the new card, before anything reads layout — the host
+  // removes the previous card there, so the focused element never sits lower in the document (Chrome would scroll to it).
+  function adopt(view, host, options, moved) {
+    if (view.disposed || !view.parked) return false;
+    view.parked = false;
+    options = options || {};
+    var vault = options.vault || w.VildaVault, user;
+    try { user = vault && vault === view.vault && vault.isUnlocked() ? vault.getCurrentUser() : null; } catch (_) { user = null; }
+    if (!host || host.nodeType !== 1 || !host.isConnected || options.patientId !== view.patientId || !user || user.userId !== view.userId
+      || loadedSequence() !== view.loadedSequence || !!options.compact !== !!view.options.compact
+      || (options.cardPresentation === 'gabinet') !== (view.options.cardPresentation === 'gabinet')) return false;
+    var previous = view.options;
+    view.options = options; view.host = host;
+    if (!actorCurrent(view)) return false;
+    if (options.compact) options.titleNode?.remove();
+    else {
+      var title = options.titleNode && options.titleNode.nodeType === 1 && options.titleNode.tagName === 'H3' ? options.titleNode : null;
+      var before = previous.titleNode && previous.titleNode !== title && view.root.contains(previous.titleNode) ? previous.titleNode : null;
+      if (before && title) before.replaceWith(title);
+      else if (before) before.remove();
+      else if (title && !view.root.contains(title)) view.root.querySelector('.vpt-toolbar-copy')?.prepend(title);
+    }
+    moveNode(host, view.root, null);
+    if (typeof moved === 'function') { try { moved(); } catch (_) {} }
+    // The previous card's GH panel and legacy panels leave with it; the reused blocks move out of its panel first.
+    var oldGh = view.gh, next = ghOption(options.ghTherapy);
+    if (oldGh) { w.clearTimeout(oldGh.markTimer); oldGh.markTimer = 0; }
+    if (oldGh && !next) { dropGhPoints(view); dropBuiltGh(view); }
+    if (oldGh && next) ['slot', 'pointsSlot', 'pointsView', 'wydanieSlot', 'wydanieView', 'tabbed', 'built', 'current', 'park', 'retired'].forEach(function (key) { next[key] = oldGh[key]; });
+    view.gh = next;
+    var oldPanel = oldGh && oldGh.panel;
+    if (oldPanel && (!next || oldPanel !== next.panel)) {
+      // Kept blocks may sit in the previous panel's tabs: the section's render moves them into the new panel first.
+      if (next) next.retired = (next.retired || []).concat(oldPanel);
+      else { oldPanel.remove(); wipe(oldPanel); }
+    }
+    var legacyNodes = Array.isArray(options.legacyPanels) ? options.legacyPanels.filter(function (entry) { return entry && entry.nodeType === 1; }) : [];
+    view.legacyNodes.forEach(function (entry) { if (legacyNodes.indexOf(entry) < 0) { entry.remove(); wipe(entry); } });
+    view.legacyNodes = legacyNodes;
+    if (legacyNodes.length) {
+      if (!view.legacy) {
+        view.legacy = node('div', 'vpt-legacy'); view.legacy.setAttribute('aria-label', 'Monitorowanie leczenia'); view.root.appendChild(view.legacy);
+      }
+      legacyNodes.forEach(function (entry) { if (entry.parentNode !== view.legacy) view.legacy.appendChild(entry); });
+    } else if (view.legacy) { view.legacy.remove(); view.legacy = null; }
+    if (typeof options.focusNoteId === 'string') view.focusId = options.focusNoteId;
+    render(view);
+    requestRefresh(view); emitSummary(view);
+    return true;
+  }
   function mount(host, options) {
     options = options || {};
     var vault = options.vault || w.VildaVault, user, token;
@@ -1102,7 +1723,7 @@
       disposed: false, phase: 'loading', data: null, readGeneration: 0, pendingRefresh: true, refreshQueued: false, selected: options.selectedEpisodeId || null, restoreHint: null, cancelFocus: null, restoringFocus: false,
       focusId: typeof options.focusNoteId === 'string' ? options.focusNoteId : null,
       legacyNodes: Array.isArray(options.legacyPanels) ? options.legacyPanels.filter(function (entry) { return entry && entry.nodeType === 1; }) : [], renderAbort: new w.AbortController(), ownerAbort: new w.AbortController(), wasConnected: false, scope: null,
-      serial: ++chooserSerial, legacy: null, gh: ghOption(options.ghTherapy), pendingRender: false };
+      serial: ++chooserSerial, legacy: null, gh: ghOption(options.ghTherapy), pendingRender: false, parked: false };
     if (options.compact) options.titleNode?.remove();
     else {
       var toolbar = node('div', 'vpt-toolbar'), toolbarCopy = node('div', 'vpt-toolbar-copy');
@@ -1122,6 +1743,7 @@
     if (!observer && typeof w.MutationObserver === 'function') { observer = new w.MutationObserver(inspect); observer.observe(d.documentElement, { childList: true, subtree: true }); }
     requestRefresh(view);
     return Object.freeze({ refresh: function () { return refresh(view); }, destroy: function () { destroy(view); },
+      park: function () { return park(view); }, adopt: function (next, nextOptions, moved) { return adopt(view, next, nextOptions, moved); },
       isEditing: function () { return !!(activeEditor && activeEditor.owner === view && !activeEditor.closed) || ghEditing(view); },
       requestClose: function () {
         if (ghEditing(view)) return view.gh.pointsView.requestClose() === true;
@@ -1144,8 +1766,31 @@
     Array.from(instances).forEach(function (view) {
       if (!view.gh || view.phase !== 'ready' || !current(view)) return;
       if (ghEditing(view) || activeEditor && activeEditor.owner === view) { view.pendingRender = true; return; }
-      render(view);
+      keepGhPlace(view, function () { render(view); });
     });
+  }
+  // F2 (decyzje właściciela 2026-12-10): przerysowanie po zapisie w otwartej wizycie nie przewija strony — sekcja GH widoczna
+  // na ekranie zostaje w tym samym miejscu. Przy wymianie karty z zakładkami przeglądarka przesuwa przewinięcie w trakcie
+  // (treść wymieniana nad i pod blokiem z fokusem, przeniesienie tego bloku do nowej karty), a ponieważ strona ma płynne
+  // przewijanie (scroll-behavior: smooth), robi to animacją, która rusza dopiero po tym zadaniu — pomiar niżej nie widziałby
+  // przesunięcia (telefon, unieważnienie punktu: strona zjeżdżała o 196 px). Na czas przerysowania przewijanie jest więc
+  // natychmiastowe (klasa GH_INSTANT_SCROLL na <html>): przesunięcie jest widoczne od razu i wraca w tym samym zadaniu.
+  function keepGhPlace(view, draw) {
+    var section = ghSection(view), before = null, root = d.documentElement;
+    if (section && section.isConnected) {
+      var box = section.getBoundingClientRect();
+      if (box.bottom > 0 && box.top < w.innerHeight) before = box.top;
+    }
+    var instant = before != null && !!root && !root.classList.contains(GH_INSTANT_SCROLL);
+    if (instant) root.classList.add(GH_INSTANT_SCROLL);
+    try {
+      draw();
+      if (before == null || ghSection(view) !== section || !section.isConnected || typeof w.scrollBy !== 'function') return;
+      var shift = section.getBoundingClientRect().top - before;
+      if (Math.abs(shift) >= 1) w.scrollBy({ top: shift, left: 0, behavior: 'instant' });
+    } finally {
+      if (instant) root.classList.remove(GH_INSTANT_SCROLL);
+    }
   }
   d.addEventListener('vilda:therapy-points-changed', function (event) { if (event && event.detail && event.detail.source === 'gh') redrawGh(); });
   d.addEventListener('vilda:home-encounter-changed', redrawGh);

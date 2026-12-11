@@ -617,7 +617,11 @@ przez Start → Szybka ścieżka.
 Przed „Zapisz pacjenta” przejście do Jednostek lab. nadal pyta o odrzucenie danych.
 Przycisk działa w powłoce aplikacji (`app.html`). Na samodzielnej stronie przy
 wyłączonej powłoce jest ukryty, bo otwarta wizyta nie przechodzi tam do przelicznika
-i wynik nie byłby dopięty do wizyty. Wyniki obliczeń i normy bez zmian.
+i wynik nie byłby dopięty do wizyty. Od 2026-12-03 (P-BLOKADA-POWLOKI) blokada z
+bezczynności i „Wyloguj się” zostawiają kartę w powłoce, na Starcie z ekranem
+logowania, więc po ponownym zalogowaniu przycisk jest na swoim miejscu. Wcześniej karta
+przechodziła wtedy na samodzielną stronę i przycisku brakowało do ponownego wejścia
+na `app.html`. Wyniki obliczeń i normy bez zmian.
 
 ## Informacja do wydania: kopiowanie podsumowania z pokwitowania Szybkiej ścieżki
 
@@ -707,3 +711,19 @@ kod synchronizacji), polecenie dla asystenta AI oraz ukryte na stałe „Kopiuj 
 w kartach nadciśnienia i raka tarczycy. Treść kopiowanych tekstów, wyniki obliczeń
 i normy bez zmian. Pilnują tego tests/unit/przyciski-kopiowania-wyglad.test.mjs
 i tests/e2e/przyciski-kopiowania-wyglad(-mobile).spec.mjs.
+
+## Informacja do wydania: strona główna otwiera się w powłoce aplikacji
+
+Decyzja właściciela z 2026-12-05 („2a”, „3a”). Wejście na stronę główną z zakładki
+albo wpisanego adresu (adres katalogu aplikacji albo `index.html`) otwiera od razu
+powłokę `app.html#/start`, tak jak aplikacja dodana do ekranu początkowego. Po
+zalogowaniu Gabinet działa w powłoce: szybkie przełączanie narzędzi, a w pokwitowaniu
+Szybkiej ścieżki „Dodaj wyniki badań” (wcześniej po wejściu na `index.html` go nie było).
+„Wstecz” wraca na stronę sprzed wejścia, bez pośredniego `index.html`.
+
+Samodzielna strona główna nadal działa: po wyłączeniu przełącznika „Otwieraj stronę
+główną w powłoce aplikacji” w Ustawieniach (sekcja „Nawigacja”, wybór dla tego
+urządzenia; wtedy także „Start” w menu i w dolnym docku otwiera samodzielną stronę),
+pod adresem `index.html?standalone=1` (do końca tej karty), offline i gdy powłoka
+w tej karcie nie wystartowała. Przełącznik zastąpił „Szybki dock (wersja
+testowa)”, który niczego nie zmieniał. Wyniki obliczeń i normy bez zmian.

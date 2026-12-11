@@ -394,7 +394,8 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
     await expect(sectionLink(key)).toHaveAccessibleName(name);
   }
   await expect(office.getByText('Pokaż wszystkie', {exact:true})).toHaveCount(0);
-  const reminder = grid.locator('.vgs-reminders').getByRole('button', { name: new RegExp(reminderTitle) });
+  // P-PRZYPOMNIENIA-KAFEL: the row opens the record; its quick actions carry the title in their names too.
+  const reminder = grid.locator('.vgs-reminders button.vgs-related-row').filter({ hasText: reminderTitle });
   const plan = grid.locator('.vgs-care').getByRole('button', { name: new RegExp(planTitle) });
   await expect(reminder).toBeVisible();
   await expect(plan).toBeVisible();
@@ -549,10 +550,14 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
   }, ids);
   const schedule = grid.locator('.vgs-schedule-body');
   await expect(schedule.locator('.vgs-appointment')).toHaveCount(7);
-  for (const section of ['reminders', 'care']) {
-    await expect(grid.locator('.vgs-' + section + ' .vgs-related-row')).toHaveCount(2);
-    await expect(grid.locator('.vgs-' + section + ' .vgs-count')).toHaveText('3');
-  }
+  // P-PLANY-KAFEL: a phone lists three plans; the chips replace the count.
+  await expect(grid.locator('.vgs-care .vgs-related-row').filter({ visible: true })).toHaveCount(3);
+  await expect(grid.locator('.vgs-care .vgs-rem-stat')).toHaveText(['3 do działania']);
+  await expect(grid.locator('.vgs-care .vgs-count')).toBeHidden();
+  // P-PRZYPOMNIENIA-KAFEL: a phone lists three reminders; the chips replace the count.
+  await expect(grid.locator('.vgs-reminders .vgs-related-row').filter({ visible: true })).toHaveCount(3);
+  await expect(grid.locator('.vgs-reminders .vgs-rem-stat')).toHaveText(['3 dziś']);
+  await expect(grid.locator('.vgs-reminders .vgs-count')).toBeHidden();
   await expect(grid.locator('.vgs-schedule .vgs-count')).toHaveText('7');
   expect(await schedule.evaluate(node => node.scrollHeight <= node.clientHeight + 1)).toBe(true);
   await page.setViewportSize({ width: 1440, height: 1000 });
@@ -574,7 +579,7 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
 test.describe('ostatnio przyjęci w Gabinecie', () => {
   test.use({ hasTouch: true });
 
-  test('Gabinet usuwa z zaszyfrowanego indeksu ostatnią wizytę w koszu i wpisy po usunięciu kart', async ({page}) => {
+  test('Gabinet opróżnia zaszyfrowany indeks dat wizyt, a wizyta w koszu i usunięcie kart zdejmują kafelki', async ({page}) => {
     const {frame,ids} = await createFictionalVault(page,{shell:true,waitForAccountReadyBeforeReload:true});
     const start = frame.locator('#vhomeGabinetStart');
     const rows = start.locator('button.vgs-recent-row span');
@@ -590,20 +595,31 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       const [visit] = await window.VildaVault.getPatientVisits(id);
       return {id,snapshotId:visit.snapshotId,visitId:visit.visitId,revision:visit.rev};
     })),ids);
+    // Indeks, który zbudował wcześniejszy ranking Gabinetu (te same wywołania czytnika sejfu).
+    await frame.evaluate(async ids => {
+      const now = new Date(), cutoff = [now.getFullYear(), String(now.getMonth() + 1).padStart(2,'0'),
+        String(now.getDate()).padStart(2,'0')].join('-');
+      const reader = window.VildaVault.createRecentVisitReader({isCurrent:() => true});
+      try {
+        for (const id of [ids.a,ids.b]) await reader.getRecentVisit(id,cutoff);
+        await reader.finish([ids.a,ids.b]);
+      } finally { reader.dispose(); }
+    },ids);
+    expect(await storedSnapshots()).toEqual([a.snapshotId,b.snapshotId].sort());
     await start.locator('[data-entry="office"]').click();
-    await expect(rows).toHaveCount(2);
-    await expect.poll(storedSnapshots).toEqual([a.snapshotId,b.snapshotId].sort());
+    // P-OSTATNIO-PRZYJECI: Beata ma późniejszy zapis karty, więc stoi pierwsza — jak w Bazie pacjentów.
+    await expect(rows).toHaveText(['Fikcyjny Beata','Fikcyjny Antoni']);
+    await expect.poll(storedSnapshots).toEqual([]);
     await frame.evaluate(v => window.VildaVault.moveVisitToTrash(v.id,v.visitId,
       {snapshotId:v.snapshotId,revision:v.revision,isCurrent:() => true}),a);
+    // Karta, której jedyna wizyta jest w koszu, nie ma wizyty: znika mimo późniejszego zapisu.
     await expect(rows).toHaveText(['Fikcyjny Beata']);
-    await expect.poll(storedSnapshots).not.toContain(a.snapshotId);
-    expect(await storedSnapshots()).toContain(b.snapshotId);
     await frame.evaluate(async ids => {
       await window.VildaVault.removePatient(ids.a);
       await window.VildaVault.removePatient(ids.b);
     },ids);
     await expect(start.locator('.vgs-recent-message')).toHaveText('Brak zapisanych wizyt.');
-    await expect.poll(storedSnapshots).toEqual([]);
+    expect(await storedSnapshots()).toEqual([]);
   });
 
   test('import zaszyfrowanej karty przywraca pacjenta na liście po ponownym wejściu do Gabinetu', async ({ page }) => {
@@ -646,7 +662,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await expect(start.locator('.vgs-found-row .vgs-name')).toHaveText('Fikcyjna Dorota');
   });
 
-  test('trzy kartoteki zachowują kolejność wizyt, miejsce i fokus po przesunięciu i powrocie', async ({ page, context }) => {
+  test('trzy ostatnio zapisane karty zachowują miejsce i fokus po przesunięciu i powrocie', async ({ page }) => {
     const empty = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const emptyStart = empty.locator('#vhomeGabinetStart');
     await emptyStart.locator('[data-entry="office"]').click();
@@ -660,18 +676,20 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     const start = frame.locator('#vhomeGabinetStart');
     const open = start.locator('[data-entry="office"]');
     const recent = start.locator('.vgs-recent ul');
-    const rows = recent.locator('button.vgs-recent-row');
+    // P-OSTATNIO-PRZYJECI-6: the fourth card waits in the second row, drawn only in a tall tile.
+    const rows = recent.locator('li:not([data-second-row]) button.vgs-recent-row');
     const boxes = () => start.locator('.vgs-office-grid > section').evaluateAll(nodes => nodes.map(node => {
       const { x, y, width, height } = node.getBoundingClientRect();
       return { x: x + scrollX, y: y + scrollY, width, height };
     }));
-    const today = '2026-11-30', tomorrow = '2026-12-01';
-    // Najstarszą wizytę Celiny zapisujemy na końcu. Borys ma starszy format z datą pomiaru.
+    // P-OSTATNIO-PRZYJECI: liczy się chwila ostatniego zapisu karty, nie data wizyty. Borys (starszy
+    // format) zapisany najwcześniej wypada z trójki; Daniel ma wizytę jutro, a ostatni zapis Celiny
+    // to wizyta sprzed roku — oboje i tak stoją wyżej niż Anna, zapisana przed nimi.
     const visits = [
-      ['Celina', today], ['Anna', '2025-02-08'], ['Borys', '2025-03-09', true],
-      ['Daniel', tomorrow], ['Celina', tomorrow], ['Celina', '2025-01-17'],
+      ['Borys', '2025-03-09', true], ['Anna', '2025-02-08'], ['Daniel', '2099-12-01'],
+      ['Celina', '2026-11-30'], ['Celina', '2099-12-01'], ['Celina', '2025-01-17'],
     ];
-    await frame.evaluate(async visits => {
+    const expected = await frame.evaluate(async visits => {
       const vault = window.VildaVault, patients = new Map();
       for (const [firstName, clinicalDateISO, legacy] of visits) {
         const patientId = patients.get(firstName) || crypto.randomUUID();
@@ -680,65 +698,61 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
         await vault.savePatient({name: 'Fikcyjny ' + firstName, ...visit,
           user: {firstName, lastName:'Fikcyjny', age:12, sex:'M', height:146, weight:39, measuredAtISO:clinicalDateISO}},
         {patientId, dedup:false});
+        // Odstęp gwarantuje różne chwile zapisu kolejnych kart.
+        await new Promise(resolve => { setTimeout(resolve, 5); });
       }
-      const createReader = vault.createRecentVisitReader, fullHistory = vault.getPatientVisits;
-      const pending = new Promise(resolve => { window.finishOfficeRead = resolve; });
+      const local = iso => { const d = new Date(iso);
+        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); };
+      // Ta sama kolejność co „Ostatnio zapisani” w Bazie pacjentów.
+      const directory = (await vault.listPatients()).filter(row => row.snapshotCount > 0)
+        .sort((x, y) => Date.parse(y.lastSavedAtISO) - Date.parse(x.lastSavedAtISO));
+      const fullHistory = vault.getPatientVisits, createReader = vault.createRecentVisitReader, list = vault.listPatients;
+      const directoryGate = new Promise(resolve => { window.finishOfficeRead = resolve; });
       window.officeVisitReads = [];
-      window.officeBatchDeclines = 0;
-      window.officeFullVisitReads = [];
       vault.createRecentVisitReader = function (scope) {
         const reader = createReader.call(this, scope);
-        return {...reader, async getRecentVisitBatch() { window.officeBatchDeclines++; return null; },
-        async getRecentVisit(patientId, cutoff, options) {
-          window.officeVisitReads.push({patientId, cutoff,
-            scoped: options?.directoryEntry?.patientId === patientId && scope.isCurrent()});
-          await pending;
-          return reader.getRecentVisit(patientId, cutoff, options);
-        }};
+        return {...reader,
+          async getRecentVisitBatch(requests, cutoff) { window.officeVisitReads.push(...requests.map(r => r.patientId)); return reader.getRecentVisitBatch(requests, cutoff); },
+          async getRecentVisit(patientId, cutoff, options) { window.officeVisitReads.push(patientId); return reader.getRecentVisit(patientId, cutoff, options); }};
       };
       vault.getPatientVisits = function (patientId, options) {
-        if (options?.includeProfile === false || options?.directoryEntry) window.officeFullVisitReads.push(patientId);
+        if (options?.includeProfile === false || options?.directoryEntry) window.officeVisitReads.push(patientId);
         return fullHistory.call(this, patientId, options);
       };
+      vault.listPatients = async function (options) {
+        if (options?.strict && typeof options.isCurrent === 'function') await directoryGate;
+        return list.call(this, options);
+      };
+      return directory.slice(0, 3).map(row => ({name:row.header.name, day:local(row.lastSavedAtISO)}));
     }, visits);
-    // W Warszawie trwa już 30 listopada, choć w UTC nadal jest 29 listopada.
-    await page.clock.setFixedTime(new Date('2026-11-29T23:15:00Z'));
+    const names = ['Fikcyjny Celina', 'Fikcyjny Daniel', 'Fikcyjny Anna'];
+    expect(expected.map(row => row.name)).toEqual(names);
     await open.click();
-    await expect(recent.locator('span.vgs-skeleton')).toHaveCount(3);
-    await expect(recent.locator('button')).toHaveCount(0);
+    await expect(recent.locator('li:not([data-second-row]) span.vgs-skeleton')).toHaveCount(3);
+    await expect(recent.locator('li[data-second-row] span.vgs-skeleton')).toHaveCount(3);
+    await expect(recent.locator('span.vgs-skeleton').filter({ visible: true })).toHaveCount(3);
+    await expect(rows).toHaveCount(0);
     const reserved = await boxes();
     await frame.evaluate(() => window.finishOfficeRead());
-    const names = ['Fikcyjny Celina', 'Fikcyjny Borys', 'Fikcyjny Anna'];
     await expect(rows.locator('span')).toHaveText(names);
-    expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual([
-      today, '2025-03-09', '2025-02-08',
-    ]);
+    await expect(recent.locator('li[data-second-row] button.vgs-recent-row span')).toHaveText(['Fikcyjny Borys']);
+    await expect(recent.locator('li[data-second-row]')).toBeHidden();
+    expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual(expected.map(row => row.day));
     expect(await boxes()).toEqual(reserved);
-    const firstReads = await frame.evaluate(() => window.officeVisitReads);
-    expect(await frame.evaluate(() => window.officeBatchDeclines)).toBe(1);
-    expect(firstReads).toHaveLength(4);
-    expect(new Set(firstReads.map(({patientId}) => patientId)).size).toBe(4);
-    expect(firstReads.every(({cutoff, scoped}) => cutoff === today && scoped)).toBe(true);
-    expect(await frame.evaluate(() => window.officeFullVisitReads)).toEqual([]);
     const positions = await rows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().x));
     expect(positions[0]).toBeLessThan(positions[1]);
     expect(positions[1]).toBeLessThan(positions[2]);
     expect(await recent.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
 
     await page.setViewportSize({width:390, height:844});
-    await expect.poll(() => recent.evaluate(node => node.scrollWidth > node.clientWidth)).toBe(true);
+    // P-PACJENCI-KAFEL (wariant A): na telefonie trzy karty stoją pod sobą, bez przewijania w bok.
+    await expect.poll(() => rows.evaluateAll(nodes => new Set(nodes.map(node => Math.round(node.getBoundingClientRect().x))).size)).toBe(1);
+    expect(await recent.evaluate(node => node.scrollWidth <= node.clientWidth)).toBe(true);
+    const tops = await rows.evaluateAll(nodes => nodes.map(node => node.getBoundingClientRect().top));
+    expect(tops[0]).toBeLessThan(tops[1]);
+    expect(tops[1]).toBeLessThan(tops[2]);
     const phoneBoxes = await boxes();
     await recent.scrollIntoViewIfNeeded();
-    const rect = await recent.boundingBox();
-    const y = rect.y + rect.height / 2, startX = rect.x + rect.width * 0.8;
-    const touch = await context.newCDPSession(page);
-    await touch.send('Input.dispatchTouchEvent', {type:'touchStart', touchPoints:[{x:startX, y}]});
-    for (const part of [.15, .35, .55]) {
-      await touch.send('Input.dispatchTouchEvent', {type:'touchMove', touchPoints:[{x:startX - rect.width * part, y}]});
-    }
-    await touch.send('Input.dispatchTouchEvent', {type:'touchEnd', touchPoints:[]});
-    await touch.detach();
-    await expect.poll(() => recent.evaluate(node => node.scrollLeft)).toBeGreaterThan(0);
     await expect(rows.last()).toBeInViewport({ratio:0.95});
     await expect(frame.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'office');
     expect(await frame.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
@@ -753,14 +767,13 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await page.keyboard.press('Enter');
     const header = frame.locator('#vhomeGabinetHeader');
     await expect(header).toContainText('Anna');
-    const reads = await frame.evaluate(() => {
+    await frame.evaluate(() => {
       const vault = window.VildaVault, original = vault.listPatients;
       const pending = new Promise(resolve => { window.finishOfficeDirectory = resolve; });
       vault.listPatients = async function (...args) {
         if (args[0]?.strict && typeof args[0].isCurrent === 'function') await pending;
         return original.apply(this, args);
       };
-      return window.officeVisitReads.slice();
     });
     await header.locator('[data-start]').click();
     try {
@@ -770,42 +783,53 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     } finally { await frame.evaluate(() => window.finishOfficeDirectory()); }
     await start.getByRole('button', {name:'Lista pacjentów', exact:true}).click();
     await expect(start.locator('#vgs-results .vgs-found-row')).toHaveCount(4);
-    expect(await frame.evaluate(() => window.officeVisitReads)).toEqual(reads);
-    expect(await frame.evaluate(() => window.officeFullVisitReads)).toEqual([]);
+    // Kafelki nie czytają historii wizyt żadnego pacjenta.
+    expect(await frame.evaluate(() => window.officeVisitReads)).toEqual([]);
   });
 
-  test('Gabinet pokazuje trzy najpóźniej rozpoczęte wizyty z tej samej doby i zachowuje je przy powrocie', async ({ page }) => {
+  test('Gabinet pokazuje trzy ostatnio zapisane karty, korekta wizyty przesuwa kartę na początek, a powrót zachowuje kafelki', async ({ page }) => {
     await page.route(url => url.hostname !== '127.0.0.1' && !['data:', 'blob:'].includes(url.protocol), route => route.abort());
     const frame = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
     const start = frame.locator('#vhomeGabinetStart');
     const recent = start.locator('.vgs-recent');
-    const rows = recent.locator('button.vgs-recent-row');
+    // P-OSTATNIO-PRZYJECI-6: the first row; the second is drawn only in a tall tile.
+    const rows = recent.locator('li:not([data-second-row]) button.vgs-recent-row');
     const names = ['Anna', 'Borys', 'Celina', 'Daria', 'Ewa'];
-    const expected = names.slice(-3).reverse().map(name => 'Fikcyjny ' + name);
     const day = '2026-11-30';
-    const early = await frame.evaluate(async ({names, day}) => {
-      const vault = window.VildaVault;
-      let first;
-      // Celowo zapisujemy późniejsze klinicznie wizyty przed wcześniejszymi.
-      for (const [index, firstName] of [...names.entries()].reverse()) {
-        const patientId = crypto.randomUUID();
+    const ids = await frame.evaluate(async ({names, day}) => {
+      const vault = window.VildaVault, ids = {};
+      // Ta sama data wizyty i odwrotna kolejność rejestracji: decyduje wyłącznie chwila zapisu karty.
+      for (const [index, firstName] of names.entries()) {
+        const patientId = ids[firstName] = crypto.randomUUID();
         const visit = window.VildaVisitContext.create({patientId, clinicalDateISO:day});
-        visit.createdAtISO = `${day}T${String(6 + index).padStart(2,'0')}:00:00.000Z`;
+        visit.createdAtISO = `${day}T${String(18 - index).padStart(2,'0')}:00:00.000Z`;
         await vault.savePatient({name:'Fikcyjny ' + firstName, visit,
           user:{firstName,lastName:'Fikcyjny',age:12,sex:'F',height:146,weight:39,measuredAtISO:day}},
         {patientId, dedup:false});
-        if (index === 0) first = {patientId, visitId:visit.visitId, registeredAt:visit.createdAtISO};
+        await new Promise(resolve => { setTimeout(resolve, 5); });
       }
-      return first;
+      return ids;
     }, {names, day});
-    await page.clock.setFixedTime(new Date(day + 'T12:00:00Z'));
+    const savedDay = () => frame.evaluate(async () => {
+      const local = iso => { const d = new Date(iso);
+        return [d.getFullYear(), String(d.getMonth() + 1).padStart(2,'0'), String(d.getDate()).padStart(2,'0')].join('-'); };
+      return (await window.VildaVault.listPatients()).filter(row => row.snapshotCount > 0)
+        .sort((x, y) => Date.parse(y.lastSavedAtISO) - Date.parse(x.lastSavedAtISO)).slice(0,3)
+        .map(row => [row.header.name, local(row.lastSavedAtISO)]);
+    });
+    const expected = ['Ewa', 'Daria', 'Celina'].map(name => 'Fikcyjny ' + name);
     await start.locator('[data-entry="office"]').click();
     await expect(rows.locator('span')).toHaveText(expected);
-    expect(await rows.locator('time').evaluateAll(times => times.map(time => time.dateTime))).toEqual([day, day, day]);
+    await expect(recent.locator('li[data-second-row] button.vgs-recent-row span')).toHaveText(['Fikcyjny Borys', 'Fikcyjny Anna']);
+    await expect(recent.locator('li[data-second-row] button.vgs-recent-row').filter({ visible: true })).toHaveCount(0);
+    const tiles = async () => Promise.all((await rows.all()).map(async row =>
+      [await row.locator('span').textContent(), await row.locator('time').getAttribute('datetime')]));
+    expect(await tiles()).toEqual(await savedDay());
 
     await frame.evaluate(() => {
-      const vault = window.VildaVault, list = vault.listPatients, createReader = vault.createRecentVisitReader;
-      const probe = window.recentVisitReturn = {gate:null, verified:[], skeleton:false};
+      const vault = window.VildaVault, list = vault.listPatients, fullHistory = vault.getPatientVisits;
+      const createReader = vault.createRecentVisitReader;
+      const probe = window.recentVisitReturn = {gate:null, visitReads:[], skeleton:false};
       vault.listPatients = async function (options) {
         const gate = probe.gate;
         if (gate && options?.strict && typeof options.isCurrent === 'function') {
@@ -816,15 +840,13 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       };
       vault.createRecentVisitReader = function (scope) {
         const reader = createReader.call(this, scope);
-        return {...reader, async getRecentVisitBatch(requests, cutoff) {
-          const result = await reader.getRecentVisitBatch(requests, cutoff);
-          if (result && scope.isCurrent()) probe.verified.push(...requests.slice(0,result.length).map(request => request.patientId));
-          return result;
-        }, async getRecentVisit(patientId, cutoff, options) {
-          const result = await reader.getRecentVisit(patientId, cutoff, options);
-          if (scope.isCurrent()) probe.verified.push(patientId);
-          return result;
-        }};
+        return {...reader,
+          async getRecentVisitBatch(requests, cutoff) { probe.visitReads.push(...requests.map(r => r.patientId)); return reader.getRecentVisitBatch(requests, cutoff); },
+          async getRecentVisit(patientId, cutoff, options) { probe.visitReads.push(patientId); return reader.getRecentVisit(patientId, cutoff, options); }};
+      };
+      vault.getPatientVisits = function (patientId, options) {
+        if (options?.includeProfile === false || options?.directoryEntry) probe.visitReads.push(patientId);
+        return fullHistory.call(this, patientId, options);
       };
       const root = document.querySelector('#vhomeGabinetStart .vhome-gabinet-start').shadowRoot;
       new MutationObserver(records => {
@@ -840,26 +862,25 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       const probe = window.recentVisitReturn;
       const gate = {started:false};
       gate.promise = new Promise(resolve => { gate.release = resolve; });
-      probe.gate = gate; probe.verified = [];
+      probe.gate = gate;
       document.dispatchEvent(new CustomEvent('vilda:sync-merged'));
     });
-    async function expectWarmReturn() {
+    async function expectWarmReturn(shown) {
       await frame.waitForFunction(() => window.recentVisitReturn.gate.started);
       await expect(recent).toBeVisible();
-      await expect(rows.locator('span')).toHaveText(expected);
+      await expect(rows.locator('span')).toHaveText(shown);
       await expect(recent.locator('.vgs-skeleton')).toHaveCount(0);
       await frame.evaluate(() => {
         const probe = window.recentVisitReturn, gate = probe.gate;
         probe.gate = null; gate.release();
       });
-      await expect.poll(() => frame.evaluate(() => new Set(window.recentVisitReturn.verified).size)).toBe(names.length);
       await frame.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => requestAnimationFrame(resolve)); }));
-      await expect(rows.locator('span')).toHaveText(expected);
       expect(await frame.evaluate(() => window.recentVisitReturn.skeleton)).toBe(false);
     }
 
-    await choosePatient(frame, names[0]);
-    const corrected = await frame.evaluate(async ({patientId}) => {
+    // Korekta wcześniejszej wizyty Anny (spoza trójki) to zapis karty, tak jak w Bazie pacjentów.
+    await choosePatient(frame, 'Anna');
+    const corrected = await frame.evaluate(async patientId => {
       const vault = window.VildaVault;
       const [before] = await vault.getPatientVisits(patientId);
       const payload = structuredClone(before.payload);
@@ -867,14 +888,16 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       await vault.updateSnapshotPayload(patientId, before.snapshotId, payload, {expectedVisit:{visitId:before.visitId,
         revision:before.rev, isCurrent:() => sessionStorage.getItem('vildaCurrentPatientId') === patientId}});
       const [after] = await vault.getPatientVisits(patientId);
-      return {visitId:after.visitId, registeredAt:after.createdAtISO, weight:after.payload.user.weight,
-        revisionIncreased:after.rev === before.rev + 1, updatedLater:after.updatedAtISO > before.updatedAtISO};
-    }, early);
-    expect(corrected).toEqual({visitId:early.visitId, registeredAt:early.registeredAt, weight:43,
-      revisionIncreased:true, updatedLater:true});
+      return {sameVisit:after.visitId === before.visitId, weight:after.payload.user.weight};
+    }, ids.Anna);
+    expect(corrected).toEqual({sameVisit:true, weight:43});
+    const promoted = ['Anna', 'Ewa', 'Daria'].map(name => 'Fikcyjny ' + name);
     await holdVerification();
     await frame.locator('#vhomeGabinetHeader [data-start]').click();
-    await expectWarmReturn();
+    // Do końca odczytu kartoteki widać poprzednie kafelki, potem Anna przechodzi na początek.
+    await expectWarmReturn(expected);
+    await expect(rows.locator('span')).toHaveText(promoted);
+    expect(await tiles()).toEqual(await savedDay());
 
     await (await visibleChromeMenu(page)).locator('a[href="docpro.html"]').click();
     await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
@@ -882,7 +905,9 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await holdVerification();
     await page.goBack();
     await expect(page).toHaveURL(/#\/start$/);
-    await expectWarmReturn();
+    await expectWarmReturn(promoted);
+    await expect(rows.locator('span')).toHaveText(promoted);
+    expect(await frame.evaluate(() => window.recentVisitReturn.visitReads)).toEqual([]);
   });
 });
 
@@ -2257,27 +2282,33 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   else await treatment.click();
   const compact = card.locator('.vhome-treatment.vpt-compact');
   await expect(compact).toBeVisible();
-  for (const title of ['Rozpoznania', 'Przebieg leczenia', 'Wpisy']) {
+  // P-LECZENIE-WARIANT-A: the diagnosis line with its chip, the „Leczenia” switcher instead of tiles with „Przebieg”,
+  // and the selected therapy's details (its own title and „Wpisy”) under the switcher.
+  await expect(compact.locator('.vpt-dx-line .vpt-dx-label')).toHaveText('Rozpoznanie');
+  for (const title of ['Fikcyjne leczenie A', 'Wpisy']) {
     await expect(compact.getByRole('heading', { name: title, exact: true })).toBeVisible();
   }
   await expect(compact.getByRole('heading', { name: 'Leczenie', exact: true })).toHaveCount(0);
-  const selectedEpisode = compact.locator(`[data-treatment-therapy-id="${episodeIds[0]}"]`);
-  await expect(selectedEpisode).toHaveAttribute('data-selected');
-  await expect(selectedEpisode.getByRole('button', { name: 'Przebieg', exact: true })).toHaveAttribute('aria-current', 'true');
-  await expect(selectedEpisode.locator('[data-treatment-action="edit-therapy"]')).toBeHidden();
+  await expect(compact.locator('.vpt-episode-card')).toHaveCount(0);
+  const selectedEpisode = compact.locator(`.vpt-switch[data-treatment-id="${episodeIds[0]}"]`);
+  await expect(selectedEpisode).toHaveAttribute('aria-selected', 'true');
+  await expect(compact.locator('.vpt-switch')).toHaveText(['Fikcyjne leczenie A· aktywne', 'Zakończone (1)']);
   for (const [width, height] of [[1440, 1000], [390, 844], [320, 720]]) {
     await page.setViewportSize({ width, height });
+    // The switcher row scrolls sideways only within itself on a phone; the row itself stays inside the card.
     await expect.poll(() => compact.evaluate(root => {
       if (!root.isConnected) return false;
-      const cards = [...root.querySelectorAll('.vpt-episode-card')].map(node => node.getBoundingClientRect());
-      return cards.length === 2 && cards.every(box => box.width > 0 && box.left >= 0 && box.right <= innerWidth + 0.5) &&
-        root.scrollWidth <= root.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 &&
-        cards.every((box, index) => cards.slice(index + 1).every(other =>
-          Math.min(box.right, other.right) - Math.max(box.left, other.left) <= 0.5 ||
-          Math.min(box.bottom, other.bottom) - Math.max(box.top, other.top) <= 0.5));
-    }), { message: 'Inline treatment cards fit without overlap at ' + width }).toBe(true);
+      const box = root.getBoundingClientRect(), rect = node => node.getBoundingClientRect();
+      const inside = r => r.width > 0 && r.left >= box.left - 0.5 && r.right <= box.right + 0.5;
+      const apart = rects => rects.every((r, index) => rects.slice(index + 1).every(other =>
+        Math.min(r.right, other.right) - Math.max(r.left, other.left) <= 0.5 ||
+        Math.min(r.bottom, other.bottom) - Math.max(r.top, other.top) <= 0.5));
+      const line = [...root.querySelectorAll('.vpt-dx-chip, .vpt-menu-button')].map(rect);
+      const row = root.querySelector('.vpt-switcher-tabs'), tabs = [...row.querySelectorAll('.vpt-switch')].map(rect);
+      return line.length === 2 && tabs.length === 2 && line.every(inside) && inside(rect(row)) &&
+        root.scrollWidth <= root.clientWidth + 1 && document.documentElement.scrollWidth <= innerWidth + 1 && apart(line) && apart(tabs);
+    }), { message: 'Diagnosis line and therapy switcher fit without overlap at ' + width }).toBe(true);
   }
-  await selectedEpisode.getByRole('button', { name: 'Przebieg', exact: true }).click();
   const detail = compact.locator(`[data-treatment-detail-id="${episodeIds[0]}"]`);
   await detail.getByRole('button', { name: 'Edytuj leczenie', exact: true }).click();
   await expect(editor).toHaveClass(/\bvpt-compact\b/);
@@ -2286,7 +2317,7 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
   expect(await visits()).toEqual(beforeRemoval);
   await page.setViewportSize({ width: 1440, height: 1000 });
-  const edit = card.locator(`[data-treatment-diagnosis-id="${note.id}"]`).getByRole('button', { name: 'Edytuj', exact: true });
+  const edit = card.locator(`.vpt-dx-chip[data-treatment-diagnosis-id="${note.id}"]`);
   await treatment.click();
   await edit.click();
   await expect(editor.getByText('Powiązanie z wizytą z ' + date, { exact: true })).toBeVisible();
@@ -2313,15 +2344,20 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   await header.getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await treatment.click();
   await page.setViewportSize({ width: 320, height: 720 });
-  const secondEpisode = compact.locator(`[data-treatment-therapy-id="${episodeIds[1]}"]`);
-  await secondEpisode.getByRole('button', { name: 'Przebieg', exact: true }).click();
+  await compact.locator('.vpt-switch[data-treatment-id="closed-group"]').click();
   const editedDetail = compact.locator(`[data-treatment-detail-id="${episodeIds[1]}"]`);
   await editedDetail.getByRole('button', { name: 'Edytuj leczenie', exact: true }).click();
   const previousPanel = await compact.elementHandle();
+  const previousCard = await frame.locator('.vhome-native-patient-card').elementHandle();
   await editor.getByLabel('Uwagi i ustalenia').fill('Fikcyjny zapis kontroli drugiej terapii');
   await editor.getByRole('button', { name: 'Zapisz', exact: true }).click();
   await expect(editor).toBeHidden();
-  await expect.poll(() => previousPanel.evaluate(node => !node.isConnected)).toBe(true);
+  // Zapis przebudowuje Kartę; sekcja „Leczenie” przechodzi do nowej Karty tym samym elementem (F, decyzje właściciela
+  // 2026-12-10) — z rozwiniętym „Przebiegiem” edytowanej terapii.
+  await expect.poll(() => previousCard.evaluate(node => !node.isConnected)).toBe(true);
+  expect(await previousPanel.evaluate(node => node.isConnected
+    && node === document.querySelector('.vhome-native-patient-card .vhome-treatment.vpt-compact'))).toBe(true);
+  await previousCard.dispose();
   await previousPanel.dispose();
   await expect(editedDetail.getByText('Fikcyjny zapis kontroli drugiej terapii', { exact: true })).toBeVisible();
   expect(await visits()).toEqual(beforeRemoval);

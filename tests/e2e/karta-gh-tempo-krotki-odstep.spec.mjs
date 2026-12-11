@@ -5,12 +5,17 @@ import { expect, test } from '../support/test-czas.mjs';
 // przez 5 mies.", a obok kafelek „Tempo wzrastania —". Zgodnie z decyzją 1 z P-TEMPO-4 krótki
 // odstęp ma być pokazany z oznaczeniem, bez werdyktu — tak jak w monitorze GH.
 //
+// P-GH-WSKAZNIKI 12b (decyzja właściciela 2026-12-09, makieta etapu 4c, plansza N7) zastępuje decyzję 1
+// w Karcie: tempo liczy się tylko z odstępu co najmniej 6 mies. (180 dni programu B.64). Przy 5 mies.
+// kafelek dalej nie jest pustą kreską bez wyjaśnienia — mówi, od kiedy tempo będzie („odstęp 5 mies. —
+// tempo od 6 mies.”), tabela wskaźników ma ten sam dopisek, a zdania B.64 nie ma.
+//
 // Własne, fikcyjne konto sejfu w efemerycznym profilu przeglądarki; dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 
 const HASLO = 'E2e#GhKrotki!26a';
 
-test('Karta pacjenta, warstwa GH: tempo z 5 mies. pokazane z oznaczeniem „krótki odstęp", nie pustą kreską', async ({ page }) => {
+test('Karta pacjenta, warstwa GH: przy odstępie 5 mies. kafelek tempa mówi, od kiedy będzie tempo (12b), nie pustą kreską', async ({ page }) => {
   test.setTimeout(120_000);
   await page.addInitScript(() => {
     try {
@@ -58,8 +63,9 @@ test('Karta pacjenta, warstwa GH: tempo z 5 mies. pokazane z oznaczeniem „kró
   await expect(panel).toBeVisible();
   const tekst = (await panel.textContent()).replace(/\s+/g, ' ');
   expect(tekst).toContain('Przyrost całkowity+5,0 cmprzez 5 mies.');
-  // Kontrola pozytywna zgłoszenia: kafelek nie jest pusty.
-  expect(tekst).not.toContain('Tempo wzrastania—');
-  expect(tekst).toContain('Tempo wzrastania12 cm/rokod włączenia (z 5 mies., krótki odstęp)');
-  expect(tekst, 'nota panelu opisuje regułę krótkiego odstępu').toContain('przy krótszym odstępie liczone z ostatniego odcinka');
+  // Kontrola pozytywna zgłoszenia: kafelek nie jest gołą kreską — dopisek mówi, czemu tempa nie ma (12b).
+  expect(tekst).toContain('Tempo wzrastania—odstęp 5 mies. — tempo od 6 mies.');
+  await expect(panel.locator('.vilda-kw-tab tbody tr').first(), 'wiersz kontroli w tabeli wskaźników').toContainText('odstęp 5 mies.');
+  await expect(panel.locator('.vilda-kw-b64'), 'bez tempa nie ma zdania programu B.64').toHaveCount(0);
+  expect(tekst, 'nota panelu opisuje regułę 6 mies.').toContain('bez takiego punktu tempa nie ma');
 });

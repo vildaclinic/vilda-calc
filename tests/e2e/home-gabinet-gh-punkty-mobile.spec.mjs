@@ -8,6 +8,7 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { modulZDecyzja, showGhBlock } from '../support/gh-punkty-karta-r3.mjs';
 
 const HEADER = '#vhomeGabinetHeader';
 const NATIVE = '.vhome-native-patient-card';
@@ -28,10 +29,18 @@ const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay) => ({ id
 const POINTS = [point('fikc-tel-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-tel-2', 'continue', 10, 3, 29, 136, 0.9),
   point('fikc-tel-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-tel-4', 'continue', 12, 3, 38, 149, 1.1)];
 
-async function setup(page, { firstName = 'Punkty-Telefon', shell = true } = {}) {
+// usuwanieWczesniejszych — krok 3 (R-02, decyzje właściciela 2026-12-08): punkty fikstury są z wcześniejszej wizyty, więc
+// w otwartej wizycie się je unieważnia. Układ „Usuń punkt” i paska usunięcia sprawdzamy na wariancie modułu bez
+// unieważniania (DECYZJE.uniewaznianieWczesniejszych = false); pasek unieważnienia — home-gabinet-gh-punkty-uniewaznienie.
+async function setup(page, { firstName = 'Punkty-Telefon', shell = true, usuwanieWczesniejszych = false } = {}) {
+  const modul = usuwanieWczesniejszych ? modulZDecyzja('uniewaznianieWczesniejszych', 'false') : null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
+    }
+    return route.continue();
   });
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const patient = fictionalPatient({ firstName, age: 13, height: 158, weight: 46 });
@@ -48,8 +57,8 @@ async function setup(page, { firstName = 'Punkty-Telefon', shell = true } = {}) 
   await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-  // Moduł bloku wczytuje się dopiero przy pokazaniu sekcji GH.
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  // Moduł bloku wczytuje się dopiero przy pokazaniu zakładki „Punkty leczenia” karty GH.
+  await showGhBlock(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'wizyta');
   return { ...fixture, frame, id };
 }
@@ -257,7 +266,7 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-pane-modal-open'));
   const visitId = await frame.evaluate(patientId => window.VildaHomeEncounter.state(patientId).visitId, id);
   await expect.poll(async () => (await visits(frame, id)).find(row => row.visitId === visitId)?.points.length ?? 0, { timeout: 20_000 }).toBe(5);
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,2 mg/d). Wskaźniki przeliczone.');
   await expect(frame.locator(`${BLOCK} tbody tr`).first()).toContainText('13 l. 5 mies.');
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(1);
 });
@@ -291,7 +300,7 @@ test('telefon: po zapisie punktu komunikat R4 w widoku ramki, nad dolnym menu i 
     expect(await onTop(page, box.center, offset + (box.top + box.bottom) / 2), `${after} ms: status nad dolnym menu`).toBe('iframe');
     expect(await onTop(page, box.center, offset + box.bottom - 4), `${after} ms: dół statusu nad dymkiem zapisu`).toBe('iframe');
   }
-  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 1,1 mg/d). Wskaźniki przeliczone.');
   const visitId = await frame.evaluate(patientId => window.VildaHomeEncounter.state(patientId).visitId, id);
   expect((await visits(frame, id)).find(row => row.visitId === visitId)?.points).toHaveLength(5);
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(1);
@@ -431,7 +440,7 @@ test('telefon (rata 3): R7 „Edytuj” na końcu drugiej linii z polem dotyku 4
 });
 
 test('telefon (rata 3): edycja w arkuszu — „Usuń punkt” nad parą „Anuluj | Zapisz zmiany”; pasek potwierdzenia: tekst nad parą „Nie usuwaj | Usuń punkt”; Esc wraca; zapis zmiany', async ({ page }) => {
-  const { frame, id } = await setup(page);
+  const { frame, id } = await setup(page, { usuwanieWczesniejszych: true });
   const block = frame.locator(BLOCK);
   await block.locator('tbody tr[data-gh-point-id="fikc-tel-3"] .vpt-ghp-edit').click();
   const dialog = frame.locator(DIALOG);
@@ -453,7 +462,7 @@ test('telefon (rata 3): edycja w arkuszu — „Usuń punkt” nad parą „Anul
   const parts = await bar.evaluate(node => [...node.querySelectorAll('.vpt-ghp-confirm-text, button')].map(x => ({ text: x.innerText,
     top: Math.round(x.getBoundingClientRect().top), left: Math.round(x.getBoundingClientRect().left) })));
   // 10 A: kopia pomiaru punktu w danych otwartej wizyty (lustro w tabeli spożycia) zniknie z punktem — zdanie na końcu tekstu.
-  expect(parts.map(p => p.text)).toEqual(['Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki przeliczą się po zakończeniu wizyty. '
+  expect(parts.map(p => p.text)).toEqual(['Usunąć punkt „Kontynuacja leczenia”, 11 l. 3 mies.? Wskaźniki zostaną przeliczone. '
     + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.', 'Nie usuwaj', 'Usuń punkt']);
   expect(parts[1].top).toBeGreaterThan(parts[0].top);
   expect(parts[1].top).toBe(parts[2].top);
@@ -471,7 +480,7 @@ test('telefon (rata 3): edycja w arkuszu — „Usuń punkt” nad parą „Anul
   const saved = await frame.evaluate(async ({ patientId, visitId }) => (await window.VildaVault.getPatientVisits(patientId))
     .find(row => row.visitId === visitId).payload.ghTherapyPoints.find(p => p.id === 'fikc-tel-3').weight, { patientId: id, visitId });
   expect(saved).toBe(33.2);
-  await expect(block.locator('.vpt-ghp-status')).toHaveText('Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczą się po zakończeniu wizyty.');
+  await expect(block.locator('.vpt-ghp-status')).toHaveText('Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d). Wskaźniki przeliczone.');
 });
 
 // Decyzje właściciela z 2026-12-04 (telefon ≤ 600 px): pole „Program” w oknach raty 3 z samym kodem programu (opcje listy
@@ -541,27 +550,52 @@ for (const shell of [true, false]) test(`telefon (rata 3, ${shell ? 'powłoka' :
   expect(await noSideScroll(frame)).toBeLessThanOrEqual(0);
 });
 
-// „Tylko odczyt” najnowszej wizyty (kanał „poprawka”) na telefonie — bez otwartej wizyty.
-async function setupOdczyt(page) {
+// „Tylko odczyt” najnowszej wizyty na telefonie — bez otwartej wizyty. R-01 (decyzja właściciela 2026-12-07): domyślnie blok
+// bez zmian listy; kanał „poprawka” raty 3 sprawdzamy na wariancie modułu z DECYZJE.zmianyPozaWizyta = true (kanalPoprawki).
+async function setupOdczyt(page, { kanalPoprawki = false, firstName = 'Poprawka-Telefon' } = {}) {
+  const modul = kanalPoprawki ? modulZDecyzja('zmianyPozaWizyta', 'true') : null;
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
+    if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
+      return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
+    }
+    return route.continue();
   });
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
-  const patient = fictionalPatient({ firstName: 'Poprawka-Telefon', age: 13, height: 158, weight: 46 });
+  const patient = fictionalPatient({ firstName, age: 13, height: 158, weight: 46 });
   patient.ghTherapyPoints = POINTS;
   const id = await fixture.frame.evaluate(async value => (await window.VildaVault.savePatient(value, { dedup: false })).patientId, patient);
   await openPatientOverview(fixture.frame, id);
   const frame = fixture.frame;
   await expect(frame.locator(NATIVE)).toBeVisible();
   await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  await showGhBlock(frame);
   await expect(frame.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
   return { ...fixture, frame, id };
 }
 
-test('telefon (rata 3, „Tylko odczyt”): „Wybierz z historii pomiarów” w arkuszu (wiersze ≥ 44 px, bez przewijania w bok), wybór wpisuje pomiar; zapis poprawką — po przeładowaniu widoku blok z wynikiem w widoku ramki nad dolnym menu, fokus w bloku', async ({ page }) => {
-  const { frame, id } = await setupOdczyt(page);
+test('telefon (R-01, „Tylko odczyt”): lista punktów bez przycisków i bez kolumny „Edytuj”, bez notki; zapis i wizyty bez zmian, bez przewijania w bok', async ({ page }) => {
+  const { frame, id } = await setupOdczyt(page, { firstName: 'Odczyt-Telefon' });
+  const before = await visits(frame, id);
+  const block = frame.locator(BLOCK);
+  await expect(block.locator('tbody tr')).toHaveCount(3);
+  // Jedyny przycisk bloku: „wszystkie 4” (pokazanie listy, nie zmiana punktów); bez kontenera działań.
+  await expect(block.locator('.vpt-ghp-actions')).toHaveCount(0);
+  await expect(block.locator('button')).toHaveCount(1);
+  await expect(block.locator('button[data-treatment-action="gh-show-all"]')).toHaveCount(1);
+  await block.locator('button[data-treatment-action="gh-show-all"]').tap();
+  await expect(block.locator('tbody tr')).toHaveCount(POINTS.length);
+  await expect(block.locator('.vpt-ghp-edit')).toHaveCount(0);
+  await expect(block.locator('.vpt-ghp-tip')).toHaveCount(0);
+  await expect(block.getByText('Punkt z tej wizyty dodasz')).toHaveCount(0);
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  expect(await noSideScroll(frame)).toBeLessThanOrEqual(0);
+  expect(await visits(frame, id)).toEqual(before);
+});
+
+test('telefon (rata 3, „Tylko odczyt”, wariant kanału „poprawka”): „Wybierz z historii pomiarów” w arkuszu (wiersze ≥ 44 px, bez przewijania w bok), wybór wpisuje pomiar; zapis poprawką — po przeładowaniu widoku blok z wynikiem w widoku ramki nad dolnym menu, fokus w bloku', async ({ page }) => {
+  const { frame, id } = await setupOdczyt(page, { kanalPoprawki: true });
   const before = await visits(frame, id);
   const block = frame.locator(BLOCK);
   await block.getByRole('button', { name: 'Dodaj punkt wsteczny' }).tap();
@@ -634,7 +668,7 @@ test.describe('plansza R12: telefon 390 × 844 w powłoce', () => {
       more: r(node.querySelector('.vpt-ghp-more')), history: visible(node.querySelector('.vpt-ghp-history-btn')) ? r(node.querySelector('.vpt-ghp-history-btn')) : null };
   });
   test('arkusz R12 i arkusz edycji mieszczą cały formularz nad stopką bez przewijania; etykiety tuż nad polami; pasek usunięcia z ikoną', async ({ page }) => {
-    const { frame } = await setup(page);
+    const { frame } = await setup(page, { usuwanieWczesniejszych: true });
     const ft = Math.round(await frameTop(frame));
     expect(ft, 'warunek testu: ramka pod paskiem aplikacji').toBeGreaterThan(0);
     await frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();

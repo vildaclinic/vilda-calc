@@ -1,7 +1,7 @@
 import { writeFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { signIn } from '../support/bezczynnosc-karta.mjs';
-import { createFictionalAccount, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { expectShellSignIn, shellDocument, signIn, unlockedVaults } from '../support/bezczynnosc-karta.mjs';
+import { createFictionalAccount, renewFictionalPlan, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { seedGabinetPerformanceData } from '../support/gabinet-wydajnosc-dane.mjs';
 import { installGabinetMetrics } from '../support/gabinet-wydajnosc-pomiar.mjs';
@@ -10,7 +10,8 @@ test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 
 const uiTimeout = 90_000;
 const launcher = frame => frame.locator('#vhomeGabinetStart [data-entry="office"]');
-const recentRows = frame => frame.locator('#vhomeGabinetStart button.vgs-recent-row');
+// P-OSTATNIO-PRZYJECI-6: the measured three are the first row; a tall window adds a second one.
+const recentRows = frame => frame.locator('#vhomeGabinetStart li:not([data-second-row]) > button.vgs-recent-row');
 
 async function navigateMenu(page, href, title) {
   const menu = await visibleChromeMenu(page);
@@ -39,58 +40,20 @@ async function expectRecents(frame, expected) {
     .toEqual(expected.map(patient => patient.date));
 }
 
-// Damage only the optional encrypted index in this fictional account, leaving
-// the authoritative 2,700 visit payloads and their order unchanged.
-async function corruptRecentIndex(frame) {
-  await frame.evaluate(async () => {
-    const userId = window.VildaVault.getCurrentUser().userId;
-    const db = await new Promise((resolve, reject) => {
-      const request = indexedDB.open('vilda_recent_visits_v1_' + userId);
-      request.onsuccess = () => resolve(request.result);
-      request.onerror = () => reject(request.error);
-      request.onupgradeneeded = () => request.transaction.abort();
-    });
-    try {
-      await new Promise((resolve, reject) => {
-        const tx = db.transaction('meta', 'readwrite');
-        const store = tx.objectStore('meta');
-        const request = store.get('recent-visit-index-v1');
-        let failure;
-        tx.oncomplete = resolve;
-        tx.onabort = () => reject(failure || tx.error);
-        request.onsuccess = () => {
-          const row = request.result;
-          const data = row?.cipher?.data;
-          if (typeof data !== 'string' || !data.length) {
-            failure = new Error('Missing encrypted recent visit index in the fixture.');
-            tx.abort();
-            return;
-          }
-          const damaged = (data.startsWith('A') ? 'B' : 'A') + data.slice(1);
-          store.put({ ...row, cipher: { ...row.cipher, data: damaged } });
-        };
-      });
-    } finally { db.close(); }
-  });
-}
-
+// P-OSTATNIO-PRZYJECI: the office ranks the 900 cards with a visit from the
+// directory alone. No visit payload or index of visit dates is decrypted; a
+// fresh document empties the leftover local index once, which this new account
+// never created, so it reads and writes nothing.
+const noVisitReads = { recentCalls: 0, recentBatchCalls: 0, snapshotDecrypts: 0,
+  recentIndexReads: 0, recentIndexDecrypts: 0, recentIndexWrites: 0 };
 function expectRanking(phase, expected) {
-  // Other panes can legitimately decrypt a clinical payload (e.g. on unlock).
   // Select the document that actually ranks the cards for this office.
-  const ranking = phase.documents.filter(doc => doc.recentCalls || doc.recentBatchCalls);
+  const ranking = phase.documents.filter(doc => doc.recentSortCalls);
   expect(ranking).toHaveLength(1);
-  const [doc] = ranking;
-  expect(doc).toMatchObject({ document: 'index.html', recentSortCalls: 1, recentSortCandidateCounts: [900], ...expected });
-  if (doc.recentBatchSupported) {
-    // A time-limited batch can leave a single final card on the original path.
-    expect(doc.recentCalls).toBeLessThanOrEqual(1);
-    expect(doc.recentCalls + doc.recentBatchPatients).toBe(900);
-    expect(doc.largestRecentBatchRequest).toBeLessThanOrEqual(32);
-    expect(doc.recentBatchCalls).toBeGreaterThanOrEqual(Math.ceil(doc.recentBatchPatients / 32));
-    expect(doc.recentBatchCalls).toBeLessThan(900);
-  } else {
-    expect(doc.recentCalls).toBe(900);
-  }
+  expect(ranking[0]).toMatchObject({ document: 'index.html', recentSortCalls: 1, recentSortCandidateCounts: [900],
+    ...noVisitReads, ...expected });
+  // Other panes can legitimately decrypt a clinical payload (e.g. on unlock), never for the office.
+  for (const doc of phase.documents) expect(doc).toMatchObject({ recentCalls: 0, recentBatchCalls: 0 });
   return ranking[0];
 }
 
@@ -139,10 +102,8 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
   await page.reload({ waitUntil: 'domcontentloaded' });
   frame = await restoreShellStart(page);
   await expect(launcher(frame)).toBeVisible({ timeout: uiTimeout });
-  // Keep the original trace runnable against an earlier application for A/B.
-  const scopedRecents = await frame.evaluate(() => typeof window.VildaVault.createRecentVisitReader === 'function');
   let expected = expectedRecents;
-  const phases = [], indexRecovery = [];
+  const phases = [];
   let milestones;
 
   async function measure(label, action, results = phases) {
@@ -181,8 +142,7 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
   }
   try {
     const cold = await measure('Pierwsze wejście do Gabinetu', enterOffice);
-    if (scopedRecents) expectRanking(cold, { snapshotDecrypts: counts.snapshotCount,
-      recentIndexDecrypts: 0, recentIndexWrites: 1, recentIndexCommits: 1 });
+    expectRanking(cold, { recentReaderFinishes: 1 });
 
     for (const [href, title, readySelector] of [
       ['docpro.html', 'DocPro', '#professionalConfirmBtn:visible, #height:visible'],
@@ -195,8 +155,9 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
         milestones.toolReadyMs = await meter.mark();
       });
       const back = await measure('Wstecz z panelu ' + title, backToOffice);
-      if (scopedRecents) for (const doc of back.documents) {
-        expect(doc).toMatchObject({ recentCalls: 0, recentBatchCalls: 0, recentSortCalls: 0, recentIndexReads: 0, recentIndexWrites: 0 });
+      // The unchanged directory keeps its tiles: nothing is read or ranked again.
+      for (const doc of back.documents) {
+        expect(doc).toMatchObject({ ...noVisitReads, recentSortCalls: 0, recentReaderFinishes: 0 });
       }
     }
 
@@ -216,20 +177,8 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
       await enterOffice();
     });
 
-    const warmReads = { recentIndexReads: 1, recentIndexDecrypts: 1, recentIndexWrites: 0, snapshotDecrypts: 0 };
     const f5 = await measure('F5 i przywrócenie sesji na ekranie Start', reloadOffice);
-    if (scopedRecents) {
-      const warm = expectRanking(f5, warmReads);
-      expect(warm.recentIndexBytes).toBeGreaterThan(0);
-      // The exact count of authoritative payloads must be restored on a failed
-      // authenticated read. A second reload verifies that the repair persisted.
-      await corruptRecentIndex(frame);
-      const repair = await measure('F5 z uszkodzonym zaszyfrowanym indeksem wizyt', reloadOffice, indexRecovery);
-      expectRanking(repair, { snapshotDecrypts: counts.snapshotCount,
-        recentIndexDecrypts: 1, recentIndexWrites: 1, recentIndexCommits: 1 });
-      const repaired = await measure('F5 po odbudowie indeksu wizyt', reloadOffice, indexRecovery);
-      expectRanking(repaired, warmReads);
-    }
+    expectRanking(f5, { recentReaderFinishes: 1 });
 
     await measure('Powiadomienie o scaleniu danych bez zmiany kolejności', async () => {
       await notifyMerge(frame);
@@ -269,19 +218,23 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
     });
 
     const unlocked = await measure('Blokada i ponowne odblokowanie konta', async () => {
+      const shell = await shellDocument(page);
       await page.evaluate(() => window.VildaVault.lock('manual'));
+      // The shell reloads at Start with the sign-in screen (P-BLOKADA-POWLOKI): every earlier pane
+      // document goes with the old shell document, and nothing in the new one is unlocked.
+      await expectShellSignIn(page, shell);
       await expect(page.getByRole('heading', { name: 'Kto się loguje?', exact: true })).toBeVisible({ timeout: uiTimeout });
-      await expect(page.locator('iframe.app-pane')).toHaveCount(0);
-      await expect(recentRows(page)).toHaveCount(0);
+      expect((await unlockedVaults(page)).some(Boolean)).toBe(false);
+      // The locked Start pane lists no recent patients (the locked standalone page did not either).
+      await expect(recentRows(await shellFrame(page))).toHaveCount(0);
       await signIn(page);
-      if (new URL(page.url()).pathname.endsWith('/index.html')) {
-        await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded' });
-      }
+      // The manual lock removed the stored fictional plan; the earlier fresh document set it again on start.
+      await renewFictionalPlan(page);
       frame = await restoreShellStart(page);
       milestones.sessionUnlockedMs = await meter.mark();
       await enterOffice();
     });
-    if (scopedRecents) expectRanking(unlocked, warmReads);
+    expectRanking(unlocked, { recentReaderFinishes: 1 });
 
     await navigateMenu(page, 'docpro.html', 'DocPro');
     frame = await navigateMenu(page, 'index.html', 'Start');
@@ -305,7 +258,7 @@ test('Gabinet przy 900 pacjentach mierzy pierwsze wejście, powroty, synchroniza
   } finally {
     const filename = 'gabinet-wydajnosc-900.json';
     const report = testInfo.outputPath(filename);
-    await writeFile(report, JSON.stringify({ fixture: counts, phases, indexRecovery }, null, 2));
+    await writeFile(report, JSON.stringify({ fixture: counts, phases }, null, 2));
     await testInfo.attach(filename, { contentType: 'application/json', path: report });
   }
 });
