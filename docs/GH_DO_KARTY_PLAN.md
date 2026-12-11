@@ -610,6 +610,15 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
     `moveBefore`, linia stanu bloku punktów zostaje tym samym elementem, „Zakończ wizytę” zostawia Kartę tej samej wizyty
     na miejscu, a położenie strony przy przebudowie wraca w tym samym zadaniu (przewijanie na ten czas natychmiastowe);
     testy: `tests/e2e/home-gabinet-gh-zapis-bez-migania.spec.mjs` i `…-mobile.spec.mjs` (procesor ×4).
+  **U5.3 — kafel „Odpowiedź (ΔhSDS)” przy jednym punkcie (decyzje właściciela 2026-12-11, „H 1–8 według rekomendacji”;
+  makieta etapu 4c, plansze H1–H3):** przy jednym punkcie bieżącego kursu początek i koniec to ten sam punkt, więc
+  ΔhSDS wychodził 0,00 i był zielony. Teraz „Odpowiedź (ΔhSDS)” w „Przeglądzie” i w „Analizie”, w Gabinecie i w Karcie
+  w oknie: „—” w zwykłym kolorze (1) z podpisem „po następnej kontroli” (2); „Przyrost całkowity” („Przyrost od 1.
+  punktu”) tak samo zamiast „0,0 cm” (3); pasek leczenia Karty w oknie bez części „ΔhSDS” (4); „Tempo wzrastania” jak
+  dotąd — „—” bez podpisu, bo tempo ma własną regułę 6 mies. (5); to samo po wznowieniu, gdy nowy kurs ma jeden punkt;
+  kurs W2 (Kontynuacja po Zakończeniu) zostaje przy „brak Włączenia po Zakończeniu” (6); DocPro bez zmian do etapu 5
+  (7); osobny mały PR (8). Wykonanie: `vilda_auth_ui.js` (`kl`, `Gw_PO_KONTROLI`); `docs/clinical/ALGORITHMS.md`,
+  P-GH-JEDEN-PUNKT.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.
