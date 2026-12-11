@@ -50144,7 +50144,9 @@ tekstem — dziś odmowa „wiek zajęty”, bez zapisu, lista jak po poprzednim
 zmian — żaden jej przypadek nie trafia w zajęty wiek (kontrola: wyjątek w `ghZajetyWiek` wywraca siatkę). E2E:
 `tests/e2e/home-gabinet-gh-punkty.spec.mjs` (tekst 1 w oknie i w opisie dostępnym, odmowa 2), `tests/e2e/gh-zajety-wiek-docpro.spec.mjs`
 i `…-mobile.spec.mjs` (nowe), `tests/e2e/gh-punkty-monitor-api.spec.mjs` (drugie Włączenie z karty — tekst 3, bez
-`sprawdzRodzaj`), teksty 3–7 w `home-gabinet-gh-punkty-wsteczny`, `-lustra`, `-karta-od-razu`, `gh-punkt-z-wiersza`.
+`sprawdzRodzaj`), `tests/e2e/gh-wznowienie-docpro.spec.mjs` (GW-E2: dawny zapis W2 — Włączenie wsteczne w wieku
+Kontynuacji 10 l. 0 mies. → tekst 3; wznowienie dopisane w wieku 9 l. 6 mies.), teksty 3–7 w `home-gabinet-gh-punkty-wsteczny`,
+`-lustra`, `-karta-od-razu`, `gh-punkt-z-wiersza`.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

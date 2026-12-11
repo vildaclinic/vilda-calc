@@ -82,7 +82,7 @@ test('GW-E1: wznowienie przyciskiem karty po Zakończeniu, odmowa Kontynuacji po
   expect(bledy).toEqual([]);
 });
 
-test('GW-E2: stary zapis W2 (Kontynuacja po Zakończeniu): podpowiedź, dopisanie Włączenia formularzem wstecznym (później niż pierwszy punkt — odmowa)', async ({ page }) => {
+test('GW-E2: stary zapis W2 (Kontynuacja po Zakończeniu): podpowiedź, dopisanie Włączenia formularzem wstecznym (później niż pierwszy punkt — odmowa; w wieku Kontynuacji — odmowa „wiek zajęty”, P-GH-JEDEN-WIEK)', async ({ page }) => {
   test.setTimeout(150_000);
   await docPro(page, [W7, Z9, K10]);
   await expect(page.locator('#ghTherapyStartHint')).toContainText('Kurs 2 (po „Zakończeniu leczenia”) nie ma punktu „Włączenie leczenia”.');
@@ -96,9 +96,15 @@ test('GW-E2: stary zapis W2 (Kontynuacja po Zakończeniu): podpowiedź, dopisani
   await expect(komunikat(page)).toHaveText('„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.');
   await zamknijKomunikat(page);
   await page.evaluate(() => window.ghCancelRetroForm());
+  // ZM 5 (P-GH-JEDEN-WIEK): w wieku Kontynuacji 10 l. 0 mies. — odmowa „wiek zajęty”, nic nie zapisano.
   await wsteczny(page, 'start', 10, 0, 27, 130);
-  await expect.poll(() => punkty(page)).toEqual([['start', 7, 0], ['end', 9, 0], ['continue', 10, 0], ['start', 10, 0]]);
-  await expect(page.locator('#ghTherapyTbody tr.gh-kurs-row')).toHaveText([KURS_2]);
+  await expect(komunikat(page)).toHaveText('W wieku 10 l. 0 mies. pacjent ma już punkt leczenia GH.');
+  await zamknijKomunikat(page);
+  expect(await punkty(page)).toEqual([['start', 7, 0], ['end', 9, 0], ['continue', 10, 0]]);
+  await page.evaluate(() => window.ghCancelRetroForm());
+  await wsteczny(page, 'start', 9, 6, 26, 127);
+  await expect.poll(() => punkty(page)).toEqual([['start', 7, 0], ['end', 9, 0], ['continue', 10, 0], ['start', 9, 6]]);
+  await expect(page.locator('#ghTherapyTbody tr.gh-kurs-row')).toHaveText(['Kurs 2 — wznowienie w wieku 9 l. 6 mies.']);
   await expect(page.locator('#ghTherapyStartHint')).toBeHidden();
   // Kontynuacja z karty (bieżąca wizyta 10 l. 0 mies. → 11 l. 0 mies.) znów przechodzi.
   await wizyta(page, 11, 0, 30, 137);
