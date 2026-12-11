@@ -67,6 +67,12 @@
     dodajKrotko: 'Z tej wizyty',
     wlacz: 'Włącz leczenie z tej wizyty',
     startOpis: 'Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.',
+    // Pacjent leczony wcześniej (decyzje L 1–12, 2026-12-11; makieta etapu 4c, L2): pierwszy punkt z pomiarem tej wizyty może
+    // być Kontynuacją — Włączenie i wcześniejsze punkty lekarz dopisuje potem przez „Dodaj punkt wsteczny” (jak w DocPro).
+    startOpisZKontynuacja: 'Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.',
+    kontynuuj: 'Kontynuuj leczenie z tej wizyty',
+    kontynuacjaPierwsza: 'Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.',
+    kursBezWlaczenia: 'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.',
     najnowsze: 'najnowsze na górze',
     pokazWszystkie: 'pokaż wszystkie',
     pokazMniej: 'pokaż mniej',
@@ -129,6 +135,7 @@
     wstecz: 'Wstecz',
     zapiszPunkt: 'Zapisz punkt',
     zapiszWlaczenie: 'Zapisz Włączenie',
+    zapiszKontynuacje: 'Zapisz Kontynuację',
     potwierdzZamkniecie: 'Masz niezapisane zmiany. Odrzucić je i zamknąć formularz?',
     pomiarZmieniony: 'Pomiar wizyty się zmienił. Sprawdź dane w oknie i zapisz ponownie.',
     // Wynik zapisu wizyty (decyzja 5).
@@ -356,7 +363,11 @@
     uniewaznianieWczesniejszych: true,
     // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy): jedynym punktem listy jest Włączenie
     // z miesiąca wieku pomiaru wizyty albo późniejsze — każdy punkt wsteczny wypadłby przed nim.
-    blokadaWstecznegoPrzedWlaczeniem: true
+    blokadaWstecznegoPrzedWlaczeniem: true,
+    // Decyzje L 1–12 (2026-12-11; makieta etapu 4c, L1–L3): pacjent bez punktów — drugi przycisk „Kontynuuj leczenie z tej
+    // wizyty” (pierwszy punkt jako Kontynuacja z pomiarem tej wizyty), a w liście, dopóki bieżący kurs nie ma Włączenia i jest
+    // „Dodaj punkt wsteczny”, linia TEKSTY.kursBezWlaczenia. Żaden punkt nie zmienia rodzaju (L 6). false — jak przed L.
+    pierwszyPunktKontynuacja: true
   });
   var KROTKO = Object.freeze({ start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' });
   var RODZAJE = ['start', 'continue', 'end'];
@@ -429,6 +440,14 @@
   }
   // Liczba z jednostką w komórce listy w jednej linii („149,0 cm”, „0,9 mg/d”); wiersz łamie się tylko przy „ · ”. Sam widok.
   function bezLamania(tekst) { return String(tekst).replace(/(\d) (?=[^\s\d·—])/g, '$1 '); }
+  // Ostatni kurs listy (ghKursy) bez punktu „Włączenie leczenia” — pierwszy punkt zapisany jako Kontynuacja (L 4).
+  function kursBezWlaczenia(lista) {
+    var z = zal(), kursy;
+    if (!z.G || typeof z.G.ghKursy !== 'function') return false;
+    try { kursy = z.G.ghKursy(obiekty(lista)); } catch (e) { return false; }
+    var ost = kursy.length ? kursy[kursy.length - 1] : null;
+    return !!ost && !(ost.punkty || []).some(function (p) { return p && p.type === 'start'; });
+  }
   function leczony(lista) {
     return obiekty(lista).some(function (p) { return RODZAJE.indexOf(p.type) >= 0; });
   }
@@ -2376,17 +2395,28 @@
     // V: blok czeka na wizyty pacjenta (punkt „ta wizyta”) — rysuje się raz po ich wczytaniu (czytajSlady).
     c.czekaTaWizyta = !!(we.taWizyta && we.taWizyta.stan === 'czeka');
     var root = el('div', 'vpt-ghp'), n = c.id, whyId = 'vptGhpWhy-' + n, tableId = 'vptGhpList-' + n, titleId = 'vptGhpTitle-' + n;
-    var dupId = 'vptGhpDup-' + n, wsteczny = null;
+    var dupId = 'vptGhpDup-' + n, wsteczny = null, kontynuacja = null;
     var roboczy = we.zrodlo === 'wizyta' && !we.niespojna;
     root.dataset.ghPoints = stan.rodzaj === 'start' ? (roboczy ? 'nieleczony' : 'nieleczony-odczyt') : (roboczy ? 'wizyta' : 'odczyt');
     root.dataset.ghPointsState = String(stan.wiersz);
     var glowny, uniewaznione = uniewaznioneBloku(pid, we);
     if (stan.rodzaj === 'start') {
-      var poczatek = el('div', 'vpt-ghp-start'), opisStartu = el('p', '', TEKSTY.startOpis);
+      var zKontynuacja = DECYZJE.pierwszyPunktKontynuacja;
+      var poczatek = el('div', 'vpt-ghp-start'), opisStartu = el('p', '', zKontynuacja ? TEKSTY.startOpisZKontynuacja : TEKSTY.startOpis);
       opisStartu.tabIndex = -1; opisStartu.dataset.ghPointsFocus = '';
       poczatek.appendChild(opisStartu);
       glowny = przycisk('vpt-button vpt-primary', TEKSTY.wlacz, 'gh-start');
       poczatek.appendChild(!stan.aktywny && stan.powod ? zDymkiem(c, glowny, stan.powod, whyId, 'glowny') : glowny);
+      if (zKontynuacja) {
+        // L 1–2: drugorzędny przycisk obok „Włącz leczenie…”, ten sam stan i powód (osobny dymek).
+        poczatek.dataset.ghStartButtons = '2';
+        kontynuacja = przycisk('vpt-button', TEKSTY.kontynuuj, 'gh-start-continue');
+        kontynuacja.setAttribute('aria-haspopup', 'dialog');
+        poczatek.appendChild(!stan.aktywny && stan.powod ? zDymkiem(c, kontynuacja, stan.powod, whyId + '-kontynuacja', 'kontynuacja') : kontynuacja);
+        if (kontynuacja.getAttribute('aria-disabled') !== 'true') kontynuacja.disabled = !stan.aktywny;
+        if (stan.oczekiwanie) kontynuacja.setAttribute('aria-busy', 'true');
+        kontynuacja.addEventListener('click', function () { otworzZBloku(c, 'start', kontynuacja, 'continue'); }, { signal: c.abort.signal });
+      }
       root.appendChild(poczatek);
       // Wszystkie punkty unieważnione: wiersze przekreślone pod „Włącz leczenie…” (ślad zostaje widoczny).
       if (uniewaznione.length) {
@@ -2494,6 +2524,12 @@
         root.appendChild(dubel);
         edycja.opisId = dupId;
       } else if (!edycja.aktywne && stan.edycjaWierszy.powod) edycja.powod = stan.edycjaWierszy.powod;
+      // L 4 (2026-12-11): dopóki bieżący kurs nie ma Włączenia — przypomnienie, tylko przy „Dodaj punkt wsteczny”.
+      if (DECYZJE.pierwszyPunktKontynuacja && we.gotowe && wsteczny && kursBezWlaczenia(we.lista)) {
+        var bezW = el('p', 'vpt-ghp-note', TEKSTY.kursBezWlaczenia);
+        bezW.dataset.ghPointsNoStart = '';
+        root.appendChild(bezW);
+      }
       if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione));
     }
 
@@ -2805,7 +2841,7 @@
 
   // ---------- okno ----------
 
-  function otworzZBloku(c, tryb, opener) {
+  function otworzZBloku(c, tryb, opener, typPierwszego) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var we = zbierz(c), stan = stanDzialan(we);
     if (!stan.aktywny) { rysuj(c); return; }
@@ -2820,7 +2856,7 @@
     wyniki.delete(kluczWizyty(pid, K.visitId)); uwagi.delete(pid);
     var L0 = we.lista, pierwszy = !leczony(L0);
     var o = { c: c, ctx: c.ctx, K: K, pm: we.pomiar, kluczPm: kluczPomiaru(we.pomiar), L0: L0, krok: pierwszy ? 2 : 1,
-      typ: pierwszy ? 'start' : null, pierwszy: pierwszy, opener: opener || null, zamkniete: false, zapisywanie: false,
+      typ: pierwszy ? (typPierwszego === 'continue' && DECYZJE.pierwszyPunktKontynuacja ? 'continue' : 'start') : null, pierwszy: pierwszy, opener: opener || null, zamkniete: false, zapisywanie: false,
       dirty: false, abort: new w.AbortController(), id: ++serial, release: null, releaseBack: null, igf: false,
       komunikatSchematu: '', zwlokaOstrzezenia: 0 };
     if (!pierwszy) o.typ = rodzajeKroku1(L0, o.pm.wiekMies).domyslny;
@@ -4381,6 +4417,13 @@
     zamknij.appendChild(ikona('x'));
     head.append(kopia, zamknij);
     var body = el('div', 'vpt-ghp-dbody');
+    if (o.pierwszy && o.typ === 'continue') {
+      // L 3: pierwszy punkt jako Kontynuacja — podpowiedź na górze okna, opis okna (aria-describedby).
+      var pk = el('p', 'vpt-ghp-first-hint', TEKSTY.kontynuacjaPierwsza);
+      pk.id = 'vptGhpFirst-' + n;
+      dialog.setAttribute('aria-describedby', pk.id);
+      body.appendChild(pk);
+    } else dialog.removeAttribute('aria-describedby');
     o.linia = el('p', 'vpt-ghp-measure');
     liniaPomiaru(o);
     body.appendChild(o.linia);
@@ -4492,7 +4535,8 @@
     if (o.typ === 'end') stopka.appendChild(el('p', 'vpt-ghp-summary-note', TEKSTY.zamykaKurs));
     var lewy = el('button', 'vpt-button vpt-text', o.pierwszy ? TEKSTY.anuluj : TEKSTY.wstecz);
     lewy.type = 'button'; lewy.dataset.ghPointAction = o.pierwszy ? 'close' : 'back';
-    o.zapisz = el('button', 'vpt-button vpt-primary', o.typ === 'start' ? TEKSTY.zapiszWlaczenie : TEKSTY.zapiszPunkt);
+    o.zapisz = el('button', 'vpt-button vpt-primary', o.typ === 'start' ? TEKSTY.zapiszWlaczenie
+      : (o.pierwszy && o.typ === 'continue' ? TEKSTY.zapiszKontynuacje : TEKSTY.zapiszPunkt));
     o.zapisz.type = 'button'; o.zapisz.dataset.ghPointAction = 'save';
     o.lewy = lewy;
     stopka.append(lewy, o.zapisz);
@@ -4567,7 +4611,7 @@
     var masa = miara(o.pm.masa);
     p.replaceChildren();
     if (o.komunikatSchematu && !sz) { p.textContent = o.komunikatSchematu; return; }
-    if (o.typ === 'start') {
+    if (o.typ === 'start' || o.pierwszy) {
       var zk = z.E.zakresProgramu(o.program.value, o.preparat.value);
       if (zk) {
         p.append(TEKSTY.wpiszDawke + ' ' + TEKSTY.zakres(o.program.value, zk.tekst));
@@ -4774,7 +4818,8 @@
       // na niej; przeniesienie na nagłówek kazałoby czytnikowi czytać dalej, a komunikat zapisu przyjdzie w tej samej linii.
       if (c.status && c.status.isConnected && d.activeElement === c.status && c.status.textContent) return;
       var cel = akcja ? (usunieto ? null : przyciskAkcji(c.slot, akcja, o.tryb === 'edycja' ? o.klucz : null))
-        : c.slot.querySelector('[data-treatment-action="gh-add-visit"],[data-treatment-action="gh-start"]');
+        : (o.pierwszy && o.typ === 'continue' && c.slot.querySelector('[data-treatment-action="gh-start-continue"]'))
+          || c.slot.querySelector('[data-treatment-action="gh-add-visit"],[data-treatment-action="gh-start"]');
       if (cel && !nieaktywny(cel)) cel.focus({ preventScroll: true });
       else {
         fokusZapasowy(c);
@@ -5193,7 +5238,9 @@
       programPozaEdycji: programPozaEdycji,
       // Etap 4c-3 (decyzje właściciela 2026-12-10, 5–6): preparat i wiek kostny przy punkcie w „Punktach leczenia”.
       wielePreparatow: wielePreparatow,
-      dopiskiWiersza: dopiskiWiersza
+      dopiskiWiersza: dopiskiWiersza,
+      // Decyzje L 1–12 (2026-12-11): ostatni kurs bez Włączenia — linia TEKSTY.kursBezWlaczenia.
+      kursBezWlaczenia: kursBezWlaczenia
     })
   });
 })(typeof window !== 'undefined' ? window : null);

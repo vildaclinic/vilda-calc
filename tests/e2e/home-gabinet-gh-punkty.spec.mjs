@@ -1245,7 +1245,8 @@ test('pacjent bez punktów (R6): Włączenie z tej wizyty — zakres programu, �
   await expect(section).toContainText('Nie zapisano jeszcze punktów leczenia.');
   const block = frame.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points', 'nieleczony');
-  await expect(block.locator('.vpt-ghp-start p')).toHaveText('Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.');
+  // L 3 (2026-12-11): opis startu z drugim przyciskiem „Kontynuuj leczenie z tej wizyty”.
+  await expect(block.locator('.vpt-ghp-start p')).toHaveText('Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.');
   await expect(section.getByRole('button', { name: 'Anuluj', exact: true })).toBeVisible();
   const dialog = await openDialog(frame, 'Włącz leczenie z tej wizyty');
   await expect(dialog).toHaveAttribute('data-step', '2');
@@ -1280,6 +1281,67 @@ test('pacjent bez punktów (R6): Włączenie z tej wizyty — zakres programu, �
   await expect(frame.locator(`${GH} .vpt-gh-footer`).getByRole('button', { name: 'Anuluj', exact: true })).toHaveCount(0);
   // P-LECZENIE-WARIANT-A: jedno leczenie — bez kafla na liście; stan stoi w nagłówku sekcji GH.
   await expect(frame.locator(`${GH} .vpt-title-row .vpt-badge`)).toHaveText('Aktywne');
+});
+
+test('pacjent leczony wcześniej (L 1–12): pierwszy punkt jako Kontynuacja, linia „Kurs bez Włączenia”, Włączenie dopisane wstecz', async ({ page }) => {
+  const { frame, id } = await setupWith(page, { points: [] });
+  const visitId = await newVisitWithMeasurement(frame, id, '160.4', '47');
+  await frame.locator(HEADER).getByRole('tab', { name: 'Przegląd', exact: true }).click();
+  await frame.locator(`${NATIVE} .vhome-b1-nav [data-tab="treatment"]`).click();
+  await frame.locator(`${TREATMENT} [data-treatment-action="new-therapy"]`).click();
+  await frame.locator('#vhomePatientTreatmentChooser').getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }).click();
+  const block = frame.locator(BLOCK);
+  await expect(block).toHaveAttribute('data-gh-points', 'nieleczony');
+  // L 1–3: dwa przyciski, opis w pełnym wierszu nad nimi.
+  await expect(block.locator('.vpt-ghp-start p')).toHaveText('Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.');
+  const wlacz = block.getByRole('button', { name: 'Włącz leczenie z tej wizyty', exact: true });
+  const kontynuuj = block.getByRole('button', { name: 'Kontynuuj leczenie z tej wizyty', exact: true });
+  await expect(wlacz).toBeEnabled();
+  await expect(kontynuuj).toBeEnabled();
+  await expect(kontynuuj).toHaveAttribute('aria-haspopup', 'dialog');
+  const [opis, przyciskW, przyciskK] = await Promise.all([block.locator('.vpt-ghp-start p').boundingBox(), wlacz.boundingBox(), kontynuuj.boundingBox()]);
+  expect(przyciskW.y).toBeGreaterThan(opis.y + opis.height - 1);
+  expect(Math.abs(przyciskK.y - przyciskW.y)).toBeLessThan(2);
+  // „Anuluj” okna Kontynuacji: fokus wraca na „Kontynuuj leczenie z tej wizyty”, nic nie zapisano.
+  let dialog = await openDialog(frame, 'Kontynuuj leczenie z tej wizyty');
+  await dialog.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect(kontynuuj).toBeFocused();
+  dialog = await openDialog(frame, 'Kontynuuj leczenie z tej wizyty');
+  await expect(dialog).toHaveAttribute('data-step', '2');
+  await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'continue');
+  await expect(dialog.locator('.vpt-ghp-step')).toHaveText('pierwszy punkt kursu');
+  await expect(dialog.getByRole('heading', { name: 'Kontynuacja leczenia' })).toBeVisible();
+  await expect(dialog.locator('.vpt-ghp-first-hint')).toHaveText('Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.');
+  await expect(dialog).toHaveAccessibleDescription('Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.');
+  await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Wpisz dawkę podawaną. Zakres programu SNP: 0,014–0,047 mg/kg/d.');
+  const save = dialog.getByRole('button', { name: 'Zapisz Kontynuację', exact: true });
+  await expect(save).toBeDisabled();
+  await typeDose(dialog, '0,7');
+  await expect(save).toBeEnabled();
+  await expect(dialog.locator('.vpt-ghp-summary')).toHaveText('Zapiszesz od razu: Kontynuacja leczenia, 13 l. 5 mies., Omnitrope 10 mg 0,7 mg/d. Punkt trafi do karty i do tej wizyty.', { useInnerText: true });
+  await save.click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.length ?? 0, { timeout: 20_000 }).toBe(1);
+  expect((await visitRow(frame, id, visitId)).points[0]).toMatchObject({ type: 'continue', age: [13, 5], program: 'SNP',
+    drug: 'Omnitrope 10 mg', doseAbs: 0.7, weight: 47, height: 160.4 });
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisano punkt „Kontynuacja leczenia” (13 l. 5 mies., 0,7 mg/d). Wskaźniki przeliczone.');
+  await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
+  // L 4: linia nad tabelą, dopóki kurs nie ma Włączenia; „Dodaj punkt wsteczny” aktywny.
+  const bezWlaczenia = block.locator('[data-gh-points-no-start]');
+  await expect(bezWlaczenia).toHaveText('Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.');
+  await expect(block.getByRole('button', { name: 'Dodaj punkt wsteczny' })).not.toHaveAttribute('aria-disabled', 'true');
+  // L 5: okno punktu wstecznego bez zmian — przy kursie bez Włączenia domyślnie „Włączenie leczenia”.
+  const retro = await openRetro(frame);
+  await expect(retro.getByLabel('Rodzaj punktu')).toHaveValue('start');
+  await fill(retro, { lata: '10', miesiace: '5', wzrost: '138,0', masa: '31,0', dawka: '0,5' });
+  await retro.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => `${p.type} ${p.age.join(';')}`).sort() ?? [],
+    { timeout: 20_000 }).toEqual(['continue 13;5', 'start 10;5']);
+  // L 6: punkt z tej wizyty zostaje Kontynuacją; linii już nie ma.
+  await expect(bezWlaczenia).toHaveCount(0);
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText(/^Zapisano punkt „Włączenie leczenia” \(10 l\. 5 mies\., 0,5 mg\/d\)\./);
 });
 
 test('wznowienie (K6): kurs zakończony w programie ZT → domyślnie Włączenie, program i preparat poprzedniego kursu, dawka pusta', async ({ page }) => {

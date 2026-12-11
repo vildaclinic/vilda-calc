@@ -619,6 +619,27 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   kurs W2 (Kontynuacja po Zakończeniu) zostaje przy „brak Włączenia po Zakończeniu” (6); DocPro bez zmian do etapu 5
   (7); osobny mały PR (8). Wykonanie: `vilda_auth_ui.js` (`kl`, `Gw_PO_KONTROLI`); `docs/clinical/ALGORITHMS.md`,
   P-GH-JEDEN-PUNKT.
+  **L — pacjent leczony wcześniej: pierwszy punkt jako Kontynuacja (decyzje właściciela 2026-12-11, „L 1–12 według
+  rekomendacji”; makieta etapu 4c, plansze L1–L3):** zamiast zamiany dotychczasowego Włączenia na Kontynuację (pierwsza
+  propozycja L2 — odrzucona: punkt, który był Włączeniem, nie staje się potem Kontynuacją) Karta działa jak DocPro:
+  pierwszy punkt z pomiarem tej wizyty może być Kontynuacją, a Włączenie i wcześniejsze punkty lekarz dopisuje potem
+  wstecz. Pacjent bez punktów ma obok „Włącz leczenie z tej wizyty” drugorzędny przycisk „Kontynuuj leczenie z tej
+  wizyty” (1–2); opis nad przyciskami „Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent
+  był już leczony wcześniej — „Kontynuacja leczenia”.”, okno „Kontynuacja leczenia” z podpowiedzią „Pacjent był leczony
+  wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt
+  wsteczny”.” i przyciskiem „Zapisz Kontynuację” (3); dopóki bieżący kurs nie ma Włączenia, nad tabelą linia „Kurs bez
+  „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.” — tylko tam, gdzie jest
+  „Dodaj punkt wsteczny” (Gabinet, otwarta wizyta) (4); okno punktu wstecznego bez zmian — przy kursie bez Włączenia
+  domyślnie „Włączenie leczenia”, „Zapisz i dodaj kolejny” do kolejnych punktów (5); żaden punkt nie zmienia rodzaju,
+  „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane jak dotąd (6); pomyłka w tej samej wizycie
+  (jedyny punkt to Włączenie z tej wizyty) — jak dotąd „Edytuj” na Kontynuację albo „Usuń punkt” i „Kontynuuj leczenie
+  z tej wizyty”; dymek nieaktywnego „Dodaj punkt wsteczny” bez zmian (7); pacjenci, którym od 2026-12-03 Karta zapisała
+  Włączenie zamiast Kontynuacji i którzy mają co najmniej 2 punkty — poprawka w DocPro (dwa kroki) do etapu 5; pytanie
+  wraca przed etapem 5 (8); wcześniejszy zakończony kurs — osobny krok z makietą (9); DocPro bez zmian do etapu 5 (10);
+  telefon — przyciski jeden pod drugim (11); jeden PR (12). Model punktów i reguły kursów bez zmian (Kontynuacja
+  wsteczna sprzed Włączenia dalej przyjmowana — ograniczenie (13) z 2026-12-04). Wykonanie: `vilda_gh_punkty_karta.js`
+  (`DECYZJE.pierwszyPunktKontynuacja`, `kursBezWlaczenia`), `vilda_patient_treatment_ui.css`,
+  `vilda_home_patient_native.js` (fokus po przebudowie); `docs/clinical/ALGORITHMS.md`, P-GH-PIERWSZA-KONTYNUACJA.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.
@@ -636,7 +657,10 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   już Włączenie, a wsteczne Zakończenie przed nim nie ma czego zamknąć. W Karcie jedyna droga działa tylko przy kursie
   z JEDNYM punktem: edycja tego Włączenia na Kontynuację, potem wsteczne Włączenie. Przy dwóch i więcej punktach zostaje
   DocPro. Zanim GH w DocPro stanie się tylko do odczytu, Karta musi pozwolić wpisać taką historię (wymaga makiety
-  i decyzji).
+  i decyzji). **Rozstrzygnięte 2026-12-11 (decyzje L 1–12, etap 4):** pierwszy punkt z tej wizyty może być
+  Kontynuacją, Włączenie i wcześniejsze punkty dopisuje się wstecz — jak w DocPro. Zostaje: pacjenci zapisani wcześniej
+  z Włączeniem zamiast Kontynuacji (co najmniej 2 punkty) — pytanie do właściciela przed etapem 5 (L 8); wcześniejszy
+  zakończony kurs — osobny krok (L 9).
 - Odnośniki („Zobacz w DocPro”, skok do punktu GH, Terminarz) prowadzą do Karty. Powstają m.in. w zminifikowanym
   `vilda_auth_ui.js`; ich zmiana to udokumentowana łatka artefaktu (`docs/ZRODLA_ARTEFAKTOW.md`).
 - Kalkulator i monitor GH w DocPro najpierw tylko do odczytu ze wskazaniem Karty, potem wyłączone — poza tym, co zostaje

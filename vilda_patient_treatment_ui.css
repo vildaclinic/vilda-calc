@@ -904,6 +904,10 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 }
 .vhome-treatment .vpt-ghp-start { display: flex; flex-wrap: wrap; align-items: center; gap: var(--space-12px); }
 .vhome-treatment .vpt-ghp-start > p { flex: 1 1 280px; min-width: 0; margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
+/* L 1–2 (2026-12-11): „Włącz leczenie…” i „Kontynuuj leczenie…” — opis w pełnym wierszu, przyciski pod nim. */
+.vhome-treatment .vpt-ghp-start[data-gh-start-buttons="2"] > p { flex-basis: 100%; }
+/* L 4: linia „Kurs bez „Włączenia leczenia”…” nad tabelą punktów. */
+.vhome-treatment .vpt-ghp-note { margin: 0; color: var(--text-2); font-size: 15px; line-height: 1.45; }
 .vhome-treatment .vpt-ghp-warn { margin: 0; color: var(--warning); font-size: 15px; line-height: 1.45; }
 .vhome-treatment .vpt-ghp-status:focus-visible { outline: var(--border-emphasis) solid var(--vpt-accent); outline-offset: 2px; }
 /* Fokus po zapisie i po przebudowie Karty przewija blok do widoku (block: nearest) — z dala od paska i dolnego menu powłoki
@@ -1110,6 +1114,7 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-field :is(input, select) {
 }
 html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-field .vpt-ghp-dose { max-width: 220px; }
 .vpt-ghp-dialog .vpt-ghp-hint,
+.vpt-ghp-dialog .vpt-ghp-first-hint,
 .vpt-ghp-dialog .vpt-ghp-warn { margin: 0; color: var(--vpt-muted); font-size: 14px; line-height: 1.45; }
 .vpt-ghp-dialog .vpt-ghp-warn { color: var(--warning); }
 html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-more {
@@ -1502,7 +1507,7 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-inval
   .vpt-ghp-dialog .vpt-ghp-dbody { gap: var(--space-12px); padding-top: var(--space-6px); }
   .vpt-ghp-dialog .vpt-ghp-grid { grid-template-columns: minmax(0, 1fr); gap: var(--space-12px); }
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-field .vpt-ghp-dose { max-width: none; }
-  .vpt-ghp-dialog .vpt-ghp-hint { font-size: 13px; }
+  .vpt-ghp-dialog :is(.vpt-ghp-hint, .vpt-ghp-first-hint) { font-size: 13px; }
   .vpt-ghp-dialog .vpt-ghp-dfoot,
   .vpt-ghp-dialog[data-step="1"] .vpt-ghp-dfoot {
     display: grid;
