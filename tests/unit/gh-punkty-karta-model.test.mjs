@@ -345,6 +345,15 @@ describe('pomiar wizyty i komunikaty', () => {
     expect(M.komunikatPoZapisie(p, 'edit', true).tekst).toBe('Zapisano punkt „Kontynuacja leczenia” (10 l. 5 mies., 0,8 mg/d). Wskaźniki przeliczone.');
     expect(M.komunikatPoZapisie(p, 'new', false)).toEqual({ stan: 'blad', tekst: 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.' });
   });
+  it('kursBezWlaczenia (L 4, 2026-12-11): ostatni kurs bez „Włączenia leczenia” — pacjent leczony wcześniej', () => {
+    const k = punkt('k', 'continue', 10, 5, 26, 128.5, 0.8);
+    expect(M.kursBezWlaczenia([k])).toBe(true);
+    expect(M.kursBezWlaczenia([punkt('k2', 'continue', 9, 5, 23.5, 123, 0.75), k])).toBe(true);
+    // Po dopisaniu Włączenia wstecz — linii nie ma; punkt z tej wizyty zostaje Kontynuacją (L 6).
+    expect(M.kursBezWlaczenia([punkt('w', 'start', 7, 5, 19, 112, 0.6), k])).toBe(false);
+    expect(M.kursBezWlaczenia(R1)).toBe(false);
+    expect(M.kursBezWlaczenia([])).toBe(false);
+  });
   it('rozniSiePomiarem (Q8): punkt dodany w tej wizycie (V) z miesiąca pomiaru z innym wzrostem lub masą', () => {
     const L = [...R1, punkt('t', 'continue', 10, 5, 27.9, 132.1, 0.8)];
     expect(M.rozniSiePomiarem(L, pomiar(10, 5), 't')).toBe(false);
@@ -366,10 +375,18 @@ describe('pomiar wizyty i komunikaty', () => {
       programKodNaTelefonie: true, ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
       zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: false, przeliczanieOdRazu: true,
       wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: true, zmianyPozaWizyta: false,
-      uniewaznianieWczesniejszych: true, blokadaWstecznegoPrzedWlaczeniem: true });
-    // R-01 (2026-12-07): zmianyPozaWizyta; krok 3 (2026-12-08): unieważnianie i blokada punktu wstecznego — ostatnie linie.
-    expect(Object.keys(M.DECYZJE).slice(-4)).toEqual(['usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta',
-      'uniewaznianieWczesniejszych', 'blokadaWstecznegoPrzedWlaczeniem']);
+      uniewaznianieWczesniejszych: true, blokadaWstecznegoPrzedWlaczeniem: true, pierwszyPunktKontynuacja: true });
+    // R-01 (2026-12-07): zmianyPozaWizyta; krok 3 (2026-12-08): unieważnianie i blokada punktu wstecznego; L (2026-12-11):
+    // pierwszy punkt jako Kontynuacja — ostatnie linie.
+    expect(Object.keys(M.DECYZJE).slice(-5)).toEqual(['usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta',
+      'uniewaznianieWczesniejszych', 'blokadaWstecznegoPrzedWlaczeniem', 'pierwszyPunktKontynuacja']);
+    // Decyzje L 1–12 (2026-12-11; makieta etapu 4c, L2–L3): pacjent leczony wcześniej — teksty słowo w słowo.
+    expect([T.startOpisZKontynuacja, T.kontynuuj, T.kontynuacjaPierwsza, T.kursBezWlaczenia, T.zapiszKontynuacje]).toEqual([
+      'Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.',
+      'Kontynuuj leczenie z tej wizyty',
+      'Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.',
+      'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.',
+      'Zapisz Kontynuację']);
   });
 });
 
@@ -413,7 +430,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       // Etap 3 (P-GH-WYDANIE-KARTA): program i preparat bieżącego kursu dla bloku „Dawka i wydanie leku”.
       'programPozaEdycji',
       // Etap 4c-3 (P-GH-WSKAZNIKI, decyzje 2026-12-10, 5–6): preparat i wiek kostny przy punkcie listy.
-      'wielePreparatow', 'dopiskiWiersza']);
+      'wielePreparatow', 'dopiskiWiersza',
+      // Decyzje L 1–12 (2026-12-11): pacjent leczony wcześniej — ostatni kurs bez Włączenia.
+      'kursBezWlaczenia']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 

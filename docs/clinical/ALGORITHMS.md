@@ -49934,6 +49934,46 @@ tempo i czas bez zmian, dwa punkty i W2 jak dotąd; trzy pierwsze padają na kod
 `tests/e2e/home-gabinet-gh-karta-od-razu.spec.mjs` („decyzja 7”: pierwsze Włączenie w nowej wizycie — „Przegląd”
 i „Analiza”; pada na kodzie sprzed zmiany z „0,00”).
 
+## P-GH-PIERWSZA-KONTYNUACJA — Karta: pacjent leczony wcześniej, pierwszy punkt jako Kontynuacja (decyzje L 1–12, SW __SW__, `vilda_gh_punkty_karta.js` __KARTA__, 2026-12-11)
+
+**Decyzje właściciela (2026-12-11, „L 1–12 według rekomendacji”; makieta etapu 4c, plansze L1–L3; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „L — pacjent leczony wcześniej”).** Dotąd pacjent bez punktów miał w Karcie tylko „Włącz
+leczenie z tej wizyty” (ustalenie A7 z 2026-12-03), więc u dziecka przeniesionego z innego ośrodka w trakcie leczenia
+lekarz musiał zapisać „Włączenie” w dniu pierwszej wizyty u nas. Gdy dokumentacja z poprzedniego ośrodka przychodziła po
+kolejnych wizytach, prawdziwego Włączenia nie dało się już dopisać w Karcie (jedno Włączenie w kursie, „Edytuj”
+Włączenia na Kontynuację zablokowane przy kursie z innymi punktami) — zostawał DocPro. Właściciel odrzucił zamianę
+dotychczasowego Włączenia na Kontynuację (punkt, który był Włączeniem, nie staje się potem Kontynuacją) i wybrał przebieg
+z DocPro: pierwszy wpis to Kontynuacja, potem Włączenie i wcześniejsze punkty wstecz.
+
+**Reguła.** Zmiana dotyczy tylko bloku punktów w Karcie (`vilda_gh_punkty_karta.js`, `DECYZJE.pierwszyPunktKontynuacja`):
+
+| Miejsce | Dotąd | Teraz |
+|---|---|---|
+| pacjent bez punktów | opis „Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.”, jeden przycisk „Włącz leczenie z tej wizyty” | opis „Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.”; pod nim „Włącz leczenie z tej wizyty” i drugorzędny „Kontynuuj leczenie z tej wizyty” (ten sam stan i powód w dymku; telefon — jeden pod drugim) |
+| okno z „Kontynuuj leczenie z tej wizyty” | — | „pierwszy punkt kursu”, tytuł „Kontynuacja leczenia”, podpowiedź (opis okna) „Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.”, pomiar tej wizyty, zakres programu jak przy Włączeniu, „Zapisz Kontynuację”; „Anuluj” — fokus wraca na „Kontynuuj leczenie z tej wizyty” |
+| lista, bieżący kurs (`ghKursy`) bez Włączenia, przy „Dodaj punkt wsteczny” | — | nad tabelą linia „Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.” (bez niej w Karcie w oknie i poza otwartą wizytą) |
+| „Dodaj punkt wsteczny”, „Edytuj”, „Usuń punkt”, reguły kursów (`VildaGhPunkty.sprawdzRodzaj`, `sprawdzZmiane`) | — | bez zmian: przy kursie bez Włączenia okno wsteczne domyślnie „Włączenie leczenia”; jedno Włączenie w kursie; „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane; Kontynuacja wsteczna sprzed Włączenia przyjmowana (ograniczenie (13) z 2026-12-04) |
+
+Żaden punkt nie zmienia rodzaju sam. Wskaźniki karty GH liczą się jak dotąd: przy kursie bez Włączenia „Czas od 1.
+punktu” (od pierwszego punktu), po dopisaniu Włączenia — „Czas leczenia” od Włączenia. DocPro bez zmian do etapu 5.
+
+**Przykład (dane fikcyjne, makieta L2).** Chłopiec 10 l. 5 mies., SNP, leczony od 7 l. 5 mies. w innym ośrodku, nowa
+wizyta 128,5 cm, 26,0 kg. „Kontynuuj leczenie z tej wizyty”, 0,8 mg/d → „Zapisano punkt „Kontynuacja leczenia” (10 l. 5
+mies., 0,8 mg/d). Wskaźniki przeliczone.”, linia „Kurs bez „Włączenia leczenia”…”, „Przegląd”: „Czas od 1. punktu — od 10 l.
+5 mies.”, tempo i ΔhSDS „—”. „Dodaj punkt wsteczny” → domyślnie Włączenie: 7 l. 5 mies., 112,0 cm, 19,0 kg, 0,6 mg/d; potem
+Kontynuacje 8 l. 5 mies. (117,5 cm, 21,0 kg, 0,65) i 9 l. 5 mies. (123,0 cm, 23,5 kg, 0,75) → linii nie ma, punkt 10 l. 5
+mies. dalej Kontynuacją, „Przegląd”: 36 mies. „od 7 l. 5 mies.”, tempo 5,5 cm/rok (z 12 mies.), ΔhSDS +0,59 (hSDS −2,87 →
+−2,28).
+
+**Poza zakresem.** Pacjenci, którym od 2026-12-03 Karta zapisała Włączenie zamiast Kontynuacji i którzy mają co
+najmniej 2 punkty — poprawka w DocPro (dwa kroki) do etapu 5, pytanie do właściciela przed etapem 5 (L 8).
+Wcześniejszy zakończony kurs (leczenie, przerwa, wznowienie u nas) — osobny krok z makietą (L 9).
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (teksty L słowo w słowo, `DECYZJE.pierwszyPunktKontynuacja`,
+`kursBezWlaczenia`: sama Kontynuacja, dwie Kontynuacje, po dopisaniu Włączenia, kurs z Włączeniem, pusta lista);
+`tests/e2e/home-gabinet-gh-punkty.spec.mjs` („pacjent leczony wcześniej (L 1–12)”: dwa przyciski pod opisem, „Anuluj”
+z fokusem, okno Kontynuacji, zapis `type: 'continue'` w wizycie, linia, wsteczne Włączenie domyślne, linia znika).
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;
