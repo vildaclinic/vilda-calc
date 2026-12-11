@@ -831,9 +831,32 @@
     var A = zal().A, L = Array.isArray(lista) ? lista : [], n = A.uszkodzone(L).length;
     return { ok: n > 0, liczba: n, lista: n ? A.bezUszkodzonych(L) : L.slice() };
   }
-  // Dane punktu bez identyfikatora (klucze posortowane) — „dokładna kopia” to punkt o tych samych danych.
+  // Dane punktu bez identyfikatora w postaci kanonicznej — „dokładna kopia” to punkt o tych samych danych we WSZYSTKICH
+  // polach poza id, także zagnieżdżonych (uwaga z przeglądu 11.12: JSON.stringify z tablicą kluczy przepuszcza na każdym
+  // poziomie tylko klucze z poziomu punktu, więc punkty różne w polu zagnieżdżonym wyglądały jak kopia i jeden znikał).
+  // Klucze posortowane na każdym poziomie; liczba po wartości (NaN, ±Infinity i -0 osobno); undefined, brak klucza i null
+  // są różne; obiekt w cyklu — znacznik unikalny. W razie wątpliwości punkty są różne i oba zostają (M 5).
+  var licznikCyklu = 0;
+  function kanon(x, stos) {
+    if (x === undefined) return 'u';
+    if (x === null) return 'null';
+    if (typeof x === 'number') return 'n' + (Object.is(x, -0) ? '-0' : String(x));
+    if (typeof x === 'string') return JSON.stringify(x);
+    if (typeof x === 'boolean') return x ? 'true' : 'false';
+    if (typeof x !== 'object') return typeof x + ':' + String(x);
+    if (stos.indexOf(x) >= 0) { licznikCyklu += 1; return '~cykl' + licznikCyklu; }
+    stos.push(x);
+    var t = Array.isArray(x)
+      ? '[' + Array.prototype.map.call(x, function (v) { return kanon(v, stos); }).join(',') + ']'
+      : '{' + Object.keys(x).sort().map(function (k) { return JSON.stringify(k) + ':' + kanon(x[k], stos); }).join(',') + '}';
+    stos.pop();
+    return t;
+  }
   function odciskDanych(p) {
-    return JSON.stringify(p, Object.keys(p).filter(function (k) { return k !== 'id'; }).sort());
+    var stos = [p];
+    return '{' + Object.keys(p).filter(function (k) { return k !== 'id'; }).sort().map(function (k) {
+      return JSON.stringify(k) + ':' + kanon(p[k], stos);
+    }).join(',') + '}';
   }
   // Identyfikator z naprawy (M 5–6): pierwotny identyfikator + „~n” + numer, np. „x~n1” (po kolejnej naprawie „x~n1~n1”).
   // Pierwotny identyfikator zostaje w nowym, więc pochodzenie punktu (M 6, wczesniejszePunkty; DocPro ghZWczesniejszej)

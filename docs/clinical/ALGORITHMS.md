@@ -50005,6 +50005,19 @@ Linia stanu: „Usunięto powtórzoną kopię punktu 9 l. 0 mies. Naprawiono ide
 identyfikator. Dane punktów się nie zmieniły.” (każde zdanie tylko, gdy dotyczy; liczba mnoga: „kopie punktów …”,
 „punkty … mają nowe identyfikatory.”).
 
+**Dokładna kopia (uwaga z przeglądu do PR #1260, 2026-12-11).** Kopia to punkt o tych samych danych we WSZYSTKICH
+zapisanych polach poza identyfikatorem, także w polach zagnieżdżonych (obiekty i tablice na dowolnej głębokości),
+z dokładnością do kolejności kluczy obiektu; kolejność elementów tablicy się liczy. Porównanie (`odciskDanych`, postać
+kanoniczna `kanon`) odróżnia `null` od braku pola i od `undefined`, `NaN` od `null`, `0` od `-0` i liczbę od napisu
+(`5` ≠ `"5"`); obiekt z cyklem nie zatrzymuje naprawy (punkt z cyklem nigdy nie jest kopią). Każda różnica → oba punkty
+zostają, późniejszy dostaje nowy identyfikator. Do tej poprawki odcisk (`JSON.stringify` z listą kluczy z poziomu
+punktu) gubił klucze zagnieżdżone, więc punkt różny tylko w polu zagnieżdżonym znikał jako „kopia”. Przykład (dane
+fikcyjne): dwa punkty `x` 10 l. 3 mies. (Kontynuacja, 29,0 kg, 136,0 cm, 0,9 mg/d), jeden z `zrodlo: { osrodek: "A" }`,
+drugi z `zrodlo: { osrodek: "B" }`, oraz trzeci — dokładna kopia pierwszego z kluczami w innej kolejności → „Usunięto
+powtórzoną kopię punktu 10 l. 3 mies. Naprawiono identyfikatory: punkt 10 l. 3 mies. ma nowy identyfikator. Dane punktów
+się nie zmieniły.”; lista: `x` (A), `x~n1` (B); zapisana wizyta i lista po ponownym otwarciu strony takie same, kopia
+nie wraca (przedtem znikał też punkt B: „Usunięto powtórzone kopie punktów 10 l. 3 mies. i 10 l. 3 mies.”).
+
 **Punkt z wcześniejszej wizyty po naprawie (M 6).** Punkt, który był w zapisanej wcześniejszej wizycie, a naprawa dała mu
 nowy identyfikator, dalej liczy się jako punkt z wcześniejszej wizyty: usuwa się tylko przez „Unieważnij punkt” i nie
 dostaje odznaki „ta wizyta”, także po późniejszej poprawce jego pomiaru, dawki czy preparatu. Reguła (Karta

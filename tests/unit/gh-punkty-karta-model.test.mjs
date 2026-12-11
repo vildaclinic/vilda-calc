@@ -2644,6 +2644,36 @@ describe('M 1–12 — naprawa uszkodzonych wpisów i powtórzonych identyfikato
     expect(M.naprawIdentyfikatory(R1)).toMatchObject({ ok: false, kopie: [], nowe: [] });
   });
 
+  it('naprawIdentyfikatory (uwaga z przeglądu 11.12): kopia tylko przy tych samych danych we wszystkich polach poza id, także zagnieżdżonych — punkty różne w polu zagnieżdżonym zostają oba', () => {
+    const a = punkt('x', 'continue', 9, 0, 25, 125, 0.7);
+    // Przed poprawką odcisk z JSON.stringify(p, klucze) gubił pola zagnieżdżone i każda z tych par była „kopią” — jeden punkt znikał.
+    const pary = [
+      [{ ...a, zrodlo: { osrodek: 'Fikcyjny A' } }, { ...a, zrodlo: { osrodek: 'Fikcyjny B' } }],
+      [{ ...a, historia: [{ igf1: 210 }] }, { ...a, historia: [{ igf1: 340 }] }],
+      [{ ...a, zrodlo: { osrodek: 'Fikcyjny A' } }, { ...a, zrodlo: { osrodek: 'Fikcyjny A', uwaga: 'x' } }],
+      [{ ...a, igf1: NaN }, { ...a, igf1: null }],
+      [{ ...a, igf1: undefined }, { ...a }],
+      [{ ...a, dose: 0 }, { ...a, dose: -0 }],
+    ];
+    for (const [p, q] of pary) {
+      const r = M.naprawIdentyfikatory(zamroz([p, q]));
+      expect(r.kopie).toEqual([]);
+      expect(r.lista.map((x) => x.id)).toEqual(['x', 'x~n1']);
+      expect(r.lista[0]).toBe(p);
+      expect({ ...r.lista[1], id: 'x' }).toEqual(q);
+    }
+    // Dokładna kopia (te same dane także w polach zagnieżdżonych, inna kolejność kluczy) — znika jak dotąd.
+    const p = { ...a, zrodlo: { osrodek: 'Fikcyjny A', daty: ['2026-06-17'] } };
+    const kopia = { zrodlo: { daty: ['2026-06-17'], osrodek: 'Fikcyjny A' }, ...a };
+    const r = M.naprawIdentyfikatory(zamroz([p, kopia]));
+    expect(r.kopie).toEqual([kopia]);
+    expect(r.lista).toEqual([p]);
+    // Obiekt w cyklu (nie z zapisu JSON) — bez zawieszenia; punkty uznane za różne.
+    const c1 = { ...a }, c2 = { ...a };
+    c1.ja = c1; c2.ja = c2;
+    expect(M.naprawIdentyfikatory([c1, c2]).lista.map((x) => x.id)).toEqual(['x', 'x~n1']);
+  });
+
   it('naprawIdentyfikatory: identyfikator z naprawy omija identyfikatory listy; trzy punkty o jednym id (kopia drugiego); punkty bez id; wpisy uszkodzone zostają; idPrzedNaprawa', () => {
     const p1 = punkt('k', 'start', 7, 0, 21, 117, 0.5), p2 = punkt('k', 'continue', 7, 6, 22, 119.5, 0.6);
     const p3 = punkt('k', 'continue', 8, 6, 24, 123, 0.6);

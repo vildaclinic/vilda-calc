@@ -648,7 +648,9 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   i 9 l. 0 mies.) mają ten sam identyfikator, więc nie da się ich bezpiecznie edytować ani usuwać. Napraw
   identyfikatory — dane punktów się nie zmienią.”), wiersze mają dopisek „ten sam identyfikator”, pod ostrzeżeniem
   „Napraw identyfikatory” (4); naprawa: dokładna kopia innego punktu znika, punkt z innymi danymi dostaje nowy
-  identyfikator, dane żadnego punktu się nie zmieniają (5); punkt z nowym identyfikatorem, który był w zapisanej
+  identyfikator, dane żadnego punktu się nie zmieniają (5) — kopia to te same dane we wszystkich zapisanych polach poza
+  identyfikatorem, także zagnieżdżonych (poprawka po uwadze z przeglądu do PR #1260, 2026-12-11: wcześniej punkt różny
+  tylko w polu zagnieżdżonym znikał jako kopia); punkt z nowym identyfikatorem, który był w zapisanej
   wcześniejszej wizycie, dalej liczy się jako punkt z wcześniejszej wizyty (usuwa się tylko przez „Unieważnij punkt”) —
   rozpoznanie po identyfikatorze sprzed naprawy (nowy identyfikator to pierwotny z dopiskiem „~n1”), niezależne od
   danych, więc trwa także po poprawce dawki — poprawka po uwadze przeglądu do PR #1260 (6); obie naprawy bez notatki w Notatkach (7); naprawa tam, gdzie „Dodaj punkt

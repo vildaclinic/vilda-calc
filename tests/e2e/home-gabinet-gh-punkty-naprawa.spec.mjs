@@ -8,9 +8,11 @@
 // - M 10: DocPro — „Usuń” punktu z powtórzonym identyfikatorem nieaktywny z dymkiem (klik pokazuje dymek).
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import {
-  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, openTreatment, encounter, visitRow, quiet, measure, showGhBlock, openEdit, fill
+  BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, openTreatment, encounter, visitRow, quiet, measure, showGhBlock, openEdit, fill,
+  finishVisit
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -117,6 +119,60 @@ test('M 6: punkt z nowym identyfikatorem po naprawie zostaje punktem z wcześnie
   await quiet(frame, id);
   await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.id) ?? null, { timeout: 30_000 })
     .toEqual([POINTS[0].id, POINTS[1].id, NOWY]);
+});
+
+// Uwaga z przeglądu do PR #1260 (2026-12-11): „dokładna kopia” to punkt o tych samych danych we WSZYSTKICH zapisanych polach
+// poza identyfikatorem, także zagnieżdżonych. Punkt różny tylko w polu zagnieżdżonym zostaje i dostaje nowy identyfikator
+// (do poprawki odcisk danych gubił klucze zagnieżdżone i taki punkt znikał jako „kopia”). Zapis wizyty i ponowne otwarcie
+// strony zachowują oba punkty z ich rodzajem i danymi, a usunięta dokładna kopia nie wraca.
+test('M 5 (uwaga z przeglądu 11.12): dokładna kopia znika, punkt różny tylko w polu zagnieżdżonym zostaje z nowym identyfikatorem; tak samo po zakończeniu wizyty i ponownym otwarciu strony', async ({ page }) => {
+  const A = { ...POINTS[1], zrodlo: { osrodek: 'Fikcyjny ośrodek A', karta: { strona: 1 } } };
+  // Dokładna kopia A: te same dane, inna kolejność pól (także w polu zagnieżdżonym).
+  const kopiaA = Object.fromEntries(Object.entries({ ...A, zrodlo: { karta: { strona: 1 }, osrodek: 'Fikcyjny ośrodek A' } }).reverse());
+  const B = { ...POINTS[1], zrodlo: { osrodek: 'Fikcyjny ośrodek B', karta: { strona: 1 } } };
+  const NOWY = POINTS[1].id + '~n1';
+  const OCZEKIWANA = [POINTS[0], A, { ...B, id: NOWY }, POINTS[2]];
+  const { frame, id } = await setup(page, { points: [POINTS[0], A, kopiaA, B, POINTS[2]], firstName: 'Naprawa-Zagniezdzone' });
+  const visitId = await newVisit(frame, id);
+  const block = frame.locator(BLOCK);
+  await expect(block.locator('[data-gh-points-duplicate-id]')).toBeVisible();
+  await block.getByRole('button', { name: 'Napraw identyfikatory' }).click();
+  await expect(block.locator('.vpt-ghp-status')).toHaveText('Usunięto powtórzoną kopię punktu 10 l. 3 mies. Naprawiono identyfikatory: '
+    + 'punkt 10 l. 3 mies. ma nowy identyfikator. Dane punktów się nie zmieniły.', { timeout: 20_000 });
+  await expect(block.locator('[data-gh-points-duplicate-id]')).toHaveCount(0);
+  expect(JSON.parse(await modul(frame))).toEqual(OCZEKIWANA);
+
+  const zapisana = target => target.evaluate(async ({ patientId, visitId }) => {
+    const row = (await window.VildaVault.getPatientVisits(patientId)).find(r => r.visitId === visitId);
+    return row ? row.payload.ghTherapyPoints || [] : null;
+  }, { patientId: id, visitId });
+  await quiet(frame, id);
+  await expect.poll(() => zapisana(frame), { timeout: 30_000 }).toEqual(OCZEKIWANA);
+  await finishVisit(frame, id);
+  expect(await zapisana(frame)).toEqual(OCZEKIWANA);
+
+  // Ponowne otwarcie strony: lista pacjenta i zapisana wizyta bez zmian, oba punkty 10 l. 3 mies. w tabeli z rodzajem
+  // Kontynuacji, bez ostrzeżenia o identyfikatorach.
+  await page.reload({ waitUntil: 'load' });
+  await readyForPatient(page);
+  await openPatientOverview(page, id);
+  await quiet(page, id);
+  expect(await zapisana(page)).toEqual(OCZEKIWANA);
+  await openTreatment(page);
+  const blokPo = page.locator(BLOCK);
+  await expect(blokPo.locator('[data-gh-points-duplicate-id], [data-gh-points-damaged]')).toHaveCount(0);
+  // Lista pokazuje trzy najnowsze punkty; „pokaż wszystkie” odsłania starsze.
+  await blokPo.getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
+  await expect(blokPo.locator('tbody tr')).toHaveCount(4, { timeout: 20_000 });
+  await expect(blokPo.locator('tbody tr').filter({ hasText: '10 l. 3 mies.' })).toHaveCount(2);
+  for (const row of await blokPo.locator('tbody tr').filter({ hasText: '10 l. 3 mies.' }).all()) {
+    await expect(row.getByRole('cell').nth(1)).toHaveText('Kontynuacja');
+  }
+  await expect(blokPo.locator('[data-gh-points-duplicate-id], [data-gh-points-damaged]')).toHaveCount(0);
+  expect((await blokPo.locator('tbody tr').evaluateAll(rows => rows.map(r => r.dataset.ghPointId))).sort())
+    .toEqual(OCZEKIWANA.map(p => p.id).sort());
+  expect(JSON.parse(await modul(page))).toEqual(OCZEKIWANA);
+  expect(await notes(page, id), 'M 7: bez notatki').toBe(0);
 });
 
 test.describe('telefon (390 px)', () => {
