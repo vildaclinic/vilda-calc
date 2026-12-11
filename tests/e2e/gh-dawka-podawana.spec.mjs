@@ -383,6 +383,15 @@ test('H: wizyta kontrolna z karty dla Ngenla — dawka w mg/tydz i mg/kg/tydz (d
 //   procent dawki w Karcie pacjenta liczony do 0,12 mg/kg/d, więc dawka największa (0,24 mg/kg/d) wychodziła 200%.
 
 const twin = (page) => page.inputValue('#therDoseKgPod');
+// Pole pokazane w karcie kalkulatora: ani ono, ani żaden jego przodek do #ghIgfTherapyCard nie jest ukryty (atrybut hidden
+// albo display: none). Nie zależy od tego, czy cała strona analizy wizyty jest teraz widoczna — na Starcie bez otwartej
+// wizyty jest ukryta (visibility: hidden), więc page.isVisible dawało false dla każdego pola karty.
+const wKarcie = (page, sel) => page.evaluate((s) => {
+  const karta = document.getElementById('ghIgfTherapyCard');
+  let e = document.querySelector(s);
+  for (; e && e !== karta; e = e.parentElement) if (e.hidden || getComputedStyle(e).display === 'none') return false;
+  return !!e;
+}, sel);
 
 test('I: Increlex, 20 kg — dawka początkowa 0,04 mg/kg na podanie = 2 × 0,8 mg; przy 13 kg 0,12 mg/kg zaokrąglone w dół do 1,5 mg', async ({ page }) => {
   test.setTimeout(120_000);
@@ -392,8 +401,8 @@ test('I: Increlex, 20 kg — dawka początkowa 0,04 mg/kg na podanie = 2 × 0,8 
   expect(s.etykieta).toBe('Dawka na podanie, 2× na dobę (mg)');
   expect(s.podawana).toBe('0.8');
   expect(await twin(page)).toBe('0.040');
-  expect(await page.isVisible('#therDoseKgPod')).toBe(true);
-  expect(await page.isVisible('#therDailyDose')).toBe(false);
+  expect(await wKarcie(page, '#therDoseKgPod')).toBe(true);
+  expect(await wKarcie(page, '#therDailyDose')).toBe(false);
   expect(s.krok).toBe('Krok 0,1 mg = 1 j. strzykawki U-100');
   expect(s.pacjent).toContain('Pacjent: 2 × 0,8 mg na dobę');
   expect(s.pacjent).toContain('8 j. insulinówki U-100 na podanie');
@@ -438,8 +447,8 @@ test('I: Increlex, 20 kg — dawka początkowa 0,04 mg/kg na podanie = 2 × 0,8 
 
   // Powrót do GH: pole mg/kg/dobę wraca, pole „na podanie” znika.
   await ustaw(page, { masa: 20, program: 'SNP', lek: 'Omnitrope 10 mg' });
-  expect(await page.isVisible('#therDailyDose')).toBe(true);
-  expect(await page.isVisible('#therDoseKgPod')).toBe(false);
+  expect(await wKarcie(page, '#therDailyDose')).toBe(true);
+  expect(await wKarcie(page, '#therDoseKgPod')).toBe(false);
   expect((await stan(page)).etykieta).toBe('Dawka podawana (mg/dobę)');
 });
 
