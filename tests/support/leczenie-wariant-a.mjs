@@ -36,7 +36,8 @@ export const TWO_CLOSED = {
   episodes: [
     { title: 'Suplementacja witaminy D', method: 'pharmacological', status: 'closed', startDateISO: '2025-01-14',
       endDateISO: '2025-09-30', medication: 'Witamina D3', dose: 'Fikcyjna dawka' },
-    { title: 'Dieta fikcyjna', method: 'nonpharmacological', status: 'closed', startDateISO: '2024-03-01', endDateISO: '2024-09-01' },
+    // Bez daty początku (obie daty są opcjonalne): opis zachowuje datę zakończenia („do …”).
+    { title: 'Dieta fikcyjna', method: 'nonpharmacological', status: 'closed', endDateISO: '2024-09-01' },
   ],
 };
 export const EMPTY = { gh: false };

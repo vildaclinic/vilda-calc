@@ -488,7 +488,10 @@
     var edit = button(view, 'Edytuj leczenie', 'edit-therapy', dto.id, function () { episodeEditor(view, dto); });
     if (compact) {
       var start = context.startDateISO ? dateLabel(context.startDateISO) : '', end = context.endDateISO ? dateLabel(context.endDateISO) : '';
-      var span = context.status === 'closed' && start && end ? start + '–' + end : start ? 'od ' + start : '';
+      // P-LECZENIE-WARIANT-A (przegląd PR #1255): zakończone leczenie bez daty początku (obie daty są opcjonalne) zachowuje
+      // datę zakończenia w opisie — w układzie kompaktowym nie ma osobnego wiersza „Zakończenie”.
+      var closed = context.status === 'closed';
+      var span = closed && start && end ? start + '–' + end : start ? 'od ' + start : closed && end ? 'do ' + end : '';
       var count = context.followups.length, entries = !count ? '' : count === 1 ? '1 wpis' : count + (count % 10 >= 2 && count % 10 <= 4 && (count % 100 < 12 || count % 100 > 14) ? ' wpisy' : ' wpisów');
       section.appendChild(titledHeading(context.title, [methodNames[context.method] || methodNames.other, span, entries].filter(Boolean).join(' · '), edit, context.status));
     } else section.appendChild(heading(context.title, 'Zapis leczenia i dokumentacja kontroli.', edit));
