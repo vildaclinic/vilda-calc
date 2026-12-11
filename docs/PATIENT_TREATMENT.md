@@ -190,8 +190,9 @@ i jej panel są te same — zmienia się tylko, gdzie stoją.
   skraca wielokropek). Wybór zostaje przy przejściu na inną zakładkę Karty (jak dotąd
   `selectedTreatmentId`). Przy jednym leczeniu przełącznika nie ma.
 - **Wybrane leczenie** stoi pod przełącznikiem. Leczenie inne niż GH: nagłówek z tytułem,
-  stanem („Aktywne” / „Zakończone”), metodą, „od <data>” (zakończone: „<początek>–<koniec>”)
-  i liczbą wpisów (bez „0 wpisów”), dalej to, co dotąd otwierał „Przebieg”. Sekcja GH
+  stanem („Aktywne” / „Zakończone”), metodą, „od <data>” (zakończone: „<początek>–<koniec>”,
+  a bez daty początku „do <koniec>” — osobnego wiersza „Zakończenie” tu nie ma; poprawka
+  z przeglądu PR #1255) i liczbą wpisów (bez „0 wpisów”), dalej to, co dotąd otwierał „Przebieg”. Sekcja GH
   przy wyborze innego leczenia jest schowana (`hidden`), nie usunięta — jej panel, wybrana
   zakładka i wykres „Trend dawki” zostają. Nagłówek sekcji GH ma stan i dopisek
   „od <wiek Włączenia>” z dawnego kafla.
