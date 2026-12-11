@@ -96,8 +96,9 @@ test('nowa wizyta: punkt z tej wizyty — karta przeliczona od razu, wiersz „t
 
 // V (decyzje właściciela 2026-12-10, makieta V1–V3): odznaka „ta wizyta” (lista i tabela), ostrzeżenie o innym pomiarze
 // i dymek „Ta wizyta ma już punkt…” — tylko przy punkcie DODANYM w tej wizycie. Punkt z wcześniejszej wizyty z tego samego
-// miesiąca wieku: bez odznaki, bez ostrzeżenia, dymek „jeden punkt na miesiąc”; także w „Tylko odczyt” po zakończeniu.
-test('V: punkt z wcześniejszej wizyty w tym samym miesiącu wieku — bez odznaki i ostrzeżenia, dymek „jeden punkt na miesiąc”', async ({ page }) => {
+// wieku (lata i miesiące): bez odznaki, bez ostrzeżenia, dymek o punkcie z wcześniejszej wizyty (brzmienie WK6 w. 4, 2026-12-11);
+// także w „Tylko odczyt” po zakończeniu.
+test('V: punkt z wcześniejszej wizyty w tym samym wieku — bez odznaki i ostrzeżenia, dymek „z wcześniejszej wizyty”', async ({ page }) => {
   const errors = [];
   page.on('pageerror', error => errors.push(String(error)));
   const wczesniejszy = point('fikc-od-9', 'continue', 13, 5, 42.6, 152.1, 1.2, { drug: G });
@@ -118,7 +119,7 @@ test('V: punkt z wcześniejszej wizyty w tym samym miesiącu wieku — bez odzna
   await expect(przycisk).toHaveAttribute('aria-disabled', 'true');
   const dymek = await przycisk.evaluate(b => (b.getAttribute('aria-describedby') || '').split(/\s+/).filter(Boolean)
     .map(i => (document.getElementById(i) || {}).textContent || '').join(' '));
-  expect(dymek).toContain('W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.');
+  expect(dymek).toContain('W wieku 13 l. 5 mies. pacjent ma już punkt leczenia GH z wcześniejszej wizyty.');
   expect(dymek).not.toContain('Ta wizyta ma już punkt leczenia');
   await chooseGhTab(frame, 'Analiza');
   await expect(frame.locator(`${GH} .vilda-kw-tab tbody tr`)).toHaveCount(9);

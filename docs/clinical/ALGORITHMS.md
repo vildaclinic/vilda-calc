@@ -50067,6 +50067,87 @@ powtórzonym id, z modułem dawki i bez) — wynik: bez zapisu, bez komunikatu, 
 kontrola negatywna: monitor bez reguły M 10 wywraca każdy z 4. `tests/unit/gh-nowe-id-monitor.test.mjs`: kontrola
 negatywna usuwania przy powtórzonym id oczekuje teraz odmowy (lista 4 punktów bez zmian).
 
+## P-GH-JEDEN-WIEK — jeden punkt leczenia GH na wiek w latach i miesiącach: teksty z wiekiem w Karcie, odmowa w DocPro (decyzje WK 1–4, ZM 1–9 i brzmienie WK6, SW 1.1.743, `vilda_gh_punkty_karta.js` 13, `vilda_gh_punkt_z_wiersza.js` 12, `gh_therapy_monitor.js` 78, 2026-12-11)
+
+**Decyzje właściciela (2026-12-11; makieta etapu 4c, plansze WK1–WK6: „WK 1–4 według rekomendacji”, „ZM 1–9 według
+rekomendacji” z prośbą o przeredagowanie zwrotu „w tym miesiącu wieku”, „tak, wszystkie siedem w tym samym PR”; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „WK i ZM — jeden punkt na wiek”).** Uwaga innego agenta: na fikcyjnych danych DocPro zapisał
+wcześniejsze Włączenie i późniejszą Kontynuację w jednym wieku (10 l. 5 mies.), a Karta odmówiła dopisania Włączenia, bo
+w tym wieku był już punkt. Reguła Karty zostaje: jeden punkt leczenia na wiek w latach i miesiącach (WK 1; wiek punktu
+= `round(lata × 12 + miesiące)`, `VildaGhPunktZWiersza.zajetyMiesiac`). Zmiana kliniczna: TAK, w DocPro — od tej wersji
+DocPro odmawia drugiego punktu w tym samym wieku (dotąd go zapisywał); w Karcie zmieniają się tylko teksty.
+
+**Teksty z wiekiem zamiast „w tym miesiącu wieku” (WK6, siedem brzmień, wszystkie w Karcie, w. 3 także w DocPro).**
+Każdy tekst podaje konkretny wiek, w postaci z listy punktów („13 l. 5 mies.”):
+1. Okno „Kontynuacja leczenia” (pierwszy punkt kursu, ZM 1), po zdaniu o leczeniu wcześniejszym: „Jeśli leczenie
+   włączono, gdy pacjent miał 13 l. 5 mies., czyli tyle samo co w tej wizycie, zamknij okno i wybierz „Włącz leczenie
+   z tej wizyty”, a dawkę z innego ośrodka zapisz w notatce.” (wiek pomiaru tej wizyty; bez wieku — samo pierwsze zdanie).
+2. Odmowa w „Dodaj punkt wsteczny”, gdy lekarz wybiera „Włączenie leczenia” w wieku jedynej Kontynuacji (ZM 2): „W wieku
+   13 l. 5 mies. pacjent ma już Kontynuację z tej wizyty. Jeśli leczenie włączono w tym wieku, zmień ją na Włączenie:
+   Edytuj › Rodzaj punktu.” (Kontynuacja dodana we wcześniejszej wizycie: „…Kontynuację z wcześniejszej wizyty…”).
+3. Każdy inny zajęty wiek (ZM 3), w Karcie i w DocPro (ZM 5–7): „W wieku 13 l. 5 mies. pacjent ma już punkt leczenia GH.”
+4. Dymek nieaktywnego „Dodaj punkt z tej wizyty”, gdy wiek zajmuje punkt dodany wcześniej: „W wieku 13 l. 5 mies. pacjent
+   ma już punkt leczenia GH z wcześniejszej wizyty.”
+5. Inny pomiar w tym wieku, wybór z historii: „W wieku 13 l. 5 mies. pacjent ma już pomiar 160,1 cm, 47,2 kg. Wybierz go
+   z historii pomiarów albo zmień wiek.”
+6. Inny pomiar, wpisane wartości: „W wieku 13 l. 5 mies. pacjent ma już pomiar 160,1 cm, 47,2 kg. Wpisz te same wartości
+   albo zmień wiek.”
+7. Dwa różne pomiary: „W wieku 13 l. 5 mies. pacjent ma już dwa różne pomiary: 160,1 cm, 47,2 kg oraz 160,4 cm, 47,6 kg.
+   Zmień wiek.”
+
+Te teksty zastępują dawne brzmienia z „W tym miesiącu wieku…” cytowane we wcześniejszych wpisach (P-GH-PUNKT-Z-WIERSZA,
+P-GH-PUNKTY-KARTA i jego rata 3 — 12 A, P-GH-WSKAZNIKI — V 3) — tamte wpisy opisują stan z dnia swojej decyzji.
+
+**Kiedy podpowiedź „Edytuj › Rodzaj punktu” (ZM 2, `tekstZajetegoWieku`).** Tylko gdy jednocześnie: wybrany rodzaj to
+„Włączenie leczenia”; w tym wieku jest dokładnie jeden punkt i jest to Kontynuacja (o jednoznacznym identyfikatorze);
+zmiana tej Kontynuacji na Włączenie przez „Edytuj” przejdzie — te same reguły co `ocenEdycji` (`VildaGhPunkty.
+sprawdzRodzaj` z pominięciem tego punktu i `sprawdzZmiane` listy po zmianie rodzaju), np. kurs nie ma jeszcze
+Włączenia; i wiadomo, z której wizyty jest Kontynuacja — lista punktów z wcześniejszych wizyt (`wczesniejszePunkty`,
+po dacie pomiaru jak odznaka „ta wizyta”, V 4) z odczytanych wizyt okna, w obu kanałach (otwarta wizyta i „Tylko
+odczyt”). Gdy wizyt nie odczytano, przy innym rodzaju, przy Włączeniu albo Zakończeniu w tym wieku, albo gdy kurs ma
+już Włączenie — tekst ogólny 3. Zmiana Kontynuacji na Włączenie przez „Edytuj” działa jak dotąd (ZM 4); żaden punkt
+nie zmienia rodzaju sam (L 6).
+
+**DocPro do etapu 5 (ZM 5–7, `gh_therapy_monitor.js`: `ghZajetyWiek`, `ghTekstZajetegoWieku`).** Przyciski Włączenie /
+Kontynuacja / Zakończenie leczenia (wiek wizyty z karty), punkt wsteczny i „Edytuj” ze zmianą wieku na wiek innego
+punktu — okno „Informacja” z tekstem 3, bez zapisu; formularz wsteczny i formularz edycji zostają otwarte z danymi.
+Sprawdzenie idzie po bramce uszkodzonych wpisów, przed regułą kursów: przy drugim Włączeniu w tym samym wieku tekst
+„wiek zajęty” zastępuje dawny tekst reguły kursów (jak w Karcie). Edycja bez zmiany wieku nie jest sprawdzana — dawne
+pary z jednego wieku nie blokują poprawki wartości (np. Kontynuacja 7;0 obok Włączenia 7;0 → „Edytuj” na Zakończenie
+daje dalej tekst reguły kursów „„Zakończenie leczenia” nie może być w tym samym miesiącu co „Włączenie leczenia” tego
+kursu.”). DocPro pokazuje tylko tekst ogólny (bez podpowiedzi „Edytuj › Rodzaj punktu”, ZM 7). Wiek punktu jak w Karcie:
+dawny format 9,5 l. zajmuje 9 l. 6 mies. Tekst DocPro jest kopią tekstu Karty (test zgodności dla wieków 0;1–20;11).
+Wykrywanie i naprawa par już zapisanych w DocPro — osobny krok z makietą przed etapem 5 (WK 4, razem z L 8).
+
+**Przykłady (dane fikcyjne).**
+- Karta, nowa wizyta 13 l. 5 mies., pacjent bez punktów, „Kontynuuj leczenie z tej wizyty” → okno z tekstem 1; zapis
+  Kontynuacji 13;5; „Dodaj punkt wsteczny”, Włączenie 13 l. 5 mies. → odmowa 2 („z tej wizyty”), nic nie zapisano;
+  Włączenie 10 l. 5 mies. → zapis, Kontynuacja 13;5 zostaje Kontynuacją.
+- Karta, lista [Kontynuacja 12;11 (wcześniejsza wizyta), Kontynuacja 13;5 (ta wizyta)], Włączenie wsteczne 12 l. 11 mies.
+  → „W wieku 12 l. 11 mies. pacjent ma już Kontynuację z wcześniejszej wizyty. …”.
+- Karta, lista [Włączenie 10;0, Kontynuacja 13;5], Włączenie wsteczne 13 l. 5 mies. → tekst 3 (kurs ma już Włączenie,
+  „Edytuj” odmówiłby: drugie Włączenie).
+- DocPro, wizyta 10 l. 0 mies., lista [Włączenie 7;0, Kontynuacja 8;0, Kontynuacja 10;0]: „Kontynuacja leczenia”,
+  „Zakończenie leczenia” i „Włączenie leczenia” z karty → „W wieku 10 l. 0 mies. pacjent ma już punkt leczenia GH.”;
+  punkt wsteczny 8 l. 0 mies. → „W wieku 8 l. 0 mies. …”, 9 l. 0 mies. → zapis; „Edytuj” Kontynuacji 10;0 na 8;0 →
+  odmowa, na 10;0 ze zmianą wzrostu → zapis.
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs` (teksty WK6 słowo w słowo; „ZM 2”: dwie wersje podpowiedzi,
+zgodność z „Edytuj” na Włączenie, kurs z Włączeniem, inny rodzaj, nieznane wizyty, Włączenie / Zakończenie w tym wieku;
+miejsca przekazania listy wcześniejszych punktów w obu kanałach); `tests/unit/gh-punkt-z-wiersza.test.mjs`;
+`tests/unit/gh-zajety-wiek-monitor.test.mjs` (nowy: DocPro — trzy przyciski, punkt wsteczny, „Edytuj”, dawna para,
+dawny format, zgodność tekstu z Kartą dla 251 wieków); wyrocznia DocPro `tests/unit/gh-punkty-monitor-tryby.test.mjs`
+(`ZMIANY_ZM`: 6 scenariuszy, w których monitor sprzed API zapisywał drugi punkt w jednym wieku albo odmawiał innym
+tekstem — dziś odmowa „wiek zajęty”, bez zapisu, lista jak po poprzednim kroku; wcześniejsze kroki jak wyrocznia);
+`tests/unit/gh-wznowienie-kursy.test.mjs` (GW1, GW5, GW5b, para W i Z w jednym miesiącu); `tests/unit/gh-nowe-id-monitor.test.mjs`
+(Kontynuacja z karty w innym wieku niż Włączenie). Złota siatka DocPro (`tests/unit/gh-punkty-siatka.test.mjs`) bez
+zmian — żaden jej przypadek nie trafia w zajęty wiek (kontrola: wyjątek w `ghZajetyWiek` wywraca siatkę). E2E:
+`tests/e2e/home-gabinet-gh-punkty.spec.mjs` (tekst 1 w oknie i w opisie dostępnym, odmowa 2), `tests/e2e/gh-zajety-wiek-docpro.spec.mjs`
+i `…-mobile.spec.mjs` (nowe), `tests/e2e/gh-punkty-monitor-api.spec.mjs` (drugie Włączenie z karty — tekst 3, bez
+`sprawdzRodzaj`), `tests/e2e/gh-wznowienie-docpro.spec.mjs` (GW-E2: dawny zapis W2 — Włączenie wsteczne w wieku
+Kontynuacji 10 l. 0 mies. → tekst 3; wznowienie dopisane w wieku 9 l. 6 mies.), teksty 3–7 w `home-gabinet-gh-punkty-wsteczny`,
+`-lustra`, `-karta-od-razu`, `gh-punkt-z-wiersza`.
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

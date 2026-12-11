@@ -324,7 +324,7 @@ test('panel pokazuje bieżący pomiar wiersza: podsumowanie, mg/kg i „Zapisz�
   await zmienPomiarZrodlowy(page, '.adv-age-years', '8');
   await zmienPomiarZrodlowy(page, '.adv-age-months', '6');
   await expect(zapisz).toBeDisabled();
-  await expect(powod).toHaveText('W tym miesiącu wieku jest już punkt leczenia GH.');
+  await expect(powod).toHaveText('W wieku 8 l. 6 mies. pacjent ma już punkt leczenia GH.');
   await zmienPomiarZrodlowy(page, '.adv-age-years', '9');
   await zmienPomiarZrodlowy(page, '.adv-age-months', '0');
   await expect(zapisz).toBeEnabled();

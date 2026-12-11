@@ -249,7 +249,8 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
     expect(M.stanDzialan(we({ pomiar: pomiar(9, 9), taWizyta: { stan: 'ok', id: 'r1-7' } })))
       .toMatchObject({ wiersz: 10, aktywny: false, zajety: true, powod: 'Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.' });
     // V (makieta V3 p. 3): miesiąc zajęty przez punkt dodany wcześniej albo powiązanie nieznane (odczyt wizyt, błąd).
-    const wczesniej = 'W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.';
+    // WK6 w. 4 (decyzja właściciela 2026-12-11): konkretny wiek pomiaru wizyty zamiast „w tym miesiącu wieku”.
+    const wczesniej = 'W wieku 9 l. 9 mies. pacjent ma już punkt leczenia GH z wcześniejszej wizyty.';
     for (const taWizyta of [{ stan: 'ok', id: null }, { stan: 'czeka' }, { stan: 'blad' }, undefined]) {
       expect(M.stanDzialan(we({ pomiar: pomiar(9, 9), taWizyta })), JSON.stringify(taWizyta))
         .toMatchObject({ wiersz: 10, aktywny: false, zajety: true, powod: wczesniej });
@@ -399,6 +400,9 @@ describe('pomiar wizyty i komunikaty', () => {
       'Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.',
       'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.',
       'Zapisz Kontynuację']);
+    // ZM 1 i WK6 w. 1 (2026-12-11): dopisek z wiekiem pomiaru tej wizyty.
+    expect(T.kontynuacjaTenSamWiek('13 l. 5 mies.')).toBe('Jeśli leczenie włączono, gdy pacjent miał 13 l. 5 mies., czyli tyle samo co w tej wizycie, '
+      + 'zamknij okno i wybierz „Włącz leczenie z tej wizyty”, a dawkę z innego ośrodka zapisz w notatce.');
   });
 });
 
@@ -413,7 +417,8 @@ const zamroz = (x) => {
 const SNP = { program: 'SNP', preparat: 'Omnitrope 10 mg' };
 const pola = (lata, miesiace, wzrost, masa, wiekKostny = '') => ({ lata, miesiace, wzrost, masa, wiekKostny });
 const WARTOSCI = 'Upewnij się, że wprowadziłeś poprawne, dodatnie dane: wiek, wagę, wzrost oraz dawkę.';
-const ZAJETY_MIESIAC = 'W tym miesiącu wieku jest już punkt leczenia GH.';
+// WK6 w. 3 (decyzja właściciela 2026-12-11): konkretny wiek zamiast „w tym miesiącu wieku” — ten sam tekst w Karcie i DocPro.
+const ZAJETY_WIEK = (wiek) => `W wieku ${wiek} pacjent ma już punkt leczenia GH.`;
 // Punkt makiety R10 (K 9;9, wiek kostny 8,5) na liście R1.
 const R10 = { ...R1[6], boneAge: 8.5 };
 const L10 = zamroz([...structuredClone(R1.slice(0, 6)), structuredClone(R10)]);
@@ -452,7 +457,12 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
   });
 
   it('nowe teksty decyzji właściciela (P-6, ustalenia A9) dosłownie', () => {
-    expect(T.zajetyWczesniej).toBe('W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.');
+    expect(T.zajetyWczesniej('13 l. 5 mies.')).toBe('W wieku 13 l. 5 mies. pacjent ma już punkt leczenia GH z wcześniejszej wizyty.');
+    // ZM 2 i WK6 w. 2 (2026-12-11).
+    expect(T.zajetyKontynuacja('13 l. 5 mies.', true)).toBe('W wieku 13 l. 5 mies. pacjent ma już Kontynuację z tej wizyty. '
+      + 'Jeśli leczenie włączono w tym wieku, zmień ją na Włączenie: Edytuj › Rodzaj punktu.');
+    expect(T.zajetyKontynuacja('13 l. 5 mies.', false)).toBe('W wieku 13 l. 5 mies. pacjent ma już Kontynuację z wcześniejszej wizyty. '
+      + 'Jeśli leczenie włączono w tym wieku, zmień ją na Włączenie: Edytuj › Rodzaj punktu.');
     expect([T.zajety, T.pomiarRozny, T.wOknie, T.starsza, T.starszaOdczyt, T.zmienionaGdzieIndziej, T.bladNajnowszej]).toEqual([
       'Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.',
       'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.',
@@ -821,10 +831,56 @@ describe('rata 3 — ocenWstecznego (dodanie: sprawdzRodzaj, jeden punkt na mies
     expect(wsteczny('7', '0', 'start', { podawana: '' })).toEqual({ ok: false, kod: 'wartosci', komunikat: WARTOSCI, pola: ['podawana'] });
   });
   it('jeden punkt na miesiąc wieku (decyzja 4): 7;0 z danych R9/R12 (W2) i „6 l. 12 mies.” — odmowa przed regułą rodzaju', () => {
-    const W2 = { ok: false, kod: 'zajety-miesiac', komunikat: ZAJETY_MIESIAC, pola: ['lata', 'miesiace'] };
+    const W2 = { ok: false, kod: 'zajety-miesiac', komunikat: ZAJETY_WIEK('7 l. 0 mies.'), pola: ['lata', 'miesiace'] };
     expect(wsteczny('7', '0', 'continue', {}, '117,0', '20,1')).toEqual(W2);
     expect(wsteczny('7', '0', 'start', {}, '117,0', '20,1')).toEqual(W2);
     expect(wsteczny('6', '12')).toEqual(W2);
+  });
+  // ZM 2 i WK6 w. 2 (decyzje właściciela 2026-12-11, makieta WK2–WK6): Włączenie w wieku, w którym jest już jedyna
+  // Kontynuacja — odmowa podpowiada „Edytuj › Rodzaj punktu”, ale tylko gdy ta zmiana w „Edytuj” przejdzie (te same reguły
+  // co ocenEdycji) i gdy wiadomo, z której wizyty jest Kontynuacja. W każdym innym przypadku tekst ogólny z wiekiem.
+  describe('ZM 2: Włączenie w wieku jedynej Kontynuacji — odmowa z podpowiedzią „Edytuj › Rodzaj punktu”', () => {
+    const pk = (id, type, y, m, wt, h, mg) => punkt(id, type, y, m, wt, h, mg);
+    const L1 = zamroz([pk('zm-k1', 'continue', 13, 5, 47.6, 160.4, 1.4)]);
+    const L2 = zamroz([pk('zm-w0', 'start', 10, 0, 30, 140, 1.0), pk('zm-k1', 'continue', 13, 5, 47.6, 160.4, 1.4)]);
+    const L3 = zamroz([pk('zm-k0', 'continue', 12, 11, 45, 157, 1.3), pk('zm-k1', 'continue', 13, 5, 47.6, 160.4, 1.4)]);
+    const pm = (y, m, h = '160,4', wt = '47,6') => M.pomiarZPol(pola(y, m, h, wt));
+    const wst = (L, typ, wczesniejsze, y = '13', m = '5') => M.ocenWstecznego(L, pm(y, m), { typ, ...SNP, podawana: '1,4' }, undefined, wczesniejsze);
+    const odm = (komunikat) => ({ ok: false, kod: 'zajety-miesiac', komunikat, pola: ['lata', 'miesiace'] });
+    const PODP = (wiek, skad) => `W wieku ${wiek} pacjent ma już Kontynuację ${skad}. Jeśli leczenie włączono w tym wieku, zmień ją na Włączenie: Edytuj › Rodzaj punktu.`;
+    const edytujNaW = (L, id, y, m, h, wt) => M.ocenEdycji(L, id, M.odciskPunktu(L.find(p => p.id === id)), pm(y, m, h, wt),
+      { typ: 'start', ...SNP, podawana: '1,4' });
+
+    it('Kontynuacja dodana w tej wizycie / z wcześniejszej wizyty — dwie wersje podpowiedzi; „Edytuj” na Włączenie przechodzi', () => {
+      expect(wst(L1, 'start', [])).toEqual(odm(PODP('13 l. 5 mies.', 'z tej wizyty')));
+      expect(wst(L1, 'start', ['zm-k1'])).toEqual(odm(PODP('13 l. 5 mies.', 'z wcześniejszej wizyty')));
+      expect(edytujNaW(L1, 'zm-k1', '13', '5', '160,4', '47,6')).toMatchObject({ ok: true, punkt: { id: 'zm-k1', type: 'start' } });
+      // Kurs bez Włączenia z dwiema Kontynuacjami: podpowiedź przy każdej z nich (Edytuj na Włączenie przechodzi).
+      expect(wst(L3, 'start', ['zm-k0'])).toEqual(odm(PODP('13 l. 5 mies.', 'z tej wizyty')));
+      expect(edytujNaW(L3, 'zm-k1', '13', '5', '160,4', '47,6')).toMatchObject({ ok: true });
+      expect(M.ocenWstecznego(L3, pm('12', '11', '157', '45'), { typ: 'start', ...SNP, podawana: '1,4' }, undefined, ['zm-k0', 'zm-k1']))
+        .toEqual(odm(PODP('12 l. 11 mies.', 'z wcześniejszej wizyty')));
+      // Inny pomiar w oknie niż Kontynuacja — ta sama odmowa (najpierw wiek, potem pomiar).
+      expect(M.ocenWstecznego(L1, pm('13', '5', '161,0', '47,6'), { typ: 'start', ...SNP, podawana: '1,4' }, undefined, []))
+        .toEqual(odm(PODP('13 l. 5 mies.', 'z tej wizyty')));
+    });
+    it('kurs ma już Włączenie — „Edytuj” na Włączenie odmawia, więc tekst ogólny z wiekiem', () => {
+      expect(edytujNaW(L2, 'zm-k1', '13', '5', '160,4', '47,6')).toMatchObject({ ok: false, kod: 'drugie-wlaczenie' });
+      expect(wst(L2, 'start', [])).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+      expect(wst(L2, 'start', ['zm-w0', 'zm-k1'])).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+    });
+    it('rodzaj inny niż Włączenie albo nieznane wcześniejsze punkty (historia wizyt niewczytana) — tekst ogólny z wiekiem', () => {
+      expect(wst(L1, 'continue', [])).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+      expect(wst(L1, 'end', [])).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+      expect(wst(L1, 'start', undefined)).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+      expect(wst(L1, 'start', null)).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+    });
+    it('zajęty wiek zajmuje Włączenie albo Zakończenie (nie Kontynuacja) — tekst ogólny z wiekiem', () => {
+      const LW = zamroz([pk('zm-w1', 'start', 13, 5, 47.6, 160.4, 1.4)]);
+      expect(wst(LW, 'start', [])).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+      const LZ = zamroz([pk('zm-w2', 'start', 10, 0, 30, 140, 1.0), pk('zm-z1', 'end', 13, 5, 47.6, 160.4, 1.4)]);
+      expect(wst(LZ, 'start', [])).toEqual(odm(ZAJETY_WIEK('13 l. 5 mies.')));
+    });
   });
   it('rodzaj według wieku punktu (W3–W8): reguła kursów VildaGhPunkty dosłownie', () => {
     expect(wsteczny('6', '6', 'start')).toEqual({ ok: false, kod: 'rodzaj', komunikat: A.KOMUNIKATY.drugieWlaczenie, pola: ['typ'] });
@@ -1042,7 +1098,7 @@ describe('rata 3 — ocenEdycji (reguła zmiany 2026-12-02, sekcja 5.3)', () => 
     expect(L).toEqual(kopia);
   });
   it('E3–E5: zmiana wieku na zajęty miesiąc — odmowa; na wolny — zgoda; „8 l. 21 mies.” = 9;9 — bez sprawdzania miesiąca', () => {
-    expect(edycja(L10, 'r1-7', { lata: '9', miesiace: '3' })).toEqual({ ok: false, kod: 'zajety-miesiac', komunikat: ZAJETY_MIESIAC, pola: ['lata', 'miesiace'] });
+    expect(edycja(L10, 'r1-7', { lata: '9', miesiace: '3' })).toEqual({ ok: false, kod: 'zajety-miesiac', komunikat: ZAJETY_WIEK('9 l. 3 mies.'), pola: ['lata', 'miesiace'] });
     expect(edycja(L10, 'r1-7', { lata: '9', miesiace: '8' }).punkt).toMatchObject({ ageYears: 9, ageMonths: 8 });
     expect(edycja(L10, 'r1-7', { lata: '8', miesiace: '21', wzrost: '129,2' }).punkt).toMatchObject({ ageYears: 9, ageMonths: 9, height: 129.2 });
   });
@@ -1457,7 +1513,7 @@ describe('rata 3 — zbudujPoprawke (kanał „poprawka”: operacja liczona na 
   it('odmowa oceny przechodzi bez zmian (kształt { ok:false, kod, komunikat, pola }); nieznana operacja — odmowa „operacja”', () => {
     const zajety = wstecznyOp('7', '0');
     expect(M.zbudujPoprawke(rowA, PID_A, zajety)).toEqual(M.ocenWstecznego(LA, zajety.pomiar, zajety.wybor));
-    expect(M.zbudujPoprawke(rowA, PID_A, zajety)).toEqual({ ok: false, kod: 'zajety-miesiac', komunikat: ZAJETY_MIESIAC, pola: ['lata', 'miesiace'] });
+    expect(M.zbudujPoprawke(rowA, PID_A, zajety)).toEqual({ ok: false, kod: 'zajety-miesiac', komunikat: ZAJETY_WIEK('7 l. 0 mies.'), pola: ['lata', 'miesiace'] });
     expect(M.zbudujPoprawke(rowA, PID_A, { ...usuniecie(LA, 'r1-7'), odcisk: M.odciskPunktu({ ...LA[6], height: 130 }) })).toEqual({ ok: false,
       kod: 'punkt-zmieniony', komunikat: 'Nie usunięto: ten punkt zmienił się od otwarcia okna. Zamknij okno i otwórz edycję ponownie.', pola: [] });
     expect(M.zbudujPoprawke(rowA, PID_A, { ...edycjaOp(LA, 'r1-3', { wzrost: '120,4' }), odcisk: 'fikc-inny' }))
@@ -1558,9 +1614,10 @@ const op = {
   wsteczny: (lata, miesiace, wzrost, masa, wybor = {}) => ({ rodzaj: 'wsteczny', pomiar: M.pomiarZPol(pola(lata, miesiace, wzrost, masa)),
     wybor: { typ: 'continue', ...SNP, podawana: '0,9', ...wybor } }),
 };
-const KOLIZJA_HISTORIA = (h, m) => `W tym miesiącu wieku jest już pomiar ${h} cm, ${m} kg. Wybierz go z historii pomiarów albo zmień wiek.`;
-const KOLIZJA_WPISZ = (h, m) => `W tym miesiącu wieku jest już pomiar ${h} cm, ${m} kg. Wpisz te same wartości albo zmień wiek.`;
-const KOLIZJA_ROZNE = (h1, m1, h2, m2) => `W tym miesiącu wieku są już różne pomiary: ${h1} cm, ${m1} kg oraz ${h2} cm, ${m2} kg. Zmień wiek.`;
+// WK6 w. 5–7 (decyzja właściciela 2026-12-11): konkretny wiek zamiast „w tym miesiącu wieku”.
+const KOLIZJA_HISTORIA = (w, h, m) => `W wieku ${w} pacjent ma już pomiar ${h} cm, ${m} kg. Wybierz go z historii pomiarów albo zmień wiek.`;
+const KOLIZJA_WPISZ = (w, h, m) => `W wieku ${w} pacjent ma już pomiar ${h} cm, ${m} kg. Wpisz te same wartości albo zmień wiek.`;
+const KOLIZJA_ROZNE = (w, h1, m1, h2, m2) => `W wieku ${w} pacjent ma już dwa różne pomiary: ${h1} cm, ${m1} kg oraz ${h2} cm, ${m2} kg. Zmień wiek.`;
 const POLA_KOLIZJI = ['lata', 'miesiace', 'wzrost', 'masa'];
 
 describe('10 A — kopia pomiaru punktu (kopiaPunktu, prawdziwyPomiar)', () => {
@@ -1630,7 +1687,7 @@ describe('10 A — kopia pomiaru punktu (kopiaPunktu, prawdziwyPomiar)', () => {
     expect(M.planKopii(wiersze, { stary: PW, nowy: null, prawdziwy: M.prawdziwyPomiar(PW, dane) })).toEqual([]);
     // 12 A: w 13;5 są dwa różne pomiary (V1 160,4 z listy i formularz 160,9) — źródło (a) bez wierszy okna.
     expect(M.kolizjaPomiaru([LU[0]], M.pomiarZPol(pola('13', '5', '160,9', '47,6')), { rodzaj: 'wsteczny', id: null, dane }))
-      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('160,4', '47,6', '160,9', '47,6'), pola: POLA_KOLIZJI });
+      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('13 l. 5 mies.', '160,4', '47,6', '160,9', '47,6'), pola: POLA_KOLIZJI });
     // Wiersz bez pola zrodla (np. z innego wywołania) — jak dotąd: zrodlo i visitId.
     expect(M.prawdziwyPomiar(PW, { ...dane, historia: [{ zrodlo: 'wizyta', visitId: 'fikc-v2', wiekMies: 161, wzrost: 160.4, masa: 47.6 }] })).toBe(false);
   });
@@ -1803,9 +1860,9 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
   const pm = (lata, miesiace, wzrost, masa) => M.pomiarZPol(pola(lata, miesiace, wzrost, masa));
   const wst = (lata, miesiace, wzrost, masa, dane = daneLU()) => M.kolizjaPomiaru(LU, pm(lata, miesiace, wzrost, masa), { rodzaj: 'wsteczny', id: null, dane });
   it('punkt wsteczny: inny pomiar z listy historii — tekst zatwierdzony; ten sam ±0,05 — bez odmowy; miesiąc bez pomiaru — bez odmowy', () => {
-    expect(wst('10', '0', '140,0', '33,0')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI });
-    expect(wst('10', '0', '141,0', '32,9')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI });
-    expect(wst('13', '5', '161,0', '47,6')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('160,4', '47,6'), pola: POLA_KOLIZJI });
+    expect(wst('10', '0', '140,0', '33,0')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('10 l. 0 mies.', '141,0', '33,0'), pola: POLA_KOLIZJI });
+    expect(wst('10', '0', '141,0', '32,9')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('10 l. 0 mies.', '141,0', '33,0'), pola: POLA_KOLIZJI });
+    expect(wst('13', '5', '161,0', '47,6')).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('13 l. 5 mies.', '160,4', '47,6'), pola: POLA_KOLIZJI });
     expect(wst('10', '0', '141,05', '32,95')).toBeNull();
     expect(wst('10', '0', '141,0', '33,0')).toBeNull();
     expect(wst('9', '6', '133,0', '28,0')).toBeNull();
@@ -1814,18 +1871,18 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
   it('punkt wsteczny: inny ręczny wiersz wzrastania spoza listy (intake.history, growthBasic) — wariant „Wpisz te same wartości…”', () => {
     const reczny = { ageMonths: 90, ageYears: 7.5, height: 119, weight: 22 };
     const dane = daneLU(rowLU, LU, [reczny]);
-    expect(wst('7', '6', '120,0', '22,0', dane)).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('119,0', '22,0'), pola: POLA_KOLIZJI });
+    expect(wst('7', '6', '120,0', '22,0', dane)).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('7 l. 6 mies.', '119,0', '22,0'), pola: POLA_KOLIZJI });
     expect(wst('7', '6', '119,0', '22,0', dane)).toBeNull();
     // Wiersz bez wzrostu albo masy nie jest pomiarem do porównania.
     expect(wst('7', '6', '120,0', '22,0', daneLU(rowLU, LU, [{ ageMonths: 90, height: '', weight: 22 }]))).toBeNull();
     // Ten sam kolidujący pomiar na liście i w wierszu spoza listy (±0,05) — w tekście pomiar z listy.
     const tenSam = daneLU(rowLU, LU, [{ ageMonths: 120, height: 141.03, weight: 33 }]);
-    expect(wst('10', '0', '140,0', '33,0', tenSam).komunikat).toBe(KOLIZJA_HISTORIA('141,0', '33,0'));
+    expect(wst('10', '0', '140,0', '33,0', tenSam).komunikat).toBe(KOLIZJA_HISTORIA('10 l. 0 mies.', '141,0', '33,0'));
     // Dwa RÓŻNE pomiary w miesiącu (lista 141/33, wiersz spoza listy 139/33): każda wartość koliduje z którymś — wariant
     // „różne pomiary … Zmień wiek.” (pomiar z listy pierwszy), także dla wartości równej jednemu z nich (bez pętli
     // „Wybierz go z historii” ↔ drugi pomiar).
     const obie = daneLU(rowLU, LU, [{ ageMonths: 120, height: 139, weight: 33 }]);
-    const ROZNE = { kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('141,0', '33,0', '139,0', '33,0'), pola: POLA_KOLIZJI };
+    const ROZNE = { kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('10 l. 0 mies.', '141,0', '33,0', '139,0', '33,0'), pola: POLA_KOLIZJI };
     expect(wst('10', '0', '140,0', '33,0', obie)).toEqual(ROZNE);
     expect(wst('10', '0', '141,0', '33,0', obie)).toEqual(ROZNE);
     expect(wst('10', '0', '139,0', '33,0', obie)).toEqual(ROZNE);
@@ -1839,7 +1896,7 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
     expect(historia.filter((k) => k.wiekMies === 144).map((k) => k.tekst))
       .toEqual(['17.06.2025 · 12 l. 0 mies. · 152,4 cm · 39,5 kg', '12 l. 0 mies. · 153,0 cm · 40,0 kg']);
     const dane = { ...daneLU(), historia };
-    const ROZNE = { kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('152,4', '39,5', '153,0', '40,0'), pola: POLA_KOLIZJI };
+    const ROZNE = { kod: 'kolizja-pomiaru', komunikat: KOLIZJA_ROZNE('12 l. 0 mies.', '152,4', '39,5', '153,0', '40,0'), pola: POLA_KOLIZJI };
     expect(wst('12', '0', '153,0', '40,0', dane)).toEqual(ROZNE);
     expect(wst('12', '0', '152,4', '39,5', dane)).toEqual(ROZNE);
     expect(wst('12', '0', '150,0', '39,0', dane)).toEqual(ROZNE);
@@ -1853,11 +1910,11 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
       return M.kolizjaPomiaru(LU, M.pomiarZPol({ ...d, ...zmiany }), { rodzaj: 'edycja', id: 'lu-3', dane });
     };
     expect(ed({ wzrost: '143,7', masa: '34,6' })).toBeNull();
-    expect(ed({ lata: '10', miesiace: '0', wzrost: '140,0' })).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('141,0', '33,0'), pola: POLA_KOLIZJI });
+    expect(ed({ lata: '10', miesiace: '0', wzrost: '140,0' })).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('10 l. 0 mies.', '141,0', '33,0'), pola: POLA_KOLIZJI });
     expect(ed({ lata: '10', miesiace: '0', wzrost: '141,0' })).toBeNull();
     // Inny pomiar w miesiącu punktu: zmiana wzrostu — odmowa; bez zmiany miesiąca, wzrostu i masy (np. dawka) — bez sprawdzenia.
     const zInnym = daneLU(rowLU, LU, [{ ageMonths: 135, height: 141, weight: 32 }]);
-    expect(ed({ wzrost: '143,7' }, zInnym)).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('141,0', '32,0'), pola: POLA_KOLIZJI });
+    expect(ed({ wzrost: '143,7' }, zInnym)).toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('11 l. 3 mies.', '141,0', '32,0'), pola: POLA_KOLIZJI });
     expect(ed({}, zInnym)).toBeNull();
     expect(ed({ podawana: '1,2' }, zInnym)).toBeNull();
   });
@@ -1866,7 +1923,7 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
     const rowW = zamroz(wiersz(PID_A, 'fikc-lu-wizyta', 2, payloadLU(LW)));
     const p = LW[4], d = M.domyslneEdycji(p, LW);
     expect(M.kolizjaPomiaru(LW, M.pomiarZPol({ ...d, wzrost: '161,2' }), { rodzaj: 'edycja', id: 'lu-w', dane: daneLU(rowW, LW) }))
-      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('160,4', '47,6'), pola: POLA_KOLIZJI });
+      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('13 l. 5 mies.', '160,4', '47,6'), pola: POLA_KOLIZJI });
   });
   it('kanał „wizyta”: zapisany wiersz otwartej wizyty pominięty, zamiast niego pomiar z formularza; bez danych — bez sprawdzenia', () => {
     const dane = { ...daneLU(), pominWizyte: 'fikc-lu-wizyta', wiersze: [] };
@@ -1874,7 +1931,7 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
     expect(wst('13', '5', '161,0', '47,6', dane)).toBeNull();
     const otwarta = M.pomiarZSnapshotu({ user: { age: 13, ageMonths: 5, height: 161.2, weight: 48.3 } });
     expect(wst('13', '5', '161,0', '47,6', { ...dane, pomiarOtwartej: otwarta }))
-      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('161,2', '48,3'), pola: POLA_KOLIZJI });
+      .toEqual({ kod: 'kolizja-pomiaru', komunikat: KOLIZJA_WPISZ('13 l. 5 mies.', '161,2', '48,3'), pola: POLA_KOLIZJI });
     expect(wst('13', '5', '161,2', '48,3', { ...dane, pomiarOtwartej: otwarta })).toBeNull();
     expect(M.kolizjaPomiaru(LU, pm('13', '5', '161,0', '47,6'), { rodzaj: 'wsteczny', id: null, dane: undefined })).toBeNull();
     expect(M.kolizjaPomiaru(LU, pm('10', '0', '140,0', '33,0'), { rodzaj: 'wsteczny', id: null })).toBeNull();
@@ -1885,7 +1942,7 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
     const ow = (lata, miesiace, wzrost, wybor = {}) => M.ocenWstecznego(LU, pm(lata, miesiace, wzrost, '33,0'), { typ: 'continue', ...SNP, podawana: '0,9', ...wybor }, dane);
     expect(ow('11', '3', '140,0')).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
     expect(ow('10', '0', '')).toMatchObject({ ok: false, kod: 'wartosci' });
-    const KOL = { ok: false, kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI };
+    const KOL = { ok: false, kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('10 l. 0 mies.', '141,0', '33,0'), pola: POLA_KOLIZJI };
     expect(ow('10', '0', '140,0')).toEqual(KOL);
     expect(ow('10', '0', '140,0', { program: '' })).toEqual(KOL);
     expect(ow('10', '0', '140,0', { typ: 'start' })).toEqual(KOL);
@@ -1897,21 +1954,21 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
       return M.ocenEdycji(LU, 'lu-3', M.odciskPunktu(p), M.pomiarZPol({ ...d, ...zmiany }), { ...d, ...wybor }, dane);
     };
     expect(oe({ lata: '12', miesiace: '3' })).toMatchObject({ ok: false, kod: 'zajety-miesiac' });
-    expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' })).toEqual({ ...KOL, komunikat: KOLIZJA_WPISZ('141,0', '33,0') });
-    expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' }, { typ: 'start' })).toEqual({ ...KOL, komunikat: KOLIZJA_WPISZ('141,0', '33,0') });
+    expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' })).toEqual({ ...KOL, komunikat: KOLIZJA_WPISZ('10 l. 0 mies.', '141,0', '33,0') });
+    expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' }, { typ: 'start' })).toEqual({ ...KOL, komunikat: KOLIZJA_WPISZ('10 l. 0 mies.', '141,0', '33,0') });
     // Edycja: program i preparat sprawdzane tuż po „bez zmian” — przed kolizją (inaczej niż w punkcie wstecznym, K9′).
     expect(oe({ lata: '10', miesiace: '0', wzrost: '140,0' }, { program: '' })).toMatchObject({ ok: false, kod: 'program', pola: ['program', 'preparat'] });
     expect(oe({ wzrost: '143,7', masa: '34,6' })).toMatchObject({ ok: true, punkt: { id: 'lu-3', height: 143.7, weight: 34.6 } });
   });
   it('zbudujPoprawke: kontekst z opcje.wizyty (bez nich — sam wiersz najnowszej wizyty); odmowa przechodzi bez ładunku', () => {
-    const KOL = { ok: false, kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('141,0', '33,0'), pola: POLA_KOLIZJI };
+    const KOL = { ok: false, kod: 'kolizja-pomiaru', komunikat: KOLIZJA_HISTORIA('10 l. 0 mies.', '141,0', '33,0'), pola: POLA_KOLIZJI };
     expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('10', '0', '140,0', '33,0'), { przed: LU, wizyty: [rowLU] })).toEqual(KOL);
     expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('10', '0', '140,0', '33,0'))).toEqual(KOL);
     // Starsza wizyta (inny pomiar 9 l. 6 mies.) w opcje.wizyty — też źródło listy historii.
     const starsza = zamroz(wiersz(PID_A, 'fikc-lu-starsza', 1, { ...payloadLU(LU.slice(0, 1)), user: { age: 9, ageMonths: 6, height: 133, weight: 28 },
       advanced: { data: { measurements: [] } } }, { clinicalDateISO: '2025-06-17' }));
     expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('9', '6', '134,0', '28,0'), { wizyty: [rowLU, starsza] }))
-      .toEqual({ ...KOL, komunikat: KOLIZJA_HISTORIA('133,0', '28,0') });
+      .toEqual({ ...KOL, komunikat: KOLIZJA_HISTORIA('9 l. 6 mies.', '133,0', '28,0') });
     expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('9', '6', '134,0', '28,0')).ok).toBe(true);
     expect(M.zbudujPoprawke(rowLU, PID_A, op.wsteczny('9', '6', '133,0', '28,0'), { wizyty: [rowLU, starsza] }).ok).toBe(true);
     // Wiersz obcego pacjenta w opcje.wizyty nie jest źródłem.
@@ -1949,13 +2006,13 @@ describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzj
   const Z = (zrodlo, visitId) => ({ zrodlo, visitId });
   const OCZEKIWANE = [
     { zrodlo: 'wizyta', visitId: 'fikc-a2', zrodla: [Z('wizyta', 'fikc-a2'), Z('karta', 'fikc-a2')], dataISO: '2026-06-17', wiekMies: 117, wzrost: 129, masa: 26.4, wiekKostny: 8.5, zajety: true,
-      powod: ZAJETY_MIESIAC, tekst: '17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg',
+      powod: ZAJETY_WIEK('9 l. 9 mies.'), tekst: '17.06.2026 · 9 l. 9 mies. · 129,0 cm · 26,4 kg',
       pola: { lata: '9', miesiace: '9', wzrost: '129,0', masa: '26,4', wiekKostny: '8,5' } },
     { zrodlo: 'wizyta', visitId: 'fikc-a1', zrodla: [Z('wizyta', 'fikc-a1')], dataISO: '2025-12-17', wiekMies: 111, wzrost: 125.9, masa: 25.1, wiekKostny: null, zajety: true,
-      powod: ZAJETY_MIESIAC, tekst: '17.12.2025 · 9 l. 3 mies. · 125,9 cm · 25,1 kg',
+      powod: ZAJETY_WIEK('9 l. 3 mies.'), tekst: '17.12.2025 · 9 l. 3 mies. · 125,9 cm · 25,1 kg',
       pola: { lata: '9', miesiace: '3', wzrost: '125,9', masa: '25,1', wiekKostny: '' } },
     { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: null, wiekMies: 111, wzrost: 126, masa: 25, wiekKostny: null, zajety: true,
-      powod: ZAJETY_MIESIAC, tekst: '9 l. 3 mies. · 126,0 cm · 25,0 kg', pola: { lata: '9', miesiace: '3', wzrost: '126,0', masa: '25,0', wiekKostny: '' } },
+      powod: ZAJETY_WIEK('9 l. 3 mies.'), tekst: '9 l. 3 mies. · 126,0 cm · 25,0 kg', pola: { lata: '9', miesiace: '3', wzrost: '126,0', masa: '25,0', wiekKostny: '' } },
     { zrodlo: 'wizyta', visitId: 'fikc-a0', zrodla: [Z('wizyta', 'fikc-a0'), Z('karta', 'fikc-a2')], dataISO: '2025-06-17', wiekMies: 102, wzrost: 123.5, masa: 24.1, wiekKostny: null, zajety: false,
       powod: null, tekst: '17.06.2025 · 8 l. 6 mies. · 123,5 cm · 24,1 kg', pola: { lata: '8', miesiace: '6', wzrost: '123,5', masa: '24,1', wiekKostny: '' } },
     { zrodlo: 'karta', visitId: 'fikc-a2', zrodla: [Z('karta', 'fikc-a2')], dataISO: '2025-03-17', wiekMies: 87, wzrost: 118.9, masa: 20.6, wiekKostny: 6.5, zajety: false,
@@ -2125,6 +2182,10 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(cialo('zapiszKanalemWizyty')).toContain("op = operacjaOkna(o, rodzaj);");
     expect(cialo('zapiszKanalemWizyty')).toMatch(/op\.dane = dane;\n[\s\S]*?\n    var r = ocenOperacji\(L, op, 'wizyta'\);/);
     expect(cialo('zapiszKanalemPoprawki')).toContain("ocenOperacji(przed, op, 'poprawka')");
+    // ZM 2: lista punktów z wcześniejszych wizyt (podpowiedź „z tej / z wcześniejszej wizyty”) — w obu kanałach, przy dodaniu.
+    expect(ile(zrodlo, "rodzaj === 'wsteczny') return ocenWstecznego(L, op.pomiar, op.wybor, op.dane, op.wczesniejsze);")).toBe(1);
+    expect(cialo('zapiszKanalemWizyty')).toContain("if (rodzaj === 'wsteczny' && o.dane && o.dane.stan === 'ok') op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L);");
+    expect(cialo('zapiszKanalemPoprawki')).toMatch(/if \(rodzaj === 'wsteczny' && o\.dane && o\.dane\.stan === 'ok'\) op\.wczesniejsze = wczesniejszePunkty\(/);
     expect(ile(zrodlo, "'dodano' : (rodzaj === 'edycja' ? 'zmieniono' : (rodzaj === 'uniewaznienie' ? 'uniewazniono' : 'usunieto'))")).toBe(1);
     // Krok 3: unieważnienie tylko w kanale „wizyta” — ocenUniewaznienia (lista „po” jak po usunięciu).
     expect(ile(zrodlo, "op.rodzaj === 'uniewaznienie' && kanal === 'wizyta') return ocenUniewaznienia(")).toBe(1);

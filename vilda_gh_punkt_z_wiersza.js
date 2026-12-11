@@ -45,7 +45,9 @@
   var TEKSTY = Object.freeze({
     przycisk: '＋ Zapisz jako punkt leczenia GH',
     niekompletny: 'Uzupełnij wiek, wzrost i masę w tym wierszu.',
-    zajetyMiesiac: 'W tym miesiącu wieku jest już punkt leczenia GH.',
+    // Jeden punkt na wiek w latach i miesiącach (decyzja 4). Brzmienie z konkretnym wiekiem zamiast „w tym miesiącu wieku”
+    // (decyzja właściciela 2026-12-11, makieta etapu 4c, WK6 wiersz 3) — ten sam tekst w Karcie i w DocPro.
+    zajetyMiesiac: function (wiekM) { return 'W wieku ' + wiekTekstMies(wiekM) + ' pacjent ma już punkt leczenia GH.'; },
     naglowek: 'Nowy punkt leczenia GH z tego pomiaru',
     rodzaj: 'Rodzaj wizyty',
     zajety: { start: 'Jest już punkt Włączenia leczenia.', end: 'Jest już punkt Zakończenia leczenia.' },
@@ -87,6 +89,11 @@
 
   function wiekTekst(lata, miesiace) {
     return lata + ' l. ' + miesiace + ' mies.';
+  }
+  // Wiek w miesiącach (liczba całkowita > 0) jako „13 l. 5 mies.”, jak w liście punktów.
+  function wiekTekstMies(wiekM) {
+    var m = Math.round(Number(wiekM) || 0);
+    return wiekTekst(Math.floor(m / 12), m % 12);
   }
 
   // Wartości pól wiersza (napisy, jak w polach) → liczby i czy pomiar jest kompletny (wiek > 0, wzrost i masa > 0).
@@ -145,7 +152,7 @@
     }
     if (!pomiar.kompletny) return { widoczny: true, aktywny: false, powod: TEKSTY.niekompletny };
     if (zajetyMiesiac(L, pomiar.wiekMies)) {
-      return { widoczny: true, aktywny: false, powod: TEKSTY.zajetyMiesiac };
+      return { widoczny: true, aktywny: false, powod: TEKSTY.zajetyMiesiac(pomiar.wiekMies) };
     }
     if (rodzaje && !RODZAJE.some(function (t) { return rodzaje[t] && rodzaje[t].ok; })) {
       return { widoczny: true, aktywny: false, powod: TEKSTY.przerwa };

@@ -24,11 +24,14 @@ const DAWNE_ID_KARTY = 'const point = {\n        id: String(Date.now() + Math.ra
 const DAWNE_ID_WSTECZNEGO = 'pointsApi.punkt(String(Date.now() + Math.random()), fields.pola)';
 
 // Cztery nowe punkty na przemian: Włączenie z karty, Kontynuacja wsteczna, Kontynuacja z karty, Kontynuacja wsteczna.
+// Kontynuacja z karty w innym wieku niż Włączenie (11 l. 3 mies.): od ZM 5 (2026-12-11) jeden punkt na wiek w latach
+// i miesiącach — drugi punkt z karty w tym samym wieku (10 l. 3 mies. atrapy) monitor odrzuca.
+const KARTA_KONTYNUACJI = { age: '11' };
 function czteryPunkty(opcje = {}) {
   const atrapa = utworzAtrapeMonitoraGh({ ghTherapyCalc: KARTA, ...opcje });
   atrapa.dodajZKarty('start');
   atrapa.dodajWsteczny(WSTECZNY);
-  atrapa.dodajZKarty('continue');
+  atrapa.dodajZKarty('continue', KARTA_KONTYNUACJI);
   atrapa.dodajWsteczny({ ...WSTECZNY, ghRetroAge: '10', ghRetroAgeMonths: '0' });
   return atrapa;
 }
@@ -62,7 +65,7 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
     atrapa.dodajZKarty('start');
     expect(wydane).toEqual([idDeterministyczne(0)]);
     atrapa.dodajWsteczny(WSTECZNY);
-    atrapa.dodajZKarty('continue');
+    atrapa.dodajZKarty('continue', KARTA_KONTYNUACJI);
     atrapa.dodajWsteczny({ ...WSTECZNY, ghRetroAge: '10', ghRetroAgeMonths: '0' });
 
     expect(wydane).toEqual([0, 1, 2, 3].map(idDeterministyczne));

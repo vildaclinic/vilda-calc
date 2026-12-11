@@ -154,8 +154,9 @@ const dopiszWierszHistorii = (frame, id, wiersz) => frame.evaluate(async ({ pati
     { expectedVisit: { visitId: row.visitId, revision: row.rev, isCurrent: () => true } });
 }, { patientId: id, wiersz });
 
-const TEKST_HISTORIA = (h, m) => `W tym miesiącu wieku jest już pomiar ${h} cm, ${m} kg. Wybierz go z historii pomiarów albo zmień wiek.`;
-const TEKST_WPISZ = (h, m) => `W tym miesiącu wieku jest już pomiar ${h} cm, ${m} kg. Wpisz te same wartości albo zmień wiek.`;
+// WK6 w. 5–6 (decyzja właściciela 2026-12-11): konkretny wiek zamiast „w tym miesiącu wieku”.
+const TEKST_HISTORIA = (w, h, m) => `W wieku ${w} pacjent ma już pomiar ${h} cm, ${m} kg. Wybierz go z historii pomiarów albo zmień wiek.`;
+const TEKST_WPISZ = (w, h, m) => `W wieku ${w} pacjent ma już pomiar ${h} cm, ${m} kg. Wpisz te same wartości albo zmień wiek.`;
 const ZDANIE_KOPII = 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie też z historii pomiarów.';
 
 for (const kanal of ['nowa', 'edycja', 'odczyt']) {
@@ -237,7 +238,7 @@ for (const kanal of ['odczyt', 'nowa']) {
     const dialog = await openRetro(frame);
     await fill(dialog, { lata: '13', miesiace: '0', wzrost: '157,0', masa: '45,0', dawka: '1,2' });
     await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
-    await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(TEKST_HISTORIA('158,0', '46,0'));
+    await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(TEKST_HISTORIA('13 l. 0 mies.', '158,0', '46,0'));
     expect(await dialog.evaluate(n => [...n.querySelectorAll('[data-gh-field][aria-invalid="true"]')].map(f => f.dataset.ghField)))
       .toEqual(['lata', 'miesiace', 'wzrost', 'masa']);
     await expect(frame.locator(DIALOG)).toHaveCount(1);
@@ -270,7 +271,7 @@ for (const kanal of ['odczyt', 'nowa']) {
     const dialog = await openRetro(frame);
     await fill(dialog, { lata: '11', miesiace: '9', wzrost: '146,0', masa: '36,0', dawka: '1,0' });
     await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
-    await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(TEKST_WPISZ('145,0', '35,0'));
+    await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(TEKST_WPISZ('11 l. 9 mies.', '145,0', '35,0'));
     // Te same wartości (±0,05) — ten sam pomiar: zapis.
     await fill(dialog, { wzrost: '145,04', masa: '35,0' });
     await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
@@ -287,7 +288,7 @@ for (const kanal of ['edycja', 'odczyt']) {
     const dialog = await openEdit(frame, 'fikc-lu-5');
     await fill(dialog, { wzrost: '158,5' });
     await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(TEKST_WPISZ('158,0', '46,0'));
+    await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(TEKST_WPISZ('13 l. 0 mies.', '158,0', '46,0'));
     expect(await dialog.evaluate(n => [...n.querySelectorAll('[data-gh-field][aria-invalid="true"]')].map(f => f.dataset.ghField)))
       .toEqual(['lata', 'miesiace', 'wzrost', 'masa']);
     await expect(frame.locator(DIALOG)).toHaveCount(1);
@@ -380,7 +381,7 @@ test('12 A (j), nowa: w miesiącu wieku pomiar zapisanej wizyty i inny pomiar w 
   // Nowa wizyta w tym samym miesiącu wieku (13;5) z innym pomiarem niż zapisana wizyta (160,4 cm, 47,6 kg).
   await newVisit(frame, id, '161.2', '48.3');
   await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeEnabled({ timeout: 20_000 });
-  const ROZNE = 'W tym miesiącu wieku są już różne pomiary: 160,4 cm, 47,6 kg oraz 161,2 cm, 48,3 kg. Zmień wiek.';
+  const ROZNE = 'W wieku 13 l. 5 mies. pacjent ma już dwa różne pomiary: 160,4 cm, 47,6 kg oraz 161,2 cm, 48,3 kg. Zmień wiek.';
   const dialog = await openRetro(frame);
   await fill(dialog, { lata: '13', miesiace: '5', wzrost: '161,0', masa: '47,6', dawka: '1,2' });
   await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();

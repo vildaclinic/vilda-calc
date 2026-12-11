@@ -72,6 +72,11 @@
     startOpisZKontynuacja: 'Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.',
     kontynuuj: 'Kontynuuj leczenie z tej wizyty',
     kontynuacjaPierwsza: 'Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.',
+    // ZM 1 (decyzja właściciela 2026-12-11, makieta etapu 4c, WK2 i WK6 w. 1): dopisek do kontynuacjaPierwsza z wiekiem
+    // pomiaru tej wizyty — jeden punkt na wiek, więc Włączenie w tym samym wieku to „Włącz leczenie z tej wizyty”.
+    kontynuacjaTenSamWiek: function (wiek) {
+      return 'Jeśli leczenie włączono, gdy pacjent miał ' + wiek + ', czyli tyle samo co w tej wizycie, zamknij okno i wybierz „Włącz leczenie z tej wizyty”, a dawkę z innego ośrodka zapisz w notatce.';
+    },
     kursBezWlaczenia: 'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.',
     najnowsze: 'najnowsze na górze',
     pokazWszystkie: 'pokaż wszystkie',
@@ -98,7 +103,14 @@
     zajety: 'Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.',
     // V (decyzja właściciela 2026-12-10, makieta V3 p. 3): miesiąc wieku zajęty przez punkt dodany wcześniej (albo
     // powiązanie z wizytą nieznane) — przycisk „Dodaj punkt z tej wizyty” nieaktywny z tym powodem.
-    zajetyWczesniej: 'W tym miesiącu wieku jest już punkt leczenia — jeden punkt na miesiąc.',
+    // Brzmienie z konkretnym wiekiem (decyzja właściciela 2026-12-11, WK6 w. 4).
+    zajetyWczesniej: function (wiek) { return 'W wieku ' + wiek + ' pacjent ma już punkt leczenia GH z wcześniejszej wizyty.'; },
+    // ZM 2 (decyzja właściciela 2026-12-11, WK2 i WK6 w. 2): „Dodaj punkt wsteczny” z rodzajem Włączenie w wieku Kontynuacji,
+    // która jest pierwszym punktem kursu — tylko w tym przypadku zmiana rodzaju tej Kontynuacji („Edytuj”) pomaga.
+    zajetyKontynuacja: function (wiek, zTejWizyty) {
+      return 'W wieku ' + wiek + ' pacjent ma już Kontynuację ' + (zTejWizyty ? 'z tej wizyty' : 'z wcześniejszej wizyty')
+        + '. Jeśli leczenie włączono w tym wieku, zmień ją na Włączenie: Edytuj › Rodzaj punktu.';
+    },
     pomiarRozny: 'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.',
     zamknietoZmiana: 'Formularz punktu zamknięto, bo zmieniła się wizyta. Nic nie zapisano.',
     // Okno.
@@ -202,12 +214,13 @@
     // Decyzja właściciela 2026-12-04, 12 A: punkt w miesiącu wieku z innym pomiarem. Okno punktu wstecznego, pomiar z listy
     // „Wybierz z historii pomiarów” — tekst zatwierdzony; pozostałe przypadki (edycja, wiersze spoza listy) — wariant
     // wykonawcy do akceptacji właściciela w PR.
-    kolizjaZHistorii: function (wzrost, masa) { return 'W tym miesiącu wieku jest już pomiar ' + wzrost + ' cm, ' + masa + ' kg. Wybierz go z historii pomiarów albo zmień wiek.'; },
-    kolizjaWpisz: function (wzrost, masa) { return 'W tym miesiącu wieku jest już pomiar ' + wzrost + ' cm, ' + masa + ' kg. Wpisz te same wartości albo zmień wiek.'; },
+    // Brzmienie z konkretnym wiekiem (decyzja właściciela 2026-12-11, WK6 w. 5–7).
+    kolizjaZHistorii: function (wiek, wzrost, masa) { return 'W wieku ' + wiek + ' pacjent ma już pomiar ' + wzrost + ' cm, ' + masa + ' kg. Wybierz go z historii pomiarów albo zmień wiek.'; },
+    kolizjaWpisz: function (wiek, wzrost, masa) { return 'W wieku ' + wiek + ' pacjent ma już pomiar ' + wzrost + ' cm, ' + masa + ' kg. Wpisz te same wartości albo zmień wiek.'; },
     // 12 A: w miesiącu wieku są już co najmniej dwa różne pomiary — żaden wybór wartości nie usunie odmowy (wybór jednego
     // koliduje z drugim), zostaje zmiana wieku. Wariant wykonawcy do akceptacji właściciela w PR.
-    kolizjaRozne: function (wzrost1, masa1, wzrost2, masa2) {
-      return 'W tym miesiącu wieku są już różne pomiary: ' + wzrost1 + ' cm, ' + masa1 + ' kg oraz ' + wzrost2 + ' cm, ' + masa2 + ' kg. Zmień wiek.';
+    kolizjaRozne: function (wiek, wzrost1, masa1, wzrost2, masa2) {
+      return 'W wieku ' + wiek + ' pacjent ma już dwa różne pomiary: ' + wzrost1 + ' cm, ' + masa1 + ' kg oraz ' + wzrost2 + ' cm, ' + masa2 + ' kg. Zmień wiek.';
     },
     // Wartości punktu spoza danych programów (RW-12) i dawka edycji przy innym schemacie (T19).
     zapisanyWPunkcie: function (wartosc) { return wartosc + ' (zapisany w punkcie)'; },
@@ -701,7 +714,8 @@
     if (z.Z.zajetyMiesiac(L, pm.wiekMies)) {
       // V (makieta V3 p. 3): „Ta wizyta ma już punkt…” tylko, gdy miesiąc zajmuje punkt dodany w tej wizycie (we.taWizyta).
       wynik.zajety = true;
-      return stop(10, we.taWizyta && we.taWizyta.stan === 'ok' && we.taWizyta.id != null ? TEKSTY.zajety : TEKSTY.zajetyWczesniej);
+      return stop(10, we.taWizyta && we.taWizyta.stan === 'ok' && we.taWizyta.id != null ? TEKSTY.zajety
+        : TEKSTY.zajetyWczesniej(wiekTekstM(pm.wiekMies)));
     }
     var r = rodzajeKroku1(L, pm.wiekMies);
     if (!RODZAJE.some(function (t) { return r[t].ok; })) return stop(11, z.Z.TEKSTY.przerwa);
@@ -1396,15 +1410,35 @@
     });
     if (rozne.length > 1) {
       return { kod: 'kolizja-pomiaru', pola: POLA_KOLIZJI.slice(),
-        komunikat: TEKSTY.kolizjaRozne(miara(rozne[0].h), miara(rozne[0].w), miara(rozne[1].h), miara(rozne[1].w)) };
+        komunikat: TEKSTY.kolizjaRozne(wiekTekstM(m), miara(rozne[0].h), miara(rozne[0].w), miara(rozne[1].h), miara(rozne[1].w)) };
     }
     var wybrany = inne.filter(naLiscie)[0] || inne[0];
     var tekst = k.rodzaj === 'wsteczny' && naLiscie(wybrany) ? TEKSTY.kolizjaZHistorii : TEKSTY.kolizjaWpisz;
-    return { kod: 'kolizja-pomiaru', komunikat: tekst(miara(wybrany.h), miara(wybrany.w)), pola: POLA_KOLIZJI.slice() };
+    return { kod: 'kolizja-pomiaru', komunikat: tekst(wiekTekstM(m), miara(wybrany.h), miara(wybrany.w)), pola: POLA_KOLIZJI.slice() };
   }
   function odmowaKolizji(lista, pm, kontekst) {
     var k = kolizjaPomiaru(lista, pm, kontekst);
     return k ? odmowaOkna(k.kod, k.komunikat, k.pola) : null;
+  }
+
+  // Odmowa „Dodaj punkt wsteczny” w wieku zajętym przez inny punkt (jeden punkt na wiek, decyzja 4). ZM 2 (decyzja właściciela
+  // 2026-12-11, makieta etapu 4c, WK2 i WK6 w. 2): wybrany rodzaj Włączenie, a wiek zajmuje jedna Kontynuacja, którą wolno
+  // zmienić na Włączenie (reguła kursów jak przy „Edytuj”: sprawdzRodzaj z pominięciem tego punktu) — podpowiedź „Edytuj ›
+  // Rodzaj punktu”, z „z tej wizyty” albo „z wcześniejszej wizyty” wg listy identyfikatorów punktów z wcześniejszych wizyt
+  // (wczesniejszePunkty). Bez tej listy (wizyty nieodczytane) i w każdym innym przypadku — tekst ogólny (ZM 3) z wiekiem.
+  function tekstZajetegoWieku(A, Z, L, wiekMies, typ, wczesniejsze) {
+    var ogolny = Z.TEKSTY.zajetyMiesiac(wiekMies);
+    if (typ !== 'start' || !Array.isArray(wczesniejsze)) return ogolny;
+    var tam = obiekty(L).filter(function (p) { return wiekM(p) === wiekMies; });
+    if (tam.length !== 1 || tam[0].type !== 'continue' || punktyOId(L, tam[0].id).length !== 1) return ogolny;
+    // Podpowiedź tylko wtedy, gdy „Edytuj › Rodzaj punktu” na Włączenie przejdzie: te same reguły co ocenEdycji
+    // (sprawdzRodzaj z pominięciem tego punktu i sprawdzZmiane listy po zmianie rodzaju).
+    var r = A.sprawdzRodzaj(L, 'start', { pomin: String(tam[0].id), wiekM: wiekMies });
+    if (!r || !r.ok) return ogolny;
+    var nowy = Object.assign({}, tam[0], { type: 'start' });
+    var rz = A.sprawdzZmiane(L, L.map(function (c) { return c === tam[0] ? nowy : c; }));
+    if (!rz || !rz.ok) return ogolny;
+    return TEKSTY.zajetyKontynuacja(wiekTekstM(wiekMies), wczesniejsze.indexOf(String(tam[0].id)) < 0);
   }
 
   // Punkt wsteczny (dodanie: tylko sprawdzRodzaj — decyzja (c) 2026-12-02). Kolejność: uszkodzone wpisy → wszystkie złe
@@ -1413,13 +1447,13 @@
   // VildaGhPunktZWiersza.przygotujPunkt (sprawdzRodzaj z wiekiem z pól → polaZPodawanej('wsteczny') →
   // punkt(noweId())) → lista „po” = lista + punkt (na końcu, jak DocPro). Wynik { ok, punkt, lista } albo odmowa
   // { ok:false, kod, komunikat, pola }.
-  function ocenWstecznego(lista, pomiar, wybor, dane) {
+  function ocenWstecznego(lista, pomiar, wybor, dane, wczesniejsze) {
     var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [];
     var n = A.uszkodzone(L).length;
     if (n) return odmowaOkna('uszkodzone', trescUszkodzonych(n, true));
     var pm = pomiarOkna(pomiar), wb = wyborOkna(wybor), zlePola = odmowaPol(pm, wb);
     if (zlePola) return zlePola;
-    if (z.Z.zajetyMiesiac(L, pm.wiekMies)) return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac, ['lata', 'miesiace']);
+    if (z.Z.zajetyMiesiac(L, pm.wiekMies)) return odmowaOkna('zajety-miesiac', tekstZajetegoWieku(A, z.Z, L, pm.wiekMies, wb.typ, wczesniejsze), ['lata', 'miesiace']);
     var kolizja = odmowaKolizji(L, pm, { rodzaj: 'wsteczny', id: null, dane: dane });
     if (kolizja) return kolizja;
     if (!wb.program || !wb.preparat) return odmowaOkna('program', TEKSTY.programPusty, ['program', 'preparat']);
@@ -1452,7 +1486,7 @@
     var zlePola = odmowaPol(pm, wb);
     if (zlePola) return zlePola;
     if (pm.wiekMies !== wiekM(p) && z.Z.zajetyMiesiac(A.usun(L, id), pm.wiekMies)) {
-      return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac, ['lata', 'miesiace']);
+      return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac(pm.wiekMies), ['lata', 'miesiace']);
     }
     var kolizja = odmowaKolizji(L, pm, { rodzaj: 'edycja', id: String(id), dane: dane });
     if (kolizja) return kolizja;
@@ -1698,7 +1732,7 @@
   // op.dane — kontekst danych reguły 12 A (kolizjaPomiaru) z kanału.
   function ocenOperacji(L, operacja, kanal) {
     var op = Object(operacja) === operacja ? operacja : {};
-    if (op.rodzaj === 'wsteczny') return ocenWstecznego(L, op.pomiar, op.wybor, op.dane);
+    if (op.rodzaj === 'wsteczny') return ocenWstecznego(L, op.pomiar, op.wybor, op.dane, op.wczesniejsze);
     if (op.rodzaj === 'edycja') return ocenEdycji(L, op.id, op.odcisk, op.pomiar, op.wybor, op.dane);
     if (op.rodzaj === 'usuniecie') return ocenUsuniecia(L, op.id, op.odcisk, { kanal: kanal, wczesniejsze: op.wczesniejsze });
     // Krok 3: unieważnienie tylko w otwartej wizycie (kanał „wizyta”) — lista „po” jak po usunięciu (ocenUniewaznienia).
@@ -1829,7 +1863,7 @@
       var tekst = [k.dataISO ? dataTekstu(k.dataISO) : null, wiekTekstM(k.wiekMies), pola.wzrost + ' cm', pola.masa + ' kg']
         .filter(function (x) { return x != null; }).join(' · ');
       return { zrodlo: k.zrodlo, visitId: k.visitId, zrodla: k.zrodla, dataISO: k.dataISO, wiekMies: k.wiekMies, wzrost: k.wzrost, masa: k.masa,
-        wiekKostny: k.wiekKostny, zajety: zajety, powod: zajety ? Z.TEKSTY.zajetyMiesiac : null, tekst: tekst, pola: pola };
+        wiekKostny: k.wiekKostny, zajety: zajety, powod: zajety ? Z.TEKSTY.zajetyMiesiac(k.wiekMies) : null, tekst: tekst, pola: pola };
     });
   }
 
@@ -4259,6 +4293,8 @@
     if (rodzaj === 'usuniecie' && DECYZJE.uniewaznianieWczesniejszych && o.dane && o.dane.stan === 'ok') {
       op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L);
     }
+    // ZM 2: „z tej wizyty” / „z wcześniejszej wizyty” w odmowie punktu wstecznego (tekstZajetegoWieku).
+    if (rodzaj === 'wsteczny' && o.dane && o.dane.stan === 'ok') op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L);
     var r = ocenOperacji(L, op, 'wizyta');
     if (!r.ok) {
       odmowaWOknie(o, r);
@@ -4396,6 +4432,8 @@
       return;
     }
     var op = operacjaOkna(o, rodzaj);
+    // ZM 2: „z tej wizyty” / „z wcześniejszej wizyty” w odmowie punktu wstecznego — gdy okno ma już odczytane wizyty.
+    if (rodzaj === 'wsteczny' && o.dane && o.dane.stan === 'ok') op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, listaPoprawki(o));
     // Ocena wstępna na liście okna (złe pola i reguły bez odczytu sejfu); zapis liczy ocenę od nowa na liście wiersza sejfu
     // (zbudujPoprawke) — punkt wsteczny dostaje wtedy nowy identyfikator, a okno przyjmuje wynik tej drugiej oceny.
     var przed = listaPoprawki(o), wstepna = ocenOperacji(przed, op, 'poprawka');
@@ -4656,7 +4694,8 @@
     var body = el('div', 'vpt-ghp-dbody');
     if (o.pierwszy && o.typ === 'continue') {
       // L 3: pierwszy punkt jako Kontynuacja — podpowiedź na górze okna, opis okna (aria-describedby).
-      var pk = el('p', 'vpt-ghp-first-hint', TEKSTY.kontynuacjaPierwsza);
+      var pk = el('p', 'vpt-ghp-first-hint', TEKSTY.kontynuacjaPierwsza
+        + (o.pm && o.pm.wiekMies > 0 ? ' ' + TEKSTY.kontynuacjaTenSamWiek(wiekTekstM(o.pm.wiekMies)) : ''));
       pk.id = 'vptGhpFirst-' + n;
       dialog.setAttribute('aria-describedby', pk.id);
       body.appendChild(pk);
@@ -5117,7 +5156,7 @@
       odmowa(o, TEKSTY.pomiarZmieniony);
       return;
     }
-    if (z.Z.zajetyMiesiac(L, pm.wiekMies)) { odmowa(o, z.Z.TEKSTY.zajetyMiesiac); return; }
+    if (z.Z.zajetyMiesiac(L, pm.wiekMies)) { odmowa(o, z.Z.TEKSTY.zajetyMiesiac(pm.wiekMies)); return; }
     var wybor = { typ: o.typ, program: o.program.value, preparat: o.preparat.value, podawana: z.Z.liczba(o.dawka.value),
       igf1: z.Z.liczba(o.igf1.value) == null ? '' : z.Z.liczba(o.igf1.value),
       dniIgf: z.Z.liczba(o.dniIgf.value) == null ? '' : z.Z.liczba(o.dniIgf.value) };

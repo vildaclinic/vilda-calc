@@ -53,9 +53,11 @@ describe('pomiarWiersza i stanPrzycisku', () => {
     expect(M.stanPrzycisku([WLACZENIE], pusty, true)).toEqual(brak);
   });
 
-  it('w tym miesiącu wieku jest już punkt — przycisk nieaktywny; inny miesiąc — aktywny', () => {
+  it('w tym samym wieku (lata i miesiące) jest już punkt — przycisk nieaktywny z wiekiem w powodzie (WK6 w. 3); inny wiek — aktywny', () => {
     expect(M.stanPrzycisku([WLACZENIE, KONTYNUACJA], M.pomiarWiersza({ ...WIERSZ, lata: '8', miesiace: '6' }), true))
-      .toEqual({ widoczny: true, aktywny: false, powod: 'W tym miesiącu wieku jest już punkt leczenia GH.' });
+      .toEqual({ widoczny: true, aktywny: false, powod: 'W wieku 8 l. 6 mies. pacjent ma już punkt leczenia GH.' });
+    expect(M.TEKSTY.zajetyMiesiac(0)).toBe('W wieku 0 l. 0 mies. pacjent ma już punkt leczenia GH.');
+    expect(M.TEKSTY.zajetyMiesiac(161)).toBe('W wieku 13 l. 5 mies. pacjent ma już punkt leczenia GH.');
     expect(M.stanPrzycisku([WLACZENIE, KONTYNUACJA], M.pomiarWiersza(WIERSZ), true)).toEqual({ widoczny: true, aktywny: true, powod: null });
   });
 });
@@ -205,7 +207,7 @@ describe('rodzajeWWieku, stanPrzycisku i przygotujPunkt — reguła kursów (P-G
     expect(M.stanPrzycisku(L, wiersz(10, 0), true, r)).toEqual({ widoczny: true, aktywny: false, powod: M.TEKSTY.przerwa });
     // Bez rodzajów (dotychczasowe wywołanie) — jak dotąd aktywny; zajęty miesiąc ma pierwszeństwo.
     expect(M.stanPrzycisku(L, wiersz(10, 0), true)).toEqual({ widoczny: true, aktywny: true, powod: null });
-    expect(M.stanPrzycisku(L, wiersz(9, 6), true, M.rodzajeWWieku(A, L, wiersz(9, 6))).powod).toBe(M.TEKSTY.zajetyMiesiac);
+    expect(M.stanPrzycisku(L, wiersz(9, 6), true, M.rodzajeWWieku(A, L, wiersz(9, 6))).powod).toBe(M.TEKSTY.zajetyMiesiac(114));
   });
 
   it('stary zapis W2 (Kontynuacja po Zakończeniu): wiersz przed pierwszym punktem kursu — Włączenie (dopisanie), domyślne Włączenie', () => {
