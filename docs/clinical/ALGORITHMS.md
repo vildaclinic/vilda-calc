@@ -49934,7 +49934,7 @@ tempo i czas bez zmian, dwa punkty i W2 jak dotąd; trzy pierwsze padają na kod
 `tests/e2e/home-gabinet-gh-karta-od-razu.spec.mjs` („decyzja 7”: pierwsze Włączenie w nowej wizycie — „Przegląd”
 i „Analiza”; pada na kodzie sprzed zmiany z „0,00”).
 
-## P-GH-PIERWSZA-KONTYNUACJA — Karta: pacjent leczony wcześniej, pierwszy punkt jako Kontynuacja (decyzje L 1–12, SW __SW__, `vilda_gh_punkty_karta.js` __KARTA__, 2026-12-11)
+## P-GH-PIERWSZA-KONTYNUACJA — Karta: pacjent leczony wcześniej, pierwszy punkt jako Kontynuacja (decyzje L 1–12, SW 1.1.740, `vilda_gh_punkty_karta.js` 11, 2026-12-11)
 
 **Decyzje właściciela (2026-12-11, „L 1–12 według rekomendacji”; makieta etapu 4c, plansze L1–L3; plan:
 `docs/GH_DO_KARTY_PLAN.md`, „L — pacjent leczony wcześniej”).** Dotąd pacjent bez punktów miał w Karcie tylko „Włącz
