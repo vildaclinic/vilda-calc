@@ -867,8 +867,10 @@
       if (tipEl && tipEl.textContent !== powod) {
         tipEl.textContent = powod;
       }
-      if (powtorzony !== btn.hasAttribute('data-gh-powtorzone')) {
-        btn.toggleAttribute('data-gh-powtorzone', powtorzony);
+      if (powtorzony && !btn.hasAttribute('data-gh-powtorzone')) {
+        btn.setAttribute('data-gh-powtorzone', '');
+      } else if (!powtorzony && btn.hasAttribute('data-gh-powtorzone')) {
+        btn.removeAttribute('data-gh-powtorzone');
       }
       if (btn.getAttribute('aria-disabled') !== 'true') {
         btn.setAttribute('aria-disabled', 'true');

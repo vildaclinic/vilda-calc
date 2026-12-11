@@ -50039,6 +50039,11 @@ z listą, „ta wizyta” i odmowa usunięcia po naprawie, `komunikatPoZmianie`)
 `tests/e2e/home-gabinet-gh-punkty-naprawa.spec.mjs` (nowa wizyta: usunięcie uszkodzonego wpisu, zapisana wizyta, bez
 notatki; „Tylko odczyt”: oba ostrzeżenia bez przycisku; telefon 390 px; DocPro: „Usuń” z dymkiem);
 `tests/e2e/home-gabinet-gh-punkty-edycja.spec.mjs` (T8: ostrzeżenie, dopiski, „Napraw identyfikatory”).
+Wzorzec DocPro (`tests/unit/gh-punkty-siatka.test.mjs`): M 10 zmienia dokładnie 4 przypadki ścieżki Z5 („Usuń” przy
+powtórzonym id, z modułem dawki i bez) — wynik: bez zapisu, bez komunikatu, lista bez zmian; klasyfikator
+`wplywPowtorzonychId`, nowe pole wzorca `kategorieBezPowtorzonychId` (pozostałe przypadki = wynik z bazy 3855858);
+kontrola negatywna: monitor bez reguły M 10 wywraca każdy z 4. `tests/unit/gh-nowe-id-monitor.test.mjs`: kontrola
+negatywna usuwania przy powtórzonym id oczekuje teraz odmowy (lista 4 punktów bez zmian).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

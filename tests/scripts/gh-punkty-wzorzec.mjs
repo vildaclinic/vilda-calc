@@ -35,6 +35,12 @@
 // indeks, program) zamienia program edytowanego punktu w wyniku od zapisu (wpis M) dalej. Test porównuje te przypadki
 // z wynikiem wzorca z programem edytowanego punktu, a skróty kategorii liczy z wyniku z programem cofniętym do programu
 // Włączenia — muszą dać skróty BAZA. Wzorzec (plik) bez zmian.
+// M 10 (decyzja właściciela 2026-12-11, P-GH-NAPRAWA): „Usuń” punktu, którego String(id) ma też inny punkt listy (także
+// kilka punktów bez id), jest nieaktywny z dymkiem — klik pokazuje dymek, bez nakładki potwierdzenia, bez zapisu i bez
+// komunikatu (dotąd znikały wszystkie punkty o tym String(id)). wplywPowtorzonychId(p) mówi, które przypadki to zmienia
+// (Z5 bez „Anuluj” z celem o powtórzonym String(id), z modułem dawki i bez). Pole kategorieBezPowtorzonychId to skróty
+// kategorii policzone z BAZA z przypadków z modułem dawki, których nie zmienia ani reguła kursów, ani M 10; test
+// porównuje z nim drzewo robocze, a przypadki M 10 sprawdza jako „bez zapisu, lista bez zmian”.
 // Siatkę, wykonanie przypadku i postać kanoniczną wyniku eksportuje ten plik. Test używa tych samych funkcji, ale na
 // plikach z drzewa roboczego. Dane wyłącznie FIKCYJNE.
 import { createHash } from 'node:crypto';
@@ -414,6 +420,17 @@ export function rodzajPrzypadku(p) {
   return null;
 }
 /**
+ * Czy M 10 (P-GH-NAPRAWA, decyzja właściciela 2026-12-11) zmienia wynik przypadku względem BAZA: usunięcie (Z5, bez
+ * „Anuluj”) punktu, którego String(id) ma na liście co najmniej jeszcze jeden punkt. Dziś „Usuń” takiego punktu tylko
+ * pokazuje dymek — bez zapisu i bez komunikatu; w BAZA znikały wszystkie punkty o tym String(id) (z modułem dawki), a bez
+ * modułu dawki (D6) była odmowa z prośbą o odświeżenie strony.
+ */
+export function wplywPowtorzonychId(p) {
+  if (p.sciezka !== 'Z5' || p.anuluj) return false;
+  return LISTY[p.lista].filter((x) => x && typeof x === 'object' && String(x.id) === String(p.cel)).length > 1;
+}
+
+/**
  * Czy reguła kursów zmienia wynik przypadku względem BAZA: null — bez zmian; { kod, komunikat } — dziś odmowa reguły
  * kursów (dotąd: odmowa „zajęty typ” z innym tekstem, zapis albo odmowa na wartościach). Odmowa „wartosci” (wiek bez
  * wartości) daje ten sam tekst co dotąd sprawdzenie wartości — bez zmiany.
@@ -729,6 +746,8 @@ export function zbudujWzorzec(zrodla = zrodlaBazy(), postacId = 'monitor') {
     kategorie: podsumowanieKategorii(przypadki, wyniki),
     kategorieZModulemDawki: podsumowanieKategorii(przypadki.filter((p) => p.modulDawki), wyniki),
     kategorieRegulaKursow: podsumowanieKategorii(przypadki.filter((p) => p.modulDawki && !wplywRegulyKursow(p)), wyniki),
+    kategorieBezPowtorzonychId: podsumowanieKategorii(
+      przypadki.filter((p) => p.modulDawki && !wplywRegulyKursow(p) && !wplywPowtorzonychId(p)), wyniki),
     przypadki: przypadki.filter((p) => reprezentatywne.has(p.id)).map((p) => ({ wejscie: p, wynik: wyniki.get(p.id) })),
   };
 }
@@ -752,10 +771,12 @@ export function zapiszTekst(wzorzec) {
   const kategorie = Object.entries(wzorzec.kategorie).map(([k, v]) => `    ${j(k)}: ${j(v)}`).join(',\n');
   const zModulem = Object.entries(wzorzec.kategorieZModulemDawki).map(([k, v]) => `    ${j(k)}: ${j(v)}`).join(',\n');
   const kursy = Object.entries(wzorzec.kategorieRegulaKursow).map(([k, v]) => `    ${j(k)}: ${j(v)}`).join(',\n');
+  const bezPowt = Object.entries(wzorzec.kategorieBezPowtorzonychId).map(([k, v]) => `    ${j(k)}: ${j(v)}`).join(',\n');
   const listy = Object.entries(wzorzec.listy).map(([k, v]) => `    ${j(k)}: ${lista(v, '    ')}`).join(',\n');
   return `{\n  "opis": ${lista(wzorzec.opis, '  ')},\n  "baza": ${j(wzorzec.baza)},\n  "pliki": ${j(wzorzec.pliki)},\n`
     + `  "listy": {\n${listy}\n  },\n  "kategorie": {\n${kategorie}\n  },\n  "kategorieZModulemDawki": {\n${zModulem}\n  },\n`
     + `  "kategorieRegulaKursow": {\n${kursy}\n  },\n`
+    + `  "kategorieBezPowtorzonychId": {\n${bezPowt}\n  },\n`
     + `  "przypadki": [\n${wzorzec.przypadki.map(przypadek).join(',\n')}\n  ]\n}\n`;
 }
 

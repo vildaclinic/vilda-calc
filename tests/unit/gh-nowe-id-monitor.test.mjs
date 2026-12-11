@@ -99,7 +99,7 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
     expect(atrapa.ostrzezenia).toEqual([]);
   });
 
-  it('kontrola negatywna: kopia monitora z dawnym wzorem przy stojącym zegarze — cztery razy to samo id, a usunięcie jednego punktu zabiera wszystkie', () => {
+  it('kontrola negatywna: kopia monitora z dawnym wzorem przy stojącym zegarze — cztery razy to samo id; usunięcie jednego punktu zabrałoby wszystkie, więc od M 10 „Usuń” tylko pokazuje dymek', () => {
     const tekst = zrodlo('gh_therapy_monitor.js');
     const dawny = tekst.replace(ID_KARTY, () => DAWNE_ID_KARTY).replace(ID_WSTECZNEGO, () => DAWNE_ID_WSTECZNEGO);
     expect(dawny.split('pointsApi.noweId()').length - 1).toBe(0);
@@ -109,7 +109,11 @@ describe('P-GH-NOWE-ID-MONITOR: monitor GH nadaje id nowym punktom przez VildaGh
     expect(id).toEqual(Array(4).fill(idDawneMonitora(0)));
     expect(id[0]).toBe('1767225600000.25');
 
-    atrapa.usun(id[1]);
-    expect(atrapa.stan().okno).toEqual([]);
+    // Dotąd filtr po String(id) zabierał wszystkie cztery punkty. Od M 10 (decyzja właściciela 2026-12-11, P-GH-NAPRAWA)
+    // „Usuń” punktu z powtórzonym identyfikatorem jest nieaktywny z dymkiem: bez zapisu, lista bez zmian.
+    const przed = atrapa.stan().okno;
+    expect(atrapa.usun(id[1])).toEqual([]);
+    expect(atrapa.stan().okno).toEqual(przed);
+    expect(atrapa.stan().okno).toHaveLength(4);
   });
 });
