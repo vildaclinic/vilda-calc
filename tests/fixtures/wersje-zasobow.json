@@ -995,6 +995,10 @@
   "v": 7,
   "sha256": "aa91b538cc1355a596068172de83d7a39f5a32660ee4d19ea04822b744048ac8"
  },
+ "inter-font.css": {
+  "v": 1,
+  "sha256": "efb033c80f6d962e4b82b9b651a43962710c4f91c2302b0e89a2b61108a96b60"
+ },
  "ios26-ui.js": {
   "v": 50,
   "sha256": "364fd5d11057ee0c708cfe9fe047fb78ffad98e3e3f8ac8f431d1d6276bd645e"

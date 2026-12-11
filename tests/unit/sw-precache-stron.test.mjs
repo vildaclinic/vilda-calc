@@ -364,7 +364,8 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
     // P-PRZERWANA-PRACA: vilda_przerwana_praca.js jedzie tą samą paczką, bez własnego żądania.
     // P-GH-WYDANIE-KARTA: vilda_gh_wydanie.js i vilda_gh_wydanie_karta.js (kalkulator dawki w Karcie) w tej samej paczce.
     // P-GH-WSKAZNIKI 4c-2: vilda_gh_wskazniki.js (wskaźniki punktów GH w Karcie) w tej samej paczce — bez własnego żądania instalacji.
-    expect(ZASOBY_WIZYT.size).toBe(68);
+    expect(ZASOBY_WIZYT.size).toBe(69);
+    expect(ZASOBY_WIZYT.has('/inter-font.css?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie.js?v=1')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wydanie_karta.js?v=2')).toBe(true);
     expect(ZASOBY_WIZYT.has('/vilda_gh_wskazniki.js?v=1')).toBe(true);
@@ -775,7 +776,7 @@ describe('P-SW-PRECACHE: instalacja bez historii, kopia z poprzedniej pamięci, 
   });
 });
 
-it('synchronizacja, Authorization i no-store zawsze pobierają świeżą odpowiedź', async () => {
+it('synchronizacja, wycofany dostawca fontów, Authorization i no-store zawsze pobierają świeżą odpowiedź', async () => {
   const events = {};
   let reads = 0;
   uruchomSW({ events, fetch: async (_request, options) => {
@@ -784,6 +785,8 @@ it('synchronizacja, Authorization i no-store zawsze pobierają świeżą odpowie
   } });
   // Brak Cache Storage w tej atrapie wykrywa także niezamierzony odczyt lub zapis.
   const tests = [
+    new Request('https://fonts.googleapis.com/css2?family=Inter'),
+    new Request('https://fonts.gstatic.com/s/inter/test.woff2'),
     new Request('https://sync.vildasync.com/fikcyjny-test'),
     new Request('https://vilda-sync.maciej-4b9.workers.dev/fikcyjny-test'),
     new Request('https://przyklad.test/zasob', { headers: { Authorization: 'Bearer fikcyjny' } }),
@@ -795,4 +798,15 @@ it('synchronizacja, Authorization i no-store zawsze pobierają świeżą odpowie
     events.fetch({ request, respondWith(promise) { promised = promise; } });
     expect(await (await promised).text()).toBe(String(index + 1));
   }
+});
+
+
+it('zewnętrzny arkusz bez pinu integralności omija pamięć czasu działania', () => {
+  const events = {};
+  uruchomSW({ events });
+  const request = new Request('https://przyklad.test/font.css');
+  Object.defineProperty(request, 'destination', { value: 'style' });
+  let intercepted = false;
+  events.fetch({ request, respondWith() { intercepted = true; } });
+  expect(intercepted).toBe(false);
 });

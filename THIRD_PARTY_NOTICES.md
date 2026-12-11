@@ -9,6 +9,7 @@ subject to its own license and copyright notice. Full license texts are in the
 | --- | --- | --- | --- | --- |
 | `pdfmake.min.js` | [pdfmake](https://github.com/bpampuch/pdfmake) | 0.2.10 | `MIT` | Bartosz Pampuch and pdfmake contributors |
 | `pdfmake_vfs_fonts.js` | [Roboto](https://github.com/googlefonts/roboto) (standard fonts bundled with pdfmake) | — | `Apache-2.0` | Google Inc. / The Roboto Project Authors |
+| `fonts/InterVariable-4.1.woff2`, subset in `inter-font.css` | [Inter](https://github.com/rsms/inter/blob/e3a3d4c57d5ecc01453a575621882a384c1995a3/docs/font-files/InterVariable.woff2) | 4.1 | [OFL-1.1](LICENSES/Inter-OFL-1.1.txt) | 2016 The Inter Project Authors |
 | `jsQR.min.js` | [jsQR](https://github.com/cozmo/jsQR) | — | `Apache-2.0` | Cosmo Wolfe |
 | `jszip.min.js` | [JSZip](https://github.com/Stuk/jszip) | 3.10.1 | `MIT` | 2009–2016 Stuart Knightley and JSZip contributors |
 | `xlsx.full.min.js` | [SheetJS CE](https://cdn.sheetjs.com/xlsx-0.20.3/xlsx-0.20.3.tgz) | 0.20.3 | `Apache-2.0` | SheetJS LLC |
