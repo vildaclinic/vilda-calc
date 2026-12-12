@@ -800,6 +800,30 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   który zniknie z historii pomiarów, zostaje w opcji „Połącz kursy”; 4 — bez dopisku „zmieniono w tej wizycie” w tym PR
   (ewentualny dopisek przy każdej zmianie rodzaju — osobny krok z makietą); 5 — linia L 8 nie pokazuje się przy zmianie,
   którą reguła odrzuci.
+- **Decyzje właściciela O 1–8 — notatki o unieważnieniu przy nieudanym zapisie listy punktów (2026-12-12, po uwadze
+  z przeglądu do #1263; makieta „Makieta GH etap 4c”, plansze O1–O4; wszystkie według rekomendacji wykonawcy):**
+  1. W unieważnieniu punktu, „Połącz punkty”, „Unieważnij cały kurs” i „Połącz kursy” zostaje kolejność z decyzji D
+     (najpierw notatka, potem lista). Gdy zapis listy się nie uda (albo odmowa przyjdzie po zapisie notatek), Karta od razu
+     usuwa notatki zapisane w tej próbie — Notatki i lista zawsze mówią to samo.
+  2. Odmowa: „Nie unieważniono: przeglądarka nie zapisała listy punktów. Notatki bez zmian. Spróbuj ponownie.”; przy
+     „Połącz punkty” i „Połącz kursy” to samo z „Nie połączono:”.
+  3. Gdy usunięcie notatki też się nie uda: „Nie unieważniono: przeglądarka nie zapisała listy punktów, a notatka
+     o unieważnieniu została w Notatkach. Ponów unieważnienie z tą samą przyczyną.”
+  4. W Notatkach notatka o unieważnieniu punktu, który jest na liście punktów leczenia, dostaje bursztynową linię „Ten
+     punkt jest na liście punktów leczenia — to unieważnienie nie obowiązuje.” (zabezpieczenie na zamknięcie karty
+     przeglądarki w trakcie zapisu i wizytę przeniesioną do Kosza).
+  5. Jeden PR dla wszystkich czterech działań.
+  6. #1267 (5-0 A i B) mógł być scalony przed tą poprawką — poprawka obejmuje też jego dwa działania.
+  7. Przed etapem 5a.
+  8. Test odbiorowy dla każdego z czterech działań na fikcyjnych danych: nieudany zapis → ponowne otwarcie okna →
+     ponowienie z inną i z tą samą przyczyną (w „Połącz punkty” — inny wybór) → „Zakończ wizytę” i ponowne otwarcie strony;
+     Notatki zgodne z listą, bez podwójnego wpisu.
+- **Wykonanie O 1–8 (2026-12-12):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-NOTATKI-COFNIECIE. Teksty wykonawcy (do
+  odbioru): dopisek ponowienia przy połączeniu — „Ponów połączenie z tym samym wyborem.” („Połącz punkty”) i „Ponów
+  połączenie z tą samą przyczyną.” („Połącz kursy”); gdy przy odmowie z innego powodu notatka też została — zdanie „Notatka
+  o unieważnieniu z tej próby też została w Notatkach.”; błąd zapisu listy w „Połącz punkty” i „Połącz kursy” zaczyna
+  się teraz od „Nie połączono:” (dotąd „Nie zapisano punktu leczenia:” w „Połącz punkty” i „Nie unieważniono:”
+  w „Połącz kursy”).
 
 ### Etap 6 — kolejne moduły
 

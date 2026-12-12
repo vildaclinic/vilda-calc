@@ -81,7 +81,9 @@ describe('moduł: API, skutki ładowania', () => {
     expect(Object.isFrozen(x.VildaGhPunktyKarta) && Object.isFrozen(x.VildaGhPunktyKarta.model)).toBe(true);
     // Rata 3 (KR-3, sonda K0 C2): rejestr własnych zmian listy roboczej dla gospodarza (sharesGhPoint).
     // V (decyzje właściciela 2026-12-10): punkt „ta wizyta” dla tabeli wskaźników karty GH (punktWizyty).
-    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'czekaFokus', 'punktWizyty', 'wlasneZmiany', 'model']);
+    // O 4 (decyzje właściciela 2026-12-12): linia „to unieważnienie nie obowiązuje” w Notatkach (liniaNotatki).
+    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'czekaFokus', 'punktWizyty', 'wlasneZmiany',
+      'liniaNotatki', 'model']);
     for (const nazwa of ['refreshGHTherapyMonitor', 'ghAddTherapyPoint', 'ghAddRetroPoint']) expect(x[nazwa]).toBeUndefined();
     // blur okna: fokus wyszedł z dokumentu do powłoki app.html albo innej ramki — działanie użytkownika poza blokiem; całe
     // okno przeglądarki w tle — nie, do powrotu fokusu do okna (focus).
@@ -459,7 +461,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'grupyWieku', 'rodzajLaczenia', 'rodzajeGrupy', 'tekstGrupy', 'planLaczenia', 'tekstPoLaczeniu', 'wlaczenieNaKontynuacje',
       // Krok 5-0, A i B (decyzje K5 1–13, 2026-12-12): unieważnienie całego kursu i połączenie kursów.
       'kursZamknietyPunktu', 'zakresKursu', 'planUniewaznieniaKursu', 'planPolaczeniaKursow', 'planyKursu', 'punktyKursuKrotko',
-      'tekstPoKursie', 'punktyCyfra', 'ocenOperacji']);
+      'tekstPoKursie', 'punktyCyfra', 'ocenOperacji',
+      // Decyzje O 1–4 (2026-12-12): notatki o unieważnieniu jednej próby zapisu i ich cofnięcie.
+      'zapiszNotatkiProby', 'cofnijNotatki', 'tekstPoCofnieciu']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -2295,11 +2299,14 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(po).not.toContain('if (!ok) { koniecAktora(a, false); return; }');
   });
   it('odmowa w oknie (oba kanały) w jednym miejscu: odmowaZmiany; przy usuwaniu (prośba i potwierdzenie) — tekstUsuniecia', () => {
-    const alertOdmowy = "ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)\n      : (o.rodzajZapisu === 'uniewaznienie' ? tekstUniewaznienia(tekst) : tekst));";
+    // O 1–3 (decyzje właściciela 2026-12-12): po przedrostku działania — dopisek o Notatkach po cofnięciu notatek próby.
+    const alertOdmowy = "tekst = o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)\n      : (o.rodzajZapisu === 'uniewaznienie' ? tekstUniewaznienia(tekst) : tekst);\n"
+      + "    // O 1–3: odmowa po cofnięciu notatek tej próby (odmowaPoNotatkach) — dopisek o Notatkach.\n"
+      + "    if (r && r.cofniecie) tekst = tekstPoCofnieciu(tekst, r.cofniecie);\n    ustawAlert(o, tekst);";
     expect(cialo('odmowaZmiany')).toContain(alertOdmowy);
     // Jedyny tekst odmowy wpisywany do o.alert — z odmowaZmiany; pozostałe wywołania czyszczą komunikat.
     const wpisy = zrodlo.match(/(?<!function )ustawAlert\(o, [^\n]*?(\);|\n)/g);
-    expect(wpisy.filter(x => x !== "ustawAlert(o, '');")).toEqual(["ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)\n"]);
+    expect(wpisy.filter(x => x !== "ustawAlert(o, '');")).toEqual(['ustawAlert(o, tekst);']);
     // Krok 3: odmowa przyczyny unieważnienia też przez odmowaZmiany.
     expect(cialo('bladPrzyczyny')).toContain("o.rodzajZapisu = 'uniewaznienie';\n    odmowaZmiany(o, r);");
     expect(cialo('zapiszZmiane')).toContain('o.rodzajZapisu = rodzaj;');
@@ -2829,5 +2836,133 @@ describe('M 1–12 — naprawa uszkodzonych wpisów i powtórzonych identyfikato
     const dup = [...R1, { ...R1[0], id: 'r1-7' }];
     expect(M.punktyPowtorzone(dup).map((p) => M.wierszListy(p).wiek)).toEqual(['9 l. 9 mies.', '7 l. 0 mies.']);
     expect(M.stanDzialan(we({ lista: [...dup, null] }))).toMatchObject({ uszkodzone: 1, naprawa: { rodzaj: 'uszkodzone' } });
+  });
+});
+
+describe('O 1–4 (decyzje właściciela 2026-12-12) — notatki o unieważnieniu jednej próby i ich cofnięcie po nieudanym zapisie', () => {
+  const UW = zamroz([punkt('a', 'start', 9, 3, 26, 130, 0.8), punkt('b', 'continue', 10, 3, 29, 136, 0.9)]);
+  const K3 = { pid: PID_A, visitId: 'fikc-wizyta-o', dataISO: '2026-12-12' };
+  const OMYL = { ok: true, przyczyna: 'omylkowy', opis: '' };
+  // Atrapa sejfu: notatki i nagrobki w pamięci, jak savePatientNoteOnce / getPatientNote / removeExistingPatientNote.
+  function sejf({ zepsujUsuwanie = false } = {}) {
+    const notatki = new Map(), nagrobki = new Set(), wywolania = [];
+    const v = {
+      isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fikc-uzytkownik' }), assertSyncOperationSession: () => {},
+      async savePatientNoteOnce(n) {
+        wywolania.push(['zapis', n.id]);
+        if (nagrobki.has(n.id)) return { id: n.id, saved: false, reason: 'deleted' };
+        const s = notatki.get(n.id);
+        if (s) return s.body === n.body ? { id: n.id, saved: true, reused: true } : { id: n.id, saved: false, reason: 'conflict', conflict: true };
+        notatki.set(n.id, { ...n, rev: 1, updatedAtISO: '2026-12-12T10:00:00.000Z' });
+        return { id: n.id, saved: true, reused: false };
+      },
+      async getPatientNote(id) { return notatki.get(id) || null; },
+      async removeExistingPatientNote(z, opcje) {
+        wywolania.push(['usun', z.id, z.baseRev, typeof opcje.isCurrent]);
+        if (zepsujUsuwanie) throw new Error('fikcyjny błąd usuwania');
+        if (!notatki.has(z.id)) return { id: z.id, removed: false, reason: 'missing' };
+        notatki.delete(z.id); nagrobki.add(z.id);
+        return { id: z.id, removed: true };
+      },
+    };
+    return { v, notatki, nagrobki, wywolania };
+  }
+  const zSejfem = async (s, f) => {
+    const przed = w.VildaVault;
+    w.VildaVault = s.v;
+    try { return await f({ ...K3, vault: s.v, userId: 'fikc-uzytkownik', token: 't' }); } finally { w.VildaVault = przed; }
+  };
+
+  it('teksty odmów (makieta O3–O4, O 2 i O 3) dosłownie — unieważnienie, połączenie punktów i kursów', () => {
+    const listaU = M.tekstUniewaznienia(Z.TEKSTY.bladZapisu);
+    expect(listaU).toBe('Nie unieważniono: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.');
+    expect(M.tekstPoCofnieciu(listaU, { zostalo: 0, ponow: T.ponowUniewaznienie }))
+      .toBe('Nie unieważniono: przeglądarka nie zapisała listy punktów. Notatki bez zmian. Spróbuj ponownie.');
+    expect(M.tekstPoCofnieciu(listaU, { zostalo: 1, ponow: T.ponowUniewaznienie })).toBe('Nie unieważniono: przeglądarka nie zapisała '
+      + 'listy punktów, a notatka o unieważnieniu została w Notatkach. Ponów unieważnienie z tą samą przyczyną.');
+    expect(M.tekstPoCofnieciu(listaU, { zostalo: 3, ponow: T.ponowUniewaznienie })).toBe('Nie unieważniono: przeglądarka nie zapisała '
+      + 'listy punktów, a notatki o unieważnieniu zostały w Notatkach. Ponów unieważnienie z tą samą przyczyną.');
+    expect(M.tekstPoCofnieciu(T.polaczBladListy, { zostalo: 0, ponow: T.ponowPolaczenie }))
+      .toBe('Nie połączono: przeglądarka nie zapisała listy punktów. Notatki bez zmian. Spróbuj ponownie.');
+    expect(M.tekstPoCofnieciu(T.polaczBladListy, { zostalo: 1, ponow: T.ponowPolaczenie })).toBe('Nie połączono: przeglądarka nie '
+      + 'zapisała listy punktów, a notatka o unieważnieniu została w Notatkach. Ponów połączenie z tym samym wyborem.');
+    expect(M.tekstPoCofnieciu(T.polaczBladListy, { zostalo: 1, ponow: T.ponowPolaczenieKursow })).toMatch(/ Ponów połączenie z tą samą przyczyną\.$/);
+    // Inne odmowy: dopisek przed ostatnim zdaniem; ostatnie zdanie inne niż „Spróbuj ponownie.” zostaje.
+    expect(M.tekstPoCofnieciu(T.kursZmieniony, { zostalo: 0 })).toBe('Nie unieważniono: punkty tego kursu zmieniły się, gdy okno było '
+      + 'otwarte. Notatki bez zmian. Zamknij okno i otwórz je ponownie.');
+    expect(M.tekstPoCofnieciu(T.kursZmieniony, { zostalo: 1, ponow: T.ponowUniewaznienie })).toBe('Nie unieważniono: punkty tego kursu '
+      + 'zmieniły się, gdy okno było otwarte, a notatka o unieważnieniu została w Notatkach. Zamknij okno i otwórz je ponownie.');
+    // Konflikt: odmowa mówi o notatce z inną przyczyną — bez dopisku; gdy notatka tej próby została — zdanie „też”.
+    expect(M.tekstPoCofnieciu(T.kursKonflikt, { zostalo: 0, konflikt: true })).toBe(T.kursKonflikt);
+    expect(M.tekstPoCofnieciu(T.polaczKonflikt, { zostalo: 1, konflikt: true }))
+      .toBe(T.polaczKonflikt + ' Notatka o unieważnieniu z tej próby też została w Notatkach.');
+    expect(M.tekstPoCofnieciu(listaU, null)).toBe(listaU);
+    expect(T.notatkaNieobowiazuje).toBe('Ten punkt jest na liście punktów leczenia — to unieważnienie nie obowiązuje.');
+  });
+
+  it('zapiszNotatkiProby: po kolei; nagrobek po cofnięciu — id z „~p2”, „~p3”; konflikt zatrzymuje; ta sama treść — bez drugiego wpisu', async () => {
+    const s = sejf(), n1 = M.notatkaUniewaznienia(UW[0], OMYL, K3), n2 = M.notatkaUniewaznienia(UW[1], OMYL, K3);
+    await zSejfem(s, async (KK) => {
+      const a = await M.zapiszNotatkiProby(KK, [n1, n2], () => true);
+      expect(a).toEqual({ saved: true, conflict: false, zapisane: [n1, n2] });
+      // Ponowienie z tą samą treścią — notatki użyte ponownie, bez nowych wpisów.
+      const b = await M.zapiszNotatkiProby(KK, [n1, n2], () => true);
+      expect(b.saved).toBe(true);
+      expect(s.notatki.size).toBe(2);
+      // Cofnięcie, potem ponowna próba z inną przyczyną: id z nagrobkiem — przyrostek „~p2”.
+      expect(await M.cofnijNotatki(KK, a.zapisane)).toBe(0);
+      expect([...s.nagrobki].sort()).toEqual([n1.id, n2.id].sort());
+      const inna = M.notatkaUniewaznienia(UW[0], { ok: true, przyczyna: 'inna', opis: 'Fikcyjny opis' }, K3);
+      const c = await M.zapiszNotatkiProby(KK, [inna], () => true);
+      expect(c.zapisane.map((x) => x.id)).toEqual([inna.id + '~p2']);
+      expect(M.odczytajUniewaznienie(c.zapisane[0])).toMatchObject({ pointId: 'a', przyczyna: 'inna', noteId: inna.id + '~p2' });
+      // Notatka z „~p2” zostaje (cofnięcie nieudane) — ponowienie z inną przyczyną: konflikt pod „~p2”, bez „~p3”.
+      const d = await M.zapiszNotatkiProby(KK, [n1, n2], () => true);
+      expect(d).toEqual({ saved: false, conflict: true, zapisane: [] });
+      expect(s.notatki.has(n2.id + '~p2')).toBe(false);
+    });
+  });
+
+  it('cofnijNotatki: usuwa tylko notatki tej próby (znacznik), w tym samym sejfie; nieudane usunięcie — liczba notatek, które zostały', async () => {
+    const n1 = M.notatkaUniewaznienia(UW[0], OMYL, K3), n2 = M.notatkaUniewaznienia(UW[1], OMYL, K3);
+    const s = sejf();
+    await zSejfem(s, async (KK) => {
+      await M.zapiszNotatkiProby(KK, [n1, n2], () => true);
+      // Pod id n2 jest teraz inna notatka (np. zmieniona gdzie indziej) — nie z tej próby, zostaje.
+      s.notatki.set(n2.id, { ...s.notatki.get(n2.id), body: M.notatkaUniewaznienia(UW[1], { ok: true, przyczyna: 'zdublowany', opis: '' }, K3).body });
+      expect(await M.cofnijNotatki(KK, [n1, n2])).toBe(1);
+      expect(s.notatki.has(n1.id)).toBe(false);
+      expect(s.notatki.has(n2.id)).toBe(true);
+      expect(s.wywolania.filter((x) => x[0] === 'usun')).toEqual([['usun', n1.id, 1, 'function']]);
+      // Notatki już nie ma — cofnięta.
+      expect(await M.cofnijNotatki(KK, [n1])).toBe(0);
+    });
+    const z = sejf({ zepsujUsuwanie: true });
+    await zSejfem(z, async (KK) => {
+      await M.zapiszNotatkiProby(KK, [n1, n2], () => true);
+      expect(await M.cofnijNotatki(KK, [n1, n2])).toBe(2);
+      expect(z.notatki.size).toBe(2);
+    });
+    // Inny sejf niż w oknie (wylogowanie, inne konto) — bez usuwania, notatki zostają.
+    const inny = sejf();
+    await zSejfem(inny, async (KK) => {
+      await M.zapiszNotatkiProby(KK, [n1], () => true);
+      expect(await M.cofnijNotatki({ ...KK, userId: 'fikc-inny' }, [n1])).toBe(1);
+      expect(inny.wywolania.filter((x) => x[0] === 'usun')).toEqual([]);
+    });
+  });
+
+  it('liniaNotatki (O 4): tylko notatka unieważnienia tego pacjenta; bez pewnej listy (brak bloku Karty) — ukryta', () => {
+    const n = M.notatkaUniewaznienia(UW[0], OMYL, K3);
+    const el = { dataset: {}, hidden: false, className: '', textContent: '' };
+    const przed = w.document.createElement;
+    w.document.createElement = () => el;
+    try {
+      expect(K.liniaNotatki(PID_A, { id: 'notatka-1', patientId: PID_A, body: 'x' })).toBeNull();
+      expect(K.liniaNotatki(PID_B, n)).toBeNull();
+      const linia = K.liniaNotatki(PID_A, n);
+      expect(linia).toBe(el);
+      expect([el.className, el.textContent, el.hidden]).toEqual(['vilda-gh-uniew-nieobow', T.notatkaNieobowiazuje, true]);
+    } finally { w.document.createElement = przed; }
   });
 });

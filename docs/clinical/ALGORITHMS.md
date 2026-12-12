@@ -50367,6 +50367,67 @@ i jego warunki, `planyKursu` z wyłączoną decyzją, podpowiedź K5 5 tylko w k
 otwarciem; podpowiedź K5 5; telefon — krótkie teksty, przyczyny w jednej kolumnie, cele ≥ 44 px, bez przewijania
 w bok).
 
+## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, WERSJE_O, 2026-12-12)
+
+**Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze O1–O4: „O 1–8 według rekomendacji”; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela O 1–8”).** Uwaga z przeglądu do #1263: w izolowanym teście na
+fikcyjnych danych wymuszony błąd zapisu listy punktów po zapisaniu notatki zostawiał w Notatkach notatkę „Unieważniono
+punkt leczenia GH”, choć oba punkty zostały aktywne. Kolejność z decyzji D (najpierw notatka, potem lista) zostaje —
+odwrotna groziłaby unieważnieniem bez przyczyny w Notatkach. Zmiana kliniczna: NIE (wskaźniki i reguły punktów bez
+zmian); zmienia się zgodność Notatek z listą punktów.
+
+**Których działań dotyczy.** Unieważnienie punktu (`zapiszNotatkeUniewaznienia`), „Połącz punkty”
+(`zapiszLaczenieDalej`, `zapiszListeLaczenia`), „Unieważnij cały kurs” i „Połącz kursy” (`zapiszNotatkiKursu`,
+`zapiszListeKursu`) — w otwartej wizycie w Gabinecie (kanał „wizyta”). Każde zapisuje notatki „próby”
+(`zapiszNotatkiProby`) i przekazuje je dalej; każda odmowa PO zapisie notatek, a PRZED zapisem listy (błąd zapisu listy,
+inna lista albo wizyta zablokowana, brak modułów, ponowna ocena reguły, zmienione punkty) idzie przez
+`odmowaPoNotatkach`: najpierw `cofnijNotatki`, potem odmowa w oknie z dopiskiem o Notatkach. Okno zamknięte w trakcie
+zapisu albo inny pacjent — `cofnijPoZamknieciu` (to samo cofnięcie, bez komunikatu). Błąd zapisu WIZYTY po zapisanej
+liście nie cofa notatek — lista już się zmieniła, komunikaty bez zmian („… jest w tej wizycie, ale wizyty nie zapisano.
+Użyj „Zapisz zmiany”.”).
+
+**Cofnięcie (`cofnijNotatki`).** Dla każdej notatki tej próby: ten sam sejf co przy zapisie, odczyt notatki
+(`getPatientNote`), porównanie znacznika (punkt, wizyta, przyczyna, opis, pacjent) i `removeExistingPatientNote`
+z wersją odczytanej notatki — usuwa się tylko notatka zapisana w tej próbie, nie zmieniona od zapisu. Notatki już nie
+ma — liczy się jako usunięta. Usunięta notatka znika też ze „śladów” bloku punktów (`usunSlady`). Sejf zostawia po
+usuniętej notatce znacznik usunięcia, więc ponowienie zapisuje notatkę pod identyfikatorem z przyrostkiem `~p2` …
+`~p9` (`zapiszNotatkiProby`; znak `~` nie występuje w identyfikatorach wizyt i punktów). Notatka identyczna z już
+zapisaną (ta sama przyczyna) — ta sama notatka, bez drugiego wpisu (`savePatientNoteOnce`, `reused`).
+
+**Teksty (O 2–3, `tekstPoCofnieciu`).**
+- Wszystkie notatki cofnięte: „Nie unieważniono: przeglądarka nie zapisała listy punktów. Notatki bez zmian. Spróbuj
+  ponownie.”; „Połącz punkty” i „Połącz kursy” — „Nie połączono: …” (dotąd „Nie zapisano punktu leczenia: …” przy
+  „Połącz punkty” i „Nie unieważniono: …” przy „Połącz kursy”). Przy innych odmowach „Notatki bez zmian.” stoi przed
+  ostatnim zdaniem odmowy.
+- Część notatek została (usunięcie odmówione): „Nie unieważniono: przeglądarka nie zapisała listy punktów, a notatka
+  o unieważnieniu została w Notatkach. Ponów unieważnienie z tą samą przyczyną.” (kilka notatek: „…, a notatki
+  o unieważnieniu zostały w Notatkach.”); przy połączeniu „Ponów połączenie z tym samym wyborem.” („Połącz punkty”)
+  albo „Ponów połączenie z tą samą przyczyną.” („Połącz kursy”) — teksty wykonawcy.
+- Odmowa „w tej wizycie zapisano już unieważnienie … z inną przyczyną” (notatka z wcześniejszej, nieudanej próby
+  została): tekst bez zmian; gdy z tej próby też coś zostało — dopisek „Notatka o unieważnieniu z tej próby też została
+  w Notatkach.” (tekst wykonawcy).
+
+**O 4 — linia w Notatkach (`VildaGhPunktyKarta.liniaNotatki`, `GhUniewaznienieLinia` w `vilda_auth_ui.js`).** Karta
+notatki „Unieważniono punkt leczenia GH” dostaje pod tytułem element `<p class="vilda-gh-uniew-nieobow"
+data-gh-invalidation-active>` z tekstem „Ten punkt jest na liście punktów leczenia — to unieważnienie nie obowiązuje.”
+(kolor `--warning`, `vilda_auth_ui.css`). Linia jest widoczna tylko z pewnością: wszystkie bloki punktów GH tego pacjenta
+na stronie pokazują najnowszy stan listy (`listaNajnowszegoStanu`: Karta w oknie poza edycją; w Gabinecie lista
+robocza nowej wizyty albo lista najnowszej zapisanej wizyty) i zgadzają się co do zbioru punktów (`pewnaLista`), a punkt
+notatki jest na tej liście. Bez bloku, w trakcie wczytywania, przy niespójnej liście albo starszej wizycie — linia
+ukryta. Każde rysowanie bloku punktów odświeża linie (`odswiezLinieNotatek`). Treść notatki bez zmian.
+
+**Przykłady (dane fikcyjne; test `tests/e2e/home-gabinet-gh-punkty-notatki-cofniecie.spec.mjs`).** Punkty W 9;3,
+K 10;3, K 11;3 z wcześniejszej wizyty, nowa wizyta, przeglądarka nie zapisuje listy punktów:
+- „Unieważnij punkt” K 11;3, „Wpis omyłkowy” → „Nie unieważniono: przeglądarka nie zapisała listy punktów. Notatki bez
+  zmian. Spróbuj ponownie.”, w Notatkach nic, lista bez zmian. Ponowne otwarcie okna, „Punkt zdublowany” → ta sama
+  odmowa (bez „konfliktu” przyczyn). Zapis działa, „Wpis omyłkowy” → jedna notatka „Przyczyna: Wpis omyłkowy.”, wiersz
+  11;3 przekreślony; po „Zakończ wizytę” i ponownym otwarciu strony — bez zmian.
+- To samo przy odmowie usunięcia notatki w sejfie → „…, a notatka o unieważnieniu została w Notatkach. Ponów
+  unieważnienie z tą samą przyczyną.”; w Notatkach linia „Ten punkt jest na liście punktów leczenia — to unieważnienie
+  nie obowiązuje.”; ponowienie z „Wpis omyłkowy” → ta sama notatka (bez drugiego wpisu), linia znika.
+- „Połącz punkty” (K i W przy 10;0), „Unieważnij cały kurs” (3 notatki) i „Połącz kursy” — ten sam przebieg z „Nie
+  połączono:” albo „Nie unieważniono:”.
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

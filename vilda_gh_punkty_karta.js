@@ -446,6 +446,23 @@
     kursKonflikt: 'Nie unieważniono: w tej wizycie zapisano już unieważnienie jednego z punktów kursu z inną przyczyną — jest w Notatkach. Wybierz tę samą przyczynę.',
     bladWizytyKurs: 'Unieważnienie kursu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
     bladWizytyKursy: 'Połączenie kursów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // O 1–4 (decyzje właściciela 2026-12-12; makieta O3–O4): nieudany zapis po notatkach o unieważnieniu — notatki tej próby
+    // usunięte (notatkiBezZmian); usunięcie też nieudane — zdanie notatkaZostala i „Ponów …” zamiast „Spróbuj ponownie.”.
+    // Teksty „Ponów połączenie …”, notatkaZostalaTez (konflikt) i polaczBladListy bez przedrostka zapisu — wykonawcy, wzór O 2–O 3.
+    notatkiBezZmian: 'Notatki bez zmian.',
+    polaczBladListy: 'Nie połączono: przeglądarka nie zapisała listy punktów. Spróbuj ponownie.',
+    notatkaZostala: function (n) {
+      return n === 1 ? ', a notatka o unieważnieniu została w Notatkach.' : ', a notatki o unieważnieniu zostały w Notatkach.';
+    },
+    notatkaZostalaTez: function (n) {
+      return n === 1 ? 'Notatka o unieważnieniu z tej próby też została w Notatkach.'
+        : 'Notatki o unieważnieniu z tej próby też zostały w Notatkach.';
+    },
+    ponowUniewaznienie: 'Ponów unieważnienie z tą samą przyczyną.',
+    ponowPolaczenie: 'Ponów połączenie z tym samym wyborem.',
+    ponowPolaczenieKursow: 'Ponów połączenie z tą samą przyczyną.',
+    // O 4: linia w Notatkach przy notatce o unieważnieniu punktu, który jest na liście punktów leczenia.
+    notatkaNieobowiazuje: 'Ten punkt jest na liście punktów leczenia — to unieważnienie nie obowiązuje.',
     // K5 5: podpowiedź w odmowie „Edytuj” Włączenia kolejnego kursu na Kontynuację.
     podpowiedzPolaczenia: function (wiekZ) {
       return 'Jeśli przerwy w leczeniu nie było, otwórz „Zakończenie leczenia” (' + wiekZ + ') i wybierz „Unieważnij punkt” › „Połącz kursy”.';
@@ -1975,6 +1992,91 @@
     function bezpieczny(x) { return String(x).replace(/[^A-Za-z0-9_.-]/g, '_'); }
     return PREFIKS_NOTATKI + bezpieczny(visitId) + '-' + bezpieczny(pointId);
   }
+
+  // ---- O 1–3 (decyzje właściciela 2026-12-12; makieta O1–O4): notatki jednej próby zapisu i ich cofnięcie ----
+  // Kolejność z decyzji D zostaje: najpierw notatki o unieważnieniu (ślad przyczyny), potem lista punktów. Gdy zapis się nie
+  // uda (lista, kolejna notatka, odmowa po ponownej ocenie) — od razu usunięcie notatek zapisanych w tej próbie, żeby Notatki
+  // i lista punktów mówiły to samo; odmowa mówi „Notatki bez zmian.” albo, gdy usunięcie też się nie uda, że notatka została.
+  var PRZEDROSTEK_LACZENIA = 'Nie połączono:', SPROBUJ_PONOWNIE = 'Spróbuj ponownie.', PROBY_ID_NOTATKI = 9;
+  // Notatki o unieważnieniu jednej próby — po kolei, savePatientNoteOnce (ponowienie z tą samą przyczyną użyje notatki, która
+  // została, bez drugiego wpisu; inna treść pod tym id — odmowa konflikt). Notatka usunięta przy cofnięciu wcześniejszej
+  // próby zostawia nagrobek pod swoim id (reason 'deleted') — wtedy to samo id z przyrostkiem „~p2”, „~p3”…
+  // (odczytajUniewaznienie czyta znacznik, nie id; „~” nie występuje w id z idNotatkiUniewaznienia). Wynik: Promise →
+  // { saved, conflict, zapisane } — zapisane: notatki tej próby (nowe i użyte ponownie) z id z sejfu, do cofnięcia.
+  function zapiszNotatkiProby(K, notatki, czyAktualne) {
+    var zapisane = [];
+    function jedna(note, n) {
+      var x = n < 2 ? note : Object.assign({}, note, { id: note.id + '~p' + n });
+      return Promise.resolve().then(function () {
+        return K.vault.savePatientNoteOnce(x, { isCurrent: czyAktualne });
+      }).then(function (r) { return r || {}; }, function () { return { blad: true }; }).then(function (r) {
+        if (r.saved) { zapisane.push(x); return r; }
+        if (r.reason === 'deleted' && n < PROBY_ID_NOTATKI) return jedna(note, n < 2 ? 2 : n + 1);
+        return r;
+      });
+    }
+    var kolejka = Promise.resolve({ saved: true });
+    (notatki || []).forEach(function (note) {
+      kolejka = kolejka.then(function (poprz) { return poprz.saved ? jedna(note, 1) : poprz; });
+    });
+    return kolejka.then(function (r) { return { saved: !!r.saved, conflict: !!r.conflict, zapisane: zapisane }; });
+  }
+  // Cofnięcie notatek próby — po kolei, removeExistingPatientNote z wersją odczytaną tuż przed usunięciem; tylko notatka tej
+  // próby (ten sam pacjent i znacznik: punkt, wizyta, przyczyna, opis) i tylko w tym samym sejfie (tenSamSejf). Notatki już
+  // nie ma — cofnięta. Wynik: Promise → liczba notatek, które zostały w Notatkach. Ślady cofniętych znikają od razu.
+  function cofnijNotatki(K, zapisane) {
+    var zostalo = 0, usuniete = [], kolejka = Promise.resolve();
+    (zapisane || []).forEach(function (note) {
+      kolejka = kolejka.then(function () {
+        if (!tenSamSejf(K) || typeof K.vault.getPatientNote !== 'function' || typeof K.vault.removeExistingPatientNote !== 'function') return false;
+        return Promise.resolve(K.vault.getPatientNote(note.id)).then(function (x) {
+          if (!x) return true;
+          var a = odczytajUniewaznienie(x), b = odczytajUniewaznienie(note);
+          if (!a || !b || x.patientId !== note.patientId || a.pointId !== b.pointId || a.visitId !== b.visitId
+            || a.przyczyna !== b.przyczyna || a.opis !== b.opis) return false;
+          var zadanie = { id: note.id, patientId: note.patientId, baseRev: Number.isSafeInteger(x.rev) && x.rev >= 0 ? x.rev : 0,
+            baseUpdatedAtISO: typeof x.updatedAtISO === 'string' && x.updatedAtISO ? x.updatedAtISO : null };
+          return Promise.resolve(K.vault.removeExistingPatientNote(zadanie, { isCurrent: function () { return tenSamSejf(K); } }))
+            .then(function (r) { return !!r && (r.removed === true || r.reason === 'deleted' || r.reason === 'missing'); });
+        });
+      }).then(function (ok) { if (ok) usuniete.push(note.id); else zostalo += 1; }, function () { zostalo += 1; });
+    });
+    return kolejka.then(function () {
+      if (usuniete.length) usunSlady(K.pid, usuniete);
+      return zostalo;
+    });
+  }
+  // Tekst odmowy po cofnięciu (c: { zostalo, ponow, konflikt }). Wszystkie usunięte — „Notatki bez zmian.” przed ostatnim
+  // zdaniem; któraś została — zdanie notatkaZostala w miejscu kropki pierwszej części i c.ponow zamiast „Spróbuj ponownie.”.
+  // Konflikt (notatka z inną przyczyną jest już w Notatkach i odmowa to mówi) — bez dopisku albo notatkaZostalaTez.
+  function tekstPoCofnieciu(tekst, c) {
+    if (typeof tekst !== 'string' || !tekst || !c) return tekst;
+    if (c.konflikt) return c.zostalo ? tekst + ' ' + TEKSTY.notatkaZostalaTez(c.zostalo) : tekst;
+    var i = tekst.lastIndexOf('. '), a = i < 0 ? tekst.replace(/\.$/, '') : tekst.slice(0, i), b = i < 0 ? '' : tekst.slice(i + 2);
+    if (!c.zostalo) return a + '. ' + TEKSTY.notatkiBezZmian + (b ? ' ' + b : '');
+    return a + TEKSTY.notatkaZostala(c.zostalo) + ' ' + (!b || b === SPROBUJ_PONOWNIE ? c.ponow : b);
+  }
+  // Odmowa w próbie, w której zapisano już notatki (proba: { notatki, ponow }) — najpierw ich cofnięcie (okno czeka:
+  // o.zapisywanie), potem pokaz(r) z dopiskiem (r.cofniecie → odmowaZmiany). Bez notatek — od razu pokaz(r). Okno zamknięte
+  // w trakcie cofnięcia — samo cofnięcie.
+  function odmowaPoNotatkach(o, proba, r, pokaz) {
+    var notatki = proba && proba.notatki || [];
+    if (!notatki.length) { pokaz(r); return; }
+    proba.notatki = [];
+    o.zapisywanie = true; przyciskiZmiany(o);
+    cofnijNotatki(o.K, notatki).then(function (zostalo) {
+      if (o.zamkniete || okno !== o) return;
+      o.zapisywanie = false;
+      pokaz(Object.assign({}, r, { cofniecie: { zostalo: zostalo, ponow: proba.ponow, konflikt: !!(r && r.konflikt) } }));
+    });
+  }
+  // Okno zamknięte przed zapisem listy (inny pacjent, sejf, przebudowa) — notatki próby cofnięte bez komunikatu; gdy usunięcie
+  // się nie uda, zostaje linia w Notatkach (O 4).
+  function cofnijPoZamknieciu(K, proba) {
+    var notatki = proba && proba.notatki || [];
+    if (proba) proba.notatki = [];
+    if (notatki.length) cofnijNotatki(K, notatki);
+  }
   // Tekst przyczyny: „Inna przyczyna” — opis lekarza, inne — nazwa przyczyny (lista, U3/T2).
   function tekstPrzyczyny(przyczyna, opis) { return przyczyna === 'inna' && opis ? opis : TEKSTY.przyczyny[przyczyna]; }
   // Notatka unieważnienia (U4) dla savePatientNoteOnce: punkt — punkt świeżej listy; przyczyna — ocenPrzyczyne; k — { pid,
@@ -2879,6 +2981,76 @@
     if (s.stan !== 'ok' && s.wizyty) s.stan = 'ok';
     s.stary = true;
   }
+  // ---- O 4 (decyzje właściciela 2026-12-12; makieta O3): linia w Notatkach ----
+  // Notatka o unieważnieniu punktu, który jest na liście punktów leczenia, dostaje bursztynową linię
+  // TEKSTY.notatkaNieobowiazuje (rzadkie przypadki: karta przeglądarki zamknięta w trakcie zapisu, wizyta z unieważnieniem
+  // w Koszu — decyzja C). Tylko z pewnej listy najnowszego stanu pacjenta (pewnaLista); bez niej linia ukryta. Element linii
+  // tworzy liniaNotatki (Notatki, auth_ui); blok pacjenta odświeża linie przy każdym rysowaniu (rysuj).
+  var linieNotatek = [];
+  // Lista najnowszego stanu z bloku c: Gabinet z otwartą nową wizytą (lista robocza); edycja albo „Tylko odczyt” wizyty, która
+  // jest najnowszą wizytą pacjenta (najnowsza — odczyt wizyt pacjenta); Karta w oknie bez otwartej wizyty tego pacjenta
+  // (najnowsza zapisana wizyta). Inaczej (starsza wizyta, odczyt w toku, lista niespójna) — null.
+  function listaNajnowszegoStanu(c) {
+    var eff = c.ctx.points();
+    if (!eff || eff.niespojna || !Array.isArray(eff.lista)) return null;
+    var st = stanWizyty(c.ctx.patientId);
+    if (!st || st.busy) return null;
+    if (c.ctx.presentation !== 'gabinet') return st.mode === 'new' || st.mode === 'edit' ? null : eff.lista;
+    if (st.mode === 'new') return eff.zrodlo === 'wizyta' ? eff.lista : null;
+    if (!st.snapshotId || st.mode !== 'edit' && st.mode !== 'browse' || st.mode === 'edit' && eff.zrodlo !== 'wizyta') return null;
+    return najnowsza(c, st) === st.snapshotId ? eff.lista : null;
+  }
+  // Pewna lista pacjenta z bloków tej strony — wszystkie bloki z listą najnowszego stanu muszą mówić to samo.
+  function pewnaLista(pid) {
+    if (!gotoweModuly()) return null;
+    var wynik = null, sprzeczne = false;
+    var klucz = function (L) { return obiekty(L).map(function (p) { return String(p.id); }).sort().join('|'); };
+    bloki.forEach(function (c) {
+      if (sprzeczne || c.zniszczony || c.ctx.patientId !== pid) return;
+      var L = null;
+      try { if (c.ctx.isCurrent()) L = listaNajnowszegoStanu(c); } catch (e) { L = null; }
+      if (!L) return;
+      if (wynik && klucz(wynik) !== klucz(L)) sprzeczne = true; else wynik = L;
+    });
+    return sprzeczne ? null : wynik;
+  }
+  function ustawLinieNotatki(x, lista) {
+    var widoczna = !!lista && obiekty(lista).some(function (p) { return String(p.id) === x.pointId; });
+    if (x.el.hidden !== !widoczna) x.el.hidden = !widoczna;
+  }
+  // Element linii dla karty notatki (auth_ui: GhUniewaznienieLinia) — null dla innej notatki albo innego pacjenta.
+  function liniaNotatki(pid, note) {
+    var u = odczytajUniewaznienie(note);
+    if (!u || u.patientId !== pid) return null;
+    var e = d.createElement('p');
+    e.className = 'vilda-gh-uniew-nieobow';
+    e.dataset.ghInvalidationActive = '';
+    e.textContent = TEKSTY.notatkaNieobowiazuje;
+    var x = { el: e, pid: pid, pointId: u.pointId, byla: false };
+    linieNotatek.push(x);
+    ustawLinieNotatki(x, pewnaLista(pid));
+    return e;
+  }
+  // Linie pacjenta pid od nowa; linie odłączone od dokumentu (karta notatek przebudowana) — usunięte z rejestru.
+  function odswiezLinieNotatek(pid) {
+    var lista;
+    linieNotatek = linieNotatek.filter(function (x) {
+      if (x.el.isConnected) x.byla = true;
+      else if (x.byla || linieNotatek.length > 200) return false;
+      if (x.pid === pid) { if (lista === undefined) lista = pewnaLista(pid); ustawLinieNotatki(x, lista); }
+      return true;
+    });
+  }
+
+  // O 1: ślady notatek cofniętych po nieudanym zapisie znikają z pamięci od razu, potem odczyt od nowa.
+  function usunSlady(pid, ids) {
+    var s = slady.get(pid);
+    if (!s) return;
+    var przed = s.wpisy.length;
+    s.wpisy = s.wpisy.filter(function (x) { return ids.indexOf(x.noteId) < 0; });
+    if (s.wpisy.length !== przed) s.podpis = podpisSladow(s.wpisy);
+    s.stary = true;
+  }
   function przerysujPacjenta(pid) {
     bloki.forEach(function (x) { if (x.ctx.patientId === pid && x.ctx.isCurrent()) rysuj(x); });
   }
@@ -2947,6 +3119,8 @@
   function rysuj(c) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var ctx = c.ctx, pid = ctx.patientId, we = zbierz(c), stan = stanDzialan(we);
+    // O 4: linie w Notatkach tego pacjenta od nowa (lista bloku mogła się zmienić).
+    if (linieNotatek.length) { try { odswiezLinieNotatek(pid); } catch (e) { /* linia zostaje bez zmian */ } }
     var aktywny = d.activeElement, mialFokus = maFokus() && !!(aktywny && c.slot.contains(aktywny));
     var akcjaFokusu = mialFokus && aktywny.dataset ? aktywny.dataset.treatmentAction || null : null;
     var kluczFokusu = akcjaFokusu && aktywny.dataset.ghPointKey != null ? aktywny.dataset.ghPointKey : null;
@@ -3856,36 +4030,33 @@
       });
     } catch (e) { odmowaLaczenia(o, odmowaOkna('notatka', TEKSTY.polaczNotatka)); return; }
     o.zapisywanie = true; przyciskiZmiany(o);
-    // Notatki po kolei (savePatientNoteOnce — ponowienie nie zrobi drugiej notatki); lista dopiero po wszystkich.
-    var kolejka = Promise.resolve({ saved: true });
-    notatki.forEach(function (note) {
-      kolejka = kolejka.then(function (poprz) {
-        if (!poprz.saved) return poprz;
-        return Promise.resolve().then(function () {
-          return K.vault.savePatientNoteOnce(note, { isCurrent: function () { return tozsamoscOkna(o) === null; } });
-        }).then(function (x) { if (x && x.saved) dodajSlad(K.pid, note); return x || {}; }, function () { return { blad: true }; });
-      });
-    });
-    kolejka.then(function (wynik) {
-      if (o.zamkniete || okno !== o) return;
+    // Notatki po kolei (zapiszNotatkiProby — ponowienie nie zrobi drugiej notatki); lista dopiero po wszystkich. O 1: odmowa
+    // przed zapisem listy cofa notatki tej próby (odmowaPoNotatkach).
+    zapiszNotatkiProby(K, notatki, function () { return tozsamoscOkna(o) === null; }).then(function (wynik) {
+      var proba = { notatki: wynik.zapisane, ponow: TEKSTY.ponowPolaczenie };
+      if (o.zamkniete || okno !== o) { cofnijPoZamknieciu(K, proba); return; }
       o.zapisywanie = false; przyciskiZmiany(o);
       if (!wynik.saved) {
-        if (tozsamoscOkna(o) === 'obcy') { zamknijWymuszone(o, false, true); return; }
-        odmowaLaczenia(o, odmowaOkna('notatka', wynik.conflict ? TEKSTY.polaczKonflikt : TEKSTY.polaczNotatka));
+        if (tozsamoscOkna(o) === 'obcy') { cofnijPoZamknieciu(K, proba); zamknijWymuszone(o, false, true); return; }
+        var r0 = odmowaOkna('notatka', wynik.conflict ? TEKSTY.polaczKonflikt : TEKSTY.polaczNotatka);
+        if (wynik.conflict) r0.konflikt = true;
+        odmowaPoNotatkach(o, proba, r0, function (x) { odmowaLaczenia(o, x); });
         return;
       }
-      zapiszListeLaczenia(o, r);
+      proba.notatki.forEach(function (x) { dodajSlad(K.pid, x); });
+      zapiszListeLaczenia(o, r, proba);
     });
   }
-  function zapiszListeLaczenia(o, plan) {
-    var z = zal(), K = o.K, r = ocenLaczenieOkna(o);
-    if (r.obcy) { zamknijWymuszone(o, false, true); return; }
-    if (!r.ok) { odmowaLaczenia(o, r); return; }
-    // Notatki zapisano dla punktów planu sprzed zapisu — ten sam podział (inaczej odmowa; ponowienie zapisze brakujące).
+  function zapiszListeLaczenia(o, plan, proba) {
+    var z = zal(), K = o.K, r = ocenLaczenieOkna(o), pokaz = function (x) { odmowaLaczenia(o, x); };
+    if (r.obcy) { cofnijPoZamknieciu(K, proba); zamknijWymuszone(o, false, true); return; }
+    if (!r.ok) { odmowaPoNotatkach(o, proba, r, pokaz); return; }
+    // Notatki zapisano dla punktów planu sprzed zapisu — ten sam podział (inaczej odmowa i cofnięcie notatek; ponowienie
+    // zapisze je od nowa).
     var ids = function (ps) { return ps.map(function (p) { return String(p.id); }).sort().join('|'); };
-    if (ids(r.uniewaznione) !== ids(plan.uniewaznione)) { odmowaLaczenia(o, odmowaOkna('zmienione', TEKSTY.polaczZmienione)); return; }
+    if (ids(r.uniewaznione) !== ids(plan.uniewaznione)) { odmowaPoNotatkach(o, proba, odmowaOkna('zmienione', TEKSTY.polaczZmienione), pokaz); return; }
     var L = r.przed, dane;
-    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaLaczenia(o, odmowaOkna('dane', TEKSTY.poprawkaBlad)); return; }
+    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaPoNotatkach(o, proba, odmowaOkna('dane', TEKSTY.poprawkaBlad), pokaz); return; }
     o.zapisywanie = true; przyciskiZmiany(o);
     var poprzedni = zapamietajWlasne(K, r.lista, r.inne.map(function (p) { return String(p.id); }));
     var wynik = z.A.zapisz(r.lista);
@@ -3893,7 +4064,8 @@
       cofniecieWlasnych(poprzedni);
       try { w.ghTherapyPoints = L; } catch (e) { /* okno tylko do odczytu */ }
       o.zapisywanie = false;
-      odmowaLaczenia(o, odmowaOkna('zapis', z.Z.TEKSTY.bladZapisu));
+      // O 2: przedrostek „Nie połączono:” (dotąd tekst zapisu punktu).
+      odmowaPoNotatkach(o, proba, odmowaOkna('zapis', TEKSTY.polaczBladListy), pokaz);
       return;
     }
     var zwloka = z.Z.importDoKarty();
@@ -4342,8 +4514,11 @@
     if (o.pola) POLA_ZMIANY.forEach(function (k) { if (o.pola[k]) o.pola[k].removeAttribute('aria-invalid'); });
     ((r && r.pola) || []).forEach(function (k) { if (o.pola && o.pola[k]) o.pola[k].setAttribute('aria-invalid', 'true'); });
     var tekst = r && r.komunikat ? r.komunikat : TEKSTY.poprawkaBlad;
-    ustawAlert(o, o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)
-      : (o.rodzajZapisu === 'uniewaznienie' ? tekstUniewaznienia(tekst) : tekst));
+    tekst = o.rodzajZapisu === 'usuniecie' ? tekstUsuniecia(tekst)
+      : (o.rodzajZapisu === 'uniewaznienie' ? tekstUniewaznienia(tekst) : tekst);
+    // O 1–3: odmowa po cofnięciu notatek tej próby (odmowaPoNotatkach) — dopisek o Notatkach.
+    if (r && r.cofniecie) tekst = tekstPoCofnieciu(tekst, r.cofniecie);
+    ustawAlert(o, tekst);
     przyciskiZmiany(o);
   }
   // Komunikat odmowy w oknie punktu wstecznego i edycji: region alert (o.alert). Po przebudowie okna (zmiana szerokości)
@@ -5065,21 +5240,21 @@
       note = notatkaUniewaznienia(r.punkt, pr, { pid: K.pid, visitId: K.visitId, dataISO: K.dataISO });
     } catch (e) { odmowaWOknie(o, { komunikat: TEKSTY.odmowyUniewaznienia.notatka, pola: [] }); return; }
     o.zapisywanie = true; przyciskiZmiany(o);
-    Promise.resolve().then(function () {
-      return K.vault.savePatientNoteOnce(note, { isCurrent: function () { return tozsamoscOkna(o) === null; } });
-    }).then(function (x) { return x || {}; }, function () { return { blad: true }; }).then(function (wynik) {
-      if (o.zamkniete || okno !== o) { if (wynik.saved) dodajSlad(K.pid, note); return; }
+    // O 1: notatka tej próby (zapiszNotatkiProby) — przy odmowie przed zapisem listy cofnięta (zapiszKanalemWizyty, proba).
+    zapiszNotatkiProby(K, [note], function () { return tozsamoscOkna(o) === null; }).then(function (wynik) {
+      var proba = { notatki: wynik.zapisane, ponow: TEKSTY.ponowUniewaznienie };
+      if (o.zamkniete || okno !== o) { cofnijPoZamknieciu(K, proba); return; }
       o.zapisywanie = false; przyciskiZmiany(o);
       if (!wynik.saved) {
         var t2 = tozsamoscOkna(o);
-        if (t2 === 'obcy') { zamknijWymuszone(o, false, true); return; }
+        if (t2 === 'obcy') { cofnijPoZamknieciu(K, proba); zamknijWymuszone(o, false, true); return; }
         bladPrzyczyny(o, odmowaOkna('notatka', wynik.conflict ? TEKSTY.odmowyUniewaznienia.konflikt
           : (t2 ? (t2 === 'innaLista' ? tekstUniewaznienia(TEKSTY.innaLista) : tekstUniewaznienia(TEKSTY.zablokowana))
             : TEKSTY.odmowyUniewaznienia.notatka), wynik.conflict ? ['przyczyna'] : []));
         return;
       }
-      dodajSlad(K.pid, note);
-      zapiszKanalemWizyty(o, 'uniewaznienie', false);
+      proba.notatki.forEach(function (x) { dodajSlad(K.pid, x); });
+      zapiszKanalemWizyty(o, 'uniewaznienie', false, proba);
     });
   }
 
@@ -5104,7 +5279,8 @@
   }
   // Odmowa w pasku kursu (pasek zostaje): kody 'przyczyna'/'notatka' z polami — jak bladPrzyczyny; inne — odmowaWOknie.
   function odmowaKursu(o, r) {
-    o.rodzajZapisu = 'uniewaznienie';
+    // „Połącz kursy” — odmowy z przedrostkiem „Nie połączono:” (O 2) bez zamiany przedrostka (tekstUniewaznienia).
+    o.rodzajZapisu = r && typeof r.komunikat === 'string' && r.komunikat.indexOf(PRZEDROSTEK_LACZENIA) === 0 ? 'laczenie' : 'uniewaznienie';
     if (r && (r.pola || []).indexOf('przyczyna') >= 0) { bladPrzyczyny(o, r); return; }
     odmowaZmiany(o, r);
   }
@@ -5138,38 +5314,37 @@
       });
     } catch (e) { odmowaKursu(o, odmowaOkna('notatka', TEKSTY.odmowyUniewaznienia.notatka)); return; }
     o.zapisywanie = true; przyciskiZmiany(o);
-    var kolejka = Promise.resolve({ saved: true });
-    notatki.forEach(function (note) {
-      kolejka = kolejka.then(function (poprz) {
-        if (!poprz.saved) return poprz;
-        return Promise.resolve().then(function () {
-          return K.vault.savePatientNoteOnce(note, { isCurrent: function () { return tozsamoscOkna(o) === null; } });
-        }).then(function (x) { if (x && x.saved) dodajSlad(K.pid, note); return x || {}; }, function () { return { blad: true }; });
-      });
-    });
-    kolejka.then(function (wynik) {
-      if (o.zamkniete || okno !== o) return;
+    // O 1: notatki tej próby (zapiszNotatkiProby) — odmowa przed zapisem listy je cofa (odmowaPoNotatkach).
+    zapiszNotatkiProby(K, notatki, function () { return tozsamoscOkna(o) === null; }).then(function (wynik) {
+      var proba = { notatki: wynik.zapisane, ponow: r.tryb === 'polacz' ? TEKSTY.ponowPolaczenieKursow : TEKSTY.ponowUniewaznienie };
+      if (o.zamkniete || okno !== o) { cofnijPoZamknieciu(K, proba); return; }
       o.zapisywanie = false; przyciskiZmiany(o);
       if (!wynik.saved) {
-        if (tozsamoscOkna(o) === 'obcy') { zamknijWymuszone(o, false, true); return; }
-        odmowaKursu(o, wynik.conflict ? odmowaOkna('notatka', TEKSTY.kursKonflikt, ['przyczyna'])
-          : odmowaOkna('notatka', TEKSTY.odmowyUniewaznienia.notatka));
+        if (tozsamoscOkna(o) === 'obcy') { cofnijPoZamknieciu(K, proba); zamknijWymuszone(o, false, true); return; }
+        var r0 = wynik.conflict ? odmowaOkna('notatka', TEKSTY.kursKonflikt, ['przyczyna'])
+          : odmowaOkna('notatka', TEKSTY.odmowyUniewaznienia.notatka);
+        if (wynik.conflict) r0.konflikt = true;
+        odmowaPoNotatkach(o, proba, r0, function (x) { odmowaKursu(o, x); });
         return;
       }
-      zapiszListeKursu(o, r);
+      proba.notatki.forEach(function (x) { dodajSlad(K.pid, x); });
+      zapiszListeKursu(o, r, proba);
     });
   }
   // Lista robocza po notatkach (wzór zapiszListeLaczenia): ten sam podział unieważnione/usunięte co w planie notatek,
   // rejestr własnych zmian, VildaGhPunkty.zapisz (nieudany — cofnięcie, odmowa), mostek do karty, wskaźnik zapisu, kopie
   // pomiaru usuniętych i unieważnionych punktów (10 A), zmiana w oknie (rodzaj 'kurs' — linia stanu tekstPoKursie).
-  function zapiszListeKursu(o, plan) {
-    var z = zal(), K = o.K, r = ocenKursuOkna(o);
-    if (r.obcy) { zamknijWymuszone(o, false, true); return; }
-    if (!r.ok) { odmowaKursu(o, r); return; }
+  function zapiszListeKursu(o, plan, proba) {
+    var z = zal(), K = o.K, r = ocenKursuOkna(o), pokaz = function (x) { odmowaKursu(o, x); };
+    if (r.obcy) { cofnijPoZamknieciu(K, proba); zamknijWymuszone(o, false, true); return; }
+    if (!r.ok) { odmowaPoNotatkach(o, proba, r, pokaz); return; }
     var ids = function (ps) { return ps.map(function (p) { return String(p.id); }).sort().join('|'); };
-    if (r.tryb !== plan.tryb || ids(r.uniewaznione) !== ids(plan.uniewaznione)) { odmowaKursu(o, odmowaOkna('zmienione', TEKSTY.kursZmieniony)); return; }
+    if (r.tryb !== plan.tryb || ids(r.uniewaznione) !== ids(plan.uniewaznione)) {
+      odmowaPoNotatkach(o, proba, odmowaOkna('zmienione', TEKSTY.kursZmieniony), pokaz);
+      return;
+    }
     var L = r.przed, dane;
-    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaKursu(o, odmowaOkna('dane', TEKSTY.poprawkaBlad)); return; }
+    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaPoNotatkach(o, proba, odmowaOkna('dane', TEKSTY.poprawkaBlad), pokaz); return; }
     o.zapisywanie = true; przyciskiZmiany(o);
     var poprzedni = zapamietajWlasne(K, r.lista, r.punkty.map(function (p) { return String(p.id); }));
     var wynik = z.A.zapisz(r.lista);
@@ -5177,7 +5352,8 @@
       cofniecieWlasnych(poprzedni);
       try { w.ghTherapyPoints = L; } catch (e) { /* okno tylko do odczytu */ }
       o.zapisywanie = false;
-      odmowaKursu(o, odmowaOkna('zapis', z.Z.TEKSTY.bladZapisu));
+      // O 2: „Połącz kursy” — przedrostek „Nie połączono:”; „Unieważnij cały kurs” — „Nie unieważniono:” (tekstUniewaznienia).
+      odmowaPoNotatkach(o, proba, odmowaOkna('zapis', plan.tryb === 'polacz' ? TEKSTY.polaczBladListy : z.Z.TEKSTY.bladZapisu), pokaz);
       return;
     }
     var zwloka = z.Z.importDoKarty();
@@ -5223,20 +5399,23 @@
   // i rejestr cofnięte, odmowa) → mostek do karty zaawansowanej → wskaźnik zapisu formularza → kopie pomiaru punktu w danych
   // okna Startu (lustraWizyty, 10 A — w tym samym kroku, bez await) → zmiana w oknie. Wizyta zapisuje się raz, po zamknięciu
   // okna (aktor z listą zmian, decyzja 1).
-  function zapiszKanalemWizyty(o, rodzaj, dalej) {
+  // proba (O 1–3, tylko 'uniewaznienie'): { notatki, ponow } — notatki zapisane przed listą; każda odmowa przed zapisem listy
+  // najpierw je cofa (odmowaPoNotatkach), zamknięcie okna — cofnijPoZamknieciu.
+  function zapiszKanalemWizyty(o, rodzaj, dalej, proba) {
     var z = zal();
+    var pokaz = function (x) { odmowaWOknie(o, x); };
     var tozsamosc = tozsamoscOkna(o);
-    if (tozsamosc === 'obcy') { zamknijWymuszone(o, false, true); return; }
+    if (tozsamosc === 'obcy') { cofnijPoZamknieciu(o.K, proba); zamknijWymuszone(o, false, true); return; }
     if (tozsamosc) {
-      odmowaWOknie(o, { komunikat: tozsamosc === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana, pola: [] });
+      odmowaPoNotatkach(o, proba, { komunikat: tozsamosc === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana, pola: [] }, pokaz);
       return;
     }
     if (!gotoweModuly()) {
-      odmowaWOknie(o, { komunikat: z.A && z.A.KOMUNIKATY ? z.A.KOMUNIKATY.odswiez : TEKSTY.brakModulow, pola: [] });
+      odmowaPoNotatkach(o, proba, { komunikat: z.A && z.A.KOMUNIKATY ? z.A.KOMUNIKATY.odswiez : TEKSTY.brakModulow, pola: [] }, pokaz);
       return;
     }
     var L = z.A.wczytaj(), dane, op = operacjaOkna(o, rodzaj);
-    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaWOknie(o, { komunikat: TEKSTY.poprawkaBlad, pola: [] }); return; }
+    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaPoNotatkach(o, proba, { komunikat: TEKSTY.poprawkaBlad, pola: [] }, pokaz); return; }
     op.dane = dane;
     // Krok 3 (obrona w głąb): punktu z wcześniejszej wizyty się nie usuwa (ocenUsuniecia — TEKSTY.usuniecieWczesniejszego).
     if (rodzaj === 'usuniecie' && DECYZJE.uniewaznianieWczesniejszych && o.dane && o.dane.stan === 'ok') {
@@ -5246,7 +5425,7 @@
     if (rodzaj === 'wsteczny' && o.dane && o.dane.stan === 'ok') op.wczesniejsze = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L);
     var r = ocenOperacji(L, op, 'wizyta');
     if (!r.ok) {
-      odmowaWOknie(o, r);
+      odmowaPoNotatkach(o, proba, r, pokaz);
       return;
     }
     // 10 A: stary pomiar punktu prawdziwym pomiarem (lista historii albo pomiar otwartej wizyty) — kopie zostają.
@@ -5262,7 +5441,7 @@
       cofniecieWlasnych(poprzedni);
       try { w.ghTherapyPoints = L; } catch (e) { /* okno tylko do odczytu */ }
       o.zapisywanie = false;
-      odmowaWOknie(o, { komunikat: z.Z.TEKSTY.bladZapisu, pola: [] });
+      odmowaPoNotatkach(o, proba, { komunikat: z.Z.TEKSTY.bladZapisu, pola: [] }, pokaz);
       return;
     }
     var zwloka = z.Z.importDoKarty();
@@ -6419,6 +6598,11 @@
     // Rejestr własnych zmian listy roboczej (rata 3; gospodarz: sharesGhPoint) — null przy innym pacjencie karty, wizycie,
     // trybie albo wersji pokazanej; inaczej zamrożona kopia { lista, usuniete }.
     wlasneZmiany: wlasneZmiany,
+    // O 4 (decyzje właściciela 2026-12-12): element linii „Ten punkt jest na liście punktów leczenia — to unieważnienie nie
+    // obowiązuje.” dla karty notatki o unieważnieniu (Notatki) — ukryty bez pewnej listy; null dla innej notatki.
+    liniaNotatki: function (patientId, note) {
+      try { return liniaNotatki(patientId, note); } catch (e) { return null; }
+    },
     model: Object.freeze({
       TEKSTY: TEKSTY,
       DECYZJE: DECYZJE,
@@ -6504,7 +6688,11 @@
       punktyKursuKrotko: punktyKursuKrotko,
       tekstPoKursie: tekstPoKursie,
       punktyCyfra: punktyCyfra,
-      ocenOperacji: ocenOperacji
+      ocenOperacji: ocenOperacji,
+      // Decyzje O 1–4 (2026-12-12): notatki o unieważnieniu jednej próby zapisu i ich cofnięcie po nieudanym zapisie.
+      zapiszNotatkiProby: zapiszNotatkiProby,
+      cofnijNotatki: cofnijNotatki,
+      tekstPoCofnieciu: tekstPoCofnieciu
     })
   });
 })(typeof window !== 'undefined' ? window : null);
