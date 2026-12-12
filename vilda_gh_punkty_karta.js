@@ -401,6 +401,55 @@
       return 'Połączono punkty z ' + wiek + ': ' + zostalo + (opis ? ' (' + opis + ')' : '') + '. ' + reszta;
     },
     bladWizytyLaczenie: 'Połączenie punktów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // Krok 5-0, A i B (decyzje właściciela K5 1–13, 2026-12-12; makieta etapu 4c, K5-3, K5-4, K5-6): punkt kursu zamkniętego
+    // Zakończeniem, po którym jest kolejny kurs, którego nie da się unieważnić osobno — pasek „Unieważnij cały kurs” (A), a na
+    // Zakończeniu wybór „połącz kursy” albo „unieważnij kurs” (B), bez wyboru domyślnego.
+    kursPytanie: function (zakres) { return 'Unieważnić cały kurs leczenia ' + zakres + '?'; },
+    kursSkutek: function (bezWlaczenia, nastepny, usuniete, pomiary) {
+      return 'Tego punktu nie da się unieważnić osobno — ' + (bezWlaczenia ? 'kurs zostałby bez „Włączenia leczenia”.'
+        : 'kursy leczenia stałyby się sprzeczne.') + ' Można unieważnić cały kurs: jego punkty zostaną na liście przekreślone'
+        + ' i przestaną liczyć się do wskaźników — zostaną przeliczone. Kurs od ' + nastepny + ' zostaje bez zmian.'
+        + ' Przyczyna zapisze się w Notatkach przy każdym punkcie.'
+        + (usuniete ? (usuniete === 1 ? ' Punkt dodany w tej wizycie zostanie usunięty.' : ' Punkty dodane w tej wizycie zostaną usunięte.') : '')
+        + (pomiary ? ' Pomiary tych punktów znikną z historii pomiarów.' : '');
+    },
+    kursSkutekKrotko: 'Punkty kursu zostaną na liście przekreślone i przestaną liczyć się do wskaźników. Przyczyna zapisze się w Notatkach.',
+    kursZakonczeniePytanie: 'Tego „Zakończenia leczenia” nie da się unieważnić osobno',
+    kursZakonczenieSkutek: function (wiekWlaczenia) {
+      return 'Po nim jest „Włączenie leczenia” (' + wiekWlaczenia + ') kolejnego kursu — bez Zakończenia oba Włączenia trafiłyby do jednego kursu.';
+    },
+    kursWybor: 'Wybierz, co się stało:',
+    kursPolaczOpcja: 'Przerwy w leczeniu nie było — połącz kursy',
+    kursPolaczOpcjaKrotko: 'Przerwy nie było — połącz kursy',
+    kursPolaczOpis: function (wiekZ, wiekW, od, pomiar) {
+      return 'Zakończenie ' + wiekZ + ' zostanie unieważnione, a Włączenie ' + wiekW + ' zmieni się na Kontynuację. Leczenie liczy się od '
+        + zKropka(od) + (pomiar ? ' Pomiar ' + pomiar + ' zniknie z historii pomiarów.' : '');
+    },
+    kursUniewaznijOpcja: function (zakres) { return 'Cały kurs ' + zakres + ' wpisano omyłkowo — unieważnij kurs'; },
+    kursUniewaznijOpcjaKrotko: function (zakres) { return 'Kurs ' + zakres + ' omyłkowy — unieważnij kurs'; },
+    kursUniewaznijOpis: function (n, punkty, usuniete) {
+      return (n === 1 ? 'Unieważniony zostanie 1 punkt: ' : 'Unieważnione zostaną ' + punktyCyfra(n) + ': ') + zKropka(punkty)
+        + (usuniete ? (usuniete === 1 ? ' Punkt dodany w tej wizycie zostanie usunięty.' : ' Punkty dodane w tej wizycie zostaną usunięte.') : '');
+    },
+    kursUniewaznijPrzycisk: function (n) { return 'Unieważnij cały kurs (' + punktyCyfra(n) + ')'; },
+    kursPolaczPrzycisk: 'Połącz kursy',
+    kursUniewazniono: function (zakres, n) {
+      return 'Unieważniono kurs leczenia ' + zakres + ' (' + punktyCyfra(n) + '). Przyczyna zapisana w Notatkach.';
+    },
+    kursyPolaczono: function (wiekZ, wiekW) {
+      return 'Połączono kursy: unieważniono „Zakończenie leczenia” (' + wiekZ + '), punkt z ' + wiekW + ' jest teraz Kontynuacją.'
+        + ' Przyczyna zapisana w Notatkach.';
+    },
+    // Odmowy i błąd zapisu wizyty (teksty wykonawcy — wzór odmów unieważnienia i połączenia punktów).
+    kursWybierz: 'Nie unieważniono: wybierz, co się stało — połączyć kursy czy unieważnić cały kurs.',
+    kursZmieniony: 'Nie unieważniono: punkty tego kursu zmieniły się, gdy okno było otwarte. Zamknij okno i otwórz je ponownie.',
+    kursKonflikt: 'Nie unieważniono: w tej wizycie zapisano już unieważnienie jednego z punktów kursu z inną przyczyną — jest w Notatkach. Wybierz tę samą przyczynę.',
+    bladWizytyKurs: 'Unieważnienie kursu jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    bladWizytyKursy: 'Połączenie kursów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // K5 5: podpowiedź w odmowie „Edytuj” Włączenia kolejnego kursu na Kontynuację.
+    podpowiedzPolaczenia: function (wiekZ) {
+      return 'Jeśli przerwy w leczeniu nie było, otwórz „Zakończenie leczenia” (' + wiekZ + ') i wybierz „Unieważnij punkt” › „Połącz kursy”.';
+    },
     // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy; makieta U6, T3).
     wstecznyPrzedWlaczeniem: 'Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.'
   });
@@ -459,7 +508,12 @@
     wlaczenieNaKontynuacje: true,
     // WK 4 (decyzje właściciela 2026-12-12): dwa lub więcej punktów w jednym wieku — ostrzeżenie, dopisek „ten sam wiek”
     // i „Połącz punkty z {wiek}” (otwarta wizyta w Gabinecie). false — lista bez ostrzeżenia, jak przed WK 4.
-    laczeniePunktowJednegoWieku: true
+    laczeniePunktowJednegoWieku: true,
+    // Krok 5-0, A i B (decyzje właściciela K5 1–13, 2026-12-12): punkt kursu zamkniętego Zakończeniem, po którym jest kolejny
+    // kurs, którego nie da się unieważnić osobno — „Unieważnij cały kurs” albo, na Zakończeniu, „Połącz kursy” (pasek
+    // unieważnienia, tylko otwarta wizyta w Gabinecie); w odmowie „Edytuj” Włączenia kolejnego kursu na Kontynuację —
+    // TEKSTY.podpowiedzPolaczenia. false — odmowa jak przed 5-0.
+    operacjeNaKursach: true
   });
   var KROTKO = Object.freeze({ start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' });
   var RODZAJE = ['start', 'continue', 'end'];
@@ -561,10 +615,18 @@
     var ps = obiekty(lista).filter(function (p) { return String(p.id) === klucz; });
     if (ps.length !== 1 || ps[0].type !== 'start' || !z.G || typeof z.G.ghKursy !== 'function') return false;
     try { kursy = z.G.ghKursy(obiekty(lista)); } catch (e) { return false; }
-    return kursy.some(function (k) {
+    var wKursie = kursy.some(function (k) {
       var pk = k.punkty || [];
       return pk.indexOf(ps[0]) >= 0 && pk.length > 1;
     });
+    if (!wKursie) return false;
+    // Krok 5-0 (makieta K5-4, K5 5): linia tylko wtedy, gdy taka zmiana przejdzie regułę — Włączenie kolejnego kursu (po
+    // Zakończeniu) dostaje przy zapisie odmowę z podpowiedzią „Połącz kursy”, więc linia „stanie się Kontynuacją” nie pojawia się.
+    var A = z.A, L = Array.isArray(lista) ? lista : [];
+    if (!A || typeof A.sprawdzRodzaj !== 'function' || typeof A.sprawdzZmiane !== 'function') return true;
+    if (!A.sprawdzRodzaj(L, 'continue', { pomin: klucz, wiekM: wiekM(ps[0]) }).ok) return false;
+    var nowy = Object.assign({}, ps[0], { type: 'continue' });
+    return A.sprawdzZmiane(L, L.map(function (c) { return c === ps[0] ? nowy : c; }), { wlaczenieNaKontynuacje: klucz }).ok;
   }
 
   // Kolejność listy: wiek malejąco; przy równym wieku Włączenie, Zakończenie, Kontynuacja, inne; punkty bez wieku na
@@ -1014,6 +1076,11 @@
     var slowa = { 2: 'dwa', 3: 'trzy', 4: 'cztery' };
     return (slowa[n] || String(n)) + (n >= 2 && n <= 4 ? ' punkty' : ' punktów');
   }
+  // „1 punkt” / „3 punkty” / „5 punktów” / „22 punkty” (krok 5-0: przycisk i linia stanu jak na makiecie K5-3).
+  function punktyCyfra(n) {
+    var t = n % 100, j = n % 10;
+    return n + (n === 1 ? ' punkt' : (j >= 2 && j <= 4 && (t < 12 || t > 14) ? ' punkty' : ' punktów'));
+  }
   // Rodzaje punktów grupy w bierniku, z liczbą przy powtórzeniach: „Włączenie leczenia i Kontynuację leczenia”, „dwie
   // Kontynuacje leczenia”; kolejność pierwszych wystąpień w porządku listy.
   var BIERNIK = { start: 'Włączenie leczenia', continue: 'Kontynuację leczenia', end: 'Zakończenie leczenia' };
@@ -1084,6 +1151,95 @@
     var nazwa = w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[r.rodzaj] || 'punkt';
     var zostalo = (r.rodzaj === 'continue' ? 'została ' : 'zostało ') + nazwa;
     return TEKSTY.polaczono(wiekTekstM(r.wiekMies), zostalo, opisLeczenia(r.zostaje), r.uniewaznione.length, r.usuniete.length);
+  }
+
+  // ---------- krok 5-0, A i B: operacje na kursach (decyzje właściciela K5 1–13, 2026-12-12; funkcje czyste) ----------
+  // Kurs zamknięty Zakończeniem, po którym jest kolejny kurs (VildaTrajectoryAnalysis.ghKursy — te same obiekty punktów),
+  // z punktem o String(id): { kurs, nastepny } albo null (punkt w ostatnim kursie, poza kursami, brak reguły kursów).
+  function kursZamknietyPunktu(lista, id) {
+    var G = w.VildaTrajectoryAnalysis;
+    if (!G || typeof G.ghKursy !== 'function') return null;
+    var kursy = G.ghKursy(obiekty(lista)), klucz = String(id);
+    for (var i = 0; i < kursy.length - 1; i += 1) {
+      var jest = kursy[i].punkty.some(function (p) { return String(p.id) === klucz; });
+      if (jest) return kursy[i].b != null ? { kurs: kursy[i], nastepny: kursy[i + 1] } : null;
+    }
+    return null;
+  }
+  // „7 l. 0 mies. – 9 l. 0 mies.”
+  function zakresKursu(k) { return wiekTekstM(k.a) + ' – ' + wiekTekstM(k.b); }
+  // Wspólny początek planów: uszkodzone wpisy i powtórzone id — odmowa jak przy połączeniu punktów; kurs zamknięty z punktem.
+  function kursDoPlanu(L, id) {
+    var A = zal().A, n = A.uszkodzone(L).length;
+    if (n) return odmowaOkna('uszkodzone', tekstUniewaznienia(trescUszkodzonych(n, true)));
+    if (maPowtorzoneId(L)) return odmowaOkna('powtorzone-id', tekstUniewaznienia(A.KOMUNIKATY.powtorzoneId));
+    var k = kursZamknietyPunktu(L, id);
+    return k ? Object.assign({ ok: true }, k) : odmowaOkna('brak-kursu', TEKSTY.kursZmieniony);
+  }
+  // Punkty z wcześniejszych wizyt (wczesniejsze — wczesniejszePunkty; nie-tablica: każdy punkt jest z wcześniejszej wizyty,
+  // ślad w Notatkach zamiast cichego usunięcia) — unieważnione; dodane w tej wizycie — usunięte (decyzja K5 2).
+  function podzialWczesniejszych(punkty, wczesniejsze) {
+    var wcz = Array.isArray(wczesniejsze) ? wczesniejsze.map(String) : null;
+    var uw = punkty.filter(function (p) { return !wcz || wcz.indexOf(String(p.id)) >= 0; });
+    return { uniewaznione: uw, usuniete: punkty.filter(function (p) { return uw.indexOf(p) < 0; }) };
+  }
+  // A (K5 1–2): „Unieważnij cały kurs” — lista „po” bez wszystkich punktów kursu z punktem id; reguła zmiany listy
+  // (VildaGhPunkty.sprawdzZmiane) jak przy usunięciu. Wynik { ok, tryb: 'kurs', kurs, nastepny, punkty, uniewaznione,
+  // usuniete, zmienione: [], lista } albo odmowa okna.
+  function planUniewaznieniaKursu(lista, id, wczesniejsze) {
+    var A = zal().A, L = Array.isArray(lista) ? lista : [];
+    var k = kursDoPlanu(L, id);
+    if (!k.ok) return k;
+    var punkty = k.kurs.punkty.slice();
+    var po = L.filter(function (c) { return punkty.indexOf(c) < 0; });
+    var rz = A.sprawdzZmiane(L, po);
+    if (!rz.ok) return odmowaOkna(rz.kod, tekstUniewaznienia(rz.komunikat));
+    var d = podzialWczesniejszych(punkty, wczesniejsze);
+    return { ok: true, tryb: 'kurs', kurs: k.kurs, nastepny: k.nastepny, punkty: punkty, uniewaznione: d.uniewaznione,
+      usuniete: d.usuniete, zmienione: [], lista: po };
+  }
+  // B (K5 3–4): „Połącz kursy” — tylko na Zakończeniu kursu, gdy kolejny kurs ma Włączenie. Zakończenia kursu (zwykle jedno;
+  // zdublowane Zakończenie — ghKursy — też) znikają z listy: z wcześniejszej wizyty unieważnione, dodane w tej wizycie
+  // usunięte; Włączenie kolejnego kursu zostaje na swoim miejscu, z tym samym id i danymi, jako Kontynuacja (jak L 8 —
+  // sprawdzZmiane z opcją wlaczenieNaKontynuacje). Wynik { ok, tryb: 'polacz', kurs, nastepny, punkty (Zakończenia),
+  // uniewaznione, usuniete, zmienione: [{ przed, po }], wlaczenie (Kontynuacja), lista } albo odmowa okna.
+  function planPolaczeniaKursow(lista, id, wczesniejsze) {
+    var A = zal().A, L = Array.isArray(lista) ? lista : [];
+    var k = kursDoPlanu(L, id);
+    if (!k.ok) return k;
+    var klucz = String(id), W = k.nastepny.wlaczenie;
+    var punkt = k.kurs.punkty.filter(function (p) { return String(p.id) === klucz; })[0];
+    if (!punkt || punkt.type !== 'end' || !W) return odmowaOkna('brak-kursu', TEKSTY.kursZmieniony);
+    var konce = k.kurs.punkty.filter(function (p) { return p.type === 'end'; });
+    var nowyW = Object.assign({}, W, { type: 'continue' });
+    var po = [];
+    L.forEach(function (c) { if (c === W) po.push(nowyW); else if (konce.indexOf(c) < 0) po.push(c); });
+    var rz = A.sprawdzZmiane(L, po, { wlaczenieNaKontynuacje: String(W.id) });
+    if (!rz.ok) return odmowaOkna(rz.kod, tekstUniewaznienia(rz.komunikat));
+    var d = podzialWczesniejszych(konce, wczesniejsze);
+    return { ok: true, tryb: 'polacz', kurs: k.kurs, nastepny: k.nastepny, punkty: konce, uniewaznione: d.uniewaznione,
+      usuniete: d.usuniete, zmienione: [{ przed: W, po: nowyW }], wlaczenie: nowyW, lista: po };
+  }
+  // Plany paska dla punktu, którego nie da się unieważnić osobno (ocenUniewaznienia: 'kurs-bez-wlaczenia' albo
+  // 'kursy-sprzeczne'): { kurs (A) albo null, polacz (B) albo null }; oba null — zostaje dzisiejsza odmowa.
+  function planyKursu(lista, id, wczesniejsze, kodOdmowy) {
+    if (!DECYZJE.operacjeNaKursach || (kodOdmowy !== 'kurs-bez-wlaczenia' && kodOdmowy !== 'kursy-sprzeczne')) return { kurs: null, polacz: null };
+    var a = planUniewaznieniaKursu(lista, id, wczesniejsze), b = planPolaczeniaKursow(lista, id, wczesniejsze);
+    return { kurs: a.ok ? a : null, polacz: b.ok ? b : null };
+  }
+  // „Włączenie 7 l. 0 mies., Kontynuacja 8 l. 0 mies., Zakończenie 9 l. 0 mies.” (K5-4, opis opcji „unieważnij kurs”).
+  function punktyKursuKrotko(punkty) {
+    return porzadekRosnacy(punkty).map(function (p) { return (KROTKO[p.type] || 'Punkt') + ' ' + wiekPunktu(p); }).join(', ');
+  }
+  // Punkty od najmłodszego wieku (kolejność kursu), przy równym wieku — kolejność wejścia.
+  function porzadekRosnacy(punkty) {
+    return (punkty || []).map(function (p, i) { return { p: p, i: i, m: wiekM(p) }; })
+      .sort(function (x, y) { return (x.m || 0) - (y.m || 0) || x.i - y.i; }).map(function (x) { return x.p; });
+  }
+  // Linia stanu po zapisie (K5-3, K5-4; dopisek o wskaźnikach — komunikatPoZmianie).
+  function tekstPoKursie(plan) {
+    if (plan.tryb === 'polacz') return TEKSTY.kursyPolaczono(wiekTekstM(plan.kurs.b), wiekPunktu(plan.wlaczenie));
+    return TEKSTY.kursUniewazniono(zakresKursu(plan.kurs), plan.punkty.length);
   }
 
   function komunikatPoZapisie(punkt, tryb, ok) {
@@ -1914,11 +2070,30 @@
   function ocenOperacji(L, operacja, kanal) {
     var op = Object(operacja) === operacja ? operacja : {};
     if (op.rodzaj === 'wsteczny') return ocenWstecznego(L, op.pomiar, op.wybor, op.dane, op.wczesniejsze);
-    if (op.rodzaj === 'edycja') return ocenEdycji(L, op.id, op.odcisk, op.pomiar, op.wybor, op.dane);
+    if (op.rodzaj === 'edycja') {
+      var re = ocenEdycji(L, op.id, op.odcisk, op.pomiar, op.wybor, op.dane);
+      return re.ok || kanal !== 'wizyta' ? re : zPodpowiedziaPolaczenia(L, op, re);
+    }
     if (op.rodzaj === 'usuniecie') return ocenUsuniecia(L, op.id, op.odcisk, { kanal: kanal, wczesniejsze: op.wczesniejsze });
     // Krok 3: unieważnienie tylko w otwartej wizycie (kanał „wizyta”) — lista „po” jak po usunięciu (ocenUniewaznienia).
     if (op.rodzaj === 'uniewaznienie' && kanal === 'wizyta') return ocenUniewaznienia(L, op.id, op.odcisk);
     return odmowaOkna('operacja', TEKSTY.poprawkaBlad);
+  }
+  // K5 5 (krok 5-0): odmowa reguły kursów w „Edytuj” Włączenia kursu, który zaczyna się po Zakończeniu poprzedniego kursu,
+  // na Kontynuację — z podpowiedzią drogi przez „Połącz kursy” (otwarta wizyta w Gabinecie: kanał „wizyta”).
+  function zPodpowiedziaPolaczenia(L, op, r) {
+    if (!DECYZJE.operacjeNaKursach || !r || ['kontynuacja-po-zakonczeniu', 'kursy-sprzeczne', 'kurs-bez-wlaczenia'].indexOf(r.kod) < 0) return r;
+    var G = w.VildaTrajectoryAnalysis, klucz = String(op.id), wb = wyborOkna(op.wybor);
+    if (wb.typ !== 'continue' || !G || typeof G.ghKursy !== 'function') return r;
+    var kursy = G.ghKursy(obiekty(L));
+    for (var i = 1; i < kursy.length; i += 1) {
+      var W = kursy[i].wlaczenie;
+      if (W && String(W.id) === klucz && W.type === 'start' && kursy[i - 1].b != null && typeof r.komunikat === 'string') {
+        r.komunikat += ' ' + TEKSTY.podpowiedzPolaczenia(wiekTekstM(kursy[i - 1].b));
+        return r;
+      }
+    }
+    return r;
   }
   // Wpis zmiany w oknie i komunikacie (komunikatPoZmianie) dla rodzaju operacji okna.
   function rodzajZmiany(rodzaj) {
@@ -2067,13 +2242,16 @@
         : (ost.rodzaj === 'usunieto' ? TEKSTY.bladWizytyUsuniecie
           : (ost.rodzaj === 'uniewazniono' ? TEKSTY.bladWizytyUniewaznienie
             : (ost.rodzaj === 'naprawiono' ? TEKSTY.bladWizytyNaprawa
-              : (ost.rodzaj === 'polaczono' ? TEKSTY.bladWizytyLaczenie : TEKSTY.bladWizyty)))) };
+              : (ost.rodzaj === 'polaczono' ? TEKSTY.bladWizytyLaczenie
+                : (ost.rodzaj === 'kurs' ? (ost.tryb === 'polacz' ? TEKSTY.bladWizytyKursy : TEKSTY.bladWizytyKurs) : TEKSTY.bladWizyty))))) };
     }
     // Naprawa listy (M 3, M 5): linia z chwili naprawy — bez dopisku o wskaźnikach (dane punktów się nie zmieniły).
     if (ost.rodzaj === 'naprawiono') return { stan: 'ok', tekst: String(ost.tekst || '') };
     var p = ost.punkt, sufiks = tryb === 'new' && !DECYZJE.przeliczanieOdRazu ? TEKSTY.przelicza : TEKSTY.przeliczone;
     // WK 4: połączenie punktów — linia z chwili połączenia (tekstPoLaczeniu) i dopisek o wskaźnikach.
     if (ost.rodzaj === 'polaczono') return { stan: 'ok', tekst: String(ost.tekst || '') + sufiks };
+    // Krok 5-0, A i B: unieważnienie kursu, połączenie kursów — linia z chwili zapisu (tekstPoKursie) i dopisek o wskaźnikach.
+    if (ost.rodzaj === 'kurs') return { stan: 'ok', tekst: String(ost.tekst || '') + sufiks };
     if (lista.length > 1 && lista.every(function (x) { return x.rodzaj === 'dodano'; })) {
       return { stan: 'ok', tekst: TEKSTY.zapisanoKilka(lista.length, nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
     }
@@ -4150,7 +4328,7 @@
       if (zapis && !b.disabled && zamykanie.indexOf(b) < 0) b.setAttribute('aria-disabled', 'true'); else b.removeAttribute('aria-disabled');
       // Zajęty: zapis (oba przyciski zapisu, „Usuń punkt” w pasku); prośba o usunięcie czekająca na dane okna — „Usuń punkt”.
       var zajety = zapis && (b === o.zapisz || b === o.kolejny || b.dataset.ghPointAction === 'confirm-delete'
-        || b.dataset.ghPointAction === 'confirm-invalidate'
+        || b.dataset.ghPointAction === 'confirm-invalidate' || b.dataset.ghPointAction === 'confirm-course'
         || b === o.usun && o.czekaNaDane && (o.rodzajZapisu === 'usuniecie' || o.rodzajZapisu === 'uniewaznienie'));
       if (zajety) b.setAttribute('aria-busy', 'true'); else b.removeAttribute('aria-busy');
     });
@@ -4601,9 +4779,10 @@
   }
   function prosbaUniewaznienia(o) {
     o.rodzajZapisu = 'uniewaznienie';
+    o.kurs = null;
     var r = ocenaUniewaznieniaOkna(o);
     if (r.obcy) { zamknijWymuszone(o, false, true); return; }
-    if (!r.ok) { odmowaZmiany(o, r); return; }
+    if (!r.ok) { if (!pokazOperacjeKursu(o, r)) odmowaZmiany(o, r); return; }
     try { o.kopiaZnika = kopiaZnikaPrzyUsunieciu(o, r.punkt, zal().A.wczytaj()); } catch (e) { o.kopiaZnika = false; }
     ustawAlert(o, '');
     o.gotowe.textContent = '';
@@ -4612,6 +4791,7 @@
   }
   function pokazPasek(o, fokus) {
     if (o.pasekRodzaj === 'uniewaznienie') { pokazPasekUniewaznienia(o, fokus); return; }
+    if (o.pasekRodzaj === 'kurs' && o.kurs) { pokazPasekKursu(o, fokus); return; }
     o.potwierdzenie = true;
     var n = o.id, tekstId = 'vptGhp-' + n + '-usun-tekst';
     var pasek = el('div', 'vpt-ghp-confirm'), tekst = el('span', 'vpt-ghp-confirm-text', tekstPotwierdzenia(o.punkt, o.K.mode, o.kopiaZnika));
@@ -4652,6 +4832,24 @@
     if (o.kopiaZnika) skutek.append(' ' + TEKSTY.pomiarZniknieUniewaznienie(miara(dodatnia(p.height)), miara(dodatnia(p.weight)), wiekPunktu(p)));
     opis.append(el('strong', 'vpt-ghp-inv-q', TEKSTY.potwierdzUniewaznij(nazwaRodzaju(p), wiekPunktu(p))), ' ', skutek);
     gora.append(ik, opis);
+    var fp = polaPrzyczyny(o), fs = fp.fs, pole = fp.pole;
+    var przyciski = el('div', 'vpt-ghp-inv-buttons');
+    var nie = el('button', 'vpt-button', TEKSTY.nieUniewazniaj), tak = el('button', 'vpt-button vpt-ghp-danger', TEKSTY.uniewaznijPunkt);
+    nie.type = 'button'; nie.dataset.ghPointAction = 'cancel-delete';
+    tak.type = 'button'; tak.dataset.ghPointAction = 'confirm-invalidate';
+    przyciski.append(nie, tak);
+    pasek.append(gora, fs, przyciski);
+    if (o.pasek) o.pasek.remove();
+    o.pasek = pasek; o.pasekPole = pole;
+    o.stopka.hidden = true;
+    o.stopka.after(pasek);
+    o.body.inert = true;
+    if (fokus) nie.focus({ preventScroll: true });
+  }
+  // Przyczyna unieważnienia (wymagana; trzy możliwości, „Inna przyczyna” — pole „Opisz przyczynę”) — pasek unieważnienia
+  // punktu i pasek kursu (krok 5-0). Wybór z o.przyczynaWybor. { fs, pole }.
+  function polaPrzyczyny(o) {
+    var n = o.id, wyb = o.przyczynaWybor;
     var fs = el('fieldset', 'vpt-ghp-reasons'), lg = el('legend'), radia = el('div', 'vpt-ghp-reason-list');
     lg.append(el('span', 'vpt-ghp-long', TEKSTY.przyczynaLegenda), el('span', 'vpt-ghp-short', TEKSTY.przyczynaLegendaKrotko));
     PRZYCZYNY.forEach(function (k) {
@@ -4668,25 +4866,138 @@
     inna.append(el('span', '', TEKSTY.opiszPrzyczyne), pole);
     inna.hidden = wyb.przyczyna !== 'inna';
     fs.append(lg, radia, inna);
+    return { fs: fs, pole: pole };
+  }
+
+  // ---- krok 5-0, A i B: pasek kursu (decyzje właściciela K5 1–13, 2026-12-12; makieta K5-3, K5-4, K5-6) ----
+  // Punkt kursu zamkniętego Zakończeniem, po którym jest kolejny kurs, którego nie da się unieważnić osobno
+  // (ocenUniewaznienia: 'kurs-bez-wlaczenia', 'kursy-sprzeczne'): zamiast odmowy pasek „Unieważnij cały kurs” (A), a na
+  // Zakończeniu z Włączeniem kolejnego kursu — wybór „połącz kursy” / „unieważnij kurs” bez wyboru domyślnego (B). Tylko
+  // otwarta wizyta w Gabinecie (prosbaUniewaznienia — kanał „wizyta”, dane okna gotowe). false — zostaje odmowa.
+  function pokazOperacjeKursu(o, r) {
+    if (!DECYZJE.operacjeNaKursach || o.K.kanal !== 'wizyta' || !o.dane || o.dane.stan !== 'ok' || !gotoweModuly()) return false;
+    var L;
+    try { L = zal().A.wczytaj(); } catch (e) { return false; }
+    var wcz = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L);
+    var pl = planyKursu(L, o.punktId, wcz, r && r.kod);
+    if (!pl.kurs && !pl.polacz) return false;
+    var oba = !!(pl.kurs && pl.polacz), plan = pl.polacz || pl.kurs, odciski = Object.create(null);
+    plan.kurs.punkty.concat(plan.nastepny.wlaczenie ? [plan.nastepny.wlaczenie] : []).forEach(function (p) {
+      odciski['#' + String(p.id)] = odciskPunktu(p);
+    });
+    var pomiary = false;
+    (pl.kurs ? pl.kurs.punkty : []).forEach(function (p) {
+      if (pomiary) return;
+      try { pomiary = kopiaZnikaPrzyUsunieciu(o, p, L); } catch (e) { pomiary = false; }
+    });
+    var pomiarZ = null;
+    if (pl.polacz) {
+      var z0 = pl.polacz.punkty[0];
+      try { if (kopiaZnikaPrzyUsunieciu(o, z0, L)) pomiarZ = pomiarTekstu(z0) || null; } catch (e) { pomiarZ = null; }
+    }
+    o.kurs = { plany: pl, oba: oba, wybor: oba ? null : (pl.polacz ? 'polacz' : 'kurs'), odciski: odciski,
+      ids: plan.kurs.punkty.map(function (p) { return String(p.id); }), bezWlaczenia: r.kod === 'kurs-bez-wlaczenia',
+      pomiary: pomiary, pomiarZ: pomiarZ };
+    ustawAlert(o, '');
+    o.gotowe.textContent = '';
+    o.pasekRodzaj = 'kurs';
+    pokazPasek(o, true);
+    return true;
+  }
+  // Napis przycisku działania: „Połącz kursy” (B — także przed wyborem, makieta K5-4) albo „Unieważnij cały kurs (N punkty)”.
+  function napisKursu(o) {
+    var k = o.kurs, pl = k.plany;
+    if (k.wybor === 'kurs' || (!k.wybor && !pl.polacz)) return TEKSTY.kursUniewaznijPrzycisk(pl.kurs.punkty.length);
+    return TEKSTY.kursPolaczPrzycisk;
+  }
+  function pokazPasekKursu(o, fokus) {
+    o.potwierdzenie = true;
+    var n = o.id, k = o.kurs, pl = k.plany, tekstId = 'vptGhp-' + n + '-kurs-tekst';
+    var plan = pl.polacz || pl.kurs, B = !!pl.polacz;
+    var pasek = el('div', 'vpt-ghp-confirm vpt-ghp-invalidate vpt-ghp-course');
+    pasek.setAttribute('role', 'alertdialog');
+    pasek.setAttribute('aria-label', TEKSTY.potwierdzUniewaznienieEtykieta);
+    pasek.setAttribute('aria-describedby', tekstId);
+    var gora = el('div', 'vpt-ghp-inv-head'), ik = ikona('info'), opis = el('div', 'vpt-ghp-inv-text');
+    ik.classList.add('vpt-ghp-confirm-icon');
+    opis.id = tekstId;
+    var skutek = el('span', 'vpt-ghp-inv-effect');
+    if (B) {
+      opis.append(el('strong', 'vpt-ghp-inv-q', TEKSTY.kursZakonczeniePytanie), ' ');
+      skutek.append(el('span', 'vpt-ghp-long', TEKSTY.kursZakonczenieSkutek(wiekPunktu(plan.nastepny.wlaczenie))));
+    } else {
+      opis.append(el('strong', 'vpt-ghp-inv-q', TEKSTY.kursPytanie(zakresKursu(plan.kurs))), ' ');
+      skutek.append(el('span', 'vpt-ghp-long', TEKSTY.kursSkutek(k.bezWlaczenia, wiekTekstM(plan.nastepny.a),
+        pl.kurs.usuniete.length, k.pomiary)), el('span', 'vpt-ghp-short', TEKSTY.kursSkutekKrotko));
+    }
+    opis.appendChild(skutek);
+    gora.append(ik, opis);
+    var czesci = [gora];
+    if (!B) {
+      var ul = el('ul', 'vpt-ghp-course-points');
+      porzadekRosnacy(pl.kurs.punkty).forEach(function (p) {
+        ul.appendChild(el('li', '', [nazwaRodzaju(p), wiekPunktu(p), pomiarTekstu(p).replace(', ', ' · ')]
+          .filter(function (x) { return x; }).join(' · ')));
+      });
+      czesci.push(ul);
+    } else {
+      var wyb = el('fieldset', 'vpt-ghp-reasons vpt-ghp-course-choice'), lw = el('legend', '', TEKSTY.kursWybor);
+      var lista = el('div', 'vpt-ghp-course-options');
+      var opcje = [['polacz', TEKSTY.kursPolaczOpcja, TEKSTY.kursPolaczOpcjaKrotko,
+        TEKSTY.kursPolaczOpis(wiekTekstM(pl.polacz.kurs.b), wiekPunktu(pl.polacz.nastepny.wlaczenie), wiekTekstM(pl.polacz.kurs.a), k.pomiarZ)]];
+      if (pl.kurs) {
+        var zk = zakresKursu(pl.kurs.kurs);
+        opcje.push(['kurs', TEKSTY.kursUniewaznijOpcja(zk), TEKSTY.kursUniewaznijOpcjaKrotko(zk),
+          TEKSTY.kursUniewaznijOpis(pl.kurs.uniewaznione.length + pl.kurs.usuniete.length, punktyKursuKrotko(pl.kurs.punkty),
+            pl.kurs.usuniete.length)]);
+      }
+      opcje.forEach(function (x) {
+        var l = el('label', 'vpt-ghp-reason vpt-ghp-course-card'), r = el('input'), t = el('span', 'vpt-ghp-course-card-text');
+        r.type = 'radio'; r.name = 'vptGhp-' + n + '-kurs'; r.value = x[0]; r.dataset.ghCourseChoice = '';
+        r.checked = k.wybor === x[0];
+        var tytul = el('span', 'vpt-ghp-course-card-title');
+        tytul.append(el('span', 'vpt-ghp-long', x[1]), el('span', 'vpt-ghp-short', x[2]));
+        t.append(tytul, el('span', 'vpt-ghp-course-card-detail vpt-ghp-long', x[3]));
+        l.append(r, t);
+        if (r.checked) l.classList.add('is-checked');
+        lista.appendChild(l);
+      });
+      wyb.append(lw, lista);
+      czesci.push(wyb);
+    }
+    var fp = polaPrzyczyny(o);
+    czesci.push(fp.fs);
     var przyciski = el('div', 'vpt-ghp-inv-buttons');
-    var nie = el('button', 'vpt-button', TEKSTY.nieUniewazniaj), tak = el('button', 'vpt-button vpt-ghp-danger', TEKSTY.uniewaznijPunkt);
+    var nie = el('button', 'vpt-button', TEKSTY.nieUniewazniaj), tak = el('button', 'vpt-button vpt-ghp-danger', napisKursu(o));
     nie.type = 'button'; nie.dataset.ghPointAction = 'cancel-delete';
-    tak.type = 'button'; tak.dataset.ghPointAction = 'confirm-invalidate';
+    tak.type = 'button'; tak.dataset.ghPointAction = 'confirm-course';
     przyciski.append(nie, tak);
-    pasek.append(gora, fs, przyciski);
+    czesci.push(przyciski);
+    pasek.append.apply(pasek, czesci);
     if (o.pasek) o.pasek.remove();
-    o.pasek = pasek; o.pasekPole = pole;
+    o.pasek = pasek; o.pasekPole = fp.pole;
     o.stopka.hidden = true;
     o.stopka.after(pasek);
     o.body.inert = true;
     if (fokus) nie.focus({ preventScroll: true });
   }
-  // Pola paska unieważnienia (przechwytPol): wybór przyczyny, pole „Opisz przyczynę” widoczne tylko przy „Inna przyczyna”.
+
+  // Pola paska unieważnienia (przechwytPol): wybór przyczyny, pole „Opisz przyczynę” widoczne tylko przy „Inna przyczyna”;
+  // w pasku kursu (krok 5-0 B) także wybór „połącz kursy” / „unieważnij kurs” — napis przycisku działania za wyborem.
   function polePaska(o, cel) {
     var wyb = o.przyczynaWybor;
-    if (cel.dataset && cel.dataset.ghReason != null && cel.checked) {
+    if (cel.dataset && cel.dataset.ghCourseChoice != null && cel.checked && o.kurs) {
+      o.kurs.wybor = cel.value === 'kurs' ? 'kurs' : 'polacz';
+      Array.prototype.forEach.call(o.pasek.querySelectorAll('.vpt-ghp-course-card'), function (l) {
+        var r = l.querySelector('input');
+        l.classList.toggle('is-checked', !!r && r.checked);
+        if (r) r.removeAttribute('aria-invalid');
+      });
+      var tak = o.pasek.querySelector('[data-gh-point-action="confirm-course"]');
+      if (tak) tak.textContent = napisKursu(o);
+    } else if (cel.dataset && cel.dataset.ghReason != null && cel.checked) {
       wyb.przyczyna = cel.value;
-      Array.prototype.forEach.call(o.pasek.querySelectorAll('.vpt-ghp-reason'), function (l) {
+      Array.prototype.forEach.call(o.pasek.querySelectorAll('.vpt-ghp-reason:not(.vpt-ghp-course-card)'), function (l) {
         var r = l.querySelector('input');
         l.classList.toggle('is-checked', !!r && r.checked);
         if (r) r.removeAttribute('aria-invalid');
@@ -4770,6 +5081,123 @@
       dodajSlad(K.pid, note);
       zapiszKanalemWizyty(o, 'uniewaznienie', false);
     });
+  }
+
+  // ---- krok 5-0, A i B: zapis operacji na kursie ----
+  // „Unieważnij cały kurs” / „Połącz kursy”: wybór (B, bez domyślnego) → przyczyna → dane okna → notatki unieważnionych
+  // punktów (po kolei, savePatientNoteOnce — ponowienie nie zrobi drugiej notatki; inna przyczyna przy już zapisanej
+  // notatce punktu — odmowa kursKonflikt) → lista robocza i wizyta (zapiszListeKursu). Jedna przyczyna dla wszystkich punktów.
+  function potwierdzKurs(o) {
+    if (o.zamkniete || o.zapisywanie || !o.potwierdzenie || o.pasekRodzaj !== 'kurs' || !o.kurs) return;
+    o.rodzajZapisu = 'uniewaznienie';
+    if (!o.kurs.wybor) { bladWyboruKursu(o); return; }
+    var pr = ocenPrzyczyne(o.przyczynaWybor);
+    if (!pr.ok) { bladPrzyczyny(o, pr); return; }
+    poDanychOkna(o, function () { if (!o.zamkniete && !o.zapisywanie) zapiszNotatkiKursu(o, pr); });
+  }
+  function bladWyboruKursu(o) {
+    odmowaZmiany(o, odmowaOkna('wybor', TEKSTY.kursWybierz));
+    if (!o.pasek) return;
+    var radia = o.pasek.querySelectorAll('[data-gh-course-choice]');
+    Array.prototype.forEach.call(radia, function (x) { x.setAttribute('aria-invalid', 'true'); });
+    if (radia.length) radia[0].focus({ preventScroll: true });
+  }
+  // Odmowa w pasku kursu (pasek zostaje): kody 'przyczyna'/'notatka' z polami — jak bladPrzyczyny; inne — odmowaWOknie.
+  function odmowaKursu(o, r) {
+    o.rodzajZapisu = 'uniewaznienie';
+    if (r && (r.pola || []).indexOf('przyczyna') >= 0) { bladPrzyczyny(o, r); return; }
+    odmowaZmiany(o, r);
+  }
+  // Ocena na świeżej liście roboczej: tożsamość okna, moduły, punkty kursu (i Włączenie kolejnego kursu) bez zmian od otwarcia
+  // paska (odciski), plan wybrany w pasku. Wynik planu z przed (lista wejścia) albo odmowa / { obcy }.
+  function ocenKursuOkna(o) {
+    var z = zal(), t = tozsamoscOkna(o), k = o.kurs;
+    if (t === 'obcy') return { obcy: true };
+    if (t) return odmowaOkna('wizyta', tekstUniewaznienia(t === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana));
+    if (!gotoweModuly()) return odmowaOkna('moduly', z.A && z.A.KOMUNIKATY ? z.A.KOMUNIKATY.odswiez : TEKSTY.brakModulow);
+    if (!ustalWczesniejszy(o)) return odmowaOkna('z-tej-wizyty', TEKSTY.odmowyUniewaznienia.zTejWizyty);
+    var L = z.A.wczytaj(), wcz = wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L);
+    var r = k.wybor === 'kurs' ? planUniewaznieniaKursu(L, o.punktId, wcz) : planPolaczeniaKursow(L, o.punktId, wcz);
+    if (!r.ok) return odmowaOkna(r.kod || 'kurs', TEKSTY.kursZmieniony);
+    var teraz = r.kurs.punkty.concat(r.nastepny.wlaczenie ? [r.nastepny.wlaczenie] : []);
+    var zmienione = r.kurs.punkty.map(function (p) { return String(p.id); }).join('|') !== k.ids.join('|')
+      || teraz.length !== Object.keys(k.odciski).length
+      || teraz.some(function (p) { return k.odciski['#' + String(p.id)] !== odciskPunktu(p); });
+    if (zmienione) return odmowaOkna('zmienione', TEKSTY.kursZmieniony);
+    r.przed = L;
+    return r;
+  }
+  function zapiszNotatkiKursu(o, pr) {
+    var K = o.K, r = ocenKursuOkna(o), notatki;
+    if (r.obcy) { zamknijWymuszone(o, false, true); return; }
+    if (!r.ok) { odmowaKursu(o, r); return; }
+    try {
+      if (r.uniewaznione.length && (!K.dataISO || typeof K.vault.savePatientNoteOnce !== 'function')) throw new Error('notatka');
+      notatki = r.uniewaznione.map(function (p) {
+        return notatkaUniewaznienia(p, pr, { pid: K.pid, visitId: K.visitId, dataISO: K.dataISO });
+      });
+    } catch (e) { odmowaKursu(o, odmowaOkna('notatka', TEKSTY.odmowyUniewaznienia.notatka)); return; }
+    o.zapisywanie = true; przyciskiZmiany(o);
+    var kolejka = Promise.resolve({ saved: true });
+    notatki.forEach(function (note) {
+      kolejka = kolejka.then(function (poprz) {
+        if (!poprz.saved) return poprz;
+        return Promise.resolve().then(function () {
+          return K.vault.savePatientNoteOnce(note, { isCurrent: function () { return tozsamoscOkna(o) === null; } });
+        }).then(function (x) { if (x && x.saved) dodajSlad(K.pid, note); return x || {}; }, function () { return { blad: true }; });
+      });
+    });
+    kolejka.then(function (wynik) {
+      if (o.zamkniete || okno !== o) return;
+      o.zapisywanie = false; przyciskiZmiany(o);
+      if (!wynik.saved) {
+        if (tozsamoscOkna(o) === 'obcy') { zamknijWymuszone(o, false, true); return; }
+        odmowaKursu(o, wynik.conflict ? odmowaOkna('notatka', TEKSTY.kursKonflikt, ['przyczyna'])
+          : odmowaOkna('notatka', TEKSTY.odmowyUniewaznienia.notatka));
+        return;
+      }
+      zapiszListeKursu(o, r);
+    });
+  }
+  // Lista robocza po notatkach (wzór zapiszListeLaczenia): ten sam podział unieważnione/usunięte co w planie notatek,
+  // rejestr własnych zmian, VildaGhPunkty.zapisz (nieudany — cofnięcie, odmowa), mostek do karty, wskaźnik zapisu, kopie
+  // pomiaru usuniętych i unieważnionych punktów (10 A), zmiana w oknie (rodzaj 'kurs' — linia stanu tekstPoKursie).
+  function zapiszListeKursu(o, plan) {
+    var z = zal(), K = o.K, r = ocenKursuOkna(o);
+    if (r.obcy) { zamknijWymuszone(o, false, true); return; }
+    if (!r.ok) { odmowaKursu(o, r); return; }
+    var ids = function (ps) { return ps.map(function (p) { return String(p.id); }).sort().join('|'); };
+    if (r.tryb !== plan.tryb || ids(r.uniewaznione) !== ids(plan.uniewaznione)) { odmowaKursu(o, odmowaOkna('zmienione', TEKSTY.kursZmieniony)); return; }
+    var L = r.przed, dane;
+    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaKursu(o, odmowaOkna('dane', TEKSTY.poprawkaBlad)); return; }
+    o.zapisywanie = true; przyciskiZmiany(o);
+    var poprzedni = zapamietajWlasne(K, r.lista, r.punkty.map(function (p) { return String(p.id); }));
+    var wynik = z.A.zapisz(r.lista);
+    if (!wynik.modul) {
+      cofniecieWlasnych(poprzedni);
+      try { w.ghTherapyPoints = L; } catch (e) { /* okno tylko do odczytu */ }
+      o.zapisywanie = false;
+      odmowaKursu(o, odmowaOkna('zapis', z.Z.TEKSTY.bladZapisu));
+      return;
+    }
+    var zwloka = z.Z.importDoKarty();
+    try {
+      var S = w.VildaSaveStatusIndicator;
+      if (S && typeof S.notifyExternalChange === 'function') S.notifyExternalChange('gh-point-saved');
+    } catch (e) { /* wskaźnik sam przeliczy stan */ }
+    r.punkty.forEach(function (p) {
+      try {
+        lustraWizyty({ rodzaj: 'usuniecie', przed: L, po: r.lista, punkt: p, prawdziwy: prawdziwyPomiar(p, dane),
+          biezacy: dane.pomiarOtwartej, startGotowy: dane.startGotowy });
+      } catch (e) { /* błąd w danych okna Startu nie cofa zapisanej listy punktów */ }
+    });
+    o.zmiany.push({ rodzaj: 'kurs', punkt: kopiaDanych(r.tryb === 'polacz' ? r.wlaczenie : r.punkty[0]), tekst: tekstPoKursie(r),
+      tryb: r.tryb });
+    o.lista = r.lista;
+    o.listaZapamietana = kopiaDanych(r.lista);
+    o.mostekDo = Math.max(o.mostekDo, Date.now() + (zwloka == null ? 0 : zwloka) + ZAPAS_MOSTKA_MS);
+    o.dirty = false; o.zapisywanie = false;
+    zamknijOkno(o, { fokus: true, status: true });
   }
 
   // Zapis zmiany kanałem okna (K.kanal). rodzaj: 'wsteczny' | 'edycja' | 'usuniecie'; dalej — „Zapisz i dodaj kolejny”.
@@ -5498,6 +5926,7 @@
       else if (akcja === 'cancel-delete') ukryjPasek(o, true);
       else if (akcja === 'confirm-delete') potwierdzUsuniecie(o);
       else if (akcja === 'confirm-invalidate') potwierdzUniewaznienie(o);
+      else if (akcja === 'confirm-course') potwierdzKurs(o);
       return;
     }
     if (akcja === 'close') prosbaZamkniecia(o);
@@ -5568,7 +5997,7 @@
     // Tak samo, gdy fokus jest poza tym dokumentem (powłoka app.html — nagłówek, menu, inna powierzchnia powłoki):
     // przywrócenie fokusu przez okno modalne przeniosłoby go do ramki i zamknęło powierzchnię powłoki, na której pracuje
     // użytkownik.
-    var bezPowrotu = (!maFokus() || o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono' || x.rodzaj === 'polaczono'; })) && o.opener
+    var bezPowrotu = (!maFokus() || o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono' || x.rodzaj === 'polaczono' || x.rodzaj === 'kurs'; })) && o.opener
       && o.opener.isConnected && !o.opener.inert ? o.opener : null;
     if (bezPowrotu) bezPowrotu.inert = true;
     if (o.dialog.open) { try { o.dialog.close(); } catch (e) { /* okno już zamknięte */ } }
@@ -5613,7 +6042,7 @@
     // Punkt usunięty z tego okna: jego „Edytuj” (opener) stoi jeszcze w bloku do przebudowy (kanał „poprawka” — do
     // przeładowania widoku), ale punktu już nie ma — od razu fokus zapasowy bloku (status z wynikiem albo nagłówek), nigdy
     // „Edytuj” usuniętego punktu ani pierwsze „Edytuj” (projekt raty 3, 2.5).
-    var usunieto = !!(o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono' || x.rodzaj === 'polaczono'; }));
+    var usunieto = !!(o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono' || x.rodzaj === 'polaczono' || x.rodzaj === 'kurs'; }));
     if (!usunieto && opener && opener.isConnected && !nieaktywny(opener)) { opener.focus({ preventScroll: true }); return; }
     // Przycisk otwierający zniknął z przebudową bloku: ten sam przycisk w nowym bloku (punkt wsteczny; „Edytuj” — po kluczu
     // punktu); nieaktywny — fokus zapasowy bloku i pamięć fokusu (wróci na przycisk, gdy się uaktywni).
@@ -6065,7 +6494,17 @@
       tekstGrupy: tekstGrupy,
       planLaczenia: planLaczenia,
       tekstPoLaczeniu: tekstPoLaczeniu,
-      wlaczenieNaKontynuacje: wlaczenieNaKontynuacje
+      wlaczenieNaKontynuacje: wlaczenieNaKontynuacje,
+      // Krok 5-0, A i B (decyzje K5 1–13, 2026-12-12): unieważnienie całego kursu i połączenie kursów.
+      kursZamknietyPunktu: kursZamknietyPunktu,
+      zakresKursu: zakresKursu,
+      planUniewaznieniaKursu: planUniewaznieniaKursu,
+      planPolaczeniaKursow: planPolaczeniaKursow,
+      planyKursu: planyKursu,
+      punktyKursuKrotko: punktyKursuKrotko,
+      tekstPoKursie: tekstPoKursie,
+      punktyCyfra: punktyCyfra,
+      ocenOperacji: ocenOperacji
     })
   });
 })(typeof window !== 'undefined' ? window : null);

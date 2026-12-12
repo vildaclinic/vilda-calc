@@ -1407,6 +1407,15 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-merge-card input:checked { bo
 .vpt-ghp-dialog .vpt-ghp-merge-text { display: flex; flex-direction: column; gap: var(--space-2px, 2px); min-width: 0; }
 .vpt-ghp-dialog .vpt-ghp-merge-kind { font-weight: 600; }
 .vpt-ghp-dialog .vpt-ghp-merge-data { color: var(--vpt-muted); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
+/* Krok 5-0, A i B (decyzje właściciela K5 1–13, 2026-12-12; makieta K5-3, K5-4, K5-6): pasek kursu — lista punktów kursu
+   (A) i karty wyboru „połącz kursy” / „unieważnij kurs” jedna pod drugą, tytuł i opis skutku (B; na telefonie sam tytuł). */
+.vpt-ghp-dialog .vpt-ghp-course-points { margin: 0; padding-left: var(--space-20px); color: #8f1d1d; font-size: 14px; line-height: 1.55; overflow-wrap: anywhere; }
+.vpt-ghp-dialog .vpt-ghp-course-options { display: flex; flex-direction: column; gap: var(--space-8px); }
+.vpt-ghp-dialog .vpt-ghp-course-card { align-items: flex-start; padding: var(--space-10px) var(--space-12px); }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-top: 2px; }
+.vpt-ghp-dialog .vpt-ghp-course-card-text { display: flex; flex-direction: column; gap: var(--space-2px, 2px); min-width: 0; }
+.vpt-ghp-dialog .vpt-ghp-course-card-title { font-weight: 600; }
+.vpt-ghp-dialog .vpt-ghp-course-card-detail { color: var(--vpt-muted); font-size: 14px; line-height: 1.45; }
 .vpt-ghp-dialog .vpt-ghp-inv-buttons { display: flex; justify-content: flex-end; gap: var(--space-10px); }
 @container (max-width: 640px) {
   .vpt-ghp-dialog .vpt-ghp-pomiar { grid-template-columns: repeat(2, minmax(0, 1fr)); }

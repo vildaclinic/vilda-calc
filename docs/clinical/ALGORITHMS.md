@@ -50232,6 +50232,96 @@ E2E `tests/e2e/home-gabinet-gh-punkty-jeden-wiek.spec.mjs` (nowy: połączenie z
 i ponowne otwarcie strony; punkt z tej wizyty usunięty; Karta bez otwartej wizyty — samo ostrzeżenie; L 8 z Włączeniem
 wstecz; telefon 390 px — przycisk na całą szerokość, karty wyboru jedna pod drugą).
 
+## P-GH-KURSY-OPERACJE — Karta: „Unieważnij cały kurs” i „Połącz kursy” (krok 5-0, A i B; decyzje K5 1–13, SW 1.1.747, `vilda_gh_punkty_karta.js` 16, `vilda_patient_treatment_ui.css` 19, `vilda_patient_treatment_ui.js` 29, 2026-12-12)
+
+**Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze K5-1–K5-8: „K5 1–13 według rekomendacji”; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela K5 1–13”).** Luka do zamknięcia przed etapem 5a (po nim GH w DocPro
+jest tylko do odczytu): punktu zakończonego kursu, po którym jest kolejny kurs, nie da się dziś unieważnić osobno —
+„Unieważnij punkt” dostaje odmowę reguły kursów („kurs zostałby bez Włączenia” na Włączeniu albo Kontynuacji takiego
+kursu, „kursy sprzeczne” na jego Zakończeniu). Omyłkowo wpisany cały kurs i omyłkowe „Zakończenie leczenia” (leczenie
+bez przerwy) dało się poprawić tylko w DocPro. Zmiana kliniczna: TAK — wskaźniki leczenia liczą się po zmianie od innego
+punktu (A: bez unieważnionego kursu; B: od Włączenia pierwszego kursu).
+
+**Kiedy (`DECYZJE.operacjeNaKursach`, `planyKursu`, `kursZamknietyPunktu`).** Tylko w pasku „Unieważnij punkt”
+otwartej wizyty w Gabinecie (kanał „wizyta”, K5 9), tylko gdy reguła zmiany listy odmawia unieważnienia samego punktu
+z kodem `kurs-bez-wlaczenia` albo `kursy-sprzeczne`, a punkt należy do kursu zamkniętego Zakończeniem, po którym jest
+kolejny kurs (`VildaTrajectoryAnalysis.ghKursy`). Lista z uszkodzonymi wpisami albo powtórzonymi identyfikatorami —
+odmowa jak przy połączeniu punktów (najpierw naprawa, M 1–12). Karta w oknie, „Tylko odczyt” i DocPro — bez zmian.
+Punkt, który da się unieważnić osobno (np. Kontynuacja w środku kursu), dostaje zwykły pasek „Unieważnij punkt”.
+
+**A — „Unieważnij cały kurs” (K5 1–2, `planUniewaznieniaKursu`).** Pasek zamiast odmowy: pytanie „Unieważnić cały kurs
+leczenia 7 l. 0 mies. – 9 l. 0 mies.?”, skutek „Tego punktu nie da się unieważnić osobno — kurs zostałby bez „Włączenia
+leczenia”. Można unieważnić cały kurs: jego punkty zostaną na liście przekreślone i przestaną liczyć się do wskaźników —
+zostaną przeliczone. Kurs od 10 l. 0 mies. zostaje bez zmian. Przyczyna zapisze się w Notatkach przy każdym punkcie.”
+(na Zakończeniu bez połączenia: „… kursy leczenia stałyby się sprzeczne.”; dopiski „Punkt dodany w tej wizycie zostanie
+usunięty.” i „Pomiary tych punktów znikną z historii pomiarów.”, gdy dotyczą), lista punktów kursu („Włączenie leczenia ·
+7 l. 0 mies. · 115,0 cm · 21,0 kg”, od najmłodszego wieku), wymagana przyczyna (te same trzy co przy unieważnieniu
+punktu, decyzja E) i przyciski „Nie unieważniaj” (fokus) oraz „Unieważnij cały kurs (3 punkty)”. Na telefonie zamiast
+skutku krótkie „Punkty kursu zostaną na liście przekreślone i przestaną liczyć się do wskaźników. Przyczyna zapisze się
+w Notatkach.”
+- Lista „po” = lista bez wszystkich punktów kursu; przechodzi regułę zmiany (`VildaGhPunkty.sprawdzZmiane`).
+- Punkt z wcześniejszej wizyty (`wczesniejszePunkty`) — unieważniony: notatka „Unieważniono punkt leczenia GH — {wiek}”
+  z tą samą przyczyną przy każdym punkcie, wiersz przekreślony „Unieważniony”. Punkt dodany w tej wizycie — usunięty, bez
+  notatki. Kopie pomiarów znikają z historii pomiarów jak przy „Usuń punkt” (10 A).
+- Linia stanu: „Unieważniono kurs leczenia 7 l. 0 mies. – 9 l. 0 mies. (3 punkty). Przyczyna zapisana w Notatkach.
+  Wskaźniki przeliczone.”
+
+**B — wybór na Zakończeniu (K5 3–4, `planPolaczeniaKursow`).** Na Zakończeniu kursu, po którym jest kolejny kurs
+z Włączeniem: pytanie „Tego „Zakończenia leczenia” nie da się unieważnić osobno”, skutek „Po nim jest „Włączenie leczenia”
+(10 l. 0 mies.) kolejnego kursu — bez Zakończenia oba Włączenia trafiłyby do jednego kursu.”, grupa „Wybierz, co się
+stało:” z dwiema kartami BEZ wyboru domyślnego:
+- „Przerwy w leczeniu nie było — połącz kursy” — „Zakończenie 9 l. 0 mies. zostanie unieważnione, a Włączenie 10 l. 0 mies.
+  zmieni się na Kontynuację. Leczenie liczy się od 7 l. 0 mies.” (+ „Pomiar 126,0 cm, 25,0 kg zniknie z historii
+  pomiarów.”, gdy kopia pomiaru Zakończenia jest w historii);
+- „Cały kurs 7 l. 0 mies. – 9 l. 0 mies. wpisano omyłkowo — unieważnij kurs” — „Unieważnione zostaną 3 punkty: Włączenie
+  7 l. 0 mies., Kontynuacja 8 l. 0 mies., Zakończenie 9 l. 0 mies.” (ta opcja tylko wtedy, gdy plan A przechodzi regułę).
+Na telefonie same tytuły („Przerwy nie było — połącz kursy”, „Kurs 7 l. 0 mies. – 9 l. 0 mies. omyłkowy — unieważnij kurs”).
+Napis przycisku idzie za wyborem: „Połącz kursy” (bez wyboru i przy połączeniu) albo „Unieważnij cały kurs (3 punkty)”.
+Bez wyboru: „Nie unieważniono: wybierz, co się stało — połączyć kursy czy unieważnić cały kurs.” (oba pola
+`aria-invalid`, fokus na pierwszym), nic nie zapisano. Przyczyna wymagana w obu wariantach.
+- „Połącz kursy” w jednym zapisie: Zakończenia kursu znikają z listy (z wcześniejszej wizyty unieważnione z przyczyną,
+  dodane w tej wizycie usunięte); Włączenie kolejnego kursu zostaje na swoim miejscu, z tym samym identyfikatorem
+  i danymi, jako Kontynuacja (reguła zmiany z opcją `wlaczenieNaKontynuacje`, jak L 8). Linia stanu: „Połączono kursy:
+  unieważniono „Zakończenie leczenia” (9 l. 0 mies.), punkt z 10 l. 0 mies. jest teraz Kontynuacją. Przyczyna zapisana
+  w Notatkach. Wskaźniki przeliczone.”
+- Gdy plan B nie przechodzi reguły (np. kolejny kurs bez Włączenia), na Zakończeniu jest sam pasek A.
+
+**Zapis (`potwierdzKurs`, `ocenKursuOkna`, `zapiszNotatkiKursu`, `zapiszListeKursu`).** Przy zapisie plan jest
+liczony ponownie z bieżącej listy; punkty kursu albo Włączenie kolejnego kursu zmienione od otwarcia okna — „Nie
+unieważniono: punkty tego kursu zmieniły się, gdy okno było otwarte. Zamknij okno i otwórz je ponownie.” Kolejność:
+notatki unieważnienia po kolei (`savePatientNoteOnce`; notatka tego punktu z inną przyczyną już w tej wizycie — „Nie
+unieważniono: w tej wizycie zapisano już unieważnienie jednego z punktów kursu z inną przyczyną — jest w Notatkach.
+Wybierz tę samą przyczynę.”), potem lista robocza i zapis wizyty. Błąd zapisu wizyty: „Unieważnienie kursu jest w tej
+wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.” (B: „Połączenie kursów jest w tej wizycie, …”). Zmiana
+utrwala się przy „Zakończ wizytę” jak każda zmiana punktów.
+
+**K5 5 — podpowiedź w „Edytuj” (`zPodpowiedziaPolaczenia`).** W otwartej wizycie odmowa zmiany Włączenia kolejnego
+kursu (po zakończonym kursie) na Kontynuację dostaje dopisek „Jeśli przerwy w leczeniu nie było, otwórz „Zakończenie
+leczenia” (9 l. 0 mies.) i wybierz „Unieważnij punkt” › „Połącz kursy”.” Tekst odmowy bez zmian („Po „Zakończeniu
+leczenia” dodaj najpierw „Włączenie leczenia” (wznowienie leczenia).”) — bez przedrostka „Nie zapisano:”, który
+narysowała makieta K5-4 (błąd rysunku; obowiązuje dzisiejszy tekst odmowy). Linia L 8 pod „Rodzaj punktu” („To Włączenie
+stanie się Kontynuacją…”, `wlaczenieNaKontynuacje`) pokazuje się tylko wtedy, gdy taka zmiana przejdzie regułę
+(`sprawdzRodzaj` i `sprawdzZmiane` z opcją) — przy Włączeniu kolejnego kursu jej nie ma, jak na makiecie K5-4 (dotąd linia
+stała w oknie, a zapis i tak dostawał odmowę). To samo dotyczy Włączenia pierwszego z dwóch kursów (znane ograniczenie
+L 8: odmowa „kursy sprzeczne”).
+
+**Przykłady (dane fikcyjne; makieta K5-3, K5-4, K5-6).** Lista W 7;0 (115,0 cm, 21,0 kg), K 8;0, Z 9;0 (126,0 cm,
+25,0 kg), W 10;0, K 11;0, wszystkie z wcześniejszej wizyty, nowa wizyta:
+- „Unieważnij punkt” na W 7;0 → pasek A; przyczyna „Wpis omyłkowy” → lista robocza [W 10;0, K 11;0], trzy notatki
+  „Przyczyna: Wpis omyłkowy.”, wiersze 7;0, 8;0, 9;0 przekreślone; po „Zakończ wizytę” i ponownym otwarciu — bez zmian.
+- „Unieważnij punkt” na Z 9;0 → wybór; „Połącz kursy” → lista [W 7;0, K 8;0, K 10;0 (ten sam id co W 10;0), K 11;0],
+  jedna notatka (Z 9;0), wiersz 9;0 przekreślony.
+- „Edytuj” W 10;0 → rodzaj Kontynuacja → odmowa z podpowiedzią „… otwórz „Zakończenie leczenia” (9 l. 0 mies.) …”.
+- „Unieważnij punkt” na K 8;0 → zwykły pasek „Unieważnij punkt” (kurs zostaje z Włączeniem i Zakończeniem, więc punkt
+  da się unieważnić osobno).
+
+**Testy.** `tests/unit/gh-punkty-kursy-operacje.test.mjs` (nowy: teksty słowo w słowo, `punktyCyfra`,
+`kursZamknietyPunktu`, plan A — także środkowy z trzech kursów i odmowy uszkodzonej listy oraz powtórzonych id —, plan B
+i jego warunki, `planyKursu` z wyłączoną decyzją, podpowiedź K5 5 tylko w kanale „wizyta”); E2E
+`tests/e2e/home-gabinet-gh-punkty-kursy.spec.mjs` (nowy: A i B z zapisem notatek, wizyty, „Zakończ wizytę” i ponownym
+otwarciem; podpowiedź K5 5; telefon — krótkie teksty, przyczyny w jednej kolumnie, cele ≥ 44 px, bez przewijania
+w bok).
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;
