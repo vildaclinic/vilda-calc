@@ -389,12 +389,12 @@ describe('pomiar wizyty i komunikaty', () => {
       zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: false, przeliczanieOdRazu: true,
       wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: true, zmianyPozaWizyta: false,
       uniewaznianieWczesniejszych: true, blokadaWstecznegoPrzedWlaczeniem: true, pierwszyPunktKontynuacja: true,
-      wlaczenieNaKontynuacje: true, laczeniePunktowJednegoWieku: true });
+      wlaczenieNaKontynuacje: true, laczeniePunktowJednegoWieku: true, operacjeNaKursach: true });
     // R-01 (2026-12-07): zmianyPozaWizyta; krok 3 (2026-12-08): unieważnianie i blokada punktu wstecznego; L (2026-12-11):
-    // pierwszy punkt jako Kontynuacja; L 8 i WK 4 (2026-12-12) — ostatnie linie.
-    expect(Object.keys(M.DECYZJE).slice(-7)).toEqual(['usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta',
+    // pierwszy punkt jako Kontynuacja; L 8 i WK 4 (2026-12-12); krok 5-0 A i B (2026-12-12) — ostatnie linie.
+    expect(Object.keys(M.DECYZJE).slice(-8)).toEqual(['usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta',
       'uniewaznianieWczesniejszych', 'blokadaWstecznegoPrzedWlaczeniem', 'pierwszyPunktKontynuacja', 'wlaczenieNaKontynuacje',
-      'laczeniePunktowJednegoWieku']);
+      'laczeniePunktowJednegoWieku', 'operacjeNaKursach']);
     // Decyzje L 1–12 (2026-12-11; makieta etapu 4c, L2–L3): pacjent leczony wcześniej — teksty słowo w słowo.
     expect([T.startOpisZKontynuacja, T.kontynuuj, T.kontynuacjaPierwsza, T.kursBezWlaczenia, T.zapiszKontynuacje]).toEqual([
       'Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.',
@@ -456,7 +456,10 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'kanalNaprawy', 'naprawUszkodzone', 'naprawIdentyfikatory', 'idPrzedNaprawa', 'tekstNaprawy', 'punktyPowtorzone', 'tekstPowtorzonych',
       'trescUszkodzonych', 'ostrzezenieUszkodzonych',
       // Decyzje WK 4 / L 8 (2026-12-12): punkty w jednym wieku i Włączenie zmienione na Kontynuację w „Edytuj”.
-      'grupyWieku', 'rodzajLaczenia', 'rodzajeGrupy', 'tekstGrupy', 'planLaczenia', 'tekstPoLaczeniu', 'wlaczenieNaKontynuacje']);
+      'grupyWieku', 'rodzajLaczenia', 'rodzajeGrupy', 'tekstGrupy', 'planLaczenia', 'tekstPoLaczeniu', 'wlaczenieNaKontynuacje',
+      // Krok 5-0, A i B (decyzje K5 1–13, 2026-12-12): unieważnienie całego kursu i połączenie kursów.
+      'kursZamknietyPunktu', 'zakresKursu', 'planUniewaznieniaKursu', 'planPolaczeniaKursow', 'planyKursu', 'punktyKursuKrotko',
+      'tekstPoKursie', 'punktyCyfra', 'ocenOperacji']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -2224,7 +2227,15 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(ile(zrodlo, 'ustawWierszSpozycia(r.el, x.wartosci)')).toBe(1);
     // WK 4 (2026-12-12): drugie miejsce wywołania — zapis połączenia punktów (zapiszListeLaczenia), też synchronicznie
     // w kroku zapisu listy, po tożsamości okna (ocenLaczenieOkna) i po zapisie listy.
-    expect(ile(zrodlo, 'lustraWizyty({')).toBe(2);
+    // Krok 5-0, A i B (2026-12-12): trzecie miejsce — zapis operacji na kursie (zapiszListeKursu), tak samo synchronicznie,
+    // po tożsamości okna (ocenKursuOkna) i po zapisie listy.
+    expect(ile(zrodlo, 'lustraWizyty({')).toBe(3);
+    const zk = cialo('zapiszListeKursu');
+    expect(zk).not.toMatch(/\.then\(|await |setTimeout|Promise/);
+    expect(zk.indexOf('r = ocenKursuOkna(o)')).toBeGreaterThan(0);
+    expect(zk.indexOf('r = ocenKursuOkna(o)')).toBeLessThan(zk.indexOf('var wynik = z.A.zapisz(r.lista);'));
+    expect(zk.indexOf('var wynik = z.A.zapisz(r.lista);')).toBeLessThan(zk.indexOf('lustraWizyty({'));
+    expect(cialo('ocenKursuOkna')).toContain('var z = zal(), t = tozsamoscOkna(o), k = o.kurs;');
     const zl = cialo('zapiszListeLaczenia');
     expect(zl).not.toMatch(/\.then\(|await |setTimeout|Promise/);
     expect(zl.indexOf('r = ocenLaczenieOkna(o)')).toBeGreaterThan(0);
