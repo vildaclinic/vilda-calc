@@ -114,4 +114,6 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   `#btnGhContinue`, `#btnGhEnd`, `#btnGhRetro`, `.edit-gh-pt-btn`, `.delete-gh-pt-btn`). Samodzielny
   `docpro.html` poza powłoką tej bramki nie ma. Według komentarza w kodzie działa jako niezależny kalkulator.
   Nie sprawdzono, czy zmiany punktów zrobione tam trafiają do kartoteki pacjenta.
-- **Status.** Do sprawdzenia. DocPro przestanie obsługiwać GH w etapie 5 P-GH-DO-KARTY.
+- **Status.** Rozwiązanie przyjęte, do wykonania. Decyzja właściciela E5 3 (2026-12-12): w kroku 5a etapu 5
+  P-GH-DO-KARTY wszystkie przyciski zmian punktów w DocPro są nieaktywne, także w samodzielnym `docpro.html`; w 5b
+  moduł GH znika z DocPro. Plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5.
