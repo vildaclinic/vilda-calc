@@ -1408,7 +1408,7 @@ describe('rata 3 — odciskPunktu i rownaLista = ghPointKey i sameGhList gospoda
     expect(M.odciskPunktu({ a: 1, b: 2 })).toBe(M.odciskPunktu({ b: 2, a: 1 }));
     expect(M.odciskPunktu(R1[0])).not.toBe(M.odciskPunktu({ ...R1[0], height: 117.1 }));
   });
-  it('znane ograniczenie (jak gospodarz): odcisk nie rozróżnia zagnieżdżonego obcego pola ani NaN/null; zmiana powstaje na świeżym punkcie, więc obce pole nie ginie', () => {
+  it('celowo (jak gospodarz; decyzja 2026-12-11, P-GH-ODCISK-PUNKTU): odcisk nie rozróżnia zagnieżdżonego obcego pola ani NaN/null; zmiana powstaje na świeżym punkcie, więc obce pole nie ginie', () => {
     const a = { ...R1[6], obce: { x: 1 } }, b = { ...R1[6], obce: { x: 2 } };
     expect(M.odciskPunktu(a)).toBe(M.odciskPunktu(b));
     expect(kontekst.ghPointKey(a)).toBe(kontekst.ghPointKey(b));

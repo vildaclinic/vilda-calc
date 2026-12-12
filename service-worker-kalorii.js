@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.743';
+const SW_VERSION = '1.1.744';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -3852,6 +3852,7 @@ const CORE_SHELL_URLS = [
   '/vilda_patient_treatment_ui.js?v=24',
   '/vilda_patient_treatment_ui.js?v=25',
   '/vilda_patient_treatment_ui.js?v=26',
+  '/vilda_patient_treatment_ui.js?v=27',
   '/vilda_patient_treatment_ui.css?v=1',
   '/vilda_patient_treatment_ui.css?v=2',
   '/vilda_patient_treatment_ui.css?v=3',
@@ -3881,6 +3882,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_punkty_karta.js?v=11',
   '/vilda_gh_punkty_karta.js?v=12',
   '/vilda_gh_punkty_karta.js?v=13',
+  '/vilda_gh_punkty_karta.js?v=14',
   '/vilda_gh_wydanie.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=1',
   '/vilda_gh_wydanie_karta.js?v=2',
@@ -8596,8 +8598,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-da8c5425d2e9.json",
-  "sha256": "da8c5425d2e9887b2bfd4420c98c8d1626dee7d64e5f5bbab7ede68c5e1166f7",
+  "url": "/runtime/visit-ui-precache/precache-0e2c824e7f9c.json",
+  "sha256": "0e2c824e7f9c885180084a7017b4556a6a1cd6557685f18a77296de8ebc28595",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -8732,16 +8734,16 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "url": "/vilda_patient_treatment_ui.js?v=26",
-      "sha256": "4185a98a5e31454ff8cf14c17026d56bc9290c52eb0a372fada73b2929ba74f5"
+      "url": "/vilda_patient_treatment_ui.js?v=27",
+      "sha256": "1fc561d5ea84a3a1363cd0aa21f4dec72fc12be1e75bcec8d268c656dacc7140"
     },
     {
       "url": "/vilda_patient_treatment_ui.css?v=16",
       "sha256": "3f38738ddee5ceb6fe278cfc71f54a18fa8b94d86ffe675f6bc78e35647c07ca"
     },
     {
-      "url": "/vilda_gh_punkty_karta.js?v=13",
-      "sha256": "323e8085988c6dfbd730b4152f5464496d928572927034313d812cf1dfa161b3"
+      "url": "/vilda_gh_punkty_karta.js?v=14",
+      "sha256": "291eabee739bdba604ca4839e00471b87b8e89e66b9446fc1ee110e2a295935d"
     },
     {
       "url": "/vilda_gh_wydanie.js?v=1",
