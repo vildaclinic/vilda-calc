@@ -50367,7 +50367,7 @@ i jego warunki, `planyKursu` z wyłączoną decyzją, podpowiedź K5 5 tylko w k
 otwarciem; podpowiedź K5 5; telefon — krótkie teksty, przyczyny w jednej kolumnie, cele ≥ 44 px, bez przewijania
 w bok).
 
-## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, WERSJE_O, 2026-12-12)
+## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, SW 1.1.749, `vilda_gh_punkty_karta.js` 17, `vilda_auth_ui.js` 613, `vilda_auth_ui.css` 102, 2026-12-12)
 
 **Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze O1–O4: „O 1–8 według rekomendacji”; plan:
 `docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela O 1–8”).** Uwaga z przeglądu do #1263: w izolowanym teście na
