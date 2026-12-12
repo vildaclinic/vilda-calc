@@ -1394,6 +1394,17 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input {
   font-weight: 400;
 }
 html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-reason-other input[aria-invalid="true"] { border-color: var(--danger); box-shadow: inset 0 0 0 1px var(--danger); }
+/* WK 4 (decyzje właściciela 2026-12-12; makieta WK8, WK12): okno „Połącz punkty leczenia” — karty wyboru jedna pod drugą,
+   dwie linie (rodzaj punktu, dane), wybrana karta w kolorze głównym (wybór danych, nie usunięcie). */
+.vpt-ghp-dialog .vpt-ghp-merge-list { grid-template-columns: minmax(0, 1fr); gap: var(--space-8px); }
+.vpt-ghp-dialog .vpt-ghp-merge-card { align-items: flex-start; padding: var(--space-10px) var(--space-12px); }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-merge-card input { margin-top: 2px; }
+.vpt-ghp-dialog .vpt-ghp-merge-card:has(input:checked) { border-color: var(--primary); box-shadow: inset 0 0 0 1px var(--primary); }
+html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-merge-card input:checked { border: 6px solid var(--primary); }
+.vpt-ghp-dialog .vpt-ghp-merge-card:has(input[aria-invalid="true"]) { border-color: var(--danger); }
+.vpt-ghp-dialog .vpt-ghp-merge-text { display: flex; flex-direction: column; gap: var(--space-2px, 2px); min-width: 0; }
+.vpt-ghp-dialog .vpt-ghp-merge-kind { font-weight: 600; }
+.vpt-ghp-dialog .vpt-ghp-merge-data { color: var(--vpt-muted); font-size: 14px; line-height: 1.45; overflow-wrap: anywhere; }
 .vpt-ghp-dialog .vpt-ghp-inv-buttons { display: flex; justify-content: flex-end; gap: var(--space-10px); }
 @container (max-width: 640px) {
   .vpt-ghp-dialog .vpt-ghp-pomiar { grid-template-columns: repeat(2, minmax(0, 1fr)); }

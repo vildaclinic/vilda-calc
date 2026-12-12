@@ -679,6 +679,22 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   komunikaty o innym pomiarze). Wykonanie: `vilda_gh_punkty_karta.js` (`tekstZajetegoWieku`), `vilda_gh_punkt_z_wiersza.js`
   (`TEKSTY.zajetyMiesiac`), `gh_therapy_monitor.js` (`ghZajetyWiek`, `ghTekstZajetegoWieku`); `docs/clinical/ALGORITHMS.md`,
   P-GH-JEDEN-WIEK.
+- **WK 4 i L 8 — punkty w jednym wieku i Włączenie zapisane zamiast Kontynuacji (decyzje właściciela 2026-12-12;
+  makieta etapu 4c, plansze WK7–WK13):** „WK4/L8 1–13 według rekomendacji”. Karta wykrywa dwa lub więcej aktywnych
+  punktów w jednym wieku (pełne lata i miesiące): ostrzeżenie nad listą i dopisek „ten sam wiek” przy tych wierszach (1),
+  w brzmieniu z planszy WK8 (2). Przycisk „Połącz punkty z {wiek}” otwiera okno „Połącz punkty leczenia” z wyborem, którego
+  punktu dane zostają — bez wyboru domyślnego, wymagany (3). Rodzaj po połączeniu: Włączenie, gdy w grupie jest
+  Włączenie; Zakończenie, gdy jest Zakończenie; inaczej Kontynuacja; grupa z Zakończeniem i Włączeniem (dwa kursy w jednym
+  wieku) — bez przycisku, tylko zdanie, by zmienić wiek jednego punktu przez „Edytuj” (4). Pozostałe punkty grupy:
+  z wcześniejszej wizyty — unieważnione z przyczyną „Punkt zdublowany” (notatka w Notatkach, wiersz przekreślony); dodane
+  w tej wizycie — usunięte (5). Łączenie tylko w otwartej wizycie w Gabinecie; Karta w oknie pokazuje samo ostrzeżenie (6).
+  Trzy i więcej punktów — to samo okno (7). DocPro bez zmian — od #1261 nie zapisuje nowej pary (8). L 8: „Edytuj”
+  Włączenia na Kontynuację dozwolone także wtedy, gdy kurs ma inne punkty — zmiana decyzji L 6; w oknie bursztynowa linia,
+  że kurs zostanie bez Włączenia i prawdziwy początek dopisuje się przez „Dodaj punkt wsteczny” (9); linia i komunikat po
+  zapisie jak na WK11 (10). „Usuń” jedynego Włączenia kursu z innymi punktami zostaje zablokowane (11). Telefon jak WK12
+  (12). Jeden PR (13). Wykonanie: `vilda_gh_punkty.js` (`sprawdzZmiane` — opcja `wlaczenieNaKontynuacje`),
+  `vilda_gh_punkty_karta.js` (`grupyWieku`, `planLaczenia`, okno „Połącz punkty leczenia”, `ocenEdycji`),
+  `vilda_patient_treatment_ui.css`; `docs/clinical/ALGORITHMS.md`, P-GH-JEDEN-WIEK-LACZENIE.
 - **Warstwy:** Karta w oknie ma `z-index` 999999. Okna komunikatów nowego modułu muszą być nad nią; dzisiejsze okna
   monitora mają 10000 i w Karcie w oknie byłyby niewidoczne. (Okna samego kalkulatora są wyżej i działają.) Którą drogą
   użytkownik otwiera Kartę w oknie w Gabinecie, nie ustalono — w pomiarach otwierano ją programowo.
@@ -697,9 +713,10 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   z JEDNYM punktem: edycja tego Włączenia na Kontynuację, potem wsteczne Włączenie. Przy dwóch i więcej punktach zostaje
   DocPro. Zanim GH w DocPro stanie się tylko do odczytu, Karta musi pozwolić wpisać taką historię (wymaga makiety
   i decyzji). **Rozstrzygnięte 2026-12-11 (decyzje L 1–12, etap 4):** pierwszy punkt z tej wizyty może być
-  Kontynuacją, Włączenie i wcześniejsze punkty dopisuje się wstecz — jak w DocPro. Zostaje: pacjenci zapisani wcześniej
-  z Włączeniem zamiast Kontynuacji (co najmniej 2 punkty) — pytanie do właściciela przed etapem 5 (L 8); wcześniejszy
-  zakończony kurs — osobny krok (L 9).
+  Kontynuacją, Włączenie i wcześniejsze punkty dopisuje się wstecz — jak w DocPro. Pacjenci zapisani wcześniej
+  z Włączeniem zamiast Kontynuacji (co najmniej 2 punkty) — rozstrzygnięte 2026-12-12 (L 8: „Edytuj” Włączenia na
+  Kontynuację, potem Włączenie wstecz); pary punktów w jednym wieku z DocPro — „Połącz punkty” (WK 4). Zostaje:
+  wcześniejszy zakończony kurs — osobny krok (L 9).
 - Odnośniki („Zobacz w DocPro”, skok do punktu GH, Terminarz) prowadzą do Karty. Powstają m.in. w zminifikowanym
   `vilda_auth_ui.js`; ich zmiana to udokumentowana łatka artefaktu (`docs/ZRODLA_ARTEFAKTOW.md`).
 - Kalkulator i monitor GH w DocPro najpierw tylko do odczytu ze wskazaniem Karty, potem wyłączone — poza tym, co zostaje

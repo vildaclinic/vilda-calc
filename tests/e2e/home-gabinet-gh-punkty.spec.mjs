@@ -466,8 +466,14 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await expect(block).toHaveAttribute('data-gh-points', 'odczyt');
   await expect(block.locator('.vpt-ghp-meta')).toContainText('6 punktów leczenia · najnowsze na górze');
   expect(await rowIds(frame)).toEqual(['fikc-lista-k2', 'fikc-lista-w2', 'fikc-lista-z1']);
-  await expect(block.locator('tbody tr').nth(1)).toContainText('11 l. 3 mies.Włączenie');
-  await expect(block.locator('tbody tr').nth(2)).toContainText('11 l. 3 mies.Zakończenie');
+  // WK 4 p. 1, 4, 6 (2026-12-12): Zakończenie i Włączenie w jednym wieku — dopisek „ten sam wiek”, ostrzeżenie o dwóch
+  // kursach bez przycisku łączenia; bez otwartej wizyty z informacją, gdzie poprawić.
+  await expect(block.locator('tbody tr').nth(1)).toContainText('11 l. 3 mies.ten sam wiekWłączenie');
+  await expect(block.locator('tbody tr').nth(2)).toContainText('11 l. 3 mies.ten sam wiekZakończenie');
+  await expect(block.locator('[data-gh-points-same-age]')).toHaveText('W wieku 11 l. 3 mies. pacjent ma dwa punkty leczenia GH: '
+    + 'Włączenie leczenia i Zakończenie leczenia. To dwa kursy w jednym wieku — zmień wiek jednego z punktów przez „Edytuj”. '
+    + 'Poprawisz go w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
+  await expect(block.locator('[data-treatment-action="gh-merge"]')).toHaveCount(0);
   const all = block.getByRole('button', { name: 'Pokaż wszystkie 6 punktów leczenia' });
   await expect(all).toHaveAttribute('aria-expanded', 'false');
   await all.click();
@@ -496,7 +502,10 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await expect(block2.getByRole('button')).toHaveCount(1);
   await expect(block2.getByRole('button', { name: 'Pokaż wszystkie 6 punktów leczenia' })).toBeVisible();
   await expect(block2.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
-  await expect(block2).not.toContainText(/Usuń|Edytuj/);
+  // Bez przycisków „Edytuj” i „Usuń” (jedyny przycisk bloku — wyżej); „Edytuj” pada tylko w treści ostrzeżenia o dwóch
+  // kursach w jednym wieku (WK 4 p. 4), jako wskazówka, gdzie poprawić.
+  await expect(block2.locator('table')).not.toContainText(/Usuń|Edytuj/);
+  await expect(block2.locator('.vpt-ghp-head')).not.toContainText(/Usuń|Edytuj/);
   await expect(frame.locator(DIALOG)).toHaveCount(0);
   // Przełącznik produkcyjny w działającej aplikacji (kanał „poprawka” w kodzie, nieosiągalny z interfejsu).
   expect(await frame.evaluate(() => window.VildaGhPunktyKarta.model.DECYZJE.zmianyPozaWizyta)).toBe(false);
