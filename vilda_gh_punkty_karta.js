@@ -1035,6 +1035,9 @@
   // giną, bo zmiana zawsze powstaje na świeżej liście (edycja: kopia świeżego punktu z nowymi polami, usunięcie: usun na
   // świeżej liście). Zmiana reguły — tylko razem z gospodarzem (różnicowy test z ghPointKey i sameGhList).
   // Edycja i usunięcie zapisują tylko punkt o tym samym odcisku co przy otwarciu okna (wzorzec P-GH-EDYCJA-ODCISK).
+  // Celowo bez pól zagnieżdżonych (decyzja właściciela 2026-12-11, P-GH-ODCISK-PUNKTU): dokładniejszy odcisk dawałby tylko
+  // fałszywe „punkt się zmienił” po zmianie, której lekarz nie widzi, i fałszywe „nie zapisano” po udanym zapisie
+  // (rownaLista w sprawdzeniu przerwanego zapisu i w zapisanaLista); danych nie chroniłby lepiej.
   function odciskPunktu(p) {
     if (Object(p) !== p) return JSON.stringify(p === undefined ? null : p);
     return JSON.stringify(p, Object.keys(p).sort());

@@ -50387,6 +50387,42 @@ Tabela trendu w ramce dziedziczy rozmiar tekstu komórek z motywu strony, jak w 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie** = rewert PR: GH znów
 podsumowanie z polami i belka „Dane analityczne”, trend w „Siatkach centylowych”, przycisk notatki „↗ Siatki / punkt GH”.
 
+## P-GH-ODCISK-PUNKTU — porównanie punktów GH bez pól zagnieżdżonych zostaje (decyzja właściciela 2026-12-11, bez zmiany działania; komentarze w `vilda_gh_punkty_karta.js` v14 i `vilda_patient_treatment_ui.js` v27, SW 1.1.744)
+
+**Decyzja właściciela (2026-12-11).** Po poprawce „Napraw identyfikatory” w PR #1260 (kopia = te same dane we wszystkich
+polach, także zagnieżdżonych) zostały dwie reguły porównujące punkty tak jak dotąd: `odciskPunktu` / `rownaLista`
+w Karcie i ich odpowiedniki `ghPointKey` / `sameGhList` w `vilda_patient_treatment_ui.js`. Właściciel: „tak, zostaw bez
+zmian, osobny PR” — z zastrzeżeniem, że najpierw sprawdzimy, czy dokładniejsze porównanie nie da fałszywych odmów. Po
+sprawdzeniu: „Tak” na rekomendację — bez zmian w kodzie, uzasadnienie w tym wpisie i w komentarzach. Zmiana kliniczna: NIE.
+
+**Reguła (bez zmian).** Odcisk punktu = JSON z kluczami najwyższego poziomu posortowanymi; pola zagnieżdżone porównują
+się tylko w kluczach z poziomu punktu (w praktyce: wcale), a NaN i null dają to samo. Listy równe = ta sama długość,
+kolejność, `String(id)` i odcisk każdego wpisu. Punkty Karty i DocPro mają same proste pola (`VildaGhPunkty.KLUCZE`:
+liczby, napisy, null), więc odcisk widzi każdą ich zmianę.
+
+**Gdzie działa i dlaczego dokładniejsze porównanie nic by nie dało.**
+- Okno „Edytuj” / „Usuń punkt” (`ocenEdycji`, `ocenUsuniecia`, odcisk z chwili otwarcia okna): zmiana zawsze powstaje na
+  świeżym punkcie z listy (edycja: kopia świeżego punktu z polami okna, usunięcie: `usun` na świeżej liście), więc pole
+  zmienione gdzie indziej nie ginie. Dokładniejszy odcisk dałby odmowę „punkt się zmienił” po zmianie, której lekarz nie
+  widzi — po ponownym otwarciu okna zobaczyłby to samo.
+- Kanał „poprawka” (`zbudujPoprawke`, lista z sejfu = lista pokazana przy otwarciu): operacja liczy się na liście z sejfu;
+  dokładniejsze porównanie dałoby tylko odmowę „lista zmieniona” bez widocznej różnicy.
+- Sprawdzenie zapisu po przerwanym oknie i po zapisie aktora (`rownaLista` z listą oczekiwaną, `zapisanaLista`): gdy ktoś
+  w tym czasie zmienił tylko ukryte dane punktu, dokładniejsze porównanie dałoby fałszywe „nie zapisano” po udanym zapisie.
+- Gospodarz (`sameGhList`: przebudowa karty GH, lista robocza niespójna z wersją pokazaną, notka o kaflach z poprzedniej
+  wizyty, wspólny punkt z wersją pokazaną): karta pokazuje tylko pola proste, więc pole zagnieżdżone niczego nie zmienia
+  na ekranie.
+- `sameGhList` w `vilda_home_growth.js` (potwierdzenie zapisu punktu ze Startu w sesji) porównuje całą treść
+  (`JSON.stringify` bez zmiany kolejności) — to inny kontrakt (zapis sesji sejfu) i też zostaje.
+
+**Przykłady (dane fikcyjne).** Punkt K 9;0 z obcym polem `{ obce: { x: 1 } }`, okno „Edytuj” otwarte; w innym miejscu
+`obce.x` zmienia się na 2; lekarz zmienia wzrost na 129,4 → zapis przechodzi, punkt ma wzrost 129,4 i `obce.x` = 2 (test
+„celowo… odcisk nie rozróżnia zagnieżdżonego obcego pola” w `tests/unit/gh-punkty-karta-model.test.mjs`). Punkt
+z `height: NaN` i ten sam z `height: null` → ten sam odcisk (po zapisie w sejfie NaN i tak staje się null).
+
+**Testy.** `tests/unit/gh-punkty-karta-model.test.mjs`, „rata 3 — odciskPunktu i rownaLista = ghPointKey i sameGhList
+gospodarza (różnicowo)”: te same wyniki obu par funkcji; zachowanie z pól zagnieżdżonych opisane wyżej przypięte testem.
+
 ## P-GH-PREPARAT-BIEZACY — Karta: Increlex czy rhGH wg bieżącego preparatu (SW 1.1.573, `vilda_auth_ui.js` 582, 2026-11-23)
 
 **Zmiana kliniczna: TAK — po zmianie Increlex → rhGH (albo odwrotnie) Karta opisuje bieżący preparat: znacznik, program,

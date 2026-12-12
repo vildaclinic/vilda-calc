@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, shellFrame } from './centile-live-fixture.mjs';
 import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
+import { showGhBlock } from './gh-punkty-karta-r3.mjs';
 import { GLOBAL_QUERY, SEARCH_WORKSPACE } from './global-search-fixture.mjs';
 
 // Okno Startu otwarte na karcie Gabinetu, a nad nim nowszy wpis powłoki app.html
@@ -46,7 +47,8 @@ export async function przygotujOknoStartu(page, firstName = 'Historia-Okien') {
   const sekcje = frame.locator(`${NATIVE} .vhome-b1-mobile-select`);
   if (await sekcje.isVisible()) await sekcje.selectOption('treatment');
   else await frame.locator(`${NATIVE} [role=tab][data-tab="treatment"]`).click();
-  await expect(frame.locator(BLOCK)).toBeVisible();
+  // Lista punktów stoi w zakładce „Punkty leczenia” karty GH (zakładki od 2026-12-09, PR #1238).
+  await showGhBlock(frame, 'Punkty leczenia');
   return { frame, id, firstName };
 }
 
