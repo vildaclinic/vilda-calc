@@ -789,6 +789,17 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
       (wymagana)” absolutnie, na pierwszej przyczynie; to samo w oknie „Połącz punkty”. Poprawka osobnym małym PR przed
       5-0: legenda grupy w zwykłym przepływie (`vilda_patient_treatment_ui.css`), test E2E w pasku unieważnienia
       (komputer i telefon) i w oknie „Połącz punkty”.
+- **Wykonanie 5-0 A i B (2026-12-12):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-KURSY-OPERACJE. Zgodnie z makietą
+  K5-3, K5-4 i K5-6, z dwiema różnicami do odbioru: (1) w podpowiedzi K5 5 zostaje dzisiejszy tekst odmowy bez
+  przedrostka „Nie zapisano:” (narysowany na K5-4 przez pomyłkę); (2) przy „Połącz kursy” opis skutku dopowiada, że pomiar
+  unieważnianego Zakończenia zniknie z historii pomiarów (jak w wariancie A i przy „Połącz punkty”). Linia L 8 „To
+  Włączenie stanie się Kontynuacją…” nie pokazuje się przy zmianie, którą reguła i tak odrzuci (Włączenie kolejnego
+  kursu), jak na K5-4. Dopisek „zmieniono w tej wizycie” przy wierszu z K5-4 nie powstał — nie ma go też po L 8.
+  **Odbiór KW 1–5 (właściciel, 2026-12-12, „KW 1–5 według rekomendacji”):** 1 — wykonanie KW1–KW3 zgodne z K5-3, K5-4
+  i K5-6, przyjęte; 2 — w podpowiedzi K5 5 zostaje dzisiejszy tekst odmowy, bez „Nie zapisano:”; 3 — zdanie o pomiarze,
+  który zniknie z historii pomiarów, zostaje w opcji „Połącz kursy”; 4 — bez dopisku „zmieniono w tej wizycie” w tym PR
+  (ewentualny dopisek przy każdej zmianie rodzaju — osobny krok z makietą); 5 — linia L 8 nie pokazuje się przy zmianie,
+  którą reguła odrzuci.
 
 ### Etap 6 — kolejne moduły
 
