@@ -33,11 +33,20 @@ async function sekcja(dialog, s, { lata, miesiace, wzrost, masa, dawka }) {
   if (masa != null) await f('masa').fill(masa);
   if (dawka != null) await f('podawana').fill(dawka);
 }
-async function openCourse(frame) {
+async function openCourse(frame, { telefon = false } = {}) {
   const retro = await openRetro(frame);
   const link = retro.getByRole('button', { name: 'Dodaj wcześniejszy kurs leczenia' });
-  await expect(link.locator('xpath=..')).toHaveText('Leczenie było wcześniej przerwane albo prowadzone w innym ośrodku? '
-    + 'Dodaj wcześniejszy kurs leczenia');
+  // Komputer: pytanie i odnośnik pod podpowiedzią okna; telefon (R12): sam krótki odnośnik w wierszu „+ Wynik IGF‑1”.
+  await expect(link.locator('xpath=..')).toHaveText(telefon ? '+ Wcześniejszy kurs' : 'Leczenie było wcześniej przerwane albo '
+    + 'prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia', { useInnerText: true });
+  if (telefon) {
+    const row = await retro.locator('.vpt-ghp-more-row').evaluate(node => {
+      const [a, b] = [...node.querySelectorAll('.vpt-ghp-kurs-link button, .vpt-ghp-more')].map(x => x.getBoundingClientRect());
+      return { sameRow: Math.abs((a.top + a.bottom) - (b.top + b.bottom)) / 2 < 2, linkHeight: Math.round(a.height),
+        noOverlap: a.right <= b.left };
+    });
+    expect(row).toEqual({ sameRow: true, linkHeight: 44, noOverlap: true });
+  }
   await link.click();
   const dialog = frame.locator(DIALOG);
   await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'kurs-wcz');
@@ -163,7 +172,7 @@ test.describe('telefon', () => {
     await expect(frame.locator(NATIVE)).toBeVisible();
     await frame.locator(`${NATIVE} .vhome-b1-mobile-select`).selectOption('treatment');
     await showGhBlock(frame, 'Punkty leczenia');
-    const dialog = await openCourse(frame);
+    const dialog = await openCourse(frame, { telefon: true });
     await expect(dialog.getByRole('heading', { level: 2 })).toBeFocused();
     const layout = await dialog.evaluate(node => {
       const visible = x => !!x && getComputedStyle(x).display !== 'none' && x.getBoundingClientRect().height > 0;

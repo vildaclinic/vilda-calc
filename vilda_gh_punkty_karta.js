@@ -472,6 +472,8 @@
     // Krok 5-0, C (decyzje właściciela K5 6–10, 2026-12-12; makieta K5-5, K5-6): okno „Dodaj wcześniejszy kurs leczenia”.
     kursWczPytanie: 'Leczenie było wcześniej przerwane albo prowadzone w innym ośrodku?',
     kursWczOdnosnik: 'Dodaj wcześniejszy kurs leczenia',
+    // Telefon (R12: arkusz bez przewijania): sam odnośnik w wierszu „+ Wynik IGF‑1”, bez pytania (tekst wykonawcy, do odbioru).
+    kursWczOdnosnikKrotko: '+ Wcześniejszy kurs',
     kursWczTytul: 'Dodaj wcześniejszy kurs leczenia',
     kursWczOpis: 'Kurs zakończony przed obecnym leczeniem — np. leczenie w innym ośrodku, potem przerwa. Wpisz jego Włączenie'
       + ' i Zakończenie; Kontynuacje między nimi dopiszesz potem przez „Dodaj punkt wsteczny”.',
@@ -4534,11 +4536,16 @@
   }
   // Odnośnik w oknie „Dodaj punkt wsteczny” (makieta K5-5: „Leczenie było wcześniej przerwane albo prowadzone w innym
   // ośrodku? Dodaj wcześniejszy kurs leczenia”) — tylko otwarta wizyta w Gabinecie (K5 9).
+  // Linia z odnośnikiem pod podpowiedzią okna punktu wstecznego — własna klasa (nie .vpt-ghp-hint): podpowiedzi okna znikają
+  // na telefonie (R12) i są liczone jako jedna podpowiedź pola dawki; odnośnik zostaje widoczny. Na telefonie bez pytania,
+  // z krótkim napisem, w jednym wierszu z „+ Wynik IGF‑1” (vpt-ghp-more-row) — arkusz R12 nie rośnie; nazwa dostępna ta sama.
   function odnosnikKursu(o) {
     if (!DECYZJE.wczesniejszyKurs || o.tryb !== 'wsteczny' || o.K.kanal !== 'wizyta') return null;
-    var p = el('p', 'vpt-ghp-hint vpt-ghp-kurs-link'), b = el('button', 'vpt-ghp-textbtn', TEKSTY.kursWczOdnosnik);
+    var p = el('p', 'vpt-ghp-kurs-link'), b = el('button', 'vpt-ghp-textbtn');
     b.type = 'button'; b.dataset.ghPointAction = 'kurs-wcz';
-    p.append(TEKSTY.kursWczPytanie + ' ', b);
+    b.append(el('span', 'vpt-ghp-long', TEKSTY.kursWczOdnosnik), el('span', 'vpt-ghp-short', TEKSTY.kursWczOdnosnikKrotko));
+    b.setAttribute('aria-label', TEKSTY.kursWczOdnosnik);
+    p.append(el('span', 'vpt-ghp-long', TEKSTY.kursWczPytanie + ' '), b);
     return p;
   }
 
@@ -4679,9 +4686,9 @@
     o.podpowiedz.id = dawka.id + '-opis';
     dawka.setAttribute('aria-describedby', o.podpowiedz.id + ' ' + o.ostrzezenie.id);
     body.appendChild(o.podpowiedz);
-    // Krok 5-0, C: odnośnik do okna „Dodaj wcześniejszy kurs leczenia” (tylko otwarta wizyta w Gabinecie).
+    // Krok 5-0, C: odnośnik do okna „Dodaj wcześniejszy kurs leczenia” (tylko otwarta wizyta w Gabinecie) — w jednym
+    // wierszu z „+ Wynik IGF‑1” (na komputerze wiersz bez własnego układu: display: contents).
     var odnosnik = odnosnikKursu(o);
-    if (odnosnik) body.appendChild(odnosnik);
     // IGF-1 (R9:111): zwinięty; edycja punktu z wynikiem — rozwinięty (RW-11).
     o.wiecej = el('button', 'vpt-ghp-more', o.igf ? TEKSTY.igfMniej : TEKSTY.igfWiecej);
     o.wiecej.type = 'button'; o.wiecej.dataset.ghPointAction = 'igf';
@@ -4691,7 +4698,11 @@
     o.igfPola.id = 'vptGhp-' + n + '-igf'; o.igfPola.hidden = !o.igf;
     o.igfPola.append(poleOkna(o, 'igf1', z.Z.TEKSTY.igf, poleTekstowe('decimal')),
       poleOkna(o, 'dniIgf', z.Z.TEKSTY.dniIgf, poleTekstowe('numeric')));
-    body.append(o.wiecej, o.igfPola);
+    if (odnosnik) {
+      var rzad = el('div', 'vpt-ghp-more-row');
+      rzad.append(odnosnik, o.wiecej);
+      body.append(rzad, o.igfPola);
+    } else body.append(o.wiecej, o.igfPola);
 
     // Status w oknie (R9:112): po „Zapisz i dodaj kolejny”; pusty region, tekst w następnej klatce — jedno dostarczenie.
     o.gotowe = el('p', 'vpt-ghp-done');
