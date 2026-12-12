@@ -5727,7 +5727,7 @@ Strażnicy:
 
 Warstwę bieżącą `vilda_auth_ui.js` odtwarza `node tools/clinical-audit-auth-delta.mjs --write` (po `npm run podbij-wersje`). Pakiet precache wizyt sprawdzono przez `node tools/build-visit-ui-precache.mjs`; przebudowa nie była potrzebna.
 
-## Łatka P-OKIENKO-PACJENTA-A — okienko pacjenta w nagłówku telefonu (`vilda_chrome.js` 406 → 407, `vilda_chrome.css` 69 → 70, `vilda_home_gabinet.js` 43 → 44, SW 1.1.746, 2026-12-12, decyzja właściciela)
+## Łatka P-OKIENKO-PACJENTA-A — okienko pacjenta w nagłówku telefonu (`vilda_chrome.js` 406 → 407, `vilda_chrome.css` 69 → 70, `vilda_home_gabinet.js` 43 → 44, SW 1.1.747, 2026-12-12, decyzja właściciela)
 
 Decyzje właściciela (2026-12-12, makieta „Okienko pacjenta w nagłówku”): wariant A, bez powtórzonego stanu zapisu, bez linii synchronizacji, „Zamknij kartę pacjenta” w okienku; „wdrażaj wariant A okienka pacjenta”. **Zmiana kliniczna: NIE.** Układ, stany, pomiar i odstępstwa: `docs/clinical/ALGORITHMS.md`, P-OKIENKO-PACJENTA-A. Zmiana wprost w artefakcie, bez ponownej minifikacji; nowy kod w `vilda_chrome.js` jest czytelny, polskie znaki w napisach jako `\uXXXX`, jak w reszcie pliku.
 
@@ -5735,4 +5735,4 @@ Decyzje właściciela (2026-12-12, makieta „Okienko pacjenta w nagłówku”):
 - `vilda_chrome.css`: reguły `.vsp-identity*`, `.vsp-error`, `.vsp-actions`, `.vsp-main-btn`, `.vsp-rows`, `.vsp-row-*`, `.vsp-sync` (widoczna tylko przy `data-sync-state` `relink`, `offline`, `stale`, `conflict`, `error`) zamiast `.vsp-visit*` i `.vsp-identity-open`; nadpisania `.liquid-ios26` dla nowych przycisków. Martwe deklaracje bazowe usunięte `node tests/scripts/usun-martwe-css.mjs`.
 - `vilda_home_gabinet.js` (plik czytelny): `getHeaderPatient()` dostaje `cardActions` i `runCardAction`; nowe `headerCardActions(id)` i `runHeaderCardAction(id, kind)`.
 
-Wersje: `npm run podbij-wersje`; pakiet offline wizyt przebudowany `node tools/build-visit-ui-precache.mjs --write` (`precache-7b5e20276b4e`). Strażnicy: `tests/e2e/okienko-pacjenta-mobile.spec.mjs`, `tests/unit/chip-karta-pacjenta.test.mjs` (wariant komputera bez zmian).
+Wersje: `npm run podbij-wersje`; pakiet offline wizyt przebudowany `node tools/build-visit-ui-precache.mjs --write` (`precache-a8c2302fe046`; SW 1.1.746 zajął #1266). Strażnicy: `tests/e2e/okienko-pacjenta-mobile.spec.mjs`, `tests/unit/chip-karta-pacjenta.test.mjs` (wariant komputera bez zmian).

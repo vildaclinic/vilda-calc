@@ -763,6 +763,32 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
       5b wyłącznie na słowo właściciela. 5a da się cofnąć jednym małym PR, 5b nie.
   15. Testy stymulacyjne GH, OGTT, ACTH/TRH i ściąga kryteriów B.64 przy SGA zostają w DocPro bez zmian.
   16. Telefon jak na planszy E5-10.
+- **Decyzje właściciela K5 1–13 — krok 5-0, operacje na kursach (2026-12-12, makieta „Makieta GH etap 4c”, plansze
+  K5-1 – K5-8; wszystkie według rekomendacji wykonawcy):**
+  1. **A, „Unieważnij cały kurs”:** gdy punktu zakończonego wcześniejszego kursu nie da się unieważnić osobno (jedyne
+     Włączenie kursu, Zakończenie), pasek „Unieważnij punkt” proponuje unieważnienie całego kursu z listą jego punktów
+     (K5-3).
+  2. **A:** jedna przyczyna dla całego kursu, zapisana w Notatkach przy każdym punkcie (notatka na punkt, jak przy
+     unieważnianiu); punkt kursu dodany w tej wizycie — usunięty, jak dziś.
+  3. **B, „Połącz kursy”:** na Zakończeniu, po którym jest kolejny kurs, wybór „Przerwy w leczeniu nie było — połącz
+     kursy” albo „Cały kurs … wpisano omyłkowo — unieważnij kurs”, bez wyboru domyślnego (K5-4).
+  4. **B:** „Połącz kursy” w jednym zapisie unieważnia Zakończenie z przyczyną i zmienia Włączenie kolejnego kursu na
+     Kontynuację (poprawka w tej wizycie, jak L 8).
+  5. **B:** odmowa w „Edytuj” Włączenia kolejnego kursu (zmiana na Kontynuację) podpowiada drogę przez „Połącz kursy”.
+  6. **C, wcześniejszy kurs:** osobne okno „Dodaj wcześniejszy kurs leczenia” z Włączeniem i Zakończeniem naraz,
+     otwierane odnośnikiem z „Dodaj punkt wsteczny” (K5-5); bez trzeciego przycisku w „Punktach leczenia”.
+  7. **C:** Kontynuacje wcześniejszego kursu dopisuje się potem zwykłym „Dodaj punkt wsteczny”.
+  8. **C:** wcześniejszy kurs tylko przed pierwszym punktem obecnego leczenia albo w przerwie między kursami;
+     Zakończenie co najmniej miesiąc po Włączeniu — te same reguły kursów co dziś.
+  9. Wszystkie trzy działania tylko w otwartej wizycie w Gabinecie (R-01); Karta w oknie bez nich; DocPro bez zmian
+     (od 5a tylko do odczytu).
+  10. Teksty pasków i komunikaty po zapisie jak na K5-3 – K5-5.
+  11. Telefon jak na K5-6.
+  12. Dwa PR: najpierw A i B (zmiany istniejących kursów), potem C (wcześniejszy kurs).
+  13. **K5-7, błąd wyglądu** (od #1236): globalny `legend` ze `style.css` ustawiał napis „Przyczyna unieważnienia
+      (wymagana)” absolutnie, na pierwszej przyczynie; to samo w oknie „Połącz punkty”. Poprawka osobnym małym PR przed
+      5-0: legenda grupy w zwykłym przepływie (`vilda_patient_treatment_ui.css`), test E2E w pasku unieważnienia
+      (komputer i telefon) i w oknie „Połącz punkty”.
 
 ### Etap 6 — kolejne moduły
 
