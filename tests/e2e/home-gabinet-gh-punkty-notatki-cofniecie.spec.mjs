@@ -103,7 +103,7 @@ test('O 8 — „Unieważnij punkt”: nieudany zapis listy cofa notatkę; ponow
   await zamknij(page, dialog);
 
   await napraw(page);
-  dialog = await uniewaznijPunkt(page, 'Wpis omyłkowy');
+  await uniewaznijPunkt(page, 'Wpis omyłkowy');
   await expect(page.locator(DIALOG)).toHaveCount(0, { timeout: 20_000 });
   await quiet(page, id);
   const po = przed.slice(0, 2);
