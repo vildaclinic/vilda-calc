@@ -682,6 +682,7 @@ html.vilda-pane-auth-open .desktop-layout>.sidebar{
   backdrop-filter:var(--blur-drawer-backdrop);
   -webkit-backdrop-filter:var(--blur-drawer-backdrop);
   cursor:pointer;
+  -webkit-tap-highlight-color:transparent;
   opacity:0;
 }
 .chrome-drawer-panel{

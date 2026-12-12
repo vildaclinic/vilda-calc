@@ -5736,3 +5736,12 @@ Decyzje właściciela (2026-12-12, makieta „Okienko pacjenta w nagłówku”):
 - `vilda_home_gabinet.js` (plik czytelny): `getHeaderPatient()` dostaje `cardActions` i `runCardAction`; nowe `headerCardActions(id)` i `runHeaderCardAction(id, kind)`.
 
 Wersje: `npm run podbij-wersje`; pakiet offline wizyt przebudowany `node tools/build-visit-ui-precache.mjs --write` (`precache-a8c2302fe046`; SW 1.1.746 zajął #1266). Strażnicy: `tests/e2e/okienko-pacjenta-mobile.spec.mjs`, `tests/unit/chip-karta-pacjenta.test.mjs` (wariant komputera bez zmian).
+
+## Łatka P-OKIENKO-POZA i P-MENU-WYJSCIE — okienko pacjenta i menu boczne (`vilda_chrome.js` 408 → 409, `vilda_chrome.css` 70 → 71, SW 1.1.750, 2026-12-12, decyzja właściciela)
+
+Polecenie właściciela (2026-12-12): dotknięcie poza okienkiem pacjenta ma je zamykać, menu boczne ma się chować tą samą animacją, którą się pokazuje; „tak wdrażaj”. **Zmiana kliniczna: NIE.** Przyczyny, pomiar i testy: `docs/clinical/ALGORITHMS.md`, P-OKIENKO-POZA i P-MENU-WYJSCIE. Zmiana wprost w artefakcie, bez ponownej minifikacji; plik pozostaje ASCII, region `var Ch_deliveryOwner=` … `function Ch_bindVault(` bez zmian.
+
+- `vilda_chrome.js`: nowe `Ch_outsideDocs`, `Ch_outsideTap`, `Ch_watchOutside`, `Ch_unwatchOutside` przed `te()`; `it()` po `O=true` woła `Ch_watchOutside()`, `te()` zaczyna od `Ch_unwatchOutside()`. Nowe `Cm_drawerParts`, `Cm_drawerLeave`, `Cm_drawerLeaveStart`, `Cm_drawerLeaveStop` przed `ee()`; `nt()` i `ee()` zamiast czyszczenia `__vildaCloseTimer` wołają `Cm_drawerLeaveStop`; `ee()` ustawia `hidden` od razu tylko bez animacji wyjścia.
+- `vilda_chrome.css`: `.chrome-drawer.is-closing`, `@keyframes chrome-drawer-leave` i `chrome-drawer-backdrop-leave`, reduced motion dla obu; `-webkit-tap-highlight-color: transparent` w `.chrome-drawer-backdrop` (także `design-system/src/partials/G11.css`).
+
+Wersje: `npm run podbij-wersje` (`vilda_chrome.js` 408 i SW 1.1.749 zajął #1268, P-NAGLOWEK-SZYBKI-POWROT); pakiet precache wizyt sprawdzono przez `node tools/build-visit-ui-precache.mjs` — bez zmian. Strażnicy: `tests/e2e/okienko-poza-menu-wyjscie-mobile.spec.mjs`, `tests/unit/okienko-pacjenta-poza.test.mjs`, `tests/unit/chrome-menu-nawigacja-klawiatura.test.mjs` (P-MENU-WYJSCIE), `tests/e2e/menu-motion-mobile.spec.mjs`.

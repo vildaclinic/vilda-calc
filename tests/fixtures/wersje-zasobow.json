@@ -1292,12 +1292,12 @@
   "sha256": "f269efe0412b9a232d576f63f13d10c683e71f49325d72b2c6205c20278b08c2"
  },
  "vilda_chrome.css": {
-  "v": 70,
-  "sha256": "84f507ca25cb51dfbb13356f83cbead0335846bddbb5409283ddaeb940c4d40a"
+  "v": 71,
+  "sha256": "fd3b3ebe803e8cdd1b2f08a47e1d7e0316c1a43e47a6b8b351185eac9fc88092"
  },
  "vilda_chrome.js": {
-  "v": 409,
-  "sha256": "fd14dab2318c392389432d0a42f736eb098288247b72ede7feca06d4dbc6e3b5"
+  "v": 410,
+  "sha256": "185502c6c98131257146d86bf534b6a244147d5ed48ca01d5e5a06adf70418f0"
  },
  "vilda_clinical_crypto.js": {
   "v": 2,

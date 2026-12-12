@@ -37316,6 +37316,35 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
 
+## Okienko pacjenta zamyka dotknięcie karty, menu boczne chowa się z animacją (P-OKIENKO-POZA, P-MENU-WYJSCIE, SW 1.1.750, `vilda_chrome.js` 409, `vilda_chrome.css` 71, 2026-12-12)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko moment zamknięcia okienka pacjenta w nagłówku i wygląd zamykania menu bocznego. Obliczenia, normy, treść wizyty, zapis do sejfu i synchronizacja bez zmian.
+
+**Polecenie właściciela (2026-12-12).** „gdy to menu po kliknięciu w nagłówek się pokaże to kliknięcie poza tym menu powinno to menu zamykać (teraz trzeba kliknąć jeszcze raz w nagłówek)” oraz „menu sideba, które w wersji mobile wyjeżdża ładną animacją ale chowa się już natychmiast, chciałbym żeby się chowało taką samą animacją jak się pokazuje”. Zestawienie przed i po przedstawione przed wdrożeniem; zgoda: „tak wdrażaj”.
+
+**Przyczyny.** 1) Okienko zamykał tylko nasłuch kliknięć w dokumencie powłoki. Treść karty jest w ramce panelu (`iframe.app-pane`, ta sama domena), więc dotknięcia karty do tego nasłuchu nie docierały. 2) `ee()` ustawiało menu `hidden` w tym samym zadaniu, a animacja (`chrome-drawer-enter`, 0,56 s) była tylko dla otwierania.
+
+**Zmiana.**
+
+- `vilda_chrome.js`, P-OKIENKO-POZA: po otwarciu okienka (`it()`) `Ch_watchOutside()` dodaje nasłuch `pointerdown` (faza przechwytywania) w dokumencie każdej ramki tej samej domeny, także zagnieżdżonej (2 poziomy), raz na dokument; ramka innej domeny jest pomijana. Dotknięcie zamyka okienko (`te()`), a samo dotknięcie dociera do karty jak dotąd (nic nie jest blokowane) — tak samo jak dotknięcie nagłówka. `te()` zdejmuje nasłuch (`Ch_unwatchOutside`). Dotyczy także okienka na komputerze.
+- `vilda_chrome.js`, P-MENU-WYJSCIE: `ee()` od razu zdejmuje `aria-modal`, ustawia `aria-hidden="true"`, oddaje fokus, odblokowuje tło i zdejmuje `chrome-drawer-open`; `hidden` przychodzi po końcu animacji wyjścia (`Cm_drawerLeaveStart`: klasa `is-closing`, `Animation.finished`, awaryjnie 1 s). Natychmiast, jak dotąd, gdy: brak Web Animations, wejście jeszcze trwa lub jest wstrzymane, brak animacji wyjścia (ograniczony ruch), menu nie było otwarte. `nt()` przy ponownym otwarciu w trakcie wyjazdu przerywa wyjazd (`Cm_drawerLeaveStop`), stary koniec animacji nie ukrywa już menu.
+- `vilda_chrome.css`: `.chrome-drawer.is-closing` (bez dotyku: dotknięcie trafia w stronę pod menu), `chrome-drawer-leave` (panel, 0,56 s, ta sama krzywa `cubic-bezier(.22,1,.36,1)`, kierunek odwrotny) i `chrome-drawer-backdrop-leave` (tło, 0,44 s `ease-out`); `prefers-reduced-motion: reduce` wyłącza je jak animacje wejścia. `-webkit-tap-highlight-color: transparent` na tle menu: systemowy błysk dotknięcia tła przykrywał wyjeżdżający panel. `design-system/src/partials/G11.css` odświeżony `npm run design-system -- --update` (tylko ta deklaracja).
+
+**Pomiar przed i po.** Tymczasowy test Playwright poza repozytorium, iPhone 15 Pro (Chromium), fikcyjny pacjent w Gabinecie. „Przed”: pliki z `audyt` a744ad20d.
+
+| | Przed | Po |
+|---|---|---|
+| Dotknięcie treści karty pod okienkiem (3 próby) | nie zamyka (0/3) | zamyka (3/3) |
+| Dotknięcie nagłówka (kontrola) | zamyka | zamyka |
+| Menu znika po (dotknięcie tła, ✕) | ok. 13 ms, 0 klatek ruchu | ok. 0,58 s, 34 klatki ruchu |
+| To samo, procesor 4× wolniejszy | ok. 12 ms, 0 klatek | ok. 0,6 s, 35 klatek |
+| Schowana część panelu po 100 / 200 / 300 ms | — | 55% / 86% / 96% |
+| Wybór „Jednostki lab.”, procesor 4× wolniejszy | menu znika po ok. 0,27 s | wyjazd od ok. 0,3 s, koniec po ok. 0,9 s |
+
+Ostatni wiersz to koszt: przy przejściu do innego panelu na wolnym urządzeniu menu jest widoczne dłużej, ale strona pod nim od chwili dotknięcia przyjmuje dotyk i fokus.
+
+**Testy.** `tests/e2e/okienko-poza-menu-wyjscie-mobile.spec.mjs` (2, telefon): dotknięcie treści karty zamyka okienko, a kliknięcie dociera do karty; nagłówek nadal zamyka; wyjazd menu `chrome-drawer-leave` 560 ms i `chrome-drawer-backdrop-leave` 440 ms z prawdziwą interpolacją w połowie, stan dostępności i trafienie dotyku pod menu od razu, ponowne otwarcie w trakcie wyjazdu, wybór pozycji menu, ograniczony ruch bez animacji. `tests/unit/chrome-menu-nawigacja-klawiatura.test.mjs` (P-MENU-WYJSCIE, 6) i `tests/unit/okienko-pacjenta-poza.test.mjs` (3). Nowe testy nie przechodzą na `audyt` sprzed zmiany (poza trzema strażnikami zachowania bez zmian). `tests/e2e/menu-motion-mobile.spec.mjs` (P-MENU-RUCH, przerwane wejście) bez zmian.
+
 ## Okienko pacjenta w nagłówku telefonu: działania zamiast powtórzonego stanu zapisu (P-OKIENKO-PACJENTA-A, SW 1.1.747, `vilda_chrome.js` 407, `vilda_chrome.css` 70, `vilda_home_gabinet.js` 44, 2026-12-12)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko okienko pod pigułką pacjenta w nagłówku telefonu. Obliczenia, normy, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Każde działanie okienka uruchamia istniejący przycisk: „Zapisz zmiany” i „Dokumenty” — te same co w menu bocznym, „Nowa wizyta”, „Edytuj wizytę z …” i „Zamknij kartę pacjenta” — te same co w nagłówku karty i jej „Opcjach”, „Zakończ wizytę” i „Wróć do wizyty” — te same co dotąd w okienku (P-WIZYTA-ZMIANA-PACJENTA). Komputer bez zmian.
@@ -50402,7 +50431,7 @@ i jego warunki, `planyKursu` z wyłączoną decyzją, podpowiedź K5 5 tylko w k
 otwarciem; podpowiedź K5 5; telefon — krótkie teksty, przyczyny w jednej kolumnie, cele ≥ 44 px, bez przewijania
 w bok).
 
-## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, SW 1.1.750, `vilda_gh_punkty_karta.js` 17, `vilda_auth_ui.js` 613, `vilda_auth_ui.css` 102, 2026-12-12)
+## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, SW 1.1.751, `vilda_gh_punkty_karta.js` 17, `vilda_auth_ui.js` 613, `vilda_auth_ui.css` 102, 2026-12-12)
 
 **Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze O1–O4: „O 1–8 według rekomendacji”; plan:
 `docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela O 1–8”).** Uwaga z przeglądu do #1263: w izolowanym teście na

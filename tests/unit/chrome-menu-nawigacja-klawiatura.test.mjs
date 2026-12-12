@@ -1138,3 +1138,84 @@ describe('Chrome: rzeczywisty Pt i przekazanie focus do powłoki', () => {
     expect(event.preventDefault.mock.calls.length).toBe(enabled ? 1 : 0); expect(h.win.location.href).toBe(enabled ? 'app.html#/docpro' : 'https://fikcyjne.invalid/index.html');
   });
 });
+
+// P-MENU-WYJSCIE (decyzja właściciela 2026-12-12): menu chowa się tym samym ruchem, którym się
+// pokazuje. Stan dostępności zmienia się od razu, a [hidden] dopiero po animacji wyjścia.
+describe('Chrome: menu wyjeżdża przy zamknięciu (P-MENU-WYJSCIE)', () => {
+  function animated({ entry = 'finished', exit = true } = {}) {
+    const h = environment();
+    h.panel.classList.add('chrome-drawer-panel');
+    const backdrop = h.drawer.appendChild(new h.Element('div')); backdrop.classList.add('chrome-drawer-backdrop');
+    const exits = [];
+    const animations = (el) => {
+      if (h.drawer.classList.contains('is-closing')) {
+        if (!exit) return [];
+        let resolve; const finished = new Promise((r) => { resolve = r; });
+        const animation = { playState: 'running', finished, resolve, el }; exits.push(animation); return [animation];
+      }
+      return entry === 'finished' ? [] : [{ playState: entry, finished: new Promise(() => {}) }];
+    };
+    h.panel.getAnimations = () => animations(h.panel);
+    backdrop.getAnimations = () => animations(backdrop);
+    return { ...h, backdrop, exits };
+  }
+  const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
+
+  it('Escape oddaje fokus i odblokowuje tło od razu, a ukrywa menu dopiero po animacji', async () => {
+    const h = animated(); h.trigger.focus(); h.trigger.click();
+    expect(h.drawer.hidden).toBe(false);
+    key(h, 'Escape');
+    expect(h.drawer.getAttribute('aria-hidden')).toBe('true');
+    expect(h.drawer.hidden).toBe(false);
+    expect(h.drawer.classList.contains('is-closing')).toBe(true);
+    expect(h.doc.body.classList.contains('chrome-drawer-open')).toBe(false);
+    expect(h.trigger.getAttribute('aria-expanded')).toBe('false');
+    expect(h.panel.hasAttribute('aria-modal')).toBe(false);
+    expect(h.main.hasAttribute('inert')).toBe(false);
+    expect(h.api.isOverlayOpen()).toBe(false);
+    expect(h.doc.activeElement).toBe(h.trigger);
+    expect(h.exits).toHaveLength(2);
+    h.exits[0].resolve(); await settle();
+    expect(h.drawer.hidden).toBe(false);
+    h.exits[1].resolve(); await settle();
+    expect(h.drawer.hidden).toBe(true);
+    expect(h.drawer.classList.contains('is-closing')).toBe(false);
+  });
+
+  it('ponowne otwarcie w trakcie wyjazdu zostawia menu otwarte, także po końcu starej animacji', async () => {
+    const h = animated(); h.trigger.click(); h.api.close(h.drawer);
+    expect(h.drawer.classList.contains('is-closing')).toBe(true);
+    const stale = [...h.exits];
+    h.trigger.click();
+    expect(h.drawer.classList.contains('is-closing')).toBe(false);
+    expect(h.drawer.hidden).toBe(false);
+    expect(h.drawer.getAttribute('aria-hidden')).toBe('false');
+    stale.forEach((animation) => animation.resolve()); await settle();
+    expect(h.drawer.hidden).toBe(false);
+    expect(h.api.isOverlayOpen()).toBe(true);
+  });
+
+  it.each(['running', 'paused'])('niedokończone wejście (%s) kończy się natychmiastowym ukryciem, jak dotąd', (entry) => {
+    const h = animated({ entry }); h.trigger.click(); key(h, 'Escape');
+    expect(h.drawer.hidden).toBe(true);
+    expect(h.drawer.classList.contains('is-closing')).toBe(false);
+    expect(h.exits).toHaveLength(0);
+  });
+
+  it('bez animacji wyjścia (ograniczony ruch) menu znika od razu', () => {
+    const h = animated({ exit: false }); h.trigger.click(); h.api.close(h.drawer, { reason: 'navigation' });
+    expect(h.drawer.hidden).toBe(true);
+    expect(h.drawer.classList.contains('is-closing')).toBe(false);
+  });
+
+  it('awaryjny limit ukrywa menu, gdy animacja nie zgłosi końca', () => {
+    vi.useFakeTimers();
+    try {
+      const h = animated(); h.trigger.click(); h.api.close(h.drawer, { reason: 'handoff' });
+      expect(h.drawer.hidden).toBe(false);
+      vi.advanceTimersByTime(999); expect(h.drawer.hidden).toBe(false);
+      vi.advanceTimersByTime(1); expect(h.drawer.hidden).toBe(true);
+      expect(h.drawer.classList.contains('is-closing')).toBe(false);
+    } finally { vi.useRealTimers(); }
+  });
+});
