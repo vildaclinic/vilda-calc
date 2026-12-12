@@ -818,12 +818,12 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   8. Test odbiorowy dla każdego z czterech działań na fikcyjnych danych: nieudany zapis → ponowne otwarcie okna →
      ponowienie z inną i z tą samą przyczyną (w „Połącz punkty” — inny wybór) → „Zakończ wizytę” i ponowne otwarcie strony;
      Notatki zgodne z listą, bez podwójnego wpisu.
-- **Wykonanie O 1–8 (2026-12-12):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-NOTATKI-COFNIECIE. Teksty wykonawcy (do
-  odbioru): dopisek ponowienia przy połączeniu — „Ponów połączenie z tym samym wyborem.” („Połącz punkty”) i „Ponów
-  połączenie z tą samą przyczyną.” („Połącz kursy”); gdy przy odmowie z innego powodu notatka też została — zdanie „Notatka
-  o unieważnieniu z tej próby też została w Notatkach.”; błąd zapisu listy w „Połącz punkty” i „Połącz kursy” zaczyna
-  się teraz od „Nie połączono:” (dotąd „Nie zapisano punktu leczenia:” w „Połącz punkty” i „Nie unieważniono:”
-  w „Połącz kursy”).
+- **Wykonanie O 1–8 (2026-12-12):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-NOTATKI-COFNIECIE. Teksty wykonawcy
+  (przyjęte 12.12.2026, „1-3”): dopisek ponowienia przy połączeniu — „Ponów połączenie z tym samym wyborem.” („Połącz
+  punkty”) i „Ponów połączenie z tą samą przyczyną.” („Połącz kursy”); gdy przy odmowie z innego powodu notatka też
+  została — zdanie „Notatka o unieważnieniu z tej próby też została w Notatkach.”; błąd zapisu listy w „Połącz punkty” i
+  „Połącz kursy” zaczyna się teraz od „Nie połączono:” (dotąd „Nie zapisano punktu leczenia:” w „Połącz punkty” i „Nie
+  unieważniono:” w „Połącz kursy”).
 
 ### Etap 6 — kolejne moduły
 
