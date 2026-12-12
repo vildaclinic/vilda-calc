@@ -10,7 +10,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import {
   BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, encounter, visitRow, finishVisit, openEdit, openTreatment, quiet, measure,
-  showGhBlock
+  showGhBlock, legendLayout
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -65,6 +65,8 @@ test('nowa wizyta: „Unieważnij punkt” z przyczyną — odmowy pól, jedna n
   const group = bar.getByRole('group', { name: PRZYCZYNY });
   await expect(group.getByRole('radio')).toHaveCount(3);
   for (const name of ['Wpis omyłkowy', 'Punkt zdublowany', 'Inna przyczyna']) await expect(group.getByRole('radio', { name })).not.toBeChecked();
+  // K5-7: legenda „Przyczyna unieważnienia (wymagana)” nad pierwszą przyczyną, nie na niej.
+  expect(await legendLayout(group)).toEqual({ position: 'static', overlap: false });
   await expect(bar.getByRole('textbox', { name: 'Opisz przyczynę' })).toBeHidden();
 
   // Escape wraca do stopki z fokusem na „Unieważnij punkt”; bez zapisu.
@@ -324,6 +326,7 @@ test.describe('telefon', () => {
     expect(layout.effect).toBe('Zostanie na liście przekreślony i przestanie liczyć się do wskaźników. Przyczyna zapisze się w Notatkach. '
       + 'Pomiar 142,0 cm, 33,0 kg z 11 l. 3 mies. zniknie z historii pomiarów.');
     expect(layout.legend).toBe('Przyczyna (wymagana)');
+    expect(await legendLayout(bar.getByRole('group', { name: 'Przyczyna (wymagana)' }))).toEqual({ position: 'static', overlap: false });
     expect(layout.reasons).toHaveLength(3);
     expect(layout.reasons[0].top).toBeGreaterThan(layout.text.top);
     expect(layout.reasons[1].top).toBeGreaterThan(layout.reasons[0].top);

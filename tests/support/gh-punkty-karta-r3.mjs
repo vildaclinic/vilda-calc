@@ -417,3 +417,15 @@ export async function poWyborzeOsoby(page, id, akcja, { timeout = 90_000, komuni
     pytania.push(ramka);
   }
 }
+
+// K5-7 (2026-12-12): legenda grupy przyczyn w zwykłym przepływie — nad pierwszą opcją, bez nachodzenia na nią.
+// Globalny `legend` ze style.css ustawia legendę absolutnie; w pasku unieważnienia i w oknie „Połącz punkty” nie może.
+export async function legendLayout(group) {
+  return group.evaluate(fs => {
+    const lg = fs.querySelector(':scope > legend');
+    const input = fs.querySelector('input[type="radio"]');
+    const first = input.closest('label') || input;
+    const a = lg.getBoundingClientRect(), b = first.getBoundingClientRect();
+    return { position: getComputedStyle(lg).position, overlap: a.bottom - b.top > 0.5 };
+  });
+}
