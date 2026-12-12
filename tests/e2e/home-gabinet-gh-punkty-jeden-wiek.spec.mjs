@@ -13,7 +13,7 @@ import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import {
   BLOCK, DIALOG, HEADER, NATIVE, point, setup, newVisit, openTreatment, quiet, measure, showGhBlock, openEdit, openRetro, fill,
-  finishVisit
+  finishVisit, legendLayout
 } from '../support/gh-punkty-karta-r3.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, viewport: { width: 1440, height: 1000 },
@@ -74,6 +74,8 @@ test('WK 4: ostrzeżenie, „ten sam wiek”, okno bez wyboru domyślnego; poł�
   const group = dialog.getByRole('group', { name: 'Którego punktu dane zostają? (wymagane)' });
   const radios = group.getByRole('radio');
   await expect(radios).toHaveCount(2);
+  // K5-7: legenda grupy nad pierwszą kartą wyboru, nie na niej.
+  expect(await legendLayout(group)).toEqual({ position: 'static', overlap: false });
   await expect(group.locator('.vpt-ghp-merge-card')).toHaveText([
     /^Włączenie leczenia\s*Omnitrope 10 mg · 0,6 mg\/d \(0,022 mg\/kg\/d\) · 129,6 cm · 26,8 kg$/,
     /^Kontynuacja leczenia\s*Genotropin 12 mg · 0,90 mg\/d \(0,033 mg\/kg\/d\) · 130,0 cm · 27,0 kg$/]);
@@ -227,6 +229,8 @@ test.describe('telefon (390 px)', () => {
     await merge.tap();
     const dialog = frame.locator(DIALOG);
     await expect(dialog).toBeVisible();
+    expect(await legendLayout(dialog.getByRole('group', { name: 'Którego punktu dane zostają? (wymagane)' })))
+      .toEqual({ position: 'static', overlap: false });
     const karty = await dialog.locator('.vpt-ghp-merge-card').evaluateAll(cards => cards.map(c => {
       const r = c.getBoundingClientRect();
       return { left: Math.round(r.left), top: Math.round(r.top), right: r.right, h: r.height };
