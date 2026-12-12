@@ -225,7 +225,8 @@ test('Gabinet PRO shell: a delayed failure in the hidden Start cannot overwrite 
 test('guest shell: Save and Documents keep one line inside 44px actions with fallback fonts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const blockedFonts = [];
-  await page.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com)\//, route => {
+  // Inter ships locally since #1218 (inter-font.css embeds the font); external hosts stay blocked too.
+  await page.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com)\/|\/inter-font\.css(?:[?#]|$)/, route => {
     blockedFonts.push(route.request().url());
     return route.abort();
   });
@@ -241,7 +242,7 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
   await owner.waitForFunction(() => window.VildaGuestMode === true
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.evaluate(() => document.fonts.ready);
-  expect(blockedFonts.length, 'external font stylesheets are unavailable in this real guest session').toBeGreaterThan(0);
+  expect(blockedFonts.length, 'the web font stylesheet is unavailable in this real guest session').toBeGreaterThan(0);
 
   const menu = page.locator('aside.sidebar-v2 .sidebar-inner');
   await expect(menu).toBeVisible();
