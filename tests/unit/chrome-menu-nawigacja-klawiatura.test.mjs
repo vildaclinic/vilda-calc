@@ -1159,7 +1159,7 @@ describe('Chrome: menu wyjeżdża przy zamknięciu (P-MENU-WYJSCIE)', () => {
     backdrop.getAnimations = () => animations(backdrop);
     return { ...h, backdrop, exits };
   }
-  const settle = () => new Promise((resolve) => setTimeout(resolve, 0));
+  const settle = () => new Promise((resolve) => { setTimeout(resolve, 0); });
 
   it('Escape oddaje fokus i odblokowuje tło od razu, a ukrywa menu dopiero po animacji', async () => {
     const h = animated(); h.trigger.focus(); h.trigger.click();
