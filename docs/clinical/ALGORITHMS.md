@@ -37316,6 +37316,51 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
 
+## Okienko pacjenta w nagłówku telefonu: działania zamiast powtórzonego stanu zapisu (P-OKIENKO-PACJENTA-A, SW 1.1.746, `vilda_chrome.js` 407, `vilda_chrome.css` 70, `vilda_home_gabinet.js` 44, 2026-12-12)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko okienko pod pigułką pacjenta w nagłówku telefonu. Obliczenia, normy, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Każde działanie okienka uruchamia istniejący przycisk: „Zapisz zmiany” i „Dokumenty” — te same co w menu bocznym, „Nowa wizyta”, „Edytuj wizytę z …” i „Zamknij kartę pacjenta” — te same co w nagłówku karty i jej „Opcjach”, „Zakończ wizytę” i „Wróć do wizyty” — te same co dotąd w okienku (P-WIZYTA-ZMIANA-PACJENTA). Komputer bez zmian.
+
+**Polecenie i decyzje właściciela (2026-12-12, makieta „Okienko pacjenta w nagłówku”).** Analiza zrzutu okienka: „niekoniecznie to co wg mnie tam powinno być […] tam chyba brakuje przycisku Zapisz, który trzeba wywołac z menu bocznego”. Wybrany wariant A, potem: „po co w tym menu powtarzać info np. o niezapisanej wizycie, skoro to jest już widoczne (status) w nagłówku?” (kafel stanu usunięty), „usuń linię synchronizacji, zamknij kartę ma też być w okienku”, „wdrażaj wariant A okienka pacjenta”.
+
+**Układ (telefon, otwarta karta w Gabinecie).** Dane pacjenta (inicjały, imię i nazwisko, wiek, płeć, data urodzenia), pod nimi jedna linia wizyty: „Nowa wizyta DD.MM.RRRR · od GG:MM” (edycja: „Edycja wizyty …”), po zapisie w tej wizycie „· zapisano GG:MM”, bez otwartej wizyty „Wizyta DD.MM.RRRR”. Przy błędzie zapisu czerwona linia z powodem. Potem główne działanie i krótka lista:
+
+| Stan (pigułka) | Główne działanie | Lista |
+|---|---|---|
+| Tylko odczyt | Nowa wizyta | Edytuj wizytę z …, Dokumenty, Zamknij kartę pacjenta |
+| Szkic wizyty (pusty) | Zapisz zmiany — wyłączony, z podpowiedzią menu bocznego | Zakończ wizytę (wyłączony), Dokumenty, Zamknij kartę pacjenta |
+| Niezapisane zmiany | Zapisz zmiany (podpis z menu bocznego) | Zakończ wizytę („zapisze zmiany i zamknie wizytę”), Dokumenty, Zamknij kartę pacjenta („zapyta, co zrobić z niezapisanymi zmianami”) |
+| Zapisano | Zakończ wizytę | Dokumenty, Zamknij kartę pacjenta |
+| Błąd zapisu | Spróbuj zapisać ponownie | Dokumenty, Zamknij kartę pacjenta („zapyta…”) |
+| Poza kartą (np. Lab) | Otwórz kartę pacjenta albo — przy otwartej wizycie — Wróć do wizyty | Dokumenty |
+
+Synchronizacja konta pokazuje się w okienku tylko przy problemie (stany `relink`, `offline`, `stale`, `conflict`, `error` — te same, przy których nagłówek pokazuje ostrzeżenie synchronizacji). Stan zapisu („Zapisano na urządzeniu”, „Niezapisane zmiany” itd.) pokazuje sama pigułka, więc okienko go nie powtarza.
+
+**Odstępstwa od makiety (uzgodnione w opisie PR).** 1) Poza kartą nie ma „Zamknij kartę pacjenta”: zamknięcie działa tylko na wyświetlonej karcie (`Cm_clearCurrent` wymaga widocznej karty). 2) Bez osobnego linku „Karta ›” obok danych pacjenta: powtarzałby główne „Otwórz kartę pacjenta”. 3) Stan „Szkic wizyty” nie był na makiecie; okienko pokazuje wtedy to samo co menu boczne (zapis wyłączony do czasu wpisania danych). 4) Poza kartą przy otwartej wizycie jest tylko „Wróć do wizyty”, jak na makiecie. Dawne okienko miało tam też „Zakończ wizytę”, ale na `audyt` 4ee0fbab2 ten przycisk tylko wracał do wizyty i jej nie kończył (sprawdzone testem: po dotknięciu na Lab wizyta zostaje otwarta, tryb `new`), bo zaraz po powrocie nagłówek przez chwilę nie zna pacjenta. Wizytę kończy się na karcie.
+
+**Zmiana.**
+
+- `vilda_home_gabinet.js`: `getHeaderPatient()` dostaje `cardActions()` (czy karta jest wyświetlona, czy „Nowa wizyta” i „Edytuj wizytę z …” są dostępne — z `visitActions`, czy „Zamknij kartę pacjenta” jest aktywne w nagłówku) i `runCardAction(kind)` (`runVisitAction` albo `requestPatientClose` z przycisku „Opcje” nagłówka, czyli te same ścieżki co przyciski karty).
+- `vilda_chrome.js`: okienko pacjenta (`Ch_popoverPatient`, `Ch_patientPopoverModel`, `Ch_paintPatientPopover`, `Ch_runPatientAction`) zamiast kafla stanu, sekcji synchronizacji i dawnego bloku wizyty (`Ch_popoverVisit`, `Ch_bindPopoverVisit`). Odświeża się razem z `Ch_refreshSaveState`; lista przycisków przebudowuje się tylko przy zmianie modelu, z zachowaniem fokusu. Nazwa okna dla czytników ekranu: „Pacjent i wizyta”. Działania karty chowają okienko od razu, bo strażnik zamknięcia karty odmawia, dopóki widać jakiekolwiek okno (`Cm_clearBlocked`). Okienko komputera („Status zapisu danych pacjenta”) bez zmian. Kod synchronizacji (`Ch_refreshSync`) bez zmian — linię pokazuje CSS po `data-sync-state`.
+- `vilda_chrome.css`: style okienka pacjenta.
+
+**Pomiar przed i po.** Tymczasowy test Playwright poza repozytorium, iPhone 15 Pro (Chromium), fikcyjny pacjent, stan zmieniany bez okienka (przyciski karty i menu bocznego), tak samo w obu wersjach. „Przed”: pliki z `audyt` 4ee0fbab2. Wysokość okienka w px:
+
+| Stan | Przed | Po | Działania przed | Działania po |
+|---|---|---|---|---|
+| Tylko odczyt | 262 | 306 | 0 (tylko zbędne „Otwórz kartę pacjenta”) | 4 |
+| Lab, tylko odczyt | 262 | 202 | 1 | 2 |
+| Szkic wizyty | 410 | 329 | 1 („Zakończ wizytę”, wyłączony) | 4 |
+| Niezapisane zmiany | 385 | 324 | 1 | 4 |
+| Zapisano | 385 | 271 | 1 | 3 |
+| Lab, otwarta wizyta | 405 | 219 | 2 | 2 |
+| Błąd zapisu | 367 | 301 | 1 | 3 |
+
+Zapis przy otwartym okienku: przed 3 dotknięcia (zamknij okienko → ☰ → Zapisz), po 1. Z ekranu karty: 2 dotknięcia przed (☰ → Zapisz) i po (pigułka → Zapisz zmiany).
+
+**Testy.** `tests/e2e/okienko-pacjenta-mobile.spec.mjs` (tylko odczyt i „Edytuj wizytę z …”, „Zakończ wizytę”; nowa wizyta z okienka, pusty szkic, zapis jednym dotknięciem, „Dokumenty”, pytanie przy zamykaniu karty; błąd zapisu z powodem i ponowny zapis; synchronizacja tylko offline; Lab: „Otwórz kartę pacjenta” i „Wróć do wizyty”). Dostosowane: `header-patient-status.spec.mjs` (okienko pacjenta zamiast kafla stanu), `wizyta-zmiana-pacjenta-mobile.spec.mjs`, `karta-po-odswiezeniu-mobile.spec.mjs`.
+
+**Poza zakresem.** Tuż po „Nowa wizyta” nagłówek przez krótką chwilę nie zna pacjenta (`getHeaderPatient()` zwraca `null`), więc dotknięcie pigułki w tym momencie pokazuje okienko ogólne. Tak było już przed zmianą; w pomiarze mierzono stan ustalony. Podobnie: przejście na inny panel (np. Lab) w ciągu ok. 0,25 s po „Wróć do wizyty” zostawia nagłówek bez pacjenta aż do powrotu na Start (pigułka „Zapisano”, okienko ogólne) — ten sam wynik na `audyt` 4ee0fbab2 ze starym okienkiem.
+
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).

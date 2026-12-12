@@ -497,9 +497,9 @@
   gap: var(--space-8px);
   margin: 0 var(--space-14px) var(--space-10px);
   padding: var(--space-8px) var(--space-10px);
-  border: 1px solid #f3c2c2;
+  border: var(--border-hairline) solid #f3c2c2;
   border-radius: var(--radius-10);
-  background: #fdecec;
+  background: var(--danger-bg);
   color: #9b1c1c;
   font-size: 13px;
   line-height: 18px
@@ -573,7 +573,7 @@
   align-items: center;
   gap: var(--space-8px);
   padding: var(--space-8px) var(--space-16px) var(--space-12px);
-  border-top: 1px solid #e6eff0;
+  border-top: var(--border-hairline) solid #e6eff0;
   color: #8a5a00;
   font-size: 12.5px;
   line-height: 17px
@@ -1736,7 +1736,7 @@ body.chrome-drawer-open {
 .liquid-ios26 .vilda-save-popover .vsp-main-btn {
   background: var(--primary)!important;
   border: 0!important;
-  border-radius: 12px!important;
+  border-radius: var(--radius-12)!important;
   box-shadow: none!important;
   backdrop-filter: none!important;
   -webkit-backdrop-filter: none!important;
@@ -1746,7 +1746,7 @@ body.chrome-drawer-open {
 .liquid-ios26 .vilda-save-popover .vsp-row-btn {
   background: none!important;
   border: 0!important;
-  border-top: 1px solid #e6eff0!important;
+  border-top: var(--border-hairline) solid #e6eff0!important;
   border-radius: 0!important;
   box-shadow: none!important;
   backdrop-filter: none!important;
