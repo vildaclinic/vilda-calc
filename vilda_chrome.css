@@ -438,13 +438,16 @@
   margin-top: 1px
 }
 
-/* P-WIZYTA-ZMIANA-PACJENTA: okienko z nagłówka telefonu — pełne dane i otwarta wizyta. */
+/* P-OKIENKO-PACJENTA-A (decyzja właściciela 2026-12-12): okienko z nagłówka telefonu — pacjent,
+   wizyta i działania zależne od stanu. Stan zapisu pokazuje pigułka, więc okienko go nie powtarza. */
 .vilda-save-popover.vsp-patient {
   width: 340px
 }
 .vilda-save-popover .vsp-identity {
+  display: flex;
+  align-items: center;
   gap: var(--space-12px);
-  padding: var(--space-14px) var(--space-16px)
+  padding: var(--space-14px) var(--space-16px) var(--space-12px)
 }
 .vilda-save-popover .vsp-identity-avatar {
   width: 44px;
@@ -459,71 +462,137 @@
   align-items: center;
   justify-content: center
 }
+.vilda-save-popover .vsp-identity-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0
+}
 .vilda-save-popover .vsp-identity-name {
   display: block;
   font-size: 17px;
   font-weight: 650;
   line-height: 21px;
-  color: #183f47
+  color: #183f47;
+  overflow-wrap: anywhere
 }
-.vilda-save-popover .vsp-identity .vsp-action-sub {
+.vilda-save-popover .vsp-identity-meta {
   font-size: 13.5px;
   line-height: 18px;
-  color: #4f696e;
-  margin-top: 0
-}
-.vilda-save-popover .vsp-identity-open {
-  display: block;
-  margin-top: var(--space-4px);
-  font-size: 13.5px;
-  font-weight: 600;
-  line-height: 18px;
-  color: var(--primary)
-}
-.vilda-save-popover .vsp-visit {
-  padding: var(--space-12px) var(--space-16px);
-  background: #f4f8f8;
-  border-bottom: .5px solid rgba(0,0,0,.06)
-}
-.vilda-save-popover .vsp-visit-title {
-  font-size: 15px;
-  font-weight: 650;
-  line-height: 19px;
-  color: #183f47
-}
-.vilda-save-popover .vsp-visit-sub {
-  font-size: 13px;
-  line-height: 17px;
   color: #4f696e
 }
-.vilda-save-popover .vsp-visit-actions {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(0, 1fr));
-  gap: var(--space-10px);
-  margin-top: var(--space-10px)
-}
-.vilda-save-popover .vsp-visit-btn {
-  min-height: 44px;
-  font: inherit;
-  font-size: 15px;
+.vilda-save-popover .vsp-identity-context {
+  margin-top: var(--space-4px);
+  font-size: 13px;
   font-weight: 600;
-  cursor: pointer
+  line-height: 17px;
+  color: #0b5f66
 }
-.vilda-save-popover .vsp-visit-btn[hidden] {
+.vilda-save-popover .vsp-identity-context[hidden],
+.vilda-save-popover .vsp-error[hidden] {
   display: none
 }
-.vilda-save-popover .vsp-visit-btn:disabled {
+.vilda-save-popover .vsp-error {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--space-8px);
+  margin: 0 var(--space-14px) var(--space-10px);
+  padding: var(--space-8px) var(--space-10px);
+  border: 1px solid #f3c2c2;
+  border-radius: var(--radius-10);
+  background: #fdecec;
+  color: #9b1c1c;
+  font-size: 13px;
+  line-height: 18px
+}
+.vilda-save-popover .vsp-error svg {
+  flex: none;
+  margin-top: 1px
+}
+.vilda-save-popover .vsp-actions {
+  padding: 0 var(--space-14px) var(--space-6px)
+}
+.vilda-save-popover .vsp-main-btn {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--space-8px);
+  width: 100%;
+  min-height: 48px;
+  font: inherit;
+  font-size: 15.5px;
+  font-weight: 650;
+  cursor: pointer
+}
+.vilda-save-popover .vsp-main-btn:disabled,
+.vilda-save-popover .vsp-row-btn:disabled {
   opacity: var(--opacity-disabled-label);
   cursor: default
 }
 .vilda-save-popover .vsp-visit-note {
-  margin-top: var(--space-8px);
+  margin-top: var(--space-6px);
   font-size: 12.5px;
   line-height: 17px;
   color: #4f696e
 }
-.vilda-save-popover .vsp-visit-note[hidden] {
-  display: none
+.vilda-save-popover .vsp-rows {
+  margin-top: var(--space-8px)
+}
+.vilda-save-popover .vsp-row-btn {
+  display: flex;
+  align-items: center;
+  gap: var(--space-12px);
+  width: 100%;
+  min-height: 44px;
+  padding: var(--space-8px) var(--space-4px);
+  font: inherit;
+  text-align: left;
+  cursor: pointer
+}
+.vilda-save-popover .vsp-row-btn svg {
+  flex: none;
+  color: var(--primary)
+}
+.vilda-save-popover .vsp-row-txt {
+  display: flex;
+  flex-direction: column;
+  min-width: 0
+}
+.vilda-save-popover .vsp-row-title {
+  font-size: 15px;
+  font-weight: 600;
+  line-height: 20px
+}
+.vilda-save-popover .vsp-row-sub {
+  font-size: 12.5px;
+  line-height: 16px;
+  color: #4f696e
+}
+/* Synchronizacja konta tylko przy problemie: stan zapisuje Ch_refreshSync w data-sync-state. */
+.vilda-save-popover .vsp-sync {
+  display: none;
+  align-items: center;
+  gap: var(--space-8px);
+  padding: var(--space-8px) var(--space-16px) var(--space-12px);
+  border-top: 1px solid #e6eff0;
+  color: #8a5a00;
+  font-size: 12.5px;
+  line-height: 17px
+}
+.vilda-save-popover .vsp-sync[data-sync-state=relink],
+.vilda-save-popover .vsp-sync[data-sync-state=offline],
+.vilda-save-popover .vsp-sync[data-sync-state=stale],
+.vilda-save-popover .vsp-sync[data-sync-state=conflict],
+.vilda-save-popover .vsp-sync[data-sync-state=error] {
+  display: flex
+}
+.vilda-save-popover .vsp-sync::before {
+  content: "";
+  flex: none;
+  width: 15px;
+  height: 15px;
+  background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.5 19H9a7 7 0 1 1 6.71-9h1.79a4.5 4.5 0 1 1 0 9z'/%3E%3C/svg%3E") center / contain no-repeat
 }
 .vilda-save-popover .vsp-action-go {
   color: var(--primary);
@@ -1663,21 +1732,26 @@ body.chrome-drawer-open {
   color: var(--danger)!important
 }
 
-/* P-WIZYTA-ZMIANA-PACJENTA: przyciski wizyty w okienku nagłówka; globalna reguła .liquid-ios26 button ma !important. */
-.liquid-ios26 .vilda-save-popover .vsp-visit-btn {
-  background: #fff!important;
-  border: var(--border-hairline) solid #9fc9c9!important;
-  border-radius: var(--radius-10)!important;
+/* P-OKIENKO-PACJENTA-A: przyciski okienka pacjenta; globalna reguła .liquid-ios26 button ma !important. */
+.liquid-ios26 .vilda-save-popover .vsp-main-btn {
+  background: var(--primary)!important;
+  border: 0!important;
+  border-radius: 12px!important;
   box-shadow: none!important;
   backdrop-filter: none!important;
   -webkit-backdrop-filter: none!important;
-  color: #0b5f66!important
+  color: #fff!important
 }
 
-.liquid-ios26 .vilda-save-popover .vsp-visit-btn.is-primary {
-  background: var(--primary)!important;
-  border-color: var(--primary)!important;
-  color: #fff!important
+.liquid-ios26 .vilda-save-popover .vsp-row-btn {
+  background: none!important;
+  border: 0!important;
+  border-top: 1px solid #e6eff0!important;
+  border-radius: 0!important;
+  box-shadow: none!important;
+  backdrop-filter: none!important;
+  -webkit-backdrop-filter: none!important;
+  color: #183f47!important
 }
 
 .liquid-ios26 .chrome-pro-badge[data-pro-state=active] {

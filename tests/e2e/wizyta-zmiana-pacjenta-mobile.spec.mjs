@@ -35,11 +35,14 @@ test('phone header, popover and the end-visit sheet', async ({ page }) => {
   const popover = page.locator('.vilda-save-popover');
   await expect(popover).toBeVisible();
   await expect(popover.locator('.vsp-identity-name')).toContainText(p.first);
-  await expect(popover.locator('.vsp-visit-title')).toHaveText(/^Nowa wizyta \d{2}\.\d{2}\.\d{4}$/);
-  await expect(popover.locator('.vsp-visit-sub')).toHaveText(/^Otwarta od \d{2}:\d{2}$/);
-  await expect(popover.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeEnabled();
+  // P-OKIENKO-PACJENTA-A (decyzja właściciela 2026-12-12): one line names the visit, the pill keeps
+  // the save state and the popover's primary action is the save itself.
+  await expect(popover.locator('[data-vsp-context]')).toHaveText(/^Nowa wizyta \d{2}\.\d{2}\.\d{4} · od \d{2}:\d{2}$/);
+  await expect(popover.locator('.vsp-main-btn')).toHaveText('Zapisz zmiany');
+  await expect(popover.locator('[data-vsp-action="finish"]')).toBeEnabled();
+  await expect(popover.locator('[data-vsp-action="finish"] .vsp-row-title')).toHaveText('Zakończ wizytę');
   // Already on the visit screen: no separate return.
-  await expect(popover.getByRole('button', { name: 'Wróć do wizyty', exact: true })).toBeHidden();
+  await expect(popover.locator('[data-vsp-action="return"]')).toHaveCount(0);
   expect(await popover.evaluate(node => {
     const r = node.getBoundingClientRect();
     return r.left >= 0 && r.right <= innerWidth;

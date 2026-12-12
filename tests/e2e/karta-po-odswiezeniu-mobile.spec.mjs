@@ -22,8 +22,9 @@ test('telefon: po ponownym uruchomieniu „Otwórz kartę pacjenta” w pigułce
   await expect(pill).toBeVisible();
   await expect(pill.locator('[data-header-save-label]')).toHaveText('Tylko odczyt');
   await pill.click();
-  const open = page.locator('[data-vilda-open-card]').filter({ visible: true }).first();
-  await expect(open).toBeVisible();
+  // P-OKIENKO-PACJENTA-A: poza kartą głównym działaniem okienka jest „Otwórz kartę pacjenta”.
+  const open = page.locator('.vilda-save-popover [data-vsp-action="card"]');
+  await expect(open).toHaveText('Otwórz kartę pacjenta');
   await open.click();
   const { label } = await oczekujEdycjiOstatniejWizyty(start, ids.a);
   expect(label).toBe(etykieta);
