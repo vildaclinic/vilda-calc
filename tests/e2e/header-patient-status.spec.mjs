@@ -205,19 +205,22 @@ test('Gabinet PRO shell: a delayed failure in the hidden Start cannot overwrite 
   await readyForPatient(docpro);
   const confirmation = docpro.locator('#professionalConfirmBtn');
   if (await confirmation.isVisible()) await confirmation.click();
-  // While the hidden Start is still saving it cannot confirm the open chart, so
-  // the header falls back to the plain save state without the patient line.
+  // P-NAGLOWEK-SZYBKI-POWROT: DocPro writes the same patient into the hidden Start's form
+  // (the form mirror), so for a moment Start has no settled owner. The header keeps the chart
+  // it already showed: same account, patient and vault session, so the patient line stays.
   await docpro.locator('#height').fill('160');
   await docpro.locator('#height').blur();
   await expect.poll(() => docpro.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
-  await expectState(page, 'dirty');
+  await expectState(page, 'dirty', true, true);
   const activeGeometry = await anchorGeometry(page);
   await start.evaluate(() => {
     window.__headerRejectHiddenSave(new Error('Fikcyjny spóźniony błąd ukrytego Startu'));
   });
-  await expectState(page, 'dirty');
+  await expectState(page, 'dirty', true, true);
   await expectStable(page, activeGeometry);
-  await expectPopover(page, 'Niezapisane zmiany');
+  // Away from the chart the patient popover offers the chart, never the hidden Start's late error.
+  await expectPopover(page, 'Niezapisane zmiany', { patientAction: 'Otwórz kartę pacjenta' });
+  await expect(page.locator('.vilda-save-popover [data-vsp-error]')).toBeHidden();
   await expect(docpro.locator('#height')).toHaveValue('160');
   await expect(page.locator('#vildaSaveFeedback')).toBeHidden();
 });

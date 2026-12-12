@@ -161,6 +161,7 @@ function Ch_saveSource(context){
 }
 function Ch_bindSaveSource(context){
   var doc=context&&context.doc||null,chip=context&&context.chip||null;
+  Ch_bindHomeSource(context);
   if(context?.win?.VildaVault)Ch_observeDelivery(context.win);
   if(doc===Ch_saveDocument&&chip===Ch_saveChip)return;
   if(Ch_saveObserver)Ch_saveObserver.disconnect();Ch_saveObserver=null;
@@ -185,6 +186,31 @@ function Ch_bindSaveSource(context){
     Ch_saveObserver=new r.MutationObserver(Ch_refreshSaveState);
     Ch_saveObserver.observe(chip,{attributes:true,attributeFilter:["class","title"]});
   }
+}
+/* P-NAGLOWEK-SZYBKI-POWROT: pigulka na kazdej trasie pokazuje karte otwarta na Starcie
+   (VildaShell.getHeaderPatient). Start po powrocie konczy przywracanie w tle, takze gdy
+   lekarz jest juz na innym panelu, wiec naglowek slucha wtedy rowniez jego zdarzen; bez
+   tego pigulka czekala na przypadkowe odswiezenie. Tylko odswiezenie prezentacji. */
+var Ch_homeDocument=null,Ch_homeCleanup=[],Ch_homeRefreshTimer=null;
+function Ch_bindHomeSource(context){
+  var doc=null;
+  try{
+    var panes=o.getElementById("appPanes"),frame=panes&&panes.querySelector('iframe.app-pane[title="Start"]');
+    doc=frame&&frame.contentDocument;
+    if(!doc||doc===(context&&context.doc)||frame.contentWindow.document!==doc)doc=null;
+  }catch{doc=null}
+  if(doc===Ch_homeDocument)return;
+  Ch_homeCleanup.forEach(function(remove){remove()});Ch_homeCleanup=[];Ch_homeDocument=doc;
+  clearTimeout(Ch_homeRefreshTimer);Ch_homeRefreshTimer=null;
+  if(!doc)return;
+  var refresh=function(){
+    Promise.resolve().then(Ch_refreshSaveState);
+    clearTimeout(Ch_homeRefreshTimer);Ch_homeRefreshTimer=setTimeout(Ch_refreshSaveState,220);
+  };
+  ["vilda:persist-restored","vilda:main-session-restored","vilda:intake-restore-readiness","vilda:home-screen-changed",
+    "vilda:home-encounter-changed","vilda:patient-profile-presentation-ready"].forEach(function(type){
+    doc.addEventListener(type,refresh);Ch_homeCleanup.push(function(){doc.removeEventListener(type,refresh)});
+  });
 }
 /* A fresh document has not yet established whether its selected patient's
    session is Saved or Dirty. The bootstrap label is RAM-only and acknowledges

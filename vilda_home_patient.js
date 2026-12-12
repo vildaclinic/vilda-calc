@@ -13,6 +13,9 @@
   var subscribed = new WeakSet();
   var identityReadGeneration = 0;
   var suspended = false, ownedFrame = null, shellParent = null, frameObserver = null;
+  // P-NAGLOWEK-SZYBKI-POWROT: imię, płeć i data urodzenia z przebudowywanego widoku tego samego
+  // konta, pacjenta i sesji sejfu (keptPresentation). Kończy się publikacją nowego widoku.
+  var keptIdentity = null;
   var tabNames = [['labs', 'Badania'], ['care', 'Plany'], ['notes', 'Notatki']];
   var lifecycle = ['vilda:user-state-cleared', 'vilda:data-applied', 'vilda:patient-loaded', 'vilda:auth-loaded', 'vilda:session-changed'];
 
@@ -55,7 +58,7 @@
   function publishPresentation(view, record) {
     if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !current(view) || record?.patientId !== view.owner.patientId) return;
     var presentation = presentationFrom(record); if (!presentation) return;
-    view.presentation = presentation;
+    view.presentation = presentation; keptIdentity = null;
     d.querySelectorAll('[data-home-patient-identity]').forEach(function (host) {
       if (host.dataset.homePatientIdentity === presentation.patientId) {
         var label = host.querySelector('[data-home-patient-name]'); if (label) label.textContent = presentation.name;
@@ -64,13 +67,24 @@
     d.dispatchEvent(new w.CustomEvent('vilda:patient-profile-presentation-ready', {detail:{patientId:presentation.patientId}}));
   }
   function refreshPresentation(id) {
-    var view = active;
+    var view = active; keptIdentity = null;
     if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !current(view) || id !== view.owner.patientId) return;
     if (!pageVisible()) { requestRead(); return; }
     var ticket = ++identityReadGeneration;
     Promise.resolve().then(function () { return pageVisible() && current(view) ? view.vault.getPatient(id) : null; }).then(function (record) {
       if (pageVisible() && ticket === identityReadGeneration) publishPresentation(view, record);
     }).catch(function () { /* A profile read never substitutes an old visit or changes the active form. */ });
+  }
+  // Zachowana tożsamość wraca dopiero przy ustalonym właścicielu (ownerSnapshot) tego samego konta,
+  // pacjenta, sejfu i sesji synchronizacji — w czasie przywracania nadal null, jak dotąd.
+  function keptPresentation(id) {
+    var kept = keptIdentity;
+    if (!kept || kept.patientId !== id || kept.vault !== w.VildaVault) return null;
+    try {
+      kept.vault.assertSyncOperationSession(kept.token);
+      var owner = ownerSnapshot();
+      return owner && owner.account === kept.account && owner.patientId === id ? Object.assign({}, kept.presentation) : null;
+    } catch (_) { return null; }
   }
   function dateLabel(value) {
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(8, 10) + '.' + value.slice(5, 7) + '.' + value.slice(0, 4);
@@ -141,7 +155,14 @@
       return true;
     });
   }
-  function clearDecrypted() {
+  // P-NAGLOWEK-SZYBKI-POWROT: każdy powrót na Start przywraca formularz i podbija licznik wczytań,
+  // więc widok się przebudowuje (ok. 0,4 s, a przy ukrytej ramce wcale). keepIdentity zachowuje na ten
+  // czas samą tożsamość pacjenta z widoku, który zmienił tylko właściciela formularza; każde inne
+  // czyszczenie (wylogowanie, blokada, usunięcie, nowe wczytanie) ją porzuca.
+  function clearDecrypted(keepIdentity) {
+    var old = active;
+    keptIdentity = keepIdentity !== true ? null : old && old.presentation ? {account: old.owner.account,
+      patientId: old.owner.patientId, vault: old.vault, token: old.token, presentation: old.presentation} : keptIdentity;
     if (active) active.presentation = null;
     generation += 1; readGeneration += 1; identityReadGeneration += 1; model = null; active = null; refreshRequested = true;
     previewState = null;
@@ -742,7 +763,7 @@
     frame = 0; if (!started || !pageVisible()) return;
     subscribe(w.VildaVault);
     var owner = ownerSnapshot(), key = JSON.stringify(owner);
-    if (active && !current(active)) clearDecrypted();
+    if (active && !current(active)) clearDecrypted(true);
     if (!owner) { renderPreview(); return; }
     if (!active) {
       try {
@@ -759,7 +780,7 @@
   }
   function schedule() { if (started && !frame && pageVisible()) frame = w.requestAnimationFrame(refresh); }
   function checkOwner() {
-    if (active && !current(active)) clearDecrypted();
+    if (active && !current(active)) clearDecrypted(true);
     schedule();
   }
   function storageChanged(event) {
@@ -864,8 +885,9 @@
   w.VildaHomePatient = Object.freeze({ open: open, close: close, refresh: requestRead,
     getPatientPresentation: function (id) {
       var view = active;
-      return w.__VILDA_HOME_GABINET_PREVIEW__ === true && current(view) && id === view.owner.patientId && view.presentation
-        ? Object.assign({}, view.presentation) : null;
+      if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true) return null;
+      return current(view) && id === view.owner.patientId && view.presentation
+        ? Object.assign({}, view.presentation) : keptPresentation(id);
     },
     openInline: openInline, closeInline: closeInline, selectInline: selectInline, ownsInline: ownsInline, focusInlineNote: focusInlineNote,
     focusInlineCarePlan, focusInlineReminder, applyInlineReminderFocus, ownsSavePublication: ownsSavePublication,
