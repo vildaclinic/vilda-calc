@@ -37425,6 +37425,43 @@ Pozostałe ok. 0,3 s przy powrocie na Start to samo przywracanie formularza, gdy
 
 **Testy.** Nowy `tests/e2e/naglowek-szybki-powrot-mobile.spec.mjs`: (1) Lab natychmiast po `captureVisitReturn().open()` — `getHeaderPatient()` z pacjentem w trybie `new`, imię w pigułce, okienko „Pacjent i wizyta” z linią „Nowa wizyta DD.MM.RRRR · od GG:MM” i „Wróć do wizyty”; (2) Lab 100 ms po rozpoczęciu powrotu — API i pigułka znają pacjenta, pigułka najpóźniej 500 ms po API. Dostosowany `header-patient-status.spec.mjs` („a delayed failure in the hidden Start…”): nagłówek na DocPro zachowuje linię pacjenta („Niezapisane zmiany” pod „Antoni F. · … l.”), okienko jest okienkiem pacjenta („Otwórz kartę pacjenta”) i nie pokazuje spóźnionego błędu ukrytego Startu; pozostałe asercje bez zmian.
 
+## „Zakończ wizytę” kliknięte w trakcie zapisu wizyty przez Kartę GH kończy wizytę (P-ZAKONCZ-W-TRAKCIE-ZAPISU, SW 1.1.751, `vilda_home_encounter.js` 22, 2026-12-12)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, co robi „Zakończ wizytę” kliknięte w nagłówku Gabinetu, gdy ta sama otwarta wizyta jest właśnie zapisywana w tle. Obliczenia, punkty leczenia, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Wygląd bez zmian.
+
+**Zgłoszenie (2026-12-12).** Test L 8 w `tests/e2e/home-gabinet-gh-punkty-jeden-wiek.spec.mjs` czasem padał na `finishVisit` (`tests/support/gh-punkty-karta-r3.mjs`) po 60 s. Po kliknięciu „Zakończ wizytę” wizyta zostawała w trybie `new`, z `busy: false`, z gotowym wskaźnikiem zapisu i bez okna: kliknięcie nic nie zrobiło (2 z 8 przebiegów na `audyt` 33e9ef77). Pytanie właściciela: czy lekarz może trafić na to samo w pracy — jeśli tak, to błąd aplikacji.
+
+**Przyczyna (zmierzona sondą, nie zgadnięta).** Po „Zapisz punkt” albo „Zapisz zmiany” w oknie punktu GH Karta sama zapisuje wizytę (aktor zapisu wizyty w `vilda_gh_punkty_karta.js`). Robi to ok. 0,35 s po zamknięciu okna (`ZAPAS_MOSTKA_MS`) i po sprawdzeniu gotowości, przez `VildaHomeEncounter.save`. Zapis trwa ok. 0,2–0,5 s; blok pokazuje wtedy „Zapisywanie wizyty…”. Przez ten czas `VildaHomeEncounter.state().busy` jest `true`. Nagłówek Gabinetu wyłącza wtedy „Zakończ wizytę”, ale dopiero w następnej klatce (`requestAnimationFrame` w `vilda_home_gabinet.js`). Sonda zapisywała zdarzenia wskaźnika i kliknięcia na przycisku, jego stan `disabled`, wywołania `runEncounter` i każde wyjście z `submitVisit`. W 16 przebiegach na 4 workerach pokazała dwa warianty tego samego wyścigu:
+
+1. Kliknięcie w przerwie między początkiem zapisu a klatką nagłówka (ok. 50–90 ms). Przycisk jest aktywny, `onclick` woła `VildaHomeEncounter.finish`, a `submitVisit` wraca od razu z `false`, bo trwa inny zapis (`saving`). Nie ma komunikatu. Po zapisie przycisk znów jest aktywny, a wizyta otwarta (1 z 16).
+2. Kliknięcie, gdy przycisk jest już wyłączony (ok. 0,35 s, przyciemniony: `opacity: .58`). Przeglądarka nie wysyła `click` do wyłączonego przycisku; dochodzi tylko `pointerdown` (2 z 16).
+
+Test klikał w tej chwili, bo przed „Zakończ wizytę” czekał tylko na listę punktów w pamięci modułu i na `busy: false`, a nie na zapis wizyty (linię stanu bloku). Pozostałe testy kończące wizytę po zmianie punktu czekają na zapisany wiersz wizyty.
+
+Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę” w ciągu ok. 1 s po zapisie punktu. Wariant 1 jest błędem aplikacji: aktywny przycisk, brak skutku i brak komunikatu. Wariant 2 to zwykłe zachowanie wyłączonego przycisku (widać przyciemnienie i „Zapisywanie wizyty…”). Zostaje do decyzji właściciela (niżej). Ten sam objaw był znany w `home-gabinet-gh-punkty-aktor.spec.mjs`: test ponawiał kliknięcie z komentarzem „lekarz klika ponownie, gdy zapis się skończy”.
+
+**Zmiana.**
+
+- `vilda_home_encounter.js` (`submitVisit`): „Zakończ wizytę” kliknięte w trakcie zapisu tej samej otwartej wizyty, który nie jest zakończeniem (`save` — np. aktor Karty GH, „Zapisz zmiany”), czeka na koniec tego zapisu. Potem kończy wizytę zwykłą drogą, z wszystkimi dotychczasowymi sprawdzeniami od początku. Tak samo zakończenie czekało już na zapis wyniku badań w toku (`recording`). Drugie zakończenie w trakcie zakończenia nadal odmawia (bez podwójnego zapisu); zapis w trakcie zapisu — bez zmian.
+- Test L 8: przed „Zakończ wizytę” czeka na linię stanu po zapisie punktu wstecznego, jak lekarz. To nowa asercja z dokładnym tekstem: „Zapisano punkt „Włączenie leczenia” (7 l. 5 mies., 0,45 mg/d). Wskaźniki przeliczone.”. Żadna asercja nie zniknęła.
+- `home-gabinet-gh-punkty-aktor.spec.mjs`: komentarz pierwszego testu opisuje oba warianty; pętla ponawiania zostaje (wariant 2).
+
+**Pomiar przed i po.** Playwright, Chromium, 1440 × 1000, fikcyjny pacjent „Przeniesiony-L8”, sejf efemeryczny.
+
+| Przebieg | Przed (`audyt` 3f6cafbb) | Po |
+|---|---|---|
+| Sonda L 8 (przebieg L 8 z zapisem zdarzeń), 16 × na 4 workerach | 3 z 16 bez reakcji (1 × wariant 1, 2 × wariant 2) | wariant 1: 0 (pokrywa go test deterministyczny niżej); wariant 2: 1 z 16 (sonda nie czeka na linię stanu) |
+| Test L 8, `--repeat-each=10`, 4 workery | — (na `audyt` 33e9ef77 właściciel: 2 z 8) | 10 z 10 |
+| Test L 8, `--repeat-each=30`, 4 workery | — | 30 z 30 |
+
+**Testy.** Nowe w `tests/e2e/home-gabinet-gh-punkty-aktor.spec.mjs` (2: nowa wizyta, edycja najnowszej). Test klika przycisk nagłówka dokładnie w przerwie z wariantu 1: przy pierwszej zmianie stanu wizyty na „zajęta” po „Zapisz punkt”. Sprawdza, że przycisk był wtedy aktywny, a akcja to `finish`. Wymaga jednego kliknięcia: wizyta przechodzi w „Tylko odczyt”, zapisany wiersz ma nowy punkt (12 l. 1 mies., 150,1 cm, 39,5 kg, 1,1 mg/d). W bloku nie ma błędów zapisu, na stronie nie ma błędów. Bez poprawki oba testy padają (tryb zostaje `new` / `edit`).
+
+**Poza zakresem.** Okienko nagłówka telefonu i karta „Wizyta w toku” na Starcie (`finishOpenVisit`) przy zajętej wizycie nadal odmawiają same, z widocznym powodem („Poczekaj na zakończenie bieżącej operacji.”). DocPro — z powodem „Trwa aktualizacja wizyty.”.
+
+**Do decyzji właściciela (wariant 2).** A — bez zmiany: w czasie zapisu wizyty przez Kartę (ok. 0,35 s) „Zakończ wizytę” jest przyciemnione, kliknięcie przepada, lekarz klika ponownie. B — przycisk zostaje aktywny w czasie zapisu wizyty przez Kartę (inne zajęcia wizyty — wczytywanie, zakończenie, kosz — bez zmian). Kliknięcie czeka na ten zapis i kończy wizytę; po tej poprawce to bezpieczne. Wariant B to zmiana widoczna (przycisk przestaje na chwilę szarzeć), więc wymaga makiety i akceptacji.
+
+**Wersje.** vilda_home_encounter.js 22; SW 1.1.750 → 1.1.751; pakiet precache wizyt (`runtime/visit-ui-precache`).
+
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
