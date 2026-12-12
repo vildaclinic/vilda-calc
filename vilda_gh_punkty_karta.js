@@ -78,6 +78,12 @@
       return 'Jeśli leczenie włączono, gdy pacjent miał ' + wiek + ', czyli tyle samo co w tej wizycie, zamknij okno i wybierz „Włącz leczenie z tej wizyty”, a dawkę z innego ośrodka zapisz w notatce.';
     },
     kursBezWlaczenia: 'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.',
+    // L 8 (decyzja właściciela 2026-12-12; makieta etapu 4c, WK11): „Edytuj” Włączenia kursu z innymi punktami na Kontynuację —
+    // linia pod polem „Rodzaj punktu” i linia stanu po zapisie.
+    wlaczenieNaKontynuacje: 'To Włączenie stanie się Kontynuacją, a kurs zostanie bez „Włączenia leczenia”. Prawdziwy początek leczenia dopisz potem przez „Dodaj punkt wsteczny”.',
+    zapisanoNaKontynuacje: function (wiek) {
+      return 'Zapisano zmianę punktu z ' + wiek + ': to teraz Kontynuacja leczenia. Dopisz Włączenie przez „Dodaj punkt wsteczny”.';
+    },
     najnowsze: 'najnowsze na górze',
     pokazWszystkie: 'pokaż wszystkie',
     pokazMniej: 'pokaż mniej',
@@ -354,6 +360,47 @@
     },
     // Błąd zapisu wizyty po naprawie (tekst wykonawcy — wzór bladWizytyUsuniecie).
     bladWizytyNaprawa: 'Naprawa listy punktów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
+    // WK 4 (decyzje właściciela 2026-12-12; makieta etapu 4c, WK8, WK9, WK12): punkty leczenia w jednym wieku — ostrzeżenie nad
+    // listą, dopisek w wierszach, przycisk i okno „Połącz punkty leczenia”, linia stanu po połączeniu.
+    tenSamWiek: 'ten sam wiek',
+    laczenieOstrzezenie: function (wiek, liczba, rodzaje, dwaKursy, wGabinecie) {
+      return 'W wieku ' + wiek + ' pacjent ma ' + liczba + ' leczenia GH: ' + rodzaje + '. '
+        + (dwaKursy ? 'To dwa kursy w jednym wieku — zmień wiek jednego z punktów przez „Edytuj”.'
+          : 'Karta pokazuje dawkę i preparat tylko z jednego z nich — połącz je w jeden punkt.')
+        + (wGabinecie ? '' : (dwaKursy ? ' Poprawisz go w Karcie pacjenta w Gabinecie, w otwartej wizycie.'
+          : ' Połączysz je w Karcie pacjenta w Gabinecie, w otwartej wizycie.'));
+    },
+    polaczPrzycisk: function (wiek) { return 'Połącz punkty z ' + wiek; },
+    polaczTytul: 'Połącz punkty leczenia',
+    polaczPodtytul: function (pacjent, wiek) { return pacjent + ' · punkty z ' + wiek; },
+    polaczPodtytulKrotko: function (wiek) { return 'Punkty z ' + wiek; },
+    polaczPodpowiedz: function (wiek, liczba, rodzaj) {
+      return 'W wieku ' + wiek + ' są ' + liczba + ' leczenia GH. Zostanie jeden — „' + rodzaj + '” z danymi punktu, który wybierzesz.';
+    },
+    polaczLegenda: 'Którego punktu dane zostają? (wymagane)',
+    polaczZapisz: 'Połącz punkty',
+    polaczWybierz: 'Nie połączono: wybierz punkt, którego dane zostają.',
+    polaczNieaktualne: 'Nie połączono: na liście nie ma już kilku punktów leczenia z tego wieku. Zamknij okno.',
+    polaczZmienione: 'Nie połączono: punkty z tego wieku zmieniły się, gdy okno było otwarte. Zamknij okno i otwórz je ponownie.',
+    polaczNotatka: 'Nie połączono: nie udało się zapisać przyczyny w Notatkach. Spróbuj ponownie.',
+    polaczKonflikt: 'Nie połączono: w tej wizycie zapisano już unieważnienie jednego z tych punktów z inną przyczyną — jest w Notatkach.',
+    polaczZostanie: function (rodzaj, wiek, dane) { return 'Zostanie: ' + rodzaj + ', ' + wiek + (dane ? ' — ' + dane : '') + '.'; },
+    polaczInny: function (pierwszy, opis, uniewaznienie, pomiar) {
+      var kto = (pierwszy ? 'Drugi punkt' : 'Punkt') + (opis ? ' (' + opis + ')' : '');
+      return uniewaznienie
+        ? kto + ' zostanie unieważniony jako zdublowany: przekreślony na liście, jego dane w Notatkach'
+          + (pomiar ? ', a pomiar ' + pomiar + ' zniknie z historii pomiarów.' : '.')
+        : kto + ' zostanie usunięty — dodano go w tej wizycie' + (pomiar ? ', a jego pomiar ' + pomiar + ' zniknie z historii pomiarów.' : '.');
+    },
+    polaczono: function (wiek, zostalo, opis, uniewaznione, usuniete) {
+      var t = uniewaznione + usuniete, reszta;
+      if (t === 1) reszta = uniewaznione ? 'Drugi punkt unieważniony — przyczyna w Notatkach.' : 'Drugi punkt usunięty.';
+      else if (!usuniete) reszta = 'Pozostałe punkty unieważnione — przyczyna w Notatkach.';
+      else if (!uniewaznione) reszta = 'Pozostałe punkty usunięte.';
+      else reszta = 'Pozostałe punkty unieważnione (przyczyna w Notatkach) albo usunięte, gdy dodano je w tej wizycie.';
+      return 'Połączono punkty z ' + wiek + ': ' + zostalo + (opis ? ' (' + opis + ')' : '') + '. ' + reszta;
+    },
+    bladWizytyLaczenie: 'Połączenie punktów jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
     // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy; makieta U6, T3).
     wstecznyPrzedWlaczeniem: 'Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.'
   });
@@ -404,7 +451,15 @@
     // Decyzje L 1–12 (2026-12-11; makieta etapu 4c, L1–L3): pacjent bez punktów — drugi przycisk „Kontynuuj leczenie z tej
     // wizyty” (pierwszy punkt jako Kontynuacja z pomiarem tej wizyty), a w liście, dopóki bieżący kurs nie ma Włączenia i jest
     // „Dodaj punkt wsteczny”, linia TEKSTY.kursBezWlaczenia. Żaden punkt nie zmienia rodzaju (L 6). false — jak przed L.
-    pierwszyPunktKontynuacja: true
+    pierwszyPunktKontynuacja: true,
+    // L 8 (decyzja właściciela 2026-12-12; zmienia L 6): „Edytuj” Włączenia na Kontynuację także wtedy, gdy kurs ma inne
+    // punkty (pacjent leczony wcześniej, a Karta zapisała Włączenie zamiast Kontynuacji) — VildaGhPunkty.sprawdzZmiane
+    // z opcją wlaczenieNaKontynuacje; w oknie linia TEKSTY.wlaczenieNaKontynuacje, po zapisie TEKSTY.zapisanoNaKontynuacje.
+    // „Usuń” takiego Włączenia zostaje zablokowane (decyzja 11). false — odmowa „kurs-bez-wlaczenia” jak przed L 8.
+    wlaczenieNaKontynuacje: true,
+    // WK 4 (decyzje właściciela 2026-12-12): dwa lub więcej punktów w jednym wieku — ostrzeżenie, dopisek „ten sam wiek”
+    // i „Połącz punkty z {wiek}” (otwarta wizyta w Gabinecie). false — lista bez ostrzeżenia, jak przed WK 4.
+    laczeniePunktowJednegoWieku: true
   });
   var KROTKO = Object.freeze({ start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' });
   var RODZAJE = ['start', 'continue', 'end'];
@@ -496,6 +551,20 @@
   }
   function leczony(lista) {
     return obiekty(lista).some(function (p) { return RODZAJE.indexOf(p.type) >= 0; });
+  }
+  // L 8: zmiana punktu o String(id) z Włączenia na rodzaj typ to „Włączenie → Kontynuacja” kursu, który ma inne punkty
+  // (ghKursy listy) — wtedy linia TEKSTY.wlaczenieNaKontynuacje w oknie i TEKSTY.zapisanoNaKontynuacje po zapisie. Kurs
+  // z samym Włączeniem — false (taka zmiana przechodziła już przed L 8, bez linii).
+  function wlaczenieNaKontynuacje(lista, id, typ) {
+    if (!DECYZJE.wlaczenieNaKontynuacje || typ !== 'continue' || id == null) return false;
+    var z = zal(), klucz = String(id), kursy;
+    var ps = obiekty(lista).filter(function (p) { return String(p.id) === klucz; });
+    if (ps.length !== 1 || ps[0].type !== 'start' || !z.G || typeof z.G.ghKursy !== 'function') return false;
+    try { kursy = z.G.ghKursy(obiekty(lista)); } catch (e) { return false; }
+    return kursy.some(function (k) {
+      var pk = k.punkty || [];
+      return pk.indexOf(ps[0]) >= 0 && pk.length > 1;
+    });
   }
 
   // Kolejność listy: wiek malejąco; przy równym wieku Włączenie, Zakończenie, Kontynuacja, inne; punkty bez wieku na
@@ -652,6 +721,10 @@
     // w Gabinecie (kanalNaprawy, M 8); ostrzeżenie — także poza nią, z informacją, gdzie naprawić.
     wynik.naprawa = { rodzaj: wynik.uszkodzone ? 'uszkodzone' : (wynik.powtorzoneId ? 'identyfikatory' : null),
       widoczna: kn.widoczna, aktywna: kn.aktywna, oczekiwanie: kn.oczekiwanie, powod: kn.powod };
+    // WK 4: punkty w jednym wieku — tylko lista bez uszkodzonych wpisów i powtórzonych identyfikatorów (naprawa pierwsza);
+    // przycisk „Połącz punkty” tam, gdzie naprawa (kanalNaprawy, WK 4 p. 6).
+    var grupy = DECYZJE.laczeniePunktowJednegoWieku && !start && we.gotowe && !wynik.naprawa.rodzaj ? grupyWieku(L) : [];
+    wynik.laczenie = { grupy: grupy, widoczna: kn.widoczna, aktywna: kn.aktywna, oczekiwanie: kn.oczekiwanie, powod: kn.powod };
     if (!zm.zmiany.aktywne) wynik.edycjaWierszy = { aktywne: false, powod: zm.zmiany.powod };
     // M 4 (zamiast T8): ostrzeżenie z wiekiem punktów o tym samym identyfikatorze; ten sam napis trafia do aria-describedby
     // „Edytuj” i do ostrzeżenia nad tabelą.
@@ -910,6 +983,107 @@
   function tekstNaprawy(rodzaj, r) {
     return rodzaj === 'uszkodzone' ? TEKSTY.usunietoUszkodzone(r.liczba)
       : TEKSTY.naprawionoId(porzadek(r.kopie).map(wiekPunktu), porzadek(r.nowe.map(function (x) { return x.punkt; })).map(wiekPunktu));
+  }
+
+  // ---------- WK 4: punkty leczenia w jednym wieku (decyzje właściciela 2026-12-12; funkcje czyste) ----------
+  // Grupy punktów listy (rodzaj Włączenie, Kontynuacja albo Zakończenie, wiek > 0) w jednym wieku w latach i miesiącach
+  // (VildaGhPunktZWiersza.wiekMiesPunktu — ten sam wiek co reguła „jeden punkt na wiek”) — tylko grupy z co najmniej dwoma
+  // punktami, od najmłodszego wieku; punkty grupy w porządku listy (porzadek). [{ wiekMies, punkty }].
+  function grupyWieku(lista) {
+    var wg = Object.create(null), wieki = [];
+    obiekty(lista).forEach(function (p) {
+      if (RODZAJE.indexOf(p.type) < 0) return;
+      var m = wiekM(p);
+      if (!(m > 0)) return;
+      if (!wg[m]) { wg[m] = []; wieki.push(m); }
+      wg[m].push(p);
+    });
+    return wieki.filter(function (m) { return wg[m].length > 1; }).sort(function (a, b) { return a - b; })
+      .map(function (m) { return { wiekMies: m, punkty: porzadek(wg[m]) }; });
+  }
+  // Rodzaj punktu po połączeniu (WK 4 p. 4): Włączenie, gdy w grupie jest Włączenie; Zakończenie, gdy jest Zakończenie; inaczej
+  // Kontynuacja. Zakończenie i Włączenie w jednej grupie (dwa kursy w jednym wieku) — null: bez łączenia.
+  function rodzajLaczenia(punkty) {
+    var t = (punkty || []).map(function (p) { return p && p.type; });
+    var W = t.indexOf('start') >= 0, Z = t.indexOf('end') >= 0;
+    if (W && Z) return null;
+    return W ? 'start' : (Z ? 'end' : 'continue');
+  }
+  // „dwa punkty” / „trzy punkty” / „cztery punkty” / „5 punktów” (bez „leczenia”).
+  function liczbaPunktow(n) {
+    var slowa = { 2: 'dwa', 3: 'trzy', 4: 'cztery' };
+    return (slowa[n] || String(n)) + (n >= 2 && n <= 4 ? ' punkty' : ' punktów');
+  }
+  // Rodzaje punktów grupy w bierniku, z liczbą przy powtórzeniach: „Włączenie leczenia i Kontynuację leczenia”, „dwie
+  // Kontynuacje leczenia”; kolejność pierwszych wystąpień w porządku listy.
+  var BIERNIK = { start: 'Włączenie leczenia', continue: 'Kontynuację leczenia', end: 'Zakończenie leczenia' };
+  var MNOGA = { start: ['dwa', 'Włączenia leczenia', 'Włączeń leczenia'], continue: ['dwie', 'Kontynuacje leczenia', 'Kontynuacji leczenia'],
+    end: ['dwa', 'Zakończenia leczenia', 'Zakończeń leczenia'] };
+  function rodzajeGrupy(punkty) {
+    var ile = Object.create(null), kolejnosc = [];
+    (punkty || []).forEach(function (p) { if (!ile[p.type]) { ile[p.type] = 0; kolejnosc.push(p.type); } ile[p.type] += 1; });
+    var czesci = kolejnosc.map(function (t) {
+      var n = ile[t], m = MNOGA[t];
+      if (n === 1) return BIERNIK[t];
+      if (n === 2) return m[0] + ' ' + m[1];
+      if (n <= 4) return (n === 3 ? 'trzy' : 'cztery') + ' ' + m[1];
+      return n + ' ' + m[2];
+    });
+    return czesci.length < 2 ? czesci.join('') : czesci.slice(0, -1).join(', ') + ' i ' + czesci[czesci.length - 1];
+  }
+  // Ostrzeżenie nad listą (WK 4 p. 1–2, 4, 6): wGabinecie — łączenie w tej wizycie; inaczej, gdzie je zrobić.
+  function tekstGrupy(g, wGabinecie) {
+    return TEKSTY.laczenieOstrzezenie(wiekTekstM(g.wiekMies), liczbaPunktow(g.punkty.length) + '', rodzajeGrupy(g.punkty),
+      rodzajLaczenia(g.punkty) === null, !!wGabinecie);
+  }
+  // Preparat i dawka punktu w okienku łączenia: „Genotropin 12 mg, 0,9 mg/d”.
+  function opisLeczenia(p) {
+    return [pustePole(p.drug) ? null : String(p.drug), dawkaTekstu(p) || null].filter(function (x) { return x; }).join(', ');
+  }
+  // Dane karty wyboru: „Genotropin 12 mg · 0,9 mg/d (0,033 mg/kg/d) · 130,0 cm · 27,0 kg”.
+  function opisKartyLaczenia(p) {
+    var wl = wierszListy(p), dawka = wl.dawka && wl.dawka !== '—' ? wl.dawka + (wl.naKg && wl.naKg !== '—' ? ' (' + wl.naKg + ')' : '') : null;
+    return [pustePole(p.drug) ? null : String(p.drug), dawka, wl.pomiar !== '—' ? wl.pomiar : null]
+      .filter(function (x) { return x; }).join(' · ');
+  }
+  function pomiarTekstu(p) {
+    var h = miara(dodatnia(p.height)), m = miara(dodatnia(p.weight));
+    return h != null && m != null ? h + ' cm, ' + m + ' kg' : '';
+  }
+  // Plan połączenia (WK 4 p. 3–5, 7): lista (robocza), wiek grupy w miesiącach, String(id) wybranego punktu (jego dane zostają),
+  // wczesniejsze — id punktów z wcześniejszych wizyt (wczesniejszePunkty; nie-tablica: każdy pozostały punkt unieważniony —
+  // ślad w Notatkach zamiast cichego usunięcia). Wybrany punkt zostaje na swoim miejscu, z tym samym id i danymi, z rodzajem
+  // rodzajLaczenia; pozostałe punkty grupy znikają z listy — z wcześniejszej wizyty: unieważnione (notatka „Punkt
+  // zdublowany”), dodane w tej wizycie: usunięte. Lista „po” musi przejść regułę zmiany (VildaGhPunkty.sprawdzZmiane).
+  // Wynik { ok, rodzaj, wiekMies, zostaje, wybrany, inne, uniewaznione, usuniete, lista } albo odmowa okna.
+  function planLaczenia(lista, wiekMies, idWybranego, wczesniejsze) {
+    var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [];
+    var n = A.uszkodzone(L).length;
+    if (n) return odmowaOkna('uszkodzone', trescUszkodzonych(n, true));
+    if (maPowtorzoneId(L)) return odmowaOkna('powtorzone-id', A.KOMUNIKATY.powtorzoneId);
+    var g = grupyWieku(L).filter(function (x) { return x.wiekMies === wiekMies; })[0];
+    if (!g) return odmowaOkna('brak-grupy', TEKSTY.polaczNieaktualne);
+    var rodzaj = rodzajLaczenia(g.punkty);
+    if (!rodzaj) return odmowaOkna('dwa-kursy', tekstGrupy(g, true));
+    var wybrany = idWybranego == null ? null : g.punkty.filter(function (p) { return String(p.id) === String(idWybranego); })[0];
+    if (!wybrany) return odmowaOkna('wybor', TEKSTY.polaczWybierz, ['wybor']);
+    var zostaje = Object.assign({}, wybrany, { type: rodzaj });
+    var inne = g.punkty.filter(function (p) { return p !== wybrany; });
+    var po = [];
+    L.forEach(function (c) { if (c === wybrany) po.push(zostaje); else if (inne.indexOf(c) < 0) po.push(c); });
+    var rz = A.sprawdzZmiane(L, po);
+    if (!rz.ok) return odmowaOkna(rz.kod, rz.komunikat);
+    var wcz = Array.isArray(wczesniejsze) ? wczesniejsze.map(String) : null;
+    var uw = inne.filter(function (p) { return !wcz || wcz.indexOf(String(p.id)) >= 0; });
+    return { ok: true, rodzaj: rodzaj, wiekMies: wiekMies, zostaje: zostaje, wybrany: wybrany, inne: inne, uniewaznione: uw,
+      usuniete: inne.filter(function (p) { return uw.indexOf(p) < 0; }), lista: po };
+  }
+  // Linia stanu po połączeniu (WK 9): „Połączono punkty z 10 l. 0 mies.: zostało Włączenie leczenia (Genotropin 12 mg, 0,9 mg/d).
+  // Drugi punkt unieważniony — przyczyna w Notatkach.” (dopisek o wskaźnikach — komunikatPoZmianie).
+  function tekstPoLaczeniu(r) {
+    var nazwa = w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[r.rodzaj] || 'punkt';
+    var zostalo = (r.rodzaj === 'continue' ? 'została ' : 'zostało ') + nazwa;
+    return TEKSTY.polaczono(wiekTekstM(r.wiekMies), zostalo, opisLeczenia(r.zostaje), r.uniewaznione.length, r.usuniete.length);
   }
 
   function komunikatPoZapisie(punkt, tryb, ok) {
@@ -1501,9 +1675,13 @@
     if (!pz.ok) return odmowaOkna(pz.kod, pz.komunikat);
     var nowy = Object.assign({}, p, pz.pola);
     var po = L.map(function (c) { return c === p ? nowy : c; });
-    var rz = A.sprawdzZmiane(L, po);
+    // L 8: Włączenie → Kontynuacja na wyraźny wybór lekarza w „Edytuj” — kurs może zostać bez Włączenia (reguła surowa
+    // kursów zostaje: np. kurs po Zakończeniu bez Włączenia dostaje odmowę).
+    var naK = DECYZJE.wlaczenieNaKontynuacje && p.type === 'start' && wb.typ === 'continue';
+    var rz = A.sprawdzZmiane(L, po, naK ? { wlaczenieNaKontynuacje: String(id) } : undefined);
     if (!rz.ok) return odmowaOkna(rz.kod, rz.komunikat);
-    return { ok: true, punkt: nowy, lista: po, bezZmian: odciskPunktu(nowy) === odcisk };
+    return { ok: true, punkt: nowy, lista: po, bezZmian: odciskPunktu(nowy) === odcisk,
+      naKontynuacje: wlaczenieNaKontynuacje(L, id, wb.typ) };
   }
 
   // Odmowy usunięcia zaczynają się od „Nie usunięto:” (decyzja właściciela P-7; teksty VildaGhPunkty.sprawdzUsuniecie
@@ -1888,14 +2066,18 @@
       return { stan: 'blad', tekst: ost.rodzaj === 'zmieniono' ? TEKSTY.bladWizytyZmiana
         : (ost.rodzaj === 'usunieto' ? TEKSTY.bladWizytyUsuniecie
           : (ost.rodzaj === 'uniewazniono' ? TEKSTY.bladWizytyUniewaznienie
-            : (ost.rodzaj === 'naprawiono' ? TEKSTY.bladWizytyNaprawa : TEKSTY.bladWizyty))) };
+            : (ost.rodzaj === 'naprawiono' ? TEKSTY.bladWizytyNaprawa
+              : (ost.rodzaj === 'polaczono' ? TEKSTY.bladWizytyLaczenie : TEKSTY.bladWizyty)))) };
     }
     // Naprawa listy (M 3, M 5): linia z chwili naprawy — bez dopisku o wskaźnikach (dane punktów się nie zmieniły).
     if (ost.rodzaj === 'naprawiono') return { stan: 'ok', tekst: String(ost.tekst || '') };
     var p = ost.punkt, sufiks = tryb === 'new' && !DECYZJE.przeliczanieOdRazu ? TEKSTY.przelicza : TEKSTY.przeliczone;
+    // WK 4: połączenie punktów — linia z chwili połączenia (tekstPoLaczeniu) i dopisek o wskaźnikach.
+    if (ost.rodzaj === 'polaczono') return { stan: 'ok', tekst: String(ost.tekst || '') + sufiks };
     if (lista.length > 1 && lista.every(function (x) { return x.rodzaj === 'dodano'; })) {
       return { stan: 'ok', tekst: TEKSTY.zapisanoKilka(lista.length, nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
     }
+    if (ost.rodzaj === 'zmieniono' && ost.naKontynuacje) return { stan: 'ok', tekst: TEKSTY.zapisanoNaKontynuacje(wiekPunktu(p)) + sufiks };
     if (ost.rodzaj === 'zmieniono') return { stan: 'ok', tekst: TEKSTY.zapisanoZmiany(nazwaRodzaju(p), wiekPunktu(p), dawkaTekstu(p)) + sufiks };
     if (ost.rodzaj === 'usunieto') return { stan: 'ok', tekst: TEKSTY.usunieto(nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
     if (ost.rodzaj === 'uniewazniono') return { stan: 'ok', tekst: TEKSTY.uniewazniono(nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
@@ -2737,7 +2919,9 @@
         bezW.dataset.ghPointsNoStart = '';
         root.appendChild(bezW);
       }
-      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone));
+      // WK 4: punkty w jednym wieku — ostrzeżenie (z informacją, gdzie połączyć) i „Połącz punkty z {wiek}” pod nim.
+      var tenSamWiek = blokLaczenia(c, root, stan, whyId);
+      if (we.gotowe) root.appendChild(tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone, tenSamWiek));
     }
 
     // Nowy komunikat czeka, aż blok przestanie się przebudowywać (SPOKOJ_MS bez przebudowy pacjenta) i wyjdzie ze stanu
@@ -2898,6 +3082,30 @@
     return ostrz;
   }
 
+  // WK 4: dla każdej grupy punktów w jednym wieku ostrzeżenie nad tabelą i — w otwartej wizycie w Gabinecie, gdy grupę da się
+  // połączyć — „Połącz punkty z {wiek}” (nieaktywny z powodem jak przycisk naprawy). Wynik: punkty grup (dopisek w wierszach).
+  function blokLaczenia(c, root, stan, whyId) {
+    var lacz = stan.laczenie, punkty = [];
+    if (!lacz || !lacz.grupy.length) return punkty;
+    lacz.grupy.forEach(function (g) {
+      punkty = punkty.concat(g.punkty);
+      var ostrz = el('p', 'vpt-ghp-warn', tekstGrupy(g, lacz.widoczna));
+      ostrz.dataset.ghPointsSameAge = String(g.wiekMies);
+      root.appendChild(ostrz);
+      if (!lacz.widoczna || rodzajLaczenia(g.punkty) === null) return;
+      var b = przycisk('vpt-button', TEKSTY.polaczPrzycisk(wiekTekstM(g.wiekMies)), 'gh-merge');
+      b.dataset.ghPointKey = String(g.wiekMies);
+      b.setAttribute('aria-haspopup', 'dialog');
+      var box = el('div', 'vpt-ghp-fix');
+      if (!lacz.aktywna && lacz.powod) box.appendChild(zDymkiem(c, b, lacz.powod, whyId + '-laczenie-' + g.wiekMies, 'laczenie'));
+      else { b.disabled = !lacz.aktywna; box.appendChild(b); }
+      if (lacz.oczekiwanie) b.setAttribute('aria-busy', 'true');
+      b.addEventListener('click', function () { otworzLaczenie(c, g.wiekMies, b); }, { signal: c.abort.signal });
+      root.appendChild(box);
+    });
+    return punkty;
+  }
+
   // Naprawa listy z bloku (M 1–7): stan liczy się od nowa w chwili kliknięcia; kanał „wizyta” jak okno punktu — świeża lista
   // robocza (VildaGhPunkty.wczytaj), rejestr własnych zmian PRZED zapisem listy, VildaGhPunkty.zapisz (nieudany — rejestr
   // i lista dokumentu cofnięte, błąd w statusie), mostek do karty zaawansowanej, wskaźnik zapisu formularza i aktor zapisu
@@ -2952,7 +3160,8 @@
 
   // idTej — String(id) punktu „ta wizyta” (punktDodanyWWizycie; V, decyzje 2026-12-10) albo null: bez odznaki.
   // powtorzone — punkty o powtórzonym identyfikatorze (M 4): dopisek „ten sam identyfikator” pod wiekiem.
-  function tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone) {
+  // tenSamWiek — punkty w jednym wieku z innym punktem (WK 4): dopisek „ten sam wiek” pod wiekiem.
+  function tabela(c, lista, wszystkie, idTej, tableId, titleId, edycja, uniewaznione, powtorzone, tenSamWiek) {
     var t = el('table', 'vpt-ghp-table');
     t.id = tableId; t.setAttribute('aria-labelledby', titleId); t.setAttribute('role', 'table');
     var th = el('thead'), tr = el('tr');
@@ -2994,6 +3203,10 @@
       if (Array.isArray(powtorzone) && powtorzone.indexOf(p) >= 0) {
         r.dataset.ghPointDuplicate = '';
         tw.appendChild(el('span', 'vpt-ghp-dup', TEKSTY.tenSamId));
+      }
+      if (Array.isArray(tenSamWiek) && tenSamWiek.indexOf(p) >= 0) {
+        r.dataset.ghPointSameAge = '';
+        tw.appendChild(el('span', 'vpt-ghp-dup', TEKSTY.tenSamWiek));
       }
       var nk = el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), pmk = el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar));
       var komorki = [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)), nk, pmk];
@@ -3259,6 +3472,274 @@
     fokusOkna(o);
   }
 
+  // ---------- WK 4: okno „Połącz punkty leczenia” ----------
+  // Ten sam cykl okna co „Edytuj” (okno modalne, wpis historii, onDialog, Escape, fokus, zapis wizyty po zamknięciu — aktor
+  // z linią stanu), tryb 'laczenie', kanał „wizyta”. Wybór punktu wymagany, bez domyślnego (WK 4 p. 3). Zapis: najpierw
+  // notatki unieważnienia (przyczyna „Punkt zdublowany”) punktów z wcześniejszych wizyt, potem lista robocza.
+  function otworzLaczenie(c, wiekMies, opener) {
+    if (c.zniszczony || !c.ctx.isCurrent()) return;
+    var we = zbierz(c), stan = stanDzialan(we), lacz = stan.laczenie;
+    var g = lacz && lacz.aktywna ? lacz.grupy.filter(function (x) { return x.wiekMies === wiekMies; })[0] : null;
+    if (!g || rodzajLaczenia(g.punkty) === null) { rysuj(c); return; }
+    if (okno && !prosbaZamkniecia(okno)) return;
+    var vault = w.VildaVault, user, token;
+    try { user = vault.getCurrentUser(); token = vault.captureSyncOperationSession(); } catch (e) { return; }
+    var st = we.stanWizyty, pid = c.ctx.patientId, b = we.wiazanie;
+    if (!user || st.busy || !b || b.blocked || !b.visitContext || st.visitId !== b.visitContext.visitId) { rysuj(c); return; }
+    var K = { pid: pid, kanal: 'wizyta', visitId: b.visitContext.visitId, mode: st.mode, revision: st.revision,
+      snapshotId: st.snapshotId, userId: user.userId, token: token, vault: vault, dataISO: dzien(b.visitContext.clinicalDateISO) };
+    wyniki.delete(kluczWizyty(pid, K.visitId)); uwagi.delete(pid);
+    var L0 = Array.isArray(we.lista) ? we.lista.slice() : [];
+    var odciski = Object.create(null);
+    g.punkty.forEach(function (p) { odciski['#' + String(p.id)] = odciskPunktu(p); });
+    var o = { c: c, ctx: c.ctx, K: K, tryb: 'laczenie', krok: 0, L0: L0, lista: L0, punkt: null, punktId: null,
+      wiekMies: wiekMies, grupa: g.punkty.map(kopiaDanych), odciski: odciski, wybor: null, klucz: String(wiekMies),
+      opener: opener || null, zamkniete: false, zapisywanie: false, dirty: false, abort: new w.AbortController(), id: ++serial,
+      release: null, releaseBack: null, zwlokaOstrzezenia: 0, zmiany: [], listaZapamietana: null, mostekDo: 0,
+      potwierdzenie: false, rodzajZapisu: null, usuwanie: { aktywne: false, powod: null }, pola: null,
+      dane: null, daneOdczyt: 0, czekaNaDane: false, wczesniejszy: false };
+    var dialog = el('dialog', 'vpt-ghp-dialog');
+    dialog.id = 'vhomeGhPointDialog';
+    dialog.setAttribute('aria-modal', 'true');
+    o.dialog = dialog;
+    zbudujOknoLaczenia(o);
+    var sygnal = { signal: o.abort.signal };
+    dialog.addEventListener('cancel', function (event) { event.preventDefault(); prosbaZamkniecia(o); }, sygnal);
+    dialog.addEventListener('keydown', function (event) { klawiszOkna(o, event); }, sygnal);
+    dialog.addEventListener('click', function (event) { klikOkna(o, event); }, sygnal);
+    dialog.addEventListener('close', function () { if (!o.zamkniete) zamknijOkno(o, { fokus: false }); }, sygnal);
+    w.addEventListener('beforeunload', function (event) {
+      if (o.zamkniete || !o.dirty) return;
+      event.preventDefault(); event.returnValue = '';
+    }, sygnal);
+    try {
+      var mq = w.matchMedia ? w.matchMedia(TELEFON) : null;
+      if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', function () { przebudujOkno(o); }, sygnal);
+    } catch (e) { /* bez matchMedia — układ z chwili otwarcia */ }
+    d.body.appendChild(dialog);
+    okno = o;
+    try {
+      var release = o.ctx.onDialog(dialog, { kind: 'gh-points', isOpen: function () { return !o.zamkniete && dialog.open; },
+        requestClose: function () { return prosbaZamkniecia(o); }, dispose: function () { if (!o.zamkniete) zamknijOkno(o, { fokus: false }); } });
+      if (typeof release === 'function') o.release = release;
+      o.releaseBack = wpisHistorii(o);
+      if (w.VildaHomeWorkspace && typeof w.VildaHomeWorkspace.fitDialog === 'function') w.VildaHomeWorkspace.fitDialog(dialog);
+      dialog.showModal();
+    } catch (e) { zamknijOkno(o, { fokus: false }); return; }
+    o.ctx.onEditingChange(true);
+    wczytajDaneOkna(o).then(function () { if (!o.zamkniete && okno === o) syncLaczenia(o); });
+    fokusOkna(o);
+  }
+  function zbudujOknoLaczenia(o) {
+    var dialog = o.dialog, n = o.id, tel = telefon(), g = o.grupa, wiek = wiekTekstM(o.wiekMies);
+    var rodzaj = rodzajLaczenia(g), nazwa = w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[rodzaj] || 'punkt';
+    o.telefon = tel;
+    o.alertCzeka = null;
+    dialog.replaceChildren();
+    if (goraRamki() >= 60) dialog.dataset.ghUnderBar = ''; else delete dialog.dataset.ghUnderBar;
+    delete dialog.dataset.step;
+    dialog.dataset.ghPointDialog = 'laczenie';
+    dialog.dataset.ghPointChannel = o.K.kanal;
+    var titleId = 'vptGhpDlgTitle-' + n;
+    dialog.setAttribute('aria-labelledby', titleId);
+    var grip = el('div', 'vpt-ghp-grip');
+    grip.setAttribute('aria-hidden', 'true');
+    var head = el('div', 'vpt-ghp-dhead'), kopia = el('div', 'vpt-ghp-dcopy'), owner = el('p', 'vpt-ghp-owner');
+    var etykieta = o.ctx.patientLabel;
+    var podtytul = etykieta ? TEKSTY.polaczPodtytul(etykieta, wiek) : TEKSTY.polaczPodtytulKrotko(wiek);
+    owner.append(el('span', 'vpt-ghp-long', podtytul), podtytulTelefonu(etykieta, podtytul));
+    var h2 = el('h2', '', TEKSTY.polaczTytul);
+    h2.id = titleId; h2.tabIndex = -1;
+    kopia.append(owner, h2);
+    var zamknij = el('button', 'vpt-ghp-close');
+    zamknij.type = 'button'; zamknij.setAttribute('aria-label', TEKSTY.zamknij); zamknij.dataset.ghPointAction = 'close';
+    zamknij.appendChild(ikona('x'));
+    head.append(kopia, zamknij);
+    var body = el('div', 'vpt-ghp-dbody vpt-ghp-merge');
+    o.body = body;
+    var hintId = 'vptGhp-' + n + '-polacz-opis';
+    var hint = el('p', 'vpt-ghp-hint', TEKSTY.polaczPodpowiedz(wiek, liczbaPunktow(g.length), nazwa));
+    hint.id = hintId;
+    var fs = el('fieldset', 'vpt-ghp-reasons vpt-ghp-merge-choice'), lg = el('legend', '', TEKSTY.polaczLegenda);
+    fs.setAttribute('aria-describedby', hintId);
+    var radia = el('div', 'vpt-ghp-reason-list vpt-ghp-merge-list');
+    o.radia = [];
+    g.forEach(function (p) {
+      var l = el('label', 'vpt-ghp-reason vpt-ghp-merge-card'), r = el('input'), tekst = el('span', 'vpt-ghp-merge-text');
+      r.type = 'radio'; r.name = 'vptGhp-' + n + '-polacz'; r.value = String(p.id); r.dataset.ghMergeChoice = '';
+      r.checked = o.wybor === String(p.id);
+      tekst.append(el('strong', 'vpt-ghp-merge-kind', w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[p.type] || 'punkt'),
+        el('span', 'vpt-ghp-merge-data', opisKartyLaczenia(p)));
+      l.append(r, tekst);
+      o.radia.push(r);
+      radia.appendChild(l);
+    });
+    fs.append(lg, radia);
+    o.skutek = el('p', 'vpt-ghp-warn vpt-ghp-merge-effect');
+    o.skutek.id = 'vptGhp-' + n + '-polacz-skutek';
+    o.skutek.hidden = true;
+    o.skutekLive = el('span', 'vpt-ghp-sr');
+    o.skutekLive.setAttribute('role', 'status');
+    body.append(hint, fs, o.skutek, o.skutekLive);
+    o.gotowe = el('p', 'vpt-ghp-done');
+    o.gotowe.setAttribute('role', 'status');
+    o.alert = el('p', 'vpt-ghp-alert');
+    o.alert.setAttribute('role', 'alert');
+    o.stopka = el('div', 'vpt-ghp-dfoot vpt-ghp-zfoot');
+    var anuluj = el('button', 'vpt-button', TEKSTY.anuluj);
+    anuluj.type = 'button'; anuluj.dataset.ghPointAction = 'close';
+    o.zapisz = el('button', 'vpt-button vpt-primary', TEKSTY.polaczZapisz);
+    o.zapisz.type = 'button'; o.zapisz.dataset.ghPointAction = 'save';
+    o.lewy = anuluj; o.kolejny = null; o.usun = null;
+    o.stopka.append(anuluj, o.zapisz);
+    dialog.append(grip, head, body, o.gotowe, o.alert, o.stopka);
+    syncLaczenia(o);
+    przyciskiZmiany(o);
+  }
+  // Wybór w oknie łączenia (przechwytPol) i linia skutku (WK 4 p. 3, 5): po wyborze — co zostaje i co stanie się z pozostałymi
+  // punktami (unieważnienie albo usunięcie — gdy znane są zapisane wizyty; kopia pomiaru — kopiaZnikaPrzyUsunieciu).
+  function wyborLaczenia(o, cel) {
+    if (!cel || cel.dataset == null || cel.dataset.ghMergeChoice == null || !cel.checked) return;
+    o.wybor = cel.value;
+    o.dirty = true;
+    o.radia.forEach(function (r) { r.removeAttribute('aria-invalid'); });
+    if (alertOkna(o)) ustawAlert(o, '');
+    syncLaczenia(o, true);
+  }
+  function syncLaczenia(o, ogloszenie) {
+    if (o.zamkniete || !o.skutek) return;
+    var tekst = '';
+    var wybrany = o.wybor == null ? null : o.grupa.filter(function (p) { return String(p.id) === o.wybor; })[0];
+    if (wybrany) {
+      var rodzaj = rodzajLaczenia(o.grupa), nazwa = w.VildaGhPunktZWiersza.NAZWY_RODZAJOW[rodzaj] || 'punkt';
+      var dane = [opisLeczenia(wybrany), pomiarTekstu(wybrany)].filter(function (x) { return x; }).join(', ');
+      var zdania = [TEKSTY.polaczZostanie(nazwa, wiekTekstM(o.wiekMies), dane)];
+      var znane = !!(o.dane && o.dane.stan === 'ok');
+      var wcz = znane ? wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, o.L0) : null;
+      var inne = o.grupa.filter(function (p) { return p !== wybrany; });
+      inne.forEach(function (p) {
+        var uw = !wcz || wcz.indexOf(String(p.id)) >= 0, pomiar = '';
+        if (znane && !tenSamPomiarPunktow(p, wybrany)) {
+          try { if (kopiaZnikaPrzyUsunieciu(o, p, o.L0)) pomiar = pomiarTekstu(p); } catch (e) { pomiar = ''; }
+        }
+        zdania.push(TEKSTY.polaczInny(inne.length === 1, opisLeczenia(p), uw, pomiar));
+      });
+      tekst = zdania.join(' ');
+    }
+    if (o.skutek.textContent !== tekst) o.skutek.textContent = tekst;
+    o.skutek.hidden = !tekst;
+    if (!tekst) { if (o.skutekLive.textContent) o.skutekLive.textContent = ''; return; }
+    if (ogloszenie && o.skutekLive.textContent !== tekst) o.skutekLive.textContent = tekst;
+  }
+  // Ten sam pomiar dwóch punktów (miesiąc wieku, wzrost i masa ±0,05) — kopii pomiaru punktu usuwanego przy połączeniu nie
+  // ruszamy, gdy to też pomiar punktu, który zostaje.
+  function tenSamPomiarPunktow(a, b) {
+    var x = pomiarPunktu(a), y = pomiarPunktu(b);
+    return !!x && !!y && x.m === y.m && Math.abs(x.h - y.h) < 0.05 && Math.abs(x.w - y.w) < 0.05;
+  }
+  function odmowaLaczenia(o, r) {
+    o.rodzajZapisu = 'laczenie';
+    odmowaZmiany(o, r);
+    if ((r && r.pola || []).indexOf('wybor') >= 0 && o.radia && o.radia.length) {
+      o.radia.forEach(function (x) { x.setAttribute('aria-invalid', 'true'); });
+      o.radia[0].focus({ preventScroll: true });
+    }
+  }
+  function zapiszLaczenie(o) {
+    if (o.zamkniete || o.zapisywanie) return;
+    o.rodzajZapisu = 'laczenie';
+    if (o.wybor == null) { odmowaLaczenia(o, odmowaOkna('wybor', TEKSTY.polaczWybierz, ['wybor'])); return; }
+    poDanychOkna(o, function () { if (!o.zamkniete && !o.zapisywanie) zapiszLaczenieDalej(o); });
+  }
+  // Ocena na świeżej liście roboczej: tożsamość okna, moduły, grupa bez zmian od otwarcia okna (odciski), plan.
+  function ocenLaczenieOkna(o) {
+    var z = zal(), t = tozsamoscOkna(o);
+    if (t === 'obcy') return { obcy: true };
+    if (t) return odmowaOkna('wizyta', t === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana);
+    if (!gotoweModuly()) return odmowaOkna('moduly', z.A && z.A.KOMUNIKATY ? z.A.KOMUNIKATY.odswiez : TEKSTY.brakModulow);
+    var L = z.A.wczytaj();
+    var g = grupyWieku(L).filter(function (x) { return x.wiekMies === o.wiekMies; })[0];
+    var bez = !g || g.punkty.length !== o.grupa.length || g.punkty.some(function (p) {
+      return o.odciski['#' + String(p.id)] !== odciskPunktu(p);
+    });
+    if (bez) return odmowaOkna('zmienione', g ? TEKSTY.polaczZmienione : TEKSTY.polaczNieaktualne);
+    var r = planLaczenia(L, o.wiekMies, o.wybor, wczesniejszePunkty(o.dane.wizyty, o.K.pid, o.K.visitId, L));
+    if (r.ok) r.przed = L;
+    return r;
+  }
+  function zapiszLaczenieDalej(o) {
+    var K = o.K, r = ocenLaczenieOkna(o), notatki;
+    if (r.obcy) { zamknijWymuszone(o, false, true); return; }
+    if (!r.ok) { odmowaLaczenia(o, r); return; }
+    try {
+      if (r.uniewaznione.length && (!K.dataISO || typeof K.vault.savePatientNoteOnce !== 'function')) throw new Error('notatka');
+      notatki = r.uniewaznione.map(function (p) {
+        return notatkaUniewaznienia(p, { przyczyna: 'zdublowany', opis: '' }, { pid: K.pid, visitId: K.visitId, dataISO: K.dataISO });
+      });
+    } catch (e) { odmowaLaczenia(o, odmowaOkna('notatka', TEKSTY.polaczNotatka)); return; }
+    o.zapisywanie = true; przyciskiZmiany(o);
+    // Notatki po kolei (savePatientNoteOnce — ponowienie nie zrobi drugiej notatki); lista dopiero po wszystkich.
+    var kolejka = Promise.resolve({ saved: true });
+    notatki.forEach(function (note) {
+      kolejka = kolejka.then(function (poprz) {
+        if (!poprz.saved) return poprz;
+        return Promise.resolve().then(function () {
+          return K.vault.savePatientNoteOnce(note, { isCurrent: function () { return tozsamoscOkna(o) === null; } });
+        }).then(function (x) { if (x && x.saved) dodajSlad(K.pid, note); return x || {}; }, function () { return { blad: true }; });
+      });
+    });
+    kolejka.then(function (wynik) {
+      if (o.zamkniete || okno !== o) return;
+      o.zapisywanie = false; przyciskiZmiany(o);
+      if (!wynik.saved) {
+        if (tozsamoscOkna(o) === 'obcy') { zamknijWymuszone(o, false, true); return; }
+        odmowaLaczenia(o, odmowaOkna('notatka', wynik.conflict ? TEKSTY.polaczKonflikt : TEKSTY.polaczNotatka));
+        return;
+      }
+      zapiszListeLaczenia(o, r);
+    });
+  }
+  function zapiszListeLaczenia(o, plan) {
+    var z = zal(), K = o.K, r = ocenLaczenieOkna(o);
+    if (r.obcy) { zamknijWymuszone(o, false, true); return; }
+    if (!r.ok) { odmowaLaczenia(o, r); return; }
+    // Notatki zapisano dla punktów planu sprzed zapisu — ten sam podział (inaczej odmowa; ponowienie zapisze brakujące).
+    var ids = function (ps) { return ps.map(function (p) { return String(p.id); }).sort().join('|'); };
+    if (ids(r.uniewaznione) !== ids(plan.uniewaznione)) { odmowaLaczenia(o, odmowaOkna('zmienione', TEKSTY.polaczZmienione)); return; }
+    var L = r.przed, dane;
+    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaLaczenia(o, odmowaOkna('dane', TEKSTY.poprawkaBlad)); return; }
+    o.zapisywanie = true; przyciskiZmiany(o);
+    var poprzedni = zapamietajWlasne(K, r.lista, r.inne.map(function (p) { return String(p.id); }));
+    var wynik = z.A.zapisz(r.lista);
+    if (!wynik.modul) {
+      cofniecieWlasnych(poprzedni);
+      try { w.ghTherapyPoints = L; } catch (e) { /* okno tylko do odczytu */ }
+      o.zapisywanie = false;
+      odmowaLaczenia(o, odmowaOkna('zapis', z.Z.TEKSTY.bladZapisu));
+      return;
+    }
+    var zwloka = z.Z.importDoKarty();
+    try {
+      var S = w.VildaSaveStatusIndicator;
+      if (S && typeof S.notifyExternalChange === 'function') S.notifyExternalChange('gh-point-saved');
+    } catch (e) { /* wskaźnik sam przeliczy stan */ }
+    // 10 A: kopie pomiaru usuniętych i unieważnionych punktów znikają jak przy „Usuń punkt” / „Unieważnij punkt” — chyba że to
+    // też pomiar punktu, który zostaje.
+    r.inne.forEach(function (p) {
+      if (tenSamPomiarPunktow(p, r.zostaje)) return;
+      try {
+        lustraWizyty({ rodzaj: 'usuniecie', przed: L, po: r.lista, punkt: p, prawdziwy: prawdziwyPomiar(p, dane),
+          biezacy: dane.pomiarOtwartej, startGotowy: dane.startGotowy });
+      } catch (e) { /* błąd w danych okna Startu nie cofa zapisanej listy punktów */ }
+    });
+    o.zmiany.push({ rodzaj: 'polaczono', punkt: kopiaDanych(r.zostaje), tekst: tekstPoLaczeniu(r) });
+    o.lista = r.lista;
+    o.listaZapamietana = kopiaDanych(r.lista);
+    o.mostekDo = Math.max(o.mostekDo, Date.now() + (zwloka == null ? 0 : zwloka) + ZAPAS_MOSTKA_MS);
+    o.dirty = false; o.zapisywanie = false;
+    zamknijOkno(o, { fokus: true, status: true });
+  }
+
   // Wartości pól okna (napisy jak w polach; dawka z przecinkiem). Wsteczny: puste pomiary, rodzaj/program/preparat
   // domyślne (domyslneWstecznego), dawka pusta (P-3). Edycja: wartości punktu (domyslneEdycji, R10).
   function wartosciWstecznego(L) {
@@ -3368,6 +3849,16 @@
     var rodzaj = el('select'), program = el('select'), preparat = el('select'), dawka = poleTekstowe('decimal');
     var leczenie = el('div', 'vpt-ghp-leczenie');
     var poleRodzaju = poleOkna(o, 'typ', TEKSTY.rodzajPunktu, rodzaj, 'vpt-ghp-full');
+    // L 8: linia pod „Rodzaj punktu” przy zmianie Włączenia kursu z innymi punktami na Kontynuację (liniaRodzaju).
+    o.liniaRodzaju = null;
+    if (!wst) {
+      o.liniaRodzaju = el('p', 'vpt-ghp-warn vpt-ghp-typ-warn');
+      o.liniaRodzaju.id = rodzaj.id + '-skutek'; o.liniaRodzaju.hidden = true;
+      o.liniaRodzajuLive = el('span', 'vpt-ghp-sr');
+      o.liniaRodzajuLive.setAttribute('role', 'status');
+      rodzaj.setAttribute('aria-describedby', o.liniaRodzaju.id);
+      poleRodzaju.append(o.liniaRodzaju, o.liniaRodzajuLive);
+    }
     var poleProgramu = poleOkna(o, 'program', TEKSTY.program, program);
     var polePreparatu = poleOkna(o, 'preparat', TEKSTY.preparat, preparat, tel ? 'vpt-ghp-full' : null);
     var poleDawkiOkna = poleOkna(o, 'podawana', '', dawka);
@@ -3590,6 +4081,7 @@
     }
     if (cel === o.pola.podawana) o.komunikatSchematu = '';
     odczytajPola(o);
+    liniaRodzaju(o, cel === o.pola.typ);
     var pm = pomiarOknaZmiany(o), sz = szkicZmiany(o, pm);
     podpowiedzZmiany(o, sz, pm);
     var ostrz = '';
@@ -3598,6 +4090,19 @@
     o.ostrzezenie.hidden = !ostrz;
     ogloszOstrzezenie(o, ostrz, odRazu);
     przyciskiZmiany(o);
+  }
+
+  // L 8: linia pod „Rodzaj punktu” w „Edytuj” — Włączenie kursu z innymi punktami zmieniane na Kontynuację (lista z chwili
+  // otwarcia okna, o.L0). Ogłoszenie w regionie status przy zmianie pola rodzaju (ogloszenie); znikanie bez ogłoszenia.
+  function liniaRodzaju(o, ogloszenie) {
+    var p = o.liniaRodzaju;
+    if (!p || o.tryb !== 'edycja') return;
+    var tekst = o.pola.typ && wlaczenieNaKontynuacje(o.L0, o.punktId, o.pola.typ.value) ? TEKSTY.wlaczenieNaKontynuacje : '';
+    if (p.textContent !== tekst) p.textContent = tekst;
+    p.hidden = !tekst;
+    var live = o.liniaRodzajuLive;
+    if (!tekst) { if (live.textContent) live.textContent = ''; return; }
+    if (ogloszenie && live.textContent !== tekst) live.textContent = tekst;
   }
 
   // Podpowiedź pod polami LECZENIE. Wsteczny (R9:110): „Dla {masa} kg to {mg/kg}. Rodzaj sprawdzany według wieku punktu —
@@ -3698,6 +4203,19 @@
   // gdy w nowym układzie go nie widać, pierwszy widoczny z tą akcją), nagłówek okna; inaczej fokus jak po otwarciu.
   function przebudujOkno(o) {
     if (o.zamkniete || o.zapisywanie || okno !== o || telefon() === o.telefon) return;
+    if (o.tryb === 'laczenie') {
+      // WK 4: wybór zostaje (o.wybor); fokus — na wybranym punkcie albo na tym samym przycisku stopki, inaczej nagłówek.
+      var a0 = d.activeElement, akcja0 = a0 && o.dialog.contains(a0) && a0.dataset ? a0.dataset.ghPointAction || null : null;
+      var naRadiu = !!(a0 && o.dialog.contains(a0) && a0.dataset && a0.dataset.ghMergeChoice != null);
+      var alert0 = alertOkna(o), dostarczony0 = !o.alertCzeka;
+      zbudujOknoLaczenia(o);
+      if (alert0 && dostarczony0) o.alert.removeAttribute('role');
+      if (alert0) o.alert.textContent = alert0;
+      var cel0 = naRadiu ? (o.radia.filter(function (r) { return r.checked; })[0] || o.radia[0])
+        : (akcja0 ? o.dialog.querySelector('.vpt-ghp-dfoot [data-gh-point-action="' + akcja0 + '"]') : null);
+      if (cel0) cel0.focus({ preventScroll: true }); else fokusOkna(o);
+      return;
+    }
     odczytajPola(o);
     var a = d.activeElement, wOknie = !!a && a !== o.dialog && o.dialog.contains(a);
     var pole = wOknie && a.dataset ? a.dataset.ghField || null : null;
@@ -4329,6 +4847,8 @@
         startGotowy: dane.startGotowy });
     } catch (e) { /* błąd w danych okna Startu nie cofa zapisanej listy punktów */ }
     o.zmiany.push({ rodzaj: rodzajZmiany(rodzaj), punkt: kopiaDanych(punkt) });
+    // L 8: linia stanu „…to teraz Kontynuacja leczenia…” (komunikatPoZmianie).
+    if (r.naKontynuacje) o.zmiany[o.zmiany.length - 1].naKontynuacje = true;
     o.lista = r.lista;
     o.listaZapamietana = kopiaDanych(r.lista);
     o.mostekDo = Math.max(o.mostekDo, Date.now() + (zwloka == null ? 0 : zwloka) + ZAPAS_MOSTKA_MS);
@@ -4922,6 +5442,7 @@
 
   function fokusOkna(o) {
     if (o.zamkniete) return;
+    if (o.tryb === 'laczenie') { var h = o.dialog.querySelector('h2'); if (h) h.focus({ preventScroll: true }); return; }
     if (o.tryb) { fokusOknaZmiany(o); return; }
     var cel;
     if (o.krok === 1) cel = o.dialog.querySelector('input[type="radio"]:checked') || o.dialog.querySelector('input[type="radio"]:not(:disabled)');
@@ -4961,6 +5482,11 @@
     var b = event.target.closest && event.target.closest('[data-gh-point-action]');
     if (!b || !o.dialog.contains(b) || b.disabled || b.getAttribute('aria-disabled') === 'true') return;
     var akcja = b.dataset.ghPointAction;
+    if (o.tryb === 'laczenie') {
+      if (akcja === 'close') prosbaZamkniecia(o);
+      else if (akcja === 'save') zapiszLaczenie(o);
+      return;
+    }
     if (o.tryb) {
       if (akcja === 'close') prosbaZamkniecia(o);
       else if (akcja === 'save') zapiszZmiane(o, o.tryb, false);
@@ -4998,6 +5524,7 @@
     if (!o || o.zamkniete || !event.target || !o.dialog.contains(event.target)) return;
     event.stopImmediatePropagation();
     if (o.zapisywanie) return;
+    if (o.tryb === 'laczenie') { if (event.type === 'change') wyborLaczenia(o, event.target); return; }
     if (o.tryb && o.pasek && o.pasek.contains(event.target)) { polePaska(o, event.target); return; }
     if (o.tryb) {
       o.dirty = true;
@@ -5041,7 +5568,7 @@
     // Tak samo, gdy fokus jest poza tym dokumentem (powłoka app.html — nagłówek, menu, inna powierzchnia powłoki):
     // przywrócenie fokusu przez okno modalne przeniosłoby go do ramki i zamknęło powierzchnię powłoki, na której pracuje
     // użytkownik.
-    var bezPowrotu = (!maFokus() || o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono'; })) && o.opener
+    var bezPowrotu = (!maFokus() || o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono' || x.rodzaj === 'polaczono'; })) && o.opener
       && o.opener.isConnected && !o.opener.inert ? o.opener : null;
     if (bezPowrotu) bezPowrotu.inert = true;
     if (o.dialog.open) { try { o.dialog.close(); } catch (e) { /* okno już zamknięte */ } }
@@ -5086,23 +5613,24 @@
     // Punkt usunięty z tego okna: jego „Edytuj” (opener) stoi jeszcze w bloku do przebudowy (kanał „poprawka” — do
     // przeładowania widoku), ale punktu już nie ma — od razu fokus zapasowy bloku (status z wynikiem albo nagłówek), nigdy
     // „Edytuj” usuniętego punktu ani pierwsze „Edytuj” (projekt raty 3, 2.5).
-    var usunieto = !!(o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono'; }));
+    var usunieto = !!(o.zmiany && o.zmiany.some(function (x) { return x.rodzaj === 'usunieto' || x.rodzaj === 'uniewazniono' || x.rodzaj === 'polaczono'; }));
     if (!usunieto && opener && opener.isConnected && !nieaktywny(opener)) { opener.focus({ preventScroll: true }); return; }
     // Przycisk otwierający zniknął z przebudową bloku: ten sam przycisk w nowym bloku (punkt wsteczny; „Edytuj” — po kluczu
     // punktu); nieaktywny — fokus zapasowy bloku i pamięć fokusu (wróci na przycisk, gdy się uaktywni).
-    var akcja = o.tryb === 'wsteczny' ? 'gh-add-retro' : (o.tryb === 'edycja' ? 'gh-edit' : null);
+    var akcja = o.tryb === 'wsteczny' ? 'gh-add-retro' : (o.tryb === 'edycja' ? 'gh-edit' : (o.tryb === 'laczenie' ? 'gh-merge' : null));
+    var kluczAkcji = o.tryb === 'edycja' || o.tryb === 'laczenie' ? o.klucz : null;
     bloki.forEach(function (c) {
       if (c.ctx.patientId !== pid || !c.slot || !c.slot.isConnected) return;
       // F3 (2026-12-10): blok już dał fokus linii stanu z nowym komunikatem (rysowanie przy zamknięciu okna) — fokus zostaje
       // na niej; przeniesienie na nagłówek kazałoby czytnikowi czytać dalej, a komunikat zapisu przyjdzie w tej samej linii.
       if (c.status && c.status.isConnected && d.activeElement === c.status && c.status.textContent) return;
-      var cel = akcja ? (usunieto ? null : przyciskAkcji(c.slot, akcja, o.tryb === 'edycja' ? o.klucz : null))
+      var cel = akcja ? (usunieto ? null : przyciskAkcji(c.slot, akcja, kluczAkcji))
         : (o.pierwszy && o.typ === 'continue' && c.slot.querySelector('[data-treatment-action="gh-start-continue"]'))
           || c.slot.querySelector('[data-treatment-action="gh-add-visit"],[data-treatment-action="gh-start"]');
       if (cel && !nieaktywny(cel)) cel.focus({ preventScroll: true });
       else {
         fokusZapasowy(c);
-        if (akcja && cel) zapamietajFokus(pid, akcja, o.tryb === 'edycja' ? o.klucz : null);
+        if (akcja && cel) zapamietajFokus(pid, akcja, kluczAkcji);
       }
     });
   }
@@ -5529,7 +6057,15 @@
       punktyPowtorzone: punktyPowtorzone,
       tekstPowtorzonych: tekstPowtorzonych,
       trescUszkodzonych: trescUszkodzonych,
-      ostrzezenieUszkodzonych: ostrzezenieUszkodzonych
+      ostrzezenieUszkodzonych: ostrzezenieUszkodzonych,
+      // Decyzje WK 4 / L 8 (2026-12-12): punkty leczenia w jednym wieku i Włączenie zmienione na Kontynuację w „Edytuj”.
+      grupyWieku: grupyWieku,
+      rodzajLaczenia: rodzajLaczenia,
+      rodzajeGrupy: rodzajeGrupy,
+      tekstGrupy: tekstGrupy,
+      planLaczenia: planLaczenia,
+      tekstPoLaczeniu: tekstPoLaczeniu,
+      wlaczenieNaKontynuacje: wlaczenieNaKontynuacje
     })
   });
 })(typeof window !== 'undefined' ? window : null);

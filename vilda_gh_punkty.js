@@ -568,10 +568,16 @@
   //      + punktBezWlaczenia;
   //   6. inaczej { ok:true }.
   // Niezmiennik: przy { ok:true } żaden punkt obecny w obu listach (poza samym Włączeniem kursu) nie przechodzi z kursu
-  // z Włączeniem do kursu bez Włączenia.
+  // z Włączeniem do kursu bez Włączenia — z jednym wyjątkiem z opcji niżej.
+  // opcje.wlaczenieNaKontynuacje (String(id); L 8, decyzja właściciela 2026-12-12, zmienia L 6): lekarz w „Edytuj” sam
+  // zmienia to Włączenie na Kontynuację (pacjent leczony wcześniej, a Karta zapisała Włączenie zamiast Kontynuacji). Gdy
+  // punkt o tym id jest Włączeniem kursu w liście „przed”, a w liście „po” jest Kontynuacją, kurs może zostać bez
+  // Włączenia: naruszenia „kurs nie traci Włączenia” tego kursu (kroki 3 i 5) się nie liczą. Ocena surowa (krok 4)
+  // zostaje — np. kurs po Zakończeniu bez Włączenia dostaje odmowę „Po „Zakończeniu leczenia” dodaj najpierw
+  // „Włączenie leczenia””. Bez opcji (także w DocPro i przy usuwaniu — sprawdzUsuniecie) reguła bez zmian.
   // Wpisy niebędące obiektem są pomijane (nie są punktami; wołający i tak wstrzymują zapis przy uszkodzonych wpisach);
   // nie-tablica = pusta lista. Nie mutuje list.
-  function sprawdzZmiane(przed, po) {
+  function sprawdzZmiane(przed, po, opcje) {
     var A = punktyListy(przed);
     var B = punktyListy(po);
     var pow = powtorzoneId(A) || powtorzoneId(B);
@@ -579,6 +585,11 @@
     var G = regulaKursow();
     if (!G) return odmowa('brak-modulu', KOMUNIKATY.odswiez);
     var utraty = bezWlaczenia(G, A, B);
+    var naK = opcje && opcje.wlaczenieNaKontynuacje != null ? '#' + String(opcje.wlaczenieNaKontynuacje) : null;
+    if (naK) {
+      var wPo = B.filter(function (c) { return kluczId(c) === naK; })[0];
+      if (wPo && wPo.type === 'continue') utraty = utraty.filter(function (u) { return kluczId(u.W) !== naK; });
+    }
     var bw = utraty.filter(function (u) { return u.wZmienione; })[0];
     if (bw) return { ok: false, kod: 'kurs-bez-wlaczenia', komunikat: KOMUNIKATY.kursBezWlaczenia, punkt: bw.W, kurs: bw.kurs };
     // Para (id, kod): odmowa nowa albo inna niż przed zmianą (id są tu jednoznaczne — krok 1).

@@ -50148,6 +50148,90 @@ i `…-mobile.spec.mjs` (nowe), `tests/e2e/gh-punkty-monitor-api.spec.mjs` (drug
 Kontynuacji 10 l. 0 mies. → tekst 3; wznowienie dopisane w wieku 9 l. 6 mies.), teksty 3–7 w `home-gabinet-gh-punkty-wsteczny`,
 `-lustra`, `-karta-od-razu`, `gh-punkt-z-wiersza`.
 
+## P-GH-JEDEN-WIEK-LACZENIE — punkty leczenia GH w jednym wieku: ostrzeżenie i „Połącz punkty”; „Edytuj” Włączenia na Kontynuację (decyzje WK 4 i L 8, SW 1.1.745, `vilda_gh_punkty_karta.js` 15, `vilda_gh_punkty.js` 10, `vilda_patient_treatment_ui.css` 17, 2026-12-12)
+
+**Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze WK7–WK13: „WK4/L8 1–13 według rekomendacji”; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „WK 4 i L 8”).** Dwie luki do zamknięcia przed etapem 5 (po nim GH w DocPro jest tylko do
+odczytu): (1) DocPro przed #1261 zapisywał drugi punkt w tym samym wieku — u takich pacjentów Karta pokazuje dawkę
+i preparat tylko z jednego punktu pary, a reguła „jeden punkt na wiek” (P-GH-JEDEN-WIEK) blokuje dalsze zmiany w tym
+wieku; (2) pacjentom leczonym wcześniej w innym ośrodku Karta do L 1–12 zapisywała pierwszy punkt jako Włączenie, choć
+leczenie trwało już wcześniej — a „Edytuj” takiego Włączenia na Kontynuację było zablokowane, gdy kurs miał inne punkty
+(L 6). Zmiana kliniczna: TAK — wskaźniki leczenia liczą się od innego punktu po połączeniu i po zmianie rodzaju.
+
+**Punkty w jednym wieku (WK 4 p. 1–2, 7, `grupyWieku`, `tekstGrupy`).** Grupa: co najmniej dwa punkty listy roboczej
+(Włączenie, Kontynuacja, Zakończenie, wiek > 0) w tym samym wieku w latach i miesiącach (`round(lata × 12 + miesiące)`,
+jak `zajetyMiesiac`). Grupy liczy się tylko na liście bez uszkodzonych wpisów i bez powtórzonych identyfikatorów —
+najpierw naprawa (M 1–12). Nad tabelą, dla każdej grupy od najmłodszego wieku, bursztynowe ostrzeżenie, np. „W wieku
+10 l. 0 mies. pacjent ma dwa punkty leczenia GH: Włączenie leczenia i Kontynuację leczenia. Karta pokazuje dawkę
+i preparat tylko z jednego z nich — połącz je w jeden punkt.” (rodzaje w porządku listy, powtórzone z liczbą: „dwie
+Kontynuacje leczenia”); wiersze grupy mają dopisek „ten sam wiek” pod wiekiem. Poza otwartą wizytą w Gabinecie
+(Karta w oknie, „Tylko odczyt”, Gabinet bez wizyty) ostrzeżenie kończy się zdaniem „Połączysz je w Karcie pacjenta
+w Gabinecie, w otwartej wizycie.”, bez przycisku (p. 6). Zakończenie i Włączenie w jednym wieku (dwa kursy) — bez
+łączenia: „To dwa kursy w jednym wieku — zmień wiek jednego z punktów przez „Edytuj”.” (p. 4).
+
+**„Połącz punkty z {wiek}” (WK 4 p. 3–7, `planLaczenia`).** Przycisk pod ostrzeżeniem tam, gdzie naprawa listy
+(`kanalNaprawy`: otwarta wizyta w Gabinecie; nieaktywny z powodem, gdy wizyta zajęta, w starszej wersji albo pomiar
+niegotowy). Otwiera okno „Połącz punkty leczenia”: podpowiedź „W wieku 10 l. 0 mies. są dwa punkty leczenia GH. Zostanie
+jeden — „Włączenie leczenia” z danymi punktu, który wybierzesz.”, wymagany wybór „Którego punktu dane zostają?” BEZ
+wyboru domyślnego (karta: rodzaj, preparat · dawka (mg/kg/d) · wzrost · masa). Bez wyboru „Połącz punkty” odmawia: „Nie
+połączono: wybierz punkt, którego dane zostają.” Po wyborze bursztynowa linia skutku: „Zostanie: {rodzaj}, {wiek} —
+{preparat}, {dawka}, {wzrost}, {masa}.” i dla każdego pozostałego punktu „Drugi punkt ({preparat}, {dawka}) zostanie
+unieważniony jako zdublowany: przekreślony na liście, jego dane w Notatkach[, a pomiar … zniknie z historii pomiarów].”
+albo „… zostanie usunięty — dodano go w tej wizycie[, …]”.
+- Rodzaj po połączeniu: Włączenie, gdy w grupie jest Włączenie; Zakończenie, gdy jest Zakończenie; inaczej Kontynuacja.
+  Wybrany punkt zostaje na swoim miejscu listy, z tym samym identyfikatorem i wszystkimi danymi — zmienia się tylko
+  rodzaj (żaden punkt nie zmienia się z Włączenia w Kontynuację skutkiem ubocznym).
+- Pozostałe punkty grupy znikają z listy roboczej: punkt z wcześniejszej wizyty (`wczesniejszePunkty`) — unieważniony
+  z przyczyną „Punkt zdublowany” (notatka „Unieważniono punkt leczenia GH — {wiek}” w Notatkach, wiersz przekreślony
+  „Unieważniony”, jak „Unieważnij punkt”, decyzja E); punkt dodany w tej wizycie — usunięty, bez notatki. Gdy zapisanych
+  wizyt nie da się odczytać — odmowa okna („bladHistorii”), nic nie zapisano.
+- Kopia pomiaru usuwanego albo unieważnionego punktu znika z historii pomiarów jak przy „Usuń punkt” (10 A), chyba że to
+  ten sam pomiar co pomiar punktu, który zostaje (wiek, wzrost i masa ±0,05).
+- Lista „po” przechodzi regułę zmiany (`VildaGhPunkty.sprawdzZmiane`); przy zapisie grupa jest sprawdzana ponownie
+  (punkty zmienione od otwarcia okna — „Nie połączono: punkty z tego wieku zmieniły się, gdy okno było otwarte. …”).
+  Kolejność zapisu: notatki unieważnienia (po kolei, `savePatientNoteOnce`), potem lista robocza; błąd notatki — odmowa,
+  lista bez zmian.
+- Po zapisie linia stanu: „Połączono punkty z 10 l. 0 mies.: zostało Włączenie leczenia (Genotropin 12 mg, 0,90 mg/d).
+  Drugi punkt unieważniony — przyczyna w Notatkach. Wskaźniki przeliczone.” (Kontynuacja: „została”; „Drugi punkt
+  usunięty.”; przy trzech i więcej punktach „Pozostałe punkty …”). Zmiana utrwala się przy „Zakończ wizytę” jak każda
+  zmiana punktów (zapis wizyty po zamknięciu okna); błąd zapisu wizyty — „Połączenie punktów jest w tej wizycie, ale
+  wizyty nie zapisano. Użyj „Zapisz zmiany”.”
+- DocPro bez zmian (p. 8): od #1261 nie zapisuje nowej pary.
+
+**„Edytuj” Włączenia na Kontynuację (L 8, p. 9–11; zmienia L 6; `sprawdzZmiane` z opcją `wlaczenieNaKontynuacje`).**
+W „Edytuj” Włączenia kursu, który ma inne punkty, wybór „Rodzaj punktu: Kontynuacja leczenia” pokazuje bursztynową linię
+pod polem (też opis dostępny pola): „To Włączenie stanie się Kontynuacją, a kurs zostanie bez „Włączenia leczenia”.
+Prawdziwy początek leczenia dopisz potem przez „Dodaj punkt wsteczny”.” — i zapis jest dozwolony. Reguła zmiany pomija
+wtedy brak Włączenia tylko w kursie, którego Włączeniem był ten punkt; pozostałe reguły kursów zostają (np. Kontynuacja
+po Zakończeniu wcześniejszego kursu — odmowa). Linia stanu: „Zapisano zmianę punktu z 10 l. 0 mies.: to teraz
+Kontynuacja leczenia. Dopisz Włączenie przez „Dodaj punkt wsteczny”. Wskaźniki przeliczone.”; pod listą linia „Kurs
+bez „Włączenia leczenia”…” (L 1–12), a w „Dodaj punkt wsteczny” Włączenie jest znów do wyboru i domyślne. Zmiana rodzaju
+nigdy nie zachodzi sama — tylko na wybór lekarza w „Edytuj”. „Usuń” jedynego Włączenia kursu z innymi punktami zostaje
+zablokowane (p. 11). Ograniczenie znane (reguła surowa kursów): w liście z dwoma kursami (W7 K8 Z9 W10 K11) zmiana W7 na
+Kontynuację dostaje odmowę „kursy sprzeczne” („Zakończenie” nie byłoby ostatnim punktem kursu) — poprawka przez DocPro
+do etapu 5 albo przez zmianę wieku.
+
+**Przykłady (dane fikcyjne; makieta WK7–WK12).**
+- Lista [Kontynuacja 8;6, Kontynuacja 10;0 (Genotropin 12 mg, 0,90 mg/d, 130,0 cm, 27,0 kg), Włączenie 10;0 (Omnitrope
+  10 mg, 0,6 mg/d, 129,6 cm, 26,8 kg)], oba punkty 10;0 z wcześniejszej wizyty, nowa wizyta 10 l. 5 mies. → ostrzeżenie,
+  „ten sam wiek” przy obu wierszach 10;0; wybór Kontynuacji → lista [Kontynuacja 8;6, Włączenie 10;0 z danymi
+  Genotropin 0,90 mg/d (id Kontynuacji)], Włączenie Omnitrope przekreślone „Unieważniony”, notatka „Przyczyna: Punkt
+  zdublowany.”; po „Zakończ wizytę” i ponownym otwarciu strony — ten sam jeden punkt 10;0, bez ostrzeżenia.
+- Ta sama para, Włączenie Omnitrope dodane w tej wizycie → usunięte, bez notatki („Drugi punkt usunięty.”).
+- Lista [Kontynuacja 8;5, Kontynuacja 9;5, Włączenie 10;0] (L 8) → „Edytuj” 10;0, rodzaj Kontynuacja → linia w oknie,
+  zapis, linia „Kurs bez „Włączenia leczenia”…”; Włączenie wsteczne 7 l. 5 mies. (112,0 cm, 19,0 kg, 0,45 mg/d) → zapis,
+  linia znika; zapisana wizyta: W 7;5, K 8;5, K 9;5, K 10;0.
+
+**Testy.** `tests/unit/gh-punkty-jeden-wiek.test.mjs` (nowy: teksty WK8, WK9 i WK11 słowo w słowo; `grupyWieku`,
+`rodzajLaczenia`, `rodzajeGrupy`, `planLaczenia` — zostaje wybrany punkt z rodzajem grupy, unieważnione / usunięte po
+liście wcześniejszych punktów, odmowy; `stanDzialan.laczenie`; `sprawdzZmiane` z opcją; `wlaczenieNaKontynuacje`;
+`ocenEdycji` i linia stanu L 8; Włączenie wsteczne po zmianie); `tests/unit/gh-punkty-karta-model.test.mjs` (DECYZJE,
+eksporty, E6: Włączenie → Kontynuacja przyjęte, odmowa przy DECYZJE false; jedno miejsce reguł: drugie wywołanie
+`lustraWizyty` w zapisie połączenia — synchronicznie, po tożsamości okna i zapisie listy; trzecie okno z `wpisHistorii`);
+E2E `tests/e2e/home-gabinet-gh-punkty-jeden-wiek.spec.mjs` (nowy: połączenie z unieważnieniem, notatka, zapis wizyty
+i ponowne otwarcie strony; punkt z tej wizyty usunięty; Karta bez otwartej wizyty — samo ostrzeżenie; L 8 z Włączeniem
+wstecz; telefon 390 px — przycisk na całą szerokość, karty wyboru jedna pod drugą).
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

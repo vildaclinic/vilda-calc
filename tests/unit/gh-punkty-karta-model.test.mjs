@@ -388,11 +388,13 @@ describe('pomiar wizyty i komunikaty', () => {
       programKodNaTelefonie: true, ostrzezeniePolaDawki: true, wiekKostnyWPomiarze: true, ostrzezenieRoznegoPomiaru: true, zmianyWKarcieWOknie: false,
       zmianyWStarszejWizycie: false, dawkaWstecznegoPusta: true, notkaOtwartejWizyty: true, potwierdzenieNowejWizyty: false, przeliczanieOdRazu: true,
       wariantKursuZamknietego: true, igfRozwinietyPrzyWyniku: true, usuwanieOstatniegoWWizycie: true, zmianyPozaWizyta: false,
-      uniewaznianieWczesniejszych: true, blokadaWstecznegoPrzedWlaczeniem: true, pierwszyPunktKontynuacja: true });
+      uniewaznianieWczesniejszych: true, blokadaWstecznegoPrzedWlaczeniem: true, pierwszyPunktKontynuacja: true,
+      wlaczenieNaKontynuacje: true, laczeniePunktowJednegoWieku: true });
     // R-01 (2026-12-07): zmianyPozaWizyta; krok 3 (2026-12-08): unieważnianie i blokada punktu wstecznego; L (2026-12-11):
-    // pierwszy punkt jako Kontynuacja — ostatnie linie.
-    expect(Object.keys(M.DECYZJE).slice(-5)).toEqual(['usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta',
-      'uniewaznianieWczesniejszych', 'blokadaWstecznegoPrzedWlaczeniem', 'pierwszyPunktKontynuacja']);
+    // pierwszy punkt jako Kontynuacja; L 8 i WK 4 (2026-12-12) — ostatnie linie.
+    expect(Object.keys(M.DECYZJE).slice(-7)).toEqual(['usuwanieOstatniegoWWizycie', 'zmianyPozaWizyta',
+      'uniewaznianieWczesniejszych', 'blokadaWstecznegoPrzedWlaczeniem', 'pierwszyPunktKontynuacja', 'wlaczenieNaKontynuacje',
+      'laczeniePunktowJednegoWieku']);
     // Decyzje L 1–12 (2026-12-11; makieta etapu 4c, L2–L3): pacjent leczony wcześniej — teksty słowo w słowo.
     expect([T.startOpisZKontynuacja, T.kontynuuj, T.kontynuacjaPierwsza, T.kursBezWlaczenia, T.zapiszKontynuacje]).toEqual([
       'Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.',
@@ -452,7 +454,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'kursBezWlaczenia',
       // Decyzje M 1–12 (2026-12-11): naprawa uszkodzonych wpisów i powtórzonych identyfikatorów w Karcie.
       'kanalNaprawy', 'naprawUszkodzone', 'naprawIdentyfikatory', 'idPrzedNaprawa', 'tekstNaprawy', 'punktyPowtorzone', 'tekstPowtorzonych',
-      'trescUszkodzonych', 'ostrzezenieUszkodzonych']);
+      'trescUszkodzonych', 'ostrzezenieUszkodzonych',
+      // Decyzje WK 4 / L 8 (2026-12-12): punkty w jednym wieku i Włączenie zmienione na Kontynuację w „Edytuj”.
+      'grupyWieku', 'rodzajLaczenia', 'rodzajeGrupy', 'tekstGrupy', 'planLaczenia', 'tekstPoLaczeniu', 'wlaczenieNaKontynuacje']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -1107,7 +1111,12 @@ describe('rata 3 — ocenEdycji (reguła zmiany 2026-12-02, sekcja 5.3)', () => 
     expect(edycja(L, 'dub', { wzrost: '129,3' })).toMatchObject({ ok: true, punkt: { id: 'dub', height: 129.3 } });
   });
   it('E6–E9: reguła zmiany listy — teksty VildaGhPunkty dosłownie', () => {
-    expect(edycja(L10, 'r1-1', {}, { typ: 'continue' })).toEqual({ ok: false, kod: 'kurs-bez-wlaczenia', komunikat: A.KOMUNIKATY.kursBezWlaczenia, pola: [] });
+    // L 8 (decyzja właściciela 2026-12-12, zmienia L 6): Włączenie na Kontynuację w kursie z innymi punktami — przyjęte, kurs
+    // zostaje bez Włączenia (dopisuje się je wstecz); przy DECYZJE.wlaczenieNaKontynuacje = false — odmowa jak dotąd.
+    expect(edycja(L10, 'r1-1', {}, { typ: 'continue' })).toMatchObject({ ok: true, naKontynuacje: true, punkt: { id: 'r1-1', type: 'continue' } });
+    const M_L6 = modelZDecyzja('wlaczenieNaKontynuacje', false), d1 = M_L6.domyslneEdycji(L10[0], L10);
+    expect(M_L6.ocenEdycji(L10, 'r1-1', M_L6.odciskPunktu(L10[0]), M_L6.pomiarZPol(d1), { ...d1, typ: 'continue' }))
+      .toEqual({ ok: false, kod: 'kurs-bez-wlaczenia', komunikat: A.KOMUNIKATY.kursBezWlaczenia, pola: [] });
     expect(edycja(L10, 'r1-1', { lata: '9', miesiace: '6' })).toMatchObject({ ok: true, punkt: { id: 'r1-1', type: 'start', ageYears: 9, ageMonths: 6 } });
     expect(edycja(G, 'g-z9', {}, { typ: 'continue' })).toEqual({ ok: false, kod: 'kursy-sprzeczne', pola: [],
       komunikat: 'Nie zapisano: kursy leczenia stałyby się sprzeczne. Punkt „Włączenie leczenia” (7 l. 0 mies.): ' + A.KOMUNIKATY.drugieWlaczenie });
@@ -2213,7 +2222,15 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(cialo('daneStartu')).toContain('w.basicGrowthData');
     expect(ile(zrodlo, 'planWMiejscu(start.')).toBe(2);
     expect(ile(zrodlo, 'ustawWierszSpozycia(r.el, x.wartosci)')).toBe(1);
-    expect(ile(zrodlo, 'lustraWizyty({')).toBe(1);
+    // WK 4 (2026-12-12): drugie miejsce wywołania — zapis połączenia punktów (zapiszListeLaczenia), też synchronicznie
+    // w kroku zapisu listy, po tożsamości okna (ocenLaczenieOkna) i po zapisie listy.
+    expect(ile(zrodlo, 'lustraWizyty({')).toBe(2);
+    const zl = cialo('zapiszListeLaczenia');
+    expect(zl).not.toMatch(/\.then\(|await |setTimeout|Promise/);
+    expect(zl.indexOf('r = ocenLaczenieOkna(o)')).toBeGreaterThan(0);
+    expect(zl.indexOf('r = ocenLaczenieOkna(o)')).toBeLessThan(zl.indexOf('var wynik = z.A.zapisz(r.lista);'));
+    expect(zl.indexOf('var wynik = z.A.zapisz(r.lista);')).toBeLessThan(zl.indexOf('lustraWizyty({'));
+    expect(cialo('ocenLaczenieOkna')).toContain('var z = zal(), t = tozsamoscOkna(o);');
     const zw = cialo('zapiszKanalemWizyty');
     expect(zw).not.toMatch(/\.then\(|await |setTimeout|Promise/);
     expect(zw.indexOf('var tozsamosc = tozsamoscOkna(o);')).toBeGreaterThan(0);
@@ -2335,8 +2352,8 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(zamk).toContain('var bezPowrotu = (!maFokus() ||');
     expect(zamk).toContain('if (releaseBack) { try { releaseBack(); } catch (e) { /* host już zwolnił powrót */ } }');
     expect(zrodlo).not.toContain('zwolnienieNaWierzchu');
-    // Oba okna (rata 2 i rata 3) — jeden wpis historii: wpisHistorii.
-    expect(ile(zrodlo, 'o.releaseBack = wpisHistorii(o);')).toBe(2);
+    // Okna raty 2, raty 3 i „Połącz punkty leczenia” (WK 4) — jeden wpis historii: wpisHistorii.
+    expect(ile(zrodlo, 'o.releaseBack = wpisHistorii(o);')).toBe(3);
     expect(ile(zrodlo, 'registerBack(')).toBe(1);
     const kursor = cialo('kursorHistorii');
     expect(kursor).toContain('var s = w.frameElement ? w.parent.history.state : null;');
