@@ -37359,7 +37359,42 @@ Zapis przy otwartym okienku: przed 3 dotknięcia (zamknij okienko → ☰ → Za
 
 **Testy.** `tests/e2e/okienko-pacjenta-mobile.spec.mjs` (tylko odczyt i „Edytuj wizytę z …”, „Zakończ wizytę”; nowa wizyta z okienka, pusty szkic, zapis jednym dotknięciem, „Dokumenty”, pytanie przy zamykaniu karty; błąd zapisu z powodem i ponowny zapis; synchronizacja tylko offline; Lab: „Otwórz kartę pacjenta” i „Wróć do wizyty”). Dostosowane: `header-patient-status.spec.mjs` (okienko pacjenta zamiast kafla stanu), `wizyta-zmiana-pacjenta-mobile.spec.mjs`, `karta-po-odswiezeniu-mobile.spec.mjs`.
 
-**Poza zakresem.** Tuż po „Nowa wizyta” nagłówek przez krótką chwilę nie zna pacjenta (`getHeaderPatient()` zwraca `null`), więc dotknięcie pigułki w tym momencie pokazuje okienko ogólne. Tak było już przed zmianą; w pomiarze mierzono stan ustalony. Podobnie: przejście na inny panel (np. Lab) w ciągu ok. 0,25 s po „Wróć do wizyty” zostawia nagłówek bez pacjenta aż do powrotu na Start (pigułka „Zapisano”, okienko ogólne) — ten sam wynik na `audyt` 4ee0fbab2 ze starym okienkiem.
+**Poza zakresem.** Tuż po „Nowa wizyta” nagłówek przez krótką chwilę nie zna pacjenta (`getHeaderPatient()` zwraca `null`), więc dotknięcie pigułki w tym momencie pokazuje okienko ogólne. Tak było już przed zmianą; w pomiarze mierzono stan ustalony. Podobnie: przejście na inny panel (np. Lab) w ciągu ok. 0,25 s po „Wróć do wizyty” zostawia nagłówek bez pacjenta aż do powrotu na Start (pigułka „Zapisano”, okienko ogólne) — ten sam wynik na `audyt` 4ee0fbab2 ze starym okienkiem. Ten drugi przypadek naprawia P-NAGLOWEK-SZYBKI-POWROT (SW 1.1.749).
+
+## Nagłówek telefonu nie gubi pacjenta po szybkim przejściu między panelami (P-NAGLOWEK-SZYBKI-POWROT, SW 1.1.749, `vilda_home_patient.js` 15, `vilda_chrome.js` 408, 2026-12-12)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, kiedy nagłówek telefonu (pigułka i okienko „Pacjent i wizyta”) zna pacjenta otwartego na Starcie. Obliczenia, normy, treść wizyty, odczyt Karty pacjenta, zapis do sejfu i synchronizacja bez zmian. Nagłówek pokazuje te same dane co dotąd (imię, nazwisko, płeć, data urodzenia z profilu pacjenta) — tylko nie traci ich na chwilę, w której Start przywraca formularz.
+
+**Polecenie i decyzja właściciela (2026-12-12).** Objaw: w Gabinecie otwarta i zapisana nowa wizyta → Lab → „Wróć do wizyty” → w ciągu ok. 0,25 s znowu Lab. `VildaShell.getHeaderPatient()` zwraca `null` aż do powrotu na Start, pigułka pokazuje samo „Zapisano”, okienko jest ogólne („Status zapisu danych pacjenta”). Po odczekaniu ok. 2 s wszystko działa. To drugi przypadek z „Poza zakresem” w P-OKIENKO-PACJENTA-A. Właściciel przyjął pomiar przed/po i zdecydował: „wprowadzić poprawkę i zmienić to oczekiwanie w starym teście, a potem otworzyć szkic PR”.
+
+**Przyczyna.**
+
+1. Każdy powrót na Start (z dolnego menu albo przez „Wróć do wizyty”) przywraca formularz: najpierw synchronicznie (`restoreSharedStateImmediately`, zdarzenia `input`/`change` pól przy ustawionym `__vildaPersistRestoring`), potem asynchronicznie (`VildaDataImportExport.restore`, ok. 0,15 s, kończy `vilda:main-session-restored` i podbija licznik wczytań). Przez ten czas `ownerSnapshot()` w `vilda_home_patient.js` zwraca `null`.
+2. Pierwsze zdarzenie `input` z przywracania trafia do `checkOwner()`. Widok Karty przestaje być bieżący, więc `clearDecrypted()` usuwa go razem z `presentation` — imieniem i datą urodzenia, z których korzysta nagłówek (`VildaHomeGabinet.getHeaderPatient()` → `VildaHomePatient.getPatientPresentation(id)`). Podbity licznik wczytań i tak wymaga zbudowania widoku od nowa.
+3. Nowy widok czyta dane (badania, notatki, plany, profil) tylko przy widocznej ramce Startu (`pageVisible()`); `visibilitychange` wycofuje odczyt w toku. Przejście na Lab przed jego końcem zostawia bieżący widok **bez** `presentation` i nic nie wznawia odczytu, dopóki Start jest ukryty. Hipoteza z polecenia, że `current(view)` jest fałszywe, dotyczy tylko czasu przywracania; po nim widok jest bieżący, brakuje w nim tylko tożsamości.
+4. Pigułka na innym panelu słucha zdarzeń tylko widocznej ramki (`Ch_bindSaveSource`), więc nawet gdy Start już znał pacjenta, odświeżała się dopiero przy przypadkowym zdarzeniu (do ok. 2 s).
+
+Ten sam mechanizm (lustro formularza `__vildaLustroWpis`, gdy DocPro edytuje tego samego pacjenta) czyścił tożsamość w ukrytym Starcie w scenariuszu `header-patient-status.spec.mjs` („a delayed failure in the hidden Start…”). Na `audyt` 4ee0fbab2 przez ten sam brak „Zakończ wizytę” w okienku na Lab tylko wracało do wizyty (P-OKIENKO-PACJENTA-A, odstępstwo 4); od PR 1265 okienko poza kartą nie ma tego przycisku.
+
+**Zmiana.**
+
+- `vilda_home_patient.js`: gdy widok czyści się tylko dlatego, że przestał być bieżący (`refresh()`, `checkOwner()` → `clearDecrypted(true)`), moduł zachowuje samą tożsamość z poprzedniego widoku (`keptIdentity`: konto, pacjent, sejf, token sesji synchronizacji, `presentation`). `getPatientPresentation(id)` zwraca ją (`keptPresentation`) tylko wtedy, gdy bieżący widok jej nie ma, `ownerSnapshot()` jest ustalony (nie w trakcie przywracania — wtedy nadal `null`, jak dotąd) i wskazuje to samo konto i pacjenta, a sejf i sesja synchronizacji są te same (`assertSyncOperationSession`). Publikacja nowej tożsamości (`publishPresentation`), żądanie jej odczytu po zmianie profilu lub scaleniu z synchronizacji (`refreshPresentation`) oraz każde inne czyszczenie — zdarzenia cyklu życia (`vilda:patient-loaded` itd.), blokada sejfu, usunięcie pacjenta, `vilda:user-state-cleared` — usuwają zachowaną tożsamość (`clearDecrypted()` bez argumentu).
+- `vilda_chrome.js`: `Ch_bindHomeSource` — gdy widoczny jest inny panel niż Start, nagłówek słucha też zdarzeń ramki Startu (`vilda:persist-restored`, `vilda:main-session-restored`, `vilda:intake-restore-readiness`, `vilda:home-screen-changed`, `vilda:home-encounter-changed`, `vilda:patient-profile-presentation-ready`) i odświeża pigułkę (mikrozadanie i po 220 ms). Tylko odświeżenie prezentacji; nasłuch zdejmowany przy każdej zmianie ramki.
+- Bez zmian: `owns()` w `vilda_home_gabinet.js` (w czasie przywracania Gabinet celowo nie podaje stanu wizyty), odczyt Karty, zapis, synchronizacja.
+
+**Pomiar przed i po.** Playwright, iPhone (Chromium), fikcyjny pacjent „Antoni”, nowa wizyta z zapisaną masą ciała. Czas od przejścia na Lab do chwili, gdy `getHeaderPatient()` i pigułka znają pacjenta; przerwa w nagłówku = czas bez pacjenta w nagłówku po powrocie na Start. Wiersze 1–4 na `audyt` 4ee0fbab2 (przed PR 1265); nowy test powtórzony na a744ad20 (z PR 1265): bez poprawki oba przypadki padają, z poprawką przechodzą.
+
+| Scenariusz | Przed | Po |
+|---|---|---|
+| Lab tuż po „Wróć do wizyty” | pacjent znika na stałe (do powrotu na Start; >15 s) | API i pigułka znają pacjenta od razu (0 ms) |
+| Lab w trakcie powrotu (0–300 ms po „Wróć do wizyty”) | pacjent znika na stałe | API po 0–56 ms, pigułka razem z API |
+| Przerwa w nagłówku przy powrocie na Start z dolnego menu | 434–895 ms | 299–313 ms |
+| Przerwa w nagłówku po „Wróć do wizyty” | 470–492 ms | 292–295 ms |
+| Przerwa tuż po „Nowa wizyta” (a744ad20) | 7–8 klatek bez pacjenta w oknie ok. 0,3–0,8 s | 7–10 klatek w oknie ok. 0,3–1,1 s — bez zmian w granicach rozrzutu; to nie przywracanie formularza (w pustych klatkach żaden jego warunek nie był ustawiony), więc poprawka tej przerwy nie dotyczy |
+
+Pozostałe ok. 0,3 s przy powrocie na Start to samo przywracanie formularza, gdy Gabinet celowo nie podaje wizyty; poza zakresem.
+
+**Testy.** Nowy `tests/e2e/naglowek-szybki-powrot-mobile.spec.mjs`: (1) Lab natychmiast po `captureVisitReturn().open()` — `getHeaderPatient()` z pacjentem w trybie `new`, imię w pigułce, okienko „Pacjent i wizyta” z linią „Nowa wizyta DD.MM.RRRR · od GG:MM” i „Wróć do wizyty”; (2) Lab 100 ms po rozpoczęciu powrotu — API i pigułka znają pacjenta, pigułka najpóźniej 500 ms po API. Dostosowany `header-patient-status.spec.mjs` („a delayed failure in the hidden Start…”): nagłówek na DocPro zachowuje linię pacjenta („Niezapisane zmiany” pod „Antoni F. · … l.”), okienko jest okienkiem pacjenta („Otwórz kartę pacjenta”) i nie pokazuje spóźnionego błędu ukrytego Startu; pozostałe asercje bez zmian.
 
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
@@ -50367,7 +50402,7 @@ i jego warunki, `planyKursu` z wyłączoną decyzją, podpowiedź K5 5 tylko w k
 otwarciem; podpowiedź K5 5; telefon — krótkie teksty, przyczyny w jednej kolumnie, cele ≥ 44 px, bez przewijania
 w bok).
 
-## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, SW 1.1.749, `vilda_gh_punkty_karta.js` 17, `vilda_auth_ui.js` 613, `vilda_auth_ui.css` 102, 2026-12-12)
+## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, SW 1.1.750, `vilda_gh_punkty_karta.js` 17, `vilda_auth_ui.js` 613, `vilda_auth_ui.css` 102, 2026-12-12)
 
 **Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze O1–O4: „O 1–8 według rekomendacji”; plan:
 `docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela O 1–8”).** Uwaga z przeglądu do #1263: w izolowanym teście na
