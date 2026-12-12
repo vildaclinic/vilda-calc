@@ -725,6 +725,44 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
 - Przed wyłączeniem monitora odbiornik skoku `vilda:gh-jump` przechodzi do osobnego czytelnego pliku — korzysta z niego
   skok do monitora otyłości.
 - Z rozwiązań #1120 znika tylko część GH (patrz sekcja o #1120).
+- **Decyzje właściciela E5 1–16 (2026-12-12, makieta „Makieta GH etap 4c”, plansze E5-1 – E5-11; wszystkie według
+  rekomendacji wykonawcy):**
+  1. Kolejność: krok 5-0, potem 5a, potem 5b — każdy osobnym PR.
+  2. **Krok 5-0 — operacje na kursach**, przed 5a, z własną makietą przed kodem: unieważnienie całego wcześniejszego
+     kursu zamkniętego Zakończeniem (dziś Karta odmawia i Włączenia, i Zakończenia takiego kursu — „Taki kurs usuniesz
+     na razie w DocPro.”), połączenie dwóch kursów przy omyłkowym Zakończeniu (usunięcie Zakończenia i zmiana
+     następnego Włączenia na Kontynuację w jednym kroku) oraz dopisanie wcześniejszego zakończonego kursu (L 9).
+  3. **5a, DocPro tylko do odczytu:** belka „Leczenie hormonem wzrostu prowadzisz w Karcie pacjenta…” z przyciskiem
+     „Otwórz Kartę pacjenta”; lista punktów i wskaźniki widoczne; Włączenie, Kontynuacja, Zakończenie, Wsteczny
+     punkt, Edytuj i Usuń nieaktywne z dymkiem „Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.” — także
+     w samodzielnie otwartym `docpro.html` (zamyka R-10).
+  4. **5a, kalkulator DocPro** dalej liczy i kopiuje zalecenia; „Dodaj wizytę kontrolną do Terminarza” nieaktywne
+     z dymkiem wskazującym „Wydanie leku” › „Zaplanuj kontrolę” w Karcie.
+  5. **5a, pacjent bez punktów w otwartej wizycie:** kalkulator dawki w sekcji GH nad „Włącz leczenie z tej wizyty”
+     i „Kontynuuj leczenie z tej wizyty”; okno pierwszego punktu bierze program, preparat i dawkę z obliczenia.
+  6. **5a, Karta w oknie:** zakładka „Wydanie leku” tylko do odczytu — ostatnie obliczenie zapisane w wizycie (data
+     wizyty, masa), „Kopiuj zalecenia”, bez pól i bez „Zaplanuj kontrolę”; stopka „Dawkę obliczysz w Karcie pacjenta
+     w Gabinecie, w otwartej wizycie.”, bez „Przejdź do DocPro”.
+  7. **5a, Start, wiersz punktu GH:** „Zobacz w Karcie pacjenta” (Karta na „Punktach leczenia”, wiersz podświetlony);
+     etykieta bez „· poprawki w DocPro”.
+  8. **5a, Start, wiersz ręczny:** zamiast panelu „Nowy punkt leczenia GH z tego pomiaru” — „Dodaj punkt GH w Karcie
+     pacjenta”, które otwiera w Karcie „Dodaj punkt wsteczny” z tym pomiarem; bez otwartej wizyty nieaktywne
+     z dymkiem (R-01). Punkty powstają tylko w Karcie.
+  9. **5a, skoki** z Terminarza i Notatek do punktu GH otwierają Kartę na „Punktach leczenia” z podświetlonym
+     wierszem; gdy punktu nie ma — linia stanu „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo
+     unieważniony.” Odbiornik skoku dla otyłości przechodzi do osobnego pliku bez zmiany zachowania.
+  10. **5a, teksty** z tabeli E5-8 (dziewięć miejsc: stopka Karty w oknie, „Punkty leczenia”, okno punktu, „Analiza”,
+      Notatki, Start ×2, listy pacjentów ×2) — przyjęte w brzmieniu z makiety.
+  11. **5b, „Narzędzia kliniczne”:** kalkulator dawki GH bez pacjenta i bez zapisu (D2), masa wpisywana ręcznie,
+      ten sam silnik obliczeń co Karta, bez Terminarza.
+  12. **5b, DocPro:** w miejscu modułu GH karta-wskazówka z „Otwórz Kartę pacjenta” i „Kalkulator dawki (Narzędzia
+      kliniczne)” — do etapu 6.
+  13. **5b, dane:** przy wczytaniu kopii stary stan kalkulatora i monitora DocPro jest pomijany, punkty wczytują się
+      jak dziś; część GH przekazania #1120 znika.
+  14. **5b dopiero po 5a:** co najmniej 2 tygodnie pracy w gabinecie bez zgłoszeń braków w Karcie; wykonawca zaczyna
+      5b wyłącznie na słowo właściciela. 5a da się cofnąć jednym małym PR, 5b nie.
+  15. Testy stymulacyjne GH, OGTT, ACTH/TRH i ściąga kryteriów B.64 przy SGA zostają w DocPro bez zmian.
+  16. Telefon jak na planszy E5-10.
 
 ### Etap 6 — kolejne moduły
 
