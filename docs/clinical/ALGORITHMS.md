@@ -50454,8 +50454,11 @@ Użyj „Zapisz zmiany”.”).
 (`getPatientNote`), porównanie znacznika (punkt, wizyta, przyczyna, opis, pacjent) i `removeExistingPatientNote`
 z wersją odczytanej notatki — usuwa się tylko notatka zapisana w tej próbie, nie zmieniona od zapisu. Notatki już nie
 ma — liczy się jako usunięta. Usunięta notatka znika też ze „śladów” bloku punktów (`usunSlady`). Sejf zostawia po
-usuniętej notatce znacznik usunięcia, więc ponowienie zapisuje notatkę pod identyfikatorem z przyrostkiem `~p2` …
-`~p9` (`zapiszNotatkiProby`; znak `~` nie występuje w identyfikatorach wizyt i punktów). Notatka identyczna z już
+usuniętej notatce znacznik usunięcia, więc ponowienie zapisuje notatkę pod identyfikatorem z przyrostkiem `~p2`, `~p3`
+… — pierwszym bez znacznika (`zapiszNotatkiProby`; znak `~` nie występuje w identyfikatorach wizyt i punktów). Każdy
+znacznik to jedna wcześniejsza cofnięta próba, więc kolejna próba zawsze ma wolny identyfikator; limit 999 to tylko
+bezpiecznik na sejf, który zawsze zgłaszałby usunięcie (uwaga Codex w #1269: dawny limit `~p9` blokował dziesiątą
+próbę tego samego punktu w tej samej wizycie). Notatka identyczna z już
 zapisaną (ta sama przyczyna) — ta sama notatka, bez drugiego wpisu (`savePatientNoteOnce`, `reused`).
 
 **Teksty (O 2–3, `tekstPoCofnieciu`).**

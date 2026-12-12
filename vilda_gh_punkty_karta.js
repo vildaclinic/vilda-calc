@@ -1997,10 +1997,12 @@
   // Kolejność z decyzji D zostaje: najpierw notatki o unieważnieniu (ślad przyczyny), potem lista punktów. Gdy zapis się nie
   // uda (lista, kolejna notatka, odmowa po ponownej ocenie) — od razu usunięcie notatek zapisanych w tej próbie, żeby Notatki
   // i lista punktów mówiły to samo; odmowa mówi „Notatki bez zmian.” albo, gdy usunięcie też się nie uda, że notatka została.
-  var PRZEDROSTEK_LACZENIA = 'Nie połączono:', SPROBUJ_PONOWNIE = 'Spróbuj ponownie.', PROBY_ID_NOTATKI = 9;
+  var PRZEDROSTEK_LACZENIA = 'Nie połączono:', SPROBUJ_PONOWNIE = 'Spróbuj ponownie.', PROBY_ID_NOTATKI = 999;
   // Notatki o unieważnieniu jednej próby — po kolei, savePatientNoteOnce (ponowienie z tą samą przyczyną użyje notatki, która
   // została, bez drugiego wpisu; inna treść pod tym id — odmowa konflikt). Notatka usunięta przy cofnięciu wcześniejszej
-  // próby zostawia nagrobek pod swoim id (reason 'deleted') — wtedy to samo id z przyrostkiem „~p2”, „~p3”…
+  // próby zostawia nagrobek pod swoim id (reason 'deleted') — wtedy to samo id z przyrostkiem „~p2”, „~p3”… aż do wolnego id.
+  // Każdy nagrobek to jedna wcześniejsza cofnięta próba, więc przejście jest skończone samo z siebie; PROBY_ID_NOTATKI to tylko
+  // bezpiecznik na sejf, który zawsze odpowiadałby 'deleted' (uwaga Codex: dawny limit 9 blokował dziesiątą próbę w wizycie).
   // (odczytajUniewaznienie czyta znacznik, nie id; „~” nie występuje w id z idNotatkiUniewaznienia). Wynik: Promise →
   // { saved, conflict, zapisane } — zapisane: notatki tej próby (nowe i użyte ponownie) z id z sejfu, do cofnięcia.
   function zapiszNotatkiProby(K, notatki, czyAktualne) {

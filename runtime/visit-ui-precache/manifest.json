@@ -144,7 +144,7 @@
     },
     {
       "path": "vilda_gh_punkty_karta.js?v=17",
-      "sha256": "bf5d896940872fcda27af3eed633ae3d1684653ffb7a48ee1c51b2e7b8a2d132"
+      "sha256": "2d8aec5b23d0dc8de44d65a5d8761337841c27051c319e33643089e3b8075faa"
     },
     {
       "path": "vilda_gh_wydanie.js?v=1",
@@ -280,9 +280,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-662ecad55c28.json",
-    "sha256": "662ecad55c28a7f9b4913bf28119ed5eb1797ffa5279bbe7633ba4eb31b4092b",
-    "byteLength": 3479711
+    "path": "runtime/visit-ui-precache/precache-65c0a6869ef5.json",
+    "sha256": "65c0a6869ef5e06501ea0406be1d5c8248af817f97a269e5a27024fdcc88f0d8",
+    "byteLength": 3480004
   },
   "historicalPacks": [
     {

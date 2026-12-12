@@ -2923,6 +2923,22 @@ describe('O 1–4 (decyzje właściciela 2026-12-12) — notatki o unieważnieni
     });
   });
 
+  it('zapiszNotatkiProby: po dziewięciu cofniętych próbach (nagrobki od id do „~p9”) dziesiąta zapisuje pod „~p10” (uwaga Codex)', async () => {
+    const s = sejf(), n1 = M.notatkaUniewaznienia(UW[0], OMYL, K3);
+    await zSejfem(s, async (KK) => {
+      for (let i = 1; i <= 9; i += 1) {
+        const r = await M.zapiszNotatkiProby(KK, [n1], () => true);
+        expect(r.zapisane.map((x) => x.id)).toEqual([i < 2 ? n1.id : n1.id + '~p' + i]);
+        expect(await M.cofnijNotatki(KK, r.zapisane)).toBe(0);
+      }
+      expect(s.nagrobki.size).toBe(9);
+      const dziesiata = await M.zapiszNotatkiProby(KK, [n1], () => true);
+      expect(dziesiata).toMatchObject({ saved: true, conflict: false });
+      expect(dziesiata.zapisane.map((x) => x.id)).toEqual([n1.id + '~p10']);
+      expect(M.odczytajUniewaznienie(dziesiata.zapisane[0])).toMatchObject({ pointId: 'a', noteId: n1.id + '~p10' });
+    });
+  });
+
   it('cofnijNotatki: usuwa tylko notatki tej próby (znacznik), w tym samym sejfie; nieudane usunięcie — liczba notatek, które zostały', async () => {
     const n1 = M.notatkaUniewaznienia(UW[0], OMYL, K3), n2 = M.notatkaUniewaznienia(UW[1], OMYL, K3);
     const s = sejf();
