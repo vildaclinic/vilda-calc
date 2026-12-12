@@ -824,6 +824,12 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   została — zdanie „Notatka o unieważnieniu z tej próby też została w Notatkach.”; błąd zapisu listy w „Połącz punkty” i
   „Połącz kursy” zaczyna się teraz od „Nie połączono:” (dotąd „Nie zapisano punktu leczenia:” w „Połącz punkty” i „Nie
   unieważniono:” w „Połącz kursy”).
+- **Wykonanie 5-0 C (2026-12-12):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-KURS-WCZESNIEJSZY. Zgodnie z makietą
+  K5-5 i K5-6; teksty wykonawcy i różnice do odbioru (plansze wykonania C): odmowa przy obecnym leczeniu bez Włączenia;
+  dopisek zasady „i nie może zachodzić na inne kursy” przy dwóch i więcej kursach; tekst błędu zapisu wizyty; komunikat
+  pod dawkami po zmianie preparatu na inny schemat dawkowania; krótsze etykiety dawki („Dawka (mg/dobę)”); przycisk
+  „Wybierz z historii pomiarów” na telefonie pod nagłówkiem sekcji; bez ostrzeżenia o dawce poza zakresem; puste miesiące
+  liczone jako 0 (jak w oknie punktu wstecznego).
 
 ### Etap 6 — kolejne moduły
 

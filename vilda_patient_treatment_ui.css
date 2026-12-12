@@ -1295,6 +1295,11 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-field :is(input, select)[aria
 .vpt-ghp-dialog .vpt-ghp-done > svg { flex: none; }
 .vpt-ghp-dialog .vpt-ghp-zfoot { flex-wrap: nowrap; align-items: center; padding-top: var(--space-14px); border-top: var(--border-hairline) solid var(--line); }
 .vpt-ghp-dialog .vpt-ghp-zfoot[hidden] { display: none; }
+/* Krok 5-0, C (makieta K5-5): okno „Dodaj wcześniejszy kurs leczenia” — dwie sekcje pomiaru z dawką (pięć pól w wierszu),
+ * zasada kursu pod polami; odnośnik do okna w „Dodaj punkt wsteczny” — tekst z przyciskiem tekstowym w jednym akapicie. */
+.vpt-ghp-dialog .vpt-ghp-kurs-dawka[hidden] { display: none; }
+.vpt-ghp-dialog .vpt-ghp-kurs-pomiar + .vpt-ghp-sect { margin-top: var(--space-6px); }
+.vpt-ghp-dialog .vpt-ghp-kurs-link > .vpt-ghp-textbtn { display: inline; min-height: 0; padding: 0; vertical-align: baseline; text-align: left; }
 .vpt-ghp-dialog .vpt-ghp-foot-note { flex: 1 1 auto; min-width: 0; margin: 0 auto 0 0; color: var(--vpt-muted); font-size: 14px; line-height: 1.45; }
 .vpt-ghp-dialog .vpt-ghp-delete + .vpt-ghp-foot-note { margin-left: var(--space-8px); }
 /* R10:112: „Usuń punkt” po lewej, „Anuluj” od prawej (margin-left: auto). */
@@ -1579,6 +1584,11 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vpt-ghp-dialog .vpt-ghp-done { margin: 0 var(--vpt-ghp-inset) var(--space-10px); font-size: 14px; }
   .vpt-ghp-dialog .vpt-ghp-zfoot > :is(.vpt-ghp-foot-note:not(.vpt-ghp-delete-why), .vpt-ghp-foot-close) { display: none; }
   .vpt-ghp-dialog .vpt-ghp-zfoot > :is(.vpt-ghp-delete, .vpt-ghp-delete-why) { grid-column: 1 / -1; justify-self: start; margin: 0; }
+  /* Krok 5-0, C (makieta K5-6): w oknie wcześniejszego kursu nagłówki sekcji zostają (Włączenie i Zakończenie mają te same
+   * pola) — nagłówek w pierwszej linii, „Wybierz z historii pomiarów” pod nim; „Zapisz kurs” na całą szerokość. */
+  .vpt-ghp-dialog[data-gh-point-dialog="kurs-wcz"] .vpt-ghp-sect { flex-wrap: wrap; row-gap: 0; }
+  .vpt-ghp-dialog[data-gh-point-dialog="kurs-wcz"] .vpt-ghp-sect > h3 { display: block; flex: 1 1 100%; }
+  .vpt-ghp-dialog[data-gh-point-dialog="kurs-wcz"] .vpt-ghp-zfoot > .vpt-primary { grid-column: 1 / -1; }
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-zfoot .vpt-ghp-save-next { padding: 0 var(--space-6px) !important; font-size: 15px; }
   html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-dfoot .vpt-button.vpt-ghp-foot-cancel { margin-left: 0; }
   /* Cele dotyku ≥ 44 px na telefonie (jak „+ Wynik IGF‑1” raty 2); R12:59 rysuje „Wybierz z historii pomiarów” w 32 px —
