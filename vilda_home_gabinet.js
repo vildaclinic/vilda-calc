@@ -120,7 +120,25 @@
       draft: visit.mode === 'new' && !visit.snapshotId, openedAtISO: open ? visit.openedAtISO : null,
       parked: open && !!registration, busy: !!visit.busy || selecting,
       finishReason: open ? w.VildaHomeEncounter.manualSaveReason(id) || '' : '',
-      finish: () => finishOpenVisit(id)});
+      finish: () => finishOpenVisit(id), cardActions: () => headerCardActions(id), runCardAction: kind => runHeaderCardAction(id, kind)});
+  }
+  // P-OKIENKO-PACJENTA-A (decyzja właściciela 2026-12-12): the phone header popover offers
+  // the displayed chart's own actions. It only describes them here and runs the same paths
+  // as the chart header's „Nowa wizyta”, „Opcje › Edytuj wizytę” and „Zamknij kartę pacjenta”.
+  function headerCardActions(id) {
+    const shown = capturePatientScreen(id)() && !!header && !header.hidden && !registration && !isRapidIntake();
+    const actions = shown ? visitActions(id) : null;
+    const close = shown && !selecting && [...header.querySelectorAll('[data-close-patient-menu]')].some(node => !node.disabled);
+    return Object.freeze({onCard: shown, start: !!actions?.start.enabled,
+      edit: actions?.edit.enabled ? actions.edit.label : '', close});
+  }
+  function runHeaderCardAction(id, kind) {
+    const now = headerCardActions(id);
+    if (!now.onCard) return Promise.resolve(false);
+    if (kind === 'start' && now.start) return runVisitAction(id, 'start');
+    if (kind === 'edit' && now.edit) return runVisitAction(id, 'edit');
+    if (kind === 'close' && now.close) return Promise.resolve(requestPatientClose(header.querySelector('[data-visit-actions]')));
+    return Promise.resolve(false);
   }
   // „Zakończ wizytę” from the header popover (decision B) runs the visit's own
   // Finish action on its own screen, as if the clinician pressed it there.
