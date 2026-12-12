@@ -1383,7 +1383,7 @@ function nt(element,trigger){
   Cm_cancelFocus();
   if(Cm_drawer&&Cm_drawer.element===element){Cm_focusFirst(Cm_drawer);return}
   if(Cm_drawer)ee(Cm_drawer.element,{reason:"handoff"});
-  if(element.__vildaCloseTimer){clearTimeout(element.__vildaCloseTimer);element.__vildaCloseTimer=null}
+  Cm_drawerLeaveStop(element);
   Qdm(element);element.hidden=false;element.setAttribute("aria-hidden","false");
   o.body.classList.add("chrome-drawer-open");B(element);
   var panel=element.querySelector('[role="dialog"]')||element;
@@ -1399,6 +1399,39 @@ function nt(element,trigger){
     state.observer=new r.MutationObserver(function(){Cm_background(state)});state.observer.observe(o.body,{childList:true,subtree:true});
   }
 }
+/* P-MENU-WYJSCIE (decyzja wlasciciela 2026-12-12): menu chowa sie tym samym ruchem, ktorym sie pokazuje.
+   Stan (aria-hidden, fokus, inert tla) zmienia sie od razu; tylko obraz wyjezdza, a [hidden] przychodzi po
+   animacji. Bez animacji (reduced motion, brak Web Animations) albo przy niedokonczonym wejsciu menu znika od razu. */
+function Cm_drawerParts(element){
+  return [element.querySelector(".chrome-drawer-panel"),element.querySelector(".chrome-drawer-backdrop")].filter(Boolean);
+}
+function Cm_drawerLeave(element){
+  try{
+    var parts=Cm_drawerParts(element);if(!parts.length)return false;
+    for(var index=0;index<parts.length;index++){
+      if(typeof parts[index].getAnimations!=="function")return false;
+      if(parts[index].getAnimations().some(function(animation){return animation.playState!=="finished"}))return false;
+    }
+    return true;
+  }catch{return false}
+}
+function Cm_drawerLeaveStart(element){
+  element.classList.add("is-closing");
+  var animations=[];
+  try{Cm_drawerParts(element).forEach(function(part){animations=animations.concat(part.getAnimations())})}catch{animations=[]}
+  var token={};element.__vildaLeaving=token;
+  function done(){
+    if(element.__vildaLeaving!==token)return;
+    Cm_drawerLeaveStop(element);element.hidden=true;
+  }
+  if(!animations.length){done();return}
+  element.__vildaCloseTimer=setTimeout(done,1000);
+  Promise.all(animations.map(function(animation){return animation.finished})).then(done,done);
+}
+function Cm_drawerLeaveStop(element){
+  if(element.__vildaCloseTimer){clearTimeout(element.__vildaCloseTimer);element.__vildaCloseTimer=null}
+  if(element.__vildaLeaving){element.__vildaLeaving=null;if(element.classList)element.classList.remove("is-closing")}
+}
 function ee(element,options){
   Cm_openMenuPatient.sequence=(Cm_openMenuPatient.sequence||0)+1;
   if(typeof Cm_openMenuPatient.cancelPending==="function")Cm_openMenuPatient.cancelPending();
@@ -1408,11 +1441,13 @@ function ee(element,options){
   if(state){Cm_drawer=null;Cm_release(state)}
   if(O&&h&&element.contains(h))te();
   if(M&&element.contains(M)){if(typeof M.__vildaTipCleanup==="function")M.__vildaTipCleanup();M.remove();M=null}
-  if(element.__vildaCloseTimer){clearTimeout(element.__vildaCloseTimer);element.__vildaCloseTimer=null}
+  Cm_drawerLeaveStop(element);
   var active=o.activeElement;
   if(active&&element.contains(active)&&typeof active.blur==="function")active.blur();
   var panel=state&&state.panel||element.querySelector('[role="dialog"]');if(panel)panel.removeAttribute("aria-modal");
-  element.setAttribute("aria-hidden","true");element.hidden=true;o.body.classList.remove("chrome-drawer-open");
+  var leaving=opened&&Cm_drawerLeave(element);
+  element.setAttribute("aria-hidden","true");if(!leaving)element.hidden=true;o.body.classList.remove("chrome-drawer-open");
+  if(leaving)Cm_drawerLeaveStart(element);
   var button=state&&state.button||o.querySelector("[data-vilda-chrome-menu-btn]");if(button)button.setAttribute("aria-expanded","false");
   if(state&&reason==="dismiss"&&state.trigger&&state.trigger.isConnected)Cm_focus(state.trigger);
   return opened;
@@ -1605,7 +1640,7 @@ function at(){
   var actions=patient&&h.querySelector("[data-vsp-actions]");
   if(actions)actions.addEventListener("click",function(event){var button=event.target.closest?.("[data-vsp-action]");if(!button||!actions.contains(button))return;event.stopPropagation();Ch_runPatientAction(button)});
   h.hidden=false;le();if(typeof r.requestAnimationFrame==="function")r.requestAnimationFrame(function(){if(h&&!h.hidden)h.classList.add("is-visible")});else h.classList.add("is-visible");
-  O=true;var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","true");Ch_refreshSaveState();
+  O=true;Ch_watchOutside();var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","true");Ch_refreshSaveState();
   var first=card||actions&&actions.querySelector("[data-vsp-action]:not([disabled])");
   if(first)first.focus({preventScroll:true});else h.focus({preventScroll:true});
   Ch_offerUnboundCard();
@@ -1660,7 +1695,29 @@ function Cm_openUnboundCard(patientId,opener){
   if(ui&&typeof ui.showPatientCard==="function"&&(typeof ui.isBootReady!=="function"||ui.isBootReady())){Cm_closeDrawer({reason:"handoff"});ui.showPatientCard(patientId);return true}
   F(opener,Cm_unavailable);return false;
 }
+/* P-OKIENKO-POZA (decyzja wlasciciela 2026-12-12): dotkniecie poza okienkiem zamyka je takze wtedy,
+   gdy trafia w tresc panelu (ramka tej samej domeny), a nie tylko w naglowek powloki. */
+var Ch_outsideDocs=[];
+function Ch_outsideTap(){if(O)te()}
+function Ch_watchOutside(){
+  Ch_unwatchOutside();
+  var seen=[];
+  (function collect(doc,depth){
+    var frames;try{frames=doc.querySelectorAll("iframe")}catch{return}
+    for(var index=0;index<frames.length;index++){
+      var inner=null;try{inner=frames[index].contentDocument}catch{}
+      if(!inner||seen.indexOf(inner)>=0)continue;
+      seen.push(inner);if(depth<2)collect(inner,depth+1);
+    }
+  })(o,0);
+  seen.forEach(function(doc){try{doc.addEventListener("pointerdown",Ch_outsideTap,true);Ch_outsideDocs.push(doc)}catch{}});
+}
+function Ch_unwatchOutside(){
+  Ch_outsideDocs.forEach(function(doc){try{doc.removeEventListener("pointerdown",Ch_outsideTap,true)}catch{}});
+  Ch_outsideDocs=[];
+}
 function te(){
+  Ch_unwatchOutside();
   if(!h)return;h.classList.remove("is-visible");O=false;var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","false");Ch_refreshSaveState();
   setTimeout(function(){if(h&&!O)h.hidden=true},180);
 }function _e(){var presentation=Cm_navigationPresentation();if(presentation&&presentation.loading)return;O?te():it()}function _(){var e=o.getElementById("vildaUserChip");if(e){var t=o.getElementById("vildaUserValue"),a=o.getElementById("vildaUserAvatar"),n=o.getElementById("vildaUserAction");if(!(!t||!a||!n)){var s=r.VildaVault,i=r.VildaGuestMode===!0,d=s&&typeof s.getCurrentUser=="function"?s.getCurrentUser():null;if(!d&&!i&&!D&&$()){var c=!0;try{var u=r.VildaSession;u&&typeof u.hasSessionKey=="function"&&(c=!!u.hasSessionKey())}catch{}if(c){Ge();return}}(d||i)&&(D=!0),e.classList.remove("is-loading");var l;d&&!i?(e.classList.remove("is-guest"),e.classList.add("is-logged-in"),l=d.label||"U\u017Cytkownik",Q({accountLabel:l}),t.textContent=l,a.textContent=J(l),t.setAttribute("role","link"),t.setAttribute("tabindex","0"),t.setAttribute("title","Przejd\u017A do ustawie\u0144 konta"),a.removeAttribute("aria-hidden"),a.setAttribute("role","link"),a.setAttribute("tabindex","0"),a.setAttribute("aria-label",t.getAttribute("title")),n.title="Wyloguj si\u0119",n.setAttribute("aria-label","Wyloguj si\u0119"),n.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>'):(e.classList.remove("is-logged-in"),e.classList.add("is-guest"),oe(),t.textContent=i?"Tryb go\u015Bcia":"Niezalogowany",t.removeAttribute("role"),t.removeAttribute("tabindex"),t.removeAttribute("title"),a.setAttribute("aria-hidden","true"),a.removeAttribute("role"),a.removeAttribute("tabindex"),a.removeAttribute("aria-label"),a.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>',n.title="Zaloguj si\u0119",n.setAttribute("aria-label","Zaloguj si\u0119"),n.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>'),B(e),st(d,i,l);var v=!!(d&&!i);ot(v)}}}function ot(e){try{r.sessionStorage&&r.sessionStorage.setItem(be,e?"1":"0")}catch{}for(var t=o.querySelectorAll('[data-auth-only="true"]'),a=0;a<t.length;a++){var n=t[a];n.style.display=e?"":"none"}}function st(user,guest,label){
