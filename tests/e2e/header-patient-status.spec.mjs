@@ -65,12 +65,18 @@ async function expectStable(page, baseline) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
 }
 
-async function expectPopover(page, title) {
+// P-OKIENKO-PACJENTA-A (decyzja właściciela 2026-12-12): with a chart open, the phone popover does not
+// repeat the pill's save state. Its primary action names the next step instead.
+async function expectPopover(page, title, { patientAction } = {}) {
   const status = page.locator(STATUS);
   await status.click();
   const popover = page.locator('.vilda-save-popover');
   await expect(popover).toBeVisible();
-  await expect(popover.locator('.vsp-hero-title')).toHaveText(title);
+  if (patientAction) {
+    await expect(popover).toHaveClass(/\bvsp-patient\b/);
+    await expect(popover.locator('.vsp-hero-title')).toHaveCount(0);
+    await expect(popover.locator('.vsp-main-btn')).toHaveText(patientAction);
+  } else await expect(popover.locator('.vsp-hero-title')).toHaveText(title);
   await expect(status).toHaveAttribute('aria-expanded', 'true');
   expect(await popover.evaluate(node => {
     const r = node.getBoundingClientRect();
@@ -169,7 +175,7 @@ test('Gabinet PRO: nagłówek Analizy wskazuje zapisaną wizytę i niezapisaną 
   await frame.locator('#height').fill('159');
   await frame.locator('#height').blur();
   await expectState(page, 'dirty', true, true);
-  await expectPopover(page, 'Niezapisane zmiany');
+  await expectPopover(page, 'Niezapisane zmiany', { patientAction: 'Zapisz zmiany' });
   await page.setViewportSize({ width: 1280, height: 900 });
   await expectState(page, 'dirty', false, true);
   await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
@@ -219,7 +225,8 @@ test('Gabinet PRO shell: a delayed failure in the hidden Start cannot overwrite 
 test('guest shell: Save and Documents keep one line inside 44px actions with fallback fonts', async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 1000 });
   const blockedFonts = [];
-  await page.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com)\//, route => {
+  // Inter ships locally since #1218 (inter-font.css embeds the font); external hosts stay blocked too.
+  await page.route(/^https:\/\/(?:fonts\.googleapis\.com|fonts\.gstatic\.com)\/|\/inter-font\.css(?:[?#]|$)/, route => {
     blockedFonts.push(route.request().url());
     return route.abort();
   });
@@ -235,7 +242,7 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
   await owner.waitForFunction(() => window.VildaGuestMode === true
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.evaluate(() => document.fonts.ready);
-  expect(blockedFonts.length, 'external font stylesheets are unavailable in this real guest session').toBeGreaterThan(0);
+  expect(blockedFonts.length, 'the web font stylesheet is unavailable in this real guest session').toBeGreaterThan(0);
 
   const menu = page.locator('aside.sidebar-v2 .sidebar-inner');
   await expect(menu).toBeVisible();

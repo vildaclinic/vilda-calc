@@ -2394,43 +2394,63 @@
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn.is-primary|background#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-main-btn|-webkit-backdrop-filter#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn.is-primary|border-color#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-main-btn|backdrop-filter#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn.is-primary|color#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-main-btn|background#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn|-webkit-backdrop-filter#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-main-btn|border-radius#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn|backdrop-filter#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-main-btn|border#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn|background#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-main-btn|box-shadow#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn|border-radius#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-main-btn|color#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn|border#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|-webkit-backdrop-filter#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn|box-shadow#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|backdrop-filter#0|część#0",
    "powod": "kaskada"
   },
   {
-   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-visit-btn|color#0|część#0",
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|background#0|część#0",
+   "powod": "kaskada"
+  },
+  {
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|border-radius#0|część#0",
+   "powod": "kaskada"
+  },
+  {
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|border-top#0|część#0",
+   "powod": "kaskada"
+  },
+  {
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|border#0|część#0",
+   "powod": "kaskada"
+  },
+  {
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|box-shadow#0|część#0",
+   "powod": "kaskada"
+  },
+  {
+   "klucz": "vilda_chrome.css||.liquid-ios26 .vilda-save-popover .vsp-row-btn|color#0|część#0",
    "powod": "kaskada"
   }
  ]
