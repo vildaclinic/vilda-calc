@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.752';
+const SW_VERSION = '1.1.753';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2233,6 +2233,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_encounter.js?v=19',
   '/vilda_home_encounter.js?v=20',
   '/vilda_home_encounter.js?v=21',
+  '/vilda_home_encounter.js?v=22',
   '/vilda_home_gabinet.js?v=1',
   '/vilda_home_gabinet.js?v=2',
   '/vilda_home_gabinet.js?v=3',
@@ -8622,8 +8623,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-ddee8f4430ce.json",
-  "sha256": "ddee8f4430ce4c6706d6efdde504ff8b8b3ab9f2f3774e6209216610267cde1a",
+  "url": "/runtime/visit-ui-precache/precache-ba981eede8b6.json",
+  "sha256": "ba981eede8b6b00329f8b34c40cba9b88c8feaa32c209b6225cb4bb52c3981cf",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -8834,8 +8835,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "2952afa5c0155fbba5bee53274ebbb7d9b8b39f3c3ac4d7c93c66b85d37f5716"
     },
     {
-      "url": "/vilda_home_encounter.js?v=21",
-      "sha256": "d00f9839f538d901109f06e4f8bc4f9001b996eeb462d5adba9eae94e8458b9e"
+      "url": "/vilda_home_encounter.js?v=22",
+      "sha256": "bbd6a9fe56dd20c16fc4ed6e5b7926903fb8e74363e8b04e19af860d50742d2d"
     },
     {
       "url": "/vilda_home_gabinet.js?v=44",
