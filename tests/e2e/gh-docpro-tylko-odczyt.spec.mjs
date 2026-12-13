@@ -359,7 +359,8 @@ test('Karta: pacjent bez punktów — kalkulator nad przyciskami pierwszego punk
   await expect(okno.getByLabel('Program', { exact: true })).toHaveValue('SNP');
   await expect(okno.getByLabel('Preparat', { exact: true })).toHaveValue('Omnitrope 10 mg');
   await expect(okno.getByLabel('Dawka podawana (mg/dobę)')).toHaveValue(/^1([.,]0)?$/);
-  await expect(okno).toContainText(/Zapiszesz od razu:\s*Włączenie leczenia, 12 l\. 5 mies\., Omnitrope 10 mg 1,0 mg\/d/);
+  // Podsumowanie ma wersję długą i krótką (telefon) — porównanie tekstu widocznego.
+  await expect(okno).toContainText(/Zapiszesz od razu:\s*Włączenie leczenia, 12 l\. 5 mies\., Omnitrope 10 mg 1,0 mg\/d/, { useInnerText: true });
 });
 
 test('Karta w oknie: „Wydanie leku” tylko do odczytu — ostatnie obliczenie z wizyty, bez „Przejdź do DocPro”', async ({ page }) => {
