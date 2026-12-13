@@ -4,7 +4,9 @@ import { expect, test } from '../support/test-czas.mjs';
 // GH otwartą w DocPro — razem z nakładką „Edytujesz punkt leczenia” (w body, poza kartą GH, którą chowa przy tym
 // P-TOZSAMOSC-RAMEK). Wcześniej nakładka zostawała otwarta nad DocPro nowego pacjenta. Bez zmiany listy punktów.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH w DocPro jest tylko do odczytu; test sprawdza logikę edycji punktu w monitorze (droga
+// cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhEdycjaPacjent!26';
 const PUNKT = {

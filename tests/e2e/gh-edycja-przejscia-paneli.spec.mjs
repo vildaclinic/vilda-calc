@@ -5,7 +5,9 @@ import { expect, test } from '../support/test-czas.mjs';
 // znaczniku edycja trwa tylko, gdy edytowany punkt na liście jest taki sam jak przy otwarciu — ten test pilnuje, żeby
 // przejścia paneli (mostek na Start, odtworzenie sesji w DocPro) nie zmieniały punktu i nie kończyły edycji.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH w DocPro jest tylko do odczytu; test sprawdza logikę dodania i edycji punktu w monitorze
+// (droga cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhEdycjaPrzejscia!26';
 const PO_PRZEJSCIU_MS = 2600; // panel docelowy odtwarza wspólny stan i sesję główną po przełączeniu

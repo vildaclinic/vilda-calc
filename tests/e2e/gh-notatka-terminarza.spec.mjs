@@ -9,7 +9,10 @@ import { expect, test } from '../support/test-czas.mjs';
 // i okno identyczne co do znaku. Dzień jest ustalony (tests/support/czas.mjs, 17.06.2026), więc daty też.
 // Zapis przechwytujemy w stronie: nie zapisujemy wpisów w sejfie. Dane wyłącznie FIKCYJNE; własne konto sejfu
 // w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Dodaj wizytę kontrolną do Terminarza” w karcie GH DocPro jest nieaktywne,
+// a „Włączenie leczenia” w monitorze nic nie zmienia. Ten plik sprawdza wpis kontrolny z karty DocPro (i w N2 dodaje punkt
+// w monitorze), więc działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs).
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhNotatka!2026';
 const WZORZEC = new URL('../fixtures/gh-notatka-terminarza-wzorzec.json', import.meta.url);
