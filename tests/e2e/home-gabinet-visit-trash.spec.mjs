@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { cardHeaderCompact, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', actionTimeout: 20_000, contextOptions: { reducedMotion: 'reduce' } });
 test.setTimeout(180_000);
@@ -24,7 +25,12 @@ async function editVisit(frame, visitId) {
   await history.locator(`.vhs-list button[data-visit-id="${visitId}"]`).click();
   const detail = frame.locator('#vhomeVisitDetail');
   await detail.getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
-  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeEnabled({ timeout: 15_000 });
+  // P-NAGLOWKI-TELEFON-A: a phone shows the open visit's actions in the header pill's popover.
+  if (await cardHeaderCompact(frame)) await frame.waitForFunction(() => {
+    const id = sessionStorage.getItem('vildaCurrentPatientId'), state = id && window.VildaHomeEncounter.state(id);
+    return state?.mode === 'edit' && !state.busy;
+  }, null, { timeout: 15_000 });
+  else await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeEnabled({ timeout: 15_000 });
 }
 
 async function openTrashConfirmation(frame) {
@@ -43,7 +49,10 @@ async function restoreVisit(frame, expectedDate) {
   await expect(trash).toContainText(expectedDate);
   await trash.getByRole('button', { name: 'Przywróć wizytę', exact: true }).click();
   await expect(trash).toBeHidden();
-  await expect(header.getByRole('button', { name: 'Nowa wizyta', exact: true })).toBeEnabled({ timeout: 15_000 });
+  // P-NAGLOWKI-TELEFON-A: the same header button, hidden on a phone where the pill's popover runs it.
+  const visitButton = header.locator('[data-home-encounter]');
+  await expect(visitButton).toHaveText('Nowa wizyta', { timeout: 15_000 });
+  await expect(visitButton).toBeEnabled({ timeout: 15_000 });
 }
 
 function activeVisits(frame, patientId) {
@@ -172,17 +181,19 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   await expect(patientCard).toContainText('Brak zapisanych wizyt.');
   await patientCard.getByRole('combobox', { name: 'Sekcja karty' }).selectOption({ label: 'Notatki' });
   await expect(patientCard).toContainText(note);
-  const start = header.getByRole('button', { name: 'Nowa wizyta', exact: true });
-  await expect(start).toBeEnabled();
+  // P-NAGLOWKI-TELEFON-A: at 390 px the header's visit button is hidden; the pill's popover runs it.
+  const visitButton = header.locator('[data-home-encounter]');
+  await expect(visitButton).toHaveText('Nowa wizyta');
+  await expect(visitButton).toBeEnabled();
   const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
   await analysis.click();
   await expect(frame.locator('#weight')).toHaveValue('');
   await expect(frame.locator('#height')).toHaveValue('');
   await expect(frame.locator('#vhomeVisitComparison [data-comparison-metric]')).toHaveCount(0);
-  await start.click();
-  const finish = header.getByRole('button', { name: 'Zakończ wizytę', exact: true });
-  await expect(finish).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
-  await expect(finish).toBeDisabled();
+  await runCardAction(frame, 'start');
+  await expect(visitButton).toHaveText('Zakończ wizytę');
+  await expect(visitButton).toHaveAttribute('title', 'Uzupełnij dane nowej wizyty przed zapisem.');
+  await expect(visitButton).toBeDisabled();
   const draftId = await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.b);
   expect(draftId).toBeTruthy();
   expect(draftId).not.toBe(all[0].id);
@@ -202,9 +213,10 @@ test('trashing the sole visit leaves the patient available for a new consultatio
   await expectNoTrashAction(header);
   await analysis.click();
   await frame.locator('#height').fill('151');
-  await expect(finish).toBeEnabled();
-  await finish.click();
-  await expect(start).toBeEnabled({ timeout: 15_000 });
+  await expect(visitButton).toBeEnabled();
+  await runCardAction(frame, 'finish');
+  await expect(visitButton).toHaveText('Nowa wizyta', { timeout: 15_000 });
+  await expect(visitButton).toBeEnabled();
   const fresh = await activeVisits(frame, ids.b);
   expect(fresh).toHaveLength(1);
   expect(fresh[0]).toMatchObject({ id: draftId, weight: null, height: 151 });

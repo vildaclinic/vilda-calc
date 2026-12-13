@@ -21,6 +21,10 @@ async function prepare(page, { shell = false } = {}) {
   const consent = page.locator('#consent-decline');
   if (await consent.isVisible()) await consent.click();
   await loadPatient(created.frame, created.ids.a, 'restore', { clear: true });
+  // P-NAGLOWKI-TELEFON-A: the last click of loadPatient (the pinned Analiza tab)
+  // leaves the test pointer where the phone drawer later shows Dokumenty. A
+  // finger leaves no hover behind, and the drawer here is opened from the keyboard.
+  await page.mouse.move(0, 0);
   await page.evaluate(() => document.fonts.ready);
   return created;
 }

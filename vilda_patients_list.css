@@ -149,6 +149,7 @@ html:not(.vilda-workspace-trail-device) .pt-directory-trail .pt-home-compact { d
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-sortpill { width: 100%; min-height: 52px; height: 52px; justify-content: space-between; font-size: 16px !important; font-weight: 400 !important; }
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-sortpill .sl { min-width: 0; white-space: normal; text-align: left; line-height: 1.2; }
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-sortpill .pt-icon { width: 14px; height: 14px; flex-basis: 14px; }
+.vilda-auth-root .vilda-patients2.vilda-patient-database :is(.pt-sort-icon, .pt-viewseg .pt-icon) { display: none; }
 .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-sortmenu {
   position: absolute; right: 0; top: calc(100% + 6px); z-index: 12; min-width: 225px;
   padding: var(--space-6px); background: var(--pt-paper, white); border: var(--border-hairline) solid var(--pt-line, #d5e3e7); border-radius: var(--radius-8);
@@ -526,6 +527,51 @@ html.vilda-phone-landscape .vilda-auth-root .vilda-patients2.vilda-patient-datab
   .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-add { font-size: 16px !important; padding: 7px var(--space-8px) !important; }
   .vilda-patients-list-picker .pl-tile { gap: var(--space-8px); }
   .vilda-patients-list-picker .pl-tile > .pt-icon:first-child { display: none; }
+}
+/* P-NAGLOWKI-TELEFON-A (decyzja właściciela 2026-12-12): a phone header in two rows, so the
+ * list gets the screen. Row 1: back, title, the other view (Statystyki or Lista) and Dodaj.
+ * Row 2: search, sorting and Listy as icons. The „Wszyscy / Z bazy / Spoza bazy” buttons and
+ * the counts line are gone (the split is going away); „N osób” stays under the list, and the
+ * „Wyświetlono” line stays for screen readers only. */
+@media (max-width: 699px) {
+  .vilda-auth-root:is(.vilda-auth-database, :has(.vilda-patient-database)) > .vilda-auth-overlay { padding-top: var(--space-12px) !important; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-head {
+    display: grid; grid-template-columns: auto minmax(0, 1fr); grid-template-areas: "home row" "tools tools";
+    align-items: center; gap: var(--space-8px) var(--space-6px); margin-bottom: var(--space-10px);
+  }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-title-row { grid-area: row; flex-wrap: nowrap; align-items: center; gap: var(--space-6px); min-width: 0; margin: 0; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-titles { flex: 1 1 auto; min-width: 0; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-toolbar { grid-area: tools; display: flex; align-items: center; gap: var(--space-6px); margin: 0; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-search { flex: 1 1 auto; order: 0; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-sortwrap { flex: 0 0 auto; order: 1; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-lists-trigger { order: 2; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database :is(.pt-total, .pt-seg) { display: none !important; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database :is(.pt-count, .pt-view-label, .pt-sortpill .sl, .pt-lists-trigger > span:not(.pt-icon)) {
+    position: absolute !important; width: 1px; height: 1px; margin: 0; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  html:not(.vilda-workspace-trail-device) .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-head .pt-home {
+    grid-area: home; justify-content: center; width: 40px !important; min-height: 44px; margin: 0; font-size: 0 !important;
+  }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-head .pt-home .pt-icon { width: 22px; height: 22px; flex-basis: 22px; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .vilda-auth-title {
+    min-width: 0; margin: 0 !important; overflow: hidden; font-size: 19px !important; letter-spacing: -.3px;
+    text-overflow: ellipsis; white-space: nowrap;
+  }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-viewseg { display: flex; order: 0; flex: none; gap: 0; padding: 0; border: 0; background: none; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-viewseg button[aria-pressed="true"] { display: none; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database :is(.pt-viewseg button, .pt-sortpill, .pt-lists-trigger) {
+    flex: 0 0 auto; justify-content: center; min-width: 0; padding: 0 !important; gap: 0;
+    border: var(--border-hairline) solid var(--pt-line, #d3e0e4) !important; border-radius: var(--radius-9, 9px) !important;
+    background: var(--pt-paper, #fff) !important; color: var(--pt-ink, #111) !important;
+  }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-viewseg button { display: inline-flex; align-items: center; width: 44px !important; height: 44px; min-height: 44px; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database :is(.pt-sortpill, .pt-lists-trigger) { width: 48px !important; height: 48px; min-height: 48px; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database :is(.pt-viewseg .pt-icon, .pt-sortpill .pt-icon.pt-sort-icon, .pt-lists-trigger .pt-icon) { display: inline-flex; width: 22px; height: 22px; flex-basis: 22px; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-sortpill .pt-icon.pt-sort-down { display: none; }
+  html:not(.vilda-workspace-trail-device) .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-head .pt-home-compact { gap: 0; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database button.pt-add { min-height: 44px; gap: var(--space-4px); padding: 7px var(--space-12px) !important; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-search { height: 48px; }
+  .vilda-auth-root .vilda-patients2.vilda-patient-database .pt-sortmenu { left: auto; right: 0; width: max-content; min-width: 220px; max-width: calc(100vw - 28px); }
 }
 @media (prefers-reduced-motion: reduce) {
   .vilda-patients-list-picker { animation: none !important; }

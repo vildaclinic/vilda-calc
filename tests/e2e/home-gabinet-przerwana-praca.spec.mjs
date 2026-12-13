@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { createFictionalVault, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
+import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { expectShellSignIn, shellDocument } from '../support/bezczynnosc-karta.mjs';
 
 // P-PRZERWANA-PRACA: iOS closes the home-screen app in the background. Its
@@ -40,7 +41,7 @@ async function unsavedVisit(context, { height = '154' } = {}) {
   const { frame, ids } = await createFictionalVault(opened, { shell: true, waitForAccountReadyBeforeReload: true });
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await runCardAction(frame, 'start');
   await expect.poll(() => encounter(frame, ids.a), { timeout: 30_000 }).toMatchObject({ mode: 'new', busy: false });
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await frame.locator('#height').fill(height);
@@ -321,7 +322,7 @@ test('phone: a saved visit leaves no copy; F5 during an unsaved visit resumes it
   await expect(opened.getByRole('alertdialog')).toHaveCount(0);
   expect(frame.isDetached()).toBe(true);
   // Saving the visit removes the copy.
-  await reloaded.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await runCardAction(reloaded, 'finish');
   await expect.poll(() => encounter(reloaded, ids.a), { timeout: 30_000 }).toMatchObject({ mode: 'browse', busy: false });
   await expect.poll(() => opened.evaluate(() => window.VildaPrzerwanaPraca.zapiszTeraz().then(s => s.wlasnaKoperta)),
     { timeout: 30_000 }).toBe(false);
@@ -336,7 +337,7 @@ test('browser tab (not the home-screen app): nothing is copied and nothing is as
   const { frame, ids } = await createFictionalVault(opened, { shell: true, waitForAccountReadyBeforeReload: true });
   await choosePatient(frame, 'Antoni');
   const header = frame.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await runCardAction(frame, 'start');
   await expect.poll(() => encounter(frame, ids.a), { timeout: 30_000 }).toMatchObject({ mode: 'new', busy: false });
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await frame.locator('#height').fill('154');

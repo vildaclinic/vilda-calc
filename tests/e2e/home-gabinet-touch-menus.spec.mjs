@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { createFictionalVault, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 // The card's Options menu and the side menu's Clear, as used on a phone. The
 // tagged cases also run in WebKit (playwright.lab-chart-webkit.config.mjs).
@@ -53,8 +54,13 @@ test('phone: Options items act on a tap, and focus moving out of the menu closes
   await expect(versions).toBeVisible();
   await page.keyboard.press('Escape');
   await expect(versions).toBeHidden();
+  // P-NAGLOWKI-TELEFON-A: on a phone Options keeps the record's items; closing the card is in
+  // the patient popover of the app header.
   await options.click();
-  await optionsMenu.getByRole('button', {name:'Zamknij kartę pacjenta', exact:true}).click();
+  await expect(optionsMenu.getByRole('button', {name:'Zamknij kartę pacjenta', exact:true})).toBeHidden();
+  await page.keyboard.press('Escape');
+  await expect(optionsMenu).toBeHidden();
+  await runCardAction(frame, 'close');
   await expect(frame.locator('[data-vhome-screen="office"]')).toBeVisible();
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
 });
@@ -70,7 +76,7 @@ for (const width of [390, 1440]) {
     const visits = owner => owner.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
     await choosePatient(frame, 'Antoni');
     const initial = await visits(frame);
-    await header.getByRole('button', {name:'Nowa wizyta', exact:true}).click();
+    await runCardAction(frame, 'start');
     await header.getByRole('tab', {name:'Analiza', exact:true}).click();
     await frame.locator('#height').fill('154');
     await frame.locator('#height').blur();

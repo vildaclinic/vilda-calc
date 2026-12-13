@@ -19,7 +19,10 @@
     note: '<path d="M5 3h10l4 4v14H5Z"/><path d="M14 3v5h5M8 12h8M8 16h8"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
     down: '<path d="m6 9 6 6 6-6"/>',
-    arrow: '<path d="m9 5 7 7-7 7"/>'
+    arrow: '<path d="m9 5 7 7-7 7"/>',
+    chart: '<path d="M3 3v18h18"/><path d="M8 16v-5M13 16V8M18 16V7"/>',
+    list: '<path d="M9 6h11M9 12h11M9 18h11M4.5 6h.01M4.5 12h.01M4.5 18h.01"/>',
+    sort: '<path d="M7 4v16M3 8l4-4 4 4M17 20V4M13 16l4 4 4-4"/>'
   };
 
   /* P-BAZA-STATYSTYKI, etap 1 (decyzja właściciela 2026-11-23): statystyki opisowe bazy —
@@ -1305,6 +1308,10 @@
     let focusTimer = null;
     const media = typeof win.matchMedia === 'function' ? win.matchMedia('(min-width: 992px)') : null;
     let desktop = media ? media.matches : (win.innerWidth || 1024) >= 992;
+    // P-NAGLOWKI-TELEFON-A (decyzja właściciela 2026-12-12): a phone has no „Wszyscy / Z bazy /
+    // Spoza bazy” buttons (the split is going away), so it always lists the whole base.
+    const phoneMedia = typeof win.matchMedia === 'function' ? win.matchMedia('(max-width: 699px)') : null;
+    const sourceHidden = () => Boolean(phoneMedia && phoneMedia.matches) && (state.filter === 'base' || state.filter === 'ext');
 
     function el(tag, className, text) {
       const node = doc.createElement(tag);
@@ -1388,8 +1395,10 @@
     const viewSwitch = el('div', 'pt-viewseg');
     viewSwitch.setAttribute('role', 'group'); viewSwitch.setAttribute('aria-label', 'Widok Bazy pacjentów');
     const viewNodes = {};
+    // A phone shows only the other view's icon; the label stays the accessible name.
     [['list', 'Lista'], ['stats', 'Statystyki']].forEach(([key, label]) => {
-      const node = button('', label, () => chooseView(key));
+      const node = button('', null, () => chooseView(key));
+      node.appendChild(icon(key === 'list' ? 'list' : 'chart')); node.appendChild(el('span', 'pt-view-label', label));
       node.setAttribute('data-view', key); node.setAttribute('aria-pressed', 'false');
       viewNodes[key] = node; viewSwitch.appendChild(node);
     });
@@ -1430,7 +1439,10 @@
     const sortWrap = el('div', 'pt-sortwrap');
     const sortButton = button('pt-sortpill pt-secondary');
     sortButton.setAttribute('aria-haspopup', 'menu'); sortButton.setAttribute('aria-expanded', 'false');
-    const sortLabel = el('span', 'sl'); sortButton.appendChild(sortLabel); sortButton.appendChild(icon('down'));
+    // A phone shows only the sort icon, so the name says what the button sorts by (syncControls).
+    const sortIcon = icon('sort'), sortDown = icon('down'), sortLabel = el('span', 'sl');
+    sortIcon.classList.add('pt-sort-icon'); sortDown.classList.add('pt-sort-down');
+    sortButton.appendChild(sortIcon); sortButton.appendChild(sortLabel); sortButton.appendChild(sortDown);
     const sortMenu = el('div', 'pt-sortmenu'); sortMenu.setAttribute('role', 'menu'); sortMenu.hidden = true;
     SORTS.forEach(([id, label]) => {
       const item = button('pt-sortopt', label, () => {
@@ -1570,6 +1582,7 @@
       sortWrap.hidden = isCatalog() || state.filter === 'dup';
       sortButton.disabled = busy;
       sortLabel.textContent = SORTS.find(([id]) => id === state.sort)[1];
+      sortButton.setAttribute('aria-label', 'Sortowanie: ' + sortLabel.textContent);
       Array.from(sortMenu.querySelectorAll('button')).forEach((node) => {
         const checked = node.getAttribute('data-s') === state.sort;
         node.classList.toggle('on', checked); node.setAttribute('aria-checked', String(checked));
@@ -3365,6 +3378,7 @@
       if (destroyed) return;
       const sequence = ++readSequence;
       scopeMemo = null;
+      if (sourceHidden()) state.filter = 'all';
       syncControls();
       if (rowWindow) { rowWindow.destroy(); rowWindow = null; }
       clear(scroll);
@@ -3465,7 +3479,7 @@
     function resize() {
       const next = media ? media.matches : (win.innerWidth || 1024) >= 992;
       if (destroyed || !mounted) return;
-      if (desktop === next) { if (rowWindow) rowWindow.resize(); return; }
+      if (desktop === next) { if (sourceHidden()) render(); else if (rowWindow) rowWindow.resize(); return; }
       savePosition();
       restoreScroll = scroll.scrollTop; restoreAnchor = rowWindow ? rowWindow.anchor() : null; restoreRowFocus = focusedPatient();
       desktop = next;

@@ -2,6 +2,7 @@ import { test, expect } from '@playwright/test';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { openPatientPopover, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180_000);
@@ -18,23 +19,27 @@ for (const shell of [true, false]) {
     const optionsMenu = header.locator('#gbVisitActions');
     const menuClose = optionsMenu.getByRole('button', {name:'Zamknij kartę pacjenta', exact:true});
     // The name leads the identity line; closing is a quiet card action before
-    // Options, and on a phone the last Options item.
+    // Options. P-NAGLOWKI-TELEFON-A: a phone closes the card from the patient popover
+    // of the app header, its last action, and Options keeps the record's items.
     await expect(header.locator('.gb-person-line').getByRole('button')).toHaveCount(0);
     if (shell) {
       await expect(header.locator('.gb-card-actions > [data-close-patient]')).toBeHidden();
       await options.click();
-      await expect(menuClose).toBeVisible();
-      const layout = await header.evaluate(node => {
-        const menu = node.querySelector('#gbVisitActions'), item = node.querySelector('[data-close-patient-menu]');
-        const target = item.getBoundingClientRect();
-        return {overflow: node.ownerDocument.documentElement.scrollWidth - innerWidth,
-          targetHeight: target.height, last: menu.lastElementChild.contains(item)};
-      });
+      await expect(menuClose).toBeHidden();
+      await page.keyboard.press('Escape');
+      await expect(options).toBeFocused();
+      const popover = await openPatientPopover(frame);
+      const popoverClose = popover.locator('[data-vsp-action="close"]');
+      await expect(popoverClose).toContainText('Zamknij kartę pacjenta');
+      const layout = await popoverClose.evaluate(node => ({
+        overflow: document.documentElement.scrollWidth - innerWidth, targetHeight: node.getBoundingClientRect().height,
+        last: [...node.closest('[role="dialog"]').querySelectorAll('[data-vsp-action]')].at(-1) === node,
+      }));
       expect(layout.overflow).toBeLessThanOrEqual(1);
       expect(layout.targetHeight).toBeGreaterThanOrEqual(44);
       expect(layout.last).toBe(true);
       await page.keyboard.press('Escape');
-      await expect(options).toBeFocused();
+      await expect(popover).toBeHidden();
     } else {
       const quiet = header.locator('.gb-card-actions > [data-close-patient]');
       await expect(quiet).toBeVisible();
@@ -55,7 +60,7 @@ for (const shell of [true, false]) {
     await expect(frame.locator('[data-vhome-screen="office"]')).toBeVisible();
     expect(await patientId()).toBe(ids.a);
     await choosePatient(frame, 'Antoni');
-    await header.getByRole('button', {name:'Nowa wizyta', exact:true}).click();
+    await runCardAction(frame, 'start');
     await header.getByRole('tab', {name:'Analiza', exact:true}).click();
     const close = header.getByRole('button', {name:'Zamknij kartę pacjenta', exact:true});
     await expect(frame.locator('#clearAllDataBtn')).toHaveAccessibleName('Zamknij kartę pacjenta');
@@ -73,15 +78,13 @@ for (const shell of [true, false]) {
     expect(await patientId()).toBe(ids.a);
     expect(await visits()).toEqual(initial);
     if (shell) {
-      // The menu item closes Options before asking; a cancelled close returns to Options.
-      await options.click();
-      await menuClose.click();
-      await expect(optionsMenu).toBeHidden();
+      // The popover closes before asking; a cancelled close keeps the visit.
+      await runCardAction(frame, 'close');
+      await expect(page.getByRole('dialog', {name:'Pacjent i wizyta', exact:true})).toBeHidden();
       await guard.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();
-      await expect(options).toBeFocused();
+      await expect(guard).toBeHidden();
       expect(await patientId()).toBe(ids.a);
-      await options.click();
-      await menuClose.click();
+      await runCardAction(frame, 'close');
       await guard.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij',exact:true}).click();
     } else {
       await close.click();

@@ -2,7 +2,7 @@
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny. Wzorce: tests/e2e/home-gabinet-gh-punkty.spec.mjs (rata 2).
 import fs from 'node:fs';
 import { expect } from './test-czas.mjs';
-import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis, runCardAction } from './gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, shellFrame } from './centile-live-fixture.mjs';
 
 export const HEADER = '#vhomeGabinetHeader';
@@ -177,7 +177,7 @@ export const visitRow = async (frame, id, visitId) => (await visitRows(frame, id
 export const rowIds = frame => frame.locator(`${BLOCK} tbody tr`).evaluateAll(rows => rows.map(row => row.dataset.ghPointId));
 export const working = frame => frame.evaluate(() => window.VildaGhPunkty.wczytaj().map(p => p.id));
 export async function finishVisit(frame, id) {
-  await frame.locator(HEADER).getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await runCardAction(frame, 'finish');
   await frame.waitForFunction(patientId => {
     const state = window.VildaHomeEncounter.state(patientId);
     return state.mode === 'browse' && !state.busy && window.VildaSaveStatusIndicator.getCurrentDecision().ready;

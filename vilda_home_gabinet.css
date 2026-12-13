@@ -216,6 +216,8 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-wid
 }
 #vhomeGabinetHeader #gbVisitActions .gb-action-group-label { padding: .2rem .72rem; color: #4a666e; font-size: .875rem; font-weight: 650; }
 #vhomeGabinetHeader #gbVisitActions .gb-close-actions { display: none; }
+#vhomeGabinetHeader [data-visit-actions] .gb-options-more,
+#vhomeGabinetHeader [data-start] .gb-back-icon { display: none; }
 #vhomeGabinetHeader #gbVisitActions [data-trash-visit] { color: var(--danger-strong) !important; }
 #vhomeGabinetHeader #gbVisitActions [data-trash-visit]:hover:not(:disabled) { background: var(--danger-bg) !important; }
 #vhomeGabinetHeader .gb-patient-tabs button { min-height: 44px; justify-content: center; color: #566f75 !important; border-bottom: var(--border-pro) solid transparent !important; white-space: nowrap; }
@@ -278,6 +280,51 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetHeader { --gb-shell-wid
   #vhomeGabinetHeader .gb-card-actions > [data-close-patient] { display: none; }
   #vhomeGabinetHeader #gbVisitActions .gb-close-actions {
     display: grid; margin-top: .2rem; padding-top: .28rem; border-top: var(--border-hairline) solid #dbe7e7;
+  }
+}
+/* P-NAGLOWKI-TELEFON-A (decyzja właściciela 2026-12-12): a phone pins only the patient
+ * tabs. The name, the visit line and Options („⋯”) scroll away with the card. The header
+ * pill's popover already offers New visit, Edit visit and Close card, and the pill shows
+ * Read only, so the card header does not repeat them. */
+@media (max-width: 680px) {
+  #vhomeGabinetHeader:not([hidden]) {
+    --gb-patient-header-end: var(--space-0-25);
+    display: grid; grid-template-columns: auto minmax(0,1fr) auto; grid-template-areas: "back identity actions" "tabs tabs tabs";
+    align-items: start; column-gap: var(--space-0-5);
+  }
+  #vhomeGabinetHeader > :is(.gb-header-top,.gb-person-line) { display: contents; }
+  #vhomeGabinetHeader .gb-identity { grid-area: identity; align-self: center; padding-block: var(--space-0-25); }
+  #vhomeGabinetHeader .gb-card-actions { grid-area: actions; }
+  #vhomeGabinetHeader .gb-patient-nav { grid-area: tabs; margin-top: var(--space-0-3); border-bottom: var(--border-hairline) solid #cbdcde; }
+  /* „Gabinet” returns to the office and keeps the patient: a phone shows it as „‹” beside the name. */
+  #vhomeGabinetHeader .gb-header-top .gb-breadcrumb { grid-area: back; align-self: center; }
+  #vhomeGabinetHeader .gb-header-top .gb-breadcrumb > :not(button),
+  #vhomeGabinetHeader [data-start] > svg { display: none !important; }
+  #vhomeGabinetHeader .gb-breadcrumb [data-start] { justify-content: center; width: 40px; min-height: 44px; padding: 0; }
+  #vhomeGabinetHeader [data-start] .gb-back-icon { display: inline-flex; }
+  #vhomeGabinetHeader .gb-breadcrumb [data-start] .gb-back-icon svg { width: 24px; height: 24px; flex-basis: 24px; stroke-width: 2.4; }
+  #vhomeGabinetHeader [data-start] .gb-back-label { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+  #vhomeGabinetHeader :is([data-home-encounter],.gb-readonly-badge),
+  #vhomeGabinetHeader #gbVisitActions :is([data-edit-visit],.gb-close-actions) { display: none !important; }
+  #vhomeGabinetHeader .gb-card-actions .gb-visit-actions > [data-visit-actions] { width: 44px; padding: 0; }
+  #vhomeGabinetHeader [data-visit-actions] > svg { display: none; }
+  #vhomeGabinetHeader [data-visit-actions] .gb-options-more { display: inline-flex; }
+  #vhomeGabinetHeader [data-visit-actions] .gb-options-more svg { width: 22px; height: 22px; flex-basis: 22px; stroke-width: 2.4; }
+  #vhomeGabinetHeader [data-visit-actions] .gb-options-label {
+    position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); white-space: nowrap;
+  }
+  #vhomeGabinetHeader #gbVisitActions { inset-inline-end: 0; }
+  #vhomeGabinetHeader #gbVisitActions [data-trash-visit][hidden] + .gb-patient-actions { margin-top: 0; padding-top: 0; border-top: 0; }
+  /* Only the tabs stay: the header scrolls in flow until its tabs reach the top, below a
+     standalone page's fixed masthead. */
+  html.vilda-fixed-gabinet-header [data-vhome-screen] > #gbWorkspaceHeader:has(> #vhomeGabinetHeader:not([hidden])) {
+    position: sticky; top: calc(var(--gb-brand-bottom, 0px) - var(--gb-tabs-offset, 0px)); left: auto; width: auto; box-shadow: none;
+  }
+  html.vilda-fixed-gabinet-header .main-content[data-vhome-screen]:has(> #gbWorkspaceHeader > #vhomeGabinetHeader:not([hidden]))::before {
+    display: none;
+  }
+  html.vilda-fixed-gabinet-header:has([data-vhome-screen] > #gbWorkspaceHeader > #vhomeGabinetHeader:not([hidden])) {
+    scroll-padding-top: calc(var(--gb-brand-bottom, 0px) + var(--gb-workspace-header-height) - var(--gb-tabs-offset, 0px));
   }
 }
 @media (max-width: 640px) {

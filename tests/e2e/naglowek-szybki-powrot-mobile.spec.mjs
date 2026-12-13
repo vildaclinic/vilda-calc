@@ -1,6 +1,7 @@
 import { expect, test } from '@playwright/test';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 // P-NAGLOWEK-SZYBKI-POWROT: nagłówek telefonu nie gubi pacjenta, gdy po „Wróć do wizyty”
 // lekarz od razu (w ciągu ok. 0,25 s) przechodzi na inny panel. Dawniej Karta pacjenta na Starcie
@@ -16,7 +17,7 @@ test('telefon: przejście na Lab tuż po „Wróć do wizyty” zostawia w nagł
   const { frame: start } = await prepareGabinet(page);
   await choosePatient(start, 'Antoni');
   const header = start.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await runCardAction(start, 'start');
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await start.locator('#weight').fill('47');
   await start.locator('#weight').blur();
@@ -66,7 +67,7 @@ test('telefon: Lab dotknięty w trakcie powrotu na Start — nagłówek i piguł
   const { frame: start } = await prepareGabinet(page);
   await choosePatient(start, 'Antoni');
   const header = start.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await runCardAction(start, 'start');
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await start.locator('#weight').fill('47');
   await start.locator('#weight').blur();

@@ -154,6 +154,14 @@
     if (!old) return;
     view.retiredRoot = null;
     wipe(old);
+    // P-PRZYPOMNIENIA-PO-PRZEBUDOWIE: the previous card's reminder slot had the same id, so the reminders refused
+    // the new card while both were in the document. Once the previous card is gone, they enter the new one
+    // (only then: a slot the reminders already accepted is not read a second time).
+    var shadowed = view.reminderShadowed;
+    view.reminderShadowed = false;
+    if (shadowed && view.mounted && view.selected === 'reminders' && view.reminderSlot && current(view)) {
+      w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
+    }
   }
   function destroy(view, keepRoot) {
     if (!view || view.disposed) return;
@@ -289,6 +297,7 @@
     if (view.scroller) view.scroller.scrollTop = 0;
     if (key === 'treatment') mountTreatment(view);
     if (key === 'reminders' && view.mounted && view.reminderSlot) {
+      view.reminderShadowed = !!view.retiredRoot && d.getElementById('vhomePatientRemindersSlot') !== view.reminderSlot;
       w.VildaHomeRemindersRuntime?.mountOverview?.(view.reminderSlot, view.patientId);
     }
   }

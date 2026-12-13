@@ -4,7 +4,7 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { createFictionalAccount, createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { prepareGabinet as prepare, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { expectWorkingVisit } from '../support/gabinet-visit-navigation.mjs';
+import { expectWorkingVisit, openPatientPopover, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { readStoredRecentVisitIndex } from '../support/gabinet-indeks-wizyt.mjs';
 
 test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' } });
@@ -21,10 +21,19 @@ async function recordTannerGenitalStage(frame, stage) {
   await assessment.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
 }
 
+// P-NAGLOWKI-TELEFON-A: on a phone the patient tabs are sticky, not fixed. Playwright's click first
+// scrolls its target into view, and a pinned tab lies in the scroll padding, so that scroll would
+// move the card to the top; a tap or a mouse click does not (measured: scrollY 120 → 120).
+async function clickInPlace(locator) {
+  const box = await locator.boundingBox();
+  const page = typeof locator.page === 'function' ? locator.page() : null;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+}
+
 async function returnFromHistory(frame, header, name) {
   const tokens = await frame.evaluate(() => window.history.state?.vildaHomeDialogStack?.tokens || []);
   const tab = header.getByRole('tab', { name, exact: true });
-  await tab.click();
+  await clickInPlace(tab);
   await expect(frame.locator('#vhomeVisitHistory')).toBeHidden();
   await expect.poll(() => frame.evaluate(previous => {
     const current = window.history.state?.vildaHomeDialogStack?.tokens || [];
@@ -172,24 +181,32 @@ test('the outer header stays visible and aligned while switching or scrolling Ga
     await choosePatient(frame, 'Antoni');
     await expect(frame.locator('#vhomePatientOverview .vhome-native-patient-card')).toBeVisible();
     await expectReclaimedStartWidth(frame);
-    await checkScroll('Przegląd', false, patientBack);
+    // P-NAGLOWKI-TELEFON-A: on a phone only the patient tabs stay pinned; „‹” (Gabinet),
+    // the name and „⋯” scroll away with the card.
+    const phone = width < 500;
+    await checkScroll('Przegląd', false, phone ? undefined : patientBack);
     await analysis.click();
     await expect(analysis).toHaveAttribute('aria-selected', 'true');
     await expectReclaimedStartWidth(frame);
-    await checkScroll('Analiza', true, patientBack.or(analysis));
-    if (width < 500) {
-      const pinned = await frame.locator('#gbWorkspaceHeader').evaluate(node => {
-        const { bottom } = node.getBoundingClientRect();
-        return {
-          position: getComputedStyle(node).position,
-          bottom, viewportHeight: innerHeight,
-          scrollPadding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop),
-        };
-      });
-      expect(pinned.position).toBe('fixed');
-      expect(Math.abs(pinned.scrollPadding - pinned.bottom), 'Przewijanie uwzględnia cały nagłówek pacjenta').toBeLessThanOrEqual(1);
-      expect(pinned.viewportHeight - pinned.bottom, 'Na telefonie co najmniej połowa okna pozostaje na pomiary')
-        .toBeGreaterThanOrEqual(pinned.viewportHeight / 2);
+    await checkScroll('Analiza', true, phone ? undefined : patientBack.or(analysis));
+    if (phone) {
+      const header = await frame.locator('#gbWorkspaceHeader').evaluate(node => ({
+        position: getComputedStyle(node).position, bottom: node.getBoundingClientRect().bottom, viewportHeight: innerHeight,
+      }));
+      expect(header.position).toBe('sticky');
+      expect(header.viewportHeight - header.bottom, 'Na telefonie co najmniej połowa okna pozostaje na pomiary')
+        .toBeGreaterThanOrEqual(header.viewportHeight / 2);
+      expect(await hitTestPositions(patientBack)).toEqual([expect.objectContaining({ visible: true })]);
+      await scrollToVisibleFooter(frame, 'Analiza: przypięte zakładki', true);
+      const tabs = frame.locator('#vhomeGabinetHeader .gb-patient-nav');
+      await expect.poll(() => tabs.evaluate(node => Math.abs(node.getBoundingClientRect().top)), {
+        message: 'Po przewinięciu zostają przypięte same zakładki' }).toBeLessThanOrEqual(1);
+      expect(await hitTestPositions(analysis)).toEqual([expect.objectContaining({ visible: true })]);
+      // The scroll padding ends where the pinned header (tabs and its bottom edge) ends.
+      const pinned = await frame.locator('#gbWorkspaceHeader').evaluate(node => ({ bottom: node.getBoundingClientRect().bottom,
+        scrollPadding: parseFloat(getComputedStyle(document.documentElement).scrollPaddingTop) }));
+      expect(Math.abs(pinned.scrollPadding - pinned.bottom), 'Przewijanie uwzględnia przypięte zakładki').toBeLessThanOrEqual(1);
+      await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
     }
     await patientBack.click();
     await entryBack.click();
@@ -227,8 +244,18 @@ test('the outer header stays visible and aligned while switching or scrolling Ga
     await scrollToVisibleFooter(page, 'Samodzielna Analiza ' + width + '×' + height, true);
     await expect.poll(() => hitTestPositions(controls), { message: 'Samodzielny globalny nagłówek x/y i hit-test' })
       .toEqual(globalBefore);
-    await expect.poll(() => hitTestPositions(breadcrumb), { message: 'Samodzielna ścieżka nawigacji x/y i hit-test' })
-      .toEqual(crumbBefore);
+    if (width < 500) {
+      // P-NAGLOWKI-TELEFON-A: on a phone „‹” scrolls away; the tabs stop right below the
+      // standalone page's fixed masthead.
+      const belowMasthead = () => header.locator('.gb-patient-nav').evaluate(node => Math.round(node.getBoundingClientRect().top -
+        document.querySelector('body > header').getBoundingClientRect().bottom));
+      await expect.poll(async () => { const gap = await belowMasthead(); return gap >= 0 && gap <= 2 ? 'pod nagłówkiem' : gap; },
+        { message: 'Samodzielna karta: przypięte zakładki pod nagłówkiem strony' }).toBe('pod nagłówkiem');
+      expect(await hitTestPositions(analysisTab)).toEqual([expect.objectContaining({ visible: true })]);
+    } else {
+      await expect.poll(() => hitTestPositions(breadcrumb), { message: 'Samodzielna ścieżka nawigacji x/y i hit-test' })
+        .toEqual(crumbBefore);
+    }
     const heightField = page.locator('#height');
     await heightField.evaluate(node => node.scrollIntoView({ block: 'start', behavior: 'instant' }));
     await expect.poll(() => hitTestPositions(heightField)).toEqual([expect.objectContaining({ visible: true })]);
@@ -255,7 +282,7 @@ test.describe('touch footer navigation', () => {
     await expect(frame.locator('#scrollTopBtn')).toBeHidden();
 
     await choosePatient(frame, 'Antoni');
-    await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+    await runCardAction(frame, 'start');
     const analysis = frame.locator('#vhomeGabinetAnalysisTab');
     await analysis.click();
     await expect(analysis).toHaveAttribute('aria-selected', 'true');
@@ -522,10 +549,14 @@ test('Gabinet A keeps its navigation fixed and opens the chosen patient record',
 
   await page.setViewportSize({ width:390, height:844 });
   await expect(frame.locator('html')).not.toHaveClass(/vilda-form-host-desktop/);
+  // P-NAGLOWKI-TELEFON-A (decyzja właściciela 2026-12-13): na telefonie powrót karty to „‹” w rzędzie
+  // imienia, wyśrodkowany z nim w pionie; lewa krawędź zostaje tam, gdzie ścieżka Gabinetu.
   const phone = await breadcrumbPosition(patientCrumb);
   await patientCrumb.getByRole('button').click();
   await expect(officeCrumb).toBeVisible();
-  expect(await breadcrumbPosition(officeCrumb)).toEqual(phone);
+  const officePhone = await breadcrumbPosition(officeCrumb);
+  expect(officePhone.x).toBe(phone.x);
+  expect(Math.abs(officePhone.y - phone.y)).toBeLessThanOrEqual(12);
   const stacked = await cards();
   expect(stacked.every(card => card.x === stacked[0].x)).toBe(true);
   expect(stacked.map(card => card.y)).toEqual(stacked.map(card => card.y).sort((a,b) => a-b));
@@ -1247,13 +1278,21 @@ test('Gabinet uses one patient header for overview and analysis and displays rem
     }
     await expect(header.locator('#gbVisitActions').getByRole('button', { name: 'Historia wizyt', exact: true })).toHaveCount(0);
     await expect(header.getByRole('tablist', { name: 'Karta pacjenta', exact: true }).getByRole('tab')).toHaveText(['Historia wizyt', 'Przegląd', 'Analiza']);
-    if (mode === 'browse') {
+    // P-NAGLOWKI-TELEFON-A: do 680 px „Edytuj wizytę z …” jest tylko w okienku pigułki pacjenta.
+    const compact = width <= 680;
+    if (mode === 'browse' && !compact) {
       await expect(header.locator('[data-edit-visit]')).toBeVisible();
     } else await expect(header.locator('[data-edit-visit]')).toBeHidden();
     await expect(header.locator('[data-trash-visit]')).toBeHidden();
     await page.keyboard.press('Escape');
     await expect(options).toHaveAttribute('aria-expanded', 'false');
     await expect(options).toBeFocused();
+    if (compact && mode === 'browse') {
+      const popover = await openPatientPopover(frame);
+      await expect(popover.locator('[data-vsp-action="edit"] .vsp-row-title')).toHaveText(/^Edytuj wizytę z \d{2}\.\d{2}\.\d{4}$/);
+      await page.keyboard.press('Escape');
+      await expect(popover).toBeHidden();
+    }
     await page.mouse.move(0, 0);
     await expectHeaderAppearance(frame);
     const before = await headerGeometry(frame);
@@ -1306,12 +1345,15 @@ test('Gabinet uses one patient header for overview and analysis and displays rem
     expect(positions.overflow).toBe(false);
   }
 
-  const header = frame.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
-  await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  await runCardAction(frame, 'start');
+  await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
   // A visit can start without measurements. Its form grid is visible immediately.
   await expect(frame.locator('#weight')).toHaveValue('');
   for (const width of [1440, 390, 320]) await checkPatientLayout(width, frame.locator('#calcForm'));
+  await expect(frame.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeHidden();
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await expect(frame.locator('#vhomeGabinetHeader').getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 320, height: 900 });
   await overview.click();
   await frame.locator('#vhomePatientOverview select.vhome-b1-mobile-select').selectOption('reminders');
   const slot = frame.locator('#vhomePatientRemindersSlot');
@@ -1351,13 +1393,21 @@ test('the shared History tab keeps the active visit and one pinned patient heade
   const token = () => frame.evaluate(() => window.history.state?.vildaHomeDialog || null);
   async function show(name) {
     if (name !== 'Historia wizyt' && await history.isVisible()) await returnFromHistory(frame, header, name);
-    else await tabs.getByRole('tab', { name, exact: true }).click();
+    else await clickInPlace(tabs.getByRole('tab', { name, exact: true }));
     const tab = tabs.getByRole('tab', { name, exact: true });
     await expect(tab).toHaveAttribute('aria-selected', 'true');
     await expect(tab).toHaveAttribute('tabindex', '0');
     await expect(tabs.getByRole('tab', { selected: true })).toHaveCount(1);
     await expect(tabs.locator('[tabindex="-1"]')).toHaveCount(2);
     await expect(frame.locator('#' + await tab.getAttribute('aria-controls'))).toBeVisible();
+    if (name === 'Przegląd') {
+      // Coming back from Analysis mounts the chart again: for a moment the panel is only
+      // „Wczytywanie karty pacjenta…” (56 px) and a phone page cannot scroll. Measure the
+      // loaded chart, as a clinician sees it, not that moment.
+      const overview = frame.locator('#vhomePatientOverview');
+      await expect(overview.getByText('Wczytywanie karty pacjenta…', { exact: true })).toHaveCount(0);
+      await expect(overview.locator('.vhome-b1-panels')).toBeVisible();
+    }
     if (name === 'Historia wizyt') {
       await expect.poll(token).toBeTruthy();
       await expect(history.locator('.vhs-paper')).toHaveCount(2);
@@ -1412,6 +1462,12 @@ test('the shared History tab keeps the active visit and one pinned patient heade
       await show('Historia wizyt');
       await show(name);
       await expect.poll(() => frame.evaluate(() => scrollY)).toBe(origin);
+      if (width <= 680) {
+        // P-NAGLOWKI-TELEFON-A: on a phone only the tabs stay pinned; the rest of the header
+        // scrolls with the card and is back in place at the top.
+        expect(await tabs.evaluate(node => Math.abs(node.getBoundingClientRect().top))).toBeLessThanOrEqual(1);
+        await frame.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      }
       expect(await geometry()).toEqual(fixed);
     }
   }
@@ -1989,36 +2045,25 @@ test('browsing visit history from Analysis on a phone preserves the open visit a
   const header = frame.locator('#vhomeGabinetHeader');
   const context = header.locator('.gb-visit-context');
   const options = header.getByRole('button', { name: 'Opcje', exact: true });
-  const newVisit = header.getByRole('button', { name: 'Nowa wizyta', exact: true });
   await expect(context.locator('.gb-visit-source time')).toHaveText('17.06.2026');
   await expect(context.locator('.gb-visit-source time')).toHaveAttribute('datetime', '2026-06-17');
   await expect(context.locator('[data-state-label]')).toHaveText('Wizyta');
   await expect(context.locator('[data-state-label]')).toBeVisible();
+  // P-NAGLOWKI-TELEFON-A: a phone shows „Tylko odczyt” in the header pill, and „Nowa wizyta”
+  // and „Edytuj wizytę z …” in its popover; the card keeps „⋯” for the rest.
   const readOnly = context.locator('.gb-readonly-badge');
   await expect(readOnly).toHaveText('Tylko odczyt');
-  await expect(readOnly).toBeVisible();
-  const narrowBadge = await readOnly.evaluate(node => {
-    const bounds = node.getBoundingClientRect();
-    return { left: bounds.left, right: bounds.right, viewport: innerWidth,
-      content: node.scrollWidth, width: node.clientWidth };
-  });
-  expect(narrowBadge.left).toBeGreaterThanOrEqual(0);
-  expect(narrowBadge.right).toBeLessThanOrEqual(narrowBadge.viewport + 1);
-  expect(narrowBadge.content).toBeLessThanOrEqual(narrowBadge.width + 1);
+  await expect(readOnly).toBeHidden();
+  await expect(page.locator('#vildaHeaderSaveStatus [data-header-save-label]')).toHaveText('Tylko odczyt');
   expect(await frame.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 390, height: 844 });
-  const [optionsBox, newVisitBox] = await Promise.all([options.boundingBox(), newVisit.boundingBox()]);
+  const optionsBox = await options.boundingBox();
   expect(optionsBox.height).toBe(44);
-  expect(newVisitBox.height).toBe(44);
-  expect(optionsBox.x + optionsBox.width).toBeLessThanOrEqual(newVisitBox.x);
-  expect((await hitTestPositions(options.or(newVisit))).every(box => box.visible)).toBe(true);
-  await options.click();
-  await expect(header.getByRole('button', { name: 'Edytuj wizytę z 17.06.2026', exact: true })).toBeFocused();
-  await page.keyboard.press('Escape');
-  await expect(options).toHaveAttribute('aria-expanded', 'false');
-  await expect(options).toBeFocused();
-  await newVisit.click();
-  await expect(header.getByRole('button', { name: 'Zakończ wizytę' })).toBeVisible();
+  expect((await hitTestPositions(options)).every(box => box.visible)).toBe(true);
+  const popover = await openPatientPopover(frame);
+  await expect(popover.locator('[data-vsp-action="edit"] .vsp-row-title')).toHaveText('Edytuj wizytę z 17.06.2026');
+  await popover.locator('[data-vsp-action="start"]').click();
+  await expect(page.locator('#vildaHeaderSaveStatus [data-header-save-label]')).not.toHaveText('Tylko odczyt');
   await expect(readOnly).toBeHidden();
   await expect(context.locator('[data-state-label]')).toHaveText('Nowa wizyta');
   const analysis = header.getByRole('tab', { name: 'Analiza', exact: true });
@@ -2158,11 +2203,14 @@ test('browsing visit history from Analysis on a phone preserves the open visit a
   await expect(frame.locator('#height')).toBeEditable();
   await expect(frame.locator('#weight')).toBeEditable();
   expect(await savedVisits()).toEqual(archived);
-  const finish = header.getByRole('button', { name: 'Zakończ wizytę', exact: true });
-  await expect(finish).toBeDisabled();
+  // On a phone „Zakończ wizytę” is in the patient popover.
+  const finishInPopover = async () => (await openPatientPopover(frame)).locator('[data-vsp-action="finish"]');
+  await expect(await finishInPopover()).toBeDisabled();
+  await page.keyboard.press('Escape');
   expect(await frame.evaluate(id => window.VildaHomeEncounter.save(id), ids.a)).toBe(false);
   expect(await savedVisits()).toEqual(archived);
   await recordTannerGenitalStage(frame, 3);
+  const finish = await finishInPopover();
   await expect(finish).toBeEnabled();
   expect(await savedVisits()).toEqual(archived);
   await finish.click();
@@ -2263,8 +2311,9 @@ test('a visit diagnosis shows its destination and can be removed only from its o
   await expect(editor).toBeHidden();
   await expect.poll(diagnosis).toMatchObject({ visitContext: { visitId: visit.visitId, clinicalDateISO: visit.date } });
   const note = await diagnosis();
-  await header.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
-  await expect(header.getByText('Tylko odczyt', { exact: true })).toBeVisible();
+  // P-NAGLOWKI-TELEFON-A: at 320 px „Zakończ wizytę” and „Tylko odczyt” are in the header pill.
+  await runCardAction(frame, 'finish');
+  await expect(page.locator('#vildaHeaderSaveStatus [data-header-save-label]')).toHaveText('Tylko odczyt');
   const visits = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
   const beforeRemoval = await visits();
   const episodeIds = await frame.evaluate(async patientId => {
@@ -2598,7 +2647,8 @@ test('a mobile reminder added to an existing plan retains the active visit and i
   }), ids.a);
   expect(plan.saved).toBe(true);
   const header = frame.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', {name:'Nowa wizyta', exact:true}).click();
+  // P-NAGLOWKI-TELEFON-A: at 390 px „Nowa wizyta” is in the patient pill's popover.
+  await runCardAction(frame, 'start');
   await expect.poll(() => frame.evaluate(id => window.VildaHomeEncounter.state(id).mode, ids.a)).toBe('new');
   const visit = await frame.evaluate(() => window.VildaDataImportExport.captureCurrentUserDataReadOnly().visit);
   const origin = {version:1, visitId:visit.visitId, clinicalDateISO:visit.clinicalDateISO};

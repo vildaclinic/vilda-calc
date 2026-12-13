@@ -4,7 +4,8 @@ import { kartaPoOdswiezeniu, oczekujEdycjiOstatniejWizyty } from '../support/kar
 
 // P-KARTA-PO-ODSWIEZENIU (decyzja właściciela 2026-12-08), telefon: po ponownym
 // uruchomieniu aplikacji karta otwarta z szuflady menu albo z okienka pigułki w nagłówku
-// pokazuje ostatnią wizytę „Tylko odczyt”, a „Opcje” mają „Edytuj wizytę z …”.
+// pokazuje ostatnią wizytę „Tylko odczyt”, a „Edytuj wizytę z …” jest w okienku pigułki
+// (P-NAGLOWKI-TELEFON-A: na telefonie nagłówek karty nie powtarza okienka).
 // Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
