@@ -83,7 +83,7 @@
     brakDanychKontroli: 'Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, masa, wzrost). Teraz możesz tylko sprawdzić dawkę.',
     bladDaty: 'Nie udało się ustalić daty kontroli.',
     // Etap 5a (decyzje E5 5 i 6, makieta E5-6).
-    program: 'Program',
+    programEtykieta: 'Program',
     noweLeczenie: function (kg, skad) { return 'Nowe leczenie · masa ' + kg + ' kg · ' + skad; },
     ostatnie: function (data, kg) { return 'Ostatnie obliczenie dawki' + (data ? ' · wizyta ' + data : '') + ' · masa ' + kg + ' kg'; },
     wydanieNa: function (dni) { return 'Wydanie leku na ' + dni + ' dni '; },
@@ -227,7 +227,7 @@
     return isNaN(dt.getTime()) ? null : dt;
   }
   function ostatnie(ctx) {
-    var z = null, m = W(), pid = ctx.patientId;
+    var z, m = W(), pid = ctx.patientId;
     try { z = ctx.lastCalculation || null; } catch (e) { z = null; }
     var o = z && z.calculation, klucz, zapis;
     try { zapis = JSON.stringify(o || null); } catch (e) { zapis = ''; }
@@ -417,7 +417,7 @@
     c.e.grid = grid;
     // 5a (decyzja E5 5): pacjent bez punktów — program wybiera lekarz (z punktami program daje bieżący kurs).
     if (we.nowe) {
-      var fg = el('div', 'vpt-gw-field vpt-gw-f-program'), lg = el('label', '', TEKSTY.program), sg = el('select', 'vpt-gw-input');
+      var fg = el('div', 'vpt-gw-field vpt-gw-f-program'), lg = el('label', '', TEKSTY.programEtykieta), sg = el('select', 'vpt-gw-input');
       sg.id = idPola(c, 'program'); lg.htmlFor = sg.id; sg.dataset.gw = 'program';
       etykietyProgramow(W().programy()).forEach(function (x) { var o = el('option', '', x[1]); o.value = x[0]; sg.appendChild(o); });
       sg.value = B.program;

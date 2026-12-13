@@ -721,7 +721,7 @@
   }
   // 5a (E5 8): powód nieaktywnego „Dodaj punkt GH w Karcie pacjenta” — null, gdy przycisk działa.
   function ghRetroReason() {
-    var id = patientId(), state = null;
+    var id = patientId(), state;
     try { state = id && w.VildaHomeEncounter ? w.VildaHomeEncounter.state(id) : null; } catch (_) { state = null; }
     if (!state || !state.visitId || state.mode !== 'new' && state.mode !== 'edit') return 'Punkt leczenia dodasz w otwartej wizycie. Rozpocznij albo edytuj wizytę.';
     return null;
