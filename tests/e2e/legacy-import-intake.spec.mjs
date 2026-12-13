@@ -77,13 +77,11 @@ for (const width of [390, 1440]) {
     expect(await readRecords(frame, [ids.a, id])).toEqual(before);
     // P-NAGLOWKI-TELEFON-A: przy 390 px „Zakończ wizytę” jest w okienku pigułki pacjenta.
     await runCardAction(frame, 'finish');
-    // The old file has two different observations at the same age. The
-    // advanced table asks the clinician which one belongs in the new form.
-    const conflict = frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
-    await expect(conflict).toContainText('wzrost 153 cm, masa 40 kg');
-    await expect(conflict).toContainText('wzrost 150 cm, masa 41 kg');
-    await conflict.getByRole('button', { name: 'Zapisz to, co w formularzu', exact: true }).click();
+    // P-BRAMA-MIESIAC (W1, decyzja właściciela 2026-12-05): the old file has two different observations in
+    // the same month of age (153/40 in the history, 150/41 in the visit). A new visit opened from the record's
+    // head saves without the P14 question; the earlier version asked and the clinician kept the form.
     await expect.poll(async () => (await readRecords(frame, [id]))[0].snapshots.length).toBe(before[1].snapshots.length + 1);
+    await expect(frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' })).toHaveCount(0);
     await page.reload();
     frame = await shellFrame(page, 'Start');
     await readyForPatient(frame, { pro: true });
