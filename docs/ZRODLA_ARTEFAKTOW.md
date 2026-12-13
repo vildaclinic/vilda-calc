@@ -5746,7 +5746,7 @@ Polecenie właściciela (2026-12-12): dotknięcie poza okienkiem pacjenta ma je 
 
 Wersje: `npm run podbij-wersje` (`vilda_chrome.js` 408 i SW 1.1.749 zajął #1268, P-NAGLOWEK-SZYBKI-POWROT); pakiet precache wizyt sprawdzono przez `node tools/build-visit-ui-precache.mjs` — bez zmian. Strażnicy: `tests/e2e/okienko-poza-menu-wyjscie-mobile.spec.mjs`, `tests/unit/okienko-pacjenta-poza.test.mjs`, `tests/unit/chrome-menu-nawigacja-klawiatura.test.mjs` (P-MENU-WYJSCIE), `tests/e2e/menu-motion-mobile.spec.mjs`.
 
-## Łatka P-NAGLOWKI-TELEFON-A — nagłówki Karty pacjenta i Bazy pacjentów na telefonie (`vilda_home_gabinet.js` 44 → 45, `vilda_home_gabinet.css` 23 → 24, `vilda_patients_list.js` 18 → 19, `vilda_patients_list.css` 16 → 17, SW 1.1.752, 2026-12-13, decyzja właściciela)
+## Łatka P-NAGLOWKI-TELEFON-A — nagłówki Karty pacjenta i Bazy pacjentów na telefonie (`vilda_home_gabinet.js` 44 → 45, `vilda_home_gabinet.css` 23 → 24, `vilda_patients_list.js` 18 → 19, `vilda_patients_list.css` 16 → 17, SW 1.1.754, 2026-12-13, decyzja właściciela)
 
 Decyzje właściciela (makieta „Nagłówki na telefonie”, 2026-12-12/13): wariant A dla Karty i Bazy, w Bazie bez przycisków „Wszyscy / Z bazy / Spoza bazy” z liczbami; „Gabinet” karty zostaje na telefonie jako strzałka „‹”; „wdrażaj”. **Zmiana kliniczna: NIE.** Przyczyny, pomiar i testy: `docs/clinical/ALGORITHMS.md`, P-NAGLOWKI-TELEFON-A.
 
@@ -5755,4 +5755,4 @@ Decyzje właściciela (makieta „Nagłówki na telefonie”, 2026-12-12/13): wa
 - `vilda_patients_list.js` (plik czytelny): ikony `chart`, `list`, `sort`; przełącznik widoku i sortowanie z ikonami (`.pt-view-label`, `.pt-sort-icon`, `.pt-sort-down`), `aria-label` „Sortowanie: …”; `phoneMedia` `(max-width:699px)` — wybór „Z bazy”/„Spoza bazy” przy rysowaniu na telefonie wraca do „Wszyscy”.
 - `vilda_patients_list.css`: w widoku telefonu nagłówek w dwóch rzędach, ukryte `.pt-total` i `.pt-seg`, etykiety ikon tylko dla czytnika ekranu.
 
-Wersje: `npm run podbij-wersje` (baza `audyt` 783c51b0e, SW 1.1.751); piny `vilda_home_gabinet.*` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt przebudowany `node tools/build-visit-ui-precache.mjs --write` (`precache-95ad60daf50d`). Strażnicy: `tests/e2e/naglowki-telefon-mobile.spec.mjs` i testy dostosowane do nowego miejsca działań (lista w ALGORITHMS).
+Wersje: `npm run podbij-wersje` (baza `audyt` 41214e819, SW 1.1.753; 1.1.752 i 1.1.753 wydały wcześniej #1272 i #1271); `vilda_chrome.js` 411 i `vilda_session_bridge.js` 316 wstrzykują nowe `?v=`; piny `vilda_home_gabinet.*` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt przebudowany `node tools/build-visit-ui-precache.mjs --write` (`precache-031ba7c566da`). Strażnicy: `tests/e2e/naglowki-telefon-mobile.spec.mjs` i testy dostosowane do nowego miejsca działań (lista w ALGORITHMS).

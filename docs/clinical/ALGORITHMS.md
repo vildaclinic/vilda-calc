@@ -37316,7 +37316,7 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
 
-## Nagłówki Karty pacjenta i Bazy pacjentów na telefonie: więcej miejsca na treść (P-NAGLOWKI-TELEFON-A, SW 1.1.752, `vilda_home_gabinet.js` 45, `vilda_home_gabinet.css` 24, `vilda_patients_list.js` 19, `vilda_patients_list.css` 17, 2026-12-13)
+## Nagłówki Karty pacjenta i Bazy pacjentów na telefonie: więcej miejsca na treść (P-NAGLOWKI-TELEFON-A, SW 1.1.754, `vilda_home_gabinet.js` 45, `vilda_home_gabinet.css` 24, `vilda_patients_list.js` 19, `vilda_patients_list.css` 17, 2026-12-13)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko układ nagłówka Karty pacjenta w Gabinecie (do 680 px szerokości) i nagłówka Bazy pacjentów (do 699 px) na telefonie. Obliczenia, normy, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Każdy przycisk, który znika z nagłówka karty, jest w okienku pacjenta w nagłówku aplikacji (P-OKIENKO-PACJENTA-A) i uruchamia tę samą ścieżkę co dotąd.
 
@@ -37473,6 +37473,45 @@ Ten sam mechanizm (lustro formularza `__vildaLustroWpis`, gdy DocPro edytuje teg
 Pozostałe ok. 0,3 s przy powrocie na Start to samo przywracanie formularza, gdy Gabinet celowo nie podaje wizyty; poza zakresem.
 
 **Testy.** Nowy `tests/e2e/naglowek-szybki-powrot-mobile.spec.mjs`: (1) Lab natychmiast po `captureVisitReturn().open()` — `getHeaderPatient()` z pacjentem w trybie `new`, imię w pigułce, okienko „Pacjent i wizyta” z linią „Nowa wizyta DD.MM.RRRR · od GG:MM” i „Wróć do wizyty”; (2) Lab 100 ms po rozpoczęciu powrotu — API i pigułka znają pacjenta, pigułka najpóźniej 500 ms po API. Dostosowany `header-patient-status.spec.mjs` („a delayed failure in the hidden Start…”): nagłówek na DocPro zachowuje linię pacjenta („Niezapisane zmiany” pod „Antoni F. · … l.”), okienko jest okienkiem pacjenta („Otwórz kartę pacjenta”) i nie pokazuje spóźnionego błędu ukrytego Startu; pozostałe asercje bez zmian.
+
+## „Zakończ wizytę” kliknięte w trakcie zapisu wizyty przez Kartę GH kończy wizytę (P-ZAKONCZ-W-TRAKCIE-ZAPISU, SW 1.1.753, `vilda_home_encounter.js` 22, 2026-12-12)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, co robi „Zakończ wizytę” kliknięte w nagłówku Gabinetu, gdy ta sama otwarta wizyta jest właśnie zapisywana w tle. Obliczenia, punkty leczenia, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Wygląd bez zmian.
+
+**Zgłoszenie (2026-12-12).** Test L 8 w `tests/e2e/home-gabinet-gh-punkty-jeden-wiek.spec.mjs` czasem padał na `finishVisit` (`tests/support/gh-punkty-karta-r3.mjs`) po 60 s. Po kliknięciu „Zakończ wizytę” wizyta zostawała w trybie `new`, z `busy: false`, z gotowym wskaźnikiem zapisu i bez okna: kliknięcie nic nie zrobiło (2 z 8 przebiegów na `audyt` 33e9ef77). Pytanie właściciela: czy lekarz może trafić na to samo w pracy — jeśli tak, to błąd aplikacji.
+
+**Przyczyna (zmierzona sondą, nie zgadnięta).** Po „Zapisz punkt” albo „Zapisz zmiany” w oknie punktu GH Karta sama zapisuje wizytę (aktor zapisu wizyty w `vilda_gh_punkty_karta.js`). Robi to ok. 0,35 s po zamknięciu okna (`ZAPAS_MOSTKA_MS`) i po sprawdzeniu gotowości, przez `VildaHomeEncounter.save`. Zapis trwa ok. 0,2–0,5 s; blok pokazuje wtedy „Zapisywanie wizyty…”. Przez ten czas `VildaHomeEncounter.state().busy` jest `true`. Nagłówek Gabinetu wyłącza wtedy „Zakończ wizytę”, ale dopiero w następnej klatce (`requestAnimationFrame` w `vilda_home_gabinet.js`). Sonda zapisywała zdarzenia wskaźnika i kliknięcia na przycisku, jego stan `disabled`, wywołania `runEncounter` i każde wyjście z `submitVisit`. W 16 przebiegach na 4 workerach pokazała dwa warianty tego samego wyścigu:
+
+1. Kliknięcie w przerwie między początkiem zapisu a klatką nagłówka (ok. 50–90 ms). Przycisk jest aktywny, `onclick` woła `VildaHomeEncounter.finish`, a `submitVisit` wraca od razu z `false`, bo trwa inny zapis (`saving`). Nie ma komunikatu. Po zapisie przycisk znów jest aktywny, a wizyta otwarta (1 z 16).
+2. Kliknięcie, gdy przycisk jest już wyłączony (ok. 0,35 s, przyciemniony: `opacity: .58`). Przeglądarka nie wysyła `click` do wyłączonego przycisku; dochodzi tylko `pointerdown` (2 z 16).
+
+Test klikał w tej chwili, bo przed „Zakończ wizytę” czekał tylko na listę punktów w pamięci modułu i na `busy: false`, a nie na zapis wizyty (linię stanu bloku). Pozostałe testy kończące wizytę po zmianie punktu czekają na zapisany wiersz wizyty.
+
+Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę” w ciągu ok. 1 s po zapisie punktu. Wariant 1 jest błędem aplikacji: aktywny przycisk, brak skutku i brak komunikatu. Wariant 2 to zwykłe zachowanie wyłączonego przycisku (widać przyciemnienie i „Zapisywanie wizyty…”). Zostaje do decyzji właściciela (niżej). Ten sam objaw był znany w `home-gabinet-gh-punkty-aktor.spec.mjs`: test ponawiał kliknięcie z komentarzem „lekarz klika ponownie, gdy zapis się skończy”.
+
+**Zmiana.**
+
+- `vilda_home_encounter.js` (`submitVisit`): „Zakończ wizytę” kliknięte w trakcie zapisu tej samej otwartej wizyty, który nie jest zakończeniem (`save` — np. aktor Karty GH, „Zapisz zmiany”), czeka na koniec tego zapisu. Potem kończy wizytę zwykłą drogą, z wszystkimi dotychczasowymi sprawdzeniami od początku. Tak samo zakończenie czekało już na zapis wyniku badań w toku (`recording`). Drugie zakończenie w trakcie zakończenia nadal odmawia (bez podwójnego zapisu); zapis w trakcie zapisu — bez zmian.
+- Test L 8: przed „Zakończ wizytę” czeka na linię stanu po zapisie punktu wstecznego, jak lekarz. To nowa asercja z dokładnym tekstem: „Zapisano punkt „Włączenie leczenia” (7 l. 5 mies., 0,45 mg/d). Wskaźniki przeliczone.”. Żadna asercja nie zniknęła.
+- `home-gabinet-gh-punkty-aktor.spec.mjs`: komentarz pierwszego testu opisuje oba warianty; pętla ponawiania zostaje (wariant 2).
+
+**Pomiar przed i po.** Playwright, Chromium, 1440 × 1000, fikcyjny pacjent „Przeniesiony-L8”, sejf efemeryczny.
+
+| Przebieg | Przed (`audyt` 3f6cafbb) | Po |
+|---|---|---|
+| Sonda L 8 (przebieg L 8 z zapisem zdarzeń), 16 × na 4 workerach | 3 z 16 bez reakcji (1 × wariant 1, 2 × wariant 2) | wariant 1: 0 (pokrywa go test deterministyczny niżej); wariant 2: 1 z 16 (sonda nie czeka na linię stanu) |
+| Test L 8, `--repeat-each=10`, 4 workery | — (na `audyt` 33e9ef77 właściciel: 2 z 8) | 10 z 10 |
+| Test L 8, `--repeat-each=30`, 4 workery | — | 30 z 30 |
+
+**Testy.** Nowe w `tests/e2e/home-gabinet-gh-punkty-aktor.spec.mjs` (2: nowa wizyta, edycja najnowszej). Test klika przycisk nagłówka dokładnie w przerwie z wariantu 1: przy pierwszej zmianie stanu wizyty na „zajęta” po „Zapisz punkt”. Sprawdza, że przycisk był wtedy aktywny, a akcja to `finish`. Wymaga jednego kliknięcia: wizyta przechodzi w „Tylko odczyt”, zapisany wiersz ma nowy punkt (12 l. 1 mies., 150,1 cm, 39,5 kg, 1,1 mg/d). W bloku nie ma błędów zapisu, na stronie nie ma błędów. Bez poprawki oba testy padają (tryb zostaje `new` / `edit`).
+
+**Poza zakresem.** Okienko nagłówka telefonu i karta „Wizyta w toku” na Starcie (`finishOpenVisit`) przy zajętej wizycie nadal odmawiają same, z widocznym powodem („Poczekaj na zakończenie bieżącej operacji.”). DocPro — z powodem „Trwa aktualizacja wizyty.”.
+
+**Do decyzji właściciela (wariant 2).** A — bez zmiany: w czasie zapisu wizyty przez Kartę (ok. 0,35 s) „Zakończ wizytę” jest przyciemnione, kliknięcie przepada, lekarz klika ponownie. B — przycisk zostaje aktywny w czasie zapisu wizyty przez Kartę (inne zajęcia wizyty — wczytywanie, zakończenie, kosz — bez zmian). Kliknięcie czeka na ten zapis i kończy wizytę; po tej poprawce to bezpieczne. Wariant B to zmiana widoczna (przycisk przestaje na chwilę szarzeć), więc wymaga makiety i akceptacji.
+
+**Decyzja właściciela (2026-12-13): wariant B.** Wchodzi osobnym PR-em, po makiecie desktopowej i mobilnej zaakceptowanej przez właściciela. Ten PR zostawia nagłówek bez zmian.
+
+**Wersje.** vilda_home_encounter.js 22; SW 1.1.752 → 1.1.753 (1.1.751 wydał wcześniej #1269, 1.1.752 — #1272); pakiet precache wizyt (`runtime/visit-ui-precache`).
 
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
@@ -50543,6 +50582,86 @@ K 10;3, K 11;3 z wcześniejszej wizyty, nowa wizyta, przeglądarka nie zapisuje 
   nie obowiązuje.”; ponowienie z „Wpis omyłkowy” → ta sama notatka (bez drugiego wpisu), linia znika.
 - „Połącz punkty” (K i W przy 10;0), „Unieważnij cały kurs” (3 notatki) i „Połącz kursy” — ten sam przebieg z „Nie
   połączono:” albo „Nie unieważniono:”.
+
+## P-GH-KURS-WCZESNIEJSZY — Karta: „Dodaj wcześniejszy kurs leczenia” (krok 5-0, C; decyzje K5 6–12, SW 1.1.752, `vilda_gh_punkty_karta.js` 18, `vilda_patient_treatment_ui.css` 20, `vilda_patient_treatment_ui.js` 31, 2026-12-12)
+
+**Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze K5-5 i K5-6: „K5 1–13 według rekomendacji”; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela K5 1–13”).** Luka do zamknięcia przed etapem 5a: wcześniejszego,
+zakończonego kursu (np. leczenie w innym ośrodku, przerwa, wznowienie u nas) nie da się dziś dopisać ani w Karcie, ani
+w DocPro — Włączenie dopisane wstecz przed obecnym leczeniem dostaje odmowę reguły kursów (dwa Włączenia w jednym kursie),
+a Zakończenie dopisane samo — odmowę „po Zakończeniu dodaj najpierw Włączenie”. Zmiana kliniczna: NIE — reguły kursów
+i wskaźniki bez zmian; wskaźniki liczą się dalej z bieżącego kursu, a wcześniejszy kurs widać na liście, w „Trendzie
+dawki” (przerwa linii) i w odliczeniu kursów („kurs 2 z 2”).
+
+**Kiedy (`DECYZJE.wczesniejszyKurs`, `odnosnikKursu`, `otworzKursWczesniejszy`).** Tylko w otwartej wizycie w Gabinecie
+(kanał „wizyta”, K5 9), tylko z okna „Dodaj punkt wsteczny”: pod podpowiedzią okna linia „Leczenie było wcześniej
+przerwane albo prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia” (odnośnik-przycisk, K5 6); od KC6 3
+(2026-12-13) pytanie brzmi „Przed obecnym leczeniem był osobny kurs, zakończony przerwą?”, bo leczenie w innym ośrodku
+bez przerwy dopisuje się zwykłym punktem wstecznym (Włączenie), a nie wcześniejszym kursem. KC6 2: odnośnika nie ma,
+dopóki obecne leczenie nie ma Włączenia (`widocznoscOdnosnika`: atrybut `hidden` według `obecneLeczenie(o.lista)`) —
+okno i tak domyślnie proponuje Włączenie, a linia „Kurs bez „Włączenia leczenia”…” mówi, co zrobić; odnośnik wraca po
+dopisaniu Włączenia, także po „Zapisz i dodaj kolejny”, który okna nie przebudowuje (`poZapisieKolejnego`). Bez trzeciego
+przycisku w „Punktach leczenia”. Na telefonie odnośnik stoi w jednym wierszu z „+ Wynik IGF-1” jako „+ Wcześniejszy
+kurs” (pełna nazwa w `aria-label`), żeby treść arkusza okna punktu wstecznego się nie przewijała (R12). Karta w oknie, „Tylko odczyt” i DocPro — bez zmian. Okno otwiera się po zamknięciu
+okna punktu wstecznego (z pytaniem o niezapisane zmiany, jak przy innych oknach); „Zamknij” oddaje fokus na „Dodaj punkt
+wsteczny”.
+
+**Okno (`zbudujOknoKursu`, makieta K5-5).** Tytuł „Dodaj wcześniejszy kurs leczenia”, nad nim pacjent i wizyta jak
+w oknie punktu wstecznego; opis „Kurs zakończony przed obecnym leczeniem — np. leczenie w innym ośrodku, potem przerwa.
+Wpisz jego Włączenie i Zakończenie; Kontynuacje między nimi dopiszesz potem przez „Dodaj punkt wsteczny”.” (telefon:
+„Kontynuacje dopiszesz potem przez „Dodaj punkt wsteczny”.”). Program i preparat — wspólne dla obu punktów (domyślnie
+jak w oknie punktu wstecznego). Dwie sekcje: „Włączenie leczenia” i „Zakończenie leczenia”, każda z polami Lata,
+Miesiące, Wzrost (cm), Masa (kg), Dawka (mg/dobę) — etykieta dawki według schematu preparatu („Dawka (mg/tydzień)”,
+„Dawka na podanie (mg)”), i z przyciskiem „Wybierz z historii pomiarów” (wybór wieku, wzrostu i masy z zapisanych wizyt, jak
+w oknie punktu wstecznego). Pod polami zasada: „Wcześniejszy kurs musi się zakończyć przed pierwszym punktem obecnego
+leczenia (10 l. 0 mies.); Zakończenie co najmniej miesiąc po Włączeniu.” (przy dwóch i więcej kursach dopisek „i nie może
+zachodzić na inne kursy”). Przycisk „Zapisz kurs”. Telefon (K5-6): krótkie etykiety (Lata, Mies., Wzrost, Masa), dwa pola
+w wierszu, dawka na całą szerokość, „Zapisz kurs” na całą szerokość stopki, bez przewijania w bok.
+
+**Ocena (`ocenWczesniejszegoKursu`, kolejność odmów).** (1) uszkodzone wpisy listy albo powtórzone identyfikatory —
+najpierw naprawa (M 1–12); (2) złe pola obu sekcji naraz (pomiar jak w oknie punktu wstecznego — puste miesiące to 0 —,
+dawka > 0), komunikat jak w oknie punktu wstecznego, oznaczone wszystkie złe pola; (3) pusty program albo preparat;
+(4) Zakończenie nie później niż Włączenie → zasada, pola wieku Zakończenia; (5) wiek zajęty przez inny punkt (jeden
+punkt na wiek, tekst WK6 „W wieku … pacjent ma już punkt leczenia GH.”); (6) punkt listy między Włączeniem
+a Zakończeniem (kurs zachodzi na inny) → zasada; (6a) Zakończenie nie przed pierwszym punktem obecnego
+leczenia (`kurs-po-obecnym`) → zasada, pola wieku obu sekcji — sprawdzenie wprost, bo przy obecnym leczeniu zakończonym
+reguła kursów przyjęłaby kurs po nim jako nowe obecne leczenie (uwaga przeglądu PR, 2026-12-13); (7) kolizja pomiaru (12 A, jak punkt wsteczny); (8) reguła zmiany listy
+(`VildaGhPunkty.sprawdzZmiane`, lista + oba punkty): obecne leczenie bez Włączenia (L 1–12) → „Nie zapisano: obecne
+leczenie nie ma „Włączenia leczenia”, więc nie wiadomo, gdzie zaczyna się po przerwie. Najpierw dopisz je przez „Dodaj
+punkt wsteczny”, potem dodaj wcześniejszy kurs.” (KC6 4; po KC6 2 z interfejsu praktycznie nieosiągalna — zostaje jako
+zabezpieczenie, KC6 1);
+inna odmowa (np. Zakończenie krócej niż miesiąc po Włączeniu) → zasada. Odmowy w polu alertu okna (`odmowaZmiany`).
+
+**Zapis (`zapiszKursWczDalej`).** Jak zapis punktu wstecznego w kanale „wizyta”: tożsamość okna, moduły, świeża lista
+robocza, ocena, jeden zapis listy z oboma punktami (Włączenie, Zakończenie; nowe identyfikatory; bez wieku kostnego
+i IGF-1), mostek do Karty. Kopie pomiarów do historii pomiarów — nie (jak przy każdym punkcie wstecznym). Bez notatki.
+Linia stanu: „Zapisano wcześniejszy kurs leczenia: Włączenie 6 l. 0 mies., Zakończenie 8 l. 0 mies. Kontynuacje między
+nimi dopiszesz przez „Dodaj punkt wsteczny”.”; błąd zapisu wizyty: „Wcześniejszy kurs jest w tej wizycie, ale wizyty nie
+zapisano. Użyj „Zapisz zmiany”.” Kontynuacje wcześniejszego kursu — potem zwykłym „Dodaj punkt wsteczny” (K5 7; reguła
+kursów przyjmuje Kontynuację między Włączeniem a Zakończeniem).
+
+**Przykłady (dane fikcyjne).** Lista W 10;0 (131 cm, 28 kg), K 11;0 (137 cm, 31 kg), nowa wizyta:
+- W 6;0 (108 cm, 17,5 kg, 0,45 mg/d) + Z 8;0 (121 cm, 23 kg, 0,65 mg/d) → zapis; lista [W 10;0, K 11;0, W 6;0, Z 8;0];
+  `ghKursy` — kursy 6;0–8;0 i od 10;0; potem „Dodaj punkt wsteczny” K 7;0 → przyjęta; po „Zakończ wizytę” i ponownym
+  otwarciu — bez zmian.
+- Z 10;6 → odmowa (zasada; wiek 10;6 jest po pierwszym punkcie obecnego leczenia).
+- Obecne leczenie zakończone (W 10;0, Z 11;0), kurs W 12;0 + Z 13;0 → odmowa `kurs-po-obecnym` (zasada; bez tego
+  sprawdzenia reguła kursów przyjęłaby go jako nowe obecne leczenie). Kurs W 6;0 + Z 8;0 przy tej samej liście → przyjęty.
+- W 6;0 + Z 5;0 → odmowa (zasada; pola wieku Zakończenia).
+- Lista K 10;0, K 11;0 (obecne leczenie bez Włączenia) → w oknie „Dodaj punkt wsteczny” bez odnośnika (KC6 2), rodzaj
+  domyślnie Włączenie; po „Zapisz i dodaj kolejny” z W 9;6 odnośnik wraca, a okno kursu podaje zasadę z 9 l. 6 mies.
+  Wywołanie zapisu kursu z tą listą (model) → „Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie
+  wiadomo, gdzie zaczyna się po przerwie. …”, lista bez zmian.
+
+**Testy.** `tests/unit/gh-punkty-kurs-wczesniejszy.test.mjs` (nowy: teksty słowo w słowo, zasada z wiekiem obecnego
+leczenia i dopiskiem, kolejność odmów, kurs po początku obecnego leczenia — otwartego i zakończonego, punkty z oknem kursu, odmowa obecnego leczenia bez Włączenia, wyłączona decyzja);
+`tests/unit/gh-punkty-karta-model.test.mjs` (spis decyzji, eksportów i okien z jednym wpisem historii — dopisane); E2E
+`tests/e2e/home-gabinet-gh-punkty-kurs-wczesniejszy.spec.mjs` (nowy: okno z odnośnika, odmowy z oznaczonymi polami,
+historia pomiarów w obu sekcjach, zapis, Kontynuacja dopisana potem, „Zakończ wizytę”, kursy po zapisie; obecne leczenie
+bez Włączenia — bez odnośnika, odnośnik wraca po „Zapisz i dodaj kolejny” z Włączeniem (KC6 1–2); powrót fokusu; telefon — krótkie teksty, układ pól, bez przewijania w bok).
+
+**Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian (te same pola punktów). **Cofnięcie** =
+rewert PR (albo `DECYZJE.wczesniejszyKurs: false` — bez odnośnika i okna).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

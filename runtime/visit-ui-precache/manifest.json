@@ -135,16 +135,16 @@
       "sha256": "297494d0e6e61ecde548a36cf8d1d449ca28089432147f40c2bb8989d7151a16"
     },
     {
-      "path": "vilda_patient_treatment_ui.js?v=30",
-      "sha256": "bad6b4e15227285600259612c7dc304e6f77204fc59fb52747f8c90d5e7cb1e3"
+      "path": "vilda_patient_treatment_ui.js?v=31",
+      "sha256": "d92c2d5fa2883e366b64b386fc6c01788bfaba0f0a2b5eb9ddd20ea63f215b2a"
     },
     {
-      "path": "vilda_patient_treatment_ui.css?v=19",
-      "sha256": "8cfb2e7d470aacbab98855c8067f10e43406bb0569f41eccf990931c235bcba5"
+      "path": "vilda_patient_treatment_ui.css?v=20",
+      "sha256": "3dc522c93ec3f34568deabdd7481c54a7609450892be5bd71842f56e73491ac7"
     },
     {
-      "path": "vilda_gh_punkty_karta.js?v=17",
-      "sha256": "2d8aec5b23d0dc8de44d65a5d8761337841c27051c319e33643089e3b8075faa"
+      "path": "vilda_gh_punkty_karta.js?v=18",
+      "sha256": "0b28f0bd1e89551980a7096e3192563aec50456e9a2a90c86c573f6640432b13"
     },
     {
       "path": "vilda_gh_wydanie.js?v=1",
@@ -211,8 +211,8 @@
       "sha256": "2952afa5c0155fbba5bee53274ebbb7d9b8b39f3c3ac4d7c93c66b85d37f5716"
     },
     {
-      "path": "vilda_home_encounter.js?v=21",
-      "sha256": "d00f9839f538d901109f06e4f8bc4f9001b996eeb462d5adba9eae94e8458b9e"
+      "path": "vilda_home_encounter.js?v=22",
+      "sha256": "bbd6a9fe56dd20c16fc4ed6e5b7926903fb8e74363e8b04e19af860d50742d2d"
     },
     {
       "path": "vilda_home_gabinet.js?v=45",
@@ -280,9 +280,9 @@
     }
   ],
   "pack": {
-    "path": "runtime/visit-ui-precache/precache-95ad60daf50d.json",
-    "sha256": "95ad60daf50d72e545fa1703d144fbcf86fd1edd82dd1447cd430adef563b2e0",
-    "byteLength": 3485410
+    "path": "runtime/visit-ui-precache/precache-031ba7c566da.json",
+    "sha256": "031ba7c566dada732d8e1dff95f9e38aa5f7af862a7f01d3c2ef2473c071c269",
+    "byteLength": 3522281
   },
   "historicalPacks": [
     {
@@ -779,6 +779,16 @@
       "path": "runtime/visit-ui-precache/precache-65c0a6869ef5.json",
       "sha256": "65c0a6869ef5e06501ea0406be1d5c8248af817f97a269e5a27024fdcc88f0d8",
       "byteLength": 3480004
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-ddee8f4430ce.json",
+      "sha256": "ddee8f4430ce4c6706d6efdde504ff8b8b3ab9f2f3774e6209216610267cde1a",
+      "byteLength": 3515857
+    },
+    {
+      "path": "runtime/visit-ui-precache/precache-ba981eede8b6.json",
+      "sha256": "ba981eede8b6b00329f8b34c40cba9b88c8feaa32c209b6225cb4bb52c3981cf",
+      "byteLength": 3516875
     }
   ]
 }
