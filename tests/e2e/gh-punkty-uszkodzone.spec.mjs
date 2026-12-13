@@ -7,7 +7,9 @@ import { expect, test } from '../support/test-czas.mjs';
 // - Zapis z karty: komunikat z przyciskiem; „Usuń uszkodzony wpis” zostawia dwa punkty w tej samej kolejności;
 //   ponowny zapis dopisuje punkt. Na telefonie (390 px) ostrzeżenie i komunikat mieszczą się bez poziomego przewijania.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH w DocPro jest tylko do odczytu; test sprawdza logikę zapisu punktu i „Usuń uszkodzony wpis”
+// w monitorze (droga cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhUszkodzone!26';
 const P1 = {
