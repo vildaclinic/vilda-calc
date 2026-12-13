@@ -37425,7 +37425,7 @@ Pozostałe ok. 0,3 s przy powrocie na Start to samo przywracanie formularza, gdy
 
 **Testy.** Nowy `tests/e2e/naglowek-szybki-powrot-mobile.spec.mjs`: (1) Lab natychmiast po `captureVisitReturn().open()` — `getHeaderPatient()` z pacjentem w trybie `new`, imię w pigułce, okienko „Pacjent i wizyta” z linią „Nowa wizyta DD.MM.RRRR · od GG:MM” i „Wróć do wizyty”; (2) Lab 100 ms po rozpoczęciu powrotu — API i pigułka znają pacjenta, pigułka najpóźniej 500 ms po API. Dostosowany `header-patient-status.spec.mjs` („a delayed failure in the hidden Start…”): nagłówek na DocPro zachowuje linię pacjenta („Niezapisane zmiany” pod „Antoni F. · … l.”), okienko jest okienkiem pacjenta („Otwórz kartę pacjenta”) i nie pokazuje spóźnionego błędu ukrytego Startu; pozostałe asercje bez zmian.
 
-## „Zakończ wizytę” kliknięte w trakcie zapisu wizyty przez Kartę GH kończy wizytę (P-ZAKONCZ-W-TRAKCIE-ZAPISU, SW 1.1.751, `vilda_home_encounter.js` 22, 2026-12-12)
+## „Zakończ wizytę” kliknięte w trakcie zapisu wizyty przez Kartę GH kończy wizytę (P-ZAKONCZ-W-TRAKCIE-ZAPISU, SW 1.1.752, `vilda_home_encounter.js` 22, 2026-12-12)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko to, co robi „Zakończ wizytę” kliknięte w nagłówku Gabinetu, gdy ta sama otwarta wizyta jest właśnie zapisywana w tle. Obliczenia, punkty leczenia, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Wygląd bez zmian.
 
@@ -37460,7 +37460,9 @@ Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę”
 
 **Do decyzji właściciela (wariant 2).** A — bez zmiany: w czasie zapisu wizyty przez Kartę (ok. 0,35 s) „Zakończ wizytę” jest przyciemnione, kliknięcie przepada, lekarz klika ponownie. B — przycisk zostaje aktywny w czasie zapisu wizyty przez Kartę (inne zajęcia wizyty — wczytywanie, zakończenie, kosz — bez zmian). Kliknięcie czeka na ten zapis i kończy wizytę; po tej poprawce to bezpieczne. Wariant B to zmiana widoczna (przycisk przestaje na chwilę szarzeć), więc wymaga makiety i akceptacji.
 
-**Wersje.** vilda_home_encounter.js 22; SW 1.1.750 → 1.1.751; pakiet precache wizyt (`runtime/visit-ui-precache`).
+**Decyzja właściciela (2026-12-13): wariant B.** Wchodzi osobnym PR-em, po makiecie desktopowej i mobilnej zaakceptowanej przez właściciela. Ten PR zostawia nagłówek bez zmian.
+
+**Wersje.** vilda_home_encounter.js 22; SW 1.1.751 → 1.1.752 (1.1.751 wydał wcześniej #1269); pakiet precache wizyt (`runtime/visit-ui-precache`).
 
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
@@ -50467,6 +50469,70 @@ i jego warunki, `planyKursu` z wyłączoną decyzją, podpowiedź K5 5 tylko w k
 `tests/e2e/home-gabinet-gh-punkty-kursy.spec.mjs` (nowy: A i B z zapisem notatek, wizyty, „Zakończ wizytę” i ponownym
 otwarciem; podpowiedź K5 5; telefon — krótkie teksty, przyczyny w jednej kolumnie, cele ≥ 44 px, bez przewijania
 w bok).
+
+## P-GH-NOTATKI-COFNIECIE — Karta: notatki o unieważnieniu cofane po nieudanym zapisie listy punktów GH; linia „to unieważnienie nie obowiązuje” w Notatkach (decyzje O 1–8, SW 1.1.751, `vilda_gh_punkty_karta.js` 17, `vilda_auth_ui.js` 613, `vilda_auth_ui.css` 102, 2026-12-12)
+
+**Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze O1–O4: „O 1–8 według rekomendacji”; plan:
+`docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela O 1–8”).** Uwaga z przeglądu do #1263: w izolowanym teście na
+fikcyjnych danych wymuszony błąd zapisu listy punktów po zapisaniu notatki zostawiał w Notatkach notatkę „Unieważniono
+punkt leczenia GH”, choć oba punkty zostały aktywne. Kolejność z decyzji D (najpierw notatka, potem lista) zostaje —
+odwrotna groziłaby unieważnieniem bez przyczyny w Notatkach. Zmiana kliniczna: NIE (wskaźniki i reguły punktów bez
+zmian); zmienia się zgodność Notatek z listą punktów.
+
+**Których działań dotyczy.** Unieważnienie punktu (`zapiszNotatkeUniewaznienia`), „Połącz punkty”
+(`zapiszLaczenieDalej`, `zapiszListeLaczenia`), „Unieważnij cały kurs” i „Połącz kursy” (`zapiszNotatkiKursu`,
+`zapiszListeKursu`) — w otwartej wizycie w Gabinecie (kanał „wizyta”). Każde zapisuje notatki „próby”
+(`zapiszNotatkiProby`) i przekazuje je dalej; każda odmowa PO zapisie notatek, a PRZED zapisem listy (błąd zapisu listy,
+inna lista albo wizyta zablokowana, brak modułów, ponowna ocena reguły, zmienione punkty) idzie przez
+`odmowaPoNotatkach`: najpierw `cofnijNotatki`, potem odmowa w oknie z dopiskiem o Notatkach. Okno zamknięte w trakcie
+zapisu albo inny pacjent — `cofnijPoZamknieciu` (to samo cofnięcie, bez komunikatu). Błąd zapisu WIZYTY po zapisanej
+liście nie cofa notatek — lista już się zmieniła, komunikaty bez zmian („… jest w tej wizycie, ale wizyty nie zapisano.
+Użyj „Zapisz zmiany”.”).
+
+**Cofnięcie (`cofnijNotatki`).** Dla każdej notatki tej próby: ten sam sejf co przy zapisie, odczyt notatki
+(`getPatientNote`), porównanie znacznika (punkt, wizyta, przyczyna, opis, pacjent) i `removeExistingPatientNote`
+z wersją odczytanej notatki — usuwa się tylko notatka zapisana w tej próbie, nie zmieniona od zapisu. Notatki już nie
+ma — liczy się jako usunięta. Usunięta notatka znika też ze „śladów” bloku punktów (`usunSlady`). Sejf zostawia po
+usuniętej notatce znacznik usunięcia, więc ponowienie zapisuje notatkę pod identyfikatorem z przyrostkiem `~p2`, `~p3`
+… — pierwszym bez znacznika (`zapiszNotatkiProby`; znak `~` nie występuje w identyfikatorach wizyt i punktów). Każdy
+znacznik to jedna wcześniejsza cofnięta próba, więc kolejna próba zawsze ma wolny identyfikator; limit 999 to tylko
+bezpiecznik na sejf, który zawsze zgłaszałby usunięcie (uwaga Codex w #1269: dawny limit `~p9` blokował dziesiątą
+próbę tego samego punktu w tej samej wizycie). Notatka identyczna z już
+zapisaną (ta sama przyczyna) — ta sama notatka, bez drugiego wpisu (`savePatientNoteOnce`, `reused`).
+
+**Teksty (O 2–3, `tekstPoCofnieciu`).**
+- Wszystkie notatki cofnięte: „Nie unieważniono: przeglądarka nie zapisała listy punktów. Notatki bez zmian. Spróbuj
+  ponownie.”; „Połącz punkty” i „Połącz kursy” — „Nie połączono: …” (dotąd „Nie zapisano punktu leczenia: …” przy
+  „Połącz punkty” i „Nie unieważniono: …” przy „Połącz kursy”). Przy innych odmowach „Notatki bez zmian.” stoi przed
+  ostatnim zdaniem odmowy.
+- Część notatek została (usunięcie odmówione): „Nie unieważniono: przeglądarka nie zapisała listy punktów, a notatka
+  o unieważnieniu została w Notatkach. Ponów unieważnienie z tą samą przyczyną.” (kilka notatek: „…, a notatki
+  o unieważnieniu zostały w Notatkach.”); przy połączeniu „Ponów połączenie z tym samym wyborem.” („Połącz punkty”)
+  albo „Ponów połączenie z tą samą przyczyną.” („Połącz kursy”) — teksty wykonawcy.
+- Odmowa „w tej wizycie zapisano już unieważnienie … z inną przyczyną” (notatka z wcześniejszej, nieudanej próby
+  została): tekst bez zmian; gdy z tej próby też coś zostało — dopisek „Notatka o unieważnieniu z tej próby też została
+  w Notatkach.” (tekst wykonawcy).
+
+**O 4 — linia w Notatkach (`VildaGhPunktyKarta.liniaNotatki`, `GhUniewaznienieLinia` w `vilda_auth_ui.js`).** Karta
+notatki „Unieważniono punkt leczenia GH” dostaje pod tytułem element `<p class="vilda-gh-uniew-nieobow"
+data-gh-invalidation-active>` z tekstem „Ten punkt jest na liście punktów leczenia — to unieważnienie nie obowiązuje.”
+(kolor `--warning`, `vilda_auth_ui.css`). Linia jest widoczna tylko z pewnością: wszystkie bloki punktów GH tego pacjenta
+na stronie pokazują najnowszy stan listy (`listaNajnowszegoStanu`: Karta w oknie poza edycją; w Gabinecie lista
+robocza nowej wizyty albo lista najnowszej zapisanej wizyty) i zgadzają się co do zbioru punktów (`pewnaLista`), a punkt
+notatki jest na tej liście. Bez bloku, w trakcie wczytywania, przy niespójnej liście albo starszej wizycie — linia
+ukryta. Każde rysowanie bloku punktów odświeża linie (`odswiezLinieNotatek`). Treść notatki bez zmian.
+
+**Przykłady (dane fikcyjne; test `tests/e2e/home-gabinet-gh-punkty-notatki-cofniecie.spec.mjs`).** Punkty W 9;3,
+K 10;3, K 11;3 z wcześniejszej wizyty, nowa wizyta, przeglądarka nie zapisuje listy punktów:
+- „Unieważnij punkt” K 11;3, „Wpis omyłkowy” → „Nie unieważniono: przeglądarka nie zapisała listy punktów. Notatki bez
+  zmian. Spróbuj ponownie.”, w Notatkach nic, lista bez zmian. Ponowne otwarcie okna, „Punkt zdublowany” → ta sama
+  odmowa (bez „konfliktu” przyczyn). Zapis działa, „Wpis omyłkowy” → jedna notatka „Przyczyna: Wpis omyłkowy.”, wiersz
+  11;3 przekreślony; po „Zakończ wizytę” i ponownym otwarciu strony — bez zmian.
+- To samo przy odmowie usunięcia notatki w sejfie → „…, a notatka o unieważnieniu została w Notatkach. Ponów
+  unieważnienie z tą samą przyczyną.”; w Notatkach linia „Ten punkt jest na liście punktów leczenia — to unieważnienie
+  nie obowiązuje.”; ponowienie z „Wpis omyłkowy” → ta sama notatka (bez drugiego wpisu), linia znika.
+- „Połącz punkty” (K i W przy 10;0), „Unieważnij cały kurs” (3 notatki) i „Połącz kursy” — ten sam przebieg z „Nie
+  połączono:” albo „Nie unieważniono:”.
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

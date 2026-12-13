@@ -52,7 +52,7 @@ function fixture() {
     gn: () => null, Jo: value => value.title, na: value => value,
     Lh3SavedAssessment: vi.fn(), HrSavedReference: vi.fn(), ClcrNotesCard: vi.fn() };
   // GhUniewaznienie*: P-GH-UNIEWAZNIENIE helpers used by CareNoteDestination and the Notes list.
-  const names = ['GhUniewaznienieNotatka', 'GhUniewaznienieTresc', 'CareNoteDestination', 'CareLegacyReminderPlan', 'CareReadNoteAccess',
+  const names = ['GhUniewaznienieNotatka', 'GhUniewaznienieLinia', 'GhUniewaznienieTresc', 'CareNoteDestination', 'CareLegacyReminderPlan', 'CareReadNoteAccess',
     'CareDeleteCheckedNote', 'CareShowReadOnlyNote', 'ga', 'Xo'];
   const code = 'const {' + Object.keys(deps).join(',') + '}=deps; var CareEditorSequence=0;\n' + names.map(functionSource).join('\n') + '\nreturn {' + names.join(',') + '};';
   const api = new Function('deps', code)(deps);

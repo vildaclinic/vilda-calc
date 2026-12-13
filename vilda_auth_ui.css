@@ -4545,3 +4545,13 @@ textarea.vdo-input {
     content: none;
   }
 }
+
+/* O 4 (decyzje właściciela 2026-12-12; makieta O3): notatka o unieważnieniu punktu GH, który jest na liście punktów
+   leczenia — bursztynowa linia pod tytułem (element z VildaGhPunktyKarta.liniaNotatki; ukryty atrybutem hidden). */
+.vilda-gh-uniew-nieobow {
+  margin: 2px 0 var(--space-4px);
+  color: var(--warning);
+  font-size: 0.85rem;
+  font-weight: 600;
+  line-height: 1.45;
+}
