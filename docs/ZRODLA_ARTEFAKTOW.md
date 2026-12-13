@@ -5765,3 +5765,13 @@ Decyzja właściciela (2026-12-13, PR #1273): „3” — dodać poprawkę do PR
 - Testy (bez zmiany aplikacji): `tests/e2e/legacy-import-intake.spec.mjs` po decyzji P-BRAMA-MIESIAC (#1204) oczekuje zapisu nowej wizyty bez okna konfliktu; `tests/support/chrome-menu-fixture.mjs` czeka na koniec wyjazdu menu telefonu (P-MENU-WYJSCIE, #1270).
 
 Wersje: `npm run podbij-wersje` razem z P-NAGLOWKI-TELEFON-A (baza `audyt` 286059654); piny `vilda_home_patient_native.js` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt `precache-b0552ca7236a`. Strażnik: `tests/e2e/baza-pacjentow-nawigacja.spec.mjs:218`.
+
+## Łatka P-ZAKONCZ-OKIENKO — „Zakończ wizytę” w okienku pacjenta na telefonie w czasie zapisu (`vilda_chrome.js` 411 → 412, `vilda_home_gabinet.js` 46 → 47, SW 1.1.756, 2026-12-13, decyzja właściciela)
+
+Decyzja właściciela (2026-12-13, po scaleniu #1273): na telefonie „Zakończ wizytę” ma działać w czasie zapisu przez Kartę GH jak wariant B P-ZAKONCZ-AKTYWNY na komputerze; „tak”. **Zmiana kliniczna: NIE.** Przyczyna, przed i po, testy: `docs/clinical/ALGORITHMS.md`, P-ZAKONCZ-OKIENKO.
+
+- `vilda_home_gabinet.js` (plik czytelny): `getHeaderPatient()` dostaje `finishAfterSave`; `finishOpenVisit` przepuszcza zajętą wizytę tylko przy `finishAfterSave === true`.
+- `vilda_chrome.js`: `Ch_patientPopoverModel` nie wyłącza „Zakończ wizytę” przy `finishAfterSave === true`.
+- Test (bez zmiany aplikacji): `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs` dotyka „Zakończ wizytę” w okienku pacjenta zamiast ukrytego przycisku nagłówka.
+
+Wersje: `npm run podbij-wersje` (baza `audyt` 17826d7cc, SW 1.1.755); piny `vilda_home_gabinet.js` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt `precache-200b91ecff4d` (`node tools/build-visit-ui-precache.mjs --write`). Strażnik: `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs`.

@@ -120,6 +120,9 @@
       mode: visit.mode, visitId: visit.visitId, date: visit.dateCertain ? visit.date : null,
       draft: visit.mode === 'new' && !visit.snapshotId, openedAtISO: open ? visit.openedAtISO : null,
       parked: open && !!registration, busy: !!visit.busy || selecting,
+      // P-ZAKONCZ-AKTYWNY on the phone (P-OKIENKO-PACJENTA-A): the popover's „Zakończ wizytę” stays active during the same
+      // save as the chart header's button, and waits for it.
+      finishAfterSave: open && !selecting && visit.finishAfterSave === true,
       finishReason: open ? w.VildaHomeEncounter.manualSaveReason(id) || '' : '',
       finish: () => finishOpenVisit(id), cardActions: () => headerCardActions(id), runCardAction: kind => runHeaderCardAction(id, kind)});
   }
@@ -145,7 +148,7 @@
   // Finish action on its own screen, as if the clinician pressed it there.
   async function finishOpenVisit(id) {
     const visit = w.VildaHomeEncounter.state(id);
-    if (!owns(id) || selecting || visit.busy || (visit.mode !== 'new' && visit.mode !== 'edit')) return false;
+    if (!owns(id) || selecting || visit.busy && visit.finishAfterSave !== true || (visit.mode !== 'new' && visit.mode !== 'edit')) return false;
     if (screen === 'start' || target !== id || registration || historyView || isRapidIntake()) {
       const back = captureVisitReturn({fromTool: true});
       if (!back || back.patientId !== id || back.open() !== true) return false;

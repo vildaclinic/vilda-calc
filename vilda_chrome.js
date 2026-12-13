@@ -1529,7 +1529,8 @@ function Ch_patientPopoverModel(value,state){
     primary=back?{key:"return",icon:"back",label:"Wr\u00F3\u0107 do wizyty"}:{key:"card",icon:"card",label:"Otw\u00F3rz kart\u0119 pacjenta"};
     rows.push(docs);
   }else if(open){
-    var reason=value.finishReason||(value.busy?"Poczekaj na zako\u0144czenie bie\u017C\u0105cej operacji.":"");
+    // P-ZAKONCZ-AKTYWNY: during a save of this open visit the finish waits for it, as the chart header's button does.
+    var reason=value.finishAfterSave===true?"":value.finishReason||(value.busy?"Poczekaj na zako\u0144czenie bie\u017C\u0105cej operacji.":"");
     var finish={key:"finish",icon:"finish",label:"Zako\u0144cz wizyt\u0119",disabled:!!reason,sub:reason};
     if(unsaved||state==="draft"||state==="saving"){
       primary={key:"save",icon:state==="error"?"retry":"save",label:state==="error"?"Spr\u00F3buj zapisa\u0107 ponownie":state==="saving"?"Zapisywanie\u2026":Ch_saveCaption(),disabled:state==="saving"};

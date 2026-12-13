@@ -37558,6 +37558,32 @@ Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę”
 
 **Wersje.** vilda_home_encounter.js 23, vilda_home_gabinet.js 45; SW 1.1.753 → 1.1.754; pakiet precache wizyt (`runtime/visit-ui-precache`).
 
+## „Zakończ wizytę” w okienku pacjenta na telefonie aktywne w czasie zapisu wizyty przez Kartę GH (P-ZAKONCZ-OKIENKO, SW 1.1.756, `vilda_chrome.js` 412, `vilda_home_gabinet.js` 47, 2026-12-13)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, kiedy „Zakończ wizytę” w okienku pacjenta na telefonie jest aktywne. Obliczenia, punkty leczenia, treść wizyty, zapis do sejfu i synchronizacja bez zmian.
+
+**Przyczyna.** Dwie zmiany scalone niezależnie. P-ZAKONCZ-AKTYWNY (#1274, wariant B) zostawia „Zakończ wizytę” w nagłówku Gabinetu aktywne w czasie zapisu wizyty przez Kartę GH. P-NAGLOWKI-TELEFON-A (#1273) ukrywa ten przycisk na telefonie, a jedyną drogą do zakończenia wizyty zostaje okienko pacjenta (P-OKIENKO-PACJENTA-A). Okienko przy każdej zajętej wizycie wyłączało „Zakończ wizytę” z dopiskiem „Poczekaj na zakończenie bieżącej operacji.”, a `finishOpenVisit` odmawiało. Na telefonie decyzja B przestała więc działać. Test `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs` z #1274 szukał przycisku w nagłówku i nie był uruchamiany w CI #1273 (plik spoza zmian tego PR).
+
+**Decyzja właściciela (2026-12-13).** Poprawić w osobnym PR, tak żeby na telefonie działało jak wariant B na komputerze.
+
+**Przed i po (telefon, w czasie zapisu wizyty przez Kartę GH, fikcyjny pacjent).**
+
+| | Przed (`audyt` 17826d7cc) | Po |
+|---|---|---|
+| „Zakończ wizytę” w okienku pacjenta | wyłączone, „Poczekaj na zakończenie bieżącej operacji.” | aktywne, bez dopisku |
+| Dotknięcie | nic; trzeba poczekać na koniec zapisu i otworzyć okienko ponownie | okienko się zamyka, wizyta kończy się zaraz po zapisie, z punktem |
+| `home-gabinet-zakoncz-aktywny-mobile` | pada (`toBeEnabled`: disabled) | przechodzi 2/2 |
+
+**Zmiana.**
+
+- `vilda_home_gabinet.js`: `getHeaderPatient()` podaje `finishAfterSave` (otwarta wizyta, bez trwającego wyboru pacjenta, `VildaHomeEncounter.state().finishAfterSave`). `finishOpenVisit` przy zajętej wizycie odmawia tylko wtedy, gdy `finishAfterSave` nie jest `true`. Dalej wymaga aktywnego przycisku nagłówka (`headerState`, P-ZAKONCZ-AKTYWNY), więc zasady blokady są te same co na komputerze: drugie dotknięcie w czasie oczekiwania, zapis samego zakończenia, wczytywanie i kosz nadal odmawiają.
+- `vilda_chrome.js` (`Ch_patientPopoverModel`): przy `finishAfterSave === true` „Zakończ wizytę” nie dostaje powodu blokady.
+- Bez zmian: karta „Wizyta w toku” na Starcie (`vilda_home_gabinet_start.js`) nie czyta `finishAfterSave`, więc jej „Zakończ wizytę” w czasie zapisu jest wyłączone jak dotąd. Nagłówek na komputerze bez zmian. Zdanie o chipie pacjenta w P-ZAKONCZ-AKTYWNY („odmawiają jak dotąd”) od tej zmiany dotyczy już tylko karty na Starcie.
+
+**Testy.** `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs` dostosowany do układu po #1273: przycisk nagłówka jest ukryty, ale aktywny; „Opcje” wyłączone; dotknięcie chipu otwiera okienko „Pacjent i wizyta”, w którym „Zakończ wizytę” jest aktywne i bez dopisku; po dotknięciu okienko się zamyka, a po zwolnieniu zapisu wizyta jest zakończona z punktem. Bez zmiany kodu test pada na `toBeEnabled` (przycisk wyłączony), z nią przechodzi 2/2.
+
+**Wersje.** `vilda_chrome.js` 412, `vilda_home_gabinet.js` 47; SW 1.1.755 → 1.1.756; pakiet precache wizyt (`runtime/visit-ui-precache`).
+
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).

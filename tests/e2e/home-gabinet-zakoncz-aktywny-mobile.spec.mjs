@@ -1,6 +1,7 @@
 // P-ZAKONCZ-AKTYWNY (decyzja właściciela B, 2026-12-13; makieta, plansza „Telefon”) na telefonie, w powłoce app.html
-// z dolnym menu: w czasie zapisu wizyty przez Kartę GH po punkcie „Zakończ wizytę” w nagłówku Gabinetu zostaje aktywne,
-// „Opcje” wyłączone; kliknięcie od razu wyłącza przycisk, a wizyta kończy się po zapisie, z punktem. Zapis wstrzymany
+// z dolnym menu: w czasie zapisu wizyty przez Kartę GH po punkcie „Zakończ wizytę” zostaje aktywne, „⋯” (dawne „Opcje”)
+// wyłączone; dotknięcie kończy wizytę po zapisie, z punktem. Od P-NAGLOWKI-TELEFON-A (#1273) na telefonie „Zakończ wizytę”
+// nie ma w nagłówku karty, jest w okienku pacjenta (P-OKIENKO-PACJENTA-A) — tam zostaje aktywne (P-ZAKONCZ-OKIENKO). Zapis wstrzymany
 // w sejfie, żeby sprawdzić stan w trakcie (w aplikacji 0,2–0,5 s). Wszystkie osoby i punkty leczenia są fikcyjne; sejf
 // efemeryczny.
 import { devices } from '@playwright/test';
@@ -46,11 +47,23 @@ test('telefon: w czasie zapisu wizyty przez Kartę „Zakończ wizytę” jest a
   await expect.poll(() => frame.evaluate(() => window.__ztW.paused), { timeout: 20_000 }).toBe(1);
   await expect(frame.locator(`${BLOCK} .vpt-ghp-status`)).toHaveText('Zapisywanie wizyty…');
   await frame.evaluate(() => new Promise(r => { requestAnimationFrame(() => requestAnimationFrame(r)); }));
+  // Nagłówek karty na telefonie: przycisk wizyty schowany (jest w okienku pacjenta), „⋯” wyłączone; stan przycisku
+  // w nagłówku jest tym samym stanem, który czyta okienko.
   const button = frame.locator(`${HEADER} [data-home-encounter]`);
+  await expect(button).toBeHidden();
   await expect(button).toHaveText('Zakończ wizytę');
   await expect(button).toBeEnabled();
   await expect(frame.locator(`${HEADER} [data-visit-actions]`)).toBeDisabled();
-  await button.tap();
+  await page.locator('#vildaHeaderSaveStatus').tap();
+  const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });
+  await expect(popover).toBeVisible();
+  const finish = popover.locator('[data-vsp-action="finish"]');
+  await expect(finish).toContainText('Zakończ wizytę');
+  await expect(finish).toBeEnabled();
+  await expect(popover).not.toContainText('Poczekaj na zakończenie bieżącej operacji.');
+  await finish.tap();
+  await expect(popover).toBeHidden();
+  // Zakończenie czeka na ten zapis: drugie dotknięcie nic już nie uruchamia.
   await expect(button).toBeDisabled();
   await frame.evaluate(() => window.__ztW.release());
   await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('browse');
