@@ -470,7 +470,9 @@
     // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy; makieta U6, T3).
     wstecznyPrzedWlaczeniem: 'Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.',
     // Krok 5-0, C (decyzje właściciela K5 6–10, 2026-12-12; makieta K5-5, K5-6): okno „Dodaj wcześniejszy kurs leczenia”.
-    kursWczPytanie: 'Leczenie było wcześniej przerwane albo prowadzone w innym ośrodku?',
+    // KC6 3 (2026-12-13): pytanie tylko o osobny kurs z przerwą — leczenie w innym ośrodku bez przerwy dopisuje się zwykłym
+    // punktem wstecznym (Włączenie), nie tym oknem.
+    kursWczPytanie: 'Przed obecnym leczeniem był osobny kurs, zakończony przerwą?',
     kursWczOdnosnik: 'Dodaj wcześniejszy kurs leczenia',
     // Telefon (R12: arkusz bez przewijania): sam odnośnik w wierszu „+ Wynik IGF‑1”, bez pytania (tekst wykonawcy, do odbioru).
     kursWczOdnosnikKrotko: '+ Wcześniejszy kurs',
@@ -499,10 +501,10 @@
       return 'Zapisano wcześniejszy kurs leczenia: Włączenie ' + wiekW + ', Zakończenie ' + wiekZ
         + (/\.$/.test(wiekZ) ? '' : '.') + ' Kontynuacje między nimi dopiszesz przez „Dodaj punkt wsteczny”.';
     },
-    // Teksty wykonawcy (do odbioru): obecne leczenie bez Włączenia (reguła kursów: po Zakończeniu musi stać Włączenie)
-    // i błąd zapisu wizyty.
-    kursWczBezWlaczenia: 'Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”. Najpierw dopisz je przez „Dodaj punkt'
-      + ' wsteczny”, potem dodaj wcześniejszy kurs.',
+    // Obecne leczenie bez Włączenia (reguła kursów: po Zakończeniu musi stać Włączenie; KC6 4, 2026-12-13 — z powodem)
+    // i błąd zapisu wizyty (KC 4).
+    kursWczBezWlaczenia: 'Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie wiadomo, gdzie zaczyna się po'
+      + ' przerwie. Najpierw dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy kurs.',
     bladWizytyKursWcz: 'Wcześniejszy kurs jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.'
   });
   // Przykład w polu dawki: dla schematu dobowego jak makieta R3/R6; pozostałe z VildaGhPunktZWiersza.poleDawki.
@@ -4534,8 +4536,11 @@
       : (akcja ? przyciskiOkna(o, akcja, true)[0] || null : (naglowek ? o.dialog.querySelector('h2') : null)));
     if (cel) cel.focus({ preventScroll: true }); else fokusOkna(o);
   }
-  // Odnośnik w oknie „Dodaj punkt wsteczny” (makieta K5-5: „Leczenie było wcześniej przerwane albo prowadzone w innym
-  // ośrodku? Dodaj wcześniejszy kurs leczenia”) — tylko otwarta wizyta w Gabinecie (K5 9).
+  // Odnośnik w oknie „Dodaj punkt wsteczny” (makieta K5-5, pytanie KC6 3: „Przed obecnym leczeniem był osobny kurs,
+  // zakończony przerwą? Dodaj wcześniejszy kurs leczenia”) — tylko otwarta wizyta w Gabinecie (K5 9). KC6 2: bez odnośnika,
+  // dopóki obecne leczenie nie ma Włączenia (L 1–12) — wtedy okno i tak domyślnie proponuje Włączenie, a wcześniejszy kurs
+  // dostałby odmowę (KC6 1); odnośnik wraca po dopisaniu Włączenia — także po „Zapisz i dodaj kolejny”, który okna nie
+  // przebudowuje (poZapisieKolejnego → widocznoscOdnosnika).
   // Linia z odnośnikiem pod podpowiedzią okna punktu wstecznego — własna klasa (nie .vpt-ghp-hint): podpowiedzi okna znikają
   // na telefonie (R12) i są liczone jako jedna podpowiedź pola dawki; odnośnik zostaje widoczny. Na telefonie bez pytania,
   // z krótkim napisem, w jednym wierszu z „+ Wynik IGF‑1” (vpt-ghp-more-row) — arkusz R12 nie rośnie; nazwa dostępna ta sama.
@@ -4546,7 +4551,14 @@
     b.append(el('span', 'vpt-ghp-long', TEKSTY.kursWczOdnosnik), el('span', 'vpt-ghp-short', TEKSTY.kursWczOdnosnikKrotko));
     b.setAttribute('aria-label', TEKSTY.kursWczOdnosnik);
     p.append(el('span', 'vpt-ghp-long', TEKSTY.kursWczPytanie + ' '), b);
+    o.odnosnikKursu = p;
+    widocznoscOdnosnika(o);
     return p;
+  }
+  function widocznoscOdnosnika(o) {
+    if (!o.odnosnikKursu) return;
+    var ob = obecneLeczenie(o.lista || []);
+    o.odnosnikKursu.hidden = !!ob && !ob.wlaczenie;
   }
 
   // Wartości pól okna (napisy jak w polach; dawka z przecinkiem). Wsteczny: puste pomiary, rodzaj/program/preparat
@@ -5358,6 +5370,7 @@
     o.wartosci.powodPustej = null; o.wartosci.igf = false;
     o.komunikatSchematu = '';
     opcjeRodzaju(o);
+    widocznoscOdnosnika(o);
     syncZmiany(o, null);
     var s = o.gotowe;
     s.replaceChildren();

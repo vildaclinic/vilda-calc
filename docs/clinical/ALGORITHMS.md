@@ -50507,7 +50507,12 @@ dawki” (przerwa linii) i w odliczeniu kursów („kurs 2 z 2”).
 
 **Kiedy (`DECYZJE.wczesniejszyKurs`, `odnosnikKursu`, `otworzKursWczesniejszy`).** Tylko w otwartej wizycie w Gabinecie
 (kanał „wizyta”, K5 9), tylko z okna „Dodaj punkt wsteczny”: pod podpowiedzią okna linia „Leczenie było wcześniej
-przerwane albo prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia” (odnośnik-przycisk, K5 6). Bez trzeciego
+przerwane albo prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia” (odnośnik-przycisk, K5 6); od KC6 3
+(2026-12-13) pytanie brzmi „Przed obecnym leczeniem był osobny kurs, zakończony przerwą?”, bo leczenie w innym ośrodku
+bez przerwy dopisuje się zwykłym punktem wstecznym (Włączenie), a nie wcześniejszym kursem. KC6 2: odnośnika nie ma,
+dopóki obecne leczenie nie ma Włączenia (`widocznoscOdnosnika`: atrybut `hidden` według `obecneLeczenie(o.lista)`) —
+okno i tak domyślnie proponuje Włączenie, a linia „Kurs bez „Włączenia leczenia”…” mówi, co zrobić; odnośnik wraca po
+dopisaniu Włączenia, także po „Zapisz i dodaj kolejny”, który okna nie przebudowuje (`poZapisieKolejnego`). Bez trzeciego
 przycisku w „Punktach leczenia”. Na telefonie odnośnik stoi w jednym wierszu z „+ Wynik IGF-1” jako „+ Wcześniejszy
 kurs” (pełna nazwa w `aria-label`), żeby treść arkusza okna punktu wstecznego się nie przewijała (R12). Karta w oknie, „Tylko odczyt” i DocPro — bez zmian. Okno otwiera się po zamknięciu
 okna punktu wstecznego (z pytaniem o niezapisane zmiany, jak przy innych oknach); „Zamknij” oddaje fokus na „Dodaj punkt
@@ -50532,7 +50537,9 @@ dawka > 0), komunikat jak w oknie punktu wstecznego, oznaczone wszystkie złe po
 punkt na wiek, tekst WK6 „W wieku … pacjent ma już punkt leczenia GH.”); (6) punkt listy między Włączeniem
 a Zakończeniem (kurs zachodzi na inny) → zasada; (7) kolizja pomiaru (12 A, jak punkt wsteczny); (8) reguła zmiany listy
 (`VildaGhPunkty.sprawdzZmiane`, lista + oba punkty): obecne leczenie bez Włączenia (L 1–12) → „Nie zapisano: obecne
-leczenie nie ma „Włączenia leczenia”. Najpierw dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy kurs.”;
+leczenie nie ma „Włączenia leczenia”, więc nie wiadomo, gdzie zaczyna się po przerwie. Najpierw dopisz je przez „Dodaj
+punkt wsteczny”, potem dodaj wcześniejszy kurs.” (KC6 4; po KC6 2 z interfejsu praktycznie nieosiągalna — zostaje jako
+zabezpieczenie, KC6 1);
 inna odmowa (np. Zakończenie krócej niż miesiąc po Włączeniu) → zasada. Odmowy w polu alertu okna (`odmowaZmiany`).
 
 **Zapis (`zapiszKursWczDalej`).** Jak zapis punktu wstecznego w kanale „wizyta”: tożsamość okna, moduły, świeża lista
@@ -50549,15 +50556,17 @@ kursów przyjmuje Kontynuację między Włączeniem a Zakończeniem).
   otwarciu — bez zmian.
 - Z 10;6 → odmowa (zasada; wiek 10;6 jest po pierwszym punkcie obecnego leczenia).
 - W 6;0 + Z 5;0 → odmowa (zasada; pola wieku Zakończenia).
-- Lista K 10;0, K 11;0 (obecne leczenie bez Włączenia) → „Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”. …”,
-  lista bez zmian.
+- Lista K 10;0, K 11;0 (obecne leczenie bez Włączenia) → w oknie „Dodaj punkt wsteczny” bez odnośnika (KC6 2), rodzaj
+  domyślnie Włączenie; po „Zapisz i dodaj kolejny” z W 9;6 odnośnik wraca, a okno kursu podaje zasadę z 9 l. 6 mies.
+  Wywołanie zapisu kursu z tą listą (model) → „Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie
+  wiadomo, gdzie zaczyna się po przerwie. …”, lista bez zmian.
 
 **Testy.** `tests/unit/gh-punkty-kurs-wczesniejszy.test.mjs` (nowy: teksty słowo w słowo, zasada z wiekiem obecnego
 leczenia i dopiskiem, kolejność odmów, punkty z oknem kursu, odmowa obecnego leczenia bez Włączenia, wyłączona decyzja);
 `tests/unit/gh-punkty-karta-model.test.mjs` (spis decyzji, eksportów i okien z jednym wpisem historii — dopisane); E2E
 `tests/e2e/home-gabinet-gh-punkty-kurs-wczesniejszy.spec.mjs` (nowy: okno z odnośnika, odmowy z oznaczonymi polami,
 historia pomiarów w obu sekcjach, zapis, Kontynuacja dopisana potem, „Zakończ wizytę”, kursy po zapisie; obecne leczenie
-bez Włączenia i powrót fokusu; telefon — krótkie teksty, układ pól, bez przewijania w bok).
+bez Włączenia — bez odnośnika, odnośnik wraca po „Zapisz i dodaj kolejny” z Włączeniem (KC6 1–2); powrót fokusu; telefon — krótkie teksty, układ pól, bez przewijania w bok).
 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian (te same pola punktów). **Cofnięcie** =
 rewert PR (albo `DECYZJE.wczesniejszyKurs: false` — bez odnośnika i okna).

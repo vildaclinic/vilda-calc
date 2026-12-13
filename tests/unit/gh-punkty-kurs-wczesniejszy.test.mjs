@@ -34,7 +34,8 @@ const Z8 = pomiar('8', '0', '121,0', '23,0');
 
 describe('krok 5-0, C — teksty makiety K5-5 i K5-6 dosłownie', () => {
   it('odnośnik w „Dodaj punkt wsteczny”, tytuł, opis, sekcje, zasada, przycisk i linia stanu', () => {
-    expect(T.kursWczPytanie).toBe('Leczenie było wcześniej przerwane albo prowadzone w innym ośrodku?');
+    // KC6 3 (2026-12-13): pytanie tylko o osobny kurs z przerwą.
+    expect(T.kursWczPytanie).toBe('Przed obecnym leczeniem był osobny kurs, zakończony przerwą?');
     expect(T.kursWczOdnosnik).toBe('Dodaj wcześniejszy kurs leczenia');
     expect(T.kursWczTytul).toBe('Dodaj wcześniejszy kurs leczenia');
     expect(T.kursWczOpis).toBe('Kurs zakończony przed obecnym leczeniem — np. leczenie w innym ośrodku, potem przerwa. Wpisz '
@@ -110,8 +111,8 @@ describe('krok 5-0, C — ocenWczesniejszegoKursu', () => {
   it('obecne leczenie bez Włączenia (pierwszy punkt — Kontynuacja, L 1–12) — najpierw Włączenie', () => {
     const BEZ = zamroz([punkt('fikc-k10', 'continue', 10, 0, 28, 131, 0.8), punkt('fikc-k11', 'continue', 11, 0, 31, 137, 0.9)]);
     expect(M.ocenWczesniejszegoKursu(BEZ, W6, Z8, WYBOR, null)).toEqual({ ok: false, kod: 'kurs-bez-wlaczenia',
-      komunikat: 'Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”. Najpierw dopisz je przez „Dodaj punkt wsteczny”, '
-        + 'potem dodaj wcześniejszy kurs.', pola: [] });
+      komunikat: 'Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie wiadomo, gdzie zaczyna się po przerwie. '
+        + 'Najpierw dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy kurs.', pola: [] });
     // Po dopisaniu Włączenia obecnego leczenia (10 l. 0 mies. jako Kontynuacja zostaje — Włączenie wcześniej) kurs przechodzi.
     const ZW = zamroz([...BEZ, punkt('fikc-w9', 'start', 9, 0, 26, 128, 0.75)]);
     expect(M.ocenWczesniejszegoKursu(ZW, W6, Z8, WYBOR, null).ok).toBe(true);

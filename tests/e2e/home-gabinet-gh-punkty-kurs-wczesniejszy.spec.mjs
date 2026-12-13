@@ -37,8 +37,8 @@ async function openCourse(frame, { telefon = false } = {}) {
   const retro = await openRetro(frame);
   const link = retro.getByRole('button', { name: 'Dodaj wcześniejszy kurs leczenia' });
   // Komputer: pytanie i odnośnik pod podpowiedzią okna; telefon (R12): sam krótki odnośnik w wierszu „+ Wynik IGF‑1”.
-  await expect(link.locator('xpath=..')).toHaveText(telefon ? '+ Wcześniejszy kurs' : 'Leczenie było wcześniej przerwane albo '
-    + 'prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia', { useInnerText: true });
+  await expect(link.locator('xpath=..')).toHaveText(telefon ? '+ Wcześniejszy kurs' : 'Przed obecnym leczeniem był osobny kurs, '
+    + 'zakończony przerwą? Dodaj wcześniejszy kurs leczenia', { useInnerText: true });
   if (telefon) {
     const row = await retro.locator('.vpt-ghp-more-row').evaluate(node => {
       const [a, b] = [...node.querySelectorAll('.vpt-ghp-kurs-link button, .vpt-ghp-more')].map(x => x.getBoundingClientRect());
@@ -141,22 +141,28 @@ test('C: „Dodaj wcześniejszy kurs leczenia” z okna punktu wstecznego — W�
   expect(errors).toEqual([]);
 });
 
-test('C: obecne leczenie bez Włączenia — odmowa z podpowiedzią, żeby najpierw dopisać Włączenie; lista bez zmian', async ({ page }) => {
+test('C (KC6 1–2): obecne leczenie bez Włączenia — w „Dodaj punkt wsteczny” bez odnośnika do wcześniejszego kursu; po „Zapisz i dodaj kolejny” z Włączeniem odnośnik wraca', async ({ page }) => {
   const points = [point('fikc-k50c-k10', 'continue', 10, 0, 28, 131, 0.8), point('fikc-k50c-k11', 'continue', 11, 0, 31, 137, 0.9)];
+  const errors = [];
+  page.on('pageerror', e => errors.push(String(e)));
   const { frame, id } = await setup(page, { points, firstName: 'Kurs-Bez-Wlaczenia' });
   await newVisit(frame, id);
-  const dialog = await openCourse(frame);
-  await sekcja(dialog, 'w', { lata: '6', miesiace: '0', wzrost: '108,0', masa: '17,5', dawka: '0,45' });
-  await sekcja(dialog, 'z', { lata: '8', miesiace: '0', wzrost: '121,0', masa: '23,0', dawka: '0,65' });
-  await dialog.getByRole('button', { name: 'Zapisz kurs' }).click();
-  await expect(dialog.locator('.vpt-ghp-alert')).toHaveText('Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”. Najpierw '
-    + 'dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy kurs.');
-  expect(await working(frame)).toEqual([['continue', 10, 0], ['continue', 11, 0]]);
-  // „Zamknij” bez pytania? Pola są wypełnione — pytanie o niezapisane dane (jak „Dodaj punkt wsteczny”).
-  page.once('dialog', d => d.accept());
-  await dialog.locator('.vpt-ghp-dfoot').getByRole('button', { name: 'Zamknij' }).click();
-  await expect(frame.locator(DIALOG)).toHaveCount(0);
-  await expect(frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt wsteczny' })).toBeFocused();
+  const retro = await openRetro(frame);
+  const link = retro.getByRole('button', { name: 'Dodaj wcześniejszy kurs leczenia' });
+  await expect(retro.getByLabel('Rodzaj punktu')).toHaveValue('start');
+  await expect(link).toBeHidden();
+  await expect(retro.locator('.vpt-ghp-kurs-link')).toBeHidden();
+  // Włączenie obecnego leczenia (początek po przerwie) — potem wcześniejszy kurs przechodzi (unit: ocenWczesniejszegoKursu).
+  await fill(retro, { lata: '9', miesiace: '6', wzrost: '128,0', masa: '26,0', typ: 'start', dawka: '0,8' });
+  await retro.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
+  await expect(retro.locator('.vpt-ghp-done')).not.toHaveText('', { timeout: 20_000 });
+  await expect(link).toBeVisible();
+  expect(await working(frame)).toEqual([['continue', 10, 0], ['continue', 11, 0], ['start', 9, 6]]);
+  await link.click();
+  const dialog = frame.locator(DIALOG);
+  await expect(dialog).toHaveAttribute('data-gh-point-dialog', 'kurs-wcz');
+  await expect(dialog.locator('.vpt-ghp-kurs-zasada')).toContainText('przed pierwszym punktem obecnego leczenia (9 l. 6 mies.)');
+  expect(errors).toEqual([]);
 });
 
 const { defaultBrowserType: _browser, ...iphone } = devices['iPhone 15 Pro'] || devices['iPhone 14 Pro'] || devices['iPhone 13'];
