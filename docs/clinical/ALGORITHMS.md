@@ -50495,7 +50495,7 @@ K 10;3, K 11;3 z wcześniejszej wizyty, nowa wizyta, przeglądarka nie zapisuje 
 - „Połącz punkty” (K i W przy 10;0), „Unieważnij cały kurs” (3 notatki) i „Połącz kursy” — ten sam przebieg z „Nie
   połączono:” albo „Nie unieważniono:”.
 
-## P-GH-KURS-WCZESNIEJSZY — Karta: „Dodaj wcześniejszy kurs leczenia” (krok 5-0, C; decyzje K5 6–12, WERSJE_C, 2026-12-12)
+## P-GH-KURS-WCZESNIEJSZY — Karta: „Dodaj wcześniejszy kurs leczenia” (krok 5-0, C; decyzje K5 6–12, SW 1.1.752, `vilda_gh_punkty_karta.js` 18, `vilda_patient_treatment_ui.css` 20, `vilda_patient_treatment_ui.js` 31, 2026-12-12)
 
 **Decyzje właściciela (2026-12-12; makieta etapu 4c, plansze K5-5 i K5-6: „K5 1–13 według rekomendacji”; plan:
 `docs/GH_DO_KARTY_PLAN.md`, „Decyzje właściciela K5 1–13”).** Luka do zamknięcia przed etapem 5a: wcześniejszego,
