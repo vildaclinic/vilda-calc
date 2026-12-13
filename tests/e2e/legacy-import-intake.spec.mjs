@@ -1,6 +1,6 @@
 import { test, expect } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block' });
 
@@ -75,7 +75,8 @@ for (const width of [390, 1440]) {
     await expect(dialog).toBeHidden();
     await expect(status).toHaveAttribute('data-save-state', 'dirty');
     expect(await readRecords(frame, [ids.a, id])).toEqual(before);
-    await header.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+    // P-NAGLOWKI-TELEFON-A: przy 390 px „Zakończ wizytę” jest w okienku pigułki pacjenta.
+    await runCardAction(frame, 'finish');
     // The old file has two different observations at the same age. The
     // advanced table asks the clinician which one belongs in the new form.
     const conflict = frame.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });

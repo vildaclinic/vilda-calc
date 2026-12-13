@@ -1,6 +1,7 @@
 import { expect } from '@playwright/test';
 import { choosePatient, prepareGabinet } from './gabinet-patient-fixture.mjs';
 import { readyForPatient, shellFrame } from './centile-live-fixture.mjs';
+import { cardHeaderCompact, openPatientPopover, ownerPage } from './gabinet-visit-navigation.mjs';
 
 // P-KARTA-PO-ODSWIEZENIU (decyzja właściciela 2026-12-08): po odświeżeniu strony albo
 // ponownym uruchomieniu aplikacji Start pamięta wybranego pacjenta, ale nie wizytę, którą
@@ -35,8 +36,16 @@ export async function oczekujEdycjiOstatniejWizyty(frame, patientId) {
     .toEqual({ mode: 'browse', ...latest, busy: false });
   await expect(header).toBeVisible();
   await expect(header.locator('.gb-visit-source')).toHaveText(/^Wizyta \d{2}\.\d{2}\.\d{4}$/);
-  await expect(header.locator('.gb-readonly-badge')).toBeVisible();
   const date = (await header.locator('.gb-visit-source time').textContent()).trim();
+  if (await cardHeaderCompact(frame)) {
+    // P-NAGLOWKI-TELEFON-A: telefon pokazuje „Tylko odczyt” i edycję wizyty tylko w pigułce i jej okienku.
+    await expect(ownerPage(frame).locator('#vildaHeaderSaveStatus [data-header-save-label]')).toHaveText('Tylko odczyt');
+    const popover = await openPatientPopover(frame);
+    const edit = popover.locator('[data-vsp-action="edit"]');
+    await expect(edit.locator('.vsp-row-title')).toHaveText('Edytuj wizytę z ' + date);
+    return { edit, options: null, label: 'Edytuj wizytę z ' + date, latest };
+  }
+  await expect(header.locator('.gb-readonly-badge')).toBeVisible();
   const options = header.getByRole('button', { name: 'Opcje', exact: true });
   await options.click();
   const edit = header.locator('#gbVisitActions').getByRole('button', { name: 'Edytuj wizytę z ' + date, exact: true });
@@ -52,7 +61,8 @@ export async function kartaPoOdswiezeniu(page) {
   await choosePatient(frame, 'Antoni');
   const przed = await oczekujEdycjiOstatniejWizyty(frame, ids.a);
   await page.keyboard.press('Escape');
-  await expect(przed.options).toHaveAttribute('aria-expanded', 'false');
+  if (przed.options) await expect(przed.options).toHaveAttribute('aria-expanded', 'false');
+  else await expect(przed.edit).toBeHidden();
   await page.reload({ waitUntil: 'load' });
   const start = await shellFrame(page);
   await readyForPatient(start);

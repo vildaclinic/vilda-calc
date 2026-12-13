@@ -5,6 +5,41 @@ import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
 // mobile WebKit. Each caller's test budget still bounds the whole flow.
 const restoreTimeout = 90_000;
 
+// P-NAGLOWKI-TELEFON-A: on a phone (≤ 680 px) the card header no longer repeats the patient
+// popover of the app header. „Gabinet”, „Nowa wizyta”, „Zakończ wizytę”, „Edytuj wizytę z …” and
+// „Zamknij kartę pacjenta” are there only. A test that needs one of these actions runs it where
+// the clinician finds it at the current width.
+export const cardHeaderCompact = frame => frame.evaluate(() => matchMedia('(max-width: 680px)').matches);
+
+// A standalone page passes the Page itself; the shell passes the Start pane's Frame.
+export const ownerPage = frame => typeof frame.mainFrame === 'function' ? frame : frame.page();
+
+export async function openPatientPopover(frame) {
+  const page = ownerPage(frame);
+  const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });
+  if (!await popover.isVisible()) await page.locator('#vildaHeaderSaveStatus').click();
+  await expect(popover).toBeVisible();
+  return popover;
+}
+
+// key: start | finish | edit | close, as the popover names its actions.
+export async function runCardAction(frame, key) {
+  if (await cardHeaderCompact(frame)) {
+    const popover = await openPatientPopover(frame);
+    await popover.locator(`[data-vsp-action="${key}"]`).click();
+    // A finger leaves no hover behind; a resting test pointer would hover whatever opens there next.
+    await ownerPage(frame).mouse.move(0, 0);
+    return;
+  }
+  const header = frame.locator('#vhomeGabinetHeader');
+  if (key === 'start') return header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  if (key === 'finish') return header.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await header.getByRole('button', { name: 'Opcje', exact: true }).click();
+  if (key === 'edit') return header.locator('[data-edit-visit]').click();
+  if (key === 'close') return header.locator('#gbVisitActions').getByRole('button', { name: 'Zamknij kartę pacjenta', exact: true }).click();
+  throw new Error('Nieznane działanie karty: ' + key);
+}
+
 export async function openAnonymousForm(frame) {
   const needsEntry = await frame.evaluate(() =>
     window.VildaHomeGabinet?.isAvailable() && !window.VildaHomeGabinet.isRapidIntake());
@@ -146,7 +181,7 @@ export async function openVisitAnalysis(frame, choice, visitId) {
       await selectHistoryVisit(visitId);
       await frame.locator('#vhomeVisitDetail').getByRole('button', { name: 'Rozpocznij nową wizytę', exact: true }).click();
     } else {
-      await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+      await runCardAction(frame, 'start');
     }
   } else if (choice === 'restore') {
     // The directory normally opens the latest saved visit read-only. Its
@@ -161,8 +196,7 @@ export async function openVisitAnalysis(frame, choice, visitId) {
     }, patientId);
     if (displayedLatest) {
       selectedVisitId = displayedLatest;
-      await header.getByRole('button', { name: 'Opcje', exact: true }).click();
-      await header.locator('[data-edit-visit]').click();
+      await runCardAction(frame, 'edit');
     } else {
       selectedVisitId = await selectHistoryVisit(visitId);
       await frame.locator('#vhomeVisitDetail').getByRole('button', { name: 'Edytuj wizytę', exact: true }).click();
