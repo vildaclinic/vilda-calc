@@ -34,6 +34,10 @@
   var GH_CANCEL_WHILE_EMPTY = true; // Q4: „Anuluj” w sekcji otwartej z okna wyboru, dopóki lista jest pusta
   // Sekcja otwarta z okna wyboru u pacjenta bez punktów — per pacjent, żeby przetrwała przebudowę Karty po „Nowa wizyta”.
   var ghOpened = new Map();
+  // 5a (decyzje E5 8–9, makieta E5-7/E5-8): skok do „Punktów leczenia” — { patientId, until, pointId } (wiersz punktu
+  // podświetlony: Start, Terminarz, Notatki) albo { patientId, until, measurement } („Dodaj punkt wsteczny” z pomiarem
+  // wiersza Startu). Bierze go Karta w Gabinecie tego pacjenta i przekazuje blokowi punktów (VildaGhPunktyKarta).
+  var ghJump = null, GH_JUMP_MS = 20000;
   var therapyModules = [
     { id: GH_MODULE, name: GH_NAME, icon: 'syringe',
       available: function (view) { return !!view.gh; },
@@ -323,7 +327,13 @@
     return { points: Object.freeze(value.points.slice()), panel: panel, slot: null, pointsSlot: null, pointsView: null,
       wydanieSlot: null, wydanieView: null, tabbed: false, built: null, current: null, markTimer: 0, park: null, kept: null, retired: null,
       ageMonths: typeof value.visitAgeMonths === 'number' && isFinite(value.visitAgeMonths) && value.visitAgeMonths > 0 ? Math.round(value.visitAgeMonths) : null,
-      date: /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') ? value.date : '' };
+      date: /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') ? value.date : '',
+      // Etap 5a (decyzja E5 6): ostatnie obliczenie dawki zapisane w wizycie — „Wydanie leku” Karty w oknie.
+      lastCalculation: ghLastCalculation(value.lastCalculation) };
+  }
+  function ghLastCalculation(value) {
+    if (!value || typeof value !== 'object' || !value.calculation || typeof value.calculation !== 'object' || value.calculation.version !== 1) return null;
+    return Object.freeze({ calculation: value.calculation, date: /^\d{4}-\d{2}-\d{2}$/.test(value.date || '') ? value.date : '' });
   }
   function pointsLabel(count) {
     var tens = count % 100, units = count % 10;
@@ -350,13 +360,6 @@
       ['stroke', 'currentColor'], ['stroke-width', '2'], ['stroke-linecap', 'round'], ['stroke-linejoin', 'round']].forEach(function (entry) { svg.setAttribute(entry[0], String(entry[1])); });
     icons[name].forEach(function (path) { var line = d.createElementNS(ns, 'path'); line.setAttribute('d', path); svg.appendChild(line); });
     return svg;
-  }
-  // Ta sama droga co pozycja „DocPro” w menu: powłoka przełącza ramkę, samodzielna strona główna przekazuje otwartą
-  // wizytę (VildaHomeGabinet.openStandaloneVisitInDocpro) albo wyjaśnia, czemu teraz nie może. Moduł nie przekazuje danych.
-  function docProLink(primary) {
-    var link = node('a', 'vpt-button vpt-docpro' + (primary ? ' vpt-primary' : ' vpt-text'), 'Przejdź do DocPro');
-    link.href = 'docpro.html'; link.dataset.treatmentAction = 'gh-docpro'; link.appendChild(icon('external', 16));
-    return link;
   }
   // P-LECZENIE-WARIANT-A (makieta „Wariant A”, wybór właściciela 2026-12-10): w Karcie Gabinetu rozpoznania stoją
   // w jednej linii — chip na rozpoznanie (otwiera to samo okno co dawne „Edytuj”) i menu „⋯” z działaniami. Bez zapisów
@@ -782,7 +785,9 @@
     // z gniazdami (pierwsze punkty w otwartej wizycie, karta bez przełącznika) bloki stoją pod kaflami, z tytułami.
     var host = gh ? shown.panel : view.gh.panel, tabs = host ? ghTabsHost(host) : null;
     if (tabs && !gh) { ghTabsFill(tabs, null, null); tabs = null; }
-    var tabbed = !!tabs, wantWydanie = !!(gh && points.lista.length) && view.options.cardPresentation === 'gabinet';
+    // Kalkulator dawki: Karta w Gabinecie (etap 3), od 5a także pacjent bez punktów (decyzja E5 5 — blok pokazuje się
+    // tylko w otwartej wizycie) i Karta w oknie z punktami (decyzja E5 6 — ostatnie zapisane obliczenie, tylko do odczytu).
+    var tabbed = !!tabs, wantWydanie = view.options.cardPresentation === 'gabinet' || !!(gh && points.lista.length);
     // F: zamontowany blok przy tym samym układzie zakładek zostaje (kontekst bloku zna układ z chwili montażu).
     var keepPoints = reuse && !!view.gh.pointsView && !!view.gh.pointsSlot && view.gh.tabbed === tabbed;
     var keepWydanie = reuse && wantWydanie && !!view.gh.wydanieView && !!view.gh.wydanieSlot && view.gh.tabbed === tabbed;
@@ -794,9 +799,8 @@
     // Fokus bloku punktów czeka na tę przebudowę (np. pierwszy punkt zapisany poprawką — blok przechodzi spod kafli do
     // zakładki): karta pokazuje „Punkty leczenia”. Sprawdzane przed budową bloku, który pamięć fokusu zużywa. Pierwsza
     // karta z listy roboczej pacjenta bez punktów (4c-3, decyzja 7) też otwiera się na „Punktach leczenia”.
-    var api = tabs ? ghPointsApi() : null;
-    var show = api && typeof api.czekaFokus === 'function' && api.czekaFokus(view.patientId) || tabs && shown.first ? 'punkty' : null;
-    // Etap 3: kalkulator dawki (Karta w Gabinecie, pacjent z punktami); Karta w oknie zostaje przy DocPro.
+    var api = tabs ? ghPointsApi() : null, jumping = ghJumpTake(view, !!tabs);
+    var show = jumping || api && typeof api.czekaFokus === 'function' && api.czekaFokus(view.patientId) || tabs && shown.first ? 'punkty' : null;
     var wydanie = wantWydanie ? (keepWydanie ? view.gh.wydanieSlot : ghWydanieBlock(view)) : null;
     var punkty = keepPoints ? view.gh.pointsSlot : ghPointsBlock(view);
     if (!tabs || !ghTabsFill(tabs, wydanie, punkty, show)) {
@@ -814,15 +818,14 @@
       if (panel.parentNode) { rescueGhBlocks(view, panel); panel.remove(); }
       wipe(panel);
     });
-    if (!wydanie) footer.appendChild(node('p', 'vpt-meta', 'Dawkę oblicza się w DocPro.'));
-    footer.appendChild(docProLink(false));
     if (!gh && GH_CANCEL_WHILE_EMPTY && ghOpened.get(view.patientId) === true) {
       footer.appendChild(button(view, 'Anuluj', 'gh-cancel', null, function () {
         // Wariant A: „Dodaj leczenie” bywa w menu „⋯” — wtedy fokus wraca na „⋯”.
         ghOpened.delete(view.patientId); render(view); focusHint(view, { action: 'new-therapy' }) || focusHint(view, { action: 'treatment-menu' });
       }));
     }
-    parts.push(footer);
+    // 5a (decyzja E5 6): bez „Dawkę oblicza się w DocPro.” i „Przejdź do DocPro” — stopka tylko z „Anuluj”.
+    if (footer.firstChild) parts.push(footer);
     placeChildren(section, parts, function (old) { if (view.gh && view.gh.panel && old.contains(view.gh.panel)) view.gh.panel.remove(); });
     view.gh.park = null;
     return section;
@@ -977,6 +980,22 @@
     var api = w.VildaGhPunktyKarta;
     return api && api.wersja === GH_POINTS_VERSION && typeof api.renderInto === 'function' ? api : null;
   }
+  // 5a (E5 9): oczekujący skok tej Karty w Gabinecie — przekazany do bloku punktów, gdy moduł jest wczytany. Wynik: true,
+  // dopóki skok czeka na blok (gospodarz pokazuje wtedy „Punkty leczenia”, a blok się wczytuje).
+  function ghJumpTake(view, tabs) {
+    var jump = ghJump;
+    if (!jump) return false;
+    if (Date.now() > jump.until) { ghJump = null; return false; }
+    if (view.options.cardPresentation !== 'gabinet' || jump.patientId !== view.patientId) return false;
+    // Sama zakładka („Otwórz Kartę pacjenta” z DocPro): zużyta dopiero przez sekcję z zakładkami karty GH.
+    if (jump.tab) { if (tabs) ghJump = null; return true; }
+    var api = ghPointsApi();
+    if (api && jump.measurement && typeof api.otworzWsteczny === 'function') {
+      ghJump = null; api.otworzWsteczny(view.patientId, jump.measurement); return false;
+    }
+    if (api && !jump.measurement && typeof api.pokazPunkt === 'function') { ghJump = null; api.pokazPunkt(view.patientId, jump.pointId); return false; }
+    return true;
+  }
   // One request per document. A failed or timed-out request removes its script and allows a retry (pattern of the ICD-10
   // catalogue). A module of another version is never used.
   function loadGhPoints() {
@@ -1039,6 +1058,7 @@
   function ghPointsMessage(slot, text) { slot.removeAttribute('aria-busy'); slot.replaceChildren(node('p', 'vpt-meta vpt-gh-points-state', text)); }
   function mountGhPoints(view, slot, api) {
     slot.removeAttribute('aria-busy'); slot.replaceChildren();
+    ghJumpTake(view);
     try { view.gh.pointsView = api.renderInto(slot, ghPointsContext(view)); }
     catch (_) { view.gh.pointsView = null; ghPointsMessage(slot, 'Nie udało się pokazać punktów leczenia. Odśwież aplikację.'); }
   }
@@ -1115,6 +1135,8 @@
       presentation: view.options.cardPresentation === 'gabinet' ? 'gabinet' : 'okno',
       get shownDate() { return view.gh ? view.gh.date : ''; },
       get zakladka() { return !!(view.gh && view.gh.tabbed); },
+      // 5a (decyzja E5 6): ostatnie obliczenie zapisane w wizycie — { calculation, date } albo null.
+      get lastCalculation() { return view.gh ? view.gh.lastCalculation || null : null; },
       points: function () { return ghPoints(view); },
       isCurrent: function () { return current(view) && !!view.gh && view.phase === 'ready'; },
       onDialog: function (dialog, metadata) { return typeof view.options.onDialog === 'function' ? view.options.onDialog(dialog, metadata) : null; },
@@ -1127,7 +1149,6 @@
     catch (_) { view.gh.wydanieView = null; slot.replaceChildren(node('p', 'vpt-meta', 'Nie udało się pokazać kalkulatora dawki. Odśwież aplikację.')); }
   }
   function ghWydanieBlock(view) {
-    if (view.options.cardPresentation !== 'gabinet') return null;
     var slot = node('div', 'vpt-gw-slot'); slot.dataset.treatmentGhWydanie = '';
     view.gh.wydanieSlot = slot;
     var api = ghWydanieApi();
@@ -1802,10 +1823,36 @@
     if (event.type === 'vilda:patient-loaded' && detail && detail.source === 'save') return;
     var keep = event.type === 'vilda:patient-loaded' && detail && detail.patientId ? String(detail.patientId) : null;
     Array.from(ghOpened.keys()).forEach(function (id) { if (id !== keep) ghOpened.delete(id); });
+    if (ghJump && ghJump.patientId !== keep) ghJump = null;
   }
   d.addEventListener('vilda:patient-loaded', forgetGhOpened);
   d.addEventListener('vilda:user-state-cleared', forgetGhOpened);
   w.addEventListener('vilda:user-state-cleared', forgetGhOpened);
-  w.VildaPatientTreatment = Object.freeze({ mount: mount, describeGh: describeGh,
+  // 5a (E5 9): skok do punktu leczenia — Karta pacjenta w Gabinecie pokaże „Punkty leczenia” z podświetlonym wierszem punktu.
+  // Wołający otwiera potem Kartę na sekcji „Leczenie” (VildaHomeGabinet.openOverview('treatment') albo otwarcie pacjenta).
+  function showGhPoint(patientId, pointId) {
+    if (typeof patientId !== 'string' || !patientId || pointId == null || String(pointId) === '') return false;
+    ghJump = { patientId: patientId, pointId: String(pointId), until: Date.now() + GH_JUMP_MS };
+    redrawGh();
+    return true;
+  }
+  // 5a (E5 3): „Otwórz Kartę pacjenta” z belki GH w DocPro — Karta w Gabinecie na „Punktach leczenia”, bez wskazania wiersza.
+  function showGhPoints(patientId) {
+    if (typeof patientId !== 'string' || !patientId) return false;
+    ghJump = { patientId: patientId, tab: true, until: Date.now() + GH_JUMP_MS };
+    redrawGh();
+    return true;
+  }
+  // 5a (E5 8): „Dodaj punkt wsteczny” w Karcie z pomiarem { lata, miesiace, wzrost, masa, wiekKostny } (wiersz Startu).
+  function addGhRetroPoint(patientId, measurement) {
+    if (typeof patientId !== 'string' || !patientId || Object(measurement) !== measurement) return false;
+    var m = {};
+    ['lata', 'miesiace', 'wzrost', 'masa', 'wiekKostny'].forEach(function (k) { m[k] = measurement[k] == null ? '' : String(measurement[k]); });
+    ghJump = { patientId: patientId, measurement: Object.freeze(m), until: Date.now() + GH_JUMP_MS };
+    redrawGh();
+    return true;
+  }
+  w.VildaPatientTreatment = Object.freeze({ mount: mount, describeGh: describeGh, showGhPoint: showGhPoint, showGhPoints: showGhPoints,
+    addGhRetroPoint: addGhRetroPoint,
     modules: Object.freeze(therapyModules.map(function (entry) { return Object.freeze({ id: entry.id, name: entry.name }); })) });
 })(typeof window !== 'undefined' ? window : null);

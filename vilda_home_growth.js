@@ -390,8 +390,8 @@
     syncReportAnon();
     dialog.querySelectorAll('[data-growth-gh]').forEach(function (button) {
       var row = draft.rows.find(function (r) { return r.key === button.dataset.growthGh; });
-      var nativeButton = row?.node?.querySelector('.gh-z-wiersza-btn');
-      button.disabled = changed || !(row?.protected || !measurementsReadOnly() && nativeButton && !nativeButton.disabled);
+      // 5a: powód braku działania (bez otwartej wizyty, niepełny pomiar, zajęty wiek) — dymek przycisku (renderRows).
+      button.disabled = changed || !row;
       button.title = changed ? 'Najpierw zastosuj zmiany pomiarów.' : '';
     });
     dialog.querySelectorAll('[data-growth-point-analysis]').forEach(function (button) {
@@ -538,7 +538,7 @@
       var actions = el('td', 'vhome-growth-row-remove');
       actions.setAttribute('role', 'cell');
       var remove = el('button', 'vhome-growth-remove', '×'); remove.type = 'button'; remove.disabled = row.protected || measurementsReadOnly();
-      remove.setAttribute('aria-label', 'Usuń pomiar'); remove.title = row.protected ? 'Punkt GH jest edytowany w DocPro.' : 'Usuń pomiar';
+      remove.setAttribute('aria-label', 'Usuń pomiar'); remove.title = row.protected ? 'Punkt leczenia poprawisz w Karcie pacjenta.' : 'Usuń pomiar';
       remove.addEventListener('click', function () { draft.rows = draft.rows.filter(function (item) { return item !== row; }); renderRows(); refreshFooter(); });
       actions.appendChild(remove); node.appendChild(actions); body.appendChild(node);
       var tools = el('tr', 'vhome-growth-row-tools'), cell = el('td'), line = el('div', 'vhome-growth-row-origin'); cell.colSpan = 5;
@@ -548,10 +548,30 @@
         row.node.querySelector('.gh-z-wiersza-etykieta')?.textContent || 'Punkt terapii GH'));
       appendPointAnalysis(row, line, cell);
       var nativeButton = row.node?.querySelector('.gh-z-wiersza-btn');
+      // 5a (decyzje E5 7–8, makieta E5-7): punkt leczenia GH — tylko w Karcie pacjenta. Wiersz punktu: „Zobacz w Karcie
+      // pacjenta” (Karta na „Punktach leczenia”, wiersz punktu podświetlony); wiersz ręczny: „Dodaj punkt GH w Karcie pacjenta”
+      // („Dodaj punkt wsteczny” z pomiarem wiersza) — w otwartej wizycie, u pacjenta z punktami; inaczej nieaktywny z dymkiem.
       if (row.protected || nativeButton) {
-        var gh = el('button', 'vhome-growth-text-action', row.protected ? 'Zobacz w DocPro' : 'Dodaj punkt GH'); gh.type = 'button';
-        gh.dataset.growthGh = row.key; gh.disabled = dirty() || !row.protected && nativeButton.disabled;
-        gh.addEventListener('click', function () { if (row.protected) openGhPoint(row); else openGh(row); }); line.appendChild(gh);
+        var gh = el('button', 'vhome-growth-text-action', row.protected ? 'Zobacz w Karcie pacjenta' : 'Dodaj punkt GH w Karcie pacjenta');
+        gh.type = 'button'; gh.dataset.growthGh = row.key; gh.disabled = dirty();
+        if (row.protected) {
+          gh.addEventListener('click', function () { openGhInCard(row); });
+          line.appendChild(gh);
+        } else {
+          var reason = ghRetroReason() || (nativeButton.getAttribute('data-gh-stan') === 'gotowy' ? null
+            : nativeButton.getAttribute('data-gh-powod') || 'Uzupełnij wiek, wzrost i masę w tym wierszu.');
+          var tip = el('span', 'vhome-growth-tip', reason || ghRetroHint(row));
+          var wrap = el('span', 'vhome-growth-tipwrap'); tip.id = 'vhomeGrowthGhTip-' + row.key; tip.setAttribute('role', 'tooltip');
+          gh.setAttribute('aria-describedby', tip.id);
+          if (reason) gh.setAttribute('aria-disabled', 'true');
+          gh.addEventListener('click', function () {
+            if (gh.getAttribute('aria-disabled') === 'true') { wrap.classList.toggle('is-tip-open'); return; }
+            openGhRetroInCard(row);
+          });
+          gh.addEventListener('keydown', function (event) { if (event.key === 'Escape' && wrap.classList.contains('is-tip-open')) { event.stopPropagation(); wrap.classList.remove('is-tip-open'); } });
+          gh.addEventListener('blur', function () { wrap.classList.remove('is-tip-open'); });
+          wrap.append(gh, tip); line.appendChild(wrap);
+        }
       }
       if (line.childElementCount) { tools.appendChild(cell); body.appendChild(tools); }
     });
@@ -698,6 +718,40 @@
     }
     if (!canEdit()) return;
     returnFromGh();
+  }
+  // 5a (E5 8): powód nieaktywnego „Dodaj punkt GH w Karcie pacjenta” — null, gdy przycisk działa.
+  function ghRetroReason() {
+    var id = patientId(), state = null;
+    try { state = id && w.VildaHomeEncounter ? w.VildaHomeEncounter.state(id) : null; } catch (_) { state = null; }
+    if (!state || !state.visitId || state.mode !== 'new' && state.mode !== 'edit') return 'Punkt leczenia dodasz w otwartej wizycie. Rozpocznij albo edytuj wizytę.';
+    return null;
+  }
+  function ghRetroHint(row) {
+    var v = row.values, months = Number(v[1]) || 0;
+    var parts = [String(v[0] || '0') + ' l. ' + months + ' mies.'];
+    if (v[2]) parts.push(String(v[2]).replace('.', ',') + ' cm');
+    if (v[3]) parts.push(String(v[3]).replace('.', ',') + ' kg');
+    return 'Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem (' + parts.join(', ') + ').';
+  }
+  // Karta pacjenta w Gabinecie na sekcji „Leczenie” po zamknięciu tego okna (bez niezastosowanych danych: przycisk nieaktywny).
+  function openCardTreatment(register) {
+    var id = patientId(), treatment = w.VildaPatientTreatment;
+    if (!id || dirty() || !stillOwned() || !treatment || !w.VildaHomeGabinet?.openOverview) return;
+    close(true);
+    if (register(treatment, id) === true) w.VildaHomeGabinet.openOverview('treatment');
+  }
+  function openGhInCard(row) {
+    var pointId = row.node && row.node.getAttribute('data-gh-id');
+    if (!row.protected || !pointId) return;
+    openCardTreatment(function (treatment, id) { return typeof treatment.showGhPoint === 'function' && treatment.showGhPoint(id, pointId); });
+  }
+  function openGhRetroInCard(row) {
+    if (row.protected || ghRetroReason()) return;
+    var v = row.values;
+    openCardTreatment(function (treatment, id) {
+      return typeof treatment.addGhRetroPoint === 'function'
+        && treatment.addGhRetroPoint(id, { lata: v[0], miesiace: v[1], wzrost: v[2], masa: v[3], wiekKostny: v[4] });
+    });
   }
   function openGh(row) {
     if (measurementsReadOnly() || !stillOwned() || dirty() || !row.node || row.protected || !w.VildaGhPunktZWiersza) return;

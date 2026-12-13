@@ -64,6 +64,8 @@
     pomiarZmieniony: 'Pomiar w wierszu się zmienił. Sprawdź dane w panelu i zapisz ponownie.',
     // Droga naprawy uszkodzonych wpisów listy (decyzja właściciela M 9, 2026-12-11): Karta pacjenta w Gabinecie, w otwartej
     // wizycie („Usuń uszkodzony wpis” pod ostrzeżeniem); n — liczba wpisów (go / je). Dawniej: „Naprawa: DocPro → …”.
+    // P-GH-DO-KARTY 5a (decyzja E5 3): punkty leczenia dodaje się i poprawia w Karcie pacjenta — przycisk wiersza nieaktywny.
+    tylkoKarta: 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.',
     naprawa: function (n) { return ' Usuniesz ' + (Number(n) === 1 ? 'go' : 'je') + ' w Karcie pacjenta w Gabinecie, w otwartej wizycie.'; }
   });
 
@@ -141,13 +143,14 @@
     return obiekty(lista).some(function (p) { return wiekMiesPunktu(p) === wiekM; });
   }
 
-  // Przycisk w wierszu ręcznym: widoczny tylko przy gotowych modułach i punkcie Włączenia na liście, nie przy pustym
+  // Przycisk w wierszu ręcznym: widoczny tylko przy gotowych modułach i co najmniej jednym punkcie leczenia na liście (5a:
+  // także kurs bez „Włączenia leczenia” — pierwszy punkt Kontynuacją, P-GH-PIERWSZA-KONTYNUACJA), nie przy pustym
   // wierszu (karta zawsze ma pusty wiersz do wpisania pomiaru); nieaktywny (z powodem w podpowiedzi), gdy pomiar jest
   // niekompletny albo w tym miesiącu wieku jest już punkt. rodzaje (opcjonalnie, rodzajeWWieku dla wieku wiersza):
   // gdy żaden rodzaj nie przejdzie reguły kursów (przerwa między kursami) — nieaktywny z powodem TEKSTY.przerwa.
   function stanPrzycisku(lista, pomiar, gotowe, rodzaje) {
     var L = obiekty(lista);
-    if (!gotowe || !L.some(function (p) { return p.type === 'start'; }) || !pomiar || pomiar.pusty) {
+    if (!gotowe || !L.length || !pomiar || pomiar.pusty) {
       return { widoczny: false, aktywny: false, powod: null };
     }
     if (!pomiar.kompletny) return { widoczny: true, aktywny: false, powod: TEKSTY.niekompletny };
@@ -217,7 +220,7 @@
 
   function etykietaWierszaGh(punkt) {
     var rodzaj = punkt && NAZWY_RODZAJOW[punkt.type] ? NAZWY_RODZAJOW[punkt.type] : 'punkt';
-    return 'Punkt leczenia GH · ' + rodzaj + ' · poprawki w DocPro';
+    return 'Punkt leczenia GH · ' + rodzaj;
   }
 
   // Punkt z pomiaru wiersza i wyboru w panelu — reguły punktu wstecznego z VildaGhPunkty. Zwraca {ok, punkt} albo
@@ -311,8 +314,14 @@
       b.addEventListener('click', function () { otworz(r); });
       akcje.appendChild(b);
     }
-    b.disabled = !stan.aktywny;
-    if (stan.powod) b.title = stan.powod; else b.removeAttribute('title');
+    // P-GH-DO-KARTY 5a: przycisk zawsze nieaktywny (punkt powstaje w Karcie pacjenta); stan pomiaru zostaje w data-gh-stan
+    // i data-gh-powod — czyta go „Dodaj punkt GH w Karcie pacjenta” w oknie pomiarów na Starcie (vilda_home_growth.js).
+    b.disabled = true;
+    b.title = TEKSTY.tylkoKarta;
+    var gotowy = stan.aktywny ? 'gotowy' : '';
+    if (b.getAttribute('data-gh-stan') !== gotowy) b.setAttribute('data-gh-stan', gotowy);
+    var powod = stan.powod || '';
+    if (b.getAttribute('data-gh-powod') !== powod) b.setAttribute('data-gh-powod', powod);
   }
 
   // Znacznik pacjenta karty: najpierw WSPÓLNY dla ramek powłoki sessionStorage.vildaCurrentPatientId, potem pamięć

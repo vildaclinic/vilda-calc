@@ -119,6 +119,8 @@
     },
     pomiarRozny: 'Pomiar wizyty różni się od punktu leczenia z tej wizyty. Popraw punkt przez „Edytuj”.',
     zamknietoZmiana: 'Formularz punktu zamknięto, bo zmieniła się wizyta. Nic nie zapisano.',
+    // 5a (decyzja E5 9, makieta E5-8): skok do punktu (Terminarz, Notatki, Start), którego nie ma już na liście bloku.
+    skokBrak: 'Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.',
     // Okno.
     oknoTytul: 'Dodaj punkt leczenia',
     krok: function (n) { return 'krok ' + n + ' z 2'; },
@@ -163,7 +165,8 @@
     bladWizyty: 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.',
     // Wiersz 6, gdy lista robocza nie ma żadnego punktu wersji pokazanej (np. w DocPro usunięto wszystkie jej punkty);
     // tekst wykonawcy przyjęty przez właściciela 2026-12-04.
-    innaLista: 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.',
+    // 5a (decyzja E5 10, makieta E5-8): bez „w DocPro”.
+    innaLista: 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz po „Zakończ wizytę”.',
 
     // ---- Rata 3 (P-GH-PUNKTY-KARTA, rata 3; makieta R1, R5, R9–R12; decyzje właściciela 2026-12-03, P-1…P-8) ----
     // Blok: „Tylko odczyt” (R5) i przyciski działań.
@@ -195,7 +198,7 @@
     przykladOpcjonalne: 'opcjonalnie',
     przykladDawkiWstecznej: 'np. 0,5',
     dawkaKrotko: Object.freeze({ dobowy: 'Dawka mg/d', tygodniowy: 'Dawka mg/tydz.', naPodanie: 'Dawka mg/podanie' }),
-    regulaRodzaju: 'Rodzaj sprawdzany według wieku punktu — jak dziś w DocPro.',
+    regulaRodzaju: 'Rodzaj sprawdzany według wieku punktu.',
     // Wiek kończy się „mies.” — bez drugiej kropki (R9: „…, 7 l. 6 mies. Wpisz kolejny punkt.”).
     statusOdczyt: function (nazwa, wiek) { return 'Zapisano: ' + nazwa + ', ' + zKropka(wiek) + ' Wpisz kolejny punkt.'; },
     statusWizyta: function (nazwa, wiek) { return 'Dodano: ' + nazwa + ', ' + zKropka(wiek) + ' Wpisz kolejny punkt.'; },
@@ -784,7 +787,9 @@
     var preparat = ostatni && leki.indexOf(ostatni.drug) >= 0 ? ostatni.drug
       : (dane && leki.indexOf(dane.preparatDomyslny) >= 0 ? dane.preparatDomyslny : (leki[0] || ''));
     var podawana = typ === 'start' || !ostatni ? null : z.A.podawanaZPunktu(ostatni, preparat);
-    var zw = typ === 'continue' ? zObliczenia(obliczenie, P, z) : null;
+    // Kontynuacja z tej wizyty bierze dawkę z obliczenia (etap 3, decyzja 3); od 5a (decyzja E5 5) także pierwszy punkt
+    // pacjenta bez punktów — Włączenie albo Kontynuacja — bo pierwszą dawkę liczy kalkulator Karty nad przyciskami.
+    var zw = typ === 'continue' || typ === 'start' && !L.length ? zObliczenia(obliczenie, P, z) : null;
     if (zw) return { program: zw.program, preparat: zw.preparat, podawana: zw.podawana, ostatni: ostatni, powodPustej: null, zObliczenia: true };
     return { program: prog, preparat: preparat, podawana: podawana, ostatni: typ === 'start' ? null : ostatni,
       powodPustej: typ !== 'start' && ostatni && podawana == null ? TEKSTY.innySchemat : null };
@@ -2518,6 +2523,13 @@
 
   var bloki = new Set();
   var pokazWszystkie = new Map(); // pacjent → true
+  // 5a (decyzja E5 9, makieta E5-8): skok do punktu — pacjent → { id, waznyDo, zuzyty, podswietlDo }. Czeka na listę bloku
+  // (najdłużej SKOK_MS), potem wiersz punktu dostaje podświetlenie na PODSWIETLENIE_MS i fokus; po tym czasie zostaje
+  // samo tabIndex -1 wiersza (fokus na nim nie znika przy przerysowaniu).
+  var skoki = new Map(), SKOK_MS = 20000, PODSWIETLENIE_MS = 3000;
+  // 5a (decyzja E5 8, makieta E5-7): „Dodaj punkt GH w Karcie pacjenta” na Starcie — pacjent → { pomiar, waznyDo }. Blok
+  // w otwartej wizycie otwiera wtedy „Dodaj punkt wsteczny” z tym pomiarem (wiek, wzrost, masa, wiek kostny).
+  var wsteczneZPomiarem = new Map();
   // Komunikaty statusu bloku: { tekst, dostarczono, dostarczonoO, ponowione, od, utworzono, przewijaj, odRazu }. „dostarczono”
   // = tekst dotarł do czytnika — fokusem na statusie z tym tekstem albo wpisem do regionu status (alert), który czytnik słyszy
   // (slyszalny); „dostarczonoO” = kiedy. Kolejne przebudowy pokazują tekst bez ponownego ogłoszenia; wyjątek — komunikat
@@ -2638,6 +2650,83 @@
   function fokusDla(pid) {
     if (!pamiecFokusu || pamiecFokusu.pid !== pid || Date.now() > pamiecFokusu.do) return null;
     return pamiecFokusu;
+  }
+  // 5a (E5 9): skok pacjenta — oczekujący (nieużyty, w czasie SKOK_MS) albo użyty (wiersz już ma fokus); przeterminowany
+  // nieużyty znika.
+  function skokPacjenta(pid) {
+    var s = skoki.get(pid);
+    if (s && !s.zuzyty && Date.now() > s.waznyDo) { skoki.delete(pid); return null; }
+    return s || null;
+  }
+  function skokCzeka(pid) { var s = skokPacjenta(pid); return !!(s && !s.zuzyty); }
+  function wstecznyPacjenta(pid) {
+    var x = wsteczneZPomiarem.get(pid);
+    if (x && Date.now() > x.waznyDo) { wsteczneZPomiarem.delete(pid); return null; }
+    return x || null;
+  }
+  // Pola okna z pomiaru wiersza Startu: wiek w latach i miesiącach (liczby całkowite), wzrost i masa jak w oknie (miaraPola),
+  // wiek kostny (tekstPola). Napis nieczytelny zostaje dosłownie — okno odmówi zapisu swoim komunikatem.
+  function polaPomiaru(p) {
+    var lata = liczbaPola(p.lata), mies = liczbaPola(p.miesiace);
+    return { lata: lata == null ? tekstPola(p.lata) : String(Math.trunc(lata)),
+      miesiace: mies == null ? (lata == null ? '' : '0') : String(Math.trunc(mies)),
+      wzrost: miaraPola(p.wzrost), masa: miaraPola(p.masa), wiekKostny: tekstPola(p.wiekKostny) };
+  }
+  // Po narysowaniu bloku: oczekujący „Dodaj punkt wsteczny” z pomiarem — okno, gdy przycisk jest aktywny; stan przejściowy
+  // (formularz wizyty niegotowy, zapis w toku) — czeka; inaczej koniec z powodem w linii stanu.
+  function dokonczWsteczny(c) {
+    if (c.zniszczony || !c.ctx.isCurrent() || !c.root || !c.slot.isConnected || okno) return;
+    var pid = c.ctx.patientId, x = wstecznyPacjenta(pid);
+    if (!x) return;
+    var we = zbierz(c);
+    if (!we.gotowe) return;
+    var stan = stanDzialan(we), b = c.root.querySelector('[data-treatment-action="gh-add-retro"]');
+    if (stan.zmiany.widoczne && stan.wsteczny.aktywne && b && !b.disabled) {
+      wsteczneZPomiarem.delete(pid);
+      pokazZakladkeBloku(c.slot);
+      otworzZmiane(c, 'wsteczny', b, null, x.pomiar);
+      return;
+    }
+    if (stan.zmiany.oczekiwanie || stan.oczekiwanie) return;
+    wsteczneZPomiarem.delete(pid);
+    pokazZakladkeBloku(c.slot);
+    var powod = stan.wsteczny && stan.wsteczny.powod || stan.zmiany.powod || null;
+    if (powod) { uwagi.set(pid, komunikatNowy(powod, null, true)); rysujBlok(c); }
+  }
+  function wierszSkoku(root, id) {
+    if (!root) return null;
+    var wiersze = root.querySelectorAll('tr[data-gh-point-id]');
+    for (var i = 0; i < wiersze.length; i += 1) if (wiersze[i].dataset.ghPointId === id) return wiersze[i];
+    return null;
+  }
+  // Blok w ukrytej zakładce karty GH (Kg_karta): zakładka bloku wybrana jak kliknięciem lekarza.
+  function pokazZakladkeBloku(slot) {
+    var panel = slot && slot.closest ? slot.closest('[role="tabpanel"]') : null;
+    if (!panel || !panel.hidden) return;
+    var tab = d.getElementById(panel.getAttribute('aria-labelledby') || '');
+    if (tab && tab.getAttribute('aria-selected') !== 'true' && !tab.hidden) tab.click();
+  }
+  // Po narysowaniu bloku: oczekujący skok z wierszem na liście — podświetlenie, zakładka „Punkty leczenia”, fokus na wierszu
+  // i wiersz w widoku (następna klatka: zakładka już pokazana).
+  function dokonczSkok(c) {
+    if (c.zniszczony || !c.ctx.isCurrent() || !c.root || !c.slot.isConnected) return;
+    var pid = c.ctx.patientId, skok = skokPacjenta(pid);
+    if (!skok || skok.zuzyty || !wierszSkoku(c.root, skok.id)) return;
+    skok.zuzyty = true; skok.podswietlDo = Date.now() + PODSWIETLENIE_MS;
+    pokazZakladkeBloku(c.slot);
+    nastepnaKlatka(function () {
+      var r = wierszSkoku(c.root, skok.id);
+      if (skoki.get(pid) !== skok || !r || !r.isConnected) return;
+      try { r.focus({ preventScroll: true }); } catch (e) { /* wiersz bez fokusu — zostaje podświetlenie */ }
+      try { r.scrollIntoView({ block: 'center' }); } catch (e) { /* stara przeglądarka — bez przewinięcia */ }
+    });
+    w.setTimeout(function () {
+      if (skoki.get(pid) !== skok) return;
+      bloki.forEach(function (x) {
+        if (x.ctx.patientId !== pid || !x.root) return;
+        Array.prototype.forEach.call(x.root.querySelectorAll('tr.is-jump'), function (t) { t.classList.remove('is-jump'); });
+      });
+    }, PODSWIETLENIE_MS);
   }
   function telefon() {
     try { return !!(w.matchMedia && w.matchMedia(TELEFON).matches); } catch (e) { return false; }
@@ -2838,7 +2927,8 @@
     }, Object.assign({ capture: true }, sygnal));
   }
   function wpiszStatus(status, tekst, blad) {
-    status.replaceChildren(ikona(blad ? 'info' : 'ok'), el('span', '', tekst));
+    // 5a (E5-8): linia informacyjna (is-info, np. skok do punktu spoza listy) — ikona „i” zamiast potwierdzenia.
+    status.replaceChildren(ikona(blad || status.classList.contains('is-info') ? 'info' : 'ok'), el('span', '', tekst));
   }
   // Fokus zapasowy bloku (przycisk nieaktywny albo fokus był na statusie lub nagłówku): status z komunikatem, który jeszcze
   // nie dotarł do czytnika i już nie czeka (c.odroczony); inaczej krótki, neutralny nagłówek bloku — ten sam tekst nie jest
@@ -3251,8 +3341,21 @@
     return !taSamaTresc;
   }
   function rysuj(c) {
+    rysujBlok(c);
+    try { dokonczSkok(c); } catch (e) { /* skok bez podświetlenia */ }
+    try { dokonczWsteczny(c); } catch (e) { /* okno otworzy lekarz przyciskiem */ }
+  }
+  function rysujBlok(c) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var ctx = c.ctx, pid = ctx.patientId, we = zbierz(c), stan = stanDzialan(we);
+    // 5a (E5 9): oczekujący skok do punktu spoza listy — linia stanu TEKSTY.skokBrak (skok się kończy).
+    var skok = we.gotowe ? skokPacjenta(pid) : null;
+    if (skok && !skok.zuzyty && !obiekty(we.lista).some(function (p) { return String(p.id) === skok.id; })) {
+      skoki.delete(pid); skok = null;
+      var brak = komunikatNowy(TEKSTY.skokBrak, null, true);
+      brak.stan = 'info';
+      uwagi.set(pid, brak);
+    }
     // O 4: linie w Notatkach tego pacjenta od nowa (lista bloku mogła się zmienić).
     if (linieNotatek.length) { try { odswiezLinieNotatek(pid); } catch (e) { /* linia zostaje bez zmian */ } }
     var aktywny = d.activeElement, mialFokus = maFokus() && !!(aktywny && c.slot.contains(aktywny));
@@ -3305,6 +3408,10 @@
       var head = el('div', 'vpt-ghp-head'), h = el('h5', wZakladce ? 'vpt-ghp-title vpt-ghp-sr' : 'vpt-ghp-title', TEKSTY.tytul);
       h.id = titleId;
       var lista = we.gotowe ? porzadek(we.lista) : obiekty(we.lista), ile = lista.length, wszystkie = pokazWszystkie.get(pid) === true;
+      // 5a (E5 9): punkt skoku poza trzema pierwszymi wierszami — lista rozwinięta.
+      if (skok && !skok.zuzyty && !wszystkie && lista.findIndex(function (p) { return String(p.id) === skok.id; }) >= 3) {
+        pokazWszystkie.set(pid, true); wszystkie = true;
+      }
       var meta = el('p', 'vpt-meta vpt-ghp-meta');
       (wZakladce ? meta : h).tabIndex = -1; (wZakladce ? meta : h).dataset.ghPointsFocus = '';
       meta.appendChild(el('span', 'vpt-ghp-long', (wZakladce ? punktyLeczenia(ile) : ile)
@@ -3362,6 +3469,7 @@
     // Błąd: wynik zapisu wizyty albo uwaga pacjenta z błędem (lista zapisanej wizyty inna niż lista Karty).
     var tekstStatusu = komunikat ? komunikat.tekst : '', blad = !stan.zapisywanie && !!komunikat && komunikat.stan === 'blad';
     if (blad) status.classList.add('is-error');
+    else if (!stan.zapisywanie && komunikat && komunikat.stan === 'info') status.classList.add('is-info');
     if (stan.rodzaj === 'lista' || tekstStatusu) root.appendChild(status);
     // Poprawka zapisana, widok nieprzeładowany (C1 p. 6): ponowienie wyłącznie po kliknięciu, ze świeżym sprawdzeniem.
     var ponow = null;
@@ -3666,7 +3774,7 @@
     th.appendChild(tr); t.appendChild(th);
     var tb = el('tbody');
     tb.setAttribute('role', 'rowgroup');
-    var klucze = kluczePunktow(lista), preparaty = wielePreparatow(lista);
+    var klucze = kluczePunktow(lista), preparaty = wielePreparatow(lista), skokT = skokPacjenta(c.ctx.patientId);
     // Wiersze aktywne (porządek listy) i przekreślone (unieważnione — kopia punktu z notatki) według wieku: przekreślony przed
     // pierwszym aktywnym z młodszego miesiąca. Zwinięta lista: wszystkie wiersze, gdy aktywnych ≤ 3, inaczej do trzeciego
     // aktywnego (przekreślone pomiędzy — też).
@@ -3684,6 +3792,11 @@
       var p = x.p, i = x.i;
       var wl = wierszListy(p), r = el('tr');
       r.setAttribute('role', 'row'); r.dataset.ghPointId = wl.id;
+      // 5a (E5 9): wiersz punktu skoku — fokus programowy; podświetlenie przez PODSWIETLENIE_MS.
+      if (skokT && skokT.id === String(wl.id)) {
+        r.tabIndex = -1;
+        if (!skokT.zuzyty || Date.now() < skokT.podswietlDo) r.classList.add('is-jump');
+      }
       var tw = el('td', 'vpt-ghp-c-wiek', wl.wiek);
       if (idTej != null && wl.id === idTej) { r.classList.add('is-this-visit'); tw.appendChild(el('span', 'vpt-ghp-badge', TEKSTY.taWizyta)); }
       if (Array.isArray(powtorzone) && powtorzone.indexOf(p) >= 0) {
@@ -3872,7 +3985,7 @@
   // Otwarcie okna z bloku: stan liczy się od nowa w chwili kliknięcia (zbierz, stanDzialan), punkt edycji — po kluczu
   // w świeżej liście (punktKlucza), nie z domknięcia przycisku. K: JEDEN pid przechwycony teraz — ten sam do wszystkich
   // sprawdzeń i zapisów okna.
-  function otworzZmiane(c, tryb, opener, klucz) {
+  function otworzZmiane(c, tryb, opener, klucz, pomiar) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var we = zbierz(c), stan = stanDzialan(we);
     if (!stan.zmiany.aktywne || !stan.kanal || tryb === 'edycja' && !stan.edycjaWierszy.aktywne
@@ -3922,6 +4035,8 @@
       o.wczesniejszy = sl && sl.stan === 'ok' && sl.wizyty ? wczesniejszePunkty(sl.wizyty, pid, K.visitId, L0).indexOf(o.punktId) >= 0 : null;
     }
     o.wartosci = tryb === 'edycja' ? wartosciEdycji(punkt, L0) : wartosciWstecznego(L0);
+    // 5a (E5 8): pomiar wiersza Startu w polach okna punktu wstecznego.
+    if (tryb === 'wsteczny' && pomiar) Object.assign(o.wartosci, pomiar);
     o.igf = !!o.wartosci.igf;
     var dialog = el('dialog', 'vpt-ghp-dialog');
     dialog.id = 'vhomeGhPointDialog';
@@ -7096,7 +7211,23 @@
     zamknijOkno: zamknijOknoPubliczne,
     // Fokus w bloku czeka na przebudowę Karty (pamiecFokusu tego pacjenta) — gospodarz pokazuje wtedy zakładkę
     // „Punkty leczenia” karty GH, żeby fokus i wynik zapisu nie trafiły do ukrytej zakładki (pierwszy punkt kursu).
-    czekaFokus: function (patientId) { return !!fokusDla(patientId); },
+    czekaFokus: function (patientId) { return !!fokusDla(patientId) || skokCzeka(patientId) || !!wstecznyPacjenta(patientId); },
+    // 5a (decyzja E5 9): pokaż punkt id na liście pacjenta — wiersz podświetlony na 3 sekundy, fokus na nim; gdy punktu nie ma
+    // już na liście — linia stanu TEKSTY.skokBrak. Gospodarz pokazuje wtedy zakładkę „Punkty leczenia” (czekaFokus).
+    pokazPunkt: function (patientId, id) {
+      if (typeof patientId !== 'string' || !patientId || id == null || String(id) === '') return false;
+      skoki.set(patientId, { id: String(id), waznyDo: Date.now() + SKOK_MS, zuzyty: false, podswietlDo: 0 });
+      przerysujPacjenta(patientId);
+      return true;
+    },
+    // 5a (decyzja E5 8): otwórz „Dodaj punkt wsteczny” z pomiarem { lata, miesiace, wzrost, masa, wiekKostny } (napisy z pól
+    // wiersza historii pomiarów na Starcie). Resztę (rodzaj, program, preparat, dawka) lekarz wybiera w oknie.
+    otworzWsteczny: function (patientId, pomiar) {
+      if (typeof patientId !== 'string' || !patientId || Object(pomiar) !== pomiar) return false;
+      wsteczneZPomiarem.set(patientId, { pomiar: polaPomiaru(pomiar), waznyDo: Date.now() + SKOK_MS });
+      przerysujPacjenta(patientId);
+      return true;
+    },
     // V (decyzje właściciela 2026-12-10; makieta V1–V3): punkt „ta wizyta” wizyty otwartej teraz w Gabinecie (nowej, w edycji
     // albo w „Tylko odczyt”) dla tabeli wskaźników karty GH — lista punktów karty i wiek (miesiące) pomiaru tej wizyty.
     // { stan: 'ok', id: String|null }, { stan: 'czeka' } (wizyty pacjenta się wczytują — gospodarz pyta ponownie) albo
