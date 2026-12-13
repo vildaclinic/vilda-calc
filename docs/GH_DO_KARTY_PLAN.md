@@ -829,7 +829,8 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   dopisek zasady „i nie może zachodzić na inne kursy” przy dwóch i więcej kursach; tekst błędu zapisu wizyty; komunikat
   pod dawkami po zmianie preparatu na inny schemat dawkowania; krótsze etykiety dawki („Dawka (mg/dobę)”); przycisk
   „Wybierz z historii pomiarów” na telefonie pod nagłówkiem sekcji; bez ostrzeżenia o dawce poza zakresem; puste miesiące
-  liczone jako 0 (jak w oknie punktu wstecznego).
+  liczone jako 0 (jak w oknie punktu wstecznego); na telefonie odnośnik jako „+ Wcześniejszy kurs” w jednym wierszu
+  z „+ Wynik IGF-1” (R12).
 
 ### Etap 6 — kolejne moduły
 

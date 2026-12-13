@@ -50508,7 +50508,8 @@ dawki” (przerwa linii) i w odliczeniu kursów („kurs 2 z 2”).
 **Kiedy (`DECYZJE.wczesniejszyKurs`, `odnosnikKursu`, `otworzKursWczesniejszy`).** Tylko w otwartej wizycie w Gabinecie
 (kanał „wizyta”, K5 9), tylko z okna „Dodaj punkt wsteczny”: pod podpowiedzią okna linia „Leczenie było wcześniej
 przerwane albo prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia” (odnośnik-przycisk, K5 6). Bez trzeciego
-przycisku w „Punktach leczenia”. Karta w oknie, „Tylko odczyt” i DocPro — bez zmian. Okno otwiera się po zamknięciu
+przycisku w „Punktach leczenia”. Na telefonie odnośnik stoi w jednym wierszu z „+ Wynik IGF-1” jako „+ Wcześniejszy
+kurs” (pełna nazwa w `aria-label`), żeby treść arkusza okna punktu wstecznego się nie przewijała (R12). Karta w oknie, „Tylko odczyt” i DocPro — bez zmian. Okno otwiera się po zamknięciu
 okna punktu wstecznego (z pytaniem o niezapisane zmiany, jak przy innych oknach); „Zamknij” oddaje fokus na „Dodaj punkt
 wsteczny”.
 
