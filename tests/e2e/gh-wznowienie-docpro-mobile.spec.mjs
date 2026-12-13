@@ -6,7 +6,9 @@ import { bezPrzewijaniaWBok, karta, tresc } from '../support/karta-leczenie.mjs'
 // mobile-chromium). Monitor GH na DocPro: po Zakończeniu Kontynuacja z karty jest odmową, Włączenie (wznowienie)
 // przyciskiem karty przechodzi; wiersz „Kurs 2 — …” w tabeli punktów i metryk mieści się w karcie (tabele przewijają się
 // w swoich ramkach, strona nie przewija się w bok); Karta pacjenta „kurs 2 z 2”. Dane wyłącznie FIKCYJNE.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): GH w DocPro jest tylko do odczytu; ten plik sprawdza zapis i odmowy przycisków karty w monitorze DocPro
+// (droga cofnięcia 5a do etapu 5b), więc działa w trybie edycji (ghDocProTrybEdycji).
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 test('GW-EM1: wznowienie przyciskiem karty na telefonie — odmowa Kontynuacji po Zakończeniu, wiersz „Kurs 2”, bez przewijania strony w bok; Karta pacjenta „kurs 2 z 2”', async ({ page }) => {
   test.setTimeout(150_000);
