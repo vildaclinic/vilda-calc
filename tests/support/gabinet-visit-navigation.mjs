@@ -27,8 +27,6 @@ export async function runCardAction(frame, key) {
   if (await cardHeaderCompact(frame)) {
     const popover = await openPatientPopover(frame);
     await popover.locator(`[data-vsp-action="${key}"]`).click();
-    // A finger leaves no hover behind; a resting test pointer would hover whatever opens there next.
-    await ownerPage(frame).mouse.move(0, 0);
     return;
   }
   const header = frame.locator('#vhomeGabinetHeader');

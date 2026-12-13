@@ -37316,6 +37316,55 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
 
+## Nagłówki Karty pacjenta i Bazy pacjentów na telefonie: więcej miejsca na treść (P-NAGLOWKI-TELEFON-A, SW 1.1.752, `vilda_home_gabinet.js` 45, `vilda_home_gabinet.css` 24, `vilda_patients_list.js` 19, `vilda_patients_list.css` 17, 2026-12-13)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko układ nagłówka Karty pacjenta w Gabinecie (do 680 px szerokości) i nagłówka Bazy pacjentów (do 699 px) na telefonie. Obliczenia, normy, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Każdy przycisk, który znika z nagłówka karty, jest w okienku pacjenta w nagłówku aplikacji (P-OKIENKO-PACJENTA-A) i uruchamia tę samą ścieżkę co dotąd.
+
+**Polecenie i decyzje właściciela.** Zrzuty z telefonu (2026-12-12): „W pierwszym przypadku mamy przyciski nowa wizyta i widoczny od razu i po kliknięciu w chip w nagłówku, a zamknij kartę pacjenta też sie dubluje z tym menu po kliknięciu w chip w w nagłowku. W drugim przypadku ta cześć gdzie sie przewija pacjentów jest też mocno ograniczona przez nadmiernie rozbudowany nagłowek.” Makieta „Nagłówki na telefonie” (trzy warianty dla każdego ekranu), decyzja: „wybieram wariaty A, ale w bazie pacjentów usuń to […] przyciski „Wszyscy / Z bazy / Spoza bazy” z liczbami. […] już niedługo zlikwidujemy ten podział”. Decyzja 2026-12-13 (pytanie po makiecie): przycisk „Gabinet” karty nie powtarza „Zamknij kartę pacjenta” — wraca do Gabinetu (albo do Bazy, gdy karta była otwarta z Bazy) i zostawia pacjenta oraz otwartą wizytę — więc na telefonie zostaje jako strzałka „‹” po lewej stronie imienia.
+
+**Karta pacjenta (telefon, do 680 px).**
+
+- Nagłówek karty ma dwa rzędy: „‹” (powrót, nazwa dostępna „Wróć do: Gabinet” albo „Wróć do: Baza pacjentów”, 40×44 px), imię i nazwisko z wiekiem, „⋯” (dawne „Opcje”, 44×44 px); pod nimi zakładki pacjenta.
+- Przy przewijaniu przypięte zostają tylko zakładki: nagłówek jest `position: sticky` z ujemnym `top` równym odległości zakładek od góry nagłówka (`--gb-tabs-offset`, liczone przez `ResizeObserver` i zaokrąglane w dół do 0,01 px — zaokrąglenie w górę podniosłoby przypięte zakładki ponad górną krawędź). Imię i „⋯” odjeżdżają z kartą. Na samodzielnej stronie (bez powłoki) zakładki stają pod stałym paskiem strony (`--gb-brand-bottom`), a `scroll-padding-top` liczy się od dolnej krawędzi przypiętych zakładek.
+- `--gb-tabs-offset` to jedyny nowy zapis stylu elementu (`style.setProperty` na `<html>`; fixture P-STYLE `tests/fixtures/style-elementow.json`: `vilda_home_gabinet.js` 0 → 1). Odległość zakładek od góry nagłówka zależy od zawinięcia imienia i szerokości ekranu, więc klasa w arkuszu jej nie przeniesie.
+- Dotknięcie przypiętej zakładki nie przewija strony. Przeniesienie fokusu na przypiętą zakładkę klawiaturą (albo programowo, `focus()`) przewija stronę do góry karty, bo zakładka leży w `scroll-padding` — przeglądarka „pokazuje” ją wtedy w całości. Ujemny `scroll-margin-top` tego nie zmienia; na telefonie z klawiaturą zewnętrzną to akceptowalne.
+- Z nagłówka karty znikają: „Nowa wizyta”, „Zakończ wizytę”, plakietka „Tylko odczyt”, w „⋯” — „Edytuj wizytę z …” i „Zamknij kartę pacjenta”, oraz napis „Karta pacjenta” ze ścieżki. Te działania są w okienku pigułki pacjenta (stan „Tylko odczyt” pokazuje sama pigułka). W „⋯” zostają pozostałe pozycje (np. „Przenieś wizytę do kosza”); fokus po otwarciu trafia na pierwszą widoczną pozycję.
+- Na komputerze nagłówek karty bez zmian.
+
+**Baza pacjentów (telefon, do 699 px).**
+
+- Nagłówek w dwóch rzędach: powrót, tytuł, przełącznik widoku (ikona drugiego widoku: „Statystyki” albo „Lista”) i „Dodaj”; pod nimi wyszukiwarka, sortowanie (ikona; nazwa dostępna „Sortowanie: …” z `aria-label`, tekst przycisku na komputerze bez zmian, np. „Alfabetycznie Z–A”) i „Listy” (ikona).
+- Bez przycisków „Wszyscy / Z bazy / Spoza bazy” i bez wiersza z liczbami (decyzja właściciela). Telefon zawsze pokazuje całą bazę: wybór „Z bazy” albo „Spoza bazy” zapamiętany na szerszym ekranie przy rysowaniu na telefonie wraca do „Wszyscy”. „N osób” zostaje pod listą, a wiersz „Wyświetlono …” tylko dla czytnika ekranu. Z widoku listy powrót przez „Listy” → „Cała baza”.
+- Na komputerze i tablecie (od 700 px) Baza bez zmian.
+
+**Pomiar przed i po.** Tymczasowy test Playwright poza repozytorium (Chromium z rozmiarem i dotykiem iPhone'a), fikcyjny pacjent i fikcyjna baza. „Przed”: pliki z `audyt` 8102dbe3d.
+
+Karta pacjenta — wysokość treści widocznej między nagłówkiem a dolnym menu (strona przewinięta do góry → po przewinięciu, gdy przypięte są same zakładki):
+
+| Ekran | Przed (`audyt` 8102dbe3d) | Po: na górze karty | Po: po przewinięciu |
+|---|---|---|---|
+| 393×852 | 525 px | 577 px | 653 px |
+| 393×659 | 332 px | 384 px | 460 px |
+| 375×667 | 340 px | 392 px | 468 px |
+| 375×548 | 221 px | 273 px | 349 px |
+
+Nagłówek karty: 165 → 113 px; przypięte przy przewijaniu: cały nagłówek (165 px) → same zakładki (45 px). Przyciski w nagłówku karty: „Gabinet”, „Nowa wizyta”, „Zamknij kartę”, „Opcje” i trzy zakładki → „‹”, „⋯” i trzy zakładki; żadne działanie nie powtarza okienka pigułki.
+
+Baza pacjentów — widoczna część listy pacjentów:
+
+| Ekran | Przed | Po |
+|---|---|---|
+| 393×852 | 185 px, 2 wiersze w całości | 540 px, 7 wierszy |
+| 393×659 | 3 px, 0 wierszy | 347 px, 4 wiersze |
+| 375×667 | 3 px, 0 wierszy | 355 px, 4 wiersze |
+| 375×548 | 3 px, 0 wierszy | 236 px, 3 wiersze |
+
+Nagłówek Bazy: 458 → 100 px.
+
+**Testy.** Nowy `tests/e2e/naglowki-telefon-mobile.spec.mjs` (3): karta — w nagłówku nie ma działań okienka pacjenta, „‹” 40×44 i „⋯” 44×44 w rzędzie z imieniem, zawartość „⋯” i okienka pacjenta, po przewinięciu przypięte same zakładki u góry ramki, „‹” wraca do Gabinetu z zachowanym pacjentem; Baza — dwa rzędy nagłówka, bez przycisków źródła i liczb, nazwy dostępne ikon, wybór „Z bazy” z szerokiego ekranu wraca na telefonie do całej bazy. Dostosowane do nowego miejsca działań (na telefonie przez okienko pigułki, wspólne `runCardAction` i `openPatientPopover` w `tests/support/gabinet-visit-navigation.mjs`): `home-gabinet-overview`, `home-gabinet-touch-menus`, `home-gabinet-visit-trash`, `patient-card-close`, `home-gabinet-przerwana-praca`, `naglowek-szybki-powrot-mobile`, `wizyta-zmiana-pacjenta-mobile`, `karta-po-odswiezeniu-mobile` (z `tests/support/karta-po-odswiezeniu.mjs`), `gh-punkty-karta-r3` (`finishVisit`), `home-gabinet-zemel-icd10`, `home-gabinet-reminder-outcome`, `legacy-import-intake`. `home-gabinet-overview`: kliknięcie przypiętej zakładki po przewinięciu robi prawdziwe kliknięcie w jej współrzędnych (`clickInPlace`), bo `locator.click` Playwrighta najpierw przewija element do widoku, czego palec nie robi. `baza-pacjentow-nawigacja`: test pamięci filtra źródła przy 700 px zamiast 699 px — telefon nie ma już przycisków źródła. `baza-pacjentow-statystyki` (telefon): przełącznik widoku w rzędzie tytułu, jedna widoczna ikona. `menu-navigation-layout` (telefon pionowo): po `loadPatient` wskaźnik testu odsuwa się z ostatniego kliknięcia (zakładka „Analiza”), bo w tym miejscu otwarte z klawiatury menu boczne pokazuje „Dokumenty” i pozostawiony wskaźnik dawał im stan `:hover`.
+
+**Poza zakresem.** Statystyki Bazy na telefonie bez zmian poza nagłówkiem. Podział „Z bazy / Spoza bazy” na komputerze zostaje do czasu decyzji o jego likwidacji.
+
 ## Okienko pacjenta zamyka dotknięcie karty, menu boczne chowa się z animacją (P-OKIENKO-POZA, P-MENU-WYJSCIE, SW 1.1.750, `vilda_chrome.js` 409, `vilda_chrome.css` 71, 2026-12-12)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko moment zamknięcia okienka pacjenta w nagłówku i wygląd zamykania menu bocznego. Obliczenia, normy, treść wizyty, zapis do sejfu i synchronizacja bez zmian.
