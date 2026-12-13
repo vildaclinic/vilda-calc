@@ -50820,7 +50820,8 @@ pacjentów. …”.
   po 3 s (Karta budowana od nowa przy wczytanym module punktów).
 
 **Testy.** `tests/unit/gh-docpro-tylko-odczyt.test.mjs` (nowy: tryb produkcyjny monitora na atrapie — dymki, unikalne
-identyfikatory, brak zapisów i okien; kontrola dodatnia w trybie edycji); `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`
+identyfikatory, brak zapisów i okien; kontrola dodatnia w trybie edycji); `tests/unit/gh-punkty-karta-wstawienie.test.mjs`
+(nowy: dokończenie skoku i okna „Dodaj punkt wsteczny” w pierwszej klatce po wstawieniu bloku); `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`
 (nowy: DocPro tylko do odczytu, „Otwórz Kartę pacjenta”, skok z notatki, Start, Karta; komputer i telefon); poprawione
 testy jednostkowe skoku (`skok-gh-rozgloszenie`, `ui-intent-auth-integration`, `search-return-auth`), Karty
 (`karta-leczenie`, `gh-punkty-karta-model`) i panelu wiersza (`gh-punkt-z-wiersza`). Testy logiki edycji DocPro (droga
