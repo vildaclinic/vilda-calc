@@ -267,8 +267,12 @@
     }
     const busy = !!status.busy || selecting;
     const reason = draft && w.VildaHomeEncounter.manualSaveReason?.(target);
-    button.disabled = busy || Boolean(reason);
-    button.title = reason || '';
+    // P-ZAKONCZ-AKTYWNY (owner's decision B, 2026-12-13): during a save of this open visit (the Karta GH after a point,
+    // „Zapisz zmiany”) „Zakończ wizytę” stays active; the click waits for that save and ends the visit. Other work keeps it off.
+    // The save-readiness reason of a new visit is checked again by the finish itself once that save has ended (submitVisit).
+    const finishWaits = draft && !selecting && status.finishAfterSave === true;
+    button.disabled = !finishWaits && (busy || Boolean(reason));
+    button.title = finishWaits ? '' : reason || '';
     const edit = header.querySelector('[data-edit-visit]');
     const canEdit = readOnly && !!status.snapshotId;
     if (displayedVisit && (displayedVisit.patientId !== target || displayedVisit.visitId !== status.visitId ||
