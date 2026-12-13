@@ -71,8 +71,9 @@ for (const tryb of ['new', 'edit']) {
     await expect.poll(() => saves(frame), { timeout: 20_000 }).toBeGreaterThan(0);
     const zakoncz = frame.locator(HEADER).getByRole('button', { name: 'Zakończ wizytę', exact: true });
     await zakoncz.click();
-    // „Zakończ wizytę” w trakcie zapisu aktora kończy się bez skutku (VildaHomeEncounter.submitVisit przy saving) —
-    // lekarz klika ponownie, gdy zapis się skończy. Tak samo test: kolejne kliknięcie tylko poza zapisem i trybem „browse”.
+    // „Zakończ wizytę” w trakcie zapisu aktora: przycisk zostaje aktywny (P-ZAKONCZ-AKTYWNY), a zakończenie czeka na ten
+    // zapis (P-ZAKONCZ-W-TRAKCIE-ZAPISU, test niżej). Kolejne kliknięcie testu tylko poza zapisem i trybem „browse” — zapas,
+    // gdyby pierwsze trafiło w inne zajęcie wizyty, w którym przycisk jest wyłączony.
     await expect.poll(async () => {
       const st = await encounter(frame, id);
       if (st.mode !== 'browse' && !st.busy && await zakoncz.isEnabled().catch(() => false)) await zakoncz.click().catch(() => {});
@@ -127,3 +128,54 @@ test('powłoka: zapis wizyty przez aktora wstrzymany w sejfie, lekarz przechodzi
   const row = await visitRow(frame, id, visitId);
   expect(row.points.at(-1)).toMatchObject({ age: [12, 1], weight: 39.5, height: 150.1, doseAbs: 1.1 });
 });
+
+// P-ZAKONCZ-W-TRAKCIE-ZAPISU (sonda 2026-12-12, test L 8): aktor Karty zaczyna zapis wizyty ok. 0,35 s po zamknięciu okna
+// punktu, a nagłówek wyłącza „Zakończ wizytę” dopiero w następnej klatce. Kliknięcie w tej przerwie trafiało w aktywny przycisk,
+// a VildaHomeEncounter.finish wracało od razu z false (zapis w toku) — bez skutku i bez komunikatu. Test klika przycisk
+// nagłówka dokładnie w tej przerwie (pierwsza zmiana stanu wizyty na „zajęta” po zapisie punktu, przycisk jeszcze aktywny)
+// i raz: wizyta ma się zakończyć po zapisie aktora, z nowym punktem.
+for (const tryb of ['new', 'edit']) {
+  test(`${tryb === 'new' ? 'nowa wizyta' : 'edycja najnowszej'}: „Zakończ wizytę” kliknięte, gdy aktor Karty już zapisuje wizytę, a przycisk nagłówka jest jeszcze aktywny — jedno kliknięcie kończy wizytę po tym zapisie, z punktem`, async ({ page }) => {
+    const errors = [];
+    page.on('pageerror', e => errors.push(String(e)));
+    const { frame, id } = await setup(page, { points: POINTS, firstName: 'Aktor-Zakoncz-' + tryb });
+    let visitId;
+    if (tryb === 'new') visitId = await newVisit(frame, id);
+    else { await openTreatment(frame); await editVisit(frame, id); visitId = (await encounter(frame, id)).visitId; }
+    const dialog = await openRetro(frame);
+    // 12 l. 1 mies. — miesiąc bez innego pomiaru (jak test powłoki wyżej).
+    await fill(dialog, { lata: '12', miesiace: '1', wzrost: '150,1', masa: '39,5', dawka: '1,1' });
+    await watchBlock(frame);
+    await frame.evaluate(patientId => {
+      const button = document.querySelector('#vhomeGabinetHeader [data-home-encounter]');
+      window.__ghpKlik = null;
+      const listener = () => {
+        const state = window.VildaHomeEncounter.state(patientId);
+        if (!state.busy || window.__ghpKlik) return;
+        document.removeEventListener('vilda:home-encounter-changed', listener);
+        // Jak klik lekarza tuż po zmianie stanu (osobny krok, przed klatką, w której nagłówek wyłącza przycisk).
+        queueMicrotask(() => {
+          window.__ghpKlik = { busy: window.VildaHomeEncounter.state(patientId).busy, disabled: button.disabled,
+            action: button.dataset.homeEncounter, mode: window.VildaHomeEncounter.state(patientId).mode };
+          button.click();
+        });
+      };
+      document.addEventListener('vilda:home-encounter-changed', listener);
+    }, id);
+    await dialog.getByRole('button', { name: 'Zapisz punkt' }).click();
+    await expect(frame.locator(DIALOG)).toHaveCount(0);
+    await expect.poll(() => frame.evaluate(() => window.__ghpKlik), { timeout: 20_000 })
+      .toEqual({ busy: true, disabled: false, action: 'finish', mode: tryb });
+    // Jedno kliknięcie: wizyta kończy się bez ponawiania.
+    await expect.poll(async () => (await encounter(frame, id)).mode, { timeout: 30_000 }).toBe('browse');
+    const row = await visitRow(frame, id, visitId);
+    expect(row.points.map(p => p.id).slice(0, 3)).toEqual(POINTS.map(p => p.id));
+    expect(row.points).toHaveLength(4);
+    expect(row.points.at(-1)).toMatchObject({ age: [12, 1], weight: 39.5, height: 150.1, doseAbs: 1.1 });
+    await page.waitForTimeout(2_000);
+    const statuses = (await blockLog(frame)).map(x => x.status);
+    expect(statuses, JSON.stringify(statuses)).not.toContain(NIE_ZAPISANO);
+    expect(statuses, JSON.stringify(statuses)).not.toContain(BEZ_ZMIANY);
+    expect(errors).toEqual([]);
+  });
+}

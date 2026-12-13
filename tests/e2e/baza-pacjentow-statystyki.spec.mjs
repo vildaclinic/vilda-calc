@@ -582,7 +582,7 @@ test('raport PDF i plik dla Excela: pobranie z lokalnych bibliotek, liczby z ekr
 test.describe('telefon', () => {
   test.use({ viewport: { width: 390, height: 844 } });
 
-  test('przełącznik pod tytułem, kafle w dwóch kolumnach, bez przewijania w bok', async ({ page }) => {
+  test('przełącznik w rzędzie tytułu, kafle w dwóch kolumnach, bez przewijania w bok', async ({ page }) => {
     const { frame, database } = await przygotujStatystyki(page);
     await otworzStatystyki(database);
     const kafle = await database.locator('.pt-stats > .pt-stat-tiles .pt-stat-tile').evaluateAll((nodes) => nodes.map((node) => {
@@ -592,10 +592,15 @@ test.describe('telefon', () => {
     expect(kafle).toHaveLength(4);
     expect(new Set(kafle.map((k) => k.left)).size, 'dwie kolumny').toBe(2);
     expect(new Set(kafle.map((k) => k.top)).size, 'dwa rzędy').toBe(2);
+    // P-NAGLOWKI-TELEFON-A (decyzja właściciela 2026-12-12): na telefonie przełącznik to jedna ikona drugiego
+    // widoku w rzędzie tytułu, na prawo od niego.
     const przelacznik = await database.locator('.pt-viewseg').boundingBox();
     const tytul = await database.locator('.vilda-auth-title').boundingBox();
-    expect(przelacznik.y, 'przełącznik stoi pod tytułem').toBeGreaterThan(tytul.y + tytul.height);
-    for (const przycisk of await database.locator('.pt-viewseg button').all()) {
+    expect(przelacznik.x, 'przełącznik stoi na prawo od tytułu').toBeGreaterThanOrEqual(tytul.x + tytul.width);
+    expect(Math.abs((przelacznik.y + przelacznik.height / 2) - (tytul.y + tytul.height / 2)), 'w rzędzie tytułu').toBeLessThanOrEqual(12);
+    await expect(database.locator('.pt-viewseg button:visible')).toHaveCount(1);
+    await expect(database.getByRole('button', { name: 'Lista', exact: true })).toBeVisible();
+    for (const przycisk of await database.locator('.pt-viewseg button:visible').all()) {
       expect((await przycisk.boundingBox()).height, 'cel dotyku co najmniej 44 px').toBeGreaterThanOrEqual(44);
     }
     await bezPrzewijaniaPoziomego(page, frame);

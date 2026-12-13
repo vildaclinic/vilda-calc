@@ -4,6 +4,11 @@
   'use strict';
   if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true) return;
   let working = null, loading = null, saving = null, recording = null, choiceRequest = null, trashChange = null;
+  // The save of the open visit now in progress: {scope, finish, done}. done settles when that save has ended.
+  let savingRun = null;
+  // P-ZAKONCZ-AKTYWNY (owner's decision B, 2026-12-13): the save in progress that a Finish is waiting for. While none
+  // waits, state().finishAfterSave tells the header that „Zakończ wizytę” stays available during that save.
+  let finishWaiting = null;
   // The public flag grants no write authority. The encrypted tab intent pins the
   // exact visit and expected revision across a reload; the native form owns its data.
   const historicalFlag = 'vildaHomeHistoricalEdit';
@@ -194,6 +199,10 @@
       sourceDiagnosisCode: item.sourceDiagnosisCode || null,
       openedAtISO: item.mode && item.mode !== 'browse' ? item.openedAtISO || null : null,
       busy: !!(loading || restoringIntent || saving || trashChange),
+      // P-ZAKONCZ-AKTYWNY: busy only with a save of this open visit that is not a finish, and no finish waits for it yet:
+      // a finish now waits for that save and then ends the visit (submitVisit).
+      finishAfterSave: item === working && working.mode !== 'browse' && !!savingRun && !savingRun.finish &&
+        saving === working && savingRun.scope === working && !finishWaiting && !loading && !restoringIntent && !trashChange,
       requiresLatest: !item.mode && selected() === patientId && w.sessionStorage.getItem(historicalFlag) === '1'};
   }
 
@@ -778,6 +787,15 @@
   function save(patientId, sourceWindow) { return submitVisit(patientId, sourceWindow, false); }
   function finish(patientId, sourceWindow) { return submitVisit(patientId, sourceWindow, true); }
   async function submitVisit(patientId, sourceWindow, finishVisit) {
+    // P-ZAKONCZ-W-TRAKCIE-ZAPISU: the Karta GH saves the open visit shortly after a changed treatment point. The header
+    // disables „Zakończ wizytę” only on its next frame, so a click can still arrive while that save writes. Finishing
+    // then waits for the save of this same visit and continues, as it does for a recording in progress, instead of
+    // ending without effect and without a message. Another finish in progress still refuses the second one.
+    const pending = savingRun;
+    if (finishVisit && pending && !pending.finish && saving === pending.scope && working === pending.scope && active(patientId)) {
+      finishWaiting = pending; notify();
+      try { await pending.done; } finally { if (finishWaiting === pending) finishWaiting = null; }
+    }
     if (!canSave(patientId) || loading || saving) return false;
     // Only the shell can attest the current DocPro pane, its native save API,
     // its visit and both unlocked accounts. Never accept a caller's receipt.
@@ -794,7 +812,9 @@
       notify();
       if (writer && source.document === sourceDocument) sourceDocument.dispatchEvent(new source.CustomEvent('vilda:home-encounter-changed'));
     }
-    saving = scope; changed();
+    let ended;
+    const run = {scope, finish: finishVisit, done: new Promise(resolve => { ended = resolve; })};
+    saving = scope; savingRun = run; changed();
     try {
       if (recording && (recording.scope !== scope || !await recording.promise)) return false;
       if (!currentWriter()) return false;
@@ -921,7 +941,11 @@
         working.snapshotId === savedRow.snapshotId && working.revision === savedRow.rev;
       if (finished && scope.mode === 'edit' && scope.lastReceipt) w.VildaDymek?.pokaz(correctionMessage(working));
       return finished;
-    } finally { if (saving === scope) saving = null; changed(); }
+    } finally {
+      if (saving === scope) saving = null;
+      if (savingRun === run) savingRun = null;
+      ended(); changed();
+    }
   }
   // Confirmation belongs to this exact consultation, revision and open chart.
   // A later patient or revision must obtain a new confirmation.

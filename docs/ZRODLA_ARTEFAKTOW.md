@@ -5745,3 +5745,33 @@ Polecenie właściciela (2026-12-12): dotknięcie poza okienkiem pacjenta ma je 
 - `vilda_chrome.css`: `.chrome-drawer.is-closing`, `@keyframes chrome-drawer-leave` i `chrome-drawer-backdrop-leave`, reduced motion dla obu; `-webkit-tap-highlight-color: transparent` w `.chrome-drawer-backdrop` (także `design-system/src/partials/G11.css`).
 
 Wersje: `npm run podbij-wersje` (`vilda_chrome.js` 408 i SW 1.1.749 zajął #1268, P-NAGLOWEK-SZYBKI-POWROT); pakiet precache wizyt sprawdzono przez `node tools/build-visit-ui-precache.mjs` — bez zmian. Strażnicy: `tests/e2e/okienko-poza-menu-wyjscie-mobile.spec.mjs`, `tests/unit/okienko-pacjenta-poza.test.mjs`, `tests/unit/chrome-menu-nawigacja-klawiatura.test.mjs` (P-MENU-WYJSCIE), `tests/e2e/menu-motion-mobile.spec.mjs`.
+
+## Łatka P-NAGLOWKI-TELEFON-A — nagłówki Karty pacjenta i Bazy pacjentów na telefonie (`vilda_home_gabinet.js` 45 → 46, `vilda_home_gabinet.css` 23 → 24, `vilda_patients_list.js` 18 → 19, `vilda_patients_list.css` 16 → 17, SW 1.1.755, 2026-12-13, decyzja właściciela)
+
+Decyzje właściciela (makieta „Nagłówki na telefonie”, 2026-12-12/13): wariant A dla Karty i Bazy, w Bazie bez przycisków „Wszyscy / Z bazy / Spoza bazy” z liczbami; „Gabinet” karty zostaje na telefonie jako strzałka „‹”; „wdrażaj”. **Zmiana kliniczna: NIE.** Przyczyny, pomiar i testy: `docs/clinical/ALGORITHMS.md`, P-NAGLOWKI-TELEFON-A.
+
+- `vilda_home_gabinet.js` (plik czytelny): ikony `back` i `more`; przycisk ścieżki z `.gb-back-icon` i `.gb-back-label`, „Opcje” z `.gb-options-label` i `.gb-options-more`; `setVisitMenu` ustawia fokus na pierwszej widocznej pozycji; `ResizeObserver` nagłówka pisze `--gb-tabs-offset` (odległość zakładek od góry nagłówka, zaokrąglona w dół do 0,01 px) na `<html>` — jedyny nowy zapis stylu elementu (fixture P-STYLE 0 → 1).
+- `vilda_home_gabinet.css`: w `@media (max-width:680px)` siatka nagłówka „‹ · imię · ⋯” nad zakładkami, `position: sticky` z `top` pomniejszonym o `--gb-tabs-offset`, `scroll-padding-top` od dołu przypiętych zakładek; ukryte na telefonie: „Nowa wizyta”/„Zakończ wizytę”, plakietka „Tylko odczyt”, „Edytuj wizytę”, „Zamknij kartę”, napis „Karta pacjenta”.
+- `vilda_patients_list.js` (plik czytelny): ikony `chart`, `list`, `sort`; przełącznik widoku i sortowanie z ikonami (`.pt-view-label`, `.pt-sort-icon`, `.pt-sort-down`), `aria-label` „Sortowanie: …”; `phoneMedia` `(max-width:699px)` — wybór „Z bazy”/„Spoza bazy” przy rysowaniu na telefonie wraca do „Wszyscy”.
+- `vilda_patients_list.css`: w widoku telefonu nagłówek w dwóch rzędach, ukryte `.pt-total` i `.pt-seg`, etykiety ikon tylko dla czytnika ekranu.
+
+Wersje: `npm run podbij-wersje` (baza `audyt` 286059654, SW 1.1.754; 1.1.752–1.1.754 wydały wcześniej #1272, #1271 i #1274, który podniósł też `vilda_home_gabinet.js` do 45); `vilda_chrome.js` 411 i `vilda_session_bridge.js` 316 wstrzykują nowe `?v=`; piny `vilda_home_gabinet.*` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt przebudowany `node tools/build-visit-ui-precache.mjs --write` (`precache-b0552ca7236a`). Strażnicy: `tests/e2e/naglowki-telefon-mobile.spec.mjs` i testy dostosowane do nowego miejsca działań (lista w ALGORITHMS).
+
+## Łatka P-PRZYPOMNIENIA-PO-PRZEBUDOWIE — Przypomnienia w Karcie po przebudowie dla tego samego pacjenta (`vilda_home_patient_native.js` 31 → 32, SW 1.1.755, 2026-12-13, decyzja właściciela)
+
+Decyzja właściciela (2026-12-13, PR #1273): „3” — dodać poprawkę do PR nagłówków, żeby wymagane sprawdzenie „Testy przeglądarkowe i PWA” było zielone. **Zmiana kliniczna: NIE.** Przyczyna i testy: `docs/clinical/ALGORITHMS.md`, P-PRZYPOMNIENIA-PO-PRZEBUDOWIE.
+
+- `vilda_home_patient_native.js` (plik czytelny): `select()` zapamiętuje w `view.reminderShadowed`, że przy wyborze „Przypomnień” w dokumencie był jeszcze slot poprzedniej Karty o tym samym `id`; `retire()` po usunięciu poprzedniej Karty wstawia wtedy Przypomnienia do nowej (`VildaHomeRemindersRuntime.mountOverview`), raz.
+- Testy (bez zmiany aplikacji): `tests/e2e/legacy-import-intake.spec.mjs` po decyzji P-BRAMA-MIESIAC (#1204) oczekuje zapisu nowej wizyty bez okna konfliktu; `tests/support/chrome-menu-fixture.mjs` czeka na koniec wyjazdu menu telefonu (P-MENU-WYJSCIE, #1270).
+
+Wersje: `npm run podbij-wersje` razem z P-NAGLOWKI-TELEFON-A (baza `audyt` 286059654); piny `vilda_home_patient_native.js` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt `precache-b0552ca7236a`. Strażnik: `tests/e2e/baza-pacjentow-nawigacja.spec.mjs:218`.
+
+## Łatka P-ZAKONCZ-OKIENKO — „Zakończ wizytę” w okienku pacjenta na telefonie w czasie zapisu (`vilda_chrome.js` 411 → 412, `vilda_home_gabinet.js` 46 → 47, SW 1.1.756, 2026-12-13, decyzja właściciela)
+
+Decyzja właściciela (2026-12-13, po scaleniu #1273): na telefonie „Zakończ wizytę” ma działać w czasie zapisu przez Kartę GH jak wariant B P-ZAKONCZ-AKTYWNY na komputerze; „tak”. **Zmiana kliniczna: NIE.** Przyczyna, przed i po, testy: `docs/clinical/ALGORITHMS.md`, P-ZAKONCZ-OKIENKO.
+
+- `vilda_home_gabinet.js` (plik czytelny): `getHeaderPatient()` dostaje `finishAfterSave`; `finishOpenVisit` przepuszcza zajętą wizytę tylko przy `finishAfterSave === true`.
+- `vilda_chrome.js`: `Ch_patientPopoverModel` nie wyłącza „Zakończ wizytę” przy `finishAfterSave === true`.
+- Test (bez zmiany aplikacji): `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs` dotyka „Zakończ wizytę” w okienku pacjenta zamiast ukrytego przycisku nagłówka.
+
+Wersje: `npm run podbij-wersje` (baza `audyt` 17826d7cc, SW 1.1.755); piny `vilda_home_gabinet.js` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt `precache-200b91ecff4d` (`node tools/build-visit-ui-precache.mjs --write`). Strażnik: `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs`.

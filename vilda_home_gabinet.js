@@ -27,8 +27,9 @@
     edit: '<path d="m14 6 4 4M4 20l4.5-1 11-11a2 2 0 0 0-3-3l-11 11L4 20z"/>',
     trash: '<path d="M4 7h16M9 7V4h6v3M6 7l1 13h10l1-13M10 10v7m4-7v7"/>',
     start: '<path d="M12 5v14M5 12h14"/>', finish: '<path d="m4 12 5 5L20 6"/>',
-    chevron: '<path d="m9 5 7 7-7 7"/>', down: '<path d="m6 9 6 6 6-6"/>',
+    chevron: '<path d="m9 5 7 7-7 7"/>', back: '<path d="m15 5-7 7 7 7"/>', down: '<path d="m6 9 6 6 6-6"/>',
     close: '<path d="m6 6 12 12M18 6 6 18"/>',
+    more: '<circle cx="5" cy="12" r="1.2"/><circle cx="12" cy="12" r="1.2"/><circle cx="19" cy="12" r="1.2"/>',
     lab: '<path d="M14 2v6a2 2 0 0 0 .245.96l5.51 10.08A2 2 0 0 1 18 22H6a2 2 0 0 1-1.755-2.96l5.51-10.08A2 2 0 0 0 10 8V2M6.453 15h11.094M8.5 2h7"/>'
   };
   function icon(key) {
@@ -119,6 +120,9 @@
       mode: visit.mode, visitId: visit.visitId, date: visit.dateCertain ? visit.date : null,
       draft: visit.mode === 'new' && !visit.snapshotId, openedAtISO: open ? visit.openedAtISO : null,
       parked: open && !!registration, busy: !!visit.busy || selecting,
+      // P-ZAKONCZ-AKTYWNY on the phone (P-OKIENKO-PACJENTA-A): the popover's „Zakończ wizytę” stays active during the same
+      // save as the chart header's button, and waits for it.
+      finishAfterSave: open && !selecting && visit.finishAfterSave === true,
       finishReason: open ? w.VildaHomeEncounter.manualSaveReason(id) || '' : '',
       finish: () => finishOpenVisit(id), cardActions: () => headerCardActions(id), runCardAction: kind => runHeaderCardAction(id, kind)});
   }
@@ -144,7 +148,7 @@
   // Finish action on its own screen, as if the clinician pressed it there.
   async function finishOpenVisit(id) {
     const visit = w.VildaHomeEncounter.state(id);
-    if (!owns(id) || selecting || visit.busy || (visit.mode !== 'new' && visit.mode !== 'edit')) return false;
+    if (!owns(id) || selecting || visit.busy && visit.finishAfterSave !== true || (visit.mode !== 'new' && visit.mode !== 'edit')) return false;
     if (screen === 'start' || target !== id || registration || historyView || isRapidIntake()) {
       const back = captureVisitReturn({fromTool: true});
       if (!back || back.patientId !== id || back.open() !== true) return false;
@@ -188,7 +192,8 @@
     const menu = header.querySelector('#gbVisitActions');
     toggle.setAttribute('aria-expanded', String(open));
     menu.hidden = !open;
-    if (open) menu.querySelector('button:not([hidden]):enabled')?.focus({preventScroll: true});
+    // P-NAGLOWKI-TELEFON-A: a phone styles out items the header pill already offers.
+    if (open) [...menu.querySelectorAll('button:not([hidden]):enabled')].find(item => item.getClientRects().length)?.focus({preventScroll: true});
   }
   function visitMeasurementsReadOnly() {
     if (isRapidIntake()) return !!rapid.receipt || rapid.busy;
@@ -233,7 +238,7 @@
     const shell = w.parent?.VildaShell, route = shell?.peekPatientReturnRoute?.();
     const parentLabel = shell?.routes?.[route]?.title || (directoryReturn ? 'Baza pacjentów' : 'Gabinet');
     const breadcrumb = header.querySelector('[data-start]');
-    breadcrumb.querySelector('span').textContent = parentLabel;
+    breadcrumb.querySelector('.gb-back-label').textContent = parentLabel;
     breadcrumb.setAttribute('aria-label', 'Wróć do: ' + parentLabel);
     const draft = status.mode === 'new' || status.mode === 'edit';
     const date = status.dateCertain && status.date ? status.date : '';
@@ -267,8 +272,12 @@
     }
     const busy = !!status.busy || selecting;
     const reason = draft && w.VildaHomeEncounter.manualSaveReason?.(target);
-    button.disabled = busy || Boolean(reason);
-    button.title = reason || '';
+    // P-ZAKONCZ-AKTYWNY (owner's decision B, 2026-12-13): during a save of this open visit (the Karta GH after a point,
+    // „Zapisz zmiany”) „Zakończ wizytę” stays active; the click waits for that save and ends the visit. Other work keeps it off.
+    // The save-readiness reason of a new visit is checked again by the finish itself once that save has ended (submitVisit).
+    const finishWaits = draft && !selecting && status.finishAfterSave === true;
+    button.disabled = !finishWaits && (busy || Boolean(reason));
+    button.title = finishWaits ? '' : reason || '';
     const edit = header.querySelector('[data-edit-visit]');
     const canEdit = readOnly && !!status.snapshotId;
     if (displayedVisit && (displayedVisit.patientId !== target || displayedVisit.visitId !== status.visitId ||
@@ -1384,13 +1393,16 @@
     };
     root.innerHTML = '<div id="vhomeGabinetStart"></div><div id="vhomeGabinetHeader" hidden>' +
       '<div class="gb-header-top"><nav class="gb-breadcrumb" aria-label="Ścieżka nawigacji"><button type="button" data-start>' + icon('home') +
-      '<span>Gabinet</span></button>' + icon('chevron') + '<span aria-current="page">Karta pacjenta</span></nav>' +
+      // A phone shows „Gabinet” as a back arrow beside the name; the label stays its accessible name.
+      '<span class="gb-back-icon" aria-hidden="true">' + icon('back') + '</span><span class="gb-back-label">Gabinet</span></button>' + icon('chevron') + '<span aria-current="page">Karta pacjenta</span></nav>' +
       // Closing the card is a quiet card action beside Options; on a phone it is
       // the last Options item, so the patient's name leads the identity line.
       '<div class="gb-card-actions" role="group" aria-label="Działania karty pacjenta">' +
       '<button type="button" data-close-patient aria-label="Zamknij kartę pacjenta" title="Zamknij kartę pacjenta">' +
       icon('close') + '<span>Zamknij kartę</span></button><div class="gb-visit-actions">' +
-      '<button type="button" data-visit-actions aria-expanded="false" aria-controls="gbVisitActions">Opcje ' + icon('down') + '</button>' +
+      // A phone shows Options as „⋯”; the label stays its accessible name.
+      '<button type="button" data-visit-actions aria-expanded="false" aria-controls="gbVisitActions"><span class="gb-options-label">Opcje</span>' +
+      icon('down') + '<span class="gb-options-more" aria-hidden="true">' + icon('more') + '</span></button>' +
       '<div id="gbVisitActions" role="group" aria-label="Opcje karty pacjenta" hidden>' +
       '<button type="button" data-edit-visit hidden>' + icon('edit') + '<span>Edytuj wizytę</span></button>' +
       '<button type="button" data-trash-visit hidden>' + icon('trash') + '<span>Przenieś wizytę do kosza</span></button>' +
@@ -1412,6 +1424,19 @@
     header = root.querySelector('#vhomeGabinetHeader');
     workspaceHeader.append(entryHeader, header);
     analysis.before(workspaceHeader, root);
+    // P-NAGLOWKI-TELEFON-A (decyzja właściciela 2026-12-12): a phone pins only the patient
+    // tabs. The header sticks with a negative top as large as the tabs' offset, so the
+    // patient's name and Options scroll away with the card while the tabs stay.
+    if (w.ResizeObserver) {
+      const tabs = header.querySelector('.gb-patient-nav');
+      let tabsOffset = '';
+      new w.ResizeObserver(() => {
+        const offset = header.hidden ? 0 : tabs.getBoundingClientRect().top - workspaceHeader.getBoundingClientRect().top;
+        // Rounded down to 0.01 px: a rounded-up offset would lift the pinned tabs above the top edge.
+        const value = Math.max(0, Math.floor(offset * 100) / 100) + 'px';
+        if (value !== tabsOffset) d.documentElement.style.setProperty('--gb-tabs-offset', tabsOffset = value);
+      }).observe(header);
+    }
     landing = d.getElementById('vhomeGabinetStart'); overview = d.getElementById('vhomePatientOverview');
     historyHost = d.getElementById('vhomeVisitHistory');
     rapidHeader = d.getElementById('gbRapidHeader');

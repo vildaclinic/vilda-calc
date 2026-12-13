@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 // P-WIZYTA-ZMIANA-PACJENTA (decyzje właściciela 2026-12-07, makiety T3/T4/T6): on a phone
 // the header names the open patient (first name, surname initial, age) and the visit
@@ -23,7 +24,7 @@ test('phone header, popover and the end-visit sheet', async ({ page }) => {
   await expect(pill).toHaveAttribute('aria-label', new RegExp(`${p.ageLabel.replace('.', '\\.')}.*Tylko odczyt\\. Pokaż szczegóły$`));
 
   const header = start.locator('#vhomeGabinetHeader');
-  await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  await runCardAction(start, 'start');
   await expect(pill.locator('[data-header-save-label]')).toHaveText(/^Szkic wizyty \d{2}\.\d{2}$/);
   await header.getByRole('tab', { name: 'Analiza', exact: true }).click();
   await start.locator('#weight').fill('47');

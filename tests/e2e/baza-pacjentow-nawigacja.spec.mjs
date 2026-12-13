@@ -164,7 +164,9 @@ test('Baza pokazuje pełną datę, aktualny wiek i płeć słownie bez zmiany wi
 });
 
 test('Start i ponowne otwarcie zachowują miejsce w Bazie tylko w tej samej odblokowanej sesji', async ({ page }) => {
-  await page.setViewportSize({ width: 699, height: 844 });
+  // P-NAGLOWKI-TELEFON-A: telefon (do 699 px) nie ma przycisków źródła, więc pamięć filtra
+  // sprawdza najwęższy układ, który je ma.
+  await page.setViewportSize({ width: 700, height: 844 });
   const { frame, database } = await przygotujBaze(page);
   await database.locator('[data-filter="base"]').click();
   await database.locator('.pt-search input').fill('Lista');

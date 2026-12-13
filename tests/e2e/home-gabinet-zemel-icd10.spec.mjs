@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { fictionalPatient } from '../support/centile-live-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { treatmentAdd } from '../support/leczenie-dzialania.mjs';
+import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce', actionTimeout: 15_000 });
 test.setTimeout(180_000);
@@ -114,8 +115,10 @@ test('Dodaj pacjenta writes the selected Q90 diagnosis only when registering the
     'Zapisane wizyty zachowają swoje siatki.',
   ]);
   await assertNoHorizontalOverflow(upcoming);
-  await button(header(frame), 'Nowa wizyta').click();
-  await expect(button(header(frame), 'Zakończ wizytę')).toBeVisible({ timeout: 20_000 });
+  // P-NAGLOWKI-TELEFON-A: przy 320 px „Nowa wizyta” i „Zakończ wizytę” są w okienku pigułki pacjenta.
+  await runCardAction(frame, 'start');
+  await expect.poll(() => frame.evaluate(() => window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).mode),
+    { timeout: 20_000 }).toBe('new');
   await analysis(frame).click();
   await expectPopulation(frame, 'DS');
   await expect(reference(frame)).toContainText('Z rozpoznania Q90.9');
