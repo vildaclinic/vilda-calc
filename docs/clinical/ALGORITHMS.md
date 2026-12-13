@@ -37460,9 +37460,31 @@ Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę”
 
 **Do decyzji właściciela (wariant 2).** A — bez zmiany: w czasie zapisu wizyty przez Kartę (ok. 0,35 s) „Zakończ wizytę” jest przyciemnione, kliknięcie przepada, lekarz klika ponownie. B — przycisk zostaje aktywny w czasie zapisu wizyty przez Kartę (inne zajęcia wizyty — wczytywanie, zakończenie, kosz — bez zmian). Kliknięcie czeka na ten zapis i kończy wizytę; po tej poprawce to bezpieczne. Wariant B to zmiana widoczna (przycisk przestaje na chwilę szarzeć), więc wymaga makiety i akceptacji.
 
-**Decyzja właściciela (2026-12-13): wariant B.** Wchodzi osobnym PR-em, po makiecie desktopowej i mobilnej zaakceptowanej przez właściciela. Ten PR zostawia nagłówek bez zmian.
+**Decyzja właściciela (2026-12-13): wariant B.** Wchodzi osobnym PR-em, po makiecie desktopowej i mobilnej zaakceptowanej przez właściciela. Ten PR zostawia nagłówek bez zmian. Wdrożenie: P-ZAKONCZ-AKTYWNY (niżej).
 
 **Wersje.** vilda_home_encounter.js 22; SW 1.1.752 → 1.1.753 (1.1.751 wydał wcześniej #1269, 1.1.752 — #1272); pakiet precache wizyt (`runtime/visit-ui-precache`).
+
+## „Zakończ wizytę” aktywne w czasie zapisu wizyty przez Kartę GH (P-ZAKONCZ-AKTYWNY, SW 1.1.754, `vilda_home_encounter.js` 23, `vilda_home_gabinet.js` 45, 2026-12-13)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, kiedy „Zakończ wizytę” w nagłówku Gabinetu jest aktywne. Obliczenia, punkty leczenia, treść wizyty, zapis do sejfu i synchronizacja bez zmian.
+
+**Decyzja właściciela.** Wariant B z P-ZAKONCZ-W-TRAKCIE-ZAPISU (wyżej), wybrany 2026-12-13. Makieta desktopowa i mobilna ze zrzutami z aplikacji na fikcyjnym pacjencie („Dziś” obok „Wariant B”, trzy chwile: zapis Karty, kliknięcie w jego trakcie, po zapisie) zaakceptowana 2026-12-13.
+
+**Zachowanie.**
+
+- W czasie zapisu tej samej otwartej wizyty, który nie jest jej zakończeniem (aktor Karty GH po punkcie, „Zapisz zmiany”), „Zakończ wizytę” zostaje aktywne. Dotąd przez ten zapis (0,2–0,5 s) było przyciemnione, a kliknięcie przepadało bez komunikatu.
+- Kliknięcie od razu wyłącza przycisk. Zakończenie czeka na koniec zapisu (P-ZAKONCZ-W-TRAKCIE-ZAPISU) i kończy wizytę zwykłą drogą, z wszystkimi sprawdzeniami od początku. Drugie kliknięcie w tym czasie nie działa.
+- Nowa wizyta przed pierwszym zapisem ma powód blokady („Poczekaj na wczytanie danych wizyty.”, „Uzupełnij dane nowej wizyty przed zapisem.”). W czasie takiego zapisu ten powód nie wyłącza przycisku. Zakończenie sprawdza go ponownie po zapisie (`submitVisit` → `manualSaveReason`), więc pustej wizyty nadal nie da się zakończyć.
+- Bez zmian: „Opcje” i „Zamknij kartę” są wyłączone na czas zapisu. Przycisk jest wyłączony przy wczytywaniu wizyty, w trakcie jej kończenia i przenoszenia do kosza. Chip pacjenta (telefon) i karta „Wizyta w toku” na Starcie (`finishOpenVisit`) przy zajętej wizycie odmawiają jak dotąd. Wygląd przycisku się nie zmienia.
+
+**Zmiana.**
+
+- `vilda_home_encounter.js`: nowe pole `state().finishAfterSave`. Ma wartość `true`, gdy jedyną pracą jest zapis tej otwartej wizyty niebędący zakończeniem i żadne zakończenie jeszcze na niego nie czeka (`finishWaiting`, ustawiane w `submitVisit` na czas oczekiwania).
+- `vilda_home_gabinet.js` (`headerState`): przy `finishAfterSave` „Zakończ wizytę” jest aktywne, bez podpowiedzi z powodem blokady.
+
+**Testy.** `tests/e2e/home-gabinet-zakoncz-aktywny.spec.mjs` (3 przypadki: nowa wizyta, edycja najnowszej, zapis samego zakończenia — przycisk wyłączony) i `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs` (telefon w powłoce). Zapis wizyty jest w nich wstrzymany w sejfie, żeby sprawdzić stan w trakcie. Bez zmiany kodu wszystkie trzy przypadki komputerowe padają. Komentarze testu L 8 (`home-gabinet-gh-punkty-jeden-wiek.spec.mjs`) i pierwszego testu aktora zaktualizowane; asercje bez zmian.
+
+**Wersje.** vilda_home_encounter.js 23, vilda_home_gabinet.js 45; SW 1.1.753 → 1.1.754; pakiet precache wizyt (`runtime/visit-ui-precache`).
 
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 

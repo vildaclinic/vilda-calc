@@ -194,9 +194,9 @@ test('L 8: „Edytuj” Włączenia na Kontynuację — linia w oknie, zapis, li
   await expect.poll(async () => (await modul(frame)).map(p => [p.id, p.type]).find(([, t]) => t === 'start') || null, { timeout: 20_000 })
     .not.toBeNull();
   await expect(block).not.toContainText('Kurs bez „Włączenia leczenia”');
-  // Karta zapisuje wizytę z nowym punktem w tle („Zapisywanie wizyty…”), potem pokazuje linię stanu. Na czas tego zapisu
-  // nagłówek wyłącza „Zakończ wizytę” (P-ZAKONCZ-W-TRAKCIE-ZAPISU): klik w wyłączony przycisk przepada, więc test — jak
-  // lekarz — kończy wizytę po linii stanu.
+  // Karta zapisuje wizytę z nowym punktem w tle („Zapisywanie wizyty…”), potem pokazuje linię stanu. „Zakończ wizytę” jest
+  // w tym czasie aktywne i kliknięcie czeka na ten zapis (P-ZAKONCZ-AKTYWNY, P-ZAKONCZ-W-TRAKCIE-ZAPISU); test sprawdza
+  // najpierw tekst linii stanu, więc kończy wizytę po nim.
   await expect(block.locator('.vpt-ghp-status')).toHaveText('Zapisano punkt „Włączenie leczenia” (7 l. 5 mies., 0,45 mg/d). '
     + 'Wskaźniki przeliczone.', { timeout: 20_000 });
   await quiet(frame, id);
