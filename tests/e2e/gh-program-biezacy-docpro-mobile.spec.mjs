@@ -9,7 +9,10 @@ import { I_DO_G, bezPrzewijaniaWBok } from '../support/karta-leczenie.mjs';
 // a strona nie przewija się w bok. Dotąd (audyt e163b85a) — IGF-1. Dane wyłącznie FIKCYJNE.
 // P-GH-PROGRAM-EDYCJA (decyzja właściciela 2026-11-23: „popraw edycję punktu (pytanie 17)”) — GPBM-2: edycja Kontynuacji
 // Genotropin po I→G na telefonie — pole i zapis z programem punktu SNP (dotąd, audyt 77cb60dc, IGF-1 z Włączenia).
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Kontynuacja leczenia” i „Edytuj” w monitorze nic nie zmieniają. Oba testy
+// dodają albo poprawiają punkt w monitorze DocPro, więc plik działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b,
+// tests/support/gh-docpro-tryb.mjs).
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 // DocPro na telefonie z kartą GH/IGF-1 na wierzchu strony, wizytą 8;6 i listą punktów w pamięci modułu.
 async function docProTelefon(page, lista, program) {
