@@ -50784,7 +50784,10 @@ identyfikatora: „↗ Trend dawki / punkt GH”, jak dotąd — Karta na „Tre
 podświetlony 3 s i dostaje fokus. Gdy punktu nie ma na liście — bursztynowa linia stanu z ikoną „i”: „Tego punktu leczenia
 nie ma już na liście — mógł zostać usunięty albo unieważniony.” (bez podświetlenia). Zamiar `vilda:gh-jump` i jego odbiór
 w monitorze DocPro zostają dla skoku do leczenia otyłości, bez zmian; przeniesienie odbiornika do osobnego pliku —
-pierwszy krok 5b (decyzja właściciela 2026-12-13).
+pierwszy krok 5b (decyzja właściciela 2026-12-13). Skok i „Dodaj punkt wsteczny” czekają w bloku punktów do 20 s
+(`SKOK_MS`). Gdy Karta buduje się od nowa przy wczytanym już module punktów (np. drugi skok po przejściu na „Analizę”),
+blok rysuje się, zanim gospodarz wstawi go do strony — skok (fokus, podświetlenie 3 s) albo okno kończy się wtedy
+w pierwszej klatce po wstawieniu (`dokonczPoWstawieniu`).
 
 **Start, „Zaawansowane obliczenia wzrostowe” (E5 7–8, 5A 5–6, 5A 11).**
 - Wiersz z punktem GH: etykieta „Punkt leczenia GH · Kontynuacja leczenia” (bez „· poprawki w DocPro”) i „Zobacz w Karcie
@@ -50812,6 +50815,9 @@ pacjentów. …”.
   wiersz 10 l. 3 mies. podświetlony i z fokusem; ten sam skok po unieważnieniu punktu → bursztynowa linia.
 - Start, wiersz ręczny 12 l. 0 mies., 150,0 cm, 39,0 kg w otwartej wizycie → „Dodaj punkt GH w Karcie pacjenta” → okno
   „Dodaj punkt wsteczny” z tym pomiarem; bez otwartej wizyty → przycisk nieaktywny z dymkiem.
+- Start: „Zobacz w Karcie pacjenta” (10 l. 3 mies.), potem „Analiza” → „Dodaj punkt GH w Karcie pacjenta” (12 l. 0 mies.)
+  → okno „Dodaj punkt wsteczny”; potem „Zobacz w Karcie pacjenta” (12 l. 3 mies.) → wiersz z fokusem, podświetlenie gaśnie
+  po 3 s (Karta budowana od nowa przy wczytanym module punktów).
 
 **Testy.** `tests/unit/gh-docpro-tylko-odczyt.test.mjs` (nowy: tryb produkcyjny monitora na atrapie — dymki, unikalne
 identyfikatory, brak zapisów i okien; kontrola dodatnia w trybie edycji); `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`

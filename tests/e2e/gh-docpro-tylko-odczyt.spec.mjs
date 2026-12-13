@@ -133,6 +133,9 @@ test('DocPro w powłoce: GH tylko do odczytu — belka, dymki, nic się nie zmie
     await btn.evaluate(b => b.scrollIntoView({ block: 'center' }));
     await btn.click({ force: true });
     await expect(btn.locator('xpath=..')).toHaveClass(/\bis-tip-open\b/);
+    // Otwarty dymek może zasłonić następny przycisk — klik poza dymkami (tekst belki) go chowa, jak u lekarza.
+    await belka.locator('.gh-odczyt-tekst').click();
+    await expect(btn.locator('xpath=..')).not.toHaveClass(/\bis-tip-open\b/);
   }
   await expect(docpro.locator('#ghDeleteOverlay')).toHaveCount(0);
   await expect(docpro.locator('#ghTherapyEditContainer')).toBeHidden();
@@ -285,6 +288,7 @@ test('Start: „Zobacz w Karcie pacjenta” i „Dodaj punkt GH w Karcie pacjent
   await expect(dialog).toBeHidden();
   await expect(start.locator(`${BLOCK} tbody tr.is-jump`)).toHaveCount(1, { timeout: 30_000 });
   await expect(start.locator(`${BLOCK} tbody tr.is-jump`)).toHaveAttribute('data-gh-point-id', 'fikc-5a-a2');
+  await expect(start.locator(`${BLOCK} tbody tr.is-jump`)).toBeFocused();
 
   // E5 8, 5A 5–6: wiersz bez punktu — „Dodaj punkt GH w Karcie pacjenta” otwiera okno punktu wstecznego z tym pomiarem.
   dialog = await openGrowth();
@@ -305,6 +309,20 @@ test('Start: „Zobacz w Karcie pacjenta” i „Dodaj punkt GH w Karcie pacjent
   // Po „Zamknij” zostaje Karta na „Punktach leczenia”, bez zapisu.
   await expect(start.locator(`${GH} .vilda-kg-seg`).getByRole('tab', { name: 'Punkty leczenia', exact: true }))
     .toHaveAttribute('aria-selected', 'true');
+  expect(await workingPoints(start)).toEqual(IDS);
+
+  // Kolejny skok, gdy moduł punktów jest już wczytany, a Karta po „Analizie” buduje się od nowa (blok rysuje się przed
+  // wstawieniem do strony): wiersz punktu 12 l. 3 mies. dostaje fokus, a podświetlenie gaśnie po 3 s.
+  dialog = await openGrowth();
+  const wpisy = dialog.locator('tbody.vhome-growth-entry');
+  const idx12 = await wpisy.evaluateAll(list => list.findIndex(body =>
+    body.querySelector('[data-growth-history-field="0"]')?.value === '12' && body.querySelector('[data-growth-history-field="1"]')?.value === '3'));
+  expect(idx12).toBeGreaterThanOrEqual(0);
+  await wpisy.nth(idx12).getByRole('button', { name: 'Zobacz w Karcie pacjenta', exact: true }).click();
+  const skok = start.locator(`${BLOCK} tbody tr.is-jump`);
+  await expect(skok).toHaveAttribute('data-gh-point-id', 'fikc-5a-a4', { timeout: 30_000 });
+  await expect(skok).toBeFocused();
+  await expect(skok).toHaveCount(0, { timeout: 10_000 });
   expect(await workingPoints(start)).toEqual(IDS);
 });
 
@@ -369,7 +387,7 @@ test('Karta w oknie: „Wydanie leku” tylko do odczytu — ostatnie obliczenie
   const cardWindow = async () => {
     await frame.evaluate(pid => window.VildaAuthUI.showPatientCard(pid, null,
       { homePatientPresentation: true, homePatientOpenerId: 'vhomeGabinetAnalysisTab' }, { activeTab: 'treatment' }), id);
-    await expect(frame.locator(CARD)).toBeVisible();
+    await expect(frame.locator(CARD)).toBeVisible({ timeout: 30_000 });
     const tab = frame.locator(`${CGH} .vilda-kg-seg`).getByRole('tab', { name: 'Wydanie leku', exact: true });
     await tab.click();
     await expect(tab).toHaveAttribute('aria-selected', 'true');
@@ -391,6 +409,8 @@ test('Karta w oknie: „Wydanie leku” tylko do odczytu — ostatnie obliczenie
   await gw.locator('[data-gw="podawana"]').press('Enter');
   await expect.poll(() => frame.evaluate(() => window.VildaDataImportExport.getVisitGhCalculation())).toMatchObject({ doseText: '1 mg/d' });
   await finishVisit(frame, id);
+  // Po „Zakończ wizytę” Gabinet jeszcze się przebudowuje — Karta w oknie dopiero, gdy stan pacjenta jest spokojny.
+  await quiet(frame, id);
   await cardWindow();
   await expect(cgh).toContainText('1 mg/d');
   await expect(cgh).toContainText('40,2 kg');

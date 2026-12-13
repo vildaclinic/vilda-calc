@@ -58,7 +58,9 @@ export async function setup(page, { points = [], firstName = 'Punkty-Wsteczny', 
     if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
       return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
     }
-    return route.continue();
+    // 5a: fallback, nie continue — trasa strony ma pierwszeństwo przed trasami kontekstu, a przełącznik
+    // test.use({ ghDocProTrybEdycji: true }) podaje monitor i kartę GH DocPro trasą kontekstu (gh-docpro-tryb.mjs).
+    return route.fallback();
   });
   const fixture = await createFictionalVault(page, { shell, waitForAccountReadyBeforeReload: true });
   const records = [{ firstName, age, height, weight, points }, ...others].map(spec => {

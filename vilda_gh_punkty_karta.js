@@ -3344,6 +3344,23 @@
     rysujBlok(c);
     try { dokonczSkok(c); } catch (e) { /* skok bez podświetlenia */ }
     try { dokonczWsteczny(c); } catch (e) { /* okno otworzy lekarz przyciskiem */ }
+    dokonczPoWstawieniu(c);
+  }
+  // 5a (E5 8, E5 9): nowa Karta budowana przy wczytanym module rysuje blok (renderInto), zanim gospodarz wstawi gniazdo do
+  // strony — oczekujący skok albo „Dodaj punkt wsteczny” kończy się wtedy w pierwszej klatce po wstawieniu, dopóki czeka
+  // (SKOK_MS) i blok istnieje.
+  function dokonczPoWstawieniu(c) {
+    var pid = c.ctx.patientId;
+    function czeka() { return !c.zniszczony && (skokCzeka(pid) || !!wstecznyPacjenta(pid)); }
+    if (c.czekaNaWstawienie || c.slot.isConnected || !czeka()) return;
+    c.czekaNaWstawienie = true;
+    nastepnaKlatka(function krok() {
+      if (!czeka()) { c.czekaNaWstawienie = false; return; }
+      if (!c.slot.isConnected) { nastepnaKlatka(krok); return; }
+      c.czekaNaWstawienie = false;
+      try { dokonczSkok(c); } catch (e) { /* skok bez podświetlenia */ }
+      try { dokonczWsteczny(c); } catch (e) { /* okno otworzy lekarz przyciskiem */ }
+    });
   }
   function rysujBlok(c) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
@@ -3909,7 +3926,8 @@
     obserwujSejf();
     czytajPonownie(ctx.patientId);
     var c = { slot: slot, ctx: ctx, id: ++serial, zniszczony: false, abort: new w.AbortController(), root: null, status: null,
-      komunikat: null, odroczony: false, ponowienie: 0, ponowienia: 0, dostarczenie: 0, widok: null, dymek: null, dymekZamkniety: null };
+      komunikat: null, odroczony: false, ponowienie: 0, ponowienia: 0, dostarczenie: 0, widok: null, dymek: null, dymekZamkniety: null,
+      czekaNaWstawienie: false };
     bloki.add(c);
     dymkiBloku(c);
     przebudowano(ctx.patientId);

@@ -49,3 +49,26 @@ export async function trybEdycjiGhDocPro(kontekst) {
     }));
   }
 }
+
+// Po teście z ghDocProTrybEdycji: żadna ramka nie może mieć DocPro w trybie tylko do odczytu (monitor z klasą gh-odczyt
+// albo widoczna belka #ghTylkoOdczyt karty GH). Trasa strony (page.route) ma pierwszeństwo przed trasą kontekstu, więc
+// route.continue() albo route.fulfill() z pliku z dysku po cichu omija przełącznik — taka trasa oddaje plik przez
+// route.fallback() albo nakłada monitorWTrybieEdycji / kartaGhWTrybieEdycji na swoją treść.
+export async function sprawdzTrybEdycjiGhDocPro(kontekst) {
+  for (const strona of kontekst.pages()) {
+    if (strona.isClosed()) continue;
+    for (const ramka of strona.frames()) {
+      let odczyt;
+      try {
+        odczyt = await ramka.evaluate(() => !!document.querySelector('#ghTherapyMonitorCard.gh-odczyt, #ghTylkoOdczyt:not([hidden])'));
+      } catch {
+        continue;
+      }
+      if (odczyt) {
+        throw new Error(`ghDocProTrybEdycji: DocPro w ramce ${ramka.url()} jest w trybie tylko do odczytu — trasa strony `
+          + '(page.route) ominęła przełącznik; oddaj plik przez route.fallback() albo nałóż monitorWTrybieEdycji / '
+          + 'kartaGhWTrybieEdycji.');
+      }
+    }
+  }
+}
