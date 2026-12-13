@@ -824,6 +824,23 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   została — zdanie „Notatka o unieważnieniu z tej próby też została w Notatkach.”; błąd zapisu listy w „Połącz punkty” i
   „Połącz kursy” zaczyna się teraz od „Nie połączono:” (dotąd „Nie zapisano punktu leczenia:” w „Połącz punkty” i „Nie
   unieważniono:” w „Połącz kursy”).
+- **Wykonanie 5-0 C (2026-12-12):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-KURS-WCZESNIEJSZY. Zgodnie z makietą
+  K5-5 i K5-6; teksty wykonawcy i różnice (plansze wykonania C, **przyjęte 2026-12-13 — „KC 1–10 według
+  rekomendacji”**; KC 2 w brzmieniu z KC6 4): odmowa przy obecnym leczeniu bez Włączenia;
+  dopisek zasady „i nie może zachodzić na inne kursy” przy dwóch i więcej kursach; tekst błędu zapisu wizyty; komunikat
+  pod dawkami po zmianie preparatu na inny schemat dawkowania; krótsze etykiety dawki („Dawka (mg/dobę)”); przycisk
+  „Wybierz z historii pomiarów” na telefonie pod nagłówkiem sekcji; bez ostrzeżenia o dawce poza zakresem; puste miesiące
+  liczone jako 0 (jak w oknie punktu wstecznego); na telefonie odnośnik jako „+ Wcześniejszy kurs” w jednym wierszu
+  z „+ Wynik IGF-1” (R12).
+- **KC6 1–5 (przyjęte 2026-12-13, makieta KC6).** Pytanie właściciela: czy odmowa przy obecnym leczeniu bez Włączenia
+  nie kłóci się z L 1–12 (pacjent przeniesiony: pierwszy punkt Kontynuacja, potem Włączenie wstecz)? Nie kłóci się —
+  okno kursu dotyczy tylko osobnego kursu zakończonego przerwą — ale pytanie przy odnośniku („…albo prowadzone w innym
+  ośrodku?”) prowadziło przeniesionego pacjenta do odmowy. Decyzje: (1) reguła i odmowa w oknie kursu zostają;
+  (2) odnośnik „Dodaj wcześniejszy kurs leczenia” (i „+ Wcześniejszy kurs” na telefonie) ukryty, dopóki obecne leczenie
+  nie ma Włączenia — wraca po jego dopisaniu, także po „Zapisz i dodaj kolejny”; (3) pytanie: „Przed obecnym leczeniem
+  był osobny kurs, zakończony przerwą?”; (4) odmowa: „Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie
+  wiadomo, gdzie zaczyna się po przerwie. Najpierw dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy
+  kurs.”; (5) w tym samym PR (#1272), najpierw na makiecie.
 
 ### Etap 6 — kolejne moduły
 

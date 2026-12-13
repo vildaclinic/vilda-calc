@@ -468,7 +468,44 @@
       return 'Jeśli przerwy w leczeniu nie było, otwórz „Zakończenie leczenia” (' + wiekZ + ') i wybierz „Unieważnij punkt” › „Połącz kursy”.';
     },
     // Blokada „Dodaj punkt wsteczny” (prośba właściciela 2026-12-08, wariant węższy; makieta U6, T3).
-    wstecznyPrzedWlaczeniem: 'Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.'
+    wstecznyPrzedWlaczeniem: 'Punkt wsteczny byłby przed Włączeniem leczenia. Jeśli leczenie zaczęło się wcześniej, zmień ten punkt na Kontynuację przez „Edytuj” i dodaj wcześniejsze Włączenie.',
+    // Krok 5-0, C (decyzje właściciela K5 6–10, 2026-12-12; makieta K5-5, K5-6): okno „Dodaj wcześniejszy kurs leczenia”.
+    // KC6 3 (2026-12-13): pytanie tylko o osobny kurs z przerwą — leczenie w innym ośrodku bez przerwy dopisuje się zwykłym
+    // punktem wstecznym (Włączenie), nie tym oknem.
+    kursWczPytanie: 'Przed obecnym leczeniem był osobny kurs, zakończony przerwą?',
+    kursWczOdnosnik: 'Dodaj wcześniejszy kurs leczenia',
+    // Telefon (R12: arkusz bez przewijania): sam odnośnik w wierszu „+ Wynik IGF‑1”, bez pytania (tekst wykonawcy, do odbioru).
+    kursWczOdnosnikKrotko: '+ Wcześniejszy kurs',
+    kursWczTytul: 'Dodaj wcześniejszy kurs leczenia',
+    kursWczOpis: 'Kurs zakończony przed obecnym leczeniem — np. leczenie w innym ośrodku, potem przerwa. Wpisz jego Włączenie'
+      + ' i Zakończenie; Kontynuacje między nimi dopiszesz potem przez „Dodaj punkt wsteczny”.',
+    kursWczOpisKrotko: 'Kontynuacje dopiszesz potem przez „Dodaj punkt wsteczny”.',
+    kursWczSekcjaW: 'Włączenie leczenia',
+    kursWczSekcjaZ: 'Zakończenie leczenia',
+    kursWczLataKrotko: 'Lata',
+    kursWczMiesiaceKrotko: 'Mies.',
+    kursWczWzrostKrotko: 'Wzrost',
+    kursWczMasaKrotko: 'Masa',
+    // Etykieta dawki w sekcji kursu (pięć pól w wierszu — krócej niż „Dawka podawana (mg/dobę)” z poleDawki; makieta K5-5).
+    kursWczDawka: Object.freeze({ dobowy: 'Dawka (mg/dobę)', tygodniowy: 'Dawka (mg/tydzień)', naPodanie: 'Dawka na podanie (mg)' }),
+    // Zasada pod polami (i odmowa, gdy kurs jej nie spełnia): wiek — pierwszy punkt obecnego leczenia (jego Włączenie);
+    // inneKursy — lista ma też wcześniejszy kurs (dopisek wykonawcy, do odbioru); bez obecnego leczenia — samo Zakończenie.
+    kursWczZasada: function (wiek, inneKursy) {
+      if (!wiek) return 'Zakończenie co najmniej miesiąc po Włączeniu.';
+      return 'Wcześniejszy kurs musi się zakończyć przed pierwszym punktem obecnego leczenia (' + wiek + ')'
+        + (inneKursy ? ' i nie może zachodzić na inne kursy' : '') + '; Zakończenie co najmniej miesiąc po Włączeniu.';
+    },
+    kursWczZapisz: 'Zapisz kurs',
+    kursWczZapisano: function (wiekW, wiekZ) {
+      // Wiek kończy się kropką skrótu („8 l. 0 mies.”) — ta sama kropka zamyka zdanie (makieta K5-5).
+      return 'Zapisano wcześniejszy kurs leczenia: Włączenie ' + wiekW + ', Zakończenie ' + wiekZ
+        + (/\.$/.test(wiekZ) ? '' : '.') + ' Kontynuacje między nimi dopiszesz przez „Dodaj punkt wsteczny”.';
+    },
+    // Obecne leczenie bez Włączenia (reguła kursów: po Zakończeniu musi stać Włączenie; KC6 4, 2026-12-13 — z powodem)
+    // i błąd zapisu wizyty (KC 4).
+    kursWczBezWlaczenia: 'Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie wiadomo, gdzie zaczyna się po'
+      + ' przerwie. Najpierw dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy kurs.',
+    bladWizytyKursWcz: 'Wcześniejszy kurs jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.'
   });
   // Przykład w polu dawki: dla schematu dobowego jak makieta R3/R6; pozostałe z VildaGhPunktZWiersza.poleDawki.
   var PRZYKLAD_DAWKI = Object.freeze({ dobowy: 'np. 0,6' });
@@ -530,7 +567,9 @@
     // kurs, którego nie da się unieważnić osobno — „Unieważnij cały kurs” albo, na Zakończeniu, „Połącz kursy” (pasek
     // unieważnienia, tylko otwarta wizyta w Gabinecie); w odmowie „Edytuj” Włączenia kolejnego kursu na Kontynuację —
     // TEKSTY.podpowiedzPolaczenia. false — odmowa jak przed 5-0.
-    operacjeNaKursach: true
+    operacjeNaKursach: true,
+    // Krok 5-0, C (K5 6–8): okno „Dodaj wcześniejszy kurs leczenia” — odnośnik w „Dodaj punkt wsteczny”, tylko kanał „wizyta”.
+    wczesniejszyKurs: true
   });
   var KROTKO = Object.freeze({ start: 'Włączenie', continue: 'Kontynuacja', end: 'Zakończenie' });
   var RODZAJE = ['start', 'continue', 'end'];
@@ -1258,6 +1297,95 @@
     if (plan.tryb === 'polacz') return TEKSTY.kursyPolaczono(wiekTekstM(plan.kurs.b), wiekPunktu(plan.wlaczenie));
     return TEKSTY.kursUniewazniono(zakresKursu(plan.kurs), plan.punkty.length);
   }
+
+  // ---- krok 5-0, C: wcześniejszy kurs leczenia (decyzje właściciela K5 6–10, 2026-12-12; makieta K5-5, K5-6) ----
+  // Obecne leczenie: ostatni kurs listy (ghKursy) — wiek jego Włączenia, a kurs bez Włączenia — wiek pierwszego punktu;
+  // liczba kursów listy. Pusta lista albo brak reguły kursów — null.
+  function obecneLeczenie(lista) {
+    var G = w.VildaTrajectoryAnalysis;
+    if (!G || typeof G.ghKursy !== 'function') return null;
+    var kursy = G.ghKursy(obiekty(lista)), k = kursy[kursy.length - 1];
+    if (!k) return null;
+    return { wiekMies: k.wlaczenie ? wiekM(k.wlaczenie) : k.a, kursy: kursy.length, wlaczenie: !!k.wlaczenie };
+  }
+  // Zasada wcześniejszego kursu pod polami okna (makieta K5-5) — to samo zdanie w odmowie, gdy kurs jej nie spełnia.
+  function tekstZasadyKursu(lista) {
+    var ob = obecneLeczenie(lista);
+    return TEKSTY.kursWczZasada(ob ? wiekTekstM(ob.wiekMies) : null, !!ob && ob.kursy > 1);
+  }
+  var KOLEJNOSC_POL_KURSU = ['program', 'preparat', 'w-lata', 'w-miesiace', 'w-wzrost', 'w-masa', 'w-podawana',
+    'z-lata', 'z-miesiace', 'z-wzrost', 'z-masa', 'z-podawana'];
+  var POLA_WIEKU_KURSU = ['w-lata', 'w-miesiace', 'z-lata', 'z-miesiace'];
+  // Wcześniejszy kurs (K5 6–8): Włączenie i Zakończenie dopisane naraz — tylko tak kurs jest od razu zgodny z regułą kursów
+  // (każdy z tych punktów osobno dostałby odmowę). Reguły kursów te same co dziś (K5 8): na końcu VildaGhPunkty.sprawdzZmiane
+  // listy z oboma punktami (dodanie bez dawnych odmów). Kolejność: uszkodzone wpisy → złe pola obu sekcji naraz (pomiar jak
+  // pomiarZPol, dawka > 0; pola z przedrostkiem 'w-' / 'z-') → program i preparat → Zakończenie co najmniej miesiąc po
+  // Włączeniu → wiek zajęty przez inny punkt (jeden punkt na wiek, tekst WK6) → punkt istniejący między Włączeniem
+  // a Zakończeniem (kurs zachodzi na inny) → Zakończenie nie przed pierwszym punktem obecnego leczenia → kolizja pomiaru (12 A, jak punkt wsteczny) → punkty (polaZPodawanej
+  // 'wsteczny', bez wieku kostnego i IGF-1) → sprawdzZmiane: odmowa przy kursie, który zaczyna się zaraz po Zakończeniu
+  // od punktu innego niż Włączenie — TEKSTY.kursWczBezWlaczenia; inna — zasada kursu. pomiarW, pomiarZ — pola sekcji
+  // (napisy jak w polach albo wynik pomiarZPol), wybor — { program, preparat, podawanaW, podawanaZ }, dane — jak
+  // ocenWstecznego. Wynik { ok, wlaczenie, zakonczenie, lista: lista + oba punkty na końcu } albo odmowa okna.
+  function ocenWczesniejszegoKursu(lista, pomiarW, pomiarZ, wybor, dane) {
+    var z = zal(), A = z.A, L = Array.isArray(lista) ? lista : [], x = wybor || {};
+    var n = A.uszkodzone(L).length;
+    if (n) return odmowaOkna('uszkodzone', trescUszkodzonych(n, true));
+    if (maPowtorzoneId(L)) return odmowaOkna('powtorzone-id', A.KOMUNIKATY.powtorzoneId);
+    var sekcje = [{ s: 'w', typ: 'start', pm: pomiarOkna(pomiarW), dawka: x.podawanaW },
+      { s: 'z', typ: 'end', pm: pomiarOkna(pomiarZ), dawka: x.podawanaZ }];
+    var zle = [];
+    sekcje.forEach(function (q) {
+      q.podawana = liczbaPola(q.dawka);
+      q.pm.bledne.forEach(function (k) { zle.push(q.s + '-' + k); });
+      if (!(q.podawana > 0)) zle.push(q.s + '-podawana');
+    });
+    var pola = KOLEJNOSC_POL_KURSU.filter(function (k) { return zle.indexOf(k) >= 0; });
+    if (pola.length) return odmowaOkna('wartosci', A.KOMUNIKATY.wartosci, pola);
+    if (pustePole(x.program) || pustePole(x.preparat)) return odmowaOkna('program', TEKSTY.programPusty, ['program', 'preparat']);
+    var mW = sekcje[0].pm.wiekMies, mZ = sekcje[1].pm.wiekMies, zasada = tekstZasadyKursu(L);
+    if (!(mZ > mW)) return odmowaOkna('kurs-kolejnosc', zasada, ['z-lata', 'z-miesiace']);
+    for (var i = 0; i < sekcje.length; i += 1) {
+      var q = sekcje[i];
+      if (z.Z.zajetyMiesiac(L, q.pm.wiekMies)) {
+        return odmowaOkna('zajety-miesiac', z.Z.TEKSTY.zajetyMiesiac(q.pm.wiekMies), [q.s + '-lata', q.s + '-miesiace']);
+      }
+    }
+    if (obiekty(L).some(function (p) { var m = wiekM(p); return m > mW && m < mZ; })) {
+      return odmowaOkna('kurs-zachodzi', zasada, POLA_WIEKU_KURSU.slice());
+    }
+    // Kurs w całości po początku obecnego leczenia to nie wcześniejszy kurs (K5 8, zasada pod polami okna). Przy obecnym
+    // leczeniu zakończonym (ostatni punkt — Zakończenie) reguła kursów przyjęłaby taki kurs jako nowe obecne leczenie,
+    // więc sprawdzenie wprost: Zakończenie przed pierwszym punktem obecnego leczenia (uwaga przeglądu PR, 2026-12-13).
+    var ob = obecneLeczenie(L);
+    if (ob && !(mZ < ob.wiekMies)) return odmowaOkna('kurs-po-obecnym', zasada, POLA_WIEKU_KURSU.slice());
+    for (var j = 0; j < sekcje.length; j += 1) {
+      var k = kolizjaPomiaru(L, sekcje[j].pm, { rodzaj: 'wsteczny', id: null, dane: dane });
+      if (k) return odmowaOkna(k.kod, k.komunikat, k.pola.map(function (f) { return sekcje[j].s + '-' + f; }));
+    }
+    var punkty = [];
+    for (var m = 0; m < sekcje.length; m += 1) {
+      var t = sekcje[m], su = t.pm.surowe;
+      var r = A.polaZPodawanej({ typ: t.typ, lata: su.lata, miesiace: su.miesiace, masa: su.masa, wzrost: su.wzrost,
+        wiekKostny: '', podawana: t.podawana, preparat: String(x.preparat), program: String(x.program), igf1: '', dniIgf: '' },
+      'wsteczny');
+      if (!r.ok) return odmowaOkna('wartosci', r.komunikat, [t.s + '-podawana']);
+      punkty.push(A.punkt(A.noweId(), r.pola));
+    }
+    var po = L.concat(punkty), rz = A.sprawdzZmiane(L, po);
+    if (!rz.ok) {
+      if (rz.kod === 'brak-modulu' || rz.kod === 'powtorzone-id') return odmowaOkna(rz.kod, rz.komunikat);
+      // Kurs zaczynający się zaraz po Zakończeniu od punktu innego niż Włączenie (obecne leczenie bez Włączenia, L 1–12):
+      // po Zakończeniu reguła wymaga Włączenia — najpierw trzeba je dopisać.
+      var G = w.VildaTrajectoryAnalysis, kursy = G.ghKursy(obiekty(L));
+      var dalej = obiekty(L).filter(function (p) { return wiekM(p) > mZ; })
+        .sort(function (a, b) { return wiekM(a) - wiekM(b); })[0];
+      var kursDalej = dalej ? kursy.filter(function (kk) { return kk.punkty.indexOf(dalej) >= 0; })[0] : null;
+      if (kursDalej && !kursDalej.wlaczenie && kursDalej.punkty[0] === dalej) return odmowaOkna('kurs-bez-wlaczenia', TEKSTY.kursWczBezWlaczenia);
+      return odmowaOkna('kursy-sprzeczne', zasada, POLA_WIEKU_KURSU.slice());
+    }
+    return { ok: true, wlaczenie: punkty[0], zakonczenie: punkty[1], lista: po };
+  }
+  function tekstPoKursieWczesniejszym(r) { return TEKSTY.kursWczZapisano(wiekPunktu(r.wlaczenie), wiekPunktu(r.zakonczenie)); }
 
   function komunikatPoZapisie(punkt, tryb, ok) {
     if (!ok) return { stan: 'blad', tekst: TEKSTY.bladWizyty };
@@ -2347,7 +2475,8 @@
           : (ost.rodzaj === 'uniewazniono' ? TEKSTY.bladWizytyUniewaznienie
             : (ost.rodzaj === 'naprawiono' ? TEKSTY.bladWizytyNaprawa
               : (ost.rodzaj === 'polaczono' ? TEKSTY.bladWizytyLaczenie
-                : (ost.rodzaj === 'kurs' ? (ost.tryb === 'polacz' ? TEKSTY.bladWizytyKursy : TEKSTY.bladWizytyKurs) : TEKSTY.bladWizyty))))) };
+                : (ost.rodzaj === 'kurs' ? (ost.tryb === 'polacz' ? TEKSTY.bladWizytyKursy : TEKSTY.bladWizytyKurs)
+                  : (ost.rodzaj === 'kurs-wcz' ? TEKSTY.bladWizytyKursWcz : TEKSTY.bladWizyty)))))) };
     }
     // Naprawa listy (M 3, M 5): linia z chwili naprawy — bez dopisku o wskaźnikach (dane punktów się nie zmieniły).
     if (ost.rodzaj === 'naprawiono') return { stan: 'ok', tekst: String(ost.tekst || '') };
@@ -2356,6 +2485,9 @@
     if (ost.rodzaj === 'polaczono') return { stan: 'ok', tekst: String(ost.tekst || '') + sufiks };
     // Krok 5-0, A i B: unieważnienie kursu, połączenie kursów — linia z chwili zapisu (tekstPoKursie) i dopisek o wskaźnikach.
     if (ost.rodzaj === 'kurs') return { stan: 'ok', tekst: String(ost.tekst || '') + sufiks };
+    // Krok 5-0, C: wcześniejszy kurs — linia z chwili zapisu (makieta K5-5), bez dopisku o wskaźnikach: wskaźniki liczą
+    // obecny kurs, który się nie zmienia.
+    if (ost.rodzaj === 'kurs-wcz') return { stan: 'ok', tekst: String(ost.tekst || '') };
     if (lista.length > 1 && lista.every(function (x) { return x.rodzaj === 'dodano'; })) {
       return { stan: 'ok', tekst: TEKSTY.zapisanoKilka(lista.length, nazwaRodzaju(p), wiekPunktu(p)) + sufiks };
     }
@@ -4092,6 +4224,348 @@
     zamknijOkno(o, { fokus: true, status: true });
   }
 
+  // ---------- krok 5-0, C: okno „Dodaj wcześniejszy kurs leczenia” (decyzje K5 6–10, 2026-12-12; makieta K5-5, K5-6) ----------
+  // Ten sam cykl okna co „Dodaj punkt wsteczny” (okno modalne, wpis historii, onDialog, Escape, fokus, zapis wizyty po
+  // zamknięciu — aktor z linią stanu), tryb 'kurs-wcz', tylko kanał „wizyta” (K5 9). Wejście: odnośnik w oknie punktu
+  // wstecznego (opener — przycisk „Dodaj punkt wsteczny” w bloku). Włączenie i Zakończenie zapisują się razem
+  // (ocenWczesniejszegoKursu); Kontynuacje między nimi — potem przez „Dodaj punkt wsteczny” (K5 7).
+  var SEKCJE_KURSU = ['w', 'z'];
+  var POLA_SEKCJI_KURSU = ['lata', 'miesiace', 'wzrost', 'masa', 'podawana'];
+  function otworzKursWczesniejszy(c, opener) {
+    if (!DECYZJE.wczesniejszyKurs || c.zniszczony || !c.ctx.isCurrent()) return;
+    var we = zbierz(c), stan = stanDzialan(we);
+    if (!stan.zmiany.aktywne || stan.kanal !== 'wizyta' || !stan.wsteczny.aktywne) { rysuj(c); return; }
+    if (okno && !prosbaZamkniecia(okno)) return;
+    var vault = w.VildaVault, user, token;
+    try { user = vault.getCurrentUser(); token = vault.captureSyncOperationSession(); } catch (e) { return; }
+    var st = we.stanWizyty, pid = c.ctx.patientId, b = we.wiazanie;
+    if (!user || st.busy || !b || b.blocked || !b.visitContext || st.visitId !== b.visitContext.visitId) { rysuj(c); return; }
+    var K = { pid: pid, kanal: 'wizyta', visitId: b.visitContext.visitId, mode: st.mode, revision: st.revision,
+      snapshotId: st.snapshotId, userId: user.userId, token: token, vault: vault, dataISO: dzien(b.visitContext.clinicalDateISO) };
+    wyniki.delete(kluczWizyty(pid, K.visitId)); uwagi.delete(pid);
+    var L0 = Array.isArray(we.lista) ? we.lista.slice() : [];
+    // Program i preparat domyślne jak w „Dodaj punkt wsteczny” (domyslneWstecznego); pola pomiaru i dawki puste.
+    var d0 = domyslneWstecznego(L0), wartosci = { program: d0.program, preparat: d0.preparat, dodatkowyProgram: null,
+      dodatkowyPreparat: null };
+    SEKCJE_KURSU.forEach(function (s) { POLA_SEKCJI_KURSU.forEach(function (k) { wartosci[s + '-' + k] = ''; }); });
+    var o = { c: c, ctx: c.ctx, K: K, tryb: 'kurs-wcz', krok: 0, L0: L0, lista: L0, punkt: null, punktId: null, klucz: null,
+      opener: opener || null, zamkniete: false, zapisywanie: false, dirty: false, abort: new w.AbortController(), id: ++serial,
+      release: null, releaseBack: null, zwlokaOstrzezenia: 0, zmiany: [], listaZapamietana: null, mostekDo: 0,
+      potwierdzenie: false, rodzajZapisu: null, usuwanie: { aktywne: false, powod: null }, pola: null, wartosci: wartosci,
+      komunikatSchematu: '', dane: null, daneOdczyt: 0, czekaNaDane: false, wczesniejszy: false,
+      // „Wybierz z historii pomiarów”: rozwinięta co najwyżej jedna sekcja ('w' | 'z' | null); wiersze tylko w obiekcie okna.
+      historia: null, historiaLista: null, historiaListy: null, historiaWiersze: null, historiaOdczyt: 0 };
+    var dialog = el('dialog', 'vpt-ghp-dialog');
+    dialog.id = 'vhomeGhPointDialog';
+    dialog.setAttribute('aria-modal', 'true');
+    o.dialog = dialog;
+    zbudujOknoKursu(o);
+    var sygnal = { signal: o.abort.signal };
+    dialog.addEventListener('cancel', function (event) { event.preventDefault(); prosbaZamkniecia(o); }, sygnal);
+    dialog.addEventListener('keydown', function (event) { klawiszOkna(o, event); }, sygnal);
+    dialog.addEventListener('click', function (event) { klikOkna(o, event); }, sygnal);
+    dialog.addEventListener('close', function () { if (!o.zamkniete) zamknijOkno(o, { fokus: false }); }, sygnal);
+    w.addEventListener('beforeunload', function (event) {
+      if (o.zamkniete || !o.dirty) return;
+      event.preventDefault(); event.returnValue = '';
+    }, sygnal);
+    try {
+      var mq = w.matchMedia ? w.matchMedia(TELEFON) : null;
+      if (mq && typeof mq.addEventListener === 'function') mq.addEventListener('change', function () { przebudujOkno(o); }, sygnal);
+    } catch (e) { /* bez matchMedia — układ z chwili otwarcia */ }
+    d.body.appendChild(dialog);
+    okno = o;
+    try {
+      var release = o.ctx.onDialog(dialog, { kind: 'gh-points', isOpen: function () { return !o.zamkniete && dialog.open; },
+        requestClose: function () { return prosbaZamkniecia(o); }, dispose: function () { if (!o.zamkniete) zamknijOkno(o, { fokus: false }); } });
+      if (typeof release === 'function') o.release = release;
+      o.releaseBack = wpisHistorii(o);
+      if (w.VildaHomeWorkspace && typeof w.VildaHomeWorkspace.fitDialog === 'function') w.VildaHomeWorkspace.fitDialog(dialog);
+      dialog.showModal();
+    } catch (e) { zamknijOkno(o, { fokus: false }); return; }
+    o.ctx.onEditingChange(true);
+    wczytajDaneOkna(o);
+    fokusOkna(o);
+  }
+  // Układ (makieta K5-5; telefon K5-6): opis, Program | Preparat, sekcje „Włączenie leczenia” i „Zakończenie leczenia” —
+  // każda z „Wybierz z historii pomiarów” i polami wiek (lata, miesiące), wzrost, masa, dawka; zasada kursu; „Zamknij” |
+  // „Zapisz kurs”. Telefon (≤ 600 px): krótki opis i krótkie etykiety, pola dwa w wierszu, nagłówki sekcji widoczne.
+  function zbudujOknoKursu(o) {
+    var dialog = o.dialog, z = zal(), n = o.id, tel = telefon();
+    o.telefon = tel;
+    o.pola = {};
+    o.alertCzeka = null;
+    o.historiaListy = {};
+    o.dawkaEtykiety = {};
+    dialog.replaceChildren();
+    if (goraRamki() >= 60) dialog.dataset.ghUnderBar = ''; else delete dialog.dataset.ghUnderBar;
+    delete dialog.dataset.step;
+    dialog.dataset.ghPointDialog = 'kurs-wcz';
+    dialog.dataset.ghPointChannel = o.K.kanal;
+    var titleId = 'vptGhpDlgTitle-' + n;
+    dialog.setAttribute('aria-labelledby', titleId);
+    var grip = el('div', 'vpt-ghp-grip');
+    grip.setAttribute('aria-hidden', 'true');
+    var head = el('div', 'vpt-ghp-dhead'), kopia = el('div', 'vpt-ghp-dcopy'), owner = el('p', 'vpt-ghp-owner');
+    var etykieta = o.ctx.patientLabel, tw = tekstyWstecznego(true);
+    owner.append(el('span', 'vpt-ghp-long', etykieta ? tw.podtytul(etykieta) : TEKSTY.podtytulWstecznyKrotko),
+      podtytulTelefonu(etykieta, etykieta ? TEKSTY.podtytulWstecznyWizyta(etykieta) : TEKSTY.podtytulWstecznyKrotko));
+    var h2 = el('h2', '', TEKSTY.kursWczTytul);
+    h2.id = titleId; h2.tabIndex = -1;
+    kopia.append(owner, h2);
+    var zamknij = el('button', 'vpt-ghp-close');
+    zamknij.type = 'button'; zamknij.setAttribute('aria-label', TEKSTY.zamknij); zamknij.dataset.ghPointAction = 'close';
+    zamknij.appendChild(ikona('x'));
+    head.append(kopia, zamknij);
+
+    var body = el('div', 'vpt-ghp-dbody vpt-ghp-zbody vpt-ghp-kurs');
+    o.body = body;
+    var opis = el('p', 'vpt-ghp-hint vpt-ghp-kurs-opis');
+    opis.append(el('span', 'vpt-ghp-long', TEKSTY.kursWczOpis), el('span', 'vpt-ghp-short', TEKSTY.kursWczOpisKrotko));
+    body.appendChild(opis);
+    var leczenie = el('div', 'vpt-ghp-leczenie');
+    leczenie.append(poleOkna(o, 'program', TEKSTY.program, el('select')), poleOkna(o, 'preparat', TEKSTY.preparat, el('select')));
+    body.appendChild(leczenie);
+    var zasadaId = 'vptGhp-' + n + '-kurs-zasada', podpowiedzId = 'vptGhp-' + n + '-kurs-dawka';
+    SEKCJE_KURSU.forEach(function (s) {
+      var hb = el('button', 'vpt-ghp-textbtn vpt-ghp-history-btn', TEKSTY.zHistorii);
+      hb.type = 'button'; hb.dataset.ghPointAction = 'history'; hb.dataset.ghCourseSection = s;
+      hb.setAttribute('aria-expanded', o.historia === s ? 'true' : 'false');
+      hb.setAttribute('aria-controls', 'vptGhp-' + n + '-historia-' + s);
+      var sekcja = sekcjaOkna(s === 'w' ? TEKSTY.kursWczSekcjaW : TEKSTY.kursWczSekcjaZ, hb);
+      sekcja.dataset.ghCourseSection = s;
+      // Nazwa przycisku historii z nazwą sekcji dla czytnika (dwa przyciski o tym samym tekście w jednym oknie).
+      hb.setAttribute('aria-describedby', 'vptGhp-' + n + '-sekcja-' + s);
+      sekcja.querySelector('h3').id = 'vptGhp-' + n + '-sekcja-' + s;
+      body.appendChild(sekcja);
+      var lista = el('div', 'vpt-ghp-history');
+      lista.id = 'vptGhp-' + n + '-historia-' + s;
+      lista.hidden = o.historia !== s;
+      o.historiaListy[s] = lista;
+      body.appendChild(lista);
+      var grupa = el('div', 'vpt-ghp-pomiar vpt-ghp-kurs-pomiar');
+      grupa.setAttribute('role', 'group');
+      grupa.setAttribute('aria-labelledby', 'vptGhp-' + n + '-sekcja-' + s);
+      var dawka = poleOkna(o, s + '-podawana', '', poleTekstowe('decimal'), tel ? 'vpt-ghp-full' : null);
+      grupa.append(
+        poleOkna(o, s + '-lata', tel ? TEKSTY.kursWczLataKrotko : TEKSTY.poleLata, poleTekstoweOkna('numeric', tel ? '' : TEKSTY.przykladLata)),
+        poleOkna(o, s + '-miesiace', tel ? TEKSTY.kursWczMiesiaceKrotko : TEKSTY.poleMiesiace,
+          poleTekstoweOkna('numeric', tel ? '' : TEKSTY.przykladMiesiace)),
+        poleOkna(o, s + '-wzrost', tel ? TEKSTY.kursWczWzrostKrotko : TEKSTY.poleWzrost, poleTekstoweOkna('decimal', '')),
+        poleOkna(o, s + '-masa', tel ? TEKSTY.kursWczMasaKrotko : TEKSTY.poleMasa, poleTekstoweOkna('decimal', '')),
+        dawka);
+      o.dawkaEtykiety[s] = dawka.querySelector('label');
+      o.pola[s + '-lata'].setAttribute('aria-describedby', zasadaId);
+      o.pola[s + '-miesiace'].setAttribute('aria-describedby', zasadaId);
+      o.pola[s + '-podawana'].setAttribute('aria-describedby', podpowiedzId);
+      body.appendChild(grupa);
+    });
+    // Komunikat zmiany schematu dawki (zmiana preparatu na inny schemat czyści obie dawki — jak „Dodaj punkt wsteczny”).
+    o.podpowiedz = el('p', 'vpt-ghp-hint vpt-ghp-kurs-dawka');
+    o.podpowiedz.id = podpowiedzId;
+    o.zasada = el('p', 'vpt-ghp-hint vpt-ghp-kurs-zasada', tekstZasadyKursu(o.L0));
+    o.zasada.id = zasadaId;
+    body.append(o.podpowiedz, o.zasada);
+
+    o.gotowe = el('p', 'vpt-ghp-done');
+    o.gotowe.setAttribute('role', 'status');
+    o.alert = el('p', 'vpt-ghp-alert');
+    o.alert.setAttribute('role', 'alert');
+    o.stopka = el('div', 'vpt-ghp-dfoot vpt-ghp-zfoot');
+    var zamk = el('button', 'vpt-button vpt-ghp-foot-close', TEKSTY.zamknij);
+    zamk.type = 'button'; zamk.dataset.ghPointAction = 'close';
+    o.zapisz = el('button', 'vpt-button vpt-primary', TEKSTY.kursWczZapisz);
+    o.zapisz.type = 'button'; o.zapisz.dataset.ghPointAction = 'save';
+    o.lewy = zamk; o.kolejny = null; o.usun = null; o.pasek = null;
+    o.stopka.append(zamk, o.zapisz);
+    dialog.append(grip, head, body, o.gotowe, o.alert, o.stopka);
+
+    var v = o.wartosci;
+    Object.keys(o.pola).forEach(function (k) {
+      if (k !== 'program' && k !== 'preparat') o.pola[k].value = v[k] == null ? '' : String(v[k]);
+    });
+    opcjeProgramu(o);
+    opcjePreparatu(o, v.preparat);
+    o.schemat = z.Z.schematPreparatu(z.E, o.pola.preparat.value);
+    etykietyDawkiKursu(o);
+    podpowiedzKursu(o);
+    if (o.historia) { o.historiaLista = o.historiaListy[o.historia]; historiaPomiarow(o, o.historiaLista); }
+    przyciskiZmiany(o);
+  }
+  function odczytajPolaKursu(o) {
+    if (!o.pola) return;
+    Object.keys(o.pola).forEach(function (k) { o.wartosci[k] = o.pola[k].value; });
+  }
+  function etykietyDawkiKursu(o) {
+    var f = w.VildaGhPunktZWiersza.poleDawki(o.schemat);
+    SEKCJE_KURSU.forEach(function (s) {
+      o.dawkaEtykiety[s].textContent = TEKSTY.kursWczDawka[o.schemat] || f.etykieta;
+      o.pola[s + '-podawana'].placeholder = o.telefon ? '' : (o.schemat === 'dobowy' ? TEKSTY.przykladDawkiWstecznej : f.przyklad);
+    });
+  }
+  function podpowiedzKursu(o) {
+    var t = o.komunikatSchematu || '';
+    if (o.podpowiedz.textContent !== t) o.podpowiedz.textContent = t;
+    o.podpowiedz.hidden = !t;
+  }
+  // Przechwyt pól okna (przechwytPol): pole poprawione — bez aria-invalid; zmiana programu — preparaty programu; zmiana
+  // preparatu na inny schemat dawkowania — obie dawki puste z komunikatem (VildaGhDawka.komunikatZmianySchematu).
+  function syncKursu(o, cel) {
+    if (o.zamkniete || !o.pola) return;
+    var z = zal();
+    if (cel && cel.dataset && cel.dataset.ghField) cel.removeAttribute('aria-invalid');
+    if (cel === o.pola.program) { odczytajPolaKursu(o); opcjePreparatu(o, o.pola.preparat.value); }
+    if (cel === o.pola.program || cel === o.pola.preparat) {
+      var schemat = z.Z.schematPreparatu(z.E, o.pola.preparat.value);
+      if (schemat !== o.schemat) {
+        var przed = SEKCJE_KURSU.map(function (s) { return liczbaPola(o.pola[s + '-podawana'].value); })
+          .filter(function (x) { return x > 0; });
+        SEKCJE_KURSU.forEach(function (s) { o.pola[s + '-podawana'].value = ''; });
+        o.komunikatSchematu = typeof z.E.komunikatZmianySchematu === 'function'
+          ? z.E.komunikatZmianySchematu(o.schemat, schemat, przed.length === 1 ? przed[0] : null) : '';
+        o.schemat = schemat;
+        etykietyDawkiKursu(o);
+      }
+    }
+    if (cel === o.pola['w-podawana'] || cel === o.pola['z-podawana']) o.komunikatSchematu = '';
+    podpowiedzKursu(o);
+    odczytajPolaKursu(o);
+  }
+  // „Wybierz z historii pomiarów” w sekcji s: rozwinięta jest co najwyżej jedna lista (drugą zwija). Odczyt i wiersze jak
+  // w „Dodaj punkt wsteczny” (historiaPomiarow, pokazHistorie — wiek z punktem nieaktywny, z dopiskiem).
+  function przelaczHistorieKursu(o, s) {
+    var poprz = o.historia;
+    if (poprz) {
+      var bp = przyciskHistoriiKursu(o, poprz), lp = o.historiaListy[poprz];
+      if (bp) bp.setAttribute('aria-expanded', 'false');
+      o.historiaOdczyt += 1; o.historiaWiersze = null; o.historia = null; o.historiaLista = null;
+      if (lp) { lp.hidden = true; lp.removeAttribute('aria-busy'); lp.replaceChildren(); }
+    }
+    if (poprz === s) return;
+    var b = przyciskHistoriiKursu(o, s);
+    o.historia = s;
+    o.historiaLista = o.historiaListy[s];
+    if (b) b.setAttribute('aria-expanded', 'true');
+    o.historiaLista.hidden = false;
+    historiaPomiarow(o, o.historiaLista);
+  }
+  function przyciskHistoriiKursu(o, s) {
+    return przyciskiOkna(o, 'history', false).filter(function (x) { return x.dataset.ghCourseSection === s; })[0] || null;
+  }
+  function wybierzZHistoriiKursu(o, b) {
+    var s = o.historia, x = o.historiaWiersze ? o.historiaWiersze[Number(b.dataset.ghHistoryIndex)] : null;
+    if (!s || !x || x.zajety || o.zapisywanie || !tozsamoscHistorii(o)) return;
+    if (w.VildaGhPunktZWiersza.zajetyMiesiac(obiekty(o.lista), x.wiekMies)) return;
+    ['lata', 'miesiace', 'wzrost', 'masa'].forEach(function (k) {
+      var p = o.pola[s + '-' + k];
+      p.value = x.pola[k] == null ? '' : String(x.pola[k]);
+      p.removeAttribute('aria-invalid');
+    });
+    o.dirty = true;
+    ustawAlert(o, '');
+    przelaczHistorieKursu(o, s);
+    odczytajPolaKursu(o);
+    o.pola[s + '-lata'].focus({ preventScroll: true });
+  }
+  // Odmowa w oknie kursu: pola okna (w-…, z-…) są spoza POLA_ZMIANY — ich oznaczenia czyszczone tu; tekst, oznaczenie
+  // pól z odmowy i przyciski przez odmowaZmiany (jedno miejsce odmowy w oknie; rodzaj 'kurs-wcz' — tekst bez przedrostka).
+  function odmowaKursuWcz(o, r) {
+    o.rodzajZapisu = 'kurs-wcz';
+    Object.keys(o.pola || {}).forEach(function (k) { o.pola[k].removeAttribute('aria-invalid'); });
+    odmowaZmiany(o, r);
+  }
+  function zapiszKursWcz(o) {
+    if (o.zamkniete || o.zapisywanie) return;
+    o.rodzajZapisu = 'kurs-wcz';
+    // Reguła 12 A (kolizja pomiaru) potrzebuje zapisanych wizyt pacjenta — zapis czeka na odczyt z otwarcia okna.
+    poDanychOkna(o, function () { if (!o.zamkniete && !o.zapisywanie) zapiszKursWczDalej(o); });
+  }
+  // Kanał „wizyta” jak zapiszKanalemWizyty: tożsamość okna → moduły → świeża lista robocza → ocena (ocenWczesniejszegoKursu,
+  // z danymi okna do 12 A) → rejestr własnych zmian → VildaGhPunkty.zapisz (nieudany: cofnięcie, odmowa) → mostek do karty
+  // zaawansowanej → wskaźnik zapisu formularza → zmiana w oknie (linia stanu tekstPoKursieWczesniejszym). Bez kopii pomiaru
+  // w danych Startu (jak punkt wsteczny). Wizyta zapisuje się po zamknięciu okna (aktor).
+  function zapiszKursWczDalej(o) {
+    var z = zal(), K = o.K, t = tozsamoscOkna(o);
+    if (t === 'obcy') { zamknijWymuszone(o, false, true); return; }
+    if (t) { odmowaKursuWcz(o, odmowaOkna('wizyta', t === 'innaLista' ? TEKSTY.innaLista : TEKSTY.zablokowana)); return; }
+    if (!gotoweModuly()) {
+      odmowaKursuWcz(o, odmowaOkna('moduly', z.A && z.A.KOMUNIKATY ? z.A.KOMUNIKATY.odswiez : TEKSTY.brakModulow));
+      return;
+    }
+    odczytajPolaKursu(o);
+    var L = z.A.wczytaj(), dane, v = o.wartosci;
+    try { dane = daneKanaluWizyty(o, L); } catch (e) { odmowaKursuWcz(o, odmowaOkna('dane', TEKSTY.poprawkaBlad)); return; }
+    function pomiar(s) {
+      return { lata: v[s + '-lata'], miesiace: v[s + '-miesiace'], wzrost: v[s + '-wzrost'], masa: v[s + '-masa'], wiekKostny: '' };
+    }
+    var r = ocenWczesniejszegoKursu(L, pomiar('w'), pomiar('z'), { program: o.pola.program.value, preparat: o.pola.preparat.value,
+      podawanaW: v['w-podawana'], podawanaZ: v['z-podawana'] }, dane);
+    if (!r.ok) { odmowaKursuWcz(o, r); return; }
+    o.zapisywanie = true; przyciskiZmiany(o);
+    var poprzedni = zapamietajWlasne(K, r.lista, []);
+    var wynik = z.A.zapisz(r.lista);
+    if (!wynik.modul) {
+      cofniecieWlasnych(poprzedni);
+      try { w.ghTherapyPoints = L; } catch (e) { /* okno tylko do odczytu */ }
+      o.zapisywanie = false;
+      odmowaKursuWcz(o, odmowaOkna('zapis', z.Z.TEKSTY.bladZapisu));
+      return;
+    }
+    var zwloka = z.Z.importDoKarty();
+    try {
+      var S = w.VildaSaveStatusIndicator;
+      if (S && typeof S.notifyExternalChange === 'function') S.notifyExternalChange('gh-point-saved');
+    } catch (e) { /* wskaźnik sam przeliczy stan */ }
+    o.zmiany.push({ rodzaj: 'kurs-wcz', punkt: kopiaDanych(r.wlaczenie), tekst: tekstPoKursieWczesniejszym(r) });
+    o.lista = r.lista;
+    o.listaZapamietana = kopiaDanych(r.lista);
+    o.mostekDo = Math.max(o.mostekDo, Date.now() + (zwloka == null ? 0 : zwloka) + ZAPAS_MOSTKA_MS);
+    o.dirty = false; o.zapisywanie = false;
+    zamknijOkno(o, { fokus: true, status: true });
+  }
+  // Przebudowa przy zmianie szerokości (przebudujOkno): wartości pól, złe pola, komunikat odmowy (bez ponownego ogłoszenia),
+  // rozwinięta lista historii i fokus (pole, przycisk historii tej samej sekcji albo przycisk stopki, inaczej jak po otwarciu).
+  function przebudujOknoKursu(o) {
+    odczytajPolaKursu(o);
+    var a = d.activeElement, wOknie = !!a && a !== o.dialog && o.dialog.contains(a);
+    var pole = wOknie && a.dataset ? a.dataset.ghField || null : null;
+    var akcja = wOknie && !pole && a.dataset ? a.dataset.ghPointAction || null : null;
+    var sekcja = akcja === 'history' ? a.dataset.ghCourseSection : null, naglowek = wOknie && a.tagName === 'H2';
+    var alert = alertOkna(o), dostarczony = !o.alertCzeka;
+    var zle = Object.keys(o.pola).filter(function (k) { return o.pola[k].getAttribute('aria-invalid') === 'true'; });
+    zbudujOknoKursu(o);
+    if (alert && dostarczony) o.alert.removeAttribute('role');
+    if (alert) o.alert.textContent = alert;
+    zle.forEach(function (k) { if (o.pola[k]) o.pola[k].setAttribute('aria-invalid', 'true'); });
+    var cel = pole && o.pola[pole] ? o.pola[pole] : (sekcja ? przyciskHistoriiKursu(o, sekcja)
+      : (akcja ? przyciskiOkna(o, akcja, true)[0] || null : (naglowek ? o.dialog.querySelector('h2') : null)));
+    if (cel) cel.focus({ preventScroll: true }); else fokusOkna(o);
+  }
+  // Odnośnik w oknie „Dodaj punkt wsteczny” (makieta K5-5, pytanie KC6 3: „Przed obecnym leczeniem był osobny kurs,
+  // zakończony przerwą? Dodaj wcześniejszy kurs leczenia”) — tylko otwarta wizyta w Gabinecie (K5 9). KC6 2: bez odnośnika,
+  // dopóki obecne leczenie nie ma Włączenia (L 1–12) — wtedy okno i tak domyślnie proponuje Włączenie, a wcześniejszy kurs
+  // dostałby odmowę (KC6 1); odnośnik wraca po dopisaniu Włączenia — także po „Zapisz i dodaj kolejny”, który okna nie
+  // przebudowuje (poZapisieKolejnego → widocznoscOdnosnika).
+  // Linia z odnośnikiem pod podpowiedzią okna punktu wstecznego — własna klasa (nie .vpt-ghp-hint): podpowiedzi okna znikają
+  // na telefonie (R12) i są liczone jako jedna podpowiedź pola dawki; odnośnik zostaje widoczny. Na telefonie bez pytania,
+  // z krótkim napisem, w jednym wierszu z „+ Wynik IGF‑1” (vpt-ghp-more-row) — arkusz R12 nie rośnie; nazwa dostępna ta sama.
+  function odnosnikKursu(o) {
+    if (!DECYZJE.wczesniejszyKurs || o.tryb !== 'wsteczny' || o.K.kanal !== 'wizyta') return null;
+    var p = el('p', 'vpt-ghp-kurs-link'), b = el('button', 'vpt-ghp-textbtn');
+    b.type = 'button'; b.dataset.ghPointAction = 'kurs-wcz';
+    b.append(el('span', 'vpt-ghp-long', TEKSTY.kursWczOdnosnik), el('span', 'vpt-ghp-short', TEKSTY.kursWczOdnosnikKrotko));
+    b.setAttribute('aria-label', TEKSTY.kursWczOdnosnik);
+    p.append(el('span', 'vpt-ghp-long', TEKSTY.kursWczPytanie + ' '), b);
+    o.odnosnikKursu = p;
+    widocznoscOdnosnika(o);
+    return p;
+  }
+  function widocznoscOdnosnika(o) {
+    if (!o.odnosnikKursu) return;
+    var ob = obecneLeczenie(o.lista || []);
+    o.odnosnikKursu.hidden = !!ob && !ob.wlaczenie;
+  }
+
   // Wartości pól okna (napisy jak w polach; dawka z przecinkiem). Wsteczny: puste pomiary, rodzaj/program/preparat
   // domyślne (domyslneWstecznego), dawka pusta (P-3). Edycja: wartości punktu (domyslneEdycji, R10).
   function wartosciWstecznego(L) {
@@ -4229,6 +4703,9 @@
     o.podpowiedz.id = dawka.id + '-opis';
     dawka.setAttribute('aria-describedby', o.podpowiedz.id + ' ' + o.ostrzezenie.id);
     body.appendChild(o.podpowiedz);
+    // Krok 5-0, C: odnośnik do okna „Dodaj wcześniejszy kurs leczenia” (tylko otwarta wizyta w Gabinecie) — w jednym
+    // wierszu z „+ Wynik IGF‑1” (na komputerze wiersz bez własnego układu: display: contents).
+    var odnosnik = odnosnikKursu(o);
     // IGF-1 (R9:111): zwinięty; edycja punktu z wynikiem — rozwinięty (RW-11).
     o.wiecej = el('button', 'vpt-ghp-more', o.igf ? TEKSTY.igfMniej : TEKSTY.igfWiecej);
     o.wiecej.type = 'button'; o.wiecej.dataset.ghPointAction = 'igf';
@@ -4238,7 +4715,11 @@
     o.igfPola.id = 'vptGhp-' + n + '-igf'; o.igfPola.hidden = !o.igf;
     o.igfPola.append(poleOkna(o, 'igf1', z.Z.TEKSTY.igf, poleTekstowe('decimal')),
       poleOkna(o, 'dniIgf', z.Z.TEKSTY.dniIgf, poleTekstowe('numeric')));
-    body.append(o.wiecej, o.igfPola);
+    if (odnosnik) {
+      var rzad = el('div', 'vpt-ghp-more-row');
+      rzad.append(odnosnik, o.wiecej);
+      body.append(rzad, o.igfPola);
+    } else body.append(o.wiecej, o.igfPola);
 
     // Status w oknie (R9:112): po „Zapisz i dodaj kolejny”; pusty region, tekst w następnej klatce — jedno dostarczenie.
     o.gotowe = el('p', 'vpt-ghp-done');
@@ -4558,6 +5039,7 @@
   // gdy w nowym układzie go nie widać, pierwszy widoczny z tą akcją), nagłówek okna; inaczej fokus jak po otwarciu.
   function przebudujOkno(o) {
     if (o.zamkniete || o.zapisywanie || okno !== o || telefon() === o.telefon) return;
+    if (o.tryb === 'kurs-wcz') { przebudujOknoKursu(o); return; }
     if (o.tryb === 'laczenie') {
       // WK 4: wybór zostaje (o.wybor); fokus — na wybranym punkcie albo na tym samym przycisku stopki, inaczej nagłówek.
       var a0 = d.activeElement, akcja0 = a0 && o.dialog.contains(a0) && a0.dataset ? a0.dataset.ghPointAction || null : null;
@@ -4893,6 +5375,7 @@
     o.wartosci.powodPustej = null; o.wartosci.igf = false;
     o.komunikatSchematu = '';
     opcjeRodzaju(o);
+    widocznoscOdnosnika(o);
     syncZmiany(o, null);
     var s = o.gotowe;
     s.replaceChildren();
@@ -6052,6 +6535,13 @@
   function fokusOkna(o) {
     if (o.zamkniete) return;
     if (o.tryb === 'laczenie') { var h = o.dialog.querySelector('h2'); if (h) h.focus({ preventScroll: true }); return; }
+    // Krok 5-0, C: komputer — „Wiek: lata” Włączenia; telefon — nagłówek okna (jak „Dodaj punkt wsteczny”).
+    if (o.tryb === 'kurs-wcz') {
+      var k0 = !telefon() && o.pola ? o.pola['w-lata'] : null;
+      k0 = k0 || o.dialog.querySelector('h2');
+      if (k0) k0.focus({ preventScroll: true });
+      return;
+    }
     if (o.tryb) { fokusOknaZmiany(o); return; }
     var cel;
     if (o.krok === 1) cel = o.dialog.querySelector('input[type="radio"]:checked') || o.dialog.querySelector('input[type="radio"]:not(:disabled)');
@@ -6096,6 +6586,13 @@
       else if (akcja === 'save') zapiszLaczenie(o);
       return;
     }
+    if (o.tryb === 'kurs-wcz') {
+      if (akcja === 'close') prosbaZamkniecia(o);
+      else if (akcja === 'save') zapiszKursWcz(o);
+      else if (akcja === 'history') przelaczHistorieKursu(o, b.dataset.ghCourseSection === 'z' ? 'z' : 'w');
+      else if (akcja === 'history-pick') wybierzZHistoriiKursu(o, b);
+      return;
+    }
     if (o.tryb) {
       if (akcja === 'close') prosbaZamkniecia(o);
       else if (akcja === 'save') zapiszZmiane(o, o.tryb, false);
@@ -6108,6 +6605,9 @@
       else if (akcja === 'confirm-delete') potwierdzUsuniecie(o);
       else if (akcja === 'confirm-invalidate') potwierdzUniewaznienie(o);
       else if (akcja === 'confirm-course') potwierdzKurs(o);
+      // Krok 5-0, C: okno punktu wstecznego zamyka się (pytanie o niezapisane pola — prosbaZamkniecia), otwiera się okno
+      // wcześniejszego kursu z tym samym przyciskiem otwierającym.
+      else if (akcja === 'kurs-wcz' && o.tryb === 'wsteczny') otworzKursWczesniejszy(o.c, o.opener);
       return;
     }
     if (akcja === 'close') prosbaZamkniecia(o);
@@ -6135,6 +6635,12 @@
     event.stopImmediatePropagation();
     if (o.zapisywanie) return;
     if (o.tryb === 'laczenie') { if (event.type === 'change') wyborLaczenia(o, event.target); return; }
+    if (o.tryb === 'kurs-wcz') {
+      o.dirty = true;
+      if (alertOkna(o) && event.type === 'input') ustawAlert(o, '');
+      syncKursu(o, event.target);
+      return;
+    }
     if (o.tryb && o.pasek && o.pasek.contains(event.target)) { polePaska(o, event.target); return; }
     if (o.tryb) {
       o.dirty = true;
@@ -6227,7 +6733,8 @@
     if (!usunieto && opener && opener.isConnected && !nieaktywny(opener)) { opener.focus({ preventScroll: true }); return; }
     // Przycisk otwierający zniknął z przebudową bloku: ten sam przycisk w nowym bloku (punkt wsteczny; „Edytuj” — po kluczu
     // punktu); nieaktywny — fokus zapasowy bloku i pamięć fokusu (wróci na przycisk, gdy się uaktywni).
-    var akcja = o.tryb === 'wsteczny' ? 'gh-add-retro' : (o.tryb === 'edycja' ? 'gh-edit' : (o.tryb === 'laczenie' ? 'gh-merge' : null));
+    var akcja = o.tryb === 'wsteczny' || o.tryb === 'kurs-wcz' ? 'gh-add-retro'
+      : (o.tryb === 'edycja' ? 'gh-edit' : (o.tryb === 'laczenie' ? 'gh-merge' : null));
     var kluczAkcji = o.tryb === 'edycja' || o.tryb === 'laczenie' ? o.klucz : null;
     bloki.forEach(function (c) {
       if (c.ctx.patientId !== pid || !c.slot || !c.slot.isConnected) return;
@@ -6694,7 +7201,12 @@
       // Decyzje O 1–4 (2026-12-12): notatki o unieważnieniu jednej próby zapisu i ich cofnięcie po nieudanym zapisie.
       zapiszNotatkiProby: zapiszNotatkiProby,
       cofnijNotatki: cofnijNotatki,
-      tekstPoCofnieciu: tekstPoCofnieciu
+      tekstPoCofnieciu: tekstPoCofnieciu,
+      // Krok 5-0, C (decyzje K5 6–10, 2026-12-12): wcześniejszy kurs leczenia.
+      obecneLeczenie: obecneLeczenie,
+      tekstZasadyKursu: tekstZasadyKursu,
+      ocenWczesniejszegoKursu: ocenWczesniejszegoKursu,
+      tekstPoKursieWczesniejszym: tekstPoKursieWczesniejszym
     })
   });
 })(typeof window !== 'undefined' ? window : null);
