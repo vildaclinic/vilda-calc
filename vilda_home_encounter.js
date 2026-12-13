@@ -6,6 +6,9 @@
   let working = null, loading = null, saving = null, recording = null, choiceRequest = null, trashChange = null;
   // The save of the open visit now in progress: {scope, finish, done}. done settles when that save has ended.
   let savingRun = null;
+  // P-ZAKONCZ-AKTYWNY (owner's decision B, 2026-12-13): the save in progress that a Finish is waiting for. While none
+  // waits, state().finishAfterSave tells the header that „Zakończ wizytę” stays available during that save.
+  let finishWaiting = null;
   // The public flag grants no write authority. The encrypted tab intent pins the
   // exact visit and expected revision across a reload; the native form owns its data.
   const historicalFlag = 'vildaHomeHistoricalEdit';
@@ -196,6 +199,10 @@
       sourceDiagnosisCode: item.sourceDiagnosisCode || null,
       openedAtISO: item.mode && item.mode !== 'browse' ? item.openedAtISO || null : null,
       busy: !!(loading || restoringIntent || saving || trashChange),
+      // P-ZAKONCZ-AKTYWNY: busy only with a save of this open visit that is not a finish, and no finish waits for it yet:
+      // a finish now waits for that save and then ends the visit (submitVisit).
+      finishAfterSave: item === working && working.mode !== 'browse' && !!savingRun && !savingRun.finish &&
+        saving === working && savingRun.scope === working && !finishWaiting && !loading && !restoringIntent && !trashChange,
       requiresLatest: !item.mode && selected() === patientId && w.sessionStorage.getItem(historicalFlag) === '1'};
   }
 
@@ -786,7 +793,8 @@
     // ending without effect and without a message. Another finish in progress still refuses the second one.
     const pending = savingRun;
     if (finishVisit && pending && !pending.finish && saving === pending.scope && working === pending.scope && active(patientId)) {
-      await pending.done;
+      finishWaiting = pending; notify();
+      try { await pending.done; } finally { if (finishWaiting === pending) finishWaiting = null; }
     }
     if (!canSave(patientId) || loading || saving) return false;
     // Only the shell can attest the current DocPro pane, its native save API,

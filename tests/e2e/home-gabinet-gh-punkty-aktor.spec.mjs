@@ -71,9 +71,9 @@ for (const tryb of ['new', 'edit']) {
     await expect.poll(() => saves(frame), { timeout: 20_000 }).toBeGreaterThan(0);
     const zakoncz = frame.locator(HEADER).getByRole('button', { name: 'Zakończ wizytę', exact: true });
     await zakoncz.click();
-    // „Zakończ wizytę” w trakcie zapisu aktora: przycisk jeszcze aktywny — zakończenie czeka na ten zapis
-    // (P-ZAKONCZ-W-TRAKCIE-ZAPISU, test niżej); przycisk już wyłączony na czas zapisu — klik przepada i lekarz klika
-    // ponownie, gdy zapis się skończy. Tak samo test: kolejne kliknięcie tylko poza zapisem i trybem „browse”.
+    // „Zakończ wizytę” w trakcie zapisu aktora: przycisk zostaje aktywny (P-ZAKONCZ-AKTYWNY), a zakończenie czeka na ten
+    // zapis (P-ZAKONCZ-W-TRAKCIE-ZAPISU, test niżej). Kolejne kliknięcie testu tylko poza zapisem i trybem „browse” — zapas,
+    // gdyby pierwsze trafiło w inne zajęcie wizyty, w którym przycisk jest wyłączony.
     await expect.poll(async () => {
       const st = await encounter(frame, id);
       if (st.mode !== 'browse' && !st.busy && await zakoncz.isEnabled().catch(() => false)) await zakoncz.click().catch(() => {});

@@ -37316,7 +37316,30 @@ ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
 Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
 
-## Nagłówki Karty pacjenta i Bazy pacjentów na telefonie: więcej miejsca na treść (P-NAGLOWKI-TELEFON-A, SW 1.1.754, `vilda_home_gabinet.js` 45, `vilda_home_gabinet.css` 24, `vilda_patients_list.js` 19, `vilda_patients_list.css` 17, 2026-12-13)
+## Przypomnienia w Karcie pacjenta po przebudowie Karty tego samego pacjenta (P-PRZYPOMNIENIA-PO-PRZEBUDOWIE, SW 1.1.755, `vilda_home_patient_native.js` 32, 2026-12-13)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, że lista przypomnień pacjenta pokazuje się w zakładce „Przypomnienia” po przebudowie Karty. Treść przypomnień, terminy, zapis do sejfu, liczba odczytów i synchronizacja bez zmian.
+
+**Decyzja właściciela (2026-12-13, PR #1273).** Właściciel nie mógł scalić PR nagłówków, bo wymagane sprawdzenie „Testy przeglądarkowe i PWA” było czerwone; wybrał „3” — dodać poprawkę tego błędu do PR.
+
+**Objaw.** Od #1257 (12.12.2026, przeniesienie modułu leczenia przy przebudowie Karty) zakładka „Przypomnienia” zostawała pusta, gdy Karta tego samego pacjenta przebudowała się przy otwartej zakładce, np. po powrocie z Bazy pacjentów. Strażnik `tests/e2e/baza-pacjentow-nawigacja.spec.mjs:218` padał przy każdym uruchomieniu (CI tego PR, nocny przebieg `audyt` od 12.12., lokalnie); lokalnie przechodzi na 3886dad74, pada od cfe5eab4d (#1257).
+
+**Przyczyna.** Przy przebudowie host dokłada nową Kartę obok poprzedniej (`keepsPrevious()`) i woła `mounted()`, zanim poprzednia zniknie. W tym czasie oba sloty mają `id="vhomePatientRemindersSlot"`, a `getElementById` zwraca slot poprzedniej Karty, więc `VildaHomeRemindersRuntime.mountOverview(nowySlot)` odmawia (`validSlot()`). Poprzednia Karta jest potem usuwana (`retire()` → `wipe()`), a jej `destroy()` już zdjęło Przypomnienia — nic nie wstawiało ich do nowej Karty.
+
+**Zmiana.** `select()` zapamiętuje (`view.reminderShadowed`), że przy wyborze „Przypomnień” slot był zasłonięty przez poprzednią Kartę; `retire()`, po usunięciu poprzedniej Karty, wstawia wtedy Przypomnienia do nowej — raz. Gdy Przypomnienia przyjęły slot od razu, nie ma drugiego wstawienia ani drugiego odczytu.
+
+**Przed i po** (fikcyjny pacjent, 1440 px, powrót z Bazy pacjentów przy otwartych „Przypomnieniach”):
+
+| | Przed (`audyt` 783c51b0e) | Po |
+|---|---|---|
+| Zakładka „Przypomnienia” | pusta | „Przypomnienia”, „Dodaj przypomnienie”, lista i „Historia przypomnień” |
+| `baza-pacjentow-nawigacja:218` | pada przy każdym uruchomieniu | 4 z 4 |
+
+**Testy bez zmiany aplikacji, w tym samym PR.** `tests/e2e/legacy-import-intake.spec.mjs:30` (390 i 1440 px) czekał na okno „Ktoś inny zmienił ten rekord po wczytaniu danych”, którego od decyzji P-BRAMA-MIESIAC (W1, 2026-12-05, #1204) przy nowej wizycie z najnowszego zapisu nie ma; teraz sprawdza zapis wizyty i brak okna, asercje wartości i historii bez zmian. `tests/support/chrome-menu-fixture.mjs` czeka, aż menu telefonu skończy wyjazd (`.is-closing`, P-MENU-WYJSCIE, #1270): w trakcie wyjazdu menu ma jeszcze ramkę, ale jego przyciski są już poza drzewem dostępności, więc pomocnik czekał bez końca na „Zamknij menu” (nocny `audyt`, `lab-session-reset-mobile`; lokalnie `baza-pacjentow-nawigacja:44` 3 z 6 przebiegów).
+
+Powiązane testy w przeglądarce z poprawką: komputer 43 z 44 (jedyny niezaliczony, `przypomnienia-stabilnosc:116`, uruchamia stałą starszą wersję aplikacji z `home-rollout-server.mjs`, której ta zmiana nie dotyka), telefon 5 z 5, `baza-pacjentow-nawigacja` 16 z 16.
+
+## Nagłówki Karty pacjenta i Bazy pacjentów na telefonie: więcej miejsca na treść (P-NAGLOWKI-TELEFON-A, SW 1.1.755, `vilda_home_gabinet.js` 46, `vilda_home_gabinet.css` 24, `vilda_patients_list.js` 19, `vilda_patients_list.css` 17, 2026-12-13)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko układ nagłówka Karty pacjenta w Gabinecie (do 680 px szerokości) i nagłówka Bazy pacjentów (do 699 px) na telefonie. Obliczenia, normy, treść wizyty, zapis do sejfu i synchronizacja bez zmian. Każdy przycisk, który znika z nagłówka karty, jest w okienku pacjenta w nagłówku aplikacji (P-OKIENKO-PACJENTA-A) i uruchamia tę samą ścieżkę co dotąd.
 
@@ -37509,9 +37532,31 @@ Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę”
 
 **Do decyzji właściciela (wariant 2).** A — bez zmiany: w czasie zapisu wizyty przez Kartę (ok. 0,35 s) „Zakończ wizytę” jest przyciemnione, kliknięcie przepada, lekarz klika ponownie. B — przycisk zostaje aktywny w czasie zapisu wizyty przez Kartę (inne zajęcia wizyty — wczytywanie, zakończenie, kosz — bez zmian). Kliknięcie czeka na ten zapis i kończy wizytę; po tej poprawce to bezpieczne. Wariant B to zmiana widoczna (przycisk przestaje na chwilę szarzeć), więc wymaga makiety i akceptacji.
 
-**Decyzja właściciela (2026-12-13): wariant B.** Wchodzi osobnym PR-em, po makiecie desktopowej i mobilnej zaakceptowanej przez właściciela. Ten PR zostawia nagłówek bez zmian.
+**Decyzja właściciela (2026-12-13): wariant B.** Wchodzi osobnym PR-em, po makiecie desktopowej i mobilnej zaakceptowanej przez właściciela. Ten PR zostawia nagłówek bez zmian. Wdrożenie: P-ZAKONCZ-AKTYWNY (niżej).
 
 **Wersje.** vilda_home_encounter.js 22; SW 1.1.752 → 1.1.753 (1.1.751 wydał wcześniej #1269, 1.1.752 — #1272); pakiet precache wizyt (`runtime/visit-ui-precache`).
+
+## „Zakończ wizytę” aktywne w czasie zapisu wizyty przez Kartę GH (P-ZAKONCZ-AKTYWNY, SW 1.1.754, `vilda_home_encounter.js` 23, `vilda_home_gabinet.js` 45, 2026-12-13)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko to, kiedy „Zakończ wizytę” w nagłówku Gabinetu jest aktywne. Obliczenia, punkty leczenia, treść wizyty, zapis do sejfu i synchronizacja bez zmian.
+
+**Decyzja właściciela.** Wariant B z P-ZAKONCZ-W-TRAKCIE-ZAPISU (wyżej), wybrany 2026-12-13. Makieta desktopowa i mobilna ze zrzutami z aplikacji na fikcyjnym pacjencie („Dziś” obok „Wariant B”, trzy chwile: zapis Karty, kliknięcie w jego trakcie, po zapisie) zaakceptowana 2026-12-13.
+
+**Zachowanie.**
+
+- W czasie zapisu tej samej otwartej wizyty, który nie jest jej zakończeniem (aktor Karty GH po punkcie, „Zapisz zmiany”), „Zakończ wizytę” zostaje aktywne. Dotąd przez ten zapis (0,2–0,5 s) było przyciemnione, a kliknięcie przepadało bez komunikatu.
+- Kliknięcie od razu wyłącza przycisk. Zakończenie czeka na koniec zapisu (P-ZAKONCZ-W-TRAKCIE-ZAPISU) i kończy wizytę zwykłą drogą, z wszystkimi sprawdzeniami od początku. Drugie kliknięcie w tym czasie nie działa.
+- Nowa wizyta przed pierwszym zapisem ma powód blokady („Poczekaj na wczytanie danych wizyty.”, „Uzupełnij dane nowej wizyty przed zapisem.”). W czasie takiego zapisu ten powód nie wyłącza przycisku. Zakończenie sprawdza go ponownie po zapisie (`submitVisit` → `manualSaveReason`), więc pustej wizyty nadal nie da się zakończyć.
+- Bez zmian: „Opcje” i „Zamknij kartę” są wyłączone na czas zapisu. Przycisk jest wyłączony przy wczytywaniu wizyty, w trakcie jej kończenia i przenoszenia do kosza. Chip pacjenta (telefon) i karta „Wizyta w toku” na Starcie (`finishOpenVisit`) przy zajętej wizycie odmawiają jak dotąd. Wygląd przycisku się nie zmienia.
+
+**Zmiana.**
+
+- `vilda_home_encounter.js`: nowe pole `state().finishAfterSave`. Ma wartość `true`, gdy jedyną pracą jest zapis tej otwartej wizyty niebędący zakończeniem i żadne zakończenie jeszcze na niego nie czeka (`finishWaiting`, ustawiane w `submitVisit` na czas oczekiwania).
+- `vilda_home_gabinet.js` (`headerState`): przy `finishAfterSave` „Zakończ wizytę” jest aktywne, bez podpowiedzi z powodem blokady.
+
+**Testy.** `tests/e2e/home-gabinet-zakoncz-aktywny.spec.mjs` (3 przypadki: nowa wizyta, edycja najnowszej, zapis samego zakończenia — przycisk wyłączony) i `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs` (telefon w powłoce). Zapis wizyty jest w nich wstrzymany w sejfie, żeby sprawdzić stan w trakcie. Bez zmiany kodu wszystkie trzy przypadki komputerowe padają. Komentarze testu L 8 (`home-gabinet-gh-punkty-jeden-wiek.spec.mjs`) i pierwszego testu aktora zaktualizowane; asercje bez zmian.
+
+**Wersje.** vilda_home_encounter.js 23, vilda_home_gabinet.js 45; SW 1.1.753 → 1.1.754; pakiet precache wizyt (`runtime/visit-ui-precache`).
 
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
