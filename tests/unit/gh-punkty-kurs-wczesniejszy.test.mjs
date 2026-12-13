@@ -104,9 +104,23 @@ describe('krok 5-0, C — ocenWczesniejszegoKursu', () => {
     // Kurs w środku innego kursu (bez jego punktów między Włączeniem a Zakończeniem) — reguła kursów, ta sama zasada.
     const wSrodku = M.ocenWczesniejszegoKursu(DWA, pomiar('4', '6', '103', '17'), pomiar('5', '0', '105', '17,5'), WYBOR, null);
     expect([wSrodku.ok, wSrodku.kod, wSrodku.komunikat]).toEqual([false, 'kursy-sprzeczne', M.tekstZasadyKursu(DWA)]);
-    // Kurs po obecnym (otwartym) leczeniu — to nie jest wcześniejszy kurs.
-    const po = M.ocenWczesniejszegoKursu(OBECNY, pomiar('12', '0', '140', '33'), pomiar('13', '0', '145', '36'), WYBOR, null);
-    expect([po.ok, po.kod, po.komunikat]).toEqual([false, 'kursy-sprzeczne', M.tekstZasadyKursu(OBECNY)]);
+    // Kurs po początku obecnego (otwartego) leczenia — to nie jest wcześniejszy kurs.
+    const W12 = pomiar('12', '0', '140', '33'), Z13 = pomiar('13', '0', '145', '36');
+    expect(M.ocenWczesniejszegoKursu(OBECNY, W12, Z13, WYBOR, null)).toEqual({ ok: false, kod: 'kurs-po-obecnym',
+      komunikat: M.tekstZasadyKursu(OBECNY), pola: ['w-lata', 'w-miesiace', 'z-lata', 'z-miesiace'] });
+  });
+  it('obecne leczenie zakończone (W 10;0, Z 11;0) — kurs po nim nie jest wcześniejszym kursem (uwaga przeglądu PR)', () => {
+    const ZAMKNIETY = zamroz([punkt('fikc-w10', 'start', 10, 0, 28, 131, 0.8), punkt('fikc-z11', 'end', 11, 0, 31, 137, 0.9)]);
+    const W12 = pomiar('12', '0', '140', '33'), Z13 = pomiar('13', '0', '145', '36');
+    // Reguła kursów sama przyjęłaby taką listę (nowy kurs po Zakończeniu) — odmowa musi przyjść wcześniej.
+    expect(M.ocenWczesniejszegoKursu(ZAMKNIETY, W12, Z13, WYBOR, null)).toEqual({ ok: false, kod: 'kurs-po-obecnym',
+      komunikat: M.tekstZasadyKursu(ZAMKNIETY), pola: ['w-lata', 'w-miesiace', 'z-lata', 'z-miesiace'] });
+    // Zakończenie dokładnie w wieku pierwszego punktu obecnego leczenia — wiek zajęty (jeden punkt na wiek).
+    expect(M.ocenWczesniejszegoKursu(ZAMKNIETY, W6, pomiar('10', '0', '131', '28'), WYBOR, null).kod).toBe('zajety-miesiac');
+    // Kurs przed obecnym leczeniem — przyjęty także przy zakończonym obecnym leczeniu.
+    const r = M.ocenWczesniejszegoKursu(ZAMKNIETY, W6, Z8, WYBOR, null);
+    expect(r.ok).toBe(true);
+    expect(M.obecneLeczenie(r.lista)).toEqual({ wiekMies: 120, kursy: 2, wlaczenie: true });
   });
   it('obecne leczenie bez Włączenia (pierwszy punkt — Kontynuacja, L 1–12) — najpierw Włączenie', () => {
     const BEZ = zamroz([punkt('fikc-k10', 'continue', 10, 0, 28, 131, 0.8), punkt('fikc-k11', 'continue', 11, 0, 31, 137, 0.9)]);

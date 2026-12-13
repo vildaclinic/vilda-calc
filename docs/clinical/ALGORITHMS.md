@@ -50535,7 +50535,9 @@ najpierw naprawa (M 1–12); (2) złe pola obu sekcji naraz (pomiar jak w oknie 
 dawka > 0), komunikat jak w oknie punktu wstecznego, oznaczone wszystkie złe pola; (3) pusty program albo preparat;
 (4) Zakończenie nie później niż Włączenie → zasada, pola wieku Zakończenia; (5) wiek zajęty przez inny punkt (jeden
 punkt na wiek, tekst WK6 „W wieku … pacjent ma już punkt leczenia GH.”); (6) punkt listy między Włączeniem
-a Zakończeniem (kurs zachodzi na inny) → zasada; (7) kolizja pomiaru (12 A, jak punkt wsteczny); (8) reguła zmiany listy
+a Zakończeniem (kurs zachodzi na inny) → zasada; (6a) Zakończenie nie przed pierwszym punktem obecnego
+leczenia (`kurs-po-obecnym`) → zasada, pola wieku obu sekcji — sprawdzenie wprost, bo przy obecnym leczeniu zakończonym
+reguła kursów przyjęłaby kurs po nim jako nowe obecne leczenie (uwaga przeglądu PR, 2026-12-13); (7) kolizja pomiaru (12 A, jak punkt wsteczny); (8) reguła zmiany listy
 (`VildaGhPunkty.sprawdzZmiane`, lista + oba punkty): obecne leczenie bez Włączenia (L 1–12) → „Nie zapisano: obecne
 leczenie nie ma „Włączenia leczenia”, więc nie wiadomo, gdzie zaczyna się po przerwie. Najpierw dopisz je przez „Dodaj
 punkt wsteczny”, potem dodaj wcześniejszy kurs.” (KC6 4; po KC6 2 z interfejsu praktycznie nieosiągalna — zostaje jako
@@ -50555,6 +50557,8 @@ kursów przyjmuje Kontynuację między Włączeniem a Zakończeniem).
   `ghKursy` — kursy 6;0–8;0 i od 10;0; potem „Dodaj punkt wsteczny” K 7;0 → przyjęta; po „Zakończ wizytę” i ponownym
   otwarciu — bez zmian.
 - Z 10;6 → odmowa (zasada; wiek 10;6 jest po pierwszym punkcie obecnego leczenia).
+- Obecne leczenie zakończone (W 10;0, Z 11;0), kurs W 12;0 + Z 13;0 → odmowa `kurs-po-obecnym` (zasada; bez tego
+  sprawdzenia reguła kursów przyjęłaby go jako nowe obecne leczenie). Kurs W 6;0 + Z 8;0 przy tej samej liście → przyjęty.
 - W 6;0 + Z 5;0 → odmowa (zasada; pola wieku Zakończenia).
 - Lista K 10;0, K 11;0 (obecne leczenie bez Włączenia) → w oknie „Dodaj punkt wsteczny” bez odnośnika (KC6 2), rodzaj
   domyślnie Włączenie; po „Zapisz i dodaj kolejny” z W 9;6 odnośnik wraca, a okno kursu podaje zasadę z 9 l. 6 mies.
@@ -50562,7 +50566,7 @@ kursów przyjmuje Kontynuację między Włączeniem a Zakończeniem).
   wiadomo, gdzie zaczyna się po przerwie. …”, lista bez zmian.
 
 **Testy.** `tests/unit/gh-punkty-kurs-wczesniejszy.test.mjs` (nowy: teksty słowo w słowo, zasada z wiekiem obecnego
-leczenia i dopiskiem, kolejność odmów, punkty z oknem kursu, odmowa obecnego leczenia bez Włączenia, wyłączona decyzja);
+leczenia i dopiskiem, kolejność odmów, kurs po początku obecnego leczenia — otwartego i zakończonego, punkty z oknem kursu, odmowa obecnego leczenia bez Włączenia, wyłączona decyzja);
 `tests/unit/gh-punkty-karta-model.test.mjs` (spis decyzji, eksportów i okien z jednym wpisem historii — dopisane); E2E
 `tests/e2e/home-gabinet-gh-punkty-kurs-wczesniejszy.spec.mjs` (nowy: okno z odnośnika, odmowy z oznaczonymi polami,
 historia pomiarów w obu sekcjach, zapis, Kontynuacja dopisana potem, „Zakończ wizytę”, kursy po zapisie; obecne leczenie

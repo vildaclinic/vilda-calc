@@ -1321,7 +1321,7 @@
   // listy z oboma punktami (dodanie bez dawnych odmów). Kolejność: uszkodzone wpisy → złe pola obu sekcji naraz (pomiar jak
   // pomiarZPol, dawka > 0; pola z przedrostkiem 'w-' / 'z-') → program i preparat → Zakończenie co najmniej miesiąc po
   // Włączeniu → wiek zajęty przez inny punkt (jeden punkt na wiek, tekst WK6) → punkt istniejący między Włączeniem
-  // a Zakończeniem (kurs zachodzi na inny) → kolizja pomiaru (12 A, jak punkt wsteczny) → punkty (polaZPodawanej
+  // a Zakończeniem (kurs zachodzi na inny) → Zakończenie nie przed pierwszym punktem obecnego leczenia → kolizja pomiaru (12 A, jak punkt wsteczny) → punkty (polaZPodawanej
   // 'wsteczny', bez wieku kostnego i IGF-1) → sprawdzZmiane: odmowa przy kursie, który zaczyna się zaraz po Zakończeniu
   // od punktu innego niż Włączenie — TEKSTY.kursWczBezWlaczenia; inna — zasada kursu. pomiarW, pomiarZ — pola sekcji
   // (napisy jak w polach albo wynik pomiarZPol), wybor — { program, preparat, podawanaW, podawanaZ }, dane — jak
@@ -1353,6 +1353,11 @@
     if (obiekty(L).some(function (p) { var m = wiekM(p); return m > mW && m < mZ; })) {
       return odmowaOkna('kurs-zachodzi', zasada, POLA_WIEKU_KURSU.slice());
     }
+    // Kurs w całości po początku obecnego leczenia to nie wcześniejszy kurs (K5 8, zasada pod polami okna). Przy obecnym
+    // leczeniu zakończonym (ostatni punkt — Zakończenie) reguła kursów przyjęłaby taki kurs jako nowe obecne leczenie,
+    // więc sprawdzenie wprost: Zakończenie przed pierwszym punktem obecnego leczenia (uwaga przeglądu PR, 2026-12-13).
+    var ob = obecneLeczenie(L);
+    if (ob && !(mZ < ob.wiekMies)) return odmowaOkna('kurs-po-obecnym', zasada, POLA_WIEKU_KURSU.slice());
     for (var j = 0; j < sekcje.length; j += 1) {
       var k = kolizjaPomiaru(L, sekcje[j].pm, { rodzaj: 'wsteczny', id: null, dane: dane });
       if (k) return odmowaOkna(k.kod, k.komunikat, k.pola.map(function (f) { return sekcje[j].s + '-' + f; }));
