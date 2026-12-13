@@ -6,7 +6,9 @@ import { expect, test } from '../support/test-czas.mjs';
 // B — punktu nie ma już na liście: zapis edycji kończy się komunikatem, bez zapisu; lista, pamięć modułu i tabela
 //     pokazują bieżącą listę.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH w DocPro jest tylko do odczytu; test sprawdza logikę edycji punktu w monitorze (droga
+// cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhEdycjaLista!26';
 const NIE_ZAPISANO = 'Nie zapisano zmian: edytowany punkt nie należy do bieżącej listy punktów. Otwórz edycję ponownie.';

@@ -202,52 +202,59 @@ test('C: zmiana w wierszu punktu w ukrytej karcie zaawansowanej DocPro nie zmien
   punktBezZmian(await page.evaluate(() => window.ghTherapyPoints));
 });
 
-test('D: usunięcie ostatniego punktu w monitorze usuwa jego wiersz z ukrytej karty zaawansowanej DocPro', async ({ page }) => {
-  test.setTimeout(240_000);
-  await otworz(page);
-  await pacjentkaZPunktem(page, [W11]);
-  await naDocPro(page);
-  const wysokosci = () => page.evaluate(() => JSON.stringify(window.advancedGrowthData || null));
-  expect(await wysokosci(page)).toContain('139.9');
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Usuń” w monitorze nic nie zmienia. D sprawdza usuwanie punktu w monitorze
+// DocPro, a E zmienia nim listę punktów, więc oba działają w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b,
+// tests/support/gh-docpro-tryb.mjs). A–C nie zmieniają punktów w DocPro i zostają w trybie produkcyjnym.
+test.describe('usuwanie punktu w monitorze DocPro (tryb edycji)', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-  await page.evaluate((id) => document.querySelector(`.delete-gh-pt-btn[data-id="${id}"]`).click(), PUNKT.id);
-  await page.evaluate(() => {
-    const b = Array.from(document.querySelectorAll('#ghDeleteOverlay button')).find((x) => x.textContent === 'Usuń');
-    b.click();
+  test('D: usunięcie ostatniego punktu w monitorze usuwa jego wiersz z ukrytej karty zaawansowanej DocPro', async ({ page }) => {
+    test.setTimeout(240_000);
+    await otworz(page);
+    await pacjentkaZPunktem(page, [W11]);
+    await naDocPro(page);
+    const wysokosci = () => page.evaluate(() => JSON.stringify(window.advancedGrowthData || null));
+    expect(await wysokosci(page)).toContain('139.9');
+
+    await page.evaluate((id) => document.querySelector(`.delete-gh-pt-btn[data-id="${id}"]`).click(), PUNKT.id);
+    await page.evaluate(() => {
+      const b = Array.from(document.querySelectorAll('#ghDeleteOverlay button')).find((x) => x.textContent === 'Usuń');
+      b.click();
+    });
+    await expect.poll(() => punkty(page)).toEqual([]);
+    await expect.poll(() => wiersze(page)).toEqual([{ y: '11', h: '123.9', w: '35', gh: '' }]);
+    expect(await wysokosci(page)).not.toContain('139.9');
   });
-  await expect.poll(() => punkty(page)).toEqual([]);
-  await expect.poll(() => wiersze(page)).toEqual([{ y: '11', h: '123.9', w: '35', gh: '' }]);
-  expect(await wysokosci(page)).not.toContain('139.9');
-});
 
-test('E: dawna kopia punktów w IndexedDB znika przy starcie monitora i nie wraca po zmianie punktów', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworz(page);
-  await pacjentkaZPunktem(page, [W11]);
-  // Kopia pozostawiona przez poprzednią wersję monitora (ta sama nazwa bazy, magazynu i klucza).
-  await page.evaluate((p) => new Promise((ok, zle) => {
-    const r = indexedDB.open('ghTherapyDB', 1);
-    r.onupgradeneeded = () => r.result.createObjectStore('ghTherapyPoints', { keyPath: 'id' });
-    r.onsuccess = () => {
-      const tx = r.result.transaction('ghTherapyPoints', 'readwrite');
-      tx.objectStore('ghTherapyPoints').put(p);
-      tx.oncomplete = () => { r.result.close(); ok(); };
-      tx.onerror = () => zle(tx.error);
-    };
-    r.onerror = () => zle(r.error);
-  }), PUNKT);
-  expect(await bazyIdb(page)).toContain('ghTherapyDB');
+  test('E: dawna kopia punktów w IndexedDB znika przy starcie monitora i nie wraca po zmianie punktów', async ({ page }) => {
+    test.setTimeout(120_000);
+    await otworz(page);
+    await pacjentkaZPunktem(page, [W11]);
+    // Kopia pozostawiona przez poprzednią wersję monitora (ta sama nazwa bazy, magazynu i klucza).
+    await page.evaluate((p) => new Promise((ok, zle) => {
+      const r = indexedDB.open('ghTherapyDB', 1);
+      r.onupgradeneeded = () => r.result.createObjectStore('ghTherapyPoints', { keyPath: 'id' });
+      r.onsuccess = () => {
+        const tx = r.result.transaction('ghTherapyPoints', 'readwrite');
+        tx.objectStore('ghTherapyPoints').put(p);
+        tx.oncomplete = () => { r.result.close(); ok(); };
+        tx.onerror = () => zle(tx.error);
+      };
+      r.onerror = () => zle(r.error);
+    }), PUNKT);
+    expect(await bazyIdb(page)).toContain('ghTherapyDB');
 
-  await naDocPro(page);
-  await expect.poll(() => bazyIdb(page)).not.toContain('ghTherapyDB');
+    await naDocPro(page);
+    await expect.poll(() => bazyIdb(page)).not.toContain('ghTherapyDB');
 
-  // Zmiana listy w monitorze (usunięcie punktu) nie tworzy kopii na nowo.
-  await page.evaluate((id) => document.querySelector(`.delete-gh-pt-btn[data-id="${id}"]`).click(), PUNKT.id);
-  await page.evaluate(() => {
-    const b = Array.from(document.querySelectorAll('#ghDeleteOverlay button')).find((x) => x.textContent === 'Usuń');
-    b.click();
+    // Zmiana listy w monitorze (usunięcie punktu) nie tworzy kopii na nowo.
+    await page.evaluate((id) => document.querySelector(`.delete-gh-pt-btn[data-id="${id}"]`).click(), PUNKT.id);
+    await page.evaluate(() => {
+      const b = Array.from(document.querySelectorAll('#ghDeleteOverlay button')).find((x) => x.textContent === 'Usuń');
+      b.click();
+    });
+    await expect.poll(() => punkty(page)).toEqual([]);
+    await page.waitForTimeout(500);
+    expect(await bazyIdb(page)).not.toContain('ghTherapyDB');
   });
-  await expect.poll(() => punkty(page)).toEqual([]);
-  await page.waitForTimeout(500);
-  expect(await bazyIdb(page)).not.toContain('ghTherapyDB');
 });

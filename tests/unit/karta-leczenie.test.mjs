@@ -40,7 +40,7 @@ function fragment(od, doTekstu) {
 const KOD = [
   fragment('function e(t,a,n){', 'function un('),
   fragment('function Tt(', 'function Pl('),
-  fragment('function Pl(', '/* P-NOTATKI-3 (G27c)'),
+  fragment('function Pl(', '/* P-GH-DO-KARTY 5a (decyzja E5 9'),
   fragment('function bi(', 'function ro('),
 ].join('\n');
 // Pas leczenia na siatkach Karty (lokalne Lt w showPatientCard; zależy tylko od wieku bieżącego pomiaru I).
@@ -544,7 +544,7 @@ describe('P-GH-WZNOWIENIE — podsumowanie i „Dane analityczne” GH od bież�
     expect(k.gh.kafelki[1]).toEqual({ k: 'Czas leczenia', v: '—', sub: 'brak Włączenia po Zakończeniu', kolor: null });
     expect(k.gh.cichy).toBe('Program SNP · 1 punkt kontrolny w kursie (3 łącznie)');
     expect(informacje(k)).toEqual(['Kontynuacja po Zakończeniu bez nowego Włączenia (Zakończenie w wieku 9 l. 0 mies., pierwszy punkt '
-      + 'kursu: w wieku 10 l. 0 mies.). Dopisz punkt „Włączenie leczenia” w DocPro (monitor terapii), by liczyć czas leczenia, '
+      + 'kursu: w wieku 10 l. 0 mies.). Dopisz punkt „Włączenie leczenia” w „Punktach leczenia”, by liczyć czas leczenia, '
       + 'przyrost i ΔhSDS od wznowienia.']);
     expect(k.kafel('Wzrost w 1. punkcie').v).toBe('130 cm');
     expect(k.kafel('Przyrost od Włączenia')).toEqual({ v: '—', sub: 'brak Włączenia po Zakończeniu' });
@@ -1362,7 +1362,7 @@ describe('P-KARTA-LECZENIE, etap 3 — przypadki karty leczenia GH (wartości z 
   it('W2 (Kontynuacja po Zakończeniu bez Włączenia): Czas „—” z „brak Włączenia po Zakończeniu”, ΔhSDS „—”, informacja W2 nad przełącznikiem', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: GR2 });
     expect(k.gh.nad).toEqual(['Kontynuacja po Zakończeniu bez nowego Włączenia (Zakończenie w wieku 9 l. 0 mies., pierwszy punkt kursu: w wieku 10 l. 0 mies.). '
-      + 'Dopisz punkt „Włączenie leczenia” w DocPro (monitor terapii), by liczyć czas leczenia, przyrost i ΔhSDS od wznowienia.']);
+      + 'Dopisz punkt „Włączenie leczenia” w „Punktach leczenia”, by liczyć czas leczenia, przyrost i ΔhSDS od wznowienia.']);
     expect(k.gh.kafelki.slice(1)).toEqual([
       { k: 'Czas leczenia', v: '—', sub: 'brak Włączenia po Zakończeniu', kolor: null },
       { k: 'Tempo wzrastania', v: '—', sub: null, kolor: null },
@@ -1431,7 +1431,8 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     expect(opcje).toContain('user:m,widokGh:r&&r.widokGh,');
     expect(opcje).toContain('zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}');
     expect(AUTH).toContain('ua(Kl_zakladka(ct,KlL)||"antro")}};}Kg_poOtwarciu(KlL,r);');
-    expect(AUTH).toContain('text:"\\u2197 Trend dawki / punkt GH"');
+    // 5a (E5 9): notatka z identyfikatorem punktu prowadzi do punktu w Karcie, starsza (bez id) — do „Trendu dawki”.
+    expect(AUTH).toContain('text:r&&r.ghPointId?"\\u2197 Poka\\u017C punkt leczenia":"\\u2197 Trend dawki / punkt GH"');
     expect(AUTH).not.toContain('Siatki / punkt GH');
     expect(AUTH).toContain('typeof Gr=="function"&&r.ghPointId?Gr(h,r.ghPointId):se(h,null,null,{activeTab:"leczenie",widokGh:"trend"})');
   });

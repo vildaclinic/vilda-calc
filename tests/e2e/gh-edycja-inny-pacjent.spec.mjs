@@ -5,7 +5,9 @@ import { expect, test } from '../support/test-czas.mjs';
 // Przed poprawką edycja przeżywała wczytanie B, a „Kontynuacja leczenia” u B dopisywała do listy B punkt A
 // z wartościami A (masa, wzrost, preparat, id). Po poprawce wczytanie B kończy edycję, a lista B nie dostaje punktu A.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH w DocPro jest tylko do odczytu; test sprawdza logikę edycji punktu w monitorze (droga
+// cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhEdycjaInnyPacjent!26';
 

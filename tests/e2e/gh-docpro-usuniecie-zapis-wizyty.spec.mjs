@@ -9,11 +9,14 @@ import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } f
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { monitorBezUniewaznien } from '../support/gh-punkty-karta-r3.mjs';
+import { monitorWTrybieEdycji } from '../support/gh-docpro-tryb.mjs';
 
 const PO_PRZEJSCIU_MS = 2600; // the target pane restores the shared state and the main session after a switch
 const POPRZEDNIA = '2026-09-03T10:00:00Z', BIEZACA = new Date('2026-12-03T10:00:00Z');
 
-test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: POPRZEDNIA });
+// 5a (E5 3–4): GH w DocPro tylko do odczytu. Ten plik sprawdza zapis wizyty po usunięciu punktu w monitorze DocPro, więc
+// działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs).
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: POPRZEDNIA, ghDocProTrybEdycji: true });
 test.setTimeout(240_000);
 
 const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay) => ({ id, type, ageYears, ageMonths, weight, height,
@@ -71,6 +74,13 @@ const visitRow = (frame, patientId, visitId) => frame.evaluate(async ({ patientI
   return row ? { rev: row.rev, intake: row.payload.intake, gh: (row.payload.ghTherapyPoints || []).map(p => p.id) } : null;
 }, { patientId, visitId });
 
+// 5a: tryb edycji (ghDocProTrybEdycji) podmienia pliki trasami kontekstu (context.route), a trasa strony (page.route) ma
+// przed nimi pierwszeństwo. Dlatego wariant monitora bez unieważnień (plik z dysku) dostaje tu też tryb edycji, a pozostałe
+// adresy lokalne idą dalej do tras kontekstu (route.fallback zamiast route.continue) — tak gh_igf_therapy.js też przychodzi
+// w trybie edycji.
+const wTrybieEdycji = route => ({ request: () => route.request(),
+  fulfill: odpowiedz => route.fulfill({ ...odpowiedz, body: monitorWTrybieEdycji(odpowiedz.body) }) });
+
 // A previous saved visit, then a new visit with today's measurement and DocPro opened only after Start has written
 // the calculated intake history (with the GH point mirrors) to the main session that DocPro restores.
 // Krok 3 (R-02, decyzje właściciela 2026-12-08): w otwartej wizycie punkt z wcześniejszej wizyty się unieważnia (w Karcie),
@@ -81,7 +91,7 @@ async function newVisitWithDeletedPoint(page) {
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
     if (!(url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol))) return route.abort();
-    return monitor(route) || route.continue();
+    return monitor(wTrybieEdycji(route)) || route.fallback();
   });
   const a = fictionalPatient({ firstName: 'Usuwany-Punkt', age: 13, height: 158, weight: 46 });
   a.ghTherapyPoints = POINTS;

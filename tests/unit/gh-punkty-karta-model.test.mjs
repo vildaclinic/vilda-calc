@@ -82,8 +82,10 @@ describe('moduł: API, skutki ładowania', () => {
     // Rata 3 (KR-3, sonda K0 C2): rejestr własnych zmian listy roboczej dla gospodarza (sharesGhPoint).
     // V (decyzje właściciela 2026-12-10): punkt „ta wizyta” dla tabeli wskaźników karty GH (punktWizyty).
     // O 4 (decyzje właściciela 2026-12-12): linia „to unieważnienie nie obowiązuje” w Notatkach (liniaNotatki).
-    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'czekaFokus', 'punktWizyty', 'wlasneZmiany',
-      'liniaNotatki', 'model']);
+    // 5a (E5 8, E5 9): skok do punktu z Notatek i Terminarza (pokazPunkt), „Dodaj punkt GH w Karcie pacjenta” ze Startu
+    // (otworzWsteczny).
+    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'czekaFokus', 'pokazPunkt', 'otworzWsteczny',
+      'punktWizyty', 'wlasneZmiany', 'liniaNotatki', 'model']);
     for (const nazwa of ['refreshGHTherapyMonitor', 'ghAddTherapyPoint', 'ghAddRetroPoint']) expect(x[nazwa]).toBeUndefined();
     // blur okna: fokus wyszedł z dokumentu do powłoki app.html albo innej ramki — działanie użytkownika poza blokiem; całe
     // okno przeglądarki w tle — nie, do powrotu fokusu do okna (focus).
@@ -217,7 +219,8 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
     expect(M.stanDzialan(we({ tryb: 'edit', najnowsza: 'blad' }))).toMatchObject({ wiersz: 6, powod: tekst });
   });
   it('6: lista robocza bez wspólnego punktu z wersją pokazaną — własny powód (ponowne otwarcie formularza nie pomaga)', () => {
-    const innaLista = 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.';
+    // 5a (tabela E5-8): bez odesłania do DocPro.
+    const innaLista = 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz po „Zakończ wizytę”.';
     expect(T.innaLista).toBe(innaLista);
     expect(M.stanDzialan(we({ niespojna: 'bez-wspolnego', zrodlo: 'pokazana' }))).toMatchObject({ wiersz: 6, aktywny: false, powod: innaLista });
     // Wiązanie z własnym powodem (zbierz) ma pierwszeństwo; inna niezgodność — dalej „Otwórz formularz ponownie.”.
@@ -519,7 +522,7 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       T.potwierdzUsuniecieEtykieta, T.kolumny.dzialania]).toEqual(['Dodaj punkt wsteczny', 'Punkt wsteczny',
       'Punkt wsteczny i edycję możesz zrobić teraz.', 'Edytuj', 'Dodaj punkt wsteczny', 'Uzupełnienie dokumentacji', 'Pomiar',
       'Leczenie', 'Wybierz z historii pomiarów', 'Wiek: lata', 'miesiące', 'Wzrost (cm)', 'Masa (kg)', 'Wiek kostny', 'lata',
-      '0–11', 'opcjonalnie', 'np. 0,5', 'Rodzaj sprawdzany według wieku punktu — jak dziś w DocPro.',
+      '0–11', 'opcjonalnie', 'np. 0,5', 'Rodzaj sprawdzany według wieku punktu.' /* 5a, tabela E5-8 */,
       'Zapisuje się od razu w karcie pacjenta.', 'Zapisz i dodaj kolejny', 'Zapisz i kolejny', 'Edytuj punkt leczenia',
       'Usuń punkt', 'Zapisz zmiany', 'Nie usuwaj', 'Potwierdź usunięcie', 'Działania']);
     expect(T.podtytulWstecznyOdczyt('Fikcyjny Antoni')).toBe('Fikcyjny Antoni · uzupełnienie dokumentacji, bez nowej wizyty');
@@ -2361,7 +2364,9 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(cz).toContain('var m = s.isConnected ? modalNad(s) : null, pod = !m && s.isConnected && podPowierzchnia();');
     expect(cz).toContain('else if (pod) { if (ramkaNaWierzchu()) { rozlaczWidok(c); rysuj(c); } }');
     expect(cz).toContain('var zegar = w.setInterval(sprawdz, WIERZCH_MS);');
-    const ry = cialo('rysuj');
+    // 5a: rysuj() = rysujBlok() + dokończenie skoku do punktu i okna wstecznego ze Startu; status bloku rysuje rysujBlok.
+    expect(cialo('rysuj')).toContain('rysujBlok(c);');
+    const ry = cialo('rysujBlok');
     expect(ry).toContain('var cichy = !!tekstStatusu && podPowierzchnia();');
     expect(ry).toContain("status.setAttribute('role', blad && nowy && !fokusemNaStatus && !cichy ? 'alert' : 'status');");
     expect(ry).toContain("if (cichy) status.setAttribute('aria-live', 'off');");

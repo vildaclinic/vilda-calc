@@ -19,7 +19,7 @@ import { expect, test } from '../support/test-czas.mjs';
 // - Wizyta kontrolna z karty, Ngenla 60 mg, 40 kg: okno „0,662 mg/kg/tydz · 3,79 mg/d”, a wpis do Terminarza
 //   „Dawka: 0,662 mg/kg/d (3,79 mg/d).” — wartość mg/kg/tydz z etykietą mg/kg/d.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhDawka!2026a';
 

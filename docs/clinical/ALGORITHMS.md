@@ -50734,6 +50734,99 @@ bez Włączenia — bez odnośnika, odnośnik wraca po „Zapisz i dodaj kolejny
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian (te same pola punktów). **Cofnięcie** =
 rewert PR (albo `DECYZJE.wczesniejszyKurs: false` — bez odnośnika i okna).
 
+## P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu, punkty leczenia, dawka i skoki w Karcie pacjenta (krok 5a etapu 5; decyzje E5 3–10 i 5A 1–12, SW 1.1.757, `gh_igf_therapy.js` 48, `gh_therapy_monitor.js` 79, `vilda_auth_ui.js` 614, `vilda_gh_punkt_z_wiersza.js` 13, `vilda_gh_punkty_karta.js` 19, `vilda_gh_wydanie_karta.js` 3, `vilda_home_growth.js` 14, `vilda_home_growth_views.css` 14, `vilda_home_patient_native.js` 33, `vilda_patient_treatment_ui.css` 21, `vilda_patient_treatment_ui.js` 32, wstrzykujące `vilda_chrome.js` 413 i `vilda_session_bridge.js` 317, 2026-12-13)
+
+**Decyzje właściciela.** E5 1–16 (2026-12-12, makieta etapu 4c, plansze E5-1 – E5-11) i odbiór wykonania 5A 1–12
+(2026-12-13, plansze 5A1–5A8, „5A 1–12 według rekomendacji”); plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5. Zmiana kliniczna:
+NIE — reguły kursów, wskaźniki, ocena B.64 i silnik kalkulatora dawki bez zmian; zmienia się tylko miejsce, w którym
+lekarz zapisuje punkty leczenia GH i planuje wizytę kontrolną. Zamyka R-10 (`docs/clinical/EDM_ROZBIEZNOSCI.md`).
+
+**DocPro — GH tylko do odczytu (E5 3–4, 5A 2–4, 5A 7, 5A 10).** W powłoce aplikacji i w samodzielnie otwartym
+`docpro.html`.
+- Monitor (`gh_therapy_monitor.js`, `ghTylkoOdczyt()` → `true`, `GH_ODCZYT_POWOD`): „Włączenie leczenia”, „Kontynuacja”,
+  „Zakończenie”, „Wsteczny punkt” (`#btnGhStart`, `#btnGhContinue`, `#btnGhEnd`, `#btnGhRetro`), „Edytuj” i „Usuń”
+  w tabeli, „Usuń uszkodzone wpisy”, „Napraw identyfikatory” oraz „＋ Zapisz jako punkt leczenia GH” przy wierszu
+  pomiaru — `aria-disabled="true"` z dymkiem (`role="tooltip"`, `aria-describedby`) „Punkty dodasz i poprawisz w Karcie
+  pacjenta w Gabinecie.”. Kliknięcie (mysz, dotknięcie, Enter, spacja, wywołanie z atrybutu `onclick`) pokazuje albo
+  chowa dymek, Escape chowa; funkcje zmian punktów (dodanie, punkt wsteczny i jego formularz, edycja, usunięcie i jego
+  potwierdzenie, naprawa wpisów) niczego nie zapisują. Karta monitora ma klasę `gh-odczyt`; opis „Dodaj punkty…” nad
+  przyciskami jest ukryty (5A 3). Lista punktów, wskaźniki, wykresy i trend dawki — bez zmian, do podglądu.
+- Kalkulator (`gh_igf_therapy.js`, `GH_TYLKO_ODCZYT = true`): nad zakładkami belka `#ghTylkoOdczyt` „Leczenie hormonem
+  wzrostu prowadzisz w Karcie pacjenta. Tu dane są tylko do odczytu — punkty dodasz i poprawisz w Karcie pacjenta
+  w Gabinecie, w otwartej wizycie.” (telefon: tylko pierwsze zdanie i kropka) z przyciskiem `#ghTylkoOdczytKarta`
+  „Otwórz Kartę pacjenta” — tylko przy bieżącym pacjencie. W powłoce otwiera Kartę na sekcji „Leczenie”, zakładka
+  „Punkty leczenia” (`VildaPatientTreatment.showGhPoints` w ramkach okna, wywołanie w pamięci); w samodzielnym
+  `docpro.html` — Kartę w oknie na „Leczeniu” (5A 10). Kalkulator dalej liczy i kopiuje zalecenia; „Dodaj wizytę
+  kontrolną do Terminarza” (`#tzAdd90`, `#tzAdd180`, `#tzAddManual`) nieaktywne z dymkiem „Wizytę kontrolną dodasz
+  w Karcie pacjenta: „Wydanie leku” › „Zaplanuj kontrolę”.” — stan odświeżany po każdej zmianie pacjenta i wizyty,
+  bo strażnik wizyty DocPro przywraca przy zwolnieniu blokady `aria-disabled` sprzed niej.
+- Telefon (5A 4): krótsza belka, przycisk na całą szerokość; tabela punktów: Rodzaj, Wiek, Dawka, od najstarszego, bez
+  kolumny Edytuj/Usuń; dymek po stuknięciu.
+- Bez zmian (E5 15): testy stymulacyjne GH, OGTT, ACTH/TRH, ściąga kryteriów B.64 przy SGA. Teksty o DocPro przy leczeniu
+  otyłości zostają (etap 6).
+
+**Karta pacjenta (E5 5–6).**
+- Pacjent bez punktów w otwartej wizycie w Gabinecie: blok „Dawka i wydanie leku” (ten sam kalkulator co w zakładce
+  „Wydanie leku”) nad „Włącz leczenie z tej wizyty” i „Kontynuuj leczenie z tej wizyty”; okno pierwszego punktu bierze
+  program, preparat i dawkę z obliczenia zapisanego w wizycie.
+- Karta w oknie (poza Gabinetem): zakładka „Wydanie leku” tylko do odczytu (`vilda_gh_wydanie_karta.js`) — ostatnie
+  obliczenie zapisane w wizycie (data wizyty, masa), „Kopiuj zalecenia”, bez pól i bez „Zaplanuj kontrolę”; bez zapisanego
+  obliczenia — sama informacja. Stopka sekcji GH: „Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.”,
+  bez „Przejdź do DocPro”.
+- API: `VildaPatientTreatment.showGhPoint(patientId, pointId)`, `showGhPoints(patientId)`,
+  `addGhRetroPoint(patientId, pomiar)`; `VildaGhPunktyKarta.pokazPunkt`, `otworzWsteczny`.
+
+**Skoki do punktu GH (E5 9, 5A 8–9).** Przycisk notatki z identyfikatorem punktu: „↗ Pokaż punkt leczenia” (notatka bez
+identyfikatora: „↗ Trend dawki / punkt GH”, jak dotąd — Karta na „Trendzie dawki”). Skok z Notatek i z Terminarza
+(`vilda_auth_ui.js`, funkcja `Gr`, łatka w `docs/ZRODLA_ARTEFAKTOW.md`) nie prowadzi już do DocPro: bez zamiaru
+`vilda:gh-jump`, bez `sessionStorage`, bez nawigacji. Każde okno aplikacji (bieżące, górne i jego ramki, każde raz) dostaje
+`showGhPoint`, potem otwiera się Karta pacjenta na sekcji „Leczenie”, zakładka „Punkty leczenia”; wiersz punktu jest
+podświetlony 3 s i dostaje fokus. Gdy punktu nie ma na liście — bursztynowa linia stanu z ikoną „i”: „Tego punktu leczenia
+nie ma już na liście — mógł zostać usunięty albo unieważniony.” (bez podświetlenia). Zamiar `vilda:gh-jump` i jego odbiór
+w monitorze DocPro zostają dla skoku do leczenia otyłości, bez zmian; przeniesienie odbiornika do osobnego pliku —
+pierwszy krok 5b (decyzja właściciela 2026-12-13).
+
+**Start, „Zaawansowane obliczenia wzrostowe” (E5 7–8, 5A 5–6, 5A 11).**
+- Wiersz z punktem GH: etykieta „Punkt leczenia GH · Kontynuacja leczenia” (bez „· poprawki w DocPro”) i „Zobacz w Karcie
+  pacjenta” → Karta, „Punkty leczenia”, wiersz podświetlony. Podgląd punktu: „Karta pacjenta · Punkty leczenia”,
+  „… Poprawisz go w Karcie pacjenta.”; usunięcie pomiaru-punktu: title „Punkt leczenia poprawisz w Karcie pacjenta.”.
+- Wiersz bez punktu, u pacjenta, który ma już punkty (także kurs bez Włączenia): „Dodaj punkt GH w Karcie pacjenta” →
+  Karta, okno „Dodaj punkt wsteczny” z pomiarem wiersza (wiek, wzrost, masa, wiek kostny); po „Zamknij” zostaje Karta na
+  „Punktach leczenia”. Nieaktywny z dymkiem: bez otwartej wizyty („Punkt leczenia dodasz w otwartej wizycie. Rozpocznij
+  albo edytuj wizytę.”), przy niepełnym pomiarze, zajętym wieku albo regule kursów — powód z panelu wiersza
+  (`data-gh-powod`); aktywny — dymek z opisem, co się otworzy. Pacjent bez punktów zaczyna w Karcie (L 1–12).
+- Panel wiersza (`vilda_gh_punkt_z_wiersza.js`): „＋ Zapisz jako punkt leczenia GH” zawsze nieaktywny z title „Punkty
+  dodasz i poprawisz w Karcie pacjenta w Gabinecie.” (`TEKSTY.tylkoKarta`); stan pomiaru w `data-gh-stan`
+  („gotowy”/„”) i `data-gh-powod`; panel się nie otwiera, jego kod zostaje do 5b.
+
+**Teksty (E5 10, tabela E5-8).** „Punkty leczenia”, lista inna niż w wizycie: „… Punkt dodasz po „Zakończ wizytę”.”;
+okno punktu: „Rodzaj sprawdzany według wieku punktu.”; „Analiza”, kurs bez Włączenia po Zakończeniu: „… Dopisz punkt
+„Włączenie leczenia” w „Punktach leczenia”, by liczyć …”; Notatki: „Wpis kontrolny leczenia GH”; listy pacjentów:
+„Reguła nie łapie nikogo — sprawdź punkty leczenia w Kartach pacjentów.” i „Źródło: punkty leczenia GH w Kartach
+pacjentów. …”.
+
+**Przykłady (dane fikcyjne).**
+- DocPro, pacjent z 4 punktami, klik „Usuń” wiersza 11 l. 3 mies. → dymek, lista nadal 4 punkty, bez okna potwierdzenia
+  i bez zapisu.
+- Notatka „Wpis kontrolny leczenia GH” z punktem 10 l. 3 mies. → „↗ Pokaż punkt leczenia” → Karta, „Punkty leczenia”,
+  wiersz 10 l. 3 mies. podświetlony i z fokusem; ten sam skok po unieważnieniu punktu → bursztynowa linia.
+- Start, wiersz ręczny 12 l. 0 mies., 150,0 cm, 39,0 kg w otwartej wizycie → „Dodaj punkt GH w Karcie pacjenta” → okno
+  „Dodaj punkt wsteczny” z tym pomiarem; bez otwartej wizyty → przycisk nieaktywny z dymkiem.
+
+**Testy.** `tests/unit/gh-docpro-tylko-odczyt.test.mjs` (nowy: tryb produkcyjny monitora na atrapie — dymki, unikalne
+identyfikatory, brak zapisów i okien; kontrola dodatnia w trybie edycji); `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`
+(nowy: DocPro tylko do odczytu, „Otwórz Kartę pacjenta”, skok z notatki, Start, Karta; komputer i telefon); poprawione
+testy jednostkowe skoku (`skok-gh-rozgloszenie`, `ui-intent-auth-integration`, `search-return-auth`), Karty
+(`karta-leczenie`, `gh-punkty-karta-model`) i panelu wiersza (`gh-punkt-z-wiersza`). Testy logiki edycji DocPro (droga
+cofnięcia 5a) działają w trybie edycji: `tests/support/gh-docpro-tryb.mjs` (podmiana `ghTylkoOdczyt()` i
+`GH_TYLKO_ODCZYT` — każda kotwica musi wystąpić dokładnie raz), w E2E `test.use({ ghDocProTrybEdycji: true })`
+(`tests/support/test-czas.mjs`), w atrapie monitora opcja `tylkoOdczyt`.
+
+**Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
+`ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
+PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez
+zgłoszeń (E5 14).
+
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 
 **Zmiana kliniczna: NIE — prezentacja istniejących wartości i oceny wg ChPL (bez nowych obliczeń, progów ani zdań;

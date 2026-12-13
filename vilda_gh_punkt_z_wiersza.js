@@ -25,6 +25,11 @@
  * w wierszu jest nieaktywny w przerwie między kursami, gdzie żaden rodzaj nie przejdzie. Warunek widoczności (punkt
  * Włączenia na liście) i zakaz punktu w zajętym miesiącu — bez zmian.
  *
+ * P-GH-DO-KARTY 5a (decyzje właściciela E5 7–8 i 5A 1–12, 2026-12-12/13): punkty leczenia dodaje się i poprawia tylko
+ * w Karcie pacjenta. Przycisk „Zapisz jako punkt leczenia GH” jest zawsze nieaktywny (title TEKSTY.tylkoKarta), panel się
+ * nie otwiera, a etykieta wiersza punktu nie ma „· poprawki w DocPro”. Stan pomiaru (data-gh-stan, data-gh-powod) czyta
+ * przycisk „Dodaj punkt GH w Karcie pacjenta” (vilda_home_growth.js). Kod panelu zostaje do etapu 5b.
+ *
  * Funkcje czyste (eksport dla testów): pomiarWiersza, tekstPomiaru, stanPrzycisku, rodzajeWWieku, ostatniPunkt,
  * domyslne, preparatyProgramu, schematPreparatu, poleDawki, etykietaWierszaGh, przygotujPunkt. Warstwa DOM: init (wołana raz
  * po załadowaniu strony). Moduł nie zmienia wzorów ani jednostek, nie pisze do ghTherapyDB i nie dotyka monitora DocPro.

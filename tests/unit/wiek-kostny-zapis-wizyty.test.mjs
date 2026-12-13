@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { monitorWTrybieEdycji } from '../support/gh-monitor-atrapa.mjs';
 
 // P-WIEK-KOSTNY-WIZYTA. Rzeczywiste moduły zapisu, odtwarzania i monitora GH;
 // atrapa wyłącznie przeglądarki. Wszystkie pomiary i nazwa pacjenta są fikcyjne.
@@ -62,7 +63,9 @@ function environment(withGh = false) {
     // (VildaTrajectoryAnalysis.ghKursy, na docpro.html obok API) — bez niego zapis też odmawia.
     loadBrowserScript('vilda_gh_punkty.js', win);
     loadBrowserScript('vilda_trajectory_analysis.js', win);
-    const source = fs.readFileSync(new URL('../../gh_therapy_monitor.js', import.meta.url), 'utf8');
+    // Od etapu 5a (P-GH-DO-KARTY) GH w DocPro jest tylko do odczytu; logika zapisu punktu w monitorze zostaje do 5b jako
+    // droga powrotu, więc reguły wieku kostnego punktu sprawdzamy na monitorze w trybie edycji (jedna kotwica ghTylkoOdczyt).
+    const source = monitorWTrybieEdycji(fs.readFileSync(new URL('../../gh_therapy_monitor.js', import.meta.url), 'utf8'));
     new Function('window', 'globalThis', 'document', 'sessionStorage', 'localStorage', 'setTimeout', 'location', 'CustomEvent', source)(win, win, doc, win.sessionStorage, win.localStorage, win.setTimeout, win.location, win.CustomEvent);
   }
   const edit = (id, value) => {

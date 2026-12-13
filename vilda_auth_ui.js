@@ -5799,7 +5799,7 @@ function Pl(t,a,Kg_o){var Kg_k=!!(Kg_o&&Kg_o.karta),n=e("div",Kg_k?{class:"vilda
 function Gr(t,a){
   remSearchDropReturn();
   var okna=[i];
-  try{var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)okna.push(top.frames[k])}}catch{}
+  try{var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)okna.indexOf(top.frames[k])<0&&okna.push(top.frames[k])}}catch{}
   okna.forEach(function(o){try{var api=o&&o.VildaPatientTreatment;if(api&&typeof api.showGhPoint=="function")api.showGhPoint(t,String(a))}catch{}});
   se(t,null,null,{activeTab:"leczenie",widokGh:"punkty"});
 }

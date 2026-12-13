@@ -752,7 +752,6 @@ html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment .vpt-gh-pa
   gap: var(--space-8px) var(--space-16px);
   margin-top: var(--space-16px);
 }
-html.vilda-home-workspace .vhome-treatment .vpt-docpro { gap: var(--space-8px); }
 .vhome-treatment .vpt-gh-stale { margin: 0 0 var(--space-8px); }
 .vhome-treatment .vpt-gh-footer > .vpt-meta { flex: 1 1 auto; }
 .vhome-treatment .vpt-gh-points-state { margin: var(--space-16px) 0 0; }
@@ -877,7 +876,7 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 .vhome-treatment .vpt-ghp-table tr { background: transparent; }
 .vhome-treatment .vpt-ghp-table tr.is-this-visit { background: #eef7f2; }
 /* 5a (decyzja E5 9): wiersz punktu po skoku z Terminarza, Notatek albo Startu — podświetlenie na 3 s (jak dotąd w DocPro). */
-.vhome-treatment .vpt-ghp-table tr.is-jump { background: rgba(0, 131, 141, 0.16); }
+.vhome-treatment .vpt-ghp-table tr.is-jump { background: var(--line-teal); }
 .vhome-treatment .vpt-ghp-table tr[data-gh-point-id] { transition: background-color 0.3s; }
 .vhome-treatment .vpt-ghp-table tr[data-gh-point-id]:focus { outline: var(--border-pro) solid var(--vpt-accent); outline-offset: calc(-1 * var(--border-pro)); }
 /* 4c-3 (decyzje właściciela 2026-12-10, 5–6; makieta S3, S6): preparat pod dawką na kilogram (kurs z więcej niż jednym

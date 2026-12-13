@@ -1,5 +1,6 @@
 import { test as bazowy, expect } from '@playwright/test';
 import { CHWILA } from './czas.mjs';
+import { trybEdycjiGhDocPro } from './gh-docpro-tryb.mjs';
 
 /**
  * `test` z zegarem strony ustawionym na wspólną chwilę (patrz tests/support/czas.mjs).
@@ -21,6 +22,13 @@ export const test = bazowy.extend({
     // je tylko ustabilizować. Ustalamy punkt startu, nie bieg czasu.
     await page.clock.resume();
     await uzyj(chwila);
+  }, { auto: true }],
+  // P-GH-DO-KARTY 5a: test.use({ ghDocProTrybEdycji: true }) — monitor GH i karta GH w DocPro w trybie edycji (droga
+  // cofnięcia 5a do etapu 5b; tests/support/gh-docpro-tryb.mjs). Domyślnie tryb produkcyjny: tylko do odczytu.
+  ghDocProTrybEdycji: [false, { option: true }],
+  trybGhDocPro: [async ({ context, ghDocProTrybEdycji }, uzyj) => {
+    if (ghDocProTrybEdycji) await trybEdycjiGhDocPro(context);
+    await uzyj(ghDocProTrybEdycji);
   }, { auto: true }],
 });
 

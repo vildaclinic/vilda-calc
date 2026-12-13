@@ -841,6 +841,26 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   był osobny kurs, zakończony przerwą?”; (4) odmowa: „Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie
   wiadomo, gdzie zaczyna się po przerwie. Najpierw dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy
   kurs.”; (5) w tym samym PR (#1272), najpierw na makiecie.
+- **Wykonanie 5a (2026-12-13):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A; łatka `vilda_auth_ui.js`
+  w `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-DO-KARTY-5A”. Zgodnie z makietą E5-5 – E5-10 (plansze wykonania 5A1–5A7).
+  **Odbiór 5A 1–12 (właściciel, 2026-12-13, „5A 1–12 według rekomendacji”):** 1 — wykonanie zgodne z E5-5 – E5-10,
+  przyjęte; 2 — kliknięcie nieaktywnego przycisku w DocPro pokazuje tylko dymek i nic nie zmienia; 3 — w trybie odczytu
+  opis „Dodaj punkty…” w „Monitorowaniu” ukryty; 4 — telefon, DocPro: krótsza belka, tabela Rodzaj, Wiek, Dawka, od
+  najstarszego, bez kolumny Edytuj/Usuń; 5 — „Dodaj punkt GH w Karcie pacjenta” na Starcie tylko u pacjenta, który ma już
+  punkty, nieaktywny z dymkiem jak dotąd; 6 — po „Zamknij” w oknie punktu wstecznego otwartym ze Startu zostaje Karta na
+  „Punktach leczenia”; 7 — w DocPro „Usuń uszkodzone wpisy”, „Napraw identyfikatory” i „＋ Zapisz jako punkt leczenia GH”
+  też nieaktywne z dymkiem; 8 — skok do punktu, którego nie ma na liście: bursztynowa linia z ikoną „i”; 9 — notatka bez
+  punktu zostaje z „↗ Trend dawki / punkt GH”; 10 — osobno otwarty `docpro.html`: „Otwórz Kartę pacjenta” otwiera Kartę
+  w oknie, bez wybranego pacjenta przycisku nie ma (zamyka R-10); 11 — panel „Zapisz jako punkt leczenia GH” na Starcie
+  nieotwierany, jego kod zostaje do 5b; 12 — jeden PR.
+  **Różnica wobec E5 9 (decyzja właściciela 2026-12-13, „Pierwszy krok 5b”):** odbiornik skoku dla otyłości
+  (`vilda:gh-jump` w `gh_therapy_monitor.js`) w 5a nie przechodzi do osobnego pliku — monitor GH w DocPro dalej się ładuje
+  (tylko do odczytu), więc skok do leczenia otyłości działa jak dotąd. Przeniesienie (z testami, bez zmiany zachowania) to
+  pierwszy PR etapu 5b, przed zdjęciem monitora ze strony.
+  **Droga cofnięcia 5a:** logika edycji GH w DocPro zostaje w kodzie do 5b; jeden mały PR (`ghTylkoOdczyt()` w monitorze,
+  `GH_TYLKO_ODCZYT` w kalkulatorze) przywraca przyciski. Testy E2E logiki edycji DocPro działają w trybie edycji
+  (`test.use({ ghDocProTrybEdycji: true })`, `tests/support/gh-docpro-tryb.mjs`), a tryb produkcyjny sprawdzają
+  `tests/unit/gh-docpro-tylko-odczyt.test.mjs` i `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`.
 
 ### Etap 6 — kolejne moduły
 
