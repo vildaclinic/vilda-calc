@@ -1400,6 +1400,14 @@ test('the shared History tab keeps the active visit and one pinned patient heade
     await expect(tabs.getByRole('tab', { selected: true })).toHaveCount(1);
     await expect(tabs.locator('[tabindex="-1"]')).toHaveCount(2);
     await expect(frame.locator('#' + await tab.getAttribute('aria-controls'))).toBeVisible();
+    if (name === 'Przegląd') {
+      // Coming back from Analysis mounts the chart again: for a moment the panel is only
+      // „Wczytywanie karty pacjenta…” (56 px) and a phone page cannot scroll. Measure the
+      // loaded chart, as a clinician sees it, not that moment.
+      const overview = frame.locator('#vhomePatientOverview');
+      await expect(overview.getByText('Wczytywanie karty pacjenta…', { exact: true })).toHaveCount(0);
+      await expect(overview.locator('.vhome-b1-panels')).toBeVisible();
+    }
     if (name === 'Historia wizyt') {
       await expect.poll(token).toBeTruthy();
       await expect(history.locator('.vhs-paper')).toHaveCount(2);
