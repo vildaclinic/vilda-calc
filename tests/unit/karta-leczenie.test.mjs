@@ -2142,8 +2142,11 @@ describe('P-GH-DO-KARTY 5a, poprawka 15 — skok z notatki do punktu w Karcie be
     expect(gh().wybrany).toBe('analiza');
     const l = linia(k);
     expect(l).not.toBeNull();
-    const dzieci = k.gh.el.children;
-    expect(dzieci.indexOf(l)).toBe(dzieci.indexOf(k.gh.el.querySelector('.vilda-kg-seg')) + 1);
+    // Poprawka po przeglądzie: linia jest pierwszym elementem panelu „Analiza” (panele idą zaraz po przełączniku, a ukryte
+    // nie zajmują miejsca — linia stoi pod przełącznikiem), nie osobnym elementem karty między przełącznikiem a panelami.
+    expect(l.parentNode).toBe(k.gh.widok('analiza'));
+    expect(k.gh.widok('analiza').children.indexOf(l)).toBe(0);
+    expect(k.gh.el.children.indexOf(l)).toBe(-1);
     expect([l.tagName.toLowerCase(), l.getAttribute('role'), l.getAttribute('tabindex')]).toEqual(['p', 'status', '-1']);
     expect(tekst(l)).toBe(''); // region statusu wstawiony pusty — tekst w następnej klatce (czytnik go ogłasza)
     vi.advanceTimersByTime(16);
@@ -2167,6 +2170,36 @@ describe('P-GH-DO-KARTY 5a, poprawka 15 — skok z notatki do punktu w Karcie be
     k.r.pokazPunktGh('s-k3');
     expect(linia(k)).toBeNull();
     expect(podswietlone(k)).toEqual(['s-k3']);
+  });
+
+  // Poprawka po przeglądzie (5A14 15): linia należy do widoku „Analiza” — po wyborze „Przeglądu” albo „Trendu dawki” jest
+  // niewidoczna (tekst „tabela pokazuje obecny kurs” nie stoi nad wykresem obu kursów), po powrocie do „Analizy” — znowu jest.
+  // Jak linia stanu w zakładce „Punkty leczenia” w Gabinecie (5A 8), która chowa się razem z tą zakładką.
+  it('linia skoku chowa się z „Analizą”: po „Przeglądzie” i „Trendzie dawki” niewidoczna, po powrocie do „Analizy” — znowu', () => {
+    const { k, gh } = kartaWOknie();
+    const zakladka = (w) => k.gh.el.querySelector(`.vilda-kg-seg [data-widok="${w}"]`);
+    // widoczna = linia w dokumencie i żaden jej przodek w karcie nie jest ukryty
+    const widoczna = () => {
+      const l = linia(k);
+      if (!l) return false;
+      for (let w = l; w && w !== k.gh.el; w = w.parentNode) if (w.hidden) return false;
+      return true;
+    };
+    for (const [id, tekstLinii] of [['s-k1', SKOK_WCZESNIEJSZY], ['s-usuniety', SKOK_BRAK]]) {
+      k.r.pokazPunktGh(id);
+      vi.advanceTimersByTime(16);
+      expect(tekst(linia(k))).toBe(tekstLinii);
+      expect([gh().wybrany, widoczna()]).toEqual(['analiza', true]);
+      zakladka('przeglad').click();
+      expect([gh().wybrany, widoczna()]).toEqual(['przeglad', false]);
+      zakladka('trend').click();
+      expect([gh().wybrany, widoczna()]).toEqual(['trend', false]);
+      zakladka('analiza').click();
+      expect([gh().wybrany, widoczna()]).toEqual(['analiza', true]);
+      expect(tekst(linia(k))).toBe(tekstLinii);
+    }
+    expect(k.gh.el.querySelectorAll('.vilda-kg-skok')).toHaveLength(1);
+    expect(bledy).toEqual([]);
   });
 
   it('karta poza dokumentem (Karta zamknięta przed skokiem): skok niczego nie zmienia', () => {

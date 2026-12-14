@@ -51192,6 +51192,37 @@ bez wskazania punktu, a punkt spoza listy nie dawał żadnej informacji.
   CSS — E2E na tle podświetlenia; podświetlenie 30 s zamiast 3 s — 2 testy jednostkowe i E2E; `scrollIntoView` zamiast
   `Kg_naSrodek` — E2E na telefonie (wiersz poza ekranem).
 
+**Poprawka 15 — po przeglądzie: linia skoku należy do widoku „Analiza” (5A14 15, 2026-12-14).** Przegląd poprawki 15
+wykazał, że bursztynowa linia skoku stała w karcie GH między przełącznikiem a panelami widoków, poza nimi, więc zostawała
+widoczna po wyborze „Przeglądu” i „Trendu dawki”. Tekst „… — tabela pokazuje obecny kurs.” stał wtedy nad wykresem trendu,
+który pokazuje oba kursy, a tabeli tam nie ma. W Gabinecie linia stanu „Punktów leczenia” (5A 8), z którą plansza 5A14
+każe zrównać tę linię, jest w bloku punktów i chowa się razem z zakładką „Punkty leczenia”.
+- Zasada (5A14 15: „ta sama bursztynowa linia … co w Gabinecie, pod przełącznikiem widoków”): linia jest pierwszym
+  elementem panelu widoku, w którym skok się kończy — „Analizy”. Na ekranie stoi tak jak dotąd, zaraz pod przełącznikiem
+  (panele idą po nim, a ukryte nie zajmują miejsca), i chowa się razem z „Analizą”: w „Przeglądzie” i nad „Trendem dawki”
+  jej nie ma, po powrocie do „Analizy” jest znowu, z tym samym tekstem. Teksty, wygląd, rola `status`, fokus na zakładce
+  „Analiza” i zastąpienie linii przy kolejnym skoku — bez zmian.
+- Miejsce (`vilda_auth_ui.js`, łatka w `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-DO-KARTY-5A, poprawka 15”, „Poprawka po
+  przeglądzie”): `o.wyjscie.pokazPunkt` w `Kg_karta` najpierw wybiera „Analizę” (`o.wyjscie.pokaz("analiza")`), potem
+  wstawia linię do widocznego panelu (`Kg_liniaSkoku(karta, widok, tekst)`: `widok.insertBefore(linia, widok.firstChild)`).
+  Bez zmiany CSS.
+- Warunki: karta GH bez „Analizy” (panel analizy się nie złożył) — `pokaz` wybiera „Przegląd”, jak dotąd, i linia jest
+  w „Przeglądzie”. Pacjent bez punktów na liście (np. po usunięciu jedynego punktu; notatka z `ghPointId` zostaje) —
+  Karta nie ma karty GH, więc nie ma przełącznika ani „Analizy”: skok kończy się na zakładce „Leczenie” bez linii, jak
+  przed poprawką 15. Miejsca na linię w tym przypadku plansza 5A14 nie wskazuje — sprawa do decyzji właściciela, w kodzie
+  bez zmian.
+- Przykład (dane fikcyjne, plansza 5A14): kursy jak w poprawce 15. Notatka z punktem 6 l. 0 mies. → „Analiza” z linią
+  „Punkt 6 l. 0 mies. jest z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.”; klik „Trend dawki” → wykres
+  obu kursów bez linii (przed poprawką: linia nad wykresem); klik „Analiza” → linia znowu nad tabelą. Notatka z punktem
+  usuniętym → linia „Tego punktu leczenia nie ma już na liście …”, w „Przeglądzie” jej nie ma.
+- Testy: `tests/unit/karta-leczenie.test.mjs` — „punktu nie ma na liście …” (linia jest pierwszym elementem panelu
+  „Analiza”, nie elementem karty) i „linia skoku chowa się z „Analizą” …” (oba teksty: „Analiza” — widoczna, „Przegląd”
+  i „Trend dawki” — ukryta, powrót do „Analizy” — widoczna, jedna linia w karcie);
+  `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` (komputer i telefon 390 px: linia pierwsza w panelu „Analiza”, 10 px pod
+  przełącznikiem, niewidoczna w „Przeglądzie” i nad „Trendem dawki”, znowu widoczna w „Analizie”; linia wcześniejszego
+  kursu niewidoczna nad „Trendem dawki”). Ablacja: kod sprzed poprawki po przeglądzie — padają 2 testy jednostkowe i oba
+  E2E (położenie linii); bez asercji położenia oba E2E padają na „linia skoku niewidoczna w „Przeglądzie””.
+
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez

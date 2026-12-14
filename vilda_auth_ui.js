@@ -5492,8 +5492,10 @@ function Kg_karta(o) {
         });
         return;
       }
-      if (st.tekst) Kg_liniaSkoku(karta, seg, st.tekst);
       o.wyjscie.pokaz("analiza");
+      // Poprawka po przeglądzie (5A14 15): linia należy do widoku, w którym skok się kończy („Analiza”; karta bez niej —
+      // „Przegląd”), i chowa się razem z nim, jak linia stanu w zakładce „Punkty leczenia” w Gabinecie (5A 8).
+      if (st.tekst) Kg_liniaSkoku(karta, panele.filter(function (p) { return !p.hidden; })[0] || null, st.tekst);
     };
   }
   // Podpisy kafelków: przeliczenie przy zmianie szerokości (także pierwsze pokazanie zakładki i widoku). Wykres trendu
@@ -5649,12 +5651,15 @@ function Kg_ikonaInfo() {
 }
 /** Bursztynowa linia skoku pod przełącznikiem widoków karty GH (wygląd linii informacyjnej „Punktów leczenia”, 5A 8):
     region statusu (rola status, tabindex -1 jak tam) wstawiony pusty, tekst w następnej klatce — czytnik go ogłasza.
-    Poprzednia linia skoku tej karty znika. */
-function Kg_liniaSkoku(karta, seg, tekst) {
+    Poprzednia linia skoku tej karty znika. Poprawka po przeglądzie (5A14 15): linia jest pierwszym elementem panelu widoku
+    (widok — panel, w którym skok się kończy), więc stoi zaraz pod przełącznikiem i chowa się z tym widokiem — jak linia
+    stanu w zakładce „Punkty leczenia” w Gabinecie. Bez panelu — bez linii. */
+function Kg_liniaSkoku(karta, widok, tekst) {
   var stara = karta.querySelector(".vilda-kg-skok");
   if (stara) stara.remove();
+  if (!widok) return null;
   var linia = e("p", { class: "vilda-kg-skok", role: "status", tabindex: "-1" });
-  karta.insertBefore(linia, seg.nextSibling);
+  widok.insertBefore(linia, widok.firstChild);
   Kg_klatka(function () {
     if (!linia.isConnected) return;
     oe(linia);

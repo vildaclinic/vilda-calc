@@ -147,14 +147,32 @@ async function scenariusze(page, opis) {
   await expect(linia).toHaveAttribute('role', 'status');
   await expect(linia.locator('svg')).toHaveCount(1);
   await expect(linia).toBeVisible();
-  const polozenie = await linia.evaluate((p) => ({
-    zaPrzelacznikiem: p.previousElementSibling && p.previousElementSibling.classList.contains('vilda-kg-seg'),
-    tlo: getComputedStyle(p).backgroundColor, kolor: getComputedStyle(p).color,
-  }));
-  expect(polozenie, `${opis}: linia pod przełącznikiem, kolory linii informacyjnej Gabinetu`)
-    .toEqual({ zaPrzelacznikiem: true, tlo: 'rgb(255, 243, 224)', kolor: 'rgb(122, 75, 0)' });
+  // Poprawka po przeglądzie: linia jest pierwszym elementem panelu „Analiza”, a na ekranie — zaraz pod przełącznikiem (między
+  // dolną krawędzią przełącznika a linią nie ma żadnego widocznego elementu: odstęp 10 px to dolny margines przełącznika).
+  const polozenie = await linia.evaluate((p) => {
+    const seg = p.closest('.vilda-kg-karta').querySelector('.vilda-kg-seg');
+    return {
+      pierwszaWAnalizie: p.parentElement.classList.contains('vilda-kg-widok--analiza') && p.parentElement.firstElementChild === p,
+      odstep: Math.round(p.getBoundingClientRect().top - seg.getBoundingClientRect().bottom),
+      tlo: getComputedStyle(p).backgroundColor, kolor: getComputedStyle(p).color,
+    };
+  });
+  expect(polozenie, `${opis}: linia pod przełącznikiem, w panelu „Analiza”, kolory linii informacyjnej Gabinetu`)
+    .toEqual({ pierwszaWAnalizie: true, odstep: 10, tlo: 'rgb(255, 243, 224)', kolor: 'rgb(122, 75, 0)' });
   await expect(gh.locator('.vilda-kw-tab tbody tr.is-jump')).toHaveCount(0);
   await expect(zakladka(gh, 'Analiza'), `${opis}: fokus na „Analizie”`).toBeFocused();
+  // Linia należy do „Analizy”, jak linia stanu „Punktów leczenia” w Gabinecie (chowa się z tą zakładką): po wyborze
+  // „Przeglądu” i „Trendu dawki” jej nie widać, po powrocie do „Analizy” — znowu jest, z tym samym tekstem.
+  await zakladka(gh, 'Przegląd').click();
+  await widok(gh, 'Przegląd', 'przeglad');
+  await expect(linia, `${opis}: linia skoku niewidoczna w „Przeglądzie”`).toBeHidden();
+  await zakladka(gh, 'Trend dawki').click();
+  await widok(gh, 'Trend dawki', 'trend');
+  await expect(linia, `${opis}: linia skoku niewidoczna nad „Trendem dawki”`).toBeHidden();
+  await zakladka(gh, 'Analiza').click();
+  await widok(gh, 'Analiza', 'analiza');
+  await expect(linia).toBeVisible();
+  await expect(linia).toHaveText(SKOK_BRAK);
 
   // 3. Punkt z wcześniejszego kursu (6 l. 0 mies.): tabela ma tylko obecny kurs — bursztynowa linia z wiekiem punktu.
   gh = await skocz(page, id, wczesniejszy, 'Pokaż punkt leczenia');
@@ -164,6 +182,10 @@ async function scenariusze(page, opis) {
   await expect(gh.locator('.vilda-kw-tab tbody tr[data-kw-punkt="fikc-5a14-k1"]')).toHaveCount(0);
   await expect(gh.locator('.vilda-kw-tab tbody tr.is-jump')).toHaveCount(0);
   await expect(zakladka(gh, 'Analiza')).toBeFocused();
+  // Tekst „tabela pokazuje obecny kurs” nie stoi nad wykresem „Trendu dawki”, który pokazuje oba kursy.
+  await zakladka(gh, 'Trend dawki').click();
+  await widok(gh, 'Trend dawki', 'trend');
+  await expect(gh.locator('.vilda-kg-skok'), `${opis}: linia wcześniejszego kursu niewidoczna nad „Trendem dawki”`).toBeHidden();
 
   // 4. Notatka bez punktu: „↗ Trend dawki / punkt GH” — „Trend dawki”, bez linii i bez podświetlenia (5A 9).
   gh = await skocz(page, id, bezPunktu, 'Trend dawki / punkt GH');
