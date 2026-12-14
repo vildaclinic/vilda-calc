@@ -2,7 +2,36 @@ import { expect, test } from '@playwright/test';
 import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { choosePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { wrocNaStart } from '../support/start-otwarta-karta.mjs';
+
+test('przejścia Notatnik → Terminarz → Notatnik zachowują status szkicu wizyty', async ({ page }) => {
+  test.setTimeout(180_000);
+  const { frame: start, ids } = await prepareGabinet(page);
+  await choosePatient(start, 'Antoni');
+  await runCardAction(start, 'start');
+  const wizyta = () => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+  await expect.poll(wizyta, { timeout: 30_000 }).toMatchObject({ mode: 'new', busy: false, snapshotId: null });
+  const szkic = await wizyta();
+  await wrocNaStart(start, ids.a, szkic);
+  const menu = await visibleChromeMenu(page);
+  const status = menu.locator('[data-menu-save-status]');
+  for (const [plik, tytul] of [['notatki', 'Notatnik'], ['terminarz', 'Terminarz'], ['notatki', 'Notatnik']]) {
+    await menu.locator(`a[href="${plik}.html"]`).click();
+    await expect(page.locator(`iframe.app-pane[title="${tytul}"]`)).toBeVisible();
+    const widok = await shellFrame(page, tytul);
+    await widok.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
+      && window.VildaSaveStatusIndicator?.isReadyForSharedReference?.());
+    await expect(menu.locator('[data-menu-patient-name]')).toContainText('Antoni');
+    await expect(status).toHaveText('Szkic wizyty');
+    await expect(page.locator('#vildaHeaderSaveStatus')).toHaveAttribute('data-save-state', 'draft');
+    await status.click();
+    await expect(page.locator('[data-visit-hero] .vsp-hero-sub')).toContainText('pierwszy zapis');
+    await page.keyboard.press('Escape');
+  }
+  await wrocNaStart(start, ids.a, szkic);
+  await expect.poll(wizyta).toEqual(szkic);
+});
 
 test('Start pokazuje kartę do odczytu po powrocie z DocPro i Klirensu i pozwala ją zamknąć', async ({ page }) => {
   test.setTimeout(180_000);

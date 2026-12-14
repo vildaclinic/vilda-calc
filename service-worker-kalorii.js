@@ -2871,6 +2871,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=411',
   '/vilda_chrome.js?v=412',
   '/vilda_chrome.js?v=413',
+  '/vilda_chrome.js?v=414',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',

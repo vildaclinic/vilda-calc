@@ -37562,6 +37562,12 @@ usuwa ukryte kopie formularza głównego w DocPro i Klirensie, również te
 jeszcze wczytywane. Przy kolejnym otwarciu narzędzie odczytuje bieżącą
 sesję od początku. Sam zanik identyfikatora pacjenta nie uruchamia tej operacji.
 
+Po przejściu między narzędziami, np. z Notatnika do Terminarza, narzędzie
+może znać zapis karty, ale nie mieć dostępu do edytora bieżącej wizyty.
+Wtedy menu rozpoznaje szkic tej wizyty także na podstawie danych nagłówka
+zweryfikowanych dla bieżącego pacjenta. Pierwszeństwo zachowują komunikaty
+o niezapisanych zmianach, trwającym zapisie i błędzie zapisu.
+
 Zmiana dotyczy stanu roboczego i nawigacji. Wzory, interpretacje, format danych
 i historia wizyt pozostają bez zmian. Testy `start-otwarta-karta` i
 `szybka-sciezka-reset` w `tests/e2e` obejmują komputer i telefon, a

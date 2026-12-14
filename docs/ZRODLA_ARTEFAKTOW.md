@@ -28,7 +28,9 @@ odtworzeniu formularza. W `vilda_home_gabinet.js` funkcja `openCardAction`
 wywołuje zamknięcie z nagłówka, a `clearRapidForm` po wyczyszczeniu przekazuje
 powłoce okno Startu. W `vilda_shell.js` funkcja `Ss_afterRapidClear` usuwa
 ukryte kopie formularza. Obsługa `load` i ponownej próby w `Tt` sprawdza
-tożsamość ramki w rejestrze. Zmiany są zapisane bezpośrednio w tych plikach.
+tożsamość ramki w rejestrze. W `vilda_chrome.js` funkcja `Ch_refreshSaveState`
+uwzględnia otwarty szkic z nagłówka przy wyświetlaniu stanu zapisu w menu.
+Zmiany są zapisane bezpośrednio w tych plikach.
 
 ## Formularz wizyty przekazywany do Jednostek lab.
 
