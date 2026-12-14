@@ -5790,7 +5790,7 @@ Zlecenie właściciela (2026-12-14): „Zapisz i zamknij” z DocPro w Gabinecie
 alercie „Formularz zmienił się…”, i zapisuje tę samą wizytę drugi raz. **Zmiana kliniczna: NIE** (integralność zapisu
 wizyty). Przyczyna, reguła, przypadek i testy: `docs/clinical/ALGORITHMS.md`, P-DOCPRO-ZAPISZ-ZAMKNIJ. Zmiana wyłącznie
 w czytelnym obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zmian. Wstawienie ma komentarz
-`P-DOCPRO-ZAPISZ-ZAMKNIJ`.
+`P-DOCPRO-ZAPISZ-ZAMKNIJ`. Akceptacja właściciela (2026-12-14, PR #1280): „tak, przyjmuję”.
 
 ### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
 
@@ -5801,4 +5801,4 @@ w czytelnym obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zm
 Testy: `tests/e2e/docpro-zapisz-i-zamknij.spec.mjs`, `tests/e2e/docpro-zapisz-i-zamknij-mobile.spec.mjs`
 (pomocnik `tests/support/docpro-zapisz-i-zamknij.mjs`).
 
-Wersje: `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`.
+Wersje: `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`; po scaleniu `audyt` `c540882` (#1277, bez zasobów wersjonowanych) wersje bez zmian.

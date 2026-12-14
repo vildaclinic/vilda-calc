@@ -37279,7 +37279,7 @@ AGENTS §3: nie zmienia wzoru, współczynnika, progu, jednostki, danych ani źr
 historię spożycia, wynik kcal/d i PAL z kalkulatora Startu, czyli te, które lekarz widział. Wcześniej ponowny zapis
 (np. drugie „Zapisz i zamknij” po alercie) brał je z sesji głównej i mógł zapisać wizytę bez historii spożycia
 i bez wyniku kcal/d. Źródło
-medyczne: nie dotyczy. Wymaga akceptacji właściciela.
+medyczne: nie dotyczy. Przyjęte przez właściciela 2026-12-14 (niżej).
 
 **Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne). Fikcyjna Celina, dziewczynka, ur. 2014-06-17. Tabela
 wzrastania: 7 l. 123,6 cm 23,9 kg; 9 l. 135 cm 29,9 kg; 10 l. 141 cm 33 kg; 12 l. 148,6 cm 37,7 kg (pomiar zewnętrzny).
@@ -37307,9 +37307,12 @@ opisuje P-GH-USUNIECIE-SPOZYCIE („1 z 13 przebiegów bez odmowy”). Widać go
 główną po zakończeniu obliczenia spożycia, także jako ukryty panel. To zmiana zapisu sesji Startu, więc wymaga
 osobnego zadania.
 
-**Wersje.** `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`.
+**Wersje.** `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`; po scaleniu `audyt` `c540882` (#1277, bez zasobów
+wersjonowanych) wersje bez zmian.
 
-**Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy zlecić ustalenie wyżej.
+**Akceptacja właściciela** (2026-12-14, PR #1280): „tak, przyjmuję — zdejmij »NIE SCALAĆ«”.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić ustalenie wyżej (osobne zadanie, poza tym PR).
 
 ## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.702, `vilda_shell.js` 104, `vilda_chrome.js` 388, `ios26-ui.js` 50, 2026-12-05)
 
