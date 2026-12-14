@@ -5840,3 +5840,19 @@ Testy: `tests/e2e/spozycie-sesja-glowna*.spec.mjs`, `tests/unit/intake-restore-r
 oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
 Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
+
+## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.762, 2026-12-14, decyzja właściciela)
+
+Decyzja właściciela (2026-12-14): „ZW 1–2 według rekomendacji”. **Zmiana kliniczna: NIE.** Przyczyna, reguła, skutki
+i testy: `docs/clinical/ALGORITHMS.md`, P-ZAKONCZ-WIZYTE-ODCISK. Zmiana wprost w czytelnym obszarze artefaktu, bez
+ponownej minifikacji; wstawienie ma komentarz `P-ZAKONCZ-WIZYTE-ODCISK`.
+
+### `vilda_data_import_export.js` (czytelny obszar porównania archiwum wizyty)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `function visitArchiveKey(payload)`, po `delete content._contentAtISO;`, przed `return JSON.stringify(content,` | Gdy `content.advanced.data` ma `calculationFingerprint`: płytka kopia `data` bez tego pola i nowe `content.advanced` z tą kopią | Odcisk to pochodny znacznik danych wejściowych obliczenia; przeliczenie po zapisie (data pomiaru wizyty) zmieniało tylko jego i „Zakończ wizytę” kończyło się bez komunikatu |
+
+Testy: `tests/e2e/home-gabinet-zakoncz-wizyte-odcisk.spec.mjs`.
+
+Wersje: `npm run podbij-wersje` względem `audyt` `5f02c9a`: `vilda_data_import_export.js` 147, SW 1.1.761 → 1.1.762.
