@@ -50940,6 +50940,43 @@ a wiersz punktu był schowany za ręcznym (mostek).
   i reguły mostka padają testy jednostkowe 5A13 6 i 7 oraz E2E 5A13 6 i 7; bez przekazania wiersza ze Startu i z modułu
   leczenia — oba testy jednostkowe przekazania.
 
+**Poprawka B — rodzaj w oknie „Dodaj punkt wsteczny” ze Startu według wieku pomiaru (5A13 1–2, plansza 5A9).** Usterka
+5a: okno otwarte ze Startu przyciskiem „Dodaj punkt GH w Karcie pacjenta” (z pomiarem wiersza) wybierało rodzaj tak samo
+jak zwykły „Dodaj punkt wsteczny”, bez patrzenia na wiek pomiaru — po Zakończeniu lekarz dostawał „Kontynuację leczenia”,
+po „Zapisz punkt” odmowę i sam musiał przestawić rodzaj.
+- Zasada (5A13 1): gdy okno otwiera się z pomiarem ze Startu, rodzaj domyślny wynika z wieku TEGO pomiaru według reguły
+  kursów — ta sama funkcja co w oknie „Dodaj punkt z tej wizyty”: `rodzajeKroku1(lista, wiek).domyslny`
+  (`VildaGhPunkty.sprawdzRodzaj` w wieku pomiaru; Kontynuacja, gdy przechodzi, inaczej rodzaj proponowany przez API, gdy
+  przechodzi, inaczej Włączenie albo Zakończenie). W trakcie kursu — „Kontynuacja leczenia”, po Zakończeniu — „Włączenie
+  leczenia” (wznowienie). Miejsce: `domyslneWstecznego(lista, pomiar)` ← `wartosciWstecznego` ← `otworzZmiane` (tylko
+  tryb „wsteczny” z pomiarem z `otworzWsteczny`); wiek z pól okna jak przy zapisie (`pomiarZPol`).
+- Warunki: lista rodzajów okna (`rodzajeWsteczne`) i sprawdzenie przy zapisie („Rodzaj sprawdzany według wieku punktu”) bez
+  zmian. Rodzaj z wieku pomiaru tylko wtedy, gdy jest aktywny na liście okna; gdy reguła nie daje rodzaju w tym wieku
+  (przerwa między kursami — tam przycisk Startu i tak jest nieaktywny; wiek nieczytelny, pusty albo 0) — rodzaj jak bez
+  pomiaru. Rodzaj liczy się raz, przy otwarciu okna: nie zmienia się sam, gdy lekarz potem poprawi wiek w oknie albo
+  wybierze inny pomiar z „Wybierz z historii pomiarów” (5A13 2) — reguła kursów sprawdza go przy zapisie, jak dotąd.
+  Bez pomiaru ze Startu (zwykły „Dodaj punkt wsteczny”, „Zapisz i dodaj kolejny”, okno „Dodaj wcześniejszy kurs leczenia”)
+  — bez zmian. Przypadki brzegowe — dokładnie to, co `rodzajeKroku1` daje dla tego wieku: pomiar przed Włączeniem
+  pierwszego kursu i pomiar w trakcie wcześniejszego, zakończonego kursu — Kontynuacja; kurs bez Włączenia (dane dawne) —
+  Kontynuacja, jak „Kontynuuj leczenie z tej wizyty” (bez pomiaru okno dalej proponuje Włączenie); kurs 2 bez Włączenia
+  po Zakończeniu, pomiar za jego ostatnim punktem — Zakończenie (jedyny rodzaj, który reguła kursów tam przyjmuje).
+  Osobny commit w PR 5a (5A13 14).
+- Przykład (dane fikcyjne, plansza 5A9): Włączenie 7 l. 6 mies., Kontynuacja 8 l. 6 mies., Zakończenie 9 l. 6 mies.;
+  wiersz Startu 10 l. 0 mies., 141 cm, 33 kg → „Dodaj punkt GH w Karcie pacjenta” → okno od razu z „Włączeniem leczenia”
+  (lista: Włączenie, Kontynuacja, Zakończenie nieaktywne — jak dotąd), dawka 0,9 mg/d → „Zapisano punkt „Włączenie
+  leczenia” (10 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.” (przed poprawką: „Kontynuacja leczenia” i odmowa „Po
+  „Zakończeniu leczenia” dodaj najpierw „Włączenie leczenia” (wznowienie leczenia).”). Wiersz 9 l. 0 mies. (130 cm, 29 kg)
+  → „Kontynuacja leczenia”; wiek zmieniony w oknie na 10 l. 3 mies. — rodzaj zostaje, zapis dostaje tę odmowę.
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „poprawka B (5A13 1–2) …” (plansza 5A9 z zapisem domyślnego
+  rodzaju, w trakcie kursu, przypadki brzegowe, brak odpowiedzi reguły, zgodność z `rodzajeKroku1` w każdym wieku
+  60–132 mies. na pięciu listach); `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „poprawka B (5A13 1): wiersz 10 l. 0 mies. po
+  Zakończeniu …” i „poprawka B (5A13 1–2): w trakcie kursu …” (komputer i telefon 390 px: zapis wznowienia, Kontynuacja
+  w kursie, zmiana wieku i pomiar z historii nie zmieniają rodzaju, zwykły „Dodaj punkt wsteczny” bez zmian) oraz
+  „przycisk u pacjenta z punktami (także bez Włączenia) …” (kurs bez Włączenia: Kontynuacja zamiast Włączenia). Ablacja:
+  bez zmiany w `vilda_gh_punkty_karta.js` padają 3 z 5 nowych testów jednostkowych (dwa pozostałe pilnują, że w kursie
+  i bez odpowiedzi reguły zostaje dzisiejszy rodzaj) i wszystkie 5 E2E; przeliczanie rodzaju przy zmianie wieku w oknie
+  (mutacja) — pada E2E „… 1–2 …”.
+
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez

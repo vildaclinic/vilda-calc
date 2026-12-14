@@ -4,7 +4,7 @@ import { createFictionalAccount, loadPatient, readyForPatient, shellFrame } from
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { patientRecord } from '../support/visit-identity-fixture.mjs';
-import { otworzPomiaryWzrostu, przyciskPunktuGh, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
+import { otworzPomiaryWzrostu, przyciskPunktuGh, wczytajHistorieGh, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 import { BLOCK, DIALOG, fieldValues, fill, ghTab, invalidFields, openEdit, openRetro } from '../support/gh-punkty-karta-r3.mjs';
 
 // P-GH-PUNKT-Z-WIERSZA (D8) po etapie 5a (P-GH-DO-KARTY-5A: decyzje E5 7–8, odbiór 5A 5, 6 i 11). Karta „Zaawansowane
@@ -492,6 +492,137 @@ test('poprawka D (5A13 11): „Usuń punkt” po zamianie wiersza — pasek uprz
   await expect.poll(() => lustra(page)).toEqual(['GH 8/0', 'GH 8/6']);
 });
 
+// Poprawka B (decyzje właściciela 5A13 1–2, 2026-12-14; plansza 5A9). Okno „Dodaj punkt wsteczny” otwarte ze Startu
+// przyciskiem „Dodaj punkt GH w Karcie pacjenta” wybiera rodzaj według wieku pomiaru wiersza — reguła kursów, ta sama co
+// w oknie „Dodaj punkt z tej wizyty”: po Zakończeniu „Włączenie leczenia” (wznowienie), w trakcie kursu „Kontynuacja
+// leczenia”. Lista rodzajów i sprawdzenie przy zapisie jak dotąd. Rodzaj nie zmienia się sam po zmianie wieku w oknie ani po
+// wyborze pomiaru z historii (5A13 2). Zwykły „Dodaj punkt wsteczny” (bez Startu) — bez zmian. Kurs z planszy (dane
+// fikcyjne): Włączenie 7 l. 6 mies., Kontynuacja 8 l. 6 mies., Zakończenie 9 l. 6 mies.; wiersze ręczne 10 l. 0 mies.
+// (141 cm, 33 kg — po Zakończeniu) i 9 l. 0 mies. (130 cm, 29 kg — w trakcie kursu).
+const B_W = { ...P1, id: 'gh-e2e-zw-b-w', ageYears: 7, ageMonths: 6, weight: 22, height: 119, dose: 0.6 / 22, doseAbs: 0.6 };
+const B_K = { ...P2, id: 'gh-e2e-zw-b-k', ageYears: 8, ageMonths: 6, weight: 26, height: 126, dose: 0.8 / 26, igf1: null, doseAbs: 0.8 };
+const B_Z = { ...P2, id: 'gh-e2e-zw-b-z', type: 'end', ageYears: 9, ageMonths: 6, weight: 30, height: 133, dose: 0.9 / 30, igf1: null, doseAbs: 0.9 };
+const B_PUNKTY = [B_W, B_K, B_Z];
+const KONTYNUACJA_PO_Z = 'Po „Zakończeniu leczenia” dodaj najpierw „Włączenie leczenia” (wznowienie leczenia).';
+const RODZAJE_PO_Z = (wybrany) => [['Włączenie leczenia', false, wybrany === 'start'], ['Kontynuacja leczenia', false, wybrany === 'continue'],
+  ['Zakończenie leczenia', true, false]];
+async function kursZakonczonyWGabinecie(page) {
+  await wczytajHistorieGh(page, { lastName: 'Fikcyjna', firstName: 'Zofia', sex: 'F', age: 10, ageMonths: 6, height: 143.2, weight: 34.1 },
+    [{ ageMonths: 108, height: 130, weight: 29 }, { ageMonths: 120, height: 141, weight: 33 }], B_PUNKTY);
+  await page.waitForFunction(n => document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length === n, B_PUNKTY.length);
+  return otworzPomiaryWzrostu(page);
+}
+// „Dodaj punkt GH w Karcie pacjenta” przy wierszu ręcznym karty o tym wzroście (napis pola, jak w karcie).
+async function dodajPrzyWierszu(page, dialog, wzrost) {
+  const indeks = await page.locator('#advMeasurements .measure-row').evaluateAll((rows, h) =>
+    rows.findIndex(row => !row.getAttribute('data-gh-id') && row.querySelector('.adv-height').value === h), wzrost);
+  expect(indeks, `wiersz ręczny ${wzrost} cm`).toBeGreaterThanOrEqual(0);
+  const przycisk = await przyciskPunktuGh(dialog, indeks);
+  await expect(przycisk).toHaveText(DODAJ);
+  return przycisk;
+}
+
+for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
+  test(`poprawka B (5A13 1): wiersz 10 l. 0 mies. po Zakończeniu — okno ze Startu od razu z „Włączeniem leczenia”, zapis wznowienia bez odmowy — ${opis}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize(rozmiar);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await zaloguj(page);
+    await startGotowy(page);
+    const dialog = await kursZakonczonyWGabinecie(page);
+    const dodaj = await dodajPrzyWierszu(page, dialog, '141');
+    await aktywnyZPodpowiedzia(dodaj, podpowiedz('10 l. 0 mies., 141 cm, 33 kg'));
+    await dodaj.click();
+    await expect(dialog).toBeHidden();
+    const okno = await oknoPunktuZWiersza(page);
+    // Rodzaj według wieku pomiaru (po Zakończeniu 9 l. 6 mies.): „Włączenie leczenia”; lista rodzajów jak dotąd.
+    expect(await fieldValues(okno)).toEqual({ lata: '10', miesiace: '0', wzrost: '141,0', masa: '33,0', wiekKostny: '',
+      typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
+    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('start'));
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    await expect(okno).toHaveCount(0);
+    await expect(statusKarty(page))
+      .toHaveText('Zapisano punkt „Włączenie leczenia” (10 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.', { timeout: 30_000 });
+    const lista = await modul(page);
+    expect(lista).toHaveLength(4);
+    expect(lista.slice(0, 3)).toEqual(B_PUNKTY);
+    expect(lista[3]).toMatchObject({ type: 'start', ageYears: 10, ageMonths: 0, weight: 33, height: 141, boneAge: null,
+      dose: 0.9 / 33, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
+    await expect(ghTab(page, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
+    // Lista Karty: trzy najnowsze punkty (czwarty za „pokaż wszystkie”), nowe Włączenie na górze.
+    await expect.poll(() => punktyKarty(page)).toEqual([String(lista[3].id), B_Z.id, B_K.id]);
+    // Poprawka D: wiersz ręczny 10 l. 0 mies. jest teraz wierszem punktu „Włączenie leczenia”; 9 l. 0 mies. zostaje.
+    await expect.poll(() => wiersze(page)).toEqual(['GH 10/0', 'GH 7/6', 'GH 8/6', 'GH 9/6', 'ręczny 9/0']);
+    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[3].id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
+    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+  });
+
+  test(`poprawka B (5A13 1–2): w trakcie kursu „Kontynuacja leczenia”; zmiana wieku i pomiar z historii nie zmieniają rodzaju; zwykły „Dodaj punkt wsteczny” bez zmian — ${opis}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize(rozmiar);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await zaloguj(page);
+    await startGotowy(page);
+    let dialog = await kursZakonczonyWGabinecie(page);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+
+    // Wiersz 9 l. 0 mies. (w trakcie kursu 7 l. 6 mies. – 9 l. 6 mies.): „Kontynuacja leczenia”.
+    await (await dodajPrzyWierszu(page, dialog, '130')).click();
+    await expect(dialog).toBeHidden();
+    let okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '130,0', masa: '29,0', typ: 'continue' });
+    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('continue'));
+    // 5A13 2: wiek poprawiony w oknie na 10 l. 3 mies. (po Zakończeniu) — rodzaj zostaje; reguła kursów sprawdza go przy
+    // zapisie jak dotąd (odmowa, nic nie zapisano).
+    await fill(okno, { lata: '10', miesiace: '3' });
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    await expect(okno.getByLabel('Rodzaj punktu')).toHaveValue('continue');
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    await expect(okno.locator('.vpt-ghp-alert')).toHaveText(KONTYNUACJA_PO_Z);
+    expect(await invalidFields(okno)).toEqual(['typ']);
+    expect(await modul(page)).toEqual(B_PUNKTY);
+    // 5A13 2: inny pomiar z „Wybierz z historii pomiarów” (10 l. 0 mies., po Zakończeniu) — rodzaj też zostaje.
+    const historia = okno.getByRole('button', { name: 'Wybierz z historii pomiarów' });
+    await historia.click();
+    const wpis = okno.locator('.vpt-ghp-history-row:not([disabled])').filter({ hasText: '10 l. 0 mies. · 141,0 cm · 33,0 kg' }).first();
+    await expect(wpis).toBeVisible();
+    await wpis.click();
+    await expect(historia).toHaveAttribute('aria-expanded', 'false');
+    expect(await fieldValues(okno)).toMatchObject({ lata: '10', miesiace: '0', wzrost: '141,0', masa: '33,0', typ: 'continue' });
+    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('continue'));
+    await zamknijOknoPunktu(page, okno);
+    expect(await modul(page)).toEqual(B_PUNKTY);
+
+    // Wiersz 10 l. 0 mies. (po Zakończeniu): „Włączenie leczenia”; wiek poprawiony w oknie na 9 l. 3 mies. — rodzaj zostaje.
+    dialog = await wrocDoPomiarow(page);
+    await (await dodajPrzyWierszu(page, dialog, '141')).click();
+    await expect(dialog).toBeHidden();
+    okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toMatchObject({ lata: '10', miesiace: '0', typ: 'start' });
+    await fill(okno, { lata: '9', miesiace: '3' });
+    await expect(okno.getByLabel('Rodzaj punktu')).toHaveValue('start');
+    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('start'));
+    await zamknijOknoPunktu(page, okno);
+
+    // Zwykły „Dodaj punkt wsteczny” w Karcie (bez pomiaru ze Startu): pola pomiaru puste, rodzaj jak dotąd — „Kontynuacja
+    // leczenia” (kurs z Włączeniem), ta sama lista rodzajów.
+    await expect(ghTab(page, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
+    await page.locator(`${BLOCK} [data-treatment-action="gh-add-retro"]`).click();
+    okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toEqual({ lata: '', miesiace: '', wzrost: '', masa: '', wiekKostny: '',
+      typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
+    expect(await rodzaje(okno)).toEqual(RODZAJE_PO_Z('continue'));
+    await okno.getByRole('button', { name: 'Zamknij', exact: true }).last().click();
+    await expect(okno).toBeHidden();
+    expect(await modul(page)).toEqual(B_PUNKTY);
+    expect((await stanWizyty(page, patientId)).revision).toBe(0);
+    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+  });
+}
+
 // 5a (5A 5): przycisk przy wierszu ręcznym jest u pacjenta, który ma już punkty — także bez punktu Włączenia (w D8 tylko
 // z Włączeniem); bez punktów go nie ma. „Zamknij” okna Karty i błąd pamięci przeglądarki niczego nie zmieniają.
 test('przycisk u pacjenta z punktami (także bez Włączenia), bez punktów go nie ma; „Zamknij” i błąd pamięci niczego nie zmieniają', async ({ page }) => {
@@ -506,11 +637,13 @@ test('przycisk u pacjenta z punktami (także bez Włączenia), bez punktów go n
   await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 29,1 kg'));
   await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${P2.id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.continue);
 
-  // Okno Karty bez Włączenia na liście: wszystkie rodzaje dostępne, domyślnie Włączenie. „Zamknij” z wpisaną dawką
-  // pyta o odrzucenie zmian; potem zostaje Karta na „Punktach leczenia” (5A 6), bez zapisu.
+  // Okno Karty bez Włączenia na liście: wszystkie rodzaje dostępne. Poprawka B (5A13 1): rodzaj domyślny według wieku
+  // pomiaru wiersza (9 l. 0 mies., za Kontynuacją 8 l. 6 mies.) — „Kontynuacja leczenia”, ta sama odpowiedź reguły kursów
+  // co w oknie „Dodaj punkt z tej wizyty” (bez pomiaru ze Startu okno dalej proponuje Włączenie). „Zamknij” z wpisaną
+  // dawką pyta o odrzucenie zmian; potem zostaje Karta na „Punktach leczenia” (5A 6), bez zapisu.
   await dodajPunkt.click();
   let okno = await oknoPunktuZWiersza(page);
-  expect(await rodzaje(okno)).toEqual([['Włączenie leczenia', false, true], ['Kontynuacja leczenia', false, false],
+  expect(await rodzaje(okno)).toEqual([['Włączenie leczenia', false, false], ['Kontynuacja leczenia', false, true],
     ['Zakończenie leczenia', false, false]]);
   await okno.locator('[data-gh-field="podawana"]').fill('0.9');
   await zamknijOknoPunktu(page, okno);

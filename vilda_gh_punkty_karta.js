@@ -1649,9 +1649,20 @@
   // Wartości domyślne okna punktu wstecznego: rodzaj — rodzajeWsteczne; program i preparat — bieżące kursu jak w DocPro
   // (programPozaEdycji; program spoza danych → pierwszy program danych; lek spoza programu → preparat domyślny programu,
   // inaczej pierwszy); dawka — pusta (decyzja właściciela P-3, DECYZJE.dawkaWstecznegoPusta), także po „Zapisz i dodaj kolejny”.
-  function domyslneWstecznego(lista) {
+  // 5a, poprawka B (decyzja właściciela 5A13 1, plansza 5A9): pomiar — pola okna z pomiarem wiersza Startu („Dodaj punkt GH
+  // w Karcie pacjenta”, polaPomiaru); wtedy rodzaj domyślny wynika z wieku TEGO pomiaru według reguły kursów — ta sama
+  // funkcja co w oknie „Dodaj punkt z tej wizyty” (rodzajeKroku1(lista, wiek).domyslny: w trakcie kursu Kontynuacja, po
+  // Zakończeniu Włączenie). Gdy reguła nie daje rodzaju w tym wieku (wiek nieczytelny, przerwa między kursami) albo rodzaj
+  // jest nieaktywny na liście okna (rodzajeWsteczne) — rodzaj jak bez pomiaru. Lista rodzajów i sprawdzenie przy zapisie bez
+  // zmian; rodzaj liczy się raz, przy otwarciu okna — późniejsza zmiana wieku albo pomiaru w oknie go nie zmienia (5A13 2).
+  function domyslneWstecznego(lista, pomiar) {
     var z = zal(), L = obiekty(lista), P = z.D && Array.isArray(z.D.programy) ? z.D.programy : [];
-    var typ = rodzajeWsteczne(L).domyslny, b = programPozaEdycji(L);
+    var rw = rodzajeWsteczne(L), typ = rw.domyslny, b = programPozaEdycji(L);
+    if (Object(pomiar) === pomiar) {
+      var wiek = pomiarZPol(pomiar).wiekMies;
+      var wgWiekuPomiaru = wiek > 0 ? rodzajeKroku1(L, wiek).domyslny : null;
+      if (wgWiekuPomiaru && rw[wgWiekuPomiaru] && rw[wgWiekuPomiaru].ok) typ = wgWiekuPomiaru;
+    }
     var prog = P.some(function (x) { return x.kod === b.program; }) ? b.program : (P[0] ? P[0].kod : '');
     var dane = P.filter(function (x) { return x.kod === prog; })[0] || null, leki = z.Z.preparatyProgramu(z.D, prog);
     var preparat = b.lek && leki.indexOf(b.lek) >= 0 ? b.lek
@@ -4081,7 +4092,8 @@
       var sl = slady.get(pid);
       o.wczesniejszy = sl && sl.stan === 'ok' && sl.wizyty ? wczesniejszePunkty(sl.wizyty, pid, K.visitId, L0).indexOf(o.punktId) >= 0 : null;
     }
-    o.wartosci = tryb === 'edycja' ? wartosciEdycji(punkt, L0) : wartosciWstecznego(L0);
+    // Poprawka B (5A13 1): z pomiarem ze Startu rodzaj domyślny według wieku tego pomiaru (bez pomiaru — jak dotąd).
+    o.wartosci = tryb === 'edycja' ? wartosciEdycji(punkt, L0) : wartosciWstecznego(L0, tryb === 'wsteczny' ? pomiar : null);
     // 5a (E5 8): pomiar wiersza Startu w polach okna punktu wstecznego.
     if (tryb === 'wsteczny' && pomiar) Object.assign(o.wartosci, pomiar);
     o.igf = !!o.wartosci.igf;
@@ -4705,7 +4717,8 @@
   }
   // Odnośnik w oknie „Dodaj punkt wsteczny” (makieta K5-5, pytanie KC6 3: „Przed obecnym leczeniem był osobny kurs,
   // zakończony przerwą? Dodaj wcześniejszy kurs leczenia”) — tylko otwarta wizyta w Gabinecie (K5 9). KC6 2: bez odnośnika,
-  // dopóki obecne leczenie nie ma Włączenia (L 1–12) — wtedy okno i tak domyślnie proponuje Włączenie, a wcześniejszy kurs
+  // dopóki obecne leczenie nie ma Włączenia (L 1–12) — wtedy okno i tak domyślnie proponuje Włączenie (bez pomiaru ze Startu;
+  // z nim rodzaj według wieku pomiaru — poprawka B, 5A13 1), a wcześniejszy kurs
   // dostałby odmowę (KC6 1); odnośnik wraca po dopisaniu Włączenia — także po „Zapisz i dodaj kolejny”, który okna nie
   // przebudowuje (poZapisieKolejnego → widocznoscOdnosnika).
   // Linia z odnośnikiem pod podpowiedzią okna punktu wstecznego — własna klasa (nie .vpt-ghp-hint): podpowiedzi okna znikają
@@ -4730,8 +4743,10 @@
 
   // Wartości pól okna (napisy jak w polach; dawka z przecinkiem). Wsteczny: puste pomiary, rodzaj/program/preparat
   // domyślne (domyslneWstecznego), dawka pusta (P-3). Edycja: wartości punktu (domyslneEdycji, R10).
-  function wartosciWstecznego(L) {
-    var d0 = domyslneWstecznego(L);
+  // Poprawka B (5A13 1): pomiar ze Startu (pola okna) — rodzaj według jego wieku (domyslneWstecznego); pola pomiaru wpisuje
+  // otworzZmiane.
+  function wartosciWstecznego(L, pomiar) {
+    var d0 = domyslneWstecznego(L, pomiar);
     return { lata: '', miesiace: '', wzrost: '', masa: '', wiekKostny: '', typ: d0.typ || '', program: d0.program,
       preparat: d0.preparat, podawana: d0.podawana == null ? '' : lekKrotko(d0.podawana), igf1: '', dniIgf: '',
       dodatkowyProgram: null, dodatkowyPreparat: null, powodPustej: null, igf: false };
@@ -7394,7 +7409,8 @@
       return true;
     },
     // 5a (decyzja E5 8): otwórz „Dodaj punkt wsteczny” z pomiarem { lata, miesiace, wzrost, masa, wiekKostny } (napisy z pól
-    // wiersza historii pomiarów na Starcie). Resztę (rodzaj, program, preparat, dawka) lekarz wybiera w oknie.
+    // wiersza historii pomiarów na Starcie). Resztę (rodzaj, program, preparat, dawka) lekarz wybiera w oknie; rodzaj
+    // domyślny — według wieku tego pomiaru (poprawka B, 5A13 1: domyslneWstecznego).
     // 5a, poprawka D (decyzje właściciela 5A13 4 i 8): zrodlo — { wiersz, visitId } ze Startu (kliknięty wiersz karty
     // „Zaawansowane obliczenia wzrostowe”, element tylko w pamięci); bez niego okno działa jak dotąd i nic nie usuwa.
     otworzWsteczny: function (patientId, pomiar, zrodlo) {

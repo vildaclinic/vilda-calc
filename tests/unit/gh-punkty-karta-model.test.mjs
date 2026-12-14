@@ -801,6 +801,78 @@ describe('rata 3 — rodzaje i wartości domyślne okna punktu wstecznego', () =
   });
 });
 
+// 5a, poprawka B (decyzje właściciela 5A13 1–2, 2026-12-14; plansza 5A9): okno „Dodaj punkt wsteczny” otwarte ze Startu
+// („Dodaj punkt GH w Karcie pacjenta”) z pomiarem wiersza — rodzaj domyślny według wieku TEGO pomiaru, ta sama funkcja co
+// w oknie „Dodaj punkt z tej wizyty” (rodzajeKroku1). Pomiar = pola okna, jak je wpisuje Start (polaPomiaru: napisy
+// z przecinkiem). Bez pomiaru — jak dotąd. Dane wyłącznie fikcyjne.
+describe('poprawka B (5A13 1–2) — rodzaj domyślny okna punktu wstecznego z pomiarem ze Startu', () => {
+  // Plansza 5A9: Włączenie 7 l. 6 mies., Kontynuacja 8 l. 6 mies., Zakończenie 9 l. 6 mies.
+  const PO_Z = [punkt('b-w', 'start', 7, 6, 22, 119, 0.6), punkt('b-k', 'continue', 8, 6, 26, 126, 0.8),
+    punkt('b-z', 'end', 9, 6, 30, 133, 0.9)];
+  const zeStartu = (lata, miesiace, wzrost = '141,0', masa = '33,0') => ({ lata, miesiace, wzrost, masa, wiekKostny: '' });
+  const typ = (lista, pm) => M.domyslneWstecznego(lista, pm).typ;
+  const zapisRodzaju = (lista, pm, t) => M.ocenWstecznego(lista, M.pomiarZPol(pm), { typ: t, ...SNP, podawana: '0,9' });
+
+  it('plansza 5A9: wiersz 10 l. 0 mies. po Zakończeniu → „Włączenie leczenia” (wznowienie), które przechodzi przy zapisie; bez pomiaru — Kontynuacja jak dotąd', () => {
+    const pm = zeStartu('10', '0');
+    expect(M.domyslneWstecznego(PO_Z, pm)).toEqual({ typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: null });
+    expect(M.domyslneWstecznego(PO_Z)).toEqual({ typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: null });
+    expect(M.domyslneWstecznego(PO_Z, null).typ).toBe('continue');
+    // Ta sama odpowiedź co okno „Dodaj punkt z tej wizyty” w tym wieku; zapis domyślnego rodzaju przechodzi, Kontynuacja —
+    // dalej odmowa reguły kursów (sprawdzenie przy zapisie bez zmian).
+    expect(M.rodzajeKroku1(PO_Z, 120).domyslny).toBe('start');
+    expect(zapisRodzaju(PO_Z, pm, 'start')).toMatchObject({ ok: true, punkt: { type: 'start', ageYears: 10, ageMonths: 0, height: 141, weight: 33, doseAbs: 0.9 } });
+    expect(zapisRodzaju(PO_Z, pm, 'continue')).toMatchObject({ ok: false, komunikat: A.KOMUNIKATY.kontynuacjaPoZakonczeniu, pola: ['typ'] });
+    // Lista rodzajów okna bez zmian (Zakończenie nieaktywne po zamkniętym kursie).
+    expect(M.rodzajeWsteczne(PO_Z)).toMatchObject({ start: { ok: true }, continue: { ok: true }, end: { ok: false } });
+  });
+  it('w trakcie kursu → „Kontynuacja leczenia”: kurs zakończony (9 l. 0 mies.) i kurs otwarty (10 l. 5 mies.)', () => {
+    expect(typ(PO_Z, zeStartu('9', '0', '130,0', '29,0'))).toBe('continue');
+    expect(zapisRodzaju(PO_Z, zeStartu('9', '0', '130,0', '29,0'), 'continue')).toMatchObject({ ok: true });
+    expect(typ(R1, zeStartu('10', '5', '132,1', '27,9'))).toBe('continue');
+  });
+  it('przypadki brzegowe — dokładnie to, co rodzajeKroku1 daje dla tego wieku: przed Włączeniem, kurs bez Włączenia, wcześniejszy zakończony kurs', () => {
+    // Pomiar przed Włączeniem pierwszego kursu (7 l. 0 mies.): reguła kursów przyjmuje Kontynuację (kurs 1).
+    expect(typ(PO_Z, zeStartu('7', '0', '117,0', '21,0'))).toBe('continue');
+    // Kurs bez Włączenia (dane dawne): Kontynuacja — jak „Kontynuuj leczenie z tej wizyty”; bez pomiaru dalej Włączenie.
+    const bez = [punkt('b1', 'continue', 8, 0, 23, 120, 0.6), punkt('b2', 'continue', 8, 6, 24, 122, 0.6)];
+    expect(typ(bez, zeStartu('9', '0', '125,0', '25,0'))).toBe('continue');
+    expect(M.domyslneWstecznego(bez).typ).toBe('start');
+    // Pomiar w trakcie wcześniejszego, zakończonego kursu (6 l. 6 mies.) — Kontynuacja; po drugim Zakończeniu — Włączenie.
+    const dwa = [punkt('d1', 'start', 6, 0, 20, 114, 0.5), punkt('d2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('d3', 'start', 8, 0, 24, 124, 0.7), punkt('d4', 'end', 9, 0, 27, 130, 0.8)];
+    expect(typ(dwa, zeStartu('6', '6', '116,0', '21,0'))).toBe('continue');
+    expect(typ(dwa, zeStartu('10', '0', '136,0', '30,0'))).toBe('start');
+    // Kurs 2 bez Włączenia po Zakończeniu: w wieku za nim reguła nie przyjmuje ani Kontynuacji, ani Włączenia — rodzajeKroku1
+    // daje Zakończenie i tak samo okno (tę samą odpowiedź dałoby okno „Dodaj punkt z tej wizyty”).
+    const bezWl2 = [punkt('f1', 'continue', 6, 0, 20, 114, 0.5), punkt('f2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('f3', 'continue', 8, 0, 24, 124, 0.7), punkt('f4', 'continue', 9, 0, 27, 130, 0.8)];
+    expect(M.rodzajeKroku1(bezWl2, 120).domyslny).toBe('end');
+    expect(typ(bezWl2, zeStartu('10', '0', '136,0', '30,0'))).toBe('end');
+  });
+  it('bez jednoznacznej odpowiedzi reguły — rodzaj jak dziś: przerwa między kursami, wiek nieczytelny albo pusty', () => {
+    const przerwa = [punkt('p1', 'start', 6, 0, 20, 114, 0.5), punkt('p2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('p3', 'start', 8, 0, 24, 124, 0.7), punkt('p4', 'continue', 9, 0, 27, 130, 0.8)];
+    expect(M.rodzajeKroku1(przerwa, 90).domyslny).toBeNull();
+    expect(typ(przerwa, zeStartu('7', '6', '121,0', '23,0'))).toBe(M.domyslneWstecznego(przerwa).typ);
+    expect(typ(PO_Z, zeStartu('10 l', '0'))).toBe('continue');
+    expect(typ(PO_Z, zeStartu('', ''))).toBe('continue');
+    expect(typ(PO_Z, zeStartu('0', '0'))).toBe('continue');
+  });
+  it('jedna reguła z oknem „Dodaj punkt z tej wizyty”: w każdym wieku rodzaj = rodzajeKroku1(...).domyslny, gdy aktywny na liście okna, inaczej rodzaj bez pomiaru', () => {
+    const listy = [PO_Z, R1, ZAMKNIETY, [punkt('b1', 'continue', 8, 0, 23, 120, 0.6)],
+      [punkt('d1', 'start', 6, 0, 20, 114, 0.5), punkt('d2', 'end', 7, 0, 22, 119, 0.6), punkt('d3', 'start', 8, 0, 24, 124, 0.7)]];
+    for (const L of listy) {
+      const rw = M.rodzajeWsteczne(L);
+      for (let m = 60; m <= 132; m += 1) {
+        const r = M.rodzajeKroku1(L, m).domyslny;
+        const oczekiwany = r && rw[r].ok ? r : rw.domyslny;
+        expect(typ(L, zeStartu(String(Math.floor(m / 12)), String(m % 12))), `wiek ${m} mies.`).toBe(oczekiwany);
+      }
+    }
+  });
+});
+
 describe('rata 3 — ocenWstecznego (dodanie: sprawdzRodzaj, jeden punkt na miesiąc, przecinek)', () => {
   const R = zamroz(structuredClone(R1));
   const wsteczny = (lata, miesiace, typ = 'continue', wybor = {}, wzrost = '118,9', masa = '20,6', wiekKostny = '') =>
