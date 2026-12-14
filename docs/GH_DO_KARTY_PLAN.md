@@ -861,6 +861,28 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   `GH_TYLKO_ODCZYT` w kalkulatorze) przywraca przyciski. Testy E2E logiki edycji DocPro działają w trybie edycji
   (`test.use({ ghDocProTrybEdycji: true })`, `tests/support/gh-docpro-tryb.mjs`), a tryb produkcyjny sprawdzają
   `tests/unit/gh-docpro-tylko-odczyt.test.mjs` i `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`.
+  **Odbiór 5A13 1–14 i 5A14 15 (właściciel, 2026-12-14, „5A13 1–14 i 5A14 15 według rekomendacji”; plansze 5A9–5A14):**
+  (a) „Wyczyść wszystkie pola” i „Zamknij kartę pacjenta” w DocPro — bez zmian (czyszczą tylko roboczą listę strony,
+  7 scenariuszy na danych fikcyjnych); (c) stare ukryte dymki „…edytuj w module „Monitorowanie…”” — nikt ich nie widzi.
+  1 — (B) okno „Dodaj punkt wsteczny” otwarte ze Startu wybiera rodzaj według wieku pomiaru: w trakcie kursu „Kontynuacja
+  leczenia”, po Zakończeniu „Włączenie leczenia” (5A9); 2 — rodzaj nie zmienia się sam po poprawie wieku albo wyborze
+  innego pomiaru w oknie (reguła kursów sprawdza przy zapisie); 3 — ukryte stare dymki poprawić w 5b, nie w 5a;
+  4 — (D) po udanym zapisie punktu otwartego przyciskiem „Dodaj punkt GH w Karcie pacjenta” wiersz ręczny znika, a w jego
+  miejscu jest wiersz punktu z „Zobacz w Karcie pacjenta”, jak w D8 (5A10); 5 — punkt dodany w Karcie bez przycisku ze
+  Startu (wpisany ręcznie, „Wybierz z historii pomiarów”) — bez zmian w 5a (osobny krok z makietą, jeśli właściciel
+  zechce); 6 — wiersz ze strzałką z komentarzem na wykresie zostaje; 7 — gdy lekarz w oknie zmieni wiek albo pomiar,
+  wiersz zostaje; 8 — dwa identyczne wiersze w tym samym wieku: znika jeden (kliknięty), drugi zostaje zapisem lekarza;
+  9 — okno nie zapowiada zamiany wiersza; 10 — bez poprawiania podwójnych pomiarów z wersji roboczej 5a (tylko dane
+  testowe); 11 — „Usuń punkt” takiego punktu usuwa pomiar razem z nim, pasek potwierdzenia uprzedza (jak w D8),
+  przywracanie wiersza — do rozważenia w 5b; 12 — (E) w otwartej wizycie zasada „jeden pomiar w jednym wieku” bierze kartę
+  „Zaawansowane obliczenia wzrostowe” taką, jaka jest teraz na Starcie: poprawiony wiersz liczy się nową wartością,
+  usunięty nie blokuje (5A11); 13 — lista „Wybierz z historii pomiarów” bez zmian; 14 — B, D i E w PR 5a (#1276) jako
+  osobne commity, z testami i wpisami w ALGORITHMS; 15 — Karta bez Gabinetu (strona otwarta osobno, poza powłoką):
+  „↗ Pokaż punkt leczenia” prowadzi do „Leczenie › Analiza”, wiersz punktu w tabeli „Wskaźniki w kolejnych punktach”
+  podświetlony 3 s, z fokusem; punktu nie ma na liście — bursztynowa linia „Tego punktu leczenia nie ma już na liście —
+  mógł zostać usunięty albo unieważniony.”; punkt z wcześniejszego kursu — bursztynowa linia „Punkt 6 l. 0 mies. jest
+  z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.” (wiek z punktu); w PR 5a jako osobny commit z testami
+  (komputer i telefon). Notatka bez punktu („↗ Trend dawki / punkt GH”) i Karta w Gabinecie — bez zmian.
 
 ### Etap 6 — kolejne moduły
 

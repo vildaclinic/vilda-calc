@@ -50748,7 +50748,8 @@ rewert PR (albo `DECYZJE.wczesniejszyKurs: false` — bez odnośnika i okna).
 ## P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu, punkty leczenia, dawka i skoki w Karcie pacjenta (krok 5a etapu 5; decyzje E5 3–10 i 5A 1–12, SW 1.1.757, `gh_igf_therapy.js` 48, `gh_therapy_monitor.js` 79, `vilda_auth_ui.js` 614, `vilda_gh_punkt_z_wiersza.js` 13, `vilda_gh_punkty_karta.js` 19, `vilda_gh_wydanie_karta.js` 3, `vilda_home_growth.js` 14, `vilda_home_growth_views.css` 14, `vilda_home_patient_native.js` 33, `vilda_patient_treatment_ui.css` 21, `vilda_patient_treatment_ui.js` 32, wstrzykujące `vilda_chrome.js` 413 i `vilda_session_bridge.js` 317, 2026-12-13)
 
 **Decyzje właściciela.** E5 1–16 (2026-12-12, makieta etapu 4c, plansze E5-1 – E5-11) i odbiór wykonania 5A 1–12
-(2026-12-13, plansze 5A1–5A8, „5A 1–12 według rekomendacji”); plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5. Zmiana kliniczna:
+(2026-12-13, plansze 5A1–5A8, „5A 1–12 według rekomendacji”) oraz poprawki B, D, E i skok w Karcie bez Gabinetu
+(2026-12-14, plansze 5A9–5A14, „5A13 1–14 i 5A14 15 według rekomendacji”); plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5. Zmiana kliniczna:
 NIE — reguły kursów, wskaźniki, ocena B.64 i silnik kalkulatora dawki bez zmian; zmienia się tylko miejsce, w którym
 lekarz zapisuje punkty leczenia GH i planuje wizytę kontrolną. Zamyka R-10 (`docs/clinical/EDM_ROZBIEZNOSCI.md`).
 
