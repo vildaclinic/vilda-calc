@@ -145,6 +145,16 @@ async function headerPatient(start) {
   });
 }
 
+// The visit header is painted before rememberEncounter finishes. Compare
+// complete states at both ends, including the selected PID and busy flag.
+async function settledNewVisit(start, id) {
+  await start.waitForFunction(id => {
+    const current = window.VildaHomeEncounter.state(id);
+    return sessionStorage.getItem('vildaCurrentPatientId') === id && current.mode === 'new' && current.visitId && !current.busy;
+  }, id);
+  return start.evaluate(id => window.VildaHomeEncounter.state(id), id);
+}
+
 test('Start keeps the open chart and the visit in progress in view (T1/E1/E2)', async ({ page }) => {
   const { frame: start, ids } = await prepareGabinet(page);
   await choosePatient(start, 'Antoni');
@@ -166,8 +176,8 @@ test('Start keeps the open chart and the visit in progress in view (T1/E1/E2)', 
   await expect(card).toBeHidden();
 
   await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  const working = await settledNewVisit(start, ids.a);
   await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
-  const working = await start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
   await toLaunch(start);
   await expect(card.locator('.vgs-open-kicker')).toHaveText('Wizyta w toku');
   await expect(card.locator('.vgs-open-pill')).toHaveText('Pusty szkic');
@@ -177,6 +187,7 @@ test('Start keeps the open chart and the visit in progress in view (T1/E1/E2)', 
   await expect(card.locator('.vgs-open-note')).toHaveText('Uzupełnij dane nowej wizyty przed zapisem.');
   await card.getByRole('button', { name: 'Wróć do wizyty', exact: true }).click();
   await expect(start.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'analysis');
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
   expect(await start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a)).toEqual(working);
 });
 
@@ -186,8 +197,8 @@ test('registering another person keeps the open visit waiting in the background 
   const expected = await headerPatient(start);
   const header = start.locator('#vhomeGabinetHeader');
   await header.getByRole('button', { name: 'Nowa wizyta', exact: true }).click();
+  const working = await settledNewVisit(start, ids.a);
   await expect(header.getByRole('button', { name: 'Zakończ wizytę', exact: true })).toBeVisible();
-  const working = await start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
   await toLaunch(start);
   await start.locator('#vhomeGabinetStart [data-entry="new"]').click();
   const registration = start.locator('#vhomeGabinetRegistration');
@@ -200,5 +211,6 @@ test('registering another person keeps the open visit waiting in the background 
   await strip.getByRole('button', { name: 'Wróć do wizyty', exact: true }).click();
   await expect(registration).toBeHidden();
   await expect(start.locator('.main-content')).toHaveAttribute('data-vhome-screen', 'analysis');
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
   expect(await start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a)).toEqual(working);
 });

@@ -57,6 +57,14 @@ describe('manual actions belong to the visible form', () => {
 });
 
 describe('save receipt belongs to the actual save operation', () => {
+  it('refuses a visit from a different patient before invoking the writer', async () => {
+    const h = fixture();
+    h.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional-a' : null;
+    h.options.collectUserData = () => ({ ...payload(), visit: { patientId: 'fictional-b' } });
+    expect(await h.api.saveUserDataWithReceipt(h.options)).toMatchObject({ saved: false });
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
   it('returns the own committed patient/snapshot while preserving the old payload return', async () => {
     const h = fixture(), receipt = await h.api.saveUserDataWithReceipt(h.options);
     expect(receipt).toMatchObject({ saved: true, patientId: 'fictional-saved', snapshotId: 'fictional-snapshot' });

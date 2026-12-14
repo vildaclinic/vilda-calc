@@ -38496,6 +38496,68 @@ i dla tego samego nowego dziecka po nadaniu identyfikatora. Panel z danymi INNEG
 po wczytaniu C na Start) jest nieaktualny: w tle nie zapisuje stanu karty, a przy pokazaniu przeładowuje się i jego
 moduły startują od pacjenta karty — wpis niżej.)*
 
+## Powłoka i tożsamość przy zmianie karty lub wizyty (P-SPOJNOSC-PACJENTA, 14.12.2026)
+
+Zakres obejmuje powłokę, kalkulatory, Terminarz i Szybką ścieżkę. Wzory, progi, jednostki, normy i sposób
+zaokrąglania pozostają takie same. Dla tej samej osoby i tych samych kompletnych danych obowiązuje ten sam wynik.
+Jeżeli brakuje pomiaru, parametru lub oceny dojrzewania, narzędzie nie może uzupełnić ich z wcześniejszej karty.
+W takiej sytuacji wynik może zniknąć lub aplikacja może wymagać ponownego wprowadzenia danych. Poprawka
+nie weryfikuje wstecz ani nie zmienia automatycznie zapisanych badań, terminów lub wizyt.
+
+### Właściciel danych
+
+- Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.
+  `getPatientContextToken()` daje narzędziom znacznik w pamięci okna. Przejście między panelami tej samej
+  wizyty go zachowuje. Nowy wybór po powrocie A → B → A nie przywraca ważności dawnego żądania.
+  Zdarzenie `vilda:patient-context-changed` nie niesie danych osoby. Uprawnienie do zapisu aplikacja
+  sprawdza osobno. Po zmianie powłoka przed pokazaniem odtwarza ramkę HOMA-IR, Steroidów lub Cukrzycy.
+- Dokument wycofany z użycia nie przyjmuje interakcji podczas przeładowania. Nagłówek korzysta ze sprawdzonej
+  tożsamości także wtedy, gdy Start został ukryty przed zakończeniem pierwszego odczytu. Nazwa z samych pól
+  roboczych nie potwierdza zgodności z wybraną kartą.
+- Polecenie pełnego czyszczenia pozostaje w tym samym oknie. Przed przekazaniem do właściwych ramek
+  sprawdzane są źródło, dokument, konto i właściciel. Numer skopiowanej karty przeglądarki nie daje prawa
+  do czyszczenia niezależnego okna.
+
+### Narzędzia i zapis
+
+- W Jednostkach lab. powiązanie z wybraną osobą powstaje przy wpisaniu wartości dla każdego badania.
+  Zmiana kontekstu unieważnia pomiar, dane próbki, bieżący wynik i okno przypięcia. Pakiet badań
+  i pasek historii sprawdzają aktualność wyboru również przy opóźnionych odpowiedziach.
+- Steroidy czytają potwierdzoną masę i wzrost. Korekta w kalkulatorze pozostaje lokalna. Opóźniony
+  zapis sesji kalkulatora musi nadal dotyczyć tego samego wyboru. W HOMA-IR czyszczenie obejmuje pomiary,
+  etap dojrzewania oraz interpretację także u osób o zgodnych imionach, nazwiskach, wieku i płci.
+- W Cukrzycy przeliczniki, składniki i parametry dawki są oddzielone według kontekstu. Wcześniejsze dane
+  bez potwierdzonego właściciela nie są automatycznie przypisywane do osoby otwierającej narzędzie.
+  Dotyczy to danych w `DIABETES_MEAL_RATIOS`, `DIABETES_MACRO_BT_DRAFT` i `DIABETES_DOSE_SETTINGS`.
+  Komunikat o hipoglikemii pobiera masę z wizyty zgodnej z aktywnym pacjentem. Bez takiego powiązania
+  korzysta z istniejącego wariantu bez masy. Tryb edukacyjny gościa pozostaje oddzielny.
+- Terminarz pozostaje wspólny dla konta. Wyboru dla terminu dokonuje użytkownik. Po zmianie kontekstu
+  wznowienie formularza wymaga decyzji. Odpowiedź na wycofane żądanie nie zastępuje nowego wyboru.
+  Lista oczekujących podaje dane rozróżniające imienników. Jeżeli zakończyło się już tworzenie osoby
+  spoza bazy, zmiana wyboru nie usuwa jej automatycznie.
+- Szybka ścieżka uwzględnia wiek i datę pomiaru, gdy brakuje daty urodzenia. Sprzeczny wiek lub płeć
+  zatrzymują dopisanie wizyty do wybranej osoby. Wybór osobnej kartoteki pozostaje dostępny.
+  Uzupełnienie brakującej daty w edytowanym profilu tworzy jego rewizję w tej samej transakcji co wizyta.
+  Zmiana profilu w międzyczasie przerywa operację. Formularz bez potwierdzonego identyfikatora wymaga
+  rozstrzygnięcia zgodności z istniejącą kartą również przy pojedynczym dopasowaniu po nazwie.
+
+### Przypadki syntetyczne
+
+1. TSH 3,61 w pojedynczym badaniu u A → przejście na Start i powrót bez zmiany osoby → pomiar pozostaje.
+   Po wyborze B pole i przypięcie są puste. Nowo wpisane 2,71 można przypiąć tylko do B.
+2. Dwie różne karty o tych samych danych opisowych → po wyborze drugiej karty brak pomiarów i ręcznej
+   oceny dojrzewania z pierwszej. Zmiana masy w Steroidach nie przenosi wzrostu do wspólnego formularza.
+3. Dwa pomiary w zbliżonym czasie, wiek 46 i 5 lat, ta sama nazwa i płeć, brak daty urodzenia w pierwszej
+   kartotece → brak możliwości dopisania drugiego pomiaru do pierwszej kartoteki.
+4. Wybór drugiej osoby w Terminarzu przed zakończeniem wcześniejszego wyszukiwania → po zapisie wpis ma
+   identyfikator wybranej osoby. Zmiana aktywnej karty nie przepisuje treści niezakończonego terminu.
+5. Oddzielne okna z kopią sesji → pełne czyszczenie w jednym nie zmienia formularza ani szkicu w drugim.
+
+Testy korzystają z produkcyjnych funkcji i fikcyjnych danych. Przypadki obejmują m.in.
+`powloka-kontekst-pacjenta.test.mjs`, `lab-zmiana-pacjenta.spec.mjs`, `kalkulatory-zmiana-pacjenta.spec.mjs`,
+`cukrzyca-zmiana-pacjenta.spec.mjs`, `home-gabinet-rapid.spec.mjs`, `terminarz-tozsamosc.spec.mjs`,
+`tab-opener-clear-isolation.spec.mjs` i `naglowek-szybki-powrot-mobile.spec.mjs`.
+
 ## Panel powłoki nie przejmuje po cichu innego pacjenta: dokument z poprzednim pacjentem jest bezczynny i przeładowuje się przy pokazaniu (P-POWLOKA-OBCY, SW 1.1.172, `vilda_panel_pacjent.js` 1, 2026-10-06)
 
 **Gabinet, 2026-11-29.** Podczas przełączenia między pacjentami panel sprawdza także, czy formularz zawiera wpisaną ocenę dojrzewania. Do tego wystarcza informacja o obecności danych. Dawniej pobranie oceny ponownie wywoływało kontrolę właściciela tego samego panelu, aż przeglądarka zgłaszała przepełnienie stosu. Panel zawierający wyłącznie ocenę dojrzewania poprzedniego pacjenta pozostaje nieaktualny. Wartości oceny odczytuje dopiero odbiorca mający dostęp do właściwego pacjenta. Sprawdzają to `tests/unit/puberty-assessment-context.test.mjs` oraz przejście z leczenia otyłości przez DocPro do innej osoby w `tests/e2e/home-workspace-b1-obesity-point.spec.mjs`.

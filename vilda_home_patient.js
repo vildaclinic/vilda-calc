@@ -67,10 +67,11 @@
     d.dispatchEvent(new w.CustomEvent('vilda:patient-profile-presentation-ready', {detail:{patientId:presentation.patientId}}));
   }
   function refreshPresentation(id) {
-    var view = active; keptIdentity = null;
-    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !current(view) || id !== view.owner.patientId) return;
-    if (!pageVisible()) { requestRead(); return; }
-    var ticket = ++identityReadGeneration;
+    if (w.__VILDA_HOME_GABINET_PREVIEW__ !== true || !id || id !== patientId()) return;
+    var view = active, ticket = ++identityReadGeneration;
+    keptIdentity = null;
+    if (view?.owner.patientId === id) view.presentation = null;
+    if (!pageVisible() || !current(view)) { requestRead(); return; }
     Promise.resolve().then(function () { return pageVisible() && current(view) ? view.vault.getPatient(id) : null; }).then(function (record) {
       if (pageVisible() && ticket === identityReadGeneration) publishPresentation(view, record);
     }).catch(function () { /* A profile read never substitutes an old visit or changes the active form. */ });
@@ -85,6 +86,36 @@
       var owner = ownerSnapshot();
       return owner && owner.account === kept.account && owner.patientId === id ? Object.assign({}, kept.presentation) : null;
     } catch (_) { return null; }
+  }
+  // Changing panels can hide Start before the first render of the new card.
+  // Read only its identity under the same owner fence. Do not mount the card,
+  // refresh the clinical lists, or resume a suspended/removed document.
+  var hiddenRead = null;
+  function hiddenHome() {
+    return started && w.__VILDA_HOME_GABINET_PREVIEW__ === true && !suspended &&
+      ownsFrameDocument() && ownedFrame.hidden && !shellParent.document.hidden;
+  }
+  async function hiddenIdentity() {
+    if (!hiddenHome()) return;
+    var owner = ownerSnapshot(), vault = w.VildaVault;
+    if (!owner || keptPresentation(owner.patientId) || current(active) && active.presentation) return;
+    var key = JSON.stringify(owner), ticket = identityReadGeneration;
+    if (hiddenRead && hiddenRead.key === key && hiddenRead.ticket === ticket) return;
+    var request = {key:key, ticket:ticket};
+    hiddenRead = request;
+    try {
+      var token = vault.captureSyncOperationSession();
+      var record = await vault.getPatient(owner.patientId);
+      vault.assertSyncOperationSession(token);
+      if (hiddenRead !== request || !hiddenHome() || vault !== w.VildaVault ||
+          ticket !== identityReadGeneration || JSON.stringify(ownerSnapshot()) !== key ||
+          record?.patientId !== owner.patientId) return;
+      var presentation = presentationFrom(record);
+      if (!presentation) return;
+      keptIdentity = {account:owner.account, patientId:owner.patientId, vault:vault, token:token, presentation:presentation};
+      d.dispatchEvent(new w.CustomEvent('vilda:patient-profile-presentation-ready', {detail:{patientId:owner.patientId}}));
+    } catch (_) { /* Remain anonymous until a verified read succeeds. */ }
+    finally { if (hiddenRead === request) hiddenRead = null; }
   }
   function dateLabel(value) {
     if (typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value)) return value.slice(8, 10) + '.' + value.slice(5, 7) + '.' + value.slice(0, 4);
@@ -778,7 +809,10 @@
     renderPreview();
     refreshInline();
   }
-  function schedule() { if (started && !frame && pageVisible()) frame = w.requestAnimationFrame(refresh); }
+  function schedule() {
+    if (started && !frame && pageVisible()) frame = w.requestAnimationFrame(refresh);
+    else if (hiddenHome()) hiddenIdentity();
+  }
   function checkOwner() {
     if (active && !current(active)) clearDecrypted(true);
     schedule();
@@ -794,6 +828,7 @@
     if (frame) { w.cancelAnimationFrame(frame); frame = 0; }
     // Retire in-flight reads without discarding a same-owner draft or dialog.
     readGeneration++; identityReadGeneration++; refreshRequested = true;
+    if (hiddenHome()) hiddenIdentity();
     if (inline?.pending) {
       inline.readInterrupted = true;
       inline.readSeq = (inline.readSeq || 0) + 1;
@@ -861,6 +896,7 @@
     d.addEventListener('vilda:sync-merged', function () { refreshPresentation(patientId()); });
     ['input', 'change'].forEach(function (name) { d.addEventListener(name, checkOwner); });
     d.addEventListener('vilda:patient-load-presentation', checkOwner);
+    d.addEventListener('vilda:home-encounter-changed', hiddenIdentity);
     ['vilda:persist-restored', 'vilda:intake-restore-readiness', 'vilda:dob-restored',
       'vilda:home-encounter-changed'].forEach(function (name) { d.addEventListener(name, schedule); });
     w.addEventListener('storage', storageChanged);

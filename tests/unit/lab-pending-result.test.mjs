@@ -294,6 +294,16 @@ describe('VildaLabPendingResult: znacznik „Zamknij oczekujący wynik” i zamk
     expect(env.strip.getAttribute('role')).toBeNull();
   });
 
+  it('zmiana pacjenta podczas sprawdzania wpisu nie zamyka przypomnienia poprzedniej osoby', async () => {
+    const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
+    vault.getPatientNote.mockImplementationOnce(async () => {
+      env.win.pacjent = 'inna-osoba';
+      return vault.notes[0];
+    });
+    await expect(env.api.commit(znacznik, vault)).resolves.toEqual({ closed: false });
+    expect(vault.completePatientNote).not.toHaveBeenCalled();
+  });
+
   it('wpis odpięty przed zapisem („Odłącz” przy otwartym oknie): zapis niczego nie zamyka', async () => {
     const { env, vault, znacznik } = await zeZnacznikiem(czekajacy('zl-1', 'Kontrola TSH'));
     env.api.detach();
@@ -360,10 +370,10 @@ describe('okno przypięcia i pakiet: wołania modułu oczekującego wyniku (kont
   it('okno przypięcia: znacznik po podglądach oceny i zakresu, zamknięcie dopiero po zapisaniu wyniku', () => {
     expect(pin).toContain('RrPinRange(t,o);var OwChoice=OwPinChoice(t,o);');
     expect(pin).toContain('function(){A(t,e,i,OwChoice)}');
-    const zapis = pin.indexOf('await r.savePatientNote(p),g();');
+    const zapis = pin.indexOf('await r.savePatientNote(p);');
     const zamkniecie = pin.indexOf('if(OwChoice&&a.VildaLabPendingResult&&typeof a.VildaLabPendingResult.commit=="function")try{await a.VildaLabPendingResult.commit(OwChoice,r)}catch{}');
     expect(zapis).toBeGreaterThan(-1);
-    expect(zamkniecie).toBe(zapis + 'await r.savePatientNote(p),g();'.length);
+    expect(pin.slice(zapis, zamkniecie).replace(/\/\/[^\n]*|\s+/g, '')).toBe('awaitr.savePatientNote(p);if(stale())return;g();');
     // Funkcja zapisu zostaje samodzielna (inne testy uruchamiają jej wycinek): bez znacznika działa jak dotąd.
     const funkcja = pin.slice(pin.indexOf('async function A('), pin.indexOf('function I(){'));
     expect(funkcja).not.toMatch(/OwPinChoice|OwPinCommit/);

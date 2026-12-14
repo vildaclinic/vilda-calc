@@ -1,3 +1,4 @@
+import { readFileSync } from 'node:fs';
 import { describe, expect, it } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -117,5 +118,58 @@ describe('native opener sessionStorage tab identity', () => {
 
     expect(child.VildaPersistence.getTabId()).toBe('FICTIONAL-OPENER');
     expect(session.snapshot()).toEqual({ [tabKey]: 'FICTIONAL-OPENER', ...patientKeys });
+  });
+});
+
+// Exercise the actual clear listeners with a controlled gap between window
+// capture, the native clear (which removes the ID), and document bubbling.
+const chrome = readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
+const part = (from, to) => chrome.slice(chrome.indexOf('function ' + from + '('), chrome.indexOf('function ' + to + '('));
+const bind = new Function('r', 'o', part('Cm_clearOwner', 'Cm_clearBlocked')
+  + part('Cm_clearPatientClick', 'Cm_requestPatientClose') + part('jt', 'ye') + ';jt()');
+
+function clearScenario() {
+  const pid = patientKeys.vildaCurrentPatientId;
+  const account = () => ({ isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fictional-account' }) });
+  const panel = () => ({ wlasciciel: () => pid, nieaktualny: () => false });
+  const embedded = { classList: { contains: cls => cls === 'vilda-embedded' } };
+  const button = { id: 'clearAllDataBtn', isConnected: true, clicks: 0, click() { this.clicks++; } };
+  const doc = { documentElement: embedded, getElementById: id => id === button.id ? button : null };
+  const target = { document: doc, VildaVault: account(), VildaPanelPacjent: panel() };
+  const frame = { hidden: true, isConnected: true, contentDocument: doc, contentWindow: target };
+  const ticket = {};
+  const shell = { captureSessionWriter: () => ticket, isSessionWriterCurrent: t => t === ticket };
+  const parent = { document: { querySelectorAll: () => [frame] }, VildaShell: shell, VildaVault: account() };
+  const session = storage(patientKeys);
+  let capture, bubble;
+  const source = { parent, VildaPanelPacjent: panel(), VildaVault: account(), sessionStorage: session,
+    addEventListener(type, fn, early) { if (type === 'click' && early) capture = fn; } };
+  bind(source, { documentElement: embedded, addEventListener(type, fn) { if (type === 'click') bubble = fn; } });
+  const event = { target: { closest: () => ({ id: 'clearAllDataBtn' }) } };
+  capture(event);
+  session.removeItem('vildaCurrentPatientId');
+  return { shell, frame, target, button, deliver: () => bubble(event) };
+}
+
+describe('one clear for the original hidden document in this shell', () => {
+  it('only consumes its own click once', () => {
+    const test = clearScenario();
+    test.deliver();
+    test.deliver();
+    expect(test.button.clicks).toBe(1);
+  });
+
+  it.each([
+    ['document replaced', test => { test.frame.contentDocument = {}; }],
+    ['panel now visible', test => { test.frame.hidden = false; }],
+    ['patient changed', test => { test.target.VildaPanelPacjent.wlasciciel = () => 'fictional-other'; }],
+    ['stale panel', test => { test.target.VildaPanelPacjent.nieaktualny = () => true; }],
+    ['account changed', test => { test.target.VildaVault.getCurrentUser = () => ({ userId: 'fictional-other' }); }],
+    ['source inactive', test => { test.shell.isSessionWriterCurrent = () => false; }],
+  ])('does not deliver after a change to the original scope (%s)', (_, change) => {
+    const test = clearScenario();
+    change(test);
+    test.deliver();
+    expect(test.button.clicks).toBe(0);
   });
 });

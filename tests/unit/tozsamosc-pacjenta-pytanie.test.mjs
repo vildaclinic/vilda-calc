@@ -151,6 +151,17 @@ describe('Kiedy sejf pyta, a kiedy nie', () => {
     expect(r.zapytania[0].dobISO).toBeNull();
     expect(r.zapytania[0].candidates).toHaveLength(2);
   });
+  it('nie przypisuje anonimowego formularza do jedynego imiennika bez decyzji lekarza', async () => {
+    const v = await sejf();
+    const old = await v.savePatient(pacjent({ dobISO: '2017-03-04' }));
+    const r = pytany({ akcja: 'anuluj' });
+    v.setPatientIdentityResolver(r);
+    await expect(v.savePatient(pacjent({ dobISO: null }), {requirePatientChoice:true}))
+      .rejects.toMatchObject({ vildaSaveAborted:true });
+    expect(r.zapytania).toHaveLength(1);
+    expect(r.zapytania[0].candidates).toMatchObject([{patientId:old.patientId}]);
+    expect((await v.getPatient(old.patientId)).snapshotCount).toBe(1);
+  });
 
   it('nie pyta, gdy wołający wskazał pacjenta wprost, wymusił nowego albo wyłączył dopasowanie', async () => {
     const v = await sejf();

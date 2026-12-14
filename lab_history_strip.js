@@ -245,7 +245,6 @@
 
     // ── Kontekst z formularza i sesji ──
     function patientId() {
-      if (w._vildaCurrentPatientId) return String(w._vildaCurrentPatientId);
       try { return w.sessionStorage && w.sessionStorage.getItem(PATIENT_KEY) || null; } catch (_) { return null; }
     }
     function sessionPatient() {
@@ -279,6 +278,8 @@
       var field = el('labValue'), section = el('labResultSection');
       var raw = field ? String(field.value || '').trim() : '';
       if (!raw || !unit || !section || section.classList.contains('is-empty')) return null;
+      var runtime = w.VildaLabConverterRuntime;
+      if (runtime?.captureMeasurement && !runtime.captureMeasurement(patientId())) return null;
       var conv = converter(), value = NaN;
       if (conv && typeof conv.parseNumber === 'function') { try { value = conv.parseNumber(raw); } catch (_) { value = NaN; } }
       return { testKey: testKey, value: raw, valueNum: finite(value) && value >= 0 ? value : null, unit: unit };
@@ -292,6 +293,7 @@
 
     // ── Cykl odczytu ──
     function schedule() {
+      if (state.pid && state.pid !== patientId()) forget();
       if (state.timer) w.clearTimeout(state.timer);
       state.timer = w.setTimeout(function () { state.timer = 0; run(); }, REFRESH_DELAY_MS);
     }
@@ -698,6 +700,7 @@
       ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:patient-loaded', 'vilda:lab-substance-changed'].forEach(function (type) {
         doc.addEventListener(type, schedule);
       });
+      doc.addEventListener('vilda:patient-context-changed', function () { forget(); schedule(); });
       // Notatki zmienione w innej ramce albo karcie przeglądarki: sejf daje tam tylko sygnał bez notatki (onPatientNoteChanged
       // działa w ramce zapisu), więc seria czytana od nowa — tak jak w module przypięcia, żeby przycisk i pasek mówiły to samo.
       var staleNotes = function () { state.noteGen += 1; schedule(); };

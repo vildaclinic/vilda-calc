@@ -110,3 +110,33 @@ test('telefon: Lab dotknięty w trakcie powrotu na Start — nagłówek i piguł
     return value && { patientId: value.patientId, mode: value.mode };
   })).toEqual({ patientId: id, mode: 'new' });
 });
+
+test('telefon po zmianie osoby pokazuje jej imię także wtedy, gdy Start zniknął przed pierwszym odczytem karty', async ({page}) => {
+  const {frame:start, ids} = await prepareGabinet(page);
+  await choosePatient(start, 'Antoni');
+  await expect(page.locator('[data-header-patient-line]').first()).toContainText('Antoni');
+  const menu = start.locator('#vhomeGabinetStart');
+  await start.locator('#vhomeGabinetHeader [data-start]').click();
+  const office = menu.locator('[data-entry="office"]'), search = menu.getByRole('searchbox');
+  await expect(office.or(search).filter({visible:true})).toBeVisible();
+  if (await office.isVisible()) await office.click();
+  await search.fill('Beata');
+  // Leave immediately after the native selection, before Start paints the new card.
+  await start.evaluate(id => {
+    function picked(event) {
+      if (event.detail?.patientId !== id || event.detail.source !== 'pick') return;
+      document.removeEventListener('vilda:patient-loaded', picked);
+      window.parent.setTimeout(() => window.parent.VildaShell.navigate('docpro'), 0);
+    }
+    document.addEventListener('vilda:patient-loaded', picked);
+  }, ids.b);
+  await menu.locator('#vgs-results').getByRole('button', {name:/Beata/}).click();
+  await expect(page).toHaveURL(/#\/docpro$/);
+  const docpro = await shellFrame(page, 'DocPro');
+  await expect(docpro.locator('#firstName')).toHaveValue('Beata');
+  await expect.poll(() => page.evaluate(() => window.VildaShell.getHeaderPatient()?.patientId),
+    {timeout:15000}).toBe(ids.b);
+  await expect(page.locator('#vildaHeaderSaveStatus [data-header-patient-line]')).toContainText('Beata');
+  await expect(page.locator('aside.sidebar-v2 [data-menu-patient-name]')).toContainText('Beata');
+  expect(await page.evaluate(() => window.VildaShell.getCurrentRoute())).toBe('docpro');
+});
