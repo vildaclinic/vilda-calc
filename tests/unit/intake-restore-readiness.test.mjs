@@ -3,6 +3,8 @@ import { parse } from 'acorn';
 import { describe, expect, it, vi } from 'vitest';
 import { appSrc, funkcjaZ, zrodlo } from '../support/silnik-bmi.mjs';
 
+const shellSrc = zrodlo('vilda_shell.js');
+
 const CURRENT = { ageMonths: 156, ageYears: 13, height: 158, weight: 46 };
 const HISTORY = { ageMonths: 120, ageYears: 10, height: 141, weight: 33 };
 const clone = value => JSON.parse(JSON.stringify(value));
@@ -41,7 +43,7 @@ function harness() {
   for (const name of ['vildaHasIntakeCalculationDom', 'vildaGetIntakeRestoreReadiness', 'vildaNotifyIntakeRestoreReadiness',
     'vildaCancelIntakeRestoreCalculation', 'vildaBeginIntakeRestoreCalculation', 'vildaFinishIntakeRestoreCalculation',
     'vildaIntakeRestoreCalculationCommitted', 'vildaRunIntakeCalculationJob', 'vildaFlushPendingIntakeForVisit', 'debouncedIntakeCalc', 'calcEstimatedIntake',
-    'resetIntakeCard', 'vildaBeginGrowthHistoryRestore']) {
+    'resetIntakeCard', 'vildaBeginGrowthHistoryRestore', 'vildaRefreshMainSessionIntake']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
   win.intakeHistory = [clone(CURRENT)];
@@ -210,5 +212,123 @@ describe('actual shared-restore finalizer boundary', () => {
     };
     new Function('window', `return (${finalizerSource()})();`)(win);
     expect(order).toEqual(['begin', 'pair', 'reconcile', 'basic', 'finish', 'persist']);
+  });
+});
+
+// P-SPOZYCIE-SESJA (decyzja właściciela 2026-12-14). B: po zatwierdzonym obliczeniu Start planuje
+// zwykły (nie wymuszony) zapis sesji głównej, gdy jej historia lub kcal/d się różnią. Zapis i jego
+// warunki (aktywny panel, sesja w trakcie odtwarzania) należą do vildaSession.schedule — tu tylko wołanie.
+describe('P-SPOZYCIE-SESJA B: zakończone obliczenie uzupełnia sesję główną', () => {
+  function withSession(saved, { scheduled = true } = {}) {
+    const h = harness();
+    h.win.VildaPersistence = { readMainSession: vi.fn(() => (typeof saved === 'function' ? saved() : clone(saved))) };
+    h.win.vildaSession = { schedule: vi.fn(() => scheduled) };
+    return h;
+  }
+  const savedWith = (history, estKcalPerDay) => ({ version: 1, intake: { pal: '1.6', history, estKcalPerDay } });
+
+  it('plans the ordinary save once when the session still holds the cleared history', () => {
+    const h = withSession(savedWith(null, null));
+    h.win.debouncedIntakeCalc(); h.run();
+    expect(h.win.intakeHistory).toEqual([HISTORY, CURRENT]);
+    expect(h.win.vildaSession.schedule.mock.calls).toEqual([[null]]);
+    expect(h.timers).toHaveLength(1);
+  });
+
+  it('plans it when the session has an older history or another kcal/d', () => {
+    const older = withSession(savedWith([HISTORY], 1900));
+    older.win.debouncedIntakeCalc(); older.run();
+    expect(older.win.vildaSession.schedule).toHaveBeenCalledTimes(1);
+    const kcal = withSession(savedWith([HISTORY, CURRENT], 1850));
+    kcal.win.debouncedIntakeCalc(); kcal.run();
+    expect(kcal.win.vildaSession.schedule).toHaveBeenCalledTimes(1);
+  });
+
+  it('plans nothing when the session already holds this result (state derived from a save is not a change)', () => {
+    const h = withSession(savedWith([HISTORY, CURRENT], 1900));
+    h.win.debouncedIntakeCalc(); h.run();
+    expect(h.win.vildaSession.schedule).not.toHaveBeenCalled();
+  });
+
+  it('plans nothing without a stored session, without the session API, or for an empty result', () => {
+    const none = withSession(null);
+    none.win.debouncedIntakeCalc(); none.run();
+    expect(none.win.VildaPersistence.readMainSession).toHaveBeenCalled();
+    expect(none.win.vildaSession.schedule).not.toHaveBeenCalled();
+    const noApi = harness();
+    noApi.win.debouncedIntakeCalc(); expect(() => noApi.run()).not.toThrow();
+    expect(noApi.win.intakeHistory).toEqual([HISTORY, CURRENT]);
+    const empty = withSession(savedWith([HISTORY, CURRENT], 1900));
+    empty.data.rows = [];
+    empty.win.debouncedIntakeCalc(); empty.run();
+    expect(empty.win.intakeHistory).toBeNull();
+    expect(empty.win.vildaSession.schedule).not.toHaveBeenCalled();
+  });
+
+  it('plans nothing for a calculation that did not commit (inputs changed during render, model failure)', () => {
+    const changed = withSession(savedWith(null, null));
+    changed.data.render = () => { changed.data.generation++; changed.data.render = null; };
+    changed.win.debouncedIntakeCalc(); changed.run();
+    expect(changed.win.vildaSession.schedule).not.toHaveBeenCalled();
+    const failed = withSession(savedWith(null, null));
+    failed.data.throwModel = true;
+    failed.win.debouncedIntakeCalc(); expect(() => failed.run()).toThrow('fictional calculation failure');
+    expect(failed.win.vildaSession.schedule).not.toHaveBeenCalled();
+  });
+
+  it('the visit flush (vildaFlushPendingIntakeForVisit) plans the same save after its commit', () => {
+    const h = withSession(savedWith(null, null));
+    h.win.debouncedIntakeCalc();
+    expect(h.win.vildaFlushPendingIntakeForVisit()).toBe(true);
+    expect(h.win.vildaSession.schedule).toHaveBeenCalledTimes(1);
+    expect(h.timers[0].cancelled).toBe(true);
+  });
+
+  it('reports a session read error to the swallowed-catch log and keeps the result', () => {
+    const h = withSession(() => { throw new Error('fictional read failure'); });
+    h.win.debouncedIntakeCalc(); h.run();
+    expect(h.win.intakeHistory).toEqual([HISTORY, CURRENT]);
+    expect(h.win.vildaSession.schedule).not.toHaveBeenCalled();
+    expect(h.win.vildaLogSwallowedCatch).toHaveBeenCalledWith('app.js', expect.any(Error), { feature: 'intake-main-session-refresh' });
+  });
+});
+
+// P-SPOZYCIE-SESJA A: powłoka przed zapisem panelu oddającego sterowanie kończy jego zaplanowane
+// obliczenie spożycia; dotychczasowe zapisy (vildaPersistFlushNow i saveNow z force) bez zmian.
+describe('P-SPOZYCIE-SESJA A: przejście kończy zaplanowane obliczenie Startu przed zapisem', () => {
+  function shellFlush(win) {
+    const context = vm.createContext({ l: { start: { frame: { contentWindow: win } } } });
+    for (const name of ['Gp_w', 'Gp5_obcy', 'Gp_f']) vm.runInContext(funkcjaZ(shellSrc, name), context, { filename: `vilda_shell.js:${name}` });
+    context.Gp_f('start');
+  }
+  function pane(order, overrides = {}) {
+    return {
+      vildaFlushPendingIntakeForVisit: vi.fn(() => { order.push('intake'); return true; }),
+      vildaPersistFlushNow: vi.fn(options => order.push(['persist', options])),
+      vildaSession: { saveNow: vi.fn(options => order.push(['session', options])) },
+      ...overrides,
+    };
+  }
+
+  it('runs the intake flush first, then the unchanged forced persistence and main-session saves', () => {
+    const order = [];
+    shellFlush(pane(order));
+    expect(order).toEqual(['intake', ['persist', { force: true }], ['session', { force: true }]]);
+  });
+
+  it('still saves when the pane has no intake calculator, the flush fails or the queued calculation cannot finish', () => {
+    for (const intake of [undefined, () => { throw new Error('fictional flush failure'); }, () => false]) {
+      const order = [], win = pane(order);
+      if (intake) win.vildaFlushPendingIntakeForVisit = intake; else delete win.vildaFlushPendingIntakeForVisit;
+      shellFlush(win);
+      expect(order).toEqual([['persist', { force: true }], ['session', { force: true }]]);
+    }
+  });
+
+  it('does not calculate in a pane that already belongs to another patient (stale panel)', () => {
+    const order = [], win = pane(order, { VildaPanelPacjent: { nieaktualny: () => true } });
+    shellFlush(win);
+    expect(win.vildaFlushPendingIntakeForVisit).not.toHaveBeenCalled();
+    expect(order).toEqual([['persist', { force: true }], ['session', { force: true }]]);
   });
 });

@@ -41,8 +41,14 @@ export function rekordyWizyt(owner, patientId) {
 // identyfikatory i stan sejfu przed zapisem.
 // - wariant 'natychmiast': wpis i kliknięcie DocPro w jednym zadaniu przeglądarki,
 //   jak u lekarza, który otwiera DocPro, zanim kalkulator spożycia Startu
-//   (opóźnienie 200 ms) przeliczy historię. Ukryty Start nie odświeża już sesji
-//   głównej, więc warunek błędu zachodzi za każdym razem (na `audyt` 6 z 6).
+//   (opóźnienie 200 ms) przeliczy historię. Przed P-SPOZYCIE-SESJA sesja główna zostawała
+//   wtedy z historią null (warunek błędu za każdym razem, 6 z 6). Od P-SPOZYCIE-SESJA powłoka
+//   kończy obliczenie przed zapisem przy przejściu, więc ten wariant sprawdza całą drogę
+//   lekarza, ale warunku błędu już nie wywołuje.
+// - wariant 'odtworzenie': to samo w chwili, gdy Start liczy spożycie po odtworzeniu stanu
+//   (bariera vildaBeginIntakeRestoreCalculation / vildaFinishIntakeRestoreCalculation, jak po
+//   wczytaniu wizyty). Takiego obliczenia przejście nie kończy (P-SPOZYCIE-SESJA, granica),
+//   więc sesja główna zostaje z historią null — warunek P-DOCPRO-ZAPISZ-ZAMKNIJ.
 // - wariant 'gotowosc': przepis ze zgłoszenia — czekanie na gotowość zapisu przed
 //   przejściem. Wynik na `audyt` zależy od wyścigu z kalkulatorem (w pomiarach
 //   padał od 0 z 3 do 8 z 8 przebiegów); test pilnuje, że poprawka go nie psuje.
@@ -62,19 +68,23 @@ export async function przygotujDocPro(page, { wariant = 'natychmiast' } = {}) {
   const przed = await rekordyWizyt(start, ids.a);
   expect(przed.map(row => row.visitId)).not.toContain(visitId);
   const link = async () => (await visibleChromeMenu(page)).locator('a[href="docpro.html"]');
-  if (wariant === 'natychmiast') {
+  if (wariant === 'natychmiast' || wariant === 'odtworzenie') {
     // Wpis i kliknięcie DocPro w jednym zadaniu przeglądarki.
     const target = await (await link()).elementHandle();
-    await page.evaluate(([element, masa, wzrost]) => {
+    const wSesji = await page.evaluate(([element, masa, wzrost, odtworzenie]) => {
       const pane = [...document.querySelectorAll('iframe.app-pane')].find(el => el.title === 'Start').contentWindow;
+      const token = odtworzenie ? pane.vildaBeginIntakeRestoreCalculation() : null;
       for (const [id, value] of [['weight', masa], ['height', wzrost]]) {
         const field = pane.document.getElementById(id);
         field.value = value;
         field.dispatchEvent(new pane.Event('input', { bubbles: true }));
         field.dispatchEvent(new pane.Event('change', { bubbles: true }));
       }
+      if (odtworzenie) pane.vildaFinishIntakeRestoreCalculation(token);
       element.click();
-    }, [target, MASA, WZROST]);
+      return pane.VildaPersistence.readMainSession()?.intake?.history ?? null;
+    }, [target, MASA, WZROST, wariant === 'odtworzenie']);
+    if (wariant === 'odtworzenie') expect(wSesji, 'warunek P-DOCPRO-ZAPISZ-ZAMKNIJ: sesja główna bez historii spożycia').toBeNull();
   } else {
     expect(wariant).toBe('gotowosc');
     for (const [selector, value] of [['#weight', MASA], ['#height', WZROST]]) {
