@@ -36,18 +36,26 @@ const PLIKI = [
   ['gh_igf_therapy.js', kartaGhWTrybieEdycji],
 ];
 
-// E2E: kontekst przeglądarki (wszystkie strony i ramki, także app.html z DocPro w ramce) dostaje oba pliki w trybie
-// edycji; adres z ?v= i bez. Wywołać przed pierwszą nawigacją. Service worker musi być zablokowany (domyślnie w
-// playwright.config.mjs) — inaczej pliki mogłyby przyjść z precache.
+function wzorzecPliku(plik) {
+  return new RegExp('/' + plik.replace(/\./g, '\\.') + '(?:\\?[^/]*)?$');
+}
+
+// E2E: kontekst przeglądarki (wszystkie strony i ramki, także app.html z DocPro w ramce) albo jedna strona dostaje oba
+// pliki w trybie edycji; adres z ?v= i bez. Wywołać przed nawigacją, której ma dotyczyć (zwykle przed pierwszą).
+// Service worker musi być zablokowany (domyślnie w playwright.config.mjs) — inaczej pliki mogłyby przyjść z precache.
 export async function trybEdycjiGhDocPro(kontekst) {
   for (const [plik, zamien] of PLIKI) {
     const tresc = zamien(fs.readFileSync(path.join(korzen, plik), 'utf8'));
-    const wzorzec = new RegExp('/' + plik.replace(/\./g, '\\.') + '(?:\\?[^/]*)?$');
-    await kontekst.route(wzorzec, (trasa) => trasa.fulfill({
+    await kontekst.route(wzorzecPliku(plik), (trasa) => trasa.fulfill({
       status: 200, contentType: 'text/javascript; charset=utf-8', body: tresc,
       headers: { 'cache-control': 'no-store' },
     }));
   }
+}
+
+// Koniec trybu edycji na stronie albo w kontekście: kolejne wczytania dostają pliki produkcyjne (tylko do odczytu).
+export async function koniecTrybuEdycjiGhDocPro(kontekst) {
+  for (const [plik] of PLIKI) await kontekst.unroute(wzorzecPliku(plik));
 }
 
 // Po teście z ghDocProTrybEdycji: żadna ramka nie może mieć DocPro w trybie tylko do odczytu (monitor z klasą gh-odczyt

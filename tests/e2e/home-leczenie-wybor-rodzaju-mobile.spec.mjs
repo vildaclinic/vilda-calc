@@ -76,7 +76,10 @@ test('telefon: pacjent leczony ma sekcję GH z dzisiejszym panelem bez przewijan
   const section = frame.locator(GH);
   await expect(section).toBeVisible();
   await expect(section.locator('.vilda-kg-karta').getByRole('tab', { name: 'Przegląd', exact: true })).toBeVisible();
-  await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toBeVisible();
+  // 5a (E5 6): bez „Przejdź do DocPro” — sekcja leczonego pacjenta nie ma stopki; dawkę liczy zakładka „Wydanie leku”.
+  await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toHaveCount(0);
+  await expect(section.locator('.vpt-gh-footer')).toHaveCount(0);
+  await expect(section.locator('.vilda-kg-karta').getByRole('tab', { name: 'Wydanie leku', exact: true })).toBeVisible();
   // P-GH-DO-KARTY etap 4a (rata 2): blok „Punkty leczenia” w układzie telefonu (wiersze dwulinijkowe) — w zakładce
   // „Punkty leczenia” karty GH (decyzje właściciela 2026-12-09).
   await section.locator('.vilda-kg-karta').getByRole('tab', { name: 'Punkty leczenia', exact: true }).tap();

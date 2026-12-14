@@ -15,6 +15,10 @@ test.beforeEach(prepareFictionalPlan);
 // Poprawka: pierwszy zapis sesji po wczytaniu rekordu nie scala jej z poprzednią, gdy imię i nazwisko albo data
 // urodzenia się różnią. Dla tej samej osoby scalanie działa jak dotąd (kontrola na końcu pliku).
 //
+// 5a (P-GH-DO-KARTY, E5 9): skok z notatki do punktu GH niczego już nie wczytuje — otwiera Kartę pacjenta. Test docpro
+// sprawdza, że skok zostawia formularz i sesję Celiny bez zmian, a Beatę bez „Wyczyść” wczytuje autouzupełnianiem
+// nazwiska z „Odrzuć dane i wczytaj” (druga droga z opisu wyżej).
+//
 // Dane wyłącznie fikcyjne, własne konto sejfu w efemerycznym profilu przeglądarki.
 test.use({ serviceWorkers: 'block' });
 
@@ -109,7 +113,7 @@ async function zapiszBeate(page) {
   await page.locator('#saveDataBtnSidebar').evaluate((b) => b.click());
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length)).toBe(1);
   const id = await page.evaluate(async () => (await window.VildaVault.listPatients())[0].patientId);
-  // Notatka z punktem GH — daje prawdziwy przycisk „↗ Trend dawki / punkt GH" (wzorzec z skok-gh-rozgloszenie.spec.mjs).
+  // Notatka z punktem GH — daje prawdziwy przycisk skoku, od 5a „↗ Pokaż punkt leczenia” (wzorzec z skok-gh-rozgloszenie.spec.mjs).
   const notatka = await page.evaluate(async (pid) => {
     const w = await window.VildaVault.savePatientNote({
       patientId: pid, title: 'Somatropina', body: 'Dawka kontrolna.', category: 'treatment', ghPointId: 'gh-fikcja-b1',
@@ -122,19 +126,47 @@ async function zapiszBeate(page) {
   return { id, notatka };
 }
 
-/* Prawdziwy skok: arkusz notatki i przycisk „↗ Trend dawki / punkt GH". Przy niezapisanym formularzu okno
-   niezapisanych zmian pyta, co zrobić — lekarz odrzuca dane (jego przycisk zaczyna się od „Odrzuć”). */
+/* Prawdziwy skok: arkusz notatki i przycisk skoku do punktu GH. 5a (P-GH-DO-KARTY, decyzja E5 9): przycisk to
+   „↗ Pokaż punkt leczenia”, a skok nie wczytuje już Beaty do DocPro — otwiera jej Kartę pacjenta na „Leczeniu” (Karta
+   w oknie). Formularz i sesja zostają przy niezapisanej Celinie, bez okna niezapisanych zmian (niczego się nie odrzuca). */
 async function skokDoPunktuGH(page, beata) {
+  const przedSkokiem = { pola: await pola(page), sesja: await sesja(page) };
   await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.id, note: d.notatka }), beata);
-  const przycisk = page.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' });
+  const przycisk = page.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
   await expect(przycisk).toBeVisible();
+  await expect(przycisk).toHaveText('↗ Pokaż punkt leczenia');
   await przycisk.click();
-  const odrzuc = page.getByRole('button', { name: /^Odrzuć/ });
-  try {
-    await odrzuc.first().click({ timeout: 3000 });
-  } catch { /* okna nie było — skok poszedł od razu */ }
-  await expect(page.locator('#firstName'), 'skok wczytał Beatę').toHaveValue('Beata', { timeout: 15000 });
-  await page.waitForTimeout(2500); // zapis sesji na końcu wczytania, prefill, podświetlenie punktu
+  const karta = page.locator('.vilda-auth-card[role="dialog"]')
+    .filter({ has: page.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });
+  await expect(karta, '5a: skok otworzył Kartę pacjenta Beaty').toBeVisible({ timeout: 30_000 });
+  await expect(karta).toContainText('Fikcyjna Beata');
+  await expect(karta.locator('.vilda-patient-tabs .vilda-patient-tab[data-tab="leczenie"]'), 'Karta na „Leczeniu”')
+    .toHaveClass(/\bvilda-patient-tab--active\b/, { timeout: 30_000 });
+  await expect(page.getByRole('button', { name: /^Odrzuć/ }), '5a: skok niczego nie wczytuje — bez okna niezapisanych zmian')
+    .toHaveCount(0);
+  await page.waitForTimeout(2500); // jak dotąd czas na zapis sesji — tu: nic nie zmienia się z opóźnieniem
+  expect(await pola(page), '5a: skok nie zmienia formularza DocPro (nadal Celina)').toEqual(przedSkokiem.pola);
+  expect(await sesja(page), '5a: skok nie zmienia sesji głównej (nadal Celina)').toEqual(przedSkokiem.sesja);
+}
+
+/* Od 5a skok niczego nie wczytuje, więc Beatę bez „Wyczyść” wczytuje druga droga z P-SESJA-OBCA, która na docpro
+   zostaje: autouzupełnianie nazwiska (vilda_auth_ui.js) i „Odrzuć dane i wczytaj” w oknie niezapisanych zmian (to okno
+   nie czyści formularza). Okno „Co chcesz zrobić?” lekarz zamyka bez wyboru (Escape) — wybór zostaje ręczny, jak po
+   dawnym skoku (P-NOTATKI rata 3d); pola wizyty (wiek, masa) są wtedy puste. */
+async function wczytajBeateBezWyczysc(page) {
+  await page.evaluate(() => window.VildaAuthUI.hide()); // lekarz zamyka Kartę i wraca do formularza
+  await expect(page.locator('.vilda-auth-card[role="dialog"]')).toHaveCount(0);
+  await page.locator('#firstName').fill('');
+  await page.locator('#lastName').fill('Fikcyjna');
+  await page.getByRole('option', { name: /Beata/ }).click();
+  const ochrona = page.getByRole('dialog', { name: /Zapisać .* przed wczytaniem/ });
+  await expect(ochrona).toBeVisible();
+  await ochrona.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
+  await expect(page.locator('#firstName'), 'wczytanie Beaty').toHaveValue('Beata', { timeout: 15000 });
+  await expect(page.locator('#vildaLcmNew'), 'modal „Co chcesz zrobić?”').toBeVisible({ timeout: 10000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await page.waitForTimeout(2500); // zapis sesji na końcu wczytania, prefill
 }
 
 test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie — po F5 i „Zapisz” rekord Beaty bez wieku i masy Celiny', async ({ page }) => {
@@ -153,6 +185,8 @@ test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie — po
     .toMatchObject({ imie: 'Celina', wiek: 35, masa: 66 });
 
   await skokDoPunktuGH(page, beata);
+  expect(await wersje(page, beata.id), '5a: skok nie zmienia rekordu Beaty').toEqual(przed);
+  await wczytajBeateBezWyczysc(page);
   const przedF5 = await pola(page);
   expect.soft(await sesja(page), 'sesja Beaty nie niesie wieku ani masy Celiny')
     .toMatchObject({ imie: 'Beata', wiek: przedF5.wiek === '' ? null : Number(przedF5.wiek), masa: przedF5.masa === '' ? null : Number(przedF5.masa) });
@@ -223,7 +257,7 @@ test('kontrola: ponowne wczytanie rekordu TEJ SAMEJ osoby zachowuje w sesji pola
   // docpro nie ma listy potraw; sesja główna Beaty z potrawą (jak po pracy na stronie głównej) po ponownym wczytaniu
   // rekordu Beaty nadal ją ma — scalanie z poprzednią sesją działa dla tej samej osoby. Wczytanie jest tym samym
   // wywołaniem co autouzupełnianie nazwiska w vilda_auth_ui.js: applyLoadedData(payload) + vilda:patient-loaded.
-  // (Skok do punktu GH tej samej osoby niczego nie wczytuje — monitor pomija wczytanie bieżącego pacjenta.)
+  // (Skok do punktu GH niczego nie wczytuje — od 5a otwiera Kartę pacjenta, nie formularz DocPro.)
   test.setTimeout(180_000);
   await otworzDocpro(page);
   const beata = await zapiszBeate(page);

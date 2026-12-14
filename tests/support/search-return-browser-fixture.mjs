@@ -2,7 +2,7 @@ import { expect } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { GLOBAL_QUERY, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from './global-search-fixture.mjs';
-import { trybEdycjiGhDocPro } from './gh-docpro-tryb.mjs';
+import { koniecTrybuEdycjiGhDocPro, trybEdycjiGhDocPro } from './gh-docpro-tryb.mjs';
 
 export const RETURN_TO_SEARCH = '← Wróć do Szukaj';
 export const LONG_QUERY = 'Fikcyjny audyt powrotu';
@@ -104,14 +104,16 @@ export async function searchNote(page, noteId, query) {
 // their single read-only anchor flipped to edit mode, i.e. the same code kept as
 // the 5a rollback path until stage 5b (tests/support/gh-docpro-tryb.mjs). Page
 // route, not context route: a reader page in the same context stays untouched.
+// The switch covers only the DocPro step; Start and Gabinet before and after it
+// run the production (read-only) files, as the app does in stage 5a.
 // Stage 5b removes that path, so this fixture must then move to the patient card.
 export async function actualGhControl(page, created) {
-  await trybEdycjiGhDocPro(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await readyForPatient(page);
   await page.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
   await openPatientOverview(page, created.ids.a);
   await openVisitAnalysis(page, 'restore');
+  await trybEdycjiGhDocPro(page);
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(id => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && window.VildaInit?.isInitialized('app:professional-module') && window.VildaDocproStatePersistence?.isReady()
@@ -143,6 +145,7 @@ export async function actualGhControl(page, created) {
   { patientId: created.ids.a, pointId: point.id });
   expect(note?.id, 'the actual scheduler persisted the linked control').toBeTruthy();
   expect(note.medication.doseUnit).toBe('mg/kg/d');
+  await koniecTrybuEdycjiGhDocPro(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
     && !document.documentElement.classList.contains('vilda-auth-locked'));

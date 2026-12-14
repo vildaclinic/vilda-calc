@@ -142,10 +142,15 @@ test('pacjent bez punktów GH: wybór GH pokazuje sekcję w stanie początkowym;
   await expect(block.locator('.vpt-ghp-tipwrap[data-gh-tip="glowny"] .vpt-ghp-tip')).toContainText(/Włączenie leczenia dodasz w rozpoczętej (lub edytowanej )?wizycie\./);
   // R6 bez linków „Nowa wizyta” / „Edytuj wizytę z …” w notce (decyzja właściciela 2026-12-05: są w nagłówku Gabinetu).
   await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
-  await expect(section).toContainText('Dawkę oblicza się w DocPro.');
+  // 5a (E5 5 i E5 6): bez „Dawkę oblicza się w DocPro.” i „Przejdź do DocPro”. Kalkulator „Dawka i wydanie leku” pacjenta
+  // bez punktów jest tylko w otwartej wizycie — tu, bez wizyty, blok ukryty i pusty; stopka sekcji ma samo „Anuluj”.
+  const wydanie = section.locator('[data-treatment-gh-wydanie]');
+  await expect(wydanie).toHaveAttribute('hidden', '');
+  await expect(wydanie.locator('.vpt-gw')).toBeEmpty();
+  await expect(section).not.toContainText('DocPro');
+  await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toHaveCount(0);
+  await expect(section.locator('.vpt-gh-footer > *')).toHaveText(['Anuluj']);
   await expect(section).toBeFocused();
-  const docpro = section.getByRole('link', { name: 'Przejdź do DocPro' });
-  await expect(docpro).toHaveAttribute('href', 'docpro.html');
   expect(await section.evaluate(node => { const box = node.getBoundingClientRect(); return box.top >= 0 && box.top < innerHeight; })).toBe(true);
   await section.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(frame.locator(GH)).toHaveCount(0);
@@ -165,7 +170,9 @@ test('pacjent leczony: sekcja GH od wejścia z dzisiejszym panelem, pozycja na l
   await expect(panel).toBeVisible();
   await expect(panel.getByRole('tab', { name: 'Przegląd', exact: true })).toHaveAttribute('aria-selected', 'true');
   await expect(panel.locator('.vilda-gh-summary-head')).toBeHidden();
-  await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toHaveAttribute('href', 'docpro.html');
+  // 5a (E5 6): bez „Przejdź do DocPro” — sekcja pacjenta z punktami nie ma stopki (dawkę liczy „Wydanie leku” w Karcie).
+  await expect(section.getByRole('link', { name: 'Przejdź do DocPro' })).toHaveCount(0);
+  await expect(section.locator('.vpt-gh-footer')).toHaveCount(0);
   // Etap 3: blok „Dawka i wydanie leku” zamiast stopki „Dawkę oblicza się w DocPro.” — w zakładce „Wydanie leku” karty GH
   // (decyzje właściciela 2026-12-09, makieta Z1–Z6); moduł bloku wczytuje się przy pokazaniu zakładki.
   await panel.getByRole('tab', { name: 'Wydanie leku', exact: true }).click();
