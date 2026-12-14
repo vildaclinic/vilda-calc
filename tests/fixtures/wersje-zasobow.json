@@ -12,8 +12,8 @@
   "sha256": "a88b9f7e4f42cd1c37279c38873ebf341eb96d08c9370fb451a091632b1130f8"
  },
  "app.js": {
-  "v": 245,
-  "sha256": "469fe8628988998402541f9855bd109dc4990d003ee2210c646b4dabb348092b"
+  "v": 246,
+  "sha256": "997816cd332ea624049b12015546512ea2ea5ed2b8940fe7ffebf8165a6c4014"
  },
  "bisphos_therapy.js": {
   "v": 8,
@@ -2244,8 +2244,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 107,
-  "sha256": "f8b73a0ecaae06be2bc7705fc818667b68477eda59b293c8f570138f77f5a359"
+  "v": 108,
+  "sha256": "c031f468ae0cccb3471fb092bc7632c344df1b21117fa45fcd1eb37dfbb76aff"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,

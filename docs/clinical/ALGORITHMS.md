@@ -37076,6 +37076,8 @@ masa). Po usunięciu punktu Start usuwa jego lustro, a historia odtworzona w Doc
 spełnić, więc odmowa trwała do końca wizyty. Dzieje się tak tylko wtedy, gdy Start zdążył zapisać historię spożycia
 (z lustrami) do sesji głównej, zanim DocPro ją odtworzył; w przeciwnym razie DocPro ma `intake.history: null` i porównania
 nie ma (stąd 1 z 13 przebiegów bez odmowy). Edycja najnowszej wizyty idzie wcześniejszą gałęzią bez tego porównania.
+Od P-SPOZYCIE-SESJA (2026-12-14) sesja główna ma historię Startu także przy szybkim przejściu do DocPro, więc przypadek
+bez odmowy znika poza granicą opisaną w tamtym wpisie.
 Zmiana wieku, wzrostu albo masy punktu nie zmienia lustra na Starcie (ustalenie niżej), więc też nie blokowała.
 
 **Reguła** (komentarze `P-GH-USUNIECIE-SPOZYCIE`):
@@ -37296,6 +37298,9 @@ rekordy bez zmian. Na `audyt`: alert „Formularz zmienił się. Wykonaj tę czy
   zgłoszenia: czekanie na gotowość zapisu na Starcie przed przejściem.
 - `tests/e2e/docpro-zapisz-i-zamknij-mobile.spec.mjs` (1; telefon): wariant „od razu”.
 - Pomocnik `tests/support/docpro-zapisz-i-zamknij.mjs`.
+- Uzupełnienie (P-SPOZYCIE-SESJA, 2026-12-14): od tej zmiany wariant „od razu” nie wywołuje już warunku błędu (sesja
+  główna ma historię Startu już przy przejściu). Kontrolę przejął nowy wariant „odtworzenie” (komputer i telefon): wpis
+  w trakcie obliczenia po odtworzeniu stanu, którego przejście nie kończy. Szczegóły: P-SPOZYCIE-SESJA.
 - Kontrola negatywna (`vilda_data_import_export.js` z `audyt`): wariant „od razu” czerwony 6 z 6 (komputer 3, telefon 3;
   treść alertu w komunikacie porażki). Wariant ze zgłoszenia zależy od wyścigu z kalkulatorem: w kolejnych seriach
   czerwony od 0 z 3 do 8 z 8. Na poprawce: 12 z 12 (4 serie po 3 testy: oba warianty na komputerze i telefon).
@@ -37305,7 +37310,9 @@ rekordy bez zmian. Na `audyt`: alert „Formularz zmienił się. Wykonaj tę czy
 przejdzie do innego panelu przed końcem obliczenia. Ukryty Start nie zapisuje już wtedy sesji głównej. Ten sam wyścig
 opisuje P-GH-USUNIECIE-SPOZYCIE („1 z 13 przebiegów bez odmowy”). Widać go też w warunku wstępnym `gh-docpro-usuniecie-zapis-wizyty.spec.mjs:133` („Start zapisał historię spożycia wizyty do sesji głównej”). Ten krok działa na samym Starcie, przed DocPro, i w jednym przebiegu pod obciążeniem czekał 20 s na próżno. Propozycja do decyzji: Start zapisuje sesję
 główną po zakończeniu obliczenia spożycia, także jako ukryty panel. To zmiana zapisu sesji Startu, więc wymaga
-osobnego zadania.
+osobnego zadania. Wprowadzone osobno jako P-SPOZYCIE-SESJA (2026-12-14), z inną regułą przyjętą
+przez właściciela: przejście kończy zaplanowane obliczenie, a aktywny Start po obliczeniu planuje zapis; ukryty Start
+nadal nie zapisuje.
 
 **Wersje.** `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`; po scaleniu `audyt` `c540882` (#1277, bez zasobów
 wersjonowanych) wersje bez zmian.
@@ -37313,6 +37320,128 @@ wersjonowanych) wersje bez zmian.
 **Akceptacja właściciela** (2026-12-14, PR #1280): „tak, przyjmuję — zdejmij »NIE SCALAĆ«”.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić ustalenie wyżej (osobne zadanie, poza tym PR).
+
+## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW 1.1.759, `app.js` 246, `vilda_shell.js` 107, 2026-12-14)
+
+**Skąd.** Ustalenie z P-DOCPRO-ZAPISZ-ZAMKNIJ (PR #1280) i zlecenie właściciela z 2026-12-14. Reguła przyjęta przez
+właściciela przed zmianą (niżej).
+
+**Objaw.** Powłoka `app.html`, Gabinet (PRO), nowa wizyta na Starcie. Po wpisaniu masy lub wzrostu kalkulator
+„Szacowane spożycie energii” zeruje historię (`window.intakeHistory = null`) i liczy ją od nowa po 200 ms
+(`debouncedIntakeCalc`). Jeśli lekarz przejdzie do DocPro wcześniej, sesja główna (`sessionStorage.vildaMainSessionV1`)
+zostaje z `intake.history: null` aż do zamknięcia karty. Ukryty Start ma już wynik, ale sesji nie odświeża. DocPro
+odtwarza wtedy historię nieaktualną. Ten sam wyścig opisują P-GH-USUNIECIE-SPOZYCIE („1 z 13 przebiegów bez odmowy”)
+i P-DOCPRO-ZAPISZ-ZAMKNIJ. Widać go też w warunku wstępnym `gh-docpro-usuniecie-zapis-wizyty.spec.mjs:133`.
+
+**Przyczyna** (czytelne części `app.js`, `vilda_data_import_export.js` i `vilda_shell.js`; wzorów nie odtwarzano).
+1. Obliczenie (`vildaRunIntakeCalculationJob` → `calcEstimatedIntake` → `vilda_estimated_intake_runtime.js`) ustawia
+   `window.intakeHistory` i `window.intakeEstimatedKcalPerDay`. Niczego nie zapisuje (`didWriteStorage: false`)
+   i nie planuje zapisu sesji.
+2. Sesję główną zapisują tylko zapisy wywołane zdarzeniami:
+   - odłożony zapis po `input`/`change` (`scheduleMainSessionSave`, 300 ms);
+   - wskaźnik stanu zapisu po zdarzeniach zaufanych (`compareStatusAfterPersist` → `saveMainSessionNow`);
+   - zapis przy chowaniu panelu w powłoce (`Gp_f` → `vildaSession.saveNow`);
+   - `pagehide` i `visibilitychange`;
+   - ponowienie „change” 3,2 s po wczytaniu pacjenta (`custom-fixes.js`).
+
+   Każdy z nich bierze `intake.history` z bieżącego `window.intakeHistory`. Jeśli trafi przed końcem obliczenia, zapisuje
+   `null`. Zapis wymuszony kasuje przy tym odłożony zapis po zdarzeniu.
+3. Ukryty panel nie zapisuje celowo. Według P-SESJA-AKTYWNY-AUTOR (decyzja właściciela z 2026-11-06) wspólny stan
+   roboczy publikuje tylko dokument aktywnego panelu. `Sw_source` w `vilda_shell.js` nie daje ukrytej ramce dowodu
+   autorstwa, więc jej `saveMainSessionNow` nic nie zapisuje. To nie błąd. Poprawka tego nie zmienia.
+4. Pomiary na `audyt` (Chromium, Fikcyjna Celina):
+   - wpis i przejście do DocPro w jednym zadaniu przeglądarki: jedyny zapis (`Gp_f`, po 0,26 s) ma `null`; wynik Startu
+     jest gotowy po 0,6 s; przez następne 7 s nic nie zapisuje sesji;
+   - widoczny Start: wskaźnik zapisu zapisał `null` po 0,45 s i po 1,2 s, gdy obliczenie jeszcze czekało; wynik przyszedł
+     po ok. 1,5 s; w 1 z 3 przebiegów sesja została z `null` do końca.
+
+   Wpis zaraz po otwarciu wizyty ratowało przypadkiem ponowienie „change” 3,2 s po wczytaniu. Wpis późniejszy nie ma
+   tej asekuracji.
+
+**Reguła** (decyzja właściciela z 2026-12-14; komentarze `P-SPOZYCIE-SESJA`):
+- **A** (`vilda_shell.js`, `Gp_f`). Przed zapisem panelu, który oddaje sterowanie, powłoka woła w nim
+  `vildaFlushPendingIntakeForVisit()`. Tej samej funkcji DocPro używa przed zapisem wizyty. Zaplanowane obliczenie
+  wykonuje się od razu, więc dotychczasowy wymuszony zapis (`vildaPersistFlushNow` i `vildaSession.saveNow({force:true})`)
+  ma już jego wynik.
+  - Panel nieaktualny (`VildaPanelPacjent.nieaktualny()`) nie liczy.
+  - Brak funkcji (strony bez kalkulatora), błąd albo obliczenie, które się nie domknęło, nie wstrzymują zapisu.
+- **B** (`app.js`, nowa `vildaRefreshMainSessionIntake` na końcu `vildaRunIntakeCalculationJob`). Po zatwierdzonym
+  obliczeniu (`run.committed`) Start planuje zwykły zapis sesji: `vildaSession.schedule`, 300 ms, bez wymuszenia.
+  - Planuje tylko wtedy, gdy istniejąca sesja główna ma inną historię albo inny wynik kcal/d.
+  - Dowód aktywnego panelu jest brany w chwili planowania. Ukryty Start i powrót A → B → A nic więc nie zapisują.
+    W trakcie odtwarzania sesji zapis jest wstrzymany jak dotąd.
+  - Wynik pusty albo wyzerowany niczego nie planuje. Niewymuszony zapis formularza bez danych wyczyściłby sesję.
+- Ukryty Start nadal niczego nie zapisuje. P-SESJA-AKTYWNY-AUTOR bez zmian.
+
+**Ocena ryzyka** (przedstawiona właścicielowi przed zmianą).
+- **Autozapis i pozorne „niezapisane zmiany”** (AGENTS § 5). B zapisuje sesję roboczą, nie rekord pacjenta.
+  Nie zmienia odniesienia zapisu wizyty ani danych wejściowych. Zapisuje tę samą treść, którą dziś zapisuje każde
+  przełączenie panelu po skończonym obliczeniu, tylko wcześniej i tylko przy różnicy. Ten sam wynik nie planuje zapisu.
+- **Kolejność zapisów między ramkami.** A działa przed odtworzeniem sesji w nowym panelu, w tym samym kroku co
+  dotychczasowy zapis przy przejściu. Zapis zaplanowany przez B po obliczeniu z A kasuje wymuszony zapis z tego samego
+  kroku (`saveMainSessionNow` czyści odłożony zapis). B zapisuje tylko z aktywnego panelu.
+- **P-GH-USUNIECIE-SPOZYCIE.** Znika przypadek, w którym DocPro odtwarzał `null`. DocPro dostaje historię z lustrami
+  punktów GH, a tolerancja usuniętych luster (#1201) to obsługuje, tak jak dotąd w pozostałych 12 z 13 przebiegów.
+- **P-GH-EDYCJA-LUSTRO.** Logika bez zmian. DocPro rzadziej odtwarza `null`, co zmniejsza ryzyko pustej historii (N2).
+- **Koszt.** Przy przejściu obliczenie wykonuje się od razu zamiast po 200 ms.
+
+**Granica.** Obliczenia po odtworzeniu stanu (bariera `vildaBeginIntakeRestoreCalculation`, np. zaraz po wczytaniu
+wizyty) A nie kończy: `vildaFlushPendingIntakeForVisit` świadomie je pomija i zwraca `false`. Jeśli lekarz wpisze pomiar
+i przejdzie do DocPro przed końcem takiego obliczenia, sesja główna nadal ma `null`. Tę drogę obsługuje
+P-DOCPRO-ZAPISZ-ZAMKNIJ (DocPro bierze historię z kalkulatora Startu) i pilnuje jej wariant „odtworzenie” testu #1280.
+B uzupełni sesję, jeśli Start pozostanie aktywny.
+
+**Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Format sesji, rekordu i wizyty;
+`vilda_data_import_export.js`, wskaźnik stanu zapisu, strażnik niezapisanych zmian, synchronizacja, sejf i zminifikowany
+kod. Warstwy „Szacowanego spożycia energii” (AGENTS § 5) bez zmian: `calcEstimatedIntake` pozostaje orkiestratorem,
+a zapis planuje kolejka obliczenia. Wygląd się nie zmienia, więc zmiana nie ma makiety.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność sesji roboczej), nie kliniczna w rozumieniu
+AGENTS § 3: nie zmienia wzoru, współczynnika, progu, jednostki, danych ani źródła. Historia spożycia zasila jednak
+„Szacowane spożycie energii” w DocPro i w zapisie wizyty. Po zmianie DocPro odtwarza historię i wynik kcal/d policzone
+przez Start, a nie `null`. Źródło medyczne: nie dotyczy.
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne; pacjentka z P-DOCPRO-ZAPISZ-ZAMKNIJ). Fikcyjna Celina,
+dziewczynka, ur. 2014-06-17, z pomiarem zewnętrznym 12 l. 148,6 cm 37,7 kg.
+- Gabinet → Nowa wizyta → 40,2 kg i 152 cm → w tym samym zadaniu przeglądarki DocPro z menu. Wynik: zapis sesji przy
+  przejściu niesie historię spożycia z wierszem [144 mies., 148,6 cm, 37,7 kg] i wierszem 152 cm/40,2 kg. Historia
+  i `estKcalPerDay` są równe wynikowi kalkulatora Startu. Ukryty Start nie ma zapisów, a po 1,5 s sesja jest bez
+  zmian. Na `audyt` jedyny zapis ma `intake.history: null`.
+- Widoczny Start, wpis po ponowieniu „change” po wczytaniu. Zapis sesji wykonany tuż przed obliczeniem ma `null`, jak
+  zapis wskaźnika stanu zapisu pod obciążeniem. Wynik: w ciągu 10 s sesja ma historię Startu, a zapisy są tylko
+  z aktywnego Startu. Na `audyt` sesja zostaje z `null`.
+
+**Strażnicy.**
+- `tests/e2e/spozycie-sesja-glowna.spec.mjs` (2; komputer) i `tests/e2e/spozycie-sesja-glowna-mobile.spec.mjs`
+  (2; telefon); pomocnik `tests/support/spozycie-sesja-glowna.mjs`. Powłoka, prawdziwe menu, sejf efemeryczny, sieć
+  tylko 127.0.0.1. Rejestrator zapisów sesji w każdej ramce tylko obserwuje. Scenariusz B ustawia wyścig
+  deterministycznie: zapis sesji (ten sam co wskaźnika stanu zapisu) wykonuje się tuż przed obliczeniem.
+- Kontrola negatywna (komputer): na `audyt` oba testy czerwone; bez A czerwony tylko test przejścia; bez B czerwony tylko
+  test widocznego Startu; z poprawką 4 z 4 (2 serie).
+- `tests/unit/intake-restore-readiness.test.mjs` (+10). B: planuje przy `null`, starszej historii i innym kcal/d;
+  nie planuje przy tym samym wyniku, bez sesji, bez API sesji, przy wyniku pustym, przy obliczeniu niezatwierdzonym
+  i przy błędzie modelu; `vildaFlushPendingIntakeForVisit` planuje to samo; błąd odczytu idzie do dziennika
+  przechwyconych błędów. A: kolejność obliczenie → `vildaPersistFlushNow` → `saveNow` (oba z `force`); zapis także
+  bez kalkulatora, po błędzie i po niedomkniętym obliczeniu; panel nieaktualny nie liczy.
+- `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`: nowy wariant „odtworzenie” (komputer i telefon). Od tej zmiany wariant
+  „od razu” nie wywołuje już warunku P-DOCPRO-ZAPISZ-ZAMKNIJ: przechodzi 6 z 6 także bez poprawki #1280. Kontrolę #1280
+  przejmuje więc wariant „odtworzenie”: bez poprawki #1280 czerwony 3 z 3 (alert „Formularz zmienił się”), z nią zielony
+  3 z 3.
+- Testy pokrewne na poprawce: 92 z 92 zielonych na komputerze i telefonie w 28 plikach (m.in. `gh-docpro-*`, w tym `gh-docpro-usuniecie-zapis-wizyty` i `gh-docpro-edycja-lustro-spozycia`, `docpro-zapisz-i-zamknij*`, `docpro-karty-zmiana-pacjenta`, `home-gabinet-gh-punkty-edycja`, `powloka-przelaczanie-paneli`, `powloka-panel-obcy-pacjent`, `powloka-zmiana-pacjenta`, `powloka-punkty-gh-*`, `spozycie-*`, `sesja-bez-cudzych-danych`, `odtworzenie-*`, `gh-edycja-przejscia-paneli`, `home-workspace-intake`, `blokada-powloki`). Jeden test (`powloka-punkty-gh-usuniecie.spec.mjs:189`) wymagał historycznego commitu, którego nie było w płytkim klonie; po jego pobraniu zielony.
+
+**`home-gabinet-gh-punkty-edycja.spec.mjs:334` (nowa wizyta) — inna klasa problemu.** Test działa na `index.html` bez
+powłoki, więc nie ma przejścia panelu. Historia spożycia jest już policzona w chwili kontroli. Listę punktów GH zapisują
+do sesji głównej zapisy odłożone (300 ms, wskaźnik stanu zapisu), a test czyta sesję raz, bez czekania. Hipoteza bez
+odtworzenia: pod obciążeniem odczyt wyprzedza zapis. W próbach 8 z 8 i 5 z 5 (spowolnienie procesora ×1, ×3, ×5)
+zielony na `audyt` i na poprawce. Poprawka go nie dotyczy. Proponowane osobne zadanie: sprawdzenie, czy test powinien
+czekać na zapis.
+
+**Wersje.** `app.js` 245 → 246 (`app.html`, `docpro.html`, `index.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js` według `npm run podbij-wersje`), `vilda_shell.js` 106 → 107; precache append-only; `SW_VERSION` 1.1.758 → 1.1.759 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `5ece6e6`.
+
+**Akceptacja właściciela** (2026-12-14): „tak, przyjmuję regułę A + B — wprowadź poprawkę”.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
+`home-gabinet-gh-punkty-edycja.spec.mjs:334`.
 
 ## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.702, `vilda_shell.js` 104, `vilda_chrome.js` 388, `ios26-ui.js` 50, 2026-12-05)
 
