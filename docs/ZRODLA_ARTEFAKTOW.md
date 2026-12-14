@@ -5803,7 +5803,7 @@ Testy: `tests/e2e/docpro-zapisz-i-zamknij.spec.mjs`, `tests/e2e/docpro-zapisz-i-
 
 Wersje: `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`; po scaleniu `audyt` `c540882` (#1277, bez zasobów wersjonowanych) wersje bez zmian.
 
-## Łatka P-SPOZYCIE-SESJA — sesja główna dostaje wynik obliczenia spożycia przy szybkim przejściu do innego panelu (`app.js` 245 → @APPV@, `vilda_shell.js` 106 → @SHELLV@, SW @SW@, 2026-12-14, decyzja właściciela)
+## Łatka P-SPOZYCIE-SESJA — sesja główna dostaje wynik obliczenia spożycia przy szybkim przejściu do innego panelu (`app.js` 245 → 246, `vilda_shell.js` 106 → 107, SW 1.1.759, 2026-12-14, decyzja właściciela)
 
 Zlecenie właściciela (2026-12-14) po ustaleniu z P-DOCPRO-ZAPISZ-ZAMKNIJ: sesja główna zostawała z
 `intake.history: null`, gdy lekarz przechodził do DocPro przed końcem obliczenia spożycia na Starcie. **Zmiana
@@ -5828,4 +5828,4 @@ komentarz `P-SPOZYCIE-SESJA`.
 Testy: `tests/e2e/spozycie-sesja-glowna*.spec.mjs`, `tests/unit/intake-restore-readiness.test.mjs` (opisy P-SPOZYCIE-SESJA)
 oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
-Wersje: `npm run podbij-wersje` @BAZA@.
+Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.

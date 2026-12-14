@@ -37321,7 +37321,7 @@ wersjonowanych) wersje bez zmian.
 
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić ustalenie wyżej (osobne zadanie, poza tym PR).
 
-## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW @SW@, `app.js` @APPV@, `vilda_shell.js` @SHELLV@, 2026-12-14)
+## Start: sesja główna dostaje wynik obliczenia spożycia także przy szybkim przejściu do innego panelu (P-SPOZYCIE-SESJA, SW 1.1.759, `app.js` 246, `vilda_shell.js` 107, 2026-12-14)
 
 **Skąd.** Ustalenie z P-DOCPRO-ZAPISZ-ZAMKNIJ (PR #1280) i zlecenie właściciela z 2026-12-14. Reguła przyjęta przez
 właściciela przed zmianą (niżej).
@@ -37427,7 +37427,7 @@ dziewczynka, ur. 2014-06-17, z pomiarem zewnętrznym 12 l. 148,6 cm 37,7 kg.
   „od razu” nie wywołuje już warunku P-DOCPRO-ZAPISZ-ZAMKNIJ: przechodzi 6 z 6 także bez poprawki #1280. Kontrolę #1280
   przejmuje więc wariant „odtworzenie”: bez poprawki #1280 czerwony 3 z 3 (alert „Formularz zmienił się”), z nią zielony
   3 z 3.
-- Testy pokrewne na poprawce: @POKREWNE@
+- Testy pokrewne na poprawce: 92 z 92 zielonych na komputerze i telefonie w 28 plikach (m.in. `gh-docpro-*`, w tym `gh-docpro-usuniecie-zapis-wizyty` i `gh-docpro-edycja-lustro-spozycia`, `docpro-zapisz-i-zamknij*`, `docpro-karty-zmiana-pacjenta`, `home-gabinet-gh-punkty-edycja`, `powloka-przelaczanie-paneli`, `powloka-panel-obcy-pacjent`, `powloka-zmiana-pacjenta`, `powloka-punkty-gh-*`, `spozycie-*`, `sesja-bez-cudzych-danych`, `odtworzenie-*`, `gh-edycja-przejscia-paneli`, `home-workspace-intake`, `blokada-powloki`). Jeden test (`powloka-punkty-gh-usuniecie.spec.mjs:189`) wymagał historycznego commitu, którego nie było w płytkim klonie; po jego pobraniu zielony.
 
 **`home-gabinet-gh-punkty-edycja.spec.mjs:334` (nowa wizyta) — inna klasa problemu.** Test działa na `index.html` bez
 powłoki, więc nie ma przejścia panelu. Historia spożycia jest już policzona w chwili kontroli. Listę punktów GH zapisują
@@ -37436,7 +37436,7 @@ odtworzenia: pod obciążeniem odczyt wyprzedza zapis. W próbach 8 z 8 i 5 z 5 
 zielony na `audyt` i na poprawce. Poprawka go nie dotyczy. Proponowane osobne zadanie: sprawdzenie, czy test powinien
 czekać na zapis.
 
-**Wersje.** @WERSJE@
+**Wersje.** `app.js` 245 → 246 (`app.html`, `docpro.html`, `index.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js` według `npm run podbij-wersje`), `vilda_shell.js` 106 → 107; precache append-only; `SW_VERSION` 1.1.758 → 1.1.759 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `5ece6e6`.
 
 **Akceptacja właściciela** (2026-12-14): „tak, przyjmuję regułę A + B — wprowadź poprawkę”.
 
