@@ -5841,7 +5841,7 @@ oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
 Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
 
-## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.762, 2026-12-14, decyzja właściciela)
+## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.763, 2026-12-14, decyzja właściciela)
 
 Decyzja właściciela (2026-12-14): „ZW 1–2 według rekomendacji”. **Zmiana kliniczna: NIE.** Przyczyna, reguła, skutki
 i testy: `docs/clinical/ALGORITHMS.md`, P-ZAKONCZ-WIZYTE-ODCISK. Zmiana wprost w czytelnym obszarze artefaktu, bez
@@ -5855,4 +5855,4 @@ ponownej minifikacji; wstawienie ma komentarz `P-ZAKONCZ-WIZYTE-ODCISK`.
 
 Testy: `tests/e2e/home-gabinet-zakoncz-wizyte-odcisk.spec.mjs`.
 
-Wersje: `npm run podbij-wersje` względem `audyt` `5f02c9a`: `vilda_data_import_export.js` 147, SW 1.1.761 → 1.1.762.
+Wersje: `npm run podbij-wersje` względem `audyt` `8942efe` (po #1284): `vilda_data_import_export.js` 147, SW 1.1.762 → 1.1.763.

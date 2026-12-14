@@ -37454,7 +37454,7 @@ czekać na zapis.
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
 `home-gabinet-gh-punkty-edycja.spec.mjs:334`.
 
-## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.762, `vilda_data_import_export.js` 147, 2026-12-14)
+## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
 
 **Skąd.** Czerwone CI PR #1276 (etap 5a, odłamek E2E 2/3: `home-gabinet-overview.spec.mjs` „saved Gabinet measurements
 keep Growth…”, po „Zakończ wizytę” nie ma „Nowa wizyta”). Błąd istniał na `audyt` wcześniej: odtworzony lokalnie przy
