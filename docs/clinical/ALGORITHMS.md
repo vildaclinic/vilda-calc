@@ -37636,6 +37636,8 @@ Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę”
 
 **Testy.** Nowy `tests/e2e/okienko-pacjenta-tozsamosc-mobile.spec.mjs` (projekt telefonu; Start bez powłoki i powłoka). Zamiast czytnika zapisów Klirensu wstrzymuje produkcyjny odczyt karty (`VildaHomePatientData.read`, opakowany bez zmiany wywołania), więc obejmuje każdą przyczynę spóźnionej tożsamości. Sprawdza gotową wizytę „Tylko odczyt” i `getHeaderPatient() === null`, dotyka pigułki (okienko ogólne z „Otwórz Kartę pacjenta”), zwalnia odczyt i oczekuje pigułki z pacjentem („Antoni F. · … l.” / „Tylko odczyt”), okienka „Pacjent i wizyta” z działaniami `start`, `edit`, `documents`, `close`, fokusem na „Nowa wizyta” i w granicach ekranu. „Edytuj wizytę z …” z tego okienka otwiera edycję.
 
+**Decyzja właściciela (2026-12-14).** Test zostaje jako zabezpieczenie obok `okienko-pacjenta-po-otwarciu-mobile` z #1278.
+
 **Wersje.** Bez zmian (`vilda_chrome.js` 413, SW 1.1.757).
 
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
