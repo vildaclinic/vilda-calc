@@ -50256,7 +50256,7 @@ z DocPro: pierwszy wpis to Kontynuacja, potem Włączenie i wcześniejsze punkty
 | pacjent bez punktów | opis „Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.”, jeden przycisk „Włącz leczenie z tej wizyty” | opis „Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.”; pod nim „Włącz leczenie z tej wizyty” i drugorzędny „Kontynuuj leczenie z tej wizyty” (ten sam stan i powód w dymku; telefon — jeden pod drugim) |
 | okno z „Kontynuuj leczenie z tej wizyty” | — | „pierwszy punkt kursu”, tytuł „Kontynuacja leczenia”, podpowiedź (opis okna) „Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.”, pomiar tej wizyty, zakres programu jak przy Włączeniu, „Zapisz Kontynuację”; „Anuluj” — fokus wraca na „Kontynuuj leczenie z tej wizyty” |
 | lista, bieżący kurs (`ghKursy`) bez Włączenia, przy „Dodaj punkt wsteczny” | — | nad tabelą linia „Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.” (bez niej w Karcie w oknie i poza otwartą wizytą) |
-| „Dodaj punkt wsteczny”, „Edytuj”, „Usuń punkt”, reguły kursów (`VildaGhPunkty.sprawdzRodzaj`, `sprawdzZmiane`) | — | bez zmian: przy kursie bez Włączenia okno wsteczne domyślnie „Włączenie leczenia”; jedno Włączenie w kursie; „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane; Kontynuacja wsteczna sprzed Włączenia przyjmowana (ograniczenie (13) z 2026-12-04) |
+| „Dodaj punkt wsteczny”, „Edytuj”, „Usuń punkt”, reguły kursów (`VildaGhPunkty.sprawdzRodzaj`, `sprawdzZmiane`) | — | bez zmian: przy kursie bez Włączenia okno wsteczne domyślnie „Włączenie leczenia” (od 5a wyjątek: okno otwarte ze Startu z pomiarem w trakcie kursu — „Kontynuacja leczenia”; w pozostałych przypadkach (np. pomiar sprzed kursu) — dalej „Włączenie leczenia”; P-GH-DO-KARTY-5A, poprawka B, 5A13 1); jedno Włączenie w kursie; „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane; Kontynuacja wsteczna sprzed Włączenia przyjmowana (ograniczenie (13) z 2026-12-04) |
 
 Żaden punkt nie zmienia rodzaju sam. Wskaźniki karty GH liczą się jak dotąd: przy kursie bez Włączenia „Czas od 1.
 punktu” (od pierwszego punktu), po dopisaniu Włączenia — „Czas leczenia” od Włączenia. DocPro bez zmian do etapu 5.
@@ -50706,8 +50706,10 @@ przerwane albo prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia”
 (2026-12-13) pytanie brzmi „Przed obecnym leczeniem był osobny kurs, zakończony przerwą?”, bo leczenie w innym ośrodku
 bez przerwy dopisuje się zwykłym punktem wstecznym (Włączenie), a nie wcześniejszym kursem. KC6 2: odnośnika nie ma,
 dopóki obecne leczenie nie ma Włączenia (`widocznoscOdnosnika`: atrybut `hidden` według `obecneLeczenie(o.lista)`) —
-okno i tak domyślnie proponuje Włączenie, a linia „Kurs bez „Włączenia leczenia”…” mówi, co zrobić; odnośnik wraca po
-dopisaniu Włączenia, także po „Zapisz i dodaj kolejny”, który okna nie przebudowuje (`poZapisieKolejnego`). Bez trzeciego
+okno i tak domyślnie proponuje Włączenie (od 5a wyjątek: okno otwarte ze Startu z pomiarem w trakcie kursu proponuje
+Kontynuację, a w pozostałych przypadkach (np. z pomiarem sprzed kursu) dalej Włączenie — P-GH-DO-KARTY-5A, poprawka B,
+5A13 1), a linia „Kurs bez „Włączenia leczenia”…” mówi, co zrobić; odnośnik wraca po dopisaniu Włączenia, także po
+„Zapisz i dodaj kolejny”, który okna nie przebudowuje (`poZapisieKolejnego`). Bez trzeciego
 przycisku w „Punktach leczenia”. Na telefonie odnośnik stoi w jednym wierszu z „+ Wynik IGF-1” jako „+ Wcześniejszy
 kurs” (pełna nazwa w `aria-label`), żeby treść arkusza okna punktu wstecznego się nie przewijała (R12). Karta w oknie, „Tylko odczyt” i DocPro — bez zmian. Okno otwiera się po zamknięciu
 okna punktu wstecznego (z pytaniem o niezapisane zmiany, jak przy innych oknach); „Zamknij” oddaje fokus na „Dodaj punkt
@@ -51073,7 +51075,8 @@ po „Zapisz punkt” odmowę i sam musiał przestawić rodzaj.
   kursów — ta sama funkcja co w oknie „Dodaj punkt z tej wizyty”: `rodzajeKroku1(lista, wiek).domyslny`
   (`VildaGhPunkty.sprawdzRodzaj` w wieku pomiaru; Kontynuacja, gdy przechodzi, inaczej rodzaj proponowany przez API, gdy
   przechodzi, inaczej Włączenie albo Zakończenie). W trakcie kursu — „Kontynuacja leczenia”, po Zakończeniu — „Włączenie
-  leczenia” (wznowienie). Miejsce: `domyslneWstecznego(lista, pomiar)` ← `wartosciWstecznego` ← `otworzZmiane` (tylko
+  leczenia” (wznowienie); tylko w tych dwóch przypadkach (stan po przeglądzie — akapit „Poprawka B — po przeglądzie”
+  niżej). Miejsce: `domyslneWstecznego(lista, pomiar)` ← `wartosciWstecznego` ← `otworzZmiane` (tylko
   tryb „wsteczny” z pomiarem z `otworzWsteczny`); wiek z pól okna jak przy zapisie (`pomiarZPol`).
 - Warunki: lista rodzajów okna (`rodzajeWsteczne`) i sprawdzenie przy zapisie („Rodzaj sprawdzany według wieku punktu”) bez
   zmian. Rodzaj z wieku pomiaru tylko wtedy, gdy jest aktywny na liście okna; gdy reguła nie daje rodzaju w tym wieku
@@ -51081,11 +51084,12 @@ po „Zapisz punkt” odmowę i sam musiał przestawić rodzaj.
   pomiaru. Rodzaj liczy się raz, przy otwarciu okna: nie zmienia się sam, gdy lekarz potem poprawi wiek w oknie albo
   wybierze inny pomiar z „Wybierz z historii pomiarów” (5A13 2) — reguła kursów sprawdza go przy zapisie, jak dotąd.
   Bez pomiaru ze Startu (zwykły „Dodaj punkt wsteczny”, „Zapisz i dodaj kolejny”, okno „Dodaj wcześniejszy kurs leczenia”)
-  — bez zmian. Przypadki brzegowe — dokładnie to, co `rodzajeKroku1` daje dla tego wieku: pomiar przed Włączeniem
-  pierwszego kursu i pomiar w trakcie wcześniejszego, zakończonego kursu — Kontynuacja; kurs bez Włączenia (dane dawne) —
-  Kontynuacja, jak „Kontynuuj leczenie z tej wizyty” (bez pomiaru okno dalej proponuje Włączenie); kurs 2 bez Włączenia
-  po Zakończeniu, pomiar za jego ostatnim punktem — Zakończenie (jedyny rodzaj, który reguła kursów tam przyjmuje).
-  Osobny commit w PR 5a (5A13 14).
+  — bez zmian. Przypadki brzegowe (stan po przeglądzie): pomiar w trakcie wcześniejszego, zakończonego kursu —
+  Kontynuacja; kurs bez Włączenia (dane dawne), pomiar w trakcie kursu — Kontynuacja, jak „Kontynuuj leczenie z tej
+  wizyty” (bez pomiaru okno dalej proponuje Włączenie); pomiar przed pierwszym kursem — rodzaj jak bez pomiaru (według
+  obecnego kursu: z Włączeniem — Kontynuacja; bez Włączenia — Włączenie, L 5); kurs 2 bez Włączenia po Zakończeniu, pomiar za jego
+  ostatnim punktem — rodzaj jak bez pomiaru (Włączenie z odmową przy zapisie), nie Zakończenie. Osobny commit w PR 5a
+  (5A13 14).
 - Przykład (dane fikcyjne, plansza 5A9): Włączenie 7 l. 6 mies., Kontynuacja 8 l. 6 mies., Zakończenie 9 l. 6 mies.;
   wiersz Startu 10 l. 0 mies., 141 cm, 33 kg → „Dodaj punkt GH w Karcie pacjenta” → okno od razu z „Włączeniem leczenia”
   (lista: Włączenie, Kontynuacja, Zakończenie nieaktywne — jak dotąd), dawka 0,9 mg/d → „Zapisano punkt „Włączenie
@@ -51101,6 +51105,46 @@ po „Zapisz punkt” odmowę i sam musiał przestawić rodzaj.
   bez zmiany w `vilda_gh_punkty_karta.js` padają 3 z 5 nowych testów jednostkowych (dwa pozostałe pilnują, że w kursie
   i bez odpowiedzi reguły zostaje dzisiejszy rodzaj) i wszystkie 5 E2E; przeliczanie rodzaju przy zmianie wieku w oknie
   (mutacja) — pada E2E „… 1–2 …”.
+
+**Poprawka B — po przeglądzie (5A13 1; L 5).** Przegląd poprawki B wykazał, że okno ze Startu brało rodzaj
+`rodzajeKroku1(lista, wiek).domyslny` w każdym wieku, a nie tylko w dwóch przypadkach z decyzji 5A13 1. Dwa skutki spoza
+decyzji: (1) kurs bez Włączenia (dane dawne), pomiar sprzed pierwszego punktu kursu („Włączenie sprzed lat”, L 4–5) —
+okno proponowało „Kontynuację leczenia” zamiast „Włączenia leczenia” z L 5; zapis domyślnego rodzaju dopisywał kolejną
+Kontynuację, kurs zostawał bez Włączenia, a linia „Kurs bez „Włączenia leczenia”…” nie znikała; (2) kurs 2 bez Włączenia
+po Zakończeniu, pomiar za jego ostatnim punktem — okno proponowało „Zakończenie leczenia”, którego zapis przechodził bez
+komunikatu, więc jedno „Zapisz punkt” kończyło kurs.
+- Zasada (5A13 1, dosłownie): rodzaj z wieku pomiaru ze Startu tylko wtedy, gdy reguła kursów daje w tym wieku
+  „Kontynuację leczenia”, a pomiar jest w trakcie kursu, albo „Włączenie leczenia”, a pomiar jest po Zakończeniu (poza
+  kursem). W pozostałych przypadkach — rodzaj jak bez pomiaru ze Startu (`rodzajeWsteczne`, tj. jak przed poprawką B).
+  Miejsce: `miejsceWKursach(lista, wiek)` ← `domyslneWstecznego`.
+- Warunki: „w trakcie kursu” — wiek od pierwszego punktu kursu (`ghKursy`: `a`) do jego Zakończenia (`b`) włącznie,
+  w kursie otwartym także po ostatnim punkcie; „po Zakończeniu” — wiek późniejszy niż Zakończenie któregoś kursu i poza
+  każdym kursem (wznowienie, także przed pierwszym punktem kolejnego kursu bez Włączenia); „przed kursem” — wiek przed
+  pierwszym punktem pierwszego kursu. Rodzaj z reguły, który nie jest jednym z dwóch rodzajów decyzji (Zakończenie), albo
+  odpowiedź reguły poza jej przypadkiem — rodzaj jak bez pomiaru; sprawdzenie przy zapisie bez zmian, więc tam, gdzie
+  rodzaj bez pomiaru nie przechodzi (kurs 2 bez Włączenia za ostatnim punktem), lekarz dostaje dotychczasową odmowę
+  z drogą naprawy. Pomiar przed pierwszym kursem — rodzaj według obecnego (ostatniego) kursu, jak bez pomiaru: obecny kurs
+  z Włączeniem — Kontynuacja (tak samo jak w B); obecny kurs bez Włączenia — Włączenie, także gdy pierwszy kurs ma
+  Włączenie (wtedy zapis dostaje odmowę jak przed B, a w B okno proponowało Kontynuację sprzed Włączenia, przyjmowaną
+  z ograniczeniem (13)). Wszystkie przypadki poza dwoma z decyzji 5A13 1 zostają jak przed B do decyzji właściciela.
+  Rodzaj nadal liczy się raz, przy otwarciu okna (5A13 2); bez pomiaru ze Startu — bez zmian.
+- Przykład (dane fikcyjne): Kontynuacje 8 l. 0 mies. i 8 l. 6 mies. (kurs bez Włączenia). Wiersz Startu 9 l. 0 mies. (128,6 cm,
+  29,1 kg) → okno z „Kontynuacją leczenia” (w trakcie kursu, 5A13 1). Wiersz 7 l. 0 mies. (117 cm, 22 kg) → okno
+  z „Włączeniem leczenia” (przed poprawką po przeglądzie: Kontynuacja), dawka 0,9 mg/d → „Zapisano punkt „Włączenie
+  leczenia” (7 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.”, linia „Kurs bez „Włączenia leczenia”…” znika. Drugi
+  przykład: Kontynuacja 6 l. 0 mies., Zakończenie 7 l. 0 mies., Kontynuacje 8 l. 0 mies. i 9 l. 0 mies.; wiersz 10 l. 0 mies.
+  (136 cm, 30 kg) → okno z „Włączeniem leczenia” (przed poprawką po przeglądzie: Zakończenie), „Zapisz punkt” → odmowa
+  „„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.”, lista bez zmian.
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „przypadki brzegowe (po przeglądzie) …” (kurs bez Włączenia: wiek
+  w kursie — Kontynuacja, cztery wieki sprzed kursu — Włączenie, którego zapis usuwa stan „kurs bez Włączenia”; kurs 2 bez
+  Włączenia: Włączenie z odmową zamiast Zakończenia; pierwszy kurs z Włączeniem, obecny bez — pomiar sprzed obu: Włączenie
+  z odmową jak przed B) i „jedna reguła … tylko w przypadkach 5A13 1 …” (każdy wiek
+  48–132 mies. na dziewięciu listach, wyrocznia z `VildaTrajectoryAnalysis.ghKursy`; Zakończenie nigdy rodzajem z pomiaru);
+  `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „poprawka B po przeglądzie (5A13 1, L 5): kurs bez Włączenia …” i „poprawka B
+  po przeglądzie (5A13 1): kurs 2 bez Włączenia po Zakończeniu …” (komputer i telefon 390 px). Ablacja: kod sprzed
+  poprawki po przeglądzie — padają oba testy jednostkowe i wszystkie 4 nowe E2E (okno z „Kontynuacją” przy 7 l. 0 mies.
+  i z „Zakończeniem” przy 10 l. 0 mies.); mutacja „Zakończenie z reguły przyjmowane” albo „Kontynuacja także przed
+  kursem” — padają oba testy jednostkowe.
 
 **Poprawka 15 — skok z notatki do punktu w Karcie bez Gabinetu: „Analiza” ze wskazaniem punktu (5A14 15, plansza
 5A14).** Usterka 5a: na stronie otwartej osobno, poza powłoką aplikacji (`docpro.html`, `notatki.html` albo

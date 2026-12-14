@@ -1646,22 +1646,39 @@
     return biezacy((i >= 0 ? kurs.slice(0, i) : []).concat([edytowany])).program || dotad;
   }
 
+  // Poprawka B po przeglądzie (5A13 1): miejsce wieku (miesiące) względem kursów reguły kursów (ghKursy: a — wiek pierwszego
+  // punktu kursu, b — wiek Zakończenia albo null): 'kurs' — w trakcie kursu (od pierwszego punktu do Zakończenia; kurs
+  // otwarty — także po ostatnim punkcie); 'poZakonczeniu' — po Zakończeniu któregoś kursu, poza kursem; null — przed
+  // pierwszym kursem albo bez kursów (moduł kursów niedostępny — też null, rodzaj jak bez pomiaru).
+  function miejsceWKursach(L, wiek) {
+    var G = zal().G, kursy;
+    try { kursy = G && typeof G.ghKursy === 'function' ? G.ghKursy(L) : []; } catch (e) { kursy = []; }
+    if (!Array.isArray(kursy)) return null;
+    if (kursy.some(function (k) { return wiek >= k.a && (k.b == null || wiek <= k.b); })) return 'kurs';
+    return kursy.some(function (k) { return k.b != null && wiek > k.b; }) ? 'poZakonczeniu' : null;
+  }
+
   // Wartości domyślne okna punktu wstecznego: rodzaj — rodzajeWsteczne; program i preparat — bieżące kursu jak w DocPro
   // (programPozaEdycji; program spoza danych → pierwszy program danych; lek spoza programu → preparat domyślny programu,
   // inaczej pierwszy); dawka — pusta (decyzja właściciela P-3, DECYZJE.dawkaWstecznegoPusta), także po „Zapisz i dodaj kolejny”.
   // 5a, poprawka B (decyzja właściciela 5A13 1, plansza 5A9): pomiar — pola okna z pomiarem wiersza Startu („Dodaj punkt GH
   // w Karcie pacjenta”, polaPomiaru); wtedy rodzaj domyślny wynika z wieku TEGO pomiaru według reguły kursów — ta sama
-  // funkcja co w oknie „Dodaj punkt z tej wizyty” (rodzajeKroku1(lista, wiek).domyslny: w trakcie kursu Kontynuacja, po
-  // Zakończeniu Włączenie). Gdy reguła nie daje rodzaju w tym wieku (wiek nieczytelny, przerwa między kursami) albo rodzaj
-  // jest nieaktywny na liście okna (rodzajeWsteczne) — rodzaj jak bez pomiaru. Lista rodzajów i sprawdzenie przy zapisie bez
-  // zmian; rodzaj liczy się raz, przy otwarciu okna — późniejsza zmiana wieku albo pomiaru w oknie go nie zmienia (5A13 2).
+  // funkcja co w oknie „Dodaj punkt z tej wizyty” (rodzajeKroku1(lista, wiek).domyslny), ale tylko w dwóch przypadkach
+  // z decyzji (poprawka B po przeglądzie, miejsceWKursach): w trakcie kursu Kontynuacja, po Zakończeniu (poza kursem)
+  // Włączenie. W pozostałych — pomiar przed pierwszym kursem (np. kurs bez Włączenia, „Włączenie sprzed lat”: L 5), reguła
+  // dająca w tym wieku tylko Zakończenie, przerwa między kursami, wiek nieczytelny — albo gdy rodzaj jest nieaktywny na liście
+  // okna (rodzajeWsteczne) — rodzaj jak bez pomiaru, czyli jak przed poprawką B (te przypadki decyzja 5A13 1 pomija; czekają
+  // na decyzję właściciela). Lista rodzajów i sprawdzenie przy zapisie bez zmian; rodzaj liczy się raz, przy otwarciu okna —
+  // późniejsza zmiana wieku albo pomiaru w oknie go nie zmienia (5A13 2).
   function domyslneWstecznego(lista, pomiar) {
     var z = zal(), L = obiekty(lista), P = z.D && Array.isArray(z.D.programy) ? z.D.programy : [];
     var rw = rodzajeWsteczne(L), typ = rw.domyslny, b = programPozaEdycji(L);
     if (Object(pomiar) === pomiar) {
       var wiek = pomiarZPol(pomiar).wiekMies;
       var wgWiekuPomiaru = wiek > 0 ? rodzajeKroku1(L, wiek).domyslny : null;
-      if (wgWiekuPomiaru && rw[wgWiekuPomiaru] && rw[wgWiekuPomiaru].ok) typ = wgWiekuPomiaru;
+      var miejsce = wgWiekuPomiaru ? miejsceWKursach(L, wiek) : null;
+      var zDecyzji = (wgWiekuPomiaru === 'continue' && miejsce === 'kurs') || (wgWiekuPomiaru === 'start' && miejsce === 'poZakonczeniu');
+      if (zDecyzji && rw[wgWiekuPomiaru] && rw[wgWiekuPomiaru].ok) typ = wgWiekuPomiaru;
     }
     var prog = P.some(function (x) { return x.kod === b.program; }) ? b.program : (P[0] ? P[0].kod : '');
     var dane = P.filter(function (x) { return x.kod === prog; })[0] || null, leki = z.Z.preparatyProgramu(z.D, prog);
@@ -4717,8 +4734,9 @@
   }
   // Odnośnik w oknie „Dodaj punkt wsteczny” (makieta K5-5, pytanie KC6 3: „Przed obecnym leczeniem był osobny kurs,
   // zakończony przerwą? Dodaj wcześniejszy kurs leczenia”) — tylko otwarta wizyta w Gabinecie (K5 9). KC6 2: bez odnośnika,
-  // dopóki obecne leczenie nie ma Włączenia (L 1–12) — wtedy okno i tak domyślnie proponuje Włączenie (bez pomiaru ze Startu;
-  // z nim rodzaj według wieku pomiaru — poprawka B, 5A13 1), a wcześniejszy kurs
+  // dopóki obecne leczenie nie ma Włączenia (L 1–12) — wtedy okno i tak domyślnie proponuje Włączenie (z pomiarem ze Startu
+  // w trakcie kursu — Kontynuacja: poprawka B, 5A13 1; pomiar sprzed kursu albo reguła dająca tylko Zakończenie — dalej
+  // Włączenie), a wcześniejszy kurs
   // dostałby odmowę (KC6 1); odnośnik wraca po dopisaniu Włączenia — także po „Zapisz i dodaj kolejny”, który okna nie
   // przebudowuje (poZapisieKolejnego → widocznoscOdnosnika).
   // Linia z odnośnikiem pod podpowiedzią okna punktu wstecznego — własna klasa (nie .vpt-ghp-hint): podpowiedzi okna znikają
@@ -7441,7 +7459,7 @@
     },
     // 5a (decyzja E5 8): otwórz „Dodaj punkt wsteczny” z pomiarem { lata, miesiace, wzrost, masa, wiekKostny } (napisy z pól
     // wiersza historii pomiarów na Starcie). Resztę (rodzaj, program, preparat, dawka) lekarz wybiera w oknie; rodzaj
-    // domyślny — według wieku tego pomiaru (poprawka B, 5A13 1: domyslneWstecznego).
+    // domyślny — według wieku tego pomiaru w trakcie kursu albo po Zakończeniu (poprawka B, 5A13 1: domyslneWstecznego).
     // 5a, poprawka D (decyzje właściciela 5A13 4 i 8): zrodlo — { wiersz, visitId } ze Startu (kliknięty wiersz karty
     // „Zaawansowane obliczenia wzrostowe”, element tylko w pamięci); bez niego okno działa jak dotąd i nic nie usuwa.
     otworzWsteczny: function (patientId, pomiar, zrodlo) {

@@ -729,6 +729,117 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
   });
 }
 
+// Poprawka B po przeglądzie (5A13 1, plansza 5A9; L 5). Rodzaj według wieku pomiaru ze Startu tylko w dwóch przypadkach
+// z decyzji: w trakcie kursu „Kontynuacja leczenia”, po Zakończeniu (poza kursem) „Włączenie leczenia”. Poza nimi okno
+// proponuje rodzaj jak bez pomiaru ze Startu. (1) Kurs bez Włączenia (dane dawne, L 1–12), wiersz sprzed pierwszego punktu
+// kursu („Włączenie sprzed lat”): „Włączenie leczenia” jak w L 5 — zapis dopisuje Włączenie i linia „Kurs bez „Włączenia
+// leczenia”…” znika; wiersz w trakcie tego kursu — „Kontynuacja leczenia” (5A13 1). (2) Kurs 2 bez Włączenia po
+// Zakończeniu, wiersz za jego ostatnim punktem: reguła kursów przyjmuje tam tylko Zakończenie, którego decyzja nie wymienia —
+// okno proponuje „Włączenie leczenia” jak dotąd, a zapis dostaje odmowę (nic nie zapisano, kurs nie kończy się jednym
+// kliknięciem). Dane fikcyjne.
+const BW_1 = { ...P1, id: 'gh-e2e-zw-bw-1', type: 'continue' };
+const BW_2 = { ...P2, id: 'gh-e2e-zw-bw-2', igf1: null };
+const KURS_BEZ_WLACZENIA = 'Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.';
+const bezWlaczeniaLinia = (page) => page.locator(`${BLOCK} [data-gh-points-no-start]`);
+const RODZAJE_WSZYSTKIE = (wybrany) => [['Włączenie leczenia', false, wybrany === 'start'],
+  ['Kontynuacja leczenia', false, wybrany === 'continue'], ['Zakończenie leczenia', false, wybrany === 'end']];
+const F_PUNKTY = [
+  { ...P2, id: 'gh-e2e-zw-f-1', ageYears: 6, ageMonths: 0, weight: 20, height: 114, dose: 0.5 / 20, igf1: null, doseAbs: 0.5 },
+  { ...P2, id: 'gh-e2e-zw-f-2', type: 'end', ageYears: 7, ageMonths: 0, weight: 22, height: 119, dose: 0.6 / 22, igf1: null, doseAbs: 0.6 },
+  { ...P2, id: 'gh-e2e-zw-f-3', ageYears: 8, ageMonths: 0, weight: 24, height: 124, dose: 0.7 / 24, igf1: null, doseAbs: 0.7 },
+  { ...P2, id: 'gh-e2e-zw-f-4', ageYears: 9, ageMonths: 0, weight: 27, height: 130, dose: 0.8 / 27, igf1: null, doseAbs: 0.8 },
+];
+const WLACZENIE_PO_PIERWSZYM = '„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.';
+
+for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
+  test(`poprawka B po przeglądzie (5A13 1, L 5): kurs bez Włączenia — wiersz w trakcie kursu „Kontynuacja”, wiersz sprzed kursu „Włączenie leczenia”, zapis i linia „Kurs bez Włączenia” znika — ${opis}`, async ({ page }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize(rozmiar);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await zaloguj(page);
+    await startGotowy(page);
+    let dialog = await pomiaryWGabinecie(page, [BW_1, BW_2],
+      [{ ageMonths: 84, height: 117, weight: 22 }, { ageMonths: 108, height: 128.6, weight: 29.1 }]);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+
+    // Wiersz 9 l. 0 mies. — w trakcie kursu (8 l. 0 mies. – dziś, bez Włączenia): „Kontynuacja leczenia” (5A13 1).
+    await (await dodajPrzyWierszu(page, dialog, '128.6')).click();
+    await expect(dialog).toBeHidden();
+    let okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1', typ: 'continue' });
+    expect(await rodzaje(okno)).toEqual(RODZAJE_WSZYSTKIE('continue'));
+    await expect(bezWlaczeniaLinia(page)).toHaveText(KURS_BEZ_WLACZENIA);
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    await zamknijOknoPunktu(page, okno);
+    expect(await modul(page)).toEqual([BW_1, BW_2]);
+
+    // Wiersz 7 l. 0 mies. — przed pierwszym punktem kursu: „Włączenie leczenia”, jak zwykły „Dodaj punkt wsteczny” (L 5).
+    dialog = await wrocDoPomiarow(page);
+    const dodaj = await dodajPrzyWierszu(page, dialog, '117');
+    await aktywnyZPodpowiedzia(dodaj, podpowiedz('7 l. 0 mies., 117 cm, 22 kg'));
+    await dodaj.click();
+    await expect(dialog).toBeHidden();
+    okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toEqual({ lata: '7', miesiace: '0', wzrost: '117,0', masa: '22,0', wiekKostny: '',
+      typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
+    expect(await rodzaje(okno)).toEqual(RODZAJE_WSZYSTKIE('start'));
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    await expect(okno).toHaveCount(0);
+    await expect(statusKarty(page))
+      .toHaveText('Zapisano punkt „Włączenie leczenia” (7 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.', { timeout: 30_000 });
+    const lista = await modul(page);
+    expect(lista).toHaveLength(3);
+    expect(lista.slice(0, 2)).toEqual([BW_1, BW_2]);
+    expect(lista[2]).toMatchObject({ type: 'start', ageYears: 7, ageMonths: 0, weight: 22, height: 117, boneAge: null,
+      dose: 0.9 / 22, doseUnit: 'mg/kg/d', drug: 'Omnitrope 10 mg', program: 'SNP', igf1: null, doseAbs: 0.9 });
+    // Kurs ma teraz Włączenie: linia L 4 znika; wiersz ręczny 7 l. 0 mies. jest wierszem punktu (poprawka D).
+    await expect(bezWlaczeniaLinia(page)).toHaveCount(0);
+    await expect.poll(() => wiersze(page)).toEqual(['GH 7/0', 'GH 8/0', 'GH 8/6', 'ręczny 9/0']);
+    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .gh-z-wiersza-etykieta`)).toHaveText(ETYKIETA.start);
+    // Karta zapisała wizytę z punktem sama (rewizja +1).
+    await expect.poll(async () => (await stanWizyty(page, patientId)).revision).toBe(1);
+    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+  });
+
+  test(`poprawka B po przeglądzie (5A13 1): kurs 2 bez Włączenia po Zakończeniu, wiersz za jego ostatnim punktem — okno bez „Zakończenia leczenia” jako domyślnego, zapis dostaje odmowę — ${opis}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize(rozmiar);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await zaloguj(page);
+    await startGotowy(page);
+    await wczytajHistorieGh(page, { lastName: 'Fikcyjna', firstName: 'Zofia', sex: 'F', age: 10, ageMonths: 6, height: 139.2, weight: 31.4 },
+      [{ ageMonths: 120, height: 136, weight: 30 }], F_PUNKTY);
+    await page.waitForFunction(n => document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length === n, F_PUNKTY.length);
+    const dialog = await otworzPomiaryWzrostu(page);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+    const dodaj = await dodajPrzyWierszu(page, dialog, '136');
+    await aktywnyZPodpowiedzia(dodaj, podpowiedz('10 l. 0 mies., 136 cm, 30 kg'));
+    await dodaj.click();
+    await expect(dialog).toBeHidden();
+    const okno = await oknoPunktuZWiersza(page);
+    // Rodzaj jak bez pomiaru ze Startu (kurs bez Włączenia — „Włączenie leczenia”), nie „Zakończenie leczenia”.
+    expect(await fieldValues(okno)).toEqual({ lata: '10', miesiace: '0', wzrost: '136,0', masa: '30,0', wiekKostny: '',
+      typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: '', igf1: '', dniIgf: '' });
+    expect(await rodzaje(okno)).toEqual(RODZAJE_WSZYSTKIE('start'));
+    await expect(bezWlaczeniaLinia(page)).toHaveText(KURS_BEZ_WLACZENIA);
+    // „Zapisz punkt” z rodzajem domyślnym: odmowa reguły kursów kieruje do Włączenia na początku kursu; nic nie zapisano.
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    await expect(okno.locator('.vpt-ghp-alert')).toHaveText(WLACZENIE_PO_PIERWSZYM);
+    expect(await invalidFields(okno)).toEqual(['typ']);
+    expect(await modul(page)).toEqual(F_PUNKTY);
+    await zamknijOknoPunktu(page, okno);
+    expect(await modul(page)).toEqual(F_PUNKTY);
+    expect(await wiersze(page)).toEqual(['GH 6/0', 'GH 7/0', 'GH 8/0', 'GH 9/0', 'ręczny 10/0']);
+    await expect(bezWlaczeniaLinia(page)).toHaveText(KURS_BEZ_WLACZENIA);
+    expect((await stanWizyty(page, patientId)).revision).toBe(0);
+    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+  });
+}
+
 // 5a (5A 5): przycisk przy wierszu ręcznym jest u pacjenta, który ma już punkty — także bez punktu Włączenia (w D8 tylko
 // z Włączeniem); bez punktów go nie ma. „Zamknij” okna Karty i błąd pamięci przeglądarki niczego nie zmieniają.
 test('przycisk u pacjenta z punktami (także bez Włączenia), bez punktów go nie ma; „Zamknij” i błąd pamięci niczego nie zmieniają', async ({ page }) => {

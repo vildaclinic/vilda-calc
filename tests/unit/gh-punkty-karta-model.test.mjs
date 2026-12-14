@@ -832,24 +832,69 @@ describe('poprawka B (5A13 1–2) — rodzaj domyślny okna punktu wstecznego z 
     expect(zapisRodzaju(PO_Z, zeStartu('9', '0', '130,0', '29,0'), 'continue')).toMatchObject({ ok: true });
     expect(typ(R1, zeStartu('10', '5', '132,1', '27,9'))).toBe('continue');
   });
-  it('przypadki brzegowe — dokładnie to, co rodzajeKroku1 daje dla tego wieku: przed Włączeniem, kurs bez Włączenia, wcześniejszy zakończony kurs', () => {
-    // Pomiar przed Włączeniem pierwszego kursu (7 l. 0 mies.): reguła kursów przyjmuje Kontynuację (kurs 1).
+  // Poprawka B po przeglądzie: rodzaj z wieku pomiaru tylko w dwóch przypadkach z decyzji 5A13 1 (w trakcie kursu —
+  // Kontynuacja, po Zakończeniu poza kursem — Włączenie); poza nimi rodzaj jak bez pomiaru (L 5 dla kursu bez Włączenia).
+  it('przypadki brzegowe (po przeglądzie): przed kursem i Zakończenie z reguły — rodzaj jak bez pomiaru; w trakcie wcześniejszego kursu Kontynuacja, po drugim Zakończeniu Włączenie', () => {
+    // Pomiar przed Włączeniem pierwszego kursu (7 l. 0 mies.): poza przypadkami 5A13 1 — rodzaj jak bez pomiaru, tu Kontynuacja
+    // (ostatni kurs ma Włączenie); reguła kursów przyjmuje ją także sprzed Włączenia (ograniczenie 13).
     expect(typ(PO_Z, zeStartu('7', '0', '117,0', '21,0'))).toBe('continue');
-    // Kurs bez Włączenia (dane dawne): Kontynuacja — jak „Kontynuuj leczenie z tej wizyty”; bez pomiaru dalej Włączenie.
+    expect(M.domyslneWstecznego(PO_Z).typ).toBe('continue');
+    // Kurs bez Włączenia (dane dawne): pomiar w trakcie kursu (9 l. 0 mies., za Kontynuacją 8 l. 6 mies.) — Kontynuacja
+    // (5A13 1), jak „Kontynuuj leczenie z tej wizyty”; bez pomiaru dalej Włączenie (L 5).
     const bez = [punkt('b1', 'continue', 8, 0, 23, 120, 0.6), punkt('b2', 'continue', 8, 6, 24, 122, 0.6)];
     expect(typ(bez, zeStartu('9', '0', '125,0', '25,0'))).toBe('continue');
+    expect(typ(bez, zeStartu('8', '3', '121,0', '23,5'))).toBe('continue');
     expect(M.domyslneWstecznego(bez).typ).toBe('start');
+    // Ten sam kurs, pomiar sprzed jego pierwszego punktu („Włączenie sprzed lat”, L 4–5): „Włączenie leczenia” jak bez
+    // pomiaru, choć reguła kursów przyjęłaby tam też Kontynuację; zapis dopisuje Włączenie i kurs przestaje być „bez
+    // Włączenia” (linia L 4 znika). Przed poprawką po przeglądzie: Kontynuacja, a kurs zostawał bez Włączenia.
+    for (const [l, m] of [['7', '0'], ['7', '6'], ['7', '11'], ['5', '0']]) {
+      const pm = zeStartu(l, m, '117,0', '22,0');
+      expect(M.rodzajeKroku1(bez, Number(l) * 12 + Number(m)).domyslny, `${l}/${m}`).toBe('continue');
+      expect(typ(bez, pm), `${l}/${m}`).toBe('start');
+      const zapis = zapisRodzaju(bez, pm, 'start');
+      expect(zapis, `${l}/${m}`).toMatchObject({ ok: true, punkt: { type: 'start', ageYears: Number(l), ageMonths: Number(m) } });
+      expect(M.kursBezWlaczenia(zapis.lista), `${l}/${m}`).toBe(false);
+    }
+    expect(M.kursBezWlaczenia(zapisRodzaju(bez, zeStartu('7', '0', '117,0', '22,0'), 'continue').lista)).toBe(true);
     // Pomiar w trakcie wcześniejszego, zakończonego kursu (6 l. 6 mies.) — Kontynuacja; po drugim Zakończeniu — Włączenie.
     const dwa = [punkt('d1', 'start', 6, 0, 20, 114, 0.5), punkt('d2', 'end', 7, 0, 22, 119, 0.6),
       punkt('d3', 'start', 8, 0, 24, 124, 0.7), punkt('d4', 'end', 9, 0, 27, 130, 0.8)];
     expect(typ(dwa, zeStartu('6', '6', '116,0', '21,0'))).toBe('continue');
     expect(typ(dwa, zeStartu('10', '0', '136,0', '30,0'))).toBe('start');
-    // Kurs 2 bez Włączenia po Zakończeniu: w wieku za nim reguła nie przyjmuje ani Kontynuacji, ani Włączenia — rodzajeKroku1
-    // daje Zakończenie i tak samo okno (tę samą odpowiedź dałoby okno „Dodaj punkt z tej wizyty”).
+    // Kurs 2 bez Włączenia po Zakończeniu, pomiar za jego ostatnim punktem: reguła przyjmuje tam tylko Zakończenie
+    // (rodzajeKroku1 → „end”), którego decyzja 5A13 1 nie wymienia — rodzaj jak bez pomiaru („Włączenie leczenia”), a zapis
+    // dostaje odmowę z drogą naprawy (Włączenie na początku kursu); kurs nie kończy się jednym kliknięciem „Zapisz punkt”.
     const bezWl2 = [punkt('f1', 'continue', 6, 0, 20, 114, 0.5), punkt('f2', 'end', 7, 0, 22, 119, 0.6),
       punkt('f3', 'continue', 8, 0, 24, 124, 0.7), punkt('f4', 'continue', 9, 0, 27, 130, 0.8)];
+    const pm10 = zeStartu('10', '0', '136,0', '30,0');
     expect(M.rodzajeKroku1(bezWl2, 120).domyslny).toBe('end');
-    expect(typ(bezWl2, zeStartu('10', '0', '136,0', '30,0'))).toBe('end');
+    expect(typ(bezWl2, pm10)).toBe('start');
+    expect(typ(bezWl2, pm10)).toBe(M.domyslneWstecznego(bezWl2).typ);
+    expect(M.rodzajeWsteczne(bezWl2)).toMatchObject({ start: { ok: true }, continue: { ok: true }, end: { ok: true } });
+    expect(zapisRodzaju(bezWl2, pm10, 'start')).toMatchObject({ ok: false, pola: ['typ'],
+      komunikat: '„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.' });
+    expect(zapisRodzaju(bezWl2, pm10, 'end')).toMatchObject({ ok: true, punkt: { type: 'end' } });
+    // Ten sam kurs 2, pomiar w przerwie po Zakończeniu 7 l. 0 mies., przed jego pierwszym punktem — Włączenie (5A13 1), które
+    // przechodzi; przed pierwszym kursem (5 l. 0 mies.) — rodzaj jak bez pomiaru.
+    expect(typ(bezWl2, zeStartu('7', '6', '121,0', '23,0'))).toBe('start');
+    expect(zapisRodzaju(bezWl2, zeStartu('7', '6', '121,0', '23,0'), 'start')).toMatchObject({ ok: true });
+    expect(M.rodzajeKroku1(bezWl2, 60).domyslny).toBe('continue');
+    expect(typ(bezWl2, zeStartu('5', '0', '110,0', '18,0'))).toBe('start');
+    // Pierwszy kurs z Włączeniem, obecny (drugi) bez Włączenia; pomiar przed pierwszym kursem (5 l. 0 mies.) — poza
+    // przypadkami 5A13 1, więc rodzaj jak bez pomiaru i jak przed poprawką B: „Włączenie leczenia”, którego zapis dostaje
+    // odmowę reguły kursów (w B okno proponowało Kontynuację sprzed Włączenia, przyjmowaną z ograniczeniem 13).
+    const wlPotemBez = [punkt('g1', 'start', 6, 0, 20, 114, 0.5), punkt('g2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('g3', 'continue', 8, 0, 24, 124, 0.7)];
+    const pm5 = zeStartu('5', '0', '110,0', '18,0');
+    expect(M.rodzajeKroku1(wlPotemBez, 60).domyslny).toBe('continue');
+    expect(M.domyslneWstecznego(wlPotemBez).typ).toBe('start');
+    expect(typ(wlPotemBez, pm5)).toBe('start');
+    expect(zapisRodzaju(wlPotemBez, pm5, 'start')).toMatchObject({ ok: false, pola: ['typ'],
+      komunikat: 'Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”.' });
+    // W przerwie po Zakończeniu 7 l. 0 mies. (7 l. 6 mies.) — Włączenie z decyzji 5A13 1, które przechodzi.
+    expect(typ(wlPotemBez, zeStartu('7', '6', '121,0', '23,0'))).toBe('start');
+    expect(zapisRodzaju(wlPotemBez, zeStartu('7', '6', '121,0', '23,0'), 'start')).toMatchObject({ ok: true });
   });
   it('bez jednoznacznej odpowiedzi reguły — rodzaj jak dziś: przerwa między kursami, wiek nieczytelny albo pusty', () => {
     const przerwa = [punkt('p1', 'start', 6, 0, 20, 114, 0.5), punkt('p2', 'end', 7, 0, 22, 119, 0.6),
@@ -860,17 +905,39 @@ describe('poprawka B (5A13 1–2) — rodzaj domyślny okna punktu wstecznego z 
     expect(typ(PO_Z, zeStartu('', ''))).toBe('continue');
     expect(typ(PO_Z, zeStartu('0', '0'))).toBe('continue');
   });
-  it('jedna reguła z oknem „Dodaj punkt z tej wizyty”: w każdym wieku rodzaj = rodzajeKroku1(...).domyslny, gdy aktywny na liście okna, inaczej rodzaj bez pomiaru', () => {
-    const listy = [PO_Z, R1, ZAMKNIETY, [punkt('b1', 'continue', 8, 0, 23, 120, 0.6)],
-      [punkt('d1', 'start', 6, 0, 20, 114, 0.5), punkt('d2', 'end', 7, 0, 22, 119, 0.6), punkt('d3', 'start', 8, 0, 24, 124, 0.7)]];
-    for (const L of listy) {
+  // Wyrocznia: miejsce wieku względem kursów z reguły kursów (VildaTrajectoryAnalysis.ghKursy, inny moduł niż model).
+  const miejsce = (L, m) => {
+    const kursy = w.VildaTrajectoryAnalysis.ghKursy(L);
+    if (kursy.some((k) => m >= k.a && (k.b == null || m <= k.b))) return 'kurs';
+    return kursy.some((k) => k.b != null && m > k.b) ? 'poZakonczeniu' : 'przed';
+  };
+  it('jedna reguła z oknem „Dodaj punkt z tej wizyty” tylko w przypadkach 5A13 1: w każdym wieku rodzaj = rodzajeKroku1(...).domyslny, gdy to Kontynuacja w trakcie kursu albo Włączenie po Zakończeniu i jest aktywny na liście okna, inaczej rodzaj bez pomiaru', () => {
+    const listy = {
+      PO_Z, R1, ZAMKNIETY,
+      bezJeden: [punkt('b1', 'continue', 8, 0, 23, 120, 0.6)],
+      bezDwa: [punkt('b1', 'continue', 8, 0, 23, 120, 0.6), punkt('b2', 'continue', 8, 6, 24, 122, 0.6)],
+      wznowienie: [punkt('d1', 'start', 6, 0, 20, 114, 0.5), punkt('d2', 'end', 7, 0, 22, 119, 0.6), punkt('d3', 'start', 8, 0, 24, 124, 0.7)],
+      bezWl2: [punkt('f1', 'continue', 6, 0, 20, 114, 0.5), punkt('f2', 'end', 7, 0, 22, 119, 0.6),
+        punkt('f3', 'continue', 8, 0, 24, 124, 0.7), punkt('f4', 'continue', 9, 0, 27, 130, 0.8)],
+      wlPotemBez: [punkt('g1', 'start', 6, 0, 20, 114, 0.5), punkt('g2', 'end', 7, 0, 22, 119, 0.6), punkt('g3', 'continue', 8, 0, 24, 124, 0.7)],
+      bezZakonczony: [punkt('h1', 'continue', 6, 0, 20, 114, 0.5), punkt('h2', 'end', 7, 0, 22, 119, 0.6)],
+    };
+    const zWieku = { kurs: 0, poZakonczeniu: 0 };
+    for (const [nazwa, L] of Object.entries(listy)) {
       const rw = M.rodzajeWsteczne(L);
-      for (let m = 60; m <= 132; m += 1) {
-        const r = M.rodzajeKroku1(L, m).domyslny;
-        const oczekiwany = r && rw[r].ok ? r : rw.domyslny;
-        expect(typ(L, zeStartu(String(Math.floor(m / 12)), String(m % 12))), `wiek ${m} mies.`).toBe(oczekiwany);
+      for (let m = 48; m <= 132; m += 1) {
+        const r = M.rodzajeKroku1(L, m).domyslny, gdzie = miejsce(L, m);
+        const zDecyzji = (r === 'continue' && gdzie === 'kurs') || (r === 'start' && gdzie === 'poZakonczeniu');
+        const oczekiwany = zDecyzji && rw[r].ok ? r : rw.domyslny;
+        if (zDecyzji && rw[r].ok && r !== rw.domyslny) zWieku[gdzie] += 1;
+        expect(typ(L, zeStartu(String(Math.floor(m / 12)), String(m % 12))), `${nazwa}, wiek ${m} mies.`).toBe(oczekiwany);
+        // Rodzaj domyślny okna ze Startu nigdy nie jest Zakończeniem, którego bez pomiaru okno nie proponuje.
+        if (rw.domyslny !== 'end') expect(typ(L, zeStartu(String(Math.floor(m / 12)), String(m % 12))), `${nazwa}, ${m}`).not.toBe('end');
       }
     }
+    // Przegląd nie jest pusty: oba przypadki 5A13 1 zmieniają rodzaj względem okna bez pomiaru w wielu wiekach.
+    expect(zWieku.kurs).toBeGreaterThan(20);
+    expect(zWieku.poZakonczeniu).toBeGreaterThan(20);
   });
 });
 
