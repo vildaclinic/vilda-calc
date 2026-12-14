@@ -328,7 +328,29 @@ function vildaRunIntakeCalculationJob(job){
       else{current.failed=true;vildaNotifyIntakeRestoreReadiness()}
     }
   }
+  // P-SPOZYCIE-SESJA (B): a committed result can arrive after the last
+  // event-driven main-session write, which then still holds the cleared history.
+  if(run.committed)vildaRefreshMainSessionIntake();
   return run.committed;
+}
+// P-SPOZYCIE-SESJA (B, owner decision 2026-12-14): after a committed intake
+// calculation Start schedules the ordinary main-session save (the same 300 ms,
+// non-forced save as after an input), only when an existing session holds a
+// different history or kcal/d. vildaSession.schedule captures the active-pane
+// writer proof now, so a hidden Start or an A -> B -> A return writes nothing
+// (P-SESJA-AKTYWNY-AUTOR). An empty or cleared result never schedules: a
+// non-forced save of a form without data would clear the session instead.
+function vildaRefreshMainSessionIntake(){
+  try{
+    const history=window.intakeHistory,session=window.vildaSession;
+    if(!Array.isArray(history)||!history.length||!session||typeof session.schedule!=="function")return false;
+    const saved=window.VildaPersistence?.readMainSession?.();
+    if(!saved||typeof saved!=="object")return false;
+    const intake=saved.intake&&typeof saved.intake==="object"?saved.intake:{};
+    const estimate=typeof window.intakeEstimatedKcalPerDay==="number"?window.intakeEstimatedKcalPerDay:null;
+    if(JSON.stringify(intake.history??null)===JSON.stringify(history)&&(intake.estKcalPerDay??null)===estimate)return false;
+    return session.schedule(null)===true;
+  }catch(error){globalThis.vildaLogSwallowedCatch?.("app.js",error,{feature:"intake-main-session-refresh"});return false}
 }
 function vildaFlushPendingIntakeForVisit(){
   const job=vildaIntakeCalculationJob,timer=intakeTimer;
