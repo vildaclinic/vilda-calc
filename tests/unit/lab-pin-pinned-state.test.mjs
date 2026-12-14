@@ -91,6 +91,7 @@ it('łączy wynik z wizytą aktywnego lekarza, zachowując datę pobrania i piln
   const {win} = strona({vault, gabinet: {__VILDA_HOME_GABINET_PREVIEW__: true, parent: shell, frameElement: labPane}});
   win.crypto = {randomUUID: vi.fn(() => "fictional-generated-id")};
   const capture = win.VildaLabVisitBinding.capture(PID);
+  expect(capture.isReady()).toBe(true);
   const note = {id: 'lab-a', patientId: PID, clinicalDateISO: '2026-10-05'};
   await capture.save(vault, note);
   expect(vault.savePatientNoteOnce).toHaveBeenCalledWith({...note, visitContext}, {isCurrent: expect.any(Function), requireActiveVisit: true});
@@ -101,13 +102,23 @@ it('łączy wynik z wizytą aktywnego lekarza, zachowując datę pobrania i piln
   // A blocked open never becomes a general write when readiness changes.
   shell.VildaShell.captureDocumentationBinding.mockReturnValueOnce({blocked: true});
   const blocked = win.VildaLabVisitBinding.capture(PID);
+  expect(blocked.isReady()).toBe(false);
   await expect(blocked.save(vault, note)).rejects.toThrow();
   expect(vault.savePatientNoteOnce).toHaveBeenCalledTimes(1);
+
+  // Po F5 uprawnienie do odtworzenia szkicu jeszcze nie potwierdza wizyty.
+  const pending = {isCurrent: () => true, ensureRecorded: vi.fn()};
+  shell.VildaShell.captureDocumentationBinding.mockReturnValueOnce(pending);
+  const restoring = win.VildaLabVisitBinding.capture(PID);
+  expect(restoring.isCurrent()).toBe(true);
+  expect(restoring.isReady()).toBe(false);
+  expect(pending.ensureRecorded).not.toHaveBeenCalled();
 
   // A genuine general result is still valid without a visit. If the user
   // starts a consultation with this form already open, it must be reopened.
   shell.VildaShell.captureDocumentationBinding.mockReturnValue(null);
   const general = win.VildaLabVisitBinding.capture(PID);
+  expect(general.isReady()).toBe(true);
   await general.save(vault, note);
   expect(vault.savePatientNoteOnce).toHaveBeenLastCalledWith(note, {isCurrent: expect.any(Function)});
   shell.VildaShell.captureDocumentationBinding.mockReturnValue(binding);
