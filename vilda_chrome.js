@@ -375,12 +375,15 @@ function Ch_refreshSaveState(){
   // outcome. The storage location belongs to the same source as that outcome.
   // P-FORMULARZ-BEZ-KARTY: a passive or loading pane carries the captured qualifier (name only).
   var statusSource=presentation?.state?presentation.savedVisit||(presentation.unbound?{unbound:presentation.unbound}:null):source;
-  if(state==="saved"&&statusSource?.draft)state="draft";
+  // A tool such as Notes can report the saved chart but has no visit editor.
+  // The same verified patient as in the header still owns the open draft.
+  var patient=Ch_headerPatient();
+  if(state==="saved"&&(statusSource?.draft||patient?.visitId&&patient.draft))state="draft";
   if(state==="new"&&statusSource?.unbound)state="unbound";
   var locationLabel=statusSource?.sessionOnly===true?"Zapisano w tej sesji":statusSource?.sessionOnly===false?"Zapisano na urz\u0105dzeniu":"Zapisano";
   if(state==="saved"&&statusSource?.hasRecord===false)locationLabel="Bez nowych zmian";
   var labels={draft:"Szkic wizyty",saved:locationLabel,dirty:"Niezapisane zmiany",new:"Nowy pacjent",unbound:"Formularz bez karty",saving:"Zapisywanie\u2026",loading:"Wczytywanie\u2026",error:"B\u0142\u0105d zapisu",hidden:"Brak danych"};
-  var controls=o.querySelectorAll("[data-menu-save-status]"),pill=Ch_pillLines(Ch_headerPatient(),state,labels[state]);
+  var controls=o.querySelectorAll("[data-menu-save-status]"),pill=Ch_pillLines(patient,state,labels[state]);
   Cm_refreshMenuPatientMeta();
   for(var index=0;index<controls.length;index++){
     var button=controls[index],header=button.hasAttribute("data-header-save-status"),label=button.querySelector("[data-menu-save-label]"),text=header&&state==="dirty"?"Niezapisane":header&&state==="unbound"?"Bez karty":header&&state==="saved"&&locationLabel!=="Bez nowych zmian"?"Zapisano":labels[state];
@@ -407,7 +410,7 @@ function Ch_refreshSaveState(){
   if(state==="hidden"&&O&&Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status"))te();
   if(state==="loading"&&O)te();
   else if(O&&h?.__vildaPatient===true)Ch_paintPatientPopover(state);
-  else if(O&&Ch_statusAnchor?.hasAttribute("data-header-save-status")&&Ch_headerPatient())Ch_showArrivedPatient();
+  else if(O&&Ch_statusAnchor?.hasAttribute("data-header-save-status")&&patient)Ch_showArrivedPatient();
   else if(O&&h?.querySelector("[data-visit-hero]"))Ch_paintVisitDetail(statusSource,state,labels[state]);
   Cm_refreshClear(presentation);
 }

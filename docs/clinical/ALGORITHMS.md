@@ -37547,6 +37547,33 @@ czekać na zapis.
 
 Odrzucenie niczego nie zapisuje. Start wczytuje następną osobę tak, jak po „Odrzuć zmiany i wczytaj” we własnym oknie. Gdy któryś z czterech plików jest w starszej wersji (rozjazd wersji w pamięci podręcznej), wraca dawne zachowanie: drugie pytanie, bez utraty danych. Testy: K10a wymaga teraz zera pytań Startu (sejf A i B bez zmian, B wczytana). Nowy test w `tests/e2e/home-gabinet-navigation.spec.mjs` („DocPro discards an active visit's local measurements…”): pomiary wpisane w DocPro, odrzucenie, Start bez pytania, sejf bez zmian. Bez poprawki oba testy padają. Drugi nowy test: zmiana formularza przy otwartym pytaniu DocPro, odrzucenie zostaje odmówione, pacjent i sejf bez zmian. Test ścieżki zapisu (jeden nowy wpis wizyty A, sejf B bez zmian) i anulowania (DocPro zostaje, pacjent A) przechodzi bez zmian. Testy jednostkowe: `tests/unit/klirens-unsaved-guard.test.mjs` (odrzucenie wywołuje `onDiscard` raz, z `changes` i `clcr`; anulowanie, Escape i stan bez pytania nigdy) i `tests/unit/save-status-current-decision.test.mjs` (`isSameDecisionContent` prawdziwe po samym nowym numerze wczytania; fałszywe po zmianie treści, osoby, konta, blokadzie sejfu, zmianie klucza i wyczyszczeniu).
 
+**Powrót na Start i pusta Szybka ścieżka (2026-12-14).** Po powrocie z narzędzia
+Start bywa widoczny, zanim zakończy się odtwarzanie formularza. Panel nad kaflami
+ponawia odczyt z `getHeaderPatient()` po odtworzeniu sesji, ustaleniu gotowości
+danych o spożyciu i udostępnieniu profilu. Przy braku potwierdzenia tożsamości
+panel pozostaje ukryty. „Zamknij kartę” pokazuje bieżący formularz i wywołuje
+akcję nagłówka dla tej samej karty i wizyty. Nadal obowiązuje ochrona
+niezapisanych zmian.
+
+Szybka ścieżka programowo czyści formularz. Odtworzenie pustej sesji
+w załadowanym wcześniej DocPro mogło pozostawić wartości w polach.
+Po udanym czyszczeniu przez aktywny Start i odłączeniu pacjenta powłoka
+usuwa ukryte kopie formularza głównego w DocPro i Klirensie, również te
+jeszcze wczytywane. Przy kolejnym otwarciu narzędzie odczytuje bieżącą
+sesję od początku. Sam zanik identyfikatora pacjenta nie uruchamia tej operacji.
+
+Po przejściu między narzędziami, np. z Notatnika do Terminarza, narzędzie
+może znać zapis karty, ale nie mieć dostępu do edytora bieżącej wizyty.
+Wtedy menu rozpoznaje szkic tej wizyty także na podstawie danych nagłówka
+zweryfikowanych dla bieżącego pacjenta. Pierwszeństwo zachowują komunikaty
+o niezapisanych zmianach, trwającym zapisie i błędzie zapisu.
+
+Zmiana dotyczy stanu roboczego i nawigacji. Wzory, interpretacje, format danych
+i historia wizyt pozostają bez zmian. Testy `start-otwarta-karta` i
+`szybka-sciezka-reset` w `tests/e2e` obejmują komputer i telefon, a
+`tests/unit/powloka-szybka-sciezka.test.mjs` sprawdza właściciela formularza
+i spóźnione zdarzenia ładowania.
+
 ## Przypomnienia w Karcie pacjenta po przebudowie Karty tego samego pacjenta (P-PRZYPOMNIENIA-PO-PRZEBUDOWIE, SW 1.1.755, `vilda_home_patient_native.js` 32, 2026-12-13)
 
 **Zmiana kliniczna: NIE.** Zmienia się tylko to, że lista przypomnień pacjenta pokazuje się w zakładce „Przypomnienia” po przebudowie Karty. Treść przypomnień, terminy, zapis do sejfu, liczba odczytów i synchronizacja bez zmian.

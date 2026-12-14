@@ -21,6 +21,17 @@ Czytelny fragment znajduje się w
 wersji sejfu z gałęzi bazowej. Polecenie bez opcji sprawdza jej odwracalność.
 Po zmianie obrazu sejfu uruchom `node tools/update-clinical-workspace-base.mjs --write`.
 
+## Powrót do karty na Starcie i wyjście z Szybkiej ścieżki
+
+W `vilda_home_gabinet_start.js` funkcja `refreshOpenCard` odświeża panel po
+odtworzeniu formularza. W `vilda_home_gabinet.js` funkcja `openCardAction`
+wywołuje zamknięcie z nagłówka, a `clearRapidForm` po wyczyszczeniu przekazuje
+powłoce okno Startu. W `vilda_shell.js` funkcja `Ss_afterRapidClear` usuwa
+ukryte kopie formularza. Obsługa `load` i ponownej próby w `Tt` sprawdza
+tożsamość ramki w rejestrze. W `vilda_chrome.js` funkcja `Ch_refreshSaveState`
+uwzględnia otwarty szkic z nagłówka przy wyświetlaniu stanu zapisu w menu.
+Zmiany są zapisane bezpośrednio w tych plikach.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
