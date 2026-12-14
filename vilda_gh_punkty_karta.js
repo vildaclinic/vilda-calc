@@ -7532,7 +7532,9 @@
       ocenWczesniejszegoKursu: ocenWczesniejszegoKursu,
       tekstPoKursieWczesniejszym: tekstPoKursieWczesniejszym,
       // Decyzja właściciela 5A13 12 (2026-12-14): bieżąca karta „Zaawansowane obliczenia wzrostowe” w regułach 10 A i 12 A.
-      wierszeKartyStartu: wierszeKartyStartu
+      wierszeKartyStartu: wierszeKartyStartu,
+      // Odczyt bieżącej karty (kolektor aplikacji albo zapas z pól wierszy) — tylko odczyt; przegląd poprawki E (2026-12-14).
+      kartaStartu: kartaStartu
     })
   });
 })(typeof window !== 'undefined' ? window : null);

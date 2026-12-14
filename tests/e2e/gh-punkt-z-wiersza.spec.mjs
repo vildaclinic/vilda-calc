@@ -960,6 +960,114 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
   }
 }
 
+// Przegląd poprawki E (5A13 12; projekt E, „Dalsze przypadki E2E”: stan Startu i listy punktów po „Anuluj zapis”). Punkt
+// zapisany po poprawie wiersza 9 l. 0 mies. (29,1 → 20 kg) trafia na listę przed zapisem wizyty; gdy zapis wizyty kończy się
+// oknem „Ktoś inny zmienił ten rekord…” (w drugiej karcie przeglądarki zapisano nową wersję rekordu z dopisanym pomiarem
+// 7 l. 6 mies.), lekarz wybiera „Anuluj zapis”. Po anulowaniu: rekord bez zmian, punkt na liście Karty i w pamięci modułu,
+// linia stanu „… wizyty nie zapisano …”; na Starcie w 9 l. 0 mies. jeden pomiar — wiersz punktu GH (bez wiersza ręcznego,
+// poprawka D), wszystkie kopie w historii (tabela spożycia, „Podstawowe wzrastanie”, window.intakeHistory,
+// window.basicGrowthData) z 20 kg, bez dawnego 29,1. Ponowny zapis („Zakończ wizytę”) znów pyta; „Przyjmij dane z bazy”
+// zapisuje wizytę z punktem, jednym pomiarem 9 l. 0 mies. (20 kg) i pomiarem dopisanym w drugiej karcie.
+const NIE_ZAPISANO_WIZYTY = 'Punkt jest w tej wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.';
+// Druga karta tej samej przeglądarki (to samo fikcyjne konto) zapisuje nową wersję rekordu z dopisanym pomiarem 7 l. 6 mies.
+async function obcaWersjaRekordu(page, context, patientId) {
+  // Karty dzielą zegar kontekstu; zapis drugiej karty ma być późniejszy niż wizyta źródłowa.
+  await page.clock.setSystemTime(new Date(await page.evaluate(() => Date.now()) + 60_000));
+  const karta = await context.newPage();
+  await karta.goto('/index.html', { waitUntil: 'load' });
+  await karta.waitForFunction(() => Boolean(window.VildaVault));
+  await karta.evaluate(async (haslo) => {
+    const [konto] = await window.VildaVault.listUsers();
+    await window.VildaVault.unlockUser(konto.userId, haslo);
+  }, HASLO);
+  await karta.waitForFunction(() => window.VildaVault.isUnlocked());
+  const obca = await karta.evaluate(async (id) => {
+    const glowa = (await window.VildaVault.getPatient(id)).snapshots[0];
+    const payload = structuredClone(glowa.payload);
+    payload.advanced.data.measurements.push({ ageMonths: 90, height: 119, weight: 22.5 });
+    return (await window.VildaVault.savePatient(payload, { patientId: id })).snapshotId;
+  }, patientId);
+  await karta.close();
+  expect((await patientRecord(page, patientId)).snapshots[0].snapshotId, 'głową rekordu jest zapis z drugiej karty').toBe(obca);
+  return obca;
+}
+// Głowa rekordu: punkty i wiersze karty zaawansowanej [miesiąc, wzrost, masa].
+const glowaRekordu = async (page, patientId) => {
+  const p = (await patientRecord(page, patientId)).snapshots[0].payload;
+  return { punkty: (p.ghTherapyPoints || []).map((x) => x.id),
+    karta: (p.advanced?.data?.measurements || []).map((r) => [r.ageMonths, r.height, r.weight]) };
+};
+
+for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
+  test(`5A13 12: punkt po poprawie wiersza 29,1 → 20 kg, potem okno konfliktu zapisu i „Anuluj zapis” — Start i lista punktów bez dwóch pomiarów w 9 l. 0 mies.; ponowny zapis z „Przyjmij dane z bazy” — ${opis}`, async ({ page, context }) => {
+    test.setTimeout(240_000);
+    await page.setViewportSize(rozmiar);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await zaloguj(page);
+    await startGotowy(page);
+    let dialog = await nowaWizytaWGabinecie(page);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+    const { visitId } = await stanWizyty(page, patientId);
+
+    // Poprawa masy wiersza 9 l. 0 mies. i „Zastosuj dane”; „Dodaj punkt GH w Karcie pacjenta” przy poprawionym wierszu.
+    let indeks = await wierszOkna(dialog, '9', '0');
+    await dialog.locator(`[data-growth-source-index="${indeks}"] [data-growth-history-field="3"]`).fill('20');
+    await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+    await expect(dialog).toBeHidden();
+    await expect.poll(() => reczneWMiesiacu(page, 108)).toEqual([['128.6', '20']]);
+    dialog = await otworzPomiaryWzrostu(page);
+    indeks = await wierszOkna(dialog, '9', '0');
+    await (await przyciskPunktuGh(dialog, indeks)).click();
+    await expect(dialog).toBeHidden();
+    const okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '20,0', typ: 'continue' });
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+
+    // Zmiana rekordu w drugiej karcie, potem „Zapisz punkt”: punkt zapisany, zapis wizyty — okno konfliktu.
+    await obcaWersjaRekordu(page, context, patientId);
+    const glowaPrzed = await glowaRekordu(page, patientId);
+    expect(glowaPrzed).toEqual({ punkty: [P1.id, P2.id], karta: [[108, 128.6, 29.1], [90, 119, 22.5]] });
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    const konflikt = page.getByRole('alertdialog', { name: KONFLIKT });
+    await expect(konflikt).toBeVisible({ timeout: 30_000 });
+    await expect(konflikt).toContainText('dopisany gdzie indziej: wiek 7 lat 6 mies., wzrost 119 cm, masa 22.5 kg');
+    await expect(okno).toHaveCount(0);
+    await konflikt.getByRole('button', { name: 'Anuluj zapis', exact: true }).click();
+    await expect(konflikt).toHaveCount(0);
+
+    // Stan po „Anuluj zapis”: rekord bez zmian, wizyta niezapisana; punkt na liście Karty i w pamięci modułu.
+    await expect(statusKarty(page)).toHaveText(NIE_ZAPISANO_WIZYTY, { timeout: 30_000 });
+    await expect.poll(async () => (await stanWizyty(page, patientId)).busy).toBe(false);
+    expect(await stanWizyty(page, patientId)).toMatchObject({ mode: 'new', visitId, snapshotId: null });
+    expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual({ zapisy: 0 });
+    expect(await glowaRekordu(page, patientId)).toEqual(glowaPrzed);
+    const lista = await modul(page);
+    expect(lista).toHaveLength(3);
+    expect(lista.slice(0, 2)).toEqual([P1, P2]);
+    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 20, height: 128.6, doseAbs: 0.9 });
+    expect(await punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
+    // Start: w 9 l. 0 mies. tylko wiersz punktu GH (karta i tabela spożycia), wszystkie kopie w historii z 20 kg.
+    expect(await wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/6']);
+    expect(await lustra(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/0', 'ręczny 9/6']);
+    expect(await reczneWMiesiacu(page, 108)).toEqual([]);
+    await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"]`)).toHaveCount(1);
+    expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: ['20'], intake: [20], gb: [20] });
+
+    // Ponowny zapis: „Zakończ wizytę” znów pyta; „Przyjmij dane z bazy” zapisuje i kończy wizytę.
+    await runCardAction(page, 'finish');
+    await expect(konflikt).toBeVisible({ timeout: 30_000 });
+    await expect(konflikt).toContainText('dopisany gdzie indziej: wiek 7 lat 6 mies., wzrost 119 cm, masa 22.5 kg');
+    await konflikt.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
+    await expect(konflikt).toHaveCount(0);
+    await expect.poll(async () => (await stanWizyty(page, patientId)).mode, { timeout: 30_000 }).toBe('browse');
+    const punkty = [['start', 8, 0, 122, 25, 0.7], ['continue', 8, 6, 125.5, 27, 0.8], ['continue', 9, 0, 128.6, 20, 0.9]];
+    expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual({ zapisy: 1, karta: [], spozycie: [[128.6, 20]], punkty });
+    expect(await zapisWizyty(page, patientId, visitId, 90)).toMatchObject({ zapisy: 1, karta: [[119, 22.5]] });
+    expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+  });
+}
+
 // Uwagi z przeglądu (luki w testach) po 5a: w oknie Karty zmiana masy nie kasuje komunikatu o zmianie schematu dawki
 // (dawka pusta — podpowiedzi mg/kg nie ma czego liczyć), dopiero wpisana dawka go zastępuje; a gdy lista punktów się
 // opróżni, przycisku przy wierszu nie ma (5A 5: tylko u pacjenta z punktami; w D8 warunkiem było Włączenie).

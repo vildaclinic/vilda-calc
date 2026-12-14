@@ -49152,7 +49152,11 @@ listy.
   Wyjątek — stary pomiar punktu jest prawdziwym pomiarem: jest na liście „Wybierz z historii pomiarów” (`wierszeHistorii`:
   pomiar zapisanej wizyty pacjenta albo wiersz karty zaawansowanej najnowszej wizyty) albo — kanał „wizyta” — jest pomiarem
   otwartej wizyty (wartość z formularza; pomiar zapisanego wiersza otwartej wizyty się nie liczy — zastępuje go wartość
-  z formularza, a wiersze karty tej wizyty liczą się jak inne; wiersz listy scalony z identycznym pomiarem innej wizyty —
+  z formularza, a wiersze karty tej wizyty liczą się jak inne [od 2026-12-14, poprawka E w P-GH-DO-KARTY-5A (5A13 12):
+  przy gotowym formularzu otwartej wizyty zapisane wiersze karty tej wizyty — w nowej wizycie także wizyty źródłowej —
+  zastępuje bieżąca karta „Zaawansowane obliczenia wzrostowe” na Starcie; prawdziwym pomiarem jest wtedy wiersz karty taki,
+  jaki jest teraz na Starcie: poprawiony — z nową wartością, usunięty — żaden; bez gotowego formularza i w kanale
+  „poprawka” — jak wyżej]; wiersz listy scalony z identycznym pomiarem innej wizyty —
   `wierszeHistorii` łączy powtórzenia — liczy się, bo pomijany jest tylko wiersz, którego WSZYSTKIE źródła to zapisany
   pomiar otwartej wizyty, `zrodla`); wtedy wiersze zostają bez zmian — w kanale „wizyta” wiersz tabeli spożycia
   oznaczony przez aplikację jako lustro tego punktu (`data-gh-id`) traci przy usunięciu punktu albo zmianie jego pomiaru
@@ -49175,7 +49179,13 @@ listy.
   o wzroście LUB masie różnym o więcej niż 0,05 — odmowa z polami wiek (lata, miesiące), wzrost, masa. Zgodność ±0,05 =
   ten sam pomiar (bez odmowy). Źródła: (a) lista historii (`wierszeHistorii` zapisanych wizyt pacjenta) — w kanale „wizyta”
   bez pomiaru zapisanego wiersza otwartej wizyty (jego wiersze karty zostają, a wiersz listy scalony z identycznym pomiarem
-  innej wizyty — także), zamiast niego pomiar z formularza otwartej wizyty; (b) pozostałe wiersze
+  innej wizyty — także), zamiast niego pomiar z formularza otwartej wizyty [od 2026-12-14, poprawka E w P-GH-DO-KARTY-5A
+  (5A13 12): przy gotowym formularzu otwartej wizyty zapisane wiersze karty tej wizyty — w nowej wizycie także wizyty
+  źródłowej — nie zostają; zastępują je wiersze bieżącej karty „Zaawansowane obliczenia wzrostowe” na Starcie (bez wierszy
+  punktów GH i bez wieku), które są kandydatami jak lista historii — bez pominięcia kopii edytowanego punktu (wiersz karty
+  równy jego staremu pomiarowi czyni ten pomiar prawdziwym); wiersz listy jest pomijany tylko wtedy, gdy KAŻDE jego źródło
+  jest zastąpione, więc scalony z pomiarem innej wizyty zostaje; wiersze karty innej wizyty zostają; bez gotowego
+  formularza i w kanale „poprawka” — jak wyżej]; (b) pozostałe wiersze
   `intake.history` i `growthBasic.data.measurements` najnowszej wizyty (kanał „wizyta”: dane okna Startu — tabele spożycia
   i podstawowego wzrastania, `window.intakeHistory`, `window.basicGrowthData.measurements`), z pominięciem kopii edytowanego punktu (gdy jego stary
   pomiar nie jest prawdziwym pomiarem — wtedy przechodzą razem z nim). Kanał „poprawka”: kontekst z wizyt odczytanych
@@ -49274,6 +49284,10 @@ historia wizyty (`intake.history`, `growthBasic`) z tymi pomiarami i kopiami pun
 | K10′ | kanał „wizyta”, nowa wizyta 13;5 z formularzem 161,2/48,3, zapisana wizyta 13;5 160,4/47,6: wsteczny 13;5 161/47,6, potem wybór „03.12.2026 · 13 l. 5 mies. · 160,4 cm · 47,6 kg” z historii | „W tym miesiącu wieku są już różne pomiary: 160,4 cm, 47,6 kg oraz 161,2 cm, 48,3 kg. Zmień wiek.” w obu próbach; 11;9 — zapis |
 | L7 | edycja K 12;3 (149/38) na 13;5, 160,4/47,6 (= pomiar najnowszej wizyty; oba kanały) | stara kopia 12;3 znika z `intake.history` i `growthBasic`; w `growthBasic.data.measurements` brak wiersza 13;5 (pomiar wizyty jest w polach bieżących) — bez dubla |
 | L8 | kanał „wizyta”: punkt K 13;5 = pomiar wcześniejszej wizyty (160,4/47,6), nowa wizyta 13;5 z tym samym pomiarem już zapisana przez aktora (inna zmiana punktu), pomiar w formularzu zmieniony na 160,9; usunięcie punktu | pasek bez zdania o kopii (pomiar wcześniejszej wizyty, scalony na liście z zapisanym pomiarem otwartej wizyty, jest prawdziwym pomiarem); wiersz 13;5 160,4/47,6 zostaje w tabeli „Podstawowe wzrastanie” i w `growthBasic` zapisanej wizyty |
+| K11 (poprawka E, 2026-12-14) | kanał „wizyta”, wizyta edytowana i nowa; inna fikstura (Fikcyjna Zofia, `gh-punkt-z-wiersza`): punkty W 8;0, K 8;6, zapisany wiersz karty 9;0 128,6/29,1 z kopią w tabeli spożycia powiązaną z wierszem; masa w wierszu poprawiona na Starcie na 20 („Zastosuj dane”); wsteczny K 9;0 128,6/20, potem 128,6/25 | 128,6/20 — zapis (przed poprawką E: „W wieku 9 l. 0 mies. pacjent ma już dwa różne pomiary: 128,6 cm, 29,1 kg oraz 128,6 cm, 20,0 kg. Zmień wiek.”); 128,6/25 — „W wieku 9 l. 0 mies. pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.” |
+| K12 (poprawka E) | jak K11, wiersz 9;0 usunięty z karty Startu razem z kopią | wiersz nie blokuje: wsteczny 9;0 128,6/25 — zapis |
+| K13 (poprawka E — ograniczenie, do decyzji właściciela) | lista i najnowsza wizyta tej tabeli, kanał „wizyta” (nowa i edytowana wizyta): wiersz karty 9;0 135/29,9 poprawiony na Starcie na 31,0 („Zastosuj dane”) — kopie wiersza w tabeli spożycia i w „Podstawowym wzrastaniu” (wczytane z zapisanej wizyty, niepowiązane z wierszem karty) zostają 29,9; wsteczny 9;0 135/30,5, 135/31,0 albo 135/29,9 | każda wartość: „W wieku 9 l. 0 mies. pacjent ma już dwa różne pomiary: 135,0 cm, 29,9 kg oraz 135,0 cm, 31,0 kg. Zmień wiek.” (przed poprawką E: 135/29,9 — zapis; 135/30,5 i 135/31,0 — „W wieku 9 l. 0 mies. pacjent ma już pomiar 135,0 cm, 29,9 kg. Wybierz go z historii pomiarów albo zmień wiek.”) |
+| L9 (poprawka E) | jak K11 (wiersz 9;0 poprawiony na Starcie 29,1 → 20): punkt K 9;0 128,6/29,1 albo K 9;0 128,6/20 — usunięcie | 128,6/29,1 nie jest już prawdziwym pomiarem — jego kopie w danych okna Startu znikają razem z punktem (przed poprawką E zostawały: zapisany wiersz karty 29,1); 128,6/20 jest prawdziwym pomiarem (wiersz bieżącej karty) — kopie zostają |
 
 **Znane ograniczenia (do akceptacji przy PR).** (1) **Kopie pomiaru punktu (lustra) — rozstrzygnięte decyzją 10 A
 (2026-12-04, reguła wyżej):** Karta poprawia kopię w tym samym zapisie w obu kanałach (dotąd zmiana wieku, wzrostu albo masy
@@ -50751,7 +50765,9 @@ rewert PR (albo `DECYZJE.wczesniejszyKurs: false` — bez odnośnika i okna).
 (2026-12-13, plansze 5A1–5A8, „5A 1–12 według rekomendacji”) oraz poprawki B, D, E i skok w Karcie bez Gabinetu
 (2026-12-14, plansze 5A9–5A14, „5A13 1–14 i 5A14 15 według rekomendacji”); plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5. Zmiana kliniczna:
 NIE — reguły kursów, wskaźniki, ocena B.64 i silnik kalkulatora dawki bez zmian; zmienia się tylko miejsce, w którym
-lekarz zapisuje punkty leczenia GH i planuje wizytę kontrolną. Zamyka R-10 (`docs/clinical/EDM_ROZBIEZNOSCI.md`).
+lekarz zapisuje punkty leczenia GH i planuje wizytę kontrolną. Wyjątek: poprawka E zmienia w otwartej wizycie wynik reguł
+10 A i 12 A, czyli skład historii pomiarów — wpływ, ograniczenie i status „do akceptacji klinicznej” niżej, w akapicie
+„Poprawka E — po przeglądzie”. Zamyka R-10 (`docs/clinical/EDM_ROZBIEZNOSCI.md`).
 
 **DocPro — GH tylko do odczytu (E5 3–4, 5A 2–4, 5A 7, 5A 10).** W powłoce aplikacji i w samodzielnie otwartym
 `docpro.html`.
@@ -50895,6 +50911,51 @@ punkt z zapisaną wersją karty tej wizyty i z bieżącą kopią na Starcie, czy
   (wizyta edytowana i nowa, komputer i telefon 390 px) oraz „przycisk niesie bieżący pomiar wiersza …” znów w 9 l. 0 mies.
   (bez obejścia 9 l. 2 mies.). Ablacja: bez zmiany w `vilda_gh_punkty_karta.js` padają nowe testy jednostkowe i wszystkie
   pięć E2E (dawna odmowa „dwa różne pomiary”); bez wizyty źródłowej w `kartaWizyt` pada wariant „nowa wizyta”.
+
+**Poprawka E — po przeglądzie: wpływ kliniczny, ograniczenie, opis reguł 10 A i 12 A, testy (5A13 12–14, 2026-12-14).**
+Przegląd poprawki E wykazał trzy braki: opis reguł 10 A i 12 A przeczył kodowi, nie było wpływu klinicznego, a dwa
+przypadki z projektu nie miały testu. Kod reguł się nie zmienia. Moduł wystawia do testów odczyt bieżącej karty
+(`model.kartaStartu`).
+- Zasada: opisy reguł 10 A („prawdziwy pomiar”) i 12 A (źródło (a)) mają dopisek „od 2026-12-14, poprawka E”. Dawne
+  brzmienie opisuje stan z dnia decyzji 10 A i 12 A. Doszły przypadki K11–K13 i L9 w tabeli „Decyzje 10 A i 12 A —
+  przypadki”.
+- Wpływ kliniczny (zmiana kliniczna w zakresie reguł 10 A i 12 A; bez nowego wzoru, progu, jednostki ani dawki): dotyczy
+  otwartej wizyty z gotowym formularzem. Reguła 12 A porównuje punkt z wierszem karty takim, jaki jest teraz na Starcie.
+  Po poprawie wiersza punkt z nową wartością zapisuje się, a z dawną wartością dostaje odmowę z wartością bieżącą.
+  Wiersz usunięty z kartą i kopiami nie blokuje. Reguła 10 A uznaje za prawdziwy pomiar wiersz bieżącej karty, nie
+  zapisany. Punkt z wartością sprzed poprawki wiersza (np. 9 l. 0 mies., 128,6 cm, 29,1 kg po poprawie wiersza na 20 kg)
+  traci wyjątek. Przy jego usunięciu albo zmianie jego kopie znikają z historii pomiarów razem z nim: tabela spożycia,
+  `window.intakeHistory`, `window.basicGrowthData.measurements` i „Podstawowe wzrastanie”, potem `intake.history`
+  i `growthBasic` zapisu wizyty. Przed poprawką zostawały. Zmienia to dane, z których liczą się tempo, przyrost, ΔhSDS,
+  wykresy, oś czasu Karty i kalkulator spożycia. Punkt z nową wartością wiersza zyskuje wyjątek: jego kopie zostają.
+- Ograniczenie (stwierdzone przy przeglądzie, do decyzji właściciela; przypadek K13): wizyta otwarta z zapisanej wizyty
+  (nowa albo edytowana) wczytuje wiersze karty i ich kopie w tabeli spożycia i w „Podstawowym wzrastaniu” jako
+  niepowiązane. Dotyczy to każdego pacjenta po zwykłej wizycie, w której kopie zapisały się w historii. Poprawa wiersza
+  na Starcie („Zastosuj dane”) zmienia wtedy tylko wiersz karty, a kopie zostają z dawną wartością. Reguła 12 A widzi
+  w tym miesiącu dwa różne pomiary i dla każdej wartości odmawia: „W wieku … pacjent ma już dwa różne pomiary: … oraz ….
+  Zmień wiek.”. Dotyczy to także dawnej wartości, którą przed poprawką E dało się zapisać. Zapis takiej wizyty ma w tym
+  miesiącu wiersz karty z nową wartością i kopie z dawną. To zachowanie Startu sprzed 5a, poza modułem punktów.
+  Poprawka E obejmuje przypadek, w którym kopia idzie za wierszem karty: wiersz dodany w tej wizycie albo karta wizyty
+  bez kopii w historii (K11).
+- Przykład (dane fikcyjne): K11 i L9 — Fikcyjna Zofia, wiersz 9 l. 0 mies. 128,6 cm poprawiony z 29,1 na 20 kg. Punkt
+  128,6/20 zapisuje się. Po „Anuluj zapis” w oknie „Ktoś inny zmienił ten rekord…” (w drugiej karcie przeglądarki
+  dopisano pomiar 7 l. 6 mies., 119 cm, 22,5 kg) punkt zostaje na liście Karty. Linia stanu brzmi „Punkt jest w tej
+  wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”. Na Starcie w 9 l. 0 mies. jest jeden pomiar: wiersz punktu
+  GH, bez wiersza ręcznego, a kopie w historii mają 20 kg. Rekord się nie zmienia. Ponowne „Zakończ wizytę” znów pyta;
+  „Przyjmij dane z bazy” zapisuje wizytę z punktem, jednym pomiarem 9 l. 0 mies. (20 kg) i pomiarem z drugiej karty.
+  K13 — lista tej tabeli, wiersz 9 l. 0 mies. 135 cm poprawiony z 29,9 na 31,0 kg: punkt 135/31,0, 135/30,5 i 135/29,9
+  dostają „… dwa różne pomiary: 135,0 cm, 29,9 kg oraz 135,0 cm, 31,0 kg. Zmień wiek.”.
+- Status: do akceptacji klinicznej wykonania przez właściciela w PR. Zasadę przyjęła decyzja 5A13 12; ograniczenie K13
+  czeka na decyzję. Ograniczenie może usunąć poprawa kopii razem z wierszem karty na Starcie albo pominięcie takich kopii
+  w 12 A. Obie drogi zmieniają zapis wizyty albo regułę 12 A.
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „kartaStartu — kolektor aplikacji, zapas z pól karty, brak karty
+  i błąd odczytu”. Test sprawdza zapas na atrapie dokumentu (pola `#advMeasurements .measure-row`, bez wierszy
+  `data-gh-id` i `data-gh-sync="true"` i bez wieku, wynik w regule 12 A), pierwszeństwo kolektora wołanego z `false` oraz
+  `null` bez karty, przy błędzie i przy wyniku innym niż tablica. `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „5A13 12:
+  punkt po poprawie wiersza 29,1 → 20 kg, potem okno konfliktu zapisu i „Anuluj zapis” …” (nowa wizyta, komputer
+  i telefon 390 px). Ablacja: bez zapasu w `kartaStartu`, bez znacznika `data-gh-sync` albo z wiekiem z samych lat pada
+  test zapasu; bez bieżącej karty (`kartaBiezaca: null`) padają oba nowe E2E na dawnej odmowie przy „Zapisz punkt”.
+  Przypadku K13 test nie utrwala, bo czeka na decyzję.
 
 **Poprawka D — wiersz ręczny znika po zapisie punktu z „Dodaj punkt GH w Karcie pacjenta” (5A13 4–11, plansza 5A10).**
 Usterka 5a: po udanym zapisie punktu otwartego przyciskiem przy wierszu ręcznym karty „Zaawansowane obliczenia wzrostowe”

@@ -469,8 +469,9 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       'zapiszNotatkiProby', 'cofnijNotatki', 'tekstPoCofnieciu',
       // Krok 5-0, C (decyzje K5 6–10, 2026-12-12): wcześniejszy kurs leczenia.
       'obecneLeczenie', 'tekstZasadyKursu', 'ocenWczesniejszegoKursu', 'tekstPoKursieWczesniejszym',
-      // Decyzja 5A13 12 (2026-12-14): bieżąca karta „Zaawansowane obliczenia wzrostowe” w regułach 10 A i 12 A.
-      'wierszeKartyStartu']);
+      // Decyzja 5A13 12 (2026-12-14): bieżąca karta „Zaawansowane obliczenia wzrostowe” w regułach 10 A i 12 A; odczyt
+      // bieżącej karty (przegląd poprawki E).
+      'wierszeKartyStartu', 'kartaStartu']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -2187,6 +2188,84 @@ describe('5A13 12 — bieżąca karta Startu w regułach 10 A i 12 A (kanał „
     // Wiersz niepełny (bez masy) nie koliduje.
     expect(M.kolizjaPomiaru(PE, M.pomiarZPol(pola('9', '2', '131,0', '21,0')), { rodzaj: 'wsteczny', id: null,
       dane: dane('edit', { kartaBiezaca: M.wierszeKartyStartu([{ ageMonths: 110, height: 130.1, weight: null }]) }) })).toBeNull();
+  });
+
+  // Przegląd poprawki E (2026-12-14): odczyt bieżącej karty (kartaStartu) na prawdziwym module w oknie z atrapą dokumentu.
+  // Źródło podstawowe — kolektor aplikacji collectAdvancedMeasurements(false) (app.js); zapas, gdy strony go nie ma — pola
+  // wierszy '#advMeasurements .measure-row' (wierszKartyZaawansowanej): miesiąc wieku jak kolektor, bez wierszy punktów GH
+  // (data-gh-id, data-gh-sync="true") i bez wierszy bez wieku. Brak karty w dokumencie albo błąd odczytu — null (zachowanie
+  // sprzed poprawki: zapisane wiersze karty zostają).
+  describe('kartaStartu — kolektor aplikacji, zapas z pól karty, brak karty i błąd odczytu', () => {
+    // Atrapa wiersza karty: pola .adv-age-years, .adv-age-months, .adv-height, .adv-weight i atrybuty wiersza.
+    const wierszDom = (lata, mies, wzrost, masa, atrybuty = {}) => {
+      const pola = { '.adv-age-years': lata, '.adv-age-months': mies, '.adv-height': wzrost, '.adv-weight': masa };
+      return { querySelector: (sel) => (sel in pola ? { value: pola[sel] } : null),
+        getAttribute: (nazwa) => (nazwa in atrybuty ? atrybuty[nazwa] : null) };
+    };
+    // Świeży moduł w oknie z dokumentem, który po wczytaniu skryptów ma (albo nie ma) kartę; zapytania — selektory
+    // querySelectorAll od chwili po wczytaniu (przy wczytaniu dokument jest pusty, jak w pozostałych testach pliku).
+    const modulZKarta = (wierszeDom, { karta = true, blad = false, kolektor } = {}) => {
+      const stan = { wczytany: false }, zapytania = [];
+      const document = { readyState: 'complete', querySelector: () => null, addEventListener: () => {},
+        getElementById: (id) => (stan.wczytany && karta && id === 'advMeasurements' ? { id } : null),
+        querySelectorAll: (sel) => {
+          if (!stan.wczytany) return [];
+          zapytania.push(sel);
+          if (blad) throw new Error('fikcyjny błąd odczytu');
+          return sel === '#advMeasurements .measure-row' ? wierszeDom : [];
+        } };
+      const { w: x } = okno(kolektor ? { document, collectAdvancedMeasurements: kolektor } : { document });
+      stan.wczytany = true;
+      return { M2: x.VildaGhPunktyKarta.model, zapytania };
+    };
+    const z = (m, h, wg) => ({ ageMonths: m, height: h, weight: wg, ghId: '', zablokowany: false });
+    const WIERSZE_DOM = [
+      wierszDom('9', '0', '128.6', '20'),
+      wierszDom('8', '0', '122', '25', { 'data-gh-id': 'fikc-e-1', 'data-gh-sync': 'true' }),
+      wierszDom('8', '6', '125.5', '27', { 'data-gh-id': 'fikc-e-2' }),
+      wierszDom('8', '8', '126', '26', { 'data-gh-sync': 'true' }),
+      wierszDom('8', '10', '127', '26,5', { 'data-gh-sync': 'false' }),
+      wierszDom('', '', '130', '28'),
+      wierszDom('9', '2', '130,1', ''),
+      wierszDom('', '7', '70', '8'),
+      wierszDom('9', '13', '133', '31'),
+    ];
+
+    it('zapas bez kolektora: pola wierszy karty — miesiąc wieku jak kolektor, bez wierszy punktów GH i bez wieku', () => {
+      const { M2, zapytania } = modulZKarta(WIERSZE_DOM);
+      expect(M2.kartaStartu()).toEqual([z(108, '128.6', '20'), z(106, '127', '26,5'), z(110, '130,1', ''), z(7, '70', '8'),
+        z(121, '133', '31')]);
+      expect(zapytania).toContain('#advMeasurements .measure-row');
+      // Wiersz z zapasu działa w regule 12 A jak wiersz z kolektora: poprawiony wiersz 9 l. 0 mies. (20 kg) — punkt
+      // 128,6 cm, 20 kg bez odmowy, inna masa — odmowa z bieżącą wartością.
+      for (const tryb of TRYBY) {
+        expect(wst('128,6', '20,0', dane(tryb, { kartaBiezaca: M2.kartaStartu() })), tryb).toBeNull();
+        expect(wst('128,6', '25,0', dane(tryb, { kartaBiezaca: M2.kartaStartu() })), tryb).toEqual({ kod: 'kolizja-pomiaru',
+          pola: POLA_KOLIZJI, komunikat: KOLIZJA_WPISZ('9 l. 0 mies.', '128,6', '20,0') });
+      }
+    });
+    it('kolektor aplikacji ma pierwszeństwo: wołany z false, pola wierszy nieczytane', () => {
+      const wywolania = [];
+      const kolektor = (...args) => {
+        wywolania.push(args);
+        return [{ ageYears: 9, ageMonths: 108, height: 128.6, weight: 20, ghSync: false, ghId: null, domIndex: 0 },
+          { ageYears: 8, ageMonths: 96, height: 122, weight: 25, ghSync: true, ghId: 'fikc-e-1', domIndex: 1 }];
+      };
+      const { M2, zapytania } = modulZKarta(WIERSZE_DOM, { kolektor });
+      expect(M2.kartaStartu()).toEqual([z(108, 128.6, 20)]);
+      expect(wywolania).toEqual([[false]]);
+      expect(zapytania).not.toContain('#advMeasurements .measure-row');
+    });
+    it('bez karty w dokumencie, przy błędzie odczytu albo wyniku kolektora innym niż tablica — null', () => {
+      expect(modulZKarta(WIERSZE_DOM, { karta: false }).M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { karta: false, kolektor: () => [{ ageMonths: 108, height: 128.6, weight: 20 }] })
+        .M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { blad: true }).M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { kolektor: () => { throw new Error('fikcyjny błąd kolektora'); } }).M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { kolektor: () => null }).M2.kartaStartu()).toBeNull();
+      // Pusta karta (wszystkie wiersze usunięte) — pusta tablica, nie null: zapisane wiersze karty ustępują.
+      expect(modulZKarta([]).M2.kartaStartu()).toEqual([]);
+    });
   });
 });
 
