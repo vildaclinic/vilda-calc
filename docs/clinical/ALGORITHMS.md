@@ -37584,6 +37584,40 @@ Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę”
 
 **Wersje.** `vilda_chrome.js` 412, `vilda_home_gabinet.js` 47; SW 1.1.755 → 1.1.756; pakiet precache wizyt (`runtime/visit-ui-precache`).
 
+## Okienko pacjenta na telefonie nadąża za pigułką, gdy tożsamość pacjenta dochodzi po dotknięciu (P-OKIENKO-TOZSAMOSC, SW 1.1.757, `vilda_chrome.js` 413, 2026-12-14)
+
+**Zmiana kliniczna: NIE.** Zmienia się tylko treść okienka pod pigułką nagłówka, gdy dotknięto jej, zanim nagłówek poznał pacjenta. Obliczenia, normy, treść wizyty, odczyt Karty pacjenta, zapis do sejfu i synchronizacja bez zmian. Okienko ma te same dwa warianty co dotąd; nowe jest tylko przejście z wariantu stanu zapisu w „Pacjent i wizyta” przy otwartym okienku.
+
+**Zgłoszenie (2026-12-14).** Telefon (≤ 680 px), Gabinet, pacjent z ostatnią zapisaną wizytą „Tylko odczyt”. Dotknięcie pigułki czasem otwierało „Status zapisu danych pacjenta” („Otwórz Kartę pacjenta / wczytany pacjent”, „Zapisano na urządzeniu”, „Synchronizacja konta”) zamiast „Pacjent i wizyta”, choć pigułka pokazywała już „Antoni F. · 13 l. Tylko odczyt”. Objaw z `tests/e2e/przypomnienia-search-lifecycle.spec.mjs` („phone 390 … real DocPro”, `openPatientPopover` ← `openVisitAnalysis(page, 'restore')`): lokalnie u zgłaszającego ok. co drugi przebieg, na gałęzi etapu 5a GH (PR #1276) ok. 8 na 10.
+
+**Przyczyna.** Pomiar: tymczasowy zapis stanu w chwili dotknięcia (Playwright, telefon 390 px, fikcyjny pacjent) na kopii PR #1276 z plikami GH w trybie edycji od początku testu — tam błąd wystąpił 5 na 5.
+
+- W chwili dotknięcia były spełnione wszystkie pozostałe warunki `Ch_headerPatient()` i `owns()` w `vilda_home_gabinet.js`: dostęp do Gabinetu, konto, PRO, bieżący pacjent, `VildaPanelPacjent.wlasciciel()`, brak przywracania formularza. Wizyta była gotowa (`browse`, nie `busy`), decyzja zapisu gotowa, stan pigułki `saved`. Zawodził jeden warunek: `VildaHomePatient.getPatientPresentation(id)` zwracało `null`, więc `VildaHomeGabinet.getHeaderPatient()` i `Ch_headerPatient()` też. Pigułka pokazywała wtedy samo „Zapisano” (bez linii pacjenta), a `it()` zbudowało okienko stanu zapisu.
+- Tożsamość (imię, nazwisko, data urodzenia) publikuje dopiero koniec odczytu Karty pacjenta: `load()` w `vilda_home_patient.js` czeka na `VildaLabHistoryTab.ensureReaderDependencies`, potem na `VildaHomePatientData.read` (badania, notatki, plany, profil). Ten odczyt kończy się po tym, jak wizyta i stan zapisu są już gotowe, i tym później, im więcej pracy ma strona przy starcie. Dlatego błąd zależał od obciążenia (pliki GH w trybie edycji, równoległe testy), a nie od jednego pliku. W pomiarze tożsamość doszła ok. 0,2 s po dotknięciu.
+- Zdarzenie `vilda:patient-profile-presentation-ready` odświeżało pigułkę (`Ch_refreshSaveState`), ale otwarte okienko odświeżało się tylko w obrębie swojego wariantu: „Pacjent i wizyta” (`Ch_paintPatientPopover`) albo stan zapisu (`Ch_paintVisitDetail`). Okienko stanu zapisu nie przechodziło w okienko pacjenta. Stąd obraz ze zgłoszenia: pigułka z pacjentem i `[expanded]`, a pod nią „Status zapisu danych pacjenta”.
+- Test czekał na gotowość wizyty i stanu zapisu, ale nie na pacjenta w nagłówku. Lekarz ma to samo okno czasu.
+
+**Zmiana.** `vilda_chrome.js`:
+
+- `Ch_fillPopover(patient)` — treść okienka wyjęta bez zmian z `it()` (wariant, nazwa okna dla czytników ekranu, „Otwórz Kartę pacjenta”, obsługa działań). `Ch_focusPopover()` — fokus jak dotąd: pierwsze działanie albo samo okienko. `it()` woła obie funkcje.
+- `Ch_refreshSaveState`: gdy okienko jest otwarte pod pigułką nagłówka w wariancie stanu zapisu, stan nie jest „Wczytywanie…”, a `Ch_headerPatient()` zna już pacjenta, okienko wypełnia się jako „Pacjent i wizyta” (`Ch_fillPopover`, potem jak dotąd `Ch_paintPatientPopover`) i ustawia się na nowo (`le()`). Jeżeli fokus był w okienku, przechodzi na jego pierwsze działanie.
+- Bez zmian: warunki `Ch_headerPatient()`, kiedy pigułka pokazuje pacjenta, odczyt Karty pacjenta, okienko otwierane z menu bocznego oraz zamknięcie okienka pacjenta, gdy nagłówek traci pacjenta (`Ch_paintPatientPopover`).
+
+**Przed i po (telefon, fikcyjny pacjent, ostatnia wizyta „Tylko odczyt”).**
+
+| | Przed (`audyt` 051dbebb7) | Po |
+|---|---|---|
+| Dotknięcie, zanim tożsamość doszła | „Status zapisu danych pacjenta” | to samo — nagłówek jeszcze nie zna pacjenta, pigułka mówi „Zapisano” |
+| Tożsamość dochodzi przy otwartym okienku | pigułka pokazuje pacjenta, okienko zostaje przy stanie zapisu | okienko staje się „Pacjent i wizyta”: Nowa wizyta, Edytuj wizytę z …, Dokumenty, Zamknij kartę pacjenta; fokus na „Nowa wizyta” |
+| `przypomnienia-search-lifecycle` „phone 390 … real DocPro”, `--repeat-each` | u zgłaszającego ok. co drugi przebieg; w środowisku agenta 4 z 4 (wyścig się nie ujawnił) | 5 z 5 |
+| To samo na kopii PR #1276, pliki GH w trybie edycji od początku testu | 0 z 5 | 5 z 5 |
+
+**Testy.** Nowy `tests/e2e/okienko-pacjenta-tozsamosc-mobile.spec.mjs` (Start bez powłoki i powłoka): wstrzymuje produkcyjny odczyt Karty pacjenta (`VildaHomePatientData.read`), wybiera pacjenta, sprawdza gotową wizytę „Tylko odczyt” i `getHeaderPatient() === null`, dotyka pigułki (okienko stanu zapisu), zwalnia odczyt i oczekuje pigułki „Antoni F. · 13 l.” / „Tylko odczyt”, okienka „Pacjent i wizyta” z czterema działaniami i fokusem na „Nowa wizyta”, a na koniec uruchamia z niego „Edytuj wizytę z …”. Bez zmiany w `vilda_chrome.js` oba przypadki padają na oczekiwaniu „Pacjent i wizyta” (zostaje „Status zapisu danych pacjenta”), z nią przechodzą. `tests/unit/chip-karta-pacjenta.test.mjs` (wycinek `it()`…`te()`) bez zmian.
+
+**Poza zakresem.** Przerwa między gotowością wizyty a tożsamością w nagłówku zostaje: przez tę chwilę pigułka pokazuje „Zapisano”. Ta sama zmiana dotyczy każdej chwili, w której nagłówek jeszcze nie zna pacjenta, a potem pigułka się odświeża (np. tuż po „Nowa wizyta” z „Poza zakresem” P-OKIENKO-PACJENTA-A); tego przypadku osobno nie sprawdzano.
+
+**Wersje.** `vilda_chrome.js` 413; SW 1.1.756 → 1.1.757.
+
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).

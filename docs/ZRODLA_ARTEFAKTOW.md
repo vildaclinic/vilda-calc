@@ -5775,3 +5775,12 @@ Decyzja właściciela (2026-12-13, po scaleniu #1273): na telefonie „Zakończ 
 - Test (bez zmiany aplikacji): `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs` dotyka „Zakończ wizytę” w okienku pacjenta zamiast ukrytego przycisku nagłówka.
 
 Wersje: `npm run podbij-wersje` (baza `audyt` 17826d7cc, SW 1.1.755); piny `vilda_home_gabinet.js` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt `precache-200b91ecff4d` (`node tools/build-visit-ui-precache.mjs --write`). Strażnik: `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs`.
+
+## Łatka P-OKIENKO-TOZSAMOSC — okienko pacjenta na telefonie nadąża za pigułką (`vilda_chrome.js` 412 → 413, SW 1.1.757, 2026-12-14)
+
+Zgłoszenie (2026-12-14): na telefonie dotknięcie pigułki z pacjentem w „Tylko odczyt” czasem otwierało „Status zapisu danych pacjenta” zamiast „Pacjent i wizyta”. **Zmiana kliniczna: NIE.** Przyczyna, przed i po, testy: `docs/clinical/ALGORITHMS.md`, P-OKIENKO-TOZSAMOSC.
+
+- `vilda_chrome.js` (czytelne obszary `Ch_`): treść okienka z `it()` wyjęta bez zmian do `Ch_fillPopover(patient)`, fokus do `Ch_focusPopover()`. `Ch_refreshSaveState` wypełnia otwarte okienko stanu zapisu pod pigułką nagłówka jako „Pacjent i wizyta”, gdy `Ch_headerPatient()` pozna pacjenta (stan inny niż „Wczytywanie…”), i przenosi fokus na pierwsze działanie, jeżeli był w okienku. Nowe napisy w kodzie tylko w komentarzach ASCII.
+- Test: `tests/e2e/okienko-pacjenta-tozsamosc-mobile.spec.mjs` (wstrzymany odczyt Karty pacjenta, Start bez powłoki i powłoka).
+
+Wersje: `npm run podbij-wersje` (baza `audyt` 051dbebb7, SW 1.1.756). Pakiet offline wizyt i warstwa łańcucha dowodowego Karty bez zmian (sprawdzone `node tools/build-visit-ui-precache.mjs` i `node tools/clinical-audit-auth-delta.mjs`). Strażnik: `tests/e2e/okienko-pacjenta-tozsamosc-mobile.spec.mjs`.
