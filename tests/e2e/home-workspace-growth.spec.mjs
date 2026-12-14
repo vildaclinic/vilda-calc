@@ -320,9 +320,17 @@ test('home growth: reported patient measurements remain native read-only copies 
 
   await show(frame);
   // Use the same incoming navigation as a selection from another pane while
-  // the previous patient's native modal is still open.
-  const switched = await frame.evaluate(next => VildaHomeGabinet.openPatient(next), otherId);
-  expect(switched).toBe(true);
+  // the previous patient's native modal is still open. Since P-WIZYTA-ZMIANA-PACJENTA (#1222, decyzja właściciela
+  // 2026-12-07) that pane first ends the visit open in Start with its own single question and hands the answer to
+  // Start (vilda_shell.js Sn_homePatient: after „Zakończ wizytę i przejdź” request.visitEnd = the visit described by
+  // Start), so Start loads the next person without asking again. Ending a saved visit writes nothing (stored() below).
+  const switched = await frame.evaluate(async next => {
+    const visit = await VildaHomeEncounter.describeVisitSwitch(next, { intent: 'restore' });
+    const asked = visit && { current: visit.current.name, target: visit.target.name, draft: visit.draft };
+    return { asked, opened: visit ? await VildaHomeGabinet.openPatient(next, { visitEnd: visit }) : null };
+  }, otherId);
+  expect(switched).toEqual({ asked: { current: 'Antoni Fikcyjny', target: 'Beata Fikcyjny', draft: false }, opened: true });
+  await expect(frame.locator('.vug-backdrop')).toHaveCount(0);
   await expect(dialog).toBeHidden();
   await expect(dialog.locator('[data-growth-reported-history]')).toHaveCount(0);
   await openVisitAnalysis(frame, 'restore');
@@ -561,7 +569,10 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     await expect.poll(() => ghTip(occupied)).toBe('W wieku 7 l. 0 mies. pacjent ma już punkt leczenia GH.');
     await expect(after.getByRole('button', { name: GH_SHOW, exact: true })).toHaveCount(1);
     // Okno pomiarów otwarte przed chwilą (dawniej mierzone po powrocie z panelu): geometria po końcu animacji otwarcia
-    // (vhome-window-open, 180 ms — w ramce powłoki bez prefers-reduced-motion), nie w jej trakcie.
+    // vhome-window-open (180 ms, scale(.99)), nie w jej trakcie: getBoundingClientRect() liczy szerokość po transformacji,
+    // a scrollWidth bez niej. Animacja biegnie, bo `reducedMotion` w test.use (l. 9) nie jest opcją Playwright Test
+    // (1.61 pomija ją bez błędu; działa `contextOptions: { reducedMotion }`) — poprawka l. 9 osobno, zmienia warunki
+    // wszystkich testów pliku.
     await after.evaluate(node => Promise.all(node.getAnimations().map(animation => animation.finished)));
     const geometry = await after.evaluate(node => { const r = node.getBoundingClientRect(); return { overflow: node.scrollWidth > r.width, footer: node.querySelector('.vhome-dialog-footer').getBoundingClientRect().bottom <= r.bottom }; });
     expect(geometry).toEqual({ overflow: false, footer: true });
