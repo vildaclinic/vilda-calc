@@ -43,8 +43,8 @@ async function expectPackageForVisit(page, frame, patientId, visit, visits) {
   await expect(lab.locator('#labPkgSelect option:checked')).toHaveText('Tarczyca');
   await expect(lab.locator('#labPackageCard .lab-pkg-save-ctx')).toHaveText('Fikcyjna Zofia · wizyta: 5 l 1 m');
   await lab.locator('#labPkgValue-tsh').fill('6,8');
-  await lab.locator('#labPkgValue-ft4').fill('14');
   await lab.locator('#labPkgValue-ft3').fill('6');
+  await lab.locator('#labPkgValue-ft4').fill('14');
   await expect(lab.locator('#labPkgSave')).toHaveText('Zapisz 3 wyniki do karty');
   await lab.locator('#labPkgSave').click();
   await expect(lab.locator('#labPkgDone')).toBeVisible();
@@ -80,6 +80,61 @@ test('pokwitowanie Szybkiej ścieżki: „Dodaj wyniki badań” otwiera pakiet 
   expect(Math.abs(next.width - (open.x + open.width - add.x))).toBeLessThanOrEqual(1);
 
   await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
+  await expectPackageForVisit(page, frame, patientId, visit, visits);
+});
+
+test('Szybka ścieżka przy wolnym odtwarzaniu sesji pozwala zapisać Tarczycę bez przełączania pakietów', async ({ page }) => {
+  // Zatrzymaj jeden odczyt rejestru w ramce Lab. Sejf ma już klucz, ale jeszcze
+  // nie ogłosił końca odtwarzania sesji, który unieważnia wcześniejsze uprawnienia.
+  await page.addInitScript(() => {
+    const get = IDBObjectStore.prototype.get;
+    IDBObjectStore.prototype.get = function (...args) {
+      const request = get.apply(this, args);
+      if (location.pathname.endsWith('/przelicznik-jednostek.html') && this.name === 'users'
+          && window.VildaVault?.isUnlocked() && !window.VildaAuthUI?.isBootReady()) {
+        IDBObjectStore.prototype.get = get;
+        request.addEventListener('success', event => {
+          event.stopImmediatePropagation();
+          window.__resumeLabRestore = () => request.dispatchEvent(new Event('success'));
+        }, { once: true });
+      }
+      return request;
+    };
+  });
+  const { frame, receipt, patientId, visit, visits } = await saveRapidPatient(page);
+  await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await lab.waitForFunction(() => window.__resumeLabRestore && !window.VildaAuthUI.isBootReady());
+  const pending = lab.getByText('Przygotowuję wizytę…', { exact: true });
+  await expect(pending).toBeVisible();
+  await expect(lab.locator('.lab-pkg-entry :is(input, select):enabled:visible, #labPkgSave:enabled:visible')).toHaveCount(0);
+
+  await lab.evaluate(() => window.__resumeLabRestore());
+  await expect(pending).toBeHidden();
+  await expectPackageForVisit(page, frame, patientId, visit, visits);
+});
+
+test('powrót z Notatnika odświeża uprawnienie tylko dla pustego pakietu', async ({ page }) => {
+  const { frame, receipt, patientId, visit, visits } = await saveRapidPatient(page);
+  await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  const returnToLab = async () => {
+    await page.evaluate(() => window.VildaShell.navigate('notatki'));
+    await expect(page.locator('iframe[title="Notatnik"]')).toBeVisible();
+    await page.evaluate(() => window.VildaShell.navigate('lab'));
+    await expect(lab.locator('#labPkgValue-tsh')).toBeVisible();
+  };
+  // Nawet sam komentarz należy do pierwotnego formularza. Kolejne wejście
+  // w panel ma nowe uprawnienie, mimo że identyfikator pacjenta jest ten sam.
+  await lab.locator('#labPkgComment').fill('Komentarz z pierwszego wejścia');
+  await returnToLab();
+  await lab.locator('#labPkgValue-tsh').fill('3,61');
+  await expect(lab.locator('#labPkgSave')).toBeDisabled();
+  await expect(lab.locator('.lab-pkg-save-sub')).toContainText('Kontekst wizyty się zmienił');
+  await lab.locator('#labPkgClear').click();
+  await expect(lab.locator('#labPkgComment')).toHaveValue('');
+  await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('');
+  await returnToLab();
   await expectPackageForVisit(page, frame, patientId, visit, visits);
 });
 

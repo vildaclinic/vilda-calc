@@ -894,7 +894,18 @@
     var PATIENT_KEY = 'vildaCurrentPatientId';
     var REFRESH_DELAY_MS = 120;
     var VAULT_WAIT_MS = 5000;
+    var VISIT_CHANGED = 'Kontekst wizyty się zmienił. Sprawdź pacjenta i wizytę, a następnie wyczyść pakiet i wpisz wyniki ponownie.';
     var GATES = {
+      preparing: {
+        title: 'Przygotowuję wizytę…',
+        text: 'Za chwilę będzie można wpisać wyniki.',
+        action: ''
+      },
+      'visit-unavailable': {
+        title: 'Nie udało się potwierdzić danych wizyty',
+        text: 'Sprawdź, czy w Gabinecie jest otwarta właściwa karta.',
+        action: 'Spróbuj ponownie'
+      },
       locked: {
         title: 'Pakiety badań są dostępne po zalogowaniu',
         text: 'Pakiet zapisuje wyniki w karcie pacjenta, dlatego wymaga konta. Pojedyncze badanie przeliczysz i ocenisz jak dotąd, bez logowania.',
@@ -961,6 +972,8 @@
       var grid = null, card = null, singleBtn = null, packageBtn = null;
       var parts = { inputs: {}, units: {}, errors: {}, cards: {}, normLow: {}, normHigh: {}, normUnit: {}, normErrors: {} };
       var timer = null;
+      var pane = w.__VILDA_HOME_GABINET_PREVIEW__ === true && w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
+      var visitWaitUntil = 0;
 
       function model() { return MODEL; }
       function converter() { return w.LabUnitConverter || null; }
@@ -1053,8 +1066,12 @@
         var patient = sessionPatient();
         var name = patient && typeof patient.name === 'string' ? patient.name.trim() : '';
         var pid = patientId(), scope = patientScope();
+        // Sejf ma klucz jeszcze przed końcem odtwarzania sesji. Dopiero po
+        // zakończeniu tej operacji uprawnienie ramki do zapisu jest trwałe.
+        var signedIn = loggedIn();
+        var restoring = pane && pid && (signedIn || w.VildaSession?.hasSessionKey?.()) && !w.VildaAuthUI?.isBootReady?.();
         var gate = !model() || !converter() || !snapshot() || !runtimeReady() || !state.pkg ? 'unavailable'
-          : !loggedIn() ? 'locked' : !(pid && name) || scope === null ? 'no-patient' : !state.rows.length ? 'empty' : '';
+          : restoring ? 'preparing' : !signedIn ? 'locked' : !(pid && name) || scope === null ? 'no-patient' : !state.rows.length ? 'empty' : '';
         return { gate: gate, pid: gate ? null : String(pid), scope: gate ? null : scope, name: name, sessionPatient: patient };
       }
 
@@ -1099,16 +1116,21 @@
         var m = model(), last = m ? m.readSettings(persistence()).lastPackage : null;
         return last && m.findPackage(state.packages, last) ? last : state.packages[0] ? state.packages[0].id : null;
       }
-      /* Ustawia wybrany pakiet i jego wiersze; true, gdy zmienił się pakiet albo jego skład. Pola przebudowują się
-       * wtedy od nowa: wartości wpisane dla innego pakietu znikają, a przy tym samym pakiecie (skład zmieniony
-       * w kreatorze albo na innym urządzeniu konta) zostają przy badaniach, które w nim zostały. */
       var visitBinding = null, ownerGeneration = 0;
+      function visitCurrent() {
+        // Samodzielna strona zapisuje bez pośrednictwa powłoki. W ramce
+        // także zapis do samej karty wymaga aktualnego uprawnienia.
+        return visitBinding ? visitBinding.isReady() : !pane;
+      }
       function beginPackageVisit(pid) {
         var opened = pid && w.VildaLabVisitBinding?.capture(pid, function () {
           return visitBinding === opened && state.mode === 'package' && state.pid === pid && sameOwner();
         });
         visitBinding = opened || null;
       }
+      /* Ustawia wybrany pakiet i jego wiersze; true, gdy zmienił się pakiet albo jego skład. Pola przebudowują się
+       * wtedy od nowa: wartości wpisane dla innego pakietu znikają, a przy tym samym pakiecie (skład zmieniony
+       * w kreatorze albo na innym urządzeniu konta) zostają przy badaniach, które w nim zostały. */
       function selectPackage(key) {
         var m = model();
         var pkg = m.findPackage(state.packages, key) || state.packages[0] || null;
@@ -1134,7 +1156,6 @@
         state.picked = true;
         if (state.pkg?.id !== id && visitBinding && !visitBinding.isCurrent()) {
           clearValues(false);
-          beginPackageVisit(state.pid);
         }
         selectPackage(id);
         if (state.pkg) model().rememberPackage(persistence(), state.pkg.id);
@@ -1292,6 +1313,7 @@
         parts.dateNote.hidden = true;
         parts.date.addEventListener('input', edited);
         parts.date.addEventListener('change', edited);
+        parts.comment.addEventListener('input', edited);
 
         var s4 = step(form, 5, 'Pacjent', '— z karty, wpływa na normę');
         parts.step4 = s4.num;
@@ -1958,7 +1980,9 @@
             : 'wpisz wyniki z wydruku — trafią do Badań w karcie pacjenta';
         parts.saveBtn.textContent = state.busy ? 'Zapisuję…'
           : filled ? 'Zapisz ' + filled + ' ' + m.plural(filled, ['wynik', 'wyniki', 'wyników']) + ' do karty' : 'Zapisz wyniki do karty';
-        parts.saveBtn.disabled = state.busy || !filled || invalid;
+        var current = visitCurrent();
+        parts.saveBtn.disabled = state.busy || !filled || invalid || !current;
+        if (!current && !state.busy) parts.saveSub.textContent = VISIT_CHANGED;
       }
 
       // P-OCZEKUJACE-WYNIKI (decyzje właściciela 2026-11-15): Jednostki lab. otwarte z oczekującego wyniku w zakładce
@@ -2070,6 +2094,7 @@
       }
 
       function refresh() {
+        if (timer != null) w.clearTimeout(timer);
         timer = null;
         if (!card || !grid) return;
         paintMode();
@@ -2085,13 +2110,33 @@
           adoptLegacy();
         } else if (state.view === 'creator') closeCreator();
         // Wyniki wpisane dla jednego pacjenta nie przechodzą na innego ani poza sesję.
-        if (!ctx.gate) buildEntry();
         if (ctx.pid !== state.pid || ctx.scope !== state.scope) {
           resetOwner();
           state.pid = ctx.pid;
           state.scope = ctx.scope;
+          if (ctx.pid) {
+            buildEntry();
+            applyUnits();
+          }
+        }
+        // Nie przejmuj wpisanych wyników dla kolejnej wizyty. Odświeżenie
+        // uprawnienia jest dozwolone tylko przed edycją lub po wyczyszczeniu.
+        if (!ctx.gate && !state.started && !state.busy && !visitCurrent()) {
           beginPackageVisit(ctx.pid);
-          if (ctx.pid) applyUnits();
+          if (!visitCurrent()) ctx.gate = 'preparing';
+        }
+        if (ctx.gate === 'preparing' && !pane.hidden) {
+          // Własna sesja zgłosi gotowość zdarzeniem. Start może jeszcze
+          // odtwarzać wizytę w osobnej ramce, więc ponawiamy sprawdzenie.
+          if (!visitWaitUntil) {
+            visitWaitUntil = w.performance.now() + VAULT_WAIT_MS;
+            if (!w.VildaAuthUI) w.VildaSession?.ensureAuthLoaded?.();
+          }
+          var left = visitWaitUntil - w.performance.now();
+          if (left <= 0) ctx.gate = 'visit-unavailable';
+          else timer = w.setTimeout(refresh, ctx.pid ? Math.min(left, REFRESH_DELAY_MS) : left);
+        } else {
+          visitWaitUntil = 0;
         }
         state.gate = ctx.gate;
         drawGate(ctx.gate, account);
@@ -2180,6 +2225,7 @@
         }
       }
       function resetOwner() {
+        visitWaitUntil = 0;
         if (state.pid !== null) clearValues(false);
         state.pid = null;
         state.scope = null;
@@ -2204,9 +2250,6 @@
         timer = w.setTimeout(refresh, REFRESH_DELAY_MS);
       }
       function edited() {
-        // Przy zmianie pacjenta w innej ramce pusty pakiet nie mógł uzyskać
-        // prawa zapisu dla nowej osoby. Pobieramy je dopiero w aktywnym panelu.
-        if (!state.started && sameOwner() && visitBinding && !visitBinding.isCurrent()) beginPackageVisit(state.pid);
         state.started = true;
         state.error = '';
         state.done = null;
@@ -2261,8 +2304,8 @@
         drawPuberty();
         var rows = evaluate();
         var origin = visitBinding;
-        if (origin && !origin.isCurrent()) {
-          state.error = 'Kontekst wizyty się zmienił. Otwórz pakiet ponownie dla wybranego pacjenta.';
+        if (!visitCurrent()) {
+          state.error = VISIT_CHANGED;
           refresh(); return;
         }
         var plan = m.planSave({
@@ -2333,6 +2376,12 @@
       // ── Wyjścia z karty: logowanie, lista pacjentów, zakładka „Badania” ──
       function gateAction() {
         var host = chromeWindow();
+        if (state.gate === 'visit-unavailable') {
+          visitWaitUntil = 0;
+          w.VildaSession?.ensureAuthLoaded?.();
+          refresh();
+          return;
+        }
         if (state.gate === 'locked') {
           // Jak przycisk konta w pasku aplikacji: stos konta ładuje most sesji, ekran logowania otwiera VildaAuthUI.
           if (loggedIn()) { refresh(); return; }
@@ -2807,7 +2856,6 @@
           // The retained panel may return under another visit of the same patient.
           // Start the fresh form before obtaining its new origin.
           if (visitBinding && !visitBinding.isCurrent()) clearValues(false);
-          if (state.pid) beginPackageVisit(state.pid);
         }
         refresh();
         if (focus && state.mode === 'package' && !state.gate && state.view !== 'creator' && state.rows.length) {
@@ -2857,6 +2905,15 @@
         }
         singleBtn.addEventListener('click', function () { setMode('single'); });
         packageBtn.addEventListener('click', function () { setMode('package', true); });
+        if (pane) {
+          doc.addEventListener('vilda:auth-boot-settled', refresh);
+          // Powrót z menu może pokazać zachowaną ramkę bez nowego adresu.
+          var visibility = new w.MutationObserver(function () {
+            if (!pane.hidden && state.mode === 'package') refresh();
+          });
+          visibility.observe(pane, {attributes: true, attributeFilter: ['hidden']});
+          w.addEventListener('pagehide', function (event) { if (!event.persisted) visibility.disconnect(); });
+        }
         ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:patient-loaded', 'vilda:patient-context-changed', 'vilda:zrodlo-pacjenta-zmienione', 'vilda:lab-pending-result-changed'].forEach(function (type) {
           doc.addEventListener(type, schedule);
         });

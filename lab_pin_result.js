@@ -228,7 +228,12 @@ function captureLabVisit(patientId, formCurrent) {
         (binding ? binding.isCurrent() : shell.captureDocumentationBinding(a, patientId) === null);
     } catch (_) { return false; }
   }
-  return Object.freeze({isCurrent: isCurrent, save: async function (writer, note) {
+  // Po F5 powłoka pilnuje jeszcze odtwarzanej wizyty. Jej identyfikator
+  // otrzymamy, gdy Start potwierdzi szkic. Odczyt gotowości go nie zapisuje.
+  function isReady() {
+    return isCurrent() && (!binding || !!binding.visitContext?.visitId);
+  }
+  return Object.freeze({isCurrent: isCurrent, isReady: isReady, save: async function (writer, note) {
     function current() { return writer === vault && note.patientId === patientId && isCurrent(); }
     if (!current() || binding && (!await binding.ensureRecorded() || !current()))
       throw new Error('Kontekst wizyty się zmienił. Otwórz formularz ponownie dla wybranego pacjenta.');
