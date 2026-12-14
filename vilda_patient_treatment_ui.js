@@ -991,7 +991,11 @@
     if (jump.tab) { if (tabs) ghJump = null; return true; }
     var api = ghPointsApi();
     if (api && jump.measurement && typeof api.otworzWsteczny === 'function') {
-      ghJump = null; api.otworzWsteczny(view.patientId, jump.measurement); return false;
+      ghJump = null;
+      // 5a, poprawka D (5A13 4): wiersz źródłowy Startu idzie do Karty trzecim argumentem; bez niego — dwa argumenty jak dotąd.
+      if (jump.zrodlo) api.otworzWsteczny(view.patientId, jump.measurement, jump.zrodlo);
+      else api.otworzWsteczny(view.patientId, jump.measurement);
+      return false;
     }
     if (api && !jump.measurement && typeof api.pokazPunkt === 'function') { ghJump = null; api.pokazPunkt(view.patientId, jump.pointId); return false; }
     return true;
@@ -1844,11 +1848,16 @@
     return true;
   }
   // 5a (E5 8): „Dodaj punkt wsteczny” w Karcie z pomiarem { lata, miesiace, wzrost, masa, wiekKostny } (wiersz Startu).
-  function addGhRetroPoint(patientId, measurement) {
+  // 5a, poprawka D (5A13 4): source — { wiersz, visitId } (kliknięty wiersz karty „Zaawansowane obliczenia wzrostowe”, element
+  // tylko w pamięci, i wizyta kliknięcia); Karta usunie ten wiersz po udanym zapisie punktu. Bez elementu — jak dotąd.
+  function addGhRetroPoint(patientId, measurement, source) {
     if (typeof patientId !== 'string' || !patientId || Object(measurement) !== measurement) return false;
     var m = {};
     ['lata', 'miesiace', 'wzrost', 'masa', 'wiekKostny'].forEach(function (k) { m[k] = measurement[k] == null ? '' : String(measurement[k]); });
     ghJump = { patientId: patientId, measurement: Object.freeze(m), until: Date.now() + GH_JUMP_MS };
+    if (source && source.wiersz && source.wiersz.nodeType === 1) {
+      ghJump.zrodlo = Object.freeze({ wiersz: source.wiersz, visitId: source.visitId == null ? '' : String(source.visitId) });
+    }
     redrawGh();
     return true;
   }

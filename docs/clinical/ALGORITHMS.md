@@ -50896,6 +50896,50 @@ punkt z zapisaną wersją karty tej wizyty i z bieżącą kopią na Starcie, czy
   (bez obejścia 9 l. 2 mies.). Ablacja: bez zmiany w `vilda_gh_punkty_karta.js` padają nowe testy jednostkowe i wszystkie
   pięć E2E (dawna odmowa „dwa różne pomiary”); bez wizyty źródłowej w `kartaWizyt` pada wariant „nowa wizyta”.
 
+**Poprawka D — wiersz ręczny znika po zapisie punktu z „Dodaj punkt GH w Karcie pacjenta” (5A13 4–11, plansza 5A10).**
+Usterka 5a: po udanym zapisie punktu otwartego przyciskiem przy wierszu ręcznym karty „Zaawansowane obliczenia wzrostowe”
+wiersz ręczny zostawał — ten sam pomiar był w zapisie wizyty dwa razy (wiersz karty i kopia punktu w tabeli spożycia),
+a wiersz punktu był schowany za ręcznym (mostek).
+- Zasada (5A13 4): Start przekazuje Karcie kliknięty wiersz (element `#advMeasurements`, tylko w pamięci, bez zapisu)
+  i wizytę kliknięcia: `openGhRetroInCard` (`vilda_home_growth.js`) → `addGhRetroPoint(pid, pomiar, source)` i `ghJumpTake`
+  (`vilda_patient_treatment_ui.js`) → `VildaGhPunktyKarta.otworzWsteczny(pid, pomiar, zrodlo)` → `wierszZrodlowy`
+  (element, wizyta, odcisk pomiaru `kluczPomiaru` z chwili kliknięcia). Po udanym zapisie punktu wstecznego w kanale
+  „wizyta” — gdy lista punktów jest już trwała (`A.zapisz` → `modul: true`), w tym samym kroku, przed mostkiem
+  (`importDoKarty`) — Karta usuwa DOKŁADNIE ten wiersz funkcjami aplikacji, jak panel D8: `vildaEnsureAdvancedIntakePairing`
+  (gdy wiersz nie ma jeszcze `advIntakeSyncId`), potem `vildaHandleAdvancedMeasurementRowRemove` (wiersz i jego kopia
+  w tabeli spożycia; bez gołego `removeChild`). Mostek pokazuje w jego miejscu wiersz „Punkt leczenia GH · …” z „Zobacz
+  w Karcie pacjenta”; w zapisie wizyty pomiar jest raz (kopia punktu w tabeli spożycia), także po F5. Okno punktu bez
+  nowego tekstu (5A13 9).
+- Warunki (`usunWierszZrodlowy`, wszystkie naraz): ta sama wizyta (kanał „wizyta”, wizyta kliknięcia = wizyta okna),
+  formularz wizyty gotowy (`startGotowy`), element nadal w `#advMeasurements`, wiersz pomiaru bez `data-gh-id`
+  i `data-gh-sync`, napisy pięciu pól jak przy kliknięciu, strzałka na wykresie wyłączona (5A13 6: punkt nie ma pola na
+  strzałkę i jej komentarz), punkt ma pomiar wiersza według reguły mostka (`wierszChowaPunkt`: ten sam miesiąc wieku,
+  wzrost |Δ| ≤ 0,11, masa — gdy jest w obu — |Δ| ≤ 0,11, bez zapasu zmiennoprzecinkowego). Inaczej wiersz zostaje (stan
+  sprzed poprawki, pomiar nigdy zero razy): odmowa, błąd zapisu listy, „Zamknij”, inny wiek albo pomiar w oknie (5A13 7),
+  wiersz zmieniony po kliknięciu, inna wizyta, brak funkcji aplikacji. Innych wierszy po wartościach nie szuka: z dwóch
+  identycznych wierszy w tym samym wieku znika kliknięty, drugi zostaje (5A13 8). Najwyżej raz na okno (także przy „Zapisz
+  i dodaj kolejny”). Punkt dodany w Karcie bez przycisku ze Startu (wpisany ręcznie, „Wybierz z historii pomiarów”) — bez
+  zmian (5A13 5). Stare podwójne pomiary — bez naprawy (5A13 10). „Usuń punkt” takiego punktu usuwa pomiar razem z nim;
+  pasek potwierdzenia Karty (10 A) już o tym uprzedza zdaniem „Pomiar … zniknie też z historii pomiarów.” (5A13 11).
+- Przykład (dane fikcyjne): Fikcyjna Zofia, otwarta wizyta, punkty GH 8 l. 0 mies. i 8 l. 6 mies., wiersz ręczny
+  9 l. 0 mies., 128,6 cm, 29,1 kg → „Dodaj punkt GH w Karcie pacjenta” → „Kontynuacja leczenia” 0,9 mg/d → „Zapisz punkt”:
+  na Starcie wiersze GH 8/0, GH 8/6 i GH 9/0 (karta i tabela spożycia), bez ręcznego 9 l. 0 mies.; w oknie pomiarów przy
+  9 l. 0 mies. „Zobacz w Karcie pacjenta”; zapis wizyty (rewizja +1) ma pomiar 9 l. 0 mies. raz — w tabeli spożycia,
+  nie w historii karty. „Usuń punkt” tego punktu → pasek „Usunąć punkt „Kontynuacja leczenia”, 9 l. 0 mies.? Wskaźniki
+  zostaną przeliczone. Pomiar 128,6 cm, 29,1 kg z 9 l. 0 mies. zniknie też z historii pomiarów.”. Ta sama droga z wiekiem
+  9 l. 3 mies. wpisanym w oknie → wiersz ręczny 9 l. 0 mies. zostaje, punkt 9 l. 3 mies. ma własny wiersz GH; wiersz ze
+  strzałką i komentarzem „Fikcyjny komentarz do pomiaru” → zostaje razem ze strzałką.
+- Testy: `tests/unit/gh-punkty-karta-wiersz-zrodlowy.test.mjs` (nowy: produkcyjne `wierszChowaPunkt`, `wierszZrodlowy`,
+  `usunWierszZrodlowy`, kolejność w `zapiszKanalemWizyty` — po `modul: true`, przed `importDoKarty`, nigdy przy odmowie
+  i błędzie zapisu, najwyżej raz — oraz przekazanie wiersza w `openGhRetroInCard`, `addGhRetroPoint` i `ghJumpTake`);
+  `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „wiersz ręczny → punkt leczenia GH …” (komputer z F5 i telefon 390 px: wiersz
+  znika, zapis wizyty ma pomiar raz), „poprawka D (5A13 5/6/7/8/11)”, „okno blokady mostka …” i „5A13 12 …” (wiersz
+  poprawiony do 20 kg też znika); `tests/e2e/home-workspace-growth.spec.mjs` — „home A2 (5a) … cancels purely …” (1440
+  i 390 px, z F5). Ablacja: bez wywołania `usunWierszZrodlowy` w `zapiszKanalemWizyty` padają 2 testy jednostkowe kolejności
+  i 5 E2E (główny na komputerze i telefonie, 5A13 8, 5A13 11, okno mostka) oraz oba „home A2”; bez warunków strzałki
+  i reguły mostka padają testy jednostkowe 5A13 6 i 7 oraz E2E 5A13 6 i 7; bez przekazania wiersza ze Startu i z modułu
+  leczenia — oba testy jednostkowe przekazania.
+
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez

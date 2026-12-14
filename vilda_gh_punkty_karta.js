@@ -2550,8 +2550,9 @@
   // (najdłużej SKOK_MS), potem wiersz punktu dostaje podświetlenie na PODSWIETLENIE_MS i fokus; po tym czasie zostaje
   // samo tabIndex -1 wiersza (fokus na nim nie znika przy przerysowaniu).
   var skoki = new Map(), SKOK_MS = 20000, PODSWIETLENIE_MS = 3000;
-  // 5a (decyzja E5 8, makieta E5-7): „Dodaj punkt GH w Karcie pacjenta” na Starcie — pacjent → { pomiar, waznyDo }. Blok
-  // w otwartej wizycie otwiera wtedy „Dodaj punkt wsteczny” z tym pomiarem (wiek, wzrost, masa, wiek kostny).
+  // 5a (decyzja E5 8, makieta E5-7): „Dodaj punkt GH w Karcie pacjenta” na Starcie — pacjent → { pomiar, waznyDo, zWiersza }.
+  // Blok w otwartej wizycie otwiera wtedy „Dodaj punkt wsteczny” z tym pomiarem (wiek, wzrost, masa, wiek kostny).
+  // zWiersza (poprawka D, 5A13 4) — kliknięty wiersz karty zaawansowanej (wierszZrodlowy) albo null.
   var wsteczneZPomiarem = new Map();
   // Komunikaty statusu bloku: { tekst, dostarczono, dostarczonoO, ponowione, od, utworzono, przewijaj, odRazu }. „dostarczono”
   // = tekst dotarł do czytnika — fokusem na statusie z tym tekstem albo wpisem do regionu status (alert), który czytnik słyszy
@@ -2707,7 +2708,7 @@
     if (stan.zmiany.widoczne && stan.wsteczny.aktywne && b && !b.disabled) {
       wsteczneZPomiarem.delete(pid);
       pokazZakladkeBloku(c.slot);
-      otworzZmiane(c, 'wsteczny', b, null, x.pomiar);
+      otworzZmiane(c, 'wsteczny', b, null, x.pomiar, x.zWiersza);
       return;
     }
     if (stan.zmiany.oczekiwanie || stan.oczekiwanie) return;
@@ -4025,8 +4026,8 @@
 
   // Otwarcie okna z bloku: stan liczy się od nowa w chwili kliknięcia (zbierz, stanDzialan), punkt edycji — po kluczu
   // w świeżej liście (punktKlucza), nie z domknięcia przycisku. K: JEDEN pid przechwycony teraz — ten sam do wszystkich
-  // sprawdzeń i zapisów okna.
-  function otworzZmiane(c, tryb, opener, klucz, pomiar) {
+  // sprawdzeń i zapisów okna. zWiersza (poprawka D, 5A13 4) — wiersz Startu, z którego otwarto punkt wsteczny (wierszZrodlowy).
+  function otworzZmiane(c, tryb, opener, klucz, pomiar, zWiersza) {
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     var we = zbierz(c), stan = stanDzialan(we);
     if (!stan.zmiany.aktywne || !stan.kanal || tryb === 'edycja' && !stan.edycjaWierszy.aktywne
@@ -4070,7 +4071,12 @@
       dane: null, daneOdczyt: 0, czekaNaDane: false, kopiaZnika: false,
       // Krok 3 (R-02): punkt z wcześniejszej wizyty (true — „Unieważnij punkt”, false — „Usuń punkt”, null — jeszcze nieznane:
       // rozstrzyga odczyt danych okna), rodzaj paska potwierdzenia ('usuniecie' | 'uniewaznienie') i wybór przyczyny.
-      wczesniejszy: false, pasekRodzaj: null, przyczynaWybor: { przyczyna: null, opis: '' } };
+      wczesniejszy: false, pasekRodzaj: null, przyczynaWybor: { przyczyna: null, opis: '' },
+      // Poprawka D (decyzje właściciela 5A13 4–8): wiersz ręczny Startu, z którego „Dodaj punkt GH w Karcie pacjenta” otworzył
+      // to okno — tylko punkt wsteczny w kanale „wizyta” i ta sama wizyta co przy kliknięciu. Żyje razem z oknem (także przy
+      // „Zapisz i dodaj kolejny”); zużyty (null) dopiero, gdy wiersz rzeczywiście zniknął (zapiszKanalemWizyty).
+      zWiersza: tryb === 'wsteczny' && K.kanal === 'wizyta' && zWiersza && zWiersza.wiersz && zWiersza.visitId
+        && zWiersza.visitId === K.visitId ? zWiersza : null };
     if (tryb === 'edycja' && K.kanal === 'wizyta' && DECYZJE.uniewaznianieWczesniejszych) {
       var sl = slady.get(pid);
       o.wczesniejszy = sl && sl.stan === 'ok' && sl.wizyty ? wczesniejszePunkty(sl.wizyty, pid, K.visitId, L0).indexOf(o.punktId) >= 0 : null;
@@ -5533,6 +5539,75 @@
     });
     return usuwaKopie(plany);
   }
+
+  // ---- poprawka D (decyzje właściciela 5A13 4–11, 2026-12-14; plansza 5A10): wiersz ręczny Startu po zapisie punktu ----
+  // „Dodaj punkt GH w Karcie pacjenta” przy wierszu ręcznym karty „Zaawansowane obliczenia wzrostowe” otwiera tu okno punktu
+  // wstecznego z pomiarem wiersza. Po udanym zapisie punktu ten DOKŁADNIE wiersz znika razem z kopią w tabeli spożycia (te
+  // same funkcje aplikacji co panel D8, vilda_gh_punkt_z_wiersza.js — bez gołego removeChild), a mostek pokazuje w jego
+  // miejscu wiersz punktu GH: w zapisie wizyty pomiar jest raz. Wiersz zostaje (dzisiejszy stan, pomiar nigdy zero razy):
+  // odmowa, błąd zapisu listy, zamknięte okno, inny wiek albo pomiar w oknie (mostek nie schowałby punktu za wierszem —
+  // decyzja 7), strzałka na wykresie (decyzja 6), wiersz zmieniony od kliknięcia, wiersz GH, inna wizyta, formularz wizyty
+  // niegotowy, brak funkcji aplikacji (pliki różnych wersji). Drugi identyczny wiersz zostaje (decyzja 8). Punkt dodany
+  // w Karcie bez przycisku ze Startu — bez zmian (decyzja 5).
+
+  // Wiersz źródłowy z argumentu otworzWsteczny (zrodlo: { wiersz, visitId } ze Startu): ten sam element (tylko w pamięci,
+  // bez zapisu), wizyta kliknięcia i odcisk pomiaru z chwili kliknięcia — kluczPomiaru z napisów pól wiersza (pomiar — te
+  // same napisy, które przyszły ze Startu, przed polaPomiaru; świeżość jak w D8). Bez elementu albo wizyty — null.
+  function wierszZrodlowy(pomiar, zrodlo) {
+    if (!zrodlo || !zrodlo.wiersz || zrodlo.wiersz.nodeType !== 1 || !zrodlo.visitId) return null;
+    var p = Object(pomiar) === pomiar ? pomiar : {};
+    var surowe = { lata: p.lata, miesiace: p.miesiace, wzrost: p.wzrost, masa: p.masa, wiekKostny: p.wiekKostny };
+    return { wiersz: zrodlo.wiersz, visitId: String(zrodlo.visitId), odcisk: kluczPomiaru(w.VildaGhPunktZWiersza.pomiarWiersza(surowe)) };
+  }
+  // Napisy pól wiersza karty zaawansowanej (jak wartosciWiersza panelu D8).
+  function polaWierszaKarty(el) {
+    function v(sel) { var x = el.querySelector(sel); return x ? x.value : ''; }
+    return { lata: v('.adv-age-years'), miesiace: v('.adv-age-months'), wzrost: v('.adv-height'), masa: v('.adv-weight'),
+      wiekKostny: v('.adv-bone-age') };
+  }
+  // Wiersz ręczny chowa punkt — reguła mostka (ghReczny w vilda_advanced_growth.js; ta sama w P-GH-NOWY-POMIAR): ten sam
+  // miesiąc wieku (Math.round((lata + miesiące / 12) · 12) = ageYears · 12 + ageMonths), wzrost w obu i |Δ| ≤ 0,11, masa —
+  // gdy jest w obu — |Δ| ≤ 0,11; bez zapasu zmiennoprzecinkowego (24,01 wobec 23,9 = 0,11000000000000298 — nie chowa).
+  // Liczby z pól jak w mostku (parseFloat). pola — polaWierszaKarty. Funkcja czysta.
+  function wierszChowaPunkt(pola, punkt) {
+    function n(x) { var v = parseFloat(x); return isFinite(v) ? v : null; }
+    if (Object(pola) !== pola || Object(punkt) !== punkt) return false;
+    var lata = n(pola.lata), mies = n(pola.miesiace);
+    if (lata == null && mies == null) return false;
+    var mw = Math.round(((lata == null ? 0 : lata) + (mies == null ? 0 : mies) / 12) * 12);
+    if (mw !== (Number(punkt.ageYears) || 0) * 12 + (Number(punkt.ageMonths) || 0)) return false;
+    var hp = punkt.height != null && isFinite(punkt.height) ? Number(punkt.height) : null, hw = n(pola.wzrost);
+    if (hp == null || hw == null || !(Math.abs(hp - hw) <= 0.11)) return false;
+    var mp = punkt.weight != null && isFinite(punkt.weight) ? Number(punkt.weight) : null, mwg = n(pola.masa);
+    return mp == null || mwg == null || Math.abs(mp - mwg) <= 0.11;
+  }
+  // Usunięcie wiersza źródłowego (zapiszKanalemWizyty: punkt wsteczny zapisany, modul: true, przed importDoKarty). zw —
+  // o.zWiersza, punkt — zapisany punkt, dane — daneKanaluWizyty tego zapisu. Wszystkie warunki naraz: formularz tej wizyty
+  // gotowy (startGotowy); element nadal w #advMeasurements, wiersz pomiaru (measure-row), bez data-gh-id i data-gh-sync
+  // (jak mostek); napisy pięciu pól jak przy kliknięciu (odcisk); strzałka na wykresie wyłączona (decyzja 6: punkt nie ma
+  // pola na strzałkę i jej komentarz); mostek schowałby punkt za tym wierszem (wierszChowaPunkt); funkcja usuwania aplikacji
+  // dostępna. Potem jak D8: parowanie z tabelą spożycia, gdy wiersz nie ma jeszcze identyfikatora lustra, i usunięcie
+  // wiersza funkcją aplikacji (wiersz spożycia znika razem z nim). Innych wierszy po wartościach nie szuka. Wynik: true —
+  // wiersza nie ma już w dokumencie.
+  function usunWierszZrodlowy(zw, punkt, dane) {
+    if (!zw || !dane || dane.startGotowy !== true) return false;
+    var el = zw.wiersz, karta = d.getElementById('advMeasurements');
+    if (!el || el.nodeType !== 1 || !el.isConnected || !karta || el === karta || !karta.contains(el)
+      || !el.classList.contains('measure-row')) return false;
+    var gid = el.getAttribute('data-gh-id');
+    if (gid != null && String(gid) !== '' || el.getAttribute('data-gh-sync') === 'true') return false;
+    var pola = polaWierszaKarty(el);
+    if (kluczPomiaru(w.VildaGhPunktZWiersza.pomiarWiersza(pola)) !== zw.odcisk) return false;
+    var strzalka = el.querySelector('.adv-arrow-enable');
+    if (strzalka && strzalka.checked) return false;
+    if (!wierszChowaPunkt(pola, punkt) || typeof w.vildaHandleAdvancedMeasurementRowRemove !== 'function') return false;
+    // Odtworzony wiersz może jeszcze nie mieć identyfikatora lustra w tabeli spożycia — bez parowania usunięcie wiersza
+    // zostawiłoby lustro jako ręczny pomiar (jak w D8).
+    if (!el.dataset.advIntakeSyncId && typeof w.vildaEnsureAdvancedIntakePairing === 'function') w.vildaEnsureAdvancedIntakePairing();
+    if (!el.isConnected) return false;
+    w.vildaHandleAdvancedMeasurementRowRemove(el);
+    return !el.isConnected;
+  }
   // Pasek potwierdzenia usunięcia (10 A): czy z punktem zniknie też kopia jego pomiaru — przed pokazaniem paska, z danych
   // kanału: „wizyta” — dane okna Startu i pomiar otwartej wizyty; „poprawka” — wiersz najnowszej wizyty z o.dane (ta wizyta
   // i zapis okna). punkt — punkt świeżej listy (ocena usunięcia).
@@ -6135,6 +6210,12 @@
       o.zapisywanie = false;
       odmowaPoNotatkach(o, proba, { komunikat: z.Z.TEKSTY.bladZapisu, pola: [] }, pokaz);
       return;
+    }
+    // Poprawka D (decyzje właściciela 5A13 4–8): punkt jest już trwały (modul: true), więc dopiero teraz — w tym samym kroku,
+    // przed mostkiem (importDoKarty) — znika wiersz ręczny Startu, z którego otwarto okno (usunWierszZrodlowy). Odmowy i błąd
+    // zapisu listy kończą się wyżej: wiersz zostaje. Najwyżej raz na okno.
+    if (rodzaj === 'wsteczny' && o.zWiersza) {
+      try { if (usunWierszZrodlowy(o.zWiersza, punkt, dane)) o.zWiersza = null; } catch (e) { /* wiersz zostaje — pomiar co najmniej raz */ }
     }
     var zwloka = z.Z.importDoKarty();
     try {
@@ -7314,9 +7395,13 @@
     },
     // 5a (decyzja E5 8): otwórz „Dodaj punkt wsteczny” z pomiarem { lata, miesiace, wzrost, masa, wiekKostny } (napisy z pól
     // wiersza historii pomiarów na Starcie). Resztę (rodzaj, program, preparat, dawka) lekarz wybiera w oknie.
-    otworzWsteczny: function (patientId, pomiar) {
+    // 5a, poprawka D (decyzje właściciela 5A13 4 i 8): zrodlo — { wiersz, visitId } ze Startu (kliknięty wiersz karty
+    // „Zaawansowane obliczenia wzrostowe”, element tylko w pamięci); bez niego okno działa jak dotąd i nic nie usuwa.
+    otworzWsteczny: function (patientId, pomiar, zrodlo) {
       if (typeof patientId !== 'string' || !patientId || Object(pomiar) !== pomiar) return false;
-      wsteczneZPomiarem.set(patientId, { pomiar: polaPomiaru(pomiar), waznyDo: Date.now() + SKOK_MS });
+      var wpis = { pomiar: polaPomiaru(pomiar), waznyDo: Date.now() + SKOK_MS };
+      try { wpis.zWiersza = wierszZrodlowy(pomiar, zrodlo); } catch (e) { wpis.zWiersza = null; }
+      wsteczneZPomiarem.set(patientId, wpis);
       przerysujPacjenta(patientId);
       return true;
     },

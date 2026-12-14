@@ -493,6 +493,18 @@ async function withGh(frame) {
     .some(row => row.ageMonths === 72 && row.height === 115 && row.weight === 20))).toBe(true);
   await expect.poll(() => frame.evaluate(() => VildaPersistence.readMainSession()?.ghTherapyPoints)).toEqual([ghStart]);
 }
+// Ręczne wiersze karty Startu (bez data-gh-id) w danym wieku w miesiącach: [wzrost, masa].
+const manualAt = (frame, months) => frame.evaluate(m => [...document.querySelectorAll('#advMeasurements .measure-row:not([data-gh-id])')]
+  .filter(row => (+row.querySelector('.adv-age-years').value || 0) * 12 + (+row.querySelector('.adv-age-months').value || 0) === m
+    && row.querySelector('.adv-age-years').value !== '')
+  .map(row => [row.querySelector('.adv-height').value, row.querySelector('.adv-weight').value]), months);
+// Ile razy pomiar 7 l. 0 mies., 123,6 cm, 23,9 kg jest w danych wizyty: w historii obliczeń wzrostowych (bez punktów GH)
+// i w historii tabeli spożycia (z kopią punktu GH).
+const measurementCopies = frame => frame.evaluate(() => {
+  const data = VildaDataImportExport.captureCurrentUserDataReadOnly();
+  const same = row => row.ageMonths === 84 && row.height === 123.6 && row.weight === 23.9;
+  return { advanced: data.advanced.data.measurements.filter(same).length, intake: data.intake.history.filter(same).length };
+});
 async function ghAction(dialog) {
   const key = await dialog.locator('[data-growth-source-index="0"]').getAttribute('data-growth-row');
   return dialog.locator('[data-growth-gh="' + key + '"]');
@@ -558,16 +570,18 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     // Karta zostaje na „Punktach leczenia”, nowy punkt na górze listy.
     await expect(ghTab(frame, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
     await expect.poll(() => rowIds(frame)).toEqual([String(added.id), ghStart.id]);
-    // Start — stan obecny 5a (jak w gh-punkt-z-wiersza.spec.mjs, do potwierdzenia przez właściciela): wiersz ręczny 7 l. 0 mies.
-    // zostaje ręczny, a jego „Dodaj punkt GH w Karcie pacjenta” jest nieaktywny z dymkiem, bo w tym wieku jest już punkt
-    // (dawniej panel zamieniał go w wiersz punktu tylko do odczytu).
-    await expect(frame.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(0);
+    // Start — poprawka D (5A13 4): wiersz ręczny 7 l. 0 mies., z którego otwarto okno, zniknął z karty i z tabeli spożycia;
+    // w jego miejscu jest wiersz punktu z „Zobacz w Karcie pacjenta”, a pomiar 7 l. 0 mies. jest w danych wizyty raz.
+    await expect(frame.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(1);
+    await expect.poll(() => manualAt(frame, 84)).toEqual([]);
+    await expect.poll(() => measurementCopies(frame)).toEqual({ advanced: 0, intake: 1 });
     const after = await showFromAnalysis(frame);
-    const occupied = await ghAction(after);
-    await expect(occupied).toHaveText(GH_ADD);
-    await expect(occupied).toHaveAttribute('aria-disabled', 'true');
-    await expect.poll(() => ghTip(occupied)).toBe('W wieku 7 l. 0 mies. pacjent ma już punkt leczenia GH.');
-    await expect(after.getByRole('button', { name: GH_SHOW, exact: true })).toHaveCount(1);
+    await expect(after.getByRole('button', { name: GH_SHOW, exact: true })).toHaveCount(2);
+    // Pierwszy wiersz karty to teraz ręczny 9 l. 0 mies. — jego „Dodaj punkt GH w Karcie pacjenta” działa jak przedtem.
+    const next = await ghAction(after);
+    await expect(next).toHaveText(GH_ADD);
+    await expect(next).not.toHaveAttribute('aria-disabled', 'true');
+    await expect.poll(() => ghTip(next)).toBe('Otworzy Kartę pacjenta: „Punkty leczenia” › „Dodaj punkt wsteczny” z tym pomiarem (9 l. 0 mies., 135 cm, 29,9 kg).');
     // Okno pomiarów otwarte przed chwilą (dawniej mierzone po powrocie z panelu): geometria po końcu animacji otwarcia
     // vhome-window-open (180 ms, scale(.99)), nie w jej trakcie: getBoundingClientRect() liczy szerokość po transformacji,
     // a scrollWidth bez niej. Animacja biegnie, bo `reducedMotion` w test.use (l. 9) nie jest opcją Playwright Test
@@ -584,11 +598,16 @@ for (const viewport of [{ width: 1440, height: 1000 }, { width: 390, height: 844
     const receipt = await frame.evaluate(() => VildaDataImportExport.saveUserDataWithReceipt({}));
     expect(receipt).toMatchObject({ saved: true });
     await expect.poll(() => frame.evaluate(patient => VildaVault.getPatient(patient).then(row => row.snapshots[0].payload.ghTherapyPoints), id)).toEqual(points);
+    // Zapis pacjenta: pomiar 7 l. 0 mies. raz — tylko kopia punktu w historii tabeli spożycia (poprawka D, 5A13 4).
+    expect(await frame.evaluate(patient => VildaVault.getPatient(patient).then(row => {
+      const payload = row.snapshots[0].payload, same = r => r.ageMonths === 84 && r.height === 123.6 && r.weight === 23.9;
+      return { advanced: payload.advanced.data.measurements.filter(same).length, intake: payload.intake.history.filter(same).length };
+    }), id)).toEqual({ advanced: 0, intake: 1 });
     await page.reload({ waitUntil: 'load' }); const restored = await shellFrame(page); await readyForPatient(restored);
     expect(await restored.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []))).toEqual(points);
-    await expect(restored.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(0);
-    await expect(restored.locator('#advMeasurements .measure-row:not([data-gh-id]) .gh-z-wiersza-btn').first())
-      .toHaveAttribute('data-gh-powod', 'W wieku 7 l. 0 mies. pacjent ma już punkt leczenia GH.');
+    await expect(restored.locator(`#advMeasurements [data-gh-id="${added.id}"]`)).toHaveCount(1);
+    await expect.poll(() => manualAt(restored, 84)).toEqual([]);
+    await expect.poll(() => measurementCopies(restored)).toEqual({ advanced: 0, intake: 1 });
   });
 }
 

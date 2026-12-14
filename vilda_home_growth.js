@@ -747,10 +747,18 @@
   }
   function openGhRetroInCard(row) {
     if (row.protected || ghRetroReason()) return;
-    var v = row.values;
+    var v = row.values, visitId;
+    // 5a, poprawka D (decyzje właściciela 5A13 4 i 8, plansza 5A10): Karta dostaje też kliknięty wiersz karty (row.node —
+    // ten sam element #advMeasurements, tylko w pamięci) i wizytę, w której kliknięto. Po udanym zapisie punktu usuwa
+    // DOKŁADNIE ten wiersz, gdy nadal ma ten sam pomiar i mostek schowałby za nim punkt (usunWierszZrodlowy w Karcie).
+    try {
+      var state = w.VildaHomeEncounter ? w.VildaHomeEncounter.state(patientId()) : null;
+      visitId = state && state.visitId ? String(state.visitId) : '';
+    } catch (_) { visitId = ''; }
+    var source = row.node ? { wiersz: row.node, visitId: visitId } : null;
     openCardTreatment(function (treatment, id) {
       return typeof treatment.addGhRetroPoint === 'function'
-        && treatment.addGhRetroPoint(id, { lata: v[0], miesiace: v[1], wzrost: v[2], masa: v[3], wiekKostny: v[4] });
+        && treatment.addGhRetroPoint(id, { lata: v[0], miesiace: v[1], wzrost: v[2], masa: v[3], wiekKostny: v[4] }, source);
     });
   }
   function openGh(row) {
