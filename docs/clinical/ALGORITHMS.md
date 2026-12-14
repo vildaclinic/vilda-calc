@@ -37454,6 +37454,53 @@ czekać na zapis.
 **Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić osobne zadanie dla
 `home-gabinet-gh-punkty-edycja.spec.mjs:334`.
 
+## Gabinet: „Zakończ wizytę” zamyka nową wizytę za pierwszym kliknięciem także na wolnym urządzeniu (P-ZAKONCZ-WIZYTE-ODCISK, SW 1.1.763, `vilda_data_import_export.js` 147, 2026-12-14)
+
+**Skąd.** Czerwone CI PR #1276 (etap 5a, odłamek E2E 2/3: `home-gabinet-overview.spec.mjs` „saved Gabinet measurements
+keep Growth…”, po „Zakończ wizytę” nie ma „Nowa wizyta”). Błąd istniał na `audyt` wcześniej: odtworzony lokalnie przy
+procesorze spowolnionym 4× na 5a, na `audyt` 721ada297 i na `audyt` sprzed #1282 (b98564f67). Decyzja właściciela
+z 2026-12-14: „ZW 1–2 według rekomendacji” — osobny PR do `audyt` z testem przy spowolnionym procesorze; #1276 może być
+scalony przed tą poprawką. **Zmiana kliniczna: NIE** (wzory, dane i zapis bez zmian).
+
+**Objaw.** Powłoka `app.html`, Gabinet, nowa wizyta (np. wiek kostny i narzędzie WHR), „Zakończ wizytę” na wolnym
+urządzeniu. Wizyta zapisuje się, ale zostaje otwarta, bez żadnego komunikatu.
+
+**Przyczyna** (pomiar z tymczasowym logowaniem, Chromium, procesor 4×). `submitVisit` w `vilda_home_encounter.js` przed
+zapisem bierze archiwum formularza (`captureVisitArchiveSubmission`), zapisuje, a po odczycie wizyt z sejfu
+(`getPatientVisits`) sprawdza `unchanged()`, w tym `archive.isCurrent()`. Gdy to sprawdzenie zawodzi, funkcja kończy się
+po cichu (`if (!unchanged()) return false;`). Jedyna różnica archiwum przed i po zapisie to
+`advanced.data.calculationFingerprint`: zapis nadaje wizycie datę pomiaru, a zaawansowane wzrastanie po przeliczeniu
+zapisuje odcisk, w którym dane dojrzewania mają `visitContext.measuredAtISO` z datą wizyty zamiast `null`. Pozostałe pola
+`advanced.data` są takie same. Na szybkim urządzeniu przeliczenie zdąża przed porównaniem albo po zakończeniu wizyty.
+
+**Reguła** (komentarz `P-ZAKONCZ-WIZYTE-ODCISK`). `visitArchiveKey` (porównanie archiwum wizyty, używane przez
+`isCurrent`, `matches`, `sameSubmission` i `showsDoctorResultsFor`) pomija `advanced.data.calculationFingerprint`,
+tak jak już pomija znaczniki czasu i przypięcia. To pochodny znacznik danych wejściowych obliczenia: każda wartość, z której
+powstaje odcisk (pola `user.*`, `advanced.*`, `zscore.dataSource`, pomiary `advanced.data.measurements`, kontekst wieku
+kostnego i dane dojrzewania), jest w archiwum osobnym polem i nadal się porównuje. Tak samo traktują odcisk porównanie
+formularza przy odtwarzaniu sesji (`keptVisitFormFacts`) i wskaźnik stanu zapisu (porównuje z `advanced.data` tylko
+pomiary). Porównanie działa na kopii: zapisane dane się nie zmieniają.
+
+**Skutki uboczne (sprawdzone w kodzie).** Gdy zapisana wizyta różni się od formularza tylko odciskiem, ponowne „Zapisz”
+albo „Zakończ wizytę” nie tworzy już zapisu bez zmiany klinicznej (wcześniej powstawała dodatkowa wersja w sejfie).
+Zapisany odcisk może być wtedy starszy. Nie ma to skutku dla lekarza: przy otwarciu wizyty zaawansowane wzrastanie liczy
+się od nowa i odcisk odświeża się sam.
+
+**Celowo bez zmian.**
+- Ciche `return false` po odczycie wizyt zostaje (dymek to zmiana widoczna, wymaga makiety).
+- Przypadek rzadki, niezbadany przebiegiem: ocena dojrzewania (G/Th) z poprzedniej wizyty na granicy 12 miesięcy (≤ 12
+  pełnych miesięcy wieku, ale > 12 miesięcy według dat) albo bez wieku. Data wizyty nadana przy zapisie może wtedy zmienić
+  przydatność oceny do wzrastania, a z nią prawdziwe wyniki (`advanced.data.pubertyProfile`, tempo i prognozy). Tych pól
+  nie wolno pomijać; wizyta może wtedy nadal zostać otwarta bez komunikatu. Do osobnej decyzji.
+
+**Testy.** `tests/e2e/home-gabinet-zakoncz-wizyte-odcisk.spec.mjs`:
+1. Porównanie archiwum: zmiana samego odcisku nie jest zmianą (`isCurrent`, `sameSubmission`), dodatkowe pole
+   `advanced.data` jest. Bez poprawki: 2 z 2 przebiegów czerwone.
+2. Procesor 4× od otwarcia nowej wizyty, wiek kostny 11,5 i WHR 70/80 cm, „Zakończ wizytę”: wizyta zamyka się za pierwszym
+   kliknięciem, w sejfie jedna nowa wizyta z tymi danymi. Bez poprawki: 2 z 2 przebiegów czerwone; z poprawką 6 z 6
+   zielonych (lokalnie).
+
+
 ## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.702, `vilda_shell.js` 104, `vilda_chrome.js` 388, `ios26-ui.js` 50, 2026-12-05)
 
 **Zmiana kliniczna: NIE (zmiana funkcjonalna: nawigacja); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, sejf, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-05 („2a”: przekierować każdego, kto otwiera stronę główną; „3a”: zastąpić przełącznik „Szybki dock (wersja testowa)” przełącznikiem „Otwieraj stronę główną w powłoce aplikacji”, po makiecie) po pytaniu: „jak wejdę na stronę …/vilda-calc/index.html i się zaloguję i kliknę na Szybka ścieżka … to nadal jestem na stronie index.html — tak ma być? kiedy się włącza ta powłoka?”.
