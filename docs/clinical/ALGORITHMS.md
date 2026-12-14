@@ -12698,6 +12698,12 @@ Klasyfikacja: refaktoryzacja (AGENTS.md § 2).
 
 - Wersje: `vilda_advanced_growth.js` `?v=37` → `?v=38`; `SW_VERSION` 1.0.884.
 
+- *Dopisek (2026-12-14, P-GH-DO-KARTY-5A, poprawka D):* mostek (`ghReczny`) porównuje dziś wzrost i masę z tolerancją
+  0,11 cm i 0,11 kg, bez zapasu zmiennoprzecinkowego (ta sama reguła w P-GH-NOWY-POMIAR). Wyjątek od „Wiersz ręczny zostaje
+  zapisem lekarza”: po udanym zapisie punktu GH, który Karta pacjenta otworzyła przyciskiem „Dodaj punkt GH w Karcie
+  pacjenta” przy tym wierszu, z pomiarem okna bez zmian, wiersz ręczny znika, a w jego miejscu jest wiersz punktu (warunki —
+  P-GH-DO-KARTY-5A, „Poprawka D” i „Poprawka D — po przeglądzie”).
+
 - *Strażnik:* `tests/e2e/gh-punkt-a-reczny-wiersz.spec.mjs` (nowy, 3): (1) identyczny punkt terapii — z różnicą zaokrąglenia 140,0 wobec 139,9 — nie dubluje wiersza ręcznego ani od razu, ani po zapisie i „Odtwórz zapis"; (2) punkt z innej wizyty nadal dochodzi obok wiersza ręcznego; (3) inny pomiar w tym samym wieku to osobny punkt. **Zmierzone czerwone** na kodzie sprzed poprawki: **2 z 3** (pierwszy i drugi — w drugim dublował się punkt z tej samej wizyty), trzeci to kontrola prawdziwa po obu stronach.
 
 ### GROWTH-HV-UI9 — okres w wierszu tempa: „ostatnich 1 lat" (SW 1.0.881, 2026-09-10, zgłoszenie właściciela)
@@ -23841,6 +23847,11 @@ pole dawki jest puste na starcie panelu.
   spożycia), mostek pokazuje wiersz punktu GH, nad listą potwierdzenie „✓ Zapisano punkt leczenia GH: …”;
 - wiersze punktów GH: etykieta „Punkt leczenia GH · rodzaj · poprawki w DocPro”. Edycja i usuwanie punktu zostają
   w monitorze DocPro.
+
+*Dopisek (2026-12-14, P-GH-DO-KARTY-5A):* od 5a panel się nie otwiera (5A 11, kod zostaje do 5b). Zamianę wiersza ręcznego
+na wiersz punktu po zapisie robi teraz Karta pacjenta dla punktu otwartego przyciskiem „Dodaj punkt GH w Karcie pacjenta”
+(poprawka D, 5A13 4–11), tymi samymi funkcjami karty, z węższymi warunkami: wiersz zostaje przy każdej zmianie pomiaru
+w oknie (także wieku kostnego) i przy włączonej strzałce na wykresie.
 
 **Reguła zapisu.** Wyłącznie `VildaGhPunkty`, kolejno jak punkt wsteczny w monitorze (`ghAddRetroPoint`): `gotowe({dawka:
 true})` → `wczytaj` → odmowa przy uszkodzonych wpisach → `sprawdzRodzaj` → `polaZPodawanej(…, 'wsteczny')` z polami
@@ -50971,16 +50982,21 @@ a wiersz punktu był schowany za ręcznym (mostek).
   w tabeli spożycia; bez gołego `removeChild`). Mostek pokazuje w jego miejscu wiersz „Punkt leczenia GH · …” z „Zobacz
   w Karcie pacjenta”; w zapisie wizyty pomiar jest raz (kopia punktu w tabeli spożycia), także po F5. Okno punktu bez
   nowego tekstu (5A13 9).
-- Warunki (`usunWierszZrodlowy`, wszystkie naraz): ta sama wizyta (kanał „wizyta”, wizyta kliknięcia = wizyta okna),
-  formularz wizyty gotowy (`startGotowy`), element nadal w `#advMeasurements`, wiersz pomiaru bez `data-gh-id`
-  i `data-gh-sync`, napisy pięciu pól jak przy kliknięciu, strzałka na wykresie wyłączona (5A13 6: punkt nie ma pola na
-  strzałkę i jej komentarz), punkt ma pomiar wiersza według reguły mostka (`wierszChowaPunkt`: ten sam miesiąc wieku,
-  wzrost |Δ| ≤ 0,11, masa — gdy jest w obu — |Δ| ≤ 0,11, bez zapasu zmiennoprzecinkowego). Inaczej wiersz zostaje (stan
-  sprzed poprawki, pomiar nigdy zero razy): odmowa, błąd zapisu listy, „Zamknij”, inny wiek albo pomiar w oknie (5A13 7),
-  wiersz zmieniony po kliknięciu, inna wizyta, brak funkcji aplikacji. Innych wierszy po wartościach nie szuka: z dwóch
-  identycznych wierszy w tym samym wieku znika kliknięty, drugi zostaje (5A13 8). Najwyżej raz na okno (także przy „Zapisz
-  i dodaj kolejny”). Punkt dodany w Karcie bez przycisku ze Startu (wpisany ręcznie, „Wybierz z historii pomiarów”) — bez
-  zmian (5A13 5). Stare podwójne pomiary — bez naprawy (5A13 10). „Usuń punkt” takiego punktu usuwa pomiar razem z nim;
+- Warunki (`znacznikOkna` i `usunWierszZrodlowy`, wszystkie naraz; stan po przeglądzie — akapit „Poprawka D — po
+  przeglądzie” niżej): punkt wsteczny w kanale „wizyta” i ta sama wizyta (wizyta kliknięcia = wizyta okna), formularz
+  wizyty gotowy (`startGotowy`), pomiar pól okna przy zapisie (wiek w latach i miesiącach, wzrost, masa, wiek kostny)
+  równy pomiarowi, którym okno się otworzyło (bez tolerancji), element nadal w `#advMeasurements`, wiersz pomiaru bez
+  `data-gh-id` i `data-gh-sync`, napisy pięciu pól jak przy kliknięciu, przełącznik „Dodaj strzałkę z komentarzem”
+  wyłączony (5A13 6: punkt nie ma pola na strzałkę i jej komentarz; włączona strzałka jest rysowana na wykresie także bez
+  wpisanego komentarza, więc wiersz zostaje i wtedy), punkt ma pomiar wiersza według reguły mostka (`wierszChowaPunkt`:
+  ten sam miesiąc wieku, wzrost |Δ| ≤ 0,11, masa — gdy jest w obu — |Δ| ≤ 0,11, bez zapasu zmiennoprzecinkowego; obrona
+  w głąb). Inaczej wiersz zostaje (stan sprzed poprawki, pomiar nigdy zero razy): odmowa, błąd zapisu listy, „Zamknij”,
+  jakakolwiek zmiana wieku, wzrostu, masy albo wieku kostnego w oknie — także w granicy reguły 12 A (5A13 7), wiersz
+  zmieniony po kliknięciu, inna wizyta, brak funkcji aplikacji. Innych wierszy po wartościach nie szuka: z dwóch
+  identycznych wierszy w tym samym wieku znika kliknięty, drugi zostaje (5A13 8). Tylko pierwszy zapisany punkt okna:
+  znacznik wiersza zużywa pierwszy udany zapis, także gdy wiersz został; kolejny punkt po „Zapisz i dodaj kolejny” lekarz
+  wpisuje sam, więc wiersza nie usuwa. Punkt dodany w Karcie bez przycisku ze Startu (wpisany ręcznie, „Wybierz z historii
+  pomiarów”) — bez zmian (5A13 5). Stare podwójne pomiary — bez naprawy (5A13 10). „Usuń punkt” takiego punktu usuwa pomiar razem z nim;
   pasek potwierdzenia Karty (10 A) już o tym uprzedza zdaniem „Pomiar … zniknie też z historii pomiarów.” (5A13 11).
 - Przykład (dane fikcyjne): Fikcyjna Zofia, otwarta wizyta, punkty GH 8 l. 0 mies. i 8 l. 6 mies., wiersz ręczny
   9 l. 0 mies., 128,6 cm, 29,1 kg → „Dodaj punkt GH w Karcie pacjenta” → „Kontynuacja leczenia” 0,9 mg/d → „Zapisz punkt”:
@@ -51000,6 +51016,54 @@ a wiersz punktu był schowany za ręcznym (mostek).
   i 5 E2E (główny na komputerze i telefonie, 5A13 8, 5A13 11, okno mostka) oraz oba „home A2”; bez warunków strzałki
   i reguły mostka padają testy jednostkowe 5A13 6 i 7 oraz E2E 5A13 6 i 7; bez przekazania wiersza ze Startu i z modułu
   leczenia — oba testy jednostkowe przekazania.
+
+**Poprawka D — po przeglądzie: wiersz zostaje przy każdej zmianie pomiaru w oknie, także wieku kostnego, i usuwa go tylko
+punkt otwarty przyciskiem (5A13 5–7, plansza 5A10).** Przegląd poprawki D wykazał dwie usterki wobec przyjętych decyzji.
+(1) Decyzja 7 każe zostawić wiersz, gdy lekarz w oknie zmieni wiek albo pomiar. Wiek kostny należy do pomiaru okna
+i wiersza, a warunek D porównywał punkt z wierszem tylko regułą mostka (miesiąc wieku, wzrost, masa ±0,11). Wiek kostny
+wyczyszczony albo zmieniony w oknie nie zatrzymywał usunięcia: wiersz znikał razem ze swoim wiekiem kostnym, punkt
+zapisywał się z `boneAge: null`, a wiek kostny pomiaru znikał z historii pomiarów wizyty. Tak samo wzrost albo masa
+zmienione w oknie o mniej niż 0,05 (reguła 12 A przepuszcza zapis) usuwały wiersz. (2) Znacznik wiersza żył z oknem, dopóki
+wiersz nie zniknął: gdy pierwszy punkt go nie usunął (np. inny wiek w oknie), punkt wpisany ręcznie po „Zapisz i dodaj
+kolejny” z wartościami wiersza usuwał wiersz — wbrew decyzji 5 i planszy 5A10 („Dotyczy tylko punktu otwartego
+przyciskiem”).
+- Zasada (5A13 7): okno zapamiętuje przy otwarciu pomiar, którym startuje — pomiar wiersza po `polaPomiaru` jako liczby:
+  lata, miesiące (puste = 0), wzrost, masa, wiek kostny (pusty = brak); `znacznikOkna` → `odciskOkna`
+  (`odciskPomiaruOkna`). `zapiszKanalemWizyty` podaje `usunWierszZrodlowy` pomiar pól okna, z którego powstał punkt
+  (`op.pomiar`, ten sam, który oceniły reguły Karty); wiersz znika tylko, gdy oba są równe — bez tolerancji. Ten sam pomiar
+  wpisany inaczej („128,60” zamiast „128,6”, „8,50”) jest równy; pole nieczytelne — nie. Reguła mostka (`wierszChowaPunkt`)
+  zostaje jako obrona w głąb.
+- Zasada (5A13 5): znacznik zużywa pierwszy udany zapis punktu w oknie (`modul: true`), także gdy wiersz został. Odmowa
+  i błąd zapisu listy go nie zużywają — lekarz poprawia ten sam punkt i zapisuje.
+- Skutek przy zmianie w granicy reguły mostka (wzrost albo masa |Δ| ≤ 0,11): wiersz ręczny zostaje, mostek dalej chowa za
+  nim punkt i pomiar jest w zapisie wizyty dwa razy (wiersz karty z wartością sprzed zmiany i punkt z wartością z okna) —
+  stan sprzed poprawki D, który decyzja 7 przyjmuje.
+- Strzałka (decyzja 6, odczyt bez zmiany kodu): wiersz z włączonym przełącznikiem „Dodaj strzałkę z komentarzem” zostaje
+  także bez wpisanego komentarza — tak nazywa się ta funkcja karty, a włączona strzałka jest rysowana na wykresie (także
+  w Kreatorze publikacji) bez komentarza; punkt nie ma pola ani na strzałkę, ani na komentarz.
+- Strażnicy znacznika wydzieleni z `otworzZmiane` do funkcji czystej `znacznikOkna` (zachowanie bez zmian poza
+  `odciskOkna`): tylko punkt wsteczny, kanał „wizyta”, wizyta okna = wizyta kliknięcia, element i wizyta podane.
+- Przykład (dane fikcyjne): Fikcyjna Zofia, otwarta wizyta, punkty GH 8 l. 0 mies. i 8 l. 6 mies., wiersz ręczny 9 l. 0 mies.,
+  128,6 cm, 29,1 kg, wiek kostny 8,5 l. → „Dodaj punkt GH w Karcie pacjenta” → w oknie wiek kostny „8,5”; lekarz czyści to
+  pole, wpisuje 0,9 mg/d i „Zapisz punkt”: punkt „Kontynuacja leczenia” 9 l. 0 mies. bez wieku kostnego, wiersz ręczny
+  9 l. 0 mies. zostaje z wiekiem kostnym 8,5 — na Starcie i w zapisie wizyty (`advanced.data.measurements`: 128,6/29,1/8,5).
+  Przed poprawką wiersz znikał, a 8,5 zostawało tylko w pochodnym `advanced.boneAgeContext`. Wiek kostny 9,0 albo wzrost
+  128,65 w oknie — wiersz też zostaje (przed poprawką znikał). Okno bez zmian — wiersz znika, punkt ma wiek kostny 8,5.
+  Wiek 9 l. 3 mies. w oknie i „Zapisz i dodaj kolejny” (wiersz zostaje), potem ręcznie 9 l. 0 mies., 128,6 cm, 29,1 kg
+  i „Zapisz punkt” — wiersz ręczny dalej zostaje (przed poprawką znikał przy drugim punkcie).
+- Testy: `tests/unit/gh-punkty-karta-wiersz-zrodlowy.test.mjs` — „Poprawka D po przeglądzie (5A13 7): …” (wiek kostny
+  wyczyszczony i zmieniony, wzrost 128,65 i masa 29,15, wiek, pole nieczytelne, brak pomiaru zapisu; kontrola: okno bez
+  zmian i ten sam pomiar wpisany inaczej), „… znacznik okna (znacznikOkna)” (inna wizyta, kanał „poprawka”, edycja, brak
+  elementu, wizyty albo pomiaru), „… Karta niesie znacznik z otworzWsteczny przez dokonczWsteczny do otworzZmiane”,
+  w „kolejność w zapiszKanalemWizyty” — `op.pomiar` jako czwarty argument i znacznik zużyty przy pierwszym punkcie, także
+  gdy wiersz został; decyzja 6 — strzałka z komentarzem i bez niego. `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „poprawka D
+  po przeglądzie (5A13 7): wiek kostny wyczyszczony w oknie …” (komputer i telefon 390 px), „… okno bez zmian (kontrola) …”,
+  „… wiek kostny 8,5 → 9,0 …”, „… wzrost 128,6 → 128,65 …”, „poprawka D po przeglądzie (5A13 5): „Zapisz i dodaj
+  kolejny” …” (komputer i telefon 390 px). Ablacja: kod sprzed poprawki — padają 6 z 7 nowych E2E (wszystkie „wiersz
+  zostaje”; kontrola przechodzi w obu wersjach); bez porównania `odciskOkna` — 3 testy jednostkowe i 4 E2E (wiek kostny
+  i wzrost); znacznik zużywany tylko po usunięciu wiersza — 1 test jednostkowy i oba E2E „Zapisz i dodaj kolejny”; bez
+  strażnika wizyty, kanału albo trybu w `znacznikOkna`, bez `x.zWiersza` w `dokonczWsteczny`, bez `wierszZrodlowy`
+  w `otworzWsteczny` albo bez `op.pomiar` — po 1–2 testy jednostkowe.
 
 **Poprawka B — rodzaj w oknie „Dodaj punkt wsteczny” ze Startu według wieku pomiaru (5A13 1–2, plansza 5A9).** Usterka
 5a: okno otwarte ze Startu przyciskiem „Dodaj punkt GH w Karcie pacjenta” (z pomiarem wiersza) wybierało rodzaj tak samo

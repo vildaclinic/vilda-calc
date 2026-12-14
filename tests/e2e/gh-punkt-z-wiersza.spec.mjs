@@ -492,6 +492,112 @@ test('poprawka D (5A13 11): „Usuń punkt” po zamianie wiersza — pasek uprz
   await expect.poll(() => lustra(page)).toEqual(['GH 8/0', 'GH 8/6']);
 });
 
+// Poprawka D — poprawki po przeglądzie (decyzje właściciela 5A13 5 i 7, plansza 5A10). Decyzja 7: gdy lekarz przed zapisem
+// zmieni w oknie wiek albo pomiar, wiersz zostaje — także wiek kostny (część pomiaru okna i wiersza) i zmiana w granicy
+// reguły 12 A albo mostka; wiersz znika tylko, gdy pomiar zapisu jest pomiarem z otwarcia okna. Decyzja 5 i plansza 5A10
+// („tylko punkt otwarty przyciskiem”): po „Zapisz i dodaj kolejny” kolejny punkt lekarz wpisuje sam, więc nie usuwa wiersza.
+// Wiersz ręczny z wiekiem kostnym 8,5 l. (dane fikcyjne).
+const POMIAR_BK = [{ ageMonths: 108, height: 128.6, weight: 29.1, boneAgeYears: 8.5 }];
+const reczneZWiekiemKostnym = (page) => page.evaluate(() => Array.from(document.querySelectorAll('#advMeasurements .measure-row:not([data-gh-id])'))
+  .filter((r) => r.querySelector('.adv-age-years').value === '9' && r.querySelector('.adv-age-months').value === '0')
+  .map((r) => [r.querySelector('.adv-height').value, r.querySelector('.adv-weight').value, r.querySelector('.adv-bone-age').value]));
+// Wiersze karty zaawansowanej zapisu wizyty w 9 l. 0 mies.: wzrost, masa, wiek kostny.
+async function kartaZWiekiemKostnym(page, patientId, visitId) {
+  const zapisy = (await patientRecord(page, patientId)).snapshots.filter((x) => x.payload.visit?.visitId === visitId);
+  return zapisy.length === 1 ? (zapisy[0].payload.advanced?.data?.measurements || [])
+    .filter((r) => Math.round(r.ageMonths ?? r.ageYears * 12) === 108).map((r) => [r.height, r.weight, r.boneAgeYears ?? null]) : null;
+}
+
+for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
+  test(`poprawka D po przeglądzie (5A13 7): wiek kostny wyczyszczony w oknie — wiersz ręczny zostaje razem z wiekiem kostnym 8,5 — ${opis}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize(rozmiar);
+    await zaloguj(page);
+    await startGotowy(page);
+    const dialog = await pomiaryWGabinecie(page, [P1, P2], POMIAR_BK);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+    const przed = await stanWizyty(page, patientId);
+    expect(await reczneZWiekiemKostnym(page)).toEqual([['128.6', '29.1', '8.5']]);
+    await page.evaluate(() => { document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz = 'źródło'; });
+    await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
+    const okno = await oknoPunktuZWiersza(page);
+    expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1', wiekKostny: '8,5' });
+    // Lekarz czyści w oknie wiek kostny (pomiar okna zmieniony) i zapisuje punkt.
+    await fill(okno, { wiekKostny: '' });
+    const lista = await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
+    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, height: 128.6, weight: 29.1, boneAge: null });
+    // Wiersz ręczny zostaje tym samym elementem, z wiekiem kostnym 8,5 — na Starcie i w zapisie wizyty (rewizja +1).
+    await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
+    await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
+    expect(await reczneZWiekiemKostnym(page)).toEqual([['128.6', '29.1', '8.5']]);
+    expect(await page.evaluate(() => document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz)).toBe('źródło');
+    expect(await kartaZWiekiemKostnym(page, patientId, przed.visitId)).toEqual([[128.6, 29.1, 8.5]]);
+  });
+}
+
+// Kontrola (okno bez zmian, wiersz z wiekiem kostnym): wiersz znika, punkt przejmuje wiek kostny 8,5. Wiek kostny zmieniony
+// w oknie albo wzrost zmieniony o 0,05 cm (w granicy reguły 12 A i mostka — zapis przechodzi): wiersz zostaje.
+for (const [opis, zmiany, punkt, poZapisie] of [
+  ['okno bez zmian (kontrola) — wiersz znika, punkt ma wiek kostny 8,5', {}, { height: 128.6, boneAge: 8.5 },
+    { wiersze: ['GH 8/0', 'GH 8/6', 'GH 9/0'], reczne: [], karta: [] }],
+  ['wiek kostny 8,5 → 9,0 w oknie — wiersz zostaje', { wiekKostny: '9,0' }, { height: 128.6, boneAge: 9 },
+    { wiersze: ['GH 8/0', 'GH 8/6', 'ręczny 9/0'], reczne: [['128.6', '29.1', '8.5']], karta: [[128.6, 29.1, 8.5]] }],
+  ['wzrost 128,6 → 128,65 w oknie — wiersz zostaje', { wzrost: '128,65' }, { height: 128.65, boneAge: 8.5 },
+    { wiersze: ['GH 8/0', 'GH 8/6', 'ręczny 9/0'], reczne: [['128.6', '29.1', '8.5']], karta: [[128.6, 29.1, 8.5]] }],
+]) {
+  test(`poprawka D po przeglądzie (5A13 7): ${opis}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await zaloguj(page);
+    await startGotowy(page);
+    const dialog = await pomiaryWGabinecie(page, [P1, P2], POMIAR_BK);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+    const przed = await stanWizyty(page, patientId);
+    await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
+    const okno = await oknoPunktuZWiersza(page);
+    if (Object.keys(zmiany).length) await fill(okno, zmiany);
+    const lista = await zapiszPunktOkna(page, okno, '9 l. 0 mies.');
+    expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 29.1, ...punkt });
+    await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
+    await expect.poll(() => wiersze(page)).toEqual(poZapisie.wiersze);
+    expect(await reczneZWiekiemKostnym(page)).toEqual(poZapisie.reczne);
+    expect(await kartaZWiekiemKostnym(page, patientId, przed.visitId)).toEqual(poZapisie.karta);
+  });
+}
+
+for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
+  test(`poprawka D po przeglądzie (5A13 5): „Zapisz i dodaj kolejny” — pierwszy punkt w innym wieku, drugi wpisany ręcznie z pomiarem wiersza — wiersz ręczny zostaje — ${opis}`, async ({ page }) => {
+    test.setTimeout(180_000);
+    await page.setViewportSize(rozmiar);
+    await zaloguj(page);
+    await startGotowy(page);
+    const dialog = await pomiaryWGabinecie(page);
+    const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+    const przed = await stanWizyty(page, patientId);
+    await page.evaluate(() => { document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz = 'źródło'; });
+    await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
+    const okno = await oknoPunktuZWiersza(page);
+    // Pierwszy punkt: wiek w oknie przestawiony na 9 l. 3 mies. (decyzja 7 — wiersz zostaje), „Zapisz i dodaj kolejny”.
+    await fill(okno, { miesiace: '3' });
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    await okno.locator('[data-gh-point-action="save-next"]').click();
+    await expect.poll(() => modul(page), { timeout: 30_000 }).toHaveLength(3);
+    await expect(okno).toBeVisible();
+    expect(await fieldValues(okno)).toMatchObject({ lata: '', miesiace: '', wzrost: '', masa: '', wiekKostny: '' });
+    await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/3', 'ręczny 9/0']);
+    // Drugi punkt lekarz wpisuje sam, z wartościami wiersza 9 l. 0 mies. — punkt wpisany ręcznie (decyzja 5): wiersz zostaje.
+    await fill(okno, { lata: '9', miesiace: '0', wzrost: '128,6', masa: '29,1' });
+    await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+    await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+    await expect(okno).toHaveCount(0, { timeout: 30_000 });
+    await expect.poll(() => modul(page), { timeout: 30_000 }).toHaveLength(4);
+    expect((await modul(page))[3]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, height: 128.6, weight: 29.1 });
+    await expect.poll(() => stanWizyty(page, patientId)).toMatchObject({ revision: przed.revision + 1, busy: false });
+    await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'GH 9/3', 'ręczny 9/0']);
+    expect(await page.evaluate(() => document.querySelector('#advMeasurements .measure-row:not([data-gh-id])').__e2eWiersz)).toBe('źródło');
+    expect(await zapisWizyty(page, patientId, przed.visitId, 108)).toMatchObject({ zapisy: 1, karta: [[128.6, 29.1]] });
+  });
+}
+
 // Poprawka B (decyzje właściciela 5A13 1–2, 2026-12-14; plansza 5A9). Okno „Dodaj punkt wsteczny” otwarte ze Startu
 // przyciskiem „Dodaj punkt GH w Karcie pacjenta” wybiera rodzaj według wieku pomiaru wiersza — reguła kursów, ta sama co
 // w oknie „Dodaj punkt z tej wizyty”: po Zakończeniu „Włączenie leczenia” (wznowienie), w trakcie kursu „Kontynuacja
