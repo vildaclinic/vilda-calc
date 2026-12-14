@@ -5881,4 +5881,16 @@ Decyzja właściciela: „5A13 1–14 i 5A14 15 według rekomendacji” (2026-12
 
 Testy: `tests/unit/karta-leczenie.test.mjs` („punktu nie ma na liście …”, „linia skoku chowa się z „Analizą” …”), E2E `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` (komputer i telefon 390 px). Opis: `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A, „Poprawka 15 — po przeglądzie”.
 
+**Pusta lista punktów (2026-12-14, decyzja właściciela 5A18 4, plansze 5A16 i 5A18).** Gdy zakładka „Leczenie” Karty bez Gabinetu nie ma karty GH z wyjściem skoku (na liście nie ma żadnego punktu, same uszkodzone wpisy albo karta GH się nie złożyła), skok z notatki pokazuje tę samą bursztynową linię na górze zakładki, nad „Rozpoznaniami pacjenta”, a fokus trafia na zakładkę „Leczenie”. Bez nowego numeru wersji (ta sama łatka, ten sam PR 5a); każda kotwica występuje dokładnie raz.
+
+| Kotwica | Było | Jest | Dlaczego |
+|---|---|---|---|
+| `Kl_leczenie` (wynik) | `pokazPunktGh: gh && gh.pokazPunkt ? gh.pokazPunkt : null` | `pokazPunktGh: gh && gh.pokazPunkt ? gh.pokazPunkt : (o.homeContext ? null : Kg_skokBezKarty(tresc, zakladka, s.ghTherapyPoints))` | Skok ma dokąd trafić także bez karty GH; Gabinet bez zmian. |
+| `Kl_leczenie`, `uloz()` | `jest` = dzieci treści bez `rozp.el` | dodatkowo bez elementu `className === "vilda-kg-skok"` | Linia skoku nie jest blokiem zakładki i nie wymusza przestawiania bloków. |
+| przed blokiem P-GH-WSKAZNIKI (po `Kg_liniaSkoku`) | — | `function Kg_skokBezKarty(tresc, zakladka, punkty)` → `function (idPunktu)`: `Kg_stanSkoku(punkty, null, id)`; „brak” — `Kg_liniaSkoku(tresc, tresc, tekst)`, `Kl_przewin(zakladka.parentNode)`, `zakladka.focus({ preventScroll: true })`; inaczej `Kg_liniaSkoku(tresc, null, "")` (linia poprzedniego skoku znika) | Ta sama linia i te same teksty co w „Analizie” karty GH; treść zakładki poza dokumentem — nic. |
+
+`vilda_auth_ui.css`: `.vilda-kl-tresc > .vilda-kg-skok { margin: 0; }` — odstęp pod linią daje `gap` treści zakładki (18 px), jak między blokami.
+
+Testy: `tests/unit/karta-leczenie.test.mjs` („5A18 4 — zakładka „Leczenie” bez karty GH”), E2E `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` („5A18 4: pusta lista punktów …”, komputer i telefon 390 px). Opis: `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A, „Poprawka 15 — pusta lista punktów”.
+
 **Granice.** Karta w Gabinecie (powłoka, Start), natywny blok Karty, sejf, zapis i synchronizacja bez zmian; notatka bez punktu — „Trend dawki” jak dotąd. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-DO-KARTY 5a, poprawka 15 …”), `tests/unit/skok-gh-rozgloszenie.test.mjs`, `tests/unit/search-return-auth.test.mjs`, `tests/unit/ui-intent-auth-integration.test.mjs` (opcje `se()` z `ghPointId`); E2E `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` (komputer i telefon 390 px) i KG-10 w `tests/e2e/karta-leczenie-etap3.spec.mjs`. Po `npm run podbij-wersje`: `node tools/clinical-audit-auth-delta.mjs --write` (warstwa bieżąca Karty; po tej łatce odświeżona lokalnie) i `node tools/update-clinical-workspace-base.mjs`.

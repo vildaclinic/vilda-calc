@@ -1169,11 +1169,11 @@
  },
  "vilda_auth_ui.css": {
   "v": 103,
-  "sha256": "eb4612caf532391dd5bc67782673cc66ccbb20f745a67b6b17ac0fb459c6c4c5"
+  "sha256": "d1d8a12c7c4db5c7c6ff9d9f6565db1f6f3c7a21110c690d086bea15b94fea5d"
  },
  "vilda_auth_ui.js": {
   "v": 614,
-  "sha256": "49313802e7712e6e8bda5cbe2da20ef87853114320d0c7514d458755672ca5ef"
+  "sha256": "b455fd6416813c374916579e70edfb087fc6095dbd36941feaad0f0514957c10"
  },
  "vilda_b64_checklist.js": {
   "v": 2,

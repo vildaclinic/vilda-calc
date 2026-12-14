@@ -3847,6 +3847,12 @@ textarea.vdo-input {
   min-width: 0;
 }
 
+/* 5a, decyzja właściciela 5A18 4: ta sama linia na górze zakładki „Leczenie”, gdy nie ma karty GH (Kg_skokBezKarty) —
+   odstęp pod nią jak między blokami zakładki (gap .vilda-kl-tresc), bez własnego marginesu. */
+.vilda-kl-tresc > .vilda-kg-skok {
+  margin: 0;
+}
+
 /* Pasek zakładek (P-GH-WYDANIE-KARTA, decyzje 2026-12-09, makieta Z4–Z5): w Gabinecie (karta z gniazdami,
    data-kg-gniazda) do pięciu zakładek — w wąskiej karcie pasek przewija się w bok tylko w sobie (strona się nie
    przesuwa), urwany brzeg pokazuje, że zakładek jest więcej, a wybraną widać zawsze (Kg_widocznaZakladka); zakładka

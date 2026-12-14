@@ -195,7 +195,56 @@ async function scenariusze(page, opis) {
   await expect(gh.locator('.vilda-kw-tab tbody tr.is-jump')).toHaveCount(0);
 }
 
+// 5a, decyzja właściciela 5A18 4 (2026-12-14; plansze 5A16 i 5A18): na liście nie ma żadnego punktu leczenia (tu pacjent bez
+// punktów — tak samo po usunięciu albo unieważnieniu jedynego punktu lub kursu), a notatka wskazuje punkt. Karty GH nie ma, więc
+// ta sama bursztynowa linia stoi na górze zakładki „Leczenie”, nad „Rozpoznaniami pacjenta” (odstęp jak między blokami
+// zakładki), a fokus jest na zakładce „Leczenie”.
+async function pustaLista(page, opis) {
+  await otworz(page);
+  const id = await page.evaluate(async () => (await window.VildaVault.savePatient({
+    name: 'Probny Cezary',
+    user: { lastName: 'Probny', firstName: 'Cezary', sex: 'M', age: 10, ageMonths: 0, height: 135, weight: 29.8 },
+    ghTherapyPoints: [],
+  }, { dedup: false })).patientId);
+  const notatka = await zalozNotatke(page, id, 'fikc-5a18-usuniety');
+  await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.id, note: d.notatka }), { id, notatka });
+  const przycisk = page.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
+  await expect(przycisk).toHaveText('↗ Pokaż punkt leczenia');
+  await przycisk.click();
+  const karta = page.locator('.vilda-auth-card[role="dialog"]')
+    .filter({ has: page.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });
+  await expect(karta).toBeVisible({ timeout: 30_000 });
+  const leczenie = karta.locator('.vilda-patient-tabs .vilda-patient-tab[data-tab="leczenie"]');
+  await expect(leczenie).toHaveClass(/\bvilda-patient-tab--active\b/, { timeout: 30_000 });
+  await expect(karta.locator('.vilda-kg-karta'), `${opis}: bez karty GH`).toHaveCount(0);
+  const tresc = karta.locator('.vilda-kl-tresc');
+  const linia = tresc.locator('.vilda-kg-skok');
+  await expect(linia).toHaveText(SKOK_BRAK, { timeout: 15_000 });
+  await expect(linia).toHaveCount(1);
+  await expect(linia).toHaveAttribute('role', 'status');
+  await expect(linia.locator('svg')).toHaveCount(1);
+  await expect(linia).toBeVisible();
+  await expect(linia, `${opis}: linia w widoku`).toBeInViewport();
+  await expect(karta.locator('.vilda-kr'), `${opis}: „Rozpoznania pacjenta” pod linią`).toBeVisible();
+  const polozenie = await linia.evaluate((p) => {
+    const nast = p.nextElementSibling;
+    return {
+      pierwsza: p.parentElement.firstElementChild === p, nastepny: nast ? nast.getAttribute('aria-label') : null,
+      odstep: Math.round(nast.getBoundingClientRect().top - p.getBoundingClientRect().bottom),
+      tlo: getComputedStyle(p).backgroundColor, kolor: getComputedStyle(p).color,
+    };
+  });
+  expect(polozenie, `${opis}: linia na górze zakładki nad „Rozpoznaniami pacjenta”, odstęp jak między blokami, kolory linii`)
+    .toEqual({ pierwsza: true, nastepny: 'Rozpoznania pacjenta', odstep: 18, tlo: 'rgb(255, 243, 224)', kolor: 'rgb(122, 75, 0)' });
+  await expect(leczenie, `${opis}: fokus na zakładce „Leczenie”`).toBeFocused();
+}
+
 test.describe('komputer', () => {
+  test('5A18 4: pusta lista punktów — linia „nie ma już na liście” na górze zakładki „Leczenie”', async ({ page }) => {
+    test.setTimeout(120_000);
+    await pustaLista(page, 'komputer');
+  });
+
   test('5A14 15: „↗ Pokaż punkt leczenia” w Karcie bez Gabinetu — „Analiza” ze wskazaniem punktu albo bursztynowa linia', async ({ page }) => {
     test.setTimeout(240_000);
     await scenariusze(page, 'komputer');
@@ -204,6 +253,10 @@ test.describe('komputer', () => {
 
 test.describe('telefon 390 px', () => {
   test.use({ viewport: { width: 390, height: 844 }, isMobile: true, hasTouch: true });
+  test('5A18 4 (telefon): pusta lista punktów — linia „nie ma już na liście” na górze zakładki „Leczenie”', async ({ page }) => {
+    test.setTimeout(120_000);
+    await pustaLista(page, 'telefon');
+  });
   test('5A14 15 (telefon): „↗ Pokaż punkt leczenia” w Karcie bez Gabinetu — „Analiza” ze wskazaniem punktu albo bursztynowa linia', async ({ page }) => {
     test.setTimeout(240_000);
     await scenariusze(page, 'telefon');

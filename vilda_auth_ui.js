@@ -5003,7 +5003,8 @@ function Kl_leczenie(o) {
   function uloz() {
     var kol = Kl_kolejnosc(lista);
     // Bloki przestawiane tylko przy zmianie kolejności (D2) — bez zbędnego odpinania grupy otyłości po każdym rysunku.
-    var jest = Array.prototype.slice.call(tresc.children).filter(function (x) { return !rozp || x !== rozp.el; });
+    // Linia skoku z notatki na górze zakładki (Kg_skokBezKarty, 5A18 4) nie jest blokiem — nie wymusza przestawiania.
+    var jest = Array.prototype.slice.call(tresc.children).filter(function (x) { return (!rozp || x !== rozp.el) && x.className !== "vilda-kg-skok"; });
     if (kol.some(function (x, j) { return jest[j] !== x.el; })) kol.forEach(function (x) { tresc.appendChild(x.el); });
     oe(kontener);
     paski = [];
@@ -5022,9 +5023,10 @@ function Kl_leczenie(o) {
     i.document.fonts && i.document.fonts.ready && i.document.fonts.ready.then(function () { dopasuj(true); });
   } catch (x) {}
   // trendGh — karta GH ma „Trend dawki” (Siatki centylowe nie rysują wtedy trendu); pokazGh(widok) — notatka GH.
-  // pokazPunktGh(id) — skok z notatki do punktu w Karcie bez Gabinetu (5a, poprawka 15); w Gabinecie null.
+  // pokazPunktGh(id) — skok z notatki do punktu w Karcie bez Gabinetu (5a, poprawka 15); w Gabinecie null. Bez karty GH
+  // z „Analizą” (pusta lista punktów, karta się nie złożyła) — linia na górze zakładki (Kg_skokBezKarty, 5A18 4).
   return { zakladka: zakladka, tresc: tresc, paski: kontener, grupy: [gh && gh.el, null, obBox], dopasuj: dopasuj, trendGh: !!(gh && gh.trend), pokazGh: gh && gh.pokaz ? gh.pokaz : null,
-    pokazPunktGh: gh && gh.pokazPunkt ? gh.pokazPunkt : null };
+    pokazPunktGh: gh && gh.pokazPunkt ? gh.pokazPunkt : (o.homeContext ? null : Kg_skokBezKarty(tresc, zakladka, s.ghTherapyPoints)) };
 }
 /* P-KARTA-LECZENIE, etap 2 (makieta hybrydy zaakceptowana przez właściciela 2026-11-19, „zaczynaj etap 2” 2026-11-21;
    plan: docs/KARTA_LECZENIE_PLAN.md, opis: docs/clinical/ALGORITHMS.md). Grupa leczenia otyłości w zakładce „Leczenie”
@@ -5667,6 +5669,23 @@ function Kg_liniaSkoku(karta, widok, tekst) {
     linia.appendChild(e("span", { text: tekst }));
   });
   return linia;
+}
+/* 5a, decyzja właściciela 5A18 4 (2026-12-14; plansze 5A16 i 5A18): skok z notatki („↗ Pokaż punkt leczenia”) w Karcie bez
+   Gabinetu, gdy zakładka „Leczenie” nie ma karty leczenia GH z „Analizą” — na liście nie ma żadnego punktu (usunięty albo
+   unieważniony jedyny punkt lub cały jedyny kurs, pacjent bez punktów, gdy notatka wskazuje punkt, same uszkodzone wpisy)
+   albo karta GH się nie złożyła. Punktu nie ma na liście (Kg_stanSkoku: „brak”) — ta sama bursztynowa linia z ikoną „i”
+   (Kg_liniaSkoku, Kg_SKOK_BRAK) na górze zakładki, nad „Rozpoznaniami pacjenta”; pasek zakładek na górę widoku (jak przy
+   otwarciu zakładki) i fokus na zakładce „Leczenie” — tak jak fokus na „Analizie” przy linii w karcie GH. Punkt jest na
+   liście (karta bez „Analizy”) — sama zakładka, bez linii, jak „bez-wiersza”. Gabinet bez zmian (pokazPunktGh null). */
+function Kg_skokBezKarty(tresc, zakladka, punkty) {
+  return function (idPunktu) {
+    if (!tresc.isConnected) return;
+    var st = Kg_stanSkoku(punkty, null, idPunktu);
+    if (st.stan !== "brak") { Kg_liniaSkoku(tresc, null, ""); return; } // linia poprzedniego skoku znika
+    Kg_liniaSkoku(tresc, tresc, st.tekst);
+    try { if (zakladka.parentNode) Kl_przewin(zakladka.parentNode); } catch (x) { Ot("karta leczenie gh skok przewiniecie", x); }
+    try { zakladka.focus({ preventScroll: true }); } catch (x) { /* brak fokusu */ }
+  };
 }
 /* P-GH-DO-KARTY, etap 4c-2 (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-09, makieta etapu 4c: N1, N2, N4, N7, T1, T2;
    plan: docs/GH_DO_KARTY_PLAN.md, „4c — tabela i wskaźniki”; opis: docs/clinical/ALGORITHMS.md, P-GH-WSKAZNIKI).

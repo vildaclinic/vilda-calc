@@ -2242,4 +2242,90 @@ describe('P-GH-DO-KARTY 5a, poprawka 15 — skok z notatki do punktu w Karcie be
     vi.advanceTimersByTime(100);
     expect([nic.pokazPunktGh.mock.calls.length, nic.pokazGh.mock.calls.length]).toEqual([0, 0]);
   });
+
+  // 5a, decyzja właściciela 5A18 4 (2026-12-14; plansze 5A16 i 5A18): zakładka „Leczenie” bez karty GH z „Analizą” (na liście
+  // nie ma żadnego punktu albo same uszkodzone wpisy). Punktu nie ma na liście — ta sama bursztynowa linia na górze zakładki,
+  // nad „Rozpoznaniami pacjenta”, fokus na zakładce „Leczenie”. Gabinet bez zmian.
+  describe('5A18 4 — zakładka „Leczenie” bez karty GH', () => {
+    /** Karta w oknie bez karty GH, wpięta w dokument atrapy razem z zakładką (pasek zakładek Karty). Zakładkę „Leczenie”
+        niesie tu karta leczenia otyłości — „Rozpoznania pacjenta” wymagają sejfu, którego atrapa nie ma. */
+    function bezKartyGh(punkty, opcjeKarty = {}) {
+      const K = karta();
+      K.okno.setTimeout = (f, ms) => setTimeout(f, ms);
+      const k = zbuduj({ plec: 'M', ghTherapyPoints: punkty, obesityTherapyPoints: O1 }, [], { K }, opcjeKarty);
+      expect(k, 'zakładka „Leczenie” jest').not.toBeNull();
+      const pasek = K.okno.document.createElement('div');
+      pasek.appendChild(k.r.zakladka);
+      K.okno.document.body.appendChild(pasek);
+      K.okno.document.body.appendChild(k.r.tresc);
+      return { K, k };
+    }
+    const linieZakladki = (k) => k.r.tresc.querySelectorAll('.vilda-kg-skok');
+
+    for (const [opis, punkty] of [
+      ['pusta lista (usunięty albo unieważniony jedyny punkt lub kurs, pacjent bez punktów)', []],
+      ['same uszkodzone wpisy', [null, 'uszkodzony', 7]],
+    ]) {
+      it(`${opis}: linia „nie ma już na liście” pierwszym elementem zakładki, fokus na zakładce „Leczenie”`, () => {
+        const { K, k } = bezKartyGh(punkty);
+        expect(k.gh, 'bez karty GH').toBeNull();
+        expect(typeof k.r.pokazPunktGh).toBe('function');
+        k.r.pokazPunktGh('s-usuniety');
+        const l = linieZakladki(k)[0];
+        expect(linieZakladki(k)).toHaveLength(1);
+        expect(l.parentNode).toBe(k.r.tresc);
+        expect(k.r.tresc.children.indexOf(l)).toBe(0); // nad pierwszym blokiem zakładki („Rozpoznania pacjenta”)
+        const blok = k.r.tresc.children[1];
+        expect(blok === k.karta.el || blok.querySelector('.vilda-ko-karta') === k.karta.el, 'pod linią — pierwszy blok zakładki').toBe(true);
+        expect(k.r.tresc.children.length).toBeGreaterThan(1);
+        expect([l.tagName.toLowerCase(), l.getAttribute('role'), l.getAttribute('tabindex')]).toEqual(['p', 'status', '-1']);
+        expect(tekst(l)).toBe('');
+        vi.advanceTimersByTime(16);
+        expect(tekst(l)).toBe(SKOK_BRAK);
+        expect(l.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+        expect(K.okno.document.activeElement).toBe(k.r.zakladka);
+        // kolejny skok zastępuje linię (jedna linia)
+        k.r.pokazPunktGh('s-inny');
+        vi.advanceTimersByTime(16);
+        expect(linieZakladki(k).map(tekst)).toEqual([SKOK_BRAK]);
+        expect(bledy).toEqual([]);
+      });
+    }
+
+    it('wpis z tym id jest na liście (bez rodzaju — karty GH nie ma): sama zakładka, bez linii; linia poprzedniego skoku znika', () => {
+      const { k } = bezKartyGh([{ id: 's-bez-rodzaju', ageYears: 9 }]);
+      expect(k.gh).toBeNull();
+      k.r.pokazPunktGh('s-usuniety');
+      vi.advanceTimersByTime(16);
+      expect(linieZakladki(k)).toHaveLength(1);
+      k.r.pokazPunktGh('s-bez-rodzaju');
+      expect(linieZakladki(k)).toHaveLength(0);
+      expect(bledy).toEqual([]);
+    });
+
+    it('zakładka zamknięta przed skokiem (treść poza dokumentem): skok niczego nie zmienia', () => {
+      const { K, k } = bezKartyGh([]);
+      k.r.tresc.remove();
+      k.r.pokazPunktGh('s-usuniety');
+      vi.advanceTimersByTime(16);
+      expect(linieZakladki(k)).toHaveLength(0);
+      expect(K.okno.document.activeElement).not.toBe(k.r.zakladka);
+    });
+
+    it('karta GH jest: linia jak dotąd w „Analizie” karty, nie na górze zakładki', () => {
+      const { k } = kartaWOknie();
+      k.r.pokazPunktGh('s-usuniety');
+      vi.advanceTimersByTime(16);
+      const l = linia(k);
+      expect(l.parentNode).toBe(k.gh.widok('analiza'));
+      expect(k.r.tresc.children.filter((c) => c.className === 'vilda-kg-skok')).toHaveLength(0);
+    });
+
+    it('Gabinet (homeContext): bez karty GH też bez pokazPunktGh — jak dotąd', () => {
+      const K = karta();
+      const k = zbuduj({ plec: 'M', ghTherapyPoints: [], obesityTherapyPoints: O1 }, [], { K }, GABINET);
+      expect(k.gh).toBeNull();
+      expect(k.r.pokazPunktGh).toBeNull();
+    });
+  });
 });

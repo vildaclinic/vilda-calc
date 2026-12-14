@@ -885,6 +885,21 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   mógł zostać usunięty albo unieważniony.”; punkt z wcześniejszego kursu — bursztynowa linia „Punkt 6 l. 0 mies. jest
   z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.” (wiek z punktu); w PR 5a jako osobny commit z testami
   (komputer i telefon). Notatka bez punktu („↗ Trend dawki / punkt GH”) i Karta w Gabinecie — bez zmian.
+  **Odbiór 5A18 1–7 (właściciel, 2026-12-14, „5A18 1–7 według rekomendacji”; plansze 5A15–5A18, pytania po przeglądzie
+  poprawek B, D, E i 15):** 1 — (B) kurs bez Włączenia, pomiar ze Startu sprzed pierwszego punktu kursu: okno proponuje
+  „Włączenie leczenia”, zapis zdejmuje linię „Kurs bez Włączenia” (jak L 5) — bez zmian; 2 — kurs po Zakończeniu bez
+  Włączenia, pomiar za jego ostatnim punktem: okno proponuje Włączenie, zapis dostaje odmowę z podpowiedzią (nie
+  Zakończenie, które zapisałoby się bez komunikatu) — bez zmian; 3 — pomiar sprzed pierwszego kursu, który ma już
+  Włączenie: Włączenie z odmową — bez zmian; 4 — (15) na liście nie ma żadnego punktu leczenia, a notatka wskazuje punkt:
+  ta sama bursztynowa linia „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.” na górze
+  zakładki „Leczenie”, nad „Rozpoznaniami pacjenta”, odstęp jak między blokami zakładki, fokus na zakładce „Leczenie”;
+  obejmuje cztery przypadki z 5A16 (usunięty albo unieważniony jedyny punkt lub kurs, pacjent bez punktów, same uszkodzone
+  wpisy) i kartę GH, która się nie złożyła; Gabinet bez zmian; w PR 5a jako osobny commit z testami (komputer i telefon);
+  5 — (E, K13) poprawa wiersza Startu w zapisanej wizycie zostawia stare kopie pomiaru w tabeli spożycia i w „Podstawowym
+  wzrastaniu”: wariant A — w 5a reguła „jeden pomiar w jednym wieku” bez zmian, przyczynę naprawia osobny PR po 5a,
+  z makietą („Zastosuj dane” przenosi poprawkę na jedyną kopię pomiaru; wymaga zmiany decyzji P-STAN-PRODUCENCI);
+  6 — (D) wiersz Startu ze strzałką bez komentarza zostaje po zapisie punktu, jak wiersz ze strzałką z komentarzem;
+  7 — (D) mała zmiana pomiaru w oknie (np. 128,6 → 128,65 cm) — wiersz Startu zostaje (decyzja 7, porównanie dokładne).
 
 ### Etap 6 — kolejne moduły
 
