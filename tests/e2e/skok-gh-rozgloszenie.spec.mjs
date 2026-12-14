@@ -119,8 +119,9 @@ async function skocz(page, patientId, note) {
   await przycisk.click();
 }
 
-/* 5a (E5 9): poza Gabinetem skok kończy się w Karcie pacjenta w oknie, na zakładce „Leczenie” (dziś bez wskazania
-   punktu; co ma pokazać ten skok, to otwarte pytanie 15 z planszy 5A14). */
+/* 5a (E5 9): poza Gabinetem skok kończy się w Karcie pacjenta w oknie, na zakładce „Leczenie”. Co pokazuje tam karta GH
+   („Analiza” ze wskazaniem punktu albo bursztynowa linia — poprawka 15, decyzja właściciela 5A14 15), sprawdza
+   gh-skok-karta-bez-gabinetu.spec.mjs; ten plik pilnuje samego otwarcia Karty bez wczytania i rozgłoszenia. */
 async function oczekujKarty(page, nazwa) {
   const karta = page.locator('.vilda-auth-card[role="dialog"]')
     .filter({ has: page.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });

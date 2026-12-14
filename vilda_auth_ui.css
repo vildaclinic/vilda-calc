@@ -3817,6 +3817,36 @@ textarea.vdo-input {
   margin-top: 0;
 }
 
+/* 5a, poprawka 15 (decyzja właściciela 5A14 15): bursztynowa linia z ikoną „i” pod przełącznikiem widoków — skok z notatki
+   w Karcie bez Gabinetu do punktu spoza listy albo z wcześniejszego kursu (Kg_liniaSkoku). Wygląd linii informacyjnej
+   „Punktów leczenia” w Gabinecie (vilda_patient_treatment_ui.css: .vpt-ghp-status.is-info, 5A 8). */
+.vilda-kg-skok {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: var(--space-8px) var(--space-10px);
+  margin: 0 0 var(--space-10px);
+  padding: var(--space-10px) var(--space-14px);
+  border-radius: var(--radius-12);
+  background: var(--warning-bg);
+  color: #7a4b00;
+  font-size: 15px;
+  line-height: 1.45;
+}
+
+.vilda-kg-skok:empty {
+  display: none;
+}
+
+.vilda-kg-skok > svg {
+  flex: none;
+}
+
+.vilda-kg-skok > span {
+  flex: 1 1 0;
+  min-width: 0;
+}
+
 /* Pasek zakładek (P-GH-WYDANIE-KARTA, decyzje 2026-12-09, makieta Z4–Z5): w Gabinecie (karta z gniazdami,
    data-kg-gniazda) do pięciu zakładek — w wąskiej karcie pasek przewija się w bok tylko w sobie (strona się nie
    przesuwa), urwany brzeg pokazuje, że zakładek jest więcej, a wybraną widać zawsze (Kg_widocznaZakladka); zakładka
@@ -4478,6 +4508,24 @@ textarea.vdo-input {
 .vilda-kw-tab tbody tr.is-this-visit:nth-child(odd),
 .vilda-kw-tab tbody tr.is-this-visit:hover {
   background: #eef7f2;
+}
+
+/* 5a, poprawka 15 (decyzja właściciela 5A14 15): wiersz punktu po skoku z notatki w Karcie bez Gabinetu (Kg_karta,
+   pokazPunkt) — podświetlenie na 3 s i obrys fokusu jak wiersz „Punktów leczenia” w Gabinecie
+   (vilda_patient_treatment_ui.css: tr.is-jump, tr[data-gh-point-id]:focus). tabindex ma tylko wiersz skoku. */
+.vilda-kw-tab tbody tr[tabindex] {
+  transition: background-color .3s;
+}
+
+.vilda-kw-tab tbody tr.is-jump,
+.vilda-kw-tab tbody tr.is-jump:nth-child(odd),
+.vilda-kw-tab tbody tr.is-jump:hover {
+  background: var(--line-teal);
+}
+
+.vilda-kw-tab tbody tr[tabindex]:focus {
+  outline: var(--border-pro) solid var(--primary, #00838d);
+  outline-offset: calc(-1 * var(--border-pro));
 }
 
 .vilda-kw-ta {

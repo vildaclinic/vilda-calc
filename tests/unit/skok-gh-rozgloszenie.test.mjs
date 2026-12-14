@@ -41,7 +41,8 @@ describe('G27c — skok dociera tam, gdzie miał', () => {
   it('prosi moduł leczenia tej ramki i ramek powłoki o punkt, potem otwiera Kartę na „Punktach leczenia”', () => {
     const g = gr();
     const prosba = g.indexOf('api.showGhPoint(t,String(a))');
-    const karta = g.indexOf('se(t,null,null,{activeTab:"leczenie",widokGh:"punkty"})');
+    // 5a, poprawka 15 (5A14 15): Karta dostaje też id punktu — Karta bez Gabinetu pokazuje go w „Analizie”.
+    const karta = g.indexOf('se(t,null,null,{activeTab:"leczenie",widokGh:"punkty",ghPointId:String(a)})');
     expect(prosba).toBeGreaterThan(0);
     expect(karta).toBeGreaterThan(prosba);
     expect(g).toContain('var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)');

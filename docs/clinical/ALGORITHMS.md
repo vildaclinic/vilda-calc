@@ -50977,6 +50977,52 @@ po „Zapisz punkt” odmowę i sam musiał przestawić rodzaj.
   i bez odpowiedzi reguły zostaje dzisiejszy rodzaj) i wszystkie 5 E2E; przeliczanie rodzaju przy zmianie wieku w oknie
   (mutacja) — pada E2E „… 1–2 …”.
 
+**Poprawka 15 — skok z notatki do punktu w Karcie bez Gabinetu: „Analiza” ze wskazaniem punktu (5A14 15, plansza
+5A14).** Usterka 5a: na stronie otwartej osobno, poza powłoką aplikacji (`docpro.html`, `notatki.html` albo
+`terminarz.html` wpisane w adres), Karta pacjenta otwiera się w oknie, bez Gabinetu — karta GH ma tylko „Przegląd”,
+„Trend dawki” i „Analiza”, bez „Punktów leczenia”. „↗ Pokaż punkt leczenia” z notatki pokazywał tam „Leczenie › Przegląd”
+bez wskazania punktu, a punkt spoza listy nie dawał żadnej informacji.
+- Zasada (5A14 15): w Karcie bez Gabinetu skok kończy się na „Leczenie › Analiza”. Punkt w tabeli „Wskaźniki w kolejnych
+  punktach” — jego wiersz podświetlony na 3 s (tło `--line-teal`) i z fokusem (`tabindex="-1"`, obrys 3 px w kolorze
+  `--primary`), przewinięty na środek widoku — jak wiersz „Punktów leczenia” w Gabinecie. Punktu nie ma na liście —
+  bursztynowa linia z ikoną „i” zaraz pod przełącznikiem widoków (ten wygląd co linia stanu „Punktów leczenia”, 5A 8;
+  rola `status`): „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.”. Tabela pokazuje
+  tylko obecny kurs, więc punkt z wcześniejszego kursu — ta sama linia z tekstem „Punkt 6 l. 0 mies. jest z wcześniejszego
+  kursu leczenia — tabela pokazuje obecny kurs.” (wiek z punktu, w formacie listy punktów). Przy linii fokus jest na
+  zakładce „Analiza”, bez podświetlenia.
+- Miejsce (`vilda_auth_ui.js`, łatka w `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-DO-KARTY-5A, poprawka 15”): `Gr` przekazuje
+  do `se()` także id punktu (`ghPointId`); `Kg_poOtwarciu` woła wtedy `pokazPunktGh` karty GH (`Kl_leczenie` ←
+  `Kg_grupa` ← `Kg_karta`, tylko karta bez gniazd Gabinetu). Stan skoku liczy `Kg_stanSkoku(punkty, wiersze, id)`:
+  „jest” — punkt ma wiersz w tabeli obecnego kursu (`Kw.wiersze` z `VildaGhWskazniki.biezacyKurs`); „brak” — na liście
+  punktów pacjenta nie ma obiektu z tym id (jak „na liście” w Gabinecie); „wcześniejszy” — punkt Włączenia, Kontynuacji
+  albo Zakończenia spoza obecnego kursu (moduł wskaźników przypisuje każdy taki punkt do jakiegoś kursu). Wiersze tabeli
+  niosą id punktu (`data-kw-punkt`); podświetlenie (`is-jump`) przeżywa przełączenie widoku tabeli w ciągu 3 s
+  (`Kw_skoki`, `Kw_PODSWIETLENIE_MS`). Przewinięcie liczy przesunięcie najbliższego przewijanego przodka (`Kg_naSrodek`,
+  jak `Kl_przewin`), bo `Element.scrollIntoView` bywa na stronie podmieniony (`custom-fixes.js`; na telefonie nic nie
+  robił — wiersz zostawał poza ekranem).
+- Warunki: notatka bez punktu („↗ Trend dawki / punkt GH”) — bez zmian, „Trend dawki”. Karta w Gabinecie (powłoka, Start)
+  — bez zmian: „Punkty leczenia” z podświetlonym wierszem; jej karta GH nie ma `pokazPunktGh`, a `se()` w Gabinecie nie
+  czyta `ghPointId`. Wpis na liście bez rodzaju (tabela go nie pokazuje) albo Karta bez tabeli (strona bez modułu
+  wskaźników) — sama „Analiza”, bez linii, jak w Gabinecie, gdzie taki wpis nie ma wiersza ani linii. Kolejny skok w tej
+  samej karcie zdejmuje linię poprzedniego. Dane, zapis i synchronizacja bez zmian.
+- Przykład (dane fikcyjne, plansza 5A14): kurs 1 — Włączenie 5 l. 0 mies., Kontynuacja 6 l. 0 mies., Zakończenie 7 l.
+  0 mies.; kurs 2 — Włączenie 8 l. 0 mies., Kontynuacje 9 l. 0 mies. i 10 l. 0 mies. Notatka z punktem 9 l. 0 mies. →
+  „Analiza”, w tabeli wiersze 10 l., 9 l., 8 l.; wiersz 9 l. 0 mies. podświetlony 3 s i z fokusem. Notatka z punktem
+  6 l. 0 mies. → „Punkt 6 l. 0 mies. jest z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.”. Notatka
+  z punktem usuniętym → „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.”. Notatka
+  bez punktu → „Trend dawki”.
+- Testy: `tests/unit/karta-leczenie.test.mjs` — „P-GH-DO-KARTY 5a, poprawka 15 …” (`Kg_stanSkoku`: jest, wcześniejszy
+  kurs, brak, id liczbowe, wpis bez rodzaju; podświetlenie, `tabindex`, fokus i zgaśnięcie po 3 s, także po zmianie
+  widoku tabeli; linia pod przełącznikiem z ikoną i fokusem na „Analizie”, zastąpienie linii; karta poza dokumentem;
+  Gabinet bez `pokazPunktGh`; `Kg_poOtwarciu`); `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` (komputer i telefon 390 px,
+  `docpro.html` osobno: wiersz podświetlony, z fokusem, w widoku, tło i obrys jak w Gabinecie, zgaśnięcie po ok. 3 s; linia
+  „brak” i „wcześniejszy kurs” z kolorami linii Gabinetu; notatka bez punktu — „Trend dawki”); KG-10 w
+  `tests/e2e/karta-leczenie-etap3.spec.mjs` (zamiast „Przeglądu” — „Analiza” z wierszem 10 l. 0 mies.). Gabinet:
+  dotychczasowe testy skoku (`gh-docpro-tylko-odczyt*.spec.mjs` i pliki ze „skok” w nazwie). Ablacja: bez zmiany
+  w `vilda_auth_ui.js` i `vilda_auth_ui.css` padają wszystkie 8 nowych testów jednostkowych, oba E2E i KG-10; sam stary
+  CSS — E2E na tle podświetlenia; podświetlenie 30 s zamiast 3 s — 2 testy jednostkowe i E2E; `scrollIntoView` zamiast
+  `Kg_naSrodek` — E2E na telefonie (wiersz poza ekranem).
+
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez

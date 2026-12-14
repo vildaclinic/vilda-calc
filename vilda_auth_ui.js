@@ -5022,7 +5022,9 @@ function Kl_leczenie(o) {
     i.document.fonts && i.document.fonts.ready && i.document.fonts.ready.then(function () { dopasuj(true); });
   } catch (x) {}
   // trendGh — karta GH ma „Trend dawki” (Siatki centylowe nie rysują wtedy trendu); pokazGh(widok) — notatka GH.
-  return { zakladka: zakladka, tresc: tresc, paski: kontener, grupy: [gh && gh.el, null, obBox], dopasuj: dopasuj, trendGh: !!(gh && gh.trend), pokazGh: gh && gh.pokaz ? gh.pokaz : null };
+  // pokazPunktGh(id) — skok z notatki do punktu w Karcie bez Gabinetu (5a, poprawka 15); w Gabinecie null.
+  return { zakladka: zakladka, tresc: tresc, paski: kontener, grupy: [gh && gh.el, null, obBox], dopasuj: dopasuj, trendGh: !!(gh && gh.trend), pokazGh: gh && gh.pokaz ? gh.pokaz : null,
+    pokazPunktGh: gh && gh.pokazPunkt ? gh.pokazPunkt : null };
 }
 /* P-KARTA-LECZENIE, etap 2 (makieta hybrydy zaakceptowana przez właściciela 2026-11-19, „zaczynaj etap 2” 2026-11-21;
    plan: docs/KARTA_LECZENIE_PLAN.md, opis: docs/clinical/ALGORITHMS.md). Grupa leczenia otyłości w zakładce „Leczenie”
@@ -5467,6 +5469,33 @@ function Kg_karta(o) {
       if (typeof o.poTrendzie == "function") o.poTrendzie(przewin);
     };
   }
+  // 5a, poprawka 15 (decyzja właściciela 5A14 15): Karta bez Gabinetu (strona otwarta osobno; karta bez gniazd, więc bez
+  // „Punktów leczenia”) — skok z notatki („↗ Pokaż punkt leczenia”) kończy się w „Analizie”. Punkt w tabeli „Wskaźniki
+  // w kolejnych punktach”: jego wiersz podświetlony na 3 s i z fokusem (Kw_sekcja), przewinięty do środka ekranu — jak
+  // wiersz „Punktów leczenia” w Gabinecie. Punkt spoza listy albo z wcześniejszego kursu: bursztynowa linia z ikoną „i”
+  // pod przełącznikiem widoków (Kg_stanSkoku, Kg_liniaSkoku), fokus na „Analizie”. Karta w Gabinecie — bez zmian.
+  if (o.wyjscie && !o.gniazda) {
+    o.wyjscie.pokazPunkt = function (idPunktu) {
+      if (!karta.isConnected) return;
+      var kwEl = o.panel && typeof o.panel.querySelector == "function" ? o.panel.querySelector(".vilda-kw") : null;
+      var kw = kwEl && Kw_skoki ? Kw_skoki.get(kwEl) || null : null;
+      var st = Kg_stanSkoku(o.punkty, kw ? kw.wiersze : null, idPunktu);
+      var stara = karta.querySelector(".vilda-kg-skok");
+      if (stara) stara.remove(); // linia poprzedniego skoku w tej samej karcie znika
+      if (st.stan === "jest" && jest("analiza")) {
+        wybierz("analiza", true);
+        var tr = kw.pokaz(st.id);
+        if (tr) Kg_klatka(function () {
+          if (!tr.isConnected) return;
+          try { tr.focus({ preventScroll: true }); } catch (x) { /* wiersz bez fokusu — zostaje podświetlenie */ }
+          try { Kg_naSrodek(tr); } catch (x) { Ot("karta leczenie gh skok przewiniecie", x); }
+        });
+        return;
+      }
+      if (st.tekst) Kg_liniaSkoku(karta, seg, st.tekst);
+      o.wyjscie.pokaz("analiza");
+    };
+  }
   // Podpisy kafelków: przeliczenie przy zmianie szerokości (także pierwsze pokazanie zakładki i widoku). Wykres trendu
   // to SVG z viewBox (szerokość 100%), więc rysuje się poprawnie także w widoku ukrytym przy budowie karty.
   try {
@@ -5523,10 +5552,11 @@ function Kg_grupa(o, s) {
       var wyj = {};
       var karta = Kg_karta({
         podsumowanie: b.pods, panel: b.panel, trend: trend, wy: b.wy, patientId: o.patientId, widok: o.widokGh, wyjscie: wyj,
-        gniazda: !!o.homeContext,
+        gniazda: !!o.homeContext, punkty: pts,
         poTrendzie: function (f) { if (trend && !narysowany) poRysunku = f; }
       });
-      return { el: e("div", { class: "vilda-kl-gh" }, [karta]), dane: Kl_daneGh(b.wy.podsumowanie, b.wy.panel), trend: !!trend, pokaz: wyj.pokaz || null };
+      return { el: e("div", { class: "vilda-kl-gh" }, [karta]), dane: Kl_daneGh(b.wy.podsumowanie, b.wy.panel), trend: !!trend, pokaz: wyj.pokaz || null,
+        pokazPunkt: wyj.pokazPunkt || null };
     } catch (x) { Ot("karta leczenie gh", x); }
   }
   b = bloki(false);
@@ -5539,13 +5569,99 @@ function Kg_opcjeKarty(r, kl) {
   if (!r || r.widokGh !== "trend" || r.activeTab !== "leczenie") return r;
   return kl && kl.trendGh ? r : Object.assign({}, r, { activeTab: "traj", widokGh: null });
 }
-/** Po otwarciu Karty z notatki GH: karta GH na „Trendzie dawki”, przewinięcie do karty i fokus na tym widoku. */
+/** Po otwarciu Karty z notatki GH: karta GH na „Trendzie dawki”, przewinięcie do karty i fokus na tym widoku.
+    5a, poprawka 15 (5A14 15): skok do punktu (widokGh „punkty” z ghPointId, funkcja Gr) w Karcie bez Gabinetu —
+    pokazPunktGh: „Analiza” ze wskazaniem punktu. Karta z „Punktami leczenia” (Gabinet) nie ma pokazPunktGh — jak dotąd. */
 function Kg_poOtwarciu(kl, r) {
-  if (!kl || typeof kl.pokazGh != "function" || !r || r.activeTab !== "leczenie" || !r.widokGh) return;
+  if (!kl || !r || r.activeTab !== "leczenie" || !r.widokGh) return;
+  if (r.widokGh === "punkty" && r.ghPointId != null && typeof kl.pokazPunktGh == "function") {
+    var id = String(r.ghPointId);
+    i.setTimeout(function () {
+      try { kl.pokazPunktGh(id); } catch (x) { Ot("karta leczenie gh skok", x); }
+    }, 60);
+    return;
+  }
+  if (typeof kl.pokazGh != "function") return;
   var w = r.widokGh;
   i.setTimeout(function () {
     try { kl.pokazGh(w); } catch (x) { Ot("karta leczenie gh widok", x); }
   }, 60);
+}
+/* 5a, poprawka 15 (decyzja właściciela 5A14 15; plansza 5A14): skok z notatki do punktu leczenia GH w Karcie bez Gabinetu.
+   Tabela „Wskaźniki w kolejnych punktach” ma tylko obecny kurs (Kw_policz → VildaGhWskazniki.biezacyKurs). */
+var Kg_SKOK_BRAK = "Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.";
+/** Stan skoku do punktu idPunktu: punkty — lista punktów GH pacjenta (ta, z której liczy się karta GH), wiersze — wiersze
+    tabeli obecnego kursu (Kw.wiersze; null — Karta bez tabeli). Wynik:
+    - { stan: "jest", id } — punkt ma wiersz w tabeli;
+    - { stan: "wczesniejszy", tekst } — punkt Włączenia, Kontynuacji albo Zakończenia spoza obecnego kursu (moduł wskaźników
+      przypisuje każdy taki punkt do jakiegoś kursu, więc to kurs wcześniejszy); wiek jak w liście punktów (ra);
+    - { stan: "brak", tekst: Kg_SKOK_BRAK } — na liście nie ma obiektu z tym id (jak „na liście” bloku „Punktów leczenia”);
+    - { stan: "bez-wiersza" } — punkt jest na liście, ale tabela go nie pokazuje (wpis bez rodzaju albo Karta bez tabeli):
+      sama „Analiza”, bez linii — jak blok „Punktów leczenia”, który dla takiego wpisu nie ma wiersza ani linii. */
+function Kg_stanSkoku(punkty, wiersze, idPunktu) {
+  var id = String(idPunktu);
+  var wTabeli = Array.isArray(wiersze) && wiersze.some(function (r) { return r && r.punkt && r.punkt.id != null && String(r.punkt.id) === id; });
+  if (wTabeli) return { stan: "jest", id: id };
+  var p = (Array.isArray(punkty) ? punkty : []).filter(function (x) { return Object(x) === x && x.id != null && String(x.id) === id; })[0] || null;
+  if (!p) return { stan: "brak", tekst: Kg_SKOK_BRAK };
+  if (Array.isArray(wiersze) && (p.type === "start" || p.type === "continue" || p.type === "end")) {
+    return { stan: "wczesniejszy", tekst: "Punkt " + ra(p) + " jest z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs." };
+  }
+  return { stan: "bez-wiersza" };
+}
+/** Następna klatka (bez requestAnimationFrame — 16 ms). */
+function Kg_klatka(f) {
+  if (typeof i.requestAnimationFrame == "function") i.requestAnimationFrame(f);
+  else i.setTimeout(f, 16);
+}
+/** Wiersz skoku na środku widoku Karty (jak scrollIntoView({ block: "center" }) wiersza „Punktów leczenia” w Gabinecie).
+    Element.scrollIntoView bywa na stronie podmieniony (custom-fixes.js: telefon — nic), więc — jak Kl_przewin — liczymy
+    przesunięcie najbliższego przodka, który przewija się w pionie; bez takiego przodka przewija się okno. */
+function Kg_naSrodek(cel) {
+  if (!cel || typeof cel.getBoundingClientRect != "function") return;
+  var el = cel.parentElement, cs;
+  while (el && el !== i.document.body && el !== i.document.documentElement) {
+    try { cs = i.getComputedStyle(el); } catch (x) { cs = null; }
+    if (cs && /(auto|scroll)/.test(cs.overflowY) && el.scrollHeight > el.clientHeight + 1) break;
+    el = el.parentElement;
+  }
+  var r = cel.getBoundingClientRect();
+  if (el && el !== i.document.body && el !== i.document.documentElement) {
+    var g = el.getBoundingClientRect();
+    el.scrollTop = Math.max(0, Math.round(el.scrollTop + r.top - g.top - (el.clientHeight - r.height) / 2));
+    return;
+  }
+  var wys = i.innerHeight || 0;
+  try { i.scrollTo(0, Math.max(0, Math.round((i.pageYOffset || 0) + r.top - (wys - r.height) / 2))); } catch (x) { /* bez przewinięcia */ }
+}
+/** Ikona „i” linii informacyjnej — ta sama co w „Punktach leczenia” w Gabinecie (vilda_gh_punkty_karta.js, IKONY.info). */
+function Kg_ikonaInfo() {
+  var ns = "http://www.w3.org/2000/svg", s = i.document.createElementNS(ns, "svg");
+  [["aria-hidden", "true"], ["focusable", "false"], ["width", 20], ["height", 20], ["viewBox", "0 0 24 24"], ["fill", "none"],
+    ["stroke", "currentColor"], ["stroke-width", "1.8"], ["stroke-linecap", "round"], ["stroke-linejoin", "round"]]
+    .forEach(function (a) { s.setAttribute(a[0], String(a[1])); });
+  ["M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20z", "M12 16v-4", "M12 8h.01"].forEach(function (d) {
+    var l = i.document.createElementNS(ns, "path");
+    l.setAttribute("d", d);
+    s.appendChild(l);
+  });
+  return s;
+}
+/** Bursztynowa linia skoku pod przełącznikiem widoków karty GH (wygląd linii informacyjnej „Punktów leczenia”, 5A 8):
+    region statusu (rola status, tabindex -1 jak tam) wstawiony pusty, tekst w następnej klatce — czytnik go ogłasza.
+    Poprzednia linia skoku tej karty znika. */
+function Kg_liniaSkoku(karta, seg, tekst) {
+  var stara = karta.querySelector(".vilda-kg-skok");
+  if (stara) stara.remove();
+  var linia = e("p", { class: "vilda-kg-skok", role: "status", tabindex: "-1" });
+  karta.insertBefore(linia, seg.nextSibling);
+  Kg_klatka(function () {
+    if (!linia.isConnected) return;
+    oe(linia);
+    linia.appendChild(Kg_ikonaInfo());
+    linia.appendChild(e("span", { text: tekst }));
+  });
+  return linia;
 }
 /* P-GH-DO-KARTY, etap 4c-2 (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-09, makieta etapu 4c: N1, N2, N4, N7, T1, T2;
    plan: docs/GH_DO_KARTY_PLAN.md, „4c — tabela i wskaźniki”; opis: docs/clinical/ALGORITHMS.md, P-GH-WSKAZNIKI).
@@ -5688,6 +5804,8 @@ function Kw_wiersze(Kw, widok, ta) {
       m = Kw_komorka(Kw_sds(r.roznicaMp));
     }
     var tr = e("tr", {}, [wiek, h, t, m]);
+    // 5a, poprawka 15 (5A14 15): id punktu wiersza — skok z notatki w Karcie bez Gabinetu wskazuje wiersz po id, nie po wieku.
+    if (r.punkt && r.punkt.id != null) tr.setAttribute("data-kw-punkt", String(r.punkt.id));
     // Etap 4c-3 (decyzja 2): punkt wizyty otwartej w Gabinecie — tło i odznaka jak w „Punktach leczenia”. V (decyzje
     // 2026-12-10): punkt dodany w tej wizycie — po id punktu, nie po wieku.
     if (ta != null && r.punkt && r.punkt.id != null && String(r.punkt.id) === ta) {
@@ -5707,11 +5825,20 @@ function Kw_sekcja(Kw, pid, taWizyta) {
   var idOpis = "vilda-kw-" + Kw_licznik + "-opis", widok = Kw_widoki[pid] || "wartosci", ta = Kw_idWizyty(taWizyta);
   var opis = e("p", { class: "vilda-kw-opis", id: idOpis }), tbody = e("tbody"), przyciski = [];
   var grupa = e("div", { class: "vilda-kw-widoki", role: "group", "aria-label": "Widok wskaźników" });
+  // 5a, poprawka 15 (5A14 15): skok z notatki w Karcie bez Gabinetu — { id, do }: wiersze punktu id mają tabindex -1 (fokus
+  // programowy), a do chwili „do” także podświetlenie is-jump; nowy widok tabeli rysuje je tak samo (jak „Punkty leczenia”).
+  var skok = null;
   function pokaz(w) {
     widok = w;
     opis.textContent = Kw_opis(Kw, w);
     oe(tbody);
-    Kw_wiersze(Kw, w, ta).forEach(function (tr) { tbody.appendChild(tr); });
+    Kw_wiersze(Kw, w, ta).forEach(function (tr) {
+      if (skok && tr.getAttribute("data-kw-punkt") === skok.id) {
+        tr.setAttribute("tabindex", "-1");
+        if (Date.now() < skok.do) tr.classList.add("is-jump");
+      }
+      tbody.appendChild(tr);
+    });
     przyciski.forEach(function (b) { b.setAttribute("aria-pressed", b.getAttribute("data-kw") === w ? "true" : "false"); });
   }
   // Kurs bez punktu Włączenia: zmiany liczą się od 1. punktu i tak nazywa je przycisk (jak opis widoku i kafle panelu).
@@ -5736,6 +5863,23 @@ function Kw_sekcja(Kw, pid, taWizyta) {
   // Etap 4c-3: sekcja GH Karty podaje punkt wizyty otwartej w Gabinecie (VildaKartaGh.oznaczWizyte) — wiersze rysują się
   // na nowo tylko przy innym punkcie „ta wizyta”.
   if (Kw_odswiez) Kw_odswiez.set(kw, function (v) { v = Kw_idWizyty(v); if (v !== ta) { ta = v; pokaz(widok); } });
+  // 5a, poprawka 15 (5A14 15): karta GH Karty bez Gabinetu (Kg_karta, pokazPunkt) czyta stąd wiersze obecnego kursu i prosi
+  // o skok: wiersz punktu id podświetlony na Kw_PODSWIETLENIE_MS; wynik — pierwszy wiersz punktu (cel fokusu) albo null.
+  if (Kw_skoki) Kw_skoki.set(kw, {
+    wiersze: Kw.wiersze,
+    pokaz: function (id) {
+      var s = { id: String(id), do: Date.now() + Kw_PODSWIETLENIE_MS };
+      skok = s;
+      pokaz(widok);
+      i.setTimeout(function () {
+        if (skok !== s) return;
+        Array.prototype.forEach.call(tbody.querySelectorAll("tr.is-jump"), function (tr) { tr.classList.remove("is-jump"); });
+      }, Kw_PODSWIETLENIE_MS);
+      return Array.prototype.filter.call(tbody.querySelectorAll("tr[data-kw-punkt]"), function (tr) {
+        return tr.getAttribute("data-kw-punkt") === s.id;
+      })[0] || null;
+    }
+  });
   return [
     e("div", { class: "vilda-gha-sec vilda-kw-sec" }, [i.document.createTextNode("Wskaźniki w kolejnych punktach"), e("span", { class: "vilda-gha-tag a", text: "A" })]),
     kw
@@ -5757,6 +5901,10 @@ var Kw_licznik = 0;
      (decyzja 3). Wyczyszczenie danych usuwa kontekst (Kg_nowePrzyjecie). */
 function Kw_idWizyty(v) { return typeof v == "string" && v !== "" ? v : null; }
 var Kw_odswiez = typeof WeakMap == "function" ? new WeakMap() : null;
+// 5a, poprawka 15 (5A14 15): tabela → { wiersze, pokaz(id) } dla skoku z notatki w Karcie bez Gabinetu (Kw_sekcja, Kg_karta);
+// podświetlenie wiersza trwa 3 s, jak w „Punktach leczenia” w Gabinecie (vilda_gh_punkty_karta.js, PODSWIETLENIE_MS).
+var Kw_skoki = typeof WeakMap == "function" ? new WeakMap() : null;
+var Kw_PODSWIETLENIE_MS = 3000;
 var Kg_konteksty = {};
 function Kg_zapiszKontekst(o, s) {
   if (!o || o.patientId == null) return;
@@ -5795,13 +5943,16 @@ function Pl(t,a,Kg_o){var Kg_k=!!(Kg_o&&Kg_o.karta),n=e("div",Kg_k?{class:"vilda
    pacjenta w Gabinecie — zakładka „Punkty leczenia”, wiersz punktu podświetlony na 3 s, fokus na wierszu. Prośbę dostaje
    moduł leczenia tej ramki i ramek powłoki (VildaPatientTreatment.showGhPoint, to samo pochodzenie) wywołaniem w pamięci,
    bez zapisu w sessionStorage i bez zamiaru „gh-jump” (ten zostaje dla skoku do leczenia otyłości w DocPro). Kartę otwiera
-   se() jak przycisk „Otwórz kartę pacjenta”, na sekcji „Leczenie”. */
+   se() jak przycisk „Otwórz kartę pacjenta”, na sekcji „Leczenie”.
+   5a, poprawka 15 (decyzja właściciela 5A14 15): se() dostaje też id punktu (ghPointId) — Karta bez Gabinetu (strona
+   otwarta osobno, karta GH bez „Punktów leczenia”) pokazuje punkt w „Analizie” (Kg_poOtwarciu → Kg_karta, pokazPunkt).
+   Gabinet otwiera Kartę po swojemu (openPatientInHome) i tej opcji nie czyta. */
 function Gr(t,a){
   remSearchDropReturn();
   var okna=[i];
   try{var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)okna.indexOf(top.frames[k])<0&&okna.push(top.frames[k])}}catch{}
   okna.forEach(function(o){try{var api=o&&o.VildaPatientTreatment;if(api&&typeof api.showGhPoint=="function")api.showGhPoint(t,String(a))}catch{}});
-  se(t,null,null,{activeTab:"leczenie",widokGh:"punkty"});
+  se(t,null,null,{activeTab:"leczenie",widokGh:"punkty",ghPointId:String(a)});
 }
 function UiIntentBoundary(detail){try{var transport=i.VildaUiIntents;if(transport&&transport.version===1)transport.onBoundary(detail)}catch{}}
 function UiIntentBindSync(){

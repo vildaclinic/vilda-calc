@@ -320,7 +320,7 @@ describe('production AuthUI rejects explicitly stale Search patient targets', ()
     });
     e.win.VildaPatientTreatment = { showGhPoint: shown };
     expect(e.context.Gr(patientId, 42)).toBeUndefined();
-    expect(order).toEqual([['point', patientId, '42'], ['card', patientId, null, null, { activeTab: 'leczenie', widokGh: 'punkty' }]]);
+    expect(order).toEqual([['point', patientId, '42'], ['card', patientId, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: '42' }]]);
     expect(prepare).not.toHaveBeenCalled(); expect(e.win.VildaUiIntents.captureCallerScope).not.toHaveBeenCalled();
     expect(e.win.sessionStorage.setItem).not.toHaveBeenCalled(); expect(values.size).toBe(0);
     expect(e.context.remSearchCurrentReturn(token)).toBeNull();
@@ -333,7 +333,7 @@ describe('production AuthUI rejects explicitly stale Search patient targets', ()
       const token = e.context.remSearchCreateReturn(snapshot(), patientId);
       if (api) e.win.VildaPatientTreatment = api; else delete e.win.VildaPatientTreatment;
       e.context.Gr(patientId, 'fictional-gh-point');
-      expect(opened).toHaveBeenCalledExactlyOnceWith(patientId, null, null, { activeTab: 'leczenie', widokGh: 'punkty' });
+      expect(opened).toHaveBeenCalledExactlyOnceWith(patientId, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 'fictional-gh-point' });
       expect(await e.context.remSearchResume(token)).toBe(false);
       expect(e.open).not.toHaveBeenCalled();
     }

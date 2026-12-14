@@ -125,7 +125,7 @@ describe('native Auth ciphertext handoff producers', () => {
   it.each([true, false])('opens the patient card on the treatment points synchronously, without any GH handoff (embedded=%s)', embedded => {
     const e = environment({ embedded, monitor: !embedded });
     expect(e.context.Gr(TARGET, 'fictional point / Ć')).toBeUndefined();
-    expect(e.order).toEqual([['drop-return'], ['card', TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty' }]]);
+    expect(e.order).toEqual([['drop-return'], ['card', TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 'fictional point / Ć' }]]);
     expect(e.scope).not.toHaveBeenCalled(); expect(e.prepare).not.toHaveBeenCalled();
     expect(e.store.setItem).not.toHaveBeenCalled(); expect(e.values.has(GH)).toBe(false);
     expect(e.navigate).not.toHaveBeenCalled(); expect(e.assign).not.toHaveBeenCalled();
@@ -146,7 +146,7 @@ describe('native Auth ciphertext handoff producers', () => {
     e.context.Gr(TARGET, 42);
     expect(calls).toEqual([['self', TARGET, '42'], ['top', TARGET, '42'], ['frame', TARGET, '42']]);
     expect(failing.showGhPoint).toHaveBeenCalledExactlyOnceWith(TARGET, '42');
-    expect(e.openCard).toHaveBeenCalledExactlyOnceWith(TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty' });
+    expect(e.openCard).toHaveBeenCalledExactlyOnceWith(TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: '42' });
     expect(e.prepare).not.toHaveBeenCalled(); expect(e.store.setItem).not.toHaveBeenCalled(); expect(e.navigate).not.toHaveBeenCalled();
   });
 
@@ -154,7 +154,7 @@ describe('native Auth ciphertext handoff producers', () => {
     const e = environment(); delete e.win.VildaUiIntents;
     e.context.Gr(TARGET, 'fictional point / Ć');
     expect(e.report).not.toHaveBeenCalled();
-    expect(e.openCard).toHaveBeenCalledExactlyOnceWith(TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty' });
+    expect(e.openCard).toHaveBeenCalledExactlyOnceWith(TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 'fictional point / Ć' });
     expect(e.store.setItem).not.toHaveBeenCalled(); expect(e.assign).not.toHaveBeenCalled();
   });
 
