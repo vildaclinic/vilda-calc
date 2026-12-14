@@ -835,6 +835,9 @@ test('powłoka: punkt zapisany w Karcie z wiersza na Start jest w tabeli monitor
   await wpisy.nth(idx).getByRole('button', { name: ZOBACZ, exact: true }).click();
   await expect(dialog).toBeHidden();
   await expect(start.locator(`${BLOCK} tbody tr.is-jump`)).toHaveAttribute('data-gh-point-id', P2.id);
+  // E5 7 i 9: Karta na „Punktach leczenia”, fokus na wierszu punktu (jak skok z notatki).
+  await expect(ghTab(start, 'Punkty leczenia')).toHaveAttribute('aria-selected', 'true');
+  await expect.poll(() => start.evaluate(() => document.activeElement?.dataset?.ghPointId || null)).toBe(P2.id);
 
   // DocPro z menu powłoki: punkt w tabeli monitora, monitor tylko do odczytu (5a, E5 3–4).
   const menu = await visibleChromeMenu(page);
