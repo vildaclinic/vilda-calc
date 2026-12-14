@@ -37046,6 +37046,18 @@ z prawdziwym przyciskiem także w testach regresyjnych wyżej) na poprawce: doda
 w żadnym scenariuszu.
 Decyzja właściciela D7 z 2026-10-07: bez kroku „część 2”; zmian w kodzie nie ma.
 
+**Chwila przed pierwszym odtworzeniem DocPro (GT 1–4, 2026-12-14).** Test `tests/e2e/gh-edycja-przejscia-paneli.spec.mjs`
+padał co drugą noc: punkt GH dodany w DocPro tuż po jego otwarciu znikał po przejściu na Start. Przyczyna: świeżo otwarty
+DocPro do pierwszego odtworzenia sesji nie zapisuje sesji głównej, a odtworzenie na Starcie nakłada starszą listę
+(to samo dotyczy list otyłości i bisfosfonianów). Lekarz nie może jednak niczego zmienić w tej chwili: blokada wizyty
+(`vilda_docpro_visit_guard.js`, tryb „preparing”) wyłącza przyciski i pola tych list do końca odtworzenia. Test omijał
+blokadę (karta przeniesiona poza `.main-content`, punkt dodany z kodu). W DocPro otwartym osobno, bez powłoki, od chwili
+gotowości monitora GH do końca startu mija około 0,1 s (pomiar). Decyzja właściciela GT 1–4: bez zmian w kodzie aplikacji
+(jak D7); test czeka, aż DocPro pozwoli na edycję, jak lekarz; nowy test
+`tests/e2e/docpro-blokada-przed-odtworzeniem.spec.mjs` pilnuje blokady (bez niej czerwony). Zmiana niekliniczna, tylko
+testy. Kierunek właściciela z tego dnia: DocPro ma docelowo być stroną tylko do liczenia, bez zapisu dla konkretnego
+pacjenta.
+
 ## DocPro: nowa wizyta zapisuje się po usunięciu punktu terapii GH (P-GH-USUNIECIE-SPOZYCIE, SW 1.1.687, `vilda_data_import_export.js` 141, 2026-12-04)
 
 **Objaw** (zgłoszenie właściciela, `audyt` `9c03dcaa`, 12 z 13 przebiegów). Powłoka `app.html`, fikcyjny pacjent z punktami
