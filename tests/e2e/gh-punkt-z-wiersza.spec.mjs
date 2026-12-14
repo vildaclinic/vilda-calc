@@ -772,21 +772,31 @@ test('okno blokady mostka: punkt z Karty jest na liście od razu, wizyta zapisuj
   await dialog.getByRole('button', { name: DODAJ, exact: true }).click();
   const okno = await oknoPunktuZWiersza(page);
   await okno.locator('[data-gh-field="podawana"]').fill('0.9');
-  // Obserwator w stronie: chwila zapisu wizyty (rewizja +1) i kolejne teksty linii stanu Karty — wynik nie zależy
-  // od obciążenia maszyny (pod obciążeniem odczyty z testu mogłyby przypaść już po końcu okna).
-  await page.evaluate(({ id, rewizja, blok }) => {
-    const m = { koniec: Date.now() + 4000, zapis: null, statusy: [] };
+  // Obserwator w stronie: chwile, w których punkt trafia na listę modułu, linia stanu Karty pokazuje „Zapisywanie
+  // wizyty…” i wizyta się zapisuje (rewizja +1), oraz kolejne teksty tej linii. Okno blokady zaczyna się w chwili
+  // kliknięcia „Zapisz punkt” (nasłuch w fazie przechwytywania, przed obsługą Karty), więc wynik nie zależy
+  // od obciążenia maszyny — pod obciążeniem odczyty z testu mogłyby przypaść już po końcu okna.
+  await page.evaluate(({ id, rewizja, blok, przedN }) => {
+    const m = { koniec: null, punkt: null, zapisywanie: null, zapis: null, statusy: [] };
     window.__e2eMostek = m;
-    window.__vildaSuppressGhAdvancedImportUntil = m.koniec;
+    document.addEventListener('click', (e) => {
+      const b = e.target && e.target.closest ? e.target.closest('button') : null;
+      if (!b || m.koniec != null || b.textContent.trim() !== 'Zapisz punkt') return;
+      m.koniec = Date.now() + 4000;
+      window.__vildaSuppressGhAdvancedImportUntil = m.koniec;
+    }, true);
     const krok = () => {
       const s = window.VildaHomeEncounter.state(id);
       const tekst = document.querySelector(`${blok} .vpt-ghp-status`)?.textContent || '';
       if (tekst && m.statusy[m.statusy.length - 1] !== tekst) m.statusy.push(tekst);
+      if (tekst === 'Zapisywanie wizyty…' && m.zapisywanie == null) m.zapisywanie = Date.now();
+      const lista = window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []) || [];
+      if (lista.length > przedN && m.punkt == null) m.punkt = Date.now();
       if (s && s.revision > rewizja && m.zapis == null) m.zapis = Date.now();
       if (m.zapis == null || Date.now() < m.zapis + 2000) setTimeout(krok, 25);
     };
     krok();
-  }, { id: patientId, rewizja: przed.revision, blok: BLOCK });
+  }, { id: patientId, rewizja: przed.revision, blok: BLOCK, przedN: 2 });
   await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
   await expect(okno).toHaveCount(0);
   const lista = await modul(page);
@@ -797,8 +807,13 @@ test('okno blokady mostka: punkt z Karty jest na liście od razu, wizyta zapisuj
   await expect.poll(() => page.evaluate(() => window.__e2eMostek.statusy))
     .toEqual(['Zapisywanie wizyty…', zapisanoKarta('9 l. 0 mies.')]);
   const mostek = await page.evaluate(() => window.__e2eMostek);
-  expect(mostek.zapis).not.toBeNull();
-  expect(mostek.zapis).toBeGreaterThanOrEqual(mostek.koniec);
+  expect(mostek.koniec, 'okno blokady zaczęło się przy „Zapisz punkt”').not.toBeNull();
+  expect(mostek.punkt, 'punkt trafił na listę').not.toBeNull();
+  expect(mostek.punkt, 'punkt jest na liście od razu — jeszcze w oknie blokady').toBeLessThan(mostek.koniec);
+  expect(mostek.zapisywanie, '„Zapisywanie wizyty…” pojawia się jeszcze w oknie blokady').not.toBeNull();
+  expect(mostek.zapisywanie).toBeLessThan(mostek.koniec);
+  expect(mostek.zapis, 'wizyta się zapisała').not.toBeNull();
+  expect(mostek.zapis, 'wizyta zapisuje się dopiero po końcu okna').toBeGreaterThanOrEqual(mostek.koniec);
   expect(await stanWizyty(page, patientId)).toMatchObject({ visitId: przed.visitId, revision: przed.revision + 1 });
   await expect.poll(() => wiersze(page)).toEqual(['GH 8/0', 'GH 8/6', 'ręczny 9/0']);
 

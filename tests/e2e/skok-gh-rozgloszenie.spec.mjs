@@ -119,7 +119,8 @@ async function skocz(page, patientId, note) {
   await przycisk.click();
 }
 
-/* 5a (E5 9, 5A 10): poza Gabinetem skok kończy się w Karcie pacjenta w oknie, na zakładce „Leczenie”. */
+/* 5a (E5 9): poza Gabinetem skok kończy się w Karcie pacjenta w oknie, na zakładce „Leczenie” (dziś bez wskazania
+   punktu; co ma pokazać ten skok, to otwarte pytanie 15 z planszy 5A14). */
 async function oczekujKarty(page, nazwa) {
   const karta = page.locator('.vilda-auth-card[role="dialog"]')
     .filter({ has: page.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });
@@ -159,8 +160,10 @@ test('G27b/G27c (od 5a) — skok otwiera Kartę pacjenta, niczego nie wczytuje a
   await nasluchuj(page);
   await skocz(page, idB, notatkaB);
 
-  // 5a (E5 9): skok kończy się w Karcie pacjenta B na „Leczeniu” — nie w DocPro.
+  // 5a (E5 9): skok kończy się w Karcie pacjenta B na „Leczeniu” — nie w DocPro. Odczekujemy 2,5 s, żeby wyszło także
+  // spóźnione (asynchroniczne) wczytanie albo rozgłoszenie.
   await oczekujKarty(page, 'Probny Bartosz');
+  await page.waitForTimeout(2500);
   const po = await stan(page);
   expect(po.biezacy, '5a: skok nie wczytuje B do DocPro — bieżąca zostaje A').toBe(idA);
   expect(po.sesja, 'sessionStorage też nadal wskazuje A (rata 1)').toBe(idA);
@@ -178,12 +181,15 @@ test('G27b/G27c (od 5a) — skok otwiera Kartę pacjenta, niczego nie wczytuje a
 test('G27c — drugi skok z tego samego dokumentu też dochodzi do skutku', async ({ page }) => {
   // Sedno znaleziska: hash był już „#/docpro", więc jego ponowne ustawienie nie wywoływało
   // hashchange i drugi skok był bezczynny. Od 5a skok jest wywołaniem w pamięci (bez hasha) — drugi skok
-  // w tym samym dokumencie musi tak samo otworzyć Kartę, tym razem pacjenta A.
+  // w tym samym dokumencie musi tak samo otworzyć Kartę, tym razem pacjenta C. C nie jest wczytany w DocPro (tam A),
+  // więc gdyby drugi skok jednak wczytywał pacjenta, zmieniłyby się bieżący pacjent, sesja i formularz.
   await otworzZKontem(page);
   const idA = await zalozPacjenta(page, { lastName: 'Testowa', firstName: 'Aniela', age: 8, height: 126, weight: 25 });
   const idB = await zalozPacjenta(page, { lastName: 'Probny', firstName: 'Bartosz', age: 11, height: 141, weight: 36 });
-  const notatkaA = await zalozNotatkeGH(page, idA, 'gh-fikcja-a1');
+  const idC = await zalozPacjenta(page, { lastName: 'Fikcyjny', firstName: 'Cezary', age: 9, height: 131, weight: 28 });
   const notatkaB = await zalozNotatkeGH(page, idB, 'gh-fikcja-b1');
+  const notatkaC = await zalozNotatkeGH(page, idC, 'gh-fikcja-c1');
+  expect(notatkaC, 'notatka leczenia dla C').toBeTruthy();
 
   await wczytaj(page, idA);
   const przed = await stan(page);
@@ -194,15 +200,20 @@ test('G27c — drugi skok z tego samego dokumentu też dochodzi do skutku', asyn
   expect(poPierwszym.sciezka, '5a: pierwszy skok nie zmienia strony').toBe(przed.sciezka);
 
   await nasluchuj(page);
-  await skocz(page, idA, notatkaA);
-  const karta = await oczekujKarty(page, 'Testowa Aniela');
-  await expect(karta, 'drugi skok zastąpił Kartę B Kartą A').not.toContainText('Probny Bartosz');
+  await skocz(page, idC, notatkaC);
+  const karta = await oczekujKarty(page, 'Fikcyjny Cezary');
+  await expect(karta, 'drugi skok zastąpił Kartę B Kartą C').not.toContainText('Probny Bartosz');
+  await page.waitForTimeout(2500);
 
   const po = await stan(page);
   expect(po.zamiar, 'drugi skok też bez zamiaru vilda:gh-jump').toBeNull();
   expect(po.zamiary, '5a: drugi skok też bez zamiaru w sessionStorage').toEqual([]);
   expect({ hash: po.hash, sciezka: po.sciezka }, '5a: drugi skok też bez nawigacji').toEqual({ hash: przed.hash, sciezka: przed.sciezka });
   expect(po.biezacy, 'bieżąca nadal A — skok niczego nie wczytuje').toBe(idA);
+  expect(po.sesja, 'sessionStorage nadal wskazuje A').toBe(idA);
+  expect(po.imie, 'formularz DocPro nadal z A').toBe('Aniela');
+  expect(po.modalWyboru, 'modal „Co chcesz zrobić?" się nie pojawia').toBe(false);
+  expect(po.guard, 'brak blokującego dialogu niezapisanych zmian').toBe(false);
   expect(po.zdarzenia, 'drugi skok też niczego nie rozgłasza').toEqual([]);
 });
 

@@ -609,7 +609,9 @@ test('home A2 (5a): „Dodaj punkt GH w Karcie pacjenta” refuses an unseen mea
     document.querySelector(`#vhomeGrowthDialog [data-growth-gh="${key}"]`).click();
   }, await add.getAttribute('data-growth-gh'));
   await expect(dialog).toBeHidden();
-  // Odmowa: Gabinet zostaje w „Analizie” (Karta się nie otwiera), lista punktów bez zmian.
+  // Odmowa: Gabinet zostaje w „Analizie” (Karta się nie otwiera), lista punktów bez zmian. Odczekujemy 1,5 s, żeby
+  // wyszło także spóźnione (asynchroniczne) otwarcie Karty albo zapis punktu.
+  await page.waitForTimeout(1500);
   await expect(analysisTab).toHaveAttribute('aria-selected', 'true');
   expect(await frame.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []).length)).toBe(1);
   // Bez oczekującego skoku: Karta pacjenta pokazuje „Punkty leczenia” bez okna punktu z tym pomiarem.
@@ -625,6 +627,7 @@ test('home A2 (5a): „Dodaj punkt GH w Karcie pacjenta” refuses an unseen mea
     document.querySelector(`#vhomeGrowthDialog [data-growth-gh="${key}"]`).click();
   }, [otherId, await add.getAttribute('data-growth-gh')]);
   await expect(dialog).toBeHidden();
+  await page.waitForTimeout(1500);
   await expect(analysisTab).toHaveAttribute('aria-selected', 'true');
   await expect(frame.locator(DIALOG)).toHaveCount(0);
   expect(await frame.evaluate(() => VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', []).length)).toBe(1);
