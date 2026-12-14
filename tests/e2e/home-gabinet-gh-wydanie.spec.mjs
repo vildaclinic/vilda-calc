@@ -371,7 +371,7 @@ test('fokus i wpis w polu dawki przetrwają przebudowę Karty', async ({ page })
   await quiet(frame, id);
 });
 
-// 5a (E5 5–6): pacjent bez punktów w otwartej wizycie ma kalkulator „Dawka i wydanie leku” nad „Włącz leczenie z tej wizyty”
+// 5a (E5 5, P-GH-DO-KARTY-5A): pacjent bez punktów w otwartej wizycie ma kalkulator „Dawka i wydanie leku” nad „Włącz leczenie z tej wizyty”
 // i „Kontynuuj leczenie z tej wizyty” (do 5a — bez bloku, w stopce „Dawkę oblicza się w DocPro.”); stopka sekcji tylko
 // z „Anuluj”, bez „Dawkę oblicza się w DocPro.” i „Przejdź do DocPro”.
 test('pacjent bez punktów w otwartej wizycie (5a): blok „Dawka i wydanie leku” nad przyciskami pierwszego punktu, w stopce sekcji tylko „Anuluj”', async ({ page }) => {
@@ -447,7 +447,7 @@ test('zakładki karty GH: „Przegląd” na start, kolejność Przegląd · Wyd
   await expect(frame.locator(`${GH} .vilda-ko-kafelki`)).toBeVisible();
   await expect(frame.locator(GW)).toBeHidden();
   await expect(frame.locator(POINTS_BLOCK)).toBeHidden();
-  // Treść zakładki w jej panelu (tabpanel). 5a (E5 6): sekcja bez stopki pod kartą — do 5a stopka z „Przejdź do DocPro”;
+  // Treść zakładki w jej panelu (tabpanel). 5a (P-GH-DO-KARTY-5A): sekcja bez stopki pod kartą — do 5a stopka z „Przejdź do DocPro”;
   // od 5a ani odnośnika do DocPro, ani zdania „Dawkę oblicza się w DocPro.”.
   await chooseGhTab(frame, 'Wydanie leku');
   const gw = frame.locator(GW);

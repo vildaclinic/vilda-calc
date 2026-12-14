@@ -336,7 +336,8 @@ test('lista robocza niezgodna z dokumentem: kopie dokumentu zgodne między sobą
     .toEqual([['fikc-niezgodna-2', 'fikc-niezgodna-3'], ['fikc-niezgodna-2', 'fikc-niezgodna-3']]);
   await dialog.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
   // Reopening the form does not help here (the working list has none of the shown version's points): a reason of its own.
-  const otherList = 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.';
+  // 5a (E5 10, tabela E5-8): bez „w DocPro albo” — punkty dodaje się tylko w Karcie pacjenta.
+  const otherList = 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz po „Zakończ wizytę”.';
   await expect(dialog.locator('.vpt-ghp-alert')).toHaveText(otherList);
   await dialog.getByRole('button', { name: 'Zamknij' }).click();
   if (await frame.locator(DIALOG).count()) await frame.locator(DIALOG).getByRole('button', { name: 'Zamknij' }).click();

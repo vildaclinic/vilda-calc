@@ -2,6 +2,7 @@ import { expect } from '@playwright/test';
 import { readyForPatient } from './centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from './gabinet-visit-navigation.mjs';
 import { GLOBAL_QUERY, globalSearchFixture, openGlobalSearch, queryGlobal, resultFor } from './global-search-fixture.mjs';
+import { trybEdycjiGhDocPro } from './gh-docpro-tryb.mjs';
 
 export const RETURN_TO_SEARCH = '← Wróć do Szukaj';
 export const LONG_QUERY = 'Fikcyjny audyt powrotu';
@@ -97,7 +98,15 @@ export async function searchNote(page, noteId, query) {
 
 // The GH point and its control note come from the actual DocPro monitor and
 // scheduler. No invented ghPointId, replacement producer or intercepted writer.
+// P-GH-DO-KARTY stage 5a: GH in DocPro is read-only in production (points and
+// controls are added in the patient card). The only interception here is the 5a
+// mode switch: this page gets gh_therapy_monitor.js and gh_igf_therapy.js with
+// their single read-only anchor flipped to edit mode, i.e. the same code kept as
+// the 5a rollback path until stage 5b (tests/support/gh-docpro-tryb.mjs). Page
+// route, not context route: a reader page in the same context stays untouched.
+// Stage 5b removes that path, so this fixture must then move to the patient card.
 export async function actualGhControl(page, created) {
+  await trybEdycjiGhDocPro(page);
   await page.goto('/index.html', { waitUntil: 'load' });
   await readyForPatient(page);
   await page.waitForFunction(() => window.VildaHomeGabinet?.isAvailable());
@@ -115,6 +124,8 @@ export async function actualGhControl(page, created) {
     && typeof window.refreshGHTherapyMonitor === 'function', null, { timeout: 30000 });
   await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
   await expect(page.locator('#ghIgfTherapyCard')).toBeVisible();
+  await expect(page.locator('#ghTherapyMonitorCard'), 'DocPro GH runs in the 5a rollback edit mode').not.toHaveClass(/gh-odczyt/);
+  await expect(page.locator('#ghTylkoOdczyt'), 'the GH card has no read-only banner in edit mode').toBeHidden();
   await page.locator('#therProg').selectOption('SNP');
   await page.locator('#therDrug').selectOption('Omnitrope 10 mg');
   await page.locator('#ghTabMonBtn').click();

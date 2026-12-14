@@ -241,7 +241,7 @@ async function docproGotowy(page) {
   });
 }
 
-// 5a (E5 3, 5A 7): GH w DocPro jest tylko do odczytu — „Usuń” każdego punktu nieaktywny z dymkiem „Punkty dodasz i poprawisz
+// 5a (E5 3): GH w DocPro jest tylko do odczytu — „Usuń” każdego punktu nieaktywny z dymkiem „Punkty dodasz i poprawisz
 // w Karcie pacjenta w Gabinecie.”. M 10 sprawdza logikę „Usuń” monitora (droga cofnięcia 5a do etapu 5b), więc biegnie
 // w trybie edycji DocPro (tests/support/gh-docpro-tryb.mjs); tryb tylko do odczytu sprawdza gh-docpro-tylko-odczyt.spec.mjs.
 test.describe('monitor GH DocPro w trybie edycji (droga cofnięcia 5a)', () => {
