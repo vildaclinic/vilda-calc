@@ -407,6 +407,7 @@ function Ch_refreshSaveState(){
   if(state==="hidden"&&O&&Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status"))te();
   if(state==="loading"&&O)te();
   else if(O&&h?.__vildaPatient===true)Ch_paintPatientPopover(state);
+  else if(O&&Ch_statusAnchor?.hasAttribute("data-header-save-status")&&Ch_headerPatient())Ch_showArrivedPatient();
   else if(O&&h?.querySelector("[data-visit-hero]"))Ch_paintVisitDetail(statusSource,state,labels[state]);
   Cm_refreshClear(presentation);
 }
@@ -1671,6 +1672,16 @@ function at(){
   var first=card||actions&&actions.querySelector("[data-vsp-action]:not([disabled])");
   if(first)first.focus({preventScroll:true});else h.focus({preventScroll:true});
   Ch_offerUnboundCard();
+}
+/* P-OKIENKO-PO-OTWARCIU: Start publikuje dane pacjenta dla naglowka dopiero po odczycie karty
+   (na telefonie po doladowaniu czytnikow, np. zapisow Klirensu). Dotkniecie pigulki przed ta
+   chwila otwieralo okienko ogolne; pigulka uzupelniala sie potem o pacjenta, a okienko nie.
+   Otwarte okienko z pigulki staje sie wtedy okienkiem "Pacjent i wizyta", jak po ponownym
+   dotknieciu. Fokus wraca tam, gdzie byl, jesli lekarz wyszedl juz z okienka. Tylko prezentacja. */
+function Ch_showArrivedPatient(){
+  var focus=o.activeElement,inside=!focus||focus===o.body||focus===h||!!h&&h.contains(focus);
+  it();
+  if(!inside&&focus.isConnected&&typeof focus.focus==="function")focus.focus({preventScroll:true});
 }
 /* P-FORMULARZ-BEZ-KARTY: a form without an open card may still belong to a
    patient in the kartoteka. Offer that patient's card only once the vault, for
