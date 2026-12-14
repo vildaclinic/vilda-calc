@@ -679,7 +679,7 @@
         '<div class="vgs-open-actions">' + actions.map(([key,, primary, disabled]) => '<button type="button" class="' +
           (primary ? 'vgs-primary' : 'vgs-secondary') + '" data-open-card="' + key + '"' + (disabled ? ' disabled' : '') + '></button>').join('') +
         '</div><p class="vgs-open-note"></p>';
-      const signature = markup + '\u0000' + [pill.label, name, meta, line, reason, ...actions.map(item => item[1])].join('\u0000');
+      const signature = markup + '\u0000' + [person.patientId, pill.label, name, meta, line, reason, ...actions.map(item => item[1])].join('\u0000');
       if (signature === openCardMarkup && !box.hidden) return;
       const focused = root.activeElement?.closest?.('[data-open-card]')?.dataset.openCard || '';
       openCardMarkup = signature;
@@ -1632,10 +1632,19 @@
     doc.addEventListener('focusin',offSearch,listen);
     doc.addEventListener('vilda:home-encounter-changed',() => {
       if (searchState) searchState.directory = null; // Active visits can change the action on a result row.
-      if (view === 'launch' && current()) renderOpenCard();
+      refreshOpenCard();
       requestRefresh();
     },listen);
-    doc.addEventListener('vilda:home-screen-changed',() => { if (view === 'launch' && current()) renderOpenCard(); },listen);
+    // Returning from another pane can show Start before the form, intake
+    // and patient profile are ready. Ask the owner again at each boundary.
+    function refreshOpenCard() {
+      if (view === 'launch' && visible() && current()) renderOpenCard();
+    }
+    for (const name of ['vilda:home-screen-changed', 'vilda:main-session-restored',
+        'vilda:initial-main-session-restore-settled', 'vilda:intake-restore-readiness',
+        'vilda:patient-profile-presentation-ready']) {
+      doc.addEventListener(name, refreshOpenCard, listen);
+    }
     function showView(next, focus = false) {
       if (!live()) return;
       view = next === 'office' ? 'office' : 'launch';

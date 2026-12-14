@@ -168,7 +168,16 @@
     }
     if (key === 'finish') return finishOpenVisit(id);
     if (key === 'open') return openCard();
-    if (key === 'close') return requestPatientClose(button);
+    if (key === 'close') {
+      // The guard needs a visible, owned chart. Show the current form without
+      // loading another visit, then use the header's close action and opener.
+      const visit = w.VildaHomeEncounter.state(id);
+      if (!button?.isConnected || button.disabled || main?.dataset.vhomeScreen !== 'start' ||
+          visit.busy || visit.mode !== 'browse' || (w.frameElement?.matches('iframe.app-pane') &&
+          w.parent.VildaShell?.getCurrentRoute() !== 'start')) return false;
+      if (!showOverview() || !sameVisit(visit, w.VildaHomeEncounter.state(id))) return false;
+      return runHeaderCardAction(id, 'close');
+    }
     return false;
   }
   function capturePatientScreen(id) {
@@ -1094,6 +1103,11 @@
       for (const node of receipt.querySelectorAll('h3,p,dd')) node.textContent = '';
     }
   }
+  function clearRapidForm() {
+    if (!w.VildaDataImportExport.clearAllData() || selected() || w.VildaPanelPacjent?.nieaktualny()) return false;
+    if (w.frameElement?.classList.contains('app-pane')) w.parent.VildaShell?.afterRapidClear?.(w);
+    return true;
+  }
   function leaveRapidIntake() {
     if (!isRapidIntake()) return true;
     if (rapid.busy) return false;
@@ -1103,7 +1117,7 @@
       if (!w.confirm(message)) return false;
     }
     // An external patient selection already owns the form; never clear that record.
-    if (currentRapid(rapid) && !w.VildaDataImportExport.clearAllData()) return false;
+    if (currentRapid(rapid) && !clearRapidForm()) return false;
     clearRapidUI(); screen = 'start';
     schedule();
     return true;
@@ -1115,7 +1129,7 @@
     input.dispatchEvent(new w.Event('change', {bubbles:true}));
   }
   function resetRapidForm(session) {
-    if (!w.VildaDataImportExport.clearAllData() || selected() || w.VildaPanelPacjent?.nieaktualny()) return false;
+    if (!clearRapidForm()) return false;
     clearRapidUI(); w.VildaVault.assertSyncOperationSession(session);
     const visit = w.VildaVisitContext.beginNew({});
     openRapidForm(visit, session, false, null);

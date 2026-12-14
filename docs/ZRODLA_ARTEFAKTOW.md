@@ -21,6 +21,17 @@ Czytelny fragment znajduje się w
 wersji sejfu z gałęzi bazowej. Polecenie bez opcji sprawdza jej odwracalność.
 Po zmianie obrazu sejfu uruchom `node tools/update-clinical-workspace-base.mjs --write`.
 
+## Powrót do karty na Starcie i wyjście z Szybkiej ścieżki
+
+W `vilda_home_gabinet_start.js` funkcja `refreshOpenCard` odświeża panel po
+odtworzeniu formularza. W `vilda_home_gabinet.js` funkcja `openCardAction`
+wywołuje zamknięcie z nagłówka, a `clearRapidForm` po wyczyszczeniu przekazuje
+powłoce okno Startu. W `vilda_shell.js` funkcja `Ss_afterRapidClear` usuwa
+ukryte kopie formularza. Obsługa `load` i ponownej próby w `Tt` sprawdza
+tożsamość ramki w rejestrze. W `vilda_chrome.js` funkcja `Ch_refreshSaveState`
+uwzględnia otwarty szkic z nagłówka przy wyświetlaniu stanu zapisu w menu.
+Zmiany są zapisane bezpośrednio w tych plikach.
+
 ## Formularz wizyty przekazywany do Jednostek lab.
 
 Czytelna część `vilda_data_import_export.js` udostępnia `captureLabVisitDraft`
@@ -5830,7 +5841,7 @@ oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
 Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
 
-## Łatka P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu; skok do punktu GH prowadzi do Karty (`vilda_auth_ui.js` 613 → 614, SW 1.1.760, 2026-12-13, decyzje właściciela E5 3–10 i 5A 1–12)
+## Łatka P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu; skok do punktu GH prowadzi do Karty (`vilda_auth_ui.js` 613 → 614, SW 1.1.761, 2026-12-13, decyzje właściciela E5 3–10 i 5A 1–12)
 
 Decyzje właściciela: E5 1–16 (2026-12-12, makieta etapu 4c, plansze E5-5 do E5-10) i odbiór wykonania „5A 1–12 według rekomendacji” (2026-12-13, plansze 5A1–5A8). Plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5a; opis: `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A. Zmiana wprost w artefakcie, bez ponownej minifikacji; każda kotwica występuje dokładnie raz. Pliki czytelne tej zmiany (`gh_therapy_monitor.js`, `gh_igf_therapy.js`, `vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_punkt_z_wiersza.js`, `vilda_home_growth.js`, `vilda_home_patient_native.js` i ich CSS) nie są artefaktami.
 
