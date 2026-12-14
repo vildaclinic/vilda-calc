@@ -1191,6 +1191,15 @@ function visitArchiveKey(payload){
   delete content._pinned;
   delete content._pinnedState;
   delete content._contentAtISO;
+  // P-ZAKONCZ-WIZYTE-ODCISK: the advanced growth fingerprint is a derived
+  // marker of its inputs, as in keptVisitFormFacts. A recalculation after the
+  // save (the visit gains its measurement date) must not count as a change.
+  const growth=content.advanced?.data;
+  if(growth&&typeof growth==="object"&&"calculationFingerprint" in growth){
+    const data={...growth};
+    delete data.calculationFingerprint;
+    content.advanced={...content.advanced,data};
+  }
   return JSON.stringify(content,function(key,value){
     if(!value||typeof value!=="object"||Array.isArray(value))return value;
     return Object.fromEntries(Object.keys(value).sort().map(field=>[field,value[field]]));

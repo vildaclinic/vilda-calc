@@ -5841,7 +5841,23 @@ oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
 
 Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
 
-## Łatka P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu; skok do punktu GH prowadzi do Karty (`vilda_auth_ui.js` 613 → 614, SW 1.1.763, 2026-12-13, decyzje właściciela E5 3–10 i 5A 1–12)
+## Łatka P-ZAKONCZ-WIZYTE-ODCISK — porównanie archiwum wizyty pomija odcisk obliczeń zaawansowanego wzrastania (`vilda_data_import_export.js` 146 → 147, SW 1.1.763, 2026-12-14, decyzja właściciela)
+
+Decyzja właściciela (2026-12-14): „ZW 1–2 według rekomendacji”. **Zmiana kliniczna: NIE.** Przyczyna, reguła, skutki
+i testy: `docs/clinical/ALGORITHMS.md`, P-ZAKONCZ-WIZYTE-ODCISK. Zmiana wprost w czytelnym obszarze artefaktu, bez
+ponownej minifikacji; wstawienie ma komentarz `P-ZAKONCZ-WIZYTE-ODCISK`.
+
+### `vilda_data_import_export.js` (czytelny obszar porównania archiwum wizyty)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `function visitArchiveKey(payload)`, po `delete content._contentAtISO;`, przed `return JSON.stringify(content,` | Gdy `content.advanced.data` ma `calculationFingerprint`: płytka kopia `data` bez tego pola i nowe `content.advanced` z tą kopią | Odcisk to pochodny znacznik danych wejściowych obliczenia; przeliczenie po zapisie (data pomiaru wizyty) zmieniało tylko jego i „Zakończ wizytę” kończyło się bez komunikatu |
+
+Testy: `tests/e2e/home-gabinet-zakoncz-wizyte-odcisk.spec.mjs`.
+
+Wersje: `npm run podbij-wersje` względem `audyt` `8942efe` (po #1284): `vilda_data_import_export.js` 147, SW 1.1.762 → 1.1.763.
+
+## Łatka P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu; skok do punktu GH prowadzi do Karty (`vilda_auth_ui.js` 613 → 614, SW 1.1.764, 2026-12-13, decyzje właściciela E5 3–10 i 5A 1–12)
 
 Decyzje właściciela: E5 1–16 (2026-12-12, makieta etapu 4c, plansze E5-5 do E5-10) i odbiór wykonania „5A 1–12 według rekomendacji” (2026-12-13, plansze 5A1–5A8). Plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5a; opis: `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A. Zmiana wprost w artefakcie, bez ponownej minifikacji; każda kotwica występuje dokładnie raz. Pliki czytelne tej zmiany (`gh_therapy_monitor.js`, `gh_igf_therapy.js`, `vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_punkt_z_wiersza.js`, `vilda_home_growth.js`, `vilda_home_patient_native.js` i ich CSS) nie są artefaktami.
 
