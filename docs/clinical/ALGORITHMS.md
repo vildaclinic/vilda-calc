@@ -50864,6 +50864,38 @@ i przypadek index; na 5a — oba przypadki docpro w każdym pliku (autouzupełni
 index; kontrola tej samej osoby przechodzi w obu. Bez zmiany w scalaniu pól formularza (same trzy zmiany z P-SESJA-OBCA)
 pada tylko przypadek docpro celu własnego — na `audyt` i na 5a tak samo.
 
+**Poprawka E — „jeden pomiar w jednym wieku” z bieżącej karty Startu (5A13 12–14, plansza 5A11).** Usterka 5a: w otwartej
+wizycie lekarz poprawia na Starcie masę w wierszu karty „Zaawansowane obliczenia wzrostowe” i klika „Zastosuj dane”, potem
+„Dodaj punkt GH w Karcie pacjenta” → „Zapisz punkt” → odmowa „… dwa różne pomiary … Zmień wiek.”: reguła 12 A porównywała
+punkt z zapisaną wersją karty tej wizyty i z bieżącą kopią na Starcie, czyli z tym samym wierszem przed poprawką i po niej.
+- Zasada (5A13 12): w kanale „wizyta” reguły 12 A (`kolizjaPomiaru`) i 10 A (`prawdziwyPomiar`) biorą wiersze karty takie,
+  jakie są teraz na Starcie (`kartaBiezaca`), a zapisane wiersze karty tej wizyty — w nowej wizycie także wizyty źródłowej,
+  od której karty nowa wizyta zaczyna (`kartaWizyt`) — pomijają (`pominietyWiersz`): poprawiony wiersz liczy się nową
+  wartością, usunięty nie blokuje. Tak samo jak pomiar wizyty, który bierze się z formularza. Prawdziwe kolizje dalej
+  dostają odmowę: pomiar innej zapisanej wizyty, pomiar tej wizyty (formularz), inny wiersz karty w tym samym wieku; wiersz
+  listy scalony z pomiarem innej wizyty o tych samych wartościach dalej się liczy.
+- Warunki: bieżąca karta tylko przy gotowym formularzu tej wizyty (`pomiarWizyty(visitId).gotowy`, ta sama bramka co
+  `startGotowy`); w trakcie odtwarzania, zapisu i synchronizacji, w kanale „poprawka”, bez karty na stronie i przy błędzie
+  odczytu — `null` i zachowanie sprzed poprawki (najwyżej fałszywa odmowa, nigdy fałszywa zgoda). Źródło: kolektor zapisu
+  wizyty `collectAdvancedMeasurements(false)` (`app.js`), zapas — pola `#advMeasurements .measure-row`; wiersze punktów GH
+  (`ghSync`, `ghId`) i wiersze bez wieku pominięte (`wierszeKartyStartu`). Wiersze karty innej wizyty (np. nowszej,
+  zapisanej na innym urządzeniu) zostają kandydatami. Lista „Wybierz z historii pomiarów” bez zmian (5A13 13) — pokazuje
+  zapisane pomiary; odmowa po poprawce podaje wartość bieżącą. Osobny commit w PR 5a (5A13 14).
+- Przykład (dane fikcyjne): Fikcyjna Zofia w otwartej wizycie, wiersz karty 9 l. 0 mies., 128,6 cm, 29,1 kg → 20 kg,
+  „Zastosuj dane”, „Dodaj punkt GH w Karcie pacjenta”, „Kontynuacja leczenia” 0,9 mg/d → „Zapisano punkt „Kontynuacja
+  leczenia” (9 l. 0 mies., 0,9 mg/d). …” bez odmowy; zapis wizyty ma jeden wiersz karty 9 l. 0 mies. (128,6 cm, 20 kg),
+  „Zakończ wizytę” bez okna „Ktoś inny zmienił ten rekord…”. Ta sama droga z masą 25 kg w oknie → „W wieku 9 l. 0 mies.
+  pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.” (przed poprawką: „… dwa różne pomiary:
+  128,6 cm, 29,1 kg oraz 128,6 cm, 20,0 kg. Zmień wiek.”).
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „5A13 12 — bieżąca karta Startu w regułach 10 A i 12 A” (scenariusz
+  5A11, usunięty wiersz, zachowanie bez bieżącej karty, prawdziwe kolizje, „Edytuj”, 10 A i plan kopii,
+  `wierszeKartyStartu`) i przypadek strukturalny w „rata 3 — jedno miejsce reguł …”;
+  `tests/unit/gh-punkty-kurs-wczesniejszy.test.mjs` (kolizja pomiaru z poprawionym wierszem karty);
+  `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „5A13 12: poprawa masy …”
+  (wizyta edytowana i nowa, komputer i telefon 390 px) oraz „przycisk niesie bieżący pomiar wiersza …” znów w 9 l. 0 mies.
+  (bez obejścia 9 l. 2 mies.). Ablacja: bez zmiany w `vilda_gh_punkty_karta.js` padają nowe testy jednostkowe i wszystkie
+  pięć E2E (dawna odmowa „dwa różne pomiary”); bez wizyty źródłowej w `kartaWizyt` pada wariant „nowa wizyta”.
+
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
 PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez

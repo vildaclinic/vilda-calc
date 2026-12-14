@@ -1733,24 +1733,39 @@
   // Wiersz listy „Wybierz z historii pomiarów” (wierszeHistorii) albo pomiar otwartej wizyty (pomiarZSnapshotu) jako pomiar.
   function pomiarListy(k) { return k ? { m: k.wiekMies, h: dodatnia(k.wzrost), w: dodatnia(k.masa) } : null; }
   // Stary pomiar punktu jest prawdziwym pomiarem (wyjątek 10 A): jest na liście „Wybierz z historii pomiarów”
-  // (dane.historia — wierszeHistorii: pomiar zapisanej wizyty pacjenta albo wiersz karty zaawansowanej najnowszej wizyty) albo
-  // jest pomiarem otwartej wizyty (dane.pomiarOtwartej — kanał „wizyta”, wartość z formularza, gdy kompletna). Pomiar
-  // zapisanego wiersza otwartej wizyty (dane.pominWizyte; wiersz listy ze źródła 'wizyta') się nie liczy — zastępuje go
-  // wartość z formularza (jak w 12 A; zapis wizyty i tak go nadpisze); wiersze karty tej wizyty liczą się jak inne. Wiersz
-  // listy scalony z kilku źródeł (wierszeHistorii: ten sam miesiąc, wzrost i masa — np. pomiar wcześniejszej wizyty
-  // i zapisany pomiar otwartej wizyty) jest pomijany tylko wtedy, gdy WSZYSTKIE jego źródła to zapisany pomiar otwartej
-  // wizyty (zrodla; wiersz bez zrodla — jego zrodlo i visitId). Ten sam pomiar: miesiąc wieku, wzrost i masa ±0,05. Punkt
-  // bez pełnego pomiaru — fałsz.
+  // (dane.historia — wierszeHistorii: pomiar zapisanej wizyty pacjenta albo wiersz karty zaawansowanej najnowszej wizyty),
+  // jest wierszem bieżącej karty „Zaawansowane obliczenia wzrostowe” na Starcie (dane.kartaBiezaca — kanał „wizyta”,
+  // formularz gotowy; 5A13 12) albo jest pomiarem otwartej wizyty (dane.pomiarOtwartej — kanał „wizyta”, wartość
+  // z formularza, gdy kompletna). Wiersz listy, którego zapis zastępuje formularz, się nie liczy (pominietyWiersz):
+  // zapisany pomiar otwartej wizyty (dane.pominWizyte; źródło 'wizyta') — zastępuje go wartość z formularza (jak w 12 A;
+  // zapis wizyty i tak go nadpisze); zapisany wiersz karty zaawansowanej TEJ wizyty albo jej wizyty źródłowej (źródło
+  // 'karta', visitId z dane.kartaWizyt) — tylko gdy jest bieżąca karta Startu (dane.kartaBiezaca, także pusta), która go
+  // zastępuje: poprawiony wiersz liczy się nową wartością, usunięty nie blokuje (decyzja właściciela 5A13 12, 2026-12-14).
+  // Bez bieżącej karty (kanał „poprawka”, formularz niegotowy — odtwarzanie, zapis, synchronizacja) wiersze karty liczą się
+  // jak dotąd: najwyżej fałszywa odmowa, nigdy fałszywa zgoda. Wiersz karty innej wizyty (np. nowszej, zapisanej na innym
+  // urządzeniu) zostaje — punkt trafia do listy przed zapisem wizyty, więc bramka sejfu go nie ochroni. Wiersz listy scalony
+  // z kilku źródeł (wierszeHistorii: ten sam miesiąc, wzrost i masa — np. pomiar wcześniejszej wizyty i zapisany pomiar
+  // otwartej wizyty) jest pomijany tylko wtedy, gdy KAŻDE jego źródło jest zastąpione (zrodla; wiersz bez zrodla — jego
+  // zrodlo i visitId). Ten sam pomiar: miesiąc wieku, wzrost i masa ±0,05. Punkt bez pełnego pomiaru — fałsz.
   function pominietyWiersz(k, dane) {
-    if (dane.pominWizyte == null) return false;
     var zrodla = Array.isArray(k.zrodla) && k.zrodla.length ? k.zrodla : [{ zrodlo: k.zrodlo, visitId: k.visitId }];
-    return zrodla.every(function (x) { return !!x && x.zrodlo === 'wizyta' && x.visitId === dane.pominWizyte; });
+    return zrodla.every(function (x) {
+      if (!x) return false;
+      if (x.zrodlo === 'wizyta') return dane.pominWizyte != null && x.visitId === dane.pominWizyte;
+      if (x.zrodlo === 'karta') {
+        return Array.isArray(dane.kartaBiezaca) && Array.isArray(dane.kartaWizyt) && dane.kartaWizyt.indexOf(x.visitId) >= 0;
+      }
+      return false;
+    });
   }
   function prawdziwyPomiar(punkt, dane) {
     var p = pomiarPunktu(punkt), x = dane || {};
     if (!p) return false;
     if ((Array.isArray(x.historia) ? x.historia : []).some(function (k) {
       return k && !pominietyWiersz(k, x) && tenSamPomiar(pomiarListy(k), p.m, p.h, p.w);
+    })) return true;
+    if ((Array.isArray(x.kartaBiezaca) ? x.kartaBiezaca : []).some(function (r) {
+      return tenSamPomiar(pomiarWierszaHistorii(r), p.m, p.h, p.w);
     })) return true;
     var pm = x.pomiarOtwartej;
     return !!(pm && pm.kompletny && tenSamPomiar(pomiarListy(pm), p.m, p.h, p.w));
@@ -1852,9 +1867,14 @@
   // także przed programem i preparatem, w ocenEdycji po nich: tam program i preparat sprawdzane są tuż po „bez zmian”,
   // przed złymi polami). lista — lista przed zmianą, pomiar — pomiar z pól okna (pomiarZPol), kontekst — { rodzaj:
   // 'wsteczny' | 'edycja', id (edytowany punkt; wsteczny — null), dane }. dane (z kanału): { historia — wierszeHistorii
-  // zapisanych wizyt pacjenta, pominWizyte — visitId zapisanego wiersza otwartej wizyty (kanał „wizyta”: jego pomiar pomijany,
-  // wiersze karty zostają), pomiarOtwartej — pomiar z formularza otwartej wizyty (kanał „wizyta”), wiersze — pozostałe wiersze historii
-  // (kanał „poprawka”: intake.history i growthBasic.data.measurements najnowszej wizyty; kanał „wizyta”: dane okna Startu) }.
+  // zapisanych wizyt pacjenta, pominWizyte — visitId zapisanego wiersza otwartej wizyty (kanał „wizyta”: jego pomiar pomijany),
+  // kartaBiezaca — wiersze bieżącej karty „Zaawansowane obliczenia wzrostowe” na Starcie (kanał „wizyta”, formularz gotowy;
+  // null — brak: zapisane wiersze karty zostają), kartaWizyt — visitId wizyt, których zapisane wiersze karty zastępuje
+  // bieżąca karta (ta wizyta i w nowej wizycie jej wizyta źródłowa; pominietyWiersz, 5A13 12), pomiarOtwartej — pomiar
+  // z formularza otwartej wizyty (kanał „wizyta”), wiersze — pozostałe wiersze historii (kanał „poprawka”: intake.history
+  // i growthBasic.data.measurements najnowszej wizyty; kanał „wizyta”: dane okna Startu) }. Wiersze bieżącej karty są
+  // kandydatami jak lista historii (bez pominięcia kopii edytowanego punktu: wiersz karty równy jego staremu pomiarowi
+  // czyni ten pomiar prawdziwym, więc kopii się wtedy i tak nie pomija); w tekście nie są „z listy historii”.
   // Bez danych — null (kanał dostarcza je zawsze; brak danych blokuje zapis w kanale). Miesiąc docelowy = miesiąc z pól; edycja
   // bez zmiany miesiąca, wzrostu i masy — bez sprawdzenia (np. sama dawka). Odmowa, gdy w miesiącu docelowym jest pomiar
   // (z wzrostem i masą) o wzroście LUB masie różnym o więcej niż 0,05; zgodny ±0,05 — ten sam pomiar, bez odmowy. Kopie
@@ -1877,6 +1897,7 @@
     var historia = Array.isArray(dane.historia) ? dane.historia : [];
     var pominKopie = !!stary && !prawdziwyPomiar(stary, dane);
     var kandydaci = historia.filter(function (x) { return x && !pominietyWiersz(x, dane); }).map(pomiarListy);
+    (Array.isArray(dane.kartaBiezaca) ? dane.kartaBiezaca : []).forEach(function (r) { kandydaci.push(pomiarWierszaHistorii(r)); });
     if (dane.pomiarOtwartej && dane.pomiarOtwartej.kompletny) kandydaci.push(pomiarListy(dane.pomiarOtwartej));
     (Array.isArray(dane.wiersze) ? dane.wiersze : []).forEach(function (r) {
       if (!pominKopie || !kopiaPunktu(r, stary)) kandydaci.push(pomiarWierszaHistorii(r));
@@ -2401,9 +2422,11 @@
   // punktów GH: ghSync prawdziwe — jak normalizatory aplikacji, !!ghSync — albo ghId; wiek kostny z tego wiersza). Lustra punktów (intake.history, growthBasic) nie są
   // źródłem. Wiersz bez wieku > 0, wzrostu albo masy > 0 — pominięty. Powtórzenia (ten sam miesiąc wieku, wzrost i masa)
   // — jeden wiersz (data i wiek kostny pierwszego, który je ma; zrodlo i visitId pierwszego, a zrodla — wszystkie scalone
-  // źródła { zrodlo, visitId } w kolejności, potrzebne regule 10 A i 12 A: pominięcie zapisanego pomiaru otwartej wizyty nie
-  // może zabrać pomiaru innej wizyty o tych samych wartościach). Miesiąc z punktem leczenia na liście (opcje.pomin —
-  // String(id) punktu pominiętego) — wiersz nieaktywny z Z.TEKSTY.zajetyMiesiac. Najnowsze (wiek) na górze. Wiersz:
+  // źródła { zrodlo, visitId } w kolejności, potrzebne regule 10 A i 12 A: pominięcie zapisanego pomiaru otwartej wizyty
+  // i zapisanych wierszy karty zastąpionych bieżącą kartą Startu — pominietyWiersz, 5A13 12 — nie może zabrać pomiaru
+  // innej wizyty o tych samych wartościach; sama lista do wyboru zostaje bez zmian, 5A13 13). Miesiąc z punktem leczenia
+  // na liście (opcje.pomin — String(id) punktu pominiętego) — wiersz nieaktywny z Z.TEKSTY.zajetyMiesiac. Najnowsze (wiek)
+  // na górze. Wiersz:
   // { zrodlo, visitId, zrodla, dataISO, wiekMies, wzrost, masa, wiekKostny, zajety, powod, tekst „DD.MM.RRRR · L l. M mies. ·
   // wzrost cm · masa kg”, pola (napisy do pól okna) }.
   function wierszeHistorii(wizyty, pid, lista, opcje) {
@@ -5374,6 +5397,53 @@
   function wierszeTabeli(selektor, opis) {
     try { return Array.prototype.map.call(d.querySelectorAll(selektor), opis); } catch (e) { return []; }
   }
+  // Wiersze bieżącej karty „Zaawansowane obliczenia wzrostowe” jako wiersze historii (decyzja właściciela 5A13 12): bez
+  // wierszy punktów GH (ghSync prawdziwe — jak w wierszeHistorii i normalizatorach aplikacji — albo ghId) i bez wierszy bez
+  // wieku; { ageMonths, height, weight, ghId: '', zablokowany: false } (wzrost i masa jak w wierszu — pomiarWierszaHistorii
+  // bierze tylko dodatnie). Funkcja czysta (testy jednostkowe).
+  function wierszeKartyStartu(wiersze) {
+    return (Array.isArray(wiersze) ? wiersze : []).filter(function (r) {
+      return Object(r) === r && !r.ghSync && pustePole(r.ghId) && pomiarWierszaHistorii(r).m != null;
+    }).map(function (r) {
+      return { ageMonths: pomiarWierszaHistorii(r).m, height: r.height, weight: r.weight, ghId: '', zablokowany: false };
+    });
+  }
+  // Wiersz karty „Zaawansowane obliczenia wzrostowe” (#advMeasurements) z pól — zapas, gdy nie ma kolektora aplikacji:
+  // miesiąc wieku jak collectAdvancedMeasurements (Math.round((lata + miesiące / 12) · 12); bez obu pól — bez wieku).
+  function wierszKartyZaawansowanej(el) {
+    function v(sel) { var x = el.querySelector(sel); return x ? x.value : ''; }
+    var lata = liczbaPola(v('.adv-age-years')), mies = liczbaPola(v('.adv-age-months'));
+    return { ageMonths: lata == null && mies == null ? null : Math.round(((lata || 0) + (mies || 0) / 12) * 12),
+      height: v('.adv-height'), weight: v('.adv-weight'), ghSync: el.getAttribute('data-gh-sync') === 'true',
+      ghId: el.getAttribute('data-gh-id') || '' };
+  }
+  // Bieżąca karta „Zaawansowane obliczenia wzrostowe” na Starcie (kanał „wizyta”, 5A13 12) — tak, jak jest teraz (po
+  // „Zastosuj dane”, poprawie albo usunięciu wiersza), zanim wizyta się zapisze. Źródło: kolektor aplikacji
+  // collectAdvancedMeasurements(false) (app.js) — ten sam, którym zapis wizyty buduje advanced.data.measurements (te same
+  // wiersze i miesiąc wieku, pomija wiersze bez wieku i bloki dziennika otyłości, zwinięta historia nie usuwa wierszy);
+  // bez niego pola wierszy '#advMeasurements .measure-row'. Dokument bez karty (Karta bez Startu) albo błąd odczytu —
+  // null: zapisane wiersze karty zostają (najwyżej fałszywa odmowa, nigdy fałszywa zgoda). Tylko odczyt.
+  function kartaStartu() {
+    try {
+      if (!d.getElementById('advMeasurements')) return null;
+      var wiersze = typeof w.collectAdvancedMeasurements === 'function' ? w.collectAdvancedMeasurements(false)
+        : Array.prototype.map.call(d.querySelectorAll('#advMeasurements .measure-row'), wierszKartyZaawansowanej);
+      return Array.isArray(wiersze) ? wierszeKartyStartu(wiersze) : null;
+    } catch (e) { return null; }
+  }
+  // Wizyty, których zapisane wiersze karty zaawansowanej zastępuje bieżąca karta Startu (pominietyWiersz, 5A13 12): ta
+  // wizyta, a w nowej wizycie także jej wizyta źródłowa (stanWizyty: sourceSnapshotId — wiersz o.dane.wizyty o tym
+  // snapshotId; nowa wizyta zaczyna od jej karty — profileDraft w vilda_home_encounter.js). Inna wizyta (np. nowsza,
+  // zapisana na innym urządzeniu) — nie: jej wiersze karty zostają kandydatami 12 A.
+  function kartaWizytOkna(o) {
+    var K = o.K, out = [K.visitId], st = stanWizyty(K.pid);
+    if (st && st.mode === 'new' && st.visitId === K.visitId && st.sourceSnapshotId && o.dane && Array.isArray(o.dane.wizyty)) {
+      o.dane.wizyty.forEach(function (row) {
+        if (row && row.snapshotId === st.sourceSnapshotId && row.visitId != null && out.indexOf(row.visitId) < 0) out.push(row.visitId);
+      });
+    }
+    return out;
+  }
   // Dane okna Startu (kanał „wizyta”; dokument tej samej ramki co Karta): wiersze tabeli spożycia (→ window.intakeHistory
   // → payload.intake.history) i tabeli podstawowego wzrastania (→ window.basicGrowthData.measurements →
   // payload.growthBasic.data.measurements) oraz obie tablice okna. Tylko odczyt.
@@ -5386,13 +5456,17 @@
   }
   // Kontekst danych reguł 10 A i 12 A w kanale „wizyta” (kolizjaPomiaru, prawdziwyPomiar): lista historii z zapisanych wizyt
   // (o.dane), z pominięciem zapisanego wiersza otwartej wizyty (pominWizyte — jego pomiar zastępuje pomiar z formularza),
-  // pomiar otwartej wizyty z formularza (pomiarWizyty) i wiersze okna Startu (daneStartu).
+  // bieżąca karta „Zaawansowane obliczenia wzrostowe” na Starcie (kartaBiezaca — zastępuje zapisane wiersze karty wizyt
+  // z kartaWizyt, decyzja właściciela 5A13 12), pomiar otwartej wizyty z formularza (pomiarWizyty) i wiersze okna Startu
+  // (daneStartu). Bramką jest gotowy formularz tej wizyty (pm.gotowy, jak startGotowy): w trakcie odtwarzania, zapisu
+  // i synchronizacji kartaBiezaca = null — zapisane wiersze karty liczą się jak dotąd (najwyżej fałszywa odmowa).
   // startGotowy — formularz otwartej wizyty gotowy i należący do tej wizyty (pomiarWizyty: gotowość zapisu, bez odtwarzania
   // stanu, snap.visit.visitId === K.visitId); bez tego dane okna Startu nie są zmieniane (lustraWizyty) ani opisywane
   // w pasku potwierdzenia (kopiaZnikaPrzyUsunieciu).
   function daneKanaluWizyty(o, lista) {
     var K = o.K, start = daneStartu(), pm = pomiarWizyty(K.visitId);
     return { historia: wierszeHistorii(o.dane && o.dane.wizyty, K.pid, lista), pominWizyte: K.visitId,
+      kartaBiezaca: pm && pm.gotowy ? kartaStartu() : null, kartaWizyt: kartaWizytOkna(o),
       pomiarOtwartej: pm && pm.gotowy && pm.kompletny ? pm : null, startGotowy: !!(pm && pm.gotowy),
       wiersze: start.dom.concat(start.podstawowe, start.intake || [], start.gb || []) };
   }
@@ -7355,7 +7429,9 @@
       obecneLeczenie: obecneLeczenie,
       tekstZasadyKursu: tekstZasadyKursu,
       ocenWczesniejszegoKursu: ocenWczesniejszegoKursu,
-      tekstPoKursieWczesniejszym: tekstPoKursieWczesniejszym
+      tekstPoKursieWczesniejszym: tekstPoKursieWczesniejszym,
+      // Decyzja właściciela 5A13 12 (2026-12-14): bieżąca karta „Zaawansowane obliczenia wzrostowe” w regułach 10 A i 12 A.
+      wierszeKartyStartu: wierszeKartyStartu
     })
   });
 })(typeof window !== 'undefined' ? window : null);

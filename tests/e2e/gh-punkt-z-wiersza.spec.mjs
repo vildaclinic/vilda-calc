@@ -1,10 +1,10 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
-import { createFictionalAccount, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { createFictionalAccount, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { openPatientOverview, openVisitAnalysis, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 import { patientRecord } from '../support/visit-identity-fixture.mjs';
-import { otworzPomiaryWzrostu, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
+import { otworzPomiaryWzrostu, przyciskPunktuGh, wczytajWizyteWzrostowa } from '../support/gabinet-gh-wzrost.mjs';
 import { BLOCK, DIALOG, fieldValues, ghTab, invalidFields } from '../support/gh-punkty-karta-r3.mjs';
 
 // P-GH-PUNKT-Z-WIERSZA (D8) po etapie 5a (P-GH-DO-KARTY-5A: decyzje E5 7–8, odbiór 5A 5, 6 i 11). Karta „Zaawansowane
@@ -128,6 +128,20 @@ const lustra = (page) => page.evaluate(() => Array.from(document.querySelectorAl
   .filter((r) => r.getAttribute('data-locked') !== 'true' && r.querySelector('.intake-ageY') && r.querySelector('.intake-ageY').value !== '')
   .map((r) => `${r.getAttribute('data-gh-id') ? 'GH' : 'ręczny'} ${r.querySelector('.intake-ageY').value}/${r.querySelector('.intake-ageM').value}`).sort());
 const stanWizyty = (page, id) => page.evaluate((pid) => window.VildaHomeEncounter.state(pid), id);
+// Kopie wierszy karty w historii pomiarów w miesiącu wieku m (reguła 12 A Karty czyta je wszystkie — daneStartu): masa
+// z tabeli spożycia (DOM), tabeli „Podstawowe wzrastanie” (DOM), window.intakeHistory i window.basicGrowthData.measurements.
+const kopieWMiesiacu = (page, m) => page.evaluate((miesiac) => {
+  const liczba = (x) => (x == null || String(x).trim() === '' ? null : Number(String(x).replace(',', '.')));
+  const wiek = (r) => (liczba(r.ageMonths) != null ? Math.round(liczba(r.ageMonths)) : Math.round(liczba(r.ageYears) * 12));
+  const dom = (sel, lata, mies, masa) => Array.from(document.querySelectorAll(sel)).filter((r) => {
+    const l = liczba(r.querySelector(lata)?.value), ms = liczba(r.querySelector(mies)?.value);
+    return (l != null || ms != null) && Math.round((l || 0) * 12 + (ms || 0)) === miesiac;
+  }).map((r) => r.querySelector(masa).value);
+  const tablica = (t) => (Array.isArray(t) ? t : []).filter((r) => r && wiek(r) === miesiac).map((r) => liczba(r.weight));
+  return { dom: dom('#intakeMeasurements .measure-row-intake', '.intake-ageY', '.intake-ageM', '.intake-wt'),
+    podstawowe: dom('#basicGrowthMeasurements .measure-row', '.bg-age-years', '.bg-age-months', '.bg-weight'),
+    intake: tablica(window.intakeHistory), gb: tablica(window.basicGrowthData && window.basicGrowthData.measurements) };
+}, m);
 
 // 5a (E5 8): dymek przycisku Startu — tekst elementu wskazanego przez aria-describedby (podpowiedź albo powód).
 const dymek = (przycisk) => przycisk.evaluate((b) => document.getElementById(b.getAttribute('aria-describedby'))?.textContent ?? null);
@@ -403,8 +417,8 @@ test('przycisk u pacjenta z punktami (także bez Włączenia), bez punktów go n
 // P-GH-PUNKT-Z-WIERSZA-ZGODNOSC (recenzja #582, P1) po 5a: przycisk „Dodaj punkt GH w Karcie pacjenta” niesie bieżący
 // pomiar wiersza — dymek, okno Karty i podpowiedź mg/kg idą za wierszem, a zapisuje się dokładnie to, co pokazuje okno.
 // Wiersz zmieniony w tle zamyka okno pomiarów (jego szkic jest nieaktualny), więc przycisk nie zabierze starego pomiaru.
-// Zapis w miesiącu 9 l. 2 mies.: w 9 l. 0 mies. wizyta ma zapisany pomiar 29,1 kg, a z nim reguła 12 A Karty odrzuca
-// punkt z poprawioną masą (zob. raport).
+// Zapis w 9 l. 0 mies. z poprawioną masą (21 kg; zapisana wersja wiersza ma 29,1 kg): w otwartej wizycie reguła „jeden pomiar
+// w jednym wieku” bierze kartę taką, jaka jest teraz na Starcie (decyzja 5A13 12).
 test('przycisk niesie bieżący pomiar wiersza: dymek, okno Karty i mg/kg idą za wierszem; zapis = to, co widać', async ({ page }) => {
   test.setTimeout(180_000);
   const bledy = [];
@@ -455,12 +469,12 @@ test('przycisk niesie bieżący pomiar wiersza: dymek, okno Karty i mg/kg idą z
   await expect(natywny).toHaveAttribute('data-gh-powod', zajety('8 l. 6 mies.'));
   dialog = await otworzPomiaryWzrostu(page);
   await nieaktywnyZDymkiem(dodajPunkt, zajety('8 l. 6 mies.'));
-  // Wiek 9 l. 2 mies. (miesiąc bez punktu i bez innego pomiaru): przycisk działa z nowym pomiarem.
+  // Z powrotem 9 l. 0 mies.: przycisk działa z nowym pomiarem.
   await zmienPomiarZrodlowy(page, '.adv-age-years', '9');
-  await zmienPomiarZrodlowy(page, '.adv-age-months', '2');
+  await zmienPomiarZrodlowy(page, '.adv-age-months', '0');
   await expect(dialog).toBeHidden();
   dialog = await otworzPomiaryWzrostu(page);
-  await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 2 mies., 128,6 cm, 20 kg'));
+  await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 20 kg'));
   expect(await modul(page)).toEqual([P1, P2]);
 
   // Wiersz zmieniony bez zdarzenia (np. przez inny moduł) i od razu klik: okno pomiarów się zamyka (szkic nieaktualny),
@@ -471,30 +485,181 @@ test('przycisk niesie bieżący pomiar wiersza: dymek, okno Karty i mg/kg idą z
   }, DODAJ);
   await expect(dialog).toBeHidden();
   expect(await modul(page)).toEqual([P1, P2]);
-  // Inny moduł kończy zmianę zdarzeniem — kopie wiersza w historii pomiarów (tabela spożycia) nadążają; Karta sprawdza
-  // z nimi regułę 12 A, więc czekamy na kopię 21 kg.
+  // Inny moduł kończy zmianę zdarzeniem — kopie wiersza w historii pomiarów nadążają; Karta sprawdza z nimi regułę 12 A,
+  // więc czekamy, aż WSZYSTKIE cztery kopie w 9 l. 0 mies. mają 21 kg (tabela spożycia, tabela „Podstawowe wzrastanie”,
+  // window.intakeHistory, window.basicGrowthData.measurements).
   await zmienPomiarZrodlowy(page, '.adv-weight', '21');
-  await expect.poll(() => page.evaluate(() => Array.from(document.querySelectorAll('#intakeMeasurements .measure-row-intake'))
-    .filter((r) => r.querySelector('.intake-ageY')?.value === '9' && r.querySelector('.intake-ageM')?.value === '2')
-    .map((r) => r.querySelector('.intake-wt').value))).toEqual(['21']);
+  await expect.poll(() => kopieWMiesiacu(page, 108)).toEqual({ dom: ['21'], podstawowe: ['21'], intake: [21], gb: [21] });
   await otworzPomiaryWzrostu(page);
   await expect(page.locator(DIALOG)).toHaveCount(0);
-  await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 2 mies., 128,6 cm, 21 kg'));
+  await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 21 kg'));
 
   // Okno Karty z pomiarem z dymka; podpowiedź mg/kg z tej masy; zapis bierze dokładnie pokazane 21 kg.
   await dodajPunkt.click();
   const okno = await oknoPunktuZWiersza(page);
-  expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '2', wzrost: '128,6', masa: '21,0', typ: 'continue' });
+  expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '21,0', typ: 'continue' });
   await okno.locator('[data-gh-field="podawana"]').fill('0.9');
   await expect(okno.locator('.vpt-ghp-hint')).toHaveText('Dla 21,0 kg to 0,043 mg/kg/d. Rodzaj sprawdzany według wieku punktu.');
   await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
   await expect(okno).toHaveCount(0);
-  await expect(statusKarty(page)).toHaveText(zapisanoKarta('9 l. 2 mies.'), { timeout: 30_000 });
+  await expect(statusKarty(page)).toHaveText(zapisanoKarta('9 l. 0 mies.'), { timeout: 30_000 });
   const lista = await modul(page);
   expect(lista).toHaveLength(3);
-  expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 2, weight: 21, height: 128.6, dose: 0.9 / 21, doseAbs: 0.9 });
+  expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 21, height: 128.6, dose: 0.9 / 21, doseAbs: 0.9 });
   expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
 });
+
+// Decyzja właściciela 5A13 12 (2026-12-14, plansza 5A11 — poprawka E), prawdziwa droga lekarza: w otwartej wizycie poprawa
+// masy w wierszu 9 l. 0 mies. w oknie „Zaawansowane obliczenia wzrostowe” (29,1 → 20 kg) i „Zastosuj dane” (okno się
+// zamyka), ponowne otwarcie okna, „Dodaj punkt GH w Karcie pacjenta”, dawka, „Zapisz punkt”. Wcześniej Karta porównywała
+// punkt z zapisaną wersją karty tej wizyty (29,1 kg) i z bieżącą kopią na Starcie (20 kg) — fałszywa odmowa „dwa różne
+// pomiary … Zmień wiek.”; teraz bierze kartę taką, jaka jest na Starcie (inna masa w tym wieku — odmowa z bieżącą wartością
+// 20,0 kg). Zapis wizyty ma w 9 l. 0 mies. jeden pomiar (20 kg) w karcie zaawansowanej i w historii spożycia; „Zakończ
+// wizytę” bez okna „Ktoś inny zmienił ten rekord…”.
+// Tryby: edycja zapisanej wizyty ('edit') i nowa wizyta ('new' — przed pierwszym zapisem karta pochodzi z wizyty źródłowej).
+const KONFLIKT = 'Ktoś inny zmienił ten rekord po wczytaniu danych';
+// Pacjentka jak w pomiaryWGabinecie, otwarta w nowej wizycie (Analiza → nowa wizyta).
+async function nowaWizytaWGabinecie(page, punkty = [P1, P2]) {
+  const name = 'Fikcyjna Zofia';
+  const measuredAtISO = await page.evaluate(() => new Date().toISOString().slice(0, 10));
+  await readyForPatient(page);
+  const id = await page.evaluate(async (data) => (await window.VildaVault.savePatient(data, { dedup: false })).patientId, {
+    name, ghTherapyPoints: punkty,
+    user: { lastName: 'Fikcyjna', firstName: 'Zofia', age: 9, ageMonths: 6, sex: 'F', height: 131.2, weight: 30.4, measuredAtISO },
+    advanced: { name, data: { name, sex: 'F', currentAgeMonths: 114, currentHeight: 131.2,
+      currentWeight: 30.4, measurements: [{ ageMonths: 108, height: 128.6, weight: 29.1 }] } },
+  });
+  await loadPatient(page, id, 'new');
+  await page.waitForFunction((pid) => {
+    const e = window.VildaHomeEncounter.state(pid);
+    return e.mode === 'new' && !e.busy && sessionStorage.getItem('vildaCurrentPatientId') === pid
+      && window.VildaSaveStatusIndicator.getCurrentDecision().ready && window.VildaDataImportExport.getSaveReadiness().ready
+      && !window.VildaDataImportExport.getPatientLoadPresentation() && !window.__vildaPersistRestoring
+      && !window.VildaDobAge.restorePending();
+  }, id, { timeout: 60_000 });
+  await page.waitForFunction(n => document.querySelectorAll('#advMeasurements .measure-row[data-gh-id]').length === n, punkty.length);
+  // Pomiar nowej wizyty (pacjentka bez daty urodzenia — wiek wpisany): 9 l. 10 mies., 133,0 cm, 31,2 kg.
+  await page.evaluate(() => {
+    const set = (id, v) => { const e = document.getElementById(id); e.value = v; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+    set('age', '9'); set('ageMonths', '10'); set('height', '133'); set('weight', '31.2');
+  });
+  await page.waitForFunction((pid) => !window.VildaHomeEncounter.state(pid).busy && window.VildaDataImportExport.getSaveReadiness().ready
+    && window.VildaSaveStatusIndicator.getCurrentDecision().ready, id);
+  await expect(page.locator('#vhomeGrowthCard')).toBeVisible();
+  return otworzPomiaryWzrostu(page);
+}
+// Wiersz okna pomiarów (wiersz ręczny — pole masy aktywne) w danym wieku.
+async function wierszOkna(dialog, lata, miesiace) {
+  const indeksy = await dialog.locator('[data-growth-source-index]').evaluateAll((rows, [l, m]) => rows.filter((r) => {
+    const pole = (i) => r.querySelector(`[data-growth-history-field="${i}"]`);
+    return pole(0)?.value === l && pole(1)?.value === m && pole(3) && !pole(3).disabled;
+  }).map((r) => r.dataset.growthSourceIndex), [lata, miesiace]);
+  expect(indeksy, `wiersz ${lata} l. ${miesiace} mies. w oknie pomiarów`).toHaveLength(1);
+  return Number(indeksy[0]);
+}
+// Wiersze ręczne karty zaawansowanej na Starcie w miesiącu wieku m: [wzrost, masa].
+const reczneWMiesiacu = (page, m) => page.evaluate((miesiac) => Array.from(document.querySelectorAll('#advMeasurements .measure-row:not([data-gh-id])'))
+  .filter((r) => Math.round((Number(r.querySelector('.adv-age-years').value || 0) * 12) + Number(r.querySelector('.adv-age-months').value || 0)) === miesiac
+    && r.querySelector('.adv-age-years').value !== '')
+  .map((r) => [r.querySelector('.adv-height').value, r.querySelector('.adv-weight').value]), m);
+// Zapis wizyty visitId (ostatnia rewizja): wiersze karty zaawansowanej i historii spożycia w miesiącu m oraz lista punktów.
+async function zapisWizyty(page, patientId, visitId, m) {
+  const zapisy = (await patientRecord(page, patientId)).snapshots.filter((x) => x.payload.visit?.visitId === visitId);
+  if (zapisy.length !== 1) return { zapisy: zapisy.length };
+  const p = zapisy[0].payload, wMiesiacu = (t) => (Array.isArray(t) ? t : [])
+    .filter((r) => Math.round(r.ageMonths ?? r.ageYears * 12) === m).map((r) => [r.height, r.weight]);
+  return { zapisy: 1, karta: wMiesiacu(p.advanced?.data?.measurements), spozycie: wMiesiacu(p.intake?.history),
+    punkty: (p.ghTherapyPoints || []).map((x) => [x.type, x.ageYears, x.ageMonths, x.height, x.weight, x.doseAbs]) };
+}
+// „Zakończ wizytę” (w nagłówku albo w menu karty na telefonie) aż do „Tylko odczyt”; każde okno „Ktoś inny zmienił ten
+// rekord…” trafia do listy i kończy test porażką.
+async function zakonczWizyte(page, patientId) {
+  const konflikty = [];
+  for (let krok = 0; krok < 3; krok += 1) {
+    const s = await stanWizyty(page, patientId);
+    if (s.mode === 'browse' && !s.busy) break;
+    await runCardAction(page, 'finish');
+    await expect.poll(async () => {
+      const okno = page.getByRole('alertdialog', { name: KONFLIKT });
+      if (await okno.isVisible().catch(() => false)) {
+        konflikty.push((await okno.innerText()).replace(/\s+/g, ' '));
+        await okno.getByRole('button', { name: 'Anuluj zapis', exact: true }).click();
+        return 'konflikt';
+      }
+      return page.evaluate((pid) => !window.VildaHomeEncounter.state(pid).busy
+        && window.VildaSaveStatusIndicator.getCurrentDecision().ready ? 'gotowe' : 'czeka', patientId);
+    }, { timeout: 40_000 }).not.toBe('czeka');
+    expect(konflikty, 'okno „Ktoś inny zmienił ten rekord”').toEqual([]);
+  }
+  await expect.poll(async () => (await stanWizyty(page, patientId)).mode, { timeout: 30_000 }).toBe('browse');
+}
+
+for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
+  for (const tryb of ['edit', 'new']) {
+    test(`5A13 12: poprawa masy wiersza 29,1 → 20 kg i „Zastosuj dane”, potem punkt GH w 9 l. 0 mies. — zapis bez odmowy, „Zakończ wizytę” bez konfliktu — ${tryb}, ${opis}`, async ({ page }) => {
+      test.setTimeout(240_000);
+      await page.setViewportSize(rozmiar);
+      const bledy = [];
+      page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+      await zaloguj(page);
+      await startGotowy(page);
+      let dialog = tryb === 'edit' ? await pomiaryWGabinecie(page) : await nowaWizytaWGabinecie(page);
+      const patientId = await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+      const przed = await stanWizyty(page, patientId);
+      expect(przed.mode).toBe(tryb);
+      expect(await reczneWMiesiacu(page, 108)).toEqual([['128.6', '29.1']]);
+
+      // Okno pomiarów: masa w wierszu 9 l. 0 mies. 29,1 → 20 kg; przycisk punktu nieaktywny do „Zastosuj dane”.
+      let indeks = await wierszOkna(dialog, '9', '0');
+      await dialog.locator(`[data-growth-source-index="${indeks}"] [data-growth-history-field="3"]`).fill('20');
+      await expect(await przyciskPunktuGh(dialog, indeks)).toHaveAttribute('title', 'Najpierw zastosuj zmiany pomiarów.');
+      await dialog.getByRole('button', { name: 'Zastosuj dane', exact: true }).click();
+      await expect(dialog).toBeHidden();
+      await expect.poll(() => reczneWMiesiacu(page, 108)).toEqual([['128.6', '20']]);
+
+      // Ponowne otwarcie okna: przycisk przy wierszu niesie poprawiony pomiar.
+      dialog = await otworzPomiaryWzrostu(page);
+      indeks = await wierszOkna(dialog, '9', '0');
+      const dodajPunkt = await przyciskPunktuGh(dialog, indeks);
+      await expect(dodajPunkt).toHaveText(DODAJ);
+      await aktywnyZPodpowiedzia(dodajPunkt, podpowiedz('9 l. 0 mies., 128,6 cm, 20 kg'));
+      await dodajPunkt.click();
+      await expect(dialog).toBeHidden();
+      const okno = await oknoPunktuZWiersza(page);
+      expect(await fieldValues(okno)).toMatchObject({ lata: '9', miesiace: '0', wzrost: '128,6', masa: '20,0', typ: 'continue' });
+      await okno.locator('[data-gh-field="podawana"]').fill('0.9');
+      // Inna masa w tym wieku — prawdziwa kolizja: odmowa wskazuje bieżącą wartość wiersza (20,0 kg), nie zapisaną (29,1 kg).
+      await okno.locator('[data-gh-field="masa"]').fill('25');
+      await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+      await expect(okno.locator('.vpt-ghp-alert'))
+        .toHaveText('W wieku 9 l. 0 mies. pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.');
+      expect(await invalidFields(okno)).toEqual(['lata', 'miesiace', 'wzrost', 'masa']);
+      expect(await modul(page)).toEqual([P1, P2]);
+      await okno.locator('[data-gh-field="masa"]').fill('20,0');
+      await okno.getByRole('button', { name: 'Zapisz punkt', exact: true }).click();
+
+      // Zapis bez odmowy „dwa różne pomiary … Zmień wiek.”: punkt w 9 l. 0 mies. z masą 20 kg.
+      await expect(okno).toHaveCount(0);
+      await expect(statusKarty(page)).toHaveText(zapisanoKarta('9 l. 0 mies.'), { timeout: 30_000 });
+      const lista = await modul(page);
+      expect(lista.slice(0, 2)).toEqual([P1, P2]);
+      expect(lista).toHaveLength(3);
+      expect(lista[2]).toMatchObject({ type: 'continue', ageYears: 9, ageMonths: 0, weight: 20, height: 128.6, dose: 0.9 / 20, doseAbs: 0.9 });
+      await expect.poll(() => punktyKarty(page)).toEqual([String(lista[2].id), P2.id, P1.id]);
+
+      // Zapis wizyty (Karta zapisuje wizytę z punktem): w 9 l. 0 mies. jeden pomiar 128,6 cm, 20 kg w karcie i w historii spożycia.
+      const visitId = (await stanWizyty(page, patientId)).visitId;
+      const punkty = [['start', 8, 0, 122, 25, 0.7], ['continue', 8, 6, 125.5, 27, 0.8], ['continue', 9, 0, 128.6, 20, 0.9]];
+      const oczekiwany = { zapisy: 1, karta: [[128.6, 20]], spozycie: [[128.6, 20]], punkty };
+      await expect.poll(() => zapisWizyty(page, patientId, visitId, 108), { timeout: 30_000 }).toEqual(oczekiwany);
+
+      // „Zakończ wizytę” bez okna konfliktu; zakończona wizyta ma ten sam pomiar i punkt.
+      await zakonczWizyte(page, patientId);
+      expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual(oczekiwany);
+      expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
+    });
+  }
+}
 
 // Uwagi z przeglądu (luki w testach) po 5a: w oknie Karty zmiana masy nie kasuje komunikatu o zmianie schematu dawki
 // (dawka pusta — podpowiedzi mg/kg nie ma czego liczyć), dopiero wpisana dawka go zastępuje; a gdy lista punktów się
