@@ -706,6 +706,8 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
 
 ### Etap 5 — wygaszenie GH w DocPro
 
+- **Kierunek właściciela (2026-12-14):** DocPro ma docelowo być stroną tylko do liczenia — lekarz może w nim coś
+  policzyć, ale nie zapisuje niczego dla konkretnego pacjenta. Kolejne kroki planować w tę stronę (z makietą i decyzją).
 - **Warunek przed etapem 5 (decyzja właściciela A7, 2026-12-03; luka przyjęta do etapu 5 — 2026-12-04):** pacjent bez punktów nie ma w Karcie „Dodaj punkt
   wsteczny” (makieta R6); pierwsze Włączenie w Karcie powstaje tylko z pomiaru otwartej wizyty („Włącz leczenie z tej
   wizyty”). Wcześniejszego Włączenia (sprzed lat, z innego ośrodka) nie da się potem dopisać punktem wstecznym — kurs ma
