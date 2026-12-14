@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -324,54 +324,61 @@ async function powloka(page) {
   return { start, ids };
 }
 
-test('D1 powłoka, panel przeładowany: A wpisuje w kartach DocPro → B w nowej wizycie ma karty domyślne, a dane wizyty B nie niosą danych A', async ({ page }) => {
-  test.setTimeout(300_000);
-  const { start, ids } = await powloka(page);
-  await nowaWizyta(start, ids.a, MASA_A, '158');
-  const pacjentA = await wpisyPacjentaA(await docproZMenu(page, ids.a, MASA_A));
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — formularz „Wsteczny punkt” monitora GH otwiera się tylko w trybie edycji
+// DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs). D1 i D2 wypełniają go u A i sprawdzają
+// jego reset u B, więc działają w tym trybie; D3 nie dotyka GH.
+test.describe('formularz „Wsteczny punkt” monitora GH w trybie edycji DocPro', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-  await nowaWizyta(start, ids.b, MASA_B, '150'); // „Baza pacjentów” → B; okno niezapisanych danych: „Odrzuć…”
-  const doc = await docproZMenu(page, ids.b, MASA_B);
-  stronaDomyslna(await stronaBezKlikniec(doc), pacjentA);
-  await kartyOtwieraneRecznie(page, doc);
+  test('D1 powłoka, panel przeładowany: A wpisuje w kartach DocPro → B w nowej wizycie ma karty domyślne, a dane wizyty B nie niosą danych A', async ({ page }) => {
+    test.setTimeout(300_000);
+    const { start, ids } = await powloka(page);
+    await nowaWizyta(start, ids.a, MASA_A, '158');
+    const pacjentA = await wpisyPacjentaA(await docproZMenu(page, ids.a, MASA_A));
 
-  // To, co DocPro zapisałby teraz w wizycie B (odczyt bez zapisu): bez danych urodzeniowych A i bez punktów leczenia.
-  const ladunek = await doc.evaluate(() => {
-    const dane = window.VildaDataImportExport.captureCurrentUserDataReadOnly({}) || {};
-    return {
-      birth: dane.birth ?? null,
-      punkty: [dane.obesityTherapyPoints, dane.bisphosTherapyPoints, dane.ghTherapyPoints].map(lista => (lista || []).length),
-    };
+    await nowaWizyta(start, ids.b, MASA_B, '150'); // „Baza pacjentów” → B; okno niezapisanych danych: „Odrzuć…”
+    const doc = await docproZMenu(page, ids.b, MASA_B);
+    stronaDomyslna(await stronaBezKlikniec(doc), pacjentA);
+    await kartyOtwieraneRecznie(page, doc);
+
+    // To, co DocPro zapisałby teraz w wizycie B (odczyt bez zapisu): bez danych urodzeniowych A i bez punktów leczenia.
+    const ladunek = await doc.evaluate(() => {
+      const dane = window.VildaDataImportExport.captureCurrentUserDataReadOnly({}) || {};
+      return {
+        birth: dane.birth ?? null,
+        punkty: [dane.obesityTherapyPoints, dane.bisphosTherapyPoints, dane.ghTherapyPoints].map(lista => (lista || []).length),
+      };
+    });
+    expect.soft(JSON.stringify(ladunek.birth), 'dane urodzeniowe w danych wizyty B bez masy urodzeniowej A').not.toContain(WPISY_A.sgaBirthWeight);
+    expect.soft(ladunek.birth?.hasComputed ?? false, 'dane wizyty B bez obliczenia karty SGA').toBe(false);
+    expect.soft(ladunek.punkty, 'punkty leczenia (otyłość, bisfosfoniany, GH) w danych wizyty B').toEqual([0, 0, 0]);
   });
-  expect.soft(JSON.stringify(ladunek.birth), 'dane urodzeniowe w danych wizyty B bez masy urodzeniowej A').not.toContain(WPISY_A.sgaBirthWeight);
-  expect.soft(ladunek.birth?.hasComputed ?? false, 'dane wizyty B bez obliczenia karty SGA').toBe(false);
-  expect.soft(ladunek.punkty, 'punkty leczenia (otyłość, bisfosfoniany, GH) w danych wizyty B').toEqual([0, 0, 0]);
-});
 
-test('D2 powłoka, ten sam dokument: „Wyczyść” zamyka karty i czyści ich pola → B ma karty domyślne', async ({ page }) => {
-  test.setTimeout(300_000);
-  const { start, ids } = await powloka(page);
-  await nowaWizyta(start, ids.a, MASA_A, '158');
-  const docA = await docproZMenu(page, ids.a, MASA_A);
-  const pacjentA = await wpisyPacjentaA(docA);
+  test('D2 powłoka, ten sam dokument: „Wyczyść” zamyka karty i czyści ich pola → B ma karty domyślne', async ({ page }) => {
+    test.setTimeout(300_000);
+    const { start, ids } = await powloka(page);
+    await nowaWizyta(start, ids.a, MASA_A, '158');
+    const docA = await docproZMenu(page, ids.a, MASA_A);
+    const pacjentA = await wpisyPacjentaA(docA);
 
-  const clear = (await visibleChromeMenu(page)).getByRole('button', { name: 'Wyczyść', exact: true });
-  await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
-  await clear.click();
-  const odrzuc = page.frameLocator('iframe.app-pane:not([hidden])').getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij', exact: true });
-  await odrzuc.click();
-  await docA.waitForFunction(() => !sessionStorage.getItem('vildaCurrentPatientId') && !window.VildaPersistence.isClearInProgress(), null, { timeout: 30_000 });
+    const clear = (await visibleChromeMenu(page)).getByRole('button', { name: 'Wyczyść', exact: true });
+    await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
+    await clear.click();
+    const odrzuc = page.frameLocator('iframe.app-pane:not([hidden])').getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij', exact: true });
+    await odrzuc.click();
+    await docA.waitForFunction(() => !sessionStorage.getItem('vildaCurrentPatientId') && !window.VildaPersistence.isClearInProgress(), null, { timeout: 30_000 });
 
-  // Dokument DocPro bez pacjenta: karty zamknięte, pola domyślne, bez bloku gotowych zaleceń.
-  expect.soft(await kartyBezUkrycia(docA), 'karty otwarte po zamknięciu karty pacjenta').toEqual([]);
-  const poZamknieciu = await stanPol(docA);
-  expect.soft(polaZWartoscia(poZamknieciu, WPISY_A), 'pola kart z wartością A po zamknięciu karty pacjenta').toEqual([]);
-  expect.soft(await docA.locator('#abxCopyRec').count(), 'przycisk kopiowania gotowych zaleceń po zamknięciu karty pacjenta').toBe(0);
+    // Dokument DocPro bez pacjenta: karty zamknięte, pola domyślne, bez bloku gotowych zaleceń.
+    expect.soft(await kartyBezUkrycia(docA), 'karty otwarte po zamknięciu karty pacjenta').toEqual([]);
+    const poZamknieciu = await stanPol(docA);
+    expect.soft(polaZWartoscia(poZamknieciu, WPISY_A), 'pola kart z wartością A po zamknięciu karty pacjenta').toEqual([]);
+    expect.soft(await docA.locator('#abxCopyRec').count(), 'przycisk kopiowania gotowych zaleceń po zamknięciu karty pacjenta').toBe(0);
 
-  await nowaWizyta(start, ids.b, MASA_B, '150');
-  const doc = await docproZMenu(page, ids.b, MASA_B);
-  stronaDomyslna(await stronaBezKlikniec(doc), pacjentA);
-  await kartyOtwieraneRecznie(page, doc);
+    await nowaWizyta(start, ids.b, MASA_B, '150');
+    const doc = await docproZMenu(page, ids.b, MASA_B);
+    stronaDomyslna(await stronaBezKlikniec(doc), pacjentA);
+    await kartyOtwieraneRecznie(page, doc);
+  });
 });
 
 test('D3 ten sam pacjent: wpisy w kartach DocPro i otwarte karty wracają po F5', async ({ page }) => {

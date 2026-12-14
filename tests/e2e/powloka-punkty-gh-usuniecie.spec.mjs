@@ -7,7 +7,9 @@ import { saveVisit } from '../support/visit-identity-fixture.mjs';
 
 // P-GH-SESJA-LISTA (#562): po usunięciu w monitorze DocPro stara sesja nie może
 // wskrzesić punktu, nawet jeśli przez chwilę nie działa mostek do drugiego panelu.
-test.use({ serviceWorkers: 'block' });
+// 5a (P-GH-DO-KARTY, E5 3): „Usuń” w monitorze DocPro jest od 5a nieaktywne — testy usuwania w DocPro działają
+// w trybie edycji (droga cofnięcia 5a do etapu 5b).
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 const PO_PRZEJSCIU_MS = 2600;
 const P0 = {
   id: 'gh-e2e-usun-p0', type: 'start', ageYears: 12, ageMonths: 0, weight: 40, height: 140.1, boneAge: null,
@@ -185,7 +187,9 @@ test('S7 w Gabinecie: wejście z DocPro do edycji wizyty pozwala usunąć punkt 
 });
 
 test.describe('Poprzednie wydanie z klasyczną kartą pacjenta', () => {
-  test.use({baseURL:withPreviousHomeRelease});
+  // 5a: poprzednie wydanie nie ma trybu tylko do odczytu, a przełącznik podałby mu bieżące pliki GH z dysku —
+  // to wydanie dostaje własne pliki.
+  test.use({baseURL:withPreviousHomeRelease, ghDocProTrybEdycji:false});
   test('S7: pacjent wczytany od razu w DocPro, mostek na Start wstrzymany — punkt usunięty w DocPro nie wraca po przejściu do Start i z powrotem', async ({page}) => {
     await sprawdzUsuniecie(page, true, true);
   });

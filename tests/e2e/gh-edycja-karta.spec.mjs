@@ -19,7 +19,9 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 // Dane wyłącznie FIKCYJNE (tests/support/centile-live-fixture.mjs), własny sejf w efemerycznym profilu; zegar strony
 // od wspólnej chwili (tests/support/czas.mjs — dzień pomiaru w fiksturze); wpisy lekarza w karcie prawdziwymi klawiszami
 // (zaufane zdarzenia przeglądarki).
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH w DocPro jest tylko do odczytu; test sprawdza logikę edycji punktu w monitorze (droga
+// cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const MODUL_GH = 'Leczenie hormonem wzrostu / IGF-1';
 const MASA_B = '41';

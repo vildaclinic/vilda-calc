@@ -40,11 +40,13 @@ describe('pomiarWiersza i stanPrzycisku', () => {
     expect(M.stanPrzycisku([WLACZENIE], p, true)).toEqual({ widoczny: true, aktywny: false, powod: 'Uzupełnij wiek, wzrost i masę w tym wierszu.' });
   });
 
-  it('bez punktu Włączenia albo bez gotowych modułów — przycisku nie ma (decyzja właściciela 2026-10-07)', () => {
+  it('bez punktów leczenia albo bez gotowych modułów — przycisku nie ma; kurs bez Włączenia (pierwszy punkt Kontynuacją) — jest (5a, decyzja 5A 5)', () => {
     const p = M.pomiarWiersza(WIERSZ);
     const brak = { widoczny: false, aktywny: false, powod: null };
     expect(M.stanPrzycisku([], p, true)).toEqual(brak);
-    expect(M.stanPrzycisku([KONTYNUACJA], p, true)).toEqual(brak);
+    // 5a (5A 5, P-GH-PIERWSZA-KONTYNUACJA): pierwszy punkt kursu może być Kontynuacją — przycisk jest u każdego pacjenta
+    // z punktami (dawniej, decyzja 2026-10-07: tylko przy punkcie Włączenia).
+    expect(M.stanPrzycisku([KONTYNUACJA], p, true)).toEqual({ widoczny: true, aktywny: true, powod: null });
     expect(M.stanPrzycisku([WLACZENIE], p, false)).toEqual(brak);
     expect(M.stanPrzycisku([null, 5], p, true)).toEqual(brak);
     // Pusty wiersz (karta zawsze ma jeden do wpisania pomiaru) — bez przycisku.
@@ -104,10 +106,11 @@ describe('wartości domyślne panelu i etykiety', () => {
   });
 
   it('etykieta wiersza punktu GH', () => {
-    expect(M.etykietaWierszaGh(WLACZENIE)).toBe('Punkt leczenia GH · Włączenie leczenia · poprawki w DocPro');
-    expect(M.etykietaWierszaGh(KONTYNUACJA)).toBe('Punkt leczenia GH · Kontynuacja leczenia · poprawki w DocPro');
-    expect(M.etykietaWierszaGh({ type: 'end' })).toBe('Punkt leczenia GH · Zakończenie leczenia · poprawki w DocPro');
-    expect(M.etykietaWierszaGh(null)).toBe('Punkt leczenia GH · punkt · poprawki w DocPro');
+    // 5a (E5 7): bez „· poprawki w DocPro” — punkty poprawia się w Karcie pacjenta.
+    expect(M.etykietaWierszaGh(WLACZENIE)).toBe('Punkt leczenia GH · Włączenie leczenia');
+    expect(M.etykietaWierszaGh(KONTYNUACJA)).toBe('Punkt leczenia GH · Kontynuacja leczenia');
+    expect(M.etykietaWierszaGh({ type: 'end' })).toBe('Punkt leczenia GH · Zakończenie leczenia');
+    expect(M.etykietaWierszaGh(null)).toBe('Punkt leczenia GH · punkt');
   });
 });
 
@@ -289,7 +292,11 @@ describe('Bramka wersji API panelu wiersza (P-GH-DO-KARTY etap 4a, rata 1)', () 
     expect(okno.VildaGhPunkty.wersja).toBe(5);
     okno.VildaGhPunktZWiersza.odswiez();
     expect(przycisk()).not.toBeNull();
-    expect([przycisk().textContent, przycisk().disabled]).toEqual([M.TEKSTY.przycisk, false]);
+    // 5a (E5 3, 11): przycisk wiersza zawsze nieaktywny z dymkiem; stan pomiaru (gotowy) czyta przycisk Startu „Dodaj punkt GH
+    // w Karcie pacjenta” z data-gh-stan / data-gh-powod.
+    expect([przycisk().textContent, przycisk().disabled, przycisk().title]).toEqual([M.TEKSTY.przycisk, true, M.TEKSTY.tylkoKarta]);
+    expect([przycisk().getAttribute('data-gh-stan'), przycisk().getAttribute('data-gh-powod')]).toEqual(['gotowy', '']);
+    expect(M.TEKSTY.tylkoKarta).toBe('Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.');
   });
 
   for (const wersja of [4, 6]) {

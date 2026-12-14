@@ -12,7 +12,10 @@ import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } f
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { BLOCK, DIALOG, HEADER, NATIVE, TREATMENT, quiet } from '../support/gh-punkty-karta-r3.mjs';
 
-test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-03T10:00:00Z' });
+// 5a (E5 3–4): GH w DocPro tylko do odczytu. Ten plik sprawdza usuwanie punktów w monitorze DocPro (i dymek „Usuń” punktu
+// z wcześniejszej wizyty), więc działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs).
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: '2026-12-03T10:00:00Z',
+  ghDocProTrybEdycji: true });
 test.setTimeout(240_000);
 
 const PO_PRZEJSCIU_MS = 2600; // the target pane restores the shared state and the main session after a switch
@@ -65,9 +68,12 @@ const visitRow = (frame, patientId, visitId) => frame.evaluate(async ({ patientI
 }, { patientId, visitId });
 
 async function setup(page, points) {
+  // 5a: tryb edycji DocPro podmienia pliki trasami kontekstu (context.route), a trasa strony ma przed nimi pierwszeństwo —
+  // adresy lokalne idą dalej (route.fallback zamiast route.continue), żeby gh_therapy_monitor.js i gh_igf_therapy.js
+  // przyszły w trybie edycji.
   await page.route('**/*', route => {
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.fallback() : route.abort();
   });
   const a = fictionalPatient({ firstName: 'Jedyny-Punkt', age: 13, height: 158, weight: 46 });
   a.ghTherapyPoints = points;

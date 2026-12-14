@@ -54,7 +54,18 @@
     var user = payload.user && typeof payload.user === 'object' ? payload.user : {}, years = Number(user.age), months = Number(user.ageMonths) || 0;
     var age = user.age != null && user.age !== '' && isFinite(years) && years >= 0 && years * 12 + months > 0 ? Math.round(years * 12 + months) : null;
     return Object.freeze({ points: Array.isArray(payload.ghTherapyPoints) ? payload.ghTherapyPoints.slice() : [], panel: panel, date: date,
-      visitAgeMonths: age });
+      visitAgeMonths: age, lastCalculation: lastGhCalculation(rows) });
+  }
+  // P-GH-DO-KARTY etap 5a (decyzja E5 6): the newest dose calculation saved with a visit (payload.ghCalculation, version 1)
+  // among the rows shown — Karta w oknie shows it read-only in „Wydanie leku”, with that visit's date.
+  function lastGhCalculation(rows) {
+    for (var i = 0; i < rows.length; i += 1) {
+      var payload = rows[i] && rows[i].payload, calc = payload && payload.ghCalculation;
+      if (!calc || typeof calc !== 'object' || calc.version !== 1) continue;
+      var date = payload.visit && typeof payload.visit.clinicalDateISO === 'string' ? payload.visit.clinicalDateISO : '';
+      try { return Object.freeze({ calculation: JSON.parse(JSON.stringify(calc)), date: date }); } catch (_) { return null; }
+    }
+    return null;
   }
   function blocked(view) {
     return !!(view.treatment?.isEditing?.() || view.note?.isEditing?.() || view.dialogCleanups.size

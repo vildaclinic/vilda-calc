@@ -1,7 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest';
 import { atrapaDokumentu } from '../support/atrapa-dom-lekka.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -40,7 +40,7 @@ function fragment(od, doTekstu) {
 const KOD = [
   fragment('function e(t,a,n){', 'function un('),
   fragment('function Tt(', 'function Pl('),
-  fragment('function Pl(', '/* P-NOTATKI-3 (G27c)'),
+  fragment('function Pl(', '/* P-GH-DO-KARTY 5a (decyzja E5 9'),
   fragment('function bi(', 'function ro('),
 ].join('\n');
 // Pas leczenia na siatkach Karty (lokalne Lt w showPatientCard; zależy tylko od wieku bieżącego pomiaru I).
@@ -80,7 +80,8 @@ function karta(opcje) {
     Gw_pasy: typeof Gw_pasy == 'function' ? Gw_pasy : null,
     Ko_pierwszeZdanie: typeof Ko_pierwszeZdanie == 'function' ? Ko_pierwszeZdanie : null, Ko_CZESTOSC: typeof Ko_CZESTOSC == 'object' ? Ko_CZESTOSC : null,
     Kg: typeof Kg_karta == 'function' ? { Kg_punktyTrendu, Kg_maTrend, Kg_opcjeKarty, Kg_dawkaCz, Gwl_inc } : null,
-    Gp: typeof Gp_biezacy == 'function' ? { Gp_biezacy, Gp_program, Gwl_isInc, Gwl_all } : null, okno: i };`)(
+    Gp: typeof Gp_biezacy == 'function' ? { Gp_biezacy, Gp_program, Gwl_isInc, Gwl_all } : null,
+    Skok: typeof Kg_stanSkoku == 'function' ? { Kg_stanSkoku, Kg_poOtwarciu, Kg_SKOK_BRAK } : null, okno: i };`)(
     okno(opcje), () => null, (gdzie, blad) => bledy.push(`${gdzie}: ${blad && blad.message}`),
     (t) => { if (!t) return; while (t.firstChild) t.removeChild(t.firstChild); });
 }
@@ -544,7 +545,7 @@ describe('P-GH-WZNOWIENIE — podsumowanie i „Dane analityczne” GH od bież�
     expect(k.gh.kafelki[1]).toEqual({ k: 'Czas leczenia', v: '—', sub: 'brak Włączenia po Zakończeniu', kolor: null });
     expect(k.gh.cichy).toBe('Program SNP · 1 punkt kontrolny w kursie (3 łącznie)');
     expect(informacje(k)).toEqual(['Kontynuacja po Zakończeniu bez nowego Włączenia (Zakończenie w wieku 9 l. 0 mies., pierwszy punkt '
-      + 'kursu: w wieku 10 l. 0 mies.). Dopisz punkt „Włączenie leczenia” w DocPro (monitor terapii), by liczyć czas leczenia, '
+      + 'kursu: w wieku 10 l. 0 mies.). Dopisz punkt „Włączenie leczenia” w „Punktach leczenia”, by liczyć czas leczenia, '
       + 'przyrost i ΔhSDS od wznowienia.']);
     expect(k.kafel('Wzrost w 1. punkcie').v).toBe('130 cm');
     expect(k.kafel('Przyrost od Włączenia')).toEqual({ v: '—', sub: 'brak Włączenia po Zakończeniu' });
@@ -1362,7 +1363,7 @@ describe('P-KARTA-LECZENIE, etap 3 — przypadki karty leczenia GH (wartości z 
   it('W2 (Kontynuacja po Zakończeniu bez Włączenia): Czas „—” z „brak Włączenia po Zakończeniu”, ΔhSDS „—”, informacja W2 nad przełącznikiem', () => {
     const k = zbuduj({ plec: 'M', ghTherapyPoints: GR2 });
     expect(k.gh.nad).toEqual(['Kontynuacja po Zakończeniu bez nowego Włączenia (Zakończenie w wieku 9 l. 0 mies., pierwszy punkt kursu: w wieku 10 l. 0 mies.). '
-      + 'Dopisz punkt „Włączenie leczenia” w DocPro (monitor terapii), by liczyć czas leczenia, przyrost i ΔhSDS od wznowienia.']);
+      + 'Dopisz punkt „Włączenie leczenia” w „Punktach leczenia”, by liczyć czas leczenia, przyrost i ΔhSDS od wznowienia.']);
     expect(k.gh.kafelki.slice(1)).toEqual([
       { k: 'Czas leczenia', v: '—', sub: 'brak Włączenia po Zakończeniu', kolor: null },
       { k: 'Tempo wzrastania', v: '—', sub: null, kolor: null },
@@ -1431,7 +1432,8 @@ describe('P-KARTA-LECZENIE, etap 3 — stan widoku, odnośniki i karta, która s
     expect(opcje).toContain('user:m,widokGh:r&&r.widokGh,');
     expect(opcje).toContain('zakladka:at(Kl_IKONA,"Leczenie"),tlo:GdTlo}');
     expect(AUTH).toContain('ua(Kl_zakladka(ct,KlL)||"antro")}};}Kg_poOtwarciu(KlL,r);');
-    expect(AUTH).toContain('text:"\\u2197 Trend dawki / punkt GH"');
+    // 5a (E5 9): notatka z identyfikatorem punktu prowadzi do punktu w Karcie, starsza (bez id) — do „Trendu dawki”.
+    expect(AUTH).toContain('text:r&&r.ghPointId?"\\u2197 Poka\\u017C punkt leczenia":"\\u2197 Trend dawki / punkt GH"');
     expect(AUTH).not.toContain('Siatki / punkt GH');
     expect(AUTH).toContain('typeof Gr=="function"&&r.ghPointId?Gr(h,r.ghPointId):se(h,null,null,{activeTab:"leczenie",widokGh:"trend"})');
   });
@@ -2046,5 +2048,284 @@ describe('P-GH-WSKAZNIKI (etap 4c-3) — karta GH z listy roboczej otwartej wizy
     expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', G1)).not.toBeNull(); // wczytanie po budowie Karty — kontekst zostaje
     K.okno.document.dispatchEvent({ type: 'vilda:user-state-cleared', detail: {} });
     expect(K.okno.VildaKartaGh.zbuduj('pacjent-fikcyjny', G1)).toBeNull();
+  });
+});
+
+// 5a, poprawka 15 (decyzja właściciela 5A14 15, 2026-12-14; plansza 5A14; docs/clinical/ALGORITHMS.md, P-GH-DO-KARTY-5A).
+// Karta bez Gabinetu (strona otwarta osobno: karta GH bez gniazd, więc bez „Punktów leczenia”): skok z notatki („↗ Pokaż punkt
+// leczenia”) kończy się w „Analizie” — wiersz punktu w tabeli „Wskaźniki w kolejnych punktach” podświetlony na 3 s i z fokusem,
+// a punkt spoza listy albo z wcześniejszego kursu — bursztynowa linia z ikoną „i” pod przełącznikiem widoków. Prawdziwe
+// Kl_leczenie, Kg_karta, Kw_sekcja, Kg_stanSkoku i Kg_poOtwarciu z vilda_auth_ui.js; czas — zegar Vitest. Dane fikcyjne.
+describe('P-GH-DO-KARTY 5a, poprawka 15 — skok z notatki do punktu w Karcie bez Gabinetu (5A14 15)', () => {
+  // Dwa kursy: 5–7 l. (Włączenie, Kontynuacja, Zakończenie) i od 8 l. (Włączenie, Kontynuacje 9 l. i 10 l.).
+  const DWA_KURSY = [GHP('s-w1', 'start', 5, 0, 17.1, 106.0, 0.033), GHP('s-k1', 'continue', 6, 0, 19.2, 112.4, 0.033),
+    GHP('s-z1', 'end', 7, 0, 21.0, 117.9, 0.033), GHP('s-w2', 'start', 8, 0, 22.4, 120.2, 0.033),
+    GHP('s-k2', 'continue', 9, 0, 25.9, 128.1, 0.033), GHP('s-k3', 'continue', 10, 0, 29.8, 135.0, 0.033)];
+  const SKOK_BRAK = 'Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.';
+  const SKOK_WCZESNIEJSZY = 'Punkt 6 l. 0 mies. jest z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.';
+  const GABINET = { homeContext: { patientId: 'pacjent-fikcyjny' } };
+  beforeEach(() => { vi.useFakeTimers(); });
+  afterEach(() => { vi.useRealTimers(); });
+
+  /** Karta w oknie z dwoma kursami, wpięta w dokument atrapy (skok działa tylko na karcie w dokumencie). */
+  function kartaWOknie(opcjeKarty = {}, punkty = DWA_KURSY) {
+    const K = karta();
+    K.okno.setTimeout = (f, ms) => setTimeout(f, ms);
+    const k = zbuduj({ plec: 'M', ghTherapyPoints: punkty }, [], { K }, opcjeKarty);
+    K.okno.document.body.appendChild(k.r.tresc);
+    return { K, k, gh: () => kartaGh(k.r.tresc) };
+  }
+  const wiersze = (k) => k.gh.widok('analiza').querySelectorAll('.vilda-kw-tab tbody tr');
+  const wiersz = (k, id) => wiersze(k).find((tr) => tr.getAttribute('data-kw-punkt') === id) || null;
+  const podswietlone = (k) => wiersze(k).filter((tr) => tr.classList.contains('is-jump')).map((tr) => tr.getAttribute('data-kw-punkt'));
+  const linia = (k) => k.gh.el.querySelector('.vilda-kg-skok');
+
+  it('Kg_stanSkoku: punkt w tabeli — „jest”; z wcześniejszego kursu — linia z wiekiem; spoza listy — linia „nie ma już na liście”', () => {
+    const { Kg_stanSkoku, Kg_SKOK_BRAK } = karta().Skok;
+    expect(Kg_SKOK_BRAK).toBe(SKOK_BRAK);
+    const biezacy = DWA_KURSY.slice(3).map((punkt) => ({ punkt }));
+    expect(Kg_stanSkoku(DWA_KURSY, biezacy, 's-k2')).toEqual({ stan: 'jest', id: 's-k2' });
+    expect(Kg_stanSkoku(DWA_KURSY, biezacy, 's-k1')).toEqual({ stan: 'wczesniejszy', tekst: SKOK_WCZESNIEJSZY });
+    expect(Kg_stanSkoku(DWA_KURSY, biezacy, 's-z1').tekst).toBe('Punkt 7 l. 0 mies. jest z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.');
+    expect(Kg_stanSkoku(DWA_KURSY, biezacy, 's-usuniety')).toEqual({ stan: 'brak', tekst: SKOK_BRAK });
+    expect(Kg_stanSkoku([], [], 's-k2')).toEqual({ stan: 'brak', tekst: SKOK_BRAK });
+    // id liczbowe w danych i tekstowe w notatce — ten sam punkt (porównanie jak w Gabinecie: String(id))
+    const liczbowy = { ...DWA_KURSY[5], id: 42 };
+    expect(Kg_stanSkoku([liczbowy], [{ punkt: liczbowy }], '42')).toEqual({ stan: 'jest', id: '42' });
+    // wpis bez rodzaju jest „na liście”, ale tabela go nie pokazuje; Karta bez tabeli — sama „Analiza”, bez linii
+    expect(Kg_stanSkoku([...DWA_KURSY, { id: 's-bez-rodzaju', ageYears: 9 }], biezacy, 's-bez-rodzaju')).toEqual({ stan: 'bez-wiersza' });
+    expect(Kg_stanSkoku(DWA_KURSY, null, 's-k1')).toEqual({ stan: 'bez-wiersza' });
+  });
+
+  it('punkt w obecnym kursie: „Analiza”, wiersz podświetlony (is-jump) z tabindex -1 i fokusem w następnej klatce; po 3 s bez podświetlenia', () => {
+    const { K, k, gh } = kartaWOknie();
+    expect(gh().przelacznik).toEqual(['Przegląd', 'Trend dawki', 'Analiza']);
+    expect(gh().wybrany).toBe('przeglad');
+    expect(typeof k.r.pokazPunktGh).toBe('function');
+    // tabela ma tylko obecny kurs, najnowszy na górze; wiersze związane z id punktu
+    expect(wiersze(k).map((tr) => tr.getAttribute('data-kw-punkt'))).toEqual(['s-k3', 's-k2', 's-w2']);
+    expect(podswietlone(k)).toEqual([]);
+    k.r.pokazPunktGh('s-k2');
+    expect([gh().wybrany, gh().widoczne]).toEqual(['analiza', ['analiza']]);
+    expect(podswietlone(k)).toEqual(['s-k2']);
+    expect(wiersz(k, 's-k2').getAttribute('tabindex')).toBe('-1');
+    expect(wiersz(k, 's-k3').getAttribute('tabindex')).toBeNull();
+    expect(tekst(wiersz(k, 's-k2').children[0])).toBe('9 l. 0 mies.');
+    expect(linia(k)).toBeNull();
+    vi.advanceTimersByTime(16);
+    expect(K.okno.document.activeElement).toBe(wiersz(k, 's-k2'));
+    vi.advanceTimersByTime(2900); // 2916 ms od skoku — jeszcze podświetlony
+    expect(podswietlone(k)).toEqual(['s-k2']);
+    vi.advanceTimersByTime(100);
+    expect(podswietlone(k)).toEqual([]);
+    expect(wiersz(k, 's-k2').getAttribute('tabindex')).toBe('-1');
+    expect(K.okno.document.activeElement).toBe(wiersz(k, 's-k2'));
+    // zmiana widoku tabeli po 3 s rysuje wiersze od nowa — bez podświetlenia
+    k.gh.widok('analiza').querySelectorAll('.vilda-kw-widok')[1].click();
+    expect(podswietlone(k)).toEqual([]);
+    expect(bledy).toEqual([]);
+  });
+
+  it('zmiana widoku tabeli w ciągu 3 s: podświetlenie zostaje na wierszu tego samego punktu', () => {
+    const { k } = kartaWOknie();
+    k.r.pokazPunktGh('s-k2');
+    vi.advanceTimersByTime(1000);
+    k.gh.widok('analiza').querySelectorAll('.vilda-kw-widok')[2].click();
+    expect(podswietlone(k)).toEqual(['s-k2']);
+    vi.advanceTimersByTime(2000);
+    expect(podswietlone(k)).toEqual([]);
+  });
+
+  it('punktu nie ma na liście: bursztynowa linia z ikoną „i” zaraz pod przełącznikiem (rola status), „Analiza” z fokusem, bez podświetlenia', () => {
+    const { K, k, gh } = kartaWOknie();
+    k.r.pokazPunktGh('s-usuniety');
+    expect(gh().wybrany).toBe('analiza');
+    const l = linia(k);
+    expect(l).not.toBeNull();
+    // Poprawka po przeglądzie: linia jest pierwszym elementem panelu „Analiza” (panele idą zaraz po przełączniku, a ukryte
+    // nie zajmują miejsca — linia stoi pod przełącznikiem), nie osobnym elementem karty między przełącznikiem a panelami.
+    expect(l.parentNode).toBe(k.gh.widok('analiza'));
+    expect(k.gh.widok('analiza').children.indexOf(l)).toBe(0);
+    expect(k.gh.el.children.indexOf(l)).toBe(-1);
+    expect([l.tagName.toLowerCase(), l.getAttribute('role'), l.getAttribute('tabindex')]).toEqual(['p', 'status', '-1']);
+    expect(tekst(l)).toBe(''); // region statusu wstawiony pusty — tekst w następnej klatce (czytnik go ogłasza)
+    vi.advanceTimersByTime(16);
+    expect(tekst(l)).toBe(SKOK_BRAK);
+    expect(l.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+    expect(K.okno.document.activeElement).toBe(k.gh.el.querySelector('.vilda-kg-seg [data-widok="analiza"]'));
+    expect(podswietlone(k)).toEqual([]);
+    expect(bledy).toEqual([]);
+  });
+
+  it('punkt z wcześniejszego kursu: linia „Punkt 6 l. 0 mies. jest z wcześniejszego kursu leczenia…”; kolejny skok zastępuje linię', () => {
+    const { k } = kartaWOknie();
+    k.r.pokazPunktGh('s-usuniety');
+    vi.advanceTimersByTime(16);
+    k.r.pokazPunktGh('s-k1');
+    vi.advanceTimersByTime(16);
+    expect(k.gh.el.querySelectorAll('.vilda-kg-skok').map(tekst)).toEqual([SKOK_WCZESNIEJSZY]);
+    expect(wiersz(k, 's-k1')).toBeNull();
+    expect(podswietlone(k)).toEqual([]);
+    // skok do punktu z tabeli w tej samej karcie: linia poprzedniego skoku znika
+    k.r.pokazPunktGh('s-k3');
+    expect(linia(k)).toBeNull();
+    expect(podswietlone(k)).toEqual(['s-k3']);
+  });
+
+  // Poprawka po przeglądzie (5A14 15): linia należy do widoku „Analiza” — po wyborze „Przeglądu” albo „Trendu dawki” jest
+  // niewidoczna (tekst „tabela pokazuje obecny kurs” nie stoi nad wykresem obu kursów), po powrocie do „Analizy” — znowu jest.
+  // Jak linia stanu w zakładce „Punkty leczenia” w Gabinecie (5A 8), która chowa się razem z tą zakładką.
+  it('linia skoku chowa się z „Analizą”: po „Przeglądzie” i „Trendzie dawki” niewidoczna, po powrocie do „Analizy” — znowu', () => {
+    const { k, gh } = kartaWOknie();
+    const zakladka = (w) => k.gh.el.querySelector(`.vilda-kg-seg [data-widok="${w}"]`);
+    // widoczna = linia w dokumencie i żaden jej przodek w karcie nie jest ukryty
+    const widoczna = () => {
+      const l = linia(k);
+      if (!l) return false;
+      for (let w = l; w && w !== k.gh.el; w = w.parentNode) if (w.hidden) return false;
+      return true;
+    };
+    for (const [id, tekstLinii] of [['s-k1', SKOK_WCZESNIEJSZY], ['s-usuniety', SKOK_BRAK]]) {
+      k.r.pokazPunktGh(id);
+      vi.advanceTimersByTime(16);
+      expect(tekst(linia(k))).toBe(tekstLinii);
+      expect([gh().wybrany, widoczna()]).toEqual(['analiza', true]);
+      zakladka('przeglad').click();
+      expect([gh().wybrany, widoczna()]).toEqual(['przeglad', false]);
+      zakladka('trend').click();
+      expect([gh().wybrany, widoczna()]).toEqual(['trend', false]);
+      zakladka('analiza').click();
+      expect([gh().wybrany, widoczna()]).toEqual(['analiza', true]);
+      expect(tekst(linia(k))).toBe(tekstLinii);
+    }
+    expect(k.gh.el.querySelectorAll('.vilda-kg-skok')).toHaveLength(1);
+    expect(bledy).toEqual([]);
+  });
+
+  it('karta poza dokumentem (Karta zamknięta przed skokiem): skok niczego nie zmienia', () => {
+    const { k, gh } = kartaWOknie();
+    k.r.tresc.remove();
+    k.r.pokazPunktGh('s-k2');
+    expect(gh().wybrany).toBe('przeglad');
+    expect(podswietlone(k)).toEqual([]);
+  });
+
+  it('Gabinet (homeContext): karta z „Punktami leczenia” nie ma pokazPunktGh; wiersze tabeli też niosą id punktu', () => {
+    const { k } = kartaWOknie(GABINET);
+    expect(k.r.pokazPunktGh).toBeNull();
+    expect(wiersze(k).map((tr) => tr.getAttribute('data-kw-punkt'))).toEqual(['s-k3', 's-k2', 's-w2']);
+  });
+
+  it('Kg_poOtwarciu: skok z punktem → pokazPunktGh po 60 ms; bez pokazPunktGh (Gabinet) i notatka bez punktu — jak dotąd pokazGh', () => {
+    const { Kg_poOtwarciu } = (() => { const K = karta(); K.okno.setTimeout = (f, ms) => setTimeout(f, ms); return K.Skok; })();
+    const okno = { pokazPunktGh: vi.fn(), pokazGh: vi.fn() };
+    Kg_poOtwarciu(okno, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 42 });
+    vi.advanceTimersByTime(59);
+    expect(okno.pokazPunktGh).not.toHaveBeenCalled();
+    vi.advanceTimersByTime(1);
+    expect(okno.pokazPunktGh.mock.calls).toEqual([['42']]);
+    expect(okno.pokazGh).not.toHaveBeenCalled();
+    // notatka bez punktu („↗ Trend dawki / punkt GH”): „Trend dawki” jak dotąd
+    Kg_poOtwarciu(okno, { activeTab: 'leczenie', widokGh: 'trend' });
+    vi.advanceTimersByTime(60);
+    expect(okno.pokazGh.mock.calls).toEqual([['trend']]);
+    expect(okno.pokazPunktGh).toHaveBeenCalledTimes(1);
+    // Karta bez pokazPunktGh (Gabinet albo brak karty GH): dotychczasowa droga pokazGh
+    const gabinet = { pokazPunktGh: null, pokazGh: vi.fn() };
+    Kg_poOtwarciu(gabinet, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 's-k2' });
+    vi.advanceTimersByTime(60);
+    expect(gabinet.pokazGh.mock.calls).toEqual([['punkty']]);
+    // inna zakładka albo brak widoku GH — nic
+    const nic = { pokazPunktGh: vi.fn(), pokazGh: vi.fn() };
+    Kg_poOtwarciu(nic, { activeTab: 'notatki', widokGh: 'punkty', ghPointId: 's-k2' });
+    Kg_poOtwarciu(nic, { activeTab: 'leczenie', ghPointId: 's-k2' });
+    vi.advanceTimersByTime(100);
+    expect([nic.pokazPunktGh.mock.calls.length, nic.pokazGh.mock.calls.length]).toEqual([0, 0]);
+  });
+
+  // 5a, decyzja właściciela 5A18 4 (2026-12-14; plansze 5A16 i 5A18): zakładka „Leczenie” bez karty GH z „Analizą” (na liście
+  // nie ma żadnego punktu albo same uszkodzone wpisy). Punktu nie ma na liście — ta sama bursztynowa linia na górze zakładki,
+  // nad „Rozpoznaniami pacjenta”, fokus na zakładce „Leczenie”. Gabinet bez zmian.
+  describe('5A18 4 — zakładka „Leczenie” bez karty GH', () => {
+    /** Karta w oknie bez karty GH, wpięta w dokument atrapy razem z zakładką (pasek zakładek Karty). Zakładkę „Leczenie”
+        niesie tu karta leczenia otyłości — „Rozpoznania pacjenta” wymagają sejfu, którego atrapa nie ma. */
+    function bezKartyGh(punkty, opcjeKarty = {}) {
+      const K = karta();
+      K.okno.setTimeout = (f, ms) => setTimeout(f, ms);
+      const k = zbuduj({ plec: 'M', ghTherapyPoints: punkty, obesityTherapyPoints: O1 }, [], { K }, opcjeKarty);
+      expect(k, 'zakładka „Leczenie” jest').not.toBeNull();
+      const pasek = K.okno.document.createElement('div');
+      pasek.appendChild(k.r.zakladka);
+      K.okno.document.body.appendChild(pasek);
+      K.okno.document.body.appendChild(k.r.tresc);
+      return { K, k };
+    }
+    const linieZakladki = (k) => k.r.tresc.querySelectorAll('.vilda-kg-skok');
+
+    for (const [opis, punkty] of [
+      ['pusta lista (usunięty albo unieważniony jedyny punkt lub kurs, pacjent bez punktów)', []],
+      ['same uszkodzone wpisy', [null, 'uszkodzony', 7]],
+    ]) {
+      it(`${opis}: linia „nie ma już na liście” pierwszym elementem zakładki, fokus na zakładce „Leczenie”`, () => {
+        const { K, k } = bezKartyGh(punkty);
+        expect(k.gh, 'bez karty GH').toBeNull();
+        expect(typeof k.r.pokazPunktGh).toBe('function');
+        k.r.pokazPunktGh('s-usuniety');
+        const l = linieZakladki(k)[0];
+        expect(linieZakladki(k)).toHaveLength(1);
+        expect(l.parentNode).toBe(k.r.tresc);
+        expect(k.r.tresc.children.indexOf(l)).toBe(0); // nad pierwszym blokiem zakładki („Rozpoznania pacjenta”)
+        const blok = k.r.tresc.children[1];
+        expect(blok === k.karta.el || blok.querySelector('.vilda-ko-karta') === k.karta.el, 'pod linią — pierwszy blok zakładki').toBe(true);
+        expect(k.r.tresc.children.length).toBeGreaterThan(1);
+        expect([l.tagName.toLowerCase(), l.getAttribute('role'), l.getAttribute('tabindex')]).toEqual(['p', 'status', '-1']);
+        expect(tekst(l)).toBe('');
+        vi.advanceTimersByTime(16);
+        expect(tekst(l)).toBe(SKOK_BRAK);
+        expect(l.querySelector('svg').getAttribute('aria-hidden')).toBe('true');
+        expect(K.okno.document.activeElement).toBe(k.r.zakladka);
+        // kolejny skok zastępuje linię (jedna linia)
+        k.r.pokazPunktGh('s-inny');
+        vi.advanceTimersByTime(16);
+        expect(linieZakladki(k).map(tekst)).toEqual([SKOK_BRAK]);
+        expect(bledy).toEqual([]);
+      });
+    }
+
+    it('wpis z tym id jest na liście (bez rodzaju — karty GH nie ma): sama zakładka, bez linii; linia poprzedniego skoku znika', () => {
+      const { k } = bezKartyGh([{ id: 's-bez-rodzaju', ageYears: 9 }]);
+      expect(k.gh).toBeNull();
+      k.r.pokazPunktGh('s-usuniety');
+      vi.advanceTimersByTime(16);
+      expect(linieZakladki(k)).toHaveLength(1);
+      k.r.pokazPunktGh('s-bez-rodzaju');
+      expect(linieZakladki(k)).toHaveLength(0);
+      expect(bledy).toEqual([]);
+    });
+
+    it('zakładka zamknięta przed skokiem (treść poza dokumentem): skok niczego nie zmienia', () => {
+      const { K, k } = bezKartyGh([]);
+      k.r.tresc.remove();
+      k.r.pokazPunktGh('s-usuniety');
+      vi.advanceTimersByTime(16);
+      expect(linieZakladki(k)).toHaveLength(0);
+      expect(K.okno.document.activeElement).not.toBe(k.r.zakladka);
+    });
+
+    it('karta GH jest: linia jak dotąd w „Analizie” karty, nie na górze zakładki', () => {
+      const { k } = kartaWOknie();
+      k.r.pokazPunktGh('s-usuniety');
+      vi.advanceTimersByTime(16);
+      const l = linia(k);
+      expect(l.parentNode).toBe(k.gh.widok('analiza'));
+      expect(k.r.tresc.children.filter((c) => c.className === 'vilda-kg-skok')).toHaveLength(0);
+    });
+
+    it('Gabinet (homeContext): bez karty GH też bez pokazPunktGh — jak dotąd', () => {
+      const K = karta();
+      const k = zbuduj({ plec: 'M', ghTherapyPoints: [], obesityTherapyPoints: O1 }, [], { K }, GABINET);
+      expect(k.gh).toBeNull();
+      expect(k.r.pokazPunktGh).toBeNull();
+    });
   });
 });

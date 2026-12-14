@@ -25,7 +25,7 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Status.** Usunięte w Karcie 2026-12-07, PR #1220 (`agent/gh-punkty-tylko-w-wizycie`). W „Tylko odczyt” blok
   nie ma „Dodaj punkt wsteczny”, „Dodaj punkt z tej wizyty”, „Edytuj” ani notki (makieta etapu 3, plansza E4;
   `DECYZJE.zmianyPozaWizyta = false`). Kod kanału „poprawka” zostaje, nieosiągalny z interfejsu (decyzja 3 A).
-  DocPro: R-10.
+  DocPro: R-10 (od 5a, 2026-12-13, tylko do odczytu).
 
 ## R-02. Usunięcie punktu zamiast unieważnienia
 
@@ -47,7 +47,8 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   - Ślad nie ma oznaczenia osoby (R-06).
   - Status unieważnienia nie jest polem punktu na liście, tylko notatką. Wizyta z unieważnieniem
     przeniesiona do Kosza przywraca punkt (decyzja C), a notatka zostaje.
-  - Poza otwartą wizytą DocPro nadal usuwa punkty bez przyczyny (R-10).
+  - Poza otwartą wizytą DocPro usuwał punkty bez przyczyny (R-10) — od 5a (2026-12-13) DocPro niczego nie
+    usuwa.
 - **Status.** Wdrożone w Karcie i DocPro w PR kroku 3 (P-GH-UNIEWAZNIENIE), z zastrzeżeniami wyżej.
 
 ## R-03. Brak przyczyny poprawki
@@ -114,6 +115,9 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   `#btnGhContinue`, `#btnGhEnd`, `#btnGhRetro`, `.edit-gh-pt-btn`, `.delete-gh-pt-btn`). Samodzielny
   `docpro.html` poza powłoką tej bramki nie ma. Według komentarza w kodzie działa jako niezależny kalkulator.
   Nie sprawdzono, czy zmiany punktów zrobione tam trafiają do kartoteki pacjenta.
-- **Status.** Rozwiązanie przyjęte, do wykonania. Decyzja właściciela E5 3 (2026-12-12): w kroku 5a etapu 5
-  P-GH-DO-KARTY wszystkie przyciski zmian punktów w DocPro są nieaktywne, także w samodzielnym `docpro.html`; w 5b
-  moduł GH znika z DocPro. Plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5.
+- **Status.** Usunięte 2026-12-13, PR #1276 — krok 5a etapu 5 P-GH-DO-KARTY (decyzje właściciela E5 3 i 5A 10;
+  `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A). GH w DocPro jest tylko do odczytu, w powłoce i w samodzielnym
+  `docpro.html`: Włączenie, Kontynuacja, Zakończenie, Wsteczny punkt, Edytuj, Usuń i naprawa wpisów są nieaktywne
+  z dymkiem „Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.”, a ich funkcje niczego nie zmieniają. Punkty
+  zmienia się tylko w Karcie, w otwartej wizycie (R-01). W 5b moduł GH znika z DocPro. Plan:
+  `docs/GH_DO_KARTY_PLAN.md`, etap 5.

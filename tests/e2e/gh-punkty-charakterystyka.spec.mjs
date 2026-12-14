@@ -8,7 +8,10 @@ import { expect, test } from '../support/test-czas.mjs';
 // czeka na decyzję właściciela (w nazwie „stan obecny — do decyzji”). Punkty zmieniamy przyciskami monitora;
 // listę startową zasiewamy w pamięci modułu, jak inne testy GH.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH i karta GH w DocPro są tylko do odczytu; testy A–D, F i G zmieniają punkty przyciskami monitora
+// i dodają wizytę kontrolną do Terminarza z karty GH (droga cofnięcia do etapu 5b), więc biegną w trybie edycji DocPro.
+// Test E (odbiornik app.js) punktów nie zmienia przyciskami i zostaje w trybie produkcyjnym (blok niżej).
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#GhPunkty!2026t';
 
@@ -283,35 +286,41 @@ test('D: sygnały zapisu — dodanie i edycja [E (odczyt na wejściu), M, E, BC 
   expect(await punkty(page)).toBe('[]');
 });
 
-test('E: odbiornik app.js — komunikat z tabId tej karty odświeża monitor z pamięci modułu (typ bez znaczenia); z obcym, pustym albo bez tabId jest ignorowany', async ({ page }) => {
-  test.setTimeout(120_000);
-  await otworzDocPro(page);
-  await ustaw(page, 32);
-  await page.evaluate(() => window.ghActivateTab('mon'));
-  // Zmiana pamięci modułu z pominięciem monitora: w tym samym dokumencie nie ma zdarzenia storage,
-  // więc monitor jej nie widzi, dopóki nie dostanie sygnału.
-  await page.evaluate((p) => window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true }), P3);
-  expect(await punkty(page)).toBe('[]');
-  await dziennikSygnalow(page);
+// 5a: odbiornik app.js nie korzysta z przycisków zmian punktów monitora — test sprawdza tryb produkcyjny DocPro
+// (tylko do odczytu); po odświeżeniu z pamięci modułu wiersz punktu ma przycisk „Edytuj” (w trybie odczytu nieaktywny).
+test.describe('odbiornik app.js w trybie produkcyjnym DocPro (tylko do odczytu)', () => {
+  test.use({ ghDocProTrybEdycji: false });
 
-  // Komunikaty z jednego nadawcy dochodzą do odbiornika w kolejności wysłania, więc gdy przyjdzie
-  // odświeżenie po ostatnim (z własnym tabId), cztery wcześniejsze są już obsłużone.
-  const tab = await tabId(page);
-  await page.evaluate((t) => {
-    const nadawca = new BroadcastChannel('gh-therapy-sync');
-    nadawca.postMessage({ type: 'update', tabId: 'karta-obca-e2e' });
-    nadawca.postMessage({ type: 'update' });
-    nadawca.postMessage({ type: 'update', tabId: '' });
-    nadawca.postMessage({ type: 'clear' });
-    nadawca.postMessage({ type: 'clear', tabId: t });
-  }, tab);
-  // BC — wysłane przez test; jedno odświeżenie i jedno zdarzenie, mimo typu „clear” lista z modułu zostaje.
-  await sygnalyPo(page, [
-    'BC:update:"karta-obca-e2e"', 'BC:update:undefined', 'BC:update:""', 'BC:clear:undefined', 'BC:clear:tabId',
-    'R', 'E:gh:zgodne',
-  ]);
-  expect(await punkty(page)).toBe(JSON.stringify([P3]));
-  await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn[data-id="gh-e2e-p3"]')).toHaveCount(1);
+  test('E: odbiornik app.js — komunikat z tabId tej karty odświeża monitor z pamięci modułu (typ bez znaczenia); z obcym, pustym albo bez tabId jest ignorowany', async ({ page }) => {
+    test.setTimeout(120_000);
+    await otworzDocPro(page);
+    await ustaw(page, 32);
+    await page.evaluate(() => window.ghActivateTab('mon'));
+    // Zmiana pamięci modułu z pominięciem monitora: w tym samym dokumencie nie ma zdarzenia storage,
+    // więc monitor jej nie widzi, dopóki nie dostanie sygnału.
+    await page.evaluate((p) => window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', [p], { force: true }), P3);
+    expect(await punkty(page)).toBe('[]');
+    await dziennikSygnalow(page);
+
+    // Komunikaty z jednego nadawcy dochodzą do odbiornika w kolejności wysłania, więc gdy przyjdzie
+    // odświeżenie po ostatnim (z własnym tabId), cztery wcześniejsze są już obsłużone.
+    const tab = await tabId(page);
+    await page.evaluate((t) => {
+      const nadawca = new BroadcastChannel('gh-therapy-sync');
+      nadawca.postMessage({ type: 'update', tabId: 'karta-obca-e2e' });
+      nadawca.postMessage({ type: 'update' });
+      nadawca.postMessage({ type: 'update', tabId: '' });
+      nadawca.postMessage({ type: 'clear' });
+      nadawca.postMessage({ type: 'clear', tabId: t });
+    }, tab);
+    // BC — wysłane przez test; jedno odświeżenie i jedno zdarzenie, mimo typu „clear” lista z modułu zostaje.
+    await sygnalyPo(page, [
+      'BC:update:"karta-obca-e2e"', 'BC:update:undefined', 'BC:update:""', 'BC:clear:undefined', 'BC:clear:tabId',
+      'R', 'E:gh:zgodne',
+    ]);
+    expect(await punkty(page)).toBe(JSON.stringify([P3]));
+    await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn[data-id="gh-e2e-p3"]')).toHaveCount(1);
+  });
 });
 
 // ---- Wizyta kontrolna z karty GH/IGF-1 → Terminarz: powiązanie z punktem przez ghPointId ----

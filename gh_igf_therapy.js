@@ -489,6 +489,123 @@
     // dzieli go sejf (opis nad blokiem Terminarza).
     return V.savePatientNote(terminarz().wpis(patientId, dueDateISO, dueTime, durationMin, v, _tzFmtNaPodanie(v)));
   }
+  /* P-GH-DO-KARTY 5a (decyzje właściciela E5 3–4, 2026-12-12; makieta E5-5, E5-10): leczenie GH prowadzi się w Karcie
+     pacjenta, a karta GH w DocPro jest podglądem. Belka nad zakładkami z „Otwórz Kartę pacjenta” (Karta bieżącego pacjenta na
+     „Punktach leczenia”); „Dodaj wizytę kontrolną do Terminarza” nieaktywne z dymkiem — wpis kontrolny powstaje w Karcie
+     („Wydanie leku” › „Zaplanuj kontrolę”), z dowiązaniem punktu. Kalkulator dalej liczy i kopiuje zalecenia. Przyciski zmian
+     punktów blokuje monitor (gh_therapy_monitor.js, ghTylkoOdczyt). W powłoce aplikacji i w samodzielnym docpro.html. Cofnięcie
+     5a: GH_TYLKO_ODCZYT = false (i ghTylkoOdczyt w monitorze). */
+  var GH_TYLKO_ODCZYT = true;
+  var GH_ODCZYT_TERMINARZ = 'Wizytę kontrolną dodasz w Karcie pacjenta: „Wydanie leku” › „Zaplanuj kontrolę”.';
+  function ghOdczytPacjent() {
+    try { var s = window.sessionStorage.getItem('vildaCurrentPatientId'); if (s) return s; } catch (_) { /* brak */ }
+    try { if (typeof window._vildaCurrentPatientId === 'string' && window._vildaCurrentPatientId) return window._vildaCurrentPatientId; } catch (_) { /* brak */ }
+    return null;
+  }
+  // Klik nieaktywnego przycisku Terminarza pokazuje albo chowa dymek; true — działanie przycisku się nie wykonuje.
+  function ghOdczytDymek(btn) {
+    if (!GH_TYLKO_ODCZYT) return false;
+    var wrap = btn && btn.parentNode;
+    if (wrap && wrap.classList && wrap.classList.contains('gh-odczyt-wrap')) {
+      var otwarty = wrap.classList.contains('is-tip-open');
+      wrap.classList.remove('is-tip-closed');
+      wrap.classList.toggle('is-tip-open', !otwarty);
+    }
+    return true;
+  }
+  function ghOdczytOdswiez(card) {
+    if (!GH_TYLKO_ODCZYT || !card) return;
+    var belka = card.querySelector('#ghTylkoOdczyt'), otworz = card.querySelector('#ghTylkoOdczytKarta');
+    if (belka && belka.hidden) belka.hidden = false;
+    if (otworz) { var bez = !ghOdczytPacjent(); if (otworz.hidden !== bez) otworz.hidden = bez; }
+    ['tzAdd90', 'tzAdd180', 'tzAddManual'].forEach(function (id) {
+      var btn = card.querySelector('#' + id);
+      if (!btn) return;
+      var wrap = btn.parentNode;
+      if (!wrap.classList || !wrap.classList.contains('gh-odczyt-wrap')) {
+        wrap = document.createElement('span');
+        wrap.className = 'gh-odczyt-wrap';
+        btn.parentNode.insertBefore(wrap, btn);
+        wrap.appendChild(btn);
+        var tip = document.createElement('span');
+        tip.className = 'gh-odczyt-tip';
+        tip.id = 'ghOdczytTip-' + id;
+        tip.setAttribute('role', 'tooltip');
+        tip.textContent = GH_ODCZYT_TERMINARZ;
+        wrap.appendChild(tip);
+      }
+      // Strażnik wizyty DocPro (podgląd wizyty) przy zwolnieniu blokady przywraca aria-disabled sprzed niej — stąd
+      // ponowne ustawienie po każdej zmianie wizyty.
+      if (btn.getAttribute('aria-disabled') !== 'true') btn.setAttribute('aria-disabled', 'true');
+      if (btn.getAttribute('aria-describedby') !== 'ghOdczytTip-' + id) btn.setAttribute('aria-describedby', 'ghOdczytTip-' + id);
+    });
+  }
+  // „Otwórz Kartę pacjenta”: w powłoce — Karta na Starcie (sekcja Leczenie) i zakładka „Punkty leczenia” (ramki z
+  // VildaPatientTreatment.showGhPoints, wywołanie w pamięci, bez sessionStorage); samodzielny docpro.html — Karta w oknie.
+  function ghOdczytOtworzKarte() {
+    var pid = ghOdczytPacjent();
+    if (!pid) return;
+    var shell = null;
+    try { if (window.VildaShell && typeof window.VildaShell.openPatientCardInStart === 'function') shell = window.VildaShell; } catch (_) { shell = null; }
+    try {
+      if (!shell && window.parent && window.parent !== window && window.parent.VildaShell
+        && typeof window.parent.VildaShell.openPatientCardInStart === 'function') shell = window.parent.VildaShell;
+    } catch (_) { shell = null; }
+    if (shell) {
+      var okna = [];
+      try {
+        var top = window.top;
+        okna.push(top);
+        for (var k = 0; k < top.frames.length; k += 1) okna.push(top.frames[k]);
+      } catch (_) { /* inna domena — pomijamy */ }
+      okna.forEach(function (o) {
+        try { var api = o && o.VildaPatientTreatment; if (api && typeof api.showGhPoints === 'function') api.showGhPoints(pid); } catch (_) { /* ramka bez modułu */ }
+      });
+      shell.openPatientCardInStart(pid, { activeTab: 'treatment' });
+      return;
+    }
+    var session = window.VildaSession;
+    var ready = session && typeof session.ensureAuthLoaded === 'function' ? session.ensureAuthLoaded() : null;
+    Promise.resolve(ready).then(function () {
+      var ui = window.VildaAuthUI;
+      if (ui && typeof ui.showPatientCard === 'function') ui.showPatientCard(pid, null, null, { activeTab: 'leczenie', widokGh: 'punkty' });
+    }).catch(function (error) { logGhIgfWarn('Nie udało się otworzyć Karty pacjenta z karty GH', error); });
+  }
+  function ghOdczytPodlacz(card) {
+    if (!GH_TYLKO_ODCZYT) {
+      var b = card.querySelector('#ghTylkoOdczyt');
+      if (b) b.hidden = true;
+      return;
+    }
+    var otworz = card.querySelector('#ghTylkoOdczytKarta');
+    if (otworz) otworz.addEventListener('click', ghOdczytOtworzKarte);
+    ghOdczytOdswiez(card);
+    var odswiez = function () { ghOdczytOdswiez(card); };
+    ['vilda:patient-loaded', 'vilda:session-changed', 'vilda:home-encounter-changed', 'vilda:user-state-cleared',
+      'vilda:main-session-restored', 'vilda:docpro-state-ready'].forEach(function (type) {
+      document.addEventListener(type, odswiez);
+    });
+    window.addEventListener('storage', function (event) {
+      if (event.key === 'vildaCurrentPatientId' || event.key === null) odswiez();
+    });
+    try {
+      new MutationObserver(odswiez).observe(document.documentElement, { attributes: true, attributeFilter: ['data-docpro-visit-mode'] });
+    } catch (_) { /* bez obserwatora */ }
+    document.addEventListener('keydown', function (ev) {
+      if (ev.key !== 'Escape') return;
+      var wrap = ev.target && ev.target.closest ? ev.target.closest('.gh-odczyt-wrap') : null;
+      if (!wrap) return;
+      wrap.classList.remove('is-tip-open');
+      wrap.classList.add('is-tip-closed');
+    });
+    card.addEventListener('focusout', function (ev) {
+      var wrap = ev.target && ev.target.closest ? ev.target.closest('.gh-odczyt-wrap') : null;
+      if (wrap && !wrap.contains(ev.relatedTarget)) wrap.classList.remove('is-tip-open', 'is-tip-closed');
+    });
+    card.addEventListener('mouseleave', function () {
+      card.querySelectorAll('.gh-odczyt-wrap.is-tip-closed').forEach(function (w) { w.classList.remove('is-tip-closed'); });
+    });
+  }
   function _tzToast(msg){
     // P-DYMKI: dymek przez jeden moduł (vilda_dymek.js); położenie względem docka i strzałki daje klasa .vilda-dymek,
     // nie style inline.
@@ -1042,7 +1159,26 @@
         #ghIgfTherapyCard button.gh-dawka-btn--glowny{background:#00838d!important;color:#fff!important;border:none!important}
         #ghIgfTherapyCard button.gh-dawka-btn--drugi{background:#fff!important;color:#00838d!important;border:1px solid #00838d!important}
         @media(max-width:560px){ #ghIgfTherapyCard button.gh-tab{font-size:.8rem!important;padding:9px 5px!important} }
+        /* P-GH-DO-KARTY 5a (makieta E5-5, E5-10): belka „tylko do odczytu” nad zakładkami i wpis kontrolny nieaktywny z dymkiem. */
+        #ghIgfTherapyCard .gh-odczyt-belka{display:flex;align-items:center;flex-wrap:wrap;gap:10px 16px;margin:14px 0 0}
+        #ghIgfTherapyCard .gh-odczyt-tekst{flex:1 1 320px;margin:0}
+        #ghIgfTherapyCard .gh-odczyt-kropka{display:none}
+        #ghIgfTherapyCard .gh-odczyt-wrap{position:relative;display:flex;flex-direction:column}
+        #ghIgfTherapyCard .gh-odczyt-wrap>button[aria-disabled="true"]{opacity:.5!important;cursor:default!important}
+        #ghIgfTherapyCard .gh-odczyt-tip{position:absolute;z-index:30;top:calc(100% + 8px);left:0;right:0;box-sizing:border-box;padding:8px 12px;border-radius:8px;background:#14393d;color:#fff;box-shadow:0 6px 18px rgba(20,57,61,.2);font-size:14px;font-weight:400;line-height:1.45;text-align:left;visibility:hidden;opacity:0;pointer-events:none}
+        #ghIgfTherapyCard .gh-odczyt-wrap:is(:hover,:focus-within,.is-tip-open):not(.is-tip-closed)>.gh-odczyt-tip{visibility:visible;opacity:1}
+        @media(max-width:560px){
+          #ghIgfTherapyCard .gh-odczyt-dalej{display:none}
+          #ghIgfTherapyCard .gh-odczyt-kropka{display:inline}
+          #ghIgfTherapyCard .gh-odczyt-belka>button{flex:1 1 100%}
+        }
       </style>
+      <!-- P-GH-DO-KARTY 5a (decyzje właściciela E5 3–4, 2026-12-12): leczenie GH prowadzi się w Karcie pacjenta; tu podgląd.
+           Przycisk — tylko przy bieżącym pacjencie (ghOdczytOdswiez). -->
+      <div id="ghTylkoOdczyt" class="gh-dawka-panel gh-dawka-panel--info gh-odczyt-belka" role="note">
+        <p class="gh-odczyt-tekst">Leczenie hormonem wzrostu prowadzisz w Karcie pacjenta. Tu dane są tylko do odczytu<span class="gh-odczyt-dalej"> — punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie, w otwartej wizycie.</span><span class="gh-odczyt-kropka">.</span></p>
+        <button type="button" id="ghTylkoOdczytKarta" class="gh-dawka-btn gh-dawka-btn--glowny" hidden>Otwórz Kartę pacjenta</button>
+      </div>
       <div class="gh-tabs" role="tablist">
         <button type="button" id="ghTabRecBtn" class="gh-tab on" role="tab" aria-selected="true">💊 Leczenie</button>
         <button type="button" id="ghTabMonBtn" class="gh-tab" role="tab" aria-selected="false">📈 Monitorowanie <span id="ghTabMonCount" class="gh-tab-n">0</span></button>
@@ -1456,11 +1592,12 @@
 
     // ── Integracja z Terminarzem (Etap 1): 3 przyciski „Dodaj do Terminarza" ──
     var tzAdd90 = card.querySelector('#tzAdd90');
-    if (tzAdd90) tzAdd90.addEventListener('click', function(){ _tzOpenVisitModal(_tzControlDateForDays(90)); });
+    if (tzAdd90) tzAdd90.addEventListener('click', function(){ if (ghOdczytDymek(this)) return; _tzOpenVisitModal(_tzControlDateForDays(90)); });
     var tzAdd180 = card.querySelector('#tzAdd180');
-    if (tzAdd180) tzAdd180.addEventListener('click', function(){ _tzOpenVisitModal(_tzControlDateForDays(180)); });
+    if (tzAdd180) tzAdd180.addEventListener('click', function(){ if (ghOdczytDymek(this)) return; _tzOpenVisitModal(_tzControlDateForDays(180)); });
     var tzAddManualBtn = card.querySelector('#tzAddManual');
     if (tzAddManualBtn) tzAddManualBtn.addEventListener('click', function(){
+      if (ghOdczytDymek(this)) return;
       try {
         var ctrlInput = document.getElementById('manualControlDate');
         if (!ctrlInput || !ctrlInput.value) { _tzToast('Najpierw wybierz datę kontroli.'); return; }
@@ -1478,6 +1615,8 @@
       syncManualTz();
       try { new MutationObserver(syncManualTz).observe(copyManualMirror, { attributes: true, attributeFilter: ['style'] }); } catch (_) {}
     }
+    /* P-GH-DO-KARTY 5a */
+    try { ghOdczytPodlacz(card); } catch (error) { logGhIgfWarn('Nie udało się ustawić trybu tylko do odczytu karty GH', error); }
     {
       // P-GH-DAWKA-PODAWANA: przyciski w komunikacie o wstrzykiwaczu („zmień preparat” / „zostaw”).
       const penNote = document.getElementById('therPenNote');

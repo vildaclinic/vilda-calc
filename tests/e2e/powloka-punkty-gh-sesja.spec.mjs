@@ -7,7 +7,9 @@ import { expect, test } from '../support/test-czas.mjs';
 // B — wizyta w panelu bez monitora (Kalkulator klirensu) nie kasuje listy;
 // C — punkt dodany, gdy mostek na Start jest chwilowo wstrzymany, przeżywa przejścia.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (P-GH-DO-KARTY, E5 3): punkty przygotowuje monitor GH w DocPro (ghAddTherapyPoint), od 5a tylko do odczytu —
+// DocPro w trybie edycji (droga cofnięcia 5a do etapu 5b); testy sprawdzają sesję i przejścia paneli, nie DocPro.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const HASLO = 'E2e#PowlokaPunktyGh!26';
 const PO_PRZEJSCIU_MS = 2600; // panel docelowy odtwarza wspólny stan i sesję główną po przełączeniu

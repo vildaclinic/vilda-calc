@@ -2,6 +2,7 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { loadBrowserScript } from './load-browser-script.mjs';
+import { KOTWICA_TYLKO_ODCZYT, monitorWTrybieEdycji } from './gh-docpro-tryb.mjs';
 
 // P-GH-PUNKTY-TESTY. Wspólna atrapa przeglądarki dla PRAWDZIWEGO monitora punktów terapii GH
 // (gh_therapy_monitor.js) w testach jednostkowych, przed przeniesieniem reguł punktów do wspólnego API.
@@ -149,7 +150,15 @@ const PRZYCISKI_TYPU = { start: 'btnGhStart', continue: 'btnGhContinue', end: 'b
 const PARAMETRY_MONITORA = ['window', 'globalThis', 'self', 'document', 'sessionStorage', 'localStorage', 'location',
   'setTimeout', 'clearTimeout', 'CustomEvent', 'Event', 'BroadcastChannel', 'getComputedStyle', 'indexedDB',
   'MutationObserver', 'calcPercentileStats', 'vildaMpSdsStats', 'Date', 'Math'];
-let monitorSkompilowany = null;
+// P-GH-DO-KARTY 5a (decyzje właściciela E5 1–16 i 5A 1–12): w produkcji monitor DocPro jest tylko do odczytu —
+// ghTylkoOdczyt() zwraca true, a funkcje zmian punktów nic nie robią. Ich logika zostaje do etapu 5b jako droga
+// cofnięcia 5a (ghTylkoOdczyt() → false), więc atrapa domyślnie kompiluje monitor w TRYBIE EDYCJI (stan po cofnięciu
+// 5a) i dotychczasowe testy dalej sprawdzają tę logikę. Tryb produkcyjny 5a — opcja `tylkoOdczyt: true`
+// (tests/unit/gh-docpro-tylko-odczyt.test.mjs). Kotwica musi wystąpić w monitorze dokładnie raz: inaczej zamiana
+// po cichu by nie zadziałała i testy edycji sprawdzałyby tryb tylko do odczytu (albo odwrotnie).
+// Kotwica i zamiana — wspólne z E2E (tests/support/gh-docpro-tryb.mjs).
+export { KOTWICA_TYLKO_ODCZYT, monitorWTrybieEdycji } from './gh-docpro-tryb.mjs';
+const monitorySkompilowane = new Map();
 function kompiluj(tekst) {
   return new Function(...PARAMETRY_MONITORA, tekst);
 }
@@ -599,6 +608,8 @@ export function utworzAtrapeMonitoraGh(opcje = {}) {
     krokZegara = ZEGAR_KROK,
     nakladkaUsuwania = true,
     zrodla = {},
+    // 5a: false — monitor w trybie edycji (stan po cofnięciu 5a); true — jak w produkcji (tylko do odczytu).
+    tylkoOdczyt = false,
   } = opcje;
 
   const dziennik = [];
@@ -771,8 +782,17 @@ export function utworzAtrapeMonitoraGh(opcje = {}) {
   // vilda_gh_programy_dane.js jak na docpro.html (dawki odniesienia odcinków; monitor bierze z odcinków tylko ghSegmentByDrug).
   if (metryki) for (const plik of ['vilda_tempo_wzrastania.js', 'vilda_gh_programy_dane.js', 'gh_therapy_segments.js', 'vilda_gh_response_b64.js']) wykonaj(plik);
   let monitor;
-  if (typeof zrodla['gh_therapy_monitor.js'] === 'string') monitor = kompiluj(zrodla['gh_therapy_monitor.js']);
-  else monitor = monitorSkompilowany || (monitorSkompilowany = kompiluj(zrodlo('gh_therapy_monitor.js')));
+  // Tekst monitora z `zrodla` (np. monitor po replace) dostaje ten sam tryb, o ile ma kotwicę 5a; monitor sprzed 5a
+  // (MONITOR_PRZED_API i inne zamrożone wersje) nie ma ghTylkoOdczyt() i zostaje bez zmian.
+  const trybMonitora = (tekst) => (!tylkoOdczyt && tekst.includes(KOTWICA_TYLKO_ODCZYT) ? monitorWTrybieEdycji(tekst) : tekst);
+  if (typeof zrodla['gh_therapy_monitor.js'] === 'string') monitor = kompiluj(trybMonitora(zrodla['gh_therapy_monitor.js']));
+  else {
+    if (!monitorySkompilowane.has(tylkoOdczyt)) {
+      const tekst = zrodlo('gh_therapy_monitor.js');
+      monitorySkompilowane.set(tylkoOdczyt, kompiluj(tylkoOdczyt ? tekst : monitorWTrybieEdycji(tekst)));
+    }
+    monitor = monitorySkompilowane.get(tylkoOdczyt);
+  }
   // `opcje.calcPercentileStats` / `opcje.vildaMpSdsStats` (P-WIEK-POMIARU-2): rdzeń centyli dla hSDS punktów
   // (np. funkcje wycięte z app.js). Bez nich — jak dotąd — monitor nie liczy hSDS.
   monitor(win, win, win, dok, sesja, lokalny, win.location, win.setTimeout, win.clearTimeout, ZdarzenieWlasne,

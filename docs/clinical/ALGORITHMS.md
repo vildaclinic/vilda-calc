@@ -12709,6 +12709,12 @@ Klasyfikacja: refaktoryzacja (AGENTS.md § 2).
 
 - Wersje: `vilda_advanced_growth.js` `?v=37` → `?v=38`; `SW_VERSION` 1.0.884.
 
+- *Dopisek (2026-12-14, P-GH-DO-KARTY-5A, poprawka D):* mostek (`ghReczny`) porównuje dziś wzrost i masę z tolerancją
+  0,11 cm i 0,11 kg, bez zapasu zmiennoprzecinkowego (ta sama reguła w P-GH-NOWY-POMIAR). Wyjątek od „Wiersz ręczny zostaje
+  zapisem lekarza”: po udanym zapisie punktu GH, który Karta pacjenta otworzyła przyciskiem „Dodaj punkt GH w Karcie
+  pacjenta” przy tym wierszu, z pomiarem okna bez zmian, wiersz ręczny znika, a w jego miejscu jest wiersz punktu (warunki —
+  P-GH-DO-KARTY-5A, „Poprawka D” i „Poprawka D — po przeglądzie”).
+
 - *Strażnik:* `tests/e2e/gh-punkt-a-reczny-wiersz.spec.mjs` (nowy, 3): (1) identyczny punkt terapii — z różnicą zaokrąglenia 140,0 wobec 139,9 — nie dubluje wiersza ręcznego ani od razu, ani po zapisie i „Odtwórz zapis"; (2) punkt z innej wizyty nadal dochodzi obok wiersza ręcznego; (3) inny pomiar w tym samym wieku to osobny punkt. **Zmierzone czerwone** na kodzie sprzed poprawki: **2 z 3** (pierwszy i drugi — w drugim dublował się punkt z tej samej wizyty), trzeci to kontrola prawdziwa po obu stronach.
 
 ### GROWTH-HV-UI9 — okres w wierszu tempa: „ostatnich 1 lat" (SW 1.0.881, 2026-09-10, zgłoszenie właściciela)
@@ -23860,6 +23866,11 @@ pole dawki jest puste na starcie panelu.
   spożycia), mostek pokazuje wiersz punktu GH, nad listą potwierdzenie „✓ Zapisano punkt leczenia GH: …”;
 - wiersze punktów GH: etykieta „Punkt leczenia GH · rodzaj · poprawki w DocPro”. Edycja i usuwanie punktu zostają
   w monitorze DocPro.
+
+*Dopisek (2026-12-14, P-GH-DO-KARTY-5A):* od 5a panel się nie otwiera (5A 11, kod zostaje do 5b). Zamianę wiersza ręcznego
+na wiersz punktu po zapisie robi teraz Karta pacjenta dla punktu otwartego przyciskiem „Dodaj punkt GH w Karcie pacjenta”
+(poprawka D, 5A13 4–11), tymi samymi funkcjami karty, z węższymi warunkami: wiersz zostaje przy każdej zmianie pomiaru
+w oknie (także wieku kostnego) i przy włączonej strzałce na wykresie.
 
 **Reguła zapisu.** Wyłącznie `VildaGhPunkty`, kolejno jak punkt wsteczny w monitorze (`ghAddRetroPoint`): `gotowe({dawka:
 true})` → `wczytaj` → odmowa przy uszkodzonych wpisach → `sprawdzRodzaj` → `polaZPodawanej(…, 'wsteczny')` z polami
@@ -36423,6 +36434,10 @@ widzi lekarz: zapisany cel wraca z rekordu przy „Odtwórz zapis”; nowa wizyt
 | index: Celina z celem → „Wczytaj” → „Nowy pomiar”; F5; potem „Odtwórz zapis” | nowa wizyta bez masy i bez celu, także po F5; „Odtwórz zapis” przywraca 62 | pada (cel przechodzi na nową wizytę) |
 | docpro: Beata zapisana; niezapisana Celina z celem 62 → skok z notatki do punktu GH Beaty → F5 → „Zapisz” | Beata bez celu po skoku i po F5; rekord Beaty bez `customGoalKg` | przechodzi (cel nie był zapisywany) — strażnik |
 
+*Uwaga 2026-12-14 (etap 5a, P-GH-DO-KARTY).* Skok z notatki do punktu GH nie wczytuje już pacjenta do DocPro — otwiera
+Kartę pacjenta. Przypadek docpro wczytuje Beatę bez „Wyczyść” autouzupełnianiem nazwiska; dawną drogę skoku sprawdza nowy
+przypadek ze skokiem z Karty do leczenia otyłości („Włączenie w DocPro →”). Szczegóły i ablacja: wpis etapu 5a.
+
 Mutanty (każdy łamie co najmniej jeden scenariusz): bez zapisu w `collectUserData`; bez odtworzenia w
 `restoreLoadedState`; wczytanie przywracające cel z rekordu zamiast zaczynać bez celu; bez usuwania pola z autozapisu
 przy resecie tożsamości; bez czyszczenia pola w „Wyczyść”; bez zdarzenia `input` po „Odtwórz zapis”; bez zerowania wyboru
@@ -36995,6 +37010,13 @@ niezapisana).**
 
 **Walidacja.** `tests/e2e/sesja-bez-cudzych-danych.spec.mjs` (3 scenariusze z tabeli). Ablacja trzech zmian i mutant
 kontroli jak wyżej. `npm test` i pełny zestaw e2e (desktop) — wyniki w PR.
+
+*Uwaga 2026-12-14 (etap 5a, P-GH-DO-KARTY).* Skok z notatki do punktu GH nie wczytuje już pacjenta — otwiera
+Kartę pacjenta, więc przypadek docpro wczytuje Beatę bez „Wyczyść” autouzupełnianiem nazwiska. Drogę dawnego skoku
+(wpis „vilda:gh-jump”, strażnik niezapisanych zmian, `applyLoadedData` + `vilda:patient-loaded`) ma w DocPro już tylko
+skok z Karty do leczenia otyłości — sprawdza ją nowy przypadek („Włączenie w DocPro →”). Zdanie o ablacji wyżej opisuje
+stan z 2026-09-30: dziś ablacja samych trzech zmian nie przepuszcza wieku i masy Celiny, bo scalanie sesji pomija pola,
+które strona ma w formularzu (`MAIN_SESSION_DOM_FIELDS`). Wynik ablacji na `audyt` i na 5a — wpis etapu 5a.
 
 **Wersje.** `vilda_data_import_export.js` 90 → 91 (index, docpro, kalkulator-klirens, `EXPECTED_BROWSER_SCRIPTS`; 90 wydał
 P-POWLOKA-ID, #491), precache (append-only), `SW_VERSION` 1.1.120 → 1.1.121 (+ pin; 1.1.119 wydał #493 P-TOZSAMOSC-RAMEK, 1.1.120 #490 P-GH-ZRODLO), fixture wersji.
@@ -49571,7 +49593,11 @@ listy.
   Wyjątek — stary pomiar punktu jest prawdziwym pomiarem: jest na liście „Wybierz z historii pomiarów” (`wierszeHistorii`:
   pomiar zapisanej wizyty pacjenta albo wiersz karty zaawansowanej najnowszej wizyty) albo — kanał „wizyta” — jest pomiarem
   otwartej wizyty (wartość z formularza; pomiar zapisanego wiersza otwartej wizyty się nie liczy — zastępuje go wartość
-  z formularza, a wiersze karty tej wizyty liczą się jak inne; wiersz listy scalony z identycznym pomiarem innej wizyty —
+  z formularza, a wiersze karty tej wizyty liczą się jak inne [od 2026-12-14, poprawka E w P-GH-DO-KARTY-5A (5A13 12):
+  przy gotowym formularzu otwartej wizyty zapisane wiersze karty tej wizyty — w nowej wizycie także wizyty źródłowej —
+  zastępuje bieżąca karta „Zaawansowane obliczenia wzrostowe” na Starcie; prawdziwym pomiarem jest wtedy wiersz karty taki,
+  jaki jest teraz na Starcie: poprawiony — z nową wartością, usunięty — żaden; bez gotowego formularza i w kanale
+  „poprawka” — jak wyżej]; wiersz listy scalony z identycznym pomiarem innej wizyty —
   `wierszeHistorii` łączy powtórzenia — liczy się, bo pomijany jest tylko wiersz, którego WSZYSTKIE źródła to zapisany
   pomiar otwartej wizyty, `zrodla`); wtedy wiersze zostają bez zmian — w kanale „wizyta” wiersz tabeli spożycia
   oznaczony przez aplikację jako lustro tego punktu (`data-gh-id`) traci przy usunięciu punktu albo zmianie jego pomiaru
@@ -49594,7 +49620,13 @@ listy.
   o wzroście LUB masie różnym o więcej niż 0,05 — odmowa z polami wiek (lata, miesiące), wzrost, masa. Zgodność ±0,05 =
   ten sam pomiar (bez odmowy). Źródła: (a) lista historii (`wierszeHistorii` zapisanych wizyt pacjenta) — w kanale „wizyta”
   bez pomiaru zapisanego wiersza otwartej wizyty (jego wiersze karty zostają, a wiersz listy scalony z identycznym pomiarem
-  innej wizyty — także), zamiast niego pomiar z formularza otwartej wizyty; (b) pozostałe wiersze
+  innej wizyty — także), zamiast niego pomiar z formularza otwartej wizyty [od 2026-12-14, poprawka E w P-GH-DO-KARTY-5A
+  (5A13 12): przy gotowym formularzu otwartej wizyty zapisane wiersze karty tej wizyty — w nowej wizycie także wizyty
+  źródłowej — nie zostają; zastępują je wiersze bieżącej karty „Zaawansowane obliczenia wzrostowe” na Starcie (bez wierszy
+  punktów GH i bez wieku), które są kandydatami jak lista historii — bez pominięcia kopii edytowanego punktu (wiersz karty
+  równy jego staremu pomiarowi czyni ten pomiar prawdziwym); wiersz listy jest pomijany tylko wtedy, gdy KAŻDE jego źródło
+  jest zastąpione, więc scalony z pomiarem innej wizyty zostaje; wiersze karty innej wizyty zostają; bez gotowego
+  formularza i w kanale „poprawka” — jak wyżej]; (b) pozostałe wiersze
   `intake.history` i `growthBasic.data.measurements` najnowszej wizyty (kanał „wizyta”: dane okna Startu — tabele spożycia
   i podstawowego wzrastania, `window.intakeHistory`, `window.basicGrowthData.measurements`), z pominięciem kopii edytowanego punktu (gdy jego stary
   pomiar nie jest prawdziwym pomiarem — wtedy przechodzą razem z nim). Kanał „poprawka”: kontekst z wizyt odczytanych
@@ -49693,6 +49725,10 @@ historia wizyty (`intake.history`, `growthBasic`) z tymi pomiarami i kopiami pun
 | K10′ | kanał „wizyta”, nowa wizyta 13;5 z formularzem 161,2/48,3, zapisana wizyta 13;5 160,4/47,6: wsteczny 13;5 161/47,6, potem wybór „03.12.2026 · 13 l. 5 mies. · 160,4 cm · 47,6 kg” z historii | „W tym miesiącu wieku są już różne pomiary: 160,4 cm, 47,6 kg oraz 161,2 cm, 48,3 kg. Zmień wiek.” w obu próbach; 11;9 — zapis |
 | L7 | edycja K 12;3 (149/38) na 13;5, 160,4/47,6 (= pomiar najnowszej wizyty; oba kanały) | stara kopia 12;3 znika z `intake.history` i `growthBasic`; w `growthBasic.data.measurements` brak wiersza 13;5 (pomiar wizyty jest w polach bieżących) — bez dubla |
 | L8 | kanał „wizyta”: punkt K 13;5 = pomiar wcześniejszej wizyty (160,4/47,6), nowa wizyta 13;5 z tym samym pomiarem już zapisana przez aktora (inna zmiana punktu), pomiar w formularzu zmieniony na 160,9; usunięcie punktu | pasek bez zdania o kopii (pomiar wcześniejszej wizyty, scalony na liście z zapisanym pomiarem otwartej wizyty, jest prawdziwym pomiarem); wiersz 13;5 160,4/47,6 zostaje w tabeli „Podstawowe wzrastanie” i w `growthBasic` zapisanej wizyty |
+| K11 (poprawka E, 2026-12-14) | kanał „wizyta”, wizyta edytowana i nowa; inna fikstura (Fikcyjna Zofia, `gh-punkt-z-wiersza`): punkty W 8;0, K 8;6, zapisany wiersz karty 9;0 128,6/29,1 z kopią w tabeli spożycia powiązaną z wierszem; masa w wierszu poprawiona na Starcie na 20 („Zastosuj dane”); wsteczny K 9;0 128,6/20, potem 128,6/25 | 128,6/20 — zapis (przed poprawką E: „W wieku 9 l. 0 mies. pacjent ma już dwa różne pomiary: 128,6 cm, 29,1 kg oraz 128,6 cm, 20,0 kg. Zmień wiek.”); 128,6/25 — „W wieku 9 l. 0 mies. pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.” |
+| K12 (poprawka E) | jak K11, wiersz 9;0 usunięty z karty Startu razem z kopią | wiersz nie blokuje: wsteczny 9;0 128,6/25 — zapis |
+| K13 (poprawka E — ograniczenie, do decyzji właściciela) | lista i najnowsza wizyta tej tabeli, kanał „wizyta” (nowa i edytowana wizyta): wiersz karty 9;0 135/29,9 poprawiony na Starcie na 31,0 („Zastosuj dane”) — kopie wiersza w tabeli spożycia i w „Podstawowym wzrastaniu” (wczytane z zapisanej wizyty, niepowiązane z wierszem karty) zostają 29,9; wsteczny 9;0 135/30,5, 135/31,0 albo 135/29,9 | każda wartość: „W wieku 9 l. 0 mies. pacjent ma już dwa różne pomiary: 135,0 cm, 29,9 kg oraz 135,0 cm, 31,0 kg. Zmień wiek.” (przed poprawką E: 135/29,9 — zapis; 135/30,5 i 135/31,0 — „W wieku 9 l. 0 mies. pacjent ma już pomiar 135,0 cm, 29,9 kg. Wybierz go z historii pomiarów albo zmień wiek.”) |
+| L9 (poprawka E) | jak K11 (wiersz 9;0 poprawiony na Starcie 29,1 → 20): punkt K 9;0 128,6/29,1 albo K 9;0 128,6/20 — usunięcie | 128,6/29,1 nie jest już prawdziwym pomiarem — jego kopie w danych okna Startu znikają razem z punktem (przed poprawką E zostawały: zapisany wiersz karty 29,1); 128,6/20 jest prawdziwym pomiarem (wiersz bieżącej karty) — kopie zostają |
 
 **Znane ograniczenia (do akceptacji przy PR).** (1) **Kopie pomiaru punktu (lustra) — rozstrzygnięte decyzją 10 A
 (2026-12-04, reguła wyżej):** Karta poprawia kopię w tym samym zapisie w obu kanałach (dotąd zmiana wieku, wzrostu albo masy
@@ -50650,7 +50686,7 @@ z DocPro: pierwszy wpis to Kontynuacja, potem Włączenie i wcześniejsze punkty
 | pacjent bez punktów | opis „Pierwszy punkt kursu to „Włączenie leczenia” z pomiarem tej wizyty.”, jeden przycisk „Włącz leczenie z tej wizyty” | opis „Pierwszy punkt kursu z pomiarem tej wizyty: „Włączenie leczenia” albo — gdy pacjent był już leczony wcześniej — „Kontynuacja leczenia”.”; pod nim „Włącz leczenie z tej wizyty” i drugorzędny „Kontynuuj leczenie z tej wizyty” (ten sam stan i powód w dymku; telefon — jeden pod drugim) |
 | okno z „Kontynuuj leczenie z tej wizyty” | — | „pierwszy punkt kursu”, tytuł „Kontynuacja leczenia”, podpowiedź (opis okna) „Pacjent był leczony wcześniej (np. w innym ośrodku). Włączenie leczenia i wcześniejsze punkty dopiszesz potem przez „Dodaj punkt wsteczny”.”, pomiar tej wizyty, zakres programu jak przy Włączeniu, „Zapisz Kontynuację”; „Anuluj” — fokus wraca na „Kontynuuj leczenie z tej wizyty” |
 | lista, bieżący kurs (`ghKursy`) bez Włączenia, przy „Dodaj punkt wsteczny” | — | nad tabelą linia „Kurs bez „Włączenia leczenia”. Gdy znasz początek leczenia, dopisz go przez „Dodaj punkt wsteczny”.” (bez niej w Karcie w oknie i poza otwartą wizytą) |
-| „Dodaj punkt wsteczny”, „Edytuj”, „Usuń punkt”, reguły kursów (`VildaGhPunkty.sprawdzRodzaj`, `sprawdzZmiane`) | — | bez zmian: przy kursie bez Włączenia okno wsteczne domyślnie „Włączenie leczenia”; jedno Włączenie w kursie; „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane; Kontynuacja wsteczna sprzed Włączenia przyjmowana (ograniczenie (13) z 2026-12-04) |
+| „Dodaj punkt wsteczny”, „Edytuj”, „Usuń punkt”, reguły kursów (`VildaGhPunkty.sprawdzRodzaj`, `sprawdzZmiane`) | — | bez zmian: przy kursie bez Włączenia okno wsteczne domyślnie „Włączenie leczenia” (od 5a wyjątek: okno otwarte ze Startu z pomiarem w trakcie kursu — „Kontynuacja leczenia”; w pozostałych przypadkach (np. pomiar sprzed kursu) — dalej „Włączenie leczenia”; P-GH-DO-KARTY-5A, poprawka B, 5A13 1); jedno Włączenie w kursie; „Edytuj” Włączenia na Kontynuację w kursie z innymi punktami zablokowane; Kontynuacja wsteczna sprzed Włączenia przyjmowana (ograniczenie (13) z 2026-12-04) |
 
 Żaden punkt nie zmienia rodzaju sam. Wskaźniki karty GH liczą się jak dotąd: przy kursie bez Włączenia „Czas od 1.
 punktu” (od pierwszego punktu), po dopisaniu Włączenia — „Czas leczenia” od Włączenia. DocPro bez zmian do etapu 5.
@@ -51100,8 +51136,10 @@ przerwane albo prowadzone w innym ośrodku? Dodaj wcześniejszy kurs leczenia”
 (2026-12-13) pytanie brzmi „Przed obecnym leczeniem był osobny kurs, zakończony przerwą?”, bo leczenie w innym ośrodku
 bez przerwy dopisuje się zwykłym punktem wstecznym (Włączenie), a nie wcześniejszym kursem. KC6 2: odnośnika nie ma,
 dopóki obecne leczenie nie ma Włączenia (`widocznoscOdnosnika`: atrybut `hidden` według `obecneLeczenie(o.lista)`) —
-okno i tak domyślnie proponuje Włączenie, a linia „Kurs bez „Włączenia leczenia”…” mówi, co zrobić; odnośnik wraca po
-dopisaniu Włączenia, także po „Zapisz i dodaj kolejny”, który okna nie przebudowuje (`poZapisieKolejnego`). Bez trzeciego
+okno i tak domyślnie proponuje Włączenie (od 5a wyjątek: okno otwarte ze Startu z pomiarem w trakcie kursu proponuje
+Kontynuację, a w pozostałych przypadkach (np. z pomiarem sprzed kursu) dalej Włączenie — P-GH-DO-KARTY-5A, poprawka B,
+5A13 1), a linia „Kurs bez „Włączenia leczenia”…” mówi, co zrobić; odnośnik wraca po dopisaniu Włączenia, także po
+„Zapisz i dodaj kolejny”, który okna nie przebudowuje (`poZapisieKolejnego`). Bez trzeciego
 przycisku w „Punktach leczenia”. Na telefonie odnośnik stoi w jednym wierszu z „+ Wynik IGF-1” jako „+ Wcześniejszy
 kurs” (pełna nazwa w `aria-label`), żeby treść arkusza okna punktu wstecznego się nie przewijała (R12). Karta w oknie, „Tylko odczyt” i DocPro — bez zmian. Okno otwiera się po zamknięciu
 okna punktu wstecznego (z pytaniem o niezapisane zmiany, jak przy innych oknach); „Zamknij” oddaje fokus na „Dodaj punkt
@@ -51163,6 +51201,511 @@ bez Włączenia — bez odnośnika, odnośnik wraca po „Zapisz i dodaj kolejny
 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian (te same pola punktów). **Cofnięcie** =
 rewert PR (albo `DECYZJE.wczesniejszyKurs: false` — bez odnośnika i okna).
+
+## P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu, punkty leczenia, dawka i skoki w Karcie pacjenta (krok 5a etapu 5; decyzje E5 3–10, 5A 1–12, 5A13 1–14, 5A14 15 i 5A18 1–7, SW 1.1.764, `gh_igf_therapy.js` 48, `gh_therapy_monitor.js` 79, `vilda_auth_ui.css` 103, `vilda_auth_ui.js` 614, `vilda_gh_punkt_z_wiersza.js` 13, `vilda_gh_punkty_karta.js` 19, `vilda_gh_wydanie_karta.js` 3, `vilda_home_growth.js` 14, `vilda_home_growth_views.css` 14, `vilda_home_patient_native.js` 33, `vilda_patient_treatment_ui.css` 21, `vilda_patient_treatment_ui.js` 32, wstrzykujące `vilda_chrome.js` 416 i `vilda_session_bridge.js` 318, 2026-12-13/14)
+
+**Decyzje właściciela.** E5 1–16 (2026-12-12, makieta etapu 4c, plansze E5-1 – E5-11) i odbiór wykonania 5A 1–12
+(2026-12-13, plansze 5A1–5A8, „5A 1–12 według rekomendacji”) oraz poprawki B, D, E i skok w Karcie bez Gabinetu
+(2026-12-14, plansze 5A9–5A14, „5A13 1–14 i 5A14 15 według rekomendacji”) z odbiorem poprawek po przeglądzie (2026-12-14,
+plansze 5A15–5A18, „5A18 1–7 według rekomendacji”); plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5. Zmiana kliniczna:
+NIE — reguły kursów, wskaźniki, ocena B.64 i silnik kalkulatora dawki bez zmian; zmienia się tylko miejsce, w którym
+lekarz zapisuje punkty leczenia GH i planuje wizytę kontrolną. Wyjątek: poprawka E zmienia w otwartej wizycie wynik reguł
+10 A i 12 A, czyli skład historii pomiarów — wpływ, ograniczenie i status „do akceptacji klinicznej” niżej, w akapicie
+„Poprawka E — po przeglądzie”. Zamyka R-10 (`docs/clinical/EDM_ROZBIEZNOSCI.md`).
+
+**DocPro — GH tylko do odczytu (E5 3–4, 5A 2–4, 5A 7, 5A 10).** W powłoce aplikacji i w samodzielnie otwartym
+`docpro.html`.
+- Monitor (`gh_therapy_monitor.js`, `ghTylkoOdczyt()` → `true`, `GH_ODCZYT_POWOD`): „Włączenie leczenia”, „Kontynuacja”,
+  „Zakończenie”, „Wsteczny punkt” (`#btnGhStart`, `#btnGhContinue`, `#btnGhEnd`, `#btnGhRetro`), „Edytuj” i „Usuń”
+  w tabeli, „Usuń uszkodzone wpisy”, „Napraw identyfikatory” oraz „＋ Zapisz jako punkt leczenia GH” przy wierszu
+  pomiaru — `aria-disabled="true"` z dymkiem (`role="tooltip"`, `aria-describedby`) „Punkty dodasz i poprawisz w Karcie
+  pacjenta w Gabinecie.”. Kliknięcie (mysz, dotknięcie, Enter, spacja, wywołanie z atrybutu `onclick`) pokazuje albo
+  chowa dymek, Escape chowa; funkcje zmian punktów (dodanie, punkt wsteczny i jego formularz, edycja, usunięcie i jego
+  potwierdzenie, naprawa wpisów) niczego nie zapisują. Karta monitora ma klasę `gh-odczyt`; opis „Dodaj punkty…” nad
+  przyciskami jest ukryty (5A 3). Lista punktów, wskaźniki, wykresy i trend dawki — bez zmian, do podglądu.
+- Pusta lista (bez pacjenta albo pacjent bez punktów GH) — ten sam tryb: przyciski paska nieaktywne z dymkiem, karta
+  z klasą `gh-odczyt`, opis „Dodaj punkty…” ukryty. Gałąź pustej listy w `renderTherapyTable()` też wywołuje
+  `ghOdswiezUsuwanieWczesniejszych()`; wcześniej kończyła się przed nim — przyciski wyglądały na aktywne, a klik po cichu
+  nic nie robił.
+- Położenie dymku (`ghUmiescDymek`, `ghObszarDymku`): pod przyciskiem, wyrównany do jego prawej krawędzi; nad nim, gdy pod
+  spodem brak miejsca; zawsze w widocznym obszarze z marginesem 8 px — w oknie i w polu wewnętrznym przodka, który jest
+  blokiem zawierającym `position: fixed` (transform, filter, backdrop-filter, contain…) i obcina zawartość. Karta GH
+  (`#ghIgfTherapyCard`) ma `backdrop-filter` i `overflow: hidden`: wcześniej dymek przy lewym przycisku paska wychodził
+  poza nią i był ucięty (komputer z menu bocznym — początek zdania, telefon — 1 px).
+- Kalkulator (`gh_igf_therapy.js`, `GH_TYLKO_ODCZYT = true`): nad zakładkami belka `#ghTylkoOdczyt` „Leczenie hormonem
+  wzrostu prowadzisz w Karcie pacjenta. Tu dane są tylko do odczytu — punkty dodasz i poprawisz w Karcie pacjenta
+  w Gabinecie, w otwartej wizycie.” (telefon: tylko pierwsze zdanie i kropka) z przyciskiem `#ghTylkoOdczytKarta`
+  „Otwórz Kartę pacjenta” — tylko przy bieżącym pacjencie. W powłoce otwiera Kartę na sekcji „Leczenie”, zakładka
+  „Punkty leczenia” (`VildaPatientTreatment.showGhPoints` w ramkach okna, wywołanie w pamięci); w samodzielnym
+  `docpro.html` — Kartę w oknie na „Leczeniu” (5A 10). Kalkulator dalej liczy i kopiuje zalecenia; „Dodaj wizytę
+  kontrolną do Terminarza” (`#tzAdd90`, `#tzAdd180`, `#tzAddManual`) nieaktywne z dymkiem „Wizytę kontrolną dodasz
+  w Karcie pacjenta: „Wydanie leku” › „Zaplanuj kontrolę”.” — stan odświeżany po każdej zmianie pacjenta i wizyty,
+  bo strażnik wizyty DocPro przywraca przy zwolnieniu blokady `aria-disabled` sprzed niej.
+- Telefon (5A 4): krótsza belka, przycisk na całą szerokość; tabela punktów: Rodzaj, Wiek, Dawka, od najstarszego, bez
+  kolumny Edytuj/Usuń; dymek po stuknięciu.
+- Bez zmian (E5 15): testy stymulacyjne GH, OGTT, ACTH/TRH, ściąga kryteriów B.64 przy SGA. Teksty o DocPro przy leczeniu
+  otyłości zostają (etap 6).
+
+**Karta pacjenta (E5 5–6).**
+- Pacjent bez punktów w otwartej wizycie w Gabinecie: blok „Dawka i wydanie leku” (ten sam kalkulator co w zakładce
+  „Wydanie leku”) nad „Włącz leczenie z tej wizyty” i „Kontynuuj leczenie z tej wizyty”; okno pierwszego punktu bierze
+  program, preparat i dawkę z obliczenia zapisanego w wizycie.
+- Karta w oknie (poza Gabinetem): zakładka „Wydanie leku” tylko do odczytu (`vilda_gh_wydanie_karta.js`) — ostatnie
+  obliczenie zapisane w wizycie (data wizyty, masa), „Kopiuj zalecenia”, bez pól i bez „Zaplanuj kontrolę”; bez zapisanego
+  obliczenia — sama informacja. Stopka sekcji GH: „Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.”,
+  bez „Przejdź do DocPro”.
+- API: `VildaPatientTreatment.showGhPoint(patientId, pointId)`, `showGhPoints(patientId)`,
+  `addGhRetroPoint(patientId, pomiar)`; `VildaGhPunktyKarta.pokazPunkt`, `otworzWsteczny`.
+
+**Skoki do punktu GH (E5 9, 5A 8–9).** Przycisk notatki z identyfikatorem punktu: „↗ Pokaż punkt leczenia” (notatka bez
+identyfikatora: „↗ Trend dawki / punkt GH”, jak dotąd — Karta na „Trendzie dawki”). Skok z Notatek i z Terminarza
+(`vilda_auth_ui.js`, funkcja `Gr`, łatka w `docs/ZRODLA_ARTEFAKTOW.md`) nie prowadzi już do DocPro: bez zamiaru
+`vilda:gh-jump`, bez `sessionStorage`, bez nawigacji. Każde okno aplikacji (bieżące, górne i jego ramki, każde raz) dostaje
+`showGhPoint`, potem otwiera się Karta pacjenta na sekcji „Leczenie”, zakładka „Punkty leczenia”; wiersz punktu jest
+podświetlony 3 s i dostaje fokus. Gdy punktu nie ma na liście — bursztynowa linia stanu z ikoną „i”: „Tego punktu leczenia
+nie ma już na liście — mógł zostać usunięty albo unieważniony.” (bez podświetlenia). Zamiar `vilda:gh-jump` i jego odbiór
+w monitorze DocPro zostają dla skoku do leczenia otyłości, bez zmian; przeniesienie odbiornika do osobnego pliku —
+pierwszy krok 5b (decyzja właściciela 2026-12-13). Skok i „Dodaj punkt wsteczny” czekają w bloku punktów do 20 s
+(`SKOK_MS`). Gdy Karta buduje się od nowa przy wczytanym już module punktów (np. drugi skok po przejściu na „Analizę”),
+blok rysuje się, zanim gospodarz wstawi go do strony — skok (fokus, podświetlenie 3 s) albo okno kończy się wtedy
+w pierwszej klatce po wstawieniu (`dokonczPoWstawieniu`).
+
+**Start, „Zaawansowane obliczenia wzrostowe” (E5 7–8, 5A 5–6, 5A 11).**
+- Wiersz z punktem GH: etykieta „Punkt leczenia GH · Kontynuacja leczenia” (bez „· poprawki w DocPro”) i „Zobacz w Karcie
+  pacjenta” → Karta, „Punkty leczenia”, wiersz podświetlony. Podgląd punktu: „Karta pacjenta · Punkty leczenia”,
+  „… Poprawisz go w Karcie pacjenta.”; usunięcie pomiaru-punktu: title „Punkt leczenia poprawisz w Karcie pacjenta.”.
+- Wiersz bez punktu, u pacjenta, który ma już punkty (także kurs bez Włączenia): „Dodaj punkt GH w Karcie pacjenta” →
+  Karta, okno „Dodaj punkt wsteczny” z pomiarem wiersza (wiek, wzrost, masa, wiek kostny); po „Zamknij” zostaje Karta na
+  „Punktach leczenia”. Nieaktywny z dymkiem: bez otwartej wizyty („Punkt leczenia dodasz w otwartej wizycie. Rozpocznij
+  albo edytuj wizytę.”), przy niepełnym pomiarze, zajętym wieku albo regule kursów — powód z panelu wiersza
+  (`data-gh-powod`); aktywny — dymek z opisem, co się otworzy. Pacjent bez punktów zaczyna w Karcie (L 1–12).
+- Panel wiersza (`vilda_gh_punkt_z_wiersza.js`): „＋ Zapisz jako punkt leczenia GH” zawsze nieaktywny z title „Punkty
+  dodasz i poprawisz w Karcie pacjenta w Gabinecie.” (`TEKSTY.tylkoKarta`); stan pomiaru w `data-gh-stan`
+  („gotowy”/„”) i `data-gh-powod`; panel się nie otwiera, jego kod zostaje do 5b.
+
+**Teksty (E5 10, tabela E5-8).** „Punkty leczenia”, lista inna niż w wizycie: „… Punkt dodasz po „Zakończ wizytę”.”;
+okno punktu: „Rodzaj sprawdzany według wieku punktu.”; „Analiza”, kurs bez Włączenia po Zakończeniu: „… Dopisz punkt
+„Włączenie leczenia” w „Punktach leczenia”, by liczyć …”; Notatki: „Wpis kontrolny leczenia GH”; listy pacjentów:
+„Reguła nie łapie nikogo — sprawdź punkty leczenia w Kartach pacjentów.” i „Źródło: punkty leczenia GH w Kartach
+pacjentów. …”.
+
+**Przykłady (dane fikcyjne).**
+- DocPro, pacjent z 4 punktami, klik „Usuń” wiersza 11 l. 3 mies. → dymek, lista nadal 4 punkty, bez okna potwierdzenia
+  i bez zapisu.
+- DocPro z menu bocznym, pacjent bez punktów: klik „Włączenie leczenia” → dymek „Punkty dodasz i poprawisz w Karcie
+  pacjenta w Gabinecie.” cały w karcie GH, 8 px od jej krawędzi (wcześniej widać było „…asz i poprawisz w Karcie /
+  Gabinecie.”); punkt nie powstaje.
+- Notatka „Wpis kontrolny leczenia GH” z punktem 10 l. 3 mies. → „↗ Pokaż punkt leczenia” → Karta, „Punkty leczenia”,
+  wiersz 10 l. 3 mies. podświetlony i z fokusem; ten sam skok po unieważnieniu punktu → bursztynowa linia.
+- Start, wiersz ręczny 12 l. 0 mies., 150,0 cm, 39,0 kg w otwartej wizycie → „Dodaj punkt GH w Karcie pacjenta” → okno
+  „Dodaj punkt wsteczny” z tym pomiarem; bez otwartej wizyty → przycisk nieaktywny z dymkiem.
+- Start: „Zobacz w Karcie pacjenta” (10 l. 3 mies.), potem „Analiza” → „Dodaj punkt GH w Karcie pacjenta” (12 l. 0 mies.)
+  → okno „Dodaj punkt wsteczny”; potem „Zobacz w Karcie pacjenta” (12 l. 3 mies.) → wiersz z fokusem, podświetlenie gaśnie
+  po 3 s (Karta budowana od nowa przy wczytanym module punktów).
+
+**Testy.** `tests/unit/gh-docpro-tylko-odczyt.test.mjs` (nowy: tryb produkcyjny monitora na atrapie — dymki, unikalne
+identyfikatory, brak zapisów i okien; kontrola dodatnia w trybie edycji); `tests/unit/gh-punkty-karta-wstawienie.test.mjs`
+(nowy: dokończenie skoku i okna „Dodaj punkt wsteczny” w pierwszej klatce po wstawieniu bloku); `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`
+(nowy: DocPro tylko do odczytu, także przy pustej liście i bez pacjenta, dymek cały widoczny — `toBeInViewport({ ratio: 1 })`
+— „Otwórz Kartę pacjenta”, skok z notatki, Start, Karta; komputer i telefon); poprawione
+testy jednostkowe skoku (`skok-gh-rozgloszenie`, `ui-intent-auth-integration`, `search-return-auth`), Karty
+(`karta-leczenie`, `gh-punkty-karta-model`) i panelu wiersza (`gh-punkt-z-wiersza`). Testy logiki edycji DocPro (droga
+cofnięcia 5a) działają w trybie edycji: `tests/support/gh-docpro-tryb.mjs` (podmiana `ghTylkoOdczyt()` i
+`GH_TYLKO_ODCZYT` — każda kotwica musi wystąpić dokładnie raz), w E2E `test.use({ ghDocProTrybEdycji: true })`
+(`tests/support/test-czas.mjs`), w atrapie monitora opcja `tylkoOdczyt`.
+
+**Testy wczytania bez „Wyczyść” (P-SESJA-OBCA, P-CEL-WLASNY-ZAPIS).** Przypadki docpro w `sesja-bez-cudzych-danych`
+i `cel-wlasny-zapis` sprawdzają, że skok z notatki niczego nie wczytuje (formularz, sesja i rekord bez zmian), a Beatę
+bez „Wyczyść” wczytują autouzupełnianiem nazwiska z „Odrzuć dane i wczytaj”. Nowy przypadek w obu plikach: skok z Karty
+do leczenia otyłości („Włączenie w DocPro →”) przy niezapisanej Celinie — ta sama droga wczytania co dawny skok GH, pola
+wizyty puste do wyboru lekarza — potem F5 i „Zapisz”. Ablacja (2026-12-14): scalanie sesji jak przed P-SESJA-OBCA
+(puste pola z poprzedniej sesji, także pola formularza) i bez kanałów 2–3. Na `audyt` padają oba dawne przypadki docpro
+i przypadek index; na 5a — oba przypadki docpro w każdym pliku (autouzupełnianie i skok do leczenia otyłości) i przypadek
+index; kontrola tej samej osoby przechodzi w obu. Bez zmiany w scalaniu pól formularza (same trzy zmiany z P-SESJA-OBCA)
+pada tylko przypadek docpro celu własnego — na `audyt` i na 5a tak samo.
+
+**Test „Start z X → DocPro wczytuje Y → powrót → „Zapisz”” (`powloka-panel-obcy-pacjent`, decyzja właściciela
+2026-12-14).** 5a zmienił w nim tylko drogę wczytania Y: dawny skok GH z Terminarza kończy się w Karcie, więc Y wczytuje
+sam DocPro z listy („Nowy pomiar”). Po powrocie Start nie ma potwierdzonej karty Y (brak `lastLoadedData`, wizyta
+odtworzona z sesji nie niesie identyfikatora pacjenta), więc od P-SPOJNOSC-PACJENTA (#1283) „Zapisz” pyta „Który to
+pacjent?” także przy jednym dopasowaniu po nazwie. Tak samo jest na `audyt` po #1283 (na `audyt` sprzed #1283 ta droga
+zapisywała bez pytania). Decyzja: zachowanie z #1283 zostaje, a test sprawdza okno — jeden kandydat, Y, nigdy X — wybiera
+Y i dalej sprawdza zapis jak dotąd (rekord Y bez danych X, rekord X bez nowego zapisu, bez okien natywnych).
+
+**Poprawka E — „jeden pomiar w jednym wieku” z bieżącej karty Startu (5A13 12–14, plansza 5A11).** Usterka 5a: w otwartej
+wizycie lekarz poprawia na Starcie masę w wierszu karty „Zaawansowane obliczenia wzrostowe” i klika „Zastosuj dane”, potem
+„Dodaj punkt GH w Karcie pacjenta” → „Zapisz punkt” → odmowa „… dwa różne pomiary … Zmień wiek.”: reguła 12 A porównywała
+punkt z zapisaną wersją karty tej wizyty i z bieżącą kopią na Starcie, czyli z tym samym wierszem przed poprawką i po niej.
+- Zasada (5A13 12): w kanale „wizyta” reguły 12 A (`kolizjaPomiaru`) i 10 A (`prawdziwyPomiar`) biorą wiersze karty takie,
+  jakie są teraz na Starcie (`kartaBiezaca`), a zapisane wiersze karty tej wizyty — w nowej wizycie także wizyty źródłowej,
+  od której karty nowa wizyta zaczyna (`kartaWizyt`) — pomijają (`pominietyWiersz`): poprawiony wiersz liczy się nową
+  wartością, usunięty nie blokuje. Tak samo jak pomiar wizyty, który bierze się z formularza. Prawdziwe kolizje dalej
+  dostają odmowę: pomiar innej zapisanej wizyty, pomiar tej wizyty (formularz), inny wiersz karty w tym samym wieku; wiersz
+  listy scalony z pomiarem innej wizyty o tych samych wartościach dalej się liczy.
+- Warunki: bieżąca karta tylko przy gotowym formularzu tej wizyty (`pomiarWizyty(visitId).gotowy`, ta sama bramka co
+  `startGotowy`); w trakcie odtwarzania, zapisu i synchronizacji, w kanale „poprawka”, bez karty na stronie i przy błędzie
+  odczytu — `null` i zachowanie sprzed poprawki (najwyżej fałszywa odmowa, nigdy fałszywa zgoda). Źródło: kolektor zapisu
+  wizyty `collectAdvancedMeasurements(false)` (`app.js`), zapas — pola `#advMeasurements .measure-row`; wiersze punktów GH
+  (`ghSync`, `ghId`) i wiersze bez wieku pominięte (`wierszeKartyStartu`). Wiersze karty innej wizyty (np. nowszej,
+  zapisanej na innym urządzeniu) zostają kandydatami. Lista „Wybierz z historii pomiarów” bez zmian (5A13 13) — pokazuje
+  zapisane pomiary; odmowa po poprawce podaje wartość bieżącą. Osobny commit w PR 5a (5A13 14).
+- Przykład (dane fikcyjne): Fikcyjna Zofia w otwartej wizycie, wiersz karty 9 l. 0 mies., 128,6 cm, 29,1 kg → 20 kg,
+  „Zastosuj dane”, „Dodaj punkt GH w Karcie pacjenta”, „Kontynuacja leczenia” 0,9 mg/d → „Zapisano punkt „Kontynuacja
+  leczenia” (9 l. 0 mies., 0,9 mg/d). …” bez odmowy; zapis wizyty ma jeden wiersz karty 9 l. 0 mies. (128,6 cm, 20 kg),
+  „Zakończ wizytę” bez okna „Ktoś inny zmienił ten rekord…”. Ta sama droga z masą 25 kg w oknie → „W wieku 9 l. 0 mies.
+  pacjent ma już pomiar 128,6 cm, 20,0 kg. Wpisz te same wartości albo zmień wiek.” (przed poprawką: „… dwa różne pomiary:
+  128,6 cm, 29,1 kg oraz 128,6 cm, 20,0 kg. Zmień wiek.”).
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „5A13 12 — bieżąca karta Startu w regułach 10 A i 12 A” (scenariusz
+  5A11, usunięty wiersz, zachowanie bez bieżącej karty, prawdziwe kolizje, „Edytuj”, 10 A i plan kopii,
+  `wierszeKartyStartu`) i przypadek strukturalny w „rata 3 — jedno miejsce reguł …”;
+  `tests/unit/gh-punkty-kurs-wczesniejszy.test.mjs` (kolizja pomiaru z poprawionym wierszem karty);
+  `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „5A13 12: poprawa masy …”
+  (wizyta edytowana i nowa, komputer i telefon 390 px) oraz „przycisk niesie bieżący pomiar wiersza …” znów w 9 l. 0 mies.
+  (bez obejścia 9 l. 2 mies.). Ablacja: bez zmiany w `vilda_gh_punkty_karta.js` padają nowe testy jednostkowe i wszystkie
+  pięć E2E (dawna odmowa „dwa różne pomiary”); bez wizyty źródłowej w `kartaWizyt` pada wariant „nowa wizyta”.
+
+**Poprawka E — po przeglądzie: wpływ kliniczny, ograniczenie, opis reguł 10 A i 12 A, testy (5A13 12–14, 2026-12-14).**
+Przegląd poprawki E wykazał trzy braki: opis reguł 10 A i 12 A przeczył kodowi, nie było wpływu klinicznego, a dwa
+przypadki z projektu nie miały testu. Kod reguł się nie zmienia. Moduł wystawia do testów odczyt bieżącej karty
+(`model.kartaStartu`).
+- Zasada: opisy reguł 10 A („prawdziwy pomiar”) i 12 A (źródło (a)) mają dopisek „od 2026-12-14, poprawka E”. Dawne
+  brzmienie opisuje stan z dnia decyzji 10 A i 12 A. Doszły przypadki K11–K13 i L9 w tabeli „Decyzje 10 A i 12 A —
+  przypadki”.
+- Wpływ kliniczny (zmiana kliniczna w zakresie reguł 10 A i 12 A; bez nowego wzoru, progu, jednostki ani dawki): dotyczy
+  otwartej wizyty z gotowym formularzem. Reguła 12 A porównuje punkt z wierszem karty takim, jaki jest teraz na Starcie.
+  Po poprawie wiersza punkt z nową wartością zapisuje się, a z dawną wartością dostaje odmowę z wartością bieżącą.
+  Wiersz usunięty z kartą i kopiami nie blokuje. Reguła 10 A uznaje za prawdziwy pomiar wiersz bieżącej karty, nie
+  zapisany. Punkt z wartością sprzed poprawki wiersza (np. 9 l. 0 mies., 128,6 cm, 29,1 kg po poprawie wiersza na 20 kg)
+  traci wyjątek. Przy jego usunięciu albo zmianie jego kopie znikają z historii pomiarów razem z nim: tabela spożycia,
+  `window.intakeHistory`, `window.basicGrowthData.measurements` i „Podstawowe wzrastanie”, potem `intake.history`
+  i `growthBasic` zapisu wizyty. Przed poprawką zostawały. Zmienia to dane, z których liczą się tempo, przyrost, ΔhSDS,
+  wykresy, oś czasu Karty i kalkulator spożycia. Punkt z nową wartością wiersza zyskuje wyjątek: jego kopie zostają.
+- Ograniczenie (stwierdzone przy przeglądzie; przypadek K13, decyzja 5A18 5 niżej): wizyta otwarta z zapisanej wizyty
+  (nowa albo edytowana) wczytuje wiersze karty i ich kopie w tabeli spożycia i w „Podstawowym wzrastaniu” jako
+  niepowiązane. Dotyczy to każdego pacjenta po zwykłej wizycie, w której kopie zapisały się w historii. Poprawa wiersza
+  na Starcie („Zastosuj dane”) zmienia wtedy tylko wiersz karty, a kopie zostają z dawną wartością. Reguła 12 A widzi
+  w tym miesiącu dwa różne pomiary i dla każdej wartości odmawia: „W wieku … pacjent ma już dwa różne pomiary: … oraz ….
+  Zmień wiek.”. Dotyczy to także dawnej wartości, którą przed poprawką E dało się zapisać. Zapis takiej wizyty ma w tym
+  miesiącu wiersz karty z nową wartością i kopie z dawną. To zachowanie Startu sprzed 5a, poza modułem punktów.
+  Poprawka E obejmuje przypadek, w którym kopia idzie za wierszem karty: wiersz dodany w tej wizycie albo karta wizyty
+  bez kopii w historii (K11).
+- Przykład (dane fikcyjne): K11 i L9 — Fikcyjna Zofia, wiersz 9 l. 0 mies. 128,6 cm poprawiony z 29,1 na 20 kg. Punkt
+  128,6/20 zapisuje się. Po „Anuluj zapis” w oknie „Ktoś inny zmienił ten rekord…” (w drugiej karcie przeglądarki
+  dopisano pomiar 7 l. 6 mies., 119 cm, 22,5 kg) punkt zostaje na liście Karty. Linia stanu brzmi „Punkt jest w tej
+  wizycie, ale wizyty nie zapisano. Użyj „Zapisz zmiany”.”. Na Starcie w 9 l. 0 mies. jest jeden pomiar: wiersz punktu
+  GH, bez wiersza ręcznego, a kopie w historii mają 20 kg. Rekord się nie zmienia. Ponowne „Zakończ wizytę” znów pyta;
+  „Przyjmij dane z bazy” zapisuje wizytę z punktem, jednym pomiarem 9 l. 0 mies. (20 kg) i pomiarem z drugiej karty.
+  K13 — lista tej tabeli, wiersz 9 l. 0 mies. 135 cm poprawiony z 29,9 na 31,0 kg: punkt 135/31,0, 135/30,5 i 135/29,9
+  dostają „… dwa różne pomiary: 135,0 cm, 29,9 kg oraz 135,0 cm, 31,0 kg. Zmień wiek.”.
+- Status: do akceptacji klinicznej wykonania przez właściciela w PR. Zasadę przyjęła decyzja 5A13 12. Ograniczenie K13
+  (decyzja 5A18 5, wariant A, 2026-12-14, plansza 5A17): w 5a reguła 12 A bez zmian; przyczynę naprawia osobny PR po 5a,
+  najpierw z makietą — „Zastosuj dane” na Starcie przenosi poprawkę wiersza na jedyną kopię tego pomiaru w tabeli spożycia
+  i w „Podstawowym wzrastaniu”, więc wizyta zapisuje się spójnie. Wymaga zmiany decyzji P-STAN-PRODUCENCI. Wariant B
+  (wyjątek w regule GH dla starych kopii) odrzucony: po poprawce D stare kopie wracały i kierowały lekarza do dawnej
+  wartości, a „Edytuj” punktu mogło zapisać dwa różne pomiary w jednym miesiącu.
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „kartaStartu — kolektor aplikacji, zapas z pól karty, brak karty
+  i błąd odczytu”. Test sprawdza zapas na atrapie dokumentu (pola `#advMeasurements .measure-row`, bez wierszy
+  `data-gh-id` i `data-gh-sync="true"` i bez wieku, wynik w regule 12 A), pierwszeństwo kolektora wołanego z `false` oraz
+  `null` bez karty, przy błędzie i przy wyniku innym niż tablica. `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „5A13 12:
+  punkt po poprawie wiersza 29,1 → 20 kg, potem okno konfliktu zapisu i „Anuluj zapis” …” (nowa wizyta, komputer
+  i telefon 390 px). Ablacja: bez zapasu w `kartaStartu`, bez znacznika `data-gh-sync` albo z wiekiem z samych lat pada
+  test zapasu; bez bieżącej karty (`kartaBiezaca: null`) padają oba nowe E2E na dawnej odmowie przy „Zapisz punkt”.
+  Przypadku K13 test nie utrwala: zachowanie zmieni osobny PR po 5a (decyzja 5A18 5).
+
+**Poprawka D — wiersz ręczny znika po zapisie punktu z „Dodaj punkt GH w Karcie pacjenta” (5A13 4–11, plansza 5A10).**
+Usterka 5a: po udanym zapisie punktu otwartego przyciskiem przy wierszu ręcznym karty „Zaawansowane obliczenia wzrostowe”
+wiersz ręczny zostawał — ten sam pomiar był w zapisie wizyty dwa razy (wiersz karty i kopia punktu w tabeli spożycia),
+a wiersz punktu był schowany za ręcznym (mostek).
+- Zasada (5A13 4): Start przekazuje Karcie kliknięty wiersz (element `#advMeasurements`, tylko w pamięci, bez zapisu)
+  i wizytę kliknięcia: `openGhRetroInCard` (`vilda_home_growth.js`) → `addGhRetroPoint(pid, pomiar, source)` i `ghJumpTake`
+  (`vilda_patient_treatment_ui.js`) → `VildaGhPunktyKarta.otworzWsteczny(pid, pomiar, zrodlo)` → `wierszZrodlowy`
+  (element, wizyta, odcisk pomiaru `kluczPomiaru` z chwili kliknięcia). Po udanym zapisie punktu wstecznego w kanale
+  „wizyta” — gdy lista punktów jest już trwała (`A.zapisz` → `modul: true`), w tym samym kroku, przed mostkiem
+  (`importDoKarty`) — Karta usuwa DOKŁADNIE ten wiersz funkcjami aplikacji, jak panel D8: `vildaEnsureAdvancedIntakePairing`
+  (gdy wiersz nie ma jeszcze `advIntakeSyncId`), potem `vildaHandleAdvancedMeasurementRowRemove` (wiersz i jego kopia
+  w tabeli spożycia; bez gołego `removeChild`). Mostek pokazuje w jego miejscu wiersz „Punkt leczenia GH · …” z „Zobacz
+  w Karcie pacjenta”; w zapisie wizyty pomiar jest raz (kopia punktu w tabeli spożycia), także po F5. Okno punktu bez
+  nowego tekstu (5A13 9).
+- Warunki (`znacznikOkna` i `usunWierszZrodlowy`, wszystkie naraz; stan po przeglądzie — akapit „Poprawka D — po
+  przeglądzie” niżej): punkt wsteczny w kanale „wizyta” i ta sama wizyta (wizyta kliknięcia = wizyta okna), formularz
+  wizyty gotowy (`startGotowy`), pomiar pól okna przy zapisie (wiek w latach i miesiącach, wzrost, masa, wiek kostny)
+  równy pomiarowi, którym okno się otworzyło (bez tolerancji), element nadal w `#advMeasurements`, wiersz pomiaru bez
+  `data-gh-id` i `data-gh-sync`, napisy pięciu pól jak przy kliknięciu, przełącznik „Dodaj strzałkę z komentarzem”
+  wyłączony (5A13 6: punkt nie ma pola na strzałkę i jej komentarz; włączona strzałka jest rysowana na wykresie także bez
+  wpisanego komentarza, więc wiersz zostaje i wtedy), punkt ma pomiar wiersza według reguły mostka (`wierszChowaPunkt`:
+  ten sam miesiąc wieku, wzrost |Δ| ≤ 0,11, masa — gdy jest w obu — |Δ| ≤ 0,11, bez zapasu zmiennoprzecinkowego; obrona
+  w głąb). Inaczej wiersz zostaje (stan sprzed poprawki, pomiar nigdy zero razy): odmowa, błąd zapisu listy, „Zamknij”,
+  jakakolwiek zmiana wieku, wzrostu, masy albo wieku kostnego w oknie — także w granicy reguły 12 A (5A13 7), wiersz
+  zmieniony po kliknięciu, inna wizyta, brak funkcji aplikacji. Innych wierszy po wartościach nie szuka: z dwóch
+  identycznych wierszy w tym samym wieku znika kliknięty, drugi zostaje (5A13 8). Tylko pierwszy zapisany punkt okna:
+  znacznik wiersza zużywa pierwszy udany zapis, także gdy wiersz został; kolejny punkt po „Zapisz i dodaj kolejny” lekarz
+  wpisuje sam, więc wiersza nie usuwa. Punkt dodany w Karcie bez przycisku ze Startu (wpisany ręcznie, „Wybierz z historii
+  pomiarów”) — bez zmian (5A13 5). Stare podwójne pomiary — bez naprawy (5A13 10). „Usuń punkt” takiego punktu usuwa pomiar razem z nim;
+  pasek potwierdzenia Karty (10 A) już o tym uprzedza zdaniem „Pomiar … zniknie też z historii pomiarów.” (5A13 11).
+- Przykład (dane fikcyjne): Fikcyjna Zofia, otwarta wizyta, punkty GH 8 l. 0 mies. i 8 l. 6 mies., wiersz ręczny
+  9 l. 0 mies., 128,6 cm, 29,1 kg → „Dodaj punkt GH w Karcie pacjenta” → „Kontynuacja leczenia” 0,9 mg/d → „Zapisz punkt”:
+  na Starcie wiersze GH 8/0, GH 8/6 i GH 9/0 (karta i tabela spożycia), bez ręcznego 9 l. 0 mies.; w oknie pomiarów przy
+  9 l. 0 mies. „Zobacz w Karcie pacjenta”; zapis wizyty (rewizja +1) ma pomiar 9 l. 0 mies. raz — w tabeli spożycia,
+  nie w historii karty. „Usuń punkt” tego punktu → pasek „Usunąć punkt „Kontynuacja leczenia”, 9 l. 0 mies.? Wskaźniki
+  zostaną przeliczone. Pomiar 128,6 cm, 29,1 kg z 9 l. 0 mies. zniknie też z historii pomiarów.”. Ta sama droga z wiekiem
+  9 l. 3 mies. wpisanym w oknie → wiersz ręczny 9 l. 0 mies. zostaje, punkt 9 l. 3 mies. ma własny wiersz GH; wiersz ze
+  strzałką i komentarzem „Fikcyjny komentarz do pomiaru” → zostaje razem ze strzałką.
+- Testy: `tests/unit/gh-punkty-karta-wiersz-zrodlowy.test.mjs` (nowy: produkcyjne `wierszChowaPunkt`, `wierszZrodlowy`,
+  `usunWierszZrodlowy`, kolejność w `zapiszKanalemWizyty` — po `modul: true`, przed `importDoKarty`, nigdy przy odmowie
+  i błędzie zapisu, najwyżej raz — oraz przekazanie wiersza w `openGhRetroInCard`, `addGhRetroPoint` i `ghJumpTake`);
+  `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „wiersz ręczny → punkt leczenia GH …” (komputer z F5 i telefon 390 px: wiersz
+  znika, zapis wizyty ma pomiar raz), „poprawka D (5A13 5/6/7/8/11)”, „okno blokady mostka …” i „5A13 12 …” (wiersz
+  poprawiony do 20 kg też znika); `tests/e2e/home-workspace-growth.spec.mjs` — „home A2 (5a) … cancels purely …” (1440
+  i 390 px, z F5). Ablacja: bez wywołania `usunWierszZrodlowy` w `zapiszKanalemWizyty` padają 2 testy jednostkowe kolejności
+  i 5 E2E (główny na komputerze i telefonie, 5A13 8, 5A13 11, okno mostka) oraz oba „home A2”; bez warunków strzałki
+  i reguły mostka padają testy jednostkowe 5A13 6 i 7 oraz E2E 5A13 6 i 7; bez przekazania wiersza ze Startu i z modułu
+  leczenia — oba testy jednostkowe przekazania.
+
+**Poprawka D — po przeglądzie: wiersz zostaje przy każdej zmianie pomiaru w oknie, także wieku kostnego, i usuwa go tylko
+punkt otwarty przyciskiem (5A13 5–7, plansza 5A10).** Przegląd poprawki D wykazał dwie usterki wobec przyjętych decyzji.
+(1) Decyzja 7 każe zostawić wiersz, gdy lekarz w oknie zmieni wiek albo pomiar. Wiek kostny należy do pomiaru okna
+i wiersza, a warunek D porównywał punkt z wierszem tylko regułą mostka (miesiąc wieku, wzrost, masa ±0,11). Wiek kostny
+wyczyszczony albo zmieniony w oknie nie zatrzymywał usunięcia: wiersz znikał razem ze swoim wiekiem kostnym, punkt
+zapisywał się z `boneAge: null`, a wiek kostny pomiaru znikał z historii pomiarów wizyty. Tak samo wzrost albo masa
+zmienione w oknie o mniej niż 0,05 (reguła 12 A przepuszcza zapis) usuwały wiersz. (2) Znacznik wiersza żył z oknem, dopóki
+wiersz nie zniknął: gdy pierwszy punkt go nie usunął (np. inny wiek w oknie), punkt wpisany ręcznie po „Zapisz i dodaj
+kolejny” z wartościami wiersza usuwał wiersz — wbrew decyzji 5 i planszy 5A10 („Dotyczy tylko punktu otwartego
+przyciskiem”).
+- Zasada (5A13 7): okno zapamiętuje przy otwarciu pomiar, którym startuje — pomiar wiersza po `polaPomiaru` jako liczby:
+  lata, miesiące (puste = 0), wzrost, masa, wiek kostny (pusty = brak); `znacznikOkna` → `odciskOkna`
+  (`odciskPomiaruOkna`). `zapiszKanalemWizyty` podaje `usunWierszZrodlowy` pomiar pól okna, z którego powstał punkt
+  (`op.pomiar`, ten sam, który oceniły reguły Karty); wiersz znika tylko, gdy oba są równe — bez tolerancji. Ten sam pomiar
+  wpisany inaczej („128,60” zamiast „128,6”, „8,50”) jest równy; pole nieczytelne — nie. Reguła mostka (`wierszChowaPunkt`)
+  zostaje jako obrona w głąb.
+- Zasada (5A13 5): znacznik zużywa pierwszy udany zapis punktu w oknie (`modul: true`), także gdy wiersz został. Odmowa
+  i błąd zapisu listy go nie zużywają — lekarz poprawia ten sam punkt i zapisuje.
+- Skutek przy zmianie w granicy reguły mostka (wzrost albo masa |Δ| ≤ 0,11): wiersz ręczny zostaje, mostek dalej chowa za
+  nim punkt i pomiar jest w zapisie wizyty dwa razy (wiersz karty z wartością sprzed zmiany i punkt z wartością z okna) —
+  stan sprzed poprawki D, który decyzja 7 przyjmuje; potwierdzone decyzją 5A18 7 (2026-12-14, plansza 5A18).
+- Strzałka (decyzja 6, odczyt bez zmiany kodu): wiersz z włączonym przełącznikiem „Dodaj strzałkę z komentarzem” zostaje
+  także bez wpisanego komentarza — tak nazywa się ta funkcja karty, a włączona strzałka jest rysowana na wykresie (także
+  w Kreatorze publikacji) bez komentarza; punkt nie ma pola ani na strzałkę, ani na komentarz. Potwierdzone decyzją 5A18 6
+  (2026-12-14).
+- Strażnicy znacznika wydzieleni z `otworzZmiane` do funkcji czystej `znacznikOkna` (zachowanie bez zmian poza
+  `odciskOkna`): tylko punkt wsteczny, kanał „wizyta”, wizyta okna = wizyta kliknięcia, element i wizyta podane.
+- Przykład (dane fikcyjne): Fikcyjna Zofia, otwarta wizyta, punkty GH 8 l. 0 mies. i 8 l. 6 mies., wiersz ręczny 9 l. 0 mies.,
+  128,6 cm, 29,1 kg, wiek kostny 8,5 l. → „Dodaj punkt GH w Karcie pacjenta” → w oknie wiek kostny „8,5”; lekarz czyści to
+  pole, wpisuje 0,9 mg/d i „Zapisz punkt”: punkt „Kontynuacja leczenia” 9 l. 0 mies. bez wieku kostnego, wiersz ręczny
+  9 l. 0 mies. zostaje z wiekiem kostnym 8,5 — na Starcie i w zapisie wizyty (`advanced.data.measurements`: 128,6/29,1/8,5).
+  Przed poprawką wiersz znikał, a 8,5 zostawało tylko w pochodnym `advanced.boneAgeContext`. Wiek kostny 9,0 albo wzrost
+  128,65 w oknie — wiersz też zostaje (przed poprawką znikał). Okno bez zmian — wiersz znika, punkt ma wiek kostny 8,5.
+  Wiek 9 l. 3 mies. w oknie i „Zapisz i dodaj kolejny” (wiersz zostaje), potem ręcznie 9 l. 0 mies., 128,6 cm, 29,1 kg
+  i „Zapisz punkt” — wiersz ręczny dalej zostaje (przed poprawką znikał przy drugim punkcie).
+- Testy: `tests/unit/gh-punkty-karta-wiersz-zrodlowy.test.mjs` — „Poprawka D po przeglądzie (5A13 7): …” (wiek kostny
+  wyczyszczony i zmieniony, wzrost 128,65 i masa 29,15, wiek, pole nieczytelne, brak pomiaru zapisu; kontrola: okno bez
+  zmian i ten sam pomiar wpisany inaczej), „… znacznik okna (znacznikOkna)” (inna wizyta, kanał „poprawka”, edycja, brak
+  elementu, wizyty albo pomiaru), „… Karta niesie znacznik z otworzWsteczny przez dokonczWsteczny do otworzZmiane”,
+  w „kolejność w zapiszKanalemWizyty” — `op.pomiar` jako czwarty argument i znacznik zużyty przy pierwszym punkcie, także
+  gdy wiersz został; decyzja 6 — strzałka z komentarzem i bez niego. `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „poprawka D
+  po przeglądzie (5A13 7): wiek kostny wyczyszczony w oknie …” (komputer i telefon 390 px), „… okno bez zmian (kontrola) …”,
+  „… wiek kostny 8,5 → 9,0 …”, „… wzrost 128,6 → 128,65 …”, „poprawka D po przeglądzie (5A13 5): „Zapisz i dodaj
+  kolejny” …” (komputer i telefon 390 px). Ablacja: kod sprzed poprawki — padają 6 z 7 nowych E2E (wszystkie „wiersz
+  zostaje”; kontrola przechodzi w obu wersjach); bez porównania `odciskOkna` — 3 testy jednostkowe i 4 E2E (wiek kostny
+  i wzrost); znacznik zużywany tylko po usunięciu wiersza — 1 test jednostkowy i oba E2E „Zapisz i dodaj kolejny”; bez
+  strażnika wizyty, kanału albo trybu w `znacznikOkna`, bez `x.zWiersza` w `dokonczWsteczny`, bez `wierszZrodlowy`
+  w `otworzWsteczny` albo bez `op.pomiar` — po 1–2 testy jednostkowe.
+
+**Poprawka B — rodzaj w oknie „Dodaj punkt wsteczny” ze Startu według wieku pomiaru (5A13 1–2, plansza 5A9).** Usterka
+5a: okno otwarte ze Startu przyciskiem „Dodaj punkt GH w Karcie pacjenta” (z pomiarem wiersza) wybierało rodzaj tak samo
+jak zwykły „Dodaj punkt wsteczny”, bez patrzenia na wiek pomiaru — po Zakończeniu lekarz dostawał „Kontynuację leczenia”,
+po „Zapisz punkt” odmowę i sam musiał przestawić rodzaj.
+- Zasada (5A13 1): gdy okno otwiera się z pomiarem ze Startu, rodzaj domyślny wynika z wieku TEGO pomiaru według reguły
+  kursów — ta sama funkcja co w oknie „Dodaj punkt z tej wizyty”: `rodzajeKroku1(lista, wiek).domyslny`
+  (`VildaGhPunkty.sprawdzRodzaj` w wieku pomiaru; Kontynuacja, gdy przechodzi, inaczej rodzaj proponowany przez API, gdy
+  przechodzi, inaczej Włączenie albo Zakończenie). W trakcie kursu — „Kontynuacja leczenia”, po Zakończeniu — „Włączenie
+  leczenia” (wznowienie); tylko w tych dwóch przypadkach (stan po przeglądzie — akapit „Poprawka B — po przeglądzie”
+  niżej). Miejsce: `domyslneWstecznego(lista, pomiar)` ← `wartosciWstecznego` ← `otworzZmiane` (tylko
+  tryb „wsteczny” z pomiarem z `otworzWsteczny`); wiek z pól okna jak przy zapisie (`pomiarZPol`).
+- Warunki: lista rodzajów okna (`rodzajeWsteczne`) i sprawdzenie przy zapisie („Rodzaj sprawdzany według wieku punktu”) bez
+  zmian. Rodzaj z wieku pomiaru tylko wtedy, gdy jest aktywny na liście okna; gdy reguła nie daje rodzaju w tym wieku
+  (przerwa między kursami — tam przycisk Startu i tak jest nieaktywny; wiek nieczytelny, pusty albo 0) — rodzaj jak bez
+  pomiaru. Rodzaj liczy się raz, przy otwarciu okna: nie zmienia się sam, gdy lekarz potem poprawi wiek w oknie albo
+  wybierze inny pomiar z „Wybierz z historii pomiarów” (5A13 2) — reguła kursów sprawdza go przy zapisie, jak dotąd.
+  Bez pomiaru ze Startu (zwykły „Dodaj punkt wsteczny”, „Zapisz i dodaj kolejny”, okno „Dodaj wcześniejszy kurs leczenia”)
+  — bez zmian. Przypadki brzegowe (stan po przeglądzie): pomiar w trakcie wcześniejszego, zakończonego kursu —
+  Kontynuacja; kurs bez Włączenia (dane dawne), pomiar w trakcie kursu — Kontynuacja, jak „Kontynuuj leczenie z tej
+  wizyty” (bez pomiaru okno dalej proponuje Włączenie); pomiar przed pierwszym kursem — rodzaj jak bez pomiaru (według
+  obecnego kursu: z Włączeniem — Kontynuacja; bez Włączenia — Włączenie, L 5); kurs 2 bez Włączenia po Zakończeniu, pomiar za jego
+  ostatnim punktem — rodzaj jak bez pomiaru (Włączenie z odmową przy zapisie), nie Zakończenie. Osobny commit w PR 5a
+  (5A13 14).
+- Przykład (dane fikcyjne, plansza 5A9): Włączenie 7 l. 6 mies., Kontynuacja 8 l. 6 mies., Zakończenie 9 l. 6 mies.;
+  wiersz Startu 10 l. 0 mies., 141 cm, 33 kg → „Dodaj punkt GH w Karcie pacjenta” → okno od razu z „Włączeniem leczenia”
+  (lista: Włączenie, Kontynuacja, Zakończenie nieaktywne — jak dotąd), dawka 0,9 mg/d → „Zapisano punkt „Włączenie
+  leczenia” (10 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.” (przed poprawką: „Kontynuacja leczenia” i odmowa „Po
+  „Zakończeniu leczenia” dodaj najpierw „Włączenie leczenia” (wznowienie leczenia).”). Wiersz 9 l. 0 mies. (130 cm, 29 kg)
+  → „Kontynuacja leczenia”; wiek zmieniony w oknie na 10 l. 3 mies. — rodzaj zostaje, zapis dostaje tę odmowę.
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „poprawka B (5A13 1–2) …” (plansza 5A9 z zapisem domyślnego
+  rodzaju, w trakcie kursu, przypadki brzegowe, brak odpowiedzi reguły, zgodność z `rodzajeKroku1` w każdym wieku
+  60–132 mies. na pięciu listach); `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „poprawka B (5A13 1): wiersz 10 l. 0 mies. po
+  Zakończeniu …” i „poprawka B (5A13 1–2): w trakcie kursu …” (komputer i telefon 390 px: zapis wznowienia, Kontynuacja
+  w kursie, zmiana wieku i pomiar z historii nie zmieniają rodzaju, zwykły „Dodaj punkt wsteczny” bez zmian) oraz
+  „przycisk u pacjenta z punktami (także bez Włączenia) …” (kurs bez Włączenia: Kontynuacja zamiast Włączenia). Ablacja:
+  bez zmiany w `vilda_gh_punkty_karta.js` padają 3 z 5 nowych testów jednostkowych (dwa pozostałe pilnują, że w kursie
+  i bez odpowiedzi reguły zostaje dzisiejszy rodzaj) i wszystkie 5 E2E; przeliczanie rodzaju przy zmianie wieku w oknie
+  (mutacja) — pada E2E „… 1–2 …”.
+
+**Poprawka B — po przeglądzie (5A13 1; L 5).** Przegląd poprawki B wykazał, że okno ze Startu brało rodzaj
+`rodzajeKroku1(lista, wiek).domyslny` w każdym wieku, a nie tylko w dwóch przypadkach z decyzji 5A13 1. Dwa skutki spoza
+decyzji: (1) kurs bez Włączenia (dane dawne), pomiar sprzed pierwszego punktu kursu („Włączenie sprzed lat”, L 4–5) —
+okno proponowało „Kontynuację leczenia” zamiast „Włączenia leczenia” z L 5; zapis domyślnego rodzaju dopisywał kolejną
+Kontynuację, kurs zostawał bez Włączenia, a linia „Kurs bez „Włączenia leczenia”…” nie znikała; (2) kurs 2 bez Włączenia
+po Zakończeniu, pomiar za jego ostatnim punktem — okno proponowało „Zakończenie leczenia”, którego zapis przechodził bez
+komunikatu, więc jedno „Zapisz punkt” kończyło kurs.
+- Zasada (5A13 1, dosłownie): rodzaj z wieku pomiaru ze Startu tylko wtedy, gdy reguła kursów daje w tym wieku
+  „Kontynuację leczenia”, a pomiar jest w trakcie kursu, albo „Włączenie leczenia”, a pomiar jest po Zakończeniu (poza
+  kursem). W pozostałych przypadkach — rodzaj jak bez pomiaru ze Startu (`rodzajeWsteczne`, tj. jak przed poprawką B).
+  Miejsce: `miejsceWKursach(lista, wiek)` ← `domyslneWstecznego`.
+- Warunki: „w trakcie kursu” — wiek od pierwszego punktu kursu (`ghKursy`: `a`) do jego Zakończenia (`b`) włącznie,
+  w kursie otwartym także po ostatnim punkcie; „po Zakończeniu” — wiek późniejszy niż Zakończenie któregoś kursu i poza
+  każdym kursem (wznowienie, także przed pierwszym punktem kolejnego kursu bez Włączenia); „przed kursem” — wiek przed
+  pierwszym punktem pierwszego kursu. Rodzaj z reguły, który nie jest jednym z dwóch rodzajów decyzji (Zakończenie), albo
+  odpowiedź reguły poza jej przypadkiem — rodzaj jak bez pomiaru; sprawdzenie przy zapisie bez zmian, więc tam, gdzie
+  rodzaj bez pomiaru nie przechodzi (kurs 2 bez Włączenia za ostatnim punktem), lekarz dostaje dotychczasową odmowę
+  z drogą naprawy. Pomiar przed pierwszym kursem — rodzaj według obecnego (ostatniego) kursu, jak bez pomiaru: obecny kurs
+  z Włączeniem — Kontynuacja (tak samo jak w B); obecny kurs bez Włączenia — Włączenie, także gdy pierwszy kurs ma
+  Włączenie (wtedy zapis dostaje odmowę jak przed B, a w B okno proponowało Kontynuację sprzed Włączenia, przyjmowaną
+  z ograniczeniem (13)). Wszystkie przypadki poza dwoma z decyzji 5A13 1 zostają jak przed B — tak przyjęte decyzjami
+  5A18 1–3 (2026-12-14, plansze 5A15 i 5A18): kurs bez Włączenia, pomiar sprzed pierwszego punktu — Włączenie (L 5); kurs
+  po Zakończeniu bez Włączenia, pomiar za ostatnim punktem — Włączenie z odmową i podpowiedzią, nie Zakończenie; pomiar
+  sprzed pierwszego kursu z Włączeniem — Włączenie z odmową.
+  Rodzaj nadal liczy się raz, przy otwarciu okna (5A13 2); bez pomiaru ze Startu — bez zmian.
+- Przykład (dane fikcyjne): Kontynuacje 8 l. 0 mies. i 8 l. 6 mies. (kurs bez Włączenia). Wiersz Startu 9 l. 0 mies. (128,6 cm,
+  29,1 kg) → okno z „Kontynuacją leczenia” (w trakcie kursu, 5A13 1). Wiersz 7 l. 0 mies. (117 cm, 22 kg) → okno
+  z „Włączeniem leczenia” (przed poprawką po przeglądzie: Kontynuacja), dawka 0,9 mg/d → „Zapisano punkt „Włączenie
+  leczenia” (7 l. 0 mies., 0,9 mg/d). Wskaźniki przeliczone.”, linia „Kurs bez „Włączenia leczenia”…” znika. Drugi
+  przykład: Kontynuacja 6 l. 0 mies., Zakończenie 7 l. 0 mies., Kontynuacje 8 l. 0 mies. i 9 l. 0 mies.; wiersz 10 l. 0 mies.
+  (136 cm, 30 kg) → okno z „Włączeniem leczenia” (przed poprawką po przeglądzie: Zakończenie), „Zapisz punkt” → odmowa
+  „„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.”, lista bez zmian.
+- Testy: `tests/unit/gh-punkty-karta-model.test.mjs` — „przypadki brzegowe (po przeglądzie) …” (kurs bez Włączenia: wiek
+  w kursie — Kontynuacja, cztery wieki sprzed kursu — Włączenie, którego zapis usuwa stan „kurs bez Włączenia”; kurs 2 bez
+  Włączenia: Włączenie z odmową zamiast Zakończenia; pierwszy kurs z Włączeniem, obecny bez — pomiar sprzed obu: Włączenie
+  z odmową jak przed B) i „jedna reguła … tylko w przypadkach 5A13 1 …” (każdy wiek
+  48–132 mies. na dziewięciu listach, wyrocznia z `VildaTrajectoryAnalysis.ghKursy`; Zakończenie nigdy rodzajem z pomiaru);
+  `tests/e2e/gh-punkt-z-wiersza.spec.mjs` — „poprawka B po przeglądzie (5A13 1, L 5): kurs bez Włączenia …” i „poprawka B
+  po przeglądzie (5A13 1): kurs 2 bez Włączenia po Zakończeniu …” (komputer i telefon 390 px). Ablacja: kod sprzed
+  poprawki po przeglądzie — padają oba testy jednostkowe i wszystkie 4 nowe E2E (okno z „Kontynuacją” przy 7 l. 0 mies.
+  i z „Zakończeniem” przy 10 l. 0 mies.); mutacja „Zakończenie z reguły przyjmowane” albo „Kontynuacja także przed
+  kursem” — padają oba testy jednostkowe.
+
+**Poprawka 15 — skok z notatki do punktu w Karcie bez Gabinetu: „Analiza” ze wskazaniem punktu (5A14 15, plansza
+5A14).** Usterka 5a: na stronie otwartej osobno, poza powłoką aplikacji (`docpro.html`, `notatki.html` albo
+`terminarz.html` wpisane w adres), Karta pacjenta otwiera się w oknie, bez Gabinetu — karta GH ma tylko „Przegląd”,
+„Trend dawki” i „Analiza”, bez „Punktów leczenia”. „↗ Pokaż punkt leczenia” z notatki pokazywał tam „Leczenie › Przegląd”
+bez wskazania punktu, a punkt spoza listy nie dawał żadnej informacji.
+- Zasada (5A14 15): w Karcie bez Gabinetu skok kończy się na „Leczenie › Analiza”. Punkt w tabeli „Wskaźniki w kolejnych
+  punktach” — jego wiersz podświetlony na 3 s (tło `--line-teal`) i z fokusem (`tabindex="-1"`, obrys 3 px w kolorze
+  `--primary`), przewinięty na środek widoku — jak wiersz „Punktów leczenia” w Gabinecie. Punktu nie ma na liście —
+  bursztynowa linia z ikoną „i” zaraz pod przełącznikiem widoków (ten wygląd co linia stanu „Punktów leczenia”, 5A 8;
+  rola `status`): „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.”. Tabela pokazuje
+  tylko obecny kurs, więc punkt z wcześniejszego kursu — ta sama linia z tekstem „Punkt 6 l. 0 mies. jest z wcześniejszego
+  kursu leczenia — tabela pokazuje obecny kurs.” (wiek z punktu, w formacie listy punktów). Przy linii fokus jest na
+  zakładce „Analiza”, bez podświetlenia.
+- Miejsce (`vilda_auth_ui.js`, łatka w `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-DO-KARTY-5A, poprawka 15”): `Gr` przekazuje
+  do `se()` także id punktu (`ghPointId`); `Kg_poOtwarciu` woła wtedy `pokazPunktGh` karty GH (`Kl_leczenie` ←
+  `Kg_grupa` ← `Kg_karta`, tylko karta bez gniazd Gabinetu). Stan skoku liczy `Kg_stanSkoku(punkty, wiersze, id)`:
+  „jest” — punkt ma wiersz w tabeli obecnego kursu (`Kw.wiersze` z `VildaGhWskazniki.biezacyKurs`); „brak” — na liście
+  punktów pacjenta nie ma obiektu z tym id (jak „na liście” w Gabinecie); „wcześniejszy” — punkt Włączenia, Kontynuacji
+  albo Zakończenia spoza obecnego kursu (moduł wskaźników przypisuje każdy taki punkt do jakiegoś kursu). Wiersze tabeli
+  niosą id punktu (`data-kw-punkt`); podświetlenie (`is-jump`) przeżywa przełączenie widoku tabeli w ciągu 3 s
+  (`Kw_skoki`, `Kw_PODSWIETLENIE_MS`). Przewinięcie liczy przesunięcie najbliższego przewijanego przodka (`Kg_naSrodek`,
+  jak `Kl_przewin`), bo `Element.scrollIntoView` bywa na stronie podmieniony (`custom-fixes.js`; na telefonie nic nie
+  robił — wiersz zostawał poza ekranem).
+- Warunki: notatka bez punktu („↗ Trend dawki / punkt GH”) — bez zmian, „Trend dawki”. Karta w Gabinecie (powłoka, Start)
+  — bez zmian: „Punkty leczenia” z podświetlonym wierszem; jej karta GH nie ma `pokazPunktGh`, a `se()` w Gabinecie nie
+  czyta `ghPointId`. Wpis na liście bez rodzaju (tabela go nie pokazuje) albo Karta bez tabeli (strona bez modułu
+  wskaźników) — sama „Analiza”, bez linii, jak w Gabinecie, gdzie taki wpis nie ma wiersza ani linii. Kolejny skok w tej
+  samej karcie zdejmuje linię poprzedniego. Dane, zapis i synchronizacja bez zmian.
+- Przykład (dane fikcyjne, plansza 5A14): kurs 1 — Włączenie 5 l. 0 mies., Kontynuacja 6 l. 0 mies., Zakończenie 7 l.
+  0 mies.; kurs 2 — Włączenie 8 l. 0 mies., Kontynuacje 9 l. 0 mies. i 10 l. 0 mies. Notatka z punktem 9 l. 0 mies. →
+  „Analiza”, w tabeli wiersze 10 l., 9 l., 8 l.; wiersz 9 l. 0 mies. podświetlony 3 s i z fokusem. Notatka z punktem
+  6 l. 0 mies. → „Punkt 6 l. 0 mies. jest z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.”. Notatka
+  z punktem usuniętym → „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.”. Notatka
+  bez punktu → „Trend dawki”.
+- Testy: `tests/unit/karta-leczenie.test.mjs` — „P-GH-DO-KARTY 5a, poprawka 15 …” (`Kg_stanSkoku`: jest, wcześniejszy
+  kurs, brak, id liczbowe, wpis bez rodzaju; podświetlenie, `tabindex`, fokus i zgaśnięcie po 3 s, także po zmianie
+  widoku tabeli; linia pod przełącznikiem z ikoną i fokusem na „Analizie”, zastąpienie linii; karta poza dokumentem;
+  Gabinet bez `pokazPunktGh`; `Kg_poOtwarciu`); `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` (komputer i telefon 390 px,
+  `docpro.html` osobno: wiersz podświetlony, z fokusem, w widoku, tło i obrys jak w Gabinecie, zgaśnięcie po ok. 3 s; linia
+  „brak” i „wcześniejszy kurs” z kolorami linii Gabinetu; notatka bez punktu — „Trend dawki”); KG-10 w
+  `tests/e2e/karta-leczenie-etap3.spec.mjs` (zamiast „Przeglądu” — „Analiza” z wierszem 10 l. 0 mies.). Gabinet:
+  dotychczasowe testy skoku (`gh-docpro-tylko-odczyt*.spec.mjs` i pliki ze „skok” w nazwie). Ablacja: bez zmiany
+  w `vilda_auth_ui.js` i `vilda_auth_ui.css` padają wszystkie 8 nowych testów jednostkowych, oba E2E i KG-10; sam stary
+  CSS — E2E na tle podświetlenia; podświetlenie 30 s zamiast 3 s — 2 testy jednostkowe i E2E; `scrollIntoView` zamiast
+  `Kg_naSrodek` — E2E na telefonie (wiersz poza ekranem).
+
+**Poprawka 15 — po przeglądzie: linia skoku należy do widoku „Analiza” (5A14 15, 2026-12-14).** Przegląd poprawki 15
+wykazał, że bursztynowa linia skoku stała w karcie GH między przełącznikiem a panelami widoków, poza nimi, więc zostawała
+widoczna po wyborze „Przeglądu” i „Trendu dawki”. Tekst „… — tabela pokazuje obecny kurs.” stał wtedy nad wykresem trendu,
+który pokazuje oba kursy, a tabeli tam nie ma. W Gabinecie linia stanu „Punktów leczenia” (5A 8), z którą plansza 5A14
+każe zrównać tę linię, jest w bloku punktów i chowa się razem z zakładką „Punkty leczenia”.
+- Zasada (5A14 15: „ta sama bursztynowa linia … co w Gabinecie, pod przełącznikiem widoków”): linia jest pierwszym
+  elementem panelu widoku, w którym skok się kończy — „Analizy”. Na ekranie stoi tak jak dotąd, zaraz pod przełącznikiem
+  (panele idą po nim, a ukryte nie zajmują miejsca), i chowa się razem z „Analizą”: w „Przeglądzie” i nad „Trendem dawki”
+  jej nie ma, po powrocie do „Analizy” jest znowu, z tym samym tekstem. Teksty, wygląd, rola `status`, fokus na zakładce
+  „Analiza” i zastąpienie linii przy kolejnym skoku — bez zmian.
+- Miejsce (`vilda_auth_ui.js`, łatka w `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-DO-KARTY-5A, poprawka 15”, „Poprawka po
+  przeglądzie”): `o.wyjscie.pokazPunkt` w `Kg_karta` najpierw wybiera „Analizę” (`o.wyjscie.pokaz("analiza")`), potem
+  wstawia linię do widocznego panelu (`Kg_liniaSkoku(karta, widok, tekst)`: `widok.insertBefore(linia, widok.firstChild)`).
+  Bez zmiany CSS.
+- Warunki: karta GH bez „Analizy” (panel analizy się nie złożył) — `pokaz` wybiera „Przegląd”, jak dotąd, i linia jest
+  w „Przeglądzie”. Pacjent bez punktów na liście (np. po usunięciu jedynego punktu; notatka z `ghPointId` zostaje) —
+  Karta nie ma karty GH, więc nie ma przełącznika ani „Analizy”: skok kończy się na zakładce „Leczenie” bez linii, jak
+  przed poprawką 15. Miejsce na linię w tym przypadku wskazała decyzja 5A18 4 — akapit „Poprawka 15 — pusta lista
+  punktów” niżej.
+- Przykład (dane fikcyjne, plansza 5A14): kursy jak w poprawce 15. Notatka z punktem 6 l. 0 mies. → „Analiza” z linią
+  „Punkt 6 l. 0 mies. jest z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.”; klik „Trend dawki” → wykres
+  obu kursów bez linii (przed poprawką: linia nad wykresem); klik „Analiza” → linia znowu nad tabelą. Notatka z punktem
+  usuniętym → linia „Tego punktu leczenia nie ma już na liście …”, w „Przeglądzie” jej nie ma.
+- Testy: `tests/unit/karta-leczenie.test.mjs` — „punktu nie ma na liście …” (linia jest pierwszym elementem panelu
+  „Analiza”, nie elementem karty) i „linia skoku chowa się z „Analizą” …” (oba teksty: „Analiza” — widoczna, „Przegląd”
+  i „Trend dawki” — ukryta, powrót do „Analizy” — widoczna, jedna linia w karcie);
+  `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` (komputer i telefon 390 px: linia pierwsza w panelu „Analiza”, 10 px pod
+  przełącznikiem, niewidoczna w „Przeglądzie” i nad „Trendem dawki”, znowu widoczna w „Analizie”; linia wcześniejszego
+  kursu niewidoczna nad „Trendem dawki”). Ablacja: kod sprzed poprawki po przeglądzie — padają 2 testy jednostkowe i oba
+  E2E (położenie linii); bez asercji położenia oba E2E padają na „linia skoku niewidoczna w „Przeglądzie””.
+
+**Poprawka 15 — pusta lista punktów: linia na górze zakładki „Leczenie” (5A18 4, 2026-12-14, plansze 5A16 i 5A18).**
+Przegląd poprawki 15 wykazał, że gdy na liście nie ma żadnego punktu leczenia, Karta bez Gabinetu nie ma karty GH (ani
+przełącznika, ani „Analizy”), a skok „↗ Pokaż punkt leczenia” kończył się na zakładce „Leczenie” bez żadnej informacji.
+- Zasada (5A18 4): ta sama bursztynowa linia z ikoną „i” — „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty
+  albo unieważniony.” — stoi na górze zakładki „Leczenie”, nad „Rozpoznaniami pacjenta”, z odstępem jak między blokami
+  zakładki (18 px). Pasek zakładek Karty przewija się na górę widoku (jak przy otwarciu zakładki z paska leczenia), a fokus
+  jest na zakładce „Leczenie” — tak jak fokus na „Analizie” przy linii w karcie GH. Rola `status`, tekst wstawiany
+  w następnej klatce i zastąpienie linii przy kolejnym skoku — jak w karcie GH.
+- Warunki: dotyczy Karty bez Gabinetu, gdy zakładka „Leczenie” nie ma karty GH z wyjściem skoku: lista pusta (usunięty
+  albo unieważniony jedyny punkt lub cały jedyny kurs, pacjent bez punktów, którego notatka wskazuje punkt, np. po
+  przywróceniu starszej wersji karty), same uszkodzone wpisy albo karta GH, która się nie złożyła (bloki zapasowe).
+  Gdy wpis z tym `id` jest na liście (np. wpis bez rodzaju), skok kończy się na zakładce bez linii, jak „bez-wiersza”
+  w karcie GH. Gabinet (karta z „Punktami leczenia”) — bez zmian. Karta GH z „Analizą” — bez zmian (linia w „Analizie”).
+- Miejsce (`vilda_auth_ui.js`, łatka w `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-DO-KARTY-5A, poprawka 15”, „Pusta lista
+  punktów (5A18 4)”): `Kg_skokBezKarty(tresc, zakladka, punkty)` — `Kg_stanSkoku(punkty, null, id)`; przy „brak”
+  `Kg_liniaSkoku(tresc, tresc, tekst)` (linia pierwszym elementem treści zakładki), `Kl_przewin(pasek zakładek)` i fokus
+  na zakładce; inaczej linia poprzedniego skoku znika. `Kl_leczenie` oddaje tę funkcję jako `pokazPunktGh`, gdy karta GH jej
+  nie ma (poza Gabinetem), a `uloz()` nie liczy linii jako bloku zakładki. CSS (`vilda_auth_ui.css`):
+  `.vilda-kl-tresc > .vilda-kg-skok { margin: 0; }` — odstęp daje `gap` treści zakładki.
+- Przykład (dane fikcyjne, plansza 5A16): Probny Cezary, 10 lat, bez punktów leczenia GH; notatka „Somatropina” wskazuje
+  usunięty punkt → „↗ Pokaż punkt leczenia” → Karta na „Leczeniu”: linia „Tego punktu leczenia nie ma już na liście —
+  mógł zostać usunięty albo unieważniony.”, pod nią „Rozpoznania pacjenta”, fokus na zakładce „Leczenie”.
+- Testy: `tests/unit/karta-leczenie.test.mjs` — „5A18 4 — zakładka „Leczenie” bez karty GH” (pusta lista i same uszkodzone
+  wpisy: linia pierwszym elementem zakładki, rola `status`, tekst w następnej klatce, fokus na zakładce, jedna linia po
+  kolejnym skoku; wpis z tym `id` na liście — bez linii; zakładka poza dokumentem — nic; karta GH — linia dalej w „Analizie”;
+  Gabinet — `pokazPunktGh` null); `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` — „5A18 4: pusta lista punktów …”
+  (komputer i telefon 390 px: linia nad „Rozpoznaniami pacjenta”, odstęp 18 px, kolory linii, w widoku, fokus na zakładce
+  „Leczenie”); `tests/unit/home-patient-native-diary-boundary.test.mjs` — wynik `Kl_leczenie` z produkcyjnego kodu: karta
+  natywna Gabinetu ma `pokazPunktGh` null, karta bez Gabinetu (z blokiem leczenia otyłości albo z samymi „Rozpoznaniami
+  pacjenta”) dostaje skok z tą samą treścią, zakładką i listą punktów rekordu. Ablacja: bez `Kg_skokBezKarty` padają 4 z 6
+  nowych testów jednostkowych w `karta-leczenie` (dwa pilnują karty GH i Gabinetu), test karty natywnej i oba nowe E2E; bez
+  reguły CSS oba E2E padają na odstępie (28 zamiast 18 px).
+
+**Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
+`ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
+PR. Etap 5b (usunięcie GH z DocPro) — wyłącznie na słowo właściciela, najwcześniej po 2 tygodniach pracy w 5a bez
+zgłoszeń (E5 14).
 
 ## P-KARTA-LECZENIE, etap 2 — karta leczenia otyłości z przełącznikiem (SW 1.1.565, `vilda_auth_ui.js` 578, `vilda_auth_ui.css` 88, `vilda_cykle_leczenia.js` 13, 2026-11-21)
 

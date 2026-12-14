@@ -149,6 +149,17 @@ describe('krok 5-0, C — ocenWczesniejszegoKursu', () => {
     const ten = { ...dane, historia: [{ ...dane.historia[0], wzrost: 108, masa: 17.5 }] };
     expect(M.ocenWczesniejszegoKursu(OBECNY, W6, Z8, WYBOR, ten).ok).toBe(true);
   });
+  it('kolizja pomiaru (12 A, decyzja 5A13 12): wiersz karty zaawansowanej tej wizyty poprawiony na Starcie — liczy się bieżąca karta', () => {
+    // Zapisany wiersz karty wizyty fikc-v1 w 6 l. 0 mies. (110,0 cm, 18,0 kg) lekarz poprawił na Starcie na 108,0 cm, 17,5 kg.
+    const dane = { historia: [{ zrodlo: 'karta', visitId: 'fikc-v1', wiekMies: 72, wzrost: 110, masa: 18 }], wiersze: [],
+      pominWizyte: 'fikc-v1', pomiarOtwartej: null, kartaWizyt: ['fikc-v1'],
+      kartaBiezaca: [{ ageMonths: 72, height: 108, weight: 17.5, ghId: '', zablokowany: false }] };
+    expect(M.ocenWczesniejszegoKursu(OBECNY, W6, Z8, WYBOR, dane).ok).toBe(true);
+    // Bez bieżącej karty (formularz niegotowy) zapisany wiersz karty zostaje innym pomiarem — odmowa jak dotąd.
+    const r = M.ocenWczesniejszegoKursu(OBECNY, W6, Z8, WYBOR, { ...dane, kartaBiezaca: null });
+    expect([r.ok, r.kod, r.pola]).toEqual([false, 'kolizja-pomiaru', ['w-lata', 'w-miesiace', 'w-wzrost', 'w-masa']]);
+    expect(r.komunikat).toContain('W wieku 6 l. 0 mies. pacjent ma już pomiar 110,0 cm, 18,0 kg.');
+  });
   it('uszkodzony wpis albo powtórzony identyfikator na liście — odmowa jak przy innych zmianach', () => {
     expect(M.ocenWczesniejszegoKursu(Object.freeze([...OBECNY, null]), W6, Z8, WYBOR, null).kod).toBe('uszkodzone');
     const POW = zamroz([OBECNY[0], { ...OBECNY[1], id: 'fikc-w10' }]);

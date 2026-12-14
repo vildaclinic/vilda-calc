@@ -3,7 +3,8 @@
 // mg/kg z zaokrągleniem, okres 90/180/„Inny okres” (dni ⇄ data), obliczenie w wizycie (zapis przy zmianie, „Zakończ
 // wizytę” zapisuje je w sejfie, edycja wizyty je odtwarza), „Kopiuj zalecenia”, „Zaplanuj kontrolę” (Terminarz), punkt
 // z obliczenia (E3), Ngenla (E5), „Tylko odczyt” (E4), kurs zakończony (E6), brak masy (E7), formularz w stanie
-// przejściowym, fokus przy przebudowie Karty i pacjent bez punktów (bez bloku). Zakładki karty GH (decyzje 2026-12-09):
+// przejściowym, fokus przy przebudowie Karty i pacjent bez punktów (od 5a, E5 5: blok w otwartej wizycie nad przyciskami
+// pierwszego punktu; do 5a — bez bloku). Zakładki karty GH (decyzje 2026-12-09):
 // „Przegląd” na start, potem „Wydanie leku” i „Punkty leczenia” bez tytułów bloków. Wszystkie osoby i punkty leczenia są
 // fikcyjne; sejf efemeryczny. Zakładki pod kursorem i z fokusem — bez podniesienia (decyzje G1–G3, 2026-12-10).
 import { expect, test } from '../support/test-czas.mjs';
@@ -370,7 +371,10 @@ test('fokus i wpis w polu dawki przetrwają przebudowę Karty', async ({ page })
   await quiet(frame, id);
 });
 
-test('pacjent bez punktów: bez bloku, w stopce sekcji „Dawkę oblicza się w DocPro.”', async ({ page }) => {
+// 5a (E5 5, P-GH-DO-KARTY-5A): pacjent bez punktów w otwartej wizycie ma kalkulator „Dawka i wydanie leku” nad „Włącz leczenie z tej wizyty”
+// i „Kontynuuj leczenie z tej wizyty” (do 5a — bez bloku, w stopce „Dawkę oblicza się w DocPro.”); stopka sekcji tylko
+// z „Anuluj”, bez „Dawkę oblicza się w DocPro.” i „Przejdź do DocPro”.
+test('pacjent bez punktów w otwartej wizycie (5a): blok „Dawka i wydanie leku” nad przyciskami pierwszego punktu, w stopce sekcji tylko „Anuluj”', async ({ page }) => {
   const { frame, id } = await setup(page, { points: [], firstName: 'Wydanie-Bez-Punktow' });
   await openVisitAnalysis(frame, 'new');
   await quiet(frame, id);
@@ -381,9 +385,27 @@ test('pacjent bez punktów: bez bloku, w stopce sekcji „Dawkę oblicza się w 
   await frame.locator(`${NATIVE} [data-treatment-root] [data-treatment-action="new-therapy"]`).click();
   await frame.locator('#vhomePatientTreatmentChooser').getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1' }).click();
   await expect(frame.locator(POINTS_BLOCK)).toHaveAttribute('data-gh-points', 'nieleczony');
-  await expect(frame.locator(GH)).toContainText('Dawkę oblicza się w DocPro.');
-  await expect(frame.locator(GW)).toHaveCount(0);
-  await expect(frame.locator(`${GH} [data-treatment-gh-wydanie]`)).toHaveCount(0);
+  const gw = frame.locator(GW);
+  await expect(frame.locator(`${GH} [data-treatment-gh-wydanie]`)).toHaveCount(1);
+  await expect(gw).toBeVisible();
+  // Bez karty GH (bez zakładek) blok z widocznym tytułem; masa z pomiaru tej wizyty, program wybiera lekarz (bez kursu).
+  await expect(gw.locator('.vpt-gw-title')).toHaveText('Dawka i wydanie leku');
+  await expect(gw.locator('.vpt-gw-title')).not.toHaveClass(/vpt-ghp-sr/);
+  await expect(gw.locator('.vpt-gw-meta')).toHaveText('Nowe leczenie · masa 47,6 kg · pomiar z tej wizyty (03.12.2026)');
+  await expect(gw.locator('[data-gw="program"]')).toHaveValue('SNP');
+  // Blok nad przyciskami pierwszego punktu.
+  const wlacz = frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Włącz leczenie z tej wizyty', exact: true });
+  const kontynuuj = frame.locator(POINTS_BLOCK).getByRole('button', { name: 'Kontynuuj leczenie z tej wizyty', exact: true });
+  await expect(wlacz).toBeVisible();
+  await expect(kontynuuj).toBeVisible();
+  const [gwBox, wlaczBox, kontynuujBox] = [await gw.boundingBox(), await wlacz.boundingBox(), await kontynuuj.boundingBox()];
+  expect(gwBox.y + gwBox.height).toBeLessThanOrEqual(Math.min(wlaczBox.y, kontynuujBox.y));
+  // Stopka sekcji: tylko „Anuluj” — bez „Dawkę oblicza się w DocPro.” i bez „Przejdź do DocPro”.
+  const footer = frame.locator(`${GH} .vpt-gh-footer`);
+  await expect(footer).toHaveText('Anuluj');
+  await expect(footer.getByRole('button', { name: 'Anuluj', exact: true })).toBeVisible();
+  await expect(frame.locator(GH)).not.toContainText(/Dawkę oblicza się w DocPro|Przejdź do DocPro/);
+  await expect(frame.locator(GH).getByRole('link', { name: /DocPro/ })).toHaveCount(0);
 });
 
 test('zakładki karty GH pod kursorem: bez podniesienia i powiększenia; niewybrana — jasne tło, wybrana — bez zmian (decyzje G1–G3, 2026-12-10)', async ({ page }) => {
@@ -425,7 +447,8 @@ test('zakładki karty GH: „Przegląd” na start, kolejność Przegląd · Wyd
   await expect(frame.locator(`${GH} .vilda-ko-kafelki`)).toBeVisible();
   await expect(frame.locator(GW)).toBeHidden();
   await expect(frame.locator(POINTS_BLOCK)).toBeHidden();
-  // Treść zakładki w jej panelu (tabpanel), stopka sekcji pod kartą.
+  // Treść zakładki w jej panelu (tabpanel). 5a (P-GH-DO-KARTY-5A): sekcja bez stopki pod kartą — do 5a stopka z „Przejdź do DocPro”;
+  // od 5a ani odnośnika do DocPro, ani zdania „Dawkę oblicza się w DocPro.”.
   await chooseGhTab(frame, 'Wydanie leku');
   const gw = frame.locator(GW);
   await expect(gw).toBeVisible();
@@ -433,8 +456,9 @@ test('zakładki karty GH: „Przegląd” na start, kolejność Przegląd · Wyd
   await expect(gw.locator('.vpt-gw-title')).toHaveClass(/vpt-ghp-sr/);
   await expect(gw.locator('.vpt-gw-meta')).toHaveText('Masa 47,6 kg · pomiar z tej wizyty (03.12.2026)');
   await expect(frame.locator(POINTS_BLOCK)).toBeHidden();
-  await expect(frame.locator(`${GH} .vpt-gh-footer`)).toBeVisible();
-  await expect(frame.locator(`${GH} .vpt-gh-footer`)).not.toContainText('Dawkę oblicza się w DocPro.');
+  await expect(frame.locator(`${GH} .vpt-gh-footer`)).toHaveCount(0);
+  await expect(frame.locator(GH)).not.toContainText(/Dawkę oblicza się w DocPro|Przejdź do DocPro/);
+  await expect(frame.locator(GH).getByRole('link', { name: /DocPro/ })).toHaveCount(0);
   await chooseGhTab(frame, 'Punkty leczenia');
   const block = frame.locator(POINTS_BLOCK);
   await expect(block).toBeVisible();

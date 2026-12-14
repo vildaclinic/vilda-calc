@@ -9,11 +9,14 @@ import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } f
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
 import { monitorBezUniewaznien } from '../support/gh-punkty-karta-r3.mjs';
+import { monitorWTrybieEdycji } from '../support/gh-docpro-tryb.mjs';
 
 const PO_PRZEJSCIU_MS = 2600; // the target pane restores the shared state and the main session after a switch
 const POPRZEDNIA = '2026-09-03T10:00:00Z';
 
-test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: POPRZEDNIA });
+// 5a (E5 3–4): GH w DocPro tylko do odczytu. Ten plik sprawdza zapis wizyty po zmianie punktów w monitorze DocPro, więc
+// działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs).
+test.use({ serviceWorkers: 'block', contextOptions: { reducedMotion: 'reduce' }, chwila: POPRZEDNIA, ghDocProTrybEdycji: true });
 test.setTimeout(240_000);
 
 const point = (id, type, ageYears, ageMonths, weight, height, mgPerDay) => ({ id, type, ageYears, ageMonths, weight, height,
@@ -69,6 +72,13 @@ const visitRow = (frame, patientId, visitId) => frame.evaluate(async ({ patientI
     gh: (row.payload.ghTherapyPoints || []).map(p => ({ id: p.id, height: p.height, weight: p.weight })) } : null;
 }, { patientId, visitId });
 
+// 5a: tryb edycji (ghDocProTrybEdycji) podmienia pliki trasami kontekstu (context.route), a trasa strony (page.route) ma
+// przed nimi pierwszeństwo. Dlatego wariant monitora bez unieważnień (plik z dysku) dostaje tu też tryb edycji, a pozostałe
+// adresy lokalne idą dalej do tras kontekstu (route.fallback zamiast route.continue) — tak gh_igf_therapy.js też przychodzi
+// w trybie edycji.
+const wTrybieEdycji = route => ({ request: () => route.request(),
+  fulfill: odpowiedz => route.fulfill({ ...odpowiedz, body: monitorWTrybieEdycji(odpowiedz.body) }) });
+
 // A saved visit whose intake history has the GH point mirrors, reopened with „Edytuj wizytę”. DocPro is opened
 // only after Start has written that history to the main session, so DocPro restores it with the mirrors.
 // The fixture's points are also in the patient's first saved visit (savePatient), so from step 3 (R-02, owner decisions 2026-12-08)
@@ -78,9 +88,9 @@ const visitRow = (frame, patientId, visitId) => frame.evaluate(async ({ patientI
 async function editedVisitInDocPro(page) {
   const monitorWariant = monitorBezUniewaznien();
   await page.route('**/*', route => {
-    if (monitorWariant(route)) return;
+    if (monitorWariant(wTrybieEdycji(route))) return;
     const url = new URL(route.request().url());
-    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.continue() : route.abort();
+    return url.hostname === '127.0.0.1' || ['data:', 'blob:'].includes(url.protocol) ? route.fallback() : route.abort();
   });
   const a = fictionalPatient({ firstName: 'Edytowany-Punkt', age: 13, height: 158, weight: 46 });
   a.ghTherapyPoints = POINTS;

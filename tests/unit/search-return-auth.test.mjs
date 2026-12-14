@@ -296,39 +296,47 @@ describe('production AuthUI rejects explicitly stale Search patient targets', ()
     expect(e.open).not.toHaveBeenCalled();
   });
 
-  it.each(['shell', 'hash', 'standalone'])('a GH route jump discards Search before navigating through %s', async route => {
-    const report = vi.fn();
-    const e = environment(program + '\n' + authProductionFunction(source, 'Gr'), { pi: report });
-    const token = e.context.remSearchCreateReturn(snapshot(), patientId), navigate = vi.fn(() => {
+  // P-GH-DO-KARTY 5a (decyzja E5 9): skok do punktu GH prowadzi do Karty pacjenta (sekcja „Leczenie”, „Punkty leczenia”)
+  // wywołaniem w pamięci — bez szyfrowanego zamiaru „gh-jump” i bez przejścia do DocPro. Wyszukiwanie odpada tak jak dotąd,
+  // zanim Karta się otworzy.
+  it('a GH point jump discards Search before asking the treatment module and opening the patient card, without a handoff', () => {
+    const order = [];
+    let e, token;
+    const opened = vi.fn((...args) => {
       expect(e.context.remSearchCurrentReturn(token)).toBeNull();
+      order.push(['card', ...args]);
     });
-    e.document.documentElement = { classList: { contains: () => route === 'shell' } };
+    e = environment(program + '\n' + authProductionFunction(source, 'Gr'), { se: opened });
+    token = e.context.remSearchCreateReturn(snapshot(), patientId);
     const values = new Map();
     e.win.sessionStorage = { getItem: key => values.get(key) ?? null,
-      setItem: (key, value) => values.set(key, String(value)), removeItem: key => values.delete(key) };
-    e.win.VildaPersistence = {};
-    e.vault.captureSyncOperationSession = () => ({ userId: e.state.userId });
-    e.vault.assertSyncOperationSession = ticket => {
-      if (!e.state.unlocked || ticket.userId !== e.state.userId) throw Error('Fictional changed Search account');
-    };
-    e.win.parent = route === 'shell' ? { VildaShell: { navigate } } : e.win;
-    e.win.location = route === 'hash'
-      ? { get hash() { return ''; }, set hash(value) { navigate(value); } }
-      : { set href(value) { navigate(value); } };
-    if (route === 'hash') e.win.refreshGHTherapyMonitor = vi.fn();
-    installUiIntentFixture(e.win, e.vault);
-    const navigating = e.context.Gr(patientId, 'fictional-gh-point');
+      setItem: vi.fn((key, value) => values.set(key, String(value))), removeItem: key => values.delete(key) };
+    const prepare = vi.fn();
+    e.win.VildaUiIntents = { version: 1, prepare, captureCallerScope: vi.fn() };
+    const shown = vi.fn((...args) => {
+      expect(e.context.remSearchCurrentReturn(token)).toBeNull();
+      order.push(['point', ...args]);
+      return true;
+    });
+    e.win.VildaPatientTreatment = { showGhPoint: shown };
+    expect(e.context.Gr(patientId, 42)).toBeUndefined();
+    expect(order).toEqual([['point', patientId, '42'], ['card', patientId, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: '42' }]]);
+    expect(prepare).not.toHaveBeenCalled(); expect(e.win.VildaUiIntents.captureCallerScope).not.toHaveBeenCalled();
+    expect(e.win.sessionStorage.setItem).not.toHaveBeenCalled(); expect(values.size).toBe(0);
     expect(e.context.remSearchCurrentReturn(token)).toBeNull();
-    expect(navigate).not.toHaveBeenCalled();
-    await navigating;
-    expect(navigate).toHaveBeenCalledOnce();
-    if (route === 'shell') expect(navigate).toHaveBeenCalledExactlyOnceWith('docpro', true);
-    if (route === 'hash') expect(navigate).toHaveBeenCalledExactlyOnceWith('#/docpro');
-    if (route === 'standalone') expect(navigate).toHaveBeenCalledExactlyOnceWith('docpro.html');
-    expect(Object.keys(JSON.parse(values.get('vilda:gh-jump'))).sort()).toEqual(['data', 'iv']);
-    expect(report).not.toHaveBeenCalled();
-    expect(await e.context.remSearchResume(token)).toBe(false);
-    expect(e.open).not.toHaveBeenCalled();
+  });
+
+  it('a GH point jump still opens the patient card when the treatment module is absent or throws', async () => {
+    for (const api of [undefined, { showGhPoint: () => { throw Error('Fictional treatment module failure'); } }]) {
+      const opened = vi.fn();
+      const e = environment(program + '\n' + authProductionFunction(source, 'Gr'), { se: opened });
+      const token = e.context.remSearchCreateReturn(snapshot(), patientId);
+      if (api) e.win.VildaPatientTreatment = api; else delete e.win.VildaPatientTreatment;
+      e.context.Gr(patientId, 'fictional-gh-point');
+      expect(opened).toHaveBeenCalledExactlyOnceWith(patientId, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 'fictional-gh-point' });
+      expect(await e.context.remSearchResume(token)).toBe(false);
+      expect(e.open).not.toHaveBeenCalled();
+    }
   });
 });
 

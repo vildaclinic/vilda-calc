@@ -48,13 +48,20 @@ test('„Wyczyść wszystkie pola” odblokowuje program terapeutyczny', async (
   await expect(page.locator('#therProg')).toBeEnabled();
 });
 
-test('usunięcie ostatniego punktu odblokowuje program terapeutyczny', async ({ page }) => {
-  await docproZPunktem(page);
-  page.on('dialog', (dialog) => dialog.accept());
-  await page.evaluate(() => window.ghActivateTab && window.ghActivateTab('mon'));
-  await page.evaluate(() => document.querySelector('#ghTherapyTbody .delete-gh-pt-btn').click());
-  // Potwierdzenie monitora (#ghDeleteOverlay): „Anuluj” / „Usuń”.
-  await page.locator('#ghDeleteOverlay').getByRole('button', { name: 'Usuń', exact: true }).click();
-  await expect.poll(() => page.evaluate(() => (window.ghTherapyPoints || []).length)).toBe(0);
-  await expect(page.locator('#therProg')).toBeEnabled();
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Usuń” w monitorze nic nie zmienia. Ten test usuwa punkt w monitorze DocPro,
+// więc działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs). „Wyczyść wszystkie
+// pola” nie korzysta z przycisków zmian punktów monitora i zostaje w trybie produkcyjnym.
+test.describe('usunięcie punktu w monitorze DocPro (tryb edycji)', () => {
+  test.use({ ghDocProTrybEdycji: true });
+
+  test('usunięcie ostatniego punktu odblokowuje program terapeutyczny', async ({ page }) => {
+    await docproZPunktem(page);
+    page.on('dialog', (dialog) => dialog.accept());
+    await page.evaluate(() => window.ghActivateTab && window.ghActivateTab('mon'));
+    await page.evaluate(() => document.querySelector('#ghTherapyTbody .delete-gh-pt-btn').click());
+    // Potwierdzenie monitora (#ghDeleteOverlay): „Anuluj” / „Usuń”.
+    await page.locator('#ghDeleteOverlay').getByRole('button', { name: 'Usuń', exact: true }).click();
+    await expect.poll(() => page.evaluate(() => (window.ghTherapyPoints || []).length)).toBe(0);
+    await expect(page.locator('#therProg')).toBeEnabled();
+  });
 });
