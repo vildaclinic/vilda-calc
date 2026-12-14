@@ -51316,6 +51316,14 @@ i przypadek index; na 5a — oba przypadki docpro w każdym pliku (autouzupełni
 index; kontrola tej samej osoby przechodzi w obu. Bez zmiany w scalaniu pól formularza (same trzy zmiany z P-SESJA-OBCA)
 pada tylko przypadek docpro celu własnego — na `audyt` i na 5a tak samo.
 
+**Test „Start z X → DocPro wczytuje Y → powrót → „Zapisz”” (`powloka-panel-obcy-pacjent`, decyzja właściciela
+2026-12-14).** 5a zmienił w nim tylko drogę wczytania Y: dawny skok GH z Terminarza kończy się w Karcie, więc Y wczytuje
+sam DocPro z listy („Nowy pomiar”). Po powrocie Start nie ma potwierdzonej karty Y (brak `lastLoadedData`, wizyta
+odtworzona z sesji nie niesie identyfikatora pacjenta), więc od P-SPOJNOSC-PACJENTA (#1283) „Zapisz” pyta „Który to
+pacjent?” także przy jednym dopasowaniu po nazwie. Tak samo jest na `audyt` po #1283 (na `audyt` sprzed #1283 ta droga
+zapisywała bez pytania). Decyzja: zachowanie z #1283 zostaje, a test sprawdza okno — jeden kandydat, Y, nigdy X — wybiera
+Y i dalej sprawdza zapis jak dotąd (rekord Y bez danych X, rekord X bez nowego zapisu, bez okien natywnych).
+
 **Poprawka E — „jeden pomiar w jednym wieku” z bieżącej karty Startu (5A13 12–14, plansza 5A11).** Usterka 5a: w otwartej
 wizycie lekarz poprawia na Starcie masę w wierszu karty „Zaawansowane obliczenia wzrostowe” i klika „Zastosuj dane”, potem
 „Dodaj punkt GH w Karcie pacjenta” → „Zapisz punkt” → odmowa „… dwa różne pomiary … Zmień wiek.”: reguła 12 A porównywała

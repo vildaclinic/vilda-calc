@@ -401,6 +401,18 @@ test.describe('panel powłoki z innym pacjentem', () => {
       // DocPro otworzył nową wizytę Y bez daty urodzenia: lekarz podaje też wiek.
       await wpiszPomiar(s2, 36.8, 142.1, 11);
       await page.locator('#saveDataBtnSidebar').click();
+      // P-SPOJNOSC-PACJENTA (#1283): po powrocie z DocPro Start nie ma potwierdzonej karty Y (wizyta odtworzona
+      // z sesji nie niesie identyfikatora pacjenta), więc „Zapisz” pyta „Który to pacjent?” także przy jednym
+      // dopasowaniu po nazwie. Decyzja właściciela 2026-12-14: test uwzględnia to okno. Jedynym kandydatem jest Y
+      // (nigdy X); lekarz wybiera Y, a dalsze asercje sprawdzają zapis jak dotąd.
+      const okno = s2.locator('.vilda-auth-sheet-title', { hasText: 'Który to pacjent?' });
+      await expect(okno, 'Start pyta o kartę Y przed zapisem').toBeVisible({ timeout: 15000 });
+      const kandydat = s2.locator('.vilda-auth-kandydat');
+      await expect(kandydat, 'jeden kandydat').toHaveCount(1);
+      await expect(kandydat, 'kandydatem jest Y').toContainText('Fikcyjna Druga');
+      await expect(kandydat, 'X nie jest kandydatem').not.toContainText('Fikcyjny Pierwszy');
+      await kandydat.click();
+      await expect(okno).toHaveCount(0);
       await expect.poll(async () => (await rekordy(s2, ids)).y.n, { timeout: 15000 }).toBe(przed.y.n + 1);
       const po = await rekordy(s2, ids);
       expect(znacznikiX(po.y.najnowszy), 'najnowszy zapis Y bez danych X').toEqual([]);
