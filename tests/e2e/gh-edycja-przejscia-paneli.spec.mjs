@@ -88,6 +88,12 @@ test('pacjent bez sejfu: edycja punktu GH w DocPro przeżywa przejścia Start �
   await otworzPowloke(page);
   let docpro = await przejdz(page, 'docpro');
   await docpro.waitForFunction(() => typeof window.ghAddTherapyPoint === 'function' && Boolean(window.vildaGhIgfPersistApi), null, { timeout: 30000 });
+  // Lekarz zmienia punkty GH dopiero, gdy DocPro skończy odtwarzać sesję: do tej chwili blokada wizyty
+  // (vilda_docpro_visit_guard.js) wyłącza przyciski GH. Test przenosi kartę poza obszar blokady i dodaje punkt z kodu,
+  // więc na tę chwilę czeka sam (decyzja właściciela GT 2, 2026-12-14; blokadę pilnuje
+  // tests/e2e/docpro-blokada-przed-odtworzeniem.spec.mjs).
+  await docpro.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending()
+    && window.VildaDocproVisitGuard && !window.VildaDocproVisitGuard.isReadOnly(), null, { timeout: 30000 });
   await kartaNaWierzch(docpro);
   await wpisz(docpro, { therProg: 'SNP', therDrug: 'Omnitrope 10 mg' });
   await docpro.evaluate(() => window.ghAddTherapyPoint('start'));

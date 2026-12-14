@@ -5776,6 +5776,60 @@ Decyzja właściciela (2026-12-13, po scaleniu #1273): na telefonie „Zakończ 
 
 Wersje: `npm run podbij-wersje` (baza `audyt` 17826d7cc, SW 1.1.755); piny `vilda_home_gabinet.js` w `tests/unit/sw-precache-stron.test.mjs` i `tests/unit/visit-ui-precache-pack.test.mjs`; pakiet offline wizyt `precache-200b91ecff4d` (`node tools/build-visit-ui-precache.mjs --write`). Strażnik: `tests/e2e/home-gabinet-zakoncz-aktywny-mobile.spec.mjs`.
 
+## Łatka P-OKIENKO-PO-OTWARCIU — okienko pacjenta na telefonie uzupełnia się, gdy dane dochodzą po dotknięciu (`vilda_chrome.js` 412 → 413, SW 1.1.757, 2026-12-14, zgłoszenie właściciela)
+
+Zgłoszenie właściciela (2026-12-14): okienko pod pigułką ma zawsze być „Pacjent i wizyta”, gdy pigułka pokazuje pacjenta, także gdy dane dochodzą po otwarciu. **Zmiana kliniczna: NIE.** Przyczyna, przed i po, testy: `docs/clinical/ALGORITHMS.md`, P-OKIENKO-PO-OTWARCIU. Zmiana wprost w artefakcie, bez ponownej minifikacji; plik pozostaje ASCII.
+
+- `vilda_chrome.js`: w `Ch_refreshSaveState` nowa gałąź przed `Ch_paintVisitDetail` — otwarte okienko z pigułki nagłówka, które nie jest okienkiem pacjenta, przy `Ch_headerPatient()` różnym od `null` woła nowe `Ch_showArrivedPatient()` (za `it()`). Ono zapamiętuje element z fokusem, buduje okienko przez `it()` i oddaje fokus temu elementowi, jeśli był poza okienkiem.
+
+Wersje: `npm run podbij-wersje` (baza `audyt` 051dbebb7, SW 1.1.756). Strażnik: `tests/e2e/okienko-pacjenta-po-otwarciu-mobile.spec.mjs`.
+
+## Łatka P-DOCPRO-ZAPISZ-ZAMKNIJ — „Zapisz i zamknij” z DocPro po zapisie nowej wizyty (`vilda_data_import_export.js` 144 → 145, SW 1.1.758, 2026-12-14, zlecenie właściciela)
+
+Zlecenie właściciela (2026-12-14): „Zapisz i zamknij” z DocPro w Gabinecie zamyka kartę dopiero za drugim razem, po
+alercie „Formularz zmienił się…”, i zapisuje tę samą wizytę drugi raz. **Zmiana kliniczna: NIE** (integralność zapisu
+wizyty). Przyczyna, reguła, przypadek i testy: `docs/clinical/ALGORITHMS.md`, P-DOCPRO-ZAPISZ-ZAMKNIJ. Zmiana wyłącznie
+w czytelnym obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zmian. Wstawienie ma komentarz
+`P-DOCPRO-ZAPISZ-ZAMKNIJ`. Akceptacja właściciela (2026-12-14, PR #1280): „tak, przyjmuję”.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| `docProIntakeForVisit`, `const newMeasurement=` | Było `opened.mode==="new"&&!opened.snapshotId&&current[3]!==null&&current[4]!==null`; jest `opened.mode==="new"&&current[3]!==null&&current[4]!==null` | Nowa wizyta z pomiarem bierze historię spożycia z kalkulatora Startu także po pierwszym zapisie. Kontrola strażnika po zapisie liczy wtedy odcisk tak samo jak pytanie i zapis, zamiast z sesji głównej. |
+
+Testy: `tests/e2e/docpro-zapisz-i-zamknij.spec.mjs`, `tests/e2e/docpro-zapisz-i-zamknij-mobile.spec.mjs`
+(pomocnik `tests/support/docpro-zapisz-i-zamknij.mjs`).
+
+Wersje: `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`; po scaleniu `audyt` `c540882` (#1277, bez zasobów wersjonowanych) wersje bez zmian.
+
+## Łatka P-SPOZYCIE-SESJA — sesja główna dostaje wynik obliczenia spożycia przy szybkim przejściu do innego panelu (`app.js` 245 → 246, `vilda_shell.js` 106 → 107, SW 1.1.759, 2026-12-14, decyzja właściciela)
+
+Zlecenie właściciela (2026-12-14) po ustaleniu z P-DOCPRO-ZAPISZ-ZAMKNIJ: sesja główna zostawała z
+`intake.history: null`, gdy lekarz przechodził do DocPro przed końcem obliczenia spożycia na Starcie. **Zmiana
+kliniczna: NIE** (integralność sesji roboczej). Przyczyna, reguła A + B, ocena ryzyka, przypadek i testy:
+`docs/clinical/ALGORITHMS.md`, P-SPOZYCIE-SESJA. Akceptacja właściciela (2026-12-14): „tak, przyjmuję regułę A + B —
+wprowadź poprawkę”. Zmiany wprost w artefaktach, bez ponownej minifikacji. Oba pliki pozostają ASCII, a wstawienia mają
+komentarz `P-SPOZYCIE-SESJA`.
+
+### `app.js` (czytelny obszar kolejki obliczenia spożycia)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `vildaRunIntakeCalculationJob`, za blokiem `finally`, przed `return run.committed;` | `if(run.committed)vildaRefreshMainSessionIntake();` | Zatwierdzony wynik może przyjść po ostatnim zapisie sesji wywołanym zdarzeniem (B). |
+| Za `vildaRunIntakeCalculationJob`, przed `vildaFlushPendingIntakeForVisit` | Nowa funkcja `vildaRefreshMainSessionIntake()`. Przy niepustej `window.intakeHistory` czyta sesję (`VildaPersistence.readMainSession`). Gdy sesja istnieje i jej `intake.history` albo `intake.estKcalPerDay` różni się od wyniku, woła `vildaSession.schedule(null)`. Błąd idzie do `vildaLogSwallowedCatch` (`feature: "intake-main-session-refresh"`) | Zwykły, niewymuszony zapis z dowodem aktywnego panelu brany w chwili planowania. Ukryty Start nic nie zapisuje (P-SESJA-AKTYWNY-AUTOR). |
+
+### `vilda_shell.js` (artefakt zminifikowany)
+
+| Kotwica | Co wstawiono | Dlaczego |
+|---|---|---|
+| `function Gp_f(t){var e=Gp_w(t);if(!e)return;` — przed `try{typeof e.vildaPersistFlushNow=="function"…` | `try{!Gp5_obcy(e)&&typeof e.vildaFlushPendingIntakeForVisit=="function"&&e.vildaFlushPendingIntakeForVisit()}catch{}` z komentarzem `P-SPOZYCIE-SESJA (A, …)` | Przed zapisem panelu, który oddaje sterowanie, kończy jego zaplanowane obliczenie spożycia (A). Dwa dotychczasowe zapisy wymuszone i ich kolejność bez zmian. |
+
+Testy: `tests/e2e/spozycie-sesja-glowna*.spec.mjs`, `tests/unit/intake-restore-readiness.test.mjs` (opisy P-SPOZYCIE-SESJA)
+oraz wariant „odtworzenie” w `tests/e2e/docpro-zapisz-i-zamknij*.spec.mjs`.
+
+Wersje: `npm run podbij-wersje` względem `audyt` `5ece6e6`: `app.js` 246, `vilda_shell.js` 107, SW 1.1.758 → 1.1.759.
+
 ## Łatka P-GH-DO-KARTY-5A — GH w DocPro tylko do odczytu; skok do punktu GH prowadzi do Karty (`vilda_auth_ui.js` 613 → 614, SW 1.1.757, 2026-12-13, decyzje właściciela E5 3–10 i 5A 1–12)
 
 Decyzje właściciela: E5 1–16 (2026-12-12, makieta etapu 4c, plansze E5-5 do E5-10) i odbiór wykonania „5A 1–12 według rekomendacji” (2026-12-13, plansze 5A1–5A8). Plan: `docs/GH_DO_KARTY_PLAN.md`, etap 5a; opis: `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A. Zmiana wprost w artefakcie, bez ponownej minifikacji; każda kotwica występuje dokładnie raz. Pliki czytelne tej zmiany (`gh_therapy_monitor.js`, `gh_igf_therapy.js`, `vilda_patient_treatment_ui.js`, `vilda_gh_punkty_karta.js`, `vilda_gh_wydanie_karta.js`, `vilda_gh_punkt_z_wiersza.js`, `vilda_home_growth.js`, `vilda_home_patient_native.js` i ich CSS) nie są artefaktami.
