@@ -50751,6 +50751,15 @@ lekarz zapisuje punkty leczenia GH i planuje wizytę kontrolną. Zamyka R-10 (`d
   chowa dymek, Escape chowa; funkcje zmian punktów (dodanie, punkt wsteczny i jego formularz, edycja, usunięcie i jego
   potwierdzenie, naprawa wpisów) niczego nie zapisują. Karta monitora ma klasę `gh-odczyt`; opis „Dodaj punkty…” nad
   przyciskami jest ukryty (5A 3). Lista punktów, wskaźniki, wykresy i trend dawki — bez zmian, do podglądu.
+- Pusta lista (bez pacjenta albo pacjent bez punktów GH) — ten sam tryb: przyciski paska nieaktywne z dymkiem, karta
+  z klasą `gh-odczyt`, opis „Dodaj punkty…” ukryty. Gałąź pustej listy w `renderTherapyTable()` też wywołuje
+  `ghOdswiezUsuwanieWczesniejszych()`; wcześniej kończyła się przed nim — przyciski wyglądały na aktywne, a klik po cichu
+  nic nie robił.
+- Położenie dymku (`ghUmiescDymek`, `ghObszarDymku`): pod przyciskiem, wyrównany do jego prawej krawędzi; nad nim, gdy pod
+  spodem brak miejsca; zawsze w widocznym obszarze z marginesem 8 px — w oknie i w polu wewnętrznym przodka, który jest
+  blokiem zawierającym `position: fixed` (transform, filter, backdrop-filter, contain…) i obcina zawartość. Karta GH
+  (`#ghIgfTherapyCard`) ma `backdrop-filter` i `overflow: hidden`: wcześniej dymek przy lewym przycisku paska wychodził
+  poza nią i był ucięty (komputer z menu bocznym — początek zdania, telefon — 1 px).
 - Kalkulator (`gh_igf_therapy.js`, `GH_TYLKO_ODCZYT = true`): nad zakładkami belka `#ghTylkoOdczyt` „Leczenie hormonem
   wzrostu prowadzisz w Karcie pacjenta. Tu dane są tylko do odczytu — punkty dodasz i poprawisz w Karcie pacjenta
   w Gabinecie, w otwartej wizycie.” (telefon: tylko pierwsze zdanie i kropka) z przyciskiem `#ghTylkoOdczytKarta`
@@ -50811,6 +50820,9 @@ pacjentów. …”.
 **Przykłady (dane fikcyjne).**
 - DocPro, pacjent z 4 punktami, klik „Usuń” wiersza 11 l. 3 mies. → dymek, lista nadal 4 punkty, bez okna potwierdzenia
   i bez zapisu.
+- DocPro z menu bocznym, pacjent bez punktów: klik „Włączenie leczenia” → dymek „Punkty dodasz i poprawisz w Karcie
+  pacjenta w Gabinecie.” cały w karcie GH, 8 px od jej krawędzi (wcześniej widać było „…asz i poprawisz w Karcie /
+  Gabinecie.”); punkt nie powstaje.
 - Notatka „Wpis kontrolny leczenia GH” z punktem 10 l. 3 mies. → „↗ Pokaż punkt leczenia” → Karta, „Punkty leczenia”,
   wiersz 10 l. 3 mies. podświetlony i z fokusem; ten sam skok po unieważnieniu punktu → bursztynowa linia.
 - Start, wiersz ręczny 12 l. 0 mies., 150,0 cm, 39,0 kg w otwartej wizycie → „Dodaj punkt GH w Karcie pacjenta” → okno
@@ -50822,7 +50834,8 @@ pacjentów. …”.
 **Testy.** `tests/unit/gh-docpro-tylko-odczyt.test.mjs` (nowy: tryb produkcyjny monitora na atrapie — dymki, unikalne
 identyfikatory, brak zapisów i okien; kontrola dodatnia w trybie edycji); `tests/unit/gh-punkty-karta-wstawienie.test.mjs`
 (nowy: dokończenie skoku i okna „Dodaj punkt wsteczny” w pierwszej klatce po wstawieniu bloku); `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`
-(nowy: DocPro tylko do odczytu, „Otwórz Kartę pacjenta”, skok z notatki, Start, Karta; komputer i telefon); poprawione
+(nowy: DocPro tylko do odczytu, także przy pustej liście i bez pacjenta, dymek cały widoczny — `toBeInViewport({ ratio: 1 })`
+— „Otwórz Kartę pacjenta”, skok z notatki, Start, Karta; komputer i telefon); poprawione
 testy jednostkowe skoku (`skok-gh-rozgloszenie`, `ui-intent-auth-integration`, `search-return-auth`), Karty
 (`karta-leczenie`, `gh-punkty-karta-model`) i panelu wiersza (`gh-punkt-z-wiersza`). Testy logiki edycji DocPro (droga
 cofnięcia 5a) działają w trybie edycji: `tests/support/gh-docpro-tryb.mjs` (podmiana `ghTylkoOdczyt()` i

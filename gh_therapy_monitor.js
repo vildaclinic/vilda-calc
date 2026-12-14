@@ -916,18 +916,46 @@
       ghZalozDymek(btn, GH_ODCZYT_POWOD, 'ghOdczytTip-' + klucz);
     });
   }
-  // Dymek pod przyciskiem (wyrównany do jego prawej krawędzi), a gdy pod nim brak miejsca w oknie — nad nim; zawsze w oknie.
+  // Widoczny obszar dymku (współrzędne okna): okno, a gdy przodek jest blokiem zawierającym position: fixed (transform,
+  // filter, backdrop-filter, contain…) i obcina zawartość (overflow ≠ visible) — także jego pole wewnętrzne. Karta GH
+  // w DocPro ma backdrop-filter i overflow: hidden: bez tego dymek przy lewym przycisku paska (5a) wychodził poza kartę
+  // i był ucięty (na komputerze z menu bocznym — początek zdania, na telefonie — 1 px), a przy ostatnim wierszu tabeli
+  // dymek pod przyciskiem mógł wyjść poza dół karty.
+  function ghObszarDymku(tip) {
+    const o = { left: 0, top: 0, right: document.documentElement.clientWidth || window.innerWidth, bottom: window.innerHeight };
+    for (let el = tip.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const cs = getComputedStyle(el), tlo = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+      const blok = cs.transform !== 'none' || cs.perspective !== 'none' || cs.filter !== 'none' || tlo !== 'none'
+        || /paint|layout|strict|content/.test(cs.contain || '') || /transform|perspective|filter/.test(cs.willChange || '');
+      if (!blok) {
+        continue;
+      }
+      const r = el.getBoundingClientRect(), l = r.left + el.clientLeft, t = r.top + el.clientTop;
+      if (cs.overflowX !== 'visible') {
+        o.left = Math.max(o.left, l);
+        o.right = Math.min(o.right, l + el.clientWidth);
+      }
+      if (cs.overflowY !== 'visible') {
+        o.top = Math.max(o.top, t);
+        o.bottom = Math.min(o.bottom, t + el.clientHeight);
+      }
+      break;
+    }
+    return o;
+  }
+  // Dymek pod przyciskiem (wyrównany do jego prawej krawędzi), a gdy pod nim brak miejsca — nad nim; zawsze w widocznym
+  // obszarze (okno i karta, która obcina zawartość), z marginesem 8 px.
   function ghUmiescDymek(wrap) {
     const tip = wrap && wrap.querySelector ? wrap.querySelector('.gh-tip') : null;
     const btn = wrap && wrap.querySelector ? wrap.querySelector('button') : null;
     if (!tip || !btn) {
       return;
     }
-    const b = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth;
-    const vh = window.innerHeight, w = tip.offsetWidth, h = tip.offsetHeight, ODSTEP = 8, MARGINES = 8;
-    const nad = b.bottom + ODSTEP + h > vh - MARGINES && b.top - ODSTEP - h >= MARGINES;
+    const b = btn.getBoundingClientRect(), o = ghObszarDymku(tip);
+    const w = tip.offsetWidth, h = tip.offsetHeight, ODSTEP = 8, MARGINES = 8;
+    const nad = b.bottom + ODSTEP + h > o.bottom - MARGINES && b.top - ODSTEP - h >= o.top + MARGINES;
     const top = nad ? b.top - ODSTEP - h : b.bottom + ODSTEP;
-    const left = Math.max(MARGINES, Math.min(b.right - w, vw - MARGINES - w));
+    const left = Math.max(o.left + MARGINES, Math.min(b.right - w, o.right - MARGINES - w));
     // Przodek z transform albo filter zmienia blok zawierający position: fixed — przesunięcie tego bloku względem okna.
     const r = tip.getBoundingClientRect(), cs = getComputedStyle(tip);
     const dx = r.left - (parseFloat(cs.left) || 0), dy = r.top - (parseFloat(cs.top) || 0);
@@ -2281,6 +2309,14 @@ ${perKgFormatted} mg/kg/d`;
         if (progSel) {
           progSel.disabled = false;
         }
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
+      /* P-GH-DO-KARTY 5a (E5 3, plansza 5A1): tryb tylko do odczytu także przy pustej liście — pasek przycisków nieaktywny
+         z dymkiem, karta z klasą gh-odczyt (opis „Dodaj punkty…” ukryty). Wcześniej ta gałąź kończyła się przed wywołaniem
+         z końca funkcji, więc u pacjenta bez punktów (i bez pacjenta) przyciski wyglądały na aktywne, a klik nic nie robił. */
+      try {
+        ghOdswiezUsuwanieWczesniejszych();
       } catch (error) {
         logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
       }

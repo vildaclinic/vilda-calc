@@ -7,6 +7,18 @@ import { K10, K8, W7, docPro, punkty } from '../support/gh-wznowienie.mjs';
 const POWOD = 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.';
 test.use({ serviceWorkers: 'block' });
 
+// Przycisk w miejscu przed stuknięciem z force (aria-disabled — zwykłe stuknięcie odmawia, a force nie czeka na stabilność).
+async function przyciskWMiejscu(btn) {
+  await btn.evaluate(b => b.scrollIntoView({ block: 'center' }));
+  let poprzednie = '';
+  await expect.poll(async () => {
+    const teraz = JSON.stringify(await btn.boundingBox());
+    const stoi = teraz === poprzednie;
+    poprzednie = teraz;
+    return stoi;
+  }, { intervals: [150] }).toBe(true);
+}
+
 test('5A 4 (telefon): krótka belka, dymek po stuknięciu bez zmian w punktach, tabela Rodzaj · Wiek · Dawka', async ({ page }) => {
   test.setTimeout(150_000);
   await docPro(page, [W7, K8, K10]);
@@ -18,10 +30,10 @@ test('5A 4 (telefon): krótka belka, dymek po stuknięciu bez zmian w punktach, 
 
   // Stuknięcie w nieaktywne przyciski paska: dymek w oknie, bez okien i bez zmiany listy. Otwarty dymek zasłania rząd
   // przycisków pod nim, więc — jak lekarz — zamykamy go stuknięciem obok (w tekst belki) przed kolejnym przyciskiem.
-  for (const sel of ['#btnGhContinue', '#btnGhRetro']) {
+  for (const sel of ['#btnGhStart', '#btnGhContinue', '#btnGhRetro']) {
     const btn = page.locator(sel);
     await expect(btn).toHaveAttribute('aria-disabled', 'true');
-    await btn.evaluate(b => b.scrollIntoView({ block: 'center' }));
+    await przyciskWMiejscu(btn);
     await btn.tap({ force: true });
     const tip = page.locator(`[id="${await btn.getAttribute('aria-describedby')}"]`);
     await expect(tip).toHaveText(POWOD);
@@ -49,4 +61,31 @@ test('5A 4 (telefon): krótka belka, dymek po stuknięciu bez zmian w punktach, 
   expect(wieki[0]).toMatch(/^7\b/);
   expect(wieki[2]).toMatch(/^10\b/);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth + 1)).toBe(true);
+});
+
+// Pusta lista punktów na telefonie (E5 3, plansza 5A1): pasek przycisków też nieaktywny z dymkiem, opis „Dodaj punkty…”
+// ukryty; stuknięcie pokazuje dymek i nie dodaje punktu (wcześniej gałąź pustej listy pomijała tryb odczytu).
+test('5A 4 (telefon): pusta lista punktów — przyciski nieaktywne z dymkiem, opis ukryty, stuknięcie bez zmian', async ({ page }) => {
+  test.setTimeout(150_000);
+  await docPro(page, []);
+  const karta = page.locator('#ghTherapyMonitorCard');
+  await expect(karta).toHaveClass(/\bgh-odczyt\b/);
+  await expect(karta.locator('.gh-monitor-opis')).toBeHidden();
+  await expect(page.locator('#ghTherapyTbody')).toContainText('Brak zapisanych punktów leczenia.');
+  const belka = page.locator('#ghTylkoOdczyt');
+  for (const sel of ['#btnGhStart', '#btnGhContinue', '#btnGhEnd', '#btnGhRetro']) {
+    const btn = page.locator(sel);
+    await expect(btn).toHaveAttribute('aria-disabled', 'true');
+    await przyciskWMiejscu(btn);
+    await btn.tap({ force: true });
+    const tip = page.locator(`[id="${await btn.getAttribute('aria-describedby')}"]`);
+    await expect(tip).toHaveText(POWOD);
+    await expect(tip).toBeVisible();
+    await expect(tip).toBeInViewport({ ratio: 1 });
+    await belka.locator('.gh-odczyt-tekst').tap();
+    await expect(tip).toBeHidden();
+  }
+  await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
+  await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
+  expect(await punkty(page)).toEqual([]);
 });

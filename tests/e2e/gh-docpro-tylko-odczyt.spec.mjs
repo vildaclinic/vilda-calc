@@ -68,6 +68,25 @@ async function openDocPro(page) {
   return docpro;
 }
 // Nieaktywny przycisk z dymkiem: aria-disabled, aria-describedby wskazuje dymek role="tooltip" z podanym tekstem.
+// Przycisk w miejscu przed klikiem z force (nieaktywny przycisk ma aria-disabled, więc zwykły klik odmawia, a force nie czeka
+// na stabilność): po wczytaniu pacjenta treść nad kartą GH jeszcze się układa — dwa kolejne pomiary położenia takie same.
+async function przyciskWMiejscu(btn) {
+  await btn.evaluate(b => b.scrollIntoView({ block: 'center' }));
+  let poprzednie = '';
+  await expect.poll(async () => {
+    const teraz = JSON.stringify(await btn.boundingBox());
+    const stoi = teraz === poprzednie;
+    poprzednie = teraz;
+    return stoi;
+  }, { intervals: [150] }).toBe(true);
+}
+// Dymek cały widoczny — w oknie i w karcie GH (karta ma backdrop-filter i overflow: hidden, więc obcina dymek wychodzący
+// poza nią; wcześniej dymek przy lewym przycisku paska był ucięty).
+async function dymekCalyWidoczny(frame, btn, opis) {
+  const tip = frame.locator(`[id="${await btn.getAttribute('aria-describedby')}"]`);
+  await expect(tip, `${opis}: dymek widoczny`).toBeVisible();
+  await expect(tip, `${opis}: dymek cały widoczny`).toBeInViewport({ ratio: 1 });
+}
 async function expectTip(frame, button, text) {
   await expect(button).toHaveAttribute('aria-disabled', 'true');
   const tipId = await button.getAttribute('aria-describedby');
@@ -130,9 +149,10 @@ test('DocPro w powłoce: GH tylko do odczytu — belka, dymki, nic się nie zmie
   // 5A 2: klik nieaktywnego przycisku pokazuje tylko dymek — bez okna edycji, potwierdzenia ani formularza wstecznego.
   for (const sel of ['#btnGhStart', '#btnGhRetro', '#ghTherapyTbody .edit-gh-pt-btn >> nth=1', '#ghTherapyTbody .delete-gh-pt-btn >> nth=2']) {
     const btn = docpro.locator(sel);
-    await btn.evaluate(b => b.scrollIntoView({ block: 'center' }));
+    await przyciskWMiejscu(btn);
     await btn.click({ force: true });
     await expect(btn.locator('xpath=..')).toHaveClass(/\bis-tip-open\b/);
+    await dymekCalyWidoczny(docpro, btn, `klik ${sel}`);
     // Otwarty dymek może zasłonić następny przycisk — klik poza dymkami (tekst belki) go chowa, jak u lekarza.
     await belka.locator('.gh-odczyt-tekst').click();
     await expect(btn.locator('xpath=..')).not.toHaveClass(/\bis-tip-open\b/);
@@ -208,6 +228,59 @@ test('samodzielny docpro.html (R-10): tylko do odczytu, „Otwórz Kartę pacjen
   await expect(karta).toContainText('Program SNP · 4 punkty kontrolne');
   expect(await docproPoints(page)).toEqual(IDS);
   expect(await savedPoints(page, ids.a)).toEqual(IDS);
+});
+
+// Pusta lista punktów (bez pacjenta i u pacjenta bez punktów GH): monitor też tylko do odczytu (E5 3, plansza 5A1).
+// Wcześniej gałąź pustej listy w renderTherapyTable() kończyła się przed ustawieniem trybu odczytu — przyciski paska
+// wyglądały na aktywne (bez dymka), opis „Dodaj punkty…” był widoczny, a klik po cichu nic nie robił.
+async function monitorTylkoDoOdczytuPusty(frame, opis) {
+  await frame.locator('#ghTabMonBtn').click();
+  const karta = frame.locator('#ghTherapyMonitorCard');
+  await expect(karta, `${opis}: karta monitora w trybie odczytu`).toHaveClass(/\bgh-odczyt\b/);
+  await expect(karta.locator('.gh-monitor-opis'), `${opis}: opis „Dodaj punkty…” ukryty`).toBeHidden();
+  await expect(frame.locator('#ghTherapyTbody'), `${opis}: pusta lista`).toContainText('Brak zapisanych punktów leczenia.');
+  for (const sel of ['#btnGhStart', '#btnGhContinue', '#btnGhEnd', '#btnGhRetro']) {
+    await expectTip(frame, frame.locator(sel), POWOD);
+  }
+  for (const sel of ['#btnGhStart', '#btnGhRetro']) {
+    const btn = frame.locator(sel);
+    await przyciskWMiejscu(btn);
+    await btn.click({ force: true });
+    await expect(btn.locator('xpath=..'), `${opis}: klik ${sel} — dymek`).toHaveClass(/\bis-tip-open\b/);
+    await dymekCalyWidoczny(frame, btn, `${opis}: klik ${sel}`);
+    await frame.locator('#ghTylkoOdczyt .gh-odczyt-tekst').click();
+    await expect(btn.locator('xpath=..')).not.toHaveClass(/\bis-tip-open\b/);
+  }
+  await expect(frame.locator('#ghTherapyEditContainer')).toBeHidden();
+  await expect(frame.locator('#ghInfoOverlay')).toHaveCount(0);
+  expect(await docproPoints(frame), `${opis}: żaden punkt nie powstał`).toEqual([]);
+}
+
+test('samodzielny docpro.html: bez pacjenta i u pacjenta bez punktów GH monitor też tylko do odczytu', async ({ page }) => {
+  test.setTimeout(240_000);
+  const { ids } = await createFictionalVault(page, undefined, {
+    a: fictionalPatient({ firstName: 'Pusty-Fikcyjny', age: 9, height: 130, weight: 27 }),
+    b: fictionalPatient({ firstName: 'Beata', sex: 'F' }),
+  });
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await readyForPatient(page);
+  const professional = page.locator('#professionalConfirmBtn');
+  await expect(professional).toBeVisible();
+  await professional.click();
+  await expect(page.locator('#professionalOverlay')).toBeHidden();
+  await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
+  await expect(page.locator('#ghTylkoOdczyt')).toBeVisible();
+  await monitorTylkoDoOdczytuPusty(page, 'bez pacjenta');
+
+  await loadPatient(page, ids.a, 'new');
+  await page.waitForFunction(() => Array.isArray(window.ghTherapyPoints) && window.ghTherapyPoints.length === 0
+    && window.sessionStorage.getItem('vildaCurrentPatientId'), null, { timeout: 60_000 });
+  if (!(await page.locator('#ghIgfTherapyCard').isVisible())) {
+    await page.getByRole('button', { name: 'Leczenie hormonem wzrostu / IGF-1', exact: true }).click();
+  }
+  await expect(page.locator('#ghTylkoOdczytKarta')).toBeVisible();
+  await monitorTylkoDoOdczytuPusty(page, 'pacjent bez punktów');
+  expect(await savedPoints(page, ids.a)).toEqual([]);
 });
 
 test('Notatka: „↗ Pokaż punkt leczenia” — Karta na „Punktach leczenia”, wiersz z podświetleniem i fokusem; punkt spoza listy', async ({ page }) => {
