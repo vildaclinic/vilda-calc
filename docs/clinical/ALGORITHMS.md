@@ -37708,6 +37708,28 @@ Lekarz może trafić na oba warianty: wystarczy kliknąć „Zakończ wizytę”
 
 **Wersje.** `vilda_chrome.js` 413; SW 1.1.756 → 1.1.757.
 
+## Okienko pacjenta na telefonie: test z wstrzymanym odczytem karty i scenariusz GH z PR #1276 (P-OKIENKO-TOZSAMOSC, bez zmiany aplikacji, 2026-12-14)
+
+**Zmiana kliniczna: NIE.** Tylko test i ten opis. Pliki aplikacji, wersje i SW bez zmian; poprawką jest P-OKIENKO-PO-OTWARCIU powyżej.
+
+**Zgłoszenie (2026-12-14).** To samo co w P-OKIENKO-PO-OTWARCIU, z dodatkowym obrazem: na gałęzi etapu 5a GH (PR #1276) test `przypomnienia-search-lifecycle` „phone 390 … real DocPro” padał ok. 8 na 10, gdy `gh_igf_therapy.js` i `gh_therapy_monitor.js` były podane w trybie edycji. Ten wątek pracował równolegle z P-OKIENKO-PO-OTWARCIU. Tamta poprawka weszła do `audyt` pierwsza (#1278), więc tu zostaje jej kod, a dochodzi test i pomiar.
+
+**Który warunek zawodzi.** Pomiar: tymczasowy zapis stanu w chwili dotknięcia (Playwright, telefon 390 px, fikcyjny pacjent) na kopii PR #1276 z plikami GH w trybie edycji od początku testu. W chwili dotknięcia spełnione były: dostęp do Gabinetu, konto, PRO, bieżący pacjent, `VildaPanelPacjent.wlasciciel()`, brak przywracania formularza (`owns()` w `vilda_home_gabinet.js`), wizyta `browse` i nie `busy`, decyzja zapisu gotowa, stan pigułki `saved`. Zawodziło tylko `VildaHomePatient.getPatientPresentation(id)` (`null`), a za nim `VildaHomeGabinet.getHeaderPatient()` i `Ch_headerPatient()`. Tożsamość doszła ok. 0,2 s po dotknięciu, na końcu `load()` w `vilda_home_patient.js` (po `VildaLabHistoryTab.ensureReaderDependencies` i `VildaHomePatientData.read`). Pliki GH nie zmieniają tej logiki, tylko wydłużają pracę przy starcie, a z nią to okno. Dlatego przywrócenie wersji z `audyt` pojedynczych plików 5a dawało przejście.
+
+**Poprawka P-OKIENKO-PO-OTWARCIU w tym scenariuszu.**
+
+| | `vilda_chrome.js` 412 (`audyt` 051dbebb7) | `vilda_chrome.js` 413 (`audyt` 1840f4f50) |
+|---|---|---|
+| Kopia PR #1276, pliki GH w trybie edycji od początku testu, `--repeat-each 5` | 3 z 10 przeszło (dwie serie: 0 z 5 i 3 z 5); każdy błąd: „Status zapisu danych pacjenta” zamiast „Pacjent i wizyta” | 5 z 5 |
+| Polecenie ze zgłoszenia, `--repeat-each` | 4 z 4 (w środowisku agenta wyścig się nie ujawnił) | 5 z 5 |
+| `okienko-pacjenta-tozsamosc-mobile` (Start bez powłoki i powłoka) | pada 2 z 2 | 2 z 2 |
+
+**Testy.** Nowy `tests/e2e/okienko-pacjenta-tozsamosc-mobile.spec.mjs` (projekt telefonu; Start bez powłoki i powłoka). Zamiast czytnika zapisów Klirensu wstrzymuje produkcyjny odczyt karty (`VildaHomePatientData.read`, opakowany bez zmiany wywołania), więc obejmuje każdą przyczynę spóźnionej tożsamości. Sprawdza gotową wizytę „Tylko odczyt” i `getHeaderPatient() === null`, dotyka pigułki (okienko ogólne z „Otwórz Kartę pacjenta”), zwalnia odczyt i oczekuje pigułki z pacjentem („Antoni F. · … l.” / „Tylko odczyt”), okienka „Pacjent i wizyta” z działaniami `start`, `edit`, `documents`, `close`, fokusem na „Nowa wizyta” i w granicach ekranu. „Edytuj wizytę z …” z tego okienka otwiera edycję.
+
+**Decyzja właściciela (2026-12-14).** Test zostaje jako zabezpieczenie obok `okienko-pacjenta-po-otwarciu-mobile` z #1278.
+
+**Wersje.** Bez zmian (`vilda_chrome.js` 413, SW 1.1.757).
+
 ## Karta z menu po odświeżeniu czyta ostatnią wizytę: „Edytuj wizytę z …” w „Opcjach” (P-KARTA-PO-ODSWIEZENIU, SW 1.1.711, 2026-12-08)
 
 **Zmiana kliniczna: NIE.** Nawigacja do karty pacjenta. Obliczenia, progi, normy, treść wizyty i zapis do sejfu bez zmian. Odczyt ostatniej wizyty idzie tą samą drogą co wybór pacjenta z listy (`openPatient` → `VildaHomeEncounter.load(…, 'restore')`).
