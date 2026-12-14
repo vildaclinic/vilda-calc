@@ -2,15 +2,18 @@ import { expect, test } from '@playwright/test';
 import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
-// P-OKIENKO-TOZSAMOSC (2026-12-14). Telefon, Gabinet, ostatnia zapisana wizyta „Tylko odczyt”.
+// P-OKIENKO-TOZSAMOSC (2026-12-14): test uzupełniający P-OKIENKO-PO-OTWARCIU (vilda_chrome.js 413).
+// Telefon, Gabinet, ostatnia zapisana wizyta „Tylko odczyt”.
 // Tożsamość pacjenta w pigułce nagłówka (imię, inicjał nazwiska, wiek) przychodzi z odczytu
 // karty pacjenta (VildaHomePatientData.read w vilda_home_patient.js), który kończy się PO tym,
 // jak wizyta jest już gotowa i pigułka pokazuje „Zapisano”. Dotknięcie w tej chwili otwierało
 // okienko „Status zapisu danych pacjenta”; gdy tożsamość dochodziła, pigułka pokazywała
 // pacjenta, a okienko zostawało przy stanie zapisu („Otwórz Kartę pacjenta”, „Synchronizacja
-// konta”) zamiast „Pacjent i wizyta”. Test wstrzymuje ten jeden odczyt, dotyka pigułki przed
-// nadejściem tożsamości, zwalnia odczyt i oczekuje okienka pacjenta z działaniami wizyty.
-// Bez poprawki w vilda_chrome.js pada na ostatnim kroku. Dane wyłącznie FIKCYJNE.
+// konta”) zamiast „Pacjent i wizyta”. okienko-pacjenta-po-otwarciu-mobile wstrzymuje czytnik
+// zapisów Klirensu; ten test wstrzymuje sam odczyt karty, czyli każdą przyczynę opóźnienia
+// (np. pliki GH przy starcie, PR #1276). Dotyka pigułki przed nadejściem tożsamości, zwalnia
+// odczyt i oczekuje okienka pacjenta z działaniami wizyty. Bez Ch_showArrivedPatient
+// w vilda_chrome.js pada na tym kroku. Dane wyłącznie FIKCYJNE.
 test.use({ serviceWorkers: 'block' });
 test.setTimeout(180_000);
 

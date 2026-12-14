@@ -380,7 +380,7 @@ function Ch_refreshSaveState(){
   var locationLabel=statusSource?.sessionOnly===true?"Zapisano w tej sesji":statusSource?.sessionOnly===false?"Zapisano na urz\u0105dzeniu":"Zapisano";
   if(state==="saved"&&statusSource?.hasRecord===false)locationLabel="Bez nowych zmian";
   var labels={draft:"Szkic wizyty",saved:locationLabel,dirty:"Niezapisane zmiany",new:"Nowy pacjent",unbound:"Formularz bez karty",saving:"Zapisywanie\u2026",loading:"Wczytywanie\u2026",error:"B\u0142\u0105d zapisu",hidden:"Brak danych"};
-  var controls=o.querySelectorAll("[data-menu-save-status]"),headerPatient=Ch_headerPatient(),pill=Ch_pillLines(headerPatient,state,labels[state]);
+  var controls=o.querySelectorAll("[data-menu-save-status]"),pill=Ch_pillLines(Ch_headerPatient(),state,labels[state]);
   Cm_refreshMenuPatientMeta();
   for(var index=0;index<controls.length;index++){
     var button=controls[index],header=button.hasAttribute("data-header-save-status"),label=button.querySelector("[data-menu-save-label]"),text=header&&state==="dirty"?"Niezapisane":header&&state==="unbound"?"Bez karty":header&&state==="saved"&&locationLabel!=="Bez nowych zmian"?"Zapisano":labels[state];
@@ -405,16 +405,10 @@ function Ch_refreshSaveState(){
   }
   Cm_refreshNavigationActions(presentation);
   if(state==="hidden"&&O&&Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status"))te();
-  // P-OKIENKO-TOZSAMOSC: a save-status popover opened on the header pill before the patient's
-  // identity arrived becomes the patient popover, as the pill now shows the patient.
-  var upgraded=false,refocus=false;
-  if(O&&h&&state!=="loading"&&headerPatient&&h.__vildaPatient!==true&&Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status")){
-    refocus=h.contains(o.activeElement);Ch_fillPopover(headerPatient);upgraded=true;
-  }
   if(state==="loading"&&O)te();
   else if(O&&h?.__vildaPatient===true)Ch_paintPatientPopover(state);
+  else if(O&&Ch_statusAnchor?.hasAttribute("data-header-save-status")&&Ch_headerPatient())Ch_showArrivedPatient();
   else if(O&&h?.querySelector("[data-visit-hero]"))Ch_paintVisitDetail(statusSource,state,labels[state]);
-  if(upgraded&&O){le();if(refocus)Ch_focusPopover()}
   Cm_refreshClear(presentation);
 }
 function Ch_refreshMenuPro(){
@@ -1668,29 +1662,26 @@ function at(){
 }function it(){
   at();if(!h)return;
   var patient=Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status")?Ch_headerPatient():null;
-  Ch_fillPopover(patient);
-  h.hidden=false;le();if(typeof r.requestAnimationFrame==="function")r.requestAnimationFrame(function(){if(h&&!h.hidden)h.classList.add("is-visible")});else h.classList.add("is-visible");
-  O=true;Ch_watchOutside();var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","true");Ch_refreshSaveState();
-  Ch_focusPopover();
-  Ch_offerUnboundCard();
-}
-/* P-OKIENKO-TOZSAMOSC (2026-12-14): the header pill names the patient only once the patient
-   card's own read has published the identity (vilda_home_patient.js), and that read can end
-   after the visit is ready and the pill already says "Zapisano". A tap in between opens the
-   save status. The open popover then follows the pill: Ch_refreshSaveState fills it again as
-   "Pacjent i wizyta" (Ch_fillPopover, the same content as a fresh tap) and keeps the focus in
-   it. Presentation only; the actions are the popover's own. */
-function Ch_fillPopover(patient){
   h.innerHTML=rt(patient);h.classList[patient?"add":"remove"]("vsp-patient");var card=h.querySelector("[data-vilda-open-card]");
   if(patient||h.__vildaPatient)h.setAttribute("aria-label",patient?"Pacjent i wizyta":"Status zapisu danych pacjenta");h.__vildaPatient=!!patient;
   if(card)card.addEventListener("click",function(event){event.stopPropagation();var anchor=Ch_statusAnchor;te();Cm_openMenuPatient(false,anchor||card)});
   var actions=patient&&h.querySelector("[data-vsp-actions]");
   if(actions)actions.addEventListener("click",function(event){var button=event.target.closest?.("[data-vsp-action]");if(!button||!actions.contains(button))return;event.stopPropagation();Ch_runPatientAction(button)});
-}
-function Ch_focusPopover(){
-  var card=h.querySelector("[data-vilda-open-card]"),actions=h.__vildaPatient===true&&h.querySelector("[data-vsp-actions]");
+  h.hidden=false;le();if(typeof r.requestAnimationFrame==="function")r.requestAnimationFrame(function(){if(h&&!h.hidden)h.classList.add("is-visible")});else h.classList.add("is-visible");
+  O=true;Ch_watchOutside();var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","true");Ch_refreshSaveState();
   var first=card||actions&&actions.querySelector("[data-vsp-action]:not([disabled])");
   if(first)first.focus({preventScroll:true});else h.focus({preventScroll:true});
+  Ch_offerUnboundCard();
+}
+/* P-OKIENKO-PO-OTWARCIU: Start publikuje dane pacjenta dla naglowka dopiero po odczycie karty
+   (na telefonie po doladowaniu czytnikow, np. zapisow Klirensu). Dotkniecie pigulki przed ta
+   chwila otwieralo okienko ogolne; pigulka uzupelniala sie potem o pacjenta, a okienko nie.
+   Otwarte okienko z pigulki staje sie wtedy okienkiem "Pacjent i wizyta", jak po ponownym
+   dotknieciu. Fokus wraca tam, gdzie byl, jesli lekarz wyszedl juz z okienka. Tylko prezentacja. */
+function Ch_showArrivedPatient(){
+  var focus=o.activeElement,inside=!focus||focus===o.body||focus===h||!!h&&h.contains(focus);
+  it();
+  if(!inside&&focus.isConnected&&typeof focus.focus==="function")focus.focus({preventScroll:true});
 }
 /* P-FORMULARZ-BEZ-KARTY: a form without an open card may still belong to a
    patient in the kartoteka. Offer that patient's card only once the vault, for
