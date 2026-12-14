@@ -16,7 +16,7 @@ async function dockTab(page, route, title) {
 }
 
 async function expectPhoneHeaderControls(page) {
-  for (const selector of ['.chrome-mobile-menu-btn', '#vildaHeaderSearchBtn', '#vildaRemindersBtn']) {
+  for (const selector of ['.chrome-mobile-menu-btn', '#vildaHeaderSearchBtn', '#vildaRemindersBtn', '[data-header-menu-save]']) {
     await expect(page.locator(`body > header ${selector}`)).toBeVisible();
   }
   // Patient/account state carriers remain mounted for existing save/session
@@ -49,6 +49,10 @@ async function assertLandscapeGeometry(page, frame, width, height) {
   expect(host.dock.width).toBe(552);
   await expectPhoneHeaderControls(page);
   expect(host.headerControls).toHaveLength(3);
+  const shortcut = await page.locator('[data-header-menu-save]').boundingBox();
+  expect(shortcut.height).toBeGreaterThanOrEqual(44);
+  expect(shortcut.y + shortcut.height).toBeLessThanOrEqual(host.header.y + host.header.height);
+  expect(shortcut.x + shortcut.width).toBeLessThanOrEqual(width);
   for (const control of host.headerControls) {
     expect(control.height, 'menu, lupa i przypomnienia mają cele dotyku 44 px').toBeGreaterThanOrEqual(44);
     expect(control.width).toBeGreaterThanOrEqual(44);
@@ -103,8 +107,8 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectLandscape(page, false);
   await expectLandscape(start, false);
   const portrait = await layoutGeometry(page, start);
-  // Approved one-row header: 64 px content plus its existing 2 px border.
-  expect(portrait.host.header.height).toBe(66);
+  // Portrait reserves the status strip, the 44 px Save target, 8 px gap and the 2 px border.
+  expect(portrait.host.header.height).toBe(118);
   await expectPhoneHeaderControls(page);
   expect(portrait.content.info.y).toBeGreaterThan(portrait.content.user.y);
 

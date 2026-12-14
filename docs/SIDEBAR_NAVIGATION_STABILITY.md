@@ -113,3 +113,43 @@ Każdy element wraca do aktualnego stanu po gotowości własnego źródła. Doku
 Nie ma limitu czasowego maskującego zmianę stanu, cache w pamięci trwałej ani zmiany referencji zapisu. Ta poprawka nie zmienia wzorów, danych klinicznych ani wyników obliczeń.
 
 Testy jednostkowe wywołują rzeczywisty kod powłoki i Chrome: świeża decyzja wobec opóźnionej etykiety, koniec przygotowywania, strony bez formularza, brak uprawnień wynikających z kolorów, zmiany konta/klucza/pacjenta/dokumentu oraz jawne granice wizyty. Testy natywne muszą dodatkowo obserwować faktycznie malowane klatki na zimnych i rozgrzanych przejściach Start–DocPro przy normalnym i spowolnionym CPU.
+
+## Zapis tej samej wizyty na innych podstronach (P-STALE-MENU, 2026-12-14)
+
+Właściciel zaakceptował uproszczoną makietę na komputer i telefon. Na górze
+panelu pozostaje miejsce na pacjenta, datę lub powrót do wizyty oraz stan
+zapisu. Poniżej jest pełnej szerokości „Zapisz zmiany” z dotychczasowym
+gradientem, kolorem i czcionką, pod nim „Dokumenty” i „Wyczyść”. Długie
+nazwisko nie przesuwa nawigacji. Na telefonie zapis otwartej wizyty jest
+dostępny także z nagłówka przy zamkniętym menu.
+
+Wcześniejszy mechanizm przekazywania wyglądu (`Sp_begin`) sam w sobie nadal
+nie daje uprawnień. Zapis z kafli Start lub innej podstrony korzysta z osobnej
+operacji związanej z jedną wizytą.
+
+1. Przed ukryciem gotowego formularza Start lub DocPro `Sm_parkMenuVisit`
+   sprawdza natywną akcję. `VildaHomeEncounter.captureMenuSave` wiąże ją
+   z otwartą wizytą i przygotowuje dane przez `captureVisitArchiveSubmission`.
+   Kopia istnieje tylko w pamięci tej karty. Samo przejście nie zapisuje wizyty.
+2. Przycisk, skrót w nagłówku oraz Ctrl/Cmd+S wymagają aktualnego konta,
+   klucza, dokumentów ramek, kontekstu pacjenta i możliwości powrotu do tej
+   samej wizyty. Sprawdzane są też data, wersja, zakres odtworzenia i zmiany
+   wspólnej oceny pokwitania. Zapis jest blokowany przy kolizji z innym
+   edytorem lub niezapisanym pomiarem Klirensu. Wyniki badań nadal wymagają
+   własnej akcji. Rejestracja i Szybka ścieżka pozostają oddzielne.
+3. Moduł wizyty używa natywnego zapisu z potwierdzeniem. Zachowuje kontrole
+   poprawności i wersji. Równoległe żądanie nie rozpoczyna drugiego zapisu.
+   Wynik wolno pokazać jedynie aktualnemu właścicielowi. Po zmianie pacjenta
+   lub konta poprzedniej operacji nie da się wznowić z prezentacji panelu.
+4. „Dokumenty” z narzędzia najpierw przywracają sprawdzony formularz.
+   Przed otwarciem dialogu powłoka ponownie sprawdza konto, pacjenta, wizytę
+   i docelowy dokument. Sam powrót nie zleca zapisu.
+5. „Wyczyść” używa natywnych kontroli i ostrzeżenia o niezapisanej pracy.
+   Podczas zapisu jest zablokowane. Gdy nie można bezpiecznie wykonać tej
+   akcji, `vilda_clear_recovery.js` oferuje otwarcie Startu w osobnej karcie
+   z `noopener`. Pozostawia poprzednie okno z jego danymi i nie usuwa
+   kartoteki, konta ani pamięci podręcznej. Nowa karta może wymagać logowania.
+
+Testy w przeglądarce obejmują położenie menu i styl przycisku,
+zapis i ponowne użycie skrótu podczas zapisu, zachowanie wizyty przy
+otwieraniu Dokumentów oraz awarie ładowania. Dane są fikcyjne.

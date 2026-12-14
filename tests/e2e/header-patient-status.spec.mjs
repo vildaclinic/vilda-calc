@@ -291,7 +291,8 @@ test('guest shell: Save and Documents keep one line inside 44px actions with fal
   // account-dependent save actions must not make this separate action inert.
   await owner.locator('#firstName').fill('Fikcyjny gość Wyczyść');
   await owner.locator('#height').fill('150');
-  const clear = menu.getByRole('button', {name:'Wyczyść obliczenie',exact:true});
+  const clear = menu.getByRole('button', { name: 'Wyczyść', exact: true });
+  await expect(clear).toHaveAttribute('data-clear-mode', 'calculation');
   await expect(clear).toBeEnabled();
   await expect(clear).toHaveCSS('font-size', '14px');
   await clear.click();
@@ -309,9 +310,9 @@ test.describe('physical iPhone inline status', () => {
     const owner = await emptySyntheticAccount(page, true);
     await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
     await expectState(page, 'hidden');
-    const actions = page.locator('[data-vilda-chrome-menu-btn], #vildaHeaderSearchBtn, #vildaRemindersBtn');
+    const actions = page.locator('[data-vilda-chrome-menu-btn], #vildaHeaderSearchBtn, #vildaRemindersBtn, [data-header-menu-save]');
     const expectActions = async () => {
-      await expect(actions).toHaveCount(3);
+      await expect(actions).toHaveCount(4);
       for (const action of await actions.all()) {
         await expect(action).toBeVisible();
         await expect.poll(() => action.evaluate(node => {

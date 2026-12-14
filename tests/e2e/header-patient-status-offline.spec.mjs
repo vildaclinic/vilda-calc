@@ -590,7 +590,8 @@ for (const shell of [true, false]) {
       // patient is saved, also after a genuine upgrade and cold offline start.
       await page.setViewportSize({ width: shell ? 390 : 1440, height: 1000 });
       const menu = await visibleChromeMenu(page), clear = menu.locator('[data-menu-clear]');
-      await expect(clear).toHaveText('Zamknij kartę pacjenta');
+      await expect(clear).toHaveText('Wyczyść');
+      await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
       await expect(clear).toBeEnabled();
       await clear.click();
       await expect(owner.locator('.vug-backdrop')).toHaveCount(0);

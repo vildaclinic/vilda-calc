@@ -73,6 +73,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     dopisanie wizyty do tej kartoteki. Dotyczy to również imienników i kart bez daty urodzenia.
     Użytkownik może wrócić do sprawdzenia danych lub założyć osobną kartotekę
     (decyzja właściciela z 2026-12-14, PR #1283, P-SPOJNOSC-PACJENTA).
+12. **Zapis z innych podstron.** „Zapisz zmiany” może zapisać tylko tę samą, jawnie rozpoczętą
+    lub edytowaną wizytę w tej samej wersji i kartotece (decyzja właściciela z 2026-12-14,
+    P-STALE-MENU). Przeglądanie karty nie otwiera edycji. Zapis działa przez dotychczasowy
+    moduł wizyty. Odrębne pomiary, dokumenty i rejestracja zachowują własne potwierdzenia.
+    Przy niepewnej tożsamości albo wersji formularza trzeba wrócić do wizyty i sprawdzić dane.
+    Przy awarii otwarcie czystego Startu zachowuje pierwotne okno do sprawdzenia.
 
 ## 3. Reguły do brania pod uwagę
 

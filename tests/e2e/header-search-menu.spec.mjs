@@ -111,12 +111,16 @@ test('desktop and ultrawide: the lupa and bell follow the right card; save and c
     await expectHeaderAlignment(page);
     await expectDesktopSearchControl(page);
     await expectBell(page);
-    const actions = await menu.locator('.chrome-menu-save, .chrome-menu-documents').evaluateAll(nodes => nodes.map(node => {
-      const r = node.getBoundingClientRect(); return { width: r.width, y: r.y };
+    const actions = await menu.locator('.chrome-menu-save, .chrome-menu-documents, [data-menu-clear]').evaluateAll(nodes => nodes.map(node => {
+      const r = node.getBoundingClientRect(); return { width: r.width, y: r.y, bottom: r.bottom, x: r.x, right: r.right };
     }));
-    expect(actions).toHaveLength(2);
-    expect(actions[0].width).toBeCloseTo(actions[1].width, 0);
-    expect(actions[0].y).toBeCloseTo(actions[1].y, 0);
+    expect(actions).toHaveLength(3);
+    const [save, documents, clear] = actions;
+    expect(save.x).toBeCloseTo(documents.x, 0);
+    expect(save.right).toBeCloseTo(clear.right, 0);
+    expect(save.bottom).toBeLessThanOrEqual(documents.y);
+    expect(documents.width).toBeCloseTo(clear.width, 0);
+    expect(documents.y).toBeCloseTo(clear.y, 0);
     expect(await page.evaluate(() => document.documentElement.scrollWidth - innerWidth)).toBeLessThanOrEqual(1);
   }
   // Real sync events update the visible status; they must not recolor a saved

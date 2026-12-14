@@ -92,7 +92,8 @@ for (const width of [390, 1440]) {
     let menu = await visibleChromeMenu(page);
     const clear = menu.locator('[data-menu-clear]');
     await expect(clear).toBeEnabled();
-    await expect(clear).toHaveText('Zamknij kartę pacjenta');
+    await expect(clear).toHaveText('Wyczyść');
+    await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
     await clear.click();
     const guard = start.getByRole('dialog', {name:'Zamknąć kartę pacjenta?'});
     await expect(guard).toBeVisible();
@@ -104,7 +105,7 @@ for (const width of [390, 1440]) {
     expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
     await expect(start.locator('#height')).toHaveValue('154');
     menu = await visibleChromeMenu(page);
-    await menu.getByRole('button', {name:'Zamknij kartę pacjenta', exact:true}).click();
+    await menu.getByRole('button', {name:'Wyczyść', exact:true}).click();
     await guard.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij', exact:true}).click();
     await expect(start.locator('[data-vhome-screen="office"]')).toBeVisible();
     await expect.poll(() => start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();

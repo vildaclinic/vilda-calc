@@ -311,9 +311,12 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   expect(geometry.pinned.actions.bottom).toBeLessThanOrEqual(geometry.destinations.y + 1);
   if (geometry.commonScroll) expect(geometry.footerPosition).toBe('sticky');
   else expect(geometry.scroll.bottom).toBeLessThanOrEqual(geometry.pinned.footer.y + 1);
-  expect(geometry.pinned.clear.y, 'Clear has its own row below Save and Documents').toBeGreaterThanOrEqual(Math.max(geometry.pinned.save.bottom, geometry.pinned.documents.bottom));
-  expect(geometry.pinned.clear.x).toBeCloseTo(geometry.pinned.save.x, 0);
-  expect(geometry.pinned.clear.right).toBeCloseTo(geometry.pinned.documents.right, 0);
+  const { save, documents, clear } = geometry.pinned;
+  expect(documents.y, 'Documents and Clear share one row below Save').toBeGreaterThanOrEqual(save.bottom);
+  expect(documents.x).toBeCloseTo(save.x, 0);
+  expect(clear.y).toBeCloseTo(documents.y, 0);
+  expect(clear.width).toBeCloseTo(documents.width, 0);
+  expect(clear.right).toBeCloseTo(save.right, 0);
   if (landscape) {
     expect(geometry.sections[1].x).toBeGreaterThan(geometry.sections[0].right - 1);
     expect(geometry.sections[1].y).toBe(geometry.sections[0].y);
@@ -551,9 +554,8 @@ test('focused shell rotation uses current layout height despite stale visualView
     const panel = document.querySelector('.app-shell-main').getBoundingClientRect();
     return { headerTop: header.top, panelTop: panel.top, panelBottom: panel.bottom, hostScrollY: scrollY };
   });
-  // Approved single-row header: 64 px content + 2 px border after the 59 px
-  // native safe area. The old duplicated patient row made this edge 150 px.
-  const expected = { headerTop: 59, panelTop: 125, panelBottom: 956, hostScrollY: 0 };
+  // The new portrait Save row adds 52 px below the 64 px strip and 2 px border.
+  const expected = { headerTop: 59, panelTop: 177, panelBottom: 956, hostScrollY: 0 };
   await expect.poll(shellGeometry, { message: 'ResizeObserver reconciles late native env() insets even with a focused iframe input' }).toEqual(expected);
   const animationCount = (await motion(page)).length;
   // Frame-based negative check spans the old 200 ms delayed resize correction.

@@ -13496,6 +13496,13 @@ Właściciel zaakceptował regułę: dymek czeka, dopóki dopisanie cyfr może j
 
 **Wersje.** `vilda_klawiatura.js` 2, `vilda_shell.js` 67, `vilda_shell.css` 20; SW 1.1.304 → 1.1.305.
 
+### P-STALE-MENU — stałe akcje pacjenta i zapis otwartej wizyty (2026-12-14)
+
+- Właściciel zaakceptował uproszczoną makietę na komputer i telefon z zachowaniem dotychczasowego wyglądu przycisku „Zapisz zmiany”. Panel rezerwuje miejsce na dane i stan wizyty. Skrót w nagłówku telefonu oraz Ctrl/Cmd+S korzystają z tej samej akcji.
+- Funkcjonalna zmiana drogi zapisu. Widoczny edytor przygotowuje w pamięci dane wizyty. Powłoka i moduł wizyty ponownie sprawdzają konto, kartotekę, identyfikator, datę, wersję wizyty, źródło i aktualność danych. Natywny zapis rozstrzyga walidację, konflikty i potwierdzenie. „Dokumenty” wracają do sprawdzonego formularza. W razie częściowego uruchomienia niezależny skrypt umożliwia otwarcie Startu w nowej karcie bez kasowania danych.
+- Przypadek syntetyczny. Edycja wzrostu ze 158 na 162 cm, przejście przez Terminarz do Notatnika i dwukrotny skrót w trakcie jednego zapisu → jedna kolejna wersja tej samej wizyty, wzrost 162 cm, karta drugiej osoby bez zmian. Zmiana pacjenta przed zapisem → odmowa zapisu. Uszkodzony kontroler czyszczenia → pierwotny formularz pozostaje otwarty.
+- Bez zmian wzorów, jednostek, progów, interpretacji, formatu rekordu i reguł dokumentacji medycznej. Testy produkcyjnych akcji w przeglądarce w `tests/e2e/menu-*.spec.mjs`. Szczegóły w [opisie panelu](../SIDEBAR_NAVIGATION_STABILITY.md).
+
 ### P-MENU-OBROT — bezpieczne menu B i spokojny obrót telefonu (2026-10-24, decyzja właściciela po makiecie)
 
 **Zgłoszenie.** Boczne menu na iPhonie w poziomie wchodziło w obszar Dynamic Island, a duży pionowy blok konta ograniczał dostępne miejsce. Po obrocie kolumny pojawiały się węższe i dopiero następnie rosły; powrót do pionu powodował kolejną korektę viewportu. Właściciel wybrał szeroki wariant B menu oraz delikatne pojawienie treści po obrocie.

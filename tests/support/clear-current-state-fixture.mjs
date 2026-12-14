@@ -12,7 +12,9 @@ export const CLEAR_CALCULATION = 'Wyczyść obliczenie';
 
 export async function clearFromMenu(page, name) {
   const menu = await visibleChromeMenu(page);
-  const action = menu.getByRole('button', { name, exact: true });
+  const action = menu.getByRole('button', { name: 'Wyczyść', exact: true });
+  const expectedScope = name === CLOSE_PATIENT ? 'patient' : name === CLEAR_CALCULATION ? 'calculation' : null;
+  if (expectedScope) await expect(action).toHaveAttribute('data-clear-mode', expectedScope);
   await expect(action).toBeEnabled();
   await action.click();
 }

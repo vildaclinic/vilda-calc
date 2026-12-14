@@ -27,6 +27,7 @@ function popover(window = {}, initialId = 'fikcyjny-pacjent-A') {
   const chip = { setAttribute: vi.fn(), getAttribute: () => null, classList: { contains: () => false } };
   const document = {
     getElementById: (id) => id === 'vildaPatientChip' ? chip : null,
+    querySelector: () => null,
     querySelectorAll: () => [],
     addEventListener: vi.fn(),
     removeEventListener: vi.fn(),
@@ -171,10 +172,10 @@ function element(attributes = {}, children = {}) {
 
 function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND, record = { patientId: UNBOUND.patientId } } = {}) {
   const storage = new Map(patientId ? [['vildaCurrentPatientId', patientId]] : []);
-  const menuLabel = element(), headerLabel = element(), clearLabel = element();
+  const menuLabel = element(), headerLabel = element();
   const menuStatus = element({ 'data-menu-save-status': '' }, { '[data-menu-save-label]': menuLabel });
   const headerStatus = element({ 'data-menu-save-status': '', 'data-header-save-status': '' }, { '[data-menu-save-label]': headerLabel, '[data-header-save-icon]': element() });
-  const menuClear = element({ 'data-menu-clear': '' }, { '[data-menu-clear-label]': clearLabel });
+  const menuClear = element({ 'data-menu-clear': '' });
   const nativeClear = element(); nativeClear.click = vi.fn();
   const workspace = element({ 'data-vhome-screen': 'start' });
   const doc = {
@@ -206,6 +207,7 @@ function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND,
     document: doc, location: { href: 'http://127.0.0.1/index.html', pathname: '/index.html', hash: '' },
     sessionStorage: { getItem: key => storage.get(key) ?? null },
     VildaVault: vault, VildaSaveStatusIndicator: indicator, VildaUnsavedGuard: { run: vi.fn() },
+    VildaClearRecovery: { ready: () => true, open: vi.fn() },
     addEventListener: vi.fn(), removeEventListener: vi.fn(), setTimeout: vi.fn(),
   };
   win.parent = win;
@@ -220,10 +222,10 @@ function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND,
   };
   const close = vi.fn(), drawer = vi.fn(), tip = vi.fn();
   const api = new Function('r', 'o', 'h', 'at', 'rt', 'Ce', 'te', 'le', 'Cm_closeDrawer', 'F',
-    `var O=false,Ch_statusAnchor=null,Cm_unavailable='Unavailable';${palette};${saveStateGlobals}${transferObservers}${attributeHelper}${clearProjection}${stateMirror}${menuNavigation}${shellNavigation}${production};Ch_refreshSaveState();return {open:it,refresh:Ch_refreshSaveState,context:Cm_clearUnboundContext,clear:Cm_clearCurrent};`)(
+    `var O=false,Ch_statusAnchor=null,Cm_unavailable='Unavailable';${palette};${saveStateGlobals}${transferObservers}${attributeHelper}${clearProjection}${stateMirror}${menuNavigation}${shellNavigation}${production};Ch_refreshSaveState();return {open:it,refresh:Ch_refreshSaveState,context:Cm_clearUnboundContext,clear:Cm_clearMenu,current:Cm_clearCurrent};`)(
     win, doc, panel, () => {}, () => '', () => storage.get('vildaCurrentPatientId') || null, close, () => {}, drawer, tip,
   );
-  return { api, win, doc, vault, indicator, storage, shell, panel, nativeClear, menuStatus, menuLabel, headerStatus, headerLabel, menuClear, clearLabel, close, drawer, tip,
+  return { api, win, doc, vault, indicator, storage, shell, panel, nativeClear, menuStatus, menuLabel, headerStatus, headerLabel, menuClear, close, drawer, tip,
     offer: () => inserted, setToken() { token = Object.freeze({ epoch: 2 }); },
     // The chrome's delivery observer also listens; its slice is not loaded in this harness.
     deleted() { deletions.forEach(callback => { try { callback({ patientId: UNBOUND.patientId }); } catch (error) { if (!(error instanceof ReferenceError)) throw error; } }); },
@@ -231,7 +233,7 @@ function unboundStart({ patientId = null, state = 'new_patient', form = UNBOUND,
 }
 
 describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chrome', () => {
-  it('nazywa stan „Formularz bez karty” / „Bez karty” i odblokowuje „Wyczyść formularz” na Start', () => {
+  it('nazywa stan „Formularz bez karty” / „Bez karty” i odblokowuje „Wyczyść” dla formularza na Start', () => {
     const env = unboundStart();
     expect(env.menuStatus.getAttribute('data-save-state')).toBe('unbound');
     expect(env.menuLabel.textContent).toBe('Formularz bez karty');
@@ -240,7 +242,7 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
     expect(env.headerLabel.textContent).toBe('Bez karty');
     expect(env.headerStatus.getAttribute('aria-label')).toBe(UNBOUND_TITLE);
     expect(env.menuClear.disabled).toBe(false);
-    expect(env.clearLabel.textContent).toBe('Wyczyść formularz');
+    expect(env.menuClear.getAttribute('data-clear-mode')).toBe('unbound');
     expect(env.menuClear.getAttribute('title')).toBe('Wyczyść formularz pacjenta Fikcyjny Pacjent Bez Karty (karta pacjenta nie jest otwarta)');
   });
 
@@ -248,9 +250,13 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
     const typed = unboundStart({ form: null });
     expect(typed.menuStatus.getAttribute('data-save-state')).toBe('new');
     expect(typed.menuLabel.textContent).toBe('Nowy pacjent');
-    expect(typed.menuClear.disabled).toBe(true);
-    expect(typed.clearLabel.textContent).not.toBe('Wyczyść formularz');
+    expect(typed.menuClear.disabled).toBe(false);
+    expect(typed.menuClear.getAttribute('data-clear-mode')).toBe('recovery');
     expect(typed.api.context()).toBeNull();
+    typed.api.clear(typed.menuClear);
+    expect(typed.win.VildaClearRecovery.open).toHaveBeenCalledOnce();
+    expect(typed.nativeClear.click).not.toHaveBeenCalled();
+    expect(typed.win.VildaUnsavedGuard.run).not.toHaveBeenCalled();
     // The production chrome applies the qualifier to "new" only, even if a pane reports it.
     const failed = unboundStart({ state: 'error' });
     expect(failed.menuStatus.getAttribute('data-save-state')).toBe('error');
@@ -265,13 +271,24 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
     // Even a stale qualifier cannot act once the tab has a card ID.
     bound.indicator.getUnboundForm.mockReturnValue(UNBOUND);
     expect(bound.api.context()).toBeNull();
-    expect(bound.api.clear(null)).toBe(false);
+    expect(bound.api.current(null)).toBe(false);
     expect(bound.win.VildaUnsavedGuard.run).not.toHaveBeenCalled();
   });
 
+  it('kliknięcie awaryjnego Startu po wczytaniu formularza odświeża przycisk bez czyszczenia danych', () => {
+    const env = unboundStart({ form: null });
+    expect(env.menuClear.getAttribute('data-clear-mode')).toBe('recovery');
+    env.setForm(UNBOUND);
+    env.api.clear(env.menuClear);
+    expect(env.menuClear.getAttribute('data-clear-mode')).toBe('unbound');
+    expect(env.win.VildaClearRecovery.open).not.toHaveBeenCalled();
+    expect(env.win.VildaUnsavedGuard.run).not.toHaveBeenCalled();
+    expect(env.nativeClear.click).not.toHaveBeenCalled();
+  });
+
   it('Wyczyść pyta strażnika i czyści formularz dopiero po odrzuceniu, bez wiązania pacjenta', () => {
-    const env = unboundStart(), opener = element();
-    expect(env.api.clear(opener)).toBe(true);
+    const env = unboundStart();
+    env.api.clear(env.menuClear);
     expect(env.win.VildaUnsavedGuard.run).toHaveBeenCalledOnce();
     const options = env.win.VildaUnsavedGuard.run.mock.calls[0][0];
     expect(options).toMatchObject({ reason: 'clear', patientLabel: 'Fikcyjny Pacjent Bez Karty' });
@@ -285,7 +302,7 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
 
   it('odrzucenie po otwarciu karty w innej ramce nie czyści już tego formularza', () => {
     const env = unboundStart();
-    env.api.clear(element());
+    env.api.clear(env.menuClear);
     const options = env.win.VildaUnsavedGuard.run.mock.calls[0][0];
     env.storage.set('vildaCurrentPatientId', UNBOUND.patientId);
     expect(options.isCurrent()).toBe(false);

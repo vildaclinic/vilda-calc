@@ -416,8 +416,9 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
         if (title === 'Start') {
           await expectStartTiles(fixture.frame);
           const landingMenu = await visibleChromeMenu(page);
-          await expect(landingMenu.locator('[data-menu-clear]')).toBeDisabled();
-          await expect(landingMenu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
+          await expect(landingMenu.locator('[data-menu-clear]')).toBeEnabled();
+          await expect(landingMenu.locator('.chrome-menu-save')).toBeEnabled();
+          await expect(landingMenu.locator('.chrome-menu-documents')).toBeEnabled();
           await resumeVisit(page, fixture.frame, fixture.patientId, fixture.visitId);
           await expect(fixture.frame.locator('#height')).toHaveValue('158');
           await expect(fixture.frame.locator('#weight')).toHaveValue('46');
@@ -781,7 +782,7 @@ async function emptyMenuFixture(page, context, { rapid = false, warm = false } =
   if (rapid) {
     await useSavedFixturePlan(page, start);
     await expectStartTiles(start);
-    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
+    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveAttribute('data-clear-mode','recovery');
     await openAnonymousForm(start);
   } else {
     expect(await start.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);

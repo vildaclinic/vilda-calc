@@ -239,8 +239,13 @@ test('Baza and Notatnik protect the retained form while the patient overview and
   await menu.getByRole('link', { name: 'Notatnik', exact: true }).click();
   await expect(page).toHaveURL(/\/app\.html#\/notatki$/u);
   menu = await visibleChromeMenu(page);
-  await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
-  await menu.locator('[data-menu-clear]').evaluate(button => button.click());
+  const clear = menu.locator('[data-menu-clear]');
+  await expect(clear).toBeEnabled();
+  await expect(clear).toHaveAttribute('data-clear-mode', 'recovery');
+  await clear.click();
+  const recovery = page.getByRole('dialog', { name: 'Otworzyć czysty Start?' });
+  await expect(recovery).toBeVisible();
+  await recovery.getByRole('button', { name: 'Anuluj' }).click();
   await expect(owner.locator('#height')).toHaveValue('150');
   await expectStoredIntact(owner, stored);
 });
@@ -317,7 +322,7 @@ nativeTimersTest('Klirens menu asks like Start/DocPro before clearing the patien
   await expectStoredIntact(page, stored);
 });
 
-test('the unified patient actions keep the two existing widths and a separate full-width Clear across desktop and drawer layouts', async ({ page, context }, info) => {
+test('Save spans the full width above Documents and Clear across desktop and drawer layouts', async ({ page, context }, info) => {
   const { owner } = await openFictionalClearAccount(page, context);
   const stored = await storedRecordAndNote(owner);
   await loadPatient(owner, stored.patientId, 'restore');
@@ -348,11 +353,11 @@ test('the unified patient actions keep the two existing widths and a separate fu
     }));
     expect(buttons).toHaveLength(3);
     const [save, documents, clear] = buttons;
-    expect(save.width).toBeCloseTo(documents.width, 0);
-    expect(save.y).toBeCloseTo(documents.y, 0);
+    expect(documents.width).toBeCloseTo(clear.width, 0);
+    expect(documents.y).toBeCloseTo(clear.y, 0);
     expect(clear.y).toBeGreaterThanOrEqual(save.y + save.height);
-    expect(clear.x).toBeCloseTo(save.x, 0);
-    expect(clear.x + clear.width).toBeCloseTo(documents.x + documents.width, 0);
+    expect(documents.x).toBeCloseTo(save.x, 0);
+    expect(clear.x + clear.width).toBeCloseTo(save.x + save.width, 0);
     for (const button of buttons) {
       expect(button.height).toBe(44);
       expect(button.family).toBe(save.family);
@@ -382,7 +387,7 @@ test.describe('physical phone sidebar actions', () => {
     isMobile: true, hasTouch: true, screen: { width: 390, height: 844 },
     viewport: { width: 390, height: 844 } });
 
-  test('real orientation keeps a full-width Clear and pinned account reachable at 844×390 and 760×360', async ({ page, context }, info) => {
+  test('real orientation keeps Clear beside Documents and the pinned account reachable at 844×390 and 760×360', async ({ page, context }, info) => {
     await emulatePhone(page, { width: 390, height: 844 });
     const { owner } = await openFictionalClearAccount(page, context, { width: 390 });
     await emulatePhone(page, { width: 390, height: 844 });
@@ -398,7 +403,8 @@ test.describe('physical phone sidebar actions', () => {
       const panel = page.locator('[data-vilda-chrome-drawer] .chrome-drawer-panel');
       await expect(panel).toHaveCSS('transform', 'none');
       const availableWidth = size.width - LANDSCAPE_SAFE_AREA.left - LANDSCAPE_SAFE_AREA.right - 16;
-      await expect.poll(async () => (await panel.boundingBox()).width).toBe(Math.min(620, availableWidth));
+      // Chromium returns fractional CSS pixels after rotation (e.g. 620.00003 at DPR 3).
+      await expect.poll(async () => (await panel.boundingBox()).width).toBeCloseTo(Math.min(620, availableWidth), 3);
       const clear = menu.locator('[data-menu-clear]'), footer = menu.locator('.chrome-menu-footer');
       await expect(clear).toBeEnabled();
       await clear.scrollIntoViewIfNeeded();
@@ -409,8 +415,9 @@ test.describe('physical phone sidebar actions', () => {
       }));
       expect(reset.height).toBeGreaterThanOrEqual(44);
       expect(reset.y).toBeGreaterThanOrEqual(save.y + save.height);
-      expect(reset.x).toBeCloseTo(save.x, 0);
-      expect(reset.x + reset.width).toBeCloseTo(documents.x + documents.width, 0);
+      expect(documents.y).toBeCloseTo(reset.y, 0);
+      expect(documents.x).toBeCloseTo(save.x, 0);
+      expect(reset.x + reset.width).toBeCloseTo(save.x + save.width, 0);
       const pinned = await footer.boundingBox();
       const knowledge = menu.getByRole('link', { name: 'Wiedza', exact: true });
       await knowledge.scrollIntoViewIfNeeded();

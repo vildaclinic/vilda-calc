@@ -74,13 +74,16 @@
     return !!(payload && typeof payload.name === "string" && payload.name.trim())
       || ["age", "weight", "height", "dobISO"].some(key => user[key] != null && user[key] !== "");
   }
-  // Start owns the selected consultation. DocPro can read that state only as
-  // the current shell-attested writer for this same account, patient and visit.
+  // Start owns the selected consultation. A parked DocPro form still needs
+  // its confirmed consultation and measurement dates for a read-only comparison.
+  // The shell can attest those dates without granting the hidden form a writer.
   function homeEncounterState() {
     if (root.__VILDA_HOME_GABINET_PREVIEW__ !== true || !current?.patientId || currentOwner !== owner()) return null;
     try {
-      const encounter = root.VildaHomeEncounter || root.parent?.VildaShell?.captureHomeVisitWriter(root)?.encounter;
-      const state = encounter?.state(current.patientId);
+      const shell = root.VildaHomeEncounter ? null : root.parent?.VildaShell;
+      const encounter = root.VildaHomeEncounter || shell?.captureHomeVisitWriter?.(root)?.encounter;
+      const state = encounter ? encounter.state(current.patientId) : shell?.getMenuVisitState?.(root);
+      if (!encounter && state?.patientId !== current.patientId) return null;
       return state?.visitId === current.visitId ? state : null;
     } catch (_) { return null; }
   }

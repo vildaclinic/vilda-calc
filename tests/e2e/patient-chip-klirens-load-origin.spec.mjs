@@ -315,7 +315,10 @@ for (const full of [true, false]) {
     owner = await shellFrame(page, 'Kalkulator klirensu');
     await expectSaved(page, owner, { ...options, reference, label: 'shell-return-Klirens' });
     const menu = page.locator('aside.sidebar-v2');
-    await expect(menu.locator('#saveDataBtnSidebar')).toBeDisabled();
+    // The sidebar can save the verified open visit. A new draft without measurements stays blocked.
+    const save = menu.locator('#saveDataBtnSidebar');
+    if (full) await expect(save).toBeEnabled();
+    else await expect(save).toBeDisabled();
     await menu.locator('[data-menu-save-status]').click();
     await expect(page.locator('.vsp-hero-title:visible')).toHaveText('Zapisano na urządzeniu');
     await expect(page.locator('.vsp-hero-sub:visible')).toHaveText('Dane znajdują się w historii pacjenta na tym urządzeniu.');

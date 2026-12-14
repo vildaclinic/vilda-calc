@@ -12,8 +12,8 @@ import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 // i przełączniki są domyślne, na stronie nie ma wyniku ani gotowych zaleceń policzonych dla poprzedniego pacjenta,
 // a przyciski dodające punkt leczenia bez wpisu lekarza nie tworzą punktu z cudzymi wartościami. Dane, które DocPro
 // zapisałby w wizycie, nie zawierają danych urodzeniowych ani punktów poprzedniego pacjenta (D1). Dotyczy to obu dróg
-// zmiany pacjenta w powłoce: przeładowanego panelu (D1) i tego samego dokumentu po „Zamknij kartę pacjenta” (D2).
-// Samo „Zamknij kartę pacjenta” zamyka karty i czyści ich pola (D2). Wartości i układ tego samego pacjenta wracają
+// zmiany pacjenta w powłoce: przeładowanego panelu (D1) i tego samego dokumentu po zamknięciu karty (D2).
+// Potwierdzenie „Wyczyść” zamyka karty i czyści ich pola (D2). Wartości i układ tego samego pacjenta wracają
 // po F5 (D3).
 // Części poprawki i testy jednostkowe: docpro-karty-reset-tozsamosci.test.mjs (kopia robocza, reset pól przy
 // wczytaniu), docpro-karty-zmiana-pacjenta.test.mjs (stan kart, układ, żyjący dokument).
@@ -348,23 +348,25 @@ test('D1 powłoka, panel przeładowany: A wpisuje w kartach DocPro → B w nowej
   expect.soft(ladunek.punkty, 'punkty leczenia (otyłość, bisfosfoniany, GH) w danych wizyty B').toEqual([0, 0, 0]);
 });
 
-test('D2 powłoka, ten sam dokument: „Zamknij kartę pacjenta” zamyka karty i czyści ich pola → B ma karty domyślne', async ({ page }) => {
+test('D2 powłoka, ten sam dokument: „Wyczyść” zamyka karty i czyści ich pola → B ma karty domyślne', async ({ page }) => {
   test.setTimeout(300_000);
   const { start, ids } = await powloka(page);
   await nowaWizyta(start, ids.a, MASA_A, '158');
   const docA = await docproZMenu(page, ids.a, MASA_A);
   const pacjentA = await wpisyPacjentaA(docA);
 
-  await (await visibleChromeMenu(page)).getByRole('button', { name: 'Zamknij kartę pacjenta', exact: true }).click();
+  const clear = (await visibleChromeMenu(page)).getByRole('button', { name: 'Wyczyść', exact: true });
+  await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
+  await clear.click();
   const odrzuc = page.frameLocator('iframe.app-pane:not([hidden])').getByRole('button', { name: 'Odrzuć niezapisane zmiany i zamknij', exact: true });
   await odrzuc.click();
   await docA.waitForFunction(() => !sessionStorage.getItem('vildaCurrentPatientId') && !window.VildaPersistence.isClearInProgress(), null, { timeout: 30_000 });
 
   // Dokument DocPro bez pacjenta: karty zamknięte, pola domyślne, bez bloku gotowych zaleceń.
-  expect.soft(await kartyBezUkrycia(docA), 'karty otwarte po „Zamknij kartę pacjenta”').toEqual([]);
+  expect.soft(await kartyBezUkrycia(docA), 'karty otwarte po zamknięciu karty pacjenta').toEqual([]);
   const poZamknieciu = await stanPol(docA);
-  expect.soft(polaZWartoscia(poZamknieciu, WPISY_A), 'pola kart z wartością A po „Zamknij kartę pacjenta”').toEqual([]);
-  expect.soft(await docA.locator('#abxCopyRec').count(), 'przycisk kopiowania gotowych zaleceń po „Zamknij kartę pacjenta”').toBe(0);
+  expect.soft(polaZWartoscia(poZamknieciu, WPISY_A), 'pola kart z wartością A po zamknięciu karty pacjenta').toEqual([]);
+  expect.soft(await docA.locator('#abxCopyRec').count(), 'przycisk kopiowania gotowych zaleceń po zamknięciu karty pacjenta').toBe(0);
 
   await nowaWizyta(start, ids.b, MASA_B, '150');
   const doc = await docproZMenu(page, ids.b, MASA_B);

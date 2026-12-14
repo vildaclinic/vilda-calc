@@ -69,7 +69,9 @@ for (const shell of [true, false]) {
     await header.getByRole('tab', {name:'Historia wizyt', exact:true}).click();
     await expect(frame.locator('#vhomeVisitHistory')).toBeVisible();
     const menu = await visibleChromeMenu(page);
-    await menu.getByRole('button', {name:'Zamknij kartę pacjenta',exact:true}).click();
+    const clear = menu.getByRole('button', { name: 'Wyczyść', exact: true });
+    await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
+    await clear.click();
     const guard = frame.getByRole('dialog', {name:'Zamknąć kartę pacjenta?'});
     await expect(guard.getByRole('button', {name:'Zapisz i zamknij',exact:true})).toBeVisible();
     await guard.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();

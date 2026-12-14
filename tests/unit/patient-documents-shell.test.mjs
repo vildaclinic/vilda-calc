@@ -5,6 +5,7 @@ import { describe, expect, it, vi } from 'vitest';
 const shell = fs.readFileSync(new URL('../../vilda_shell.js', import.meta.url), 'utf8');
 const chrome = fs.readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
 const shellBlock = shell.slice(shell.indexOf('/* P-DOKUMENTY-PACJENTA:'), shell.indexOf('function ft(){'))
+  + shell.slice(shell.indexOf('function Gp_w('), shell.indexOf('function Gp_s('))
   + shell.slice(shell.indexOf('function Sn_hasHomeNavigation()'), shell.indexOf('var Sn_homeDirectory='));
 const chromeBlock = chrome.slice(chrome.indexOf('/* P-DOKUMENTY-PACJENTA:'), chrome.indexOf('function Bt(){'));
 // Include the actual startup helpers used by the menu projection, including
@@ -49,7 +50,8 @@ function environment() {
   };
   function pane(route, file) {
     const children = Object.fromEntries(Object.keys(buttons).map(id => [id, button(id)]));
-    const childDoc = events({ getElementById: id => children[id] });
+    const childDoc = events({ getElementById: id => children[id],
+      querySelector: selector => route === 'start' && selector === '[data-vhome-screen]' ? { dataset: { vhomeScreen: 'analysis' } } : null });
     const api = { getState: vi.fn(() => ({ disabled: false, reason: '', busy: false })), open: vi.fn(() => Promise.resolve(true)) };
     const childWin = { document: childDoc, location: { pathname: `/${file}` }, VildaPatientDocuments: api };
     return { route, children, api, frame: { hidden: false, isConnected: true, contentWindow: childWin, contentDocument: childDoc }, loaded: true, navigationGeneration: 1 };
