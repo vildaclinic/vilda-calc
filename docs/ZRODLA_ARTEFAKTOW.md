@@ -5783,3 +5783,22 @@ Zgłoszenie właściciela (2026-12-14): okienko pod pigułką ma zawsze być „
 - `vilda_chrome.js`: w `Ch_refreshSaveState` nowa gałąź przed `Ch_paintVisitDetail` — otwarte okienko z pigułki nagłówka, które nie jest okienkiem pacjenta, przy `Ch_headerPatient()` różnym od `null` woła nowe `Ch_showArrivedPatient()` (za `it()`). Ono zapamiętuje element z fokusem, buduje okienko przez `it()` i oddaje fokus temu elementowi, jeśli był poza okienkiem.
 
 Wersje: `npm run podbij-wersje` (baza `audyt` 051dbebb7, SW 1.1.756). Strażnik: `tests/e2e/okienko-pacjenta-po-otwarciu-mobile.spec.mjs`.
+
+## Łatka P-DOCPRO-ZAPISZ-ZAMKNIJ — „Zapisz i zamknij” z DocPro po zapisie nowej wizyty (`vilda_data_import_export.js` 144 → 145, SW 1.1.758, 2026-12-14, zlecenie właściciela)
+
+Zlecenie właściciela (2026-12-14): „Zapisz i zamknij” z DocPro w Gabinecie zamyka kartę dopiero za drugim razem, po
+alercie „Formularz zmienił się…”, i zapisuje tę samą wizytę drugi raz. **Zmiana kliniczna: NIE** (integralność zapisu
+wizyty). Przyczyna, reguła, przypadek i testy: `docs/clinical/ALGORITHMS.md`, P-DOCPRO-ZAPISZ-ZAMKNIJ. Zmiana wyłącznie
+w czytelnym obszarze zapisu wizyty z DocPro; zminifikowana część pliku bez zmian. Wstawienie ma komentarz
+`P-DOCPRO-ZAPISZ-ZAMKNIJ`. Akceptacja właściciela (2026-12-14, PR #1280): „tak, przyjmuję”.
+
+### `vilda_data_import_export.js` (artefakt zminifikowany z czytelnymi obszarami)
+
+| Kotwica | Co wstawiono lub zmieniono | Dlaczego |
+|---|---|---|
+| `docProIntakeForVisit`, `const newMeasurement=` | Było `opened.mode==="new"&&!opened.snapshotId&&current[3]!==null&&current[4]!==null`; jest `opened.mode==="new"&&current[3]!==null&&current[4]!==null` | Nowa wizyta z pomiarem bierze historię spożycia z kalkulatora Startu także po pierwszym zapisie. Kontrola strażnika po zapisie liczy wtedy odcisk tak samo jak pytanie i zapis, zamiast z sesji głównej. |
+
+Testy: `tests/e2e/docpro-zapisz-i-zamknij.spec.mjs`, `tests/e2e/docpro-zapisz-i-zamknij-mobile.spec.mjs`
+(pomocnik `tests/support/docpro-zapisz-i-zamknij.mjs`).
+
+Wersje: `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`; po scaleniu `audyt` `c540882` (#1277, bez zasobów wersjonowanych) wersje bez zmian.

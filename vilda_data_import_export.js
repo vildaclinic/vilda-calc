@@ -1109,7 +1109,13 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints){
   const previous=committed&&sameIdentifiedVisit(committed.visit,visit)?committed:source;
   if(baseline&&restoredVisitReference!==ref)return null;
   const archive=writer.encounter.archivedIntakeForVisit(visit,opened.snapshotId,opened.revision);
-  const newMeasurement=opened.mode==="new"&&!opened.snapshotId&&current[3]!==null&&current[4]!==null;
+  // P-DOCPRO-ZAPISZ-ZAMKNIJ: nowa wizyta z pomiarem bierze historię spożycia
+  // z kalkulatora Startu także po pierwszym zapisie (gdy ma już snapshotId).
+  // Pytanie strażnika i zapis brały ją z kalkulatora, a kontrola po zapisie
+  // szła wcześniejszą gałęzią do sesji głównej, której ukryty Start nie
+  // odświeża: inna historia, alert „Formularz zmienił się”, karta otwarta,
+  // a ponowny zapis gubił historię. Edycja (mode "edit") bez zmian.
+  const newMeasurement=opened.mode==="new"&&current[3]!==null&&current[4]!==null;
   // An edited visit with a changed GH point list borrows the calculator's
   // history: DocPro's restored copy still has the old point mirrors.
   const ghChanged=ghPointMeasurementsChanged(ghPoints,baseline?JSON.parse(ref.applied):source);

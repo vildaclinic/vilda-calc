@@ -37224,6 +37224,96 @@ względem `audyt` `ae26e072`.
 **Co pozostaje decyzją właściciela.** Akceptacja zmiany, scalenie i wdrożenie. Czy poprawić
 ustalenia 1 i 2 w `vilda_advanced_growth.js`.
 
+## DocPro: „Zapisz i zamknij” zamyka kartę za pierwszym razem po zapisie nowej wizyty (P-DOCPRO-ZAPISZ-ZAMKNIJ, SW 1.1.758, `vilda_data_import_export.js` 145, 2026-12-14)
+
+**Skąd.** Zlecenie właściciela z 2026-12-14 (`audyt` `051dbebb7`, 4 z 4 prób: 2 z punktami GH, 2 bez).
+
+**Objaw.** Powłoka `app.html`, Gabinet (PRO), otwarta Karta pacjenta, nowa wizyta z niezapisanym pomiarem (40,2 kg,
+152,0 cm). DocPro → „Zamknij kartę pacjenta” → okno „Zamknąć kartę pacjenta?” → „Zapisz i zamknij”. Wizyta zapisuje się
+(rewizja 0), ale zaraz potem pojawia się natywny alert „Formularz zmienił się. Wykonaj tę czynność ponownie.”. Karta
+zostaje otwarta, a decyzja zapisu DocPro ma `{ ready: true, state: 'dirty' }`. Drugie „Zapisz i zamknij” zapisuje tę samą
+wizytę ponownie (rewizja 1, ten sam `snapshotId`) i dopiero wtedy zamyka kartę. Rewizja 1 jest mniejsza (w teście 17 598 → 17 290 B), bo ma `intake.history: null` i `intake.estKcalPerDay: null` zamiast historii spożycia (5 wierszy) i 2070 kcal/d. Poza tym różnią się tylko znaczniki czasu i metadane sejfu. Ponowny zapis gubił więc z wizyty historię spożycia. Zgłoszone ok. 0,5 kB to według nas ta sama różnica przy dłuższej historii; danych właściciela nie mamy.
+
+**Przyczyna** (czytelna część `vilda_data_import_export.js`; zminifikowany kod nie bierze w tym udziału).
+1. Po wpisaniu pomiaru Start zeruje historię kalkulatora spożycia i liczy ją od nowa z opóźnieniem (200 ms). Sesja główna
+   (`vildaMainSessionV1`) dostaje nową historię dopiero przy następnym zapisie sesji Startu, m.in. gdy powłoka chowa
+   panel Startu przy przejściu do DocPro. Jeśli lekarz przejdzie do DocPro, zanim kalkulator skończy, sesja główna
+   zostaje z `intake.history: null`. Ukryty Start kończy obliczenie, ale sesji głównej już nie odświeża.
+2. DocPro nie ma kalkulatora spożycia. Dla nowej wizyty z pomiarem `docProIntakeForVisit` bierze historię, wynik kcal/d
+   i PAL z kalkulatora Startu. Tak liczy odcisk pytania strażnika niezapisanych zmian i tak zapisuje wizytę. Warunek tej
+   drogi (`newMeasurement`) wymagał jednak `!opened.snapshotId`, czyli wizyty jeszcze niezapisanej.
+3. Po pierwszym zapisie nowa wizyta ma już `snapshotId`. Kontrola po zapisie (`isCurrentDecisionAfterSave` w
+   `vilda_save_status_indicator.js`) liczy odcisk jeszcze raz i trafia do wcześniejszej gałęzi „pomiar bez zmian”.
+   Ta gałąź zostawia historię z sesji głównej (`null`). Odcisk przed zapisem i referencja zapisu mają historię
+   z kalkulatora, a bieżący odcisk jej nie ma. Strażnik (`continueAfterSave` → `VildaGuardDecisionCurrent` w
+   `vilda_unsaved_guard.js`) uznaje więc formularz za zmieniony: `stale()` daje alert i przerywa zamykanie.
+   Właściciel decyzji (`applySequence`, pacjent, wizyta) się nie zmienia; zmienia się tylko treść odcisku.
+4. Ponowne „Zapisz i zamknij” zapisuje wizytę wcześniejszą gałęzią, czyli bez historii i wyniku kcal/d z kalkulatora. Dopiero wtedy
+   odcisk, referencja i zapis są zgodne.
+5. Strażnik pomija wiersze historii, które są lustrem tabel wzrastania: bieżący pomiar oraz wiersze `advanced`
+   i `growthBasic` (`normalizeStatusInputs`). Różnica wychodzi więc tylko wtedy, gdy historia ma inny wiersz albo wiersz
+   z dodatkowymi polami. Przykład z testu: drugi pomiar z tego samego miesiąca życia co pomiar karty. Tabela wzrastania
+   zostawia z tego miesiąca jeden wiersz, a historia spożycia oba. Danych z prób właściciela nie mamy, więc nie wskazujemy,
+   który wiersz dał różnicę u niego. U pacjenta, którego cała historia jest lustrem tabel, alertu nie ma, ale ponowny zapis
+   nadal szedł drogą sesji głównej.
+
+**Reguła** (komentarz `P-DOCPRO-ZAPISZ-ZAMKNIJ`):
+- W `docProIntakeForVisit` warunek `newMeasurement` nie wymaga już `!opened.snapshotId`. Nowa wizyta (`mode === "new"`)
+  z wpisanym wzrostem i masą bierze historię spożycia, `estKcalPerDay` i PAL z kalkulatora Startu także po pierwszym
+  zapisie. Dotyczy to odcisku przed zapisem, samego zapisu i kontroli po zapisie.
+- Ta droga sprawdza zgodność z otwartą kartą Startu jak dotąd (`retainIntakeObservations`, tolerancja usuniętych luster
+  z P-GH-USUNIECIE-SPOZYCIE) i przenosi adnotacje z archiwum wizyty (`archivedIntakeObservations`).
+- Gdy kalkulator Startu nie ma jeszcze aktualnego wyniku, ponowny zapis tej wizyty odmawia tak samo jak pierwszy („Trwa
+  obliczanie spożycia…”) i można go ponowić. Odcisk w takiej chwili zostaje jak dotąd przy treści z sesji głównej.
+- Edycja wizyty (`mode === "edit"`) idzie jak dotąd wcześniejszą gałęzią (z wyjątkiem z P-GH-EDYCJA-LUSTRO). Edycja bez
+  zmian nadal nie tworzy nowej rewizji.
+
+**Co się nie zmienia.** Wzory, PAL, sposób liczenia kcal/d, progi i jednostki. Format rekordu i wizyty, sesja główna
+i jej zapisy, synchronizacja, strażnik (`vilda_unsaved_guard.js`), wskaźnik zapisu (`vilda_save_status_indicator.js`),
+`vilda_chrome.js`, `vilda_home_encounter.js` i zminifikowany kod. Wygląd się nie zmienia: znika tylko alert, a karta
+zamyka się za pierwszym razem. Dlatego zmiana nie ma makiety.
+
+**Klasyfikacja i wpływ kliniczny.** Zmiana funkcjonalna (integralność zapisu wizyty), nie kliniczna w rozumieniu
+AGENTS §3: nie zmienia wzoru, współczynnika, progu, jednostki, danych ani źródła. Historia spożycia zasila jednak
+„Szacowane spożycie energii”. Nowa wizyta zapisana z DocPro i zapisana ponownie bez zmiany pomiaru zachowuje teraz
+historię spożycia, wynik kcal/d i PAL z kalkulatora Startu, czyli te, które lekarz widział. Wcześniej ponowny zapis
+(np. drugie „Zapisz i zamknij” po alercie) brał je z sesji głównej i mógł zapisać wizytę bez historii spożycia
+i bez wyniku kcal/d. Źródło
+medyczne: nie dotyczy. Przyjęte przez właściciela 2026-12-14 (niżej).
+
+**Przypadek `wejście → oczekiwany wynik`** (dane fikcyjne). Fikcyjna Celina, dziewczynka, ur. 2014-06-17. Tabela
+wzrastania: 7 l. 123,6 cm 23,9 kg; 9 l. 135 cm 29,9 kg; 10 l. 141 cm 33 kg; 12 l. 148,6 cm 37,7 kg (pomiar zewnętrzny).
+Pomiar karty z 2026-06-17 (12 l.): 149 cm, 38 kg. Gabinet → Nowa wizyta → 40,2 kg i 152 cm → od razu DocPro →
+„Zamknij kartę pacjenta” → „Zapisz i zamknij”. Wynik: brak alertu i innych natywnych okien, karta zamknięta w powłoce,
+Starcie i DocPro (brak `vildaCurrentPatientId`), Start widoczny. W sejfie jedna nowa wizyta z jedną rewizją (`rev` 0):
+40,2 kg, 152 cm, `intake.history` z wierszem [144 mies., 148,6 cm, 37,7 kg] i wierszem bieżącego pomiaru. Wcześniejsze
+rekordy bez zmian. Na `audyt`: alert „Formularz zmienił się. Wykonaj tę czynność ponownie.” i karta otwarta po 60 s.
+
+**Strażnicy.**
+- `tests/e2e/docpro-zapisz-i-zamknij.spec.mjs` (2; komputer; powłoka, prawdziwe menu i okno strażnika, sejf efemeryczny,
+  sieć tylko 127.0.0.1). Wariant „od razu”: wpis i kliknięcie DocPro w menu w jednym zadaniu przeglądarki. Odpowiada to
+  lekarzowi, który otwiera DocPro, zanim kalkulator Startu skończy liczyć, więc warunek błędu zachodzi zawsze. Wariant ze
+  zgłoszenia: czekanie na gotowość zapisu na Starcie przed przejściem.
+- `tests/e2e/docpro-zapisz-i-zamknij-mobile.spec.mjs` (1; telefon): wariant „od razu”.
+- Pomocnik `tests/support/docpro-zapisz-i-zamknij.mjs`.
+- Kontrola negatywna (`vilda_data_import_export.js` z `audyt`): wariant „od razu” czerwony 6 z 6 (komputer 3, telefon 3;
+  treść alertu w komunikacie porażki). Wariant ze zgłoszenia zależy od wyścigu z kalkulatorem: w kolejnych seriach
+  czerwony od 0 z 3 do 8 z 8. Na poprawce: 12 z 12 (4 serie po 3 testy: oba warianty na komputerze i telefon).
+- Testy pokrewne na poprawce: 194 z 203 zielonych w 25 plikach (m.in. `gh-docpro-*`, `docpro-karty-zmiana-pacjenta`, `home-gabinet-gh-punkty-*`, `home-gabinet-overview`, `home-gabinet-zakoncz-aktywny`, `patient-card-close`, `visit-*`, `save-commit-reference`, `clear-current-state`, `patient-producer-consistency`). Z 9 czerwonych: 4 wymagały historycznego commitu, którego nie było w płytkim klonie (po jego pobraniu zielone), 2 uruchamiają własną przeglądarkę spod ścieżki, której w tym środowisku nie ma, 2 przeszły w powtórce (`clear-current-state.spec.mjs:93`, `gh-docpro-usuniecie-zapis-wizyty.spec.mjs:133`). `home-gabinet-gh-punkty-edycja.spec.mjs:334` (nowa wizyta, działa tylko na Starcie) pada tak samo na `audyt` (1 z 2) — to wcześniejsza niestabilność. Zmieniona funkcja działa tylko w DocPro (`docpro_state_persist.js` ładuje tylko `docpro.html`).
+
+**Ustalenie dla właściciela** (bez poprawki w tym PR). Sesja główna nie dostaje wyniku kalkulatora spożycia, jeśli lekarz
+przejdzie do innego panelu przed końcem obliczenia. Ukryty Start nie zapisuje już wtedy sesji głównej. Ten sam wyścig
+opisuje P-GH-USUNIECIE-SPOZYCIE („1 z 13 przebiegów bez odmowy”). Widać go też w warunku wstępnym `gh-docpro-usuniecie-zapis-wizyty.spec.mjs:133` („Start zapisał historię spożycia wizyty do sesji głównej”). Ten krok działa na samym Starcie, przed DocPro, i w jednym przebiegu pod obciążeniem czekał 20 s na próżno. Propozycja do decyzji: Start zapisuje sesję
+główną po zakończeniu obliczenia spożycia, także jako ukryty panel. To zmiana zapisu sesji Startu, więc wymaga
+osobnego zadania.
+
+**Wersje.** `vilda_data_import_export.js` 144 → 145 (`index.html`, `docpro.html`, `kalkulator-klirens.html`, `vilda_smoke_tests.js`); precache (append-only); `SW_VERSION` 1.1.757 → 1.1.758 (+ pin w `tests/unit/klirens-ui-model.test.mjs`); `tests/fixtures/wersje-zasobow.json`. Wszystko z `npm run podbij-wersje` względem `audyt` `1840f4f`; po scaleniu `audyt` `c540882` (#1277, bez zasobów
+wersjonowanych) wersje bez zmian.
+
+**Akceptacja właściciela** (2026-12-14, PR #1280): „tak, przyjmuję — zdejmij »NIE SCALAĆ«”.
+
+**Co pozostaje decyzją właściciela.** Scalenie i wdrożenie. Czy zlecić ustalenie wyżej (osobne zadanie, poza tym PR).
+
 ## Strona główna otwiera się w powłoce aplikacji (P-POWLOKA-DOMYSLNA, SW 1.1.702, `vilda_shell.js` 104, `vilda_chrome.js` 388, `ios26-ui.js` 50, 2026-12-05)
 
 **Zmiana kliniczna: NIE (zmiana funkcjonalna: nawigacja); potwierdzenie klasyfikacji — właściciel.** Żaden wzór, próg, norma, jednostka, dawka ani interpretacja; formaty danych, sejf, zapis i synchronizacja bez zmian. Decyzja właściciela 2026-12-05 („2a”: przekierować każdego, kto otwiera stronę główną; „3a”: zastąpić przełącznik „Szybki dock (wersja testowa)” przełącznikiem „Otwieraj stronę główną w powłoce aplikacji”, po makiecie) po pytaniu: „jak wejdę na stronę …/vilda-calc/index.html i się zaloguję i kliknę na Szybka ścieżka … to nadal jestem na stronie index.html — tak ma być? kiedy się włącza ta powłoka?”.
