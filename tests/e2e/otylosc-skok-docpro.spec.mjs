@@ -2,7 +2,8 @@ import { expect, test } from '../support/test-czas.mjs';
 
 // P-OTYLOSC-SKOK (etap 2 projektu „Leczenie otyłości — wpisy poza wizytą”; decyzje właściciela 2026-11-19).
 // Włączenie, Zakończenie i zmianę leku edytuje się w monitorze DocPro. Karta pacjenta ma przy takich wpisach przyciski,
-// które przenoszą tam od razu (ta sama droga co skok do punktu GH: wpis „vilda:gh-jump”, strażnik niezapisanych zmian):
+// które przenoszą tam od razu (wpis „vilda:gh-jump”, strażnik niezapisanych zmian; od 5a tą drogą idzie już tylko skok
+// do leczenia otyłości — skok do punktu GH otwiera Kartę pacjenta bez „vilda:gh-jump”):
 //   SK-1 „Edytuj w DocPro →” — pacjentka wczytana jak „Odtwórz zapis” (bez okna wyboru, bez nowej wizyty), punkt
 //        Włączenia otwarty do edycji; zapis poprawki mówi, że listy pacjentów zobaczą zmianę po „Zapisz dane”;
 //   SK-2 „Dodaj ponownie w DocPro →” — pola monitora wypełnione z usuniętego Zakończenia;

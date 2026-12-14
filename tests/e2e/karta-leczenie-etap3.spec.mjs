@@ -303,10 +303,12 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     await expect(page.locator('.vilda-auth-patient-card .vilda-patient-tab-content[data-tab="traj"]')).toBeVisible();
   });
 
-  // 5a (E5 9, odbiór 5A 9–10): notatka z punktem (ghPointId) ma „↗ Pokaż punkt leczenia” zamiast „↗ Trend dawki / punkt GH”,
+  // 5a (E5 9, odbiór 5A 9): notatka z punktem (ghPointId) ma „↗ Pokaż punkt leczenia” zamiast „↗ Trend dawki / punkt GH”,
   // a skok nie prowadzi już do DocPro (bez nawigacji i bez zamiaru „gh-jump” w sessionStorage), tylko do Karty pacjenta na
-  // „Leczeniu”. Karta w oknie poza Gabinetem nie ma zakładki „Punkty leczenia” — karta GH zostaje na „Przeglądzie”, u góry
-  // widoku i z fokusem (wiersz punktu podświetla Karta w Gabinecie: gh-docpro-tylko-odczyt.spec.mjs).
+  // „Leczeniu”. Ten test otwiera klasyczną Kartę z vilda_auth_ui.js (showPatientCard bez homeContext, bez gniazd Gabinetu),
+  // która nie ma zakładek „Wydanie leku” i „Punkty leczenia” — karta GH zostaje na „Przeglądzie”, u góry widoku i z fokusem
+  // (docs/ZRODLA_ARTEFAKTOW.md, „Łatka P-GH-DO-KARTY-5A”: Gr → showGhPoint, potem se()). Karta z gniazdami Gabinetu ma „Punkty leczenia”
+  // z podświetlonym wierszem: gh-docpro-tylko-odczyt.spec.mjs, home-gabinet-gh-punkty-okno.spec.mjs.
   test('KG-10 notatka GH z punktem (ghPointId): „↗ Pokaż punkt leczenia” otwiera Kartę na „Leczeniu”, bez DocPro (5a)', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
