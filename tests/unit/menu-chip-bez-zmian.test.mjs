@@ -16,6 +16,7 @@ const slice = (from, to) => {
 };
 // The helper exists only with the change; on the base the same test reaches the old
 // chip refresh and shows its writes (measured red there).
+const reader = slice('var Cm_directory=null;', 'function Cm_refreshMenuPatient()');
 const chipRefresh = slice(source.includes('function Cm_chipEmptyIcon(') ? 'function Cm_chipEmptyIcon(' : 'function Cm_patientChipRefresh(', 'function C(){');
 const initials = (() => {
   const start = source.indexOf('function J(e){');
@@ -71,7 +72,7 @@ function mount({ guest = false } = {}) {
   };
   const window = { VildaGuestMode: guest, VildaSession: { getPatient: () => patient } };
   const refresh = new Function('r', 'o', 'Ce', 'Cm_homePatientPresentation', 'Ae', 'Q',
-    `var X="",Se=${emptyIcon};${initials}${ageLabel}${chipRefresh};return function(){Cm_patientChipRefresh();return X};`)(
+    `var X="",Se=${emptyIcon};${initials}${ageLabel}${reader}${chipRefresh};return function(){Cm_patientChipRefresh();return X};`)(
     window, document, () => 'fikcyjny-pacjent', () => null, () => null, (value) => stored.push(value),
   );
   return {
@@ -142,4 +143,32 @@ describe('P-MENU-CHIP-BEZ-ZMIAN: chip pacjenta nie zapisuje DOM bez zmiany', () 
     chip.refresh();
     expect(chip.log).toEqual([]);
   });
+});
+
+// A real shell cannot use the unbound session label while the vault is opening.
+// A late directory result must also be rejected after the same ID is reselected.
+it('menu powłoki odrzuca nazwę z formularza i spóźniony odczyt A po A → B → A', async () => {
+  let token = 1, refreshed = 0;
+  const resolveRead = [];
+  const owner = {userId:'konto-testowe', vault:{
+    getPatient:() => new Promise(resolve => { resolveRead.push(resolve); }),
+    captureSyncOperationSession:() => 'test',
+    assertSyncOperationSession:session => expect(session).toBe('test'),
+  }};
+  const host = {VildaShell:{getPatientContextToken:() => token}, VildaSession:{getPatient:() => zosia}};
+  const read = new Function('r','Ce','Cm_homePatientPresentation','Ch_headerPatient','Cm_menuOwner','Cm_sameMenuOwner','C',
+    `${reader}return Cm_selectedPatient;`)(host, () => 'a', () => null, () => null, () => owner, x => x === owner, () => refreshed++);
+  expect(read('a')).toBeNull();
+  await Promise.resolve();
+  token = 3;
+  expect(read('a')).toBeNull();
+  await Promise.resolve();
+  expect(resolveRead).toHaveLength(2);
+  resolveRead[1]({patientId:'a',header:{name:'Aktualna A',sex:'F'}});
+  await new Promise(resolve => { setImmediate(resolve); });
+  expect(read('a')?.name).toBe('Aktualna A');
+  resolveRead[0]({patientId:'a',header:{name:'Dawna A',sex:'F'}});
+  await new Promise(resolve => { setImmediate(resolve); });
+  expect(read('a')?.name).toBe('Aktualna A');
+  expect(refreshed).toBe(1);
 });

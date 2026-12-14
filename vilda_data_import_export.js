@@ -371,6 +371,17 @@ if(Bd2.__VILDA_HOME_GABINET_PREVIEW__===true){
   const restored=Bd2.VildaDataImportExport?.getRestoredVisitReference?.(Bd3);
   if(restored)Bd9=restored;
 }
+// After a page restore the first explicit visit can already carry the open
+// chart's ID while lastLoadedData is absent. Require an exact name match
+// with the saved form, which cannot supply the destination itself.
+const visit=Bd0?.visit;
+if(Bd9==null&&visit?.origin==="explicit"&&visit.visitId&&visit.patientId===Bd3&&
+   Bd2.sessionStorage?.getItem("vildaCurrentPatientId")===Bd3){
+  const stored=Bd2.VildaPersistence?.readMainSession?.();
+  if((stored?.patientId&&stored.patientId!==Bd3)||(stored?.visit?.patientId&&stored.visit.patientId!==Bd3))return null;
+  if(stored?.user?.dobISO&&Bd0.user?.dobISO&&stored.user.dobISO!==Bd0.user.dobISO)return null;
+  return typeof stored?.name==="string"&&stored.name.trim()&&stored.name===Bd0.name?Bd3:null;
+}
 if(!Bd9||typeof Bd9!=="object")return null;
 const savedName=BdupNazwa(Bd2,Bd9.name),formName=BdupNazwa(Bd2,Bd0?.name);
 if(!savedName||!formName)return null;

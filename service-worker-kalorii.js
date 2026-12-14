@@ -6508,6 +6508,7 @@ const OPTIONAL_ASSETS = [
   '/inline_subskrypcja_00.css?v=1',
   '/inline_terminarz_00.css?v=1',
   '/inline_terminarz_00.css?v=2',
+  '/inline_terminarz_00.css?v=3',
   '/inline_terminarz_01.css?v=1',
   '/inline_ustawienia_00.css?v=1',
   '/vilda_embedded.css?v=1',
