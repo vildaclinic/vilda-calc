@@ -86,7 +86,9 @@ test('A: pola i × wiersza punktu GH w karcie zaawansowanej są zablokowane; wie
   await expect(pola).toHaveCount(5);
   for (const pole of await pola.all()) await expect(pole).toBeDisabled();
   await expect(punkt.getByRole('button', { name: 'Usuń pomiar', exact: true })).toBeDisabled();
-  await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro', exact: true })).toBeVisible();
+  // 5a (E5 7, 5A 4): wiersz punktu GH prowadzi do Karty pacjenta („Zobacz w Karcie pacjenta”), nie do DocPro.
+  await expect(dialog.getByRole('button', { name: 'Zobacz w Karcie pacjenta', exact: true })).toBeVisible();
+  await expect(dialog.getByRole('button', { name: 'Zobacz w DocPro' })).toHaveCount(0);
   const gh = wierszGhKarty(page);
   for (const s of POLA_KARTY) await expect(gh.locator(s), s).toBeDisabled();
   await expect(gh.locator('.remove-measure')).toBeDisabled();

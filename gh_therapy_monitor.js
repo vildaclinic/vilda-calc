@@ -338,6 +338,9 @@
     okBtn.addEventListener('click', function(){ close(); });
   }
   function showDeleteConfirmOverlay(id){
+    if (ghTylkoOdczyt()) {
+      return; /* P-GH-DO-KARTY 5a: zmiany punktów tylko w Karcie pacjenta */
+    }
     // Jeżeli istnieje już overlay usuwania, usuń go przed utworzeniem nowego
     const existing = document.getElementById('ghDeleteOverlay');
     if (existing && existing.parentNode) {
@@ -793,7 +796,7 @@
     // position: fixed — tabela monitora przewija się w poziomie (overflow-x: auto), więc dymek pod ostatnim wierszem
     // byłby ucięty; miejsce dymku liczy ghUmiescDymek z położenia przycisku (pod nim, a bez miejsca w oknie — nad nim).
     st.textContent = '.gh-tipwrap{position:relative;display:inline-block}'
-      + '.gh-tipwrap>.delete-gh-pt-btn[aria-disabled="true"]{opacity:.5;cursor:default}'
+      + '.gh-tipwrap>button[aria-disabled="true"]{opacity:.5;cursor:default}'
       + '.gh-tip{position:fixed;z-index:1000;top:0;left:0;box-sizing:border-box;width:max-content;'
       + 'max-width:min(320px,calc(100vw - 32px));padding:8px 12px;border-radius:8px;background:#14393d;color:#fff;'
       + 'box-shadow:0 6px 18px rgba(20,57,61,.2);font-size:14px;font-weight:400;line-height:1.45;text-align:left;'
@@ -819,9 +822,48 @@
       wrap.parentNode.removeChild(wrap);
     }
   }
+  // Przycisk nieaktywny z dymkiem: opakowanie .gh-tipwrap, aria-disabled, aria-describedby i znacznik data-gh-wczesniejszy
+  // (klik pokazuje dymek zamiast działania). Wspólne dla „Usuń” punktu z wcześniejszej wizyty (P-GH-UNIEWAZNIENIE), przy
+  // powtórzonym identyfikatorze (M 10) i dla przycisków zmian punktów w trybie tylko do odczytu (5a).
+  function ghZalozDymek(btn, powod, tipId) {
+    ghStylDymku();
+    let wrap = btn.parentNode;
+    if (!wrap.classList || !wrap.classList.contains('gh-tipwrap')) {
+      wrap = document.createElement('span');
+      wrap.className = 'gh-tipwrap';
+      btn.parentNode.insertBefore(wrap, btn);
+      wrap.appendChild(btn);
+      const tip = document.createElement('span');
+      tip.className = 'gh-tip';
+      tip.setAttribute('role', 'tooltip');
+      wrap.appendChild(tip);
+    }
+    const tipEl = wrap.querySelector('.gh-tip');
+    if (tipEl && tipEl.id !== tipId) {
+      tipEl.id = tipId;
+    }
+    if (tipEl && tipEl.textContent !== powod) {
+      tipEl.textContent = powod;
+    }
+    if (btn.getAttribute('aria-disabled') !== 'true') {
+      btn.setAttribute('aria-disabled', 'true');
+    }
+    if (tipEl && btn.getAttribute('aria-describedby') !== tipEl.id) {
+      btn.setAttribute('aria-describedby', tipEl.id);
+    }
+    if (!btn.hasAttribute('data-gh-wczesniejszy')) {
+      btn.setAttribute('data-gh-wczesniejszy', '');
+    }
+  }
   function ghOdswiezUsuwanieWczesniejszych() {
     const tbody = document.getElementById('ghTherapyTbody');
     if (!tbody) {
+      return;
+    }
+    /* P-GH-DO-KARTY 5a (E5 3): wszystkie zmiany punktów — w Karcie pacjenta; „Usuń”, „Edytuj” i pasek przycisków
+       nieaktywne z jednym dymkiem, w każdym kontekście (powłoka aplikacji i samodzielny docpro.html). */
+    if (ghTylkoOdczyt()) {
+      ghOdczytPrzyciski(tbody);
       return;
     }
     const wizyta = ghWizytaOtwarta(), wpis = wizyta ? ghWczesniejszeWizyty(wizyta, false) : null;
@@ -837,56 +879,83 @@
         ghZdejmijDymek(btn);
         return;
       }
-      ghStylDymku();
-      let wrap = btn.parentNode;
-      if (!wrap.classList || !wrap.classList.contains('gh-tipwrap')) {
-        wrap = document.createElement('span');
-        wrap.className = 'gh-tipwrap';
-        btn.parentNode.insertBefore(wrap, btn);
-        wrap.appendChild(btn);
-        const tip = document.createElement('span');
-        tip.className = 'gh-tip';
-        tip.setAttribute('role', 'tooltip');
-        wrap.appendChild(tip);
-      }
-      const tipEl = wrap.querySelector('.gh-tip');
       // Powtórzony identyfikator: dwa dymki — numer wiersza w id elementu (aria-describedby wskazuje własny dymek); id
       // ustawiany przy każdym odświeżeniu, bo powód może zmienić się z „wcześniejszej wizyty” na powtórzony identyfikator.
-      const tipId = 'ghWczesniejszyTip-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_') + (powtorzony ? '-' + i : '');
-      if (tipEl && tipEl.id !== tipId) {
-        tipEl.id = tipId;
-      }
-      if (tipEl && tipEl.textContent !== powod) {
-        tipEl.textContent = powod;
-      }
+      ghZalozDymek(btn, powod, 'ghWczesniejszyTip-' + String(id).replace(/[^A-Za-z0-9_-]/g, '_') + (powtorzony ? '-' + i : ''));
       if (powtorzony && !btn.hasAttribute('data-gh-powtorzone')) {
         btn.setAttribute('data-gh-powtorzone', '');
       } else if (!powtorzony && btn.hasAttribute('data-gh-powtorzone')) {
         btn.removeAttribute('data-gh-powtorzone');
       }
-      if (btn.getAttribute('aria-disabled') !== 'true') {
-        btn.setAttribute('aria-disabled', 'true');
-      }
-      if (tipEl && btn.getAttribute('aria-describedby') !== tipEl.id) {
-        btn.setAttribute('aria-describedby', tipEl.id);
-      }
-      if (!btn.hasAttribute('data-gh-wczesniejszy')) {
-        btn.setAttribute('data-gh-wczesniejszy', '');
-      }
     });
   }
-  // Dymek pod przyciskiem (wyrównany do jego prawej krawędzi), a gdy pod nim brak miejsca w oknie — nad nim; zawsze w oknie.
+  /* P-GH-DO-KARTY 5a (decyzje właściciela E5 3–4, 2026-12-12; makieta E5-5, E5-10): GH w DocPro tylko do odczytu.
+     Punkty leczenia dodaje się i poprawia w Karcie pacjenta w Gabinecie, w otwartej wizycie. Tu: Włączenie, Kontynuacja,
+     Zakończenie, Wsteczny punkt, Edytuj i Usuń nieaktywne z dymkiem; funkcje zmian punktów nic nie robią. Lista i wskaźniki
+     zostają do podglądu. Belkę nad zakładkami i wpis kontrolny w Terminarzu obsługuje karta (gh_igf_therapy.js). Cofnięcie
+     5a: ghTylkoOdczyt() → false (i GH_TYLKO_ODCZYT w gh_igf_therapy.js). */
+  const GH_ODCZYT_POWOD = 'Punkty dodasz i poprawisz w Karcie pacjenta w Gabinecie.';
+  function ghTylkoOdczyt() {
+    return true;
+  }
+  function ghOdczytPrzyciski(tbody) {
+    const karta = document.getElementById('ghTherapyMonitorCard');
+    if (karta && !karta.classList.contains('gh-odczyt')) {
+      karta.classList.add('gh-odczyt');
+    }
+    const pasek = document.getElementById('ghTherapyBtnBar');
+    const przyciski = [];
+    if (pasek) {
+      pasek.querySelectorAll('#btnGhStart, #btnGhContinue, #btnGhEnd, #btnGhRetro').forEach((btn) => przyciski.push([btn, btn.id]));
+    }
+    tbody.querySelectorAll('.edit-gh-pt-btn, .delete-gh-pt-btn').forEach((btn, i) => {
+      przyciski.push([btn, (btn.classList.contains('edit-gh-pt-btn') ? 'edytuj-' : 'usun-') + i]);
+    });
+    przyciski.forEach(([btn, klucz]) => {
+      btn.removeAttribute('data-gh-powtorzone');
+      ghZalozDymek(btn, GH_ODCZYT_POWOD, 'ghOdczytTip-' + klucz);
+    });
+  }
+  // Widoczny obszar dymku (współrzędne okna): okno, a gdy przodek jest blokiem zawierającym position: fixed (transform,
+  // filter, backdrop-filter, contain…) i obcina zawartość (overflow ≠ visible) — także jego pole wewnętrzne. Karta GH
+  // w DocPro ma backdrop-filter i overflow: hidden: bez tego dymek przy lewym przycisku paska (5a) wychodził poza kartę
+  // i był ucięty (na komputerze z menu bocznym — początek zdania, na telefonie — 1 px), a przy ostatnim wierszu tabeli
+  // dymek pod przyciskiem mógł wyjść poza dół karty.
+  function ghObszarDymku(tip) {
+    const o = { left: 0, top: 0, right: document.documentElement.clientWidth || window.innerWidth, bottom: window.innerHeight };
+    for (let el = tip.parentElement; el && el !== document.body && el !== document.documentElement; el = el.parentElement) {
+      const cs = getComputedStyle(el), tlo = cs.backdropFilter || cs.webkitBackdropFilter || 'none';
+      const blok = cs.transform !== 'none' || cs.perspective !== 'none' || cs.filter !== 'none' || tlo !== 'none'
+        || /paint|layout|strict|content/.test(cs.contain || '') || /transform|perspective|filter/.test(cs.willChange || '');
+      if (!blok) {
+        continue;
+      }
+      const r = el.getBoundingClientRect(), l = r.left + el.clientLeft, t = r.top + el.clientTop;
+      if (cs.overflowX !== 'visible') {
+        o.left = Math.max(o.left, l);
+        o.right = Math.min(o.right, l + el.clientWidth);
+      }
+      if (cs.overflowY !== 'visible') {
+        o.top = Math.max(o.top, t);
+        o.bottom = Math.min(o.bottom, t + el.clientHeight);
+      }
+      break;
+    }
+    return o;
+  }
+  // Dymek pod przyciskiem (wyrównany do jego prawej krawędzi), a gdy pod nim brak miejsca — nad nim; zawsze w widocznym
+  // obszarze (okno i karta, która obcina zawartość), z marginesem 8 px.
   function ghUmiescDymek(wrap) {
     const tip = wrap && wrap.querySelector ? wrap.querySelector('.gh-tip') : null;
-    const btn = wrap && wrap.querySelector ? wrap.querySelector('.delete-gh-pt-btn') : null;
+    const btn = wrap && wrap.querySelector ? wrap.querySelector('button') : null;
     if (!tip || !btn) {
       return;
     }
-    const b = btn.getBoundingClientRect(), vw = document.documentElement.clientWidth || window.innerWidth;
-    const vh = window.innerHeight, w = tip.offsetWidth, h = tip.offsetHeight, ODSTEP = 8, MARGINES = 8;
-    const nad = b.bottom + ODSTEP + h > vh - MARGINES && b.top - ODSTEP - h >= MARGINES;
+    const b = btn.getBoundingClientRect(), o = ghObszarDymku(tip);
+    const w = tip.offsetWidth, h = tip.offsetHeight, ODSTEP = 8, MARGINES = 8;
+    const nad = b.bottom + ODSTEP + h > o.bottom - MARGINES && b.top - ODSTEP - h >= o.top + MARGINES;
     const top = nad ? b.top - ODSTEP - h : b.bottom + ODSTEP;
-    const left = Math.max(MARGINES, Math.min(b.right - w, vw - MARGINES - w));
+    const left = Math.max(o.left + MARGINES, Math.min(b.right - w, o.right - MARGINES - w));
     // Przodek z transform albo filter zmienia blok zawierający position: fixed — przesunięcie tego bloku względem okna.
     const r = tip.getBoundingClientRect(), cs = getComputedStyle(tip);
     const dx = r.left - (parseFloat(cs.left) || 0), dy = r.top - (parseFloat(cs.top) || 0);
@@ -916,6 +985,17 @@
     }
   }
   try {
+    // 5a: przycisk paska i „Edytuj” nieaktywne z dymkiem — klik (także wywołanie z atrybutu onclick) pokazuje dymek zamiast
+    // działania. Faza przechwytywania w dokumencie: przed obsługą przycisku. „Usuń” ma własną obsługę z tym samym skutkiem.
+    document.addEventListener('click', (ev) => {
+      const btn = ev.target && ev.target.closest ? ev.target.closest('.gh-tipwrap > button[data-gh-wczesniejszy]') : null;
+      if (!btn || !ghTylkoOdczyt() || !btn.closest('#ghTherapyMonitorCard')) {
+        return;
+      }
+      ev.preventDefault();
+      ev.stopImmediatePropagation();
+      ghPrzelaczDymek(btn);
+    }, true);
     document.addEventListener('keydown', (ev) => {
       if (ev.key !== 'Escape') {
         return;
@@ -988,6 +1068,9 @@
     });
   }
   function removeDamagedPoints() {
+    if (ghTylkoOdczyt()) {
+      return; /* P-GH-DO-KARTY 5a: zmiany punktów tylko w Karcie pacjenta */
+    }
     const pointsApi = ghPointsApiForSave();
     if (!pointsApi) {
       showAppNotLoadedNotice();
@@ -1167,6 +1250,9 @@
    * @param {string} id
    */
   function removeTherapyPoint(id) {
+    if (ghTylkoOdczyt()) {
+      return; /* P-GH-DO-KARTY 5a: zmiany punktów tylko w Karcie pacjenta */
+    }
     if (Array.isArray(window.ghTherapyPoints)) {
       /* P-GH-PUNKTY-API rata 3 (D5) */
       const pointsApi = ghPointsApiForSave();
@@ -1216,6 +1302,9 @@
    * @param {string} id identyfikator punktu do edycji
    */
   function editTherapyPoint(id) {
+    if (ghTylkoOdczyt()) {
+      return; /* P-GH-DO-KARTY 5a: zmiany punktów tylko w Karcie pacjenta */
+    }
     if (!Array.isArray(window.ghTherapyPoints)) {
       return;
     }
@@ -2223,6 +2312,14 @@ ${perKgFormatted} mg/kg/d`;
       } catch (error) {
         logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
       }
+      /* P-GH-DO-KARTY 5a (E5 3, plansza 5A1): tryb tylko do odczytu także przy pustej liście — pasek przycisków nieaktywny
+         z dymkiem, karta z klasą gh-odczyt (opis „Dodaj punkty…” ukryty). Wcześniej ta gałąź kończyła się przed wywołaniem
+         z końca funkcji, więc u pacjenta bez punktów (i bez pacjenta) przyciski wyglądały na aktywne, a klik nic nie robił. */
+      try {
+        ghOdswiezUsuwanieWczesniejszych();
+      } catch (error) {
+        logGhMonitorWarn('Zignorowany b\u0142\u0105d pomocniczy w monitorze terapii GH/IGF-1', error);
+      }
       return;
     }
     /* P-GH-WZNOWIENIE czesc 2 */
@@ -3045,6 +3142,9 @@ ${perKgFormatted} mg/kg/d`;
    * @param {string} type Typ punktu: 'start', 'continue' lub 'end'
    */
   function addTherapyPoint(type) {
+    if (ghTylkoOdczyt()) {
+      return; /* P-GH-DO-KARTY 5a: zmiany punktów tylko w Karcie pacjenta */
+    }
     const wasEditing = currentEditingId != null;
     loadTherapyPoints();
     if (wasEditing && currentEditingId == null) {
@@ -3359,6 +3459,11 @@ ${perKgFormatted} mg/kg/d`;
         #ghTherapyMonitorCard #ghTherapyMetricsSection .gh-monitor-tablewrap > table{ min-width:420px; }
         /* Pasek przycisk\xF3w: wype\u0142nia szeroko\u015B\u0107, zawija si\u0119 na w\u0105skich ekranach. */
         #ghTherapyMonitorCard #ghTherapyBtnBar > button{ flex:1 1 160px; }
+        /* P-GH-DO-KARTY 5a: przycisk paska nieaktywny z dymkiem (opakowanie .gh-tipwrap) zajmuje to samo miejsce. */
+        #ghTherapyMonitorCard #ghTherapyBtnBar > .gh-tipwrap{ flex:1 1 160px; display:flex; }
+        #ghTherapyMonitorCard #ghTherapyBtnBar > .gh-tipwrap > button{ flex:1 1 auto; min-width:0; }
+        /* 5a: zdanie \u201EDodaj punkty\u2026\u201D nie pasuje do podgl\u0105du \u2014 belka nad zak\u0142adkami m\xF3wi, gdzie doda\u0107 punkt. */
+        #ghTherapyMonitorCard.gh-odczyt .gh-monitor-opis{ display:none; }
         /* Formularze (edycja / wsteczny punkt): responsywna siatka zamiast sztywnych rem. */
         #ghTherapyMonitorCard .gh-edit-form{ display:grid; grid-template-columns:repeat(auto-fit, minmax(120px, 1fr)); gap:0.6rem; }
         #ghTherapyMonitorCard .gh-edit-form > div{ display:flex; flex-direction:column; min-width:0; }
@@ -3381,11 +3486,15 @@ ${perKgFormatted} mg/kg/d`;
           #ghTherapyMonitorCard table{ font-size:12px; }
           #ghTherapyMonitorCard th, #ghTherapyMonitorCard td{ padding:6px 8px; }
           #ghTherapyMonitorCard #ghTherapyBtnBar > button{ flex:1 1 calc(50% - 0.5rem); min-width:0; }
+          #ghTherapyMonitorCard #ghTherapyBtnBar > .gh-tipwrap{ flex:1 1 calc(50% - 0.5rem); min-width:0; }
+          /* P-GH-DO-KARTY 5a (makieta E5-10): na telefonie tabela punkt\xF3w tylko z rodzajem, wiekiem i dawk\u0105 \u2014 pe\u0142na w Karcie. */
+          #ghTherapyMonitorCard.gh-odczyt table:has(> #ghTherapyTbody){ min-width:0; }
+          #ghTherapyMonitorCard.gh-odczyt table:has(> #ghTherapyTbody) :is(th, td):is(:nth-child(3), :nth-child(4), :nth-child(5), :nth-child(6), :nth-child(8), :nth-child(9)){ display:none; }
         }
       </style>
       <!-- Zak\u0142adki (2026-07-06): nag\u0142\xF3wek \u201EMonitorowanie leczenia hormonem wzrostu"
            usuni\u0119ty \u2014 jego rol\u0119 pe\u0142ni zak\u0142adka \u{1F4C8} Monitorowanie karty #ghIgfTherapyCard. -->
-      <p style="font-size:0.85rem; margin-top:0.3rem;">Dodaj punkty zwi\u0105zane z leczeniem GH/IGF\u20111 \u2013 w\u0142\u0105czenie, kolejne kontrole oraz zako\u0144czenie. Dane zostan\u0105 zapisane lokalnie i do\u0142\u0105czone do pliku danych przy zapisie.</p>
+      <p class="gh-monitor-opis" style="font-size:0.85rem; margin-top:0.3rem;">Dodaj punkty zwi\u0105zane z leczeniem GH/IGF\u20111 \u2013 w\u0142\u0105czenie, kolejne kontrole oraz zako\u0144czenie. Dane zostan\u0105 zapisane lokalnie i do\u0142\u0105czone do pliku danych przy zapisie.</p>
 
       <!-- Kontener formularza edycji punktu terapii.  Jest ukrywany, gdy nie trwa edycja. -->
       <div id="ghTherapyEditContainer" style="display:none; margin:0.6rem 0; padding:0.6rem; border:1px solid var(--border, #ccc); border-radius:8px; background:var(--card, #f9f9f9);">
@@ -5045,6 +5154,9 @@ ${perKgFormatted} mg/kg/d`;
     }
     window.ghRetroSyncTypeOptions = _ghRetroSyncTypeOptions;
     window.ghOpenRetroForm = function () {
+      if (ghTylkoOdczyt()) {
+        return; /* P-GH-DO-KARTY 5a: zmiany punktów tylko w Karcie pacjenta */
+      }
       var cont = document.getElementById('ghTherapyRetroContainer');
       if (cont) {
         var progSel = document.getElementById('ghRetroProg'),
@@ -5081,6 +5193,9 @@ ${perKgFormatted} mg/kg/d`;
       }
     };
     window.ghAddRetroPoint = function () {
+      if (ghTylkoOdczyt()) {
+        return; /* P-GH-DO-KARTY 5a: zmiany punktów tylko w Karcie pacjenta */
+      }
       const wasEditing = currentEditingId != null;
       loadTherapyPoints();
       /* P-GH-PROGRAM-EDYCJA */

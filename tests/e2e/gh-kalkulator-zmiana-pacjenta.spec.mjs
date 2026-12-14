@@ -1,4 +1,4 @@
-import { expect, test } from '@playwright/test';
+import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
@@ -241,47 +241,56 @@ test('K2 powłoka: wizyta A zapisana i zakończona → B w nowej wizycie ma wart
   expect(await zapisana(), 'zapis A bez zmian').toMatchObject({ program: WPIS_A.program, drug: WPIS_A.preparat, days: 37 });
 });
 
-test('K3 powłoka: oboje mają kurs GH → kalkulator B bez preparatu i dawki A; „Kontynuacja leczenia” u B nie tworzy punktu z wartościami A', async ({ page }) => {
-  test.setTimeout(240_000);
-  const { start, ids } = await powloka(page, { kursy: true });
-  await wpisAwPowloce(page, start, ids, { program: false }); // program A ustawia i blokuje monitor (kurs SNP)
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — „Kontynuacja leczenia” w monitorze nic nie zmienia. K3 sprawdza punkt
+// dodany tym przyciskiem u B, więc działa w trybie edycji DocPro (droga cofnięcia 5a do etapu 5b,
+// tests/support/gh-docpro-tryb.mjs). Przełącznik daje `test` z tests/support/test-czas.mjs, więc cały plik bierze go
+// stamtąd (zegar strony startuje ze wspólnej chwili 17.06.2026 — tego dnia są też pomiary fikstury). Pozostałe testy
+// nie zmieniają punktów w DocPro i zostają w trybie produkcyjnym.
+test.describe('„Kontynuacja leczenia” w monitorze DocPro (tryb edycji)', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-  await nowaWizyta(start, ids.b, MASA_B, '150');
-  const doc = await docproZMenu(page, ids.b, MASA_B, 'edit');
-  const widok = await widokB(doc);
-  expect.soft(widok.otwarte, 'karty modułów otwarte u B bez kliknięcia').toEqual([]);
-  expect.soft(widok.pamiec, 'wspólna pamięć karty przeglądarki (byId) nie niesie pól kalkulatora GH po wczytaniu B').toEqual({});
-  bezWartosciA(widok.pola, { program: false }); // program B ustawia monitor z kursu B
-  // Program kursu B (SGA) jest w karcie od jej otwarcia, z propozycją dla tego programu (P-GH-DAWKA-DOMYSLNA,
-  // 2026-12-01): 0,25/7 mg/kg/d × 41 kg = 1,46 mg → krok Omnitrope 10 mg 0,1 mg → 1,5 mg/d. Dotąd karta do otwarcia
-  // zakładki monitorowania pokazywała SNP i 1,0 mg/d.
-  expect(widok.pola.therProg, 'program kursu B od otwarcia karty').toBe('SGA');
-  expect(Number(widok.pola.therDailyDoseAbs), 'propozycja programu kursu SGA dla 41 kg od otwarcia karty').toBeCloseTo(1.5, 6);
+  test('K3 powłoka: oboje mają kurs GH → kalkulator B bez preparatu i dawki A; „Kontynuacja leczenia” u B nie tworzy punktu z wartościami A', async ({ page }) => {
+    test.setTimeout(240_000);
+    const { start, ids } = await powloka(page, { kursy: true });
+    await wpisAwPowloce(page, start, ids, { program: false }); // program A ustawia i blokuje monitor (kurs SNP)
 
-  // „Kontynuacja leczenia” bez dotykania kalkulatora: punkt bierze preparat i dawkę podawaną z kalkulatora.
-  await doc.locator('#ghTabMonBtn').click();
-  // Po otwarciu zakładki monitorowania monitor ustawia program kursu B (SGA) bez zdarzenia jeszcze raz; propozycja
-  // i notka zostają dla tego programu. Po części 1 P-GH-DAWKA-DOMYSLNA karta zostawała tu przy propozycji SNP
-  // (1,0 mg/d) pod programem SGA, a punkt dostawał 1,5 mg/d.
-  await expect.poll(async () => (await kalkulator(doc)).therProg, { timeout: 15_000 }).toBe('SGA');
-  const przedKlik = await kalkulator(doc);
-  expect(przedKlik.therDrug, 'preparat bez zmian po ustawieniu programu kursu').toBe(widok.pola.therDrug);
-  expect(Number(przedKlik.therDailyDoseAbs), 'propozycja programu kursu SGA dla 41 kg').toBeCloseTo(1.5, 6);
-  await expect(doc.locator('#therDoseNote'), 'notka dawki dla programu kursu').toContainText('dla programu SGA');
-  const punkty = () => doc.evaluate(() => (window.ghTherapyPoints || []).map(punkt => ({
-    id: punkt.id, type: punkt.type, weight: punkt.weight, drug: punkt.drug, doseAbs: punkt.doseAbs,
-  })));
-  const przed = await punkty();
-  expect(przed.map(punkt => punkt.id)).toEqual(['fikcyjny-b-start', 'fikcyjny-b-kont']);
-  await doc.locator('#btnGhContinue').click();
-  await expect.poll(async () => (await punkty()).length, { timeout: 15_000 }).toBe(przed.length + 1);
-  const nowy = (await punkty()).find(punkt => !przed.some(stary => stary.id === punkt.id));
-  expect(nowy).toMatchObject({ type: 'continue', weight: Number(MASA_B) });
-  expect.soft(nowy.drug, 'punkt „Kontynuacja leczenia” B nie ma preparatu wybranego dla A').not.toBe(WPIS_A.preparat);
-  expect.soft(nowy.doseAbs, 'punkt „Kontynuacja leczenia” B nie ma dawki podawanej wpisanej dla A')
-    .not.toBeCloseTo(Number(WPIS_A.dawkaPodawana), 6);
-  expect(nowy.drug, 'punkt bierze preparat pokazany w kalkulatorze B').toBe(przedKlik.therDrug);
-  expect(nowy.doseAbs, 'punkt bierze dawkę podawaną pokazaną w kalkulatorze B').toBeCloseTo(Number(przedKlik.therDailyDoseAbs), 6);
+    await nowaWizyta(start, ids.b, MASA_B, '150');
+    const doc = await docproZMenu(page, ids.b, MASA_B, 'edit');
+    const widok = await widokB(doc);
+    expect.soft(widok.otwarte, 'karty modułów otwarte u B bez kliknięcia').toEqual([]);
+    expect.soft(widok.pamiec, 'wspólna pamięć karty przeglądarki (byId) nie niesie pól kalkulatora GH po wczytaniu B').toEqual({});
+    bezWartosciA(widok.pola, { program: false }); // program B ustawia monitor z kursu B
+    // Program kursu B (SGA) jest w karcie od jej otwarcia, z propozycją dla tego programu (P-GH-DAWKA-DOMYSLNA,
+    // 2026-12-01): 0,25/7 mg/kg/d × 41 kg = 1,46 mg → krok Omnitrope 10 mg 0,1 mg → 1,5 mg/d. Dotąd karta do otwarcia
+    // zakładki monitorowania pokazywała SNP i 1,0 mg/d.
+    expect(widok.pola.therProg, 'program kursu B od otwarcia karty').toBe('SGA');
+    expect(Number(widok.pola.therDailyDoseAbs), 'propozycja programu kursu SGA dla 41 kg od otwarcia karty').toBeCloseTo(1.5, 6);
+
+    // „Kontynuacja leczenia” bez dotykania kalkulatora: punkt bierze preparat i dawkę podawaną z kalkulatora.
+    await doc.locator('#ghTabMonBtn').click();
+    // Po otwarciu zakładki monitorowania monitor ustawia program kursu B (SGA) bez zdarzenia jeszcze raz; propozycja
+    // i notka zostają dla tego programu. Po części 1 P-GH-DAWKA-DOMYSLNA karta zostawała tu przy propozycji SNP
+    // (1,0 mg/d) pod programem SGA, a punkt dostawał 1,5 mg/d.
+    await expect.poll(async () => (await kalkulator(doc)).therProg, { timeout: 15_000 }).toBe('SGA');
+    const przedKlik = await kalkulator(doc);
+    expect(przedKlik.therDrug, 'preparat bez zmian po ustawieniu programu kursu').toBe(widok.pola.therDrug);
+    expect(Number(przedKlik.therDailyDoseAbs), 'propozycja programu kursu SGA dla 41 kg').toBeCloseTo(1.5, 6);
+    await expect(doc.locator('#therDoseNote'), 'notka dawki dla programu kursu').toContainText('dla programu SGA');
+    const punkty = () => doc.evaluate(() => (window.ghTherapyPoints || []).map(punkt => ({
+      id: punkt.id, type: punkt.type, weight: punkt.weight, drug: punkt.drug, doseAbs: punkt.doseAbs,
+    })));
+    const przed = await punkty();
+    expect(przed.map(punkt => punkt.id)).toEqual(['fikcyjny-b-start', 'fikcyjny-b-kont']);
+    await doc.locator('#btnGhContinue').click();
+    await expect.poll(async () => (await punkty()).length, { timeout: 15_000 }).toBe(przed.length + 1);
+    const nowy = (await punkty()).find(punkt => !przed.some(stary => stary.id === punkt.id));
+    expect(nowy).toMatchObject({ type: 'continue', weight: Number(MASA_B) });
+    expect.soft(nowy.drug, 'punkt „Kontynuacja leczenia” B nie ma preparatu wybranego dla A').not.toBe(WPIS_A.preparat);
+    expect.soft(nowy.doseAbs, 'punkt „Kontynuacja leczenia” B nie ma dawki podawanej wpisanej dla A')
+      .not.toBeCloseTo(Number(WPIS_A.dawkaPodawana), 6);
+    expect(nowy.drug, 'punkt bierze preparat pokazany w kalkulatorze B').toBe(przedKlik.therDrug);
+    expect(nowy.doseAbs, 'punkt bierze dawkę podawaną pokazaną w kalkulatorze B').toBeCloseTo(Number(przedKlik.therDailyDoseAbs), 6);
+  });
 });
 
 test('K4 powłoka: B ma zapisaną wizytę z własnym obliczeniem GH → pola robocze kalkulatora B bez wartości A', async ({ page }) => {

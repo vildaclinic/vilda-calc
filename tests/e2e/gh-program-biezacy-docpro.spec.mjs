@@ -89,94 +89,103 @@ const ostatni = (page) => page.evaluate(() => {
   return { type: p.type, ageYears: p.ageYears, ageMonths: p.ageMonths, drug: p.drug, program: p.program };
 });
 
-test('GPB-1 I→G: „Program terapeutyczny” SNP (zablokowane), wiersz „Program terapeutyczny: SNP”, lista SNP z Genotropin 12 mg; Kontynuacja z karty, formularz wsteczny i wizyta w Terminarzu — SNP', async ({ page }) => {
-  test.setTimeout(150_000);
-  const bledy = [];
-  page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-  // Karta przed wczytaniem: program IGF-1 (lista: Increlex 40 mg) z ręczną datą kontroli — jak stan karty zapisany przy
-  // dawnym polu. Przeliczenie listy: dawka zalecana programu SNP 0,025 mg/kg/d na kroku wstrzykiwacza Genotropin 12 mg
-  // (0,6 mg/d przy 22,5 kg = 0,027 mg/kg/d; dotąd 0,08 mg/kg/d Increlexu), ręczna data kontroli zostaje.
-  await docPro(page, I_DO_G.ghTherapyPoints, { program: 'IGF-1', data: DATA });
-  expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  await expect(page.locator('#therDoseNote')).toContainText('zalecana dawka dla programu SNP');
-  expect(await dawkaIData(page)).toEqual({ dawka: '0.027', data: DATA, wydanie: true });
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — Włączenie, Kontynuacja, Wsteczny punkt, Edytuj i Usuń w monitorze oraz
+// „Dodaj wizytę kontrolną do Terminarza” w karcie GH nic nie zmieniają. Testy, które dodają, poprawiają albo usuwają
+// punkt w monitorze DocPro albo dodają z karty wizytę kontrolną (GPB-1–3, GPB-6–7, GPB-9–11), działają w trybie edycji
+// DocPro (droga cofnięcia 5a do etapu 5b, tests/support/gh-docpro-tryb.mjs). GPB-4, GPB-5 i GPB-8 tylko czytają pole
+// i wiersz programu, więc zostają w trybie produkcyjnym.
+test.describe('GPB-1–3 w trybie edycji DocPro: Kontynuacja z karty, formularz wsteczny, wizyta w Terminarzu, edycja punktu', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-  // Kontynuacja z karty terapii (bieżąca wizyta 8 l. 6 mies.) — program SNP, Genotropin 12 mg.
-  await page.click('#btnGhContinue');
-  await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(4);
-  await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
-  expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'SNP' });
-  expect((await karta(page)).program).toBe('SNP');
+  test('GPB-1 I→G: „Program terapeutyczny” SNP (zablokowane), wiersz „Program terapeutyczny: SNP”, lista SNP z Genotropin 12 mg; Kontynuacja z karty, formularz wsteczny i wizyta w Terminarzu — SNP', async ({ page }) => {
+    test.setTimeout(150_000);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    // Karta przed wczytaniem: program IGF-1 (lista: Increlex 40 mg) z ręczną datą kontroli — jak stan karty zapisany przy
+    // dawnym polu. Przeliczenie listy: dawka zalecana programu SNP 0,025 mg/kg/d na kroku wstrzykiwacza Genotropin 12 mg
+    // (0,6 mg/d przy 22,5 kg = 0,027 mg/kg/d; dotąd 0,08 mg/kg/d Increlexu), ręczna data kontroli zostaje.
+    await docPro(page, I_DO_G.ghTherapyPoints, { program: 'IGF-1', data: DATA });
+    expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    await expect(page.locator('#therDoseNote')).toContainText('zalecana dawka dla programu SNP');
+    expect(await dawkaIData(page)).toEqual({ dawka: '0.027', data: DATA, wydanie: true });
 
-  // Formularz wsteczny kopiuje pole: SNP i preparat karty.
-  await page.click('#btnGhRetro');
-  await expect(page.locator('#ghTherapyRetroContainer')).toBeVisible();
-  await expect(page.locator('#ghRetroProg')).toHaveValue('SNP');
-  await expect(page.locator('#ghRetroDrug')).toHaveValue('Genotropin 12 mg');
-  await page.evaluate(() => window.ghCancelRetroForm());
+    // Kontynuacja z karty terapii (bieżąca wizyta 8 l. 6 mies.) — program SNP, Genotropin 12 mg.
+    await page.click('#btnGhContinue');
+    await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(4);
+    await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
+    expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'SNP' });
+    expect((await karta(page)).program).toBe('SNP');
 
-  // Wizyta kontrolna w Terminarzu z karty (zapis przechwycony w stronie, bez sejfu).
-  await page.evaluate(() => {
-    window._vildaCurrentPatientId = 'pacjent-e2e-program';
-    window.__wpis = null;
-    window.VildaVault.savePatientNote = (p) => { window.__wpis = p; return Promise.resolve(); };
-    window.ghActivateTab('rec');
+    // Formularz wsteczny kopiuje pole: SNP i preparat karty.
+    await page.click('#btnGhRetro');
+    await expect(page.locator('#ghTherapyRetroContainer')).toBeVisible();
+    await expect(page.locator('#ghRetroProg')).toHaveValue('SNP');
+    await expect(page.locator('#ghRetroDrug')).toHaveValue('Genotropin 12 mg');
+    await page.evaluate(() => window.ghCancelRetroForm());
+
+    // Wizyta kontrolna w Terminarzu z karty (zapis przechwycony w stronie, bez sejfu).
+    await page.evaluate(() => {
+      window._vildaCurrentPatientId = 'pacjent-e2e-program';
+      window.__wpis = null;
+      window.VildaVault.savePatientNote = (p) => { window.__wpis = p; return Promise.resolve(); };
+      window.ghActivateTab('rec');
+    });
+    await page.click('#tzAdd90');
+    await expect(page.locator('#tzGhVisitOverlay')).toContainText(`program ${SNP}`);
+    await page.click('#tzGhConfirm');
+    await page.waitForFunction(() => Boolean(window.__wpis));
+    const wpis = await page.evaluate(() => window.__wpis);
+    expect(wpis.title).toBe('Leczenie rhGH');
+    expect(wpis.body).toContain(`Program: ${SNP}.`);
+    expect(wpis.body).toContain('Preparat: Genotropin 12 mg.');
+    expect(bledy).toEqual([]);
   });
-  await page.click('#tzAdd90');
-  await expect(page.locator('#tzGhVisitOverlay')).toContainText(`program ${SNP}`);
-  await page.click('#tzGhConfirm');
-  await page.waitForFunction(() => Boolean(window.__wpis));
-  const wpis = await page.evaluate(() => window.__wpis);
-  expect(wpis.title).toBe('Leczenie rhGH');
-  expect(wpis.body).toContain(`Program: ${SNP}.`);
-  expect(wpis.body).toContain('Preparat: Genotropin 12 mg.');
-  expect(bledy).toEqual([]);
-});
 
-test('GPB-2 G→I: „Program terapeutyczny” IGF-1, lista Increlex 40 mg, podpowiedź dawki IGF-1; Kontynuacja z karty — IGF-1 + Increlex; cały kurs IGF-1 — lista Increlex', async ({ page }) => {
-  test.setTimeout(150_000);
-  await docPro(page, G_DO_I.ghTherapyPoints, { wiek: [8, 0, 20.5, 118] });
-  expect(await karta(page)).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: ['Increlex 40 mg'], lek: 'Increlex 40 mg' });
-  await expect(page.locator('#therDoseNote')).toContainText('IGF‑1 (mekasermina)');
-  // Dawka zalecana karty dla IGF-1 (dotąd 0,027 mg/kg/d Omnitrope 10 mg przy liście rhGH).
-  expect((await dawkaIData(page)).dawka).toBe('0.08');
-  await page.click('#btnGhContinue');
-  await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(3);
-  expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 0, drug: 'Increlex 40 mg', program: 'IGF-1' });
+  test('GPB-2 G→I: „Program terapeutyczny” IGF-1, lista Increlex 40 mg, podpowiedź dawki IGF-1; Kontynuacja z karty — IGF-1 + Increlex; cały kurs IGF-1 — lista Increlex', async ({ page }) => {
+    test.setTimeout(150_000);
+    await docPro(page, G_DO_I.ghTherapyPoints, { wiek: [8, 0, 20.5, 118] });
+    expect(await karta(page)).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: ['Increlex 40 mg'], lek: 'Increlex 40 mg' });
+    await expect(page.locator('#therDoseNote')).toContainText('IGF‑1 (mekasermina)');
+    // Dawka zalecana karty dla IGF-1 (dotąd 0,027 mg/kg/d Omnitrope 10 mg przy liście rhGH).
+    expect((await dawkaIData(page)).dawka).toBe('0.08');
+    await page.click('#btnGhContinue');
+    await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(3);
+    expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 0, drug: 'Increlex 40 mg', program: 'IGF-1' });
 
-  // Cały kurs Increlex (IGF-1) po wczytaniu przy karcie z listą rhGH: lista idzie za polem.
-  await page.evaluate((lista) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', lista, { force: true });
-    window.refreshGHTherapyMonitor();
-  }, INC_PACJENT.ghTherapyPoints);
-  await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn')).toHaveCount(2);
-  expect(await karta(page)).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: ['Increlex 40 mg'], lek: 'Increlex 40 mg' });
-});
-
-test('GPB-3 I→G, edycja Włączenia Increlex: pole IGF-1 podczas edycji, po zapisie edycji — SNP; Włączenie dalej IGF-1', async ({ page }) => {
-  test.setTimeout(150_000);
-  await docPro(page, I_DO_G.ghTherapyPoints, { program: 'IGF-1' });
-  await page.click('.edit-gh-pt-btn[data-id="ig-s"]');
-  await page.evaluate(() => {
-    const o = document.getElementById('ghEditOverlay');
-    const b = o && Array.from(o.querySelectorAll('button')).find((x) => x.textContent === 'Rozumiem');
-    if (b) b.click();
+    // Cały kurs Increlex (IGF-1) po wczytaniu przy karcie z listą rhGH: lista idzie za polem.
+    await page.evaluate((lista) => {
+      window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', lista, { force: true });
+      window.refreshGHTherapyMonitor();
+    }, INC_PACJENT.ghTherapyPoints);
+    await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn')).toHaveCount(2);
+    expect(await karta(page)).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: ['Increlex 40 mg'], lek: 'Increlex 40 mg' });
   });
-  await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
-  await expect(page.locator('#therProg')).toHaveValue('IGF-1');
-  await expect(page.locator('#therProg')).toBeDisabled();
-  await expect(page.locator('#ghTherapyTbody tr.gh-program-row')).toHaveText('Program terapeutyczny: SNP');
-  // Preparaty programu w formularzu edycji (lista monitora) = lista karty dla tego programu (gh_igf_therapy.js).
-  const lekiEdycji = () => page.evaluate(() => [...document.getElementById('ghEditDrug').options].map((o) => o.value));
-  expect(await lekiEdycji()).toEqual(['Increlex 40 mg']);
-  await page.click('#btnGhStart'); // zapis edycji bez zmian
-  await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
-  await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
-  expect(await page.evaluate(() => window.ghTherapyPoints.find((p) => p.id === 'ig-s'))).toMatchObject({ type: 'start', drug: 'Increlex 40 mg', program: 'IGF-1' });
-  expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  await page.click('.edit-gh-pt-btn[data-id="ig-c2"]');
-  await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
-  expect(await lekiEdycji()).toEqual(LEKI_RHGH);
+
+  test('GPB-3 I→G, edycja Włączenia Increlex: pole IGF-1 podczas edycji, po zapisie edycji — SNP; Włączenie dalej IGF-1', async ({ page }) => {
+    test.setTimeout(150_000);
+    await docPro(page, I_DO_G.ghTherapyPoints, { program: 'IGF-1' });
+    await page.click('.edit-gh-pt-btn[data-id="ig-s"]');
+    await page.evaluate(() => {
+      const o = document.getElementById('ghEditOverlay');
+      const b = o && Array.from(o.querySelectorAll('button')).find((x) => x.textContent === 'Rozumiem');
+      if (b) b.click();
+    });
+    await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
+    await expect(page.locator('#therProg')).toHaveValue('IGF-1');
+    await expect(page.locator('#therProg')).toBeDisabled();
+    await expect(page.locator('#ghTherapyTbody tr.gh-program-row')).toHaveText('Program terapeutyczny: SNP');
+    // Preparaty programu w formularzu edycji (lista monitora) = lista karty dla tego programu (gh_igf_therapy.js).
+    const lekiEdycji = () => page.evaluate(() => [...document.getElementById('ghEditDrug').options].map((o) => o.value));
+    expect(await lekiEdycji()).toEqual(['Increlex 40 mg']);
+    await page.click('#btnGhStart'); // zapis edycji bez zmian
+    await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
+    await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
+    expect(await page.evaluate(() => window.ghTherapyPoints.find((p) => p.id === 'ig-s'))).toMatchObject({ type: 'start', drug: 'Increlex 40 mg', program: 'IGF-1' });
+    expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    await page.click('.edit-gh-pt-btn[data-id="ig-c2"]');
+    await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
+    expect(await lekiEdycji()).toEqual(LEKI_RHGH);
+  });
 });
 
 test('GPB-4 bez zmian: cały kurs SNP, cały kurs IGF-1 i wznowienie (kurs 1 Increlex, kurs 2 Genotropin) — pole i wiersz jak dotąd', async ({ page }) => {
@@ -252,44 +261,49 @@ const PK = (id, type, lata, mies, drug, program) => ({
 const S1 = [PK('s1-w', 'start', 7, 0, 'Increlex 40 mg', 'IGF-1'), PK('s1-k1', 'continue', 7, 6, 'Genotropin 12 mg', 'IGF-1'),
   PK('s1-k2', 'continue', 8, 0, 'Genotropin 12 mg', 'IGF-1')];
 
-test('GPB-6 S1 Genotropin z programem IGF-1, karta na Genotropin 12 mg: pole IGF-1, karta (preparat, lista, dawka, data kontroli) bez zmian; Kontynuacja z karty — Genotropin', async ({ page }) => {
-  test.setTimeout(150_000);
-  await docPro(page, S1, { program: 'SNP', lek: 'Genotropin 12 mg', data: DATA });
-  expect(await karta(page)).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  const przed = await dawkaIData(page);
-  expect(przed.data).toBe(DATA);
-  await page.evaluate(() => window.refreshGHTherapyMonitor());
-  expect(await dawkaIData(page)).toEqual(przed);
-  await page.click('#btnGhContinue');
-  await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(4);
-  expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'IGF-1' });
-  expect((await karta(page)).lek).toBe('Genotropin 12 mg');
-});
+// 5a (E5 3–4): Kontynuacja z karty i edycja punktu w monitorze — tryb edycji DocPro (opis nad GPB-1–3).
+test.describe('GPB-6–7 w trybie edycji DocPro: Kontynuacja z karty i edycja punktu', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-// GPB-7 — zmienione oczekiwanie od P-GH-PROGRAM-EDYCJA (pytanie 17): edycja zapisuje program punktu (SNP), więc nie tworzy
-// już stanu „Genotropin z programem IGF-1”; pole wraca do SNP, Kontynuacja z karty — SNP (dotąd IGF-1 w punkcie, polu
-// i w następnej Kontynuacji). Karta i data kontroli bez zmian — jak dotąd.
-test('GPB-7 S2 I→G, karta na Genotropin 12 mg: edycja ostatniej Kontynuacji zapisana bez zmian — od P-GH-PROGRAM-EDYCJA program SNP (dotąd IGF-1); karta i data kontroli bez zmian; Kontynuacja z karty — Genotropin, SNP', async ({ page }) => {
-  test.setTimeout(150_000);
-  await docPro(page, I_DO_G.ghTherapyPoints, { program: 'SNP', lek: 'Genotropin 12 mg', data: DATA });
-  expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  const przed = await dawkaIData(page);
-  await page.click('.edit-gh-pt-btn[data-id="ig-c2"]');
-  await page.evaluate(() => {
-    const o = document.getElementById('ghEditOverlay');
-    const b = o && Array.from(o.querySelectorAll('button')).find((x) => x.textContent === 'Rozumiem');
-    if (b) b.click();
+  test('GPB-6 S1 Genotropin z programem IGF-1, karta na Genotropin 12 mg: pole IGF-1, karta (preparat, lista, dawka, data kontroli) bez zmian; Kontynuacja z karty — Genotropin', async ({ page }) => {
+    test.setTimeout(150_000);
+    await docPro(page, S1, { program: 'SNP', lek: 'Genotropin 12 mg', data: DATA });
+    expect(await karta(page)).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    const przed = await dawkaIData(page);
+    expect(przed.data).toBe(DATA);
+    await page.evaluate(() => window.refreshGHTherapyMonitor());
+    expect(await dawkaIData(page)).toEqual(przed);
+    await page.click('#btnGhContinue');
+    await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(4);
+    expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'IGF-1' });
+    expect((await karta(page)).lek).toBe('Genotropin 12 mg');
   });
-  await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
-  await expect(page.locator('#therProg')).toHaveValue('SNP');
-  await page.click('#btnGhContinue'); // zapis edycji bez zmian
-  await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
-  expect(await page.evaluate(() => window.ghTherapyPoints.find((p) => p.id === 'ig-c2'))).toMatchObject({ drug: 'Genotropin 12 mg', program: 'SNP' });
-  expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  expect((await dawkaIData(page)).data).toBe(przed.data);
-  await page.click('#btnGhContinue');
-  await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(4);
-  expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'SNP' });
+
+  // GPB-7 — zmienione oczekiwanie od P-GH-PROGRAM-EDYCJA (pytanie 17): edycja zapisuje program punktu (SNP), więc nie tworzy
+  // już stanu „Genotropin z programem IGF-1”; pole wraca do SNP, Kontynuacja z karty — SNP (dotąd IGF-1 w punkcie, polu
+  // i w następnej Kontynuacji). Karta i data kontroli bez zmian — jak dotąd.
+  test('GPB-7 S2 I→G, karta na Genotropin 12 mg: edycja ostatniej Kontynuacji zapisana bez zmian — od P-GH-PROGRAM-EDYCJA program SNP (dotąd IGF-1); karta i data kontroli bez zmian; Kontynuacja z karty — Genotropin, SNP', async ({ page }) => {
+    test.setTimeout(150_000);
+    await docPro(page, I_DO_G.ghTherapyPoints, { program: 'SNP', lek: 'Genotropin 12 mg', data: DATA });
+    expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    const przed = await dawkaIData(page);
+    await page.click('.edit-gh-pt-btn[data-id="ig-c2"]');
+    await page.evaluate(() => {
+      const o = document.getElementById('ghEditOverlay');
+      const b = o && Array.from(o.querySelectorAll('button')).find((x) => x.textContent === 'Rozumiem');
+      if (b) b.click();
+    });
+    await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
+    await expect(page.locator('#therProg')).toHaveValue('SNP');
+    await page.click('#btnGhContinue'); // zapis edycji bez zmian
+    await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
+    expect(await page.evaluate(() => window.ghTherapyPoints.find((p) => p.id === 'ig-c2'))).toMatchObject({ drug: 'Genotropin 12 mg', program: 'SNP' });
+    expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    expect((await dawkaIData(page)).data).toBe(przed.data);
+    await page.click('#btnGhContinue');
+    await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(4);
+    expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'SNP' });
+  });
 });
 
 test('GPB-8 G→I z sejfu: wczytanie przy karcie z listą rhGH — IGF-1, Increlex 40 mg, 0,08 mg/kg/d; stan zapisu pacjenta „zapisano” (zdarzenia karty nie są zmianą danych pacjenta)', async ({ page }) => {
@@ -341,103 +355,108 @@ const formularzEdycji = (page) => page.evaluate(() => ({
 }));
 const punkt = (page, id) => page.evaluate((x) => window.ghTherapyPoints.find((p) => p.id === x), id);
 
-test('GPB-9 I→G, edycja Kontynuacji Genotropin 7;6 bez zmian: pole SNP podczas edycji (dotąd IGF-1), zapis z SNP, karta — SNP i Genotropin 12 mg; usunięcie edytowanego punktu kończy edycję, pole SNP, Kontynuacja z karty SNP', async ({ page }) => {
-  test.setTimeout(150_000);
-  const bledy = [];
-  page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-  await docPro(page, I_DO_G.ghTherapyPoints, { program: 'IGF-1' });
-  const oryginal = await punkt(page, 'ig-c1');
-  await edytuj(page, 'ig-c1');
-  expect(await formularzEdycji(page)).toEqual({ program: 'SNP', zablokowane: true, leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  await page.click('#btnGhContinue'); // zapis edycji bez zmian
-  await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
-  await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
-  // Punkt jak przed edycją: program SNP (dotąd IGF-1); dawka podawana z formularza wraca jako doseAbs, a dose = doseAbs
-  // / masa (zapis edycji jak dotąd).
-  const zapisany = await punkt(page, 'ig-c1');
-  expect(zapisany).toMatchObject({ ...oryginal, program: 'SNP', dose: zapisany.dose, doseAbs: zapisany.doseAbs });
-  expect(zapisany.doseAbs).toBeCloseTo(oryginal.doseAbs, 9);
-  expect(zapisany.dose).toBeCloseTo(oryginal.doseAbs / oryginal.weight, 9);
-  expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+// 5a (E5 3–4): edycja i usuwanie punktów w monitorze, formularz wsteczny — tryb edycji DocPro (opis nad GPB-1–3).
+test.describe('GPB-9–11 w trybie edycji DocPro: edycja i usuwanie punktu, formularz wsteczny w trakcie edycji', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-  // Koniec edycji bez zapisu: usunięcie edytowanego punktu (przycisk „Usuń” w wierszu i w nakładce).
-  await edytuj(page, 'ig-c2');
-  await expect(page.locator('#therProg')).toHaveValue('SNP');
-  await page.click('.delete-gh-pt-btn[data-id="ig-c2"]');
-  await page.evaluate(() => {
-    const b = Array.from(document.querySelectorAll('#ghDeleteOverlay button')).find((x) => x.textContent === 'Usuń');
-    b.click();
+  test('GPB-9 I→G, edycja Kontynuacji Genotropin 7;6 bez zmian: pole SNP podczas edycji (dotąd IGF-1), zapis z SNP, karta — SNP i Genotropin 12 mg; usunięcie edytowanego punktu kończy edycję, pole SNP, Kontynuacja z karty SNP', async ({ page }) => {
+    test.setTimeout(150_000);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await docPro(page, I_DO_G.ghTherapyPoints, { program: 'IGF-1' });
+    const oryginal = await punkt(page, 'ig-c1');
+    await edytuj(page, 'ig-c1');
+    expect(await formularzEdycji(page)).toEqual({ program: 'SNP', zablokowane: true, leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    await page.click('#btnGhContinue'); // zapis edycji bez zmian
+    await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
+    await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
+    // Punkt jak przed edycją: program SNP (dotąd IGF-1); dawka podawana z formularza wraca jako doseAbs, a dose = doseAbs
+    // / masa (zapis edycji jak dotąd).
+    const zapisany = await punkt(page, 'ig-c1');
+    expect(zapisany).toMatchObject({ ...oryginal, program: 'SNP', dose: zapisany.dose, doseAbs: zapisany.doseAbs });
+    expect(zapisany.doseAbs).toBeCloseTo(oryginal.doseAbs, 9);
+    expect(zapisany.dose).toBeCloseTo(oryginal.doseAbs / oryginal.weight, 9);
+    expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+
+    // Koniec edycji bez zapisu: usunięcie edytowanego punktu (przycisk „Usuń” w wierszu i w nakładce).
+    await edytuj(page, 'ig-c2');
+    await expect(page.locator('#therProg')).toHaveValue('SNP');
+    await page.click('.delete-gh-pt-btn[data-id="ig-c2"]');
+    await page.evaluate(() => {
+      const b = Array.from(document.querySelectorAll('#ghDeleteOverlay button')).find((x) => x.textContent === 'Usuń');
+      b.click();
+    });
+    await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.map((p) => p.id))).toEqual(['ig-s', 'ig-c1']);
+    await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
+    expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    await page.click('#btnGhContinue');
+    await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(3);
+    expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'SNP' });
+    expect(bledy).toEqual([]);
   });
-  await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.map((p) => p.id))).toEqual(['ig-s', 'ig-c1']);
-  await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
-  expect(await karta(page)).toEqual({ program: 'SNP', zablokowane: true, wiersz: 'Program terapeutyczny: SNP', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  await page.click('#btnGhContinue');
-  await expect.poll(() => page.evaluate(() => window.ghTherapyPoints.length)).toBe(3);
-  expect(await ostatni(page)).toEqual({ type: 'continue', ageYears: 8, ageMonths: 6, drug: 'Genotropin 12 mg', program: 'SNP' });
-  expect(bledy).toEqual([]);
-});
 
-// Punkt bez programu i punkt niespójny (fikcyjne zapisy w starym kształcie).
-const BEZ_PROGRAMU = [I_DO_G.ghTherapyPoints[0], I_DO_G.ghTherapyPoints[1], { ...I_DO_G.ghTherapyPoints[2], program: null }];
+  // Punkt bez programu i punkt niespójny (fikcyjne zapisy w starym kształcie).
+  const BEZ_PROGRAMU = [I_DO_G.ghTherapyPoints[0], I_DO_G.ghTherapyPoints[1], { ...I_DO_G.ghTherapyPoints[2], program: null }];
 
-test('GPB-10 punkt bez programu (ostatnia Kontynuacja Genotropin po I→G): pole SNP — program bieżący kursu z chwili punktu, wszystkie preparaty z Genotropin 12 mg, zapis SNP (dotąd IGF-1); punkt niespójny (Genotropin z programem IGF-1) — pole IGF-1, bez cichej poprawki, zapis bez zmian odmawia jak dotąd, karta bez zmian', async ({ page }) => {
-  test.setTimeout(150_000);
-  await docPro(page, BEZ_PROGRAMU, { program: 'SNP', lek: 'Genotropin 12 mg' });
-  await edytuj(page, 'ig-c2');
-  expect(await formularzEdycji(page)).toEqual({ program: 'SNP', zablokowane: true, leki: [...LEKI_RHGH, 'Increlex 40 mg'], lek: 'Genotropin 12 mg' });
-  await page.click('#btnGhContinue');
-  await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
-  expect(await punkt(page, 'ig-c2')).toMatchObject({ drug: 'Genotropin 12 mg', program: 'SNP' });
+  test('GPB-10 punkt bez programu (ostatnia Kontynuacja Genotropin po I→G): pole SNP — program bieżący kursu z chwili punktu, wszystkie preparaty z Genotropin 12 mg, zapis SNP (dotąd IGF-1); punkt niespójny (Genotropin z programem IGF-1) — pole IGF-1, bez cichej poprawki, zapis bez zmian odmawia jak dotąd, karta bez zmian', async ({ page }) => {
+    test.setTimeout(150_000);
+    await docPro(page, BEZ_PROGRAMU, { program: 'SNP', lek: 'Genotropin 12 mg' });
+    await edytuj(page, 'ig-c2');
+    expect(await formularzEdycji(page)).toEqual({ program: 'SNP', zablokowane: true, leki: [...LEKI_RHGH, 'Increlex 40 mg'], lek: 'Genotropin 12 mg' });
+    await page.click('#btnGhContinue');
+    await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
+    expect(await punkt(page, 'ig-c2')).toMatchObject({ drug: 'Genotropin 12 mg', program: 'SNP' });
 
-  // Punkt niespójny: lista preparatów edycji programu IGF-1 (Increlex 40 mg) nie ma Genotropinu — preparat pusty, zapis
-  // odmawia komunikatem (jak dotąd); punkt, karta i lista bez zmian.
-  await page.evaluate((lista) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', lista, { force: true });
-    window.refreshGHTherapyMonitor();
-  }, S1);
-  await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn')).toHaveCount(3);
-  const przedEdycja = await karta(page);
-  expect(przedEdycja).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
-  await edytuj(page, 's1-k2');
-  expect(await formularzEdycji(page)).toEqual({ program: 'IGF-1', zablokowane: true, leki: ['Increlex 40 mg'], lek: '' });
-  await page.click('#btnGhContinue');
-  await expect(page.locator('#ghInfoOverlay')).toContainText('Wybierz program i preparat');
-  expect(await page.evaluate(() => window.ghTherapyPoints)).toEqual(S1);
-  expect((await karta(page)).lek).toBe('Genotropin 12 mg');
-});
+    // Punkt niespójny: lista preparatów edycji programu IGF-1 (Increlex 40 mg) nie ma Genotropinu — preparat pusty, zapis
+    // odmawia komunikatem (jak dotąd); punkt, karta i lista bez zmian.
+    await page.evaluate((lista) => {
+      window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', lista, { force: true });
+      window.refreshGHTherapyMonitor();
+    }, S1);
+    await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn')).toHaveCount(3);
+    const przedEdycja = await karta(page);
+    expect(przedEdycja).toEqual({ program: 'IGF-1', zablokowane: true, wiersz: 'Program terapeutyczny: IGF-1', leki: LEKI_RHGH, lek: 'Genotropin 12 mg' });
+    await edytuj(page, 's1-k2');
+    expect(await formularzEdycji(page)).toEqual({ program: 'IGF-1', zablokowane: true, leki: ['Increlex 40 mg'], lek: '' });
+    await page.click('#btnGhContinue');
+    await expect(page.locator('#ghInfoOverlay')).toContainText('Wybierz program i preparat');
+    expect(await page.evaluate(() => window.ghTherapyPoints)).toEqual(S1);
+    expect((await karta(page)).lek).toBe('Genotropin 12 mg');
+  });
 
-test('GPB-11 punkt bez programu po I→G: wybór Increlex 40 mg w formularzu edycji — pole od razu IGF-1, zapis Increlex 40 mg + IGF-1 (przed przeglądem: SNP); formularz wsteczny otwarty w trakcie edycji Włączenia Increlex — program i lek bieżący (SNP, Genotropin 12 mg; dotąd IGF-1, Increlex 40 mg)', async ({ page }) => {
-  test.setTimeout(150_000);
-  const bledy = [];
-  page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-  await docPro(page, BEZ_PROGRAMU, { program: 'SNP', lek: 'Genotropin 12 mg' });
-  await edytuj(page, 'ig-c2');
-  await expect(page.locator('#therProg')).toHaveValue('SNP');
-  await page.selectOption('#ghEditDrug', 'Increlex 40 mg');
-  await expect(page.locator('#therProg')).toHaveValue('IGF-1');
-  await expect(page.locator('#therProg')).toBeDisabled();
-  await page.selectOption('#ghEditDrug', 'Genotropin 12 mg');
-  await expect(page.locator('#therProg')).toHaveValue('SNP');
-  await page.selectOption('#ghEditDrug', 'Increlex 40 mg');
-  await page.fill('#ghEditDose', '0.8');
-  await page.click('#btnGhContinue');
-  await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
-  await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
-  expect(await punkt(page, 'ig-c2')).toMatchObject({ drug: 'Increlex 40 mg', program: 'IGF-1' });
+  test('GPB-11 punkt bez programu po I→G: wybór Increlex 40 mg w formularzu edycji — pole od razu IGF-1, zapis Increlex 40 mg + IGF-1 (przed przeglądem: SNP); formularz wsteczny otwarty w trakcie edycji Włączenia Increlex — program i lek bieżący (SNP, Genotropin 12 mg; dotąd IGF-1, Increlex 40 mg)', async ({ page }) => {
+    test.setTimeout(150_000);
+    const bledy = [];
+    page.on('pageerror', (e) => bledy.push(String(e && e.message)));
+    await docPro(page, BEZ_PROGRAMU, { program: 'SNP', lek: 'Genotropin 12 mg' });
+    await edytuj(page, 'ig-c2');
+    await expect(page.locator('#therProg')).toHaveValue('SNP');
+    await page.selectOption('#ghEditDrug', 'Increlex 40 mg');
+    await expect(page.locator('#therProg')).toHaveValue('IGF-1');
+    await expect(page.locator('#therProg')).toBeDisabled();
+    await page.selectOption('#ghEditDrug', 'Genotropin 12 mg');
+    await expect(page.locator('#therProg')).toHaveValue('SNP');
+    await page.selectOption('#ghEditDrug', 'Increlex 40 mg');
+    await page.fill('#ghEditDose', '0.8');
+    await page.click('#btnGhContinue');
+    await expect(page.locator('#ghTherapyEditContainer')).toBeHidden();
+    await expect(page.locator('#ghInfoOverlay')).toHaveCount(0);
+    expect(await punkt(page, 'ig-c2')).toMatchObject({ drug: 'Increlex 40 mg', program: 'IGF-1' });
 
-  // Formularz wsteczny otwarty w trakcie edycji Włączenia Increlex: nowy punkt — program i lek bieżący kursu.
-  await page.evaluate((lista) => {
-    window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', lista, { force: true });
-    window.refreshGHTherapyMonitor();
-  }, I_DO_G.ghTherapyPoints);
-  await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn')).toHaveCount(3);
-  await edytuj(page, 'ig-s');
-  await expect(page.locator('#therProg')).toHaveValue('IGF-1');
-  await page.click('#btnGhRetro');
-  await expect(page.locator('#ghTherapyRetroContainer')).toBeVisible();
-  await expect(page.locator('#ghRetroProg')).toHaveValue('SNP');
-  await expect(page.locator('#ghRetroDrug')).toHaveValue('Genotropin 12 mg');
-  await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
-  await expect(page.locator('#therProg')).toHaveValue('IGF-1');
-  expect(bledy).toEqual([]);
+    // Formularz wsteczny otwarty w trakcie edycji Włączenia Increlex: nowy punkt — program i lek bieżący kursu.
+    await page.evaluate((lista) => {
+      window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', lista, { force: true });
+      window.refreshGHTherapyMonitor();
+    }, I_DO_G.ghTherapyPoints);
+    await expect(page.locator('#ghTherapyTbody .edit-gh-pt-btn')).toHaveCount(3);
+    await edytuj(page, 'ig-s');
+    await expect(page.locator('#therProg')).toHaveValue('IGF-1');
+    await page.click('#btnGhRetro');
+    await expect(page.locator('#ghTherapyRetroContainer')).toBeVisible();
+    await expect(page.locator('#ghRetroProg')).toHaveValue('SNP');
+    await expect(page.locator('#ghRetroDrug')).toHaveValue('Genotropin 12 mg');
+    await expect(page.locator('#ghTherapyEditContainer')).toBeVisible();
+    await expect(page.locator('#therProg')).toHaveValue('IGF-1');
+    expect(bledy).toEqual([]);
+  });
 });

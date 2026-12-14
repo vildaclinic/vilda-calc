@@ -53,6 +53,8 @@ function nativePanelArguments(requested = false, withTreatment = true) {
     Kg_grupa: () => withTreatment ? { el: expected.gh } : null, Kl_kolejnosc: nodes => nodes,
     Kr_sekcja: () => ({ el: expected.diagnoses }),
     Ko_zapomnij() {}, Kg_zapomnij() {}, Kg_zapiszKontekst() {}, // P-GH-WSKAZNIKI 4c-3: kontekst karty GH Gabinetu
+    // P-GH-DO-KARTY-5A, 5A18 4: skok z notatki, gdy karty GH nie ma — tylko w Karcie bez Gabinetu.
+    Kg_skokBezKarty: (tresc, zakladka, punkty) => ({ skokBezKarty: true, tresc, zakladka, punkty }),
     O: node('native patient heading'), s: { ghTherapyPoints: [], timestampISO: '2026-11-19T12:00:00Z' },
     S: {}, y: {}, h: {}, t: 'fictional-diary-patient', GdNotatki: [], m: {},
     Ob_dz: (...args) => { diaryArguments = args; return withTreatment ? expected.diary : null; },
@@ -154,6 +156,14 @@ describe('home patient B1: native obesity diary presentation boundary', () => {
     expect(Array.from(empty.panels)).toEqual([]); expect(Array.from(empty.summaryPanels)).toEqual([]);
     const diagnosesOnly = nativePanelArguments(false, false);
     expect(diagnosesOnly.context.KlL.tresc.children).toEqual([diagnosesOnly.expected.diagnoses]);
+    // 5A18 4: skok z notatki bez karty GH — Gabinet bez zmian (null), Karta bez Gabinetu dostaje
+    // skok na górę zakładki „Leczenie” z tą samą treścią, zakładką i listą punktów rekordu.
+    expect(result.context.KlL.pokazPunktGh).toBeNull();
+    for (const card of [plain, diagnosesOnly.context]) {
+      expect(card.KlL.pokazPunktGh).toEqual({ skokBezKarty: true, tresc: card.KlL.tresc,
+        zakladka: card.KlL.zakladka, punkty: card.s.ghTherapyPoints });
+      expect(card.KlL.pokazPunktGh.tresc).toBe(card.KlL.tresc);
+    }
   });
 
   it.each([

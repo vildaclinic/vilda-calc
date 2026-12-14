@@ -107,45 +107,55 @@ function environment({ embedded = false, monitor = false, inlineGrowth = false, 
   const prepare = vi.fn((kind, payload, caller) => { order.push(['prepare', kind]); state.caller = caller; state.payload = payload; return pending.promise; });
   win.VildaUiIntents = { version: 1, captureCallerScope: scope, prepare };
   const report = vi.fn(message => order.push(['error', message]));
+  const openCard = vi.fn((...args) => order.push(['card', ...args]));
   const context = vm.createContext({ i: win, Date: { now: () => state.now },
-    remSearchDropReturn: vi.fn(() => order.push(['drop-return'])), $t: vi.fn(() => order.push(['close-card'])), pi: report });
+    remSearchDropReturn: vi.fn(() => order.push(['drop-return'])), $t: vi.fn(() => order.push(['close-card'])), pi: report, se: openCard });
   vm.runInContext(ghProducer + '\n' + pendingProducer + '\n' + boundaryFunctions, context);
   const receipt = { current: vi.fn(() => state.receipt && state.caller.isCurrent()), discardExact: vi.fn(() => true) };
   return { win, document, store, values, nativeTransport, context, order, state, scope, prepare, pending, receipt, report,
-    navigate, assign, toggle, growth,
+    navigate, assign, toggle, growth, openCard,
     run: kind => kind === 'gh' ? context.Gr(TARGET, 'fictional point / Ć') : context.gt(TARGET) };
 }
 
 describe('native Auth ciphertext handoff producers', () => {
-  it('awaits the GH commit, retaining the original action time, exact imported IDs and native shell navigation', async () => {
-    const e = environment({ embedded: true }); const saving = e.run('gh');
-    expect(e.order).toEqual([['drop-return'], ['prepare', 'gh-jump']]);
-    expect(e.prepare).toHaveBeenCalledWith('gh-jump', { patientId: TARGET, ghPointId: 'fictional point / Ć', ts: 123456789 }, e.state.caller);
-    expect(e.navigate).not.toHaveBeenCalled(); expect(e.store.setItem).not.toHaveBeenCalled();
-    e.state.now += 59000; e.pending.resolve(e.receipt); await saving;
-    expect(e.state.payload.ts).toBe(123456789);
-    expect(e.navigate).toHaveBeenCalledExactlyOnceWith('docpro', true);
-    expect(e.win.location.href).toBe('https://fictional.invalid/terminarz.html');
-    expect(e.state.caller.dispose).toHaveBeenCalledOnce(); expect(e.report).not.toHaveBeenCalled();
-    expect(e.receipt.discardExact).not.toHaveBeenCalled();
+  // P-GH-DO-KARTY 5a (decyzja E5 9, 2026-12-13): skok do punktu GH z Notatek i Terminarza nie jest już przekazaniem
+  // do DocPro. Gr prosi moduł leczenia tej ramki i ramek powłoki o punkt (wywołanie w pamięci, to samo pochodzenie)
+  // i otwiera Kartę pacjenta na „Punktach leczenia” — synchronicznie, bez zaszyfrowanego zamiaru „gh-jump”, bez zapisu
+  // w sessionStorage i bez nawigacji dokumentu. Zamiar „gh-jump” zostaje dla skoku do leczenia otyłości w DocPro.
+  it.each([true, false])('opens the patient card on the treatment points synchronously, without any GH handoff (embedded=%s)', embedded => {
+    const e = environment({ embedded, monitor: !embedded });
+    expect(e.context.Gr(TARGET, 'fictional point / Ć')).toBeUndefined();
+    expect(e.order).toEqual([['drop-return'], ['card', TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 'fictional point / Ć' }]]);
+    expect(e.scope).not.toHaveBeenCalled(); expect(e.prepare).not.toHaveBeenCalled();
+    expect(e.store.setItem).not.toHaveBeenCalled(); expect(e.values.has(GH)).toBe(false);
+    expect(e.navigate).not.toHaveBeenCalled(); expect(e.assign).not.toHaveBeenCalled();
+    expect(e.win.location.href).toBe('https://fictional.invalid/terminarz.html'); expect(e.win.location.hash).toBe('');
+    expect(e.report).not.toHaveBeenCalled();
   });
 
-  it('keeps the native standalone monitor hash and repeated-point hashchange path', async () => {
-    const e = environment({ monitor: true }); e.win.location.hash = '#/docpro';
-    const dispatched = vi.spyOn(e.win, 'dispatchEvent');
-    const saving = e.run('gh'); expect(dispatched).not.toHaveBeenCalled();
-    e.pending.resolve(e.receipt); await saving;
-    expect(e.win.location.hash).toBe('#/docpro');
-    expect(dispatched).toHaveBeenCalledOnce(); expect(dispatched.mock.calls[0][0].type).toBe('hashchange');
-    expect(e.assign).not.toHaveBeenCalled(); expect(e.win.location.href).not.toBe('docpro.html');
+  it('asks the treatment module of this frame and of every shell frame for the point, tolerating failing frames', () => {
+    const e = environment({ embedded: true });
+    const calls = [];
+    const api = name => ({ showGhPoint: vi.fn((...args) => { calls.push([name, ...args]); return true; }) });
+    const failing = { showGhPoint: vi.fn(() => { throw Error('Fictional frame failure'); }) };
+    const blocked = {};
+    Object.defineProperty(blocked, 'VildaPatientTreatment', { get() { throw Error('Fictional cross-origin frame'); } });
+    // Ramka źródłowa jest też jedną z ramek powłoki — dostaje prośbę raz.
+    const top = { VildaPatientTreatment: api('top'), frames: [blocked, e.win, { VildaPatientTreatment: failing }, { VildaPatientTreatment: api('frame') }, {}] };
+    e.win.top = top; e.win.VildaPatientTreatment = api('self');
+    e.context.Gr(TARGET, 42);
+    expect(calls).toEqual([['self', TARGET, '42'], ['top', TARGET, '42'], ['frame', TARGET, '42']]);
+    expect(failing.showGhPoint).toHaveBeenCalledExactlyOnceWith(TARGET, '42');
+    expect(e.openCard).toHaveBeenCalledExactlyOnceWith(TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: '42' });
+    expect(e.prepare).not.toHaveBeenCalled(); expect(e.store.setItem).not.toHaveBeenCalled(); expect(e.navigate).not.toHaveBeenCalled();
   });
 
-  it('preserves the point-only GH branch and standalone document navigation with a blank main form', async () => {
-    const e = environment({ mainPatient: null }); const saving = e.context.Gr(null, 42);
-    expect(e.prepare).toHaveBeenCalledWith('gh-jump', { patientId: null, ghPointId: '42', ts: 123456789 }, e.state.caller);
-    expect(e.win.location.href).not.toBe('docpro.html');
-    e.pending.resolve(e.receipt); await saving;
-    expect(e.win.location.href).toBe('docpro.html'); expect(e.report).not.toHaveBeenCalled();
+  it('needs no navigation transport for the GH point jump', () => {
+    const e = environment(); delete e.win.VildaUiIntents;
+    e.context.Gr(TARGET, 'fictional point / Ć');
+    expect(e.report).not.toHaveBeenCalled();
+    expect(e.openCard).toHaveBeenCalledExactlyOnceWith(TARGET, null, null, { activeTab: 'leczenie', widokGh: 'punkty', ghPointId: 'fictional point / Ć' });
+    expect(e.store.setItem).not.toHaveBeenCalled(); expect(e.assign).not.toHaveBeenCalled();
   });
 
   it.each(['fictional-main-A', null])('commits target B before pending-load scroll marker and exact native navigation (main=%s)', async mainPatient => {
@@ -168,7 +178,7 @@ describe('native Auth ciphertext handoff producers', () => {
     expect(e.store.setItem).not.toHaveBeenCalled();
   });
 
-  it.each(['gh', 'pending'])('does not navigate from an obsolete real source scope after %s encryption finishes', async kind => {
+  it.each(['pending'])('does not navigate from an obsolete real source scope after %s encryption finishes', async kind => {
     const e = environment({ embedded: true }); const saving = e.run(kind);
     e.document.dispatchEvent({ type: 'vilda:patient-loaded' });
     expect(e.state.caller.isCurrent()).toBe(false);
@@ -180,7 +190,7 @@ describe('native Auth ciphertext handoff producers', () => {
     expect(e.receipt.discardExact).toHaveBeenCalledOnce();
   });
 
-  it.each(['gh', 'pending'])('does not navigate from a superseded %s receipt even while its source remains current', async kind => {
+  it.each(['pending'])('does not navigate from a superseded %s receipt even while its source remains current', async kind => {
     const e = environment({ embedded: true }); const saving = e.run(kind); e.state.receipt = false;
     expect(e.state.caller.isCurrent()).toBe(true);
     e.pending.resolve(e.receipt); await saving;
@@ -198,14 +208,6 @@ describe('native Auth ciphertext handoff producers', () => {
     expect(e.receipt.discardExact).toHaveBeenCalledOnce();
   });
 
-  it('discards the GH receipt when every native document-navigation path fails', async () => {
-    const e = environment();
-    Object.defineProperty(e.win.location, 'href', { configurable: true, get: () => 'https://fictional.invalid/terminarz.html',
-      set: () => { throw Error('Fictional blocked native GH navigation'); } });
-    const saving = e.run('gh'); e.pending.resolve(e.receipt); await saving;
-    expect(e.receipt.discardExact).toHaveBeenCalledOnce(); expect(e.navigate).not.toHaveBeenCalled(); expect(e.assign).not.toHaveBeenCalled();
-  });
-
   it('discards the timeline pending receipt and reports the existing error if native navigation throws', async () => {
     const e = environment(); e.assign.mockImplementation(() => { throw Error('Fictional blocked timeline navigation'); });
     const saving = e.run('pending'); e.pending.resolve(e.receipt); await saving;
@@ -213,7 +215,7 @@ describe('native Auth ciphertext handoff producers', () => {
     expect(e.report).toHaveBeenCalledExactlyOnceWith('Fictional blocked timeline navigation');
   });
 
-  it.each(['gh', 'pending'])('surfaces a current %s crypto/storage failure through the existing native toast', async kind => {
+  it.each(['pending'])('surfaces a current %s crypto/storage failure through the existing native toast', async kind => {
     const e = environment({ embedded: true }); const saving = e.run(kind);
     e.pending.reject(Error('Fikcyjny błąd bezpiecznego przekazania')); await saving;
     expect(e.report).toHaveBeenCalledExactlyOnceWith('Fikcyjny błąd bezpiecznego przekazania');
@@ -221,14 +223,14 @@ describe('native Auth ciphertext handoff producers', () => {
     expect(e.state.caller.dispose).toHaveBeenCalledOnce();
   });
 
-  it.each(['gh', 'pending'])('suppresses a late %s error after the source pane leaves', async kind => {
+  it.each(['pending'])('suppresses a late %s error after the source pane leaves', async kind => {
     const e = environment({ embedded: true }); const saving = e.run(kind);
     e.win.dispatchEvent({ type: 'pagehide' }); e.pending.reject(Error('Fikcyjny spóźniony błąd')); await saving;
     expect(e.report).not.toHaveBeenCalled(); expect(e.navigate).not.toHaveBeenCalled(); expect(e.assign).not.toHaveBeenCalled();
     expect(e.state.caller.dispose).toHaveBeenCalledOnce();
   });
 
-  it.each(['gh', 'pending'])('fails closed through the native toast when the %s transport is missing', async kind => {
+  it.each(['pending'])('fails closed through the native toast when the %s transport is missing', async kind => {
     const e = environment(); delete e.win.VildaUiIntents; await e.run(kind);
     expect(e.report).toHaveBeenCalledExactlyOnceWith('Moduł bezpiecznej nawigacji niedostępny. Odśwież stronę.');
     expect(e.navigate).not.toHaveBeenCalled(); expect(e.assign).not.toHaveBeenCalled(); expect(e.store.setItem).not.toHaveBeenCalled();

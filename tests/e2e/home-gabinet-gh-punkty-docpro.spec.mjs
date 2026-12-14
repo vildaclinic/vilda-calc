@@ -51,7 +51,9 @@ async function setup(page, { kanalPoprawki = false } = {}) {
     if (modul && url.pathname.endsWith('/vilda_gh_punkty_karta.js')) {
       return route.fulfill({ status: 200, contentType: 'text/javascript; charset=utf-8', body: modul });
     }
-    return route.continue();
+    // 5a: fallback (nie continue) — trasa kontekstu ghDocProTrybEdycji oddaje pliki GH DocPro w trybie edycji; bez
+    // przełącznika żądanie idzie do serwera jak dotąd.
+    return route.fallback();
   });
   const fixture = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const a = fictionalPatient({ firstName: 'Punkty-Powloka', age: 13, height: 158, weight: 46 });
@@ -149,43 +151,50 @@ test('Karta → DocPro w otwartej wizycie: punkt z okna Karty jest w trzech kopi
   expect(await back.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state)).not.toBe('dirty');
 });
 
-test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liście roboczej Karty (zajęty miesiąc); w „Tylko odczyt” Karta pokazuje wersję z sejfu', async ({ page }) => {
-  const { idA } = await setup(page);
-  // „Tylko odczyt” first: the Karta shows the saved version; the store differs on purpose.
-  let docpro = await go(page, 'DocPro');
-  await professionalModule(docpro);
-  const readOnlyId = await addWithMonitor(docpro);
-  let back = await go(page, 'Start');
-  await expect.poll(() => kopie(back), { timeout: 10_000 }).toEqual({ okno: [...IDS_A, readOnlyId], modul: [...IDS_A, readOnlyId], sesja: [...IDS_A, readOnlyId] });
-  expect(await back.evaluate(id => window.VildaHomeEncounter.state(id).mode, idA)).toBe('browse');
-  await openTreatment(back);
-  await expect(back.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
-  await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 punkty leczenia · najnowsze na górze');
-  await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
-  await back.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
-  expect(await back.locator(`${BLOCK} tbody tr`).evaluateAll(rows => rows.map(row => row.dataset.ghPointId))).not.toContain(readOnlyId);
-  expect((await snapshots(back, idA)).flatMap(row => row.gh)).not.toContain(readOnlyId);
+// 5a (E5 3–4): GH w DocPro tylko do odczytu — monitor nie dodaje punktu (ghAddTherapyPoint nic nie zmienia). Ten test dodaje punkt
+// monitorem DocPro (droga cofnięcia 5a do etapu 5b), a sprawdza listę roboczą i blok Karty, więc biegnie w trybie edycji
+// DocPro (tests/support/gh-docpro-tryb.mjs); tryb tylko do odczytu sprawdza gh-docpro-tylko-odczyt.spec.mjs.
+test.describe('punkt dodany monitorem DocPro w trybie edycji (droga cofnięcia 5a)', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-  // Open visit: the working list is the one the visit will save.
-  await openVisitAnalysis(back, 'new');
-  await measure(back, '160.4', '47.6');
-  docpro = await go(page, 'DocPro');
-  await professionalModule(docpro);
-  const working = await docpro.evaluate(() => window.ghTherapyPoints.map(p => p.id));
-  const docproId = await addWithMonitor(docpro);
-  const expected = [...working, docproId];
-  back = await go(page, 'Start');
-  await expect.poll(() => kopie(back), { timeout: 10_000 }).toEqual({ okno: expected, modul: expected, sesja: expected });
-  await openTreatment(back);
-  const block = back.locator(BLOCK);
-  await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
-  // Zakładka „Punkty leczenia”: „N punktów leczenia · najnowsze na górze” (odmiana z modelu bloku).
-  const ile = await back.evaluate(n => window.VildaGhPunktyKarta.model.punktyLeczenia(n), expected.length);
-  await expect(block.locator('.vpt-ghp-meta')).toContainText(`${ile} · najnowsze na górze`);
-  await expect(block.locator('tbody tr').first()).toHaveAttribute('data-gh-point-id', docproId);
-  await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', docproId);
-  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
-  await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
+  test('DocPro → Karta: punkt dodany monitorem w otwartej wizycie jest na liście roboczej Karty (zajęty miesiąc); w „Tylko odczyt” Karta pokazuje wersję z sejfu', async ({ page }) => {
+    const { idA } = await setup(page);
+    // „Tylko odczyt” first: the Karta shows the saved version; the store differs on purpose.
+    let docpro = await go(page, 'DocPro');
+    await professionalModule(docpro);
+    const readOnlyId = await addWithMonitor(docpro);
+    let back = await go(page, 'Start');
+    await expect.poll(() => kopie(back), { timeout: 10_000 }).toEqual({ okno: [...IDS_A, readOnlyId], modul: [...IDS_A, readOnlyId], sesja: [...IDS_A, readOnlyId] });
+    expect(await back.evaluate(id => window.VildaHomeEncounter.state(id).mode, idA)).toBe('browse');
+    await openTreatment(back);
+    await expect(back.locator(BLOCK)).toHaveAttribute('data-gh-points', 'odczyt');
+    await expect(back.locator(`${BLOCK} .vpt-ghp-meta`)).toContainText('4 punkty leczenia · najnowsze na górze');
+    await expect(back.locator(`${GH} .vpt-heading .vpt-meta`)).toHaveText('Program lekowy SNP · od 9 l. 3 mies. · 4 punkty leczenia');
+    await back.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 4 punkty leczenia' }).click();
+    expect(await back.locator(`${BLOCK} tbody tr`).evaluateAll(rows => rows.map(row => row.dataset.ghPointId))).not.toContain(readOnlyId);
+    expect((await snapshots(back, idA)).flatMap(row => row.gh)).not.toContain(readOnlyId);
+
+    // Open visit: the working list is the one the visit will save.
+    await openVisitAnalysis(back, 'new');
+    await measure(back, '160.4', '47.6');
+    docpro = await go(page, 'DocPro');
+    await professionalModule(docpro);
+    const working = await docpro.evaluate(() => window.ghTherapyPoints.map(p => p.id));
+    const docproId = await addWithMonitor(docpro);
+    const expected = [...working, docproId];
+    back = await go(page, 'Start');
+    await expect.poll(() => kopie(back), { timeout: 10_000 }).toEqual({ okno: expected, modul: expected, sesja: expected });
+    await openTreatment(back);
+    const block = back.locator(BLOCK);
+    await expect(block).toHaveAttribute('data-gh-points', 'wizyta');
+    // Zakładka „Punkty leczenia”: „N punktów leczenia · najnowsze na górze” (odmiana z modelu bloku).
+    const ile = await back.evaluate(n => window.VildaGhPunktyKarta.model.punktyLeczenia(n), expected.length);
+    await expect(block.locator('.vpt-ghp-meta')).toContainText(`${ile} · najnowsze na górze`);
+    await expect(block.locator('tbody tr').first()).toHaveAttribute('data-gh-point-id', docproId);
+    await expect(block.locator('tbody tr.is-this-visit')).toHaveAttribute('data-gh-point-id', docproId);
+    await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toBeDisabled();
+    await expect(block.getByRole('button', { name: 'Dodaj punkt z tej wizyty' })).toHaveAccessibleDescription('Ta wizyta ma już punkt leczenia — popraw go przez „Edytuj”.');
+  });
 });
 
 test('powłoka: lekarz zaraz po „Zapisz punkt” pisze w wyszukiwarce nagłówka — blok nie zabiera fokusu do ramki Startu, żaden znak nie ginie', async ({ page }) => {

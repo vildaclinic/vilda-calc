@@ -241,36 +241,43 @@ async function docproGotowy(page) {
   });
 }
 
-test('M 10: DocPro — „Usuń” obu punktów z powtórzonym identyfikatorem nieaktywny z własnym dymkiem; klik pokazuje dymek, lista bez zmian; inny punkt usuwa się jak dotąd', async ({ page }) => {
-  await page.route(/^https:\/\/(?:vilda-sync\.|sync\.vildasync\.com\/)/, route => route.abort());
-  await zaloguj(page);
-  await page.goto('/docpro.html', { waitUntil: 'load' });
-  await docproGotowy(page);
-  const lista = [POINTS[0], POINTS[1], { ...POINTS[2], id: POINTS[1].id }];
-  const zapisana = JSON.stringify(lista);
-  await page.evaluate(l => window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', JSON.parse(l), { force: true }), zapisana);
-  await page.reload({ waitUntil: 'load' });
-  await docproGotowy(page);
+// 5a (E5 3): GH w DocPro jest tylko do odczytu — „Usuń” każdego punktu nieaktywny z dymkiem „Punkty dodasz i poprawisz
+// w Karcie pacjenta w Gabinecie.”. M 10 sprawdza logikę „Usuń” monitora (droga cofnięcia 5a do etapu 5b), więc biegnie
+// w trybie edycji DocPro (tests/support/gh-docpro-tryb.mjs); tryb tylko do odczytu sprawdza gh-docpro-tylko-odczyt.spec.mjs.
+test.describe('monitor GH DocPro w trybie edycji (droga cofnięcia 5a)', () => {
+  test.use({ ghDocProTrybEdycji: true });
 
-  const dup = page.locator(`#ghTherapyTbody .delete-gh-pt-btn[data-id="${POINTS[1].id}"]`);
-  await expect(dup).toHaveCount(2);
-  for (const btn of await dup.all()) {
-    await expect(btn).toHaveAttribute('aria-disabled', 'true');
-    await expect(btn).toHaveAttribute('data-gh-powtorzone', '');
-    await expect(btn).toHaveAccessibleDescription(POWTORZONE_DOCPRO);
-  }
-  const tipIds = await dup.evaluateAll(list => list.map(b => b.getAttribute('aria-describedby')));
-  expect(new Set(tipIds).size, 'każdy przycisk ma własny dymek').toBe(2);
-  await dup.first().click({ force: true });
-  await expect(page.locator('#ghDeleteOverlay')).toHaveCount(0);
-  await expect(page.locator(`#${tipIds[0]}`)).toBeVisible();
-  expect(await modul(page)).toBe(zapisana);
+  test('M 10: DocPro — „Usuń” obu punktów z powtórzonym identyfikatorem nieaktywny z własnym dymkiem; klik pokazuje dymek, lista bez zmian; inny punkt usuwa się jak dotąd', async ({ page }) => {
+    await page.route(/^https:\/\/(?:vilda-sync\.|sync\.vildasync\.com\/)/, route => route.abort());
+    await zaloguj(page);
+    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await docproGotowy(page);
+    const lista = [POINTS[0], POINTS[1], { ...POINTS[2], id: POINTS[1].id }];
+    const zapisana = JSON.stringify(lista);
+    await page.evaluate(l => window.VildaPersistence.writeModuleJSON('GH_THERAPY_POINTS', JSON.parse(l), { force: true }), zapisana);
+    await page.reload({ waitUntil: 'load' });
+    await docproGotowy(page);
 
-  // Punkt bez powtórzenia: „Usuń” jak dotąd (pytanie o usunięcie), lista bez niego; powtórzone punkty zostają.
-  const inny = page.locator(`#ghTherapyTbody .delete-gh-pt-btn[data-id="${POINTS[0].id}"]`);
-  await expect(inny).not.toHaveAttribute('aria-disabled', 'true');
-  await expect(inny).not.toHaveAttribute('data-gh-wczesniejszy');
-  await inny.click();
-  await page.locator('#ghDeleteOverlay').getByRole('button', { name: 'Usuń', exact: true }).click();
-  await expect.poll(async () => JSON.parse(await modul(page)).map(p => p.id)).toEqual([POINTS[1].id, POINTS[1].id]);
+    const dup = page.locator(`#ghTherapyTbody .delete-gh-pt-btn[data-id="${POINTS[1].id}"]`);
+    await expect(dup).toHaveCount(2);
+    for (const btn of await dup.all()) {
+      await expect(btn).toHaveAttribute('aria-disabled', 'true');
+      await expect(btn).toHaveAttribute('data-gh-powtorzone', '');
+      await expect(btn).toHaveAccessibleDescription(POWTORZONE_DOCPRO);
+    }
+    const tipIds = await dup.evaluateAll(list => list.map(b => b.getAttribute('aria-describedby')));
+    expect(new Set(tipIds).size, 'każdy przycisk ma własny dymek').toBe(2);
+    await dup.first().click({ force: true });
+    await expect(page.locator('#ghDeleteOverlay')).toHaveCount(0);
+    await expect(page.locator(`#${tipIds[0]}`)).toBeVisible();
+    expect(await modul(page)).toBe(zapisana);
+
+    // Punkt bez powtórzenia: „Usuń” jak dotąd (pytanie o usunięcie), lista bez niego; powtórzone punkty zostają.
+    const inny = page.locator(`#ghTherapyTbody .delete-gh-pt-btn[data-id="${POINTS[0].id}"]`);
+    await expect(inny).not.toHaveAttribute('aria-disabled', 'true');
+    await expect(inny).not.toHaveAttribute('data-gh-wczesniejszy');
+    await inny.click();
+    await page.locator('#ghDeleteOverlay').getByRole('button', { name: 'Usuń', exact: true }).click();
+    await expect.poll(async () => JSON.parse(await modul(page)).map(p => p.id)).toEqual([POINTS[1].id, POINTS[1].id]);
+  });
 });

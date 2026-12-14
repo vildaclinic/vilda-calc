@@ -216,8 +216,9 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     await karta(page, w2);
     await leczenie(page);
     const o2 = await opisKartyGh(page);
+    // 5a (E5 10): Włączenie dopisuje się w „Punktach leczenia” Karty, nie w DocPro (monitor terapii).
     expect(o2.nad).toEqual(['Kontynuacja po Zakończeniu bez nowego Włączenia (Zakończenie w wieku 9 l. 0 mies., pierwszy punkt kursu: w wieku 10 l. 0 mies.). '
-      + 'Dopisz punkt „Włączenie leczenia” w DocPro (monitor terapii), by liczyć czas leczenia, przyrost i ΔhSDS od wznowienia.']);
+      + 'Dopisz punkt „Włączenie leczenia” w „Punktach leczenia”, by liczyć czas leczenia, przyrost i ΔhSDS od wznowienia.']);
     expect(o2.cichy).toBe('Program SNP · 2 punkty kontrolne w kursie (4 łącznie)');
     expect(o2.kafelki[1]).toEqual(['Czas leczenia', '—', 'brak Włączenia po Zakończeniu']);
     expect(o2.kafelki[3]).toEqual(['Odpowiedź (ΔhSDS)', '—', 'brak Włączenia po Zakończeniu']);
@@ -302,7 +303,15 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
     await expect(page.locator('.vilda-auth-patient-card .vilda-patient-tab-content[data-tab="traj"]')).toBeVisible();
   });
 
-  test('KG-10 notatka GH z punktem (ghPointId): „↗ Trend dawki / punkt GH” prowadzi do DocPro jak dotąd', async ({ page }) => {
+  // 5a (E5 9, odbiór 5A 9): notatka z punktem (ghPointId) ma „↗ Pokaż punkt leczenia” zamiast „↗ Trend dawki / punkt GH”,
+  // a skok nie prowadzi już do DocPro (bez nawigacji i bez zamiaru „gh-jump” w sessionStorage), tylko do Karty pacjenta na
+  // „Leczeniu”. Ten test otwiera klasyczną Kartę z vilda_auth_ui.js (showPatientCard bez homeContext, bez gniazd Gabinetu),
+  // która nie ma zakładek „Wydanie leku” i „Punkty leczenia” — od poprawki 15 (decyzja właściciela 5A14 15) karta GH
+  // przechodzi na „Analizę”, a wiersz punktu w tabeli „Wskaźniki w kolejnych punktach” jest podświetlony na 3 s i ma fokus
+  // (docs/ZRODLA_ARTEFAKTOW.md, „Łatka P-GH-DO-KARTY-5A” i jej poprawka 15: Gr → showGhPoint, potem se() z ghPointId).
+  // Brak punktu i punkt z wcześniejszego kursu: gh-skok-karta-bez-gabinetu.spec.mjs. Karta z gniazdami Gabinetu ma „Punkty
+  // leczenia” z podświetlonym wierszem: gh-docpro-tylko-odczyt.spec.mjs, home-gabinet-gh-punkty-okno.spec.mjs.
+  test('KG-10 notatka GH z punktem (ghPointId): „↗ Pokaż punkt leczenia” otwiera Kartę na „Leczeniu”, bez DocPro (5a)', async ({ page }) => {
     test.setTimeout(150_000);
     await otworz(page);
     const pid = await zapisz(page, G1);
@@ -312,7 +321,27 @@ test.describe('Karta pacjenta — karta leczenia GH z przełącznikiem (komputer
       return (await window.VildaVault.listPatientNotesForPatient(id)).find((n) => n.id === w.id);
     }, pid);
     await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.pid, note: d.n }), { pid, n: notatka });
-    await page.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' }).click();
-    await page.waitForURL(/docpro\.html/, { timeout: 15000 });
+    const przycisk = page.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
+    await expect(przycisk).toHaveText('↗ Pokaż punkt leczenia');
+    await expect(page.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' })).toHaveCount(0);
+    await przycisk.click();
+    await expect(page.locator('.vilda-auth-patient-card .vilda-patient-tabs')).toBeVisible({ timeout: 15000 });
+    await expect(page.locator('.vilda-pne')).toHaveCount(0);
+    await expect(aktywna(page)).toHaveText('Leczenie');
+    await expect(widokGh(page, 'analiza')).toHaveAttribute('aria-selected', 'true', { timeout: 15000 });
+    expect(await opisKartyGh(page)).toEqual(expect.objectContaining({ przelacznik: ['Przegląd', 'Trend dawki', 'Analiza'], wybrany: 'Analiza',
+      widoczne: ['analiza'] }));
+    // Wiersz punktu g1-c6 (10 l. 0 mies.) w tabeli obecnego kursu: podświetlony, z fokusem, w widoku; po 3 s bez podświetlenia.
+    const wiersz = page.locator('.vilda-kg-karta .vilda-kw-tab tbody tr[data-kw-punkt="g1-c6"]');
+    await expect(wiersz).toHaveClass(/\bis-jump\b/);
+    await expect(page.locator('.vilda-kg-karta .vilda-kw-tab tbody tr.is-jump')).toHaveCount(1);
+    await expect(wiersz.locator('td').first()).toContainText('10 l. 0 mies.');
+    await expect(wiersz).toBeFocused();
+    await expect(wiersz).toBeInViewport();
+    await expect(page.locator('.vilda-kg-skok')).toHaveCount(0);
+    await expect(page.locator('.vilda-kg-karta .vilda-kw-tab tbody tr.is-jump')).toHaveCount(0, { timeout: 10000 });
+    await expect(wiersz).toBeFocused();
+    await expect(page).toHaveURL(/index\.html/);
+    expect(await page.evaluate(() => Object.keys(sessionStorage).filter((k) => /gh-?jump|ghJump/i.test(k)))).toEqual([]);
   });
 });

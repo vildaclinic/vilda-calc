@@ -15,8 +15,9 @@ import { describe, expect, it } from 'vitest';
 // G27b (odłożone z raty 1). Skok wczytywał pacjenta do formularza i nic o tym nie mówił:
 // nasłuchy `vilda:patient-loaded` zostawały przy poprzednim dziecku.
 //
-// Zachowanie w przeglądarce pilnuje `tests/e2e/skok-gh-rozgloszenie.spec.mjs`; tutaj są
-// strażniki źródła dla rzeczy, których e2e nie odróżni od przypadkowej zgodności.
+// Zachowanie w przeglądarce pilnuje `tests/e2e/skok-gh-rozgloszenie.spec.mjs` (od 5a: skok kończy się w Karcie pacjenta,
+// `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`); tutaj są strażniki źródła dla rzeczy, których e2e nie odróżni od
+// przypadkowej zgodności.
 
 const korzen = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const zrodlo = (n) => fs.readFileSync(path.join(korzen, n), 'utf8');
@@ -28,40 +29,37 @@ const AUTH_UI = zrodlo('vilda_auth_ui.js');
 const FIXES = zrodlo('custom-fixes.js');
 
 describe('G27c — skok dociera tam, gdzie miał', () => {
-  it('w powłoce idzie mostkiem VildaShell.navigate, nie hashem własnej ramki', () => {
-    expect(AUTH_UI).toContain('Qgb.navigate("docpro",!0)');
-    expect(AUTH_UI).toContain('i.document.documentElement.classList.contains("vilda-embedded")');
+  // P-GH-DO-KARTY 5a (decyzja właściciela E5 9, 2026-12-13): skok do punktu GH z Notatek i Terminarza kończy się w Karcie
+  // pacjenta (sekcja „Leczenie”, „Punkty leczenia”, wiersz podświetlony), a nie w monitorze DocPro. Zamiar „gh-jump”
+  // i jego konsumpcja w monitorze (niżej) zostają dla skoku do leczenia otyłości w DocPro.
+  const gr = () => {
+    const i = AUTH_UI.indexOf('function Gr(t,a){');
+    expect(i).toBeGreaterThan(0);
+    return AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
+  };
+
+  it('prosi moduł leczenia tej ramki i ramek powłoki o punkt, potem otwiera Kartę na „Punktach leczenia”', () => {
+    const g = gr();
+    const prosba = g.indexOf('api.showGhPoint(t,String(a))');
+    // 5a, poprawka 15 (5A14 15): Karta dostaje też id punktu — Karta bez Gabinetu pokazuje go w „Analizie”.
+    const karta = g.indexOf('se(t,null,null,{activeTab:"leczenie",widokGh:"punkty",ghPointId:String(a)})');
+    expect(prosba).toBeGreaterThan(0);
+    expect(karta).toBeGreaterThan(prosba);
+    expect(g).toContain('var top=i.top;if(top&&top!==i){okna.push(top);for(var k=0;k<top.frames.length;k+=1)');
+  });
+
+  it('nie przechodzi do DocPro i nie zapisuje zamiaru — skok jest wywołaniem w pamięci', () => {
+    const g = gr();
+    for (const zakazane of ['gh-jump', 'docpro', 'sessionStorage', 'location', 'navigate(', 'prepare(', 'await ', 'hashchange']) {
+      expect(g, zakazane).not.toContain(zakazane);
+    }
+    expect(g.startsWith('function Gr(t,a){')).toBe(true);
   });
 
   it('używa tego samego wzorca mostka, co przycisk Terminarza w tym samym pliku', () => {
-    // Kontrola pozytywna: wzorzec nie jest wymyślony na tę okazję.
+    // Kontrola pozytywna: mostek powłoki zostaje dla przycisku Terminarza.
     expect(AUTH_UI).toContain('j.navigate("terminarz",!0)');
-  });
-
-  it('na samodzielnym docpro dokłada hashchange, gdy hash już był docelowy', () => {
-    const i = AUTH_UI.indexOf('function Gr(t,a){');
-    expect(i).toBeGreaterThan(0);
-    const gr = AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
-    expect(gr).toContain('Qgh==="#/docpro"&&typeof i.Event=="function"&&i.dispatchEvent(new i.Event("hashchange"))');
-  });
-
-  it('ze strony bez monitora przechodzi na docpro.html, zamiast ustawiać martwy hash', () => {
-    const i = AUTH_UI.indexOf('function Gr(t,a){');
-    const gr = AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
-    expect(gr).toContain('typeof i.refreshGHTherapyMonitor=="function"');
-    expect(gr).toContain('i.location.href="docpro.html"');
-  });
-
-  it('zapis zamiaru zostaje przed nawigacją — ramka docelowa czyta go z sessionStorage', () => {
-    const i = AUTH_UI.indexOf('function Gr(t,a){');
-    const gr = AUTH_UI.slice(i, AUTH_UI.indexOf('function UiIntentBoundary(', i));
-    const zapis = gr.indexOf('await transport.prepare("gh-jump"');
-    const zatwierdzenie = gr.indexOf('if(!receipt.current())');
-    expect(gr).toContain('if(!receipt.current()){receipt.discardExact();return;}');
-    const nawigacja = gr.indexOf('Qgb.navigate("docpro",!0)');
-    expect(zapis).toBeGreaterThan(0);
-    expect(zatwierdzenie).toBeGreaterThan(zapis);
-    expect(nawigacja).toBeGreaterThan(zatwierdzenie);
+    expect(AUTH_UI).toContain('i.document.documentElement.classList.contains("vilda-embedded")');
   });
 
   it('monitor konsumuje zamiar także ze zdarzenia storage z innej ramki', () => {

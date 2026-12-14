@@ -23,6 +23,10 @@ import { expect, test } from '../support/test-czas.mjs';
 // wczytaniu). Pierwsza wersja bramki czytała najpierw zmienną okna — test „wczytanie C w ramce Start" pokazuje,
 // dlaczego to za mało: ramka w tle ma tam nieaktualną zmienną okna.
 //
+// 5a (P-GH-DO-KARTY, decyzja E5 9): skok z notatki („↗ Pokaż punkt leczenia”) nie wczytuje już pacjenta do DocPro —
+// otwiera Kartę pacjenta na „Leczeniu” (tu, bez Gabinetu, w oknie Karty). Testy skoku sprawdzają więc, że skok nie
+// miesza pacjentów w formularzu z A, a liczby B — po wczytaniu B, tak jak przed 5a po skoku.
+//
 // Dane wyłącznie fikcyjne, własne konto sejfu w efemerycznym profilu przeglądarki.
 test.use({ serviceWorkers: 'block' });
 
@@ -68,7 +72,8 @@ const zalozPacjenta = (ctx, d) => ctx.evaluate(async (dane) => {
   return w.patientId;
 }, d);
 
-// Notatka, która renderuje przycisk „↗ Trend dawki / punkt GH" (wzorzec z skok-gh-rozgloszenie.spec.mjs).
+// Notatka z punktem GH (ghPointId): od 5a jej przycisk skoku to „↗ Pokaż punkt leczenia” (do 5a „↗ Trend dawki /
+// punkt GH"; wzorzec z skok-gh-rozgloszenie.spec.mjs).
 const zalozNotatkeGH = (ctx, patientId, ghPointId) => ctx.evaluate(async (d) => {
   const w = await window.VildaVault.savePatientNote({
     patientId: d.patientId, title: 'Somatropina', body: 'Dawka kontrolna.',
@@ -166,6 +171,23 @@ const tozsamoscRamki = (ctx) => ctx.evaluate(() => ({
   sesja: window.sessionStorage.getItem('vildaCurrentPatientId'),
 }));
 
+/* Klucze zamiaru skoku w sessionStorage (do 5a „vilda:gh-jump”; od 5a skok żadnego nie zostawia). */
+const zamiarySkoku = (ctx) => ctx.evaluate(() => Object.keys(window.sessionStorage).filter((k) => /gh-?jump|ghJump/i.test(k)));
+
+/* 5a (E5 9): skok z notatki kończy się w Karcie pacjenta na „Leczeniu” — bez Gabinetu w oknie Karty w tym samym
+   dokumencie; arkusz notatki jest zamknięty. */
+async function oczekujKartyLeczenia(ctx, nazwisko) {
+  const karta = ctx.locator('.vilda-auth-card[role="dialog"]')
+    .filter({ has: ctx.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });
+  await expect(karta, 'skok otworzył Kartę pacjenta').toBeVisible({ timeout: 15000 });
+  await expect(karta, `Karta pacjenta ${nazwisko}`).toContainText(nazwisko);
+  await expect(karta.locator('.vilda-patient-tabs .vilda-patient-tab[data-tab="leczenie"]'), 'Karta na „Leczeniu”')
+    .toHaveClass(/\bvilda-patient-tab--active\b/, { timeout: 15000 });
+  await expect(karta.locator('.vilda-patient-tab-content[data-tab="leczenie"]')).toBeVisible();
+  await expect(ctx.locator('.vilda-pne'), 'arkusz notatki zamknięty').toHaveCount(0);
+  return karta;
+}
+
 async function ramka(page, tytul) {
   await page.waitForFunction((n) => {
     const f = [...document.querySelectorAll('iframe.app-pane')].find((x) => x.title === n);
@@ -200,7 +222,7 @@ async function docproZPacjentemA(page, start, idA) {
   return docpro;
 }
 
-test('powłoka: po skoku z Terminarza do punktu GH pacjenta B karta SGA i ściąga B.64 nie biorą liczb pacjenta A', async ({ page }) => {
+test('powłoka: skok z Terminarza do punktu GH pacjenta B otwiera Kartę B i nie rusza DocPro z A; po wczytaniu B karta SGA i ściąga B.64 nie biorą liczb pacjenta A', async ({ page }) => {
   test.setTimeout(180_000);
   const start = await powlokaZKontem(page);
   const idA = await zalozPacjenta(start, { lastName: 'Testowy', firstName: 'Adam', age: 8, height: 126, weight: 25, perinatal: PERINATAL_A });
@@ -209,23 +231,45 @@ test('powłoka: po skoku z Terminarza do punktu GH pacjenta B karta SGA i ścią
   expect(notatkaB, 'notatka leczenia dla B').toBeTruthy();
 
   const docpro = await docproZPacjentemA(page, start, idA);
+  await docpro.evaluate(() => { window.__e2eDokument = 'docpro-a'; });
 
-  // Lekarz przechodzi do Terminarza, otwiera notatkę pacjenta B i klika „↗ Trend dawki / punkt GH".
+  // Lekarz przechodzi do Terminarza, otwiera notatkę pacjenta B i klika „↗ Pokaż punkt leczenia".
   await page.evaluate(() => window.VildaShell.navigate('terminarz'));
   const terminarz = await ramka(page, 'Terminarz');
   await terminarz.waitForFunction(() => window.VildaVault.isUnlocked() && Boolean(window.VildaAuthUI));
   await page.waitForTimeout(1500);
   await terminarz.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.patientId, note: d.note }),
     { patientId: idB, note: notatkaB });
-  const przycisk = terminarz.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' });
+  const przycisk = terminarz.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
   await expect(przycisk, 'przycisk skoku jest w arkuszu notatki').toBeVisible();
+  await expect(przycisk, '5a: przycisk notatki z punktem GH').toHaveText('↗ Pokaż punkt leczenia');
   await przycisk.click();
 
-  // Skok dochodzi: DocPro pokazuje pacjenta B (rata 3d), a karta SGA jest wyczyszczona przez identityReset.
-  await expect(docpro.locator('#lastName'), 'DocPro pokazuje pacjenta B').toHaveValue('Probny', { timeout: 15000 });
-  await page.waitForTimeout(2500); // odświeżenie ramki przez powłokę i podświetlenie punktu (450 ms)
+  // 5a (E5 9): skok kończy się w Karcie B na „Leczeniu” (powłoka bez Gabinetu — okno Karty nad Terminarzem), bez
+  // wczytania B do DocPro i bez zamiaru skoku. Do 5a w tym miejscu DocPro pokazywał B (rata 3d).
+  await oczekujKartyLeczenia(terminarz, 'Probny');
+  await page.waitForTimeout(2500);
+  expect(await page.evaluate(() => [window.sessionStorage.getItem('vildaCurrentPatientId'), String(window.location.hash || '')]),
+    'skok nie zmienia pacjenta karty przeglądarki ani widoku powłoki').toEqual([idA, '#/terminarz']);
+  expect(await zamiarySkoku(page), 'bez zamiaru skoku').toEqual([]);
 
-  // Zwykły cykl synchronizacji z chmurą po skoku.
+  // DocPro w tle zostaje przy A — ten sam dokument, formularz, karta SGA i tożsamość A, także po cyklu synchronizacji.
+  await page.evaluate(() => window.VildaShell.navigate('docpro'));
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
+  await page.waitForTimeout(1500);
+  await cyklSynchronizacji(docpro);
+  expect(await docpro.evaluate(() => window.__e2eDokument || null), 'DocPro nie jest przeładowywany przez skok').toBe('docpro-a');
+  await expect(docpro.locator('#lastName'), 'DocPro nadal z pacjentem A').toHaveValue('Testowy');
+  expect(await polaSga(docpro), 'karta SGA nadal z liczbami A — skok nie miesza pacjentów')
+    .toEqual({ weeks: '34', weight: '1650', length: '41', head: '29' });
+  expect(await tozsamoscRamki(docpro), 'bieżący pacjent ramki DocPro = A w obu magazynach').toEqual({ okno: idA, sesja: idA });
+
+  // Lekarz wczytuje B w DocPro (ścieżka listy pacjentów, source:"pick"); karta SGA jest czyszczona przez identityReset.
+  // Dalej — sprawdzenia sprzed 5a dla B.
+  await wczytaj(docpro, idB, 'Probny');
+  await page.waitForTimeout(2500); // odświeżenie ramki przez powłokę
+
+  // Zwykły cykl synchronizacji z chmurą po wczytaniu.
   await cyklSynchronizacji(docpro);
 
   await expect(docpro.locator('#lastName'), 'nadal pacjent B').toHaveValue('Probny');
@@ -320,9 +364,11 @@ test('powłoka: wczytanie C w ramce Start, gdy DocPro ma A — po powrocie DocPr
   expect(await celNotatki(docpro), 'Karta → Notatki przy C zapisuje wpis u C, nie u A').toBe(idC);
 });
 
-test('kontrola: samodzielny docpro.html — skok do B czyści niepustą kartę SGA i wpisuje dane B (identityReset)', async ({ page }) => {
-  // Kontrola hipotezy z raty 3d: niepusta karta SGA NIE przetrwa skoku, bo applyLoadedData() przy zmianie
+test('kontrola: samodzielny docpro.html — skok do B otwiera Kartę B i zostawia A; wczytanie B czyści niepustą kartę SGA i wpisuje dane B (identityReset)', async ({ page }) => {
+  // Kontrola hipotezy z raty 3d: niepusta karta SGA NIE przetrwa zmiany pacjenta, bo applyLoadedData() przy zmianie
   // tożsamości woła vildaSgaBirthPersistApi.resetState. Zielony przed poprawką i po niej.
+  // 5a (E5 9): skok z notatki nie wczytuje już B — otwiera Kartę B na „Leczeniu”, a formularz zostaje przy A.
+  // Pacjenta zmienia wczytanie B (ścieżka listy pacjentów); po nim karta SGA niesie dane B, jak przed 5a po skoku.
   test.setTimeout(120_000);
   await przygotujStrone(page);
   await page.goto('/docpro.html', { waitUntil: 'load' });
@@ -343,14 +389,27 @@ test('kontrola: samodzielny docpro.html — skok do B czyści niepustą kartę S
 
   await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.patientId, note: d.note }),
     { patientId: idB, note: notatkaB });
-  const przycisk = page.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' });
+  const przycisk = page.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
   await expect(przycisk).toBeVisible();
+  await expect(przycisk, '5a: przycisk notatki z punktem GH').toHaveText('↗ Pokaż punkt leczenia');
   await przycisk.click();
-  await expect(page.locator('#lastName')).toHaveValue('Probny', { timeout: 15000 });
+  const karta = await oczekujKartyLeczenia(page, 'Probny');
   await page.waitForTimeout(1500);
   await cyklSynchronizacji(page);
+  // Skok nie zmienia pacjenta formularza: A z własną kartą SGA i tożsamością, bez zamiaru skoku.
+  await expect(page.locator('#lastName'), 'formularz zostaje przy A').toHaveValue('Testowy');
+  expect(await polaSga(page), 'karta SGA po skoku nadal z danymi A, nie B')
+    .toEqual({ weeks: '34', weight: '1650', length: '41', head: '29' });
+  expect(await tozsamoscRamki(page), 'bieżący pacjent strony = A w obu magazynach').toEqual({ okno: idA, sesja: idA });
+  expect(await zamiarySkoku(page), 'bez zamiaru skoku').toEqual([]);
 
-  expect(await polaSga(page), 'karta SGA po skoku niesie dane B, nie A')
+  // Lekarz zamyka Kartę B (jak skok-gh-rozgloszenie.spec.mjs) i wczytuje B.
+  await page.evaluate(() => window.VildaAuthUI.hide());
+  await expect(karta, 'Karta B zamknięta').toBeHidden();
+  await wczytaj(page, idB, 'Probny');
+  await cyklSynchronizacji(page);
+
+  expect(await polaSga(page), 'karta SGA po wczytaniu B niesie dane B, nie A')
     .toEqual({ weeks: '40', weight: '3500', length: '54', head: '35' });
   expect(await sciagaB64(page), 'ściąga B.64 liczy z danych B').toMatch(/\b40(\+0)? tc/);
 });

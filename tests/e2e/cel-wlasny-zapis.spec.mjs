@@ -272,6 +272,10 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
 
   test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie z celem — po F5 i „Zapisz” Beata bez celu Celiny', async ({ page }) => {
     // Wczytanie bez „Wyczyść” (P-SESJA-OBCA, #492): pole celu i jego kopia w autozapisie formularza należą do Celiny.
+    // 5a (P-GH-DO-KARTY, E5 9): skok z notatki („↗ Pokaż punkt leczenia”) nie wczytuje już Beaty — otwiera jej Kartę
+    // pacjenta, a formularz z celem zostaje przy Celinie. Beatę bez „Wyczyść” wczytuje potem druga droga z P-SESJA-OBCA:
+    // autouzupełnianie nazwiska z „Odrzuć dane i wczytaj”; okno „Co chcesz zrobić?” lekarz zamyka bez wyboru, jak po
+    // dawnym skoku (wybór ręczny).
     test.setTimeout(180_000);
     await przygotujKarte(page);
     await page.goto('/docpro.html', { waitUntil: 'load' });
@@ -303,11 +307,38 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     await page.waitForTimeout(1200);
 
     await page.evaluate((d) => window.VildaAuthUI.showPatientNoteEditor({ patientId: d.id, note: d.notatka }), { id: beata.id, notatka });
-    await page.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' }).click();
-    try { await page.getByRole('button', { name: /^Odrzuć/ }).first().click({ timeout: 3000 }); } catch { /* bez okna */ }
-    await expect(page.locator('#firstName'), 'skok wczytał Beatę').toHaveValue('Beata', { timeout: 15000 });
+    const skok = page.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
+    await expect(skok).toHaveText('↗ Pokaż punkt leczenia');
+    await skok.click();
+    // 5a (E5 9): Karta pacjenta Beaty na „Leczeniu” (Karta w oknie), bez okna niezapisanych zmian — skok niczego nie wczytuje.
+    const karta = page.locator('.vilda-auth-card[role="dialog"]')
+      .filter({ has: page.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });
+    await expect(karta, '5a: skok otworzył Kartę pacjenta Beaty').toBeVisible({ timeout: 30_000 });
+    await expect(karta).toContainText('Fikcyjna Beata');
+    await expect(karta.locator('.vilda-patient-tabs .vilda-patient-tab[data-tab="leczenie"]'), 'Karta na „Leczeniu”')
+      .toHaveClass(/\bvilda-patient-tab--active\b/, { timeout: 30_000 });
+    await expect(page.getByRole('button', { name: /^Odrzuć/ }), '5a: bez okna niezapisanych zmian').toHaveCount(0);
     await page.waitForTimeout(2500);
-    await expect(page.locator('#customGoalKg'), 'po skoku Beata bez celu Celiny').toHaveValue('');
+    await expect(page.locator('#firstName'), '5a: skok nie wczytuje Beaty do formularza').toHaveValue('Celina');
+    await expect(page.locator('#customGoalKg'), 'cel Celiny zostaje przy Celinie').toHaveValue('62');
+    expect(await page.evaluate(async (pid) => (await window.VildaVault.getPatient(pid)).snapshots.length, beata.id),
+      '5a: skok nie zmienia rekordu Beaty').toBe(1);
+
+    // Lekarz zamyka Kartę i wczytuje Beatę bez „Wyczyść”: autouzupełnianie nazwiska, „Odrzuć dane i wczytaj”.
+    await page.evaluate(() => window.VildaAuthUI.hide());
+    await expect(karta).toHaveCount(0);
+    await page.locator('#firstName').fill('');
+    await page.locator('#lastName').fill('Fikcyjna');
+    await page.getByRole('option', { name: /Beata/ }).click();
+    const ochrona = page.getByRole('dialog', { name: /Zapisać .* przed wczytaniem/ });
+    await expect(ochrona).toBeVisible();
+    await ochrona.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
+    await expect(page.locator('#firstName'), 'wczytanie Beaty').toHaveValue('Beata', { timeout: 15000 });
+    await expect(page.locator('#vildaLcmNew'), 'modal „Co chcesz zrobić?”').toBeVisible({ timeout: 10000 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await page.waitForTimeout(2500);
+    await expect(page.locator('#customGoalKg'), 'po wczytaniu Beata bez celu Celiny').toHaveValue('');
 
     await page.reload({ waitUntil: 'load' });
     await gotowa(page);
@@ -324,6 +355,73 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
     await expect.poll(() => page.evaluate(async (pid) => (await window.VildaVault.getPatient(pid)).snapshots.length, beata.id)).toBe(2);
     const cele = await page.evaluate(async (pid) => (await window.VildaVault.getPatient(pid)).snapshots
       .map((s) => (s.payload.plan && s.payload.plan.customGoalKg) ?? null), beata.id);
+    expect(cele, 'rekord Beaty bez celu Celiny').toEqual([null, null]);
+  });
+
+  test('docpro: skok z Karty do leczenia otyłości Beaty („Włączenie w DocPro →”) przy niezapisanej Celinie z celem — po F5 i „Zapisz” Beata bez celu Celiny', async ({ page }) => {
+    // 5a: wczytanie bez „Wyczyść” drogą dawnego skoku z notatki do punktu GH („vilda:gh-jump”, strażnik niezapisanych
+    // zmian, applyLoadedData + vilda:patient-loaded) zostaje w DocPro dla skoku z Karty do leczenia otyłości
+    // (P-OTYLOSC-SKOK). „Włączenie w DocPro →” zostawia okno „Co chcesz zrobić?” do wyboru lekarza — zamyka je bez wyboru.
+    test.setTimeout(180_000);
+    await przygotujKarte(page);
+    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.VildaVault));
+    await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+    await page.reload({ waitUntil: 'load' });
+    await gotowa(page);
+    const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
+    const punkt = (id, type, dateISO, weight) => ({ id, type, dateISO, ageYears: 40, ageMonths: 0, weight, height: 164,
+      bmi: +(weight / Math.pow(1.64, 2)).toFixed(1), drug: WEGOVY, substance: '', dose: '2,4 mg / tydz.' });
+    const beataId = await page.evaluate(async (pts) => (await window.VildaVault.savePatient({
+      name: 'Fikcyjna Beata',
+      user: { lastName: 'Fikcyjna', firstName: 'Beata', sex: 'F', age: 40, ageMonths: 0, height: 164, weight: 65 },
+      obesityTherapyPoints: pts,
+    }, { dedup: false })).patientId, [punkt('ob-b1', 'start', '2025-03-10', 72), punkt('ob-b2', 'continue', '2025-09-09', 68),
+      punkt('ob-b3', 'end', '2025-11-04', 65)]);
+
+    await wpiszPacjentke(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', masa: '66' });
+    await page.evaluate(() => {
+      window.__vildaDietGoalChoice = 'custom';
+      const e = document.getElementById('customGoalKg');
+      e.value = '62';
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.waitForTimeout(1200);
+
+    await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), beataId);
+    await page.locator('.vilda-patient-tab[data-tab="leczenie"]').click();
+    await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
+    await expect(page.locator('.vdo')).toBeVisible({ timeout: 15000 });
+    // Jak w otylosc-skok-docpro.spec.mjs: Karta ma już wpis nawigacji, a monitor DocPro przyjmuje skok.
+    await page.waitForFunction(() => history.state?.vildaNavSentinel === true
+      && typeof window.obesityTherapyMonitorSkok === 'function' && Boolean(window.VildaDziennikOtylosciUI));
+    await page.getByRole('button', { name: 'Włączenie w DocPro →' }).click();
+    const ochrona = page.getByRole('dialog', { name: /Zapisać .* przed wczytaniem/ });
+    await expect(ochrona, 'strażnik niezapisanych danych Celiny').toBeVisible({ timeout: 15000 });
+    await ochrona.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
+    await expect(page.locator('#firstName'), 'skok wczytał Beatę').toHaveValue('Beata', { timeout: 15000 });
+    await expect(page.locator('#vildaLcmNew'), 'okno „Co chcesz zrobić?” — wybór lekarza').toBeVisible({ timeout: 20000 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await page.waitForTimeout(2500);
+    await expect(page.locator('#customGoalKg'), 'po skoku Beata bez celu Celiny').toHaveValue('');
+
+    await page.reload({ waitUntil: 'load' });
+    await gotowa(page);
+    await expect(page.locator('#firstName'), 'po F5 nadal Beata').toHaveValue('Beata', { timeout: 15000 });
+    await page.waitForTimeout(2000);
+    await expect(page.locator('#customGoalKg'), 'po F5 autozapis formularza nie wskrzesza celu Celiny').toHaveValue('');
+
+    await page.evaluate(() => {
+      const ustaw = (id, x) => { const e = document.getElementById(id); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+      ustaw('age', '40'); ustaw('weight', '64');
+    });
+    await page.waitForTimeout(800);
+    await page.locator('#saveDataBtnSidebar').evaluate((b) => b.click());
+    await expect.poll(() => page.evaluate(async (pid) => (await window.VildaVault.getPatient(pid)).snapshots.length, beataId)).toBe(2);
+    const cele = await page.evaluate(async (pid) => (await window.VildaVault.getPatient(pid)).snapshots
+      .map((s) => (s.payload.plan && s.payload.plan.customGoalKg) ?? null), beataId);
     expect(cele, 'rekord Beaty bez celu Celiny').toEqual([null, null]);
   });
 });

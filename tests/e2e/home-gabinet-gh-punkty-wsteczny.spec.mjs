@@ -82,8 +82,8 @@ test('nowa wizyta: okno R9 z tekstami otwartej wizyty, „20,1”/„117,5” �
   await expect(kind).toHaveValue('continue');
   await expect(dialog.getByLabel('Program', { exact: true })).toHaveValue('SNP');
   await expect(dialog.getByLabel('Preparat', { exact: true })).toHaveValue('Omnitrope 10 mg');
-  // Dawka pusta (P-3) z podpowiedzią i zdaniem o regule rodzaju.
-  await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Wpisz dawkę podawaną. Rodzaj sprawdzany według wieku punktu — jak dziś w DocPro.');
+  // Dawka pusta (P-3) z podpowiedzią i zdaniem o regule rodzaju. 5a (E5 10, tabela E5-8): bez „— jak dziś w DocPro”.
+  await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Wpisz dawkę podawaną. Rodzaj sprawdzany według wieku punktu.');
   await expect(dialog.locator('.vpt-ghp-done')).toBeHidden();
   await expect(dialog.locator('.vpt-ghp-foot-note')).toHaveText('Zapisze się z wizytą po zamknięciu okna.');
   await expect(dialog.locator('.vpt-ghp-dfoot button')).toHaveText(['Zamknij', 'Zapisz i dodaj kolejnyZapisz i kolejny', 'Zapisz punkt']);
@@ -93,7 +93,7 @@ test('nowa wizyta: okno R9 z tekstami otwartej wizyty, „20,1”/„117,5” �
 
   await startDeliveryLog(frame);
   await fill(dialog, { lata: '8', miesiace: '3', wzrost: '117,5', masa: '20,1', dawka: '0,5' });
-  await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Dla 20,1 kg to 0,025 mg/kg/d. Rodzaj sprawdzany według wieku punktu — jak dziś w DocPro.');
+  await expect(dialog.locator('.vpt-ghp-hint')).toHaveText('Dla 20,1 kg to 0,025 mg/kg/d. Rodzaj sprawdzany według wieku punktu.'); // 5a (E5 10)
   await dialog.getByRole('button', { name: 'Zapisz i dodaj kolejny' }).click();
   const status = dialog.locator('.vpt-ghp-done');
   await expect(status).toHaveText('Dodano: Kontynuacja leczenia, 8 l. 3 mies. Wpisz kolejny punkt.');

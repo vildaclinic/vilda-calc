@@ -148,18 +148,23 @@ dawek i niczego nie zapisuje.
   (otwarcie to wczytanie pacjenta albo wyczyszczenie danych); blok punktów
   czekający z fokusem na przebudowę dostaje zakładkę „Punkty leczenia” (`pokaz`).
   Na telefonie pasek zakładek przewija się w bok tylko w sobie. Bez panelu z gniazdami (pierwsze punkty w otwartej wizycie, panel
-  bez przełącznika) bloki stoją pod panelem, z tytułami. Stopka: „Przejdź do DocPro”; tam, gdzie
-  bloku dawki nie ma (Karta w oknie, pacjent bez punktów), także „Dawkę oblicza się
-  w DocPro.”. Leczenie GH jest też pozycją listy leczeń (w Karcie w Gabinecie — przełącznika
+  bez przełącznika) bloki stoją pod panelem, z tytułami. Od kroku 5a (P-GH-DO-KARTY-5A,
+  2026-12-13) sekcja nie ma stopki „Przejdź do DocPro” ani zdania „Dawkę oblicza się w DocPro.”:
+  w Karcie w oknie zakładka „Wydanie leku” pokazuje tylko do odczytu ostatnie obliczenie
+  zapisane w wizycie (z „Kopiuj zalecenia”), a bez niego — „W zapisanych wizytach nie ma
+  obliczenia dawki. Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.”.
+  Leczenie GH jest też pozycją listy leczeń (w Karcie w Gabinecie — przełącznika
   leczeń, „rhGH”), wyprowadzoną z punktów, bez zapisu w rejestrze leczeń. Panel otyłości zostaje
   w „Monitorowaniu leczenia”.
 - Pacjent bez punktów GH: wybór GH otwiera sekcję w stanie początkowym (nagłówek
-  „Nie zapisano jeszcze punktów leczenia.”, „Włącz leczenie z tej wizyty”, stopka
-  z „Przejdź do DocPro” i „Anuluj”). Stan nie jest zapisywany; „Anuluj” (dopóki lista
-  jest pusta) zamyka sekcję i wraca na „Dodaj leczenie”.
-- „Przejdź do DocPro” to zwykły odnośnik `docpro.html`, obsługiwany tak jak pozycja
-  „DocPro” w menu: w powłoce przełącza ramkę, na samodzielnej stronie głównej
-  przekazuje otwartą wizytę albo pokazuje dotychczasowy komunikat.
+  „Nie zapisano jeszcze punktów leczenia.”; w otwartej wizycie blok „Dawka i wydanie leku”
+  z kalkulatorem nad „Włącz leczenie z tej wizyty” i „Kontynuuj leczenie z tej wizyty” —
+  okno pierwszego punktu bierze program, preparat i dawkę z obliczenia (krok 5a, E5 5);
+  stopka z „Anuluj”). Stan nie jest zapisywany; „Anuluj” (dopóki lista jest pusta) zamyka
+  sekcję i wraca na „Dodaj leczenie”.
+- Do kroku 5a stopka sekcji miała „Przejdź do DocPro” (zwykły odnośnik `docpro.html`). Od 5a
+  GH w DocPro jest tylko do odczytu, a punkty, dawkę i wizytę kontrolną prowadzi się w Karcie
+  (`docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A).
 
 Klasyczna Karta w `vilda_auth_ui.js` nie zmienia się.
 

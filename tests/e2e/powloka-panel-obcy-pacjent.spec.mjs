@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // P-POWLOKA-OBCY (2026-10-06) — panel powłoki nie może po cichu przejąć innego pacjenta.
 //
@@ -11,6 +12,11 @@ import { expect, test } from '../support/test-czas.mjs';
 //
 // Każdy test chodzi wyłącznie przez prawdziwą powłokę i interfejs (lista pacjentów, Terminarz, skok do punktu GH,
 // „Zapisz” w panelu bocznym) i sprawdza dane kliniczne, a nie tylko nazwisko na ekranie.
+//
+// 5a (P-GH-DO-KARTY, decyzje E5 9 i 5A 8–9): skok z notatki do punktu GH nie wczytuje już pacjenta do DocPro — otwiera
+// Kartę pacjenta na „Leczeniu”: w Gabinecie (Start), gdy powłoka go ma, a bez Gabinetu w oknie Karty nad Terminarzem;
+// bez zamiaru „gh-jump”. Testy skoku sprawdzają więc, że skok kończy się w Karcie i niczego nie miesza. Obcy panel
+// Start w tle (dawniej po skoku do DocPro) sprawdza osobny test, w którym Y wczytuje sam DocPro.
 //
 // Dane wyłącznie FIKCYJNE, własne konto sejfu w efemerycznym profilu przeglądarki.
 test.use({ serviceWorkers: 'block' });
@@ -104,7 +110,8 @@ const zalozPacjentow = (start, wariant) => start.evaluate(async ({ x, y }) => {
   return { x: a.patientId, y: b.patientId };
 }, { x: X_PAY, y: yPay(wariant) });
 
-/* Wizyta Y w Terminarzu z przyciskiem „↗ Trend dawki / punkt GH” (pola jak _tzSaveVisit() w gh_igf_therapy.js). */
+/* Wizyta Y w Terminarzu z przyciskiem skoku do punktu GH (pola jak _tzSaveVisit() w gh_igf_therapy.js). Notatka ma
+   ghPointId, więc od 5a przycisk to „↗ Pokaż punkt leczenia” (dawniej „↗ Trend dawki / punkt GH”). */
 const zalozWizyteY = (start, idY) => start.evaluate(async (pid) => {
   const d = new Date();
   const iso = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
@@ -145,38 +152,79 @@ async function wczytajZListy(page, ctx, nazwa, wybor) {
 }
 
 /* Wczytanie w panelu innym niż Start: lista pacjentów powłoki otwiera się zawsze w Start, więc tu ścieżka
-   source:"pick" z vilda_auth_ui.js (applyLoadedData + vilda:patient-loaded) i wybór wizyty w oknie „Co chcesz zrobić?”. */
+   source:"pick" z vilda_auth_ui.js (applyLoadedData + vilda:patient-loaded) i wybór wizyty w oknie „Co chcesz zrobić?”.
+   W powłoce z Gabinetem (bramka PRO na Start) wybór wizyty należy do Gabinetu: DocPro nie pyta „Co chcesz zrobić?”
+   i wczytuje pacjenta z pustymi polami wizyty (jak dawny skok GH) — wtedy `wybor` nie ma zastosowania. Zwraca, czy
+   wczytanie szło drogą Gabinetu. */
 async function wczytajWRamce(page, ctx, patientId, wybor) {
-  await ctx.evaluate(async (pid) => {
+  const zGabinetem = await ctx.evaluate(async (pid) => {
+    const gabinet = window.VildaDataImportExport?.usesHomeVisitForm?.() === true;
     const p = await window.VildaVault.getPatient(pid);
     const snap = p.snapshots[0];
     window.applyLoadedData(snap.payload);
     document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
       detail: { patientId: pid, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
     }));
+    return gabinet;
   }, patientId);
-  await ctx.waitForSelector('#vildaLoadChoiceModal', { state: 'visible', timeout: 10000 });
-  await ctx.click(wybor === 'restore' ? '#vildaLcmRestore' : '#vildaLcmNew');
-  await ctx.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
+  if (zGabinetem) {
+    await ctx.waitForFunction((pid) => window._vildaCurrentPatientId === pid, patientId, { timeout: 10000 });
+  } else {
+    await ctx.waitForSelector('#vildaLoadChoiceModal', { state: 'visible', timeout: 10000 });
+    await ctx.click(wybor === 'restore' ? '#vildaLcmRestore' : '#vildaLcmNew');
+    await ctx.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
+  }
   await page.waitForTimeout(2000);
+  return zGabinetem;
 }
 
-/* Terminarz → wizyta Y → „Edytuj” → „↗ Trend dawki / punkt GH” (skok do DocPro). */
-async function skokGHDoY(page, idY) {
+/* Terminarz → wizyta Y → „Edytuj” → „↗ Pokaż punkt leczenia”. Do 5a „↗ Trend dawki / punkt GH”, a skok wczytywał Y
+   w DocPro; od 5a (E5 9) kończy się w Karcie Y (patrz oczekujKartyWOknie, oczekujKartyWGabinecie). Zwraca ramkę
+   Terminarza i długość historii tuż przed kliknięciem. */
+async function kliknijSkokGH(page) {
   await page.locator('a.sidebar-link[href="terminarz.html"]').click();
   const t = await ramka(page, 'Terminarz', { formularz: false });
   await t.waitForSelector('.tz-row', { state: 'visible', timeout: 15000 });
   await t.locator('.tz-row', { hasText: 'Fikcyjna Druga' }).first().locator('button[data-act="edit"]').click();
-  const skok = t.locator('.vilda-pne button', { hasText: 'Trend dawki / punkt GH' });
+  const skok = t.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
   await skok.waitFor({ state: 'visible', timeout: 10000 });
+  await expect(skok, '5a: przycisk notatki z punktem GH').toHaveText('↗ Pokaż punkt leczenia');
+  const historia = await page.evaluate(() => window.history.length);
   await skok.click();
-  const docpro = await ramka(page, 'DocPro');
-  await docpro.waitForFunction((y) => window._vildaCurrentPatientId === y
-    || Boolean(document.querySelector('.vug-backdrop')), idY, { timeout: 20000 });
-  if (await docpro.locator(STRAZNIK).isVisible()) await odpowiedzStraznikowi(docpro, 'skok GH do DocPro');
-  await docpro.waitForFunction((y) => window._vildaCurrentPatientId === y, idY, { timeout: 20000 });
-  return docpro;
+  return { t, historia };
 }
+
+/* 5a, powłoka bez Gabinetu: Karta Y w oknie w ramce Terminarza, na „Leczeniu”; arkusz notatki zamknięty, bez pytań. */
+async function oczekujKartyWOknie(t, nazwa) {
+  const karta = t.locator('.vilda-auth-card[role="dialog"]')
+    .filter({ has: t.getByRole('heading', { name: 'Karta pacjenta', level: 2, exact: true }) });
+  await expect(karta, `skok otworzył Kartę pacjenta: ${nazwa}`).toBeVisible({ timeout: 20000 });
+  await expect(karta).toContainText(nazwa);
+  await expect(karta.locator('.vilda-patient-tabs .vilda-patient-tab[data-tab="leczenie"]'), 'Karta na „Leczeniu”')
+    .toHaveClass(/\bvilda-patient-tab--active\b/, { timeout: 20000 });
+  await expect(karta.locator('.vilda-patient-tab-content[data-tab="leczenie"]')).toBeVisible();
+  await expect(t.locator('.vilda-pne'), 'arkusz notatki zamknięty').toHaveCount(0);
+  await expect(t.locator(STRAZNIK), 'skok o nic nie pyta').toHaveCount(0);
+  return karta;
+}
+
+/* 5a, powłoka z Gabinetem: Karta Y w Gabinecie (ramka Start), sekcja „Leczenie” wybrana i widoczna. */
+async function oczekujKartyWGabinecie(start, idY) {
+  await start.waitForFunction((y) => sessionStorage.getItem('vildaCurrentPatientId') === y
+    && Boolean(document.querySelector('#vhomePatientOverview .vhome-native-patient-card')), idY, { timeout: 30000 });
+  const karta = start.locator('#vhomePatientOverview');
+  await expect(karta.getByRole('tab', { name: 'Leczenie', exact: true }), 'Karta Y na „Leczeniu”')
+    .toHaveAttribute('aria-selected', 'true', { timeout: 20000 });
+  await expect(karta.locator('.vilda-patient-tab-content[data-tab="treatment"]')).toBeVisible();
+  return karta;
+}
+
+/* Karta przeglądarki: bieżący pacjent, klucze zamiaru skoku w sessionStorage (od 5a żadnych) i adres powłoki. */
+const kartaPrzegladarki = (page) => page.evaluate(() => ({
+  pacjent: window.sessionStorage.getItem('vildaCurrentPatientId'),
+  zamiary: Object.keys(window.sessionStorage).filter((k) => /gh-?jump|ghJump/i.test(k)),
+  hash: String(window.location.hash || ''),
+}));
 
 /* Migawki sesji karty próbkowane przez czas paczek lustra (180/1000/2600 ms) i zapisów z debounce. */
 async function probkujMigawki(page, ms) {
@@ -287,12 +335,11 @@ test.describe('panel powłoki z innym pacjentem', () => {
   test.setTimeout(300_000);
 
   for (const [wariant, wybor] of [['nogh', 'new'], ['oby', 'restore']]) {
-    test(`Start z X → skok GH do Y w DocPro → powrót → „Zapisz”: rekord Y bez danych X (Y ${wariant}, X „${wybor}”)`, async ({ page }) => {
+    test(`Start z X → DocPro wczytuje Y → powrót → „Zapisz”: rekord Y bez danych X (Y ${wariant}, X „${wybor}”)`, async ({ page }) => {
       const natywne = [];
       page.on('dialog', (d) => { natywne.push(d.message()); d.dismiss().catch(() => {}); });
       const start = await powlokaZKontem(page);
       const ids = await zalozPacjentow(start, wariant);
-      expect(await zalozWizyteY(start, ids.y), 'wizyta Y w Terminarzu').toBe(true);
 
       await wczytajZListy(page, start, 'Fikcyjny Pierwszy', wybor);
       await expect(start.locator('#lastName')).toHaveValue('Fikcyjny');
@@ -308,7 +355,19 @@ test.describe('panel powłoki z innym pacjentem', () => {
       if (wybor === 'restore') await expect.poll(() => mini(page), { timeout: 10000 }).toMatch(/Waga.*25,0.*Wzrost.*126,0/);
       await oznacz(start, 'start-x');
 
-      await skokGHDoY(page, ids.y);
+      // Drugi panel wczytuje Y, a Start z X zostaje w tle. Do 5a robił to skok GH z Terminarza (wczytywał Y w DocPro);
+      // od 5a (E5 9) skok kończy się w Karcie pacjenta (testy niżej), więc Y wczytuje sam DocPro — ścieżką source:"pick",
+      // jak w pozostałych testach tego pliku. Strażnik w DocPro (jak przy dawnym skoku) nie dochodzi tu do głosu.
+      await page.evaluate(() => window.VildaShell.navigate('docpro'));
+      const docpro = await ramka(page, 'DocPro');
+      await page.waitForTimeout(2000);
+      expect(await wczytajWRamce(page, docpro, ids.y, 'new'), 'powłoka z Gabinetem: wybór wizyty należy do Gabinetu').toBe(true);
+      await expect(docpro.locator('#vildaLoadChoiceModal'), 'DocPro nie pyta „Co chcesz zrobić?”').toHaveCount(0);
+      await expect(docpro.locator('#lastName'), 'DocPro wczytał Y').toHaveValue('Fikcyjna');
+      expect(await docpro.evaluate(() => [window._vildaCurrentPatientId, window.VildaPanelPacjent.nieaktualny()]),
+        'DocPro trzyma Y i jest jego właścicielem').toEqual([ids.y, false]);
+      expect(await docpro.evaluate(() => [document.getElementById('weight').value, document.getElementById('height').value]),
+        'DocPro z Y z pustymi polami wizyty (jak po dawnym skoku GH)').toEqual(['', '']);
       const migawki = await probkujMigawki(page, 4500);
       const hybrydy = migawki.filter((m) => m && /Fikcyjna/.test(String(m.name || '')) && znacznikiX(m).length);
       expect(hybrydy.map(znacznikiX), 'migawka sesji karty nigdy nie łączy nazwiska Y z danymi X').toEqual([]);
@@ -335,14 +394,111 @@ test.describe('panel powłoki z innym pacjentem', () => {
         .toBeLessThanOrEqual(historiaPrzed + 1);
       const stan = await stanPanelu(s2);
       expect(stan.id, 'tożsamość ramki Start = Y').toBe(ids.y);
+      expect(stan.nazwisko, 'formularz Startu z nazwiskiem Y').toBe('Fikcyjna');
       expect(bezZnacznikowX(stan), `Start po powrocie nie trzyma danych X: ${JSON.stringify(stan)}`).toEqual(CZYSTO);
       if (wariant === 'oby') expect(stan.otylosc, 'własny punkt otyłości Y zostaje').toContain('ob-y1');
 
-      // Skok GH otwiera nową wizytę Y bez daty urodzenia: lekarz podaje też wiek.
+      // DocPro otworzył nową wizytę Y bez daty urodzenia: lekarz podaje też wiek.
       await wpiszPomiar(s2, 36.8, 142.1, 11);
       await page.locator('#saveDataBtnSidebar').click();
+      // P-SPOJNOSC-PACJENTA (#1283): po powrocie z DocPro Start nie ma potwierdzonej karty Y (wizyta odtworzona
+      // z sesji nie niesie identyfikatora pacjenta), więc „Zapisz” pyta „Który to pacjent?” także przy jednym
+      // dopasowaniu po nazwie. Decyzja właściciela 2026-12-14: test uwzględnia to okno. Jedynym kandydatem jest Y
+      // (nigdy X); lekarz wybiera Y, a dalsze asercje sprawdzają zapis jak dotąd.
+      const okno = s2.locator('.vilda-auth-sheet-title', { hasText: 'Który to pacjent?' });
+      await expect(okno, 'Start pyta o kartę Y przed zapisem').toBeVisible({ timeout: 15000 });
+      const kandydat = s2.locator('.vilda-auth-kandydat');
+      await expect(kandydat, 'jeden kandydat').toHaveCount(1);
+      await expect(kandydat, 'kandydatem jest Y').toContainText('Fikcyjna Druga');
+      await expect(kandydat, 'X nie jest kandydatem').not.toContainText('Fikcyjny Pierwszy');
+      await kandydat.click();
+      await expect(okno).toHaveCount(0);
       await expect.poll(async () => (await rekordy(s2, ids)).y.n, { timeout: 15000 }).toBe(przed.y.n + 1);
       const po = await rekordy(s2, ids);
+      expect(znacznikiX(po.y.najnowszy), 'najnowszy zapis Y bez danych X').toEqual([]);
+      expect(po.y.najnowszy.name).toBe('Fikcyjna Druga');
+      expect(po.y.najnowszy.user).toMatchObject({ age: 11, ageMonths: 0, weight: 36.8, height: 142.1 });
+      if (wariant === 'oby') {
+        expect((po.y.najnowszy.obesityTherapyPoints || []).map((x) => x.id), 'zapis Y zachowuje własny punkt otyłości').toContain('ob-y1');
+      }
+      expect(po.x.n, 'rekord X bez nowego zapisu').toBe(przed.x.n);
+      expect(natywne, 'bez okien natywnych').toEqual([]);
+    });
+  }
+
+  for (const [wariant, wybor] of [['nogh', 'new'], ['oby', 'restore']]) {
+    test(`Start z X → skok GH do Y (Karta Y w Gabinecie) → „Zapisz” nowej wizyty Y: rekord Y bez danych X (Y ${wariant}, X „${wybor}”)`, async ({ page }) => {
+      const natywne = [];
+      page.on('dialog', (d) => { natywne.push(d.message()); d.dismiss().catch(() => {}); });
+      const start = await powlokaZKontem(page);
+      const ids = await zalozPacjentow(start, wariant);
+      expect(await zalozWizyteY(start, ids.y), 'wizyta Y w Terminarzu').toBe(true);
+
+      await wczytajZListy(page, start, 'Fikcyjny Pierwszy', wybor);
+      await expect(start.locator('#lastName')).toHaveValue('Fikcyjny');
+      const stanX = await stanPanelu(start);
+      expect(stanX.porcje, 'warunek wstępny: pokarm X (7 porcji) na Start').toContain(7);
+      const przed = await rekordy(start, ids);
+      // Mini-podsumowanie powłoki (bramka PRO podmieniona jak w mini-podsumowanie-wyczysc.spec.mjs). Pomiar X jest
+      // w formularzu tylko przy „Odtwórz zapis” — „Nowy pomiar” czyści masę i wzrost wizyty.
+      await start.evaluate(() => {
+        window.VildaProAccess.hasAccess = () => true;
+        document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
+      });
+      if (wybor === 'restore') await expect.poll(() => mini(page), { timeout: 10000 }).toMatch(/Waga.*25,0.*Wzrost.*126,0/);
+      await oznacz(start, 'start-x');
+
+      // 5a (E5 9): skok nie prowadzi już do DocPro. Z bramką PRO powłoka ma Gabinet: przechodzi do Startu i otwiera tam
+      // Kartę Y na „Leczeniu”. Start trzyma X z niezapisanym formularzem, więc najpierw pyta strażnik — w tym samym
+      // dokumencie i zanim cokolwiek się wczyta (formularz X nie przepada bez decyzji lekarza).
+      const { historia } = await kliknijSkokGH(page);
+      await expect(page.locator('iframe.app-pane[title="Start"]'), 'skok prowadzi do Gabinetu (Start)').toBeVisible({ timeout: 20000 });
+      await expect.poll(async () => await start.locator(STRAZNIK).isVisible()
+        || await start.evaluate((y) => sessionStorage.getItem('vildaCurrentPatientId') === y, ids.y), { timeout: 30000 }).toBe(true);
+      if (await start.locator(STRAZNIK).isVisible()) {
+        expect(await kartaPrzegladarki(page), 'przed odpowiedzią strażnikowi nic się nie wczytuje').toMatchObject({ pacjent: ids.x, zamiary: [] });
+        expect(await znacznik(start), 'strażnik pyta w tym samym dokumencie Startu').toBe('start-x');
+        expect(await start.evaluate(() => [document.getElementById('lastName').value, window._vildaCurrentPatientId]),
+          'formularz X nietknięty do decyzji').toEqual(['Fikcyjny', ids.x]);
+        await odpowiedzStraznikowi(start, 'skok GH do Karty Y w Gabinecie');
+      }
+      const karta = await oczekujKartyWGabinecie(start, ids.y);
+      await expect(page.locator('iframe.app-pane[title="DocPro"]'), '5a: skok nie otwiera DocPro').toHaveCount(0);
+      expect(await kartaPrzegladarki(page), '5a: Karta Y bez zamiaru skoku').toEqual({ pacjent: ids.y, zamiary: [], hash: '#/start' });
+      expect(await page.evaluate(() => window.history.length), 'przejście do Karty dodaje najwyżej jeden wpis w historii')
+        .toBeLessThanOrEqual(historia + 1);
+      const migawki = await probkujMigawki(page, 4500);
+      const hybrydy = migawki.filter((m) => m && /Fikcyjna/.test(String(m.name || '')) && znacznikiX(m).length);
+      expect(hybrydy.map(znacznikiX), 'migawka sesji karty nigdy nie łączy nazwiska Y z danymi X').toEqual([]);
+
+      // Start po wczytaniu Y w Gabinecie (do 5a: Start nieaktualny w tle, przeładowany przy powrocie): właściciel Y,
+      // formularz i pamięć bez danych X, a Karta pokazuje leczenie Y, nie X.
+      const stan = await stanPanelu(start);
+      expect(stan.id, 'tożsamość ramki Start = Y').toBe(ids.y);
+      expect(stan.nazwisko, 'formularz Startu z nazwiskiem Y, nie X').toBe('Fikcyjna');
+      expect(await start.evaluate(() => [window.VildaPanelPacjent.nieaktualny(), window.VildaPanelPacjent.wlasciciel()]),
+        'Start jest właścicielem Y, nie panelem nieaktualnym').toEqual([false, ids.y]);
+      expect(bezZnacznikowX(stan), `Start po skoku nie trzyma danych X: ${JSON.stringify(stan)}`).toEqual(CZYSTO);
+      if (wariant === 'oby') expect(stan.otylosc, 'własny punkt otyłości Y zostaje').toContain('ob-y1');
+      const leczenie = karta.locator('.vilda-patient-tab-content[data-tab="treatment"]');
+      await expect(leczenie, 'Karta pokazuje leczenie Y')
+        .toContainText(wariant === 'oby' ? 'Leczenie otyłości — Fikcyjny lek Y' : 'Nie zapisano jeszcze leczenia.');
+      // Leczenie X: Genotropin (GH) i Saxenda – liraglutyd 0,6 mg (otyłość). Samo „Saxenda” występuje też w stałym
+      // tekście pomocy oceny leczenia otyłości („Nie rozpoznano leku (Wegovy/Saxenda/…)”), więc szukamy danych X.
+      await expect(leczenie, 'Karta Y bez leczenia X (GH i otyłość)').not.toContainText(/Genotropin|liraglutyd|0,6 mg/);
+      // Pasek powłoki przy Karcie Y nie pokazuje pomiarów X.
+      await expect.poll(() => mini(page), { message: 'mini-podsumowanie bez pomiarów X', timeout: 10000 })
+        .not.toMatch(/25,0|126,0/);
+      await page.waitForTimeout(1500);
+      expect(await mini(page), 'mini-podsumowanie nadal bez pomiarów X').not.toMatch(/25,0|126,0/);
+
+      // „Zapisz”: Karta po skoku jest tylko do odczytu — lekarz zaczyna w Gabinecie nową wizytę Y (bez daty urodzenia,
+      // więc podaje też wiek) i zapisuje ją przyciskiem w panelu bocznym.
+      await openVisitAnalysis(start, 'new');
+      await wpiszPomiar(start, 36.8, 142.1, 11);
+      await page.locator('#saveDataBtnSidebar').click();
+      await expect.poll(async () => (await rekordy(start, ids)).y.n, { timeout: 15000 }).toBe(przed.y.n + 1);
+      const po = await rekordy(start, ids);
       expect(znacznikiX(po.y.najnowszy), 'najnowszy zapis Y bez danych X').toEqual([]);
       expect(po.y.najnowszy.name).toBe('Fikcyjna Druga');
       expect(po.y.najnowszy.user).toMatchObject({ age: 11, ageMonths: 0, weight: 36.8, height: 142.1 });
@@ -488,7 +644,7 @@ test.describe('panel powłoki z innym pacjentem', () => {
     await expect(d2.locator('#lastName')).toHaveValue('Fikcyjny-Nowy');
   });
 
-  test('skok GH do nieaktualnego DocPro (DocPro z X, Start z Y): DocPro przeładowany przy pokazaniu, pokazuje Y bez danych X', async ({ page }) => {
+  test('skok GH przy nieaktualnym DocPro (DocPro z X, Start z Y): Karta Y w oknie, DocPro w tle nietknięty; przy pokazaniu przeładowany, z Y bez danych X', async ({ page }) => {
     const start = await powlokaZKontem(page);
     const ids = await zalozPacjentow(start, 'nogh');
     expect(await zalozWizyteY(start, ids.y)).toBe(true);
@@ -504,11 +660,26 @@ test.describe('panel powłoki z innym pacjentem', () => {
     await wczytajZListy(page, s, 'Fikcyjna Druga', 'new');
     await expect(s.locator('#lastName')).toHaveValue('Fikcyjna');
 
-    const d2 = await skokGHDoY(page, ids.y);
+    // 5a (E5 9): do 5a skok pokazywał nieaktualny DocPro i wczytywał w nim Y. Teraz (powłoka bez Gabinetu) otwiera Kartę
+    // Y w oknie nad Terminarzem — DocPro zostaje w tle: nieprzeładowany, nieaktualny i z X, a karta przeglądarki przy Y.
+    const { t } = await kliknijSkokGH(page);
+    await oczekujKartyWOknie(t, 'Fikcyjna Druga');
+    await page.waitForTimeout(2500);
+    await expect(page.locator('iframe.app-pane[title="DocPro"]'), 'skok nie pokazuje DocPro').toBeHidden();
+    expect(await kartaPrzegladarki(page), '5a: skok bez wczytania, bez zamiaru i bez nawigacji')
+      .toEqual({ pacjent: ids.y, zamiary: [], hash: '#/terminarz' });
+    expect(await znacznik(docpro), 'DocPro w tle nie jest przeładowywany przez skok').toBe('docpro-x');
+    expect(await docpro.evaluate(() => [document.getElementById('lastName').value, window.VildaPanelPacjent.nieaktualny()]),
+      'DocPro w tle nie przejmuje Y').toEqual(['Fikcyjny', true]);
+
+    // Lekarz przechodzi do DocPro: nieaktualny panel jest przeładowany przy pokazaniu i pokazuje Y bez danych X.
+    await page.evaluate(() => window.VildaShell.navigate('docpro'));
+    const d2 = await ramka(page, 'DocPro');
     await expect(d2.locator('#lastName'), 'DocPro pokazuje Y').toHaveValue('Fikcyjna', { timeout: 20000 });
     await page.waitForTimeout(2500);
     expect(await znacznik(d2), 'DocPro przeładowany przy pokazaniu').toBe(null);
-    expect(bezZnacznikowX(await stanPanelu(d2)), 'DocPro po skoku bez danych X').toEqual(CZYSTO);
-    expect(await d2.evaluate(() => window.sessionStorage.getItem('vilda:gh-jump')), 'zamiar skoku skonsumowany').toBe(null);
+    expect(bezZnacznikowX(await stanPanelu(d2)), 'DocPro po pokazaniu bez danych X').toEqual(CZYSTO);
+    // Do 5a tu sprawdzaliśmy, że DocPro skonsumował zamiar „vilda:gh-jump”. Od 5a skok go nie tworzy — sprawdza to
+    // kartaPrzegladarki zaraz po skoku (zamiary: []), więc osobnej asercji tu nie ma.
   });
 });

@@ -1,5 +1,6 @@
 import fs from 'node:fs';
 import { expect, test } from '../support/test-czas.mjs';
+import { sprawdzTrybEdycjiGhDocPro, trybEdycjiGhDocPro } from '../support/gh-docpro-tryb.mjs';
 
 // P-GH-PUNKTY-API rata 2 i rata 3 (D5): monitor punktów terapii GH na prawdziwym DocPro bierze reguły punktu
 // z VildaGhPunkty (vilda_gh_punkty.js); od raty 3 stary kod reguł jest usunięty, a bez tego pliku monitor nie zapisuje
@@ -10,7 +11,9 @@ import { expect, test } from '../support/test-czas.mjs';
 // zablokowany vilda_gh_punkty.js — każda czynność kończy się odmową, a lista i tabela zostają bez zmian.
 // Od P-GH-EDYCJA-KARTA (2026-12-01) wzorzec sprzed API dostaje jedną zamierzoną zmianę O() — opis przy MONITOR_PRZED_API.
 // Dane wyłącznie FIKCYJNE; własne konto sejfu w efemerycznym profilu.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): monitor GH w DocPro jest tylko do odczytu; test sprawdza logikę zapisu, edycji i usuwania punktów
+// w monitorze (droga cofnięcia do etapu 5b), więc biegnie w trybie edycji DocPro — także we własnych kontekstach testu 1.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 // Zamierzona różnica wobec monitora sprzed API (P-GH-EDYCJA-KARTA, 2026-12-01): otwarcie edycji punktu (O()) wpisuje
 // do karty terapii tylko program punktu (#therProg, zapis edycji bierze go stąd — P-GH-PROGRAM-EDYCJA). Dawny monitor
@@ -187,11 +190,13 @@ async function czynnosciLekarza(page, tekstDrugiegoWlaczenia) {
   return kroki;
 }
 
-test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitorze z modułem VildaGhPunkty i na monitorze sprzed API; dzisiejszy deleguje', async ({ browser }) => {
+test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitorze z modułem VildaGhPunkty i na monitorze sprzed API; dzisiejszy deleguje', async ({ browser, ghDocProTrybEdycji }) => {
   test.setTimeout(240_000);
   const wyniki = {};
   for (const wariant of ['teraz', 'przedApi']) {
     const kontekst = await browser.newContext();
+    // 5a: kontekst z browser.newContext() nie dostaje tras fikstury ghDocProTrybEdycji — przełącznik ustawiamy sami.
+    if (ghDocProTrybEdycji) await trybEdycjiGhDocPro(kontekst);
     const page = await kontekst.newPage();
     const bledy = [];
     page.on('pageerror', (e) => bledy.push(String(e && e.message)));
@@ -209,6 +214,7 @@ test('ten sam ciąg czynności lekarza daje ten sam wynik na dzisiejszym monitor
       `${wariant}: O() nie wpisuje leku ani dawki punktu`).toBe(false);
     wyniki[wariant] = await czynnosciLekarza(page, wariant === 'teraz' ? ZAJETY_WIEK_9_0 : DRUGIE_WLACZENIE);
     expect(bledy, `pageerror (${wariant})`).toEqual([]);
+    if (ghDocProTrybEdycji) await sprawdzTrybEdycjiGhDocPro(kontekst);
     await kontekst.close();
   }
 

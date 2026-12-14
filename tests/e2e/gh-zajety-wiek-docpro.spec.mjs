@@ -7,7 +7,9 @@ import { K10, K8, W7, docPro, komunikat, punkty, wsteczny, zamknijKomunikat } fr
 // punkt wsteczny w wieku innego punktu i „Edytuj” ze zmianą wieku na wiek innego punktu — okno „Informacja” z tekstem
 // „W wieku … pacjent ma już punkt leczenia GH.”, bez zapisu; formularz wsteczny i formularz edycji zostają otwarte.
 // Edycja bez zmiany wieku — zapis jak dotąd. Wizyta DocPro: 10 l. 0 mies. (docPro). Dane wyłącznie FIKCYJNE.
-test.use({ serviceWorkers: 'block' });
+// 5a (E5 3–4): GH w DocPro jest tylko do odczytu; ten plik sprawdza logikę zmian punktów w monitorze DocPro (droga cofnięcia
+// 5a do etapu 5b), więc działa w trybie edycji (ghDocProTrybEdycji). Tryb produkcyjny: gh-docpro-tylko-odczyt.spec.mjs.
+test.use({ serviceWorkers: 'block', ghDocProTrybEdycji: true });
 
 const ZAJETY = (wiek) => `W wieku ${wiek} pacjent ma już punkt leczenia GH.`;
 const LISTA = [['start', 7, 0], ['continue', 8, 0], ['continue', 10, 0]];

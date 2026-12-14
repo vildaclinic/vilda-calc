@@ -843,6 +843,63 @@ we wspólnej `punktZgodnyZKarta`, Karta i DocPro naraz — `docs/clinical/ALGORI
   był osobny kurs, zakończony przerwą?”; (4) odmowa: „Nie zapisano: obecne leczenie nie ma „Włączenia leczenia”, więc nie
   wiadomo, gdzie zaczyna się po przerwie. Najpierw dopisz je przez „Dodaj punkt wsteczny”, potem dodaj wcześniejszy
   kurs.”; (5) w tym samym PR (#1272), najpierw na makiecie.
+- **Wykonanie 5a (2026-12-13):** opis w `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A; łatka `vilda_auth_ui.js`
+  w `docs/ZRODLA_ARTEFAKTOW.md`, „Łatka P-GH-DO-KARTY-5A”. Zgodnie z makietą E5-5 – E5-10 (plansze wykonania 5A1–5A7).
+  **Odbiór 5A 1–12 (właściciel, 2026-12-13, „5A 1–12 według rekomendacji”):** 1 — wykonanie zgodne z E5-5 – E5-10,
+  przyjęte; 2 — kliknięcie nieaktywnego przycisku w DocPro pokazuje tylko dymek i nic nie zmienia; 3 — w trybie odczytu
+  opis „Dodaj punkty…” w „Monitorowaniu” ukryty; 4 — telefon, DocPro: krótsza belka, tabela Rodzaj, Wiek, Dawka, od
+  najstarszego, bez kolumny Edytuj/Usuń; 5 — „Dodaj punkt GH w Karcie pacjenta” na Starcie tylko u pacjenta, który ma już
+  punkty, nieaktywny z dymkiem jak dotąd; 6 — po „Zamknij” w oknie punktu wstecznego otwartym ze Startu zostaje Karta na
+  „Punktach leczenia”; 7 — w DocPro „Usuń uszkodzone wpisy”, „Napraw identyfikatory” i „＋ Zapisz jako punkt leczenia GH”
+  też nieaktywne z dymkiem; 8 — skok do punktu, którego nie ma na liście: bursztynowa linia z ikoną „i”; 9 — notatka bez
+  punktu zostaje z „↗ Trend dawki / punkt GH”; 10 — osobno otwarty `docpro.html`: „Otwórz Kartę pacjenta” otwiera Kartę
+  w oknie, bez wybranego pacjenta przycisku nie ma (zamyka R-10); 11 — panel „Zapisz jako punkt leczenia GH” na Starcie
+  nieotwierany, jego kod zostaje do 5b; 12 — jeden PR.
+  **Różnica wobec E5 9 (decyzja właściciela 2026-12-13, „Pierwszy krok 5b”):** odbiornik skoku dla otyłości
+  (`vilda:gh-jump` w `gh_therapy_monitor.js`) w 5a nie przechodzi do osobnego pliku — monitor GH w DocPro dalej się ładuje
+  (tylko do odczytu), więc skok do leczenia otyłości działa jak dotąd. Przeniesienie (z testami, bez zmiany zachowania) to
+  pierwszy PR etapu 5b, przed zdjęciem monitora ze strony.
+  **Droga cofnięcia 5a:** logika edycji GH w DocPro zostaje w kodzie do 5b; jeden mały PR (`ghTylkoOdczyt()` w monitorze,
+  `GH_TYLKO_ODCZYT` w kalkulatorze) przywraca przyciski. Testy E2E logiki edycji DocPro działają w trybie edycji
+  (`test.use({ ghDocProTrybEdycji: true })`, `tests/support/gh-docpro-tryb.mjs`), a tryb produkcyjny sprawdzają
+  `tests/unit/gh-docpro-tylko-odczyt.test.mjs` i `tests/e2e/gh-docpro-tylko-odczyt.spec.mjs`.
+  **Odbiór 5A13 1–14 i 5A14 15 (właściciel, 2026-12-14, „5A13 1–14 i 5A14 15 według rekomendacji”; plansze 5A9–5A14):**
+  (a) „Wyczyść wszystkie pola” i „Zamknij kartę pacjenta” w DocPro — bez zmian (czyszczą tylko roboczą listę strony,
+  7 scenariuszy na danych fikcyjnych); (c) stare ukryte dymki „…edytuj w module „Monitorowanie…”” — nikt ich nie widzi.
+  1 — (B) okno „Dodaj punkt wsteczny” otwarte ze Startu wybiera rodzaj według wieku pomiaru: w trakcie kursu „Kontynuacja
+  leczenia”, po Zakończeniu „Włączenie leczenia” (5A9); 2 — rodzaj nie zmienia się sam po poprawie wieku albo wyborze
+  innego pomiaru w oknie (reguła kursów sprawdza przy zapisie); 3 — ukryte stare dymki poprawić w 5b, nie w 5a;
+  4 — (D) po udanym zapisie punktu otwartego przyciskiem „Dodaj punkt GH w Karcie pacjenta” wiersz ręczny znika, a w jego
+  miejscu jest wiersz punktu z „Zobacz w Karcie pacjenta”, jak w D8 (5A10); 5 — punkt dodany w Karcie bez przycisku ze
+  Startu (wpisany ręcznie, „Wybierz z historii pomiarów”) — bez zmian w 5a (osobny krok z makietą, jeśli właściciel
+  zechce); 6 — wiersz ze strzałką z komentarzem na wykresie zostaje; 7 — gdy lekarz w oknie zmieni wiek albo pomiar,
+  wiersz zostaje; 8 — dwa identyczne wiersze w tym samym wieku: znika jeden (kliknięty), drugi zostaje zapisem lekarza;
+  9 — okno nie zapowiada zamiany wiersza; 10 — bez poprawiania podwójnych pomiarów z wersji roboczej 5a (tylko dane
+  testowe); 11 — „Usuń punkt” takiego punktu usuwa pomiar razem z nim, pasek potwierdzenia uprzedza (jak w D8),
+  przywracanie wiersza — do rozważenia w 5b; 12 — (E) w otwartej wizycie zasada „jeden pomiar w jednym wieku” bierze kartę
+  „Zaawansowane obliczenia wzrostowe” taką, jaka jest teraz na Starcie: poprawiony wiersz liczy się nową wartością,
+  usunięty nie blokuje (5A11); 13 — lista „Wybierz z historii pomiarów” bez zmian; 14 — B, D i E w PR 5a (#1276) jako
+  osobne commity, z testami i wpisami w ALGORITHMS; 15 — Karta bez Gabinetu (strona otwarta osobno, poza powłoką):
+  „↗ Pokaż punkt leczenia” prowadzi do „Leczenie › Analiza”, wiersz punktu w tabeli „Wskaźniki w kolejnych punktach”
+  podświetlony 3 s, z fokusem; punktu nie ma na liście — bursztynowa linia „Tego punktu leczenia nie ma już na liście —
+  mógł zostać usunięty albo unieważniony.”; punkt z wcześniejszego kursu — bursztynowa linia „Punkt 6 l. 0 mies. jest
+  z wcześniejszego kursu leczenia — tabela pokazuje obecny kurs.” (wiek z punktu); w PR 5a jako osobny commit z testami
+  (komputer i telefon). Notatka bez punktu („↗ Trend dawki / punkt GH”) i Karta w Gabinecie — bez zmian.
+  **Odbiór 5A18 1–7 (właściciel, 2026-12-14, „5A18 1–7 według rekomendacji”; plansze 5A15–5A18, pytania po przeglądzie
+  poprawek B, D, E i 15):** 1 — (B) kurs bez Włączenia, pomiar ze Startu sprzed pierwszego punktu kursu: okno proponuje
+  „Włączenie leczenia”, zapis zdejmuje linię „Kurs bez Włączenia” (jak L 5) — bez zmian; 2 — kurs po Zakończeniu bez
+  Włączenia, pomiar za jego ostatnim punktem: okno proponuje Włączenie, zapis dostaje odmowę z podpowiedzią (nie
+  Zakończenie, które zapisałoby się bez komunikatu) — bez zmian; 3 — pomiar sprzed pierwszego kursu, który ma już
+  Włączenie: Włączenie z odmową — bez zmian; 4 — (15) na liście nie ma żadnego punktu leczenia, a notatka wskazuje punkt:
+  ta sama bursztynowa linia „Tego punktu leczenia nie ma już na liście — mógł zostać usunięty albo unieważniony.” na górze
+  zakładki „Leczenie”, nad „Rozpoznaniami pacjenta”, odstęp jak między blokami zakładki, fokus na zakładce „Leczenie”;
+  obejmuje cztery przypadki z 5A16 (usunięty albo unieważniony jedyny punkt lub kurs, pacjent bez punktów, same uszkodzone
+  wpisy) i kartę GH, która się nie złożyła; Gabinet bez zmian; w PR 5a jako osobny commit z testami (komputer i telefon);
+  5 — (E, K13) poprawa wiersza Startu w zapisanej wizycie zostawia stare kopie pomiaru w tabeli spożycia i w „Podstawowym
+  wzrastaniu”: wariant A — w 5a reguła „jeden pomiar w jednym wieku” bez zmian, przyczynę naprawia osobny PR po 5a,
+  z makietą („Zastosuj dane” przenosi poprawkę na jedyną kopię pomiaru; wymaga zmiany decyzji P-STAN-PRODUCENCI);
+  6 — (D) wiersz Startu ze strzałką bez komentarza zostaje po zapisie punktu, jak wiersz ze strzałką z komentarzem;
+  7 — (D) mała zmiana pomiaru w oknie (np. 128,6 → 128,65 cm) — wiersz Startu zostaje (decyzja 7, porównanie dokładne).
 
 ### Etap 6 — kolejne moduły
 

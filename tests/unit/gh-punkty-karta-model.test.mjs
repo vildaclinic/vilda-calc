@@ -82,8 +82,10 @@ describe('moduł: API, skutki ładowania', () => {
     // Rata 3 (KR-3, sonda K0 C2): rejestr własnych zmian listy roboczej dla gospodarza (sharesGhPoint).
     // V (decyzje właściciela 2026-12-10): punkt „ta wizyta” dla tabeli wskaźników karty GH (punktWizyty).
     // O 4 (decyzje właściciela 2026-12-12): linia „to unieważnienie nie obowiązuje” w Notatkach (liniaNotatki).
-    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'czekaFokus', 'punktWizyty', 'wlasneZmiany',
-      'liniaNotatki', 'model']);
+    // 5a (E5 8, E5 9): skok do punktu z Notatek i Terminarza (pokazPunkt), „Dodaj punkt GH w Karcie pacjenta” ze Startu
+    // (otworzWsteczny).
+    expect(Object.keys(x.VildaGhPunktyKarta)).toEqual(['wersja', 'renderInto', 'zamknijOkno', 'czekaFokus', 'pokazPunkt', 'otworzWsteczny',
+      'punktWizyty', 'wlasneZmiany', 'liniaNotatki', 'model']);
     for (const nazwa of ['refreshGHTherapyMonitor', 'ghAddTherapyPoint', 'ghAddRetroPoint']) expect(x[nazwa]).toBeUndefined();
     // blur okna: fokus wyszedł z dokumentu do powłoki app.html albo innej ramki — działanie użytkownika poza blokiem; całe
     // okno przeglądarki w tle — nie, do powrotu fokusu do okna (focus).
@@ -217,7 +219,8 @@ describe('stan bloku (tabela P-GH-PUNKTY-KARTA, pierwszy spełniony wiersz)', ()
     expect(M.stanDzialan(we({ tryb: 'edit', najnowsza: 'blad' }))).toMatchObject({ wiersz: 6, powod: tekst });
   });
   it('6: lista robocza bez wspólnego punktu z wersją pokazaną — własny powód (ponowne otwarcie formularza nie pomaga)', () => {
-    const innaLista = 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz w DocPro albo po „Zakończ wizytę”.';
+    // 5a (tabela E5-8): bez odesłania do DocPro.
+    const innaLista = 'Lista punktów leczenia różni się od zapisanej w tej wizycie. Punkt dodasz po „Zakończ wizytę”.';
     expect(T.innaLista).toBe(innaLista);
     expect(M.stanDzialan(we({ niespojna: 'bez-wspolnego', zrodlo: 'pokazana' }))).toMatchObject({ wiersz: 6, aktywny: false, powod: innaLista });
     // Wiązanie z własnym powodem (zbierz) ma pierwszeństwo; inna niezgodność — dalej „Otwórz formularz ponownie.”.
@@ -465,7 +468,10 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       // Decyzje O 1–4 (2026-12-12): notatki o unieważnieniu jednej próby zapisu i ich cofnięcie.
       'zapiszNotatkiProby', 'cofnijNotatki', 'tekstPoCofnieciu',
       // Krok 5-0, C (decyzje K5 6–10, 2026-12-12): wcześniejszy kurs leczenia.
-      'obecneLeczenie', 'tekstZasadyKursu', 'ocenWczesniejszegoKursu', 'tekstPoKursieWczesniejszym']);
+      'obecneLeczenie', 'tekstZasadyKursu', 'ocenWczesniejszegoKursu', 'tekstPoKursieWczesniejszym',
+      // Decyzja 5A13 12 (2026-12-14): bieżąca karta „Zaawansowane obliczenia wzrostowe” w regułach 10 A i 12 A; odczyt
+      // bieżącej karty (przegląd poprawki E).
+      'wierszeKartyStartu', 'kartaStartu']);
     for (const k of Object.keys(M)) if (!['TEKSTY', 'DECYZJE'].includes(k)) expect(typeof M[k], k).toBe('function');
   });
 
@@ -519,7 +525,7 @@ describe('rata 3 — API modelu (wersja 2) i teksty', () => {
       T.potwierdzUsuniecieEtykieta, T.kolumny.dzialania]).toEqual(['Dodaj punkt wsteczny', 'Punkt wsteczny',
       'Punkt wsteczny i edycję możesz zrobić teraz.', 'Edytuj', 'Dodaj punkt wsteczny', 'Uzupełnienie dokumentacji', 'Pomiar',
       'Leczenie', 'Wybierz z historii pomiarów', 'Wiek: lata', 'miesiące', 'Wzrost (cm)', 'Masa (kg)', 'Wiek kostny', 'lata',
-      '0–11', 'opcjonalnie', 'np. 0,5', 'Rodzaj sprawdzany według wieku punktu — jak dziś w DocPro.',
+      '0–11', 'opcjonalnie', 'np. 0,5', 'Rodzaj sprawdzany według wieku punktu.' /* 5a, tabela E5-8 */,
       'Zapisuje się od razu w karcie pacjenta.', 'Zapisz i dodaj kolejny', 'Zapisz i kolejny', 'Edytuj punkt leczenia',
       'Usuń punkt', 'Zapisz zmiany', 'Nie usuwaj', 'Potwierdź usunięcie', 'Działania']);
     expect(T.podtytulWstecznyOdczyt('Fikcyjny Antoni')).toBe('Fikcyjny Antoni · uzupełnienie dokumentacji, bez nowej wizyty');
@@ -793,6 +799,145 @@ describe('rata 3 — rodzaje i wartości domyślne okna punktu wstecznego', () =
     expect(M.domyslneWstecznego(L)).toMatchObject({ program: 'PWS', preparat: 'Genotropin 12 mg' });
     // Dawna reguła okna raty 2 (ostatni punkt kursu, program spoza danych → pierwszy program) dałaby SNP.
     expect(M.domyslneFormularza(L, 'continue').program).toBe('SNP');
+  });
+});
+
+// 5a, poprawka B (decyzje właściciela 5A13 1–2, 2026-12-14; plansza 5A9): okno „Dodaj punkt wsteczny” otwarte ze Startu
+// („Dodaj punkt GH w Karcie pacjenta”) z pomiarem wiersza — rodzaj domyślny według wieku TEGO pomiaru, ta sama funkcja co
+// w oknie „Dodaj punkt z tej wizyty” (rodzajeKroku1). Pomiar = pola okna, jak je wpisuje Start (polaPomiaru: napisy
+// z przecinkiem). Bez pomiaru — jak dotąd. Dane wyłącznie fikcyjne.
+describe('poprawka B (5A13 1–2) — rodzaj domyślny okna punktu wstecznego z pomiarem ze Startu', () => {
+  // Plansza 5A9: Włączenie 7 l. 6 mies., Kontynuacja 8 l. 6 mies., Zakończenie 9 l. 6 mies.
+  const PO_Z = [punkt('b-w', 'start', 7, 6, 22, 119, 0.6), punkt('b-k', 'continue', 8, 6, 26, 126, 0.8),
+    punkt('b-z', 'end', 9, 6, 30, 133, 0.9)];
+  const zeStartu = (lata, miesiace, wzrost = '141,0', masa = '33,0') => ({ lata, miesiace, wzrost, masa, wiekKostny: '' });
+  const typ = (lista, pm) => M.domyslneWstecznego(lista, pm).typ;
+  const zapisRodzaju = (lista, pm, t) => M.ocenWstecznego(lista, M.pomiarZPol(pm), { typ: t, ...SNP, podawana: '0,9' });
+
+  it('plansza 5A9: wiersz 10 l. 0 mies. po Zakończeniu → „Włączenie leczenia” (wznowienie), które przechodzi przy zapisie; bez pomiaru — Kontynuacja jak dotąd', () => {
+    const pm = zeStartu('10', '0');
+    expect(M.domyslneWstecznego(PO_Z, pm)).toEqual({ typ: 'start', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: null });
+    expect(M.domyslneWstecznego(PO_Z)).toEqual({ typ: 'continue', program: 'SNP', preparat: 'Omnitrope 10 mg', podawana: null });
+    expect(M.domyslneWstecznego(PO_Z, null).typ).toBe('continue');
+    // Ta sama odpowiedź co okno „Dodaj punkt z tej wizyty” w tym wieku; zapis domyślnego rodzaju przechodzi, Kontynuacja —
+    // dalej odmowa reguły kursów (sprawdzenie przy zapisie bez zmian).
+    expect(M.rodzajeKroku1(PO_Z, 120).domyslny).toBe('start');
+    expect(zapisRodzaju(PO_Z, pm, 'start')).toMatchObject({ ok: true, punkt: { type: 'start', ageYears: 10, ageMonths: 0, height: 141, weight: 33, doseAbs: 0.9 } });
+    expect(zapisRodzaju(PO_Z, pm, 'continue')).toMatchObject({ ok: false, komunikat: A.KOMUNIKATY.kontynuacjaPoZakonczeniu, pola: ['typ'] });
+    // Lista rodzajów okna bez zmian (Zakończenie nieaktywne po zamkniętym kursie).
+    expect(M.rodzajeWsteczne(PO_Z)).toMatchObject({ start: { ok: true }, continue: { ok: true }, end: { ok: false } });
+  });
+  it('w trakcie kursu → „Kontynuacja leczenia”: kurs zakończony (9 l. 0 mies.) i kurs otwarty (10 l. 5 mies.)', () => {
+    expect(typ(PO_Z, zeStartu('9', '0', '130,0', '29,0'))).toBe('continue');
+    expect(zapisRodzaju(PO_Z, zeStartu('9', '0', '130,0', '29,0'), 'continue')).toMatchObject({ ok: true });
+    expect(typ(R1, zeStartu('10', '5', '132,1', '27,9'))).toBe('continue');
+  });
+  // Poprawka B po przeglądzie: rodzaj z wieku pomiaru tylko w dwóch przypadkach z decyzji 5A13 1 (w trakcie kursu —
+  // Kontynuacja, po Zakończeniu poza kursem — Włączenie); poza nimi rodzaj jak bez pomiaru (L 5 dla kursu bez Włączenia).
+  it('przypadki brzegowe (po przeglądzie): przed kursem i Zakończenie z reguły — rodzaj jak bez pomiaru; w trakcie wcześniejszego kursu Kontynuacja, po drugim Zakończeniu Włączenie', () => {
+    // Pomiar przed Włączeniem pierwszego kursu (7 l. 0 mies.): poza przypadkami 5A13 1 — rodzaj jak bez pomiaru, tu Kontynuacja
+    // (ostatni kurs ma Włączenie); reguła kursów przyjmuje ją także sprzed Włączenia (ograniczenie 13).
+    expect(typ(PO_Z, zeStartu('7', '0', '117,0', '21,0'))).toBe('continue');
+    expect(M.domyslneWstecznego(PO_Z).typ).toBe('continue');
+    // Kurs bez Włączenia (dane dawne): pomiar w trakcie kursu (9 l. 0 mies., za Kontynuacją 8 l. 6 mies.) — Kontynuacja
+    // (5A13 1), jak „Kontynuuj leczenie z tej wizyty”; bez pomiaru dalej Włączenie (L 5).
+    const bez = [punkt('b1', 'continue', 8, 0, 23, 120, 0.6), punkt('b2', 'continue', 8, 6, 24, 122, 0.6)];
+    expect(typ(bez, zeStartu('9', '0', '125,0', '25,0'))).toBe('continue');
+    expect(typ(bez, zeStartu('8', '3', '121,0', '23,5'))).toBe('continue');
+    expect(M.domyslneWstecznego(bez).typ).toBe('start');
+    // Ten sam kurs, pomiar sprzed jego pierwszego punktu („Włączenie sprzed lat”, L 4–5): „Włączenie leczenia” jak bez
+    // pomiaru, choć reguła kursów przyjęłaby tam też Kontynuację; zapis dopisuje Włączenie i kurs przestaje być „bez
+    // Włączenia” (linia L 4 znika). Przed poprawką po przeglądzie: Kontynuacja, a kurs zostawał bez Włączenia.
+    for (const [l, m] of [['7', '0'], ['7', '6'], ['7', '11'], ['5', '0']]) {
+      const pm = zeStartu(l, m, '117,0', '22,0');
+      expect(M.rodzajeKroku1(bez, Number(l) * 12 + Number(m)).domyslny, `${l}/${m}`).toBe('continue');
+      expect(typ(bez, pm), `${l}/${m}`).toBe('start');
+      const zapis = zapisRodzaju(bez, pm, 'start');
+      expect(zapis, `${l}/${m}`).toMatchObject({ ok: true, punkt: { type: 'start', ageYears: Number(l), ageMonths: Number(m) } });
+      expect(M.kursBezWlaczenia(zapis.lista), `${l}/${m}`).toBe(false);
+    }
+    expect(M.kursBezWlaczenia(zapisRodzaju(bez, zeStartu('7', '0', '117,0', '22,0'), 'continue').lista)).toBe(true);
+    // Pomiar w trakcie wcześniejszego, zakończonego kursu (6 l. 6 mies.) — Kontynuacja; po drugim Zakończeniu — Włączenie.
+    const dwa = [punkt('d1', 'start', 6, 0, 20, 114, 0.5), punkt('d2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('d3', 'start', 8, 0, 24, 124, 0.7), punkt('d4', 'end', 9, 0, 27, 130, 0.8)];
+    expect(typ(dwa, zeStartu('6', '6', '116,0', '21,0'))).toBe('continue');
+    expect(typ(dwa, zeStartu('10', '0', '136,0', '30,0'))).toBe('start');
+    // Kurs 2 bez Włączenia po Zakończeniu, pomiar za jego ostatnim punktem: reguła przyjmuje tam tylko Zakończenie
+    // (rodzajeKroku1 → „end”), którego decyzja 5A13 1 nie wymienia — rodzaj jak bez pomiaru („Włączenie leczenia”), a zapis
+    // dostaje odmowę z drogą naprawy (Włączenie na początku kursu); kurs nie kończy się jednym kliknięciem „Zapisz punkt”.
+    const bezWl2 = [punkt('f1', 'continue', 6, 0, 20, 114, 0.5), punkt('f2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('f3', 'continue', 8, 0, 24, 124, 0.7), punkt('f4', 'continue', 9, 0, 27, 130, 0.8)];
+    const pm10 = zeStartu('10', '0', '136,0', '30,0');
+    expect(M.rodzajeKroku1(bezWl2, 120).domyslny).toBe('end');
+    expect(typ(bezWl2, pm10)).toBe('start');
+    expect(typ(bezWl2, pm10)).toBe(M.domyslneWstecznego(bezWl2).typ);
+    expect(M.rodzajeWsteczne(bezWl2)).toMatchObject({ start: { ok: true }, continue: { ok: true }, end: { ok: true } });
+    expect(zapisRodzaju(bezWl2, pm10, 'start')).toMatchObject({ ok: false, pola: ['typ'],
+      komunikat: '„Włączenie leczenia” nie może być późniejsze niż pierwszy punkt tego kursu leczenia.' });
+    expect(zapisRodzaju(bezWl2, pm10, 'end')).toMatchObject({ ok: true, punkt: { type: 'end' } });
+    // Ten sam kurs 2, pomiar w przerwie po Zakończeniu 7 l. 0 mies., przed jego pierwszym punktem — Włączenie (5A13 1), które
+    // przechodzi; przed pierwszym kursem (5 l. 0 mies.) — rodzaj jak bez pomiaru.
+    expect(typ(bezWl2, zeStartu('7', '6', '121,0', '23,0'))).toBe('start');
+    expect(zapisRodzaju(bezWl2, zeStartu('7', '6', '121,0', '23,0'), 'start')).toMatchObject({ ok: true });
+    expect(M.rodzajeKroku1(bezWl2, 60).domyslny).toBe('continue');
+    expect(typ(bezWl2, zeStartu('5', '0', '110,0', '18,0'))).toBe('start');
+    // Pierwszy kurs z Włączeniem, obecny (drugi) bez Włączenia; pomiar przed pierwszym kursem (5 l. 0 mies.) — poza
+    // przypadkami 5A13 1, więc rodzaj jak bez pomiaru i jak przed poprawką B: „Włączenie leczenia”, którego zapis dostaje
+    // odmowę reguły kursów (w B okno proponowało Kontynuację sprzed Włączenia, przyjmowaną z ograniczeniem 13).
+    const wlPotemBez = [punkt('g1', 'start', 6, 0, 20, 114, 0.5), punkt('g2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('g3', 'continue', 8, 0, 24, 124, 0.7)];
+    const pm5 = zeStartu('5', '0', '110,0', '18,0');
+    expect(M.rodzajeKroku1(wlPotemBez, 60).domyslny).toBe('continue');
+    expect(M.domyslneWstecznego(wlPotemBez).typ).toBe('start');
+    expect(typ(wlPotemBez, pm5)).toBe('start');
+    expect(zapisRodzaju(wlPotemBez, pm5, 'start')).toMatchObject({ ok: false, pola: ['typ'],
+      komunikat: 'Ten kurs leczenia ma już punkt „Włączenie leczenia”. Nowe Włączenie można dodać po „Zakończeniu leczenia”.' });
+    // W przerwie po Zakończeniu 7 l. 0 mies. (7 l. 6 mies.) — Włączenie z decyzji 5A13 1, które przechodzi.
+    expect(typ(wlPotemBez, zeStartu('7', '6', '121,0', '23,0'))).toBe('start');
+    expect(zapisRodzaju(wlPotemBez, zeStartu('7', '6', '121,0', '23,0'), 'start')).toMatchObject({ ok: true });
+  });
+  it('bez jednoznacznej odpowiedzi reguły — rodzaj jak dziś: przerwa między kursami, wiek nieczytelny albo pusty', () => {
+    const przerwa = [punkt('p1', 'start', 6, 0, 20, 114, 0.5), punkt('p2', 'end', 7, 0, 22, 119, 0.6),
+      punkt('p3', 'start', 8, 0, 24, 124, 0.7), punkt('p4', 'continue', 9, 0, 27, 130, 0.8)];
+    expect(M.rodzajeKroku1(przerwa, 90).domyslny).toBeNull();
+    expect(typ(przerwa, zeStartu('7', '6', '121,0', '23,0'))).toBe(M.domyslneWstecznego(przerwa).typ);
+    expect(typ(PO_Z, zeStartu('10 l', '0'))).toBe('continue');
+    expect(typ(PO_Z, zeStartu('', ''))).toBe('continue');
+    expect(typ(PO_Z, zeStartu('0', '0'))).toBe('continue');
+  });
+  // Wyrocznia: miejsce wieku względem kursów z reguły kursów (VildaTrajectoryAnalysis.ghKursy, inny moduł niż model).
+  const miejsce = (L, m) => {
+    const kursy = w.VildaTrajectoryAnalysis.ghKursy(L);
+    if (kursy.some((k) => m >= k.a && (k.b == null || m <= k.b))) return 'kurs';
+    return kursy.some((k) => k.b != null && m > k.b) ? 'poZakonczeniu' : 'przed';
+  };
+  it('jedna reguła z oknem „Dodaj punkt z tej wizyty” tylko w przypadkach 5A13 1: w każdym wieku rodzaj = rodzajeKroku1(...).domyslny, gdy to Kontynuacja w trakcie kursu albo Włączenie po Zakończeniu i jest aktywny na liście okna, inaczej rodzaj bez pomiaru', () => {
+    const listy = {
+      PO_Z, R1, ZAMKNIETY,
+      bezJeden: [punkt('b1', 'continue', 8, 0, 23, 120, 0.6)],
+      bezDwa: [punkt('b1', 'continue', 8, 0, 23, 120, 0.6), punkt('b2', 'continue', 8, 6, 24, 122, 0.6)],
+      wznowienie: [punkt('d1', 'start', 6, 0, 20, 114, 0.5), punkt('d2', 'end', 7, 0, 22, 119, 0.6), punkt('d3', 'start', 8, 0, 24, 124, 0.7)],
+      bezWl2: [punkt('f1', 'continue', 6, 0, 20, 114, 0.5), punkt('f2', 'end', 7, 0, 22, 119, 0.6),
+        punkt('f3', 'continue', 8, 0, 24, 124, 0.7), punkt('f4', 'continue', 9, 0, 27, 130, 0.8)],
+      wlPotemBez: [punkt('g1', 'start', 6, 0, 20, 114, 0.5), punkt('g2', 'end', 7, 0, 22, 119, 0.6), punkt('g3', 'continue', 8, 0, 24, 124, 0.7)],
+      bezZakonczony: [punkt('h1', 'continue', 6, 0, 20, 114, 0.5), punkt('h2', 'end', 7, 0, 22, 119, 0.6)],
+    };
+    const zWieku = { kurs: 0, poZakonczeniu: 0 };
+    for (const [nazwa, L] of Object.entries(listy)) {
+      const rw = M.rodzajeWsteczne(L);
+      for (let m = 48; m <= 132; m += 1) {
+        const r = M.rodzajeKroku1(L, m).domyslny, gdzie = miejsce(L, m);
+        const zDecyzji = (r === 'continue' && gdzie === 'kurs') || (r === 'start' && gdzie === 'poZakonczeniu');
+        const oczekiwany = zDecyzji && rw[r].ok ? r : rw.domyslny;
+        if (zDecyzji && rw[r].ok && r !== rw.domyslny) zWieku[gdzie] += 1;
+        expect(typ(L, zeStartu(String(Math.floor(m / 12)), String(m % 12))), `${nazwa}, wiek ${m} mies.`).toBe(oczekiwany);
+        // Rodzaj domyślny okna ze Startu nigdy nie jest Zakończeniem, którego bez pomiaru okno nie proponuje.
+        if (rw.domyslny !== 'end') expect(typ(L, zeStartu(String(Math.floor(m / 12)), String(m % 12))), `${nazwa}, ${m}`).not.toBe('end');
+      }
+    }
+    // Przegląd nie jest pusty: oba przypadki 5A13 1 zmieniają rodzaj względem okna bez pomiaru w wielu wiekach.
+    expect(zWieku.kurs).toBeGreaterThan(20);
+    expect(zWieku.poZakonczeniu).toBeGreaterThan(20);
   });
 });
 
@@ -1995,6 +2140,202 @@ describe('12 A — kolizjaPomiaru: punkt w miesiącu wieku z innym pomiarem', ()
   });
 });
 
+// Decyzja właściciela 5A13 12 (2026-12-14, plansza 5A11 — poprawka E): w otwartej wizycie zasada „jeden pomiar w jednym
+// wieku” (12 A) i wyjątek „prawdziwy pomiar” (10 A) biorą kartę „Zaawansowane obliczenia wzrostowe” taką, jaka jest TERAZ na
+// Starcie (dane.kartaBiezaca): zapisane wiersze karty tej wizyty i jej wizyty źródłowej (dane.kartaWizyt) ustępują bieżącej
+// karcie — poprawiony wiersz liczy się nową wartością, usunięty nie blokuje. Prawdziwe kolizje — dalej odmowa. Lista
+// „Wybierz z historii pomiarów” bez zmian (5A13 13). Dane FIKCYJNE jak w e2e gh-punkt-z-wiersza (Fikcyjna Zofia).
+describe('5A13 12 — bieżąca karta Startu w regułach 10 A i 12 A (kanał „wizyta”, poprawka E)', () => {
+  const PE = zamroz([punkt('fikc-e-1', 'start', 8, 0, 25, 122, 0.7), punkt('fikc-e-2', 'continue', 8, 6, 27, 125.5, 0.8)]);
+  // Zapisana wizyta V: pomiar 9 l. 6 mies. (131,2 cm, 30,4 kg); w karcie zaawansowanej wiersz 9 l. 0 mies. 128,6 cm, 29,1 kg.
+  const V = zamroz(wiersz(PID_A, 'fikc-e-v', 0, { user: { age: 9, ageMonths: 6, height: 131.2, weight: 30.4 },
+    advanced: { data: { measurements: [{ ageMonths: 108, height: 128.6, weight: 29.1 }] } } }));
+  const r = (m, h, wg) => ({ ageMonths: m, height: h, weight: wg, ghId: '', zablokowany: false });
+  // Lekarz poprawił masę w wierszu 9 l. 0 mies. na Starcie: 29,1 → 20 kg („Zastosuj dane”); kopie wiersza (tabela spożycia,
+  // tabela podstawowa, window.intakeHistory, window.basicGrowthData.measurements) — już 20 kg.
+  const kopie = (masa) => [r(108, '128.6', String(masa)), r(108, '128.6', String(masa)), r(108, 128.6, masa), r(108, 128.6, masa)];
+  const formularz = M.pomiarZSnapshotu({ user: { age: 9, ageMonths: 6, height: 131.2, weight: 30.4 } });
+  // 'edit' — otwarta jest zapisana wizyta V; 'new' — nowa wizyta (jeszcze niezapisana) z wizytą źródłową V.
+  const TRYBY = ['edit', 'new'];
+  const dane = (tryb, zmiany = {}) => ({ historia: M.wierszeHistorii([V], PID_A, PE),
+    pominWizyte: tryb === 'edit' ? V.visitId : 'fikc-e-nowa', pomiarOtwartej: formularz, startGotowy: true,
+    kartaBiezaca: [r(108, 128.6, 20)], kartaWizyt: tryb === 'edit' ? [V.visitId] : ['fikc-e-nowa', V.visitId],
+    wiersze: kopie(20), ...zmiany });
+  const pm = (wzrost, masa) => M.pomiarZPol(pola('9', '0', wzrost, masa));
+  const wst = (wzrost, masa, d) => M.kolizjaPomiaru(PE, pm(wzrost, masa), { rodzaj: 'wsteczny', id: null, dane: d });
+  const WYBOR = { typ: 'continue', ...SNP, podawana: '0,9' };
+  const ROZNE = (h2, m2) => ({ kod: 'kolizja-pomiaru', pola: POLA_KOLIZJI,
+    komunikat: KOLIZJA_ROZNE('9 l. 0 mies.', '128,6', '29,1', h2, m2) });
+
+  it('scenariusz 5A11: wiersz 9 l. 0 mies. poprawiony 29,1 → 20 kg — punkt 128,6 cm, 20 kg zapisuje się („edit” i „new”); inna masa — odmowa z bieżącą wartością 20,0', () => {
+    for (const tryb of TRYBY) {
+      expect(wst('128,6', '20,0', dane(tryb)), tryb).toBeNull();
+      expect(M.ocenWstecznego(PE, pm('128,6', '20,0'), WYBOR, dane(tryb)), tryb)
+        .toMatchObject({ ok: true, punkt: { type: 'continue', ageYears: 9, ageMonths: 0, height: 128.6, weight: 20, doseAbs: 0.9 } });
+      expect(M.ocenOperacji(PE, { rodzaj: 'wsteczny', pomiar: pm('128,6', '20,0'), wybor: WYBOR, dane: dane(tryb) }, 'wizyta'), tryb)
+        .toMatchObject({ ok: true });
+      expect(wst('128,6', '25,0', dane(tryb)), tryb).toEqual({ kod: 'kolizja-pomiaru', pola: POLA_KOLIZJI,
+        komunikat: KOLIZJA_WPISZ('9 l. 0 mies.', '128,6', '20,0') });
+    }
+  });
+  it('wiersz usunięty z karty Startu (kopie zniknęły razem z nim) — nie blokuje', () => {
+    for (const tryb of TRYBY) {
+      expect(wst('128,6', '25,0', dane(tryb, { kartaBiezaca: [], wiersze: [] })), tryb).toBeNull();
+      expect(M.ocenWstecznego(PE, pm('130,0', '25,0'), WYBOR, dane(tryb, { kartaBiezaca: [], wiersze: [] })).ok, tryb).toBe(true);
+    }
+  });
+  it('dawne zachowanie bez bieżącej karty (kanał „poprawka”, formularz niegotowy) i dla karty wizyty spoza kartaWizyt — zapisany wiersz 29,1 zostaje: „dwa różne pomiary”', () => {
+    for (const tryb of TRYBY) {
+      expect(wst('128,6', '20,0', dane(tryb, { kartaBiezaca: null })), tryb).toEqual(ROZNE('128,6', '20,0'));
+      expect(wst('128,6', '20,0', dane(tryb, { kartaWizyt: ['fikc-e-inna'] })), tryb).toEqual(ROZNE('128,6', '20,0'));
+      expect(wst('128,6', '20,0', dane(tryb, { kartaWizyt: undefined })), tryb).toEqual(ROZNE('128,6', '20,0'));
+    }
+    // Nowa wizyta bez wizyty źródłowej w kartaWizyt (np. źródło nieodczytane) — jak dotąd.
+    expect(wst('128,6', '20,0', dane('new', { kartaWizyt: ['fikc-e-nowa'] }))).toEqual(ROZNE('128,6', '20,0'));
+  });
+  it('prawdziwe kolizje dalej z odmową: pomiar innej zapisanej wizyty (także scalony na liście z wierszem karty tej wizyty), pomiar otwartej wizyty, inny wiersz w tym samym wieku', () => {
+    // Wcześniejsza wizyta V0 zmierzyła w 9 l. 0 mies. 128,6 cm, 29,1 kg — na liście jeden wiersz o źródłach V0 i karty V.
+    const V0 = zamroz(wiersz(PID_A, 'fikc-e-v0', 0, { user: { age: 9, ageMonths: 0, height: 128.6, weight: 29.1 },
+      advanced: { data: { measurements: [] } } }, { clinicalDateISO: '2025-12-17' }));
+    const historia = M.wierszeHistorii([V, V0], PID_A, PE);
+    expect(historia.filter((k) => k.wiekMies === 108).map((k) => k.zrodla))
+      .toEqual([[{ zrodlo: 'wizyta', visitId: 'fikc-e-v0' }, { zrodlo: 'karta', visitId: 'fikc-e-v' }]]);
+    for (const tryb of TRYBY) {
+      expect(wst('128,6', '20,0', dane(tryb, { historia })), tryb).toEqual(ROZNE('128,6', '20,0'));
+      // Pomiar otwartej wizyty w tym wieku (formularz 9 l. 0 mies.) inny niż wiersz karty.
+      const otwarta = M.pomiarZSnapshotu({ user: { age: 9, ageMonths: 0, height: 128.6, weight: 22 } });
+      expect(wst('128,6', '20,0', dane(tryb, { pomiarOtwartej: otwarta })), tryb).toEqual({ kod: 'kolizja-pomiaru', pola: POLA_KOLIZJI,
+        komunikat: KOLIZJA_ROZNE('9 l. 0 mies.', '128,6', '20,0', '128,6', '22,0') });
+      // Drugi wiersz bieżącej karty w tym samym wieku.
+      expect(wst('128,6', '20,0', dane(tryb, { kartaBiezaca: [r(108, 128.6, 20), r(108, 128.6, 22)] })), tryb)
+        .toEqual({ kod: 'kolizja-pomiaru', pola: POLA_KOLIZJI, komunikat: KOLIZJA_ROZNE('9 l. 0 mies.', '128,6', '20,0', '128,6', '22,0') });
+      // Wiersz historii spoza karty (np. ręczny wiersz tabeli spożycia) — przy usuniętym wierszu karty: „Wpisz te same…”.
+      expect(wst('128,6', '20,0', dane(tryb, { kartaBiezaca: [], wiersze: [r(108, '128.6', '22')] })), tryb)
+        .toEqual({ kod: 'kolizja-pomiaru', pola: POLA_KOLIZJI, komunikat: KOLIZJA_WPISZ('9 l. 0 mies.', '128,6', '22,0') });
+    }
+  });
+  it('„Edytuj” punktu 20 → 21 po poprawie wiersza na 21 zapisuje się; przy wierszu 20 — odmowa z 20,0', () => {
+    const PX = punkt('fikc-e-3', 'continue', 9, 0, 20, 128.6, 0.9), LX = zamroz([...PE, PX]);
+    const daneX = (tryb, masa) => dane(tryb, { historia: M.wierszeHistorii([V], PID_A, LX), kartaBiezaca: [r(108, 128.6, masa)], wiersze: kopie(masa) });
+    const d = M.domyslneEdycji(PX, LX), pomiar21 = M.pomiarZPol({ ...d, masa: '21,0' });
+    for (const tryb of TRYBY) {
+      expect(M.kolizjaPomiaru(LX, pomiar21, { rodzaj: 'edycja', id: PX.id, dane: daneX(tryb, 21) }), tryb).toBeNull();
+      expect(M.ocenEdycji(LX, PX.id, M.odciskPunktu(PX), pomiar21, d, daneX(tryb, 21)), tryb)
+        .toMatchObject({ ok: true, punkt: { id: PX.id, ageYears: 9, ageMonths: 0, height: 128.6, weight: 21 } });
+      expect(M.kolizjaPomiaru(LX, pomiar21, { rodzaj: 'edycja', id: PX.id, dane: daneX(tryb, 20) }), tryb)
+        .toEqual({ kod: 'kolizja-pomiaru', pola: POLA_KOLIZJI, komunikat: KOLIZJA_WPISZ('9 l. 0 mies.', '128,6', '20,0') });
+    }
+  });
+  it('10 A: prawdziwy pomiar z bieżącej karty — punkt 29,1 (wartość sprzed poprawki) nie jest, punkt 20 jest; plan kopii przy usunięciu', () => {
+    const P29 = punkt('fikc-e-29', 'continue', 9, 0, 29.1, 128.6, 0.9), P20 = punkt('fikc-e-20', 'continue', 9, 0, 20, 128.6, 0.9);
+    for (const tryb of TRYBY) {
+      expect(M.prawdziwyPomiar(P29, dane(tryb)), tryb).toBe(false);
+      expect(M.prawdziwyPomiar(P20, dane(tryb)), tryb).toBe(true);
+      // Bez bieżącej karty — jak dotąd (zapisany wiersz karty 29,1).
+      expect(M.prawdziwyPomiar(P29, dane(tryb, { kartaBiezaca: null })), tryb).toBe(true);
+      expect(M.prawdziwyPomiar(P20, dane(tryb, { kartaBiezaca: null })), tryb).toBe(false);
+      expect(M.planKopii(kopie(29.1), { stary: P29, nowy: null, prawdziwy: M.prawdziwyPomiar(P29, dane(tryb)) }), tryb)
+        .toEqual([0, 1, 2, 3].map((indeks) => ({ indeks, akcja: 'usun' })));
+      expect(M.planKopii(kopie(20), { stary: P20, nowy: null, prawdziwy: M.prawdziwyPomiar(P20, dane(tryb)) }), tryb).toEqual([]);
+    }
+  });
+  it('wierszeKartyStartu: wiersze karty (kolektor aplikacji albo pola) bez wierszy punktów GH (ghSync, ghId) i bez wieku; wiersz niepełny nie jest pomiarem', () => {
+    const z = (m, h, wg) => ({ ageMonths: m, height: h, weight: wg, ghId: '', zablokowany: false });
+    expect(M.wierszeKartyStartu([
+      { ageYears: 9, ageMonths: 108, height: 128.6, weight: 20, boneAgeYears: null, ghSync: false, ghId: null, domIndex: 0 },
+      { ageYears: 8, ageMonths: 96, height: 122, weight: 25, ghSync: true, ghId: 'fikc-e-1' },
+      { ageYears: 8.5, ageMonths: 102, height: 125.5, weight: 27, ghSync: false, ghId: 'fikc-e-2' },
+      { ageMonths: 104, height: 126, weight: 26, ghSync: true, ghId: '' },
+      { ageMonths: null, height: '', weight: '' },
+      { ageMonths: 110, height: '130.1', weight: '', ghSync: false, ghId: '' },
+      { ageYears: 9.25, height: 129, weight: 21 },
+      null, 'fikc',
+    ])).toEqual([z(108, 128.6, 20), z(110, '130.1', ''), z(111, 129, 21)]);
+    expect(M.wierszeKartyStartu(null)).toEqual([]);
+    // Wiersz niepełny (bez masy) nie koliduje.
+    expect(M.kolizjaPomiaru(PE, M.pomiarZPol(pola('9', '2', '131,0', '21,0')), { rodzaj: 'wsteczny', id: null,
+      dane: dane('edit', { kartaBiezaca: M.wierszeKartyStartu([{ ageMonths: 110, height: 130.1, weight: null }]) }) })).toBeNull();
+  });
+
+  // Przegląd poprawki E (2026-12-14): odczyt bieżącej karty (kartaStartu) na prawdziwym module w oknie z atrapą dokumentu.
+  // Źródło podstawowe — kolektor aplikacji collectAdvancedMeasurements(false) (app.js); zapas, gdy strony go nie ma — pola
+  // wierszy '#advMeasurements .measure-row' (wierszKartyZaawansowanej): miesiąc wieku jak kolektor, bez wierszy punktów GH
+  // (data-gh-id, data-gh-sync="true") i bez wierszy bez wieku. Brak karty w dokumencie albo błąd odczytu — null (zachowanie
+  // sprzed poprawki: zapisane wiersze karty zostają).
+  describe('kartaStartu — kolektor aplikacji, zapas z pól karty, brak karty i błąd odczytu', () => {
+    // Atrapa wiersza karty: pola .adv-age-years, .adv-age-months, .adv-height, .adv-weight i atrybuty wiersza.
+    const wierszDom = (lata, mies, wzrost, masa, atrybuty = {}) => {
+      const pola = { '.adv-age-years': lata, '.adv-age-months': mies, '.adv-height': wzrost, '.adv-weight': masa };
+      return { querySelector: (sel) => (sel in pola ? { value: pola[sel] } : null),
+        getAttribute: (nazwa) => (nazwa in atrybuty ? atrybuty[nazwa] : null) };
+    };
+    // Świeży moduł w oknie z dokumentem, który po wczytaniu skryptów ma (albo nie ma) kartę; zapytania — selektory
+    // querySelectorAll od chwili po wczytaniu (przy wczytaniu dokument jest pusty, jak w pozostałych testach pliku).
+    const modulZKarta = (wierszeDom, { karta = true, blad = false, kolektor } = {}) => {
+      const stan = { wczytany: false }, zapytania = [];
+      const document = { readyState: 'complete', querySelector: () => null, addEventListener: () => {},
+        getElementById: (id) => (stan.wczytany && karta && id === 'advMeasurements' ? { id } : null),
+        querySelectorAll: (sel) => {
+          if (!stan.wczytany) return [];
+          zapytania.push(sel);
+          if (blad) throw new Error('fikcyjny błąd odczytu');
+          return sel === '#advMeasurements .measure-row' ? wierszeDom : [];
+        } };
+      const { w: x } = okno(kolektor ? { document, collectAdvancedMeasurements: kolektor } : { document });
+      stan.wczytany = true;
+      return { M2: x.VildaGhPunktyKarta.model, zapytania };
+    };
+    const z = (m, h, wg) => ({ ageMonths: m, height: h, weight: wg, ghId: '', zablokowany: false });
+    const WIERSZE_DOM = [
+      wierszDom('9', '0', '128.6', '20'),
+      wierszDom('8', '0', '122', '25', { 'data-gh-id': 'fikc-e-1', 'data-gh-sync': 'true' }),
+      wierszDom('8', '6', '125.5', '27', { 'data-gh-id': 'fikc-e-2' }),
+      wierszDom('8', '8', '126', '26', { 'data-gh-sync': 'true' }),
+      wierszDom('8', '10', '127', '26,5', { 'data-gh-sync': 'false' }),
+      wierszDom('', '', '130', '28'),
+      wierszDom('9', '2', '130,1', ''),
+      wierszDom('', '7', '70', '8'),
+      wierszDom('9', '13', '133', '31'),
+    ];
+
+    it('zapas bez kolektora: pola wierszy karty — miesiąc wieku jak kolektor, bez wierszy punktów GH i bez wieku', () => {
+      const { M2, zapytania } = modulZKarta(WIERSZE_DOM);
+      expect(M2.kartaStartu()).toEqual([z(108, '128.6', '20'), z(106, '127', '26,5'), z(110, '130,1', ''), z(7, '70', '8'),
+        z(121, '133', '31')]);
+      expect(zapytania).toContain('#advMeasurements .measure-row');
+      // Wiersz z zapasu działa w regule 12 A jak wiersz z kolektora: poprawiony wiersz 9 l. 0 mies. (20 kg) — punkt
+      // 128,6 cm, 20 kg bez odmowy, inna masa — odmowa z bieżącą wartością.
+      for (const tryb of TRYBY) {
+        expect(wst('128,6', '20,0', dane(tryb, { kartaBiezaca: M2.kartaStartu() })), tryb).toBeNull();
+        expect(wst('128,6', '25,0', dane(tryb, { kartaBiezaca: M2.kartaStartu() })), tryb).toEqual({ kod: 'kolizja-pomiaru',
+          pola: POLA_KOLIZJI, komunikat: KOLIZJA_WPISZ('9 l. 0 mies.', '128,6', '20,0') });
+      }
+    });
+    it('kolektor aplikacji ma pierwszeństwo: wołany z false, pola wierszy nieczytane', () => {
+      const wywolania = [];
+      const kolektor = (...args) => {
+        wywolania.push(args);
+        return [{ ageYears: 9, ageMonths: 108, height: 128.6, weight: 20, ghSync: false, ghId: null, domIndex: 0 },
+          { ageYears: 8, ageMonths: 96, height: 122, weight: 25, ghSync: true, ghId: 'fikc-e-1', domIndex: 1 }];
+      };
+      const { M2, zapytania } = modulZKarta(WIERSZE_DOM, { kolektor });
+      expect(M2.kartaStartu()).toEqual([z(108, 128.6, 20)]);
+      expect(wywolania).toEqual([[false]]);
+      expect(zapytania).not.toContain('#advMeasurements .measure-row');
+    });
+    it('bez karty w dokumencie, przy błędzie odczytu albo wyniku kolektora innym niż tablica — null', () => {
+      expect(modulZKarta(WIERSZE_DOM, { karta: false }).M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { karta: false, kolektor: () => [{ ageMonths: 108, height: 128.6, weight: 20 }] })
+        .M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { blad: true }).M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { kolektor: () => { throw new Error('fikcyjny błąd kolektora'); } }).M2.kartaStartu()).toBeNull();
+      expect(modulZKarta(WIERSZE_DOM, { kolektor: () => null }).M2.kartaStartu()).toBeNull();
+      // Pusta karta (wszystkie wiersze usunięte) — pusta tablica, nie null: zapisane wiersze karty ustępują.
+      expect(modulZKarta([]).M2.kartaStartu()).toEqual([]);
+    });
+  });
+});
+
 describe('rata 3 — wierszeHistorii („Wybierz z historii pomiarów”, decyzje P-1, P-2)', () => {
   const kontekstBk = (years, atAgeMonths) => ({ version: 1, current: { years, atAgeMonths, source: 'measured' }, last: null });
   const vA2 = wiersz(PID_A, 'fikc-a2', 2, {
@@ -2282,6 +2623,33 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     // Wymuszone zamknięcie okna czekającego tylko na odczyt danych: nic nie poszło do sejfu — zdanie „Nic nie zapisano.” zostaje.
     expect(cialo('zamknijWymuszone')).toContain('var bylyZmiany = !!(o.zmiany && o.zmiany.length || o.zapisywanie && !o.czekaNaDane);');
   });
+  it('5A13 12: bieżąca karta Startu tylko w kanale „wizyta” przy gotowym formularzu tej wizyty; zastępuje zapisane wiersze karty tylko tej wizyty i jej wizyty źródłowej', () => {
+    // Ta sama bramka co startGotowy (pm.gotowy: gotowość zapisu, bez odtwarzania, ta sama wizyta).
+    expect(cialo('daneKanaluWizyty')).toContain('kartaBiezaca: pm && pm.gotowy ? kartaStartu() : null, kartaWizyt: kartaWizytOkna(o),');
+    expect(ile(zrodlo, 'kartaStartu()')).toBe(2); // definicja i jedno wywołanie
+    // Kanał „poprawka” (bez otwartej wizyty) — bez bieżącej karty.
+    expect(cialo('daneWiersza')).not.toContain('kartaBiezaca');
+    expect(cialo('daneWiersza')).not.toContain('kartaWizyt');
+    // Zapisany wiersz karty pomijany tylko przy bieżącej karcie i tylko dla wizyt z kartaWizyt; pomiar wizyty — jak dotąd.
+    const pw = cialo('pominietyWiersz');
+    expect(pw).toContain("if (x.zrodlo === 'wizyta') return dane.pominWizyte != null && x.visitId === dane.pominWizyte;");
+    expect(pw).toContain('return Array.isArray(dane.kartaBiezaca) && Array.isArray(dane.kartaWizyt) && dane.kartaWizyt.indexOf(x.visitId) >= 0;');
+    expect(pw).not.toContain('if (dane.pominWizyte == null) return false;');
+    // Odczyt karty: kolektor aplikacji (ten sam co zapis wizyty), zapas — pola wierszy; brak karty albo błąd — null.
+    const ks = cialo('kartaStartu');
+    expect(ks).toContain("if (!d.getElementById('advMeasurements')) return null;");
+    expect(ks).toContain("typeof w.collectAdvancedMeasurements === 'function' ? w.collectAdvancedMeasurements(false)");
+    expect(ks).toContain("d.querySelectorAll('#advMeasurements .measure-row'), wierszKartyZaawansowanej)");
+    expect(ks).toContain('} catch (e) { return null; }');
+    // Wizyta źródłowa tylko w nowej wizycie tej samej wizyty okna (sourceSnapshotId stanu wizyty).
+    const kw = cialo('kartaWizytOkna');
+    expect(kw).toContain('var K = o.K, out = [K.visitId], st = stanWizyty(K.pid);');
+    expect(kw).toContain("st.mode === 'new' && st.visitId === K.visitId && st.sourceSnapshotId");
+    expect(kw).toContain('row.snapshotId === st.sourceSnapshotId');
+    // 10 A i 12 A: wiersze bieżącej karty w prawdziwyPomiar i jako kandydaci kolizjaPomiaru (bez pominięcia kopii).
+    expect(cialo('prawdziwyPomiar')).toContain('(Array.isArray(x.kartaBiezaca) ? x.kartaBiezaca : []).some(');
+    expect(cialo('kolizjaPomiaru')).toContain('(Array.isArray(dane.kartaBiezaca) ? dane.kartaBiezaca : []).forEach(function (r) { kandydaci.push(pomiarWierszaHistorii(r)); });');
+  });
   it('sprawdzenie listy po „Zakończ wizytę” (koniecWizyty) ma timery w rejestrze i numer pokolenia: zatrzymajWszystko je zatrzymuje, spóźniony odczyt sejfu nie wpisuje uwagi', () => {
     const koniec = cialo('koniecWizyty'), stop = cialo('zatrzymajWszystko');
     expect(koniec).toContain('gen = pokolenie');
@@ -2361,7 +2729,9 @@ describe('rata 3 — jedno miejsce reguł: tożsamość okna, kanałów i aktora
     expect(cz).toContain('var m = s.isConnected ? modalNad(s) : null, pod = !m && s.isConnected && podPowierzchnia();');
     expect(cz).toContain('else if (pod) { if (ramkaNaWierzchu()) { rozlaczWidok(c); rysuj(c); } }');
     expect(cz).toContain('var zegar = w.setInterval(sprawdz, WIERZCH_MS);');
-    const ry = cialo('rysuj');
+    // 5a: rysuj() = rysujBlok() + dokończenie skoku do punktu i okna wstecznego ze Startu; status bloku rysuje rysujBlok.
+    expect(cialo('rysuj')).toContain('rysujBlok(c);');
+    const ry = cialo('rysujBlok');
     expect(ry).toContain('var cichy = !!tekstStatusu && podPowierzchnia();');
     expect(ry).toContain("status.setAttribute('role', blad && nowy && !fokusemNaStatus && !cichy ? 'alert' : 'status');");
     expect(ry).toContain("if (cichy) status.setAttribute('aria-live', 'off');");

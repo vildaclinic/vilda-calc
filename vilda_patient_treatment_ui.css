@@ -752,7 +752,6 @@ html.vilda-home-workspace .vhome-native-patient-card .vhome-treatment .vpt-gh-pa
   gap: var(--space-8px) var(--space-16px);
   margin-top: var(--space-16px);
 }
-html.vilda-home-workspace .vhome-treatment .vpt-docpro { gap: var(--space-8px); }
 .vhome-treatment .vpt-gh-stale { margin: 0 0 var(--space-8px); }
 .vhome-treatment .vpt-gh-footer > .vpt-meta { flex: 1 1 auto; }
 .vhome-treatment .vpt-gh-points-state { margin: var(--space-16px) 0 0; }
@@ -804,6 +803,8 @@ html.vilda-home-workspace :is(.vhome-treatment, .vpt-ghp-dialog) .vpt-ghp-link {
 .vhome-treatment .vpt-ghp-status { background: #e6f4ec; color: #0f6e56; }
 .vhome-treatment .vpt-ghp-status:empty { display: none; }
 .vhome-treatment .vpt-ghp-status.is-error { background: var(--danger-bg); color: #8f1d1d; }
+/* 5a (E5-8): linia informacyjna — skok do punktu, którego nie ma już na liście. */
+.vhome-treatment .vpt-ghp-status.is-info { background: var(--warning-bg); color: #7a4b00; }
 .vhome-treatment .vpt-ghp-status > svg { flex: none; }
 .vhome-treatment .vpt-ghp-status > span { flex: 1 1 0; min-width: 0; }
 /* Rata 3 (C1 p. 6): poprawka zapisana, widok nieodświeżony — ponowienie przeładowania wyłącznie po kliknięciu linku pod statusem. */
@@ -874,6 +875,10 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 .vhome-treatment td:is(.vpt-ghp-c-nakg, .vpt-ghp-c-pomiar) { color: var(--vpt-muted); }
 .vhome-treatment .vpt-ghp-table tr { background: transparent; }
 .vhome-treatment .vpt-ghp-table tr.is-this-visit { background: #eef7f2; }
+/* 5a (decyzja E5 9): wiersz punktu po skoku z Terminarza, Notatek albo Startu — podświetlenie na 3 s (jak dotąd w DocPro). */
+.vhome-treatment .vpt-ghp-table tr.is-jump { background: var(--line-teal); }
+.vhome-treatment .vpt-ghp-table tr[data-gh-point-id] { transition: background-color 0.3s; }
+.vhome-treatment .vpt-ghp-table tr[data-gh-point-id]:focus { outline: var(--border-pro) solid var(--vpt-accent); outline-offset: calc(-1 * var(--border-pro)); }
 /* 4c-3 (decyzje właściciela 2026-12-10, 5–6; makieta S3, S6): preparat pod dawką na kilogram (kurs z więcej niż jednym
  * preparatem), wiek kostny pod pomiarem (gdy wpisany). Trzecia linia wiersza (vpt-ghp-c-dop) — tylko w układzie dwóch
  * linii (blok do 800 px; telefon nie ma dawki na kilogram). */
@@ -1458,7 +1463,7 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-pomiar, .vpt-ghp-c-nakg) { order: 2; font-size: 13px; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { order: 3; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg:empty { display: none; }
-  .vhome-treatment .vpt-ghp-table tr.is-this-visit { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
+  .vhome-treatment .vpt-ghp-table tr:is(.is-this-visit, .is-jump) { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
   /* 4c-3 (S6): preparat i wiek kostny w trzeciej linii — „Genotropin 12 mg · wiek kostny 12,0 l.”. */
   .vhome-treatment .vpt-ghp-table .vpt-ghp-dop { display: none; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-dop { display: block; flex: 1 1 100%; order: 5; margin-top: var(--space-4px); color: var(--vpt-muted); font-size: 13px; }
@@ -1641,6 +1646,8 @@ html.vilda-home-workspace .vhome-treatment .vpt-gw-toggle { align-self: center; 
 .vhome-treatment .vpt-gw-body { display: flex; flex-direction: column; gap: var(--space-14px); min-width: 0; }
 .vhome-treatment .vpt-gw-grid { display: grid; grid-template-columns: minmax(0, 1.25fr) minmax(0, 1fr) 28px minmax(0, 1fr); gap: var(--space-12px); align-items: end; min-width: 0; }
 .vhome-treatment .vpt-gw-field { display: flex; flex-direction: column; gap: var(--space-6px); min-width: 0; }
+/* 5a (decyzja E5 5): wybór programu pacjenta bez punktów — pełna nazwa programu w osobnym rzędzie nad preparatem. */
+.vhome-treatment .vpt-gw-grid > .vpt-gw-f-program { grid-column: 1 / -1; max-width: 560px; }
 .vhome-treatment .vpt-gw-field > label { margin: 0; color: var(--vpt-ink); font-size: 15px; font-weight: 500; line-height: 1.4; }
 html.vilda-home-workspace .vhome-treatment .vpt-gw .vpt-gw-input {
   box-sizing: border-box;

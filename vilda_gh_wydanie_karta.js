@@ -81,7 +81,14 @@
     dodano: 'Dodano wizytę kontrolną do Terminarza.',
     bladDodania: 'Nie udało się dodać wizyty. Sprawdź, czy jesteś zalogowany.',
     brakDanychKontroli: 'Aby dodać wizytę kontrolną, uzupełnij imię i pomiar pacjenta (wiek, masa, wzrost). Teraz możesz tylko sprawdzić dawkę.',
-    bladDaty: 'Nie udało się ustalić daty kontroli.'
+    bladDaty: 'Nie udało się ustalić daty kontroli.',
+    // Etap 5a (decyzje E5 5 i 6, makieta E5-6).
+    programEtykieta: 'Program',
+    noweLeczenie: function (kg, skad) { return 'Nowe leczenie · masa ' + kg + ' kg · ' + skad; },
+    ostatnie: function (data, kg) { return 'Ostatnie obliczenie dawki' + (data ? ' · wizyta ' + data : '') + ' · masa ' + kg + ' kg'; },
+    wydanieNa: function (dni) { return 'Wydanie leku na ' + dni + ' dni '; },
+    ostatniePusto: 'W zapisanych wizytach nie ma obliczenia dawki. Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.',
+    ostatnieStopka: 'Dawkę obliczysz w Karcie pacjenta w Gabinecie, w otwartej wizycie.'
   };
   var POLA = ['podawana', 'kg', 'kgNaPodanie'];
   var LIMIT_STANOW = 24;
@@ -186,21 +193,86 @@
     return { program: program, lek: lek, koniec: koniec };
   }
 
+  // 5a (decyzja E5 5): pacjent bez punktów — program wybrany w bloku (pamięć strony), inaczej z obliczenia zapisanego
+  // w tej wizycie, inaczej pierwszy program; preparat z obliczenia tego programu albo domyślny programu.
+  function zapisaneObliczenie() {
+    try {
+      var X = w.VildaDataImportExport, o = X && typeof X.getVisitGhCalculation === 'function' ? X.getVisitGhCalculation() : null;
+      return o && o.version === 1 ? o : null;
+    } catch (e) { return null; }
+  }
+  // Pełna nazwa programu w wyborze (jak kalkulator DocPro i okno punktu): [kod, etykieta].
+  function etykietyProgramow(kody) {
+    var dane = w.VildaGhProgramyDane, lista = dane && Array.isArray(dane.programy) ? dane.programy : [];
+    return kody.map(function (kod) {
+      var p = lista.filter(function (x) { return x && x.kod === kod; })[0];
+      return [kod, p && p.etykieta ? p.etykieta : kod];
+    });
+  }
+  function kursNowy(klucz) {
+    var m = W(), programy = m.programy(), B = stany.get(klucz), o = zapisaneObliczenie();
+    var program = B && B.nowe && programy.indexOf(B.program) >= 0 ? B.program
+      : o && programy.indexOf(o.program) >= 0 ? o.program : programy[0];
+    var leki = m.preparatyProgramu(program);
+    var lek = o && o.program === program && leki.indexOf(o.drug) >= 0 ? o.drug : m.preparatDomyslny(program);
+    return { program: program, lek: lek, koniec: null, nowe: true };
+  }
+  // 5a (decyzja E5 6): Karta w oknie — ostatnie obliczenie zapisane w wizycie (ctx.lastCalculation: { calculation, date }).
+  // Liczby i zalecenia liczy model z zapisanego preparatu, masy i dawki podawanej, jak przy ponownym otwarciu wizyty;
+  // dniem wydania leku (data kontroli w zaleceniach) jest dzień tamtej wizyty. Stan w pamięci strony: status kopiowania.
+  function dzienZISO(iso) {
+    var x = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(iso || ''));
+    if (!x) return null;
+    var dt = new Date(Number(x[1]), Number(x[2]) - 1, Number(x[3]));
+    return isNaN(dt.getTime()) ? null : dt;
+  }
+  function ostatnie(ctx) {
+    var z, m = W(), pid = ctx.patientId;
+    try { z = ctx.lastCalculation || null; } catch (e) { z = null; }
+    var o = z && z.calculation, klucz, zapis;
+    try { zapis = JSON.stringify(o || null); } catch (e) { zapis = ''; }
+    klucz = pid + '|okno|' + (z && z.date || '') + '|' + zapis;
+    var B = stany.get(klucz);
+    if (B) return { widok: 'ostatnie', klucz: klucz, B: B, data: dzienTekst(z.date) };
+    try {
+      if (!o || o.version !== 1 || m.programy().indexOf(o.program) < 0 || m.preparatyProgramu(o.program).indexOf(o.drug) < 0
+        || !(Number.isFinite(o.weightKg) && o.weightKg > 0)) return { widok: 'ostatniePusto', klucz: pid + '|okno|pusto' };
+      var s = m.nowy({ program: o.program, lek: o.drug, masa: o.weightKg });
+      m.przelicz(s);
+      var pod = m.podawanaZObliczenia(o), teraz = parseFloat(s.pola.podawana);
+      if (pod != null && !(isFinite(teraz) && Number(teraz.toFixed(3)) === pod)) m.wpisz(s, 'podawana', String(pod), false);
+      var wynik = m.przelicz(s);
+      if (!wynik || wynik.brakMasy) return { widok: 'ostatniePusto', klucz: pid + '|okno|pusto' };
+      var dzien = dzienZISO(z.date), okr = null;
+      if (Number.isSafeInteger(o.days) && o.days > 0 && dzien) okr = m.okres(s, { dni: o.days }, dzien);
+      B = { klucz: klucz, program: o.program, s: s, wynik: wynik, o: okr && !okr.blad ? okr : null, masa: o.weightKg, status: null,
+        okres: { rodzaj: String(o.days || ''), dni: '', data: '', zrodlo: 'dni' }, tekst: {}, ostatnie: true };
+    } catch (e) { return { widok: 'blad' }; }
+    stany.set(klucz, B);
+    while (stany.size > LIMIT_STANOW) stany.delete(stany.keys().next().value);
+    return { widok: 'ostatnie', klucz: klucz, B: B, data: dzienTekst(z.date) };
+  }
+
   // Dane wejściowe bloku liczone przy każdym rysowaniu: widok ('ukryty', 'blad', 'czeka', 'bezMasy', 'pelny').
   function zbierz(c) {
     var ctx = c.ctx, pid = ctx.patientId, m = W();
-    if (ctx.presentation !== 'gabinet') return { widok: 'ukryty' };
     var pts;
     try { pts = ctx.points(); } catch (e) { pts = null; }
     var L = obiekty(pts && pts.lista);
-    if (!L.length) return { widok: 'ukryty' };
-    if (!m || !m.gotowy() || !modelPunktow()) return { widok: 'blad' };
+    // 5a (decyzja E5 6): Karta w oknie — ostatnie obliczenie zapisane w wizycie, tylko do odczytu.
+    if (ctx.presentation !== 'gabinet') {
+      if (!L.length) return { widok: 'ukryty' };
+      return m && m.gotowy() ? ostatnie(ctx) : { widok: 'blad' };
+    }
     var st = stanWizyty(pid);
+    var tryb = st && (st.mode === 'new' || st.mode === 'edit') && st.visitId ? 'wizyta' : 'odczyt';
+    // 5a (decyzja E5 5): pacjent bez punktów — kalkulator tylko w otwartej wizycie, nad przyciskami pierwszego punktu.
+    if (!L.length && (!st || tryb !== 'wizyta')) return { widok: 'ukryty' };
+    if (!m || !m.gotowy() || !modelPunktow()) return { widok: 'blad' };
     if (!st) return { widok: 'czeka', przejsciowy: true };
-    var tryb = (st.mode === 'new' || st.mode === 'edit') && st.visitId ? 'wizyta' : 'odczyt';
     var data = tryb === 'wizyta' ? dzienTekst(st.date) : dzienTekst(ctx.shownDate);
     var klucz = tryb === 'wizyta' ? pid + '|wizyta|' + st.visitId : pid + '|odczyt|' + (ctx.shownDate || '');
-    var k = kurs(L), pm = pomiar(pid, tryb, st.visitId), B = stany.get(klucz);
+    var k = L.length ? kurs(L) : kursNowy(klucz), pm = pomiar(pid, tryb, st.visitId), B = stany.get(klucz);
     if (B && B.program !== k.program) B = null;
     // Stan przejściowy, nie brak masy: formularz niegotowy; „Tylko odczyt”, gdy Karta pokazuje wizytę, a formularz jeszcze
     // żadnej (pusty po wczytaniu pacjenta, przed przywróceniem sesji); masa znikła z formularza bez zmiany pola przez lekarza,
@@ -213,7 +285,7 @@
     else if (pm && c.luzno) przejsciowy = false;
     if (przejsciowy) pm = null;
     var we = { widok: 'pelny', pid: pid, tryb: tryb, klucz: klucz, lista: L, program: k.program, lek: k.lek, koniec: k.koniec,
-      pomiar: pm, data: data, visitId: st.visitId, przejsciowy: !pm };
+      nowe: !!k.nowe, pomiar: pm, data: data, visitId: st.visitId, przejsciowy: !pm };
     if (!pm) {
       // Formularz chwilowo niegotowy: blok zostaje przy ostatnim znanym pomiarze tej wizyty (bez chwilowego „nie ma masy”).
       if (B && B.pomiar) we.pomiar = B.pomiar;
@@ -228,7 +300,7 @@
     var m = W(), s = m.nowy({ program: we.program, lek: we.lek, masa: we.pomiar.masa });
     var B = { klucz: we.klucz, program: we.program, s: s, okres: { rodzaj: '90', dni: '', data: '', zrodlo: 'dni' },
       tekst: { podawana: null, kg: null, kgNaPodanie: null }, rozwiniety: false, status: null, zapisany: '', pomiar: we.pomiar,
-      wynik: null, o: null };
+      wynik: null, o: null, nowe: !!we.nowe };
     m.przelicz(s);
     if (we.tryb === 'wizyta') odtworz(B);
     return B;
@@ -331,8 +403,8 @@
     return head;
   }
   function masaTekst(we) {
-    var kg = W().fmt(we.pomiar.masa, 2);
-    return TEKSTY.masa(kg, we.tryb === 'wizyta' ? TEKSTY.pomiarTejWizyty(we.data) : TEKSTY.pomiarWizyty(we.data));
+    var kg = W().fmt(we.pomiar.masa, 2), skad = we.tryb === 'wizyta' ? TEKSTY.pomiarTejWizyty(we.data) : TEKSTY.pomiarWizyty(we.data);
+    return we.nowe ? TEKSTY.noweLeczenie(kg, skad) : TEKSTY.masa(kg, skad);
   }
 
   function zbudujPelny(c, we) {
@@ -343,10 +415,19 @@
     tresc.id = idPola(c, 'tresc');
     var grid = el('div', 'vpt-gw-grid');
     c.e.grid = grid;
+    // 5a (decyzja E5 5): pacjent bez punktów — program wybiera lekarz (z punktami program daje bieżący kurs).
+    if (we.nowe) {
+      var fg = el('div', 'vpt-gw-field vpt-gw-f-program'), lg = el('label', '', TEKSTY.programEtykieta), sg = el('select', 'vpt-gw-input');
+      sg.id = idPola(c, 'program'); lg.htmlFor = sg.id; sg.dataset.gw = 'program';
+      etykietyProgramow(W().programy()).forEach(function (x) { var o = el('option', '', x[1]); o.value = x[0]; sg.appendChild(o); });
+      sg.value = B.program;
+      fg.append(lg, sg); grid.appendChild(fg); c.e.program = sg;
+    }
     var fp = el('div', 'vpt-gw-field vpt-gw-f-preparat'), lp = el('label', '', TEKSTY.preparat), sel = el('select', 'vpt-gw-input');
     sel.id = idPola(c, 'preparat'); lp.htmlFor = sel.id; sel.dataset.gw = 'preparat';
     W().preparatyProgramu(B.program).forEach(function (lek) { var o = el('option', '', lek); o.value = lek; sel.appendChild(o); });
     fp.append(lp, sel); c.e.preparat = sel;
+    grid.classList.toggle('is-nowe', !!we.nowe);
     grid.append(fp, pole(c, 'podawana', TEKSTY.dawkaPodawana, { jednostka: true }), zamiana('vpt-gw-swap-dawka'),
       pole(c, 'kg', TEKSTY.dawkaNaKg, { jednostka: true }), pole(c, 'kgNaPodanie', TEKSTY.dawkaNaKg, { jednostka: true }));
     c.e.swapDawka = grid.querySelector('.vpt-gw-swap-dawka');
@@ -392,6 +473,40 @@
     } else t.textContent = TEKSTY.bezMasyOdczyt;
     p.appendChild(t);
     c.root.appendChild(p);
+  }
+
+  // 5a (decyzja E5 6, makieta E5-6): „Wydanie leku” Karty w oknie — bez pól i bez „Zaplanuj kontrolę”; zostaje
+  // „Kopiuj zalecenia”. Stopka mówi, gdzie obliczyć dawkę.
+  function zbudujOstatnie(c, we) {
+    var B = c.B, m = W(), wy = B.wynik, o = B.o;
+    c.root.appendChild(naglowek(c, { koniec: null }, TEKSTY.ostatnie(we.data, m.fmt(B.masa, 2))));
+    var tresc = el('div', 'vpt-gw-body vpt-gw-last');
+    tresc.id = idPola(c, 'tresc');
+    // Linia: preparat · dawka podawana · dawka na kg (= tygodniowa) · dawka tygodniowa — jak odznaki ramki dawki.
+    var linia = el('p', 'vpt-gw-line'), p = wy.podsumowanie, odz = p.odznaki.slice();
+    if (odz.length > 1 && /^= /.test(odz[1])) odz.splice(0, 2, odz[0] + ' ' + odz[1]);
+    linia.appendChild(d.createTextNode(B.s.lek + ' · '));
+    var reszta = el('span');
+    liniaZPogrubieniem(reszta, [p.glowna].concat(odz));
+    linia.appendChild(reszta);
+    tresc.appendChild(linia);
+    if (o) {
+      var zap = el('p', 'vpt-gw-supply');
+      zap.append(TEKSTY.wydanieNa(o.dni) + o.linia.przed, el('b', '', String(o.linia.sztuki)), o.linia.po);
+      var kontrola = el('p', 'vpt-gw-control');
+      kontrola.append(TEKSTY.proponowana, el('b', '', dataTekst(o.dataKontroli)));
+      tresc.append(zap, kontrola);
+      if (o.tekstRozpoczecia) tresc.appendChild(el('p', 'vpt-gw-start', o.tekstRozpoczecia));
+    }
+    var akcje = el('div', 'vpt-gw-actions'), status = el('p', 'vpt-gw-status');
+    status.setAttribute('role', 'status');
+    var kop = przycisk('', TEKSTY.kopiuj, 'kopiuj', 'kopiuj');
+    kop.disabled = !o;
+    akcje.append(kop, status);
+    c.e.kopiuj = kop; c.e.status = status;
+    tresc.append(akcje, el('p', 'vpt-meta vpt-gw-last-foot', TEKSTY.ostatnieStopka));
+    c.root.appendChild(tresc);
+    pokazStatus(status, B.status);
   }
 
   // Liczba w pogrubieniu na początku części linii („= 0,162 mg/kg/tydz …”).
@@ -540,6 +655,12 @@
       c.root.append(naglowek(c, { koniec: null }, null), el('p', 'vpt-meta', widok === 'blad' ? TEKSTY.bladModulu : TEKSTY.wczytywanie));
       return;
     }
+    if (widok === 'ostatniePusto') {
+      c.B = null;
+      c.root.append(naglowek(c, { koniec: null }, null), el('p', 'vpt-meta vpt-gw-last-empty', TEKSTY.ostatniePusto));
+      return;
+    }
+    if (widok === 'ostatnie') { c.B = we.B; zbudujOstatnie(c, we); return; }
     c.B = stanBloku(we);
     if (widok === 'bezMasy') { zbudujBezMasy(c, we); return; }
     przelicz(c.B);
@@ -552,8 +673,12 @@
     if (c.zniszczony || !c.ctx.isCurrent()) return;
     bezPrzesuniecia(c, function () {
       var we = zbierz(c);
-      if (!c.we || we.widok !== c.we.widok || we.klucz !== c.we.klucz || we.koniec !== c.we.koniec || !c.B || !c.e.preparat
-        || stany.get(we.klucz) !== c.B || c.B.program !== we.program) { zachowajFokus(c); rysuj(c); przywrocFokus(c); return; }
+      if (we.widok === 'ostatnie' || we.widok === 'ostatniePusto') {
+        if (!c.we || we.widok !== c.we.widok || we.klucz !== c.we.klucz) { zachowajFokus(c); rysuj(c); przywrocFokus(c); }
+        return;
+      }
+      if (!c.we || we.widok !== c.we.widok || we.klucz !== c.we.klucz || we.koniec !== c.we.koniec || we.nowe !== c.we.nowe || !c.B
+        || !c.e.preparat || stany.get(we.klucz) !== c.B || c.B.program !== we.program) { zachowajFokus(c); rysuj(c); przywrocFokus(c); return; }
       c.we = we;
       stanBloku(we);
       przelicz(c.B);
@@ -622,6 +747,18 @@
   function naChange(c, ev) {
     var t = ev.target, n = poleWpisu(t), B = c.B, m = W();
     if (!B || !n) return;
+    if (n === 'program') {
+      // 5a (decyzja E5 5): nowy program — stan od nowa (preparat domyślny programu, dawka z propozycji), zapis obliczenia.
+      var programy = m.programy();
+      if (!B.nowe || programy.indexOf(t.value) < 0 || t.value === B.program) return;
+      B.program = t.value;
+      B.s = m.nowy({ program: B.program, lek: m.preparatDomyslny(B.program), masa: B.pomiar && B.pomiar.masa });
+      B.tekst = { podawana: null, kg: null, kgNaPodanie: null }; B.status = null;
+      m.przelicz(B.s);
+      zachowajFokus(c); rysuj(c); przywrocFokus(c);
+      zapisz(c);
+      return;
+    }
     if (n === 'preparat') {
       if (!m.zmienLek(B.s, t.value)) return;
       B.tekst = { podawana: null, kg: null, kgNaPodanie: null };
