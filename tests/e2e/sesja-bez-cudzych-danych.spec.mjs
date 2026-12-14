@@ -17,7 +17,8 @@ test.beforeEach(prepareFictionalPlan);
 //
 // 5a (P-GH-DO-KARTY, E5 9): skok z notatki do punktu GH niczego już nie wczytuje — otwiera Kartę pacjenta. Test docpro
 // sprawdza, że skok zostawia formularz i sesję Celiny bez zmian, a Beatę bez „Wyczyść” wczytuje autouzupełnianiem
-// nazwiska z „Odrzuć dane i wczytaj” (druga droga z opisu wyżej).
+// nazwiska z „Odrzuć dane i wczytaj” (druga droga z opisu wyżej). Drogę dawnego skoku (wpis „vilda:gh-jump”) ma w DocPro
+// już tylko skok z Karty do leczenia otyłości — sprawdza ją osobny test docpro („Włączenie w DocPro →”).
 //
 // Dane wyłącznie fikcyjne, własne konto sejfu w efemerycznym profilu przeglądarki.
 test.use({ serviceWorkers: 'block' });
@@ -96,6 +97,48 @@ const wersje = (page, patientId) => page.evaluate(async (pid) => {
   const r = await window.VildaVault.getPatient(pid);
   return r.snapshots.map((s) => ({ wiek: s.payload.user.age, masa: s.payload.user.weight }));
 }, patientId);
+
+/* Skok z Karty pacjenta do leczenia otyłości w DocPro (P-OTYLOSC-SKOK) — od 5a jedyny skok, który wczytuje pacjenta
+   do formularza DocPro bez „Wyczyść”. Idzie tą samą drogą, co dawny skok z notatki do punktu GH: wpis „vilda:gh-jump”,
+   strażnik niezapisanych zmian, applyLoadedData + vilda:patient-loaded. Przy „Włączenie w DocPro →” okno „Co chcesz
+   zrobić?” zostaje do wyboru lekarza, a pola wizyty (wiek, masa) są puste — warunek z P-SESJA-OBCA. */
+const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
+const punktOtylosci = (id, type, dateISO, weight) => ({
+  id, type, dateISO, ageYears: 40, ageMonths: 0, weight, height: 164,
+  bmi: +(weight / Math.pow(1.64, 2)).toFixed(1), drug: WEGOVY, substance: '', dose: '2,4 mg / tydz.',
+});
+const LECZENIE_OTYLOSCI_BEATY = [punktOtylosci('ob-b1', 'start', '2025-03-10', 72),
+  punktOtylosci('ob-b2', 'continue', '2025-09-09', 68), punktOtylosci('ob-b3', 'end', '2025-11-04', 65)];
+
+/** Beata z zakończonym leczeniem otyłości — Karta pokazuje „Włączenie w DocPro →”. */
+async function zapiszBeateZLeczeniemOtylosci(page) {
+  const id = await page.evaluate(async (pts) => (await window.VildaVault.savePatient({
+    name: 'Fikcyjna Beata',
+    user: { lastName: 'Fikcyjna', firstName: 'Beata', sex: 'F', age: 40, ageMonths: 0, height: 164, weight: 65 },
+    obesityTherapyPoints: pts,
+  }, { dedup: false })).patientId, LECZENIE_OTYLOSCI_BEATY);
+  expect(id, 'rekord Beaty').toBeTruthy();
+  return id;
+}
+
+async function skokDoLeczeniaOtylosci(page, beataId) {
+  await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), beataId);
+  await page.locator('.vilda-patient-tab[data-tab="leczenie"]').click();
+  await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
+  await expect(page.locator('.vdo')).toBeVisible({ timeout: 15000 });
+  // Jak w otylosc-skok-docpro.spec.mjs: Karta ma już wpis nawigacji, a monitor DocPro przyjmuje skok.
+  await page.waitForFunction(() => history.state?.vildaNavSentinel === true
+    && typeof window.obesityTherapyMonitorSkok === 'function' && Boolean(window.VildaDziennikOtylosciUI));
+  await page.getByRole('button', { name: 'Włączenie w DocPro →' }).click();
+  const ochrona = page.getByRole('dialog', { name: /Zapisać .* przed wczytaniem/ });
+  await expect(ochrona, 'strażnik niezapisanych danych Celiny').toBeVisible({ timeout: 15000 });
+  await ochrona.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
+  await expect(page.locator('#firstName'), 'skok wczytał Beatę').toHaveValue('Beata', { timeout: 15000 });
+  await expect(page.locator('#vildaLcmNew'), 'okno „Co chcesz zrobić?” — wybór lekarza').toBeVisible({ timeout: 20000 });
+  await page.keyboard.press('Escape');
+  await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+  await page.waitForTimeout(2500); // zapis sesji na końcu wczytania, prefill
+}
 
 async function zapiszBeate(page) {
   await page.fill('#lastName', 'Fikcyjna');
@@ -210,6 +253,48 @@ test('docpro: skok z notatki do punktu GH Beaty przy niezapisanej Celinie — po
   await page.locator('#saveDataBtnSidebar').evaluate((b) => b.click());
   await page.waitForTimeout(2500);
   const poZapisie = await wersje(page, beata.id);
+  expect(poZapisie.some((w) => w.wiek === 35 || w.masa === 66), `rekord Beaty bez wieku 35 i masy 66: ${JSON.stringify(poZapisie)}`)
+    .toBe(false);
+});
+
+test('docpro: skok z Karty do leczenia otyłości Beaty („Włączenie w DocPro →”) przy niezapisanej Celinie — po F5 i „Zapisz” rekord Beaty bez wieku i masy Celiny', async ({ page }) => {
+  // 5a: droga dawnego skoku z notatki do punktu GH (wczytanie bez „Wyczyść” przez „vilda:gh-jump”) zostaje w DocPro
+  // tylko dla leczenia otyłości — ten test ją pilnuje, tak jak test powyżej pilnował jej przed 5a.
+  test.setTimeout(180_000);
+  await otworzDocpro(page);
+  const beataId = await zapiszBeateZLeczeniemOtylosci(page);
+  const przed = await wersje(page, beataId);
+  expect(przed).toEqual([{ wiek: 40, masa: 65 }]);
+
+  await wpisz(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', wzrost: '164', masa: '66' });
+  expect(await sesja(page), 'warunek wstępny: niezapisana Celina w sesji głównej')
+    .toMatchObject({ imie: 'Celina', wiek: 35, masa: 66 });
+
+  await skokDoLeczeniaOtylosci(page, beataId);
+  const przedF5 = await pola(page);
+  expect(przedF5, 'po wczytaniu pola wizyty Beaty puste — wybór lekarza').toEqual({ imie: 'Beata', wiek: '', masa: '' });
+  expect.soft(await sesja(page), 'sesja Beaty nie niesie wieku ani masy Celiny')
+    .toMatchObject({ imie: 'Beata', wiek: null, masa: null });
+
+  await page.reload({ waitUntil: 'load' });
+  await gotowa(page);
+  await page.waitForTimeout(2500);
+  const poF5 = await pola(page);
+  expect(poF5.imie, 'po F5 nadal Beata').toBe('Beata');
+  expect.soft(poF5, 'po F5 formularz Beaty pokazuje to, co przed F5 — nie wiek i masę Celiny').toEqual(przedF5);
+  expect.soft(poF5.wiek, 'wiek Celiny nie przechodzi do Beaty').not.toBe('35');
+  expect.soft(poF5.masa, 'masa Celiny nie przechodzi do Beaty').not.toBe('66');
+  expect(await wersje(page, beataId)).toEqual(przed);
+
+  // Lekarz zapisuje Beatę po drobnej zmianie. Rekord Beaty nie może dostać liczb Celiny.
+  await page.evaluate(() => {
+    const e = document.getElementById('waistCm');
+    if (e) { e.value = '80'; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); }
+  });
+  await page.waitForTimeout(800);
+  await page.locator('#saveDataBtnSidebar').evaluate((b) => b.click());
+  await page.waitForTimeout(2500);
+  const poZapisie = await wersje(page, beataId);
   expect(poZapisie.some((w) => w.wiek === 35 || w.masa === 66), `rekord Beaty bez wieku 35 i masy 66: ${JSON.stringify(poZapisie)}`)
     .toBe(false);
 });

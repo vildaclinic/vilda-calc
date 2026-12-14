@@ -36404,6 +36404,10 @@ widzi lekarz: zapisany cel wraca z rekordu przy „Odtwórz zapis”; nowa wizyt
 | index: Celina z celem → „Wczytaj” → „Nowy pomiar”; F5; potem „Odtwórz zapis” | nowa wizyta bez masy i bez celu, także po F5; „Odtwórz zapis” przywraca 62 | pada (cel przechodzi na nową wizytę) |
 | docpro: Beata zapisana; niezapisana Celina z celem 62 → skok z notatki do punktu GH Beaty → F5 → „Zapisz” | Beata bez celu po skoku i po F5; rekord Beaty bez `customGoalKg` | przechodzi (cel nie był zapisywany) — strażnik |
 
+*Uwaga 2026-12-14 (etap 5a, P-GH-DO-KARTY).* Skok z notatki do punktu GH nie wczytuje już pacjenta do DocPro — otwiera
+Kartę pacjenta. Przypadek docpro wczytuje Beatę bez „Wyczyść” autouzupełnianiem nazwiska; dawną drogę skoku sprawdza nowy
+przypadek ze skokiem z Karty do leczenia otyłości („Włączenie w DocPro →”). Szczegóły i ablacja: wpis etapu 5a.
+
 Mutanty (każdy łamie co najmniej jeden scenariusz): bez zapisu w `collectUserData`; bez odtworzenia w
 `restoreLoadedState`; wczytanie przywracające cel z rekordu zamiast zaczynać bez celu; bez usuwania pola z autozapisu
 przy resecie tożsamości; bez czyszczenia pola w „Wyczyść”; bez zdarzenia `input` po „Odtwórz zapis”; bez zerowania wyboru
@@ -36976,6 +36980,13 @@ niezapisana).**
 
 **Walidacja.** `tests/e2e/sesja-bez-cudzych-danych.spec.mjs` (3 scenariusze z tabeli). Ablacja trzech zmian i mutant
 kontroli jak wyżej. `npm test` i pełny zestaw e2e (desktop) — wyniki w PR.
+
+*Uwaga 2026-12-14 (etap 5a, P-GH-DO-KARTY).* Skok z notatki do punktu GH nie wczytuje już pacjenta — otwiera
+Kartę pacjenta, więc przypadek docpro wczytuje Beatę bez „Wyczyść” autouzupełnianiem nazwiska. Drogę dawnego skoku
+(wpis „vilda:gh-jump”, strażnik niezapisanych zmian, `applyLoadedData` + `vilda:patient-loaded`) ma w DocPro już tylko
+skok z Karty do leczenia otyłości — sprawdza ją nowy przypadek („Włączenie w DocPro →”). Zdanie o ablacji wyżej opisuje
+stan z 2026-09-30: dziś ablacja samych trzech zmian nie przepuszcza wieku i masy Celiny, bo scalanie sesji pomija pola,
+które strona ma w formularzu (`MAIN_SESSION_DOM_FIELDS`). Wynik ablacji na `audyt` i na 5a — wpis etapu 5a.
 
 **Wersje.** `vilda_data_import_export.js` 90 → 91 (index, docpro, kalkulator-klirens, `EXPECTED_BROWSER_SCRIPTS`; 90 wydał
 P-POWLOKA-ID, #491), precache (append-only), `SW_VERSION` 1.1.120 → 1.1.121 (+ pin; 1.1.119 wydał #493 P-TOZSAMOSC-RAMEK, 1.1.120 #490 P-GH-ZRODLO), fixture wersji.
@@ -50841,6 +50852,16 @@ testy jednostkowe skoku (`skok-gh-rozgloszenie`, `ui-intent-auth-integration`, `
 cofnięcia 5a) działają w trybie edycji: `tests/support/gh-docpro-tryb.mjs` (podmiana `ghTylkoOdczyt()` i
 `GH_TYLKO_ODCZYT` — każda kotwica musi wystąpić dokładnie raz), w E2E `test.use({ ghDocProTrybEdycji: true })`
 (`tests/support/test-czas.mjs`), w atrapie monitora opcja `tylkoOdczyt`.
+
+**Testy wczytania bez „Wyczyść” (P-SESJA-OBCA, P-CEL-WLASNY-ZAPIS).** Przypadki docpro w `sesja-bez-cudzych-danych`
+i `cel-wlasny-zapis` sprawdzają, że skok z notatki niczego nie wczytuje (formularz, sesja i rekord bez zmian), a Beatę
+bez „Wyczyść” wczytują autouzupełnianiem nazwiska z „Odrzuć dane i wczytaj”. Nowy przypadek w obu plikach: skok z Karty
+do leczenia otyłości („Włączenie w DocPro →”) przy niezapisanej Celinie — ta sama droga wczytania co dawny skok GH, pola
+wizyty puste do wyboru lekarza — potem F5 i „Zapisz”. Ablacja (2026-12-14): scalanie sesji jak przed P-SESJA-OBCA
+(puste pola z poprzedniej sesji, także pola formularza) i bez kanałów 2–3. Na `audyt` padają oba dawne przypadki docpro
+i przypadek index; na 5a — oba przypadki docpro w każdym pliku (autouzupełnianie i skok do leczenia otyłości) i przypadek
+index; kontrola tej samej osoby przechodzi w obu. Bez zmiany w scalaniu pól formularza (same trzy zmiany z P-SESJA-OBCA)
+pada tylko przypadek docpro celu własnego — na `audyt` i na 5a tak samo.
 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert

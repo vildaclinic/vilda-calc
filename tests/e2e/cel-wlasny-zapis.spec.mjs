@@ -357,6 +357,73 @@ test.describe('Cel własny w rekordzie pacjenta', () => {
       .map((s) => (s.payload.plan && s.payload.plan.customGoalKg) ?? null), beata.id);
     expect(cele, 'rekord Beaty bez celu Celiny').toEqual([null, null]);
   });
+
+  test('docpro: skok z Karty do leczenia otyłości Beaty („Włączenie w DocPro →”) przy niezapisanej Celinie z celem — po F5 i „Zapisz” Beata bez celu Celiny', async ({ page }) => {
+    // 5a: wczytanie bez „Wyczyść” drogą dawnego skoku z notatki do punktu GH („vilda:gh-jump”, strażnik niezapisanych
+    // zmian, applyLoadedData + vilda:patient-loaded) zostaje w DocPro dla skoku z Karty do leczenia otyłości
+    // (P-OTYLOSC-SKOK). „Włączenie w DocPro →” zostawia okno „Co chcesz zrobić?” do wyboru lekarza — zamyka je bez wyboru.
+    test.setTimeout(180_000);
+    await przygotujKarte(page);
+    await page.goto('/docpro.html', { waitUntil: 'load' });
+    await page.waitForFunction(() => Boolean(window.VildaVault));
+    await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
+    await page.reload({ waitUntil: 'load' });
+    await gotowa(page);
+    const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
+    const punkt = (id, type, dateISO, weight) => ({ id, type, dateISO, ageYears: 40, ageMonths: 0, weight, height: 164,
+      bmi: +(weight / Math.pow(1.64, 2)).toFixed(1), drug: WEGOVY, substance: '', dose: '2,4 mg / tydz.' });
+    const beataId = await page.evaluate(async (pts) => (await window.VildaVault.savePatient({
+      name: 'Fikcyjna Beata',
+      user: { lastName: 'Fikcyjna', firstName: 'Beata', sex: 'F', age: 40, ageMonths: 0, height: 164, weight: 65 },
+      obesityTherapyPoints: pts,
+    }, { dedup: false })).patientId, [punkt('ob-b1', 'start', '2025-03-10', 72), punkt('ob-b2', 'continue', '2025-09-09', 68),
+      punkt('ob-b3', 'end', '2025-11-04', 65)]);
+
+    await wpiszPacjentke(page, { nazwisko: 'Testowa', imie: 'Celina', wiek: '35', masa: '66' });
+    await page.evaluate(() => {
+      window.__vildaDietGoalChoice = 'custom';
+      const e = document.getElementById('customGoalKg');
+      e.value = '62';
+      e.dispatchEvent(new Event('input', { bubbles: true }));
+      e.dispatchEvent(new Event('change', { bubbles: true }));
+    });
+    await page.waitForTimeout(1200);
+
+    await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id), beataId);
+    await page.locator('.vilda-patient-tab[data-tab="leczenie"]').click();
+    await page.locator('.vilda-ko-seg').getByRole('tab', { name: /^Wpisy/ }).click();
+    await expect(page.locator('.vdo')).toBeVisible({ timeout: 15000 });
+    // Jak w otylosc-skok-docpro.spec.mjs: Karta ma już wpis nawigacji, a monitor DocPro przyjmuje skok.
+    await page.waitForFunction(() => history.state?.vildaNavSentinel === true
+      && typeof window.obesityTherapyMonitorSkok === 'function' && Boolean(window.VildaDziennikOtylosciUI));
+    await page.getByRole('button', { name: 'Włączenie w DocPro →' }).click();
+    const ochrona = page.getByRole('dialog', { name: /Zapisać .* przed wczytaniem/ });
+    await expect(ochrona, 'strażnik niezapisanych danych Celiny').toBeVisible({ timeout: 15000 });
+    await ochrona.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
+    await expect(page.locator('#firstName'), 'skok wczytał Beatę').toHaveValue('Beata', { timeout: 15000 });
+    await expect(page.locator('#vildaLcmNew'), 'okno „Co chcesz zrobić?” — wybór lekarza').toBeVisible({ timeout: 20000 });
+    await page.keyboard.press('Escape');
+    await expect(page.locator('#vildaLoadChoiceModal')).toHaveCount(0);
+    await page.waitForTimeout(2500);
+    await expect(page.locator('#customGoalKg'), 'po skoku Beata bez celu Celiny').toHaveValue('');
+
+    await page.reload({ waitUntil: 'load' });
+    await gotowa(page);
+    await expect(page.locator('#firstName'), 'po F5 nadal Beata').toHaveValue('Beata', { timeout: 15000 });
+    await page.waitForTimeout(2000);
+    await expect(page.locator('#customGoalKg'), 'po F5 autozapis formularza nie wskrzesza celu Celiny').toHaveValue('');
+
+    await page.evaluate(() => {
+      const ustaw = (id, x) => { const e = document.getElementById(id); e.value = x; e.dispatchEvent(new Event('input', { bubbles: true })); e.dispatchEvent(new Event('change', { bubbles: true })); };
+      ustaw('age', '40'); ustaw('weight', '64');
+    });
+    await page.waitForTimeout(800);
+    await page.locator('#saveDataBtnSidebar').evaluate((b) => b.click());
+    await expect.poll(() => page.evaluate(async (pid) => (await window.VildaVault.getPatient(pid)).snapshots.length, beataId)).toBe(2);
+    const cele = await page.evaluate(async (pid) => (await window.VildaVault.getPatient(pid)).snapshots
+      .map((s) => (s.payload.plan && s.payload.plan.customGoalKg) ?? null), beataId);
+    expect(cele, 'rekord Beaty bez celu Celiny').toEqual([null, null]);
+  });
 });
 
 currentTest('Gabinet zapisuje uzgodniony cel tylko w wybranej wizycie i odtwarza go po F5', async ({page}) => {
