@@ -3457,7 +3457,7 @@ body.vilda-header-menu .chrome-menu-actions .chrome-menu-save-status[data-save-s
     max-height: 56px
   }
 }
-@media(max-width:440px) {
+@media(max-width:450px) {
   /* Let the patient text use the empty slot until a sync warning arrives.
      The menu, save button, search and reminders stay in the same position. */
   .vilda-header-menu .chrome-chips .chrome-sync-btn:not([data-header-sync-warning=true]) {

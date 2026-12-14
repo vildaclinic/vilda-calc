@@ -132,14 +132,18 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   }, ids.a, { timeout: 30_000 });
   const before = await clinicalFingerprint(start, ids.a);
   await rememberInputNodes(start);
+  const chartTab = start.getByRole('tab', { name: 'Siatka centylowa', exact: true });
   for (const [width, height] of [[956, 440], [844, 390], [1080, 480]]) {
     await emulatePhone(page, { width, height });
     await assertLandscapeGeometry(page, start, width, height);
-    // The dedicated chart occupies the second column. At compact widths the
-    // workspace stacks the form and retains its eligible source for the next rotation.
+    // P-GABINET-PODSUMOWANIE: rotation keeps the selected Summary tab.
+    // Open its chart explicitly when the second column comes into view.
     const compact = (await layoutGeometry(page, start)).content.compactWorkspace;
     await expect.poll(() => start.evaluate(() => window.VildaCentileLiveData.getEligibility().status)).toBe('eligible');
-    const expectedChart = compact ? {status: 'hidden', patientId: null} : {eligible: true, status: 'ready', patientId: ids.a};
+    await expect(chartTab).toHaveAttribute('aria-selected', 'false');
+    if (!compact) await chartTab.click();
+    const expectedChart = compact ? {status: 'hidden', selectedTab: 'summary', patientId: null}
+      : {eligible: true, status: 'ready', selectedTab: 'chart', patientId: ids.a};
     await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()), { timeout: 30_000, message: 'Siatka po obrocie, ' + width + ' px' }).toMatchObject(expectedChart);
     await expectLandscape(docpro, true);
     await expectSameInputNodes(start);
@@ -172,12 +176,11 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectSameInputNodes(start);
 
   // Actual parent-mounted fullscreen dialog still covers the phone and returns focus.
-  // At 956 px the shell safe areas leave 832 px for Start, so its dedicated
-  // chart is intentionally collapsed. The two-column 1080 px layout exposes it.
   await emulatePhone(page, { width: 1080, height: 480 });
   await assertLandscapeGeometry(page, start, 1080, 480);
+  await chartTab.click();
   await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()))
-    .toMatchObject({status: 'ready', patientId: ids.a});
+    .toMatchObject({eligible: true, status: 'ready', selectedTab: 'chart', patientId: ids.a});
   const expand = start.locator('.vilda-centile-live-expand');
   await expand.click();
   const dialog = page.locator('.vilda-centile-live-dialog');

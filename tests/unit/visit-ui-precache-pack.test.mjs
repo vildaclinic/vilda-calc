@@ -64,7 +64,8 @@ describe('independent visit UI resources in one verified transport', () => {
   it.each(['/', '/vilda-calc/'])('caches every original body and MIME under its own offline URL in %s', async scope => {
     const w = worker({ scope }); await w.installUI();
     expect(w.api.VISIT_UI_PRECACHE_PACK).toEqual(config);
-    expect(urls).toHaveLength(69);
+    expect(urls).toHaveLength(70);
+    expect(urls).toContain('/vilda_clear_recovery.js?v=1');
     expect(urls).toContain('/inter-font.css?v=1');
     expect(urls).toContain('/vilda_gh_wydanie.js?v=1');
     expect(urls).toContain('/vilda_gh_wydanie_karta.js?v=2');
@@ -79,9 +80,9 @@ describe('independent visit UI resources in one verified transport', () => {
     expect(urls).toContain('/vilda_gh_punkty_karta.js?v=18');
     expect(urls).toContain('/vilda_docpro_visit_guard.js?v=4');
     expect(urls).toContain('/vilda_home_gabinet.css?v=24');
-    expect(urls).toContain('/vilda_home_gabinet_start.css?v=20');
+    expect(urls).toContain('/vilda_home_gabinet_start.css?v=21');
     expect(urls).toContain('/vilda_home_gabinet_quick.js?v=1');
-    expect(urls).toContain('/vilda_home_gabinet_start.js?v=29');
+    expect(urls).toContain('/vilda_home_gabinet_start.js?v=30');
     expect(urls).toContain('/vilda_home_encounter.js?v=25');
     expect(urls).toContain('/vilda_home_gabinet.js?v=50');
     expect(urls).toContain('/vilda_home_visit_scene.css?v=3');

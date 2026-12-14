@@ -711,6 +711,9 @@ function Cm_clearBlocked(doc,win){
     var dialogs=doc.querySelectorAll('[aria-modal="true"],[role="dialog"]');
     for(var index=0;index<dialogs.length;index++){
       var dialog=dialogs[index];
+      // The status popover fades for 180 ms after te() closes it. Its
+      // hidden attribute changes later, without a second menu refresh.
+      if(dialog===h&&!O)continue;
       if(dialog.closest&&dialog.closest("[data-vilda-chrome-drawer]"))continue;
       if(Cm_clearDisplayed(dialog,win))return true;
     }
@@ -2335,6 +2338,25 @@ function jt(){
     var current=Cm_clearOwner(win);
     return current&&current.guest===owner.guest&&current.userId===owner.userId&&current.unlocked===owner.unlocked;
   }
+  // A deleted chart leaves its former PID in the original panel and
+  // no PID in a panel opened later. Never infer ownership from a null PID.
+  // Both panels must identify the same unbound patient and the same visit.
+  function unboundVisit(win){
+    const form=win.VildaSaveStatusIndicator?.getUnboundForm?.("new_patient");
+    if(!form)return null;
+    const visit=win.lastLoadedData?.visit;
+    return {patientId:form.patientId,visitId:visit?.patientId===form.patientId?visit?.visitId:null};
+  }
+  function samePanel(win,button,patient,unbound){
+    const panel=win.VildaPanelPacjent;
+    if(panel?.nieaktualny())return false;
+    const owner=panel?.wlasciciel();
+    if(button.id==="labClearBtn")return !panel||owner===patient;
+    if(!unbound)return (!panel||owner===patient)&&(patient!==null||!unboundVisit(win));
+    const target=unboundVisit(win);
+    return (owner===null||owner===unbound.patientId)&&
+      target?.patientId===unbound.patientId&&target.visitId===unbound.visitId;
+  }
   // Inspect ownership before the native button removes the patient ID.
   // A stale sibling must stay stale so that showing it still triggers a reload.
   r.addEventListener("click",function(event){
@@ -2346,16 +2368,19 @@ function jt(){
       if(!ticket||r.VildaPanelPacjent?.nieaktualny())return;
       var owner=Cm_clearOwner(r),patient=r.VildaPanelPacjent?.wlasciciel(),targets=[];
       if(!owner||!sameOwner(owner,r.parent))return;
+      const unbound=unboundVisit(r);
+      if(unbound&&(typeof unbound.patientId!=="string"||!unbound.patientId.trim()||
+          typeof unbound.visitId!=="string"||!unbound.visitId.trim()||
+          patient!==null&&patient!==unbound.patientId))return;
       for(var frame of r.parent.document.querySelectorAll("#appPanes > iframe.app-pane[hidden]")){
         var win=frame.contentWindow,doc=frame.contentDocument;
         if(!doc||!win||win===r||win.document!==doc||!doc.documentElement?.classList.contains("vilda-embedded"))continue;
         var clear=doc.getElementById("clearAllDataBtn")||doc.getElementById("clearBtn")||doc.getElementById("labClearBtn");
         if(!clear||!sameOwner(owner,win))continue;
-        var panel=win.VildaPanelPacjent;
-        if(panel&&(panel.nieaktualny()||panel.wlasciciel()!==patient))continue;
+        if(!samePanel(win,clear,patient,unbound))continue;
         targets.push({frame:frame,win:win,doc:doc,button:clear});
       }
-      pending.set(event,{shell:shell,ticket:ticket,owner:owner,patient:patient,targets:targets});
+      pending.set(event,{shell:shell,ticket:ticket,owner:owner,patient:patient,unbound:unbound,targets:targets});
     }catch{}
   },true);
   // A cancelled or guarded click never reaches the bubble listener. A replay
@@ -2370,8 +2395,7 @@ function jt(){
            !sameOwner(request.owner,r)||!sameOwner(request.owner,r.parent)||r.sessionStorage.getItem("vildaCurrentPatientId"))return;
         if(!target.frame.hidden||!target.frame.isConnected||target.frame.contentDocument!==target.doc||
            !target.button.isConnected||!sameOwner(request.owner,target.win))continue;
-        var panel=target.win.VildaPanelPacjent;
-        if(panel&&(panel.nieaktualny()||panel.wlasciciel()!==request.patient))continue;
+        if(!samePanel(target.win,target.button,request.patient,request.unbound))continue;
         if(target.button.id==="labClearBtn"){
           var persistence=target.win.VildaPersistence;
           if(persistence?.dispatchUserStateCleared)persistence.dispatchUserStateCleared({source:"shell.clear-all"});

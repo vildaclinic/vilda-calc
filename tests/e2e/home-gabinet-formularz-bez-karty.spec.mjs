@@ -124,7 +124,12 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   await page.keyboard.press('Escape');
   await expect(popover).toBeHidden();
 
-  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  // The closing status popover must release Clear even without another
+  // save or navigation event after its exit animation.
+  const afterClose = (await visibleChromeMenu(page)).locator('[data-menu-clear]');
+  await expect(afterClose).toHaveAttribute('data-clear-mode', 'unbound');
+  await expect(afterClose).toBeEnabled();
+  await afterClose.click();
   const guard = again.getByRole('dialog', { name: 'Odrzucić niezapisany formularz pacjenta Fikcyjny Antoni?' });
   await expect(guard).toBeVisible();
   await expect(guard).toContainText('Formularz bez otwartej karty');
@@ -142,6 +147,9 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   await expect(cleared.locator('#height')).toHaveValue('');
   await expect.poll(() => cleared.evaluate(() => [window.lastLoadedData ?? null, window.VildaSaveStatusIndicator.getState(),
     window.VildaSaveStatusIndicator.getUnboundForm()])).toEqual([null, 'hidden', null]);
+  for (const pane of [again, cleared]) {
+    for (const field of ['#name', '#firstName', '#lastName', '#dobInput']) await expect(pane.locator(field)).toHaveValue('');
+  }
   await expect(cleared.getByText('Z kartoteki').filter({ visible: true })).toHaveCount(0);
   await expect((await visibleChromeMenu(page)).locator('[data-menu-save-status] [data-menu-save-label]')).not.toHaveText('Formularz bez karty');
   expect(await vaultRecords(cleared)).toEqual(records);

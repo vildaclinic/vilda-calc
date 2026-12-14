@@ -121,7 +121,11 @@ panelu pozostaje miejsce na pacjenta, datę lub powrót do wizyty oraz stan
 zapisu. Poniżej jest pełnej szerokości „Zapisz zmiany” z dotychczasowym
 gradientem, kolorem i czcionką, pod nim „Dokumenty” i „Wyczyść”. Długie
 nazwisko nie przesuwa nawigacji. Na telefonie zapis otwartej wizyty jest
-dostępny także z nagłówka przy zamkniętym menu.
+dostępny także z nagłówka przy zamkniętym menu. W małym oknie „Szybkie
+obliczenie” nad klawiaturą zostawiamy miejsce na obrys aktywnego pola.
+Przy przewijaniu zaokrąglamy przesunięcie w górę do pełnego piksela,
+aby WebKit zachował widoczną dolną krawędź. Pola i przyciski zachowują
+co najmniej 44 piksele wysokości.
 
 Wcześniejszy mechanizm przekazywania wyglądu (`Sp_begin`) sam w sobie nadal
 nie daje uprawnień. Zapis z kafli Start lub innej podstrony korzysta z osobnej
@@ -149,6 +153,17 @@ operacji związanej z jedną wizytą.
    akcji, `vilda_clear_recovery.js` oferuje otwarcie Startu w osobnej karcie
    z `noopener`. Pozostawia poprzednie okno z jego danymi i nie usuwa
    kartoteki, konta ani pamięci podręcznej. Nowa karta może wymagać logowania.
+   Podczas instalacji offline pobieramy skrypt we wspólnym pakiecie interfejsu
+   wizyt. Zachowuje własny adres, weryfikację treści i niezależne uruchamianie
+   przed skryptami formularza. Limit 600 żądań instalacji pozostaje bez zmian.
+6. Po zamknięciu informacji o zapisie klawiszem Esc wygasające okienko
+   od razu zwalnia „Wyczyść”. Pozostałe otwarte okna nadal blokują akcję.
+   Gdy usunięto kartę, Start może pamiętać identyfikator pacjenta, a otwarty
+   później DocPro zna wyłącznie dane w niezapisanym formularzu. Po świadomym
+   odrzuceniu takiego formularza menu może wyczyścić jego kopię w ukrytym
+   formularzu tylko przy zgodności konta, pacjenta i wizyty. Sprawdza je
+   przed rozpoczęciem oraz tuż przed przekazaniem czyszczenia. Sam brak
+   otwartej karty nie wystarcza do ustalenia zgodności.
 
 Testy w przeglądarce obejmują położenie menu i styl przycisku,
 zapis i ponowne użycie skrótu podczas zapisu, zachowanie wizyty przy

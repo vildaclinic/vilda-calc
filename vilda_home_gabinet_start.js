@@ -284,8 +284,11 @@
       const field = dialog.getRootNode().activeElement;
       if (!body.contains(field) || !field.matches('input, select')) return;
       const area = body.getBoundingClientRect(), rect = field.getBoundingClientRect();
-      if (rect.top < area.top) body.scrollTop += rect.top - area.top;
-      else if (rect.bottom > area.bottom) body.scrollTop += rect.bottom - area.bottom;
+      // Reserve the focus ring when there is room. WebKit rounds scrollTop
+      // to whole pixels, so a fractional correction can leave the field clipped.
+      const gap = Math.max(0, Math.min(5, Math.floor((area.height - rect.height) / 2)));
+      if (rect.top < area.top + gap) body.scrollTop -= Math.ceil(area.top + gap - rect.top);
+      else if (rect.bottom > area.bottom - gap) body.scrollTop += Math.ceil(rect.bottom - area.bottom + gap);
     }
     function schedule() {
       if (!pending) pending = w.requestAnimationFrame(fit);

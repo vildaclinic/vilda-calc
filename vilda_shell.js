@@ -941,7 +941,7 @@ function Sp_presentation(){
   }
   return result;
 }
-/* Native actions follow the visible form. Other panels can only request
+/* Menu actions follow the visible, ready form. Other panels can only request
    submission of a specific visit prepared while its editor was visible. */
 var T=null,R=["saveDataBtnSidebar","addVisitNoteBtnSidebar","patientDocumentsBtnSidebar"];
 // DocPro owns its edited controls. The hidden Start pane owns the explicitly
