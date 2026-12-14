@@ -2158,6 +2158,17 @@ w `inline_przelicznik_jednostek_00.css`.
   pojedynczego badania. `?tryb=pakiet` (decyzja właściciela 2026-12-01,
   pokwitowanie Szybkiej ścieżki) otwiera zakładkę „Pakiet badań” z pakietem
   wybranym ostatnio, bez zmiany oceny i zapisu.
+- **Gotowość pakietu w powłoce (14.12.2026).** Podczas odtwarzania sesji sejf
+  może już mieć klucz, choć zakończenie odtwarzania unieważni wcześniej pobrane
+  uprawnienie do zapisu. Pakiet czeka na `VildaAuthUI.isBootReady()` i aktualne
+  powiązanie formularza z kartą oraz otwartą wizytą. Uprawnienie można odnowić
+  automatycznie tylko przed rozpoczęciem edycji lub po wyczyszczeniu formularza.
+  Dotyczy to również edycji samego komentarza. Przycisk zapisu i sam zapis
+  sprawdzają aktualność powiązania. Bez zmian pozostają oceny, jednostki,
+  daty pobrania i możliwość dodania wyników do karty poza wizytą.
+  W `tests/e2e/szybka-sciezka-wyniki-badan.spec.mjs` opóźniony odczyt rejestru
+  pozwala sprawdzić, że TSH, FT3 i FT4 trafiają po jednym razie do wizyty
+  z pokwitowania bez zmiany pakietu i bez kolejnej wersji wizyty.
 
 **Przypadek syntetyczny** (fikcyjna dziewczynka 9 lat, dane z karty): TSH
 6,8 mIU/L → „powyżej normy”, norma „Dzieci 6–10 lat” 0,6–4,8 mIU/L; fT4
