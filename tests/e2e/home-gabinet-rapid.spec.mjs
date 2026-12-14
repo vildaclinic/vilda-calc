@@ -507,6 +507,53 @@ test('rapid intake stores one visit per save, starts the next patient clean and 
   expect(await visitsOf(reloaded, adult.id)).toEqual(adultVisits);
 });
 
+test('Szybka ścieżka nie łączy pomiaru dziecka z historią dorosłego imiennika bez daty urodzenia', async ({ page }) => {
+  const { frame } = await prepareGabinet(page);
+  const owner = await frame.evaluate(async () => {
+    const vault = window.VildaVault;
+    const { patientId } = await vault.savePatient({ name: 'Fikcyjny Aleks',
+      user: { firstName: 'Aleks', lastName: 'Fikcyjny', sex: 'M', age: 46, weight: 55, height: 168 } }, { dedup: false });
+    const { profile } = await vault.getPatient(patientId);
+    const edited = await vault.savePatientProfile({ patientId, expectedRevisionId: profile.revisionId,
+      data: { ...profile.data, advanced: { motherHeight: 166 } } });
+    return { patientId, revisionId: edited.revisionId };
+  });
+  const before = await visitsOf(frame, owner.patientId);
+  await launch(frame).locator('[data-entry="rapid"]').click();
+  await fillPatient(frame, 'Aleks', 'Fikcyjny', '5', '0', 'M', '17', '105');
+  await button(frame, 'Zapisz pacjenta').click();
+  const dialog = frame.locator('#gbRapidMatches');
+  const adult = dialog.getByRole('button', { name: /Aleks.*46/ });
+  await adult.click();
+  await expect(dialog).toContainText('Wiek nie zgadza się z historią pomiarów.');
+  await expect(adult).toBeDisabled();
+  await expect(frame.locator('#age')).toHaveValue('5');
+  await expect(frame.locator('#weight')).toHaveValue('17');
+  expect(await visitsOf(frame, owner.patientId)).toEqual(before);
+  await button(dialog, 'Utwórz osobną kartotekę').click();
+  const next = button(frame, 'Następny pacjent');
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  const child = (await listPatients(frame)).find(row => row.first === 'Aleks' && row.id !== owner.patientId);
+  const childVisits = await visitsOf(frame, child.id);
+  expect(childVisits).toEqual([expect.objectContaining({ age: 5, mass: 17, height: 105, owner: child.id, mother: null })]);
+  expect(await visitsOf(frame, owner.patientId)).toEqual(before);
+  // The same chooser still permits a compatible adult visit. An edited profile
+  // and a new snapshot are committed together through the IndexedDB adapter.
+  await next.click();
+  await fillPatient(frame, 'Aleks', 'Fikcyjny', '', '', 'M', '56', '168');
+  const year = await frame.evaluate(() => new Date().getFullYear() - 46);
+  await frame.locator('#dobInput').fill('01-01-' + year);
+  await frame.locator('#dobInput').press('Tab');
+  await button(frame, 'Zapisz pacjenta').click();
+  await adult.click();
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  const profile = await frame.evaluate(async id => (await window.VildaVault.getPatient(id)).profile, owner.patientId);
+  expect(profile.revisionId).not.toBe(owner.revisionId);
+  expect(profile.data.user.dobISO).toBe(year + '-01-01');
+  expect(await visitsOf(frame, owner.patientId)).toHaveLength(2);
+  expect(await visitsOf(frame, child.id)).toEqual(childVisits);
+});
+
 test('Szybka ścieżka: data urodzenia obok płci wylicza wiek, trafia do kartoteki i rozróżnia osoby o tym samym nazwisku', async ({ page }) => {
   const { frame } = await prepareGabinet(page);
   const home = launch(frame);

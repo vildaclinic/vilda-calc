@@ -982,20 +982,26 @@ function no(t,e,Ba1){
 }
 function BAK_legacyNo(t,e,Ba1){if(!fr(e))return{advanced:t,acted:!1,reason:"prev-empty"};if(!fr(t))return{advanced:JSON.parse(JSON.stringify(e)),acted:!0,reason:"total-wipe"};const n=t&&typeof t=="object"?t:{};let r=!1;const o=[];if(["motherHeight","fatherHeight","boneAgeYears"].forEach(function(a){!Te(n[a])&&Te(e[a])&&(n[a]=e[a],r=!0,o.push("parent:"+a))}),(Ba1&&Ba1.force===!0||eo(n))&&!(Ba1&&Ba1.noUnion===!0)&&qe(n).length<qe(e).length){const a={};(n.data&&Array.isArray(n.data.measurements)?n.data.measurements:[]).forEach(function(c){c&&c.ghSync!==!0&&(a[String(c.ageMonths)+"|"+String(c.height)]=!0)});const i=qe(e).filter(function(c){return!a[String(c.ageMonths)+"|"+String(c.height)]});if(i.length){(!n.data||typeof n.data!="object")&&(n.data={}),Array.isArray(n.data.measurements)||(n.data.measurements=[]),i.forEach(function(c){n.data.measurements.push(JSON.parse(JSON.stringify(c)))});try{n.data.measurements.sort(function(c,l){return(c.ageMonths||0)-(l.ageMonths||0)})}catch{}r=!0,o.push("meas-union:"+i.length)}}return{advanced:n,acted:r,reason:o.join(",")}}async function _e(t,e){
   if (e?.rapidVisit) return Ap('rapid-intake', () => { e.rapidVisit.assertCurrent(); return Bpz_zapis(t,e,!1); });
-  return Bpz_zapis(t,e,!1)}async function Bpz_zapisWSesji(t,e,Bpz_bez,Bpz_s){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 pacjenta.");if(!t||typeof t!="object")throw new Error("savePatient: brak payloadu.");const n=e&&typeof e=="object"?e:{};if(t.user&&typeof t.user=="object"){const m=ut(t.user.dobISO);m?t.user.dobISO=m:"dobISO"in t.user&&delete t.user.dobISO}const r=Nn(t);if(!r.name)throw new Error("savePatient: brak imienia pacjenta w payloadzie.");const Bcommit_scope=CareTplCaptureNetworkSession(),o=await I().listPatientsForUser(b),a=[],ProfileDedupIndex=ProfileEnabled()&&(n.rapidVisit||!n.patientId&&!Ha(t)&&n.dedup!==false&&!n.forceNew)?await ProfileHeaderIndex(function(){Bpz_pilnuj(Bpz_s)}):null;for(let m=0;m<o.length;m+=1){Bpz_pilnuj(Bpz_s);const E=o[m];let _=null;try{_=await PatientRecordOpenHeader(E);Bpz_pilnuj(Bpz_s);if(ProfileDedupIndex){_=await ProfileEffectiveHeader(E.patientId,_,ProfileDedupIndex);Bpz_pilnuj(Bpz_s)}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);_=null}Bpz_pilnuj(Bpz_s);a.push(Object.assign({},E,{headerPlain:_}))}Bpz_pilnuj(Bpz_s);let s=typeof n.patientId=="string"&&n.patientId?n.patientId:Ha(t),i=!1,c=null,Bzu_nowy=!1;if(!s&&n.dedup!==!1&&!n.forceNew){const m=Wa(a,r);m.match?s=m.match.patientId:m.ambiguous&&m.candidates&&m.candidates.length&&(c={ambiguous:!0,candidates:m.candidates.map(Bz0)});if(c&&Bz1&&n.pytajOTozsamosc!==!1){let Bz3=null;try{Bz3=await Bz1({name:r.name||"",dobISO:ut(r.dobISO)||null,candidates:JSON.parse(JSON.stringify(c.candidates))})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpz_s);const Bz4=Bz3&&typeof Bz3=="object"?Bz3:null;if(Bz4&&Bz4.akcja==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");if(Bz4&&Bz4.akcja==="dopisz"&&typeof Bz4.patientId=="string"&&c.candidates.some(function(m2){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m2.patientId===Bz4.patientId)})){s=Bz4.patientId,c={ambiguous:!0,rozstrzygniete:!0,decyzja:"dopisz",candidates:c.candidates};}else if(Bz4&&Bz4.akcja==="nowy")c={ambiguous:!0,rozstrzygniete:!0,decyzja:"nowy",candidates:c.candidates};}}s?a.some(function(m){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m.patientId===s)})||(i=!0):(s=ne(),i=!0,Bzu_nowy=!0);const Bpz_sekcja=async function(){/* P-BLOKADA-USUWANIE (A13): „nowy” liczony na liscie sprzed blokady. Karta mogla dojsc w tym czasie (synchronizacja, import, inna karta) — wtedy zapis nadpisywal jej licznik wersji i date zalozenia. Pod blokada czytamy rekord swiezo; istniejacy traktujemy jak istniejacy. *//* P-ZAPIS-USUNIETEJ (A13): rekord czytany zawsze, takze gdy karta byla na liscie przed blokada (scalona albo usunieta w trakcie czekania). Brak rekordu + lokalny nagrobek = odmowa przed Bb6 i przed pierwszym zapisem. */Bpz_pilnuj(Bpz_s);{let Bzu_r=null,Bzu_x=!1;try{Bzu_r=await I().getPatientForUser(b,s)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(n[legacyPatientImportCommit])throw PatientClinicalCaught;Bzu_x=!0}Bpz_pilnuj(Bpz_s);if(Bzu_r)i=!1;else if(!Bzu_x){if(!Bpz_bez&&!Bzu_nowy&&n._import!==!0){const Bzu_e=await Bzu_odmowa(s,[].concat(Array.isArray(n.znaneWersje)?n.znaneWersje:[],typeof n.baseSnapshotId=="string"&&n.baseSnapshotId?[n.baseSnapshotId]:[]),t);if(Bzu_e)throw Bzu_e}i=!0}}let Bc0=null;if(!i)try{
+  return Bpz_zapis(t,e,!1)}async function Bpz_zapisWSesji(t,e,Bpz_bez,Bpz_s){const PatientClinicalOperationAccount=b;PatientClinicalGuard(PatientClinicalOperationAccount);PatientClinicalGuard();if(!T())throw new Error("Zaloguj si\u0119, by zapisa\u0107 pacjenta.");if(!t||typeof t!="object")throw new Error("savePatient: brak payloadu.");const n=e&&typeof e=="object"?e:{};if(t.user&&typeof t.user=="object"){const m=ut(t.user.dobISO);m?t.user.dobISO=m:"dobISO"in t.user&&delete t.user.dobISO}const r=Nn(t);if(!r.name)throw new Error("savePatient: brak imienia pacjenta w payloadzie.");const Bcommit_scope=CareTplCaptureNetworkSession(),o=await I().listPatientsForUser(b),a=[],ProfileDedupIndex=ProfileEnabled()&&(n.rapidVisit||!n.patientId&&!Ha(t)&&n.dedup!==false&&!n.forceNew)?await ProfileHeaderIndex(function(){Bpz_pilnuj(Bpz_s)}):null;for(let m=0;m<o.length;m+=1){Bpz_pilnuj(Bpz_s);const E=o[m];let _=null;try{_=await PatientRecordOpenHeader(E);Bpz_pilnuj(Bpz_s);if(ProfileDedupIndex){_=await ProfileEffectiveHeader(E.patientId,_,ProfileDedupIndex);Bpz_pilnuj(Bpz_s)}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);_=null}Bpz_pilnuj(Bpz_s);a.push(Object.assign({},E,{headerPlain:_}))}Bpz_pilnuj(Bpz_s);let s=typeof n.patientId=="string"&&n.patientId?n.patientId:Ha(t),i=!1,c=null,Bzu_nowy=!1;if(!s&&n.dedup!==!1&&!n.forceNew){const m=Wa(a,r);
+if(n.requirePatientChoice&&m.match){m.match=null;m.ambiguous=true}
+m.match?s=m.match.patientId:m.ambiguous&&m.candidates&&m.candidates.length&&(c={ambiguous:!0,candidates:m.candidates.map(Bz0)});if(c&&Bz1&&n.pytajOTozsamosc!==!1){let Bz3=null;try{Bz3=await Bz1({name:r.name||"",dobISO:ut(r.dobISO)||null,candidates:JSON.parse(JSON.stringify(c.candidates))})}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}Bpz_pilnuj(Bpz_s);const Bz4=Bz3&&typeof Bz3=="object"?Bz3:null;if(Bz4&&Bz4.akcja==="anuluj")throw Bb5("Zapis anulowany \u2014 nic nie zmieniono.");if(Bz4&&Bz4.akcja==="dopisz"&&typeof Bz4.patientId=="string"&&c.candidates.some(function(m2){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m2.patientId===Bz4.patientId)})){s=Bz4.patientId,c={ambiguous:!0,rozstrzygniete:!0,decyzja:"dopisz",candidates:c.candidates};}else if(Bz4&&Bz4.akcja==="nowy")c={ambiguous:!0,rozstrzygniete:!0,decyzja:"nowy",candidates:c.candidates};}}s?a.some(function(m){return PatientClinicalWriteValue(PatientClinicalOperationAccount,m.patientId===s)})||(i=!0):(s=ne(),i=!0,Bzu_nowy=!0);const Bpz_sekcja=async function(){/* P-BLOKADA-USUWANIE (A13): „nowy” liczony na liscie sprzed blokady. Karta mogla dojsc w tym czasie (synchronizacja, import, inna karta) — wtedy zapis nadpisywal jej licznik wersji i date zalozenia. Pod blokada czytamy rekord swiezo; istniejacy traktujemy jak istniejacy. *//* P-ZAPIS-USUNIETEJ (A13): rekord czytany zawsze, takze gdy karta byla na liscie przed blokada (scalona albo usunieta w trakcie czekania). Brak rekordu + lokalny nagrobek = odmowa przed Bb6 i przed pierwszym zapisem. */Bpz_pilnuj(Bpz_s);{let Bzu_r=null,Bzu_x=!1;try{Bzu_r=await I().getPatientForUser(b,s)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(n[legacyPatientImportCommit])throw PatientClinicalCaught;Bzu_x=!0}Bpz_pilnuj(Bpz_s);if(Bzu_r)i=!1;else if(!Bzu_x){if(!Bpz_bez&&!Bzu_nowy&&n._import!==!0){const Bzu_e=await Bzu_odmowa(s,[].concat(Array.isArray(n.znaneWersje)?n.znaneWersje:[],typeof n.baseSnapshotId=="string"&&n.baseSnapshotId?[n.baseSnapshotId]:[]),t);if(Bzu_e)throw Bzu_e}i=!0}}let Bc0=null;if(!i)try{
   if(n[patientRecordMergeBase])Bc0=n[patientRecordMergeBase].head;
   else if(n[legacyPatientImportCommit]){
     const card=await ct(s,ProfileRawHeaderToken,undefined,row=>PatientRecordOpenSnapshot(row,s));
     Bc0=card?.snapshots[0] || null;
   }else Bc0=await hr(s);
 }catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);if(n[legacyPatientImportCommit])throw PatientClinicalCaught;Bc0=null}Bpz_pilnuj(Bpz_s);if(n.rapidVisit)RapidVisitBase(n.rapidVisit,a,i,s,Bc0,r);let Bc1=null;/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty podaje wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Gdy glowa rekordu jest wciaz dokladnie ta wersja, nikt jej od otwarcia nie zapisal, wiec kazda roznica tresci jest zmiana tego formularza: porownanie P14 nie jest potrzebne. Kazda inna glowa (nowa wersja, poprawka w miejscu z nowym rev, rekord z innego urzadzenia z tym samym rev i inna chwila zmiany) jest porownywana jak dotad. */const Bgz_zr=n.zrodloWizyty,Bgz_glowaZrodlem=!!(Bc0&&Bgz_zr&&typeof Bgz_zr.snapshotId=="string"&&Bgz_zr.snapshotId&&Number.isInteger(Bgz_zr.rev)&&typeof Bgz_zr.updatedAtISO=="string"&&Bgz_zr.updatedAtISO&&Bc0.snapshotId===Bgz_zr.snapshotId&&(Bc0.rev||0)===Bgz_zr.rev&&Bc0.updatedAtISO===Bgz_zr.updatedAtISO);if(!i&&!Bgz_glowaZrodlem&&n.baselinePayload&&typeof n.baselinePayload=="object")Bc1=await Bb6(s,t,n.baselinePayload,Bc0,n.przyjeteZBazy,!!n.dolaczPoScaleniu);/* P-ZAPIS-USUNIETEJ (poprawka): ponowienie uzupelnilo pola z karty docelowej (Bdo_sekcje) — naglowek z ladunku po bramie. */Bpz_pilnuj(Bpz_s);if(!i&&n.dolaczPoScaleniu&&n.baselinePayload&&typeof n.baselinePayload=="object")Object.assign(r,Nn(t));if(!i&&n.skipAdvancedAntiClobber!==!0)try{const m=Bc0,E=m&&m.payload?m.payload:null,Ba2=!!(m&&typeof n.baseSnapshotId=="string"&&n.baseSnapshotId&&m.snapshotId!==n.baseSnapshotId),_=no(t.advanced,E?E.advanced:null,{force:Ba2,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(_.acted){t.advanced=_.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] advanced anti-clobber:",_.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}if(Ba2){const Ba3=no(t.growthBasic,E?E.growthBasic:null,{force:!0,noUnion:!!(Bc1&&Bc1.decyzja==="nadpisz")});if(Ba3.acted){t.growthBasic=Ba3.advanced;try{typeof console<"u"&&console.warn&&console.warn("[vault] growthBasic anti-clobber:",Ba3.reason)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}}}}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}t=await Bvisit_save(t,s,Bc0,new Date().toISOString());Bpz_pilnuj(Bpz_s);let Bcommit_json=null;const l=new Date().toISOString(),Bng_r=Bpz_glowaNowsza(Bc0,l,r),p=ne(),y=await PatientRecordSealHeader(s,Bng_r),d=await PatientRecordSealSnapshot(s,p,Bgw_nowa(t,l),function(json){Bcommit_json=json}),Bm4=i?1:Bc0&&typeof Bc0.seq=="number"&&isFinite(Bc0.seq)?Bc0.seq+1:1,w={snapshotId:p,patientId:s,savedAtISO:l,rev:0,updatedAtISO:l,seq:Bm4,payloadCipher:d};Bpz_pilnuj(Bpz_s);const commitLegacy=n[legacyPatientImportCommit];
-if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));Bpz_pilnuj(Bpz_s);const h=i?null:await I().getPatientForUser(b,s),retentionCount=(h&&h.snapshotCount?h.snapshotCount:0)+1,O=n[patientRecordMergeBase]?.count || retentionCount,u={patientId:s,headerCipher:y,createdAtISO:h&&h.createdAtISO?h.createdAtISO:l,lastSavedAtISO:Bkz_pozniejsza(h&&h.lastSavedAtISO,l),snapshotCount:O};Bpz_pilnuj(Bpz_s);if(commitLegacy){
+if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));Bpz_pilnuj(Bpz_s);const h=i?null:await I().getPatientForUser(b,s),retentionCount=(h&&h.snapshotCount?h.snapshotCount:0)+1,O=n[patientRecordMergeBase]?.count || retentionCount,u={patientId:s,headerCipher:y,createdAtISO:h&&h.createdAtISO?h.createdAtISO:l,lastSavedAtISO:Bkz_pozniejsza(h&&h.lastSavedAtISO,l),snapshotCount:O};Bpz_pilnuj(Bpz_s);
+const rapidProfile=n.rapidVisit?.patientId?await RapidVisitProfile(n.rapidVisit,ProfileDedupIndex,s,t,b,I(),Bpz_s):null;
+Bpz_pilnuj(Bpz_s);if(commitLegacy){
   await commitLegacy(u,w);
 }else if(n.rapidVisit){
   const adapter=I(), previous=o.find(row=>row.patientId===s)||null;
   if(!adapter.commitRapidVisitForUser)throw new Error('Odśwież aplikację przed zapisem wizyty.');
-  await adapter.commitRapidVisitForUser(b,PatientClinicalWriteValue(b,{previous,patient:u,snapshot:w,source:n.rapidVisit.source,assertCurrent:n.rapidVisit.assertCurrent}));
-}else await I().putPatientForUser(b,PatientClinicalWriteValue(b,u));Bpz_pilnuj(Bpz_s);try{const m=I();m&&!commitLegacy&&!n.rapidVisit&&typeof m.removeTombstoneForUser=="function"&&await m.removeTombstoneForUser(b,PatientClinicalWriteValue(b,s))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const f={patientId:s,snapshotId:p,isNew:i,snapshotCount:O,header:Bng_r,savedAtISO:l,shortHash:cn(s),collision:c,// Ile wierszy brama przyjela z bazy. Wolajacy musi o tym wiedziec: rekord dostal cos,
+  await adapter.commitRapidVisitForUser(b,PatientClinicalWriteValue(b,{previous,patient:u,snapshot:w,profile:rapidProfile,source:n.rapidVisit.source,assertCurrent:n.rapidVisit.assertCurrent}));
+}else await I().putPatientForUser(b,PatientClinicalWriteValue(b,u));Bpz_pilnuj(Bpz_s);
+if(rapidProfile?.note)qr({id:rapidProfile.note.id,patientId:s,action:'save'});
+Bpz_pilnuj(Bpz_s);try{const m=I();m&&!commitLegacy&&!n.rapidVisit&&typeof m.removeTombstoneForUser=="function"&&await m.removeTombstoneForUser(b,PatientClinicalWriteValue(b,s))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const f={patientId:s,snapshotId:p,isNew:i,snapshotCount:O,header:Bng_r,savedAtISO:l,shortHash:cn(s),collision:c,// Ile wierszy brama przyjela z bazy. Wolajacy musi o tym wiedziec: rekord dostal cos,
 // czego nie ma w formularzu, wiec formularz trzeba dociagnac do rekordu.
 scalonoZBazy:Bc1&&Bc1.decyzja==="scal"?Bc1.liczba:0,przyjeteZBazy:Bc1&&Array.isArray(Bc1.wiersze)?Bc1.wiersze:[]};return PatientClinicalWriteValue(PatientClinicalOperationAccount,{f:f,O:retentionCount,Bcommit_json:Bcommit_json})},Bk0=Bpz_bez?await Bpz_sekcja():await Ap("pat:"+s,Bpz_sekcja,{onWait:n.onLockWait,timeoutMs:n.lockTimeoutMs});const f=Bk0.f,O=Bk0.O;Bpz_pilnuj(Bpz_s);Bcommit_remember(f,Bk0.Bcommit_json,Bcommit_scope);Bzu_zapamietaj(f.patientId,[f.snapshotId]);Vn(f);try{n._restore||oo(s,O,i)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,f)}// P-KOLEJNOSC-WERSJI (2026-09-14). `savedAtISO` ma rozdzielczosc milisekundy, a swiezo
 // utworzona wersja ma zawsze rev 0 — wiec przy dwoch zapisach tego samego pacjenta w tej
@@ -8694,6 +8700,46 @@ async function PatientRecordMergeAncillary(sourceId,targetId,session,deletedAtIS
 /* BEGIN VILDA RAPID VISIT COMMIT V1 */
 // A rapid intake creates its header and first snapshot in the same transaction.
 // Ordinary saves continue through the existing per-patient save pipeline.
+// Only prepare an immutable profile revision here. The selected profile
+// must still be current when the visit and the revision are committed.
+async function RapidVisitProfile(request, index, patientId, payload, account, adapter, session) {
+  const check = () => {
+    Bpz_pilnuj(session);
+    request.assertCurrent();
+    if (I() !== adapter || b !== account) throw Bpz_przerwany();
+  };
+  check();
+  if (!index || !request.profileRevisionId) throw RapidProfileChanged();
+  const before = index.get(patientId) || [];
+  if (!before.length) {
+    // A legacy profile derives its facts from the same clinical snapshot.
+    if (!request.profileRevisionId.startsWith('legacy:')) throw RapidProfileChanged();
+    return {before};
+  }
+  const notes = await ProfileRawNotes(patientId, check, index);
+  check();
+  const current = ProfileModel().project(notes, {patientId});
+  if (current.status !== 'ready' || !current.editable || current.revisionId !== request.profileRevisionId) throw RapidProfileChanged();
+  const dobISO = payload.user?.dobISO;
+  if (!dobISO || current.data.user.dobISO) return {before};
+  const data = ProfileModel().normalizeData({...current.data, user:{...current.data.user, dobISO}});
+  const profileContext = {schemaVersion:1, kind:'patient-profile', parents:[current.revisionId], data};
+  const note = await Ad({id:'prf-' + v.crypto.randomUUID(), patientId, category:'observation',
+    title:'Rewizja kartoteki pacjenta', body:'Uzupełnienie daty urodzenia przy zapisie wizyty.',
+    linkedAgeMonths:null, clinicalDateISO:null, dueDateISO:null, profileContext},
+    {token:VildaExistingNoteUpdateToken, beforeCommit:check, account, adapter, prepareOnly:true});
+  check();
+  return {before, note};
+}
+function RapidProfileChanged() {
+  return new Error('Dane kartoteki zmieniły się podczas zapisu. Wybierz pacjenta ponownie.');
+}
+function RapidProfileCheck(change, rows, tombstone) {
+  if (!change.profile) return;
+  const before = new Map(change.profile.before.map(row => [row.id, row]));
+  const actual = ProfileTrashRows(rows, change.patient.patientId);
+  if (tombstone || before.size !== actual.length || actual.some(row => !PatientImportSame(row, before.get(row.id)))) throw RapidProfileChanged();
+}
 function RapidVisitCheck(change, patient, tombstone, clinicalHead) {
   change.assertCurrent();
   const expected = change.previous;
@@ -8711,11 +8757,17 @@ async function RapidVisitDatabase(user, change, openDatabase) {
   PatientClinicalGuard(user);
   const db = await openDatabase(user);
   return new Promise((resolve, reject) => {
-    const tx = PatientClinicalWriteValue(user, db).transaction([bt, It, xt], 'readwrite');
+    const stores = [bt, It, xt], note = change.profile?.note;
+    if (change.profile) stores.push(vt);
+    if (note) stores.push(Kt);
+    const tx = PatientClinicalWriteValue(user, db).transaction(stores, 'readwrite');
     const patients = tx.objectStore(bt), patient = patients.get(change.patient.patientId);
     const tombstone = tx.objectStore(xt).get(change.patient.patientId);
     const source = change.source && tx.objectStore(It).get(change.source.snapshotId);
-    let pending = source ? 3 : 2, problem;
+    const profiles = change.profile && tx.objectStore(vt).index('byPatient').getAll(IDBKeyRange.only(change.patient.patientId));
+    const deleted = note && tx.objectStore(Kt).get(note.id);
+    const requests = [patient, tombstone, source, profiles, deleted].filter(Boolean);
+    let pending = requests.length, problem;
     tx.oncomplete = () => resolve(true);
     tx.onabort = () => reject(problem || tx.error || new Error('Nie udało się zapisać wizyty.'));
     const ready = () => {
@@ -8723,12 +8775,13 @@ async function RapidVisitDatabase(user, change, openDatabase) {
       try {
         PatientClinicalGuard(user);
         RapidVisitCheck(change, patient.result, tombstone.result, source && source.result);
+        RapidProfileCheck(change, profiles?.result, deleted?.result);
+        if (note) tx.objectStore(vt).add(note);
         tx.objectStore(It).add(change.snapshot);
         patients.put(change.patient);
       } catch (error) { problem = error; tx.abort(); }
     };
-    patient.onsuccess = tombstone.onsuccess = ready;
-    if (source) source.onsuccess = ready;
+    for (const request of requests) request.onsuccess = ready;
   });
 }
 function RapidVisitMemory(user, change, store, flush) {
@@ -8736,6 +8789,12 @@ function RapidVisitMemory(user, change, store, flush) {
   const id = change.patient.patientId;
   RapidVisitCheck(change, store.patients.get(id), store.tombstones.get(id), change.source && store.snapshots.get(change.source.snapshotId));
   if (store.snapshots.has(change.snapshot.snapshotId)) throw new Error('Wersja wizyty już istnieje.');
+  if (change.profile) {
+    const note = change.profile.note;
+    RapidProfileCheck(change, Array.from(store.patientNotes.values()), note && store.patientNoteTombstones.get(note.id));
+    if (note && store.patientNotes.has(note.id)) throw RapidProfileChanged();
+    if (note) store.patientNotes.set(note.id, note);
+  }
   store.snapshots.set(change.snapshot.snapshotId, change.snapshot);
   store.patients.set(id, change.patient);
   flush();

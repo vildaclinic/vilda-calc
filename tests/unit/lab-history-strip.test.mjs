@@ -359,6 +359,7 @@ describe('pasek: kiedy jest ukryty (decyzja 6.9) i tożsamość pacjenta', () =>
     const vault = sejf({ opoznienie: (pid) => (pid === PID ? blokada : null) });
     const env = strona({ vault });
     await vi.waitFor(() => expect(vault.odczyty).toBe(1), { timeout: 2000 });
+    env.win._vildaCurrentPatientId = PID; // Opóźniona kopia ID w uśpionej ramce.
     env.pamiec.set('vildaCurrentPatientId', PID_B);
     env.win.zdarzenie('storage', { key: 'vildaCurrentPatientId' });
     await vi.waitFor(() => expect(pasek(env) && pasek(env).querySelectorAll('button.lab-strip-chip[data-note-id]').map((c) => c.getAttribute('data-note-id'))).toEqual(['b-tsh-1']), { timeout: 2000 });

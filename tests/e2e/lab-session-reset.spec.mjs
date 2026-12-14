@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { sendLegacyClear } from '../support/clear-current-state-fixture.mjs';
 import { clearStartForm, expectLabReset, fillLabResetForm, fillResetStart, globalLabReset,
   navigateResetForm, prepareLabReset } from '../support/lab-session-reset.mjs';
 
@@ -41,6 +42,9 @@ test('a clear in one shell tab leaves the other tab laboratory draft intact', as
     await clearStartForm(page, start, 'main');
     await expect.poll(() => first.evaluate(() => window.__labSessionResetEvents)).toContain('shell.clear-all');
     await expectLabReset(first);
+    expect(await first.evaluate(() => window.__labSessionResetEvents.filter(s => s === 'shell.clear-all'))).toHaveLength(1);
+    expect(await first.evaluate(() => localStorage.getItem('vilda-shell-clear-ping-v1'))).toBeNull();
+    await sendLegacyClear(first, second, firstTabId);
     await expect.poll(() => second.evaluate(() => window.__labSessionResetPings)).toContain(firstTabId);
     await expect(second.locator('#labSubstance')).toHaveValue('Kortyzol');
     await expect(second.locator('#labValue')).toHaveValue('20');

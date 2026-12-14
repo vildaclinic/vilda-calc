@@ -193,6 +193,7 @@ describe('persistent working encounter context', () => {
     });
     await native.saveUserData({ collectUserData: () => collected });
     expect(vault.savePatient).toHaveBeenCalledOnce();
+    expect(vault.savePatient.mock.calls[0][1].requirePatientChoice).toBe(true);
     expect(collected.visit).toEqual({ ...data.visit, patientId });
     expect(h.win.lastLoadedData.visit).toEqual(collected.visit);
   });

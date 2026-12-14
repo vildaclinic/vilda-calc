@@ -17,6 +17,28 @@ export async function clearFromMenu(page, name) {
   await action.click();
 }
 
+// A still-open older application version can post both legacy signals. Confirm
+// actual delivery to the second tab before checking its unaffected form.
+export async function sendLegacyClear(sender, receiver, tabId) {
+  await receiver.evaluate(() => {
+    window.__legacyClearDelivered = false;
+    const channel = new BroadcastChannel('vilda-shell-clear');
+    channel.onmessage = event => {
+      if (event.data?.sender !== 'fictional-previous-shell') return;
+      window.__legacyClearDelivered = true;
+      channel.close();
+    };
+  });
+  await sender.evaluate(id => {
+    const message = { type: 'clear-all', sender: 'fictional-previous-shell', tabId: id, ts: Date.now() };
+    const channel = new BroadcastChannel('vilda-shell-clear');
+    channel.postMessage(message);
+    channel.close();
+    localStorage.setItem('vilda-shell-clear-ping-v1', JSON.stringify(message));
+  }, tabId);
+  await receiver.waitForFunction(() => window.__legacyClearDelivered);
+}
+
 // Only these existing debounce callbacks are delayed. In particular, the clock,
 // animation frames, shared-persistence250/120ms, and all other timers keep running.
 function installDebounceObserver() {

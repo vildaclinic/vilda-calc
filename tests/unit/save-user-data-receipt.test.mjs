@@ -57,6 +57,49 @@ describe('manual actions belong to the visible form', () => {
 });
 
 describe('save receipt belongs to the actual save operation', () => {
+  it('passes the open chart ID for its own explicit visit after a page restore without lastLoadedData', async () => {
+    const h = fixture(), patientId = 'fictional-saved';
+    h.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? patientId : null;
+    h.win.VildaPersistence = { readMainSession: payload };
+    h.options.collectUserData = () => ({ ...payload(), visit: { origin: 'explicit', visitId: 'new-visit', patientId } });
+    expect(await h.api.saveUserDataWithReceipt(h.options)).toMatchObject({ saved: true, patientId });
+    expect(h.vault.savePatient.mock.calls[0][1].patientId).toBe(patientId);
+  });
+
+  it.each(['other-owner', 'different-name', 'other-form', 'different-dob', 'unbound', 'legacy'])('does not use a restored form to authorize a conflicting visit (%s)', async conflict => {
+    const h = fixture(), patientId = 'fictional-saved';
+    const visit = { origin: 'explicit', visitId: 'new-visit', patientId };
+    const stored = payload(), current = payload();
+    if (conflict === 'different-dob') { stored.user.dobISO = '2014-01-03'; current.user.dobISO = '2014-01-04'; }
+    if (conflict === 'other-owner') visit.patientId = 'another-person';
+    if (conflict === 'different-name') stored.name = 'Fikcyjna Inna Osoba';
+    if (conflict === 'other-form') stored.visit = { patientId: 'another-person' };
+    if (conflict === 'legacy') visit.origin = 'legacy-inferred';
+    h.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' && conflict !== 'unbound' ? patientId : null;
+    h.win.VildaPersistence = { readMainSession: () => stored };
+    h.options.collectUserData = () => ({ ...current, visit });
+    expect(await h.api.saveUserDataWithReceipt(h.options)).toMatchObject({ saved: false });
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
+  it('asks before assigning a form with no patient ID even when the session draft has the same name', async () => {
+    const h = fixture();
+    h.win.VildaPersistence = { readMainSession: payload };
+    h.options.collectUserData = () => ({ ...payload(), visit: { origin: 'explicit', visitId: 'new-visit', patientId: null } });
+    expect(await h.api.saveUserDataWithReceipt(h.options)).toMatchObject({ saved: true });
+    const options = h.vault.savePatient.mock.calls[0][1];
+    expect(options.patientId).toBeUndefined();
+    expect(options.requirePatientChoice).toBe(true);
+  });
+
+  it('refuses a visit from a different patient before invoking the writer', async () => {
+    const h = fixture();
+    h.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional-a' : null;
+    h.options.collectUserData = () => ({ ...payload(), visit: { patientId: 'fictional-b' } });
+    expect(await h.api.saveUserDataWithReceipt(h.options)).toMatchObject({ saved: false });
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
   it('returns the own committed patient/snapshot while preserving the old payload return', async () => {
     const h = fixture(), receipt = await h.api.saveUserDataWithReceipt(h.options);
     expect(receipt).toMatchObject({ saved: true, patientId: 'fictional-saved', snapshotId: 'fictional-snapshot' });

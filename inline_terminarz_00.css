@@ -5,3 +5,25 @@
   color: #5b6672;
   text-align: center;
 }
+
+/* Confirmation dialogs for medication series and absences carry inline display:flex. */
+.tz-draft-paused {
+  display: none !important;
+}
+
+/* Keep the question and both actions above the phone dock. */
+.tz-modal.tz-draft-review {
+  align-self: center;
+  height: auto;
+  max-height: 70%;
+  border-radius: var(--radius-14);
+}
+.tz-modal.tz-draft-review h3 {
+  flex: none;
+}
+.tz-draft-review .tz-card-sec {
+  overflow-wrap: anywhere;
+}
+.tz-draft-review .tz-modal__actions {
+  display: flex;
+}

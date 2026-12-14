@@ -128,9 +128,26 @@ describe('treatment sync hydration exact outer Vault layer', () => {
     expect(reminders.changes[1]).toMatchObject({ before: 'listPatientNotesDueByDate:_o,',
       after: 'listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,' });
     expect(reminders.changes[1].offset).toBeGreaterThan(nativeEnd);
-    // The Notebook write-access layer sits outside the native fragment, over the reminders image.
-    expect(applyNotebookVaultDelta(remindersImage)).toBe(deployedVault);
-    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(remindersImage);
+    // The anonymous form's identity check and the atomic rapid-profile commit
+    // sit above the reminders image and below the Notebook write-access layer.
+    const rapid = JSON.parse(read('tests/fixtures/rapid-identity-source-delta.json'))['vilda_vault.js'];
+    expect(rapid.baseSHA256).toBe(reminders.integratedSHA256);
+    const rapidImage = transformSource(remindersImage, false, rapid);
+    expect(hash(rapidImage)).toBe(rapid.integratedSHA256);
+    expect(transformSource(rapidImage, true, rapid)).toBe(remindersImage);
+    expect(native(rapidImage)).toBe(native(remindersImage));
+    const raw = Buffer.from(remindersImage);
+    const start = raw.indexOf('async function Bpz_zapisWSesji(');
+    const finish = raw.indexOf('Bcommit_remember(f,Bk0.Bcommit_json,Bcommit_scope);', start);
+    const atomicStart = raw.indexOf('/* BEGIN VILDA RAPID VISIT COMMIT V1 */');
+    const atomicEnd = raw.indexOf('/* END VILDA RAPID VISIT COMMIT V1 */');
+    expect(rapid.changes).toHaveLength(10);
+    for (const {offset, before} of rapid.changes) {
+      const end = offset + Buffer.byteLength(before);
+      expect(offset > start && end < finish || offset > atomicStart && end < atomicEnd).toBe(true);
+    }
+    expect(applyNotebookVaultDelta(rapidImage)).toBe(deployedVault);
+    expect(restoreNotebookVaultBaseline(deployedVault)).toBe(rapidImage);
     expect(native(deployedVault)).toBe(native(releaseImage));
   });
   it.each([

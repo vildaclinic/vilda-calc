@@ -1,0 +1,58 @@
+{
+  "vilda_vault.js": {
+    "baseSHA256": "994f15428ebafb1ecb47b6e7149a824e5043aebcda8204988f69a9867a0f57af",
+    "integratedSHA256": "a6e1ceb389188c3e7bce51d8643a5c943b3649ef030045501dc64d8766c3b60e",
+    "changes": [
+      {
+        "offset": 134059,
+        "before": "const m=Wa(a,r);m.match?s=m.match.patientId:",
+        "after": "const m=Wa(a,r);\nif(n.requirePatientChoice&&m.match){m.match=null;m.ambiguous=true}\nm.match?s=m.match.patientId:"
+      },
+      {
+        "offset": 139653,
+        "before": "snapshotCount:O};Bpz_pilnuj(Bpz_s);if(commitLegacy){",
+        "after": "snapshotCount:O};Bpz_pilnuj(Bpz_s);\nconst rapidProfile=n.rapidVisit?.patientId?await RapidVisitProfile(n.rapidVisit,ProfileDedupIndex,s,t,b,I(),Bpz_s):null;\nBpz_pilnuj(Bpz_s);if(commitLegacy){"
+      },
+      {
+        "offset": 139997,
+        "before": "previous,patient:u,snapshot:w,source:n.rapidVisit.source",
+        "after": "previous,patient:u,snapshot:w,profile:rapidProfile,source:n.rapidVisit.source"
+      },
+      {
+        "offset": 140099,
+        "before": "}else await I().putPatientForUser(b,PatientClinicalWriteValue(b,u));Bpz_pilnuj(Bpz_s);try{const m=I();m&&!commitLegacy&&!n.rapidVisit",
+        "after": "}else await I().putPatientForUser(b,PatientClinicalWriteValue(b,u));Bpz_pilnuj(Bpz_s);\nif(rapidProfile?.note)qr({id:rapidProfile.note.id,patientId:s,action:'save'});\nBpz_pilnuj(Bpz_s);try{const m=I();m&&!commitLegacy&&!n.rapidVisit"
+      },
+      {
+        "offset": 649659,
+        "before": "function RapidVisitCheck(change, patient, tombstone, clinicalHead) {",
+        "after": "// Only prepare an immutable profile revision here. The selected profile\n// must still be current when the visit and the revision are committed.\nasync function RapidVisitProfile(request, index, patientId, payload, account, adapter, session) {\n  const check = () => {\n    Bpz_pilnuj(session);\n    request.assertCurrent();\n    if (I() !== adapter || b !== account) throw Bpz_przerwany();\n  };\n  check();\n  if (!index || !request.profileRevisionId) throw RapidProfileChanged();\n  const before = index.get(patientId) || [];\n  if (!before.length) {\n    // A legacy profile derives its facts from the same clinical snapshot.\n    if (!request.profileRevisionId.startsWith('legacy:')) throw RapidProfileChanged();\n    return {before};\n  }\n  const notes = await ProfileRawNotes(patientId, check, index);\n  check();\n  const current = ProfileModel().project(notes, {patientId});\n  if (current.status !== 'ready' || !current.editable || current.revisionId !== request.profileRevisionId) throw RapidProfileChanged();\n  const dobISO = payload.user?.dobISO;\n  if (!dobISO || current.data.user.dobISO) return {before};\n  const data = ProfileModel().normalizeData({...current.data, user:{...current.data.user, dobISO}});\n  const profileContext = {schemaVersion:1, kind:'patient-profile', parents:[current.revisionId], data};\n  const note = await Ad({id:'prf-' + v.crypto.randomUUID(), patientId, category:'observation',\n    title:'Rewizja kartoteki pacjenta', body:'Uzupełnienie daty urodzenia przy zapisie wizyty.',\n    linkedAgeMonths:null, clinicalDateISO:null, dueDateISO:null, profileContext},\n    {token:VildaExistingNoteUpdateToken, beforeCommit:check, account, adapter, prepareOnly:true});\n  check();\n  return {before, note};\n}\nfunction RapidProfileChanged() {\n  return new Error('Dane kartoteki zmieniły się podczas zapisu. Wybierz pacjenta ponownie.');\n}\nfunction RapidProfileCheck(change, rows, tombstone) {\n  if (!change.profile) return;\n  const before = new Map(change.profile.before.map(row => [row.id, row]));\n  const actual = ProfileTrashRows(rows, change.patient.patientId);\n  if (tombstone || before.size !== actual.length || actual.some(row => !PatientImportSame(row, before.get(row.id)))) throw RapidProfileChanged();\n}\nfunction RapidVisitCheck(change, patient, tombstone, clinicalHead) {"
+      },
+      {
+        "offset": 650740,
+        "before": "    const tx = PatientClinicalWriteValue(user, db).transaction([bt, It, xt], 'readwrite');\n    const patients = tx.objectStore(bt), patient = patients.get(change.patient.patientId);",
+        "after": "    const stores = [bt, It, xt], note = change.profile?.note;\n    if (change.profile) stores.push(vt);\n    if (note) stores.push(Kt);\n    const tx = PatientClinicalWriteValue(user, db).transaction(stores, 'readwrite');\n    const patients = tx.objectStore(bt), patient = patients.get(change.patient.patientId);"
+      },
+      {
+        "offset": 651080,
+        "before": "    let pending = source ? 3 : 2, problem;",
+        "after": "    const profiles = change.profile && tx.objectStore(vt).index('byPatient').getAll(IDBKeyRange.only(change.patient.patientId));\n    const deleted = note && tx.objectStore(Kt).get(note.id);\n    const requests = [patient, tombstone, source, profiles, deleted].filter(Boolean);\n    let pending = requests.length, problem;"
+      },
+      {
+        "offset": 651368,
+        "before": "        RapidVisitCheck(change, patient.result, tombstone.result, source && source.result);\n        tx.objectStore(It).add(change.snapshot);",
+        "after": "        RapidVisitCheck(change, patient.result, tombstone.result, source && source.result);\n        RapidProfileCheck(change, profiles?.result, deleted?.result);\n        if (note) tx.objectStore(vt).add(note);\n        tx.objectStore(It).add(change.snapshot);"
+      },
+      {
+        "offset": 651609,
+        "before": "    patient.onsuccess = tombstone.onsuccess = ready;\n    if (source) source.onsuccess = ready;",
+        "after": "    for (const request of requests) request.onsuccess = ready;"
+      },
+      {
+        "offset": 651978,
+        "before": "  if (store.snapshots.has(change.snapshot.snapshotId)) throw new Error('Wersja wizyty już istnieje.');\n  store.snapshots.set(change.snapshot.snapshotId, change.snapshot);",
+        "after": "  if (store.snapshots.has(change.snapshot.snapshotId)) throw new Error('Wersja wizyty już istnieje.');\n  if (change.profile) {\n    const note = change.profile.note;\n    RapidProfileCheck(change, Array.from(store.patientNotes.values()), note && store.patientNoteTombstones.get(note.id));\n    if (note && store.patientNotes.has(note.id)) throw RapidProfileChanged();\n    if (note) store.patientNotes.set(note.id, note);\n  }\n  store.snapshots.set(change.snapshot.snapshotId, change.snapshot);"
+      }
+    ]
+  }
+}
