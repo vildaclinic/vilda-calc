@@ -1101,9 +1101,40 @@
       // Two birth dates are compared directly; a typed age is compared with the chart's age.
       const mismatch = Boolean((sex && user.sex !== sex) || (known && (user.dobISO ? user.dobISO !== dobISO : age !== user.age ||
         (age < 18 || user.ageMonths > 0) && ageMonths !== (user.ageMonths || 0))));
-      return {patientId, name: header.name, dobISO, age, ageMonths, sex, mismatch,
+      return {patientId, name: header.name, dobISO, age, ageMonths, sex, mismatch, revisionId:header.profileCard?.revisionId,
         shortId: vault.shortHashOfPatientId(patientId), lastSavedAtISO};
     });
+  }
+  // Whole years/months describe an interval of possible birthdays. Check
+  // overlap on the actual measurement days, even for a backdated import.
+  // Never infer or store a birth date from either age. A legacy record's
+  // save time is not a measurement day.
+  function possibleBirthdays(user, day) {
+    if (!Number.isInteger(user.age) || !day) return null;
+    const [year, month, date] = day.split('-').map(Number);
+    const months = user.age * 12 + (user.ageMonths || 0);
+    const precision = Number.isInteger(user.ageMonths) && (user.age < 18 || user.ageMonths > 0) ? 1 : 12;
+    function minus(count) {
+      const last = new Date(Date.UTC(year, month - count, 0)).getUTCDate();
+      return Date.UTC(year, month - count - 1, Math.min(date, last));
+    }
+    return {after:minus(months + precision), through:minus(months)};
+  }
+  function incompatibleAge(vault, source, previous, payload) {
+    const user = payload.user, day = payload.visit.clinicalDateISO;
+    if (previous.dobISO) {
+      const known = vault.calcAgeFromDOB(previous.dobISO, day);
+      return !known || known.years !== user.age;
+    }
+    if (!Number.isInteger(previous.age)) return false;
+    const recorded = w.VildaHomeVisitComparisonModel.clinicalDate(source);
+    const prior = possibleBirthdays(previous, recorded), entered = possibleBirthdays(user, day);
+    if (!prior || !entered) return previous.age !== user.age;
+    if (user.dobISO) {
+      const birth = Date.parse(user.dobISO);
+      return !(prior.after < birth && birth <= prior.through);
+    }
+    return prior.after >= entered.through || entered.after >= prior.through;
   }
   function retainPatientFacts(payload, previous) {
     if (previous.guardian) payload.guardian = previous.guardian;
@@ -1172,8 +1203,9 @@
     assertCurrent();
     const candidates = matches(vault, rows, payload);
     const candidate = choice?.patientId && candidates.find(row => row.patientId === choice.patientId);
-    if (choice?.patientId && !candidate || candidates.length && !candidate && !choice?.newPatient) return {status:'choose', candidates};
-    if (candidate?.mismatch) return {status:'mismatch', candidate};
+    const stale = candidate && choice.shown && ['name','dobISO','sex','age','ageMonths','revisionId','lastSavedAtISO']
+      .some(field => choice.shown[field] !== candidate[field]);
+    if (stale || choice?.patientId && !candidate || candidates.length && !candidate && !choice?.newPatient) return {status:'choose', candidates};
     const rapidVisit = {assertCurrent, explicitNew: choice?.newPatient === true};
     const saveOptions = {rapidVisit, dedup:false, forceNew:!candidate};
     const sourceResolver = w.VildaDsSource;
@@ -1194,7 +1226,15 @@
       const previous = w.VildaHomeEncounter.profileDraft(source?.payload || latest.payload, profile.data);
       const updated = matches(vault, [{patientId:candidate.patientId,
         header:{...previous.user, name:previous.name, external:record.header?.external}}], payload)[0];
-      if (!updated || candidate.dobISO !== updated.dobISO || candidate.sex !== updated.sex) return {status:'choose', candidates};
+      if (!updated || candidate.dobISO !== updated.dobISO || candidate.sex !== updated.sex ||
+          candidate.revisionId && candidate.revisionId !== profile.revisionId) return {status:'choose', candidates};
+      const conflict = candidate.sex && payload.user.sex && candidate.sex !== payload.user.sex ? 'płeć' :
+        incompatibleAge(vault, source, previous.user, payload) ? 'wiek' : '';
+      if (conflict) {
+        candidate.conflict = conflict;
+        return {status:'choose', candidates};
+      }
+      if (candidate.mismatch) return {status:'mismatch', candidate};
       if (candidate.dobISO) payload.user.dobISO = candidate.dobISO;
       if (candidate.sex) payload.user.sex = candidate.sex;
       retainPatientFacts(payload, previous);
@@ -1204,19 +1244,12 @@
       // Default anti-clobber uses the technical head. The clinical source above
       // already supplies growth history and previous bone age for this new visit.
       saveOptions.skipAdvancedAntiClobber = true;
-      Object.assign(rapidVisit, {patientId:candidate.patientId,snapshotId:latest.snapshotId,revision:latest.rev || 0});
+      Object.assign(rapidVisit, {patientId:candidate.patientId,snapshotId:latest.snapshotId,revision:latest.rev || 0,
+        profileRevisionId:profile.revisionId});
       saveOptions.patientId = candidate.patientId;
       if (!referenceCode) referenceCode = await sourceResolver.readDiagnosisCode({vault, patientId:candidate.patientId,
         isCurrent:() => { assertCurrent(); return true; }});
-      // An edited chart owns its identity and does not follow the newest visit.
-      // A birth date typed for such a chart without one completes it first, as
-      // its own revision; a retry then finds the date and writes only the visit.
-      if (!candidate.dobISO && payload.user.dobISO && profile.status === 'ready') {
-        assertCurrent();
-        await vault.savePatientProfile({patientId:candidate.patientId, expectedRevisionId:profile.revisionId,
-          data:{...profile.data, user:{...profile.data.user, dobISO:payload.user.dobISO}}},
-        {isCurrent:() => { assertCurrent(); return true; }});
-      }
+      // The vault completes a missing profile DOB in the same commit as the visit.
     }
     sourceResolver.applyDiagnosisToVisit(payload, referenceCode);
     assertCurrent();

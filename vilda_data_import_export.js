@@ -371,6 +371,17 @@ if(Bd2.__VILDA_HOME_GABINET_PREVIEW__===true){
   const restored=Bd2.VildaDataImportExport?.getRestoredVisitReference?.(Bd3);
   if(restored)Bd9=restored;
 }
+// After a page restore the first explicit visit can already carry the open
+// chart's ID while lastLoadedData is absent. Require an exact name match
+// with the saved form, which cannot supply the destination itself.
+const visit=Bd0?.visit;
+if(Bd9==null&&visit?.origin==="explicit"&&visit.visitId&&visit.patientId===Bd3&&
+   Bd2.sessionStorage?.getItem("vildaCurrentPatientId")===Bd3){
+  const stored=Bd2.VildaPersistence?.readMainSession?.();
+  if((stored?.patientId&&stored.patientId!==Bd3)||(stored?.visit?.patientId&&stored.visit.patientId!==Bd3))return null;
+  if(stored?.user?.dobISO&&Bd0.user?.dobISO&&stored.user.dobISO!==Bd0.user.dobISO)return null;
+  return typeof stored?.name==="string"&&stored.name.trim()&&stored.name===Bd0.name?Bd3:null;
+}
 if(!Bd9||typeof Bd9!=="object")return null;
 const savedName=BdupNazwa(Bd2,Bd9.name),formName=BdupNazwa(Bd2,Bd0?.name);
 if(!savedName||!formName)return null;
@@ -1466,6 +1477,12 @@ try{r.lastLoadedData&&typeof r.lastLoadedData=="object"&&(Bb0=r.lastLoadedData)}
 var Be3=BdupId(a,r),Be4={baselinePayload:Bb0,przyjeteZBazy:{patientId:Bb4,wiersze:Bb5},/* P-ZAPISY-DWIE-KARTY: zapis tego pacjenta trwa w innej karcie (albo panelu powloki) - sejf czeka na niego najwyzej 30 s */onLockWait:function(){if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;O(o,"Czekam \u2014 ten pacjent jest zapisywany w innej karcie",t,{ton:"uwaga"})}};/* P-ZAPIS-USUNIETEJ (A13): ponowienie po odmowie (ta sama baza formularza) — do karty docelowej scalenia z dopisaniem jej wierszy, bez pytania; po usunieciu albo przy nieznanym celu bez id odrzuconej karty; przy innej tozsamosci karty docelowej bez zapisu. Wersja z wlasnego ostatniego zapisu pomaga sejfowi wskazac karte docelowa. */var Bzu_k=Bzu_odm&&Bzu_odm.lld===r.lastLoadedData?Bzu_odm:null;if(Bzu_k){if(Bzu_k.y&&!Bzu_k.tenSam)throw Bzu_k.blad;Bzu_k.y?(Be3=Bzu_k.y,Be4.dolaczPoScaleniu=Bzu_k.x):Be3===Bzu_k.x&&(Be3=null)}try{var Bzu_w=r.__vildaOstatniWlasnyZapis;Be3&&Bzu_w&&Bzu_w.patientId===Be3&&typeof Bzu_w.snapshotId=="string"&&Bzu_w.snapshotId&&(Be4.znaneWersje=[Bzu_w.snapshotId])}catch(Bzu_x){}Be3&&(Be4.patientId=Be3);/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Sejf pomija porownanie tresci P14 tylko wtedy, gdy glowa rekordu jest wciaz dokladnie ta wersja (ten sam snapshotId, rev i chwila zmiany updatedAtISO). */try{var Bgz_zr=!visitEdit&&homeEncounter&&typeof homeEncounter.sourceVersion=="function"?homeEncounter.sourceVersion(a):null;Be3&&Bgz_zr&&Bgz_zr.patientId===Be3&&(Be4.zrodloWizyty={snapshotId:Bgz_zr.snapshotId,rev:Bgz_zr.rev,updatedAtISO:Bgz_zr.updatedAtISO})}catch(Bgz_x){l("vilda_data_import_export:saveUserData:sourceVersion",Bgz_x)}try{
 if(visitAction&&(!ownsVisit()||Be3!==visitAction.patientId||a.visit?.patientId!==Be3||a.visit.visitId!==visitAction.visitId))throw new Error("Kontekst zapisywanej wizyty uległ zmianie.");
 if(visitEdit&&(!visitEdit.isCurrent()||visitEdit.patientId!==Be3))throw new Error("Kontekst edytowanej wizyty uległ zmianie.");
+// Unbound data (including an imported JSON file) must never be attached to a
+// chart by name alone. An existing visit with a different owner is not a new one.
+if(!Bzu_k&&(a?.patientId&&a.patientId!==Be3||a?.visit?.patientId&&a.visit.patientId!==Be3)){
+  throw new Error("Nie można potwierdzić kartoteki tej wizyty. Wczytaj pacjenta ponownie.");
+}
+if(!Be3)Be4.requirePatientChoice=true;
 const write=visitEdit?n.updateSnapshotPayload(Be3,visitEdit.snapshotId,a,{expectedVisit:visitEdit,onLockWait:Be4.onLockWait}):n.savePatient(a,Be4);
 return Promise.resolve(write).catch(function(error){submittedSaveFailure={error:error,patientId:Be3};throw error})}catch(error){submittedSaveFailure={error:error,patientId:Be3};throw error}}).then(function(s){
 try{

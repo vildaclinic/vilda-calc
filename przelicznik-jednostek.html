@@ -97,7 +97,7 @@
   <script src="vilda_schowek.js?v=5"></script>
   <script src="vilda_persistence_adapter.js?v=42"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-  <script src="vilda_session_bridge.js?v=317"></script>
+  <script src="vilda_session_bridge.js?v=318"></script>
   <script src="vilda_init.js?v=6"></script>
   <script src="vilda_deps.js?v=98"></script>
   <script>
@@ -134,7 +134,7 @@
 
   <link href="inline_przelicznik_jednostek_00.css?v=19" rel="stylesheet">
 
-  <script src="vilda_chrome.js?v=415"></script>
+  <script src="vilda_chrome.js?v=416"></script>
   <script src="lucide.min.js?v=1" defer></script>
   <script defer src="vilda_frame_sync.js?v=4"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
@@ -550,10 +550,10 @@
   <script src="vilda_female_tt_infant_upper_ui.js?v=1"></script>
   <script src="vilda_male_e2_age.js?v=2"></script>
   <script src="vilda_male_e2_age_ui.js?v=2"></script>
-  <script src="lab_pin_result.js?v=17"></script>
+  <script src="lab_pin_result.js?v=18"></script>
   <script src="vilda_lab_history.js?v=9"></script>
-  <script src="lab_history_strip.js?v=6"></script>
-  <script src="vilda_lab_packages.js?v=15"></script>
+  <script src="lab_history_strip.js?v=7"></script>
+  <script src="vilda_lab_packages.js?v=16"></script>
   <!-- P2 (2026-06-07): 939 KB paneli klinicznych ładowane LENIWIE — strona startuje
        bez parsowania największego pliku w aplikacji. Konsument ma bezpieczny getter
        (global_LabClinicalPanels) z fallbackiem do zwykłego wyszukiwania, więc okno
@@ -707,8 +707,8 @@
       try { patient = window.VildaSession && window.VildaSession.getPatient ? window.VildaSession.getPatient() : null; } catch (_) {}
       shared = shared && typeof shared === 'object' ? shared : {};
       patient = patient && typeof patient === 'object' ? patient : {};
-      var identity = window._vildaCurrentPatientId || '';
-      // sessionStorage jest wspólne dla ramek tej karty; global ramki może być starszy.
+      // sessionStorage jest wspólne dla ramek tej karty. Zmienna okna może być starsza.
+      var identity = '';
       try { identity = sessionStorage.getItem('vildaCurrentPatientId') || ''; } catch (_) {}
       var sex = shared.sex || patient.sex || null;
       var ageYears = shared.age != null && shared.age !== '' ? shared.age : patient.age;
@@ -1005,7 +1005,7 @@
     });
     function currentPatientIdentity() {
       try { return sessionStorage.getItem('vildaCurrentPatientId') || ''; }
-      catch (_) { return window._vildaCurrentPatientId || ''; }
+      catch (_) { return ''; }
     }
     function resetFemaleTtAge() {
       if (typeof femaleTtAgeUI === 'undefined' || !femaleTtAgeUI) return;
@@ -1164,10 +1164,34 @@
       // P-E2-MENARCHE: lokalnie wpisany wiek menarche znika razem z pozostałymi nadpisaniami.
       if (typeof overrideMenarcheEl !== 'undefined' && overrideMenarcheEl) overrideMenarcheEl.value = '';
     }
+    // Identyfikator pacjenta nie wystarcza po zmianie konta, rozpoczęciu kolejnej
+    // wizyty ani po powrocie A → B → A. Znacznik żyje wyłącznie w tym dokumencie.
+    function measurementScope() {
+      try {
+        var shell = window.frameElement?.classList.contains('app-pane') && window.parent.VildaShell;
+        if (shell?.getPatientContextToken) return shell.getPatientContextToken();
+        return window.VildaVault?.getCurrentUser?.()?.userId || '';
+      } catch (_) { return null; }
+    }
+    var localMeasurementScope = measurementScope();
+    var singleMeasurement = null;
+    function ownsMeasurement(sample) {
+      return !!sample && sample === singleMeasurement && currentPatientIdentity() === sample.patientId
+        && sample.scope !== null && measurementScope() === sample.scope
+        && sample.substance === currentSubstance && sample.raw === valueEl.value;
+    }
+    function discardMeasurement() {
+      singleMeasurement = null;
+      valueEl.value = '';
+      showError('');
+      window.VildaLabPinResult?.clearMeasurement?.();
+      if (typeof toastEl !== 'undefined' && toastEl) { toastEl.textContent = ''; toastEl.classList.remove('is-visible'); }
+    }
     function syncPatientIdentity() {
-      var next = currentPatientIdentity();
-      if (localOverrideIdentity === next) return false;
+      var next = currentPatientIdentity(), scope = measurementScope();
+      if (localOverrideIdentity === next && localMeasurementScope === scope) return false;
       localOverrideIdentity = next;
+      localMeasurementScope = scope;
       lastLifespanContext = null;
       lastAmhSourceContext = null;
       lastE2SourceContext = null;
@@ -1175,8 +1199,8 @@
       lifespanCurrentSex = null;
       testosteroneMeasurementContext = {};
       resetLocalPatientOverride();
-      // A result belongs to the previous person even if their age or sex match.
-      if (isLifespanSubstance(currentSubstance)) { valueEl.value = ''; showError(''); }
+      discardMeasurement();
+      if (typeof resetSampleFields === 'function') resetSampleFields();
       if (lifespanUI) lifespanUI.clear();
       if (amhAgeReferenceUI) amhAgeReferenceUI.clear();
       if (typeof amhLilacsSourceUI !== 'undefined' && amhLilacsSourceUI) amhLilacsSourceUI.clear();
@@ -1195,6 +1219,9 @@
       lifespanVault = vault;
       vault.onLock(function () {
         if (window.VildaVault !== vault) return;
+        discardMeasurement();
+        resetLocalPatientOverride();
+        if (typeof resetSampleFields === 'function') resetSampleFields();
         lastLifespanContext = null;
         lastAmhSourceContext = null;
         lastE2SourceContext = null;
@@ -5179,6 +5206,13 @@
     var announcedSubstanceId = null;
     window.VildaLabConverterRuntime = {
       getSubstanceId: function () { return currentSubstance ? currentSubstance.id : null; },
+      getPatientScope: measurementScope,
+      // Okno i zapis sprawdzają ten sam pomiar, także po każdym odczycie asynchronicznym.
+      captureMeasurement: function (patientId) {
+        var sample = singleMeasurement;
+        function current() { return !!patientId && sample?.patientId === patientId && ownsMeasurement(sample); }
+        return current() ? current : null;
+      },
       // LAB-PAKIETY PR1: pakiet badań ocenia wyniki dla pacjenta z karty (vilda_lab_packages.js).
       // PR4: analyteId — badanie, którego dotyczy pytanie (metoda 17-OHP, nośnik wieku estradiolu).
       getPackagePatient: function (analyteId) { return getPackagePatient(analyteId); },
@@ -5794,6 +5828,10 @@
     }
 
     function onValueChange() {
+      syncPatientIdentity();
+      singleMeasurement = currentSubstance && valueEl.value.trim() ? {
+        patientId: localOverrideIdentity, scope: localMeasurementScope, substance: currentSubstance, raw: valueEl.value
+      } : null;
       renderResults(currentSubstance);
       updateStepStates();
     }
@@ -5808,6 +5846,22 @@
         userSelectedTargetUnit = unitTargetEl.value;
       }
       renderResults(currentSubstance);
+    }
+
+    // Metoda, protokół i pora dotyczą próbki. Badanie i jednostki pozostają
+    // preferencją użytkownika, więc nie czyścimy ich przy zmianie samej osoby.
+    function resetSampleFields() {
+      if (pubertyUI) pubertyUI.reset();
+      measurementCtx = { time_of_day: null, test_protocol: null, method: null };
+      if (measTimeEl) measTimeEl.value = '';
+      updateMeasurementFields(currentSubstance);
+      populateMeasTimePills();
+      updateMeasTimeHint();
+      renderBigResult(currentSubstance, false, NaN, null);
+      clearChildren(resultsBody);
+      clearChildren(rangeBlockEl);
+      metaEl.textContent = '';
+      if (suggestSelectEl) { suggestSelectEl.value = ''; renderSuggestions(''); }
     }
 
     // One reset for the local button, a patient reset and the shell's clear echo.
@@ -5840,7 +5894,7 @@
       //   – atrybuty pomiaru (pora pobrania, test diagnostyczny) zresetowane,
       //   – jednostka docelowa zresetowana (Faza 18),
       //   – lokalne nadpisania pacjenta i zapamiętane wybory są usunięte.
-      valueEl.value = '';
+      discardMeasurement();
       substanceEl.value = '';
       if (measTimeEl) measTimeEl.value = '';
       if (measProtocolEl) measProtocolEl.value = '';
@@ -6290,6 +6344,8 @@
         || /shared|user/i.test(e.key)) refreshPatientContext();
     });
     window.addEventListener('focus', refreshPatientContext);
+    window.addEventListener('pageshow', refreshPatientContext);
+    document.addEventListener('vilda:patient-context-changed', refreshPatientContext);
     window.addEventListener('vilda:user-state-cleared', resetLabForm);
 
     document.addEventListener('vilda:patient-loaded', function () {
@@ -6299,7 +6355,7 @@
       resetFemaleTtInfantUpper();
       resetMaleE2Age();
       if (pubertyUI) pubertyUI.reset();
-      if (isLifespanSubstance(currentSubstance)) { valueEl.value = ''; showError(''); }
+      if (isLifespanSubstance(currentSubstance)) discardMeasurement();
       refreshPatientContext();
     });
     document.addEventListener('vilda:session-changed', function () {
@@ -6324,8 +6380,11 @@
     // Delegacja kliknięć w komórkę wartości → kopiowanie do schowka.
     function handleValueActivation(td) {
       if (!td || !td.dataset || !td.dataset.copyText) return;
+      var sample = singleMeasurement;
+      if (!ownsMeasurement(sample)) return;
       var text = td.dataset.copyText;
       copyTextToClipboard(text).then(function () {
+        if (!ownsMeasurement(sample)) return;
         showToast('Skopiowano: ' + text);
         td.classList.add('lab-just-copied');
         setTimeout(function () { td.classList.remove('lab-just-copied'); }, 600);

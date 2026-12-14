@@ -430,7 +430,7 @@ describe('lab_pin_result.js: wywołania reguły w minifikowanej części (kontra
   });
 
   it('zapis (A) sprawdza kartę tuż przed savePatientNote i przerywa z komunikatem — dokładnie raz', () => {
-    expect(ile('n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(Pb){h(Pb);return}if(visitBinding){await visitBinding.save(r,p);g()}else await r.savePatientNote(p),g();')).toBe(1);
+    expect(ile('n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}\n  if (visitBinding) await visitBinding.save(r,p);\n  else await r.savePatientNote(p);')).toBe(1);
   });
 
   it('czytelny blok zaczyna się po I() i kończy przed uruchomieniem I(); znaczniki wycinków A i I nadal jednoznaczne', () => {
@@ -519,6 +519,16 @@ describe('zapis A z PpBlocked w zasięgu: sprawdzenie karty tuż przed savePatie
       clinicalDateISO: DZIS, linkedAgeMonths: 144,
       labResult: { test: 'TSH (tyreotropina)', testKey: 'tsh', value: '0,38 mIU/L = 0,38 μIU/mL', valueNum: 0.38, unit: 'mIU/L' } });
     expect(zamknij).toHaveBeenCalledTimes(1);
+    expect(blad).not.toHaveBeenCalled();
+  });
+
+  it('zmiana osoby lub zamknięcie okna w trakcie sprawdzania karty nie zapisze starego pomiaru ani nie zamknie nowego okna', async () => {
+    let current = true;
+    const { A, vault, blad, zamknij } = zapis(async () => { current = false; return null; });
+    await A(wynik({isCurrent: () => current}), PID, 144, null);
+    expect(vault.getPatient).toHaveBeenCalledWith(PID);
+    expect(vault.savePatientNote).not.toHaveBeenCalled();
+    expect(zamknij).not.toHaveBeenCalled();
     expect(blad).not.toHaveBeenCalled();
   });
 

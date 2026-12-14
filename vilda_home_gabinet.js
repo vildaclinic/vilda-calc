@@ -1253,12 +1253,19 @@
       const saved = saveRapid(waitForChoice);
       if (complete) complete(saved);
     };
+    const conflict = candidates.find(row => row.conflict);
+    if (conflict) {
+      const problem = conflict.conflict === 'wiek' ? 'Wiek nie zgadza się z historią pomiarów.' : 'Płeć nie zgadza się z kartoteką.';
+      dialog.querySelector('p').textContent = problem + ' Anuluj, aby sprawdzić dane, lub wybierz osobną kartotekę.';
+    }
     for (const candidate of candidates) {
-      const option = rapidAction(candidate.name, () => choose({patientId:candidate.patientId}));
+      const option = rapidAction(candidate.name, () => choose({patientId:candidate.patientId, shown:candidate}));
+      option.disabled = !!candidate.conflict;
       const detail = d.createElement('small');
       detail.textContent = [candidate.dobISO && 'ur. ' + candidate.dobISO.split('-').reverse().join('.'),
         Number.isFinite(candidate.age) && w.VildaDobAge.describeAge({years:candidate.age, ageMonths:candidate.ageMonths || 0}),
-        {F:'płeć żeńska',M:'płeć męska'}[candidate.sex], candidate.shortId && 'ID ' + candidate.shortId].filter(Boolean).join(' · ');
+        {F:'płeć żeńska',M:'płeć męska'}[candidate.sex], candidate.shortId && 'ID ' + candidate.shortId,
+        candidate.conflict && 'Niezgodność danych'].filter(Boolean).join(' · ');
       option.append(detail); dialog.querySelector('.gb-match-list').append(option);
     }
     const cancel = rapidAction('Anuluj', () => dialog.close());
@@ -1306,7 +1313,7 @@
       // The chart's birth date fills the visible field, which then derives the age.
       if (candidate.dobISO) setValue('dobInput', w.VildaDobAge.formatDobDisplay(candidate.dobISO));
       if (candidate.sex) setValue('sex', candidate.sex);
-      item.choice = {patientId:candidate.patientId,confirmMismatch:true};
+      item.choice = {patientId:candidate.patientId,shown:candidate};
       rememberRapidDraft(item);
       showMessage('Wczytano dane dostępne w kartotece. Sprawdź wyniki i ponownie wybierz „Zapisz pacjenta”.');
       analysis.querySelector('[data-rapid-save]').focus();

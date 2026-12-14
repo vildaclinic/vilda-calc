@@ -69,6 +69,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     ani nie ograniczaj jej czasem w ramach wdrażania zasad EDM. Kierunek zmian to przyczyna poprawki (R-03)
     i pełna historia wersji (R-04), a nie brak edycji. Brak tej opcji przy zapisanej wizycie to błąd
     (P-KARTA-PO-ODSWIEZENIU).
+11. **Wybór kartoteki w Szybkiej ścieżce.** Jeżeli płeć jest sprzeczna z danymi wybranej osoby
+    lub wieku nie da się pogodzić z historią po uwzględnieniu dat pomiarów, aplikacja blokuje
+    dopisanie wizyty do tej kartoteki. Dotyczy to również imienników i kart bez daty urodzenia.
+    Użytkownik może wrócić do sprawdzenia danych lub założyć osobną kartotekę
+    (decyzja właściciela z 2026-12-14, PR #1283, P-SPOJNOSC-PACJENTA).
 
 ## 3. Reguły do brania pod uwagę
 

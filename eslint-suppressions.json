@@ -166,7 +166,7 @@
   },
   "vilda_chrome.js": {
     "no-useless-assignment": {
-      "count": 2
+      "count": 1
     }
   },
   "vilda_crypto.js": {

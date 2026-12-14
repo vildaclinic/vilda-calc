@@ -23,7 +23,7 @@ async function device() {
   win.VildaDataImportExport = {getSaveReadiness:()=>({ready:true}),captureCurrentUserDataReadOnly:()=>structuredClone(draft),
     _ensureCurrentMeasurementInHistory() {}};
   new Function('window','document',source)(win, doc);
-  function begin() { return {session:vault.captureSyncOperationSession(),visit:win.VildaVisitContext.beginNew({clinicalDateISO:'2026-11-22'}),isCurrent:()=>true}; }
+  function begin(clinicalDateISO = '2026-11-22') { return {session:vault.captureSyncOperationSession(),visit:win.VildaVisitContext.beginNew({clinicalDateISO}),isCurrent:()=>true}; }
   return {vault, adapter, win, draft, begin, sex:val=>{fieldSex=val;}, save:options => win.VildaRapidPatientSave.save(options)};
 }
 describe('Szybka ścieżka — zapis w sejfie', () => {
@@ -97,6 +97,51 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(visits.find(row => row.visitId === input.visit.visitId).payload.user).toMatchObject({dobISO:'2014-10-22', age:12, ageMonths:1});
     expect(await d.vault.listPatients()).toHaveLength(1);
   });
+  it.each([null, '2021-10-22'])('rejects a child attached to a 46-year-old homonym with no DOB (typed %s)', async dobISO => {
+    const d = await device();
+    d.sex('M');
+    const old = await d.vault.savePatient({name:d.draft.name, user:{...d.draft.user, age:46, height:168, weight:55,
+      measuredAtISO:'2026-10-22'}, guardian:{name:'Fikcyjny opiekun'}}, {dedup:false});
+    const before = await d.vault.getPatient(old.patientId);
+    Object.assign(d.draft.user, {age:5, weight:17, height:105, dobISO});
+    const input = d.begin(), choice = {patientId:old.patientId};
+    expect(await d.save({...input, choice})).toMatchObject({status:'choose',
+      candidates:[{patientId:old.patientId, age:46, conflict:'wiek'}]});
+    expect(await d.vault.getPatient(old.patientId)).toEqual(before);
+    const separate = await d.save({...input, choice:{newPatient:true}});
+    expect(separate.patientId).not.toBe(old.patientId);
+    const [visit] = await d.vault.getPatientVisits(separate.patientId);
+    expect(visit.payload.user).toMatchObject({age:5, height:105, weight:17});
+    expect(visit.payload.guardian).toBeUndefined();
+    expect(await d.vault.getPatient(old.patientId)).toEqual(before);
+  });
+  it('rejects conflicting sex and reopens the chooser if the displayed chart has changed', async () => {
+    const d = await device();
+    d.sex('F');
+    const {patientId} = await d.save(d.begin()), input = d.begin();
+    d.sex('M');
+    const {candidates:[shown]} = await d.save(input);
+    expect(await d.save({...input, choice:{patientId, shown}})).toMatchObject({status:'choose', candidates:[{conflict:'płeć'}]});
+    d.sex('F');
+    const {profile} = await d.vault.getPatient(patientId);
+    const changed = await d.vault.savePatientProfile({patientId, expectedRevisionId:profile.revisionId,
+      data:{...profile.data, advanced:{motherHeight:166}}});
+    expect(await d.save({...input, choice:{patientId, shown}})).toMatchObject({status:'choose',
+      candidates:[{patientId, revisionId:changed.revisionId}]});
+    expect(await d.vault.getPatientVisits(patientId)).toHaveLength(1);
+  });
+  it('checks age in both directions using the measurement dates, including a previous year and a short month', async () => {
+    const d = await device();
+    d.sex('M');
+    const original = d.begin('2026-02-28');
+    d.draft.user.ageMonths = 4;
+    const {patientId} = await d.save(original);
+    d.draft.user.ageMonths = 1;
+    const input = d.begin('2025-11-22'), choice = {patientId};
+    expect(await d.save({...input, choice})).toMatchObject({status:'saved', patientId});
+    d.draft.user.ageMonths = 2;
+    expect(await d.save({...d.begin('2025-11-22'), choice})).toMatchObject({status:'choose', candidates:[{conflict:'wiek'}]});
+  });
   it('completes the birth date of an edited chart that has none, as one profile revision, and writes the visit once', async () => {
     const d = await device();
     const old = await d.vault.savePatient({name:'Testowa Osoba',user:{firstName:'Osoba',lastName:'Testowa',age:12,ageMonths:1,sex:'M',height:140,weight:30}}, {dedup:false});
@@ -131,6 +176,49 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(await d.vault.listPatients()).toEqual([]);
     delete birthDate.dataset.dobSource;
     expect((await d.save(d.begin())).status).toBe('saved');
+  });
+  it('commits a missing edited profile DOB and its visit together, including after a failed write and retry', async () => {
+    const d = await device();
+    d.sex('M');
+    const {patientId} = await d.save(d.begin());
+    const {profile} = await d.vault.getPatient(patientId);
+    const edited = await d.vault.savePatientProfile({patientId, expectedRevisionId:profile.revisionId,
+      data:{...profile.data, advanced:{motherHeight:166}}});
+    const before = await d.vault.getPatient(patientId);
+    d.draft.user.dobISO = '2014-10-22';
+    const input = {...d.begin(), choice:{patientId}};
+    const commit = d.adapter.commitRapidVisitForUser.bind(d.adapter);
+    d.adapter.commitRapidVisitForUser = async (_account, change) => {
+      expect(change.profile.note.patientId).toBe(patientId);
+      throw new Error('Test odmowy transakcji');
+    };
+    await expect(d.save(input)).rejects.toThrow('Test odmowy transakcji');
+    expect(await d.vault.getPatient(patientId)).toEqual(before);
+    d.adapter.commitRapidVisitForUser = commit;
+    expect(await d.save(input)).toMatchObject({status:'saved', patientId});
+    expect(await d.vault.getPatientVisits(patientId)).toHaveLength(2);
+    const current = (await d.vault.getPatient(patientId)).profile;
+    expect(current.history).toHaveLength(edited.history.length + 1);
+    expect(current.data.user.dobISO).toBe('2014-10-22');
+  });
+  it('checks the exact profile revision set again at commit before appending a visit', async () => {
+    const d = await device();
+    d.sex('M');
+    const {patientId} = await d.save(d.begin());
+    const {profile} = await d.vault.getPatient(patientId);
+    const edited = await d.vault.savePatientProfile({patientId, expectedRevisionId:profile.revisionId,
+      data:{...profile.data, advanced:{motherHeight:166}}});
+    const commit = d.adapter.commitRapidVisitForUser.bind(d.adapter);
+    d.adapter.commitRapidVisitForUser = async (account, change) => {
+      const current = await d.adapter.getPatientNoteForUser(account, edited.revisionId);
+      const injected = 'prf-' + globalThis.crypto.randomUUID();
+      await d.adapter.putPatientNoteForUser(account, {...current, id:injected});
+      try { return await commit(account, change); }
+      finally { await d.adapter.removePatientNoteForUser(account, injected); }
+    };
+    await expect(d.save({...d.begin(), choice:{patientId}})).rejects.toThrow('Dane kartoteki zmieniły się');
+    expect(await d.vault.getPatientVisits(patientId)).toHaveLength(1);
+    expect((await d.vault.getPatient(patientId)).profile).toEqual(edited);
   });
   it('aborts a stale commit before either encrypted row is visible and permits a clean retry', async () => {
     const d = await device(), options = d.begin();

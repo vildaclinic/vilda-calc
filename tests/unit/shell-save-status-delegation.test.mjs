@@ -65,7 +65,7 @@ function harness() {
   }
   const start = pane('start'), docpro = pane('docpro'), klirens = pane('klirens');
   const panes = { start, docpro, klirens };
-  const ctx = vm.createContext({ a: host, o: doc, c: 'start',
+  const ctx = vm.createContext({ a: host, o: doc, c: 'start', Sw_hostNonce: 'fictional-shell',
     l: Object.fromEntries(Object.entries(panes).map(([key, value]) => [key, value.entry])),
     Gp5_obcy: win => win.stale });
   vm.runInContext(block, ctx);

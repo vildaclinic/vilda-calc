@@ -943,7 +943,7 @@
 
     function create(w) {
       var doc = w.document;
-      var state = { mode: 'single', pkg: null, rows: [], pid: null, gate: '', busy: false, built: false, formBuilt: false, done: null, error: '', remembered: false,
+      var state = { mode: 'single', pkg: null, rows: [], pid: null, scope: null, started: false, gate: '', busy: false, built: false, formBuilt: false, done: null, error: '', remembered: false,
         // PR2: poprzednie wyniki pacjenta (jednostka i norma z wydruku), pola normy wypełnione podpowiedzią,
         // jednostki zmienione ręcznie i wiersze, w których zmiana jednostki skasowała normę.
         previous: null, previousFor: null, authAsked: null, loadSeq: 0, prefilled: {}, unitTouched: {}, unitNotice: {}, unitSource: {},
@@ -988,7 +988,6 @@
 
       // ── Kontekst: konto, pacjent karty, pacjent do norm ──
       function patientId() {
-        if (w._vildaCurrentPatientId) return String(w._vildaCurrentPatientId);
         try { return w.sessionStorage && w.sessionStorage.getItem(PATIENT_KEY) || null; } catch (_) { return null; }
       }
       function sessionPatient() {
@@ -1043,13 +1042,20 @@
           return page && typeof page.ownAssessmentKind === 'function' ? page.ownAssessmentKind(analyteId) || '' : '';
         } catch (_) { return ''; }
       }
+      function patientScope() {
+        var page = runtime();
+        return page?.getPatientScope ? page.getPatientScope() : '';
+      }
+      function sameOwner() {
+        return !!state.pid && state.pid === patientId() && state.scope !== null && state.scope === patientScope();
+      }
       function context() {
         var patient = sessionPatient();
         var name = patient && typeof patient.name === 'string' ? patient.name.trim() : '';
-        var pid = patientId();
+        var pid = patientId(), scope = patientScope();
         var gate = !model() || !converter() || !snapshot() || !runtimeReady() || !state.pkg ? 'unavailable'
-          : !loggedIn() ? 'locked' : !(pid && name) ? 'no-patient' : !state.rows.length ? 'empty' : '';
-        return { gate: gate, pid: gate ? null : String(pid), name: name, sessionPatient: patient };
+          : !loggedIn() ? 'locked' : !(pid && name) || scope === null ? 'no-patient' : !state.rows.length ? 'empty' : '';
+        return { gate: gate, pid: gate ? null : String(pid), scope: gate ? null : scope, name: name, sessionPatient: patient };
       }
 
       // ── Pakiety: wbudowane i własne z konta (PR4) ──
@@ -1096,10 +1102,10 @@
       /* Ustawia wybrany pakiet i jego wiersze; true, gdy zmienił się pakiet albo jego skład. Pola przebudowują się
        * wtedy od nowa: wartości wpisane dla innego pakietu znikają, a przy tym samym pakiecie (skład zmieniony
        * w kreatorze albo na innym urządzeniu konta) zostają przy badaniach, które w nim zostały. */
-      var visitBinding = null;
+      var visitBinding = null, ownerGeneration = 0;
       function beginPackageVisit(pid) {
         var opened = pid && w.VildaLabVisitBinding?.capture(pid, function () {
-          return visitBinding === opened && state.mode === 'package' && state.pid === pid;
+          return visitBinding === opened && state.mode === 'package' && state.pid === pid && sameOwner();
         });
         visitBinding = opened || null;
       }
@@ -1554,6 +1560,7 @@
           parts.normHigh[row.id].value = '';
         });
         parts.comment.value = '';
+        state.started = false;
         resetDate();
         state.error = '';
         state.prefilled = {};
@@ -1582,7 +1589,7 @@
         }
         state.previousFor = pid;
         Promise.resolve().then(function () { return vault.listPatientNotesForPatient(pid); }).then(function (notes) {
-          if (sequence !== state.loadSeq || pid !== state.pid) return;
+          if (sequence !== state.loadSeq || pid !== state.pid || !sameOwner()) return;
           state.previous = model().previousResults(notes, state.rows.map(function (row) { return row.id; }));
           applyPreviousAll();
           refresh();
@@ -1995,20 +2002,23 @@
       }
       function copyResults() {
         if (state.busy) return;
+        if (!sameOwner() || context().gate) { refresh(); return; }
         syncSample();
         drawPuberty();
         var source = copySource(evaluate());
         if (!source.ok) { refresh(); return; }
         // vilda_schowek.js to jedyne miejsce zapisu do schowka (tekst dla systemu szpitalnego, iOS); zapis musi
         // ruszyć w geście kliknięcia, dlatego bez żadnego czekania przed nim.
+        var generation = ownerGeneration;
         var clipboard = w.VildaSchowek, written;
         try {
           written = clipboard && typeof clipboard.kopiuj === 'function' ? clipboard.kopiuj(source.text)
             : w.navigator && w.navigator.clipboard && typeof w.navigator.clipboard.writeText === 'function'
               ? w.navigator.clipboard.writeText(source.text) : Promise.reject(new Error('Brak schowka'));
         } catch (error) { written = Promise.reject(error); }
-        Promise.resolve(written).then(function () { toast('✓ Skopiowano wyniki: ' + source.names); },
-          function () { toast('Nie udało się skopiować — skopiuj ręcznie.'); });
+        Promise.resolve(written).then(function () {
+          if (generation === ownerGeneration && sameOwner()) toast('✓ Skopiowano wyniki: ' + source.names);
+        }, function () { toast('Nie udało się skopiować — skopiuj ręcznie.'); });
       }
 
       // Co widać: kreator zamiast formularza; wybór pakietu po zalogowaniu; bramka zamiast pól wyników i oceny.
@@ -2076,14 +2086,11 @@
         } else if (state.view === 'creator') closeCreator();
         // Wyniki wpisane dla jednego pacjenta nie przechodzą na innego ani poza sesję.
         if (!ctx.gate) buildEntry();
-        if (ctx.pid !== state.pid) {
-          if (state.pid !== null) clearValues(false);
+        if (ctx.pid !== state.pid || ctx.scope !== state.scope) {
+          resetOwner();
           state.pid = ctx.pid;
+          state.scope = ctx.scope;
           beginPackageVisit(ctx.pid);
-          state.stageOpen = false;
-          state.previous = null;
-          state.previousFor = null;
-          state.authAsked = null;
           if (ctx.pid) applyUnits();
         }
         state.gate = ctx.gate;
@@ -2172,11 +2179,35 @@
           parts.doneText.textContent = state.done.text;
         }
       }
+      function resetOwner() {
+        if (state.pid !== null) clearValues(false);
+        state.pid = null;
+        state.scope = null;
+        visitBinding = null;
+        ownerGeneration++;
+        state.loadSeq++;
+        state.pendingChoice = null;
+        if (parts.pendingSlot) parts.pendingSlot.textContent = '';
+        state.stageOpen = false;
+        state.previous = null;
+        state.previousFor = null;
+        state.authAsked = null;
+      }
       function schedule() {
         if (timer != null) w.clearTimeout(timer);
+        // Ukryty pakiet też traci dane natychmiast. Nie czekamy na wejście do zakładki.
+        if (state.pid && !sameOwner()) {
+          if (state.mode === 'package') refresh();
+          else resetOwner();
+          return;
+        }
         timer = w.setTimeout(refresh, REFRESH_DELAY_MS);
       }
       function edited() {
+        // Przy zmianie pacjenta w innej ramce pusty pakiet nie mógł uzyskać
+        // prawa zapisu dla nowej osoby. Pobieramy je dopiero w aktywnym panelu.
+        if (!state.started && sameOwner() && visitBinding && !visitBinding.isCurrent()) beginPackageVisit(state.pid);
+        state.started = true;
         state.error = '';
         state.done = null;
         refresh();
@@ -2220,7 +2251,11 @@
       function save() {
         if (state.busy) return;
         var m = model(), ctx = context();
-        if (ctx.gate) { refresh(); return; }
+        if (ctx.gate || !sameOwner()) { refresh(); return; }
+        var generation = ownerGeneration;
+        function current() {
+          return generation === ownerGeneration && ctx.pid === state.pid && ctx.scope === state.scope && sameOwner();
+        }
         // PR7: ocena policzona dla dnia pobrania zapisuje się jako aktualna dla tego dnia.
         var sample = syncSample();
         drawPuberty();
@@ -2243,14 +2278,16 @@
         try { if (w.VildaSession && typeof w.VildaSession.ensureAuthLoaded === 'function') w.VildaSession.ensureAuthLoaded(); } catch (_) { /* zapis sprawdzi sejf */ }
         var saved = [], usedVault = null;
         waitForVault(VAULT_WAIT_MS).then(function (vault) {
+          if (!current()) return;
           if (!vault) throw fail('Moduł danych nie załadował się — odśwież stronę.');
           usedVault = vault;
           if (typeof vault.isUnlocked !== 'function' || !vault.isUnlocked()) throw fail('Zaloguj się, aby zapisać wyniki w karcie pacjenta.');
           return Promise.resolve().then(function () { return vault.getPatient(ctx.pid); }).catch(function () { return null; }).then(function (patient) {
             if (!patient) throw fail('Nie znalazłem pacjenta w bazie — wczytaj go ponownie z Bazy pacjentów.');
-            if (patientId() !== ctx.pid) throw fail('W trakcie zapisu zmienił się pacjent — sprawdź wyniki i zapisz ponownie.');
+            if (!current()) throw fail('W trakcie zapisu zmienił się pacjent — sprawdź wyniki i zapisz ponownie.');
             return plan.notes.reduce(function (chain, note, index) {
               return chain.then(function () {
+                if (!current()) throw fail('Kontekst wizyty się zmienił.');
                 if (origin) return origin.save(vault, note);
                 return vault.savePatientNote(note);
               }).then(function () { saved.push(plan.rows[index]); });
@@ -2258,8 +2295,10 @@
           });
         }).then(function () {
           // Wszystkie wyniki zapisane: dopiero teraz zamyka się oczekujący wynik (przy błędzie zapisu zostaje).
+          if (!current()) return;
           return closePending(usedVault);
         }).then(function () {
+          if (!current()) return;
           var units = {};
           saved.forEach(function (row) { units[row.analyteId] = row.unit; });
           m.rememberUnits(w.VildaPersistence || null, units);
@@ -2278,6 +2317,7 @@
           loadPrevious();
           toast('✓ Zapisano w karcie: ' + names);
         }, function (error) {
+          if (!current()) return;
           // Zapisane wiersze znikają z formularza, żeby ponowny zapis ich nie zdublował.
           saved.forEach(function (row) { parts.inputs[row.analyteId].value = ''; });
           var reason = error && error.forUser ? error.message : 'Nie udało się zapisać: ' + (error && error.message ? error.message : error);
@@ -2817,10 +2857,10 @@
         }
         singleBtn.addEventListener('click', function () { setMode('single'); });
         packageBtn.addEventListener('click', function () { setMode('package', true); });
-        ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:patient-loaded', 'vilda:zrodlo-pacjenta-zmienione', 'vilda:lab-pending-result-changed'].forEach(function (type) {
+        ['vilda:session-changed', 'vilda:auth-loaded', 'vilda:patient-loaded', 'vilda:patient-context-changed', 'vilda:zrodlo-pacjenta-zmienione', 'vilda:lab-pending-result-changed'].forEach(function (type) {
           doc.addEventListener(type, schedule);
         });
-        w.addEventListener('vilda:user-state-cleared', function () { clearValues(false); schedule(); });
+        w.addEventListener('vilda:user-state-cleared', function () { resetOwner(); schedule(); });
         w.addEventListener('storage', schedule);
         w.addEventListener('focus', schedule);
         w.addEventListener('vilda:shell-navigate-target', function (event) {
