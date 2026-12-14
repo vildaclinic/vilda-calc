@@ -51560,8 +51560,11 @@ przełącznika, ani „Analizy”), a skok „↗ Pokaż punkt leczenia” końc
   kolejnym skoku; wpis z tym `id` na liście — bez linii; zakładka poza dokumentem — nic; karta GH — linia dalej w „Analizie”;
   Gabinet — `pokazPunktGh` null); `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` — „5A18 4: pusta lista punktów …”
   (komputer i telefon 390 px: linia nad „Rozpoznaniami pacjenta”, odstęp 18 px, kolory linii, w widoku, fokus na zakładce
-  „Leczenie”). Ablacja: bez `Kg_skokBezKarty` padają 4 z 6 nowych testów jednostkowych (dwa pilnują karty GH i Gabinetu)
-  i oba nowe E2E; bez reguły CSS oba E2E padają na odstępie (28 zamiast 18 px).
+  „Leczenie”); `tests/unit/home-patient-native-diary-boundary.test.mjs` — wynik `Kl_leczenie` z produkcyjnego kodu: karta
+  natywna Gabinetu ma `pokazPunktGh` null, karta bez Gabinetu (z blokiem leczenia otyłości albo z samymi „Rozpoznaniami
+  pacjenta”) dostaje skok z tą samą treścią, zakładką i listą punktów rekordu. Ablacja: bez `Kg_skokBezKarty` padają 4 z 6
+  nowych testów jednostkowych w `karta-leczenie` (dwa pilnują karty GH i Gabinetu), test karty natywnej i oba nowe E2E; bez
+  reguły CSS oba E2E padają na odstępie (28 zamiast 18 px).
 
 **Wdrożenie.** Od razu przy wydaniu; dane, sejf, zapis i synchronizacja bez zmian. **Cofnięcie 5a** = jeden mały PR:
 `ghTylkoOdczyt()` → `false` w monitorze i `GH_TYLKO_ODCZYT = false` w kalkulatorze (przyciski i belka wracają) — albo rewert
