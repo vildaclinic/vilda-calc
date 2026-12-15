@@ -5921,3 +5921,10 @@ W `vilda_visit_context.js` moduł pamięta w RAM źródło jawnego przejścia pr
 W `vilda_home_encounter.js` Szybka ścieżka sprawdza nadal otwartą wizytę w procedurze zapisu.
 Zmiany nie wymagają kompilacji. Po `npm run podbij-wersje` odtwórz pakiet poleceniem
 `node tools/build-visit-ui-precache.mjs --write`.
+
+## P-AWARIA-SZKICU (2026-12-15)
+
+Źródłem są publikowane pliki. W `vilda_data_import_export.js` zapis kopii roboczej sprawdzają
+`writeMainDraft` oraz `finalizeAcceptedPatientLoadCarry`. W odtworzeniu `Fe` najpierw sprawdza
+właściciela kopii. W `vilda_shell.js` funkcja `Gp_f` informuje powłokę o odmowie, zanim `w`
+odda formularz następnej stronie. Wersje ustala `npm run podbij-wersje`. Nie ma kroku kompilacji.

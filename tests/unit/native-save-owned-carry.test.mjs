@@ -238,6 +238,30 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     expect(h.snapshots()).toEqual([]);
   });
 
+  it.each(['unavailable', 'missing', 'throws', 'read-back'])(
+    'reports a lost %s draft read and recovers only after a confirmed write', async cause => {
+      const { h, source } = openVisit();
+      const { getStorage, readMainSession, writeMainSession } = h.persistence;
+      let saved = false;
+      h.win.VildaDymek = { pokaz: vi.fn() };
+      if (cause === 'unavailable') h.persistence.getStorage = () => null;
+      h.persistence.writeMainSession = data => { saved = true; return writeMainSession(data); };
+      h.persistence.readMainSession = () => {
+        if (cause === 'throws') throw new Error('Fictional unavailable storage');
+        if (cause === 'missing' || cause === 'read-back' && saved) return null;
+        return readMainSession();
+      };
+      expect(h.write()).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+      Object.assign(h.persistence, { getStorage, readMainSession, writeMainSession });
+      h.fields.get('weight').value = '54';
+      expect(h.write()).toBe(true);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
+      expect(h.main()).toMatchObject({ visit: source.visit, intake: source.intake, user: { weight: 54 } });
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+    });
+
   it('does not reassign the open visit to an unbound form after a name edit', async () => {
     const { h } = openVisit();
     h.fields.get('name').value = 'Fikcyjna Inna Osoba';
@@ -725,6 +749,30 @@ describe('immediate native Save uses only the exact accepted main-session restor
     return { ...h, source, writes };
   }
 
+  it.each(['visit', 'patient', 'conflicting'])('never restores a draft for another patient on reload (%s)', async kind => {
+    const h = restored({ prepare(value, source) {
+      value.win.VildaDymek = { pokaz: vi.fn() };
+      source.hiddenDraftSection = 'fictional other chart';
+      if (kind !== 'patient') source.visit = { patientId: 'fictional-other', visitId: 'fictional-previous-visit' };
+      if (kind !== 'visit') source.patientId = kind === 'patient' ? 'fictional-other' : PID;
+    } });
+    expect(h.api.getApplyLoadedDataSequence()).toBe(0);
+    expect(h.fields.get('name').value).toBe('');
+    expect(h.fields.get('weight').value).toBe('');
+    expect(h.api.getInitialMainSessionRestoreState()).toEqual({ ready: false, reason: 'main-session-owner-conflict' });
+    expect(h.api.getSaveReadiness()).toEqual({ ready: false, reason: 'main-session-owner-conflict' });
+    expect(h.current()).not.toHaveProperty('hiddenDraftSection');
+    expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+    h.setFields();
+    expect(h.write()).toBe(false);
+    expect((await h.save()).saved).toBe(false);
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+    expect(h.main()).toEqual(h.source); expect(h.writes).not.toHaveBeenCalled();
+    h.api.clearMainSessionStorage();
+    expect(h.api.getSaveReadiness().ready).toBe(true);
+    expect(h.main()).toBeNull();
+  });
+
   it('keeps a shared-only cold form unready until the existing full main snapshot is actually restored', async () => {
     const source = record(), h = environment(source, { load: false });
     h.replaceMain(source); h.setFields();
@@ -1204,6 +1252,24 @@ describe('accepted explicit patient load retains its exact caller-owned source t
     expect(h.main()).toEqual(before);
   });
 
+  it.each(['refused', 'throws', 'false-success'])('refuses to confirm a failed patient handoff (%s) and permits a new explicit load', async cause => {
+    const h = setup(), before = h.main(), next = 'fictional-explicit-target';
+    h.win.VildaDymek = { pokaz: vi.fn() };
+    h.writes.mockImplementationOnce(() => {
+      if (cause === 'throws') throw new Error('Synthetic failure');
+      return cause === 'false-success';
+    });
+    expect(run(h, h.api.captureAcceptedPatientLoad({ patientId: next }))).toBe(false);
+    expect(h.main()).toEqual(before);
+    expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+    expect(h.api.getSaveReadiness().ready).toBe(false);
+    expect((await h.save()).saved).toBe(false);
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+    expect(run(h, h.api.captureAcceptedPatientLoad({ patientId: next }))).toBe(true);
+    expect(h.main().name).toBe(h.payload.name);
+    expect(h.api.getSaveReadiness().ready).toBe(true);
+  });
+
   it('projects exact accepted fields on first Start write and rebinds only after correlated native publication', async () => {
     const h = setup(), token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
     expect(token).not.toBeNull(); expect(run(h, token)).toBe(true);
@@ -1320,6 +1386,23 @@ describe('accepted explicit patient load retains its exact caller-owned source t
     expect(h.api.getSaveReadiness()).toMatchObject({ ready: false, reason: 'accepted-load-pending' });
     expect((await h.save()).saved).toBe(false); expect(h.vault.savePatient).not.toHaveBeenCalled();
   });
+  it('keeps the active form when a deferred load claims success without writing', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = setup(), before = h.main(), token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
+      h.win.VildaDymek = { pokaz: vi.fn() };
+      h.writes.mockImplementation(() => Date.now() >= h.win.__vildaPersistClearUntil);
+      expect(run(h, token, { publish(detail) { publish(h, detail); h.win.__vildaPersistClearUntil = Date.now() + 50; } })).toBe(true);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      await vi.advanceTimersByTimeAsync(110);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+      expect(h.api.getSaveReadiness().ready).toBe(false);
+      expect(h.main()).toEqual(before);
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+    } finally { vi.clearAllTimers(); vi.useRealTimers(); }
+  });
+
   it.each(['unchanged', 'key', 'captured-intent', 'new-apply'])('accepted delayed first write settles only its own current visit (%s)', async cause => {
     vi.useFakeTimers();
     try {

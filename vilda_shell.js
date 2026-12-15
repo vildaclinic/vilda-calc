@@ -32,11 +32,12 @@ function Su_canFlushForAppUpdate(){
     return !(vault&&typeof vault.isUnlocked==="function"&&vault.isUnlocked()===false);
   }catch{return false}
 }
-function Su_prepareForAppReload(){
+function Su_prepareForAppReload(pagehide){
   if(Su_updateReloadPending||Su_updateReloadPreparing)return true;
   Su_updateReloadPreparing=true;
   try{
-    if(Su_canFlushForAppUpdate())Gp_f(c);
+    // pagehide cannot be cancelled. A requested app update still can be.
+    if(Su_canFlushForAppUpdate()&&Gp_f(c)===false&&!pagehide)return false;
     Su_updateReloadPending=true;
     return true;
   }finally{Su_updateReloadPreparing=false}
@@ -44,7 +45,7 @@ function Su_prepareForAppReload(){
 function Su_reloadForAppUpdate(){
   if(Su_updateReloadPending||Su_updateReloadPreparing)return true;
   try{
-    Su_prepareForAppReload();
+    if(!Su_prepareForAppReload())return false;
     a.location.reload();
     return true;
   }catch{
@@ -387,7 +388,14 @@ function Sw_messageCurrent(id){
   if(!message||!Sw_source(message.win))return false;
   try{return message.win.VildaPanelPacjent===message.panel&&message.panel.isWriteAuthorityCurrent(message.ticket)}catch{return false}
 }
-function Gp_w(t){var e=t?l[t]:null;if(!e||!e.frame)return null;try{return e.frame.contentWindow||null}catch{return null}}function Gp_s(){try{var t=Gp_w(c)||Gp_w("start"),e=t&&t.VildaPersistence;if(!e||typeof e.readMainSession!="function")return"";var r=e.readMainSession();if(!r||typeof r!="object")return"";var n=Object.assign({},r);delete n.timestampISO;var i=JSON.stringify(n),u=0,s;for(s=0;s<i.length;s+=1)u=u*31+i.charCodeAt(s)|0;return i.length+":"+u}catch{return""}}function Gp_f(t){var e=Gp_w(t);if(!e)return;/* P-SPOZYCIE-SESJA (A, decyzja wlasciciela 2026-12-14): przed zapisem panelu, ktory oddaje sterowanie, konczymy jego zaplanowane obliczenie szacowanego spozycia (to samo vildaFlushPendingIntakeForVisit, ktorego DocPro uzywa przed zapisem wizyty). Edycja pomiaru na Starcie zeruje historie spozycia i liczy ja od nowa z opoznieniem; bez tego zapis przy przejsciu utrwalal w sesji glownej intake.history:null, a ukryty Start nie ma juz prawa zapisu (P-SESJA-AKTYWNY-AUTOR). Obliczenie odtworzenia funkcja pomija jak dotad; panel obcy (Gp5_obcy) bez obliczenia. Rejestr: docs/clinical/ALGORITHMS.md, P-SPOZYCIE-SESJA. */try{!Gp5_obcy(e)&&typeof e.vildaFlushPendingIntakeForVisit=="function"&&e.vildaFlushPendingIntakeForVisit()}catch{}try{typeof e.vildaPersistFlushNow=="function"&&e.vildaPersistFlushNow({force:!0})}catch{}try{e.vildaSession&&typeof e.vildaSession.saveNow=="function"&&e.vildaSession.saveNow({force:!0})}catch{}}function Gp_u(n){try{if(!n||typeof n.requestAnimationFrame!="function")return;n.requestAnimationFrame(function(){n.requestAnimationFrame(function(){try{typeof n.updateProfessionalSummaryCard=="function"&&n.updateProfessionalSummaryCard()}catch{}})})}catch{}}/* P-POWLOKA-OBCY (2026-10-06): panel, w ktorym INNA ramka wczytala INNEGO pacjenta (vilda_panel_pacjent.js: dokument nieaktualny), nie przejmuje samego identyfikatora (P-POWLOKA-ID) ani nie naklada migawki sesji na formularz poprzedniego pacjenta. W tle jest bezczynny: odswiezanie paneli (It) go pomija, a jego zapisy odrzuca adapter. Przy pokazaniu (Gp_p) powloka przeladowuje ramke przez location.reload() - bez wpisu w historii, bez anulowania zadan trasy, z nakladka "Ladowanie" - i swiezy dokument startuje ze stanu karty jak panel otwierany pierwszy raz; niedoreczony cel trasy (Sn_target) idzie do niego po load. protokolPanelu w VildaShell mowi ramce, ze powloka to robi (starsza powloka - modul w ramce nieczynny). Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */function Gp5_obcy(n){try{var e=n&&n.VildaPanelPacjent;return!!(e&&typeof e.nieaktualny=="function"&&e.nieaktualny())}catch{return!1}}function Gp5_przeladuj(t,e,n){Sp_restoreReload(t,e);Sw_blockDocument(e);if(t===c)Dpd_invalidate();try{n.VildaPanelPacjent.utrwal()}catch{}if(Sn_target&&Sn_target.route===t)Sn_target.delivered=!1;e.loaded=!1;e.navigationGeneration+=1;e.sessionStamp=null;Dpd_mirror();z();g(t);try{n.location.reload()}catch{B(t)}}// A session stamp describes shared storage, not the hidden form. On leave,
+function Gp_w(t){var e=t?l[t]:null;if(!e||!e.frame)return null;try{return e.frame.contentWindow||null}catch{return null}}function Gp_s(){try{var t=Gp_w(c)||Gp_w("start"),e=t&&t.VildaPersistence;if(!e||typeof e.readMainSession!="function")return"";var r=e.readMainSession();if(!r||typeof r!="object")return"";var n=Object.assign({},r);delete n.timestampISO;var i=JSON.stringify(n),u=0,s;for(s=0;s<i.length;s+=1)u=u*31+i.charCodeAt(s)|0;return i.length+":"+u}catch{return""}}function Gp_f(t){var e=Gp_w(t);if(!e)return;/* P-SPOZYCIE-SESJA (A, decyzja wlasciciela 2026-12-14): przed zapisem panelu, ktory oddaje sterowanie, konczymy jego zaplanowane obliczenie szacowanego spozycia (to samo vildaFlushPendingIntakeForVisit, ktorego DocPro uzywa przed zapisem wizyty). Edycja pomiaru na Starcie zeruje historie spozycia i liczy ja od nowa z opoznieniem; bez tego zapis przy przejsciu utrwalal w sesji glownej intake.history:null, a ukryty Start nie ma juz prawa zapisu (P-SESJA-AKTYWNY-AUTOR). Obliczenie odtworzenia funkcja pomija jak dotad; panel obcy (Gp5_obcy) bez obliczenia. Rejestr: docs/clinical/ALGORITHMS.md, P-SPOZYCIE-SESJA. */try{!Gp5_obcy(e)&&typeof e.vildaFlushPendingIntakeForVisit=="function"&&e.vildaFlushPendingIntakeForVisit()}catch{}try{typeof e.vildaPersistFlushNow=="function"&&e.vildaPersistFlushNow({force:!0})}catch{}try{
+  e.vildaSession&&typeof e.vildaSession.saveNow=="function"&&e.vildaSession.saveNow({force:!0});
+  if(!e.VildaDataImportExport?.hasUnconfirmedMainSessionWrite?.())return true;
+}catch{}
+Sn_homeNotice("Nie udało się potwierdzić zapisu kopii roboczej. Pozostań na tej stronie i sprawdź zapis przed przejściem dalej.");
+return false;
+}
+function Gp_u(n){try{if(!n||typeof n.requestAnimationFrame!="function")return;n.requestAnimationFrame(function(){n.requestAnimationFrame(function(){try{typeof n.updateProfessionalSummaryCard=="function"&&n.updateProfessionalSummaryCard()}catch{}})})}catch{}}/* P-POWLOKA-OBCY (2026-10-06): panel, w ktorym INNA ramka wczytala INNEGO pacjenta (vilda_panel_pacjent.js: dokument nieaktualny), nie przejmuje samego identyfikatora (P-POWLOKA-ID) ani nie naklada migawki sesji na formularz poprzedniego pacjenta. W tle jest bezczynny: odswiezanie paneli (It) go pomija, a jego zapisy odrzuca adapter. Przy pokazaniu (Gp_p) powloka przeladowuje ramke przez location.reload() - bez wpisu w historii, bez anulowania zadan trasy, z nakladka "Ladowanie" - i swiezy dokument startuje ze stanu karty jak panel otwierany pierwszy raz; niedoreczony cel trasy (Sn_target) idzie do niego po load. protokolPanelu w VildaShell mowi ramce, ze powloka to robi (starsza powloka - modul w ramce nieczynny). Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */function Gp5_obcy(n){try{var e=n&&n.VildaPanelPacjent;return!!(e&&typeof e.nieaktualny=="function"&&e.nieaktualny())}catch{return!1}}function Gp5_przeladuj(t,e,n){Sp_restoreReload(t,e);Sw_blockDocument(e);if(t===c)Dpd_invalidate();try{n.VildaPanelPacjent.utrwal()}catch{}if(Sn_target&&Sn_target.route===t)Sn_target.delivered=!1;e.loaded=!1;e.navigationGeneration+=1;e.sessionStamp=null;Dpd_mirror();z();g(t);try{n.location.reload()}catch{B(t)}}// A session stamp describes shared storage, not the hidden form. On leave,
 // w() flushes its owner and requests a restore on reactivation even if storage
 // stayed identical. Keep the stamp itself: unchanged warm navigation should
 // not invalidate the mini-summary. Inactive load cannot attest to the visit.
@@ -1426,7 +1434,10 @@ function Pp_odtworz(t,e,restoreSource){
     try{n.scrollTo({top:s.y,behavior:"instant"})}catch{n.scrollTo(0,s.y)}
   }catch{}
 }
-function w(t,Sn_keepRequest,Sn_searchCalendarTransfer){Pl_cancel();t=y(t);var Sn_restoreSource=Sn_calendarPreserve(Sn_searchCalendarTransfer);Sn_restoreSource=!!(Sn_restoreSource&&Sn_restoreSource.sourceRoute===t&&Sn_restoreSource.phase!=="forward");if(Sn_focusTarget&&Sn_focusTarget.route!==t)Sn_cancelPaneFocus();var Gp_c=c;if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Gp_f(c);Sm_parkMenuVisit(Gp_w(c));Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}if(c!==t){Sc_prepare(t);Sw_invalidate()}var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.frame.hidden=!1,c=t;if(t==="lab")e.wasActive=true;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
+function w(t,Sn_keepRequest,Sn_searchCalendarTransfer,beforeSwitch){Pl_cancel();t=y(t);var Sn_restoreSource=Sn_calendarPreserve(Sn_searchCalendarTransfer);Sn_restoreSource=!!(Sn_restoreSource&&Sn_restoreSource.sourceRoute===t&&Sn_restoreSource.phase!=="forward");if(Sn_focusTarget&&Sn_focusTarget.route!==t)Sn_cancelPaneFocus();var Gp_c=c;
+if(c&&c!==t&&Gp_f(c)===false){Sn_cancelRequest();return false}
+if(beforeSwitch)beforeSwitch();
+if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Sm_parkMenuVisit(Gp_w(c));Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}if(c!==t){Sc_prepare(t);Sw_invalidate()}var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.frame.hidden=!1,c=t;if(t==="lab")e.wasActive=true;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
 // M1 is a non-modal tooltip on a full-size transparent canvas. Its bounds
 // must not hide shell navigation; real overlays still use the geometry check.
 if(el.closest&&el.closest(".vilda-lab-point-preview"))continue;
@@ -1737,7 +1748,10 @@ function Sn_historyEvent(){
   var queued=pending&&pending.navigation,descriptor=queued&&queued.options&&queued.options.searchCalendarTransfer;
   if(returning)descriptor=transfer.descriptor;
   else if(route!==(transfer&&transfer.sourceRoute)||!Sn_calendarPreserve(descriptor))descriptor=null;
-  w(route,null,descriptor);
+  if(w(route,null,descriptor)===false){
+    a.history.pushState({shellView:c,shellNavId:++Sn_navSerial},"","#/"+c);
+    return;
+  }
   Sn_setTarget(route,state,false,returning||!!(descriptor&&transfer&&route===transfer.sourceRoute));
   if(returning)Sn_calendarResume(transfer);
   if(!pending&&left&&Sn_auth===auth&&Sn_validAuth(auth)){
@@ -2080,8 +2094,6 @@ function P(t,e,href,request,options){
     if(source&&home?.prepareLabEntry&&home.prepareLabEntry(source,t==="lab")===false&&t==="lab")return;
   }
   Sn_cancelRequest(request);Sn_cancelPaneFocus();
-  Sn_forgetDirectory();
-  if(!request&&Sn_homeReturn){Sn_homeReturn=null;b=null}
   var transfer=Sn_calendarNavigation(t,href,options),descriptor=transfer&&transfer.descriptor,returning=!!(transfer&&options&&options.searchCalendarReturn);
   Sn_clearTarget();
   var focusPane=!!(options&&options.focusPane);
@@ -2093,18 +2105,23 @@ function P(t,e,href,request,options){
     Sn_pendingBack={navigation:next};
     try{a.history.back();return}catch{Sn_pendingBack=null}
   }
-  if(c&&c!==t)Sn_quietClose(c,descriptor);
-  Nt(t,descriptor);b=null;
-  var state=returning?{shellView:t,shellNavId:transfer.sourceEntry}:same?Object.assign({},a.history.state||{}):{};
-  state.shellView=t;
-  state.shellNavId=returning?transfer.sourceEntry:same&&!transfer&&state.shellNavId?state.shellNavId:++Sn_navSerial;
-  delete state.shellHref;delete state.shellAuthId;delete state.shellAuthOwner;
-  var target=Sn_href(t,href);if(target)state.shellHref=target;else if(returning&&transfer.sourceHref)state.shellHref=transfer.sourceHref;
-  // A same-route calendar transfer still needs its own Back boundary.
-  var replaceEntry=e===false||owned||!transfer&&(same||jt());
-  try{replaceEntry?a.history.replaceState(state,"","#/"+t):a.history.pushState(state,"","#/"+t)}catch{}
-  if(focusPane&&!options?.launchOwner)Sn_focusTarget={route:t};
-  w(t,request,descriptor);
+  // Keep the address and active form until the outgoing writer succeeds.
+  var state,target;
+  if(w(t,request,descriptor,function(){
+    Sn_forgetDirectory();
+    if(!request&&Sn_homeReturn){Sn_homeReturn=null;b=null}
+    if(c&&c!==t)Sn_quietClose(c,descriptor);
+    Nt(t,descriptor);b=null;
+    state=returning?{shellView:t,shellNavId:transfer.sourceEntry}:same?Object.assign({},a.history.state||{}):{};
+    state.shellView=t;
+    state.shellNavId=returning?transfer.sourceEntry:same&&!transfer&&state.shellNavId?state.shellNavId:++Sn_navSerial;
+    delete state.shellHref;delete state.shellAuthId;delete state.shellAuthOwner;
+    target=Sn_href(t,href);if(target)state.shellHref=target;else if(returning&&transfer.sourceHref)state.shellHref=transfer.sourceHref;
+    // A same-route calendar transfer still needs its own Back boundary.
+    var replaceEntry=e===false||owned||!transfer&&(same||jt());
+    try{replaceEntry?a.history.replaceState(state,"","#/"+t):a.history.pushState(state,"","#/"+t)}catch{}
+    if(focusPane&&!options?.launchOwner)Sn_focusTarget={route:t};
+  })===false)return false;
   if(request&&Sn_request===request){request.activationReady=true;b=request.origin;if(request.homeSource)Sn_homeReturn=request.homeSource}
   Sn_setTarget(t,state,!!target,returning);
   if(t==="start"&&options?.launchOwner){
@@ -2177,8 +2194,8 @@ if(a.VildaHomeLegacyClinical?.blocked(e,null)){
 }
 if(!t)try{a.history.replaceState({shellView:e},"","#/"+e)}catch{}w(e),Sn_setTarget(e,Sn_entryState(e)),v();if(continuingDocpro)Sn_continueStandaloneVisit(continuingDocpro[1]);Sl_noteMode();Sl_watchGeometry();o.addEventListener("vilda:phone-layout-changed",Sl_phoneLayout);a.addEventListener("pointerdown",Sn_cancelPaneFocus,!0),a.addEventListener("keydown",Sn_cancelPaneFocus,!0),o.addEventListener("click",Wt,!0),a.addEventListener("popstate",Sn_historyEvent),a.addEventListener("hashchange",function(){var i=String(a.location.hash||"").match(/^#\/([a-z]+)/);i&&Object.prototype.hasOwnProperty.call(d,i[1])&&Sn_historyEvent()}),a.addEventListener("vilda:ga-ready",function(){c&&ot(c)});try{typeof a.Proxy=="function"&&!a.VildaSaveStatusIndicator&&(a.VildaSaveStatusIndicator=new a.Proxy({},{get:function(i,u){var s=Dt();if(s!=null){var f=s[u];return typeof f=="function"?f.bind(s):f}if(u==="getState")return function(){return"hidden"}}}))}catch{}a.addEventListener("resize",Sl_resize),a.addEventListener("resize",Mz),a.addEventListener("orientationchange",Sl_orientation),a.visualViewport&&a.visualViewport.addEventListener&&a.visualViewport.addEventListener("resize",Sl_viewportResize),a.addEventListener("pageshow",function(){v(),c&&w(c)}),o.addEventListener("visibilitychange",function(){o.hidden||(v(),Y(),ft(),Pl_schedule())}),a.addEventListener("storage",function(i){try{if(i&&(i.key==="vildaCurrentPatientId"||i.key==="vilda:sharedLoadSeq"))Sm_dirty();if(!i||i.key!=="vilda:sharedLoadSeq")return;var u=String(i.newValue||""),s=u.lastIndexOf(":");if(s<=0)return;var f=u.slice(0,s),h="";try{var L=a.VildaPersistence;L&&typeof L.getTabId=="function"&&(h=L.getTabId()),!h&&a.sessionStorage&&(h=a.sessionStorage.getItem("vildaTabIdV1")||"")}catch{h=""}if(!h||f!==h)return;It()}catch{}});var r=0,n=a.setInterval(function(){et(c),Sl_watchGeometry(),v(),r+=1,r>12&&a.clearInterval(n)},150)}o.readyState==="loading"?o.addEventListener("DOMContentLoaded",pt):pt();function Ft(fallback){
   var route=Ut(),wasHome=!!Sn_homeReturn;
+  if(route&&route!=="start"&&Object.hasOwn(d,route))return P(route,!wasHome)!==false;
   b=null;Sn_homeReturn=null;Sn_forgetDirectory();
-  if(route&&route!=="start"&&Object.hasOwn(d,route)){P(route,!wasHome);return true}
   if(typeof fallback==="function")try{fallback()}catch{}
   return false;
 }

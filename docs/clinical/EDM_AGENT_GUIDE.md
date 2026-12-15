@@ -87,6 +87,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Przy przenoszeniu pól między formularzami sprawdzaj konto, kartotekę i wizytę. Zbieżność danych
     osobowych nie potwierdza, do kogo należy szkic. W razie sprzeczności zatrzymaj zapis.
     Nowa wizyta i wybór osoby w Szybkiej ścieżce zachowują własne potwierdzenia.
+14. **Awaria zapisu szkicu.** Przyjęty 2026-12-15 kierunek prac (P-AWARIA-SZKICU).
+    Po błędzie pamięci zachowaj otwarty formularz. Przed przekazaniem szkicu następnej stronie
+    sprawdź wynik zapisu odczytem. Po odświeżeniu sprzeczny identyfikator w kopii roboczej
+    zatrzymuje jej odtworzenie i zapis wizyty do czasu ponownego wyboru lub wyczyszczenia.
 
 ## 3. Reguły do brania pod uwagę
 
