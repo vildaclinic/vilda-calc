@@ -130,31 +130,40 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   poza wizytą. To skutek decyzji właściciela z 2026-11-17/18: masa przysłana przez pacjenta albo rodzica po
   wizycie nie może być nową wersją ostatniej wizyty. Decyzja jest starsza niż zasada z 2026-12-07. W Karcie
   „+ Kontynuacja”, „Popraw”, „Usuń”, „Cofnij”, „Przywróć” i „Wybierz wersję” działają bez rozpoczętej
-  wizyty, także dla pomiaru ze źródłem „Gabinet”. Wpis ma systemową chwilę zapisu, osobną datę pomiaru
-  i źródło pomiaru. Nie ma oznaczenia osoby (R-06) ani powiązania z wizytą.
+  wizyty, także dla pomiaru ze źródłem „Gabinet”. Wpis ma systemową chwilę zapisu, osobną datę pomiaru,
+  źródło pomiaru i rodzaj urządzenia. Wyjątek: wersje przeniesione z dawnych punktów mają tylko chwilę
+  przeniesienia, bez urządzenia. Nie ma oznaczenia osoby (R-06) ani powiązania z wizytą.
 - **Status.** Do decyzji — DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (które wpisy wymagają otwartej wizyty;
-  pomiar od pacjenta jako zapisany wyjątek).
+  pomiar od pacjenta jako zapisany wyjątek). Pytanie prawne: instrukcja § 5.
 
 ## R-12. Usunięcie wpisu dziennika otyłości bez przyczyny, z cofnięciem
 
-- **Reguła.** Jak w R-02: wpis z wcześniejszej wizyty nie znika, dostaje unieważnienie z przyczyną;
-  unieważnienia się nie cofa (decyzja B).
+- **Reguła.** Jak w R-02: wpisu się nie usuwa, błędny wpis oznacza się z przyczyną (rozporządzenie § 4 ust. 6).
+  Decyzje właściciela dla punktów GH (2026-12-07 i 2026-12-08): punkt dodany w bieżącej wizycie można usunąć,
+  punkt z wcześniejszej wizyty dostaje unieważnienie z przyczyną, unieważnienia się nie cofa (decyzja B).
+  Dla dziennika otyłości takiej decyzji jeszcze nie ma.
 - **Stan.** „Usuń” w dzienniku po potwierdzeniu tworzy wersję wycofaną, bez pytania o przyczynę. Wpis zostaje
   na liście „Usunięte wpisy”, poprzednie wersje zostają. Usunięcie można cofnąć („Cofnij”, „Przywróć”) —
   z decyzji właściciela nr 1 z 2026-11-17/18. Poprawka wpisu tworzy nową wersję i nie pyta o przyczynę
   (jak R-03).
-- **Status.** Do decyzji — DO3 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (jeden model unieważniania dla GH
-  i otyłości).
+- **Status.** Do decyzji — DO3 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (model usuwania i unieważniania wpisów
+  leczenia otyłości).
 
 ## R-13. Monitor leczenia otyłości w DocPro zapisuje poza zapisem wizyty
 
-- **Reguła.** Jak w R-01 i R-10.
-- **Stan.** U wczytanego, zapisanego pacjenta monitor otyłości w DocPro zapisuje każde dodanie, poprawkę
-  i usunięcie punktu od razu w dzienniku (R-11), przed „Zapisz zmiany”; lista punktów w zapisie wizyty zmienia
-  się dopiero z zapisem wizyty. W powłoce aplikacji w „Tylko odczyt” działania monitora blokuje strażnik
-  `vilda_docpro_visit_guard.js`. Samodzielny `docpro.html` tej bramki nie ma. „✕” usuwa punkt po potwierdzeniu,
-  bez przyczyny. Według analizy kodu trzy drogi zmieniają listę punktów bez wpisu w dzienniku: zmiana rodzaju
-  punktu z banera „Zapis wymaga uporządkowania.”, „Ustaw” leku z notatek i funkcja
-  `obesityTherapyMonitorSetPoints`. Nie sprawdzono w przeglądarce.
-- **Status.** Do decyzji — etap 6a w `docs/OTYLOSC_DO_KARTY_PLAN.md` (otyłość w DocPro tylko do odczytu),
+- **Reguła.** Jak w R-01 i R-10. Instrukcja § 2 pkt 12: zapis z innych podstron tylko do jawnie rozpoczętej
+  albo edytowanej wizyty.
+- **Stan.** U wczytanego, zapisanego pacjenta monitor otyłości w DocPro zapisuje dodanie, poprawkę
+  i usunięcie punktu od razu w dzienniku (R-11), przed zapisem wizyty („Zapisz zmiany”, bez dostępu do
+  Gabinetu „Zapisz dane”). Lista punktów w zapisie wizyty zmienia się dopiero z zapisem wizyty, a listy
+  pacjentów czytają tę listę — do zapisu wizyty mogą więc nie zgadzać się z dziennikiem. Wyjątki od zapisu
+  w dzienniku: gdy dziennik nie jest jeszcze wczytany albo jego odczyt się nie udał, zmiana zostaje tylko na
+  liście formularza, bez komunikatu; przy dwóch wersjach wpisu albo błędzie zapisu monitor pokazuje
+  komunikat, a zmiana też zostaje tylko w formularzu. Według analizy kodu trzy drogi zmieniają listę punktów
+  bez wpisu w dzienniku: zmiana rodzaju punktu z banera „Zapis wymaga uporządkowania.”, „Ustaw” leku
+  z notatek i funkcja `obesityTherapyMonitorSetPoints`. „✕” usuwa punkt po potwierdzeniu, bez przyczyny.
+  W powłoce aplikacji w „Tylko odczyt” działania monitora blokuje strażnik `vilda_docpro_visit_guard.js` —
+  tylko przy włączonym nowym Gabinecie i wczytanym pacjencie. Samodzielny `docpro.html` tej bramki nie ma.
+  Nie sprawdzono w przeglądarce.
+- **Status.** Do decyzji — etap 8a w `docs/OTYLOSC_DO_KARTY_PLAN.md` (otyłość w DocPro tylko do odczytu),
   DO11.
