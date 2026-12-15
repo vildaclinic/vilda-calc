@@ -38664,7 +38664,10 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
 - Po anulowaniu wyboru pacjenta w Klirensie ponowny odczyt tych samych pól
   pozwala wrócić do listy pacjentów. Czas utworzenia kopii formularza zmienia się
   przy każdym odczycie. Zmiana wyniku lub daty pobrania podczas odczytu nadal
-  zatrzymuje odtwarzanie.
+  zatrzymuje odtwarzanie. Po zdarzeniu `vilda:main-session-restored` Klirens
+  ponownie sprawdza właściciela pomiaru i odświeża nazwę pacjenta na ekranie.
+  Wcześniejsza, tymczasowa blokada zapisu mogła zostawić podpis „Obliczenie
+  bez zapisanej karty pacjenta” mimo potwierdzenia karty przez sejf.
 - Pomiar rozpoczęty przed założeniem karty może pozostać przy pierwszym zapisie
   tej samej osoby na Starcie. Przykład na danych fikcyjnych obejmuje ACR dla albuminy
   45 mg/L i kreatyniny 100 mg/dl. Gdy powrót zwiększył licznik wczytań, wymagane

@@ -6141,6 +6141,9 @@
       form?.addEventListener?.("change", rememberPendingInputOrigins);
       doc.addEventListener("vilda:patient-loaded", onPatientLoaded);
       doc.addEventListener("vilda:persist-restored", onSharedStateRestored);
+      // Powrót z innego panelu kończy odtwarzanie po zdarzeniu stanu
+      // wspólnego. Dopiero wtedy ponownie sprawdź kartę i odśwież podpis.
+      doc.addEventListener("vilda:main-session-restored", scheduleRefresh);
       doc.addEventListener("vilda:initial-main-session-restore-settled", scheduleRefresh);
       doc.addEventListener("vilda:patient-load-presentation", scheduleRefresh);
       doc.addEventListener("vilda:auth-boot-settled", scheduleRefresh);
