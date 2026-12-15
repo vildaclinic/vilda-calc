@@ -254,7 +254,8 @@ test('a trash confirmation cannot remove another revision or survive a patient s
     const [row] = await vault.getPatientVisits(id);
     const payload = { ...row.payload, user: { ...row.payload.user, weight: 47 } };
     await vault.updateSnapshotPayload(id, row.snapshotId, payload, { expectedVisit: {
-      visitId: row.visitId, revision: row.rev, isCurrent: () => true,
+      patientId: id, snapshotId: row.snapshotId, visitId: row.visitId, revision: row.rev,
+      contentDigest: await vault.visitContentDigest(row.payload), isCurrent: () => true,
     } });
   }, ids.a);
   await confirmation.getByRole('button', { name: 'Przenieś do kosza', exact: true }).click();

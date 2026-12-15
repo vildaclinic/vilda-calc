@@ -1,6 +1,6 @@
 {
   "baseSHA256": "acc666b0348ff4f405f4466aacad3f555ce2b10c47db30d5ccf424b0a9077241",
-  "integratedSHA256": "b455fd6416813c374916579e70edfb087fc6095dbd36941feaad0f0514957c10",
+  "integratedSHA256": "a4aa8e6bc5a4f7e24e0d575c6160395fd3ee02a5bcb497b7658e1ce06381c718",
   "changes": [
     {
       "offset": 2607,
@@ -68,6 +68,11 @@
       "after": "Otwórz Kartę pacjenta i wybierz"
     },
     {
+      "offset": 181558,
+      "before": "",
+      "after": "    if (options.calendarEdit) {\n      var edited = options.calendarEdit(access.note);\n      if (!edited || !current()) return false;\n      CareOpenLegacyNoteEditor(Object.assign({}, options, { note: edited, calendarBaseNote: access.note }));\n      return true;\n    }\n"
+    },
+    {
       "offset": 182674,
       "before": "",
       "after": " &&\n  (!!homePatientRoute() || (i.VildaVault?.isUnlocked?.() && i.VildaProAccess?.hasAccess?.()))"
@@ -78,9 +83,44 @@
       "after": "      if (typeof i.VildaShell?.captureActiveHomeDocumentationBinding === 'function')\n        return i.VildaShell.captureActiveHomeDocumentationBinding(patientId);\n"
     },
     {
-      "offset": 189059,
-      "before": "\"\\u2197 Trend dawki / punkt GH\"",
-      "after": "r&&r.ghPointId?\"\\u2197 Poka\\u017C punkt leczenia\":\"\\u2197 Trend dawki / punkt GH\"/* P-GH-DO-KARTY 5a (E5 9) */"
+      "offset": 183964,
+      "before": "",
+      "after": ", calendarDraft = null"
+    },
+    {
+      "offset": 184125,
+      "before": " (",
+      "after": "\n    (calendarDraft ? calendarDraft.canSave(t.patientId, a) : "
+    },
+    {
+      "offset": 187689,
+      "before": "try{var Gp1=t&&t.patientId;if(Gp1&&typeof Gp1==\"string\"&&Gp1.indexOf(\"__vilda\")!==0&&typeof a.listPatients==\"function\")Promise.resolve(a.listPatients()).then(function(Gp2){try{if(!Gp0.isConnected)return;var Gp3=null,Gp4=0;for(;Gp4<(Gp2||[]).length;Gp4+=1)if(Gp2[Gp4]&&Gp2[Gp4].patientId===Gp1){Gp3=Gp2[Gp4];break}var Gp5=Gp3&&Gp3.header&&typeof Gp3.header.name==\"string\"?Gp3.header.name.trim():\"\";if(!Gp5||Gp5===\"(b\\u0142\\u0105d odczytu)\")return;var Gp6=typeof Et==\"number\"&&isFinite(Et)?Le(Et):\"\";Gp0.textContent=(n?\"Edytuj notatk\\u0119 \\u2014 \":\"Nowa notatka \\u2014 \")+Gp5+(Gp6?\", \"+Gp6:\"\")}catch(Gp7){Ot(\"showPatientNoteEditor naglowek z pacjentem\",Gp7)}}).catch(function(){})}catch{}var p=null;try{var u=r&&r.medication,h=r&&r.patientId,v=h&&h!==\"__vilda_activity__\"&&h!==\"__vilda_external__\",m=!!(u&&u.doseUnit===\"mg/kg/d\");if(m&&v&&typeof se==\"function\"&&c.appendChild(e(\"div\",{style:\"display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 -2px;\"},[e(\"button\",{type:\"button\",class:\"vilda-auth-btn vilda-auth-btn-small\",text:\"\\u2197 Otw\\xF3rz kart\\u0119 pacjenta\",style:\"background:#fff;color:#0f6e56;border:1px solid #cfe0e2;border-radius:9px;padding:7px 11px;font-size:12.5px;font-weight:500;\",onclick:function(){try{d.remove()}catch{}try{se(h,null,null,{})}catch(Ct){Ot(\"gh-jump:card\",Ct)}}}),e(\"button\",{type:\"button\",class:\"vilda-auth-btn vilda-auth-btn-small\",text:\"\\u2197 Trend dawki / punkt GH\"",
+      "after": "// The calendar selects an independent recipient and owns its draft across\n// navigation. The shared editor still owns its fields and write operation.\nif (t?.bindCalendarDraft && t.patientId) {\n  calendarDraft = t.bindCalendarDraft(d, c, Gp0, t, () => { d.remove(); t.onCancel?.(); });\n} else try{var Gp1=t&&t.patientId;if(Gp1&&typeof Gp1==\"string\"&&Gp1.indexOf(\"__vilda\")!==0&&typeof a.listPatients==\"function\")Promise.resolve(a.listPatients()).then(function(Gp2){try{if(!Gp0.isConnected)return;var Gp3=null,Gp4=0;for(;Gp4<(Gp2||[]).length;Gp4+=1)if(Gp2[Gp4]&&Gp2[Gp4].patientId===Gp1){Gp3=Gp2[Gp4];break}var Gp5=Gp3&&Gp3.header&&typeof Gp3.header.name==\"string\"?Gp3.header.name.trim():\"\";if(!Gp5||Gp5===\"(b\\u0142\\u0105d odczytu)\")return;var Gp6=typeof Et==\"number\"&&isFinite(Et)?Le(Et):\"\";Gp0.textContent=(n?\"Edytuj notatk\\u0119 \\u2014 \":\"Nowa notatka \\u2014 \")+Gp5+(Gp6?\", \"+Gp6:\"\")}catch(Gp7){Ot(\"showPatientNoteEditor naglowek z pacjentem\",Gp7)}}).catch(function(){})}catch{}var p=null;try{var u=r&&r.medication,h=r&&r.patientId,v=h&&h!==\"__vilda_activity__\"&&h!==\"__vilda_external__\",m=!!(u&&u.doseUnit===\"mg/kg/d\");if(m&&v&&typeof se==\"function\"&&c.appendChild(e(\"div\",{style:\"display:flex;flex-wrap:wrap;gap:8px;margin:2px 0 -2px;\"},[e(\"button\",{type:\"button\",class:\"vilda-auth-btn vilda-auth-btn-small\",text:\"\\u2197 Otw\\xF3rz kart\\u0119 pacjenta\",style:\"background:#fff;color:#0f6e56;border:1px solid #cfe0e2;border-radius:9px;padding:7px 11px;font-size:12.5px;font-weight:500;\",onclick:function(){try{d.remove()}catch{}try{se(h,null,null,{})}catch(Ct){Ot(\"gh-jump:card\",Ct)}}}),e(\"button\",{type:\"button\",class:\"vilda-auth-btn vilda-auth-btn-small\",text:r&&r.ghPointId?\"\\u2197 Poka\\u017C punkt leczenia\":\"\\u2197 Trend dawki / punkt GH\"/* P-GH-DO-KARTY 5a (E5 9) */"
+    },
+    {
+      "offset": 219147,
+      "before": "r:null;\nfunction Qkonflikt(Qw0){try{Ie.style.display=\"block\",Ie.style.color=\"#7c3f04\",Ie.style.background=\"#fff7ed\",Ie.style.border=\"1px solid #fbd5a8\",Ie.style.borderRadius=\"10px\",Ie.style.padding=\"10px 12px\",Ie.textContent=\"\",Ie.appendChild(e(\"strong\",{text:\"Nowsza wersja tej notatki jest ju\\u017C w sejfie.\"})),Ie.appendChild(i.document.createTextNode(\" Kto\\u015B zapisa\\u0142 j\\u0105 na innym urz\\u0105dzeniu, kiedy pisa\\u0142e\\u015B. Wybierz, kt\\xF3r\\u0105 wersj\\u0119 zostawi\\u0107.\"));var Qw1=e(\"div\",{style:\"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;\"});Qw1.appendChild(e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-ghost\",type:\"button\",style:\"background:transparent !important;color:#5b6672 !important;border:0.5px solid #d7e9ec !important;width:auto !important;padding:8px 16px !important;flex:0 0 auto !important;\",text:\"Wczytaj nowsz\\u0105 (porzuci Tw\\xF3j tekst)\",onclick:function(){try{d.removeAttribute(\"data-pne-dirty\")}catch{}try{d.remove()}catch{}if(Qw0&&Qw0.current)try{ga({patientId:t.patientId,note:Qw0.current",
+      "after": "(t.calendarBaseNote||r):null;\nfunction Qkonflikt(Qw0){try{Ie.style.display=\"block\",Ie.style.color=\"#7c3f04\",Ie.style.background=\"#fff7ed\",Ie.style.border=\"1px solid #fbd5a8\",Ie.style.borderRadius=\"10px\",Ie.style.padding=\"10px 12px\",Ie.textContent=\"\",Ie.appendChild(e(\"strong\",{text:\"Nowsza wersja tej notatki jest ju\\u017C w sejfie.\"})),Ie.appendChild(i.document.createTextNode(\" Kto\\u015B zapisa\\u0142 j\\u0105 na innym urz\\u0105dzeniu, kiedy pisa\\u0142e\\u015B. Wybierz, kt\\xF3r\\u0105 wersj\\u0119 zostawi\\u0107.\"));var Qw1=e(\"div\",{style:\"display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;\"});Qw1.appendChild(e(\"button\",{class:\"vilda-auth-btn vilda-auth-btn-ghost\",type:\"button\",style:\"background:transparent !important;color:#5b6672 !important;border:0.5px solid #d7e9ec !important;width:auto !important;padding:8px 16px !important;flex:0 0 auto !important;\",text:\"Wczytaj nowsz\\u0105 (porzuci Tw\\xF3j tekst)\",onclick:function(){try{d.removeAttribute(\"data-pne-dirty\")}catch{}try{d.remove()}catch{}if(Qw0&&Qw0.current)try{ga({patientId:t.patientId,note:Qw0.current,...t.renewCalendar?.()"
+    },
+    {
+      "offset": 227431,
+      "before": "",
+      "after": "if(calendarDraft && !calendarDraft.canSave(Vt.patientId, a)){\n  Gd3(\"Nie potwierdzono pacjenta. Sprawdź dane w nagłówku notatki i zapisz ponownie.\");return;\n}\ncalendarDraft?.setSaving?.(true);\n"
+    },
+    {
+      "offset": 230351,
+      "before": "",
+      "after": "finally{calendarDraft?.setSaving?.(false)}"
+    },
+    {
+      "offset": 231964,
+      "before": "/* P-NOTATKI-3 (G21, D12): Escape z P-NOTATKI-2 (G22) pyta tak samo, jak \\u201EAnuluj\". */if(!Qzap())return;d.remove(),t&&typeof t.onCancel==\"function\"&&t.onCancel();return}if(Qk.key!==\"Tab\")return;for(var Qn=c.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=\"-1\"])'),Qv=[],Qj=0;Qj<Qn.length;Qj+=1)(Qn[Qj].offsetParent!==null||Qn[Qj]===i.document.activeElement)&&Qv.push(Qn[Qj]);if(!Qv.length)return;var Qf2=Qv[0],Ql2=Qv[Qv.length-1],Qac=i.document.activeElement;Qk.shiftKey?(Qac===Qf2||!c.contains(Qac))&&(Qk.preventDefault(),Qf2!==Ql2&&Ql2.focus()):(Qac===Ql2||!c",
+      "after": "if(calendarDraft&&d.inert)return;/* P-NOTATKI-3 (G21, D12): Escape z P-NOTATKI-2 (G22) pyta tak samo, jak \\u201EAnuluj\". */if(!Qzap())return;d.remove(),t&&typeof t.onCancel==\"function\"&&t.onCancel();return}if(Qk.key!==\"Tab\")return;const focusScope=calendarDraft&&d.querySelector(\".tz-draft-review\")||c;for(var Qn=focusScope.querySelectorAll('a[href],button:not([disabled]),input:not([disabled]),select:not([disabled]),textarea:not([disabled]),[tabindex]:not([tabindex=\"-1\"])'),Qv=[],Qj=0;Qj<Qn.length;Qj+=1)(Qn[Qj].offsetParent!==null||Qn[Qj]===i.document.activeElement)&&Qv.push(Qn[Qj]);if(!Qv.length)return;var Qf2=Qv[0],Ql2=Qv[Qv.length-1],Qac=i.document.activeElement;Qk.shiftKey?(Qac===Qf2||!focusScope.contains(Qac))&&(Qk.preventDefault(),Qf2!==Ql2&&Ql2.focus()):(Qac===Ql2||!focusScope"
+    },
+    {
+      "offset": 233066,
+      "before": "",
+      "after": "\nif(calendarDraft && d.isConnected)t.onCalendarOpened?.();\n"
     },
     {
       "offset": 235407,

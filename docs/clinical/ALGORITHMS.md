@@ -38620,6 +38620,107 @@ nie weryfikuje wstecz ani nie zmienia automatycznie zapisanych badań, terminów
 
 Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji ani zmian wcześniejszych zapisów.
 
+### Ochrona szkicu po awarii zapisu (P-AWARIA-SZKICU, 15.12.2026)
+
+- Powłoka przed zmianą strony sprawdza, czy aktywny formularz zapisał czytelną kopię roboczą.
+  Gdy przeglądarka odrzuca zapis lub odczyt zwraca inną treść, formularz pozostaje na ekranie
+  z ostatnią edycją. Dotyczy to również powrotu do źródła karty, nawigacji wstecz oraz odświeżenia
+  zleconego przez aktualizację. Użytkownik może ponowić próbę po przywróceniu zapisu.
+- Brak danych na pustej stronie, wczytywanie i brak uprawnień ukrytego panelu do zapisu
+  to odrębne sytuacje. Nie oznaczają awarii pamięci.
+- Ręczne odświeżenie przeglądarki może zniszczyć zmiany, których nie udało się zapisać.
+  Jeśli po odświeżeniu identyfikator kartoteki w kopii lub jej wizycie jest sprzeczny z wyborem,
+  formularz pomija tę kopię także przy odczycie niewidocznych sekcji. Pozostawia ją w pamięci sesji,
+  wstrzymuje autozapis i zapis do kartoteki. Odzyskanie wymaga potwierdzonego wczytania właściwej
+  kartoteki albo świadomego wyczyszczenia stanu.
+- Testy obejmują zmianę kartoteki A → B z odmową zapisu przed F5, próby zapisu przy niezgodności
+  oraz ponowienie przejścia po zmianie masy. Sprawdzają obie historie w sejfie. Zasady obliczeń,
+  wyniki dla tych samych danych i interpretacje kliniczne pozostają bez zmian.
+
+### Powrót do wyników w Jednostkach lab. i Klirensie (15.12.2026)
+
+- Powłoka pozwala zostawić rozpoczęte badania w tle. Zmiana pacjenta, otwarcie lub zakończenie
+  wizyty i zmiany w Koszu wizyt czekają na rozstrzygnięcie wpisów. Podczas zapisu wyników
+  użytkownik pozostaje w Jednostkach lab. do zakończenia operacji.
+- Przy powrocie do tej samej ramki pojedynczy wynik i pakiet zachowują pierwszy wybór.
+  Potwierdzenie obejmuje sesje konta, kartotekę, dokumenty, identyfikator, datę, tryb,
+  chwilę otwarcia i wersję wizyty. Powrót nie wznawia rozpoczętego zapisu. Niepewnego
+  powiązania z wizytą nie wolno zamienić we wpis ogólny. Szkic sprzeczny z kartą po F5
+  blokuje zapis. Pierwsze zapisanie wyniku nadal może utrwalić szkic otwartej wizyty.
+- Przykład na danych fikcyjnych. Szybka ścieżka → Tarczyca → Notatnik → Tarczyca.
+  TSH 6,8, FT3 6 i FT4 14 trafiają do jednej pierwotnej wizyty. Ponowienie w tym samym
+  formularzu po utracie potwierdzenia TSH zachowuje identyfikator i pierwszą chwilę
+  odczytu normy. Zakres jest związany z wynikiem i datą pobrania tak jak przy zapisie
+  w sejfie. W bazie pozostają trzy wyniki. Zmiana wersji wizyty podczas nieobecności
+  wymaga sprawdzenia danych i otwarcia świeżego formularza.
+- Klirens sprawdza właściciela formularza, sesję, dane wczytania i rzeczywisty rekord.
+  Przed zatwierdzeniem pierwszej części pomiaru ponawia kontrolę. Pozostałe serie jednego
+  zlecenia zachowują tego samego odbiorcę, wskazanego przy pierwszym zapisie.
+  Szkic Klirensu zachowuje dotychczasowy format. Po zaakceptowaniu zmiany kartoteki
+  aplikacja potwierdza usunięcie poprzedniej kopii roboczej z sesji przed publikacją
+  wyboru. Pomiar z nowej karty przekazuje po potwierdzeniu tego wyboru. Po F5
+  konflikt głównego szkicu z wybraną osobą lub błąd jego odczytu zatrzymuje odtwarzanie
+  pomiaru. Nieudany odczyt nie potwierdza usunięcia poprzedniej kopii.
+- Po anulowaniu wyboru pacjenta w Klirensie ponowny odczyt tych samych pól
+  pozwala wrócić do listy pacjentów. Czas utworzenia kopii formularza zmienia się
+  przy każdym odczycie. Zmiana wyniku lub daty pobrania podczas odczytu nadal
+  zatrzymuje odtwarzanie. Po zdarzeniu `vilda:main-session-restored` Klirens
+  ponownie sprawdza właściciela pomiaru i odświeża nazwę pacjenta na ekranie.
+  Wcześniejsza, tymczasowa blokada zapisu mogła zostawić podpis „Obliczenie
+  bez zapisanej karty pacjenta” mimo potwierdzenia karty przez sejf.
+- Pomiar rozpoczęty przed założeniem karty może pozostać przy pierwszym zapisie
+  tej samej osoby na Starcie. Przykład na danych fikcyjnych obejmuje ACR dla albuminy
+  45 mg/L i kreatyniny 100 mg/dl. Gdy powrót zwiększył licznik wczytań, wymagane
+  jest potwierdzone odtworzenie tego samego anonimowego formularza w tej samej sesji
+  oraz zgodność próbki z danymi zapisanymi w sejfie. Identyczne wartości u innego
+  pacjenta nie wystarczają. Przyjmując potwierdzenie ze Startu, Klirens sprawdza
+  też pomiary zachowane w innych wzorach i ich jednostki, np. PCR przy aktywnym
+  ACR. Wynik wymaga osobnego polecenia zapisu do Badań.
+- Nie zmieniono wzorów, jednostek, progów, interpretacji, dat badania ani wyników
+  dla tych samych danych. Testy obejmują zmianę pacjenta, utratę potwierdzenia,
+  powrót z Notatnika, korektę wizyty, opóźniony start sesji i przerwany zapis przed F5.
+
+### Dwie karty przeglądarki (15.12.2026)
+
+- Powłoka rozróżnia wczytanie w swojej karcie od powiadomienia z innej karty
+  z osobną sesją. Przykład na danych fikcyjnych obejmuje zmianę wzrostu A na 162 cm,
+  przejście do Terminarza oraz otwarcie B w drugim oknie. „Zapisz zmiany” aktualizuje
+  pierwotną wizytę A jeden raz. „Wróć do wizyty” prowadzi do A. Dane B zostają bez zmian.
+- Otwarcie B pozostawia w pierwszym oknie opis A, również podczas wczytywania
+  Dokumentów i przygotowywania PDF. Zmiana konta, pacjenta lub wizyty w tym samym oknie
+  blokuje użycie poprzedniego podglądu. Przy współdzielonych danych roboczych lub
+  niepewnym źródle powiadomienia aplikacja nadal unieważnia poprzednią operację.
+- Na siatce centylowej wczytanie w drugim oknie nie zatwierdza częściowo wpisanego
+  wzrostu. Przy wpisywaniu 189 cm po cyfrach „18” wykres zachowuje poprzedni pomiar
+  do opuszczenia pola lub użycia Enter. Wzory, normy, jednostki, interpretacje
+  i wyniki dla tych samych zatwierdzonych danych pozostają bez zmian.
+- Próby na dwóch kartach wykonuje `powloka-dwie-karty.spec.mjs`. Testy jednostkowe
+  obejmują także zmianę sesji, opóźnione zdarzenia, awarię pamięci i zgubiony sygnał.
+
+### Korekty tej samej wizyty i pierwszy zapis (15.12.2026)
+
+- Weryfikacja obejmuje konto, pacjenta, wizytę, identyfikator zapisu, numer wersji
+  i skrót SHA-256 pierwotnej treści. Po synchronizacji ta sama wersja liczbowa może
+  mieć inną treść. Zapis z nieaktualnego formularza zostaje zatrzymany. Przy konflikcie
+  sprawdź wpisane zmiany przed ponownym otwarciem wizyty z Historii. Aplikacja nie
+  scala automatycznie dwóch korekt. Ochrona obejmuje również korektę punktów GH.
+- Przykład na danych fikcyjnych z `wizyta-konflikt-korekty.spec.mjs` zaczyna się
+  od wzrostu 158 cm i masy 46 kg. Jedna karta zapisuje 162 cm. W drugiej pozostaje
+  wpisane 50 kg, a próba zapisu nie przywraca 158 cm. Po ponownym wczytaniu wizyty
+  i naniesieniu zmiany masy zapis zawiera 162 cm i 50 kg. Karta pacjenta B się nie zmienia.
+- Pierwszy zapis sprawdza, czy ten sam identyfikator nowej wizyty nie trafił
+  już do kartoteki. Lokalny sejf zapisuje treść i nagłówek karty w jednej transakcji.
+  Awaria przed zatwierdzeniem pozostawia poprzedni stan. Dotyczy to danych dostępnych
+  w sejfie w chwili zapisu. Rozstrzyganie zmian z urządzeń pracujących bez połączenia
+  pozostaje zadaniem synchronizacji.
+- Po przeniesieniu jedynej wizyty do kosza można zapisać kolejną wizytę i przywrócić
+  poprzednią. Porównanie sprawdza dane pozostawionej kartoteki w postaci udostępnionej
+  formularzowi przez sejf, bez technicznego identyfikatora zastępczej wizyty.
+- Zmiana narzędzia po zatwierdzeniu pozwala przyjąć potwierdzenie do tego samego
+  formularza. Zmiana osoby, sesji lub otwartej wersji unieważnia odbiór.
+  Po odświeżeniu strony starszy szkic bez potwierdzenia treści wymaga ponownego
+  otwarcia wizyty. Wzory, normy, jednostki, daty badań i interpretacje pozostają bez zmian.
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.
@@ -38651,6 +38752,19 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   wznowienie formularza wymaga decyzji. Odpowiedź na wycofane żądanie nie zastępuje nowego wyboru.
   Lista oczekujących podaje dane rozróżniające imienników. Jeżeli zakończyło się już tworzenie osoby
   spoza bazy, zmiana wyboru nie usuwa jej automatycznie.
+- Pełny edytor notatki przejmuje z Terminarza jawnie wybranego odbiorcę, łącznie z informacją
+  rozróżniającą imienników. Zmiana karty lub wizyty wstrzymuje szkic. Wznowienie dotyczy pierwotnej
+  osoby. Edytor sprawdza odbiorcę i sesję także bezpośrednio przed zapisem. Nieudany odczyt listy
+  nie potwierdza braku pasującej osoby. Ponowienie odczytu pozostawia dane do sprawdzenia.
+  Terminarz i lista oczekujących sprawdzają oba rejestry. Błąd odczytu danych osoby, brak lub
+  powtórzenie identyfikatora wstrzymuje wybór i dodanie osoby spoza bazy.
+  Przy przejściu do pełnego edytora zmiany pozostają w pierwotnym formularzu do czasu
+  otwarcia arkusza. Zapis poprawki terminu i wpisu na liście sprawdza pacjenta i wersję
+  wpisu w sejfie. Trwający zapis blokuje zmianę odbiorcy i edycję pól.
+- Dokumenty otwartej kartoteki wymagają zgodnego konta i tej samej wizyty także po zakończeniu
+  ładowania modułu raportu. Przygotowanie dokumentów nie rozpoczyna nowej wizyty.
+  Sprzeczność kartoteki ze szkicem po odświeżeniu oraz niedokończone wczytanie kartoteki
+  wstrzymują przygotowanie dokumentów także przy braku identyfikatora wizyty.
 - Szybka ścieżka uwzględnia wiek i datę pomiaru, gdy brakuje daty urodzenia. Sprzeczny wiek lub płeć
   zatrzymują dopisanie wizyty do wybranej osoby. Wybór osobnej kartoteki pozostaje dostępny.
   Uzupełnienie brakującej daty w edytowanym profilu tworzy jego rewizję w tej samej transakcji co wizyta.
@@ -38667,6 +38781,8 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
    kartotece → brak możliwości dopisania drugiego pomiaru do pierwszej kartoteki.
 4. Wybór drugiej osoby w Terminarzu przed zakończeniem wcześniejszego wyszukiwania → po zapisie wpis ma
    identyfikator wybranej osoby. Zmiana aktywnej karty nie przepisuje treści niezakończonego terminu.
+   Korekta godziny z 10:00 na 10:30 przechodzi do pełnego edytora. Jeżeli w tym czasie ktoś
+   poprawi wpis w bazie, szybki formularz zachowuje szkic i zgłasza konflikt.
 5. Oddzielne okna z kopią sesji → pełne czyszczenie w jednym nie zmienia formularza ani szkicu w drugim.
 
 Testy korzystają z produkcyjnych funkcji i fikcyjnych danych. Przypadki obejmują m.in.

@@ -916,7 +916,8 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       const [before] = await vault.getPatientVisits(patientId);
       const payload = structuredClone(before.payload);
       payload.user.weight = 43;
-      await vault.updateSnapshotPayload(patientId, before.snapshotId, payload, {expectedVisit:{visitId:before.visitId,
+      await vault.updateSnapshotPayload(patientId, before.snapshotId, payload, {expectedVisit:{
+        patientId, snapshotId:before.snapshotId, visitId:before.visitId, contentDigest:await vault.visitContentDigest(before.payload),
         revision:before.rev, isCurrent:() => sessionStorage.getItem('vildaCurrentPatientId') === patientId}});
       const [after] = await vault.getPatientVisits(patientId);
       return {sameVisit:after.visitId === before.visitId, weight:after.payload.user.weight};

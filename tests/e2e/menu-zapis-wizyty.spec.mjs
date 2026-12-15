@@ -66,6 +66,9 @@ test('Ctrl+S z Notatnika po przejściu przez Terminarz zapisuje edycję dokładn
   await frame.locator('#height').blur();
   await expect(status).toHaveAttribute('data-save-state', 'dirty');
   await navigate(page, 'terminarz.html', 'Terminarz');
+  expect(await frame.evaluate(() => window.VildaPersistence.readMainSession())).toMatchObject({
+    visit: { patientId: ids.a, visitId }, user: { height: 162 },
+  });
   await expect(save).toBeEnabled();
   const notes = await navigate(page, 'notatki.html', 'Notatnik');
   await expect(save).toBeEnabled();
@@ -97,6 +100,44 @@ test('Ctrl+S z Notatnika po przejściu przez Terminarz zapisuje edycję dokładn
   await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
 });
 
+test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić tę samą wizytę', async ({ page }) => {
+  const { frame, ids, rows, encounter, visitId, before } = await begin(page, 'restore');
+  const { snapshotId, rev } = before.a[0];
+  const save = page.locator('#saveDataBtnSidebar');
+  const status = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+  await frame.locator('#weight').fill('50');
+  await frame.locator('#weight').blur();
+  await expect(status).toHaveAttribute('data-save-state', 'dirty');
+  await navigate(page, 'notatki.html', 'Notatnik');
+  await holdRealSaveReturn(frame);
+  await save.click();
+  await frame.waitForFunction(() => window.__clearSaveProbe.pending);
+  try {
+    await navigate(page, 'terminarz.html', 'Terminarz');
+    expect((await rows()).a[0]).toMatchObject({
+      patientId: ids.a, snapshotId, visitId, rev: rev + 1, payload: { user: { weight: 50 } },
+    });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+  } finally {
+    await frame.evaluate(() => window.__clearSaveProbe.release());
+  }
+  await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
+  await expect(page).toHaveURL(/#\/terminarz$/);
+  await page.locator('aside.sidebar-v2 [data-menu-visit-return]').click();
+  await expect(frame.locator('#weight')).toHaveValue('50');
+  await frame.locator('#weight').fill('55');
+  await frame.locator('#weight').blur();
+  await expect(status).toHaveAttribute('data-save-state', 'dirty');
+  await save.click();
+  await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 2, busy: false });
+  const after = await rows();
+  expect(after.a).toHaveLength(1);
+  expect(after.a[0]).toMatchObject({
+    patientId: ids.a, snapshotId, visitId, rev: rev + 2, payload: { user: { weight: 55 } },
+  });
+  expect(after.b).toEqual(before.b);
+});
+
 test('DocPro → Steroidy — korekta masy zachowuje datę starszej wizyty i pomiaru', async ({ page }) => {
   const { ids, rows, encounter, visitId, before } = await begin(page, 'historical');
   const [newer, earlier] = before.a;
@@ -113,6 +154,9 @@ test('DocPro → Steroidy — korekta masy zachowuje datę starszej wizyty i pom
   const status = page.locator('aside.sidebar-v2 [data-menu-save-status]');
   await expect(status).toHaveAttribute('data-save-state', 'dirty');
   await navigate(page, 'steroidy.html', 'Steroidy');
+  expect(await docpro.evaluate(() => window.VildaPersistence.readMainSession())).toMatchObject({
+    visit: { patientId: ids.a, visitId }, user: { weight: 47 },
+  });
   expect(await rows()).toEqual(before);
   await page.locator('#saveDataBtnSidebar').click();
   await expect.poll(encounter, { timeout: 15_000 }).toMatchObject({

@@ -170,6 +170,15 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 // lokalna historia przypisań. Wyniki kliniczne, zdarzenia, liczniki bramki i dostęp do
 // localStorage/sessionStorage są porównywane dla wszystkich 176 kroków tak samo jak wcześniej.
 
+// Powłoka 6/6. Zapis wersji i nagłówka karty w jednej transakcji zmienia 17 śladów magazynu.
+// W Ze znika removeTombstoneForUser w siedmiu krokach „nowa karta”, „nowa wersja”, „trzecia wersja”,
+// „druga karta”, „trzecia karta”, „osoba spoza bazy” i „przywróć wersję jako nową”. Zapis sprawdza
+// brak nagrobka przy zatwierdzeniu. Późniejsze usuwanie mogło skasować nowszy nagrobek z innego okna.
+// W prywatnym IndexedDB te same kroki łączą trzy transakcje readwrite w jedną obejmującą patients,
+// snapshots i tombstones. W krokach „poprawka w miejscu”, „gwiazdka” i „odpięcie gwiazdki” adapter
+// zastępuje dwie transakcje jedną, która również sprawdza nagrobek. Porównanie 176 kroków po nagraniu
+// potwierdza zgodność pozostałych pól, w tym całych wariantów „chmura” i „jednorazowo” oraz opis i bazaVault.
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

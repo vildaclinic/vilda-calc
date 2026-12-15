@@ -209,22 +209,36 @@ var s=null;function g(){s&&(s.remove(),s=null)}function Lh2SampleDate(t){var e=t
 var homeVisitByPin = a.__VILDA_HOME_GABINET_PREVIEW__ === true ? new WeakMap() : null;
 function captureLabVisit(patientId, formCurrent) {
   if (a.__VILDA_HOME_GABINET_PREVIEW__ !== true || !patientId || a.parent === a || !a.frameElement) return null;
-  var shell, binding, pane, vault = a.VildaVault, token;
-  var pendingIds = new Map();
+  var shell, binding, pane, vault = a.VildaVault, token, canReturn;
+  var pendingNotes = new Map();
   try {
     if (!a.frameElement.classList.contains('app-pane')) return null;
     shell = a.parent.VildaShell;
     pane = shell.captureSessionWriter(a);
     binding = shell.captureDocumentationBinding(a, patientId);
     token = vault.captureSyncOperationSession();
+    canReturn = shell.captureLabReturn?.(a, patientId);
   } catch (_) { binding = {blocked: true}; }
+  function inPane() {
+    if (shell.isSessionWriterCurrent(pane, a)) return true;
+    if (!canReturn?.() || binding && !binding.visitContext?.visitId) return false;
+    var active = shell.captureSessionWriter(a), fresh = shell.captureDocumentationBinding(a, patientId);
+    if (!active || fresh?.blocked || !!binding !== !!fresh) return false;
+    if (fresh && (fresh.visitContext?.visitId !== binding.visitContext.visitId ||
+        fresh.visitContext.clinicalDateISO !== binding.visitContext.clinicalDateISO || !fresh.isCurrent())) return false;
+    var next = shell.captureLabReturn(a, patientId);
+    if (!next || !shell.isSessionWriterCurrent(active, a) || !canReturn()) return false;
+    canReturn = next;
+    pane = active;
+    binding = fresh;
+    return true;
+  }
   function isCurrent() {
     if (binding?.blocked) return false;
     try {
       vault.assertSyncOperationSession(token);
       return vault === a.VildaVault && vault.isUnlocked() && a.parent.VildaShell === shell &&
-        shell.isSessionWriterCurrent(pane, a) &&
-        a.sessionStorage.getItem('vildaCurrentPatientId') === patientId && (!formCurrent || formCurrent()) &&
+        a.sessionStorage.getItem('vildaCurrentPatientId') === patientId && (!formCurrent || formCurrent()) && inPane() &&
         (binding ? binding.isCurrent() : shell.captureDocumentationBinding(a, patientId) === null);
     } catch (_) { return false; }
   }
@@ -234,19 +248,32 @@ function captureLabVisit(patientId, formCurrent) {
     return isCurrent() && (!binding || !!binding.visitContext?.visitId);
   }
   return Object.freeze({isCurrent: isCurrent, isReady: isReady, save: async function (writer, note) {
-    function current() { return writer === vault && note.patientId === patientId && isCurrent(); }
-    if (!current() || binding && (!await binding.ensureRecorded() || !current()))
+    var ready = isCurrent(), submittedPane = pane;
+    function current() { return writer === vault && note.patientId === patientId && isCurrent() && pane === submittedPane; }
+    if (!ready || !current() || binding && (!await binding.ensureRecorded() || !current()))
       throw new Error('Kontekst wizyty się zmienił. Otwórz formularz ponownie dla wybranego pacjenta.');
-    // A retry of an unacknowledged append must carry the same encrypted note ID.
-    var key = note.id ? null : JSON.stringify(note);
-    if (key && !pendingIds.has(key)) pendingIds.set(key, a.crypto.randomUUID());
-    var entry = Object.assign({}, note, {id: note.id || pendingIds.get(key)});
+    // Pierwszy wynik może właśnie utrwalić szkic wizyty. Po częściowym
+    // zapisie pakietu wracamy już do potwierdzonej wersji tej samej wizyty.
+    if (binding) canReturn = shell.captureLabReturn?.(a, patientId);
+    // Ocena pakietu przy ponowieniu wyznacza nową chwilę odczytu normy.
+    // Dla identycznej treści powtarzamy pierwszy zapis wraz z jego chwilą i ID.
+    var key = note.id ? null : JSON.stringify(note, function (field, value) {
+      return field === 'capturedAtISO' && this === note.labResult?.range ? undefined : value;
+    });
+    if (key && !pendingNotes.has(key)) pendingNotes.set(key, Object.assign({}, note, {id:a.crypto.randomUUID()}));
+    var entry = Object.assign({}, key ? pendingNotes.get(key) : note);
+    // Sejf przy zapisie wiąże zakres z wynikiem po normalizacji tekstu.
+    // Ponowienie porównuje już zapisaną postać, łącznie z datą pobrania.
+    if (entry.labResult?.range && a.VildaLabRangeSnapshot?.reconcile && writer.sanitizeLabResult) {
+      var lab = writer.sanitizeLabResult(entry.labResult);
+      entry.labResult = a.VildaLabRangeSnapshot.reconcile(null, lab, null, entry.clinicalDateISO);
+    }
     if (binding) entry.visitContext = binding.visitContext;
     var options = {isCurrent: current};
     if (binding) options.requireActiveVisit = true;
     var result = await writer.savePatientNoteOnce(entry, options);
     if (!result?.saved) throw new Error('Nie udało się zapisać wyniku. Sprawdź wizytę i ponów zapis.');
-    if (key) pendingIds.delete(key);
+    if (key) pendingNotes.delete(key);
     return result;
   }});
 }
@@ -647,6 +674,7 @@ function PpStart() {
 }
 // Stan przycisku „Przypięto” ma opóźnienie. Sprawdzamy bieżący wpis i ostatni
 // potwierdzony odczyt karty tego pacjenta, bez wywoływania sejfu ani zmiany pól.
+a.VildaLabPinResult.isSaving = function () { return !!A.inFlight; };
 a.VildaLabPinResult.readClearState = function () {
   if (!PpState.clearReady || A.inFlight || u("labPinOverlay")) return "busy";
   var field = u("labValue");

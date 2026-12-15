@@ -182,6 +182,10 @@ function VildaGuardRunDecision(options, decision) {
   // okno pyta wyłącznie o niezapisane obliczenie, bez zapisu danych pacjenta.
   var clcrOnly = options.clcrOnly === true;
   var closing = reason === "closePatient";
+  // Dane laboratoryjne nie wchodzą do zapisu wizyty. Ten sam warunek
+  // dotyczy wyboru z bazy i porzucenia karty przez Szybką ścieżkę.
+  if (!clcrOnly && reason === "load" && f.frameElement?.classList?.contains?.("app-pane") &&
+      f.parent?.VildaShell?.canReplaceLabOwner?.() === false) { cancel(); return; }
   var clcrPending = (clcrOnly || closing || reason === "load" || reason === "clear") && VildaKlirensGuardHasPending();
   // P-WIZYTA-ZMIANA-PACJENTA: an open visit is ended explicitly even when saved.
   var visit = reason === "load" && !clcrOnly && !rapid && state !== "new_patient" &&

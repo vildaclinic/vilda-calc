@@ -46,6 +46,25 @@ describe('Gabinet: ramka właściciela i powrót do modułu', () => {
     expect(h.shell.getCurrentRoute()).toBe('docpro');
     expect(h.shell.peekPatientReturnRoute()).toBe(null);
   });
+  it('po niepotwierdzonym zapisie zachowuje kartę i możliwość ponowienia powrotu do DocPro', async () => {
+    const {h, source, start} = preview();
+    const opened = h.shell.openHomePatient('fikcyjny', {intent:'browse', sourceWindow:source});
+    const target = start(); h.tick(150);
+    await expect(opened).resolves.toBe(true);
+    let refused = true;
+    target.vildaSession = {saveNow: vi.fn(() => !refused)};
+    target.VildaDataImportExport = {hasUnconfirmedMainSessionWrite: () => refused};
+    const fallback = vi.fn();
+    expect(h.shell.returnFromPatientCard(fallback)).toBe(false);
+    expect(fallback).not.toHaveBeenCalled();
+    expect(h.shell.getCurrentRoute()).toBe('start');
+    expect(h.shell.peekPatientReturnRoute()).toBe('docpro');
+    refused = false;
+    expect(h.shell.returnFromPatientCard(fallback)).toBe(true);
+    expect(h.shell.getCurrentRoute()).toBe('docpro');
+    expect(h.shell.peekPatientReturnRoute()).toBeNull();
+    expect(target.vildaSession.saveNow).toHaveBeenCalledTimes(2);
+  });
   // P-KARTA-Z-MENU: o pominięciu ponownego odczytu decyduje Gabinet (ta sama
   // otwarta karta); powłoka przekazuje tylko, że to prośba „otwórz kartę”.
   it('„otwórz kartę” prosi Gabinet o zachowanie otwartej karty; wybór z Bazy tego nie robi', async () => {

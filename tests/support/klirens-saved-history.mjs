@@ -1,11 +1,14 @@
+import { withKlirensPatient } from './klirens-synthetic-patient.mjs';
+
 // Real full-history dialog/renderer; only patient I/O is replaced with the
 // already-captured fictional notes. No vault is created or unlocked.
 export async function readVisibleSavedHistory(page, notesProperty) {
-  return page.evaluate(async key => {
+  const selected = await page.evaluate(key => window[key]?.[0]?.patientId, notesProperty);
+  if (!selected) throw new Error('Brak fikcyjnej karty do odczytu historii.');
+  return withKlirensPatient(page, selected, () => page.evaluate(async key => {
     const api = window.ClcrVisitSave, originalVault = window.VildaVault;
-    const originalPatientId = api.resolveCurrentPatientId(), notes = window[key];
-    if (!Array.isArray(notes) || !notes.length || notes.some(note => !note.id || note.patientId !== notes[0].patientId)) throw new Error('Historia wymaga oryginalnych ID zapisanych fikcyjnych pomiarów.');
-    const patientId = notes[0].patientId;
+    const patientId = api.resolveCurrentPatientId(), notes = window[key];
+    if (!Array.isArray(notes) || !notes.length || notes.some(note => !note.id || note.patientId !== patientId)) throw new Error('Historia wymaga oryginalnych ID zapisanych fikcyjnych pomiarów.');
     window.VildaVault = {
       isUnlocked: () => true,
       getPatient: async requestedId => requestedId === patientId ? { patientId, header: { name: 'Fikcyjny pacjent zapisanych wyników' } } : null,
@@ -14,7 +17,6 @@ export async function readVisibleSavedHistory(page, notesProperty) {
         return notes;
       },
     };
-    api._setPatientId(patientId);
     try {
       await api.openHistoryCard();
       const dialog = document.getElementById('clcrPatientCard');
@@ -33,9 +35,8 @@ export async function readVisibleSavedHistory(page, notesProperty) {
     } finally {
       api.closePatientCard();
       window.VildaVault = originalVault;
-      api._setPatientId(originalPatientId);
     }
-  }, notesProperty);
+  }, notesProperty));
 }
 
 export async function readLegacyEditedProjection(page, notesProperty, formulaId) {

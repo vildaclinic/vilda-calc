@@ -207,6 +207,45 @@ describe('only the current clinical document can publish the shared main session
     expect(h.writes).toEqual([edited]); h.assertReference();
   });
 
+  it.each(['menu', 'history', 'update', 'silent'])('keeps the active form and its writer on a refused storage write (%s)', via => {
+    const h = harness(), edited = clone(CURRENT), win = h.current.win;
+    h.load('start');
+    edited.user.weight = 54; h.current.set(edited);
+    win.VildaDymek = { pokaz: vi.fn() };
+    h.win.location.reload = vi.fn();
+    const set = h.session.setItem;
+    h.session.setItem = (key, value) => {
+      if (via === 'silent' && key === 'vildaMainSessionV1') return;
+      if (key === 'vildaMainSessionV1') throw new DOMException('Synthetic quota', 'QuotaExceededError');
+      set(key, value);
+    };
+    expect(h.current.save()).toBe(false);
+    if (via === 'menu' || via === 'silent') h.shell.navigate('docpro');
+    if (via === 'history') { h.win.history.back(); h.tick(1); }
+    if (via === 'update') expect(h.shell.reloadForAppUpdate('controllerchange')).toBe(false);
+    expect(h.shell.getCurrentRoute()).toBe('start');
+    expect(h.win.location.hash).toBe('#/start');
+    expect(h.current.frame.hidden).toBe(false);
+    expect(h.shell.captureSessionWriter(win)).not.toBeNull();
+    expect(h.shell.isAppUpdateReloadPending()).toBe(false);
+    expect(h.win.location.reload).not.toHaveBeenCalled();
+    expect(win.VildaDymek.pokaz).toHaveBeenCalledWith(expect.stringMatching(/kopii roboczej/), expect.anything());
+    expect(h.main()).toEqual(CURRENT); h.assertReference();
+    h.session.setItem = set;
+    h.shell.navigate('docpro');
+    expect(h.shell.getCurrentRoute()).toBe('docpro');
+    expect(h.main()).toEqual(edited); h.assertReference();
+  });
+
+  it('does not treat an intentional no-op on an empty page as a storage failure', () => {
+    const h = harness(), win = h.current.win;
+    h.current.set({ version: 1 }); win.VildaDymek = { pokaz: vi.fn() };
+    expect(h.current.save({ force: true })).toBe(false);
+    h.shell.navigate('docpro');
+    expect(h.shell.getCurrentRoute()).toBe('docpro');
+    expect(win.VildaDymek.pokaz).not.toHaveBeenCalled();
+  });
+
   it('navigation flushes the outgoing current edit synchronously before giving up ownership', () => {
     const h = harness(), edited = clone(CURRENT);
     edited.user.height = 160; edited.user.weight = 48; h.current.set(edited);

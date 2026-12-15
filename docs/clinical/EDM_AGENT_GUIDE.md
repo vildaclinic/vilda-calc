@@ -87,6 +87,31 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Przy przenoszeniu pól między formularzami sprawdzaj konto, kartotekę i wizytę. Zbieżność danych
     osobowych nie potwierdza, do kogo należy szkic. W razie sprzeczności zatrzymaj zapis.
     Nowa wizyta i wybór osoby w Szybkiej ścieżce zachowują własne potwierdzenia.
+14. **Awaria zapisu szkicu.** Przyjęty 2026-12-15 kierunek prac (P-AWARIA-SZKICU).
+    Po błędzie pamięci zachowaj otwarty formularz. Przed przekazaniem szkicu następnej stronie
+    sprawdź wynik zapisu odczytem. Po odświeżeniu sprzeczny identyfikator w kopii roboczej
+    zatrzymuje jej odtworzenie i zapis wizyty do czasu ponownego wyboru lub wyczyszczenia.
+15. **Terminarz i Dokumenty.** W ramach prac nad powłoką z 2026-12-15 pełny edytor zachowuje
+    pacjenta wybranego w Terminarzu. Zmiana karty lub wizyty wymaga sprawdzenia odbiorcy przed
+    wznowieniem. Niepełny odczyt listy nie pozwala uznać osoby za pacjenta spoza bazy.
+    Podgląd dokumentów nie rozpoczyna wizyty. Po zmianie konta, kartoteki lub wizyty
+    trzeba ponownie przygotować podgląd dla aktualnych danych.
+16. **Jednostki lab. i Klirens.** W ramach prac nad powłoką z 2026-12-15 zabezpieczamy
+    zapis wyników do właściwej kartoteki. Wyniki rozpoczęte w wizycie zachowują jej
+    powiązanie. Po powrocie z innej podstrony sprawdź także wersję i datę wizyty.
+    Przed zmianą osoby lub zakończeniem wizyty trzeba zapisać albo wyczyścić wpisane
+    badania. Zachowaj osobne potwierdzenia zapisu wizyty i pomiarów.
+17. **Kilka kart przeglądarki.** W ramach prac nad powłoką z 2026-12-15 każda karta
+    z osobną sesją formularza zachowuje swoją wizytę, podgląd i rozpoczętą edycję.
+    Wczytanie pacjenta w drugiej karcie nie potwierdza uprawnień do zapisu. Sprawdzaj
+    lokalne konto, pacjenta, wizytę i wersję formularza także przy wznowieniu operacji.
+    Przy współdzielonych danych roboczych zachowaj blokadę po zmianie w innej karcie.
+18. **Równoległa korekta wizyty.** Przyjęty kierunek prac nad powłoką z 2026-12-15.
+    Sprawdź również treść wersji, z której rozpoczęto edycję, i aktualność danych przy
+    zatwierdzaniu. Przy konflikcie zachowaj formularz do porównania. Pozostaw możliwość
+    ponownego otwarcia i korekty aktualnej wizyty. Pierwszy zapis tego samego szkicu
+    może powstać tylko raz. Potwierdzenie opóźnione po zmianie strony należy wyłącznie
+    do tej samej wizyty i sesji. Pełna historia korekt pozostaje osobnym zadaniem R-04.
 
 ## 3. Reguły do brania pod uwagę
 

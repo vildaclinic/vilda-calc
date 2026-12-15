@@ -148,9 +148,10 @@ test('F5 zachowuje potwierdzony zapis, a nowsza wersja w innym panelu blokuje za
   // database. Its commit must not grant the outdated Start form a newer revision.
   await page.evaluate(async ({pid, ref}) => {
     const row = (await VildaVault.getPatientVisits(pid)).find(item => item.snapshotId === ref.snapshotId);
-    row.payload.user.weight = 58;
-    await VildaVault.updateSnapshotPayload(pid, row.snapshotId, row.payload, {expectedVisit: {
+    const payload = { ...row.payload, user: { ...row.payload.user, weight: 58 } };
+    await VildaVault.updateSnapshotPayload(pid, row.snapshotId, payload, {expectedVisit: {
       patientId: pid, visitId: row.visitId, snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true,
+      contentDigest: await VildaVault.visitContentDigest(row.payload),
     }});
   }, {pid: id, ref: base});
   expect(await restored.evaluate(pid => VildaHomeEncounter.finish(pid), id)).toBe(false);

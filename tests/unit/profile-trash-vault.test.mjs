@@ -196,6 +196,7 @@ describe('independent legacy profile retained atomically with explicit source-vi
       const [current]=await second.v.getPatientVisits(row.patientId), payload=clone(current.payload);
       payload.advanced.motherHeight=171;
       await second.v.updateSnapshotPayload(row.patientId,current.snapshotId,payload,{expectedVisit:{
+        patientId:row.patientId,snapshotId:current.snapshotId,contentDigest:await second.v.visitContentDigest(current.payload),
         visitId:current.visitId,revision:current.rev,isCurrent:()=>true}});
     }
     await move(first.v,row);

@@ -3,6 +3,7 @@ import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
 import { installMemoryVault, memory, saveVisible } from '../support/klirens-patient-record.mjs';
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { applySession, base, captureSave, card, choose, details, expectBlocked, expectResult, openCalculator, restore } from '../support/klirens-uag-browser.mjs';
 
 async function openDetails(page) {
@@ -311,13 +312,12 @@ test('UAG: produkcyjne odtworzenie JSON przywraca trzy wartości i pozwala zapis
   expect(saved.valid).toBe(true);
   expect(saved.snapshot.values).toMatchObject({ U_Na_spot: '40', U_K_spot: '25', U_Cl_spot: '65.04', spotNagmaContext: true });
   const originalId = note.patientId;
-  await page.evaluate(() => {
-    window.ClcrVisitSave._setPatientId('fictional-missing-card-uag');
-    window.ClcrVisitSave._refresh();
+  await withKlirensPatient(page, 'fictional-missing-card-uag', async () => {
+    await page.evaluate(() => window.ClcrVisitSave._refresh());
+    await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
+    const attempt = await page.evaluate(() => window.ClcrVisitSave.saveActiveResultToCard({ patientId: 'fictional-missing-card-uag', clinicalDateISO: '2026-10-25', root: document, formulaId: 'AGu_spot' }));
+    expect(attempt.ok).toBe(false);
   });
-  await expect(page.locator('#clcrVisitSaveBtn')).toBeDisabled();
-  const attempt = await page.evaluate(() => window.ClcrVisitSave.saveActiveResultToCard({ patientId: 'fictional-missing-card-uag', clinicalDateISO: '2026-10-25', root: document, formulaId: 'AGu_spot' }));
-  expect(attempt.ok).toBe(false);
   expect((await memory(page)).notes).toHaveLength(1);
   expect((await memory(page)).notes[0].patientId).toBe(originalId);
 });
