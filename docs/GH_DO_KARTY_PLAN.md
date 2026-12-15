@@ -907,6 +907,8 @@ Leczenie otyłości i bisfosfoniany wchodzą przez ten sam rejestr. Otyłość m
 z Karty) — przed przeniesieniem trzeba osobno zdecydować, jak je scalić. Ogólna droga „DocPro zapisuje do otwartej
 wizyty” z #1120 jest potrzebna do końca tego etapu.
 
+Plan dla leczenia otyłości: `docs/OTYLOSC_DO_KARTY_PLAN.md` (P-OTYLOSC-DO-KARTY, 2026-12-15, do decyzji właściciela).
+
 ## Czytelne źródło plików GH
 
 Problem: `gh_igf_therapy.js` i `gh_therapy_monitor.js` są zminifikowane, a `AGENTS.md` §2 zabrania większych zmian bez
