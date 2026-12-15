@@ -121,12 +121,100 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     expect(h.snapshots()[0]).toMatchObject({ visit: { visitId: next.visitId }, intake: source.intake });
   });
 
+  it('can flush after saving a new measurement before its first scheduled autosave', async () => {
+    const { h, source } = openVisit();
+    const next = h.win.VildaVisitContext.beginNew({ patientId: PID });
+    expect(await h.save()).toMatchObject({ saved: true, patientId: PID });
+    expect(h.write()).toBe(true);
+    expect(h.main()).toMatchObject({ visit: { visitId: next.visitId }, intake: source.intake, user: { weight: 49 } });
+    h.fields.get('weight').value = '50';
+    expect(await h.save()).toMatchObject({ saved: true, patientId: PID });
+    expect(h.snapshots()[1]).toMatchObject({ visit: { visitId: next.visitId }, user: { weight: 50 } });
+  });
+
   it('rechecks the active visit between collecting the form and submitting it', async () => {
     const { h, source } = openVisit();
     const pending = h.save();
     h.win.VildaVisitContext.load({ visit: { ...source.visit, visitId: otherVisit } });
     expect((await pending).saved).toBe(false);
     expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
+  it('keeps the first chart assignment over multiple saves before the next autosave', async () => {
+    const h = environment(record(), { patientId: null, load: false });
+    h.win.crypto = { randomUUID: () => otherVisit };
+    loadBrowserScript('vilda_visit_context.js', h.win);
+    const save = h.vault.savePatient.getMockImplementation();
+    h.vault.savePatient.mockImplementation(async (payload, options) => {
+      payload.visit.patientId = PID;
+      return save(payload, options);
+    });
+    h.setFields();
+    expect(h.write()).toBe(true);
+    expect(h.main().visit.patientId).toBeNull();
+    for (const weight of [46, 47, 48]) {
+      h.fields.get('weight').value = String(weight);
+      expect(await h.save()).toMatchObject({ saved: true, patientId: PID });
+      expect(h.main().visit.patientId).toBeNull();
+    }
+    expect(h.write()).toBe(true);
+    expect(h.main()).toMatchObject({ visit: { patientId: PID, visitId: otherVisit }, user: { weight: 48 } });
+  });
+
+  async function rejectedVisit(merged = true) {
+    const { h, source } = openVisit();
+    h.vault.savePatient.mockRejectedValueOnce(Object.assign(new Error('Fictional deletion'), {
+      code: 'PATIENT_DELETED', patientId: PID, mergedIntoPatientId: merged ? otherPatient : null,
+      mergedIntoSameIdentity: merged,
+    }));
+    expect((await h.save()).saved).toBe(false);
+    expect(h.storage.has('vildaCurrentPatientId')).toBe(false);
+    return { h, source };
+  }
+
+  it.each([[true, false], [false, false], [true, true], [false, true]])(
+    'continues a verified rejection through retry and the next Save (merged=%s, autosave=%s)', async (merged, autosave) => {
+      const { h, source } = await rejectedVisit(merged);
+      const save = h.vault.savePatient.getMockImplementation();
+      let submitted;
+      h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+        submitted = clone(payload);
+        payload.visit.patientId = otherPatient;
+        return save(payload, { ...options, patientId: otherPatient });
+      });
+      h.fields.get('height').value = '162';
+      if (autosave) expect(h.write()).toBe(true);
+      expect((await h.save()).saved).toBe(true);
+      const options = h.vault.savePatient.mock.calls[1][1];
+      if (merged) expect(options).toMatchObject({ patientId: otherPatient, dolaczPoScaleniu: PID });
+      else expect(options).not.toHaveProperty('patientId');
+      expect(submitted).toMatchObject({ visit: { patientId: null }, intake: source.intake, user: { height: 162 } });
+      expect(h.write()).toBe(true);
+      expect(h.main()).toMatchObject({ visit: { patientId: otherPatient, visitId: submitted.visit.visitId }, intake: source.intake });
+      h.fields.get('height').value = '163';
+      expect(await h.save()).toMatchObject({ saved: true, patientId: otherPatient });
+      expect(h.snapshots()[1]).toMatchObject({ visit: { patientId: otherPatient }, user: { height: 163 } });
+    });
+
+  it('refuses to redirect another identity after autosave has caught up with a rejection', async () => {
+    const { h } = await rejectedVisit();
+    expect(h.write()).toBe(true);
+    h.fields.get('name').value = 'Fikcyjna Inna Osoba';
+    expect(h.write()).toBe(false);
+    expect((await h.save())?.saved).not.toBe(true);
+    expect(h.snapshots()).toEqual([]);
+  });
+
+  it.each(['name', 'visit', 'account', 'changed-draft'])('never redirects the retry after %s changes', async cause => {
+    const { h, source } = await rejectedVisit();
+    if (cause === 'name') h.fields.get('name').value = 'Fikcyjna Inna Osoba';
+    if (cause === 'visit') h.win.VildaVisitContext.load({ visit: { ...source.visit, patientId: null, visitId: otherVisit } });
+    if (cause === 'account') h.changeAccount();
+    if (cause === 'changed-draft') h.replaceMain({ ...h.main(), extension: { note: 'fictional-other' } });
+    expect(h.write()).toBe(false);
+    expect((await h.save())?.saved).not.toBe(true);
+    expect(h.vault.savePatient).toHaveBeenCalledTimes(1);
+    expect(h.snapshots()).toEqual([]);
   });
 
   it('does not reassign the open visit to an unbound form after a name edit', async () => {

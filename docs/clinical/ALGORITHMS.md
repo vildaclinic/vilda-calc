@@ -38610,6 +38610,9 @@ nie weryfikuje wstecz ani nie zmienia automatycznie zapisanych badań, terminów
   zapis innej wizyty nie uprawnia do uzupełniania pól. Po powrocie do dokumentu obowiązuje nowa
   kontrola uprawnień. Zapis Szybkiej ścieżki ponownie sprawdza identyfikator otwartego szkicu
   po odczycie bazy i przed zatwierdzeniem danych.
+- Kilka zapisów przed autozapisem może kontynuować pierwsze potwierdzone przypisanie kartoteki.
+  Po odmowie zapisu do usuniętej lub scalonej kartoteki ponowienie dotyczy tego samego formularza
+  zgodnie z A13. Zmiana osoby lub wizyty unieważnia to ponowienie.
 - Próba kontrolna obejmuje dwie fikcyjne kartoteki z identycznymi danymi osobowymi i osobnymi wizytami.
   Po edycji pomiaru drugiej osoby i ponownym otwarciu lista produktów ma odpowiadać jej własnej
   wizycie. Historia i adnotacje każdej osoby mają pozostać bez zmian. Testy obejmują też osobny zapis

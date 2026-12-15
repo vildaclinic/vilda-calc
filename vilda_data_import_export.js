@@ -797,7 +797,18 @@ function continueOwnRejectedSaveCarry(proof){
     const authority=captureMainSessionWriteAuthority();
     rememberNativeSaveCarry(JSON.parse(witness.payloadJSON),proof.adapter,authority,scope);
     if(nativeSaveCarryWitness){nativeSaveCarryWitness.kind=witness.kind;
-      if(witness.appliedPayloadJSON)nativeSaveCarryWitness.appliedPayloadJSON=witness.appliedPayloadJSON;}
+      if(witness.appliedPayloadJSON)nativeSaveCarryWitness.appliedPayloadJSON=witness.appliedPayloadJSON;
+      // The vault just rejected this exact chart. Detach this form once,
+      // never a different visit selected while the rejected save was pending.
+      const prior=witness.workingVisit||JSON.parse(witness.appliedPayloadJSON||witness.payloadJSON).visit;
+      const active=r.VildaVisitContext?.capture(null,{patientId:proof.scope.patientId,readOnly:true});
+      if(active&&active.patientId===Bzu_odm?.x&&Bzu_odm.lld===r.lastLoadedData&&
+         (sameIdentifiedVisit(prior,active)||r.VildaVisitContext.continuesVisit?.(prior,active)===true)){
+        const detached=r.VildaVisitContext.beginNew({patientId:null,clinicalDateISO:active.clinicalDateISO});
+        Bzu_odm.detachedVisitId=detached.visitId;
+        nativeSaveCarryWitness.workingVisit=detached;
+      }
+    }
   }catch(_){}
 }
 function conflictsWithPatient(payload,patientId){
@@ -817,11 +828,14 @@ function draftAccountCurrent(witness,scope,adapter){
 // A partial form cannot select an older draft by name. A new measurement
 // continues only the visit that was open at beginNew(). The first Save can
 // bind a previously anonymous visit only through its own committed receipt.
-function canContinueDraft(current,base,patientId){
-  const before=base?.visit,after=current?.visit;
+function canContinueDraft(current,base,patientId,witness){
+  const before=witness?.workingVisit||base?.visit,after=current?.visit;
+  if(Bzu_odm?.detachedVisitId&&Bzu_odm.lld===r.lastLoadedData&&
+    (after?.visitId!==Bzu_odm.detachedVisitId||patientId||after.patientId||!compatibleMainSessionIdentity(current,base,false)))return false;
   if(!before?.visitId)return !conflictsWithPatient(base,patientId);
   if(!after?.visitId)return false;
-  if(before.patientId===after.patientId&&!conflictsWithPatient(base,patientId)&&!conflictsWithPatient(current,patientId)){
+  if(before.patientId===after.patientId&&before.patientId===patientId&&
+    !conflictsWithPatient(base,base.visit?.patientId)&&!conflictsWithPatient(current,patientId)){
     return before.visitId===after.visitId||r.VildaVisitContext?.continuesVisit?.(before,after)===true;
   }
   const receipt=committedSaveWitness;
@@ -837,7 +851,7 @@ function prepareNativeSaveCarry(current,scope,mainWriteFence){
     const base=adapter&&typeof adapter.readMainSession==="function"?adapter.readMainSession():null;
     if(currentBeforeRead&&nativeSaveCarryCurrent(witness,scope,adapter)&&JSON.stringify(base)===witness.payloadJSON){
       const accepted=witness.kind==="accepted-normalized-main-restore"?JSON.parse(witness.appliedPayloadJSON):base;
-      if(!canContinueDraft(current,accepted,scope.patientId))return false;
+      if(!canContinueDraft(current,accepted,scope.patientId,witness))return false;
       const projected=projectCurrentOwnedFields(de(current),accepted);
       if(!nativeSaveCarryCurrent(witness,scope,adapter))return false;
       // An adapter read/merge must not silently exchange the carrier underneath
@@ -884,7 +898,18 @@ function adoptNativeSaveCarryAfterOwnSave(scope,result){
     if(!witness||!saveReceiptScopeCurrent(scope,result)||!saveReceiptScopeCurrent(witness.scope,result)
       ||!mainSessionWriteAuthorityCurrent(witness.authority))return;
     const nextScope=captureSaveReceiptScope(r.VildaVault,vildaApplyLoadedDataSequence);
-    if(nextScope&&saveReceiptScopeCurrent(nextScope))witness.scope=nextScope;
+    if(nextScope&&saveReceiptScopeCurrent(nextScope)){
+      witness.scope=nextScope;
+      // Several explicit saves may finish before the debounced draft write.
+      // Keep the first verified binding with that exact draft until replaced.
+      const receipt=committedSaveWitness;
+      if(scope.patientId===null&&receipt?.scope===scope&&receipt.patientId===nextScope.patientId){
+        const prior=witness.workingVisit||JSON.parse(witness.appliedPayloadJSON||witness.payloadJSON).visit;
+        const saved=JSON.parse(receipt.payloadJSON).visit;
+        if(!prior?.patientId&&prior?.visitId&&prior.visitId===saved?.visitId&&saved.patientId===nextScope.patientId)
+          witness.workingVisit=saved;
+      }
+    }
   }catch(_){}
 }
 // The vault supplies its exact encrypted plaintext, bound to the real result
@@ -1545,7 +1570,9 @@ if(visitAction&&(!ownsVisit()||Be3!==visitAction.patientId||a.visit?.patientId!=
 if(visitEdit&&(!visitEdit.isCurrent()||visitEdit.patientId!==Be3))throw new Error("Kontekst edytowanej wizyty uległ zmianie.");
 // Unbound data (including an imported JSON file) must never be attached to a
 // chart by name alone. An existing visit with a different owner is not a new one.
-if(!Bzu_k&&(conflictsWithPatient(a,Be3)||saveReceiptScope.patientId&&conflictsWithPatient(Bb0,saveReceiptScope.patientId))){
+if(Bzu_k?.detachedVisitId&&(a.visit?.visitId!==Bzu_k.detachedVisitId||saveReceiptScope.patientId||a.visit.patientId||
+     !compatibleMainSessionIdentity(a,Bb0,false))||
+   !Bzu_k&&(conflictsWithPatient(a,Be3)||saveReceiptScope.patientId&&conflictsWithPatient(Bb0,saveReceiptScope.patientId))){
   throw new Error("Nie można potwierdzić kartoteki tej wizyty. Wczytaj pacjenta ponownie.");
 }
 if(nativeSave&&a.visit?.visitId&&r.VildaVisitContext&&
@@ -2349,7 +2376,7 @@ if(!f("intakePal")&&typeof i.readMainSession==="function"){
         JSON.stringify(previous)!==witness.payloadJSON)return false;
       nativeMainFence={adapter:i,witness:null,payloadJSON:witness.payloadJSON};
     }
-    if(!canContinueDraft(n,previous,mainSessionPatientId()))return false;
+    if(!canContinueDraft(n,previous,mainSessionPatientId(),nativeMainFence?witness:null))return false;
   }
   mergeMainSessionOwnedFields(n,carry.source,previous,carry.incoming?.previousWriter,saveScope);
 }

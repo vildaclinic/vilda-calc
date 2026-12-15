@@ -126,7 +126,10 @@
     const visit = normalize(payload && payload.visit);
     if (!visit || visit.patientId !== patient(patientId)) return null;
     // The importer has already verified the vault's committed-save witness.
-    previousVisitId = null; current = visit; currentOwner = owner(); return copy(current);
+    // Save can finish before the first autosave after New measurement.
+    // Keep only that exact transition until the working draft catches up.
+    if (!current || visit.patientId !== current.patientId || visit.visitId !== current.visitId) previousVisitId = null;
+    current = visit; currentOwner = owner(); return copy(current);
   }
   function currentFor(patientId) {
     checkOwner();

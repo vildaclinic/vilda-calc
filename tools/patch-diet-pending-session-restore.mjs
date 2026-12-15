@@ -86,7 +86,7 @@ export function patchDietPendingSessionRestore(source) {
   source = once(source, 'function Rt(e){invalidateSaveScope();saveClearDepth+=1;try{beginGrowthHistoryRestore(null);', 'function Rt(e){invalidateSaveScope();saveClearDepth+=1;try{beginGrowthHistoryRestore(null);vildaClearPendingDietRestore();');
   source = once(source, 'function sa(e){clearIncomingSgaUiState(e);Bdob0();', 'function sa(e){clearIncomingSgaUiState(e);vildaClearPendingDietRestore();Bdob0();');
   source = once(source, 'if(!e||typeof e!="object")return!1;ownSaveBlankAgeWitness=null;const applySequence=', 'if(!e||typeof e!="object")return!1;vildaResetIncomingDietRestore(e.plan);ownSaveBlankAgeWitness=null;const applySequence=');
-  source = once(source, 'rememberIncomingMainSessionCarry(u);/* P-ODTWORZ-WIEK:', 'vildaResetIncomingDietRestore(u.plan);rememberIncomingMainSessionCarry(u);/* P-ODTWORZ-WIEK:');
+  source = once(source, 'rememberIncomingMainSessionCarry(u,false,false,previousWriter);/* P-ODTWORZ-WIEK:', 'vildaResetIncomingDietRestore(u.plan);rememberIncomingMainSessionCarry(u,false,false,previousWriter);/* P-ODTWORZ-WIEK:');
   return source;
 }
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
