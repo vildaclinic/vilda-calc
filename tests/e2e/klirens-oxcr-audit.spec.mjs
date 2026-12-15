@@ -1,3 +1,4 @@
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -115,23 +116,20 @@ async function expectReferenceFits(page) {
   return fit;
 }
 async function captureSave(page, date) {
-  return page.evaluate(async clinicalDateISO => {
+  return withKlirensPatient(page, 'fictional-oxcr-e2e-only', () => page.evaluate(async clinicalDateISO => {
     const api = window.ClcrVisitSave, originalVault = window.VildaVault, rawNotes = [], notes = [];
     const points = api.collectActiveDatapoints(document, { formulaId: 'OxCr_spot' });
-    const originalPatientId = api.resolveCurrentPatientId();
-    // The clinical writer now requires an existing selected fictional card.
     window.VildaVault = { isUnlocked: () => true,
       getPatient: async patientId => patientId === 'fictional-oxcr-e2e-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu Klirensu' } } : null, savePatientNote: async note => {
       rawNotes.push(JSON.parse(JSON.stringify(note)));
       notes.push({ ...note, body: originalVault.sanitizeNoteText(note.body), labResult: originalVault.sanitizeLabResult(note.labResult) });
     } };
-    api._setPatientId('fictional-oxcr-e2e-only');
     try {
       const outcome = await api.saveActiveResultToCard({ patientId: 'fictional-oxcr-e2e-only', clinicalDateISO, root: document, formulaId: 'OxCr_spot' });
       window.__oxcrSyntheticNotes = [...(window.__oxcrSyntheticNotes || []), ...notes];
       return { outcome, points, rawNotes, notes, vaultLocked: !originalVault.isUnlocked() };
-    } finally { window.VildaVault = originalVault; api._setPatientId(originalPatientId); }
-  }, date);
+    } finally { window.VildaVault = originalVault; }
+  }, date));
 }
 
 for (const width of [1440, 390, 320]) {

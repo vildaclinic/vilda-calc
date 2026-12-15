@@ -54,6 +54,101 @@ describe('shell authorizes the actual restored document on handoff', () => {
     expect(p.shell.captureDocumentationBinding(lab, patientId)?.blocked).toBe(true);
   });
 
+  it('chroni niezapisane badania przy zmianie pacjenta i czeka na zakończenie zapisu przed opuszczeniem Lab', () => {
+    const p = powloka();
+    const notice = vi.fn();
+    p.win.VildaDymek = {pokaz:notice};
+    expect(p.shell.canReplaceLabOwner()).toBe(true);
+    p.shell.navigate('lab');
+    const lab = p.load('lab').contentWindow;
+    let saving = true, status = 'busy';
+    lab.VildaLabClearState = {isSaving: () => saving, read: () => status};
+    p.shell.navigate('start');
+    expect(p.shell.getCurrentRoute()).toBe('lab');
+    expect(notice).toHaveBeenLastCalledWith(expect.stringMatching(/Trwa zapisywanie/), expect.anything());
+    p.history.back(); p.tick(0);
+    expect(p.shell.getCurrentRoute()).toBe('lab');
+    expect(p.win.location.hash).toBe('#/lab');
+    expect(p.shell.canReplaceLabOwner()).toBe(false);
+    status = 'pending'; saving = false;
+    p.shell.navigate('start');
+    expect(p.shell.getCurrentRoute()).toBe('start');
+    expect(p.shell.canReplaceLabOwner()).toBe(false);
+    expect(notice).toHaveBeenLastCalledWith(expect.stringMatching(/niezapisane wyniki/), expect.anything());
+    status = 'ready';
+    expect(p.shell.canReplaceLabOwner()).toBe(true);
+    lab.VildaLabClearState.read = () => { throw Error('Fikcyjna awaria'); };
+    expect(p.shell.canReplaceLabOwner()).toBe(false);
+  });
+
+  it('nie zmienia niepotwierdzonej wizyty w ogólny wpis do karty i odrzuca sprzeczny szkic po F5', () => {
+    const patientId = 'fikcyjna-karta';
+    const vault = {isUnlocked: () => true, getCurrentUser: () => ({userId:'fikcyjne-konto'}),
+      captureSyncOperationSession: () => 0, assertSyncOperationSession() {}};
+    const p = powloka(null, win => {
+      win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+      win.sessionStorage = {getItem: key => key === 'vildaCurrentPatientId' ? patientId : null};
+      win.VildaVault = vault;
+    });
+    p.shell.navigate('start');
+    const frame = p.load('start'), home = frame.contentWindow;
+    frame.isConnected = true; home.VildaVault = vault;
+    home.VildaHomeGabinet = {captureDocumentationBinding: () => null};
+    const visit = {mode:'edit', visitId:'wizyta'};
+    home.VildaHomeEncounter = {state: () => visit, canSave: () => false};
+    p.shell.navigate('lab');
+    const lab = p.load('lab').contentWindow;
+    lab.VildaVault = vault;
+    const capture = () => p.shell.captureDocumentationBinding(lab,patientId);
+    expect(capture()?.blocked).toBe(true);
+    visit.mode = 'browse';
+    expect(capture()).toBeNull();
+    home.VildaDataImportExport = {getSaveReadiness: () => ({ready:false, reason:'main-session-owner-conflict'})};
+    expect(capture()?.blocked).toBe(true);
+    home.VildaDataImportExport = {getSaveReadiness: () => ({ready:true})};
+    expect(capture()).toBeNull();
+    p.win.VildaPersistence = {readMainSession: () => ({visit:{patientId:'inna-karta'}})};
+    expect(capture()?.blocked).toBe(true);
+    p.win.VildaPersistence = {readMainSession: options => {
+      if (options?.strict) throw new Error('Błąd odczytu');
+      return null;
+    }};
+    expect(capture()?.blocked).toBe(true);
+  });
+
+  it.each(['patient', 'visit', 'account', 'date', 'home', 'lab', 'new-edit', 'revision'])('po powrocie do Lab wymaga nieprzerwanej tożsamości (%s)', difference => {
+    let patient = 'fikcyjna-karta', epoch = 0;
+    const vault = {isUnlocked: () => true, getCurrentUser: () => ({userId:'fikcyjne-konto'}),
+      captureSyncOperationSession: () => epoch, assertSyncOperationSession: ticket => { if (epoch !== ticket) throw Error(); }};
+    const p = powloka(null, win => {
+      win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+      win.sessionStorage = {getItem: key => key === 'vildaCurrentPatientId' ? patient : null};
+      win.VildaVault = vault;
+    });
+    p.shell.navigate('start');
+    const frame = p.load('start'), home = frame.contentWindow;
+    frame.isConnected = true; home.VildaVault = vault;
+    const visit = {mode:'edit', visitId:'wizyta', date:'2026-12-01', openedAtISO:'2026-12-01T12:00:00Z'};
+    home.VildaHomeEncounter = {state: () => ({...visit})};
+    p.shell.navigate('lab');
+    const lab = p.load('lab').contentWindow;
+    lab.VildaVault = vault;
+    const canReturn = p.shell.captureLabReturn(lab,patient);
+    expect(canReturn()).toBe(false);
+    p.shell.navigate('notatki');
+    expect(canReturn()).toBe(false);
+    p.shell.navigate('lab');
+    expect(canReturn()).toBe(true);
+    if (difference === 'patient') { patient = 'inna-karta'; p.shell.getPatientContextToken(); patient = 'fikcyjna-karta'; }
+    if (difference === 'visit') visit.visitId = 'inna-wizyta';
+    if (difference === 'date') visit.date = '2026-12-12';
+    if (difference === 'revision') visit.revision = 3;
+    if (difference === 'new-edit') visit.openedAtISO = '2026-12-12T12:00:00Z';
+    if (difference === 'account') epoch++;
+    if (difference === 'home' || difference === 'lab') p.replaceDocument(difference === 'home' ? 'start' : 'lab');
+    expect(canReturn()).toBe(false);
+  });
+
   it.each(['patient', 'visit'])('refuses to attach a pending laboratory order to a different %s after reload', async difference => {
     const patientId = 'fikcyjna-karta', visitId = 'fikcyjna-wizyta';
     const vault = {isUnlocked: () => true, getCurrentUser: () => ({userId:'fikcyjne-konto'}),

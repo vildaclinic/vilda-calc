@@ -213,6 +213,21 @@ describe('Explicit continuations belong to the captured current form', () => {
     expect(h.resets).not.toHaveBeenCalled(); expect(h.field.value).toBe('12'); expect(h.save).not.toHaveBeenCalled();
   });
 
+  it('blokuje wczytanie kartoteki przed rozstrzygnięciem niezapisanego wyniku Lab w tle', () => {
+    const h = environment({cached:'saved', live:'saved'}), onProceed = vi.fn(), onCancel = vi.fn();
+    const canReplaceLabOwner = vi.fn(() => false);
+    h.win.parent = {VildaShell:{canReplaceLabOwner}};
+    h.win.frameElement = {classList:{contains: name => name === 'app-pane'}};
+    h.win.VildaUnsavedGuard.run({reason:'load', onProceed, onCancel});
+    expect(onCancel).toHaveBeenCalledOnce();
+    expect(onProceed).not.toHaveBeenCalled();
+    expect(h.save).not.toHaveBeenCalled();
+    canReplaceLabOwner.mockReturnValue(true);
+    h.win.VildaUnsavedGuard.run({reason:'load', onProceed, onCancel});
+    expect(onProceed).toHaveBeenCalledOnce();
+    expect(onCancel).toHaveBeenCalledOnce();
+  });
+
   it('validates a direct load dialog against the same live-decision contract', () => {
     const h = environment({ cached: 'saved', live: 'dirty' }), proceed = vi.fn();
     h.win.VildaUnsavedGuard.run({ reason: 'load', onProceed: proceed });

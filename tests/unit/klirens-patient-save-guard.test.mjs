@@ -98,6 +98,65 @@ describe('Klirens — zapis wyłącznie do istniejącej wybranej karty pacjenta'
     }
   );
 
+  it.each(['panel', 'session', 'empty', 'error'])('odmawia zapisu przy niezgodności formularza i sesji (%s)', async scenario => {
+    const h = harness(); h.select();
+    h.global.VildaPanelPacjent = {nieaktualny: () => scenario === 'panel', wlasciciel: () => h.patientId};
+    h.global.sessionStorage = {getItem: () => {
+      if (scenario === 'error') throw Error('Fikcyjny błąd odczytu');
+      return scenario === 'empty' ? null : scenario === 'session' ? 'inna-karta' : h.patientId;
+    }};
+    expect(await h.workflow.saveActiveResultToCard(h.options)).toMatchObject({ok:false, reason:'patient-context', saved:0});
+    expect(h.state.writes).toEqual([]);
+    expect(h.state.reads).toEqual([]);
+  });
+
+  it.each(['patientId', 'visit', 'draft', 'draft-visit', 'unreadable', 'main-session-owner-conflict', 'accepted-load-pending', 'readiness-unavailable', 'restore-in-progress', 'main-session-restore-pending'])(
+    'zatrzymuje zapis po niepełnym odtworzeniu danych (%s)', async scenario => {
+      const h = harness(); h.select();
+      const other = {patientId:'inna-karta'};
+      h.global.sessionStorage = {getItem: () => h.patientId};
+      h.global.VildaPanelPacjent = {nieaktualny: () => false, wlasciciel: () => h.patientId};
+      if (scenario === 'patientId' || scenario === 'visit') {
+        h.global.lastLoadedData = scenario === 'visit' ? {visit:other} : other;
+      } else if (['draft','draft-visit','unreadable'].includes(scenario)) {
+        h.global.VildaPersistence = {readMainSession: options => {
+          if (!options?.strict) return null;
+          if (scenario === 'unreadable') throw new Error('Błąd odczytu');
+          return scenario === 'draft-visit' ? {visit:other} : other;
+        }};
+      } else h.global.VildaDataImportExport = {getSaveReadiness: () => ({ready:false, reason:scenario})};
+      expect(await h.workflow.saveActiveResultToCard(h.options)).toMatchObject({ok:false, reason:'patient-context', saved:0});
+      expect(h.workflow.getPatientSaveState().status).not.toBe('ready');
+      expect(h.state.writes).toEqual([]);
+      expect(h.state.reads).toEqual([]);
+    });
+
+  it('ponownie sprawdza kartę po zmianie sesji w trakcie odczytu', async () => {
+    const h = harness(); h.select();
+    let id = h.patientId;
+    h.global.sessionStorage = {getItem: () => id};
+    const attempt = h.workflow.ensurePersistedPatient();
+    id = 'inna-karta';
+    expect(await attempt).toMatchObject({ok:false, reason:'context-changed'});
+    id = h.patientId;
+    expect(await h.workflow.ensurePersistedPatient()).toMatchObject({ok:true});
+    expect(h.state.reads).toEqual([id, id]);
+  });
+
+  it('powtarza kontrolę sesji przed zatwierdzeniem zapisu w sejfie', async () => {
+    const h = harness(); h.select();
+    let id = h.patientId;
+    h.global.sessionStorage = {getItem: () => id};
+    h.vault.savePatientNoteOnce = async (payload, options = {}) => {
+      id = 'inna-karta';
+      if (options.isCurrent && !options.isCurrent()) throw Error('zmiana pacjenta');
+      h.state.writes.push(payload);
+      return {id:payload.id, saved:true};
+    };
+    expect(await h.workflow.saveActiveResultToCard(h.options)).toMatchObject({ok:false, saved:0});
+    expect(h.state.writes).toEqual([]);
+  });
+
   it('cannot reuse an operation captured for a different patient', async () => {
     const h = harness(); h.select();
     const operation = h.workflow.createSaveOperation({ ...h.options, patientId: 'fictional-other-patient' });

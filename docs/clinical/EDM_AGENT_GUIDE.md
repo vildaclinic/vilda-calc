@@ -96,6 +96,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wznowieniem. Niepełny odczyt listy nie pozwala uznać osoby za pacjenta spoza bazy.
     Podgląd dokumentów nie rozpoczyna wizyty. Po zmianie konta, kartoteki lub wizyty
     trzeba ponownie przygotować podgląd dla aktualnych danych.
+16. **Jednostki lab. i Klirens.** W ramach prac nad powłoką z 2026-12-15 zabezpieczamy
+    zapis wyników do właściwej kartoteki. Wyniki rozpoczęte w wizycie zachowują jej
+    powiązanie. Po powrocie z innej podstrony sprawdź także wersję i datę wizyty.
+    Przed zmianą osoby lub zakończeniem wizyty trzeba zapisać albo wyczyścić wpisane
+    badania. Zachowaj osobne potwierdzenia zapisu wizyty i pomiarów.
 
 ## 3. Reguły do brania pod uwagę
 

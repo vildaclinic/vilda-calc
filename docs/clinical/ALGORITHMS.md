@@ -38637,6 +38637,49 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   oraz ponowienie przejścia po zmianie masy. Sprawdzają obie historie w sejfie. Zasady obliczeń,
   wyniki dla tych samych danych i interpretacje kliniczne pozostają bez zmian.
 
+### Powrót do wyników w Jednostkach lab. i Klirensie (15.12.2026)
+
+- Powłoka pozwala zostawić rozpoczęte badania w tle. Zmiana pacjenta, otwarcie lub zakończenie
+  wizyty i zmiany w Koszu wizyt czekają na rozstrzygnięcie wpisów. Podczas zapisu wyników
+  użytkownik pozostaje w Jednostkach lab. do zakończenia operacji.
+- Przy powrocie do tej samej ramki pojedynczy wynik i pakiet zachowują pierwszy wybór.
+  Potwierdzenie obejmuje sesje konta, kartotekę, dokumenty, identyfikator, datę, tryb,
+  chwilę otwarcia i wersję wizyty. Powrót nie wznawia rozpoczętego zapisu. Niepewnego
+  powiązania z wizytą nie wolno zamienić we wpis ogólny. Szkic sprzeczny z kartą po F5
+  blokuje zapis. Pierwsze zapisanie wyniku nadal może utrwalić szkic otwartej wizyty.
+- Przykład na danych fikcyjnych. Szybka ścieżka → Tarczyca → Notatnik → Tarczyca.
+  TSH 6,8, FT3 6 i FT4 14 trafiają do jednej pierwotnej wizyty. Ponowienie w tym samym
+  formularzu po utracie potwierdzenia TSH zachowuje identyfikator i pierwszą chwilę
+  odczytu normy. Zakres jest związany z wynikiem i datą pobrania tak jak przy zapisie
+  w sejfie. W bazie pozostają trzy wyniki. Zmiana wersji wizyty podczas nieobecności
+  wymaga sprawdzenia danych i otwarcia świeżego formularza.
+- Klirens sprawdza właściciela formularza, sesję, dane wczytania i rzeczywisty rekord.
+  Przed zatwierdzeniem pierwszej części pomiaru ponawia kontrolę. Pozostałe serie jednego
+  zlecenia zachowują tego samego odbiorcę, wskazanego przy pierwszym zapisie.
+  Szkic Klirensu zachowuje dotychczasowy format. Po zaakceptowaniu zmiany kartoteki
+  aplikacja potwierdza usunięcie poprzedniej kopii roboczej z sesji przed publikacją
+  wyboru. Pomiar z nowej karty przekazuje po potwierdzeniu tego wyboru. Po F5
+  konflikt głównego szkicu z wybraną osobą lub błąd jego odczytu zatrzymuje odtwarzanie
+  pomiaru. Nieudany odczyt nie potwierdza usunięcia poprzedniej kopii.
+- Po anulowaniu wyboru pacjenta w Klirensie ponowny odczyt tych samych pól
+  pozwala wrócić do listy pacjentów. Czas utworzenia kopii formularza zmienia się
+  przy każdym odczycie. Zmiana wyniku lub daty pobrania podczas odczytu nadal
+  zatrzymuje odtwarzanie. Po zdarzeniu `vilda:main-session-restored` Klirens
+  ponownie sprawdza właściciela pomiaru i odświeża nazwę pacjenta na ekranie.
+  Wcześniejsza, tymczasowa blokada zapisu mogła zostawić podpis „Obliczenie
+  bez zapisanej karty pacjenta” mimo potwierdzenia karty przez sejf.
+- Pomiar rozpoczęty przed założeniem karty może pozostać przy pierwszym zapisie
+  tej samej osoby na Starcie. Przykład na danych fikcyjnych obejmuje ACR dla albuminy
+  45 mg/L i kreatyniny 100 mg/dl. Gdy powrót zwiększył licznik wczytań, wymagane
+  jest potwierdzone odtworzenie tego samego anonimowego formularza w tej samej sesji
+  oraz zgodność próbki z danymi zapisanymi w sejfie. Identyczne wartości u innego
+  pacjenta nie wystarczają. Przyjmując potwierdzenie ze Startu, Klirens sprawdza
+  też pomiary zachowane w innych wzorach i ich jednostki, np. PCR przy aktywnym
+  ACR. Wynik wymaga osobnego polecenia zapisu do Badań.
+- Nie zmieniono wzorów, jednostek, progów, interpretacji, dat badania ani wyników
+  dla tych samych danych. Testy obejmują zmianę pacjenta, utratę potwierdzenia,
+  powrót z Notatnika, korektę wizyty, opóźniony start sesji i przerwany zapis przed F5.
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.

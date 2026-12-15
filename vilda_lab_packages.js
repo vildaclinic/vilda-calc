@@ -1560,6 +1560,7 @@
       }
       function setBusy(busy) {
         state.busy = busy;
+        singleBtn.disabled = busy;
         if (!state.formBuilt) return;
         state.rows.forEach(function (row) {
           parts.inputs[row.id].disabled = busy;
@@ -2138,8 +2139,8 @@
             applyUnits();
           }
         }
-        // Nie przejmuj wpisanych wyników dla kolejnej wizyty. Odświeżenie
-        // uprawnienia jest dozwolone tylko przed edycją lub po wyczyszczeniu.
+        // Nowy cel wolno wybrać tylko na pustym formularzu. Rozpoczęty
+        // pakiet weryfikuje powrót do pierwotnej wizyty w visitCurrent().
         if (!ctx.gate && !state.started && !state.busy && !visitCurrent()) {
           beginPackageVisit(ctx.pid);
           if (!visitCurrent()) ctx.gate = 'preparing';
@@ -2857,6 +2858,7 @@
       }
       // Klawiatura zakładek: strzałki przełączają, Home/End — pierwsza i ostatnia; fokus zostaje na zakładce.
       function tabKey(event) {
+        if (state.busy) return;
         var key = event && event.key, mode;
         if (key === 'ArrowLeft' || key === 'ArrowRight') mode = state.mode === 'package' ? 'single' : 'package';
         else if (key === 'Home') mode = 'single';
@@ -2867,6 +2869,7 @@
         try { (mode === 'package' ? packageBtn : singleBtn).focus(); } catch (_) { /* fokus pomocniczy */ }
       }
       function setMode(mode, focus) {
+        if (state.busy) return;
         var entering = mode === 'package' && state.mode !== 'package';
         state.mode = mode === 'package' ? 'package' : 'single';
         // Wejście w pakiet czyta wyniki pacjenta od nowa — w trybie pojedynczym mógł dojść przypięty wynik.
@@ -2885,6 +2888,7 @@
       // ?tryb=pakiet otwiera zakładkę „Pakiet badań” z pakietem wybranym ostatnio (pokwitowanie Szybkiej
       // ścieżki, decyzja właściciela 2026-12-01); ?badanie=<id> wraca do pojedynczego badania.
       function applyDeepLink(target) {
+        if (state.busy) return;
         var m = model(), wanted, single, packageTab;
         try {
           var search = new URLSearchParams(target.search || '');
@@ -2959,7 +2963,9 @@
         clearReady = true;
       }
 
-      w.VildaLabClearState = Object.freeze({ read: readLabClearState });
+      w.VildaLabClearState = Object.freeze({ read: readLabClearState,
+        isSaving: function () { return !!(state.busy || w.VildaLabPinResult?.isSaving?.()); }
+      });
       return { bind: bind, refresh: refresh, setMode: setMode, state: function () { return state; } };
     }
 

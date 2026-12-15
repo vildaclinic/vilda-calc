@@ -80,6 +80,7 @@ async function savedGuard(session) {
   const historical = new Set(['age', 'ageMonths', 'ageDays', 'sex', 'weight', 'height']);
   const fields = ids.map(id => ({ id, label: id, type: result.controls[id]?.type === 'number' ? 'number' : 'select', historicalContext: historical.has(id) }));
   result.api.ClcrUiWorkflow = { state: { activeFormulaId: 'KM_Cr' }, getCalculationFieldSpec: () => ({ formulaId: 'KM_Cr', fieldIds: ids, fields }) };
+  result.storage.set('vildaCurrentPatientId', patientId);
   const workflow = result.api.ClcrVisitSave; workflow._setPatientId(patientId);
   const model = calculation(result); expect(model.valid).toBe(true);
   const dp = { id: 'KM_Cr', sourceFormulaId: 'KM_Cr', label: 'Kwas moczowy/kreatynina' };

@@ -5941,3 +5941,27 @@ i `current` sprawdzają, czy podsumowanie dotyczy nadal tej samej osoby i wizyty
 Po `npm run podbij-wersje` odtwórz warstwę Karty poleceniem
 `node tools/clinical-audit-auth-delta.mjs --write` i sprawdź pakiet wizyt
 poleceniem `node tools/build-visit-ui-precache.mjs`.
+
+## Powrót do Jednostek lab. i zapis Klirensu (2026-12-15)
+
+Źródłem są publikowane pliki. W `vilda_shell.js` funkcje `Sm_captureLabReturn` i
+`Sm_readyDocumentationBinding` weryfikują powrót. Korzysta z nich `captureLabVisit`
+w `lab_pin_result.js`. Stan zapisu obu zakładek udostępnia `vilda_lab_packages.js`.
+Przed zmianą osoby lub wizyty sprawdzają go `vilda_home_gabinet.js`,
+`vilda_home_encounter.js` i `vilda_unsaved_guard.js`.
+W `clcr_ui_workflow.js` zapis chronią `patientOwnsCalculation` i `runSaveOperation`.
+W `vilda_persistence_adapter.js` funkcje `readSessionDraft`, `ke` i `Ke` odróżniają
+brak szkicu od błędu odczytu przy sprawdzaniu właściciela w Lab i Klirensie.
+W `vilda_data_import_export.js` funkcje `beginAcceptedPatientLoadApply` i
+`runAcceptedPatientLoad` przekazują pomiar po potwierdzeniu wyboru osoby.
+`get-persistence-clcr-reset` pobiera tylko nazwy pól poprzedniego pomiaru.
+Format `vildaClcrSessionV1` pozostaje bez zmian.
+`currentMainRestoreFormBasis` pomija czas utworzenia kopii `clcr.savedAtISO`
+przy porównywaniu kolejnych odczytów formularza. Zapisany szkic nadal sprawdzamy
+w całości.
+Przy pierwszym zapisie po odtworzeniu anonimowego formularza funkcja
+`rememberAcceptedMainRestoreCarry` zachowuje w pamięci numer wczytania i kontekst
+powłoki. W Klirensie `acceptSiblingPatientSave` sprawdza te dane i porównuje
+próbkę z potwierdzeniem zapisu zwróconym przez `getCommittedSaveWitness`.
+Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
