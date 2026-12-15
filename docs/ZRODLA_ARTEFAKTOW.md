@@ -6010,6 +6010,20 @@ strony skrót jest dostępny w zaszyfrowanej intencji `open-encounter` z `vilda_
 `vilda_data_import_export.js` i `vilda_shell.js` rozdzielają zgodę na zapis
 od odbioru jego potwierdzenia. Korekta GH przechodzi przez `vilda_gh_punkty_karta.js`.
 
+## Terminarz i ochrona serii (2026-12-16)
+
+Po warstwie `tools/visit-commit-vault-delta.mjs` narzędzie `tools/calendar-note-vault-delta.mjs`
+włącza `tools/calendar-note-vault-mutation.fragment.txt` do `vilda_vault.js`. Opcja
+`--write` odtwarza tę warstwę. Po zmianie sprawdź ją przez
+`node tools/calendar-note-vault-delta.mjs` oraz `node tools/visit-commit-vault-delta.mjs`.
+Zweryfikuj skróty w `runtime/clinical-workspace-v1/manifest.json` przez
+`node tools/check_clinical_workspace_boundary.mjs`.
+
+W `vilda_terminarz.js` funkcja `TzReadSeries` sprawdza całą serię przed filtrowaniem,
+a `TzWriteSeries` zachowuje plan ponowienia w otwartym formularzu. Testy obejmują
+`tests/unit/vault-terminarz-serie.test.mjs`, `tests/e2e/terminarz-transakcje.spec.mjs`
+i `tests/e2e/terminarz-seria-mieszana.spec.mjs`.
+
 ## Właściciel epikryzy (2026-12-16)
 
 Zmiana bezpośrednio w pliku wykonawczym `vilda_epicrisis_ui.js`. Przy odtwarzaniu

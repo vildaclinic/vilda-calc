@@ -253,8 +253,8 @@ test.describe('G14b — równoległa edycja tej samej notatki', () => {
 
 // E3-PR0b2b (P-NOTATKA-POZNIEJSZA): zmiana, która dociera scaleniem pod otwarty arkusz. Dotknięcie techniczne
 // (ratunek D-21 albo import karty na innym urządzeniu: ta sama treść, nowa chwila zapisu, chwila treści zachowana)
-// nie jest widoczną zmianą — bez banera i bez okna wyboru. Inna karta pacjenta, inna treść albo „wykonane” z innego
-// urządzenia — baner i okno wyboru jak dotąd.
+// nie jest widoczną zmianą — bez banera i bez okna wyboru. Zmiana treści lub „wykonane” na tej samej
+// karcie daje wybór wersji. Przeniesienie wpisu do innej kartoteki wyklucza nadpisanie z poprzedniej.
 const BANER = 'Ta notatka zmieniła się na innym urządzeniu.';
 const KONFLIKT = 'Nowsza wersja tej notatki jest już w sejfie.';
 const zmianaScaleniem = (page, noteId, zmiana) => page.evaluate(async (d) => {
@@ -263,7 +263,10 @@ const zmianaScaleniem = (page, noteId, zmiana) => page.evaluate(async (d) => {
   const n = ladunek.patientNotes.find((x) => x.id === d.noteId);
   const u = new Date(Math.max(Date.parse(n.updatedAtISO) + 1000, Date.now())).toISOString();
   if (d.zmiana.rodzaj === 'dotkniecie') { n.contentAtISO = n.updatedAtISO; n.contentForISO = u; }
-  if (d.zmiana.rodzaj === 'karta') n.patientId = d.zmiana.patientId;
+  if (d.zmiana.rodzaj === 'karta') {
+    n.patientId = d.zmiana.patientId;
+    n.body = d.zmiana.body;
+  }
   if (d.zmiana.rodzaj === 'tresc') n.body = d.zmiana.body;
   if (d.zmiana.rodzaj === 'wykonane') n.completedAtISO = u;
   n.updatedAtISO = u;
@@ -289,19 +292,32 @@ test.describe('E3-PR0b2b — zmiana z innego urządzenia pod otwartym arkuszem',
     expect((await notatki(page, patientId))[0].body).toBe('Moja wersja z tego urządzenia.');
   });
 
-  test('inna karta pacjenta z innego urządzenia: baner i okno wyboru, notatka zostaje na nowej karcie', async ({ page }) => {
-    await otworzZKontem(page);
-    const patientId = await zalozPacjenta(page);
-    const druga = await page.evaluate(async () => (await window.VildaVault.savePatient({ name: 'Fikcyjna Druga', user: { lastName: 'Fikcyjna', firstName: 'Druga', sex: 'F', age: 6, height: 115, weight: 20 } }, { dedup: false })).patientId);
-    const { noteId } = await otworzIstniejaca(page, patientId);
-    await tresc(page).fill('Moja wersja z tego urządzenia.');
-    const po = await zmianaScaleniem(page, noteId, { rodzaj: 'karta', patientId: druga });
-    expect(po.patientId, 'scalenie przyjęło nową kartę').toBe(druga);
-    await expect(page.getByText(BANER), 'zmiana karty jest widoczna dla lekarza').toBeVisible();
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
-    await expect(page.getByText(KONFLIKT)).toBeVisible();
-    expect((await page.evaluate((id) => window.VildaVault.getPatientNote(id), noteId)).patientId, 'karta nie wraca po cichu').toBe(druga);
-  });
+  for (const [wariant, body] of [
+    ['tylko zmiana karty', 'Treść pierwotna.'],
+    ['zmiana karty i treści', 'Odrębna treść na drugiej karcie.'],
+  ]) {
+    test('inna karta pacjenta z innego urządzenia (' + wariant + ') — baner i odmowa nadpisania', async ({ page }) => {
+      await otworzZKontem(page);
+      const patientId = await zalozPacjenta(page);
+      const druga = await page.evaluate(async () => (await window.VildaVault.savePatient({ name: 'Fikcyjna Druga', user: { lastName: 'Fikcyjna', firstName: 'Druga', sex: 'F', age: 6, height: 115, weight: 20 } }, { dedup: false })).patientId);
+      const { noteId } = await otworzIstniejaca(page, patientId);
+      await tresc(page).fill('Moja wersja z tego urządzenia.');
+      const po = await zmianaScaleniem(page, noteId, { rodzaj: 'karta', patientId: druga, body });
+      expect(po.patientId, 'scalenie przyjęło nową kartę').toBe(druga);
+      expect(po.body).toBe(body);
+      const odczyt = () => page.evaluate(id => window.VildaVault.getPatientNote(id), noteId);
+      const wpisNaDrugiejKarcie = await odczyt();
+      await expect(page.getByText(BANER), 'zmiana karty jest widoczna dla lekarza').toBeVisible();
+      await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+      await expect(page.getByText(/Ten wpis należy do innej osoby/)).toBeVisible();
+      await expect(page.getByText(KONFLIKT)).toHaveCount(0);
+      await expect(page.getByRole('button', { name: 'Nadpisz moją wersją' })).toHaveCount(0);
+      if (body !== 'Treść pierwotna.') await expect(page.getByText(body, { exact: false })).toHaveCount(0);
+      await expect(tresc(page)).toHaveValue('Moja wersja z tego urządzenia.');
+      expect(await odczyt(), 'cały wpis, w tym aktualna karta i wersja, pozostaje bez zmian').toEqual(wpisNaDrugiejKarcie);
+      expect(await notatki(page, patientId)).toHaveLength(0);
+    });
+  }
 
   test('„wykonane” z innego urządzenia: baner i okno wyboru, „Nadpisz moją wersją” zapisuje mój tekst i zostawia „wykonane”', async ({ page }) => {
     await otworzZKontem(page);

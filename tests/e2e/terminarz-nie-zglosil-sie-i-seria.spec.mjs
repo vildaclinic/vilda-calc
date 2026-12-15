@@ -105,6 +105,7 @@ const wszystkieNotatki = (page) =>
   page.evaluate(async () =>
     (await window.VildaVault.listAllPatientNotes()).map((n) => ({
       id: n.id,
+      patientId: n.patientId,
       title: n.title,
       category: n.category,
       dueDateISO: n.dueDateISO || null,
@@ -208,7 +209,8 @@ test('„Nie zgłosił się” jest dostępne dla leczenia, badania i obserwacji
 
 test('Serię podań leku da się przedłużyć z modala edycji wpisu serii', async ({ page }) => {
   const { D, D1, dialogi } = await otworzTerminarz(page);
-  await zapiszPacjenta(page, 'Seria Sebastian');
+  const pacjent = await zapiszPacjenta(page, 'Seria Sebastian');
+  const innaKarta = await zapiszPacjenta(page, 'Fikcyjna Beata');
 
   // Seria: co 7 dni przez 3 miesiące od poniedziałku D1 (bez kolizji z weekendem).
   await klik(page, '#tzAddBtn');
@@ -274,6 +276,16 @@ test('Serię podań leku da się przedłużyć z modala edycji wpisu serii', asy
   await expect(page.locator('#tzNtSave')).toHaveText(/przedłuż serię/i);
   await klik(page, '#tzNtSave');
   await page.locator('#tzRxDlg #tzRxSave').waitFor({ state: 'attached' });
+  // Po zmianie karty decyzja o powrocie do serii musi być dostępna dla użytkownika.
+  await page.evaluate(id => {
+    sessionStorage.setItem('vildaCurrentPatientId', id);
+    document.dispatchEvent(new CustomEvent('vilda:patient-context-changed'));
+  }, innaKarta);
+  const wznowienie = page.locator('#tzNewTermOverlay [role="alertdialog"]');
+  await expect(wznowienie).toContainText('Sebastian');
+  await expect(page.locator('#tzRxDlg')).toBeHidden();
+  await wznowienie.getByRole('button', { name: 'Wznów' }).click({ timeout: 5000 });
+  await expect(page.locator('#tzRxDlg #tzRxSave')).toBeVisible();
   await klik(page, '#tzRxDlg #tzRxSave');
   await expect(page.locator('#tzRxDlg')).toHaveCount(0);
   await expect
@@ -281,6 +293,7 @@ test('Serię podań leku da się przedłużyć z modala edycji wpisu serii', asy
     .toBeGreaterThan(przed.length + 5);
 
   const po = (await wszystkieNotatki(page)).filter((n) => n.category === 'treatment');
+  expect(po.every(n => n.patientId === pacjent)).toBe(true);
   expect(po.every((n) => n.seriesId === seriesId), 'nowe wpisy w tej samej serii').toBe(true);
   const datyPo = po.map((n) => d10(n.dueDateISO)).sort();
   expect(new Set(datyPo).size, 'bez duplikatów dat').toBe(datyPo.length);
