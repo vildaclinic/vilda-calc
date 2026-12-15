@@ -973,7 +973,18 @@ describe('E3-PR0b2b — zapis zmieniający jedno pole (poza oznaczeniem) jest zm
     krok(5000);
     const a0 = await s.A.vault.getPatientNote(s.id);
     const extra = zmiana === 'karta' ? { patientId: Q } : zmiana;
-    await s.A.vault.savePatientNote({ patientId: s.patientId, id: s.id, title: a0.title, body: a0.body, category: a0.category, ...extra });
+    const edycja = { patientId: s.patientId, id: s.id, title: a0.title, body: a0.body, category: a0.category, ...extra };
+    if (zmiana === 'karta') {
+      // Zwykła edycja nie przenosi wpisu. Regułę zbieżności nadal sprawdzamy dla
+      // historycznej zmiany samej karty w danych odebranych przez synchronizację.
+      await expect(s.A.vault.savePatientNote(edycja)).rejects.toMatchObject({ code: 'NOTE_OWNER_MISMATCH' });
+      expect(await s.A.vault.getPatientNote(s.id)).toEqual(a0);
+      const zapis = iso(teraz);
+      await wyslij(s.A, s.A, przerobNotatke(s.id, n => ({
+        ...n, patientId: Q, updatedAtISO: zapis, rev: n.rev + 1,
+      })));
+      expect(await s.A.vault.getPatientNote(s.id)).toMatchObject({ patientId: Q, updatedAtISO: zapis, body: a0.body });
+    } else await s.A.vault.savePatientNote(edycja);
     krok(); await wymiana(s); await wymiana(s);
     const [a, b] = [await s.A.vault.getPatientNote(s.id), await s.B.vault.getPatientNote(s.id)];
     expect([a.body, b.body], 'treść z wersji A (zmiana A późniejsza)').toEqual(['Fikcyjna treść bazowa.', 'Fikcyjna treść bazowa.']);
