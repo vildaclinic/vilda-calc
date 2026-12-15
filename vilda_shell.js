@@ -452,6 +452,14 @@ function Sc_token(){return Sc_sync(false,null)}
 function Sc_watch(entry,doc){
   function observe(){if(entry===l[c]&&entry.frame.contentDocument===doc)Sc_sync(false,entry)}
   function reset(){if(entry===l[c]&&entry.frame.contentDocument===doc)Sc_sync(true,null)}
+  // The shared counter may repeat or be overwritten before storage fires.
+  // Revoke the old menu ticket synchronously, including a same-patient reload.
+  doc.addEventListener("vilda:explicit-form-load",function(event){
+    if(entry.frame.contentDocument!==doc)return;
+    Sp_loadStamp=null;
+    const notice=a.VildaPersistence?.sessionLoadNotice?.(event.detail);
+    if(notice&&!notice.foreign)Sp_loadStamp={tab:notice.tab,counter:notice.counter};
+  });
   ["vilda:patient-loaded","vilda:home-encounter-changed","vilda:main-session-restored",
    "vilda:session-changed","vilda:auth-boot-settled"].forEach(function(type){doc.addEventListener(type,observe)});
   doc.addEventListener("vilda:user-state-cleared",reset);
@@ -679,7 +687,12 @@ function Dpd_open(button){
   Dpd_mirror();
   if(!owner||state.disabled||state.busy){Dpd_tip(opener,state.reason||"Dokumenty pacjenta są teraz niedostępne.");return}
   var api=owner.win.VildaPatientDocuments;if(!api||typeof api.open!=="function")return;
-  var isCurrent=function(){return Dpd_current(owner)};
+  const patient=Ss_patientId(),host=patient&&Sp_account(a),source=patient&&Sp_account(owner.win);
+  var isCurrent=function(){
+    return Dpd_current(owner)&&patient===Ss_patientId()&&(!patient||
+      host&&host.userId===source?.userId&&Sp_sameAccount(a,host)&&Sp_sameAccount(owner.win,source));
+  };
+  if(!isCurrent()){Dpd_tip(opener,"Sprawdź otwartą kartę pacjenta i spróbuj ponownie.");return}
   try{Promise.resolve(api.open({opener:opener,hostDocument:o,isCurrent:isCurrent})).catch(function(){
     if(isCurrent())Dpd_tip(opener,"Nie udało się otworzyć dokumentów pacjenta. Spróbuj ponownie.");
   }).finally(Dpd_mirror)}catch{if(isCurrent())Dpd_tip(opener,"Nie udało się otworzyć dokumentów pacjenta. Spróbuj ponownie.")}
@@ -700,7 +713,31 @@ function Dpd_invalidate(){
    its PID is unchanged. Ordinary session restoration does not advance that
    shared load sequence, so it can finish without painting "Brak danych". */
 var Sp_view=null,Sp_navigation=0,Sp_boundary=0;
-function Sp_loadSequence(){try{return a.localStorage.getItem("vilda:sharedLoadSeq")||""}catch{return null}}
+// The notification is origin-wide, but only the publishing tab loaded a
+// different form. Keep this tab's generation in RAM. A queued own event still
+// counts if another tab has already replaced the shared notification.
+var Sp_loadStamp=null;
+function Sp_loadSequence(event){
+  try{
+    if(event&&event.storageArea!==a.localStorage){Sp_loadStamp=null;return null}
+    const raw=event?event.newValue:a.localStorage.getItem("vilda:sharedLoadSeq");
+    const notice=a.VildaPersistence?.sessionLoadNotice?.(raw);
+    // Older runtimes and standalone iOS can share the actual working data.
+    if(!notice){
+      if(a.VildaPersistence?.sessionLoadNotice?.()){Sp_loadStamp=null;return null}
+      if(!Sp_loadStamp||Sp_loadStamp.raw!==raw)Sp_loadStamp={raw};
+      return Sp_loadStamp;
+    }
+    const {tab,counter,foreign}=notice;
+    if(Sp_loadStamp?.tab!==tab||(!counter&&(event||Sp_loadStamp.counter)))Sp_loadStamp={tab,counter:0};
+    if(!foreign&&(counter>Sp_loadStamp.counter||(!event&&counter!==Sp_loadStamp.counter)))Sp_loadStamp={tab,counter};
+    return Sp_loadStamp;
+  }catch{Sp_loadStamp=null;return null}
+}
+a.addEventListener?.("storage",function(event){
+  if(event.key==="vilda:sharedLoadSeq")Sp_loadSequence(event);
+  else if(!event.key||(event.key==="vildaTabIdV1"&&event.newValue!==Sp_loadStamp?.tab))Sp_loadStamp=null;
+});
 function Sp_sessionUnavailable(win){
   var auth=win.VildaAuthUI,session=win.VildaSession;
   return win.VildaGuestMode===true||auth&&typeof auth.isGuestMode==="function"&&auth.isGuestMode()||

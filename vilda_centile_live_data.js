@@ -9,6 +9,7 @@
   var d = w.document;
   var generation = 0;
   var token = null;
+  var loadOwner = null;
   var saveRefresh = null;
   var recordRequest = null;
   var timelineRequest = null;
@@ -332,7 +333,7 @@
 
   function invalidate(reason, identityChanged, refreshHistory) {
     if (identityChanged) {
-      generation += 1; token = null; saveRefresh = null;
+      generation += 1; token = null; loadOwner = null; saveRefresh = null;
       measurementEdit = null; measurementCommit = null; lastSnapshot = null;
     }
     if (identityChanged || refreshHistory) {
@@ -377,6 +378,26 @@
     updateHookRegistered = !!(registration && registration.ok);
   }
 
+  // Keep the account session private. The public chart token must never
+  // contain the vault or the credentials used to check its session.
+  function captureLoadOwner() {
+    try {
+      const tab = w.VildaPersistence?.sessionLoadNotice?.()?.tab;
+      const vault = w.VildaVault;
+      return tab && vault?.isUnlocked() ? { tab, vault, key: vault.captureSyncOperationSession() } : null;
+    } catch (_) { return null; }
+  }
+
+  function unrelatedLoad(event) {
+    try {
+      if (!loadOwner || loadOwner.vault !== w.VildaVault || !event.storageArea || event.storageArea !== w.localStorage) return false;
+      const notice = w.VildaPersistence?.sessionLoadNotice?.(event.newValue);
+      if (!notice?.foreign || notice.tab !== loadOwner.tab || !isCurrent(token)) return false;
+      loadOwner.vault.assertSyncOperationSession(loadOwner.key);
+      return true;
+    } catch (_) { return false; }
+  }
+
   function currentToken(options) {
     bindVault();
     bindUpdateHook();
@@ -391,6 +412,7 @@
       measurementEdit = null;
       measurementCommit = null;
       lastSnapshot = null;
+      loadOwner = captureLoadOwner();
       token = Object.freeze({ patientId: current.patientId, route: current.route,
         applySequence: current.applySequence, generation: generation, mode: current.mode, kind: current.kind, ownerKey: current.ownerKey,
         population: current.population });
@@ -756,8 +778,10 @@
   listen(w, 'pagehide', function () { invalidate('pagehide', true); });
   listen(w, 'pageshow', function () { invalidate('pageshow', false); });
   listen(w, 'storage', function (event) {
+    // Resetting an edit would publish a partially typed measurement before blur.
+    if (event?.key === 'vilda:sharedLoadSeq' && unrelatedLoad(event)) return;
     if (!event || event.key == null || event.key === 'vildaCurrentPatientId'
-      || event.key === 'vildaLoadChoiceV1' || event.key === 'vilda:sharedLoadSeq') invalidate('storage', true);
+      || event.key === 'vildaLoadChoiceV1' || event.key === 'vildaTabIdV1' || event.key === 'vilda:sharedLoadSeq') invalidate('storage', true);
   });
   try {
     if (w.frameElement && typeof w.MutationObserver === 'function') {

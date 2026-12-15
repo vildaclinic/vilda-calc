@@ -38680,6 +38680,23 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   dla tych samych danych. Testy obejmują zmianę pacjenta, utratę potwierdzenia,
   powrót z Notatnika, korektę wizyty, opóźniony start sesji i przerwany zapis przed F5.
 
+### Dwie karty przeglądarki (15.12.2026)
+
+- Powłoka rozróżnia wczytanie w swojej karcie od powiadomienia z innej karty
+  z osobną sesją. Przykład na danych fikcyjnych obejmuje zmianę wzrostu A na 162 cm,
+  przejście do Terminarza oraz otwarcie B w drugim oknie. „Zapisz zmiany” aktualizuje
+  pierwotną wizytę A jeden raz. „Wróć do wizyty” prowadzi do A. Dane B zostają bez zmian.
+- Otwarcie B pozostawia w pierwszym oknie opis A, również podczas wczytywania
+  Dokumentów i przygotowywania PDF. Zmiana konta, pacjenta lub wizyty w tym samym oknie
+  blokuje użycie poprzedniego podglądu. Przy współdzielonych danych roboczych lub
+  niepewnym źródle powiadomienia aplikacja nadal unieważnia poprzednią operację.
+- Na siatce centylowej wczytanie w drugim oknie nie zatwierdza częściowo wpisanego
+  wzrostu. Przy wpisywaniu 189 cm po cyfrach „18” wykres zachowuje poprzedni pomiar
+  do opuszczenia pola lub użycia Enter. Wzory, normy, jednostki, interpretacje
+  i wyniki dla tych samych zatwierdzonych danych pozostają bez zmian.
+- Próby na dwóch kartach wykonuje `powloka-dwie-karty.spec.mjs`. Testy jednostkowe
+  obejmują także zmianę sesji, opóźnione zdarzenia, awarię pamięci i zgubiony sygnał.
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.

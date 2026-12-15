@@ -1,10 +1,12 @@
 import fs from 'node:fs';
 import vm from 'node:vm';
 import { describe, expect, it, vi } from 'vitest';
+import { funkcjaZ } from '../support/silnik-bmi.mjs';
 
 const shell = fs.readFileSync(new URL('../../vilda_shell.js', import.meta.url), 'utf8');
 const chrome = fs.readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
-const shellBlock = shell.slice(shell.indexOf('/* P-DOKUMENTY-PACJENTA:'), shell.indexOf('function ft(){'))
+const shellBlock = funkcjaZ(shell, 'Ss_patientId') + '\n'
+  + shell.slice(shell.indexOf('/* P-DOKUMENTY-PACJENTA:'), shell.indexOf('function ft(){'))
   + shell.slice(shell.indexOf('function Gp_w('), shell.indexOf('function Gp_s('))
   + shell.slice(shell.indexOf('function Sn_hasHomeNavigation()'), shell.indexOf('var Sn_homeDirectory='));
 const chromeBlock = chrome.slice(chrome.indexOf('/* P-DOKUMENTY-PACJENTA:'), chrome.indexOf('function Bt(){'));
@@ -63,6 +65,28 @@ function environment() {
 }
 
 describe('Dokumenty pacjenta: rzeczywisty most powłoki', () => {
+  it('wiąże otwarcie karty z kontem w ramce i sesją powłoki', () => {
+    const h = environment();
+    const vault = (userId, key = 1) => ({
+      isUnlocked: () => true, getCurrentUser: () => ({ userId }),
+      captureSyncOperationSession: () => key,
+      assertSyncOperationSession: token => { if (token !== key) throw Error('stale'); },
+      renew: () => { key++; },
+    });
+    h.win.sessionStorage = { getItem: () => 'fictional-patient' };
+    h.win.VildaVault = vault('fictional-user');
+    const source = h.start.frame.contentWindow;
+    source.VildaVault = vault('fictional-other');
+    h.ctx.dt(); h.buttons[docsId].click();
+    expect(h.start.api.open).not.toHaveBeenCalled();
+    source.VildaVault = vault('fictional-user');
+    h.buttons[docsId].click();
+    const { isCurrent } = h.start.api.open.mock.calls[0][0];
+    expect(isCurrent()).toBe(true);
+    h.win.VildaVault.renew();
+    expect(isCurrent()).toBe(false);
+  });
+
   it('wywołuje kontroler aktywnego DocPro z powłoką i przyciskiem źródłowym', () => {
     const h = environment(); h.ctx.c = 'docpro'; h.start.frame.hidden = true;
     h.ctx.dt(); h.buttons[docsId].click();

@@ -3,6 +3,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { installUiIntentFixture } from '../fixtures/ui-intent-unit-fixture.mjs';
+import { tabPersistence } from '../support/tab-load-notice.mjs';
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '../..');
 const source = name => fs.readFileSync(path.join(root, name), 'utf8');
@@ -253,7 +254,12 @@ describe('native pending navigation retains the destination read operation', () 
 
   it.each(['persistence', 'session-fallback'])('ignores foreign-tab load notifications using the existing %s tab identity', async identity => {
     const h = environment(), initial = deferred();
-    if (identity === 'persistence') h.window.VildaPersistence.getTabId = () => 'fictional-tab-a';
+    const adapter = tabPersistence(h.sessionStorage);
+    h.window.VildaPersistence.sessionLoadNotice = adapter.sessionLoadNotice;
+    if (identity === 'persistence') h.window.VildaPersistence.getTabId = () => {
+      h.sessionStorage.setItem('vildaTabIdV1', 'fictional-tab-a');
+      return adapter.getTabId();
+    };
     else h.sessionStorage.setItem('vildaTabIdV1', 'fictional-tab-a');
     h.window.localStorage.setItem('vilda:sharedLoadSeq', 'fictional-tab-a:1');
     const raw = await h.intent(OTHER_PID);
@@ -273,6 +279,8 @@ describe('native pending navigation retains the destination read operation', () 
     ['foreign then same then foreign', ['fictional-tab-b:2', 'fictional-tab-a:3', 'fictional-tab-b:4']],
   ])('remembers same-tab supersession even after another tab overwrites the shared marker: %s', async (_label, markers) => {
     const h = environment(), initial = deferred();
+    h.sessionStorage.setItem('vildaTabIdV1', 'fictional-tab-a');
+    h.window.VildaPersistence.sessionLoadNotice = tabPersistence(h.sessionStorage).sessionLoadNotice;
     h.window.VildaPersistence.getTabId = () => 'fictional-tab-a';
     h.window.localStorage.setItem('vilda:sharedLoadSeq', 'fictional-tab-a:1');
     const raw = await h.intent(OTHER_PID);
@@ -293,8 +301,14 @@ describe('native pending navigation retains the destination read operation', () 
     ['legacy marker', 'fictional-tab-a', '2'],
     ['unattributed marker', 'fictional-tab-a', ':2'],
     ['malformed foreign marker', 'fictional-tab-a', 'fictional-tab-b:unknown'],
-  ])('keeps conservative cancellation for %s without a storage notification', async (_label, tab, marker) => {
+    ['extra separator', 'fictional-tab-a', 'fictional-tab-a::1'],
+    ['zero counter', 'fictional-tab-a', 'fictional-tab-b:0'],
+    ['unsafe counter', 'fictional-tab-a', 'fictional-tab-b:9007199254740992'],
+    ['shared working data', 'fictional-tab-a', 'fictional-tab-b:2', 'local'],
+  ])('keeps conservative cancellation for %s without a storage notification', async (_label, tab, marker, storage = 'session') => {
     const h = environment(), initial = deferred();
+    if (tab) h.sessionStorage.setItem('vildaTabIdV1', tab);
+    h.window.VildaPersistence.sessionLoadNotice = tabPersistence(h.sessionStorage, storage === 'local').sessionLoadNotice;
     h.window.localStorage.setItem('vilda:sharedLoadSeq', 'fictional-tab-a:1');
     await h.intent(OTHER_PID);
     h.window.VildaPersistence.getTabId = () => tab;
