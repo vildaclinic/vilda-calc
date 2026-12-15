@@ -29,6 +29,8 @@ W formularzu Klirensu odtworzenie tej samej wizyty zachowuje zapisaną datę pom
 
 Przy wznowieniu edycji Gabinet sprawdza pacjenta, wizytę, wersję i skrót treści zapisu w sejfie. Sprawdza też, czy kopia formularza należy do tej wersji. Identyfikator `draftId` jest w szyfrowanej sesji edycji. Pole `_vildaVisitDraft` w kopii przeglądarki zawiera losowe identyfikatory wersji i konkretnej kopii. Przy potwierdzeniu zapisu zmienia się identyfikator wersji. Jeżeli formularz przekazano już narzędziu, potwierdzenie może objąć dokładnie tę kopię. Znaczniki pozostają poza zapisem wizyty.
 
+Po odświeżeniu w Jednostkach lab. pierwszy zapis wizyty może potwierdzić dokładnie tę kopię, którą odtworzył ukryty formularz. Gdy wynik badania lub dokument wymaga najpierw zapisania wizyty, moduł czeka na zakończenie próby zabezpieczenia sesji edycji. Przed dopisaniem wyniku lub dokumentu ponownie sprawdza właściciela i potwierdzoną wersję wizyty.
+
 Gdy w kopii i w sejfie widnieją różne wersje albo brakuje potwierdzenia po aktualizacji aplikacji, szkic pozostaje do porównania. Gabinet pokazuje różniące się wartości masy i wzrostu, jeśli są dostępne po obu stronach w tej samej wizycie. Przed ponowną edycją sprawdź pozostałe zmiany w formularzu i otwórz aktualną wizytę z historii. Ponowne otwarcie wczyta dane z sejfu.
 
 ## Dawne dane

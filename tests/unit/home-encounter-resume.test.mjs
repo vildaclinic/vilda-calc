@@ -41,7 +41,8 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
       getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile } }) },
     VildaUiIntents: { clear: vi.fn(), prepare: async () => {}, peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
     VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { ID:'notice', pokaz: notice, schowaj:hide },
-    VildaDataImportExport: { getRestoredVisitReference: () => form },
+    VildaDataImportExport: { getRestoredVisitReference: () => form,
+      restoredLabVisitDraft: () => () => ({visit:form.visit, user:form.user}) },
     VildaDobAge: { refresh() { refreshedAges.push(win.VildaHomeEncounter.state(selected).visitId); } },
     VildaVisitContext: { capture: () => visit }, VildaHomeVisitComparisonModel: {
       measurementDate: () => null, clinicalDate: () => visit.clinicalDateISO } };
@@ -55,7 +56,7 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   await listeners.get('vilda:main-session-restored')();
   if (reviewDate) await listeners.get('vilda:initial-main-session-restore-settled')({ type: 'vilda:initial-main-session-restore-settled' });
   return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
-    encounter: win.VildaHomeEncounter, form, notice, hide, listeners, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
+    win, encounter: win.VildaHomeEncounter, form, notice, hide, listeners, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
     revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
     sourceVersion: () => win.VildaHomeEncounter.sourceVersion({ visit }), discardExact, refreshedAges, session };
 }
@@ -256,5 +257,67 @@ describe('Rozbieżność dat po przeładowaniu przez stary baner', () => {
     const result = await resume(edit, { reviewDate: true, rows: [saved], ...options });
     expect(result.notice).not.toHaveBeenCalled();
     expect(result.form.visit.clinicalDateISO).toBe('2026-11-29');
+  });
+});
+
+describe('first visit recorded by a dependent document', () => {
+  const marker = {base:draftId, copy:'8'.repeat(32)};
+  const {patientId, visitId} = draft;
+  const snapshotId = 'recorded-in-lab';
+
+  async function pendingSubmission(lab) {
+    const {win, encounter:api, form, session} = await resume(draft, {marker});
+    const binding = api.captureDocumentationBinding(patientId, {lab});
+    const payload = {visit:form.visit, user:form.user};
+    let resumeEncryption, started;
+    const pending = new Promise(resolve => { resumeEncryption = resolve; });
+    const writing = new Promise(resolve => { started = resolve; });
+    win.VildaSaveStatusIndicator = {getCurrentDecision: () => ({})};
+    win.VildaUiIntents.prepare = vi.fn(async () => {}).mockImplementationOnce(async (_kind, intent) => {
+      started(intent);
+      await pending;
+    });
+    win.VildaDataImportExport.saveUserDataWithReceipt = async options => {
+      api.captureReceipt(patientId, visitId, !lab);
+      api.saved(patientId, snapshotId, visitId, 0, lab ? options.collectUserData() : payload);
+      return {saved:true, referenceVerified:true, patientId, snapshotId};
+    };
+    const accepted = vi.fn();
+    const result = binding.ensureRecorded().then(ok => { accepted(ok); return ok; });
+    const intent = await writing;
+    await new Promise(resolve => { setImmediate(resolve); });
+    expect(accepted).not.toHaveBeenCalled();
+    return {api, form, payload, session, result, intent, resumeEncryption};
+  }
+
+  it('only carries the accepted Lab copy through the first receipt and a second reload', async () => {
+    const {api, form, payload, result, intent, resumeEncryption} = await pendingSubmission(true);
+    resumeEncryption();
+    expect(await result).toBe(true);
+    expect(intent).toMatchObject({snapshotId, revision:0, draftId:marker.copy});
+    expect(api.acceptsSessionDraft(form)).toBe(true);
+    const rows = [original, {patientId, visitId, snapshotId, rev:0, payload}];
+    const current = await resume(intent, {rows, marker});
+    expect(current.state).toMatchObject({mode:'new', snapshotId, revision:0});
+    expect(current.canSave).toBe(true);
+    const older = await resume(intent, {rows, marker:{base:draftId, copy:'9'.repeat(32)}});
+    expect(older.canSave).toBe(false);
+  });
+
+  it.each([{base:draftId}, {base:draftId, copy:'bad'}, {base:draftId, copy:draftId},
+    {base:'4'.repeat(32), copy:draftId}])('cannot promote an invalid or already used copy %#', async candidate => {
+    const {encounter:api, form} = await resume(draft, {marker:candidate});
+    api.saved(patientId, snapshotId, visitId, 0, form);
+    expect(api.acceptsSessionDraft(form)).toBe(false);
+  });
+
+  it.each(['patient', 'revision'])('rejects a document after a change of %s during encryption', async reason => {
+    const {api, session, payload, result, intent, resumeEncryption} = await pendingSubmission(false);
+    // A native submission is live and cannot adopt the earlier Lab copy.
+    expect([marker.base, marker.copy]).not.toContain(intent.draftId);
+    if (reason === 'patient') session.set('vildaCurrentPatientId', 'B');
+    else api.saved(patientId, snapshotId, visitId, 1, payload);
+    resumeEncryption();
+    expect(await result).toBe(false);
   });
 });

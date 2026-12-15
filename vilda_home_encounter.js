@@ -230,7 +230,13 @@
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
         savedAtISO: basis?.savedAtISO || null, patientName: [form.user?.firstName, form.user?.lastName].filter(Boolean).join(' ')});
-      if (!editing && !target) working.labDraft = w.VildaDataImportExport?.restoredLabVisitDraft?.(pid, value.visitId);
+      if (!editing && !target) {
+        working.labDraft = w.VildaDataImportExport?.restoredLabVisitDraft?.(pid, value.visitId);
+        // After F5 in Lab, hidden Start cannot publish a fresh draft. Its first
+        // receipt may acknowledge only the exact copy accepted by this reader.
+        if (typeof working.labDraft === 'function' && base === value.draftId &&
+            typeof copy === 'string' && copy !== base && /^[a-f0-9]{32}$/.test(copy)) working.nextDraftId = copy;
+      }
       if (editing) {
         w.sessionStorage.setItem(historicalFlag, '1');
         // Startup can calculate today's age while the encrypted edit is still being opened.
@@ -942,11 +948,15 @@
       if (!draft) return false;
       options = {collectUserData: draft, documentSubmissionCurrent: () => canRecord() && scope.labDraft === draft};
     }
-    const promise = Promise.resolve().then(() => canRecord() && source.VildaDataImportExport.saveUserDataWithReceipt(options)).then(receipt => {
+    const promise = Promise.resolve().then(() => canRecord() && source.VildaDataImportExport.saveUserDataWithReceipt(options)).then(async receipt => {
       if (!canRecord() || !verified(scope, receipt)) return false;
       scope.lastReceipt = receipt;
       scope.lastSubmission = labCurrent ? null : submitted.scope;
-      return true;
+      // Do not release the dependent document while F5 would still see the
+      // previous encrypted intent. Recheck the exact receipt after encryption.
+      const currentVersion = captureReceipt(patientId, visitId);
+      await scope.pendingIntent;
+      return canRecord() && currentVersion() && verified(scope, receipt);
     }).catch(() => false);
     const operation = {scope, promise};
     recording = operation;
