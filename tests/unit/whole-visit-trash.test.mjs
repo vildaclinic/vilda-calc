@@ -121,7 +121,7 @@ describe('whole-visit trash in the encrypted vault', () => {
     expect(recovered.sourceSnapshotIds.sort()).toEqual([first.snapshotId, second.snapshotId].sort());
   });
 
-  it('keeps the last patient chart searchable, makes a distinct new visit and can still restore the first one', async () => {
+  it.each(['classic','office'])('keeps the last patient chart searchable, makes a distinct new visit and can still restore the first one (%s)', async mode => {
     const { v } = await urzadzenie(), visit = appointment(firstDay);
     const first = await save(v, visit, null, 69), pid = first.patientId;
     await save(v, visit, pid, 68);
@@ -149,7 +149,18 @@ describe('whole-visit trash in the encrypted vault', () => {
     await checkDirectory(0);
 
     const next = appointment(laterDay);
-    await save(v, next, pid, 61);
+    if (mode === 'office') {
+      const {snapshotId,rev,updatedAtISO} = latest;
+      const draft = {name:latest.payload.name, user:{...latest.payload.user,weight:61},visit:{...next,patientId:pid}};
+      const options = {patientId:pid,dedup:false,
+        firstVisit:{patientId:pid,visitId:next.visitId,isCurrent:() => true},
+        zrodloWizyty:{snapshotId,rev,updatedAtISO,contentDigest:await v.visitContentDigest(latest.payload)}};
+      advance();
+      await expect(v.savePatient(structuredClone(draft), {...options,zrodloWizyty:{...options.zrodloWizyty,contentDigest:'0'.repeat(64)}}))
+        .rejects.toMatchObject({code:'VISIT_REVISION_CHANGED'});
+      expect(await active(v,pid)).toEqual([]);
+      await v.savePatient(draft, options);
+    } else await save(v, next, pid, 61);
     expect((await active(v, pid)).map(r => r.visitId)).toEqual([next.visitId]);
     await checkDirectory(1);
     advance();

@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const base = '1c1836d4711aee9ada91120c424d940735a08ef6d78e889ca1ad46e32562d903';
-const integrated = 'a82fcc0af3a615d320788b48cac0dcf41a87bce19344f96a48c6b8366046f3b3';
+const integrated = '3d9975c7ed065c94864f0ca9c5da9a2c56e540652636ec3a61bb99f6b573d13a';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fragment = '\n' + readFileSync(new URL('./visit-commit-vault-mutation.fragment.txt', import.meta.url), 'utf8') + '\n';
 

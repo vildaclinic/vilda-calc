@@ -38713,6 +38713,9 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   Awaria przed zatwierdzeniem pozostawia poprzedni stan. Dotyczy to danych dostępnych
   w sejfie w chwili zapisu. Rozstrzyganie zmian z urządzeń pracujących bez połączenia
   pozostaje zadaniem synchronizacji.
+- Po przeniesieniu jedynej wizyty do kosza można zapisać kolejną wizytę i przywrócić
+  poprzednią. Porównanie sprawdza dane pozostawionej kartoteki w postaci udostępnionej
+  formularzowi przez sejf, bez technicznego identyfikatora zastępczej wizyty.
 - Zmiana narzędzia po zatwierdzeniu pozwala przyjąć potwierdzenie do tego samego
   formularza. Zmiana osoby, sesji lub otwartej wersji unieważnia odbiór.
   Po odświeżeniu strony starszy szkic bez potwierdzenia treści wymaga ponownego

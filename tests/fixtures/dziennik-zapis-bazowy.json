@@ -67,8 +67,7 @@
       "listPatientsForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)"
+      "putPatientForUser(<uid>)"
      ]
     },
     {
@@ -99,8 +98,7 @@
       "listSnapshotsForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
       "getPatientForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)"
+      "putPatientForUser(<uid>)"
      ]
     },
     {
@@ -277,8 +275,7 @@
       "listSnapshotsForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
       "getPatientForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)"
+      "putPatientForUser(<uid>)"
      ]
     },
     {
@@ -553,8 +550,7 @@
       "listPatientsForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)"
+      "putPatientForUser(<uid>)"
      ]
     },
     {
@@ -624,8 +620,7 @@
       "listPatientsForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)"
+      "putPatientForUser(<uid>)"
      ]
     },
     {
@@ -1066,8 +1061,7 @@
       "listPatientsForUser(<uid>)",
       "getPatientForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)"
+      "putPatientForUser(<uid>)"
      ]
     },
     {
@@ -1131,8 +1125,7 @@
       "listSnapshotsForUser(<uid>)",
       "putSnapshotForUser(<uid>)",
       "getPatientForUser(<uid>)",
-      "putPatientForUser(<uid>)",
-      "removeTombstoneForUser(<uid>)"
+      "putPatientForUser(<uid>)"
      ]
     },
     {
@@ -1462,14 +1455,10 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×2",
-      "tx vilda_user_<uid> [patients] readonly start ×2",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start",
-      "tx vilda_user_<uid> [tombstones] readwrite complete",
-      "tx vilda_user_<uid> [tombstones] readwrite start"
+      "tx vilda_user_<uid> [patients] readonly start ×2"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -1492,16 +1481,12 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×4",
       "tx vilda_user_<uid> [patients] readonly start ×4",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
       "tx vilda_user_<uid> [snapshots] readonly complete",
-      "tx vilda_user_<uid> [snapshots] readonly start",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start",
-      "tx vilda_user_<uid> [tombstones] readwrite complete",
-      "tx vilda_user_<uid> [tombstones] readwrite start"
+      "tx vilda_user_<uid> [snapshots] readonly start"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -1522,14 +1507,12 @@
       "databases ×2",
       "tx vilda_user_<uid> [meta] readonly complete",
       "tx vilda_user_<uid> [meta] readonly start",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×2",
       "tx vilda_user_<uid> [patients] readonly start ×2",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
       "tx vilda_user_<uid> [snapshots] readonly complete ×2",
-      "tx vilda_user_<uid> [snapshots] readonly start ×2",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start"
+      "tx vilda_user_<uid> [snapshots] readonly start ×2"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -1550,14 +1533,12 @@
       "databases",
       "tx vilda_user_<uid> [meta] readonly complete",
       "tx vilda_user_<uid> [meta] readonly start",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×2",
       "tx vilda_user_<uid> [patients] readonly start ×2",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
       "tx vilda_user_<uid> [snapshots] readonly complete ×2",
-      "tx vilda_user_<uid> [snapshots] readonly start ×2",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start"
+      "tx vilda_user_<uid> [snapshots] readonly start ×2"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -1578,14 +1559,12 @@
       "databases",
       "tx vilda_user_<uid> [meta] readonly complete",
       "tx vilda_user_<uid> [meta] readonly start",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×2",
       "tx vilda_user_<uid> [patients] readonly start ×2",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
       "tx vilda_user_<uid> [snapshots] readonly complete ×2",
-      "tx vilda_user_<uid> [snapshots] readonly start ×2",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start"
+      "tx vilda_user_<uid> [snapshots] readonly start ×2"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -1667,16 +1646,12 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×4",
       "tx vilda_user_<uid> [patients] readonly start ×4",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
       "tx vilda_user_<uid> [snapshots] readonly complete",
-      "tx vilda_user_<uid> [snapshots] readonly start",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start",
-      "tx vilda_user_<uid> [tombstones] readwrite complete",
-      "tx vilda_user_<uid> [tombstones] readwrite start"
+      "tx vilda_user_<uid> [snapshots] readonly start"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -1942,14 +1917,10 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×2",
-      "tx vilda_user_<uid> [patients] readonly start ×2",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start",
-      "tx vilda_user_<uid> [tombstones] readwrite complete",
-      "tx vilda_user_<uid> [tombstones] readwrite start"
+      "tx vilda_user_<uid> [patients] readonly start ×2"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -2015,14 +1986,10 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×2",
-      "tx vilda_user_<uid> [patients] readonly start ×2",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start",
-      "tx vilda_user_<uid> [tombstones] readwrite complete",
-      "tx vilda_user_<uid> [tombstones] readwrite start"
+      "tx vilda_user_<uid> [patients] readonly start ×2"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -2402,14 +2369,10 @@
      "tlo": 0,
      "indexedDB": [
       "databases",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×2",
-      "tx vilda_user_<uid> [patients] readonly start ×2",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start",
-      "tx vilda_user_<uid> [tombstones] readwrite complete",
-      "tx vilda_user_<uid> [tombstones] readwrite start"
+      "tx vilda_user_<uid> [patients] readonly start ×2"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"
@@ -2463,16 +2426,12 @@
      "tlo": 0,
      "indexedDB": [
       "databases ×2",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite complete",
+      "tx vilda_user_<uid> [patients,snapshots,tombstones] readwrite start",
       "tx vilda_user_<uid> [patients] readonly complete ×6",
       "tx vilda_user_<uid> [patients] readonly start ×6",
-      "tx vilda_user_<uid> [patients] readwrite complete",
-      "tx vilda_user_<uid> [patients] readwrite start",
       "tx vilda_user_<uid> [snapshots] readonly complete ×3",
-      "tx vilda_user_<uid> [snapshots] readonly start ×3",
-      "tx vilda_user_<uid> [snapshots] readwrite complete",
-      "tx vilda_user_<uid> [snapshots] readwrite start",
-      "tx vilda_user_<uid> [tombstones] readwrite complete",
-      "tx vilda_user_<uid> [tombstones] readwrite start"
+      "tx vilda_user_<uid> [snapshots] readonly start ×3"
      ],
      "localStorage": [
       "set vilda-note-changed-ping-v1"

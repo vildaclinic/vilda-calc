@@ -19,8 +19,14 @@ async function VisitFirstHead(patientId, visitId, source, originals, scope, expe
   VisitAssertExpected(scope, expected);
   if (!record || record.snapshots.some(row => row.payload?.visit?.visitId === visitId)) throw VisitChanged();
   const base = record.snapshots.find(row => row.snapshotId === source.snapshotId);
-  if (!base || mt(base) === source.rev && (base.updatedAtISO || base.savedAtISO) === source.updatedAtISO &&
-      await source.contentDigest !== await CareMvpValueDigest(base.payload)) throw VisitChanged();
+  if (!base) throw VisitChanged();
+  if (mt(base) === source.rev && (base.updatedAtISO || base.savedAtISO) === source.updatedAtISO) {
+    // VisitTrashLatest omits the inferred visit on an identity-only marker.
+    // Compare exactly the payload the editor received, keeping the marker.
+    const payload = {...base.payload};
+    if (VisitTrashIdentity(base)) delete payload.visit;
+    if (await source.contentDigest !== await CareMvpValueDigest(payload)) throw VisitChanged();
+  }
   VisitAssertExpected(scope, expected);
   return record.snapshots[0] || null;
 }

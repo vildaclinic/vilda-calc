@@ -1330,7 +1330,7 @@ function captureVisitArchiveSubmission(patientId,visitId,menuTicket){
   };
   if(!menuTicket)return archive;
   const shell=r.parent.VildaShell,encounter=r.VildaHomeEncounter||homeVisitWriter()?.encounter;
-  if(!shell||!encounter||menuTicket.patientId!==patientId||menuTicket.visitId!==visitId)return null;
+  if(!shell?.isMenuReceiptCurrent||!encounter||menuTicket.patientId!==patientId||menuTicket.visitId!==visitId)return null;
   // The departing document supplies a sealed copy once. A hidden panel has
   // neither authority to collect a fresh submission nor a shared-session writer.
   function isCurrent(){
@@ -1558,7 +1558,7 @@ function ownsVisit(){
     homeEncounter.state(visitAction.patientId).visitId===visitAction.visitId);
 }
 if(!ownsVisit()){O(Bkotw(),visitAction.reason,t,{ton:"uwaga"});return null}
-const sameVisit=homeEncounter&&homeEncounter.captureReceipt(visitAction.patientId,visitAction.visitId);
+const sameVisit=homeEncounter&&homeEncounter.captureReceipt?.(visitAction.patientId,visitAction.visitId);
 t.__vildaSaveFeedbackRetry=function(){return ownsVisit()?saveFormAction(e):null};
 const entryReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!entryReadiness.ready){O(Bkotw(),saveReadinessMessage(entryReadiness.reason),t,{ton:entryReadiness.reason==="vault-unavailable"?"blad":"uwaga"});return null}
@@ -1591,6 +1591,11 @@ try{
 }
 catch(error){O(o,error.message,t,{ton:"uwaga"});return null}
 const Bb=Bbraki(a).filter(function(field){return !homeEncounter||!homeEncounter.optionalField(a,field.id,r.document)});if(Bb.length)return O(o,Bkomunikat(Bb),t,{ton:"blad",pola:Bb}),Bwskaz(Bb),null;const n=r.VildaVault;if(r.VildaGuestMode===!0)return O(o,"Zaloguj si\u0119, aby zapisywa\u0107 dane pacjent\xF3w.",t,{ton:"uwaga"}),null;if(!n||typeof n.isUnlocked!="function")return O(o,"Brak modu\u0142u zapisu \u2014 od\u015Bwie\u017C stron\u0119.",t,{ton:"blad"}),null;if(!n.isUnlocked())return O(o,"Zaloguj si\u0119, aby zapisa\u0107 dane pacjent\xF3w.",t,{ton:"uwaga"}),null;try{et(a)}catch(s){typeof globalThis<"u"&&typeof globalThis.vildaLogSwallowedCatch=="function"&&globalThis.vildaLogSwallowedCatch("vilda_data_import_export",s,{module:"saveUserData:k1v2-strip"})}if(t.__vildaSaveFeedbackScope)O(o,"Zapisywanie danych…",t,{ton:"info",pending:!0});
+if(homeEncounter&&(typeof sameVisit!=="function"||typeof r.VildaVault.visitContentDigest!=="function"||
+    writer&&typeof writer.receiptCurrent!=="function")){
+  O(o,"Nie zapisano wizyty. Na stronie są różne wersje aplikacji. Sprawdź niezapisane zmiany przed odświeżeniem strony.",t,{ton:"uwaga"});
+  return null;
+}
 const operationSequence=++saveOperationSequence;
 let submittedSaveFailure=null;
 let saveReceipt={saved:false,reason:saveReceiptScope?"not-confirmed":"scope-unavailable"};

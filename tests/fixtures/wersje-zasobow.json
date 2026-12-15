@@ -1325,7 +1325,7 @@
  },
  "vilda_data_import_export.js": {
   "v": 153,
-  "sha256": "6193aff6db87f7486c2cd69e83c7e20c412429ec052a055bd11bfc50841919a4"
+  "sha256": "35b170df3766bc320d75bbd256342e0eee99a64d617adfa220e3f20456837aed"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -2341,7 +2341,7 @@
  },
  "vilda_vault.js": {
   "v": 319,
-  "sha256": "a82fcc0af3a615d320788b48cac0dcf41a87bce19344f96a48c6b8366046f3b3"
+  "sha256": "3d9975c7ed065c94864f0ca9c5da9a2c56e540652636ec3a61bb99f6b573d13a"
  },
  "vilda_vault_protocol.js": {
   "v": 1,
