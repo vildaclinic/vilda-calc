@@ -949,19 +949,19 @@ function Cm_localClear(source){
           return local("labClearBtn","pola pojedynczego badania");
         // A locked package, its creator or a hidden entry form has no local reset.
         if(card&&!card.hidden&&byId("labModePackage")?.getAttribute("aria-selected")==="true")
-          return local("labPkgClear","pola bieżącego pakietu badań");
+          return local("labPkgClear","pola bie\u017c\u0105cego pakietu bada\u0144");
       }
       if(route==="cukrzyca"&&win.vildaDiabetesPersistence){
         // The launcher removes all saved calculations. The daily calculator
         // also deletes its table. Neither is a field reset.
-        if(Cm_clearDisplayed(byId("macroContent"),win))return local("clearMacroFormBtn","składniki i wynik posiłku");
+        if(Cm_clearDisplayed(byId("macroContent"),win))return local("clearMacroFormBtn","sk\u0142adniki i wynik posi\u0142ku");
         if(Cm_clearDisplayed(byId("doseContent"),win))return local("doseClearBtn","pola i wynik kalkulatora dawki");
       }
       return null;
     }
     const selected=selection();
     if(!selected)return null;
-    return {mode:"local",key:selected.key,title:"Wyczyść "+selected.label,run(){
+    return {mode:"local",key:selected.key,title:"Wyczy\u015b\u0107 "+selected.label,run(){
       try{
         const token=host.guest?null:host.vault.captureSyncOperationSession();
         function current(){
@@ -972,7 +972,7 @@ function Cm_localClear(source){
           return !main?.patientId&&!main?.visit?.patientId;
         }
         // Macro already asks about discarding ingredients in its native handler.
-        if(!current()||selected.key!=="clearMacroFormBtn"&&!r.confirm("Wyczyścić "+selected.label+"?")||!current())return false;
+        if(!current()||selected.key!=="clearMacroFormBtn"&&!r.confirm("Wyczy\u015bci\u0107 "+selected.label+"?")||!current())return false;
         if(selected.action)return selected.action();
         selected.button.click();
         return true;
@@ -1013,23 +1013,19 @@ function Cm_clearMode(presentation){
       const local=Cm_localClear(source);
       if(local)return local;
     }
-    return {mode:"blocked",title:Ce()?"Otwórz kartę pacjenta, aby zakończyć pracę.":"Brak aktywnego formularza do wyczyszczenia."};
+    return {mode:"blocked",title:Ce()?"Otw\u00f3rz kart\u0119 pacjenta, aby zako\u0144czy\u0107 prac\u0119.":"Brak aktywnego formularza do wyczyszczenia."};
   }catch{ /* Unreadable or partially loaded panels never authorize a clear. */ }
   return {mode:"blocked"};
 }
 // Closing the chart resets the lab pane too, including a hidden tab or
 // package. Read the actual inputs on click and after the close question.
 function Cm_labBlocksClear(opener){
-  const lab=o.querySelector('#appPanes iframe.app-pane[title="Jednostki laboratoryjne"]')?.contentWindow;
-  if(!lab)return false;
+  if(!r.VildaShell?.getLabClearState)return false;
   let state;
-  try{
-    if(!lab.document.getElementById("labValue")&&!lab.document.getElementById("labPkgClear"))return false;
-    state=lab.VildaLabClearState?.read();
-  }catch{}
+  try{state=r.VildaShell.getLabClearState()}catch{}
   if(state==="ready")return false;
-  const text=state==="pending"?"W Jednostkach lab. są niezapisane wyniki. Zapisz je lub wyczyść pola badania.":
-    "Nie można teraz sprawdzić wyników. Dokończ pracę w Jednostkach lab. i spróbuj ponownie.";
+  const text=state==="pending"?"W Jednostkach lab. s\u0105 niezapisane wyniki. Zapisz je lub wyczy\u015b\u0107 pola badania.":
+    "Nie mo\u017cna teraz sprawdzi\u0107 wynik\u00f3w. Doko\u0144cz prac\u0119 w Jednostkach lab. i spr\u00f3buj ponownie.";
   const notice=Ch_saveContext()?.win.VildaDymek||r.VildaDymek;
   if(opener?.closest?.("[data-vilda-chrome-drawer]"))F(opener,text);
   else if(notice?.pokaz)notice.pokaz(text,{ton:"uwaga"});
@@ -1170,7 +1166,7 @@ function Cm_refreshClear(){
   }
   const controls=o.querySelectorAll("[data-menu-clear]");
   const title=action.title||(mode==="patient"?"Zako\u0144cz prac\u0119 z tym pacjentem i wr\u00f3\u0107 do Gabinetu":
-    mode==="card"?"Wróć do karty pacjenta, aby potwierdzić jej zamknięcie":
+    mode==="card"?"Wr\u00f3\u0107 do karty pacjenta, aby potwierdzi\u0107 jej zamkni\u0119cie":
     mode==="unbound"?"Wyczy\u015b\u0107 formularz pacjenta"+(unboundForm?.name?" "+unboundForm.name:"")+" (karta pacjenta nie jest otwarta)":
     mode==="visit"?"Wr\u00f3\u0107 do otwartej wizyty, aby potwierdzi\u0107 zamkni\u0119cie karty":
     mode==="recovery"?"Otw\u00f3rz Start w nowej karcie bez zamykania bie\u017c\u0105cego okna":

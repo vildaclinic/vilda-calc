@@ -134,6 +134,32 @@ test('DocPro → Steroidy — korekta masy zachowuje datę starszej wizyty i pom
   });
 });
 
+test('DocPro po powrocie z narzędzi zapisuje zmianę ze Startu bez ponownego wpisywania danych', async ({ page }) => {
+  const { frame, rows, visitId, before } = await begin(page, 'restore');
+  const docpro = await navigate(page, 'docpro.html', 'DocPro');
+  await prepareDocProUserFlow(docpro);
+  await expect(docpro.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit');
+  await navigate(page, 'index.html', 'Start');
+  await (await visibleChromeMenu(page)).locator('[data-menu-patient-card]').click();
+  await frame.locator('#vhomeGabinetHeader').getByRole('tab', {name:'Analiza', exact:true}).click();
+  await frame.locator('#weight').fill('52');
+  await frame.locator('#weight').blur();
+  const status = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+  await expect(status).toHaveAttribute('data-save-state', 'dirty');
+  await navigate(page, 'notatki.html', 'Notatnik');
+  const returned = await navigate(page, 'docpro.html', 'DocPro');
+  await expect(returned.locator('#weight')).toHaveValue('52');
+  await expect(returned.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit');
+  const save = page.locator('#saveDataBtnSidebar');
+  await expect(save).toBeEnabled();
+  expect(await rows()).toEqual(before);
+  await save.click();
+  await expect(status).toHaveAttribute('data-save-state', 'saved');
+  const after = await rows();
+  expect(after.a).toMatchObject([{visitId, rev: before.a[0].rev + 1, payload: {user: {weight: 52}}}]);
+  expect(after.b).toEqual(before.b);
+});
+
 test('Klirens bez własnego pomiaru pokazuje potwierdzenie zapisu wizyty', async ({ page }) => {
   const { frame, rows, visitId, before } = await begin(page, 'restore');
   const status = page.locator('aside.sidebar-v2 [data-menu-save-status]');

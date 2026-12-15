@@ -179,11 +179,15 @@ otwieraniu Dokumentów oraz awarie ładowania. Dane są fikcyjne.
 - Przed powrotem powłoka sprawdza widoczną stronę, konto i właściciela
   formularza. Po powrocie nadal muszą zgadzać się pacjent, wizyta i wersja.
   Odświeżenie danych pacjenta po zapisie ponownie sprawdza dostępność akcji.
+  Gdy wcześniej załadowany DocPro odzyskuje prawo edycji wizyty, jego
+  formularz ponownie ocenia przyciski także bez dotknięcia pól.
   Na Klirensie potwierdzenie zapisu wizyty pochodzi z jej edytora. Oddzielny
   wynik Klirensu zachowuje własną obsługę zapisu.
 - Przed zamknięciem karty z menu sprawdzamy pojedynczy wynik i pakiet,
   także w tle. Niezapisane pola, częściowy zapis lub otwarte okno przypięcia
   wymagają dokończenia pracy lub wyczyszczenia pól w Jednostkach lab.
+  Wstępne ładowanie laboratorium w tle nie blokuje zamknięcia karty.
+  Sprawdzanie pól zaczyna się po pierwszym otwarciu tego panelu.
 - Bez karty osobne obliczenie można wyczyścić w HOMA, Steroidach,
   pojedynczym badaniu oraz formularzach posiłku i dawki w Cukrzycy.
   Menu nie usuwa tabeli dnia, notatek ani pozycji terminarza. Bez dostępnego
