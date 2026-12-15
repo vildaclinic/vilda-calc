@@ -126,6 +126,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
     opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
     Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
+21. **Korekta i usunięcie pomiaru z Historii (2026-12-15).** Zmieniaj wyłącznie
+    wskazany pomiar w wersji wizyty, którą pokazano użytkownikowi. Pierwszeństwo
+    ma jego stały identyfikator. Przy starszych danych sprawdź także dzień pomiaru
+    i wstrzymaj operację, gdy pasuje kilka obserwacji. Braku dnia nie uzupełniaj
+    datą innej obserwacji. Osobne potwierdzenia pomiarów pozostają jak w pkt 12.
+    Reguły zmiany punktów GH pozostają jak w pkt 1 i 2.
 
 ## 3. Reguły do brania pod uwagę
 

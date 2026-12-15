@@ -500,6 +500,16 @@ describe('Panel nowego pomiaru — odczytowa migawka pacjenta', () => {
     expect(vault.listPatientTimelineEvents).toHaveBeenCalledWith('fikcyjny-a');
   });
 
+  it('dwa osobne wpisy w Historii nadal dają jeden punkt o tym samym wieku, wzroście i masie na siatce', async () => {
+    const { api, vault } = setup({ working: false });
+    const first = { type: 'measurement', ageMonths: 120, height: 142, weight: 34, uid: 'm-1', dateISO: '2026-02-18' };
+    const events = [first, { ...first, uid: 'm-2', dateISO: '2026-02-24' }];
+    Object.defineProperty(events, 'clinicalMeasurements', { value: [first] });
+    vault.listPatientTimelineEvents.mockResolvedValue(events);
+    expect((await api.getSnapshot()).measurements).toEqual([first]);
+    expect(events).toHaveLength(2);
+  });
+
   it('sesja ma pierwszeństwo przed cache ID i brak ID nie dziedziczy starego pacjenta', async () => {
     const { api, win, state, values, vault } = setup();
     win._vildaCurrentPatientId = 'obcy-cache';
