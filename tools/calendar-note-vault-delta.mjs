@@ -4,7 +4,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const base = '3d9975c7ed065c94864f0ca9c5da9a2c56e540652636ec3a61bb99f6b573d13a';
-const integrated = 'bfc33f5cebe7f6eb077bf5b0613372d512a655f28eddffa09431a824078f5718';
+const integrated = '9db5e4371c51402389e4cd5f555f07dbd2310664499764cfefcc84e6ba007c2a';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fragment = '\n' + readFileSync(new URL('./calendar-note-vault-mutation.fragment.txt', import.meta.url), 'utf8') + '\n';
 

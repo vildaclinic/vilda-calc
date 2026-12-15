@@ -3,11 +3,30 @@
 function CalendarInstallNoteGuards(api) {
   const save = api.savePatientNote, series = api.listPatientNotesBySeries;
   api.savePatientNote = async function (payload) {
-    return save.call(this, CareMvpStoredCopy(payload));
+    return save.call(this, CalendarCaptureNote(payload));
   };
   api.listPatientNotesBySeries = async function (id, expected) {
     return series.call(this, id, expected && {...expected});
   };
+}
+
+// Copy own data fields without evaluating imported accessors. Retain the
+// distinction between a missing and an unreadable optional reference so
+// the lab normalizer can mark it unavailable while keeping the result.
+function CalendarCaptureNote(value, seen = new WeakMap()) {
+  if (!value || typeof value !== 'object') return value;
+  if (seen.has(value)) return seen.get(value);
+  if (ArrayBuffer.isView(value) || value instanceof ArrayBuffer || value instanceof Date)
+    return CareMvpStoredCopy(value);
+  const copy = Array.isArray(value) ? [] : {};
+  seen.set(value, copy);
+  for (const key of Reflect.ownKeys(value)) {
+    const field = Object.getOwnPropertyDescriptor(value, key);
+    if ('value' in field) field.value = CalendarCaptureNote(field.value, seen);
+    else field.get = field.set = undefined;
+    Object.defineProperty(copy, key, field);
+  }
+  return copy;
 }
 
 function CalendarOwnerError() {
