@@ -38650,14 +38650,17 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
 - Przykład na danych fikcyjnych. Szybka ścieżka → Tarczyca → Notatnik → Tarczyca.
   TSH 6,8, FT3 6 i FT4 14 trafiają do jednej pierwotnej wizyty. Ponowienie w tym samym
   formularzu po utracie potwierdzenia TSH zachowuje identyfikator i pierwszą chwilę
-  odczytu normy. W bazie pozostają trzy wyniki. Zmiana wersji wizyty podczas nieobecności
+  odczytu normy. Zakres jest związany z wynikiem i datą pobrania tak jak przy zapisie
+  w sejfie. W bazie pozostają trzy wyniki. Zmiana wersji wizyty podczas nieobecności
   wymaga sprawdzenia danych i otwarcia świeżego formularza.
 - Klirens sprawdza właściciela formularza, sesję, dane wczytania i rzeczywisty rekord.
   Przed zatwierdzeniem pierwszej części pomiaru ponawia kontrolę. Pozostałe serie jednego
   zlecenia zachowują tego samego odbiorcę, wskazanego przy pierwszym zapisie.
-  Robocza kopia Klirensu zapisana przy wybranej osobie zawiera jej identyfikator.
-  Przy odczycie starszej kopii bez znacznika aplikacja odrzuca ją w razie sprzeczności
-  ze szkicem głównym. Znacznik pozostaje lokalny w sesji karty przeglądarki.
+  Szkic Klirensu zachowuje dotychczasowy format. Po zaakceptowaniu zmiany kartoteki
+  aplikacja potwierdza usunięcie poprzedniej kopii roboczej z sesji przed publikacją
+  wyboru. Pomiar z nowej karty przekazuje po potwierdzeniu tego wyboru. Po F5
+  konflikt głównego szkicu z wybraną osobą lub błąd jego odczytu zatrzymuje odtwarzanie
+  pomiaru. Nieudany odczyt nie potwierdza usunięcia poprzedniej kopii.
 - Nie zmieniono wzorów, jednostek, progów, interpretacji, dat badania ani wyników
   dla tych samych danych. Testy obejmują zmianę pacjenta, utratę potwierdzenia,
   powrót z Notatnika, korektę wizyty, opóźniony start sesji i przerwany zapis przed F5.

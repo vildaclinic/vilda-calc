@@ -284,6 +284,11 @@ test('saving a new patient from the same working form retains the pending ACR an
   expect(saveProof.ownSavePatientId).toBe(created.patientId);
   expect(saveProof.state.patientId).toBe(created.patientId);
   await expect(calculator.locator('#clcrVisitSaveBtn')).toBeEnabled();
+  expect(await calculator.evaluate(() => ({
+    owner: window.VildaPanelPacjent.wlasciciel(),
+    selected: sessionStorage.getItem('vildaCurrentPatientId'),
+    status: window.ClcrVisitSave.getPatientSaveState().status,
+  }))).toEqual({owner:created.patientId, selected:created.patientId, status:'ready'});
   await calculator.locator('#clcrVisitDate').fill('2026-10-26');
   await calculator.locator('#clcrVisitSaveBtn').click();
   await expect(calculator.locator('#clcrVisitStatus')).toContainText('Zapisano');

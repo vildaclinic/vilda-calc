@@ -109,6 +109,11 @@ describe('shell authorizes the actual restored document on handoff', () => {
     expect(capture()).toBeNull();
     p.win.VildaPersistence = {readMainSession: () => ({visit:{patientId:'inna-karta'}})};
     expect(capture()?.blocked).toBe(true);
+    p.win.VildaPersistence = {readMainSession: options => {
+      if (options?.strict) throw new Error('Błąd odczytu');
+      return null;
+    }};
+    expect(capture()?.blocked).toBe(true);
   });
 
   it.each(['patient', 'visit', 'account', 'date', 'home', 'lab', 'new-edit', 'revision'])('po powrocie do Lab wymaga nieprzerwanej tożsamości (%s)', difference => {

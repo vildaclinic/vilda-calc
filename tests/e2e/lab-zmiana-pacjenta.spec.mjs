@@ -155,6 +155,9 @@ test('ponowienie Tarczycy po utracie potwierdzenia nie powiela zapisanego TSH', 
   await expect(lab.locator('#labPkgError')).toContainText('Fikcyjna utrata potwierdzenia');
   const first = await wynikiBadan(lab, ids.a);
   expect(first).toMatchObject([{patientId:ids.a, labResult:{testKey:'tsh',valueNum:6.8}}]);
+  expect(first[0].labResult.range).toMatchObject({
+    status:'recorded', binding:{testKey:'tsh', valueNum:6.8, clinicalDateISO:first[0].clinicalDateISO},
+  });
   await panel(page, 'notatki');
   await panel(page, 'lab');
   await lab.locator('#labPkgSave').click();

@@ -262,6 +262,12 @@ function captureLabVisit(patientId, formCurrent) {
     });
     if (key && !pendingNotes.has(key)) pendingNotes.set(key, Object.assign({}, note, {id:a.crypto.randomUUID()}));
     var entry = Object.assign({}, key ? pendingNotes.get(key) : note);
+    // Sejf przy zapisie wiąże zakres z wynikiem po normalizacji tekstu.
+    // Ponowienie porównuje już zapisaną postać, łącznie z datą pobrania.
+    if (entry.labResult?.range && a.VildaLabRangeSnapshot?.reconcile && writer.sanitizeLabResult) {
+      var lab = writer.sanitizeLabResult(entry.labResult);
+      entry.labResult = a.VildaLabRangeSnapshot.reconcile(null, lab, null, entry.clinicalDateISO);
+    }
     if (binding) entry.visitContext = binding.visitContext;
     var options = {isCurrent: current};
     if (binding) options.requireActiveVisit = true;

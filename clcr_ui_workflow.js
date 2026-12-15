@@ -4506,6 +4506,9 @@
       const loaded = global.lastLoadedData;
       if (loaded?.patientId && loaded.patientId !== patientId ||
           loaded?.visit?.patientId && loaded.visit.patientId !== patientId) return false;
+      const draft = global.VildaPersistence?.readMainSession?.({strict:true});
+      if (draft?.patientId && draft.patientId !== patientId ||
+          draft?.visit?.patientId && draft.visit.patientId !== patientId) return false;
       const api = global.VildaDataImportExport;
       if (api?.getSaveReadiness) {
         const status = api.getSaveReadiness();

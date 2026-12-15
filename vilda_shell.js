@@ -1228,7 +1228,7 @@ function Sm_labOwnerMatches(home,patientId){
       const state=api.getSaveReadiness();
       if(!state||["main-session-owner-conflict","accepted-load-pending","readiness-unavailable","clear-in-progress"].includes(state.reason))return false;
     }
-    const draft=a.VildaPersistence?.readMainSession?.();
+    const draft=a.VildaPersistence?.readMainSession?.({strict:true});
     return (!draft?.patientId||draft.patientId===patientId)&&(!draft?.visit?.patientId||draft.visit.patientId===patientId);
   }catch{return false}
 }

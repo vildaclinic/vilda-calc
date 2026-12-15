@@ -110,7 +110,7 @@ describe('Klirens — zapis wyłącznie do istniejącej wybranej karty pacjenta'
     expect(h.state.reads).toEqual([]);
   });
 
-  it.each(['patientId', 'visit', 'main-session-owner-conflict', 'accepted-load-pending', 'readiness-unavailable', 'restore-in-progress', 'main-session-restore-pending'])(
+  it.each(['patientId', 'visit', 'draft', 'draft-visit', 'unreadable', 'main-session-owner-conflict', 'accepted-load-pending', 'readiness-unavailable', 'restore-in-progress', 'main-session-restore-pending'])(
     'zatrzymuje zapis po niepełnym odtworzeniu danych (%s)', async scenario => {
       const h = harness(); h.select();
       const other = {patientId:'inna-karta'};
@@ -118,6 +118,12 @@ describe('Klirens — zapis wyłącznie do istniejącej wybranej karty pacjenta'
       h.global.VildaPanelPacjent = {nieaktualny: () => false, wlasciciel: () => h.patientId};
       if (scenario === 'patientId' || scenario === 'visit') {
         h.global.lastLoadedData = scenario === 'visit' ? {visit:other} : other;
+      } else if (['draft','draft-visit','unreadable'].includes(scenario)) {
+        h.global.VildaPersistence = {readMainSession: options => {
+          if (!options?.strict) return null;
+          if (scenario === 'unreadable') throw new Error('Błąd odczytu');
+          return scenario === 'draft-visit' ? {visit:other} : other;
+        }};
       } else h.global.VildaDataImportExport = {getSaveReadiness: () => ({ready:false, reason:scenario})};
       expect(await h.workflow.saveActiveResultToCard(h.options)).toMatchObject({ok:false, reason:'patient-context', saved:0});
       expect(h.workflow.getPatientSaveState().status).not.toBe('ready');

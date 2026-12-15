@@ -1246,6 +1246,36 @@ describe('accepted explicit patient load retains its exact caller-owned source t
       publish: detail => publish(h, detail), ...callbacks,
     });
   }
+  it('przenosi nowy szkic Klirensu dopiero po potwierdzeniu kartoteki, bez mieszania obu kopii', () => {
+    const h = setup(), next = 'fictional-explicit-target';
+    let renal = {version:2,inputs:{Scr:'0.91'}};
+    h.payload.clcr = {version:2,inputs:{Scr:'0.6'}};
+    h.persistence.readClcrSession = () => renal;
+    h.persistence.clearClcrSession = () => { renal = null; return true; };
+    h.persistence.writeClcrSession = data => {
+      expect(h.storage.get('vildaCurrentPatientId')).toBe(next);
+      renal = clone(data); return true;
+    };
+    const token = h.api.captureAcceptedPatientLoad({patientId: next});
+    expect(run(h, token, {publish(detail) {
+      expect(renal).toBeNull();
+      publish(h, detail);
+    }})).toBe(true);
+    expect(renal).toEqual(h.payload.clcr);
+    expect(h.main().clcr).toEqual(h.payload.clcr);
+  });
+
+  it.each([false,true])('wstrzymuje zmianę osoby, jeżeli w sesji pozostał poprzedni pomiar Klirensu (%s)', result => {
+    const h = setup(), next = 'fictional-explicit-target', before = h.main();
+    const renal = {version:2,inputs:{Scr:'0.91'}};
+    h.persistence.readClcrSession = () => renal;
+    h.persistence.clearClcrSession = () => result;
+    const announce = vi.fn();
+    expect(run(h, h.api.captureAcceptedPatientLoad({patientId:next}), {publish:announce})).toBe(false);
+    expect(announce).not.toHaveBeenCalled();
+    expect(h.main()).toEqual(before);
+    expect(h.storage.get('vildaCurrentPatientId')).not.toBe(next);
+  });
   it.each([{ patientId: PID }, { visit: { patientId: PID } }])('refuses another chart before applying or publishing (%j)', other => {
     const h = setup(), token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
     Object.assign(h.payload, other);
