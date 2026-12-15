@@ -250,11 +250,11 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
     const typed = unboundStart({ form: null });
     expect(typed.menuStatus.getAttribute('data-save-state')).toBe('new');
     expect(typed.menuLabel.textContent).toBe('Nowy pacjent');
-    expect(typed.menuClear.disabled).toBe(false);
-    expect(typed.menuClear.getAttribute('data-clear-mode')).toBe('recovery');
+    expect(typed.menuClear.disabled).toBe(true);
+    expect(typed.menuClear.getAttribute('data-clear-mode')).toBe('blocked');
     expect(typed.api.context()).toBeNull();
     typed.api.clear(typed.menuClear);
-    expect(typed.win.VildaClearRecovery.open).toHaveBeenCalledOnce();
+    expect(typed.win.VildaClearRecovery.open).not.toHaveBeenCalled();
     expect(typed.nativeClear.click).not.toHaveBeenCalled();
     expect(typed.win.VildaUnsavedGuard.run).not.toHaveBeenCalled();
     // The production chrome applies the qualifier to "new" only, even if a pane reports it.
@@ -275,9 +275,9 @@ describe('P-FORMULARZ-BEZ-KARTY — status, Wyczyść i karta w produkcyjnym chr
     expect(bound.win.VildaUnsavedGuard.run).not.toHaveBeenCalled();
   });
 
-  it('kliknięcie awaryjnego Startu po wczytaniu formularza odświeża przycisk bez czyszczenia danych', () => {
+  it('kliknięcie sprzed wczytania formularza odświeża przycisk bez czyszczenia danych', () => {
     const env = unboundStart({ form: null });
-    expect(env.menuClear.getAttribute('data-clear-mode')).toBe('recovery');
+    expect(env.menuClear.getAttribute('data-clear-mode')).toBe('blocked');
     env.setForm(UNBOUND);
     env.api.clear(env.menuClear);
     expect(env.menuClear.getAttribute('data-clear-mode')).toBe('unbound');

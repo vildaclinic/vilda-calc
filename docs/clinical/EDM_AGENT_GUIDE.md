@@ -80,6 +80,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     moduł wizyty. Odrębne pomiary, dokumenty i rejestracja zachowują własne potwierdzenia.
     Przy niepewnej tożsamości albo wersji formularza trzeba wrócić do wizyty i sprawdzić dane.
     Przy awarii otwarcie czystego Startu zachowuje pierwotne okno do sprawdzenia.
+    Od 2026-12-15 „Wyczyść” z narzędzi wraca do tej samej karty i pyta o jej zamknięcie.
+    Zamknięcie z menu uwzględnia niezapisane wyniki i trwający zapis w Jednostkach lab.,
+    również w tle. Zapis wizyty nie zastępuje zapisu wyników badań.
 
 ## 3. Reguły do brania pod uwagę
 

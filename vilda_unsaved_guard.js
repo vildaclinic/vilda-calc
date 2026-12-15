@@ -206,13 +206,16 @@ function VildaGuardRunDecision(options, decision) {
   }
   if (mainDirty && !rapid && f.__VILDA_HOME_GABINET_PREVIEW__ === true) {
     const data = f.VildaDataImportExport;
-    const action = (data?.getWorkingVisitSaveAction || data?.getHomeVisitSaveAction)?.();
+    const calculation = reason === "clear" && isNew && doc.getElementById("clcrForm") && f.VildaProAccess?.hasAccess?.();
+    const action = calculation ? data?.getHomeVisitSaveAction?.() :
+      (data?.getWorkingVisitSaveAction || data?.getHomeVisitSaveAction)?.();
     // Loading the next patient is pending while this guard runs. The current
     // working visit may still be saved using the guard's operation-bound receipt.
     // A null action belongs to the ordinary calculator. An unavailable action
     // provider or a Gabinet without an editable visit must still fail closed.
     if (action !== null && !action?.visitId) copy = Object.assign({}, copy, {primary: "",
       body: "Formularz zawiera zmiany. " + (action?.reason || "Zapis wizyty jest dostępny w Gabinecie.")});
+    if (reason === "clear" && !copy.primary) copy.title = "Odrzucić niezapisane dane i wyczyścić formularz?";
   }
   if (closing && mainDirty && doc.getElementById("clcrForm")) {
     // Klirens stores its own measured result in Badania. Its form does not
@@ -243,7 +246,7 @@ function VildaGuardRunDecision(options, decision) {
     });
   }
   if (closing && !mainDirty && !clcrPending && options.confirmClean) {
-    copy = { variant: "same", kicker: "Otwarta wizyta", title: "Zamknąć kartę pacjenta?",
+    copy = { variant: "same", kicker: "Karta pacjenta", title: "Zamknąć kartę pacjenta?",
       body: "Wyczyścisz bieżącą pracę. Zapisana dokumentacja pozostanie w bazie.",
       primary: "", discard: "Wyczyść", cancel: "Anuluj" };
   }

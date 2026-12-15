@@ -149,8 +149,8 @@ operacji związanej z jedną wizytą.
    Przed otwarciem dialogu powłoka ponownie sprawdza konto, pacjenta, wizytę
    i docelowy dokument. Sam powrót nie zleca zapisu.
 5. „Wyczyść” używa natywnych kontroli i ostrzeżenia o niezapisanej pracy.
-   Podczas zapisu jest zablokowane. Gdy nie można bezpiecznie wykonać tej
-   akcji, `vilda_clear_recovery.js` oferuje otwarcie Startu w osobnej karcie
+   Podczas zapisu jest zablokowane. Przy awarii ładowania formularza lub
+   braku jego zabezpieczeń `vilda_clear_recovery.js` oferuje Start w osobnej karcie
    z `noopener`. Pozostawia poprzednie okno z jego danymi i nie usuwa
    kartoteki, konta ani pamięci podręcznej. Nowa karta może wymagać logowania.
    Podczas instalacji offline pobieramy skrypt we wspólnym pakiecie interfejsu
@@ -168,3 +168,28 @@ operacji związanej z jedną wizytą.
 Testy w przeglądarce obejmują położenie menu i styl przycisku,
 zapis i ponowne użycie skrótu podczas zapisu, zachowanie wizyty przy
 otwieraniu Dokumentów oraz awarie ładowania. Dane są fikcyjne.
+
+### Wyczyść na podstronach (2026-12-15)
+
+- Z narzędzi, kafli Startu i Gabinetu można wrócić do karty otwartej
+  do przeglądania. „Dokumenty” otwierają jej okno dokumentów. „Wyczyść”
+  pyta o zamknięcie karty w tym samym oknie. Anulowanie zachowuje pracę.
+  Potwierdzenie zamyka kartę i wraca do Gabinetu. Przeglądanie nie daje
+  prawa zapisu. Edytowana wizyta zachowuje swoje opcje zapisu i odrzucenia.
+- Przed powrotem powłoka sprawdza widoczną stronę, konto i właściciela
+  formularza. Po powrocie nadal muszą zgadzać się pacjent, wizyta i wersja.
+  Odświeżenie danych pacjenta po zapisie ponownie sprawdza dostępność akcji.
+  Gdy wcześniej załadowany DocPro odzyskuje prawo edycji wizyty, jego
+  formularz ponownie ocenia przyciski także bez dotknięcia pól.
+  Na Klirensie potwierdzenie zapisu wizyty pochodzi z jej edytora. Oddzielny
+  wynik Klirensu zachowuje własną obsługę zapisu.
+- Przed zamknięciem karty z menu sprawdzamy pojedynczy wynik i pakiet,
+  także w tle. Niezapisane pola, częściowy zapis lub otwarte okno przypięcia
+  wymagają dokończenia pracy lub wyczyszczenia pól w Jednostkach lab.
+  Wstępne ładowanie laboratorium w tle nie blokuje zamknięcia karty.
+  Sprawdzanie pól zaczyna się po pierwszym otwarciu tego panelu.
+- Bez karty osobne obliczenie można wyczyścić w HOMA, Steroidach,
+  pojedynczym badaniu oraz formularzach posiłku i dawki w Cukrzycy.
+  Menu nie usuwa tabeli dnia, notatek ani pozycji terminarza. Bez dostępnego
+  formularza „Wyczyść” jest nieaktywne. Dotyczy to również stron
+  informacyjnych otwieranych poza powłoką.
