@@ -61,7 +61,8 @@ for (const shell of [false, true]) {
 
       hold.release();
       // Dane pacjenta dochodzą przy otwartym okienku: pigułka i okienko pokazują pacjenta razem.
-      await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni F\. · \d+ l\.$/u);
+      await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ l\.$/u);
+      await expect(pill.locator('[data-header-surname]')).toHaveText('Fikcyjny');
       await expect(pill.locator('[data-header-save-label]')).toHaveText('Tylko odczyt');
       const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });
       await expect(popover).toBeVisible();

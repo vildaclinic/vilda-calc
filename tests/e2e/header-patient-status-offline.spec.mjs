@@ -349,9 +349,10 @@ async function headerAtWidths(page, owner, state, info, mode) {
     if (width < 992) {
       await expect(status).toBeVisible();
       await expect(status).toHaveAttribute('data-save-state', state);
-      // P-WIZYTA-ZMIANA-PACJENTA: przy pacjencie z otwartej karty Gabinetu pigułka ma dwie linie:
-      // „Antoni F. · 13 l.” i stan wizyty. Po zimnym starcie offline karta wraca z tym samym pacjentem.
-      await expect(status.locator('[data-header-patient-line]')).toHaveText(/^Antoni F\. · \d+ (l\.|mies\.)$/u);
+      // P-WIZYTA-ZMIANA-PACJENTA: przy otwartej karcie Gabinetu nagłówek pokazuje dane pacjenta
+      // „Antoni · 13 l. / Fikcyjny” i stan wizyty. Po zimnym starcie offline karta wraca z tym samym pacjentem.
+      await expect(status.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ (l\.|mies\.)$/u);
+      await expect(status.locator('[data-header-surname]')).toHaveText('Fikcyjny');
       await expect(status.locator('[data-header-save-label]'))
         .toHaveText(state === 'saved' ? /^(Wizyta|Edycja) \d{2}\.\d{2} · zapisano$/u : 'Niezapisane zmiany');
     } else {
