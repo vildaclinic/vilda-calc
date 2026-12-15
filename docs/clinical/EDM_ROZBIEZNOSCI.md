@@ -184,9 +184,9 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   (`vilda_home_encounter.js`, `revisionTarget`; `vilda_data_import_export.js:1583`; `vilda_vault.js:4224–4238`)
   i pomiarem na kodzie sejfu uruchomionym poza przeglądarką, na fikcyjnych danych; nie w przeglądarce.
 - **Status.** Do decyzji. Zapisane przy `docs/OTYLOSC_DO_KARTY_PLAN.md` (uzasadnienie wariantu M1); dotyczy
-  całej aplikacji, nie tylko leczenia otyłości. Dla listy leczenia otyłości w zapisie wizyty (kopii dziennika)
-  właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja § 2 pkt 14). Pozostała
-  treść wizyty — do decyzji.
+  całej aplikacji, nie tylko leczenia otyłości. Dla zmian, które w liście leczenia otyłości w zapisie wizyty
+  robi kopia dziennika, właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja
+  § 2 pkt 14). Zmiany tej listy bez wpisu w dzienniku (np. R-13) i pozostała treść wizyty — do decyzji.
 
 ## R-15. Usunięcie notatki wersji wpisu dziennika otyłości poza dziennikiem
 

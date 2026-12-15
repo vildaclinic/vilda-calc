@@ -89,10 +89,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Nowa wizyta i wybór osoby w Szybkiej ścieżce zachowują własne potwierdzenia.
 14. **Lista leczenia otyłości w zapisie wizyty jest kopią dziennika.** Źródłem wpisów leczenia otyłości
     jest dziennik (notatki pacjenta; każda wersja wpisu zapisana raz). Lista `obesityTherapyPoints`
-    w zapisie wizyty jest jego kopią dla list pacjentów. Kopia może zmienić listę w zapisanej wizycie
-    bez zachowania poprzedniej listy; śladem zmiany są wersje wpisów w dzienniku. Dotyczy tylko tej
-    listy, do etapu 9 planu (decyzja właściciela z 2026-12-15, DO1 w `docs/OTYLOSC_DO_KARTY_PLAN.md`;
-    R-14).
+    w zapisie wizyty jest jego kopią dla list pacjentów. Kopia zmienia listę w zapisanej wizycie tylko
+    z zapisem tej wizyty (pkt 1 i 12 obowiązują bez zmian), bez zachowania poprzedniej listy; śladem
+    zmiany są wersje wpisów w dzienniku. Ślad nie jest pełny: DocPro zmienia listę także bez wpisu
+    w dzienniku (R-13), a notatkę wersji można usunąć poza dziennikiem (R-15). Dotyczy tylko tej listy,
+    do etapu 9 planu (decyzja właściciela z 2026-12-15, DO1 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; R-14).
 
 ## 3. Reguły do brania pod uwagę
 

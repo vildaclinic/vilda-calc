@@ -13,11 +13,12 @@ istniejących danych). Od nich zależy kształt etapów 1 i 4–8. DO8 rozstrzyg
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
-`vilda_data_import_export.js`, `vilda_home_encounter.js`): cytowane wiersze mają tę samą treść pod nowymi numerami,
-które poprawiono; pomiarów zapisu wizyty na nim nie powtarzano. Ustalenia pochodzą z kodu, dokumentacji i historii git
-oraz z uruchomienia produkcyjnych funkcji i kodu sejfu na fikcyjnych danych, w kopii roboczej poza repozytorium. W
-przeglądarce uruchomiono tylko prototyp przełącznika „tylko do odczytu” (etap 8a). Przed kodowaniem danego etapu
-pomiary trzeba powtórzyć na bieżącym kodzie (sekcja „Czego nie sprawdzono”).
+`vilda_data_import_export.js`, `vilda_home_encounter.js`, `vilda_visit_context.js`) i dodaje odmowy zapisu przy
+niezgodnej wizycie albo kartotece. Cytowane wiersze mają tę samą treść; numery w `vilda_data_import_export.js`
+poprawiono, w `vilda_home_encounter.js` się nie zmieniły. Pomiarów zapisu wizyty po #1289 nie powtarzano. Ustalenia
+pochodzą z kodu, dokumentacji i historii git oraz z uruchomienia produkcyjnych funkcji i kodu sejfu na fikcyjnych
+danych, w kopii roboczej poza repozytorium. W przeglądarce uruchomiono tylko prototyp przełącznika „tylko do odczytu”
+(etap 8a). Przed kodowaniem danego etapu pomiary trzeba powtórzyć na bieżącym kodzie (sekcja „Czego nie sprawdzono”).
 
 Powiązane dokumenty: `docs/GH_DO_KARTY_PLAN.md` (wzorzec; zasady, decyzje D1–D12, etap 6),
 `docs/KARTA_LECZENIE_PLAN.md` (dzisiejsza karta otyłości „Przegląd | Wpisy | Analiza”; jego etap 4 i decyzja D5
@@ -78,7 +79,7 @@ Wniosek z analizy: to nie jest budowa modułu od zera, jak przy GH. Widok, ocena
 Karcie albo w czytelnym module wspólnym. Brakuje wpisu zdarzeń zmieniających przebieg leczenia, miejsca w rejestrze
 modułów i kilku funkcji monitora. Przed pierwszym kodem trzeba jednak rozstrzygnąć dwie sprawy: dwa magazyny danych
 (GH tego nie miał) i wpisy robione poza wizytą (w GH zakazane od 2026-12-07, R-01; w otyłości wprowadzone decyzją nr 2
-z 2026-11-17/18).
+z 2026-11-17/18). Magazyn danych rozstrzygnął właściciel 2026-12-15 (DO1: M1); wpisy poza wizytą czekają na DO2.
 
 ## Najważniejsze ustalenia
 
@@ -92,13 +93,13 @@ z 2026-11-17/18).
    które ten plan przejmuje. To jedyny wariant, który nie odwraca żadnej zapisanej decyzji właściciela i w którym
    praca na dwóch urządzeniach nie niszczy źródła. Kilka decyzji plan jednak zawęża albo zmienia — wymienia je tabela
    „Co ten plan robi z zapisanymi decyzjami”, przy większości z nich ze wskazaniem decyzji (DO), w której właściciel
-   ma je potwierdzić. Właściciel przyjął M1 razem z potwierdzeniami z DO1 2026-12-15; potwierdzenia z innych decyzji
+   ma je potwierdzić. 2026-12-15 właściciel przyjął M1 razem z potwierdzeniami z DO1; potwierdzenia z innych decyzji
    czekają.
 4. **Pomiary znalazły sześć usterek istniejących dziś**, niezależnych od przeniesienia (sekcja „Usterki istniejące
    dziś”). Dwie mogą już dotyczyć prawdziwych danych: zdublowane wpisy, gdy zapis wizyty dotarł na drugie urządzenie
    bez notatek dziennika, i kolejność Zakończenia i Włączenia z tego samego dnia — po zmianie leku jednego dnia
    pacjent znika z list „aktualnie leczeni”. Sprawdzić to może tylko właściciel, na własnym urządzeniu — raportem
-   stanu danych przyjętym 2026-12-15 (DO14 a).
+   stanu danych z etapu 1 (DO14 a, przyjęta 2026-12-15).
 5. **Kolejność prac jest inna niż w GH:** najpierw poprawki odczytu, dzięki którym żadne urządzenie nie zdubluje
    wpisów ani nie pomyli ich kolejności (etap 1, bez zdarzeń przebiegu w Karcie), dopiero potem zapis z Karty.
    Poprawka odczytu musi być na wszystkich urządzeniach, zanim Karta pierwszy raz zapisze kopię.
@@ -309,6 +310,8 @@ etap 1 usuwa te, które da się usunąć bez zdarzeń przebiegu w Karcie.
 
 ## Sprawa do rozstrzygnięcia przed kodem: dwa magazyny i wpis poza wizytą
 
+Magazyn danych rozstrzygnął właściciel 2026-12-15: wariant M1 (DO1). Wpis poza wizytą czeka na decyzję DO2.
+
 Plan GH zapisał: „Otyłość ma dziś dwa magazyny (punkty wizyty i notatki z Karty) — przed przeniesieniem trzeba osobno
 zdecydować, jak je scalić.” Zderzają się tu trzy zapisane decyzje właściciela:
 
@@ -407,6 +410,9 @@ listy pacjentów czytają dziennik, a lustro znika.
 
 ## Zasady docelowe (propozycja)
 
+Zasadę 2 (dziennik źródłem, lista w wizycie kopią) i część „bez zmiany sejfu” zasady 7 właściciel przyjął 2026-12-15
+(DO1 a, b); reszta listy jest propozycją.
+
 1. **Jedno miejsce wpisu: Karta pacjenta.** DocPro niczego nie zapisuje dla pacjenta (kierunek z 2026-12-14).
 2. **Jedno źródło prawdy: dziennik.** Lista w wizycie jest lustrem — kopią dla list pacjentów, pisaną jedną funkcją;
    nikt jej nie edytuje. Do 8b drugim piszącym jest monitor DocPro (etap 4). Widoki kliniczne czytają projekcję;
@@ -452,7 +458,7 @@ listy pacjentów czytają dziennik, a lustro znika.
 
 | Etap | Zakres | Klasyfikacja zmiany | Zależności |
 |---|---|---|---|
-| 0 | Decyzje właściciela; wpisy R-11–R-15 i pytanie prawne (zrobione); reguła CI dla otyłości; pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
+| 0 | Decyzje właściciela (przyjęte 2026-12-15: DO1, DO12, DO13 — wariant A, DO14 a; pozostałe czekają); wpisy R-11–R-15, pytanie prawne i pkt 14 w § 2 instrukcji EDM (zrobione); reguła CI dla otyłości; pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
 | 1 | Uszczelnienie odczytu i lustra, bez nowych rodzajów wpisu w Karcie: raport stanu danych, punkt lustra nie jest dawnym punktem, powtórki pokazane lekarzowi, kolejność wpisów z jednego dnia, widoczny stan po usunięciu notatki, reguły przy „Przywróć” i pytanie potwierdzające, przerwany zapis, testy kilku urządzeń | funkcjonalna (odczyt i przenoszenie dawnych punktów); reguła kolejności — kliniczna; stan po usunięciu notatki — do oceny klinicznej (DO14 e); makieta (raport, dopisek z punktu 2, komunikaty z punktów 3 i 5, przejęcie punktu lustra — DO14 c) | PR zmieniające wspólną funkcję projekcji — po kroku 1 etapu 3 (testy zamrażające); DO1, DO13, DO14, DO15 |
 | 2 | „Leczenie otyłości” w rejestrze modułów: pozycja w oknie „Wybierz rodzaj leczenia”, pozycja na liście leczeń, własna sekcja z dzisiejszą kartą; przejścia do DocPro zostają | brak — bez zmiany zapisu i obliczeń; makieta | DO7 |
 | 3 | Przygotowanie: testy zamrażające zachowanie monitora i „Zaleceń”; katalog leków i tabele dawek jako dane; czytelne źródło `obesity_therapy.js` (krok 2b, według DO9); czytelne funkcje wiersza tabeli i sprawdzania wpisu | testy; refaktoryzacja 1:1 z testem różnicowym | DO10; DO9 dla kroków 2b i 3 |
@@ -536,9 +542,9 @@ makietą, odmowa „Przywróć”, gdy przywrócenie łamie reguły cykli, i pyt
    skasowaniu znacznika nie ma po czym poznać, że wersję usunięto. Czy i jak zapisać ten stan, rozstrzyga PR tego
    punktu: byłby to nowy zapis w danych pacjenta, więc poza otwartą wizytą wymaga decyzji właściciela (instrukcja EDM
    § 2 pkt 1), i nie może dodać nowej wartości operacji (zasada 7). Punkt lustra, którego notatek nie ma, nie zostaje
-   na zawsze w stanie oczekiwania na notatki (punkt 2): lekarz dostaje jawną drogę przejęcia go jako wpisu (DO14 c).
-   Przejęcie punktu, który jest Włączeniem albo Zakończeniem, to zdarzenie przebiegu: wchodzi dopiero z etapem 6, w
-   otwartej wizycie; w etapie 1 taki punkt jest tylko widoczny.
+   na zawsze w stanie oczekiwania na notatki (punkt 2), jeżeli właściciel przyjmie DO14 (c): lekarz dostaje wtedy
+   jawną drogę przejęcia go jako wpisu. Przejęcie punktu, który jest Włączeniem albo Zakończeniem, to zdarzenie
+   przebiegu: wchodzi dopiero z etapem 6, w otwartej wizycie; w etapie 1 taki punkt jest tylko widoczny.
 6. **Reguły, których dziś brakuje w Karcie:** „Przywróć” sprawdza reguły cykli; okno wpisu przy „Popraw” Kontynuacji
    pokazuje pytanie potwierdzające zwracane przez reguły (np. gdy nowa data przenosi wpis do innego cyklu). Wybór
    „cykl bez Włączenia” (R4) wchodzi dopiero w etapie 5.
@@ -557,11 +563,12 @@ usuniętą wersją). Każdy PR pokazuje testem, czy ją zmienia; jeżeli tak —
 (`AGENTS.md` § 3). Punkt 3 niczego nie ukrywa, więc sam projekcji nie zmienia.
 
 Kolejność w etapie: raport (punkt 1) wchodzi przed regułą kolejności (punkt 4). Właściciel wybrał raport (DO14 a,
-2026-12-15), więc reguła wchodzi dopiero po jego uruchomieniu i przekazaniu wyniku — tylko tak raport policzy przed
-wdrożeniem pacjentów, u których reguła zmieni podział na cykle (DO13, „Ryzyka”).
+2026-12-15), więc reguła wchodzi dopiero po jego uruchomieniu i przekazaniu wyniku — tylko tak przed wdrożeniem reguły
+raport policzy pacjentów, u których zmieni ona podział na cykle (DO13, „Ryzyka”).
 
 Warunek wyjścia: poprawka jest na wszystkich urządzeniach Gabinetu, zanim zacznie się etap 4. Blokady starszych wersji
 w aplikacji nie ma, więc potwierdza to właściciel (DO11 a). Nowa wersja musi też znosić lustra zapisane przez starszą.
+Przed etapem 4 właściciel uruchamia też raport stanu danych i przekazuje wynik (DO14 a, przyjęta 2026-12-15).
 
 ### Etap 2 — „Leczenie otyłości” w rejestrze modułów
 
@@ -647,7 +654,7 @@ lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed
   pustym szkicem, a jej zapis niesie projekcję.
 - **Para zapisu.** Lustro zawsze zapisuje jednocześnie `window.obesityTherapyPoints` i klucz modułu
   `OBESITY_THERAPY_POINTS`, z wymuszeniem. Inaczej przy pustej projekcji wraca stara lista albo zapis jest odrzucany
-  (`mergeMainSessionOwnedFields`, `vilda_data_import_export.js:2137–2164`). Osobny test pustej projekcji (wszystkie
+  (`mergeMainSessionOwnedFields`, `vilda_data_import_export.js:2144–2164`). Osobny test pustej projekcji (wszystkie
   wpisy wycofane).
 - **Szybka ścieżka.** `retainPatientFacts` u pacjenta z dziennikiem bierze projekcję zamiast kopii z poprzedniej
   wizyty. Ta gałąź nie ma dziś testu.
@@ -989,7 +996,8 @@ wizycie przestaje nadążać za dziennikiem.
 Wymaga zmiany decyzji z 2026-11-19 („bez zmiany sejfu”) i przeliczenia bazy fragmentu natywnego sejfu (`AGENTS.md` §
 2). Właściciel odrzucił tę drogę 2026-11-19 ze względu na zmianę obrazu sejfu i kolejkę E3-PR0, wstrzymaną decyzją z
 2026-11-26 (`docs/SYNC_PRZYROSTOWA_PLAN.md`). Sam plik sejfu jest od tamtej pory zmieniany dalej — ponad 20 commitów
-do 2026-12-15. Według DO1 (c), przyjętej 2026-12-15: bez terminu, osobną decyzją po 8b.
+do 2026-12-15. Czy i kiedy wrócić do tej drogi, właściciel rozstrzygnie osobną decyzją po 8b, bez terminu (DO1 c,
+przyjęta 2026-12-15).
 
 ## Czytelne źródło plików otyłości
 
@@ -1117,8 +1125,9 @@ Jak dziennik ma się do zasad z § 2 instrukcji oraz do dwóch reguł spoza § 2
 
 Plan nie poprawia tych różnic „przy okazji” (instrukcja § 4 pkt 4). Etapy 1, 4–6, 7 (podpowiedź leku), 8a i 8b
 zmieniają jednak zapis, poprawianie albo usuwanie: DO2 i DO4 są zarazem decyzją o R-11, DO3 — o R-12, DO11 (etap 8a) —
-o R-13, a etap 1 z DO14 — o R-15. R-14 jest poza tym planem. Każdy PR tych etapów ma w opisie sekcję „Dokumentacja
-medyczna (EDM)” (instrukcja § 4 pkt 2).
+o R-13, a etap 1 z DO14 — o R-15. R-14 jest poza tym planem, z wyjątkiem zmian, które w liście otyłości w zapisie
+wizyty robi kopia (DO1 d, 2026-12-15; instrukcja EDM § 2 pkt 14). Każdy PR tych etapów ma w opisie sekcję
+„Dokumentacja medyczna (EDM)” (instrukcja § 4 pkt 2).
 
 Po tym planie (M1, przy przyjęciu propozycji DO2–DO4): zdarzenia przebiegu oraz ich poprawki i unieważnienia powstają
 tylko w otwartej wizycie (pkt 1). Poza wizytą zostaje Kontynuacja ze źródłem „Pacjent” z jej „Popraw”, „Usuń”,
@@ -1180,7 +1189,7 @@ potwierdzone 2026-12-15 (DO1 d; instrukcja EDM § 2 pkt 14).
   dopiero, gdy DocPro nie będzie zapisywał niczego dla pacjenta.
 - **P-KARTA-LECZENIE, etap 4** („Uzgodnienie z kartą B1”, do zrobienia): etap 2 tego planu przejmuje go dla otyłości i
   zmienia miejsce karty zapisane w decyzji D5 tamtego planu (DO7).
-- **Etap 5b GH** czeka na słowo właściciela. Plan GH umieszcza otyłość „po etapie 5”; właściciel przyjął 2026-12-15,
+- **Etap 5b GH** czeka na słowo właściciela. Plan GH umieszczał otyłość „po etapie 5”; właściciel przyjął 2026-12-15,
   że otyłość nie czeka na 5b (DO12). Technicznie wspólny jest tylko odbiornik skoku. Gdyby „Zalecenia” miały przejść
   do „Narzędzi klinicznych” (DO8), najprościej zrobić to razem z kalkulatorem GH w 5b albo po nim.
 - **Listy pacjentów GH** sejf liczy z tego samego, najpóźniej zapisanego zapisu wizyty, a Karta wyznacza „najnowszą
@@ -1374,8 +1383,8 @@ prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   (R3, „remisy w kolejności tablicy”); wynik przypadku CY-8 zostaje. Jeżeli właściciel nie przyjmie żadnego wariantu:
   kolejność wpisów z jednego dnia dalej zależy od kolejności notatek (U2 zostaje), a zmiana leku jednego dnia w Karcie
   (etap 5) wymaga innej reguły — to też zmiana kliniczna. Wymaga akceptacji klinicznej właściciela. **2026-12-15
-  właściciel wybrał wariant A.** Akceptację kliniczną samej reguły (`AGENTS.md` § 3 pkt 7) daje przy PR etapu 1, punkt
-  4 — na tabeli przypadków „wejście → wynik”, po wyniku raportu stanu danych.
+  właściciel wybrał wariant A.** Akceptację kliniczną samej reguły (`AGENTS.md` § 3 pkt 7) da przy PR punktu 4 etapu 1
+  — na tabeli przypadków „wejście → wynik”, po wyniku raportu stanu danych.
 - **DO14** — istniejące dane. (a) Czy uruchomić raport stanu danych na własnym urządzeniu (etap 1, punkt 1; forma:
   pozycja w Ustawieniach, wynik to tabela liczb) — przed wdrożeniem reguły kolejności (etap 1, punkt 4) i przed etapem
   4. Tak: przed etapem 4 wiadomo, ilu pacjentów ma zdublowane wpisy albo niezgodność po zmianie leku. Nie: etap 4
@@ -1396,8 +1405,9 @@ prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   (instrukcja EDM § 2 pkt 1). Sposób zapisu przedstawi do akceptacji PR punktu 5 etapu 1. Propozycja: (a) tak; (b)
   właściciel, przypadek po przypadku w Karcie, bez naprawy automatycznej; (c) lekarz może go przejąć jako nowy wpis;
   (d) zostają tylko do odczytu, a kopia przepisuje je bez zmian (etap 4); (e) poprzednia zachowana wersja, a ocena wg
-  ChPL jest wstrzymana jak przy konflikcie dwóch wersji (ustalenie (2) z 2026-11-17/18). **Przyjęty 2026-12-15 punkt
-  (a)** — raport w proponowanej formie; punkty (b)–(e) czekają.
+  ChPL jest wstrzymana jak przy konflikcie dwóch wersji (ustalenie (2) z 2026-11-17/18). **2026-12-15 przyjęto punkt
+  (a), według propozycji:** raport stanu danych w Ustawieniach, wynik to tabela liczb; właściciel uruchamia go przed
+  regułą kolejności (etap 1, punkt 4) i przed etapem 4. Punkty (b)–(e) czekają.
 - **DO15** — słownik i sposób pokazania powodu. W otyłości dziś: „wpis”, „Popraw”, „Usuń”. W GH: „punkt”, „Edytuj”,
   „Unieważnij punkt”, przyczyny „Wpis omyłkowy”, „Punkt zdublowany”, „Inna przyczyna”. Propozycja: w otyłości zostaje
   „wpis”; nazwy przycisków, przyczyn i teksty odmowy są ujednolicone z GH tam, gdzie znaczą to samo. Powód
@@ -1424,7 +1434,8 @@ Pytania pomocnicze (nie są decyzjami, ale zmieniają wagę ryzyk):
 - Czy masy od rodziców wpisywane są zwykle na telefonie, a wizyty prowadzone na komputerze? Od tego zależy, jak często
   dochodzi do pracy na dwóch urządzeniach.
 - Jak aktualne muszą być listy „Leczenie otyłości: aktualnie leczeni / lek X” — czy służą na przykład do recept?
-  Jeżeli muszą być aktualne od razu, właściwą drogą jest etap 9, a nie M2.
+  Jeżeli muszą być aktualne od razu, właściwą drogą jest etap 9, a nie M2 — wtedy trzeba wrócić do DO1 (c), gdzie
+  2026-12-15 przyjęto etap 9 bez terminu, osobną decyzją po 8b.
 - Czy u któregoś pacjenta po zmianie leku jednego dnia Karta pokazuje dziś „Zapis wymaga uporządkowania”? To
   potwierdziłoby usterkę U2. Sprawdzić może tylko właściciel.
 
@@ -1448,8 +1459,8 @@ Pytania pomocnicze (nie są decyzjami, ale zmieniają wagę ryzyk):
   mogą zmienić reguła kolejności z DO13 oraz punkty 2 i 5 zakresu etapu 1 (punkt lustra bez notatek; wpis z usuniętą
   wersją). Trajektoria na stronach wzrostu i porównanie kliniczne wizyt czytają listę z wizyty — dotyka ich etap 4
   (lustro).
-- Etap 9 jest zapisany jako kierunek bez terminu — przyjęte 2026-12-15 (DO1 c). Bisfosfoniany są poza etapami tego
-  planu i czekają do 8a — przyjęte 2026-12-15 (DO12).
+- Etap 9 jest kierunkiem bez terminu, do osobnej decyzji po 8b — przyjęto 2026-12-15 (DO1 c). Bisfosfoniany są poza
+  etapami tego planu i czekają do 8a — przyjęto 2026-12-15 (DO12).
 - Etap 7b („Zalecenia” w Karcie) dopisano po drugim przeglądzie, wzorem GH; wchodzi tylko po decyzji DO8.
 - Spis obliczeń i klasyfikacja testów są w repozytorium jako załączniki tego planu (w GH zostały poza nim).
 
@@ -1538,6 +1549,8 @@ dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond 
 - Czy czytelne źródło `obesity_therapy.js` da się złożyć z wersji czytelnej i późniejszych zmian bez niespodzianek —
   sprawdzono mechanikę dowodu, nie wykonano odtworzenia.
 - Czasu pracy. Szacunek autora wariantu M1: 40–50% pracy GH, 12–18 PR; niepoparty pomiarem.
+- Pomiarów zapisu wizyty nie powtórzono po #1289 (`404d8c1d`, tożsamość wizyty przy zapisie); sprawdzono tylko, że
+  cytowane wiersze kodu mają tę samą treść.
 
 ## Załącznik A — spis obliczeń i reguł modułu DocPro (52 pozycje)
 
