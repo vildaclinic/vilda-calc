@@ -118,6 +118,14 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Aktualizacja nie upoważnia do zapisu wizyty ani do porzucenia szkicu. Zachowaj osobno
     datę konsultacji i datę pomiaru. Jeśli nie można potwierdzić wersji bazowej starszego
     szkicu, pozostaw dane do sprawdzenia i nie wznawiaj automatycznie edycji.
+20. **Zmiana osoby w Terminarzu (2026-12-15).** W jednym otwartym formularzu „Dodaj termin”
+    każda wybrana osoba ma własny szkic, również po zwinięciu szczegółów klinicznych.
+    Przywrócenie wymaga ponownego wyboru tego samego identyfikatora. Nazwisko ani otwarta
+    karta w innym widoku nie potwierdzają tożsamości. Na liście oczekujących oddzielaj
+    notatkę i pilność od wspólnej procedury i harmonogramu. Zmiana wyboru niczego nie
+    zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
+    opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
+    Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
 
 ## 3. Reguły do brania pod uwagę
 
