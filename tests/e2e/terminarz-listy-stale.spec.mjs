@@ -8,6 +8,49 @@ test('lista: autocomplete nie przesuwa edytora, wybór zamyka wyniki, a edycja p
   await exerciseWaitlistEditor(page);
 });
 
+test('zmiana osoby na liście rozdziela notatkę i pilność, zachowując termin całej listy', async ({ page }) => {
+  const { dialogs } = await openWaitlists(page);
+  const [a, b] = await seedPatients(page, 2);
+  const label = 'Fikcyjna procedura';
+  const dateISO = '2027-04-12', time = '10:30';
+  await createList(page, label, true);
+  await waitlistCard(page, label).locator('[data-wl-addto]').click();
+  const overlay = page.locator('#tzWlOverlay');
+  const note = overlay.locator('#tzWlNote');
+  const save = overlay.locator('#tzWlSave:visible, #tzWlSave2:visible');
+  const rows = () => page.evaluate(() => window.VildaVault.listProcedureWaitlist());
+  await selectPatient(page, a);
+  await note.fill('Fikcyjna notatka A');
+  await overlay.locator('[data-prio="urgent"]').click();
+  await overlay.locator('#tzWlSchedDate').fill(dateISO);
+  await overlay.locator('#tzWlSchedTime').fill(time);
+
+  async function changeTo(patient, body, priority) {
+    await overlay.locator('#tzWlChange').click();
+    await expect(note).toBeHidden();
+    await expect(save).toBeDisabled();
+    await selectPatient(page, patient);
+    await expect(note).toHaveValue(body);
+    await expect(overlay.locator('[data-prio][aria-pressed="true"]')).toHaveAttribute('data-prio', priority);
+    await expect(overlay.locator('#tzWlProc')).toHaveValue(label);
+    await expect(overlay.locator('#tzWlSchedDate')).toHaveValue(dateISO);
+    await expect(overlay.locator('#tzWlSchedTime')).toHaveValue(time);
+  }
+  await changeTo(b, '', 'normal');
+  await note.fill('Fikcyjna notatka B');
+  await changeTo(a, 'Fikcyjna notatka A', 'urgent');
+  await changeTo(b, 'Fikcyjna notatka B', 'normal');
+  expect(await rows()).toEqual([]);
+  await save.click();
+  await expect(overlay).toHaveCount(0);
+  expect(await rows()).toMatchObject([{
+    patientId: b.patientId, procedureType: label, body: 'Fikcyjna notatka B', waitlistPriority: 'normal',
+  }]);
+  const schedules = await page.evaluate(() => window.VildaVault.getWaitlistSchedules());
+  expect(schedules[label.toLowerCase()]).toMatchObject({ dateISO, time });
+  expect(dialogs).toEqual([]);
+});
+
 test('lista blokuje zmianę pacjenta do zakończenia zapisu poprzedniego wpisu', async ({ page }) => {
   await openWaitlists(page);
   const [a, b] = await seedPatients(page, 2);

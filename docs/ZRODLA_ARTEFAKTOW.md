@@ -5943,6 +5943,20 @@ Po `npm run podbij-wersje` odtwórz warstwę Karty poleceniem
 `node tools/clinical-audit-auth-delta.mjs --write` i sprawdź pakiet wizyt
 poleceniem `node tools/build-visit-ui-precache.mjs`.
 
+## Terminarz i zmiana osoby (2026-12-15)
+
+Źródłem jest publikowany plik `vilda_terminarz.js`. W funkcji `He` funkcje
+`capturePatient` i `showPatient` obsługują pola i stan sterujący formularza.
+`searchRecipient` i `chooseRecipient` rozdzielają szkice. `recipientCurrent` sprawdza
+odbiorcę przed zapisem i przejściem do `TzOpenFullEditor`. W `Dr` wybór osoby z
+`bindWaitlistPatientPicker` oddziela notatkę i priorytet. Próby na fikcyjnych kartotekach
+obejmują `terminarz-szkice-pacjentow.spec.mjs`, `terminarz-tozsamosc.spec.mjs`,
+`terminarz-transakcje.spec.mjs` i `terminarz-listy-stale.spec.mjs`.
+W publikowanym `vilda_auth_ui.js` funkcja `CareOpenLegacyNoteEditor` rozpoznaje
+przekazanie z krótkiego formularza przez `calendarHandoff` i aktywne powiązanie
+z Terminarzem. Po `npm run podbij-wersje` uruchom
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
 ## Powrót do Jednostek lab. i zapis Klirensu (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_shell.js` funkcje `Sm_captureLabReturn` i
