@@ -711,7 +711,26 @@ for (const button of la) button.addEventListener("click", () => {
   ja();
   if (Re === "custom") Oe?.focus();
 });
-for(var Ti=0;Ti<sa.length;Ti+=1)(function(f){f.addEventListener("click",function(){Pi=parseInt(f.getAttribute("data-mon"),10)||12;for(var k=0;k<sa.length;k+=1)sa[k].classList.toggle("is-on",sa[k]===f);da()})})(sa[Ti]);Oe&&Oe.addEventListener("input",function(){da()});function ja(){A&&(A.textContent=s==="absence"?l?"Zapisz zmiany":"Zapisz nieobecno\u015B\u0107":ji()?tzPrzedluzanie()?"Zapisz i przed\u0142u\u017C seri\u0119":"Sprawd\u017A i zapisz":_?"Zapisz zmiany":"Zapisz termin")}var qa=m.querySelector("#tzNtAbsSec"),se=m.querySelectorAll("#tzNtAbsKind .tz-ntcat[data-abskind]"),Ta=m.querySelector("#tzNtAbsName"),St=m.querySelector("#tzNtAbsFrom"),Mt=m.querySelector("#tzNtAbsTo"),nn=m.querySelector("#tzNtAbsSum"),Mi={vacation:"Urlop",conference:"Konferencja",congress:"Zjazd",training:"Szkolenie",other:"Nieobecno\u015B\u0107"},ca="vacation";St&&(St.value=t&&/^\d{4}-\d{2}-\d{2}$/.test(t)?t:c.anchorISO||Q()),Mt&&(Mt.value=St?St.value:c.anchorISO||Q());function on(){if(!St||!Mt)return[];var f=H(St.value),k=H(Mt.value);if(!f||!k||k<f)return[];for(var F=[],O=new Date(f.getFullYear(),f.getMonth(),f.getDate()),V=0;O<=k&&F.length<Ae&&V<800;)V+=1,F.push(R(O)),O.setDate(O.getDate()+1);return F}function Ma(){if(nn){var f=on();nn.textContent=f.length?"Ca\u0142odniowo \xB7 "+f.length+" "+(f.length===1?"dzie\u0144":"dni")+" oznaczonych jako niedost\u0119pne.":"Wybierz poprawny zakres dat (Do \u2265 Od)."}}for(var Bi=0;Bi<se.length;Bi+=1)(function(f){f.addEventListener("click",function(){ca=f.getAttribute("data-abskind");for(var k=0;k<se.length;k+=1)se[k].classList.toggle("is-on",se[k]===f)})})(se[Bi]);if(St&&St.addEventListener("change",function(){Mt&&Mt.value<St.value&&(Mt.value=St.value),Ma()}),Mt&&Mt.addEventListener("change",Ma),r&&l){TzReadSeries(i, r, draft.belongs).then(function(f){var k=(f||[]).filter(function(M){return M&&M.category==="absence"&&M.dueDateISO});if(k.length){var F={},O=[];k.forEach(function(M){var lt=String(M.dueDateISO).slice(0,10);lt&&!F[lt]&&(F[lt]=M,O.push(lt))}),O.sort();
+for(var Ti=0;Ti<sa.length;Ti+=1)(function(f){f.addEventListener("click",function(){Pi=parseInt(f.getAttribute("data-mon"),10)||12;for(var k=0;k<sa.length;k+=1)sa[k].classList.toggle("is-on",sa[k]===f);da()})})(sa[Ti]);Oe&&Oe.addEventListener("input",function(){da()});function ja(){A&&(A.textContent=s==="absence"?l?"Zapisz zmiany":"Zapisz nieobecno\u015B\u0107":ji()?tzPrzedluzanie()?"Zapisz i przed\u0142u\u017C seri\u0119":"Sprawd\u017A i zapisz":_?"Zapisz zmiany":"Zapisz termin")}var qa=m.querySelector("#tzNtAbsSec"),se=m.querySelectorAll("#tzNtAbsKind .tz-ntcat[data-abskind]"),Ta=m.querySelector("#tzNtAbsName"),St=m.querySelector("#tzNtAbsFrom"),Mt=m.querySelector("#tzNtAbsTo"),nn=m.querySelector("#tzNtAbsSum"),Mi={vacation:"Urlop",conference:"Konferencja",congress:"Zjazd",training:"Szkolenie",other:"Nieobecno\u015B\u0107"},ca="vacation";St&&(St.value=t&&/^\d{4}-\d{2}-\d{2}$/.test(t)?t:c.anchorISO||Q()),Mt&&(Mt.value=St?St.value:c.anchorISO||Q());
+function TzAbsenceRange() {
+  const start = H(St.value), end = H(Mt.value);
+  if (R(start) !== St.value || R(end) !== Mt.value || end < start) {
+    return { error: "Wybierz poprawny zakres dat (Do nie może być wcześniej niż Od)." };
+  }
+  const days = [];
+  for (const date = new Date(start); date <= end; date.setDate(date.getDate() + 1)) {
+    if (days.length >= Ae) return { error: "Jedna nieobecność może obejmować maksymalnie " + Ae + " dni." };
+    days.push(R(date));
+  }
+  return { days };
+}
+function Ma() {
+  if (!nn) return;
+  const { days, error } = TzAbsenceRange();
+  nn.textContent = error || "Całodniowo · " + days.length + (days.length === 1 ? " dzień" : " dni") +
+    " oznaczonych jako niedostępne.";
+}
+for(var Bi=0;Bi<se.length;Bi+=1)(function(f){f.addEventListener("click",function(){ca=f.getAttribute("data-abskind");for(var k=0;k<se.length;k+=1)se[k].classList.toggle("is-on",se[k]===f)})})(se[Bi]);if(St&&St.addEventListener("change",function(){Mt&&Mt.value<St.value&&(Mt.value=St.value),Ma()}),Mt&&Mt.addEventListener("change",Ma),r&&l){TzReadSeries(i, r, draft.belongs).then(function(f){var k=(f||[]).filter(function(M){return M&&M.category==="absence"&&M.dueDateISO});if(k.length){var F={},O=[];k.forEach(function(M){var lt=String(M.dueDateISO).slice(0,10);lt&&!F[lt]&&(F[lt]=M,O.push(lt))}),O.sort();
 if (O.length !== f.length || !TzSameSeriesVersion(F[pt(r)], r)) throw new Error(TzSeriesChanged);
 d=F;var V=k[0].title&&String(k[0].title).trim()||"Nieobecno\u015B\u0107",dt=null;Object.keys(Mi).forEach(function(M){!dt&&Mi[M]===V&&(dt=M)}),ca=dt||"other";for(var ct=0;ct<se.length;ct+=1)se[ct].classList.toggle("is-on",se[ct].getAttribute("data-abskind")===ca);Ta&&(Ta.value=dt?"":V),St&&(St.value=O[0]),Mt&&(Mt.value=O[O.length-1]),Ma()}}).catch(error => { if (draft.belongs()) wt(TzSeriesError(error)); })}var Ee=m.querySelector("#tzNtClinSec"),Ba=m.querySelector("#tzNtClinToggle"),Oa=m.querySelector("#tzNtClinBody"),Ra=m.querySelector("#tzNtBody"),de=m.querySelector("#tzNtTpl"),ln=m.querySelector("#tzNtMedSec"),sn=m.querySelector("#tzNtLabSec"),dn=m.querySelector("#tzNtMedPrevWrap"),cn=m.querySelector("#tzNtMedDoseWrap"),Wa=m.querySelector("#tzNtMedName"),Ya=m.querySelector("#tzNtMedPrev"),Ha=m.querySelector("#tzNtMedDose"),Ua=m.querySelector("#tzNtLabTest"),Va=m.querySelector("#tzNtLabValue"),Za=m.querySelector("#tzNtLabNorm");function pn(f){Oa&&(Oa.style.display=f?"":"none"),Ba&&Ba.setAttribute("aria-expanded",f?"true":"false")}function Ri(){if(de){var f=de.value,k=f==="med-start"||f==="med-change"||f==="med-stop",F=f==="lab";ln&&(ln.style.display=k?"":"none"),sn&&(sn.style.display=F?"":"none"),dn&&(dn.style.display=f==="med-change"?"block":"none"),cn&&(cn.style.display=f==="med-start"||f==="med-change"?"block":"none");var O=Ee?Ee.querySelector(".tz-med-dose-lbl"):null;O&&(O.textContent=f==="med-change"?"Nowa dawka":"Dawka")}}Ba&&Ba.addEventListener("click",function(){pn(Oa&&Oa.style.display==="none")}),de&&de.addEventListener("change",Ri),(function(){if(!o){Ri();return}Ra&&(Ra.value=o.body||"");var f=o.medication,k=o.labResult,F="none";f&&f.action&&(f.action==="start"||f.action==="change"||f.action==="stop")?(F="med-"+f.action,Wa&&(Wa.value=f.name||""),Ha&&(Ha.value=f.dose||""),Ya&&(Ya.value=f.previousDose||"")):k&&(k.test||k.value)&&(F="lab",Ua&&(Ua.value=k.test||""),Va&&(Va.value=k.value||""),Za&&(Za.value=k.norm||"")),de&&(de.value=F),Ri();var O=!!(o.body&&String(o.body).trim()||f||k&&(k.test||k.value));pn(O)})();
 /* P-BADANIA-WEJSCIE (decyzja wlasciciela 2026-11-15): nowego wyniku badania nie wpisuje sie recznie - taki wpis
@@ -768,7 +787,19 @@ m.addEventListener("click", markManualEdit, true);
 function appointmentRecheckDays() {
   return h === "wynik-badania" && z && v >= 1 && v <= 365 ? v : null;
 }
-function ol(){if(Yt(),s==="absence"){var f=on();if(!f.length){wt("Wybierz poprawny zakres dat (Do nie mo\u017Ce by\u0107 wcze\u015Bniej ni\u017C Od).");try{St&&St.focus()}catch{}return null}var k=(Ta&&Ta.value||"").trim();return{mode:"absence",kind:ca,label:k||Mi[ca]||"Nieobecno\u015B\u0107",days:f}}var F=S.value||"";if(s==="activity"){var O=(K.value||"").trim(),V=(E.value||"").trim();if((O+V).length<2){wt("Podaj miejsce lub temat zaj\u0119cia (min. 2 znaki).");try{K.focus()}catch{}return null}if(!/^\d{4}-\d{2}-\d{2}$/.test(F)){wt("Podaj dat\u0119 zaj\u0119cia.");try{S.focus()}catch{}return null}return{mode:"activity",place:O,topic:V,dISO:F}}var dt=null;if(!u&&(dt=(D.value||"").trim(),dt.length<2)){wt("Wpisz osob\u0119 (min. 2 znaki) albo wybierz pacjenta z listy.");try{D.focus()}catch{}return null}var ct=(E.value||"").trim();if(!ct){wt("Podaj tytu\u0142 terminu (np. \u201EKontrola wzrostu\u201D).");try{E.focus()}catch{}return null}if(!/^\d{4}-\d{2}-\d{2}$/.test(F)){wt("Podaj dat\u0119 terminu.");try{S.focus()}catch{}return null}return{mode:"patient",title:ct,dISO:F,extName:dt}}
+function ol(){
+  Yt();
+  if (s === "absence") {
+    const { days, error } = TzAbsenceRange();
+    if (error) {
+      wt(error);
+      St.focus();
+      return null;
+    }
+    const label = Ta.value.trim() || Mi[ca] || "Nieobecność";
+    return { mode: "absence", kind: ca, label, days };
+  }
+var F=S.value||"";if(s==="activity"){var O=(K.value||"").trim(),V=(E.value||"").trim();if((O+V).length<2){wt("Podaj miejsce lub temat zaj\u0119cia (min. 2 znaki).");try{K.focus()}catch{}return null}if(!/^\d{4}-\d{2}-\d{2}$/.test(F)){wt("Podaj dat\u0119 zaj\u0119cia.");try{S.focus()}catch{}return null}return{mode:"activity",place:O,topic:V,dISO:F}}var dt=null;if(!u&&(dt=(D.value||"").trim(),dt.length<2)){wt("Wpisz osob\u0119 (min. 2 znaki) albo wybierz pacjenta z listy.");try{D.focus()}catch{}return null}var ct=(E.value||"").trim();if(!ct){wt("Podaj tytu\u0142 terminu (np. \u201EKontrola wzrostu\u201D).");try{E.focus()}catch{}return null}if(!/^\d{4}-\d{2}-\d{2}$/.test(F)){wt("Podaj dat\u0119 terminu.");try{S.focus()}catch{}return null}return{mode:"patient",title:ct,dISO:F,extName:dt}}
 function Bc(mode, sid) {
   if (!Bb || Bb.mode !== mode) Bb = TzSeriesAttempt(mode, sid);
   return Bb;
@@ -858,6 +889,9 @@ A.addEventListener("click",function(){
         const start = H(dates[dates.length - 1]);
         if (!start) throw new Error("Brak daty ostatniego terminu serii.");
         start.setDate(start.getDate() + step);
+        // The review buttons share the overlay with the original editor.
+        // Leave them interactive while the separate series preview is open.
+        m.inert = false;
         preview(Bc("rx-ext", o.seriesId), R(start), initial);
       }).catch(error => {
         if (!draft.belongs()) return;

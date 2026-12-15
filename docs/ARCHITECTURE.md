@@ -493,7 +493,8 @@ i wersje zapisanych terminów. Po przerwaniu serii ponowny zapis uzupełnia brak
 tylko przy niezmienionym planie. Jeżeli zaginęło potwierdzenie, sprawdza treść i wersję
 utworzonego wpisu. Zmiana lub usunięcie już potwierdzonego terminu wstrzymuje ponowienie.
 Każdy termin ma osobny zapis. Zamknięcie formularza kończy próbę i pozostawia zapisane
-dni w kalendarzu. Skrócenie istniejącej nieobecności usuwa zbędne dni dopiero po zapisie
+dni w kalendarzu. Zakres nieobecności powyżej 120 dni wymaga poprawienia przed zapisem.
+Skrócenie istniejącej nieobecności usuwa zbędne dni dopiero po zapisie
 pozostałych dni i sprawdzeniu wersji usuwanych wpisów.
 
 **Szukaj → Terminarz (PR3).** Indeks i podgląd Szukaj korzystają z aktualnych

@@ -1393,3 +1393,31 @@ test('Osoba spoza kartoteki — korekta i usunięcie jednego terminu zachowują 
   expect(await page.evaluate(id => window.VildaVault.getPatientNote(id), drugi.id)).toEqual(drugi);
   expect(dialogi).toEqual([]);
 });
+
+test('Nieobecność — zbyt długi zakres nie usuwa ostatnich dni przy edycji', async ({ page }) => {
+  const { D1, D } = await otworzTerminarz(page);
+  await idzDoTygodnia(page, D1);
+  await otworzNowyTermin(page);
+  await klik(page, '#tzNtMode button[data-mode="absence"]');
+  await ustaw(page, '#tzNtAbsFrom', D1);
+  await ustaw(page, '#tzNtAbsTo', D(3));
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0);
+  await odswiez(page);
+  const dni = () => page.evaluate(async () =>
+    (await window.VildaVault.listAllPatientNotes()).sort((a, b) => a.dueDateISO.localeCompare(b.dueDateISO)));
+  const przed = await dni();
+  expect(przed).toHaveLength(3);
+  await klik(page, `[data-abs-day="${D1}"]`);
+  await page.getByRole('button', { name: /Edytuj nieobecność/ }).click();
+  await expect(page.locator('#tzNtAbsTo')).toHaveValue(D(3));
+  await ustaw(page, '#tzNtAbsFrom', addDays(D1, -120));
+  await expect(page.locator('#tzNtAbsSum')).toContainText('maksymalnie 120 dni');
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNtErr')).toContainText('maksymalnie 120 dni');
+  expect(await dni()).toEqual(przed);
+  await ustaw(page, '#tzNtAbsFrom', D(2));
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0);
+  expect((await dni()).map(n => n.id)).toEqual(przed.slice(1).map(n => n.id));
+});
