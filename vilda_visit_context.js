@@ -3,7 +3,7 @@
  * Persistence uses the existing patient payload/session; no second store. */
 (function (root) {
   "use strict";
-  let current = null, currentOwner = null, boundVault = null;
+  let current = null, currentOwner = null, boundVault = null, previousVisitId = null;
   const uuidPattern = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
   function day(value) {
@@ -31,7 +31,7 @@
     try { const user = root.VildaVault && root.VildaVault.getCurrentUser(); return user && user.userId || null; }
     catch (_) { return null; }
   }
-  function clear() { current = null; currentOwner = owner(); }
+  function clear() { previousVisitId = null; current = null; currentOwner = owner(); }
   function checkOwner() {
     const vault = root.VildaVault;
     if (vault && boundVault !== vault && typeof vault.onLock === "function") {
@@ -54,9 +54,20 @@
     return { version: 1, visitId: uuid(), patientId: patient(settings.patientId),
       clinicalDateISO: day(settings.clinicalDateISO) || today(), createdAtISO: new Date().toISOString(), origin: "explicit" };
   }
-  function beginNew(options) { checkOwner(); current = create(options); currentOwner = owner(); return copy(current); }
+  function beginNew(options) {
+    checkOwner();
+    const next = create(options);
+    // Only the explicit New measurement action continues a selected chart.
+    // An ordinary load of another visit (even for the same person) never does.
+    previousVisitId = next.patientId && next.patientId === current?.patientId ? current.visitId : null;
+    current = next; currentOwner = owner(); return copy(current);
+  }
+  function continuesVisit(source, target) {
+    return !!previousVisitId && currentOwner === owner() && current?.patientId === source?.patientId
+      && previousVisitId === source?.visitId && target?.patientId === current.patientId && target.visitId === current.visitId;
+  }
   function load(payload) {
-    checkOwner(); current = normalize(payload && payload.visit); currentOwner = owner(); return copy(current);
+    checkOwner(); previousVisitId = null; current = normalize(payload && payload.visit); currentOwner = owner(); return copy(current);
   }
   function forImportedFile(payload, patientId) {
     const visit = normalize(payload && payload.visit);
@@ -104,7 +115,7 @@
     const clinicalDateISO = bound ? bound.date : day(payload && payload.user && payload.user.measuredAtISO);
     if (settings.readOnly) return candidate ? Object.assign(copy(candidate), bound || clinicalDateISO ? { clinicalDateISO } : {}) : null;
     if (!candidate) {
-      current = null;
+      previousVisitId = null; current = null;
       if (settings.allowCreate === false || !hasPatientData(payload)) return null;
       current = create({ patientId, clinicalDateISO });
     } else if (bound || clinicalDateISO) current.clinicalDateISO = clinicalDateISO;
@@ -115,7 +126,7 @@
     const visit = normalize(payload && payload.visit);
     if (!visit || visit.patientId !== patient(patientId)) return null;
     // The importer has already verified the vault's committed-save witness.
-    current = visit; currentOwner = owner(); return copy(current);
+    previousVisitId = null; current = visit; currentOwner = owner(); return copy(current);
   }
   function currentFor(patientId) {
     checkOwner();
@@ -139,5 +150,5 @@
     }
     return null; // The vault supplies legacy inference; never invent a visit while editing.
   }
-  root.VildaVisitContext = Object.freeze({ create, beginNew, load, forImportedFile, capture, homeEncounterState, commit, currentFor, clear, forMeasurement });
+  root.VildaVisitContext = Object.freeze({ create, beginNew, continuesVisit, load, forImportedFile, capture, homeEncounterState, commit, currentFor, clear, forMeasurement });
 })(typeof window !== "undefined" ? window : globalThis);

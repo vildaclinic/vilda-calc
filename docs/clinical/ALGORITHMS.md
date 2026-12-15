@@ -38598,6 +38598,25 @@ Jeżeli brakuje pomiaru, parametru lub oceny dojrzewania, narzędzie nie może u
 W takiej sytuacji wynik może zniknąć lub aplikacja może wymagać ponownego wprowadzenia danych. Poprawka
 nie weryfikuje wstecz ani nie zmienia automatycznie zapisanych badań, terminów lub wizyt.
 
+### Tożsamość szkicu i zapisu wizyty (P-TOZSAMOSC-ZAPISU, 15.12.2026)
+
+- Przy wyborze z bazy identyfikatory kartoteki w rekordzie i wizycie muszą być zgodne z wyborem użytkownika.
+  Formularz sprawdza właściciela również tuż przed przekazaniem zapisu do sejfu.
+- DocPro i Klirens zachowują niewidoczne sekcje z wczytanego rekordu. Pustą sekcję żywienia mogą
+  uzupełnić wcześniejszym szkicem wyłącznie w tej samej sesji konta, kartotece i wizycie. Zgodność
+  danych osobowych nie wystarcza do przeniesienia sekcji. Dla starego formatu bez identyfikatorów
+  wiążąca jest zawartość wczytanego rekordu.
+- „Nowy pomiar” może kontynuować historię z wizyty, z której został jawnie rozpoczęty. Automatyczny
+  zapis innej wizyty nie uprawnia do uzupełniania pól. Po powrocie do dokumentu obowiązuje nowa
+  kontrola uprawnień. Zapis Szybkiej ścieżki ponownie sprawdza identyfikator otwartego szkicu
+  po odczycie bazy i przed zatwierdzeniem danych.
+- Próba kontrolna obejmuje dwie fikcyjne kartoteki z identycznymi danymi osobowymi i osobnymi wizytami.
+  Po edycji pomiaru drugiej osoby i ponownym otwarciu lista produktów ma odpowiadać jej własnej
+  wizycie. Historia i adnotacje każdej osoby mają pozostać bez zmian. Testy obejmują też osobny zapis
+  szkicu z własnymi produktami oraz przerwanie zapisu przy zmianie osoby, wizyty lub sesji konta.
+
+Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji ani zmian wcześniejszych zapisów.
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.

@@ -38,6 +38,42 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(row.payload.user).not.toHaveProperty('dobISO');
     expect((await d.vault.listPatients())[0].snapshotCount).toBe(1);
   });
+  it('stops a first save if a different anonymous visit replaces the form during directory lookup', async () => {
+    const d = await device(), initial = d.begin();
+    const list = d.vault.listPatientDirectory.bind(d.vault);
+    let active;
+    vi.spyOn(d.vault, 'listPatientDirectory').mockImplementationOnce(async options => {
+      const rows = await list(options);
+      active = d.begin();
+      return rows;
+    });
+    await expect(d.save(initial)).rejects.toThrow('Szybka ścieżka');
+    expect(await d.vault.listPatients()).toEqual([]);
+    const saved = await d.save(active);
+    expect(await d.vault.getPatientVisits(saved.patientId)).toMatchObject([{visitId:active.visit.visitId}]);
+  });
+
+  it('checks that the selected chart still receives the active draft at the atomic write', async () => {
+    const d = await device(), {patientId} = await d.save(d.begin());
+    const before = await d.vault.getPatient(patientId);
+    const commit = d.adapter.commitRapidVisitForUser.bind(d.adapter);
+    vi.spyOn(d.adapter, 'commitRapidVisitForUser').mockImplementationOnce((account, change) => {
+      d.win.VildaVisitContext.clear();
+      return commit(account, change);
+    });
+    await expect(d.save({...d.begin(), choice:{patientId}})).rejects.toThrow('Szybka ścieżka');
+    expect(await d.vault.getPatient(patientId)).toEqual(before);
+  });
+
+  it('preserves the explicit visit of an accepted anonymous file in place of the blank intake', async () => {
+    const d = await device(), initial = d.begin(), form = d.win.VildaDataImportExport;
+    form.isCurrentAnonymousFile = () => true;
+    form.getApplyLoadedDataSequence = () => 1;
+    d.draft.visit = d.win.VildaVisitContext.beginNew({clinicalDateISO:'2026-10-23'});
+    const saved = await d.save(initial);
+    expect(await d.vault.getPatientVisits(saved.patientId)).toMatchObject([{visitId:d.draft.visit.visitId}]);
+  });
+
   it('rejects a superseded anonymous import before its atomic write', async () => {
     const d = await device(), form = d.win.VildaDataImportExport;
     let sequence = 1;

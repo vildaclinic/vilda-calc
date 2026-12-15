@@ -83,6 +83,83 @@ function environment(source = record(), { patientId = PID, panel = true, load = 
   };
 }
 
+describe('DocPro autosave and explicit Save share one confirmed working visit', () => {
+  const otherPatient = 'fictional-other-patient-same-name';
+  const otherVisit = '00000000-0000-4000-8000-000000000002';
+
+  function openVisit() {
+    const source = { ...record(), visit: {
+      version: 1, patientId: PID, visitId: '00000000-0000-4000-8000-000000000001',
+      origin: 'explicit', clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T10:00:00.000Z',
+    }, extension: { note: 'fictional-visit-a' } };
+    const h = environment(source, { load: false });
+    h.win.crypto = { randomUUID: () => '00000000-0000-4000-8000-000000000003' };
+    loadBrowserScript('vilda_visit_context.js', h.win);
+    expect(h.api.applyLoadedData(clone(source), h.options)).toBe(true);
+    h.setFields();
+    expect(h.main()).toMatchObject({ visit: source.visit, extension: source.extension });
+    h.fields.get('weight').value = '49';
+    return { h, source };
+  }
+
+  it('keeps hidden data and an edited weight together for the original patient and visit', async () => {
+    const { h, source } = openVisit();
+    expect(h.write()).toBe(true);
+    const expected = { visit: source.visit, extension: source.extension, user: { weight: 49 }, intake: source.intake };
+    expect(h.main()).toMatchObject(expected);
+    expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+    expect(h.snapshots()).toHaveLength(1);
+    expect(h.snapshots()[0]).toMatchObject(expected);
+  });
+
+  it('allows a new measurement in the same chart to retain the selected history', async () => {
+    const { h, source } = openVisit();
+    const next = h.win.VildaVisitContext.beginNew({ patientId: PID });
+    expect(next.visitId).not.toBe(source.visit.visitId);
+    expect(h.write()).toBe(true);
+    expect(await h.save()).toMatchObject({ saved: true, patientId: PID });
+    expect(h.snapshots()[0]).toMatchObject({ visit: { visitId: next.visitId }, intake: source.intake });
+  });
+
+  it('rechecks the active visit between collecting the form and submitting it', async () => {
+    const { h, source } = openVisit();
+    const pending = h.save();
+    h.win.VildaVisitContext.load({ visit: { ...source.visit, visitId: otherVisit } });
+    expect((await pending).saved).toBe(false);
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
+  it('does not reassign the open visit to an unbound form after a name edit', async () => {
+    const { h } = openVisit();
+    h.fields.get('name').value = 'Fikcyjna Inna Osoba';
+    expect((await h.save()).saved).toBe(false);
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+  });
+
+  it.each(['account', 'key-session', 'selected-patient', 'draft-patient', 'draft-visit', 'active-visit'])(
+    'a forced autosave after a change of %s cannot authorize the subsequent Save', async cause => {
+      const { h, source } = openVisit();
+      if (cause === 'account') h.changeAccount();
+      if (cause === 'key-session') h.rotateSession();
+      if (cause === 'selected-patient') h.storage.set('vildaCurrentPatientId', otherPatient);
+      if (cause === 'active-visit') h.win.VildaVisitContext.load({ visit: { ...source.visit, visitId: otherVisit } });
+      if (cause === 'draft-patient' || cause === 'draft-visit') {
+        const draft = h.main();
+        if (cause === 'draft-patient') draft.visit.patientId = otherPatient;
+        else draft.visit.visitId = otherVisit;
+        draft.extension.note = 'fictional-visit-b';
+        h.replaceMain(draft);
+      }
+      const before = h.main();
+      const written = h.write(), receipt = await h.save();
+      expect(written).toBe(false);
+      expect(receipt?.saved).not.toBe(true);
+      expect(h.main()).toEqual(before);
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+      expect(h.snapshots()).toEqual([]);
+    });
+});
+
 describe('native Save preserves authorized unmounted fields without changing their owner', () => {
   it.each([1.8, 1.6])('commits manual PAL %s and independent histories from the successful current carrier', async pal => {
     const source = record(); source.plan.palFactor = pal; source.intake.pal = String(pal);
@@ -1007,6 +1084,17 @@ describe('accepted explicit patient load retains its exact caller-owned source t
       publish: detail => publish(h, detail), ...callbacks,
     });
   }
+  it.each([{ patientId: PID }, { visit: { patientId: PID } }])('refuses another chart before applying or publishing (%j)', other => {
+    const h = setup(), token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
+    Object.assign(h.payload, other);
+    const apply = vi.fn(), publish = vi.fn(), before = h.main();
+    expect(token).not.toBeNull();
+    expect(run(h, token, { apply, publish })).toBe(false);
+    expect(apply).not.toHaveBeenCalled();
+    expect(publish).not.toHaveBeenCalled();
+    expect(h.main()).toEqual(before);
+  });
+
   it('projects exact accepted fields on first Start write and rebinds only after correlated native publication', async () => {
     const h = setup(), token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
     expect(token).not.toBeNull(); expect(run(h, token)).toBe(true);
