@@ -132,38 +132,66 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   „+ Kontynuacja”, „Popraw”, „Usuń”, „Cofnij”, „Przywróć” i „Wybierz wersję” działają bez rozpoczętej
   wizyty, także dla pomiaru ze źródłem „Gabinet”. Wpis ma systemową chwilę zapisu, osobną datę pomiaru,
   źródło pomiaru i rodzaj urządzenia. Wyjątek: wersje przeniesione z dawnych punktów mają tylko chwilę
-  przeniesienia, bez urządzenia. Nie ma oznaczenia osoby (R-06) ani powiązania z wizytą.
+  przeniesienia, bez urządzenia. Nie ma oznaczenia osoby (R-06) ani powiązania z wizytą. Wpis od pacjenta nie
+  ma pola informanta ani sposobu przekazania (`EDM_ZRODLA.md` § 7 pkt 15).
 - **Status.** Do decyzji — DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (które wpisy wymagają otwartej wizyty;
   pomiar od pacjenta jako zapisany wyjątek). Pytanie prawne: instrukcja § 5.
 
 ## R-12. Usunięcie wpisu dziennika otyłości bez przyczyny, z cofnięciem
 
-- **Reguła.** Jak w R-02: wpisu się nie usuwa, błędny wpis oznacza się z przyczyną (rozporządzenie § 4 ust. 6).
+- **Reguła.** Jak w R-02: wpisu się nie usuwa, błędny wpis oznacza się z przyczyną (rozporządzenie § 4 ust. 6,
+  przepis wprost dla papieru).
   Decyzje właściciela dla punktów GH (2026-12-07 i 2026-12-08): punkt dodany w bieżącej wizycie można usunąć,
   punkt z wcześniejszej wizyty dostaje unieważnienie z przyczyną, unieważnienia się nie cofa (decyzja B).
   Dla dziennika otyłości takiej decyzji jeszcze nie ma.
 - **Stan.** „Usuń” w dzienniku po potwierdzeniu tworzy wersję wycofaną, bez pytania o przyczynę. Wpis zostaje
   na liście „Usunięte wpisy”, poprzednie wersje zostają. Usunięcie można cofnąć („Cofnij”, „Przywróć”) —
-  z decyzji właściciela nr 1 z 2026-11-17/18. Poprawka wpisu tworzy nową wersję i nie pyta o przyczynę
-  (jak R-03).
+  z ustalenia (1) właściciela z 2026-11-17/18 (P-OTYLOSC-DZIENNIK). Poprawka wpisu tworzy nową wersję i nie
+  pyta o przyczynę (jak R-03).
 - **Status.** Do decyzji — DO3 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (model usuwania i unieważniania wpisów
   leczenia otyłości).
 
 ## R-13. Monitor leczenia otyłości w DocPro zapisuje poza zapisem wizyty
 
-- **Reguła.** Jak w R-01 i R-10. Instrukcja § 2 pkt 12: zapis z innych podstron tylko do jawnie rozpoczętej
-  albo edytowanej wizyty.
+- **Reguła.** Jak w R-01 i R-10. Instrukcja § 2 pkt 1: nowa funkcja zmieniająca zapisane dane pacjenta działa
+  w otwartej wizycie, chyba że właściciel zdecyduje inaczej. Pkt 12 dotyczy polecenia „Zapisz zmiany” (tylko
+  jawnie rozpoczęta albo edytowana wizyta); odrębne zapisy zachowują według niego własne potwierdzenia.
 - **Stan.** U wczytanego, zapisanego pacjenta monitor otyłości w DocPro zapisuje dodanie, poprawkę
   i usunięcie punktu od razu w dzienniku (R-11), przed zapisem wizyty („Zapisz zmiany”, bez dostępu do
   Gabinetu „Zapisz dane”). Lista punktów w zapisie wizyty zmienia się dopiero z zapisem wizyty, a listy
   pacjentów czytają tę listę — do zapisu wizyty mogą więc nie zgadzać się z dziennikiem. Wyjątki od zapisu
   w dzienniku: gdy dziennik nie jest jeszcze wczytany albo jego odczyt się nie udał, zmiana zostaje tylko na
-  liście formularza, bez komunikatu; przy dwóch wersjach wpisu albo błędzie zapisu monitor pokazuje
-  komunikat, a zmiana też zostaje tylko w formularzu. Według analizy kodu trzy drogi zmieniają listę punktów
-  bez wpisu w dzienniku: zmiana rodzaju punktu z banera „Zapis wymaga uporządkowania.”, „Ustaw” leku
-  z notatek i funkcja `obesityTherapyMonitorSetPoints`. „✕” usuwa punkt po potwierdzeniu, bez przyczyny.
+  liście formularza, bez komunikatu; przy błędzie zapisu monitor pokazuje komunikat, a zmiana zostaje tylko
+  w formularzu; przy dwóch wersjach wpisu monitor pokazuje komunikat i od razu ponownie czyta dziennik, więc
+  zmiana znika z formularza. Według analizy kodu trzy drogi zmieniają listę punktów bez wpisu w dzienniku:
+  zmiana rodzaju punktu z banera „Zapis wymaga uporządkowania.”, „Ustaw” leku z notatek oraz funkcja
+  `obesityTherapyMonitorSetPoints` (wczytuje listę do formularza przy wczytaniu pacjenta; sama nie jest
+  działaniem lekarza). „✕” usuwa punkt po potwierdzeniu, bez przyczyny.
   W powłoce aplikacji w „Tylko odczyt” działania monitora blokuje strażnik `vilda_docpro_visit_guard.js` —
   tylko przy włączonym nowym Gabinecie i wczytanym pacjencie. Samodzielny `docpro.html` tej bramki nie ma.
   Nie sprawdzono w przeglądarce.
 - **Status.** Do decyzji — etap 8a w `docs/OTYLOSC_DO_KARTY_PLAN.md` (otyłość w DocPro tylko do odczytu),
   DO11.
+
+## R-14. „Edytuj wizytę” zapisuje poprawkę w tym samym zapisie
+
+- **Reguła.** Jak w R-04. Po zmianie musi być wiadomo, co i kiedy zmieniono i jaka była poprzednia treść
+  (instrukcja § 2 pkt 6 i 10).
+- **Stan.** Poprawka zapisanej wizyty („Edytuj wizytę”, potem „Zapisz zmiany”) idzie przez `updateSnapshotPayload`
+  z `expectedVisit`: ten sam zapis, rewizja o 1 wyższa, zachowana chwila pierwszego zapisu. Treści sprzed
+  poprawki nie ma. Dotyczy też list punktów leczenia w zapisie wizyty. Sprawdzone w kodzie
+  (`vilda_home_encounter.js`, `revisionTarget`; `vilda_data_import_export.js:1519`; `vilda_vault.js:4224–4238`)
+  i pomiarem na kodzie sejfu uruchomionym poza przeglądarką, na fikcyjnych danych; nie w przeglądarce.
+- **Status.** Do decyzji. Zapisane przy `docs/OTYLOSC_DO_KARTY_PLAN.md` (uzasadnienie wariantu M1); dotyczy
+  całej aplikacji, nie tylko leczenia otyłości.
+
+## R-15. Usunięcie notatki wersji wpisu dziennika otyłości poza dziennikiem
+
+- **Reguła.** Bez cichego nadpisywania i bez trwałego usuwania (instrukcja § 2 pkt 6 i 7).
+- **Stan.** Wersja wpisu to notatka pacjenta. Interfejs notatek ukrywa wpisy dziennika, ale starsza wersja
+  aplikacji pokazuje je jak zwykłe notatki. Po usunięciu takiej notatki wpis zmienia się bez śladu w Karcie:
+  wraca do poprzedniej treści, wraca jako nieusunięty albo znika z dziennika (U5 w
+  `docs/OTYLOSC_DO_KARTY_PLAN.md`). W sejfie zostaje tylko znacznik usunięcia notatki, kasowany po 365 dniach.
+  Zmierzone na kodzie dziennika poza przeglądarką, na fikcyjnych danych; drogi w starszej wersji aplikacji
+  nie sprawdzono w przeglądarce.
+- **Status.** Do decyzji — etap 1 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (widoczny stan „wersję usunięto”), DO14.

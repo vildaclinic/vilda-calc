@@ -127,5 +127,6 @@ Dz.U. 2026 poz. 1573.
 - Czy Vilda stanie się systemem EDM w rozumieniu rozporządzenia (UE) 2025/327 (EHDS), z terminami
   z 2029 i 2031 r.
 - Leczenie otyłości: czy zapis masy przysłanej przez pacjenta albo rodzica i decyzja o kontynuacji leczenia
-  bez wizyty w gabinecie wymagają wpisu jako porada z własną datą, czy mogą być wpisem poza wizytą (R-11;
-  `docs/OTYLOSC_DO_KARTY_PLAN.md`, DO2). Dopisane 2026-12-15.
+  bez wizyty w gabinecie wymagają wpisu jako porada z własną datą, czy mogą być wpisem poza wizytą; to samo
+  pytanie dla zmiany dawki przy masie od pacjenta (DO2 b) i dla Zakończenia zgłoszonego zdalnie, gdyby miało
+  być wpisem poza wizytą (DO2 c) (R-11; `docs/OTYLOSC_DO_KARTY_PLAN.md`, DO2). Dopisane 2026-12-15.
