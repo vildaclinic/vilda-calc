@@ -8,7 +8,7 @@ test.setTimeout(150_000);
 const STATUS = '#vildaHeaderSaveStatus';
 const LABELS = { saved: 'Zapisano', dirty: 'Niezapisane', new: 'Nowy pacjent', saving: 'Zapisywanie…', error: 'Błąd zapisu' };
 // P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): with a Gabinet chart open, the phone
-// header names the patient (first name, surname initial, age) above the visit and save state.
+// header names the patient (first name, full surname, age) above the visit and save state.
 const PATIENT_LABELS = { saved: /^((Wizyta|Edycja) \d{2}\.\d{2} · zapisano|Tylko odczyt)$/u, dirty: 'Niezapisane zmiany',
   saving: 'Zapisywanie…', error: 'Błąd zapisu — dotknij' };
 
@@ -36,7 +36,10 @@ async function expectState(page, state, visible = true, patient = false) {
     return;
   }
   await expect(status.locator('[data-header-save-label]')).toHaveText((patient ? PATIENT_LABELS : LABELS)[state]);
-  if (patient) await expect(status.locator('[data-header-patient-line]')).toHaveText(/^Antoni F\. · \d+ (l\.|mies\.)$/u);
+  if (patient) {
+    await expect(status.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ (l\.|mies\.)$/u);
+    await expect(status.locator('[data-header-surname]')).toHaveText('Fikcyjny');
+  }
   if (visible) await expect(status).toBeVisible();
   else await expect(status).toBeHidden();
 }
@@ -53,6 +56,7 @@ async function anchorGeometry(page) {
     const form = owner.querySelector('#userSection fieldset.user-card');
     return {
       header: box(document.querySelector('body > header')),
+      save: box(document.querySelector('[data-header-menu-save]')),
       search: box(document.querySelector('#vildaHeaderSearchBtn')),
       bell: box(document.querySelector('#vildaRemindersBtn')),
       form: { x: form.getBoundingClientRect().x, y: form.getBoundingClientRect().y + owner.defaultView.scrollY },
