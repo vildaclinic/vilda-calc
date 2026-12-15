@@ -66,6 +66,9 @@ test('Ctrl+S z Notatnika po przejściu przez Terminarz zapisuje edycję dokładn
   await frame.locator('#height').blur();
   await expect(status).toHaveAttribute('data-save-state', 'dirty');
   await navigate(page, 'terminarz.html', 'Terminarz');
+  expect(await frame.evaluate(() => window.VildaPersistence.readMainSession())).toMatchObject({
+    visit: { patientId: ids.a, visitId }, user: { height: 162 },
+  });
   await expect(save).toBeEnabled();
   const notes = await navigate(page, 'notatki.html', 'Notatnik');
   await expect(save).toBeEnabled();
@@ -113,6 +116,9 @@ test('DocPro → Steroidy — korekta masy zachowuje datę starszej wizyty i pom
   const status = page.locator('aside.sidebar-v2 [data-menu-save-status]');
   await expect(status).toHaveAttribute('data-save-state', 'dirty');
   await navigate(page, 'steroidy.html', 'Steroidy');
+  expect(await docpro.evaluate(() => window.VildaPersistence.readMainSession())).toMatchObject({
+    visit: { patientId: ids.a, visitId }, user: { weight: 47 },
+  });
   expect(await rows()).toEqual(before);
   await page.locator('#saveDataBtnSidebar').click();
   await expect.poll(encounter, { timeout: 15_000 }).toMatchObject({

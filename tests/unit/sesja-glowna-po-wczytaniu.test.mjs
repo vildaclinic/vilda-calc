@@ -142,7 +142,7 @@ describe('P-POWLOKA-PANELE — sesja główna po wczytaniu nie czeka na zdarzeni
   });
 
   it('kontrola negatywna: bez strażnika Gp_k wymuszony zapis nadpisuje sesję przed jej odtworzeniem (zgłoszony przebieg z CI)', async () => {
-    const src = czytaj('vilda_data_import_export.js').replace('if(!ge(t)||Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;', 'if(!ge(t)||Gp_r(t)||!a&&Be(t))return!1;');
+    const src = czytaj('vilda_data_import_export.js').replace('if(Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;', 'if(Gp_r(t)||!a&&Be(t))return!1;');
     expect(src, 'kontrola musi usunąć strażnika').not.toContain('Gp_k(t)||');
     const env = await uruchom(src, { przedOdtworzeniem: true, sesja: REKORD() });
     env.rekord = CZESCIOWY();
@@ -210,7 +210,8 @@ describe('P-POWLOKA-PANELE — sesja główna po wczytaniu nie czeka na zdarzeni
     // pagehide z force
     expect(ie).toContain('r.addEventListener("pagehide",()=>oe(Object.assign({},t,{force:!0})),{capture:!0})');
     // strażnicy zapisu: odtwarzanie w toku, sesja jeszcze nieodtworzona, pauza tylko dla zwykłego zapisu
-    expect(ie).toContain('function oe(e,scheduledAuthority,origin,acceptedOperation){if(pendingAcceptedPatientLoad&&acceptedOperation!==pendingAcceptedPatientLoad)return!1;const t=pe(e),a=!!(t&&t.force),authority=scheduledAuthority===undefined?captureMainSessionWriteAuthority():scheduledAuthority;if(!mainSessionWriteAuthorityCurrent(authority))return!1;if(!ge(t)||Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;');
+    expect(ie).toContain('function oe(e,scheduledAuthority,origin,acceptedOperation){if(pendingAcceptedPatientLoad&&acceptedOperation!==pendingAcceptedPatientLoad)return!1;const t=pe(e),a=!!(t&&t.force),authority=scheduledAuthority===undefined?captureMainSessionWriteAuthority():scheduledAuthority;if(!mainSessionWriteAuthorityCurrent(authority))return!1;if(Gp_r(t)||Gp_k(t)||!a&&Be(t))return!1;');
+    expect(ie).toContain('if(mainSessionOwnerConflict&&origin!==ACCEPTED_LOAD_MAIN_WRITE)return false;\nif(!ge(t)){');
     expect(ie).toContain('function Gp_k(e){if(Ke)return!1;');
     expect(ie).toContain('if(!Re(n))return a?!1:(re(t),!1);');
     // Bez ponawiania w pauzie; dodatkowo kolejka zachowuje zakres autora z chwili input/change.

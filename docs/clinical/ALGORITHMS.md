@@ -38620,6 +38620,23 @@ nie weryfikuje wstecz ani nie zmienia automatycznie zapisanych badań, terminów
 
 Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji ani zmian wcześniejszych zapisów.
 
+### Ochrona szkicu po awarii zapisu (P-AWARIA-SZKICU, 15.12.2026)
+
+- Powłoka przed zmianą strony sprawdza, czy aktywny formularz zapisał czytelną kopię roboczą.
+  Gdy przeglądarka odrzuca zapis lub odczyt zwraca inną treść, formularz pozostaje na ekranie
+  z ostatnią edycją. Dotyczy to również powrotu do źródła karty, nawigacji wstecz oraz odświeżenia
+  zleconego przez aktualizację. Użytkownik może ponowić próbę po przywróceniu zapisu.
+- Brak danych na pustej stronie, wczytywanie i brak uprawnień ukrytego panelu do zapisu
+  to odrębne sytuacje. Nie oznaczają awarii pamięci.
+- Ręczne odświeżenie przeglądarki może zniszczyć zmiany, których nie udało się zapisać.
+  Jeśli po odświeżeniu identyfikator kartoteki w kopii lub jej wizycie jest sprzeczny z wyborem,
+  formularz pomija tę kopię także przy odczycie niewidocznych sekcji. Pozostawia ją w pamięci sesji,
+  wstrzymuje autozapis i zapis do kartoteki. Odzyskanie wymaga potwierdzonego wczytania właściwej
+  kartoteki albo świadomego wyczyszczenia stanu.
+- Testy obejmują zmianę kartoteki A → B z odmową zapisu przed F5, próby zapisu przy niezgodności
+  oraz ponowienie przejścia po zmianie masy. Sprawdzają obie historie w sejfie. Zasady obliczeń,
+  wyniki dla tych samych danych i interpretacje kliniczne pozostają bez zmian.
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.

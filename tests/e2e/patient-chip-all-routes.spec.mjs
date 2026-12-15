@@ -63,6 +63,7 @@ async function clinicalState(owner) {
     const user = main?.user || {};
     return {
       pid: sessionStorage.getItem('vildaCurrentPatientId'), name: main?.name,
+      draftPatientId: main?.visit?.patientId, draftVisitId: main?.visit?.visitId,
       patient: Object.fromEntries(['firstName', 'lastName', 'sex', 'age', 'ageMonths', 'ageWeeks',
         'weight', 'height', 'dobISO', 'measuredAtISO', 'waist', 'hip'].map(key => [key, user[key] ?? null])),
       advanced: main?.advanced?.data?.measurements || [],
@@ -218,6 +219,11 @@ test('powłoka: wszystkie 110 skierowanych par tras zachowują rzeczywisty zapis
   await owner.locator('#weight').blur();
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
   const expected = await baseline(page, owner, fixture.ids.a);
+  expect(expected.clinical).toMatchObject({
+    pid: fixture.ids.a, draftPatientId: fixture.ids.a, draftVisitId: expected.vault.head.payload.visit.visitId,
+    patient: { weight: 47 },
+  });
+  expect(expected.clinical.draftVisitId).toBeTruthy();
   const tour = directedTour(ROUTES.length), seen = new Set();
   for (let index = 1; index < tour.length; index++) {
     const from = ROUTES[tour[index - 1]], to = ROUTES[tour[index]], label = `${from.id}→${to.id}`;

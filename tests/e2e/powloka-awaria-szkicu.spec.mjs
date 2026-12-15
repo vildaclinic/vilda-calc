@@ -1,0 +1,114 @@
+import { expect, test } from '@playwright/test';
+import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+
+test.use({ actionTimeout: 15_000, reducedMotion: 'reduce', serviceWorkers: 'block' });
+test.setTimeout(180_000);
+
+async function begin(page) {
+  const { frame, ids } = await prepareGabinet(page);
+  await loadPatient(frame, ids.a, 'restore');
+  await expect(frame.locator('#weight')).toHaveValue('46');
+  await frame.waitForFunction(id => {
+    const draft = window.VildaPersistence.readMainSession();
+    return draft?.visit?.patientId === id && draft.user.weight === 46 &&
+      window.VildaSaveStatusIndicator.getCurrentDecision().ready &&
+      !window.VildaDataImportExport.isMainSessionAutosavePaused();
+  }, ids.a);
+  const records = owner => owner.evaluate(async ids => ({
+    a: await window.VildaVault.getPatientVisits(ids.a),
+    b: await window.VildaVault.getPatientVisits(ids.b),
+  }), ids);
+  return { frame, ids, records, before: await records(frame), menu: await visibleChromeMenu(page) };
+}
+
+// Only the browser's main draft write fails. The shared fields, selected
+// chart, real encrypted vault and all reads remain available.
+async function refuseDraft(frame) {
+  await frame.evaluate(() => {
+    const set = Storage.prototype.setItem;
+    window.__refusedDraftWrites = 0;
+    window.__resumeDraftWrites = () => { Storage.prototype.setItem = set; };
+    Storage.prototype.setItem = function (key, value) {
+      if (this === sessionStorage && key === 'vildaMainSessionV1') {
+        window.__refusedDraftWrites++;
+        throw new DOMException('Fictional draft storage limit', 'QuotaExceededError');
+      }
+      return set.call(this, key, value);
+    };
+  });
+}
+const resumeDraft = frame => frame.evaluate(() => window.__resumeDraftWrites());
+const draft = frame => frame.evaluate(() => window.VildaPersistence.readMainSession());
+
+test('po odmowie zapisu podczas zmiany A → B i F5 formularz B nie przejmuje szkicu A', async ({ page }) => {
+  const { frame, ids, before, records, menu } = await begin(page);
+  await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+  const target = frame.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`);
+  await expect(target).toBeVisible();
+  await refuseDraft(frame);
+  await target.click();
+  await frame.getByRole('button', { name: 'Zakończ wizytę i przejdź', exact: true }).click();
+  await frame.waitForFunction(id => window.__refusedDraftWrites > 0 &&
+    sessionStorage.getItem('vildaCurrentPatientId') === id &&
+    !window.VildaDataImportExport.getPatientLoadPresentation(), ids.b);
+  const preserved = await draft(frame);
+  expect(preserved).toMatchObject({ visit: { patientId: ids.a }, user: { firstName: 'Antoni', weight: 46 } });
+  await resumeDraft(frame);
+  await page.keyboard.press('Escape');
+  page.once('dialog', async dialog => {
+    expect(dialog.type()).toBe('beforeunload');
+    await dialog.accept();
+  });
+  await page.reload({ waitUntil: 'load' });
+  const start = await shellFrame(page);
+  await start.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  const restore = await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  expect(restore).toMatchObject({ ready: false, reason: 'main-session-owner-conflict' });
+  expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
+  await expect(menu.locator('.chrome-menu-patient')).toContainText('Beata');
+  await expect(start.locator('#firstName')).toHaveValue('Beata');
+  await expect(start.locator('#height')).toHaveValue('');
+  const weight = start.locator('#weight');
+  await expect(weight).toHaveValue('');
+  await weight.fill('57');
+  await weight.blur();
+  await expect(menu.locator('#saveDataBtnSidebar')).toBeDisabled();
+  const receipt = await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt());
+  expect(receipt.saved).toBe(false);
+  await expect(start.getByText('Który to pacjent?', { exact: true })).toBeHidden();
+  expect(await draft(start)).toEqual(preserved);
+  expect(await records(start)).toEqual(before);
+
+  await readyForPatient(start);
+  await loadPatient(start, ids.b, 'restore');
+  await expect(weight).toHaveValue('41');
+  await expect(start.locator('#firstName')).toHaveValue('Beata');
+  await expect.poll(() => draft(start)).toMatchObject({ visit: { patientId: ids.b }, user: { weight: 41 } });
+  expect(await start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  expect(await records(start)).toEqual(before);
+});
+
+test('odmowa zapisu zatrzymuje przejście do DocPro, po ponowieniu przechodzi bieżący pomiar', async ({ page }) => {
+  const { frame, ids, before, records, menu } = await begin(page);
+  await refuseDraft(frame);
+  const weight = frame.locator('#weight');
+  await weight.fill('54');
+  await weight.blur();
+  await frame.waitForFunction(() => window.__refusedDraftWrites > 0);
+  const docpro = menu.locator('a[href="docpro.html"]');
+  await docpro.click();
+  await expect(page).toHaveURL(/#\/start$/);
+  await expect(weight).toBeVisible();
+  await expect(weight).toHaveValue('54');
+  expect(await draft(frame)).toMatchObject({ visit: { patientId: ids.a }, user: { weight: 46 } });
+  expect(await records(frame)).toEqual(before);
+  await resumeDraft(frame);
+  await docpro.click();
+  await expect(page).toHaveURL(/#\/docpro$/);
+  const panel = await shellFrame(page, 'DocPro');
+  await expect(panel.locator('#weight')).toHaveValue('54', { timeout: 15_000 });
+  expect(await draft(panel)).toMatchObject({ visit: { patientId: ids.a }, user: { weight: 54 } });
+  expect(await records(panel)).toEqual(before);
+});
