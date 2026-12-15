@@ -96,7 +96,8 @@ i nie jest objęta etapem 1.
 1. **Jedno miejsce zapisu:** otwarta wizyta w Karcie i jej „Zapisz zmiany” / „Zakończ wizytę”.
 2. **Bez zmiany kształtu danych:** punkty zostają w `ghTherapyPoints` zapisu wizyty.
 3. **Bez drugiego magazynu.** Nie powielamy rozwiązania z otyłości, gdzie wpisy z Karty są osobnymi notatkami scalanymi
-   z punktami wizyty.
+   z punktami wizyty. Sama otyłość ma wyjątek do etapu 9 swojego planu (decyzja właściciela z 2026-12-15, DO1 w
+   `docs/OTYLOSC_DO_KARTY_PLAN.md`).
 4. **Jedna droga zapisu punktu:** `VildaGhPunkty` (sprawdzenie rodzaju → pola → punkt → zapis).
 5. **Jawne wejścia zamiast kopii pól:** moduł dostaje pomiary z otwartej wizyty, a nie z ukrytych pól formularza.
    Jeśli kalkulator wejdzie do Karty na dzisiejszym pliku (D7), ta zasada jest spełniona dopiero po etapie 2.
@@ -121,7 +122,7 @@ i nie jest objęta etapem 1.
 | 4b | Pozostałe działania na punktach z DocPro w Karcie (edycja, usuwanie i punkt wsteczny przeniesione do 4a 2026-12-01) | funkcjonalna | po 4a |
 | 4c | Czytelna tabela punktów i wskaźniki | refaktoryzacja z testem różnicowym (§3) | po etapie 2 |
 | 5 | Odnośniki z Karty przestają prowadzić do DocPro; GH w DocPro najpierw tylko do odczytu, potem wyłączone. Z przekazania wizyty Karta → DocPro (#1120) znika tylko część GH | brak | po etapie 4 |
-| 6 | Ten sam wzorzec dla leczenia otyłości, potem bisfosfonianów | osobna ocena | po etapie 5 |
+| 6 | Ten sam wzorzec dla leczenia otyłości, potem bisfosfonianów | osobna ocena | po etapie 5; otyłość równolegle z krokiem 5b, bisfosfoniany po etapie 8a planu otyłości (DO12 tego planu, 2026-12-15) |
 
 Każdy etap to osobny PR (albo kilka) do `audyt`, z własną makietą tam, gdzie zmienia się układ (`AGENTS.md` §5).
 
@@ -907,7 +908,9 @@ Leczenie otyłości i bisfosfoniany wchodzą przez ten sam rejestr. Otyłość m
 z Karty) — przed przeniesieniem trzeba osobno zdecydować, jak je scalić. Ogólna droga „DocPro zapisuje do otwartej
 wizyty” z #1120 jest potrzebna do końca tego etapu.
 
-Plan dla leczenia otyłości: `docs/OTYLOSC_DO_KARTY_PLAN.md` (P-OTYLOSC-DO-KARTY, 2026-12-15, do decyzji właściciela).
+Plan dla leczenia otyłości: `docs/OTYLOSC_DO_KARTY_PLAN.md` (P-OTYLOSC-DO-KARTY, 2026-12-15). Decyzje właściciela z
+2026-12-15: magazynów otyłości się nie scala — dziennik zostaje źródłem, a listę w wizycie pisze Karta jako kopię
+(DO1); otyłość idzie równolegle z krokiem 5b, a bisfosfoniany czekają do etapu 8a planu otyłości (DO12).
 
 ## Czytelne źródło plików GH
 

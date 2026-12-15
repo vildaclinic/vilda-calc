@@ -87,6 +87,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Przy przenoszeniu pól między formularzami sprawdzaj konto, kartotekę i wizytę. Zbieżność danych
     osobowych nie potwierdza, do kogo należy szkic. W razie sprzeczności zatrzymaj zapis.
     Nowa wizyta i wybór osoby w Szybkiej ścieżce zachowują własne potwierdzenia.
+14. **Lista leczenia otyłości w zapisie wizyty jest kopią dziennika.** Źródłem wpisów leczenia otyłości
+    jest dziennik (notatki pacjenta; każda wersja wpisu zapisana raz). Lista `obesityTherapyPoints`
+    w zapisie wizyty jest jego kopią dla list pacjentów. Kopia może zmienić listę w zapisanej wizycie
+    bez zachowania poprzedniej listy; śladem zmiany są wersje wpisów w dzienniku. Dotyczy tylko tej
+    listy, do etapu 9 planu (decyzja właściciela z 2026-12-15, DO1 w `docs/OTYLOSC_DO_KARTY_PLAN.md`;
+    R-14).
 
 ## 3. Reguły do brania pod uwagę
 
