@@ -117,12 +117,27 @@ function documentationEditor({ host = 'home', note = null, optIn = true, decisio
     + source.slice(ageStart, ageEnd) + '\n'
     + ['Qbase', 'QbaseU', 'QbaseN'].map(name => source.slice(...variable(name).range)).join('\n')
     + '\nreturn {capture:EncounterCaptureDocumentation,current:EncounterEditorCurrent,binding:EncounterBinding,origin:EncounterOrigin,age:Et,'
-    + 'submit:(' + nativeNoteButton('la') + '),cancel:(' + nativeNoteButton('Ce') + ')};';
+    + 'attachDraft: guard => { calendarDraft = guard; }, submit:(' + nativeNoteButton('la') + '),cancel:(' + nativeNoteButton('Ce') + ')};';
   const api = new Function('deps', code)(deps);
   return { api, state, origin, binding, capture, i, a, d, t, controls, alert, saved, cancelled, deps };
 }
 
 describe('native note editor captures one documentation visit', () => {
+  it.each([null, { id: 'fikcyjna-notatka', patientId }])('checks calendar ownership immediately before writing %o', async note => {
+    const f = documentationEditor({ note, decision: 'general' });
+    const guard = { canSave: vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true) };
+    f.api.attachDraft(guard);
+    await f.api.submit();
+    expect(guard.canSave).toHaveBeenCalledWith(patientId, f.a);
+    expect(f.a.savePatientNote).not.toHaveBeenCalled();
+    expect(f.a.savePatientNoteOnce).not.toHaveBeenCalled();
+    expect(f.d.isConnected).toBe(true);
+    expect(f.controls.Ie.textContent).toMatch(/Nie potwierdzono pacjenta/);
+    await f.api.submit();
+    expect(f.a.savePatientNote).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ patientId }));
+    expect(f.saved).toHaveBeenCalledOnce();
+  });
+
   it.each(['home', 'local', 'shell'])('captures the %s producer without requiring the inline patient card', host => {
     const f = documentationEditor({ host });
     expect(f.api.binding).toBe(f.binding);

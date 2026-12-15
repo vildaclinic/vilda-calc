@@ -38668,6 +38668,19 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   wznowienie formularza wymaga decyzji. Odpowiedź na wycofane żądanie nie zastępuje nowego wyboru.
   Lista oczekujących podaje dane rozróżniające imienników. Jeżeli zakończyło się już tworzenie osoby
   spoza bazy, zmiana wyboru nie usuwa jej automatycznie.
+- Pełny edytor notatki przejmuje z Terminarza jawnie wybranego odbiorcę, łącznie z informacją
+  rozróżniającą imienników. Zmiana karty lub wizyty wstrzymuje szkic. Wznowienie dotyczy pierwotnej
+  osoby. Edytor sprawdza odbiorcę i sesję także bezpośrednio przed zapisem. Nieudany odczyt listy
+  nie potwierdza braku pasującej osoby. Ponowienie odczytu pozostawia dane do sprawdzenia.
+  Terminarz i lista oczekujących sprawdzają oba rejestry. Błąd odczytu danych osoby, brak lub
+  powtórzenie identyfikatora wstrzymuje wybór i dodanie osoby spoza bazy.
+  Przy przejściu do pełnego edytora zmiany pozostają w pierwotnym formularzu do czasu
+  otwarcia arkusza. Zapis poprawki terminu i wpisu na liście sprawdza pacjenta i wersję
+  wpisu w sejfie. Trwający zapis blokuje zmianę odbiorcy i edycję pól.
+- Dokumenty otwartej kartoteki wymagają zgodnego konta i tej samej wizyty także po zakończeniu
+  ładowania modułu raportu. Przygotowanie dokumentów nie rozpoczyna nowej wizyty.
+  Sprzeczność kartoteki ze szkicem po odświeżeniu oraz niedokończone wczytanie kartoteki
+  wstrzymują przygotowanie dokumentów także przy braku identyfikatora wizyty.
 - Szybka ścieżka uwzględnia wiek i datę pomiaru, gdy brakuje daty urodzenia. Sprzeczny wiek lub płeć
   zatrzymują dopisanie wizyty do wybranej osoby. Wybór osobnej kartoteki pozostaje dostępny.
   Uzupełnienie brakującej daty w edytowanym profilu tworzy jego rewizję w tej samej transakcji co wizyta.
@@ -38684,6 +38697,8 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
    kartotece → brak możliwości dopisania drugiego pomiaru do pierwszej kartoteki.
 4. Wybór drugiej osoby w Terminarzu przed zakończeniem wcześniejszego wyszukiwania → po zapisie wpis ma
    identyfikator wybranej osoby. Zmiana aktywnej karty nie przepisuje treści niezakończonego terminu.
+   Korekta godziny z 10:00 na 10:30 przechodzi do pełnego edytora. Jeżeli w tym czasie ktoś
+   poprawi wpis w bazie, szybki formularz zachowuje szkic i zgłasza konflikt.
 5. Oddzielne okna z kopią sesji → pełne czyszczenie w jednym nie zmienia formularza ani szkicu w drugim.
 
 Testy korzystają z produkcyjnych funkcji i fikcyjnych danych. Przypadki obejmują m.in.

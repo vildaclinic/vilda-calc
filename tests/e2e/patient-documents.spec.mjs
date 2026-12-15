@@ -275,7 +275,7 @@ test('app.html: aktywna strona obsługuje dokumenty, ukryta ramka nie obsługuje
   await expect(page.locator(DOCUMENTS_DIALOG)).toBeHidden();
 });
 
-for (const outcome of ['open', 'patient-switch', 'route-switch']) {
+for (const outcome of ['open', 'patient-switch', 'visit-switch', 'route-switch']) {
   test(`opóźniony moduł Start: ${outcome} nie gubi kliknięcia ani kontekstu`, async ({ page }) => {
     const { ids } = await open(page);
     let release;
@@ -294,6 +294,8 @@ for (const outcome of ['open', 'patient-switch', 'route-switch']) {
       await readyForPatient(start);
       await start.waitForFunction(() => Boolean(window.VildaPatientDocuments));
       await loadPatient(start, ids.a, 'restore');
+      const visits = () => start.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
+      const before = await visits();
       await expect(page.locator(DOCUMENTS_BUTTON)).toBeEnabled();
       await page.locator(DOCUMENTS_BUTTON).click();
       await expect.poll(() => requests).toBe(1);
@@ -301,6 +303,14 @@ for (const outcome of ['open', 'patient-switch', 'route-switch']) {
       await expect(page.locator(DOCUMENTS_DIALOG)).toBeHidden();
       if (outcome === 'patient-switch') {
         await loadPatient(start, ids.b, 'restore');
+      } else if (outcome === 'visit-switch') {
+        await loadPatient(start, ids.a, 'new');
+        await start.locator('#height').fill('162');
+        await start.locator('#weight').fill('52');
+        await start.locator('#weight').blur();
+        const nextId = await start.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a);
+        expect(nextId).toBeTruthy();
+        expect(before.map(visit => visit.visitId)).not.toContain(nextId);
       } else if (outcome === 'route-switch') {
         await page.evaluate(() => window.VildaShell.navigate('docpro'));
         const docpro = await shellFrame(page, 'DocPro');
@@ -316,14 +326,19 @@ for (const outcome of ['open', 'patient-switch', 'route-switch']) {
       } else {
         await expect(page.locator(DOCUMENTS_DIALOG), 'spóźnione żądanie nie otwiera dokumentów poprzedniego kontekstu').toBeHidden();
         await openPatientDocuments(page);
-        if (outcome === 'patient-switch') {
+        if (outcome === 'patient-switch' || outcome === 'visit-switch') {
           // Native clipboard output also applies the existing HIS/Windows-1250 conversion.
           const expected = await start.evaluate(() => window.VildaSchowek.dlaSystemuSzpitalnego(window.VildaPatientNarrativeUI.describeCurrent().text));
           expect(expected).toBeTruthy();
           await selectDocumentSection(page.locator(DOCUMENTS_DIALOG), 'description');
           await page.locator(DOCUMENTS_COPY).click();
           await expect.poll(() => start.evaluate(() => window.__documentCopies.at(-1))).toBe(expected);
-          expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.b);
+          const current = await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'));
+          expect(current).toBe(outcome === 'patient-switch' ? ids.b : ids.a);
+          if (outcome === 'visit-switch') {
+            expect(expected).toMatch(/\b52(?:[,.]0)?\s*kg\b/);
+            expect(await visits()).toEqual(before);
+          }
         }
       }
       await expect(page.locator(DOCUMENTS_DIALOG)).toHaveCount(1);

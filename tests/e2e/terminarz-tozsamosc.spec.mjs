@@ -151,3 +151,67 @@ test('lista oczekujących rozróżnia imienników w wyborze, podsumowaniu i edyc
     .filter(row => row.procedureType === type).map(row => row.patientId), label);
   expect(ids).toEqual([b.id]);
 });
+
+test('pełny edytor zachowuje szkic A i wymaga decyzji po przejściu do B', async ({ page }) => {
+  const { frame, ids, go, panel, title, pick, notes } = await calendar(page);
+  await panel.locator('#tzAddBtn').click();
+  await pick('Antoni', ids.a);
+  await title.fill('Termin fikcyjny w pełnym edytorze');
+  await panel.locator('#tzNtFull').click();
+  const sheet = panel.locator('.vilda-pne');
+  const body = sheet.locator('textarea:visible').last();
+  await expect(sheet.locator('#vilda-pne-title')).toContainText('Antoni');
+  await expect(sheet.locator('#vilda-pne-title')).toContainText('17.06.2013');
+  await body.fill('Treść fikcyjnej notatki A');
+  await go('index');
+  await go('terminarz');
+  await expect(body).toHaveValue('Treść fikcyjnej notatki A');
+  await go('index');
+  await choosePatient(frame, 'Beata');
+  await go('terminarz');
+  const review = panel.locator('#tzNoteEditorOverlay').getByRole('alertdialog');
+  await expect(review).toContainText('Antoni');
+  await expect(review).toContainText('17.06.2013');
+  await expect(sheet).toBeHidden();
+  const save = sheet.locator('button').filter({ hasText: 'Dodaj notatkę' });
+  await save.evaluate(button => button.click());
+  expect(await notes()).toEqual([]);
+  await review.getByRole('button', { name: 'Wznów' }).click();
+  await expect(body).toHaveValue('Treść fikcyjnej notatki A');
+  await save.click();
+  await expect(sheet).toHaveCount(0);
+  expect(await notes()).toEqual([['Termin fikcyjny w pełnym edytorze', ids.a]]);
+});
+
+test('niepełna lista osób nie pozwala potraktować pacjenta jako osoby spoza bazy', async ({ page }) => {
+  const { ids, panel, title, field, save, overlay, pick, notes } = await calendar(page);
+  await panel.evaluate(() => {
+    const vault = window.VildaVault;
+    const original = vault.listPatients;
+    vault.listPatients = async function (...args) {
+      vault.listPatients = original;
+      await original.apply(this, args);
+      await new Promise(resolve => { window.releaseDirectory = resolve; });
+      throw new Error('Fikcyjna awaria listy');
+    };
+  });
+  await panel.locator('#tzAddBtn').click();
+  await panel.waitForFunction(() => typeof window.releaseDirectory === 'function');
+  await field.fill('Fikcyjny Antoni');
+  await title.fill('Termin fikcyjny po ponowieniu');
+  await save.click();
+  await expect(overlay.locator('#tzNtErr')).toContainText('Trwa wczytywanie');
+  expect(await notes()).toEqual([]);
+  await panel.evaluate(() => window.releaseDirectory());
+  await expect(overlay.locator('#tzNtList')).toContainText('Nie udało się wczytać');
+  await save.click();
+  await expect(overlay.locator('#tzNtErr')).toContainText('Ponawiam odczyt');
+  await expect(overlay.locator('[data-pid="' + ids.a + '"]')).toHaveCount(1);
+  await save.click();
+  await expect(overlay.locator('#tzNtErr')).toContainText('Wybierz właściwego pacjenta');
+  expect(await notes()).toEqual([]);
+  await pick('Antoni', ids.a);
+  await save.click();
+  await expect(overlay).toHaveCount(0);
+  expect(await notes()).toEqual([['Termin fikcyjny po ponowieniu', ids.a]]);
+});

@@ -5928,3 +5928,16 @@ Zmiany nie wymagają kompilacji. Po `npm run podbij-wersje` odtwórz pakiet pole
 `writeMainDraft` oraz `finalizeAcceptedPatientLoadCarry`. W odtworzeniu `Fe` najpierw sprawdza
 właściciela kopii. W `vilda_shell.js` funkcja `Gp_f` informuje powłokę o odmowie, zanim `w`
 odda formularz następnej stronie. Wersje ustala `npm run podbij-wersje`. Nie ma kroku kompilacji.
+
+## Terminarz i Dokumenty (2026-12-15)
+
+Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
+`TzRecipientDirectory` sprawdzają oba rejestry osób. `TzNoteOpening` i `TzBindNoteDraft`
+łączą formularz terminu ze wspólnym edytorem w `vilda_auth_ui.js` (`ga`,
+`CareOpenLegacyNoteEditor`). `TzOpenFullEditor` przekazuje zmiany z szybkiego formularza.
+`TzUpdateNote` zleca sejfowi sprawdzenie wersji przy poprawce terminu i wpisu na liście.
+W `vilda_patient_documents.js` funkcje `owner`, `sameOwner`
+i `current` sprawdzają, czy podsumowanie dotyczy nadal tej samej osoby i wizyty.
+Po `npm run podbij-wersje` odtwórz warstwę Karty poleceniem
+`node tools/clinical-audit-auth-delta.mjs --write` i sprawdź pakiet wizyt
+poleceniem `node tools/build-visit-ui-precache.mjs`.

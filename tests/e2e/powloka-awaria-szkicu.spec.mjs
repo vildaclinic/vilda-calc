@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { closePatientDocuments, copyPatientDescription, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 
 test.use({ actionTimeout: 15_000, reducedMotion: 'reduce', serviceWorkers: 'block' });
 test.setTimeout(180_000);
@@ -42,7 +43,7 @@ async function refuseDraft(frame) {
 const resumeDraft = frame => frame.evaluate(() => window.__resumeDraftWrites());
 const draft = frame => frame.evaluate(() => window.VildaPersistence.readMainSession());
 
-test('po odmowie zapisu podczas zmiany A → B i F5 formularz B nie przejmuje szkicu A', async ({ page }) => {
+async function reloadAfterInterruptedSwitch(page) {
   const { frame, ids, before, records, menu } = await begin(page);
   await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
   const target = frame.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`);
@@ -72,6 +73,11 @@ test('po odmowie zapisu podczas zmiany A → B i F5 formularz B nie przejmuje sz
   await expect(start.locator('#height')).toHaveValue('');
   const weight = start.locator('#weight');
   await expect(weight).toHaveValue('');
+  return { start, ids, before, records, menu, preserved, weight };
+}
+
+test('po odmowie zapisu podczas zmiany A → B i F5 formularz B nie przejmuje szkicu A', async ({ page }) => {
+  const { start, ids, before, records, menu, preserved, weight } = await reloadAfterInterruptedSwitch(page);
   await weight.fill('57');
   await weight.blur();
   await expect(menu.locator('#saveDataBtnSidebar')).toBeDisabled();
@@ -87,6 +93,35 @@ test('po odmowie zapisu podczas zmiany A → B i F5 formularz B nie przejmuje sz
   await expect(start.locator('#firstName')).toHaveValue('Beata');
   await expect.poll(() => draft(start)).toMatchObject({ visit: { patientId: ids.b }, user: { weight: 41 } });
   expect(await start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().ready)).toBe(true);
+  expect(await records(start)).toEqual(before);
+});
+
+test('Dokumenty po F5 blokują niezgodny szkic A i po wczytaniu wizyty B kopiują pomiar B', async ({ page }) => {
+  await page.addInitScript(() => {
+    window.__documentCopies = [];
+    Object.defineProperty(navigator, 'clipboard', { configurable: true, value: {
+      writeText(text) { window.__documentCopies.push(text); return Promise.resolve(); },
+    } });
+  });
+  const { start, ids, before, records, menu, preserved, weight } = await reloadAfterInterruptedSwitch(page);
+  await start.locator('#height').fill('151');
+  await weight.fill('57');
+  await weight.blur();
+  expect(await start.evaluate(() => window.VildaDataImportExport.getSaveReadiness().reason)).toBe('main-session-owner-conflict');
+  await expect(menu.locator(DOCUMENTS_BUTTON)).toBeDisabled();
+  expect(await start.evaluate(() => window.VildaPatientDocuments.open())).toBe(false);
+  await expect(page.locator(DOCUMENTS_DIALOG)).toHaveCount(0);
+  expect(await draft(start)).toEqual(preserved);
+  expect(await records(start)).toEqual(before);
+
+  await readyForPatient(start);
+  await loadPatient(start, ids.b, 'restore');
+  await expect(weight).toHaveValue('41');
+  await expect(start.locator('#firstName')).toHaveValue('Beata');
+  await copyPatientDescription(page);
+  await expect.poll(() => start.evaluate(() => window.__documentCopies.at(-1))).toMatch(/\b41(?:[,.]0)?\s*kg\b/);
+  await closePatientDocuments(page);
+  expect(await draft(start)).toMatchObject({ visit: { patientId: ids.b, visitId: before.b[0].visitId }, user: { weight: 41 } });
   expect(await records(start)).toEqual(before);
 });
 

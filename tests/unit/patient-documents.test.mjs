@@ -607,3 +607,107 @@ describe('P-KARTA-DOKUMENTY-RAZ: one readiness publication per result restoratio
     expect(() => h.api.setSummaryState(ready)).toThrow('Fikcyjny błąd odczytu płci.');
   });
 });
+
+describe('Dokumenty są przypisane do konta, kartoteki i wizyty także w samodzielnym DocPro', () => {
+  function fixture() {
+    const h = dialogEnvironment({ lazy: true });
+    const visit = { patientId: 'fikcyjny-A', visitId: 'fikcyjna-wizyta-1' };
+    h.values.set('vildaCurrentPatientId', visit.patientId);
+    h.w.location.pathname = '/docpro.html';
+    h.w.lastLoadedData = { visit: { ...visit } };
+    h.w.VildaVisitContext = { capture: vi.fn(() => ({ ...visit })) };
+    h.api.setSummaryState(ready);
+    return { ...h, visit };
+  }
+
+  it.each(['main-session-owner-conflict', 'accepted-load-pending'])(
+    'zatrzymuje dokumenty przy niepotwierdzonym właścicielu (%s), także po odświeżeniu bez danych wizyty', async reason => {
+      const h = fixture();
+      h.w.lastLoadedData = null;
+      h.w.VildaVisitContext.capture.mockReturnValue(null);
+      h.w.VildaDataImportExport.isMainSessionRestorePending = () => false;
+      h.w.VildaDataImportExport.getSaveReadiness = () => ({ ready: false, reason });
+      h.api.setSummaryState(ready);
+      expect(h.api.getState().disabled).toBe(true);
+      expect(await h.api.open()).toBe(false);
+      expect(h.w.VildaPatientReportLoader.ensure).not.toHaveBeenCalled();
+      expect(h.dialog()).toBeNull();
+    });
+
+  it.each(['main-session-owner-conflict', 'accepted-load-pending'])(
+    'anuluje przygotowanie po utracie potwierdzenia (%s) i pozwala ponownie otworzyć dokumenty', async reason => {
+      const h = fixture();
+      let blocked = false, finish;
+      h.w.VildaDataImportExport.getSaveReadiness = () => ({ ready: !blocked, reason: blocked ? reason : null });
+      h.w.VildaPatientReportLoader.ensure.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+      const opening = h.api.open();
+      await Promise.resolve();
+      blocked = true;
+      finish();
+      expect(await opening).toBe(false);
+      expect(h.w.updateProfessionalSummaryCard).not.toHaveBeenCalled();
+      expect(h.dialog()).toBeNull();
+      blocked = false;
+      expect(await h.api.open()).toBe(true);
+      expect(h.dialog()?.open).toBe(true);
+      blocked = true;
+      h.d.dispatchEvent(new Event('vilda:patient-load-presentation'));
+      expect(h.dialog()).toBeNull();
+    });
+
+  it('nie wznawia anulowanego otwierania po powrocie do tego samego pacjenta i wizyty', async () => {
+    const h = fixture();
+    let finish;
+    h.w.VildaPatientReportLoader.ensure.mockImplementationOnce(() => new Promise(resolve => { finish = resolve; }));
+    const opening = h.api.open();
+    await Promise.resolve();
+    h.w.VildaDataImportExport.getSaveReadiness = () => ({ ready: false, reason: 'accepted-load-pending' });
+    h.d.dispatchEvent(new Event('vilda:patient-load-presentation'));
+    h.w.VildaDataImportExport.getSaveReadiness = () => ({ ready: true, reason: null });
+    h.d.dispatchEvent(new Event('vilda:patient-load-presentation'));
+    finish();
+    expect(await opening).toBe(false);
+    expect(h.dialog()).toBeNull();
+    expect(await h.api.open()).toBe(true);
+    expect(h.dialog()?.open).toBe(true);
+  });
+
+  it('ponownie oblicza podsumowanie po potwierdzonym wczytaniu i pozwala czytać bez rozpoczęcia wizyty', async () => {
+    const h = fixture();
+    h.w.vildaGetIntakeRestoreReadiness = () => ({ pending: false, failed: false });
+    h.w.VildaVisitContext.capture.mockReturnValue(null);
+    h.w.lastLoadedData = { patientId: h.visit.patientId };
+    h.w.VildaDataImportExport.getSaveReadiness = () => ({ ready: false, reason: 'accepted-load-pending' });
+    h.api.setSummaryState(ready);
+    expect(h.api.getState().disabled).toBe(true);
+    h.w.VildaDataImportExport.getSaveReadiness = () => ({ ready: true, reason: null });
+    h.d.dispatchEvent(new Event('vilda:patient-load-presentation'));
+    await Promise.resolve();
+    expect(h.w.updateProfessionalSummaryCard).toHaveBeenCalledOnce();
+    expect(h.api.getState().disabled).toBe(false);
+    expect(await h.api.open()).toBe(true);
+    expect(h.dialog()?.open).toBe(true);
+    expect(h.w.VildaVisitContext.capture.mock.calls.every(([, options]) => options.readOnly === true)).toBe(true);
+  });
+
+  it.each(['inna wizyta', 'inne konto', 'ponowne logowanie', 'inna kartoteka', 'inny identyfikator zapisu'])(
+    'wstrzymuje otwieranie po zmianie kontekstu (%s)', async mode => {
+      const h = fixture();
+      let finish;
+      h.w.VildaPatientReportLoader.ensure.mockImplementation(() => new Promise(resolve => { finish = resolve; }));
+      h.w.updateProfessionalSummaryCard = vi.fn();
+      expect(h.api.getState().disabled).toBe(false);
+      const opening = h.api.open();
+      await Promise.resolve();
+      expect(h.w.VildaVisitContext.capture).toHaveBeenCalledWith(null, { patientId: 'fikcyjny-A', readOnly: true });
+      if (mode === 'inna wizyta') h.visit.visitId = 'fikcyjna-wizyta-2';
+      if (mode === 'inne konto') h.vaultState.userId = 'inne-fikcyjne-konto';
+      if (mode === 'ponowne logowanie') h.vaultState.generation++;
+      if (mode === 'inna kartoteka') h.w.lastLoadedData.visit.patientId = 'fikcyjny-B';
+      if (mode === 'inny identyfikator zapisu') h.w.lastLoadedData.patientId = 'fikcyjny-B';
+      finish();
+      expect(await opening).toBe(false);
+      expect(h.w.updateProfessionalSummaryCard).not.toHaveBeenCalled();
+      expect(h.api.getState().disabled).toBe(true);
+    });
+});

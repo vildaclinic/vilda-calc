@@ -1,11 +1,78 @@
 import { expect, test } from '../support/test-czas.mjs';
 import {
   addWaitingPatient, createList, exerciseWaitlistEditor, getNote, listMetadata,
-  openWaitlists, reloadWaitlists, seedPatients, waitlistCard,
+  openWaitlists, reloadWaitlists, seedPatients, selectPatient, waitlistCard,
 } from '../support/terminarz-waitlist-fixture.mjs';
 
 test('lista: autocomplete nie przesuwa edytora, wybór zamyka wyniki, a edycja priorytetu zachowuje notatkę', async ({ page }) => {
   await exerciseWaitlistEditor(page);
+});
+
+test('lista blokuje zmianę pacjenta do zakończenia zapisu poprzedniego wpisu', async ({ page }) => {
+  await openWaitlists(page);
+  const [a, b] = await seedPatients(page, 2);
+  const label = 'Fikcyjna procedura';
+  await createList(page, label, true);
+  const add = waitlistCard(page, label).locator('[data-wl-addto]');
+  const save = page.locator('#tzWlSave:visible, #tzWlSave2:visible');
+  const note = page.locator('#tzWlNote');
+  await add.click();
+  await selectPatient(page, a);
+  await note.fill('Wpis A');
+  await page.evaluate(() => {
+    const vault = window.VildaVault;
+    const original = vault.savePatientNote;
+    vault.savePatientNote = async function (...args) {
+      vault.savePatientNote = original;
+      const saved = await original.apply(this, args);
+      await new Promise(resolve => { window.releaseWaitlistSave = resolve; });
+      return saved;
+    };
+  });
+  await save.click();
+  await page.waitForFunction(() => typeof window.releaseWaitlistSave === 'function');
+  const change = page.locator('#tzWlChange');
+  await expect(change).toBeDisabled();
+  await expect(note).toBeDisabled();
+  await change.dispatchEvent('click');
+  await expect(page.locator('#tzWlSelName')).toContainText(a.name);
+  await expect(note).toHaveValue('Wpis A');
+  await page.evaluate(() => window.releaseWaitlistSave());
+  await expect(page.locator('#tzWlOverlay')).toHaveCount(0);
+  await add.click();
+  await selectPatient(page, b);
+  await expect(note).toHaveValue('');
+  await note.fill('Wpis B');
+  await save.click();
+  await expect(page.locator('#tzWlOverlay')).toHaveCount(0);
+  const rows = await page.evaluate(() => window.VildaVault.listProcedureWaitlist());
+  expect(rows.map(row => [row.patientId, row.body]).sort())
+    .toEqual([[a.patientId, 'Wpis A'], [b.patientId, 'Wpis B']].sort());
+});
+
+test('edycja listy zachowuje szkic po scaleniu innej treści z tym samym numerem wersji', async ({ page }) => {
+  const { dialogs } = await openWaitlists(page);
+  const [patient] = await seedPatients(page);
+  const label = 'Fikcyjna procedura';
+  await createList(page, label, true);
+  const id = await addWaitingPatient(page, label, patient, 'Pierwotna treść');
+  const before = await getNote(page, id);
+  await waitlistCard(page, label).locator('[data-wl-edit]').click();
+  await page.locator('#tzWlNote').fill('Lokalny szkic');
+  await page.evaluate(async noteId => {
+    const vault = window.VildaVault;
+    const payload = await vault.exportSyncPayload();
+    const note = payload.patientNotes.find(row => row.id === noteId);
+    note.body = 'Treść z synchronizacji';
+    note.updatedAtISO = new Date(Date.parse(note.updatedAtISO) + 1000).toISOString();
+    await vault.mergeSyncPayload(payload);
+  }, id);
+  expect(await getNote(page, id)).toMatchObject({ rev: before.rev, body: 'Treść z synchronizacji' });
+  await page.locator('#tzWlSave:visible, #tzWlSave2:visible').click();
+  await expect.poll(() => dialogs.some(dialog => dialog.message.includes('Wpis zmienił się'))).toBe(true);
+  await expect(page.locator('#tzWlNote')).toBeEditable();
+  await expect(page.locator('#tzWlNote')).toHaveValue('Lokalny szkic');
+  expect((await getNote(page, id)).body).toBe('Treść z synchronizacji');
 });
 
 test('nowa pusta lista zwykła i stała zapisują odrębny wybór, który przeżywa przeładowanie', async ({ page }) => {
