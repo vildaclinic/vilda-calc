@@ -238,20 +238,25 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     expect(h.snapshots()).toEqual([]);
   });
 
-  it.each(['unavailable', 'missing', 'throws', 'read-back'])(
+  it.each(['unavailable', 'missing', 'throws', 'final-read', 'read-back'])(
     'reports a lost %s draft read and recovers only after a confirmed write', async cause => {
       const { h, source } = openVisit();
       const { getStorage, readMainSession, writeMainSession } = h.persistence;
       let saved = false;
+      let reads = 0;
       h.win.VildaDymek = { pokaz: vi.fn() };
       if (cause === 'unavailable') h.persistence.getStorage = () => null;
       h.persistence.writeMainSession = data => { saved = true; return writeMainSession(data); };
       h.persistence.readMainSession = () => {
+        // The partial form read succeeded. Only the last check immediately
+        // before writing fails, so a retry must stay with this document.
+        if (cause === 'final-read' && ++reads === 2) throw new Error('Fictional final read failure');
         if (cause === 'throws') throw new Error('Fictional unavailable storage');
         if (cause === 'missing' || cause === 'read-back' && saved) return null;
         return readMainSession();
       };
       expect(h.write()).toBe(false);
+      if (cause === 'final-read') expect(saved).toBe(false);
       expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
       expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
       Object.assign(h.persistence, { getStorage, readMainSession, writeMainSession });
