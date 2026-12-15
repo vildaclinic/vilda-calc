@@ -80,6 +80,13 @@ export async function installMemoryVault(scope, { patientId = PATIENT_ID, select
       const payloads = new Map([[pid, patient], [otherId, {
         name: 'Fikcyjny Drugi Pacjent', user: { name: 'Fikcyjny Drugi Pacjent', sex: 'M', age: 15, ageMonths: 0, height: 165, weight: 50 },
       }]]);
+      // The vault supplies a stable visit even for a legacy snapshot without
+      // a DOB. Keep its owner and visit distinct from the anonymous draft.
+      for (const [id, payload] of payloads) {
+        payload.visit = { version: 1, patientId: id, visitId: crypto.randomUUID(),
+          clinicalDateISO: '2026-10-20', createdAtISO: '2026-10-20T00:00:00.000Z',
+          origin: 'legacy-inferred', dateSource: 'savedAt' };
+      }
       host.__clcrRecordStore = {
         notes: new Map(), tombstones: new Set(), payloads, series: [], windows: new Set(), originalVaults: new Set(), observerErrors: [],
         unlocked: true, userId: 'fictional-klirens-account', sessionGeneration: 0, sequence: 0, saves: [], updates: [], deletes: [], noteReads: [],
@@ -232,6 +239,7 @@ export async function installMemoryVault(scope, { patientId = PATIENT_ID, select
         store.notes.delete(payload.id); store.tombstones.add(payload.id); notify(payload.patientId, payload.id, 'delete');
         return { id: payload.id, removed: true };
       },
+      normalizePatientName: original.normalizePatientName,
       sanitizeNoteText: original.sanitizeNoteText, sanitizeLabResult: original.sanitizeLabResult,
     };
     // The isolated facade represents an already authenticated fictional account.

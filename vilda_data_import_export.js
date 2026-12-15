@@ -418,7 +418,8 @@ const BsaveOperationReceipts=new WeakMap();
 const BsavePendingOperations=new Set();
 let saveScopeGeneration=0,saveClearDepth=0,saveRestoreDepth=0,saveOperationSequence=0,latestCommittedSaveSequence=0;
 let committedSaveWitness=null,automaticMainSessionPalProof=null,nativeSaveCarryWitness=null,restoredVisitReference=null;
-function invalidateSaveScope(){restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
+let anonymousClcrRestore=null;
+function invalidateSaveScope(){anonymousClcrRestore=null;restoredVisitReference=null;nativeSaveCarryWitness=null;saveScopeGeneration+=1;ownSaveBlankAgeWitness=null;committedSaveWitness=null;automaticMainSessionPalProof=null}
 // A native explicit Save may supersede a not-yet-started startup snapshot,
 // provided its existing collector/carry checks confirm the complete payload.
 // Public observers must wait for that startup producer before calling it ready.
@@ -761,6 +762,14 @@ function rememberAcceptedMainRestoreCarry(owner){
       // The raw buffer stays the ownership fence. Only this operation's actual
       // accepted source supplies restored fields; no successful write is implied.
       if(source.appliedPayloadJSON)nativeSaveCarryWitness.appliedPayloadJSON=source.appliedPayloadJSON;
+      // Powrót do Startu może odtworzyć ten sam formularz bez kartoteki.
+      // Zapamiętaj wyłącznie potwierdzone odtworzenie w tej samej powłoce.
+      if(source.scope.patientId===null&&scope.patientId===null&&source.shell?.getPatientContextToken){
+        const applied=JSON.parse(source.appliedPayloadJSON||source.payloadJSON);
+        if(applied.clcr&&!conflictsWithPatient(applied,null)){
+          anonymousClcrRestore=Object.freeze({applySequence:source.scope.applySequence,context:source.shell.getPatientContextToken()});
+        }
+      }
     }
   }catch(_){}
 }
@@ -960,8 +969,11 @@ function getCommittedSaveWitness(selector){
     const witness=committedSaveWitness;
     if(!witness||!selector||selector.patientId!==witness.patientId||selector.snapshotId!==witness.snapshotId||
       selector.applySequence!==witness.applySequence||!saveReceiptScopeCurrent(witness.scope,witness))return null;
-    return {patientId:witness.patientId,snapshotId:witness.snapshotId,applySequence:witness.applySequence,
+    const result={patientId:witness.patientId,snapshotId:witness.snapshotId,applySequence:witness.applySequence,
       sourcePatientId:witness.sourcePatientId,payload:JSON.parse(witness.payloadJSON)};
+    if(anonymousClcrRestore&&witness.sourcePatientId===null&&result.payload.clcr&&
+       witness.applySequence===anonymousClcrRestore.applySequence+1)result.anonymousClcrRestore=anonymousClcrRestore;
+    return result;
   }catch(_){return null}
 }
 // Missing PAL controls cannot express an edit. Only a default actually
@@ -2700,8 +2712,14 @@ function deferMainSessionUntilAuth(options) {
 // anonymous working visit. A synchronous read must not consume a newer local
 // edit made by a reentrant producer; the read-only collector has no save effects.
 function currentMainRestoreFormBasis(options){
-  try{const current=Ee(options,CURRENT_USER_READONLY_CAPTURE);delete current.timestampISO;return JSON.stringify(current)}
-  catch(_){return null}
+  try{
+    const current=Ee(options,CURRENT_USER_READONLY_CAPTURE);
+    delete current.timestampISO;
+    // Klirens stempluje każdy odczyt. Pomijamy czas utworzenia kopii tylko
+    // w porównaniu formularza, zachowując wyniki i daty pobrania.
+    if(current.clcr){current.clcr={...current.clcr};delete current.clcr.savedAtISO}
+    return JSON.stringify(current);
+  }catch(_){return null}
 }
 function explicitMainRestoreCurrent(source,options,basis){
   try{

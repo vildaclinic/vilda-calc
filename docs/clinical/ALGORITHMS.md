@@ -38661,6 +38661,18 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   wyboru. Pomiar z nowej karty przekazuje po potwierdzeniu tego wyboru. Po F5
   konflikt głównego szkicu z wybraną osobą lub błąd jego odczytu zatrzymuje odtwarzanie
   pomiaru. Nieudany odczyt nie potwierdza usunięcia poprzedniej kopii.
+- Po anulowaniu wyboru pacjenta w Klirensie ponowny odczyt tych samych pól
+  pozwala wrócić do listy pacjentów. Czas utworzenia kopii formularza zmienia się
+  przy każdym odczycie. Zmiana wyniku lub daty pobrania podczas odczytu nadal
+  zatrzymuje odtwarzanie.
+- Pomiar rozpoczęty przed założeniem karty może pozostać przy pierwszym zapisie
+  tej samej osoby na Starcie. Przykład na danych fikcyjnych obejmuje ACR dla albuminy
+  45 mg/L i kreatyniny 100 mg/dl. Gdy powrót zwiększył licznik wczytań, wymagane
+  jest potwierdzone odtworzenie tego samego anonimowego formularza w tej samej sesji
+  oraz zgodność próbki z danymi zapisanymi w sejfie. Identyczne wartości u innego
+  pacjenta nie wystarczają. Przyjmując potwierdzenie ze Startu, Klirens sprawdza
+  też pomiary zachowane w innych wzorach i ich jednostki, np. PCR przy aktywnym
+  ACR. Wynik wymaga osobnego polecenia zapisu do Badań.
 - Nie zmieniono wzorów, jednostek, progów, interpretacji, dat badania ani wyników
   dla tych samych danych. Testy obejmują zmianę pacjenta, utratę potwierdzenia,
   powrót z Notatnika, korektę wizyty, opóźniony start sesji i przerwany zapis przed F5.

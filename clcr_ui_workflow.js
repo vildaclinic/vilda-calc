@@ -5592,11 +5592,13 @@
     const input = { ...session.preservedInputs, ...session.inputs };
     const formula = session.selectedFormula || input.formulaPicker || "";
     if (formula !== spec.formulaId) return null;
-    const demographic = new Set(["fullName", "age", "ageMonths", "ageDays", "sex", "weight", "height"]);
-    const fields = [...new Set(spec.fieldIds || [])].filter(id => !demographic.has(id)).sort();
-    const volume = spec.formulaId === "K_mmol_d" ? normalizedPotassiumVolume(input) : null;
+    // Potwierdzenie odblokowuje również pozostałe wzory. Sprawdź wartości
+    // i jednostki zachowane poza aktywnym wzorem, także po zmianie wersji.
+    const excluded = new Set(["fullName", "age", "ageMonths", "ageDays", "sex", "weight", "height", "formulaSearch"]);
+    const volume = input.K_volume ? normalizedPotassiumVolume(input) : null;
     const comparable = volume ? volume.values : input;
-    return JSON.stringify([formula, fields.map(id => [id, comparable[id] == null ? "" : String(comparable[id])])]);
+    const fields = Object.keys(comparable).filter(id => !excluded.has(id) && comparable[id] != null && comparable[id] !== "").sort();
+    return JSON.stringify([formula, fields.map(id => [id, comparable[id]])]);
   }
 
   function isCurrentSaveReceipt(detail, sourceWindow) {
@@ -5622,7 +5624,9 @@
           if (typeof reader?.getApplyLoadedDataSequence === "function") sequence = reader.getApplyLoadedDataSequence();
         } catch (_) { /* A failed initial read remains explicitly unproven. */ }
         if (!Number.isSafeInteger(sequence) || sequence < 0) sequence = null;
-        pendingInputOrigins.set(sourceDocument, { applySequence:sequence, accountId:accountId(sourceWindow.VildaVault) });
+        const context = sourceWindow !== global && !state.patientId && sessionPatientId() === null
+          ? global.parent?.VildaShell?.getPatientContextToken?.() : null;
+        pendingInputOrigins.set(sourceDocument, { applySequence:sequence, accountId:accountId(sourceWindow.VildaVault), context });
       } catch (_) { /* A replaced or cross-origin frame cannot anchor this input. */ }
     }
   }
@@ -5641,12 +5645,24 @@
       if (active && active !== patientId || measurementBlocked && blockedFromPatientId && blockedFromPatientId !== patientId) return;
       if (hasMeasurementInputs()) {
         const origin = pendingInputOrigins.get(sourceWindow.document);
-        if (!origin || origin.applySequence !== detail.applySequence || origin.accountId !== accountId(sourceVault)) return;
+        if (!origin || origin.applySequence === null || origin.accountId !== accountId(sourceVault)) return;
         const own = global.VildaClcrSessionRuntime?.collectCurrentSession?.();
         const saved = sourceWindow.lastLoadedData?.clcr;
         const spec = global.ClcrUiWorkflow?.getCalculationFieldSpec?.();
         const fingerprint = calculationFingerprint(own, spec);
         if (!fingerprint || fingerprint !== calculationFingerprint(saved, spec)) return;
+        if (origin.applySequence !== detail.applySequence) {
+          // Samo podobieństwo próbek nie uprawnia do zmiany pacjenta.
+          // Pierwszy zapis z odtworzonego Startu musi poświadczać też
+          // ciągłość anonimowego formularza i treść utrwaloną w sejfie.
+          if (active || measurementBlocked || !origin.context || detail.referenceVerified !== true ||
+              detail.applySequence !== origin.applySequence + 1) return;
+          const committed = sourceWindow.VildaDataImportExport.getCommittedSaveWitness?.(detail);
+          const from = committed?.anonymousClcrRestore;
+          if (!from || from.context !== origin.context || from.applySequence !== origin.applySequence ||
+              committed.sourcePatientId !== null || committed.patientId !== patientId ||
+              fingerprint !== calculationFingerprint(committed.payload?.clcr, spec)) return;
+        }
       }
       state.patientId = patientId;
       state.patientName = typeof detail.name === "string" ? detail.name : "";

@@ -807,10 +807,12 @@ describe('immediate native Save uses only the exact accepted main-session restor
     expect(h.writes).not.toHaveBeenCalled(); expect(h.main()).toEqual(h.source);
   });
 
-  async function blankAnonymousStart() {
+  async function blankAnonymousStart(renal) {
     const source = record(); source.name = ''; source.user = { sex: 'M', age: null, ageMonths: null, height: null, weight: null };
+    if (renal) source.clcr = renal;
     source.foreignClinical = { fictional: { unknown: [null, false, 7] } };
     const h = environment(source, { patientId: null, load: false, shell: true, publishPatientOnSave: false });
+    if (renal) h.persistence.readClcrSession = () => clone(renal);
     h.fields.set('intakePal', h.field('intakePal', '1.8'));
     h.replaceMain(source);
     h.api.restoreMainSessionIfAny({ ...h.options, applyLoadedData(value, options) {
@@ -823,6 +825,19 @@ describe('immediate native Save uses only the exact accepted main-session restor
     for (const [id, value] of Object.entries({ name: 'Fikcyjny Nowy Pacjent', age: 13, ageMonths: 0, height: 158, weight: 46 })) h.fields.get(id).value = String(value);
     return { ...h, source };
   }
+
+  it('wiąże pierwszy potwierdzony zapis ACR z poprzednią sekwencją odtworzonego formularza', async () => {
+    const renal = {version:2, selectedFormula:'ACR', inputs:{U_Alb:'45', Ucr_spot:'100'}};
+    const h = await blankAnonymousStart(renal);
+    const context = h.host.shell.getPatientContextToken();
+    const receipt = await h.save();
+    expect(receipt).toMatchObject({saved:true, referenceVerified:true, patientId:PID});
+    const selector = {patientId:PID, snapshotId:receipt.snapshotId, applySequence:h.api.getApplyLoadedDataSequence()};
+    expect(h.api.getCommittedSaveWitness(selector)).toMatchObject({sourcePatientId:null, payload:{clcr:renal},
+      anonymousClcrRestore:{applySequence:0, context}});
+    h.rotateSession();
+    expect(h.api.getCommittedSaveWitness(selector)).toBeNull();
+  });
 
   it('continues the verified first Save from a blank anonymous carrier before the navigation writer runs', async () => {
     const h = await blankAnonymousStart(), source = h.source;
@@ -980,6 +995,30 @@ describe('immediate native Save uses only the exact accepted main-session restor
       expect(h.api.getApplyLoadedDataSequence()).toBe(0);
       expect((await h.save()).saved).toBe(false); expect(h.snapshots()).toEqual([]);
     }
+  });
+
+  it.each(['czas odczytu','wynik','data pobrania'])('powrót do Klirensu sprawdza treść pomiaru (%s)', async change => {
+    const source = record(), h = environment(source, {patientId:null, load:false});
+    h.setFields();
+    h.fields.set('clcrForm', h.field('clcrForm'));
+    h.replaceMain(source);
+    let reads = 0;
+    const captures = [];
+    h.win.VildaClcrSessionRuntime = {captureCurrentSessionReadOnly() {
+      const later = reads++ > 0;
+      const snapshot = {version:2, selectedFormula:'ACR', savedAtISO:new Date(1000 * reads).toISOString(),
+        inputs:{U_Alb:later && change === 'wynik' ? '51' : '45', Ucr_spot:'100',
+          sampleDate:later && change === 'data pobrania' ? '2026-10-25' : '2026-10-26'}};
+      captures.push(snapshot);
+      return snapshot;
+    }};
+    h.api.initMainSessionPersistence({...h.options, anyDataEntered:() => true,
+      applyLoadedData:(data,options) => h.api.applyLoadedData(data,{...h.options,...options})});
+    expect(h.win.vildaSession.restore()).toBe(change === 'czas odczytu');
+    await vi.advanceTimersByTimeAsync(5);
+    expect(reads).toBeGreaterThan(1);
+    expect(captures.every(snapshot => !!snapshot.savedAtISO)).toBe(true);
+    expect(h.api.getApplyLoadedDataSequence()).toBe(change === 'czas odczytu' ? 1 : 0);
   });
 
   it.each([

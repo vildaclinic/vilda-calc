@@ -117,6 +117,8 @@ for (const choice of ['new', 'restore']) {
       expect(source.clcr).toBeNull();
     }
     await goToCalculator(page);
+    await expect(page).toHaveURL(/\/app\.html#\/klirens/);
+    await expect.poll(() => calculator.evaluate(() => window.VildaPersistence.readMainSession()?.visit?.patientId)).toBe(PATIENT_ID);
     await expect(calculator.locator('#U_Alb')).toHaveValue('');
     await expect(calculator.locator('#Ucr_spot')).toHaveValue('');
     expect((await memory(calculator)).notes).toHaveLength(0);

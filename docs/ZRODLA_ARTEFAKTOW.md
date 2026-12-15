@@ -5956,5 +5956,12 @@ W `vilda_data_import_export.js` funkcje `beginAcceptedPatientLoadApply` i
 `runAcceptedPatientLoad` przekazują pomiar po potwierdzeniu wyboru osoby.
 `get-persistence-clcr-reset` pobiera tylko nazwy pól poprzedniego pomiaru.
 Format `vildaClcrSessionV1` pozostaje bez zmian.
+`currentMainRestoreFormBasis` pomija czas utworzenia kopii `clcr.savedAtISO`
+przy porównywaniu kolejnych odczytów formularza. Zapisany szkic nadal sprawdzamy
+w całości.
+Przy pierwszym zapisie po odtworzeniu anonimowego formularza funkcja
+`rememberAcceptedMainRestoreCarry` zachowuje w pamięci numer wczytania i kontekst
+powłoki. W Klirensie `acceptSiblingPatientSave` sprawdza te dane i porównuje
+próbkę z potwierdzeniem zapisu zwróconym przez `getCommittedSaveWitness`.
 Po `npm run podbij-wersje` odtwórz pakiet poleceniem
 `node tools/build-visit-ui-precache.mjs --write`.
