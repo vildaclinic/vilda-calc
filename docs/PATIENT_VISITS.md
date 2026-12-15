@@ -25,6 +25,12 @@ Nie powstaje nowy magazyn ani osobny nieszyfrowany indeks danych klinicznych. Me
 
 W formularzu Klirensu odtworzenie tej samej wizyty zachowuje zapisaną datę pomiaru (`user.measuredAtISO`), gdy zgadzają się pacjent, identyfikator wizyty, masa i wzrost. Dzięki temu samo otwarcie kalkulatora zachowuje stan zapisanej wizyty. Ręczna zmiana pomiaru podlega zwykłej ochronie niezapisanych zmian.
 
+### Kopia robocza po odświeżeniu (2026-12-15)
+
+Przy wznowieniu edycji Gabinet sprawdza pacjenta, wizytę, wersję i skrót treści zapisu w sejfie. Sprawdza też, czy kopia formularza należy do tej wersji. Identyfikator `draftId` jest w szyfrowanej sesji edycji. Pole `_vildaVisitDraft` w kopii przeglądarki zawiera losowe identyfikatory wersji i konkretnej kopii. Przy potwierdzeniu zapisu zmienia się identyfikator wersji. Jeżeli formularz przekazano już narzędziu, potwierdzenie może objąć dokładnie tę kopię. Znaczniki pozostają poza zapisem wizyty.
+
+Gdy w kopii i w sejfie widnieją różne wersje albo brakuje potwierdzenia po aktualizacji aplikacji, szkic pozostaje do porównania. Gabinet pokazuje różniące się wartości masy i wzrostu, jeśli są dostępne po obu stronach w tej samej wizycie. Przed ponowną edycją sprawdź pozostałe zmiany w formularzu i otwórz aktualną wizytę z historii. Ponowne otwarcie wczyta dane z sejfu.
+
 ## Dawne dane
 
 Z dostępnych dawnych wersji można odtworzyć tylko wizyty przybliżone. Preferowana jest zapisana data medyczna; czas technicznego zapisu jest rozwiązaniem zastępczym. Dzień dla znaczników czasu wyznaczamy w stałej strefie `Europe/Warsaw`, niezależnie od strefy urządzenia; brak daty pozostaje nieznany. Wynik otrzymuje `origin: legacy-inferred`, jest oznaczany w interfejsie i nie stanowi pewnego dowodu, że tego dnia odbyła się dokładnie jedna wizyta.

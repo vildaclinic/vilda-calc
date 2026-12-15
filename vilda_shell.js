@@ -1071,7 +1071,7 @@ function Sm_presentation(){
 }
 function Sm_isMenuSaving(win,patientId){
   if(!win)return !!Sm_saving;
-  return !!(Sm_saving&&Sm_visit?.source.win===win&&Sm_saving.ticket.patientId===patientId&&
+  return !!(Sm_saving&&Sm_saving.owner?.source.win===win&&Sm_saving.ticket.patientId===patientId&&
     Sm_receiptCurrent(Sm_saving.ticket));
 }
 // Start may load Lab speculatively. Its initialization cannot represent an
@@ -1130,9 +1130,8 @@ function Sm_documentCurrent(source){
     source.entry.frame===source.frame&&source.frame.isConnected&&source.entry.navigationGeneration===source.generation&&
     source.frame.contentWindow===source.win&&source.frame.contentDocument===source.doc&&!Gp5_obcy(source.win);
 }
-function Sm_visitOwnerCurrent(ticket){
+function Sm_visitOwnerCurrent(ticket,v){
   try{
-    const v=Sm_visit;
     if(!ticket||v?.ticket!==ticket||!Sn_hasHomeNavigation()||
       ticket.patientId!==Ss_patientId()||v.sequence!==Sp_loadSequence()||v.context!==Sc_token())return false;
     const {source,home}=v,entry=l.start;
@@ -1147,14 +1146,14 @@ function Sm_visitOwnerCurrent(ticket){
 function Sm_receiptCurrent(ticket){
   try{
     const request=Sm_saving;
-    return !!(request&&request.ticket===ticket&&Sm_visitOwnerCurrent(ticket)&&
+    return !!(request&&request.ticket===ticket&&Sm_visitOwnerCurrent(ticket,request.owner)&&
       request.pane.frame.contentDocument===request.pane.doc&&request.accountCurrent());
   }catch{return false}
 }
 function Sm_visitCurrent(ticket){
   try{
     const active=Gp_w(c);
-    return !!(Sm_onTool()&&Sm_visitOwnerCurrent(ticket)&&!Gp5_obcy(active)&&
+    return !!(Sm_onTool()&&Sm_visitOwnerCurrent(ticket,Sm_visit)&&!Gp5_obcy(active)&&
       l[c]?.loaded&&Sw_source(active)&&Sn_patientSourceAccount(active,c,Sm_visit.host)()&&
       (!Sm_saving||Sm_saving.ticket===ticket&&Sw_current(Sm_saving.pane,active)&&Sm_saving.accountCurrent()));
   }catch{return false}
@@ -1199,7 +1198,9 @@ async function Sm_saveFromMenu(button){
   if(!ticket)return;
   const pane=Sw_capture(active);
   if(!pane)return;
-  const request={ticket,pane,accountCurrent:Sn_patientSourceAccount(active,c,Sm_visit.host)};
+  // Leaving DocPro/Start revokes the parked menu action. Keep its original
+  // document and account only for this in-flight receipt, never another write.
+  const request={ticket,pane,owner:Sm_visit,accountCurrent:Sn_patientSourceAccount(active,c,Sm_visit.host)};
   Sm_saving=request;
   let ok=false;
   try{
@@ -1209,7 +1210,7 @@ async function Sm_saveFromMenu(button){
   finally{
     const current=Sm_visitCurrent(ticket),confirmed=ok&&Sm_receiptCurrent(ticket);
     Sm_saving=null;
-    if(confirmed){Sm_visit.confirmed=true;Sp_sourceStatus(Sm_visit.source.doc)}
+    if(confirmed&&Sm_visit===request.owner){Sm_visit.confirmed=true;Sp_sourceStatus(Sm_visit.source.doc)}
     else if(current)Dpd_tip(button,"Nie udało się potwierdzić zapisu. Sprawdź otwartą wizytę.");
     st();ut();
   }

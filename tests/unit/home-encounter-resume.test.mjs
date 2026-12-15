@@ -5,34 +5,42 @@ const encounter = readFileSync(new URL('../../vilda_home_encounter.js', import.m
 
 const original = { patientId: 'A', visitId: 'visit-1', snapshotId: 'snap-1', rev: 2,
   payload: { visit: { patientId: 'A', visitId: 'visit-1' } } };
-const edit = { patientId: 'A', mode: 'edit', visitId: 'visit-1', snapshotId: 'snap-1',
+const draftId = 'c'.repeat(32);
+const edit = { patientId: 'A', mode: 'edit', draftId, visitId: 'visit-1', snapshotId: 'snap-1',
   revision: 2, sourceSnapshotId: 'snap-1', sourceRevision: 2, contentDigest:'a'.repeat(64) };
 const draft = { ...edit, mode: 'new', visitId: 'draft', snapshotId: null, revision: null };
 
 async function resume(value, { rows = [original], profile = 'ready', selected = 'A', formVisit = value.visitId,
-  afterRead, proReady = true, reviewDate = false, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
+  afterRead, proReady = true, reviewDate = false, denyFlag = false,
+  marker = { base: draftId }, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
   const listeners = new Map();
-  const document = { addEventListener: (name, listener) => listeners.set(name, listener), dispatchEvent() {} };
+  const toast = {dataset:{}};
+  const hide = vi.fn();
+  const document = { getElementById: id => id === 'notice' ? toast : null, addEventListener: (name, listener) => listeners.set(name, listener), dispatchEvent() {} };
   const session = new Map([['vildaCurrentPatientId', selected]]);
-  const sessionStorage = { getItem: key => session.get(key) ?? null, setItem: (key, val) => session.set(key, val),
-    removeItem: key => session.delete(key) };
+  const sessionStorage = { getItem: key => session.get(key) ?? null,
+    setItem(key, val) {
+      if (denyFlag && key === 'vildaHomeHistoricalEdit') throw Error('QuotaExceededError');
+      session.set(key, val);
+    }, removeItem: key => session.delete(key) };
   let user = 'doctor';
   const visit = { patientId: selected, visitId: formVisit, clinicalDateISO: '2026-11-29' };
-  const form = { visit, user: { dobISO: '2013-06-17', weight: 54 } };
-  const notice = vi.fn();
+  const form = { visit, _vildaVisitDraft: marker, user: { dobISO: '2013-06-17', weight: 54 } };
+  const notice = vi.fn(() => toast);
   const discardExact = vi.fn();
   const refreshedAges = [];
-  const win = { document, sessionStorage, addEventListener() {}, CustomEvent: class {}, __VILDA_HOME_GABINET_PREVIEW__: true,
+  const win = { document, sessionStorage, crypto: globalThis.crypto, addEventListener() {}, CustomEvent: class {}, __VILDA_HOME_GABINET_PREVIEW__: true,
     VildaVault: { visitContentDigest, isUnlocked: () => true, getCurrentUser: () => ({ userId: user }),
       captureSyncOperationSession: () => user, assertSyncOperationSession(token) { if (token !== user) throw Error(); },
       async getPatientVisits() {
         if (afterRead === 'account') user = 'other';
         if (afterRead === 'patient') session.set('vildaCurrentPatientId', 'B');
+        if (afterRead === 'copy') form._vildaVisitDraft = {base:draftId, copy:'8'.repeat(32)};
         return rows;
       },
       getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile } }) },
-    VildaUiIntents: { peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
-    VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { pokaz: notice },
+    VildaUiIntents: { clear: vi.fn(), prepare: async () => {}, peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
+    VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { ID:'notice', pokaz: notice, schowaj:hide },
     VildaDataImportExport: { getRestoredVisitReference: () => form },
     VildaDobAge: { refresh() { refreshedAges.push(win.VildaHomeEncounter.state(selected).visitId); } },
     VildaVisitContext: { capture: () => visit }, VildaHomeVisitComparisonModel: {
@@ -47,7 +55,7 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   await listeners.get('vilda:main-session-restored')();
   if (reviewDate) await listeners.get('vilda:initial-main-session-restore-settled')({ type: 'vilda:initial-main-session-restore-settled' });
   return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
-    form, notice, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
+    encounter: win.VildaHomeEncounter, form, notice, hide, listeners, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
     revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
     sourceVersion: () => win.VildaHomeEncounter.sourceVersion({ visit }), discardExact, refreshedAges, session };
 }
@@ -105,6 +113,64 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     }
   });
 
+  it.each([edit, draft, { ...edit, mode: 'new' }])(
+    'checks the accepted form copy independently of the encrypted archive ($mode, $snapshotId)', async value => {
+      const wrong = 'b'.repeat(32);
+      for (const marker of [null, {}, {base:wrong, copy:wrong}]) {
+        const stale = await resume(value, {marker});
+        expect(stale.state).toMatchObject({ mode:'browse', requiresLatest:true });
+        expect(stale.canSave).toBe(false);
+        expect(stale.revisionTarget).toThrow(/ponownie/);
+        expect(stale.sourceVersion()).toBeNull();
+        expect(stale.discardExact).toHaveBeenCalledOnce();
+        expect(stale.notice.mock.calls[0][0]).toContain('Porównaj szkic');
+        expect(stale.form.user.weight).toBe(54);
+      }
+      expect((await resume({...value, draftId:undefined})).canSave).toBe(false);
+      expect((await resume(value, {marker:{base:wrong, copy:draftId}})).canSave).toBe(true);
+    });
+
+  it('compares measurements from the exact selected visit and leaves the draft unchanged', async () => {
+    const payload = { ...original.payload, user: { weight:46.5 } };
+    const stale = await resume(edit, { marker:null, rows:[{...original, payload}] });
+    expect(stale.notice.mock.calls[0][0]).toContain('W szkicu 54 kg, w historii 46,5 kg');
+    expect(stale.form.user.weight).toBe(54);
+    expect(stale.canSave).toBe(false);
+    stale.listeners.get('vilda:patient-loaded')({ detail:{ source:'pick' } });
+    expect(stale.hide).toHaveBeenCalledOnce();
+    const other = await resume(edit, { marker:null, rows:[{...original, payload, patientId:'B'}] });
+    expect(other.notice.mock.calls[0][0]).not.toContain('46,5');
+  });
+
+  it('retains the guard and warns even when a read-only flag cannot be written', async () => {
+    const stale = await resume(edit, { marker:null, denyFlag:true });
+    expect(stale.notice.mock.calls[0][0]).toContain('Porównaj szkic');
+    expect(stale.canSave).toBe(false);
+    expect(stale.discardExact).not.toHaveBeenCalled();
+  });
+
+  it('a delayed confirmation can bind only a copy written since this live Save', async () => {
+    const {encounter, form} = await resume(edit);
+    const previous = encounter.draftForSession(form.visit);
+    expect(previous.base).toBe(edit.draftId);
+    expect(encounter.draftForSession(form.visit, true)).toBeNull();
+    expect(encounter.draftForSession({...form.visit, patientId:'B'})).toBeNull();
+    expect(encounter.draftForSession({...form.visit, visitId:'other'})).toBeNull();
+    const current = encounter.captureReceipt('A', edit.visitId, true);
+    encounter.saved('A',edit.snapshotId,edit.visitId,3,form);
+    expect(current()).toBe(false);
+    const after = encounter.draftForSession(form.visit);
+    expect(after.base).toMatch(/^[a-f0-9]{32}$/);
+    expect(encounter.acceptsSessionDraft({...form,_vildaVisitDraft:previous})).toBe(false);
+    expect(encounter.acceptsSessionDraft({...form,_vildaVisitDraft:after})).toBe(true);
+    expect(encounter.acceptsSessionDraft({...form,_vildaVisitDraft:after,visit:{...form.visit, patientId:'B'}})).toBe(false);
+    expect([previous.base, previous.copy]).not.toContain(after.base);
+    encounter.captureReceipt('A', edit.visitId, true);
+    const whilePending = encounter.draftForSession(form.visit);
+    encounter.saved('A',edit.snapshotId,edit.visitId,4,form);
+    expect(encounter.draftForSession(form.visit).base).toBe(whilePending.copy);
+  });
+
   it('does not silently turn an edit into a new save if its historical flag disappears', async () => {
     const result = await resume(edit);
     const expected = result.revisionTarget();
@@ -131,6 +197,7 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     ['another selected patient', edit, { selected: 'B' }],
     ['account change during vault read', edit, { afterRead: 'account' }],
     ['patient change during vault read', edit, { afterRead: 'patient' }],
+    ['another restoration of the same version during vault read', edit, { afterRead: 'copy' }],
   ])('blocks a stale write — %s', async (_name, value, options) => {
     const result = await resume(value, options);
     expect(result.state.mode).toBe('browse');

@@ -118,10 +118,15 @@ function parked({stamp = 'fictional-a:3', storage = 'session'} = {}) {
   return {ctx,account,signal,ticket,values,doc,back:ctx.Sn_captureVisitReturn()};
 }
 
-it.each(['account','source','patient','load','tool'])('a delayed receipt survives a tool switch but not a change of %s', reason => {
+it.each(['account','source','patient','load','tool'].flatMap(reason => [false,true].map(retired => ({reason, retired}))))(
+  'a delayed receipt survives a tool switch but not a change of $reason (retired=$retired)', ({reason, retired}) => {
   const {ctx,ticket,doc,account,signal} = parked();
   const pane = {doc,frame:{contentDocument:doc}};
   ctx.Sm_saving = {ticket,pane,accountCurrent:() => true};
+  expect(ctx.Sm_receiptCurrent(ticket)).toBe(false);
+  ctx.Sm_saving.owner = ctx.Sm_visit;
+  // Leaving the editor retires the action even for another tool.
+  if (retired) ctx.Sm_visit = null;
   ctx.Sw_current = () => false;
   expect(ctx.Sm_visitCurrent(ticket)).toBe(false);
   expect(ctx.Sm_receiptCurrent(ticket)).toBe(true);
