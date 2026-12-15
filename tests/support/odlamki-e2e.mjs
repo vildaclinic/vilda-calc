@@ -84,26 +84,46 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // otyłości albo jego otoczenie, uruchamia scenariusze otyłości. Żaden plik PODSTAWOWE_E2E otyłości nie dotyczy.
 // Trzy reguły:
 // - SIATKA_ZALECEN_OTYLOSCI (siatka „Zaleceń”) i SIATKI_MONITORA_OTYLOSCI (siatki monitora w formularzu i w dzienniku
-//   leczenia) idą, jak siatka GH, gdy PR zmienia plik, od którego zależy ich wynik: plik strony testowej (lista PLIKI
-//   z pomocnika siatki), docpro.html, pomocnik albo wzorzec. Strona siatek monitora ładuje też wspólne pliki aplikacji
-//   (m.in. vilda_vault.js i app.js), więc ich zmiana uruchamia te dwie siatki.
-// - SCENARIUSZE_OTYLOSCI (trzy siatki i istniejące scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
+//   leczenia) idą, jak siatka GH, gdy PR zmienia plik z listy PLIKI pomocnika siatki (pliki, które liczą albo
+//   rozstrzygają jej wynik), docpro.html, pomocnik albo wzorzec. Siatka „Zaleceń” liczy na stronie minimalnej złożonej
+//   z plików PLIKI (skrypty i wycinek docpro.html); od innych skryptów strony zależy tylko jej test porównania z pełnym
+//   docpro.html. Siatki monitora działają na pełnym docpro.html (ok. 220 skryptów), a PLIKI to wybrane z nich: monitor
+//   i moduły, z których korzysta, formularz (app.js), sejf (vilda_vault.js) i odtworzenie zapisu
+//   (vilda_data_import_export.js, custom-fixes.js). Błąd strony z innego skryptu docpro.html też czerwieni siatki
+//   monitora, ale takiego PR-a reguła nie wybiera — wykrywa go nocna regresja albo pelny_e2e. To rozstrzygnięcie
+//   wykonawcy do przeglądu właściciela, nie jego decyzja (jak pominięcie vilda_auth_ui.js niżej).
+// - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
 //   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
-//   obesity_response_criteria.js, vilda_cykle_leczenia.js) albo docpro.html. Wspólne pliki aplikacji tej grupy nie
-//   uruchamiają: sam sejf zmienia się w 15–21% commitów audyt (od 2026-12-01 i od 2026-11-01), a wspólne pliki
-//   sprawdza lista podstawowa i nocna regresja.
-// docpro.html liczy się w regułach otyłości tylko przy zmianie poza numerami ?v= (dokumentyBezWersji, plik dodany albo
-// usunięty to zmiana). docpro.html zmienia się w ok. 70% PR-ów do audyt, prawie zawsze przez samo podbicie ?v=, a to idzie
-// razem ze zmianą ładowanego pliku, którą reguła i tak widzi po nazwie. Serwer testów podaje plik po ścieżce bez ?v=,
-// a service worker w Chromium jest zablokowany, więc sam numer nie zmienia wyniku żadnego z tych scenariuszy. Siatka GH
-// liczy docpro.html w całości, jak dotąd.
+//   obesity_response_criteria.js, vilda_cykle_leczenia.js) albo docpro.html. Wspólne pliki aplikacji z PLIKI siatek
+//   tej grupy nie uruchamiają: sam sejf zmienia się w 14,2% i 20,8% commitów audyt (od 2026-12-01 i od 2026-11-01),
+//   a wspólne pliki sprawdza lista podstawowa i nocna regresja.
+// Częstość na commitach audyt (pierwszy rodzic, do 404d8c1d; od 2026-12-01: 155 commitów, od 2026-11-01: 371): siatki
+// monitora idą w 30,3% i 39,6% commitów (bez vilda_data_import_export.js i custom-fixes.js byłoby 23,2% i 33,2%), cała
+// grupa w 9,7% i 12,4%, siatka „Zaleceń” w 9,7% i 10,0%.
+// docpro.html liczy się w regułach otyłości tylko przy zmianie poza numerami ?v= (dokumentyBezWersji). Plik dodany albo
+// usunięty to zmiana; zniknięcie albo pojawienie się ?v= przy pliku też. docpro.html zmienia się w ok. 70% PR-ów do
+// audyt, prawie zawsze przez samo podbicie ?v=, a to idzie razem ze zmianą ładowanego pliku, którą reguła i tak widzi
+// po nazwie. Serwer testów podaje plik po ścieżce bez ?v=, a service worker jest w tych scenariuszach zablokowany (poza
+// otylosc-skok-lifetime, który go włącza), więc sam numer w praktyce nie zmienia ich wyniku. Siatka GH liczy docpro.html
+// w całości, jak dotąd.
 // Poza źródłami: vilda_auth_ui.js (karta otyłości w klasycznej Karcie, także tryb dziennika siatki monitora)
 // i vilda_patient_treatment_ui.js (rejestr leczeń). To rozstrzygnięcie wykonawcy do przeglądu właściciela, nie jego
-// decyzja: oba pliki zmieniają się często (vilda_auth_ui.js w 17–25% commitów audyt od 2026-12-01 i od 2026-11-01),
-// a scenariusz zmieniony razem z nimi i tak wchodzi do PR-a jako zmieniony plik. Skutek: PR, który zmienia tylko
-// vilda_auth_ui.js, nie uruchomi siatki monitora w trybie dziennika, choć jej wynik od niego zależy.
-// Poza scenariuszami: pliki chwiejne albo czerwone w nocnej regresji (kursy-otylosci-cykle, otylosc-siatki,
-// otylosc-strona, home-workspace-b1-obesity-point) i konsumenci dziennika (postepy-*, werdykt-*, porownanie-*).
+// decyzja: oba pliki zmieniają się często (vilda_auth_ui.js w 15,5% i 24,8% commitów audyt od 2026-12-01 i od
+// 2026-11-01; z nim siatki monitora szłyby w 40,6% i 52,6% commitów), a scenariusz zmieniony razem z nimi i tak wchodzi
+// do PR-a jako zmieniony plik. Skutek: PR, który zmienia tylko vilda_auth_ui.js, nie uruchomi siatki monitora w trybie
+// dziennika, choć jej wynik od niego zależy.
+// Poza scenariuszami (lista z powodami dla plików z „otylo”/„obesity” w nazwie: POZA_REGULA w
+// tests/unit/odlamki-e2e.test.mjs):
+// - chwiejne albo czerwone w nocnej regresji: kursy-otylosci-cykle, home-workspace-b1-obesity-point;
+// - konsumenci dziennika, którzy sprawdzają inne moduły (strona główna, siatki centylowe Karty, postępy, trajektoria,
+//   werdykty, porównanie): otylosc-strona, otylosc-siatki, postepy-*, trajektoria-dziennik, werdykt-*, porownanie-*,
+//   a ponad 150 s na plik także home-workspace-patient-b1 i home-workspace-native-diary-lifetime. Wariant do decyzji
+//   właściciela: dopisać otylosc-strona (135 s w tabeli czasów, mieści się w limicie na plik);
+// - bez kodu otyłości w wyniku: docpro-blokada-przed-odtworzeniem (blokada wizyty z vilda_docpro_visit_guard.js,
+//   wspólna dla GH, otyłości i bisfosfonianów), farmakoterapia-modul (osobny silnik vilda_farmakoterapia.js), Karta
+//   leczenia — zakładki, paski i wybór rodzaju (karta-leczenie, karta-leczenie-etap3, home-leczenie-*: vilda_auth_ui.js
+//   i vilda_patient_treatment_ui.js spoza źródeł) — i jej warianty na telefon (karta-leczenie-*-mobile,
+//   status-dziennik-mobile: układ, nie wynik), dieta-dziecko-otylosc (index.html).
 // Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
 export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
 const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
@@ -132,9 +152,12 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-cykle-rata-4-modul.spec.mjs', 'otylosc-edycja-punktu.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs',
     'otylosc-dawka.spec.mjs', 'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
     'otylosc-kryteria-chpl.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs', 'home-docpro-readonly.spec.mjs',
-    // Karta otyłości i dziennik leczenia.
+    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (poprawka w obesity_therapy_monitor.js, #553).
+    'wyczysc-punkty-terapii.spec.mjs',
+    // Karta otyłości i dziennik leczenia; okno oceny ChPL od dawki podtrzymującej (obesity_response_criteria.js).
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
+    'kotwica-okna-chpl.spec.mjs',
     // Skok Karta → monitor DocPro.
     'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs',
   ]),
@@ -147,7 +170,9 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
 const BUFOR_TRESCI_PLIKU = 16 * 1024 * 1024;
 
 /**
- * Czy plik różni się między bazą a HEAD czymś więcej niż numerami wersji `?v=<cyfry>`. Plik dodany albo usunięty to
+ * Czy plik różni się między bazą a HEAD czymś więcej niż numerami wersji `?v=<cyfry>`. Porównanie zamienia sam numer na
+ * pusty (`?v=`), a nie usuwa całego `?v=`: podbicie numeru nie jest zmianą, ale zniknięcie albo pojawienie się `?v=`
+ * przy pliku — jest (siatka „Zaleceń” sprawdza postać `obesity_therapy.js?v=<cyfry>`). Plik dodany albo usunięty to
  * zmiana; błąd odczytu (np. przekroczony bufor) też liczy się jako zmiana, żeby reguła raczej uruchomiła scenariusze, niż
  * je po cichu pominęła.
  */
@@ -158,7 +183,7 @@ export function zmianaPozaWersjami(plik, baza, katalogRepozytorium = korzen) {
   const commit = git(['rev-parse', '--verify', '--end-of-options', `${baza}^{commit}`]).trim();
   const bezWersji = (rewizja) => {
     try {
-      return git(['show', `${rewizja}:${plik}`]).replace(/\?v=\d+/g, '');
+      return git(['show', `${rewizja}:${plik}`]).replace(/\?v=\d+/g, '?v=');
     } catch {
       return null;
     }

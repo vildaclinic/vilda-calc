@@ -8,9 +8,11 @@
 // błędne liczby, data z przyszłości, wzrost, wiek, lek i dawka, wybór R4); B — poprawka ołówkiem; C — usunięcie;
 // D — rysunek tabeli (stany S1–S5h, brzegi zaokrągleń redukcji i wyniku cyklu, w tym dokładnie −0,05%, BMI-SDS,
 // punkt bez wzrostu z zapisanym BMI, daty, przerwy, zwijanie, leki); E — baner porządkowania i jego naprawy;
-// F — „Uzupełnij z formularza”. Po każdej akcji zrzut: lista punktów i jej zapis, komunikat z przyciskami, pasek edycji,
-// baner, podpowiedzi, przydział do cyklu, przyciski rodzaju wizyty z powodem wyłączenia, wiersze tabeli cykli
-// z redukcjami i klasą wyróżnienia, przerwy, pola; okna confirm/alert z treścią i odpowiedzią z przypadku.
+// F — „Uzupełnij z formularza”. Kilka przypadków idzie tuż po północy (godzina w id: data lokalna ≠ data UTC) albo
+// z widoczną kartą monitora przy dostępie PRO („karta widoczna”: gdzie trafia fokus po komunikacie o błędzie). Po każdej
+// akcji zrzut: lista punktów i jej zapis, komunikat z przyciskami, pasek edycji, baner, podpowiedzi, przydział do cyklu,
+// przyciski rodzaju wizyty z powodem wyłączenia, wiersze tabeli cykli z redukcjami i klasą wyróżnienia, przerwy, pola,
+// fokus, powody oznaczenia wizyty jako zmienionej; okna confirm/alert z treścią i odpowiedzią z przypadku.
 // Liczby — co do bitu, teksty — dosłownie. Wzorzec opisuje STAN OBECNY monitora, także zachowania, które czekają na
 // decyzje właściciela; nie jest oceną kliniczną.
 //
@@ -31,7 +33,10 @@ const OPIS = 'Siatka monitora leczenia otyłości (obesity_therapy_monitor.js), 
 const MONITOR = 'obesity_therapy_monitor.js';
 
 test.use({ serviceWorkers: 'block' });
-test.setTimeout(30 * 60_000);
+// Siatka trwa lokalnie ok. 3,5 min (do ok. 4 min na obciążonej maszynie z 4 rdzeniami); zawieszony krok albo przypadek
+// kończy się wcześniej błędem z id przypadku (limity w pomocniku), a dwie próby (retries na CI) mieszczą się w limicie
+// joba odłamka E2E.
+test.setTimeout(15 * 60_000);
 
 const bledyStron = (wyniki) => Object.entries(wyniki).filter(([, w]) => w.bledyStrony.length).map(([id, w]) => [id, w.bledyStrony]);
 
@@ -66,6 +71,13 @@ const MUTACJE = [
     przypadki: ['A+ | S1 | masa „0,4”'] },
   { nazwa: 'przerwa między cyklami (CyG): zaokrąglenie dni w dół o 1', wzor: 'var a=Math.round((u-r)/864e5);', zamiana: 'var a=Math.round((u-r)/864e5)-1;',
     przypadki: ['D | przerwy: ten sam dzień, 1 dzień, 2 dni; zmiana czasu w trakcie cyklu', 'D | S3 | stan wyjściowy: dwa cykle z przerwą, Saxenda → Wegovy, dorosły'] },
+  { nazwa: 'data wizyty do porównania z „teraz” (A): północ UTC zamiast lokalnej', wzor: 'return e?new Date(e.y,e.mo-1,e.d).getTime():null}',
+    zamiana: 'return e?Date.UTC(e.y,e.mo-1,e.d):null}', przypadki: ['A+ | S1 | o 00:30 (czas zimowy): Kontynuacja z dzisiejszą datą 18.11.2026 — bez pytania'] },
+  { nazwa: 'dzisiejsza data (Et): data UTC zamiast lokalnej', wzor: 'return e.getFullYear()+"-"+E(e.getMonth()+1)+"-"+E(e.getDate())}',
+    zamiana: 'return e.getUTCFullYear()+"-"+E(e.getUTCMonth()+1)+"-"+E(e.getUTCDate())}',
+    przypadki: ['F | S0 | o 00:30 (czas zimowy): wiek, miesiące, masa i wzrost z formularza; data dzisiejsza'] },
+  { nazwa: 'dodanie punktu nie oznacza wizyty jako zmienionej (q)', wzor: 'q("obesity-point-added")', zamiana: 'void 0',
+    przypadki: ['A | S1 | po ostatnim punkcie (10.11.2026): Włączenie, Kontynuacja, Zakończenie'] },
 ];
 
 test('kontrola siatki: docpro.html ładuje prawdziwy monitor, a zmiana wzoru albo progu monitora zmienia wynik', async ({ browser }) => {

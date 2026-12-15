@@ -7,9 +7,13 @@
 // treść okna potwierdzenia leku poza ChPL dla wieku i odpowiedź lekarza, zalecenia dla pacjenta (lista w karcie, tekst
 // do schowka i tekst skopiowany po VildaSchowek), komunikat zamiast zaleceń, pasek akcji, widoczność przycisku „Kopiuj”
 // i jego dymek, informacje o dawkowaniu, informacje dodatkowe i źródła. Teksty porównujemy dosłownie.
-// „Kopiuj” jest klikany tylko wtedy, gdy lekarz go widzi (jak w siatce GH). Przy ukrytym pasku akcji (przed wyborem leku
-// albo preparatu, po odmowie w oknie potwierdzenia lub bez okna) wzorzec zapisuje kopiujWidoczny: false, skopiowano: null
-// i dymek: null.
+// Wzorzec zamraża to, co lekarz widzi albo może otworzyć widocznym przyciskiem. „Kopiuj” jest klikany tylko wtedy, gdy
+// lekarz go widzi (jak w siatce GH). Informacje o dawkowaniu, informacje dodatkowe i źródła mają treść tylko wtedy, gdy
+// sekcja jest widoczna albo otwiera ją widoczny przycisk („Informacje o dawkowaniu”, „Informacje dodatkowe i źródła”,
+// a w nich „Źródła”) — siatka klika ten przycisk i czyta sekcję, gdy po kliknięciu jest widoczna. Przy ukrytym pasku
+// akcji (przed wyborem leku albo preparatu, po odmowie w oknie potwierdzenia lub bez okna) wzorzec zapisuje
+// kopiujWidoczny: false, skopiowano: null, dymek: null oraz dawkowanie, info i źródła: null — także wtedy, gdy ukryta
+// sekcja zachowała w DOM treść z poprzedniego stanu karty (np. sekwencje S3, S5 i S7).
 // Siatka: wiek (brak, 0–40 l., brzegi grup ChPL) × masa i wzrost (braki, progi masy <45 kg i ≤60 kg, progi BMI 27 i 30
 // także na brzegach zmiennoprzecinkowych) × każdy preparat z karty × odpowiedź „tak”/„nie” w oknie, gdy lek jest poza
 // ChPL dla wieku; do tego sekwencje kilku kroków (pamięć zgody, zmiana danych po wyborze leku, wiek ułamkowy i ujemny,
@@ -24,14 +28,19 @@
 import { writeFileSync } from 'node:fs';
 import { expect, test } from '@playwright/test';
 import {
-  ADRES_DOCPRO, ATRAPA_SCHOWKA, CZESCI, DZIS, PLIK_WZORCA, lekiKarty, nowyKontekst, otworzStrone, przypadkiGlowne,
-  przypadkiSekwencji, tekstWzorca, wczytajWzorzec, wykonaj, wykonajWszystkie, znacznikiSkryptow,
+  ADRES_DOCPRO, ATRAPA_SCHOWKA, CZESCI, DZIS, LIMIT_KROKU, LIMIT_NAWIGACJI, PLIK_WZORCA, lekiKarty, nowyKontekst,
+  otworzStrone, przypadkiGlowne, przypadkiSekwencji, tekstWzorca, ustawLimity, wczytajWzorzec, wykonaj, wykonajWszystkie,
+  znacznikiSkryptow,
 } from '../support/otylosc-zalecenia-siatka.mjs';
 
 const ZAPISZ = process.env.OTYLOSC_ZALECENIA_ZAPISZ === '1';
 
-test.use({ serviceWorkers: 'block' });
-test.setTimeout(30 * 60_000);
+// Limity kroków (15 s) i nawigacji (30 s): krok, który nie może się wykonać, kończy przypadek czytelnym błędem, zamiast
+// czekać do limitu testu. Pomocnik ustawia te same limity w kontekstach, które tworzy sam (nowyKontekst, ustawLimity).
+// Limit testu 15 min (pełny plik trwa lokalnie ok. 2 min): dwie próby testu (CI ma jedno ponowienie) zajmą najwyżej
+// 30 min, mniej niż limit zadania odłamka E2E (60 min).
+test.use({ serviceWorkers: 'block', actionTimeout: LIMIT_KROKU, navigationTimeout: LIMIT_NAWIGACJI });
+test.setTimeout(15 * 60_000);
 
 test('siatka „Zaleceń” daje wynik ze wzorca (wiek × masa × wzrost × preparat × odpowiedź w oknie poza ChPL; sekwencje)', async ({ browser }) => {
   const bledy = [];
@@ -105,17 +114,24 @@ test('kontrola siatki: strona testowa ładuje prawdziwe pliki z docpro.html, a z
   await context.close();
 });
 
-test('strona testowa zachowuje się jak pełny docpro.html: te same przypadki dają na nim wynik ze wzorca', async ({ browser }) => {
+// Próbka równoważności strony testowej z pełnym docpro.html — nie dowód. Pięć przypadków głównych i wszystkie
+// sekwencje (pamięć zgody, dwa okna w S6, stan przed wyborem leku w S8) przechodzą przez pełny docpro.html i muszą dać
+// wynik ze wzorca. Błędy strony liczą się wszystkie, bez filtra (jak w siatkach monitora): na pełnym docpro.html test
+// zaczerwieni także błąd innego modułu tej strony.
+test('próbka równoważności strony testowej z pełnym docpro.html: 5 przypadków głównych i wszystkie sekwencje dają na nim wynik ze wzorca', async ({ browser }) => {
   test.skip(ZAPISZ, 'Przy zapisie wzorca nie ma z czym porównać.');
   // Pełny docpro.html bez sejfu i bez bramki PRO: karta i pola danych są ukryte, więc kroki ustawiają wartości
   // i wysyłają zdarzenia skryptem (input i change — te, na które słucha obesity_therapy.js). Schowek — ta sama atrapa.
   const context = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block' });
+  ustawLimity(context);
   await context.addInitScript(ATRAPA_SCHOWKA);
   await context.route('**/*', (route) => {
     const url = new URL(route.request().url());
     return url.hostname === '127.0.0.1' ? route.fallback() : route.abort();
   });
+  const bledy = [];
   const page = await context.newPage();
+  page.on('pageerror', (blad) => bledy.push(String(blad && blad.stack || blad)));
   const wzorzec = wczytajWzorzec();
   const ids = [
     'wiek=40 | masa=120 | wzrost=200 | wegovy | bez okna',
@@ -126,10 +142,14 @@ test('strona testowa zachowuje się jak pełny docpro.html: te same przypadki da
   ];
   const przypadki = przypadkiGlowne(wzorzec.leki).filter((p) => ids.includes(p.id));
   expect(przypadki.map((p) => p.id).sort()).toEqual([...ids].sort());
-  const bledy = [], wynik = {}, oczekiwany = {};
-  for (const p of przypadki) {
-    wynik[p.id] = await wykonaj(page, p, bledy, { adres: ADRES_DOCPRO, kroki: 'skrypt' });
-    oczekiwany[p.id] = wzorzec.glowne[p.id];
+  const sekwencje = przypadkiSekwencji();
+  expect(sekwencje.map((p) => p.id)).toEqual(Object.keys(wzorzec.sekwencje));
+  const wynik = { glowne: {}, sekwencje: {} }, oczekiwany = { glowne: {}, sekwencje: {} };
+  for (const [czesc, lista] of [['glowne', przypadki], ['sekwencje', sekwencje]]) {
+    for (const p of lista) {
+      wynik[czesc][p.id] = await wykonaj(page, p, bledy, { adres: ADRES_DOCPRO, kroki: 'skrypt' });
+      oczekiwany[czesc][p.id] = wzorzec[czesc][p.id];
+    }
   }
   expect(bledy).toEqual([]);
   expect(wynik).toEqual(oczekiwany);

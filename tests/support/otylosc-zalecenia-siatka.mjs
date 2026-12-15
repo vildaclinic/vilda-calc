@@ -8,6 +8,9 @@
 // musi wystąpić dokładnie raz. Lekarz działa prawdziwymi zdarzeniami (fill, click, selectOption), a okno potwierdzenia
 // leku poza ChPL dla wieku (window.confirm) jest prawdziwe — odpowiada na nie Playwright, „tak” albo „nie” według
 // przypadku. Okno, którego przypadek się nie spodziewa, albo brak oczekiwanego okna to błąd przebiegu.
+// Wynik zamraża to, co lekarz widzi albo może otworzyć widocznym przyciskiem: „Kopiuj” jest klikany tylko, gdy jest
+// widoczny, a informacje o dawkowaniu, informacje dodatkowe i źródła mają treść tylko wtedy, gdy sekcja jest widoczna
+// albo otwiera ją widoczny przycisk — inaczej null (szczegóły przy odczytajWStronie).
 //
 // Strona zastępuje tylko otoczenie, którego karta szuka w oknie, i niczego nie liczy:
 // - navigator.clipboard.writeText — odbiera tekst przycisku „📋 Kopiuj zalecenia” (już po VildaSchowek). Siatka klika
@@ -169,6 +172,27 @@ export function przypadkiSekwencji() {
 }
 
 // ---- Przebieg w przeglądarce ----
+// Limity kroków. Bez nich krok, który nie może się wykonać (np. bramka PRO przestała pokazywać kartę albo
+// obesity_therapy.js pada przy starcie), czekałby do limitu całego testu, a na CI z ponowieniem — do limitu zadania
+// odłamka, bez treści błędu w logu. Pomocnik tworzy konteksty sam (browser.newContext), a próby poza Playwright Test
+// też z niego korzystają, więc limity stoją przy kontekście, nie tylko w konfiguracji testu. Zwykły przypadek trwa
+// poniżej sekundy, otwarcie strony — kilkaset milisekund.
+export const LIMIT_KROKU = 15_000;
+export const LIMIT_NAWIGACJI = 30_000;
+
+export function ustawLimity(context) {
+  context.setDefaultTimeout(LIMIT_KROKU);
+  context.setDefaultNavigationTimeout(LIMIT_NAWIGACJI);
+}
+
+// Czytelny błąd przebiegu: co się działo (przypadek, krok), pierwsza linia komunikatu Playwrighta albo cały komunikat
+// z dziennikiem wywołania (lokator, na który krok czekał) i błędy strony z tej chwili.
+function bladPrzebiegu(gdzie, e, bledyStrony, { calyKomunikat = false } = {}) {
+  const komunikat = String(e && e.message || e);
+  return new Error(`${gdzie}: ${calyKomunikat ? komunikat : komunikat.split('\n')[0]}`
+    + (bledyStrony.length ? ' — błędy strony: ' + bledyStrony.join(' | ') : ''), { cause: e });
+}
+
 export async function przygotujKontekst(context) {
   const strona = stronaTestowa();
   await context.route(ADRES, (route) => route.fulfill({ status: 200, contentType: 'text/html; charset=utf-8', body: strona }));
@@ -181,24 +205,38 @@ export async function przygotujKontekst(context) {
 // Zegar Playwrighta należy do kontekstu przeglądarki: każdy równoległy pracownik ma własny kontekst.
 export async function nowyKontekst(browser) {
   const context = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block' });
+  ustawLimity(context);
   await przygotujKontekst(context);
   return context;
 }
 
+// Otwarcie strony z czekaniem na gotowość zakładki. Gdy strona nie dojdzie do gotowości (np. wyjątek przy starcie
+// obesity_therapy.js), wyjątek po LIMIT_KROKU niesie błędy strony z otwarcia.
 export async function otworzStrone(page, adres = ADRES) {
-  await page.clock.setFixedTime(new Date(DZIS));
-  await page.goto(adres, { waitUntil: 'load' });
-  await page.waitForFunction(() => document.readyState === 'complete'
-    && Boolean(window.ObesityResponseCriteria && window.VildaSchowek && window.VildaHtml)
-    && document.querySelectorAll('#obesitySubstance option').length > 1);
+  const bledyStartu = [];
+  const naBlad = (blad) => bledyStartu.push(String(blad && blad.message || blad));
+  page.on('pageerror', naBlad);
+  try {
+    await page.clock.setFixedTime(new Date(DZIS));
+    await page.goto(adres, { waitUntil: 'load' });
+    await page.waitForFunction(() => document.readyState === 'complete'
+      && Boolean(window.ObesityResponseCriteria && window.VildaSchowek && window.VildaHtml)
+      && document.querySelectorAll('#obesitySubstance option').length > 1, null, { timeout: LIMIT_KROKU });
+  } catch (e) {
+    throw bladPrzebiegu('otwarcie ' + adres, e, bledyStartu);
+  } finally {
+    page.off('pageerror', naBlad);
+  }
 }
 
 // Leki z karty przy wieku 0 — wtedy każdy lek stoi w grupie „Poza ChPL dla tego wieku” z dopiskiem wieku rejestracji.
 export async function lekiKarty(page, bledy) {
   const naOkno = async (okno) => { bledy.push('leki karty: nieoczekiwane okno: ' + okno.message()); await okno.dismiss(); };
+  const bledyStrony = [], naBlad = (blad) => bledyStrony.push(String(blad && blad.message || blad));
   page.on('dialog', naOkno);
   try {
     await otworzStrone(page);
+    page.on('pageerror', naBlad);
     await page.fill('#age', '0');
     await page.click('#toggleObesityTherapy');
     const opcje = await page.locator('#obesitySubstance option').evaluateAll((lista) => lista.filter((o) => o.value)
@@ -212,8 +250,11 @@ export async function lekiKarty(page, bledy) {
       leki.push({ substancja, chplOdWieku: m ? Number(m[1]) : 0, preparaty });
     }
     return leki;
+  } catch (e) {
+    throw bladPrzebiegu('leki karty', e, bledyStrony, { calyKomunikat: true });
   } finally {
     page.off('dialog', naOkno);
+    page.off('pageerror', naBlad);
   }
 }
 
@@ -242,6 +283,15 @@ async function odczytajWStronie() {
   const el = (id) => document.getElementById(id);
   const tekst = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
   const widoczny = (id) => { const e = el(id); return e ? e.style.display !== 'none' && !e.hidden : null; };
+  // Widoczność dla lekarza: ani element, ani żaden jego przodek w karcie nie ma display:none ani atrybutu hidden.
+  // Sama karta (#obesityCard) nie wchodzi do sprawdzenia: na stronie minimalnej otwiera ją prawdziwy klik, a prawdziwe
+  // kroki wymagają widocznych pól wyboru, natomiast na pełnym docpro.html chowa ją co sekundę bramka PRO, której
+  // siatka nie sprawdza. To samo sprawdzenie rozstrzyga o przycisku „Kopiuj” i o sekcjach informacji.
+  const widocznyWKarcie = (e) => {
+    if (!e) return false;
+    for (let x = e; x && x.id !== 'obesityCard'; x = x.parentElement) if (x.style.display === 'none' || x.hidden) return false;
+    return true;
+  };
   const punkty = (id) => Array.from(el(id)?.querySelectorAll('li') || []).map(tekst);
   const opcje = (id) => Array.from(el(id).children).map((c) => (c.tagName === 'OPTGROUP'
     ? { grupa: c.label, opcje: Array.from(c.children).map((o) => [o.value, o.textContent]) } : [c.value, c.textContent]));
@@ -263,32 +313,44 @@ async function odczytajWStronie() {
     zalecenia, komunikat: zalecenia ? null : tekst(wynik),
     doSchowka: el('obesityCopyRec').dataset.copyText || '',
     pasekAkcji: widoczny('obesityActionsRow'),
-    dawkowanie: tekst(el('obesityDoseContent')),
-    info: punkty('obesityInfoList'),
-    zrodla: Array.from(el('obesitySourcesList').querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')]),
   };
-  // „📋 Kopiuj zalecenia” klikamy tylko wtedy, gdy lekarz go widzi, jak przyciski w siatce GH: przycisk ani żaden jego
-  // przodek w karcie nie ma display:none ani atrybutu hidden. Sama karta (#obesityCard) nie wchodzi do sprawdzenia:
-  // na stronie minimalnej otwiera ją prawdziwy klik, a prawdziwe kroki wymagają widocznych pól wyboru, natomiast na
-  // pełnym docpro.html chowa ją co sekundę bramka PRO, której siatka nie sprawdza. Przycisk niewidoczny (np. ukryty
-  // pasek akcji po odmowie w oknie albo przed wyborem leku) nie jest klikany, a wynik zapisuje to jawnie:
-  // kopiujWidoczny: false, skopiowano: null, dymek: null. Po kliknięciu dymek ustawia się dopiero po obietnicy
-  // schowka — czekamy na niego, nie na stały czas.
+  // „📋 Kopiuj zalecenia” klikamy tylko wtedy, gdy lekarz go widzi (widocznyWKarcie), jak przyciski w siatce GH.
+  // Przycisk niewidoczny (np. ukryty pasek akcji po odmowie w oknie albo przed wyborem leku) nie jest klikany, a wynik
+  // zapisuje to jawnie: kopiujWidoczny: false, skopiowano: null, dymek: null. Po kliknięciu dymek ustawia się dopiero
+  // po obietnicy schowka — czekamy na niego, nie na stały czas. Dymek to pierwszy niepusty .copy-tooltip: na pełnym
+  // docpro.html takie dymki tworzą też inne moduły (np. nadciśnienie), a na świeżo wczytanej stronie wszystkie są
+  // puste, więc wynik nie zależy od kolejności skryptów.
   const kopiuj = el('obesityCopyRec');
-  odczyt.kopiujWidoczny = Boolean(kopiuj);
-  for (let e = kopiuj; e && e.id !== 'obesityCard'; e = e.parentElement) {
-    if (e.style.display === 'none' || e.hidden) { odczyt.kopiujWidoczny = false; break; }
-  }
+  odczyt.kopiujWidoczny = widocznyWKarcie(kopiuj);
   odczyt.skopiowano = null;
   odczyt.dymek = null;
   if (odczyt.kopiujWidoczny) {
     const przed = window.__siatka.kopie.length;
     kopiuj.click();
-    const dymek = () => tekst(document.querySelector('.copy-tooltip'));
+    const dymek = () => Array.from(document.querySelectorAll('.copy-tooltip')).map(tekst).find(Boolean) || null;
     for (let i = 0; i < 400 && !dymek(); i += 1) await new Promise((r) => { setTimeout(r, 5); });
     odczyt.skopiowano = window.__siatka.kopie.length > przed ? window.__siatka.kopie[window.__siatka.kopie.length - 1] : null;
     odczyt.dymek = dymek();
   }
+  // Informacje o dawkowaniu, informacje dodatkowe i źródła: treść tylko wtedy, gdy lekarz może ją zobaczyć — sekcja
+  // jest widoczna albo otwiera ją widoczny przycisk. Jak w obesity_therapy.js: „Informacje o dawkowaniu”
+  // (#obesityShowDosing) przełącza #obesityDoseSection, „Informacje dodatkowe i źródła” (#obesityShowExtras) —
+  // #obesityInfoSection, a „Źródła” (#obesityShowSources, wewnątrz #obesityInfoSection) — #obesitySourcesSection;
+  // pierwsze dwa przyciski stoją w pasku akcji. Siatka nie zakłada tego z góry: klika widoczny przycisk (jak „Kopiuj”)
+  // i bierze treść tylko wtedy, gdy po kliknięciu sekcja jest widoczna. Źródła czytamy po informacjach dodatkowych,
+  // bo dopiero otwarte informacje odsłaniają przycisk „Źródła”. Inaczej (ukryty pasek akcji: przed wyborem leku albo
+  // preparatu, po odmowie w oknie lub bez okna) pole ma wartość null — także wtedy, gdy ukryta sekcja zachowała
+  // w DOM treść z poprzedniego stanu karty.
+  const otworz = (tresc, przycisk) => {
+    if (widocznyWKarcie(el(tresc))) return true;
+    if (!widocznyWKarcie(el(przycisk))) return false;
+    el(przycisk).click();
+    return widocznyWKarcie(el(tresc));
+  };
+  odczyt.dawkowanie = otworz('obesityDoseContent', 'obesityShowDosing') ? tekst(el('obesityDoseContent')) : null;
+  odczyt.info = otworz('obesityInfoList', 'obesityShowExtras') ? punkty('obesityInfoList') : null;
+  odczyt.zrodla = otworz('obesitySourcesList', 'obesityShowSources')
+    ? Array.from(el('obesitySourcesList').querySelectorAll('a')).map((a) => [a.textContent, a.getAttribute('href')]) : null;
   return odczyt;
 }
 
@@ -298,6 +360,8 @@ const POLA_WYNIKU = ['okna', 'substancje', 'wybranaSubstancja', 'preparaty', 'wy
 const uporzadkuj = (w) => Object.fromEntries(POLA_WYNIKU.map((k) => [k, w[k]]));
 
 // Jeden przypadek na świeżej stronie: kroki lekarza z odpowiedziami w oknach potwierdzenia, potem odczyt zakładki.
+// Krok, który się nie wykona (np. niewidoczny przycisk karty), kończy przypadek po LIMIT_KROKU wyjątkiem z id przypadku,
+// dziennikiem wywołania Playwrighta (na co krok czekał) i błędami strony z tego przypadku.
 export async function wykonaj(page, p, bledy, { adres = ADRES, kroki = 'prawdziwe' } = {}) {
   const okna = [], odpowiedzi = [...p.odpowiedzi];
   const naOkno = async (okno) => {
@@ -306,44 +370,60 @@ export async function wykonaj(page, p, bledy, { adres = ADRES, kroki = 'prawdziw
     okna.push({ typ: okno.type(), tekst: okno.message(), odpowiedz });
     await (odpowiedz === 'tak' ? okno.accept() : okno.dismiss());
   };
+  const bledyStrony = [], naBlad = (blad) => bledyStrony.push(String(blad && blad.message || blad));
   page.on('dialog', naOkno);
   try {
     await otworzStrone(page, adres);
+    page.on('pageerror', naBlad);
     for (const krok of p.kroki) await (kroki === 'prawdziwe' ? krokPrawdziwy(page, krok) : krokSkryptem(page, krok));
     if (odpowiedzi.length) bledy.push(`${p.id}: brak oczekiwanego okna potwierdzenia (${odpowiedzi.length})`);
     return uporzadkuj({ ...(await page.evaluate(odczytajWStronie)), okna });
+  } catch (e) {
+    throw bladPrzebiegu(p.id, e, bledyStrony, { calyKomunikat: true });
   } finally {
     page.off('dialog', naOkno);
+    page.off('pageerror', naBlad);
   }
 }
 
 // Przypadki rozdzielone na równoległych pracowników; każdy ma własny kontekst przeglądarki i własną stronę.
+// rownolegle = 4: siatka zajmuje do 4 rdzeni naraz. W odłamku CI (runner z 4 vCPU) dzieli je z innymi workerami
+// Playwrighta, a czas z tabeli czasów E2E (suma czasów testów) tego obciążenia nie oddaje.
+// Wyjątek w przypadku (np. przekroczony limit kroku) zatrzymuje pozostałych pracowników po ich bieżącym przypadku,
+// a całość kończy się błędem z treścią pierwszego wyjątku — bez czekania na limit testu.
 export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, przygotuj } = {}) {
-  const wyniki = new Map(), bledy = [];
+  const wyniki = new Map(), bledy = [], awarie = [];
   let nastepny = 0;
   async function pracownik() {
     const context = await nowyKontekst(browser);
-    if (przygotuj) await przygotuj(context);
-    const page = await context.newPage();
-    page.on('pageerror', (blad) => bledy.push(String(blad && blad.stack || blad)));
     try {
-      while (nastepny < przypadki.length) {
+      if (przygotuj) await przygotuj(context);
+      const page = await context.newPage();
+      page.on('pageerror', (blad) => bledy.push(String(blad && blad.stack || blad)));
+      while (!awarie.length && nastepny < przypadki.length) {
         const p = przypadki[nastepny++];
         wyniki.set(p.id, await wykonaj(page, p, bledy));
       }
+    } catch (e) {
+      awarie.push(e);
     } finally {
       await context.close();
     }
   }
   await Promise.all(Array.from({ length: rownolegle }, pracownik));
+  if (awarie.length) {
+    throw new Error(`Siatka „Zaleceń” przerwana (wyjątków: ${awarie.length}; wykonane przypadki: ${wyniki.size} z ${przypadki.length}). `
+      + `Pierwszy: ${awarie[0].message}`, { cause: awarie[0] });
+  }
   return { wyniki: Object.fromEntries(przypadki.map((p) => [p.id, wyniki.get(p.id)])), bledy };
 }
 
 // ---- Wzorzec ----
 // Jeden przypadek na wiersz. Krótkie części wyniku (okna, wybór, uwagi kwalifikacyjne, komunikat, pasek akcji,
-// widoczność przycisku „Kopiuj”, dymek, lista preparatów) stoją w wierszu przypadku dosłownie. Trzy długie bloki, wspólne dla wielu przypadków, stoją raz w słowniku pod kluczem
-// „rodzaj-<8 znaków sha256 treści>”: lista substancji, tekst zaleceń (lista w karcie, tekst do schowka i tekst
-// skopiowany) oraz informacje o dawkowaniu, informacje dodatkowe i źródła. Bez słownika plik miałby ok. 7 MB.
+// widoczność przycisku „Kopiuj”, dymek, lista preparatów) stoją w wierszu przypadku dosłownie. Trzy długie bloki,
+// wspólne dla wielu przypadków, stoją raz w słowniku pod kluczem „rodzaj-<8 znaków sha256 treści>”: lista substancji,
+// tekst zaleceń (lista w karcie, tekst do schowka i tekst skopiowany) oraz informacje o dawkowaniu, informacje
+// dodatkowe i źródła (null — sekcji lekarz nie zobaczy, zob. odczytajWStronie). Bez słownika plik miałby ok. 7 MB.
 const BLOKI = {
   substancje: (w) => w.substancje,
   zalecenia: (w) => ({ zalecenia: w.zalecenia, doSchowka: w.doSchowka, skopiowano: w.skopiowano }),
@@ -388,8 +468,11 @@ export function tekstWzorca(wynik) {
 }
 
 // Wzorzec czytany leniwie (w teście, nie przy imporcie) i rozwinięty do pełnego wyniku każdego przypadku.
+// Końce linii CRLF (checkout z core.autocrlf=true) zamieniamy na LF: generator pisze LF, a kontrola bajtowa w specu
+// ma wykrywać ręczne poprawki, nie ustawienia gita. JSON.stringify zapisuje CR w treści jako \r, więc surowe CR
+// w pliku to wyłącznie końce linii.
 export function wczytajWzorzec() {
-  const tekst = readFileSync(PLIK_WZORCA, 'utf8');
+  const tekst = readFileSync(PLIK_WZORCA, 'utf8').replace(/\r\n/g, '\n');
   const surowy = JSON.parse(tekst);
   const rozwiniete = Object.fromEntries(CZESCI.map((c) => [c, Object.fromEntries(Object.entries(surowy[c]).map(([id, z]) => [id, rozwin(z, surowy.slownik)]))]));
   return { tekst, opis: surowy.opis, dzis: surowy.dzis, leki: surowy.leki, ...rozwiniete };

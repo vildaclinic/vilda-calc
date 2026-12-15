@@ -14,21 +14,38 @@
 //
 // Dwa tryby. „Formularz” — bez pacjenta: lista żyje w formularzu i w VildaPersistence. „Dziennik” — fikcyjne konto
 // sejfu, zapisana i wczytana („Odtwórz zapis”) pacjentka albo pacjent: lista monitora to projekcja dziennika leczenia,
-// a każda zmiana zapisuje wersję wpisu (notatka `leczenie-otylosci`).
+// a każda zmiana zapisuje wersję wpisu (notatka `leczenie-otylosci`). Zapasowy odczyt listy z sejfu (O — gdy lista jest
+// pusta, a pacjent wczytany) nie ma nic do roboty po „Odtwórz zapis” ani po „Nowy pomiar” (listę ustawia applyLoadedData);
+// po przeładowaniu strony ściga się z przywróceniem sesji (wynik zależy od chwili). Siatka sprawdza go deterministycznie:
+// inna ramka tej karty zapisuje pustą listę w sessionStorage (prawdziwe zdarzenie storage), a w sejfie są dwie wizyty.
 //
 // Zrzut po każdej akcji: lista punktów (wszystkie pola) i jej zapis w VildaPersistence, komunikat w miejscu przycisków,
 // pasek edycji, baner porządkowania, podpowiedź braku Włączenia, przydział do cyklu, stan przycisków rodzaju wizyty
 // z powodami, liczniki, bloki cykli (nagłówek z wynikiem, kolumny, wiersze z redukcjami i klasą wyróżnienia, zwinięcie),
 // przerwy między cyklami, pola formularza monitora i płeć w formularzu głównym, pola oznaczone jako błędne, fokus,
-// „Ostatni wzrost”, podpowiedzi dawek, liczba zdarzeń `vilda:therapy-points-changed` z monitora; w trybie dziennika
-// także tytuły notatek dziennika i projekcja VildaDziennikOtylosci.zloz(notatki, []).punkty. Po wpisaniu pól (bez akcji) — zrzut podglądu: przydział, przyciski,
+// „Ostatni wzrost”, podpowiedzi dawek, liczba zdarzeń `vilda:therapy-points-changed` z monitora i powody, z którymi
+// strona oznaczyła wizytę jako zmienioną (VildaSaveStatusIndicator.notifyExternalChange — w siatce jedyna droga, bo
+// wskaźnik zapisu pomija niezaufane zdarzenia pól); w trybie dziennika także tytuły notatek dziennika i projekcja
+// VildaDziennikOtylosci.zloz(notatki, []).punkty. Po wpisaniu pól (bez akcji) — zrzut podglądu: przydział, przyciski,
 // „Ostatni wzrost”, podpowiedzi dawek.
+//
+// Fokus: bez dostępu PRO karta jest ukryta (display:none), więc focus() monitora nic nie robi i pole `fokus` jest null.
+// Dlatego przypadki „karta widoczna (PRO)” zakładają fikcyjne konto sejfu z dostępem PRO (jak tryb dziennika, ale bez
+// pacjenta), otwierają kartę „Leczenie otyłości” na zakładce monitora i zamrażają, gdzie trafia fokus po komunikatach
+// o błędzie (Hf: brak daty, brak albo błędny wzrost; CyZ i druga ścieżka R6: data wizyty kończącej cykl).
 //
 // Deterministyczność: własna chwila DZIS (page.clock.install + resume — czas płynie, ale „dziś” stoi; 12:00 daleko od
 // północy), strefa Europe/Warsaw i język pl-PL w kontekście, świeży kontekst na przypadek (stan modułu monitora: płeć
 // z sejfu, edycja, zwinięcie cykli, kopia migawki — nie przecieka), czekanie na koniec pracy sejfu zamiast stałego czasu,
 // identyfikatory nadawane losowo (punkt formularza: czas + dopisek; wpis i wersja dziennika) zamienione na id-1, id-2…
-// w kolejności pierwszego pojawienia się w wyniku. Źródło BMI-SDS: domyślne strony (OLAF).
+// w kolejności pierwszego pojawienia się w wyniku. Źródło BMI-SDS: domyślne strony (OLAF). Przypadki z polem `dzis`
+// (godzina zawsze w id) idą tuż po północy: data lokalna różni się wtedy od daty UTC (zimą 00:00–01:00, latem
+// 00:00–02:00), więc liczenie „dziś” albo daty wizyty w UTC zamiast lokalnie zmienia wynik. O 23:30 obie daty są równe —
+// takie przypadki nic by nie wnosiły.
+//
+// Limity: każde czekanie i akcja Playwrighta — LIMIT_KROKU, cały przypadek — LIMIT_PRZYPADKU; po PRZERWIJ_PO błędach
+// przypadków siatka kończy się od razu (zepsuty monitor nie czeka po kolei pełnego limitu w każdym przypadku). Błąd
+// przypadku niesie jego id i błędy strony.
 //
 // Moduł importuje wyłącznie node:* — listę PLIKI ma czytać reguła CI (tests/support/odlamki-e2e.mjs, etap 0 planu; jak
 // listę z gh-kalkulator-siatka.mjs), także w Vitest i w konfiguracji WebKit. Wzorce czyta się leniwie (wczytajWzorzec),
@@ -64,6 +81,13 @@ export function wersjaWDocPro(plik) {
 
 // Środa 18.11.2026, 12:00 czasu polskiego.
 export const DZIS = '2026-11-18T12:00:00+01:00';
+// Ten sam dzień tuż po północy (czas zimowy: 23:30 UTC poprzedniego dnia) i środa 15.07.2026 tuż po północy w czasie
+// letnim (22:30 UTC poprzedniego dnia; o tej porze inna jest też data liczona ze stałym przesunięciem +1 h).
+const POLNOC_ZIMA = '2026-11-18T00:30:00+01:00';
+const POLNOC_LATO = '2026-07-15T00:30:00+02:00';
+const LIMIT_KROKU = 30_000;
+const LIMIT_PRZYPADKU = 3 * 60_000;
+const PRZERWIJ_PO = 3;
 export const WEGOVY = 'Wegovy (semaglutyd) – s.c. 1×/tydz.';
 export const SAXENDA = 'Saxenda (liraglutyd) – s.c. 1×/dobę';
 export const MOUNJARO = 'Mounjaro (tirzepatyd) – s.c. 1×/tydz.';
@@ -194,6 +218,10 @@ export function przypadkiPol() {
     A('S1', 'Kontynuacja z jutrzejszą datą 19.11.2026 — pytanie, tak', [s1({ data: '2026-11-19' }), { dodaj: 'continue' }]),
     A('S1', 'Kontynuacja z jutrzejszą datą 19.11.2026 — pytanie, nie', [s1({ data: '2026-11-19' }), { dodaj: 'continue', potwierdz: [false] }]),
     A('S1', 'Kontynuacja z dzisiejszą datą 18.11.2026 — bez pytania', [s1({ data: '2026-11-18' }), { dodaj: 'continue' }]),
+    A('S1', 'o 00:30 (czas zimowy): Kontynuacja z dzisiejszą datą 18.11.2026 — bez pytania', [s1({ data: '2026-11-18' }), { dodaj: 'continue' }],
+      { dzis: POLNOC_ZIMA }),
+    A('S1', 'o 00:30 (czas zimowy): Kontynuacja z jutrzejszą datą 19.11.2026 — pytanie, tak', [s1({ data: '2026-11-19' }), { dodaj: 'continue' }],
+      { dzis: POLNOC_ZIMA }),
     A('S2', 'Włączenie z datą z przyszłości 01.12.2026 — pytanie, nie', [{ pola: { ...S2_PO, data: '2026-12-01' } }, { dodaj: 'start', potwierdz: [false] }]),
     A('S0', 'Włączenie chłopca bez wzrostu (R9)', [{ pola: { ...S0_DZIECKO, wzrost: '' } }, { dodaj: 'start' }]),
     A('S0', 'Włączenie dorosłego bez wzrostu (R9)', [{ pola: { ...S0_DOROSLY, wzrost: '' } }, { dodaj: 'start' }]),
@@ -236,6 +264,9 @@ export function przypadkiPol() {
       { pola: { wzrost: '' } }]),
     A('S3', 'Kontynuacja w dniu Włączenia cyklu 2 (remis daty)', [{ pola: { wiek: 46, mies: 1, masa: '113', wzrost: '180', lek: 'wegovy', dawka: '0,25 mg',
       data: '2025-03-04' } }, { dodaj: 'continue' }]),
+    A('S1', 'karta widoczna (PRO): Kontynuacja bez daty wizyty (R8)', [s1({ data: '' }), { dodaj: 'continue' }], { karta: true }),
+    A('S0', 'karta widoczna (PRO): Włączenie chłopca bez wzrostu (R9)', [{ pola: { ...S0_DZIECKO, wzrost: '' } }, { dodaj: 'start' }], { karta: true }),
+    A('S1', 'karta widoczna (PRO): wzrost „abc”', [s1({ wzrost: 'abc' }), { dodaj: 'continue' }], { karta: true }),
   ];
 }
 
@@ -267,6 +298,10 @@ export function przypadkiPoprawki() {
       { zapisz: 'continue' }]),
     B('S1', 'data z przyszłości przy poprawce: nie, tak', [{ olowek: 'a3' }, { pola: { data: '2026-11-19' } }, { zapisz: 'continue', potwierdz: [false] },
       { zapisz: 'continue' }]),
+    B('S1', 'o 00:30 (czas zimowy): data dzisiejsza 18.11.2026 przy poprawce — bez pytania', [{ olowek: 'a3' }, { pola: { data: '2026-11-18' } },
+      { zapisz: 'continue' }], { dzis: POLNOC_ZIMA }),
+    B('S1', 'o 00:30 (czas zimowy): data z przyszłości 19.11.2026 przy poprawce: nie, tak', [{ olowek: 'a3' }, { pola: { data: '2026-11-19' } },
+      { zapisz: 'continue', potwierdz: [false] }, { zapisz: 'continue' }], { dzis: POLNOC_ZIMA }),
     B('S1', 'anulowanie edycji', [{ olowek: 'a2' }, { pola: { masa: '80' } }, { anulujEdycje: true }]),
     B('S1', 'ołówek na innym punkcie w trakcie edycji', [{ olowek: 'a2' }, { olowek: 'a3' }]),
     B('S1', 'usunięcie wzrostu Włączenia (R9)', [{ olowek: 'a1' }, { pola: { wzrost: '' } }, { zapisz: 'start' }]),
@@ -283,6 +318,7 @@ export function przypadkiPoprawki() {
       ...przypadek('B', 'S1', 'punkt z samą substancją: lista dobiera lek po substancji', [{ olowek: 'a2' }, { pola: { masa: '88' } }, { zapisz: 'continue' }]),
       punkty: STANY.S1.punkty().map((p) => (p.id === 'a2' ? { ...p, drug: '', substance: SEMAGLUTYD } : p)),
     },
+    B('S1', 'karta widoczna (PRO): poprawka ze wzrostem „abc”', [{ olowek: 'a2' }, { pola: { wzrost: 'abc' } }, { zapisz: 'continue' }], { karta: true }),
   ];
 }
 
@@ -387,6 +423,11 @@ export function przypadkiBanera() {
       { pola: { lek: 'saxenda', dawka: '3,0 mg / dobę' } }, { zapisz: 'continue' }]),
     E('S5h', 'drugie Włączenie z nową substancją: „Dopisz Zakończenie przed 09.07.2024”', [{ baner: 'Dopisz Zakończenie przed 09.07.2024' }]),
     E('S5c', '„Uzupełnij datę” Włączenia i zapis', [{ baner: 'Uzupełnij datę' }, { pola: { data: '2024-01-16' } }, { zapisz: 'start' }]),
+    E('S5a', 'karta widoczna (PRO): „Dopisz Zakończenie przed 12.04.2024” i zapis Zakończenia', [{ baner: 'Dopisz Zakończenie przed 12.04.2024' },
+      { pola: { wiek: 40, mies: 3, masa: '99,2', wzrost: '170', lek: 'saxenda', dawka: '3,0 mg / dobę', data: '2024-04-11' } }, { dodaj: 'end' }],
+    { karta: true }),
+    E('S5h', 'karta widoczna (PRO): drugie Włączenie z nową substancją: „Dopisz Zakończenie przed 09.07.2024”',
+      [{ baner: 'Dopisz Zakończenie przed 09.07.2024' }], { karta: true }),
   ];
 }
 
@@ -395,6 +436,10 @@ export function przypadkiUzupelnienia() {
   return [
     F('S0', 'pusty formularz główny — okno z prośbą', [{ uzupelnij: true }]),
     F('S0', 'wiek, miesiące, masa i wzrost z formularza; data dzisiejsza', [{ uzupelnij: true }], { formularz: { age: 12, ageMonths: 4, weight: 70, height: 155 } }),
+    F('S0', 'o 00:30 (czas zimowy): wiek, miesiące, masa i wzrost z formularza; data dzisiejsza', [{ uzupelnij: true }],
+      { formularz: { age: 12, ageMonths: 4, weight: 70, height: 155 }, dzis: POLNOC_ZIMA }),
+    F('S0', 'o 00:30 czasu letniego (15.07.2026): data dzisiejsza z formularza, potem Włączenie z tą datą', [{ uzupelnij: true }, { dodaj: 'start' }],
+      { formularz: { age: 12, ageMonths: 4, weight: 70, height: 155 }, dzis: POLNOC_LATO }),
     F('S3', 'bez miesięcy; lek z ostatniego punktu z lekiem (Wegovy)', [{ uzupelnij: true }, { dodaj: 'continue' }],
       { formularz: { age: 46, ageMonths: '', weight: 104.5, height: 180 } }),
     {
@@ -454,40 +499,58 @@ export function przypadkiDziennika() {
       [pola({ data: '2026-11-19' }), { dodaj: 'continue' }, { usun: '2026-04-14', potwierdz: [false] }], { odPacjenta: [WPIS_OD_PACJENTKI] }),
     G('płeć „K” w zapisie sejfu: formularz główny dostaje „F”; BMI-SDS po „Odtwórz zapis” i po dodaniu punktu', 'F', dziewczynka(),
       [pola(), { dodaj: 'continue' }], { plecZapisu: 'K' }),
+    G('„Nowy pomiar” zamiast „Odtwórz zapis”, bez wpisów w dzienniku: lista z zapisu wizyty', 'F', dziewczynka(), [], { wybor: 'nowy' }),
+    // Zapasowy odczyt monitora (O): lista pusta, pacjent wczytany — tu po zmianie listy w innej ramce tej karty. Dwie wizyty
+    // w sejfie: O bierze listę z ostatniej (dwa punkty), a nie z wcześniejszej (samo Włączenie).
+    G('inna ramka karty zapisuje pustą listę (zdarzenie storage): lista wraca z zapisu ostatniej z dwóch wizyt w sejfie', 'F', dziewczynka(),
+      [{ ramka: [] }], { starszaWizyta: { pomiar: '2026-04-14', punkty: [P('p-start', 'start', '2026-04-14', 13, 0, 80, 160, WEGOVY, '0,25 mg')] } }),
   ];
 }
 
 // ── Strona ──────────────────────────────────────────────────────────────────────────────────────────────────────────
 
 // Kontekst przypadku: język i strefa jak u lekarza w Polsce, service worker zablokowany, ruch tylko do serwera testów.
-// Zegar Playwrighta należy do kontekstu — każdy przypadek ma własny.
+// Zegar Playwrighta należy do kontekstu — każdy przypadek ma własny. Domyślny limit każdej akcji, czekania i nawigacji
+// (w Playwright Test bez actionTimeout byłby nim dopiero limit całego testu).
 export async function nowyKontekst(browser) {
   const context = await browser.newContext({ locale: 'pl-PL', timezoneId: 'Europe/Warsaw', serviceWorkers: 'block', viewport: { width: 1440, height: 1000 } });
+  context.setDefaultTimeout(LIMIT_KROKU);
+  context.setDefaultNavigationTimeout(LIMIT_KROKU);
   await context.route('**/*', (route) => (new URL(route.request().url()).hostname === '127.0.0.1' ? route.fallback() : route.abort()));
   return context;
 }
 
 async function czekajNaMonitor(page) {
   await page.waitForFunction(() => typeof window.obesityAddTherapyPoint === 'function' && typeof window.obesityTherapyMonitorSetPoints === 'function'
-    && Boolean(window.VildaCykleLeczenia) && Boolean(window.VildaDziennikOtylosci) && document.getElementById('obesityMonDrug').options.length > 1);
+    && Boolean(window.VildaCykleLeczenia) && Boolean(window.VildaDziennikOtylosci) && document.getElementById('obesityMonDrug').options.length > 1,
+  null, { timeout: LIMIT_KROKU });
 }
 
 // Obserwacja bez ingerencji: licznik trwających wywołań sejfu, z których korzystają dziennik i monitor (oryginalne metody
 // wołane bez zmian; VildaDziennikOtylosci jest zamrożony, więc owijamy sejf), chwila ostatniej zmiany licznika, chwila
-// vilda:patient-loaded i liczba zdarzeń vilda:therapy-points-changed wysłanych przez monitor. Zrzut powstaje, gdy sejf
-// od 250 ms nic nie robi — a nie po stałym czasie.
+// vilda:patient-loaded, liczba zakończonych odczytów dziennika rozpoczętych przez monitor po wczytaniu pacjenta, liczba
+// zdarzeń vilda:therapy-points-changed wysłanych przez monitor i powody przekazane do
+// VildaSaveStatusIndicator.notifyExternalChange (też wołanej bez zmian). Zrzut powstaje, gdy sejf od 250 ms nic nie
+// robi — a nie po stałym czasie.
 async function obserwuj(page) {
   await page.evaluate(() => {
     const v = window.VildaVault;
-    const s = window.__siatka = { trwa: 0, odczyty: 0, zapisy: 0, wczytany: 0, ruch: 0, zmiany: 0 };
+    const s = window.__siatka = { trwa: 0, odczytyMonitora: 0, zapisy: 0, wczytany: 0, ruch: 0, zmiany: 0, sygnaly: [] };
     document.addEventListener('vilda:patient-loaded', () => { s.wczytany = performance.now(); });
     document.addEventListener('vilda:therapy-points-changed', (e) => { if (e.detail && e.detail.source === 'obesity') s.zmiany += 1; });
     for (const nazwa of ['listPatientNotesForPatient', 'savePatientNoteOnce', 'getPatient']) {
       const oryg = v && v[nazwa];
       if (typeof oryg !== 'function') continue;
       v[nazwa] = function obserwowana() {
+        // Odczyt dziennika przez monitor: Dzstart → Dzw → VildaDziennikOtylosci.wczytaj woła sejf synchronicznie, więc
+        // plik monitora jest na stosie. Odczyt z vilda_cykle_leczenia.js (karta pacjenta) idzie z .then — bez monitora.
+        const monitora = nazwa === 'listPatientNotesForPatient' && s.wczytany > 0 && /obesity_therapy_monitor\.js/.test(new Error().stack || '');
         s.trwa += 1; s.ruch = performance.now();
-        const koniec = () => { s.trwa -= 1; s.ruch = performance.now(); if (nazwa === 'savePatientNoteOnce') s.zapisy += 1; else if (nazwa !== 'getPatient') s.odczyty += 1; };
+        const koniec = () => {
+          s.trwa -= 1; s.ruch = performance.now();
+          if (nazwa === 'savePatientNoteOnce') s.zapisy += 1;
+          if (monitora) s.odczytyMonitora += 1;
+        };
         let wynik;
         try { wynik = oryg.apply(this, arguments); } catch (e) { koniec(); throw e; }
         Promise.resolve(wynik).then(koniec, koniec);
@@ -495,12 +558,30 @@ async function obserwuj(page) {
       };
       if (v[nazwa] === oryg) throw new Error('Nie da się obserwować VildaVault.' + nazwa);
     }
+    const wskaznik = window.VildaSaveStatusIndicator;
+    const orygSygnal = wskaznik && wskaznik.notifyExternalChange;
+    if (typeof orygSygnal !== 'function') throw new Error('Brak VildaSaveStatusIndicator.notifyExternalChange');
+    wskaznik.notifyExternalChange = function obserwowany(powod) {
+      s.sygnaly.push(String(powod));
+      return orygSygnal.apply(this, arguments);
+    };
+    if (wskaznik.notifyExternalChange === orygSygnal) throw new Error('Nie da się obserwować VildaSaveStatusIndicator.notifyExternalChange');
   });
 }
 
+// Spokój: sejf od 250 ms nic nie robi, także po opróżnieniu zaległych timerów strony. Zegar Playwrighta przesuwa
+// performance.now() bez uruchamiania timerów, więc warunek czasu może przejść przed zaległym timerem monitora (np.
+// Dzstart) — setTimeout(0) uruchamia go wcześniej; gdy coś ruszyło sejf, czekamy od nowa.
 async function cisza(page) {
-  await page.waitForFunction(() => window.__siatka.trwa === 0 && performance.now() - window.__siatka.ruch >= 250);
-  await page.evaluate(() => new Promise((gotowe) => { setTimeout(gotowe, 0); }));
+  for (let proba = 1; ; proba += 1) {
+    await page.waitForFunction(() => window.__siatka.trwa === 0 && performance.now() - window.__siatka.ruch >= 250, null, { timeout: LIMIT_KROKU });
+    const spokoj = await page.evaluate(() => new Promise((gotowe) => {
+      const ruch = window.__siatka.ruch;
+      setTimeout(() => gotowe(window.__siatka.trwa === 0 && window.__siatka.ruch === ruch), 0);
+    }));
+    if (spokoj) return;
+    if (proba >= 20) throw new Error('Sejf nie ucichł po ' + proba + ' próbach');
+  }
 }
 
 // Chwila zdarzenia load — monitor uruchamia przy starcie odczyty z opóźnieniem (600 i 900 ms); akcje zaczynamy po nich.
@@ -510,10 +591,11 @@ async function zapamietajLoad(page) {
 
 async function otworzFormularz(page, p) {
   await zapamietajLoad(page);
-  await page.goto(ADRES, { waitUntil: 'load' });
+  if (p.karta) await wejdzZPro(page);
+  else await page.goto(ADRES, { waitUntil: 'load' });
   await czekajNaMonitor(page);
   await obserwuj(page);
-  await page.evaluate(({ pts, plec, glowny }) => {
+  await page.evaluate(({ pts, plec, glowny, karta }) => {
     const sex = document.getElementById('sex');
     sex.value = plec; sex.dispatchEvent(new Event('change', { bubbles: true }));
     window.obesityTherapyMonitorSetPoints(pts);
@@ -521,18 +603,27 @@ async function otworzFormularz(page, p) {
     for (const [id, v] of Object.entries(glowny || {})) {
       const e = document.getElementById(id); e.value = String(v); e.dispatchEvent(new Event('input', { bubbles: true }));
     }
-  }, { pts: p.punkty, plec: p.plec, glowny: p.formularz });
+    // Karta „Leczenie otyłości” (przycisk modułu) na zakładce monitora — jak tests/e2e/otylosc-cykle-rata-4.spec.mjs.
+    if (karta) {
+      const k = document.getElementById('obesityCard');
+      if (!k || k.style.display === 'none' || !k.style.display) document.getElementById('toggleObesityTherapy').click();
+      document.getElementById('obesityTabMonBtn').click();
+    }
+  }, { pts: p.punkty, plec: p.plec, glowny: p.formularz, karta: Boolean(p.karta) });
+  if (p.karta) await page.locator('#obesityMonitorSection').waitFor({ state: 'visible' });
   // Przy pustej liście odczyt startowy monitora (600 ms po starcie) czyta ją jeszcze raz i czyści komunikat — pierwsza
   // akcja dopiero po nim. Przy liście niepustej ten odczyt nic nie robi.
-  if (!p.punkty.length) await page.waitForFunction(() => window.__siatkaLoad > 0 && performance.now() - window.__siatkaLoad > 1000);
+  if (!p.punkty.length) await page.waitForFunction(() => window.__siatkaLoad > 0 && performance.now() - window.__siatkaLoad > 1000, null, { timeout: LIMIT_KROKU });
   await cisza(page);
 }
 
-// Droga z tests/e2e/otylosc-dziennik-monitor.spec.mjs: fikcyjne konto sejfu, moduł profesjonalny, zapisany pacjent
-// z punktami w migawce wizyty, wpisy od pacjenta w dzienniku, „Wczytaj tego pacjenta” → „Odtwórz zapis”.
-async function otworzDziennik(page, p) {
-  await zapamietajLoad(page);
+// Droga z tests/e2e/otylosc-dziennik-monitor.spec.mjs: fikcyjne konto sejfu (tylko w tej przeglądarce testowej),
+// zgoda na regulamin, zapisany fikcyjny PWZ, moduł profesjonalny z dostępem PRO; okno „Moduł profesjonalny” i baner
+// analityki zamykane jak przez użytkownika.
+async function wejdzZPro(page) {
   await page.addInitScript(() => {
+    // Tylko główna ramka: ramka z zapiszZRamki ma zapisać w storage wyłącznie listę punktów.
+    if (window !== window.top) return;
     try {
       window.localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
       // Fikcyjny numer z poprawną cyfrą kontrolną — jak PWZ lekarza zapisany po jego przyjęciu.
@@ -540,12 +631,12 @@ async function otworzDziennik(page, p) {
     } catch (_) { /* brak storage */ }
   });
   await page.goto(ADRES, { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault));
+  await page.waitForFunction(() => Boolean(window.VildaVault), null, { timeout: LIMIT_KROKU });
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess));
+  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess), null, { timeout: LIMIT_KROKU });
   await czekajNaMonitor(page);
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: LIMIT_KROKU });
   await page.evaluate(() => {
     window.VildaProAccess.hasAccess = () => true;
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
@@ -557,10 +648,22 @@ async function otworzDziennik(page, p) {
   if (await potwierdzam.isVisible()) await potwierdzam.click();
   const bezAnalityki = page.getByRole('button', { name: 'Nie zgadzam się', exact: true });
   if (await bezAnalityki.isVisible()) await bezAnalityki.click();
-  const pid = await page.evaluate(async ({ pts, plec, odPacjenta, konflikt, pomiar }) => {
+}
+
+// Zapisany pacjent z punktami w migawce wizyty, wpisy od pacjenta w dzienniku, „Wczytaj tego pacjenta” → „Odtwórz zapis”
+// (albo „Nowy pomiar”).
+async function otworzDziennik(page, p) {
+  await zapamietajLoad(page);
+  await wejdzZPro(page);
+  const pid = await page.evaluate(async ({ pts, plec, odPacjenta, konflikt, pomiar, starsza }) => {
     const user = { lastName: 'Testowa', firstName: 'Pacjentka', sex: plec, age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' };
     if (pomiar) user.measuredAtISO = pomiar;
-    const id = (await window.VildaVault.savePatient({ name: 'Testowa Pacjentka', user, obesityTherapyPoints: pts }, { dedup: false })).patientId;
+    // Wcześniejsza wizyta z inną listą: zapis tego samego pacjenta, potem właściwa wizyta (getPatient oddaje migawki od
+    // najnowszej).
+    const wczesniej = starsza ? (await window.VildaVault.savePatient({ name: 'Testowa Pacjentka', user: { ...user, measuredAtISO: starsza.pomiar },
+      obesityTherapyPoints: starsza.punkty }, { dedup: false })).patientId : null;
+    const id = (await window.VildaVault.savePatient({ name: 'Testowa Pacjentka', user, obesityTherapyPoints: pts },
+      wczesniej ? { patientId: wczesniej } : { dedup: false })).patientId;
     const D = window.VildaDziennikOtylosci;
     const migawka = async () => (await window.VildaVault.getPatient(id)).snapshots[0].payload.obesityTherapyPoints;
     for (const d of odPacjenta || []) {
@@ -580,17 +683,19 @@ async function otworzDziennik(page, p) {
       }
     }
     return id;
-  }, { pts: p.punkty, plec: p.plecZapisu || p.plec, odPacjenta: p.odPacjenta, konflikt: p.konflikt, pomiar: p.pomiar });
+  }, { pts: p.punkty, plec: p.plecZapisu || p.plec, odPacjenta: p.odPacjenta, konflikt: p.konflikt, pomiar: p.pomiar, starsza: p.starszaWizyta || null });
   await obserwuj(page);
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), pid);
   await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
-  await page.locator('#vildaLcmRestore').click();
+  // „Co chcesz zrobić?”: „Odtwórz zapis” albo „Nowy pomiar” — w obu listę punktów z zapisu ostatniej wizyty ustawia
+  // applyLoadedData (zapasowy odczyt monitora, O, nie ma tu czego uzupełniać).
+  await page.locator(p.wybor === 'nowy' ? '#vildaLcmNew' : '#vildaLcmRestore').click();
   await page.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
-  await page.waitForFunction((id) => window._vildaCurrentPatientId === id, pid);
-  // Monitor czyta dziennik 450 ms po vilda:patient-loaded, a płeć i zapasową listę z sejfu po 350 ms — czekamy na
-  // zakończony odczyt, nie na stały czas.
-  await page.waitForFunction(() => window.__siatka.wczytany > 0 && performance.now() - window.__siatka.wczytany > 700
-    && window.__siatka.odczyty >= 1, null, { timeout: 15000 });
+  await page.waitForFunction((id) => window._vildaCurrentPatientId === id, pid, { timeout: LIMIT_KROKU });
+  // Monitor czyta płeć i zapasową listę z sejfu 350 ms po vilda:patient-loaded, a dziennik po 450 ms — czekamy na
+  // zakończony odczyt dziennika rozpoczęty przez monitor (odczyty sejfu sprzed niego też muszą być wtedy zakończone),
+  // nie na stały czas.
+  await page.waitForFunction(() => window.__siatka.odczytyMonitora >= 1 && window.__siatka.trwa === 0, null, { timeout: LIMIT_KROKU });
   await cisza(page);
   return pid;
 }
@@ -598,6 +703,8 @@ async function otworzDziennik(page, p) {
 // Zrzut wszystkiego, co monitor pokazuje i zapisuje (lekki — po samym wpisaniu pól: tylko to, co monitor liczy na żywo).
 async function zrzut(page, pid, lekki) {
   return page.evaluate(async ({ pid, lekki }) => {
+    // Po cisza() sejf nie pracuje; inaczej zrzut pokazałby stan w pół odczytu — to błąd oczekiwania, nie wynik.
+    if (window.__siatka.trwa > 0) throw new Error('Zrzut w trakcie pracy sejfu (trwa: ' + window.__siatka.trwa + ')');
     const el = (id) => document.getElementById(id);
     const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
     const widoczny = (e) => Boolean(e) && !e.hidden && e.style.display !== 'none';
@@ -662,8 +769,10 @@ async function zrzut(page, pid, lekki) {
       blednePola: [...document.querySelectorAll('#obesityMonitorSection [aria-invalid="true"]')].map((e) => e.id),
       fokus: aktywny && aktywny.id && aktywny.closest('#obesityMonitorSection') ? aktywny.id : null,
       zmianyPunktow: window.__siatka.zmiany,
+      sygnalyZmiany: [...window.__siatka.sygnaly],
     };
     window.__siatka.zmiany = 0;
+    window.__siatka.sygnaly = [];
     if (pid) {
       const notatki = (await window.VildaVault.listPatientNotesForPatient(pid)).filter((n) => n.category === 'leczenie-otylosci');
       const stan = window.VildaDziennikOtylosci.zloz(notatki, []);
@@ -700,6 +809,23 @@ async function kliknij(page, selektor, tekst) {
   if (!ok) throw new Error('Brak przycisku ' + selektor + ' ' + (tekst || ''));
 }
 
+// Inna ramka tej samej karty (np. powłoka aplikacji z DocPro w ramce) zapisuje listę punktów w sessionStorage — ta
+// sama przestrzeń sessionStorage, więc przeglądarka wysyła do strony prawdziwe zdarzenie storage z kluczem listy. Tylko
+// to jedno: skrypt startowy wejdzZPro nie działa w ramkach podrzędnych (jego zapis zgody na regulamin dałby drugie
+// zdarzenie, na które monitor reaguje tak samo, i zasłoniłby sprawdzanie klucza). Monitor czyta wtedy listę od nowa,
+// a pustą po 350 ms uzupełnia zapasowym odczytem z sejfu (O); czekamy dłużej niż te 350 ms, odczyt sejfu kończy cisza().
+async function zapiszZRamki(page, lista) {
+  await page.evaluate((json) => {
+    const ramka = document.createElement('iframe');
+    ramka.hidden = true;
+    document.body.appendChild(ramka);
+    window.__siatkaRamka = performance.now();
+    ramka.contentWindow.sessionStorage.setItem('OBESITY_THERAPY_POINTS', json);
+    ramka.remove();
+  }, JSON.stringify(lista));
+  await page.waitForFunction(() => performance.now() - window.__siatkaRamka > 700, null, { timeout: LIMIT_KROKU });
+}
+
 // Wykonuje krok; oddaje 'lekki' (same pola), 'pelny' (akcja) albo wynik wywołania API.
 async function krok(page, k) {
   if (k.pola) {
@@ -726,6 +852,7 @@ async function krok(page, k) {
   else if (k.rozwin) await kliknij(page, `#obesityTherapyTableWrap .obm-cycle[data-cykl="${k.rozwin}"] .obm-ctoggle`);
   else if (k.ustaw) await page.evaluate((pts) => window.obesityTherapyMonitorSetPoints(pts), k.ustaw);
   else if (k.przypisz) return { przypisano: await page.evaluate(([lek, subst]) => window.obesityTherapyMonitorAssignDrug(lek, subst), k.przypisz) };
+  else if (k.ramka) await zapiszZRamki(page, k.ramka);
   else throw new Error('Nieznany krok: ' + JSON.stringify(k));
   return 'pelny';
 }
@@ -770,22 +897,29 @@ export async function wykonaj(page, p) {
   });
   const bledy = [];
   page.on('pageerror', (e) => bledy.push(String(e && e.message)));
-  // Ustalony punkt startu zegara, czas płynie dalej (jak tests/support/test-czas.mjs): data „dziś” stoi przez cały
-  // przypadek, a wpisy dziennika z tej samej milisekundy nie dostają remisu znaczników czasu.
-  await page.clock.install({ time: new Date(DZIS) });
-  await page.clock.resume();
-  const pid = p.tryb === 'dziennik' ? await otworzDziennik(page, p) : (await otworzFormularz(page, p), null);
-  // Bez zrzutu startu (i po kroku bez zrzutu) licznik zdarzeń zaczyna się od zera — jak po zrzucie.
-  const zeruj = () => page.evaluate(() => { window.__siatka.zmiany = 0; });
-  const kroki = p.bezStartu ? [] : [{ krok: 'start', okna: okna.splice(0), stan: await zrzut(page, pid) }];
-  if (p.bezStartu) await zeruj();
-  for (const k of p.kroki) {
-    odpowiedzi.splice(0, odpowiedzi.length, ...(k.potwierdz || []));
-    const rodzaj = await krok(page, k);
-    await cisza(page);
-    if (k.bezZrzutu) { await zeruj(); continue; }
-    const stan = await zrzut(page, pid, rodzaj === 'lekki');
-    kroki.push({ krok: k, okna: okna.splice(0), ...(typeof rodzaj === 'object' ? rodzaj : {}), stan });
+  const kroki = [];
+  try {
+    // Ustalony punkt startu zegara, czas płynie dalej (jak tests/support/test-czas.mjs): data „dziś” stoi przez cały
+    // przypadek, a wpisy dziennika z tej samej milisekundy nie dostają remisu znaczników czasu. Pole `dzis` przypadku —
+    // inna chwila (północ).
+    await page.clock.install({ time: new Date(p.dzis || DZIS) });
+    await page.clock.resume();
+    const pid = p.tryb === 'dziennik' ? await otworzDziennik(page, p) : (await otworzFormularz(page, p), null);
+    // Bez zrzutu startu (i po kroku bez zrzutu) liczniki zdarzeń zaczynają się od zera — jak po zrzucie.
+    const zeruj = () => page.evaluate(() => { window.__siatka.zmiany = 0; window.__siatka.sygnaly = []; });
+    if (p.bezStartu) await zeruj();
+    else kroki.push({ krok: 'start', okna: okna.splice(0), stan: await zrzut(page, pid) });
+    for (const k of p.kroki) {
+      odpowiedzi.splice(0, odpowiedzi.length, ...(k.potwierdz || []));
+      const rodzaj = await krok(page, k);
+      await cisza(page);
+      if (k.bezZrzutu) { await zeruj(); continue; }
+      const stan = await zrzut(page, pid, rodzaj === 'lekki');
+      kroki.push({ krok: k, okna: okna.splice(0), ...(typeof rodzaj === 'object' ? rodzaj : {}), stan });
+    }
+  } catch (e) {
+    // Pierwsza linia błędu Playwrighta i błędy strony — zepsuty skrypt strony widać od razu w liście błędów przypadków.
+    throw new Error(String(e && e.message).split('\n')[0] + (bledy.length ? ' — błędy strony: ' + bledy.join(' | ') : ''));
   }
   const znane = new Set(p.punkty.map((x) => String(x.id)));
   for (const k of p.kroki) for (const x of k.ustaw || []) znane.add(String(x.id));
@@ -793,22 +927,36 @@ export async function wykonaj(page, p) {
 }
 
 // Wszystkie przypadki: `rownolegle` pracowników, każdy przypadek w świeżym kontekście. `przygotuj(context, p)` dokłada
-// trasy (kontrola dodatnia), `dosc(id, wynik)` kończy wcześniej (próba mutacyjna).
+// trasy (kontrola dodatnia), `dosc(id, wynik)` kończy wcześniej (próba mutacyjna). Siatka zajmuje do `rownolegle`
+// rdzeni: w odłamku CI dzieli je z pozostałymi workerami Playwrighta, a czas z tabeli czasów E2E (suma czasów testów)
+// tego obciążenia nie oddaje.
 export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, przygotuj = null, dosc = null } = {}) {
   const wyniki = new Map(), czasy = {}, bledy = [];
-  let nastepny = 0, koniec = false;
+  let nastepny = 0, koniec = false, przerwano = false;
   async function pracownik() {
     while (!koniec && nastepny < przypadki.length) {
       const p = przypadki[nastepny++];
       const t0 = Date.now();
       const context = await nowyKontekst(browser);
-      if (przygotuj) await przygotuj(context, p);
+      const bledyStrony = [];
+      let zegar = null;
       try {
-        wyniki.set(p.id, await wykonaj(await context.newPage(), p));
+        if (przygotuj) await przygotuj(context, p);
+        const page = await context.newPage();
+        page.on('pageerror', (e) => bledyStrony.push(String(e && e.message)));
+        // Limit całego przypadku — także na page.evaluate (bez własnego limitu); po nim kontekst się zamyka.
+        const limit = new Promise((_, odrzuc) => {
+          zegar = setTimeout(() => odrzuc(new Error('przekroczony limit ' + LIMIT_PRZYPADKU / 60_000 + ' min na przypadek'
+            + (bledyStrony.length ? ' — błędy strony: ' + bledyStrony.join(' | ') : ''))), LIMIT_PRZYPADKU);
+        });
+        wyniki.set(p.id, await Promise.race([wykonaj(page, p), limit]));
       } catch (e) {
-        // Błąd przypadku nie przerywa pozostałych — lista wszystkich błędów na końcu.
+        // Błąd przypadku nie przerywa od razu pozostałych — lista błędów na końcu; po PRZERWIJ_PO błędach siatka kończy
+        // się (zepsuta strona dałaby ten sam błąd w każdym przypadku).
         bledy.push(p.id + ': ' + String(e && e.message).split('\n')[0]);
+        if (bledy.length >= PRZERWIJ_PO) { koniec = true; przerwano = true; }
       } finally {
+        clearTimeout(zegar);
         await context.close();
       }
       czasy[p.id] = Date.now() - t0;
@@ -816,7 +964,10 @@ export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, prz
     }
   }
   await Promise.all(Array.from({ length: rownolegle }, pracownik));
-  if (bledy.length) throw new Error('Przypadki przerwane błędem (' + bledy.length + '):\n' + bledy.join('\n'));
+  if (bledy.length) {
+    throw new Error('Przypadki przerwane błędem (' + bledy.length + (przerwano ? '; przerwano po ' + bledy.length + ' błędach, nie uruchomiono '
+      + (przypadki.length - nastepny) + ' z ' + przypadki.length : '') + '):\n' + bledy.join('\n'));
+  }
   return { wyniki: Object.fromEntries(przypadki.filter((p) => wyniki.has(p.id)).map((p) => [p.id, wyniki.get(p.id)])), czasy };
 }
 

@@ -410,8 +410,11 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     [['docpro.html', 'vilda_patient_record_history.js'], [...migracje, SIATKA_KALKULATORA_GH.plik, ...SCENARIUSZE_OTYLOSCI.pliki]],
     [['vilda_cykle_leczenia.js'], SCENARIUSZE_OTYLOSCI.pliki],
     [['vilda_schowek.js'], [SIATKA_KALKULATORA_GH.plik, SIATKA_ZALECEN_OTYLOSCI.plik]],
-    // Sejf ładuje strona siatek monitora; nie ma go w źródłach siatki GH ani pozostałych scenariuszy otyłości.
+    // Sejf i odtworzenie zapisu ładuje strona siatek monitora; nie ma ich w źródłach siatki GH ani pozostałych scenariuszy
+    // otyłości.
     [['vilda_vault.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
+    [['vilda_data_import_export.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
+    [['custom-fixes.js'], ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']],
     [['vilda_auth_ui.js'], []],
   ])('wybiera dokładne dodatkowe scenariusze dla %j', (zmiany, oczekiwane) => {
     const repo = repoZeZmiana(...zmiany);
@@ -425,8 +428,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
   });
 
   // P-OTYLOSC-DO-KARTY, etap 0 (docs/OTYLOSC_DO_KARTY_PLAN.md — plan w szkicu PR #1288): PR, który zmienia kod otyłości
-  // albo jego otoczenie, uruchamia scenariusze otyłości (trzy reguły); docpro.html liczy się tylko przy zmianie poza
-  // numerami ?v=.
+  // albo jego otoczenie, uruchamia scenariusze otyłości (trzy reguły, opis przy SCENARIUSZE_OTYLOSCI
+  // w tests/support/odlamki-e2e.mjs); docpro.html liczy się tylko przy zmianie poza numerami ?v=.
   describe('scenariusze otyłości w zestawie PR', () => {
     const REGULY = [SIATKA_ZALECEN_OTYLOSCI, SIATKI_MONITORA_OTYLOSCI, SCENARIUSZE_OTYLOSCI];
     const SIATKI_MONITORA = ['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs'];
@@ -459,6 +462,22 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       expect([...SIATKI_MONITORA_OTYLOSCI.pliki]).toEqual(SIATKI_MONITORA);
     });
 
+    // Oczekiwania niżej liczą się z tej samej stałej, więc zgubienie scenariusza (np. bez „otylo” w nazwie, którego nie
+    // pilnuje test spec-ów po nazwie) przeszłoby na zielono. Każda zmiana składu grupy wymaga świadomej zmiany tej listy.
+    it('skład SCENARIUSZE_OTYLOSCI.pliki jest przypięty', () => {
+      expect([...SCENARIUSZE_OTYLOSCI.pliki].sort()).toEqual([
+        'home-docpro-readonly.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs',
+        'karta-otylosc-cykle-rata-3.spec.mjs', 'karta-otylosc-cykle-rata-4.spec.mjs', 'kotwica-okna-chpl.spec.mjs',
+        'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4-modul.spec.mjs',
+        'otylosc-cykle-rata-4.spec.mjs', 'otylosc-dawka.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs',
+        'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
+        'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
+        'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
+        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'status-dziennik.spec.mjs',
+        'wyczysc-punkty-terapii.spec.mjs',
+      ]);
+    });
+
     it('każde źródło reguł istnieje w repozytorium, występuje raz, a dokument bez wersji jest źródłem', () => {
       for (const regula of [SIATKA_KALKULATORA_GH, ...REGULY]) {
         expect(regula.zrodla.filter((plik) => !fs.existsSync(path.join(korzen, plik)))).toEqual([]);
@@ -483,6 +502,13 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       }
       // Strona siatek monitora ładuje sejf, więc jego zmiana uruchamia te siatki (ale nie całą grupę — niżej).
       expect(PLIKI_MONITORA_OTYLOSCI).toContain('vilda_vault.js');
+      // Pełna lista źródeł siatek monitora: lista PLIKI pomocnika bez POZA_ZRODLAMI_OTYLOSCI, docpro.html, pomocnik
+      // i wzorce. Zmiana PLIKI w pomocniku wymaga świadomej zmiany tej listy.
+      expect([...SIATKI_MONITORA_OTYLOSCI.zrodla].sort()).toEqual(['app.js', 'custom-fixes.js', 'docpro.html',
+        'obesity_response_criteria.js', 'obesity_therapy.js', 'obesity_therapy_monitor.js',
+        'tests/fixtures/otylosc-monitor-dziennik-wzorzec.json', 'tests/fixtures/otylosc-monitor-wzorzec.json',
+        'tests/support/otylosc-monitor-siatka.mjs', 'vilda_bmi.js', 'vilda_cykle_leczenia.js', 'vilda_data_import_export.js',
+        'vilda_dob_age.js', 'vilda_persistence_adapter.js', 'vilda_vault.js']);
       // Całą grupę uruchamia wyłącznie kod otyłości i docpro.html; wspólne pliki aplikacji (sejf, app.js, vilda_bmi.js…)
       // uruchamiają tylko siatki monitora.
       expect([...SCENARIUSZE_OTYLOSCI.zrodla].sort()).toEqual(['docpro.html', 'obesity_response_criteria.js',
@@ -511,40 +537,88 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       expect(ladowany('obesity_therapy.js')).toBe(true);
     });
 
-    it('każdy spec z „otyło”/„obesity” w nazwie jest w regule albo na liście wyłączeń z powodem', () => {
+    // Nowy spec z „otylo”/„obesity” w nazwie wymaga decyzji: do reguły albo na listę wyłączeń z powodem (opis kategorii
+    // przy SCENARIUSZE_OTYLOSCI). Wpis wyłączenia bez pliku na dysku też czerwieni test — po usunięciu albo zmianie
+    // nazwy spec-u trzeba poprawić listę.
+    it('każdy spec z „otylo”/„obesity” w nazwie jest w regule albo na liście wyłączeń z powodem', () => {
       const POZA_REGULA = {
-        'otylosc-siatki.spec.mjs': 'siatki centylowe Karty z pomiarami od pacjenta; SI-2 chwiejny pod obciążeniem',
-        'otylosc-strona.spec.mjs': 'strona główna z pomiarami od pacjenta; ST-2 czerwony w nocnej regresji, 135 s',
-        'kursy-otylosci-cykle.spec.mjs': 'trajektoria; „telefon (390 px)” czerwony w nocnej regresji także po powtórce',
-        'home-workspace-b1-obesity-point.spec.mjs': 'czerwony w nocnej regresji i lokalnie',
+        'otylosc-strona.spec.mjs': 'strona główna z pomiarami od pacjenta (konsument dziennika, jak postepy-*); 135 s w '
+          + 'tabeli czasów — koszt. Dopisanie do reguły to wariant do decyzji właściciela',
+        'otylosc-siatki.spec.mjs': 'siatki centylowe Karty z pomiarami od pacjenta (konsument dziennika); SI-2 chwiejny '
+          + 'lokalnie pod obciążeniem, w nocnej regresji 2026-11-30…12-15 bez błędu',
+        'kursy-otylosci-cykle.spec.mjs': 'trajektoria; „telefon (390 px)” w nocnej regresji 2026-11-30…12-15 czerwony '
+          + 'także po powtórce (12-08) i dwa razy chwiejny (12-05, 12-14)',
+        'home-workspace-b1-obesity-point.spec.mjs': 'czerwony w 15 z 16 nocy nocnej regresji 2026-11-30…12-15 i lokalnie',
         'dieta-dziecko-otylosc.spec.mjs': 'plan odchudzania na index.html (ENERGY-CHILD-OBESITY), bez plików reguły',
       };
-      for (const plik of Object.keys(POZA_REGULA)) expect(naDysku).toContain(plik);
+      for (const plik of Object.keys(POZA_REGULA)) {
+        expect(naDysku, `${plik}: nie ma go w tests/e2e (usunięty albo przemianowany) — usuń albo popraw jego wpis `
+          + 'w POZA_REGULA w tests/unit/odlamki-e2e.test.mjs').toContain(plik);
+      }
       const rozjazd = naDysku.filter((n) => /otylo|obesity/i.test(n))
         .filter((n) => SCENARIUSZE_OTYLOSCI.pliki.includes(n) === Object.hasOwn(POZA_REGULA, n));
-      expect(rozjazd).toEqual([]);
+      expect(rozjazd, 'spec z „otylo”/„obesity” w nazwie: dopisz go do SCENARIUSZE_OTYLOSCI (tests/support/odlamki-e2e.mjs) '
+        + 'albo do POZA_REGULA w tests/unit/odlamki-e2e.test.mjs z powodem — dokładnie w jedno z tych miejsc').toEqual([]);
     });
 
-    // Plik bez wpisu w tabeli (nowy scenariusz; dziś trzy siatki) strażnik pomija: planer szacuje go z liczby testów,
-    // a pomiar dochodzi przy odświeżeniu tabeli (--czasy-z). Sam brak pomiaru nie czerwieni więc tego testu.
-    it('koszt: scenariusze z pomiarem w tabeli — każdy ≤ 2,5 min, razem ≤ 15 min pracy workerów', () => {
+    // Strażnik kosztu reguły. Siatki zamrażające są poza limitami pozostałych scenariuszy: z założenia trwają minuty
+    // (każda otwiera 4 konteksty naraz i ma własny test.setTimeout), więc mają osobny, luźniejszy limit w teście niżej.
+    // Plik bez wpisu w tabeli (nowy scenariusz; siatki do odświeżenia tabeli) strażnicy pomijają: planer szacuje go
+    // z liczby testów, a pomiar dochodzi przy odświeżeniu tabeli (--czasy-z).
+    it('koszt: scenariusze poza siatkami z pomiarem w tabeli — każdy ≤ 2,5 min, razem ≤ 15 min pracy workerów', () => {
       const czasy = wczytajCzasy().pliki;
-      const zmierzone = SCENARIUSZE_OTYLOSCI.pliki.filter((plik) => Number.isFinite(czasy[plik]));
+      const zmierzone = SCENARIUSZE_OTYLOSCI.pliki.filter((plik) => !SIATKI.includes(plik) && Number.isFinite(czasy[plik]));
       // Strażnik nie przechodzi na pusto, np. po zmianie postaci kluczy w tabeli.
       expect(zmierzone.length).toBeGreaterThan(0);
       expect(zmierzone.filter((plik) => czasy[plik] > 150)).toEqual([]);
       expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(15 * 60);
     });
 
-    // Reguły importują PLIKI z pomocników siatek; ten moduł ładują też Vitest i konfiguracja WebKit.
+    // Pomiary lokalne siatek z raportów wykonawców i weryfikatora (2026-12-15, całe pliki): monitor 152–172 s, dziennik
+    // 31–34 s, „Zalecenia” 107–213 s (górne wartości na obciążonej maszynie). Na CI pliki trwają dłużej (zwiad: ok. 1,4×
+    // czas z tabeli) — stąd zapas. Limity potwierdzić po pierwszym pełnym przebiegu CI z siatkami.
+    it('koszt: siatki otyłości z pomiarem w tabeli — każda ≤ 6 min, razem ≤ 12 min pracy workerów', () => {
+      const czasy = wczytajCzasy().pliki;
+      const zmierzone = SIATKI.filter((plik) => Number.isFinite(czasy[plik]));
+      expect(zmierzone.filter((plik) => czasy[plik] > 6 * 60)).toEqual([]);
+      expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(12 * 60);
+    });
+
+    // Moduły, które kod importuje albo reeksportuje: import … from, export … from, import 'x' i import('x').
+    const importy = (kod) => [...kod.matchAll(
+      /^\s*(?:import|export)\b[^'"]*?\bfrom\s*['"]([^'"]+)['"]|^\s*import\s*['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm)]
+      .map((m) => m[1] ?? m[2] ?? m[3]);
+    const spozaNode = (kod) => importy(kod).filter((m) => !m.startsWith('node:'));
+
+    // Reguły importują PLIKI z pomocników siatek, a ten moduł ładują Vitest, skrypt odłamków i konfiguracja WebKit.
+    // Konwencja z nagłówków pomocników: wyłącznie moduły node:* i nic nie czytają przy imporcie, więc import reguły nie
+    // ciągnie Playwrighta ani innych pomocników.
     it('pomocnicy siatek, z których reguły biorą listę PLIKI, importują wyłącznie moduły node:*', () => {
       for (const pomocnik of ['gh-kalkulator-siatka.mjs', 'otylosc-monitor-siatka.mjs', 'otylosc-zalecenia-siatka.mjs']) {
         const kod = fs.readFileSync(path.join(korzen, 'tests/support', pomocnik), 'utf8');
-        const moduly = [...kod.matchAll(/^\s*import\b[^'"]*?(?:\bfrom\s*)?['"]([^'"]+)['"]|\bimport\(\s*['"]([^'"]+)['"]/gm)]
-          .map((m) => m[1] ?? m[2]);
-        expect(moduly.length, pomocnik).toBeGreaterThan(0);
-        expect(moduly.filter((m) => !m.startsWith('node:')), pomocnik).toEqual([]);
+        expect(importy(kod).length, pomocnik).toBeGreaterThan(0);
+        expect(spozaNode(kod), pomocnik).toEqual([]);
       }
+    });
+
+    it('strażnik importów pomocników zgłasza też reeksport, import dla efektu i import(); zwykłego kodu nie bierze', () => {
+      const probka = [
+        "import { readFileSync } from 'node:fs';",
+        "export { expect } from '@playwright/test';",
+        "export * from './inny.mjs';",
+        "export * as x from './x.mjs';",
+        'export {',
+        '  a,',
+        '  b,',
+        "} from './wielowierszowy.mjs';",
+        "import './efekt.mjs';",
+        "const m = await import('./dynamiczny.mjs');",
+        "export const PLIKI = ['a.js', 'docpro.html'];",
+        "export function f() { return Array.from('ab'); }",
+      ].join('\n');
+      expect(spozaNode(probka)).toEqual(['@playwright/test', './inny.mjs', './x.mjs', './wielowierszowy.mjs',
+        './efekt.mjs', './dynamiczny.mjs']);
+      expect(importy("import { createHash } from 'node:crypto';\nexport const PLIKI = ['x.js'];")).toEqual(['node:crypto']);
     });
 
     const GRUPY = {
@@ -563,6 +637,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       ['app.js', 'siatki monitora'],
       ['vilda_dob_age.js', 'siatki monitora'],
       ['vilda_persistence_adapter.js', 'siatki monitora'],
+      ['vilda_data_import_export.js', 'siatki monitora'],
+      ['custom-fixes.js', 'siatki monitora'],
       ['tests/support/otylosc-monitor-siatka.mjs', 'siatki monitora'],
       ['tests/fixtures/otylosc-monitor-wzorzec.json', 'siatki monitora'],
       ['tests/fixtures/otylosc-monitor-dziennik-wzorzec.json', 'siatki monitora'],
@@ -601,6 +677,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       ['zmiana znaczników razem z ?v=', { 'docpro.html': docpro(14, '<div id="obesityCard" hidden></div>') }],
       ['nowy znacznik <script> bez ?v=', { 'docpro.html': `${docpro(13)}<script src="nowy.js"></script>\n` }],
       ['wersja nieliczbowa (?v=13a)', { 'docpro.html': docpro('13a') }],
+      // Siatka „Zaleceń” sprawdza postać obesity_therapy.js?v=<cyfry>, więc zniknięcie ?v= ze znacznika to zmiana.
+      ['usunięcie ?v= ze znacznika', { 'docpro.html': docpro(13).replace('obesity_therapy.js?v=13', 'obesity_therapy.js') }],
       ['usunięcie pliku', { 'docpro.html': null }],
     ])('docpro.html — %s → wszystkie scenariusze otyłości', (_opis, po) => {
       zRepo(repoZTrescia({ 'docpro.html': docpro(13) }, po), (repo) => {
