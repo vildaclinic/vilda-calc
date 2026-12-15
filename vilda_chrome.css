@@ -3496,7 +3496,7 @@ html.vilda-phone-landscape .vilda-header-menu .chrome-strip .chrome-header-save 
   display: flex
 }
 .vilda-header-menu .chrome-strip .chrome-header-record .chrome-header-save {
-  z-index: 1;
+  z-index: var(--z-raised);
   margin-inline: var(--space-4px);
   transform: none!important
 }
