@@ -18,7 +18,11 @@ test.setTimeout(180_000);
 async function settled(owner) {
   await owner.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady?.()
-    && typeof window.collectUserData === 'function'
+    // Klirens uses the public module directly, without Start's global alias.
+    && (/\/kalkulator-klirens\.html$/u.test(location.pathname)
+      ? typeof window.VildaDataImportExport?.collectUserData === 'function'
+        && window.VildaSaveStatusIndicator?.isReadyForSharedReference?.() === true
+      : typeof window.collectUserData === 'function')
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await czekajNaOdtworzenieSesji(owner);
   await owner.waitForFunction(() => !window.__vildaPersistRestoring
@@ -105,34 +109,38 @@ async function saveInputs(owner, { weight, systolic }) {
   });
 }
 
-async function deployAndUpdate(page, server) {
-  const oldCache = server.cacheName();
-  const cacheName = server.deployNextVersion();
-  await page.evaluate(async () => {
+// Podczas otwartej edycji nowa wersja może zostać pobrana, ale nie może
+// zastąpić aktywnej. Ręczne odświeżenie nadal musi poprawnie odtworzyć wizytę.
+// Pełne przejście na nowy SW po zamknięciu karty sprawdza pwa-update-patient.
+async function deployAndDefer(page, server) {
+  const previous = server.cacheName();
+  const next = server.deployNextVersion();
+  const start = await page.evaluate(async () => {
     const registration = await navigator.serviceWorker.getRegistration('/');
     if (!registration) throw new Error('Brak aktywnej rejestracji SW przed aktualizacją');
     await registration.update();
+    return performance.timeOrigin;
   });
-  const update = page.locator('#sw-update-banner #sw-refresh');
-  await expect(update).toBeVisible({ timeout: 60_000 });
-  const loaded = page.waitForEvent('load', { timeout: 60_000 });
-  await update.click();
-  await loaded;
   await expect.poll(() => page.evaluate(async ({ previous, next }) => {
     const keys = await caches.keys();
     const registration = await navigator.serviceWorker.getRegistration('/');
+    const lifecycle = window.__vildaServiceWorkerClientLifecycle;
     return {
       newCache: keys.includes(next), oldCache: keys.includes(previous),
       controller: navigator.serviceWorker.controller?.state,
       active: registration?.active?.state,
-      waiting: registration?.waiting ?? null,
+      waiting: registration?.waiting?.state,
       installing: registration?.installing ?? null,
+      deferred: lifecycle?.waitingPromptCount > 0 && lifecycle?.updateBannerDeferReasons?.includes('praca'),
     };
-  }, { previous: oldCache, next: cacheName }), { timeout: 60_000 }).toEqual({
-    newCache: true, oldCache: false, controller: 'activated', active: 'activated',
-    waiting: null, installing: null,
+  }, { previous, next }), { timeout: 120_000 }).toEqual({
+    newCache: true, oldCache: true, controller: 'activated', active: 'activated',
+    waiting: 'installed', installing: null, deferred: true,
   });
-  return cacheName;
+  await expect(page.locator('#sw-update-banner #sw-refresh')).toBeHidden();
+  expect(await page.evaluate(() => window.__vildaServiceWorkerClientLifecycle.updateBannerShowCount)).toBe(0);
+  expect(await page.evaluate(() => performance.timeOrigin)).toBe(start);
+  return next;
 }
 
 for (const { shell, trigger } of [
@@ -141,7 +149,7 @@ for (const { shell, trigger } of [
   { shell: true, trigger: 'reload' },
 ]) {
   for (const dirty of [false, true]) {
-    test(`${shell ? 'powłoka z DocPro i Klirensem' : 'strona samodzielna'}: ${trigger === 'update' ? 'aktualizacja PWA' : 'F5'} zachowuje ${dirty ? 'rzeczywistą edycję BP121' : 'zapisany pomiar'}`, async ({ page, updateServer }, testInfo) => {
+    test(`${shell ? 'powłoka z DocPro i Klirensem' : 'strona samodzielna'}: ${trigger === 'update' ? 'F5 z odroczoną aktualizacją PWA' : 'F5'} zachowuje ${dirty ? 'rzeczywistą edycję BP121' : 'zapisany pomiar'}`, async ({ page, updateServer }, testInfo) => {
       const observations = {};
       let owner;
       try {
@@ -216,8 +224,8 @@ for (const { shell, trigger } of [
         }
 
         let expectedCache = updateServer.cacheName();
-        if (trigger === 'update') expectedCache = await deployAndUpdate(page, updateServer);
-        else await page.reload({ waitUntil: 'load' });
+        if (trigger === 'update') expectedCache = await deployAndDefer(page, updateServer);
+        await page.reload({ waitUntil: 'load' });
         owner = shell ? await shellFrame(page, 'Start') : page;
         await settled(owner);
         await expect.poll(async () => {
@@ -240,7 +248,10 @@ for (const { shell, trigger } of [
         expect(after.dom.bpSystolic).toBe(dirty ? '121' : '120');
         expect(after.dom.weight).toBe('47');
         expect(observations.after.host.caches).toContain(expectedCache);
-        if (trigger === 'reload') {
+        if (trigger === 'update') {
+          await expect(page.locator('#sw-update-banner #sw-refresh')).toBeHidden();
+          expect(await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).waiting?.state)).toBe('installed');
+        } else {
           expect([...observations.after.host.caches].sort())
             .toEqual([...observations.before.host.caches].sort());
         }

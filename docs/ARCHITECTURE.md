@@ -327,7 +327,8 @@ przejść do automatycznego usunięcia aktualnej sesji głównej. Jawne czyszcze
 i globalny reset konta zachowują odrębne dotychczasowe ścieżki adaptera.
 
 Przeładowanie przy aktualizacji PWA koordynuje
-`VildaShell.reloadForAppUpdate()`. Najpierw kończy istniejący zapis wyłącznie
+`VildaShell.reloadForAppUpdate()`. Przed wykonaniem sprawdza jeszcze raz,
+czy użytkownik nie otworzył karty ani nie rozpoczął pracy. Po zgodzie kończy zapis sesji wyłącznie
 gotowego aktywnego panelu, potem włącza w pamięci hosta
 `isAppUpdateReloadPending()` i przeładowuje host raz. Kliniczne ramki odczytują
 tę flagę w protokole aktualności, dlatego ich późniejsze wymuszone zapisy
@@ -1009,7 +1010,38 @@ Pełne domknięcie wymagałoby plików z hashem w nazwie albo katalogów per wyd
 
 **Pierwsze przejęcie bez przeładowania (P-SW-PIERWSZA-WIZYTA, decyzja właściciela 2026-09-29, SW 1.1.107).** `ios26-ui.js` przeładowuje stronę na `controllerchange` tylko wtedy, gdy strona miała już kontrolera — czyli przy aktualizacji po „Aktualizuj” (tę samą regułę stosuje baner aktualizacji). Pierwsze przejęcie strony przez SW (`clients.claim()` po pierwszej instalacji) uruchamia tylko migrację stanu: strona przyszła właśnie z sieci w bieżącej wersji. Strażnik: `tests/e2e/pwa-pierwsza-wizyta.spec.mjs`; opis w `docs/clinical/ALGORITHMS.md`, wpis P-SW-PIERWSZA-WIZYTA.
 
-**Bramka banera aktualizacji (P-AKTUALIZACJA-BRAMKA, decyzja właściciela 2026-10-12, SW 1.1.248).** Baner „Dostępna nowa wersja aplikacji” nie pojawia się w środku procesu, który przeładowanie by przerwało. Czeka, dopóki widać ekran logowania (także w ramce powłoki), trwa start synchronizacji po odblokowaniu, otwarte jest okno nowego urządzenia (pytanie, pobieranie, „Gotowe”, błąd — od etapu 2) albo trwa pobieranie z niego, widać nakładkę trybu chmurowego. Przypomnienie po „Pobierz później” banera nie wstrzymuje. Widoczny baner chowa się, gdy taki proces ruszy, i wraca po nim. Po 10 minutach nieprzerwanie zamkniętej bramki baner pokazuje się mimo to. Odroczenie jest bezpieczne, bo nowy SW aktywuje się tylko po „Aktualizuj”. Bramka nie dotyka przeładowania po `controllerchange` (aktualizacja z innej karty). Strażnik: `tests/e2e/baner-aktualizacji-bramka.spec.mjs`; opis w `docs/clinical/ALGORITHMS.md`, wpis P-NOWE-URZADZENIE.
+**Aktualizacja po zakończeniu pracy (2026-12-15, P-AKTUALIZACJA-BEZ-PACJENTA).**
+Baner, przycisk po „Później” i Ustawienia korzystają ze wspólnej kontroli w `ios26-ui.js`.
+Poza logowaniem, pierwszą synchronizacją, pobieraniem danych i odzyskiwaniem pracy
+obejmuje ona otwartą kartę (również tylko do odczytu), rozpoczęte formularze,
+niezapisane wyniki, edytory, zapis i odtwarzanie. Powłoka sprawdza także ukryte ramki.
+Po 1,5 s bez przeszkód wraca baner albo odłożona ikona. Nie ma obejścia po dziesięciu minutach.
+Błąd wczytania ramki może wywołać sprawdzenie dostępności nowej wersji bez żądania aktywacji.
+
+Aktywny worker na `VILDA_UPDATE_CHECK` i oczekujący na `SKIP_WAITING` pytają okna
+aplikacji w zakresie rejestracji, w tym samodzielne strony i okna jeszcze nieprzejęte.
+Odpowiedzi przez `MessageChannel` zawierają wyłącznie zgodę lub odmowę. Brak odpowiedzi,
+błąd odczytu lub nowe okno podczas sprawdzania wstrzymują aktywację. Strona sprawdza stan
+również przed kliknięciem, po odczycie rejestracji i przed przeładowaniem. Pierwsze
+przejęcie strony przez workera nadal nie wymusza przeładowania.
+
+Wcześniejszy klient nie potrafi potwierdzić zakończenia pracy. Jego własny zegar może nadal
+przeładować dokument po kliknięciu dawnego banera. Przy pierwszym przejściu po pobraniu
+aktualizacji należy zakończyć pracę i zamknąć wszystkie okna aplikacji. Po opuszczeniu
+zakresu rejestracji przeglądarka aktywuje oczekującą wersję w zwykłym cyklu PWA.
+Ręczne F5 zachowuje odrębne daty wizyty i pomiaru. Szkic bez potwierdzenia treści
+starszej wersji wizyty pozostaje w formularzu do sprawdzenia bez wznowienia edycji.
+
+Jeśli użytkownik kliknął stary baner z otwartą kartą, wersja 1.1.772 mogła już
+przenieść datę pomiaru do pola daty wizyty w szkicu podczas opuszczania dokumentu.
+Przy odtwarzaniu Gabinet porównuje wtedy szkic z wczytaną kartą i zapisem tej samej
+wizyty. Po potwierdzeniu rozbieżności pokazuje obie daty. W starszej kopii roboczej
+brakuje informacji pozwalających odróżnić tę zmianę od świadomej korekty.
+Status pozostaje ostrzeżeniem do czasu sprawdzenia danych. Aplikacja nie poprawia
+dat w istniejących szkicach w tle.
+
+Sprawdzają to m.in. `pwa-update-patient.spec.mjs`, `patient-status-pwa-update.spec.mjs`,
+`visit-dates-reload.spec.mjs`, `baner-aktualizacji-bramka.spec.mjs` i `home-entry-rollout.spec.mjs`.
 
 **Linia „Wersja aplikacji” w Ustawieniach (P-WERSJA-APLIKACJI, E2-PR1w; decyzja właściciela 4 z 2026-10-29 i decyzje z 2026-11-02, SW 1.1.439).** Ostatni akapit `.settings-content` w `ustawienia.html` (`#settingsAppVersion`, po strefie niebezpiecznej, poza akordeonami i kłódką; widoczny także dla gościa i w ramce powłoki) pokazuje wersję service workera, który naprawdę obsługuje stronę. Czytnik `window.VildaWersjaAplikacji` (`odczytaj`, `tekst`, `odswiez`) to blok dopisany na końcu istniejącego `inline_ustawienia_07.js` (ASCII, między znacznikami `/* P-WERSJA-APLIKACJI … */` i `/* /P-WERSJA-APLIKACJI */`, dostęp do okna tylko przez parametr `w`), a nie nowy plik: każdy nowy plik w pamięci offline to dodatkowe żądanie instalacji SW ponad limit 600 (`tests/unit/sw-precache-stron.test.mjs`), a nowe `?v=` istniejącego pliku wypiera poprzednie (P-SW-PRECACHE), więc liczba żądań zostaje 600. O bieżący numer czytnik pyta wyłącznie `navigator.serviceWorker.controller` (nie `registration.active`) wiadomością `{type:'VILDA_WERSJA'}` z portem `MessageChannel` (bez kontrolera: „nieustalona”; brak odpowiedzi w 2 s: „starsza wersja (numer nieznany)”); tą samą wiadomością osobno pyta `registration.waiting` („ · gotowa aktualizacja X”, przy milczeniu sam dopisek), a przy `registration.installing` dopisuje „ · pobieranie aktualizacji…”; SW odpowiada w nasłuchu `message` (gałąź po `SKIP_WAITING`, bez `skipWaiting`) własną stałą `SW_VERSION`. Odczyt przy starcie, `controllerchange`, `ready`, `updatefound`, `statechange` i powrocie do widocznej karty. Strona nie trzyma kopii numeru, nie czyta nazw pamięci offline, niczego nie zapisuje i nie wysyła żądań. W SW nie wolno dopisać drugiego tekstu `const SW_VERSION = '…';` (serwery testowe i `podbij-wersje` podmieniają pierwsze trafienie). Strażniki: `tests/unit/wersja-aplikacji.test.mjs`, `tests/e2e/wersja-aplikacji.spec.mjs`, `tests/e2e/wersja-aplikacji-mobile.spec.mjs`; wzorce zrzutów Ustawień (`tests/visual`) odświeża workflow „Wygląd”. Opis w `docs/clinical/ALGORITHMS.md`, wpis P-WERSJA-APLIKACJI.
 

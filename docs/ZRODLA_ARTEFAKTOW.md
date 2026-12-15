@@ -182,6 +182,7 @@ opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu we
 | `4e3ed7e9` (2026-09-17, #344 P-DYMKI) | zmiana wprost w artefakcie: publikacja `--vilda-dol-wolny` |
 | `f632fe0` (2026-09-29, #476 P-SW-PIERWSZA-WIZYTA) | zmiana wprost w artefakcie: bez przeładowania przy pierwszym przejęciu strony przez SW |
 | 2026-10-12, P-AKTUALIZACJA-BRAMKA | zmiana wprost w artefakcie: bramka banera aktualizacji (łatka niżej, „Łatka P-AKTUALIZACJA-BRAMKA”) |
+| 2026-12-15, P-AKTUALIZACJA-BEZ-PACJENTA | Czytelny blok w `ios26-ui.js` od `// BEGIN VILDA UPDATE WORK` do funkcji `Ze` zastępuje wcześniejszą bramkę. Przy odtwarzaniu przenieś także obsługę kliknięcia w `zn`, usuwania okienka w `Dn` i kontrolę w `reloadForServiceWorkerUpdate`. Kontrakt wspólny z powłoką, Ustawieniami i workerem opisuje `docs/ARCHITECTURE.md`. |
 
 Poniżej obie zmiany w czytelnej postaci, jako łatki względem ostatniej czytelnej wersji (`git show e5106bbf:ios26-ui.js`). Nałożone razem dają poprawny składniowo JS (`patch -p1` bez konfliktów, `node --check`).
 
