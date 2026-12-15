@@ -126,12 +126,17 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
     opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
     Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
-21. **Korekta i usunięcie pomiaru z Historii (2026-12-15).** Zmieniaj wyłącznie
-    wskazany pomiar w wersji wizyty, którą pokazano użytkownikowi. Pierwszeństwo
-    ma jego stały identyfikator. Przy starszych danych sprawdź także dzień pomiaru
-    i wstrzymaj operację, gdy pasuje kilka obserwacji. Braku dnia nie uzupełniaj
-    datą innej obserwacji. Osobne potwierdzenia pomiarów pozostają jak w pkt 12.
-    Reguły zmiany punktów GH pozostają jak w pkt 1 i 2.
+
+21. **Serie w Terminarzu (2026-12-16).** Właściciel zaakceptował w etapie 3 ochronę
+    właściciela wpisu i ponawianie częściowego zapisu tylko dla tej samej osoby
+    i tych samych parametrów, w tym dat i wpisanych dawek. Sprawdź całą serię przed
+    operacją grupową. W razie niezgodności zachowaj wpisy obu osób do indywidualnej
+    oceny, bez automatycznego przypisywania lub usuwania. Po przeniesieniu notatki
+    na inną kartę otwarty edytor zachowuje szkic i zgłasza zmianę właściciela.
+    Wybór wersji do nadpisania jest dostępny wyłącznie w obrębie tej samej karty.
+    Ponowienie nie może nadpisać cudzej korekty ani przywrócić usuniętego terminu.
+    Nie zmieniaj reguł wyliczania
+    harmonogramu ani znaczenia danych klinicznych.
 
 ## 3. Reguły do brania pod uwagę
 
