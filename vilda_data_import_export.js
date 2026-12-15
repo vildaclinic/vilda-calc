@@ -2086,6 +2086,14 @@ const MAIN_SESSION_DOM_FIELDS=[
   ["bisphos.doseNumber",["bisphosDoseNumber"]],["zscore.resultsMode",["resultsModeToggle"]],
   ["bpDataToggle",["bpDataToggle"]]
 ];
+function sameFoodDraftVisit(visit,previous,writer){
+  if(sameIdentifiedVisit(visit,previous))return true;
+  // A first Save can assign the chart before the draft is written again.
+  // Its private binding must cover the exact still-anonymous draft UUID.
+  if(previous?.patientId!==null||previous.visitId!==visit.visitId||!sameIdentifiedVisit(visit,writer?.workingVisit))return false;
+  const original=JSON.parse(writer.payloadJSON).visit;
+  return original?.patientId===null&&original.visitId===previous.visitId;
+}
 function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope){
   if(!source)return;
   const incoming=JSON.parse(JSON.stringify(source)),own=(object,key)=>Object.prototype.hasOwnProperty.call(object,key);
@@ -2098,7 +2106,7 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   const patientId=target.visit?.patientId;
   if(!foods&&emptyFoodPlaceholder&&Gt_tozsamosc(target)&&patientId&&patientId===mainSessionPatientId()
     &&previousWriter?.scope.patientId===patientId&&draftAccountCurrent(previousWriter,scope,Z())
-    &&sameIdentifiedVisit(target.visit,source.visit)&&sameIdentifiedVisit(target.visit,previous?.visit)
+    &&sameIdentifiedVisit(target.visit,source.visit)&&sameFoodDraftVisit(target.visit,previous?.visit,previousWriter)
     &&![target,source,previous].some(record=>conflictsWithPatient(record,patientId))
     &&compatibleMainSessionIdentity(target,source,false)&&compatibleMainSessionIdentity(target,previous,false)
     &&!Le(previous.foods))incoming.foods=JSON.parse(JSON.stringify(previous.foods));

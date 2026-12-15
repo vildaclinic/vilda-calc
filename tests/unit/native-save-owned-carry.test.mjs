@@ -140,7 +140,7 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     expect(h.vault.savePatient).not.toHaveBeenCalled();
   });
 
-  it('keeps the first chart assignment over multiple saves before the next autosave', async () => {
+  function unboundVisit() {
     const h = environment(record(), { patientId: null, load: false });
     h.win.crypto = { randomUUID: () => otherVisit };
     loadBrowserScript('vilda_visit_context.js', h.win);
@@ -152,6 +152,27 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     h.setFields();
     expect(h.write()).toBe(true);
     expect(h.main().visit.patientId).toBeNull();
+    return h;
+  }
+
+  it.each(['same', 'switched-visit', 'switched-chart', 'switched-owner'])(
+    'reload after first Save can keep only its own pending food draft (%s)', async cause => {
+      const h = unboundVisit();
+      expect(await h.save()).toMatchObject({ saved: true, patientId: PID });
+      const draft = h.main(), saved = h.snapshots()[0];
+      expect(draft.visit).toMatchObject({ patientId: null, visitId: saved.visit.visitId });
+      draft.foods = [{ name: 'Fikcyjne jabłko', grams: 150 }];
+      if (cause === 'switched-visit') draft.visit.visitId = '00000000-0000-4000-8000-000000000001';
+      if (cause === 'switched-chart') draft.visit.patientId = otherPatient;
+      if (cause === 'switched-owner') h.changeAccount();
+      h.replaceMain(draft);
+      expect(h.api.applyLoadedData(clone(saved), h.options)).toBe(true);
+      expect(h.main().foods).toEqual(cause === 'same' ? draft.foods : saved.foods);
+      expect(h.snapshots()).toEqual([saved]);
+    });
+
+  it('keeps the first chart assignment over multiple saves before the next autosave', async () => {
+    const h = unboundVisit();
     for (const weight of [46, 47, 48]) {
       h.fields.get('weight').value = String(weight);
       expect(await h.save()).toMatchObject({ saved: true, patientId: PID });
