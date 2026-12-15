@@ -37,7 +37,8 @@ async function leaveAndReturn(page) {
   // Returning before activation finishes can put the old release back in use.
   await expect.poll(async () => {
     const active = await Promise.all(page.context().serviceWorkers().map(worker =>
-      worker.evaluate(() => !self.registration.waiting && self.registration.active?.state === 'activated')
+      worker.evaluate(() => !self.registration.installing && !self.registration.waiting
+        && self.registration.active?.state === 'activated')
         .catch(() => false))); // The retiring worker may already be gone.
     return active.includes(true);
   }, { timeout: 60_000 }).toBe(true);
@@ -149,8 +150,8 @@ test('published PR1 → accepted Gabinet → offline → accepted rollback keeps
     // Reopen both charts with a compatible reader, using the same profile.
     server.deployCurrent();
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration()).update());
-    await page.waitForFunction(async () => (await navigator.serviceWorker.getRegistration()).waiting?.state === 'installed',
-      null, {timeout: 180_000});
+    await expect.poll(() => page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistration()).waiting?.state), { timeout: 180_000 }).toBe('installed');
     await leaveAndReturn(page);
     const resumed = await expectMode(page, true);
     await resumed.waitForFunction(() => window.VildaAuthUI?.isBootReady());

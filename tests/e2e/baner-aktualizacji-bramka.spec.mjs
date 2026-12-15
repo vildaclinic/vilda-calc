@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { czekajNaOdtworzenieSesji, zaakceptujRegulamin, zalozKonto, zaszyfrowanyBlob } from '../support/atrapa-synchronizacji.mjs';
+import { atrapaSynchronizacji, czekajNaOdtworzenieSesji, zaakceptujRegulamin, zalozKonto, zaszyfrowanyBlob } from '../support/atrapa-synchronizacji.mjs';
 import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
 import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 
@@ -54,18 +54,21 @@ test('okno pierwszego pobrania („Gotowe”) wstrzymuje baner; po „Przejdź d
   test.setTimeout(150_000);
   await zaakceptujRegulamin(context);
   await szybkiSw(context);
-  // Pierwsze pobranie sprawdza wersję i skrót zaszyfrowanej kopii przez /v4/slots/…/snapshot.
-  const serwer = utworzAtrapeWorkera({ originy: [new URL(baseURL).origin] });
-  await podlaczAtrapeDoKontekstu(context, serwer);
+  // Sonda po założeniu konta oczekuje 404 dla urządzenia bez kopii.
+  await atrapaSynchronizacji(context, { slotNaSerwerze: false });
   await page.goto('/index.html', { waitUntil: 'load' });
   await zalozKonto(page);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vilda-probe-done-v1'))).toBe('1');
+  // Od tego miejsca potrzebna jest pełna atrapa. Pierwsze pobranie weryfikuje
+  // wersję i skrót zaszyfrowanej kopii przez /v4/slots/…/snapshot.
+  const serwer = utworzAtrapeWorkera({ originy: [new URL(baseURL).origin] });
   const blob = await zaszyfrowanyBlob(page, { pacjenci: 1, notatki: 0 });
   const konto = await page.evaluate(async () => {
     const { slotId, authToken } = await window.VildaVault.getSyncMaterial();
     return { slotId, token: authToken };
   });
   await serwer.zasiejSlot({ ...konto, blob });
+  await podlaczAtrapeDoKontekstu(context, serwer);
   await page.evaluate(() => sessionStorage.removeItem('vilda-probe-done-v1'));
   await page.reload({waitUntil: 'domcontentloaded'});
   await czekajNaOdtworzenieSesji(page);

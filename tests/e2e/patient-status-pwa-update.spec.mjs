@@ -18,7 +18,11 @@ test.setTimeout(180_000);
 async function settled(owner) {
   await owner.waitForFunction(() => window.VildaVault?.isUnlocked()
     && window.VildaAuthUI?.isBootReady?.()
-    && typeof window.collectUserData === 'function'
+    // Klirens uses the public module directly, without Start's global alias.
+    && (/\/kalkulator-klirens\.html$/u.test(location.pathname)
+      ? typeof window.VildaDataImportExport?.collectUserData === 'function'
+        && window.VildaSaveStatusIndicator?.isReadyForSharedReference?.() === true
+      : typeof window.collectUserData === 'function')
     && !document.documentElement.classList.contains('vilda-auth-locked'));
   await czekajNaOdtworzenieSesji(owner);
   await owner.waitForFunction(() => !window.__vildaPersistRestoring
