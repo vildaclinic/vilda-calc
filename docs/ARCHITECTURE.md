@@ -1032,6 +1032,14 @@ zakresu rejestracji przeglądarka aktywuje oczekującą wersję w zwykłym cyklu
 Ręczne F5 zachowuje odrębne daty wizyty i pomiaru. Szkic bez potwierdzenia treści
 starszej wersji wizyty pozostaje w formularzu do sprawdzenia bez wznowienia edycji.
 
+Jeśli użytkownik kliknął stary baner z otwartą kartą, wersja 1.1.772 mogła już
+przenieść datę pomiaru do pola daty wizyty w szkicu podczas opuszczania dokumentu.
+Przy odtwarzaniu Gabinet porównuje wtedy szkic z wczytaną kartą i zapisem tej samej
+wizyty. Po potwierdzeniu rozbieżności pokazuje obie daty. W starszej kopii roboczej
+brakuje informacji pozwalających odróżnić tę zmianę od świadomej korekty.
+Status pozostaje ostrzeżeniem do czasu sprawdzenia danych. Aplikacja nie poprawia
+dat w istniejących szkicach w tle.
+
 Sprawdzają to m.in. `pwa-update-patient.spec.mjs`, `patient-status-pwa-update.spec.mjs`,
 `visit-dates-reload.spec.mjs`, `baner-aktualizacji-bramka.spec.mjs` i `home-entry-rollout.spec.mjs`.
 

@@ -81,15 +81,44 @@
     d.addEventListener(event, showResumeNotice);
   }
 
-  async function resumeEncounter() {
+  // The old client's reload could copy the measurement day into the
+  // consultation date on exit. The draft carries no proof of who changed it.
+  // Show the discrepancy without modifying the draft or acknowledging a save.
+  async function checkRestoredDate(scope, form, valid) {
+    const {patientId} = scope, {visitId} = form.visit;
+    const day = w.VildaHomeVisitComparisonModel?.confirmedVisitDate;
+    const draft = day?.(form.visit), loaded = w.lastLoadedData?.visit;
+    if (!draft || form.visit.patientId !== patientId || form.user?.measuredAtISO !== draft ||
+        loaded?.patientId !== patientId || loaded.visitId !== visitId || !day(loaded) || day(loaded) === draft) return;
+    try {
+      const rows = await scope.vault.getPatientVisits(patientId);
+      const saved = rows.find(row => row.patientId === patientId && row.visitId === visitId);
+      const original = day(saved);
+      if (!original || original !== day(loaded) || saved.payload?.visit?.patientId !== patientId ||
+          saved.payload.visit.visitId !== visitId || saved.payload.user?.measuredAtISO !== draft) return;
+      const stillCurrent = () => valid() && !w.VildaUiIntents?.peek(resumeKind) &&
+        !w.sessionStorage.getItem(historicalFlag) && w.lastLoadedData?.visit === loaded &&
+        day(w.VildaDataImportExport.getRestoredVisitReference(patientId)?.visit) === draft;
+      if (!stillCurrent()) return;
+      const pl = date => date.split('-').reverse().join('.');
+      const message = 'Data wizyty w szkicu (' + pl(draft) + ') jest datą pomiaru. W karcie zapisano wizytę z ' +
+        pl(original) + '. Sprawdź datę przed zapisem.';
+      pendingResumeNotice = {valid: stillCurrent, message};
+      showResumeNotice();
+    } catch (_) { /* A missing record cannot confirm a date. Keep the existing unsaved status. */ }
+  }
+
+  async function resumeEncounter(event) {
     const intents = w.VildaUiIntents, raw = intents?.peek(resumeKind);
     const pid = selected(), scope = owner(pid);
-    if (working || loading || restoringIntent || !raw || !scope) return;
+    if (working || loading || restoringIntent || !scope) return;
+    if (!raw && event?.type !== 'vilda:initial-main-session-restore-settled') return;
     const reference = () => w.VildaDataImportExport?.getRestoredVisitReference?.(pid);
     const form = reference(), visitId = form?.visit?.visitId;
     if (!visitId) return;
     const valid = () => !working && !loading && current(scope) && selected() === pid &&
       reference()?.visit?.visitId === visitId;
+    if (!raw) return checkRestoredDate(scope, form, valid);
     restoringIntent = scope;
     try {
       const ticket = await intents.open(resumeKind, raw, valid);

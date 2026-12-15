@@ -10,7 +10,7 @@ const edit = { patientId: 'A', mode: 'edit', visitId: 'visit-1', snapshotId: 'sn
 const draft = { ...edit, mode: 'new', visitId: 'draft', snapshotId: null, revision: null };
 
 async function resume(value, { rows = [original], profile = 'ready', selected = 'A', formVisit = value.visitId,
-  afterRead, proReady = true, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
+  afterRead, proReady = true, reviewDate = false, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
   const listeners = new Map();
   const document = { addEventListener: (name, listener) => listeners.set(name, listener), dispatchEvent() {} };
   const session = new Map([['vildaCurrentPatientId', selected]]);
@@ -31,15 +31,21 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
         return rows;
       },
       getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile } }) },
-    VildaUiIntents: { peek: () => 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
+    VildaUiIntents: { peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
     VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { pokaz: notice },
     VildaDataImportExport: { getRestoredVisitReference: () => form },
     VildaDobAge: { refresh() { refreshedAges.push(win.VildaHomeEncounter.state(selected).visitId); } },
     VildaVisitContext: { capture: () => visit }, VildaHomeVisitComparisonModel: {
       measurementDate: () => null, clinicalDate: () => visit.clinicalDateISO } };
+  if (reviewDate) {
+    win.lastLoadedData = { visit: { ...visit, clinicalDateISO: '2026-12-01' } };
+    form.user.measuredAtISO = visit.clinicalDateISO;
+    win.VildaHomeVisitComparisonModel.confirmedVisitDate = row => row?.clinicalDateISO;
+  }
   win.window = win;
   new Function('window', 'document', encounter)(win, document);
   await listeners.get('vilda:main-session-restored')();
+  if (reviewDate) await listeners.get('vilda:initial-main-session-restore-settled')({ type: 'vilda:initial-main-session-restore-settled' });
   return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
     form, notice, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
     revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
@@ -155,5 +161,33 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     const target = { ...original, visitId: 'draft', snapshotId: 'draft-snapshot', rev: 1,
       payload: { visit: { patientId: 'A', visitId: 'draft' } } };
     expect((await resume(provisional, { rows: [original, target] })).sourceVersion()).toBeNull();
+  });
+});
+
+describe('Rozbieżność dat po przeładowaniu przez stary baner', () => {
+  const saved = { ...original, clinicalDateISO: '2026-12-01',
+    payload: { ...original.payload, user: { measuredAtISO: '2026-11-29' } } };
+
+  it('podaje obie potwierdzone daty, zachowuje szkic i nie wznawia edycji', async () => {
+    const result = await resume(edit, { rows: [saved], reviewDate: true, proReady: false });
+    expect(result.notice).not.toHaveBeenCalled();
+    result.enablePro();
+    result.enablePro();
+    expect(result.notice).toHaveBeenCalledOnce();
+    expect(result.notice.mock.calls[0][0]).toMatch(/29\.11\.2026.*01\.12\.2026.*Sprawdź datę/);
+    expect(result.state.mode).toBe('browse');
+    expect(result.canSave).toBe(false);
+    expect(result.form.visit.clinicalDateISO).toBe('2026-11-29');
+    expect(result.discardExact).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    { afterRead: 'account' }, { afterRead: 'patient' }, { formVisit: 'other' },
+    { rows: [{ ...saved, patientId: 'B' }] }, { rows: [{ ...saved, clinicalDateISO: '2026-11-29' }] },
+    { rows: [{ ...saved, payload: { ...saved.payload, user: { measuredAtISO: '2026-11-28' } } }] },
+  ])('pomija niepotwierdzoną rozbieżność, przypadek %#', async options => {
+    const result = await resume(edit, { reviewDate: true, rows: [saved], ...options });
+    expect(result.notice).not.toHaveBeenCalled();
+    expect(result.form.visit.clinicalDateISO).toBe('2026-11-29');
   });
 });
