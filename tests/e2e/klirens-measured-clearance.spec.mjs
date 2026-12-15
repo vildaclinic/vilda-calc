@@ -1,3 +1,4 @@
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -434,22 +435,19 @@ test('cl24: zapis, historia i eksporty zachowują jeden wynik, źródło normy, 
   await expectResult(page);
   const before = await inputs(page);
   const snapshot = await reference(page);
-  const saved = await page.evaluate(async () => {
+  const saved = await withKlirensPatient(page, 'synthetic-cl24-only', () => page.evaluate(async () => {
     const api = window.ClcrVisitSave;
     const points = api.collectActiveDatapoints(document, { formulaId: 'cl24' });
     const notes = [];
     const original = window.VildaVault;
-    const originalPatientId = api.resolveCurrentPatientId();
-    // The clinical writer now requires an existing selected fictional card.
     window.VildaVault = { isUnlocked: () => true,
       getPatient: async patientId => patientId === 'synthetic-cl24-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu Klirensu' } } : null, savePatientNote: async note => { notes.push(JSON.parse(JSON.stringify(note))); } };
-    api._setPatientId('synthetic-cl24-only');
     try {
       const outcome = await api.saveActiveResultToCard({ patientId: 'synthetic-cl24-only', clinicalDateISO: '2026-10-23', root: document, formulaId: 'cl24' });
       window.__cl24SavedNotes = JSON.parse(JSON.stringify(notes));
       return { outcome, points, notes, series: api.buildSeriesFromNotes(notes, { formulaId: 'cl24' }) };
-    } finally { window.VildaVault = original; api._setPatientId(originalPatientId); }
-  });
+    } finally { window.VildaVault = original; }
+  }));
   expect(saved.outcome).toMatchObject({ ok: true, saved: 1, total: 1 });
   expect(saved.points).toHaveLength(1);
   expect(saved.points[0]).toMatchObject({ sourceFormulaId: 'cl24', valueNum: 100, unit: 'mL/min', outOfRange: false });

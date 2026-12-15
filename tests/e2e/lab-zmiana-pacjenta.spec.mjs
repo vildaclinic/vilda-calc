@@ -20,7 +20,7 @@ async function panel(page, route) {
   return frame;
 }
 
-test('Jednostki lab. zachowują TSH w tej samej karcie i zamykają formularz przypięcia po wyborze innego pacjenta', async ({ page }) => {
+test('Gabinet chroni TSH i otwarty formularz do czasu rozstrzygnięcia wyników poprzedniego pacjenta', async ({ page }) => {
   const { frame, ids } = await prepareGabinet(page);
   await choosePatient(frame, 'Antoni');
   await panel(page, 'start');
@@ -41,6 +41,26 @@ test('Jednostki lab. zachowują TSH w tej samej karcie i zamykają formularz prz
   await lab.locator('#labPinResultBtn').click();
   await expect(lab.locator('#labPinOverlay')).toContainText('Antoni');
   await lab.locator('#labPinComment').fill('Fikcyjny komentarz A');
+  await panel(page, 'start');
+  const office = frame.locator('#vhomeGabinetStart');
+  await office.locator('[data-entry="office"]').click();
+  await office.getByRole('searchbox').fill('Beata');
+  await office.locator('#vgs-results').getByRole('button', {name:/Beata/}).click();
+  await expect.poll(async () => [
+    ...await frame.locator('.vilda-dymek').allTextContents(),
+    ...await page.locator('.vilda-dymek').allTextContents(),
+  ].join(' ')).toContain('Jednostkach lab.');
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+  await panel(page, 'lab');
+  await expect(lab.locator('#labPinComment')).toHaveValue('Fikcyjny komentarz A');
+  await lab.locator('#labPinCancel').click();
+  await lab.locator('#labValue').fill('');
+  await lab.locator('#labModePackage').click();
+  await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('5,12');
+  await expect(lab.locator('#labPkgComment')).toHaveValue('Pakiet Antoniego');
+  await expect(lab.locator('#labPkgSave')).toBeEnabled();
+  await lab.locator('#labPkgClear').click();
+  await lab.locator('#labModeSingle').click();
   await panel(page, 'start');
   await choosePatient(frame, 'Beata');
   await panel(page, 'start');
@@ -66,6 +86,83 @@ test('Jednostki lab. zachowują TSH w tej samej karcie i zamykają formularz prz
   expect(await wynikiBadan(next, ids.b)).toMatchObject([
     { patientId: ids.b, labResult: { testKey: 'tsh', valueNum: 2.71 } },
   ]);
+});
+
+test('Po powrocie do Lab można zapisać ten sam wynik, a zmiana strony czeka na zakończenie pakietu', async ({page}) => {
+  const {frame, ids} = await prepareGabinet(page);
+  await choosePatient(frame, 'Antoni');
+  await panel(page, 'start');
+  const lab = await panel(page, 'lab');
+  await wybierzBadanie(lab, 'tsh', 'TSH');
+  await lab.locator('#labValue').fill('6,13');
+  await lab.locator('#labPinResultBtn').click();
+  await lab.locator('#labPinComment').fill('Fikcyjny pomiar');
+  await panel(page, 'start');
+  await panel(page, 'lab');
+  await lab.locator('#labPinSave').click();
+  await expect(lab.locator('#labPinOverlay')).toHaveCount(0);
+  expect(await wynikiBadan(lab, ids.a)).toMatchObject([{patientId:ids.a, labResult:{testKey:'tsh', valueNum:6.13}}]);
+
+  await lab.locator('#labModePackage').click();
+  await lab.locator('#labPkgValue-tsh').fill('3,21');
+  await lab.locator('#labPkgValue-ft4').fill('1,13');
+  await panel(page, 'notatki');
+  await panel(page, 'lab');
+  await expect(lab.locator('#labPkgSave')).toBeEnabled();
+  await lab.evaluate(() => {
+    const save = window.VildaVault.savePatientNoteOnce.bind(window.VildaVault);
+    window.VildaVault.savePatientNoteOnce = async (...args) => {
+      const result = await save(...args);
+      if (!window.releaseFirstResult) await new Promise(resolve => { window.releaseFirstResult = resolve; });
+      return result;
+    };
+  });
+  await lab.locator('#labPkgSave').click();
+  await lab.waitForFunction(() => !!window.releaseFirstResult);
+  await expect(lab.locator('#labModeSingle')).toBeDisabled();
+  await lab.locator('#labModePackage').press('Home');
+  await expect(lab.locator('#labModePackage')).toHaveAttribute('aria-selected', 'true');
+  await (await visibleChromeMenu(page)).locator('a[href="index.html"]').click();
+  expect(await page.evaluate(() => window.VildaShell.getCurrentRoute())).toBe('lab');
+  expect(await wynikiBadan(lab, ids.a)).toHaveLength(2);
+  await lab.evaluate(() => window.releaseFirstResult());
+  await expect(lab.locator('#labPkgDone')).toBeVisible();
+  await expect(lab.locator('#labModeSingle')).toBeEnabled();
+  expect((await wynikiBadan(lab, ids.a)).map(row => row.labResult.testKey).sort()).toEqual(['ft4','tsh','tsh']);
+  expect(await wynikiBadan(lab, ids.b)).toEqual([]);
+  await panel(page, 'start');
+});
+
+test('ponowienie Tarczycy po utracie potwierdzenia nie powiela zapisanego TSH', async ({page}) => {
+  const {frame, ids} = await prepareGabinet(page);
+  await choosePatient(frame, 'Antoni');
+  await panel(page, 'start');
+  const lab = await panel(page, 'lab');
+  await lab.locator('#labModePackage').click();
+  await lab.locator('#labPkgValue-tsh').fill('6,8');
+  await lab.locator('#labPkgValue-ft3').fill('6');
+  await lab.locator('#labPkgValue-ft4').fill('14');
+  await lab.evaluate(() => {
+    const vault = window.VildaVault;
+    const save = vault.savePatientNoteOnce;
+    vault.savePatientNoteOnce = async (...args) => {
+      await save.apply(vault, args);
+      vault.savePatientNoteOnce = save;
+      throw new Error('Fikcyjna utrata potwierdzenia');
+    };
+  });
+  await lab.locator('#labPkgSave').click();
+  await expect(lab.locator('#labPkgError')).toContainText('Fikcyjna utrata potwierdzenia');
+  const first = await wynikiBadan(lab, ids.a);
+  expect(first).toMatchObject([{patientId:ids.a, labResult:{testKey:'tsh',valueNum:6.8}}]);
+  await panel(page, 'notatki');
+  await panel(page, 'lab');
+  await lab.locator('#labPkgSave').click();
+  await expect(lab.locator('#labPkgDone')).toBeVisible();
+  const after = await wynikiBadan(lab, ids.a);
+  expect(after.filter(note => note.labResult.testKey === 'tsh')).toEqual(first);
+  expect(after.map(note => note.labResult.testKey).sort()).toEqual(['ft3','ft4','tsh']);
+  expect(await wynikiBadan(lab, ids.b)).toEqual([]);
 });
 
 test('Zmiana identyfikatora przy tych samych danych opisowych czyści pomiar każdego badania i jego atrybuty', async ({ page }) => {

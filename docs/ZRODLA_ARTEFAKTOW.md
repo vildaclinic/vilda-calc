@@ -5941,3 +5941,18 @@ i `current` sprawdzają, czy podsumowanie dotyczy nadal tej samej osoby i wizyty
 Po `npm run podbij-wersje` odtwórz warstwę Karty poleceniem
 `node tools/clinical-audit-auth-delta.mjs --write` i sprawdź pakiet wizyt
 poleceniem `node tools/build-visit-ui-precache.mjs`.
+
+## Powrót do Jednostek lab. i zapis Klirensu (2026-12-15)
+
+Źródłem są publikowane pliki. W `vilda_shell.js` funkcje `Sm_captureLabReturn` i
+`Sm_readyDocumentationBinding` weryfikują powrót. Korzysta z nich `captureLabVisit`
+w `lab_pin_result.js`. Stan zapisu obu zakładek udostępnia `vilda_lab_packages.js`.
+Przed zmianą osoby lub wizyty sprawdzają go `vilda_home_gabinet.js`,
+`vilda_home_encounter.js` i `vilda_unsaved_guard.js`.
+W `clcr_ui_workflow.js` zapis chronią `patientOwnsCalculation` i `runSaveOperation`.
+W `vilda_persistence_adapter.js` funkcje `Ke` i `Je` obsługują znacznik właściciela
+w istniejącej kopii `vildaClcrSessionV1`. Przy wczytaniu w `vilda_data_import_export.js`
+wywołanie `write-clcr-session` przekazuje cel zaakceptowanego wczytania, a
+`get-persistence-clcr-reset` pobiera nazwy pól do wyczyszczenia.
+Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.

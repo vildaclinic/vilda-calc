@@ -114,7 +114,7 @@ test('Szybka ścieżka przy wolnym odtwarzaniu sesji pozwala zapisać Tarczycę 
   await expectPackageForVisit(page, frame, patientId, visit, visits);
 });
 
-test('powrót z Notatnika odświeża uprawnienie tylko dla pustego pakietu', async ({ page }) => {
+test('powrót z Notatnika zachowuje komentarz wyłącznie w tej samej wersji wizyty', async ({ page }) => {
   const { frame, receipt, patientId, visit, visits } = await saveRapidPatient(page);
   await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
@@ -124,18 +124,46 @@ test('powrót z Notatnika odświeża uprawnienie tylko dla pustego pakietu', asy
     await page.evaluate(() => window.VildaShell.navigate('lab'));
     await expect(lab.locator('#labPkgValue-tsh')).toBeVisible();
   };
-  // Nawet sam komentarz należy do pierwotnego formularza. Kolejne wejście
-  // w panel ma nowe uprawnienie, mimo że identyfikator pacjenta jest ten sam.
   await lab.locator('#labPkgComment').fill('Komentarz z pierwszego wejścia');
   await returnToLab();
   await lab.locator('#labPkgValue-tsh').fill('3,61');
+  await expect(lab.locator('#labPkgSave')).toBeEnabled();
+  await expect(lab.locator('#labPkgComment')).toHaveValue('Komentarz z pierwszego wejścia');
+  await returnToLab();
+  await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('3,61');
+  await expectPackageForVisit(page, frame, patientId, visit, visits);
+  const notes = await frame.evaluate(id => window.VildaVault.listPatientNotesForPatient(id), patientId);
+  expect(notes.filter(n => n.labResult && n.body.includes('Komentarz z pierwszego wejścia'))).toHaveLength(3);
+});
+
+test('po korekcie wizyty pakiet wymaga ponownego sprawdzenia nawet dla tego samego pacjenta', async ({page}) => {
+  const {frame, receipt, patientId, visit, visits} = await saveRapidPatient(page);
+  await receipt.getByRole('button', {name:'Dodaj wyniki badań', exact:true}).click();
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await lab.locator('#labPkgComment').fill('Wpis sprzed korekty');
+  await lab.locator('#labPkgValue-tsh').fill('3,61');
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await frame.locator('#height').fill('109');
+  await frame.locator('#height').blur();
+  await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
+  await page.locator('#saveDataBtnSidebar').click();
+  await expect.poll(async () => (await visits())[0].rev).toBe(visit.rev + 1);
+  await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
+  const [corrected] = await visits();
+  expect(corrected.visitId).toBe(visit.visitId);
+  await page.evaluate(() => window.VildaShell.navigate('lab'));
+  await expect(lab.locator('#labPkgComment')).toHaveValue('Wpis sprzed korekty');
+  await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('3,61');
   await expect(lab.locator('#labPkgSave')).toBeDisabled();
   await expect(lab.locator('.lab-pkg-save-sub')).toContainText('Kontekst wizyty się zmienił');
+  expect(await lab.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).filter(n => n.labResult), patientId)).toEqual([]);
   await lab.locator('#labPkgClear').click();
   await expect(lab.locator('#labPkgComment')).toHaveValue('');
   await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('');
-  await returnToLab();
-  await expectPackageForVisit(page, frame, patientId, visit, visits);
+  await page.evaluate(() => window.VildaShell.navigate('notatki'));
+  await expect(page.locator('iframe[title="Notatnik"]')).toBeVisible();
+  await page.evaluate(() => window.VildaShell.navigate('lab'));
+  await expectPackageForVisit(page, frame, patientId, corrected, visits);
 });
 
 test('pokwitowanie Szybkiej ścieżki na telefonie: „Jednostki lab.” w menu działa jak „Dodaj wyniki badań”', async ({ page }) => {

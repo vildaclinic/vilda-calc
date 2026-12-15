@@ -34,6 +34,7 @@ async function setupPatientWithEgfrVisit(page) {
     await V.unlockUser(u.userId, 'Haslo-Testowe-123');
     const s = await V.savePatient({ name: 'Faza6 Pacjent', age: 54, sex: 'M' });
     const patientId = s.patientId || s.id || (s.patient && s.patient.patientId);
+    sessionStorage.setItem('vildaCurrentPatientId', patientId);
     document.dispatchEvent(
       new CustomEvent('vilda:patient-loaded', { detail: { patientId } }),
     );

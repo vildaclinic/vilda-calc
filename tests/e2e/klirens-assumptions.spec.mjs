@@ -1,3 +1,4 @@
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -361,7 +362,7 @@ test('historia i raport AI opisują założenia, zachowując nieznane fakty oraz
   expect(contextText).toBe(cysAssumptions);
   expect(contextText).not.toMatch(/podejrzenie AKI:\s*nie|kreatynina stabilna/i);
 
-  const saved = await page.evaluate(async () => {
+  const saved = await withKlirensPatient(page, 'synthetic-assumptions-only', () => page.evaluate(async () => {
     const api = window.ClcrVisitSave;
     const datapoints = api.collectActiveDatapoints(document, { formulaId: 'ckid_u25_cys' });
     const previous = {
@@ -374,9 +375,7 @@ test('historia i raport AI opisują założenia, zachowując nieznane fakty oraz
     const notes = [previous];
     const originalVault = window.VildaVault;
     // Adapter wyłącznie w pamięci tej strony. Nie wywołujemy create/unlock/read
-    // prawdziwego sejfu ani nie zapisujemy nic do persistence.
-    const originalPatientId = api.resolveCurrentPatientId();
-    // The clinical writer now requires an existing selected fictional card.
+    // prawdziwego sejfu ani nie zapisujemy do niego wyników.
     window.VildaVault = {
       isUnlocked: () => true,
       getPatient: async patientId => patientId === 'synthetic-assumptions-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu Klirensu' } } : null,
@@ -386,7 +385,6 @@ test('historia i raport AI opisują założenia, zachowując nieznane fakty oraz
         return copy;
       },
     };
-    api._setPatientId('synthetic-assumptions-only');
     try {
       const outcome = await api.saveActiveResultToCard({
         patientId: 'synthetic-assumptions-only', clinicalDateISO: '2026-10-22',
@@ -397,9 +395,9 @@ test('historia i raport AI opisują założenia, zachowując nieznane fakty oraz
         series: api.buildSeriesFromNotes(notes, { formulaId: 'ckid_u25_cys' }),
       };
     } finally {
-      window.VildaVault = originalVault; api._setPatientId(originalPatientId);
+      window.VildaVault = originalVault;
     }
-  });
+  }));
   expect(saved.outcome).toMatchObject({ ok: true, saved: 1, total: 1 });
   expect(saved.datapoints).toHaveLength(1);
   expect(saved.datapoints[0]).toMatchObject({

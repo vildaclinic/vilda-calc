@@ -1158,7 +1158,7 @@
     return true;
   }
   async function enterRapid() {
-    if (!account || selecting || !detach(false)) return false;
+    if (!account || selecting || w.parent?.VildaShell?.canReplaceLabOwner?.() === false || !detach(false)) return false;
     const session = w.VildaVault.captureSyncOperationSession(), generation = ++sequence;
     const allowed = () => generation === sequence && account === access() && screen === 'start' &&
       (!w.frameElement?.classList.contains('app-pane') || w.parent.VildaShell?.getCurrentRoute() === 'start');
@@ -1176,7 +1176,7 @@
     if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
     if (!allowed()) return false;
     w.VildaVault.assertSyncOperationSession(session);
-    return allowed() && resetRapidForm(session);
+    return allowed() && w.parent?.VildaShell?.canReplaceLabOwner?.() !== false && resetRapidForm(session);
   }
   // An unreadable birth date is never dropped silently: the age beside it
   // would otherwise be saved as if the clinician had typed it.

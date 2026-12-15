@@ -125,6 +125,29 @@ test('Dokumenty po F5 blokują niezgodny szkic A i po wczytaniu wizyty B kopiuj�
   expect(await records(start)).toEqual(before);
 });
 
+test('po F5 z niezgodnym szkicem A nie można dopisać wyników do B w Lab i Klirensie', async ({page}) => {
+  const {start, ids, records, before, preserved} = await reloadAfterInterruptedSwitch(page);
+  const results = owner => owner.evaluate(async ids => Promise.all([ids.a, ids.b].map(async id =>
+    (await window.VildaVault.listPatientNotesForPatient(id)).filter(note => note.labResult))), ids);
+  const initial = await results(start);
+  await page.evaluate(() => window.VildaShell.navigate('lab'));
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await lab.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  expect(await lab.evaluate(id => window.VildaLabVisitBinding.capture(id).isReady(), ids.b)).toBe(false);
+  await page.evaluate(() => window.VildaShell.navigate('klirens'));
+  const renal = await shellFrame(page, 'Kalkulator klirensu');
+  await renal.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  const attempt = await renal.evaluate(async id => {
+    await window.VildaDataImportExport.whenInitialMainSessionRestoreSettled();
+    const api = window.ClcrVisitSave;
+    return api.saveActiveResultToCard({patientId:id, clinicalDateISO:'2026-10-26', datapoints:[api.mapDatapoint('egfr', 95)]});
+  }, ids.b);
+  expect(attempt).toMatchObject({ok:false, saved:0});
+  expect(await draft(renal)).toEqual(preserved);
+  expect(await results(renal)).toEqual(initial);
+  expect(await records(renal)).toEqual(before);
+});
+
 test('odmowa zapisu zatrzymuje przejście do DocPro, po ponowieniu przechodzi bieżący pomiar', async ({ page }) => {
   const { frame, ids, before, records, menu } = await begin(page);
   await refuseDraft(frame);

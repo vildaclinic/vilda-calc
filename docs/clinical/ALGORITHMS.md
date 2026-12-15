@@ -38637,6 +38637,31 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   oraz ponowienie przejścia po zmianie masy. Sprawdzają obie historie w sejfie. Zasady obliczeń,
   wyniki dla tych samych danych i interpretacje kliniczne pozostają bez zmian.
 
+### Powrót do wyników w Jednostkach lab. i Klirensie (15.12.2026)
+
+- Powłoka pozwala zostawić rozpoczęte badania w tle. Zmiana pacjenta, otwarcie lub zakończenie
+  wizyty i zmiany w Koszu wizyt czekają na rozstrzygnięcie wpisów. Podczas zapisu wyników
+  użytkownik pozostaje w Jednostkach lab. do zakończenia operacji.
+- Przy powrocie do tej samej ramki pojedynczy wynik i pakiet zachowują pierwszy wybór.
+  Potwierdzenie obejmuje sesje konta, kartotekę, dokumenty, identyfikator, datę, tryb,
+  chwilę otwarcia i wersję wizyty. Powrót nie wznawia rozpoczętego zapisu. Niepewnego
+  powiązania z wizytą nie wolno zamienić we wpis ogólny. Szkic sprzeczny z kartą po F5
+  blokuje zapis. Pierwsze zapisanie wyniku nadal może utrwalić szkic otwartej wizyty.
+- Przykład na danych fikcyjnych. Szybka ścieżka → Tarczyca → Notatnik → Tarczyca.
+  TSH 6,8, FT3 6 i FT4 14 trafiają do jednej pierwotnej wizyty. Ponowienie w tym samym
+  formularzu po utracie potwierdzenia TSH zachowuje identyfikator i pierwszą chwilę
+  odczytu normy. W bazie pozostają trzy wyniki. Zmiana wersji wizyty podczas nieobecności
+  wymaga sprawdzenia danych i otwarcia świeżego formularza.
+- Klirens sprawdza właściciela formularza, sesję, dane wczytania i rzeczywisty rekord.
+  Przed zatwierdzeniem pierwszej części pomiaru ponawia kontrolę. Pozostałe serie jednego
+  zlecenia zachowują tego samego odbiorcę, wskazanego przy pierwszym zapisie.
+  Robocza kopia Klirensu zapisana przy wybranej osobie zawiera jej identyfikator.
+  Przy odczycie starszej kopii bez znacznika aplikacja odrzuca ją w razie sprzeczności
+  ze szkicem głównym. Znacznik pozostaje lokalny w sesji karty przeglądarki.
+- Nie zmieniono wzorów, jednostek, progów, interpretacji, dat badania ani wyników
+  dla tych samych danych. Testy obejmują zmianę pacjenta, utratę potwierdzenia,
+  powrót z Notatnika, korektę wizyty, opóźniony start sesji i przerwany zapis przed F5.
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.

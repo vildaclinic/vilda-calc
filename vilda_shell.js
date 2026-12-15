@@ -1031,6 +1031,24 @@ function Sm_labClearState(){
   if(!entry?.wasActive)return "ready";
   return Gp_w("lab")?.VildaLabClearState?.read()||"busy";
 }
+// Tylko rzeczywisty zapis musi zatrzymać nawigację. Szkic i otwarty
+// formularz przypięcia wolno zostawić w tle, ale nie porzucić przy zmianie karty.
+function Sm_leaveLab(){
+  if(c!=="lab")return true;
+  try{if(!Gp_w("lab")?.VildaLabClearState?.isSaving?.())return true}
+  catch{Sn_homeNotice("Nie można sprawdzić zapisu wyników w Jednostkach lab.");return false}
+  Sn_homeNotice("Trwa zapisywanie wyników. Poczekaj na zakończenie zapisu.");
+  return false;
+}
+function Sm_canReplaceLabOwner(){
+  let state;
+  try{state=Sm_labClearState()}catch{state="busy"}
+  if(state==="ready")return true;
+  Sn_homeNotice(state==="pending"
+    ?"W Jednostkach lab. są niezapisane wyniki. Zapisz je lub wyczyść pola badania."
+    :"Dokończ pracę w Jednostkach lab. przed zmianą pacjenta lub wizyty.");
+  return false;
+}
 function Sm_onTiles(win){
   const screen=win?.document.querySelector("[data-vhome-screen]")?.dataset.vhomeScreen;
   return screen==="start"||screen==="office";
@@ -1169,6 +1187,33 @@ function Sm_pendingLabBinding(win,patientId,raw){
     }
   });
 }
+// Ten odczyt nie uprawnia do zapisu. Pozwala jedynie poprosić o nowe
+// uprawnienie po powrocie do tego samego dokumentu i tej samej wizyty.
+// Nie wznawiamy rozpoczętego zapisu ani odtwarzania wizyty po F5.
+function Sm_captureLabReturn(win,patientId){
+  if(c!=="lab"||!patientId||Ss_patientId()!==patientId)return null;
+  const source=Sw_source(win),entry=l.start,home=Gp_w("start"),encounter=home?.VildaHomeEncounter;
+  const account=Sp_account(a),doctor=Sp_account(home),operator=Sp_account(win);
+  if(!source||!entry?.loaded||entry.stale||!encounter?.state||!account||
+    account.userId!==doctor?.userId||account.userId!==operator?.userId)return null;
+  const doc=home.document,token=Sc_token(),visit=encounter.state(patientId);
+  if(!visit||visit.busy||visit.requiresLatest)return null;
+  return function(){
+    try{
+      const current=Sw_source(win);
+      if(!current||current.entry!==source.entry||current.doc!==source.doc||
+        current.generation!==source.generation||current.epoch===source.epoch||
+        l.start!==entry||!entry.loaded||entry.stale||Gp_w("start")!==home||
+        doc!==home.document||home.VildaHomeEncounter!==encounter||Gp5_obcy(home)||Gp5_obcy(win)||
+        !Sp_sameAccount(a,account)||!Sp_sameAccount(home,doctor)||!Sp_sameAccount(win,operator)||
+        token!==Sc_token()||Ss_patientId()!==patientId)return false;
+      const next=encounter.state(patientId);
+      return !next.busy&&!next.requiresLatest&&next.visitId===visit.visitId&&
+        next.mode===visit.mode&&next.date===visit.date&&next.openedAtISO===visit.openedAtISO&&
+        next.snapshotId===visit.snapshotId&&next.revision===visit.revision;
+    }catch{return false}
+  };
+}
 function Sm_captureDocumentationBinding(win,patientId){
   var ready=Sm_readyDocumentationBinding(win,patientId,null);
   if(ready?.visitContext||c!=="lab"||!patientId||patientId!==Ss_patientId()||
@@ -1176,12 +1221,24 @@ function Sm_captureDocumentationBinding(win,patientId){
   var raw=a.VildaUiIntents?.peek("open-encounter");
   return raw?Sm_pendingLabBinding(win,patientId,raw):ready;
 }
+function Sm_labOwnerMatches(home,patientId){
+  try{
+    const api=home?.VildaDataImportExport;
+    if(api?.getSaveReadiness){
+      const state=api.getSaveReadiness();
+      if(!state||["main-session-owner-conflict","accepted-load-pending","readiness-unavailable","clear-in-progress"].includes(state.reason))return false;
+    }
+    const draft=a.VildaPersistence?.readMainSession?.();
+    return (!draft?.patientId||draft.patientId===patientId)&&(!draft?.visit?.patientId||draft.visit.patientId===patientId);
+  }catch{return false}
+}
 function Sm_readyDocumentationBinding(win,patientId,resumeTicket){
   if(a.__VILDA_HOME_GABINET_PREVIEW__!==true||!patientId||patientId!==Ss_patientId()
     ||!["start","docpro","lab"].includes(c))return null;
   try{
     var source=Sw_capture(win),entry=l.start,frame=entry?.frame,home=frame?.contentWindow,gabinet=home?.VildaHomeGabinet;
     if(!source)return Sm_blockedDocumentation;
+    if(c==="lab"&&!Sm_labOwnerMatches(home,patientId))return Sm_blockedDocumentation;
     if(!entry)return null; // No Start pane has been opened in this shell.
     if(!entry.loaded||entry.stale||!gabinet?.captureDocumentationBinding)return Sm_blockedDocumentation;
     var hostOwner=Sp_account(a),sourceOwner=Sp_account(win),homeOwner=Sp_account(home);
@@ -1191,7 +1248,8 @@ function Sm_readyDocumentationBinding(win,patientId,resumeTicket){
       return !!(Sw_current(source,win)&&entry===l.start&&entry.loaded&&!entry.stale&&
         frame.isConnected&&frame.contentWindow===home&&frame.contentDocument===startDoc&&
         home.VildaHomeGabinet===gabinet&&!Gp5_obcy(home)&&!Gp5_obcy(win)&&Ss_patientId()===patientId&&
-        Sp_sameAccount(a,hostOwner)&&Sp_sameAccount(home,homeOwner)&&Sp_sameAccount(win,sourceOwner));
+        Sp_sameAccount(a,hostOwner)&&Sp_sameAccount(home,homeOwner)&&Sp_sameAccount(win,sourceOwner)&&
+        (c!=="lab"||Sm_labOwnerMatches(home,patientId)));
     }
     var encounter=home.VildaHomeEncounter;
     if(c==="lab"&&encounter?.state?.(patientId).requiresLatest)return Sm_blockedDocumentation;
@@ -1201,7 +1259,16 @@ function Sm_readyDocumentationBinding(win,patientId,resumeTicket){
       // its hidden overview. Only the foreground lab form submits the result.
       return encounter.captureDocumentationBinding(patientId,{isCurrent,lab:true});
     }
-    return gabinet.captureDocumentationBinding(patientId,{isCurrent,lab:c==="lab",sourceWindow:c==="docpro"?win:null});
+    const opened=gabinet.captureDocumentationBinding(patientId,{isCurrent,lab:c==="lab",sourceWindow:c==="docpro"?win:null});
+    // A parked encounter is still the target after a detour through Start.
+    // A blocked or pending binding cannot be downgraded to a general result.
+    if(c==="lab"&&opened===null){
+      const state=encounter?.state?.(patientId);
+      if(state?.busy)return Sm_blockedDocumentation;
+      if(state?.mode==="new"||state?.mode==="edit")return encounter.canSave(patientId)
+        ?encounter.captureDocumentationBinding(patientId,{isCurrent,lab:true}):Sm_blockedDocumentation;
+    }
+    return opened;
   }catch{return Sm_blockedDocumentation}
 }
 // Shell-hosted patient dialogs write through the active Start document.
@@ -1705,6 +1772,7 @@ function Sn_releaseAuthHistory(win,options){
 // The other clinical panes rehydrate the shared main form when activated.
 var Sp_rapidPaint=null;
 function Sn_leaveRapid(route){
+  if(route!==c&&!Sm_leaveLab())return false;
   Sp_rapidPaint=null;
   const clinical = a.VildaHomeLegacyClinical;
   if(clinical?.blocked(route,Gp_w(c))){
@@ -1948,6 +2016,7 @@ function Sn_visitSwitch(id,intent,request){
   }catch{return Promise.resolve(null)}
 }
 function Sn_homePatient(kind,id,options,ownSaveCurrent){
+  if(!Sm_leaveLab())return Promise.resolve(false);
   options=options||{};
   if(!Sn_hasHomeNavigation()||kind!=="list"&&(typeof id!=="string"||!id))return Promise.resolve(false);
   var sourceRoute=c,source=Gp_w(c),owner=Sp_account(a),writer=source&&Sw_capture(source);
@@ -2204,4 +2273,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

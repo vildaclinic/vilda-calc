@@ -1,3 +1,4 @@
+import { withKlirensPatient } from './klirens-synthetic-patient.mjs';
 import { expect } from '@playwright/test';
 import { prepareBrowser } from './klirens-patient-record.mjs';
 
@@ -83,19 +84,17 @@ export async function expectBlocked(page) {
 }
 
 export async function captureSave(page, date = '2026-10-25') {
-  return page.evaluate(async clinicalDateISO => {
+  return withKlirensPatient(page, 'fictional-ph-e2e-only', () => page.evaluate(async clinicalDateISO => {
     const api = window.ClcrVisitSave, originalVault = window.VildaVault, notes = [];
     const points = api.collectActiveDatapoints(document, { formulaId: 'pH_spot' });
-    const originalPatientId = api.resolveCurrentPatientId();
     window.VildaVault = { isUnlocked: () => true,
       getPatient: async patientId => patientId === 'fictional-ph-e2e-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu pH' } } : null,
       savePatientNote: async note => notes.push({ ...note, body: originalVault.sanitizeNoteText(note.body), labResult: originalVault.sanitizeLabResult(note.labResult) }),
     };
-    api._setPatientId('fictional-ph-e2e-only');
     try {
       const outcome = await api.saveActiveResultToCard({ patientId: 'fictional-ph-e2e-only', clinicalDateISO, root: document, formulaId: 'pH_spot' });
       window.__phSyntheticNotes = [...(window.__phSyntheticNotes || []), ...notes];
       return { outcome, points, notes, vaultLocked: !originalVault.isUnlocked() };
-    } finally { window.VildaVault = originalVault; api._setPatientId(originalPatientId); }
-  }, date);
+    } finally { window.VildaVault = originalVault; }
+  }, date));
 }

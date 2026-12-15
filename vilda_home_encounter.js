@@ -371,6 +371,9 @@
     return true;
   }
 
+  function mayLeaveLabResults() {
+    return w.parent?.VildaShell?.canReplaceLabOwner?.() !== false;
+  }
   function load(patientId, choice = 'restore', snapshot, isCurrent, onApply, options = {}) {
     // After finishing in DocPro, Start may still show the older version of
     // the same form. Only the private target passed through that handoff can
@@ -429,6 +432,7 @@
   async function loadVisit(patientId, choice, snapshot, afterOwnSave, isCurrent = () => true, transition) {
     if (!patientId || loading || saving || (trashChange && transition?.trashChange !== trashChange) ||
         !isCurrent() || !['new','restore','edit'].includes(choice)) return false;
+    if (!mayLeaveLabResults()) { transition?.onCancel?.(); return false; }
     const scope = owner(patientId), api = w.VildaDataImportExport;
     if (!scope || !api || !w.VildaVisitContext) return false;
     const token = api.captureAcceptedPatientLoad({patientId});
@@ -477,6 +481,8 @@
         if (!allowed() || afterOwnSave && !afterOwnSave()) return false;
         references.applyDiagnosisToVisit(payload, diagnosisCode);
       }
+      // Podczas odczytu sejfu stan wpisów w zachowanej ramce mógł się zmienić.
+      if (!mayLeaveLabResults()) { transition?.onCancel?.(); return false; }
       if (transition?.beforeApply) {
         if (!transition.beforeApply()) {
           transition.onCancel?.();
@@ -838,6 +844,7 @@
     // disables „Zakończ wizytę” only on its next frame, so a click can still arrive while that save writes. Finishing
     // then waits for the save of this same visit and continues, as it does for a recording in progress, instead of
     // ending without effect and without a message. Another finish in progress still refuses the second one.
+    if (finishVisit && !mayLeaveLabResults()) return false;
     const pending = savingRun;
     if (finishVisit && pending && !pending.finish && saving === pending.scope && working === pending.scope && active(patientId)) {
       finishWaiting = pending; notify();
@@ -1036,7 +1043,7 @@
   }
 
   async function changeVisitTrash(scope, visitId, isCurrent, screen, action, commit) {
-    if (loading || saving || recording || trashChange || !isCurrent()) return false;
+    if (loading || saving || recording || trashChange || !isCurrent() || !mayLeaveLabResults()) return false;
     // Keep any independently edited note or plan open until it is saved or cancelled.
     if (w.VildaHomePatient?.isInlineOpen() && !w.VildaHomePatient.closeInline(false)) {
       throw new Error('Najpierw zapisz lub zamknij otwarty formularz w Karcie pacjenta.');
@@ -1046,7 +1053,7 @@
     const prior = working;
     trashChange = operation; notify();
     try {
-      const receipt = await commit(() => trashChange === operation && isCurrent());
+      const receipt = await commit(() => trashChange === operation && isCurrent() && mayLeaveLabResults());
       if (receipt?.patientId !== patientId || receipt.visitId !== visitId || !receipt.trashId) {
         throw new Error('Nie udało się potwierdzić zmiany w koszu wizyt.');
       }

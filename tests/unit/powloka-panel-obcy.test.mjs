@@ -203,6 +203,38 @@ describe('adapter trwałości — nieaktualny dokument nie zapisuje stanu karty'
     return { P: o.win.VildaPersistence, ss: o.win.sessionStorage, win: o.win };
   }
 
+  it('po przerwanym przejściu A → B odmawia odtworzenia oznaczeń A w Klirensie B', () => {
+    const { P, ss } = adapter({ nieaktualny: false });
+    const selected = id => ss.setItem('vildaCurrentPatientId', id);
+    const draft = { version: 2, inputs: { Scr: '0.91' }, preservedInputs: { U_Alb: '17' } };
+    selected('fikcyjna-A');
+    expect(P.writeClcrSession(draft)).toBe(true);
+    expect(P.readClcrSession()).toEqual(draft);
+    const raw = ss.getItem('vildaClcrSessionV1');
+    selected('fikcyjna-B');
+    expect(P.readClcrSession()).toBeNull();
+    expect(P.readClcrSession({ fieldsOnly:true })).toEqual({inputs:{Scr:null},preservedInputs:{U_Alb:null}});
+    expect(ss.getItem('vildaClcrSessionV1')).toBe(raw);
+    selected('fikcyjna-A');
+    expect(P.readClcrSession()).toEqual(draft);
+    // Wczytanie kartoteki przygotowuje pomiar przed publikacją nowego wyboru.
+    const next = { version: 2, inputs: { Scr: '0.6' } };
+    expect(P.writeClcrSession(next, {patientId:'fikcyjna-B'})).toBe(true);
+    expect(P.readClcrSession()).toBeNull();
+    selected('fikcyjna-B');
+    expect(P.readClcrSession()).toEqual(next);
+  });
+
+  it('odczytuje starszy szkic Klirensu bez znacznika tylko przy braku sprzeczności ze szkicem głównym', () => {
+    const { P, ss } = adapter({ nieaktualny: false });
+    const draft = { version: 2, inputs: { Scr:'0.91' } };
+    ss.setItem('vildaCurrentPatientId','fikcyjna-B');
+    ss.setItem('vildaClcrSessionV1', JSON.stringify(draft));
+    expect(P.readClcrSession()).toEqual(draft);
+    expect(P.writeMainSession({version:1, visit:{patientId:'fikcyjna-A'}})).toBe(true);
+    expect(P.readClcrSession()).toBeNull();
+  });
+
   it('migawka sesji, stan wspólny (także z force), sesje klirensu i sterydów, stan DocPro (także z force), punkty terapii', () => {
     const { P, ss } = adapter({ nieaktualny: true });
     expect(P.writeMainSession({ version: 1, name: 'Fikcyjna Druga' })).toBe(false);

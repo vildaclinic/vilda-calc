@@ -27,6 +27,7 @@ test('pełny zestaw badań zapisuje tylko wybrane FENa, zachowując pozostałe p
     await vault.unlockUser(user.userId, 'Haslo-Testowe-123');
     const saved = await vault.savePatient({ name: 'Syntetyczny Pacjent Zakresu Zapisu' });
     const patientId = saved.patientId || saved.id || saved.patient?.patientId;
+    sessionStorage.setItem('vildaCurrentPatientId', patientId);
     document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId } }));
     const note = await vault.savePatientNote({
       patientId,
