@@ -481,6 +481,21 @@ w pamięci danego okna edycji. Zapis zamyka to okno i dotyczy tylko bieżącej o
 Anulowanie, przekazanie do pełnego edytora i zakończenie sesji także kończą dostęp
 do odłożonych szkiców. Ponowne „Dodaj termin” zaczyna się od pustego formularza.
 
+**Terminarz i serie.** Przed pokazaniem podpowiedzi o kolejnej wizycie, przedłużeniem
+lub usunięciem serii sprawdź jej wszystkie wpisy, także poza wybranym zakresem dat.
+Wpisy muszą mieć ten sam identyfikator pacjenta. Przy osobach spoza kartoteki sprawdź
+też nazwę, a przy zajęciach i nieobecnościach kategorię. Gdy nie da się potwierdzić
+zgodności, zachowaj wpisy i pozwól sprawdzić je pojedynczo. Zwykła edycja nie przenosi
+wpisu do innej kartoteki. Kontrolowane scalanie kartotek ma odrębną ścieżkę.
+
+W otwartym formularzu Terminarz pamięta parametry próby, wybrane daty oraz identyfikatory
+i wersje zapisanych terminów. Po przerwaniu serii ponowny zapis uzupełnia brakujące dni
+tylko przy niezmienionym planie. Jeżeli zaginęło potwierdzenie, sprawdza treść i wersję
+utworzonego wpisu. Zmiana lub usunięcie już potwierdzonego terminu wstrzymuje ponowienie.
+Każdy termin ma osobny zapis. Zamknięcie formularza kończy próbę i pozostawia zapisane
+dni w kalendarzu. Skrócenie istniejącej nieobecności usuwa zbędne dni dopiero po zapisie
+pozostałych dni i sprawdzeniu wersji usuwanych wpisów.
+
 **Szukaj → Terminarz (PR3).** Indeks i podgląd Szukaj korzystają z aktualnych
 rekordów sejfu; snapshot powrotu zawiera tylko skalarny stan UI, bez wierszy
 indeksu i danych źródłowych. AuthUI jest właścicielem jednego biletu powrotnego.
