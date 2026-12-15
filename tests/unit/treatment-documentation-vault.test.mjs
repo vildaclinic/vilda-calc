@@ -6,7 +6,7 @@ import { drugieOkno, oknoMagazynu, przechwycZadaniaWTle } from '../support/okno-
 // tabs. HomeEncounter functions are extracted unchanged to provide a loaded
 // editor's real binding without constructing unrelated accepted-load UI.
 const DAY = '2026-11-03', CURRENT_DAY = '2026-11-13', windows = [];
-const homeFunctions = ['selected', 'current', 'active', 'canSave', 'captureBinding', 'verified', 'ensureRecorded']
+const homeFunctions = ['selected', 'current', 'active', 'canSave', 'captureBinding', 'verified', 'sameContent', 'ensureRecorded']
   .map(name => wytnijFunkcje(zrodlo('vilda_home_encounter.js'), name)).join('\n');
 
 beforeEach(() => {
@@ -51,7 +51,7 @@ function productionBinding(device, row) {
   device.win.VildaVisitContext = { capture: () => ({ patientId: row.patientId, visitId: row.visitId, clinicalDateISO: row.clinicalDateISO }) };
   const working = { vault, patientId: row.patientId, userId: vault.getCurrentUser().userId,
     token: vault.captureSyncOperationSession(), mode: 'edit', visitId: row.visitId, date: row.clinicalDateISO,
-    snapshotId: row.snapshotId, revision: row.rev };
+    snapshotId: row.snapshotId, revision: row.rev, contentDigest:vault.visitContentDigest(row.payload) };
   const encounter = new Function('w', 'working', 'let loading=null,saving=null,recording=null,trashChange=null;\n'
     + homeFunctions + '\nreturn {captureBinding,ensureRecorded};')(device.win, working);
   device.win.VildaHomeEncounter = encounter;
@@ -83,6 +83,29 @@ function followupRequest(device, dto, origin, { entries, contextChanges = {} } =
 }
 
 describe('treatment documentation at the shared active-visit boundary', () => {
+  it('keeps the previous visit available for documentation when IndexedDB aborts the patient header commit', async () => {
+    const {first,second,row} = await twoTabs(), vault = first.v;
+    const binding = productionBinding(first,row);
+    const expectedVisit = {patientId:row.patientId, snapshotId:row.snapshotId,
+      visitId:row.visitId, revision:row.rev, isCurrent:binding.isCurrent,
+      contentDigest:await vault.visitContentDigest(row.payload)};
+    const events = [];
+    vault.onPatientSaved(event => events.push(event));
+    const before = await second.v.getPatient(row.patientId);
+    const change = () => vault.updateSnapshotPayload(row.patientId,row.snapshotId,
+      {...row.payload,user:{...row.payload.user,height:155}}, {expectedVisit});
+    const failure = first.idb.__atrapa.usterka({przy:'commit', baza:'vilda_user_' + first.A.userId,
+      sklep:'patients',tryb:'readwrite',blad:'QuotaExceededError'});
+    await expect(change()).rejects.toThrow();
+    expect(failure.uzyta).toBe(1);
+    expect(events).toHaveLength(0);
+    expect(await second.v.getPatient(row.patientId)).toEqual(before);
+    expect(await binding.ensureRecorded()).toBe(true);
+    await change();
+    expect(events).toHaveLength(1);
+    expect(await binding.ensureRecorded()).toBe(false);
+  });
+
   it('updates and removes a diagnosis only from its original open visit, keeping therapy references and native tombstones', async () => {
     const device = await urzadzenie(), row = await recordedVisit(device.v), scope = actor(device, row.patientId);
     const binding = productionBinding(device, row), dto = await scope.createDiagnosis(diagnosis(), binding);

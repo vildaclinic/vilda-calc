@@ -169,6 +169,7 @@ describe('whole-visit trash in the encrypted vault', () => {
     corrected.user.weight = 74;
     advance();
     await v.updateSnapshotPayload(pid, first.snapshotId, corrected, { expectedVisit: {
+      patientId: pid, snapshotId: older.snapshotId, contentDigest: await v.visitContentDigest(older.payload),
       visitId: older.visitId, revision: older.rev, isCurrent: () => true
     } });
     const before = await history(v, pid);
@@ -278,6 +279,7 @@ describe('whole-visit trash in the encrypted vault', () => {
     const corrected = JSON.parse(JSON.stringify(onB.payload));
     corrected.user.weight = 57;
     await b.updateSnapshotPayload(pid, last.snapshotId, corrected, { expectedVisit: {
+      patientId: pid, snapshotId: onB.snapshotId, contentDigest: await b.visitContentDigest(onB.payload),
       visitId: id.visitId, revision: onB.rev, isCurrent: () => true
     } });
     await a.mergeSyncPayload(await b.exportSyncPayload());

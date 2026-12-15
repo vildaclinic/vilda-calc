@@ -613,6 +613,7 @@
     try {
       var V = w.VildaVault, M = w.VildaHomeVisitComparisonModel, G = w.VildaHomeGabinet, E = w.VildaHomeEncounter;
       return !!(V && typeof V.getPatientVisits === 'function' && typeof V.updateSnapshotPayload === 'function'
+        && typeof V.visitContentDigest === 'function'
         && M && typeof M.latest === 'function' && G && typeof G.capturePatientScreen === 'function'
         && typeof G.openOverview === 'function' && E && typeof E.load === 'function' && typeof E.state === 'function');
     } catch (e) { return false; }
@@ -6425,7 +6426,8 @@
       // Zapis w drodze do sejfu: wynik ustala ustalPrzerwana, gdy gospodarz zamknie okno przed jego końcem.
       o.wToku = { rodzaj: rodzaj, ocena: budowa.ocena };
       return K.vault.updateSnapshotPayload(K.pid, row.snapshotId, budowa.payload,
-        { expectedVisit: { visitId: row.visitId, revision: row.rev, isCurrent: isCurrent },
+        { expectedVisit: { patientId: K.pid, snapshotId: row.snapshotId, visitId: row.visitId, revision: row.rev,
+            contentDigest: K.vault.visitContentDigest(row.payload).catch(function () { return null; }), isCurrent: isCurrent },
           onLockWait: function () { czekaNaZapis(o); } })
         .then(function (receipt) { poZapisiePoprawki(o, rodzaj, dalej, budowa.ocena, receipt); },
           function (blad) { bladPoprawki(o, blad); });

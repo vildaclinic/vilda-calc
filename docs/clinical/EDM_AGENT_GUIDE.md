@@ -106,6 +106,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Wczytanie pacjenta w drugiej karcie nie potwierdza uprawnień do zapisu. Sprawdzaj
     lokalne konto, pacjenta, wizytę i wersję formularza także przy wznowieniu operacji.
     Przy współdzielonych danych roboczych zachowaj blokadę po zmianie w innej karcie.
+18. **Równoległa korekta wizyty.** Przyjęty kierunek prac nad powłoką z 2026-12-15.
+    Sprawdź również treść wersji, z której rozpoczęto edycję, i aktualność danych przy
+    zatwierdzaniu. Przy konflikcie zachowaj formularz do porównania. Pozostaw możliwość
+    ponownego otwarcia i korekty aktualnej wizyty. Pierwszy zapis tego samego szkicu
+    może powstać tylko raz. Potwierdzenie opóźnione po zmianie strony należy wyłącznie
+    do tej samej wizyty i sesji. Pełna historia korekt pozostaje osobnym zadaniem R-04.
 
 ## 3. Reguły do brania pod uwagę
 

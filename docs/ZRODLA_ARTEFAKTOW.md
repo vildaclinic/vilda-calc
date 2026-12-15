@@ -5980,3 +5980,17 @@ Własne kontrole aktualności zachowują `Gv_initialVisitCurrent` w `vilda_chrom
 `current` w `vilda_patient_documents.js` i `isCurrent` w `vilda_centile_live_data.js`.
 Po `npm run podbij-wersje` odtwórz pakiet przez
 `node tools/build-visit-ui-precache.mjs --write`.
+
+## Równoległy zapis wizyty (2026-12-15)
+
+Po warstwie `tools/notebook-vault-delta.mjs` narzędzie `tools/visit-commit-vault-delta.mjs`
+włącza `tools/visit-commit-vault-mutation.fragment.txt` do `vilda_vault.js`. Sprawdzenie
+przez `node tools/visit-commit-vault-delta.mjs` odwraca i odtwarza zmiany z kontrolą SHA-256.
+Opcja `--write` odtwarza tę warstwę. Po zmianie sejfu sprawdź także
+`node tools/check_clinical_workspace_boundary.mjs` i bieżące skróty w
+`runtime/clinical-workspace-v1/manifest.json`.
+
+`vilda_home_encounter.js` wiąże formularz z treścią wizyty w sejfie. Po odświeżeniu
+strony skrót jest dostępny w zaszyfrowanej intencji `open-encounter` z `vilda_ui_intents.js`.
+`vilda_data_import_export.js` i `vilda_shell.js` rozdzielają zgodę na zapis
+od odbioru jego potwierdzenia. Korekta GH przechodzi przez `vilda_gh_punkty_karta.js`.

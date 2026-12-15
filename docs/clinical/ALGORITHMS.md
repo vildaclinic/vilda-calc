@@ -38697,6 +38697,27 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
 - Próby na dwóch kartach wykonuje `powloka-dwie-karty.spec.mjs`. Testy jednostkowe
   obejmują także zmianę sesji, opóźnione zdarzenia, awarię pamięci i zgubiony sygnał.
 
+### Korekty tej samej wizyty i pierwszy zapis (15.12.2026)
+
+- Weryfikacja obejmuje konto, pacjenta, wizytę, identyfikator zapisu, numer wersji
+  i skrót SHA-256 pierwotnej treści. Po synchronizacji ta sama wersja liczbowa może
+  mieć inną treść. Zapis z nieaktualnego formularza zostaje zatrzymany. Przy konflikcie
+  sprawdź wpisane zmiany przed ponownym otwarciem wizyty z Historii. Aplikacja nie
+  scala automatycznie dwóch korekt. Ochrona obejmuje również korektę punktów GH.
+- Przykład na danych fikcyjnych z `wizyta-konflikt-korekty.spec.mjs` zaczyna się
+  od wzrostu 158 cm i masy 46 kg. Jedna karta zapisuje 162 cm. W drugiej pozostaje
+  wpisane 50 kg, a próba zapisu nie przywraca 158 cm. Po ponownym wczytaniu wizyty
+  i naniesieniu zmiany masy zapis zawiera 162 cm i 50 kg. Karta pacjenta B się nie zmienia.
+- Pierwszy zapis sprawdza, czy ten sam identyfikator nowej wizyty nie trafił
+  już do kartoteki. Lokalny sejf zapisuje treść i nagłówek karty w jednej transakcji.
+  Awaria przed zatwierdzeniem pozostawia poprzedni stan. Dotyczy to danych dostępnych
+  w sejfie w chwili zapisu. Rozstrzyganie zmian z urządzeń pracujących bez połączenia
+  pozostaje zadaniem synchronizacji.
+- Zmiana narzędzia po zatwierdzeniu pozwala przyjąć potwierdzenie do tego samego
+  formularza. Zmiana osoby, sesji lub otwartej wersji unieważnia odbiór.
+  Po odświeżeniu strony starszy szkic bez potwierdzenia treści wymaga ponownego
+  otwarcia wizyty. Wzory, normy, jednostki, daty badań i interpretacje pozostają bez zmian.
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.

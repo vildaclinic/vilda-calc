@@ -1,3 +1,4 @@
+import { applyVisitCommitDelta, restoreVisitCommitBaseline } from './visit-commit-vault-delta.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -48,9 +49,10 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreNotebookVaultBaseline(source) {
+  source = restoreVisitCommitBaseline(source);
   return hash(source) === integrated ? transform(source, true) : source;
 }
-export function applyNotebookVaultDelta(source) { return transform(source, false); }
+export function applyNotebookVaultDelta(source) { return applyVisitCommitDelta(transform(source, false)); }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const vault = new URL('../vilda_vault.js', import.meta.url);
