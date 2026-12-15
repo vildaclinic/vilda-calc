@@ -473,8 +473,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
         'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
         'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
-        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'status-dziennik.spec.mjs',
-        'wyczysc-punkty-terapii.spec.mjs',
+        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'powloka-moduly-przejecie.spec.mjs',
+        'status-dziennik.spec.mjs', 'wyczysc-punkty-terapii.spec.mjs',
       ]);
     });
 

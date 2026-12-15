@@ -152,8 +152,9 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-cykle-rata-4-modul.spec.mjs', 'otylosc-edycja-punktu.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs',
     'otylosc-dawka.spec.mjs', 'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
     'otylosc-kryteria-chpl.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs', 'home-docpro-readonly.spec.mjs',
-    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (poprawka w obesity_therapy_monitor.js, #553).
-    'wyczysc-punkty-terapii.spec.mjs',
+    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (poprawka w obesity_therapy_monitor.js, #553)
+    // i po przejęciu innego pacjenta z sesji karty: monitor nie pokazuje punktów ani podpowiedzi leku poprzedniego.
+    'wyczysc-punkty-terapii.spec.mjs', 'powloka-moduly-przejecie.spec.mjs',
     // Karta otyłości i dziennik leczenia; okno oceny ChPL od dawki podtrzymującej (obesity_response_criteria.js).
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
