@@ -235,7 +235,11 @@ GitHub uruchamia harmonogram na gałęzi domyślnej. Pełny przebieg integracji
 można zlecić ręcznie, wybierając jej gałąź.
 
 W obu trybach Chromium podział wykorzystuje czasy z `tests/fixtures/czasy-e2e.json`,
-a każda lista jest sprawdzana przez `playwright test --list`. Historyczny punkt
+a każda lista jest sprawdzana przez `playwright test --list`. Siatki zamrażające
+(`PLIKI_CIEZKIE` w `tests/support/odlamki-e2e.mjs`: siatka GH i trzy siatki otyłości)
+uruchamiają po 4 przeglądarki naraz, więc planer rozkłada je po odłamkach równo i ich
+potem nie przenosi. Bez tej reguły w PR #1295 trzy siatki trafiły do jednego odłamku
+i ten trwał 19,2 min zamiast szacowanych 8 min 40 s. Historyczny punkt
 odniesienia to 40 min w [CI PR #1015](https://github.com/vildaclinic/vilda-calc/actions/runs/44931200133).
 
 ## Kilka wątków naraz

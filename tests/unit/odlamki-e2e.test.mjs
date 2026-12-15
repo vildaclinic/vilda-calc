@@ -19,6 +19,7 @@ import {
   wczytajCzasy,
   wybierzPlikiPR,
   zmianaPozaWersjami,
+  PLIKI_CIEZKIE,
   POZA_ZRODLAMI_OTYLOSCI,
   SCENARIUSZE_OTYLOSCI,
   SIATKA_KALKULATORA_GH,
@@ -197,6 +198,95 @@ describe('podziel — równowaga czasu', () => {
       const po = podziel(wejscie, { odlamki: 3 }).map((o) => o.czas);
       expect(Math.max(...po)).toBeLessThanOrEqual(Math.max(...przed));
     }
+  });
+});
+
+describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
+  const ilePlikowCiezkich = (odlamek) => odlamek.pliki.filter((p) => PLIKI_CIEZKIE.includes(p.plik)).length;
+  const gdzie = (odlamki, nazwa) => odlamki.findIndex((o) => o.pliki.some((p) => p.plik === nazwa));
+  const [GH, MONITOR, DZIENNIK, ZALECENIA] = PLIKI_CIEZKIE;
+
+  it('pliki ciężkie to cztery siatki zamrażające, każda istnieje i uruchamia 4 przeglądarki naraz', () => {
+    expect(PLIKI_CIEZKIE).toEqual([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki, SIATKA_ZALECEN_OTYLOSCI.plik]);
+    for (const nazwa of PLIKI_CIEZKIE) expect(fs.existsSync(path.join(korzen, 'tests/e2e', nazwa)), nazwa).toBe(true);
+    const zrodlo = (wzgledna) => fs.readFileSync(path.join(korzen, wzgledna), 'utf8');
+    expect(zrodlo('tests/e2e/gh-kalkulator-siatka.spec.mjs')).toMatch(/const ROWNOLEGLE = 4;/);
+    expect(zrodlo('tests/support/otylosc-monitor-siatka.mjs')).toMatch(/wykonajWszystkie\(browser, przypadki, \{ rownolegle = 4\b/);
+    expect(zrodlo('tests/support/otylosc-zalecenia-siatka.mjs')).toMatch(/wykonajWszystkie\(browser, przypadki, \{ rownolegle = 4\b/);
+  });
+
+  // Zestaw PR #1295 z przebiegu 49673376148 (1e68424b): 22 pliki, czasy z tabeli, kolejka Playwrighta (desktop
+  // alfabetycznie, potem projekt mobilny). Bez reguły planer dał 1/3 = trzy siatki, home-gabinet-overview, dwa testy
+  // PWA i save-commit-reference (szacunek 8 min 40 s, na CI 19,2 min), a dwa pozostałe odłamki po ok. 1 min.
+  const PRZEBIEG_49673376148 = Object.entries({
+    'application.spec.mjs': 9.1, 'care-plans-sync.spec.mjs': 61.7, 'care-templates-vault-indexeddb.spec.mjs': 4.8,
+    'home-gabinet-overview.spec.mjs': 405, 'home-gabinet-rapid.spec.mjs': 90.4, 'home-gabinet-visit-trash.spec.mjs': 43.4,
+    'karta-pacjenta-zapis.spec.mjs': 38.7, 'klirens-stage1-egfr.spec.mjs': 27.4, 'kopia-konta-dane-konta.spec.mjs': 51.7,
+    'lab-puberty-clinical-context.spec.mjs': 45.7, 'otylosc-monitor-dziennik-siatka.spec.mjs': 166.2,
+    'otylosc-monitor-siatka.spec.mjs': 520.2, 'otylosc-zalecenia-siatka.spec.mjs': 441.2,
+    'patient-clinical-checkpoint-store.spec.mjs': 3.9, 'pwa-pierwsza-wizyta.spec.mjs': 66.1,
+    'pwa-precache-migracja.spec.mjs': 52.5, 'pwa-strony-offline.spec.mjs': 233.2, 'pwa.spec.mjs': 11.6,
+    'save-commit-reference.spec.mjs': 68.6, 'sds-wzrostu-rdzen.spec.mjs': 13, 'synchronizacja-straznik.spec.mjs': 43.2,
+    'mobile.spec.mjs': 4
+  }).map(([nazwa, sekundy], poz) => plik(nazwa, sekundy, poz));
+  const SIATKI_OTYLOSCI = [MONITOR, DZIENNIK, ZALECENIA];
+
+  it('przypadek z CI: bez reguły trzy siatki w jednym odłamku, z regułą każda w innym', () => {
+    // Kontrola dodatnia: wejście naprawdę odtwarza podział z CI (inaczej test nie sprawdzałby reguły).
+    const bezReguly = podziel(PRZEBIEG_49673376148, { odlamki: 3, ciezkie: [] });
+    expect(new Set(SIATKI_OTYLOSCI.map((n) => gdzie(bezReguly, n))).size).toBe(1);
+    expect(bezReguly.map((o) => Math.round(o.czas))).toEqual([520, 65, 90]);
+
+    const odlamki = podziel(PRZEBIEG_49673376148, { odlamki: 3 });
+    sprawdzPodzial(PRZEBIEG_49673376148, odlamki);
+    expect(odlamki.map(ilePlikowCiezkich)).toEqual([1, 1, 1]);
+    expect(odlamki.every((o) => o.pliki.length > 0)).toBe(true);
+  });
+
+  it('cztery siatki na trzy odłamki: najwyżej dwie razem i są to dwie najkrótsze', () => {
+    const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
+    const odlamki = podziel(wejscie, { odlamki: 3 });
+    sprawdzPodzial(wejscie, odlamki);
+    expect(odlamki.map(ilePlikowCiezkich).sort()).toEqual([1, 1, 2]);
+    expect(gdzie(odlamki, GH)).toBe(gdzie(odlamki, DZIENNIK));
+    expect(new Set([MONITOR, ZALECENIA, GH].map((n) => gdzie(odlamki, n))).size).toBe(3);
+  });
+
+  it.each([1, 2, 3, 6, 12])('%i odłamków: każdy ma najwyżej ceil(siatki / odłamki) siatek', (n) => {
+    const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
+    const odlamki = podziel(wejscie, { odlamki: n });
+    sprawdzPodzial(wejscie, odlamki);
+    const limit = Math.ceil(PLIKI_CIEZKIE.length / n);
+    expect(Math.max(...odlamki.map(ilePlikowCiezkich))).toBeLessThanOrEqual(limit);
+    expect(odlamki.map(ilePlikowCiezkich).reduce((s, x) => s + x, 0)).toBe(PLIKI_CIEZKIE.length);
+  });
+
+  it('bardzo nierówne czasy siatek: liczba siatek na odłamek i tak jest wyrównana', () => {
+    // Samo LPT po sumach dałoby [GH] i [monitor, dziennik, „Zalecenia”]: trzy siatki w jednym odłamku.
+    const wejscie = [plik(GH, 1000, 0), plik(MONITOR, 10, 1), plik(DZIENNIK, 10, 2), plik(ZALECENIA, 10, 3),
+      plik('lekki-a.spec.mjs', 5, 4), plik('lekki-b.spec.mjs', 5, 5)];
+    const odlamki = podziel(wejscie, { odlamki: 2 });
+    sprawdzPodzial(wejscie, odlamki);
+    expect(odlamki.map(ilePlikowCiezkich)).toEqual([2, 2]);
+  });
+
+  it('poprawa przydziału nie przenosi siatek: zostają tam, gdzie postawiło je LPT', () => {
+    const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
+    const samoLpt = podziel(wejscie, { odlamki: 3, maksKrokow: 0 });
+    const zPoprawa = podziel(wejscie, { odlamki: 3 });
+    for (const nazwa of PLIKI_CIEZKIE) expect(gdzie(zPoprawa, nazwa), nazwa).toBe(gdzie(samoLpt, nazwa));
+    // Poprawa nadal działa na pozostałych plikach.
+    expect(Math.max(...zPoprawa.map((o) => o.czas))).toBeLessThanOrEqual(Math.max(...samoLpt.map((o) => o.czas)));
+  });
+
+  it('z siatkami podział jest deterministyczny i nie zależy od kolejności wejścia', () => {
+    const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
+    expect(nazwy(podziel([...wejscie].reverse(), { odlamki: 3 }))).toEqual(nazwy(podziel(wejscie, { odlamki: 3 })));
+  });
+
+  it('bez siatek w zestawie podział jest taki sam jak bez reguły', () => {
+    const bezSiatek = PRZEBIEG_49673376148.filter((p) => !PLIKI_CIEZKIE.includes(p.plik));
+    expect(nazwy(podziel(bezSiatek, { odlamki: 3 }))).toEqual(nazwy(podziel(bezSiatek, { odlamki: 3, ciezkie: [] })));
   });
 });
 

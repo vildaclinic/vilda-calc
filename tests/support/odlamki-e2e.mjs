@@ -17,7 +17,8 @@ import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from './otylosc-zalecenia-siatka.mjs'
 // a każdy wolny worker bierze następny plik (Dispatcher, fullyParallel: false). Czas odłamka to
 // więc nie suma / 4, tylko wynik tej kolejki — długi plik na końcu kolejki wydłuża ogon.
 // podziel() zaczyna od LPT po sumach i poprawia przydział, dopóki maleje najdłuższy
-// ZASYMULOWANY czas odłamka.
+// ZASYMULOWANY czas odłamka. Wyjątek od modelu: siatki (PLIKI_CIEZKIE) zajmują cały runner,
+// więc podziel() rozkłada je równo po odłamkach (opis przy PLIKI_CIEZKIE).
 //
 // Czasy plików: tests/fixtures/czasy-e2e.json (sekundy na plik, wszystkie projekty razem).
 // Plik bez pomiaru (nowy) dostaje szacunek: liczba testów × mediana sekund na test.
@@ -145,6 +146,20 @@ export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
     'tests/fixtures/otylosc-monitor-wzorzec.json', 'tests/fixtures/otylosc-monitor-dziennik-wzorzec.json'),
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
+
+// Pliki ciężkie dla planera: siatki zamrażające. Każda uruchamia 4 przeglądarki naraz (4 równoległych pracowników z
+// własnym kontekstem), czyli zajmuje cały runner odłamka (4 vCPU), a model kolejki liczy każdy plik jako jednego
+// workera — dla niego siatka obok trzech innych plików nic nie kosztuje. Przebieg 49673376148 (PR #1295, 1e68424b):
+// po wpisaniu czasów siatek otyłości do tabeli poprawa przydziału zebrała wszystkie trzy w jednym odłamku razem z
+// home-gabinet-overview, pwa-pierwsza-wizyta, pwa-strony-offline i save-commit-reference. Odłamek trwał 19,2 min
+// wobec szacunku 8 min 40 s, a siatki monitora i „Zaleceń” 13,5 i 12,5 min wobec 7,5–9,8 i 6,3–8,4 min w trzech
+// wcześniejszych przebiegach (49643481296, 49660764689, 49670318680), gdzie trzy siatki też szły w jednym odłamku,
+// ale tylko z lżejszymi plikami (odłamek 8,6–11,5 min).
+// Dlatego podziel() rozkłada siatki najpierw i osobno, od najdłuższej: każdą do odłamka z najmniejszą liczbą siatek,
+// a przy remisie z najmniejszą sumą czasów, więc na odłamek przypada najwyżej ceil(liczba siatek / liczba odłamków)
+// siatek. Poprawa przydziału siatek nie przenosi i nie zamienia.
+export const PLIKI_CIEZKIE = Object.freeze([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki,
+  SIATKA_ZALECEN_OTYLOSCI.plik]);
 
 export const SCENARIUSZE_OTYLOSCI = Object.freeze({
   pliki: Object.freeze([
@@ -377,7 +392,7 @@ const klucz = (czasyOdlamkow) => [...czasyOdlamkow].sort((x, y) => y - x);
  * (limit to liczba kroków, nigdy czas zegara). Zwraca tablicę
  * { pliki (w kolejności Playwrighta), testy, suma, czas (zasymulowany) }.
  */
-export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrokow = 300 } = {}) {
+export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrokow = 300, ciezkie = PLIKI_CIEZKIE } = {}) {
   if (!Number.isInteger(odlamki) || odlamki < 1) throw new Error(`liczba odłamków musi być dodatnią liczbą całkowitą, jest ${odlamki}`);
   const nazwy = new Set();
   for (const p of pliki) {
@@ -387,18 +402,31 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     if (!Number.isFinite(p.poz)) throw new Error(`plik ${p.plik} nie ma pozycji w kolejce Playwrighta`);
   }
 
-  // 1) LPT: od najdłuższego pliku, każdy do odłamka o najmniejszej sumie (remis: mniej plików,
-  //    potem niższy numer — tak pliki o zerowym czasie też rozchodzą się po odłamkach).
+  // Pliki ciężkie (siatki, PLIKI_CIEZKIE) rozchodzą się w kroku 1 i zostają tam, gdzie trafiły.
+  const ciezki = new Set(ciezkie);
+  const jestCiezki = (p) => ciezki.has(p.plik);
+  const ciezkieW = new Array(odlamki).fill(0);
+
+  // 1) LPT: najpierw pliki ciężkie, potem pozostałe; w każdej grupie od najdłuższego pliku. Plik ciężki idzie do
+  //    odłamka z najmniejszą liczbą plików ciężkich, pozostałe pliki pomijają to kryterium. Dalej: najmniejsza suma
+  //    (remis: mniej plików, potem niższy numer — tak pliki o zerowym czasie też rozchodzą się po odłamkach).
   let grupy = Array.from({ length: odlamki }, () => []);
   const sumy = new Array(odlamki).fill(0);
-  const wgCzasu = [...pliki].sort((a, b) => b.sekundy - a.sekundy || (a.plik < b.plik ? -1 : a.plik > b.plik ? 1 : 0));
+  const wgCzasu = [...pliki].sort((a, b) => jestCiezki(b) - jestCiezki(a) || b.sekundy - a.sekundy
+    || (a.plik < b.plik ? -1 : a.plik > b.plik ? 1 : 0));
   for (const p of wgCzasu) {
+    const ciezkiP = jestCiezki(p);
     let i = 0;
     for (let k = 1; k < odlamki; k += 1) {
+      if (ciezkiP && ciezkieW[k] !== ciezkieW[i]) {
+        if (ciezkieW[k] < ciezkieW[i]) i = k;
+        continue;
+      }
       if (sumy[k] < sumy[i] - EPS || (Math.abs(sumy[k] - sumy[i]) <= EPS && grupy[k].length < grupy[i].length)) i = k;
     }
     grupy[i].push(p);
     sumy[i] += p.sekundy;
+    if (ciezkiP) ciezkieW[i] += 1;
   }
   grupy = grupy.map((g) => g.sort(wgPoz));
 
@@ -460,6 +488,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
   // 2) Poprawa wg zasymulowanego czasu: przeniesienie pliku z najdłuższego odłamka albo zamiana
   //    pary plików — pierwsza zmiana, która skraca przydział (porównanie `lepszy`). Każdy krok
   //    ściśle poprawia przydział, więc pętla się kończy; `maksKrokow` to tylko bezpiecznik.
+  //    Pliki ciężkie nie biorą udziału: model kolejki nie widzi ich kosztu i zebrałby je razem.
   const czasy = grupy.map((g) => liczCzas(g));
   for (let krok = 0; krok < maksKrokow; krok += 1) {
     const obecny = klucz(czasy);
@@ -467,6 +496,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     for (let k = 1; k < odlamki; k += 1) if (czasy[k] > czasy[zrodlo] + EPS) zrodlo = k;
     let zmiana = null;
     szukaj: for (const a of grupy[zrodlo]) {
+      if (jestCiezki(a)) continue;
       const bezA = odlamki > 1 && grupy[zrodlo].length > 1 ? liczCzas(grupy[zrodlo], a) : null;
       for (let cel = 0; cel < odlamki; cel += 1) {
         if (cel === zrodlo) continue;
@@ -479,6 +509,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
           if (lepszy(klucz(proba), obecny)) { zmiana = { a, b: null, cel, proba }; break szukaj; }
         }
         for (const b of grupy[cel]) {
+          if (jestCiezki(b)) continue;
           const czasZrodla = liczCzas(grupy[zrodlo], a, b);
           // Sama grupa źródłowa przekracza obecne maksimum, więc żaden
           // wynik celu nie poprawi klucza. Remisy nadal trzeba sprawdzić:
