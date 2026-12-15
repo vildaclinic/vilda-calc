@@ -6009,3 +6009,18 @@ Opcja `--write` odtwarza tę warstwę. Po zmianie sejfu sprawdź także
 strony skrót jest dostępny w zaszyfrowanej intencji `open-encounter` z `vilda_ui_intents.js`.
 `vilda_data_import_export.js` i `vilda_shell.js` rozdzielają zgodę na zapis
 od odbioru jego potwierdzenia. Korekta GH przechodzi przez `vilda_gh_punkty_karta.js`.
+
+## Właściciel epikryzy (2026-12-16)
+
+Zmiana bezpośrednio w pliku wykonawczym `vilda_epicrisis_ui.js`. Przy odtwarzaniu
+z wcześniejszej wersji zachowaj blok od `var y = null, prefill = null` do `Le`
+razem z obsługą zdarzeń i zamykania w `ae`. Oba wejścia do kreatora wywołują
+`Le`. W Gabinecie `openWizard` pobiera dane otwartej wizyty z
+`VildaPerinatalSource.visitPayload`. Na klasycznej karcie `readPrefill` sprawdza,
+czy odpowiedź sejfu jest aktualna. Zachowaj wywołania `currentWizard` w obsłudze
+kroków, generowania, kopiowania i pobrania, w tym w kontynuacjach asynchronicznych
+`Ve`. W `vilda_home_growth.js` funkcja `openEpicrisis` przekazuje odmowę otwarcia.
+
+Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`. Ochronę sprawdzają
+`tests/e2e/epikryza-pacjent.spec.mjs` i `tests/e2e/epikryza-docx.spec.mjs`.

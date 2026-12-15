@@ -126,6 +126,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
     opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
     Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
+21. **Epikryza (2026-12-16).** Właściciel zaakceptował ochronę epikryzy przy zmianie
+    pacjenta, wizyty lub konta, zamknięciu karty i użyciu „Wyczyść”. Usuń z ekranu
+    formularz i wynik także przy powrocie do tej samej osoby. Sprawdzaj sesję i źródło
+    przed generowaniem, kopiowaniem i pobraniem, również po oczekiwaniu na plik DOCX.
+    Pozostaw dostęp PRO do bieżącego niezapisanego formularza bez zapisu wizyty.
 
 ## 3. Reguły do brania pod uwagę
 

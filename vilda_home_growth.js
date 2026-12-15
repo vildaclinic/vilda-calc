@@ -1095,8 +1095,7 @@
     if (!canOpenEpicrisis()) return false;
     // The generator is a fixed overlay; the modal top layer must close first.
     if (dialog?.open) close(true, true);
-    w.VildaEpicrisisUI.show();
-    return true;
+    return w.VildaEpicrisisUI.show() !== false;
   }
   function openTrajectory(source, opener) {
     if (!source?.isConnected || !source.matches('#vhomePatientOverview .vhome-b1-centile .vtap')) return false;
