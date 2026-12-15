@@ -187,7 +187,7 @@ function VildaGuardRunDecision(options, decision) {
   var visit = reason === "load" && !clcrOnly && !rapid && state !== "new_patient" &&
     options.openVisit && typeof options.openVisit === "object" ? options.openVisit : null;
   if (visit && typeof visit.isCurrent === "function" && !visit.isCurrent()) { cancel(); VildaGuardUnavailable(true); return; }
-  if (!visit && (clcrOnly || S(state) === "proceed") && !clcrPending) { proceed(); return; }
+  if (!visit && !(closing && options.confirmClean) && (clcrOnly || S(state) === "proceed") && !clcrPending) { proceed(); return; }
   if (decision.legacy) B();
   var doc = p();
   if (!doc || !doc.body) { if (closing) cancel(); else proceed(); return; }
@@ -241,6 +241,11 @@ function VildaGuardRunDecision(options, decision) {
       primary: mainDirty ? "Zapisz i zamknij" : "",
       discard: "Odrzuć niezapisane zmiany i zamknij", cancel: "Wróć do wizyty"
     });
+  }
+  if (closing && !mainDirty && !clcrPending && options.confirmClean) {
+    copy = { variant: "same", kicker: "Otwarta wizyta", title: "Zamknąć kartę pacjenta?",
+      body: "Wyczyścisz bieżącą pracę. Zapisana dokumentacja pozostanie w bazie.",
+      primary: "", discard: "Wyczyść", cancel: "Anuluj" };
   }
   if (visit) copy = VildaVisitSwitchCopy(visit, mainDirty, copy);
   var note = [options.extraNote, clcrPending && mainDirty ? VildaKlirensGuardNote(reason) : "",
@@ -505,7 +510,13 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
     VildaGuardRunDecision({ reason: "clear", onProceed: function () {
       try { button.__vugClearBypass = true; button.click(); } catch (_) {}
     } }, decision);
-  } catch (_) { /* A failed interception cannot authorize a destructive replay. */ }
+  } catch (_) {
+    // If deciding how to protect a clear failed, do not let the original
+    // click reach the module listeners either.
+    event?.preventDefault?.();
+    event?.stopImmediatePropagation?.();
+    VildaGuardUnavailable(false, "error");
+  }
 }function D(e){try{/* P-POWLOKA-OBCY (2026-10-06): dokument nieaktualny (inna ramka powloki wczytala innego pacjenta) nie zapisze juz zmian, a powloka przeladowuje go przy pokazaniu - natywne okno "Opuscic strone?" zatrzymaloby panel na "Ladowanie". Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */var Gq5v=f.VildaPanelPacjent;if(Gq5v&&typeof Gq5v.nieaktualny=="function"&&Gq5v.nieaktualny())return}catch{}try{
   if(f.VildaHomeGabinet?.takeDocproDeparture?.(e) && !VildaKlirensGuardHasPending()) return;
   var decision=VildaGuardCurrentDecision(),cached=_(),api=f.VildaDataImportExport;
@@ -516,4 +527,4 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
     if(e)e.returnValue="";
     return "";
   }
-}catch{}}var A=!1;function C(){if(!A){var e=p();if(!(!e||typeof e.addEventListener!="function")){A=!0,e.addEventListener("click",T,!0);try{typeof f.addEventListener=="function"&&f.addEventListener("beforeunload",D)}catch{}}}}try{var z=p();z&&typeof z.addEventListener=="function"&&(z.readyState==="loading"?z.addEventListener("DOMContentLoaded",C,{once:!0}):C())}catch{}var W={run:I,confirmSamePatientReload:VildaGuardSamePatientReload,STYLE_ID:j,install:C,_decide:S,_hasPendingKlirens:VildaKlirensGuardHasPending,_hasUnsaved:k,_copy:N,_onClearCaptureClick:T,_onBeforeUnload:D};try{f&&(f.VildaUnsavedGuard=W)}catch{}typeof module<"u"&&module.exports&&(module.exports=W)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);
+}catch{}}var A=!1;function C(){if(!A){var e=p();if(!(!e||typeof e.addEventListener!="function")){e.addEventListener("click",T,!0),A=!0;try{typeof f.addEventListener=="function"&&f.addEventListener("beforeunload",D)}catch{}}}}try{var z=p();z&&typeof z.addEventListener=="function"&&(z.readyState==="loading"?z.addEventListener("DOMContentLoaded",C,{once:!0}):C())}catch{}var W={run:I,confirmSamePatientReload:VildaGuardSamePatientReload,STYLE_ID:j,install:C,isClearInstalled:function(){return A},_decide:S,_hasPendingKlirens:VildaKlirensGuardHasPending,_hasUnsaved:k,_copy:N,_onClearCaptureClick:T,_onBeforeUnload:D};try{f&&(f.VildaUnsavedGuard=W)}catch{}typeof module<"u"&&module.exports&&(module.exports=W)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:this);

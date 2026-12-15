@@ -130,7 +130,9 @@ for (const width of [1440, 390]) {
           // in both new documents before exercising the PRO patient-card guard.
           await useSavedFixturePlan(page, owner);
           const menu = await visibleChromeMenu(page);
-          await menu.getByRole('button', {name:'Zamknij kartę pacjenta',exact:true}).click();
+          const clear = menu.getByRole('button', { name: 'Wyczyść', exact: true });
+          await expect(clear).toHaveAttribute('data-clear-mode', 'patient');
+          await clear.click();
           const warning = owner.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
           await expect(warning).toBeVisible();
           await warning.getByRole('button', {name:'Wróć do wizyty',exact:true}).click();

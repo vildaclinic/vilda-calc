@@ -52,11 +52,13 @@ async function zalozPacjentke(page) {
 
 async function otworzEdycje(page, patientId) {
   await page.evaluate((id) => window.VildaAuthUI.showPatientEditScreen(id), patientId);
-  await expect(page.getByRole('button', { name: 'Zapisz zmiany' })).toBeVisible();
+  const zapisz = page.locator('.vilda-edit2').getByRole('button', { name: 'Zapisz zmiany', exact: true });
+  await expect(zapisz).toBeVisible();
   // Pełna nazwa dostępna, bo od SW 1.0.870 formularz główny ma własny przycisk
   // „+ Dane pokwitaniowe" — sama fraza pasowałaby do obu.
   await page.getByRole('button', { name: 'Dojrzewanie płciowe opcjonalne · tempo wzrastania' })
     .click();
+  return zapisz;
 }
 
 const sekcjaRekordu = (page, patientId) => page.evaluate(async (id) => {
@@ -218,14 +220,14 @@ test.describe('Rekord przeżywa zapis z kalkulatora', () => {
     await createFictionalAccount(page, { pro: true });
     const patientId = await zalozPacjentke(page);
     const wizyty = await zapisaneWizyty(page, patientId);
-    await otworzEdycje(page, patientId);
+    const zapisz = await otworzEdycje(page, patientId);
     await page.getByPlaceholder('lata, np. 11,5').fill('9,8');
-    await page.getByRole('button', { name: 'Zapisz zmiany' }).click();
+    await zapisz.click();
     await czekajNaWywiad(page, patientId);
 
     // Nowy pomiar dziedziczy wywiad z bieżącej kartoteki. Otwarta ponownie
     // zapisana wizyta nadal opisuje stan sprzed tej korekty.
-    await expect(page.getByRole('button', { name: 'Zapisz zmiany', exact: true })).toBeHidden();
+    await expect(zapisz).toBeHidden();
     const opened = await page.evaluate(id => window.VildaHomeGabinet.openPatient(id, {intent:'new'}), patientId);
     expect(opened).toBe(true);
     expect(await page.evaluate(id => window.VildaHomeEncounter.state(id).mode, patientId)).toBe('new');

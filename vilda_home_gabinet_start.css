@@ -118,8 +118,13 @@ html.vilda-embedded.vilda-form-host-desktop [data-vhome-screen="office"] #vhomeG
   .vgs-dialog-head, .vgs-dialog-footer { padding-block: var(--space-0-25); }
   .vgs-dialog-body { padding-block: var(--space-0-5); }
 }
-/* A magnified portrait keyboard may leave less room than the header and footer together. */
+/* Keep the label, field and focus ring in view above a portrait keyboard.
+   The controls retain their full 44px touch targets. */
 @container vgs-quick (width < 32rem) and (max-height: 12rem) {
+  .vgs-dialog-head, .vgs-dialog-footer { padding-block: .125rem; }
+  .vgs-dialog-head p { margin-top: 0; line-height: 1.25; }
+  .vgs-dialog-body { padding-block: var(--space-0-25); }
+  /* At high magnification the whole dialog scrolls. */
   .vgs-user-zoom .vgs-quick-form { height: auto; }
 }
 /* A landscape keyboard can leave room for only one toolbar and one field. */

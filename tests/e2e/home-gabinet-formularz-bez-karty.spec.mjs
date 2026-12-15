@@ -113,7 +113,8 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   const menu = await expectUnboundStatus(page, again);
   const clear = menu.locator('[data-menu-clear]');
   await expect(clear).toBeEnabled();
-  await expect(clear).toHaveText('Wyczyść formularz');
+  await expect(clear).toHaveText('Wyczyść');
+  await expect(clear).toHaveAttribute('data-clear-mode', 'unbound');
   await expect(clear).toHaveAttribute('title', 'Wyczyść formularz pacjenta Fikcyjny Antoni (karta pacjenta nie jest otwarta)');
 
   // The record is gone: the popover never offers its card.
@@ -123,7 +124,12 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   await page.keyboard.press('Escape');
   await expect(popover).toBeHidden();
 
-  await (await visibleChromeMenu(page)).locator('[data-menu-clear]').click();
+  // The closing status popover must release Clear even without another
+  // save or navigation event after its exit animation.
+  const afterClose = (await visibleChromeMenu(page)).locator('[data-menu-clear]');
+  await expect(afterClose).toHaveAttribute('data-clear-mode', 'unbound');
+  await expect(afterClose).toBeEnabled();
+  await afterClose.click();
   const guard = again.getByRole('dialog', { name: 'Odrzucić niezapisany formularz pacjenta Fikcyjny Antoni?' });
   await expect(guard).toBeVisible();
   await expect(guard).toContainText('Formularz bez otwartej karty');
@@ -141,6 +147,9 @@ test('a deleted, unsaved kartoteka patient leaves a form without a card: honest 
   await expect(cleared.locator('#height')).toHaveValue('');
   await expect.poll(() => cleared.evaluate(() => [window.lastLoadedData ?? null, window.VildaSaveStatusIndicator.getState(),
     window.VildaSaveStatusIndicator.getUnboundForm()])).toEqual([null, 'hidden', null]);
+  for (const pane of [again, cleared]) {
+    for (const field of ['#name', '#firstName', '#lastName', '#dobInput']) await expect(pane.locator(field)).toHaveValue('');
+  }
   await expect(cleared.getByText('Z kartoteki').filter({ visible: true })).toHaveCount(0);
   await expect((await visibleChromeMenu(page)).locator('[data-menu-save-status] [data-menu-save-label]')).not.toHaveText('Formularz bez karty');
   expect(await vaultRecords(cleared)).toEqual(records);
@@ -161,7 +170,8 @@ test('a form whose card ID was lost keeps the record: the card is offered after 
   await expect(start.locator('#height')).toHaveValue('154');
   await expectDocumentsClosed(page);
   await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
-  await expect(menu.locator('[data-menu-clear]')).toHaveText('Wyczyść formularz');
+  await expect(menu.locator('[data-menu-clear]')).toHaveText('Wyczyść');
+  await expect(menu.locator('[data-menu-clear]')).toHaveAttribute('data-clear-mode', 'unbound');
 
   const popover = await openStatusPopover(page);
   const offer = popover.locator('[data-vilda-open-unbound-card]');
@@ -192,7 +202,7 @@ test('reverse: a typed new patient stays "Nowy pacjent" and a JSON file is not a
   const { frame: start } = await createFictionalVault(page, { shell: true, waitForAccountReadyBeforeReload: true });
   const records = await vaultRecords(start);
 
-  // A typed new patient in DocPro: still a new patient, Start's Clear stays as today.
+  // A typed new patient in DocPro still has no card. Start can offer recovery, never a hidden form discard.
   const docpro = await docProPane(page);
   await docpro.locator('#lastName').fill('Fikcyjna');
   await docpro.locator('#firstName').fill('Nowa');
@@ -210,8 +220,9 @@ test('reverse: a typed new patient stays "Nowy pacjent" and a JSON file is not a
   await startPane(page);
   menu = await visibleChromeMenu(page);
   await expect(menu.locator('[data-menu-save-status] [data-menu-save-label]')).toHaveText('Nowy pacjent');
-  await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
-  await expect(menu.locator('[data-menu-clear]')).not.toHaveText('Wyczyść formularz');
+  await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
+  await expect(menu.locator('[data-menu-clear]')).toHaveText('Wyczyść');
+  await expect(menu.locator('[data-menu-clear]')).toHaveAttribute('data-clear-mode', 'recovery');
 
   // A JSON file exported on another device names that device's card. Importing
   // it is an independent form, never a form without a card, in either pane.

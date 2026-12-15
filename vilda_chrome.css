@@ -2067,24 +2067,38 @@ html.vilda-phone .chrome-drawer-body {
   gap: var(--space-6px)
 }
 
+/* Keep the return link in the space already reserved below the patient.
+   Its accessible name includes the full name and visit date, including during
+   registration of a second person. */
 .chrome-menu-visit-return:not([hidden]) {
   display: flex;
-  flex-direction: column;
-  align-items: flex-start;
+  align-items: center;
+  justify-content: flex-start;
+  flex-wrap: wrap;
+  column-gap: var(--space-6px);
   width: 100%;
+  height: 44px;
   min-height: 44px;
-  margin-top: var(--space-8px);
-  padding: var(--space-6px) var(--space-8px);
-  text-align: left;
-  overflow-wrap: anywhere;
+  margin: 0;
+  padding: 0 var(--space-8px);
+  border: none!important;
+  background: transparent!important;
+  color: var(--primary, #00838d)!important;
+  box-shadow: none!important;
+  font: inherit;
+  font-size: 14px;
+  line-height: 1.3;
 }
 .chrome-menu-visit-return small {
-  color: var(--text-muted);
+  font: inherit;
+}
+.chrome-menu-visit-return:hover {
+  text-decoration: underline;
 }
 .chrome-menu-visit-return[hidden] { display: none!important }
 
 .has-vilda-chrome :is(.sidebar-inner,.chrome-drawer-body) .chrome-menu-action-buttons :where(a,button),
-.has-vilda-chrome :is(.sidebar-inner,.chrome-drawer-body) .chrome-menu-clear-button {
+.has-vilda-chrome .chrome-strip .chrome-header-save {
   display: flex;
   align-items: center;
   justify-content: center;
@@ -2110,12 +2124,18 @@ html.vilda-phone .chrome-drawer-body {
   cursor: pointer
 }
 
-/* Keep both patient actions equally wide even with the longer visit caption. */
-.has-vilda-chrome :is(.sidebar-inner,.chrome-drawer-body) .chrome-menu-action-buttons .chrome-menu-save[data-save-visit="true"] {
-  gap: 3px;
-  padding-inline: 2px;
+/* Keep the original gradient, type and icon across the full width. */
+.chrome-menu-action-buttons .chrome-menu-save {
+  grid-column: 1 / -1;
 }
 
+.has-vilda-chrome .chrome-strip .chrome-header-save {
+  display: none;
+  flex: 0 0 auto;
+  font-family: Inter,system-ui,-apple-system,Segoe UI,Roboto,Helvetica,Arial,sans-serif;
+}
+
+.has-vilda-chrome .chrome-strip .chrome-header-save,
 .chrome-menu-actions .chrome-menu-action-buttons .chrome-menu-save,
 html.vilda-phone .chrome-drawer .chrome-menu-action-buttons .chrome-menu-save {
   background: var(--chrome-active-bg)!important;
@@ -2137,22 +2157,14 @@ html.vilda-phone .chrome-drawer :is(.chrome-menu-documents,.chrome-menu-clear-bu
   border-color: #89b7bc!important
 }
 
+.chrome-header-save:is(:hover,:focus-visible),
 .chrome-menu-actions .chrome-menu-save:is(:hover,:focus-visible) {
   filter: brightness(.96)
 }
 
-.chrome-menu-clear-row {
-  margin-top: var(--space-8px)
-}
-
-.chrome-menu-clear-button {
-  width: 100%
-}
-
+.chrome-strip .chrome-header-save svg,
 .chrome-menu-action-buttons :is(.sidebar-icon,.chrome-drawer-icon),
-.chrome-menu-action-buttons svg,
-.chrome-menu-clear-button :is(.sidebar-icon,.chrome-drawer-icon),
-.chrome-menu-clear-button svg {
+.chrome-menu-action-buttons svg {
   width: 18px;
   height: 18px;
   flex: 0 0 auto;
@@ -2163,6 +2175,7 @@ html.vilda-phone .chrome-drawer :is(.chrome-menu-documents,.chrome-menu-clear-bu
   color: var(--primary, #00838d)
 }
 
+.has-vilda-chrome .chrome-strip .chrome-header-save[aria-disabled=true],
 .chrome-menu-actions .chrome-menu-action-buttons :is(a,button)[aria-disabled=true],
 .chrome-menu-actions .chrome-menu-action-buttons :is(a,button):disabled,
 .chrome-menu-actions .chrome-menu-clear-button:is([aria-disabled=true],:disabled),
@@ -2183,6 +2196,7 @@ html.vilda-phone .chrome-drawer .chrome-menu-clear-button:is([aria-disabled=true
 /* During a scoped same-visit handoff the controls remain truly disabled.
    Only their previous palette stays in place until the new native owner is
    ready; real unavailability continues to use the normal disabled palette. */
+.vilda-header-menu .chrome-strip .chrome-header-save[data-menu-preparing=true][data-menu-was-enabled=true],
 .vilda-header-menu .chrome-menu-actions .chrome-menu-action-buttons .chrome-menu-save[data-menu-preparing=true][data-menu-was-enabled=true] {
   background: var(--chrome-active-bg)!important;
   border-color: transparent!important;
@@ -2201,11 +2215,13 @@ html.vilda-phone .chrome-drawer .chrome-menu-clear-button:is([aria-disabled=true
      for the scoped handoff, without inheriting the global disabled opacity. */
   opacity: 1
 }
+.vilda-header-menu .chrome-strip .chrome-header-save:is([data-menu-preparing=true],[aria-busy=true]),
 .vilda-header-menu .chrome-menu-actions [data-menu-preparing=true] {
   cursor: progress
 }
 /* One neutral phase covers the accepted load and its New/Restore choice.
    This affects paint only; native disabled states and action guards remain. */
+body.vilda-header-menu .chrome-strip .chrome-header-save[data-menu-load-pending=true],
 body.vilda-header-menu .chrome-menu-actions :is(.chrome-menu-save,.chrome-menu-documents,.chrome-menu-clear-button)[data-menu-load-pending=true] {
   background: #e6eeee!important;
   border-color: #d5e0e0!important;
@@ -2224,6 +2240,12 @@ body.vilda-header-menu .chrome-menu-actions [data-menu-load-pending=true] svg {
 .chrome-menu-scroll :is(.sidebar-section,.chrome-drawer-section) {
   margin: 0 0 var(--space-12px);
   padding: 0
+}
+
+/* The scroller already supplies bottom padding. A second gap after the last
+   section needlessly makes a 390 x 844 phone scroll the collapsed menu. */
+.chrome-menu-scroll .chrome-drawer-section:last-child {
+  margin-bottom: 0
 }
 
 .chrome-menu-scroll :is(.sidebar-section-title,.chrome-drawer-section-title) {
@@ -2559,9 +2581,8 @@ html.vilda-phone .chrome-menu-account-copy .chrome-drawer-account-value {
   }
 }
 
-/* Short windows need one scroll for patient actions and destinations. The
- * account keeps its pinned position while the full-width clear row stays below
- * Save/Documents; no action needs a separate compact layout after rotation. */
+/* Short windows share one scroll for patient actions and destinations.
+ * The account stays pinned while the action layout survives rotation. */
 @media(max-height:480px) {
   .vilda-header-menu .chrome-drawer-body,
   html.vilda-phone .vilda-header-menu .chrome-drawer-body,
@@ -2767,19 +2788,29 @@ body.vilda-header-menu .chrome-drawer-head {
 .vilda-header-menu .chrome-drawer-body .chrome-menu-patient {
   margin-right: 44px
 }
+/* Fixed rows at a given text size. The card reserves two name lines and
+   the birthday, and the same slot shows either a caption or a return link. */
 .vilda-header-menu .chrome-menu-patient {
   position: relative;
-  display: block;
-  min-height: 64px;
-  margin: 0 0 var(--space-8px);
+  display: grid;
+  grid-template-rows: 64px 44px;
+  margin: 0;
+  min-width: 0;
   list-style: none
 }
 .vilda-header-menu .chrome-menu-patient .chrome-menu-patient-open {
-  align-items: flex-start;
+  grid-row: 1 / -1;
+  align-items: center;
   width: 100%;
-  min-height: 64px;
-  padding: var(--space-6px) var(--space-8px);
+  min-width: 0;
+  padding: 0 var(--space-8px);
   gap: var(--space-10px)
+}
+.vilda-header-menu .chrome-menu-patient:has(.chrome-menu-visit-return:not([hidden])) .chrome-menu-patient-open {
+  grid-row: 1
+}
+.vilda-header-menu .chrome-menu-patient:has(.chrome-menu-visit-return:not([hidden])) [data-menu-visit-caption] {
+  display: none
 }
 .vilda-header-menu .chrome-menu-patient-copy {
   display: flex;
@@ -2792,12 +2823,14 @@ body.vilda-header-menu .chrome-drawer-head {
   max-width: 100%;
   color: var(--text, #333);
   font-size: 16px;
-  line-height: 1.4;
+  line-height: 1.25;
   font-weight: 600;
   white-space: normal;
-  overflow: visible;
-  overflow-wrap: anywhere;
-  text-overflow: clip
+  display: -webkit-box;
+  -webkit-line-clamp: 2;
+  -webkit-box-orient: vertical;
+  overflow: hidden;
+  overflow-wrap: anywhere
 }
 .vilda-header-menu .chrome-menu-patient-copy small {
   color: var(--text, #333);
@@ -2811,7 +2844,14 @@ body.vilda-header-menu .chrome-drawer-head {
   margin-top: -2px;
   color: #4f696e;
   font-size: 14px;
-  line-height: 1.35
+  line-height: 1.35;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis
+}
+.vilda-header-menu .chrome-menu-patient-copy [data-menu-visit-caption] {
+  color: var(--primary, #00838d);
+  font-weight: 600
 }
 .vilda-header-menu .chrome-menu-patient-copy .chrome-menu-patient-meta[hidden] {
   display: none
@@ -2824,7 +2864,7 @@ body.vilda-header-menu .chrome-drawer-head {
   gap: 7px;
   width: 100%;
   min-height: 44px;
-  margin: 0 0 var(--space-8px);
+  margin: 0;
   padding: var(--space-8px) var(--space-10px);
   overflow: hidden;
   border: 0!important;
@@ -3177,9 +3217,7 @@ body.vilda-header-menu .chrome-reminders-btn[data-state=loading] .chrome-reminde
   }
 }
 
-/* P-HEADER-PATIENT-STATUS: desktop keeps the patient in the pinned menu;
- * compact layouts expose only the active form's save state. Search and bell
- * share fixed action slots, including the existing sync-warning reserve. */
+/* Keep the search and reminders controls anchored at the right edge. */
 .vilda-header-menu .chrome-strip {
   padding-inline: var(--space-8px);
   gap: var(--space-8px)
@@ -3270,10 +3308,10 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
 .vilda-header-menu .chrome-header-save-status[hidden] {
   display: none!important
 }
-/* P-WIZYTA-ZMIANA-PACJENTA (decyzja właściciela 2026-12-07): otwarta karta na telefonie —
-   linia 1: imię, inicjał nazwiska i wiek; linia 2: tryb i stan zapisu, słowem i ikoną. */
+/* Keep the patient's identity and save status together. */
 .vilda-header-menu .chrome-header-save-lines {
   display: flex;
+  flex: 1 1 auto;
   flex-direction: column;
   justify-content: center;
   min-width: 0
@@ -3383,6 +3421,55 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
   .vilda-header-menu .chrome-header-save-status [data-header-save-icon] {
     display: none
   }
+}
+
+/* One status line, with no second filled action above Save. */
+body.vilda-header-menu .chrome-menu-actions .chrome-menu-save-status[data-save-state] {
+  background: transparent!important
+}
+/* The phone status and command use the existing header. In portrait reserve
+   the command row before the page mounts. The shell's safe-area inset and
+   standalone sticky offsets both use --chrome-strip-height. */
+.vilda-header-menu .chrome-header-birth {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 400;
+  color: #33555c
+}
+@media(max-width:991px) {
+  html:not(.vilda-phone-landscape):not(.vilda-embedded):not(.vilda-shell-embedded) {
+    --chrome-strip-height: 116px
+  }
+  html:not(.vilda-phone-landscape) .vilda-header-menu .chrome-strip {
+    padding-bottom: 52px
+  }
+  html:not(.vilda-phone-landscape) .vilda-header-menu .chrome-strip .chrome-header-save {
+    display: flex;
+    position: absolute;
+    inset-inline: var(--space-8px);
+    bottom: var(--space-8px);
+    height: 44px;
+    width: auto
+  }
+  html:not(.vilda-phone-landscape) .vilda-header-menu .chrome-header-save-status[data-header-patient] {
+    flex-basis: 236px;
+    height: 56px;
+    max-height: 56px
+  }
+}
+@media(max-width:450px) {
+  /* Let the patient text use the empty slot until a sync warning arrives.
+     The menu, save button, search and reminders stay in the same position. */
+  .vilda-header-menu .chrome-chips .chrome-sync-btn:not([data-header-sync-warning=true]) {
+    display: none!important
+  }
+}
+html.vilda-phone-landscape .vilda-header-menu .chrome-strip .chrome-header-save {
+  display: flex;
+  padding-inline: var(--space-10px)
+}
+html.vilda-phone-landscape .vilda-header-menu .chrome-header-birth {
+  display: none
 }
 
 /* Pending local changes and a retained workspace conflict are distinct from a completed sync. */
@@ -3517,4 +3604,29 @@ html.vilda-shell-host.vilda-workspace-trail-reserved .app-shell-main { padding-b
   .vilda-auth-btn.vilda-copy-summary-btn:active {
     background: #e5defd!important
   }
+}
+
+/* These controls also have to work if the shell never mounts its panels. */
+#appShellRecovery,
+#vildaClearRecovery {
+  margin: auto;
+  border: none;
+  border-radius: var(--radius-16);
+  max-width: min(92vw,400px);
+  max-height: 92dvh;
+  overflow: auto
+}
+#appShellRecovery {
+  position: fixed;
+  inset: 0;
+  height: fit-content;
+  z-index: calc(var(--z-auth-root) - 1)
+}
+#vildaClearRecovery::backdrop {
+  background: rgba(15,23,42,.45)
+}
+#appShellRecovery a,
+#vildaClearRecovery a {
+  text-align: center;
+  text-decoration: none
 }

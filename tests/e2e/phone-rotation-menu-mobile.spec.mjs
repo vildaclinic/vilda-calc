@@ -48,7 +48,7 @@ async function frames(page, count = 4) {
   }), count);
 }
 
-async function prepare(page, { shell = false, docpro = false, pwa = false } = {}) {
+async function launchPhone(page, { shell = false, docpro = false, pwa = false }) {
   if (pwa) await page.addInitScript(() => {
     // iOS reports launch from the home-screen icon through this real runtime input.
     // This exercises the production PWA classes, not a test-only stylesheet.
@@ -70,24 +70,6 @@ async function prepare(page, { shell = false, docpro = false, pwa = false } = {}
     await expect(page.locator('html')).toHaveClass(/\bdisplay-mode-standalone\b/);
     await expect(page.locator('body')).toHaveClass(/\bdisplay-mode-standalone\b/);
   }
-  let hiddenDocpro;
-  if (shell && pwa) {
-    await page.locator('#mobileBottomDock a[href$="#/docpro"]').click();
-    hiddenDocpro = await shellFrame(page, 'DocPro');
-    await readyForPatient(hiddenDocpro);
-    const confirmation = hiddenDocpro.locator('#professionalConfirmBtn');
-    if (await confirmation.isVisible()) await confirmation.click();
-    await page.locator('#mobileBottomDock a[href$="#/start"]').click();
-    await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
-  }
-  if (!docpro) await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
-  await expect(frame.locator('#height')).toBeVisible();
-  await frame.locator('#weight').fill('43');
-  await frame.locator('#height').fill('156');
-  await frame.evaluate(() => {
-    document.activeElement?.blur();
-    window.__rotationFields = ['age', 'height', 'weight'].map(id => document.getElementById(id));
-  });
   await page.evaluate(() => {
     // Holding this signal isolates Safari's possible event orders without changing
     // production listeners, callbacks, CSS, or clinical functions.
@@ -95,7 +77,20 @@ async function prepare(page, { shell = false, docpro = false, pwa = false } = {}
     Object.defineProperty(screen.orientation, 'type', { configurable: true, get: () => window.__physicalRotation });
     Object.defineProperty(window, 'orientation', { configurable: true, get: () => window.__physicalRotation.startsWith('landscape') ? 90 : 0 });
   });
-  return { frame, cdp, hiddenDocpro };
+  return { frame, cdp };
+}
+
+async function prepare(page, scenario = {}) {
+  const { frame, cdp } = await launchPhone(page, scenario);
+  if (!scenario.docpro) await frame.locator('#vhomeGabinetStart [data-entry="rapid"]').click();
+  await expect(frame.locator('#height')).toBeVisible();
+  await frame.locator('#weight').fill('43');
+  await frame.locator('#height').fill('156');
+  await frame.evaluate(() => {
+    document.activeElement?.blur();
+    window.__rotationFields = ['age', 'height', 'weight'].map(id => document.getElementById(id));
+  });
+  return { frame, cdp };
 }
 
 async function physicalSignal(page, landscape) {
@@ -177,9 +172,8 @@ async function stopFrameTrace(page) {
   });
 }
 
-async function rotateSplit(page, cdp, { width, height, order, safeArea = width > height ? LANDSCAPE_SAFE_AREA : PORTRAIT_SAFE_AREA }) {
+async function rotatePhone(page, cdp, { width, height, order, safeArea }) {
   const landscape = width > height;
-  await startFrameTrace(page);
   if (order === 'physical-first') {
     await physicalSignal(page, landscape);
     await frames(page);
@@ -195,6 +189,12 @@ async function rotateSplit(page, cdp, { width, height, order, safeArea = width >
   await frames(page, 5);
   if (order === 'viewport-first') await physicalSignal(page, landscape);
   await frames(page, 12); // includes completion of the real 120 ms appearance
+}
+
+async function rotateSplit(page, cdp, { width, height, order, safeArea = width > height ? LANDSCAPE_SAFE_AREA : PORTRAIT_SAFE_AREA }) {
+  const landscape = width > height;
+  await startFrameTrace(page);
+  await rotatePhone(page, cdp, { width, height, order, safeArea });
   const trace = await stopFrameTrace(page);
   const samples = trace.frames.filter(item => item.width === width && item.height === height);
   await test.info().attach(`rotation-${width}-${height}-${order}`, { body: JSON.stringify(samples, null, 2), contentType: 'application/json' });
@@ -311,9 +311,12 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   expect(geometry.pinned.actions.bottom).toBeLessThanOrEqual(geometry.destinations.y + 1);
   if (geometry.commonScroll) expect(geometry.footerPosition).toBe('sticky');
   else expect(geometry.scroll.bottom).toBeLessThanOrEqual(geometry.pinned.footer.y + 1);
-  expect(geometry.pinned.clear.y, 'Clear has its own row below Save and Documents').toBeGreaterThanOrEqual(Math.max(geometry.pinned.save.bottom, geometry.pinned.documents.bottom));
-  expect(geometry.pinned.clear.x).toBeCloseTo(geometry.pinned.save.x, 0);
-  expect(geometry.pinned.clear.right).toBeCloseTo(geometry.pinned.documents.right, 0);
+  const { save, documents, clear } = geometry.pinned;
+  expect(documents.y, 'Documents and Clear share one row below Save').toBeGreaterThanOrEqual(save.bottom);
+  expect(documents.x).toBeCloseTo(save.x, 0);
+  expect(clear.y).toBeCloseTo(documents.y, 0);
+  expect(clear.width).toBeCloseTo(documents.width, 0);
+  expect(clear.right).toBeCloseTo(save.right, 0);
   if (landscape) {
     expect(geometry.sections[1].x).toBeGreaterThan(geometry.sections[0].right - 1);
     expect(geometry.sections[1].y).toBe(geometry.sections[0].y);
@@ -371,6 +374,29 @@ async function assertMenu(page, { width, height, left, right, top, bottom, lands
   await page.locator(CLOSE).focus();
 }
 
+// Opening Rapid intentionally retires the hidden clinical documents. Check
+// DocPro while the Start launcher still owns the same live, hidden frame.
+test('Start PWA in the shell: a hidden DocPro follows both rotations without a competing animation', async ({ page }) => {
+  test.setTimeout(150_000);
+  const { cdp } = await launchPhone(page, { shell: true, pwa: true });
+  await page.locator('#mobileBottomDock a[href$="#/docpro"]').click();
+  const docpro = await shellFrame(page, 'DocPro');
+  await readyForPatient(docpro);
+  const confirmation = docpro.locator('#professionalConfirmBtn');
+  if (await confirmation.isVisible()) await confirmation.click();
+  await page.locator('#mobileBottomDock a[href$="#/start"]').click();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toHaveAttribute('hidden', '');
+  await page.locator(TRIGGER).click();
+  await page.locator(CLOSE).focus();
+  await rotatePhone(page, cdp, { width: 956, height: 440, order: 'viewport-first', safeArea: LANDSCAPE_SAFE_AREA });
+  await expect(docpro.locator('html')).toHaveClass(/\bvilda-phone-landscape\b/);
+  expect(await motion(docpro), 'a hidden child never adds its own competing appearance').toEqual([]);
+  await rotatePhone(page, cdp, { width: 440, height: 956, order: 'physical-first', safeArea: PORTRAIT_SAFE_AREA });
+  await expect(docpro.locator('html')).not.toHaveClass(/\bvilda-phone-landscape\b/);
+  expect(await motion(docpro), 'the hidden child stays opaque on return to portrait').toEqual([]);
+});
+
 for (const scenario of [
   { label: 'Start standalone', shell: false, docpro: false },
   { label: 'DocPro standalone', shell: false, docpro: true },
@@ -378,18 +404,13 @@ for (const scenario of [
 ]) {
   test(`${scenario.label}: open B menu and final column widths survive both orientation event orders`, async ({ page }) => {
     test.setTimeout(150_000);
-    const { frame, cdp, hiddenDocpro } = await prepare(page, scenario);
+    const { frame, cdp } = await prepare(page, scenario);
     expect(await motion(page), 'the initial page does not fade as a rotation').toEqual([]);
     await page.locator(TRIGGER).click();
     await page.locator(CLOSE).focus();
     await page.evaluate(selector => { window.__rotationMenu = document.querySelector(selector); }, PANEL);
     await rotateSplit(page, cdp, { width: 956, height: 440, order: 'viewport-first' });
     await assertMenu(page, { width: 956, height: 440, ...LANDSCAPE_SAFE_AREA, landscape: true });
-    if (hiddenDocpro) {
-      await expect(hiddenDocpro.locator('html')).toHaveClass(/\bvilda-phone-landscape\b/);
-      expect(await hiddenDocpro.evaluate(() => window.__rotationAnimations.filter(item => item.id === 'vilda-phone-rotation')),
-        'a hidden child never adds its own competing appearance').toEqual([]);
-    }
     const first = await motion(page);
     expect(first, 'open menu has exactly one appearance despite late physical orientation').toHaveLength(1);
     expect(first[0]).toMatchObject({ duration: 120 });
@@ -399,7 +420,6 @@ for (const scenario of [
     await rotateSplit(page, cdp, { width: 440, height: 956, order: 'physical-first' });
     await assertMenu(page, { width: 440, height: 956, ...PORTRAIT_SAFE_AREA, landscape: false, expanded: true });
     expect(await motion(page), 'return to portrait does not create another translucent surface').toHaveLength(1);
-    if (hiddenDocpro) await expect(hiddenDocpro.locator('html')).not.toHaveClass(/\bvilda-phone-landscape\b/);
     expect(await page.evaluate(selector => window.__rotationMenu === document.querySelector(selector), PANEL), 'rotation keeps the mounted menu').toBe(true);
     await expect(page.locator(CLOSE)).toBeFocused();
     await page.keyboard.press('Escape');
@@ -551,9 +571,8 @@ test('focused shell rotation uses current layout height despite stale visualView
     const panel = document.querySelector('.app-shell-main').getBoundingClientRect();
     return { headerTop: header.top, panelTop: panel.top, panelBottom: panel.bottom, hostScrollY: scrollY };
   });
-  // Approved single-row header: 64 px content + 2 px border after the 59 px
-  // native safe area. The old duplicated patient row made this edge 150 px.
-  const expected = { headerTop: 59, panelTop: 125, panelBottom: 956, hostScrollY: 0 };
+  // The new portrait Save row adds 52 px below the 64 px strip and 2 px border.
+  const expected = { headerTop: 59, panelTop: 177, panelBottom: 956, hostScrollY: 0 };
   await expect.poll(shellGeometry, { message: 'ResizeObserver reconciles late native env() insets even with a focused iframe input' }).toEqual(expected);
   const animationCount = (await motion(page)).length;
   // Frame-based negative check spans the old 200 ms delayed resize correction.

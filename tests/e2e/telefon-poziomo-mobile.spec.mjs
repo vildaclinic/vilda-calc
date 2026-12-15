@@ -16,7 +16,7 @@ async function dockTab(page, route, title) {
 }
 
 async function expectPhoneHeaderControls(page) {
-  for (const selector of ['.chrome-mobile-menu-btn', '#vildaHeaderSearchBtn', '#vildaRemindersBtn']) {
+  for (const selector of ['.chrome-mobile-menu-btn', '#vildaHeaderSearchBtn', '#vildaRemindersBtn', '[data-header-menu-save]']) {
     await expect(page.locator(`body > header ${selector}`)).toBeVisible();
   }
   // Patient/account state carriers remain mounted for existing save/session
@@ -49,6 +49,10 @@ async function assertLandscapeGeometry(page, frame, width, height) {
   expect(host.dock.width).toBe(552);
   await expectPhoneHeaderControls(page);
   expect(host.headerControls).toHaveLength(3);
+  const shortcut = await page.locator('[data-header-menu-save]').boundingBox();
+  expect(shortcut.height).toBeGreaterThanOrEqual(44);
+  expect(shortcut.y + shortcut.height).toBeLessThanOrEqual(host.header.y + host.header.height);
+  expect(shortcut.x + shortcut.width).toBeLessThanOrEqual(width);
   for (const control of host.headerControls) {
     expect(control.height, 'menu, lupa i przypomnienia mają cele dotyku 44 px').toBeGreaterThanOrEqual(44);
     expect(control.width).toBeGreaterThanOrEqual(44);
@@ -103,8 +107,8 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectLandscape(page, false);
   await expectLandscape(start, false);
   const portrait = await layoutGeometry(page, start);
-  // Approved one-row header: 64 px content plus its existing 2 px border.
-  expect(portrait.host.header.height).toBe(66);
+  // Portrait reserves the status strip, the 44 px Save target, 8 px gap and the 2 px border.
+  expect(portrait.host.header.height).toBe(118);
   await expectPhoneHeaderControls(page);
   expect(portrait.content.info.y).toBeGreaterThan(portrait.content.user.y);
 
@@ -128,14 +132,18 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   }, ids.a, { timeout: 30_000 });
   const before = await clinicalFingerprint(start, ids.a);
   await rememberInputNodes(start);
+  const chartTab = start.getByRole('tab', { name: 'Siatka centylowa', exact: true });
   for (const [width, height] of [[956, 440], [844, 390], [1080, 480]]) {
     await emulatePhone(page, { width, height });
     await assertLandscapeGeometry(page, start, width, height);
-    // The dedicated chart occupies the second column. At compact widths the
-    // workspace stacks the form and retains its eligible source for the next rotation.
+    // P-GABINET-PODSUMOWANIE: rotation keeps the selected Summary tab.
+    // Open its chart explicitly when the second column comes into view.
     const compact = (await layoutGeometry(page, start)).content.compactWorkspace;
     await expect.poll(() => start.evaluate(() => window.VildaCentileLiveData.getEligibility().status)).toBe('eligible');
-    const expectedChart = compact ? {status: 'hidden', patientId: null} : {eligible: true, status: 'ready', patientId: ids.a};
+    await expect(chartTab).toHaveAttribute('aria-selected', 'false');
+    if (!compact) await chartTab.click();
+    const expectedChart = compact ? {status: 'hidden', selectedTab: 'summary', patientId: null}
+      : {eligible: true, status: 'ready', selectedTab: 'chart', patientId: ids.a};
     await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()), { timeout: 30_000, message: 'Siatka po obrocie, ' + width + ' px' }).toMatchObject(expectedChart);
     await expectLandscape(docpro, true);
     await expectSameInputNodes(start);
@@ -168,12 +176,11 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectSameInputNodes(start);
 
   // Actual parent-mounted fullscreen dialog still covers the phone and returns focus.
-  // At 956 px the shell safe areas leave 832 px for Start, so its dedicated
-  // chart is intentionally collapsed. The two-column 1080 px layout exposes it.
   await emulatePhone(page, { width: 1080, height: 480 });
   await assertLandscapeGeometry(page, start, 1080, 480);
+  await chartTab.click();
   await expect.poll(() => start.evaluate(() => window.VildaCentileLivePanel.getState()))
-    .toMatchObject({status: 'ready', patientId: ids.a});
+    .toMatchObject({eligible: true, status: 'ready', selectedTab: 'chart', patientId: ids.a});
   const expand = start.locator('.vilda-centile-live-expand');
   await expand.click();
   const dialog = page.locator('.vilda-centile-live-dialog');

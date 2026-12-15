@@ -416,8 +416,9 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
         if (title === 'Start') {
           await expectStartTiles(fixture.frame);
           const landingMenu = await visibleChromeMenu(page);
-          await expect(landingMenu.locator('[data-menu-clear]')).toBeDisabled();
-          await expect(landingMenu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
+          await expect(landingMenu.locator('[data-menu-clear]')).toBeEnabled();
+          await expect(landingMenu.locator('.chrome-menu-save')).toBeEnabled();
+          await expect(landingMenu.locator('.chrome-menu-documents')).toBeEnabled();
           await resumeVisit(page, fixture.frame, fixture.patientId, fixture.visitId);
           await expect(fixture.frame.locator('#height')).toHaveValue('158');
           await expect(fixture.frame.locator('#weight')).toHaveValue('46');
@@ -610,7 +611,9 @@ test('a new visit on the same patient shows Draft until the chart is closed', as
   expect(await page.evaluate(() => window.VildaShell.getSidebarPresentation())).toBeNull();
   expect(await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), fixture.recordIds))
     .toEqual(fixture.savedRecords);
-  await menu.getByRole('button', { name: 'Zamknij kartę pacjenta', exact: true }).click();
+  const close = menu.getByRole('button', { name: 'Wyczyść', exact: true });
+  await expect(close).toHaveAttribute('data-clear-mode', 'patient');
+  await close.click();
   const warning = start.getByRole('dialog', { name: 'Zamknąć kartę pacjenta?' });
   if (await warning.isVisible()) await warning.getByRole('button', {name:'Odrzuć niezapisane zmiany i zamknij', exact:true}).click();
   await expect(start.locator('[data-vhome-screen="office"]')).toBeVisible();
@@ -781,7 +784,7 @@ async function emptyMenuFixture(page, context, { rapid = false, warm = false } =
   if (rapid) {
     await useSavedFixturePlan(page, start);
     await expectStartTiles(start);
-    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
+    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveAttribute('data-clear-mode','recovery');
     await openAnonymousForm(start);
   } else {
     expect(await start.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
@@ -852,7 +855,8 @@ for (const width of [1440, 390]) {
       const readyMenu = await visibleChromeMenu(page);
       const finalClear = readyMenu.locator('[data-menu-clear]');
       await expect(finalClear).toBeEnabled();
-      await expect(finalClear).toHaveText('Wyczyść obliczenie');
+      await expect(finalClear).toHaveText('Wyczyść');
+      await expect(finalClear).toHaveAttribute('data-clear-mode', 'calculation');
       await page.mouse.move(width - 4, 4);
       const final = await page.evaluate(() => window.__sidebarPaintProbe.current());
       transitions.push({ title, before, ...samples, final });
@@ -878,7 +882,7 @@ for (const width of [1440, 390]) {
     await checkColdClear(page, context, testInfo, width, false);
   });
 
-  test(`${width}px: leaving rapid intake retires its paint and rejects a real click during a cold request`, async ({ page, context }, testInfo) => {
+  test(`${width}px: leaving rapid intake preserves Clear paint and rejects a real click during a cold request`, async ({ page, context }, testInfo) => {
     await checkColdClear(page, context, testInfo, width, true);
   });
 }
@@ -911,14 +915,20 @@ async function checkColdClear(page, context, testInfo, width, rapid) {
     await expect(clear).toBeDisabled();
     await expect(clear).toHaveAttribute('aria-disabled', 'true');
     await expect(clear).toHaveAttribute('data-menu-preparing', 'true');
-    await expect(clear).toHaveAttribute('data-menu-was-enabled', String(!rapid));
-    await expect(clear).toHaveCSS('opacity', rapid ? '0.45' : '1');
+    // Exiting rapid intake returns to the empty Start tiles. Their recovery
+    // action keeps the same paint, but cannot run during the transition.
+    await expect(clear).toHaveAttribute('data-clear-mode', 'blocked');
+    await expect(clear).toHaveAttribute('aria-busy', 'true');
+    await expect(clear).toHaveAttribute('data-menu-was-enabled', 'true');
+    await expect(clear).toHaveCSS('opacity', '1');
     await expect(menu.locator('.chrome-menu-save')).toHaveAttribute('aria-disabled', 'true');
     await expect(menu.locator('.chrome-menu-documents')).toHaveAttribute('aria-disabled', 'true');
     if (rapid) expect(await start.evaluate(() => window.VildaHomeGabinet.isRapidIntake())).toBe(false);
     const originalActions = await start.evaluate(() => [...window.__sidebarNativeActions]);
     if (!rapid) expect(originalActions).toEqual(actionsBeforeExit);
     const pending = await page.evaluate(() => window.__sidebarPaintProbe.current());
+    const key = width < 992 ? 'drawer:clear' : 'desktop:clear';
+    expect(emptyClearPalette(pending.controls[key])).toEqual(emptyClearPalette(before.controls[key]));
     await page.evaluate(() => window.__sidebarPaintProbe.start('empty cold pending click'));
     const box = await clear.boundingBox();
     expect(box).not.toBeNull();
@@ -932,12 +942,11 @@ async function checkColdClear(page, context, testInfo, width, rapid) {
     await expectEmptyOwner(start);
     const samples = await page.evaluate(() => window.__sidebarPaintProbe.stop());
     await testInfo.attach('empty-cold-click', { contentType: 'application/json', body: JSON.stringify({ before, ...samples }) });
-    const key = width < 992 ? 'drawer:clear' : 'desktop:clear';
     expect(samples.frames.length).toBeGreaterThan(0);
     for (const frame of samples.frames) {
       expect(frame.controls[key].visible).toBe(true);
       expect(frame.controls[key].nativeDisabled).toBe(true);
-      expect(emptyClearPalette(frame.controls[key])).toEqual(emptyClearPalette((rapid ? pending : before).controls[key]));
+      expect(emptyClearPalette(frame.controls[key])).toEqual(emptyClearPalette(before.controls[key]));
     }
     // Once the cold document arrives its real PRO gate may disable Clear.
     // Only the actual pending interval above promises retained presentation.

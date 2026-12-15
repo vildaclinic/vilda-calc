@@ -115,8 +115,16 @@ export async function globalLabReset(page, action) {
   const lab = await prepareLabReset(page);
   await fillLabResetForm(lab);
   const labMenu = await visibleChromeMenu(page);
-  await expect(labMenu.getByRole('button', { name: 'Wyczyść', exact: true })).toBeDisabled();
-  await closeChromeMenu(page);
+  // The guest lab owns no patient form. Its menu can only offer a separate Start.
+  const clear = labMenu.getByRole('button', { name: 'Wyczyść', exact: true });
+  await expect(clear).toHaveAttribute('data-clear-mode', 'recovery');
+  await clear.click();
+  const recovery = page.getByRole('dialog', { name: 'Otworzyć czysty Start?', exact: true });
+  await recovery.getByRole('button', { name: 'Anuluj', exact: true }).click();
+  await expect(recovery).toBeHidden();
+  await expect(lab.locator('#labValue')).toHaveValue('10');
+  await expect(lab.locator('#labOverrideAge')).toHaveValue('30');
+  expect(await lab.evaluate(() => window.__labSessionResetEvents)).not.toContain('shell.clear-all');
   const start = await navigateResetForm(page, 'Start', 'start');
   await fillResetStart(start);
   expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();

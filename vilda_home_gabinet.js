@@ -512,6 +512,8 @@
     if (!frame) frame = w.requestAnimationFrame(() => { frame = 0; render(); });
   }
   function showStart(view = 'launch', endedPatient = false) {
+    if (account && !endedPatient && target && getVisibleFormContext() === 'patient' &&
+        w.frameElement?.matches('iframe.app-pane')) w.parent.VildaShell?.parkMenuVisit?.(w);
     if (!account || !leaveRapidIntake() || !detach(false)) return false;
     clearRegistration(); resumedPatient = null; clearDirectoryReturn(endedPatient && !selected());
     entryView = view === 'office' ? 'office' : 'launch';
@@ -1562,6 +1564,15 @@
     if (!account || selecting || !root || registration) return;
     const id = event.detail?.patientId || selected();
     if (!id) return;
+    // A receipt for an explicit menu save must leave the launch tiles in
+    // place. An actual load, including an ordinary rapid intake, still opens
+    // the patient's overview through the usual path below.
+    if (screen === 'start' && !target && event.detail?.source === 'save' &&
+        id === selected() && w.frameElement?.matches('iframe.app-pane') &&
+        w.parent.VildaShell?.isMenuSaving?.(w, id)) {
+      schedule();
+      return;
+    }
     if (isRapidIntake()) clearRapidUI();
     if (id !== target || screen === 'start') {
       dismissHistory(); detach(true); pendingNote = null; target = id; screen = 'overview'; section = 'antro';

@@ -128,7 +128,7 @@ const part = (from, to) => chrome.slice(chrome.indexOf('function ' + from + '(')
 const bind = new Function('r', 'o', part('Cm_clearOwner', 'Cm_clearBlocked')
   + part('Cm_clearPatientClick', 'Cm_requestPatientClose') + part('jt', 'ye') + ';jt()');
 
-function clearScenario() {
+function clearScenario({ unbound = false, beforeCapture } = {}) {
   const pid = patientKeys.vildaCurrentPatientId;
   const account = () => ({ isUnlocked: () => true, getCurrentUser: () => ({ userId: 'fictional-account' }) });
   const panel = () => ({ wlasciciel: () => pid, nieaktualny: () => false });
@@ -146,6 +146,15 @@ function clearScenario() {
     addEventListener(type, fn, early) { if (type === 'click' && early) capture = fn; } };
   bind(source, { documentElement: embedded, addEventListener(type, fn) { if (type === 'click') bubble = fn; } });
   const event = { target: { closest: () => ({ id: 'clearAllDataBtn' }) } };
+  if (unbound) {
+    session.removeItem('vildaCurrentPatientId');
+    target.VildaPanelPacjent.wlasciciel = () => null;
+    for (const pane of [source, target]) {
+      pane.VildaSaveStatusIndicator = { getUnboundForm: state => state === 'new_patient' ? { patientId: pid } : null };
+      pane.lastLoadedData = { visit: { patientId: pid, visitId: 'fictional-visit' } };
+    }
+  }
+  beforeCapture?.(target, source);
   capture(event);
   session.removeItem('vildaCurrentPatientId');
   return { shell, frame, target, button, deliver: () => bubble(event) };
@@ -157,6 +166,34 @@ describe('one clear for the original hidden document in this shell', () => {
     test.deliver();
     test.deliver();
     expect(test.button.clicks).toBe(1);
+  });
+
+  it('clears a later panel of the same unbound visit after deletion of the card', () => {
+    const test = clearScenario({ unbound: true });
+    test.deliver();
+    expect(test.button.clicks).toBe(1);
+  });
+
+  it.each(['patientId', 'visitId'])('does not trust an unbound origin missing %s', key => {
+    const test = clearScenario({ unbound: true, beforeCapture: (_, source) => { delete source.lastLoadedData.visit[key]; } });
+    test.deliver();
+    expect(test.button.clicks).toBe(0);
+  });
+
+  it.each([
+    ['different visit', target => { target.lastLoadedData.visit.visitId = 'other-visit'; }],
+    ['missing visit', target => { target.lastLoadedData = null; }],
+    ['different patient', target => { target.lastLoadedData.visit.patientId = 'fictional-other'; }],
+    ['unverified form', target => { target.VildaSaveStatusIndicator.getUnboundForm = () => null; }],
+    ['different owner', target => { target.VildaPanelPacjent.wlasciciel = () => 'fictional-other'; }],
+  ])('does not clear an unbound panel without the same visit at capture and delivery (%s)', (_, change) => {
+    const early = clearScenario({ unbound: true, beforeCapture: change });
+    early.deliver();
+    expect(early.button.clicks).toBe(0);
+    const late = clearScenario({ unbound: true });
+    change(late.target);
+    late.deliver();
+    expect(late.button.clicks).toBe(0);
   });
 
   it.each([

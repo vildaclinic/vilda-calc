@@ -315,10 +315,19 @@ for (const full of [true, false]) {
     owner = await shellFrame(page, 'Kalkulator klirensu');
     await expectSaved(page, owner, { ...options, reference, label: 'shell-return-Klirens' });
     const menu = page.locator('aside.sidebar-v2');
-    await expect(menu.locator('#saveDataBtnSidebar')).toBeDisabled();
-    await menu.locator('[data-menu-save-status]').click();
-    await expect(page.locator('.vsp-hero-title:visible')).toHaveText('Zapisano na urządzeniu');
-    await expect(page.locator('.vsp-hero-sub:visible')).toHaveText('Dane znajdują się w historii pacjenta na tym urządzeniu.');
+    // The sidebar can save the verified open visit. A new draft without measurements stays blocked.
+    const save = menu.locator('#saveDataBtnSidebar');
+    if (full) await expect(save).toBeEnabled();
+    else await expect(save).toBeDisabled();
+    // The local calculator still owns its reference. The shared menu reports
+    // the actual visit, including a new draft with no entry in the history.
+    const status = menu.locator('[data-menu-save-status]');
+    await expect(status).toHaveAttribute('data-save-state', full ? 'saved' : 'draft');
+    await status.click();
+    await expect(page.locator('.vsp-hero-title:visible')).toHaveText(full ? 'Zapisano na urządzeniu' : 'Szkic wizyty');
+    await expect(page.locator('.vsp-hero-sub:visible')).toHaveText(full
+      ? 'Dane znajdują się w historii pacjenta na tym urządzeniu.'
+      : 'Nowa wizyta czeka na pierwszy zapis w historii pacjenta.');
     await page.keyboard.press('Escape');
     await menu.getByRole('button', { name: /^Wróć do wizyty/ }).click();
     owner = await shellFrame(page, 'Start');

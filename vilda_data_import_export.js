@@ -1205,10 +1205,16 @@ function visitArchiveKey(payload){
     return Object.fromEntries(Object.keys(value).sort().map(field=>[field,value[field]]));
   });
 }
-function captureVisitArchiveSubmission(patientId,visitId){
+const MENU_VISIT_WRITER=Symbol('menuVisitWriter');
+function captureVisitArchiveSubmission(patientId,visitId,menuTicket){
+  let menuSource;
   const capture=()=>{
     let payload;
-    try{payload=captureOwnedVisitPayload(patientId,visitId,VISIT_ARCHIVE_READONLY_CAPTURE)?.payload}catch(_){return null}
+    try {
+      const held=captureOwnedVisitPayload(patientId,visitId,VISIT_ARCHIVE_READONLY_CAPTURE);
+      payload=held?.payload;
+      if(menuTicket&&held)menuSource={owner:held.owner,json:JSON.stringify(payload)};
+    }catch(_){return null}
     if(!payload)return null;
     // Normal Save removes the current measurement from the two historical
     // growth tables. Apply the same operation only to this detached copy.
@@ -1218,7 +1224,7 @@ function captureVisitArchiveSubmission(patientId,visitId){
   const submitted=capture();
   if(!submitted)return null;
   const key=visitArchiveKey(submitted);
-  return {
+  const archive={
     isCurrent(){const live=capture();return !!live&&visitArchiveKey(live)===key},
     sameSubmission(previous){return !!previous&&previous.matches(submitted)},
     showsDoctorResultsFor(previous){
@@ -1227,6 +1233,24 @@ function captureVisitArchiveSubmission(patientId,visitId){
     },
     matches(archived){return !!archived&&visitArchiveKey(archived)===key}
   };
+  if(!menuTicket)return archive;
+  const shell=r.parent.VildaShell,encounter=r.VildaHomeEncounter||homeVisitWriter()?.encounter;
+  if(!shell||!encounter||menuTicket.patientId!==patientId||menuTicket.visitId!==visitId)return null;
+  // The departing document supplies a sealed copy once. A hidden panel has
+  // neither authority to collect a fresh submission nor a shared-session writer.
+  function isCurrent(){
+    const visit=r.VildaVisitContext?.capture(null,{patientId,readOnly:true});
+    return visit?.visitId===visitId&&visit.patientId===patientId&&saveReceiptScopeCurrent(menuSource.owner);
+  }
+  const writer={encounter,menuTicket,isCurrent:()=>shell.isMenuSaveCurrent?.(menuTicket)&&menuTicket.submitting()};
+  function save(){
+    if(!writer.isCurrent())return null;
+    return saveUserDataWithReceipt({
+      [MENU_VISIT_WRITER]:writer,
+      collectUserData:()=>JSON.parse(menuSource.json)
+    });
+  }
+  return Object.freeze({...archive,isCurrent,save});
 }
 function homeVisitWriter(){
   if(r.__VILDA_HOME_GABINET_PREVIEW__!==true||r.VildaHomeEncounter||!r.parent||r.parent===r)return null;
@@ -1427,9 +1451,9 @@ return t;
 }
 function qe(e){
 const t=captureSaveFeedbackOptions(e);
-const writer=homeVisitWriter();
+const writer=t[MENU_VISIT_WRITER]||homeVisitWriter();
 const labSubmission=t.documentSubmissionCurrent&&r.VildaHomeEncounter?.ownsLabDraft?.(t.collectUserData);
-const visitAction=(usesHomeVisitForm()||labSubmission)&&homeVisitAction(writer);
+const visitAction=(usesHomeVisitForm()||labSubmission||t[MENU_VISIT_WRITER])&&homeVisitAction(writer);
 const homeEncounter=visitAction&&(r.VildaHomeEncounter||writer?.encounter);
 function ownsVisit(){
   if(t.documentSubmissionCurrent&&!t.documentSubmissionCurrent())return false;
@@ -1513,7 +1537,7 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
         if(visitGhRecord.saved||visitGhRecord.result)notifyVisitGhCalculation();
       }
       a.visit=visit;
-      if(homeEncounter&&(!writer||writer.isCurrent()))homeEncounter.saved(s.patientId,s.snapshotId,visit.visitId,s.visitRevision,committed);
+      if(homeEncounter&&(!writer||writer.isCurrent()))homeEncounter.saved(s.patientId,s.snapshotId,visit.visitId,s.visitRevision,committed,writer?.menuTicket);
     }
   }
   if(nativeSave&&saveReceipt.referenceVerified)continueNativeWriterAfterOwnSave(saveReceiptScope,s,saveWriterAuthority,nativeSaveCarryFence);

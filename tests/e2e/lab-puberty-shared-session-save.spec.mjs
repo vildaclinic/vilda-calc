@@ -11,10 +11,12 @@ const badge = page => page.locator('aside.sidebar-v2 [data-menu-save-status]');
 const save = page => page.locator('aside.sidebar-v2 #saveDataBtnSidebar');
 const stage = (frame, editor, axis, value) => frame.locator(`${editor} .vpa-segments [data-puberty-axis="${axis}"][data-puberty-stage="${value}"]`);
 
-async function openLab(page) {
+async function openLab(page, { saving = false } = {}) {
   await page.locator('aside.sidebar-v2 a[href="przelicznik-jednostek.html"]').click();
   const lab = await shellFrame(page, 'Jednostki laboratoryjne');
   await lab.waitForFunction(() => window.VildaLabPubertyRuntime && window.VildaAuthUI?.isBootReady());
+  if (saving) await expect(save(page)).toBeDisabled();
+  else await expect(save(page)).toBeEnabled();
   await lab.locator('#labSubstance').fill('LH');
   await lab.locator('#labSubstanceDropdown [data-id="lh"]').click();
   await lab.locator('#labValue').fill('2');
@@ -47,11 +49,12 @@ for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true
     const before = await savedRecord(originalMain, ids.a);
     const reference = await originalMain.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint());
     const lab = await openLab(page);
-    await expect(save(page)).toBeDisabled();
     await stage(lab, '#labPubertySharedEditor', 'P', 2).click();
     await expect.poll(() => lab.evaluate(() => window.VildaPersistence.readMainSession()?.user?.pubertyAssessment?.observations?.P?.stage)).toBe(2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     await expect(badge(page)).toContainText('Niezapisane zmiany');
+    // Lab now owns a newer shared assessment. The previous Start visit cannot save over it.
+    await expect(save(page)).toBeDisabled();
     expect(await originalMain.evaluate(() => window.VildaPanelPacjent.canWriteSession())).toBe(false);
     expect(await originalMain.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(reference);
     expect(await savedRecord(originalMain, ids.a)).toEqual(before);
@@ -120,7 +123,7 @@ test('a shared Lab edit made while an earlier Start save receipt is pending keep
     await save(page).click();
     await main.waitForFunction(() => window.__pubertyPendingSave.held);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'saving');
-    const lab = await openLab(page);
+    const lab = await openLab(page, { saving: true });
     await stage(lab, '#labPubertySharedEditor', 'P', 2).click();
     await expect.poll(() => lab.evaluate(() => window.VildaPersistence.readMainSession()?.user?.pubertyAssessment?.observations?.P?.stage)).toBe(2);
     await main.evaluate(() => window.__pubertyPendingSave.release());

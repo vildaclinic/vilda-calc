@@ -8,7 +8,7 @@ import { emulatePhone, expectLandscape } from '../support/telefon-poziomo.mjs';
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120000);
 
-for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone: one-row header, native Search and return to the lupa`, async ({ page }) => {
+for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone: fixed actions, native Search and return to the lupa`, async ({ page }) => {
   const created = await globalSearchFixture(page, { shell });
   const before = await persistedSearchFingerprint(created.frame, created.ids.a);
   for (const width of [320, 390, 658, 844, 860]) {
@@ -36,7 +36,16 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone
     const centers = await controls.evaluateAll(nodes => nodes.map(node => {
       const r = node.getBoundingClientRect(); return r.y + r.height / 2;
     }));
-    expect(Math.max(...centers) - Math.min(...centers), `${width}px: all header actions share one row`).toBeLessThanOrEqual(1);
+    expect(Math.max(...centers) - Math.min(...centers), `${width}px: menu, search and bell share one row`).toBeLessThanOrEqual(1);
+    const shortcut = await page.locator('[data-header-menu-save]').evaluate(button => {
+      const { x, y, width, height } = button.getBoundingClientRect();
+      return { x, y, width, height, reachable: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)) };
+    });
+    expect(shortcut.y).toBeGreaterThanOrEqual(Math.max(...centers) + 22);
+    expect(shortcut.x).toBeGreaterThanOrEqual(0);
+    expect(shortcut.width).toBeGreaterThanOrEqual(width - 24);
+    expect(shortcut.height).toBeGreaterThanOrEqual(44);
+    expect(shortcut.reachable).toBe(true);
     for (const selector of ['#vildaHeaderSearchInput', '#vildaPatientChip', '#vildaUserChip', '#vildaProBadge']) {
       await expect(page.locator(selector)).toBeHidden();
     }
@@ -48,11 +57,16 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone
     await expect(menu.locator('[data-menu-patient-change]')).toHaveCount(0);
     await expect(menu.locator('[data-menu-pro]')).toBeVisible();
     await expect(menu.locator('[data-menu-sync]')).toBeVisible();
-    const actions = await menu.locator('.chrome-menu-save, .chrome-menu-documents').evaluateAll(nodes => nodes.map(node => {
-      const r = node.getBoundingClientRect(); return { width: r.width, y: r.y };
+    const actions = await menu.locator('.chrome-menu-save, .chrome-menu-documents, [data-menu-clear]').evaluateAll(nodes => nodes.map(node => {
+      const r = node.getBoundingClientRect(); return { width: r.width, y: r.y, bottom: r.bottom, x: r.x, right: r.right };
     }));
-    expect(actions[0].width).toBeCloseTo(actions[1].width, 0);
-    expect(actions[0].y).toBeCloseTo(actions[1].y, 0);
+    expect(actions).toHaveLength(3);
+    const [save, documents, clear] = actions;
+    expect(save.x).toBeCloseTo(documents.x, 0);
+    expect(save.right).toBeCloseTo(clear.right, 0);
+    expect(save.bottom).toBeLessThanOrEqual(documents.y);
+    expect(documents.width).toBeCloseTo(clear.width, 0);
+    expect(documents.y).toBeCloseTo(clear.y, 0);
     await closeChromeMenu(page);
     await expectReachableFooter(page, created.frame);
     await expect.poll(async () => {
