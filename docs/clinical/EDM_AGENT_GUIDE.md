@@ -126,6 +126,13 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
     opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
     Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
+24. **Szybka ścieżka i Jednostki lab. (2026-12-16).** Dwie różne pełne daty urodzenia
+    wykluczają przypisanie do danej kartoteki także przy zgodnym wieku. Pokaż obie daty
+    i zachowaj dane formularza. Wynik pojedynczy i pakiet, również w ukrytej zakładce,
+    pozostają związane z wersją wizyty z chwili rozpoczęcia wpisu. Po korekcie zachowaj
+    wpisy do kontroli i zablokuj ich zapis. Powrót do zakładki i ponowne otwarcie okna
+    przypięcia nie potwierdzają nowej wersji. Wyniki można wpisać ponownie po sprawdzeniu
+    wizyty i wyczyszczeniu odpowiedniego formularza.
 
 ## 3. Reguły do brania pod uwagę
 

@@ -608,24 +608,44 @@ test('Szybka ścieżka: data urodzenia obok płci wylicza wiek, trafia do kartot
     expect(await frame.locator('#' + id).evaluate(input => input.readOnly), id).toBe(false);
   }
 
-  // The same name with another birth date: the chart's date replaces it before the clinician saves again.
+  // Pełna data urodzenia rozróżnia imienników również przy takim samym wieku w latach.
   await fillPatient(frame, 'Daria', 'Datowa', '', '', 'F', '32', '139');
   await dob.fill('16-03-2016');
   await button(frame, 'Zapisz pacjenta').click();
   const match = frame.locator('#gbRapidMatches');
   await expect(match).toBeVisible();
   await expect(match).toContainText('ur. 15.03.2016');
-  await match.getByRole('button', { name: /Daria/ }).click();
-  await expect(frame.locator('.vhome-gabinet-message')).toContainText('Wczytano dane dostępne w kartotece');
-  await expect(dob).toHaveValue('15-03-2016');
+  await expect(match).toContainText('Wpisana data urodzenia 16.03.2016');
+  const firstCard = match.getByRole('button', { name: /Daria.*15\.03\.2016/ });
+  await expect(firstCard).toBeDisabled();
+  await match.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(dob).toHaveValue('16-03-2016');
   expect(await visitsOf(frame, created[0].id)).toEqual(saved);
   await button(frame, 'Zapisz pacjenta').click();
+  await expect(firstCard).toBeDisabled();
+  await match.getByRole('button', { name: 'Utwórz osobną kartotekę' }).click();
+  await expect(next).toBeVisible({ timeout: 15_000 });
+  const other = (await listPatients(frame)).filter(row => row.id !== created[0].id && !before.some(previous => previous.id === row.id));
+  expect(other).toHaveLength(1);
+  const otherVisits = await visitsOf(frame, other[0].id);
+  expect(otherVisits).toEqual([expect.objectContaining({dob:'2016-03-16', mass:32, height:139})]);
+  expect(await visitsOf(frame, created[0].id)).toEqual(saved);
+
+  // Gdy jedna data jest zgodna, można wybrać tylko tę z dwóch kartotek.
+  await next.click();
+  await fillPatient(frame, 'Daria', 'Datowa', '', '', 'F', '33', '140');
+  await dob.fill('15-03-2016');
+  await button(frame, 'Zapisz pacjenta').click();
+  await expect(match.getByRole('button', {name:/Daria.*16\.03\.2016/})).toBeDisabled();
+  await expect(firstCard).toBeEnabled();
+  await firstCard.click();
   await expect(next).toBeVisible({ timeout: 15_000 });
   const followups = await visitsOf(frame, created[0].id);
   expect(followups).toHaveLength(2);
   expect(followups.map(visit => visit.dob)).toEqual(['2016-03-15', '2016-03-15']);
-  expect(followups.map(visit => visit.mass).sort()).toEqual([31, 32]);
-  expect(await listPatients(frame)).toHaveLength(before.length + 1);
+  expect(followups.map(visit => visit.mass).sort()).toEqual([31, 33]);
+  expect(await visitsOf(frame, other[0].id)).toEqual(otherVisits);
+  expect(await listPatients(frame)).toHaveLength(before.length + 2);
 });
 
 test('Szybka ścieżka: „Podsumowanie wyników” kopiuje wyniki, „Zapisz pacjenta” zmienia status z „Nowy pacjent” na „Zapisano”, a pokwitowanie kopiuje to samo podsumowanie', async ({ page }) => {

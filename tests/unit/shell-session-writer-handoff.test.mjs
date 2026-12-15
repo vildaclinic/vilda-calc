@@ -116,7 +116,7 @@ describe('shell authorizes the actual restored document on handoff', () => {
     expect(capture()?.blocked).toBe(true);
   });
 
-  it.each(['patient', 'visit', 'account', 'date', 'home', 'lab', 'new-edit', 'revision'])('po powrocie do Lab wymaga nieprzerwanej tożsamości (%s)', difference => {
+  it.each(['patient', 'visit', 'account', 'date', 'home', 'lab', 'new-edit', 'revision', 'content', 'first'])('po powrocie do Lab wymaga nieprzerwanej tożsamości (%s)', difference => {
     let patient = 'fikcyjna-karta', epoch = 0;
     const vault = {isUnlocked: () => true, getCurrentUser: () => ({userId:'fikcyjne-konto'}),
       captureSyncOperationSession: () => epoch, assertSyncOperationSession: ticket => { if (epoch !== ticket) throw Error(); }};
@@ -128,8 +128,9 @@ describe('shell authorizes the actual restored document on handoff', () => {
     p.shell.navigate('start');
     const frame = p.load('start'), home = frame.contentWindow;
     frame.isConnected = true; home.VildaVault = vault;
-    const visit = {mode:'edit', visitId:'wizyta', date:'2026-12-01', openedAtISO:'2026-12-01T12:00:00Z'};
-    home.VildaHomeEncounter = {state: () => ({...visit})};
+    const visit = {mode:difference === 'first' ? 'new' : 'edit', visitId:'wizyta', date:'2026-12-01', openedAtISO:'2026-12-01T12:00:00Z'};
+    let unchanged = true;
+    home.VildaHomeEncounter = {state: () => ({...visit}), captureLabVersion: () => () => unchanged};
     p.shell.navigate('lab');
     const lab = p.load('lab').contentWindow;
     lab.VildaVault = vault;
@@ -143,6 +144,12 @@ describe('shell authorizes the actual restored document on handoff', () => {
     if (difference === 'visit') visit.visitId = 'inna-wizyta';
     if (difference === 'date') visit.date = '2026-12-12';
     if (difference === 'revision') visit.revision = 3;
+    if (difference === 'content') unchanged = false;
+    if (difference === 'first') {
+      visit.snapshotId = 'pierwszy-zapis'; visit.revision = 0;
+      expect(canReturn()).toBe(true);
+      unchanged = false;
+    }
     if (difference === 'new-edit') visit.openedAtISO = '2026-12-12T12:00:00Z';
     if (difference === 'account') epoch++;
     if (difference === 'home' || difference === 'lab') p.replaceDocument(difference === 'home' ? 'start' : 'lab');

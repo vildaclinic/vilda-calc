@@ -1263,6 +1263,8 @@ function Sm_captureLabReturn(win,patientId){
     account.userId!==doctor?.userId||account.userId!==operator?.userId)return null;
   const doc=home.document,token=Sc_token(),visit=encounter.state(patientId);
   if(!visit||visit.busy||visit.requiresLatest)return null;
+  const sameVersion=visit.mode!=="browse"&&encounter.captureLabVersion?.(patientId,visit.visitId);
+  if(visit.mode!=="browse"&&!sameVersion)return null;
   return function(){
     try{
       const current=Sw_source(win);
@@ -1271,11 +1273,14 @@ function Sm_captureLabReturn(win,patientId){
         l.start!==entry||!entry.loaded||entry.stale||Gp_w("start")!==home||
         doc!==home.document||home.VildaHomeEncounter!==encounter||Gp5_obcy(home)||Gp5_obcy(win)||
         !Sp_sameAccount(a,account)||!Sp_sameAccount(home,doctor)||!Sp_sameAccount(win,operator)||
-        token!==Sc_token()||Ss_patientId()!==patientId)return false;
+        token!==Sc_token()||Ss_patientId()!==patientId||sameVersion&&!sameVersion())return false;
       const next=encounter.state(patientId);
+      // Pierwszy zapis z drugiej zakładki Lab utrwala ten sam szkic.
+      // Funkcja sameVersion sprawdza jego potwierdzenie w Starcie.
+      const first=visit.mode==="new"&&!visit.snapshotId&&next.snapshotId&&next.revision===0;
       return !next.busy&&!next.requiresLatest&&next.visitId===visit.visitId&&
         next.mode===visit.mode&&next.date===visit.date&&next.openedAtISO===visit.openedAtISO&&
-        next.snapshotId===visit.snapshotId&&next.revision===visit.revision;
+        (first||next.snapshotId===visit.snapshotId&&next.revision===visit.revision);
     }catch{return false}
   };
 }
@@ -1455,6 +1460,13 @@ function Sm_bind(entry){
   }
   doc.addEventListener("input",refreshMeasurement,true);
   doc.addEventListener("change",refreshMeasurement,true);
+  // Zapis z menu aktualizuje wizytę w ukrytym Starcie. Lab sprawdza wtedy
+  // własne powiązania, bez przekazywania danych pacjenta między formularzami.
+  doc.addEventListener("vilda:home-encounter-changed",function(){
+    if(c==="lab"&&entry===l.start&&entry.frame.contentDocument===doc){
+      l.lab?.frame.contentDocument?.dispatchEvent(new a.CustomEvent("vilda:lab-visit-changed"));
+    }
+  });
   // Calendar and other independent editors are mounted under body. The
   // shortcut and pointer both recheck the modal before every operation.
   if(doc.body&&typeof a.MutationObserver==="function"){

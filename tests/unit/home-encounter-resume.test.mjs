@@ -31,7 +31,8 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
         return rows;
       },
       getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile } }) },
-    VildaUiIntents: { peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
+    VildaUiIntents: { peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }),
+      prepare: async () => {} },
     VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { pokaz: notice },
     VildaDataImportExport: { getRestoredVisitReference: () => form },
     VildaDobAge: { refresh() { refreshedAges.push(win.VildaHomeEncounter.state(selected).visitId); } },
@@ -48,11 +49,63 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   if (reviewDate) await listeners.get('vilda:initial-main-session-restore-settled')({ type: 'vilda:initial-main-session-restore-settled' });
   return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
     form, notice, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
-    revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
+    win, api: win.VildaHomeEncounter, revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
     sourceVersion: () => win.VildaHomeEncounter.sourceVersion({ visit }), discardExact, refreshedAges, session };
 }
 
 describe('reopening an encrypted encounter intent after a native restore', () => {
+  it('uznaje pierwszy potwierdzony zapis szkicu przez Lab dla obu zakładek tylko do pierwszej korekty', async () => {
+    const rows = [original];
+    const {api, win, form} = await resume(draft, {rows});
+    const {patientId, visitId} = draft;
+    const capture = () => api.captureDocumentationBinding(patientId, {lab:true});
+    const single = capture(), pack = capture(), canReturn = api.captureLabVersion(patientId, visitId);
+    const row = {patientId, visitId, snapshotId:'nowy', rev:0, payload:form};
+    win.VildaSaveStatusIndicator = {getCurrentDecision: () => ({})};
+    win.VildaDataImportExport.captureLabVisitDraft = () => () => form;
+    win.VildaDataImportExport.saveUserDataWithReceipt = vi.fn(async () => {
+      rows.push(row);
+      api.saved(patientId, row.snapshotId, visitId, row.rev, form);
+      return {saved:true, referenceVerified:true, patientId, snapshotId:row.snapshotId};
+    });
+    expect(api.prepareLabDraft(patientId, win)).toBe(true);
+    expect(await pack.ensureRecorded()).toBe(true);
+    expect(canReturn()).toBe(true);
+    expect(await single.ensureRecorded()).toBe(true);
+    expect(win.VildaDataImportExport.saveUserDataWithReceipt).toHaveBeenCalledOnce();
+    row.rev++;
+    api.saved(patientId, row.snapshotId, visitId, row.rev, form);
+    expect(canReturn()).toBe(false);
+    expect(await pack.ensureRecorded()).toBe(false);
+    expect(await single.ensureRecorded()).toBe(false);
+    expect(await capture().ensureRecorded()).toBe(true);
+  });
+
+  it('nie wiąże badań ze szkicu z innym pierwszym zapisem wizyty', async () => {
+    const {api, form} = await resume(draft);
+    const {patientId, visitId} = draft;
+    const canReturn = api.captureLabVersion(patientId, visitId);
+    const pack = api.captureDocumentationBinding(patientId, {lab:true});
+    api.saved(patientId, 'inny-zapis', visitId, 0, form);
+    expect(canReturn()).toBe(false);
+    expect(await pack.ensureRecorded()).toBe(false);
+  });
+
+  it('wstrzymuje rozpoczęte badanie po korekcie bez wychodzenia z Lab, a nowe wiąże z bieżącą wersją', async () => {
+    const row = {...original};
+    const {api} = await resume(edit, {rows:[row]});
+    const capture = () => api.captureDocumentationBinding(row.patientId, {lab:true});
+    const measurement = capture();
+    expect(await measurement.ensureRecorded()).toBe(true);
+    row.rev++;
+    api.saved(row.patientId, row.snapshotId, row.visitId, row.rev, row.payload);
+    expect(measurement.isCurrent()).toBe(false);
+    expect(await measurement.ensureRecorded()).toBe(false);
+    const fresh = capture();
+    expect(fresh.visitContext).toEqual(measurement.visitContext);
+    expect(await fresh.ensureRecorded()).toBe(true);
+  });
+
   it.each([edit, draft, { ...edit, mode: 'new' }])(
     'leaves a pre-1294 $mode form ($snapshotId) for review without granting write permission', async value => {
       const legacy = { ...value };
