@@ -1333,6 +1333,19 @@ Kontrakt `buildInput` dla dawnych próbek pozostaje; tabele/silniki hormonów ni
 zostały scalone z rendererem ani zmienione. Wpływ kliniczny i źródła:
 `docs/clinical/ALGORITHMS.md`, P-POKWITANIE-PANEL.
 
+## Odświeżanie obliczeń po korekcie wizyty (P-KALKULATORY-KOREKTA, 15.12.2026)
+
+- W `custom-fixes.js` wspólny blok stron Steroidy i HOMA-IR przed
+  `window.__vildaHomaRehydrate` jest źródłem obsługi danych z wizyty i wpisów ręcznych.
+  `Bhoma_etap` czyta zakwalifikowaną ocenę, a `homaSource` mapuje jej numer na etap.
+  `homa-ir.html` i `steroidy.html` zawierają porównanie pól oraz blokadę wyniku.
+  Szkic `vildaSteroidsSessionV1` ma wersję 3. Pola `source`, `manual` i `review`
+  rozróżniają ostatnie pomiary z wizyty, ręczne pola i oczekujące potwierdzenie.
+- W `cukrzyca.js` pierwszy blok `vildaDiabetesPersistence` sprawdza właściciela,
+  a w funkcji `Je` modułu dawki po inicjalizacji `V` jest czytelna łatka
+  `onWeightChange`. Ponownie wywołuje `Mt()` i `Ae` dla komunikatu
+  `#doseHypoCarbsAlert`. Wzór i treść komunikatu są w dotychczasowej funkcji `Mt`.
+
 ## Łatki P-POKWITANIE-KONSUMENCI — konsumenci starego numeru Tannera (2026-10-15)
 
 Czytelne: `przelicznik-jednostek.html` (skrypt strony: `readTypedGonadal()`,

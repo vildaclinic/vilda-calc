@@ -205,6 +205,17 @@
             <!-- Przycisk czyszczący formularz tylko dla tej podstrony.
                  Pozwala użytkownikowi szybko wyzerować pola kalkulatora HOMA‑IR bez wpływu na inne moduły. -->
             <button type="button" id="resetBtn" class="clear-btn"><i data-lucide="eraser" aria-hidden="true"></i> Wyczyść wszystkie pola</button>
+            <div id="calculationReview" class="card" hidden>
+              <div role="status">
+                <strong>Sprawdź dane przed przeliczeniem</strong>
+                <p id="calculationSource"></p>
+                <p id="calculationLocal"></p>
+              </div>
+              <div class="flex">
+                <button type="button" id="useVisitData">Użyj danych z wizyty</button>
+                <button type="button" id="confirmLocalData">Potwierdzam własne dane</button>
+              </div>
+            </div>
             <!-- Sekcje wynikowe -->
             <div id="wynik"></div>
             <div id="interp"></div>
@@ -390,6 +401,9 @@
         }
         clearResults();
       };
+
+      // Również edycja glukozy czy jednostki nie potwierdza lokalnej oceny.
+      if (!document.getElementById('calculationReview').hidden) return clearResults();
 
       // Walidacja podstawowych pól – glukoza i insulina muszą być liczbami.
       if (isNaN(g) || isNaN(i)) {
