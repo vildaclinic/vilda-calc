@@ -3,6 +3,8 @@ import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { PLIKI as PLIKI_KALKULATORA_GH } from './gh-kalkulator-siatka.mjs';
+import { PLIKI as PLIKI_MONITORA_OTYLOSCI } from './otylosc-monitor-siatka.mjs';
+import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from './otylosc-zalecenia-siatka.mjs';
 
 // E2E-ODŁAMKI (zlecenie właściciela 2026-10-08: „lepszy podział testów między odłamki”).
 //
@@ -78,6 +80,94 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
     'tests/fixtures/gh-kalkulator-wzorzec.json']),
 });
 
+// P-OTYLOSC-DO-KARTY, etap 0 (docs/OTYLOSC_DO_KARTY_PLAN.md — plan w szkicu PR #1288): PR, który zmienia kod leczenia
+// otyłości albo jego otoczenie, uruchamia scenariusze otyłości. Żaden plik PODSTAWOWE_E2E otyłości nie dotyczy.
+// Trzy reguły:
+// - SIATKA_ZALECEN_OTYLOSCI (siatka „Zaleceń”) i SIATKI_MONITORA_OTYLOSCI (siatki monitora w formularzu i w dzienniku
+//   leczenia) idą, jak siatka GH, gdy PR zmienia plik, od którego zależy ich wynik: plik strony testowej (lista PLIKI
+//   z pomocnika siatki), docpro.html, pomocnik albo wzorzec. Strona siatek monitora ładuje też wspólne pliki aplikacji
+//   (m.in. vilda_vault.js i app.js), więc ich zmiana uruchamia te dwie siatki.
+// - SCENARIUSZE_OTYLOSCI (trzy siatki i istniejące scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
+//   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
+//   obesity_response_criteria.js, vilda_cykle_leczenia.js) albo docpro.html. Wspólne pliki aplikacji tej grupy nie
+//   uruchamiają: sam sejf zmienia się w 15–21% commitów audyt (od 2026-12-01 i od 2026-11-01), a wspólne pliki
+//   sprawdza lista podstawowa i nocna regresja.
+// docpro.html liczy się w regułach otyłości tylko przy zmianie poza numerami ?v= (dokumentyBezWersji, plik dodany albo
+// usunięty to zmiana). docpro.html zmienia się w ok. 70% PR-ów do audyt, prawie zawsze przez samo podbicie ?v=, a to idzie
+// razem ze zmianą ładowanego pliku, którą reguła i tak widzi po nazwie. Serwer testów podaje plik po ścieżce bez ?v=,
+// a service worker w Chromium jest zablokowany, więc sam numer nie zmienia wyniku żadnego z tych scenariuszy. Siatka GH
+// liczy docpro.html w całości, jak dotąd.
+// Poza źródłami: vilda_auth_ui.js (karta otyłości w klasycznej Karcie, także tryb dziennika siatki monitora)
+// i vilda_patient_treatment_ui.js (rejestr leczeń). To rozstrzygnięcie wykonawcy do przeglądu właściciela, nie jego
+// decyzja: oba pliki zmieniają się często (vilda_auth_ui.js w 17–25% commitów audyt od 2026-12-01 i od 2026-11-01),
+// a scenariusz zmieniony razem z nimi i tak wchodzi do PR-a jako zmieniony plik. Skutek: PR, który zmienia tylko
+// vilda_auth_ui.js, nie uruchomi siatki monitora w trybie dziennika, choć jej wynik od niego zależy.
+// Poza scenariuszami: pliki chwiejne albo czerwone w nocnej regresji (kursy-otylosci-cykle, otylosc-siatki,
+// otylosc-strona, home-workspace-b1-obesity-point) i konsumenci dziennika (postepy-*, werdykt-*, porownanie-*).
+// Reguły nie zastępują pełnej regresji: nocna regresja Chromium i pelny_e2e przed scaleniem zostają.
+export const POZA_ZRODLAMI_OTYLOSCI = Object.freeze(['vilda_auth_ui.js', 'vilda_patient_treatment_ui.js']);
+const zrodlaOtylosci = (...listy) => Object.freeze([...new Set(listy.flat())]
+  .filter((plik) => !POZA_ZRODLAMI_OTYLOSCI.includes(plik)));
+
+export const SIATKA_ZALECEN_OTYLOSCI = Object.freeze({
+  plik: 'otylosc-zalecenia-siatka.spec.mjs',
+  zrodla: zrodlaOtylosci(PLIKI_ZALECEN_OTYLOSCI, 'docpro.html', 'tests/support/otylosc-zalecenia-siatka.mjs',
+    'tests/fixtures/otylosc-zalecenia-wzorzec.json'),
+  dokumentyBezWersji: Object.freeze(['docpro.html']),
+});
+
+export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
+  pliki: Object.freeze(['otylosc-monitor-siatka.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs']),
+  zrodla: zrodlaOtylosci(PLIKI_MONITORA_OTYLOSCI, 'docpro.html', 'tests/support/otylosc-monitor-siatka.mjs',
+    'tests/fixtures/otylosc-monitor-wzorzec.json', 'tests/fixtures/otylosc-monitor-dziennik-wzorzec.json'),
+  dokumentyBezWersji: Object.freeze(['docpro.html']),
+});
+
+export const SCENARIUSZE_OTYLOSCI = Object.freeze({
+  pliki: Object.freeze([
+    // Siatki zamrażające (etap 3, krok 1): monitor w formularzu i w dzienniku leczenia, „Zalecenia”.
+    ...SIATKI_MONITORA_OTYLOSCI.pliki, SIATKA_ZALECEN_OTYLOSCI.plik,
+    // Monitor DocPro i „Zalecenia”.
+    'otylosc-cykle-rata-1.spec.mjs', 'otylosc-cykle-rata-2.spec.mjs', 'otylosc-cykle-rata-4.spec.mjs',
+    'otylosc-cykle-rata-4-modul.spec.mjs', 'otylosc-edycja-punktu.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs',
+    'otylosc-dawka.spec.mjs', 'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
+    'otylosc-kryteria-chpl.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs', 'home-docpro-readonly.spec.mjs',
+    // Karta otyłości i dziennik leczenia.
+    'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
+    'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
+    // Skok Karta → monitor DocPro.
+    'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs',
+  ]),
+  zrodla: zrodlaOtylosci('obesity_therapy_monitor.js', 'obesity_therapy.js', 'obesity_response_criteria.js',
+    'vilda_cykle_leczenia.js', 'docpro.html'),
+  dokumentyBezWersji: Object.freeze(['docpro.html']),
+});
+
+// Zapas na wzrost docpro.html (dziś ok. 236 kB; domyślny limit execFileSync to 1 MiB).
+const BUFOR_TRESCI_PLIKU = 16 * 1024 * 1024;
+
+/**
+ * Czy plik różni się między bazą a HEAD czymś więcej niż numerami wersji `?v=<cyfry>`. Plik dodany albo usunięty to
+ * zmiana; błąd odczytu (np. przekroczony bufor) też liczy się jako zmiana, żeby reguła raczej uruchomiła scenariusze, niż
+ * je po cichu pominęła.
+ */
+export function zmianaPozaWersjami(plik, baza, katalogRepozytorium = korzen) {
+  const git = (args) => execFileSync('git', args, {
+    cwd: katalogRepozytorium, encoding: 'utf8', stdio: ['ignore', 'pipe', 'pipe'], maxBuffer: BUFOR_TRESCI_PLIKU
+  });
+  const commit = git(['rev-parse', '--verify', '--end-of-options', `${baza}^{commit}`]).trim();
+  const bezWersji = (rewizja) => {
+    try {
+      return git(['show', `${rewizja}:${plik}`]).replace(/\?v=\d+/g, '');
+    } catch {
+      return null;
+    }
+  };
+  const przed = bezWersji(commit);
+  const po = bezWersji('HEAD');
+  return przed === null || po === null || przed !== po;
+}
+
 /** Pliki spec wybierane przez zmianę kodu lub wspólnego pomocnika, który sprawdzają. */
 export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
   const git = (args) => execFileSync('git', args, {
@@ -90,7 +180,18 @@ export function zaleznePlikiE2E(baza, katalogRepozytorium = korzen) {
   if (zmienione.includes('vilda_patient_record_history.js') || zmienione.includes('tests/support/cold-upgrade-record-proof.mjs')) {
     zalezne.push('navigation-performance-offline.spec.mjs', 'docpro-prognoza-offline.spec.mjs', 'header-patient-status-offline.spec.mjs');
   }
-  return zalezne;
+  // Reguły otyłości: dokument z dokumentyBezWersji liczy się tylko przy zmianie poza numerami ?v= (porównanie raz na plik).
+  const pozaWersjami = new Map();
+  const wyzwala = (regula) => zmienione.some((plik) => {
+    if (!regula.zrodla.includes(plik)) return false;
+    if (!regula.dokumentyBezWersji.includes(plik)) return true;
+    if (!pozaWersjami.has(plik)) pozaWersjami.set(plik, zmianaPozaWersjami(plik, commit, katalogRepozytorium));
+    return pozaWersjami.get(plik);
+  });
+  if (wyzwala(SIATKA_ZALECEN_OTYLOSCI)) zalezne.push(SIATKA_ZALECEN_OTYLOSCI.plik);
+  if (wyzwala(SIATKI_MONITORA_OTYLOSCI)) zalezne.push(...SIATKI_MONITORA_OTYLOSCI.pliki);
+  if (wyzwala(SCENARIUSZE_OTYLOSCI)) zalezne.push(...SCENARIUSZE_OTYLOSCI.pliki);
+  return [...new Set(zalezne)];
 }
 
 /** Stałe scenariusze, pliki testowe dodane lub zmienione względem bazy PR-a i testy zmienionego kodu. */

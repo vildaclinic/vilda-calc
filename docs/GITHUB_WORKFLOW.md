@@ -178,6 +178,29 @@ pliki `tests/e2e/*.spec.mjs` dodane lub zmienione w PR-ze. Stała lista jest w
 `tests/support/odlamki-e2e.mjs`. Selekcja porównuje testowane drzewo z pierwszym
 rodzicem commita scalenia (`HEAD^1`). Przy ręcznym uruchomieniu CI na gałęzi PR-a wybór `baza_pr` wskazuje aktualną gałąź docelową.
 Lista podstawowa obejmuje również Szybką ścieżkę, korektę historycznej wizyty i kosz wizyt.
+
+Do zestawu dochodzą scenariusze zależne od plików zmienionych w PR-ze; ich reguły są
+w tym samym pliku. Siatka kalkulatora GH idzie, gdy PR zmienia plik jej strony testowej,
+`docpro.html`, pomocnik albo wzorzec siatki (P-GH-DO-KARTY, etap 2). Otyłość ma trzy
+reguły (P-OTYLOSC-DO-KARTY, etap 0). Siatka „Zaleceń” i dwie siatki monitora idą, jak
+siatka GH, gdy PR zmienia plik, od którego zależy ich wynik: plik strony testowej siatki
+(dla siatek monitora także m.in. `vilda_vault.js` i `app.js`), `docpro.html`, pomocnik
+albo wzorzec. Wszystkie scenariusze otyłości — trzy siatki oraz wybrane scenariusze
+monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem i skoku do monitora — idą, gdy
+PR zmienia kod otyłości (`obesity_therapy_monitor.js`, `obesity_therapy.js`,
+`obesity_response_criteria.js`, `vilda_cykle_leczenia.js`) albo `docpro.html`. W regułach
+otyłości `docpro.html` liczy się tylko przy zmianie poza numerami `?v=`. Reguły
+otyłości pomijają `vilda_auth_ui.js` i `vilda_patient_treatment_ui.js`, bo zmieniają się
+często, a scenariusz zmieniony razem z nimi i tak wchodzi do zestawu jako zmieniony plik.
+To rozstrzygnięcie wykonawcy, a nie decyzja właściciela; czeka na jego przegląd. Skutek:
+PR, który zmienia tylko `vilda_auth_ui.js`, nie uruchomi siatki monitora w trybie
+dziennika, choć jej wynik od tego pliku zależy. Zmiana `vilda_patient_record_history.js`
+uruchamia scenariusze migracji zapisu offline. Reguły nie zastępują pełnej regresji
+przed scaleniem. Wybór porównuje commity, nie pliki niezatwierdzone. Po commicie
+liczbę plików i szacunek odłamków pokazuje
+`node tests/scripts/odlamki-e2e.mjs --plan=3 --baza=origin/audyt`, a listę plików odłamka
+`--odlamek=<k>/3 --zapisz=<plik> --baza=origin/audyt`.
+
 CI dobiera 3, 6 albo 12 runnerów Chromium do oszacowanego czasu wybranych testów.
 Przy tym obliczeniu uwzględnia czas pojedynczego długiego pliku i cztery równoległe procesy na runnerze.
 
