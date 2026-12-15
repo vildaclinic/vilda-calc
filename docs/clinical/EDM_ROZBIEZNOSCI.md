@@ -179,7 +179,8 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   (instrukcja § 2 pkt 6 i 10).
 - **Stan.** Poprawka zapisanej wizyty („Edytuj wizytę”, potem „Zapisz zmiany”) idzie przez `updateSnapshotPayload`
   z `expectedVisit`: ten sam zapis, rewizja o 1 wyższa, zachowana chwila pierwszego zapisu. Treści sprzed
-  poprawki nie ma. Dotyczy też list punktów leczenia w zapisie wizyty. Sprawdzone w kodzie
+  poprawki nie ma. Dotyczy też list punktów leczenia w zapisie wizyty. Tą samą drogą idzie każdy kolejny zapis
+  rozpoczętej wizyty, która ma już swój zapis (`revisionTarget`; z kodu i z sondy na module). Sprawdzone w kodzie
   (`vilda_home_encounter.js`, `revisionTarget`; `vilda_data_import_export.js:1519`; `vilda_vault.js:4224–4238`)
   i pomiarem na kodzie sejfu uruchomionym poza przeglądarką, na fikcyjnych danych; nie w przeglądarce.
 - **Status.** Do decyzji. Zapisane przy `docs/OTYLOSC_DO_KARTY_PLAN.md` (uzasadnienie wariantu M1); dotyczy

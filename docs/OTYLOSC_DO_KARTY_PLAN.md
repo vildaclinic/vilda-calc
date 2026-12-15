@@ -40,13 +40,15 @@ aplikacja trzyma wpisy leczenia (dziś dwa: lista w wizycie i dziennik); **dzien
 pacjenta; **lista w wizycie** — `obesityTherapyPoints` w zapisie wizyty; **lustro** (w skrócie: kopia) — lista w
 wizycie będąca kopią dziennika; **projekcja** — lista złożona przy odczycie z dziennika i listy w wizycie; **punkt** —
 nazwa wpisu w monitorze DocPro i pozycja listy w wizycie; **dawny punkt** — punkt listy w wizycie, którego nie ma w
-dzienniku; **punkt lustra** — punkt zapisany z projekcji, z polem `dziennik`; **najpóźniej zapisana wizyta** — zapis
-wizyty o najpóźniejszym `savedAtISO` (chwila utworzenia tego zapisu; „Edytuj wizytę” jej nie zmienia); z niego sejf
-liczy listy pacjentów. Zwykle to ostatnia wizyta pacjenta; wyjątek: wizyta zapisana dziś z wcześniejszą datą medyczną
-(np. uzupełnienie wizyty z marca) jest „najpóźniej zapisana”, choć według daty nie jest najnowsza; **fakty list** —
-to, od czego zależą listy pacjentów: rodzaj i lek ostatniego punktu, leki wszystkich punktów, istnienie jakiegokolwiek
-punktu; **żółta linia** — stała informacja w Karcie „Listy pacjentów zobaczą zmianę po zapisie wizyty.”, pokazywana,
-gdy fakty list w najpóźniej zapisanej wizycie różnią się od projekcji (etap 4).
+dzienniku; **punkt lustra** — punkt zapisany z projekcji, czyli kopia wpisu dziennika: ma w polu `dziennik`
+identyfikator wpisu (`dziennik.entryId`) albo — w lustrach zapisanych bez tego pola — identyfikator wpisu dziennika
+(`otyl-…`, `otylm-…`); **najpóźniej zapisana wizyta** — zapis wizyty o najpóźniejszym `savedAtISO` (chwila utworzenia
+tego zapisu; „Edytuj wizytę” jej nie zmienia); z niego sejf liczy listy pacjentów. Zwykle to ostatnia wizyta pacjenta;
+wyjątek: wizyta zapisana dziś z wcześniejszą datą medyczną (np. uzupełnienie wizyty z marca) jest „najpóźniej
+zapisana”, choć według daty nie jest najnowsza; **fakty list** — to, od czego zależą listy pacjentów: czy ostatni
+punkt jest Zakończeniem, lek ostatniego punktu, leki wszystkich punktów, istnienie jakiegokolwiek punktu; **żółta
+linia** — stała informacja w Karcie „Listy pacjentów zobaczą zmianę po zapisie wizyty.”, pokazywana, gdy fakty list w
+najpóźniej zapisanej wizycie różnią się od projekcji (etap 4).
 
 ## Po co
 
@@ -58,8 +60,8 @@ docelowo służyć tylko do liczenia i niczego nie zapisywać dla konkretnego pa
 Karta „Leczenie otyłości” w DocPro ma dwie zakładki: „Zalecenia” (dobór leku, uwagi kwalifikacyjne, tekst zaleceń dla
 pacjenta) i „Monitorowanie leczenia”. Etapy 1–8 tego planu przenoszą do Karty monitorowanie. Dla „Zaleceń” plan
 proponuje drogę wzorem GH: przy Włączeniu w Karcie lekarz widzi uwagi kwalifikacyjne i kopiuje tekst zaleceń (etap
-7b), a sama zakładka zostaje w DocPro jako narzędzie bez pacjenta i bez zapisu. To decyzja DO8 — do wyboru jest też
-pozostawienie „Zaleceń” tylko w DocPro.
+7b), a sama zakładka zostaje w DocPro jako narzędzie do liczenia i kopiowania, bez zapisu dla pacjenta. To decyzja DO8
+— do wyboru jest też pozostawienie „Zaleceń” tylko w DocPro.
 
 Dziś leczenie otyłości jednego pacjenta żyje w dwóch miejscach. Karta pokazuje przebieg, ocenę wg ChPL i dziennik
 wpisów, ale dodać w niej można tylko Kontynuację, i tylko w trwającym cyklu. Włączenie, Zakończenie i zmianę leku
@@ -85,7 +87,9 @@ z 2026-11-17/18).
 3. **Trzy osobne analizy wykonawcy — zasad dokumentacji, danych na kilku urządzeniach oraz pracy lekarza i kosztu —
    wskazały ten sam wariant magazynu:** dziennik zostaje źródłem, a kopię w wizycie pisze Karta (M1) — z poprawkami,
    które ten plan przejmuje. To jedyny wariant, który nie odwraca żadnej zapisanej decyzji właściciela i w którym
-   praca na dwóch urządzeniach nie niszczy źródła.
+   praca na dwóch urządzeniach nie niszczy źródła. Kilka decyzji plan jednak zawęża albo zmienia — wymienia je tabela
+   „Co ten plan robi z zapisanymi decyzjami”, przy większości z nich ze wskazaniem decyzji (DO), w której właściciel
+   ma je potwierdzić.
 4. **Pomiary znalazły sześć usterek istniejących dziś**, niezależnych od przeniesienia (sekcja „Usterki istniejące
    dziś”). Dwie mogą już dotyczyć prawdziwych danych: zdublowane wpisy, gdy zapis wizyty dotarł na drugie urządzenie
    bez notatek dziennika, i kolejność Zakończenia i Włączenia z tego samego dnia — po zmianie leku jednego dnia
@@ -174,8 +178,9 @@ MB = 1 000 000 bajtów.
   lekach) i funkcja `evaluate` są w zminifikowanej linii 1; `punktOceny` i `tygodnieOceny` są czytelne.
 - `vilda_farmakoterapia.js` (czytelny, 3 strony): drugi, niezależny silnik progów kwalifikacji; korzysta z niego tylko
   plan raportu (`vilda_raport_plan.js`).
-- „Postępy” (`vilda_postepy_doroslego*.js`), werdykty trajektorii, siatki, „Status” i statystyki Bazy pacjentów
-  czytają projekcję i nie są przedmiotem przeniesienia.
+- „Postępy” (`vilda_postepy_doroslego*.js`), werdykty trajektorii w Karcie, siatki, „Status” i statystyki Bazy
+  pacjentów czytają projekcję; trajektoria na stronach wzrostu i porównanie kliniczne wizyt czytają listę w wizycie
+  (sekcja „Dane: dwa magazyny”). Żadne z nich nie jest przedmiotem przeniesienia.
 
 ### Karta dziś
 
@@ -237,10 +242,15 @@ Jak to dziś działa razem (z kodu):
 - **Który zapis wizyty czyta sejf.** Listy pacjentów i oś czasu biorą listę z zapisu o najpóźniejszym `savedAtISO`,
   czyli z wizyty, którą po raz pierwszy zapisano najpóźniej (`vilda_vault.js:15508`, `:15826–15830`). To nie zawsze
   wizyta najnowsza klinicznie ani ostatnio poprawiana: poprawka przez „Edytuj wizytę” zapisuje w tym samym wierszu i
-  zachowuje `savedAtISO` (`vilda_vault.js:4238`, `:12870`; `vilda_data_import_export.js:1519`). Kolejny zapis tej
-  samej rozpoczętej wizyty tworzy nowy zapis z nową chwilą (pomiar). Wyjątki: „Przywróć tę wersję” w Historii wersji
-  tworzy nowy zapis z bieżącą chwilą, a edycja pomiaru w klasycznej Karcie nadaje bieżącą chwilę najnowszemu zapisowi
-  (`vilda_auth_ui.js:7089`; ten zapis i tak był najpóźniejszy).
+  zachowuje `savedAtISO` (`vilda_vault.js:4238`, `:12870`; `vilda_data_import_export.js:1519`). Tak samo działa każde
+  kolejne „Zapisz zmiany” w rozpoczętej wizycie, która ma już swój zapis (formularz Gabinetu i DocPro w powłoce
+  aplikacji): ten sam wiersz, wyższa rewizja, `savedAtISO` bez zmiany (`revisionTarget`,
+  `vilda_home_encounter.js:596–613`; `vilda_data_import_export.js:1492`, `:1519`; z kodu i z sondy na module, nie w
+  przeglądarce). Wyjątki: ponowny zapis tej samej wizyty funkcją `savePatient` — tak zapisuje droga bez formularza
+  wizyty Gabinetu (`vilda_data_import_export.js:1456–1457`, `:1519`; z kodu) — tworzy nowy zapis z nową chwilą (pomiar
+  na kodzie sejfu); „Przywróć tę wersję” w Historii wersji też tworzy nowy zapis z bieżącą chwilą, a edycja pomiaru w
+  klasycznej Karcie nadaje bieżącą chwilę najnowszemu zapisowi (`vilda_auth_ui.js:7089`; ten zapis i tak był
+  najpóźniejszy).
 - **Od czego zależą listy.** „Aktualnie leczeni” — od rodzaju i leku ostatniego punktu. „Kiedykolwiek lek X” — od leku
   rozpoznanego w dowolnym punkcie. Lista wg nazwy leku — od tekstu leku albo substancji („kiedykolwiek”: dowolnego
   punktu; „aktualnie”: ostatniego punktu, jeśli nie jest Zakończeniem) oraz od notatek o leku. „Kiedykolwiek leczeni”
@@ -266,7 +276,7 @@ etap 1 usuwa te, które da się usunąć bez zdarzeń przebiegu w Karcie.
 | U2 | Wpisy z tą samą datą stoją w kolejności notatek, a sejf oddaje notatki od najnowszej (`vilda_vault.js:15342`, `:15434`; `vilda_cykle_leczenia.js:1101–1106`, `:197`). Wpis zapisany albo poprawiony później staje więc przed wcześniejszym | Zakończenie, a po nim Włączenie z tą samą datą (zmiana leku) od razu po zapisie składają się w jeden cykl z niezgodnością „dwa Włączenia”, a przy innym leku także „zmiana substancji” (pomiar). Późniejsza poprawka Zakończenia odwraca kolejność z powrotem, poprawka Włączenia znów ją psuje. To samo dzieje się z dawną parą z jednego dnia po pierwszym zapisie w dzienniku. Lustro zapisane z takiej projekcji kończy się Zakończeniem, więc pacjent znika z list „aktualnie leczeni” i „aktualnie lek X”, choć tego dnia włączono nowy lek (pomiar). Projekcja też pokazuje cykl jako zakończony, więc żółta linia z etapu 4 tego nie wykryje | etap 1; DO13 (zmiana kliniczna) |
 | U3 | Zmiana zapisana w starszej, edytowanej wizycie nie trafia do list pacjentów, bo sejf czyta najpóźniej zapisaną wizytę | lista pacjentów pokazuje stan sprzed zmiany | zasada 4; etap 4 |
 | U4 | Wizyta z lustrem trafia do Kosza; wpis dziennika zostaje. Podobnie działa „Przywróć tę wersję” w Historii wersji: zapisuje starą wersję wizyty ze starą listą jako nowy, najpóźniejszy zapis | Karta pokazuje leczenie „zakończone”, lista pacjentów — „trwa”; przywrócenie wizyty z Kosza przywraca stare lustro (pomiar w obu przypadkach) | etap 4 (żółta linia); DO4 |
-| U5 | Usunięcie notatki wersji na poziomie sejfu zmienia wpis bez komunikatu: usunięcie najnowszej wersji cofa wpis do poprzedniej treści, usunięcie notatki wycofania przywraca usunięty wpis, usunięcie wersji środkowej daje stan „konflikt”, a usunięcie jedynej notatki usuwa wpis z dziennika (gdy jest lustro, punkt wraca jako dawny punkt i następny zapis przenosi go jako nowy wpis ze źródłem „gabinet”, bez komentarza). Interfejs notatek ukrywa wpisy dziennika, ale starsza wersja aplikacji pokazuje je jak zwykłe notatki | w Karcie nie ma śladu zmiany; w sejfie zostaje tylko znacznik usunięcia notatki (kasowany po 365 dniach) | etap 1 (widoczny stan zamiast cichego cofnięcia) |
+| U5 | Usunięcie notatki wersji na poziomie sejfu zmienia wpis bez komunikatu: usunięcie najnowszej wersji cofa wpis do poprzedniej treści, usunięcie notatki wycofania przywraca usunięty wpis, usunięcie wersji środkowej daje stan „konflikt”, a usunięcie jedynej notatki usuwa wpis z dziennika (gdy jest lustro, punkt wraca jako dawny punkt i następny zapis przenosi go jako nowy wpis ze źródłem „gabinet”, bez komentarza). Interfejs notatek ukrywa wpisy dziennika, ale starsza wersja aplikacji pokazuje je jak zwykłe notatki | w Karcie nie ma śladu zmiany; w sejfie zostaje tylko znacznik usunięcia notatki (kasowany po 365 dniach) | etap 1 (widoczny stan zamiast cichego cofnięcia); DO14 (e); R-15 |
 | U6 | Monitor: trzy drogi zmieniają listę bez dziennika, czwarta gubi zapis, gdy dziennik nie jest wczytany | zmiana istnieje tylko w formularzu jednej wizyty i może zniknąć przy następnym odczycie | etap 8a; R-13 |
 
 ### Czego brakuje w Karcie
@@ -323,27 +333,30 @@ lekarza i kosztu. Wszystkie trzy wskazały M1 z poprawkami. Rozstrzygnęły pomi
   późniejszej poprawce tej samej wizyty na urządzeniu B. W M2 i M3 ginie wtedy źródło, a lista pacjentów dalej
   pokazuje, że leczenie trwa. W M1 ginie tylko kopia — wpis zostaje w dzienniku i projekcja jest pełna. Lista
   pacjentów też pokazuje wtedy „trwa”, ale tylko do następnego zapisu lustra (stąd żółta linia w etapie 4).
-- **Poprawka wizyty zapisuje w tym samym wierszu.** „Edytuj wizytę” zapisuje przez `updateSnapshotPayload`: rośnie
-  rewizja, a wersji sprzed poprawki nie ma (`vilda_data_import_export.js:1519`, `vilda_vault.js:4224–4238`; pomiar;
-  R-14). W dzienniku każda wersja wpisu jest osobną notatką zapisaną raz. Przeniesienie zdarzeń przebiegu do listy
-  wizyty (M2, M3) byłoby krokiem wstecz wobec instrukcji EDM § 2 pkt 6.
+- **Poprawka wizyty zapisuje w tym samym wierszu.** „Edytuj wizytę” i każdy kolejny zapis rozpoczętej wizyty, która ma
+  już swój zapis, zapisują przez `updateSnapshotPayload`: rośnie rewizja, a wersji sprzed poprawki nie ma
+  (`vilda_data_import_export.js:1519`, `vilda_vault.js:4224–4238`; pomiar; R-14). W dzienniku każda wersja wpisu jest
+  osobną notatką zapisaną raz. Przeniesienie zdarzeń przebiegu do listy wizyty (M2, M3) byłoby krokiem wstecz wobec
+  instrukcji EDM § 2 pkt 6.
 - **M2 wymaga zmiany decyzji nr 2** i przeniesienia dziennika z powrotem do wizyt. Szacunek autora wariantu: 1,5–2
   razy praca GH. Uwaga wspólna dla wszystkich wariantów: dziennik nie przechowuje zapisanego BMI punktu bez wzrostu
   ani pól nieznanych. Gubi je już dzisiejsze przeniesienie dawnych punktów do dziennika (pomiar), a więc także
   projekcja i lustro.
 - **M2 i M3 nie znoszą starszej wersji aplikacji.** Po przełączeniu żadne urządzenie ze starszą wersją nie mogłoby
   niczego zapisać, a blokady starszych wersji w aplikacji nie ma (`docs/PATIENT_VISITS.md`, „Zgodność i wycofanie”).
-  M1 nie zmienia formatu danych, więc każdy etap do 8a cofa jeden mały PR.
+  M1 nie zmienia dotychczasowych pól ani sejfu — dodaje tylko pola wersji w metadanych notatki, które starsza wersja
+  aplikacji pomija (zasada 7) — więc kod każdego etapu do 8a cofa jeden mały PR; wpisy już zapisane zostają.
 - **M1 w kształcie z pierwszego szkicu miał błąd.** Szkic zakładał, że zapis każdej edytowanej wizyty odświeża listy
   pacjentów. Nie odświeża, jeśli nie jest to najpóźniej zapisana wizyta (U3). Stąd zasada 4 i kolejność etapów.
 
 Propozycja wykonawcy: **M1 z poprawkami** (zasady i etapy niżej). Uzasadnienie w skrócie:
 
-- Dziennik jest źródłem prawdy już dziś. M1 nie zmienia kształtu danych ani sejfu i nie wymaga nowej migracji (dawne
-  punkty nadal przenosi pierwszy zapis w dzienniku).
+- Dziennik jest źródłem prawdy już dziś. M1 nie zmienia dotychczasowych pól ani sejfu (dochodzą tylko dodatkowe pola
+  wersji — zasada 7) i nie wymaga nowej migracji (dawne punkty nadal przenosi pierwszy zapis w dzienniku).
 - Podział „zdarzenie przebiegu / zwykła Kontynuacja” już istnieje w kodzie (`zmianaPrzebiegu`). Dziś decyduje, co
-  wolno poprawić w Karcie, a co odsyła do DocPro. Po przeniesieniu ta sama granica decyduje, co wymaga otwartej
-  wizyty.
+  wolno poprawić w Karcie, a co odsyła do DocPro. Po przeniesieniu ta sama granica decyduje, co wymaga nowej albo
+  najpóźniej zapisanej wizyty i zapisu wizyty od razu. Otwartej wizyty wymaga ponadto każda Kontynuacja ze źródłem
+  „Gabinet” (DO2 a, e).
 - Listy pacjentów zależą od zdarzeń przebiegu. Jeżeli takie zdarzenia powstają wyłącznie w nowej albo najpóźniej
   zapisanej wizycie, jej zapis niesie świeże lustro i listy są aktualne bez zmiany sejfu. Kontynuacja wpisana poza
   wizytą list nie zmienia. Przypadki, w których listy mimo to czytają starą listę (Kosz, „Przywróć tę wersję”, zapis z
@@ -373,7 +386,7 @@ dziennik, a lustro znika.
 | 2026-11-19, P-OTYLOSC-SKOK | powód nieaktywnego przycisku jest stale widoczny pod przyciskiem (dymka nie widać na telefonie) | **do decyzji**: zostaje (propozycja) czy dymek jak w GH po decyzji F z 2026-12-08 (DO15) |
 | 2026-11-19, P-OTYLOSC-SKOK | sekcja „Wpisy leczenia” jak na makiecie: mniejszy „+ Kontynuacja”, małe przyciski | **zmieniona** w etapie 7 (tabela w blokach cykli) — nowa makieta |
 | 2026-11-19, P-OTYLOSC-SIATKI, decyzja 2 | wpis zmierzony w gabinecie, dodany bez wizyty — czerwona kropka jak pomiar z wizyty | **zostaje** (rysowanie bez zmian); po DO2 (a) taki wpis powstaje tylko w otwartej wizycie |
-| 2026-12-01 i 2026-12-02, makieta 4a planu GH (decyzje 1) | punkt GH zapisuje się od razu, bez „Cofnij”; zapis punktu w otwartej wizycie to zapis całej wizyty, razem z innymi niezapisanymi polami | **przyjęte przez analogię** dla zdarzeń przebiegu — do potwierdzenia (DO4 e, f) |
+| 2026-12-01 i 2026-12-02, makieta 4a planu GH (decyzje 1) | punkt GH zapisuje się od razu, bez „Cofnij”; zapis punktu w otwartej wizycie to zapis całej wizyty, razem z innymi niezapisanymi polami | **przyjęte przez analogię** — do potwierdzenia: zapis od razu po wpisie tylko dla zdarzeń przebiegu (DO4 e); zapis całej nowej wizyty przed jej pierwszym wpisem — dla każdego wpisu z oznaczeniem wizyty, także Kontynuacji z pomiarem wizyty (DO4 f) |
 | 2026-12-01, D3 planu GH | terapie prowadzone w czasie przechodzą do Karty | **wykonywana** |
 | 2026-12-01, D2 planu GH | bez wczytanego pacjenta zostaje sam kalkulator; punkty leczenia tylko w Karcie | **przyjęta przez analogię** w 8a — do potwierdzenia (DO11) |
 | 2026-12-01, D5, D8, D10, D12 planu GH | dowód równoważności; stałe 1:1 do plików danych; paczka interfejsu wizyt; tabele bez scalania | **przyjęte przez analogię** — do potwierdzenia: D5 w DO9 (b); D8, D12 i D10 w DO10 |
@@ -390,7 +403,9 @@ dziennik, a lustro znika.
 
 1. **Jedno miejsce wpisu: Karta pacjenta.** DocPro niczego nie zapisuje dla pacjenta (kierunek z 2026-12-14).
 2. **Jedno źródło prawdy: dziennik.** Lista w wizycie jest lustrem — kopią dla list pacjentów, pisaną jedną funkcją;
-   nikt jej nie edytuje. Do 8b drugim piszącym jest monitor DocPro (etap 4). Widoki kliniczne czytają projekcję.
+   nikt jej nie edytuje. Do 8b drugim piszącym jest monitor DocPro (etap 4). Widoki kliniczne czytają projekcję;
+   wyjątki — widoki, które dziś czytają samą listę w wizycie — wymienia sekcja „Dane: dwa magazyny”; plan ich nie
+   przepina.
 3. **Zdarzenia przebiegu tylko w otwartej wizycie**, w Karcie w Gabinecie: Włączenie, Zakończenie, zmiana leku,
    pierwszy wpis cyklu oraz ich poprawki i unieważnienia. Regułę stosuje kod Karty (funkcja `zmianaPrzebiegu`, która
    dziś odsyła do DocPro) — w jednym miejscu, z testem. Sejf sprawdza przy zapisie tylko to, o co Karta poprosi: że
@@ -408,7 +423,9 @@ dziennik, a lustro znika.
    Żadna droga nie omija reguł cykli ani dziennika.
 7. **Bez zmiany sejfu i bez zmiany dotychczasowych pól.** Nowe pola (oznaczenie wizyty, przyczyna unieważnienia) są
    polami wersji w metadanych notatki, tylko dodatkowymi, i wchodzą dopiero po decyzjach DO3 i DO4 (etap 4, „Zgodność
-   wstecz nowych pól”). Bez nowej wartości operacji — starsza wersja aplikacji musi dalej czytać każdą notatkę.
+   wstecz nowych pól”). Wyjątek: jeżeli trwały zapis stanu „wersję usunięto” (etap 1, punkt 5) wymaga nowego pola,
+   wchodzi ono w etapie 1, na tych samych warunkach. Bez nowej wartości operacji — starsza wersja aplikacji musi dalej
+   czytać każdą notatkę.
 8. **Nic nie znika.** Poprawka to nowa wersja wpisu. Usunięcie to wersja „wycofana”, widoczna na liście. Plan nie
    dodaje żadnej drogi trwałego usuwania.
 9. **Rozjazd jest widoczny.** Gdy listy pacjentów mogą nie zgadzać się z dziennikiem, Karta mówi to wprost.
@@ -430,24 +447,25 @@ dziennik, a lustro znika.
 | Etap | Zakres | Klasyfikacja zmiany | Zależności |
 |---|---|---|---|
 | 0 | Decyzje właściciela; wpisy R-11–R-15 i pytanie prawne (zrobione); reguła CI dla otyłości; pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
-| 1 | Uszczelnienie odczytu i lustra, bez nowych rodzajów wpisu w Karcie: raport stanu danych, punkt lustra nie jest dawnym punktem, powtórki pokazane lekarzowi, kolejność wpisów z jednego dnia, widoczny stan po usunięciu notatki, reguły przy „Przywróć” i pytanie potwierdzające, przerwany zapis, testy kilku urządzeń | funkcjonalna (odczyt i przenoszenie dawnych punktów); reguła kolejności — kliniczna; stan po usunięciu notatki — do oceny klinicznej (DO14 e); makieta (raport, komunikaty z punktów 3 i 5) | DO1, DO13, DO14 |
+| 1 | Uszczelnienie odczytu i lustra, bez nowych rodzajów wpisu w Karcie: raport stanu danych, punkt lustra nie jest dawnym punktem, powtórki pokazane lekarzowi, kolejność wpisów z jednego dnia, widoczny stan po usunięciu notatki, reguły przy „Przywróć” i pytanie potwierdzające, przerwany zapis, testy kilku urządzeń | funkcjonalna (odczyt i przenoszenie dawnych punktów); reguła kolejności — kliniczna; stan po usunięciu notatki — do oceny klinicznej (DO14 e); makieta (raport, dopisek z punktu 2, komunikaty z punktów 3 i 5, przejęcie punktu lustra — DO14 c) | DO1, DO13, DO14, DO15 |
 | 2 | „Leczenie otyłości” w rejestrze modułów: pozycja w oknie „Wybierz rodzaj leczenia”, pozycja na liście leczeń, własna sekcja z dzisiejszą kartą; przejścia do DocPro zostają | brak — bez zmiany zapisu i obliczeń; makieta | DO7 |
 | 3 | Przygotowanie: testy zamrażające zachowanie monitora i „Zaleceń”; katalog leków i tabele dawek jako dane; czytelne źródło `obesity_therapy.js` (krok 2b, według DO9); czytelne funkcje wiersza tabeli i sprawdzania wpisu | testy; refaktoryzacja 1:1 z testem różnicowym | DO10; DO9 dla kroków 2b i 3 |
-| 4 | Karta pisze lustro: projekcja wstawiana do otwieranej wizyty, Kontynuacja z pomiarem wizyty, żółta linia „listy pacjentów zobaczą zmianę…”, oznaczenie wizyty na wpisie | funkcjonalna (zapis); do oceny klinicznej: lista w wizycie jest wejściem werdyktów trajektorii na stronach wzrostu i porównania wizyt — test różnicowy przed i po, a przy różnicy wyniku zmiana kliniczna (`AGENTS.md` § 3); makieta | po 1 — na wszystkich urządzeniach (DO11 a) — i po 2 (ten sam gospodarz sekcji i miejsce karty w makiecie); DO1, DO2, DO4, DO5, DO6 |
-| 5 | Zdarzenia przebiegu w Karcie w otwartej wizycie: Włączenie (także pierwsze i z datą wsteczną), Zakończenie, zmiana leku | funkcjonalna: te same reguły R1–R9; makieta | po 2, 3 i 4; DO2, DO4, DO5, DO8, DO13, DO15 |
-| 6 | Poprawianie i unieważnianie każdego rodzaju wpisu; pytania przed zapisem poprawki; naprawa zapisu „wymaga uporządkowania”; cykl bez Włączenia po poprawce albo unieważnieniu | funkcjonalna; makieta | po 5; DO3, DO4, DO11 (a), DO15 |
-| 7 | Tabela wpisów w blokach cykli z kolumnami monitora; podpowiedź leku z notatek | tabela — funkcjonalna: nowy widok wyników w Karcie, liczby 1:1 z monitorem, test różnicowy; różnica wobec nagłówka cyklu albo „Analizy” — do decyzji (DO10); podpowiedź leku — funkcjonalna, zmienia zapis (sekcja EDM); makieta | tabela: po 3; podpowiedź leku: po 6 i DO8, osobny PR |
+| 4 | Karta pisze lustro: projekcja wstawiana do otwieranej wizyty, Kontynuacja z pomiarem wizyty, żółta linia „listy pacjentów zobaczą zmianę…”, oznaczenie wizyty na wpisie | funkcjonalna (zapis); do oceny klinicznej: lista w wizycie jest wejściem werdyktów trajektorii na stronach wzrostu i porównania wizyt — test różnicowy przed i po, a przy różnicy wyniku zmiana kliniczna (`AGENTS.md` § 3); makieta | po 1 — na wszystkich urządzeniach (DO11 a) — i po 2 (ten sam gospodarz sekcji i miejsce karty w makiecie); DO1, DO2, DO4, DO5, DO6, DO14 (d) |
+| 5 | Zdarzenia przebiegu w Karcie w otwartej wizycie: Włączenie (także pierwsze i z datą wsteczną), Zakończenie, zmiana leku | funkcjonalna: te same reguły R1–R9; makieta | po 2, po krokach 1, 2a i 3 etapu 3 i po 4; DO2, DO4, DO5, DO8, DO13, DO15 |
+| 6 | Poprawianie i unieważnianie każdego rodzaju wpisu; pytania przed zapisem poprawki; naprawa zapisu „wymaga uporządkowania”; cykl bez Włączenia po poprawce albo unieważnieniu; przejęcie punktu lustra, który jest Włączeniem albo Zakończeniem (DO14 c) | funkcjonalna; makieta | po 5; DO2 (e)–(f), DO3, DO4, DO11 (a), DO14 (c), DO15 |
+| 7 | Tabela wpisów w blokach cykli z kolumnami monitora; podpowiedź leku z notatek — tylko jeżeli właściciel tak zdecyduje w DO8 (d) | tabela — funkcjonalna: nowy widok wyników w Karcie, liczby 1:1 z monitorem, test różnicowy; różnica wobec nagłówka cyklu albo „Analizy” — do decyzji (DO10); podpowiedź leku — funkcjonalna, zmienia zapis (sekcja EDM); makieta | tabela: po kroku 3 etapu 3; podpowiedź leku: po 6 i DO8, osobny PR |
 | 7b | „Zalecenia” przy Włączeniu w Karcie — jeżeli właściciel tak zdecyduje w DO8: uwagi kwalifikacyjne i tekst zaleceń z „Kopiuj zalecenia” dla wybranego leku | funkcjonalna: przeniesienie 1:1 z czytelnego źródła, test różnicowy wobec zamrożonych wyników „Zaleceń”; progi i teksty bez zmian; makieta | po 5 i po kroku 2b etapu 3; DO8, DO9, DO10 |
-| 8a | Otyłość w DocPro tylko do odczytu; przyciski „… w DocPro →” w Karcie ukryte przełącznikiem — zastępują je działania w Karcie | funkcjonalna (wyłączenie zapisu w DocPro); makieta (belka w DocPro, informacja w Karcie) | po 5 i 6 (i po podpowiedzi leku z etapu 7, jeżeli ma przejść do Karty — DO8) oraz po co najmniej 2 tygodniach pracy w Karcie; DO6, DO8, DO11 |
-| 8b | Monitor znika z DocPro; „Zalecenia” zostają narzędziem bez zapisu; porządki | brak; makieta (widok po zniknięciu zakładki) | po 7 (Karta ma tabelę z kolumnami monitora); co najmniej 2 tygodnie po 8a, na słowo właściciela; DO11 (d)–(e) |
+| 8a | Otyłość w DocPro tylko do odczytu; przyciski „… w DocPro →” w Karcie ukryte przełącznikiem — zastępują je działania w Karcie | funkcjonalna (wyłączenie zapisu w DocPro); makieta (belka w DocPro, informacja w Karcie) | po 5 i 6 (i po podpowiedzi leku z etapu 7, jeżeli ma przejść do Karty — DO8) oraz po co najmniej 2 tygodniach pracy w Karcie; DO6, DO8, DO11, DO15 |
+| 8b | Monitor znika z DocPro; „Zalecenia” zostają narzędziem bez zapisu; teksty w `vilda_auth_ui.js`; porządki | funkcjonalna (zapis): znika drugi piszący lustro — po 8b nic w DocPro nie wstawia projekcji do listy formularza (test w opisie etapu); sekcja EDM w PR; makieta (widok po zniknięciu zakładki) | po 7 (Karta ma tabelę z kolumnami monitora); co najmniej 2 tygodnie po 8a, na słowo właściciela; DO11 (d)–(e) |
 | 9 | Kierunek, osobna decyzja: listy pacjentów i oś czasu liczone z dziennika; lustro znika | zmiana sejfu | zmiana decyzji z 2026-11-19 (DO1) |
 
-Każdy etap to osobny PR (albo kilka) do `audyt`. Etapy 1, 2 i 3 nie zależą od siebie logicznie. Etap 1, krok 3 etapu
-3, etapy 4–6 oraz etapy 7 i 7b zmieniają jednak ten sam obszar (`vilda_cykle_leczenia.js` i nowy plik Karty), więc idą
-jednym wątkiem, po kolei (`AGENTS.md` § 9). Osobnym wątkiem mogą iść etap 2 oraz kroki 1–2 etapu 3. Etap 7 musi być
-skończony przed 8b. Każdy PR z kodem kończy się krokami z `AGENTS.md` § 6 (`npm run podbij-wersje`, potem paczka
-interfejsu wizyt i, po zmianie `vilda_auth_ui.js`, warstwa dowodowa). Bisfosfoniany są poza tym planem — osobna ocena
-po 8a (sekcja „Zależności”).
+Każdy etap to osobny PR (albo kilka) do `audyt`. Etapy 1, 2 i 3 nie zależą od siebie logicznie — z jednym wyjątkiem:
+krok 1 etapu 3 (testy zamrażające) idzie przed pierwszą zmianą kodu, czyli także przed tymi PR etapu 1, które
+zmieniają wspólną funkcję projekcji używaną przez monitor. Etap 1, krok 3 etapu 3, etapy 4–6 oraz etapy 7 i 7b
+zmieniają jednak ten sam obszar (`vilda_cykle_leczenia.js` i nowy plik Karty), więc idą jednym wątkiem, po kolei
+(`AGENTS.md` § 9). Osobnym wątkiem mogą iść etap 2 oraz kroki 1–2 etapu 3. Etap 7 musi być skończony przed 8b. Każdy
+PR z kodem kończy się krokami z `AGENTS.md` § 6 (`npm run podbij-wersje`, potem paczka interfejsu wizyt i, po zmianie
+`vilda_auth_ui.js`, warstwa dowodowa). Bisfosfoniany są poza tym planem — osobna ocena po 8a (sekcja „Zależności”).
 
 Między etapem 5 i 8a wszystkie rodzaje wpisu są dostępne i w Karcie, i w DocPro. U wczytanego, zapisanego pacjenta oba
 miejsca piszą wtedy tą samą drogą (dziennik i te same reguły cykli); monitor zachowuje swoje wyjątki (U6) do 8a.
@@ -457,8 +475,9 @@ DocPro nie dodaje oznaczenia wizyty, więc zdarzenie przebiegu zapisane tam do 8
 
 - **Decyzje.** Pierwsze: DO1–DO4, DO13 i DO14, a przed pierwszym PR z kodem także DO12 (kolejność prac). Przed etapem
   3: DO10; DO9 przed krokami 2b i 3. Przed makietami etapów 2 i 4: DO5–DO7. Przed makietami etapów 5, 7 i 7b: DO8.
-  DO15 rozstrzyga się w makietach etapów 1, 5, 6 i 8a. DO11: punkt (a) — potwierdzenie przed etapem 4 i ponownie przed
-  etapem 6; punkty (b)–(c) — przed 8a; punkty (d)–(e) — przed 8b.
+  DO15 rozstrzyga się w makietach etapów 1, 5, 6 i 8a. DO11: punkt (a) — potwierdzenie przed etapem 4 (wersja z etapu
+  1), ponownie przed włączeniem unieważniania w etapie 6 (wersja z etapu 6) i po wdrożeniu 8a (wersja z 8a); punkty
+  (b)–(c) — przed 8a; punkty (d)–(e) — przed 8b.
 - **Dokumenty EDM.** Wpisy R-11–R-15 w `docs/clinical/EDM_ROZBIEZNOSCI.md` oraz pytanie prawne w instrukcji EDM § 5 są
   dopisane razem z tym planem. Gdy właściciel podejmie decyzje DO2–DO4 i DO11, trzeba dopisać je z datą do instrukcji
   EDM § 2 (wymóg § 4 pkt 5) i zmienić statusy: R-11 i R-12 po DO2–DO4, R-13 po DO11 (etap 8a), R-15 po etapie 1. R-14
@@ -471,9 +490,9 @@ DocPro nie dodaje oznaczenia wizyty, więc zdarzenie przebiegu zapisane tam do 8
 ### Etap 1 — uszczelnienie odczytu i lustra
 
 Etap nie dodaje zdarzeń przebiegu w Karcie. Usuwa usterki U1, U2 i U5 i przygotowuje grunt pod etap 4. Dla lekarza
-dochodzą: narzędzie raportu (punkt 1), dwa komunikaty (punkty 3 i 5 — z makietą), pytanie potwierdzające w oknie wpisu
-(punkt 6) i — jeżeli właściciel tak zdecyduje w DO14 (c) — przejęcie punktu lustra jako wpisu, czyli nowy zapis z
-Karty. Zakres:
+dochodzą: narzędzie raportu (punkt 1), dopisek przy punkcie lustra (punkt 2) i dwa komunikaty (punkty 3 i 5) — z
+makietą, odmowa „Przywróć”, gdy przywrócenie łamie reguły cykli, i pytanie potwierdzające w oknie wpisu (punkt 6) oraz
+— jeżeli właściciel tak zdecyduje w DO14 (c) — przejęcie punktu lustra jako wpisu, czyli nowy zapis z Karty. Zakres:
 
 1. **Raport stanu danych** (DO14). Małe narzędzie tylko do odczytu, uruchamiane przez właściciela na własnym
    urządzeniu. Forma — do decyzji w DO14 (a). Propozycja: pozycja w Ustawieniach dostępna po odblokowaniu sejfu; wynik
@@ -492,8 +511,9 @@ Karty. Zakres:
    punktów. Drugi warunek obejmuje lustra zapisane bez pola `dziennik`; bez niego pomiar dawał 4 punkty zamiast 3.
    Taki punkt zostaje w projekcji tak jak dziś: wchodzi do oceny wg ChPL, redukcji, cykli i list. Etap zmienia tylko
    to, że punkt nie jest przenoszony do dziennika i zachowuje źródło masy z lustra. Karta pokazuje go we „Wpisach” z
-   dopiskiem, że czeka na notatki z innego urządzenia (brzmienie w makiecie). Gdyby miał z projekcji zniknąć albo
-   liczyć się inaczej niż dziś, punkty 2 i 5 idą trybem zmiany klinicznej, jak punkt 4 (`AGENTS.md` § 3).
+   dopiskiem, że czeka na notatki z innego urządzenia (brzmienie w makiecie). Gdyby taki punkt lustra miał z projekcji
+   zniknąć albo liczyć się inaczej niż dziś, punkty 2 i 5 tego etapu idą trybem zmiany klinicznej, jak punkt 4
+   (`AGENTS.md` § 3).
 3. **Powtórki już powstałe.** Parę „wpis przeniesiony, którego punkt źródłowy jest innym wpisem dziennika” Karta
    rozpoznaje także po poprawce i pokazuje lekarzowi do rozstrzygnięcia. Bez cichego ukrywania i bez automatycznej
    naprawy.
@@ -504,10 +524,13 @@ Karty. Zakres:
 5. **Usunięta notatka wersji** (U5). Znacznik usunięcia wersji staje się widocznym stanem „wersję usunięto”, a nie
    cichym powrotem do starej treści. Do decyzji (DO14 e): jaką treść takiego wpisu biorą cykle, ocena wg ChPL,
    „Postępy” i lustro — to wybór kliniczny. Sejf kasuje znacznik usunięcia po 365 dniach (`vilda_vault.js:150`,
-   `:16421`; z kodu), więc później stan będzie widoczny tylko wtedy, gdy etap zapisze go trwale. Punkt lustra, którego
-   notatek nie ma, nie zostaje na zawsze w tym stanie (punkt 2): lekarz dostaje jawną drogę przejęcia go jako wpisu
-   (DO14 c). Przejęcie punktu, który jest Włączeniem albo Zakończeniem, to zdarzenie przebiegu: wchodzi dopiero z
-   etapem 6, w otwartej wizycie; w etapie 1 taki punkt jest tylko widoczny.
+   `:16421`; z kodu), więc później stan będzie widoczny tylko wtedy, gdy etap zapisze go trwale — bez tego po
+   skasowaniu znacznika nie ma po czym poznać, że wersję usunięto. Czy i jak zapisać ten stan, rozstrzyga PR tego
+   punktu: byłby to nowy zapis w danych pacjenta, więc poza otwartą wizytą wymaga decyzji właściciela (instrukcja EDM
+   § 2 pkt 1), i nie może dodać nowej wartości operacji (zasada 7). Punkt lustra, którego notatek nie ma, nie zostaje
+   na zawsze w stanie oczekiwania na notatki (punkt 2): lekarz dostaje jawną drogę przejęcia go jako wpisu (DO14 c).
+   Przejęcie punktu, który jest Włączeniem albo Zakończeniem, to zdarzenie przebiegu: wchodzi dopiero z etapem 6, w
+   otwartej wizycie; w etapie 1 taki punkt jest tylko widoczny.
 6. **Reguły, których dziś brakuje w Karcie:** „Przywróć” sprawdza reguły cykli; okno wpisu przy „Popraw” Kontynuacji
    pokazuje pytanie potwierdzające zwracane przez reguły (np. gdy nowa data przenosi wpis do innego cyklu). Wybór
    „cykl bez Włączenia” (R4) wchodzi dopiero w etapie 5.
@@ -517,11 +540,17 @@ Karty. Zakres:
    synchronizacja i pojedyncze zdarzenia), część notatek, Kosz, „Przywróć tę wersję”, usunięta notatka, edycja
    starszej wizyty, dwie poprawki tej samej wizyty (ma ginąć tylko kopia, projekcja zostaje pełna).
 
-Czego etap nie zmienia: kształtu wpisu, notatki i punktu, sejfu. Okno wpisu zmienia się tylko o pytanie potwierdzające
-z punktu 6. Monitor składa projekcję tą samą wspólną funkcją, więc dostaje poprawki razem z Kartą. Raport i komunikaty
-z punktów 3 i 5 wymagają makiety. Punkty 2 i 5 mogą zmienić projekcję, którą czytają ocena wg ChPL, „Postępy” i
-„Status” (punkt lustra bez notatek; wpis z usuniętą wersją). Każdy PR pokazuje testem, czy ją zmienia; jeżeli tak —
-przypadek „wejście → wynik” przed i po (`AGENTS.md` § 3). Punkt 3 niczego nie ukrywa, więc sam projekcji nie zmienia.
+Czego etap nie zmienia: kształtu wpisu i punktu, sejfu; notatki — z jednym możliwym wyjątkiem: trwałego zapisu stanu
+„wersję usunięto”, jeżeli PR punktu 5 go doda (warunki w punkcie 5). Okno wpisu zmienia się tylko o pytanie
+potwierdzające z punktu 6. Monitor składa projekcję tą samą wspólną funkcją, więc dostaje poprawki razem z Kartą.
+Raport, dopisek z punktu 2, komunikaty z punktów 3 i 5 oraz przejęcie punktu lustra (DO14 c) wymagają makiety. Punkty
+2 i 5 mogą zmienić projekcję, którą czytają ocena wg ChPL, „Postępy” i „Status” (punkt lustra bez notatek; wpis z
+usuniętą wersją). Każdy PR pokazuje testem, czy ją zmienia; jeżeli tak — przypadek „wejście → wynik” przed i po
+(`AGENTS.md` § 3). Punkt 3 niczego nie ukrywa, więc sam projekcji nie zmienia.
+
+Kolejność w etapie: raport (punkt 1) wchodzi przed regułą kolejności (punkt 4). Jeżeli właściciel wybierze raport
+(DO14 a), reguła wchodzi dopiero po jego uruchomieniu i przekazaniu wyniku — inaczej raport nie policzy przed
+wdrożeniem pacjentów, u których reguła zmieni podział na cykle (DO13, „Ryzyka”).
 
 Warunek wyjścia: poprawka jest na wszystkich urządzeniach Gabinetu, zanim zacznie się etap 4. Blokady starszych wersji
 w aplikacji nie ma, więc potwierdza to właściciel (DO11 a). Nowa wersja musi też znosić lustra zapisane przez starszą.
@@ -563,8 +592,9 @@ Krok 1 — testy zamrażające obecne zachowanie (przed pierwszą zmianą kodu):
 
 - monitor: siatka przypadków dodania, poprawki i usunięcia punktu z zamrożonym wynikiem (lista, komunikat, wiersz
   tabeli z redukcjami);
-- „Zalecenia”: siatka wiek × masa × BMI × 4 preparaty z zamrożonym tekstem uwag kwalifikacyjnych i zaleceń. Dziś nie
-  znaleziono żadnego testu progów tych uwag.
+- „Zalecenia”: siatka wiek × masa × BMI × 4 preparaty z zamrożonym tekstem uwag kwalifikacyjnych i zaleceń; także brak
+  wieku oraz lek poza wskazaniem wiekowym — z potwierdzeniem i bez. Dziś nie znaleziono żadnego testu progów tych
+  uwag.
 
 Krok 2a — dane (nie wymaga DO9):
 
@@ -595,8 +625,11 @@ lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed
   zasada 4). Kontynuację z pomiarem tej wizyty (źródło „Gabinet”) przyjmuje, bez odświeżania lustra — do potwierdzenia
   w DO4 (b). Tekst odmowy roboczo, bez słowa „najnowszej” (w GH znaczy ono co innego): „Włączenie, Zakończenie i
   zmianę leku wpiszesz w nowej wizycie albo w wizycie założonej jako ostatnia.” Brzmienie — w makiecie. Różnicę wobec
-  GH trzeba nazwać i przetestować: GH wyznacza najnowszą wizytę po dniu klinicznym, sejf — po chwili pierwszego
-  zapisu. Test obejmuje przypadek, w którym to dwie różne wizyty.
+  GH trzeba nazwać i przetestować: GH wyznacza najnowszą wizytę po dniu klinicznym, sejf — po chwili utworzenia zapisu
+  wizyty (`savedAtISO`; „Edytuj wizytę” jej nie zmienia). Test obejmuje przypadek, w którym to dwie różne wizyty, oraz
+  rozpoczętą wizytę, która po pierwszym zapisie przestała być najpóźniej zapisaną: jej kolejne zapisy idą w tym samym
+  wierszu i nie zmieniają `savedAtISO`, więc późniejszy zapis innej wizyty tego pacjenta (np. z drugiego urządzenia)
+  zostaje najpóźniejszy — listy czytają wtedy tamtą wizytę, a Karta pokazuje żółtą linię.
 - **Lustro wstawiane przy otwarciu wizyty,** a nie zdarzeniem po fakcie. Projekcja trafia do ładunku wizyty przy jej
   wczytaniu (propozycja: w `loadVisit` w `vilda_home_encounter.js`, po bloku nowej wizyty — linie 457–479 — i przed
   `runAcceptedPatientLoad` / `applyLoadedData`, żeby objąć nową i edytowaną wizytę), bez oznaczania formularza jako
@@ -640,10 +673,12 @@ lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed
   tylko reguła kolejności (DO13). Test zgodności woła prawdziwą regułę sejfu, nie jej kopię. To kontynuacja komunikatu
   z decyzji z 2026-11-19 (P-OTYLOSC-SKOK).
 - **Oznaczenie wizyty na wpisie** (DO4). Wersja wpisu zrobiona w otwartej wizycie niesie jej identyfikator w
-  metadanych notatki, a notatka — `visitContext`. Sejf przyjmuje taką notatkę tylko wtedy, gdy wskazana wizyta jest w
-  zapisach pacjenta i nie leży w Koszu (`requireActiveVisit`, po `ensureRecorded`), pod tą samą blokadą, z której
-  korzysta Kosz. Tego, czy wizyta jest otwarta na ekranie i najpóźniej zapisana, sejf nie sprawdza — pilnuje tego kod
-  Karty.
+  metadanych notatki, a notatka — `visitContext`. Wyjątek: Kontynuacja ze źródłem „Pacjent” oznaczenia nie dostaje,
+  także przy otwartej wizycie („Ochrona decyzji nr 2”). Sejf przyjmuje taką notatkę tylko wtedy, gdy wskazana wizyta
+  jest w zapisach pacjenta i nie leży w Koszu (`requireActiveVisit`, po `ensureRecorded`; tę opcję musi przekazać
+  funkcja `zapisz` dziennika, która dziś woła `savePatientNoteOnce` bez opcji — `vilda_cykle_leczenia.js:1608`), pod
+  tą samą blokadą, z której korzysta Kosz. Tego, czy wizyta jest otwarta na ekranie, a przy zdarzeniu przebiegu także
+  najpóźniej zapisana (zasada 4), sejf nie sprawdza — pilnuje tego kod Karty.
 - **Zgodność wstecz nowych pól.** Stałą listę 12 pól wpisu narzuca wspólny `vilda_cykle_leczenia.js` (`normalizuj`,
   `planPoprawki`, `odkoduj`), a nie tylko `Dzdane` monitora; `zakoduj` nie zna `visitContext`. Propozycja: nowe pola
   (oznaczenie wizyty, w etapie 6 przyczyna unieważnienia) są polami wersji w metadanych notatki, obok `createdAtISO` i
@@ -653,13 +688,16 @@ lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed
   oznaczeniem zostaje w historii wpisu. Bez nowej wartości operacji. Testy: wpis z Karty poprawiony w DocPro i
   odwrotnie; notatka z nowymi polami czytana dzisiejszym kodem.
 
-Zastrzeżenia do oznaczenia wizyty (z kodu): `visitContext` wchodzi do porównania treści przy zapisie jednorazowym,
-więc wersje przenoszonych dawnych punktów (`otylm-…`) muszą zostać bez niego — inaczej powtórny zapis da konflikt.
-Szczegóły wizyty i historia pokazałyby notatki dziennika na surowo; potrzebny jest filtr albo czytelny opis
+Zastrzeżenia do oznaczenia wizyty (z kodu): `visitContext` i cała treść notatki (razem z linią metadanych) wchodzą do
+porównania przy zapisie jednorazowym, więc wersje przenoszonych dawnych punktów (`otylm-…`) muszą zostać bez
+`visitContext` i bez nowych pól metadanych — inaczej powtórny zapis da konflikt i przerwie zapis wpisu. Szczegóły
+wizyty i historia pokazałyby notatki dziennika na surowo; potrzebny jest filtr albo czytelny opis
 (`vilda_visit_history_ui.js`, `vilda_home_visit_history.js`). `ensureRecorded` zapisuje nową wizytę przed notatką.
-Trzeba też sprawdzić, czy starsza wersja aplikacji i synchronizacja zachowują `visitContext`, oraz czy sejf wymaga
-zgodności daty notatki (data pomiaru) z dniem wizyty w `visitContext` — ma to znaczenie dla Włączenia z datą wsteczną
-zapisanego w otwartej wizycie (etap 5).
+Trzeba też sprawdzić, czy starsza wersja aplikacji i synchronizacja zachowują `visitContext`. Zgodności daty notatki
+(data pomiaru) z dniem wizyty w `visitContext` sejf nie wymaga — porównuje tylko wizytę wskazaną w `visitContext` z
+zapisami pacjenta (`vilda_vault.js:19646–19654`; sonda na kodzie sejfu, nie w przeglądarce). Ma to znaczenie dla
+Kontynuacji z wcześniejszą datą pomiaru wpisanej w otwartej wizycie (DO2 a, DO5) i dla Włączenia z datą wsteczną (etap
+5).
 
 W kodzie: zdarzenie `vilda:therapy-points-changed` gospodarz sekcji obsługuje dziś tylko dla `source: 'gh'`; dziennik
 wysyła `source: 'obesity-dziennik'`. Reguły własności sekcji (P-SESJA-AKTYWNY-AUTOR; dopełnianie trzech list punktów
@@ -690,8 +728,10 @@ Zakres (makieta przed kodem):
 - **Zapis:** wpis do dziennika z oznaczeniem wizyty → lista i klucz modułu → zapis wizyty od razu, z kontrolą
   zapisanej listy (jak w GH). Zapis od razu, bez „Zapisz zmiany” i bez „Cofnij” — do potwierdzenia (DO4 e). W nowej,
   jeszcze niezapisanej wizycie kolejność to: zapis wizyty (`ensureRecorded`) → wpis → lista i klucz modułu → drugi
-  zapis wizyty (DO4 f). Test obejmuje nieudany drugi zapis. Automatyczny zapis wizyty jest tylko dla zdarzeń
-  przebiegu. Kod zapisu to kopia wzorca GH z przeniesionymi testami; wydzielenie wspólnego modułu dopiero po 5b GH.
+  zapis wizyty (DO4 f). Test obejmuje nieudany drugi zapis. Zapis wizyty od razu po wpisie jest tylko dla zdarzeń
+  przebiegu. Pierwszy zapis nowej, jeszcze niezapisanej wizyty przed wpisem (`ensureRecorded`) dotyczy każdego wpisu z
+  oznaczeniem wizyty, także Kontynuacji z etapu 4 (DO4 f). Kod zapisu to kopia wzorca GH z przeniesionymi testami;
+  wydzielenie wspólnego modułu dopiero po 5b GH.
 - **Nieudany zapis listy albo wizyty:** wpis zostaje w dzienniku, nic nie jest usuwane, a Karta pokazuje żółtą linię
   (DO4). Różnica wobec GH dotyczy tylko kroku listy: GH cofa wtedy notatkę o unieważnieniu (decyzje O 1–8). Po
   nieudanym zapisie wizyty także w GH notatka zostaje.
@@ -700,7 +740,9 @@ Zakres (makieta przed kodem):
 - **Zdarzenie zdalne** (DO2): rodzic zgłasza odstawienie leku albo lekarz zmienia lek bez wizyty w gabinecie.
   Propozycja: rozpoczęta wizyta bez pomiarów. Przed etapem trzeba sprawdzić testem, czy taka wizyta się zapisuje i
   kończy oraz co pokazują „Status”, Start i porównanie wizyt, gdy najnowsza wizyta nie ma pomiarów (34 miejsca w 16
-  plikach czytają pierwszy zapis z listy — do przeglądu).
+  plikach czytają pierwszy zapis z listy — do przeglądu). Każdy wpis wymaga jednak masy, a każde Włączenie oraz
+  Zakończenie cyklu dziecka — także wzrostu (R9). Wizyta bez pomiarów ich nie ma, a okno bierze masę i wzrost z
+  pomiaru wizyty (DO5). Skąd je wziąć przy zdarzeniu zdalnym — do decyzji w DO5 (c).
 - **Bez otwartej wizyty („Tylko odczyt”)** w Karcie w Gabinecie: u pacjenta z wpisami przycisków zdarzeń przebiegu nie
   ma i nie ma notki — jak w bloku punktów GH po R-01. U pacjenta bez wpisów „Włączenie leczenia” jest widoczne, ale
   nieaktywne, z powodem (w GH: „Włączenie leczenia dodasz w rozpoczętej lub edytowanej wizycie.”) — tak jest w GH;
@@ -720,10 +762,12 @@ Zakres (makieta przed kodem):
 
 ### Etap 6 — poprawianie, unieważnianie, naprawy
 
-- **„Popraw”** dla każdego rodzaju wpisu w otwartej wizycie (nowej albo najpóźniej zapisanej). Poprawka zmieniająca
-  przebieg przechodzi przez te same reguły cykli co nowy wpis, z pytaniem potwierdzającym. Przyczyny poprawki (R-03,
-  odłożone) plan nie wprowadza. Poprawka daty Włączenia u pacjenta bez daty urodzenia zachowuje dziś stary wiek wpisu
-  — ta sama reguła wieku co w etapie 5.
+- **„Popraw”** dla każdego rodzaju wpisu. Zdarzenie przebiegu i poprawka zmieniająca przebieg — tylko w nowej albo
+  najpóźniej zapisanej wizycie (zasada 4). Zwykła Kontynuacja ze źródłem „Gabinet” — w otwartej wizycie (DO2 e); czy
+  także w starszej edytowanej — według DO4 (b). Kontynuacja ze źródłem „Pacjent” — także poza wizytą, jak dziś.
+  Poprawka zmieniająca przebieg przechodzi przez te same reguły cykli co nowy wpis, z pytaniem potwierdzającym.
+  Przyczyny poprawki (R-03, odłożone) plan nie wprowadza. Poprawka daty Włączenia u pacjenta bez daty urodzenia
+  zachowuje dziś stary wiek wpisu — ta sama reguła wieku co w etapie 5.
 - **Pytania przed zapisem poprawki** (decyzje z 2026-09-13, dziś tylko w zminifikowanym kodzie monitora): usunięcie
   dawki, usunięcie wzrostu, zmiana punktu odniesienia oceny. Te same warunki, z testem różnicowym; brzmienie w
   makiecie. Daty w Karcie usunąć się nie da.
@@ -737,11 +781,15 @@ Zakres (makieta przed kodem):
   nieczytelna dla starszej wersji aplikacji.
 - **Czego nie da się wymusić danymi: „bez cofania”.** Dzisiejsza Karta nie przywraca Włączenia ani Zakończenia
   („Przywróć” odmawia), a monitor nie ma przywracania. Starsza wersja aplikacji i monitor DocPro (do 8a) pozwalają
-  jednak dodać taki wpis ponownie jako nowy („Dodaj ponownie w DocPro →”). Stąd warunek: wszystkie urządzenia
-  zaktualizowane przed tym etapem (DO11 a). Są jeszcze dwie drogi. „Wybierz wersję” po konflikcie wersji może
-  przywrócić unieważniony wpis (DO2 f). Plan poprawki przyjmuje dziś poprawkę wpisu wycofanego i ożywia go
-  (`planPoprawki` nie sprawdza stanu „usunięty”; z sondy na module, nie w przeglądarce) — etap dodaje blokadę takiej
-  poprawki, z testem.
+  jednak dodać taki wpis ponownie jako nowy; prowadzi tam z Karty przycisk „Dodaj ponownie w DocPro →”, który zostaje
+  do 8a także w nowej wersji Karty. Wersja sprzed etapu 6 nie zna unieważnienia, więc aktualizacja urządzeń przed
+  etapem nic tu nie daje. Dlatego etap wchodzi w dwóch krokach. Najpierw na wszystkie urządzenia Gabinetu trafia
+  wersja, która rozpoznaje unieważnienie z przyczyną, ukrywa przy nim „Przywróć” i blokuje poprawkę wpisu wycofanego.
+  Unieważnianie włącza przełącznik (jak w etapie 5) dopiero wtedy, gdy właściciel potwierdzi, że tę wersję mają
+  wszystkie urządzenia (DO11 a). Drogi przez DocPro to nie zamyka — zamyka ją dopiero 8a. Są jeszcze dwie drogi.
+  „Wybierz wersję” po konflikcie wersji może przywrócić unieważniony wpis (DO2 f). Plan poprawki przyjmuje dziś
+  poprawkę wpisu wycofanego i ożywia go (`planPoprawki` nie sprawdza stanu „usunięty”; z sondy na module, nie w
+  przeglądarce) — etap dodaje blokadę takiej poprawki, z testem.
 - **Bez nowego trwałego usuwania.** GH po nieudanym zapisie listy usuwa notatkę o unieważnieniu (`cofnijNotatki`). Ten
   plan tego nie kopiuje (instrukcja EDM § 2 pkt 7).
 - **Kosz** (DO4): przed przeniesieniem do Kosza wizyty, w której powstały zdarzenia przebiegu, Karta ostrzega. Wpis
@@ -757,6 +805,10 @@ Zakres (makieta przed kodem):
 - **Cykl bez Włączenia po poprawce albo unieważnieniu:** gdy poprawka daty wyprowadza wpis do nowego cyklu bez
   Włączenia albo unieważniane jest Włączenie cyklu, Karta pyta o potwierdzenie tekstem z reguł cykli, jak monitor.
   Wybór „cykl bez Włączenia” (R4) przy nowym wpisie należy do etapu 5.
+- **Przejęcie punktu lustra bez notatek, który jest Włączeniem albo Zakończeniem** (odłożone z etapu 1, punkt 5; DO14
+  c) — jeżeli właściciel przyjmie przejęcie. To zdarzenie przebiegu: tylko w otwartej wizycie (nowej albo najpóźniej
+  zapisanej), przez reguły cykli i dziennik, z oznaczeniem wizyty i zapisem wizyty jak w etapie 5. Test: przejęcie
+  Włączenia i Zakończenia; odmowa poza wizytą i w starszej edytowanej wizycie.
 - Konflikt wersji i „Wybierz wersję” zostają bez zmian, chyba że właściciel zdecyduje inaczej w DO2 (f).
 - **Testy i warunek przyjęcia:** unieważnienie z przyczyną czytane dzisiejszym kodem (wpis widoczny jako usunięty);
   ukryte „Przywróć”; unieważniony wpis dodany ponownie w DocPro albo w starszej wersji aplikacji (stan opisany, do
@@ -788,27 +840,45 @@ Zakres (makieta przed kodem):
 ### Etap 7b — „Zalecenia” w Karcie
 
 Etap warunkowy: wchodzi tylko wtedy, gdy właściciel wybierze w DO8 drogę wzorowaną na GH. W GH obliczenie dawki i
-„Kopiuj zalecenia” przeszły do Karty (decyzje E5 5–6), a kalkulator bez pacjenta — do „Narzędzi klinicznych” (krok 5b,
-decyzja D2).
+„Kopiuj zalecenia” przeszły do Karty w etapie 3 planu GH (PR #1238, przyjęte 2026-12-09); decyzje E5 5–6 (krok 5a)
+dodały kalkulator u pacjenta bez punktów i „Wydanie leku” tylko do odczytu w Karcie w oknie. Kalkulator bez pacjenta
+ma przejść do „Narzędzi klinicznych” w kroku 5b (decyzje D2 i E5 11); krok 5b nie jest jeszcze wykonany.
 
 - **Zakres:** przy Włączeniu i zmianie leku w Karcie w Gabinecie lekarz widzi uwagi kwalifikacyjne dla wybranego leku
   i tekst zaleceń dla pacjenta z przyciskiem „Kopiuj zalecenia” — te same, które dziś daje zakładka „Zalecenia” w
-  DocPro. Etap niczego nie zapisuje: zapisem jest samo Włączenie z etapu 5.
+  DocPro. Etap niczego nie zapisuje: zapisem jest samo Włączenie z etapu 5. Przeniesienie obejmuje też to, co zakładka
+  robi przy leku poza wskazaniem wiekowym: pytanie o potwierdzenie przed pokazaniem zaleceń (bez potwierdzenia zaleceń
+  nie ma) oraz zdanie „Stosowanie poza wskazaniami rejestracyjnymi ChPL dla wieku pacjenta — decyzja lekarza.” na
+  początku tekstu i kopii. To ostrzeżenie: jego pominięcie albo zmiana to zmiana kliniczna (`AGENTS.md` § 3). Makieta
+  rozstrzyga, jak Karta zadaje to pytanie (zakładka używa okna przeglądarki) oraz czy „Informacje o dawkowaniu”
+  (tabela dawek i postępowanie przy pominięciu dawki), „Informacje dodatkowe” i „Źródła” są w Karcie, czy zostają
+  tylko w DocPro.
 - **Dane wejściowe:** wiek, masa i wzrost z otwartej wizyty — te same, które bierze okno wpisu (DO5). Zakładka w
   DocPro czyta je z pól formularza DocPro. Test pokazuje, że te same dane dają ten sam tekst.
 - **Skąd kod:** z czytelnego źródła `obesity_therapy.js` (krok 2b etapu 3, DO9). Bez niego etap nie rusza: progi uwag
   kwalifikacyjnych są dziś tylko w zminifikowanym pliku, a wzoru ani progu nie odtwarza się z domysłu (`AGENTS.md` §
-  2).
+  2). Sam czytelny plik nie wystarczy: ładuje go dziś tylko `docpro.html`, nie wystawia żadnej funkcji, a wiek, masę i
+  wzrost czyta z pól formularza DocPro. Etap wydziela więc funkcje uwag kwalifikacyjnych i tekstu zaleceń do jednego
+  czytelnego pliku, z którego korzystają i Karta, i zakładka w DocPro (plik wybrany tak jak plik danych z kroku 2a
+  etapu 3, bez nowego żądania instalacji). Drugiej kopii progów nie ma, a test woła tę samą funkcję, której używa
+  aplikacja (`AGENTS.md` § 3 pkt 5).
 - **Klasyfikacja:** funkcjonalna — przeniesienie 1:1. Test różnicowy wobec zamrożonej siatki „Zaleceń” z etapu 3 (wiek
-  × masa × BMI × 4 preparaty). Progi, teksty i katalog leków zostają bez zmian; każda różnica wyniku to zmiana
-  kliniczna z osobną akceptacją (`AGENTS.md` § 3).
+  × masa × BMI × 4 preparaty; także brak wieku oraz lek poza wskazaniem wiekowym — z potwierdzeniem i bez). Zakładka
+  bierze wiek tylko z pola „Wiek (lata)”, bez miesięcy — Karta podaje ten sam wiek w pełnych latach. Progi, teksty i
+  katalog leków zostają bez zmian; każda różnica wyniku to zmiana kliniczna z osobną akceptacją (`AGENTS.md` § 3).
+  Wyjątek do makiety: dwa teksty odsyłające do układu DocPro („Uzupełnij wiek w sekcji „Dane użytkownika”…” i
+  „…Kwalifikację wg ChPL znajdziesz w ramce powyżej.”) dostają w Karcie brzmienie z makiety; test różnicowy wymienia
+  je jawnie jako jedyne dopuszczone różnice.
 - **Makieta przed kodem** (komputer i telefon): gdzie stoją uwagi i tekst zaleceń — w oknie Włączenia czy w sekcji
-  otyłości po zapisie — i co widzi lekarz u pacjenta z trwającym leczeniem.
-- **Zakładka „Zalecenia” w DocPro** zostaje jako narzędzie bez pacjenta i bez zapisu. Jej przeniesienie do „Narzędzi
-  klinicznych”, jak kalkulatora GH w kroku 5b, to osobna decyzja (DO8).
+  otyłości po zapisie — i co widzi lekarz u pacjenta z trwającym leczeniem. Makieta rozstrzyga też dobór leku: czy
+  lista leków w oknie Włączenia ma podział wg wieku („Zgodne z ChPL” / „Poza ChPL dla tego wieku”) i potwierdzenie
+  przy leku poza ChPL (załącznik A, nr 4–5) — te same warunki co w „Zaleceniach”, z testem różnicowym — czy dobór leku
+  zostaje tylko w zakładce DocPro.
+- **Zakładka „Zalecenia” w DocPro** zostaje jako narzędzie do liczenia i kopiowania, bez zapisu dla pacjenta. Jej
+  przeniesienie do „Narzędzi klinicznych”, jak kalkulatora GH w kroku 5b, to osobna decyzja (DO8).
 - **Gdy właściciel wybierze inaczej** (DO8): „Zalecenia” zostają tylko w DocPro, a po Włączeniu w Karcie lekarz
-  przechodzi tam po uwagi kwalifikacyjne i tekst zaleceń. Etap 8a musi wtedy poprawić strażnika powłoki, który w
-  „Tylko odczyt” wyłącza w „Zaleceniach” listy leków.
+  przechodzi tam po uwagi kwalifikacyjne i tekst zaleceń. Strażnika powłoki, który w „Tylko odczyt” wyłącza w
+  „Zaleceniach” listy leków, etap 8a poprawia w obu wariantach.
 
 ### Etap 8a — otyłość w DocPro tylko do odczytu
 
@@ -836,15 +906,18 @@ klasycznej Karcie, nowe brzmienie tekstów z listy niżej (w GH: decyzje E5 1–
   budowane w zminifikowanych liniach ukrywa się klasą. „Ustaw” i listę leków monitora tworzy `obesity_therapy.js`,
   który zostaje. Jeżeli szczelna blokada wymagałaby większej zmiany w zminifikowanych liniach, najpierw powstaje
   czytelne źródło tego fragmentu (`AGENTS.md` § 2).
-- **Strażnik powłoki** w „Tylko odczyt” wyłącza dziś także listy „Substancja czynna” i „Preparat” w „Zaleceniach”. Do
-  przeglądu: odczyt i kopiowanie nie wymagają wizyty (instrukcja EDM § 2 pkt 3).
+- **Strażnik powłoki** w „Tylko odczyt” wyłącza dziś także listy „Substancja czynna” i „Preparat” w „Zaleceniach”.
+  Etap to poprawia, niezależnie od DO8: odczyt i kopiowanie nie wymagają wizyty (instrukcja EDM § 2 pkt 3). Test:
+  listy leków w „Zaleceniach” działają w „Tylko odczyt”.
 - **Karta:** „Edytuj w DocPro →”, „Dodaj ponownie w DocPro →” i „Włączenie w DocPro →” są ukryte przełącznikiem —
   zastępują je działania z etapów 5–6; ich kod znika w 8b. W klasycznej Karcie i w Karcie w oknie w ich miejscu jest
   informacja, że wpis robi się w Karcie w Gabinecie (DO6).
 - **Teksty odsyłające do monitora DocPro** dostają nowe brzmienie: ocena i „Analiza”, karta „wg notatek”
   (`vilda_auth_ui.js`), sekcja „Wpisy” i jej ostrzeżenia (`vilda_cykle_leczenia.js`), ostrzeżenie w „Postępach”
   (`vilda_postepy_doroslego.js`), „Historia”, opis list pacjentów. Nowe teksty mają być prawdziwe w obu położeniach
-  przełącznika; tekst, którego przełącznik nie cofa (`vilda_auth_ui.js`), zmienia się dopiero w 8b.
+  przełącznika; tekst, którego przełącznik nie cofa (`vilda_auth_ui.js`), zmienia się dopiero w 8b. Między 8a i 8b
+  ocena, „Analiza” i karta „wg notatek” nadal odsyłają więc do monitora DocPro, który jest już tylko do odczytu; belka
+  w monitorze kieruje z powrotem do Karty. Makieta 8a pokazuje ten stan.
 - **Decyzje z 2026-11-19 o skoku do DocPro** (P-OTYLOSC-SKOK) ten etap uchyla — potwierdzenie w DO11.
 - **Testy:** 14 plików przeglądarkowych i 1 jednostkowy sterują monitorem i potrzebują trybu edycji przełącznikiem
   testowym (wzór: `tests/support/gh-docpro-tryb.mjs`), do czasu przeniesienia na Kartę. Wyszukiwanie po selektorach
@@ -860,35 +933,44 @@ klasycznej Karcie, nowe brzmienie tekstów z listy niżej (w GH: decyzje E5 1–
 Najwcześniej po 2 tygodniach pracy w gabinecie bez zgłoszeń braków i tylko na słowo właściciela (jak E5 14 w GH). Nie
 wcześniej niż po etapie 7: do tego czasu monitor jest jedynym miejscem z kolumnami „Wiek”, „BMI-SDS”, „Redukcja masy”
 i „Redukcja BMI”, a testy różnicowe tabeli wobec monitora muszą być zakończone. Co lekarz widzi po 8b w miejscu
-zakładki monitora — do makiety i decyzji (DO11 d); w GH jest tam karta-wskazówka z „Otwórz Kartę pacjenta” (E5 12). 8a
-da się cofnąć jednym małym PR, 8b nie.
+zakładki monitora — do makiety i decyzji (DO11 d); w GH po kroku 5b ma tam być karta-wskazówka z „Otwórz Kartę
+pacjenta” (decyzja E5 12; krok 5b nie jest jeszcze wykonany). 8a da się cofnąć jednym małym PR, 8b nie.
 
 - **Znika:** `obesity_therapy_monitor.js`; znaczniki monitora i trzy przyciski z `onclick` w `docpro.html`; dwa
   wywołania `obesityTherapyMonitorSetPoints` w `vilda_data_import_export.js`; 7 pozycji otyłości na liście blokad
-  strażnika; skok z Karty (gałąź otyłości odbiornika `vilda:gh-jump`, `obesityTherapyMonitorSkok`, kod trzech
-  przycisków „… w DocPro →” i przełącznik z 8a); wpis monitora w `tests/fixtures/style-elementow.json`; nieładowany
+  strażnika; skok z Karty (odbiornik `vilda:gh-jump` — jego gałąź otyłości, a z nią cały odbiornik, bo gałęzi punktu
+  GH nic już nie wywołuje; jeżeli krok 5b GH nie jest jeszcze zrobiony, usunięcie całego odbiornika zmienia decyzję z
+  2026-12-13 i wymaga słowa właściciela — sekcja „Zależności”; `obesityTherapyMonitorSkok`, kod trzech przycisków „… w
+  DocPro →” i przełącznik z 8a); wpis monitora w `tests/fixtures/style-elementow.json`; nieładowany
   `obesity_migration_assist.js` razem z jego wpisami w `eslint-suppressions.json` i
-  `tests/fixtures/style-elementow.json`. Do decyzji w makiecie (DO11 d): zapamiętany stan zakładki monitora
-  (`docpro_state_persist.js`), licznik zakładki (`obesityTabMonCount`) i plakietka liczby punktów na przycisku
-  „Leczenie otyłości” (`vilda_module_monitor_badges.js`) — czy plakietka zostaje, skoro w DocPro nie będzie już listy
-  punktów.
+  `tests/fixtures/style-elementow.json`. Znikają też zapamiętany stan zakładki monitora (`docpro_state_persist.js`) i
+  licznik zakładki (`obesityTabMonCount`). Do decyzji w makiecie (DO11 d): plakietka liczby punktów na przycisku
+  „Leczenie otyłości” (`vilda_module_monitor_badges.js`) — czy zostaje, skoro w DocPro nie będzie już listy punktów.
 - **Kod „Ustaw” i listy leków monitora** siedzi w zminifikowanym `obesity_therapy.js`, który zostaje. Jego usunięcie
   wymaga czytelnego źródła tego pliku (krok 2b etapu 3); bez niego zostaje martwy kod.
 - **Pamięć offline.** Monitor ma w tablicach pamięci offline 35 wpisów (2 adresy bez wersji i `?v=1…33`). Żądanie
-  instalacji zwalnia się tylko po usunięciu wszystkich, a historyczne adresy są chronione (`AGENTS.md` § 6). Potrzebna
-  jest udokumentowana migracja i decyzja właściciela (DO11 e). `obesity_migration_assist.js` nie ma tam wpisów.
+  instalacji zwalnia się tylko po usunięciu wszystkich, a historyczne adresy są chronione (`AGENTS.md` § 6).
+  Propozycja: adresy zostają (DO11 e). Ich usunięcie wymagałoby udokumentowanej migracji i decyzji właściciela.
+  `obesity_migration_assist.js` nie ma tam wpisów.
 - **Testy:** 10 plików jednostkowych czyta albo wykonuje plik monitora (załącznik B). Testy logiki są już przeniesione
   na Kartę; te, które sprawdzały wyłącznie monitor, są wycofane z opisem. Dochodzi test: zapis otwartej wizyty z
   DocPro po wpisie zrobionym w Karcie nie cofa lustra. Po usunięciu monitora nic w DocPro nie wstawia już projekcji do
   listy formularza (`Dzw`); jeżeli zapis lustro cofa, Karta pokazuje żółtą linię. Nie sprawdzono uruchomieniem, która
   lista dziś wygrywa.
+- **Teksty w `vilda_auth_ui.js`** odsyłające do monitora DocPro (ocena i „Analiza”, karta „wg notatek”) dostają tu
+  nowe brzmienie z makiety 8a — przełącznik z 8a ich nie obejmował. Zmiana tego pliku wymaga odtworzenia warstwy
+  dowodowej (`node tools/clinical-audit-auth-delta.mjs --write`, `AGENTS.md` § 6) i poprawienia testów, które czytają
+  jego tekst (załącznik B).
 - **„Zalecenia”** zostają w DocPro jako narzędzie do liczenia i kopiowania, bez zapisu dla pacjenta. O ich
   przeniesieniu do „Narzędzi klinicznych” rozstrzyga DO8.
 
 ### Etap 9 — kierunek: listy pacjentów liczone z dziennika
 
 To nie jest część przeniesienia, tylko zapisany kierunek, który kończy wyjątek od zasady 3 planu GH. Sejf liczy listy
-pacjentów i oś czasu z dziennika; lustro znika, a z nim usterki U3 i U4 oraz żółta linia.
+pacjentów i oś czasu z dziennika; lustro znika, a z nim usterki U3 i U4 oraz żółta linia. Warunek: wcześniej trzeba
+rozstrzygnąć, skąd biorą dane pozostali czytelnicy listy w wizycie (sekcja „Dane: dwa magazyny”: porównanie wizyt,
+trajektoria na stronach wzrostu, Start, „Historia wersji”, kompletność karty i licznik w Bazie) — bez lustra lista w
+wizycie przestaje nadążać za dziennikiem.
 
 Wymaga zmiany decyzji z 2026-11-19 („bez zmiany sejfu”) i przeliczenia bazy fragmentu natywnego sejfu (`AGENTS.md` §
 2). Właściciel odrzucił tę drogę 2026-11-19 ze względu na zmianę obrazu sejfu i kolejkę E3-PR0, wstrzymaną decyzją z
@@ -1009,7 +1091,7 @@ Jak dziennik ma się do zasad z § 2 instrukcji oraz do dwóch reguł spoza § 2
 |---|---|
 | Zmiany tylko w wizycie (§ 2 pkt 1) | brak bramki wizyty w każdej prezentacji Karty — świadoma decyzja z 2026-11-17/18, starsza niż zasada |
 | Unieważnienie zamiast usunięcia (pkt 2) | usunięcie to wersja „wycofana”, wpis zostaje na liście „Usunięte wpisy”; bez przyczyny, z cofnięciem |
-| Odczyt i kopiowanie bez wizyty (pkt 3) | dotyczy „Zaleceń”: zostają dostępne bez wizyty, także po 8a i 8b |
+| Odczyt i kopiowanie bez wizyty (pkt 3) | dotyczy „Zaleceń”: mają być dostępne bez wizyty, także po 8a i 8b. Dziś w powłoce, przy wczytanym pacjencie, strażnik w „Tylko odczyt” wyłącza w nich listy „Substancja czynna” i „Preparat” — poprawia to etap 8a |
 | Przyczyna poprawki (pkt 4; R-03, odłożone) | poprawka wpisu nie pyta o przyczynę; plan tego nie zmienia |
 | Czas systemowy, osobna data zdarzenia (pkt 5) | chwila zapisu systemowa (zegar urządzenia), osobna data pomiaru. Wyjątek: wersje przeniesione z dawnych punktów mają tylko chwilę przeniesienia; chwila zapisu pierwotnego punktu nie jest znana |
 | Ślad zmiany (pkt 6) | w kodzie dziennika: poprawka i usunięcie to nowa notatka zapisana raz, poprzednie wersje zostają. Notatka wersji może jednak zniknąć poza dziennikiem (U5, R-15) |
@@ -1028,8 +1110,10 @@ Po tym planie (M1, przy przyjęciu propozycji DO2–DO4): zdarzenia przebiegu or
 tylko w otwartej wizycie (pkt 1). Poza wizytą zostaje Kontynuacja ze źródłem „Pacjent” z jej „Popraw”, „Usuń”,
 „Cofnij” i „Przywróć” — zapisany wyjątek (R-11) — oraz, jeżeli właściciel tak zdecyduje, „Wybierz wersję” (DO2 f).
 Unieważnienie zdarzenia przebiegu ma przyczynę (pkt 2, R-12). Wizytę po zdarzeniu przebiegu zapisuje dotychczasowy
-moduł wizyty, tylko dla jawnie otwartej wizyty (pkt 12). Lustro zmienia listę w zapisanej wizycie bez zachowania
-poprzedniej listy; śladem zmiany jest dziennik (pkt 6, R-14) — do potwierdzenia w DO1.
+moduł wizyty, tylko dla jawnie otwartej wizyty (pkt 12). Tą samą drogą nowa, jeszcze niezapisana wizyta zapisuje się w
+całości przed swoim pierwszym wpisem z oznaczeniem wizyty — także przed zwykłą Kontynuacją z pomiarem wizyty (DO4 f).
+Lustro zmienia listę w zapisanej wizycie bez zachowania poprzedniej listy; śladem zmiany jest dziennik (pkt 6, R-14) —
+do potwierdzenia w DO1.
 
 ## Testy i ograniczenia
 
@@ -1075,11 +1159,11 @@ poprzedniej listy; śladem zmiany jest dziennik (pkt 6, R-14) — do potwierdzen
   zakończy się 8b, przenosić nie będzie czego — to jednak zmienia decyzję z 2026-12-13 i wymaga słowa właściciela. Po
   samym 8a odbiornik zostaje, bo jest częścią drogi cofnięcia.
 - **#1120 („Wizyta w toku”).** Przyciski skoku w Karcie są w 8a ukryte przełącznikiem, kod skoku znika w 8b; po 8b z
-  listy blokad strażnika znika też 7 pozycji otyłości i gałąź otyłości odbiornika. Ogólna droga „DocPro zapisuje do
-  otwartej wizyty” (autor zapisu wizyty, pasek „Wizyta w toku”, przekazanie wizyty do DocPro) zostaje: korzystają z
-  niej m.in. bisfosfoniany, spożycie, pomiary, SGA, Z-score, pokwitanie i cel własny. Zdanie planu GH z opisu etapu 6,
-  że ta droga „jest potrzebna do końca tego etapu”, jest więc zbyt optymistyczne — zniknie dopiero, gdy DocPro nie
-  będzie zapisywał niczego dla pacjenta.
+  listy blokad strażnika znika też 7 pozycji otyłości, a odbiornik skoku znika w całości (etap 8b). Ogólna droga
+  „DocPro zapisuje do otwartej wizyty” (autor zapisu wizyty, pasek „Wizyta w toku”, przekazanie wizyty do DocPro)
+  zostaje: korzystają z niej m.in. bisfosfoniany, spożycie, pomiary, SGA, Z-score, pokwitanie i cel własny. Zdanie
+  planu GH z opisu etapu 6, że ta droga „jest potrzebna do końca tego etapu”, jest więc zbyt optymistyczne — zniknie
+  dopiero, gdy DocPro nie będzie zapisywał niczego dla pacjenta.
 - **P-KARTA-LECZENIE, etap 4** („Uzgodnienie z kartą B1”, do zrobienia): etap 2 tego planu przejmuje go dla otyłości i
   zmienia miejsce karty zapisane w decyzji D5 tamtego planu (DO7).
 - **Etap 5b GH** czeka na słowo właściciela. Plan GH umieszcza otyłość „po etapie 5”; ten plan proponuje nie czekać na
@@ -1099,12 +1183,12 @@ poprzedniej listy; śladem zmiany jest dziennik (pkt 6, R-14) — do potwierdzen
 |---|---|
 | Lustro i dziennik rozchodzą się (nieudany zapis wizyty, Kosz, drugie urządzenie, starsza edytowana wizyta) | dziennik jest źródłem prawdy; lustro tylko w nowej albo najpóźniej zapisanej wizycie; żółta linia w Karcie; testy kilku urządzeń |
 | Duplikaty wpisów, gdy lustro dociera przed notatkami (U1) — także te, które już powstały | etap 1 przed etapem 4; raport stanu danych; pary pokazane lekarzowi, bez automatycznej naprawy |
-| Urządzenie ze starszą wersją aplikacji zapisuje wizytę albo dodaje unieważniony wpis ponownie jako nowy | czytnik przed pisarzem; nowa wersja znosi lustra starszej; potwierdzenie aktualizacji urządzeń (DO11 a); bez zmiany formatu danych |
+| Urządzenie ze starszą wersją aplikacji zapisuje wizytę albo dodaje unieważniony wpis ponownie jako nowy | czytnik przed pisarzem; nowa wersja znosi lustra starszej; potwierdzenie aktualizacji urządzeń (DO11 a); bez zmiany dotychczasowych pól (nowe pola są tylko dodatkowe — zasada 7) |
 | Karta jako nowy autor listy na stronie głównej narusza reguły własności sekcji (obszar z historią błędów) | przegląd reguł i testów w etapie 4; jedna funkcja pisząca lustro; para zapisu; etap 4 zaczyna od najprostszego wpisu |
 | Wpis od pacjenta albo odświeżenie lustra podnosi rewizję edytowanej wizyty, wbrew decyzji nr 2 | zasada 5; test rewizji w etapie 4 |
 | Zmiana leku jednego dnia składa się w zły cykl, a pacjent znika z list „aktualnie leczeni” (U2) | reguła kolejności przed etapem 5 (DO13); żółta linia tego nie wykrywa |
 | Reguła kolejności (DO13) zmienia podział na cykle u pacjentów z już zapisanymi wpisami | raport stanu danych liczy takich pacjentów przed wdrożeniem; przypadki „wejście → wynik” z tabeli przy DO13; akceptacja kliniczna |
-| Usunięta notatka po cichu cofa, przywraca albo usuwa wpis (U5) | widoczny stan „wersję usunięto” w etapie 1, zapisany trwale (znacznik usunięcia sejf kasuje po 365 dniach) |
+| Usunięta notatka po cichu cofa, przywraca albo usuwa wpis (U5) | widoczny stan „wersję usunięto” w etapie 1; znacznik usunięcia sejf kasuje po 365 dniach, więc później stan jest widoczny tylko wtedy, gdy etap zapisze go trwale — czy i jak, rozstrzyga PR punktu 5 etapu 1 |
 | Wszystkie rodzaje wpisu w dwóch miejscach między etapem 5 i 8a | jedna droga zapisu po obu stronach; przełącznik etapu 5; test, że po poprawce w DocPro wersja z oznaczeniem wizyty zostaje w historii wpisu (od etapu 4) |
 | Zmiana wyniku przy przenoszeniu logiki z monitora (redukcje, zaokrąglenia BMI, kolejność) | testy zamrażające przed pierwszą zmianą; test różnicowy; bez scalania kopii wzorów |
 | Dwa modele usuwania u jednego lekarza (GH i otyłość; w otyłości zdarzenia przebiegu i pomiary) | decyzja DO3 przed makietą etapu 6; wyraźne oznaczenie w tabeli wpisów |
@@ -1115,7 +1199,7 @@ poprzedniej listy; śladem zmiany jest dziennik (pkt 6, R-14) — do potwierdzen
 | Notatki dziennika pokazane na surowo w szczegółach wizyty po dodaniu oznaczenia wizyty | filtr albo czytelny opis w etapie 4 |
 | Zmiana tekstu nazwy leku zmienia listy pacjentów (lista wg nazwy leku dopasowuje tekst) | katalog leków przenoszony 1:1; test list na danych z katalogu |
 | Regresja niewidoczna w CI | reguła zależna dla otyłości przed pierwszym PR z kodem; pełna regresja przed scaleniem każdego PR |
-| Pojemność: limity importu karty (512 notatek, 256 punktów na listę) | raport stanu danych w etapie 1; ostrzeżenie przed progiem |
+| Pojemność: limity importu karty (512 notatek, 256 punktów na listę) | raport stanu danych w etapie 1 (liczba notatek na kartę wobec limitu); ostrzeżenia w Karcie plan nie dodaje — decyzja po wyniku raportu |
 | Ręczne epizody „Inne leczenie” nazwane „Leczenie otyłości” obok prawdziwej sekcji | makieta etapu 2 pokazuje oba przypadki; bez automatycznego łączenia (DO7) |
 | Utrata testów monitora | przenoszenie testów razem z funkcją; załącznik B |
 
@@ -1123,8 +1207,8 @@ poprzedniej listy; śladem zmiany jest dziennik (pkt 6, R-14) — do potwierdzen
 
 Pierwsze są DO1–DO4, DO13 i DO14, a przed pierwszym PR z kodem także DO12. DO8 dotyczy zakresu całej pracy: czy do
 Karty przechodzą też „Zalecenia”. Decyzje mają propozycję wykonawcy; właściciel może ją przyjąć, zmienić albo
-odrzucić. Bez propozycji są pytania, na które odpowiedzieć może tylko właściciel: DO9 (a), DO14 (b) w części „kto
-zatwierdza” oraz ocena zdań i daty ChPL w DO10.
+odrzucić. Bez propozycji są pytania, na które odpowiedzieć może tylko właściciel: DO9 (a) oraz ocena zdań i daty ChPL
+w DO10. Bez propozycji jest też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
 
 - **DO1** — magazyn danych. Warianty M1–M3 z sekcji „Sprawa do rozstrzygnięcia przed kodem”. Propozycja: **M1**.
   Potrzebne są wyraźne potwierdzenia: (a) wyjątek od zasady 3 planu GH — dziennik jest źródłem, lista w wizycie kopią,
@@ -1132,10 +1216,11 @@ zatwierdza” oraz ocena zdań i daty ChPL w DO10.
   poprawia się w DocPro” ten plan zmienia; (c) czy i kiedy wrócić do etapu 9 (listy pacjentów liczone z dziennika) —
   propozycja: bez terminu, osobną decyzją po 8b; (d) kopia zmienia listę w zapisanej wizycie bez zachowania
   poprzedniej listy — śladem zmiany jest dziennik (R-14). DO1 można podjąć przed odpowiedzią na pytanie prawne (DO2
-  d). Odpowiedź „tak” nie wymusza zmiany magazynu ani przenoszenia danych: M1 przyjmuje też wpisy robione w wizycie
-  (etap 4). Zmienia natomiast DO2 i decyzję nr 2 (pomiar od pacjenta jako wizyta-porada), a M1 traci wtedy jedną z
-  przewag nad M2 — właściciel może wrócić do tej decyzji. Gdyby odpowiedź przyszła po etapie 4, zmieni się okno „+
-  Kontynuacja” poza wizytą, a nie dane.
+  d): czy masa przysłana przez pacjenta i decyzja o kontynuacji leczenia bez wizyty wymagają wpisu jako porada z
+  własną datą. Odpowiedź „tak” nie wymusza zmiany magazynu ani przenoszenia danych: M1 przyjmuje też wpisy robione w
+  wizycie (etap 4). Zmienia natomiast DO2 i decyzję nr 2 (pomiar od pacjenta jako wizyta-porada), a M1 traci wtedy
+  jedną z przewag nad M2 — właściciel może wrócić do tej decyzji. Gdyby odpowiedź przyszła po etapie 4, zmieni się
+  okno „+ Kontynuacja” poza wizytą, a nie dane.
 - **DO2** — wpis poza wizytą. Propozycja: otwartej wizyty wymagają zdarzenia przebiegu (Włączenie, Zakończenie, zmiana
   leku, pierwszy wpis cyklu) oraz ich poprawki i unieważnienia. Poza wizytą zostaje tylko Kontynuacja ze źródłem
   „Pacjent”, bez zmiany leku, razem z jej „Popraw”, „Usuń”, „Cofnij” i „Przywróć” — jako zapisany wyjątek od zasady z
@@ -1145,64 +1230,82 @@ zatwierdza” oraz ocena zdań i daty ChPL w DO10.
   właściciel przyjmie propozycję z DO4 b); (b) czy przy masie od pacjenta wolno poza wizytą zmienić dawkę tego samego
   leku (tak jest dziś; propozycja: zostaje); (c) zdarzenie zdalne — rodzic zgłasza odstawienie leku albo lek zmienia
   się bez wizyty w gabinecie. Propozycja: rozpoczęta wizyta bez pomiarów. Inna możliwość: Zakończenie poza wizytą, ale
-  listy pacjentów pokażą je dopiero po następnej wizycie; (d) pytanie prawne z instrukcji EDM § 5 — obejmuje też
-  punkty (b) i (c); wykonawca go nie rozstrzyga; (e) „Popraw”, „Usuń”, „Cofnij” i „Przywróć” Kontynuacji ze źródłem
-  „Gabinet” — tylko w otwartej wizycie (propozycja) czy poza nią jak dziś; (f) „Wybierz wersję” przy dwóch wersjach
-  Włączenia, Zakończenia albo zmiany leku — poza wizytą jak dziś (propozycja, zapisany wyjątek) czy tylko w otwartej
-  wizycie; czy wybór wersji może przywrócić unieważniony wpis (DO3).
+  listy pacjentów pokażą je dopiero po następnej wizycie; (d) pytanie prawne z instrukcji EDM § 5: czy masa przysłana
+  przez pacjenta i decyzja o kontynuacji leczenia bez wizyty wymagają wpisu jako porada z własną datą; obejmuje też
+  punkty (b) i (c). Odpowiada prawnik albo właściciel; wykonawca go nie rozstrzyga i nie ma tu propozycji. Reszty DO2
+  nie trzeba wstrzymywać: odpowiedź „nie” zostawia wyjątek opisany wyżej (R-11), a odpowiedź „tak” zmienia DO2 i
+  decyzję nr 2 — pomiar od pacjenta trzeba by wpisywać w rozpoczętej wizycie-poradzie (sekcja „Dokumentacja medyczna
+  (EDM)”, DO1); (e) „Popraw”, „Usuń”, „Cofnij” i „Przywróć” Kontynuacji ze źródłem „Gabinet” — tylko w otwartej
+  wizycie (propozycja) czy poza nią jak dziś; (f) „Wybierz wersję” przy dwóch wersjach Włączenia, Zakończenia albo
+  zmiany leku — poza wizytą jak dziś (propozycja, zapisany wyjątek) czy tylko w otwartej wizycie; czy wybór wersji
+  może przywrócić unieważniony wpis (DO3) — propozycja: tak, jak dziś: przy dwóch równoległych wersjach lekarz sam
+  wskazuje właściwą, także gdy jedna z nich jest unieważnieniem (etap 6).
 - **DO3** — poprawianie i usuwanie. Dziś w dzienniku: „Usuń” bez przyczyny, z „Cofnij” i „Przywróć” (ustalenie (1) z
   2026-11-17/18, P-OTYLOSC-DZIENNIK). W GH: punkt dodany w bieżącej wizycie usuwa się, wcześniejszy dostaje
   unieważnienie z przyczyną, bez cofania (decyzja B z 2026-12-08, P-GH-UNIEWAZNIENIE). Propozycja — dwa modele wg
-  rodzaju wpisu: zdarzenia przebiegu jak w GH; zwykła Kontynuacja (w tym pomiar od pacjenta) jak dziś. Alternatywa —
-  jeden model dla wszystkich wpisów: przyczyna zawsze wymagana, cofnięcie zawsze możliwe jako nowa wersja ze śladem.
-  Uwaga: aplikacja nie potrafi zablokować ponownego dodania unieważnionego wpisu na urządzeniu ze starszą wersją ani w
-  DocPro (do 8a) — te miejsca nie znają nowej reguły (etap 6). Dlatego przed etapem 6 wszystkie urządzenia muszą mieć
-  nową wersję (DO11 a). Przyczyna poprawki pozostaje odłożona (R-03).
+  rodzaju wpisu: zdarzenia przebiegu jak w GH, z jedną różnicą: zdarzenie dodane w bieżącej wizycie po usunięciu nie
+  znika — zostaje na liście „Usunięte wpisy” (zasada 8), a jego usunięcie można cofnąć („Cofnij” — etap 6); zwykła
+  Kontynuacja (w tym pomiar od pacjenta) jak dziś. Alternatywa — jeden model dla wszystkich wpisów: przyczyna zawsze
+  wymagana, cofnięcie zawsze możliwe jako nowa wersja ze śladem. Uwaga: aplikacja nie potrafi zablokować ponownego
+  dodania unieważnionego wpisu na urządzeniu ze starszą wersją ani w DocPro (do 8a) — te miejsca nie znają nowej
+  reguły (etap 6). Dlatego unieważnianie włącza się dopiero wtedy, gdy wersję z etapu 6 mają wszystkie urządzenia
+  (DO11 a); drogę przez DocPro — monitor i przycisk „Dodaj ponownie w DocPro →”, który zostaje do 8a także w nowej
+  wersji Karty — zamyka dopiero 8a. Przyczyna poprawki pozostaje odłożona (R-03).
 - **DO4** — powiązanie wpisu z wizytą, Kosz, nieudany zapis, zapis wizyty. Wpis dziennika nie jest dziś związany z
   wizytą, nawet gdy powstaje w jej trakcie. Propozycja: (a) wpis zrobiony w otwartej wizycie dostaje jej oznaczenie, a
-  sejf sprawdza przy zapisie, że ta wizyta istnieje i nie leży w Koszu; tego, że jest otwarta i najpóźniej zapisana,
-  oraz rodzaju wpisu pilnuje Karta; (b) zdarzenia przebiegu tylko w nowej albo najpóźniej zapisanej wizycie, nie w
-  starszej otwartej przez „Edytuj wizytę” (w GH: „w najnowszej albo nowej wizycie”). Do rozstrzygnięcia: czy w
-  starszej edytowanej wizycie wolno dodać zwykłą Kontynuację z pomiarem tej wizyty, bez odświeżania kopii (propozycja:
+  sejf sprawdza przy zapisie, że ta wizyta istnieje i nie leży w Koszu; tego, że jest otwarta, a przy zdarzeniu
+  przebiegu także najpóźniej zapisana (zasada 4), oraz rodzaju wpisu pilnuje Karta; Kontynuacja ze źródłem „Pacjent”
+  oznaczenia nie dostaje, także gdy wizyta jest akurat otwarta — inaczej w nowej, niezapisanej wizycie wymusiłaby jej
+  zapis (zasada 5); (b) zdarzenia przebiegu tylko w nowej albo najpóźniej zapisanej wizycie, nie w starszej otwartej
+  przez „Edytuj wizytę” (w GH: „w najnowszej albo nowej wizycie”). Do rozstrzygnięcia: czy w starszej edytowanej
+  wizycie wolno dodać, poprawić i usunąć zwykłą Kontynuację z pomiarem tej wizyty, bez odświeżania kopii (propozycja:
   tak); (c) wpis pozostaje samodzielny — Kosz wizyty go nie usuwa, Karta ostrzega przed przeniesieniem takiej wizyty
   do Kosza i oznacza wpis „wizyta w Koszu”. W GH jest inaczej: lista punktów jest częścią zapisu wizyty, więc punkt
-  dodany w wizycie idzie do Kosza razem z nią, a decyzja C z 2026-12-08 mówi, że Kosz wizyty z unieważnieniem
-  przywraca punkt, a notatka zostaje. Do rozstrzygnięcia: czy unieważnienie wpisu zapisane w wizycie, która trafiła do
-  Kosza, zostaje (propozycja: tak — Kosz wizyty niczego w dzienniku nie cofa); co pokazuje wpis po wygaśnięciu treści
-  Kosza (30 dni, R-05) — propozycja: wpis zostaje, z opisem „wizyta usunięta”; ostrzegać czy blokować Kosz
-  (propozycja: ostrzegać); (d) wpis raz zapisany w dzienniku zostaje także wtedy, gdy potem nie uda się zapis listy w
-  wizycie albo zapis wizyty; Karta pokazuje żółtą linię do udanego zapisu. W GH jest inaczej tylko w pierwszym
-  przypadku: po nieudanym zapisie listy notatka o unieważnieniu jest cofana (decyzje O 1–8). Błąd zapisu wizyty nie
-  cofa notatek także w GH; (e) po Włączeniu, Zakończeniu i zmianie leku wizyta zapisuje się od razu, bez „Zapisz
-  zmiany” i bez „Cofnij” (jak punkt GH — decyzja 1 z makiety 4a, 2026-12-01). Kontynuacja z pomiarem wizyty czeka na
-  zwykły zapis wizyty (etap 4). Alternatywa: zdarzenie przebiegu też czeka na „Zapisz zmiany”, a do tego czasu Karta
-  pokazuje żółtą linię. Propozycja: od razu; (f) w nowej, jeszcze niezapisanej wizycie pierwszy wpis najpierw zapisuje
-  całą wizytę razem z innymi niezapisanymi polami formularza — jak punkt GH (decyzja 1 z 2026-12-02). Propozycja: tak.
-  Inna możliwość: do etapu 5 wpis niesie tylko identyfikator wizyty, bez sprawdzenia w sejfie.
+  dodany w wizycie idzie do Kosza razem z nią (jeżeli później zapisano już następną wizytę, ta ma własną kopię listy i
+  punkt w niej zostaje), a decyzja C z 2026-12-08 mówi, że Kosz wizyty z unieważnieniem przywraca punkt, a notatka
+  zostaje. Do rozstrzygnięcia: czy unieważnienie wpisu zapisane w wizycie, która trafiła do Kosza, zostaje
+  (propozycja: tak — Kosz wizyty niczego w dzienniku nie cofa); co pokazuje wpis po wygaśnięciu treści Kosza (30 dni,
+  R-05) — propozycja: wpis zostaje, z opisem „wizyta usunięta”; ostrzegać czy blokować Kosz (propozycja: ostrzegać);
+  (d) wpis raz zapisany w dzienniku zostaje także wtedy, gdy potem nie uda się zapis listy w wizycie albo zapis
+  wizyty; Karta pokazuje żółtą linię do udanego zapisu. W GH jest inaczej tylko w pierwszym przypadku: po nieudanym
+  zapisie listy notatka o unieważnieniu jest cofana (decyzje O 1–8). Błąd zapisu wizyty nie cofa notatek także w GH;
+  (e) po Włączeniu, Zakończeniu i zmianie leku wizyta zapisuje się od razu, bez „Zapisz zmiany” i bez „Cofnij” (jak
+  punkt GH — decyzja 1 z makiety 4a, 2026-12-01). Kontynuacja z pomiarem wizyty czeka na zwykły zapis wizyty (etap 4).
+  Alternatywa: zdarzenie przebiegu też czeka na „Zapisz zmiany”, a do tego czasu Karta pokazuje żółtą linię.
+  Propozycja: od razu; (f) w nowej, jeszcze niezapisanej wizycie pierwszy wpis najpierw zapisuje całą wizytę razem z
+  innymi niezapisanymi polami formularza — jak punkt GH (decyzja 1 z 2026-12-02). Propozycja: tak. Inna możliwość,
+  tylko do etapu 5, czyli dla Kontynuacji z pomiarem wizyty: pierwszy wpis nie zapisuje wizyty. Dostaje jej
+  oznaczenie, ale sejf nie sprawdza wtedy, czy ta wizyta jest w zapisach pacjenta i nie leży w Koszu; wizytę zapisuje
+  dopiero „Zapisz zmiany” albo „Zakończ wizytę”.
 - **DO5** — pomiar w oknie wpisu w otwartej wizycie. Propozycja: masa i wzrost pochodzą z pomiaru tej wizyty (jak
   „Dodaj punkt z tej wizyty” w GH), ze źródłem „Gabinet”; ręcznie wpisuje się tylko wpis z wcześniejszą datą. Do
   rozstrzygnięcia także: (a) skąd wiek wpisu u pacjenta bez daty urodzenia (etap 5) — propozycja: pole wieku jak w
   monitorze, pokazywane tylko u takiego pacjenta; bez wieku odmowa. Inne możliwości: wiek z otwartej wizyty albo
   odmowa do czasu uzupełnienia daty urodzenia; (b) czy okno w wizycie podpowiada dawkę z ostatniego wpisu (tak robi
   dziś okno Karty), czy jej nie podstawia (tak zdecydowano 2026-09-13 dla „Uzupełnij z formularza” w monitorze) —
-  propozycja: podpowiada, jak dziś w Karcie; lekarz widzi dawkę przed zapisem.
+  propozycja: podpowiada, jak dziś w Karcie; lekarz widzi dawkę przed zapisem; (c) skąd masa i wzrost wpisu w wizycie
+  bez pomiarów (zdarzenie zdalne — DO2 c). Propozycja: lekarz wpisuje ręcznie masę (i wzrost, gdy wymaga go R9) podaną
+  przez rodzica, ze źródłem „Pacjent”; bez masy odmowa, jak dziś.
 - **DO6** — Karta w oknie i klasyczna Karta. Propozycja jak w GH: nowe działania tylko w Karcie w Gabinecie. Karta w
   oknie i klasyczna Karta pokazują dane i zachowują „+ Kontynuacja” dla pomiaru od pacjenta.
-- **DO7** — nazwa i miejsce na liście leczeń: „Leczenie otyłości” jako pozycja rejestru i własna sekcja. To zmienia
-  miejsce karty zapisane w decyzji D5 planu P-KARTA-LECZENIE (2026-11-19) — potrzebne potwierdzenie. Ręczne epizody
-  „Inne leczenie” o tej samej nazwie — propozycja: zostają bez zmian, bez automatycznego łączenia.
+- **DO7** — nazwa i miejsce na liście leczeń. Propozycja: „Leczenie otyłości” jest osobną pozycją na liście leczeń i w
+  oknie „Wybierz rodzaj leczenia”, z własną sekcją — jak GH. Dziś karta otyłości stoi pod treścią wybranego leczenia,
+  poza listą leczeń; tak zapisano w decyzji D5 planu P-KARTA-LECZENIE (2026-11-19, blok „Monitorowanie leczenia”),
+  więc potrzebne jest potwierdzenie zmiany. Ręczne epizody „Inne leczenie” o tej samej nazwie — propozycja: zostają
+  bez zmian, bez automatycznego łączenia.
 - **DO8** — „Zalecenia” i podpowiedzi. Zakładka „Zalecenia” (dobór leku, uwagi kwalifikacyjne, tekst zaleceń, „Kopiuj
   zalecenia”) niczego nie zapisuje. Do wyboru: (a) wzorem GH — przy Włączeniu w Karcie lekarz widzi uwagi
   kwalifikacyjne i kopiuje tekst zaleceń (etap 7b; wymaga czytelnego źródła `obesity_therapy.js` — DO9), a zakładka w
-  DocPro zostaje jako narzędzie bez pacjenta i bez zapisu; (b) „Zalecenia” zostają tylko w DocPro — po Włączeniu w
-  Karcie lekarz przechodzi tam po uwagi kwalifikacyjne i tekst zaleceń; mniej pracy, ale dwa miejsca przy jednym
-  Włączeniu. Propozycja: (a) — tak zrobiono w GH, gdzie obliczenie dawki i „Kopiuj zalecenia” są w Karcie (decyzje E5
-  5–6). Osobno: (c) czy i kiedy zakładka „Zalecenia” przechodzi z DocPro do „Narzędzi klinicznych”, jak kalkulator GH
-  (krok 5b, kierunek z 2026-12-14) — propozycja: razem z kalkulatorem GH albo po nim, osobną decyzją; (d) podpowiedź
-  leku z notatek („Ustaw”) — propozycja: nie przenosić jej w dzisiejszej postaci, bo wpisuje lek wielu punktom naraz z
-  pominięciem reguł cykli i dziennika; brakujący lek uzupełnia się zwykłym „Popraw” (etap 6). Raport stanu danych
-  (etap 1) policzy wpisy bez leku; gdyby było ich dużo, podpowiedź wejdzie do Karty jako poprawki w otwartej wizycie
-  (etap 7).
+  DocPro zostaje jako narzędzie do liczenia i kopiowania, bez zapisu dla pacjenta; (b) „Zalecenia” zostają tylko w
+  DocPro — po Włączeniu w Karcie lekarz przechodzi tam po uwagi kwalifikacyjne i tekst zaleceń; mniej pracy, ale dwa
+  miejsca przy jednym Włączeniu. Propozycja: (a) — tak zrobiono w GH, gdzie obliczenie dawki i „Kopiuj zalecenia” są w
+  Karcie (etap 3 planu GH, PR #1238; decyzje E5 5–6 to późniejsze uzupełnienia z kroku 5a). Osobno: (c) czy i kiedy
+  zakładka „Zalecenia” przechodzi z DocPro do „Narzędzi klinicznych”, jak kalkulator GH w kroku 5b planu GH (decyzje
+  D2 i E5 11; krok jeszcze niewykonany) — propozycja: razem z kalkulatorem GH albo po nim, osobną decyzją; (d)
+  podpowiedź leku z notatek („Ustaw”) — propozycja: nie przenosić jej w dzisiejszej postaci, bo wpisuje lek wielu
+  punktom naraz z pominięciem reguł cykli i dziennika; brakujący lek uzupełnia się zwykłym „Popraw” (etap 6). Raport
+  stanu danych (etap 1) policzy wpisy bez leku; gdyby było ich dużo, podpowiedź wejdzie do Karty jako poprawki w
+  otwartej wizycie (etap 7).
 - **DO9** — czytelne źródło. (a) Czy w folderze, z którego pochodzą źródła GH z 2026-07-07, są pliki otyłości
   (`obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js`, `obesity_migration_assist.js`)?
   (b) Czy dla otyłości obowiązuje to, co właściciel przyjął dla GH 2026-12-01 (D5 a–c): dowód maszynowy wystarcza,
@@ -1217,21 +1320,23 @@ zatwierdza” oraz ocena zdań i daty ChPL w DO10.
   klinicznej. Nowe kolumny tabeli w Karcie (etap 7) mogą na brzegach pokazać inną liczbę niż nagłówek cyklu albo
   „Analiza” — propozycja: zostawić obie i opisać różnicę w PR; ujednolicenie to osobna zmiana kliniczna. Pliki (D10
   planu GH): nowy kod interfejsu Karty to osobny plik w paczce interfejsu wizyt. Czyste funkcje (reguły, projekcja,
-  kopia) zostają w `vilda_cykle_leczenia.js`, bo woła je też monitor DocPro i pozostałe strony ładujące ten plik — to
+  lustro) zostają w `vilda_cykle_leczenia.js`, bo woła je też monitor DocPro i pozostałe strony ładujące ten plik — to
   dopisywanie do istniejącego pliku, którego D10 nie wybrała. Propozycja: tak. Alternatywa: nowy plik w paczce,
   dołączony do każdej z tych stron. Do oceny właściciela: zdania o terminie oceny w tekście zaleceń (Mysimba,
   Mounjaro), które nie pochodzą z pliku kryteriów. Do uzupełnienia przez właściciela: daty ChPL Mysimby i Mounjaro.
 - **DO11** — wdrożenie i wygaszanie w DocPro. (a) Potwierdzenie, że wszystkie urządzenia Gabinetu mają nową wersję —
-  przed etapem 4 i przed etapem 6; blokady starszych wersji w aplikacji nie ma. Sprawdzenie: na każdym urządzeniu w
-  Ustawieniach, na dole strony, linia „Wersja aplikacji” — numer podaje opis PR. (b) Jak długo DocPro przyjmuje wpisy
-  równolegle z Kartą po etapie 5 — propozycja: co najmniej 2 tygodnie. (c) 8a: tylko do odczytu, z drogą cofnięcia;
-  także samodzielny `docpro.html` i praca bez wczytanego pacjenta — bez punktów leczenia (jak D2 w GH). To uchyla
-  decyzje z 2026-11-19 o skoku z Karty do DocPro. (d) 8b: najwcześniej po 2 tygodniach bez zgłoszeń i na słowo
-  właściciela; co lekarz widzi w DocPro w miejscu zakładki monitora (makieta; w GH jest tam karta-wskazówka z „Otwórz
-  Kartę pacjenta”) i czy zostaje plakietka liczby punktów na przycisku „Leczenie otyłości”;
-  `obesity_migration_assist.js` — usunąć. (e) 35 starych adresów pliku monitora w pamięci offline: zostawić (nic się
-  nie zmienia, ale nie zwalnia się miejsce na nowy plik) albo usunąć opisaną migracją. Propozycja: zostawić, jak w GH
-  (`AGENTS.md` § 6).
+  przed etapem 4 (wersja z etapu 1), przed włączeniem unieważniania w etapie 6 (wersja z etapu 6) i po wdrożeniu 8a
+  (wersja z 8a — urządzenie bez niej dalej zapisuje w DocPro); blokady starszych wersji w aplikacji nie ma.
+  Sprawdzenie: na każdym urządzeniu w Ustawieniach, na dole strony, linia „Wersja aplikacji” — numer podaje opis PR.
+  (b) Jak długo DocPro przyjmuje wpisy równolegle z Kartą po etapie 5 — propozycja: co najmniej 2 tygodnie. (c) 8a:
+  tylko do odczytu, z drogą cofnięcia; także samodzielny `docpro.html` i praca bez wczytanego pacjenta — bez punktów
+  leczenia (jak D2 w GH). To uchyla decyzje z 2026-11-19 o skoku z Karty do DocPro. (d) 8b: najwcześniej po 2
+  tygodniach bez zgłoszeń i na słowo właściciela; co lekarz widzi w DocPro w miejscu zakładki monitora — propozycja:
+  karta-wskazówka z „Otwórz Kartę pacjenta”, jaka ma być w GH po kroku 5b (decyzja E5 12; krok jeszcze niewykonany);
+  szczegóły w makiecie; czy zostaje plakietka liczby punktów na przycisku „Leczenie otyłości” — propozycja: znika, bo
+  w DocPro nie będzie już listy punktów; `obesity_migration_assist.js` — usunąć. (e) 35 starych adresów pliku monitora
+  w pamięci offline: zostawić (nic się nie zmienia, ale nie zwalnia się miejsce na nowy plik) albo usunąć opisaną
+  migracją. Propozycja: zostawić, jak w GH (`AGENTS.md` § 6).
 - **DO12** — kolejność prac: czy otyłość idzie równolegle z etapem 5b GH i czy bisfosfoniany czekają do 8a tego planu
   (propozycja: tak w obu sprawach).
 - **DO13** — kolejność wpisów z tą samą datą (zmiana kliniczna). Cel: przy zmianie leku jednego dnia najpierw kończy
@@ -1241,37 +1346,44 @@ zatwierdza” oraz ocena zdań i daty ChPL w DO10.
   DO13” pod listą decyzji). Warianty: (A) reguła wg rodzaju wpisu i stanu leczenia przed tą datą. Gdy trwa cykl: jego
   Kontynuacje, jego Zakończenie, potem Włączenie, Kontynuacje i Zakończenie nowego cyklu. Gdy nie trwa: Włączenie,
   Kontynuacje, Zakończenie. Kontynuacja z dnia zmiany leku należy do cyklu swojego leku, a gdy leku nie da się
-  rozpoznać — wg chwili zapisu względem nowego Włączenia. (B) Miejsce wybrane przez reguły cykli przy zapisie zostaje
-  we wpisie jako dodatkowe pole; wpisy bez pola idą regułą A. (C) Kolejność zostaje, a zmianę leku jednego dnia
-  zapisuje jedno działanie. Propozycja: A, z testem całej tabeli. Wersje przeniesione z dawnych punktów nie mają
-  chwili zapisu — PR ustala dla nich kryterium zastępcze (kolejność dawnej listy). Reguła A nie odróżni cyklu bez
-  Włączenia zaczętego świadomie w dniu Zakończenia; to umie tylko wariant B. Skutek dla zapisanych danych: podział na
-  cykle istniejących wpisów może się zmienić — raport z etapu 1 liczy takich pacjentów przed wdrożeniem. To zmienia
-  zasadę remisów z projektu cykli z 2026-09-30 (R3, „remisy w kolejności tablicy”); wynik przypadku CY-8 zostaje.
-  Jeżeli nie: kolejność wpisów z jednego dnia dalej zależy od kolejności notatek (U2 zostaje), a zmiana leku jednego
-  dnia w Karcie (etap 5) wymaga innej reguły — to też zmiana kliniczna. Wymaga akceptacji klinicznej właściciela.
-- **DO14** — istniejące dane. (a) Czy przed etapem 4 uruchomić raport stanu danych na własnym urządzeniu (etap 1,
-  punkt 1; forma: pozycja w Ustawieniach, wynik to tabela liczb). Tak: przed etapem 4 wiadomo, ilu pacjentów ma
-  zdublowane wpisy albo niezgodność po zmianie leku. Nie: etap 4 rusza bez tej wiedzy, a powtórki wychodzą pojedynczo
-  w Kartach (etap 1, punkt 3). (b) Kto zatwierdza sposób naprawy znalezionych powtórek. (c) Punkt widoczny tylko jako
-  kopia, którego notatek nie ma: czy lekarz może go przejąć jako nowy wpis (etap 1, punkt 5), czy zostaje tylko do
-  odczytu. Przejęcie: punkt staje się zwykłym wpisem dziennika z dzisiejszą chwilą zapisu i można go poprawiać; punkt
-  będący Włączeniem albo Zakończeniem — tylko w otwartej wizycie, od etapu 6. Tylko do odczytu: zostaje widoczny z
-  dopiskiem i liczy się do oceny jak dziś, ale nie da się go poprawić ani unieważnić. (d) Dawne punkty bez masy albo
-  rodzaju: zostają tylko do odczytu, czy lekarz ma je uzupełnić albo unieważnić. Dziś punkt bez masy nie jest
-  przenoszony do dziennika — zostaje w liście wizyty i pokazuje się jako dawny punkt; punkt o nieznanym rodzaju nie
-  pokazuje się w projekcji. (e) Stan „wersję usunięto”: jaką treść wpisu biorą cykle, ocena wg ChPL, „Postępy” i
-  kopia. Propozycja: (a) tak; (b) właściciel, przypadek po przypadku w Karcie, bez naprawy automatycznej; (c) lekarz
-  może go przejąć jako nowy wpis; (d) zostają tylko do odczytu, a kopia przepisuje je bez zmian (etap 4); (e)
-  poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana jak przy konflikcie dwóch wersji (ustalenie (2) z
-  2026-11-17/18).
+  rozpoznać albo oba cykle mają ten sam lek (Zakończenie i ponowne Włączenie tego samego leku jednego dnia) — wg
+  chwili zapisu względem nowego Włączenia. (B) Miejsce wybrane przez reguły cykli przy zapisie zostaje we wpisie jako
+  dodatkowe pole; wpisy bez pola idą regułą A. (C) Kolejność zostaje, a zmianę leku jednego dnia zapisuje jedno
+  działanie. Propozycja: A, z testem całej tabeli. B wymaga nowego pola we wpisie i działa tylko dla wpisów zapisanych
+  po zmianie — wszystkie dzisiejsze i tak idą regułą A. C nie zmienia kolejności wpisów już zapisanych, więc usterka
+  U2 u nich zostaje. Wersje przeniesione z dawnych punktów nie mają chwili zapisu — PR ustala dla nich kryterium
+  zastępcze (kolejność dawnej listy). Reguła A nie odróżni cyklu bez Włączenia zaczętego świadomie w dniu Zakończenia;
+  to umie tylko wariant B. Skutek dla zapisanych danych: podział na cykle istniejących wpisów może się zmienić —
+  raport z etapu 1 liczy takich pacjentów przed wdrożeniem. To zmienia zasadę remisów z projektu cykli z 2026-09-30
+  (R3, „remisy w kolejności tablicy”); wynik przypadku CY-8 zostaje. Jeżeli właściciel nie przyjmie żadnego wariantu:
+  kolejność wpisów z jednego dnia dalej zależy od kolejności notatek (U2 zostaje), a zmiana leku jednego dnia w Karcie
+  (etap 5) wymaga innej reguły — to też zmiana kliniczna. Wymaga akceptacji klinicznej właściciela.
+- **DO14** — istniejące dane. (a) Czy uruchomić raport stanu danych na własnym urządzeniu (etap 1, punkt 1; forma:
+  pozycja w Ustawieniach, wynik to tabela liczb) — przed wdrożeniem reguły kolejności (etap 1, punkt 4) i przed etapem
+  4. Tak: przed etapem 4 wiadomo, ilu pacjentów ma zdublowane wpisy albo niezgodność po zmianie leku. Nie: etap 4
+  rusza bez tej wiedzy, a powtórki wychodzą pojedynczo w Kartach (etap 1, punkt 3); reguła kolejności (DO13) wchodzi
+  wtedy bez liczby pacjentów, u których zmieni podział na cykle. (b) Kto zatwierdza sposób naprawy znalezionych
+  powtórek. (c) Punkt widoczny tylko jako kopia, którego notatek nie ma (np. zapis wizyty dotarł z innego urządzenia
+  bez notatek dziennika — usterka U1; Karta pokazuje taki punkt z dopiskiem, że czeka na notatki z innego urządzenia —
+  etap 1, punkt 2): czy lekarz może go przejąć jako nowy wpis (etap 1, punkt 5), czy zostaje tylko do odczytu.
+  Przejęcie: punkt staje się zwykłym wpisem dziennika z dzisiejszą chwilą zapisu i można go poprawiać; punkt będący
+  Włączeniem albo Zakończeniem — tylko w otwartej wizycie, od etapu 6. Tylko do odczytu: zostaje widoczny z dopiskiem
+  i liczy się do oceny jak dziś, ale nie da się go poprawić ani unieważnić. (d) Dawne punkty bez masy albo rodzaju:
+  zostają tylko do odczytu, czy lekarz ma je uzupełnić albo unieważnić. Dziś punkt bez masy nie jest przenoszony do
+  dziennika — zostaje w liście wizyty i pokazuje się jako dawny punkt; punkt o nieznanym rodzaju nie pokazuje się w
+  projekcji. (e) Stan „wersję usunięto” — notatkę z wersją wpisu usunięto poza dziennikiem, np. w starszej wersji
+  aplikacji, która pokazuje ją jak zwykłą notatkę (usterka U5; etap 1, punkt 5): jaką treść wpisu biorą wtedy cykle,
+  ocena wg ChPL, „Postępy” i kopia. Propozycja: (a) tak; (b) właściciel, przypadek po przypadku w Karcie, bez naprawy
+  automatycznej; (c) lekarz może go przejąć jako nowy wpis; (d) zostają tylko do odczytu, a kopia przepisuje je bez
+  zmian (etap 4); (e) poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana jak przy konflikcie dwóch wersji
+  (ustalenie (2) z 2026-11-17/18).
 - **DO15** — słownik i sposób pokazania powodu. W otyłości dziś: „wpis”, „Popraw”, „Usuń”. W GH: „punkt”, „Edytuj”,
   „Unieważnij punkt”, przyczyny „Wpis omyłkowy”, „Punkt zdublowany”, „Inna przyczyna”. Propozycja: w otyłości zostaje
   „wpis”; nazwy przycisków, przyczyn i teksty odmowy są ujednolicone z GH tam, gdzie znaczą to samo. Powód
   nieaktywnego przycisku: (a) stały tekst pod przyciskiem — jak w decyzji z 2026-11-19 (P-OTYLOSC-SKOK), bo dymka nie
   widać na telefonie; (b) dymek jak w GH (decyzja F z 2026-12-08) — mniej tekstu na ekranie, ale zmienia tamtą
-  decyzję. Propozycja: (a). Rozstrzygnięcie w makietach etapów 1 (komunikaty o powtórkach i o stanie „wersję
-  usunięto”), 5, 6 i 8a (belka, powody nieaktywnych działań, nowe teksty odsyłające).
+  decyzję. Propozycja: (a). Rozstrzygnięcie w makietach etapów 1 (dopisek przy punkcie lustra, komunikaty o powtórkach
+  i o stanie „wersję usunięto”), 5, 6 i 8a (belka, powody nieaktywnych działań, nowe teksty odsyłające).
 
 Przypadki do DO13 — wpisy z jedną datą (sprawdzone na funkcjach `sprawdz` i `podziel` produkcyjnego modułu, na
 fikcyjnych punktach):
@@ -1282,6 +1394,9 @@ fikcyjnych punktach):
 | nie trwa cykl; Włączenie, potem Zakończenie | jeden cykl jednodniowy | Zakończenie bez wizyt i nowy cykl |
 | cykl bez Włączenia; Włączenie dopisane z datą Kontynuacji | Włączenie przed Kontynuacją | Włączenie nie pierwsze |
 | trwa cykl; Kontynuacja dopisana z datą Zakończenia | Kontynuacja przed Zakończeniem | nowy cykl bez Włączenia |
+
+Wariant A daje w każdym z czterech wierszy wynik z kolumny „Podział przyjęty przy zapisie” (sonda na kodzie reguł
+cykli, poza przeglądarką). Trzecia kolumna pokazuje, dlaczego prostsza reguła nie wystarcza.
 
 Pytania pomocnicze (nie są decyzjami, ale zmieniają wagę ryzyk):
 
@@ -1309,8 +1424,9 @@ Pytania pomocnicze (nie są decyzjami, ale zmieniają wagę ryzyk):
 - Automatyczny zapis wizyty po zdarzeniu przebiegu to kopia wzorca GH z przeniesionymi testami; wspólny moduł dopiero
   po 5b GH. Sam zapis od razu — do potwierdzenia (DO4 e).
 - „Postępy”, siatki, „Status”, werdykty Karty i statystyki czytają projekcję. Jej kształt się nie zmienia, ale wyniki
-  może zmienić reguła kolejności z DO13. Trajektoria na stronach wzrostu i porównanie kliniczne wizyt czytają listę z
-  wizyty — dotyka ich etap 4 (lustro).
+  mogą zmienić reguła kolejności z DO13 oraz punkty 2 i 5 zakresu etapu 1 (punkt lustra bez notatek; wpis z usuniętą
+  wersją). Trajektoria na stronach wzrostu i porównanie kliniczne wizyt czytają listę z wizyty — dotyka ich etap 4
+  (lustro).
 - Etap 9 jest zapisany jako kierunek bez terminu — propozycja, decyduje właściciel (DO1 c). Bisfosfoniany są poza
   etapami tego planu — propozycja (DO12).
 - Etap 7b („Zalecenia” w Karcie) dopisano po drugim przeglądzie, wzorem GH; wchodzi tylko po decyzji DO8.
@@ -1350,6 +1466,13 @@ tej samej pracy z innego punktu widzenia, nie opinia innej osoby):
    i czytelność), a każdą uwagę sprawdziła potem z kodem osobna weryfikacja. Z 92 uwag 59 potwierdzono, 32
    potwierdzono częściowo, 1 odrzucono; potwierdzone naniesiono w tej wersji. Po tym przeglądzie doszły m.in.: etap
    7b, wpisy R-14 i R-15, tabela przypadków do DO13 oraz punkty DO2 (e)–(f), DO4 (e)–(f) i DO14 (e).
+5. końcowa kontrola wersji po przeglądzie: pięć osobnych kontroli (naniesienie uwag z przeglądu — trzy przejścia,
+   fakty nowych treści, spójność całości), każda uwaga sprawdzona potem z kodem osobną weryfikacją. Z 86 uwag 58
+   potwierdzono, 28 potwierdzono częściowo, żadnej nie odrzucono; uwagi dotyczące tego samego miejsca scalono i
+   naniesiono w tej wersji. Doszły m.in.: przejęcie punktu lustra w etapie 6, dwa kroki unieważniania w etapie 6,
+   ostrzeżenie „poza ChPL” w etapie 7b, poprawka strażnika „Zaleceń” w 8a, teksty `vilda_auth_ui.js` w 8b, DO5 (c) i
+   propozycje w DO2 (f), DO7 i DO11 (d). Ustalenia z sond weryfikatorów (drugi zapis rozpoczętej wizyty, data notatki
+   a `visitContext`, wariant A reguły kolejności) pochodzą z kodu uruchomionego poza przeglądarką.
 
 Skrypty pomiarów i sond powstały w sesji roboczej i nie są w repozytorium. Sposób pomiaru mają liczby w tabeli „Stan
 dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond mają wejść do repozytorium w etapie 1.
@@ -1374,8 +1497,9 @@ dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond 
 - Jak zdanie instrukcji EDM § 2 pkt 10 („poprawka powstaje … jako nowa wersja zapisu”) ma się do pomiaru, że „Edytuj
   wizytę” zapisuje w tym samym wierszu z wyższą rewizją. Zapisane jako R-14 w liście rozbieżności; do wyjaśnienia z
   właścicielem poza tym planem.
-- Czy sejf wymaga zgodności daty notatki z dniem wizyty w `visitContext` (Włączenie z datą wsteczną zapisane w
-  otwartej wizycie — etap 4).
+- W przeglądarce: czy sejf wymaga zgodności daty notatki z dniem wizyty w `visitContext` — sonda na kodzie sejfu
+  pokazała, że nie wymaga (Kontynuacja z wcześniejszą datą pomiaru wpisana w otwartej wizycie — etap 4; Włączenie z
+  datą wsteczną — etap 5).
 - Która lista wygrywa przy zapisie otwartej wizyty z DocPro po wpisie zrobionym w Karcie, gdy monitora już nie ma
   (8b).
 - Czy i kiedy werdykt trajektorii na stronach wzrostu zmieni się po etapie 4 (lustro w ładunku wizyty).
