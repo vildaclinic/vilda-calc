@@ -1338,7 +1338,20 @@
     const state = drafts.get(visit) || {};
     drafts.set(visit, state);
     if (state.receipt) return Promise.resolve(state.receipt);
-    if (!state.pending) state.pending = persist(options, state, vault, assertCurrent).finally(() => { state.pending = null; });
+    if (!state.pending) {
+      // The form can change while the directory or the write lock is pending,
+      // even though the same account and an empty chart selection are still active.
+      // An accepted file has its own visit and is fenced by its import sequence above.
+      const visitId = visit.visitId;
+      const assertDraft = () => {
+        assertCurrent();
+        if (importedSequence === null && (form.isCurrentAnonymousFile?.() || visit.visitId !== visitId ||
+            w.VildaVisitContext.capture(null, {patientId:null, readOnly:true})?.visitId !== visitId)) {
+          throw new Error('Szybka ścieżka dotyczy już innej wizyty. Sprawdź dane przed zapisem.');
+        }
+      };
+      state.pending = persist(options, state, vault, assertDraft).finally(() => { state.pending = null; });
+    }
     return state.pending;
   }
   w.VildaRapidPatientSave = Object.freeze({save});

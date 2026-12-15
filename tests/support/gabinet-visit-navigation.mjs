@@ -52,7 +52,7 @@ export async function openAnonymousForm(frame) {
 
 // Use the same directory on the landing page and in the shell. Two patients
 // can have the same name, so select the directory row by its stored identity.
-export async function openPatientOverview(frame, patientId, { beforeSelect, directoryAlreadyOpen = false } = {}) {
+export async function openPatientOverview(frame, patientId, { beforeSelect, directoryAlreadyOpen = false, discardUnboundForm = false } = {}) {
   const page = typeof frame.page === 'function' ? frame.page() : frame;
   if (!directoryAlreadyOpen) {
     const menu = await visibleChromeMenu(page);
@@ -99,6 +99,17 @@ export async function openPatientOverview(frame, patientId, { beforeSelect, dire
       await visit.getByRole('button', { name: /^(Odrzuć zmiany i przejdź|Zakończ wizytę i przejdź|Zamknij szkic i przejdź)$/ }).click();
       await visit.waitFor({ state: 'hidden', timeout: restoreTimeout });
       continue;
+    }
+    // After an update Start can still have an independent form when the
+    // caller cleared DocPro. Confirm only a requested discard of that form.
+    if (discardUnboundForm) {
+      const unbound = (await foreground()).getByRole('dialog', { name: /^Odrzucić niezapisany formularz pacjenta / });
+      if (await unbound.isVisible()) {
+        await expect(unbound).toContainText('(bez otwartej karty)');
+        await unbound.getByRole('button', { name: 'Odrzuć formularz i wczytaj', exact: true }).click();
+        await unbound.waitFor({ state: 'hidden', timeout: restoreTimeout });
+        continue;
+      }
     }
     const guard = (await foreground()).getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
     await guard.getByRole('button', { name: /^Odrzuć ((wpisane dane|dane|zmiany) i wczytaj|dane i obliczenie, wczytaj)/ }).click();

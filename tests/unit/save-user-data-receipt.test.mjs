@@ -82,6 +82,16 @@ describe('save receipt belongs to the actual save operation', () => {
     expect(h.vault.savePatient).not.toHaveBeenCalled();
   });
 
+  it.each([{ patientId: 'fictional-b' }, { visit: { patientId: 'fictional-b' } }])(
+    'refuses a conflicting loaded chart even when the name matches (%j)', async other => {
+      const h = fixture();
+      h.vault.normalizePatientName = name => name;
+      h.win.lastLoadedData = { ...payload(), ...other };
+      h.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional-a' : null;
+      expect((await h.api.saveUserDataWithReceipt(h.options)).saved).toBe(false);
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+    });
+
   it('asks before assigning a form with no patient ID even when the session draft has the same name', async () => {
     const h = fixture();
     h.win.VildaPersistence = { readMainSession: payload };

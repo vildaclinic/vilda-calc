@@ -112,11 +112,49 @@ describe('main-session persistence respects partial-page ownership and the actua
     expect(h.main().respiratory.rate).toBeNull();
   });
 
-  it('reloading the same named patient retains an unowned legacy food draft before the first write', () => {
-    const source = record(), previous = record(source.name, '1.4');
+  // The legacy food shape does not establish a chart. Positive controls
+  // use the actual identity supplied by the visit collector.
+  const identified = (...args) => ({ ...record(...args),
+    visit: { patientId: 'fictional-current-c', visitId: 'fictional-visit-c' } });
+  const collected = source => ({ ...partial(source), visit: clone(source.visit) });
+  function foodDraft(previous) {
+    const h = harness(null);
+    let account = 'fictional-owner';
+    h.win.VildaVault = {
+      getCurrentUser: () => ({ userId: account }), isUnlocked: () => true,
+      captureSyncOperationSession: () => account,
+      assertSyncOperationSession(token) { if (account !== token) throw new Error('Changed account'); },
+    };
+    h.current(previous);
+    expect(h.save()).toBe(true);
+    h.writes.length = 0;
+    return { ...h, changeAccount() { account = 'fictional-other-owner'; } };
+  }
+  it.each(['account', 'other-patient', 'other-visit', 'legacy', 'no-id', 'missing-date', 'conflicting-id', 'unselected'])(
+    'does not attach a prior food draft by matching demographics (%s)', cause => {
+      const previous = identified(), source = identified(), empty = { snacks: [], meals: [] };
+      previous.foods = { ...empty, custom: [{ id: 'fictional-custom', grams: 75 }] };
+      source.foods = empty;
+      if (cause === 'other-patient' || cause === 'missing-date') previous.visit.patientId = 'fictional-other';
+      if (cause === 'other-visit') previous.visit.visitId = 'fictional-earlier';
+      if (cause === 'legacy') delete previous.visit;
+      if (cause === 'no-id') { delete source.visit; delete previous.visit; }
+      if (cause === 'missing-date') delete source.user.dobISO;
+      if (cause === 'conflicting-id') previous.patientId = 'fictional-other';
+      const h = foodDraft(previous);
+      if (cause === 'account') h.changeAccount();
+      if (cause === 'unselected') h.win.sessionStorage.removeItem('vildaCurrentPatientId');
+      h.current({ ...collected(source), foods: empty });
+      h.load(source);
+      expect(h.writes[0].foods).toEqual(empty);
+      expect(h.main().foods).toEqual(empty);
+    });
+
+  it('reloading the same identified visit retains an unowned legacy food draft before the first write', () => {
+    const source = identified(), previous = identified(source.name, '1.4');
     source.foods = { snacks: [], meals: [] }; previous.foods = [{ name: 'Fikcyjne jabłko', grams: 150 }];
-    const original = clone(source), h = harness(previous);
-    h.current({ ...partial(source), foods: { snacks: [], meals: [] } }); h.load(source);
+    const original = clone(source), h = foodDraft(previous);
+    h.current({ ...collected(source), foods: { snacks: [], meals: [] } }); h.load(source);
     expect(h.writes[0].foods).toEqual(previous.foods);
     expect(h.main().foods).toEqual(previous.foods);
     expect(h.main().plan.palFactor).toBe(1.8);
@@ -125,27 +163,27 @@ describe('main-session persistence respects partial-page ownership and the actua
   });
 
   it('the same-patient empty food placeholder also retains a modern draft', () => {
-    const source = record(), previous = record();
+    const source = identified(), previous = identified();
     source.foods = { snacks: [], meals: [] };
     previous.foods = { snacks: [{ key: 'fictional-apple', qty: 2 }], meals: [] };
-    const h = harness(previous); h.current({ ...partial(source), foods: { snacks: [], meals: [] } });
+    const h = foodDraft(previous); h.current({ ...collected(source), foods: { snacks: [], meals: [] } });
     h.load(source); expect(h.main().foods).toEqual(previous.foods);
   });
 
   it.each(['/docpro.html', '/kalkulator-klirens.html'])('carries a custom-only food draft from %s and preserves explicit Start removal', pathname => {
-    const source = record(), previous = record();
+    const source = identified(), previous = identified();
     const empty = { snacks: [], meals: [] };
     const item = { id: 'fictional-custom', name: 'Fikcyjna mieszanka', grams: 75, kcalPer100g: 45 };
     source.foods = empty; previous.foods = { ...empty, custom: [item] };
-    const h = harness(previous);
+    const h = foodDraft(previous);
     h.win.location.pathname = pathname;
-    h.current({ ...partial(source), foods: empty });
+    h.current({ ...collected(source), foods: empty });
     h.load(source);
     expect(h.main().foods).toEqual(previous.foods);
 
-    const newPatient = record('Fikcyjny Drugi');
+    const newPatient = identified('Fikcyjny Drugi');
     newPatient.foods = { ...empty, custom: [{ ...item, id: 'fictional-custom-new' }] };
-    h.current({ ...partial(newPatient), foods: empty });
+    h.current({ ...collected(newPatient), foods: empty });
     h.load(newPatient);
     expect(h.main().foods).toEqual(newPatient.foods);
 
@@ -156,35 +194,35 @@ describe('main-session persistence respects partial-page ownership and the actua
   });
 
   it('meaningful incoming food data wins over the previous same-patient draft', () => {
-    const source = record(), previous = record();
+    const source = identified(), previous = identified();
     source.foods = { snacks: [{ key: 'fictional-banana', qty: 1 }], meals: [] };
     previous.foods = [{ name: 'Fikcyjne jabłko', grams: 150 }];
-    const h = harness(previous); h.current({ ...partial(source), foods: { snacks: [], meals: [] } });
+    const h = foodDraft(previous); h.current({ ...collected(source), foods: { snacks: [], meals: [] } });
     h.load(source); expect(h.main().foods).toEqual(source.foods);
   });
 
   it.each([[{ snacks: [{ key: 'fictional-banana', qty: 1 }], meals: [] }], [[{ name: 'Fikcyjne jabłko', grams: 150 }]]])('the actual food editor can clear an incoming carrier %j', foods => {
-    const source = record(); source.foods = clone(foods);
-    const h = harness(record()); h.fields.set('foodRowsSection', { id: 'foodRowsSection' });
-    h.current({ ...partial(source), foods: { snacks: [], meals: [] } });
+    const source = identified(); source.foods = clone(foods);
+    const h = harness(identified()); h.fields.set('foodRowsSection', { id: 'foodRowsSection' });
+    h.current({ ...collected(source), foods: { snacks: [], meals: [] } });
     h.load(source); expect(h.main().foods).toEqual({ snacks: [], meals: [] });
   });
 
   it.each(['different-name', 'different-dob', 'anonymous'])('food fallback rejects the %s identity boundary', reason => {
-    const source = record(), previous = record(); source.foods = { snacks: [], meals: [] };
+    const source = identified(), previous = identified(); source.foods = { snacks: [], meals: [] };
     previous.foods = [{ name: 'Fikcyjne jabłko', grams: 150 }];
     if (reason === 'different-name') previous.name = 'Fikcyjny Inny Pacjent';
     if (reason === 'different-dob') previous.user.dobISO = '2012-06-17';
     if (reason === 'anonymous') { source.name = ''; previous.name = ''; }
-    const h = harness(previous); h.current({ ...partial(source), foods: { snacks: [], meals: [] } });
+    const h = foodDraft(previous); h.current({ ...collected(source), foods: { snacks: [], meals: [] } });
     h.load(source); expect(h.main().foods).toEqual({ snacks: [], meals: [] });
   });
 
   it('explicit clear and unknown food shapes never reuse the older draft', () => {
     for (const foods of [null, false, [], { snacks: null, meals: [] }, { snacks: [], meals: [], futureFlag: true }]) {
-      const source = record(), previous = record(); source.foods = clone(foods);
+      const source = identified(), previous = identified(); source.foods = clone(foods);
       previous.foods = [{ name: 'Fikcyjne jabłko', grams: 150 }];
-      const h = harness(previous); h.current({ ...partial(source), foods: { snacks: [], meals: [] } });
+      const h = foodDraft(previous); h.current({ ...collected(source), foods: { snacks: [], meals: [] } });
       h.load(source);
       expect(h.main().foods).not.toEqual(previous.foods);
       if (foods && !Array.isArray(foods)) expect(h.main().foods).toEqual(foods);
@@ -193,9 +231,9 @@ describe('main-session persistence respects partial-page ownership and the actua
 
   it('a failed first write retries against the latest food draft and respects a later clear without replay', () => {
     for (const latest of [[], { snacks: [{ key: 'fictional-current-draft', qty: 3 }], meals: [] }]) {
-      const source = record(), previous = record(); source.foods = { snacks: [], meals: [] };
+      const source = identified(), previous = identified(); source.foods = { snacks: [], meals: [] };
       previous.foods = [{ name: 'Fikcyjne jabłko', grams: 150 }];
-      const h = harness(previous); h.current({ ...partial(source), foods: { snacks: [], meals: [] } });
+      const h = foodDraft(previous); h.current({ ...collected(source), foods: { snacks: [], meals: [] } });
       h.allow(false); h.load(source);
       expect(h.writes[0].foods).toEqual(previous.foods);
       expect(h.main().foods).toEqual(previous.foods);
