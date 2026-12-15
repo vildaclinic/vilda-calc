@@ -57,6 +57,8 @@ export function powloka(chrome, beforeBoot) {
   const location = { get href() { return url.href; }, get hash() { return url.hash; }, get origin() { return url.origin; }, get pathname() { return url.pathname; } };
   const wpisy = [{ state: null, href: url.href }]; let indeks = 0;
   const okno = nasluchy({ document: doc, location, navigator: { userAgent: 'UnitTest' }, innerWidth: 1440, innerHeight: 1000,
+    // Tests of the reload mechanics start after the update gate granted permission.
+    VildaServiceWorkerClientLifecycle: { canReloadForUpdate: () => true },
     setTimeout: timer, clearTimeout, setInterval: () => 0, clearInterval() {}, requestAnimationFrame: (fn) => timer(fn, 16),
     matchMedia: () => ({ matches: false }), scrollTo() {}, console, URL,
     sessionStorage: { getItem: () => null }, localStorage: { getItem: () => null },

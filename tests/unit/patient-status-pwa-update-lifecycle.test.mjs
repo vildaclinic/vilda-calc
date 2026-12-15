@@ -50,6 +50,7 @@ function controller(win, firstClaim = false) {
   const state = { controllerchangeHandledCount: 0, controllerchangeFirstClaimCount: 0 };
   const attach = new Function('window', 'D', 'Et', `${[...controllerFunctions.values()].join('\n')};In(window.__testSW);const o=D();return (${watchdogSource});`);
   win.__testSW = sw;
+  win.VildaServiceWorkerClientLifecycle ||= { canReloadForUpdate: () => true };
   const watchdog = attach(win, () => state, () => {});
   return { state, watchdog, change() { sw.controller = { version: 'next' }; sw.dispatchEvent({ type: 'controllerchange' }); } };
 }
@@ -152,6 +153,24 @@ describe('PWA update has one real shell owner before any iframe unload', () => {
     expect(h.current.win.location.reload).not.toHaveBeenCalled(); expect(h.old.win.location.reload).not.toHaveBeenCalled();
     expect(h.shell.isAppUpdateReloadPending()).toBe(true);
     expect(h.old.win.VildaPanelPacjent.wlasciciel()).toBe(PID);
+    h.assertReference();
+  });
+
+  it.each(['shell', 'standalone'])('a new draft after acceptance stops controllerchange and the watchdog in %s', mode => {
+    const h = harness();
+    h.current.input('weight', 49);
+    if (mode === 'standalone') h.current.win.parent = h.current.win;
+    for (const owner of [h.win, h.current.win, h.old.win]) {
+      owner.VildaServiceWorkerClientLifecycle.canReloadForUpdate = () => false;
+    }
+    for (const client of Object.values(h.clients)) { client.change(); client.watchdog(); }
+    expect(h.win.location.reload).not.toHaveBeenCalled();
+    expect(h.current.win.location.reload).not.toHaveBeenCalled();
+    expect(h.old.win.location.reload).not.toHaveBeenCalled();
+    expect(h.currentFlush).not.toHaveBeenCalled();
+    expect(h.currentSave).not.toHaveBeenCalled();
+    expect(h.shell.isAppUpdateReloadPending()).toBe(false);
+    expect(h.current.fields.get('weight').value).toBe('49');
     h.assertReference();
   });
 

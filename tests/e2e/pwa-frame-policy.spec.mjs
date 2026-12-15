@@ -8,6 +8,10 @@ test('zwykły start, przyjęcie aktualizacji i offline zachowują legalne ramki 
   const site = await startPwaUpdateServer();
   try {
     await context.route('**/*', route => new URL(route.request().url()).origin === site.origin ? route.continue() : route.abort());
+    await page.addInitScript(() => {
+      localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
+      localStorage.setItem('analyticsConsent', 'denied');
+    });
     // This application origin serves plain HTML without an edge CSP, like the GitHub Pages deployment.
     const cold = await page.goto(site.origin + '/app.html', { waitUntil: 'domcontentloaded' });
     expect(cold.fromServiceWorker()).toBe(false);
@@ -16,15 +20,24 @@ test('zwykły start, przyjęcie aktualizacji i offline zachowują legalne ramki 
     const startPanel = page.frameLocator('iframe.app-pane[title="Start"]');
     await expect(startPanel.locator('body')).toBeVisible({ timeout: 30_000 });
     await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 90_000 });
+    await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
+    await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'));
+    // A cold Start can already be displaying its own welcome screen when
+    // the shell switches to guest mode. Finish that choice before updating.
+    const guest = startPanel.getByRole('button', { name: 'Korzystaj bez logowania', exact: true });
+    if (await guest.isVisible()) await guest.click();
+    await expect(startPanel.locator('body')).not.toHaveClass(/vilda-auth-embedded-open/u);
+
     const previous = site.cacheName();
     const next = site.deployNextVersion();
     await page.evaluate(async () => (await navigator.serviceWorker.getRegistration('/')).update());
     await expect.poll(() => page.evaluate(async () => {
       const waiting = (await navigator.serviceWorker.getRegistration('/'))?.waiting;
-      if (!waiting) return false;
-      waiting.postMessage({type:'SKIP_WAITING'});
-      return true;
+      return waiting?.state === 'installed';
     }), {timeout: 90_000}).toBe(true);
+    const refresh = page.locator('#sw-update-banner #sw-refresh');
+    await expect(refresh).toBeVisible({timeout: 30_000});
+    await Promise.all([page.waitForEvent('load', {timeout: 60_000}), refresh.click()]);
     await expect.poll(() => page.evaluate(async ({previous, next}) => {
       const cachesInUse = await caches.keys();
       return cachesInUse.includes(next) && !cachesInUse.includes(previous);

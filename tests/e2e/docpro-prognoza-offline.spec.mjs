@@ -122,6 +122,26 @@ test('DocPro keeps Start forecast after a real PWA upgrade, cold offline restart
     const refresh = page.locator('#sw-update-banner #sw-refresh');
     await expect(refresh).toBeVisible({ timeout: 60_000 });
     await Promise.all([page.waitForEvent('load'), refresh.click()]);
+    // The historical client reloads on its own timer, but cannot confirm
+    // idle windows. Its controller must still own the open patient's page.
+    await settled(page);
+    expect(await page.evaluate(async () =>
+      (await navigator.serviceWorker.getRegistration('/')).waiting?.state)).toBe('installed');
+    expect(await page.evaluate(() => caches.keys())).toContain('pwa-kalorii-shell-v' + site.previousVersion);
+    expect((await forecast(page)).patientId).toBe(id);
+    expect(await records(page, ids)).toEqual(beforeUpgrade.records);
+
+    // Keep this synthetic tab session, but leave the worker scope until
+    // natural activation completes. Avoid racing back into the old version.
+    const start = page.url();
+    await page.goto('about:blank');
+    await expect.poll(async () => {
+      const active = await Promise.all(context.serviceWorkers().map(worker =>
+        worker.evaluate(() => !self.registration.waiting && self.registration.active?.state === 'activated')
+          .catch(() => false))); // The previous worker may have retired.
+      return active.includes(true);
+    }, { timeout: 60_000 }).toBe(true);
+    await page.goto(start, { waitUntil: 'load' });
     await settled(page);
     await expect.poll(() => page.evaluate(() => caches.keys())).toContain('pwa-kalorii-shell-v' + site.currentVersion);
     await expect.poll(() => page.evaluate(() => caches.keys())).not.toContain('pwa-kalorii-shell-v' + site.previousVersion);

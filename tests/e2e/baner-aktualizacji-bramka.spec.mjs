@@ -1,5 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { atrapaSynchronizacji, zaakceptujRegulamin, zalozKontoIZaloguj } from '../support/atrapa-synchronizacji.mjs';
+import { czekajNaOdtworzenieSesji, zaakceptujRegulamin, zalozKonto, zaszyfrowanyBlob } from '../support/atrapa-synchronizacji.mjs';
+import { podlaczAtrapeDoKontekstu } from '../support/atrapa-workera-route.mjs';
+import { utworzAtrapeWorkera } from '../support/atrapa-workera-sync.mjs';
 
 // P-AKTUALIZACJA-BRAMKA (decyzja właściciela 2026-10-12, etap 1): baner „Dostępna nowa wersja aplikacji” nie
 // wyskakuje w środku logowania, nad pytaniem „Pobierz dane z serwera” ani w trakcie startu synchronizacji —
@@ -48,13 +50,25 @@ async function wdrozNowaWersje(page, wersja) {
   }).toBeGreaterThanOrEqual(1);
 }
 
-test('okno pierwszego pobrania („Gotowe”) wstrzymuje baner; po „Przejdź do aplikacji” baner się pokazuje', async ({ page, context }) => {
+test('okno pierwszego pobrania („Gotowe”) wstrzymuje baner; po „Przejdź do aplikacji” baner się pokazuje', async ({ page, context, baseURL }) => {
   test.setTimeout(150_000);
   await zaakceptujRegulamin(context);
   await szybkiSw(context);
-  await atrapaSynchronizacji(context);
+  // Pierwsze pobranie sprawdza wersję i skrót zaszyfrowanej kopii przez /v4/slots/…/snapshot.
+  const serwer = utworzAtrapeWorkera({ originy: [new URL(baseURL).origin] });
+  await podlaczAtrapeDoKontekstu(context, serwer);
   await page.goto('/index.html', { waitUntil: 'load' });
-  await zalozKontoIZaloguj(page);
+  await zalozKonto(page);
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vilda-probe-done-v1'))).toBe('1');
+  const blob = await zaszyfrowanyBlob(page, { pacjenci: 1, notatki: 0 });
+  const konto = await page.evaluate(async () => {
+    const { slotId, authToken } = await window.VildaVault.getSyncMaterial();
+    return { slotId, token: authToken };
+  });
+  await serwer.zasiejSlot({ ...konto, blob });
+  await page.evaluate(() => sessionStorage.removeItem('vilda-probe-done-v1'));
+  await page.reload({waitUntil: 'domcontentloaded'});
+  await czekajNaOdtworzenieSesji(page);
   await expect(okno(page)).toBeVisible({ timeout: 15_000 });
   await expect.poll(() => maKontrolera(page), { timeout: 60_000 }).toBe(true);
 
@@ -64,7 +78,7 @@ test('okno pierwszego pobrania („Gotowe”) wstrzymuje baner; po „Przejdź d
   await expect(baner(page), 'baner czeka, dopóki okno jest otwarte').toHaveCount(0);
   expect((await stanBramki(page)).powody).toContain('nowe-urzadzenie');
 
-  // Etap 2: na „Komputerze prywatnym” pobieranie rusza samo; „Gotowe” czeka na kliknięcie (atrapa bez bloba).
+  // Etap 2: na „Komputerze prywatnym” pobieranie rusza samo; „Gotowe” czeka na kliknięcie (fikcyjna kopia).
   await okno(page).getByRole('button', { name: 'Przejdź do aplikacji' }).click({ timeout: 20_000 });
   await expect(baner(page).locator('#sw-refresh'), 'po zamknięciu okna baner się pokazuje').toBeVisible({ timeout: 15_000 });
 });
@@ -98,4 +112,46 @@ test('widoczny baner chowa się, gdy proces rusza, i wraca po nim; „Aktualizuj
   await przeladowanie;
   await expect.poll(() => page.evaluate(() => (navigator.serviceWorker.controller || {}).scriptURL || ''))
     .toContain(`${SW_TESTOWY}?wersja=3.0.0-e2e`);
+});
+
+test('„Później” chroni także przed zmianą w chwili kliknięcia i po dziesięciu minutach', async ({ page, context }) => {
+  test.setTimeout(180_000);
+  await zaakceptujRegulamin(context);
+  await szybkiSw(context);
+  await page.goto('/index.html', { waitUntil: 'load' });
+  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
+  await expect.poll(() => maKontrolera(page), { timeout: 60_000 }).toBe(true);
+  await wdrozNowaWersje(page, '4.0.0-e2e');
+  await baner(page).locator('#sw-dismiss').click({ timeout: 30_000 });
+  const icon = page.locator('#sw-update-indicator');
+  await icon.click();
+  const refresh = page.locator('#sw-ind-refresh');
+  await expect(refresh).toBeVisible();
+  const start = await page.evaluate(() => performance.timeOrigin);
+  // Deterministic race. The selected ID appears between rendering the
+  // popover and the click, in the same task and before the next timer.
+  await refresh.evaluate(button => {
+    sessionStorage.setItem('vildaCurrentPatientId', 'fikcyjna-karta-test-aktualizacji');
+    button.click();
+  });
+  await expect(icon).toHaveCount(0);
+  await expect(refresh).toHaveCount(0);
+  await expect.poll(() => stanBramki(page).then(state => state.powody)).toContain('praca');
+  await page.evaluate(() => {
+    const now = Date.now;
+    Date.now = () => now() + 11 * 60 * 1000;
+  });
+  await page.waitForTimeout(3000);
+  await expect(icon).toHaveCount(0);
+  await expect(baner(page)).toHaveCount(0);
+  expect(await page.evaluate(async () => ({
+    start: performance.timeOrigin,
+    messages: window.__vildaServiceWorkerClientLifecycle.skipWaitingMessageCount,
+    waiting: (await navigator.serviceWorker.getRegistration()).waiting?.state,
+  }))).toEqual({start, messages: 0, waiting: 'installed'});
+  await page.evaluate(() => sessionStorage.removeItem('vildaCurrentPatientId'));
+  await icon.click({timeout: 30_000});
+  await Promise.all([page.waitForEvent('load', {timeout: 60_000}), refresh.click()]);
+  await expect.poll(() => page.evaluate(() => navigator.serviceWorker.controller?.scriptURL))
+    .toContain(SW_TESTOWY + '?wersja=4.0.0-e2e');
 });

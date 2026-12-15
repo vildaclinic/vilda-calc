@@ -112,7 +112,13 @@
     // Never derive the day of a selected consultation from the day of one of
     // its measurements. Null-payload calls are also used to attest the writer.
     const bound = candidate && payload && homeEncounterState();
-    const clinicalDateISO = bound ? bound.date : day(payload && payload.user && payload.user.measuredAtISO);
+    // A read-only chart has no resume intent. F5 can also restore the form
+    // before an editor is ready. Keep the loaded visit's own day (even null)
+    // in both the comparison and the working copy. A new measurement can
+    // still date a new visit or an independent calculator's unbound form.
+    const keepVisitDate = candidate && patientId && root.__VILDA_HOME_GABINET_PREVIEW__ === true;
+    const clinicalDateISO = bound ? bound.date : keepVisitDate ? candidate.clinicalDateISO
+      : day(payload && payload.user && payload.user.measuredAtISO);
     if (settings.readOnly) return candidate ? Object.assign(copy(candidate), bound || clinicalDateISO ? { clinicalDateISO } : {}) : null;
     if (!candidate) {
       previousVisitId = null; current = null;

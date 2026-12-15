@@ -168,7 +168,29 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
         <button id="sw-refresh" type="button" class="btn ww-sw-refresh--pulse" data-vilda-sw-update-action="refresh" aria-label="Zaktualizuj aplikacj\u0119 do najnowszej wersji">Aktualizuj</button>
         <button id="sw-dismiss" type="button" class="btn" style="opacity:.8" data-vilda-sw-update-action="dismiss" aria-label="Od\u0142\xF3\u017C aktualizacj\u0119 aplikacji na p\xF3\u017Aniej">P\xF3\u017Aniej</button>
       </div>
-    `,"ios26-ui:bar"),document.body.appendChild(i),o.updateBannerShowCount+=1,o.updateBannerActive=!0,o.updateBannerPendingReload=!1,o.updateBannerLastAction="shown";const c=i.querySelector("#sw-refresh"),p=i.querySelector("#sw-dismiss"),k=w=>{o.updateBannerActive&&(o.updateBannerActive=!1,o.updateBannerRemoveCount+=1,o.updateBannerLastAction=w||o.updateBannerLastAction||"removed")};c?.addEventListener("click",()=>{if(o.updateBannerRefreshClickCount+=1,o.updateBannerPendingReload){o.updateBannerDuplicateRefreshClickCount+=1;return}if(o.updateBannerPendingReload=!0,o.updateBannerRefreshHandledCount+=1,o.updateBannerLastAction="refresh",c&&typeof c.setAttribute=="function"){c.setAttribute("aria-busy","true"),c.setAttribute("disabled","disabled");try{c.textContent="Aktualizuj\u0119\u2026"}catch{}}p&&typeof p.setAttribute=="function"&&p.setAttribute("disabled","disabled");const w=typeof e=="function"?e()!==!1:!1;o.updateBannerRefreshPostedSkipWaiting=w===!0;var b=function(){if(!o.reloadedAfterControllerChange){o.reloadedAfterControllerChange=!0,o.updateBannerWatchdogReloadCount=(o.updateBannerWatchdogReloadCount||0)+1;if(!reloadForServiceWorkerUpdate("update-banner-watchdog"))o.reloadedAfterControllerChange=!1}};try{setTimeout(b,w?2500:200)}catch{}}),p?.addEventListener("click",()=>{if(o.updateBannerDismissClickCount+=1,!o.updateBannerActive){o.updateBannerDuplicateDismissClickCount+=1;return}if(o.updateBannerDismissHandledCount+=1,k("dismiss"),typeof i.remove=="function"&&i.remove(),typeof n=="function")try{n()}catch{}})}function Tt(){if(document.getElementById("ww-sw-update-indicator-styles"))return;const e=document.createElement("style");e.id="ww-sw-update-indicator-styles",e.textContent=`
+    `,"ios26-ui:bar"),document.body.appendChild(i),o.updateBannerShowCount+=1,o.updateBannerActive=!0,o.updateBannerPendingReload=!1,o.updateBannerLastAction="shown";const c=i.querySelector("#sw-refresh"),p=i.querySelector("#sw-dismiss"),k=w=>{o.updateBannerActive&&(o.updateBannerActive=!1,o.updateBannerRemoveCount+=1,o.updateBannerLastAction=w||o.updateBannerLastAction||"removed")};c?.addEventListener("click",async()=>{
+      o.updateBannerRefreshClickCount+=1;
+      if(o.updateBannerPendingReload){o.updateBannerDuplicateRefreshClickCount+=1;return}
+      o.updateBannerPendingReload=true;
+      o.updateBannerRefreshHandledCount+=1;
+      o.updateBannerLastAction="refresh";
+      c.setAttribute("aria-busy","true");
+      c.setAttribute("disabled","disabled");
+      c.textContent="Aktualizuj\u0119\u2026";
+      p?.setAttribute("disabled","disabled");
+      const accepted=await e();
+      o.updateBannerRefreshPostedSkipWaiting=accepted;
+      if(!accepted)return;
+      // Only a confirmed activation can arm the fallback reload.
+      var b=function(){
+        if(!o.reloadedAfterControllerChange){
+          o.reloadedAfterControllerChange=true;
+          o.updateBannerWatchdogReloadCount=(o.updateBannerWatchdogReloadCount||0)+1;
+          if(!reloadForServiceWorkerUpdate("update-banner-watchdog"))o.reloadedAfterControllerChange=false;
+        }
+      };
+      setTimeout(b,2500);
+    }),p?.addEventListener("click",()=>{if(o.updateBannerDismissClickCount+=1,!o.updateBannerActive){o.updateBannerDuplicateDismissClickCount+=1;return}if(o.updateBannerDismissHandledCount+=1,k("dismiss"),typeof i.remove=="function"&&i.remove(),typeof n=="function")try{n()}catch{}})}function Tt(){if(document.getElementById("ww-sw-update-indicator-styles"))return;const e=document.createElement("style");e.id="ww-sw-update-indicator-styles",e.textContent=`
       @keyframes wwUpdIndPulse { 0%{box-shadow:0 0 0 0 rgba(14,133,127,.30)} 70%{box-shadow:0 0 0 7px rgba(14,133,127,.04)} 100%{box-shadow:0 0 0 0 rgba(14,133,127,0)} }
       @keyframes wwUpdDotPulse { 0%,100%{ transform:scale(1); opacity:1; } 50%{ transform:scale(1.22); opacity:.78; } }
       #sw-update-indicator{ position:fixed; top:calc(env(safe-area-inset-top,0px) + .6rem); right:.75rem; z-index:2147483000; width:36px; height:36px; border-radius:50% !important; border:0.5px solid #cfe2e5 !important; background:#fff !important; color:#0e857f !important; display:flex; align-items:center; justify-content:center; cursor:pointer; box-shadow:0 4px 14px rgba(0,40,48,.14); animation:wwUpdIndPulse 1.6s ease-in-out infinite; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
@@ -186,7 +208,246 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
       #sw-update-popover .ww-upd-pop__notes li{ margin:3px 0; }
       #sw-update-popover .ww-upd-pop__upd{ margin-top:10px; border:0; border-radius:8px; background:#0e857f !important; color:#fff !important; font-weight:500; font-size:13px; padding:8px 16px; cursor:pointer; -webkit-backdrop-filter:none !important; backdrop-filter:none !important; }
       @media (prefers-reduced-motion: reduce){ #sw-update-indicator, #sw-update-indicator .ww-upd-ind__dot{ animation:none; } }
-    `,document.head.appendChild(e)}function _t(){try{for(var e=document.querySelectorAll('header, [role="banner"], .app-header, .app-shell__header, .topbar, .vilda-header, .site-header'),t=0,n=0;n<e.length;n++){var o=e[n].getBoundingClientRect();o.top<=6&&o.height>0&&o.width>window.innerWidth*.5&&o.bottom>t&&(t=o.bottom)}if(t>0)return Math.round(t+8)}catch{}return 64}function Dn(e,t){const n=D();if(n.updateIndicatorOnReload=typeof e=="function"?e:n.updateIndicatorOnReload,n.updateIndicatorNotes=t&&Array.isArray(t.notes)?t.notes:n.updateIndicatorNotes||null,document.getElementById("sw-update-indicator")){n.updateIndicatorActive=!0;return}Tt();const o=document.createElement("button");o.id="sw-update-indicator",o.type="button",o.setAttribute("aria-label","Dost\u0119pna aktualizacja aplikacji \u2014 kliknij, aby zaktualizowa\u0107"),Z(o,'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0e857f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg><span class="ww-upd-ind__dot"></span>',"ios26-ui:upd-ind"),document.body.appendChild(o);try{o.style.top=_t()+"px"}catch{}n.updateIndicatorReposBound||(n.updateIndicatorReposBound=!0,window.addEventListener("resize",function(){var d=document.getElementById("sw-update-indicator");if(d)try{d.style.top=_t()+"px"}catch{}})),n.updateIndicatorActive=!0;function r(){const d=document.getElementById("sw-update-popover");d&&typeof d.remove=="function"&&d.remove(),document.removeEventListener("click",i,!0)}function i(d){const c=document.getElementById("sw-update-popover");c&&!c.contains(d.target)&&d.target!==o&&!o.contains(d.target)&&r()}function l(d){return String(d).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}function a(){if(document.getElementById("sw-update-popover")){r();return}Tt();const d=Array.isArray(n.updateIndicatorNotes)?n.updateIndicatorNotes.filter(function(b){return typeof b=="string"&&b.trim()}):typeof Ze=="function"?Ze():null,c=d&&d.length?'<details class="ww-upd-pop__notes"><summary>Co nowego</summary><ul>'+d.map(function(b){return"<li>"+l(b)+"</li>"}).join("")+"</ul></details>":"",p=document.createElement("div");p.id="sw-update-popover",p.setAttribute("role","dialog"),p.setAttribute("aria-label","Dost\u0119pna nowa wersja aplikacji"),Z(p,'<div class="ww-upd-pop__t">Dost\u0119pna nowa wersja</div><div class="ww-upd-pop__s">Aplikacja dzia\u0142a najlepiej i najbezpieczniej w najnowszej wersji.</div>'+c+'<button id="sw-ind-refresh" type="button" class="ww-upd-pop__upd" aria-label="Zaktualizuj aplikacj\u0119 do najnowszej wersji">Aktualizuj</button>',"ios26-ui:upd-pop"),document.body.appendChild(p);try{var k=o.getBoundingClientRect();p.style.top=Math.round(k.bottom+8)+"px"}catch{}const w=p.querySelector("#sw-ind-refresh");w&&w.addEventListener("click",function(){w.setAttribute&&(w.setAttribute("aria-busy","true"),w.setAttribute("disabled","disabled"));const b=n.updateIndicatorOnReload;if(typeof b=="function")try{b()}catch{}}),setTimeout(function(){document.addEventListener("click",i,!0)},0)}o.addEventListener("click",function(d){d.stopPropagation(),a()})}const ie="8O-11k",ke="1.1.0";function Je(){return typeof WeakSet=="function"?new WeakSet:[]}function Se(e,t){return!e||!t?!1:typeof e.has=="function"?e.has(t):e.indexOf(t)!==-1}function Xe(e,t){!e||!t||Se(e,t)||(typeof e.add=="function"?e.add(t):e.push(t))}function D(){const e=window||{};return e.__vildaServiceWorkerClientLifecycle||(e.__vildaServiceWorkerClientLifecycle={step:ie,version:ke,registrationPromise:null,registrationAttempted:!1,registrationSucceeded:!1,registrationFailed:!1,registrationRequestCount:0,lastScope:null,lastError:null,updatefoundListenerCount:0,statechangeListenerCount:0,waitingPromptCount:0,skipWaitingMessageCount:0,updateBannerShowRequestCount:0,updateBannerShowCount:0,updateBannerDuplicateRequestCount:0,updateBannerRefreshClickCount:0,updateBannerRefreshHandledCount:0,updateBannerDuplicateRefreshClickCount:0,updateBannerRefreshPostedSkipWaiting:!1,updateBannerDismissClickCount:0,updateBannerDismissHandledCount:0,updateBannerDuplicateDismissClickCount:0,updateBannerRemoveCount:0,updateBannerActive:!1,updateBannerPendingReload:!1,updateBannerLastAction:null,updateBannerLastReason:null,controllerchangeListenerRegistered:!1,controllerchangeHandledCount:0,reloadedAfterControllerChange:!1,controllerchangeFirstClaimCount:0,controllerchangeHadControllerAtStart:null,updatefoundRegistrations:Je(),statechangeWorkers:Je(),promptedWorkers:Je()}),e.__vildaServiceWorkerClientLifecycle}function Ce(){const e=D();return{step:ie,version:ke,readOnly:!0,registeredServiceWorkerFromSnapshot:!1,postedSkipWaitingFromSnapshot:!1,reloadedPageFromSnapshot:!1,registrationAttempted:!!e.registrationAttempted,registrationSucceeded:!!e.registrationSucceeded,registrationFailed:!!e.registrationFailed,registrationRequestCount:e.registrationRequestCount||0,lastScope:e.lastScope||null,lastError:e.lastError||null,updatefoundListenerCount:e.updatefoundListenerCount||0,statechangeListenerCount:e.statechangeListenerCount||0,waitingPromptCount:e.waitingPromptCount||0,skipWaitingMessageCount:e.skipWaitingMessageCount||0,updateBannerShowRequestCount:e.updateBannerShowRequestCount||0,updateBannerShowCount:e.updateBannerShowCount||0,updateBannerDuplicateRequestCount:e.updateBannerDuplicateRequestCount||0,updateBannerRefreshClickCount:e.updateBannerRefreshClickCount||0,updateBannerRefreshHandledCount:e.updateBannerRefreshHandledCount||0,updateBannerDuplicateRefreshClickCount:e.updateBannerDuplicateRefreshClickCount||0,updateBannerRefreshPostedSkipWaiting:!!e.updateBannerRefreshPostedSkipWaiting,updateBannerDismissClickCount:e.updateBannerDismissClickCount||0,updateBannerDismissHandledCount:e.updateBannerDismissHandledCount||0,updateBannerDuplicateDismissClickCount:e.updateBannerDuplicateDismissClickCount||0,updateBannerRemoveCount:e.updateBannerRemoveCount||0,updateBannerActive:!!e.updateBannerActive,updateBannerPendingReload:!!e.updateBannerPendingReload,updateBannerLastAction:e.updateBannerLastAction||null,updateBannerLastReason:e.updateBannerLastReason||null,controllerchangeListenerRegistered:!!e.controllerchangeListenerRegistered,controllerchangeHandledCount:e.controllerchangeHandledCount||0,reloadedAfterControllerChange:!!e.reloadedAfterControllerChange,controllerchangeFirstClaimCount:e.controllerchangeFirstClaimCount||0,controllerchangeHadControllerAtStart:e.controllerchangeHadControllerAtStart==null?null:!!e.controllerchangeHadControllerAtStart,controllerchangeFirstClaimNoReloadGuard:!0,singletonRegistrationGuard:!0,duplicateUpdatefoundListenerGuard:!0,duplicateStatechangeListenerGuard:!0,duplicateWaitingPromptGuard:!0,controllerchangeReloadGuard:!0,updateBannerSingletonGuard:!0,updateBannerAccessibleAlert:!0,updateBannerButtonTypeGuard:!0,updateBannerAriaLabelGuard:!0,updateBannerRefreshSinglePostGuard:!0,updateBannerDismissNoSkipWaitingGuard:!0}}window.VildaServiceWorkerClientLifecycle=window.VildaServiceWorkerClientLifecycle||{},window.VildaServiceWorkerClientLifecycle.step=ie,window.VildaServiceWorkerClientLifecycle.version=ke,window.VildaServiceWorkerClientLifecycle.updateUxStep=ie,window.VildaServiceWorkerClientLifecycle.updateUxVersion=ke,window.VildaServiceWorkerClientLifecycle.getSnapshot=Ce,window.VildaServiceWorkerClientLifecycle.getUpdateUxSnapshot=Ce,window.vildaGetServiceWorkerClientLifecycleSnapshot=Ce,window.vildaGetServiceWorkerUpdateUxSnapshot=Ce;function At(e,t){const n=D(),o=e&&e.waiting;if(!o||typeof o.postMessage!="function")return!1;try{return o.postMessage({type:"SKIP_WAITING"}),n.skipWaitingMessageCount+=1,n.lastSkipWaitingReason=t||null,!0}catch(r){return n.lastError=r&&r.message?r.message:String(r||"skip-waiting-error"),!1}}/* P-AKTUALIZACJA-BRAMKA (decyzja wlasciciela 2026-10-12, etap 1): baner „Dostepna nowa wersja” wyskakiwal, gdy tylko czekal nowy SW - takze w srodku logowania, nad pytaniem „Pobierz dane z serwera” i w trakcie pierwszej synchronizacji. „Aktualizuj” przeladowywal karte i przerywal ten proces. Teraz Mt przekazuje pokazanie banera bramce: baner czeka, dopoki widac ekran logowania (takze w ramce powloki), trwa start synchronizacji po odblokowaniu (VildaSyncIntegration.isStartupSyncInProgress), otwarte jest okno nowego urzadzenia albo pobieranie z niego (VildaNoweUrzadzenie.czyAktywne) lub nakladka trybu chmurowego. Pokazuje sie po Bab_SPOKOJ ms otwartej bramki; widoczny baner chowa sie, gdy taki proces ruszy, i wraca po nim. Odroczenie jest bezpieczne: nowy SW aktywuje sie tylko po „Aktualizuj” (SKIP_WAITING), a bez klikniecia wchodzi po zamknieciu wszystkich kart. Bramka zamknieta bez przerwy dluzej niz Bab_LIMIT pokazuje baner mimo to. Wskaznika po „Pozniej” i przeladowania po controllerchange (aktualizacja z innej karty) bramka nie dotyka. */ var Bab_LIMIT=6e5,Bab_SPOKOJ=1500,Bab_TAKT=1e3,Bab_pokaz=null,Bab_pokazany=!1,Bab_wymuszony=!1,Bab_wolne=0,Bab_zamkniete=0,Bab_zegar=0;function Bab_widoczny(e){try{return!!e&&window.getComputedStyle(e).display!=="none"}catch{return!1}}function Bab_powody(){var e=[];try{var t=document.documentElement;(t&&t.classList&&t.classList.contains("vilda-auth-locked")||Bab_widoczny(document.querySelector(".vilda-auth-root")))&&e.push("logowanie")}catch{}if(e.indexOf("logowanie")<0)try{var n=window.frames,a=n?n.length:0;for(var o=0;o<a;o++)try{var r=n[o].document&&n[o].document.body;if(r&&r.classList&&r.classList.contains("vilda-auth-embedded-open")){e.push("logowanie");break}}catch{}}catch{}try{var i=window.VildaSyncIntegration;i&&typeof i.isStartupSyncInProgress=="function"&&i.isStartupSyncInProgress()&&e.push("start-synchronizacji")}catch{}try{var l=window.VildaNoweUrzadzenie;l&&typeof l.czyAktywne=="function"&&l.czyAktywne()&&e.push("nowe-urzadzenie")}catch{}try{var Bpp=window.VildaPrzerwanaPraca;Bpp&&typeof Bpp.czyAktywne=="function"&&Bpp.czyAktywne()&&e.push("przerwana-praca")}catch{}try{Bab_widoczny(document.getElementById("vildaCloudOnlyLoading"))&&e.push("tryb-chmurowy")}catch{}return e}function Bab_stop(){Bab_zegar&&clearInterval(Bab_zegar),Bab_zegar=0,Bab_pokaz=null,Bab_pokazany=!1,Bab_wymuszony=!1,Bab_wolne=0,Bab_zamkniete=0}function Bab_krok(){const e=D(),t=Date.now(),n=Bab_powody(),o=document.getElementById("sw-update-banner");e.updateBannerDeferReasons=n.slice();if(n.length?(Bab_wolne=0,Bab_zamkniete||(Bab_zamkniete=t)):(Bab_zamkniete=0,Bab_wymuszony=!1,Bab_wolne||(Bab_wolne=t)),Bab_pokazany){if(!o||e.updateBannerPendingReload){Bab_stop();return}n.length&&!Bab_wymuszony&&(o.remove(),e.updateBannerActive=!1,e.updateBannerDeferredHideCount=(e.updateBannerDeferredHideCount||0)+1,Bab_pokazany=!1);return}if(!Bab_pokaz){Bab_stop();return}if(n.length){if(t-Bab_zamkniete<Bab_LIMIT)return;Bab_wymuszony=!0,e.updateBannerDeferLimitCount=(e.updateBannerDeferLimitCount||0)+1}else if(t-Bab_wolne<Bab_SPOKOJ)return;try{Bab_pokaz()}catch(r){e.lastError=r&&r.message?r.message:String(r||"update-banner-gate-error")}Bab_pokazany=!!document.getElementById("sw-update-banner"),Bab_pokazany||Bab_stop()}function Bab_zglos(e){const t=D();Bab_pokaz=e,t.updateBannerGateRequestCount=(t.updateBannerGateRequestCount||0)+1;Bab_powody().length&&(t.updateBannerDeferredCount=(t.updateBannerDeferredCount||0)+1);if(!(Bab_pokazany&&document.getElementById("sw-update-banner"))){Bab_pokazany=!1,Bab_krok();try{Bab_zegar||!Bab_pokaz||(Bab_zegar=setInterval(Bab_krok,Bab_TAKT))}catch{}}}window.VildaServiceWorkerClientLifecycle.updateBannerGateReasons=Bab_powody;function Mt(e,t,n){const o=D(),r=t||e&&e.waiting;if(!(!e||!r)){try{if(window.top!==window.self)return}catch{return}if(!Se(o.promptedWorkers,r)){Xe(o.promptedWorkers,r),o.waitingPromptCount+=1,o.lastWaitingPromptReason=n||null;var i=Ze(),l=function(){try{Dn(function(){return At(e,n||"service-worker-update-indicator")},{reason:n||"service-worker-update-indicator",notes:i})}catch{}};Bab_zglos(function(){zn(()=>At(e,n||"service-worker-update-banner"),{reason:n||"service-worker-update-banner",notes:i},l)})}}}function Ze(){try{var e=window&&window.VILDA_UPDATE_NOTES;if(Array.isArray(e)&&e.length)return e.filter(function(t){return typeof t=="string"&&t.trim()})}catch{}return null}function On(e){if(!e||typeof e.addEventListener!="function")return;const t=D();Mt(e,e.waiting,"registration-waiting"),!Se(t.updatefoundRegistrations,e)&&(Xe(t.updatefoundRegistrations,e),t.updatefoundListenerCount+=1,e.addEventListener("updatefound",()=>{const n=e.installing;!n||typeof n.addEventListener!="function"||Se(t.statechangeWorkers,n)||(Xe(t.statechangeWorkers,n),t.statechangeListenerCount+=1,n.addEventListener("statechange",()=>{const o=navigator&&navigator.serviceWorker?navigator.serviceWorker:null;n.state==="installed"&&o&&o.controller&&Mt(e,e.waiting||n,"installed-with-controller")}))}))}// P-PWA-PACJENT: the shell flushes its active pane before quarantining old
+    `,document.head.appendChild(e)}function _t(){try{for(var e=document.querySelectorAll('header, [role="banner"], .app-header, .app-shell__header, .topbar, .vilda-header, .site-header'),t=0,n=0;n<e.length;n++){var o=e[n].getBoundingClientRect();o.top<=6&&o.height>0&&o.width>window.innerWidth*.5&&o.bottom>t&&(t=o.bottom)}if(t>0)return Math.round(t+8)}catch{}return 64}function Dn(e,t){const n=D();if(n.updateIndicatorOnReload=typeof e=="function"?e:n.updateIndicatorOnReload,n.updateIndicatorNotes=t&&Array.isArray(t.notes)?t.notes:n.updateIndicatorNotes||null,document.getElementById("sw-update-indicator")){n.updateIndicatorActive=!0;return}Tt();const o=document.createElement("button");o.id="sw-update-indicator",o.type="button",o.setAttribute("aria-label","Dost\u0119pna aktualizacja aplikacji \u2014 kliknij, aby zaktualizowa\u0107"),Z(o,'<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="#0e857f" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3v12"/><path d="M7 11l5 5 5-5"/><path d="M5 21h14"/></svg><span class="ww-upd-ind__dot"></span>',"ios26-ui:upd-ind"),document.body.appendChild(o);try{o.style.top=_t()+"px"}catch{}n.updateIndicatorReposBound||(n.updateIndicatorReposBound=!0,window.addEventListener("resize",function(){var d=document.getElementById("sw-update-indicator");if(d)try{d.style.top=_t()+"px"}catch{}})),n.updateIndicatorActive=!0;function r(){const d=document.getElementById("sw-update-popover");d&&typeof d.remove=="function"&&d.remove(),document.removeEventListener("click",i,!0)}function i(d){const c=document.getElementById("sw-update-popover");c&&!c.contains(d.target)&&d.target!==o&&!o.contains(d.target)&&r()}function l(d){return String(d).replace(/&/g,"&amp;").replace(/</g,"&lt;").replace(/>/g,"&gt;")}function a(){if(document.getElementById("sw-update-popover")){r();return}Tt();const d=Array.isArray(n.updateIndicatorNotes)?n.updateIndicatorNotes.filter(function(b){return typeof b=="string"&&b.trim()}):typeof Ze=="function"?Ze():null,c=d&&d.length?'<details class="ww-upd-pop__notes"><summary>Co nowego</summary><ul>'+d.map(function(b){return"<li>"+l(b)+"</li>"}).join("")+"</ul></details>":"",p=document.createElement("div");p.id="sw-update-popover",p.setAttribute("role","dialog"),p.setAttribute("aria-label","Dost\u0119pna nowa wersja aplikacji"),Z(p,'<div class="ww-upd-pop__t">Dost\u0119pna nowa wersja</div><div class="ww-upd-pop__s">Aplikacja dzia\u0142a najlepiej i najbezpieczniej w najnowszej wersji.</div>'+c+'<button id="sw-ind-refresh" type="button" class="ww-upd-pop__upd" aria-label="Zaktualizuj aplikacj\u0119 do najnowszej wersji">Aktualizuj</button>',"ios26-ui:upd-pop"),document.body.appendChild(p);try{var k=o.getBoundingClientRect();p.style.top=Math.round(k.bottom+8)+"px"}catch{}const w=p.querySelector("#sw-ind-refresh");w&&w.addEventListener("click",function(){w.setAttribute&&(w.setAttribute("aria-busy","true"),w.setAttribute("disabled","disabled"));const b=n.updateIndicatorOnReload;if(typeof b=="function")try{b()}catch{}}),setTimeout(function(){document.addEventListener("click",i,!0)},0)}n.removeUpdatePopover=r;o.addEventListener("click",function(d){d.stopPropagation(),a()})}const ie="8O-11k",ke="1.1.0";function Je(){return typeof WeakSet=="function"?new WeakSet:[]}function Se(e,t){return!e||!t?!1:typeof e.has=="function"?e.has(t):e.indexOf(t)!==-1}function Xe(e,t){!e||!t||Se(e,t)||(typeof e.add=="function"?e.add(t):e.push(t))}function D(){const e=window||{};return e.__vildaServiceWorkerClientLifecycle||(e.__vildaServiceWorkerClientLifecycle={step:ie,version:ke,registrationPromise:null,registrationAttempted:!1,registrationSucceeded:!1,registrationFailed:!1,registrationRequestCount:0,lastScope:null,lastError:null,updatefoundListenerCount:0,statechangeListenerCount:0,waitingPromptCount:0,skipWaitingMessageCount:0,updateBannerShowRequestCount:0,updateBannerShowCount:0,updateBannerDuplicateRequestCount:0,updateBannerRefreshClickCount:0,updateBannerRefreshHandledCount:0,updateBannerDuplicateRefreshClickCount:0,updateBannerRefreshPostedSkipWaiting:!1,updateBannerDismissClickCount:0,updateBannerDismissHandledCount:0,updateBannerDuplicateDismissClickCount:0,updateBannerRemoveCount:0,updateBannerActive:!1,updateBannerPendingReload:!1,updateBannerLastAction:null,updateBannerLastReason:null,controllerchangeListenerRegistered:!1,controllerchangeHandledCount:0,reloadedAfterControllerChange:!1,controllerchangeFirstClaimCount:0,controllerchangeHadControllerAtStart:null,updatefoundRegistrations:Je(),statechangeWorkers:Je(),promptedWorkers:Je()}),e.__vildaServiceWorkerClientLifecycle}function Ce(){const e=D();return{step:ie,version:ke,readOnly:!0,registeredServiceWorkerFromSnapshot:!1,postedSkipWaitingFromSnapshot:!1,reloadedPageFromSnapshot:!1,registrationAttempted:!!e.registrationAttempted,registrationSucceeded:!!e.registrationSucceeded,registrationFailed:!!e.registrationFailed,registrationRequestCount:e.registrationRequestCount||0,lastScope:e.lastScope||null,lastError:e.lastError||null,updatefoundListenerCount:e.updatefoundListenerCount||0,statechangeListenerCount:e.statechangeListenerCount||0,waitingPromptCount:e.waitingPromptCount||0,skipWaitingMessageCount:e.skipWaitingMessageCount||0,updateBannerShowRequestCount:e.updateBannerShowRequestCount||0,updateBannerShowCount:e.updateBannerShowCount||0,updateBannerDuplicateRequestCount:e.updateBannerDuplicateRequestCount||0,updateBannerRefreshClickCount:e.updateBannerRefreshClickCount||0,updateBannerRefreshHandledCount:e.updateBannerRefreshHandledCount||0,updateBannerDuplicateRefreshClickCount:e.updateBannerDuplicateRefreshClickCount||0,updateBannerRefreshPostedSkipWaiting:!!e.updateBannerRefreshPostedSkipWaiting,updateBannerDismissClickCount:e.updateBannerDismissClickCount||0,updateBannerDismissHandledCount:e.updateBannerDismissHandledCount||0,updateBannerDuplicateDismissClickCount:e.updateBannerDuplicateDismissClickCount||0,updateBannerRemoveCount:e.updateBannerRemoveCount||0,updateBannerActive:!!e.updateBannerActive,updateBannerPendingReload:!!e.updateBannerPendingReload,updateBannerLastAction:e.updateBannerLastAction||null,updateBannerLastReason:e.updateBannerLastReason||null,controllerchangeListenerRegistered:!!e.controllerchangeListenerRegistered,controllerchangeHandledCount:e.controllerchangeHandledCount||0,reloadedAfterControllerChange:!!e.reloadedAfterControllerChange,controllerchangeFirstClaimCount:e.controllerchangeFirstClaimCount||0,controllerchangeHadControllerAtStart:e.controllerchangeHadControllerAtStart==null?null:!!e.controllerchangeHadControllerAtStart,controllerchangeFirstClaimNoReloadGuard:!0,singletonRegistrationGuard:!0,duplicateUpdatefoundListenerGuard:!0,duplicateStatechangeListenerGuard:!0,duplicateWaitingPromptGuard:!0,controllerchangeReloadGuard:!0,updateBannerSingletonGuard:!0,updateBannerAccessibleAlert:!0,updateBannerButtonTypeGuard:!0,updateBannerAriaLabelGuard:!0,updateBannerRefreshSinglePostGuard:!0,updateBannerDismissNoSkipWaitingGuard:!0}}window.VildaServiceWorkerClientLifecycle=window.VildaServiceWorkerClientLifecycle||{},window.VildaServiceWorkerClientLifecycle.step=ie,window.VildaServiceWorkerClientLifecycle.version=ke,window.VildaServiceWorkerClientLifecycle.updateUxStep=ie,window.VildaServiceWorkerClientLifecycle.updateUxVersion=ke,window.VildaServiceWorkerClientLifecycle.getSnapshot=Ce,window.VildaServiceWorkerClientLifecycle.getUpdateUxSnapshot=Ce,window.vildaGetServiceWorkerClientLifecycleSnapshot=Ce,window.vildaGetServiceWorkerUpdateUxSnapshot=Ce;
+// BEGIN VILDA UPDATE WORK
+// A saved card and a draft without a patient ID both belong to the current
+// tab. Inspect the live forms without saving, allocating a visit or asking
+// for confirmation. Inactive panes may still own editors or lab results.
+function updateWorkPending(root) {
+  function pending(win) {
+    const doc = win.document;
+    if (doc.readyState !== 'complete' || win._vildaCurrentPatientId ||
+        win.__vildaPersistRestoring || win.__vildaLustroWpis || win.VildaDobAge?.restorePending?.() ||
+        win.VildaAuthUI?.isBootReady?.() === false || win.VildaShell?.isMenuSaving?.()) return true;
+
+    const home = win.VildaHomeGabinet, visit = win.VildaHomeEncounter?.state(null);
+    if (home?.isRapidIntake?.() || home?.hasRapidDraft?.() || home?.getHeaderPatient?.() ||
+        home?.getVisibleFormContext?.() === 'preparing' || win.VildaHomePatientNative?.hasOpenInlineEditor?.() ||
+        visit?.busy || visit?.visitId || visit?.requiresLatest || visit && visit.mode !== 'browse') return true;
+    if (doc.querySelector('dialog[open],.vilda-edit2,[data-vhome-screen="registration"],[data-pne-dirty="1"],' +
+        '#noteEditorOverlay.is-open,#tzNewTermOverlay,#tzWlOverlay,#tzEpOverlay,#tzWlBatchOverlay,' +
+        '#tzNoteEditorOverlay,#tzNewListOverlay,#vilda-epicrisis-overlay,.vilda-patient-note-editor-overlay')) return true;
+
+    const lab = win.VildaLabClearState;
+    if (((lab || doc.getElementById('labPackageCard')) && lab?.read?.() !== 'ready') ||
+        win.VildaLabPinResult?.isSaving?.() || win.ClcrVisitSave?.hasUnsavedMeasurement?.()) return true;
+
+    const data = win.VildaDataImportExport, status = win.VildaSaveStatusIndicator;
+    if (status && status.getState() !== 'hidden') return true;
+    if (!data) return !!(doc.getElementById('clearAllDataBtn') || doc.getElementById('clcrForm'));
+    if (data.isCurrentAnonymousFile?.() || data.hasRejectedSaveRetry?.() || data.isSaveUserDataPending?.() ||
+        data.hasUnconfirmedMainSessionWrite?.() || data.isMainSessionRestorePending?.() ||
+        ['firstName','lastName','dobInput','age','ageMonths','weight','height'].some(id => doc.getElementById(id)?.value?.trim())) return true;
+    const readiness = data.getSaveReadiness();
+    // A pane that started before the host entered guest mode may still
+    // report a locked vault. Inspect its actual anonymous form as well.
+    if (readiness.reason === 'guest' ||
+        (win !== root && root.VildaGuestMode === true && readiness.reason === 'vault-locked')) {
+      // The status indicator is always hidden for a guest. Ignore preferences
+      // and the independent renal calculator's defaults on a blank form.
+      const current = data.captureCurrentUserDataReadOnly();
+      if (!current) return true;
+      const snapshot = {...current};
+      for (const key of ['doctor','zscore','bpDataToggle','bisphos','clcr','steroid']) delete snapshot[key];
+      return data.hasMeaningfulMainSessionData(snapshot);
+    }
+    if (!readiness.ready) return true;
+    const decision = status?.getCurrentDecision();
+    return !decision?.ready || decision.state !== 'hidden';
+  }
+  try {
+    const storage = root.sessionStorage;
+    if (['vildaCurrentPatientId','vilda:openEncounter','vilda:pendingPatientLoad','vilda:rapidDraft',
+         'vilda:docproVisit'].some(key => storage.getItem(key))) return true;
+    const session = root.VildaPersistence?.readMainSession?.();
+    const user = session?.user;
+    if (session?.patientId || session?.visit?.patientId || session?.name || user?.firstName || user?.lastName || user?.dobISO ||
+        user?.weight || user?.height || user?.age != null && user.age !== '') return true;
+
+    if (pending(root)) return true;
+    const panes = root.document.getElementById('appPanes');
+    if (!panes) return false;
+    const frames = panes.querySelectorAll('iframe.app-pane');
+    let active = false;
+    for (const frame of frames) {
+      const win = frame.contentWindow;
+      if (!win || !frame.contentDocument || win.document !== frame.contentDocument ||
+          !win.document.documentElement.classList.contains('vilda-embedded') || pending(win)) return true;
+      if (!frame.hidden) active = true;
+    }
+    return !active;
+  } catch {
+    return true;
+  }
+}
+// END VILDA UPDATE WORK
+
+// P-AKTUALIZACJA-BEZ-PACJENTA. Only the top window owns the prompt. A worker
+// checks all open app windows before activation, even for an older caller.
+const updateLifecycle = window.VildaServiceWorkerClientLifecycle;
+let updatePrompt = null;
+function Bab_widoczny(element) {
+  return !!element && window.getComputedStyle(element).display !== 'none';
+}
+function localUpdateReasons() {
+  const reasons = [];
+  try {
+    if (document.documentElement.classList.contains('vilda-auth-locked') ||
+        Bab_widoczny(document.querySelector('.vilda-auth-root')) ||
+        [...document.querySelectorAll('iframe.app-pane')].some(frame =>
+          frame.contentDocument?.body?.classList.contains('vilda-auth-embedded-open'))) reasons.push('logowanie');
+    if (window.VildaSyncIntegration?.isStartupSyncInProgress?.()) reasons.push('start-synchronizacji');
+    if (window.VildaNoweUrzadzenie?.czyAktywne?.()) reasons.push('nowe-urzadzenie');
+    if (window.VildaPrzerwanaPraca?.czyAktywne?.()) reasons.push('przerwana-praca');
+    if (Bab_widoczny(document.getElementById('vildaCloudOnlyLoading'))) reasons.push('tryb-chmurowy');
+    if (updateWorkPending(window)) reasons.push('praca');
+  } catch {
+    reasons.push('niegotowa');
+  }
+  return reasons;
+}
+updateLifecycle.canReloadForUpdate = () => localUpdateReasons().length === 0;
+updateLifecycle.updateBannerGateReasons = function() {
+  const reasons = localUpdateReasons();
+  if (updatePrompt && !updatePrompt.ready) reasons.push('inne-okno');
+  return reasons;
+};
+if (window.top === window) {
+  try {
+    navigator.serviceWorker?.addEventListener('message', event => {
+      if (event.data?.type !== 'VILDA_UPDATE_IDLE' || !event.ports?.[0]) return;
+      event.ports[0].postMessage(updateLifecycle.canReloadForUpdate());
+    });
+  } catch { /* An unavailable channel cannot authorize a worker. */ }
+}
+
+function askUpdateWorker(worker, type) {
+  return new Promise(resolve => {
+    let channel, timer;
+    function finish(allowed) {
+      clearTimeout(timer);
+      channel?.port1.close();
+      resolve(allowed);
+    }
+    try {
+      channel = new MessageChannel();
+      timer = setTimeout(() => finish(null), 3500);
+      channel.port1.onmessage = event => finish(
+        event.data?.type === 'VILDA_UPDATE_RESULT' && event.data.allowed === true);
+      channel.port1.onmessageerror = () => finish(false);
+      worker.postMessage({type}, [channel.port2]);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+async function checkUpdateReadiness(prompt) {
+  // During a rollout the new page may still have the previous controller.
+  // An explicit refusal always wins. Only an unsupported protocol may retry
+  // with the other worker, which independently checks every open window.
+  const worker = prompt.checkWorker || prompt.registration.active || prompt.worker;
+  const answer = await askUpdateWorker(worker, 'VILDA_UPDATE_CHECK');
+  if (answer !== null || worker === prompt.worker || prompt !== updatePrompt) return answer === true;
+  prompt.checkWorker = prompt.worker;
+  return await askUpdateWorker(prompt.worker, 'VILDA_UPDATE_CHECK') === true;
+}
+
+function hideUpdatePrompt() {
+  const state = D();
+  if (state.updateBannerActive) {
+    state.updateBannerDeferredHideCount = (state.updateBannerDeferredHideCount || 0) + 1;
+  }
+  state.updateBannerActive = state.updateIndicatorActive = false;
+  state.removeUpdatePopover?.();
+  state.removeUpdatePopover = null;
+  for (const id of ['sw-update-indicator', 'sw-update-banner']) document.getElementById(id)?.remove();
+}
+
+function stopUpdatePrompt() {
+  clearInterval(updatePrompt?.timer);
+  updatePrompt = null;
+  hideUpdatePrompt();
+}
+
+// Wait for 1.5 s of quiet. Elapsed time never overrides a busy window.
+async function updatePromptTick(prompt) {
+  if (prompt !== updatePrompt || prompt.checking || prompt.applying) return;
+  if (prompt.worker.state === 'redundant' || prompt.worker.state === 'activated') {
+    stopUpdatePrompt();
+    return;
+  }
+  const state = D();
+  const reasons = localUpdateReasons();
+  if (!reasons.length) {
+    prompt.checking = true;
+    const ready = await checkUpdateReadiness(prompt);
+    prompt.checking = false;
+    if (prompt !== updatePrompt || prompt.applying) return;
+    if (!ready) reasons.push('inne-okno');
+    else reasons.push(...localUpdateReasons());
+  }
+  state.updateBannerDeferReasons = reasons;
+  prompt.ready = !reasons.length;
+  if (!prompt.ready) {
+    prompt.quietSince = 0;
+    hideUpdatePrompt();
+    return;
+  }
+  if (!prompt.quietSince) prompt.quietSince = Date.now();
+  if (Date.now() - prompt.quietSince < 1500 || state.updateBannerActive || state.updateIndicatorActive) return;
+  const apply = () => updateLifecycle.requestAppUpdate(prompt.registration, prompt.reason);
+  const options = { reason: prompt.reason, notes: Ze() };
+  const later = () => {
+    prompt.later = true;
+    Dn(apply, options);
+  };
+  if (prompt.later) later();
+  else zn(apply, options, later);
+}
+
+updateLifecycle.requestAppUpdate = async function(registration, reason) {
+  const prompt = updatePrompt, worker = registration?.waiting, state = D();
+  if (!prompt || prompt.applying || !worker || worker !== prompt.worker) return false;
+  prompt.applying = true;
+  try {
+    // Re-check at click time, including after an asynchronous registration lookup.
+    if (!updateLifecycle.canReloadForUpdate() ||
+        !await checkUpdateReadiness(prompt) ||
+        updatePrompt !== prompt || registration.waiting !== worker ||
+        !updateLifecycle.canReloadForUpdate()) return false;
+    state.skipWaitingMessageCount += 1;
+    state.lastSkipWaitingReason = reason;
+    const accepted = await askUpdateWorker(worker, 'SKIP_WAITING') === true;
+    if (accepted && prompt === updatePrompt) stopUpdatePrompt();
+    return accepted;
+  } finally {
+    if (prompt === updatePrompt) {
+      prompt.applying = false;
+      prompt.ready = false;
+      prompt.quietSince = 0;
+      state.updateBannerPendingReload = false;
+      hideUpdatePrompt();
+    }
+  }
+};
+
+function Mt(registration, worker, reason) {
+  if (window.top !== window || !registration || !worker) return;
+  const state = D();
+  if (Se(state.promptedWorkers, worker)) return;
+  Xe(state.promptedWorkers, worker);
+  state.waitingPromptCount += 1;
+  state.lastWaitingPromptReason = reason;
+  state.updateBannerGateRequestCount = (state.updateBannerGateRequestCount || 0) + 1;
+  if (localUpdateReasons().length) state.updateBannerDeferredCount = (state.updateBannerDeferredCount || 0) + 1;
+  stopUpdatePrompt();
+  const prompt = {registration, worker, reason, ready: false, quietSince: 0};
+  updatePrompt = prompt;
+  prompt.timer = setInterval(() => updatePromptTick(prompt), 1000);
+  updatePromptTick(prompt);
+}
+function Ze(){try{var e=window&&window.VILDA_UPDATE_NOTES;if(Array.isArray(e)&&e.length)return e.filter(function(t){return typeof t=="string"&&t.trim()})}catch{}return null}function On(e){if(!e||typeof e.addEventListener!="function")return;const t=D();Mt(e,e.waiting,"registration-waiting"),!Se(t.updatefoundRegistrations,e)&&(Xe(t.updatefoundRegistrations,e),t.updatefoundListenerCount+=1,e.addEventListener("updatefound",()=>{const n=e.installing;!n||typeof n.addEventListener!="function"||Se(t.statechangeWorkers,n)||(Xe(t.statechangeWorkers,n),t.statechangeListenerCount+=1,n.addEventListener("statechange",()=>{const o=navigator&&navigator.serviceWorker?navigator.serviceWorker:null;n.state==="installed"&&o&&o.controller&&Mt(e,e.waiting||n,"installed-with-controller")}))}))}// P-PWA-PACJENT: the shell flushes its active pane before quarantining old
 // documents. Hidden same-patient forms must not overwrite that draft on unload.
 function reloadForServiceWorkerUpdate(reason){
   var host=null;
@@ -198,6 +459,7 @@ function reloadForServiceWorkerUpdate(reason){
   }catch(error){}
   try{
     if(host)return host.VildaShell.reloadForAppUpdate(reason)!==false;
+    if(window.VildaServiceWorkerClientLifecycle?.canReloadForUpdate?.()!==true)return false;
     window.location.reload();
     return true;
   }catch(error){

@@ -141,6 +141,14 @@ function okno({ sw = true, reg = null, controller = worker('1.0.0', 'activated')
     sessionStorage: { setItem: vi.fn(), getItem: vi.fn(() => null) },
     fetch: vi.fn(() => Promise.reject(new Error('sieć niedozwolona'))),
   };
+  win.VildaServiceWorkerClientLifecycle = {
+    updateBannerGateReasons: () => [],
+    canReloadForUpdate: () => true,
+    requestAppUpdate: vi.fn(async registration => {
+      registration.waiting.postMessage({ type: 'SKIP_WAITING' });
+      return true;
+    }),
+  };
   win.window = win;
   win.top = top || win;
   win.parent = parent || win;
@@ -395,6 +403,19 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     expect(widok(o)).toMatchObject({ stan: 'wstrzymana', opis: 'Zaktualizujesz ją po zakończeniu przenoszenia danych na to urządzenie.' });
   });
 
+  it('ramka przekazuje powłoce jej własny obiekt oczekującej aktualizacji', async () => {
+    vi.useFakeTimers();
+    const hostWorker = worker('1.0.1');
+    const paneWorker = worker('1.0.1');
+    const host = okno({ reg: rejestracja({ waiting: hostWorker }) });
+    const pane = okno({ reg: rejestracja({ waiting: paneWorker }), top: host.win, parent: host.win });
+    const api = await start(pane);
+    await api.zastosuj();
+    expect(hostWorker.wiadomosci).toContain('SKIP_WAITING');
+    expect(paneWorker.wiadomosci).not.toContain('SKIP_WAITING');
+    expect(pane.win.VildaServiceWorkerClientLifecycle.requestAppUpdate).not.toHaveBeenCalled();
+  });
+
   it('A9: „Zaktualizuj teraz” — SKIP_WAITING; po controllerchange i 3 s zapasowe przeładowanie przez powłokę (raz) albo location.reload()', async () => {
     vi.useFakeTimers();
     const reload = vi.fn(() => true);
@@ -425,6 +446,50 @@ describe('P-AKTUALIZACJE-USTAWIENIA: sekcja „Aktualizacje aplikacji”', () =>
     o2.serviceWorker.dispatchEvent(new Event('controllerchange'));
     await vi.advanceTimersByTimeAsync(3000);
     expect(o2.location.reload).toHaveBeenCalledTimes(1);
+  });
+
+  it('zakończenie odczytu rejestracji ponownie sprawdza pacjenta i nie wysyła żądania', async () => {
+    vi.useFakeTimers();
+    const czeka = worker('1.0.1'), reg = rejestracja({ waiting: czeka });
+    const o = okno({ reg });
+    await start(o);
+    const lc = o.win.VildaServiceWorkerClientLifecycle;
+    o.serviceWorker.getRegistration.mockImplementationOnce(async () => {
+      lc.updateBannerGateReasons = () => ['praca'];
+      return reg;
+    });
+    o.el.appUpdateApplyBtn.click();
+    await tury();
+    expect(widok(o)).toMatchObject({ stan: 'wstrzymana', zastosuj: { aktywny: false } });
+    expect(lc.requestAppUpdate).not.toHaveBeenCalled();
+    expect(czeka.wiadomosci).not.toContain('SKIP_WAITING');
+    delete o.win.VildaServiceWorkerClientLifecycle;
+    await vi.advanceTimersByTimeAsync(1000);
+    expect(widok(o)).toMatchObject({ stan: 'wstrzymana', zastosuj: { aktywny: false } });
+  });
+
+  it('odmowa innego okna i opóźniona kontrola po controllerchange chronią rozpoczętą pracę', async () => {
+    vi.useFakeTimers();
+    const czeka = worker('1.0.1');
+    const o = okno({ reg: rejestracja({ waiting: czeka }) });
+    await start(o);
+    const lc = o.win.VildaServiceWorkerClientLifecycle;
+    lc.requestAppUpdate.mockImplementationOnce(async () => {
+      lc.updateBannerGateReasons = () => ['inne-okno'];
+      return false;
+    });
+    o.el.appUpdateApplyBtn.click();
+    await tury();
+    expect(widok(o)).toMatchObject({ stan: 'wstrzymana', zastosuj: { aktywny: false } });
+    expect(czeka.wiadomosci).not.toContain('SKIP_WAITING');
+    lc.updateBannerGateReasons = () => [];
+    await vi.advanceTimersByTimeAsync(1000);
+    o.el.appUpdateApplyBtn.click();
+    await tury();
+    o.serviceWorker.dispatchEvent(new Event('controllerchange'));
+    lc.canReloadForUpdate = () => false;
+    await vi.advanceTimersByTimeAsync(30_000);
+    expect(o.location.reload).not.toHaveBeenCalled();
   });
 
   it('A10: bez controllerchange przez 30 s — „Nie udało się uruchomić nowej wersji”, bez przeładowania', async () => {
@@ -503,7 +568,7 @@ describe('P-AKTUALIZACJE-USTAWIENIA: strażniki źródła', () => {
     expect(kod).not.toMatch(/innerHTML|outerHTML|insertAdjacentHTML|document\.write|\bfetch\(|localStorage|sessionStorage|\bcaches\b|\.style\b|cssText|setProperty/);
     expect(kod).not.toMatch(/(^|[^.\w])(document|navigator)\b/);
     expect(kod).not.toMatch(/\d+\.\d+\.\d+/);
-    expect(kod.match(/postMessage\(\{ type: '[A-Z_]+' \}/g)).toEqual(["postMessage({ type: 'VILDA_WERSJA' }", "postMessage({ type: 'SKIP_WAITING' }"]);
+    expect(kod.match(/postMessage\(\{ type: '[A-Z_]+' \}/g)).toEqual(["postMessage({ type: 'VILDA_WERSJA' }"]);
     expect(kod).toMatch(/\(window\);\s*$/);
   });
 

@@ -68,21 +68,34 @@
     });
   }
 
+  // The vault can restore a draft before PRO has made the office visible.
+  // Only delay the notice, never the decision to refuse the old write intent.
+  let pendingResumeNotice = null;
+  function showResumeNotice() {
+    if (!pendingResumeNotice || w.VildaHomeGabinet?.isAvailable?.() === false) return;
+    const {valid, message} = pendingResumeNotice;
+    pendingResumeNotice = null;
+    if (valid()) w.VildaDymek?.pokaz(message, {ton: 'info', czas: 9000});
+  }
+  for (const event of ['vildaProAccessChanged', 'vilda:auth-boot-settled', 'vilda:home-screen-changed']) {
+    d.addEventListener(event, showResumeNotice);
+  }
+
   async function resumeEncounter() {
     const intents = w.VildaUiIntents, raw = intents?.peek(resumeKind);
     const pid = selected(), scope = owner(pid);
     if (working || loading || restoringIntent || !raw || !scope) return;
     const reference = () => w.VildaDataImportExport?.getRestoredVisitReference?.(pid);
-    const form = reference();
-    if (!form?.visit?.visitId) return;
+    const form = reference(), visitId = form?.visit?.visitId;
+    if (!visitId) return;
     const valid = () => !working && !loading && current(scope) && selected() === pid &&
-      reference()?.visit?.visitId === form.visit.visitId;
+      reference()?.visit?.visitId === visitId;
     restoringIntent = scope;
     try {
       const ticket = await intents.open(resumeKind, raw, valid);
       if (!ticket?.current()) return;
       const value = ticket.value;
-      if (value.patientId !== pid || value.visitId !== form.visit.visitId) return;
+      if (value.patientId !== pid || value.visitId !== visitId) return;
       const rows = await scope.vault.getPatientVisits(pid);
       if (!ticket.current()) return;
       const source = rows.find(row => row.snapshotId === value.sourceSnapshotId) ||
@@ -93,17 +106,23 @@
       const patient = editing ? null : await scope.vault.getPatient(pid);
       if (!ticket.current()) return;
       const usableProfile = editing || ['ready', 'legacy'].includes(patient?.profile?.status);
-      const sameTarget = !!target && target.patientId === pid && target.snapshotId === value.snapshotId &&
-        target.rev === value.revision && target.payload?.visit?.patientId === pid && target.payload.visit.visitId === value.visitId &&
-        await sameContent(scope, target, value.contentDigest);
+      const sameVersion = usableProfile && (value.snapshotId
+        ? !!target && target.patientId === pid && target.snapshotId === value.snapshotId &&
+          target.rev === value.revision && target.payload?.visit?.patientId === pid && target.payload.visit.visitId === value.visitId
+        : !target && source?.snapshotId === value.sourceSnapshotId && (source.rev || 0) === value.sourceRevision);
+      // Older versions kept the revision but no archive digest. Never infer
+      // that missing proof from today's vault row or the restored form.
+      const verified = sameVersion && value.contentDigest &&
+        await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
       if (!ticket.current()) return;
-      const sameSource = !value.snapshotId && source?.snapshotId === value.sourceSnapshotId &&
-        (source.rev || 0) === value.sourceRevision && await sameContent(scope, source, value.contentDigest);
-      if (!ticket.current()) return;
-      if (!usableProfile || (value.snapshotId ? !sameTarget : !!target || !sameSource)) {
+      if (!verified) {
         ticket.discardExact();
         w.sessionStorage.setItem(historicalFlag, '1');
-        w.VildaDymek?.pokaz('Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.', {ton: 'info'});
+        const message = sameVersion && !value.contentDigest
+          ? 'Szkic ze starszej wersji aplikacji. Nie wznowiono edycji. Sprawdź niezapisane dane przed ponownym otwarciem karty.'
+          : 'Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.';
+        pendingResumeNotice = {valid, message};
+        showResumeNotice();
         return;
       }
       // The form data stay as restored. Reopening the canonical snapshot here
@@ -1155,6 +1174,7 @@
     return w.VildaHomeGabinet.openVisitHistory(patientId, options);
   }
   d.addEventListener('vilda:patient-loaded', event => {
+    pendingResumeNotice = null;
     const detail = event.detail;
     if (!detail || detail.source !== 'save' && (!choiceRequest || detail !== choiceRequest.detail)) {
       w.VildaUiIntents?.clear(resumeKind);
@@ -1163,8 +1183,12 @@
   });
   d.addEventListener('vilda:main-session-restored', resumeEncounter);
   d.addEventListener('vilda:initial-main-session-restore-settled', resumeEncounter);
-  w.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
-  d.addEventListener('vilda:user-state-cleared', () => { w.VildaUiIntents?.clear(resumeKind); working = null; notify(); });
+  function resetEncounter() {
+    pendingResumeNotice = null;
+    w.VildaUiIntents?.clear(resumeKind); working = null; notify();
+  }
+  w.addEventListener('vilda:user-state-cleared', resetEncounter);
+  d.addEventListener('vilda:user-state-cleared', resetEncounter);
   w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, describeVisitSwitch, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
     captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt});
 })(window, document);

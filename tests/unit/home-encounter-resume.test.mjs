@@ -10,7 +10,7 @@ const edit = { patientId: 'A', mode: 'edit', visitId: 'visit-1', snapshotId: 'sn
 const draft = { ...edit, mode: 'new', visitId: 'draft', snapshotId: null, revision: null };
 
 async function resume(value, { rows = [original], profile = 'ready', selected = 'A', formVisit = value.visitId,
-  afterRead, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
+  afterRead, proReady = true, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
   const listeners = new Map();
   const document = { addEventListener: (name, listener) => listeners.set(name, listener), dispatchEvent() {} };
   const session = new Map([['vildaCurrentPatientId', selected]]);
@@ -18,6 +18,8 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
     removeItem: key => session.delete(key) };
   let user = 'doctor';
   const visit = { patientId: selected, visitId: formVisit, clinicalDateISO: '2026-11-29' };
+  const form = { visit, user: { dobISO: '2013-06-17', weight: 54 } };
+  const notice = vi.fn();
   const discardExact = vi.fn();
   const refreshedAges = [];
   const win = { document, sessionStorage, addEventListener() {}, CustomEvent: class {}, __VILDA_HOME_GABINET_PREVIEW__: true,
@@ -30,7 +32,8 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
       },
       getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile } }) },
     VildaUiIntents: { peek: () => 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
-    VildaDataImportExport: { getRestoredVisitReference: () => ({ visit, user: { dobISO: '2013-06-17' } }) },
+    VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { pokaz: notice },
+    VildaDataImportExport: { getRestoredVisitReference: () => form },
     VildaDobAge: { refresh() { refreshedAges.push(win.VildaHomeEncounter.state(selected).visitId); } },
     VildaVisitContext: { capture: () => visit }, VildaHomeVisitComparisonModel: {
       measurementDate: () => null, clinicalDate: () => visit.clinicalDateISO } };
@@ -38,11 +41,49 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
   new Function('window', 'document', encounter)(win, document);
   await listeners.get('vilda:main-session-restored')();
   return { state: win.VildaHomeEncounter.state(selected), canSave: win.VildaHomeEncounter.canSave(selected),
+    form, notice, enablePro() { proReady = true; listeners.get('vildaProAccessChanged')?.(); },
     revisionTarget: () => win.VildaHomeEncounter.revisionTarget({ visit }),
     sourceVersion: () => win.VildaHomeEncounter.sourceVersion({ visit }), discardExact, refreshedAges, session };
 }
 
 describe('reopening an encrypted encounter intent after a native restore', () => {
+  it.each([edit, draft, { ...edit, mode: 'new' }])(
+    'leaves a pre-1294 $mode form ($snapshotId) for review without granting write permission', async value => {
+      const legacy = { ...value };
+      delete legacy.contentDigest;
+      const visitContentDigest = vi.fn(async () => 'a'.repeat(64));
+      const result = await resume(legacy, { proReady: false, visitContentDigest });
+      expect(result.state).toMatchObject({ mode: 'browse', requiresLatest: true, busy: false });
+      expect(result.discardExact).toHaveBeenCalledOnce();
+      expect(result.canSave).toBe(false);
+      expect(result.revisionTarget).toThrow(/ponownie/);
+      expect(result.sourceVersion()).toBeNull();
+      expect(visitContentDigest).not.toHaveBeenCalled();
+      expect(result.notice).not.toHaveBeenCalled();
+      result.enablePro();
+      result.enablePro();
+      expect(result.notice).toHaveBeenCalledOnce();
+      expect(result.notice.mock.calls[0][0]).toMatch(/starszej wersji aplikacji.*Nie wznowiono edycji.*Sprawdź/);
+      expect(result.form).toMatchObject({ visit: { patientId: 'A', visitId: value.visitId }, user: { weight: 54 } });
+      expect(result.revisionTarget).toThrow(/ponownie/);
+    });
+
+  it.each([
+    ['another patient', result => result.session.set('vildaCurrentPatientId', 'B')],
+    ['another visit of the same patient', result => { result.form.visit.visitId = 'visit-2'; }],
+  ])('does not show a delayed notice for %s', async (_label, changeOwner) => {
+    const result = await resume({ ...edit, contentDigest: undefined }, { proReady: false });
+    changeOwner(result);
+    result.enablePro();
+    expect(result.notice).not.toHaveBeenCalled();
+  });
+
+  it('identifies an actual revision change even when the intent predates content digests', async () => {
+    const result = await resume({ ...edit, contentDigest: undefined }, { rows: [{ ...original, rev: 3 }] });
+    expect(result.canSave).toBe(false);
+    expect(result.notice.mock.calls[0][0]).toContain('Zapis wizyty uległ zmianie');
+  });
+
   it('requires the exact opened archive for an edit or a previously recorded draft', async () => {
     const contentDigest = 'a'.repeat(64);
     for (const mode of ['edit','new']) {
@@ -52,6 +93,7 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
       expect(current.revisionTarget().contentDigest).toBe(contentDigest);
       const stale = await resume(value, {visitContentDigest:async () => 'b'.repeat(64)});
       expect(stale.canSave).toBe(false);
+      expect(stale.notice.mock.calls[0][0]).toContain('Zapis wizyty uległ zmianie');
       expect(stale.discardExact).toHaveBeenCalledOnce();
       expect((await resume({...edit,mode,contentDigest:undefined})).canSave).toBe(false);
     }
