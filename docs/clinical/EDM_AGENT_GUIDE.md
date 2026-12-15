@@ -101,6 +101,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     powiązanie. Po powrocie z innej podstrony sprawdź także wersję i datę wizyty.
     Przed zmianą osoby lub zakończeniem wizyty trzeba zapisać albo wyczyścić wpisane
     badania. Zachowaj osobne potwierdzenia zapisu wizyty i pomiarów.
+17. **Kilka kart przeglądarki.** W ramach prac nad powłoką z 2026-12-15 każda karta
+    z osobną sesją formularza zachowuje swoją wizytę, podgląd i rozpoczętą edycję.
+    Wczytanie pacjenta w drugiej karcie nie potwierdza uprawnień do zapisu. Sprawdzaj
+    lokalne konto, pacjenta, wizytę i wersję formularza także przy wznowieniu operacji.
+    Przy współdzielonych danych roboczych zachowaj blokadę po zmianie w innej karcie.
 
 ## 3. Reguły do brania pod uwagę
 

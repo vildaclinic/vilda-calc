@@ -5965,3 +5965,18 @@ powłoki. W Klirensie `acceptSiblingPatientSave` sprawdza te dane i porównuje
 próbkę z potwierdzeniem zapisu zwróconym przez `getCommittedSaveWitness`.
 Po `npm run podbij-wersje` odtwórz pakiet poleceniem
 `node tools/build-visit-ui-precache.mjs --write`.
+
+## Kilka kart przeglądarki (2026-12-15)
+
+Źródłem reguły rozpoznawania nadawcy `vilda:sharedLoadSeq` jest `sessionLoadNotice`
+w `vilda_persistence_adapter.js`. Rozpoznanie wymaga oddzielnej sesji formularza
+i zapisanego identyfikatora karty. Funkcja `tt` w `vilda_data_import_export.js`
+powiadamia powłokę o własnym wczytaniu synchronicznie przez `vilda:explicit-form-load`.
+Przesyła dotychczasowy znacznik karty i licznika lub wartość pustą przy błędzie.
+W `vilda_shell.js` odczytują go `Sc_watch` i `Sp_loadSequence`. Żaden nowy klucz
+nie trafia do pamięci trwałej.
+
+Własne kontrole aktualności zachowują `Gv_initialVisitCurrent` w `vilda_chrome.js`,
+`current` w `vilda_patient_documents.js` i `isCurrent` w `vilda_centile_live_data.js`.
+Po `npm run podbij-wersje` odtwórz pakiet przez
+`node tools/build-visit-ui-precache.mjs --write`.

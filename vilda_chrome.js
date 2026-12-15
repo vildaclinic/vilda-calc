@@ -2313,10 +2313,10 @@ function Gv_initialTabId(){
 }
 function Gv_initialVisitCurrent(wait,value){
   if(value===wait.visit)return true;
-  var marker=String(value||""),separator=marker.lastIndexOf(":");
   // This origin-wide notification can belong to another browser tab. Only a
   // well-formed foreign marker is unrelated; legacy/unknown owners fail closed.
-  return !!(wait.tabId&&separator>0&&/^\d+$/.test(marker.slice(separator+1))&&marker.slice(0,separator)!==wait.tabId);
+  const notice=r.VildaPersistence?.sessionLoadNotice?.(value);
+  return !!(wait.isolated&&notice?.foreign&&notice.tab===wait.tabId);
 }
 function Gv_initialScopeCurrent(wait){
   try{
@@ -2341,7 +2341,8 @@ function Gv_waitForInitialSession(api,storage,intent,vault){
     var user=vault.getCurrentUser(),key=vault.captureSyncOperationSession();vault.assertSyncOperationSession(key);
     if(!user||!user.userId||r.VildaGuestMode===true||auth&&typeof auth.isGuestMode==="function"&&auth.isGuestMode())return false;
     var wait={api:api,storage:storage,intent:intent,vault:vault,userId:user.userId,key:key,doc:r.document,
-      patient:storage.getItem("vildaCurrentPatientId"),tabId:Gv_initialTabId(),visit:r.localStorage&&r.localStorage.getItem("vilda:sharedLoadSeq"),cleanup:[]};
+      patient:storage.getItem("vildaCurrentPatientId"),tabId:Gv_initialTabId(),isolated:!!r.VildaPersistence?.sessionLoadNotice?.(),
+      visit:r.localStorage&&r.localStorage.getItem("vilda:sharedLoadSeq"),cleanup:[]};
     Gv_initialWait=wait;
     function cancel(){if(Gv_finishInitialWait(wait)){Gv_discardInitialIntent(wait);re=true}}
     function listen(target,type,callback){

@@ -164,7 +164,8 @@
 
   function current(record) {
     try {
-      return record.revision === revision && professional() && sameOwner(record.owner, owner())
+      return record.revision === revision && professional() && !unboundForm()
+        && record.tab === documentTab() && sameOwner(record.owner, owner())
         && (!record.home || sameImportAccount(record.importAccount))
         && (!record.options.isCurrent || record.options.isCurrent());
     } catch (_) { return false; }
@@ -200,6 +201,23 @@
     revision += 1;
     close(active, false);
     publish();
+  }
+
+  function documentTab() {
+    return w.VildaPersistence?.sessionLoadNotice?.()?.tab || null;
+  }
+
+  // Only ignore a well-formed load notification from a different browser tab
+  // when this dialog (including an outstanding loader) still has the same owner.
+  function unrelatedLoad(event) {
+    const record = active || pendingRecord;
+    try { if (!event.storageArea || event.storageArea !== w.localStorage) return false; }
+    catch (_) { return false; }
+    const notice = w.VildaPersistence?.sessionLoadNotice?.(event.newValue);
+    // The PDF generator keeps its own current(record) callback after the
+    // dialog closes. Don't revoke its revision on an unrelated notification.
+    return notice?.foreign
+      && (!record || current(record) && sameImportAccount(record.importAccount));
   }
 
   function captureImportAccount() {
@@ -683,13 +701,13 @@
     options = options || {};
     if (active && current(active)) { active.dialog.focus(); return Promise.resolve(true); }
     if (pending) return pending;
-    if (!handlesPage() || !professional() || !owner() || busy) return Promise.resolve(false);
+    if (!handlesPage() || !professional() || unboundForm() || !owner() || busy) return Promise.resolve(false);
     var doc = options.hostDocument || d;
     // Legacy open calls also use the full shell viewport, not the clipped iframe.
     try { if (!options.hostDocument && w.parent !== w && w.parent.VildaShell) doc = w.parent.document; } catch (_) { /* standalone */ }
     var home = w.__VILDA_HOME_WORKSPACE_PREVIEW__ === true && d.documentElement.classList.contains('vilda-home-workspace')
       && !/(?:^|\/)docpro\.html$/.test(w.location.pathname);
-    var record = { options: options, owner: owner(), importAccount: captureImportAccount(), home: home, revision: revision, doc: doc, dialog: null, listeners: [], scroll: [], closed: false };
+    var record = { options: options, owner: owner(), tab: documentTab(), importAccount: captureImportAccount(), home: home, revision: revision, doc: doc, dialog: null, listeners: [], scroll: [], closed: false };
     listen(record, doc, 'vilda:patient-documents-owner-change', invalidate);
     pendingRecord = record;
     busy = true;
@@ -757,7 +775,7 @@
   });
   d.addEventListener('vilda:professional-summary-updated', publish);
   d.addEventListener('vilda:unbound-form-changed', function () {
-    if (active && !current(active)) invalidate(); else publish();
+    if (unboundForm() || active && !current(active)) invalidate(); else publish();
   });
   ['vilda:intake-restore-readiness', 'vilda:dob-restored', 'vilda:initial-main-session-restore-settled',
     'vilda:load-choice-applied', 'vilda:home-encounter-changed'].forEach(function (name) {
@@ -772,7 +790,8 @@
   w.addEventListener('pagehide', invalidate);
   w.addEventListener('vilda:user-state-cleared', invalidate);
   w.addEventListener('storage', function (event) {
-    if (!event.key || ['vildaCurrentPatientId', 'vildaLoadChoiceV1', 'vilda:sharedLoadSeq'].includes(event.key)) invalidate();
+    if (event.key === 'vilda:sharedLoadSeq' && unrelatedLoad(event)) return;
+    if (!event.key || ['vildaCurrentPatientId', 'vildaLoadChoiceV1', 'vildaTabIdV1', 'vilda:sharedLoadSeq'].includes(event.key)) invalidate();
   });
   try {
     if (w.frameElement && typeof w.MutationObserver === 'function') {
