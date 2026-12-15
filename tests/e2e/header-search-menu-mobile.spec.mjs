@@ -38,20 +38,13 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone
     }));
     expect(Math.max(...centers) - Math.min(...centers), `${width}px: menu, search and bell share one row`).toBeLessThanOrEqual(1);
     const headerSave = page.locator('[data-header-menu-save]');
-    await expect(headerSave).toHaveAccessibleName('Zapisz zmiany');
-    await expect(headerSave.locator('svg')).toBeVisible();
-    await expect(headerSave.locator('span').last()).toBeHidden();
-    const shortcut = await headerSave.evaluate(button => {
-      const { x, y, width, height } = button.getBoundingClientRect();
-      return { x, y, width, height, reachable: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)) };
-    });
-    expect(Math.abs(shortcut.y + shortcut.height / 2 - centers[0])).toBeLessThanOrEqual(1);
-    expect(shortcut.x).toBeGreaterThanOrEqual(0);
-    expect(shortcut.x + shortcut.width).toBeLessThanOrEqual(width);
-    expect(shortcut.width).toBe(44);
-    expect(shortcut.height).toBe(44);
+    await expect(page.locator('[data-header-save-status]')).toBeHidden();
+    await expect(headerSave).toHaveCount(1);
+    await expect(headerSave).toBeDisabled();
+    await expect(headerSave).toBeHidden();
+    expect(await headerSave.boundingBox()).toBeNull();
+    await expect(page.locator('body > header').getByRole('button', { name: 'Zapisz zmiany' })).toHaveCount(0);
     await expect(page.locator('.chrome-strip')).toHaveCSS('height', '64px');
-    expect(shortcut.reachable).toBe(true);
     for (const selector of ['#vildaHeaderSearchInput', '#vildaPatientChip', '#vildaUserChip', '#vildaProBadge']) {
       await expect(page.locator(selector)).toBeHidden();
     }
@@ -83,6 +76,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone
   await emulatePhone(page, { width: 844, height: 390 });
   await expectLandscape(page, true);
   await expectLandscape(created.frame, true);
+  await expect(page.locator('[data-header-menu-save]')).toBeHidden();
   await expectBell(page);
   await expect(page.locator('#vildaHeaderSearchBtn')).toHaveCSS('width', '44px');
   await expect(page.locator('#vildaHeaderSearchBtn svg')).toHaveCSS('width', '20px');

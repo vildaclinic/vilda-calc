@@ -33,6 +33,8 @@ async function expectState(page, state, visible = true, patient = false) {
     await expect(status).toBeHidden();
     await expect(status).toHaveAttribute('hidden', '');
     await expect(status).toHaveAttribute('aria-hidden', 'true');
+    await expect(page.locator('[data-header-menu-save]')).toBeDisabled();
+    await expect(page.locator('[data-header-menu-save]')).toBeHidden();
     return;
   }
   await expect(status.locator('[data-header-save-label]')).toHaveText((patient ? PATIENT_LABELS : LABELS)[state]);
@@ -98,7 +100,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: basi
   const empty = await anchorGeometry(page);
   await owner.locator('#firstName').fill('Fikcyjny Szkic Nagłówka');
   await expectState(page, 'new');
-  await expectStable(page, empty);
+  await expectStable(page, { ...empty, save: expect.objectContaining({ width: 44, height: 44 }) });
   await expectPopover(page, 'Nowy pacjent');
   await owner.evaluate(() => window.clearAllData());
   await expectState(page, 'hidden');
@@ -164,7 +166,7 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'}: basi
   await expectStable(page, saved);
   await owner.evaluate(() => window.clearAllData());
   await expectState(page, 'hidden');
-  await expectStable(page, saved);
+  await expectStable(page, empty);
 });
 
 test('Gabinet PRO: nagłówek Analizy wskazuje zapisaną wizytę i niezapisaną zmianę pacjenta', async ({ page }) => {
@@ -314,9 +316,9 @@ test.describe('physical iPhone inline status', () => {
     const owner = await emptySyntheticAccount(page, true);
     await expect(page.locator('html')).toHaveClass(/\bvilda-phone\b/);
     await expectState(page, 'hidden');
-    const actions = page.locator('[data-vilda-chrome-menu-btn], #vildaHeaderSearchBtn, #vildaRemindersBtn, [data-header-menu-save]');
-    const expectActions = async () => {
-      await expect(actions).toHaveCount(4);
+    const actions = page.locator('[data-vilda-chrome-menu-btn], #vildaHeaderSearchBtn, #vildaRemindersBtn, [data-header-menu-save]:visible');
+    const expectActions = async count => {
+      await expect(actions).toHaveCount(count);
       for (const action of await actions.all()) {
         await expect(action).toBeVisible();
         await expect.poll(() => action.evaluate(node => {
@@ -325,17 +327,17 @@ test.describe('physical iPhone inline status', () => {
         }), { message: 'each real phone header action remains a reachable 44px target' }).toBe(true);
       }
     };
-    await expectActions();
+    await expectActions(3);
     const empty = await anchorGeometry(page);
     await owner.locator('#firstName').fill('Fikcyjny Szkic Telefonu');
     await expectState(page, 'new');
-    await expectStable(page, empty);
-    await expectActions();
+    await expectStable(page, { ...empty, save: expect.objectContaining({ width: 44, height: 44 }) });
+    await expectActions(4);
     await expectPopover(page, 'Nowy pacjent');
     await owner.evaluate(() => window.clearAllData());
     await expectState(page, 'hidden');
     await expectStable(page, empty);
-    await expectActions();
+    await expectActions(3);
     await expect(page.locator('body > header input')).toHaveCount(0);
   });
 });

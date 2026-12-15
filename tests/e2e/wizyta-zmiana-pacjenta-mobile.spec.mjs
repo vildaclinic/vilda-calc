@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { choosePatient, createWorkspacePatient, prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { choosePatient, createWorkspacePatient, prepareGabinet, startAnonymousMeasurement } from '../support/gabinet-patient-fixture.mjs';
 import { fictionalPatient } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, runCardAction } from '../support/gabinet-visit-navigation.mjs';
 
@@ -12,6 +12,11 @@ test.setTimeout(180_000);
 
 test('phone header, popover and the end-visit sheet', async ({ page }) => {
   const { frame: start } = await prepareGabinet(page);
+  const save = page.locator('[data-header-menu-save]');
+  await start.locator('#vhomeGabinetStart [data-entry="office"]').click();
+  await expect(start.locator('#vhomeGabinetStart').getByRole('searchbox')).toBeVisible();
+  await expect(save).toBeDisabled();
+  await expect(save).toBeHidden();
   await choosePatient(start, 'Antoni');
   const p = await start.evaluate(() => {
     const value = window.VildaHomeGabinet.getHeaderPatient();
@@ -26,25 +31,31 @@ test('phone header, popover and the end-visit sheet', async ({ page }) => {
   await expect(pill).toHaveAttribute('aria-label', new RegExp(`${p.ageLabel.replace('.', '\\.')}.*Tylko odczyt\\. Pokaż szczegóły$`));
 
   const original = page.viewportSize();
-  const save = page.locator('[data-header-menu-save]');
   await expect(save).toBeDisabled();
-  for (const width of [320, 390, 768, 991]) {
+  await expect(save).toHaveAccessibleName('Zapisz zmiany');
+  await expect(save.locator('svg')).toBeVisible();
+  await expect(save.locator('span').last()).toBeHidden();
+  for (const width of [320, 390, 658, 768, 844, 860, 991]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect.poll(() => pill.evaluate(node => {
       const rect = selector => document.querySelector(selector).getBoundingClientRect();
       const record = rect('.chrome-header-record'), command = rect('[data-header-menu-save]');
+      const menu = rect('[data-vilda-chrome-menu-btn]');
       const name = rect('[data-header-patient-line]'), surname = rect('[data-header-surname]');
       const birth = rect('[data-header-birth]'), patient = node.getBoundingClientRect();
       const surnameNode = node.querySelector('[data-header-surname]');
       return {
+        centered: Math.abs(command.y + command.height / 2 - menu.y - menu.height / 2) <= 1,
+        reachable: command.left >= 0 && command.right <= innerWidth &&
+          document.querySelector('[data-header-menu-save]').contains(document.elementFromPoint(command.x + 22, command.y + 22)),
         row: command.width === 44 && command.height === 44 && command.right <= patient.left &&
           patient.right <= rect('#vildaHeaderSearchBtn').left && record.height <= 64,
         fits: surnameNode.scrollWidth <= surnameNode.clientWidth && surname.height > 0 && birth.height > 0 &&
           document.documentElement.scrollWidth <= innerWidth + 1,
-        layout: innerWidth >= 768 ? birth.left > surname.right : birth.top >= surname.bottom,
+        layout: record.width >= 410 ? birth.left > surname.right : birth.top >= surname.bottom,
         identity: innerWidth < 390 || (name.height > 0 && name.bottom <= surname.top)
       };
-    })).toEqual({ row: true, fits: true, layout: true, identity: true });
+    })).toEqual({ centered: true, reachable: true, row: true, fits: true, layout: true, identity: true });
   }
   await page.setViewportSize(original);
 
@@ -99,6 +110,27 @@ test('phone header, popover and the end-visit sheet', async ({ page }) => {
   await expect(sheet).toBeHidden();
   await expect(page.locator('#mobileBottomDock')).toBeVisible();
   expect(await start.evaluate(() => window.VildaHomeEncounter.state(sessionStorage.getItem('vildaCurrentPatientId')).mode)).toBe('new');
+});
+
+test('Szybka ścieżka przywraca dyskietkę do zapisu pacjenta bez wybranej karty', async ({ page }) => {
+  const { frame } = await prepareGabinet(page);
+  const save = page.locator('[data-header-menu-save]');
+  await startAnonymousMeasurement(frame);
+  await frame.waitForFunction(() => Date.now() > Number(window.__vildaPersistClearUntil || 0));
+  await expect(save).toBeHidden();
+  const count = () => frame.evaluate(async () => (await window.VildaVault.listPatients()).length);
+  const before = await count();
+  for (const [id, value] of Object.entries({ firstName: 'Klara', lastName: 'Fikcyjna', age: '10', weight: '34', height: '141' })) {
+    await frame.locator('#' + id).fill(value);
+  }
+  await frame.locator('#sex').selectOption('F');
+  expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  await expect(page.locator('[data-header-save-status]')).toHaveAttribute('data-save-state', 'new');
+  await expect(save).toBeVisible();
+  await expect(save).toBeEnabled();
+  await save.tap();
+  await expect(frame.locator('[data-rapid-receipt]')).toBeVisible({ timeout: 15_000 });
+  expect(await count()).toBe(before + 1);
 });
 
 test('dwuczłonowe nazwisko wykorzystuje miejsce po zmianie szerokości nagłówka', async ({ page }) => {
