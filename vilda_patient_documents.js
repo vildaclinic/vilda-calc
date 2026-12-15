@@ -58,8 +58,22 @@
         watchedVaults.add(vault);
         vault.onLock(invalidate);
       }
+      // A patient document belongs to the account session and consultation
+      // whose measurements produced the summary. Reading must not start a visit.
+      var account = id && captureImportAccount();
+      if (id && (!account || !account.unlocked)) return null;
+      // An interrupted chart switch or rejected restore may leave no loaded
+      // payload or visit to compare. Read-only documents do not require Save.
+      if (id && typeof api?.getSaveReadiness === 'function') {
+        var state = api.getSaveReadiness();
+        if (!state || ['main-session-owner-conflict', 'accepted-load-pending', 'readiness-unavailable'].includes(state.reason)) return null;
+      }
+      var loaded = w.lastLoadedData;
+      if (id && (loaded?.patientId && loaded.patientId !== id || loaded?.visit?.patientId && loaded.visit.patientId !== id)) return null;
+      var visit = id && w.VildaVisitContext?.capture?.(null, { patientId: id, readOnly: true });
+      if (visit && visit.patientId !== id) return null;
       var source = d.querySelector('input[name="dataSource"]:checked');
-      return { id: id, sequence: api && typeof api.getApplyLoadedDataSequence === 'function'
+      return { id: id, account: account, visitId: visit?.visitId || null, sequence: api && typeof api.getApplyLoadedDataSequence === 'function'
         ? api.getApplyLoadedDataSequence() : null, loaded: w.lastLoadedData,
       source: source && source.value || '', route: w.location.pathname };
     } catch (_) { return null; }
@@ -76,7 +90,8 @@
 
   function sameOwner(a, b) {
     return !!(a && b && a.id === b.id && a.sequence === b.sequence && a.loaded === b.loaded
-      && a.source === b.source && a.route === b.route);
+      && a.source === b.source && a.route === b.route && a.visitId === b.visitId
+      && (!a.id || sameImportAccount(a.account)));
   }
 
   function readiness() {
@@ -713,6 +728,16 @@
   }
 
   d.addEventListener('vilda:json-imported', importCompleted);
+  function checkDocumentOwner() {
+    var record = active || pendingRecord;
+    if (record && !current(record)) invalidate();
+  }
+  d.addEventListener('vilda:home-encounter-changed', checkDocumentOwner);
+  d.addEventListener('vilda:patient-context-changed', checkDocumentOwner);
+  d.addEventListener('vilda:patient-load-presentation', function () {
+    checkDocumentOwner();
+    refreshSummaryAfterIntake();
+  });
   d.addEventListener('vilda:home-screen-changed', function () {
     if (active || pendingRecord) invalidate();
     // Restore may finish on the Start tiles, while the visit cannot own a

@@ -10,6 +10,8 @@ test('Dokumenty z Terminarza otwierają dialog dopiero w potwierdzonej wizycie, 
   await loadPatient(frame, ids.a, 'restore');
   const visits = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.a);
   const original = await visits();
+  const secondHistory = () => frame.evaluate(id => window.VildaVault.getPatientVisits(id), ids.b);
+  const second = await secondHistory();
   await frame.locator('#height').fill('162');
   await frame.locator('#height').blur();
   const menu = page.locator('aside.sidebar-v2');
@@ -22,7 +24,11 @@ test('Dokumenty z Terminarza otwierają dialog dopiero w potwierdzonej wizycie, 
   await expect(page).toHaveURL(/#\/start$/);
   await expect(frame.locator('#height')).toHaveValue('162');
   expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id).visitId, ids.a)).toBe(original[0].visitId);
+  expect(await frame.evaluate(() => window.VildaVisitContext.capture(null, {
+    patientId: sessionStorage.getItem('vildaCurrentPatientId'), readOnly: true,
+  }))).toMatchObject({ patientId: ids.a, visitId: original[0].visitId });
   expect(await visits()).toEqual(original);
+  expect(await secondHistory()).toEqual(second);
 });
 
 test('Zapisz zmiany na kaflach Start zachowuje edytowaną wizytę i ekran Start', async ({ page }) => {

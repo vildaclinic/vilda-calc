@@ -91,6 +91,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Po błędzie pamięci zachowaj otwarty formularz. Przed przekazaniem szkicu następnej stronie
     sprawdź wynik zapisu odczytem. Po odświeżeniu sprzeczny identyfikator w kopii roboczej
     zatrzymuje jej odtworzenie i zapis wizyty do czasu ponownego wyboru lub wyczyszczenia.
+15. **Terminarz i Dokumenty.** W ramach prac nad powłoką z 2026-12-15 pełny edytor zachowuje
+    pacjenta wybranego w Terminarzu. Zmiana karty lub wizyty wymaga sprawdzenia odbiorcy przed
+    wznowieniem. Niepełny odczyt listy nie pozwala uznać osoby za pacjenta spoza bazy.
+    Podgląd dokumentów nie rozpoczyna wizyty. Po zmianie konta, kartoteki lub wizyty
+    trzeba ponownie przygotować podgląd dla aktualnych danych.
 
 ## 3. Reguły do brania pod uwagę
 
