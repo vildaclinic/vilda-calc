@@ -102,7 +102,7 @@ function parked({stamp = 'fictional-a:3', storage = 'session'} = {}) {
   const entry = {loaded:true,frame,navigationGeneration:1};
   const ctx = vm.createContext({a:host,o:doc,l:{start:entry,terminarz:{loaded:true}},c:'start',
     Dpd_source:() => ({route:'start',entry,frame,generation:1,win:home,doc}),Gp_w:route => route === 'start' ? home : tool,
-    Gp5_obcy:() => false,Sw_source:() => true,Sw_capture:() => ({}),Sw_current:() => true,Sn_hasHomeNavigation:() => true,
+    Gp5_obcy:() => false,Sw_source:() => true,Sw_capture:() => ({doc,frame}),Sw_current:() => true,Sn_hasHomeNavigation:() => true,
     Sc_token:() => 1,Sc_sync:() => 1,Ss_patientId:() => ticket.patientId,st:vi.fn(),ut:vi.fn()});
   vm.runInContext(shell.slice(shell.indexOf('/* Sidebar handoff is presentation only.'),shell.indexOf('/* Menu actions follow the visible, ready form.'))
     + shell.slice(shell.indexOf('var Sm_visit='),shell.indexOf('function Sm_actionSource('))
@@ -117,6 +117,22 @@ function parked({stamp = 'fictional-a:3', storage = 'session'} = {}) {
   expect(ctx.Sm_availableVisit()).toBe(ticket);
   return {ctx,account,signal,ticket,values,doc,back:ctx.Sn_captureVisitReturn()};
 }
+
+it.each(['account','source','patient','load','tool'])('a delayed receipt survives a tool switch but not a change of %s', reason => {
+  const {ctx,ticket,doc,account,signal} = parked();
+  const pane = {doc,frame:{contentDocument:doc}};
+  ctx.Sm_saving = {ticket,pane,accountCurrent:() => true};
+  ctx.Sw_current = () => false;
+  expect(ctx.Sm_visitCurrent(ticket)).toBe(false);
+  expect(ctx.Sm_receiptCurrent(ticket)).toBe(true);
+  expect(ctx.Sm_receiptCurrent({...ticket})).toBe(false);
+  if (reason === 'account') account.key++;
+  if (reason === 'source') ctx.l.start.navigationGeneration++;
+  if (reason === 'patient') ctx.Ss_patientId = () => 'fictional-2';
+  if (reason === 'load') signal('fictional-a:4');
+  if (reason === 'tool') pane.frame.contentDocument = {};
+  expect(ctx.Sm_receiptCurrent(ticket)).toBe(false);
+});
 
 it.each(['repeated','overwritten','blocked'])('revokes the menu synchronously when a local load notification is %s', reason => {
   const {ctx, ticket, values, doc, back, signal} = parked();

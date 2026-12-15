@@ -353,7 +353,8 @@ export const correctInVault = (frame, id, change) => frame.evaluate(async ({ pat
   if (change.append) payload.ghTherapyPoints = [...(payload.ghTherapyPoints || []), change.append];
   if (change.weight) payload.user = { ...payload.user, weight: change.weight };
   const receipt = await window.VildaVault.updateSnapshotPayload(patientId, row.snapshotId, payload,
-    { expectedVisit: { visitId: row.visitId, revision: row.rev, isCurrent: () => true } });
+    { expectedVisit: { patientId, snapshotId: row.snapshotId, visitId: row.visitId, revision: row.rev,
+      contentDigest: await window.VildaVault.visitContentDigest(row.payload), isCurrent: () => true } });
   return receipt.visitRevision;
 }, { patientId: id, change });
 export const historyRows = dialog => dialog.locator('.vpt-ghp-history-row').evaluateAll(rows => rows.map(row => ({ text: row.textContent,

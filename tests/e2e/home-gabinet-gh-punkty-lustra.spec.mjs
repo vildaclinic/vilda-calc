@@ -151,7 +151,8 @@ const dopiszWierszHistorii = (frame, id, wiersz) => frame.evaluate(async ({ pati
   payload.intake.history.push({ ...wiersz });
   payload.growthBasic.data.measurements.push({ ...wiersz });
   await window.VildaVault.updateSnapshotPayload(patientId, row.snapshotId, payload,
-    { expectedVisit: { visitId: row.visitId, revision: row.rev, isCurrent: () => true } });
+    { expectedVisit: { patientId, snapshotId: row.snapshotId, visitId: row.visitId, revision: row.rev,
+      contentDigest: await window.VildaVault.visitContentDigest(row.payload), isCurrent: () => true } });
 }, { patientId: id, wiersz });
 
 // WK6 w. 5–6 (decyzja właściciela 2026-12-11): konkretny wiek zamiast „w tym miesiącu wieku”.
