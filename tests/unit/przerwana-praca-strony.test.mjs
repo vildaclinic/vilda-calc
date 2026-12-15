@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { runInNewContext } from 'node:vm';
 import { describe, expect, it } from 'vitest';
 
 // P-PRZERWANA-PRACA: moduł pytania po zalogowaniu ładuje się na każdej stronie z logowaniem, zaraz po
@@ -33,8 +34,26 @@ describe('P-PRZERWANA-PRACA: strony, pamięć offline i baner aktualizacji', () 
   });
 
   it('bramka banera aktualizacji pyta VildaPrzerwanaPraca.czyAktywne()', () => {
-    expect(czytaj('ios26-ui.js')).toContain('var Bpp=window.VildaPrzerwanaPraca;Bpp&&typeof Bpp.czyAktywne=="function"'
-      + '&&Bpp.czyAktywne()&&e.push("przerwana-praca")');
+    const ui = czytaj('ios26-ui.js');
+    const start = ui.indexOf('function Bab_widoczny(');
+    const end = ui.indexOf('if (window.top === window)', start);
+    expect(start).toBeGreaterThan(0);
+    expect(end).toBeGreaterThan(start);
+    let aktywne = true;
+    const updateLifecycle = {};
+    runInNewContext(ui.slice(start, end), {
+      window: { VildaPrzerwanaPraca: { czyAktywne: () => aktywne } },
+      document: {
+        documentElement: { classList: { contains: () => false } },
+        querySelector: () => null, querySelectorAll: () => [], getElementById: () => null,
+      },
+      updateLifecycle, updatePrompt: null, updateWorkPending: () => false,
+    });
+    expect(updateLifecycle.updateBannerGateReasons()).toEqual(['przerwana-praca']);
+    expect(updateLifecycle.canReloadForUpdate()).toBe(false);
+    aktywne = false;
+    expect(updateLifecycle.updateBannerGateReasons()).toEqual([]);
+    expect(updateLifecycle.canReloadForUpdate()).toBe(true);
   });
 
   it('moduł nie zapisuje niczego w dzienniku', () => {

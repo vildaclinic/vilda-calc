@@ -112,6 +112,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     ponownego otwarcia i korekty aktualnej wizyty. Pierwszy zapis tego samego szkicu
     może powstać tylko raz. Potwierdzenie opóźnione po zmianie strony należy wyłącznie
     do tej samej wizyty i sesji. Pełna historia korekt pozostaje osobnym zadaniem R-04.
+19. **Aktualizacja aplikacji (2026-12-15).** Nowa wersja może pobierać się w tle. Aktywację
+    z aplikacji odłóż do zamknięcia kart pacjentów i zakończenia pracy we wszystkich oknach.
+    Dotyczy to również podglądu, Szybkiej ścieżki oraz trwającego zapisu lub odtwarzania.
+    Aktualizacja nie upoważnia do zapisu wizyty ani do porzucenia szkicu. Zachowaj osobno
+    datę konsultacji i datę pomiaru. Jeśli nie można potwierdzić wersji bazowej starszego
+    szkicu, pozostaw dane do sprawdzenia i nie wznawiaj automatycznie edycji.
 
 ## 3. Reguły do brania pod uwagę
 
