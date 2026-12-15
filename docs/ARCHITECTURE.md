@@ -465,6 +465,22 @@ Ustalony termin badania/wizyty jest osobną informacją w treści notatki, nieza
 od `dueDateISO` przypomnienia. Data otrzymania opisu wyniku nie jest datą pobrania
 materiału; wynik opisowy nie trafia do liczbowych serii laboratoryjnych.
 
+**Terminarz i wybór osoby.** Formularz „Dodaj termin” odkłada szkic wybranego pacjenta
+przy pierwszej zmianie tekstu wyszukiwania lub przy bezpośrednim wyborze innego wiersza.
+Powrót do tej samej osoby po identyfikatorze przywraca jej tytuł, szczegóły kliniczne,
+termin, kategorię, przypomnienie i parametry podania. Do pełnego edytora trafia
+tylko bieżący szkic z jego opisem, kategorią, lekiem i odstępem ponownej kontroli.
+Potwierdzenie odbiorcy nadal obowiązuje przed zapisem. Zajęcie ma własny tytuł
+i termin. Po zmianie osoby wygasa też zgoda na umówienie w dniu nieobecności oraz
+rozpoczęte wcześniej otwieranie pełnego edytora. Przy ręcznie wpisanej osobie bez
+identyfikatora zmiana nazwy po uzupełnieniu szczegółów wymaga potwierdzenia ich wyczyszczenia.
+
+Lista oczekujących rozdziela notatkę i priorytet według identyfikatora pacjenta.
+Nazwa procedury i harmonogram dotyczą całej listy. Szkice obu formularzy istnieją tylko
+w pamięci danego okna edycji. Zapis zamyka to okno i dotyczy tylko bieżącej osoby.
+Anulowanie, przekazanie do pełnego edytora i zakończenie sesji także kończą dostęp
+do odłożonych szkiców. Ponowne „Dodaj termin” zaczyna się od pustego formularza.
+
 **Szukaj → Terminarz (PR3).** Indeks i podgląd Szukaj korzystają z aktualnych
 rekordów sejfu; snapshot powrotu zawiera tylko skalarny stan UI, bez wierszy
 indeksu i danych źródłowych. AuthUI jest właścicielem jednego biletu powrotnego.
