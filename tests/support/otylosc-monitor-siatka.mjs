@@ -45,7 +45,9 @@
 //
 // Limity: każde czekanie i akcja Playwrighta — LIMIT_KROKU, cały przypadek — LIMIT_PRZYPADKU; po PRZERWIJ_PO błędach
 // przypadków siatka kończy się od razu (zepsuty monitor nie czeka po kolei pełnego limitu w każdym przypadku). Błąd
-// przypadku niesie jego id i błędy strony.
+// przypadku niesie w jednej linii jego id, etap (kontekst, otwieranie, zrzut startu, krok n, cisza albo zrzut po kroku
+// n), to, na co czekano, i błędy strony; błąd ciszy albo zrzutu w trakcie pracy sejfu — otwarte i ostatnie wywołanie
+// sejfu z ramkami stosu.
 //
 // Moduł importuje wyłącznie node:* — listę PLIKI ma czytać reguła CI (tests/support/odlamki-e2e.mjs, etap 0 planu; jak
 // listę z gh-kalkulator-siatka.mjs), także w Vitest i w konfiguracji WebKit. Wzorce czyta się leniwie (wczytajWzorzec),
@@ -520,22 +522,45 @@ export async function nowyKontekst(browser) {
   return context;
 }
 
+// Błąd w jednej linii: pierwsza linia komunikatu i do dwóch linii „waiting for …” z dziennika wywołania Playwrighta
+// (lokator albo warunek, na który czekano), bez kodów kolorów terminala.
+const KOLORY = new RegExp(String.fromCharCode(27) + '\\[[0-9;]*m', 'g');
+function jednaLinia(e) {
+  const linie = String(e && e.message || e).replace(KOLORY, '').split('\n').map((l) => l.trim()).filter(Boolean);
+  const czekanie = linie.slice(1).filter((l) => /waiting for/.test(l)).map((l) => l.replace(/^- /, '')).slice(0, 2);
+  return [linie[0] || 'nieznany błąd', ...czekanie].join(' — ');
+}
+
+// Błąd strony doklejany do komunikatu przypadku — w jednej linii, żeby jednaLinia w wykonajWszystkie niczego nie ucięła.
+const plasko = (b) => b.replace(/\s*\n\s*/g, ' ');
+
+// waitForFunction z opisem tego, na co czekamy — przy przekroczeniu limitu komunikat mówi, który warunek nie przyszedł.
+async function czekaj(page, opis, fn, arg = null, opcje = {}) {
+  try {
+    return await page.waitForFunction(fn, arg, { timeout: LIMIT_KROKU, ...opcje });
+  } catch (e) {
+    throw new Error('czekam na ' + opis + ': ' + jednaLinia(e), { cause: e });
+  }
+}
+
 async function czekajNaMonitor(page) {
-  await page.waitForFunction(() => typeof window.obesityAddTherapyPoint === 'function' && typeof window.obesityTherapyMonitorSetPoints === 'function'
-    && Boolean(window.VildaCykleLeczenia) && Boolean(window.VildaDziennikOtylosci) && document.getElementById('obesityMonDrug').options.length > 1,
-  null, { timeout: LIMIT_KROKU });
+  await czekaj(page, 'gotowość monitora (API, dziennik, lista leków)', () => typeof window.obesityAddTherapyPoint === 'function'
+    && typeof window.obesityTherapyMonitorSetPoints === 'function' && Boolean(window.VildaCykleLeczenia)
+    && Boolean(window.VildaDziennikOtylosci) && document.getElementById('obesityMonDrug').options.length > 1);
 }
 
 // Obserwacja bez ingerencji: licznik trwających wywołań sejfu, z których korzystają dziennik i monitor (oryginalne metody
-// wołane bez zmian; VildaDziennikOtylosci jest zamrożony, więc owijamy sejf), chwila ostatniej zmiany licznika, chwila
-// vilda:patient-loaded, liczba zakończonych odczytów dziennika rozpoczętych przez monitor po wczytaniu pacjenta, liczba
-// zdarzeń vilda:therapy-points-changed wysłanych przez monitor i powody przekazane do
-// VildaSaveStatusIndicator.notifyExternalChange (też wołanej bez zmian). Zrzut powstaje, gdy sejf od 250 ms nic nie
-// robi — a nie po stałym czasie.
+// wołane bez zmian; VildaDziennikOtylosci jest zamrożony, więc owijamy sejf), otwarte wywołania i ostatnie rozpoczęte
+// (nazwa metody i trzy ramki stosu wołającego — do komunikatu, gdy sejf nie ucichnie), chwila ostatniej zmiany licznika,
+// chwila vilda:patient-loaded, liczba zakończonych odczytów dziennika rozpoczętych przez monitor po wczytaniu pacjenta,
+// liczba zdarzeń vilda:therapy-points-changed wysłanych przez monitor i powody przekazane do
+// VildaSaveStatusIndicator.notifyExternalChange (też wołanej bez zmian). Zrzut powstaje po ciszy sejfu (250 ms bez
+// wywołań), a nie po stałym czasie; gdy sejf zdążył znów ruszyć, zrzutPoCiszy czeka i próbuje jeszcze raz.
 async function obserwuj(page) {
   await page.evaluate(() => {
     const v = window.VildaVault;
-    const s = window.__siatka = { trwa: 0, odczytyMonitora: 0, zapisy: 0, wczytany: 0, ruch: 0, zmiany: 0, sygnaly: [] };
+    const s = window.__siatka = { trwa: 0, odczytyMonitora: 0, zapisy: 0, wczytany: 0, ruch: 0, zmiany: 0, sygnaly: [],
+      otwarte: new Map(), nr: 0, ostatnie: '' };
     document.addEventListener('vilda:patient-loaded', () => { s.wczytany = performance.now(); });
     document.addEventListener('vilda:therapy-points-changed', (e) => { if (e.detail && e.detail.source === 'obesity') s.zmiany += 1; });
     for (const nazwa of ['listPatientNotesForPatient', 'savePatientNoteOnce', 'getPatient']) {
@@ -544,9 +569,15 @@ async function obserwuj(page) {
       v[nazwa] = function obserwowana() {
         // Odczyt dziennika przez monitor: Dzstart → Dzw → VildaDziennikOtylosci.wczytaj woła sejf synchronicznie, więc
         // plik monitora jest na stosie. Odczyt z vilda_cykle_leczenia.js (karta pacjenta) idzie z .then — bez monitora.
-        const monitora = nazwa === 'listPatientNotesForPatient' && s.wczytany > 0 && /obesity_therapy_monitor\.js/.test(new Error().stack || '');
+        const stos = new Error().stack || '';
+        const monitora = nazwa === 'listPatientNotesForPatient' && s.wczytany > 0 && /obesity_therapy_monitor\.js/.test(stos);
+        // Otwarte wywołanie: nazwa i trzy ramki stosu nad tą funkcją — do komunikatu, gdy sejf nie ucichnie.
+        const nr = (s.nr += 1);
+        s.ostatnie = nazwa + ' ← ' + stos.split('\n').slice(2, 5).map((l) => l.trim().replace(/^at /, '')).join(' ← ');
+        s.otwarte.set(nr, s.ostatnie);
         s.trwa += 1; s.ruch = performance.now();
         const koniec = () => {
+          s.otwarte.delete(nr);
           s.trwa -= 1; s.ruch = performance.now();
           if (nazwa === 'savePatientNoteOnce') s.zapisy += 1;
           if (monitora) s.odczytyMonitora += 1;
@@ -574,14 +605,28 @@ async function obserwuj(page) {
 // Dzstart) — setTimeout(0) uruchamia go wcześniej; gdy coś ruszyło sejf, czekamy od nowa.
 async function cisza(page) {
   for (let proba = 1; ; proba += 1) {
-    await page.waitForFunction(() => window.__siatka.trwa === 0 && performance.now() - window.__siatka.ruch >= 250, null, { timeout: LIMIT_KROKU });
+    try {
+      await czekaj(page, 'spokój sejfu (250 ms bez wywołań)', () => window.__siatka.trwa === 0
+        && performance.now() - window.__siatka.ruch >= 250);
+    } catch (e) {
+      throw new Error(e.message + await stanSejfu(page), { cause: e });
+    }
     const spokoj = await page.evaluate(() => new Promise((gotowe) => {
       const ruch = window.__siatka.ruch;
       setTimeout(() => gotowe(window.__siatka.trwa === 0 && window.__siatka.ruch === ruch), 0);
     }));
     if (spokoj) return;
-    if (proba >= 20) throw new Error('Sejf nie ucichł po ' + proba + ' próbach');
+    if (proba >= 20) throw new Error('Sejf nie ucichł po ' + proba + ' próbach' + await stanSejfu(page));
   }
+}
+
+// Do komunikatu, gdy sejf nie ucichł: otwarte wywołania i ostatnie rozpoczęte. Przy krótkich odczytach ponawianych co
+// chwilę (np. co 150 ms) w chwili limitu zwykle nic nie jest otwarte — wtedy wołającego pokazuje ostatnie.
+async function stanSejfu(page) {
+  const s = await page.evaluate(() => ({ trwa: window.__siatka.trwa, otwarte: [...window.__siatka.otwarte.values()],
+    ostatnie: window.__siatka.ostatnie, temu: Math.round(performance.now() - window.__siatka.ruch) })).catch(() => null);
+  return s ? ' (trwa: ' + s.trwa + '; otwarte: ' + (s.otwarte.join(' | ') || 'brak') + '; ostatnie: ' + (s.ostatnie || 'brak')
+    + '; ruch ' + s.temu + ' ms temu)' : '';
 }
 
 // Chwila zdarzenia load — monitor uruchamia przy starcie odczyty z opóźnieniem (600 i 900 ms); akcje zaczynamy po nich.
@@ -613,7 +658,8 @@ async function otworzFormularz(page, p) {
   if (p.karta) await page.locator('#obesityMonitorSection').waitFor({ state: 'visible' });
   // Przy pustej liście odczyt startowy monitora (600 ms po starcie) czyta ją jeszcze raz i czyści komunikat — pierwsza
   // akcja dopiero po nim. Przy liście niepustej ten odczyt nic nie robi.
-  if (!p.punkty.length) await page.waitForFunction(() => window.__siatkaLoad > 0 && performance.now() - window.__siatkaLoad > 1000, null, { timeout: LIMIT_KROKU });
+  if (!p.punkty.length) await czekaj(page, 'odczyt startowy monitora (1 s po load)', () => window.__siatkaLoad > 0
+    && performance.now() - window.__siatkaLoad > 1000);
   await cisza(page);
 }
 
@@ -631,12 +677,13 @@ async function wejdzZPro(page) {
     } catch (_) { /* brak storage */ }
   });
   await page.goto(ADRES, { waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault), null, { timeout: LIMIT_KROKU });
+  await czekaj(page, 'VildaVault', () => Boolean(window.VildaVault));
   await page.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess), null, { timeout: LIMIT_KROKU });
+  await czekaj(page, 'odblokowany sejf i VildaProAccess po przeładowaniu', () => Boolean(window.VildaVault)
+    && window.VildaVault.isUnlocked() && Boolean(window.VildaProAccess));
   await czekajNaMonitor(page);
-  await page.waitForFunction(() => !document.documentElement.classList.contains('vilda-auth-locked'), null, { timeout: LIMIT_KROKU });
+  await czekaj(page, 'zdjęcie blokady logowania (vilda-auth-locked)', () => !document.documentElement.classList.contains('vilda-auth-locked'));
   await page.evaluate(() => {
     window.VildaProAccess.hasAccess = () => true;
     document.dispatchEvent(new CustomEvent('vildaProAccessChanged', { detail: { plan: 'pro' } }));
@@ -691,11 +738,12 @@ async function otworzDziennik(page, p) {
   // applyLoadedData (zapasowy odczyt monitora, O, nie ma tu czego uzupełniać).
   await page.locator(p.wybor === 'nowy' ? '#vildaLcmNew' : '#vildaLcmRestore').click();
   await page.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
-  await page.waitForFunction((id) => window._vildaCurrentPatientId === id, pid, { timeout: LIMIT_KROKU });
+  await czekaj(page, 'wczytanie pacjenta (_vildaCurrentPatientId)', (id) => window._vildaCurrentPatientId === id, pid);
   // Monitor czyta płeć i zapasową listę z sejfu 350 ms po vilda:patient-loaded, a dziennik po 450 ms — czekamy na
   // zakończony odczyt dziennika rozpoczęty przez monitor (odczyty sejfu sprzed niego też muszą być wtedy zakończone),
   // nie na stały czas.
-  await page.waitForFunction(() => window.__siatka.odczytyMonitora >= 1 && window.__siatka.trwa === 0, null, { timeout: LIMIT_KROKU });
+  await czekaj(page, 'zakończony odczyt dziennika przez monitor', () => window.__siatka.odczytyMonitora >= 1
+    && window.__siatka.trwa === 0);
   await cisza(page);
   return pid;
 }
@@ -703,8 +751,10 @@ async function otworzDziennik(page, p) {
 // Zrzut wszystkiego, co monitor pokazuje i zapisuje (lekki — po samym wpisaniu pól: tylko to, co monitor liczy na żywo).
 async function zrzut(page, pid, lekki) {
   return page.evaluate(async ({ pid, lekki }) => {
-    // Po cisza() sejf nie pracuje; inaczej zrzut pokazałby stan w pół odczytu — to błąd oczekiwania, nie wynik.
-    if (window.__siatka.trwa > 0) throw new Error('Zrzut w trakcie pracy sejfu (trwa: ' + window.__siatka.trwa + ')');
+    // Po cisza() sejf zwykle nie pracuje. Gdy jednak zaczął (np. panel siatki centylowej przy „Nowy pomiar” ponawia
+    // odczyt pacjenta co 150 ms), zrzut pokazałby stan w pół odczytu: znacznik zamiast wyniku, zanim cokolwiek się
+    // wyzeruje — zrzutPoCiszy czeka i próbuje jeszcze raz.
+    if (window.__siatka.trwa > 0) return { __zajety: window.__siatka.trwa, otwarte: [...window.__siatka.otwarte.values()] };
     const el = (id) => document.getElementById(id);
     const t = (e) => (e ? e.textContent.replace(/\s+/g, ' ').trim() : null);
     const widoczny = (e) => Boolean(e) && !e.hidden && e.style.display !== 'none';
@@ -787,6 +837,20 @@ async function zrzut(page, pid, lekki) {
   }, { pid: pid || null, lekki: Boolean(lekki) });
 }
 
+// Zrzut po spokoju sejfu: do PROB_ZRZUTU prób, między nimi cisza(). Nie filtrujemy wywołań po stosie i nie czekamy na
+// konkretne moduły (to wiązałoby siatkę z obcym kodem) — czekamy, aż sejf naprawdę ucichnie.
+const PROB_ZRZUTU = 5;
+async function zrzutPoCiszy(page, pid, lekki) {
+  let r;
+  for (let proba = 1; proba <= PROB_ZRZUTU; proba += 1) {
+    r = await zrzut(page, pid, lekki);
+    if (!r || !r.__zajety) return r;
+    if (proba < PROB_ZRZUTU) await cisza(page);
+  }
+  throw new Error('Zrzut w trakcie pracy sejfu po ' + PROB_ZRZUTU + ' próbach (trwa: ' + r.__zajety + '; otwarte: '
+    + r.otwarte.join(' | ') + ')');
+}
+
 const POLA = { wiek: 'obesityAge', mies: 'obesityAgeMonths', masa: 'obesityWeight', wzrost: 'obesityHeight', dawka: 'obesityDose', data: 'obesityDate' };
 
 // Punkt wskazany w kroku: identyfikator z przypadku albo data wizyty.
@@ -823,7 +887,7 @@ async function zapiszZRamki(page, lista) {
     ramka.contentWindow.sessionStorage.setItem('OBESITY_THERAPY_POINTS', json);
     ramka.remove();
   }, JSON.stringify(lista));
-  await page.waitForFunction(() => performance.now() - window.__siatkaRamka > 700, null, { timeout: LIMIT_KROKU });
+  await czekaj(page, '700 ms po zapisie listy z ramki', () => performance.now() - window.__siatkaRamka > 700);
 }
 
 // Wykonuje krok; oddaje 'lekki' (same pola), 'pelny' (akcja) albo wynik wywołania API.
@@ -886,8 +950,9 @@ export function normalizujId(wynik, znane) {
   return przejdz(wynik);
 }
 
-// Jeden przypadek na świeżej stronie (kontekst z nowyKontekst): stan wyjściowy, kroki, zrzut po każdym kroku.
-export async function wykonaj(page, p) {
+// Jeden przypadek na świeżej stronie (kontekst z nowyKontekst): stan wyjściowy, kroki, zrzut po każdym kroku. `stan.etap`
+// mówi, co przypadek właśnie robi — do komunikatu błędu (także limitu całego przypadku w wykonajWszystkie).
+export async function wykonaj(page, p, stan = {}) {
   const okna = [];
   const odpowiedzi = [];
   page.on('dialog', async (d) => {
@@ -902,24 +967,32 @@ export async function wykonaj(page, p) {
     // Ustalony punkt startu zegara, czas płynie dalej (jak tests/support/test-czas.mjs): data „dziś” stoi przez cały
     // przypadek, a wpisy dziennika z tej samej milisekundy nie dostają remisu znaczników czasu. Pole `dzis` przypadku —
     // inna chwila (północ).
+    stan.etap = 'otwieranie';
     await page.clock.install({ time: new Date(p.dzis || DZIS) });
     await page.clock.resume();
     const pid = p.tryb === 'dziennik' ? await otworzDziennik(page, p) : (await otworzFormularz(page, p), null);
     // Bez zrzutu startu (i po kroku bez zrzutu) liczniki zdarzeń zaczynają się od zera — jak po zrzucie.
     const zeruj = () => page.evaluate(() => { window.__siatka.zmiany = 0; window.__siatka.sygnaly = []; });
+    stan.etap = 'zrzut startu';
     if (p.bezStartu) await zeruj();
-    else kroki.push({ krok: 'start', okna: okna.splice(0), stan: await zrzut(page, pid) });
-    for (const k of p.kroki) {
+    else kroki.push({ krok: 'start', okna: okna.splice(0), stan: await zrzutPoCiszy(page, pid) });
+    for (const [i, k] of p.kroki.entries()) {
+      const n = i + 1;
       odpowiedzi.splice(0, odpowiedzi.length, ...(k.potwierdz || []));
+      stan.etap = 'krok ' + n + ': ' + JSON.stringify(k).slice(0, 120);
       const rodzaj = await krok(page, k);
+      stan.etap = 'cisza po kroku ' + n;
       await cisza(page);
       if (k.bezZrzutu) { await zeruj(); continue; }
-      const stan = await zrzut(page, pid, rodzaj === 'lekki');
-      kroki.push({ krok: k, okna: okna.splice(0), ...(typeof rodzaj === 'object' ? rodzaj : {}), stan });
+      stan.etap = 'zrzut po kroku ' + n;
+      const wynik = await zrzutPoCiszy(page, pid, rodzaj === 'lekki');
+      kroki.push({ krok: k, okna: okna.splice(0), ...(typeof rodzaj === 'object' ? rodzaj : {}), stan: wynik });
     }
   } catch (e) {
-    // Pierwsza linia błędu Playwrighta i błędy strony — zepsuty skrypt strony widać od razu w liście błędów przypadków.
-    throw new Error(String(e && e.message).split('\n')[0] + (bledy.length ? ' — błędy strony: ' + bledy.join(' | ') : ''));
+    // Etap, błąd w jednej linii (z tym, na co Playwright czekał) i błędy strony — zepsuty skrypt strony widać od razu
+    // w liście błędów przypadków.
+    throw new Error('[' + stan.etap + '] ' + jednaLinia(e) + (bledy.length ? ' — błędy strony: ' + bledy.map(plasko).join(' | ') : ''),
+      { cause: e });
   }
   const znane = new Set(p.punkty.map((x) => String(x.id)));
   for (const k of p.kroki) for (const x of k.ustaw || []) znane.add(String(x.id));
@@ -939,6 +1012,7 @@ export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, prz
       const t0 = Date.now();
       const context = await nowyKontekst(browser);
       const bledyStrony = [];
+      const stan = { etap: 'kontekst' };
       let zegar = null;
       try {
         if (przygotuj) await przygotuj(context, p);
@@ -946,14 +1020,16 @@ export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, prz
         page.on('pageerror', (e) => bledyStrony.push(String(e && e.message)));
         // Limit całego przypadku — także na page.evaluate (bez własnego limitu); po nim kontekst się zamyka.
         const limit = new Promise((_, odrzuc) => {
-          zegar = setTimeout(() => odrzuc(new Error('przekroczony limit ' + LIMIT_PRZYPADKU / 60_000 + ' min na przypadek'
-            + (bledyStrony.length ? ' — błędy strony: ' + bledyStrony.join(' | ') : ''))), LIMIT_PRZYPADKU);
+          zegar = setTimeout(() => odrzuc(new Error('[' + stan.etap + '] przekroczony limit ' + LIMIT_PRZYPADKU / 60_000
+            + ' min na przypadek' + (bledyStrony.length ? ' — błędy strony: ' + bledyStrony.map(plasko).join(' | ') : ''))),
+          LIMIT_PRZYPADKU);
         });
-        wyniki.set(p.id, await Promise.race([wykonaj(page, p), limit]));
+        wyniki.set(p.id, await Promise.race([wykonaj(page, p, stan), limit]));
       } catch (e) {
         // Błąd przypadku nie przerywa od razu pozostałych — lista błędów na końcu; po PRZERWIJ_PO błędach siatka kończy
         // się (zepsuta strona dałaby ten sam błąd w każdym przypadku).
-        bledy.push(p.id + ': ' + String(e && e.message).split('\n')[0]);
+        // Etap 'kontekst' zostaje tylko przy błędzie przygotuj() albo newPage(): wykonaj ustawia własny etap od razu.
+        bledy.push(p.id + ': ' + (stan.etap === 'kontekst' ? '[kontekst] ' : '') + jednaLinia(e));
         if (bledy.length >= PRZERWIJ_PO) { koniec = true; przerwano = true; }
       } finally {
         clearTimeout(zegar);

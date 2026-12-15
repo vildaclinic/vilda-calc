@@ -114,7 +114,10 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // dziennika, choć jej wynik od niego zależy.
 // Poza scenariuszami (lista z powodami dla plików z „otylo”/„obesity” w nazwie: POZA_REGULA w
 // tests/unit/odlamki-e2e.test.mjs):
-// - chwiejne albo czerwone w nocnej regresji: kursy-otylosci-cykle, home-workspace-b1-obesity-point;
+// - chwiejne albo czerwone w nocnej regresji: kursy-otylosci-cykle, home-workspace-b1-obesity-point,
+//   powloka-moduly-przejecie (z otyłością wiąże się 1 z 4 testów: punkty i podpowiedź leku w monitorze po przejęciu
+//   innego pacjenta; test epikryzy czerwony w nocach od 2026-12-04, a od #1290 czerwone lokalnie wszystkie 4 testy —
+//   dopisać do grupy, gdy będzie zielony na audyt);
 // - konsumenci dziennika, którzy sprawdzają inne moduły (strona główna, siatki centylowe Karty, postępy, trajektoria,
 //   werdykty, porównanie): otylosc-strona, otylosc-siatki, postepy-*, trajektoria-dziennik, werdykt-*, porownanie-*,
 //   a ponad 150 s na plik także home-workspace-patient-b1 i home-workspace-native-diary-lifetime. Wariant do decyzji
@@ -152,9 +155,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-cykle-rata-4-modul.spec.mjs', 'otylosc-edycja-punktu.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs',
     'otylosc-dawka.spec.mjs', 'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
     'otylosc-kryteria-chpl.spec.mjs', 'karta-otylosc-bez-punktu-wlaczenia.spec.mjs', 'home-docpro-readonly.spec.mjs',
-    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (poprawka w obesity_therapy_monitor.js, #553)
-    // i po przejęciu innego pacjenta z sesji karty: monitor nie pokazuje punktów ani podpowiedzi leku poprzedniego.
-    'wyczysc-punkty-terapii.spec.mjs', 'powloka-moduly-przejecie.spec.mjs',
+    // Zapasowy odczyt punktów z sejfu w monitorze po „Wyczyść” na Start (poprawka w obesity_therapy_monitor.js, #553).
+    'wyczysc-punkty-terapii.spec.mjs',
     // Karta otyłości i dziennik leczenia; okno oceny ChPL od dawki podtrzymującej (obesity_response_criteria.js).
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',

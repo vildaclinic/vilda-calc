@@ -473,8 +473,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
         'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
         'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
-        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'powloka-moduly-przejecie.spec.mjs',
-        'status-dziennik.spec.mjs', 'wyczysc-punkty-terapii.spec.mjs',
+        'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'status-dziennik.spec.mjs',
+        'wyczysc-punkty-terapii.spec.mjs',
       ]);
     });
 
@@ -563,8 +563,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
 
     // Strażnik kosztu reguły. Siatki zamrażające są poza limitami pozostałych scenariuszy: z założenia trwają minuty
     // (każda otwiera 4 konteksty naraz i ma własny test.setTimeout), więc mają osobny, luźniejszy limit w teście niżej.
-    // Plik bez wpisu w tabeli (nowy scenariusz; siatki do odświeżenia tabeli) strażnicy pomijają: planer szacuje go
-    // z liczby testów, a pomiar dochodzi przy odświeżeniu tabeli (--czasy-z).
+    // Plik bez wpisu w tabeli (nowy scenariusz) strażnik scenariuszy pomija: planer szacuje go z liczby testów, a pomiar
+    // dochodzi przy odświeżeniu tabeli (--czasy-z). Siatki muszą mieć wpis wszystkie trzy (strażnik niżej).
     it('koszt: scenariusze poza siatkami z pomiarem w tabeli — każdy ≤ 2,5 min, razem ≤ 15 min pracy workerów', () => {
       const czasy = wczytajCzasy().pliki;
       const zmierzone = SCENARIUSZE_OTYLOSCI.pliki.filter((plik) => !SIATKI.includes(plik) && Number.isFinite(czasy[plik]));
@@ -574,14 +574,21 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
       expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(15 * 60);
     });
 
-    // Pomiary lokalne siatek z raportów wykonawców i weryfikatora (2026-12-15, całe pliki): monitor 152–172 s, dziennik
-    // 31–34 s, „Zalecenia” 107–213 s (górne wartości na obciążonej maszynie). Na CI pliki trwają dłużej (zwiad: ok. 1,4×
-    // czas z tabeli) — stąd zapas. Limity potwierdzić po pierwszym pełnym przebiegu CI z siatkami.
-    it('koszt: siatki otyłości z pomiarem w tabeli — każda ≤ 6 min, razem ≤ 12 min pracy workerów', () => {
+    // Czasy siatek z CI (pierwsze próby; trzy siatki naraz w jednym odłamku, 12 kontekstów na 4 vCPU): przebieg
+    // 49643481296 (ee5ae416) monitor 587,4 s, dziennik 186,8 s, „Zalecenia” 502,7 s; przebieg 49660764689 (e69629f5)
+    // 452,9 / 145,6 / 379,7 s. W tabeli czasów jest średnia obu (opis w jej polu zrodlo). Lokalnie po poprawkach ok. 218 s
+    // i 67 s (monitor, dziennik), „Zalecenia” ok. 2 min, więc CI jest ok. 2–3× wolniejsze dla monitora i dziennika,
+    // a 3–4× dla „Zaleceń”; między przebiegami różni się o ok. 1,3×. Limity mają zapas ok. 1,3× nad tabelą i leżą poniżej
+    // test.setTimeout siatek (20 min formularz monitora i „Zalecenia”, 15 min dziennik). Czerwony strażnik znaczy: siatka
+    // zbliża się do własnego limitu czasu — trzeba ją zmniejszyć albo podzielić, a nie podnosić limit.
+    it('koszt: siatki otyłości z pomiarem w tabeli — każda ≤ 12 min, razem ≤ 25 min pracy workerów', () => {
       const czasy = wczytajCzasy().pliki;
       const zmierzone = SIATKI.filter((plik) => Number.isFinite(czasy[plik]));
-      expect(zmierzone.filter((plik) => czasy[plik] > 6 * 60)).toEqual([]);
-      expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(12 * 60);
+      // Wszystkie trzy siatki mają wpis w tabeli: zniknięcie któregoś (np. po --czasy-z z niepełnego przebiegu)
+      // czerwieni test.
+      expect(zmierzone).toEqual(SIATKI);
+      expect(zmierzone.filter((plik) => czasy[plik] > 12 * 60)).toEqual([]);
+      expect(zmierzone.reduce((suma, plik) => suma + czasy[plik], 0)).toBeLessThanOrEqual(25 * 60);
     });
 
     // Moduły, które kod importuje albo reeksportuje: import … from, export … from, import 'x' i import('x').

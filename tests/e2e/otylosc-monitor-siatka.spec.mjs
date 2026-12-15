@@ -33,10 +33,11 @@ const OPIS = 'Siatka monitora leczenia otyłości (obesity_therapy_monitor.js), 
 const MONITOR = 'obesity_therapy_monitor.js';
 
 test.use({ serviceWorkers: 'block' });
-// Siatka trwa lokalnie ok. 3,5 min (do ok. 4 min na obciążonej maszynie z 4 rdzeniami); zawieszony krok albo przypadek
-// kończy się wcześniej błędem z id przypadku (limity w pomocniku), a dwie próby (retries na CI) mieszczą się w limicie
-// joba odłamka E2E.
-test.setTimeout(15 * 60_000);
+// Siatka trwa lokalnie ok. 3,5 min (do ok. 4 min na obciążonej maszynie z 4 rdzeniami), a na CI test główny ok. 7,3–9,4
+// min (plik 7,5–9,8 min; przebiegi 49660764689 i 49643481296, trzy siatki w jednym odłamku z 4 workerami). Limit 20 min
+// daje ok. 2× zapasu; zawieszony krok albo przypadek kończy się wcześniej błędem z id przypadku (limity w pomocniku),
+// a dwie próby (retries na CI) mieszczą się w limicie zadania odłamka E2E (60 min).
+test.setTimeout(20 * 60_000);
 
 const bledyStron = (wyniki) => Object.entries(wyniki).filter(([, w]) => w.bledyStrony.length).map(([id, w]) => [id, w.bledyStrony]);
 

@@ -37,10 +37,11 @@ const ZAPISZ = process.env.OTYLOSC_ZALECENIA_ZAPISZ === '1';
 
 // Limity kroków (15 s) i nawigacji (30 s): krok, który nie może się wykonać, kończy przypadek czytelnym błędem, zamiast
 // czekać do limitu testu. Pomocnik ustawia te same limity w kontekstach, które tworzy sam (nowyKontekst, ustawLimity).
-// Limit testu 15 min (pełny plik trwa lokalnie ok. 2 min): dwie próby testu (CI ma jedno ponowienie) zajmą najwyżej
-// 30 min, mniej niż limit zadania odłamka E2E (60 min).
+// Limit testu 20 min: pełny plik trwa lokalnie ok. 2 min, a na CI test 1 ok. 5,4–7,2 min (plik 6,3–8,4 min; przebiegi
+// 49660764689 i 49643481296, trzy siatki w jednym odłamku z 4 workerami). Dwie próby testu (CI ma jedno ponowienie)
+// zajmą najwyżej 40 min, mniej niż limit zadania odłamka E2E (60 min).
 test.use({ serviceWorkers: 'block', actionTimeout: LIMIT_KROKU, navigationTimeout: LIMIT_NAWIGACJI });
-test.setTimeout(15 * 60_000);
+test.setTimeout(20 * 60_000);
 
 test('siatka „Zaleceń” daje wynik ze wzorca (wiek × masa × wzrost × preparat × odpowiedź w oknie poza ChPL; sekwencje)', async ({ browser }) => {
   const bledy = [];

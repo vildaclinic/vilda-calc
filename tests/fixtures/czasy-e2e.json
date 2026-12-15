@@ -1,6 +1,6 @@
 {
   "opis": "Sekundy na plik (pierwsza próba każdego testu) z playwright.config.mjs. Odświeżenie: node tests/scripts/odlamki-e2e.mjs --pomoc.",
-  "zrodlo": "24 raport(y) JSON pełnego przebiegu, Playwright 1.61.1, 2026-11-29. 6c074aa685f6d6e89da6abd77288e5c6c3953f34 https://github.com/vildaclinic/vilda-calc/actions/runs/46217832781",
+  "zrodlo": "24 raport(y) JSON pełnego przebiegu, Playwright 1.61.1, 2026-11-29. 6c074aa685f6d6e89da6abd77288e5c6c3953f34 https://github.com/vildaclinic/vilda-calc/actions/runs/46217832781 Wyjątek: trzy siatki otyłości (otylosc-monitor-siatka, otylosc-monitor-dziennik-siatka, otylosc-zalecenia-siatka) wpisane ręcznie (2026-12-15) jako średnia pierwszych prób z dwóch przebiegów CI PR #1295, w których wszystkie trzy szły w jednym odłamku (pomiar pesymistyczny): https://github.com/vildaclinic/vilda-calc/actions/runs/49643481296 (commit ee5ae416: 587,4 / 186,8 / 502,7 s) i https://github.com/vildaclinic/vilda-calc/actions/runs/49660764689 (commit e69629f5: 452,9 / 145,6 / 379,7 s). Następne --czasy-z z pełnego przebiegu zastąpi je pomiarem.",
   "pliki": {
     "application.spec.mjs": 9.1,
     "arkusz-przypomnien-pisanie-mobile.spec.mjs": 34.7,
@@ -513,12 +513,15 @@
     "otylosc-dziennik-monitor.spec.mjs": 26.5,
     "otylosc-edycja-punktu.spec.mjs": 17.1,
     "otylosc-kryteria-chpl.spec.mjs": 8.2,
+    "otylosc-monitor-dziennik-siatka.spec.mjs": 166.2,
+    "otylosc-monitor-siatka.spec.mjs": 520.2,
     "otylosc-siatki.spec.mjs": 41,
     "otylosc-skok-docpro.spec.mjs": 58.3,
     "otylosc-skok-lifetime.spec.mjs": 42,
     "otylosc-strona.spec.mjs": 135.4,
     "otylosc-wzrost-etap-1-mobile.spec.mjs": 6.6,
     "otylosc-wzrost-etap-1.spec.mjs": 48.4,
+    "otylosc-zalecenia-siatka.spec.mjs": 441.2,
     "p-dieta-stab-rata3.spec.mjs": 14.1,
     "pal-jedna-tabela.spec.mjs": 24.4,
     "pal-zapis.spec.mjs": 38.3,

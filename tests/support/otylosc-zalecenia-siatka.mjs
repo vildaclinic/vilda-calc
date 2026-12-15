@@ -210,20 +210,48 @@ export async function nowyKontekst(browser) {
   return context;
 }
 
+// Błędy funkcji startowych z window.vildaOnReady (vilda_init.js): VildaInit je łapie i zapisuje (getErrors), więc nie
+// przychodzą jako pageerror. page.evaluate nie ma własnego limitu, a strona z zablokowanym wątkiem (np. pętla przy
+// starcie) nigdy nie odpowie — odczyt ma limit LIMIT_KROKU i wtedy oddaje opis braku odpowiedzi.
+async function bledyInicjalizacji(page) {
+  let zegar = null;
+  const brak = new Promise((gotowe) => {
+    zegar = setTimeout(() => gotowe(['(strona nie odpowiada od ' + LIMIT_KROKU / 1000
+      + ' s — brak odczytu VildaInit.getErrors)']), LIMIT_KROKU);
+  });
+  const odczyt = page.evaluate(() => (window.VildaInit && typeof window.VildaInit.getErrors === 'function'
+    ? window.VildaInit.getErrors().map((b) => b.name + ': ' + (b.error && b.error.message)) : [])).catch(() => []);
+  try {
+    return await Promise.race([odczyt, brak]);
+  } finally {
+    clearTimeout(zegar);
+  }
+}
+
 // Otwarcie strony z czekaniem na gotowość zakładki. Gdy strona nie dojdzie do gotowości (np. wyjątek przy starcie
-// obesity_therapy.js), wyjątek po LIMIT_KROKU niesie błędy strony z otwarcia.
+// obesity_therapy.js), wyjątek po LIMIT_KROKU niesie błędy strony i błędy inicjalizacji modułów z otwarcia; błąd
+// inicjalizacji przy gotowej stronie też kończy przypadek.
+// Na stronie minimalnej VildaInit ma jedną rejestrację (obesity-therapy:init). Na pełnym docpro.html (test „próbka
+// równoważności”) getErrors() obejmuje funkcje startowe wszystkich modułów strony (kilkadziesiąt rejestracji z ponad
+// 20 plików, m.in. app.js przez vildaAppOnReady i custom-fixes.js), więc — jak pageerror — test czerwieni błąd startu
+// każdego z nich. Reguła SIATKA_ZALECEN_OTYLOSCI takich zmian nie wybiera; wykrywa je nocna regresja albo pelny_e2e.
 export async function otworzStrone(page, adres = ADRES) {
   const bledyStartu = [];
   const naBlad = (blad) => bledyStartu.push(String(blad && blad.message || blad));
   page.on('pageerror', naBlad);
+  let init = null;
   try {
     await page.clock.setFixedTime(new Date(DZIS));
     await page.goto(adres, { waitUntil: 'load' });
     await page.waitForFunction(() => document.readyState === 'complete'
       && Boolean(window.ObesityResponseCriteria && window.VildaSchowek && window.VildaHtml)
       && document.querySelectorAll('#obesitySubstance option').length > 1, null, { timeout: LIMIT_KROKU });
+    init = await bledyInicjalizacji(page);
+    if (init.length) throw new Error('błędy inicjalizacji modułów: ' + init.join(' | '));
   } catch (e) {
-    throw bladPrzebiegu('otwarcie ' + adres, e, bledyStartu);
+    // Odczyt po gotowości jest już w komunikacie; bez gotowości czytamy błędy inicjalizacji teraz.
+    const dopisz = init !== null ? [] : await bledyInicjalizacji(page);
+    throw bladPrzebiegu('otwarcie ' + adres, e, [...bledyStartu, ...dopisz.map((b) => 'inicjalizacja ' + b)]);
   } finally {
     page.off('pageerror', naBlad);
   }
@@ -423,7 +451,8 @@ export async function wykonajWszystkie(browser, przypadki, { rownolegle = 4, prz
 // widoczność przycisku „Kopiuj”, dymek, lista preparatów) stoją w wierszu przypadku dosłownie. Trzy długie bloki,
 // wspólne dla wielu przypadków, stoją raz w słowniku pod kluczem „rodzaj-<8 znaków sha256 treści>”: lista substancji,
 // tekst zaleceń (lista w karcie, tekst do schowka i tekst skopiowany) oraz informacje o dawkowaniu, informacje
-// dodatkowe i źródła (null — sekcji lekarz nie zobaczy, zob. odczytajWStronie). Bez słownika plik miałby ok. 7 MB.
+// dodatkowe i źródła (null, gdy lekarz nie może ich zobaczyć ani otworzyć widocznym przyciskiem — zob.
+// odczytajWStronie). Bez słownika plik miałby ok. 7 MB.
 const BLOKI = {
   substancje: (w) => w.substancje,
   zalecenia: (w) => ({ zalecenia: w.zalecenia, doSchowka: w.doSchowka, skopiowano: w.skopiowano }),
