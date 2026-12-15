@@ -784,7 +784,8 @@ async function emptyMenuFixture(page, context, { rapid = false, warm = false } =
   if (rapid) {
     await useSavedFixturePlan(page, start);
     await expectStartTiles(start);
-    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveAttribute('data-clear-mode','recovery');
+    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toHaveAttribute('data-clear-mode','blocked');
+    await expect(page.locator('aside.sidebar-v2 [data-menu-clear]')).toBeDisabled();
     await openAnonymousForm(start);
   } else {
     expect(await start.evaluate(() => window.VildaProAccess.hasAccess())).toBe(false);
@@ -915,8 +916,7 @@ async function checkColdClear(page, context, testInfo, width, rapid) {
     await expect(clear).toBeDisabled();
     await expect(clear).toHaveAttribute('aria-disabled', 'true');
     await expect(clear).toHaveAttribute('data-menu-preparing', 'true');
-    // Exiting rapid intake returns to the empty Start tiles. Their recovery
-    // action keeps the same paint, but cannot run during the transition.
+    // Keep the departing rapid form's paint until DocPro becomes available.
     await expect(clear).toHaveAttribute('data-clear-mode', 'blocked');
     await expect(clear).toHaveAttribute('aria-busy', 'true');
     await expect(clear).toHaveAttribute('data-menu-was-enabled', 'true');

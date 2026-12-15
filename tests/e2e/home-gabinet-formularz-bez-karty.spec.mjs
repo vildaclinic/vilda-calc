@@ -220,9 +220,10 @@ test('reverse: a typed new patient stays "Nowy pacjent" and a JSON file is not a
   await startPane(page);
   menu = await visibleChromeMenu(page);
   await expect(menu.locator('[data-menu-save-status] [data-menu-save-label]')).toHaveText('Nowy pacjent');
-  await expect(menu.locator('[data-menu-clear]')).toBeEnabled();
+  await expect(menu.locator('[data-menu-clear]')).toBeDisabled();
   await expect(menu.locator('[data-menu-clear]')).toHaveText('Wyczyść');
-  await expect(menu.locator('[data-menu-clear]')).toHaveAttribute('data-clear-mode', 'recovery');
+  await expect(menu.locator('[data-menu-clear]')).toHaveAttribute('data-clear-mode', 'blocked');
+  await expect(page.locator('#vildaClearRecovery')).toBeHidden();
 
   // A JSON file exported on another device names that device's card. Importing
   // it is an independent form, never a form without a card, in either pane.

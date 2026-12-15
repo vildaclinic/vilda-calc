@@ -241,11 +241,14 @@ test('Baza and Notatnik protect the retained form while the patient overview and
   menu = await visibleChromeMenu(page);
   const clear = menu.locator('[data-menu-clear]');
   await expect(clear).toBeEnabled();
-  await expect(clear).toHaveAttribute('data-clear-mode', 'recovery');
+  await expect(clear).toHaveAttribute('data-clear-mode', 'card');
   await clear.click();
-  const recovery = page.getByRole('dialog', { name: 'Otworzyć czysty Start?' });
-  await expect(recovery).toBeVisible();
-  await recovery.getByRole('button', { name: 'Anuluj' }).click();
+  const close = owner.getByRole('dialog', { name: CLOSE_DIALOG });
+  await expect(close).toBeVisible();
+  await expect(page.locator('#vildaClearRecovery')).toBeHidden();
+  await close.getByRole('button', { name: 'Anuluj' }).click();
+  await expect(card).toBeVisible();
+  expect(await owner.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(stored.patientId);
   await expect(owner.locator('#height')).toHaveValue('150');
   await expectStoredIntact(owner, stored);
 });

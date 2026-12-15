@@ -132,7 +132,7 @@
   <script src="lucide.min.js?v=1" defer></script>
 
   <link href="inline_steroidy_00.css?v=1" rel="stylesheet">
-<script src="vilda_chrome.js?v=417"></script>
+<script src="vilda_chrome.js?v=418"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -2027,6 +2027,15 @@
         const form = document.getElementById('calcForm');
         if (!form || !window.__vildaBindSteroidPatient) return;
         refresh = window.__vildaBindSteroidPatient(applyPatient);
+
+        // Reset only this calculator, including its pending autosave and chart.
+        // The global patient-clear event would also retire other tools' work.
+        window.vildaClearSteroidCalculation = function () {
+          if (window.frameElement?.hidden || sessionStorage.getItem('vildaCurrentPatientId')) return false;
+          const current = refresh();
+          applyPatient(null, current, true);
+          return true;
+        };
 
         // Autosave przy każdej zmianie w formularzu
         form.addEventListener('input', scheduleSteroidSave);

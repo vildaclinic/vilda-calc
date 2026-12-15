@@ -429,6 +429,187 @@ describe('VildaLabPinResult.pinned i odczyt karty po załadowaniu strony', () =>
   });
 });
 
+describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu z menu', () => {
+  function lab(wartosc = '', notes = []) {
+    vi.useFakeTimers();
+    vi.setSystemTime(new Date(2026, 5, 17, 10));
+    const vault = sejf(notes);
+    vault.getPatient = async () => ({ id: PID });
+    vault.savePatientNote = vi.fn(async (note) => {
+      const id = 'wynik-' + notes.length;
+      notes.push({ ...note, id });
+      vault.onPatientNoteChanged.mock.calls.forEach(([notify]) => notify({ action: 'save', id, patientId: PID }));
+    });
+    const { win, doc } = strona({ vault, formularz: { wartosc } });
+    const el = (id) => doc.getElementById(id);
+    win.setTimeout = setTimeout;
+    win.clearTimeout = clearTimeout;
+    win.VildaSession.isLoggedIn = () => true;
+    win.VildaLabConverterRuntime = {
+      getPackagePatient: () => ({ patient: { sex: 'F', age: 9 } }),
+      ownAssessmentKind: () => '',
+      captureMeasurement: (pid) => pid === PID && (() => true),
+    };
+    // Lekka atrapa DOM nie ma właściwości pól HTML ani parsera okna „Przypnij”.
+    const create = doc.createElement;
+    doc.createElement = (tag) => {
+      const node = Object.assign(create(tag), { value: '', style: {} });
+      if (tag === 'select') node.options = node.children;
+      if (tag === 'div') Object.defineProperty(node, 'innerHTML', { set(html) {
+        for (const [, id] of html.matchAll(/id="(labPin\w+)"/g)) node.appendChild(doc.createElement('input')).id = id;
+      } });
+      return node;
+    };
+    doc.createTextNode = (textContent) => Object.assign(create('span'), { textContent });
+    doc.querySelector = (selector) => doc.body.querySelector(selector);
+    doc.body.appendChild(create('div')).className = 'lab-grid';
+    for (const id of ['labPackageCard', 'labModeSingle', 'labModePackage']) doc.body.appendChild(create('div')).id = id;
+    doc.readyState = 'loading';
+    loadBrowserScript('vilda_lab_range_snapshot.js', win);
+    loadBrowserScript('vilda_lab_packages.js', win);
+    const { read } = win.VildaLabClearState;
+    expect(read()).toBe('busy');
+    doc.readyState = 'complete';
+    doc.dispatchEvent({ type: 'DOMContentLoaded' });
+    function wpisz(id, value) {
+      el(id).value = value;
+      el(id).dispatch('input');
+    }
+    return { win, vault, el, read, wpisz };
+  }
+
+  it('chroni aktualny wpis przed odświeżeniem przycisku i po unieważnieniu odczytu karty', async () => {
+    const notes = [notatka('pp-1')];
+    const { win, vault, read, wpisz, el } = lab('0,38', notes);
+    expect(read()).toBe('pending');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(read()).toBe('ready');
+    el('labUnit').value = MI;
+    expect(read()).toBe('pending');
+    el('labUnit').value = 'mIU/L';
+    wpisz('labValue', '0,5');
+    expect(win.VildaLabPinResult.pinned()?.raw).toBe('0,38');
+    expect(read()).toBe('pending');
+    wpisz('labValue', '0,38');
+    expect(read()).toBe('ready');
+    expect(vault.listPatientNotesForPatient).toHaveBeenCalledTimes(1);
+    notes.pop();
+    vault.onPatientNoteChanged.mock.calls[0][0]({ action: 'delete', id: 'pp-1' });
+    expect(read()).toBe('pending');
+    await vi.advanceTimersByTimeAsync(400);
+    expect(read()).toBe('pending');
+  });
+
+  it('sprawdza ukryte pola, ręczną normę, komentarz oraz gotowość obu modułów', async () => {
+    const { win, read, wpisz, el } = lab('', [notatka('stara', { norm: '0,27–4,2 mIU/L' })]);
+    expect(read()).toBe('ready');
+    el('labModePackage').click();
+    await vi.advanceTimersByTimeAsync(1);
+    expect(el('labPkgNormLow-tsh').value).toBe('0,27');
+    expect(read()).toBe('ready');
+    wpisz('labPkgNormLow-tsh', '0,3');
+    expect(read()).toBe('pending');
+    wpisz('labPkgNormLow-tsh', '');
+    wpisz('labPkgNormHigh-tsh', '');
+    expect(read()).toBe('ready');
+    wpisz('labPkgComment', 'komentarz');
+    expect(read()).toBe('pending');
+    wpisz('labPkgComment', '');
+    wpisz('labPkgValue-ft4', 'x');
+    el('labModeSingle').click();
+    expect(read()).toBe('pending');
+    wpisz('labPkgValue-ft4', '');
+    expect(read()).toBe('ready');
+    wpisz('labValue', 'x');
+    el('labModePackage').click();
+    expect(read()).toBe('pending');
+    wpisz('labValue', '');
+    expect(read()).toBe('ready');
+    el('labPkgNew').click();
+    expect(read()).toBe('busy');
+    el('labPkgCreatorCancel').click();
+    expect(read()).toBe('ready');
+    win.VildaLabPinResult.readClearState = () => { throw new Error('awaria'); };
+    expect(read()).toBe('busy');
+    delete win.VildaLabPinResult;
+    expect(read()).toBe('busy');
+  });
+
+  it.each([true, false])('pilnuje zapisu pakietu Tarczyca i ewentualnego błędu drugiego wiersza (%s)', async (blad) => {
+    const { vault, read, wpisz, el } = lab();
+    el('labModePackage').click();
+    wpisz('labPkgValue-tsh', '0,38');
+    wpisz('labPkgValue-ft4', '15');
+    wpisz('labPkgValue-ft3', '4');
+    expect(read()).toBe('pending');
+    const { promise, resolve } = Promise.withResolvers();
+    vault.savePatientNote.mockImplementationOnce(() => promise);
+    if (blad) vault.savePatientNote.mockRejectedValueOnce(new Error('przerwano zapis'));
+    el('labPkgSave').click();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(read()).toBe('busy');
+    resolve();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(vault.savePatientNote).toHaveBeenCalledTimes(blad ? 2 : 3);
+    expect(el('labPkgValue-tsh').value).toBe('');
+    expect(el('labPkgValue-ft4').value).toBe(blad ? '15' : '');
+    expect(el('labPkgValue-ft3').value).toBe(blad ? '4' : '');
+    expect(read()).toBe(blad ? 'pending' : 'ready');
+  });
+
+  it('czeka także na zamknięcie oczekującego badania po zapisaniu wyniku z wcześniejszą datą', async () => {
+    const { win, el, read } = lab('0,38');
+    const { promise, resolve } = Promise.withResolvers();
+    win.VildaLabPendingResult = { choice: () => ({}), commit: vi.fn(() => promise) };
+    await vi.advanceTimersByTimeAsync(400);
+    el('labPinResultBtn').click();
+    el('labPinDate').value = WCZESNIEJ;
+    el('labPinSave').click();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(el('labPinOverlay')).toBeNull();
+    expect(win.VildaLabPendingResult.commit).toHaveBeenCalledOnce();
+    expect(win.VildaLabPinResult.pinned()?.dateISO).toBe(WCZESNIEJ);
+    expect(read()).toBe('busy');
+    resolve();
+    await vi.advanceTimersByTimeAsync(0);
+    expect(read()).toBe('ready');
+  });
+
+  it('po nieudanym przypięciu nadal chroni wpis do czasu jego usunięcia', async () => {
+    const { vault, el, read, wpisz } = lab('0,38');
+    await vi.advanceTimersByTimeAsync(400);
+    vault.savePatientNote.mockRejectedValueOnce(new Error('nieudany zapis'));
+    el('labPinResultBtn').click();
+    el('labPinSave').click();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(el('labPinErr').textContent).toContain('nieudany zapis');
+    expect(read()).toBe('busy');
+    el('labPinCancel').click();
+    expect(read()).toBe('pending');
+    wpisz('labValue', '');
+    expect(read()).toBe('ready');
+  });
+
+  it('zamknięcie okna w trakcie zapisu wciąż blokuje czyszczenie, aż karta potwierdzi wynik', async () => {
+    const { vault, el, read } = lab('0,38');
+    await vi.advanceTimersByTimeAsync(400);
+    el('labPinResultBtn').click();
+    expect(read()).toBe('busy');
+    const { promise, resolve } = Promise.withResolvers();
+    const save = vault.savePatientNote.getMockImplementation();
+    vault.savePatientNote.mockImplementationOnce((note) => promise.then(() => save(note)));
+    el('labPinSave').click();
+    await vi.advanceTimersByTimeAsync(100);
+    expect(vault.savePatientNote).toHaveBeenCalledOnce();
+    el('labPinCancel').click();
+    expect(el('labPinOverlay')).toBeNull();
+    expect(read()).toBe('busy');
+    resolve();
+    await vi.advanceTimersByTimeAsync(400);
+    expect(read()).toBe('ready');
+  });
+});
+
 describe('lab_pin_result.js: wywołania reguły w minifikowanej części (kontrakt źródła)', () => {
   const pin = readFileSync(new URL('../../lab_pin_result.js', import.meta.url), 'utf8');
   const ile = (fragment) => pin.split(fragment).length - 1;

@@ -69,17 +69,30 @@
     return owns(target) && (view === 'analysis' || view === 'overview') ? 'patient' : 'preparing';
   }
   function captureVisitReturn(options = {}) {
+    return captureReturn(options, false);
+  }
+  // A chart opened for reading can be shown again without starting an edit
+  // or loading another revision. It never grants the right to save a visit.
+  function captureCardReturn(options = {}) {
+    return captureReturn(options, true);
+  }
+  function captureReturn(options, browse) {
     const patientId = selected(), encounter = w.VildaHomeEncounter;
-    if (!owns(patientId) || !encounter?.canSave(patientId) || isRapidIntake()) return null;
+    function available() {
+      return owns(patientId) && !!encounter && (browse ?
+        encounter.state(patientId).mode === 'browse' && !registration && !selecting && !isRapidIntake() &&
+          !w.VildaHomePatientNative?.hasOpenInlineEditor?.() : encounter.canSave(patientId));
+    }
+    if (!available() || isRapidIntake()) return null;
     if (!options.fromTool && getVisibleFormContext() !== 'separate') return null;
     const visit = encounter.state(patientId), vault = w.VildaVault, session = vault.captureSyncOperationSession();
-    if (!visit.visitId || visit.busy) return null;
+    if ((!browse && !visit.visitId) || visit.busy) return null;
     const identity = w.VildaHomePatient?.getPatientPresentation?.(patientId);
     const name = identity?.displayName || [field('firstName'), field('lastName')].filter(Boolean).join(' ') || field('name');
     if (!name) return null;
     function isCurrent() {
       try {
-        if (vault !== w.VildaVault || !owns(patientId) || !encounter.canSave(patientId)) return false;
+        if (vault !== w.VildaVault || encounter !== w.VildaHomeEncounter || !available()) return false;
         vault.assertSyncOperationSession(session);
         const current = encounter.state(patientId);
         return !current.busy && current.visitId === visit.visitId && current.mode === visit.mode &&
@@ -90,6 +103,7 @@
     function open() {
       if (!isCurrent() || isRapidIntake() || (w.frameElement?.matches('iframe.app-pane') &&
           w.parent.VildaShell?.getCurrentRoute() !== 'start')) return false;
+      if (browse) return showOverview();
       if (registration) {
         if (!registration.dispose || registrationHost.querySelector('[inert], .gb-registration-primary:disabled')) return false;
         if (registration.initial !== registrationValues() &&
@@ -1602,7 +1616,7 @@
   w.addEventListener('pagehide', () => { dismissHistory(); clearRegistration(true); if (main) setScreen(null); sequence++; selecting = false; detach(true); if (picker) destroyPicker(); });
   w.VildaHomeGabinet = Object.freeze({
     isAvailable: () => Boolean(access()),
-    getVisibleFormContext, captureVisitReturn, getHeaderPatient,
+    getVisibleFormContext, captureVisitReturn, captureCardReturn, getHeaderPatient,
     isRapidIntake, hasRapidDraft, leaveRapidIntake, saveRapid, rapidDiagnosis, captureRapidClear, addRapidLabResults,
     capturePatientScreen, capturePatientClose, requestPatientClose, attachDirectoryReturn,
     openStandaloneVisitInDocpro, restoreDocproSource, takeDocproDeparture,

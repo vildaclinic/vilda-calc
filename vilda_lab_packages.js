@@ -972,6 +972,7 @@
       var grid = null, card = null, singleBtn = null, packageBtn = null;
       var parts = { inputs: {}, units: {}, errors: {}, cards: {}, normLow: {}, normHigh: {}, normUnit: {}, normErrors: {} };
       var timer = null;
+      var clearReady = false;
       var pane = w.__VILDA_HOME_GABINET_PREVIEW__ === true && w.frameElement?.matches('iframe.app-pane') ? w.frameElement : null;
       var visitWaitUntil = 0;
 
@@ -1664,6 +1665,24 @@
           return { analyteId: row.id, raw: parts.inputs[row.id].value, unit: parts.units[row.id].value,
             normLow: parts.normLow[row.id].value, normHigh: parts.normHigh[row.id].value };
         });
+      }
+      // Chronimy także ukrytą zakładkę. Po pełnym zapisie pola są puste,
+      // po częściowym zostają niezapisane wyniki. Podpowiedź normy nie jest wpisem.
+      function readLabClearState() {
+        try {
+          if (!clearReady || !runtimeReady() || !model() || !converter() || !snapshot() ||
+              state.busy || state.saving || state.view === 'creator') return 'busy';
+          var single = w.VildaLabPinResult?.readClearState?.();
+          if (single !== 'ready' && single !== 'pending') return 'busy';
+          if (!state.formBuilt) return single;
+          var draft = parts.comment.value.trim() || inputs().some(function (row) {
+            return row.raw.trim() || (!state.prefilled[row.analyteId] &&
+              (row.normLow.trim() || row.normHigh.trim()));
+          });
+          return draft ? 'pending' : single;
+        } catch (_) {
+          return 'busy';
+        }
       }
       function evaluate() {
         return model().evaluatePackage({
@@ -2937,8 +2956,10 @@
         applyDeepLink(w.location);
         // Jak wiersz przypięcia: druga próba po załadowaniu stosu konta przez most sesji.
         w.setTimeout(schedule, 1200);
+        clearReady = true;
       }
 
+      w.VildaLabClearState = Object.freeze({ read: readLabClearState });
       return { bind: bind, refresh: refresh, setMode: setMode, state: function () { return state; } };
     }
 

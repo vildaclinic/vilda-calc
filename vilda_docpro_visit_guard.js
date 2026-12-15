@@ -154,6 +154,7 @@
     // Invocation still validates the current native writer. Repainting every
     // field on each key/click is unnecessary when no native control changed.
     if (!dirty && paintedMode === next.mode && readOnly === next.readOnly) return;
+    const changed = paintedMode !== next.mode;
     readOnly = next.readOnly;
     applying = true;
     observer?.disconnect();
@@ -179,6 +180,9 @@
       paintedMode = next.mode;
       dirty = false;
     } finally { applying = false; observe(); }
+    // A preloaded DocPro can become the current writer without another input
+    // or restore event. Re-evaluate the native Save and Documents controls.
+    if (changed) d.dispatchEvent(new w.CustomEvent('vilda:form-action-overlay-changed'));
   }
   function schedule(records) {
     readNativeChanges(records);
