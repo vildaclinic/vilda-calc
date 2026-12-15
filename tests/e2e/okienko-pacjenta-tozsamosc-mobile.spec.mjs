@@ -59,7 +59,8 @@ for (const shell of [false, true]) {
 
     // The read finishes while the popover is open.
     await start.evaluate(() => window.__fictionalPatientRead.release());
-    await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni F\. · \d+ l\.$/u);
+    await expect(pill.locator('[data-header-patient-line]')).toHaveText(/^Antoni · \d+ l\.$/u);
+    await expect(pill.locator('[data-header-surname]')).toHaveText('Fikcyjny');
     await expect(pill.locator('[data-header-save-label]')).toHaveText('Tylko odczyt');
 
     const popover = page.getByRole('dialog', { name: 'Pacjent i wizyta', exact: true });

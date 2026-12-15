@@ -7,7 +7,15 @@ var Ch_saveDocument=null,Ch_saveChip=null,Ch_saveObserver=null,Ch_saveCleanup=[]
 var Ch_startupChecked=false,Ch_startupView=null;
 function Ch_searchIcon(size){size=size===18?18:20;return '<svg width="'+size+'" height="'+size+'" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 4.8 4.8"/></svg>'}
 function Ch_searchMarkup(){return '<div id="vildaHeaderSearch" class="chrome-header-search"><button type="button" id="vildaHeaderSearchBtn" class="chrome-header-search-btn" aria-label="Szukaj" aria-haspopup="dialog">'+Ch_searchIcon()+'</button></div>'}
-function Ch_saveMarkup(){return '<button type="button" id="vildaHeaderSaveStatus" class="chrome-header-save-status" data-header-save-status data-menu-save-status data-save-state="hidden" aria-haspopup="dialog" aria-expanded="false" aria-hidden="true" hidden><span class="chrome-menu-save-dot" data-header-save-icon aria-hidden="true"></span><span class="chrome-header-save-lines"><span class="chrome-header-patient-line" data-header-patient-line hidden></span><span class="chrome-header-birth" data-header-birth hidden></span><span data-menu-save-label data-header-save-label aria-live="polite"></span></span></button>'}
+function Ch_saveMarkup(){
+  return '<button type="button" id="vildaHeaderSaveStatus" class="chrome-header-save-status" data-header-save-status data-menu-save-status data-save-state="hidden" aria-haspopup="dialog" aria-expanded="false" aria-hidden="true" hidden>'+
+    '<span class="chrome-menu-save-dot" data-header-save-icon aria-hidden="true"></span>'+
+    '<span class="chrome-header-save-lines">'+
+      '<span class="chrome-header-name"><span class="chrome-header-patient-line" data-header-patient-line hidden></span><span data-header-surname hidden></span></span>'+
+      '<span class="chrome-header-meta"><span class="chrome-header-birth" data-header-birth hidden><span class="chrome-header-prefix">ur. </span><span data-header-date></span></span>'+
+      '<span data-menu-save-label data-header-save-label aria-live="polite"></span><span data-header-brief aria-hidden="true"></span></span>'+
+    '</span></button>';
+}
 function Ch_attr(node,name,value){if(node&&node.getAttribute(name)!==String(value))node.setAttribute(name,String(value))}
 function Ch_sameOwner(left,right){return !!(left&&right&&left.vault===right.vault&&left.userId===right.userId)}
 function Ch_resetSearch(){
@@ -356,10 +364,53 @@ function Ch_pillLines(value,state,label){
   else if(value.parked){line=visit+" \u00B7 w tle";kind="parked"}
   else if(state==="draft"||value.draft)line="Szkic wizyty"+(day?" "+day:"");
   else line=visit+" \u00B7 zapisano";
-  var patient=Ch_patientShortName(value)+(value.ageShort?" \u00B7 "+value.ageShort:"");
+  var first=String(value.firstName||"").trim(),last=String(value.lastName||"").trim();
+  var patient=(first||last||Ch_patientShortName(value))+(value.ageShort?" \u00B7 "+value.ageShort:"");
   var birthday=Ch_fullDate(value.dobISO),birth=birthday?"ur. "+birthday:"";
-  var full=[value.displayName||Ch_patientShortName(value),birth,value.ageLabel].filter(Boolean).join(", ");
-  return {patient:patient,birth:birth,state:line,kind:kind,aria:full+(/\.$/.test(full)?" ":". ")+line+". Poka\u017C szczeg\u00F3\u0142y"};
+  var full=[value.displayName||[first,last].filter(Boolean).join(" ")||Ch_patientShortName(value),birth,value.ageLabel].filter(Boolean).join(", ");
+  var brief=state==="dirty"?"Do zapisu":state==="saving"?"Trwa zapis":state==="error"?"B\u0142\u0105d zapisu":
+    !open?line:value.parked?"W tle":state==="draft"||value.draft?"Szkic":"Zapisano";
+  return {patient:patient,first:first,surname:first?last:"",age:value.ageShort||"",birth:birthday,state:line,brief:brief,kind:kind,
+    aria:full+(/\.$/.test(full)?" ":". ")+line+". Poka\u017C szczeg\u00F3\u0142y"};
+}
+function Ch_paintHeaderIdentity(button,lines){
+  function paint(selector,text){
+    var node=button.querySelector(selector);
+    if(node&&node.textContent!==text)node.textContent=text;
+    if(node&&node.hidden!==!text)node.hidden=!text;
+    return node;
+  }
+  var patient=paint("[data-header-patient-line]",lines?lines.patient:"");
+  var family=lines?lines.surname:"",surname=paint("[data-header-surname]",family);
+  paint("[data-header-brief]",lines?lines.brief:"");
+  var date=paint("[data-header-date]",lines?lines.birth:"");
+  if(date&&date.parentElement.hidden!==date.hidden)date.parentElement.hidden=date.hidden;
+  if(!patient||!surname)return;
+  var name=patient.parentElement;
+  Ch_attr(name,"data-initial",lines&&lines.first?lines.first.charAt(0)+".":"");
+  var age=lines&&lines.age?" \u00B7 "+lines.age:"";
+  Ch_attr(name,"data-age",age);
+  if(date)Ch_attr(date.parentElement,"data-age",family?age:"");
+  // Only a two-part surname needs a second layout. The full line keeps its
+  // width even when visually collapsed, so resizing cannot flip the layout.
+  var parts=family.split("-");
+  if(parts.length===2&&parts[0]&&parts[1]&&r.ResizeObserver){
+    var changed=name.getAttribute("data-lower")!==parts[1]||name.getAttribute("data-upper")!==lines.first+" "+parts[0]+"-";
+    Ch_attr(name,"data-upper",lines.first+" "+parts[0]+"-");
+    Ch_attr(name,"data-lower",parts[1]);
+    if(!name.__surnameObserver){
+      name.__surnameObserver=new r.ResizeObserver(function(){
+        name.toggleAttribute("data-wrap",surname.clientWidth>0&&surname.scrollWidth>surname.clientWidth);
+      });
+    }
+    if(changed){
+      name.__surnameObserver.disconnect();
+      name.__surnameObserver.observe(surname);
+    }
+  }else if(name.__surnameObserver){
+    name.__surnameObserver.disconnect();name.__surnameObserver=null;
+    name.removeAttribute("data-wrap");name.removeAttribute("data-upper");name.removeAttribute("data-lower");
+  }
 }
 function Ch_refreshSaveState(){
   var context=Ch_saveContext(),source=Ch_saveSource(context),previous=Ch_saveDocument,state="hidden",title="";
@@ -390,14 +441,11 @@ function Ch_refreshSaveState(){
     var lines=header&&pill;
     if(lines)text=lines.state;
     if(label&&label.textContent!==text)label.textContent=text;
-    var patientLine=header&&button.querySelector("[data-header-patient-line]");
-    if(patientLine){var patientText=lines?lines.patient:"";if(patientLine.textContent!==patientText)patientLine.textContent=patientText;patientLine.hidden=!lines}
-    var birth=header&&button.querySelector("[data-header-birth]");
-    if(birth){var date=lines?lines.birth:"";if(birth.textContent!==date)birth.textContent=date;birth.hidden=!date}
     var caption=!presentation?.loading&&source?.caption||"";
     var linkCaption=button.closest?.(".chrome-menu-actions")?.querySelector("[data-menu-visit-caption]");
     if(linkCaption){var line=(caption||"Karta pacjenta")+" \u2197";if(linkCaption.textContent!==line)linkCaption.textContent=line}
     if(header){
+      Ch_paintHeaderIdentity(button,lines);
       button.hidden=state==="hidden"&&!lines;Ch_attr(button,"aria-hidden",button.hidden);Ch_attr(button,"aria-label",lines?lines.aria:state==="unbound"&&title?title:caption?caption+". "+labels[state]:labels[state]);
       if(lines)Ch_attr(button,"data-header-patient","");else button.removeAttribute("data-header-patient");
       if(lines&&lines.kind)Ch_attr(button,"data-header-kind",lines.kind);else button.removeAttribute("data-header-kind");
@@ -1489,7 +1537,7 @@ function Ke(){return '<div class="sidebar-inner">'+Cm_menuActions(false)+'<div c
   return ['<div class="chrome-strip" data-vilda-chrome-strip>',
     '<button type="button" class="chrome-mobile-menu-btn" aria-label="Otw\u00f3rz menu" aria-haspopup="dialog" aria-expanded="false" data-vilda-chrome-menu-btn><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18M3 12h18M3 18h18"/></svg></button>',
     '<a href="index.html" class="chrome-brand"><img src="logo_vilda.webp" alt="" width="38" height="38" class="chrome-brand-logo"><span class="chrome-brand-text"><span class="chrome-brand-name">wagaiwzrost.pl</span><span class="chrome-brand-tagline">Vilda Clinic</span></span></a>',
-    Ch_saveMarkup(),'<button type="button" class="chrome-header-save" data-header-menu-save aria-disabled="true" aria-describedby="vildaHeaderSaveStatus"><span data-lucide="save" aria-hidden="true"></span><span>Zapisz zmiany</span></button>',
+    '<div class="chrome-header-record"><button type="button" class="chrome-header-save" data-header-menu-save aria-disabled="true" aria-describedby="vildaHeaderSaveStatus"><span data-lucide="save" aria-hidden="true"></span><span>Zapisz zmiany</span></button>',Ch_saveMarkup(),'</div>',
     '<div class="chrome-chips">',wt(),Ch_searchMarkup(),bt(),'</div></div>',
     // These IDs remain the state/command bridge for the existing auth, PRO and save modules.
     '<div class="chrome-legacy-state" hidden aria-hidden="true" inert>',

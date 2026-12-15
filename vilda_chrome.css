@@ -3393,8 +3393,12 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
 }
 @media(min-width:992px) {
   html:not(.vilda-phone) .vilda-header-menu .chrome-strip {
+    display: flex;
     padding-inline: var(--space-16px);
     gap: var(--space-12px)
+  }
+  html:not(.vilda-phone) .vilda-header-menu .chrome-header-record {
+    display: contents
   }
   html:not(.vilda-phone) .vilda-header-menu .chrome-chips {
     position: absolute;
@@ -3427,52 +3431,256 @@ html.vilda-phone body.vilda-header-menu .chrome-header-search {
 body.vilda-header-menu .chrome-menu-actions .chrome-menu-save-status[data-save-state] {
   background: transparent!important
 }
-/* The phone status and command use the existing header. In portrait reserve
-   the command row before the page mounts. The shell's safe-area inset and
-   standalone sticky offsets both use --chrome-strip-height. */
+/* Use the strip's normal height, including the compact landscape override.
+   The command keeps its dynamic accessible name and its original handler. */
 .vilda-header-menu .chrome-header-birth {
   font-size: 12px;
   line-height: 15px;
   font-weight: 400;
   color: #33555c
 }
-@media(max-width:991px) {
-  html:not(.vilda-phone-landscape):not(.vilda-embedded):not(.vilda-shell-embedded) {
-    --chrome-strip-height: 116px
-  }
-  html:not(.vilda-phone-landscape) .vilda-header-menu .chrome-strip {
-    padding-bottom: 52px
-  }
-  html:not(.vilda-phone-landscape) .vilda-header-menu .chrome-strip .chrome-header-save {
-    display: flex;
-    position: absolute;
-    inset-inline: var(--space-8px);
-    bottom: var(--space-8px);
-    height: 44px;
-    width: auto
-  }
-  html:not(.vilda-phone-landscape) .vilda-header-menu .chrome-header-save-status[data-header-patient] {
-    flex-basis: 236px;
-    height: 56px;
-    max-height: 56px
-  }
+.vilda-header-menu .chrome-strip .chrome-header-save {
+  width: 44px;
+  height: 44px;
+  padding: 0
 }
-@media(max-width:450px) {
-  /* Let the patient text use the empty slot until a sync warning arrives.
-     The menu, save button, search and reminders stay in the same position. */
+.vilda-header-menu .chrome-strip .chrome-header-save svg {
+  width: 21px;
+  height: 21px
+}
+.vilda-header-menu .chrome-header-save > span:last-child {
+  display: none
+}
+/* The group has no desktop box. On smaller screens the status and the
+   shortcut are sibling buttons, with separate focus and tap targets. */
+.vilda-header-menu .chrome-strip {
+  display: grid;
+  grid-template-columns: minmax(max-content,1fr) minmax(0,440px) minmax(max-content,1fr)
+}
+.chrome-header-record {
+  container: patient-record / inline-size;
+  display: flex;
+  min-width: 0;
+  align-items: center
+}
+.chrome-header-record [data-header-brief] {
+  display: none
+}
+@media(max-width:991px) {
   .vilda-header-menu .chrome-chips .chrome-sync-btn:not([data-header-sync-warning=true]) {
     display: none!important
   }
+  .vilda-header-menu .chrome-strip .chrome-header-save {
+    display: flex
+  }
+}
+@media(max-width:450px) {
+  .vilda-header-menu .chrome-strip {
+    padding-inline: var(--space-6px);
+    gap: 5px
+  }
+  .vilda-header-menu .chrome-chips {
+    gap: 5px
+  }
+}
+@media(max-width:380px) {
+  .vilda-header-menu .chrome-strip {
+    padding-inline: var(--space-4px)
+  }
+  .vilda-header-menu .chrome-strip,
+  .vilda-header-menu .chrome-chips {
+    gap: 2px
+  }
 }
 html.vilda-phone-landscape .vilda-header-menu .chrome-strip .chrome-header-save {
-  display: flex;
-  padding-inline: var(--space-10px)
+  display: flex
 }
-html.vilda-phone-landscape .vilda-header-menu .chrome-header-birth {
+.vilda-header-menu .chrome-strip .chrome-header-record .chrome-header-save {
+  z-index: var(--z-raised);
+  margin-inline: var(--space-4px);
+  transform: none!important
+}
+.vilda-header-menu .chrome-header-record:has([data-header-kind=read]) .chrome-header-save[aria-disabled=true] {
+  background: transparent!important;
+  border-color: transparent!important
+}
+.vilda-header-menu .chrome-header-record .chrome-header-save-status[data-header-patient] {
+  position: relative;
+  flex: 1 1 0;
+  max-width: none;
+  padding-inline: var(--space-8px) var(--space-6px);
+  height: min(56px, var(--chrome-strip-height));
+  max-height: 56px;
+  border-start-start-radius: 0!important;
+  border-end-start-radius: 0!important
+}
+/* Extend the existing status colour under the shortcut, outside the
+   clickable rectangle of the patient button. */
+.chrome-header-record [data-header-patient]::before {
+  content: "";
+  position: absolute;
+  inset: 0 100% 0 -52px;
+  border-radius: var(--radius-8) 0 0 var(--radius-8);
+  background: inherit;
+  pointer-events: none
+}
+.chrome-header-record [data-header-patient]::after {
+  content: "";
+  position: absolute;
+  inset: var(--space-10px) auto var(--space-10px) 0;
+  width: 1px;
+  background: currentColor;
+  opacity: .2;
+  pointer-events: none
+}
+.vilda-header-menu .chrome-header-record [data-header-patient] [data-header-save-icon] {
   display: none
 }
+.chrome-header-meta,
+.chrome-header-name {
+  display: flex;
+  min-width: 0;
+  align-items: center
+}
+.chrome-header-meta {
+  line-height: 15px
+}
+.chrome-header-name {
+  flex-direction: column;
+  align-items: stretch
+}
+.vilda-header-menu .chrome-header-record [data-header-patient] .chrome-header-patient-line {
+  font-size: 14px;
+  line-height: 17px;
+  font-weight: 550
+}
+.chrome-header-record [data-header-surname] {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+  color: #183f47
+}
+.chrome-header-record [data-header-brief] {
+  font-size: 12px;
+  line-height: 15px;
+  font-weight: 600
+}
+.chrome-header-record [data-header-patient] .chrome-header-birth {
+  flex: none
+}
+@container patient-record (min-width:410px) {
+  .vilda-header-menu [data-header-patient] .chrome-header-save-lines {
+    flex-direction: row;
+    align-items: center;
+    gap: var(--space-16px)
+  }
+  [data-header-patient] .chrome-header-meta {
+    flex-direction: column;
+    align-items: flex-start;
+    padding-inline-start: var(--space-16px);
+    border-inline-start: var(--border-hairline) solid #33555c33;
+    flex: 0 0 158px;
+    box-sizing: border-box
+  }
+  .chrome-header-meta [data-header-save-label] {
+    max-width: 100%
+  }
+}
+@container patient-record (width < 410px) {
+  .vilda-header-menu [data-header-patient] .chrome-header-save-lines {
+    align-items: stretch;
+    margin-inline: auto;
+    min-width: min(100%,152px);
+    flex: 0 1 auto
+  }
+  .chrome-header-meta .chrome-header-birth:not([hidden])::after {
+    content: " · ";
+    white-space: pre
+  }
+  [data-header-patient] [data-header-birth] .chrome-header-prefix {
+    display: none
+  }
+  .chrome-header-record [data-header-patient] [data-header-brief] {
+    display: block;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    max-width: 100%
+  }
+  /* Keep the complete live message and the accessible name. */
+  .chrome-header-record [data-header-patient] [data-header-save-label] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    clip-path: inset(50%)
+  }
+}
+@container patient-record (211px <= width < 410px) {
+  .chrome-header-name[data-wrap] > span {
+    height: 0;
+    visibility: hidden
+  }
+  .chrome-header-name[data-wrap]::before,
+  .chrome-header-name[data-wrap]::after {
+    overflow: hidden;
+    text-overflow: ellipsis;
+    color: #183f47;
+    font-size: 14px;
+    line-height: 17px
+  }
+  .chrome-header-name[data-wrap]::before {
+    content: attr(data-upper)
+  }
+  .chrome-header-name[data-wrap]::after {
+    content: attr(data-lower) attr(data-age)
+  }
+}
+@container patient-record (width < 225px) {
+  .chrome-header-record [data-header-patient] :is([data-header-birth],[data-header-brief]) {
+    font-size: 11.5px;
+    letter-spacing: -.12px
+  }
+}
+@container patient-record (width < 211px) {
+  .chrome-header-record [data-header-patient] .chrome-header-meta {
+    flex-direction: column;
+    align-items: flex-start
+  }
+  .chrome-header-meta .chrome-header-birth:not([hidden])::after {
+    content: attr(data-age)
+  }
+  .chrome-header-record .chrome-header-name {
+    flex-direction: row;
+    gap: var(--space-4px)
+  }
+  .chrome-header-record .chrome-header-name:has([data-header-surname]:not([hidden])) [data-header-patient-line] {
+    display: none
+  }
+  .chrome-header-record .chrome-header-name:has([data-header-surname]:not([hidden]))::before {
+    content: attr(data-initial);
+    font-size: 14px;
+    color: #183f47
+  }
+}
+@container patient-record (max-width:150px) {
+  .vilda-header-menu .chrome-strip .chrome-header-record .chrome-header-save {
+    margin-inline: 2px
+  }
+  .vilda-header-menu .chrome-header-record .chrome-header-save-status[data-header-patient] {
+    padding-inline: var(--space-4px) 2px
+  }
+  .chrome-header-record [data-header-patient]::before {
+    left: -48px
+  }
+  .chrome-header-meta .chrome-header-birth:not([hidden])::after {
+    content: none
+  }
+  .chrome-header-record [data-header-patient] :is([data-header-birth],[data-header-brief]) {
+    font-size: 11px
+  }
+}
 
-/* Pending local changes and a retained workspace conflict are distinct from a completed sync. */
 .vilda-header-menu [data-menu-sync][data-sync-state=conflict] {color:#a66a12!important}
 
 /* A pane may start at a different offset than the chart. Measure from the
