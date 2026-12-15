@@ -542,6 +542,74 @@ test('Przełóż o … liczy nową datę z rekordu w sejfie, nie z kopii w widok
   expect(po.dueTime, 'godzina nietknięta').toBe('09:00');
 });
 
+test('Po awarii trzeciego zapisu seria B nie korzysta z identyfikatorów serii A', async ({ page }) => {
+  const { dialogi } = await otworzTerminarz(page);
+  const a = await zapiszPacjenta(page, 'Fikcyjny Antoni');
+  const b = await zapiszPacjenta(page, 'Fikcyjna Beata');
+  expect(a).not.toBe(b);
+  const wpisy = () => page.evaluate(async () =>
+    (await window.VildaVault.listAllPatientNotes()).sort((x, y) => x.dueDateISO.localeCompare(y.dueDateISO))
+  );
+  // Ten sam pierwszy poniedziałek. Stary formularz uznawał pierwsze podanie B za
+  // zapisane i nadpisywał drugie podanie A, bo pamiętał pozycje w poprzedniej serii.
+  const przygotujSerie = async (osoba, odstep) => {
+    await klik(page, '#tzNtCats [data-cat="treatment"]');
+    await ustaw(page, '#tzNtTitle', 'Seria fikcyjna ' + osoba);
+    await ustaw(page, '#tzNtDate', '2027-01-11');
+    await klik(page, '#tzNtClinToggle');
+    await ustaw(page, '#tzNtBody', 'Opis ' + osoba);
+    await klik(page, '#tzNtClinToggle');
+    await klik(page, `#tzNtRxStep [data-step="${odstep}"]`);
+    await klik(page, '#tzNtRxHorizon [data-mon="3"]');
+    await klik(page, '#tzNtSave');
+    await expect(page.locator('#tzRxDlg #tzRxSave')).toBeVisible();
+  };
+  await otworzNowyTermin(page);
+  await wybierzPacjentaWModalu(page, 'Antoni');
+  await przygotujSerie('A', 7);
+  await uzbrojAwarie(page, 'savePatientNote', 3);
+  await klik(page, '#tzRxDlg #tzRxSave');
+  await expect.poll(() => dialogi.map(d => d.tekst)).toEqual([
+    expect.stringContaining('SYMULOWANA AWARIA savePatientNote #3'),
+  ]);
+  const zapisaneA = await wpisy();
+  expect(zapisaneA.map(n => d10(n.dueDateISO))).toEqual(['2027-01-11', '2027-01-18']);
+  const seriaA = zapisaneA[0].seriesId;
+  expect(seriaA).toBeTruthy();
+  for (const n of zapisaneA) {
+    expect(n).toMatchObject({ patientId: a, seriesId: seriaA, title: 'Seria fikcyjna A', body: 'Opis A' });
+  }
+
+  await klik(page, '#tzRxDlg #tzRxCancel');
+  await wybierzPacjentaWModalu(page, 'Beata');
+  await expect(page.locator('#tzNtSearch')).toHaveValue('Fikcyjna Beata');
+  await expect(page.locator('#tzNtTitle')).toHaveValue('Wizyta kontrolna');
+  await expect(page.locator('#tzNtBody')).toHaveValue('');
+  await expect(page.locator('#tzNtCats [data-cat="followup"]')).toHaveClass(/is-on/);
+  await expect(page.locator('#tzNtRxStep [data-step="0"]')).toHaveClass(/is-on/);
+  await expect(page.locator('#tzNtRxHorizon [data-mon="12"]')).toHaveClass(/is-on/);
+  await przygotujSerie('B', 28);
+  await klik(page, '#tzRxDlg #tzRxSave');
+  await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0, { timeout: 15_000 });
+
+  const razem = await wpisy();
+  expect(razem.filter(n => n.patientId === a)).toEqual(zapisaneA);
+  const zapisaneB = razem.filter(n => n.patientId === b);
+  expect(zapisaneB.map(n => d10(n.dueDateISO))).toEqual(['2027-01-11', '2027-02-08', '2027-03-08', '2027-04-05']);
+  const seriaB = zapisaneB[0].seriesId;
+  expect(seriaB).toBeTruthy();
+  expect(seriaB).not.toBe(seriaA);
+  for (const n of zapisaneB) {
+    expect(n).toMatchObject({
+      patientId: b, seriesId: seriaB, seriesRule: { stepDays: 28, horizonMonths: 3 },
+      title: 'Seria fikcyjna B', body: 'Opis B',
+    });
+  }
+  expect(razem).toHaveLength(6);
+  expect(uniq(razem.map(n => n.id))).toHaveLength(6);
+  expect(dialogi).toHaveLength(1);
+});
+
 test('Seria podań leku: chip „Przelicz kolejne od nowej daty” nie kasuje przesunięcia na dzień roboczy', async ({
   page,
 }) => {
