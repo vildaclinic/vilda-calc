@@ -107,8 +107,8 @@ test('powłoka: zapisany fikcyjny pacjent, Nowy pomiar, 956/844/1080 px i wszyst
   await expectLandscape(page, false);
   await expectLandscape(start, false);
   const portrait = await layoutGeometry(page, start);
-  // Portrait reserves the status strip, the 44 px Save target, 8 px gap and the 2 px border.
-  expect(portrait.host.header.height).toBe(118);
+  // 3B keeps the 44 px save target in the 64 px strip, plus the 2 px header border.
+  expect(portrait.host.header.height).toBe(66);
   await expectPhoneHeaderControls(page);
   expect(portrait.content.info.y).toBeGreaterThan(portrait.content.user.y);
 
