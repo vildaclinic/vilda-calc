@@ -91,7 +91,22 @@ async function deployment() {
         const przerwanaPracaExports = ',TAB_WORK_KEYS:Bpp_TAB_WORK,DRAFT_KEYS:Bpp_KLUCZE';
         const currentTail = nativeClearTail(currentSource);
         expect(currentTail.split(przerwanaPracaExports)).toHaveLength(2);
-        expect(currentTail.replace(przerwanaPracaExports, '')).toBe(nativeClearTail(previousSource));
+        // #1292 moved only the two draft readers in this section. Pin the new
+        // block from 94b2c0f7, then compare every byte of the writers and
+        // native clear functions with the actual pre-upgrade application.
+        const clearMain = 'function Se(){return l("session",a.MAIN_SESSION)}';
+        const saveMain = 'function Fe(e){', saveClcr = 'function Je(e){';
+        for (const marker of [saveMain, clearMain, saveClcr]) expect(currentTail.split(marker)).toHaveLength(2);
+        const readers = currentTail.slice(currentTail.indexOf(clearMain) + clearMain.length, currentTail.indexOf(saveClcr));
+        expect(sha256(readers)).toBe('6a9e215062aa1f90446a6fad0d76fd33b3de793f3c1a01e8d171a08d97572f6f');
+        // #1293 added one export next to getTabId.
+        const tabExport = 'getTabId:Re,sessionLoadNotice,isIosStandalonePwa:M';
+        expect(currentTail.split(tabExport)).toHaveLength(2);
+        const restored = currentTail.replace(przerwanaPracaExports, '')
+          .replace(tabExport, 'getTabId:Re,isIosStandalonePwa:M')
+          .replace(saveMain, 'function ke(){return y("session",a.MAIN_SESSION,null)}' + saveMain)
+          .replace(readers, 'function Ke(){return y("session",a.CLCR_SESSION,null)}');
+        expect(restored).toBe(nativeClearTail(previousSource));
       }
       return { name, previousSha256: previous, sha256: current, unchanged: current === previous };
     });
