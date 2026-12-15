@@ -109,7 +109,7 @@ z 2026-11-17/18).
 | Usuwanie | punkt z bieżącej wizyty można usunąć; punkt z wcześniejszej dostaje unieważnienie z przyczyną, bez cofania (R-02) | „Usuń” bez przyczyny, z „Cofnij” i „Przywróć” | model do wyboru (DO3) |
 | Równoległa praca na dwóch urządzeniach | późniejszy zapis tej samej wizyty wygrywa w całości — także lista punktów | każda wersja wpisu to osobna notatka; nic nie ginie, możliwy jest konflikt dwóch wersji, który rozstrzyga lekarz | powód, dla którego dziennik zostaje źródłem |
 | Która wizyta jest „najnowsza” | wg dnia klinicznego (`VildaHomeVisitComparisonModel.latest`) | sejf liczy listy z wizyty zapisanej po raz pierwszy najpóźniej (`savedAtISO`) | reguła „nowa albo najpóźniej zapisana wizyta” (zasada 4, DO4) |
-| Kalkulator dawki | duży, z programami lekowymi i opakowaniami | nie ma; dawka punktu to tekst, podpowiedzi z tabeli ChPL | nie ma odpowiednika etapu 3 GH; potrzebny katalog leków jako dane |
+| Kalkulator dawki | duży, z programami lekowymi i opakowaniami | nie ma; dawka punktu to tekst, podpowiedzi z tabeli ChPL | kalkulator z etapu 3 GH nie ma odpowiednika; odpowiednikiem „Kopiuj zalecenia” z tego etapu jest etap 7b, jeżeli właściciel wybierze go w DO8; potrzebny katalog leków jako dane |
 | Reguły i obliczenia | reguły punktów były już w czytelnym `vilda_gh_punkty.js`; obliczenia tylko w zminifikowanym kodzie (71 z 98 pozycji) | reguły cykli R1–R9 są w czytelnym `vilda_cykle_leczenia.js` (76 testów); 41 z 52 pozycji modułu DocPro tylko w zminifikowanym kodzie | mniej wyjmowania obliczeń |
 | Data wpisu | punkt ma wiek, nie ma daty; „punkt wsteczny” to osobna funkcja | każdy nowy wpis ma własną datę (reguła R8); dawne punkty mogą jej nie mieć | wpis wsteczny to zwykły wpis z wcześniejszą datą |
 | Widok w Karcie | panel tylko do odczytu, przebudowany | „Przegląd \| Wpisy \| Analiza” już jest; ocenę wg ChPL liczy tylko Karta | widok zostaje, dochodzą działania |
@@ -247,14 +247,14 @@ Jak to dziś działa razem (z kodu):
   aplikacji): ten sam wiersz, wyższa rewizja, `savedAtISO` bez zmiany (`revisionTarget`,
   `vilda_home_encounter.js:596–613`; `vilda_data_import_export.js:1492`, `:1519`; z kodu i z sondy na module, nie w
   przeglądarce). Wyjątki: ponowny zapis tej samej wizyty funkcją `savePatient` — tak zapisuje droga bez formularza
-  wizyty Gabinetu (`vilda_data_import_export.js:1456–1457`, `:1519`; z kodu) — tworzy nowy zapis z nową chwilą (pomiar
-  na kodzie sejfu); „Przywróć tę wersję” w Historii wersji też tworzy nowy zapis z bieżącą chwilą, a edycja pomiaru w
-  klasycznej Karcie nadaje bieżącą chwilę najnowszemu zapisowi (`vilda_auth_ui.js:7089`; ten zapis i tak był
-  najpóźniejszy).
-- **Od czego zależą listy.** „Aktualnie leczeni” — od rodzaju i leku ostatniego punktu. „Kiedykolwiek lek X” — od leku
-  rozpoznanego w dowolnym punkcie. Lista wg nazwy leku — od tekstu leku albo substancji („kiedykolwiek”: dowolnego
-  punktu; „aktualnie”: ostatniego punktu, jeśli nie jest Zakończeniem) oraz od notatek o leku. „Kiedykolwiek leczeni”
-  — od istnienia jakiegokolwiek punktu.
+  wizyty Gabinetu, np. samodzielnie otwarty `docpro.html` (poza powłoką aplikacji)
+  (`vilda_data_import_export.js:1456–1457`, `:1519`; z kodu) — tworzy nowy zapis z nową chwilą (pomiar na kodzie
+  sejfu); „Przywróć tę wersję” w Historii wersji też tworzy nowy zapis z bieżącą chwilą, a edycja pomiaru w klasycznej
+  Karcie nadaje bieżącą chwilę najnowszemu zapisowi (`vilda_auth_ui.js:7089`; ten zapis i tak był najpóźniejszy).
+- **Od czego zależą listy.** „Aktualnie leczeni” — od tego, czy ostatni punkt jest Zakończeniem, i od jego leku.
+  „Kiedykolwiek lek X” — od leku rozpoznanego w dowolnym punkcie. Lista wg nazwy leku — od tekstu leku albo substancji
+  („kiedykolwiek”: dowolnego punktu; „aktualnie”: ostatniego punktu, jeśli nie jest Zakończeniem) oraz od notatek o
+  leku. „Kiedykolwiek leczeni” — od istnienia jakiegokolwiek punktu.
 - **Kto dziś zmienia listę w wizycie:** zapis wizyty z dowolnej strony (przenosi listę z formularza), monitor DocPro
   (lustro), Szybka ścieżka (`retainPatientFacts` kopiuje listę z poprzedniej wizyty do pustej), nowa wizyta
   (dziedziczy listę ostatniej wizyty wg dnia klinicznego), „Scal pacjentów” oraz „Przywróć tę wersję” w Historii
@@ -360,7 +360,8 @@ Propozycja wykonawcy: **M1 z poprawkami** (zasady i etapy niżej). Uzasadnienie 
 - Listy pacjentów zależą od zdarzeń przebiegu. Jeżeli takie zdarzenia powstają wyłącznie w nowej albo najpóźniej
   zapisanej wizycie, jej zapis niesie świeże lustro i listy są aktualne bez zmiany sejfu. Kontynuacja wpisana poza
   wizytą list nie zmienia. Przypadki, w których listy mimo to czytają starą listę (Kosz, „Przywróć tę wersję”, zapis z
-  urządzenia bez cudzych notatek), pokazuje żółta linia.
+  urządzenia bez cudzych notatek, zapis innej wizyty po pierwszym zapisie rozpoczętej wizyty — etap 4, „Która
+  wizyta”), pokazuje żółta linia.
 - Kolejność zapisu jest bezpieczna: najpierw wpis w dzienniku, potem lustro i zapis wizyty. Gdy zapis wizyty się nie
   uda, wpis nie ginie; nieaktualne są najwyżej listy pacjentów, a Karta to pokazuje. W nowej, jeszcze niezapisanej
   wizycie przed pierwszym wpisem zapisuje się sama wizyta (etap 4, DO4 f).
@@ -393,7 +394,7 @@ dziennik, a lustro znika.
 | 2026-12-07, R-01 (instrukcja EDM § 2 pkt 1) | zmiany zapisanych danych tylko w otwartej wizycie, chyba że właściciel zdecyduje inaczej | **zostaje** dla zdarzeń przebiegu; **zapisany wyjątek** dla pomiaru od pacjenta (DO2, R-11) |
 | 2026-12-07/08, R-02 i decyzje A–F (P-GH-UNIEWAZNIENIE) | punkt z wcześniejszej wizyty: unieważnienie z przyczyną, bez cofania (B); Kosz wizyty przywraca punkt (C) | dotyczą punktów GH; **do decyzji**, czy i jak obejmują wpisy otyłości (DO3, DO4, R-12) |
 | 2026-12-12, decyzje O 1–8 (P-GH-NOTATKI-COFNIECIE) | po nieudanym zapisie listy punktów GH notatka o unieważnieniu jest cofana | **świadoma różnica** tylko dla kroku listy: gdy nie uda się zapis lustra, wpis dziennika zostaje (w GH notatka o unieważnieniu jest wtedy cofana). Po nieudanym zapisie wizyty — jak w GH: wpis zostaje (DO4) |
-| 2026-12-13, „Pierwszy krok 5b” | odbiornik `vilda:gh-jump` do własnego pliku w pierwszym PR etapu 5b GH | **zostaje**; kolejność wobec 8b — sekcja „Zależności” |
+| 2026-12-13, „Pierwszy krok 5b” | odbiornik `vilda:gh-jump` do własnego pliku w pierwszym PR etapu 5b GH | **zostaje**, jeżeli krok 5b GH będzie przed 8b; jeżeli 8b będzie wcześniej, 8b usuwa cały odbiornik i **zmienia** tę decyzję — wymaga słowa właściciela (sekcja „Zależności”, etap 8b) |
 | 2026-12-14, kierunek | DocPro tylko do liczenia | **wykonywana** w 8a i 8b |
 | 2026-12-14, instrukcja EDM § 2 pkt 12 | „Zapisz zmiany” zapisuje tylko tę samą, jawnie rozpoczętą albo edytowaną wizytę | **zostaje**; lustro i zapis wizyty idą przez dotychczasowy moduł wizyty |
 | 2026-11-19, D5 planu P-KARTA-LECZENIE | karty leczenia w bloku „Monitorowanie leczenia” karty B1 | **zmieniona** w etapie 2 (własna sekcja, jak GH po D9) — do potwierdzenia (DO7) |
@@ -447,7 +448,7 @@ dziennik, a lustro znika.
 | Etap | Zakres | Klasyfikacja zmiany | Zależności |
 |---|---|---|---|
 | 0 | Decyzje właściciela; wpisy R-11–R-15 i pytanie prawne (zrobione); reguła CI dla otyłości; pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
-| 1 | Uszczelnienie odczytu i lustra, bez nowych rodzajów wpisu w Karcie: raport stanu danych, punkt lustra nie jest dawnym punktem, powtórki pokazane lekarzowi, kolejność wpisów z jednego dnia, widoczny stan po usunięciu notatki, reguły przy „Przywróć” i pytanie potwierdzające, przerwany zapis, testy kilku urządzeń | funkcjonalna (odczyt i przenoszenie dawnych punktów); reguła kolejności — kliniczna; stan po usunięciu notatki — do oceny klinicznej (DO14 e); makieta (raport, dopisek z punktu 2, komunikaty z punktów 3 i 5, przejęcie punktu lustra — DO14 c) | DO1, DO13, DO14, DO15 |
+| 1 | Uszczelnienie odczytu i lustra, bez nowych rodzajów wpisu w Karcie: raport stanu danych, punkt lustra nie jest dawnym punktem, powtórki pokazane lekarzowi, kolejność wpisów z jednego dnia, widoczny stan po usunięciu notatki, reguły przy „Przywróć” i pytanie potwierdzające, przerwany zapis, testy kilku urządzeń | funkcjonalna (odczyt i przenoszenie dawnych punktów); reguła kolejności — kliniczna; stan po usunięciu notatki — do oceny klinicznej (DO14 e); makieta (raport, dopisek z punktu 2, komunikaty z punktów 3 i 5, przejęcie punktu lustra — DO14 c) | PR zmieniające wspólną funkcję projekcji — po kroku 1 etapu 3 (testy zamrażające); DO1, DO13, DO14, DO15 |
 | 2 | „Leczenie otyłości” w rejestrze modułów: pozycja w oknie „Wybierz rodzaj leczenia”, pozycja na liście leczeń, własna sekcja z dzisiejszą kartą; przejścia do DocPro zostają | brak — bez zmiany zapisu i obliczeń; makieta | DO7 |
 | 3 | Przygotowanie: testy zamrażające zachowanie monitora i „Zaleceń”; katalog leków i tabele dawek jako dane; czytelne źródło `obesity_therapy.js` (krok 2b, według DO9); czytelne funkcje wiersza tabeli i sprawdzania wpisu | testy; refaktoryzacja 1:1 z testem różnicowym | DO10; DO9 dla kroków 2b i 3 |
 | 4 | Karta pisze lustro: projekcja wstawiana do otwieranej wizyty, Kontynuacja z pomiarem wizyty, żółta linia „listy pacjentów zobaczą zmianę…”, oznaczenie wizyty na wpisie | funkcjonalna (zapis); do oceny klinicznej: lista w wizycie jest wejściem werdyktów trajektorii na stronach wzrostu i porównania wizyt — test różnicowy przed i po, a przy różnicy wyniku zmiana kliniczna (`AGENTS.md` § 3); makieta | po 1 — na wszystkich urządzeniach (DO11 a) — i po 2 (ten sam gospodarz sekcji i miejsce karty w makiecie); DO1, DO2, DO4, DO5, DO6, DO14 (d) |
@@ -668,17 +669,21 @@ lustra w praktyce, zanim pójdą nią zdarzenia przebiegu. Zakres (makieta przed
   wpisu, usunąć go albo przywrócić — DO2 (f).
 - **Żółta linia.** Gdy fakty list w najpóźniej zapisanej wizycie różnią się od projekcji, Karta pokazuje stałą
   informację „Listy pacjentów zobaczą zmianę po zapisie wizyty.” Obejmuje to nieudany zapis wizyty, Kosz, przywrócenie
-  z Kosza, „Przywróć tę wersję” w Historii wersji i zapis z urządzenia, które nie miało jeszcze cudzych notatek. Nie
-  obejmuje usterki U2: po zmianie leku jednego dnia projekcja i lista zgodnie pokazują „zakończone” — przed tym chroni
-  tylko reguła kolejności (DO13). Test zgodności woła prawdziwą regułę sejfu, nie jej kopię. To kontynuacja komunikatu
-  z decyzji z 2026-11-19 (P-OTYLOSC-SKOK).
+  z Kosza, „Przywróć tę wersję” w Historii wersji i zapis z urządzenia, które nie miało jeszcze cudzych notatek, a
+  także zapis innej wizyty tego pacjenta (np. z drugiego urządzenia) po pierwszym zapisie rozpoczętej wizyty („Która
+  wizyta”). W tym ostatnim przypadku zapis rozpoczętej wizyty list nie zmienia (ten sam wiersz, `savedAtISO` bez
+  zmiany). Listy zmieni dopiero zapis tamtej, najpóźniej zapisanej wizyty albo zapis kolejnej nowej wizyty (sonda na
+  kodzie sejfu, nie w przeglądarce). Żółta linia nie może więc wtedy obiecywać zmiany po zapisie otwartej wizyty —
+  brzmienie w makiecie. Nie obejmuje usterki U2: po zmianie leku jednego dnia projekcja i lista zgodnie pokazują
+  „zakończone” — przed tym chroni tylko reguła kolejności (DO13). Test zgodności woła prawdziwą regułę sejfu, nie jej
+  kopię. To kontynuacja komunikatu z decyzji z 2026-11-19 (P-OTYLOSC-SKOK).
 - **Oznaczenie wizyty na wpisie** (DO4). Wersja wpisu zrobiona w otwartej wizycie niesie jej identyfikator w
   metadanych notatki, a notatka — `visitContext`. Wyjątek: Kontynuacja ze źródłem „Pacjent” oznaczenia nie dostaje,
   także przy otwartej wizycie („Ochrona decyzji nr 2”). Sejf przyjmuje taką notatkę tylko wtedy, gdy wskazana wizyta
   jest w zapisach pacjenta i nie leży w Koszu (`requireActiveVisit`, po `ensureRecorded`; tę opcję musi przekazać
   funkcja `zapisz` dziennika, która dziś woła `savePatientNoteOnce` bez opcji — `vilda_cykle_leczenia.js:1608`), pod
   tą samą blokadą, z której korzysta Kosz. Tego, czy wizyta jest otwarta na ekranie, a przy zdarzeniu przebiegu także
-  najpóźniej zapisana (zasada 4), sejf nie sprawdza — pilnuje tego kod Karty.
+  nowa albo najpóźniej zapisana (zasada 4), sejf nie sprawdza — pilnuje tego kod Karty.
 - **Zgodność wstecz nowych pól.** Stałą listę 12 pól wpisu narzuca wspólny `vilda_cykle_leczenia.js` (`normalizuj`,
   `planPoprawki`, `odkoduj`), a nie tylko `Dzdane` monitora; `zakoduj` nie zna `visitContext`. Propozycja: nowe pola
   (oznaczenie wizyty, w etapie 6 przyczyna unieważnienia) są polami wersji w metadanych notatki, obok `createdAtISO` i
@@ -871,9 +876,11 @@ ma przejść do „Narzędzi klinicznych” w kroku 5b (decyzje D2 i E5 11); kro
   je jawnie jako jedyne dopuszczone różnice.
 - **Makieta przed kodem** (komputer i telefon): gdzie stoją uwagi i tekst zaleceń — w oknie Włączenia czy w sekcji
   otyłości po zapisie — i co widzi lekarz u pacjenta z trwającym leczeniem. Makieta rozstrzyga też dobór leku: czy
-  lista leków w oknie Włączenia ma podział wg wieku („Zgodne z ChPL” / „Poza ChPL dla tego wieku”) i potwierdzenie
-  przy leku poza ChPL (załącznik A, nr 4–5) — te same warunki co w „Zaleceniach”, z testem różnicowym — czy dobór leku
-  zostaje tylko w zakładce DocPro.
+  lista leków w oknie Włączenia ma podział wg wieku („Zgodne z ChPL” / „Poza ChPL dla tego wieku”; załącznik A, nr
+  4–5) — te same warunki co w „Zaleceniach”, z testem różnicowym — czy lista z takim podziałem zostaje tylko w
+  zakładce DocPro. Pytanie o potwierdzenie przy leku poza wskazaniem wiekowym i zdanie ostrzegawcze Karta ma
+  niezależnie od tego wyboru („Zakres”); pytanie pada raz, jak w zakładce. Od makiety zależy, czy pada już przy
+  wyborze leku w oknie Włączenia, czy dopiero przed pokazaniem zaleceń.
 - **Zakładka „Zalecenia” w DocPro** zostaje jako narzędzie do liczenia i kopiowania, bez zapisu dla pacjenta. Jej
   przeniesienie do „Narzędzi klinicznych”, jak kalkulatora GH w kroku 5b, to osobna decyzja (DO8).
 - **Gdy właściciel wybierze inaczej** (DO8): „Zalecenia” zostają tylko w DocPro, a po Włączeniu w Karcie lekarz
@@ -1254,29 +1261,29 @@ w DO10. Bez propozycji jest też pytanie prawne z DO2 (d) — odpowiada na nie p
 - **DO4** — powiązanie wpisu z wizytą, Kosz, nieudany zapis, zapis wizyty. Wpis dziennika nie jest dziś związany z
   wizytą, nawet gdy powstaje w jej trakcie. Propozycja: (a) wpis zrobiony w otwartej wizycie dostaje jej oznaczenie, a
   sejf sprawdza przy zapisie, że ta wizyta istnieje i nie leży w Koszu; tego, że jest otwarta, a przy zdarzeniu
-  przebiegu także najpóźniej zapisana (zasada 4), oraz rodzaju wpisu pilnuje Karta; Kontynuacja ze źródłem „Pacjent”
-  oznaczenia nie dostaje, także gdy wizyta jest akurat otwarta — inaczej w nowej, niezapisanej wizycie wymusiłaby jej
-  zapis (zasada 5); (b) zdarzenia przebiegu tylko w nowej albo najpóźniej zapisanej wizycie, nie w starszej otwartej
-  przez „Edytuj wizytę” (w GH: „w najnowszej albo nowej wizycie”). Do rozstrzygnięcia: czy w starszej edytowanej
-  wizycie wolno dodać, poprawić i usunąć zwykłą Kontynuację z pomiarem tej wizyty, bez odświeżania kopii (propozycja:
-  tak); (c) wpis pozostaje samodzielny — Kosz wizyty go nie usuwa, Karta ostrzega przed przeniesieniem takiej wizyty
-  do Kosza i oznacza wpis „wizyta w Koszu”. W GH jest inaczej: lista punktów jest częścią zapisu wizyty, więc punkt
-  dodany w wizycie idzie do Kosza razem z nią (jeżeli później zapisano już następną wizytę, ta ma własną kopię listy i
-  punkt w niej zostaje), a decyzja C z 2026-12-08 mówi, że Kosz wizyty z unieważnieniem przywraca punkt, a notatka
-  zostaje. Do rozstrzygnięcia: czy unieważnienie wpisu zapisane w wizycie, która trafiła do Kosza, zostaje
-  (propozycja: tak — Kosz wizyty niczego w dzienniku nie cofa); co pokazuje wpis po wygaśnięciu treści Kosza (30 dni,
-  R-05) — propozycja: wpis zostaje, z opisem „wizyta usunięta”; ostrzegać czy blokować Kosz (propozycja: ostrzegać);
-  (d) wpis raz zapisany w dzienniku zostaje także wtedy, gdy potem nie uda się zapis listy w wizycie albo zapis
-  wizyty; Karta pokazuje żółtą linię do udanego zapisu. W GH jest inaczej tylko w pierwszym przypadku: po nieudanym
-  zapisie listy notatka o unieważnieniu jest cofana (decyzje O 1–8). Błąd zapisu wizyty nie cofa notatek także w GH;
-  (e) po Włączeniu, Zakończeniu i zmianie leku wizyta zapisuje się od razu, bez „Zapisz zmiany” i bez „Cofnij” (jak
-  punkt GH — decyzja 1 z makiety 4a, 2026-12-01). Kontynuacja z pomiarem wizyty czeka na zwykły zapis wizyty (etap 4).
-  Alternatywa: zdarzenie przebiegu też czeka na „Zapisz zmiany”, a do tego czasu Karta pokazuje żółtą linię.
-  Propozycja: od razu; (f) w nowej, jeszcze niezapisanej wizycie pierwszy wpis najpierw zapisuje całą wizytę razem z
-  innymi niezapisanymi polami formularza — jak punkt GH (decyzja 1 z 2026-12-02). Propozycja: tak. Inna możliwość,
-  tylko do etapu 5, czyli dla Kontynuacji z pomiarem wizyty: pierwszy wpis nie zapisuje wizyty. Dostaje jej
-  oznaczenie, ale sejf nie sprawdza wtedy, czy ta wizyta jest w zapisach pacjenta i nie leży w Koszu; wizytę zapisuje
-  dopiero „Zapisz zmiany” albo „Zakończ wizytę”.
+  przebiegu także nowa albo najpóźniej zapisana (zasada 4), oraz rodzaju wpisu pilnuje Karta; Kontynuacja ze źródłem
+  „Pacjent” oznaczenia nie dostaje, także gdy wizyta jest akurat otwarta — inaczej w nowej, niezapisanej wizycie
+  wymusiłaby jej zapis (zasada 5); (b) zdarzenia przebiegu tylko w nowej albo najpóźniej zapisanej wizycie, nie w
+  starszej otwartej przez „Edytuj wizytę” (w GH: „w najnowszej albo nowej wizycie”). Do rozstrzygnięcia: czy w
+  starszej edytowanej wizycie wolno dodać, poprawić i usunąć zwykłą Kontynuację z pomiarem tej wizyty, bez odświeżania
+  kopii (propozycja: tak); (c) wpis pozostaje samodzielny — Kosz wizyty go nie usuwa, Karta ostrzega przed
+  przeniesieniem takiej wizyty do Kosza i oznacza wpis „wizyta w Koszu”. W GH jest inaczej: lista punktów jest częścią
+  zapisu wizyty, więc punkt dodany w wizycie idzie do Kosza razem z nią (jeżeli później zapisano już następną wizytę,
+  ta ma własną kopię listy i punkt w niej zostaje), a decyzja C z 2026-12-08 mówi, że Kosz wizyty z unieważnieniem
+  przywraca punkt, a notatka zostaje. Do rozstrzygnięcia: czy unieważnienie wpisu zapisane w wizycie, która trafiła do
+  Kosza, zostaje (propozycja: tak — Kosz wizyty niczego w dzienniku nie cofa); co pokazuje wpis po wygaśnięciu treści
+  Kosza (30 dni, R-05) — propozycja: wpis zostaje, z opisem „wizyta usunięta”; ostrzegać czy blokować Kosz
+  (propozycja: ostrzegać); (d) wpis raz zapisany w dzienniku zostaje także wtedy, gdy potem nie uda się zapis listy w
+  wizycie albo zapis wizyty; Karta pokazuje żółtą linię do udanego zapisu. W GH jest inaczej tylko w pierwszym
+  przypadku: po nieudanym zapisie listy notatka o unieważnieniu jest cofana (decyzje O 1–8). Błąd zapisu wizyty nie
+  cofa notatek także w GH; (e) po Włączeniu, Zakończeniu i zmianie leku wizyta zapisuje się od razu, bez „Zapisz
+  zmiany” i bez „Cofnij” (jak punkt GH — decyzja 1 z makiety 4a, 2026-12-01). Kontynuacja z pomiarem wizyty czeka na
+  zwykły zapis wizyty (etap 4). Alternatywa: zdarzenie przebiegu też czeka na „Zapisz zmiany”, a do tego czasu Karta
+  pokazuje żółtą linię. Propozycja: od razu; (f) w nowej, jeszcze niezapisanej wizycie pierwszy wpis najpierw zapisuje
+  całą wizytę razem z innymi niezapisanymi polami formularza — jak punkt GH (decyzja 1 z 2026-12-02). Propozycja: tak.
+  Inna możliwość, tylko do etapu 5, czyli dla Kontynuacji z pomiarem wizyty: pierwszy wpis nie zapisuje wizyty.
+  Dostaje jej oznaczenie, ale sejf nie sprawdza wtedy, czy ta wizyta jest w zapisach pacjenta i nie leży w Koszu;
+  wizytę zapisuje dopiero „Zapisz zmiany” albo „Zakończ wizytę”.
 - **DO5** — pomiar w oknie wpisu w otwartej wizycie. Propozycja: masa i wzrost pochodzą z pomiaru tej wizyty (jak
   „Dodaj punkt z tej wizyty” w GH), ze źródłem „Gabinet”; ręcznie wpisuje się tylko wpis z wcześniejszą datą. Do
   rozstrzygnięcia także: (a) skąd wiek wpisu u pacjenta bez daty urodzenia (etap 5) — propozycja: pole wieku jak w
@@ -1373,10 +1380,12 @@ w DO10. Bez propozycji jest też pytanie prawne z DO2 (d) — odpowiada na nie p
   dziennika — zostaje w liście wizyty i pokazuje się jako dawny punkt; punkt o nieznanym rodzaju nie pokazuje się w
   projekcji. (e) Stan „wersję usunięto” — notatkę z wersją wpisu usunięto poza dziennikiem, np. w starszej wersji
   aplikacji, która pokazuje ją jak zwykłą notatkę (usterka U5; etap 1, punkt 5): jaką treść wpisu biorą wtedy cykle,
-  ocena wg ChPL, „Postępy” i kopia. Propozycja: (a) tak; (b) właściciel, przypadek po przypadku w Karcie, bez naprawy
-  automatycznej; (c) lekarz może go przejąć jako nowy wpis; (d) zostają tylko do odczytu, a kopia przepisuje je bez
-  zmian (etap 4); (e) poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana jak przy konflikcie dwóch wersji
-  (ustalenie (2) z 2026-11-17/18).
+  ocena wg ChPL, „Postępy” i kopia. Osobna sprawa to trwały zapis tego stanu (etap 1, punkt 5; znacznik usunięcia sejf
+  kasuje po 365 dniach): byłby to nowy zapis w danych pacjenta, więc poza otwartą wizytą wymaga decyzji właściciela
+  (instrukcja EDM § 2 pkt 1). Sposób zapisu przedstawi do akceptacji PR punktu 5 etapu 1. Propozycja: (a) tak; (b)
+  właściciel, przypadek po przypadku w Karcie, bez naprawy automatycznej; (c) lekarz może go przejąć jako nowy wpis;
+  (d) zostają tylko do odczytu, a kopia przepisuje je bez zmian (etap 4); (e) poprzednia zachowana wersja, a ocena wg
+  ChPL jest wstrzymana jak przy konflikcie dwóch wersji (ustalenie (2) z 2026-11-17/18).
 - **DO15** — słownik i sposób pokazania powodu. W otyłości dziś: „wpis”, „Popraw”, „Usuń”. W GH: „punkt”, „Edytuj”,
   „Unieważnij punkt”, przyczyny „Wpis omyłkowy”, „Punkt zdublowany”, „Inna przyczyna”. Propozycja: w otyłości zostaje
   „wpis”; nazwy przycisków, przyczyn i teksty odmowy są ujednolicone z GH tam, gdzie znaczą to samo. Powód
@@ -1453,8 +1462,8 @@ Pytania pomocnicze (nie są decyzjami, ale zmieniają wagę ryzyk):
 
 ## Materiały analizy
 
-Plan powstał w czterech krokach (wszystkie wykonał wykonawca w sesji roboczej; „osobna” analiza to osobne przejście
-tej samej pracy z innego punktu widzenia, nie opinia innej osoby):
+Plan powstał w pięciu krokach (wszystkie wykonał wykonawca w sesji roboczej; „osobna” analiza to osobne przejście tej
+samej pracy z innego punktu widzenia, nie opinia innej osoby):
 
 1. dziesięć równoległych analiz kodu (wzorzec GH, funkcje DocPro, dane, Karta dziś, moduł GH jako wzorzec kodu,
    konsumenci danych, wizyta i EDM, testy i CI, czytelne źródła, reguły kliniczne);
@@ -1471,8 +1480,11 @@ tej samej pracy z innego punktu widzenia, nie opinia innej osoby):
    potwierdzono, 28 potwierdzono częściowo, żadnej nie odrzucono; uwagi dotyczące tego samego miejsca scalono i
    naniesiono w tej wersji. Doszły m.in.: przejęcie punktu lustra w etapie 6, dwa kroki unieważniania w etapie 6,
    ostrzeżenie „poza ChPL” w etapie 7b, poprawka strażnika „Zaleceń” w 8a, teksty `vilda_auth_ui.js` w 8b, DO5 (c) i
-   propozycje w DO2 (f), DO7 i DO11 (d). Ustalenia z sond weryfikatorów (drugi zapis rozpoczętej wizyty, data notatki
-   a `visitContext`, wariant A reguły kolejności) pochodzą z kodu uruchomionego poza przeglądarką.
+   propozycje w DO2 (f), DO7 i DO11 (d). Ustalenia z sond kontroli i weryfikacji (drugi zapis rozpoczętej wizyty, data
+   notatki a `visitContext`, wariant A reguły kolejności) pochodzą z kodu uruchomionego poza przeglądarką. Reguły A
+   nie ma jeszcze w aplikacji: sonda układa wpisy według jej opisu w DO13, a podział na cykle liczy kod reguł cykli z
+   aplikacji. Naniesioną zmianę sprawdziły jeszcze dwa osobne przejścia z weryfikacją (fakty scalonych tekstów,
+   spójność): 16 uwag, 9 potwierdzonych, 6 częściowo, 1 odrzucona — naniesione.
 
 Skrypty pomiarów i sond powstały w sesji roboczej i nie są w repozytorium. Sposób pomiaru mają liczby w tabeli „Stan
 dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond mają wejść do repozytorium w etapie 1.
