@@ -256,7 +256,7 @@ export async function loadPatient(frame, patientId, choice = 'new', { clear = fa
     await readyForPatient(start);
   }
   if (route || await start.evaluate(() => !!window.VildaHomeGabinet?.isAvailable())) {
-    await openPatientOverview(start, patientId);
+    await openPatientOverview(start, patientId, { discardUnboundForm: clear && route === 'docpro' });
     await openVisitAnalysis(start, choice);
     if (route && route !== 'start') {
       await page.evaluate(key => window.VildaShell.navigate(key), route);

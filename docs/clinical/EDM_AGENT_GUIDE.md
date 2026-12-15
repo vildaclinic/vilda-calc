@@ -83,6 +83,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Od 2026-12-15 „Wyczyść” z narzędzi wraca do tej samej karty i pyta o jej zamknięcie.
     Zamknięcie z menu uwzględnia niezapisane wyniki i trwający zapis w Jednostkach lab.,
     również w tle. Zapis wizyty nie zastępuje zapisu wyników badań.
+13. **Tożsamość przy zapisie wizyty.** Przyjęty 2026-12-15 kierunek prac (P-TOZSAMOSC-ZAPISU).
+    Przy przenoszeniu pól między formularzami sprawdzaj konto, kartotekę i wizytę. Zbieżność danych
+    osobowych nie potwierdza, do kogo należy szkic. W razie sprzeczności zatrzymaj zapis.
+    Nowa wizyta i wybór osoby w Szybkiej ścieżce zachowują własne potwierdzenia.
 
 ## 3. Reguły do brania pod uwagę
 

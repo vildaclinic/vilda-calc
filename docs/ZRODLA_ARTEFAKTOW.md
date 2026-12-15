@@ -5910,3 +5910,14 @@ Testy: `tests/unit/karta-leczenie.test.mjs` („punktu nie ma na liście …”,
 Testy: `tests/unit/karta-leczenie.test.mjs` („5A18 4 — zakładka „Leczenie” bez karty GH”), `tests/unit/home-patient-native-diary-boundary.test.mjs` (wynik `Kl_leczenie` z produkcyjnego kodu: Gabinet — `pokazPunktGh` null, Karta bez Gabinetu — skok z tą samą treścią, zakładką i listą punktów; atrapa `Kg_skokBezKarty` w kontekście testu), E2E `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` („5A18 4: pusta lista punktów …”, komputer i telefon 390 px). Opis: `docs/clinical/ALGORITHMS.md`, P-GH-DO-KARTY-5A, „Poprawka 15 — pusta lista punktów”.
 
 **Granice.** Karta w Gabinecie (powłoka, Start), natywny blok Karty, sejf, zapis i synchronizacja bez zmian; notatka bez punktu — „Trend dawki” jak dotąd. Testy: `tests/unit/karta-leczenie.test.mjs` („P-GH-DO-KARTY 5a, poprawka 15 …”), `tests/unit/skok-gh-rozgloszenie.test.mjs`, `tests/unit/search-return-auth.test.mjs`, `tests/unit/ui-intent-auth-integration.test.mjs` (opcje `se()` z `ghPointId`); E2E `tests/e2e/gh-skok-karta-bez-gabinetu.spec.mjs` (komputer i telefon 390 px) i KG-10 w `tests/e2e/karta-leczenie-etap3.spec.mjs`. Po `npm run podbij-wersje`: `node tools/clinical-audit-auth-delta.mjs --write` (warstwa bieżąca Karty; po tej łatce odświeżona lokalnie) i `node tools/update-clinical-workspace-base.mjs`.
+
+## P-TOZSAMOSC-ZAPISU (2026-12-15)
+
+Źródłem są publikowane pliki. W `vilda_data_import_export.js` odrębne kontrole chronią wczytanie
+(`runAcceptedPatientLoad`), zapis roboczy (`oe`, `mergeMainSessionOwnedFields`) i zapis w bazie
+(`BdupId`, `prepareNativeSaveCarry`, `qe`). Przy imporcie pliku `Ye` przekazuje do porównania
+lokalnego formularza nazwę i pola osoby. Identyfikator z pliku nadal obsługuje `forImportedFile`.
+W `vilda_visit_context.js` moduł pamięta w RAM źródło jawnego przejścia przez „Nowy pomiar”.
+W `vilda_home_encounter.js` Szybka ścieżka sprawdza nadal otwartą wizytę w procedurze zapisu.
+Zmiany nie wymagają kompilacji. Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
