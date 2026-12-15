@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.773';
+const SW_VERSION = '1.1.774';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -831,6 +831,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_07.js?v=5',
   '/inline_ustawienia_07.js?v=6',
   '/inline_ustawienia_07.js?v=7',
+  '/inline_ustawienia_07.js?v=8',
 
   '/sidebar.css',
   '/vilda_chrome.css',
@@ -2117,6 +2118,7 @@ const CORE_SHELL_URLS = [
   '/vilda_visit_context.js?v=2',
   '/vilda_visit_context.js?v=3',
   '/vilda_visit_context.js?v=4',
+  '/vilda_visit_context.js?v=5',
   '/vilda_visit_history_ui.js?v=1',
   '/vilda_visit_history_ui.js?v=2',
   '/vilda_visit_history_ui.css?v=1',
@@ -2250,6 +2252,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_encounter.js?v=26',
   '/vilda_home_encounter.js?v=27',
   '/vilda_home_encounter.js?v=28',
+  '/vilda_home_encounter.js?v=29',
   '/vilda_home_gabinet.js?v=1',
   '/vilda_home_gabinet.js?v=2',
   '/vilda_home_gabinet.js?v=3',
@@ -2902,6 +2905,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=421',
   '/vilda_chrome.js?v=422',
   '/vilda_chrome.js?v=423',
+  '/vilda_chrome.js?v=424',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -3272,6 +3276,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_therapy_resource_audit.js?v=38',
   '/vilda_gh_therapy_resource_audit.js?v=39',
   '/vilda_gh_therapy_resource_audit.js?v=40',
+  '/vilda_gh_therapy_resource_audit.js?v=41',
   '/vilda_app_helpers.js',
   '/vilda_app_helpers.js?v=2',
   '/vilda_app_helpers.js?v=3',
@@ -3735,6 +3740,7 @@ const CORE_SHELL_URLS = [
   '/ios26-ui.js?v=48',
   '/ios26-ui.js?v=49',
   '/ios26-ui.js?v=50',
+  '/ios26-ui.js?v=51',
   '/tutorial.js?v=6',
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
@@ -4367,6 +4373,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=320',
   '/vilda_session_bridge.js?v=321',
   '/vilda_session_bridge.js?v=322',
+  '/vilda_session_bridge.js?v=323',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -4986,6 +4993,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=113',
   '/vilda_shell.js?v=114',
   '/vilda_shell.js?v=115',
+  '/vilda_shell.js?v=116',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
@@ -5559,6 +5567,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_dob_age.js?v=15',
   '/vilda_dob_age.js?v=16',
   '/vilda_dob_age.js?v=17',
+  '/vilda_dob_age.js?v=18',
   '/vilda_advanced_growth.js?v=50',
   '/vilda_advanced_growth.js?v=51',
   '/vilda_advanced_growth.js?v=52',
@@ -8731,8 +8740,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-1d942659eda2.json",
-  "sha256": "1d942659eda25705c3a08e27967a49b68ae9dd8ee8ade263bceaef2b20f807d8",
+  "url": "/runtime/visit-ui-precache/precache-1352521670e0.json",
+  "sha256": "1352521670e06c90706577e6080582b7666d3ea6fe182f522ff04f863bf5f095",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -8747,8 +8756,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "09f565582c5d3a70d285e39cfc74a6a214a50858d741cfafcf4266bbecaf693a"
     },
     {
-      "url": "/vilda_visit_context.js?v=4",
-      "sha256": "2a15de62c528a4288f5a1a4a10beea20fdd5d77ff9970a3c786605b5ae3a71e9"
+      "url": "/vilda_visit_context.js?v=5",
+      "sha256": "cb6f7e3bd0413e5c99264540a24f18991bbb5f53dc6efa040910ce3793246e89"
     },
     {
       "url": "/vilda_visit_history_ui.js?v=2",
@@ -8943,8 +8952,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "e73012ae0f6edc607a6b6a4975cb4b60c19c01b7ff712bdf7848c000e65ba031"
     },
     {
-      "url": "/vilda_home_encounter.js?v=28",
-      "sha256": "e5d9f3936715a810f62e130f6407d06efa7aba102e83844db9f9b078d9d53254"
+      "url": "/vilda_home_encounter.js?v=29",
+      "sha256": "e436e05bc1f6680acf88a6695edef165ca656a2ec2cf2a884aa852b2db75c19f"
     },
     {
       "url": "/vilda_home_gabinet.js?v=52",
@@ -9578,12 +9587,64 @@ self.addEventListener('fetch', (event) => {
   );
 });
 
+// A waiting worker can take over every tab, including standalone pages. Ask each
+// app window directly. The shell checks its own panes, including background ones.
+// Only the yes/no answer travels between contexts, never a clinical identifier.
+async function updateWindows() {
+  const clients = await self.clients.matchAll({ type: 'window', includeUncontrolled: true });
+  return clients.filter(client => {
+    if (client.frameType === 'nested') return false;
+    const url = new URL(client.url);
+    if (url.origin !== self.location.origin || !url.pathname.startsWith(SCOPE_PATH)) return false;
+    const path = normalizeNavigationPath(unscopePathname(decodeURIComponent(url.pathname)));
+    return DOCUMENT_PATHS.has(path) || STANDALONE_DOCUMENTS.has(path);
+  });
+}
+
+function updateWindowReady(client) {
+  return new Promise(resolve => {
+    const channel = new MessageChannel();
+    const timeout = setTimeout(() => finish(false), 1800);
+    function finish(ready) {
+      clearTimeout(timeout);
+      channel.port1.close();
+      resolve(ready);
+    }
+    channel.port1.onmessage = event => finish(event.data === true);
+    channel.port1.onmessageerror = () => finish(false);
+    try {
+      client.postMessage({ type: 'VILDA_UPDATE_IDLE' }, [channel.port2]);
+    } catch {
+      finish(false);
+    }
+  });
+}
+
+async function checkUpdateWindows(activate) {
+  try {
+    const windows = await updateWindows();
+    const ready = await Promise.all(windows.map(updateWindowReady));
+    if (!ready.every(Boolean)) return false;
+    if (activate) {
+      // A new document might have opened while a background tab was answering.
+      const ids = new Set(windows.map(client => client.id));
+      if ((await updateWindows()).some(client => !ids.has(client.id))) return false;
+      await self.skipWaiting();
+    }
+    return true;
+  } catch {
+    return false;
+  }
+}
+
 self.addEventListener('message', (event) => {
   // Wiadomości do service workera wysyłają wyłącznie strony z jego własnego originu;
   // jawna kontrola odrzuca każdą inną wartość, gdyby przeglądarka ją podała.
   if (event.origin && event.origin !== self.location.origin) return;
-  if (event?.data?.type === 'SKIP_WAITING') {
-    self.skipWaiting();
+  if (event?.data?.type === 'SKIP_WAITING' || event?.data?.type === 'VILDA_UPDATE_CHECK') {
+    event.waitUntil(checkUpdateWindows(event.data.type === 'SKIP_WAITING').then(allowed => {
+      event.ports?.[0]?.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed });
+    }));
   } else if (event?.data?.type === 'VILDA_WERSJA' && event.ports && event.ports[0]) {
     // P-WERSJA-APLIKACJI: Ustawienia pokazują wersję SW, który obsługuje to urządzenie (strona nie ma kopii numeru).
     event.ports[0].postMessage({ type: 'VILDA_WERSJA', wersja: SW_VERSION });

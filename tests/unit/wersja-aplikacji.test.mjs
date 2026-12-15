@@ -583,10 +583,13 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: service worker odpowiada swoją SW_VERSION
     expect(p.wyslane).toEqual([{ type: 'VILDA_WERSJA', wersja: WERSJA_SW }]);
   });
 
-  it('SW2: SKIP_WAITING dalej woła skipWaiting; nieznany typ bez odpowiedzi; VILDA_WERSJA bez portów nie rzuca', () => {
+  it('SW2: SKIP_WAITING po zgodzie kart, nieznany typ bez odpowiedzi, VILDA_WERSJA bez portów nie rzuca', async () => {
     const { self, wiadomosc } = uruchomSW();
     const p = port();
-    wiadomosc({ data: { type: 'SKIP_WAITING' }, ports: [p] });
+    self.clients.matchAll = async () => [];
+    let completed;
+    wiadomosc({ data: { type: 'SKIP_WAITING' }, ports: [], waitUntil(promise) { completed = promise; } });
+    await completed;
     expect(self.skipWaiting).toHaveBeenCalledTimes(1);
     wiadomosc({ data: { type: 'COS_INNEGO' }, ports: [p] });
     expect(() => wiadomosc({ data: { type: 'VILDA_WERSJA' } })).not.toThrow();
@@ -595,6 +598,36 @@ describe('E2-PR1w P-WERSJA-APLIKACJI: service worker odpowiada swoją SW_VERSION
     expect(p.wyslane).toEqual([]);
     expect(self.skipWaiting).toHaveBeenCalledTimes(1);
   });
+
+  it.each(['busy', 'timeout', 'new tab', 'error', 'all ready', 'check only'])(
+    'SW sprawdza okna przed aktywacją i nie żąda danych pacjenta (%s)', async mode => {
+      const { self, wiadomosc } = uruchomSW();
+      const p = port();
+      const makeWindow = (id, name) => ({
+        id, url: 'https://vilda.test/' + name,
+        postMessage: vi.fn(({ type }, [reply]) => {
+          if (type !== 'VILDA_UPDATE_IDLE' || mode === 'timeout' && id === 2) return;
+          reply.postMessage(!(mode === 'busy' && id === 2));
+        }),
+      });
+      const windows = [makeWindow(1, 'app.html#/start'), makeWindow(2, 'docpro.html?standalone=1')];
+      const next = makeWindow(3, 'terminarz.html');
+      self.clients.matchAll = vi.fn(async () => {
+        if (mode === 'error') throw new Error('registration lost');
+        if (mode === 'new tab' && self.clients.matchAll.mock.calls.length > 1) return [...windows, next];
+        return windows;
+      });
+      let completed;
+      const type = mode === 'check only' ? 'VILDA_UPDATE_CHECK' : 'SKIP_WAITING';
+      wiadomosc({ data: { type }, ports: [p], waitUntil(promise) { completed = promise; } });
+      await completed;
+      expect(self.clients.matchAll).toHaveBeenCalledWith({type: 'window', includeUncontrolled: true});
+      if (mode !== 'error') for (const win of windows) {
+        expect(win.postMessage.mock.calls[0][0]).toEqual({ type: 'VILDA_UPDATE_IDLE' });
+      }
+      expect(p.wyslane).toEqual([{type: 'VILDA_UPDATE_RESULT', allowed: ['check only', 'all ready'].includes(mode)}]);
+      expect(self.skipWaiting).toHaveBeenCalledTimes(mode === 'all ready' ? 1 : 0);
+    });
 
   it('SW3: pytanie o wersję nie aktywuje oczekującego SW (bez skipWaiting)', () => {
     const { self, wiadomosc } = uruchomSW();
