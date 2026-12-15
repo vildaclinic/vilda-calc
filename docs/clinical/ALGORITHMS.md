@@ -13502,6 +13502,12 @@ Właściciel zaakceptował regułę: dymek czeka, dopóki dopisanie cyfr może j
 
 **Wersje.** `vilda_klawiatura.js` 2, `vilda_shell.js` 67, `vilda_shell.css` 20; SW 1.1.304 → 1.1.305.
 
+### P-STALE-MENU — zamknięcie przeglądanej karty z narzędzi (2026-12-15)
+
+- Na polecenie właściciela poprawiono „Wyczyść” i sprawdzono trzy akcje menu na podstronach. Powrót do przeglądanej karty korzysta z jej bieżącej wersji. Nie rozpoczyna edycji ani nowej wizyty. Po odświeżeniu tożsamości pacjenta powłoka ponawia sprawdzenie uprawnień przycisków.
+- Przypadek syntetyczny. Karta A → Jednostki lab. → wpisane TSH w pakiecie Tarczyca → „Wyczyść”. Wynik pozostaje dostępny do zapisu. Po wyczyszczeniu pól badania menu pyta o zamknięcie karty A. Potwierdzenie wraca do Gabinetu w tym samym oknie. Zapisane wizyty i wyniki A i B pozostają bez zmian.
+- Bez zmian wzorów, jednostek, progów, interpretacji, formatu dokumentacji i zasad jej zapisu. Szczegóły w [opisie panelu](../SIDEBAR_NAVIGATION_STABILITY.md). Testy w `tests/e2e/menu-wyczysc-*.spec.mjs`, `tests/e2e/home-gabinet-lab-documentation.spec.mjs` i `tests/unit/lab-pin-pinned-state.test.mjs`.
+
 ### P-STALE-MENU — stałe akcje pacjenta i zapis otwartej wizyty (2026-12-14)
 
 - Właściciel zaakceptował uproszczoną makietę na komputer i telefon z zachowaniem dotychczasowego wyglądu przycisku „Zapisz zmiany”. Panel rezerwuje miejsce na dane i stan wizyty. Skrót w nagłówku telefonu oraz Ctrl/Cmd+S korzystają z tej samej akcji.

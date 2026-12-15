@@ -144,6 +144,9 @@ test('Klirens bez własnego pomiaru pokazuje potwierdzenie zapisu wizyty', async
   await page.locator('#saveDataBtnSidebar').click();
   await expect(status).toHaveAttribute('data-save-state', 'saved', {timeout: 15_000});
   await expect(page).toHaveURL(/#\/klirens$/);
+  const documents = page.locator('aside.sidebar-v2 #patientDocumentsBtnSidebar');
+  await expect(documents).not.toHaveAttribute('aria-disabled', 'true');
+  await expect(status).toHaveAttribute('data-save-state', 'saved');
   const after = await rows();
   expect(after.b).toEqual(before.b);
   expect(after.a).toMatchObject([{

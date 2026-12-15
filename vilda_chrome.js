@@ -708,7 +708,7 @@ function Cm_clearBlocked(doc,win){
     if(doc.documentElement.classList.contains("vilda-auth-locked"))return true;
     var auth=doc.getElementById("vilda-auth-ui-root");
     if(auth&&Cm_clearDisplayed(auth,win)&&auth.querySelector(".vilda-auth-screen,.vilda-auth-patients,.vilda-auth-patient-card,.vilda-auth-overlay"))return true;
-    var dialogs=doc.querySelectorAll('[aria-modal="true"],[role="dialog"]');
+    var dialogs=doc.querySelectorAll('dialog[open],[aria-modal="true"],[role="dialog"]');
     for(var index=0;index<dialogs.length;index++){
       var dialog=dialogs[index];
       // The status popover fades for 180 ms after te() closes it. Its
@@ -772,8 +772,8 @@ function Cm_clearContext(ownSave){
 // visit that could not be reopened leaves Start or the office above the
 // session's patient. The status then warns of unsaved data, yet no visible form
 // can act. Clear reopens that patient's card and asks the card's close question
-// there, so the clinician sees whose data it concerns. A saved patient keeps
-// the previous rule: nothing is lost, and Start does not act on it.
+// there, so the clinician sees whose data it concerns. A saved chart uses
+// the same verified return as the tools.
 function Cm_clearReopenContext(){
   var source=Ch_saveContext();if(!source)return null;
   try{
@@ -833,7 +833,7 @@ function Cm_clearUnbound(context,opener){
     if(settled)return;settled=true;
     if(Cm_clearCurrent.pending!==request)return;
     var still=current();Cm_clearCurrent.pending=false;
-    try{if(proceed&&still)Cm_clearPatientClick(context.button)}
+    try{if(proceed&&still&&!Cm_labBlocksClear(opener))Cm_clearPatientClick(context.button)}
     finally{Cm_refreshClear()}
     if(!proceed&&still&&Cm_visible(opener))Cm_focus(opener);
   }
@@ -887,9 +887,8 @@ function Cm_clearPatientClick(button){
   }
   button.click();
 }
-/* A verified form owns the only destructive action. A tool with an open
-   visit may return to that exact visit for confirmation. All other pages
-   offer an independent Start which never submits or clears any form. */
+/* A verified, visible form owns the only destructive action. Tools return
+   to the current chart for confirmation, including in read-only mode. */
 // Keep a normal handoff inert. A failed document or a partial initialization
 // that never signals readiness must still offer recovery after the shell timeout.
 let Cm_clearWait=null;
@@ -908,6 +907,80 @@ function Cm_clearWaiting(source,presentation){
   }
   return !Cm_clearWait.expired;
 }
+// Only the visible calculator can reset its own inputs. No patient Clear
+// event: it would also invalidate calculations in the other panels.
+function Cm_localClear(source){
+  try{
+    if(!source||r.frameElement)return null;
+    const {win,doc}=source,shell=r.VildaShell;
+    const pages={"homa-ir.html":"homa","steroidy.html":"steroidy","przelicznik-jednostek.html":"lab","cukrzyca.html":"cukrzyca"};
+    const route=pages[win.location.pathname.split("/").pop()];
+    if(!route||doc.readyState!=="complete"||win.document!==doc||
+       (shell?shell.getCurrentRoute()!==route:win!==r))return null;
+    const host=Cm_clearOwner(r),session=win.VildaSession;
+    if(!host||!session||!host.guest&&(!host.userId||!host.unlocked))return null;
+    const generation=shell?.getPatientContextToken(),ticket=shell?.captureSessionWriter(win);
+    const byId=id=>doc.getElementById(id);
+    function selection(){
+      const active=Ch_saveContext(),now=Cm_clearOwner(r);
+      if(active?.win!==win||active.doc!==doc||r.VildaShell!==shell||!now||
+         host.vault!==now.vault||host.userId!==now.userId||host.guest!==now.guest||host.unlocked!==now.unlocked||
+         win.VildaSession!==session||win.sessionStorage.getItem("vildaCurrentPatientId")||win._vildaCurrentPatientId||
+         Ch_headerPatient()||Cm_clearBlocked(o,r)||doc!==o&&Cm_clearBlocked(doc,win))return null;
+      if(shell&&(!ticket||shell.getCurrentRoute()!==route||!shell.isSessionWriterCurrent(ticket,win)||
+          shell.getPatientContextToken()!==generation||shell.getHeaderPatient()||shell.isMenuSaving()))return null;
+      // Some reference tools have only a session bridge, no vault in the frame.
+      if(host.guest?session.hasSessionKey()||session.isLoggedIn():
+          !session.isLoggedIn()||!session.hasSessionKey()||
+          win.VildaVault&&win.VildaVault.getCurrentUser()?.userId!==host.userId)return null;
+      if(win.VildaAuthUI?.isBootReady?.()===false)return null;
+      function local(id,label,action){
+        const button=byId(id);
+        if(!Cm_clearDisplayed(button,win)||button.disabled||button.getAttribute("aria-disabled")==="true"||
+           button.getAttribute("aria-busy")==="true")return null;
+        return {key:id,button,label,action};
+      }
+      if(route==="homa"&&typeof win.resetHoma==="function")return local("resetBtn","pola i wynik HOMA-IR");
+      if(route==="steroidy"&&typeof win.vildaClearSteroidCalculation==="function")
+        return local("calcForm","pola i wyniki kalkulatora Steroidy",win.vildaClearSteroidCalculation);
+      if(route==="lab"&&win.VildaLabConverterRuntime&&!byId("labPinOverlay")){
+        const card=byId("labPackageCard");
+        if(card?.hidden&&byId("labModeSingle")?.getAttribute("aria-selected")==="true")
+          return local("labClearBtn","pola pojedynczego badania");
+        // A locked package, its creator or a hidden entry form has no local reset.
+        if(card&&!card.hidden&&byId("labModePackage")?.getAttribute("aria-selected")==="true")
+          return local("labPkgClear","pola bieżącego pakietu badań");
+      }
+      if(route==="cukrzyca"&&win.vildaDiabetesPersistence){
+        // The launcher removes all saved calculations. The daily calculator
+        // also deletes its table. Neither is a field reset.
+        if(Cm_clearDisplayed(byId("macroContent"),win))return local("clearMacroFormBtn","składniki i wynik posiłku");
+        if(Cm_clearDisplayed(byId("doseContent"),win))return local("doseClearBtn","pola i wynik kalkulatora dawki");
+      }
+      return null;
+    }
+    const selected=selection();
+    if(!selected)return null;
+    return {mode:"local",key:selected.key,title:"Wyczyść "+selected.label,run(){
+      try{
+        const token=host.guest?null:host.vault.captureSyncOperationSession();
+        function current(){
+          const item=selection();
+          if(!item||item.button!==selected.button||item.action!==selected.action)return false;
+          if(!host.guest)host.vault.assertSyncOperationSession(token);
+          const main=win.VildaPersistence.readMainSession();
+          return !main?.patientId&&!main?.visit?.patientId;
+        }
+        // Macro already asks about discarding ingredients in its native handler.
+        if(!current()||selected.key!=="clearMacroFormBtn"&&!r.confirm("Wyczyścić "+selected.label+"?")||!current())return false;
+        if(selected.action)return selected.action();
+        selected.button.click();
+        return true;
+      }catch{return false}
+    }};
+  }catch{return null}
+}
+
 function Cm_clearMode(presentation){
   const source=Ch_saveContext(),win=source?.win,doc=source?.doc;
   if(Cm_clearCurrent.pending||Cm_clearVisit.pending||r.VildaShell?.isMenuSaving?.()||
@@ -916,7 +989,9 @@ function Cm_clearMode(presentation){
     if(doc&&doc!==o&&Cm_clearBlocked(doc,win)||
         win?.VildaDataImportExport?.isSaveUserDataPending?.()||
         doc?.querySelector('[data-vhome-screen="registration"]')||win?.VildaHomePatientNative?.hasOpenInlineEditor?.())return {mode:"blocked"};
-    if(Cm_clearWait?.expired)return {mode:"recovery"};
+    if(Cm_clearWait?.expired||doc?.readyState==="complete"&&
+        (doc.getElementById("clearAllDataBtn")||doc.getElementById("clcrForm"))&&
+        (win.VildaClearRecovery?.ready()===false||!win.VildaUnsavedGuard?.run))return {mode:"recovery"};
     const context=Cm_clearContext();
     if(context)return {mode:context.closePatient?"patient":win.VildaSaveStatusIndicator?.getUnboundForm?.()?"unbound":"calculation",context};
     if(win?.VildaSaveStatusIndicator?.getState?.()==="saving")return {mode:"blocked"};
@@ -925,28 +1000,52 @@ function Cm_clearMode(presentation){
     const unbound=Cm_clearUnboundContext();
     if(unbound)return {mode:"unbound",unbound};
     const route=r.VildaShell?.getCurrentRoute?.();
-    if(route&&route!=="docpro"&&route!=="klirens"){
-      const visit=Cm_visitReturn(),header=visit&&Ch_headerPatient();
-      if(header&&!header.parked&&!header.busy&&header.patientId===visit.patientId&&
-          header.visitId===visit.visitId&&visit.isCurrent())return {mode:"visit",visit};
+    if(route!=="docpro"&&route!=="klirens"&&(route||win?.VildaHomeGabinet)){
+      const header=Ch_headerPatient();
+      if(header&&!header.parked&&!header.busy){
+        const browse=header.mode==="browse";
+        const visit=browse?(r.VildaShell||win.VildaHomeGabinet)?.captureCardReturn?.():Cm_visitReturn();
+        if(visit&&header.patientId===visit.patientId&&header.visitId===visit.visitId&&visit.isCurrent())
+          return {mode:browse?"card":"visit",visit};
+      }
     }
+    if(!Ce()&&!presentation?.unbound){
+      const local=Cm_localClear(source);
+      if(local)return local;
+    }
+    return {mode:"blocked",title:Ce()?"Otwórz kartę pacjenta, aby zakończyć pracę.":"Brak aktywnego formularza do wyczyszczenia."};
   }catch{ /* Unreadable or partially loaded panels never authorize a clear. */ }
-  const rescue=r.VildaClearRecovery||typeof r.confirm==="function"&&typeof r.open==="function";
-  return {mode:rescue?"recovery":"blocked"};
+  return {mode:"blocked"};
+}
+// Closing the chart resets the lab pane too, including a hidden tab or
+// package. Read the actual inputs on click and after the close question.
+function Cm_labBlocksClear(opener){
+  const lab=o.querySelector('#appPanes iframe.app-pane[title="Jednostki laboratoryjne"]')?.contentWindow;
+  if(!lab)return false;
+  let state;
+  try{
+    if(!lab.document.getElementById("labValue")&&!lab.document.getElementById("labPkgClear"))return false;
+    state=lab.VildaLabClearState?.read();
+  }catch{}
+  if(state==="ready")return false;
+  const text=state==="pending"?"W Jednostkach lab. są niezapisane wyniki. Zapisz je lub wyczyść pola badania.":
+    "Nie można teraz sprawdzić wyników. Dokończ pracę w Jednostkach lab. i spróbuj ponownie.";
+  const notice=Ch_saveContext()?.win.VildaDymek||r.VildaDymek;
+  if(opener?.closest?.("[data-vilda-chrome-drawer]"))F(opener,text);
+  else if(notice?.pokaz)notice.pokaz(text,{ton:"uwaga"});
+  else if(opener)F(opener,text);
+  return true;
 }
 async function Cm_clearVisit(visit,opener){
-  // The return ticket is bound to the source route. Capture the matching
-  // encounter revision in Start too, before navigation consumes that ticket.
   try{
-    const home=o.querySelector('#appPanes iframe.app-pane[title="Start"]')?.contentWindow;
-    const owner=home?.VildaHomeGabinet?.captureVisitReturn?.({fromTool:true});
-    if(!owner||owner.patientId!==visit.patientId||owner.visitId!==visit.visitId||!owner.isCurrent()||!visit.isCurrent())return;
+    const home=r.VildaShell?o.querySelector('#appPanes iframe.app-pane[title="Start"]')?.contentWindow:r;
+    if(!home||!visit.isCurrent())return;
     Cm_closeDrawer({reason:"handoff"});
     Cm_clearVisit.pending=true;Cm_refreshClear();
-    if(!await visit.open()||!owner.isCurrent())return;
+    if(!await visit.open()||!(visit.ownerCurrent||visit.isCurrent)())return;
     const current=Cm_clearContext();
-    if(!current?.card||!current.closePatient||current.win!==home||current.patientId!==owner.patientId||
-        current.visitId!==owner.visitId||!current.card.current())return;
+    if(!current?.card||!current.closePatient||current.win!==home||current.patientId!==visit.patientId||
+        visit.visitId&&current.visitId!==visit.visitId||!current.card.current())return;
     Cm_clearCurrent(opener,false,current);
   }catch{ /* A cancelled return cannot be retried on a later patient. */ }
   finally{Cm_clearVisit.pending=false;Cm_refreshClear()}
@@ -955,14 +1054,14 @@ function Cm_clearMenu(opener){
   const action=Cm_clearMode(Cm_navigationPresentation());
   // A click intended to open help must never delete anything if the form
   // happened to finish loading since the previous paint.
-  if(action.mode!==opener.getAttribute("data-clear-mode")){Cm_refreshClear();return}
-  if(action.mode==="recovery"||action.context?.win.VildaClearRecovery?.ready(true)===false){
+  if(action.mode!==opener.getAttribute("data-clear-mode")||action.key&&action.key!==opener.getAttribute("data-clear-key")){Cm_refreshClear();return}
+  if(action.mode==="blocked")return;
+  if(action.mode==="local"){Cm_closeDrawer({reason:"handoff"});action.run();Cm_refreshClear();return}
+  if(action.mode==="recovery"){
     Cm_closeDrawer({reason:"handoff"});
-    if(r.VildaClearRecovery)r.VildaClearRecovery.open();
-    else if(r.confirm("Otworzy\u0107 Start w nowej karcie? Bie\u017c\u0105ce okno pozostanie otwarte.")){
-      r.open("app.html#/start","_blank","noopener,noreferrer");
-    }
-  }else if(action.visit)Cm_clearVisit(action.visit,opener);
+    r.VildaClearRecovery?.open();
+  }else if((action.visit||action.reopen||action.unbound)&&Cm_labBlocksClear(opener))return;
+  else if(action.visit)Cm_clearVisit(action.visit,opener);
   else if(action.reopen)Cm_clearReopen(action.reopen,opener);
   else if(action.unbound)Cm_clearUnbound(action.unbound,opener);
   else if(action.context)Cm_clearCurrent(opener);
@@ -972,6 +1071,7 @@ function Cm_clearCurrent(opener,patientOnly,returned){
   if(Cm_clearCurrent.pending||r.VildaShell?.isMenuSaving?.())return false;
   var context=returned||Cm_clearContext();
   if(!context||patientOnly&&(!context.closePatient||opener?.ownerDocument!==context.doc)){Cm_refreshClear();return false}
+  if(context.closePatient&&Cm_labBlocksClear(opener))return false;
   Cm_closeDrawer({reason:"handoff"});
   if(!Cm_sameClearContext(context)){Cm_refreshClear();return false}
   var request={context:context};Cm_clearCurrent.pending=request;Cm_refreshClear();
@@ -984,7 +1084,7 @@ function Cm_clearCurrent(opener,patientOnly,returned){
     var current=context.rapid&&ownSave ? Cm_clearPendingCurrent(context) : Cm_sameClearContext(context,ownSave);
     Cm_clearCurrent.pending=false;
     try{
-      if(proceed&&current){
+      if(proceed&&current&&(!context.closePatient||!Cm_labBlocksClear(opener))){
         if(context.rapid)context.rapid.clear(ownSave);
         else {
           Cm_clearPatientClick(context.button);
@@ -1031,7 +1131,7 @@ function Cm_bindClear(source){
   previous.forEach(function(item){item.cleanup.forEach(function(remove){remove()})});
   Cm_bindClear.sources=docs.map(function(doc){
     var item={doc:doc,auth:doc.getElementById("vilda-auth-ui-root"),cleanup:[]};
-    ["DOMContentLoaded","vilda:auth-loaded","vilda:auth-state-settled","vilda:auth-boot-settled","vilda:session-changed","vilda:guest-mode-changed","vilda:patient-loaded","vilda:persist-restored","vilda:main-session-restored","vilda:dob-restored","vilda:user-state-cleared","vilda:home-encounter-changed"].forEach(function(type){
+    ["DOMContentLoaded","readystatechange","vildaProAccessChanged","vilda:auth-loaded","vilda:auth-state-settled","vilda:auth-boot-settled","vilda:session-changed","vilda:guest-mode-changed","vilda:patient-loaded","vilda:persist-restored","vilda:main-session-restored","vilda:dob-restored","vilda:user-state-cleared","vilda:home-encounter-changed"].forEach(function(type){
       doc.addEventListener(type,Cm_scheduleClear);item.cleanup.push(function(){doc.removeEventListener(type,Cm_scheduleClear)});
     });
     if(typeof r.MutationObserver==="function"){
@@ -1041,6 +1141,10 @@ function Cm_bindClear(source){
       if(item.auth)observer.observe(item.auth,{childList:true,subtree:true,attributes:true,attributeFilter:["hidden","style","class"]});
       var button=doc.getElementById("clearAllDataBtn")||doc.getElementById("clearBtn");
       if(button)observer.observe(button,{attributes:true,attributeFilter:["hidden","disabled","aria-disabled","aria-busy"]});
+      for(const id of ["macroContent","doseContent","labPackageCard","labModeSingle","labModePackage","labPkgClear"]){
+        const node=doc.getElementById(id);
+        if(node)observer.observe(node,{attributes:true,attributeFilter:["hidden","aria-selected","disabled"]});
+      }
       item.cleanup.push(function(){observer.disconnect()});
     }
     return item;
@@ -1053,7 +1157,7 @@ function Cm_refreshClear(){
   var source=Ch_saveContext();Cm_bindClear(source);
   var pending=Cm_clearCurrent.pending;
   if(pending&&!Cm_clearPendingCurrent(pending.context))Cm_clearCurrent.pending=false;
-  const presentation=arguments[0],mode=Cm_clearMode(presentation).mode;
+  const presentation=arguments[0],action=Cm_clearMode(presentation),mode=action.mode;
   // P-FORMULARZ-BEZ-KARTY: whichever path clears it, the form has no open card.
   var unboundForm=null;try{unboundForm=source?.win.VildaSaveStatusIndicator?.getUnboundForm?.()||null}catch{}
   var nativeLabel=source?.doc.querySelector?.("[data-docpro-clear-label]");
@@ -1065,12 +1169,13 @@ function Cm_refreshClear(){
     if(nativeLabel.textContent!==localLabel)nativeLabel.textContent=localLabel;
   }
   const controls=o.querySelectorAll("[data-menu-clear]");
-  const title=mode==="patient"?"Zako\u0144cz prac\u0119 z tym pacjentem i wr\u00f3\u0107 do Gabinetu":
+  const title=action.title||(mode==="patient"?"Zako\u0144cz prac\u0119 z tym pacjentem i wr\u00f3\u0107 do Gabinetu":
+    mode==="card"?"Wróć do karty pacjenta, aby potwierdzić jej zamknięcie":
     mode==="unbound"?"Wyczy\u015b\u0107 formularz pacjenta"+(unboundForm?.name?" "+unboundForm.name:"")+" (karta pacjenta nie jest otwarta)":
     mode==="visit"?"Wr\u00f3\u0107 do otwartej wizyty, aby potwierdzi\u0107 zamkni\u0119cie karty":
     mode==="recovery"?"Otw\u00f3rz Start w nowej karcie bez zamykania bie\u017c\u0105cego okna":
     mode==="blocked"&&Cm_clearWait&&!Cm_clearWait.expired?"Trwa wczytywanie formularza\u2026":
-    mode==="blocked"?"Doko\u0144cz bie\u017c\u0105c\u0105 czynno\u015b\u0107 przed wyczyszczeniem":"Wyczy\u015b\u0107 wszystkie pola bie\u017c\u0105cego formularza";
+    mode==="blocked"?"Doko\u0144cz bie\u017c\u0105c\u0105 czynno\u015b\u0107 przed wyczyszczeniem":"Wyczy\u015b\u0107 wszystkie pola bie\u017c\u0105cego formularza");
   for(const button of controls){
     const disabled=mode==="blocked";
     Cm_paintPreparation(button,disabled?presentation?.clear:null,disabled&&presentation?.loading);
@@ -1078,6 +1183,7 @@ function Cm_refreshClear(){
     Ch_attr(button,"aria-disabled",disabled);
     Ch_attr(button,"aria-busy",!!(Cm_clearCurrent.pending||Cm_clearVisit.pending||disabled&&Cm_clearWait));
     Ch_attr(button,"data-clear-mode",mode);
+    if(action.key)Ch_attr(button,"data-clear-key",action.key);else button.removeAttribute("data-clear-key");
     Ch_attr(button,"title",title);
   }
 }

@@ -115,13 +115,17 @@ export async function globalLabReset(page, action) {
   const lab = await prepareLabReset(page);
   await fillLabResetForm(lab);
   const labMenu = await visibleChromeMenu(page);
-  // The guest lab owns no patient form. Its menu can only offer a separate Start.
+  // The guest lab can reset its own measurement. Cancel leaves it intact.
   const clear = labMenu.getByRole('button', { name: 'Wyczyść', exact: true });
-  await expect(clear).toHaveAttribute('data-clear-mode', 'recovery');
-  await clear.click();
-  const recovery = page.getByRole('dialog', { name: 'Otworzyć czysty Start?', exact: true });
-  await recovery.getByRole('button', { name: 'Anuluj', exact: true }).click();
-  await expect(recovery).toBeHidden();
+  await expect(clear).toHaveAttribute('data-clear-mode', 'local');
+  await expect(clear).toHaveAttribute('data-clear-key', 'labClearBtn');
+  const cancelled = page.waitForEvent('dialog').then(async dialog => {
+    const prompt = dialog.message();
+    await dialog.dismiss();
+    expect(prompt).toContain('pojedynczego badania');
+  });
+  await Promise.all([cancelled, clear.click()]);
+  await expect(page.locator('#vildaClearRecovery')).toBeHidden();
   await expect(lab.locator('#labValue')).toHaveValue('10');
   await expect(lab.locator('#labOverrideAge')).toHaveValue('30');
   expect(await lab.evaluate(() => window.__labSessionResetEvents)).not.toContain('shell.clear-all');

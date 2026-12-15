@@ -97,6 +97,14 @@ test('Gabinet preserves the open visit and specimen dates for single and package
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   await expect.poll(() => frame.evaluate(() => window.VildaPanelPacjent.wlasciciel())).toBe(patientId);
   await clearFromMenu(page, CLOSE_PATIENT);
+  await expect(frame.locator('#vhomeGabinetHeader')).toBeVisible();
+  await expect(lab.locator('#labValue')).toHaveValue('5,6');
+  await openLab(page);
+  await lab.locator('#labClearBtn').click();
+  await expect.poll(() => lab.evaluate(() => window.VildaLabClearState.read())).toBe('ready');
+  await page.goBack();
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
+  await clearFromMenu(page, CLOSE_PATIENT);
   await expect(frame.locator('[data-vhome-screen="office"]')).toBeVisible();
   expect(await frame.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
   await expectLabReset(lab);
