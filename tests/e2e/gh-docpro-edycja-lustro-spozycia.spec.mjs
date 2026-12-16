@@ -4,7 +4,7 @@
 // usuniętego punktu. Teraz zmiana pomiaru na liście punktów (usunięcie, dodanie, nowy wiek/wzrost/masa punktu)
 // bierze historię z kalkulatora Startu, jak nowa wizyta. Osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -133,8 +133,7 @@ async function deletePoint(scene) {
 }
 
 async function finishInDocPro(scene, revision) {
-  await expect(scene.docpro.locator('#docproFinishVisit')).toBeEnabled();
-  await scene.docpro.locator('#docproFinishVisit').click();
+  await finishDocProVisit(scene.docpro);
   await expect.poll(() => scene.start.evaluate(pid => window.VildaHomeEncounter.state(pid), scene.id), { timeout: 30_000 })
     .toMatchObject({ mode: 'browse', visitId: scene.visitId, revision, busy: false });
 }

@@ -533,11 +533,9 @@
          Zachowujemy legendę i pole na imię i nazwisko oraz używamy tych samych identyfikatorów,
          aby dane były synchronizowane pomiędzy stronami. -->
     <fieldset class="user-card">
-      <div id="docproVisitActions" hidden>
-        <span>Wizyta w toku</span>
-        <button type="button" id="docproFinishVisit">Zakończ wizytę</button>
-        <span id="docproFinishFeedback" role="status"></span>
-      </div>
+      <!-- Oba menu wywołują polecenie tego formularza, dopóki edytuje on tę wizytę. -->
+      <button type="button" id="docproFinishVisit" hidden disabled>Zakończ wizytę</button>
+      <span id="docproFinishFeedback" role="status"></span>
       <!-- Zmodyfikowane pole wieku: lata oraz opcjonalnie miesiące -->
       <!-- P-SPLIT na docpro (zlecenie właściciela 2026-09-15): tak jak na stronie głównej —
            widoczne Nazwisko/Imię, ukryte #name jako kanon „Nazwisko Imię" (czyta je kolektor,

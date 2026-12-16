@@ -106,22 +106,23 @@
   }
   let finishing = false, finishFeedbackVisit = null;
   function refreshFinish(mode) {
-    const bar = d.getElementById('docproVisitActions');
-    if (!bar) return;
-    const action = mode === 'edit' && w.VildaDataImportExport?.getWorkingVisitFinishAction?.();
-    if (bar.hidden !== !action) bar.hidden = !action;
     const button = d.getElementById('docproFinishVisit');
+    if (!button) return;
+    const action = mode === 'edit' && w.VildaDataImportExport?.getWorkingVisitFinishAction?.();
     const feedback = d.getElementById('docproFinishFeedback');
     if (finishFeedbackVisit && (!action || finishFeedbackVisit.patientId !== action.patientId ||
         finishFeedbackVisit.visitId !== action.visitId)) {
       feedback.textContent = '';
       finishFeedbackVisit = null;
     }
-    if (!action) return;
-    const disabled = finishing || !!action.reason;
+    const disabled = !action || finishing || !!action.reason;
+    const title = !action ? '' : action.reason || (finishing ? 'Trwa kończenie wizyty.' :
+      'Zapisz zmiany i przejdź do podglądu tej wizyty.');
+    if (button.disabled === disabled && button.title === title && button.hasAttribute('data-visit-active') === !!action) return;
+    button.toggleAttribute('data-visit-active', !!action);
     if (button.disabled !== disabled) button.disabled = disabled;
-    const title = action.reason || 'Zapisz zmiany i przejdź do podglądu tej wizyty.';
     if (button.title !== title) button.title = title;
+    d.dispatchEvent(new w.CustomEvent('vilda:docpro-finish-changed'));
   }
   async function finishVisit(event) {
     if (event.target?.id !== 'docproFinishVisit' || finishing || state().mode !== 'edit') return;
@@ -129,6 +130,7 @@
     const action = api?.getWorkingVisitFinishAction?.();
     if (!action || action.reason) return;
     const feedback = d.getElementById('docproFinishFeedback');
+    const previousToast = d.getElementById(w.VildaDymek?.ID);
     feedback.textContent = '';
     finishing = true;
     refreshFinish('edit');
@@ -138,7 +140,12 @@
     finally {
       finishing = false;
       const current = api.getWorkingVisitFinishAction();
-      if (!finished && current?.visitId === action.visitId && current.patientId === action.patientId) {
+      // The form's new refusal already has a polite live region. Keep the inline
+      // fallback for silent failures, including when a previous toast remains.
+      const toast = d.getElementById(w.VildaDymek?.ID);
+      const explained = toast && toast !== previousToast && !toast.hidden && toast.textContent.trim() &&
+        toast.dataset.visitFinishProblem === 'true';
+      if (!finished && !explained && current?.visitId === action.visitId && current.patientId === action.patientId) {
         finishFeedbackVisit = action;
         feedback.textContent = current.reason || 'Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej zakończeniem.';
       }

@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { closeChromeMenu, visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 // P-DOCPRO-PACJENT — kalkulator GH/IGF-1 w DocPro: pola robocze karty należą do wczytanego pacjenta.
@@ -231,7 +231,7 @@ test('K2 powłoka: wizyta A zapisana i zakończona → B w nowej wizycie ma wart
   await expect.poll(zapisana, { timeout: 30_000 }).toMatchObject({ program: WPIS_A.program, drug: WPIS_A.preparat, days: 37 });
   await expect.poll(async () => (await wizytaOtwarta(start, ids.a)).busy, { timeout: 30_000 }).toBe(false);
   await closeChromeMenu(page);
-  await docA.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await finishDocProVisit(docA);
   await expect.poll(async () => (await wizytaOtwarta(start, ids.a)).mode, { timeout: 60_000 }).toBe('browse');
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
 

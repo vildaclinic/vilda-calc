@@ -1,5 +1,5 @@
 import { expect } from '@playwright/test';
-import { visibleChromeMenu } from './chrome-menu-fixture.mjs';
+import { closeChromeMenu, visibleChromeMenu } from './chrome-menu-fixture.mjs';
 
 // Unlocking and restoring an encrypted chart can take over a minute on
 // mobile WebKit. Each caller's test budget still bounds the whole flow.
@@ -20,6 +20,25 @@ export async function openPatientPopover(frame) {
   if (!await popover.isVisible()) await page.locator('#vildaHeaderSaveStatus').click();
   await expect(popover).toBeVisible();
   return popover;
+}
+
+// W DocPro akcję udostępnia powłoka. Zawsze klikamy widoczną kontrolkę,
+// także po zapisie wykonanym w wysuwanym menu telefonu lub tabletu.
+export async function finishDocProVisit(docpro) {
+  const page = ownerPage(docpro);
+  let finish;
+  if (await page.locator('aside.sidebar-v2 .sidebar-inner').isVisible()) {
+    const toggle = page.locator('#docproVisitToggleSidebar');
+    if (await toggle.getAttribute('aria-expanded') !== 'true') await toggle.click();
+    finish = page.locator('#docproVisitMenuSidebar').getByRole('button', { name: 'Zakończ wizytę', exact: true });
+  } else {
+    await closeChromeMenu(page);
+    finish = (await openPatientPopover(docpro)).locator('[data-vsp-action="finish"]');
+  }
+  await expect(finish).toBeVisible();
+  await expect(finish).toHaveAccessibleName(/^Zakończ wizytę/u);
+  await expect(finish).toBeEnabled({ timeout: 15_000 });
+  await finish.click();
 }
 
 // key: start | finish | edit | close, as the popover names its actions.
