@@ -5,7 +5,8 @@ import { expect, test } from '@playwright/test';
 //
 // Usunięcie kopii to dopiero połowa poprawki — druga połowa to dowód, że lekarz nadal widzi
 // regułę. Ten test sprawdza obie strony naraz: treść na ekranie jest identyczna z tym, co oddaje
-// moduł kryteriów, i nie ma na niej żadnej z trzech reguł usuniętych jako niezgodne z ChPL.
+// moduł kryteriów, i nie ma na niej reguł usuniętych jako niezgodne z ChPL. Reguła roczna Mysimby wróciła
+// 2026-12-16 (Z17): ChPL z EMA (aktualizacja 07.10.2026), pkt 4.2, ją podaje.
 //
 // Dane wyłącznie FIKCYJNE.
 
@@ -74,9 +75,16 @@ test('tirzepatyd nie pokazuje reguły, której nie ma w ChPL', async ({ page }) 
   expect(tekst, 'usunięta reguła 6-miesięczna').not.toContain('6 miesiącach');
   expect(tekst, 'usunięta reguła 6-miesięczna').not.toContain('6 miesięcy');
   expect(tekst, 'brak progu przypisanego ChPL').not.toMatch(/<\s*5\s*%/);
+  // Z2: ChPL Mounjaro nie podaje terminu oceny odpowiedzi — zalecenia dla pacjenta też go nie podają.
+  const zalecenia = await page.locator('#obesityResult').textContent();
+  expect(zalecenia, 'Z2: bez terminu 6 miesięcy w zaleceniach').not.toContain('6 miesiącach');
 });
 
-test('naltrekson/bupropion: nakaz odstawienia bez dorobionej reguły rocznej', async ({ page }) => {
+// Z17 (2026-12-16): P-CHPL usunął regułę roczną jako nadinterpretację, bo nie było jej w ChPL przekazanej wtedy
+// właścicielowi. ChPL z EMA, pkt 4.2: „Leczenie produktem Mysimba należy przerwać po upływie roku, jeśli u pacjentów
+// nie nastąpiła utrata co najmniej 5% początkowej masy ciała”. Dawne brzmienie aplikacji („nie jest utrzymana”) nie
+// wraca: zdanie idzie za ChPL.
+test('naltrekson/bupropion: odstawienie po 16 tygodniach i reguła po roku z ChPL, z modułu kryteriów', async ({ page }) => {
   test.setTimeout(120_000);
   await otworzKarte(page);
 
@@ -85,8 +93,17 @@ test('naltrekson/bupropion: nakaz odstawienia bez dorobionej reguły rocznej', a
 
   expect(lista).toContain(zModulu);
   expect(zModulu).toContain('16 tyg.');
-  expect(zModulu, 'ChPL: weryfikacja raz w roku, bez progu utrzymania').toContain('raz w roku');
-  expect(lista.join(' '), 'usunięty dorobiony próg roczny').not.toContain('nie jest utrzymana');
+  expect(zModulu, 'ChPL pkt 4.2: weryfikacja raz w roku').toContain('raz w roku');
+  expect(zModulu, 'ChPL pkt 4.2: przerwać po upływie roku').toContain('po upływie roku leczenie należy przerwać');
+  expect(lista.join(' '), 'dawne brzmienie aplikacji nie wraca').not.toContain('nie jest utrzymana');
+  // Z5: zdanie stoi w „Informacjach dodatkowych” raz.
+  expect(lista.filter((x) => x === zModulu), 'zdanie raz, nie dwa razy').toHaveLength(1);
+  // Z10: zdanie dla pacjenta w zaleceniach pochodzi z modułu kryteriów.
+  const zalecenia = await page.locator('#obesityResult').textContent();
+  const dlaPacjenta = await page.evaluate(() => window.ObesityResponseCriteria.zdaniaPacjentaLeku('mysimba'));
+  expect(dlaPacjenta).toHaveLength(1);
+  expect(zalecenia).toContain(dlaPacjenta[0]);
+  expect(zalecenia).not.toContain('Po około 16 tygodniach');
 });
 
 test('semaglutyd: schemat dawkowania zna dawkę 7,2 mg', async ({ page }) => {

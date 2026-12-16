@@ -32,7 +32,7 @@ Rejestr jest inwentaryzacją techniczną. Nie nadaje opisanym modułom statusu w
 | LAB-HISTORY | Historia i porównanie zapisanych wyników badań (model bez UI) | `vilda_lab_history.js` | `lab-history-view.test.mjs`, `lab-history-vault.test.mjs` | test regresyjny modelu; moduł jeszcze nieładowany przez strony (PR1 planu historii) |
 | LAB-PANELS | Panele i interpretacje laboratoryjne | `lab_clinical_panels.js`, `lab_pin_result.js` | kontrola składni; brak dedykowanej regresji interpretacji klinicznych | wysoki priorytet; brak pełnego pokrycia klinicznego |
 | GH-IGF | Dawkowanie i monitorowanie GH/IGF-1 | `gh_igf_therapy.js`, `gh_therapy_monitor.js`, `gh_therapy_segments.js`, `vilda_gh_opakowania_dane.js`, `vilda_gh_opakowania.js`, `vilda_gh_dawka_dane.js`, `vilda_gh_dawka.js` | kontrola składni; testy PRO dotyczą uprawnień, nie dawkowania ani terapii; liczba wkładów, wstrzykiwaczy i fiolek: `gh-opakowania-waznosc` (Vitest + E2E, P-GH-WAZNOSC); dawka podawana, krok i limit jednego wstrzyknięcia: `gh-dawka-podawana` (Vitest + E2E, P-GH-DAWKA-PODAWANA); Increlex — dawka na podanie, krok 0,1 mg, nie więcej niż 0,12 mg/kg: `gh-dawka-podawana` (Vitest + E2E, P-GH-INCRELEX-PODANIE); „Aktualna dawka” Increlex w Karcie pacjenta: `karta-gh-increlex-dawka` (E2E, P-GH-INCRELEX-KARTA); pozostałe widoki dawki Increlex w Karcie pacjenta: `karta-gh-increlex-widoki` (E2E, P-GH-INCRELEX-WIDOKI); tytuł wpisów Increlex: `karta-pacjenta-historia-automat` (Vitest) i `gh-dawka-podawana` (E2E, P-GH-INCRELEX-TYTUL); zalecenia dla pacjenta i liczba iniekcji z podziałem dawki: `gh-dawka-podawana` (Vitest) i `gh-iniekcje-zalecenia` (E2E, P-GH-INIEKCJE-ZALECENIA); dawka domyślna niezależna od sposobu wpisania masy i program kursu ustawiany przez monitor: `gh-dawka-domyslna` (Vitest + E2E) i `gh-kalkulator-zmiana-pacjenta` K3 (E2E, P-GH-DAWKA-DOMYSLNA); edycja punktu nie zmienia leku ani dawki w karcie: `gh-edycja-karta` (Vitest + E2E, P-GH-EDYCJA-KARTA); wpis Increlexu przy zmianie masy i limit 0,12 mg/kg: `gh-increlex-masa` (Vitest + E2E, P-GH-INCRELEX-MASA) | wysoki priorytet przeglądu klinicznego |
-| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | kontrola składni; testy PRO dotyczą uprawnień, nie farmakoterapii | wysoki priorytet przeglądu klinicznego |
+| OBESITY-RX | Farmakoterapia i odpowiedź w otyłości | `obesity_therapy.js`, `obesity_therapy_monitor.js`, `obesity_response_criteria.js` | testy jednostkowe kryteriów ChPL, dawek i „Zaleceń”; siatki E2E monitora i „Zaleceń” | wysoki priorytet przeglądu klinicznego |
 | ANTIBIOTIC-RX | Schematy antybiotykoterapii | `antibiotic_therapy.js` | kontrola składni; brak dedykowanej regresji dawkowania | wymaga ponownego przeglądu mapowania źródeł |
 | BISPHOS-RX | Bisfosfoniany | `bisphos_therapy.js`, `bisphos_therapy_monitor.js` | kontrola składni; brak dedykowanej regresji dawkowania | zinwentaryzowane; dawki i limity do rejestru szczegółowego |
 | OTHER-RX | Grypa, nadciśnienie i tarczyca | `flu_therapy.js`, `hypertension_therapy.js`, `thyroid_cancer_kids.js` | kontrola składni; brak dedykowanej regresji dawkowania | źródło do weryfikacji per moduł |
@@ -19128,7 +19128,7 @@ Istniejące testy przypomnień, podpowiedzi pacjentów, Karty, nawigacji pacjent
 |---|---|---|---|---|
 | Wegovy (semaglutyd) | **brak progu i brak terminu** | — | — | ocena kliniczna |
 | Saxenda/Triglyva (liraglutyd 3,0 mg) | <5 % początkowej masy po 12 tyg. | masa ciała | dawka podtrzymująca 3,0 mg/dobę | **„Należy przerwać leczenie"** |
-| Mysimba (naltrekson/bupropion) | <5 % początkowej masy po 16 tyg. | masa ciała | rozpoczęcie leczenia | **„należy odstawić"**; dalej weryfikacja raz w roku |
+| Mysimba (naltrekson/bupropion) | <5 % początkowej masy po 16 tyg. | masa ciała | rozpoczęcie leczenia | **„należy odstawić"**; dalej weryfikacja raz w roku **[uzupełnione przez Z17, 2026-12-16: po upływie roku przerwać, jeśli nie nastąpiła utrata ≥5 % — ChPL pkt 4.2]** |
 | Mounjaro (tirzepatyd) | **brak progu i brak terminu** | — | — | ocena kliniczna |
 
 Kryteria pediatryczne bez zmian: semaglutyd 12–17 lat — BMI ≥5 % po 12 tyg. dawki 2,4 mg; liraglutyd 6–11 i 12–17 lat — BMI albo Z-score/BMI-SD ≥4 % po 12 tyg. dawki 3,0 mg/dobę.
@@ -19139,8 +19139,8 @@ Kryteria pediatryczne bez zmian: semaglutyd 12–17 lat — BMI ≥5 % po 12 tyg
 
 1. **Tirzepatyd — usunięto regułę, której w ChPL nie ma.** Aplikacja podawała „ocena odpowiedzi po 6 miesiącach: przy redukcji <5 % rozważyć kontynuację **(wg ChPL)**". Przeszukanie całego dokumentu: w punktach 4.1 i 4.2 dla wskazania „Kontrola masy ciała" nie ma progu, terminu ani kryterium odstawienia; jedyne trafienia na „6 miesięcy" dotyczą badania rakotwórczości u myszy i terminu złożenia PSUR. Reguła pochodziła najprawdopodobniej z brytyjskiej oceny refundacyjnej NICE TA1026, a nie z ChPL. Grupa `mounjaro-adult` ma teraz `metric: "clinical"`, `thresholdPct: null`, `windowWeeks: null`.
 2. **Liraglutyd — przywrócono siłę nakazu.** `obesity_therapy.js` mówił „Rozważyć przerwanie leczenia", ChPL mówi „Należy przerwać leczenie". `obesity_response_criteria.js` miał poprawnie `hardStop: true` — dwie warstwy mówiły lekarzowi co innego.
-3. **Naltrekson/bupropion — usunięto nadinterpretację reguły rocznej.** Aplikacja dokładała próg „odstawić, jeśli redukcja nie jest utrzymana ≥5 %". ChPL mówi wyłącznie: „Konieczność dalszego stosowania (…) należy zweryfikować po 16 tygodniach (…), a następnie weryfikować raz w roku" — bez progu.
-4. **Semaglutyd — dodano dawkę 7,2 mg.** ChPL z 14.07.2026: u dorosłych z wyjściowym BMI ≥30 kg/m² dawkę można zwiększyć do 7,2 mg raz na tydzień po co najmniej 4 tyg. stosowania 2,4 mg; przy braku poprawy klinicznej dotyczącej masy ciała podczas stosowania 7,2 mg dawkę należy zmniejszyć do 2,4 mg. U młodzieży dawki większe niż 2,4 mg nie są zalecane. Zaktualizowano też zdanie o nietolerancji, zgodnie z obecnym brzmieniem punktu 4.2.
+3. **Naltrekson/bupropion — usunięto nadinterpretację reguły rocznej.** Aplikacja dokładała próg „odstawić, jeśli redukcja nie jest utrzymana ≥5 %". ChPL mówi wyłącznie: „Konieczność dalszego stosowania (…) należy zweryfikować po 16 tygodniach (…), a następnie weryfikować raz w roku" — bez progu. **[ZASTĄPIONE przez Z17, 2026-12-16: ChPL Mysimby z EMA (wersja 07.10.2026), pkt 4.2: „Leczenie produktem Mysimba należy przerwać po upływie roku, jeśli u pacjentów nie nastąpiła utrata co najmniej 5% początkowej masy ciała”. Reguła wraca jako tekst w `rule` i `zdanie`; `evaluate()` jej nie ocenia — wpis „Leczenie otyłości — „Zalecenia”: teksty wg ChPL” (2026-12-16).]**
+4. **Semaglutyd — dodano dawkę 7,2 mg.** ChPL z 14.07.2026: u dorosłych z wyjściowym BMI ≥30 kg/m² dawkę można zwiększyć do 7,2 mg raz na tydzień po co najmniej 4 tyg. stosowania 2,4 mg; przy braku poprawy klinicznej dotyczącej masy ciała podczas stosowania 7,2 mg dawkę należy zmniejszyć do 2,4 mg. U młodzieży dawki większe niż 2,4 mg nie są zalecane. Zaktualizowano też zdanie o nietolerancji, zgodnie z obecnym brzmieniem punktu 4.2. **[ZMIENIONE przez Z1 i Z12, 2026-12-16: „Zalecenia” podawały 7,2 mg jako dawkę podtrzymującą u każdego pacjenta; teraz dawką podtrzymującą jest 2,4 mg, zdanie o 7,2 mg tylko u dorosłych, a zdanie o objawach z przewodu pokarmowego tylko u dorosłych — wpis „Leczenie otyłości — „Zalecenia”: teksty wg ChPL” (2026-12-16).]**
 
 ### Jedna warstwa prawdy
 
@@ -19164,10 +19164,10 @@ Charakterystyki produktów leczniczych przekazane przez właściciela 2026-09-19
 - **Wegovy** (semaglutyd) — ChPL, Aneks I, punkty 4.1, 4.2 i 5.1; wersja dokumentu `20260714_Wegovy_EU-PI-PL_cl`, 14.07.2026.
 - **Triglyva** (liraglutyd 6 mg/mL) — ChPL, punkty 4.1, 4.2 i 5.1; wersja z 10.04.2026 (plik z 30.04.2026).
 - **Saxenda** (liraglutyd 6 mg/mL) — ChPL, Aneks I, punkty 4.1 i 4.2; wersja dokumentu `20250626_Saxenda – EU-PI – PL_cl`, 26.06.2025. Przekazana przez właściciela 2026-09-20. **Tym samym zamknięte zostaje zastrzeżenie**, że aplikacja nazywa preparat „Saxenda", a podstawą była ChPL Triglyvy: brzmienie punktu 4.1 dla wszystkich trzech grup wiekowych jest teraz odczytane na dokumencie samej Saxendy i zgadza się z tym, co aplikacja miała wpisane.
-- **Mysimba** (naltrekson/bupropion) — ChPL, Aneks I, punkty 4.1 i 4.2 oraz Aneks II (przewodnik dla osoby przepisującej). Data zatwierdzenia tekstu nieodczytana z przekazanego pliku.
-- **Mounjaro** (tirzepatyd) — ChPL, Aneks I, punkty 4.1, 4.2 i 5.1. Data zatwierdzenia tekstu nieobecna w przekazanym wyciągu.
+- **Mysimba** (naltrekson/bupropion) — ChPL, Aneks I, punkty 4.1 i 4.2 oraz Aneks II (przewodnik dla osoby przepisującej). Data zatwierdzenia tekstu nieodczytana z przekazanego pliku. **[Uzupełnione 2026-12-16, decyzja właściciela DO10: pkt 10 jest pusty także w ChPL z EMA; wersja wg strony EMA 07.10.2026, pobrana 2026-12-16 — wpis „Leczenie otyłości — „Zalecenia”: teksty wg ChPL” (2026-12-16).]**
+- **Mounjaro** (tirzepatyd) — ChPL, Aneks I, punkty 4.1, 4.2 i 5.1. Data zatwierdzenia tekstu nieobecna w przekazanym wyciągu. **[Uzupełnione 2026-12-16, decyzja właściciela DO10: pkt 10 jest pusty także w ChPL z EMA; wersja wg strony EMA 21.09.2026, pobrana 2026-12-16 — wpis „Leczenie otyłości — „Zalecenia”: teksty wg ChPL” (2026-12-16).]**
 
-**Do uzupełnienia przez właściciela:** daty zatwierdzenia ChPL Mysimby i Mounjaro oraz potwierdzenie punktu 4.1 na ChPL Saxendy.
+**Do uzupełnienia przez właściciela:** daty zatwierdzenia ChPL Mysimby i Mounjaro oraz potwierdzenie punktu 4.1 na ChPL Saxendy. **[ZAMKNIĘTE: pkt 4.1 Saxendy potwierdzony 2026-09-20 (wyżej, „Saxenda”); daty — 2026-12-16, decyzja właściciela DO10 (wersja = data dokumentu na stronie EMA i data pobrania), wpis „Leczenie otyłości — „Zalecenia”: teksty wg ChPL” (2026-12-16).]**
 
 ## Postępy redukcji masy ciała u dorosłego — silnik (P-POSTEPY rata 1, 2026-09-19)
 
@@ -47308,6 +47308,134 @@ zamiast +2,75). Kategoria BMI („Otyłość”) i werdykty wg ChPL się nie zmi
 wczytaniu chłopca bez zmian. W trybie formularza tabela przelicza się po każdej zmianie płci, w obie strony: lista
 narysowana przy „Kobieta” po wyborze „Mężczyzna” pokazuje teraz wartości chłopięce. Pacjent bez płci: „—” (zob. „Pacjent
 bez płci”). BMI-SDS monitora jest tylko wyświetlane: nie trafia do sejfu, dziennika, Karty pacjenta ani kryteriów ChPL.
+
+**Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
+
+## Leczenie otyłości — „Zalecenia”: teksty wg ChPL (Z1–Z3, Z5, Z10–Z19, SW @SW@, `obesity_therapy.js` 14, `obesity_response_criteria.js` 6, 2026-12-16)
+
+**Podstawa.** Osobliwości Z1–Z3, Z5 i Z10–Z19 zamrożone w siatce testów „Zaleceń” (PR #1295) i opisane w planie
+(`docs/OTYLOSC_DO_KARTY_PLAN.md`, sekcja „Osobliwości zamrożone w siatkach”, tabela Z). Decyzje właściciela z
+2026-12-16: Z1, Z3 i Z5 — poprawić; Z2 — usunąć zdanie, jeśli ChPL nie podaje terminu oceny (sprawdzone ponownie tego
+dnia); Z10–Z19 — według propozycji z planu. Dokładne brzmienia, w tym zakres Z1 u dorosłych, są propozycją do akceptacji
+klinicznej właściciela w PR @PR@. Wersja źródła według decyzji właściciela z 2026-12-16 (DO10): data dokumentu na
+stronie EMA i data pobrania.
+
+**Źródła.** ChPL (EPAR, „Product information”, Aneks I; polska wersja językowa, angielska do porównania) pobrane ze
+stron EMA 2026-12-16. Pkt 10 („Data zatwierdzenia lub częściowej zmiany tekstu”) jest w tych plikach pusty, więc wersję
+wyznacza data ostatniej aktualizacji dokumentu na stronie EMA. Dokumentów nie dołączono do repozytorium (prawa autorskie
+podmiotów odpowiedzialnych); poniżej wyłącznie identyfikacja wersji.
+
+| Lek | Data dokumentu na stronie EMA | Pobrano | Plik PL: rozmiar, SHA-256 (początek) | Użyte punkty |
+|---|---|---|---|---|
+| Wegovy (semaglutyd) | 26.10.2026 | 2026-12-16 | 1 837 897 B, `dc0cd95ae66bc6a3` | 4.1, 4.2 |
+| Saxenda (liraglutyd) | 31.07.2025 | 2026-12-16 | 631 810 B, `d700a92c3e546ebd` | 4.1, 4.2 |
+| Mysimba (naltrekson/bupropion) | 07.10.2026 | 2026-12-16 | 658 668 B, `5eb3ba68613ff7b1` | 4.1, 4.2, ulotka |
+| Mounjaro (tirzepatyd) | 21.09.2026 | 2026-12-16 | 4 804 842 B, `16a064f66fff241d` | 4.1, 4.2, 4.4, 5.1, 5.3 |
+
+P-CHPL (2026-09-19) opierał się na plikach przekazanych przez właściciela (m.in. Wegovy 14.07.2026, Saxenda 26.06.2025).
+Tamtych plików nie ma w repozytorium, więc nie porównano ich z wersjami z EMA.
+
+**Problem i zmiana.** Zdania „Zaleceń” (tekst dla pacjenta do skopiowania lub wydruku) i „Informacji dodatkowych” (dla
+lekarza) w DocPro mówiły rzeczy, których w ChPL nie ma, albo pomijały to, co ChPL mówi. Wszystkie nowe zdania z
+dopiskiem „ChPL” są dosłownym brzmieniem polskiej ChPL, z wyjątkiem drobnych skrótów w „Informacjach dodatkowych” (np.
+„(ChPL, pkt 4.2)”).
+
+| Z | Lek, miejsce | Przed | Po | ChPL |
+|---|---|---|---|---|
+| Z1 | Wegovy, „Zalecenia” pkt 3 | „…do osiągnięcia dawki podtrzymującej 7,2 mg…” i punktor „Opcjonalnie: 7,2 mg (…)” u każdego pacjenta | „…dawki podtrzymującej 2,4 mg…”, schemat kończy się na „tyg. 17+: 2,4 mg (dawka podtrzymująca)”; od 18 lat i przy nieznanym wieku nowy punkt: „W razie potrzeby, u osób dorosłych z BMI wynoszącym ≥30 kg/m² na początku leczenia, dawkę można zwiększyć do 7,2 mg raz na tydzień po co najmniej 4 tygodniach stosowania dawki 2,4 mg. W przypadku braku poprawy klinicznej dotyczącej masy ciała podczas stosowania dawki 7,2 mg, dawkę należy zmniejszyć do 2,4 mg raz na tydzień.”; poniżej 18 lat: „Dawkę należy zwiększać do 2,4 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta. Nie jest zalecane stosowanie dawek większych niż 2,4 mg na tydzień.” | 4.2 |
+| Z2 | Mounjaro, „Zalecenia” | „Po 6 miesiącach leczenia lekarz oceni odpowiedź na leczenie (redukcję masy ciała) i zdecyduje o kontynuacji terapii.” | zdanie usunięte | 4.1, 4.2, 4.4, 5.1 — brak terminu i progu oceny; jedyne „6 miesięcy” to badanie na myszach (5.3) |
+| Z3 | Saxenda, schemat dawek | „(dawka podtrzymująca (docelowa))” | „(dawka podtrzymująca)” — w „Zaleceniach”, w tabeli dawkowania i w podpowiedzi dawki monitora | — |
+| Z5 | wszystkie leki, „Informacje dodatkowe” | zdanie kryterium ChPL dwa razy (z kwalifikacji i z listy zdań leku) | każde zdanie raz, w miejscu pierwszego wystąpienia | — |
+| Z10 | Mysimba, „Zalecenia” | „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” | „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.” | 4.1, 4.2, ulotka pkt 3 |
+| Z11 | Saxenda, „Zalecenia” i „Informacje dodatkowe” | „Jeśli dawka podtrzymująca (3,0 mg/d) nie jest tolerowana – leczenie należy przerwać.” (każdy wiek) | od 18 lat i przy nieznanym wieku: „Jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia.”; poniżej 18 lat: „Dawkę należy stopniowo zwiększać aż do osiągnięcia dawki wynoszącej 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta.”; w „Informacjach dodatkowych” oba zdania, każde z grupą wiekową | 4.2 |
+| Z12 | Wegovy, Saxenda, Mounjaro, „Zalecenia” | zdanie o poważnych objawach z przewodu pokarmowego: od 18 lat „…należy rozważyć…”, poniżej 18 lat „…powrót do maksymalnej dawki tolerowanej…” | tylko Wegovy od 18 lat i przy nieznanym wieku, „…można rozważyć…”; Wegovy poniżej 18 lat — bez tego zdania (zostaje zdanie z Z1); Saxenda — zdanie z Z11; Mounjaro — bez tego zdania; w „Informacjach dodatkowych” Wegovy dopisek „Dorośli:” | Wegovy 4.2 („Dorośli”) |
+| Z13 | Wegovy, „Informacje dodatkowe” | „W razie nietolerancji w trakcie eskalacji można rozważyć opóźnienie kolejnego zwiększenia o 4 tygodnie.” | zdanie usunięte | — |
+| Z14 | Saxenda, „Informacje dodatkowe” | „W razie nietolerancji można rozważyć opóźnienie eskalacji o dodatkowy tydzień.” | zdanie usunięte (zostaje zdanie z Z11) | — |
+| Z15 | Wegovy, pominięta dawka | bez zdania o kilku pominiętych dawkach | dopisane: „Jeżeli pominięto więcej dawek, należy rozważyć zmniejszenie dawki, którą ponownie rozpocznie się leczenie.” | 4.2 |
+| Z16 | Mounjaro, miejsce wstrzyknięcia | „podskórnie w brzuch, udo lub ramię.”; „Podanie podskórne (brzuch/udo/ramię) 1×/tydz., …” | „podskórnie w brzuch lub udo; w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba.”; „Podanie podskórne w brzuch lub udo; w tylną powierzchnię górnej części ramienia wstrzykuje inna osoba (ChPL, pkt 4.2). Raz na tydzień, o dowolnej porze, z posiłkiem lub bez.” | 4.2 |
+| Z17 | `obesity_response_criteria.js` | Mysimba: bez reguły po roku w `rule` i `zdanie`; Saxenda 12–17 lat: „…zmniejszenia BMI lub BMI o jedno odchylenie standardowe o co najmniej 4%…” | Mysimba: w `rule` i `zdanie` dopisane „…a po upływie roku leczenie należy przerwać, jeśli nie nastąpiła utrata co najmniej 5% początkowej masy ciała”; Saxenda 12–17 lat: „…zmniejszenia BMI lub Z-score BMI o co najmniej 4%…” | Mysimba 4.2; Saxenda 4.1 (PL dla 6–11 lat i EN) |
+| Z18 | Mounjaro poniżej 18 lat | „Brak wskazania pediatrycznego w UE (dorośli ≥18 r.ż.).”; uwaga kwalifikacyjna „…(brak wskazania pediatrycznego w UE, wg ChPL).” | „Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).”; uwaga „…(ChPL, pkt 4.1).” | 4.1 (cukrzyca typu 2 od 10 lat, kontrola masy ciała tylko dorośli) |
+| Z19 | Mysimba, „Zalecenia” | „unikać posiłków wysokotłuszczowych w trakcie przyjmowania leku.” | „tabletki najlepiej przyjmować podczas posiłku.” | 4.2, ulotka |
+
+Jak to zrobiono w kodzie:
+- Z1: punkt 3 „Zaleceń” bierze dawkę i wiersze schematu do pierwszego wiersza z notatką „dawka podtrzymująca” (dotąd do
+  ostatniego wiersza tabeli). Wiersz „Opcjonalnie: 7,2 mg” zostaje w danych schematu, bo z nich korzystają tabela
+  dawkowania w oknie i przyciski dawek monitora (P-OTYLOSC-DAWKA). Dla Saxendy, Mysimby i Mounjaro wynik tego kroku jest
+  taki sam jak dotąd (sprawdza test i siatka).
+- Z10: zdanie dla pacjenta żyje w `obesity_response_criteria.js` (pole `zdaniePacjenta` grupy `mysimba-adult`, funkcja
+  `zdaniaPacjentaLeku(nazwa)`), zgodnie z zasadą jednego źródła z P-CHPL. `obesity_therapy.js` nie ma kopii: bez modułu
+  kryteriów punkt znika.
+- Z17: progi, okna, kotwice i `hardStop` bez zmian. `evaluate()` nie ocenia reguły po roku — to tylko tekst (zob. „Nie
+  sprawdzono”).
+- Wiek nieznany: jak u dorosłego, tak jak dotąd w tym module.
+
+**Przypadki syntetyczne** (dane fikcyjne; wejście: lek, wiek, masa / wzrost; wynik — wybrane punkty „Zaleceń” i
+„Informacji dodatkowych”):
+
+| Wejście | Oczekiwany wynik |
+|---|---|
+| Wegovy, 40 lat, 120 kg / 200 cm | pkt 3 „…dawki podtrzymującej 2,4 mg…”, ostatni punktor „tyg. 17+: 2,4 mg (dawka podtrzymująca)”; pkt 4 zdanie ChPL o 7,2 mg; pkt 5 „…można rozważyć opóźnienie…”; pkt 6 z dopiskiem Z15; bez zdania „o 4 tygodnie” |
+| Wegovy, 14 lat, 60,1 kg / 160 cm | pkt 3 jak wyżej; pkt 4 „Dawkę należy zwiększać do 2,4 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta. Nie jest zalecane stosowanie dawek większych niż 2,4 mg na tydzień.”; w „Zaleceniach” brak „7,2 mg” i zdania o przewodzie pokarmowym |
+| Wegovy, wiek nieznany | jak u dorosłego |
+| Saxenda, 40 lat | „tydz. 5+: 3,0 mg na dobę (dawka podtrzymująca)”; pkt 4 „Jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia.” |
+| Saxenda, 8 lat, 44,9 kg / 150 cm; Saxenda, 14 lat, 70 kg / 165 cm | pkt 4 „Dawkę należy stopniowo zwiększać aż do osiągnięcia dawki wynoszącej 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta.”; zdanie kryterium dla grupy wiekowej raz; u 14-latka „BMI lub Z-score BMI” |
+| Mysimba, 40 lat | punktor „tabletki najlepiej przyjmować podczas posiłku.”; pkt 5 zdanie Z10; w „Informacjach dodatkowych” zdanie kryterium z regułą po roku, raz |
+| Mysimba, 40 lat, bez modułu kryteriów | bez punktu o ocenie po 16 tygodniach (pięć punktów) |
+| Mounjaro, 40 lat | punktor „podskórnie w brzuch lub udo; w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba.”; bez zdania o 6 miesiącach i o przewodzie pokarmowym; zdanie „ChPL nie podaje … progu skuteczności” raz |
+| Mounjaro, 15 lat, 80 kg / 170 cm | „Informacje dodatkowe”: „Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).” i „Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).” |
+
+**Nie sprawdzono / poza zakresem.**
+- Mysimba, Z17 — rozbieżność językowa: polska ChPL pkt 4.2 mówi „jeśli u pacjentów nie nastąpiła utrata co najmniej 5%”,
+  angielska „if patients have not maintained a loss of at least 5%”; „utrzymanie” utraty podają też: ostatnie zdanie
+  polskiego pkt 4.2, ulotka i Aneks II. Przeniesiono brzmienie polskiego pkt 4.2 (decyzja „w brzmieniu ChPL”); zmiana na
+  „nie utrzymano utraty” to pytanie do właściciela w PR @PR@.
+- Mysimba: `evaluate()` nie ocenia reguły po roku — werdykt Karty po 52 tygodniach jest taki sam jak dotąd, zmienia się
+  tylko opis progu.
+- P-CHPL pkt 3 stwierdzał, że ChPL Mysimby nie ma progu dla oceny rocznej. Nie wiadomo, czy przekazany wtedy plik nie
+  miał tego zdania, czy przeoczono je w pkt 4.2 (reguła jest tylko w 4.2, nie w 4.1).
+- Nowe ustalenia spoza tabeli Z (do decyzji właściciela, bez zmian w tym PR):
+  - Mounjaro, „Informacje dodatkowe”: „Nie stosować równocześnie z innymi agonistami receptora GLP‑1.” — tego zdania nie
+    ma w ChPL Mounjaro (u Wegovy i Saxendy jest, pod nagłówkiem dotyczącym cukrzycy typu 2);
+  - „miejsce wstrzyknięcia można zmieniać” — słabiej niż ChPL Saxendy („Należy zawsze zmieniać miejsca wstrzyknięć…”) i
+    Mounjaro („…należy zmieniać rotacyjnie”);
+  - „Uwaga: BMI <27 kg/m² – poza wskazaniem ChPL (o ile brak szczególnych przesłanek).” — nawiasu nie ma w ChPL;
+  - Mysimba, pominięta dawka: brak „Pominiętej dawki nie przyjmować” z ulotki;
+  - Saxenda u dzieci i młodzieży: punkt o „diecie z deficytem kalorycznym”, ChPL mówi u nich o zdrowym sposobie
+    odżywiania.
+- Z6 („Informacje dodatkowe” pokazują zdania wszystkich grup wiekowych), Z4, Z7, Z8 — osobne PR według planu.
+- Okno „Zaleceń” w DocPro sprawdzono siatką w Chromium; wydruku i schowka na telefonie nie sprawdzano.
+
+**Testy.** Dane wyłącznie fikcyjne.
+- `tests/unit/otylosc-zalecenia.test.mjs` (nowy): tabela przypadków na produkcyjnej funkcji składającej „Zalecenia”
+  (`me` w `obesity_therapy.js`, wycięta między stałymi kotwicami IIFE).
+- `tests/unit/kryteria-odpowiedzi-chpl.test.mjs`: reguła po roku Mysimby w `rule` i `zdanie` (bez kropki na końcu
+  `rule`, bez nowego zdania w środku — Karta bierze pierwsze zdanie opisu), `zdaniaPacjentaLeku`, Saxenda 12–17 „Z-score
+  BMI”; strażnik jednego źródła obejmuje też `zdaniePacjenta` i dawne zdania Z2 i Z10.
+- `tests/e2e/otylosc-kryteria-chpl.spec.mjs`: w przeglądarce — Mysimba (reguła po roku, zdanie kryterium raz, zdanie Z10
+  z modułu kryteriów), Mounjaro (bez „6 miesiącach”).
+- Wzorce siatek odtworzone: `tests/fixtures/otylosc-zalecenia-wzorzec.json` — 1046 z 1350 przypadków zmienia się
+  wyłącznie w zdaniach Z1–Z3, Z5 i Z10–Z19 (porównanie po rozwinięciu słownika wzorca), 304 bez zmian;
+  `tests/fixtures/otylosc-monitor-wzorzec.json` i `tests/fixtures/otylosc-monitor-dziennik-wzorzec.json` — wyłącznie
+  usunięcie „ (docelowa)” (109 i 8 wystąpień), nic poza tym.
+- Kontrola mutacyjna: 16 mutacji — cofnięcie każdej z poprawek Z1 (dwie), Z2, Z3, Z5, Z10, Z11, Z12, Z13, Z15, Z16, Z17
+  (dwie), Z18, Z19 oraz kopia zdania Z10 w `obesity_therapy.js` (strażnik jednego źródła) — każda zaczerwienia testy
+  jednostkowe.
+
+**Wpływ kliniczny.**
+- Pacjent (skopiowane lub wydrukowane „Zalecenia”): Wegovy — dawka podtrzymująca 2,4 mg zamiast 7,2 mg; dorosły dostaje
+  warunki zwiększenia do 7,2 mg i powrotu do 2,4 mg, a młodzież zdanie, że dawki ponad 2,4 mg nie są zalecane. Saxenda —
+  u dorosłego rozważenie zakończenia leczenia przy złej tolerancji przez dwa tygodnie po zwiększeniu dawki, u dziecka i
+  nastolatka zwiększanie do 3,0 mg albo maksymalnej dawki tolerowanej (zamiast „leczenie należy przerwać”). Mysimba —
+  ocena po 16 tygodniach i co rok z progiem 5%, tabletki podczas posiłku. Mounjaro — bez terminu oceny „po 6
+  miesiącach”, ramię tylko przez inną osobę.
+- Lekarz w DocPro: zmienione zdania w „Informacjach dodatkowych” i w uwadze kwalifikacyjnej Mounjaro poniżej 18 lat; bez
+  powtórzeń.
+- Karta pacjenta: opis progu w werdykcie Mysimby ma dopisaną regułę po roku; status werdyktu się nie zmienia. Postępy
+  dorosłego: blok „Dla tego pacjenta” u Mysimby pokazuje nowe `zdanie`; wydruk Postępów pokazuje `zdanie` tylko bez
+  progu, więc u Mysimby bez zmian.
+- Monitor DocPro: podpowiedź dawki Saxendy „Tydz. 5+ · dawka podtrzymująca” bez „(docelowa)”.
+- Bez zmian: progi, okna, kotwice, statusy werdyktów, wiersz 7,2 mg w tabeli dawkowania i w przyciskach dawek monitora,
+  sejf, dziennik leczenia.
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
 

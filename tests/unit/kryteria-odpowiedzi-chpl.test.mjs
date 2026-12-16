@@ -182,6 +182,30 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
     expect(K.zdaniaLeku('nieistniejacy-lek')).toEqual([]);
   });
 
+  // Z10 i Z17 (2026-12-16, ChPL Mysimby z EMA, pkt 4.1 i 4.2): zdanie dla lekarza ma regułę po 16 tygodniach i regułę
+  // po roku, a zdanie dla pacjenta („Zalecenia dla pacjenta” w DocPro) stoi w tym samym module, w polu zdaniePacjenta.
+  it('Mysimba: reguła po 16 tygodniach i po roku w zdaniu dla lekarza, zdanie dla pacjenta z tego samego modułu', () => {
+    const g = K.getCriterion('Mysimba', '', 40).group;
+    expect(g.zdanie).toContain('16 tyg.');
+    expect(g.zdanie).toContain('po upływie roku leczenie należy przerwać, jeśli nie nastąpiła utrata co najmniej 5% początkowej masy ciała');
+    expect(g.rule).toContain('po upływie roku leczenie należy przerwać');
+    expect(g.rule.endsWith('.'), 'Karta dopisuje kropkę sama').toBe(false);
+    expect(g.rule, 'kropka z wielką literą w środku ucięłaby linię „Przeglądu” Karty').not.toMatch(/\.\s+\p{Lu}/u);
+    // Progi i terminy bez zmian (Z17: zmienia się tylko tekst).
+    expect([g.windowWeeks, g.windowAnchor, g.metric, g.thresholdPct, g.hardStop]).toEqual([16, 'start', 'massPct', 5, true]);
+    expect(K.zdaniaPacjentaLeku('Mysimba')).toEqual([
+      'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.',
+    ]);
+    for (const lek of ['Wegovy', 'Saxenda', 'Mounjaro', 'nieistniejacy-lek']) expect(K.zdaniaPacjentaLeku(lek), lek).toEqual([]);
+  });
+
+  // Z17: polska ChPL Saxendy dla młodzieży ma błędne tłumaczenie „BMI z jednym odchyleniem standardowym”;
+  // ChPL EN („BMI z score”) i polska ChPL dla dzieci 6–11 lat mówią „Z-score BMI”.
+  it('Saxenda 12–17 lat: „BMI lub Z-score BMI”, jak u dzieci 6–11 lat', () => {
+    expect(K.zdanieGrupy('Saxenda', 14)).toContain('zmniejszenia BMI lub Z-score BMI o co najmniej 4%');
+    expect(K.zdanieGrupy('Saxenda', 14)).not.toContain('odchylenie standardowe');
+  });
+
   // Strażnik: warstwa UI nie może trzymać własnej kopii zdania ani własnej reguły.
   it('obesity_therapy.js nie zawiera żadnego zdania o ocenie odpowiedzi', () => {
     const ui = fs.readFileSync(path.join(korzen, 'obesity_therapy.js'), 'utf8')
@@ -191,13 +215,16 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
     for (const lek of K.CRITERIA) {
       for (const g of lek.groups) {
         expect(ui, `kopia zdania ${g.id} w warstwie UI`).not.toContain(g.zdanie);
+        if (g.zdaniePacjenta) expect(ui, `kopia zdania dla pacjenta ${g.id} w warstwie UI`).not.toContain(g.zdaniePacjenta);
       }
     }
 
     // Próbki składane z kawałków, żeby ten plik nie wywracał własnego strażnika.
     const proba = (a, b) => a + b;
     for (const fraza of [proba('Zakończyć leczenie', ', jeśli'), proba('Rozważyć przerwanie', ' leczenia'),
-      proba('Ocena odpowiedzi po 6', ' miesiącach'), proba('Po 1 roku leczenia', ': odstawić')]) {
+      proba('Ocena odpowiedzi po 6', ' miesiącach'), proba('Po 1 roku leczenia', ': odstawić'),
+      // Z2 i Z10 (2026-12-16): dawne zdania „Zaleceń dla pacjenta” o ocenie odpowiedzi, wpisane na stałe w warstwie UI.
+      proba('Po 6 miesiącach leczenia lekarz', ' oceni'), proba('Po około 16 tygodniach', ' leczenia')]) {
       expect(ui, `własna reguła w warstwie UI: ${fraza}`).not.toContain(fraza);
     }
 
