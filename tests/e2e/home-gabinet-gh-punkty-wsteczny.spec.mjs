@@ -274,6 +274,8 @@ test('szerokości komputera 1440/1280/1024/820 px: tabela z „Edytuj” w ostat
   await addVisitPoint(frame, '1,2');
   const block = frame.locator(BLOCK);
   await expect(block.locator('tbody tr.is-this-visit')).toHaveCount(1);
+  // Poczekaj na gotowość do edycji. Nieaktywny przycisk ma ukryty dymek, którego tekst też zwraca Range.getClientRects().
+  await expect(block.locator('tbody tr.is-this-visit .vpt-ghp-edit')).toBeEnabled();
   const layout = () => block.evaluate(node => {
     const row = node.querySelector('tbody tr.is-this-visit'), edit = row.querySelector('.vpt-ghp-edit');
     const lines = cell => {
