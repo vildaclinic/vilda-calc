@@ -47311,7 +47311,7 @@ bez płci”). BMI-SDS monitora jest tylko wyświetlane: nie trafia do sejfu, dz
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
 
-## Leczenie otyłości — „Zalecenia”: teksty wg ChPL (Z1–Z3, Z5, Z10–Z19, SW 1.1.798, `obesity_therapy.js` 14, `obesity_response_criteria.js` 6, 2026-12-16)
+## Leczenie otyłości — „Zalecenia”: teksty wg ChPL (Z1–Z3, Z5, Z10–Z19, SW 1.1.799, `obesity_therapy.js` 14, `obesity_response_criteria.js` 6, 2026-12-16)
 
 **Podstawa.** Osobliwości Z1–Z3, Z5 i Z10–Z19 zamrożone w siatce testów „Zaleceń” (PR #1295) i opisane w planie
 (`docs/OTYLOSC_DO_KARTY_PLAN.md`, sekcja „Osobliwości zamrożone w siatkach”, tabela Z). Decyzje właściciela z
