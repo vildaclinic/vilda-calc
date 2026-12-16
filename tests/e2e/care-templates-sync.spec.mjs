@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { fictionalTemplateCloud } from '../support/care-templates-cloud-fixture.mjs';
 import { rawCareStorage } from '../support/care-plans-model-fixture.mjs';
 import { readyForPatient } from '../support/centile-live-fixture.mjs';
 import { beginTemplate, ensureTemplates, fillTemplateFirstStep, getTemplate, listTemplates, openTemplates,
@@ -7,6 +8,36 @@ import { beginTemplate, ensureTemplates, fillTemplateFirstStep, getTemplate, lis
 
 test.use({ chwila: '2026-10-31T10:00:00+01:00', serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(180000);
+
+test('care template library needs a committed identity and rejects a different credential for the same account', async ({ context, page, baseURL }) => {
+  const cloud = fictionalTemplateCloud();
+  await context.route('**/*', route => route.request().url().startsWith(baseURL) ? route.continue() : route.abort());
+  await cloud.attach(context);
+  await page.goto('/tests/fixtures/service-worker-runner.html');
+  const result = await page.evaluate(async () => {
+    const slot = 'a'.repeat(64), token = 'b'.repeat(43);
+    const origin = 'https://sync.vildasync.com';
+    const headers = { Authorization: 'Bearer ' + token };
+    // A failed compare-and-swap must not register the account with the library.
+    const rejected = await fetch(origin + '/v4/slots/' + slot + '/snapshot-commit?revision=2&previous=none',
+      { method: 'POST', headers, body: 'fictional' });
+    const state = origin + '/v1/slots/' + slot + '/template-library/state';
+    const before = await fetch(state, { headers });
+    const bytes = await crypto.subtle.digest('SHA-256', new TextEncoder().encode(token));
+    const hash = Array.from(new Uint8Array(bytes), value => value.toString(16).padStart(2, '0')).join('');
+    const register = () => fetch(origin + '/v1/slots/' + slot + '/register-identity', {
+      method: 'POST', headers: { 'X-Auth-Token-Hash': hash },
+    });
+    const created = await register(), again = await register();
+    const wrong = await fetch(state, { headers: { Authorization: 'Bearer ' + 'c'.repeat(43) } });
+    const own = await fetch(state, { headers });
+    return { rejected: rejected.status, before: before.status, missing: await before.json(),
+      created: created.status, again: again.status, wrong: wrong.status, own: own.status };
+  });
+  expect(result).toMatchObject({ rejected: 412, before: 409, missing: { initialized: false, epoch: 0,
+    error: { code: 'identity_required' } }, created: 201, again: 200, wrong: 401, own: 200 });
+  expect(cloud.templatePolicies()).toEqual([]);
+});
 
 test('care template encrypted desktop-phone sync preserves concurrent revision and archive for explicit review and stays independent of replaced legacy credentials', async ({ page, context, browser, baseURL }) => {
   const pair = await templateSyncPair({ page, context, browser, baseURL });
