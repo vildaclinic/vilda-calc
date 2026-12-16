@@ -1,11 +1,11 @@
 import { expect, test } from '@playwright/test';
+import { exposeFictionalPlan } from '../support/fictional-pro-fixture.mjs';
 import {
-  atrapaSynchronizacji,
+  atrapaPierwszegoPobrania,
   czekajNaOdtworzenieSesji,
   odrzucZgodeAnalityki,
   zaakceptujRegulamin,
   zalozKonto,
-  zaszyfrowanyBlob,
 } from '../support/atrapa-synchronizacji.mjs';
 
 // P-NOWE-URZADZENIE, etap 2 (decyzja właściciela 2026-10-12, makieta zaakceptowana 2026-10-13). Na „Komputerze
@@ -13,7 +13,7 @@ import {
 // z krokami i paskiem postępu, potem „Gotowe” (czeka na „Przejdź do aplikacji”) albo błąd z „Spróbuj ponownie”
 // i „Pobierz później”; po „Pobierz później” zostaje przypomnienie bez zamykania.
 //
-// Przebieg „nowego urządzenia” na jednym profilu: fikcyjne konto lokalne zakładane, gdy serwer nie ma jeszcze
+// Przebieg „nowego urządzenia”: fikcyjne konto lokalne zakładane, gdy serwer nie ma jeszcze
 // slotu (sonda: „to nie jest nowe urządzenie”), potem w atrapie pojawia się zaszyfrowany blob tego konta,
 // a przeładowanie z wyczyszczonym znacznikiem sondy daje stan jak po zalogowaniu na nowym komputerze: slot
 // w chmurze, urządzenie go nie zna. Serwer synchronizacji to atrapa; konto, pacjenci i notatki fikcyjne.
@@ -33,14 +33,13 @@ const czekajaceNaPierwsze = (page) => page.evaluate(async () => (await navigator
 
 /** Konto lokalne bez slotu w chmurze, potem blob konta w atrapie — następne odblokowanie widzi nowe urządzenie. */
 async function kontoZDanymiWChmurze(page, context, opcje, { adres = '/app.html#/start', pacjenci = 3, notatki = 2 } = {}) {
-  opcje.slotNaSerwerze = false;
-  const zadania = await atrapaSynchronizacji(context, opcje);
+  const { zadania, udostepnijKopie } = await atrapaPierwszegoPobrania(context, test.info().project.use.baseURL, opcje);
   await page.goto(adres, { waitUntil: 'domcontentloaded' });
   const userId = await zalozKonto(page);
   // Sonda po założeniu konta: 404 → „nie nowe” (znacznik sondy w tej karcie).
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vilda-probe-done-v1'))).toBe('1');
-  opcje.blob = await zaszyfrowanyBlob(page, { pacjenci, notatki });
-  opcje.slotNaSerwerze = true;
+  await udostepnijKopie(page, { pacjenci, notatki });
+  expect(await page.evaluate(() => window.VildaVault.listPatients())).toEqual([]);
   await page.evaluate(() => sessionStorage.removeItem('vilda-probe-done-v1'));
   return { zadania, userId };
 }
@@ -254,14 +253,61 @@ test('wyłączenie synchronizacji w Ustawieniach usuwa przypomnienie (ramka pow�
   await expect(przypomnienie(page)).toBeHidden();
   expect(await znaczniki(page), 'celowe wyłączenie zdejmuje znacznik').toBe(0);
 
-  // Następne „logowanie” w tej karcie: urządzenie zna już slot, synchronizacja wyłączona — ani okna, ani pobierania.
-  await page.evaluate(() => sessionStorage.removeItem('vilda-new-device-download-later-v1'));
+  await sprawdzWylaczeniePoOdswiezeniu(page, zadania);
+});
+
+async function sprawdzWylaczeniePoOdswiezeniu(page, zadania) {
+  // 503 nie potwierdza rejestracji kopii. Decyzja o wyłączeniu ma własny
+  // zakres i nie może zależeć od znacznika „Pobierz później” w karcie.
+  expect(await page.evaluate(() => sessionStorage.getItem('vilda-new-device-download-later-v1'))).toBeNull();
   const przed = bloby(zadania);
+  expect(przed).toBeGreaterThan(0);
   await przeladuj(page);
   await page.waitForTimeout(2500);
+  await page.waitForFunction(() => !window.VildaSyncIntegration.isStartupSyncInProgress());
   await expect(okno(page)).toBeHidden();
   await expect(przypomnienie(page)).toBeHidden();
   expect(bloby(zadania)).toBe(przed);
+  expect(await przelacznik(page)).toBe('false');
+  expect(await page.evaluate(() => window.VildaVault.listPatients())).toEqual([]);
+}
+
+test('Ustawienia po błędzie 503 i odłożeniu pobrania pamiętają wyłączenie po F5, po włączeniu można pobrać', async ({ page, context }) => {
+  test.setTimeout(120_000);
+  await zaakceptujRegulamin(context);
+  const opcje = { statusBloba: 503 };
+  const { zadania } = await kontoZDanymiWChmurze(page, context, opcje, { adres: '/ustawienia.html' });
+  await przeladuj(page);
+  await expect(naglowek(page, 'Nie udało się pobrać danych')).toBeVisible({ timeout: 15_000 });
+  await expect(okno(page).locator('.vilda-restore-szczegoly')).toContainText('DOWNLOAD_FAILED, HTTP 503');
+  await okno(page).getByRole('button', { name: 'Pobierz później' }).click();
+  await expect(przypomnienie(page)).toBeVisible();
+  await odrzucZgodeAnalityki(page);
+  const sekcja = page.locator('#settings-section-sync');
+  const wybor = page.locator('#syncEnabledToggle');
+  async function otworzSekcje() {
+    if (!await sekcja.evaluate((el) => el.open)) await sekcja.locator(':scope > summary').click();
+    await expect(wybor).toBeVisible();
+  }
+  await otworzSekcje();
+  await expect(wybor).toBeChecked();
+  await wybor.uncheck();
+  await expect(przypomnienie(page)).toBeHidden();
+  expect(await znaczniki(page)).toBe(0);
+  await sprawdzWylaczeniePoOdswiezeniu(page, zadania);
+
+  // Po udanym potwierdzeniu fikcyjnego PRO, włączamy z tego samego panelu.
+  opcje.statusBloba = null;
+  await page.evaluate(exposeFictionalPlan);
+  await page.evaluate(() => window.useFictionalPlan().setPlan('pro', new Date(Date.now() + 3600000).toISOString()));
+  await otworzSekcje();
+  await expect(wybor).not.toBeChecked();
+  await wybor.check();
+  expect(await przelacznik(page)).toBe('true');
+  const przed = bloby(zadania);
+  await przeladuj(page);
+  await expect.poll(() => bloby(zadania), { timeout: 20_000 }).toBeGreaterThan(przed);
+  await expect.poll(() => page.evaluate(async () => (await window.VildaVault.listPatients()).length), { timeout: 20_000 }).toBe(3);
 });
 
 test('wyłączenie synchronizacji na tej samej stronie (zdarzenie integracji) usuwa przypomnienie', async ({ page, context }) => {
@@ -283,17 +329,16 @@ test('inne konto w tej przeglądarce: pytanie z etapu 1 zamiast samego pobierani
   // Przełącznik synchronizacji jest dziś jeden dla przeglądarki (flaga per konto to etap 3), więc przy innych
   // kontach pobieranie nie włącza go samo.
   await zaakceptujRegulamin(context);
-  const opcje = { slotNaSerwerze: false };
-  const zadania = await atrapaSynchronizacji(context, opcje);
+  const opcje = {};
+  const { zadania, udostepnijKopie } = await atrapaPierwszegoPobrania(context, test.info().project.use.baseURL, opcje);
   await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded' });
-  await zalozKonto(page);
-  await page.evaluate(async () => {
-    window.VildaVault.lock('user');
-    await window.VildaVault.createUser('Haslo-Testowe-456', { iterations: 1, label: 'Fikcyjny Drugi Lekarz' });
+  const pierwszy = await zalozKonto(page);
+  const drugi = await page.evaluate(async () => {
+    await window.VildaVault.lock('user');
+    return (await window.VildaVault.createUser('Haslo-Testowe-456', { iterations: 1, label: 'Fikcyjny Drugi Lekarz' })).userId;
   });
   expect(await page.evaluate(async () => (await window.VildaVault.listUsers()).length)).toBe(2);
-  opcje.blob = await zaszyfrowanyBlob(page, { pacjenci: 2, notatki: 0 });
-  opcje.slotNaSerwerze = true;
+  await udostepnijKopie(page, { pacjenci: 2, notatki: 0, haslo: 'Haslo-Testowe-456' });
   await page.evaluate(() => sessionStorage.removeItem('vilda-probe-done-v1'));
   await przeladuj(page);
 
@@ -305,4 +350,13 @@ test('inne konto w tej przeglądarce: pytanie z etapu 1 zamiast samego pobierani
   await expect(naglowek(page, 'Gotowe — dane są na tym urządzeniu')).toBeVisible({ timeout: 20_000 });
   await expect(okno(page).locator('.vilda-restore-podsumowanie')).toHaveText('2 pacjentów ze stanu z 11 października 2026');
   expect(await przelacznik(page)).toBe('true');
+  expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(drugi);
+  expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).length)).toBe(2);
+  const kartyPierwszego = await page.evaluate(async ([id, haslo]) => {
+    const V = window.VildaVault;
+    V.lock('user');
+    await V.unlockUser(id, haslo);
+    return { userId: V.getCurrentUser().userId, karty: await V.listPatients() };
+  }, [pierwszy, HASLO]);
+  expect(kartyPierwszego).toEqual({ userId: pierwszy, karty: [] });
 });
