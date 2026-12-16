@@ -775,14 +775,17 @@ async function wczytajPoprzedniego(page, poprzedni) {
   await page.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
   await czekaj(page, 'wczytanie poprzedniego pacjenta (_vildaCurrentPatientId)', (pid) => window._vildaCurrentPatientId === pid, id);
   await page.waitForTimeout(1000);
-  // Strażnik niezapisanych zmian (vilda_unsaved_guard.js) odmawia następnego wczytania, dopóki VildaSaveStatusIndicator
-  // nie jest gotowy (decisionReady): pokazuje wtedy window.alert „Trwa przygotowanie lub zapis danych…”, który Playwright
-  // zamyka sam, i nie otwiera okna „Co chcesz zrobić?”. Najdłużej trwa przyjęcie daty urodzenia poprzedniego pacjenta
-  // (VildaDobAge.restorePending do vilda:dob-restored), na wolnej maszynie kilka sekund po vilda:state-restored.
-  await czekaj(page, 'gotowość strażnika wczytania po poprzednim pacjencie', () => !window.__vildaPersistRestoring
-    && !window.__vildaLustroWpis && !window.VildaDobAge?.restorePending?.()
-    && !window.VildaDataImportExport?.isMainSessionRestorePending?.()
-    && !window.VildaDataImportExport?.isSaveUserDataPending?.());
+  // Strażnik niezapisanych zmian (vilda_unsaved_guard.js) odmawia następnego wczytania, dopóki
+  // VildaSaveStatusIndicator.getCurrentDecision().ready nie jest true (decisionReady: odtworzenie sesji, zapis, data
+  // urodzenia, publikacja statusu po wczytaniu i in.). Pokazuje wtedy window.alert „Trwa przygotowanie lub zapis
+  // danych…” (przyjmuje go obsługa okien z wykonaj() i zapisuje w „okna”) i nie otwiera okna „Co chcesz zrobić?” —
+  // przypadek padłby na wyborze „Odtwórz zapis”/„Nowy pomiar”. Najdłużej trwa przyjęcie daty urodzenia poprzedniego
+  // pacjenta (VildaDobAge.restorePending do vilda:dob-restored), na wolnej maszynie kilka sekund po
+  // vilda:state-restored. Czekamy na to samo, co czyta strażnik.
+  await czekaj(page, 'gotowość strażnika wczytania po poprzednim pacjencie',
+    () => window.VildaSaveStatusIndicator?.getCurrentDecision?.().ready === true
+      && !window.VildaDobAge?.restorePending?.(),
+    null, { polling: 100 });
 }
 
 // Zrzut wszystkiego, co monitor pokazuje i zapisuje (lekki — po samym wpisaniu pól: tylko to, co monitor liczy na żywo).

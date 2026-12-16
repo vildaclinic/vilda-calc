@@ -47277,10 +47277,14 @@ wartość dziewczynki liczonej jak chłopiec, WHO zawyża), więc aplikacja nie 
 - Monitor leczenia GH (`gh_therapy_monitor.js`) — czy ma ten sam wzorzec; potrzebna osobna analiza.
 - Wczytanie inną drogą niż „Wczytaj tego pacjenta” (import pliku, historia wersji, skok z Karty) — z kodu tej samej
   funkcji `applyLoadedData`, bez próby.
-- Płeć ustawiana bez zdarzenia `change`: reset formularza (płeć „M” przed narysowaniem listy, potem zawsze `change`) i
-  zapasowa gałąź `sharedUserData` w `restoreSharedStateImmediately` (`vilda_persist_runtime.js`) — tej gałęzi zmiana nie
-  obejmuje. Odtworzenie z `byId` wysyła `change`. Przy F5 płeć ustawia wcześniej `userData.js`, a `change` przychodzi
-  później; wynik poprawny (sonda).
+- Płeć ustawiana bez zdarzenia `change`: reset formularza (płeć „M” przed narysowaniem listy; `change` przychodzi potem
+  tylko wtedy, gdy zapis ma płeć albo jawnie pustą płeć przy włączonych przełącznikach `__VILDA_HOME_*_PREVIEW__` —
+  `hasExplicitUnspecifiedSex`) i zapasowa gałąź `sharedUserData` w `restoreSharedStateImmediately`
+  (`vilda_persist_runtime.js`) — tej gałęzi zmiana nie obejmuje. Odtworzenie z `byId` wysyła `change`. Przy F5 płeć
+  ustawia wcześniej `userData.js`, a `change` przychodzi później; wynik poprawny (sonda).
+- Zapis bez pola `user.sex` albo z pustą płcią przy wyłączonych przełącznikach podglądu: pole „Płeć” zostaje „M” bez
+  `change`, więc monitor nadal liczy BMI-SDS jak dla chłopca, a Karta tego samego pacjenta jak dla dziewczynki (jak przed
+  zmianą przy „Nie podano”). Nie sprawdzono, czy takie zapisy istnieją.
 
 **Testy.** Dane wyłącznie fikcyjne.
 - Siatka dziennika `tests/e2e/otylosc-monitor-dziennik-siatka.spec.mjs`, wzorzec

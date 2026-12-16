@@ -1300,9 +1300,13 @@ Monitor:
   wizytę.
 - Skok z Karty do monitora (`obesityTherapyMonitorSkok`) bez siatki — bez osobnego zadania: w 8a przyciski skoku są
   ukryte przełącznikiem, a kod skoku znika w 8b.
-- Pacjent bez płci w Karcie: wariant (a) z PR #1314 (Karta przestaje zakładać płeć żeńską), jeśli właściciel go przyjmie
-  — osobny PR kliniczny.
-- Monitor GH (`gh_therapy_monitor.js`) — sprawdzić, czy ma wzorzec M6 (BMI-SDS liczone z płcią sprzed wczytania).
+
+### Propozycje z PR #1314 (do decyzji właściciela)
+
+- Pacjent bez płci w Karcie: wariant (a) — Karta przestaje zakładać płeć żeńską; osobny PR kliniczny (decyzja 2 w PR
+  #1314).
+- Monitor GH (`gh_therapy_monitor.js`) — sprawdzić, czy ma wzorzec M6 (BMI-SDS liczone z płcią sprzed wczytania)
+  (decyzja 3 w PR #1314).
 
 ## Zależności: plan GH, #1120, P-KARTA-LECZENIE
 
