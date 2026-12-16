@@ -12979,9 +12979,7 @@ function MeasurementConflict() {
 }
 function MeasurementDay(value) {
   if (value == null || value === '') return null;
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const day = new Date(value + 'T00:00:00.000Z');
-  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value ? value : false;
+  return Bvisit_date(value) || false;
 }
 function MeasurementGroups(payload, snapshotId) {
   const groups = [], identified = new Map(), legacy = [];
