@@ -100,7 +100,8 @@ test('Ctrl+S z Notatnika po przejściu przez Terminarz zapisuje edycję dokładn
   await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
 });
 
-test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić tę samą wizytę', async ({ page }) => {
+async function resumeAfterConfirmation(page, viaDocPro) {
+  if (viaDocPro) test.setTimeout(240_000);
   const { frame, ids, rows, encounter, visitId, before } = await begin(page, 'restore');
   const { snapshotId, rev } = before.a[0];
   const save = page.locator('#saveDataBtnSidebar');
@@ -113,6 +114,10 @@ test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić t�
   await save.click();
   await frame.waitForFunction(() => window.__clearSaveProbe.pending);
   try {
+    if (viaDocPro) {
+      const docpro = await navigate(page, 'docpro.html', 'DocPro');
+      await expect(docpro.locator('#weight')).toHaveValue('50');
+    }
     await navigate(page, 'terminarz.html', 'Terminarz');
     expect((await rows()).a[0]).toMatchObject({
       patientId: ids.a, snapshotId, visitId, rev: rev + 1, payload: { user: { weight: 50 } },
@@ -121,7 +126,7 @@ test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić t�
   } finally {
     await frame.evaluate(() => window.__clearSaveProbe.release());
   }
-  await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
+  await expect.poll(encounter, {timeout: 30_000}).toMatchObject({ visitId, mode: 'edit', revision: rev + 1, busy: false });
   await expect(page).toHaveURL(/#\/terminarz$/);
   await page.locator('aside.sidebar-v2 [data-menu-visit-return]').click();
   await expect(frame.locator('#weight')).toHaveValue('50');
@@ -129,14 +134,19 @@ test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić t�
   await frame.locator('#weight').blur();
   await expect(status).toHaveAttribute('data-save-state', 'dirty');
   await save.click();
-  await expect.poll(encounter).toMatchObject({ visitId, mode: 'edit', revision: rev + 2, busy: false });
+  await expect.poll(encounter, {timeout: 30_000}).toMatchObject({ visitId, mode: 'edit', revision: rev + 2, busy: false });
   const after = await rows();
   expect(after.a).toHaveLength(1);
   expect(after.a[0]).toMatchObject({
     patientId: ids.a, snapshotId, visitId, rev: rev + 2, payload: { user: { weight: 55 } },
   });
   expect(after.b).toEqual(before.b);
-});
+}
+
+test('potwierdzenie z Notatnika po przejściu do Terminarza pozwala poprawić tę samą wizytę',
+  async ({page}) => resumeAfterConfirmation(page, false));
+test('potwierdzenie z Notatnika po przejściu przez DocPro do Terminarza pozwala poprawić tę samą wizytę',
+  async ({page}) => resumeAfterConfirmation(page, true));
 
 test('DocPro → Steroidy — korekta masy zachowuje datę starszej wizyty i pomiaru', async ({ page }) => {
   const { ids, rows, encounter, visitId, before } = await begin(page, 'historical');

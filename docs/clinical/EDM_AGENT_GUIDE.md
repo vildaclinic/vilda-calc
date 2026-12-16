@@ -91,6 +91,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Po błędzie pamięci zachowaj otwarty formularz. Przed przekazaniem szkicu następnej stronie
     sprawdź wynik zapisu odczytem. Po odświeżeniu sprzeczny identyfikator w kopii roboczej
     zatrzymuje jej odtworzenie i zapis wizyty do czasu ponownego wyboru lub wyczyszczenia.
+    Przy zgodnych identyfikatorach sprawdź też, czy formularz odpowiada wersji wizyty
+    z szyfrowanej sesji. Po awarii albo aktualizacji zachowaj niepotwierdzony szkic do
+    porównania. Przed kolejną korektą otwórz aktualny zapis w historii.
 15. **Terminarz i Dokumenty.** W ramach prac nad powłoką z 2026-12-15 pełny edytor zachowuje
     pacjenta wybranego w Terminarzu. Zmiana karty lub wizyty wymaga sprawdzenia odbiorcy przed
     wznowieniem. Niepełny odczyt listy nie pozwala uznać osoby za pacjenta spoza bazy.
@@ -143,6 +146,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     formularz i wynik także przy powrocie do tej samej osoby. Sprawdzaj sesję i źródło
     przed generowaniem, kopiowaniem i pobraniem, również po oczekiwaniu na plik DOCX.
     Pozostaw dostęp PRO do bieżącego niezapisanego formularza bez zapisu wizyty.
+23. **Kopia wizyty i zapis z menu (2026-12-16).** Właściciel zaakceptował ochronę
+    wcześniejszej wersji szkicu po awarii lub aktualizacji, opisaną w pkt 14.
+    Odbierz opóźnione potwierdzenie tylko dla tej samej sesji, karty i wizyty.
+    Przejście na inną stronę nie może oznaczyć nowego formularza jako zapisany.
 
 ## 3. Reguły do brania pod uwagę
 

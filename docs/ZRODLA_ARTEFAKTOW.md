@@ -5930,6 +5930,14 @@ Zmiany nie wymagają kompilacji. Po `npm run podbij-wersje` odtwórz pakiet pole
 właściciela kopii. W `vilda_shell.js` funkcja `Gp_f` informuje powłokę o odmowie, zanim `w`
 odda formularz następnej stronie. Wersje ustala `npm run podbij-wersje`. Nie ma kroku kompilacji.
 
+Znacznik wersji formularza powstaje w `vilda_home_encounter.js` (`draftForSession`).
+`vilda_data_import_export.js` przenosi go w lokalnej kopii formularza.
+`vilda_ui_intents.js` zachowuje identyfikator wersji w szyfrowanej sesji edycji.
+`resumeEncounter` sprawdza kopię i wersję w sejfie. W `vilda_shell.js`
+`Sm_receiptCurrent` sprawdza właściciela rozpoczętego zapisu także po zmianie strony.
+Po `npm run podbij-wersje` odtwórz pakiet interfejsu wizyty poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
+
 ## Terminarz i Dokumenty (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
