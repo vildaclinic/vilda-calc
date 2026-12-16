@@ -377,16 +377,46 @@
       snapshotId && wizyta.snapshotId && wizyta.snapshotId !== snapshotId));
   }
 
+  // The pane can still hold the original read-only restoration after a later
+  // correction from the card. Only the exact refreshed object and its session
+  // can supply the corrected measurement. Do not replace the visit reference.
+  const correctedMeasurements = new WeakMap();
+  function measurementKey(record) {
+    const visit = record?.visit, user = record?.user;
+    return visit?.visitId && visit.patientId && user ? JSON.stringify([
+      visit.patientId, visit.visitId, user.height, user.weight, user.measuredAtISO
+    ]) : null;
+  }
+  function rememberMeasurement(record, patientId, session) {
+    if (!session || !record?.visit?.visitId || record.visit.patientId !== patientId || !record.user) return;
+    try {
+      const restored = w.VildaDataImportExport?.getRestoredVisitReference?.(patientId);
+      if (restored?.visit?.patientId !== patientId || restored.visit.visitId !== record.visit.visitId || !restored.user) return;
+      w.VildaVault.assertSyncOperationSession(session);
+      correctedMeasurements.set(record, { session, original:measurementKey(restored), corrected:measurementKey(record) });
+    } catch (e) { zgloc('measurement-reference', e); }
+  }
+  function measurementAfterRestore(record, restored) {
+    const proof = correctedMeasurements.get(record);
+    if (!proof || record !== w.lastLoadedData || proof.original !== measurementKey(restored)
+        || proof.corrected !== measurementKey(record)) return null;
+    try { w.VildaVault.assertSyncOperationSession(proof.session); } catch { return null; }
+    const { height, weight, measuredAtISO } = record.user;
+    return { height, weight, measuredAtISO };
+  }
+
   function odswiezZGlowy(patientId, info) {
     var v = w.VildaVault;
     // Sejf potwierdził zapis konkretnej rewizji. Jego producent publikuje
     // utrwaloną treść tej wizyty także wtedy, gdy to starszy zapis kartoteki.
     if (info?.isUpdate && Number.isInteger(info.visitRevision)) return Promise.resolve(false);
     if (!v || typeof v.getPatient !== 'function' || !patientId || trwaObslugaWizyty(patientId)) return Promise.resolve(false);
+    const correctionSession = info?.isUpdate && info.snapshotId && v.captureSyncOperationSession?.();
     return Promise.resolve(v.getPatient(patientId)).then(function (rec) {
       var snap = rec && Array.isArray(rec.snapshots) && rec.snapshots.length ? rec.snapshots[0] : null;
       var payload = snap && snap.payload;
       if (!payload || typeof payload !== 'object') return false;
+      if (correctionSession) v.assertSyncOperationSession(correctionSession);
       if (biezacyPacjent() !== patientId || trwaObslugaWizyty(patientId, snap.snapshotId)) return false;
 
       var stara = w.lastLoadedData;
@@ -401,6 +431,10 @@
       var wpisane = [];
       w.lastLoadedData = klon(payload);
       if (tenSam) {
+        if (correctionSession && info.snapshotId === snap.snapshotId &&
+            (wizyta || stara?.user?.measuredAtISO !== payload.user?.measuredAtISO)) {
+          rememberMeasurement(w.lastLoadedData, patientId, correctionSession);
+        }
         ustawNazwe(payload);
         ustawPlec(payload);
         if (wizyta) {
@@ -512,6 +546,7 @@
     ECHO_MS: ECHO_MS,
     mount: mount,
     refreshFromHead: odswiezZGlowy,
+    measurementAfterRestore: measurementAfterRestore,
     refreshFromSibling: odRodzenstwa,
     _naZapis: naZapis,
     _toEcho: toEchoWlasnegoZapisu,

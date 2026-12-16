@@ -1,0 +1,206 @@
+// The growth engine consumes one point per set of coordinates. The history
+// editor needs the individual observations represented by that point instead.
+// Never manufacture an ID during lookup or attach it to unrelated old rows.
+const MeasurementSessions = new WeakMap();
+function MeasurementConflict() {
+  return Object.assign(new Error('Nie można jednoznacznie wskazać pomiaru. Sprawdź datę i dane w historii wizyty.'),
+    {code: 'MEASUREMENT_AMBIGUOUS'});
+}
+function MeasurementDay(value) {
+  if (value == null || value === '') return null;
+  return Bvisit_date(value) || false;
+}
+function MeasurementGroups(payload, snapshotId) {
+  const groups = [], identified = new Map(), legacy = [];
+  function newGroup(uid, key, day) {
+    const group = {uid, key, day, copies: [], current: false, ambiguous: day === false};
+    groups.push(group);
+    return group;
+  }
+  function attach(group, list, row) {
+    if (group.copies.some(copy => copy.list === list || copy.row.height !== row.height || copy.row.weight !== row.weight ||
+        ['visitId','snapshotId'].some(field => copy.row[field] && row[field] && copy.row[field] !== row[field]))
+        || group.key !== Me(row)
+        || group.day !== MeasurementDay(row.dateISO)) group.ambiguous = true;
+    group.copies.push({list, row});
+  }
+  for (const list of br(payload)) {
+    for (const row of list) {
+      if (!row || typeof row !== 'object' || row.ghSync || row.ghId) continue;
+      const uid = row.uid;
+      if (uid == null || uid === '') { legacy.push({list, row}); continue; }
+      if (!identified.has(uid)) identified.set(uid, newGroup(uid, Me(row), MeasurementDay(row.dateISO)));
+      const group = identified.get(uid);
+      if (typeof uid !== 'string' || !uid.trim()) group.ambiguous = true;
+      attach(group, list, row);
+    }
+  }
+  // An ID never selects an anonymous row. Two anonymous mirrors can be
+  // linked only across different tables with the same day and coordinates.
+  // Keep ties visible, but do not choose one of them for a mutation.
+  function matching(key, day) {
+    return groups.filter(group => group.key === key && group.day === day);
+  }
+  for (const {list, row} of legacy) {
+    const key = Me(row), day = MeasurementDay(row.dateISO);
+    const matches = matching(key, day);
+    const mirror = day && matches.length === 1 && !matches[0].uid &&
+      !matches[0].copies.some(copy => copy.list === list) ? matches[0] : null;
+    attach(mirror || newGroup(null, key, day), list, row);
+  }
+  // Intake can retain its own independent observations. Only an explicit
+  // shared ID establishes a copy there, never the numerical point alone.
+  const intake = payload.intake?.history;
+  if (Array.isArray(intake)) for (const row of intake) {
+    if (row?.uid && !row.ghId && !row.ghSync && identified.has(row.uid)) attach(identified.get(row.uid), intake, row);
+  }
+  const key = mr(payload.user);
+  if (key !== null) {
+    const day = MeasurementDay(payload.user.measuredAtISO), matches = matching(key, day);
+    if (!matches.length) newGroup(null, key, day).current = true;
+    else if (matches.length === 1) {
+      const row = matches[0].copies[0].row;
+      if (row.height === payload.user.height && row.weight === payload.user.weight
+          && matches[0].copies.every(copy => (!copy.row.visitId || copy.row.visitId === payload.visit?.visitId)
+            && (!copy.row.snapshotId || copy.row.snapshotId === snapshotId))) matches[0].current = true;
+      else newGroup(null, key, day).current = true;
+    }
+    // More than one ID at this age, height, weight AND day does not tell
+    // us which one owns user. Keep edits by ID local to the selected rows.
+  }
+  return groups;
+}
+
+function MeasurementSelect(head, ref) {
+  const groups = MeasurementGroups(head.payload, head.snapshotId);
+  const byId = ref.uid != null;
+  const day = MeasurementDay(ref.dateISO), dated = Object.hasOwn(ref, 'dateISO');
+  if (day === false || byId && (typeof ref.uid !== 'string' || !ref.uid.trim())) throw MeasurementConflict();
+  let candidates;
+  if (byId) candidates = groups.filter(group => group.uid === ref.uid);
+  else {
+    candidates = groups.filter(group => group.key === ref.key);
+    if (day) candidates = candidates.filter(group => group.day === day);
+  }
+  const group = candidates[0];
+  if (candidates.length !== 1 || group.ambiguous || !byId && group.uid != null
+      || !byId && !dated && group.day && !group.current
+      || ref.key != null && group.key !== ref.key || dated && group.day !== day
+      || ref.current != null && ref.current !== group.current) throw MeasurementConflict();
+  return group;
+}
+
+async function MeasurementTimeline(points, head, session) {
+  if (!head?.payload || !points.length) return points;
+  const groups = MeasurementGroups(head.payload, head.snapshotId);
+  const contentDigest = await CareMvpValueDigest(head.payload);
+  CareTplAssertNetworkSession(session);
+  const rows = [];
+  for (const point of points) {
+    const matches = groups.filter(group => group.key === point.rowKey);
+    if (!matches.length) { rows.push(point); continue; }
+    for (const group of matches) {
+      const rowRef = Object.freeze({patientId: point.patientId, snapshotId: head.snapshotId,
+        visitId: head.payload.visit?.visitId, revision: mt(head), contentDigest,
+        uid: group.uid, key: group.key, dateISO: group.day, current: group.current});
+      MeasurementSessions.set(rowRef, session);
+      const source = group.copies[0]?.row || head.payload.user;
+      const event = {...point, height: source.height ?? null, weight: source.weight ?? null,
+        uid: group.uid, dateISO: group.day || null, rowRef};
+      if (matches.length > 1) {
+        const boneAge = group.copies.find(copy => Number.isFinite(copy.row.boneAgeYears) && copy.row.boneAgeYears > 0);
+        event.boneAgeYears = boneAge?.row.boneAgeYears ?? null;
+      }
+      rows.push(event);
+    }
+  }
+  return rows;
+}
+
+// The public row API still accepts { uid } or a unique old { key }. A
+// reference issued to the editor also pins the displayed visit and content.
+function MeasurementMutation(patientId, reference, changes, options) {
+  const session = MeasurementSessions.get(reference) || CareTplCaptureNetworkSession();
+  const ref = {...reference}, edit = changes && {...changes};
+  const isCurrent = options?.isCurrent;
+  const expected = {isCurrent: () => CareTplAssertNetworkSession(session) && (!isCurrent || isCurrent())};
+  return Bzw_podBlokada(patientId, async function () {
+    if (!T()) throw new Error('Zaloguj się, by zmienić pomiar.');
+    if (typeof patientId !== 'string' || !patientId) throw new Error('Historia: brak patientId.');
+    VisitAssertExpected(session, expected);
+    const originals = [];
+    const record = await ct(patientId, ProfileRawHeaderToken, undefined, row => {
+      VisitAssertExpected(session, expected);
+      originals.push(row);
+      return PatientRecordOpenSnapshot(row, patientId);
+    });
+    VisitAssertExpected(session, expected);
+    const head = record?.snapshots[0];
+    if (!head?.payload || VisitTrashIdentity(head)) {
+      if (!record) {
+        const deleted = await Bzu_odmowa(patientId, [], null);
+        if (deleted) throw deleted;
+      }
+      throw VisitChanged();
+    }
+    const payload = head.payload;
+    if (ref.patientId != null && ref.patientId !== patientId
+        || ref.snapshotId != null && ref.snapshotId !== head.snapshotId
+        || ref.visitId != null && ref.visitId !== payload.visit?.visitId
+        || ref.revision != null && ref.revision !== mt(head)
+        || ref.contentDigest != null && ref.contentDigest !== await CareMvpValueDigest(payload)) throw VisitChanged();
+    VisitAssertExpected(session, expected);
+    const selected = MeasurementSelect(head, ref);
+    const result = edit ? MeasurementEdit(payload, selected, edit) : MeasurementRemove(record, selected);
+    await Bzw_aktualizujWersje(patientId, head.snapshotId, payload,
+      {preserveSavedAt: true, promoted: result.deleted && selected.current}, {expected, originals});
+    return {patientId, wasCurrent: selected.current, ...result};
+  }, options);
+}
+
+function MeasurementEdit(payload, group, edit) {
+  const age = Number.isFinite(edit.ageMonths) ? Math.round(edit.ageMonths) : null;
+  const day = MeasurementDay(edit.dateISO);
+  if (day === false) throw new Error('Sprawdź datę pomiaru.');
+  const uid = group.uid || (group.copies.length ? 'm-' + ne() : null);
+  function dimensions(row) {
+    if (Number.isFinite(edit.height)) row.height = edit.height;
+    if (Number.isFinite(edit.weight)) row.weight = edit.weight;
+  }
+  for (const {row} of group.copies) {
+    row.uid = uid;
+    dimensions(row);
+    if (age != null) { row.ageMonths = age; row.ageYears = age / 12; }
+    if (Number.isFinite(edit.boneAgeYears)) row.boneAgeYears = edit.boneAgeYears;
+    if (day) row.dateISO = day;
+  }
+  if (group.current) {
+    const user = payload.user;
+    Bzw_tygodnieKorekty(user, age);
+    dimensions(user);
+    if (age != null) vr(user, age);
+    if (day) user.measuredAtISO = day;
+    Pr(payload);
+  }
+  return {updated: true};
+}
+
+function MeasurementRemove(record, group) {
+  const payload = record.snapshots[0].payload;
+  for (const {list, row} of group.copies) list.splice(list.indexOf(row), 1);
+  const history = Sr(payload) || [];
+  if (group.current) {
+    const latest = history.filter(row => row && tn(row) != null).sort((a, c) =>
+      tn(c) - tn(a) || String(MeasurementDay(c.dateISO) || '').localeCompare(MeasurementDay(a.dateISO) || ''))[0];
+    if (!latest) throw new Error('To jedyny pomiar pacjenta. Możesz poprawić jego wartości przyciskiem „Edytuj”.');
+    const user = payload.user;
+    for (const key of ['height', 'weight']) {
+      if (Number.isFinite(latest[key])) user[key] = latest[key];
+      else delete user[key];
+    }
+    vr(user, tn(latest));
+    Bzw_dataAwansu(payload, latest, record);
+    Pr(payload);
+  }
+  return {deleted: true, remaining: history.length};
+}

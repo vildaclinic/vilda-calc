@@ -162,6 +162,13 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     odświeżanie automatycznych danych w Steroidach, HOMA-IR i Cukrzycy.
     Wartości wpisanych wyłącznie w kalkulatorze nie przenoś do kartoteki.
     Po zmianie danych wizyty sprawdź ręcznie zmienione pola przed użyciem wyniku.
+26. **Korekta i usunięcie pomiaru z Historii (2026-12-16).** Właściciel zaakceptował
+    ochronę pojedynczego pomiaru. Zmieniaj wyłącznie wskazany pomiar w wersji
+    wizyty, którą pokazano użytkownikowi. Pierwszeństwo ma jego stały identyfikator.
+    Przy starszych danych sprawdź także dzień pomiaru i wstrzymaj operację, gdy
+    pasuje kilka obserwacji. Braku dnia nie uzupełniaj datą innej obserwacji.
+    Osobne potwierdzenia pomiarów pozostają jak w pkt 12. Reguły zmiany punktów
+    GH pozostają jak w pkt 1 i 2.
 
 ## 3. Reguły do brania pod uwagę
 
