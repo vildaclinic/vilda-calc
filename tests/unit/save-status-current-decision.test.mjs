@@ -560,3 +560,113 @@ describe('P-WIZYTA-ZMIANA-PACJENTA: the same unsaved content once the next load 
     expect(h.api.isSameDecisionContent(null)).toBe(false);
   });
 });
+
+describe('SGA w DocPro i po F5 — kopia z zapisanych danych okołoporodowych', () => {
+  const birth = { sourceChoice: 'niklasson', sourceKeys: ['niklasson'], sex: 'male',
+    weeks: '34', days: '2', weight: '1650', length: '41', head: '29', hasComputed: false };
+  const initial = () => ({
+    ...patient(),
+    visit: { version: 1, patientId: 'fictional-current-patient',
+      visitId: '6830e5e9-17e5-4d1b-84dd-4b39ded3c5e6', clinicalDateISO: '2026-10-31',
+      createdAtISO: '2026-10-31T12:00:00.000Z', origin: 'legacy-inferred' },
+    perinatal: { gestationalWeeks: 34, gestationalDays: 2, birthWeightG: 1650, birthLengthCm: 41, birthHeadCircCm: 29 },
+  });
+
+  it.each([false, true])('rozpoznaje tę samą kopię bez przepisywania źródła, także w sesji bez aktywnego formularza (%s)', passive => {
+    const saved = initial();
+    const h = environment({ loaded: true, initial: saved });
+    const before = h.api.getCurrentDecision(), reference = h.api.getReferenceFingerprint();
+    const projected = { ...saved, birth };
+    h.setForm(projected); h.setSession(projected);
+    expect(h.api.getCurrentDecision()).toMatchObject({ ready: true, state: 'saved' });
+    // Odczyt stanu nie potwierdza w międzyczasie innego zakresu zapisu.
+    expect(h.api.isSubmittedFormCurrent(before.scope)).toBe(false);
+    expect(h.writes).not.toHaveBeenCalled();
+    if (passive) delete h.win.VildaDataImportExport.captureCurrentUserDataReadOnly;
+    h.api.reconcileFromSharedReference();
+    expect(h.api.getState()).toBe('saved');
+    expect(h.api.getReferenceFingerprint()).toBe(reference);
+    expect(JSON.parse(reference).core).not.toHaveProperty('birth');
+    expect(h.session()).toEqual(projected);
+    expect(h.form()).toEqual(projected);
+    h.setForm({ ...projected, birth: { ...birth, weight: '1651' } });
+    h.setSession(h.form()); h.api.reconcileFromSharedReference();
+    expect(h.api.getState()).toBe('dirty');
+  });
+
+  it.each([{}, { gestationalDays: 2 }])('rozpoznaje masę i domyślne zero dni bez tygodni (%j)', extra => {
+    const saved = { ...initial(), perinatal: { birthWeightG: 1650, gravidity: 2, ...extra } };
+    const h = environment({ loaded: true, initial: saved });
+    const weightOnly = { ...birth, weeks: '', days: '0', head: '', length: '' };
+    h.setForm({ ...saved, birth: weightOnly });
+    expect(h.api.getCurrentDecision().state).toBe('saved');
+    h.setForm({ ...saved, birth: { ...weightOnly, days: '2' } });
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+    h.setForm({ ...saved, birth: { ...weightOnly, head: '29' } });
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it.each([
+    ['weeks', '35'], ['days', '0'], ['weight', ''], ['length', '42'], ['head', '30'], ['sex', 'female'],
+    ['sourceChoice', 'compare'], ['sourceKeys', ['niklasson', 'intergrowth']], ['hasComputed', true],
+    ['assessment', { version: 1 }], ['extension', { note: 'fikcyjna uwaga' }],
+  ])('wykrywa odrębną treść birth.%s', (field, value) => {
+    const saved = initial();
+    const h = environment({ loaded: true, initial: saved });
+    h.setForm({ ...saved, birth: { ...birth, [field]: value } });
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it('nie ukrywa wyczyszczenia osobno zapisanej sekcji birth nawet przy identycznym perinatal', () => {
+    const h = environment({ loaded: true, initial: { ...initial(), birth } });
+    h.setForm({ ...initial(), birth: null });
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it('wykrywa zastąpienie własnego pomiaru SGA wartością z danych okołoporodowych', () => {
+    const h = environment({ loaded: true, initial: { ...initial(), birth: { ...birth, weight: '1700' } } });
+    h.setForm({ ...initial(), birth });
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it.each([
+    ['braku wizyty', { visit: null }],
+    ['sprzecznej kartoteki', { patientId: 'other-patient' }],
+    ['braku źródła', { perinatal: null }],
+  ])('nie wyprowadza automatycznego uzupełnienia w razie %s', (_name, missing) => {
+    const saved = { ...initial(), ...missing };
+    const h = environment({ loaded: true, initial: saved });
+    h.setForm({ ...saved, birth });
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it.each(['obliczenie', 'wyczyszczenie'])('odświeża widoczny stan po akcji SGA bez zdarzenia input (%s)', action => {
+    const saved = { ...initial(), birth };
+    const h = environment({ loaded: true, initial: saved });
+    const reference = h.api.getReferenceFingerprint();
+    // Moduł zgłasza początek akcji. Dane wynikowe pojawiają się w tym samym wywołaniu.
+    h.win.document.dispatchEvent({ type: 'vilda:sga-ui-intent-changed' });
+    h.setForm({ ...saved, birth: action === 'obliczenie' ? { ...birth, hasComputed: true } : null });
+    vi.advanceTimersByTime(450);
+    expect(h.api.getState()).toBe('dirty');
+    expect(h.api.getReferenceFingerprint()).toBe(reference);
+    expect(h.persist).not.toHaveBeenCalled();
+    expect(h.session()).toEqual(saved);
+  });
+
+  it('wymaga zgodności całej wizyty i jej właściciela, nawet gdy pomiary SGA są identyczne', () => {
+    const saved = initial();
+    const h = environment({ loaded: true, initial: saved });
+    for (const change of [
+      { visit: { ...saved.visit, patientId: 'other-patient' } },
+      { visit: { ...saved.visit, visitId: 'b4456525-c7fb-43d3-8bd2-dd263b00d3ee' } },
+      { perinatal: { ...saved.perinatal, gravidity: 2 } },
+      { user: { ...saved.user, weight: 42 } },
+    ]) {
+      h.setForm({ ...saved, birth, ...change });
+      expect(h.api.getCurrentDecision().state).toBe('dirty');
+    }
+    h.setForm({ ...saved, birth }); h.patientId('other-patient');
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+});

@@ -120,7 +120,16 @@ async function assertSaved(page, owner, expected, where, { popover = false, snap
     expect(state.reference, `${where}: niezmieniona baza prawdziwego zapisu`).toBe(expected.reference);
     expect(state.reference, `${where}: wspólna baza`).toBe(state.persisted);
     expect(state.current, `${where}: brak rzeczywistej edycji`).toBe(state.reference);
-    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator?.getState?.()), { message: where }).toBe('saved');
+    // On a tool route the visible frame can be ready before the shell's
+    // clinical owner. Check the visible label independently of that proxy.
+    if (owner !== page && where.startsWith('F5:')) {
+      const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveAttribute('data-save-state', 'saved');
+      await expect(badge).toContainText('Zapisano na urządzeniu');
+    }
+    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator?.getState?.()),
+      { message: where, timeout: 15_000 }).toBe('saved');
     const chip = page.locator('#vildaPatientChip');
     await expect(chip, where).toHaveClass(/vilda-save-state--saved(?:\s|$)/);
     await expect(chip).toHaveAttribute('title', /Dane pacjenta zapisane/);
@@ -234,6 +243,34 @@ test('powłoka: wszystkie 110 skierowanych par tras zachowują rzeczywisty zapis
   }
   expect(seen.size).toBe(110);
   expect(await savedSnapshot(owner, expected.id)).toEqual(expected.vault);
+});
+
+test('powłoka: odświeżenie Cukrzycy z kartą nie pokazuje braku danych podczas ładowania', async ({ page }) => {
+  const fixture = await begin(page, true);
+  const route = ROUTES.find(item => item.id === 'cukrzyca');
+  await activate(page, route);
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const intercept = async request => { await wait; await request.continue(); };
+  const toolUrl = /\/cukrzyca\.html(?:\?|$)/;
+  await page.route(toolUrl, intercept);
+  const requested = page.waitForRequest(toolUrl);
+  const reload = page.reload({ waitUntil: 'load' });
+  try {
+    await requested;
+    const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+    await expect(badge).toBeVisible();
+    await expect(badge).toContainText('Wczytywanie…');
+    await expect(badge).toHaveAttribute('aria-busy', 'true');
+    await expect(badge).toHaveAttribute('aria-disabled', 'true');
+  } finally {
+    release();
+    await reload;
+    await page.unroute(toolUrl, intercept);
+  }
+  const owner = await readyRoute(page, route);
+  await settled(owner);
+  await assertSaved(page, owner, fixture.expected, 'F5:cukrzyca', { popover: true, snapshot: true });
 });
 
 for (const shell of [false, true]) {
