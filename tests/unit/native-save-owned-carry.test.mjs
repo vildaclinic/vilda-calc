@@ -155,6 +155,28 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     return h;
   }
 
+  it('refuses to park a partial editor when two unassigned visits have the same form', () => {
+    const h = environment(record(), { patientId: null, load: false });
+    h.win.crypto = { randomUUID: () => otherVisit };
+    loadBrowserScript('vilda_visit_context.js', h.win);
+    h.api.restoreMainSessionIfAny(h.options);
+    h.setFields();
+    expect(h.write()).toBe(true);
+    const original = h.main();
+    expect(original.visit).toMatchObject({ visitId: otherVisit, patientId: null });
+    h.win.VildaDymek = { pokaz: vi.fn() };
+    h.win.VildaVisitContext.load({ visit: { ...original.visit, visitId: '00000000-0000-4000-8000-000000000003' } });
+    expect(h.write()).toBe(false);
+    expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+    expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+    expect(h.main()).toEqual(original);
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+    h.win.VildaVisitContext.load(original);
+    expect(h.write()).toBe(true);
+    expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
+    expect(h.main().visit).toEqual(original.visit);
+  });
+
   it.each(['same', 'switched-visit', 'switched-chart', 'switched-owner'])(
     'reload after first Save can keep only its own pending food draft (%s)', async cause => {
       const h = unboundVisit();
