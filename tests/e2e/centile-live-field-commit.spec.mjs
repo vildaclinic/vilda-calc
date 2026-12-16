@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, expectSingleMobileChart, createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
 test.setTimeout(120_000);
@@ -65,6 +65,7 @@ async function openMeasurement(page, route, shell) {
     });
   });
   await loadPatient(owner, fixture.ids.a, 'new', { clear: route === 'docpro' });
+  await selectAnalysisChart(owner);
   await expect.poll(() => owner.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
     .toMatchObject({ eligible: true, status: 'ready', patientId: fixture.ids.a });
   await expect(owner.locator(CARD)).toBeVisible();
@@ -91,7 +92,7 @@ async function settleDraft(page, owner, height, weight, renderCount) {
   // partial value. Then exercise the explicit refresh path, not only listeners.
   await page.waitForTimeout(350);
   await owner.evaluate(() => window.VildaCentileLivePanel.refresh());
-  const snapshot = await owner.evaluate(() => window.VildaCentileLiveData.getSnapshot());
+  const snapshot = await owner.evaluate(() => window.VildaCentileLiveData.getSnapshot(window.VildaSummaryTabs.getState()));
   expect({ height: snapshot.currentHeight, weight: snapshot.currentWeight }).toEqual({ height, weight });
   await expectCurrent(owner, height, weight);
   if (renderCount !== undefined) {
@@ -185,11 +186,11 @@ for (const { route, shell } of [
   });
 }
 
-test('podczas edycji blokada pacjenta nadal natychmiast usuwa podgląd; mobile nie otrzymuje panelu', async ({ page }) => {
+test('podczas edycji blokada pacjenta nadal natychmiast usuwa podgląd; telefon pokazuje jeden wykres w zakładce', async ({ page }) => {
   const { owner } = await openMeasurement(page, 'start', false);
   await test.info().attach('field-commit-desktop.png', { body: await page.screenshot(), contentType: 'image/png' });
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(owner.locator(CARD)).toHaveCount(0);
+  await expectSingleMobileChart(owner);
   expect(await owner.evaluate(() => document.documentElement.scrollWidth <= document.documentElement.clientWidth)).toBe(true);
   await test.info().attach('field-commit-mobile.png', { body: await page.screenshot(), contentType: 'image/png' });
   await page.setViewportSize({ width: 1536, height: 1120 });
@@ -199,4 +200,5 @@ test('podczas edycji blokada pacjenta nadal natychmiast usuwa podgląd; mobile n
   await owner.evaluate(() => window.VildaVault.lock());
   await expect(owner.locator(CARD)).toHaveCount(0);
   expect(await owner.evaluate(() => window.VildaCentileLiveData.getSnapshot())).toBeNull();
+  expect(await owner.evaluate(() => window.VildaCentileLiveData.getSnapshot({ mode: 'summary' }))).toBeNull();
 });

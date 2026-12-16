@@ -6,7 +6,7 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import { expect, test } from '@playwright/test';
-import { createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame, NOTE_A } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, createFictionalVault, fictionalPatient, loadPatient, readyForPatient, shellFrame, NOTE_A } from '../support/centile-live-fixture.mjs';
 import { openPatientDocuments, closePatientDocuments, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 import { kreator, kliknijDane, zapiszKomentarz, magazynWspolny, generujZKreatora } from '../support/kreator-wspolne-adnotacje.mjs';
 import { wygenerujPdf, orientacja } from '../support/siatka-poziomo.mjs';
@@ -89,6 +89,7 @@ async function assertOfflineResources(page, resources, responses) {
 async function assertPanelAndFullscreen(page, frame, patientId) {
   try {
     await loadPatient(frame, patientId, 'new', { clear: true });
+    await selectAnalysisChart(frame);
   } catch (error) {
     const diagnostics = await frame.evaluate(() => ({
       path: location.pathname, intakeHistory: window.intakeHistory,
@@ -146,7 +147,7 @@ async function assertSummaryOffline(frame, patientId) {
   await expect(prediction).toHaveAttribute('data-reference-age-months', '216');
   await expect(prediction.locator('.professional-summary-reference')).toContainText(/centyl.*18 lat/);
   expect(Number(await prediction.getAttribute('data-reference-percentile'))).toBeGreaterThan(0);
-  expect(await main.locator('[data-summary-key="bsa"]').evaluate(el => getComputedStyle(el).color)).toBe('rgb(38, 63, 69)');
+  await expect(main.locator('[data-summary-key="bsa"]')).toHaveCSS('color', 'rgb(38, 63, 69)');
   await expect(main.locator('[data-summary-key="velocity-sds"]')).not.toHaveAttribute('data-assessment', 'unassessed');
   const data = await frame.evaluate(() => window.VildaSummaryCards.getAssessmentData());
   expect(Number.isFinite(data.velocity.sds)).toBe(true);

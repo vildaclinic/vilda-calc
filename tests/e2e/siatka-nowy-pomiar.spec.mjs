@@ -1,5 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint, fictionalPatient } from '../support/centile-live-fixture.mjs';
+import { selectAnalysisChart, expectSingleMobileChart, createFictionalVault, loadPatient, readyForPatient, shellFrame, clinicalFingerprint, fictionalPatient } from '../support/centile-live-fixture.mjs';
 import { openAnonymousForm, openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { performance } from 'node:perf_hooks';
@@ -14,6 +14,7 @@ const TAB = '.vilda-centile-live-tab';
 const PANE = '.vilda-centile-live-pane';
 
 async function readyPanel(frame, patientId, source = 'OLAF') {
+  await selectAnalysisChart(frame);
   try {
     await expect.poll(() => frame.evaluate(() => window.VildaCentileLivePanel?.getState()), { timeout: 30_000 })
       .toMatchObject({ eligible: true, status: 'ready', patientId, source });
@@ -99,7 +100,7 @@ async function settledClinicalFingerprint(frame, patientId) {
 
 async function productionPoint(frame, metric, ageMonths) {
   return frame.evaluate(async ({ metric, ageMonths }) => {
-    const snapshot = await window.VildaCentileLiveData.getSnapshot();
+    const snapshot = await window.VildaCentileLiveData.getSnapshot(window.VildaSummaryTabs.getState());
     const fullscreen = window.VildaCentileLivePanel.getState().fullscreen;
     const rendered = window.VildaCentileLiveRender[fullscreen ? 'render' : 'preview'](snapshot);
     const rangeId = window.VildaCentileLivePanel.getState().rangeId;
@@ -238,7 +239,7 @@ previousFormTest('Poprzedni formularz: rozwinięcie natywnego panelu Tannera zac
   }
 });
 
-test('widoczność: bez zapisu, Odtwórz, pełnoletność, telefon i blokada nie pokazują panelu nowego pomiaru', async ({ page }) => {
+test('widoczność: bez zapisu, Odtwórz, pełnoletność i blokada ukrywają siatkę, na telefonie zostaje tylko zakładka', async ({ page }) => {
   test.setTimeout(150_000);
   await page.setViewportSize({ width: 1536, height: 1120 });
   const { frame, ids } = await createFictionalVault(page);
@@ -273,15 +274,15 @@ test('widoczność: bez zapisu, Odtwórz, pełnoletność, telefon i blokada nie
   await loadPatient(frame, ids.a, 'new', { clear: true });
   await readyPanel(frame, ids.a);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.locator('#vildaCentileLiveMount')).toBeHidden();
-  await expect(page.locator(CARD)).toHaveCount(0);
+  await expectSingleMobileChart(page);
   const overflow = await page.evaluate(() => document.scrollingElement.scrollWidth - document.scrollingElement.clientWidth);
-  expect(overflow, 'telefon nie dostaje panelu ani poziomego przewijania').toBeLessThanOrEqual(1);
+  expect(overflow, 'telefon nie ma poziomego przewijania').toBeLessThanOrEqual(1);
   await page.setViewportSize({ width: 1536, height: 1120 });
   await readyPanel(frame, ids.a);
   await frame.evaluate(() => window.VildaVault.lock());
   await expect(page.locator(CARD)).toHaveCount(0);
   expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot())).toBeNull();
+  expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot({ mode: 'summary' }))).toBeNull();
 });
 
 test('DocPro: Nowy pomiar dziedziczy wybraną na Start siatkę Palczewskiej, historię i adnotacje', async ({ page }) => {
@@ -465,6 +466,7 @@ for (const [release, verify] of [['Gabinet', test], ['Poprzedni formularz', prev
     await frame.evaluate(() => window.VildaCentileLivePanel.refresh());
     await expect(page.locator(CARD)).toHaveCount(0);
     expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot())).toBeNull();
+    expect(await frame.evaluate(() => window.VildaCentileLiveData.getSnapshot({ mode: 'summary' }))).toBeNull();
     expect(await frame.evaluate(() => window.__siatkaE2eTexts.includes('E2E-LIVE-B'))).toBe(false);
   });
 }
