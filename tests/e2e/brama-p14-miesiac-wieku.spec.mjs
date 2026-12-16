@@ -144,6 +144,9 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     // Nowszy pomiar miesiąca 161 zostaje w historii nowej wizyty (nie zastępuje go starszy z A).
     expect(wiersze(c.payload)).toContainEqual({ ageMonths: 161, height: 161.2, weight: 48.3 });
     expect(wiersze(c.payload, 'growthBasic')).toContainEqual({ ageMonths: 161, height: 161.2, weight: 48.3 });
+    for (const section of ['advanced', 'growthBasic']) {
+      expect(wiersze(c.payload, section).filter(row => row.ageMonths === 161)).toHaveLength(1);
+    }
     // Wizyty A i B zostają nietknięte.
     const { snapshots } = await patientRecord(frame, ids.a);
     expect(snapshots.find(s => s.snapshotId === a.snapshotId)).toEqual(a);
@@ -172,6 +175,10 @@ test.describe('Brama P14 a dwa pomiary w jednym miesiącu wieku (P-BRAMA-MIESIAC
     await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
     const c = await zapiszBezOkna(page, page, ids.a);
     expect(wiersze(c.payload)).toContainEqual({ ageMonths: 161, height: 161.2, weight: 48.3 });
+    for (const section of ['advanced', 'growthBasic']) {
+      expect(wiersze(c.payload, section).filter(row => row.ageMonths === 161))
+        .toEqual([{ ageMonths: 161, height: 161.2, weight: 48.3 }]);
+    }
   });
 
   test('2. dwa wiersze historii w jednym miesiącu wieku: nowa wizyta zapisuje się bez okna i zachowuje oba wiersze', async ({ page }) => {

@@ -431,9 +431,11 @@
       var wpisane = [];
       w.lastLoadedData = klon(payload);
       if (tenSam) {
-        if (correctionSession && info.snapshotId === snap.snapshotId &&
-            (wizyta || stara?.user?.measuredAtISO !== payload.user?.measuredAtISO)) {
-          rememberMeasurement(w.lastLoadedData, patientId, correctionSession);
+        if (correctionSession && info.snapshotId === snap.snapshotId) {
+          w.VildaDataImportExport?.rememberCorrectedHistoryDates?.(stara, w.lastLoadedData);
+          if (wizyta || stara?.user?.measuredAtISO !== payload.user?.measuredAtISO) {
+            rememberMeasurement(w.lastLoadedData, patientId, correctionSession);
+          }
         }
         ustawNazwe(payload);
         ustawPlec(payload);

@@ -524,11 +524,33 @@ function X(e){e=e||{};var t=typeof e.onProceed=="function"?e.onProceed:function(
     event?.stopImmediatePropagation?.();
     VildaGuardUnavailable(false, "error");
   }
-}function D(e){try{/* P-POWLOKA-OBCY (2026-10-06): dokument nieaktualny (inna ramka powloki wczytala innego pacjenta) nie zapisze juz zmian, a powloka przeladowuje go przy pokazaniu - natywne okno "Opuscic strone?" zatrzymaloby panel na "Ladowanie". Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */var Gq5v=f.VildaPanelPacjent;if(Gq5v&&typeof Gq5v.nieaktualny=="function"&&Gq5v.nieaktualny())return}catch{}try{
+}
+// A tool can finish restoring the current draft before the shell's clinical
+// owner. Its read-only decision may request a native departure warning only.
+// Never delegate a save, clear, patient switch or discard to the tool.
+function VildaGuardToolUnloadWarning(){
+  try{
+    if(!f.VildaShell||f.VildaGuestMode||!f.VildaVault?.isUnlocked())return false;
+    var id=f.sessionStorage.getItem("vildaCurrentPatientId"),user=f.VildaVault.getCurrentUser()?.userId;
+    if(!id||!user)return false;
+    var frame=p().getElementById("appPanes")?.querySelector("iframe.app-pane:not([hidden])");
+    if(!frame||frame.hidden||!frame.isConnected)return false;
+    var win=frame.contentWindow;
+    if(!win||win.document!==frame.contentDocument||win.VildaGuestMode||!win.VildaVault?.isUnlocked()||
+      win.VildaVault.getCurrentUser()?.userId!==user||win.sessionStorage.getItem("vildaCurrentPatientId")!==id||
+      win.VildaPanelPacjent?.nieaktualny?.())return false;
+    var indicator=win.VildaSaveStatusIndicator;
+    if(!indicator?.isReadyForSharedReference?.())return false;
+    var decision=indicator.getCurrentDecision();
+    return decision?.ready===true&&k(decision.state);
+  }catch{return false}
+}
+function D(e){try{/* P-POWLOKA-OBCY (2026-10-06): dokument nieaktualny (inna ramka powloki wczytala innego pacjenta) nie zapisze juz zmian, a powloka przeladowuje go przy pokazaniu - natywne okno "Opuscic strone?" zatrzymaloby panel na "Ladowanie". Rejestr: docs/clinical/ALGORITHMS.md, P-POWLOKA-OBCY. */var Gq5v=f.VildaPanelPacjent;if(Gq5v&&typeof Gq5v.nieaktualny=="function"&&Gq5v.nieaktualny())return}catch{}try{
   if(f.VildaHomeGabinet?.takeDocproDeparture?.(e) && !VildaKlirensGuardHasPending()) return;
   var decision=VildaGuardCurrentDecision(),cached=_(),api=f.VildaDataImportExport;
   var pending=!!(api&&typeof api.isSaveUserDataPending==="function"&&api.isSaveUserDataPending());
   var unsaved=decision.ready?k(decision.state):k(cached)||cached==="saving"||pending;
+  if(decision.legacy&&decision.state==="hidden"&&cached==="hidden")unsaved=VildaGuardToolUnloadWarning();
   if(unsaved||VildaKlirensGuardHasPending()){
     if(e&&typeof e.preventDefault==="function")e.preventDefault();
     if(e)e.returnValue="";

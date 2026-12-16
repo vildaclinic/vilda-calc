@@ -1494,8 +1494,17 @@
       const section = payload[key] || (payload[key] = {}), data = section.data || (section.data = {});
       const entered = Array.isArray(data.measurements) ? data.measurements : [];
       const age = row => Number.isFinite(row.ageMonths) ? row.ageMonths : Math.round(row.ageYears * 12);
-      const same = (a, b) => age(a) === age(b) && a.height === b.height && a.weight === b.weight;
-      data.measurements = entered.concat(prior.filter(row => !entered.some(item => same(item, row))));
+      // One imported observation can account for at most one archived row.
+      // Equal numbers alone must not replace a different day or identity.
+      const same = (a, b) => age(a) === age(b) && a.height === b.height && a.weight === b.weight &&
+        (a.uid || null) === (b.uid || null) && (a.dateISO || null) === (b.dateISO || null);
+      const unmatched = entered.slice();
+      data.measurements = entered.concat(prior.filter(row => {
+        const index = unmatched.findIndex(item => same(item, row));
+        if (index < 0) return true;
+        unmatched.splice(index, 1);
+        return false;
+      }));
     }
   }
   async function complete(state, vault, assertCurrent) {
