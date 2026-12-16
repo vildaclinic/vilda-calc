@@ -326,6 +326,31 @@ describe('production shell postpones speculative panes to cancellable idle slots
     expect(p.callbacks.size).toBe(0);
   });
 
+  it.each([['docpro', 'klirens'], ['klirens', 'docpro']])(
+    'z kartą na %s wczytuje Start, lecz nie uruchamia w tle kolejnego formularza (%s)',
+    (active, other) => {
+      const p = idleShell(active);
+      p.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional' : null;
+      p.load(active);
+      p.idle();
+      expect(frameFor(p, 'start')).toBeTruthy();
+      p.load('start');
+      p.idle();
+      expect(frameFor(p, other)).toBeUndefined();
+      p.shell.navigate(other);
+      expect(frameFor(p, other).hidden).toBe(false);
+    },
+  );
+
+  it('ponownie sprawdza pacjenta wybranego po zaplanowaniu wczytania klirensu', () => {
+    const p = idleShell();
+    p.load('docpro'); p.idle(); p.load('start');
+    expect(p.callbacks.size).toBe(1);
+    p.win.sessionStorage.getItem = key => key === 'vildaCurrentPatientId' ? 'fictional' : null;
+    p.idle();
+    expect(frameFor(p, 'klirens')).toBeUndefined();
+  });
+
   it('navigation cancels an old idle callback even if it is delivered after cancellation', () => {
     const p = idleShell(); p.load('docpro');
     const stale = [...p.callbacks.values()][0];

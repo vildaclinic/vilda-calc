@@ -1081,7 +1081,9 @@ konto, właściciela, dokument, stan zapisu, referencję, pola formularza oraz h
 pomiarów i leczenia. Uwzględnia automatyczną zmianę trybu wyświetlania wyników
 oraz powrót dwóch pustych list bisfosfonianów do pierwszej opcji podczas zmiany pacjenta.
 
-W tle mogło się też wczytać DocPro lub kalkulator klirensu z danymi A. W przypadku
+Po wybraniu pacjenta powłoka nie uruchamia w tle kolejnego formularza DocPro ani
+kalkulatora klirensu. Ręczne otwarcie nadal działa, podobnie jak wczytanie Startu.
+Jeśli panel zaczął się ładować wcześniej, mógł przejąć dane A. W przypadku
 panelu, który nigdy nie był wyświetlony, powłoka weryfikuje tożsamość wczytanego
 dokumentu, konto, właściciela, zapis i stan operacji. Dla klirensu wymaga również
 potwierdzenia braku niezapisanego pomiaru. Raz otwartego kalkulatora nie usuwa.

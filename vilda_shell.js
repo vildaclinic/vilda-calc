@@ -327,6 +327,9 @@ function Pl_schedule(){
     var next=["start"].concat(Object.keys(d)).find(function(route){
       return route!=="terminarz"&&route!=="lab"&&!l[route];
     });
+    // A speculative clinical document can still be restoring A when Start
+    // switches to B. Start remains available for navigation and visit state.
+    if((next==="klirens"||next==="docpro")&&Ss_patientId())return;
     if(next)_(next);
     // The new frame's load callback schedules the next slot. Its bootstrap
     // never competes with a second speculative bootstrap started in this task.
