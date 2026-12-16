@@ -508,6 +508,49 @@ describe('P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card is qualif
     expect(events).toHaveLength(2);
   });
 
+  it('rechecks the visible form after the deleted card releases its examination, without saving it', () => {
+    const h = environment({ loaded: true });
+    const id = 'fictional-current-patient';
+    h.win.lastLoadedData = { ...patient(), visit: visitOf(id) };
+    const edited = patient();
+    edited.user.weight = 41;
+    h.setForm(edited);
+    h.api._forceTransition('dirty');
+    h.patientId(null);
+    const original = h.pure.getMockImplementation();
+    h.pure.mockImplementation(() => { throw new Error('CURRENT_DATA_CAPTURE_UNAVAILABLE: puberty owner is not current'); });
+    h.notifyDeleted({ patientId: id });
+    vi.advanceTimersByTime(250);
+    expect(h.pure).toHaveBeenCalled();
+    expect(h.api.getState()).toBe('dirty');
+    expect(h.api.getUnboundForm()).toBeNull();
+
+    h.pure.mockImplementation(original);
+    h.win.document.dispatchEvent({ type: 'vilda:puberty-assessment-changed', detail: { reason: 'clear' } });
+    vi.advanceTimersByTime(250);
+    expect(h.api.getState()).toBe('new_patient');
+    expect(h.api.getUnboundForm()).toMatchObject({ patientId: id });
+    expect(h.form()).toEqual(edited);
+    expect(h.storage.has('vildaCurrentPatientId')).toBe(false);
+    expect(h.persist).not.toHaveBeenCalled();
+    expect(h.collect).not.toHaveBeenCalled();
+  });
+
+  it('does not requalify a deleted card after another patient takes over', () => {
+    const h = environment({ loaded: true });
+    const id = 'fictional-current-patient';
+    h.win.lastLoadedData = { ...patient(), visit: visitOf(id) };
+    h.patientId(null);
+    h.win.document.dispatchEvent({ type: 'vilda:puberty-assessment-changed', detail: { reason: 'clear' } });
+    h.patientId('another-patient');
+    h.win.VildaPanelPacjent.nieaktualny = () => true;
+    vi.advanceTimersByTime(250);
+    expect(h.api.getUnboundForm()).toBeNull();
+    expect(h.storage.get('vildaCurrentPatientId')).toBe('another-patient');
+    expect(h.persist).not.toHaveBeenCalled();
+    expect(h.pure).not.toHaveBeenCalled();
+  });
+
   it('deleting the open card re-evaluates the status from the shared reference', () => {
     const h = environment({ loaded: true });
     h.win.lastLoadedData = { ...patient(), visit: visitOf('fictional-current-patient') };
