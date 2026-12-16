@@ -133,6 +133,31 @@ function withoutCurrentMeasurementMirror(current,reference,patientId){
     return JSON.stringify(M(live));
   }catch{return current}
 }
+// Growth controls restore whole months, then derive decimal years. Old
+// observations can lack that projection or store it to two decimal places.
+// Amend only this parsed copy of the reference. The full comparison below
+// still checks the visit, positions, ids, dates, annotations and values.
+function projectSavedGrowthAges(saved,live){
+  let changed=false;
+  for(const name of ["growthBasic","advanced"]){
+    const stored=saved[name]?.data?.measurements,rows=live?.[name]?.data?.measurements;
+    if(!Array.isArray(stored)||!Array.isArray(rows)||stored.length!==rows.length)continue;
+    for(let i=0;i<stored.length;i++){
+      const source=stored[i],row=rows[i],months=source?.ageMonths;
+      if(!Number.isSafeInteger(months)||months<0||row?.ageMonths!==months||
+         !(Number.isFinite(source.height)||Number.isFinite(source.weight))||source.ageYears===row.ageYears)continue;
+      // Only accept the exact calculation from the form. Rounding two
+      // arbitrary ages to the same month could hide a genuine correction.
+      const years=months/12,displayed=Math.floor(years)+(months%12)/12;
+      if(row.ageYears!==years&&row.ageYears!==displayed)continue;
+      if(source.ageYears!==undefined&&source.ageYears!==Number(years.toFixed(2))&&
+         source.ageYears!==years&&source.ageYears!==displayed)continue;
+      source.ageYears=row.ageYears;
+      changed=true;
+    }
+  }
+  return changed;
+}
 // DocPro can display an uncomputed SGA card from the perinatal fields of a
 // visit with no birth record. After F5 the same card may be in the shared
 // draft. Compare that one projection against a detached copy of the saved
@@ -141,10 +166,15 @@ function withoutCurrentMeasurementMirror(current,reference,patientId){
 function matchesSavedVisit(current,reference,patientId){
   current=withoutCurrentMeasurementMirror(current,reference,patientId);
   if(current===reference)return true;
-  if(!patientId||!current||!reference||!current.includes('"birth":')||!reference.includes('"perinatal":'))return false;
+  if(!patientId||!current||!reference)return false;
+  const birth=current.includes('"birth":')&&reference.includes('"perinatal":');
+  const growth=current.includes('"ageYears":')&&reference.includes('"measurements":');
+  if(!birth&&!growth)return false;
   try{
     const saved=JSON.parse(reference),core=saved.core,visit=decisionClinicalVisit(core);
-    if(!visit||visit.patientId!==patientId||core.patientId!=null&&core.patientId!==patientId||core.birth!==undefined)return false;
+    if(!visit||visit.patientId!==patientId||core.patientId!=null&&core.patientId!==patientId)return false;
+    if(growth&&projectSavedGrowthAges(core,JSON.parse(current).core)&&JSON.stringify(M(saved))===current)return true;
+    if(!birth||core.birth!==undefined)return false;
     const source=core.perinatal,sex=core.user?.sex;
     if(!source||typeof source!=="object"||Array.isArray(source))return false;
     // sga_birth_module.js: untouched controls use Niklasson and day zero.

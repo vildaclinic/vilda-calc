@@ -176,14 +176,27 @@ async function wczytajZListy(page, patientId) {
 
 async function przyjmijOdswiezIZapisz(page, patientId) {
   const modal = page.getByRole('alertdialog', { name: TYTUL });
+  const wersje = () => page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, patientId);
+  const przed = await wersje();
   await modal.getByRole('button', { name: 'Przyjmij dane z bazy' }).click();
   await expect(modal).toHaveCount(0);
   await sprawdzHistorie(page, patientId, 3);
+  const przyjete = await wersje();
+  expect(przyjete.slice(1)).toEqual(przed);
+  expect(przyjete[0].payload.growthBasic.data.measurements.find(p => p.ageMonths === 80))
+    .toEqual(przed[0].payload.growthBasic.data.measurements.find(p => p.ageMonths === 80));
   await page.reload({ waitUntil: 'load' });
   await sprawdzHistorie(page, patientId, 3);
+  expect(await wersje()).toEqual(przyjete);
   await page.fill('#weight', '24');
+  await expect.poll(() => page.evaluate(() => {
+    const status = window.VildaSaveStatusIndicator;
+    return [status.getCurrentDecision().state, status.getState()];
+  })).toEqual(['dirty', 'dirty']);
+  expect(await wersje()).toEqual(przyjete);
   await zapisz(page).click();
   await sprawdzHistorie(page, patientId, 4);
+  expect((await wersje()).slice(1)).toEqual(przyjete);
   await expect(modal).toHaveCount(0);
   expect((await glowa(page, patientId)).pacjenci).toEqual([patientId]);
   expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload.user.weight,
@@ -276,14 +289,17 @@ test.describe('P14b — „Zapisz dane" pyta, zanim skasuje cudzy pomiar', () =>
     await expect(page.getByRole('alertdialog', { name: TYTUL })).toHaveCount(0);
   });
 
-  test('pusty formularz przyjmuje całą historię wybranego pacjenta również po F5 i kolejnym zapisie', async ({ page }) => {
+  for (const [opis, lata] of [
+    ['pusty formularz przyjmuje całą historię wybranego pacjenta również po F5 i kolejnym zapisie', 80 / 12],
+    ['80 miesięcy i 6,67 roku w starszym pomiarze — po przyjęciu i F5 zmiana masy nadal wymaga zapisu', 6.67],
+  ]) test(opis, async ({ page }) => {
     test.setTimeout(120_000);
     await otworzZKontem(page);
     const { patientId } = await page.evaluate(r => window.VildaVault.savePatient(r, { dedup: false }), REKORD);
     await page.fill('#lastName', REKORD.user.lastName);
     await page.fill('#firstName', REKORD.user.firstName);
     await wpiszDaneWizyty(page);
-    await drugieUrzadzenie(page, patientId, 80 / 12);
+    await drugieUrzadzenie(page, patientId, lata);
     await zapiszZWyboremPacjenta(page, patientId);
     await expect(page.getByRole('alertdialog', { name: TYTUL }).locator('.vilda-auth-conflict-list li')).toHaveCount(3);
     await przyjmijOdswiezIZapisz(page, patientId);
