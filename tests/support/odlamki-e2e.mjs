@@ -93,8 +93,8 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 //   docpro.html. Siatki monitora działają na pełnym docpro.html (ok. 220 skryptów), a PLIKI to wybrane z nich: monitor
 //   i moduły, z których korzysta, formularz (app.js), sejf (vilda_vault.js) i odtworzenie zapisu
 //   (vilda_data_import_export.js, custom-fixes.js). Błąd strony z innego skryptu docpro.html też czerwieni siatki
-//   monitora, ale takiego PR-a reguła nie wybiera — wykrywa go nocna regresja albo pelny_e2e. To rozstrzygnięcie
-//   wykonawcy do przeglądu właściciela, nie jego decyzja (jak pominięcie vilda_auth_ui.js niżej).
+//   monitora, ale takiego PR-a reguła nie wybiera — wykrywa go nocna regresja albo pelny_e2e. Właściciel przyjął to
+//   2026-12-16, z naprawą nocnej regresji jako pilnym zadaniem (jak pominięcie vilda_auth_ui.js niżej).
 // - SCENARIUSZE_OTYLOSCI (trzy siatki i wybrane scenariusze monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem
 //   i skoku Karta → monitor) idą, gdy PR zmienia kod otyłości (obesity_therapy_monitor.js, obesity_therapy.js,
 //   obesity_response_criteria.js, vilda_cykle_leczenia.js) albo docpro.html. Wspólne pliki aplikacji z PLIKI siatek
@@ -110,8 +110,8 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 // otylosc-skok-lifetime, który go włącza), więc sam numer w praktyce nie zmienia ich wyniku. Siatka GH liczy docpro.html
 // w całości, jak dotąd.
 // Poza źródłami: vilda_auth_ui.js (karta otyłości w klasycznej Karcie, także tryb dziennika siatki monitora)
-// i vilda_patient_treatment_ui.js (rejestr leczeń). To rozstrzygnięcie wykonawcy do przeglądu właściciela, nie jego
-// decyzja: oba pliki zmieniają się często (vilda_auth_ui.js w 15,5% i 24,8% commitów audyt od 2026-12-01 i od
+// i vilda_patient_treatment_ui.js (rejestr leczeń). Rozstrzygnięcie wykonawcy przyjęte przez właściciela
+// 2026-12-16: oba pliki zmieniają się często (vilda_auth_ui.js w 15,5% i 24,8% commitów audyt od 2026-12-01 i od
 // 2026-11-01; z nim siatki monitora szłyby w 40,6% i 52,6% commitów), a scenariusz zmieniony razem z nimi i tak wchodzi
 // do PR-a jako zmieniony plik. Skutek: PR, który zmienia tylko vilda_auth_ui.js, nie uruchomi siatki monitora w trybie
 // dziennika, choć jej wynik od niego zależy.
