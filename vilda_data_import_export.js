@@ -1101,23 +1101,33 @@ let visitGhRecord=null;
 function sameIdentifiedVisit(left,right){
   return !!left?.visitId&&!!left.patientId&&left.visitId===right?.visitId&&left.patientId===right.patientId;
 }
-// A13 can add history from Y that was never present on X. The in-memory
-// list of accepted rows is lost on reload. Publish the confirmed rows in
-// the editors before persisting their comparison base and autosaving.
+// P14b and A13 can add history that was never present in this editor.
+// Publish only rows from our exact verified save before persisting the
+// comparison base. The legacy in-memory fallback does not survive F5.
 function mergeHistoryState(){
   const inputs=id=>Array.from(f(id)?.querySelectorAll?.("input,select,textarea")||[],
     field=>[field.value,field.checked]);
   return JSON.stringify([r.basicGrowthData?.measurements,r.advancedGrowthData?.measurements,
     inputs("basicGrowthMeasurements"),inputs("advMeasurements")]);
 }
-function restoreAcceptedMergeHistory(retry,result,scope,authority){
+// Check the source while it is still current. commit() binds a previously
+// unassigned visit to its new patient and would hide a changed visit ID.
+function acceptedVisitCurrent(submitted,saved,scope,result,authority){
+  try{
+    return !!submitted.visitId&&(!scope.patientId||scope.patientId===result.patientId)&&
+      saved.visit?.patientId===result.patientId&&saved.visit.visitId===submitted.visitId&&
+      r.VildaVisitContext.capture(null,{patientId:scope.patientId,readOnly:true})?.visitId===submitted.visitId&&
+      mainSessionWriteAuthorityCurrent(authority)&&mergeHistoryState()===submitted.history;
+  }catch(_){return false}
+}
+function restoreAcceptedMergeHistory(submitted,result,scope,authority){
   const receipt=committedSaveWitness;
   const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
     receipt.patientId===result.patientId&&receipt.snapshotId===result.snapshotId&&
-    saveReceiptScopeCurrent(scope,result)&&mainSessionWriteAuthorityCurrent(authority);
-  if(!current()||mergeHistoryState()!==retry.history)return false;
+    saveReceiptScopeCurrent(scope,result)&&mainSessionWriteAuthorityCurrent(authority)&&
+    r.VildaVisitContext.capture(null,{patientId:result.patientId,readOnly:true})?.visitId===submitted.visitId;
+  if(!current()||mergeHistoryState()!==submitted.history)return false;
   const saved=JSON.parse(receipt.payloadJSON);
-  if(saved.visit?.patientId!==result.patientId||saved.visit.visitId!==retry.visitId)return false;
   const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
   const owner=beginGrowthHistoryRestore(saved);
   let restored;
@@ -1140,6 +1150,23 @@ function restoreAcceptedMergeHistory(retry,result,scope,authority){
     }
   }finally{restored=commitGrowthHistoryRestore(owner)}
   return restored&&current();
+}
+// A partial page normally carries unmounted histories from the old draft.
+// During this save's own publication the vault receipt is newer. Replace
+// only the accepted lists, never another visit, editor or draft generation.
+function carryAcceptedHistory(draft,authority){
+  const pub=committedVisitPublication,accepted=pub?.acceptedHistory;
+  if(!accepted)return true;
+  if(accepted.authority!==authority)return false;
+  if(pub.scope!==committedSaveWitness?.scope||pub.result.snapshotId!==committedSaveWitness.snapshotId||
+     !saveReceiptScopeCurrent(pub.scope,pub.result)||!sameIdentifiedVisit(draft.visit,pub.payload.visit))return false;
+  for(const section of accepted.sections){
+    if(f(section==="growthBasic"?"basicGrowthMeasurements":"advMeasurements"))continue;
+    const data=pub.payload[section].data;
+    draft[section]??={};
+    draft[section].data={...draft[section].data,measurements:de(data.measurements)};
+  }
+  return true;
 }
 function ownsGhVisit(record,visit){
   return !!record&&sameIdentifiedVisit(record.visit,visit)&&record.vault===r.VildaVault&&
@@ -1757,7 +1784,7 @@ if(nativeSave&&(!mainSessionWriteAuthorityCurrent(saveWriterAuthority)||!prepare
   O(o,"Nie można potwierdzić wszystkich danych tej wizyty. Wczytaj pacjenta ponownie przed zapisem.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
-const submittedMergeHistory=nativeSave&&Bzu_odm?.clcrMerge?mergeHistoryState():null;
+const submittedMergeHistory=nativeSave?{history:mergeHistoryState(),visitId:a.visit?.visitId}:null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -1776,7 +1803,7 @@ if(homeEncounter&&(typeof sameVisit!=="function"||typeof r.VildaVault.visitConte
   return null;
 }
 const operationSequence=++saveOperationSequence;
-let submittedSaveFailure=null,firstClcrSave=false,clcrRetry=false;
+let submittedSaveFailure=null,firstClcrSave=false,clcrRetry=false,acceptedHistory=false;
 let saveReceipt={saved:false,reason:saveReceiptScope?"not-confirmed":"scope-unavailable"};
 const saveOperation=Promise.resolve().then(async function(){
 // A queued save still belongs to its captured owner, panel and patient.
@@ -1810,7 +1837,7 @@ if(nativeSave&&!homeEncounter&&nativeSaveCarryFence.payloadJSON){
   // odpięcia z A13, tej samej kopii oraz zgodności tożsamości w sejfie.
   if(Bzu_k?.clcrMerge){
     const visitId=Bzu_k.detachedVisitId;
-    const history=submittedMergeHistory;
+    const history=submittedMergeHistory.history;
     const isCurrent=()=>Bzu_odm===Bzu_k&&Bzu_k.lld===r.lastLoadedData&&
       mergeHistoryState()===history&&
       mainSessionWriteAuthorityCurrent(saveWriterAuthority)&&
@@ -1821,7 +1848,7 @@ if(nativeSave&&!homeEncounter&&nativeSaveCarryFence.payloadJSON){
        (prior?._vildaClcrSource&&(Bzu_k.clcrWitness!==nativeSaveCarryFence.witness||prior.visit?.patientId!==Bzu_k.x))||
        !isCurrent())throw new Error("Sprawdź otwartą wizytę w Gabinecie.");
     Be4.firstVisit={patientId:Be3,visitId,isCurrent,clcrMerge:Bzu_k.blad};
-    clcrRetry={visitId,history};
+    clcrRetry=true;
   }else if(prior?._vildaClcrSource&&!committedClcrVisit(a.visit)){
     if(!sameIdentifiedVisit(a.visit,prior.visit))throw new Error("Sprawdź otwartą wizytę w Gabinecie.");
     await bindFirstClcrSave(prior._vildaClcrSource,a.visit,saveReceiptScope,saveWriterAuthority,Be4);
@@ -1845,10 +1872,14 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
   if(operationSequence<latestCommittedSaveSequence)return;
   latestCommittedSaveSequence=operationSequence;
   saveReceipt.referenceVerified=!!rememberCommittedSave(saveReceiptScope,s,operationSequence);
+  acceptedHistory=!!(submittedMergeHistory&&s.przyjeteZBazy?.length);
   if(saveReceipt.referenceVerified&&r.VildaVisitContext){
     const committed=JSON.parse(committedSaveWitness.payloadJSON);
-    committedVisitPublication={scope:saveReceiptScope,result:s,payload:committed};
-    const visit=r.VildaVisitContext.commit(committed,s.patientId);
+    if(acceptedHistory&&!acceptedVisitCurrent(submittedMergeHistory,committed,saveReceiptScope,s,saveWriterAuthority)){
+      saveReceipt.referenceVerified=false;
+    }
+    if(saveReceipt.referenceVerified)committedVisitPublication={scope:saveReceiptScope,result:s,payload:committed};
+    const visit=saveReceipt.referenceVerified&&r.VildaVisitContext.commit(committed,s.patientId);
     if(visit){
       if(ownsGhVisit(visitGhRecord,visit)){
         visitGhRecord.saved=committed.ghCalculation||null;
@@ -1859,10 +1890,22 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
     }
   }
   if(nativeSave&&saveReceipt.referenceVerified)continueNativeWriterAfterOwnSave(saveReceiptScope,s,saveWriterAuthority,nativeSaveCarryFence);
-  if(clcrRetry&&s.przyjeteZBazy?.length){
+  if(acceptedHistory){
     let restored=false;
-    try{restored=saveReceipt.referenceVerified&&restoreAcceptedMergeHistory(clcrRetry,s,saveReceiptScope,saveWriterAuthority)}
-    catch(error){l("vilda_data_import_export:accepted-merge-history",error)}
+    try{
+      restored=saveReceipt.referenceVerified&&committedVisitPublication&&
+        restoreAcceptedMergeHistory(submittedMergeHistory,s,saveReceiptScope,saveWriterAuthority);
+      if(restored){
+        committedVisitPublication.acceptedHistory={
+          authority:saveWriterAuthority,sections:new Set(s.przyjeteZBazy.map(item=>item.gdzie))
+        };
+        // A13 is now bound by this receipt. Never persist the new comparison
+        // base while F5 could still recover a draft missing the accepted rows.
+        Bzu_odm=null;
+        restored=oe({force:true},saveWriterAuthority);
+      }
+    }
+    catch(error){restored=false;l("vilda_data_import_export:accepted-merge-history",error)}
     if(!restored){
       // Announce the committed ID but never let the partial form publish a
       // draft or replace the comparison base until a fresh load or Clear.
@@ -1877,7 +1920,7 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
 Bzu_odm=null;
 // Accepted rows are now editable. The legacy fallback for absent rows must
 // not silently resurrect one when the user explicitly deletes it later.
-if(clcrRetry){Bb4=null;Bb5=[]}
+if(clcrRetry||acceptedHistory){Bb4=null;Bb5=[]}
 else{
 // Kontrola koncowa. Wiersze, ktore lekarz przyjal z bazy, trafily do rekordu, ale nie
 // do formularza — formularz pokazuje stan sprzed przyjecia. Zapamietujemy je, zeby
@@ -1887,7 +1930,7 @@ else{
 try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";Bb8&&!Bb5.some(function(Bb9){return Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
 
 }
-if(!clcrRetry||saveReceipt.referenceVerified){
+if(!(clcrRetry||acceptedHistory)||saveReceipt.referenceVerified){
 // P-ODSWIEZENIE (zgloszenie wlasciciela 2026-09-15), czesc 1: po WLASNYM zapisie linia bazowa
 // (`lastLoadedData`) zostawala rekordem Z CHWILI WCZYTANIA. Nastepny „Zapisz" porownywal ja
 // z glowa rekordu i pomiar, ktory lekarz sam dopisal w poprzednim zapisie, uchodzil za
@@ -1919,7 +1962,7 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
   if(saveReceipt.referenceVerified){adoptAcceptedPatientLoadAfterOwnSave(saveReceiptScope,s);adoptNativeSaveCarryAfterOwnSave(saveReceiptScope,s);rememberOwnSaveBlankAge(saveBlankAgeStart,saveReceiptScope,s,JSON.parse(committedSaveWitness.payloadJSON));}
   // Publish the new generation immediately, even when the last keystroke's
   // autosave has already run. Hidden menu and Lab sources must never write.
-  if(nativeSave&&(homeEncounter?.draftForSession||firstClcrSave||clcrRetry)&&saveReceipt.referenceVerified&&
+  if(nativeSave&&!acceptedHistory&&(homeEncounter?.draftForSession||firstClcrSave||clcrRetry)&&saveReceipt.referenceVerified&&
      saveReceiptScopeCurrent(saveReceiptScope,s)&&mainSessionWriteAuthorityCurrent(saveWriterAuthority)){
     try{oe({force:true},saveWriterAuthority)}
     catch(_){markUnconfirmedMainSessionWrite(saveWriterAuthority)}
@@ -2744,6 +2787,7 @@ if(!f("intakePal")&&typeof i.readMainSession==="function"){
 /* P-GH-SESJA-LISTA (2026-10-06): na stronach bez #intakePal (docpro, klirens) liste punktow terapii GH w sesji glownej wyznacza pamiec modulu GH_THERAPY_POINTS tej karty, gdy klucz istnieje (takze pusta lista): to ta sama lista, ktora pisza monitor GH, wczytanie pacjenta i mostek. Brak klucza - scalanie jak dotad (Et). Inne pola i listy bez zmian; strona z tabela spozycia bez zmian. Rejestr: docs/clinical/ALGORITHMS.md, P-GH-SESJA-LISTA. */try{const s=r.document;if(!(s&&s.getElementById&&s.getElementById("intakePal"))&&typeof i.readModuleJSON=="function"){const Gm=i.readModuleJSON("GH_THERAPY_POINTS",null);Array.isArray(Gm)&&(n.ghTherapyPoints=Gm)}}catch(Ge){l("vilda_data_import_export:saveMainSessionNow:gh-module",Ge)}
 if(acceptedWrite&&acceptedOperation.renalSwitch)n.clcr=de(acceptedOperation.renalSwitch.next);
 else preserveCurrentClcrInMainSession(n,i);
+if(!acceptedWrite&&!carryAcceptedHistory(n,authority))return false;
 if(!mainSessionWriteAuthorityCurrent(authority)||acceptedWrite&&!acceptedPatientLoadContextCurrent(acceptedOperation,true))return!1;
 if(nativeMainFence&&!nativeMainCarryFenceCurrent(nativeMainFence,saveScope,i)){
   markUnconfirmedMainSessionWrite(authority);return false;
