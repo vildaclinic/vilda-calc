@@ -854,6 +854,24 @@ gotowość jest wtedy natychmiastowa. Reset pól kart i układu strony przy
 zmianie pacjenta wystawia osobny `window.vildaDocproKartyApi`
 (`resetFields`, `resetLayout`; P-DOCPRO-PACJENT).
 
+**Odświeżanie formularza DocPro (2026-12-16).** Przy włączaniu blokady wizyty
+`vilda_docpro_visit_guard.js` wyszukuje pola i przyciski w całym dokumencie.
+W czasie blokady obserwator sprawdza dodane i usunięte gałęzie DOM, zmiany
+`readonly` i `disabled` oraz pozycję ostatniego przycisku w oknie usuwania GH.
+Gdy kontrolka opuszcza obszar blokady albo użytkownik uzyskuje prawo edycji,
+strażnik przywraca ostatnie ograniczenia nałożone przez jej własny moduł.
+Każda próba edycji nadal wymaga bieżącego sprawdzenia właściciela wizyty.
+
+Nagłówek odczytuje tożsamość z `getHeaderPatient()`. Dopiero odczyt
+`finishReason` w otwartym menu wywołuje sprawdzenie możliwości zakończenia
+wizyty. Każdy odczyt korzysta z aktualnego formularza. Zapis i zakończenie
+wizyty zachowują własne kontrole przy kliknięciu.
+
+Wspólny `app.js` sprawdza obecność `intakeMeasurements` i `intakeResults`
+przed zleceniem i wykonaniem obliczenia spożycia energii. W DocPro brakuje
+tej karty, więc oba kroki są pomijane. Na Starcie działają też przy zwiniętej
+karcie, w tym przy odtwarzaniu i przekazywaniu historii pomiarów do DocPro.
+
 Samo odtworzenie sesji (`isSessionRestore`) nie rozsyła sygnału nowego wczytania
 `vilda:sharedLoadSeq`. Powłoka odpowiada na ten sygnał odtwarzaniem wspólnego
 stanu w załadowanych panelach innych niż Start, także w panelu nadawcy. Echo
