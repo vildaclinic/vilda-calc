@@ -52,12 +52,15 @@ async function wypelnijHoma(ctx) {
   return ctx.locator('#wynik').innerText();
 }
 
-async function cieplaPowloka(page) {
+async function cieplaPowloka(page, zBanerem = false) {
   await fikcyjneKonto(page);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
   await odrzucCookies(page);
   const start = await ramka(page, 'Start');
   await gotowyStart(start);
+  // Wprowadzenie osoby rozpoczyna nową wizytę i prawidłowo zeruje HOMA.
+  // Oba dokumenty muszą już należeć do tej samej wizyty przed pomiarem.
+  if (zBanerem) await banerCole(start);
   await rozwinKalkulatory(page);
   await page.locator('.sidebar-nav a[href="homa-ir.html"]').click();
   const homa = await ramka(page, 'HOMA-IR');
@@ -109,7 +112,10 @@ const sposoby = [
 async function otworzNowaKarte(context, link, sposob) {
   // Zmieniamy tylko standardowy atrybut istniejącego odnośnika.
   // Obsługa kliknięcia i otwarcie karty pozostają produkcyjne/natywne.
-  if (sposob.blank) await link.evaluate((a) => { a.target = '_blank'; });
+  if (sposob.blank) {
+    await link.evaluate((a) => { a.target = '_blank'; });
+    await expect(link).toHaveAttribute('target', '_blank');
+  }
   const href = await link.evaluate((a) => a.href);
   const nowaKarta = context.waitForEvent('page', { timeout: 10_000 }).catch(() => null);
   await link.click(sposob.opcje);
@@ -145,8 +151,10 @@ for (const sposob of sposoby) {
   });
 
   test(`iframe: ${sposob.nazwa} zachowuje wskazanie kliniczne w nowej karcie i roboczą HOMA`, async ({ page, context }) => {
-    const { start, homa, wynik } = await cieplaPowloka(page);
-    const link = await banerCole(start);
+    const { start, homa, wynik } = await cieplaPowloka(page, true);
+    const link = start.locator('#coleObesityKidsBanner a');
+    await expect(link).toHaveAttribute('href', 'przelicznik-jednostek.html?wskazanie=obesity_kids');
+    await sprawdzHoma(homa, wynik);
     const przed = await stanDokumentu(page);
     const { popup, href } = await otworzNowaKarte(context, link, sposob);
     expect.soft(await stanDokumentu(page), 'odnośnik w ramce nie zmienia historii ani adresu hosta').toEqual(przed);
