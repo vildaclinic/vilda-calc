@@ -125,6 +125,20 @@ Gdy nie można potwierdzić pacjenta lub wizyty, wynik pozostaje w formularzu
 do ponownej próby. Wspólna blokada zapisu nowego dokumentu
 i przeniesienia wizyty do kosza rozstrzyga, która operacja nastąpiła wcześniej.
 
+W Jednostkach lab. wersję wizyty zachowują oba formularze, również w tle.
+W pojedynczym badaniu decyduje chwila wpisania wartości. Otwarcie okna
+„Przypnij” ani dopisanie cyfry nie zmienia tego powiązania. Po korekcie
+tej samej wizyty pozostają pola wyniku, pakietu i otwartego okna przypięcia.
+Komunikat informuje o zmianie kontekstu. Sprawdź pacjenta i wizytę, po czym
+wyczyść wartość pojedynczego badania lub wybierz „Wyczyść pakiet” i wpisz
+wyniki ponownie. Zapis z menu dotyczy osobno wizyty. Pierwszy zapis przez
+Lab może utrwalić szkic wizyty dla obu zakładek.
+
+Niezapisane badania pozostają w pamięci otwartej strony. Przed jej
+przeładowaniem powłoka korzysta z ostrzeżenia przeglądarki. Anulowanie
+pozwala wrócić do wpisów. Przeglądarka może pominąć ostrzeżenie, a po
+zgodzie na przeładowanie wpisane wyniki nie są odtwarzane.
+
 Punkt leczenia GH dodany w Karcie pacjenta („Dodaj punkt z tej wizyty”, „Włącz
 leczenie z tej wizyty”, P-GH-PUNKTY-KARTA) zapisuje się do listy roboczej otwartej
 wizyty, a po zamknięciu okna moduł zapisuje całą wizytę — tak jak „Zapisz zmiany”,

@@ -132,7 +132,7 @@
   <link rel="icon" type="image/png" sizes="48x48" href="pwa-icons/icon-48x48.png">
   <link rel="icon" type="image/png" sizes="96x96" href="pwa-icons/icon-96x96.png">
 
-  <link href="inline_przelicznik_jednostek_00.css?v=19" rel="stylesheet">
+  <link href="inline_przelicznik_jednostek_00.css?v=20" rel="stylesheet">
 
   <script src="vilda_chrome.js?v=427"></script>
   <script src="lucide.min.js?v=1" defer></script>
@@ -211,6 +211,7 @@
                   <select id="labUnit" aria-label="Jednostka źródłowa"></select>
                 </div>
                 <div id="labError" class="lab-error" style="display:none;"></div>
+                <div id="labVisitNotice" class="lab-error" role="alert" hidden></div>
               </div>
             </div>
 
@@ -550,10 +551,10 @@
   <script src="vilda_female_tt_infant_upper_ui.js?v=1"></script>
   <script src="vilda_male_e2_age.js?v=2"></script>
   <script src="vilda_male_e2_age_ui.js?v=2"></script>
-  <script src="lab_pin_result.js?v=21"></script>
+  <script src="lab_pin_result.js?v=22"></script>
   <script src="vilda_lab_history.js?v=9"></script>
   <script src="lab_history_strip.js?v=7"></script>
-  <script src="vilda_lab_packages.js?v=19"></script>
+  <script src="vilda_lab_packages.js?v=20"></script>
   <!-- P2 (2026-06-07): 939 KB paneli klinicznych ładowane LENIWIE — strona startuje
        bez parsowania największego pliku w aplikacji. Konsument ma bezpieczny getter
        (global_LabClinicalPanels) z fallbackiem do zwykłego wyszukiwania, więc okno
@@ -5211,7 +5212,9 @@
       captureMeasurement: function (patientId) {
         var sample = singleMeasurement;
         function current() { return !!patientId && sample?.patientId === patientId && ownsMeasurement(sample); }
-        return current() ? current : null;
+        if (!current()) return null;
+        current.visit = sample.visit;
+        return current;
       },
       // LAB-PAKIETY PR1: pakiet badań ocenia wyniki dla pacjenta z karty (vilda_lab_packages.js).
       // PR4: analyteId — badanie, którego dotyczy pytanie (metoda 17-OHP, nośnik wieku estradiolu).
@@ -5745,6 +5748,7 @@
       // kortyzolu w µg/dL nie ma sensu po przełączeniu na TSH).
       var substanceChanged = !currentSubstance || currentSubstance.id !== substance.id;
       if (substanceChanged) {
+        singleMeasurement = null;
         valueEl.value = '';
         showError('');
       }
@@ -5829,8 +5833,11 @@
 
     function onValueChange() {
       syncPatientIdentity();
+      // Przypięcie dotyczy wersji z pierwszego wpisu. Dopisywanie cyfr
+      // ani powrót z innej podstrony nie aktualizują celu zapisu.
       singleMeasurement = currentSubstance && valueEl.value.trim() ? {
-        patientId: localOverrideIdentity, scope: localMeasurementScope, substance: currentSubstance, raw: valueEl.value
+        patientId: localOverrideIdentity, scope: localMeasurementScope, substance: currentSubstance, raw: valueEl.value,
+        visit: singleMeasurement ? singleMeasurement.visit : window.VildaLabVisitBinding?.capture(localOverrideIdentity)
       } : null;
       renderResults(currentSubstance);
       updateStepStates();
@@ -6381,10 +6388,10 @@
     function handleValueActivation(td) {
       if (!td || !td.dataset || !td.dataset.copyText) return;
       var sample = singleMeasurement;
-      if (!ownsMeasurement(sample)) return;
+      if (!ownsMeasurement(sample) || sample.visit && !sample.visit.isCurrent()) return;
       var text = td.dataset.copyText;
       copyTextToClipboard(text).then(function () {
-        if (!ownsMeasurement(sample)) return;
+        if (!ownsMeasurement(sample) || sample.visit && !sample.visit.isCurrent()) return;
         showToast('Skopiowano: ' + text);
         td.classList.add('lab-just-copied');
         setTimeout(function () { td.classList.remove('lab-just-copied'); }, 600);

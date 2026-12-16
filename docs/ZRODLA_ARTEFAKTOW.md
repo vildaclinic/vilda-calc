@@ -5967,6 +5967,20 @@ z Terminarzem. Po `npm run podbij-wersje` uruchom
 
 ## Powrót do Jednostek lab. i zapis Klirensu (2026-12-15)
 
+Uzupełnienie z 2026-12-16. W publikowanym `przelicznik-jednostek.html` funkcja
+`onValueChange` zapamiętuje powiązanie z wizytą. W `lab_pin_result.js` odczytuje
+je `V` z `captureMeasurement`, a `PpApply` i `PpDialogSync` pilnują przycisków.
+Po korekcie wizyty reguła dla `#labVisitNotice` w `inline_przelicznik_jednostek_00.css`
+ukrywa ocenę i przeliczenia poprzedniego wpisu.
+W funkcji zapisu `A` wywołanie `visitBinding.save(r,p)` otrzymuje trzeci argument
+`t.isCurrent` do sprawdzenia otwartego okna. W `vilda_lab_packages.js` decydują
+`reviewRequired`, `refresh` i `setMode`. W `vilda_home_encounter.js` funkcja
+`captureBinding` weryfikuje wersję przez `captureLabVersion`. W `vilda_shell.js` funkcja `Sm_bind` przekazuje
+do Lab sygnał o zmianie wizyty bez danych osoby, a `Sm_captureLabReturn` sprawdza
+wersję także przy powrocie do panelu. Funkcje `matches` i `persist` sprawdzają daty urodzenia
+w Szybkiej ścieżce. Obie daty pokazuje `chooseRapid` w `vilda_home_gabinet.js`.
+Zmiany wprowadzamy bezpośrednio w tych plikach bez ponownej minifikacji.
+
 Źródłem są publikowane pliki. W `vilda_shell.js` funkcje `Sm_captureLabReturn` i
 `Sm_readyDocumentationBinding` weryfikują powrót. Korzysta z nich `captureLabVisit`
 w `lab_pin_result.js`. Stan zapisu obu zakładek udostępnia `vilda_lab_packages.js`.

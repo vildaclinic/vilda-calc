@@ -2568,6 +2568,13 @@
       display: none;
     }
 
+    /* Po korekcie wizyty wpis i jednostki pozostają do sprawdzenia.
+       Wstrzymujemy widok oceny, przeliczeń i wykresów do ponownego wpisu. */
+    #labResultsCard:has(#labVisitNotice:not([hidden])) > #labResultPane > :not(#labPinRow),
+    #labResultsCard:has(#labVisitNotice:not([hidden])) > #labChartPane {
+      display: none !important;
+    }
+
     #labPackageCard {
       min-width: 0;
       box-sizing: border-box;

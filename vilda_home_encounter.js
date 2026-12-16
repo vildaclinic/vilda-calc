@@ -807,6 +807,7 @@
     working.nextDraftId = null;
     working.snapshotId = snapshotId;
     delete working.labDraft;
+    delete working.firstLabVersion;
     delete working.lastReceipt;
     delete working.lastSubmission;
     delete working.lastArchive;
@@ -888,18 +889,33 @@
       return ticket;
     } catch (_) { return null; }
   }
+  // Tylko potwierdzony pierwszy zapis z Lab może nadać wersję temu
+  // samemu szkicowi również dla drugiej zakładki. Każda późniejsza
+  // korekta wygasza to potwierdzenie, także przy powrocie do Lab.
+  function captureLabVersion(patientId, visitId) {
+    const scope = working, version = captureReceipt(patientId, visitId);
+    if (!version() || scope.mode !== 'new' || scope.snapshotId) return version;
+    return () => version() || scope.firstLabVersion?.() === true;
+  }
   function captureBinding(patientId, options = {}) {
     if (!active(patientId) || working.mode === 'browse' || loading || saving || trashChange) return null;
     const scope = working, visitId = scope.visitId, date = scope.date;
     if (!date) return null;
     const writer = options.sourceWindow && w.parent?.VildaShell?.captureHomeVisitWriter(options.sourceWindow);
     if (options.sourceWindow && (!writer || writer.home !== w)) return null;
-    const isCurrent = () => canSave(patientId) && working === scope && scope.visitId === visitId &&
+    const sameVisit = () => canSave(patientId) && working === scope && scope.visitId === visitId &&
       scope.date === date && (!writer || writer.isCurrent()) && (!options.isCurrent || options.isCurrent());
+    // Zapis z menu może zmienić wersję bez wyjścia z Lab.
+    const version = options.lab && captureLabVersion(patientId, visitId);
+    const isCurrent = () => sameVisit() && (!version || version());
     if (!isCurrent()) return null;
     return Object.freeze({
       visitContext: Object.freeze({version: 1, visitId, clinicalDateISO: date}), isCurrent,
-      ensureRecorded: async () => isCurrent() && await ensureRecorded(patientId, visitId, writer, options.lab ? isCurrent : null) && isCurrent()
+      ensureRecorded: async () => {
+        if (!isCurrent()) return false;
+        const guard = options.lab && !scope.snapshotId ? sameVisit : isCurrent;
+        return await ensureRecorded(patientId, visitId, writer, options.lab ? guard : null) && isCurrent();
+      }
     });
   }
   function captureDocumentationBinding(patientId, options) {
@@ -955,6 +971,7 @@
       // Do not release the dependent document while F5 would still see the
       // previous encrypted intent. Recheck the exact receipt after encryption.
       const currentVersion = captureReceipt(patientId, visitId);
+      if (labCurrent && scope.revision === 0) scope.firstLabVersion = currentVersion;
       await scope.pendingIntent;
       return canRecord() && currentVersion() && verified(scope, receipt);
     }).catch(() => false);
@@ -1301,7 +1318,7 @@
   w.addEventListener('vilda:user-state-cleared', resetEncounter);
   d.addEventListener('vilda:user-state-cleared', resetEncounter);
   w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, describeVisitSwitch, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
-    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt, draftForSession, acceptsSessionDraft});
+    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt, captureLabVersion, draftForSession, acceptsSessionDraft});
 })(window, document);
 
 /* A blank rapid intake belongs to the open account and carries its own visit
@@ -1344,10 +1361,13 @@
       const dobISO = header.dobISO || '', known = dobISO && vault.calcAgeFromDOB(dobISO, payload.visit.clinicalDateISO);
       const sex = sexCode(header.sex), age = known ? known.years : header.age ?? null;
       const ageMonths = known ? known.ageMonths : header.ageMonths ?? null;
-      // Two birth dates are compared directly; a typed age is compared with the chart's age.
-      const mismatch = Boolean((sex && user.sex !== sex) || (known && (user.dobISO ? user.dobISO !== dobISO : age !== user.age ||
-        (age < 18 || user.ageMonths > 0) && ageMonths !== (user.ageMonths || 0))));
+      // Dwie pełne daty rozstrzygają niezależnie od zaokrąglonego wieku.
+      // Brak daty nadal pozwala sprawdzić zgodność ręcznie wpisanego wieku.
+      const differentBirth = user.dobISO && dobISO && user.dobISO !== dobISO;
+      const mismatch = Boolean(differentBirth || (sex && user.sex !== sex) || (known && !user.dobISO &&
+        (age !== user.age || (age < 18 || user.ageMonths > 0) && ageMonths !== (user.ageMonths || 0))));
       return {patientId, name: header.name, dobISO, age, ageMonths, sex, mismatch, revisionId:header.profileCard?.revisionId,
+        ...(differentBirth ? {conflict:'data urodzenia', enteredDobISO:user.dobISO} : {}),
         shortId: vault.shortHashOfPatientId(patientId), lastSavedAtISO};
     });
   }
@@ -1451,7 +1471,7 @@
     const candidate = choice?.patientId && candidates.find(row => row.patientId === choice.patientId);
     const stale = candidate && choice.shown && ['name','dobISO','sex','age','ageMonths','revisionId','lastSavedAtISO']
       .some(field => choice.shown[field] !== candidate[field]);
-    if (stale || choice?.patientId && !candidate || candidates.length && !candidate && !choice?.newPatient) return {status:'choose', candidates};
+    if (stale || candidate?.conflict || choice?.patientId && !candidate || candidates.length && !candidate && !choice?.newPatient) return {status:'choose', candidates};
     const rapidVisit = {assertCurrent, explicitNew: choice?.newPatient === true};
     const saveOptions = {rapidVisit, dedup:false, forceNew:!candidate};
     const sourceResolver = w.VildaDsSource;
@@ -1481,7 +1501,7 @@
         return {status:'choose', candidates};
       }
       if (candidate.mismatch) return {status:'mismatch', candidate};
-      if (candidate.dobISO) payload.user.dobISO = candidate.dobISO;
+      if (candidate.dobISO && !payload.user.dobISO) payload.user.dobISO = candidate.dobISO;
       if (candidate.sex) payload.user.sex = candidate.sex;
       retainPatientFacts(payload, previous);
       if (source) {

@@ -129,7 +129,6 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
     opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
     Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
-
 21. **Serie w Terminarzu (2026-12-16).** Właściciel zaakceptował w etapie 3 ochronę
     właściciela wpisu i ponawianie częściowego zapisu tylko dla tej samej osoby
     i tych samych parametrów, w tym dat i wpisanych dawek. Sprawdź całą serię przed
@@ -150,6 +149,15 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wcześniejszej wersji szkicu po awarii lub aktualizacji, opisaną w pkt 14.
     Odbierz opóźnione potwierdzenie tylko dla tej samej sesji, karty i wizyty.
     Przejście na inną stronę nie może oznaczyć nowego formularza jako zapisany.
+
+24. **Szybka ścieżka i Jednostki lab. (2026-12-16).** Właściciel zaakceptował
+    kontrolę tożsamości i wersji wizyty. Dwie różne pełne daty urodzenia
+    wykluczają przypisanie do danej kartoteki także przy zgodnym wieku. Pokaż obie daty
+    i zachowaj dane formularza. Wynik pojedynczy i pakiet, również w ukrytej zakładce,
+    pozostają związane z wersją wizyty z chwili rozpoczęcia wpisu. Po korekcie zachowaj
+    wpisy do kontroli i zablokuj ich zapis. Powrót do zakładki i ponowne otwarcie okna
+    przypięcia nie potwierdzają nowej wersji. Wyniki można wpisać ponownie po sprawdzeniu
+    wizyty i wyczyszczeniu odpowiedniego formularza.
 
 ## 3. Reguły do brania pod uwagę
 
