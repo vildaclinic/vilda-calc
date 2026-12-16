@@ -1,0 +1,25 @@
+// Only this vault's original rejection can authorize a second attempt.
+// Capture the target revision before showing the notice. The retry uses
+// the normal first-visit checks and atomic snapshot/profile comparison.
+const clcrMergeSources = new WeakMap();
+function clcrMergeIdentity(payload, identity) {
+  const form=Nn(payload);
+  return !!form.name && Ne(form.name)===Ne(identity.name) &&
+    (ut(form.dobISO)||null)===(ut(identity.dobISO)||null) &&
+    (form.sex||null)===(identity.sex||null);
+}
+async function rememberClcrMerge(error, snapshotId, payload, scope, expected) {
+  VisitAssertExpected(scope,expected);
+  const target=error.mergedIntoPatientId, card=await ProfilePublicPatient(target);
+  VisitAssertExpected(scope,expected);
+  const profile=card?.profile, user=profile?.data?.user;
+  const moved=card?.snapshots?.find(row=>row.snapshotId===snapshotId);
+  if(!user||!profile.revisionId||!['legacy','ready'].includes(profile.status)||
+     card.patientId!==target||!moved?.payload||moved.payload.visit?.patientId!==target)throw VisitChanged();
+  const identity={name:[user.lastName,user.firstName].filter(Boolean).join(' '),dobISO:user.dobISO,sex:user.sex};
+  if(!clcrMergeIdentity(payload,identity))throw VisitChanged();
+  const source={snapshotId,rev:mt(moved),updatedAtISO:moved.updatedAtISO||moved.savedAtISO,
+    profileRevisionId:profile.revisionId,contentDigest:await CareMvpValueDigest(moved.payload)};
+  VisitAssertExpected(scope,expected);
+  clcrMergeSources.set(error,{owner:b,from:error.patientId,target,identity,source});
+}
