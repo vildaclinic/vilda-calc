@@ -93,6 +93,41 @@ function decisionClinicalVisit(value){
     typeof visit.createdAtISO==="string"&&Number.isFinite(Date.parse(visit.createdAtISO))&&
     (visit.origin==="explicit"||visit.origin==="legacy-inferred")?visit:null;
 }
+// DocPro can display an uncomputed SGA card from the perinatal fields of a
+// visit with no birth record. After F5 the same card may be in the shared
+// draft. Compare that one projection against a detached copy of the saved
+// visit. Never remove an existing birth, mutate a reference or weaken the
+// exact fingerprints used by pending saves and patient switches.
+function matchesSavedVisit(current,reference,patientId){
+  if(current===reference)return true;
+  if(!patientId||!current||!reference||!current.includes('"birth":')||!reference.includes('"perinatal":'))return false;
+  try{
+    const saved=JSON.parse(reference),core=saved.core,visit=decisionClinicalVisit(core);
+    if(!visit||visit.patientId!==patientId||core.patientId!=null&&core.patientId!==patientId||core.birth!==undefined)return false;
+    const source=core.perinatal,sex=core.user?.sex;
+    if(!source||typeof source!=="object"||Array.isArray(source))return false;
+    // sga_birth_module.js: untouched controls use Niklasson and day zero.
+    const expected={sourceChoice:"niklasson",sourceKeys:["niklasson"],days:"0"};
+    if(["M","male"].includes(sex))expected.sex="male";
+    else if(["F","K","f","female"].includes(sex))expected.sex="female";
+    else if(sex!==undefined)return false;
+    for(const [field,key] of [["weeks","gestationalWeeks"],["weight","birthWeightG"],
+      ["length","birthLengthCm"],["head","birthHeadCircCm"]]){
+      const raw=source[key];
+      if(raw===undefined)continue;
+      if(typeof raw!=="string"&&!Number.isFinite(raw))return false;
+      expected[field]=String(raw);
+    }
+    // As in Bsd_dni, the select retains its default when weeks are absent.
+    const days=source.gestationalDays;
+    if(expected.weeks?.trim()&&(typeof days==="string"||Number.isFinite(days))&&/^[0-6]$/.test(String(days).trim())){
+      expected.days=String(days).trim();
+    }
+    if(!expected.weeks&&!expected.weight&&!expected.length&&!expected.head)return false;
+    core.birth=expected;
+    return JSON.stringify(M(saved))===current;
+  }catch{return false}
+}
 function decisionBindOwnVisitOwners(before,live,patientId){
   var changed=false,a=decisionClinicalVisit(before),b=decisionClinicalVisit(live);
   if(a&&b&&a.visitId===b.visitId&&a.patientId==null&&b.patientId===patientId){a.patientId=patientId;changed=true}
@@ -201,7 +236,7 @@ function readCurrentDecision(afterSave){
       }
       // Unchanged since a confirmed rapid intake save: this unbound form is its saved copy.
       if(reference===null&&fingerprint!==null&&fingerprint===rapidSavedReference(owner))reference=fingerprint;
-      state=reference!==null?(fingerprint===reference?i.SAVED:i.DIRTY):(decisionHasData(value)?i.NEW_PATIENT:i.HIDDEN);
+      state=reference!==null?(matchesSavedVisit(fingerprint,reference,owner.patientId)?i.SAVED:i.DIRTY):(decisionHasData(value)?i.NEW_PATIENT:i.HIDDEN);
       ready=sameDecisionOwner(owner,decisionOwner())&&generation===statusGeneration&&decisionReady(owner,afterSave);
     }
   }catch{ready=false}
@@ -441,7 +476,7 @@ function reconcileFromSharedReference(){
   if(_()){c(i.HIDDEN);return s}
   if(f===null){c(i.NEW_PATIENT);return s}
   var current=E();
-  if(current!==null)p=current!==f;
+  if(current!==null)p=!matchesSavedVisit(current,f,statusPatientId());
   c(p?i.DIRTY:i.SAVED);return s;
 }
 function scheduleSharedStatusReconcile(){
@@ -1256,7 +1291,7 @@ function H(state){
   if(f===null){c(_()?i.HIDDEN:i.NEW_PATIENT);return}
   var current=E();
   if(current!==null){
-    var dirty=current!==f;
+    var dirty=!matchesSavedVisit(current,f,statusPatientId());
     if(p!==dirty){p=dirty;I()}
     c(dirty?i.DIRTY:i.SAVED);
   }
@@ -1370,6 +1405,10 @@ function F(){
 }),n.document.addEventListener("vilda:intake-restore-readiness",function(){
   // The native restore calculation completed or failed; only re-read status.
   try{scheduleSharedStatusReconcile()}catch{}
+}),n.document.addEventListener("vilda:sga-ui-intent-changed",function(){
+  // Calculate and Reset can change the SGA record without an input event.
+  // Read the completed form after its handler, without forcing a session save.
+  if(isReadyForSharedReference()&&statusOwnsVisibleForm())scheduleSharedStatusReconcile();
 }),n.document.addEventListener("vilda:dob-restored",function(){
   // DOB announces only after its final restore counter reaches zero. Resume
   // the readonly comparison now; a prior unready boot render kept Hidden.

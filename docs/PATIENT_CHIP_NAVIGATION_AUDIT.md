@@ -482,3 +482,72 @@ Producent ma teraz własny token w RAM od synchronicznego zastosowania sesji prz
 Regresje wywołują rzeczywiste publiczne API: Clear przed i po klatce, nowe i zagnieżdżone odtwarzanie, oczekiwanie na auth, nieudane wczytanie, błąd planowania i odzyskanie gotowości dla nowych żądań. Osobny kontrolowany scenariusz wykazał, że jedno rzeczywiste czyszczenie może wysłać kilka historycznych powiadomień po oknie deduplikacji adaptera. Test liczy więc także wejścia do publicznej akcji Clear, zachowując zakaz jakiegokolwiek powiadomienia przed własnym potwierdzeniem zapisu.
 
 Świeże publiczne wywołanie finalizera nie przejmuje flag wywołującego. Znacznik własności flag pozwala zachować to zachowanie także przy zastąpieniu i anulowaniu takiego wywołania; przekazanie aktywnego producenta `Fe` nadal zachowuje jego blokadę. Historyczny końcowy callback przywraca przekazaną wcześniejszą wartość jak dotąd.
+
+## Dane okołoporodowe w DocPro i po F5 (2026-12-16)
+
+Jeżeli zapisana wizyta ma dane okołoporodowe (`perinatal`) i brak osobnego
+zapisu SGA (`birth`), DocPro automatycznie wypełnia kartę SGA. Bieżący
+formularz zawiera wtedy dodatkową sekcję. Po odświeżeniu ta sama sekcja może
+być też w kopii roboczej, którą czytają Start i pozostałe podstrony.
+
+`matchesSavedVisit` w `vilda_save_status_indicator.js` odtwarza do porównania
+dokładnie tę jedną postać karty z danych wizyty przypisanej do aktywnego
+pacjenta. Obejmuje płeć, tygodnie i dni ciąży, masę, długość, obwód głowy
+oraz domyślny wybór Niklasson. Przy braku liczby tygodni lista dni zostaje
+na domyślnym zerze, tak jak przy automatycznym uzupełnianiu formularza.
+Ręczne wybranie dwóch dni w takiej karcie jest zmianą, nawet jeśli w danych
+okołoporodowych były zapisane dwa dni bez liczby tygodni.
+Porównanie całej treści wizyty nadal wykrywa
+zmianę choćby jednej wartości, usunięcie pomiaru, wybór innych norm,
+wykonanie obliczenia oraz zmiany poza kartą SGA. Jeżeli wizyta zawierała
+już własne `birth`, także wyczyszczenie tej sekcji jest zmianą.
+
+Przyciski „Oblicz” i „Wyczyść dane urodzeniowe” mogą zmienić stan karty SGA
+bez wpisywania tekstu w pola. Po akcji użytkownika zdarzenie modułu SGA
+uruchamia ponowny odczyt widocznego formularza. W ten sposób komunikat w menu
+i bieżąca decyzja o niezapisanych zmianach obejmują również nową ocenę.
+
+Ta reguła dotyczy stanu zapisu i bieżącej decyzji o ostrzeżeniu. Oryginalny
+punkt odniesienia, odciski formularza do weryfikacji trwającej operacji oraz
+oba niezależne źródła danych zachowują pełną treść. Otwarcie DocPro nie
+dopisuje wersji wizyty. Formuły, kryteria SGA i sposób zapisu wizyty pozostają
+bez zmian.
+
+Próby regresyjne w `save-status-current-decision.test.mjs` oraz
+`save-status-sga-prefill.spec.mjs` obejmują zmianę pacjenta przez listę,
+przeładowanie DocPro, powrót na Start, ręczną edycję i kontrolę historii
+obu kart.
+
+### Otwieranie narzędzia po odświeżeniu powłoki
+
+Przed wczytaniem ramki narzędzia pasek potrafił pokazywać przy nazwisku
+„Brak danych”. Dla ośmiu tras narzędziowych `vilda_chrome.js` wyświetla
+w tym czasie „Wczytywanie…”, jeżeli odtwarzana sesja wskazuje pacjenta.
+Dotyczy to wyłącznie pustej etykiety statusu i jej okienka szczegółów.
+Pozostają dotychczasowe warunki dostępu do zapisu, dokumentów i czyszczenia.
+Stan przejściowy kończy się najpóźniej po załadowaniu dokumentu powłoki,
+także gdy skrypt narzędzia nie wystartował. Zmiana osoby lub trasy
+kończy go wcześniej.
+
+Test `patient-chip-all-routes.spec.mjs` opóźnia odpowiedź dokumentu
+Cukrzycy, a następnie sprawdza widoczną etykietę oraz stan źródła
+w powłoce. To źródło może być gotowe później niż sam widok narzędzia.
+Porównania zawartości formularza, sesji i zapisu w sejfie pozostają pełne.
+
+### Ostrzeżenie przy drugim odświeżeniu
+
+Po przeładowaniu narzędzie może pokazać niezapisaną zmianę wcześniej,
+niż Start odzyska możliwość oceny formularza. Wyłącznie dla zdarzenia
+`beforeunload`, jeśli powłoka zwraca pusty stan bez bieżącej decyzji,
+`VildaGuardToolUnloadWarning` w `vilda_unsaved_guard.js` odczytuje
+gotową decyzję widocznej ramki zalogowanego użytkownika. Ramka musi
+nadal być aktywna, dotyczyć tego samego konta i pacjenta i mieć aktualne
+odniesienie do sesji. Może wtedy wywołać ostrzeżenie przeglądarki.
+Nie nadaje to ramce uprawnień do zapisu, porzucenia danych ani zmiany karty.
+
+W teście z 158 cm w zapisie i roboczą zmianą na 161 cm pierwsze F5
+zostaje zaakceptowane. Przy wciąż oczekującym Starcie drugie F5
+po interakcji użytkownika ponownie ostrzega. Po anulowaniu w formularzu
+pozostaje 161 cm, w zapisie 158 cm. Obie kartoteki pozostają bez zmian.
+Wyświetlenie systemowego okna zależy od zasad przeglądarki, w tym od
+interakcji użytkownika w bieżącym dokumencie.
