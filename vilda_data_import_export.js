@@ -1292,7 +1292,7 @@ function archivedIntakeObservations(current,archive,working){
 // Only the open chart has the full intake calculator, its PAL and its dated
 // observations. DocPro owns the edited basics. Compare both live documents
 // before borrowing the native calculator's result for their common visit.
-function docProIntakeForVisit(visit,user,flush,carried,ghPoints){
+function docProIntakeForVisit(visit,user,flush,carried,ghPoints,pending){
   if(!r.VildaDocproStatePersistence||!visit?.patientId||!visit.visitId)return;
   const writer=homeVisitWriter();
   if(!writer)return;
@@ -1327,15 +1327,36 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints){
     const retained=archivedIntakeObservations(history,archive,live);
     return retained?{history:retained}:null;
   }
-  const scoped=()=>{
+  const sameScope=()=>{
     const state=writer.encounter.state(pid),other=home.VildaVisitContext?.capture(null,{patientId:pid,readOnly:true});
     return writer.isCurrent()&&sameIdentifiedVisit(visit,other)&&state.visitId===visit.visitId&&
       state.mode===opened.mode&&state.snapshotId===opened.snapshotId&&state.revision===opened.revision&&
-      !home.VildaDataImportExport?.isMainSessionRestorePending()&&!home.VildaDobAge?.restorePending()&&
-      JSON.stringify(current)===JSON.stringify(intakeFormMeasurements(home));
+      !home.VildaDataImportExport?.isMainSessionRestorePending()&&!home.VildaDobAge?.restorePending();
   };
-  if(!scoped()||!home.document.getElementById("intakeMeasurements")||!home.document.getElementById("intakeResults")||
-    (flush&&home.vildaFlushPendingIntakeForVisit?.()!==true))return null;
+  const expected=JSON.stringify(current);
+  const aligned=()=>expected===JSON.stringify(intakeFormMeasurements(home));
+  if(!sameScope()||!home.document.getElementById("intakeMeasurements")||!home.document.getElementById("intakeResults"))return null;
+  if(!aligned()){
+    // The mirror delivers input/change asynchronously. Only a mismatch between
+    // two identified forms can defer a click, never an unverified intake result.
+    if(pending&&flush&&!home.vildaGetIntakeRestoreReadiness?.()?.failed){
+      const owner=captureSaveReceiptScope(r.VildaVault,vildaApplyLoadedDataSequence);
+      const authority=captureMainSessionWriteAuthority();
+      if(!owner||owner.patientId!==pid||!authority)return null;
+      // Compare DocPro itself, before merging the history supplied by Start.
+      const key=()=>visitArchiveKey(Ee({},VISIT_ARCHIVE_READONLY_CAPTURE));
+      const original=key();
+      pending.current=()=>sameScope()&&restoredVisitReference===ref&&saveReceiptScopeCurrent(owner)&&
+        mainSessionWriteAuthorityCurrent(authority)&&getSaveReadiness().ready&&
+        expected===JSON.stringify(intakeFormMeasurements(r))&&key()===original;
+      pending.difference=()=>{
+        const other=intakeFormMeasurements(home);
+        return ["płeć","wiek","wiek w miesiącach","wzrost","masę ciała"].find((_,i)=>current[i]!==other[i]);
+      };
+    }
+    return null;
+  }
+  if(flush&&home.vildaFlushPendingIntakeForVisit?.()!==true)return null;
   const rows=home.readIntakeRows?.(),history=home.intakeHistory,readiness=home.vildaGetIntakeRestoreReadiness?.();
   if(!Array.isArray(rows)||readiness?.pending||readiness?.failed||!home.VildaEstimatedIntakeRuntime||
     JSON.stringify(home.VildaEstimatedIntakeRuntime.buildEstimatedIntakeWindowHistory(rows))!==JSON.stringify(history??[]))return null;
@@ -1343,7 +1364,7 @@ function docProIntakeForVisit(visit,user,flush,carried,ghPoints){
   if(height!==null&&weight!==null&&!rows.some(row=>row.ageMonths===(years||0)*12+months&&
     row.height===height&&row.weight===weight))return null;
   const estimate=home.intakeEstimatedKcalPerDay;
-  if(!scoped()||(estimate!=null&&!Number.isFinite(estimate)))return null;
+  if(!sameScope()||!aligned()||(estimate!=null&&!Number.isFinite(estimate)))return null;
   const pal=home.document.getElementById("intakePal")?.value;
   if(baseline&&restoredVisitReference!==ref)return null;
   const applied=baseline?JSON.parse(ref.applied):source;
@@ -1364,11 +1385,11 @@ function applyDocProVisitIntake(payload){
   }
   return intake!==null;
 }
-function prepareWorkingVisitIntake(patientId,visitId){
+function prepareWorkingVisitIntake(patientId,visitId,pending){
   if(r.vildaFlushPendingIntakeForVisit?.()===false)return false;
   if(!r.VildaDocproStatePersistence||!patientId||!visitId)return true;
   const visit={patientId,visitId},[sex,age,ageMonths,height,weight]=intakeFormMeasurements(r);
-  return docProIntakeForVisit(visit,{sex,age,ageMonths,height,weight},true,undefined,r.ghTherapyPoints)!==null;
+  return docProIntakeForVisit(visit,{sex,age,ageMonths,height,weight},true,undefined,r.ghTherapyPoints,pending)!==null;
 }
 function captureLabVisitDraft(patientId,visitId){
   const capture=captureOwnedVisitPayload(patientId,visitId);
@@ -1682,7 +1703,7 @@ const saveWriterAuthority=captureMainSessionWriteAuthority(),captureSequence=nat
 // Custom document submissions already carry their own scoped clinical record.
 // Only a native Save may finish a calculator job in the currently owned form.
 if(typeof t.collectUserData!=="function"&&mainSessionWriteAuthorityCurrent(saveWriterAuthority)&&!prepareWorkingVisitIntake(visitAction?.patientId,visitAction?.visitId)){
-  O(Bkotw(),"Trwa obliczanie spożycia. Poczekaj na aktualny wynik przed zapisem wizyty.",t,{ton:"uwaga"});return null;
+  O(Bkotw(),"Nie udało się potwierdzić historii pomiarów. Sprawdź dane wizyty i zapisz ponownie.",t,{ton:"uwaga"});return null;
 }
 const a=typeof t.collectUserData=="function"?t.collectUserData():Ee(t),collectedSequence=nativeUserDataCaptureSequence;
 if(visitAction&&(!a?.visit||a.visit.patientId!==visitAction.patientId||a.visit.visitId!==visitAction.visitId)){

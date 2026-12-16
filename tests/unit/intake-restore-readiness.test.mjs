@@ -52,6 +52,31 @@ function harness() {
 }
 
 describe('native intake restore calculation readiness', () => {
+  it('skips both scheduled and direct calculations in DocPro without intake DOM', () => {
+    const h = harness();
+    h.elements.clear();
+    const read = vi.spyOn(h.win, 'vildaReadIntakeUserResetBasis');
+    const model = vi.spyOn(h.win, 'buildEstimatedIntakeCalcInputModel');
+    h.restore();
+    h.win.calcEstimatedIntake();
+    expect(h.timers).toHaveLength(0);
+    expect(read).not.toHaveBeenCalled();
+    expect(model).not.toHaveBeenCalled();
+    expect(h.readiness()).toEqual({ pending: false, failed: false });
+    expect(h.win.vildaFlushPendingIntakeForVisit()).toBe(true);
+    expect(h.win.intakeHistory).toEqual([CURRENT]);
+  });
+
+  it('still computes a collapsed Start card before handing the visit to DocPro', () => {
+    const h = harness();
+    h.elements.get('intakeCard').hidden = true;
+    h.win.debouncedIntakeCalc();
+    expect(h.timers).toHaveLength(1);
+    expect(h.win.vildaFlushPendingIntakeForVisit()).toBe(true);
+    expect(h.win.intakeHistory).toEqual([HISTORY, CURRENT]);
+    expect(h.win.intakeEstimatedKcalPerDay).toBe(1900);
+  });
+
   it('blocks restored DOM until the already scheduled native model commits, without adding calculations or timers', () => {
     const h = harness(); h.restore();
     expect(h.readiness()).toEqual({ pending: true, failed: false });

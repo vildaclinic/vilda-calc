@@ -123,3 +123,71 @@ test('DocPro w powłoce: do pierwszego odtworzenia sesji przyciski list punktów
   expect(await docpro.evaluate(() => window.VildaPersistence.readModuleJSON('GH_THERAPY_POINTS', null))).toEqual([punkt]);
   expect(bledy, bledy.join('\n')).toEqual([]);
 });
+
+// Prawdziwy DOM i produkcyjny strażnik. Powłoka testowa udostępnia tylko fikcyjną
+// tożsamość i przełącznik prawa do edycji, bez zapisu i bez bazy pacjentów.
+test('DocPro sprawdza zmienione kontrolki bez ponownych skanów całego formularza i ponownie sprawdza prawo przy kliknięciu', async ({ page }) => {
+  await page.route('**/__test-docpro', route => route.fulfill({ contentType: 'text/html', body: `
+    <script>window.VildaShell = { captureHomeVisitWriter: () => ({ isCurrent: () => window.edit === true }) };</script>
+    <iframe class="app-pane" src="/docpro.html"></iframe>` }));
+  await page.route('**/docpro.html', route => route.fulfill({ contentType: 'text/html', body: `
+    <script>
+      window.__VILDA_HOME_GABINET_PREVIEW__ = true;
+      window.VildaAuthUI = { isBootReady: () => true };
+      window.VildaDataImportExport = { isMainSessionRestorePending: () => false };
+      window.VildaDocproStatePersistence = { isReady: () => true };
+      sessionStorage.setItem('vildaCurrentPatientId', 'fikcyjny-pacjent');
+    </script>
+    <script defer src="/vilda_docpro_visit_guard.js"></script>
+    <main class="main-content"><span></span><dialog></dialog>
+      <button id="restoreStateBtn" onclick="this.textContent += '!'">Restore</button>
+      <input id="native" readonly><div id="ghDeleteOverlay"><button>A</button></div>
+    </main>` }));
+  await page.goto('/__test-docpro');
+  const frame = await (await page.$('iframe')).contentFrame();
+  await expect(frame.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'browse');
+  await frame.evaluate(() => {
+    const query = document.querySelectorAll;
+    window.scans = 0;
+    document.querySelectorAll = function (selector) {
+      // Playwright też wyszukuje pojedyncze elementy w tej ramce.
+      if (selector.includes('.main-content input')) window.scans++;
+      return query.call(this, selector);
+    };
+    const main = document.querySelector('main');
+    for (let i = 0; i < 30; i++) {
+      main.querySelector('span').textContent = String(i);
+      window.VildaDocproVisitGuard.refresh();
+    }
+    main.insertAdjacentHTML('beforeend', '<section><input id="new"><select></select></section>');
+    document.querySelector('#ghDeleteOverlay').insertAdjacentHTML('beforeend', '<button>B</button>');
+  });
+  const field = frame.locator('#new');
+  await expect(field).toHaveJSProperty('readOnly', true);
+  await expect(frame.locator('select')).toBeDisabled();
+  await expect(frame.locator('#ghDeleteOverlay button').first()).toBeEnabled();
+  await expect(frame.locator('#ghDeleteOverlay button').last()).toBeDisabled();
+  await frame.evaluate(() => {
+    document.querySelector('#native').readOnly = false;
+    document.querySelector('select').setAttribute('disabled', 'native');
+    document.querySelector('dialog').append(document.querySelector('section'));
+  });
+  await expect(field).toHaveJSProperty('readOnly', false);
+  await expect(frame.locator('#native')).toHaveJSProperty('readOnly', true);
+  await frame.evaluate(() => document.querySelector('main').append(document.querySelector('section')));
+  await expect(field).toHaveJSProperty('readOnly', true);
+  await page.evaluate(() => { window.edit = true; });
+  await frame.evaluate(() => window.VildaDocproVisitGuard.refresh());
+  await expect(field).toHaveJSProperty('readOnly', false);
+  await expect(frame.locator('#native')).toHaveJSProperty('readOnly', false);
+  await expect(frame.locator('select')).toBeDisabled();
+  expect(await frame.evaluate(() => window.scans)).toBe(0);
+  // Utrata prawa bez zdarzenia powłoki. Klik użytkownika wstrzymany, natywne przywracanie działa.
+  await page.evaluate(() => { window.edit = false; });
+  await frame.locator('#restoreStateBtn').click();
+  await expect(frame.locator('#restoreStateBtn')).toHaveText('Restore');
+  await expect(field).toHaveJSProperty('readOnly', true);
+  expect(await frame.evaluate(() => window.scans)).toBe(1);
+  await frame.evaluate(() => document.getElementById('restoreStateBtn').click());
+  await expect(frame.locator('#restoreStateBtn')).toHaveText('Restore!');
+});
