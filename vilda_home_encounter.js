@@ -1185,7 +1185,7 @@
       }
       if (!currentWriter()) return false;
       if (menu && !status.isSubmittedFormCurrent(menu.submitted)) return false;
-      const archive = menu ? menu.archive : api.captureVisitArchiveSubmission(patientId, scope.visitId);
+      let archive = menu ? menu.archive : api.captureVisitArchiveSubmission(patientId, scope.visitId);
       if (!archive) {
         source.VildaDymek?.pokaz('Nie można potwierdzić danych tej wizyty. Sprawdź formularz przed kolejną próbą.', {ton:'info'});
         return false;
@@ -1200,7 +1200,7 @@
         source.VildaDymek?.pokaz('Trwa przygotowanie danych wizyty. Poczekaj chwilę i spróbuj ponownie.', {ton: 'info'});
         return false;
       }
-      const submitted = decision.scope;
+      let submitted = decision.scope;
       async function findSaved(rows, target) {
         const row = rows.find(item => item.patientId === patientId && item.snapshotId === target.snapshotId &&
           item.visitId === target.visitId && item.rev === target.rev &&
@@ -1265,10 +1265,33 @@
       const savedRow = {visitId: scope.visitId, snapshotId: scope.snapshotId, rev: scope.revision};
       const unchanged = () => currentWriter() && scope.snapshotId === savedRow.snapshotId && scope.revision === savedRow.rev &&
         status.isSubmittedFormCurrent(submitted) && archive.isCurrent();
+      // The active editor has just displayed the history explicitly accepted
+      // in the conflict dialog. Only its own confirmed write can advance the
+      // submission, and only if the entire live archive matches the receipt.
+      // Status publication may still be pending on the first frame.
+      function confirmAcceptedHistory() {
+        if (menu || !receipt?.acceptedHistory || scope.snapshotId !== savedRow.snapshotId ||
+            scope.revision !== savedRow.rev || !verified(scope, receipt) ||
+            scope.lastReceipt !== receipt || !status.isCurrentDecisionOwner(submitted)) return;
+        const latest = status.getCurrentDecision();
+        if (!latest.ready || latest.state !== 'saved') return;
+        const proof = api.getCommittedSaveWitness({patientId, snapshotId: receipt.snapshotId,
+          applySequence: api.getApplyLoadedDataSequence()});
+        const visit = proof?.payload?.visit;
+        if (!visit || visit.visitId !== savedRow.visitId || visit.patientId !== patientId) return;
+        const candidate = api.captureVisitArchiveSubmission(patientId, savedRow.visitId);
+        if (!candidate?.matches(proof.payload) || !currentWriter() || !status.isCurrentDecisionOwner(submitted)) return;
+        submitted = latest.scope;
+        archive = candidate;
+        scope.lastSubmission = submitted;
+        scope.lastArchive = archive;
+        return true;
+      }
       // Keep edits made while the write was pending. Its next checkpoint will
       // update the same revision, and an older completion cannot finish it.
       if (!alreadySaved) {
         for (let turn = 0; turn < 20 && !unchanged() && currentWriter(); turn++) {
+          if (confirmAcceptedHistory()) break;
           await new Promise(resolve => { w.setTimeout(resolve, 50); });
         }
       }
