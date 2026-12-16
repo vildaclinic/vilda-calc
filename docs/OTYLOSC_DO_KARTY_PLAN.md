@@ -1,11 +1,11 @@
 # Leczenie otyłości w Karcie pacjenta — plan przeniesienia z DocPro (P-OTYLOSC-DO-KARTY)
 
 Stan na 2026-12-16: **decyzje właściciela przyjęte 2026-12-15 i 2026-12-16; otwarte: DO2 (d) i DO9 (a). Żaden etap
-zmieniający aplikację nie jest rozpoczęty, a ten dokument niczego w aplikacji nie zmienia.** Z etapu 0 wykonano tylko
-wpisy R-11–R-15 w liście rozbieżności EDM, pytanie prawne w instrukcji EDM § 5 i zapis decyzji z 2026-12-15 i 2026-12-16
-(instrukcja EDM § 2 pkt 28 i 29). Regułę CI dla otyłości i testy zamrażające z kroku 1 etapu 3 zawiera PR #1295, scalony
-do `audyt` 2026-12-16. Plan powstał na wzór `docs/GH_DO_KARTY_PLAN.md` (P-GH-DO-KARTY) i rozwija jego etap 6 w części o
-otyłości.
+zmieniający aplikację nie jest rozpoczęty, a ten dokument niczego w aplikacji nie zmienia.** Z etapu 0 wykonano wpisy
+R-11–R-15 w liście rozbieżności EDM, pytanie prawne w instrukcji EDM § 5, zapis decyzji z 2026-12-15 i 2026-12-16
+(instrukcja EDM § 2 pkt 28 i 29) oraz regułę CI dla otyłości — weszła z PR #1295, scalonym do `audyt` 2026-12-16, razem
+z testami zamrażającymi z kroku 1 etapu 3. Plan powstał na wzór `docs/GH_DO_KARTY_PLAN.md` (P-GH-DO-KARTY) i rozwija
+jego etap 6 w części o otyłości.
 
 2026-12-15 właściciel przyjął według propozycji: DO1 (magazyn danych — M1), DO12 (kolejność prac), DO13 (kolejność
 wpisów z jednego dnia — wariant A; akceptacja kliniczna samej reguły przy PR etapu 1) i DO14 (a) (raport stanu danych).
@@ -438,8 +438,9 @@ warunek „wszystkie urządzenia” sprawdzają potwierdzenia z DO11 a) i częś
    wizyty Karta przyjmuje, bez odświeżania lustra (DO4 b).
 5. **Pomiar od pacjenta poza wizytą to zapisany wyjątek** (decyzja nr 2 z 2026-11-17/18): Kontynuacja ze źródłem
    „Pacjent”, bez zmiany leku. Ma systemową chwilę zapisu, własną datę pomiaru i źródło. Nigdy nie wywołuje zapisu
-   wizyty. Wyjątek: poprawka, usunięcie, cofnięcie usunięcia albo unieważnienie takiego wpisu, które zmienia przebieg —
-   jak każde takie działanie wymaga nowej albo najpóźniej zapisanej wizyty (zasada 4) i zapisuje ją od razu (DO16).
+   wizyty. Wyjątek (wniosek wykonawcy z zasad 3 i 4 oraz DO16, dopisany po przyjęciu tej zasady): poprawka, usunięcie,
+   cofnięcie usunięcia albo unieważnienie takiego wpisu, które zmienia przebieg — jak każde takie działanie wymaga nowej
+   albo najpóźniej zapisanej wizyty (zasada 4) i zapisuje ją od razu (DO16).
 6. **Jedna droga zapisu:** `VildaCykleLeczenia.sprawdz` (reguły cykli R1–R9) → plan `VildaDziennikOtylosci` → zapis.
    Żadna droga nie omija reguł cykli ani dziennika.
 7. **Bez zmiany sejfu i bez zmiany dotychczasowych pól.** Nowe pola (oznaczenie wizyty, przyczyna unieważnienia) są
@@ -641,9 +642,11 @@ Krok 2a — dane (nie wymaga DO9):
 - Katalog leków (4 preparaty) istnieje w całości tylko w zminifikowanym `obesity_therapy.js` i nie jest czystymi danymi:
   ma w sobie funkcje uwag kwalifikacyjnych. Do pliku danych przechodzi 1:1 tabela: klucz, nazwa, substancja, częstość,
   dawki, wiek minimalny — z polem źródła: u Wegovy i Saxendy wersja dokumentu z `docs/clinical/ALGORITHMS.md`, u Mysimby
-  i Mounjaro data dokumentu na stronie EMA i data pobrania (DO10, przyjęte 2026-12-16). Plik danych to plik już ładowany
-  na obu stronach albo część paczki interfejsu wizyt (bez nowego żądania instalacji). `obesity_therapy.js` zostaje bez
-  zmian (do kroku 2b), z testem równości obu tabel.
+  i Mounjaro data dokumentu na stronie EMA i data pobrania (DO10, przyjęte 2026-12-16). Tabel dawek nie porównano w
+  całości z ChPL (sekcja „Czego nie sprawdzono”), więc PR z plikiem danych porównuje je ze wskazanymi dokumentami i
+  opisuje różnice; wartości przechodzą 1:1. Plik danych to plik już ładowany na obu stronach albo część paczki
+  interfejsu wizyt (bez nowego żądania instalacji). `obesity_therapy.js` zostaje bez zmian do kroku 2b (poza poprawkami
+  tekstów Z opisanymi w kroku 2b), z testem równości obu tabel.
 - Monitor czyta dawki i częstość z atrybutów opcji listy leków (`data-dawki`, `data-czestosc`). Częstość ma jeszcze
   dwie ręczne kopie: w `vilda_auth_ui.js` (bez Mysimby) i w osi czasu sejfu. Kopii nie scala się bez decyzji (DO10).
 
@@ -843,11 +846,12 @@ Zakres (makieta przed kodem):
   plan tego nie kopiuje (instrukcja EDM § 2 pkt 7).
 - **Zapis wizyty od razu** (DO16, przyjęta 2026-12-16): poprawka zmieniająca przebieg, usunięcie zdarzenia przebiegu,
   cofnięcie tego usunięcia i unieważnienie — tylko w nowej albo najpóźniej zapisanej wizycie (zasada 4, jak „Popraw”
-  wyżej) — zapisują wizytę od razu, tak jak nowy wpis w etapie 5: wersja wpisu z oznaczeniem wizyty, lista i klucz
-  modułu, potem zapis wizyty z kontrolą zapisanej listy; w nowej, jeszcze niezapisanej wizycie najpierw `ensureRecorded`
-  (DO4 f). Dotyczy to także napraw z tego etapu, które są takimi działaniami. Nieudany zapis — jak w etapie 5: nic nie
-  jest usuwane, a Karta pokazuje żółtą linię. Bez tego listy pacjentów czekałyby na „Zapisz zmiany” albo „Zakończ
-  wizytę”. Test: po każdym z tych działań listy „Leczenie otyłości: aktualnie leczeni / lek X” pokazują zmianę od razu.
+  wyżej) — zapisują wizytę od razu, tak jak nowy wpis w etapie 5: wersja wpisu z oznaczeniem wizyty (Kontynuacja ze
+  źródłem „Pacjent” bez oznaczenia — DO4 a), lista i klucz modułu, potem zapis wizyty z kontrolą zapisanej listy; w
+  nowej, jeszcze niezapisanej wizycie najpierw `ensureRecorded` (DO4 f). Dotyczy to także napraw z tego etapu, które są
+  takimi działaniami. Nieudany zapis — jak w etapie 5: nic nie jest usuwane, a Karta pokazuje żółtą linię. Bez tego
+  listy pacjentów czekałyby na „Zapisz zmiany” albo „Zakończ wizytę”. Test: po każdym z tych działań listy „Leczenie
+  otyłości: aktualnie leczeni / lek X” pokazują zmianę od razu.
 - **Kosz** (DO4): przed przeniesieniem do Kosza wizyty, w której powstały zdarzenia przebiegu, Karta ostrzega. Wpis
   zostaje w dzienniku z oznaczeniem „wizyta w Koszu”. Wizyta przywrócona z Kosza wraca ze starym lustrem. Naprawia je
   dopiero zapis: tej wizyty po otwarciu (jeśli jest najpóźniej zapisana) albo nowej wizyty; samo otwarcie niczego nie
@@ -1486,14 +1490,15 @@ też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   pliku kryteriów. Do uzupełnienia przez właściciela: daty ChPL Mysimby i Mounjaro. **Przyjęta 2026-12-16 według
   propozycji.** W pobranych z EMA plikach ChPL pole „Data zatwierdzenia tekstu” (pkt 10) jest puste — także u Wegovy i
   Saxendy. Daty ChPL — **przyjęte tego samego dnia, w drugiej rundzie, według propozycji:** jako wersję źródła zapisuje
-  się datę dokumentu na stronie EMA i datę pobrania. Dotyczy to dat Mysimby i Mounjaro, o które było pytanie; Wegovy i
-  Saxenda mają w `docs/clinical/ALGORITHMS.md` wersję dokumentu przekazanego przez właściciela. W pliku danych wpisuje
-  je PR z tym plikiem (krok 2a etapu 3). W `docs/clinical/ALGORITHMS.md`, gdzie daty ChPL Mysimby i Mounjaro są dziś „do
-  uzupełnienia”, wpisze je pierwszy PR oparty na tych ChPL — PR z poprawkami Z1 i Z10–Z19 albo PR z plikami danych
-  (`AGENTS.md` § 3: wersja dokumentu i wpis w `ALGORITHMS.md`). Zdania o terminie oceny: właściciel 2026-12-16
-  zdecydował, że zdanie w zaleceniach Mounjaro znika, jeżeli ChPL go nie podaje — wynik sprawdzenia w sekcji
-  „Osobliwości zamrożone w siatkach” (Z2). W zaleceniach Mysimby zdanie o ocenie po 16 tygodniach zastępuje brzmienie z
-  ChPL (Z10, przyjęte 2026-12-16).
+  się datę dokumentu na stronie EMA i datę pobrania. Pytanie dotyczyło dat Mysimby i Mounjaro, a rekomendacja mówiła o
+  plikach ChPL pobranych z EMA — także o plikach Wegovy i Saxendy, na których opierają się poprawki Z1, Z11–Z15 i Z17.
+  Wersje dokumentów Wegovy i Saxendy przekazanych przez właściciela, zapisane w `docs/clinical/ALGORITHMS.md`, zostają
+  bez zmian. W pliku danych daty Mysimby i Mounjaro wpisuje PR z tym plikiem (krok 2a etapu 3). W
+  `docs/clinical/ALGORITHMS.md`, gdzie daty ChPL Mysimby i Mounjaro są dziś „do uzupełnienia”, wpisze je pierwszy PR
+  oparty na tych ChPL — PR z poprawkami Z1 i Z10–Z19 albo PR z plikami danych (`AGENTS.md` § 3: wersja dokumentu i wpis
+  w `ALGORITHMS.md`). Zdania o terminie oceny: właściciel 2026-12-16 zdecydował, że zdanie w zaleceniach Mounjaro znika,
+  jeżeli ChPL go nie podaje — wynik sprawdzenia w sekcji „Osobliwości zamrożone w siatkach” (Z2). W zaleceniach Mysimby
+  zdanie o ocenie po 16 tygodniach zastępuje brzmienie z ChPL (Z10, przyjęte 2026-12-16).
 - **DO11** — wdrożenie i wygaszanie w DocPro. (a) Potwierdzenie, że wszystkie urządzenia Gabinetu mają nową wersję —
   przed etapem 4 (wersja z etapu 1), przed włączeniem unieważniania w etapie 6 (wersja z etapu 6) i po wdrożeniu 8a
   (wersja z 8a — urządzenie bez niej dalej zapisuje w DocPro); blokady starszych wersji w aplikacji nie ma. Sprawdzenie:
