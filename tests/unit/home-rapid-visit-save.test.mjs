@@ -116,6 +116,26 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
       growthBasic:{data:{measurements:[observation]}}});
   });
 
+  it('preserves independent measurements on different days when rapid intake supplies the same values', async () => {
+    const d = await device();
+    const point = {ageMonths:120, height:142, weight:34};
+    const a = {...point, dateISO:'2024-10-23', uid:'m-one'};
+    const b = {...point, dateISO:'2024-10-29', uid:'m-two'};
+    for (const key of ['advanced', 'growthBasic']) {
+      d.draft[key] = {...d.draft[key], data:{measurements:[{...a}, {...b}]}};
+    }
+    const {patientId} = await d.save(d.begin());
+    const [original] = await d.vault.getPatientVisits(patientId);
+    for (const key of ['advanced', 'growthBasic']) d.draft[key].data.measurements = [{...a}];
+    d.draft.user.weight = 36;
+    const receipt = await d.save({...d.begin('2026-11-23'), choice:{patientId}});
+    expect(receipt).toMatchObject({status:'saved', patientId});
+    const rows = await d.vault.getPatientVisits(patientId);
+    expect(rows.find(row => row.snapshotId === original.snapshotId)).toEqual(original);
+    const {payload} = rows.find(row => row.snapshotId === receipt.snapshotId);
+    for (const key of ['advanced', 'growthBasic']) expect(payload[key].data.measurements).toEqual([a, b]);
+  });
+
   it('rejects a same-revision change of the source at the native rapid intake commit', async () => {
     const d = await device(), {patientId} = await d.save(d.begin());
     const [row] = await d.vault.getPatientVisits(patientId);

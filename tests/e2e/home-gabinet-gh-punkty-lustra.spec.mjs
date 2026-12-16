@@ -102,7 +102,7 @@ async function osCzasu(frame) {
   const linie = (await panel.innerText()).split('\n').map(l => l.trim());
   const wpisy = [];
   for (const l of linie) {
-    if (/^\d+ lat(?: \d+ mies\.)? · \d\d-\d\d-\d{4}$/.test(l)) { wpisy.push({ naglowek: l, pomiary: [], leczenie: 0 }); continue; }
+    if (/^\d+ lat(?: \d+ mies\.)? · (?:\d\d-\d\d-\d{4}|brak daty pomiaru)$/.test(l)) { wpisy.push({ naglowek: l, pomiary: [], leczenie: 0 }); continue; }
     const ost = wpisy[wpisy.length - 1];
     if (!ost) continue;
     if (/^Wzrost .* cm · Waga .* kg$/.test(l)) ost.pomiary.push(l);
@@ -169,8 +169,14 @@ for (const kanal of ['nowa', 'edycja', 'odczyt']) {
     await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
     await domknij(frame, id, kanal, `Zapisano zmiany punktu „Kontynuacja leczenia” (11 l. 3 mies., 1,0 mg/d).${zakonczenie()}`);
     expect(wMiesiacu(await historia(frame, id), 135)).toEqual({ intake: [[135, 143.7, 34.6]], gb: [[135, 143.7, 34.6]] });
-    const wiek = wpisyWieku(await osCzasu(frame), '11 lat 3 mies.');
+    const wpisy = await osCzasu(frame);
+    const wiek = wpisyWieku(wpisy, '11 lat 3 mies.');
     expect(wiek).toEqual({ pomiary: ['Wzrost 143.7 cm · Waga 34.6 kg'], leczenie: 1 });
+    // 4 pomiary ze starszego zapisu zaawansowanego, 4 punkty GH, pomiar z 17 czerwca i bieżący.
+    expect(wpisy.flatMap(w => w.pomiary)).toHaveLength(10);
+    expect(wpisy.filter(w => w.naglowek === '13 lat · 17-06-2026').flatMap(w => w.pomiary))
+      .toEqual(['Wzrost 158 cm · Waga 46 kg']);
+    expect(await frame.evaluate(async id => (await window.VildaVault.listPatientTimelineEvents(id)).clinicalMeasurements.length, id)).toBe(10);
     const kalk = await kolejnaWizyta(frame, id);
     const w113 = kalk.filter(w => w.v[0] === '11' && w.v[1] === '3');
     expect(w113).toEqual([{ grupa: 'Pomiar z leczenia GH', v: ['11', '3', '143.7', '34.6'] }]);
