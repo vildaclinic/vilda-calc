@@ -178,6 +178,41 @@ pliki `tests/e2e/*.spec.mjs` dodane lub zmienione w PR-ze. Stała lista jest w
 `tests/support/odlamki-e2e.mjs`. Selekcja porównuje testowane drzewo z pierwszym
 rodzicem commita scalenia (`HEAD^1`). Przy ręcznym uruchomieniu CI na gałęzi PR-a wybór `baza_pr` wskazuje aktualną gałąź docelową.
 Lista podstawowa obejmuje również Szybką ścieżkę, korektę historycznej wizyty i kosz wizyt.
+
+Do zestawu dochodzą scenariusze zależne od plików zmienionych w PR-ze; ich reguły są
+w tym samym pliku. Siatka kalkulatora GH idzie, gdy PR zmienia plik jej strony testowej,
+`docpro.html`, pomocnik albo wzorzec siatki (P-GH-DO-KARTY, etap 2). Otyłość ma trzy
+reguły (P-OTYLOSC-DO-KARTY, etap 0). Siatka „Zaleceń” i dwie siatki monitora idą, gdy PR
+zmienia plik, który liczy albo rozstrzyga ich wynik (lista `PLIKI` w pomocniku siatki),
+`docpro.html`, pomocnik albo wzorzec. Dla siatki „Zaleceń” to skrypty jej strony
+minimalnej; od innych skryptów `docpro.html` zależy tylko jej test porównania z pełną
+stroną. Siatki monitora działają na pełnym `docpro.html`, a ich lista obejmuje monitor
+i moduły, z których korzysta, formularz (`app.js`), sejf (`vilda_vault.js`) i odtworzenie
+zapisu (`vilda_data_import_export.js`, `custom-fixes.js`). Błąd strony z każdego innego
+skryptu `docpro.html` (ok. 220 plików) też czerwieni siatki monitora, ale takiego PR-a
+reguła nie wybiera; wykrywa go nocna regresja albo pełna regresja przed scaleniem.
+Wszystkie scenariusze otyłości — trzy siatki oraz wybrane scenariusze
+monitora DocPro, „Zaleceń”, Karty otyłości z dziennikiem i skoku do monitora — idą, gdy
+PR zmienia kod otyłości (`obesity_therapy_monitor.js`, `obesity_therapy.js`,
+`obesity_response_criteria.js`, `vilda_cykle_leczenia.js`) albo `docpro.html`. W regułach
+otyłości `docpro.html` liczy się tylko przy zmianie poza numerami `?v=` (zniknięcie albo
+pojawienie się `?v=` przy pliku to też zmiana). Na commitach `audyt` od 2026-12-01
+(pierwszy rodzic) siatki monitora szłyby w ok. 30% z nich, a cała grupa w ok. 10%. Reguły
+otyłości pomijają `vilda_auth_ui.js` i `vilda_patient_treatment_ui.js`, bo zmieniają się
+często, a scenariusz zmieniony razem z nimi i tak wchodzi do zestawu jako zmieniony plik.
+To rozstrzygnięcie wykonawcy, a nie decyzja właściciela; czeka na jego przegląd, tak jak
+pominięcie pozostałych skryptów `docpro.html` w regule siatek monitora. Skutek:
+PR, który zmienia tylko `vilda_auth_ui.js`, nie uruchomi siatki monitora w trybie
+dziennika, choć jej wynik od tego pliku zależy. Nowy spec z „otylo” albo „obesity”
+w nazwie trzeba dopisać do `SCENARIUSZE_OTYLOSCI` albo do listy wyłączeń z powodem
+(`POZA_REGULA` w `tests/unit/odlamki-e2e.test.mjs`); pilnuje tego test jednostkowy, który
+czerwienieje także po usunięciu albo zmianie nazwy pliku z tej listy. Zmiana
+`vilda_patient_record_history.js` uruchamia scenariusze migracji zapisu offline. Reguły nie zastępują pełnej regresji
+przed scaleniem. Wybór porównuje commity, nie pliki niezatwierdzone. Po commicie
+liczbę plików i szacunek odłamków pokazuje
+`node tests/scripts/odlamki-e2e.mjs --plan=3 --baza=origin/audyt`, a listę plików odłamka
+`--odlamek=<k>/3 --zapisz=<plik> --baza=origin/audyt`.
+
 CI dobiera 3, 6 albo 12 runnerów Chromium do oszacowanego czasu wybranych testów.
 Przy tym obliczeniu uwzględnia czas pojedynczego długiego pliku i cztery równoległe procesy na runnerze.
 
@@ -200,7 +235,14 @@ GitHub uruchamia harmonogram na gałęzi domyślnej. Pełny przebieg integracji
 można zlecić ręcznie, wybierając jej gałąź.
 
 W obu trybach Chromium podział wykorzystuje czasy z `tests/fixtures/czasy-e2e.json`,
-a każda lista jest sprawdzana przez `playwright test --list`. Historyczny punkt
+a każda lista jest sprawdzana przez `playwright test --list`. Siatki zamrażające
+(`PLIKI_CIEZKIE` w `tests/support/odlamki-e2e.mjs`: siatka GH i trzy siatki otyłości)
+otwierają po 4 konteksty przeglądarki naraz i obciążają do 4 rdzeni runnera. Planer
+zachowawczo liczy je tak, jakby zajmowały wszystkie workery odłamka, rozkłada je po odłamkach
+równo i potem ich nie przenosi. Model zawyża przez to czas odłamka z kilkoma siatkami, ale
+nie stawia ich obok siebie ani obok najdłuższych plików. Bez tej reguły w PR #1295 trzy
+siatki trafiły do jednego odłamku razem z `home-gabinet-overview`. Odłamek trwał 19,2 min,
+a sam ten plik bez siatek obok trwa na CI ok. 12 min. Historyczny punkt
 odniesienia to 40 min w [CI PR #1015](https://github.com/vildaclinic/vilda-calc/actions/runs/44931200133).
 
 ## Kilka wątków naraz
