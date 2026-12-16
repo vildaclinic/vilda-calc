@@ -289,6 +289,9 @@ const ramkaZAtrapy = (atrapa, eid) => {
 test("E2-PR4e1: vilda-event-log-v1 = '1' — dwa urządzenia: notatka idzie kolejką (bez POST /delta), ramka WebSocket u B — zastosowanie i kursor, u A — własne zdarzenie", async ({ page, context, browser }) => {
   test.setTimeout(120_000);
   const { atrapa, userId } = await przygotujNadawce(page, context, '1');
+  // Na A odizoluj odbiór ramek od cyklicznego pobrania pełnej kopii, które
+  // mogłoby wcześniej odczytać dziennik. POST /events i GET /changes działają.
+  atrapa.usterka({ gdy: { trasa: 'snapshot', urzadzenie: 'strona', ile: 100 }, siec: true });
   await zapiszKarteNadawcy(page, 'Jan');
   await page.evaluate(() => window.VildaSync.flushOutbox());
   await expect.poll(() => page.evaluate(async () => (await window.VildaVault._eventLog.outboxCount()).total), { timeout: 15_000 }).toBe(0);
@@ -318,9 +321,23 @@ test("E2-PR4e1: vilda-event-log-v1 = '1' — dwa urządzenia: notatka idzie kole
       urzadzenie: 'B', trasa: 'changes', metoda: 'GET', zapytanie: `?since=${k0}&limit=1`, status: 200,
     }));
     await expect.poll(() => pageB.evaluate(() => window.__scalone), { timeout: 5_000 }).toBeGreaterThan(0);
+    // A wysłało kartę, ale jeszcze nie odebrało żadnej ramki. Notatka nie może ominąć karty.
+    const doA = (ramka) => page.evaluate((r) => window.VildaSync.applyRealtimeFrame(r), ramka);
+    const ramkiKarty = atrapa.ramki.map(({ ramka }) => ramka).filter((r) => r.type === 'delta' && r.seq < fr.seq);
+    expect(ramkiKarty).toHaveLength(k0);
+    expect(k0).toBeGreaterThan(0);
+    expect(await kursorStrony(page, slot)).toBe(0);
+    expect(await doA(fr)).toEqual({ ok: false, powod: 'kolejnosc', kursor: false, zmiana: false });
+    expect(await kursorStrony(page, slot)).toBe(0);
+    for (const [i, ramka] of ramkiKarty.entries()) {
+      expect(ramka.seq).toBe(i + 1);
+      expect(await doA(ramka)).toEqual({ ok: true, powod: null, status: 'wlasne', kursor: true, zmiana: false });
+      expect(await kursorStrony(page, slot)).toBe(ramka.seq);
+    }
     // Własne potwierdzone zdarzenie też zalicza następny numer.
     const kA = await kursorStrony(page, slot);
-    expect(await page.evaluate((r) => window.VildaSync.applyRealtimeFrame(r), fr)).toEqual({ ok: true, powod: null, status: 'wlasne', kursor: true, zmiana: false });
+    expect(kA).toBe(k0);
+    expect(await doA(fr)).toEqual({ ok: true, powod: null, status: 'wlasne', kursor: true, zmiana: false });
     expect(await kursorStrony(page, slot)).toBe(kA + 1);
     expect(naruszenia(atrapa)).toEqual([]);
   } finally {
