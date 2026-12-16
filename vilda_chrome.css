@@ -3500,6 +3500,10 @@ html.vilda-phone-landscape .vilda-header-menu .chrome-strip .chrome-header-save 
   margin-inline: var(--space-4px);
   transform: none!important
 }
+/* Keep the shortcut with a read-only chart or a form that can be saved before a chart exists. */
+.vilda-header-menu .chrome-header-record:has([data-header-save-status][hidden]) .chrome-header-save[aria-disabled=true] {
+  display: none
+}
 .vilda-header-menu .chrome-header-record:has([data-header-kind=read]) .chrome-header-save[aria-disabled=true] {
   background: transparent!important;
   border-color: transparent!important
