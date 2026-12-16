@@ -1078,8 +1078,8 @@ a potwierdzenie wiąże z dokumentem w pamięci. Edycja, wczytanie i wyczyszczen
 formularza unieważniają potwierdzenie. Przy oczekującej aktualizacji i pustej sesji,
 gdy nic innego w tym oknie nie blokuje przeładowania, powłoka porównuje ponownie
 konto, właściciela, dokument, stan zapisu, referencję, pola formularza oraz historię
-pomiarów i leczenia. Uwzględnia automatyczny powrót dwóch pustych list bisfosfonianów do pierwszej opcji podczas
-zmiany pacjenta.
+pomiarów i leczenia. Uwzględnia automatyczną zmianę trybu wyświetlania wyników
+oraz powrót dwóch pustych list bisfosfonianów do pierwszej opcji podczas zmiany pacjenta.
 
 W tle mogło się też wczytać DocPro lub kalkulator klirensu z danymi A. W przypadku
 panelu, który nigdy nie był wyświetlony, powłoka weryfikuje tożsamość wczytanego

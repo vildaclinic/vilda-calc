@@ -977,7 +977,9 @@ function Su_formValues(doc){
     function(field){return {field:field,value:field.value,checked:field.checked,index:field.selectedIndex}});
 }
 function Su_fieldChanged(old,current){
-  if(old.field!==current.field||old.checked!==current.checked)return true;
+  if(old.field!==current.field)return true;
+  // PRO initialization can change the results display preference in the background.
+  if(old.checked!==current.checked&&current.field.id!=="resultsModeToggle")return true;
   if(old.value===current.value&&old.index===current.index)return false;
   // Switching patients resets these two unselected lists to their HTML
   // defaults. A real user edit already revoked the saved view in Sp_bind.

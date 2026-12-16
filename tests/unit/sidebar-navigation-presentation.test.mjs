@@ -895,6 +895,15 @@ describe('Aktualizacja po zamknięciu karty na Starcie', () => {
   });
 });
 
+it('odróżnia automatyczną zmianę trybu wyświetlania od zmiany pola danych pacjenta', () => {
+  const { ctx } = fixture();
+  for (const id of ['resultsModeToggle', 'other']) {
+    const field = { id };
+    expect(ctx.Su_fieldChanged({ field, checked: false }, { field, checked: true })).toBe(id !== 'resultsModeToggle');
+    expect(ctx.Su_fieldChanged({ field, checked: true }, { field: { id }, checked: true })).toBe(true);
+  }
+});
+
 it('rozróżnia przywrócenie domyślnej pozycji pustej listy w tle i zmianę ustawionej wartości', () => {
   const { ctx } = fixture();
   for (const [id, value] of [['bisphosIndication', 'oi'], ['bisphosDoseNumber', 'first']]) {
