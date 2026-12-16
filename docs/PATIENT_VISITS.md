@@ -25,6 +25,12 @@ Nie powstaje nowy magazyn ani osobny nieszyfrowany indeks danych klinicznych. Me
 
 W formularzu Klirensu odtworzenie tej samej wizyty zachowuje zapisaną datę pomiaru (`user.measuredAtISO`), gdy zgadzają się pacjent, identyfikator wizyty, masa i wzrost. Dzięki temu samo otwarcie kalkulatora zachowuje stan zapisanej wizyty. Ręczna zmiana pomiaru podlega zwykłej ochronie niezapisanych zmian.
 
+### Przyjęcie pomiarów z innego okna
+
+Jeśli podczas pracy inna osoba dopisze pomiar, opcja „Przyjmij dane z bazy” zachowuje go w zapisywanej wersji karty. Po potwierdzeniu zapisu ten sam pomiar powinien być widoczny w odpowiedniej tabeli i w kopii roboczej. Odświeżenie strony i ponowne zapisanie bez zmian zachowują przyjęte wiersze. Świadome usunięcie wiersza w tabeli nadal działa.
+
+Przed aktualizacją formularza aplikacja sprawdza konto, pacjenta i identyfikator wizyty. Jeżeli w trakcie zapisu zmieniono tabelę lub nie można potwierdzić zapisanej wersji, zabezpiecz lokalne zmiany i ponownie otwórz właściwą wizytę z historii. Na starszych wersjach aplikacji po ponownym zapisie mogło brakować przyjętego pomiaru. W takim przypadku sprawdź wcześniejsze wersje tej samej karty.
+
 ### Kopia robocza po odświeżeniu (2026-12-15)
 
 Przy wznowieniu edycji Gabinet sprawdza pacjenta, wizytę, wersję i skrót treści zapisu w sejfie. Sprawdza też, czy kopia formularza należy do tej wersji. Identyfikator `draftId` jest w szyfrowanej sesji edycji. Pole `_vildaVisitDraft` w kopii przeglądarki zawiera losowe identyfikatory wersji i konkretnej kopii. Przy potwierdzeniu zapisu zmienia się identyfikator wersji. Jeżeli formularz przekazano już narzędziu, potwierdzenie może objąć dokładnie tę kopię. Znaczniki pozostają poza zapisem wizyty.
