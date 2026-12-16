@@ -331,3 +331,70 @@ for (const mobile of [false, true]) {
     await assertSaved(page, owner, fixture.expected, 'Dalej', { snapshot: true });
   });
 }
+
+test('powłoka: Cukrzyca ostrzega przy kolejnym F5 przed załadowaniem Startu i zachowuje szkic po anulowaniu', async ({ page, context, baseURL }) => {
+  await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL).origin, request => request.abort());
+  const { frame, ids, expected } = await begin(page, true);
+  const other = await savedSnapshot(frame, ids.b);
+  const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+  await frame.locator('#height').fill('161');
+  await frame.locator('#height').blur();
+  await expect(badge).toHaveAttribute('data-save-state', 'dirty');
+  await expect.poll(async () => (await clinicalState(frame)).patient.height).toBe(161);
+  const draft = await clinicalState(frame);
+  expect(draft).toMatchObject({ pid: ids.a, draftPatientId: ids.a, draftVisitId: expected.clinical.draftVisitId });
+
+  const route = ROUTES.find(item => item.id === 'cukrzyca');
+  await activate(page, route);
+  await expect(badge).toHaveText('Niezapisane zmiany');
+  // Bez gotowego formularza w tle tylko Cukrzyca widzi już stan odtworzonego szkicu.
+  const forms = /\/(?:index|docpro|kalkulator-klirens)\.html\?embedded=1/;
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const intercept = async pending => {
+    await wait;
+    if (!pending.request().failure()) await pending.continue();
+  };
+  await page.route(forms, intercept);
+  try {
+    const [first] = await Promise.all([
+      page.waitForEvent('dialog', { timeout: 15_000 }).then(async dialog => {
+        await dialog.accept();
+        return dialog.type();
+      }),
+      page.waitForRequest(/\/index\.html\?embedded=1/),
+      page.reload({ waitUntil: 'commit' }),
+    ]);
+    expect(first).toBe('beforeunload');
+    const owner = await readyRoute(page, route);
+    await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
+    await expect(badge).toHaveText('Niezapisane zmiany');
+    await expect(page.locator('aside.sidebar-v2 [data-menu-patient-name]')).toHaveText('Fikcyjny Antoni');
+    // Chromium wymaga gestu użytkownika w nowym dokumencie przed ostrzeżeniem.
+    await openMenuSaveStatus(page);
+    await expect(page.locator('.vilda-save-popover .vsp-hero-title')).toHaveText('Niezapisane zmiany');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.vilda-save-popover')).toBeHidden();
+    const [type] = await Promise.all([
+      page.waitForEvent('dialog', { timeout: 15_000 }).then(async dialog => {
+        await dialog.dismiss();
+        return dialog.type();
+      }),
+      page.evaluate(() => location.reload()),
+    ]);
+    expect(type).toBe('beforeunload');
+    await expect(page).toHaveURL(/#\/cukrzyca$/);
+    expect(await clinicalState(owner)).toEqual(draft);
+    await expect(badge).toHaveText('Niezapisane zmiany');
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+  const start = await activate(page, ROUTES[0]);
+  await expect(start.locator('#height')).toHaveValue('161');
+  await expect(badge).toHaveAttribute('data-save-state', 'dirty');
+  expect(await clinicalState(start)).toEqual(draft);
+  expect(await savedSnapshot(start, ids.a)).toEqual(expected.vault);
+  expect(await savedSnapshot(start, ids.b)).toEqual(other);
+  expect(await start.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(expected.reference);
+});

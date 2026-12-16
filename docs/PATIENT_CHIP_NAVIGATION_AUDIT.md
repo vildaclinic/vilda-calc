@@ -533,3 +533,21 @@ Test `patient-chip-all-routes.spec.mjs` opóźnia odpowiedź dokumentu
 Cukrzycy, a następnie sprawdza widoczną etykietę oraz stan źródła
 w powłoce. To źródło może być gotowe później niż sam widok narzędzia.
 Porównania zawartości formularza, sesji i zapisu w sejfie pozostają pełne.
+
+### Ostrzeżenie przy drugim odświeżeniu
+
+Po przeładowaniu narzędzie może pokazać niezapisaną zmianę wcześniej,
+niż Start odzyska możliwość oceny formularza. Wyłącznie dla zdarzenia
+`beforeunload`, jeśli powłoka zwraca pusty stan bez bieżącej decyzji,
+`VildaGuardToolUnloadWarning` w `vilda_unsaved_guard.js` odczytuje
+gotową decyzję widocznej ramki zalogowanego użytkownika. Ramka musi
+nadal być aktywna, dotyczyć tego samego konta i pacjenta i mieć aktualne
+odniesienie do sesji. Może wtedy wywołać ostrzeżenie przeglądarki.
+Nie nadaje to ramce uprawnień do zapisu, porzucenia danych ani zmiany karty.
+
+W teście z 158 cm w zapisie i roboczą zmianą na 161 cm pierwsze F5
+zostaje zaakceptowane. Przy wciąż oczekującym Starcie drugie F5
+po interakcji użytkownika ponownie ostrzega. Po anulowaniu w formularzu
+pozostaje 161 cm, w zapisie 158 cm. Obie kartoteki pozostają bez zmian.
+Wyświetlenie systemowego okna zależy od zasad przeglądarki, w tym od
+interakcji użytkownika w bieżącym dokumencie.

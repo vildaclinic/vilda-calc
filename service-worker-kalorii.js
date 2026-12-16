@@ -3576,6 +3576,7 @@ const CORE_SHELL_URLS = [
   '/vilda_unsaved_guard.js?v=20',
   '/vilda_unsaved_guard.js?v=21',
   '/vilda_unsaved_guard.js?v=22',
+  '/vilda_unsaved_guard.js?v=23',
   '/vilda_clear_recovery.js?v=1',
   '/vilda_diet_recommendations.js',
   '/vilda_diet_recommendations.js?v=3',

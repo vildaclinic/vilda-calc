@@ -2320,8 +2320,8 @@
   "sha256": "3cfed2de75bc1993c043205795175f348bfe0b13cdb1cf2fe8102cee8ced3b49"
  },
  "vilda_unsaved_guard.js": {
-  "v": 22,
-  "sha256": "3825c91bc67ee7b2daa864de50e118152af2e39a5516fdb2c7f5db30afc6f91f"
+  "v": 23,
+  "sha256": "356d25d5f208567f80c15c740fbb98347cef4e43fc0a73564deb757a869521d6"
  },
  "vilda_update_hooks.js": {
   "v": 7,

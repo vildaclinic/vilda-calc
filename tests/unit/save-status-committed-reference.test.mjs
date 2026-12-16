@@ -405,6 +405,37 @@ describe('actual save lifecycle owns the Saving presentation', () => {
 });
 
 describe('native beforeunload uses the fresh read-only save decision', () => {
+
+  it.each([
+    ['dirty', true], ['saved', false], ['unready', false], ['another-patient', false],
+    ['another-account', false], ['stale', false], ['guest', false], ['hidden', false],
+    ['unmounted', false], ['host-ready', false], ['not-shell', false], ['no-patient', false],
+  ])('the visible tool can request only an unload warning during shell startup (%s)', (scenario, warn) => {
+    const h = environment(), win = h.win;
+    const decision = vi.fn(() => ({ ready: true, state: scenario === 'saved' ? 'saved' : 'dirty' }));
+    const tool = {
+      document: {}, VildaGuestMode: scenario === 'guest',
+      VildaVault: scenario === 'another-account' ? { isUnlocked: () => true, getCurrentUser: () => ({ userId: 'other' }) } : win.VildaVault,
+      sessionStorage: scenario === 'another-patient' ? { getItem: () => 'other' } : win.sessionStorage,
+      VildaPanelPacjent: { nieaktualny: () => scenario === 'stale' },
+      VildaSaveStatusIndicator: { isReadyForSharedReference: () => scenario !== 'unready', getCurrentDecision: decision },
+    };
+    const frame = { hidden: scenario === 'hidden', isConnected: scenario !== 'unmounted',
+      contentWindow: tool, contentDocument: tool.document };
+    if (scenario !== 'not-shell') win.VildaShell = { getCurrentRoute: () => 'cukrzyca' };
+    if (scenario === 'no-patient') h.storage.delete('vildaCurrentPatientId');
+    win.document.getElementById = id => id === 'appPanes' ? { querySelector: () => frame } : null;
+    win.VildaSaveStatusIndicator = { getState: () => 'hidden' };
+    if (scenario === 'host-ready') win.VildaSaveStatusIndicator.getCurrentDecision = () => ({ ready: true, state: 'saved' });
+    loadBrowserScript('vilda_unsaved_guard.js', win);
+    const preventDefault = vi.fn(), before = [...h.storage];
+    win.VildaUnsavedGuard._onBeforeUnload({ preventDefault });
+    expect(preventDefault).toHaveBeenCalledTimes(warn ? 1 : 0);
+    expect(decision).toHaveBeenCalledTimes(['saved', 'dirty'].includes(scenario) ? 1 : 0);
+    expect([...h.storage]).toEqual(before);
+    expect(h.persist).not.toHaveBeenCalled(); expect(h.collect).not.toHaveBeenCalled();
+  });
+
   it.each([
     ['saved', false, false], ['saved', true, true], ['dirty', false, false], ['dirty', true, true],
   ])('uses cached %s only as presentation when fresh changed=%s', (cached, changed, warn) => {
