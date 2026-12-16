@@ -121,10 +121,14 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     // 21.10.2014 gives the same 12 years 1 month on 22.11.2026, so only the dates differ.
     d.draft.user.dobISO = '2014-10-21';
     const input = d.begin(), select = {patientId:created.patientId};
-    expect(await d.save(input)).toMatchObject({status:'choose',
-      candidates:[{patientId:created.patientId, dobISO:'2014-10-22', age:12, ageMonths:1, mismatch:true}]});
-    expect(await d.save({...input, choice:select})).toMatchObject({status:'mismatch', candidate:{dobISO:'2014-10-22'}});
-    expect(await d.vault.getPatientVisits(created.patientId)).toHaveLength(1);
+    const blocked = {status:'choose', candidates:[{patientId:created.patientId, dobISO:'2014-10-22',
+      enteredDobISO:'2014-10-21', age:12, ageMonths:1, mismatch:true, conflict:'data urodzenia'}]};
+    const before = await d.vault.getPatient(created.patientId);
+    expect(await d.save(input)).toMatchObject(blocked);
+    // Nawet bez pośrednictwa okna wyboru nie można powtórzyć dawnego przypisania.
+    expect(await d.save({...input, choice:select})).toMatchObject(blocked);
+    expect(await d.vault.getPatientVisits(created.patientId)).toEqual([first]);
+    expect(await d.vault.getPatient(created.patientId)).toEqual(before);
 
     d.draft.user.dobISO = '2014-10-22';
     expect(await d.save({...input, choice:select})).toMatchObject({status:'saved', patientId:created.patientId});

@@ -928,8 +928,8 @@
   "sha256": "22c5b3ec86177c574023351c8d5a0576a49652efbc28df0df99288778cfc526d"
  },
  "inline_przelicznik_jednostek_00.css": {
-  "v": 19,
-  "sha256": "2c5db579827a944e6776233204ba522be572c013423bc3714dd3062784ec25e4"
+  "v": 20,
+  "sha256": "5e4cdcdbc454ad5882df6a9fdb762f6f9fe19d2f92d7086334e42a80e8c699d9"
  },
  "inline_regulamin_00.css": {
   "v": 1,
@@ -1032,8 +1032,8 @@
   "sha256": "c99e898f0f18c70e21acc7a5821f89516d6cbbe5f2fff6257cdb5ab91997d7a0"
  },
  "lab_pin_result.js": {
-  "v": 21,
-  "sha256": "21f1cc791e958cd8644712f7d9e00070c0f47f00503533ad4522a79457d1184e"
+  "v": 22,
+  "sha256": "b364b19d3ccf14047b948f4de78db91fdbba3b9f727aef36ff8b9f5097ff4007"
  },
  "lab_unit_converter.js": {
   "v": 11,
@@ -1612,16 +1612,16 @@
   "sha256": "b0e200f45ae28d4bf016b2e8a1d3de3a58b3d0f6da5b6beea6c88297c0b6af33"
  },
  "vilda_home_encounter.js": {
-  "v": 30,
-  "sha256": "97dfcedc49bd52c9ba28fe86cfc8cdcf6c9c243031d27f1ceee5635ee9d98aec"
+  "v": 31,
+  "sha256": "50ec002c3909eb38902769679d8d7a6a55f08b48e0a0b509d72a02c607d1213a"
  },
  "vilda_home_gabinet.css": {
   "v": 24,
   "sha256": "0f33ba5e56042eed0df0deb6f0098d580a6bb1ca10358311678027b7ccce64c5"
  },
  "vilda_home_gabinet.js": {
-  "v": 52,
-  "sha256": "c0afd14cb30b4bf27e4458b9ddf88d8edf6fa1fbb76590d9146f03f6dc58ca69"
+  "v": 53,
+  "sha256": "2ec1e8871049269e1cbd06d9fee24393696a1a24a9727d5d960caf85e8076b5a"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,
@@ -1880,8 +1880,8 @@
   "sha256": "5cc7f23b6c4e6f9f25331aeeded8fd5d58d64148bf8d9ab09177d7785963088c"
  },
  "vilda_lab_packages.js": {
-  "v": 19,
-  "sha256": "967f09e4414844469775cb080e32ffc6481c061972b8398e47cf7e658ffb0c07"
+  "v": 20,
+  "sha256": "50f5c2a7b793169ad7c3db0df20a85134bbe2c28d48d236d73d6ece0d5ce5a7a"
  },
  "vilda_lab_profile_preferences.js": {
   "v": 1,
@@ -2248,8 +2248,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 117,
-  "sha256": "791c56e474cecc5e42631e978bd1e7bec5c5a41927d51080faedc9229a10b44b"
+  "v": 118,
+  "sha256": "3964a976541d94028553fc59670c0f70a1ce520fdb745894baa6339697197c35"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,

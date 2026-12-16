@@ -247,9 +247,12 @@ function captureLabVisit(patientId, formCurrent) {
   function isReady() {
     return isCurrent() && (!binding || !!binding.visitContext?.visitId);
   }
-  return Object.freeze({isCurrent: isCurrent, isReady: isReady, save: async function (writer, note) {
+  return Object.freeze({isCurrent: isCurrent, isReady: isReady, save: async function (writer, note, submissionCurrent) {
     var ready = isCurrent(), submittedPane = pane;
-    function current() { return writer === vault && note.patientId === patientId && isCurrent() && pane === submittedPane; }
+    function current() {
+      return writer === vault && note.patientId === patientId && isCurrent() && pane === submittedPane &&
+        (!submissionCurrent || submissionCurrent());
+    }
     if (!ready || !current() || binding && (!await binding.ensureRecorded() || !current()))
       throw new Error('Kontekst wizyty się zmienił. Otwórz formularz ponownie dla wybranego pacjenta.');
     // Pierwszy wynik może właśnie utrwalić szkic wizyty. Po częściowym
@@ -278,16 +281,21 @@ function captureLabVisit(patientId, formCurrent) {
   }});
 }
 if (a.__VILDA_HOME_GABINET_PREVIEW__ === true) a.VildaLabVisitBinding = Object.freeze({capture: captureLabVisit});
+var SINGLE_VISIT_CHANGED = 'Kontekst wizyty się zmienił. Sprawdź pacjenta i wizytę, a następnie wyczyść wartość i wpisz wynik ponownie.';
+function visitChanged(measurement) {
+  return !!measurement && !!homeVisitByPin && a.frameElement?.classList.contains('app-pane') &&
+    !a.frameElement.hidden && !measurement.visit?.isCurrent();
+}
 function V(){g();var t=L(),e=E(),n=S();
   // Wynik musi pochodzić z tej osoby już w chwili wpisywania. Sama zgodność
   // z kartą otwartą w chwili kliknięcia „Przypnij” nie wystarcza.
   var measurement = a.VildaLabConverterRuntime?.captureMeasurement?.(e);
-  if (!measurement) return;
+  if (!measurement || a.frameElement?.hidden || visitChanged(measurement)) { PpRefresh(); return; }
   if(!(!t||!e||!n)){Lh2CaptureAssessment(t),HrCaptureReference(t,e),RrCaptureRange(t),t.sampleDateISO=Lh2SampleDate(t);try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var i=R(),r=j();s=l.createElement("div"),s.id="labPinOverlay",s.style.cssText="position:fixed;left:0;right:0;top:0;bottom:"+r+"px;background:rgba(8,30,35,0.42);z-index:2000020;display:flex;align-items:center;justify-content:center;padding:16px;";var o=l.createElement("div");o.style.cssText="background:#fff;border-radius:14px;max-width:420px;width:100%;max-height:100%;overflow-y:auto;padding:16px;box-sizing:border-box;font-family:inherit;",o.innerHTML='<div style="font-size:1rem;font-weight:600;color:#0f2b33;margin:0 0 12px;">Przypnij wynik \xB7 '+m(n.name)+'</div><div style="background:#EEEDFE;border-left:3px solid #5856D6;border-radius:0 9px 9px 0;padding:9px 12px;margin:0 0 12px;"><div style="font-size:0.92rem;font-weight:600;color:#26215C;">'+m(t.test)+": "+m(t.raw)+" "+m(t.unitFrom)+" = "+m(t.converted)+'</div><div style="font-size:0.74rem;color:#534AB7;margin-top:2px;">kategoria: Badanie'+(i?" \xB7 kotwica: wizyta "+m(z(i)):" \xB7 bez kotwicy wieku (uzupe\u0142nij wiek w danych pacjenta)")+'</div></div><div style="margin:0 0 10px;"><label style="display:block;font-size:0.76rem;color:#5b6672;margin-bottom:4px;" for="labPinDate">Data badania</label><input type="date" id="labPinDate" value="'+t.sampleDateISO+'" style="width:100%;box-sizing:border-box;border:1px solid #cfe3e6;border-radius:9px;padding:8px 10px;font-size:16px;font-family:inherit;color:#0f2b33;background:#fff;" /></div><div style="margin:0 0 14px;"><label style="display:block;font-size:0.76rem;color:#5b6672;margin-bottom:4px;" for="labPinComment">Komentarz (opcjonalnie)</label><input type="text" id="labPinComment" maxlength="300" placeholder="np. kontrola po zmianie dawki" style="width:100%;box-sizing:border-box;border:1px solid #cfe3e6;border-radius:9px;padding:8px 10px;font-size:16px;font-family:inherit;color:#0f2b33;background:#fff;" /></div><p id="labPinErr" style="display:none;color:#C2271D;font-size:0.78rem;margin:0 0 10px;"></p><div style="display:flex;justify-content:flex-end;gap:8px;"><button type="button" id="labPinCancel" style="background:#fff;border:1px solid #d7e9ec;color:#5b6672;border-radius:9px;padding:8px 14px;font-size:0.85rem;cursor:pointer;font-family:inherit;">Anuluj</button><button type="button" id="labPinSave" style="background:#00838d;border:0;color:#fff;border-radius:9px;padding:8px 16px;font-size:0.85rem;font-weight:600;cursor:pointer;font-family:inherit;">Zapisz do karty</button></div>',s.appendChild(o),l.body.appendChild(s),Lh3PinAssessment(t,o),HrPinReference(t,o),RrPinRange(t,o);var OwChoice=OwPinChoice(t,o);PpDialog(t,e,o);
   const opened = s;
   t.isMeasurementCurrent = measurement;
   t.isCurrent = () => s === opened && opened.isConnected && measurement();
-  if (homeVisitByPin) homeVisitByPin.set(t, captureLabVisit(e, t.isCurrent));
+  if (homeVisitByPin) homeVisitByPin.set(t, measurement.visit);
   s.addEventListener("click",function(d){d.target===s&&g()}),u("labPinCancel").addEventListener("click",g),u("labPinSave").addEventListener("click",function(){A(t,e,i,OwChoice)})}}function m(t){return String(t??"").replace(/[&<>"']/g,function(e){return{"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"}[e]})}function h(t){var e=u("labPinErr");e&&(e.textContent=t,e.style.display="block")}function T(t){return new Promise(function(e){var n=Date.now();(function i(){var r=a.VildaVault;if(r&&typeof r.savePatientNote=="function"){e(r);return}if(Date.now()-n>t){e(null);return}setTimeout(i,120)})()})}async function A(t,e,n,OwChoice){
   function stale() { return t.isCurrent && !t.isCurrent(); }
   if (stale()) return;
@@ -296,7 +304,7 @@ function V(){g();var t=L(),e=E(),n=S();
   A.inFlight = (A.inFlight || 0) + 1;
   try{try{a.VildaSession&&typeof a.VildaSession.ensureAuthLoaded=="function"&&a.VildaSession.ensureAuthLoaded()}catch{}var r=await T(5e3);if(stale())return;if(!r){h("Modu\u0142 danych nie za\u0142adowa\u0142 si\u0119 \u2014 od\u015Bwie\u017C stron\u0119.");return}if(typeof r.isUnlocked!="function"||!r.isUnlocked()){h("Zaloguj si\u0119, aby przypi\u0105\u0107 wynik do karty pacjenta.");return}var o=null;try{o=await r.getPatient(e)}catch{o=null}if(stale())return;if(!o){h('Nie znalaz\u0142em pacjenta w bazie \u2014 wczytaj go ponownie z listy \u201EPacjenci".');return}var d=u("labPinDate"),y=u("labPinComment"),w=d&&/^\d{4}-\d{2}-\d{2}$/.test(d.value)?d.value:D(),P=y?String(y.value||"").trim():"",C=t.raw+" "+t.unitFrom+" = "+t.converted,p={patientId:e,title:t.test+": "+t.raw+" "+t.unitFrom,body:"= "+t.converted+(P?`
 `+P:""),category:"wynik-badania",clinicalDateISO:w,labResult:{test:t.test,value:Object.prototype.hasOwnProperty.call(t,"assessment")||Object.prototype.hasOwnProperty.call(t,"hormoneReference")?t.raw:C}};Object.prototype.hasOwnProperty.call(t,"assessment")&&(p.labResult.assessment=a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.normalize==="function"?a.VildaLabSnapshot.normalize(t.assessment):{schemaVersion:1,status:"unavailable",reasonCodes:["snapshot_helper_unavailable"],evaluation:null}),t.testKey&&(p.labResult.testKey=t.testKey),t.valueNum!=null&&(p.labResult.valueNum=t.valueNum),t.unitSym&&(p.labResult.unit=t.unitSym),Object.prototype.hasOwnProperty.call(t,"assessment")&&a.VildaLabSnapshot&&typeof a.VildaLabSnapshot.reconcile==="function"&&(p.labResult=a.VildaLabSnapshot.reconcile(p.labResult,p.labResult,t.sampleDateISO,w)),Object.prototype.hasOwnProperty.call(t,"hormoneReference")&&(p.labResult.hormoneReference=HrReferenceLab(t,w).hormoneReference),Object.prototype.hasOwnProperty.call(t,"range")&&a.VildaLabRangeSnapshot&&(p.labResult.range=a.VildaLabRangeSnapshot.normalize(t.range)),n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}
-  if (visitBinding) await visitBinding.save(r,p);
+  if (visitBinding) await visitBinding.save(r,p,t.isCurrent);
   else await r.savePatientNote(p);
   // Zapis, który już się zakończył u A, nie może zamknąć okna B.
   if (stale()) return;
@@ -511,6 +519,13 @@ function PpRefresh() {
   }).catch(function () { if (gen === PpState.readGen) PpApply(null, form); });
 }
 function PpApply(found, form) {
+  var changed = visitChanged(a.VildaLabConverterRuntime?.captureMeasurement?.(E()));
+  var notice = u("labVisitNotice");
+  if (notice) {
+    notice.hidden = !changed;
+    if (changed && notice.textContent !== SINGLE_VISIT_CHANGED) notice.textContent = SINGLE_VISIT_CHANGED;
+  }
+  if (PpState.dialog) PpDialogSync();
   var current = found && form ? {
     patientId: form.pid, testKey: form.testKey, unit: form.unitSym, raw: form.raw,
     noteId: found.noteId, dateISO: found.dateISO || null, source: found.source
@@ -519,6 +534,7 @@ function PpApply(found, form) {
   if (current) N();
   var btn = u("labPinResultBtn"), sub = u("labPinSub");
   if (btn) {
+    btn.disabled = changed;
     btn.classList.toggle("is-pinned", !!current);
     var label = current ? "✓ Przypięto" : PP_PIN_TEXT;
     if (btn.textContent !== label) btn.textContent = label;
@@ -528,6 +544,7 @@ function PpApply(found, form) {
   if (sub) {
     // LAB-HISTORIA 6.39: krótko, bez nazwy badania i wartości (są w formularzu nad wierszem).
     var line = current ? "Już w karcie" + (current.dateISO ? " · data badania " + PpShort(current.dateISO) : "") : PP_PIN_SUB;
+    if (changed) line = "Wstrzymano przypięcie. Sprawdź dane wizyty.";
     if (sub.textContent !== line) sub.textContent = line;
   }
   var key = current ? [current.patientId, current.testKey, current.unit, current.raw, current.noteId, current.dateISO].join("|") : "";
@@ -622,6 +639,10 @@ function PpDialogSync() {
   if (msg && msg.textContent === PP_BLOCK_TEXT) msg.textContent = "";
   var label = show ? "Zapisz jako osobne badanie" : PP_SAVE_TEXT;
   if (st.save.textContent !== label) st.save.textContent = label;
+  if (visitChanged(st.t.isMeasurementCurrent)) {
+    h(SINGLE_VISIT_CHANGED);
+    blocked = true;
+  } else if (msg?.textContent === SINGLE_VISIT_CHANGED) msg.textContent = "";
   if (st.save.disabled !== blocked) st.save.disabled = blocked;
 }
 /* Wywołanie w zapisie A, tuż przed savePatientNote: świeży odczyt karty. Ten sam wynik z tą samą datą
@@ -649,6 +670,14 @@ async function PpBlocked(r, p) {
   return null;
 }
 function PpStart() {
+  l.addEventListener('vilda:lab-visit-changed', PpSchedule);
+  // Powłoka pozostawia okno przypięcia w ramce także podczas korekty na Starcie.
+  var pane = homeVisitByPin && a.frameElement;
+  if (pane && typeof a.MutationObserver === 'function') {
+    var visibility = new a.MutationObserver(function () { if (!pane.hidden) PpRefresh(); });
+    visibility.observe(pane, {attributes:true, attributeFilter:['hidden']});
+    a.addEventListener('pagehide', function (event) { if (!event.persisted) visibility.disconnect(); });
+  }
   ["labSubstance", "labValue", "labUnit", "labUnitTarget"].forEach(function (id) {
     var field = u(id);
     if (field) { field.addEventListener("input", PpSchedule); field.addEventListener("change", PpSchedule); }
