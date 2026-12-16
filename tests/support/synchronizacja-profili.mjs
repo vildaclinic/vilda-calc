@@ -3,8 +3,8 @@ import { utworzAtrapeWorkera } from './atrapa-workera-sync.mjs';
 
 // Pełna atrapa sprawdza konto, żądanie potwierdzenia wersji oraz skrót
 // zaszyfrowanej kopii przy zapisie. Rozliczenia są poza jej modelem.
-export async function serwerSynchronizacji(context, baseURL) {
-  const serwer = utworzAtrapeWorkera({ originy: [new URL(baseURL).origin], eventsEnabled: true, zegar: Date.now });
+export async function serwerSynchronizacji(context, baseURL, zegar = Date.now) {
+  const serwer = utworzAtrapeWorkera({ originy: [new URL(baseURL).origin], eventsEnabled: true, zegar });
   await podlaczAtrapeDoKontekstu(context, serwer);
   await context.route(`${ADRES_WORKERA}/**/{entitlement,trial}*`, (route) =>
     route.fulfill({ json: { plan: 'free' } }));

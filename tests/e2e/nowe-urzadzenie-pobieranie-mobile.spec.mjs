@@ -1,11 +1,10 @@
 import { expect, test } from '@playwright/test';
 import {
-  atrapaSynchronizacji,
+  atrapaPierwszegoPobrania,
   czekajNaOdtworzenieSesji,
   odrzucZgodeAnalityki,
   zaakceptujRegulamin,
   zalozKonto,
-  zaszyfrowanyBlob,
 } from '../support/atrapa-synchronizacji.mjs';
 
 // P-NOWE-URZADZENIE, etap 2 na telefonie (makieta zaakceptowana 2026-10-13): w powłoce app.html (adres startowy
@@ -21,13 +20,12 @@ test('telefon, powłoka PWA: pobieranie i błąd na całym ekranie, przypomnieni
   await zaakceptujRegulamin(context);
   let zwolnij;
   const wstrzymany = new Promise((r) => { zwolnij = r; });
-  const opcje = { slotNaSerwerze: false, wstrzymajBlob: () => wstrzymany, statusBloba: 503 };
-  await atrapaSynchronizacji(context, opcje);
+  const opcje = { wstrzymajBlob: () => wstrzymany, statusBloba: 503 };
+  const { udostepnijKopie } = await atrapaPierwszegoPobrania(context, test.info().project.use.baseURL, opcje);
   await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded' });
   await zalozKonto(page);
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem('vilda-probe-done-v1'))).toBe('1');
-  opcje.blob = await zaszyfrowanyBlob(page, { pacjenci: 2, notatki: 1 });
-  opcje.slotNaSerwerze = true;
+  await udostepnijKopie(page, { pacjenci: 2, notatki: 1 });
   await page.evaluate(() => sessionStorage.removeItem('vilda-probe-done-v1'));
   await page.reload({ waitUntil: 'domcontentloaded' });
   await czekajNaOdtworzenieSesji(page);
