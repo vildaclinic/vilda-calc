@@ -139,9 +139,18 @@ describe('lista: kolejność i wiersze', () => {
 
   it('wiersz R1: wiek, rodzaj (forma krótka), dawka i dawka na kg z opisDawkiPunktu, pomiar z co najmniej 1 miejscem', () => {
     expect(M.wierszListy(R1[6])).toEqual({ id: 'r1-7', wiek: '9 l. 9 mies.', wiekM: 117, rodzaj: 'Kontynuacja', dawka: '0,8 mg/d',
-      naKg: '0,030 mg/kg/d', pomiar: '129,0 cm · 26,4 kg' });
+      preparat: 'Omnitrope 10 mg', naKg: '0,030 mg/kg/d', pomiar: '129,0 cm · 26,4 kg', wiekKostny: '' });
     expect(M.wierszListy(R1[0]).rodzaj).toBe('Włączenie');
     expect(M.wierszListy(ZAMKNIETY[2]).rodzaj).toBe('Zakończenie');
+  });
+
+  it('preparat pochodzi z danego punktu, także przy jednym leku, zmianie i braku wpisu', () => {
+    const preparaty = lista => lista.map(p => M.wierszListy(p).preparat);
+    expect(preparaty(R1)).toEqual(R1.map(() => 'Omnitrope 10 mg'));
+    expect(preparaty(ZAMKNIETY)).toEqual(['Omnitrope 10 mg', 'Omnitrope 10 mg', 'Genotropin 12 mg']);
+    expect(preparaty([undefined, null, '', '  '].map(drug => ({ ...R1[0], drug })))).toEqual(['—', '—', '—', '—']);
+    expect(M.wierszListy({ ...R1[0], drug: '  Genotropin 5,3 mg  ', boneAge: 7.5 }))
+      .toMatchObject({ preparat: 'Genotropin 5,3 mg', wiekKostny: 'wiek kostny 7,5 l.' });
   });
 
   it('pomiar bez obcinania: 26,45 kg zostaje 26,45; 129 → 129,0; brak → „—”', () => {
@@ -2982,10 +2991,8 @@ describe('krok 3 — unieważnienie punktu z wcześniejszej wizyty (R-02)', () =
   });
 });
 
-// Etap 4c-3 (P-GH-WSKAZNIKI; decyzje właściciela 2026-12-10, 5–6; makieta etapu 4c: S3, S6): dopiski wiersza „Punktów
-// leczenia” — preparat, gdy kurs punktu ma więcej niż jeden preparat (kursy jak we wskaźnikach Karty, VildaGhWskazniki
-// .grupyKursow), i wiek kostny punktu, gdy wpisany. Rysunek komórek i telefon: tests/e2e/home-gabinet-gh-karta-od-razu.spec.mjs.
-describe('etap 4c-3 — dopiski wiersza listy: preparat (kurs z więcej niż jednym preparatem) i wiek kostny', () => {
+// Zachowane API etapu 4c-3. Sama tabela zawsze pobiera preparat z wierszListy, niezależnie od grupowania kursów.
+describe('etap 4c-3 — zgodność funkcji modelu wielePreparatow i dopiskiWiersza', () => {
   const zWskaznikami = () => {
     const { w: x } = okno();
     loadBrowserScript('vilda_gh_wskazniki.js', x);
@@ -2993,7 +3000,7 @@ describe('etap 4c-3 — dopiski wiersza listy: preparat (kurs z więcej niż jed
   };
   const wiele = (Mx, lista) => { const m = Mx.wielePreparatow(lista); return lista.map((p) => m.get(p)); };
 
-  it('jeden preparat w kursie — bez preparatu; zmiana preparatu w kursie — preparat przy każdym punkcie kursu', () => {
+  it('rozpoznaje zmianę preparatu w kursie i respektuje jawny wybór dopisku', () => {
     expect(wiele(M, R1)).toEqual(R1.map(() => false));
     const zmiana = [...R1.slice(0, 5), punkt('r1-x', 'continue', 9, 3, 25.1, 125.9, 0.7, { drug: 'Genotropin 12 mg' })];
     expect(wiele(M, zmiana)).toEqual(zmiana.map(() => true));

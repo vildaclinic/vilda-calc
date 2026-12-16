@@ -1,5 +1,5 @@
 // P-GH-DO-KARTY etap 4a, rata 2 (P-GH-PUNKTY-KARTA) na telefonie, w powłoce app.html z dolnym menu.
-// R7: lista „Punkty leczenia” w dwóch liniach, skrócone etykiety z pełną nazwą dostępną, siatka przycisków na dwie kolumny.
+// R7: lista „Punkty leczenia” z preparatem w trzeciej linii, skrócone etykiety z pełną nazwą dostępną, siatka przycisków na dwie kolumny.
 // R8: okno punktu jako arkusz dolny — od dołu ramki, uchwyt, przewijana treść, stopka na dole arkusza; dolne menu powłoki
 // ukryte na czas arkusza (P-MODALE) i wraca po zamknięciu; bez przewijania w bok; cele dotyku ≥ 44 px; Esc, ✕ i systemowe
 // Wstecz zamykają arkusz bez zapisu. Arkusz sprawdza się też w WebKit (tag @gabinet-webkit, ten sam rozmiar iPhone'a).
@@ -131,25 +131,31 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   expect(actions.tops[0]).toBe(actions.tops[1]);
   expect(actions.lefts[1]).toBeGreaterThan(actions.lefts[0]);
   for (const width of actions.widths) expect(Math.abs(width - (actions.width - actions.gap) / 2)).toBeLessThanOrEqual(1);
-  // Wiersze dwuliniowe: bez nagłówka tabeli i kolumny mg/kg, pomiar w drugiej linii.
+  // Bez nagłówka tabeli i kolumny mg/kg, pomiar w drugiej linii, preparat w trzeciej.
   await expect(block.locator('thead')).toBeHidden();
   await expect(block.locator('tbody tr')).toHaveCount(3);
   const first = block.locator('tbody tr').first();
   await expect(first.locator('.vpt-ghp-c-wiek')).toHaveText('12 l. 3 mies.');
   await expect(first.locator('.vpt-ghp-c-rodzaj')).toHaveText('Kontynuacja');
   await expect(first.locator('.vpt-ghp-c-dawka')).toHaveText('1,1 mg/d');
+  await expect(first.locator('.vpt-ghp-c-wiek')).toHaveCSS('font-weight', '600');
+  await expect(first.locator('.vpt-ghp-c-dawka')).toHaveCSS('font-weight', '600');
+  await expect(block.locator('tbody .vpt-ghp-c-preparat:visible')).toHaveText(['Omnitrope 10 mg', 'Omnitrope 10 mg', 'Omnitrope 10 mg']);
   await expect(first.locator('.vpt-ghp-c-pomiar')).toHaveText('149,0 cm · 38,0 kg');
   // Separator „ · ” między wiekiem, rodzajem i dawką rysuje CSS (::before), nie tekst komórki.
   expect(await first.evaluate(row => ['.vpt-ghp-c-rodzaj', '.vpt-ghp-c-dawka']
     .map(selector => getComputedStyle(row.querySelector(selector), '::before').content))).toEqual(['"\u00a0· "', '"\u00a0· "']);
   await expect(first.locator('.vpt-ghp-c-nakg')).toBeHidden();
   const lines = await first.evaluate(row => {
-    const top = selector => row.querySelector(selector).getBoundingClientRect().top;
-    return { age: top('.vpt-ghp-c-wiek'), kind: top('.vpt-ghp-c-rodzaj'), dose: top('.vpt-ghp-c-dawka'), measure: top('.vpt-ghp-c-pomiar') };
+    const box = key => row.querySelector('.vpt-ghp-c-' + key).getBoundingClientRect();
+    return { age: box('wiek').top, kind: box('rodzaj').top, dose: box('dawka').top, measure: box('pomiar').top, drug: box('preparat').top,
+      ordered: box('wiek').right <= box('rodzaj').left && box('rodzaj').right <= box('dawka').left };
   });
   expect(Math.abs(lines.kind - lines.age)).toBeLessThanOrEqual(2);
   expect(Math.abs(lines.dose - lines.age)).toBeLessThanOrEqual(2);
+  expect(lines.ordered).toBe(true);
   expect(lines.measure).toBeGreaterThan(lines.age + 10);
+  expect(lines.drug).toBeGreaterThan(lines.measure + 10);
   // „Edytuj” (rata 3, R7:53) wygląda jak link; jego pole dotyku 44×44 px daje pseudo-element (RW-15) — sprawdzane w teście raty 3.
   expect(await smallTargets(block, 'button:not(.vpt-ghp-edit)')).toEqual([]);
   expect(await block.locator('.vpt-ghp-edit').first().evaluate(node => [getComputedStyle(node, '::after').width, getComputedStyle(node, '::after').height])).toEqual(['44px', '44px']);
@@ -358,7 +364,8 @@ test('telefon (rata 3): R7 „Edytuj” na końcu drugiej linii z polem dotyku 4
     const hit = dy => { const node = document.elementFromPoint(cx, cy + dy); return !!node && (node === edit || edit.contains(node)); };
     return { underline: getComputedStyle(edit).textDecorationLine, top: Math.round(box.top), measureTop: Math.round(measure.top),
       left: Math.round(box.left), measureRight: Math.round(measure.right), afterW: after.width, afterH: after.height,
-      hits: [hit(-20), hit(20)], rowHeight: Math.round(tr.getBoundingClientRect().height), sep: getComputedStyle(edit.parentElement, '::before').content };
+      hits: [hit(-20), hit(20)], rowHeight: Math.round(tr.getBoundingClientRect().height), sep: getComputedStyle(edit.parentElement, '::before').content,
+      drugHeight: tr.querySelector('.vpt-ghp-c-preparat').getBoundingClientRect().height };
   });
   expect(row.underline).toBe('underline');
   expect(Math.abs(row.top - row.measureTop)).toBeLessThanOrEqual(4);
@@ -366,7 +373,9 @@ test('telefon (rata 3): R7 „Edytuj” na końcu drugiej linii z polem dotyku 4
   expect([row.afterW, row.afterH]).toEqual(['44px', '44px']);
   expect(row.hits, 'pole dotyku 44 px nad i pod tekstem').toEqual([true, true]);
   expect(row.sep).toBe('" · "');
-  expect(row.rowHeight).toBeLessThan(70);
+  expect(row.drugHeight).toBeGreaterThan(0);
+  expect(row.drugHeight).toBeLessThan(24);
+  expect(row.rowHeight - row.drugHeight).toBeLessThan(70);
 
   await block.getByRole('button', { name: 'Dodaj punkt wsteczny' }).click();
   const dialog = frame.locator(DIALOG);

@@ -1,5 +1,5 @@
 // P-GH-WSKAZNIKI, etap 4c-3 na telefonie (decyzja właściciela 2026-12-10, 6; makieta etapu 4c: S6), w powłoce app.html:
-// preparat i wiek kostny punktu w trzeciej linii wiersza „Punktów leczenia” (dopiski pod dawką i pomiarem są ukryte);
+// preparat i wiek kostny punktu w trzeciej linii wiersza „Punktów leczenia” (wiek kostny pod pomiarem ukryty);
 // po zapisie punktu z tej wizyty tabela wskaźników zaznacza wiersz „ta wizyta”. Komputer: home-gabinet-gh-karta-od-razu.spec.mjs.
 // Wszystkie osoby i punkty leczenia są fikcyjne; sejf efemeryczny.
 import { devices } from '@playwright/test';
@@ -37,13 +37,16 @@ test('telefon: preparat i wiek kostny w trzeciej linii wiersza; wiersz „ta wiz
   await showGhBlock(frame, 'Punkty leczenia');
 
   const wiersz = pointId => frame.locator(`${BLOCK} tbody tr[data-gh-point-id="${pointId}"]`);
-  await expect(wiersz('fikc-odt-5').locator('td.vpt-ghp-c-dop')).toBeVisible();
-  await expect(wiersz('fikc-odt-5').locator('td.vpt-ghp-c-dop')).toHaveText(`${G} · wiek kostny 12,0 l.`);
-  await expect(wiersz('fikc-odt-4').locator('td.vpt-ghp-c-dop')).toHaveText(G); // bez wieku kostnego — sam preparat
-  await expect(wiersz('fikc-odt-5').locator('.vpt-ghp-dop').first()).toBeHidden();
+  const preparat = wiersz('fikc-odt-5').locator('.vpt-ghp-c-preparat');
+  await expect(preparat).toBeVisible();
+  await expect(preparat).toContainText(G, { useInnerText: true });
+  await expect(preparat.locator('.vpt-ghp-c-dop:visible')).toHaveText('wiek kostny 12,0 l.');
+  expect(await preparat.locator('.vpt-ghp-c-dop').evaluate(el => getComputedStyle(el, '::before').content)).toContain('·');
+  await expect(wiersz('fikc-odt-4').locator('.vpt-ghp-c-preparat')).toHaveText(G);
+  await expect(wiersz('fikc-odt-3').locator('.vpt-ghp-c-preparat')).toHaveText('Omnitrope 10 mg');
+  await expect(wiersz('fikc-odt-5').locator('.vpt-ghp-c-pomiar .vpt-ghp-dop')).toBeHidden();
   // Trzecia linia pod dwiema pierwszymi, bez przewijania w bok.
-  const [linia2, linia3] = await Promise.all([wiersz('fikc-odt-5').locator('td').first().boundingBox(),
-    wiersz('fikc-odt-5').locator('td.vpt-ghp-c-dop').boundingBox()]);
+  const [linia2, linia3] = await Promise.all([wiersz('fikc-odt-5').locator('.vpt-ghp-c-pomiar').boundingBox(), preparat.boundingBox()]);
   expect(linia3.y).toBeGreaterThan(linia2.y);
   expect(await frame.locator(BLOCK).evaluate(n => n.scrollWidth <= n.clientWidth + 1)).toBe(true);
 

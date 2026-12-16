@@ -24,6 +24,21 @@ const POINTS = [point('fikc-ed-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-ed-
   point('fikc-ed-3', 'continue', 11, 3, 33, 142, 1.0), point('fikc-ed-4', 'continue', 12, 3, 38, 149, 1.1)];
 const editButton = (frame, pointId) => frame.locator(`${BLOCK} tbody tr[data-gh-point-id="${pointId}"] [data-treatment-action="gh-edit"]`);
 
+test('zmiana preparatu w edycji dotyczy tylko wybranego punktu, pozostałe zachowują swój preparat', async ({ page }) => {
+  const { frame, id } = await setup(page, { points: POINTS.slice(0, 3), firstName: 'Edycja-Preparat' });
+  const visitId = await newVisit(frame, id);
+  const drugs = frame.locator(`${BLOCK} tbody .vpt-ghp-c-preparat:visible`);
+  const oldDrug = 'Omnitrope 10 mg', newDrug = 'Genotropin 5,3 mg';
+  await expect(drugs).toHaveText([oldDrug, oldDrug, oldDrug]);
+  const dialog = await openEdit(frame, 'fikc-ed-2');
+  await fill(dialog, { preparat: newDrug, dawka: '0,9' });
+  await dialog.getByRole('button', { name: 'Zapisz zmiany' }).click();
+  await expect(frame.locator(DIALOG)).toHaveCount(0);
+  await expect.poll(async () => (await visitRow(frame, id, visitId))?.points.map(p => p.drug), { timeout: 20_000 })
+    .toEqual([oldDrug, newDrug, oldDrug]);
+  await expect(drugs).toHaveText([oldDrug, newDrug, oldDrug]);
+});
+
 test('nowa wizyta: okno R10 z wartościami punktu; zmiana wieku, wzrostu, masy, rodzaju i programu → T9 raz, punkt w zapisanej wizycie, fokus na „Edytuj” tego punktu, bez stanu 6', async ({ page }) => {
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Edycja-Nowa' });
   const visitId = await newVisit(frame, id);
