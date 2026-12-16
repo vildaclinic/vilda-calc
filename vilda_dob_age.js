@@ -659,7 +659,10 @@
       if (!przyjetaSesja && !/^\d{4}-\d{2}-\d{2}$/.test(zapis.user.measuredAtISO || '')) return null;
       // The save timestamp cannot date a measurement. The caller checks the
       // actual calendar day and the current height and weight before reuse.
-      return {user: zapis.user};
+      // A confirmed card correction can postdate this exact restoration.
+      // Keep only its measurement day, never a visit day or save timestamp.
+      var corrected = przyjetaSesja && w.VildaBaselinePacjenta?.measurementAfterRestore?.(wczytany, zapis);
+      return {user: corrected || zapis.user};
     } catch (_) { return null; }
   }
 

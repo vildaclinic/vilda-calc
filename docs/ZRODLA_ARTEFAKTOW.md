@@ -6073,3 +6073,44 @@ kroków, generowania, kopiowania i pobrania, w tym w kontynuacjach asynchroniczn
 Po `npm run podbij-wersje` odtwórz pakiet poleceniem
 `node tools/build-visit-ui-precache.mjs --write`. Ochronę sprawdzają
 `tests/e2e/epikryza-pacjent.spec.mjs` i `tests/e2e/epikryza-docx.spec.mjs`.
+
+## Historia pojedynczego pomiaru (2026-12-16)
+
+Po warstwie `tools/calendar-note-vault-delta.mjs` odwracalna warstwa
+`tools/measurement-history-vault-delta.mjs` włącza czytelne źródło
+`tools/measurement-history-vault.fragment.txt` do `vilda_vault.js`.
+Weryfikacja `node tools/measurement-history-vault-delta.mjs` porównuje
+SHA-256 obu obrazów i sprawdza odtworzenie bajt po bajcie. Opcja `--write`
+odtwarza warstwę. Po zmianie sejfu uruchom także
+`node tools/update-clinical-workspace-base.mjs --write`
+i `node tools/check_clinical_workspace_boundary.mjs`.
+
+Funkcje `MeasurementTimeline` i `MeasurementSelect` korzystają z tych samych grup
+pomiarów. Identyfikator `uid` dotyczy jednej obserwacji. Jego brak w drugim
+wierszu wyklucza powiązanie ze wskazanym identyfikatorem, nawet gdy zgadzają się
+dzień i wartości. Przy edycji dawnego wiersza bez identyfikatora sejf przypisuje
+go tylko rozpoznanemu wpisowi i jego jednoznacznym kopiom. Do rozpoznania służą
+wiek, wzrost i masa oraz pierwotny dzień pomiaru. Jeśli wiersz nie ma również dnia,
+klucz liczbowy wystarcza jedynie przy jednoznacznym wskazaniu w całej historii.
+Przy korekcie w Karcie użytkownik wpisuje wtedy rzeczywisty dzień pomiaru.
+Kopia z historii spożycia wymaga zgodności identyfikatora. Operacje pomijają
+punkty terapii GH i ich oznaczone kopie.
+
+Karta przekazuje przez `rowRef` stan pomiaru sprzed korekty, dane identyfikujące
+kartę i wizytę, wersję zapisu i skrót jego treści. `MeasurementMutation` sprawdza
+odwołanie pod blokadą pacjenta i przekazuje odczytane rekordy do ponownego
+sprawdzenia w transakcji zapisu. Nie zmienia zasad retencji i historii wersji.
+W `vilda_auth_ui.js` odczyt daty w edytorze i akcje menu są w `hi` i `Xl`.
+Na telefonie pozycja menu uwzględnia dolny pasek powłoki i jej przyciski
+według `er()` i `--vilda-dol-wolny`. Test dotykowy sprawdza widoczną granicę
+paska i rzeczywiste naciśnięcie akcji.
+W `vilda_centile_live_data.js` oraz w Karcie siatki zachowują wejście sprzed
+rozdzielenia pomiarów na osi czasu. Po zmianie Karty lub wersji zasobów uruchom
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
+`vilda_baseline_pacjenta.js` wiąże potwierdzoną korektę pomiaru w pamięci
+z odświeżonym obiektem po odczycie wskazanej wersji. `vilda_dob_age.js`
+w funkcji `pomiarOdtworzonejSesji` sprawdza to potwierdzenie przed użyciem
+starszych danych z odtworzenia panelu. Dotyczy to jedynie wzrostu, masy
+i daty pomiaru. Kontekst wizyty i dane uprawniające do zapisu pozostają
+bez zmian. Źródła obu skryptów są czytelne w repozytorium.

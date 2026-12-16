@@ -56539,6 +56539,38 @@ W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
 1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.
 
 
+### Wybór pojedynczego pomiaru w Historii (2026-12-15)
+
+Karta pacjenta pokazuje osobno ręczne pomiary o różnych identyfikatorach
+lub dniach, nawet jeśli mają identyczne wartości. Zapisany dzień pomiaru
+pochodzi z właściwego wiersza lub z `user.measuredAtISO` dla bieżącego
+pomiaru. Dzień wizyty i czas zapisu mają osobne znaczenie.
+
+Przykład na danych fikcyjnych z 18 i 24 lutego 2026 roku. Obie obserwacje
+mają po 142 cm i 34 kg w wieku 120 miesięcy. Korekta wzrostu pierwszej
+do 143 cm pozostawia 142 cm i 34 kg w drugiej. Usunięcie tylko pierwszej
+pozostawia drugą w historii. Próba wskazania obu za pomocą samych liczb
+kończy się odmową. Podobnie działa ochrona w przypadku zmiany zapisu
+wizyty po otwarciu okna korekty.
+
+Korekta po odtworzeniu formularza może być nowsza niż dane z odtworzenia.
+W ukrytym DocPro po poprawie 172 cm na 172,5 cm data pomiaru pozostaje
+17 czerwca, choć formularz otwarto 10 lipca. Odświeżenie bazy po zapisie
+w Karcie poświadcza pomiar dla tej samej osoby, wizyty, wersji i sesji.
+Ponowna zmiana wzrostu albo masy w formularzu wyłącza użycie daty korekty.
+Data konsultacji pozostaje osobnym polem. Przypadki obejmują
+`tests/unit/visit-dates-reload.test.mjs` i próbę P-ODTWORZ-WIEK-4
+w `tests/e2e/odtworzenie-wiek-pomiaru.spec.mjs`.
+
+Sejf nadal wyznacza punkty do obliczeń przez `_extractSnapshotMeasurements`.
+Odrębne wpisy na osi czasu powstają po obliczeniu tempa, BMI i obserwacji.
+Siatki oraz analiza w Karcie korzystają z wcześniejszego zestawu punktów
+(`clinicalMeasurements`). Zmiana dotyczy wyboru wpisu do poprawy albo
+usunięcia. Wzory, normy, jednostki i zasady obliczeń pozostają bez zmian.
+Próby opisują `tests/unit/historia-pojedynczego-pomiaru.test.mjs`
+i `tests/e2e/karta-pojedynczy-pomiar.spec.mjs`.
+
+
 ### Zamknięcie okna Startu nie cofa nowszych wpisów powłoki (2026-12-04)
 
 Okno otwarte na Starcie w karcie Gabinetu (edytor albo okno dialogowe, np.

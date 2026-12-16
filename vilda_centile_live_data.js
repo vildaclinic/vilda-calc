@@ -458,7 +458,7 @@
           ? w.VildaVault.listPatientTimelineEvents(scope.patientId) : [];
       }).then(function (events) {
         return isCurrent(scope) && Array.isArray(events)
-          ? events.filter(function (event) { return event && event.type === 'measurement'; }) : null;
+          ? (events.clinicalMeasurements || events).filter(function (event) { return event && event.type === 'measurement'; }) : null;
       }).catch(function () { return null; }).then(function (events) {
         if (events === null && timelineRequest === request) timelineRequest = null;
         return events;
