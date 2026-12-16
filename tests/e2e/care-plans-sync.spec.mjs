@@ -132,7 +132,10 @@ test('care plans sync: an updated phone repairs old note-only data at the alread
     expect(cloud.requests.filter(request => request.method === 'GET' && request.endpoint === 'blob')).toHaveLength(beforeGETs + 1);
     await noHorizontalOverflow(phone);
     await phone.reload({ waitUntil: 'load' });
-    await phone.waitForFunction(() => window.VildaVault?.isUnlocked() && !document.documentElement.classList.contains('vilda-auth-locked'));
+    // Importing the session key unlocks the vault before the restore finishes.
+    // Wait for the final session generation before reading the encrypted plan.
+    await phone.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
+      && !document.documentElement.classList.contains('vilda-auth-locked'));
     expect(await readPlan(phone, plan.id)).toEqual(source);
     const reopened = await openCarePlans(phone);
     await expect(reopened.locator(`[data-plan-id="${plan.id}"]`)).toBeVisible();

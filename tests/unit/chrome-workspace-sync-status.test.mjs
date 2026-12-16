@@ -217,7 +217,7 @@ it('the native status does not promise durable storage for a session-only accoun
   const title=indicator.slice(indicator.indexOf('function getSavedVisitPresentation('),indicator.indexOf('function c(e){',indicator.indexOf('function H(state){')));
   const scope={mode:'edit',visitId:'fictional-visit',snapshotId:'fictional-snapshot'};
   const vault={isCloudOnlyMode:()=>false,isEphemeralMode:()=>false};
-  const ctx=vm.createContext({i:{SAVED:'saved'},statusPatientId:()=>'fictional-patient',l:null,
+  const ctx=vm.createContext({s:'saved',i:{SAVED:'saved',SAVING:'saving'},statusPatientId:()=>'fictional-patient',l:null,
     n:{VildaVault:vault,VildaHomeEncounter:{state:()=>scope}}});
   vm.runInContext(title,ctx);
   expect(ctx.H('saved')).toContain('zapisane na urządzeniu');

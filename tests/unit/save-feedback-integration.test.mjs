@@ -206,7 +206,7 @@ describe('main save feeds the approved overlay without changing its public retur
 
   it('the native receipt for an open visit accepts optional anthropometry and retains identity validation', async () => {
     const env = environment(), id = 'fictional-first', visit = {patientId: id, visitId: 'fictional-visit'};
-    const source = {patientId:id,snapshotId:'initial',rev:0,updatedAtISO:'2026-10-24T11:00:00.000Z',contentDigest:'b'.repeat(64)};
+    const source = {patientId:id,snapshotId:'initial',rev:0,profileRevisionId:'prf-test',updatedAtISO:'2026-10-24T11:00:00.000Z',contentDigest:'b'.repeat(64)};
     env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
     env.win.VildaHomeGabinet = {isAvailable: () => true};
     env.win.VildaHomeEncounter = {
@@ -230,7 +230,7 @@ describe('main save feeds the approved overlay without changing its public retur
     expect(await receipt()).toMatchObject({saved: true, patientId: id});
     expect(env.saveOperation).toHaveBeenCalledTimes(1);
     expect(env.saveOperation.mock.calls[0][1]).toMatchObject({
-      firstVisit: {...visit,isCurrent:expect.any(Function)}, zrodloWizyty: {contentDigest:source.contentDigest},
+      firstVisit: {...visit,isCurrent:expect.any(Function)}, zrodloWizyty: {contentDigest:source.contentDigest,profileRevisionId:source.profileRevisionId},
     });
   });
 

@@ -78,6 +78,71 @@ describe('Daty wizyty i pomiaru po odtworzeniu formularza', () => {
     expect(date()).toBeNull();
   });
 
+  async function correctMeasurement(changes, info = {}) {
+    const f = form(), {win, restored} = f;
+    win.lastLoadedData = structuredClone(restored);
+    const payload = {visit:{...visit}, user:{...restored.user, ...changes}, timestampISO:'2026-11-16T13:00:00Z'};
+    let session = {};
+    Object.assign(win.VildaVault, {
+      captureSyncOperationSession: () => session,
+      assertSyncOperationSession: token => { if (token !== session) throw new Error('Zmieniona sesja'); },
+      getPatient: async () => ({snapshots:[{snapshotId:'s2', payload}]}),
+    });
+    loadBrowserScript('vilda_baseline_pacjenta.js', win);
+    await win.VildaBaselinePacjenta.refreshFromHead(patientId, {
+      snapshotId:'s2', isUpdate:true, relay:true, pola:['height'], ...info,
+    });
+    return {...f, relogin:() => { session = {}; }};
+  }
+
+  it('nowsza korekta w Karcie ma pierwszeństwo tylko dla odświeżonego pomiaru w tej samej sesji', async () => {
+    const {fields, restored, api, date, relogin} = await correctMeasurement({height:159, measuredAtISO:'2026-06-18'});
+    expect(fields.height.value).toBe('159');
+    expect(date()).toBe('2026-06-18');
+    expect(api.capture(null, {patientId, readOnly:true})).toEqual(visit);
+    expect(restored.user).toEqual({weight:47, height:158, measuredAtISO});
+    fields.height.value = '158';
+    expect(date()).toBeNull();
+    fields.height.value = '159';
+    relogin();
+    expect(date()).toBeNull();
+  });
+
+  it('po zmianie samego dnia nie bierze daty konsultacji ani daty zapisu', async () => {
+    const corrected = await correctMeasurement({measuredAtISO:'2026-06-21'}, {pola:[]});
+    expect(corrected.date()).toBe('2026-06-21');
+    const unknown = await correctMeasurement({measuredAtISO:undefined}, {pola:[]});
+    expect(unknown.date()).toBeNull();
+  });
+
+  it('zmiana sesji przed końcem odczytu korekty zachowuje bazę nowej sesji', async () => {
+    const {win, restored} = form();
+    const previous = win.lastLoadedData;
+    let active = true;
+    Object.assign(win.VildaVault, {
+      captureSyncOperationSession: () => ({}),
+      assertSyncOperationSession: () => { if (!active) throw new Error('Zmieniona sesja'); },
+      getPatient: async () => {
+        active = false;
+        return {snapshots:[{snapshotId:'s2', payload:restored}]};
+      },
+    });
+    loadBrowserScript('vilda_baseline_pacjenta.js', win);
+    await expect(win.VildaBaselinePacjenta.refreshFromHead(patientId, {snapshotId:'s2', isUpdate:true})).resolves.toBe(false);
+    expect(win.lastLoadedData).toBe(previous);
+  });
+
+  it('starsza wersja, podmiana obiektu lub ponowne odtworzenie nie przejmują daty korekty', async () => {
+    const stale = await correctMeasurement({height:159}, {snapshotId:'s1'});
+    expect(stale.date()).toBeNull();
+    const copied = await correctMeasurement({height:159});
+    copied.win.lastLoadedData = structuredClone(copied.win.lastLoadedData);
+    expect(copied.date()).toBeNull();
+    const changed = await correctMeasurement({height:159});
+    changed.restored.user.measuredAtISO = '2026-06-19';
+    expect(changed.date()).toBeNull();
+  });
+
   it('samodzielny kalkulator nadal korzysta z rekordu wczytanego lokalnie', () => {
     const { win, fields, date } = form();
     win.frameElement = null;

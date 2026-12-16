@@ -81,5 +81,15 @@ test('Klirens po zapisie korekty z menu zachowuje datę przyjętego pomiaru tak�
   }]);
   await page.reload({ waitUntil: 'load' });
   const reloaded = await restored(page, title, after.a[0].payload);
+  const binding = await reloaded.evaluate(async () => {
+    const intents = window.VildaUiIntents;
+    const ticket = await intents.open('open-encounter', intents.peek('open-encounter'), () => true);
+    const marker = window.VildaPersistence.readMainSession()._vildaVisitDraft;
+    if (!ticket?.current() || !marker || !ticket.value.draftId) return null;
+    const { visitId, revision, draftId } = ticket.value;
+    return { visitId, revision, matches: marker.base === draftId || marker.copy === draftId };
+  });
+  expect(binding).toEqual({ visitId: after.a[0].visitId, revision: after.a[0].rev, matches:true });
+  expect(after.a[0].payload).not.toHaveProperty('_vildaVisitDraft');
   expect(await records(reloaded, ids)).toEqual(after);
 });

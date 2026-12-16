@@ -5,7 +5,7 @@ import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 const base = '9db5e4371c51402389e4cd5f555f07dbd2310664499764cfefcc84e6ba007c2a';
-const integrated = '471104f43bc4936bd9875d3b4c584e9c1ec2d299641900b057091e55843d06c1';
+const integrated = '93f63953731ef681cc9111a025bb6f09d552bad4f4be6b4c896b7e0a84a6ae7f';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fragment = '\n' + readFileSync(new URL('./measurement-history-vault.fragment.txt', import.meta.url), 'utf8') + '\n';
 

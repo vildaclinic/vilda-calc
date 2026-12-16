@@ -1071,7 +1071,7 @@ function Sm_presentation(){
 }
 function Sm_isMenuSaving(win,patientId){
   if(!win)return !!Sm_saving;
-  return !!(Sm_saving&&Sm_visit?.source.win===win&&Sm_saving.ticket.patientId===patientId&&
+  return !!(Sm_saving&&Sm_saving.owner?.source.win===win&&Sm_saving.ticket.patientId===patientId&&
     Sm_receiptCurrent(Sm_saving.ticket));
 }
 // Start may load Lab speculatively. Its initialization cannot represent an
@@ -1130,9 +1130,8 @@ function Sm_documentCurrent(source){
     source.entry.frame===source.frame&&source.frame.isConnected&&source.entry.navigationGeneration===source.generation&&
     source.frame.contentWindow===source.win&&source.frame.contentDocument===source.doc&&!Gp5_obcy(source.win);
 }
-function Sm_visitOwnerCurrent(ticket){
+function Sm_visitOwnerCurrent(ticket,v){
   try{
-    const v=Sm_visit;
     if(!ticket||v?.ticket!==ticket||!Sn_hasHomeNavigation()||
       ticket.patientId!==Ss_patientId()||v.sequence!==Sp_loadSequence()||v.context!==Sc_token())return false;
     const {source,home}=v,entry=l.start;
@@ -1147,14 +1146,14 @@ function Sm_visitOwnerCurrent(ticket){
 function Sm_receiptCurrent(ticket){
   try{
     const request=Sm_saving;
-    return !!(request&&request.ticket===ticket&&Sm_visitOwnerCurrent(ticket)&&
+    return !!(request&&request.ticket===ticket&&Sm_visitOwnerCurrent(ticket,request.owner)&&
       request.pane.frame.contentDocument===request.pane.doc&&request.accountCurrent());
   }catch{return false}
 }
 function Sm_visitCurrent(ticket){
   try{
     const active=Gp_w(c);
-    return !!(Sm_onTool()&&Sm_visitOwnerCurrent(ticket)&&!Gp5_obcy(active)&&
+    return !!(Sm_onTool()&&Sm_visitOwnerCurrent(ticket,Sm_visit)&&!Gp5_obcy(active)&&
       l[c]?.loaded&&Sw_source(active)&&Sn_patientSourceAccount(active,c,Sm_visit.host)()&&
       (!Sm_saving||Sm_saving.ticket===ticket&&Sw_current(Sm_saving.pane,active)&&Sm_saving.accountCurrent()));
   }catch{return false}
@@ -1199,7 +1198,9 @@ async function Sm_saveFromMenu(button){
   if(!ticket)return;
   const pane=Sw_capture(active);
   if(!pane)return;
-  const request={ticket,pane,accountCurrent:Sn_patientSourceAccount(active,c,Sm_visit.host)};
+  // Leaving DocPro/Start revokes the parked menu action. Keep its original
+  // document and account only for this in-flight receipt, never another write.
+  const request={ticket,pane,owner:Sm_visit,accountCurrent:Sn_patientSourceAccount(active,c,Sm_visit.host)};
   Sm_saving=request;
   let ok=false;
   try{
@@ -1209,7 +1210,7 @@ async function Sm_saveFromMenu(button){
   finally{
     const current=Sm_visitCurrent(ticket),confirmed=ok&&Sm_receiptCurrent(ticket);
     Sm_saving=null;
-    if(confirmed){Sm_visit.confirmed=true;Sp_sourceStatus(Sm_visit.source.doc)}
+    if(confirmed&&Sm_visit===request.owner){Sm_visit.confirmed=true;Sp_sourceStatus(Sm_visit.source.doc)}
     else if(current)Dpd_tip(button,"Nie udało się potwierdzić zapisu. Sprawdź otwartą wizytę.");
     st();ut();
   }
@@ -1263,6 +1264,8 @@ function Sm_captureLabReturn(win,patientId){
     account.userId!==doctor?.userId||account.userId!==operator?.userId)return null;
   const doc=home.document,token=Sc_token(),visit=encounter.state(patientId);
   if(!visit||visit.busy||visit.requiresLatest)return null;
+  const sameVersion=visit.mode!=="browse"&&encounter.captureLabVersion?.(patientId,visit.visitId);
+  if(visit.mode!=="browse"&&!sameVersion)return null;
   return function(){
     try{
       const current=Sw_source(win);
@@ -1271,11 +1274,14 @@ function Sm_captureLabReturn(win,patientId){
         l.start!==entry||!entry.loaded||entry.stale||Gp_w("start")!==home||
         doc!==home.document||home.VildaHomeEncounter!==encounter||Gp5_obcy(home)||Gp5_obcy(win)||
         !Sp_sameAccount(a,account)||!Sp_sameAccount(home,doctor)||!Sp_sameAccount(win,operator)||
-        token!==Sc_token()||Ss_patientId()!==patientId)return false;
+        token!==Sc_token()||Ss_patientId()!==patientId||sameVersion&&!sameVersion())return false;
       const next=encounter.state(patientId);
+      // Pierwszy zapis z drugiej zakładki Lab utrwala ten sam szkic.
+      // Funkcja sameVersion sprawdza jego potwierdzenie w Starcie.
+      const first=visit.mode==="new"&&!visit.snapshotId&&next.snapshotId&&next.revision===0;
       return !next.busy&&!next.requiresLatest&&next.visitId===visit.visitId&&
         next.mode===visit.mode&&next.date===visit.date&&next.openedAtISO===visit.openedAtISO&&
-        next.snapshotId===visit.snapshotId&&next.revision===visit.revision;
+        (first||next.snapshotId===visit.snapshotId&&next.revision===visit.revision);
     }catch{return false}
   };
 }
@@ -1455,6 +1461,13 @@ function Sm_bind(entry){
   }
   doc.addEventListener("input",refreshMeasurement,true);
   doc.addEventListener("change",refreshMeasurement,true);
+  // Zapis z menu aktualizuje wizytę w ukrytym Starcie. Lab sprawdza wtedy
+  // własne powiązania, bez przekazywania danych pacjenta między formularzami.
+  doc.addEventListener("vilda:home-encounter-changed",function(){
+    if(c==="lab"&&entry===l.start&&entry.frame.contentDocument===doc){
+      l.lab?.frame.contentDocument?.dispatchEvent(new a.CustomEvent("vilda:lab-visit-changed"));
+    }
+  });
   // Calendar and other independent editors are mounted under body. The
   // shortcut and pointer both recheck the modal before every operation.
   if(doc.body&&typeof a.MutationObserver==="function"){

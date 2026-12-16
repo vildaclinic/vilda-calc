@@ -1,10 +1,11 @@
+import {applyFirstVisitDelta, restoreFirstVisitBaseline} from './visit-first-owner-delta.mjs';
 import {createHash} from 'node:crypto';
 import {readFileSync, writeFileSync} from 'node:fs';
 import {resolve} from 'node:path';
 import {fileURLToPath} from 'node:url';
 
-const base = '471104f43bc4936bd9875d3b4c584e9c1ec2d299641900b057091e55843d06c1';
-const integrated = '0916d4fa8cb22f6be5a7373f7f635f1b09ebbfd4ef31f39ce686c7a5b220756d';
+const base = '93f63953731ef681cc9111a025bb6f09d552bad4f4be6b4c896b7e0a84a6ae7f';
+const integrated = 'e5b441fbaa2f55fb83c0550ef25a99859a9bfa9ada5abedc3d01b45bd67cb876';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fragment = readFileSync(new URL('./visit-correction-vault.fragment.txt', import.meta.url), 'utf8');
 const beforeEdit = 'async function Bvisit_inplace(payload, record, patientId) {';
@@ -122,9 +123,10 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreVisitCorrectionBaseline(source) {
+  source = restoreFirstVisitBaseline(source);
   return hash(source) === integrated ? transform(source, true) : source;
 }
-export function applyVisitCorrectionDelta(source) { return transform(source, false); }
+export function applyVisitCorrectionDelta(source) { return applyFirstVisitDelta(transform(source, false)); }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const vault = new URL('../vilda_vault.js', import.meta.url);

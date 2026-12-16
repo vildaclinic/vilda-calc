@@ -317,65 +317,17 @@ function mirrorPresentOnce(callback){
       const account = JSON.parse(storage.getItem('vilda-vault-session-v2'))?.userId || null;
       const userId = window.VildaSession?.getCurrentUser()?.userId || null;
       if (account !== userId || (pid && !userId) || (userId && !window.VildaSession.isLoggedIn())) return null;
-      const main = window.VildaPersistence.readMainSession();
+      const main = window.VildaPersistence.readMainSession({strict: true});
       const visit = main?.visit;
-      if ((visit?.patientId || main?.patientId || null) !== pid) return null;
+      if ((visit?.patientId || main?.patientId || null) !== pid || (main?.patientId && main.patientId !== pid)) return null;
       const owner = JSON.stringify([userId, pid, visit?.visitId || null]);
       const token = window.parent.VildaShell?.getPatientContextToken?.();
       const source = main?.user || (!pid && !userId && window.VildaPersistence.readShared({ensurePersist: false})) || {};
       const user = steroids
-        ? { weight: source.weight, height: source.height }
-        : { age: source.age, sex: source.sex, tannerStage: source.tannerStage };
+        ? { weight: String(source.weight ?? ''), height: String(source.height ?? '') }
+        : homaSource(source);
       return { owner, token, user, restorable: !!visit?.visitId };
     } catch { return null; }
-  }
-
-  function observe(apply) {
-    let current, vault;
-    function refresh(force = false) {
-      const next = readContext();
-      const changed = current?.owner !== next?.owner || current?.token !== next?.token;
-      const first = current === undefined;
-      const previous = current;
-      if (first || changed) current = next;
-      if (first || changed || force) {
-        apply(next, previous, first || changed);
-        if (current && next) current.user = next.user;
-      }
-      const active = window.VildaVault;
-      if (active && vault !== active && active.onLock) {
-        vault = active;
-        active.onLock(clear);
-      }
-      return current;
-    }
-    function clear() {
-      const previous = current;
-      current = null;
-      apply(null, previous, true);
-    }
-    const sync = () => refresh(true);
-    document.addEventListener('vilda:patient-context-changed', sync);
-    document.addEventListener('vilda:auth-loaded', sync);
-    document.addEventListener('vilda:auth-boot-settled', sync);
-    document.addEventListener('vilda:session-changed', () => refresh());
-    window.addEventListener('vilda:user-state-cleared', clear);
-    window.addEventListener('pageshow', event => { if (event.persisted) sync(); });
-    window.addEventListener('storage', event => {
-      if (!event.key || ['vildaCurrentPatientId', 'vildaMainSessionV1', 'vilda-vault-session-v2'].includes(event.key)) sync();
-    });
-    // The selected owner can change synchronously before storage events arrive.
-    const form = document.querySelector(steroids ? '#calcForm' : '.homa-card');
-    for (const event of ['input', 'change', 'submit']) {
-      form?.addEventListener(event, () => refresh(), true);
-    }
-    refresh();
-    return refresh;
-  }
-
-  if (steroids) {
-    window.__vildaBindSteroidPatient = observe;
-    return;
   }
 
   // P-POKWITANIE-KONSUMENCI: only a qualified G/Th observation determines
@@ -389,34 +341,161 @@ function mirrorPresentOnce(callback){
       const assessment = current?.assessmentContext;
       if (assessment && assessment.status !== 'absent') {
         const axis = current.growth;
-        return axis?.usableForGrowth === true && (axis.kind === 'G' || axis.kind === 'Th') && stages[axis.stage] || '';
+        return axis?.usableForGrowth === true && (axis.kind === 'G' || axis.kind === 'Th') ? axis : null;
       }
-    } catch { /* Continue with the existing legacy fallback. */ }
+    } catch { /* The assessment carrier can still be starting. */ }
+    if (Object.hasOwn(user, 'pubertyAssessment')) return null;
     const stage = String(user.tannerStage ?? '').trim();
-    return stage && stages[stage] || '';
+    return Object.hasOwn(stages, stage) ? { kind: 'Tanner', stage } : null;
   }
-  function fill(context, previous, changed) {
-    if (changed || (context && (context.user.sex !== previous?.user.sex ||
-        String(context.user.age) !== String(previous?.user.age)))) window.resetHoma();
-    if (!context) return;
-    const user = context.user;
+  function homaSource(user) {
     const age = parseInt(user.age, 10);
-    if (!(age >= 1 && age <= 18)) return;
-    const toggle = document.getElementById('groupToggle');
-    const stage = document.getElementById('stage');
-    const sex = document.getElementById('sex');
-    const years = document.getElementById('age');
-    const assessment = Bhoma_etap(user);
-    if (!toggle.checked) {
-      toggle.checked = true;
-      document.getElementById('childFields').style.maxHeight = '400px';
-    }
-    years.value = String(age);
-    if (sexValues[user.sex]) sex.value = sexValues[user.sex];
-    if (assessment && !stage.value) stage.value = assessment;
-    window.computeHoma(true);
+    const child = age >= 1 && age <= 18;
+    // Keep the source stage too. G2 and G4 map to the same option, but
+    // either may warrant checking an independent local selection.
+    const assessment = child ? Bhoma_etap(user) : null;
+    const stageCode = assessment ? (assessment.kind === 'Tanner' ? 'Tanner ' : assessment.kind) + assessment.stage : '';
+    // Losing the age of a child must not switch the retained lab inputs to
+    // adult interpretation. Without an age keep the existing group selection.
+    const groupToggle = child ? true : age > 18 ? false : null;
+    return { groupToggle, age: child ? String(age) : '', sex: child && sexValues[user.sex] || '',
+      stage: stages[assessment?.stage] || '', stageCode };
   }
-  const refresh = observe(fill);
-  window.__vildaHomaRehydrate = () => refresh(true);
+
+  const byId = id => document.getElementById(id);
+  const fields = steroids ? ['weight', 'height'] : ['groupToggle', 'age', 'sex', 'stage'];
+  const review = byId('calculationReview');
+  function describe(values) {
+    if (steroids) return [values.weight ? values.weight + ' kg' : 'brak masy',
+      values.height ? values.height + ' cm' : 'brak wzrostu'].join(', ');
+    if (values.groupToggle === null) return 'brak wieku z zakresu kalkulatora';
+    if (!values.groupToggle) return 'tryb dla dorosłych';
+    const option = id => Array.from(byId(id).options).find(o => o.value && o.value === values[id])?.textContent;
+    const stage = option('stage');
+    const years = values.age === '1' ? 'rok' : ['2', '3', '4'].includes(values.age) ? 'lata' : 'lat';
+    return [option('sex') || 'Dziecko bez wybranej płci', values.age ? values.age + ' ' + years : 'brak wieku',
+      stage ? stage.toLowerCase() + (values.stageCode ? ' (' + values.stageCode + ')' : '') : 'brak etapu dojrzewania'].join(', ');
+  }
+
+  // The owner token identifies a selection, not a particular set of inputs.
+  // Keep the same object for delayed saves, replacing it only on owner change.
+  function observe({reset, restore, compute, save}) {
+    const form = document.querySelector(steroids ? '#calcForm' : '.homa-card');
+    let current, vault, initialized = false, pendingReviewSave = false;
+
+    function resetReview() {
+      pendingReviewSave = false;
+      if (current) {
+        current.manual.clear();
+        current.review = false;
+      }
+      hideReview();
+    }
+    function hideReview() {
+      review.hidden = true;
+      byId('calculationSource').textContent = '';
+      byId('calculationLocal').textContent = '';
+    }
+    function describeLocal() {
+      const local = {};
+      for (const id of fields) local[id] = id === 'groupToggle' ? byId(id).checked : byId(id).value;
+      byId('calculationLocal').textContent = 'W kalkulatorze — ' + describe(local) + '.';
+    }
+    function present() {
+      for (const id of fields) {
+        if (current.manual.has(id) || current.user[id] === null) continue;
+        if (id === 'groupToggle') byId(id).checked = current.user[id];
+        else byId(id).value = current.user[id];
+      }
+      if (!steroids) byId('childFields').style.maxHeight = byId('groupToggle').checked ? '400px' : '0';
+      if (current.review) {
+        byId('calculationSource').textContent = 'Dane z wizyty — ' + describe(current.user) + '.';
+        describeLocal();
+        review.hidden = false;
+      } else hideReview();
+      compute();
+    }
+    function clear() {
+      resetReview();
+      const previous = current;
+      current = null;
+      reset(previous);
+    }
+    function refresh() {
+      const next = readContext();
+      if (current === undefined || current?.owner !== next?.owner || current?.token !== next?.token) {
+        clear();
+        if (next) {
+          current = {...next, manual: new Set(), review: false};
+          if (!initialized) restore?.(current);
+          initialized = true;
+          present();
+        }
+      } else if (next && Object.keys(next.user).some(key => current.user[key] !== next.user[key])) {
+        current.user = next.user;
+        if (current.manual.size) {
+          current.review = true;
+          pendingReviewSave = !!save;
+        }
+        present();
+      }
+      // A second correction can restore the original measurements. Even
+      // then a reload must not dismiss a review already shown to the user.
+      // Never let a hidden pane write its draft.
+      if (pendingReviewSave && !window.frameElement?.hidden) {
+        pendingReviewSave = false;
+        save(current);
+      }
+      const active = window.VildaVault;
+      if (active && vault !== active && active.onLock) {
+        vault = active;
+        active.onLock(clear);
+      }
+      return current;
+    }
+    function confirm(useVisit) {
+      // Do not confirm a correction that arrived after the comparison was shown.
+      const shown = current?.user;
+      if (!refresh()?.review || shown !== current.user || window.frameElement?.hidden) return;
+      if (useVisit) current.manual.clear();
+      current.review = false;
+      present();
+      save?.(current);
+    }
+    byId('useVisitData').addEventListener('click', () => confirm(true));
+    byId('confirmLocalData').addEventListener('click', () => confirm(false));
+    byId('resetBtn')?.addEventListener('click', resetReview);
+    for (const type of ['vilda:patient-context-changed', 'vilda:auth-loaded', 'vilda:auth-boot-settled',
+      'vilda:session-changed', 'vilda:patient-loaded', 'vilda:main-session-restored']) document.addEventListener(type, refresh);
+    window.addEventListener('vilda:user-state-cleared', clear);
+    window.addEventListener('pageshow', refresh);
+    window.addEventListener('focus', refresh);
+    window.addEventListener('storage', event => {
+      if (!event.key || ['vildaCurrentPatientId', 'vildaMainSessionV1', 'vilda-vault-session-v2'].includes(event.key)) refresh();
+    });
+    // The shell also reuses panes with an in-memory session (no storage event).
+    const pane = window.frameElement;
+    if (pane && window.MutationObserver) {
+      const visibility = new window.MutationObserver(() => { if (!pane.hidden) refresh(); });
+      visibility.observe(pane, {attributeFilter: ['hidden']});
+      window.addEventListener('pagehide', event => { if (!event.persisted) visibility.disconnect(); });
+    }
+    for (const event of ['input', 'change']) {
+      form.addEventListener(event, e => {
+        if (fields.includes(e.target.id)) current?.manual.add(e.target.id);
+        if (refresh()?.review) describeLocal();
+      }, true);
+    }
+    form.addEventListener('submit', refresh, true);
+    refresh();
+    return {refresh, resetReview};
+  }
+
+  if (steroids) {
+    window.__vildaBindSteroidPatient = observe;
+    return;
+  }
+  const homa = observe({reset: window.resetHoma, compute: () => window.computeHoma(true)});
+  window.__vildaHomaRehydrate = homa.refresh;
 })()
 ,(function(){"use strict";var s="vilda-online-sync-at-v1",A=6e4,a=2e3,S=null;function i(){try{return parseInt(window.localStorage.getItem(s)||"0",10)||0}catch{return 0}}function h(){try{window.localStorage.setItem(s,String(Date.now()))}catch{}}function u(){try{var d=window.VildaSyncIntegration,l=window.VildaVault;return!!(navigator.onLine&&d&&typeof d.pullNow=="function"&&(typeof d.isSyncEnabled!="function"||d.isSyncEnabled())&&l&&typeof l.isUnlocked=="function"&&l.isUnlocked())}catch{return!1}}function w(){if(u()){var d=Math.floor(Math.random()*500);setTimeout(function(){try{if(!u()||Date.now()-i()<A)return;h();var l=window.VildaSyncIntegration;Promise.resolve(l.pullNow()).then(function(){try{var E=window.VildaSync;if(E&&typeof E.syncPush=="function")return E.syncPush()}catch{}}).catch(function(){})}catch{}},d)}}try{window.addEventListener("online",function(){if(S)try{clearTimeout(S)}catch{}S=setTimeout(function(){S=null,w()},a)})}catch{}})();

@@ -58,6 +58,46 @@ async function save(d, changes, patientId = d.patientId) {
 }
 
 describe('immutable patient profiles through the real encrypted vault', () => {
+  it.each(['unchanged','changed','conflict','race'])('validates the profile at first visit commit (%s)', async mode => {
+    const a = await device({paired:true});
+    const {vault, patientId} = a;
+    const source = await vault.getLatestSnapshot(patientId);
+    const initial = await profile(a);
+    const visit = {version:1, visitId:globalThis.crypto.randomUUID(), patientId,
+      createdAtISO:'2026-11-04T10:00:00.000Z', clinicalDateISO:'2026-11-04', origin:'explicit'};
+    const draft = {...clone(PATIENT), visit};
+    const options = {patientId, dedup:false, baselinePayload:source.payload,
+      firstVisit:{patientId,visitId:visit.visitId,isCurrent:()=>true},
+      zrodloWizyty:{snapshotId:source.snapshotId, rev:source.rev, updatedAtISO:source.updatedAtISO || source.savedAtISO,
+        contentDigest:await vault.visitContentDigest(source.payload), profileRevisionId:initial.revisionId}};
+    if (mode === 'unchanged') {
+      await vault.savePatient(draft, options);
+      expect((await vault.getPatientVisits(patientId)).some(row => row.visitId === visit.visitId)).toBe(true);
+      return;
+    }
+    const b = await device({paired:true,seed:false});
+    await b.vault.mergeSyncPayload(await vault.exportSyncPayload());
+    await save(b, data => { data.user.dobISO = '2016-10-12'; data.user.sex = 'M'; }, patientId);
+    if (mode === 'conflict') await save(a, data => { data.user.lastName = 'Inna'; });
+    if (mode === 'race') {
+      const put = a.adapter.putPatientForUser.bind(a.adapter);
+      const notes = await b.adapter.listPatientNotesForUser(b.userId, patientId);
+      expect(notes.length).toBeGreaterThan(0);
+      a.adapter.putPatientForUser = async (...args) => {
+        for (const n of notes) await a.adapter.putPatientNoteForUser(a.userId, n);
+        return put(...args);
+      };
+    } else {
+      await vault.mergeSyncPayload(await b.vault.exportSyncPayload());
+      const current = await profile(a);
+      if (mode === 'conflict') expect(current.status).toBe('conflict');
+      else expect(current.data.user).toMatchObject({dobISO:'2016-10-12', sex:'M'});
+    }
+    const before = await vault.getPatientVisits(patientId);
+    await expect(vault.savePatient(draft, options)).rejects.toMatchObject({code:'VISIT_REVISION_CHANGED'});
+    expect(await vault.getPatientVisits(patientId)).toEqual(before);
+  });
+
   it('retains the profile and exposes the visit name when another device saves under its former interface', async () => {
     const current = await device({ paired: true }), older = await device({ paired: true, seed: false, preview: false });
     const revision = await save(current, data => { data.user.lastName = 'Kartoteka Fikcyjna'; });

@@ -4255,6 +4255,61 @@ function VisitAssertExpected(scope, expected) {
 }
 // A draft can be open in two tabs before either has a snapshot. Check the
 // entire visit group under the patient lock and fence the same rows at commit.
+// The first write is based on a snapshot AND the separate current profile.
+// Neither the active snapshot list nor its revision can detect a move to the
+// bin, or a concurrent change in the patient's profile revision log.
+const FirstVisitSources = new WeakMap();
+// The visible bin contains only restorable groups. A synchronized deletion
+// may carry just the encrypted identity, which still reserves the visit ID.
+async function FirstVisitTombs(patientId, visitId, check) {
+  const adapter = I(), uid = b;
+  const meta = await adapter.getUserMeta(uid);
+  check();
+  if (!meta) throw VisitChanged();
+  const tombs = CareMvpStoredCopy(meta.snapshotTombstones || []).filter(entry => entry.patientId === patientId);
+  for (const tomb of tombs) {
+    if (!tomb.visitCipher && !tomb.payloadCipher) continue;
+    const identity = await Bvisit_deletedIdentity(tomb);
+    check();
+    if (identity?.visitId === visitId) return null;
+  }
+  return tombs;
+}
+async function FirstVisitIdInTrash(patientId, visitId) {
+  if (!T() || typeof patientId !== 'string' || !patientId || typeof visitId !== 'string' || !visitId)
+    throw VisitTrashConflict();
+  const session = Bses_opcje(null), check = () => Bses_pilnuj(session);
+  const tombs = await FirstVisitTombs(patientId, visitId, check);
+  check();
+  return tombs === null;
+}
+async function FirstVisitCheckOwner(patientId, visitId, source, originals, check) {
+  const tombs = await FirstVisitTombs(patientId, visitId, check);
+  check();
+  if (!tombs) throw VisitChanged();
+  const proof = {patientId, tombs};
+  if (ProfileEnabled() || source.profileRevisionId) {
+    if (!source.profileRevisionId) throw VisitChanged();
+    const notes = await ProfileOwnHeaderRows(patientId, check);
+    const profile = await ProfileRead(patientId);
+    check();
+    if (!['legacy', 'ready'].includes(profile.status) || !profile.data?.user ||
+        profile.revisionId !== source.profileRevisionId) {
+      throw Object.assign(new Error('Kartoteka zmieniła się. Sprawdź dane pacjenta przed zapisaniem nowej wizyty.'),
+        {code:'VISIT_REVISION_CHANGED'});
+    }
+    proof.notes = notes;
+  }
+  FirstVisitSources.set(originals, proof);
+}
+function FirstVisitFence(originals, rows, lists) {
+  const proof = FirstVisitSources.get(originals);
+  if (!proof) return;
+  const {patientId, tombs, notes} = proof;
+  rows.push({store:'meta',key:fn,visitTrashFor:patientId,before:tombs});
+  if (notes) lists.push({store:'patientNotes',patientId,visitProfile:true,before:notes});
+}
+
 async function VisitFirstHead(patientId, visitId, source, originals, scope, expected) {
   VisitAssertExpected(scope, expected);
   const record = await ct(patientId, ProfileRawHeaderToken, undefined, row => {
@@ -4264,6 +4319,7 @@ async function VisitFirstHead(patientId, visitId, source, originals, scope, expe
   });
   VisitAssertExpected(scope, expected);
   if (!record || record.snapshots.some(row => row.payload?.visit?.visitId === visitId)) throw VisitChanged();
+  await FirstVisitCheckOwner(patientId, visitId, source, originals, () => VisitAssertExpected(scope, expected));
   const base = record.snapshots.find(row => row.snapshotId === source.snapshotId);
   if (!base) throw VisitChanged();
   VisitCorrectionRequireReviewed(base.payload);
@@ -4302,6 +4358,7 @@ function VisitPair(stage, patient, before, previous = null, snapshots = null) {
       {store:'tombstones', key:id, before:null}
     ];
     const lists = snapshots ? [{store:'snapshots', patientId:id, before:snapshots}] : [];
+    FirstVisitFence(snapshots, rows, lists);
     VisitCommitHeaders.set(patient, {assertCurrent:stage.assertCurrent, rows, lists});
   }
   return patient;
@@ -8624,6 +8681,10 @@ function PatientImportSame(left,right) {
   return keys.length === Object.keys(right).length && keys.every(key => Object.hasOwn(right,key) && PatientImportSame(left[key],right[key]));
 }
 function PatientImportMatchRow(row,actual) {
+  if (row.store === 'meta' && row.visitTrashFor) {
+    if (!actual) throw PatientImportChanged();
+    actual = (actual.snapshotTombstones || []).filter(entry => entry.patientId === row.visitTrashFor);
+  }
   if (!PatientImportSame(row.before ?? null,actual ?? null)) throw PatientImportChanged();
 }
 function PatientImportInList(list,row) {
@@ -8632,6 +8693,7 @@ function PatientImportInList(list,row) {
   return (list.store === 'patientNoteTombstones' ? row.deletedWithPatient?.patientId : row.patientId) === list.patientId;
 }
 function PatientImportMatchList(list,actual) {
+  if (list.store === 'patientNotes' && list.visitProfile) actual = ProfileTrashRows(actual, list.patientId);
   if (list.store === 'patientNotes' && list.calendarOwner) return CalendarCheckMembers(actual,list.calendarOwner);
   const key = patientImportStores[list.store].key;
   const expected = new Map(list.before.map(row => [row[key],row]));
@@ -13301,9 +13363,7 @@ function MeasurementConflict() {
 }
 function MeasurementDay(value) {
   if (value == null || value === '') return null;
-  if (typeof value !== 'string' || !/^\d{4}-\d{2}-\d{2}$/.test(value)) return false;
-  const day = new Date(value + 'T00:00:00.000Z');
-  return Number.isFinite(day.getTime()) && day.toISOString().slice(0, 10) === value ? value : false;
+  return Bvisit_date(value) || false;
 }
 function MeasurementGroups(payload, snapshotId) {
   const groups = [], identified = new Map(), legacy = [];
@@ -21506,5 +21566,6 @@ const $s={__vildaVault:!0,VERSION:sa,STEP:ia,SCHEMA_VERSION:at,REGISTRY_DB_NAME:
 isPatientIdentitySnapshot:VisitTrashIdentity,
 moveVisitToTrash:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,false),
 listTrashedVisits:VisitTrashList,
+isVisitIdInTrash:FirstVisitIdInTrash,
 restoreTrashedVisit:(patientId,visitId,options)=>VisitTrashChange(patientId,visitId,options,true),
 restoreSnapshotAsNew:ro,setSnapshotPinned:ao,pruneSnapshotsForPatient:wr,updateSnapshotPayload:$e,deleteSnapshot:Ar,moveSnapshotToTrash:Bkz_doKosza,listTrashedSnapshots:Bkz_lista,restoreTrashedSnapshot:Bkz_przywroc,updateMeasurementRow:so,deleteMeasurementRow:io,removePatient:_n,getCurrentUserStats:co,exportPatientEnvelope:ts,previewPatientEnvelope:es,importPatientFromEnvelope:ns,exportVaultBackup:rs,restoreVaultBackup:as,importLegacyJsonPatient:fs,looksLikeLegacyPayload:Wr,shortHashOfPatientId:cn,onPatientSaved:ys,onPatientDeleted:hs,onPatientDirectoryChanged:OnPatientDirectoryChanged,onPasskeyChanged:As,onCredentialChanged:Qe1,onPreferenceChanged:Os,listNotes:uo,getNote:lo,saveNote:po,removeNote:fo,onNoteChanged:gs,NOTE_CATEGORIES:kr,sanitizeNoteText:Z,CARE_TEMPLATE_BACKUP_MAX_BYTES:CareTplBackupMax,exportCarePlanTemplateLibrary:CareTplExport,importCarePlanTemplateLibrary:CareTplImport,getVaultBackupScope:CareTplBackupScope,getCarePlanTemplateCapability:CareTplCapability,listCarePlanTemplates:CareTplList,getCarePlanTemplate:CareTplGet,listCarePlanTemplateRevisions:CareTplRevisions,saveCarePlanTemplateRevision:function(t){return CareTplMutate('save',t)},setCarePlanTemplateArchived:function(t){return CareTplMutate('archive',t)},resolveCarePlanTemplateConflict:function(t){return CareTplMutate('resolve',t)},getCarePlanTemplateOperation:CareTplOperation,getCarePlanTemplateDraftFromPlan:CareTplDraftFromPlan,onCarePlanTemplateChanged:CareTplOnChanged,hasCareTemplateLibraryForCurrentUser:CareTplPresent,ensurePatientRecordHistory:async function(){await PatientRecordEnsureHistory();},captureSyncOperationSession:CareTplCaptureNetworkSession,createPatientClinicalCheckpoint:PatientCheckpointCreate,inspectPatientAuthority:PatientClinicalInspect,inspectPatientAuthorityRecovery:PatientClinicalInspectRecovery,selectPatientClinicalRoute:PatientClinicalSelect,assertSyncOperationSession:CareTplAssertNetworkSession,captureCareTemplateSession:CareTplCapture,assertCareTemplateSession:function(t){CareTplAssert(t);return true;},getCareTemplateSyncState:CareTplSyncState,bindCareTemplateEpoch:CareTplBind,prepareCareTemplatePending:CareTplPending,applyCareTemplateEvents:CareTplApply,ackCareTemplateEvents:CareTplAck,mutateCarePlan:CareMvpMutate,listCarePlans:CareMvpList,getCarePlan:CareMvpGet,getCarePlanView:CareMvpGetView,listCarePlanResultCandidates:CareMvpResultCandidates,getCarePlanResultCandidate:CareMvpResultCandidate,getCarePlanResultReference:CareMvpResultReference,getCarePlanStepOmissions:CareMvpStepOmissions,getCarePlanNoteEntries:CareMvpNoteEntries,getCarePlanWriteCapability:CareMvpWriteCapability,getCarePlanSyncReview:CareMvpReview,getCarePlanCalendarRelations:CareMvpCalendarRelations,getCarePlanCalendarRelation:CareMvpCalendarRelation,needsCarePlanSyncRepair:CareMvpNeedsSyncRepair,saveReminderOutcome:RemB22SaveOutcome,savePatientNote:ie,savePatientNoteOnce:VildaSavePatientNoteOnce,updateExistingPatientNote:VildaUpdateExistingPatientNote,getPatientNote:Fe,listPatientNotesForPatient:Fn,sanitizeClinicalDateISO:Ct,sanitizeMedication:At,sanitizeLabResult:kt,listMedicationNamesForCurrentUser:Io,listLabTestNamesForCurrentUser:Oo,listAllPatientNotes:ht,removePatientNote:$o,removeExistingPatientNote:VildaRemoveExistingPatientNote,onPatientNoteChanged:ms,PATIENT_NOTE_CATEGORIES:Nr,CLINICAL_NOTE_CATEGORIES:Er,completePatientNote:ko,uncompletePatientNote:No,noShowPatientNote:Eo,snoozePatientNote:To,listPatientNotesDueByDate:_o,listPatientNotesDueForPatient:RemDueForPatient,listPatientNotesInRange:Mo,listReminderHistory:RemA8History,savePatientList:on,listPatientLists:Rn,getPatientList:sn,deletePatientList:Lo,addPatientToList:Wo,removePatientFromList:Zo,evaluatePatientListRule:De,getPatientListMembers:Vo,previewPatientListRule:Yo,patientListRuleHasUnknownFields:Ro,listPatientListsForPatient:Ho,onPatientListChanged:Do,PATIENT_LIST_GH_PROGRAMS:Dr,PATIENT_LIST_OBESITY_DRUGS:Lr,listProcedureWaitlist:Xo,getWaitlistSchedules:Br,setWaitlistSchedule:Go,getWaitlistLists:xn,addWaitlistList:Jo,removeWaitlistList:Qo,completeWaitlistBooking:completeWaitlistBooking,searchPatientNotes:So,EXTERNAL_PATIENT_ID:jt,ACTIVITY_PATIENT_ID:se,listPatientNotesBySeries:bo,listPatientTimelineEvents:qo,_extractSnapshotMeasurements:Bn,listPatientLabSeries:Po,listPatientTreatmentPeriods:Ao,getNewestSnapshot:Bnw_najnowsza,listPatientNotesByCategory:Bnw_notatki,_extractMeasurementHistory:Bn,_generateObservations:Vr,ageMonthsFromForm:Bag,sanitizeDobISO:ut,normalizePatientName:Ne,calcAgeFromDOB:En,resolvePatientAge:Ba,formatDobForDisplay:Ka,parseDobFromDisplay:Va,startIdleTimer:ea,stopIdleTimer:Hn,resetIdleTimer:ks,setIdleConfigProvider:Na,refreshPersistedSession:Ta,onUnlock:Es,onLock:Ns,previewVaultBackupMerge:os,mergeVaultBackup:ss,exportSyncCode:SyncEpochExport,importSyncCode:SyncEpochImport,prepareSyncEpoch:SyncEpochPrepare,beginSyncEpochTransition:SyncEpochBegin,confirmLegacySnapshot:SyncLegacyCheckpoint,getEpochSyncContext:SyncEpochContext,getSyncEpochStatus:SyncEpochStatus,markSyncRelinkRequired:SyncEpochMarkRelink,epochSyncRequired:SyncEpochRequired,requireSyncEpoch:SyncEpochRequire,getSyncMaterial:Hr,getEntitlementSlotId:entitlementSlotId,exportSyncPayload:is,mergeSyncPayload:Le,getSyncStaleness:Gm,buildNoteDelta:cs,buildTombstoneDelta:us,buildNoteTombstoneDelta:ls,buildLibraryNoteDelta:Qb0,buildLibraryNoteTombstoneDelta:Qb1,buildPatientDelta:ds,applyEncryptedDelta:ps,encryptPayloadForCurrentUser:V,decryptPayloadForCurrentUser:G,isPrfSupported:Ts,registerPasskey:_s,registerPasskeyForRoaming:Cs,enablePasskeyEpochRecovery,prepareEpochRecoveryRecipients,unlockWithPasskey:Fs,unlockWithPasskeyConditional:js,unlockWithPasskeyEphemeral:Rs,unlockWithPasskeyAndPersist:Ds,completeQRLoginEphemeral:QrContinuityCompleteEphemeral,listPasskeys:zs,removePasskey:xs,adoptSyncedPasskey:Ms,listAdoptablePasskeys:Us,qrConsentVersion:4,initiateQRLogin:QrContinuityInitiate,cancelQRLogin:QrPairingCancel,pollQRLoginStatus:QrContinuityPoll,completeQRLogin:QrContinuityComplete,approveQRLogin:QrContinuityApprove,setEphemeralMode:Pe,isEphemeralMode:ka,setStorageAdapter:te,getStorageMode:pn,setStorageMode:Js,getCurrentStorageMode:Qs,getCurrentStorageModeSync:Xs,isCloudOnlyMode:qs,isCloudOnlyAdapterActive:Pa,canWarmStartCloudOnly:Aa,isPersistentCloudCacheEnabled:Je,STORAGE_MODE_LOCAL:gt,STORAGE_MODE_CLOUD_ONLY:Se,_eventLog:Bev_EKSPORT};EncounterPublishVault($s);CalendarInstallNoteGuards($s);ProfileInstallPresentation($s);VisitDocumentInstall($s);TreatmentDocumentationInstall($s);DiagnosisMutationInstall($s);DocumentOutcomesInstall($s);EncounterInstallCare($s)})(typeof window<"u"?window:typeof globalThis<"u"?globalThis:null, undefined, typeof window<"u"?window:undefined);

@@ -1272,10 +1272,16 @@
       const saved = saveRapid(waitForChoice);
       if (complete) complete(saved);
     };
-    const conflict = candidates.find(row => row.conflict);
-    if (conflict) {
-      const problem = conflict.conflict === 'wiek' ? 'Wiek nie zgadza się z historią pomiarów.' : 'Płeć nie zgadza się z kartoteką.';
-      dialog.querySelector('p').textContent = problem + ' Anuluj, aby sprawdzić dane, lub wybierz osobną kartotekę.';
+    const conflict = candidates.find(row => row.conflict && !row.enteredDobISO);
+    const differentBirth = candidates.find(row => row.enteredDobISO);
+    if (conflict || differentBirth) {
+      const problem = conflict && (conflict.conflict === 'wiek' ? 'Wiek nie zgadza się z historią pomiarów.' : 'Płeć nie zgadza się z kartoteką.');
+      const birth = differentBirth && 'Wpisana data urodzenia ' + differentBirth.enteredDobISO.split('-').reverse().join('.') +
+        ' wyklucza wybór kartoteki z inną datą urodzenia.';
+      const instruction = candidates.some(row => !row.conflict)
+        ? 'Wybierz zgodną kartotekę, utwórz osobną lub anuluj, aby sprawdzić dane.'
+        : 'Anuluj, aby sprawdzić dane, lub utwórz osobną kartotekę.';
+      dialog.querySelector('p').textContent = [birth, problem, instruction].filter(Boolean).join(' ');
     }
     for (const candidate of candidates) {
       const option = rapidAction(candidate.name, () => choose({patientId:candidate.patientId, shown:candidate}));
@@ -1284,7 +1290,7 @@
       detail.textContent = [candidate.dobISO && 'ur. ' + candidate.dobISO.split('-').reverse().join('.'),
         Number.isFinite(candidate.age) && w.VildaDobAge.describeAge({years:candidate.age, ageMonths:candidate.ageMonths || 0}),
         {F:'płeć żeńska',M:'płeć męska'}[candidate.sex], candidate.shortId && 'ID ' + candidate.shortId,
-        candidate.conflict && 'Niezgodność danych'].filter(Boolean).join(' · ');
+        candidate.enteredDobISO ? 'Inna data urodzenia' : candidate.conflict && 'Niezgodność danych'].filter(Boolean).join(' · ');
       option.append(detail); dialog.querySelector('.gb-match-list').append(option);
     }
     const cancel = rapidAction('Anuluj', () => dialog.close());
@@ -1330,7 +1336,7 @@
     if (result.status === 'mismatch') {
       const candidate = result.candidate;
       // The chart's birth date fills the visible field, which then derives the age.
-      if (candidate.dobISO) setValue('dobInput', w.VildaDobAge.formatDobDisplay(candidate.dobISO));
+      if (candidate.dobISO && !field('dobInput')) setValue('dobInput', w.VildaDobAge.formatDobDisplay(candidate.dobISO));
       if (candidate.sex) setValue('sex', candidate.sex);
       item.choice = {patientId:candidate.patientId,shown:candidate};
       rememberRapidDraft(item);

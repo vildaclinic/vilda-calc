@@ -1,6 +1,7 @@
 import fs from 'node:fs';
 import { webcrypto } from 'node:crypto';
 import { expect, test } from 'vitest';
+import { nasluchy } from '../support/powloka-harness.mjs';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
 const script = fs.readFileSync(new URL('../../cukrzyca.js', import.meta.url), 'utf8');
@@ -23,15 +24,15 @@ function fixture() {
   let active, token = 0;
   async function open(id, visit, account = 'FICTIONAL-ACCOUNT', auth = {}) {
     const main = { addEventListener() {} };
-    const doc = { getElementById: () => main, addEventListener() {} };
+    const doc = nasluchy({ getElementById: () => main });
     const parent = {
       VildaVault: { isUnlocked: () => !!active, getCurrentUser: () => ({userId:active}) },
       VildaShell: { getPatientContextToken: () => token }, ...auth
     };
-    const win = {
-      sessionStorage, localStorage, parent, frameElement: {}, addEventListener() {},
+    const win = nasluchy({
+      sessionStorage, localStorage, parent, frameElement: {},
       navigator: {}, crypto: webcrypto, location: {reload() {}}
-    };
+    });
     active = account;
     if (account) sessionStorage.setItem('vilda-vault-session-v2', JSON.stringify({userId:account}));
     else sessionStorage.removeItem('vilda-vault-session-v2');
@@ -45,7 +46,7 @@ function fixture() {
     new Function('window', 'document', script.slice(0, script.indexOf('function diabLogWarn(')))(win, doc);
     const calc = win.vildaDiabetesPersistence;
     await new Promise(resolve => { calc.onReady(resolve); });
-    return {calc, adapter, main, win};
+    return {calc, adapter, main, win, doc};
   }
   return {open, lock: () => {active = null;}, change: () => {token++;}};
 }
@@ -136,4 +137,27 @@ test('po odświeżeniu nie odczytuje tabeli przed przywróceniem konta', async (
   ready = true;
   finish();
   expect((await pending).calc.readJSON(ratio)).toEqual({sample:1});
+});
+
+test.each([['A', 'konto'], [null, null]])('odświeża masę tylko w tej samej wizycie (%s, %s)', async (id, account) => {
+  const {open} = fixture();
+  const {calc, win, doc, adapter, main} = await open(id, 'synthetic-1', account);
+  const observed = [];
+  calc.onWeightChange(() => observed.push(calc.weight()));
+  const saved = adapter.readMainSession();
+  saved.user.weight = 37;
+  expect(adapter.writeMainSession(saved)).toBe(true);
+  win.dispatchEvent({type:'storage', key:adapter.KEYS.MAIN_SESSION});
+  expect(observed).toEqual([37]);
+  saved.patientId = 'FICTIONAL-OTHER';
+  expect(adapter.writeMainSession(saved)).toBe(true);
+  doc.dispatchEvent({type:'vilda:session-changed'});
+  expect(observed).toEqual([37, null]);
+  saved.patientId = id;
+  saved.visit.visitId = 'synthetic-2';
+  expect(adapter.writeMainSession(saved)).toBe(true);
+  win.dispatchEvent({type:'pageshow', persisted:true});
+  expect(observed).toEqual([37, null]);
+  expect(main.hidden).toBe(true);
+  expect(calc.current()).toBe(false);
 });

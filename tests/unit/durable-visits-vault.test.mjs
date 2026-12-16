@@ -554,6 +554,9 @@ describe('durable encrypted visit identity', () => {
     await mergeAuthored(vault, { patients: [], snapshotTombstones: [marker] });
     const stored = (await adapter.getUserMeta(vault.getCurrentUser().userId)).snapshotTombstones.find(row => row.snapshotId === first.snapshotId);
     expect(await readers.get(vault).openVisitIdentity(stored.patientId, stored.snapshotId, stored.visitCipher)).toEqual({ version: 1, visitId: metadata.visitId });
+    expect(await vault.listTrashedVisits(first.patientId)).toEqual([]);
+    expect(await vault.isVisitIdInTrash(first.patientId, metadata.visitId)).toBe(true);
+    expect(await vault.isVisitIdInTrash(first.patientId, visit().visitId)).toBe(false);
     marker.visitIdentity = { version: 2, visitId: metadata.visitId };
     await expect(mergeAuthored(vault, { patients: [], snapshotTombstones: [marker] })).rejects.toMatchObject({ code: 'INVALID_VISIT_IDENTITY' });
   });
@@ -705,6 +708,30 @@ describe('conditional native visit commits', () => {
     expect((await vault.getPatientVisits(patientId)).find(row => row.visitId === draft.visitId))
       .toMatchObject({ snapshotId: first.snapshotId, revisionCount: 1, payload: { user: { height: 144 } } });
     expect(signals).toHaveLength(1);
+  });
+
+  it('does not reuse the ID of a saved draft in the bin and still permits its restoration', async () => {
+    clock();
+    const { vault } = await device();
+    const { patientId } = await save(vault, visit());
+    const source = await vault.getLatestSnapshot(patientId);
+    const draft = { ...visit('2026-02-01'), patientId };
+    const options = await draftOptions(vault, patientId, source);
+    next('2026-02-01T10:00:00Z');
+    const first = await vault.savePatient(payload(copy(draft), 144), copy(options));
+    const row = (await vault.getPatientVisits(patientId)).find(item => item.visitId === draft.visitId);
+    next('2026-02-01T10:01:00Z');
+    await vault.moveVisitToTrash(patientId, draft.visitId, {snapshotId:first.snapshotId, revision:row.rev, contentDigest:vault.visitContentDigest(row.payload), isCurrent:()=>true});
+    const [group] = await vault.listTrashedVisits(patientId);
+    expect(group.visitId).toBe(draft.visitId);
+    expect(await vault.isVisitIdInTrash(patientId, draft.visitId)).toBe(true);
+    expect((await vault.getPatientVisits(patientId)).map(item => item.snapshotId)).toEqual([source.snapshotId]);
+    next('2026-02-01T10:02:00Z');
+    await expect(vault.savePatient(payload(copy(draft), 155), copy(options))).rejects.toMatchObject({code:'VISIT_REVISION_CHANGED'});
+    expect(await vault.listTrashedVisits(patientId)).toEqual([group]);
+    await vault.restoreTrashedVisit(patientId, draft.visitId, {trashId:group.trashId, isCurrent:()=>true});
+    expect((await vault.getPatientVisits(patientId)).find(item => item.visitId === draft.visitId))
+      .toMatchObject({snapshotId:first.snapshotId,revisionCount:1,payload:{user:{height:144}}});
   });
 
   it('checks that the new visit is still open when committing its first snapshot and header', async () => {

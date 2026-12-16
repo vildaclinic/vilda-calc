@@ -1,3 +1,5 @@
+import vm from 'node:vm';
+import { funkcjaZ, zrodlo } from '../support/silnik-bmi.mjs';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
 
@@ -89,6 +91,9 @@ function environment() {
     notifySaved(value) { for (const callback of savedListeners) callback(clone(value)); },
     async save() { return data.saveUserDataWithReceipt({ collectUserData: () => clone(form) }); },
     snapshot(receipt) { return clone(snapshots.find(value => value.snapshotId === receipt.snapshotId)); },
+    signalSelection(newValue) {
+      for (const listener of windowListeners.storage || []) listener({ key: 'vildaCurrentPatientId', newValue });
+    },
     changeAccount() { userId = 'fictional-other-committed-owner'; generation++; },
     lock() { unlocked = false; generation++; indicator._onLock(); },
     emit(type, detail) { document.dispatchEvent(new win.CustomEvent(type, { detail })); },
@@ -273,6 +278,79 @@ describe('saved reference belongs to the actual committed snapshot', () => {
     if (change === 'wrong-sequence') request.applySequence += 1;
     if (change === 'account') h.changeAccount(); if (change === 'lock') h.lock();
     expect(h.data.getCommittedSaveWitness(request)).toBeNull();
+  });
+});
+
+// Paint the real sidebar against the same DIX/SSI that owns the pending receipt.
+function sidebar(h) {
+  const chrome = zrodlo('vilda_chrome.js'), label = {};
+  const button = { hasAttribute: () => false, querySelector: key => key === '[data-menu-save-label]' ? label : null };
+  const doc = h.win.document;
+  const ctx = vm.createContext({ r: h.win, o: { querySelectorAll: () => [button] }, O: false, Ch_saveDocument: doc,
+    Ch_saveContext: () => ({ win: h.win, doc }), Ch_bindSaveSource() {}, Ch_attr() {}, Ch_headerPatient: () => null,
+    Ch_pillLines: () => null, Cm_navigationPresentation: () => null, Cm_refreshMenuPatientMeta() {},
+    Cm_refreshNavigationActions() {}, Cm_refreshClear() {} });
+  vm.runInContext(['Cm_menuOwner', 'Ch_saveSource', 'Ch_refreshSaveState'].map(name => funkcjaZ(chrome, name)).join('\n'), ctx);
+  return () => { ctx.Ch_refreshSaveState(); return label.textContent; };
+}
+
+describe('sidebar while the committed snapshot is compared with the current form', () => {
+  it.each([false, true])('keeps Saving until the comparison is ready, subsequent edit=%s', async edited => {
+    const h = environment(), paint = sidebar(h);
+    const next = h.form(); next.user.weight = 41; h.setForm(next);
+    h.onSavePublished(() => { h.win.VildaDobAge.restorePending = () => true; });
+    expect(await h.save()).toMatchObject({ saved: true, referenceVerified: true });
+    expect(h.data.isSaveUserDataPending()).toBe(false);
+    expect(h.indicator.isReadyForSharedReference()).toBe(false);
+    expect(paint()).toBe('Zapisywanie…');
+    if (edited) { next.user.weight = 42; h.setForm(next); }
+    vi.advanceTimersByTime(180);
+    expect(paint()).toBe('Zapisywanie…');
+    h.win.VildaDobAge.restorePending = () => false;
+    vi.advanceTimersByTime(100);
+    expect(paint()).toBe(edited ? 'Niezapisane zmiany' : 'Zapisano');
+  });
+
+  it.each([30, 180])('does not resume progress after a quick A to B to A switch at %i ms', async elapsed => {
+    const h = environment(), paint = sidebar(h);
+    h.onSavePublished(() => { h.win.VildaDobAge.restorePending = () => true; });
+    const receipt = await h.save();
+    expect(receipt).toMatchObject({ saved: true, referenceVerified: true });
+    vi.advanceTimersByTime(elapsed);
+    expect(paint()).toBe('Zapisywanie…');
+    // Storage events can arrive together when the current id is already A again.
+    h.signalSelection('fictional-other-patient');
+    h.signalSelection(PID);
+    h.win.VildaDobAge.restorePending = () => false;
+    expect(paint()).toBe('Brak danych');
+    vi.advanceTimersByTime(500);
+    expect(paint()).toBe('Brak danych');
+    // A verified, freshly loaded chart can still show its own result.
+    h.indicator._onPatientLoaded({ patientId: PID, savedAtISO: h.snapshot(receipt).savedAtISO,
+      applySequence: h.data.getApplyLoadedDataSequence(), snapshotCount: 1 });
+    vi.advanceTimersByTime(150);
+    expect(paint()).toBe('Zapisano');
+  });
+
+  it.each([
+    ['patient', 'write'], ['account', 'write'], ['patient', 'comparison'], ['account', 'comparison'],
+  ])('retires the old progress and result on %s change during %s', async (owner, phase) => {
+    const h = environment(), paint = sidebar(h);
+    const release = h.pauseSave(), saving = h.save();
+    if (phase === 'comparison') {
+      release();
+      expect(await saving).toMatchObject({ saved: true, referenceVerified: true });
+    }
+    expect(paint()).toBe('Zapisywanie…');
+    if (owner === 'account') h.changeAccount();
+    else h.storage.set('vildaCurrentPatientId', 'fictional-other-patient');
+    expect(paint()).toBe('Brak danych');
+    if (phase === 'write') {
+      release();
+      expect((await saving).saved).toBe(false);
+    }
+    vi.advanceTimersByTime(500);
+    expect(paint()).toBe('Brak danych');
   });
 });
 
