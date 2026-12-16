@@ -1,5 +1,7 @@
+import vm from 'node:vm';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { funkcjaZ, zrodlo } from '../support/silnik-bmi.mjs';
 
 // P-GABINET-OTWARCIE-KARTY (2026-12-03): otwarcie karty z Gabinetu przebudowywało karty wyników
 // i podsumowanie kilkaset razy, każdorazowo z wymuszonym układem strony. Zakres prezentacji
@@ -9,6 +11,26 @@ import { loadBrowserScript } from '../support/load-browser-script.mjs';
 // (vilda_html.js, vilda_dob_age.js, vilda_home_encounter.js) na atrapach DOM. Dane fikcyjne.
 
 afterEach(() => { vi.useRealTimers(); vi.unstubAllGlobals(); });
+
+it('nagłówek potwierdza pacjenta bez porównywania formularza, a menu odczytuje aktualny powód blokady', () => {
+  const manualSaveReason = vi.fn().mockReturnValueOnce('Uzupełnij dane').mockReturnValueOnce(null);
+  const owns = vi.fn(() => true);
+  const getHeaderPatient = vm.runInNewContext(funkcjaZ(zrodlo('vilda_home_gabinet.js'), 'getHeaderPatient') + '\ngetHeaderPatient', {
+    selected: () => 'fikcyjny-pacjent', owns, registration: null, selecting: false,
+    w: {
+      VildaHomePatient: { getPatientPresentation: patientId => ({ patientId, firstName: 'Fikcyjna' }) },
+      VildaHomeEncounter: { state: () => ({ mode: 'new', visitId: 'fikcyjna-wizyta' }), manualSaveReason },
+    },
+  });
+  const patient = getHeaderPatient();
+  expect(patient.firstName).toBe('Fikcyjna');
+  expect(manualSaveReason).not.toHaveBeenCalled();
+  expect(patient.finishReason).toBe('Uzupełnij dane');
+  expect(patient.finishReason).toBe('');
+  expect(manualSaveReason.mock.calls).toEqual([['fikcyjny-pacjent'], ['fikcyjny-pacjent']]);
+  owns.mockReturnValue(false);
+  expect(getHeaderPatient()).toBeNull();
+});
 
 function atrapa(id) {
   const el = { id, value: '', readOnly: false, hidden: false, textContent: '', dataset: {}, classList: { toggle() {} }, nasluchy: {} };

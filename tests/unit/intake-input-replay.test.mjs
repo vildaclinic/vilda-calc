@@ -67,7 +67,7 @@ function harness() {
   vm.runInContext('let vildaIntakeUserResetBasis=null; let intakeAutofilledOnce=false;', context);
   for (const name of ['vildaReadIntakeUserResetBasis', 'vildaSameIntakeUserResetBasis',
     'vildaRememberIntakeUserResetBasis', 'vildaCopyVerifiedSaveReceipt', 'resetIntakeCard', 'shouldSuspendIntakeUserReset',
-    'wireAutosyncIntakeWithUserData', 'calcEstimatedIntake']) {
+    'wireAutosyncIntakeWithUserData', 'vildaHasIntakeCalculationDom', 'calcEstimatedIntake']) {
     vm.runInContext(funkcjaZ(appSrc, name), context, { filename: `app.js:${name}` });
   }
   win.wireAutosyncIntakeWithUserData();
