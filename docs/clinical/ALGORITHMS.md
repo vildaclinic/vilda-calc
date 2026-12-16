@@ -47317,7 +47317,7 @@ bez płci”). BMI-SDS monitora jest tylko wyświetlane: nie trafia do sejfu, dz
 (`docs/OTYLOSC_DO_KARTY_PLAN.md`, sekcja „Osobliwości zamrożone w siatkach”, tabela Z). Decyzje właściciela z
 2026-12-16: Z1, Z3 i Z5 — poprawić; Z2 — usunąć zdanie, jeśli ChPL nie podaje terminu oceny (sprawdzone ponownie tego
 dnia); Z10–Z19 — według propozycji z planu. Dokładne brzmienia, w tym zakres Z1 u dorosłych, są propozycją do akceptacji
-klinicznej właściciela w PR @PR@. Wersja źródła według decyzji właściciela z 2026-12-16 (DO10): data dokumentu na
+klinicznej właściciela w PR #1321. Wersja źródła według decyzji właściciela z 2026-12-16 (DO10): data dokumentu na
 stronie EMA i data pobrania.
 
 **Źródła.** ChPL (EPAR, „Product information”, Aneks I; polska wersja językowa, angielska do porównania) pobrane ze
@@ -47388,7 +47388,7 @@ Jak to zrobiono w kodzie:
 - Mysimba, Z17 — rozbieżność językowa: polska ChPL pkt 4.2 mówi „jeśli u pacjentów nie nastąpiła utrata co najmniej 5%”,
   angielska „if patients have not maintained a loss of at least 5%”; „utrzymanie” utraty podają też: ostatnie zdanie
   polskiego pkt 4.2, ulotka i Aneks II. Przeniesiono brzmienie polskiego pkt 4.2 (decyzja „w brzmieniu ChPL”); zmiana na
-  „nie utrzymano utraty” to pytanie do właściciela w PR @PR@.
+  „nie utrzymano utraty” to pytanie do właściciela w PR #1321.
 - Mysimba: `evaluate()` nie ocenia reguły po roku — werdykt Karty po 52 tygodniach jest taki sam jak dotąd, zmienia się
   tylko opis progu.
 - P-CHPL pkt 3 stwierdzał, że ChPL Mysimby nie ma progu dla oceny rocznej. Nie wiadomo, czy przekazany wtedy plik nie
