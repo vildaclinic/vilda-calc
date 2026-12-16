@@ -184,8 +184,8 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
 
   // Z10 i Z17 (2026-12-16, ChPL Mysimby z EMA, pkt 4.1 i 4.2): zdanie dla lekarza ma regułę po 16 tygodniach i regułę
   // po roku, a zdanie dla pacjenta („Zalecenia dla pacjenta” w DocPro) stoi w tym samym module, w polu zdaniePacjenta.
-  // Reguła po roku w brzmieniu „nie utrzymano utraty” — decyzja właściciela 2026-12-16 (PR #1321, wariant b): ostatnie
-  // zdanie polskiego pkt 4.2, Aneks II, ulotka pkt 3 i ChPL EN („not maintained”).
+  // Reguła po roku w brzmieniu „nie utrzymano utraty” — decyzja właściciela 2026-12-16 (PR #1321, wariant b): zdanie
+  // polskiego pkt 4.2 o corocznej ocenie, Aneks II, ulotka pkt 1 i ChPL EN („not maintained”).
   it('Mysimba: reguła po 16 tygodniach i po roku w zdaniu dla lekarza, zdanie dla pacjenta z tego samego modułu', () => {
     const g = K.getCriterion('Mysimba', '', 40).group;
     expect(g.zdanie).toContain('16 tyg.');
@@ -234,7 +234,11 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
         }
       }
     }
-    expect(zdan, 'strażnik ma co sprawdzać').toBeGreaterThan(K.CRITERIA.length);
+    // Samokontrola podziału: bez podziału zdan byłoby równe liczbie niepustych pól, a strażnik fragmentów nie sprawdzałby
+    // niczego ponad pętlę wyżej.
+    const pola = K.CRITERIA.flatMap((l) => l.groups).flatMap((g) => [g.zdanie, g.zdaniePacjenta]).filter(Boolean).length;
+    expect(zdan, 'podział na zdania działa: strażnik sprawdza fragmenty, nie tylko całe pola').toBeGreaterThan(pola);
+    expect(skladowe(K.zdaniaPacjentaLeku('Mysimba')[0]), 'zdanie Z10 dzieli się na dwa zdania').toHaveLength(2);
 
     // Próbki składane z kawałków, żeby ten plik nie wywracał własnego strażnika.
     const proba = (a, b) => a + b;

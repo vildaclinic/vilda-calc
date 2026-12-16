@@ -84,7 +84,7 @@ test('tirzepatyd nie pokazuje reguły, której nie ma w ChPL', async ({ page }) 
 
 // Z17 (2026-12-16): P-CHPL usunął regułę roczną jako nadinterpretację; nie wiadomo, czy przekazana wtedy ChPL jej nie
 // miała, czy ją przeoczono (ALGORITHMS, wpis „Zalecenia”). ChPL z EMA (07.10.2026), pkt 4.2: przerwać po upływie roku;
-// brzmienie „nie utrzymano utraty” — decyzja właściciela 2026-12-16 (ostatnie zdanie pkt 4.2, Aneks II, ulotka, EN).
+// brzmienie „nie utrzymano utraty” — decyzja właściciela 2026-12-16 (zdanie pkt 4.2 o corocznej ocenie, Aneks II, ulotka pkt 1, EN).
 // Dawny próg aplikacji („odstawić, jeśli redukcja nie jest utrzymana ≥5 %”) nie wraca.
 test('naltrekson/bupropion: odstawienie po 16 tygodniach i reguła po roku z ChPL, z modułu kryteriów', async ({ page }) => {
   test.setTimeout(120_000);
