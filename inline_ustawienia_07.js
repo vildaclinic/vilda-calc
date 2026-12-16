@@ -576,6 +576,16 @@
   var Bau_WZOR = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/;
   var Bau_POWODY = {
     'praca': 'Zaktualizujesz aplikacj\u0119 po zako\u0144czeniu pracy i zamkni\u0119ciu karty pacjenta.',
+    'lab-wynik': 'W sekcji \u201eJednostki lab.\u201d jest niezapisany wynik. Sprawd\u017a go przed aktualizacj\u0105.',
+    'lab': 'Otw\u00f3rz \u201eJednostki lab.\u201d i zako\u0144cz prac\u0119 z wynikami bada\u0144.',
+    'klirens-panel': 'Nie uda\u0142o si\u0119 potwierdzi\u0107 stanu kalkulatora klirensu. Otw\u00f3rz go i sprawd\u017a dane przed aktualizacj\u0105.',
+    'klirens': 'W kalkulatorze klirensu jest niezapisany pomiar. Wr\u00f3\u0107 do niego przed aktualizacj\u0105.',
+    'zapis': 'Trwa zapis danych. Aktualizacja b\u0119dzie dost\u0119pna po jego zako\u0144czeniu.',
+    'blad-zapisu': 'Nie uda\u0142o si\u0119 potwierdzi\u0107 zapisu. Sprawd\u017a dane i pon\u00f3w zapis przed aktualizacj\u0105.',
+    'edytor': 'Zako\u0144cz edycj\u0119 i zamknij otwarte okno lub formularz.',
+    'formularz': 'W formularzu s\u0105 dane. Wr\u00f3\u0107 do niego i zako\u0144cz prac\u0119 przed aktualizacj\u0105.',
+    'szybka-sciezka': 'Wr\u00f3\u0107 do Szybkiej \u015bcie\u017cki i zako\u0144cz prac\u0119 w formularzu.',
+    'docpro': 'Nie uda\u0142o si\u0119 potwierdzi\u0107 stanu DocPro. Otw\u00f3rz DocPro i sprawd\u017a dane przed aktualizacj\u0105.',
     'inne-okno': 'Aktualizacja poczeka na zako\u0144czenie pracy we wszystkich oknach aplikacji.',
     'niegotowa': 'Nie uda\u0142o si\u0119 potwierdzi\u0107, czy mo\u017cna bezpiecznie uruchomi\u0107 aktualizacj\u0119.',
     'logowanie': 'Zaktualizujesz j\u0105 po zalogowaniu.',

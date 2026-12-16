@@ -120,3 +120,104 @@ test('aktualizacja PWA czeka na zamknięcie karty pacjenta także w drugim oknie
   expect(await current(page)).toBeNull();
   expect(await records(offline, ids)).toEqual(before);
 });
+
+async function openPwa(page) {
+  await page.goto('/app.html#/start');
+  await page.waitForFunction(() => !!navigator.serviceWorker.controller, null, { timeout: 120_000 });
+  return createFictionalVault(page, { shell: true, pro: true, waitForAccountReadyBeforeReload: true });
+}
+
+async function openUpdates(page) {
+  await page.evaluate(() => { location.hash = '#/ustawienia'; });
+  await expect(page.locator('iframe.app-pane[title="Ustawienia"]')).toBeVisible({ timeout: 30_000 });
+  const section = page.frameLocator('iframe[src*="ustawienia.html"]').locator('#settings-section-update');
+  await expect(section).toBeVisible({ timeout: 30_000 });
+  if (await section.getAttribute('open') === null) await section.locator('summary').click();
+  await expect(section).toHaveAttribute('open', '');
+  return section;
+}
+
+async function downloadUpdate(page, updateServer) {
+  const section = await openUpdates(page);
+  const version = () => updateServer.cacheName().replace('pwa-kalorii-shell-v', '');
+  await expect(section.locator('#appUpdateVersion')).toHaveText(version(), { timeout: 30_000 });
+  updateServer.deployNextVersion();
+  await section.locator('#appUpdateCheckBtn').click();
+  await expect(section.locator('#appUpdateTitle')).toHaveText(`Nowa wersja ${version()} jest gotowa`, { timeout: 120_000 });
+  await expect(section.locator('#appUpdateApplyBtn')).toBeEnabled({ timeout: 30_000 });
+  return { section, next: version() };
+}
+
+test('DocPro z A w tle po wyborze i zamknięciu B nie blokuje aktualizacji z Ustawień ani nie zmienia wizyt', async ({ page, updateServer }) => {
+  test.setTimeout(300_000);
+  const { frame, ids } = await openPwa(page);
+  const before = await records(frame, ids);
+  await choosePatient(frame, 'Antoni');
+  await page.evaluate(() => { location.hash = '#/docpro'; });
+  await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible({ timeout: 30_000 });
+  const docpro = await shellFrame(page, 'DocPro');
+  await docpro.waitForFunction(id => window._vildaCurrentPatientId === id && window.VildaSaveStatusIndicator?.getState() === 'saved' &&
+    window.document.documentElement.dataset.docproVisitMode === 'browse' &&
+    window.VildaSaveStatusIndicator.getCurrentDecision()?.state === 'saved' &&
+    !window.VildaDataImportExport?.isMainSessionRestorePending(), ids.a, { timeout: 45_000 });
+  await expect(docpro.locator('#firstName')).toHaveValue('Antoni');
+
+  await page.evaluate(() => { location.hash = '#/start'; });
+  await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible({ timeout: 30_000 });
+  const start = await shellFrame(page);
+  const back = start.locator('#vhomeGabinetHeader [data-start]');
+  if (await back.isVisible()) await back.click();
+  expect(await current(page)).toBe(ids.a);
+  await choosePatient(start, 'Beata');
+  expect(await current(page)).toBe(ids.b);
+  await closeCard(page, start);
+  expect(await records(start, ids)).toEqual(before);
+
+  expect(await docpro.evaluate(() => [window.VildaPanelPacjent.isPatientOwnershipStale(),
+    window._vildaCurrentPatientId, window.VildaSaveStatusIndicator.getState()])).toEqual([true, ids.a, 'saved']);
+
+  // Bez ponownego otwierania DocPro. Wersję po przeładowaniu odczytujemy z nowego kontrolera.
+  const { section, next } = await downloadUpdate(page, updateServer);
+  expect(docpro.isDetached()).toBe(true);
+  await Promise.all([page.waitForEvent('load', { timeout: 90_000 }), section.locator('#appUpdateApplyBtn').click()]);
+  await expect(section.locator('#appUpdateVersion')).toHaveText(next, { timeout: 60_000 });
+  await page.evaluate(() => { location.hash = '#/start'; });
+  const updated = await shellFrame(page);
+  await readyForPatient(updated);
+  expect(await current(page)).toBeNull();
+  expect(await records(updated, ids)).toEqual(before);
+});
+
+test('TSH bez pacjenta wstrzymuje aktualizację w Ustawieniach do wycofania wpisu w Jednostkach lab.', async ({ page, updateServer }) => {
+  test.setTimeout(300_000);
+  await openPwa(page);
+  const { section } = await downloadUpdate(page, updateServer);
+  await page.evaluate(() => { location.hash = '#/lab'; });
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await lab.locator('#labSubstance').fill('TSH');
+  await lab.locator('#labSubstanceDropdown .lab-substance-option[data-id="tsh"]').click();
+  await lab.locator('#labUnit').selectOption('mIU/L');
+  const value = lab.locator('#labValue');
+  await value.fill('6,8');
+  await value.blur();
+  await expect.poll(() => lab.evaluate(() => window.VildaLabClearState.read())).toBe('pending');
+  await page.locator('aside.sidebar-v2 [data-menu-account]').click();
+  await expect(page).toHaveURL(/#\/ustawienia$/);
+  await openUpdates(page);
+  expect(await current(page)).toBeNull();
+  await expect(section.locator('#appUpdateSub')).toContainText(/Jednostki lab/i, { timeout: 15_000 });
+  await expect(section.locator('#appUpdateApplyBtn')).toBeVisible();
+  await expect(section.locator('#appUpdateApplyBtn')).toBeDisabled();
+  await expect(refresh(page)).toBeHidden();
+
+  await page.evaluate(() => { location.hash = '#/lab'; });
+  await expect(value).toBeVisible();
+  await expect(value).toHaveValue('6,8');
+  await value.fill('');
+  await value.blur();
+  await expect.poll(() => lab.evaluate(() => window.VildaLabClearState.read())).toBe('ready');
+  await openUpdates(page);
+  await expect(section.locator('#appUpdateStatus')).toHaveAttribute('data-stan', 'gotowa', { timeout: 30_000 });
+  await expect(section.locator('#appUpdateApplyBtn')).toBeEnabled();
+  expect(await current(page)).toBeNull();
+});

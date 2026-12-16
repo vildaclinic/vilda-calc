@@ -209,7 +209,7 @@ if(e&&(!focused||Sl_allowFocusedResize||Sl_isPhone()&&Sl_focusedViewport>0)){
     a.navigator?.serviceWorker?.getRegistration?.().then(reg=>reg?.update?.()).catch(()=>{});
   }catch{}
 }
-function Tt(t,e){if(t===c)Sp_invalidate();Sw_blockDocument(e);if(Sn_focusTarget&&Sn_focusTarget.route===t)Sn_cancelPaneFocus();if(t===c||t==="start")Sn_cancelRequest();Sn_quietClose(t);e.navigationGeneration+=1;e.loaded=!1,kt(),c===t&&(z(),e.retried||(e.retried=!0,a.setTimeout(function(){c===t&&l[t]===e&&!e.loaded&&B(t)},1500)),g(t))}function _(t){if(t=y(t),l[t])return l[t];var e=o.getElementById("appPanes");if(!e)return null;var r=o.createElement("iframe");r.className="app-pane",r.title=d[t].title,r.setAttribute("loading","eager"),r.setAttribute("referrerpolicy","same-origin"),r.hidden=!0;var n={frame:r,patientToken:Sc_privateTools.includes(t)?Sc_token():null,loaded:!1,timer:0,retried:!1,navigationGeneration:0,loadedDocument:null};return r.addEventListener("load",function(){if(l[t]!==n)return;n.przewiniecie=null;var doc=Sw_embeddedDocument(r);if(!doc){Tt(t,n);return}if(doc===n.writerBlockedDocument)return;n.navigationGeneration=Sw_documentGeneration(n,doc),n.loadedDocument=doc,n.writerBlockedDocument=null,n.loaded=!0,Sn_target?.cover!==n&&(r.inert=false),Sm_bind(n),Sp_bind(n),c===t&&Dpd_invalidate(),n.sessionStamp=c===t?Gp_s():null,n.retried=!1,n.timer&&(a.clearTimeout(n.timer),n.timer=0),n._dockSpacerH=null,q(V>=0?V:F());try{doc.addEventListener("focusout",Sl_focusOut)}catch{}c===t&&(X(),Sl_syncRouteGeometry(),at(),ut(),dt(),vt()),Sn_tryFocusPane(),Sn_deliverTarget(),c===t&&Sf_arm(),Pt()}),r.src=Sn_initialPaneSrc(t),e.appendChild(r),l[t]=n,n}var At=3,Pl_task=null,Pl_generation=0;
+function Tt(t,e){if(t===c)Sp_invalidate();Sw_blockDocument(e);if(Sn_focusTarget&&Sn_focusTarget.route===t)Sn_cancelPaneFocus();if(t===c||t==="start")Sn_cancelRequest();Sn_quietClose(t);e.navigationGeneration+=1;e.loaded=!1,kt(),c===t&&(z(),e.retried||(e.retried=!0,a.setTimeout(function(){c===t&&l[t]===e&&!e.loaded&&B(t)},1500)),g(t))}function _(t){if(t=y(t),l[t])return l[t];var e=o.getElementById("appPanes");if(!e)return null;var r=o.createElement("iframe");r.className="app-pane",r.title=d[t].title,r.setAttribute("loading","eager"),r.setAttribute("referrerpolicy","same-origin"),r.hidden=!0;var n={frame:r,wasActive:false,patientToken:Sc_privateTools.includes(t)?Sc_token():null,loaded:!1,timer:0,retried:!1,navigationGeneration:0,loadedDocument:null};return r.addEventListener("load",function(){if(l[t]!==n)return;n.przewiniecie=null;var doc=Sw_embeddedDocument(r);if(!doc){Tt(t,n);return}if(doc===n.writerBlockedDocument)return;n.navigationGeneration=Sw_documentGeneration(n,doc),n.loadedDocument=doc,n.writerBlockedDocument=null,n.loaded=!0,Sn_target?.cover!==n&&(r.inert=false),Sm_bind(n),Sp_bind(n),c===t&&Dpd_invalidate(),n.sessionStamp=c===t?Gp_s():null,n.retried=!1,n.timer&&(a.clearTimeout(n.timer),n.timer=0),n._dockSpacerH=null,q(V>=0?V:F());try{doc.addEventListener("focusout",Sl_focusOut)}catch{}c===t&&(X(),Sl_syncRouteGeometry(),at(),ut(),dt(),vt()),Sn_tryFocusPane(),Sn_deliverTarget(),c===t&&Sf_arm(),Pt()}),r.src=Sn_initialPaneSrc(t),e.appendChild(r),l[t]=n,n}var At=3,Pl_task=null,Pl_generation=0;
 function tt(){return Object.keys(l).length}
 /* On the idle Start launcher, finish Lab's frame load before granting
    DocPro a separate, longer quiet window. Never start both in the same slot. */
@@ -903,20 +903,28 @@ function Sp_bind(entry){
     target.addEventListener(type,callback,!!capture);
     entry.sidebarCleanup.push(function(){target.removeEventListener(type,callback,!!capture)});
   }
-  ["vilda:state-restored","vilda:json-imported","vilda:load-choice-applied","vilda:user-state-cleared"].forEach(function(type){listen(doc,type,Sp_invalidate)});
+  function forgetDocpro(){Su_savedViews.delete(doc)}
+  function invalidateForm(){forgetDocpro();Sp_invalidate()}
+  listen(doc,"vilda:session-changed",function(){
+    // Closing a card also announces a session change on the same account.
+    var saved=Su_savedViews.get(doc);
+    if(saved&&(!Sp_sameAccount(a,saved.host)||!Sp_sameAccount(doc.defaultView,saved.account)))forgetDocpro();
+  });
+  listen(entry.frame.contentWindow,"pagehide",forgetDocpro);
+  ["vilda:state-restored","vilda:json-imported","vilda:load-choice-applied","vilda:user-state-cleared"].forEach(function(type){listen(doc,type,invalidateForm)});
   listen(doc,"vilda:guest-mode-changed",function(event){
     // Successful auth bootstrap also announces guest:false. It is readiness,
     // not a new visit; the live account/key fences still apply on the refresh.
-    if(!event.detail||event.detail.guest!==false)Sp_invalidate();
+    if(!event.detail||event.detail.guest!==false)invalidateForm();
     else if(a.VildaChrome&&typeof a.VildaChrome.refreshMenuActions==="function")a.VildaChrome.refreshMenuActions();
   });
-  listen(doc,"vilda:patient-loaded",function(event){Sp_patientLoaded(doc,event)});
+  listen(doc,"vilda:patient-loaded",function(event){forgetDocpro();Sp_patientLoaded(doc,event)});
   ["vilda:patient-profile-changed","vilda:sync-merged"].forEach(function(type){
     listen(doc,type,function(){if(Sp_view?.returnLabel)Sp_invalidate()});
   });
-  listen(entry.frame.contentWindow,"vilda:user-state-cleared",Sp_invalidate);
-  ["input","change"].forEach(function(type){listen(doc,type,function(event){if(event.isTrusted)Sp_invalidate()},true)});
-  listen(doc,"vilda:puberty-assessment-changed",function(event){if(event.detail&&event.detail.reason==="edit")Sp_invalidate()});
+  listen(entry.frame.contentWindow,"vilda:user-state-cleared",invalidateForm);
+  ["input","change"].forEach(function(type){listen(doc,type,function(event){if(event.isTrusted)invalidateForm()},true)});
+  listen(doc,"vilda:puberty-assessment-changed",function(event){if(event.detail&&event.detail.reason==="edit")invalidateForm()});
   Sp_bindStatusChip(entry,doc);
 }
 
@@ -942,9 +950,92 @@ function Sp_saveHandoff(view,win,api){
   }catch{}
   view.savingHandoff=false;return false;
 }
+// The live save decision is available only while DocPro owns the visit.
+// Remember a saved, read-only view for this document alone. The sidebar's
+// carried label is never evidence that a hidden form is safe to remove.
+var Su_savedViews=new WeakMap();
+function Su_idlePane(win,patient){
+  var data=win.VildaDataImportExport,doc=win.document;
+  return !!patient&&win._vildaCurrentPatientId===patient&&win.VildaPanelPacjent.wlasciciel()===patient&&
+    doc.readyState==="complete"&&
+    !win.__vildaPersistRestoring&&!win.__vildaLustroWpis&&!win.VildaDobAge?.restorePending?.()&&
+    !data.isCurrentAnonymousFile()&&!data.isMainSessionRestorePending()&&!data.isSaveUserDataPending()&&
+    !data.hasRejectedSaveRetry()&&!data.hasUnconfirmedMainSessionWrite()&&
+    !doc.querySelector('dialog[open],.vilda-edit2,[data-pne-dirty="1"],.vilda-patient-note-editor-overlay');
+}
+function Su_idleDocpro(win,patient){
+  return Su_idlePane(win,patient)&&win.VildaDocproVisitGuard.isReadOnly()===true&&
+    win.VildaDocproStatePersistence.isReady()===true&&!win.VildaDocproStatePersistence.isRestoring();
+}
+function Su_docproHistory(win){
+  // The editable histories also have rows that are not mounted as fields.
+  return JSON.stringify([win.basicGrowthData?.measurements,win.advancedGrowthData?.measurements,
+    win.ghTherapyPoints,win.obesityTherapyPoints,win.bisphosTherapyPoints]);
+}
+function Su_formValues(doc){
+  return Array.from(doc.querySelectorAll(".main-content input,.main-content textarea,.main-content select,#ghZWierszaPanel input,#ghZWierszaPanel select"),
+    function(field){return {field:field,value:field.value,checked:field.checked,index:field.selectedIndex}});
+}
+function Su_fieldChanged(old,current){
+  if(old.field!==current.field||old.checked!==current.checked)return true;
+  if(old.value===current.value&&old.index===current.index)return false;
+  // Switching patients resets these two unselected lists to their HTML
+  // defaults. A real user edit already revoked the saved view in Sp_bind.
+  return !(old.index===-1&&old.value===""&&current.index===0&&
+    (current.field.id==="bisphosIndication"&&current.value==="oi"||
+     current.field.id==="bisphosDoseNumber"&&current.value==="first"));
+}
+function Su_rememberDocpro(entry,win,host,account,patient){
+  try{
+    var doc=win.document;
+    if(doc.documentElement.dataset.docproVisitMode!=="browse"||!Su_idleDocpro(win,patient))return;
+    var reference=win.VildaSaveStatusIndicator.getReferenceFingerprint();
+    var sequence=win.VildaDataImportExport.getApplyLoadedDataSequence();
+    if(!reference||!Number.isSafeInteger(sequence))return;
+    Su_savedViews.set(doc,{host:host,account:account,patient:patient,generation:entry.navigationGeneration,
+      reference:reference,sequence:sequence,history:Su_docproHistory(win),values:Su_formValues(doc)});
+  }catch{ /* Missing proof keeps the normal update veto. */ }
+}
+function Su_unchangedDocpro(entry,win,doc){
+  var saved=Su_savedViews.get(doc);
+  if(!saved||entry.navigationGeneration!==saved.generation||
+    !Sp_sameAccount(a,saved.host)||!Sp_sameAccount(win,saved.account)||!Su_idleDocpro(win,saved.patient)||
+    win.VildaDataImportExport.getApplyLoadedDataSequence()!==saved.sequence||
+    win.VildaSaveStatusIndicator.getReferenceFingerprint()!==saved.reference||Su_docproHistory(win)!==saved.history)return false;
+  var current=Su_formValues(doc);
+  return current.length===saved.values.length&&current.every(function(value,index){
+    return !Su_fieldChanged(saved.values[index],value);
+  });
+}
+function Su_discardSavedPane(frame){
+  try{
+    var route=l.klirens?.frame===frame?"klirens":"docpro",entry=l[route];
+    if(!entry||entry.frame!==frame||!entry.loaded||entry.stale||!frame.hidden||!frame.isConnected||c===route||
+      a.sessionStorage.getItem("vildaCurrentPatientId")!==null)return false;
+    var win=frame.contentWindow,doc=frame.contentDocument;
+    if(win.document!==doc||win.VildaPanelPacjent.isPatientOwnershipStale()!==true||
+      win.VildaSaveStatusIndicator.getState()!=="saved")return false;
+    if(entry.wasActive===false){
+      // An idle preload can inherit A before the user switches to B. It
+      // never had an interactive form or the shell's session write authority.
+      var host=Sp_account(a),account=Sp_account(win);
+      if(!host||!account||host.userId!==account.userId||doc!==entry.loadedDocument||
+        !Su_idlePane(win,win._vildaCurrentPatientId))return false;
+      if(route==="klirens"){
+        if(win.ClcrVisitSave.hasUnsavedMeasurement()!==false)return false;
+      }else if(!win.VildaDocproStatePersistence.isReady()||win.VildaDocproStatePersistence.isRestoring())return false;
+    }else if(route!=="docpro"||!Su_unchangedDocpro(entry,win,doc))return false;
+    // Fence pagehide writes before detaching, as on a normal stale-pane reload.
+    if(win.VildaPanelPacjent.utrwal()!==true)return false;
+    Su_savedViews.delete(doc);
+    Sc_discard(route);
+    return !frame.isConnected;
+  }catch{return false}
+}
 function Sp_begin(route){
   var previous=Sp_current(),next=null,settled=false,entry=l[c],frame=entry&&entry.frame;
   try{
+    if(c==="docpro"&&frame)Su_savedViews.delete(frame.contentDocument);
     if(entry&&entry.loaded&&!entry.stale&&frame&&!frame.hidden){
       Sp_bind(entry);
       var win=frame.contentWindow,doc=frame.contentDocument,api=win&&win.VildaSaveStatusIndicator;
@@ -962,6 +1053,8 @@ function Sp_begin(route){
         ["saved","dirty","new_patient","hidden"].indexOf(decision.state)!==-1;
       if(!continuingSave&&host&&account&&host.userId===account.userId&&sequence!==null&&(readyDecision||pendingSave)&&
         boundary===Sp_boundary&&sequence===Sp_loadSequence()&&win.document===doc&&!Gp5_obcy(win)){
+        if(c==="docpro"&&readyDecision&&decision.state==="saved"&&nativeState==="saved")
+          Su_rememberDocpro(entry,win,host,account,Ss_patientId());
         // A verified empty form still has a native Clear action. Preserve only
         // its paint across restore; Save, Documents and status stay native.
         var clearOnly=readyDecision&&decision.state==="hidden";
@@ -1690,7 +1783,7 @@ function Pp_odtworz(t,e,restoreSource){
 function w(t,Sn_keepRequest,Sn_searchCalendarTransfer,beforeSwitch){Pl_cancel();t=y(t);var Sn_restoreSource=Sn_calendarPreserve(Sn_searchCalendarTransfer);Sn_restoreSource=!!(Sn_restoreSource&&Sn_restoreSource.sourceRoute===t&&Sn_restoreSource.phase!=="forward");if(Sn_focusTarget&&Sn_focusTarget.route!==t)Sn_cancelPaneFocus();var Gp_c=c;
 if(c&&c!==t&&Gp_f(c)===false){Sn_cancelRequest();return false}
 if(beforeSwitch)beforeSwitch();
-if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Sm_parkMenuVisit(Gp_w(c));Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}if(c!==t){Sc_prepare(t);Sw_invalidate()}var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.frame.hidden=!1,c=t;if(t==="lab")e.wasActive=true;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
+if(c&&c!==t)Dpd_invalidate();if(c&&c!==t){Sn_cancelRequest(Sn_keepRequest);Sn_clearTarget();Sn_quietClose(c,Sn_searchCalendarTransfer);b=null}if(c&&c!==t){Sm_parkMenuVisit(Gp_w(c));Sp_begin(t);if(l[c])l[c].sessionRestoreRequired=true}if(c!==t){Sc_prepare(t);Sw_invalidate()}var e=_(t);if(e){e.stale&&(e.stale=!1,B(t)),c&&c!==t&&l[c]&&(Pp_zapisz(l[c]),l[c].frame.hidden=!0),c&&c!==t&&Pw_start(e),Sn_closeFormulaSearch(t,"shell-route-entry"),e.wasActive=true,e.frame.hidden=!1,c=t;Gp_c!==t&&Sp_target(e);try{var r=o.documentElement;r.className=r.className.replace(/\bvilda-route-[a-z]+\b/g,"").replace(/\s{2,}/g," ").trim(),r.classList.add("vilda-route-"+t)}catch{}Sl_syncRouteGeometry();Gp_c&&Gp_c!==t&&Pp_odtworz(t,e,Sn_restoreSource);if(t==="start")try{var u=e.frame?e.frame.contentWindow:null;u&&typeof u.__vildaRemindersResync=="function"&&u.__vildaRemindersResync()}catch{}e.loaded?X():(z(),g(t));var Sm_previous=e.sessionStamp;Gp_c!==t&&Gp_p(t,e);Sm_previous!==e.sessionStamp&&Sm_dirty();Sm_refresh(t==="start");try{o.title=d[t].title+" \u2013 Waga i wzrost"}catch{}et(t),Ct(t),ot(t),at(),ut(),dt(),vt(),Bt(),Y(),ft(),Pl_schedule();try{a.performance&&a.performance.mark&&a.performance.mark("vilda-shell-show-"+t)}catch{}Sn_tryFocusPane()}}function jt(){try{return/iPhone|iPad|iPod/i.test(a.navigator.userAgent||"")?!!(a.matchMedia&&a.matchMedia("(display-mode: standalone)").matches||a.navigator.standalone===!0):!1}catch{return!1}}var A=null;/* P-MODALE (2026-09-17): modal otwarty WEWNATRZ iframe'a nie moze zaslonic docka ani przyciskow powloki — to elementy dokumentu-rodzica, zaden z-index w iframie ich nie przebije. Zmierzone na iPhonie: stopka epikryzy („Anuluj / Dalej") i dol paneli „Jak chronimy dane?" / „Sila szyfrowania" ladowaly pod dockiem. Rozwiazanie w JEDNYM miejscu: powloka patrzy na aktywny panel i gdy widoczna nakladka position:fixed (>=90% szerokosci, >=60% wysokosci okna) siega PONIZEJ gornej krawedzi docka, dodaje sobie klase vilda-pane-modal-open (CSS: dock, FAB i strzalka visibility:hidden — pudelko docka zostaje, wiec pomiary --vilda-shell-dock-h / --vilda-dol-wolny sie nie zmieniaja i nic nie skacze). Arkusze terminarza i ekrany auth koncza sie DOKLADNIE na krawedzi docka (same go mierza), wiec warunek ich nie lapie — ich dock zostaje widoczny, jak dotad. */var Mo=null,Mr=0;function Mw(){var n=!1;try{var t=c&&l[c],e=t&&t.frame?t.frame.contentDocument:null,w=t&&t.frame?t.frame.contentWindow:null,d=o.getElementById("mobileBottomDock");if(e&&e.body&&w&&d){var dr=d.getBoundingClientRect(),fr=t.frame.getBoundingClientRect();if(dr.height>0&&dr.top<fr.bottom){var W=w.innerWidth||0,H=w.innerHeight||0,els=e.querySelectorAll("body > *, body > * > *, dialog[open]");for(var i=0;i<els.length&&!n;i++){var el=els[i];
 // M1 is a non-modal tooltip on a full-size transparent canvas. Its bounds
 // must not hide shell navigation; real overlays still use the geometry check.
 if(el.closest&&el.closest(".vilda-lab-point-preview"))continue;
@@ -2471,4 +2564,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={discardSavedPaneForUpdate:Su_discardSavedPane,getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

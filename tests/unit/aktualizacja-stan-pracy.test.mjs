@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { runInNewContext } from 'node:vm';
+import { MessageChannel, MessagePort } from 'node:worker_threads';
 import { describe, expect, it, vi } from 'vitest';
 
 const source = readFileSync(new URL('../../ios26-ui.js', import.meta.url), 'utf8');
@@ -50,13 +51,20 @@ describe('Aktualizacja wymaga zakończenia pracy w całej karcie', () => {
     'wstrzymuje po wykryciu %s, również podczas wczytywania', key => {
       const host = shell(view(), form());
       host.sessionStorage.getItem = name => name === key ? 'fikcyjny' : null;
-      expect(pending(host)).toBe(true);
+      const work = {};
+      expect(pending(host, work)).toBe(true);
+      expect(work.reason).toBe(key === 'vilda:rapidDraft' ? 'szybka-sciezka' : 'praca');
     });
 
-  it.each(['saved', 'saving', 'error', 'dirty', 'new_patient'])('chroni ukryty formularz w stanie %s', state => {
+  it.each([
+    ['saved', 'praca'], ['saving', 'zapis'], ['error', 'blad-zapisu'],
+    ['dirty', 'formularz'], ['new_patient', 'formularz'],
+  ])('chroni ukryty formularz w stanie %s', (state, reason) => {
     const start = form();
     start.VildaSaveStatusIndicator.getState = () => state;
-    expect(pending(shell(view(), start))).toBe(true);
+    const work = {};
+    expect(pending(shell(view(), start), work)).toBe(true);
+    expect(work.reason).toBe(reason);
   });
 
   it('stan odtworzonej wizyty chroni także stronę bez własnego formularza', () => {
@@ -81,7 +89,9 @@ describe('Aktualizacja wymaga zakończenia pracy w całej karcie', () => {
     expect(pending(host)).toBe(false);
     expect(pending(guest)).toBe(true);
     guest.VildaDataImportExport.captureCurrentUserDataReadOnly = () => ({ bp: { systolic: 120 } });
-    expect(pending(host)).toBe(true);
+    const work = {};
+    expect(pending(host, work)).toBe(true);
+    expect(work.reason).toBe('formularz');
     guest.VildaDataImportExport.getSaveReadiness = () => ({ ready: false, reason: 'guest' });
     expect(pending(guest)).toBe(true);
     const start = form();
@@ -92,20 +102,22 @@ describe('Aktualizacja wymaga zakończenia pracy w całej karcie', () => {
   });
 
   it.each([
-    { VildaHomeGabinet: { isRapidIntake: () => true } },
-    { VildaHomeEncounter: { state: () => ({ mode: 'edit' }) } },
-    { VildaHomeEncounter: { state: () => ({ mode: 'browse', busy: true }) } },
-    { VildaLabClearState: { read: () => 'pending' } },
-    { VildaLabClearState: { read: () => 'busy' } },
-    { ClcrVisitSave: { hasUnsavedMeasurement: () => true } },
-    { VildaHomePatientNative: { hasOpenInlineEditor: () => true } },
-    { VildaDataImportExport: { hasUnconfirmedMainSessionWrite: () => true } },
-    { VildaDataImportExport: { isSaveUserDataPending: () => true } },
-  ])('uwzględnia pracę w tle, przypadek %#', state => {
+    ['szybka-sciezka', { VildaHomeGabinet: { isRapidIntake: () => true } }],
+    ['praca', { VildaHomeEncounter: { state: () => ({ mode: 'edit' }) } }],
+    ['praca', { VildaHomeEncounter: { state: () => ({ mode: 'browse', busy: true }) } }],
+    ['lab-wynik', { VildaLabClearState: { read: () => 'pending' } }],
+    ['lab', { VildaLabClearState: { read: () => 'busy' } }],
+    ['klirens', { ClcrVisitSave: { hasUnsavedMeasurement: () => true } }],
+    ['edytor', { VildaHomePatientNative: { hasOpenInlineEditor: () => true } }],
+    ['blad-zapisu', { VildaDataImportExport: { hasUnconfirmedMainSessionWrite: () => true } }],
+    ['zapis', { VildaDataImportExport: { isSaveUserDataPending: () => true } }],
+  ])('uwzględnia pracę w tle i podaje powód %s, przypadek %#', (reason, state) => {
     const background = form();
     if (state.VildaDataImportExport) Object.assign(background.VildaDataImportExport, state.VildaDataImportExport);
     else Object.assign(background, state);
-    expect(pending(shell(view(), background))).toBe(true);
+    const work = {};
+    expect(pending(shell(view(), background), work)).toBe(true);
+    expect(work.reason).toBe(reason);
   });
 
   it.each(['dialog[open]', '#tzNewTermOverlay', '#noteEditorOverlay.is-open', '#vilda-epicrisis-overlay',
@@ -129,5 +141,160 @@ describe('Aktualizacja wymaga zakończenia pracy w całej karcie', () => {
     background.document.elements.clear();
     background.document.elements.set('clearAllDataBtn', {});
     expect(pending(shell(view(), background))).toBe(true);
+  });
+});
+
+// Ustawienia na wierzchu, ukryte DocPro z zapisaną kartą A i inna zakładka w tle.
+function waitingUpdate(background = view()) {
+  const docpro = form();
+  const host = shell(view(), docpro, background);
+  const frames = host.document.elements.get('appPanes').querySelectorAll();
+  const frame = frames[1];
+  frame.title = 'DocPro';
+  docpro._vildaCurrentPatientId = 'fikcyjny-A';
+  docpro.VildaSaveStatusIndicator.getState = () => 'saved';
+  const stale = vi.fn(() => true);
+  docpro.VildaPanelPacjent = { isPatientOwnershipStale: stale };
+  const discard = vi.fn(pane => frames.splice(frames.indexOf(pane), 1)[0] === pane);
+  host.VildaShell = { discardSavedPaneForUpdate: discard };
+  host.document.querySelectorAll = () => frames;
+  host.top = host;
+  const api = host.VildaServiceWorkerClientLifecycle = {};
+  const state = {};
+  const answer = (message, [port]) => port.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed: true });
+  const worker = { state: 'installed', postMessage: vi.fn(answer) };
+  const prompt = { worker, registration: { waiting: worker }, ready: false, quietSince: 0 };
+  let onMessage;
+  const navigator = { serviceWorker: { addEventListener(type, fn) { if (type === 'message') onMessage = fn; } } };
+  const lifecycle = source.slice(source.indexOf('// BEGIN VILDA UPDATE WORK'), source.indexOf('updateLifecycle.requestAppUpdate = async function'));
+  const tick = runInNewContext(lifecycle + '\nupdatePrompt = prompt; () => updatePromptTick(prompt)', {
+    window: host, document: host.document, navigator, MessageChannel, setTimeout, clearTimeout, clearInterval,
+    D: () => state, prompt,
+  });
+  return { host, docpro, frame, background, stale, discard, api, onMessage, prompt, worker, tick, state };
+}
+
+function waitingUpdateWithClearance(unsaved) {
+  const calculator = form();
+  const context = waitingUpdate(calculator);
+  const calculatorFrame = context.host.document.querySelectorAll('iframe.app-pane')[2];
+  calculatorFrame.title = 'Kalkulator klirensu';
+  calculator._vildaCurrentPatientId = context.docpro._vildaCurrentPatientId;
+  calculator.VildaSaveStatusIndicator.getState = () => 'saved';
+  calculator.ClcrVisitSave = { hasUnsavedMeasurement: () => unsaved };
+  const calculatorStale = vi.fn(() => true);
+  calculator.VildaPanelPacjent = { isPatientOwnershipStale: calculatorStale };
+  return { ...context, calculatorFrame, calculatorStale };
+}
+
+describe('Aktualizacja przy ukrytym DocPro po zamknięciu pacjenta', () => {
+  it('pytania Ustawień, bramki przeładowania i workera są tylko odczytem', () => {
+    const { api, onMessage, stale, discard } = waitingUpdate();
+    expect(api.updateBannerGateReasons()).toContain('docpro');
+    expect(api.canReloadForUpdate()).toBe(false);
+    const postMessage = vi.fn();
+    onMessage({ data: { type: 'VILDA_UPDATE_IDLE' }, ports: [{ postMessage }] });
+    expect(postMessage).toHaveBeenCalledWith(false);
+    expect(stale).not.toHaveBeenCalled();
+    expect(discard).not.toHaveBeenCalled();
+  });
+
+  it('tylko takt oczekującej aktualizacji usuwa stare DocPro i pyta workera o wszystkie okna', async () => {
+    const { tick, prompt, stale, discard, frame, worker, api } = waitingUpdate();
+    await tick();
+    expect(stale).toHaveBeenCalledOnce();
+    expect(discard).toHaveBeenCalledExactlyOnceWith(frame);
+    expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'VILDA_UPDATE_CHECK' }, [expect.any(MessagePort)]);
+    expect(prompt.ready).toBe(true);
+    expect(api.updateBannerGateReasons()).toEqual([]);
+  });
+
+  it('usuwa po jednej nieaktualnej ramce na takt i czeka na zamknięcie obu przed pytaniem do workera', async () => {
+    const { tick, prompt, discard, frame, calculatorFrame, calculatorStale, worker, state } = waitingUpdateWithClearance(false);
+    await tick();
+    expect(discard).toHaveBeenCalledExactlyOnceWith(frame);
+    expect(calculatorStale).not.toHaveBeenCalled();
+    expect(state.updateBannerDeferReasons).toEqual(['klirens-panel']);
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(prompt.ready).toBe(false);
+    await tick();
+    expect(calculatorStale).toHaveBeenCalledOnce();
+    expect(discard).toHaveBeenCalledTimes(2);
+    expect(discard).toHaveBeenNthCalledWith(2, calculatorFrame);
+    expect(worker.postMessage).toHaveBeenCalledExactlyOnceWith({ type: 'VILDA_UPDATE_CHECK' }, [expect.any(MessagePort)]);
+    expect(state.updateBannerDeferReasons).toEqual([]);
+    expect(prompt.ready).toBe(true);
+  });
+
+  it('nie usuwa żadnej z ramek i wskazuje niezapisany pomiar klirensu', async () => {
+    const { tick, prompt, discard, stale, calculatorStale, worker, state } = waitingUpdateWithClearance(true);
+    await tick();
+    expect(state.updateBannerDeferReasons).toEqual(['klirens']);
+    expect(stale).not.toHaveBeenCalled();
+    expect(calculatorStale).not.toHaveBeenCalled();
+    expect(discard).not.toHaveBeenCalled();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(prompt.ready).toBe(false);
+  });
+
+  it.each([
+    ['inna oczekująca wersja', ({ prompt }) => { prompt.registration.waiting = null; }],
+    ['trwa instalacja', ({ worker }) => { worker.state = 'installing'; }],
+    ['widoczne DocPro', ({ frame }) => { frame.hidden = false; }],
+    ['inny panel', ({ frame }) => { frame.title = 'Start'; }],
+    ['gość', ({ host }) => { host.VildaGuestMode = true; }],
+    ['otwarta wizyta', ({ host }) => { host.sessionStorage.getItem = key => key === 'vilda:openEncounter' ? 'B' : null; }],
+    ['wiek w sesji', ({ host }) => { host.VildaPersistence = { readMainSession: () => ({ user: { age: 0 } }) }; }],
+    ['synchronizacja', ({ host }) => { host.VildaSyncIntegration = { isStartupSyncInProgress: () => true }; }],
+    ['zapis', ({ docpro }) => { docpro.VildaDataImportExport.isSaveUserDataPending = () => true; }],
+    ['niezapisana zmiana', ({ docpro }) => { docpro.VildaSaveStatusIndicator.getState = () => 'dirty'; }],
+    ['edytor', ({ docpro }) => { docpro.document.elements.set('dialog[open]', {}); }],
+    ['wynik w dalszej ramce', ({ background }) => { background.VildaLabClearState = { read: () => 'pending' }; }],
+  ])('nie próbuje usuwać ramki, gdy występuje inna przeszkoda (%s)', async (name, block) => {
+    const context = waitingUpdate();
+    block(context);
+    await context.tick();
+    expect(context.stale).not.toHaveBeenCalled();
+    expect(context.discard).not.toHaveBeenCalled();
+    expect(context.worker.postMessage).not.toHaveBeenCalled();
+    expect(context.prompt.ready).toBe(false);
+  });
+
+  it.each([
+    ['wciąż aktualny pacjent', ({ stale }) => stale.mockReturnValue(false), 0],
+    ['brak potwierdzenia', ({ stale }) => stale.mockReturnValue(undefined), 0],
+    ['odmowa', ({ discard }) => discard.mockReturnValue(false)],
+    ['odpowiedź asynchroniczna', ({ discard }) => discard.mockResolvedValue(true)],
+    ['ramka nadal obecna', ({ discard }) => discard.mockReturnValue(true)],
+    ['błąd powłoki', ({ discard }) => discard.mockImplementation(() => { throw new Error('powłoka'); })],
+  ])('pozostawia blokadę DocPro (%s)', async (name, block, attempts = 1) => {
+    const context = waitingUpdate();
+    block(context);
+    await context.tick();
+    expect(context.stale).toHaveBeenCalledOnce();
+    expect(context.discard).toHaveBeenCalledTimes(attempts);
+    expect(context.worker.postMessage).not.toHaveBeenCalled();
+    expect(context.state.updateBannerDeferReasons).toEqual(['docpro']);
+    expect(context.prompt.ready).toBe(false);
+  });
+
+  it('ponownie sprawdza kartę po usunięciu ramki, zanim zapyta workera', async () => {
+    const { host, discard, tick, worker, state } = waitingUpdate();
+    const remove = discard.getMockImplementation();
+    discard.mockImplementation(frame => {
+      host._vildaCurrentPatientId = 'fikcyjny-B';
+      return remove(frame);
+    });
+    await tick();
+    expect(worker.postMessage).not.toHaveBeenCalled();
+    expect(state.updateBannerDeferReasons).toEqual(['praca']);
+  });
+
+  it('po usunięciu ramki respektuje odmowę workera', async () => {
+    const { tick, worker, prompt, state } = waitingUpdate();
+    worker.postMessage.mockImplementation((message, [port]) => port.postMessage({ type: 'VILDA_UPDATE_RESULT', allowed: false }));
+    await tick();
+    expect(prompt.ready).toBe(false);
+    expect(state.updateBannerDeferReasons).toEqual(['inne-okno']);
   });
 });

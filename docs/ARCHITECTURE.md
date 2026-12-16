@@ -1070,6 +1070,27 @@ niezapisane wyniki, edytory, zapis i odtwarzanie. Powłoka sprawdza także ukryt
 Po 1,5 s bez przeszkód wraca baner albo odłożona ikona. Nie ma obejścia po dziesięciu minutach.
 Błąd wczytania ramki może wywołać sprawdzenie dostępności nowej wersji bez żądania aktywacji.
 
+**Ukryte panele po zmianie pacjenta (2026-12-16).** Po obejrzeniu zapisanej wizyty A,
+wybraniu B na Starcie i zamknięciu karty B może zostać nieaktualna ramka A.
+Po zmianie pacjenta nie da się już uzyskać bieżącej decyzji o zapisie A.
+Dlatego przy opuszczaniu DocPro powłoka weryfikuje zapis i tryb tylko do odczytu,
+a potwierdzenie wiąże z dokumentem w pamięci. Edycja, wczytanie i wyczyszczenie
+formularza unieważniają potwierdzenie. Przy oczekującej aktualizacji i pustej sesji,
+gdy nic innego w tym oknie nie blokuje przeładowania, powłoka porównuje ponownie
+konto, właściciela, dokument, stan zapisu, referencję, pola formularza oraz historię
+pomiarów i leczenia. Uwzględnia automatyczny powrót dwóch pustych list bisfosfonianów do pierwszej opcji podczas
+zmiany pacjenta.
+
+W tle mogło się też wczytać DocPro lub kalkulator klirensu z danymi A. W przypadku
+panelu, który nigdy nie był wyświetlony, powłoka weryfikuje tożsamość wczytanego
+dokumentu, konto, właściciela, zapis i stan operacji. Dla klirensu wymaga również
+potwierdzenia braku niezapisanego pomiaru. Raz otwartego kalkulatora nie usuwa.
+Odłącza najwyżej jedną potwierdzoną nieaktualną ramkę na raz, z zablokowanym
+zapisem przy opuszczaniu strony. Następnie ponawia pełną kontrolę. Nie wywołuje
+zapisu wizyty ani polecenia „Wyczyść”. W razie wątpliwości zachowuje ramkę
+i wskazuje odpowiedni panel w Ustawieniach. Osobne komunikaty wskazują m.in. niezapisany
+wynik w „Jednostkach lab.”, pomiar klirensu, otwarty edytor lub niepotwierdzony zapis.
+
 Aktywny worker na `VILDA_UPDATE_CHECK` i oczekujący na `SKIP_WAITING` pytają okna
 aplikacji w zakresie rejestracji, w tym samodzielne strony i okna jeszcze nieprzejęte.
 Odpowiedzi przez `MessageChannel` zawierają wyłącznie zgodę lub odmowę. Brak odpowiedzi,
