@@ -728,12 +728,12 @@
   "sha256": "d8bdf043c83fb56e3fb1ef0b2eb724f0b0a7b408d5cc666586eb1940b6e31f39"
  },
  "cukrzyca.js": {
-  "v": 31,
-  "sha256": "bba4bbba4bbebf60ffe82271165bd534b807d6d636d7d15558b51e1136bde9d2"
+  "v": 32,
+  "sha256": "b96a2f6cd70b2a6f160dca2c25585dd3ed0a6b9b683ae39571acfabf4af9d577"
  },
  "custom-fixes.js": {
-  "v": 92,
-  "sha256": "ca501c089bc78db37d65021fa72e95536c13fa9b2677dc06ea2a493af9c8a78a"
+  "v": 93,
+  "sha256": "c0cc4264f3a9fae0c064902f8747ac6e91951cf890ce50e2e845ff70b419f222"
  },
  "docpro_state_persist.js": {
   "v": 11,

@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.779';
+const SW_VERSION = '1.1.780';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -4664,6 +4664,7 @@ const OPTIONAL_ASSETS = [
   '/cukrzyca.js?v=29',
   '/cukrzyca.js?v=30',
   '/cukrzyca.js?v=31',
+  '/cukrzyca.js?v=32',
   '/gh_therapy_monitor.js',
   '/gh_therapy_monitor.js?v=13',
   '/gh_therapy_monitor.js?v=14',
@@ -5272,6 +5273,7 @@ const OPTIONAL_ASSETS = [
   '/custom-fixes.js?v=90',
   '/custom-fixes.js?v=91',
   '/custom-fixes.js?v=92',
+  '/custom-fixes.js?v=93',
   '/reposition.js?v=7',
   '/vilda_klawiatura.js?v=1',
   '/vilda_klawiatura.js?v=2',
