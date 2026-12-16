@@ -793,3 +793,90 @@ describe('DocPro — powtórzenie bieżącego pomiaru w nowej wizycie tego sameg
     expect(h.api.getCurrentDecision().state).toBe('dirty');
   });
 });
+
+describe('Status wizyty po odtworzeniu lat z pełnych miesięcy pomiaru', () => {
+  const pid = 'fictional-current-patient';
+  const visit = { version: 1, patientId: pid, origin: 'legacy-inferred',
+    visitId: 'bf730519-f5db-4152-a562-d10fa9968a51', clinicalDateISO: '2026-10-31',
+    createdAtISO: '2026-10-31T12:00:00.000Z' };
+  const old = { ageMonths: 80, ageYears: 6.67, height: 118, weight: 22 };
+  const exact = { ...old, ageYears: 6 + 8 / 12 };
+  const missing = { ageMonths: 90, height: 124, weight: 25 };
+  const rows = (...measurements) => ({ data: { measurements } });
+  const record = (...values) => ({ ...patient(), visit, growthBasic: rows(...values) });
+
+  it.each(['growthBasic', 'advanced'])('rozpoznaje tylko projekcję tabeli %s, zachowuje zakresy operacji i dane źródłowe', name => {
+    const initial = { ...patient(), visit, [name]: rows(old, missing) };
+    const h = environment({ loaded: true, initial });
+    const ref = h.api.getReferenceFingerprint(), before = h.api.getCurrentDecision();
+    const live = { ...initial, [name]: rows(exact, { ...missing, ageYears: 7.5 }) };
+    h.setForm(live);
+    expect(h.api.getCurrentDecision()).toMatchObject({ ready: true, state: 'saved' });
+    expect(h.api.isSubmittedFormCurrent(before.scope)).toBe(false);
+    expect(h.api.isCurrentDecision(before.scope)).toBe(false);
+    expect(h.api.getReferenceFingerprint()).toBe(ref);
+    expect(h.session()).toEqual(initial);
+    expect(h.form()).toEqual(live);
+    expect(h.writes).not.toHaveBeenCalled();
+    h.setSession(live);
+    delete h.win.VildaDataImportExport.captureCurrentUserDataReadOnly;
+    h.api.reconcileFromSharedReference();
+    expect(h.api.getState()).toBe('saved');
+    h.setSession({ ...live, [name]: rows(exact, { ...missing, ageYears: 7.5, height: 124.01 }) });
+    h.api.reconcileFromSharedReference();
+    expect(h.api.getState()).toBe('dirty');
+  });
+
+  it('porównuje dwie tabele oraz domyślną kartę SGA w tej samej wizycie', () => {
+    const initial = { ...record(old), advanced: rows(missing), perinatal: { birthWeightG: 1650 } };
+    const h = environment({ loaded: true, initial });
+    const live = { ...initial, growthBasic: rows(exact), advanced: rows({ ...missing, ageYears: 7.5 }),
+      birth: { sourceChoice: 'niklasson', sourceKeys: ['niklasson'], sex: 'male', days: '0', weight: '1650' } };
+    h.setForm(live);
+    expect(h.api.getCurrentDecision().state).toBe('saved');
+    h.setForm({ ...live, birth: { ...live.birth, weight: '1651' } });
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it.each([
+    { ageMonths: 79 }, { ageYears: 6.6667 }, { ageYears: 6.66 }, { ageYears: undefined },
+    { height: 118.01 }, { weight: 21.99 }, { arrowComment: 'Uwaga' }, { boneAgeYears: 6.5 },
+    { dateISO: '2026-01-21' }, { uid: 'other' }, { ghId: 'gh-1' },
+  ])('wykrywa korektę lub dodanie informacji %j', edit => {
+    const h = environment({ loaded: true, initial: record(old) });
+    h.setForm(record({ ...exact, ...edit }));
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it('odrzuca dowolne zaokrąglenie do miesiąca, błędne typy i zmianę w odwrotną stronę', () => {
+    for (const value of [6.668, 6.66, 6.671, '6.67']) {
+      const h = environment({ loaded: true, initial: record({ ...old, ageYears: value }) });
+      h.setForm(record(exact));
+      expect(h.api.getCurrentDecision().state).toBe('dirty');
+    }
+    const h = environment({ loaded: true, initial: record(exact) });
+    h.setForm(record(old));
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+
+  it('nie zmienia porównania innej osoby, wizyty, kolejności, liczby wierszy ani kopii danych w innych modułach', () => {
+    const initial = record(old, missing);
+    const h = environment({ loaded: true, initial });
+    const live = record(exact, missing);
+    for (const value of [record(exact), record(missing, exact), record(exact, missing, exact),
+      { ...live, visit: { ...visit, patientId: 'other' } },
+      { ...live, visit: { ...visit, visitId: 'bf730519-f5db-4152-a562-d10fa9968a52' } },
+      { ...live, user: { ...live.user, weight: 42 } }]) {
+      h.setForm(value);
+      expect(h.api.getCurrentDecision().state).toBe('dirty');
+    }
+    for (const owner of [{ patientId: 'other' }, { visit: { ...visit, patientId: 'other' } }, { visit: undefined }]) {
+      const foreign = environment({ loaded: true, initial: { ...initial, ...owner } });
+      foreign.setForm({ ...live, ...owner });
+      expect(foreign.api.getCurrentDecision().state).toBe('dirty');
+    }
+    const gh = environment({ loaded: true, initial: { ...initial, ghTherapyPoints: [old] } });
+    gh.setForm({ ...live, ghTherapyPoints: [exact] });
+    expect(gh.api.getCurrentDecision().state).toBe('dirty');
+  });
+});
