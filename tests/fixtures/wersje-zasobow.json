@@ -1168,8 +1168,8 @@
   "sha256": "e277d8f3787228ed7bad34ebc873873d7be0147cd43ee7dc3c8f393377c83c5d"
  },
  "vilda_auth_ui.css": {
-  "v": 104,
-  "sha256": "523ea97fcebf50c222ddbef18f69f40c3c1ebba2b262840c60dafa30a5970169"
+  "v": 105,
+  "sha256": "d41708c7d5b2d4a76a26a376cc5ecf13861afcff66b36bb606f0d8a9184ea7d0"
  },
  "vilda_auth_ui.js": {
   "v": 619,
@@ -1296,8 +1296,8 @@
   "sha256": "9ac6d28b26b80f703bc7783fa56d18fe2b6c87aae71d62748152968d9a4462a1"
  },
  "vilda_chrome.js": {
-  "v": 436,
-  "sha256": "7bc6d2ae5aa1140c8ff12031fe0f4daaed85d6cd16ca89cfbb8adbbbfa56a33d"
+  "v": 437,
+  "sha256": "5a957875edaf2085deab35fb1ae8647d57b0c0df85e59d44da90e632e2a9b663"
  },
  "vilda_clear_recovery.js": {
   "v": 1,
@@ -1964,8 +1964,8 @@
   "sha256": "9bbc347acbc55490fe7adddb177a7f5e70aed73d28c652a6e229eca3772ef2ee"
  },
  "vilda_nowe_urzadzenie.js": {
-  "v": 2,
-  "sha256": "4a4bf688b304370074a6ff023e6f877bebfb1bd67a7ca39ee45a933b7a7cbf07"
+  "v": 3,
+  "sha256": "59917b8edaca5987601a03136a12a4ea046722c76d286f36384a9706d239390c"
  },
  "vilda_obesity_banner.css": {
   "v": 7,
@@ -2064,8 +2064,8 @@
   "sha256": "cb10c50e8d6643fa2dc48b01acf84d346166862184285358a25a6bc15c4342e6"
  },
  "vilda_persist_runtime.js": {
-  "v": 33,
-  "sha256": "fbe2ffbd1496bdb6c58a46846c94383e9111d79e048b432a8078fba40741414b"
+  "v": 34,
+  "sha256": "aa0b072c5bbfc3d4d10500de4979b868a327b662ee2b4d637a436bc53d5fcf73"
  },
  "vilda_persistence_adapter.js": {
   "v": 44,
@@ -2232,8 +2232,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 335,
-  "sha256": "7623edcfd073c908c5925332a5b27dd5e7ec3bd9160975b73a32fc89cf342dc9"
+  "v": 336,
+  "sha256": "f2052e0c541ba2ff5513ee411b0ed2ac7a409fe6bd04908651dc974a826c1c1e"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2248,8 +2248,8 @@
   "sha256": "9fbbf6035d5809c3fc12300fac774bdc831c61d8c90e9959b018d323fc6eb270"
  },
  "vilda_shell.js": {
-  "v": 121,
-  "sha256": "757b2de32a9c37f7af6581ea0662b38f75723700fc417f2f5a2bb85618284bed"
+  "v": 122,
+  "sha256": "637c4104d6ff34710b374f901036276cbab20e22913f9c24cf1b8349a643b25b"
  },
  "vilda_spojnosc_zapisow.js": {
   "v": 3,
