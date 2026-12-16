@@ -105,6 +105,7 @@ for (const width of [1440, 390]) {
               check('terminal state already reached', reachedFinal, false);
               check('status.state', status.state, 'loading');
               check('status.text', status.text, 'Wczytywanie…');
+              if (status.header) check('status.ariaLabel', status.ariaLabel, 'Wczytywanie…');
               check('status.busy', status.busy, 'true');
               check('status.ariaDisabled', status.ariaDisabled, 'true');
               loading += 1;

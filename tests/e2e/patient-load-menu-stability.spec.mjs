@@ -33,6 +33,7 @@ function expectLoading(control, { visible = true } = {}) {
   if (visible) expect(control.visible).toBe(true);
   expect(control.state).toBe('loading');
   expect(control.text).toBe('Wczytywanie…');
+  if (control.header) expect(control.ariaLabel).toBe('Wczytywanie…');
   expect(control.busy).toBe('true');
   expect(control.ariaDisabled).toBe('true');
 }
