@@ -2,7 +2,7 @@ import { expect, test } from '../support/test-czas.mjs';
 import { rawCareStorage } from '../support/care-plans-model-fixture.mjs';
 import { CARE_PANEL, CARE_WORKSPACE, mutatePlan, readPlan, selectPlan } from '../support/care-plans-fixture.mjs';
 import { loadPatient, readyForPatient } from '../support/centile-live-fixture.mjs';
-import { TEMPLATE_REVIEW, TEMPLATE_ROOT, beginTemplate, captureTemplateUI, createSecondTemplateAccount, ensureTemplates,
+import { TEMPLATE_REVIEW, TEMPLATE_ROOT, beginTemplate, captureTemplateUI, changeAccountAndReleaseTemplateRead, ensureTemplates,
   fillTemplateFirstStep, getTemplate, listTemplates, openTemplate, openTemplates, previewTemplateDraft,
   rawTemplateStorage, saveSimpleTemplate, templateFixture, templateRevisions, templateRow } from '../support/care-templates-fixture.mjs';
 
@@ -226,14 +226,27 @@ test('care templates discard unsaved RAM on F5 and ignore an old decoded result 
   });
   await templateRow(library, item.templateId).getByRole('button', { name: 'Podgląd', exact: true }).click();
   await page.waitForFunction(() => window.__fictionalTemplateReadWaiting);
+  const firstUser = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  expect(firstUser).toBeTruthy();
   await page.evaluate(() => window.VildaVault.lock());
   await expect(page.locator('.vct-dialog')).toHaveCount(0);
-  await createSecondTemplateAccount(page);
-  await page.evaluate(() => window.__fictionalReleaseTemplateRead());
-  await page.waitForFunction(() => window.__fictionalTemplateReadFinished);
-  await page.evaluate(() => new Promise(resolve => { requestAnimationFrame(() => { requestAnimationFrame(resolve); }); }));
+  // Let the real account-change reload start, but hold the response until
+  // the old decoded value has reached the UI of the second account.
+  let resume;
+  const hold = new Promise(resolve => { resume = resolve; });
+  await page.route(url => url.pathname === '/index.html', async route => {
+    await hold;
+    await route.fallback();
+  }, { times: 1 });
+  const [, checked] = await Promise.all([
+    page.waitForEvent('framenavigated', frame => frame === page.mainFrame()),
+    changeAccountAndReleaseTemplateRead(page, item.title).finally(() => resume()),
+  ]);
+  expect(checked).toEqual({ userId: expect.any(String), active: true, finished: true, dialogs: 0, firstTitlePresent: false });
+  expect(checked.userId).not.toBe(firstUser);
+  await page.waitForLoadState('load'); await readyForPatient(page); await ensureTemplates(page);
+  expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).toBe(checked.userId);
   await expect(page.locator('.vct-dialog')).toHaveCount(0);
-  await page.reload({ waitUntil: 'load' }); await readyForPatient(page); await ensureTemplates(page);
   expect(await listTemplates(page)).toEqual([]);
   const secondLibrary = await openTemplates(page);
   await expect(secondLibrary.locator('.vct-template-row')).toHaveCount(0);

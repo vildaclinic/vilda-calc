@@ -145,6 +145,92 @@ describe('native startup of an unassigned visit with a populated form', () => {
     expect(h.win.crypto.randomUUID).not.toHaveBeenCalled();
   });
 
+  function anonymousShell() {
+    const h = anonymousVisitStartup('Fikcyjna Wizyta');
+    const activation = {};
+    h.host.VildaShell = {
+      captureSessionWriter: () => activation,
+      isSessionWriterCurrent: token => token === activation,
+    };
+    delete h.options.collectUserData;
+    return h;
+  }
+
+  it.each(['same', 'patient', 'age', 'points', 'intake', 'drug', 'dose number', 'account', 'writer', 'manual PAL', 'manual diet', 'diet goal'])(
+    'the shell can carry a verified anonymous draft across pane defaults only (%s)', async cause => {
+      const h = anonymousShell();
+      h.inputs.set('customGoalKg', { id: 'customGoalKg', value: '', tagName: 'INPUT' });
+      const stored = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+      stored.doctor.isDoctor = true;
+      stored.bisphos.indication = 'oi';
+      stored.bisphos.doseNumber = 'first';
+      stored.plan.dietLevel = 'moderate';
+      if (cause === 'patient') stored.visit.patientId = ID_Y;
+      if (cause === 'age') stored.user.age = 14;
+      if (cause === 'points') stored.ghTherapyPoints = [{ id: 'fictional-other' }];
+      if (cause === 'intake') stored.intake.history = [{ ageMonths: 144, height: 153, weight: 40 }];
+      if (cause === 'drug') stored.bisphos.drug = 'fictional';
+      if (cause === 'dose number') stored.bisphos.doseNumber = 'other';
+      if (cause === 'manual diet') stored.plan.dietaWybrana = true;
+      if (cause === 'diet goal') stored.plan.customGoalKg = 55;
+      if (cause === 'manual PAL') Object.assign(stored.plan, { palFactor: 1.8, palWybrany: true });
+      h.setSession(stored);
+      h.persistence.readMainSession.mockImplementationOnce(() => {
+        if (cause === 'account') h.switchAccount();
+        if (cause === 'writer') h.host.VildaShell.isSessionWriterCurrent = () => false;
+        return clone(stored);
+      });
+
+      await h.finishBoot();
+
+      expect(h.readVisit()).toEqual(cause === 'same' ? h.visit : null);
+      expect(h.initialApply).not.toHaveBeenCalled();
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toEqual(stored);
+      if (cause === 'same') {
+        h.inputs.get('height').value = '159';
+        expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+        expect(h.persistence.readMainSession()).toMatchObject({
+          visit: h.visit, user: { height: 159 }, doctor: stored.doctor, bisphos: stored.bisphos,
+        });
+      }
+    },
+  );
+
+  it.each(['same', 'manual', 'different plan', 'different intake', 'missing model'])(
+    'continues a hidden automatic PAL only for the same calculated pair (%s)', async cause => {
+      const h = anonymousShell();
+      h.win.energyDefaultPlanPal = () => 1.6;
+      if (cause !== 'missing model') h.win.energyNormalizePal = () => ({ pal: 1.6 });
+      const stored = clone(h.session);
+      stored.plan.palFactor = cause === 'different plan' ? 1.7 : 1.6;
+      stored.plan.palWybrany = cause === 'manual';
+      stored.intake.pal = cause === 'different intake' ? '1.7' : '1.6';
+      h.setSession(stored);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(cause === 'same' ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      expect(h.persistence.readMainSession()).toEqual(stored);
+    },
+  );
+
+  it.each(['current', 'replaced'])('the first write after retaining a shell draft requires the original visit (%s)', async cause => {
+    const h = anonymousShell();
+    h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });
+    const draft = { ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit };
+    h.setSession(draft);
+    await h.finishBoot();
+    expect(h.readVisit()).toEqual(h.visit);
+
+    if (cause === 'replaced') draft.visit = { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' };
+    h.setSession(draft);
+    h.inputs.get('height').value = '159';
+    expect(h.api.saveMainSessionNow({ force: true })).toBe(cause === 'current');
+    expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(cause !== 'current');
+    expect(h.persistence.readMainSession().visit).toEqual(draft.visit);
+    expect(h.persistence.readMainSession().user.height).toBe(cause === 'current' ? 159 : 158);
+  });
+
   it('keeps the active visit even when the saved form values match', async () => {
     const h = anonymousVisitStartup();
     const current = { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' };

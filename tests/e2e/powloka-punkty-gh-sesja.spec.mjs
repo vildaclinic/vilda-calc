@@ -27,6 +27,10 @@ const TYTULY = { start: 'Start', docpro: 'DocPro', klirens: 'Kalkulator klirensu
 async function przejdz(page, cel) {
   await page.evaluate((p) => window.VildaShell.navigate(p), cel);
   const fr = await ramka(page, TYTULY[cel]);
+  await expect(page.locator(`iframe.app-pane[title="${TYTULY[cel]}"]`)).toBeVisible();
+  await fr.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
+    && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
+    && !window.VildaDataImportExport.isMainSessionRestorePending());
   await page.waitForTimeout(PO_PRZEJSCIU_MS);
   return fr;
 }
@@ -61,17 +65,25 @@ async function otworzPowloke(page) {
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   start = await ramka(page, 'Start');
-  await start.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked()
+  await start.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
+    && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
+    && !window.VildaDataImportExport.isMainSessionRestorePending()
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1500);
   await wpisz(start, { name: 'Fikcyjna Ewa', age: '13', ageMonths: '0', sex: 'F', height: '146.2', weight: '44' });
-  await page.waitForTimeout(1500);
+  await start.waitForFunction(() => {
+    const draft = window.VildaPersistence.readMainSession();
+    return draft?.visit?.patientId === null && draft.visit.visitId
+      && draft.user?.height === 146.2 && draft.user.weight === 44;
+  });
   return start;
 }
 
 // Nowy punkt „Włączenie leczenia” z bieżącej wizyty — prawdziwy monitor GH w DocPro (karta, program, preparat).
 async function dodajPunktWDocPro(docpro) {
   await docpro.waitForFunction(() => typeof window.ghAddTherapyPoint === 'function' && Boolean(window.vildaGhIgfPersistApi), null, { timeout: 30000 });
+  // The legacy edit path is exercised only after the actual session and guard are ready.
+  await docpro.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending()
+    && window.VildaDocproVisitGuard && !window.VildaDocproVisitGuard.isReadOnly());
   await docpro.evaluate(() => { window.vildaGhIgfPersistApi.ensureMounted(); });
   await wpisz(docpro, { therProg: 'SNP', therDrug: 'Omnitrope 10 mg' });
   const przed = await docpro.evaluate(() => (window.ghTherapyPoints || []).length);
