@@ -1288,9 +1288,9 @@ function Cm_menuActions(mobile){
     var split=!mobile&&item[0]==="saveDataBtnSidebar";
     if(split)html+='<div class="chrome-menu-save-line">';
     html+='<'+(mobile?'button':'a')+' '+attrs+' class="'+item[3]+' '+(mobile?'chrome-drawer-btn':'sidebar-link')+'" aria-label="'+item[4]+'" aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="'+item[2]+'" aria-hidden="true"></span><span>'+item[1]+'</span></'+(mobile?'button':'a')+'>';
-    if(split)html+='<button type="button" id="docproVisitToggleSidebar" aria-label="Więcej działań wizyty" aria-controls="docproVisitMenuSidebar" aria-expanded="false" title="Więcej działań wizyty" hidden>'+Ch_vspIcon("down")+'</button>'+
-      '<div id="docproVisitMenuSidebar" hidden><button type="button" id="docproFinishVisitSidebar" aria-label="Zakończ wizytę" aria-describedby="docproFinishHintSidebar" disabled>'+Ch_vspIcon("finish")+
-      '<span>Zakończ wizytę<small id="docproFinishHintSidebar"></small></span></button></div></div>';
+    if(split)html+='<button type="button" id="docproVisitToggleSidebar" aria-label="Wi\u0119cej dzia\u0142a\u0144 wizyty" aria-controls="docproVisitMenuSidebar" aria-expanded="false" title="Wi\u0119cej dzia\u0142a\u0144 wizyty" hidden>'+Ch_vspIcon("down")+'</button>'+
+      '<div id="docproVisitMenuSidebar" hidden><button type="button" id="docproFinishVisitSidebar" aria-label="Zako\u0144cz wizyt\u0119" aria-describedby="docproFinishHintSidebar" disabled>'+Ch_vspIcon("finish")+
+      '<span>Zako\u0144cz wizyt\u0119<small id="docproFinishHintSidebar"></small></span></button></div></div>';
   });
   return html+'<button type="button" class="chrome-menu-clear-button" data-menu-clear disabled aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="eraser" aria-hidden="true"></span><span data-menu-clear-label>Wyczy\u015b\u0107</span></button></div></div>';
 }
@@ -1325,7 +1325,7 @@ function Ch_finishDocpro(opened,anchor){
     current.button.click();
     return;
   }
-  F(anchor,current?.button.disabled?current.button.title:"Sprawdź, czy nadal edytujesz tę samą wizytę.");
+  F(anchor,current?.button.disabled?current.button.title:"Sprawd\u017A, czy nadal edytujesz t\u0119 sam\u0105 wizyt\u0119.");
   Ch_refreshSaveState();
 }
 function Cm_paintDocproMenu(action){
@@ -1916,7 +1916,7 @@ function Ch_patientPopoverModel(value,state,docproFinish){
   var close={key:"close",icon:"close",label:"Zamknij kart\u0119 pacjenta",sub:unsaved?"zapyta, co zrobi\u0107 z niezapisanymi zmianami":""};
   if(!card||!card.onCard){
     primary=back?{key:"return",icon:"back",label:"Wr\u00F3\u0107 do wizyty"}:{key:"card",icon:"card",label:"Otw\u00F3rz kart\u0119 pacjenta"};
-    if(docproFinish)rows.push({key:"finish",icon:"finish",label:"Zakończ wizytę",disabled:docproFinish.button.disabled,sub:docproFinish.button.title});
+    if(docproFinish)rows.push({key:"finish",icon:"finish",label:"Zako\u0144cz wizyt\u0119",disabled:docproFinish.button.disabled,sub:docproFinish.button.title});
     rows.push(docs);
   }else if(open){
     // P-ZAKONCZ-AKTYWNY: during a save of this open visit the finish waits for it, as the chart header's button does.
