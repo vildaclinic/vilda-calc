@@ -56639,3 +56639,18 @@ Zmiana dotyczy nawigacji. Wzory, progi, jednostki, dane i zapis pozostają bez
 zmian. Fikcyjne przypadki odtwarzają testy `home-dialog-history.test.mjs`,
 `historia-okien-startu.spec.mjs` (komputer) i
 `historia-okien-startu-mobile.spec.mjs` (telefon).
+
+### Data urodzenia z zapisanej wizyty w Gabinecie (2026-12-16)
+
+Zgodnie z decyzją właściciela (§ 2 pkt 30 w `EDM_AGENT_GUIDE.md`) przy braku
+daty urodzenia w kartotece źródłem jest data wpisana przez użytkownika podczas
+zapisywanej wizyty. Kolejne wizyty korzystają z niej do wyliczenia wieku.
+Dotyczy to wszystkich pacjentów Gabinetu. Błędna data może zmienić wiek
+i wyniki zależne od wieku. Poprawia się ją w „Edytuj pacjenta”. Wzory, progi,
+źródła norm i wyniki wcześniejszych wizyt pozostają bez zmian.
+
+Przypadek syntetyczny z `patient-profile-vault.test.mjs` i testu formularza
+`gabinet-data-urodzenia-z-wizyty.spec.mjs` obejmuje kartotekę bez daty
+i zapis wizyty z datą urodzenia. Dla daty `2016-11-03` oczekiwane pole
+w kartotece to `2016-11-03`. Nowa wizyta wyświetla datę w formacie
+`DD-MM-RRRR` oraz wiek w latach i miesiącach wyliczony na dzień wizyty.
