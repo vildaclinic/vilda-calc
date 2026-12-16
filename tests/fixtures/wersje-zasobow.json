@@ -1057,11 +1057,11 @@
  },
  "obesity_response_criteria.js": {
   "v": 6,
-  "sha256": "74d3331bf00f24e62d591d2a014cefba0e88a0de1b9d3935f1071689f9c98a96"
+  "sha256": "530a98130b268c2c70665560b09e3133b160210155a2c92821d002ff20790f6c"
  },
  "obesity_therapy.js": {
   "v": 14,
-  "sha256": "880f9c3e6b607a13979bffecfdce5448fb883f0bb71cb92ae4a1772c78affaf6"
+  "sha256": "0a8e1c8a5d6611b0a4c62cbe391ad70d0a88fc21151bbef853e6c21b26d8f82f"
  },
  "obesity_therapy_monitor.js": {
   "v": 34,
