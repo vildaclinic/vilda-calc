@@ -5930,6 +5930,14 @@ Zmiany nie wymagają kompilacji. Po `npm run podbij-wersje` odtwórz pakiet pole
 właściciela kopii. W `vilda_shell.js` funkcja `Gp_f` informuje powłokę o odmowie, zanim `w`
 odda formularz następnej stronie. Wersje ustala `npm run podbij-wersje`. Nie ma kroku kompilacji.
 
+Znacznik wersji formularza powstaje w `vilda_home_encounter.js` (`draftForSession`).
+`vilda_data_import_export.js` przenosi go w lokalnej kopii formularza.
+`vilda_ui_intents.js` zachowuje identyfikator wersji w szyfrowanej sesji edycji.
+`resumeEncounter` sprawdza kopię i wersję w sejfie. W `vilda_shell.js`
+`Sm_receiptCurrent` sprawdza właściciela rozpoczętego zapisu także po zmianie strony.
+Po `npm run podbij-wersje` odtwórz pakiet interfejsu wizyty poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
+
 ## Terminarz i Dokumenty (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
@@ -6023,3 +6031,32 @@ Opcja `--write` odtwarza tę warstwę. Po zmianie sejfu sprawdź także
 strony skrót jest dostępny w zaszyfrowanej intencji `open-encounter` z `vilda_ui_intents.js`.
 `vilda_data_import_export.js` i `vilda_shell.js` rozdzielają zgodę na zapis
 od odbioru jego potwierdzenia. Korekta GH przechodzi przez `vilda_gh_punkty_karta.js`.
+
+## Terminarz i ochrona serii (2026-12-16)
+
+Po warstwie `tools/visit-commit-vault-delta.mjs` narzędzie `tools/calendar-note-vault-delta.mjs`
+włącza `tools/calendar-note-vault-mutation.fragment.txt` do `vilda_vault.js`. Opcja
+`--write` odtwarza tę warstwę. Po zmianie sprawdź ją przez
+`node tools/calendar-note-vault-delta.mjs` oraz `node tools/visit-commit-vault-delta.mjs`.
+Zweryfikuj skróty w `runtime/clinical-workspace-v1/manifest.json` przez
+`node tools/check_clinical_workspace_boundary.mjs`.
+
+W `vilda_terminarz.js` funkcja `TzReadSeries` sprawdza całą serię przed filtrowaniem,
+a `TzWriteSeries` zachowuje plan ponowienia w otwartym formularzu. Testy obejmują
+`tests/unit/vault-terminarz-serie.test.mjs`, `tests/e2e/terminarz-transakcje.spec.mjs`
+i `tests/e2e/terminarz-seria-mieszana.spec.mjs`.
+
+## Właściciel epikryzy (2026-12-16)
+
+Zmiana bezpośrednio w pliku wykonawczym `vilda_epicrisis_ui.js`. Przy odtwarzaniu
+z wcześniejszej wersji zachowaj blok od `var y = null, prefill = null` do `Le`
+razem z obsługą zdarzeń i zamykania w `ae`. Oba wejścia do kreatora wywołują
+`Le`. W Gabinecie `openWizard` pobiera dane otwartej wizyty z
+`VildaPerinatalSource.visitPayload`. Na klasycznej karcie `readPrefill` sprawdza,
+czy odpowiedź sejfu jest aktualna. Zachowaj wywołania `currentWizard` w obsłudze
+kroków, generowania, kopiowania i pobrania, w tym w kontynuacjach asynchronicznych
+`Ve`. W `vilda_home_growth.js` funkcja `openEpicrisis` przekazuje odmowę otwarcia.
+
+Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`. Ochronę sprawdzają
+`tests/e2e/epikryza-pacjent.spec.mjs` i `tests/e2e/epikryza-docx.spec.mjs`.
