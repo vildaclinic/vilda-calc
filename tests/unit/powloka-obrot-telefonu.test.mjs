@@ -3,7 +3,7 @@ import { nasluchy, powloka } from '../support/powloka-harness.mjs';
 
 // Cały produkcyjny vilda_shell.js. Atrapa pozwala rozdzielić sygnały, które
 // Safari może doręczyć w innych klatkach: viewport, orientacja i chrome.
-function telefon({ phone = true } = {}) {
+function telefon({ phone = true, standalone = false } = {}) {
   const writes = [], observers = [];
   const geometry = { top: 59, header: 91, dock: 105, viewport: 956, layout: 956 };
   let main, header, dock;
@@ -11,14 +11,19 @@ function telefon({ phone = true } = {}) {
     if (phone) doc.documentElement.classList.add('vilda-phone');
     win.innerWidth = 440; win.innerHeight = 956; win.cancelAnimationFrame = win.clearTimeout;
     Object.defineProperty(doc.documentElement, 'clientHeight', { get: () => geometry.layout });
-    win.visualViewport = nasluchy({ get height() { return geometry.viewport; } });
+    win.navigator.userAgent = 'iPhone';
+    win.navigator.standalone = standalone;
+    win.visualViewport = nasluchy({ scale: 1, offsetTop: 0, get height() { return geometry.viewport; } });
     main = doc.createElement('main'); header = doc.createElement('header'); dock = doc.createElement('nav');
     Object.defineProperty(main.style, 'height', {
       get: () => writes.at(-1), set(value) { writes.push(value); },
     });
     Object.defineProperty(header, 'offsetTop', { get: () => geometry.top });
     header.getBoundingClientRect = () => ({ height: geometry.header });
-    dock.getBoundingClientRect = () => ({ top: geometry.layout - geometry.dock, height: 84 });
+    dock.getBoundingClientRect = () => {
+      const top = geometry.layout - geometry.dock, height = Math.min(geometry.dock, 84);
+      return { top, height, bottom: top + height };
+    };
     const oldGetById = doc.getElementById;
     doc.getElementById = (id) => id === 'mobileBottomDock' ? dock : oldGetById(id);
     const create = doc.createElement;
@@ -53,6 +58,67 @@ function telefon({ phone = true } = {}) {
   }
   return { p, frame, writes, geometry, observers, main, header, dock, resize };
 }
+
+describe('powłoka — zaniżony visualViewport w pionie po powrocie z tła', () => {
+  it('w PWA nie skraca panelu ani rezerwy Docka przy wznowieniu, kolejnych pomiarach i powrocie do pionu', () => {
+    const h = telefon({ standalone: true });
+    const spacer = h.frame.contentDocument.body.children.find(el => el.id === 'vilda-shell-dock-spacer');
+    h.p.doc.hidden = true;
+    h.p.doc.dispatchEvent({ type: 'visibilitychange' });
+    h.geometry.viewport = 320;
+    h.p.doc.hidden = false;
+    h.p.doc.dispatchEvent({ type: 'visibilitychange' });
+    h.p.win.dispatchEvent({ type: 'pageshow', persisted: true });
+    h.p.win.visualViewport.dispatchEvent({ type: 'resize' });
+    h.p.tick(250);
+    expect(h.writes).toEqual([]);
+    expect(spacer.style.height).toBe('105px');
+    h.resize();
+    h.p.tick(16);
+    h.resize({ width: 440, height: 956, mode: false, visualHeight: 320 });
+    h.p.tick(16);
+    expect(h.writes).toEqual(['388px', '806px']);
+    expect(spacer.style.height).toBe('105px');
+  });
+
+  it.each([
+    ['zwykłe Safari', h => { h.p.win.navigator.standalone = false; }],
+    ['powiększenie', h => { h.p.win.visualViewport.scale = 1.5; }],
+    ['obszar przesunięty nad klawiaturą', h => { h.p.win.visualViewport.offsetTop = 300; }],
+    ['Dock ukryty przez klawiaturę', h => { h.dock.classList.add('is-keyboard-hidden'); }],
+    ['edycja w powłoce', h => { h.p.doc.activeElement = { shadowRoot: { activeElement: { closest: () => true } } }; }],
+    ['brak Docka', h => { h.geometry.dock = 0; }],
+    ['rozbieżne wysokości okna i dokumentu', h => { h.p.win.innerHeight = 600; }],
+  ])('zachowuje dotychczasowy pomiar – %s', (_, setup) => {
+    const h = telefon({ standalone: true });
+    setup(h);
+    h.geometry.viewport = 600;
+    h.p.doc.dispatchEvent({ type: 'visibilitychange' });
+    expect(h.writes).toEqual(['450px']);
+  });
+
+  it('w poziomie zachowuje świeży odczyt również w zainstalowanej PWA', () => {
+    const h = telefon({ standalone: true });
+    h.resize({ visualHeight: 350 });
+    h.p.tick(16);
+    expect(h.writes).toEqual(['298px']);
+  });
+
+  it('w PWA z aktywnym polem nie zmienia fokusu, wysokości ani przewinięcia nad klawiaturą', () => {
+    const h = telefon({ standalone: true });
+    const input = { tagName: 'INPUT', getAttribute: () => 'text' };
+    h.frame.contentDocument.activeElement = { shadowRoot: { activeElement: input } };
+    h.geometry.viewport = 320;
+    h.p.win.scrollY = 38;
+    h.p.doc.dispatchEvent({ type: 'visibilitychange' });
+    h.p.win.visualViewport.dispatchEvent({ type: 'resize' });
+    h.p.tick(250);
+    expect(h.writes).toEqual([]);
+    expect(h.frame.contentDocument.activeElement.shadowRoot.activeElement).toBe(input);
+    expect(h.p.win.scrollY).toBe(38);
+    expect(h.p.win.scrollTo).not.toHaveBeenCalled();
+  });
+});
 
 describe('powłoka — spójny pomiar przy obrocie telefonu', () => {
   it('zmiana trybu uzgadnia wysokość od razu, a reszta zdarzeń nie dodaje zapisu ani poprawki po 200 ms', () => {

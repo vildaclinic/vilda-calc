@@ -569,10 +569,11 @@ test('focused shell rotation uses current layout height despite stale visualView
   const shellGeometry = () => page.evaluate(() => {
     const header = document.querySelector('body > header').getBoundingClientRect();
     const panel = document.querySelector('.app-shell-main').getBoundingClientRect();
-    return { headerTop: header.top, panelTop: panel.top, panelBottom: panel.bottom, hostScrollY: scrollY };
+    return { headerTop: header.top, headerBottom: header.bottom, panelTop: panel.top, panelBottom: panel.bottom, hostScrollY: scrollY };
   });
-  // The new portrait Save row adds 52 px below the 64 px strip and 2 px border.
-  const expected = { headerTop: 59, panelTop: 177, panelBottom: 956, hostScrollY: 0 };
+  // The single-row portrait header includes Save in its 64 px strip, plus a 2 px border.
+  const headerBottom = PORTRAIT_SAFE_AREA.top + 64 + 2;
+  const expected = { headerTop: PORTRAIT_SAFE_AREA.top, headerBottom, panelTop: headerBottom, panelBottom: 956, hostScrollY: 0 };
   await expect.poll(shellGeometry, { message: 'ResizeObserver reconciles late native env() insets even with a focused iframe input' }).toEqual(expected);
   const animationCount = (await motion(page)).length;
   // Frame-based negative check spans the old 200 ms delayed resize correction.
