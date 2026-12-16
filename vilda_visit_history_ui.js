@@ -158,6 +158,18 @@
     detail.textContent = '';
     detail.appendChild(element('p', 'vvisit-eyebrow', 'Zapisany stan wizyty'));
     detail.appendChild(element('h3', 'vvisit-date', civilDate(row.clinicalDateISO) || 'Data wizyty nieznana'));
+    const copies = row.payload?._visitCorrection?.alternatives;
+    if (copies?.length) {
+      detail.appendChild(element('p', 'vvisit-origin', 'Konflikt korekt wizyty'));
+      detail.appendChild(element('p', 'vvisit-muted',
+        'Podsumowanie pokazuje korektę 1. Otwórz historię wizyt w Gabinecie, aby porównać i uzgodnić dane.'));
+      const variants = element('dl', 'vvisit-additional');
+      [row.payload, ...copies.map(item => item.payload)].forEach((payload, i) => {
+        const data = payload.user || {};
+        field(variants, 'Korekta ' + (i + 1), measurement(data.weight, 'kg') + ' · ' + measurement(data.height, 'cm'));
+      });
+      detail.appendChild(variants);
+    }
     if (row.origin === 'legacy-inferred') {
       detail.appendChild(element('p', 'vvisit-origin', 'Wizyta odtworzona z dawnych zapisów'));
       detail.appendChild(element('p', 'vvisit-muted', row.dateSource === 'measuredAt'
@@ -224,6 +236,7 @@
       button.appendChild(element('span', 'vvisit-visit-date', civilDate(date) || 'Data nieznana'));
       button.appendChild(element('span', 'vvisit-visit-age', 'Wiek: ' + age(user)));
       if (dates[date] > 1) button.appendChild(element('span', 'vvisit-visit-context', 'Wpis ' + occurrences[date] + ' z ' + dates[date] + ' tego dnia'));
+      if (row.payload._visitCorrection?.alternatives?.length) button.appendChild(element('span', 'vvisit-visit-context', 'Konflikt korekt'));
       if (row.origin === 'legacy-inferred') button.appendChild(element('span', 'vvisit-visit-context', 'Z dawnych zapisów'));
       button.addEventListener('click', function () { showDetail(state, index); });
       state.list.appendChild(button);

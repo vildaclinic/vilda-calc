@@ -210,3 +210,51 @@ Selektor sprawdza liczbę i rozmiar wszystkich plików przed ich pełnym odczyte
 Karty zapisane wcześniej pozostają dostępne do otwarcia, odczytania historii i eksportu, także powyżej obecnego budżetu przyjęcia pojedynczego pliku. Pełną kopię konta można przywrócić razem z taką historią. Nowy import przekraczający limit wyświetla komunikat przed zatwierdzeniem zmian. Jeżeli zakończenie jednorazowego przygotowania nowego konta lub równoczesna zmiana danych unieważni podgląd, aplikacja zatrzymuje import i prosi o ponowne otwarcie podglądu.
 
 W lokalnym Chromium z IndexedDB fikcyjna karta z 256 zapisami, po 24 pomiary w każdym, oraz 512 notatkami zajęła 7,85 MB po odszyfrowaniu (93,6% budżetu). Trzy odrębne profile przyjęły kartę w 3,28–7,34 s, mediana 5,21 s. Ponowne otwarcie wszystkich zapisów razem z notatkami trwało 0,31–2,49 s, mediana 0,40 s. Test potwierdza pełny ponowny eksport i sprawdza budżety 15 s na import oraz 5 s na ten odczyt. Czas wyświetlenia formularza w osobnym pomiarze Chromium dla 64 i 128 produktów wyniósł odpowiednio 1,21 i 1,77 s (mediany trzech profili).
+
+## Korekty z różnych urządzeń (2026-12-16)
+
+Kiedy dwa urządzenia poprawiają tę samą wersję wizyty bez wzajemnego odczytu,
+Gabinet oznacza ją napisem „Konflikt korekt”. W szczegółach widać zapisane pomiary
+i pozostałe różnice. Podsumowanie wizyty korzysta z pierwszej wyświetlonej korekty.
+Lekarz wybiera „Edytuj wizytę”, wskazuje wersję początkową, sprawdza formularz
+i wprowadza własne poprawki. Przy zapisie porównuje ostateczny formularz z każdą
+z korekt i osobno potwierdza rozstrzygnięcie. Anulowanie pozostawia konflikt otwarty.
+Po rozstrzygnięciu obie pierwotne treści można nadal odczytać w historii.
+
+Dopóki źródłowa wizyta ma nierozstrzygnięte korekty, Gabinet i Szybka ścieżka
+nie przenoszą z niej danych do nowej wizyty. Po rozstrzygnięciu można wznowić
+pracę na aktualnej wersji. Przed przeniesieniem wizyty do kosza aplikacja
+sprawdza też skrót treści otwartego zapisu. Gdy w trakcie edycji nadejdzie
+inna korekta, nawet z taką samą datą i numerem rewizji, trzeba ponownie
+otworzyć wizytę i sprawdzić jej zawartość.
+
+Pełna wymiana, przyrosty i dziennik używają tych samych reguł. Przy pierwszej
+poprawce aplikacja zapisuje w zaszyfrowanej treści wersji skrót jej podstawy.
+Kolejne poprawki zachowują skróty poprzedników. Niezależne poprawki mające
+wspólną podstawę tworzą jeden zestaw do porównania. Odtworzenie starszego
+zdarzenia po rozstrzygnięciu nie otwiera ponownie tego samego konfliktu.
+Przypięcie zapisu jest odrębną operacją. Techniczne kopie korekt pozostają
+częścią jednego zapisu, zachowują osobne daty wizyty i pomiaru, nie zwiększają
+liczby spotkań. Korekta oczekująca na decyzję zawiera własną treść i listę
+skrótów poprzedników. Po zatwierdzeniu wcześniejsze treści zachowują czas zapisu
+i rozstrzygnięcia. Wybrany zapis przejmuje wspólną listę skrótów.
+
+Jeśli pojawi się nowszy zapis tej samej wizyty, historia nadal pokazuje wcześniejsze
+konkurencyjne korekty do odczytu. Edycja dotyczy bieżącego zapisu. Automatyczne
+przycinanie historii chroni dodatkowo wersje zawierające takie korekty. Świadome
+przeniesienie wizyty do kosza pozostaje osobną operacją.
+
+Zaktualizuj oba urządzenia przed rozpoczęciem poprawek, aby aplikacja mogła
+rozpoznać wspólną podstawę. Starszy klient może pominąć informacje o pochodzeniu.
+Jeśli żadna z kopii nie zawiera jeszcze konfliktu ani rozstrzygnięcia i choć
+jednej brakuje informacji o podstawie, obowiązuje nadal dotychczasowe
+porządkowanie według czasu zmiany treści i osobny rejestr przypięcia.
+Gdy w jednej kopii konflikt albo historia rozstrzygnięć już istnieje, aktualna
+aplikacja zachowuje je także przy wymianie ze starszym klientem. Dodatkową
+nieznaną treść pokazuje do oceny z informacją o braku wersji wyjściowej.
+Powtórzenie znanej treści lub samo przypięcie zapisu nie wymaga ponownego
+rozstrzygnięcia.
+
+Utraconych przed aktualizacją danych nie da się wiarygodnie odtworzyć.
+Historia w szczegółach obejmuje rozstrzygnięte konflikty. Pełne wersjonowanie
+każdej korekty jest osobnym zadaniem R-04.

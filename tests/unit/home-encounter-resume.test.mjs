@@ -53,6 +53,16 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
 }
 
 describe('reopening an encrypted encounter intent after a native restore', () => {
+  it('refuses to resume a new visit based on unresolved corrections even if its stored digest matches', async () => {
+    const row = {...original, payload:{...original.payload, _visitCorrection:{alternatives:[{payload:original.payload}]}}};
+    const result = await resume(draft, {rows:[row]});
+    expect(result.state).toMatchObject({mode:'browse', requiresLatest:true, busy:false});
+    expect(result.canSave).toBe(false);
+    expect(result.discardExact).toHaveBeenCalledOnce();
+    expect(result.notice.mock.calls[0][0]).toContain('Konflikt korekt');
+    expect(result.form.user.weight).toBe(54);
+  });
+
   it.each([edit, draft, { ...edit, mode: 'new' }])(
     'leaves a pre-1294 $mode form ($snapshotId) for review without granting write permission', async value => {
       const legacy = { ...value };

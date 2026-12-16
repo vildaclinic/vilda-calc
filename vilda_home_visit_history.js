@@ -79,9 +79,157 @@
       if (saved) view.body.append(element('p', 'Ostatni zapis · ' + saved, 'vht-meta'));
       view.body.append(element('p', 'Wizyta trafi do kosza na 30 dni. Możesz ją przywrócić ze wszystkimi zapisanymi wersjami, pomiarami i danymi z formularzy.'),
         element('p', 'Badania, notatki, plany opieki i przypomnienia pozostaną w Karcie pacjenta.'));
+      if (capture.visitConflict) view.body.append(element('p',
+        'Wizyta zawiera nierozstrzygnięte korekty. Do kosza trafią wszystkie ich wersje.'));
       if (w.VildaSaveStatusIndicator?.getCurrentDecision()?.state === 'dirty') {
         view.body.append(element('p', 'Niezapisane zmiany w tej wizycie zostaną odrzucone.'));
       }
+    });
+  }
+  function correctionCopies(row) {
+    return [{payload:row.payload, atISO:row.payload._contentAtISO || row.updatedAtISO,
+      ancestors:row.payload._visitCorrection.ancestors},
+      ...row.payload._visitCorrection.alternatives];
+  }
+  // Compare saved inputs, including fields that have no dedicated result card.
+  // Never run the calculators on either historical copy. Values are text only.
+  function correctionFields(payload) {
+    const fields = new Map();
+    function add(path, value) {
+      if (value && typeof value === 'object' && Object.keys(value).length) {
+        for (const [field, child] of Object.entries(value)) {
+          add(path + (Array.isArray(value) ? '[' + (Number(field) + 1) + ']' : '.' + field), child);
+        }
+      } else fields.set(path, JSON.stringify(value));
+    }
+    for (const [name, value] of Object.entries(payload)) {
+      if (!['_pinned', '_pinnedState', '_contentAtISO', '_visitCorrection', 'timestampISO'].includes(name)) add(name, value);
+    }
+    return fields;
+  }
+  function showCopies(host, copies, choose) {
+    const list = element('div', '', 'vht-copies');
+    const fields = copies.map(copy => correctionFields(copy.payload));
+    const labels = new Map([['name','Imię i nazwisko'], ['visitTitle','Tytuł wizyty'],
+      ['user.firstName','Imię'], ['user.lastName','Nazwisko'], ['user.tannerStage','Stopień Tannera'],
+      ['advanced.boneAgeYears','Wiek kostny (lata)'], ['advanced.motherHeight','Wzrost matki (cm)'],
+      ['advanced.fatherHeight','Wzrost ojca (cm)'], ['user.waist','Obwód talii (cm)'],['user.hip','Obwód bioder (cm)'],
+      ['user.dobISO','Data urodzenia'],['user.sex','Płeć'],['user.age','Wiek w latach'],['user.ageMonths','Dodatkowe miesiące'],
+      ['user.measuredAtISO','Data pomiaru'],['visit.clinicalDateISO','Data wizyty'],
+      ['bp.systolic','Ciśnienie skurczowe'],['bp.diastolic','Ciśnienie rozkurczowe'],['bp.heartRate','Tętno']]);
+    const secondary = new Map([
+      ['advanced.data.currentHeight','user.height'], ['advanced.data.currentWeight','user.weight']]);
+    // Start with differences between the saved copies, then the clinician's
+    // own changes. Opening a sparse old record can also introduce hundreds of
+    // form defaults. Keep them available without crowding out the actual edits.
+    const stored = copies.at(-1)?.submitted ? fields.slice(0, -1) : fields;
+    const different = (path, a, b) => a.get(path) !== b.get(path);
+    const changes = [], extra = [];
+    for (const path of new Set(fields.flatMap(data => [...data.keys()]))) {
+      if (path === 'user.weight' || path === 'user.height' ||
+          secondary.has(path) && fields.every(data => !data.has(path) || data.get(path) === data.get(secondary.get(path)))) continue;
+      if (stored.some(data => different(path, data, stored[0]))) changes.push(path);
+      else if (different(path, fields.at(-1), stored[0])) {
+        if (labels.has(path) || stored[0].has(path)) changes.push(path);
+        else extra.push(path);
+      }
+    }
+    const measurement = (n, unit) => n != null && n !== '' ? String(n).replace('.', ',') + ' ' + unit : '—';
+    function valueText(value) {
+      if (value === undefined) return 'Brak wpisu';
+      if (value === 'null') return 'Bez wartości';
+      if (value === 'true' || value === 'false') return value === 'true' ? 'Tak' : 'Nie';
+      return value.startsWith('"') ? JSON.parse(value) || 'Puste pole' : value;
+    }
+    function appendFields(item, data, paths, title, expanded) {
+      if (!paths.length) return;
+      const details = element('details');
+      details.append(element('summary', title));
+      const render = () => {
+        if (!details.open || details.querySelector('dl')) return;
+        const values = element('dl');
+        for (const path of paths) {
+          values.append(element('dt', labels.get(path) || path), element('dd', valueText(data.get(path))));
+        }
+        details.append(values);
+      };
+      details.addEventListener('toggle', render);
+      details.open = expanded;
+      render();
+      item.append(details);
+    }
+    copies.forEach(({payload, atISO, reviewedAtISO, submitted, ancestors}, i) => {
+      const item = element('section', '', 'vht-copy');
+      const heading = submitted ? 'Formularz do zapisania' : 'Korekta ' + (i + 1);
+      const label = element('h4', heading);
+      item.append(label);
+      if (ancestors?.length === 0) item.append(element('p', 'Brak informacji o wersji wyjściowej.'));
+      if (atISO) item.append(element('p', 'Zapisano ' + timestamp(atISO), 'vht-time'));
+      if (reviewedAtISO) item.append(element('p', 'Rozstrzygnięto ' + timestamp(reviewedAtISO), 'vht-time'));
+      item.append(element('strong', measurement(payload.user?.weight, 'kg') + ' · ' + measurement(payload.user?.height, 'cm')));
+      appendFields(item, fields[i], changes, 'Pozostałe różnice (' + changes.length + ')', changes.length <= 6);
+      if (submitted) appendFields(item, fields[i], extra, 'Dodatkowe pola formularza', false);
+      if (choose) {
+        const button = element('button', 'Edytuj korektę ' + (i + 1));
+        button.type = 'button';
+        button.onclick = () => choose(i);
+        item.append(button);
+      }
+      list.append(item);
+    });
+    host.append(list);
+  }
+  function appendCorrections(host, row) {
+    const data = row.payload?._visitCorrection;
+    if (data?.alternatives?.length) {
+      const notice = element('section', '', 'vd-notice');
+      notice.append(element('strong', 'Konflikt korekt wizyty'),
+        element('p', 'Na różnych urządzeniach poprawiono tę samą wersję. Podsumowanie pokazuje korektę 1. Wybierz „Edytuj wizytę”, aby porównać i uzgodnić dane.'));
+      showCopies(notice, correctionCopies(row));
+      host.append(notice);
+    }
+    if (data?.history?.length) {
+      const history = element('details', '', 'vd-notice');
+      history.append(element('summary', 'Korekty sprzed rozstrzygnięcia (' + data.history.length + ')'));
+      showCopies(history, data.history);
+      host.append(history);
+    }
+    for (const previous of row.earlierCorrections || []) {
+      const archive = element('details', '', 'vd-notice');
+      const earlier = previous.payload._visitCorrection;
+      const title = earlier.alternatives.length ? 'Konflikt korekt wcześniejszego zapisu' : 'Korekty wcześniejszego zapisu';
+      archive.append(element('summary', title + ' · ' + timestamp(previous.savedAtISO)),
+        element('p', 'Te dane dotyczą wcześniejszego zapisu tej wizyty. Możesz je porównać. Edycja dotyczy bieżącego zapisu.'));
+      if (earlier.alternatives.length) showCopies(archive, correctionCopies(previous));
+      if (earlier.history.length) {
+        archive.append(element('h4', 'Korekty sprzed rozstrzygnięcia'));
+        showCopies(archive, earlier.history);
+      }
+      host.append(archive);
+    }
+  }
+  function reviewCorrections(row, isCurrent, submitted = null) {
+    return new Promise(resolve => {
+      let result = null;
+      const view = openDialog({
+        id: submitted ? 'vhomeResolveCorrection' : 'vhomeChooseCorrection',
+        title: submitted ? 'Rozstrzygnąć konflikt korekt?' : 'Konflikt korekt wizyty',
+        opener:w.document.activeElement, isCurrent, onClose: () => resolve(result),
+        applyLabel:'Zapisz formularz i rozstrzygnij konflikt',
+        onApply: submitted ? () => { if (view.isOpen()) result = true; view.close(); } : null
+      });
+      if (!view) { resolve(null); return; }
+      view.body.append(element('h3', row.payload.name), element('p', visitLabel(row.clinicalDateISO)),
+        element('p', submitted
+          ? 'Sprawdź dane formularza i porównaj je z zapisanymi korektami. Po potwierdzeniu formularz stanie się bieżącą wersją wizyty. Poprzednie korekty pozostaną w historii.'
+          : 'Na różnych urządzeniach poprawiono tę samą wersję wizyty. Wybierz korektę, od której chcesz zacząć. Możesz jeszcze zmienić dane przed zapisem.'));
+      const copies = correctionCopies(row);
+      if (submitted) copies.push({payload:submitted, submitted:true});
+      showCopies(view.body, copies, submitted ? null : index => {
+        if (view.isOpen()) result = index;
+        view.close();
+      });
+      view.body.scrollTop = 0;
     });
   }
   function mount(host, options) {
@@ -298,6 +446,11 @@
           const date = row.clinicalDateISO, index = (positions.get(date) || 0) + 1;
           positions.set(date, index);
           const result = projection.project(row, {ordinal: date && totals.get(date) > 1 ? 'Wpis ' + index + ' z ' + totals.get(date) + ' tego dnia' : ''});
+          if (row.payload._visitCorrection?.alternatives?.length) {
+            result.ordinal = ['Konflikt korekt', result.ordinal].filter(Boolean).join(' · ');
+          } else if (row.earlierCorrections?.some(previous => previous.payload._visitCorrection.alternatives.length)) {
+            result.ordinal = ['Konflikt wcześniejszych korekt', result.ordinal].filter(Boolean).join(' · ');
+          }
           if (!result.description) result.description = excerpts.get(row.visitId) || '';
           return result;
         });
@@ -327,5 +480,5 @@
     read();
     return {destroy};
   }
-  w.VildaHomeVisitHistory = Object.freeze({mount, confirmRemoval});
+  w.VildaHomeVisitHistory = Object.freeze({mount, confirmRemoval, appendCorrections, reviewCorrections});
 })(window);

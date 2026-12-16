@@ -155,7 +155,7 @@ test('zaszyfrowany indeks przeżywa F5 i weryfikuje bajty migawki także bez zmi
     const vault = window.VildaVault;
     const visit = (await vault.getPatientVisits(item.patientId)).find(row => row.visitId === item.visitId);
     await vault.moveVisitToTrash(item.patientId, item.visitId,
-      { snapshotId: visit.snapshotId, revision: visit.rev, isCurrent: () => true });
+      { snapshotId: visit.snapshotId, revision: visit.rev, contentDigest: await vault.visitContentDigest(visit.payload), isCurrent: () => true });
     return (await vault.listTrashedVisits(item.patientId)).find(row => row.visitId === item.visitId).trashId;
   }, latest);
   await reopen(page, userId);

@@ -1286,6 +1286,7 @@ function visitArchiveKey(payload){
   delete content._pinned;
   delete content._pinnedState;
   delete content._contentAtISO;
+  delete content._visitCorrection;
   // P-ZAKONCZ-WIZYTE-ODCISK: the advanced growth fingerprint is a derived
   // marker of its inputs, as in keptVisitFormFacts. A recalculation after the
   // save (the visit gains its measurement date) must not count as a change.
@@ -1321,6 +1322,7 @@ function captureVisitArchiveSubmission(patientId,visitId,menuTicket){
   const key=visitArchiveKey(submitted);
   const archive={
     isCurrent(){const live=capture();return !!live&&visitArchiveKey(live)===key},
+    correctionPreview(){return JSON.parse(JSON.stringify(submitted))},
     sameSubmission(previous){return !!previous&&previous.matches(submitted)},
     showsDoctorResultsFor(previous){
       return !!previous&&submitted.zscore?.resultsMode===true&&
@@ -1586,7 +1588,7 @@ if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveRec
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
 let visitEdit;
 try{
-  visitEdit=homeEncounter&&homeEncounter.revisionTarget(a);
+  visitEdit=homeEncounter&&homeEncounter.revisionTarget(a,t.correctionReview);
   if(visitEdit&&writer){const original=visitEdit;visitEdit={...original,isCurrent:()=>writer.isCurrent()&&original.isCurrent()}}
 }
 catch(error){O(o,error.message,t,{ton:"uwaga"});return null}
@@ -1628,6 +1630,7 @@ if(sameVisit&&!visitEdit){
   if(!Be4.zrodloWizyty||!sameVisit()||!ownsVisit())throw new Error("Otwórz ponownie kartę pacjenta przed zapisaniem nowej wizyty.");
   Be4.firstVisit={patientId:visitAction.patientId,visitId:visitAction.visitId,isCurrent:()=>sameVisit()&&ownsVisit()};
 }
+if(visitEdit?.resolveVisitConflict&&!t.correctionReview.matches(a))throw new Error("Formularz zmienił się. Porównaj korekty ponownie.");
 const write=visitEdit?n.updateSnapshotPayload(Be3,visitEdit.snapshotId,a,{expectedVisit:visitEdit,onLockWait:Be4.onLockWait}):n.savePatient(a,Be4);
 return Promise.resolve(write).catch(function(error){submittedSaveFailure={error:error,patientId:Be3};throw error})}catch(error){submittedSaveFailure={error:error,patientId:Be3};throw error}}).then(function(s){
 try{

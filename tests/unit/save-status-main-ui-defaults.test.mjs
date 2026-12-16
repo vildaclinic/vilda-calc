@@ -103,9 +103,10 @@ describe('P-CHIP-NAWIGACJA — tylko domyślne kontrolki pustych kart Start', ()
 describe('P-CHIP-NAWIGACJA — techniczne znaczniki treści i gwiazdki sejfu', () => {
   const vaultMetadata = () => ({ _pinned: true,
     _pinnedState: { pin: true, at: '2026-10-29T10:00:00.000Z', h: 'fictional-content-hash' },
+    _visitCorrection: {version:1, ancestors:['a'.repeat(64)], alternatives:[], history:[]},
     _contentAtISO: '2026-10-29T10:00:00.000Z' });
 
-  it.each(['_pinned', '_pinnedState', '_contentAtISO'])('%s nie zmienia odcisku danych i pozostaje nietknięte w sesji', field => {
+  it.each(['_pinned', '_pinnedState', '_contentAtISO', '_visitCorrection'])('%s nie zmienia odcisku danych i pozostaje nietknięte w sesji', field => {
     const original = { ...base(), ...vaultMetadata() };
     const env = environment(original);
     const changed = clone(original);
@@ -138,7 +139,7 @@ describe('P-CHIP-NAWIGACJA — techniczne znaczniki treści i gwiazdki sejfu', (
     expect(env.indicator.getState()).toBe('dirty');
   });
 
-  it.each(['_pinned', '_pinnedState', '_contentAtISO'])('pole o nazwie %s wewnątrz danych nie jest pomijane', field => {
+  it.each(['_pinned', '_pinnedState', '_contentAtISO', '_visitCorrection'])('pole o nazwie %s wewnątrz danych nie jest pomijane', field => {
     const original = { ...base(), clinical: { [field]: 'Fikcyjna informacja A' } };
     const env = environment(original);
     env.replace({ ...base(), clinical: { [field]: 'Fikcyjna informacja B' } });

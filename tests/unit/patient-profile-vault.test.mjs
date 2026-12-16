@@ -220,7 +220,7 @@ describe('immutable patient profiles through the real encrypted vault', () => {
   it('keeps independent profile history while all clinical visits are moved to trash and restored', async () => {
     const d = await device(), current = await save(d, data => { data.guardian.name = 'Fikcyjny Opiekun po zmianie'; });
     const visits = await d.vault.getPatientVisits(d.patientId);
-    await d.vault.moveVisitToTrash(d.patientId, visits[0].visitId, { snapshotId: visits[0].snapshotId, revision: visits[0].rev, isCurrent: () => true });
+    await d.vault.moveVisitToTrash(d.patientId, visits[0].visitId, { snapshotId: visits[0].snapshotId, revision: visits[0].rev, contentDigest: d.vault.visitContentDigest(visits[0].payload), isCurrent: () => true });
     expect((await d.vault.getPatient(d.patientId)).snapshots).toHaveLength(0);
     expect((await profile(d)).revisionId).toBe(current.revisionId);
     const trashed = await d.vault.listTrashedVisits(d.patientId);

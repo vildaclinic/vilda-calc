@@ -6023,3 +6023,16 @@ W `vilda_terminarz.js` funkcja `TzReadSeries` sprawdza całą serię przed filtr
 a `TzWriteSeries` zachowuje plan ponowienia w otwartym formularzu. Testy obejmują
 `tests/unit/vault-terminarz-serie.test.mjs`, `tests/e2e/terminarz-transakcje.spec.mjs`
 i `tests/e2e/terminarz-seria-mieszana.spec.mjs`.
+
+## Równoległe korekty wizyty z różnych urządzeń (2026-12-16)
+
+Po `tools/measurement-history-vault-delta.mjs` polecenie
+`node tools/visit-correction-vault-delta.mjs --write` włącza do sejfu
+`tools/visit-correction-vault.fragment.txt`. Bez `--write` polecenie sprawdza
+obraz wejściowy, odwracalność zmian i oba skróty SHA-256. Po przebudowie bieżącej
+warstwy przelicz `node tools/update-clinical-workspace-base.mjs --write`
+i uruchom `node tools/check_clinical_workspace_boundary.mjs`.
+Pliki Gabinetu i historii wchodzą do pakietu wizyt strony głównej. Ochrona
+kopii podczas automatycznego porządkowania historii obejmuje też
+`vilda_retention.js`. Przypadki testowe zawierają `tests/unit/visit-correction-sync.test.mjs`,
+`tests/unit/retencja-nagrobki.test.mjs` oraz `tests/e2e/wizyta-korekty-offline*.spec.mjs`.

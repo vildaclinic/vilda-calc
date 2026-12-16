@@ -1,0 +1,264 @@
+// A technical revision can be corrected on two disconnected devices. Only
+// sealed snapshot content carries the ancestry and competing copies. No extra
+// row, patient index, local storage key, unauthenticated hint or new visit.
+function VisitCorrectionValidate(payload) {
+  const data = payload?._visitCorrection;
+  if (data === undefined) return;
+  const lineage = list => Array.isArray(list) &&
+    list.every((id, i) => typeof id === 'string' && /^[a-f0-9]{64}$/.test(id) && (!i || list[i-1] < id));
+  const time = iso => typeof iso === 'string' && Number.isFinite(Date.parse(iso)) && new Date(iso).toISOString() === iso;
+  const keys = (value, names) => value && typeof value === 'object' && !Array.isArray(value) &&
+    Object.keys(value).length === names.length && names.every(name => Object.hasOwn(value, name));
+  function branch(item, reviewed) {
+    const body = item?.payload;
+    return keys(item, reviewed ? ['atISO','payload','reviewedAtISO'] : ['atISO','ancestors','payload']) &&
+      (reviewed ? time(item.reviewedAtISO) : lineage(item.ancestors)) && time(item.atISO) && Bvisit_valid(body?.visit) &&
+      body.visit.patientId === payload.visit.patientId && body.visit.visitId === payload.visit.visitId &&
+      !['_visitCorrection','_visitTrashGroup','_visitPatientIdentityOnly','_pinnedState','_contentAtISO','_pinned']
+        .some(field => Object.hasOwn(body, field));
+  }
+  if (!Bvisit_valid(payload.visit) || !keys(data, ['version','ancestors','alternatives','history']) ||
+      data.version !== 1 || !lineage(data.ancestors) ||
+      !Array.isArray(data.alternatives) || !data.alternatives.every(item => branch(item, false)) ||
+      !Array.isArray(data.history) || !data.history.every(item => branch(item, true)) ||
+      !data.ancestors.length && !data.alternatives.some(item => item.ancestors.length)) {
+    throw PatientRecordInvalid();
+  }
+}
+function VisitCorrectionMove(payload, patientId) {
+  VisitCorrectionValidate(payload);
+  const data = payload._visitCorrection;
+  function move(item) {
+    const visit = {...item.payload.visit, patientId};
+    return {...item, payload:{...item.payload, visit}};
+  }
+  return {...data, alternatives:data.alternatives.map(move), history:data.history.map(move)};
+}
+// No nested archive: even a second conflict contains one flat copy per
+// alternative. A change to a pin or an explicit transfer between charts is
+// independent of clinical content. Identical edits from one base are one head.
+function VisitCorrectionBranch(payload, atISO) {
+  const body = {...payload};
+  delete body._pinned; delete body._pinnedState; delete body._contentAtISO;
+  delete body._visitCorrection; delete body._visitTrashGroup;
+  return {payload:body, atISO, ancestors:payload._visitCorrection?.ancestors || []};
+}
+function VisitCorrectionContent(branch) {
+  const body = {...branch.payload, visit:{...branch.payload.visit}};
+  delete body.visit.patientId;
+  delete body.timestampISO;
+  return body;
+}
+function VisitCorrectionId(branch, session) {
+  return CareMvpValueDigest(['visit-correction', 1, branch.ancestors, VisitCorrectionContent(branch)],
+    () => Bses_pilnuj(session));
+}
+async function VisitCorrectionWrite(old, record, next, pin, expected) {
+  // Never take a claimed lineage from an editable form or a local JSON file.
+  const session = Bses_opcje(null);
+  delete next._visitCorrection;
+  const before = old._visitCorrection;
+  // The pin path only changes the pin. Even a stale caller's form must
+  // never replace the revision that was just read under the patient lock.
+  if (pin) return {...old, _pinned:!!next._pinned};
+  const main = VisitCorrectionBranch(old, Bgw_stan(record, old).cz);
+  const heads = [main, ...(before?.alternatives || [])];
+  const history = [...(before?.history || [])];
+  if (heads.length > 1) {
+    // Only the guarded path with an exact patient, visit, revision and archive
+    // digest can acknowledge the copies displayed to the clinician.
+    if (expected?.resolveVisitConflict !== true || expected.snapshotId !== record.snapshotId ||
+        expected.patientId !== record.patientId || expected.visitId !== old.visit.visitId) {
+      throw Object.assign(new Error('Konflikt korekt. Otwórz wizytę w Gabinecie i porównaj zapisy.'),
+        {code:'VISIT_CORRECTION_CONFLICT'});
+    }
+    const reviewedAtISO = new Date().toISOString();
+    // The new correction already covers every ancestor below. Repeating
+    // these lists in the read-only copies would grow history quadratically.
+    for (const {payload, atISO} of heads) history.push({payload, atISO, reviewedAtISO});
+  } else if (expected?.resolveVisitConflict) throw VisitChanged();
+  const ancestors = new Set();
+  for (const branch of heads) {
+    for (const id of branch.ancestors) ancestors.add(id);
+    ancestors.add(await VisitCorrectionId(branch, session));
+  }
+  next._visitCorrection = {version:1, ancestors:[...ancestors].sort(), alternatives:[], history};
+  return next;
+}
+// At equal clocks and revisions two valid edits can differ. The authenticated
+// incoming archive determines whether to take the comparison path on a tie.
+function VisitCorrectionCompare(row) {
+  return row.payload?._visitCorrection !== undefined && row.payload._contentAtISO <= Bkz_zmiana(row);
+}
+function VisitCorrectionArchive(payload) {
+  const data = payload?._visitCorrection;
+  return !!(data?.alternatives?.length || data?.history?.length);
+}
+function VisitCorrectionPair(incoming, local) {
+  return !!(incoming._visitCorrection && local._visitCorrection) ||
+    VisitCorrectionArchive(incoming) || VisitCorrectionArchive(local);
+}
+// The caller may be checking ownership before acquiring both chart locks.
+// Produce a plan only. The existing commit path seals it for the winning owner.
+async function VisitCorrectionMerge(incoming, local, plain, patientId) {
+  const session = Bses_opcje(null);
+  let remote = incoming.payload;
+  VisitCorrectionValidate(remote); VisitCorrectionValidate(plain);
+  // An old writer may also predate visit IDs. Bind only an absent ID, like
+  // Bvisit_sync, including an ID inferred during the chart transfer preflight.
+  if ((remote.visit == null || incoming.BvisitMissing) && plain._visitCorrection) {
+    remote = Bvisit_withMetadata(remote, plain.visit);
+  }
+  if (plain.visit == null && remote._visitCorrection) plain = Bvisit_withMetadata(plain, remote.visit);
+  if (remote.visit.visitId !== plain.visit.visitId || remote.visit.patientId !== patientId ||
+      plain.visit.patientId !== patientId) throw PatientRecordInvalid();
+  if (Bkz_wersjaZgodna(incoming, local) && Bgw_kanon(remote) === Bgw_kanon(plain)) return null;
+  const remoteState = Bgw_stan(incoming, remote), localState = Bgw_stan(local, plain);
+  const left = VisitCorrectionBranch(remote, remoteState.cz);
+  const right = VisitCorrectionBranch(plain, localState.cz);
+  const old = new Set(right.ancestors);
+  if (!left.ancestors.some(id => old.has(id)) && !VisitCorrectionArchive(remote) && !VisitCorrectionArchive(plain)) return null;
+
+  // Union of concurrent heads, minus every ancestor known to a newer
+  // correction. A resolution acknowledges ALL observed heads. Replaying a
+  // delayed event cannot reopen it. The order never depends on device locale.
+  const heads = new Map(), ancestors = new Set();
+  const candidates = [left, right, ...(remote._visitCorrection?.alternatives || []),
+    ...(plain._visitCorrection?.alternatives || [])];
+  const reviewed = [...(remote._visitCorrection?.history || []), ...(plain._visitCorrection?.history || [])];
+  const history = new Map();
+  // Two legacy snapshots still use W3. Once a comparison or decision exists,
+  // an unmarked copy cannot discard it. Never fabricate a common ancestor.
+  // A known version (including a pin or an already reviewed copy) adds no
+  // branch. An unfamiliar one carries [] until the clinician acknowledges it.
+  if (!remote._visitCorrection || !plain._visitCorrection) {
+    const index = !remote._visitCorrection ? 0 : 1;
+    const unmarked = candidates[index], body = Bgw_kanon(VisitCorrectionContent(unmarked));
+    if ([...candidates, ...reviewed].some(item => item !== unmarked &&
+        Bgw_kanon(VisitCorrectionContent(item)) === body)) candidates.splice(index, 1);
+    else {
+      if (!Number.isFinite(Date.parse(unmarked.atISO))) throw PatientRecordInvalid();
+      unmarked.atISO = new Date(unmarked.atISO).toISOString();
+    }
+  }
+  for (const branch of candidates) {
+    const id = await VisitCorrectionId(branch, session);
+    const previous = heads.get(id);
+    if (!previous || branch.atISO > previous.atISO ||
+        branch.atISO === previous.atISO && Bgw_kanon(branch) > Bgw_kanon(previous)) heads.set(id, branch);
+    for (const prior of branch.ancestors) ancestors.add(prior);
+  }
+  for (const prior of ancestors) heads.delete(prior);
+  if (!heads.size) throw PatientRecordInvalid();
+  const order = ([a, x], [c, y]) => x.atISO === y.atISO ? (a < c ? -1 : a > c ? 1 : 0) : x.atISO > y.atISO ? -1 : 1;
+  let [main, ...alternatives] = [...heads].sort(order).map(entry => entry[1]);
+  const pin = Bgw_porownaj(remoteState, localState) > 0 ? remoteState : localState;
+  let tresc;
+  if (!alternatives.length) {
+    // The usual W3 order works for successive edits unless two devices
+    // independently wrote the SAME parent. The duplicate can have a clock
+    // later than its descendant. Preserve that descendant in both directions.
+    if (main.atISO > left.atISO || main.atISO > right.atISO) return null;
+    if (main !== left && main !== right) throw PatientRecordInvalid();
+    if (Bgw_kanon(left) === Bgw_kanon(right)) {
+      if (Bgw_kanon(remote._visitCorrection) === Bgw_kanon(plain._visitCorrection)) return null;
+      main = Bgw_kanon(remote._visitCorrection) > Bgw_kanon(plain._visitCorrection) ? left : right;
+    }
+    const selected = main === left ? remote : plain;
+    if (selected._visitCorrection.alternatives.length) throw PatientRecordInvalid();
+    tresc = Bgw_porownaj(pin, main === left ? remoteState : localState) > 0
+      ? Bgw_ustaw(selected, main.atISO, pin, true) : selected;
+  } else {
+    for (const item of reviewed) {
+      const key = Bgw_kanon([item.atISO, item.payload]);
+      const previous = history.get(key);
+      if (!previous || item.reviewedAtISO > previous.reviewedAtISO) history.set(key, item);
+    }
+    const keys = [...history.keys()].sort((a, c) => {
+      const first = history.get(a), second = history.get(c);
+      if (first.reviewedAtISO !== second.reviewedAtISO) return first.reviewedAtISO < second.reviewedAtISO ? -1 : 1;
+      return order([a, first], [c, second]);
+    });
+    const body = {...main.payload, _visitCorrection:{version:1, ancestors:main.ancestors, alternatives,
+      history:keys.map(key => history.get(key))}};
+    // A pin applied AFTER a comparison is a native edit, not a combination
+    // of two W3 states. Replaying a delayed copy must preserve the exact
+    // record that already carries every branch and the winning pin.
+    const carried = [[right, plain, localState], [left, remote, remoteState]].find(([branch, payload, state]) =>
+      !Bgw_zlozony(payload) && Bgw_porownaj(pin, state) === 0 &&
+      Bgw_kanon(branch) === Bgw_kanon(main) && Bgw_kanon(payload._visitCorrection) === Bgw_kanon(body._visitCorrection));
+    if (carried) [main, tresc] = carried;
+    else tresc = Bgw_ustaw(body, main.atISO, pin, true);
+  }
+  if (Bgw_kanon(tresc) === Bgw_kanon(plain)) return {zLadunku:false, localCorrection:true};
+  const source = main === left ? incoming : local;
+  const snapshotId = local.snapshotId;
+  // W3 also increments the revision for distinct composite records
+  // with the same revision and clock, for example when both devices
+  // received the same later pin before exchanging their corrections.
+  const compositeTie = Bkz_wersjaZgodna(incoming, local) && Bgw_zlozony(remote) && Bgw_zlozony(plain) &&
+    (remoteState.cz !== localState.cz || Bgw_porownaj(remoteState, localState) !== 0);
+  const joined = compositeTie || (main === left && Bgw_porownaj(pin, remoteState) > 0) ||
+    (main === right && Bgw_porownaj(pin, localState) > 0);
+  const rekord = {patientId, snapshotId, savedAtISO:source.savedAtISO || local.savedAtISO,
+    updatedAtISO:Bkz_pozniejsza(main.atISO, pin.at), rev:Math.max(mt(incoming), mt(local)) + Number(joined),
+    ...Bsw_przypisanie(incoming, local)};
+  return {tresc, rekord};
+}
+// A subsequent technical snapshot may become the canonical visit. Expose
+// previous conflicts for review without making them the target of an edit.
+// Retention uses the same list, only for visits whose head survived all
+// existing deletion and ownership checks. Explicit trash remains independent.
+function VisitCorrectionArchives(groups, snapshots, protectedIds) {
+  const sources = new Map(snapshots.map(row => [row.snapshotId, row]));
+  for (const group of groups) {
+    if (protectedIds && !protectedIds.has(group.snapshotId)) continue;
+    for (const id of group.sourceSnapshotIds) {
+      if (id === group.snapshotId) continue;
+      const snapshot = sources.get(id);
+      if (!VisitCorrectionArchive(snapshot?.payload)) continue;
+      if (protectedIds) protectedIds.add(id);
+      else {
+        const {payload, savedAtISO, updatedAtISO} = snapshot;
+        (group.earlierCorrections ||= []).push({payload, savedAtISO, updatedAtISO});
+      }
+    }
+  }
+  return groups;
+}
+function VisitCorrectionRequireReviewed(payload) {
+  if (payload?._visitCorrection?.alternatives?.length) {
+    throw Object.assign(new Error('Konflikt korekt wizyty. Najpierw porównaj i rozstrzygnij korekty w Gabinecie.'),
+      {code:'VISIT_CORRECTION_CONFLICT'});
+  }
+}
+// Rapid intake copies the most recent clinical visit, which need not be the
+// most recently saved technical snapshot. Read the actual source, then bind
+// its exact ciphertext to the native transaction, including same-clock edits.
+async function VisitCorrectionRapid(request, patientId, latest, account, session) {
+  const adapter = I();
+  function guard() {
+    Bpz_pilnuj(session);
+    request.assertCurrent();
+    if (I() !== adapter || b !== account || request.patientId !== patientId) throw Bpz_przerwany();
+  }
+  guard();
+  if (!request.source) {
+    VisitCorrectionRequireReviewed(latest?.payload);
+    if (!VisitTrashIdentity(latest)) throw VisitChanged();
+    return null;
+  }
+  const source = {...request.source};
+  const row = typeof adapter.getSnapshotForUser === 'function'
+    ? await adapter.getSnapshotForUser(account, source.snapshotId)
+    : (await adapter.listSnapshotsForUser(account, patientId)).find(item => item.snapshotId === source.snapshotId);
+  guard();
+  if (!row || row.patientId !== patientId || row.snapshotId !== source.snapshotId) throw VisitChanged();
+  const raw = await PatientRecordOpenSnapshot(row, patientId);
+  guard();
+  const payload = await Bvisit_read(raw, patientId, row);
+  guard();
+  VisitCorrectionRequireReviewed(payload);
+  if (!payload || !source.contentDigest || source.contentDigest !== await CareMvpValueDigest(payload, guard)) throw VisitChanged();
+  return {...source, cipher:row.payloadCipher};
+}

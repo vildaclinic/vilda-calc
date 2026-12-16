@@ -111,7 +111,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zatwierdzaniu. Przy konflikcie zachowaj formularz do porównania. Pozostaw możliwość
     ponownego otwarcia i korekty aktualnej wizyty. Pierwszy zapis tego samego szkicu
     może powstać tylko raz. Potwierdzenie opóźnione po zmianie strony należy wyłącznie
-    do tej samej wizyty i sesji. Pełna historia korekt pozostaje osobnym zadaniem R-04.
+    do tej samej wizyty i sesji.
+    Gdy dwa urządzenia niezależnie poprawiły ten sam zapis, zachowaj obie treści
+    do oceny. Dotyczy to pełnej synchronizacji, przyrostów i odtwarzania dziennika.
+    W Gabinecie pokaż różnice i wymagaj potwierdzenia aktualnej treści formularza
+    przed rozstrzygnięciem. Po nim zachowaj porównane korekty w historii wizyty.
+    Pełna historia wszystkich kolejnych zmian pozostaje osobnym zadaniem R-04.
 19. **Aktualizacja aplikacji (2026-12-15).** Nowa wersja może pobierać się w tle. Aktywację
     z aplikacji odłóż do zamknięcia kart pacjentów i zakończenia pracy we wszystkich oknach.
     Dotyczy to również podglądu, Szybkiej ścieżki oraz trwającego zapisu lub odtwarzania.
