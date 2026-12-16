@@ -56639,3 +56639,58 @@ Zmiana dotyczy nawigacji. Wzory, progi, jednostki, dane i zapis pozostają bez
 zmian. Fikcyjne przypadki odtwarzają testy `home-dialog-history.test.mjs`,
 `historia-okien-startu.spec.mjs` (komputer) i
 `historia-okien-startu-mobile.spec.mjs` (telefon).
+
+
+## Leczenie otyłości — monitor DocPro: BMI-SDS dziewczynki po wczytaniu pacjentki (M6, SW 1.1.788, `obesity_therapy_monitor.js` 34, 2026-12-16)
+
+**Podstawa.** Osobliwość M6 zamrożona w siatkach testów monitora (PR #1295, `docs/OTYLOSC_DO_KARTY_PLAN.md`). Kolejność
+prac przyjęta przez właściciela 2026-12-16: M6 jako pierwsza poprawka po scaleniu siatek. Akceptacja kliniczna zmiany —
+w PR z tą zmianą.
+
+**Problem.** Po „Wczytaj tego pacjenta” u dziewczynki kolumna BMI-SDS w tabeli punktów monitora DocPro pokazywała
+wartości policzone jak dla chłopca. Przyczyna to kolejność kroków w `applyLoadedDataImmediately`
+(`vilda_data_import_export.js`):
+1. reset formularza głównego ustawia pole „Płeć” na „M”;
+2. monitor dostaje listę punktów i rysuje tabelę; BMI-SDS punktu liczy się z płci w formularzu głównym (`ut` →
+   `VildaBmi.policz`, droga z P-BMI-3);
+3. dopiero potem formularz dostaje płeć z zapisu („F”) i zdarzenie `change`.
+
+Monitor nie słuchał tego zdarzenia, więc tabela zostawała z liczbami chłopięcymi do następnego przerysowania, np. do
+dodania punktu. Tak samo w trybie formularza: zmiana płci przez lekarza albo ustawienie płci na podstawie imienia nie
+przerysowywały tabeli.
+
+**Zmiana.** Monitor przerysowuje tabelę punktów po zdarzeniu `change` pola „Płeć” formularza głównego (`#sex`). Wzory,
+siatki BMI, progi ChPL, zapis w sejfie, dziennik leczenia, Karta pacjenta i „Zalecenia” są bez zmian. Zmienia się tylko
+liczba w kolumnie BMI-SDS tabeli monitora: liczy się z płcią, którą formularz ma po wczytaniu pacjenta.
+
+**Przypadki syntetyczne** (dane fikcyjne; dziewczynka 13 l., Włączenie 14.04.2026 80 kg / 160 cm, Kontynuacja 13.10.2026
+75,2 kg / 162,9 cm; chłopiec 14 l., Włączenie 03.03.2026 90 kg / 170 cm, Kontynuacja 02.06.2026 87 kg / 171 cm):
+
+| Wejście | Przed zmianą | Po zmianie |
+|---|---|---|
+| dziewczynka, zapis płci „F” albo „K”, „Odtwórz zapis” albo „Nowy pomiar” | +2,22 / +1,94 | +2,41 / +2,05 |
+| to samo, potem „Uzupełnij z formularza” | +2,22 / +1,94 | +2,41 / +2,05 |
+| to samo, potem Kontynuacja 17.11.2026 (74,3 kg, 163,4 cm) i F5 | +2,41 / +2,05 / +1,97 | bez zmian |
+| chłopiec „M”, „Odtwórz zapis” albo „Nowy pomiar” | +2,25 / +2,11 | bez zmian |
+| formularz: lista dziewczynki 14 l. narysowana przy „M”, lekarz wybiera „Kobieta”, potem „Mężczyzna” | +2,23 / +2,09 we wszystkich krokach | +2,23 / +2,09 → +2,37 / +2,19 → +2,23 / +2,09 |
+| formularz: lista przy „M”, imię „Anna” ustawia płeć „F” | +2,22 / +1,94 | +2,41 / +2,05 |
+
+**Do decyzji właściciela.** Zapis pacjenta bez płci (`sex: ""`, tylko przy flagach podglądu Home) i „Odtwórz zapis”:
+przed zmianą +2,22 / +1,94 (liczone jak dla chłopca), po zmianie „—” / „—”, bo monitor bez płci „M” albo „F” nie liczy
+BMI-SDS. Przy „Nowym pomiarze” w tej sytuacji zostaje +2,22 / +1,94 — ta usterka istniała wcześniej i ta zmiana jej nie
+dotyczy.
+
+**Nie sprawdzono.** Monitor leczenia GH (`gh_therapy_monitor.js`) — czy ma ten sam wzorzec; potrzebna osobna analiza.
+Wczytanie dziewczynki, a potem chłopca w tej samej karcie — sprawdzone tylko z kodu. Ciche ustawienia płci w formularzu
+poza F5 (np. przez `vilda_persist_runtime`) nie wysyłają `change` i nie są objęte.
+
+**Testy.** Dane wyłącznie fikcyjne. Siatki `tests/e2e/otylosc-monitor-dziennik-siatka.spec.mjs` (7 z 12 przypadków
+zmienia BMI-SDS kroku startowego, wzorzec `tests/fixtures/otylosc-monitor-dziennik-wzorzec.json`) i
+`tests/e2e/otylosc-monitor-siatka.spec.mjs` (nowy przypadek „płeć w formularzu głównym zmieniona po narysowaniu listy”,
+pozostałe 148 bez zmian). W obu kontrola mutacyjna: usunięcie nasłuchu zmiany płci zmienia wynik siatki.
+
+**Wpływ kliniczny.** U dziewczynek BMI-SDS w tabeli monitora DocPro po wczytaniu pacjentki jest teraz policzone z płcią
+żeńską (w przykładzie +2,41 zamiast +2,22 przy Włączeniu). U chłopców bez zmian. Werdykty wg ChPL, Karta pacjenta i dane
+zapisane bez zmian.
+
+**Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.

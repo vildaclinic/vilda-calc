@@ -64,6 +64,8 @@ const MUTACJE = [
   { nazwa: 'zapasowy odczyt listy z sejfu (O) wyłączony', wzor: 'function O(){try{if((window.obesityTherapyPoints||[]).length)return;',
     zamiana: 'function O(){try{if(!0)return;',
     przypadek: 'G | inna ramka karty zapisuje pustą listę (zdarzenie storage): lista wraca z zapisu ostatniej z dwóch wizyt w sejfie' },
+  { nazwa: 'M6: tabela nie przerysowuje się po zmianie płci w formularzu głównym', wzor: 'Cs&&Cs.addEventListener("change",function(){try{l()}catch(Ct){d(Ct)}})', zamiana: 'void 0',
+    przypadek: 'G | płeć „K” w zapisie sejfu: formularz główny dostaje „F”; BMI-SDS po „Odtwórz zapis” i po dodaniu punktu' },
 ];
 
 test('kontrola siatki: zmiana zapisu źródła masy w dzienniku albo zapasowego odczytu listy z sejfu zmienia wynik', async ({ browser }) => {

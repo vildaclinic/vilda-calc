@@ -79,6 +79,8 @@ const MUTACJE = [
     przypadki: ['F | S0 | o 00:30 (czas zimowy): wiek, miesiące, masa i wzrost z formularza; data dzisiejsza'] },
   { nazwa: 'dodanie punktu nie oznacza wizyty jako zmienionej (q)', wzor: 'q("obesity-point-added")', zamiana: 'void 0',
     przypadki: ['A | S1 | po ostatnim punkcie (10.11.2026): Włączenie, Kontynuacja, Zakończenie'] },
+  { nazwa: 'M6: tabela nie przerysowuje się po zmianie płci w formularzu głównym', wzor: 'Cs&&Cs.addEventListener("change",function(){try{l()}catch(Ct){d(Ct)}})', zamiana: 'void 0',
+    przypadki: ['D | płeć w formularzu głównym zmieniona po narysowaniu listy: „Kobieta”, potem „Mężczyzna” (M6)'] },
 ];
 
 test('kontrola siatki: docpro.html ładuje prawdziwy monitor, a zmiana wzoru albo progu monitora zmienia wynik', async ({ browser }) => {

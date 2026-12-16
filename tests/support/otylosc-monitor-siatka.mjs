@@ -352,6 +352,7 @@ export function przypadkiBrzegow() {
     .map(([k, s]) => ({ id: `D | ${k} | stan wyjściowy: ${s.opis}`, tryb: 'formularz', plec: s.plec, punkty: s.punkty(), kroki: [] }));
   return [
     ...stany,
+    D('płeć w formularzu głównym zmieniona po narysowaniu listy: „Kobieta”, potem „Mężczyzna” (M6)', 'M', STANY.S4.punkty(), [{ plec: 'F' }, { plec: 'M' }]),
     D('redukcja masy w wierszach na brzegach zaokrąglenia (−0,05 / −0,0501 / +0,05 / 0 / ±4,95 / ±5,05 %)', 'M',
       [P('r0', 'start', '2024-01-02', 40, 0, 100, 170, SAXENDA), ...redukcje.map((m, i) => P('r' + (i + 1), 'continue', dzien(i + 2), 40, 1 + i, m, 170, SAXENDA))]),
     D('wynik cyklu w nagłówku na brzegach zaokrąglenia; cykl zakończony i bez Włączenia', 'M', dwa(99.95), [
@@ -917,6 +918,8 @@ async function krok(page, k) {
   else if (k.ustaw) await page.evaluate((pts) => window.obesityTherapyMonitorSetPoints(pts), k.ustaw);
   else if (k.przypisz) return { przypisano: await page.evaluate(([lek, subst]) => window.obesityTherapyMonitorAssignDrug(lek, subst), k.przypisz) };
   else if (k.ramka) await zapiszZRamki(page, k.ramka);
+  // Płeć w formularzu głównym zmieniona po narysowaniu listy (wybór lekarza: input i change na #sex).
+  else if (k.plec) await page.evaluate((v) => { const s = document.getElementById('sex'); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }, k.plec);
   else throw new Error('Nieznany krok: ' + JSON.stringify(k));
   return 'pelny';
 }
