@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { acceptPatientInForm, activeShellFrame as ramka } from '../support/accepted-patient-load.mjs';
+import { shellFrame } from '../support/centile-live-fixture.mjs';
 
 // P-TOZSAMOSC-RAMEK (2026-09-30): stan kart DocPro należy do pacjenta, a ramka DocPro w tle dowiaduje się o zmianie
 // pacjenta w innej ramce.
@@ -74,14 +76,7 @@ const zalozNotatkeGH = (ctx, patientId, ghPointId) => ctx.evaluate(async (d) => 
 
 /* Wczytanie tak, jak robi to lista pacjentów (ścieżka source:"pick" z vilda_auth_ui.js). */
 async function wczytaj(ctx, patientId, nazwisko) {
-  await ctx.evaluate(async (pid) => {
-    const p = await window.VildaVault.getPatient(pid);
-    const snap = p.snapshots[0];
-    window.applyLoadedData(snap.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: pid, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
-    }));
-  }, patientId);
+  await acceptPatientInForm(ctx, patientId);
   await expect(ctx.locator('#lastName')).toHaveValue(nazwisko, { timeout: 15000 });
   await ctx.waitForTimeout(1500); // kaskada zerowania pól, prefill karty SGA i modal „Co chcesz zrobić?"
   const modal = await ctx.evaluate(() => Boolean(document.getElementById('vildaLcmNew')));
@@ -159,19 +154,10 @@ const tozsamoscRamki = (ctx) => ctx.evaluate(() => ({
   sesja: window.sessionStorage.getItem('vildaCurrentPatientId'),
 }));
 
-async function ramka(page, tytul) {
-  await page.waitForFunction((n) => {
-    const f = [...document.querySelectorAll('iframe.app-pane')].find((x) => x.title === n);
-    return Boolean(f && f.contentWindow && f.contentWindow.VildaVault);
-  }, tytul, { timeout: 30000 });
-  const uchwyt = await page.$(`iframe.app-pane[title="${tytul}"]`);
-  return uchwyt.contentFrame();
-}
-
 async function powlokaZKontem(page) {
   await przygotujStrone(page);
   await page.goto('/app.html', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
+  let start = await shellFrame(page); // przy zakładaniu fikcyjnego konta formularz jest jeszcze zasłonięty
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   start = await ramka(page, 'Start');

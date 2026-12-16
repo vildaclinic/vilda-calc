@@ -189,7 +189,10 @@ test('shell exact-note navigation opens the same linked calendar record and the 
   await editor.getByRole('button', { name: 'Anuluj', exact: true }).click();
   await expect(editor).toHaveCount(0);
   expect(await created.frame.evaluate(id => window.VildaVault.getPatientNote(id), created.event)).toEqual(before);
-  await expect(created.frame.locator('.vilda-auth-patient-card')).toContainText('Fikcyjny Antoni');
+  await expect(created.frame.locator('.vilda-auth-patient-card')).toHaveAttribute('data-home-patient-id', created.ids.a);
+  const title = created.frame.locator('#vhomeGabinetHeader h1');
+  await expect(title).toBeVisible();
+  await expect(title).toHaveText('Antoni Fikcyjny');
 });
 
 test('a delayed native-detail read cannot display the previous patient result after selecting a different plan', async ({ page }) => {

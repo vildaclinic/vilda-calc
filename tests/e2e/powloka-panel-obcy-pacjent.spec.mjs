@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { acceptPatientInForm, activeShellFrame as ramka } from '../support/accepted-patient-load.mjs';
+import { shellFrame } from '../support/centile-live-fixture.mjs';
 import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 
 // P-POWLOKA-OBCY (2026-10-06) — panel powłoki nie może po cichu przejąć innego pacjenta.
@@ -76,20 +78,10 @@ async function przygotujStrone(page) {
   });
 }
 
-async function ramka(page, tytul, { formularz = true, timeout = 30000 } = {}) {
-  await page.waitForFunction(([n, zFormularzem]) => {
-    const f = [...document.querySelectorAll('iframe.app-pane')].find((x) => x.title === n);
-    return Boolean(f && f.contentWindow && f.contentWindow.VildaVault
-      && (!zFormularzem || typeof f.contentWindow.applyLoadedData === 'function'));
-  }, [tytul, formularz], { timeout });
-  const uchwyt = await page.$(`iframe.app-pane[title="${tytul}"]`);
-  return uchwyt.contentFrame();
-}
-
 async function powlokaZKontem(page) {
   await przygotujStrone(page);
   await page.goto('/app.html', { waitUntil: 'load' });
-  let start = await ramka(page, 'Start');
+  let start = await shellFrame(page); // przy zakładaniu fikcyjnego konta formularz jest jeszcze zasłonięty
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   start = await ramka(page, 'Start');
@@ -152,21 +144,13 @@ async function wczytajZListy(page, ctx, nazwa, wybor) {
 }
 
 /* Wczytanie w panelu innym niż Start: lista pacjentów powłoki otwiera się zawsze w Start, więc tu ścieżka
-   source:"pick" z vilda_auth_ui.js (applyLoadedData + vilda:patient-loaded) i wybór wizyty w oknie „Co chcesz zrobić?”.
+   source:"pick" z vilda_auth_ui.js (zatwierdzona operacja wczytania) i wybór wizyty w oknie „Co chcesz zrobić?”.
    W powłoce z Gabinetem (bramka PRO na Start) wybór wizyty należy do Gabinetu: DocPro nie pyta „Co chcesz zrobić?”
    i wczytuje pacjenta z pustymi polami wizyty (jak dawny skok GH) — wtedy `wybor` nie ma zastosowania. Zwraca, czy
    wczytanie szło drogą Gabinetu. */
 async function wczytajWRamce(page, ctx, patientId, wybor) {
-  const zGabinetem = await ctx.evaluate(async (pid) => {
-    const gabinet = window.VildaDataImportExport?.usesHomeVisitForm?.() === true;
-    const p = await window.VildaVault.getPatient(pid);
-    const snap = p.snapshots[0];
-    window.applyLoadedData(snap.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: pid, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
-    }));
-    return gabinet;
-  }, patientId);
+  const zGabinetem = await ctx.evaluate(() => window.VildaDataImportExport.usesHomeVisitForm());
+  await acceptPatientInForm(ctx, patientId);
   if (zGabinetem) {
     await ctx.waitForFunction((pid) => window._vildaCurrentPatientId === pid, patientId, { timeout: 10000 });
   } else {
@@ -183,7 +167,7 @@ async function wczytajWRamce(page, ctx, patientId, wybor) {
    Terminarza i długość historii tuż przed kliknięciem. */
 async function kliknijSkokGH(page) {
   await page.locator('a.sidebar-link[href="terminarz.html"]').click();
-  const t = await ramka(page, 'Terminarz', { formularz: false });
+  const t = await ramka(page, 'Terminarz');
   await t.waitForSelector('.tz-row', { state: 'visible', timeout: 15000 });
   await t.locator('.tz-row', { hasText: 'Fikcyjna Druga' }).first().locator('button[data-act="edit"]').click();
   const skok = t.locator('.vilda-pne button', { hasText: 'Pokaż punkt leczenia' });
@@ -283,7 +267,7 @@ const rekordy = (ctx, ids) => ctx.evaluate(async (I) => {
   const o = {};
   for (const [k, id] of Object.entries(I)) {
     const p = await window.VildaVault.getPatient(id);
-    o[k] = { n: p.snapshotCount, najnowszy: p.snapshots[0].payload };
+    o[k] = { n: p.snapshotCount, najnowszy: p.snapshots[0].payload, historia: p.snapshots };
   }
   return o;
 }, ids);
@@ -333,6 +317,33 @@ const znacznik = (ctx) => ctx.evaluate(() => window.__e2eDokument || null);
 
 test.describe('panel powłoki z innym pacjentem', () => {
   test.setTimeout(300_000);
+
+  test('Start: przy formularzu bez karty nawet jedyne dopasowanie Y wymaga decyzji przed zapisem', async ({ page }) => {
+    const start = await powlokaZKontem(page);
+    const ids = await zalozPacjentow(start, 'nogh');
+    const przed = await rekordy(start, ids);
+    // P-SPOJNOSC-PACJENTA (#1283): nazwa i pomiar wpisane ręcznie, bez wyboru osoby z listy.
+    await wpiszIPotwierdz(start, { firstName: 'Druga', lastName: 'Fikcyjna', sex: 'F' },
+      (s) => s.name === 'Fikcyjna Druga', 'nazwisko Y');
+    await wpiszPomiar(start, 36.8, 142.1, 11);
+    expect(await start.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+    await page.locator('#saveDataBtnSidebar').click();
+    const okno = start.getByRole('alertdialog', { name: 'Który to pacjent?' });
+    await expect(okno).toBeVisible({ timeout: 15000 });
+    const kandydat = okno.locator('.vilda-auth-kandydat');
+    await expect(kandydat, 'jeden kandydat').toHaveCount(1);
+    await expect(kandydat, 'kandydatem jest Y').toContainText('Fikcyjna Druga');
+    await expect(kandydat, 'X nie jest kandydatem').not.toContainText('Fikcyjny Pierwszy');
+    expect(await rekordy(start, ids)).toEqual(przed);
+    await kandydat.click();
+    await expect(okno).toHaveCount(0);
+    await expect.poll(async () => (await rekordy(start, ids)).y.n, { timeout: 15000 }).toBe(przed.y.n + 1);
+    const po = await rekordy(start, ids);
+    expect(po.x).toEqual(przed.x);
+    expect(po.y.najnowszy.visit.patientId).toBe(ids.y);
+    expect(po.y.najnowszy.user).toMatchObject({ age: 11, weight: 36.8, height: 142.1 });
+    expect(po.y.historia.slice(1)).toEqual(przed.y.historia);
+  });
 
   for (const [wariant, wybor] of [['nogh', 'new'], ['oby', 'restore']]) {
     test(`Start z X → DocPro wczytuje Y → powrót → „Zapisz”: rekord Y bez danych X (Y ${wariant}, X „${wybor}”)`, async ({ page }) => {
@@ -399,21 +410,13 @@ test.describe('panel powłoki z innym pacjentem', () => {
       if (wariant === 'oby') expect(stan.otylosc, 'własny punkt otyłości Y zostaje').toContain('ob-y1');
 
       // DocPro otworzył nową wizytę Y bez daty urodzenia: lekarz podaje też wiek.
+      expect(await s2.evaluate(() => window.VildaPersistence.readMainSession().visit.patientId)).toBe(ids.y);
       await wpiszPomiar(s2, 36.8, 142.1, 11);
       await page.locator('#saveDataBtnSidebar').click();
-      // P-SPOJNOSC-PACJENTA (#1283): po powrocie z DocPro Start nie ma potwierdzonej karty Y (wizyta odtworzona
-      // z sesji nie niesie identyfikatora pacjenta), więc „Zapisz” pyta „Który to pacjent?” także przy jednym
-      // dopasowaniu po nazwie. Decyzja właściciela 2026-12-14: test uwzględnia to okno. Jedynym kandydatem jest Y
-      // (nigdy X); lekarz wybiera Y, a dalsze asercje sprawdzają zapis jak dotąd.
-      const okno = s2.locator('.vilda-auth-sheet-title', { hasText: 'Który to pacjent?' });
-      await expect(okno, 'Start pyta o kartę Y przed zapisem').toBeVisible({ timeout: 15000 });
-      const kandydat = s2.locator('.vilda-auth-kandydat');
-      await expect(kandydat, 'jeden kandydat').toHaveCount(1);
-      await expect(kandydat, 'kandydatem jest Y').toContainText('Fikcyjna Druga');
-      await expect(kandydat, 'X nie jest kandydatem').not.toContainText('Fikcyjny Pierwszy');
-      await kandydat.click();
-      await expect(okno).toHaveCount(0);
+      // Operacja potwierdzona w DocPro przekazała kartę Y razem z wizytą.
+      // Wariant bez powiązania, wymagający jawnej decyzji, jest sprawdzany oddzielnie.
       await expect.poll(async () => (await rekordy(s2, ids)).y.n, { timeout: 15000 }).toBe(przed.y.n + 1);
+      await expect(s2.getByRole('alertdialog', { name: 'Który to pacjent?' })).toHaveCount(0);
       const po = await rekordy(s2, ids);
       expect(znacznikiX(po.y.najnowszy), 'najnowszy zapis Y bez danych X').toEqual([]);
       expect(po.y.najnowszy.name).toBe('Fikcyjna Druga');
@@ -421,7 +424,9 @@ test.describe('panel powłoki z innym pacjentem', () => {
       if (wariant === 'oby') {
         expect((po.y.najnowszy.obesityTherapyPoints || []).map((x) => x.id), 'zapis Y zachowuje własny punkt otyłości').toContain('ob-y1');
       }
-      expect(po.x.n, 'rekord X bez nowego zapisu').toBe(przed.x.n);
+      expect(po.x, 'historia X bez zmian').toEqual(przed.x);
+      expect(po.y.najnowszy.visit.patientId).toBe(ids.y);
+      expect(po.y.historia.slice(1)).toEqual(przed.y.historia);
       expect(natywne, 'bez okien natywnych').toEqual([]);
     });
   }
@@ -505,7 +510,9 @@ test.describe('panel powłoki z innym pacjentem', () => {
       if (wariant === 'oby') {
         expect((po.y.najnowszy.obesityTherapyPoints || []).map((x) => x.id), 'zapis Y zachowuje własny punkt otyłości').toContain('ob-y1');
       }
-      expect(po.x.n, 'rekord X bez nowego zapisu').toBe(przed.x.n);
+      expect(po.x, 'historia X bez zmian').toEqual(przed.x);
+      expect(po.y.najnowszy.visit.patientId).toBe(ids.y);
+      expect(po.y.historia.slice(1)).toEqual(przed.y.historia);
       expect(natywne, 'bez okien natywnych').toEqual([]);
     });
   }
@@ -547,7 +554,9 @@ test.describe('panel powłoki z innym pacjentem', () => {
     const po = await rekordy(d2, ids);
     expect(znacznikiX(po.y.najnowszy), 'zapis Y z DocPro bez danych X').toEqual([]);
     expect(po.y.najnowszy.user).toMatchObject({ age: 11, ageMonths: 0, weight: 36.9, height: 142.2 });
-    expect(po.x.n).toBe(przed.x.n);
+    expect(po.x).toEqual(przed.x);
+    expect(po.y.najnowszy.visit.patientId).toBe(ids.y);
+    expect(po.y.historia.slice(1)).toEqual(przed.y.historia);
   });
 
   test('wzrost rodziców X nie wraca do pustych pól Y po wczytaniu Y w tym samym panelu', async ({ page }) => {
@@ -555,7 +564,12 @@ test.describe('panel powłoki z innym pacjentem', () => {
     const ids = await zalozPacjentow(start, 'nogh');
     await page.evaluate(() => window.VildaShell.navigate('docpro'));
     const docpro = await ramka(page, 'DocPro');
-    await page.waitForTimeout(2000);
+    // Widoczny dokument z wyprzedzającego ładowania może jeszcze zostać
+    // wymieniony. Pacjentów wybieramy kolejno w tej samej aktywnej ramce.
+    await docpro.waitForFunction(() => window.parent.VildaShell.captureSessionWriter(window)
+      && window.VildaSaveStatusIndicator.getCurrentDecision().ready
+      && !window.VildaDataImportExport.isMainSessionRestorePending(), null, { timeout: 30000 });
+    await oznacz(docpro, 'rodzice-x-y');
     await wczytajWRamce(page, docpro, ids.x, 'new');
     await expect(docpro.locator('#advMotherHeight')).toHaveValue('158');
     await wczytajWRamce(page, docpro, ids.y, 'new');
@@ -564,6 +578,7 @@ test.describe('panel powłoki z innym pacjentem', () => {
     const rodzice = await docpro.evaluate(() => [
       document.getElementById('advMotherHeight').value, document.getElementById('advFatherHeight').value]);
     expect(rodzice, 'Y nie ma rodziców w rekordzie — pola zostają puste').toEqual(['', '']);
+    expect(await znacznik(docpro), 'oba wczytania w tym samym dokumencie DocPro').toBe('rodzice-x-y');
     expect(ids.y).toBeTruthy();
   });
 
