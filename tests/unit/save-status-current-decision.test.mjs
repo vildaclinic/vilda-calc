@@ -670,3 +670,126 @@ describe('SGA w DocPro i po F5 — kopia z zapisanych danych okołoporodowych', 
     expect(h.api.getCurrentDecision().state).toBe('dirty');
   });
 });
+
+describe('DocPro — powtórzenie bieżącego pomiaru w nowej wizycie tego samego dnia', () => {
+  const day = '2026-06-17';
+  const uid = 'm-archive-8fb9952a-b66e-41f0-98ab-7eafe82ad427';
+  const old = { ageMonths: 108, height: 135, weight: 29.9 };
+  const mirror = { uid, dateISO: day, ageMonths: 156, ageYears: 13, height: 159, weight: 47 };
+  const visit = { version: 1, patientId: 'fictional-current-patient',
+    visitId: '6830e5e9-17e5-4d1b-84dd-4b39ded3c5e6', clinicalDateISO: day,
+    createdAtISO: day + 'T12:00:00.000Z', origin: 'explicit' };
+  function measurement(...rows) {
+    return { ...patient(), visit, user: { sex: 'M', age: 13, ageMonths: 0, height: 159, weight: 47, measuredAtISO: day },
+      advanced: { data: { measurements: [old, ...rows] } },
+      growthBasic: { data: { measurements: [old, ...rows] } } };
+  }
+
+  it('po zapisie zachowuje pełny odcisk formularza i rozpoznaje kopię usuniętą z obu tabel przez rzeczywisty zapis', async () => {
+    const previous = measurement();
+    previous.user.height = 158;
+    previous.user.weight = 46;
+    const h = environment({ loaded: true, initial: previous });
+    h.setForm(measurement(mirror));
+    const submitted = h.api.getCurrentDecision();
+    expect(submitted.state).toBe('dirty');
+    const receipt = await h.saved();
+    expect(receipt.saved).toBe(true);
+    vi.advanceTimersByTime(400);
+    const reference = h.api.getReferenceFingerprint();
+    for (const table of ['advanced', 'growthBasic']) {
+      expect(h.session()[table].data.measurements).toEqual([old]);
+      expect(JSON.parse(reference).core[table].data.measurements).toEqual([old]);
+    }
+    expect(h.form()).toEqual(measurement(mirror));
+    expect(h.api.getState()).toBe('saved');
+    expect(h.api.getCurrentDecision()).toMatchObject({ ready: true, state: 'saved' });
+    expect(h.api.isCurrentDecisionAfterSave(submitted.scope, receipt)).toBe(true);
+    expect(h.api.isCurrentDecisionAfterSave(submitted.scope, { ...receipt, snapshotId: 'old' })).toBe(false);
+    const witness = h.win.VildaDataImportExport.getCommittedSaveWitness;
+    h.win.VildaDataImportExport.getCommittedSaveWitness = () => null;
+    expect(h.api.isCurrentDecisionAfterSave(submitted.scope, receipt)).toBe(false);
+    h.win.VildaDataImportExport.getCommittedSaveWitness = witness;
+    h.setForm(measurement({ ...mirror, uid: 'm-archive-' + 'e'.repeat(32) }));
+    expect(h.api.isSubmittedFormCurrent(submitted.scope)).toBe(false);
+    expect(h.api.isCurrentDecisionAfterSave(submitted.scope, receipt)).toBe(false);
+    h.setForm(measurement({ ...mirror, weight: 47.01 }));
+    expect(h.api.isSubmittedFormCurrent(submitted.scope)).toBe(false);
+    expect(h.api.isCurrentDecisionAfterSave(submitted.scope, receipt)).toBe(false);
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+    expect(h.api.getReferenceFingerprint()).toBe(reference);
+  });
+
+  it.each([['2024-02-29', 'saved'], ['2026-03-29', 'saved'], ['2026-10-25', 'saved'],
+    ['2026-02-29', 'dirty'], ['2026-04-31', 'dirty'], ['2026-13-01', 'dirty']])(
+    'przy porównaniu kopii sprawdza poprawność dnia pomiaru %s', (dateISO, expected) => {
+      const initial = measurement();
+      initial.user.measuredAtISO = dateISO;
+      const h = environment({ loaded: true, initial });
+      const form = measurement({ ...mirror, dateISO });
+      form.user.measuredAtISO = dateISO;
+      h.setForm(form);
+      expect(h.api.getCurrentDecision().state).toBe(expected);
+      expect(h.writes).not.toHaveBeenCalled();
+    });
+
+  it('odróżnia kopię od osobnego pomiaru, zmiany daty, komentarza, konfliktu lub innej wizyty', () => {
+    const h = environment({ loaded: true, initial: measurement() });
+    for (const change of [{ uid: 'manual-1' }, { uid: undefined }, { dateISO: '2026-06-16' },
+      { dateISO: undefined }, { ageMonths: 155 }, { ageYears: 12 }, { height: 159.01 }, { weight: 47.01 },
+      { arrowComment: 'Uwaga' }, { boneAgeYears: 12 }, { ghId: 'gh' }, { extra: 'treść' }]) {
+      h.setForm(measurement({ ...mirror, ...change }));
+      expect(h.api.getCurrentDecision().state, JSON.stringify(change)).toBe('dirty');
+    }
+    for (const form of [measurement(mirror, mirror), measurement(mirror, { ...mirror, uid: 'manual-2' }),
+      { ...measurement(mirror), visit: { ...visit, patientId: 'other-patient' } },
+      { ...measurement(mirror), visit: { ...visit, visitId: '3830e5e9-17e5-4d1b-84dd-4b39ded3c5e6' } }]) {
+      h.setForm(form);
+      expect(h.api.getCurrentDecision().state).toBe('dirty');
+    }
+    const manual = clone(measurement(mirror));
+    manual.advanced.data.measurements.push({ ageMonths: 156, ageYears: 13, height: 159, weight: 47 });
+    h.setForm(manual);
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+    const differentUid = clone(measurement(mirror));
+    differentUid.advanced.data.measurements[1].uid = 'm-archive-' + 'e'.repeat(32);
+    h.setForm(differentUid);
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+    const changed = clone(measurement(mirror));
+    changed.advanced.data.measurements[0].weight = 30;
+    h.setForm(changed);
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+    h.setForm(measurement(mirror)); h.patientId('other-patient');
+    expect(h.api.getCurrentDecision().state).not.toBe('saved');
+    expect(h.writes).not.toHaveBeenCalled();
+  });
+
+  it('rozpoznaje tę samą parę w kopii sesji po przywróceniu widoku, bez zmiany referencji', () => {
+    const h = environment({ loaded: true, initial: measurement() });
+    const reference = h.api.getReferenceFingerprint();
+    delete h.win.VildaDataImportExport.captureCurrentUserDataReadOnly;
+    const restored = measurement({ ...mirror, uid: 'm-archive-' + 'e'.repeat(32) });
+    h.setSession(restored);
+    h.api.reconcileFromSharedReference();
+    expect(h.api.getState()).toBe('saved');
+    expect(h.api.getReferenceFingerprint()).toBe(reference);
+    expect(h.session()).toEqual(restored);
+    h.setSession(measurement({ ...mirror, dateISO: '2026-06-16' }));
+    h.api.reconcileFromSharedReference();
+    expect(h.api.getState()).toBe('dirty');
+  });
+
+  it('nie myli zapisanej pary z wierszami usuniętymi przy zapisie, gdy DocPro pokazuje też dane SGA', () => {
+    const saved = { ...measurement(mirror), perinatal: { birthWeightG: 1650 } };
+    const h = environment({ loaded: true, initial: saved });
+    h.setForm({ ...saved, birth: { sourceChoice: 'niklasson', sourceKeys: ['niklasson'],
+      sex: 'male', days: '0', weight: '1650' } });
+    expect(h.api.getCurrentDecision().state).toBe('saved');
+  });
+
+  it('nie ukrywa usunięcia wiersza, który należał do zapisanej historii', () => {
+    const h = environment({ loaded: true, initial: measurement(mirror) });
+    h.setForm(measurement());
+    expect(h.api.getCurrentDecision().state).toBe('dirty');
+  });
+});

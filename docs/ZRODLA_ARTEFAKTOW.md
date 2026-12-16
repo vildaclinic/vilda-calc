@@ -6194,7 +6194,7 @@ kopii podczas automatycznego porządkowania historii obejmuje też
 
 ## Data urodzenia z zapisu wizyty (2026-12-16)
 
-Po warstwie `visit-first-owner` narzędzie `tools/visit-dob-vault-delta.mjs`
+Po warstwie `clcr-merge-retry` narzędzie `tools/visit-dob-vault-delta.mjs`
 dodaje do sejfu logikę z `tools/visit-dob-vault.fragment.txt` i łączy ją
 z zapisem wizyty oraz kartoteki. Sprawdza SHA-256 przed zmianą i po niej.
 `node tools/visit-dob-vault-delta.mjs --write` odtwarza tę warstwę,

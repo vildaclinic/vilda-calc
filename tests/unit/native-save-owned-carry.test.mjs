@@ -736,10 +736,10 @@ describe('immediate native Save uses only the exact accepted main-session restor
   beforeEach(() => { vi.useFakeTimers(); vi.setSystemTime(new Date('2026-11-07T12:00:00Z')); });
   afterEach(() => { vi.clearAllTimers(); vi.useRealTimers(); });
 
-  function restored({ insideApply, beforeRead, prepare, failed = false, shell = false, patientId = PID } = {}) {
+  function restored({ insideApply, beforeRead, prepare, failed = false, shell = false, patientId = PID, publishPatientOnSave = true } = {}) {
     const source = record(); source.plan.acceptedMetadata = { fictional: 'original accepted source' };
     source.zscore = { resultsMode: true };
-    const h = environment(source, { load: false, shell, patientId }); h.win.location.pathname = '/index.html';
+    const h = environment(source, { load: false, shell, patientId, publishPatientOnSave }); h.win.location.pathname = '/index.html';
     h.fields.set('resultsModeToggle', { ...h.field('resultsModeToggle'), checked: true });
     if (prepare) prepare(h, source);
     h.replaceMain(source);
@@ -753,6 +753,120 @@ describe('immediate native Save uses only the exact accepted main-session restor
     h.api.restoreMainSessionIfAny(options);
     return { ...h, source, writes };
   }
+
+  it.each(['retry', 'autosave', 'identity', 'visit', 'owner', 'changed-draft', 'foreign-target', 'foreign-proof',
+    'accepted-rows', 'edit-in-flight', 'changed-field', 'failed-render', 'missing-render', 'missing-receipt'])(
+    'Klirens po scaleniu wymaga odrębnej próby zapisu tej samej odpiętej wizyty (%s)', async cause => {
+      const target = 'fictional-target', next = '00000000-0000-4000-8000-000000000003';
+      // The vault returns the result before the Save feedback publishes the new ID.
+      const mergedRows = ['accepted-rows', 'edit-in-flight', 'changed-field', 'failed-render', 'missing-render', 'missing-receipt'].includes(cause);
+      const h = restored({ publishPatientOnSave: !mergedRows, prepare(value, source) {
+        value.win.crypto = { randomUUID: () => next };
+        loadBrowserScript('vilda_visit_context.js', value.win);
+        value.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+        source.visit = { version: 1, patientId: PID, visitId: '00000000-0000-4000-8000-000000000001',
+          origin: 'explicit', clinicalDateISO: '2026-06-17', createdAtISO: '2026-06-17T10:00:00.000Z' };
+        source._vildaClcrSource = { iv: 'test-iv', data: 'test-data' };
+        value.vault.decryptPayloadForCurrentUser = vi.fn(async () => ({
+          purpose: 'clcr-first-visit-v1', source: { snapshotId: 'test-source', contentDigest: 'test-content', profileRevisionId: 'test-revision' },
+          visit: { ...source.visit, patientId: cause === 'foreign-proof' ? target : PID },
+        }));
+      } });
+      await vi.advanceTimersByTimeAsync(5);
+      h.win.lastLoadedData = clone(h.source);
+      const save = h.vault.savePatient.getMockImplementation();
+      h.vault.savePatient.mockRejectedValueOnce(Object.assign(new Error('Fictional merge'), {
+        code: 'PATIENT_DELETED', patientId: PID, mergedIntoPatientId: target, mergedIntoSameIdentity: cause !== 'foreign-target',
+      }));
+      h.fields.get('height').value = '162';
+      expect((await h.save()).saved).toBe(false);
+      expect(h.snapshots()).toEqual([]);
+      if (cause === 'foreign-proof') {
+        expect(h.vault.savePatient).not.toHaveBeenCalled();
+        expect(h.storage.get('vildaCurrentPatientId')).toBe(PID);
+        return;
+      }
+      expect(h.vault.savePatient.mock.calls[0][1].firstVisit).toMatchObject({ patientId: PID, visitId: h.source.visit.visitId });
+      expect(h.storage.has('vildaCurrentPatientId')).toBe(false);
+      if (cause === 'autosave') expect(h.write()).toBe(true);
+      if (cause === 'identity') h.fields.get('name').value = 'Fikcyjna Inna Osoba';
+      if (cause === 'owner') h.changeAccount();
+      if (cause === 'visit') h.win.VildaVisitContext.load({ visit: { ...h.source.visit, patientId: null } });
+      if (cause === 'changed-draft') h.replaceMain({ ...h.main(), _vildaClcrSource: { iv: 'different', data: 'proof' } });
+      if (!mergedRows && cause !== 'retry' && cause !== 'autosave') {
+        expect((await h.save())?.saved).not.toBe(true);
+        expect(h.vault.savePatient).toHaveBeenCalledTimes(1);
+        expect(h.snapshots()).toEqual([]);
+        return;
+      }
+      const row = { ageMonths: 90, height: 118, weight: 26, uid: 'fictional-transferred-row' };
+      const input = { value: '118' };
+      const render = vi.fn(() => { if (cause === 'failed-render') throw new Error('render'); });
+      if (mergedRows) {
+        h.win.document.addEventListener('vilda:patient-loaded', event => {
+          if (event.detail.source === 'save') h.storage.set('vildaCurrentPatientId', event.detail.patientId);
+        });
+        h.fields.set('basicGrowthMeasurements', { querySelectorAll: selector =>
+          selector.startsWith('.measure-row') ? (cause === 'missing-render' ? [] : [{}, {}]) : [input] });
+        h.win.vildaRehydrateBasicGrowthFromState = render;
+        if (cause === 'missing-receipt') h.vault.getCommittedSavePayload = () => null;
+      }
+      h.vault.savePatient.mockImplementationOnce(async (payload, options) => {
+        expect(options.firstVisit.isCurrent()).toBe(true);
+        if (cause === 'edit-in-flight' || cause === 'changed-field') {
+          if (cause === 'changed-field') input.value = '121';
+          else h.win.basicGrowthData.measurements.push({ ...row, height: 121 });
+          expect(options.firstVisit.isCurrent()).toBe(false);
+          throw new Error('stale');
+        }
+        payload.visit.patientId = target;
+        if (mergedRows) payload.growthBasic.data.measurements.unshift(clone(row));
+        const result = await save(payload, options);
+        if (mergedRows) result.przyjeteZBazy = [{ gdzie: 'growthBasic', pomiar: clone(row) }];
+        return result;
+      });
+      const receipt = await h.save();
+      if (cause === 'edit-in-flight' || cause === 'changed-field') {
+        expect(receipt.saved).toBe(false);
+        expect(h.snapshots()).toHaveLength(0);
+        expect(render).not.toHaveBeenCalled();
+        if (cause === 'changed-field') expect(input.value).toBe('121');
+        else expect(h.win.basicGrowthData.measurements.at(-1).height).toBe(121);
+        return;
+      }
+      expect(receipt).toMatchObject({ saved: true, patientId: target });
+      if (mergedRows) {
+        expect(render).toHaveBeenCalledTimes(cause === 'missing-receipt' ? 0 : 1);
+        expect(h.snapshots()[0].growthBasic.data.measurements[0]).toEqual(row);
+        if (['failed-render', 'missing-render', 'missing-receipt'].includes(cause)) {
+          expect(receipt.referenceVerified).toBe(false);
+          expect(h.win.lastLoadedData.growthBasic.data.measurements).not.toContainEqual(row);
+          expect(h.api.getSaveReadiness()).toMatchObject({ ready: false });
+          expect(h.write()).toBe(false);
+          expect((await h.save())?.saved).not.toBe(true);
+          expect(h.snapshots()).toHaveLength(1);
+          return;
+        }
+        expect(receipt.referenceVerified).toBe(true);
+        expect(h.win.basicGrowthData.measurements).toEqual(h.snapshots()[0].growthBasic.data.measurements);
+        expect(h.main().growthBasic.data.measurements).toEqual(h.snapshots()[0].growthBasic.data.measurements);
+      }
+      expect(h.vault.savePatient.mock.calls[1][1]).toMatchObject({ patientId: target, dolaczPoScaleniu: PID });
+      expect(h.vault.savePatient.mock.calls[1][1].firstVisit).toMatchObject({
+        patientId: target, visitId: next, clcrMerge: { patientId: PID, mergedIntoPatientId: target },
+      });
+      expect(h.snapshots()).toHaveLength(1);
+      expect(h.snapshots()[0]).toMatchObject({ visit: { patientId: target, visitId: next }, user: { height: 162 } });
+      expect(h.snapshots()[0]).not.toHaveProperty('_vildaClcrSource');
+      expect(h.write()).toBe(true);
+      expect(h.main()).not.toHaveProperty('_vildaClcrSource');
+      if (cause === 'accepted-rows') {
+        h.win.basicGrowthData.measurements.shift();
+        expect(await h.save()).toMatchObject({ saved: true, patientId: target });
+        expect(h.vault.savePatient.mock.calls.at(-1)[1].przyjeteZBazy.wiersze).toEqual([]);
+        expect(h.snapshots().at(-1).growthBasic.data.measurements).not.toContainEqual(row);
+      }
+    });
 
   it.each(['visit', 'patient', 'conflicting'])('never restores a draft for another patient on reload (%s)', async kind => {
     const h = restored({ prepare(value, source) {

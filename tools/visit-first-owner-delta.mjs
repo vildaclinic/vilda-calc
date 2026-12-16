@@ -1,4 +1,4 @@
-import { applyVisitDobDelta, restoreVisitDobBaseline } from './visit-dob-vault-delta.mjs';
+import { applyClcrMergeRetryDelta, restoreClcrMergeRetryBaseline } from './clcr-merge-retry-vault-delta.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -38,10 +38,10 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreFirstVisitBaseline(source) {
-  source = restoreVisitDobBaseline(source);
+  source = restoreClcrMergeRetryBaseline(source);
   return hash(source) === integrated ? transform(source, true) : source;
 }
-export function applyFirstVisitDelta(source) { return applyVisitDobDelta(transform(source, false)); }
+export function applyFirstVisitDelta(source) { return applyClcrMergeRetryDelta(transform(source, false)); }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const vault = new URL('../vilda_vault.js', import.meta.url);

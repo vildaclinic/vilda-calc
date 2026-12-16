@@ -3,8 +3,8 @@ import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
-const base = '7d61814d2ef27f4e0dc42064d98a1e0407e13753fa82bb14facd450c6d2d3e64';
-const integrated = 'f115deb3e4d9387ef19b06b15801ab3206d1125a5aafc569e35c1d17cdba6d84';
+const base = 'b582f7e6b07434ee791210f7424e75abd3defb1fbc230dfe7f883aa6d9f7cde0';
+const integrated = '523655d81498baae4af7273dec188518ec40ebaa5af47ab8e9979779685300ec';
 const hash = value => createHash('sha256').update(value).digest('hex');
 const fragment = readFileSync(new URL('./visit-dob-vault.fragment.txt', import.meta.url), 'utf8');
 const first = 'VisitPair(stage,u,openedHeader,null,originals);';
