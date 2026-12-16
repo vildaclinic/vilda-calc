@@ -6115,6 +6115,64 @@ starszych danych z odtworzenia panelu. Dotyczy to jedynie wzrostu, masy
 i daty pomiaru. Kontekst wizyty i dane uprawniające do zapisu pozostają
 bez zmian. Źródła obu skryptów są czytelne w repozytorium.
 
+### Wspólny identyfikator pomiaru przy „Nowym pomiarze” (2026-12-16)
+
+W `vilda_data_import_export.js` operacja `_ensureCurrentMeasurementInHistory`
+(`aa`) tworzy dla poprzedniego pomiaru jeden identyfikator i dwie odrębne
+kopie wiersza w tabelach `advanced` i `growthBasic`. Do `dateISO` trafia
+tylko poprawny dzień z `user.measuredAtISO`. Brakującej daty nie uzupełniamy
+datą konsultacji, zapisu ani dniem obliczonym z wieku. Reguła GH
+P-GH-NOWY-POMIAR nadal zapobiega dopisaniu ręcznego wiersza punktu GH.
+W `Lt` pomijamy pojedynczą automatyczną kopię bieżącego pomiaru z tym
+samym potwierdzonym dniem, miesiącem wieku, wzrostem i masą (10 A).
+Odtwarzanie chroni niezależne wiersze z własnym identyfikatorem, datą,
+wiekiem kostnym lub adnotacją. Przy tworzeniu kolejnej wizyty
+`monthlyArchiveSlot` zachowuje regułę P-BRAMA-MIESIAC dla pojedynczej
+automatycznej lub anonimowej obserwacji. Nie wybiera spośród kilku wpisów.
+
+`archiveObservation` przypisuje identyfikatory źródłowym wierszom starszej
+karty zaawansowanej przy tworzeniu brakującej tabeli podstawowej. Bezpieczna
+kopia jest możliwa, bo znamy źródło każdego nowego wiersza. Dwie już istniejące
+tabele pozostają niezależne. Niejednoznaczne wpisy bez daty i identyfikatora
+nadal wymagają sprawdzenia. Otwarcie i odświeżenie karty nie nadają
+identyfikatorów. `prepareNewMeasurementBasicArchive` w DocPro używa
+tego samego identyfikatora z obiektu właśnie wczytanego zapisu. Uzupełnia
+metadane odtworzonej tabeli wyłącznie przy niezmienionej kopii roboczej.
+
+W `growth-basic-module.js` odtworzenie wiersza podstawowego z zaawansowanego
+(`Ae` → `O`) przenosi także `uid` i `dateISO`.
+
+Po zaakceptowaniu poprawki w Karcie `vilda_baseline_pacjenta.js` przekazuje
+obie wersje tej samej wizyty do `rememberCorrectedHistoryDates`. Przy
+kolejnych zapisach formularza `carryCorrectedHistoryDates` chroni datę
+starszego wiersza przed przywróceniem poprzedniej wartości przez otwartą
+tabelę wzrastania. Potwierdzenie jest ważne w tej samej sesji sejfu i dla
+tej samej wizyty tego samego pacjenta do kolejnego wczytania lub wyczyszczenia.
+Każdy krok kolejnych korekt wymaga zgodności identyfikatora, wieku w miesiącach,
+wzrostu i masy, również gdy kopia trafiła do `intake.history`.
+Powtórzenie identyfikatora w jednej tabeli albo rozbieżne
+kopie wykluczają automatyczne przeniesienie daty. Funkcja pracuje na kopii
+przeznaczonej do zapisu, zachowuje pozostałe zmiany formularza i nie dodaje
+wierszy.
+
+Na samodzielnej podstronie bez trasy do Gabinetu okno pomiaru w
+`vilda_auth_ui.js` (`hi`, funkcja lokalna `q`) nadaje wspólny identyfikator
+wyłącznie dwóm nowym kopiom, które właśnie utworzyło. Dotychczasowy wybór
+między poprawką, wpisem wstecznym i kolejnym pomiarem pozostaje bez zmian.
+Po zmianie wersji pliku odtwórz warstwę Karty poleceniem
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
+Przy dołączaniu wizyty w Szybkiej ścieżce `retainPatientFacts` w
+`vilda_home_encounter.js` dopasowuje jeden wprowadzony wiersz najwyżej
+do jednego archiwalnego, z uwzględnieniem identyfikatora oraz dnia.
+
+Źródłami jest pięć publikowanych plików. Testy znajdują się w
+`tests/unit/home-rapid-visit-save.test.mjs`,
+`tests/e2e/brama-p14-miesiac-wieku.spec.mjs`,
+`tests/unit/new-measurement-basic-archive.test.mjs`,
+`tests/e2e/odtworzenie-wiek-pomiaru.spec.mjs` i
+`tests/e2e/home-gabinet-gh-punkty-lustra.spec.mjs`.
+
 ## Równoległe korekty wizyty z różnych urządzeń (2026-12-16)
 
 Po `tools/measurement-history-vault-delta.mjs` polecenie

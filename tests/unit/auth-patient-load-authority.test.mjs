@@ -66,6 +66,7 @@ function environment({ guard = 'hold' } = {}) {
   let proceed;
   const confirm = callback => { trace.push('confirm'); proceed = callback; if (guard === 'proceed') callback(); };
   const win = { ...events(), document, sessionStorage, localStorage: sessionStorage, VildaVault: vault,
+    crypto: globalThis.crypto,
     VildaAuthUI: { isBootReady: () => true }, VildaUnsavedGuard: { run: options => confirm(options.onProceed) },
     _vildaCurrentPatientId: PID, lastLoadedData: clone(initial), alert: vi.fn(), confirm: () => true,
     location: { pathname: '/docpro.html' }, setTimeout: () => 0, clearTimeout() {},
@@ -226,6 +227,9 @@ describe('quick measurement updates the live same-patient form through its origi
     const h = environment(); await opened(h);
     const saving = h.measurementButton().click(); await settle();
     const saved = h.vault.savePatient.mock.calls[0][0];
+    const archivedId = saved.advanced.data.measurements.at(-1).uid;
+    expect(archivedId).toMatch(/^m-archive-[a-f0-9]{32}$/);
+    expect(saved.growthBasic.data.measurements.at(-1).uid).toBe(archivedId);
     expect(saved.user).toMatchObject({ height: 162, weight: 49 }); expect(h.applied).toEqual([]);
     h.save.resolve({ patientId: PID }); await saving;
     expect(h.applied).toHaveLength(1); expect(h.applied[0]).toBe(saved); expect(h.runs[0].value).toBe(saved);

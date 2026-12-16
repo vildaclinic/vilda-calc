@@ -56517,6 +56517,25 @@ swoje miejsce w historii. Obliczenie spożycia, jego jednostki i reguły
 zaokrąglania pozostają zgodne z dotychczasowym algorytmem.
 
 
+### „Nowy pomiar” i korekta dnia w Karcie pacjenta (2026-12-16)
+
+Źródłem pozostają wartości zapisane w wizycie wybranego pacjenta.
+Przy tworzeniu dwóch kopii jednego pomiaru obie otrzymują wspólny
+identyfikator. Przy braku dnia pomiaru pole pozostaje puste. Identyfikatora
+nie wyznacza się na podstawie podobieństwa wierszy w istniejących tabelach.
+Potwierdzona korekta tego samego pomiaru dotyczy także jego kopii z takim
+samym identyfikatorem w historii spożycia. Nie zmieniono wzorów, jednostek,
+progów ani zasad interpretacji. Poprawny wybór obserwacji może mieć wpływ
+na wartości przekazywane do obliczeń.
+
+Przypadki kontrolne na danych fikcyjnych obejmują historię 10 A z terapią GH
+(10 pozycji na osi czasu i 10 w obliczeniach), dwie wizyty w 161. miesiącu
+wieku przed kolejną w 162. miesiącu (zgodnie z P-BRAMA-MIESIAC w nowej
+historii pozostaje 161,2 cm i 48,3 kg, obie wcześniejsze wizyty są zachowane)
+oraz dwa odrębne pomiary po 142 cm i 34 kg w 120. miesiącu. Wprowadzenie
+jednego z tych dwóch wierszy w Szybkiej ścieżce zachowuje w nowej wizycie
+również drugi dzień pomiaru.
+
 ### Ręczne pomiary z różnych dni po korekcie w Karcie pacjenta
 
 „Popraw pomiar” w Karcie pacjenta zapisuje dzień i identyfikator obserwacji.
