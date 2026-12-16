@@ -192,7 +192,7 @@ async function openDevice(page, code) {
   await page.waitForFunction(() => Boolean(window.VildaCarePlans?.mount));
 }
 
-export async function careSyncPair({ page, context, browser, baseURL, mobileTimezoneId = 'Europe/Warsaw' }) {
+export async function careSyncPair({ page, context, browser, baseURL, mobileTimezoneId = 'Europe/Warsaw', beforeFirstPull }) {
   const cloud = fictionalCareCloud();
   const mobileContext = await browser.newContext({ ...devices['iPhone 15 Pro'], baseURL,
     locale: 'pl-PL', timezoneId: mobileTimezoneId, serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -207,6 +207,7 @@ export async function careSyncPair({ page, context, browser, baseURL, mobileTime
     const phone = await mobileContext.newPage(); await openDevice(phone, code);
     const slots = await Promise.all([page, phone].map(device => device.evaluate(async () => (await window.VildaVault.getSyncMaterial()).slotId)));
     expect(slots[0]).toBe(slots[1]);
+    if (beforeFirstPull) await beforeFirstPull({desktop: page, phone, patientId, cloud, password: PASSWORD});
     await phone.evaluate(() => window.VildaSync.syncPull());
     // A sync-code import creates local credential metadata. The first shared
     // blob adopts the original account metadata and shows this native notice.
