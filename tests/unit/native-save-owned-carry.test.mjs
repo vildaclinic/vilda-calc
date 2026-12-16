@@ -1285,6 +1285,62 @@ describe('accepted explicit patient load retains its exact caller-owned source t
       publish: detail => publish(h, detail), ...callbacks,
     });
   }
+  function renalPick() {
+    const h = setup(), patientId = 'fictional-explicit-target';
+    h.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    h.fields.set('clcrForm', h.field('clcrForm'));
+    h.win.crypto = { randomUUID: () => '00000000-0000-4000-8000-000000000003' };
+    loadBrowserScript('vilda_visit_context.js', h.win);
+    Object.assign(h.payload.user, { firstName: 'Drugi Pacjent', lastName: 'Fikcyjny' });
+    h.payload.visit = { ...h.win.VildaVisitContext.create({ patientId }), visitId: '00000000-0000-4000-8000-000000000002' };
+    const record = { patientId, profile: { revisionId: 'profile-B', status: 'legacy', data: { user: h.payload.user } },
+      snapshots: [{ snapshotId: 'source-B', rev: 0, savedAtISO: '2026-06-17T10:00:00.000Z', payload: h.payload }] };
+    h.vault.visitContentDigest = vi.fn(async () => 'a'.repeat(64));
+    h.vault.encryptPayloadForCurrentUser = vi.fn(async () => ({ iv: 'test', data: 'test' }));
+    h.storage.set('vildaHomeHistoricalEdit', '1');
+    h.storage.set('reservation', 'from-A');
+    h.storage.set('intent', 'edit-A');
+    h.win.VildaUiIntents = { peek: () => h.storage.get('intent'), reservationKey: () => 'reservation',
+      clear: vi.fn(kind => kind === 'open-encounter' && h.storage.delete('intent')) };
+    const token = h.api.captureAcceptedPatientLoad({ patientId });
+    return { h, record, token };
+  }
+  it.each(['current', 'cancel', 'new-intent', 'new-reservation', 'read-back', 'new-load', 'refused'])(
+    'samodzielny Klirens zamyka tylko poprzednią edycję po potwierdzonym wyborze B (%s)', async cause => {
+      const { h, record, token } = renalPick();
+      expect(await token.prepareMeasurement(record)).toBe(true);
+      if (cause === 'read-back') h.writes.mockImplementationOnce(() => true);
+      if (cause === 'refused') h.win.VildaUiIntents.clear.mockReturnValueOnce(false);
+      if (cause !== 'cancel') {
+        expect(run(h, token, { publish(detail) {
+          expect(h.storage.get('vildaHomeHistoricalEdit')).toBe('1');
+          publish(h, detail);
+          if (cause === 'new-intent') h.storage.set('intent', 'edit-B');
+          if (cause === 'new-reservation') h.storage.set('reservation', 'from-B');
+          if (cause === 'new-load') h.api.captureAcceptedPatientLoad({ patientId: PID });
+        } })).toBe(!['read-back', 'new-load'].includes(cause));
+      }
+      if (cause === 'current') {
+        expect(h.main().visit.visitId).not.toBe(h.payload.visit.visitId);
+        expect(h.main().visit.patientId).toBe(record.patientId);
+        expect(h.storage.has('vildaHomeHistoricalEdit')).toBe(false);
+        expect(h.win.VildaUiIntents.clear).toHaveBeenCalledExactlyOnceWith('open-encounter');
+      } else {
+        expect(h.storage.get('vildaHomeHistoricalEdit')).toBe('1');
+        expect(h.storage.get('intent')).toBe(cause === 'new-intent' ? 'edit-B' : 'edit-A');
+      }
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+    });
+  it.each(['conflict', 'profile', 'identity', 'session'])('nie przejmuje poprzedniej edycji przy błędzie źródła (%s)', async cause => {
+    const { h, record, token } = renalPick();
+    if (cause === 'conflict') h.payload._visitCorrection = { alternatives: [{}] };
+    if (cause === 'profile') record.profile.status = 'conflict';
+    if (cause === 'identity') h.payload.visit.patientId = PID;
+    if (cause === 'session') h.vault.visitContentDigest.mockImplementationOnce(async () => h.rotateSession());
+    expect(await token.prepareMeasurement(record)).toBe(false);
+    expect(h.win.VildaUiIntents.clear).not.toHaveBeenCalled();
+    expect(h.storage.get('vildaCurrentPatientId')).toBe(PID);
+  });
   it('przenosi nowy szkic Klirensu dopiero po potwierdzeniu kartoteki, bez mieszania obu kopii', () => {
     const h = setup(), next = 'fictional-explicit-target';
     let renal = {version:2,inputs:{Scr:'0.91'}};

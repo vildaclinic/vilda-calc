@@ -69,6 +69,42 @@
   function load(payload) {
     checkOwner(); previousVisitId = null; current = normalize(payload && payload.visit); currentOwner = owner(); return copy(current);
   }
+  function profileDraft(payload, data) {
+    const user = {...payload.user};
+    for (const key of ['firstName', 'lastName', 'dobISO', 'sex']) {
+      if (Object.hasOwn(data.user, key)) user[key] = data.user[key];
+      else delete user[key];
+    }
+    const name = [user.lastName, user.firstName].filter(Boolean).join(' ');
+    const advanced = {...payload.advanced};
+    if (Object.hasOwn(advanced, 'name')) advanced.name = name;
+    for (const key of ['motherHeight', 'fatherHeight']) {
+      if (Object.hasOwn(data.advanced || {}, key)) advanced[key] = data.advanced[key];
+      else delete advanced[key];
+    }
+    // The native New action still archives the previous measurement at its
+    // originally recorded age. Only the new draft uses the chart's identity.
+    const next = {...payload, name, user, advanced,
+      clinical: {...payload.clinical, downSyndrome: data.clinical?.downSyndrome === true}};
+    if (payload.growthBasic && Object.hasOwn(payload.growthBasic, 'name')) {
+      next.growthBasic = {...payload.growthBasic, name};
+    }
+    for (const key of ['guardian', 'perinatal', 'puberty']) {
+      if (Object.hasOwn(data, key)) next[key] = data[key];
+      else delete next[key];
+    }
+    // Use the chart's birth inputs. Its predecessor's SGA result belongs to
+    // that visit and will only be loaded when the visit itself is opened.
+    delete next.birth;
+    delete next.ghCalculation;
+    if (next.perinatal) {
+      next.perinatal = {...next.perinatal};
+      for (const key of ['birthWeightSds', 'birthLengthSds', 'sdsSourceLabel', 'sdsSourceError', 'lengthSdsAvailable', 'catchUp']) {
+        delete next.perinatal[key];
+      }
+    }
+    return next;
+  }
   function forImportedFile(payload, patientId) {
     const visit = normalize(payload && payload.visit);
     if (payload && payload.visit != null && !visit) {
@@ -159,5 +195,5 @@
     }
     return null; // The vault supplies legacy inference; never invent a visit while editing.
   }
-  root.VildaVisitContext = Object.freeze({ create, beginNew, continuesVisit, load, forImportedFile, capture, homeEncounterState, commit, currentFor, clear, forMeasurement });
+  root.VildaVisitContext = Object.freeze({ create, beginNew, continuesVisit, load, profileDraft, forImportedFile, capture, homeEncounterState, commit, currentFor, clear, forMeasurement });
 })(typeof window !== "undefined" ? window : globalThis);
