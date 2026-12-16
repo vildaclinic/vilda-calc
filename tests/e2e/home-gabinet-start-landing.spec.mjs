@@ -1,5 +1,5 @@
-import { test, expect } from '@playwright/test';
-import { createFictionalVault, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { devices, test, expect } from '@playwright/test';
+import { createFictionalAccount, createFictionalVault, fixturePreferences, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 
 // P-START-PUSTY: Start in the iPhone app went blank, all but its "Start"
@@ -92,14 +92,80 @@ function mountedLauncher(start) {
     .shadowRoot.querySelector('.vgs-launch'));
 }
 
-async function visitDocProAndReturn(page) {
+async function visitDocProAndReturn(page, whileStartHidden) {
   const startPane = page.locator('iframe.app-pane[title="Start"]');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
   await expect(startPane).toBeHidden();
+  // Leave with a valid draft writer. Expiring every vault token before the
+  // switch also invalidates the outgoing save and correctly blocks navigation.
+  await whileStartHidden?.();
   await page.evaluate(() => window.VildaShell.navigate('start'));
   await expect(startPane).toBeVisible();
 }
+
+test.describe('iPhone PWA', () => {
+  const portrait = { width: 440, height: 956 };
+  test.use({ viewport: portrait, screen: portrait, hasTouch: true, isMobile: true,
+    deviceScaleFactor: 3, userAgent: devices['iPhone 15 Pro'].userAgent });
+
+  test('a stale portrait visualViewport after resume keeps Start, DocPro and the dock intact across rotation', {tag: '@gabinet-webkit'}, async ({page}) => {
+    await offline(page);
+    await page.addInitScript(() => {
+      Object.defineProperty(navigator, 'standalone', { value: true });
+      if (window !== window.top) return;
+      function insets() {
+        const style = document.documentElement.style, portrait = innerWidth < 600;
+        style.setProperty('--vilda-safe-top', portrait ? '62px' : '0px', 'important');
+        style.setProperty('--vilda-safe-bottom', portrait ? '34px' : '21px', 'important');
+        style.setProperty('--mobile-dock-anchor-bottom', 'calc(var(--vilda-safe-bottom) + var(--mobile-dock-bottom-gap))', 'important');
+      }
+      document.addEventListener('DOMContentLoaded', insets);
+      window.addEventListener('resize', insets);
+    });
+    const start = await createFictionalAccount(page, {shell: true, waitForAccountReadyBeforeReload: true});
+    await expect(startLanding(start).tiles).toBeVisible();
+
+    async function checkPane(title, height, vv) {
+      await shellFrame(page, title);
+      await expect.poll(() => page.evaluate(() => {
+        const frame = document.querySelector('iframe.app-pane:not([hidden])');
+        const panel = document.querySelector('.app-shell-main').getBoundingClientRect();
+        const dock = document.querySelector('#mobileBottomDock').getBoundingClientRect();
+        const reserve = Math.round(innerHeight - dock.top);
+        const spacer = frame.contentDocument.getElementById('vilda-shell-dock-spacer');
+        return {
+          title: frame.title, vv: Math.round(visualViewport.height), bottom: Math.round(frame.getBoundingClientRect().bottom),
+          panelHeightWithHeader: Math.round(panel.height + document.querySelector('header').getBoundingClientRect().bottom),
+          dockReserved: dock.height > 0 && reserve > 0 && spacer?.offsetHeight === reserve,
+          overflowX: [document, frame.contentDocument].some(({documentElement: root}) => root.scrollWidth > root.clientWidth + 1),
+        };
+      })).toEqual({ title, vv, bottom: height, panelHeightWithHeader: height, dockReserved: true, overflowX: false });
+    }
+
+    await checkPane('Start', 956, 956);
+    await page.evaluate(() => {
+      Object.defineProperty(document, 'hidden', {configurable: true, value: true});
+      Object.defineProperty(document, 'visibilityState', {configurable: true, value: 'hidden'});
+      document.dispatchEvent(new Event('visibilitychange'));
+      delete document.hidden;
+      delete document.visibilityState;
+      // The wrong reading persists in portrait even when navigating or returning from landscape.
+      const readHeight = Object.getOwnPropertyDescriptor(VisualViewport.prototype, 'height').get;
+      Object.defineProperty(visualViewport, 'height', { get: () => innerWidth < 600 ? 320 : readHeight.call(visualViewport) });
+      document.dispatchEvent(new Event('visibilitychange'));
+    });
+    await checkPane('Start', 956, 320);
+    await page.evaluate(() => window.VildaShell.navigate('docpro'));
+    await checkPane('DocPro', 956, 320);
+    await page.evaluate(() => window.VildaShell.navigate('start'));
+    await checkPane('Start', 956, 320);
+    await page.setViewportSize({ width: 956, height: 440 });
+    await checkPane('Start', 440, 440);
+    await page.setViewportSize(portrait);
+    await checkPane('Start', 956, 320);
+  });
+});
 
 test('phone: after the app is reopened and the host login, Start keeps working tiles across DocPro and restores once', {tag: '@gabinet-webkit'}, async ({context}) => {
   await context.addInitScript(recordVaultUnlocks);
@@ -152,9 +218,10 @@ test('phone: a second vault restore in Start after its landing mounted leaves wo
   await useSavedFixturePlan(start);
   const {tiles, officeTile, office} = startLanding(start);
   await expect(tiles).toBeVisible();
-  await start.evaluate(() => window.__vildaE2eRestoreGate.releaseAll());
-  await expect.poll(() => start.evaluate(() => window.__vildaE2eUnlocks.triggers)).toEqual(['restore', 'restore']);
-  await visitDocProAndReturn(page);
+  await visitDocProAndReturn(page, async () => {
+    await start.evaluate(() => window.__vildaE2eRestoreGate.releaseAll());
+    await expect.poll(() => start.evaluate(() => window.__vildaE2eUnlocks.triggers)).toEqual(['restore', 'restore']);
+  });
   await expect(tiles).toBeVisible();
   await officeTile.click();
   await expect(office).toBeVisible();
@@ -166,9 +233,9 @@ test('phone: a landing whose vault session ended while Start was hidden is repla
   const {tiles, officeTile, office} = startLanding(start);
   await expect(tiles).toBeVisible();
   const ended = await mountedLauncher(start);
-  expect(await start.evaluate(endCapturedSessions)).toBe(true);
-  // Hiding the pane discards the ended landing; Start then shows a new one.
-  await visitDocProAndReturn(page);
+  await visitDocProAndReturn(page, async () => {
+    expect(await start.evaluate(endCapturedSessions)).toBe(true);
+  });
   await expect(tiles).toBeVisible();
   expect(await ended.evaluate(node => node.isConnected)).toBe(false);
   await officeTile.click();
