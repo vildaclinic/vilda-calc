@@ -34,6 +34,30 @@ async function savedRecord(frame, patientId) {
   }, patientId);
 }
 
+// Saving the assessment does not pin the raw LH value. Prove that the
+// unpinned result still prevents finishing and that clearing it is explicit.
+async function clearUnpinnedLH({ page, frame, patientId, visitId, revision }) {
+  expect(await page.evaluate(() => window.VildaShell.getLabClearState())).toBe('pending');
+  const written = await savedRecord(frame, patientId);
+  const lhNotes = () => frame.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id))
+    .filter(note => note.labResult?.testKey === 'lh'), patientId);
+  expect(await lhNotes()).toEqual([]);
+  expect(written).toMatchObject({ visitId, rev: revision, user: { pubertyAssessment: { observations: { P: { stage: 2 } } } } });
+  await frame.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await expect(frame.getByText('W Jednostkach lab. są niezapisane wyniki.', { exact: false }).first()).toBeVisible();
+  expect(await frame.evaluate(id => window.VildaHomeEncounter.state(id), patientId))
+    .toMatchObject({ mode: 'edit', visitId, revision });
+  await page.locator('aside.sidebar-v2 a[href="przelicznik-jednostek.html"]').click();
+  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  await expect(lab.locator('#labValue')).toHaveValue('2');
+  await lab.locator('#labClearBtn').click();
+  await expect(lab.locator('#labValue')).toHaveValue('');
+  await expect.poll(() => page.evaluate(() => window.VildaShell.getLabClearState())).toBe('ready');
+  await page.locator('aside.sidebar-v2').getByRole('button', { name: /^Wróć do wizyty/ }).click();
+  expect(await savedRecord(frame, patientId)).toEqual(written);
+  expect(await lhNotes()).toEqual([]);
+}
+
 for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true }, { firstTyped: true }]) {
   test(`shared Lab P2 remains an unsaved working edit until Start saves it (${JSON.stringify(scenario)})`, async ({ page, context, baseURL }) => {
     await context.route(url => url.origin !== new URL(baseURL).origin && !/^(data|blob):$/.test(url.protocol), route => route.abort());
@@ -85,7 +109,7 @@ for (const scenario of [{ pin: false, reload: false }, { pin: true, reload: true
     await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     expect(await savedRecord(main, ids.a)).toEqual(before);
-    const saved = await saveVisit(page, main, ids.a);
+    const saved = await saveVisit(page, main, ids.a, { beforeFinish: scenario.pin ? null : clearUnpinnedLH });
     await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
     const after = await savedRecord(main, ids.a);
     expect(after.count).toBe(before.count);
@@ -135,9 +159,10 @@ test('a shared Lab edit made while an earlier Start save receipt is pending keep
     await expect.poll(() => main.evaluate(() => window.VildaPubertyAssessmentState.read().assessment?.observations?.P?.stage)).toBe(2);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'dirty');
     await main.evaluate(() => window.__pubertyPendingSave.restore());
-    const saved = await saveVisit(page, main, ids.a);
+    const saved = await saveVisit(page, main, ids.a, { beforeFinish: clearUnpinnedLH });
     expect(saved.snapshotId).toBe(baseline.snapshotId);
     expect(saved.rev).toBe(baseline.rev + 2);
+    expect(saved.payload.user.weight).toBe(47);
     await expect(badge(page)).toHaveAttribute('data-save-state', 'saved');
     expect((await savedRecord(main, ids.a)).user.pubertyAssessment.observations.P.stage).toBe(2);
   } finally {
