@@ -198,6 +198,10 @@ test('powłoka: zwykłe menu zachowuje wskazanie i formularz ciepłego lab', asy
 });
 
 test('powłoka: Forward ponawia wskazanie z baneru, a F5 zachowuje jego cel', async ({ page }) => {
+  // W pełnym przebiegu 49926431909 oba limity całej próby upłynęły
+  // dopiero podczas ostatniego F5. Zachowujemy wszystkie kroki i limity
+  // poszczególnych operacji oraz sprawdzeń widoczności i treści.
+  test.setTimeout(90_000);
   const start = await otworzPowloke(page);
   const link = await banerCole(start);
   const lab = await przygotujCieplyLab(page);

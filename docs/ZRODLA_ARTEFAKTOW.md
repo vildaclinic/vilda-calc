@@ -6254,3 +6254,15 @@ z zapisem wizyty oraz kartoteki. Sprawdza SHA-256 przed zmianą i po niej.
 a uruchomienie bez `--write` sprawdza wynik bez zapisu. Po przebudowie wykonaj
 `node tools/update-clinical-workspace-base.mjs --write` i
 `node tools/check_clinical_workspace_boundary.mjs`.
+
+### Ponowne sprawdzenie formularza bez karty po zwolnieniu oceny
+
+W `vilda_save_status_indicator.js` odtwórz rozszerzenie istniejącego nasłuchu
+`vilda:puberty-assessment-changed`. Zdarzenie `edit` nadal oznacza edycję.
+Po `clear` wywołaj `scheduleSharedStatusReconcile()` tylko dla widocznego
+formularza, który spełnia warunki `unboundRecordForm(i.NEW_PATIENT)`.
+Pierwszy odczyt po usunięciu karty może wyprzedzić odłączenie oceny poprzedniej
+osoby. Ponowny odczyt stosuje zwykłe kontrole właściciela i aktualnego
+formularza. Nie wywołuje zapisu wizyty ani przypisania osoby. Sprawdzają to
+`tests/unit/save-status-current-decision.test.mjs` i
+`tests/e2e/home-gabinet-formularz-bez-karty.spec.mjs`.
