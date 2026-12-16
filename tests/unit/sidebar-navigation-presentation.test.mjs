@@ -15,7 +15,7 @@ function events(object = {}) {
 function button() {
   const attrs = new Map();
   return { disabled: false, getAttribute: key => attrs.get(key) ?? null, hasAttribute: key => attrs.has(key),
-    setAttribute: (key, value) => attrs.set(key, String(value)), click: vi.fn() };
+    setAttribute: (key, value) => attrs.set(key, String(value)), removeAttribute: key => attrs.delete(key), click: vi.fn() };
 }
 function account() {
   const state = { user: 'fictional-owner', key: 1, unlocked: true };
@@ -83,7 +83,8 @@ function fixture({ lateStartChip = false } = {}) {
   delete panes.lab.win.VildaSaveStatusIndicator;
   const ctx = vm.createContext({ a: host, o: document, c: 'start', l: Object.fromEntries(Object.entries(panes).map(([route, pane]) => [route, pane.entry])),
     Ss_patientId: () => patient, Gp5_obcy: win => win.VildaPanelPacjent.nieaktualny(), Promise });
-  vm.runInContext(block, ctx);
+  vm.runInContext(block + source.slice(source.indexOf('var Sm_visit='), source.indexOf('function Sm_actionSource('))
+    + funkcjaZ(source, 'Sn_headerPatient'), ctx);
   for (const pane of Object.values(panes)) ctx.Sp_bind(pane.entry);
   function navigate(route) {
     ctx.Sp_begin(route);
@@ -93,6 +94,172 @@ function fixture({ lateStartChip = false } = {}) {
   return { ctx, panes, host, hostAccount, clear, local, navigate, view: () => ctx.Sp_presentation(), setPatient: value => { patient = value; },
     observersFor: node => observers.filter(observer => observer.targets.has(node)), flushMutations: () => Promise.resolve() };
 }
+
+function returnFromDocpro() {
+  const h = fixture(), { ctx, panes: { start, docpro } } = h;
+  h.navigate('docpro');
+  const id = ctx.Ss_patientId(), state = { mode: 'edit', visitId: 'v1', revision: 3, snapshotId: 's1' };
+  const ticket = { patientId: id, visitId: state.visitId, save: vi.fn(), isCurrent: () => false };
+  const header = { patientId: id, firstName: 'Fikcyjna', lastName: 'Testowa', ageLabel: '13 lat', ...state,
+    get finishReason() { throw Error('A label must never inspect actions'); }, finish: vi.fn() };
+  const loading = { dataset: { vhomeScreen: 'loading' } };
+  start.doc.querySelector = () => loading;
+  start.win.VildaPanelPacjent.wlasciciel = () => id;
+  start.win.VildaHomeEncounter = { state: () => state, captureMenuSave: () => ticket };
+  start.win.VildaHomeGabinet = { getHeaderPatient: () => header };
+  start.win.VildaDataImportExport = { isMainSessionRestorePending: () => false };
+  docpro.win.VildaDataImportExport = { getHomeVisitSaveAction: () => ticket };
+  docpro.win.VildaUnsavedGuard = { run: vi.fn() };
+  Object.assign(ctx, {
+    Gp_w: route => h.panes[route].win, Sn_hasHomeNavigation: () => true, Sw_source: () => true,
+    Sc_token: () => 'epoch', Sc_sync: () => 'epoch',
+    Dpd_source: () => ({ ...docpro, generation: docpro.entry.navigationGeneration }),
+  });
+  ctx.Sm_parkMenuVisit(docpro.win);
+  h.navigate('start');
+  start.win.VildaHomeGabinet.getHeaderPatient = () => null;
+  return { ...h, start, docpro, ticket, state, read: () => ctx.Sm_presentation() };
+}
+
+describe('DocPro → Start: display during the last frame of restoration', () => {
+  it('retains only text while the form is not live and retires it at Start', () => {
+    const { ctx, start, read } = returnFromDocpro();
+    expect(ctx.Sn_headerPatient()).toBeNull();
+    expect(read()).toMatchObject({ save: true, returnPatient: { firstName: 'Fikcyjna', lastName: 'Testowa' } });
+    expect(read().returnPatient).not.toHaveProperty('finish');
+    expect(ctx.Sm_availableVisit()).toBeNull();
+    const previous = start.doc.querySelector;
+    start.doc.querySelector = () => null;
+    expect(read().returnPatient).toBeUndefined();
+    expect(read().save).toBeNull();
+    start.doc.querySelector = previous;
+    expect(read().returnPatient).toBeUndefined();
+  });
+
+  it.each(['profile changed', 'selection changed'])('removes rendered text and accessible names when the view expires (%s)', async reason => {
+    const { ctx, host, start, read, setPatient } = returnFromDocpro();
+    const chrome = fs.readFileSync(new URL('../../vilda_chrome.js', import.meta.url), 'utf8');
+    const name = {}, meta = {}, open = button();
+    const node = { querySelector: key => ({ '[data-menu-patient-name]': name, '[data-menu-patient-card]': open })[key] };
+    ctx.o.querySelectorAll = key => key === '.chrome-menu-patient' ? [node] : [meta];
+    host.VildaShell = { getPatientContextToken: ctx.Sc_token, isStartUnavailable: ctx.Sm_startUnavailable };
+    Object.assign(ctx, {
+      r: host, Ce: ctx.Ss_patientId, Cm_directory: null, Ch_headerPatient: ctx.Sn_headerPatient, Cm_hasGabinetAccess: () => true,
+      Cm_homePatientPresentation: () => null, Cm_menuOwner: () => ({ vault: host.VildaVault }), Cm_navigationPresentation: read,
+    });
+    vm.runInContext(['Cm_selectedPatient', 'Cm_refreshMenuPatient', 'Cm_refreshMenuPatientMeta', 'Ch_attr', 'Ch_fullDate']
+      .map(key => funkcjaZ(chrome, key)).join('\n'), ctx);
+    host.VildaChrome = { refreshPatientChip: ctx.Cm_refreshMenuPatient };
+    ctx.Cm_refreshMenuPatient();
+    expect(name.textContent).toBe('Testowa Fikcyjna');
+    expect(meta.textContent).toBe('13 lat');
+    expect(open.getAttribute('aria-label')).toContain('Testowa Fikcyjna');
+    if (reason === 'profile changed') start.doc.dispatch('vilda:patient-profile-changed');
+    else setPatient('other');
+    expect(read()).toBeNull();
+    await Promise.resolve();
+    expect(name.textContent).toBe('Wybrany pacjent');
+    expect(meta.textContent).toBe('');
+    expect(open.getAttribute('title')).toBe('Wybrany pacjent');
+    expect(open.getAttribute('aria-label')).not.toContain('Testowa Fikcyjna');
+  });
+
+  it.each(['timeout', 'throwing readiness getter'])('keeps Save blocked through %s until the shell actually reveals Start', async reason => {
+    const { ctx, start, ticket, read, host } = returnFromDocpro();
+    const save = button(), tip = vi.fn();
+    let pending = true, throwing = false;
+    save.addEventListener = (name, handler) => { if (name === 'click') save.click = () => handler({ preventDefault() {} }); };
+    start.entry.loadedDocument = start.doc;
+    start.win.VildaHomeGabinet.showStart = vi.fn();
+    start.doc.querySelector = selector => selector === '[data-vhome-screen]'
+      ? { dataset: { vhomeScreen: pending ? 'analysis' : 'start' } } : null;
+    start.doc.querySelectorAll = ctx.o.querySelectorAll = () => [];
+    ctx.o.getElementById = () => save;
+    start.win.VildaDataImportExport.isMainSessionRestorePending = () => {
+      if (throwing) throw new Error('fictional restore failure');
+      return pending;
+    };
+    ticket.isCurrent = () => !pending;
+    ticket.save.mockResolvedValue(true);
+    Object.assign(host, { AbortController, VildaChrome: { refreshPatientChip: vi.fn(), refreshMenuActions: read } });
+    Object.assign(ctx, {
+      Sn_target: { launch: true, route: 'start', owner: ctx.Sp_account(host), deadline: 0 },
+      R: ['saveDataBtnSidebar'], lt: false, Dpd_tip: tip, Dpd_mirror: vi.fn(), Sm_refreshDocproVisitAccess: vi.fn(),
+      Sn_patientSourceAccount: () => () => true, Sn_captureVisitReturn: () => ticket, Sm_actionSource: () => start.save,
+      Sw_capture: () => start, Sw_current: () => true, N: () => null, X: vi.fn(), z: vi.fn(), Lt: vi.fn(),
+      Sn_tryFocusPane: vi.fn(), ut: vi.fn(),
+    });
+    vm.runInContext(['Sn_deliverTarget', 'Sn_coverHome', 'Sn_failHome', 'Sn_revealHome', 'Sn_clearTarget', 'st', 'Mt']
+      .map(name => funkcjaZ(source, name)).join('\n'), ctx);
+    ctx.Mt();
+    ctx.st();
+    expect(save.getAttribute('aria-busy')).toBe('true');
+    expect(read().returnPatient).toBeTruthy();
+
+    throwing = reason === 'throwing readiness getter';
+    if (throwing) {
+      expect(() => ctx.st()).not.toThrow();
+      expect(save.getAttribute('aria-disabled')).toBe('true');
+      expect(save.getAttribute('aria-busy')).toBeNull();
+      expect(read()).toBeNull();
+    }
+    ctx.Sn_deliverTarget();
+    expect(start.frame.inert).toBe(true);
+    expect(ctx.Lt).toHaveBeenCalledOnce();
+    expect(read()).toBeNull();
+    expect(host.VildaChrome.refreshPatientChip).toHaveBeenCalled();
+
+    // The form, ticket and native Save are now ready. The error still covers
+    // this frame, so neither the native action nor the parked visit may run.
+    throwing = pending = false;
+    save.click();
+    expect(save.getAttribute('aria-disabled')).toBe('true');
+    expect(save.getAttribute('aria-busy')).toBeNull();
+    expect(tip).toHaveBeenCalledWith(save, expect.stringContaining('Nie można potwierdzić wizyty'));
+    expect(ctx.Sm_availableVisit()).toBeNull();
+    expect(ctx.Sm_visitCurrent(ticket)).toBe(false);
+    expect(start.save.click).not.toHaveBeenCalled();
+    ctx.Sn_deliverTarget();
+    await Promise.resolve();
+    expect(start.frame.inert).toBe(false);
+    expect(save.getAttribute('aria-disabled')).toBeNull();
+    expect(ctx.Sm_availableVisit()).toBe(ticket);
+    expect(ticket.save).not.toHaveBeenCalled();
+    save.click();
+    await Promise.resolve();
+    expect(ticket.save).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    ['patient', h => h.setPatient('other')],
+    ['owner of Start', h => { h.start.win.VildaPanelPacjent.wlasciciel = () => 'other'; }],
+    ['same patient selected again', h => { h.ctx.Sc_token = () => 'next'; }],
+    ['visit', h => { h.state.visitId = 'v2'; }],
+    ['visit date', h => { h.state.date = '2026-03-19'; }],
+    ['visit mode', h => { h.state.mode = 'browse'; }],
+    ['save ticket', h => { h.ctx.Sm_visit = null; }],
+    ['revision', h => { h.state.revision++; }],
+    ['conflict', h => { h.state.visitConflict = true; }],
+    ['snapshot', h => { h.state.snapshotId = 's2'; }],
+    ['source key', h => { h.docpro.auth.state.key++; }],
+    ['Start key', h => { h.start.auth.state.key++; }],
+    ['account lock', h => { h.hostAccount.state.unlocked = false; }],
+    ['source document', h => { h.docpro.frame.contentDocument = {}; }],
+    ['profile', h => h.start.doc.dispatch('vilda:patient-profile-changed')],
+    ['sync', h => h.start.doc.dispatch('vilda:sync-merged')],
+    ['incoming patient', h => { h.start.win.VildaDataImportExport.getPatientLoadPresentation = () => ({ state: 'loading' }); }],
+    ['explicit load', h => h.start.doc.dispatch('vilda:patient-loaded')],
+  ])('drops the label and rejects a request during a change of %s', async (_name, change) => {
+    const h = returnFromDocpro();
+    h.start.state.ready = false;
+    expect(h.read()).toMatchObject({ state: 'saved', save: true, returnPatient: { patientId: h.ticket.patientId } });
+    change(h);
+    expect(h.read()).toBeNull();
+    expect(h.ctx.Sm_availableVisit()).toBeNull();
+    await h.ctx.Sm_saveFromMenu({});
+    expect(h.ticket.save).not.toHaveBeenCalled();
+  });
+});
 
 describe('sidebar presentation: actual production handoff, without action authority', () => {
   it('retains only Clear presentation from a verified empty form until the destination is ready', () => {

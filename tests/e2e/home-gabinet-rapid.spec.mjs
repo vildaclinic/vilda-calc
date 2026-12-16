@@ -523,7 +523,9 @@ test('Szybka ścieżka nie łączy pomiaru dziecka z historią dorosłego imienn
   await fillPatient(frame, 'Aleks', 'Fikcyjny', '5', '0', 'M', '17', '105');
   await button(frame, 'Zapisz pacjenta').click();
   const dialog = frame.locator('#gbRapidMatches');
-  const adult = dialog.getByRole('button', { name: /Aleks.*46/ });
+  // The random short ID on the child's button can also contain "46".
+  const adult = dialog.getByRole('button', { name: /^Fikcyjny Aleks\s+46 lat\b/ });
+  const young = dialog.getByRole('button', { name: /^Fikcyjny Aleks\s+5 lat\b/ });
   await adult.click();
   await expect(dialog).toContainText('Wiek nie zgadza się z historią pomiarów.');
   await expect(adult).toBeDisabled();
@@ -545,6 +547,8 @@ test('Szybka ścieżka nie łączy pomiaru dziecka z historią dorosłego imienn
   await frame.locator('#dobInput').fill('01-01-' + year);
   await frame.locator('#dobInput').press('Tab');
   await button(frame, 'Zapisz pacjenta').click();
+  await expect(young).toBeVisible();
+  await expect(adult).toHaveCount(1);
   await adult.click();
   await expect(next).toBeVisible({ timeout: 15_000 });
   const profile = await frame.evaluate(async id => (await window.VildaVault.getPatient(id)).profile, owner.patientId);
