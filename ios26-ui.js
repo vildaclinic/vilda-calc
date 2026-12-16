@@ -213,31 +213,55 @@ try{window.scrollTo(0,Math.min(1,current.max||0))}catch(t){typeof globalThis<"u"
 // A saved card and a draft without a patient ID both belong to the current
 // tab. Inspect the live forms without saving, allocating a visit or asking
 // for confirmation. Inactive panes may still own editors or lab results.
-function updateWorkPending(root) {
-  function pending(win) {
+function updateWorkPending(root, work = {}) {
+  function statusReason(state) {
+    if (state === 'saving') return 'zapis';
+    if (state === 'error') return 'blad-zapisu';
+    if (state === 'dirty' || state === 'new_patient') return 'formularz';
+    return state === 'saved' ? 'praca' : 'niegotowa';
+  }
+  function pending(win, frame) {
     const doc = win.document;
-    if (doc.readyState !== 'complete' || win._vildaCurrentPatientId ||
+    if (doc.readyState !== 'complete' ||
         win.__vildaPersistRestoring || win.__vildaLustroWpis || win.VildaDobAge?.restorePending?.() ||
-        win.VildaAuthUI?.isBootReady?.() === false || win.VildaShell?.isMenuSaving?.()) return true;
+        win.VildaAuthUI?.isBootReady?.() === false) return 'niegotowa';
+    if (win.VildaShell?.isMenuSaving?.() || win.VildaLabPinResult?.isSaving?.()) return 'zapis';
 
     const home = win.VildaHomeGabinet, visit = win.VildaHomeEncounter?.state(null);
-    if (home?.isRapidIntake?.() || home?.hasRapidDraft?.() || home?.getHeaderPatient?.() ||
-        home?.getVisibleFormContext?.() === 'preparing' || win.VildaHomePatientNative?.hasOpenInlineEditor?.() ||
-        visit?.busy || visit?.visitId || visit?.requiresLatest || visit && visit.mode !== 'browse') return true;
-    if (doc.querySelector('dialog[open],.vilda-edit2,[data-vhome-screen="registration"],[data-pne-dirty="1"],' +
+    if (home?.isRapidIntake?.() || home?.hasRapidDraft?.()) return 'szybka-sciezka';
+    if (home?.getHeaderPatient?.() || visit?.busy || visit?.visitId || visit?.requiresLatest ||
+        visit && visit.mode !== 'browse') return 'praca';
+    if (home?.getVisibleFormContext?.() === 'preparing') return 'niegotowa';
+    if (win.VildaHomePatientNative?.hasOpenInlineEditor?.() ||
+        doc.querySelector('dialog[open],.vilda-edit2,[data-vhome-screen="registration"],[data-pne-dirty="1"],' +
         '#noteEditorOverlay.is-open,#tzNewTermOverlay,#tzWlOverlay,#tzEpOverlay,#tzWlBatchOverlay,' +
-        '#tzNoteEditorOverlay,#tzNewListOverlay,#vilda-epicrisis-overlay,.vilda-patient-note-editor-overlay')) return true;
+        '#tzNoteEditorOverlay,#tzNewListOverlay,#vilda-epicrisis-overlay,.vilda-patient-note-editor-overlay')) return 'edytor';
 
     const lab = win.VildaLabClearState;
-    if (((lab || doc.getElementById('labPackageCard')) && lab?.read?.() !== 'ready') ||
-        win.VildaLabPinResult?.isSaving?.() || win.ClcrVisitSave?.hasUnsavedMeasurement?.()) return true;
+    if (lab || doc.getElementById('labPackageCard')) {
+      const state = lab?.read?.();
+      if (state === 'pending') return 'lab-wynik';
+      if (state !== 'ready') return 'lab';
+    }
+    if (win.ClcrVisitSave?.hasUnsavedMeasurement?.()) return 'klirens';
 
     const data = win.VildaDataImportExport, status = win.VildaSaveStatusIndicator;
-    if (status && status.getState() !== 'hidden') return true;
-    if (!data) return !!(doc.getElementById('clearAllDataBtn') || doc.getElementById('clcrForm'));
-    if (data.isCurrentAnonymousFile?.() || data.hasRejectedSaveRetry?.() || data.isSaveUserDataPending?.() ||
-        data.hasUnconfirmedMainSessionWrite?.() || data.isMainSessionRestorePending?.() ||
-        ['firstName','lastName','dobInput','age','ageMonths','weight','height'].some(id => doc.getElementById(id)?.value?.trim())) return true;
+    if (data?.isSaveUserDataPending?.()) return 'zapis';
+    if (data?.hasRejectedSaveRetry?.() || data?.hasUnconfirmedMainSessionWrite?.()) return 'blad-zapisu';
+    if (data?.isMainSessionRestorePending?.()) return 'niegotowa';
+    if (data?.isCurrentAnonymousFile?.()) return 'formularz';
+    const state = status && status.getState();
+    // A previous patient's saved form is still a blocker. Only the shell
+    // can confirm it is safe to remove when an update is actually waiting.
+    if (frame?.hidden && win._vildaCurrentPatientId && data && state === 'saved' &&
+        !root.VildaGuestMode && !win.VildaGuestMode) {
+      if (frame.title === 'DocPro') return 'docpro';
+      if (frame.title === 'Kalkulator klirensu') return 'klirens-panel';
+    }
+    if (win._vildaCurrentPatientId) return 'praca';
+    if (status && state !== 'hidden') return statusReason(state);
+    if (!data) return doc.getElementById('clearAllDataBtn') || doc.getElementById('clcrForm') ? 'niegotowa' : null;
+    if (['firstName','lastName','dobInput','age','ageMonths','weight','height'].some(id => doc.getElementById(id)?.value?.trim())) return 'formularz';
     const readiness = data.getSaveReadiness();
     // A pane that started before the host entered guest mode may still
     // report a locked vault. Inspect its actual anonymous form as well.
@@ -246,39 +270,53 @@ function updateWorkPending(root) {
       // The status indicator is always hidden for a guest. Ignore preferences
       // and the independent renal calculator's defaults on a blank form.
       const current = data.captureCurrentUserDataReadOnly();
-      if (!current) return true;
+      if (!current) return 'niegotowa';
       const snapshot = {...current};
       for (const key of ['doctor','zscore','bpDataToggle','bisphos','clcr','steroid']) delete snapshot[key];
-      return data.hasMeaningfulMainSessionData(snapshot);
+      return data.hasMeaningfulMainSessionData(snapshot) ? 'formularz' : null;
     }
-    if (!readiness.ready) return true;
+    if (!readiness.ready) return 'niegotowa';
     const decision = status?.getCurrentDecision();
-    return !decision?.ready || decision.state !== 'hidden';
+    if (!decision?.ready) return 'niegotowa';
+    return decision.state === 'hidden' ? null : statusReason(decision.state);
   }
-  try {
+  function scan() {
     const storage = root.sessionStorage;
-    if (['vildaCurrentPatientId','vilda:openEncounter','vilda:pendingPatientLoad','vilda:rapidDraft',
-         'vilda:docproVisit'].some(key => storage.getItem(key))) return true;
+    if (['vildaCurrentPatientId','vilda:openEncounter','vilda:pendingPatientLoad','vilda:docproVisit']
+        .some(key => storage.getItem(key))) return 'praca';
+    if (storage.getItem('vilda:rapidDraft')) return 'szybka-sciezka';
     const session = root.VildaPersistence?.readMainSession?.();
     const user = session?.user;
-    if (session?.patientId || session?.visit?.patientId || session?.name || user?.firstName || user?.lastName || user?.dobISO ||
-        user?.weight || user?.height || user?.age != null && user.age !== '') return true;
+    if (session?.patientId || session?.visit?.patientId) return 'praca';
+    if (session?.name || user?.firstName || user?.lastName || user?.dobISO ||
+        user?.weight || user?.height || user?.age != null && user.age !== '') return 'formularz';
 
-    if (pending(root)) return true;
+    const reason = pending(root);
+    if (reason) return reason;
     const panes = root.document.getElementById('appPanes');
-    if (!panes) return false;
+    if (!panes) return null;
     const frames = panes.querySelectorAll('iframe.app-pane');
-    let active = false;
+    let active = false, candidate = null;
     for (const frame of frames) {
       const win = frame.contentWindow;
       if (!win || !frame.contentDocument || win.document !== frame.contentDocument ||
-          !win.document.documentElement.classList.contains('vilda-embedded') || pending(win)) return true;
+          !win.document.documentElement.classList.contains('vilda-embedded')) return 'niegotowa';
+      const reason = pending(win, frame);
+      if (reason === 'docpro' || reason === 'klirens-panel') {
+        if (!candidate) candidate = { frame, reason };
+      } else if (reason) return reason;
       if (!frame.hidden) active = true;
     }
-    return !active;
-  } catch {
-    return true;
+    if (!active) return 'niegotowa';
+    if (candidate) { work.frame = candidate.frame; return candidate.reason; }
+    return null;
   }
+  try {
+    work.reason = scan();
+  } catch {
+    work.reason = 'niegotowa';
+  }
+  return !!work.reason;
 }
 // END VILDA UPDATE WORK
 
@@ -289,7 +327,7 @@ let updatePrompt = null;
 function Bab_widoczny(element) {
   return !!element && window.getComputedStyle(element).display !== 'none';
 }
-function localUpdateReasons() {
+function localUpdateReasons(work = {}) {
   const reasons = [];
   try {
     if (document.documentElement.classList.contains('vilda-auth-locked') ||
@@ -300,7 +338,7 @@ function localUpdateReasons() {
     if (window.VildaNoweUrzadzenie?.czyAktywne?.()) reasons.push('nowe-urzadzenie');
     if (window.VildaPrzerwanaPraca?.czyAktywne?.()) reasons.push('przerwana-praca');
     if (Bab_widoczny(document.getElementById('vildaCloudOnlyLoading'))) reasons.push('tryb-chmurowy');
-    if (updateWorkPending(window)) reasons.push('praca');
+    if (updateWorkPending(window, work)) reasons.push(work.reason);
   } catch {
     reasons.push('niegotowa');
   }
@@ -378,7 +416,17 @@ async function updatePromptTick(prompt) {
     return;
   }
   const state = D();
-  const reasons = localUpdateReasons();
+  const work = {};
+  let reasons = localUpdateReasons(work);
+  // Queries from Settings, the worker and the reload gate remain read-only.
+  // Retire at most one pane per tick, then check every remaining pane again.
+  if (work.frame && reasons.length === 1 && prompt.worker.state === 'installed' && prompt.registration.waiting === prompt.worker) {
+    try {
+      const frame = work.frame;
+      if (frame.hidden && frame.contentWindow.VildaPanelPacjent?.isPatientOwnershipStale?.() === true &&
+          window.VildaShell?.discardSavedPaneForUpdate?.(frame) === true) reasons = localUpdateReasons();
+    } catch { /* Keep the blocker if the previous form cannot be verified. */ }
+  }
   if (!reasons.length) {
     prompt.checking = true;
     const ready = await checkUpdateReadiness(prompt);

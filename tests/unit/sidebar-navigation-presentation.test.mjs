@@ -770,3 +770,151 @@ describe('sidebar presentation: actual production handoff, without action author
     replacement.dispatch('vilda:user-state-cleared'); expect(h.view()).toBeNull();
   });
 });
+
+describe('Aktualizacja po zamknięciu karty na Starcie', () => {
+  function hiddenDocpro(before = () => {}) {
+    const h = fixture();
+    const { ctx, host, panes: { docpro: pane } } = h;
+    const { doc, frame, win, state } = pane;
+    const id = ctx.Ss_patientId();
+    const field = { value: 'test' };
+    Object.assign(doc, {
+      defaultView: win, readyState: 'complete', documentElement: { dataset: { docproVisitMode: 'browse' } },
+      querySelector: () => null, querySelectorAll: () => [field],
+    });
+    Object.assign(win, {
+      _vildaCurrentPatientId: id,
+      VildaDocproStatePersistence: { isReady: () => true, isRestoring: () => false },
+      VildaDocproVisitGuard: { isReadOnly: () => true },
+      VildaDataImportExport: {
+        getApplyLoadedDataSequence: () => 1, isCurrentAnonymousFile: () => false,
+        isMainSessionRestorePending: () => false, isSaveUserDataPending: () => false,
+        hasRejectedSaveRetry: () => false, hasUnconfirmedMainSessionWrite: () => false,
+      },
+    });
+    Object.assign(win.VildaPanelPacjent, {
+      wlasciciel: () => id, isPatientOwnershipStale: () => state.stale, utrwal: vi.fn(() => true),
+    });
+    host.sessionStorage = { getItem: () => ctx.Ss_patientId() };
+    ctx.Sc_discard = vi.fn(() => { frame.isConnected = false; });
+    h.navigate('docpro');
+    before(pane);
+    h.navigate('start');
+    h.setPatient('fictional-patient-b');
+    state.stale = true;
+    state.ready = false;
+    h.setPatient(null);
+    return { ...h, pane, field, discard: () => ctx.Su_discardSavedPane(frame) };
+  }
+
+  function preloadedCalculator() {
+    const h = hiddenDocpro();
+    const { ctx, pane } = h;
+    delete ctx.l.docpro;
+    ctx.l.klirens = pane.entry;
+    pane.entry.wasActive = false;
+    pane.entry.loadedDocument = pane.doc;
+    pane.win.ClcrVisitSave = { hasUnsavedMeasurement: () => false };
+    pane.win.dispatch('pagehide'); // Kalkulator nigdy nie dostał potwierdzenia podglądu DocPro.
+    return h;
+  }
+
+  it('odłącza nieaktualny kalkulator wczytany w tle, jeżeli nie był używany i nie ma niezapisanego pomiaru', () => {
+    const h = preloadedCalculator();
+    expect(h.discard()).toBe(true);
+    expect(h.ctx.Sc_discard).toHaveBeenCalledWith('klirens');
+  });
+
+  it.each([
+    ['używany kalkulator', p => { p.entry.wasActive = true; }],
+    ['brak historii aktywacji', p => { delete p.entry.wasActive; }],
+    ['inny dokument', p => { p.entry.loadedDocument = {}; }],
+    ['niezapisany pomiar', p => { p.win.ClcrVisitSave.hasUnsavedMeasurement = () => true; }],
+    ['brak potwierdzenia pomiaru', p => { delete p.win.ClcrVisitSave; }],
+    ['odtwarzanie', p => { p.win.VildaDataImportExport.isMainSessionRestorePending = () => true; }],
+    ['inne konto', p => { p.auth.state.user = 'fictional-other'; }],
+    ['niezapisana zmiana', p => { p.state.cached = 'dirty'; }],
+  ])('nie usuwa kalkulatora przy niepewnym stanie (%s)', (_, change) => {
+    const h = preloadedCalculator();
+    change(h.pane);
+    expect(h.discard()).toBe(false);
+    expect(h.pane.win.VildaPanelPacjent.utrwal).not.toHaveBeenCalled();
+    expect(h.ctx.Sc_discard).not.toHaveBeenCalled();
+  });
+
+  it('zamyka wyłącznie potwierdzony podgląd A i zabezpiecza go przed zapisem przy odłączeniu', () => {
+    const h = hiddenDocpro();
+    h.pane.doc.dispatch('vilda:session-changed');
+    expect(h.discard()).toBe(true);
+    expect(h.pane.win.VildaPanelPacjent.utrwal).toHaveBeenCalledBefore(h.ctx.Sc_discard);
+    expect(h.ctx.Sc_discard).toHaveBeenCalledWith('docpro');
+    expect(h.discard()).toBe(false);
+  });
+
+  it.each([
+    ['zapisana etykieta, ale zmieniony formularz', p => { p.state.decision = 'dirty'; }],
+    ['decyzja innego właściciela', p => { p.state.decisionCurrent = false; }],
+    ['tryb edycji wizyty', p => { p.doc.documentElement.dataset.docproVisitMode = 'edit'; }],
+    ['niegotowy formularz', p => { p.state.ready = false; }],
+  ])('nie potwierdza stanu przy wyjściu z DocPro (%s)', (_, before) => {
+    const h = hiddenDocpro(before);
+    expect(h.discard()).toBe(false);
+    expect(h.ctx.Sc_discard).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['inna karta', h => h.setPatient('fictional-patient-c')],
+    ['aktywny panel', h => { h.pane.frame.hidden = false; }],
+    ['aktualny właściciel', h => { h.pane.state.stale = false; }],
+    ['inna sesja', h => { h.hostAccount.state.key++; }],
+    ['inna nawigacja', h => { h.pane.entry.navigationGeneration++; }],
+    ['inny dokument', h => { h.pane.frame.contentDocument = {}; }],
+    ['inny pacjent', h => { h.pane.win._vildaCurrentPatientId = 'fictional-patient-c'; }],
+    ['nowa referencja', h => { h.pane.state.reference = 'fictional-new'; }],
+    ['wczytanie danych', h => { h.pane.win.VildaDataImportExport.getApplyLoadedDataSequence = () => 2; }],
+    ['niepotwierdzony zapis', h => { h.pane.win.VildaDataImportExport.hasUnconfirmedMainSessionWrite = () => true; }],
+    ['zapis w toku', h => { h.pane.win.VildaDataImportExport.isSaveUserDataPending = () => true; }],
+    ['edytor', h => { h.pane.doc.querySelector = () => ({}); }],
+    ['edycja w tle', h => h.pane.doc.dispatch('input', {}, true)],
+    ['zakończenie sesji', h => {
+      h.pane.auth.state.unlocked = false;
+      h.pane.doc.dispatch('vilda:session-changed');
+      h.pane.auth.state.unlocked = true;
+    }],
+    ['przejście do gościa', h => h.pane.doc.dispatch('vilda:guest-mode-changed', { guest: true })],
+    ['opuszczenie dokumentu', h => h.pane.win.dispatch('pagehide')],
+    ['zmiana punktów leczenia', h => { h.pane.win.ghTherapyPoints = [{}]; }],
+    ['zmiana pomiarów w pamięci', h => { h.pane.win.advancedGrowthData = { measurements: [{}] }; }],
+    ['zmiana wartości bez zdarzenia', h => { h.field.value = 'zmiana'; }],
+    ['odmowa zamknięcia', h => { h.pane.win.VildaPanelPacjent.utrwal = () => false; }],
+  ])('zachowuje panel po utracie pewności (%s)', (_, change) => {
+    const h = hiddenDocpro();
+    change(h);
+    expect(h.discard()).toBe(false);
+    expect(h.ctx.Sc_discard).not.toHaveBeenCalled();
+  });
+});
+
+it('odróżnia automatyczną zmianę trybu wyświetlania od zmiany pola danych pacjenta', () => {
+  const { ctx } = fixture();
+  for (const id of ['resultsModeToggle', 'other']) {
+    const field = { id };
+    expect(ctx.Su_fieldChanged({ field, checked: false }, { field, checked: true })).toBe(id !== 'resultsModeToggle');
+    expect(ctx.Su_fieldChanged({ field, checked: true }, { field: { id }, checked: true })).toBe(true);
+  }
+});
+
+it('rozróżnia przywrócenie domyślnej pozycji pustej listy w tle i zmianę ustawionej wartości', () => {
+  const { ctx } = fixture();
+  for (const [id, value] of [['bisphosIndication', 'oi'], ['bisphosDoseNumber', 'first']]) {
+    const field = { id };
+    const empty = { field, value: '', index: -1 };
+    const first = { field, value, index: 0 };
+    expect(ctx.Su_fieldChanged(empty, first)).toBe(false);
+    expect(ctx.Su_fieldChanged(first, empty)).toBe(true);
+    expect(ctx.Su_fieldChanged(empty, { field, value: 'test', index: 1 })).toBe(true);
+    expect(ctx.Su_fieldChanged({ field, value: 'test', index: 1 }, first)).toBe(true);
+  }
+  const field = { id: 'other' };
+  expect(ctx.Su_fieldChanged({ field, value: '', index: -1 }, { field, value: 'test', index: 0 })).toBe(true);
+});

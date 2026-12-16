@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.802';
+const SW_VERSION = '1.1.803';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -832,6 +832,7 @@ const CORE_SHELL_URLS = [
   '/inline_ustawienia_07.js?v=6',
   '/inline_ustawienia_07.js?v=7',
   '/inline_ustawienia_07.js?v=8',
+  '/inline_ustawienia_07.js?v=9',
 
   '/sidebar.css',
   '/vilda_chrome.css',
@@ -3316,6 +3317,7 @@ const CORE_SHELL_URLS = [
   '/vilda_gh_therapy_resource_audit.js?v=39',
   '/vilda_gh_therapy_resource_audit.js?v=40',
   '/vilda_gh_therapy_resource_audit.js?v=41',
+  '/vilda_gh_therapy_resource_audit.js?v=42',
   '/vilda_app_helpers.js',
   '/vilda_app_helpers.js?v=2',
   '/vilda_app_helpers.js?v=3',
@@ -3787,6 +3789,7 @@ const CORE_SHELL_URLS = [
   '/ios26-ui.js?v=49',
   '/ios26-ui.js?v=50',
   '/ios26-ui.js?v=51',
+  '/ios26-ui.js?v=52',
   '/tutorial.js?v=6',
   '/tutorial.js?v=7',
   '/tutorial.js?v=8',
@@ -5076,6 +5079,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_shell.js?v=118',
   '/vilda_shell.js?v=119',
   '/vilda_shell.js?v=120',
+  '/vilda_shell.js?v=121',
   '/vilda_shell.css',
   '/vilda_shell.css?v=1',
   '/vilda_shell.css?v=2',
