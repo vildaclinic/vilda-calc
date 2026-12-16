@@ -91,7 +91,10 @@ function listaPlaywrighta(dodatkowe = []) {
   }
 }
 
-const min = (s) => `${Math.floor(s / 60)} min ${String(Math.round(s % 60)).padStart(2, '0')} s`;
+const min = (s) => {
+  const c = Math.round(s);
+  return `${Math.floor(c / 60)} min ${String(c % 60).padStart(2, '0')} s`;
+};
 
 function wybranePliki() {
   const pliki = plikiZRaportu(listaPlaywrighta());

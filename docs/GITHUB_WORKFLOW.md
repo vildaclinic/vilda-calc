@@ -237,11 +237,12 @@ można zlecić ręcznie, wybierając jej gałąź.
 W obu trybach Chromium podział wykorzystuje czasy z `tests/fixtures/czasy-e2e.json`,
 a każda lista jest sprawdzana przez `playwright test --list`. Siatki zamrażające
 (`PLIKI_CIEZKIE` w `tests/support/odlamki-e2e.mjs`: siatka GH i trzy siatki otyłości)
-otwierają po 4 konteksty przeglądarki naraz i zajmują cały runner. Planer liczy je tak,
-jakby zajmowały wszystkie workery odłamka, rozkłada je po odłamkach równo i potem ich nie
-przenosi. Bez tej reguły w PR #1295 trzy siatki trafiły do jednego odłamku razem
-z `home-gabinet-overview`. Odłamek trwał 19,2 min, a sam ten plik bez siatek obok trwa
-na CI ok. 12 min. Historyczny punkt
+otwierają po 4 konteksty przeglądarki naraz i obciążają do 4 rdzeni runnera. Planer
+zachowawczo liczy je tak, jakby zajmowały wszystkie workery odłamka, rozkłada je po odłamkach
+równo i potem ich nie przenosi. Model zawyża przez to czas odłamka z kilkoma siatkami, ale
+nie stawia ich obok siebie ani obok najdłuższych plików. Bez tej reguły w PR #1295 trzy
+siatki trafiły do jednego odłamku razem z `home-gabinet-overview`. Odłamek trwał 19,2 min,
+a sam ten plik bez siatek obok trwa na CI ok. 12 min. Historyczny punkt
 odniesienia to 40 min w [CI PR #1015](https://github.com/vildaclinic/vilda-calc/actions/runs/44931200133).
 
 ## Kilka wątków naraz

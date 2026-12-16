@@ -17,9 +17,10 @@ import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from './otylosc-zalecenia-siatka.mjs'
 // a każdy wolny worker bierze następny plik (Dispatcher, fullyParallel: false). Czas odłamka to
 // więc nie suma / 4, tylko wynik tej kolejki — długi plik na końcu kolejki wydłuża ogon.
 // podziel() zaczyna od LPT po sumach i poprawia przydział, dopóki maleje najdłuższy
-// ZASYMULOWANY czas odłamka. Siatki (PLIKI_CIEZKIE) zajmują cały runner: w modelu czekają na
-// wszystkie workery i zajmują je wszystkie, a podziel() rozkłada je równo po odłamkach i ich
-// nie przenosi (opis przy PLIKI_CIEZKIE).
+// ZASYMULOWANY czas odłamka. Siatki (PLIKI_CIEZKIE) obciążają do 4 rdzeni runnera, więc planer
+// zachowawczo liczy je tak, jakby zajmowały wszystkie workery: w modelu czekają na wszystkie
+// workery i zajmują je wszystkie, a podziel() rozkłada je równo po odłamkach i ich nie przenosi
+// (opis przy PLIKI_CIEZKIE).
 //
 // Czasy plików: tests/fixtures/czasy-e2e.json (sekundy na plik, wszystkie projekty razem).
 // Plik bez pomiaru (nowy) dostaje szacunek: liczba testów × mediana sekund na test.
@@ -149,7 +150,7 @@ export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
 });
 
 // Pliki ciężkie dla planera: siatki zamrażające. Każda otwiera 4 konteksty przeglądarki naraz (4 równoległych
-// pracowników, do 4 rdzeni), czyli zajmuje cały runner odłamka (4 vCPU). Model kolejki liczył każdy plik jako
+// pracowników), czyli obciąża do 4 rdzeni runnera odłamka (4 vCPU). Model kolejki liczył każdy plik jako
 // jednego workera, więc siatka obok trzech innych plików nic w nim nie kosztowała. Przebieg 49673376148 (PR #1295,
 // 1e68424b): po wpisaniu czasów siatek otyłości do tabeli poprawa przydziału zebrała wszystkie trzy w jednym odłamku
 // z home-gabinet-overview, pwa-pierwsza-wizyta, pwa-strony-offline i save-commit-reference. Odłamek trwał 19,2 min
@@ -160,8 +161,11 @@ export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
 // symulujOdlamek, podziel) plik ciężki czeka, aż zwolnią się wszystkie workery, i zajmuje je wszystkie na swój czas;
 // (2) podziel() rozkłada siatki najpierw i osobno, od najdłuższej: każdą do odłamka z najmniejszą liczbą siatek, a
 // przy remisie z najmniejszą sumą czasów, więc na odłamek przypada najwyżej ceil(liczba siatek / liczba odłamków)
-// siatek; (3) poprawa przydziału siatek nie przenosi i nie zamienia. Reguła nie naprawia tabeli czasów:
-// home-gabinet-overview i home-gabinet-rapid mają w niej 405 i 90,4 s, a na CI trwają ok. 12 i 6 min.
+// siatek; (3) poprawa przydziału siatek nie przenosi i nie zamienia. Reguła (1) to świadomie zachowawcze górne
+// oszacowanie: plik obok siatki w praktyce dzieli z nią rdzenie zamiast czekać, więc model zawyża czas odłamka z kilkoma
+// siatkami (dla przydziału z przebiegu 49673376148 liczy 29,4 min wobec zmierzonych 19,2 min). Wystarcza to, żeby planer
+// nie stawiał siatek obok siebie ani obok długich plików. Reguła nie naprawia tabeli czasów: home-gabinet-overview
+// i home-gabinet-rapid mają w niej 405 i 90,4 s, a na CI trwają ok. 12 min i 4–6 min (6 min w odłamku z overview).
 export const PLIKI_CIEZKIE = Object.freeze([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki,
   SIATKA_ZALECEN_OTYLOSCI.plik]);
 
@@ -495,7 +499,10 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
 
   // 2) Poprawa wg zasymulowanego czasu: przeniesienie pliku z najdłuższego odłamka albo zamiana
   //    pary plików — pierwsza zmiana, która skraca przydział (porównanie `lepszy`). Każdy krok
-  //    ściśle poprawia przydział, więc pętla się kończy; `maksKrokow` to tylko bezpiecznik.
+  //    ściśle poprawia przydział, więc pętla się kończy, ale `maksKrokow` (domyślnie 300) może ją
+  //    uciąć wcześniej: dla pełnego zestawu na 12 odłamków poprawa zbiega się dopiero po ok. 2500
+  //    krokach (pomiar 2026-12-16: najdłuższy odłamek 1356 s po 300 krokach, ok. 1110 s po
+  //    zbieżności). Limit to liczba kroków, nie czas zegara, więc podział zostaje deterministyczny.
   //    Pliki ciężkie nie są przenoszone ani zamieniane (zostają tam, gdzie postawił je krok 1),
   //    ale ich koszt w modelu kolejki (wszystkie workery) widać przy przenoszeniu innych plików.
   const czasy = grupy.map((g) => liczCzas(g));
