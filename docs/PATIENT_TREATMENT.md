@@ -299,8 +299,9 @@ i „Spróbuj ponownie”; moduł innej wersji — prośbę o odświeżenie apli
   przeliczą się po zakończeniu wizyty.”.
 - **Lista.** 3 najnowsze punkty i „pokaż wszystkie” (w miejscu; stan per pacjent).
   Układ przyjęty 2026-12-16 to wiek, preparat, dawka, dawka na kg, pomiar i rodzaj.
-  Gdy można edytować punkt, „Edytuj” pozostaje na końcu. Wiek i dawka podawana mają tę samą
-  grubość pisma. Każdy punkt pokazuje własną nazwę i moc preparatu (`drug`), także gdy
+  Gdy można edytować punkt, „Edytuj” pozostaje na końcu. Wiek, dawka podawana oraz wzrost
+  i masa w kolumnie „Pomiar” mają ten sam rozmiar, kolor i grubość pisma, także na telefonie.
+  Dawka na kg i wiek kostny pozostają w zwykłym kroju. Każdy punkt pokazuje własną nazwę i moc preparatu (`drug`), także gdy
   przez cały kurs stosowano jeden lek. Brak wpisu oznaczamy „—”. Wiersz unieważniony
   korzysta z kopii punktu z notatki.
   Plakietka „ta wizyta” przy punkcie z miesiąca wieku pomiaru otwartej wizyty.

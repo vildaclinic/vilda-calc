@@ -142,6 +142,11 @@ test('telefon: lista R7 i arkusz R8 — od dołu, nad ukrytym dolnym menu, bez p
   await expect(first.locator('.vpt-ghp-c-dawka')).toHaveCSS('font-weight', '600');
   await expect(block.locator('tbody .vpt-ghp-c-preparat:visible')).toHaveText(['Omnitrope 10 mg', 'Omnitrope 10 mg', 'Omnitrope 10 mg']);
   await expect(first.locator('.vpt-ghp-c-pomiar')).toHaveText('149,0 cm · 38,0 kg');
+  const [ageStyle, measurementStyle] = await first.locator('.vpt-ghp-c-wiek, .vpt-ghp-c-pomiar').evaluateAll(cells => cells.map(cell => {
+    const { fontFamily, fontSize, fontWeight, color } = getComputedStyle(cell);
+    return { fontFamily, fontSize, fontWeight, color };
+  }));
+  expect(measurementStyle).toEqual(ageStyle);
   // Separator „ · ” między wiekiem, rodzajem i dawką rysuje CSS (::before), nie tekst komórki.
   expect(await first.evaluate(row => ['.vpt-ghp-c-rodzaj', '.vpt-ghp-c-dawka']
     .map(selector => getComputedStyle(row.querySelector(selector), '::before').content))).toEqual(['"\u00a0· "', '"\u00a0· "']);
