@@ -12,8 +12,8 @@
   "sha256": "a88b9f7e4f42cd1c37279c38873ebf341eb96d08c9370fb451a091632b1130f8"
  },
  "app.js": {
-  "v": 246,
-  "sha256": "997816cd332ea624049b12015546512ea2ea5ed2b8940fe7ffebf8165a6c4014"
+  "v": 247,
+  "sha256": "34d7ec6f28f97a4f34e47f3b14fbb777dbf919f40185cc8f2606f52b57cefc97"
  },
  "bisphos_therapy.js": {
   "v": 8,
@@ -1348,8 +1348,8 @@
   "sha256": "98753593c1e4cc595c40b28feef0bf6c80b682d8c01ab887dae82b15c0e47065"
  },
  "vilda_docpro_visit_guard.js": {
-  "v": 6,
-  "sha256": "13503c75308cd3959463349ce79a9366c263954860f4f09c952911db572d3c59"
+  "v": 7,
+  "sha256": "7cde90a392ff7679fd6d8c8c65bbd51063226bda81d3933d2b697cf25ed9dec9"
  },
  "vilda_down_syndrome.js": {
   "v": 6,
@@ -1620,8 +1620,8 @@
   "sha256": "d2730ae9e456af4ec4580ecc5e06a648605688d864a95a82ccf578641ab01ccf"
  },
  "vilda_home_gabinet.js": {
-  "v": 54,
-  "sha256": "686f17ef38e067477d3d73e5e97025db9f8c5bd816a8b23cf0e1822df629b009"
+  "v": 55,
+  "sha256": "bb25b845bb75196fcf395750635aa67980b36b27d76c5da9f6a598185469382e"
  },
  "vilda_home_gabinet_quick.js": {
   "v": 1,

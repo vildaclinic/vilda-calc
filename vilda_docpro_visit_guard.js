@@ -24,8 +24,9 @@
     'button[onclick*="obesityAddTherapyPoint"]', 'button[onclick*="bisphosAddTherapyPoint"]',
     '#ghDeleteOverlay button:last-child'
   ].join(',');
-  const owned = new Map(), watched = new WeakSet();
-  let observer = null, queued = false, applying = false, dirty = true, paintedMode = null;
+  const controls = fields + ',' + actions;
+  const owned = new Map(), watched = new WeakSet(), affected = new Set();
+  let observer = null, queued = false, applying = false, paintedMode = null;
   let readOnly = false;
 
   function embeddedShell() {
@@ -72,15 +73,29 @@
     return control.tagName === 'TEXTAREA' || control.tagName === 'INPUT' &&
       !['checkbox', 'radio', 'file', 'range', 'color'].includes(String(control.type).toLowerCase()) ? 'readOnly' : 'disabled';
   }
+  function collectBranch(node, selector) {
+    if (node.nodeType !== 1) return;
+    affected.add(node);
+    if (node.firstElementChild) for (const control of node.querySelectorAll(selector)) affected.add(control);
+  }
   function readNativeChanges(records) {
+    if (!readOnly) return;
     // Observe native policies while our lock is active. In particular, a DOB,
     // identity or GH controller can add/remove its own lock during restoration.
     // Our writes happen with this observer disconnected and cannot become the
     // baseline that is restored when the encounter becomes editable.
-    if (records?.length) dirty = true;
     for (const record of records || []) {
+      if (record.type === 'childList') {
+        for (const node of record.removedNodes) collectBranch(node, '[data-docpro-visit-readonly]');
+        for (const node of record.addedNodes) collectBranch(node, controls);
+        // Adding/removing a sibling can change which delete button is :last-child.
+        if (record.target.closest?.('#ghDeleteOverlay'))
+          for (const child of record.target.children) if (child.tagName === 'BUTTON') affected.add(child);
+        continue;
+      }
+      affected.add(record.target);
       const item = owned.get(record.target);
-      if (item && record.type === 'attributes' &&
+      if (item &&
           record.attributeName === (item.property === 'readOnly' ? 'readonly' : 'disabled'))
         item.native = !!record.target[item.property];
     }
@@ -157,17 +172,23 @@
     refreshFinish(next.mode);
     // Invocation still validates the current native writer. Repainting every
     // field on each key/click is unnecessary when no native control changed.
-    if (!dirty && paintedMode === next.mode && readOnly === next.readOnly) return;
     const changed = paintedMode !== next.mode;
+    if (!changed && readOnly === next.readOnly && !affected.size) return;
+    const enteringLock = !readOnly && next.readOnly;
     readOnly = next.readOnly;
     applying = true;
     observer?.disconnect();
     try {
-      const candidates = new Set(Array.from(d.querySelectorAll(fields + ',' + actions))
-        .filter(control => isField(control) || isAction(control)));
-      for (const [control, item] of owned) if (!readOnly || !candidates.has(control)) release(control, item);
-      if (readOnly) for (const control of candidates) {
+      // Scan the whole document once on entering read-only mode. Thereafter
+      // reconcile only changed controls, including moves into exempt dialogs.
+      if (!readOnly) {
+        for (const [control, item] of owned) release(control, item);
+      } else for (const control of enteringLock ? d.querySelectorAll(controls) : affected) {
         let item = owned.get(control);
+        if (!d.documentElement.contains(control) || (!isField(control) && !isAction(control))) {
+          if (item) release(control, item);
+          continue;
+        }
         if (!item) {
           const key = property(control), ariaName = key === 'readOnly' ? 'aria-readonly' : 'aria-disabled';
           item = {property: key, native: !!control[key], ariaName, aria: control.getAttribute(ariaName),
@@ -178,11 +199,11 @@
         }
         if (!item.guardOnly && control[item.property] !== true) control[item.property] = true;
         if (control.getAttribute(item.ariaName) !== 'true') control.setAttribute(item.ariaName, 'true');
-        control.setAttribute('data-docpro-visit-readonly', '');
+        if (!control.hasAttribute('data-docpro-visit-readonly')) control.setAttribute('data-docpro-visit-readonly', '');
       }
-      d.documentElement.dataset.docproVisitMode = next.mode;
+      affected.clear();
+      if (changed) d.documentElement.dataset.docproVisitMode = next.mode;
       paintedMode = next.mode;
-      dirty = false;
     } finally { applying = false; observe(); }
     // A preloaded DocPro can become the current writer without another input
     // or restore event. Re-evaluate the native Save and Documents controls.
