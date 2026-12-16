@@ -106,6 +106,17 @@ describe('ciphertext-only native UI intents', () => {
       .rejects.toMatchObject({ code: 'UI_INTENT_INVALID' });
   });
 
+  it('keeps the profile revision of a new visit inside the encrypted intent only', async () => {
+    const e = await fixture();
+    const value = { mode: 'new', patientId: 'fictional patient', visitId: globalThis.crypto.randomUUID(),
+      snapshotId: null, revision: null, sourceSnapshotId: 'original', sourceRevision: 0,
+      profileRevisionId: 'prf-fictional-source' };
+    const saved = await e.api.prepare('open-encounter', value);
+    expect(saved.raw).not.toContain(value.profileRevisionId);
+    expect((await e.api.open('open-encounter', saved.raw)).value).toMatchObject(value);
+    await expect(e.api.prepare('open-encounter', {...value,profileRevisionId:''})).rejects.toMatchObject({code:'UI_INTENT_INVALID'});
+  });
+
   // P-WIZYTA-ZMIANA-PACJENTA: the header shows when the open visit started („otwarta od 10:42”).
   // The time survives F5 with the encrypted intent; older intents open without it.
   it('keeps the optional opening time of the open encounter', async () => {

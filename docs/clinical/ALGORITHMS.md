@@ -56539,6 +56539,27 @@ W tym przypadku przed poprawką i po niej kalkulator pokazuje jeden okres
 1096 dni, przyrost masy 12 kg i szacowane spożycie 2221 kcal/d przy PAL 1,6.
 
 
+### Rozbieżne korekty i pierwszy zapis wizyty (2026-12-16)
+
+Po rozpoznaniu niezależnych zmian tej samej wersji wizyty oba zapisy są
+zachowane. Użytkownik porównuje je w Gabinecie i potwierdza treść formularza.
+Do czasu decyzji nie wolno przenosić spornej podstawy do nowej wizyty ani do
+Szybkiej ścieżki. Przy pierwszym zapisie sejf sprawdza też, czy profil pacjenta
+pozostał aktualny i czy wizyta o wybranym identyfikatorze nie trafiła do kosza.
+Szczegóły i ograniczenia starszych zapisów opisuje `docs/PATIENT_VISITS.md`.
+Przed równoległą pracą należy zaktualizować oba urządzenia.
+
+Próby `tests/e2e/wizyta-korekty-offline*.spec.mjs` sprawdzają, że po zmianach
+masy do 41 kg na jednym urządzeniu i wzrostu do 147 cm na drugim anulowanie
+zostawia obie propozycje, a dopiero potwierdzenie zapisuje 41 kg i 147 cm.
+W historii pozostają oba wcześniejsze warianty. Druga kartoteka nie zmienia się.
+Próby `tests/e2e/menu-zapis-wizyty.spec.mjs` obejmują wznowienie i odmowę po
+zmianie profilu, a `tests/unit/durable-visits-vault.test.mjs` także próbę
+zapisu po usunięciu wizyty. Zmienia się wybór danych wejściowych i możliwość
+zatwierdzenia zapisu. Wzory, jednostki, normy, progi i reguły dawkowania
+pozostają bez zmian.
+
+
 ### Wybór pojedynczego pomiaru w Historii (2026-12-15)
 
 Karta pacjenta pokazuje osobno ręczne pomiary o różnych identyfikatorach

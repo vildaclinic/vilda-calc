@@ -85,9 +85,10 @@ const oczekiwana = async (vault, row, isCurrent = () => true) => ({ expectedVisi
   contentDigest: await vault.visitContentDigest(row.payload), isCurrent
 } });
 // Treść poza listą punktów. Pola, które sejf prowadzi sam przy każdej zmianie treści (vilda_vault.js, P-POZNIEJSZA-POPRAWKA
-// i rejestr gwiazdki): _contentAtISO — chwila ostatniej zmiany treści, _pinnedState.h — odcisk treści; sprawdzane osobno.
+// i rejestr gwiazdki): _contentAtISO — chwila ostatniej zmiany treści, _pinnedState.h — odcisk treści.
+// Pochodzenie poprawki _visitCorrection sprawdzamy osobno.
 const bezPunktow = (payload) => {
-  const { ghTherapyPoints, _contentAtISO, _pinnedState, ...reszta } = payload;
+  const { ghTherapyPoints, _contentAtISO, _pinnedState, _visitCorrection, ...reszta } = payload;
   const { h, ...gwiazdka } = _pinnedState || {};
   return { ...reszta, _pinnedState: gwiazdka };
 };
@@ -136,6 +137,8 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(po.payload._contentAtISO).toBe('2026-07-03T10:00:00.000Z');
     expect(po.payload._pinnedState).toMatchObject({ pin: rowPrzed.payload._pinnedState.pin, at: rowPrzed.payload._pinnedState.at });
     expect(po.payload._pinnedState.h).not.toBe(rowPrzed.payload._pinnedState.h);
+    expect(po.payload._visitCorrection).toEqual({version:1, ancestors:[expect.stringMatching(/^[a-f0-9]{64}$/)],
+      history:[], alternatives:[]});
     // Starsza wizyta A bez zmian; bez nowej wersji (poprawka w miejscu).
     const poA = await vault.getPatientVisits(pidA);
     expect(poA).toHaveLength(2);
@@ -180,6 +183,8 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(row3).toMatchObject({ snapshotId: row.snapshotId, rev: row.rev + 2 });
     expect(row3.payload.ghTherapyPoints.map((x) => [x.ageYears, x.ageMonths])).toEqual([[7, 0], [7, 6], [8, 0], [8, 6], [7, 3], [7, 9]]);
     expect(bezPunktow(row3.payload)).toEqual(bezPunktow(row.payload));
+    expect(row3.payload._visitCorrection.ancestors).toHaveLength(2);
+    expect(row3.payload._visitCorrection.ancestors).toEqual(expect.arrayContaining(row2.payload._visitCorrection.ancestors));
   });
 
   it('usunięcie punktu (ocenUsuniecia) — poprawka w miejscu; reszta payload bez zmian', async () => {

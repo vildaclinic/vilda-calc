@@ -71,6 +71,23 @@ describe('Historia wizyt — canonical read-only patient state', () => {
     expect(env.win.VildaDataImportExport.applyLoadedUserData).not.toHaveBeenCalled();
   });
 
+  it('shows both saved measurements and directs the clinician to compare a conflict in Gabinet', async () => {
+    const row = visit('same-visit', '2026-11-03', {weight:30.2, height:147});
+    const second = visit(row.visitId, row.clinicalDateISO, {weight:41, height:139});
+    row.payload._visitCorrection = {alternatives:[{payload:second.payload}]};
+    const env = setup([row, visit('older', '2025-09-01')]);
+    await env.open();
+    expect(env.buttons()[0].textContent).toContain('Konflikt korekt');
+    expect(env.detail().textContent).toContain('30,2 kg · 147 cm');
+    expect(env.detail().textContent).toContain('41 kg · 139 cm');
+    expect(env.detail().textContent).toContain('w Gabinecie');
+    expect(env.detail().textContent).not.toContain(row.visitId);
+    env.buttons()[1].click();
+    expect(env.detail().textContent).not.toContain('Konflikt korekt');
+    expect(env.detail().textContent).not.toContain('41 kg · 139 cm');
+    expect(env.vault.saveSnapshot).not.toHaveBeenCalled();
+  });
+
   it('distinguishes visits on the same day without exposing persistent identifiers', async () => {
     const env = setup([visit('secret-visit-a', '2026-11-03'), visit('secret-visit-b', '2026-11-03')]);
     await env.open();
@@ -271,5 +288,46 @@ describe('Historia wizyt — owner fencing and plaintext cleanup', () => {
     delete env.vault.captureSyncOperationSession;
     expect(await env.open()).toBe(false);
     expect(env.vault.getPatientVisits).not.toHaveBeenCalled();
+  });
+});
+
+describe('Porównanie zachowanych korekt w Gabinecie', () => {
+  it('pokazuje różnice w datach i pozostałych pomiarach. Teksty pozostają tekstami', () => {
+    const doc = atrapaDokumentu();
+    const create = doc.createElement.bind(doc);
+    doc.createElement = tag => {
+      const node = create(tag);
+      node.append = (...children) => children.forEach(child => node.appendChild(child));
+      return node;
+    };
+    const win = {document:doc};
+    loadBrowserScript('vilda_home_visit_history.js', win);
+    const row = visit('same-visit', '2026-11-03', {weight:30.2, height:147, waist:53, measuredAtISO:'2026-11-01'});
+    const second = visit(row.visitId, row.clinicalDateISO, {weight:41, height:139, waist:54, measuredAtISO:'2026-11-02'});
+    row.payload.visitTitle = '<b>Pierwszy wpis</b>';
+    second.payload.visitTitle = 'Drugi wpis';
+    row.payload._visitCorrection = {ancestors:['a'.repeat(64)], alternatives:[{payload:second.payload, ancestors:[]}]};
+    win.VildaHomeVisitHistory.appendCorrections(doc.body.appendChild(doc.createElement('main')), row);
+    const sections = doc.body.querySelectorAll('.vht-copy');
+    expect(sections).toHaveLength(2);
+    expect(sections[0].textContent).toContain('30,2 kg · 147 cm');
+    expect(sections[1].textContent).toContain('41 kg · 139 cm');
+    expect(sections[0].textContent).not.toContain('Brak informacji o wersji wyjściowej.');
+    expect(sections[1].textContent).toContain('Brak informacji o wersji wyjściowej.');
+    expect(sections[0].textContent).toContain('Obwód talii (cm)53');
+    expect(sections[1].textContent).toContain('Obwód talii (cm)54');
+    expect(sections[0].textContent).toContain('Data pomiaru2026-11-01');
+    expect(sections[1].textContent).toContain('Data pomiaru2026-11-02');
+    expect(sections[0].textContent).toContain('<b>Pierwszy wpis</b>');
+    expect(doc.body.querySelector('b')).toBeNull();
+    expect(doc.body.textContent).not.toContain(row.visitId);
+    doc.body.textContent = '';
+    row.payload._visitCorrection.history = [];
+    const latest = visit(row.visitId, row.clinicalDateISO, {weight:45, height:152}, {earlierCorrections:[row]});
+    win.VildaHomeVisitHistory.appendCorrections(doc.body.appendChild(doc.createElement('main')), latest);
+    expect(doc.body.textContent).toContain('Konflikt korekt wcześniejszego zapisu');
+    expect(doc.body.textContent).toContain('30,2 kg · 147 cm');
+    expect(doc.body.textContent).toContain('41 kg · 139 cm');
+    expect(doc.body.querySelector('button')).toBeNull();
   });
 });

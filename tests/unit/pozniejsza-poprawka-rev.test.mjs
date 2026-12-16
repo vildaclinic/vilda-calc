@@ -56,13 +56,36 @@ const jan = (height, weight) => ({
   name: 'Testowy Jan',
   user: { lastName: 'Testowy', firstName: 'Jan', dobISO: '2016-03-12', sex: 'M', height, weight },
 });
-async function zapisz(d, p, opcje = {}) { przesunZegar(60e3); return d.v.savePatient(p, { dedup: false, ...opcje }); }
+// Osobne dni kliniczne, by odczytać trzy wizyty także w grupowanej historii.
+async function zapisz(d, p, opcje = {}) { przesunZegar(86400e3); return d.v.savePatient(p, { dedup: false, ...opcje }); }
 const wersja = async (d, pid, sid) => ((await d.v.getPatient(pid)) || { snapshots: [] }).snapshots.find((s) => s.snapshotId === sid) || null;
 async function masa(d, pid, sid, kg) {
   przesunZegar(60e3);
   const w = await wersja(d, pid, sid);
   await d.v.updateSnapshotPayload(pid, sid, { ...w.payload, user: { ...w.payload.user, weight: kg } }, { preserveSavedAt: true });
   return wersja(d, pid, sid);
+}
+// Urządzenia poprawiły ten sam pomiar niezależnie. Dopiero po sprawdzeniu obu wersji można zapisać kolejną.
+async function rozstrzygnij(d, pid, sid, kg) {
+  const w = await wersja(d, pid, sid);
+  expect(w.payload._visitCorrection.alternatives.map(b => b.payload.user.weight)).toEqual([32]);
+  await expect(masa(d, pid, sid, kg)).rejects.toMatchObject({ code: 'VISIT_CORRECTION_CONFLICT' });
+  expect(await wersja(d, pid, sid)).toEqual(w);
+  const rows = await d.v.getPatientVisits(pid);
+  expect(rows).toHaveLength(3);
+  const otwarta = rows.find(r => r.snapshotId === sid);
+  expect(otwarta).toMatchObject({ rev: w.rev, payload: w.payload });
+  const expectedVisit = {
+    patientId: pid, snapshotId: sid, visitId: otwarta.visitId, revision: otwarta.rev,
+    contentDigest: await d.v.visitContentDigest(otwarta.payload), isCurrent: () => true, resolveVisitConflict: true,
+  };
+  const payload = { ...w.payload, user: { ...w.payload.user, weight: kg } };
+  delete payload._visitCorrection;
+  await d.v.updateSnapshotPayload(pid, sid, payload, { preserveSavedAt: true, expectedVisit });
+  const wynik = await wersja(d, pid, sid);
+  expect(wynik.payload._visitCorrection.alternatives).toHaveLength(0);
+  expect(wynik.payload._visitCorrection.history.map(b => b.payload.user.weight).sort()).toEqual([32, 40]);
+  return wynik;
 }
 const kopia = (x) => JSON.parse(JSON.stringify(x));
 async function sync(z, na) { przesunZegar(1e3); return na.v.mergeSyncPayload(kopia(await z.v.exportSyncPayload())); }
@@ -103,7 +126,7 @@ describe('P-REV-MAX: rev wersji po scaleniu = wyższa z dwóch (PD-6 c)', () => 
     expect(N.zapisy, 'ten sam ładunek drugi raz: bez zapisu (bez ping-ponga)').toBe(0);
     await sync(N, O2);
     expect(await opis(O2, pid, sid), 'O2 dostaje 40 z rev 3').toEqual({ masa: 40, rev: 3 });
-    expect((await masa(O2, pid, sid, 41)).rev, 'O2: najpóźniejsza poprawka, rev 4').toBe(4);
+    expect((await rozstrzygnij(O2, pid, sid, 41)).rev, 'O2: najpóźniejsza poprawka, rev 4').toBe(4);
     await sync(O, O2);
     expect(await opis(O2, pid, sid), 'O2 po O: 41 zostaje (rev 4 > 3 także dla starszej aplikacji)').toEqual({ masa: 41, rev: 4 });
     await rundy([O, N, O2]);
@@ -123,7 +146,7 @@ describe('P-REV-MAX: rev wersji po scaleniu = wyższa z dwóch (PD-6 c)', () => 
     expect(await opis(N, pid, sid), 'N: późniejsza treść, rev wyższa z dwóch').toEqual({ masa: 40, rev: 3 });
     expect(wynik.updatedSnapshotCount, 'przyjęcie liczy się jak dotąd').toBe(1);
     await sync(N, O2);
-    expect((await masa(O2, pid, sid, 41)).rev, 'O2: najpóźniejsza poprawka, rev 4').toBe(4);
+    expect((await rozstrzygnij(O2, pid, sid, 41)).rev, 'O2: najpóźniejsza poprawka, rev 4').toBe(4);
     await sync(O, O2);
     await rundy([O, N, N2, O2]);
     for (const d of [O, N, N2, O2]) expect(await opis(d, pid, sid), d.nazwa).toEqual({ masa: 41, rev: 4 });

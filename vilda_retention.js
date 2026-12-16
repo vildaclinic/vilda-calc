@@ -22,7 +22,9 @@
     var now = Date.parse(nowISO); if (!Number.isFinite(now)) now = Date.now();
     var rows = (Array.isArray(input) ? input : []).map(function (row) {
       var at = saved(row), time = Date.parse(at), visit = row && row.payload && row.payload.visit;
-      return { id: row && (row.snapshotId || row.id), savedAtISO: at, time: Number.isFinite(time) ? time : null,
+      var corrections = row && row.payload && row.payload._visitCorrection;
+      return { hasCorrections: !!(corrections && (corrections.alternatives?.length || corrections.history?.length)),
+        id: row && (row.snapshotId || row.id), savedAtISO: at, time: Number.isFinite(time) ? time : null,
         changed: row && (row.updatedAtISO || row.savedAtISO) || at, pinned: pinned(row),
         visit: visit && typeof visit.visitId === 'string' ? 'visit:' + visit.visitId :
           'legacy:' + (clinicalDay(row) || 'unknown:' + (row && (row.snapshotId || row.id))),
@@ -47,6 +49,13 @@
     Object.keys(canonical).forEach(function (key) {
       var id = canonical[key].id;
       if (!approvedHeads || approvedHeads.has(id)) { retain(id, 'visit'); protectedIds.add(id); }
+    });
+    // Keep competing or reviewed copies even after a later technical revision
+    // of that visit. A deleted head still follows the vault's existing rules.
+    rows.forEach(function (row) {
+      if (row.hasCorrections && (!approvedHeads || approvedHeads.has(canonical[row.visit].id))) {
+        retain(row.id, 'visit'); protectedIds.add(row.id);
+      }
     });
     rows.forEach(function (row) { if (row.pinned) { retain(row.id, 'pinned'); protectedIds.add(row.id); } });
     var days = Object.create(null), months = Object.create(null);

@@ -114,7 +114,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zatwierdzaniu. Przy konflikcie zachowaj formularz do porównania. Pozostaw możliwość
     ponownego otwarcia i korekty aktualnej wizyty. Pierwszy zapis tego samego szkicu
     może powstać tylko raz. Potwierdzenie opóźnione po zmianie strony należy wyłącznie
-    do tej samej wizyty i sesji. Pełna historia korekt pozostaje osobnym zadaniem R-04.
+    do tej samej wizyty i sesji.
+    Gdy dwa urządzenia niezależnie poprawiły ten sam zapis, zachowaj obie treści
+    do oceny. Dotyczy to pełnej synchronizacji, przyrostów i odtwarzania dziennika.
+    W Gabinecie pokaż różnice i wymagaj potwierdzenia aktualnej treści formularza
+    przed rozstrzygnięciem. Po nim zachowaj porównane korekty w historii wizyty.
+    Pełna historia wszystkich kolejnych zmian pozostaje osobnym zadaniem R-04.
 19. **Aktualizacja aplikacji (2026-12-15).** Nowa wersja może pobierać się w tle. Aktywację
     z aplikacji odłóż do zamknięcia kart pacjentów i zakończenia pracy we wszystkich oknach.
     Dotyczy to również podglądu, Szybkiej ścieżki oraz trwającego zapisu lub odtwarzania.
@@ -169,6 +174,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     pasuje kilka obserwacji. Braku dnia nie uzupełniaj datą innej obserwacji.
     Osobne potwierdzenia pomiarów pozostają jak w pkt 12. Reguły zmiany punktów
     GH pozostają jak w pkt 1 i 2.
+27. **Równoległe poprawki i nowa wizyta (2026-12-16).** Właściciel zaakceptował
+    ochronę obu korekt i rozstrzyganie opisane w pkt 18. Przed przyjęciem nowego
+    szkicu sprawdź wersję profilu i tożsamość usuniętej wizyty. Powtórz kontrolę
+    przy zapisie i przerwij go, gdy właściwa kartoteka, wersja lub dostępność
+    identyfikatora nie są potwierdzone. Nie przypisuj szkicu do innego pacjenta
+    i nie przywracaj automatycznie zapisów z kosza.
 
 ## 3. Reguły do brania pod uwagę
 

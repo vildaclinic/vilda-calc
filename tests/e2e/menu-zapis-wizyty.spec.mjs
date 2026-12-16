@@ -1,5 +1,5 @@
 import { devices, expect, test } from '@playwright/test';
-import { loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { holdRealSaveReturn, prepareDocProUserFlow } from '../support/clear-current-state-fixture.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
@@ -297,3 +297,53 @@ test('zmiana pacjenta między wyświetleniem aktywnego przycisku i kliknięciem 
   expect(await rows()).toEqual(before);
   await expect(page).toHaveURL(/#\/terminarz$/);
 });
+
+for (const changed of [false, true]) {
+  test(changed
+    ? 'pierwszy zapis z menu odmawia po korekcie profilu na innej karcie'
+    : 'pierwszy zapis z menu po F5 korzysta z potwierdzonej wersji kartoteki', async ({ page }) => {
+    const { frame, ids, visitId, before } = await begin(page, 'new');
+    await frame.locator('#height').fill('161');
+    await frame.locator('#weight').fill('49');
+    await frame.locator('#weight').blur();
+    const status = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+    await expect(status).toHaveAttribute('data-save-state', 'dirty');
+    if (changed) {
+      // The vault is shared with the host. A profile correction does not
+      // advance the snapshot on which the unsaved visit is based.
+      await page.evaluate(async patientId => {
+        const vault = window.VildaVault;
+        const { profile } = await vault.getPatient(patientId);
+        const data = structuredClone(profile.data);
+        data.user.firstName = 'Adam';
+        await vault.savePatientProfile({ patientId, expectedRevisionId:profile.revisionId, data });
+      }, ids.a);
+    } else {
+      await expect.poll(() => frame.evaluate(() => window.VildaPersistence.readMainSession()?.user?.weight)).toBe(49);
+      await page.reload({ waitUntil:'load' });
+    }
+    const start = await shellFrame(page);
+    if (!changed) await readyForPatient(start);
+    const encounter = () => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+    await expect.poll(encounter).toMatchObject({ visitId, mode:'new', busy:false });
+    await expect(status).toHaveAttribute('data-save-state', 'dirty');
+    const save = page.locator('#saveDataBtnSidebar');
+    await save.click();
+    if (changed) {
+      await expect(status).toContainText('Błąd zapisu', {timeout: 15_000});
+      expect(await start.evaluate(async id => (await window.VildaVault.getPatient(id)).profile.data.user.firstName, ids.a)).toBe('Adam');
+    } else {
+      await expect.poll(encounter, {timeout: 15_000}).toMatchObject({ visitId, busy:false, snapshotId:expect.any(String) });
+    }
+    const after = await start.evaluate(async ids => ({
+      a: await window.VildaVault.getPatientVisits(ids.a),
+      b: await window.VildaVault.getPatientVisits(ids.b),
+    }), ids);
+    expect(after.b).toEqual(before.b);
+    expect(after.a.filter(row => row.visitId !== visitId)).toEqual(before.a);
+    if (changed) expect(after.a).toEqual(before.a);
+    else expect(after.a.filter(row => row.visitId === visitId)).toMatchObject([
+      { patientId:ids.a, rev:0, payload: {user:{firstName:'Antoni', height:161, weight:49}} },
+    ]);
+  });
+}
