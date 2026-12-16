@@ -215,6 +215,27 @@ describe('Chrome: the first document restores its selected patient without an em
     h.win.location.hash = '#/docpro'; h.win.location.href = 'https://fikcyjne.invalid/app.html#/docpro'; h.paint();
     expect(h.statuses[1].button.hidden).toBe(true);
   });
+  it.each(['cukrzyca', 'notatki', 'terminarz', 'lab', 'homa', 'steroidy', 'edu', 'ustawienia'])(
+    'shows only a temporary status while a tool loads at #/%s, even if its bridge never starts', route => {
+      const h = startupMenuEnvironment({ page: 'app.html', hash: '#/' + route });
+      h.state.boot = true; h.state.unlocked = true; h.paint();
+      expect(h.statuses[0].label.textContent).toBe('Wczytywanie…');
+      expect(h.statuses[0].button.getAttribute('aria-busy')).toBe('true');
+      h.doc.readyState = 'complete'; h.paint();
+      expect(h.statuses[0].button.getAttribute('data-save-state')).toBe('hidden');
+      expect(h.statuses[1].button.hidden).toBe(true);
+      expect(h.decision).not.toHaveBeenCalled();
+    });
+  it.each(['dirty', 'saved', 'error', 'saving'])('shows the actual tool status %s as soon as it arrives', value => {
+    const h = startupMenuEnvironment({ page: 'app.html', hash: '#/notatki' });
+    const child = mountFirstFrame(h);
+    child.win.location.pathname = '/notatki.html';
+    for (const key of ['VildaSession', 'VildaVault', 'VildaAuthUI', 'VildaSaveStatusIndicator']) child.win[key] = h.win[key];
+    Object.assign(h.state, { boot: true, unlocked: true, cached: value, ready: true });
+    h.paint();
+    expect(h.statuses[0].button.getAttribute('data-save-state')).toBe(value);
+    expect(h.decision).not.toHaveBeenCalled();
+  });
   function mountFirstFrame(h) {
     const doc = events({ readyState: 'loading', getElementById: () => null });
     const win = events({ document: doc, location: { pathname: '/index.html' } });
@@ -407,10 +428,13 @@ describe('Chrome: a stable pending palette grants no action authority', () => {
     const start = source.indexOf('function _e(){'), end = source.indexOf('function _(){', start);
     const close = vi.fn(), open = vi.fn();
     let presentation = { loading: true };
-    const toggle = new Function('Cm_navigationPresentation', 'te', 'it', 'O', source.slice(start, end) + ';return _e;')(
-      () => presentation, close, open, false);
+    let status = 'saved';
+    const anchor = { getAttribute: name => name === 'data-save-state' ? status : null };
+    const toggle = new Function('Cm_navigationPresentation', 'te', 'it', 'O', 'Ch_statusAnchor', source.slice(start, end) + ';return _e;')(
+      () => presentation, close, open, false, anchor);
     toggle(); expect(close).not.toHaveBeenCalled(); expect(open).not.toHaveBeenCalled();
-    presentation = null; toggle(); expect(open).toHaveBeenCalledOnce();
+    presentation = null; status = 'loading'; toggle(); expect(open).not.toHaveBeenCalled();
+    status = 'saved'; toggle(); expect(open).toHaveBeenCalledOnce();
   });
 
   it('intake readiness repaints the native state without reconciliation or clinical reads', async () => {

@@ -19,7 +19,7 @@ it('paints status and all patient actions from one native load snapshot, without
       ? [save, ...(selector.includes('[data-header-menu-save]') ? [shortcut] : [])] : [documents] },
     O: false, Ch_saveDocument: doc, Ch_saveContext: () => owner, Ch_bindSaveSource: () => {},
     Ch_saveSource: () => ({ ready: true, api: { getState: () => 'saved' } }),
-    Cm_navigationPresentation: read, Cm_bindClear: () => {}, Cm_clearCurrent: { pending: false },
+    Ch_startupView: null, Cm_navigationPresentation: read, Cm_bindClear: () => {}, Cm_clearCurrent: { pending: false },
     Cm_clearVisit: { pending: false }, Cm_clearBlocked: () => false, Cm_clearWait: null,
     Cm_clearContext: () => ({ ...owner, patientId: 'patient-a', closePatient: true }),
     Ch_attr: (button, name, value) => button.setAttribute(name, value),
