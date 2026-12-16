@@ -105,9 +105,11 @@ describe('P-CHIP-NAWIGACJA — techniczne znaczniki treści i gwiazdki sejfu', (
     _pinnedState: { pin: true, at: '2026-10-29T10:00:00.000Z', h: 'fictional-content-hash' },
     _visitCorrection: {version:1, ancestors:['a'.repeat(64)], alternatives:[], history:[]},
     _vildaVisitDraft: { base: '5'.repeat(32), copy: '6'.repeat(32) },
+    _vildaClcrSource: { iv: 'test-iv', data: 'test-ciphertext' },
     _contentAtISO: '2026-10-29T10:00:00.000Z' });
+  const metadataKeys = Object.keys(vaultMetadata());
 
-  it.each(['_pinned', '_pinnedState', '_contentAtISO', '_vildaVisitDraft', '_visitCorrection'])('%s nie zmienia odcisku danych i pozostaje nietknięte w sesji', field => {
+  it.each(metadataKeys)('%s nie zmienia odcisku danych i pozostaje nietknięte w sesji', field => {
     const original = { ...base(), ...vaultMetadata() };
     const env = environment(original);
     const changed = clone(original);
@@ -141,6 +143,20 @@ describe('P-CHIP-NAWIGACJA — techniczne znaczniki treści i gwiazdki sejfu', (
     expect(decision()).toMatchObject({ ready: true, state: 'saved' });
   });
 
+  it('Klirens zachowuje dowód pierwszego zapisu, ale zgłasza zmianę tylko po edycji pomiaru', () => {
+    const form = base(), proof = vaultMetadata()._vildaClcrSource;
+    const env = environment({ ...form, _vildaClcrSource: proof });
+    env.win.VildaDataImportExport.captureCurrentUserDataReadOnly = () => clone(form);
+    const decision = () => env.indicator.getCurrentDecision();
+    expect(decision()).toMatchObject({ ready: true, state: 'saved' });
+    expect(JSON.parse(env.indicator.getReferenceFingerprint()).core).not.toHaveProperty('_vildaClcrSource');
+    form.user.height++;
+    expect(decision()).toMatchObject({ ready: true, state: 'dirty' });
+    form.user.height--;
+    expect(decision()).toMatchObject({ ready: true, state: 'saved' });
+    expect(env.current()._vildaClcrSource).toEqual(proof);
+  });
+
   it('historyczna referencja porównuje treść bez technicznych znaczników sejfu', () => {
     const env = environment(base());
     env.storage.set('vilda-save-ref-v1', JSON.stringify({ fp: JSON.stringify({ core: { ...base(), ...vaultMetadata() } }), dirty: true }));
@@ -159,7 +175,7 @@ describe('P-CHIP-NAWIGACJA — techniczne znaczniki treści i gwiazdki sejfu', (
     expect(env.indicator.getState()).toBe('dirty');
   });
 
-  it.each(['_pinned', '_pinnedState', '_contentAtISO', '_vildaVisitDraft', '_visitCorrection'])('pole o nazwie %s wewnątrz danych nie jest pomijane', field => {
+  it.each(metadataKeys)('pole o nazwie %s wewnątrz danych nie jest pomijane', field => {
     const original = { ...base(), clinical: { [field]: 'Fikcyjna informacja A' } };
     const env = environment(original);
     env.replace({ ...base(), clinical: { [field]: 'Fikcyjna informacja B' } });

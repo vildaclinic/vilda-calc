@@ -351,6 +351,10 @@ for (const full of [true, false]) {
     // pomiary; wymagamy zachowania historii, bez dopisywania mu wyboru wizyty.
     let baseline = await expectSaved(page, page, { ...options, label: 'native-default' });
     let reference = baseline.reference;
+    expect(baseline.main._vildaClcrSource).toMatchObject({ iv: expect.any(String), data: expect.any(String) });
+    expect(JSON.parse(reference).core).not.toHaveProperty('_vildaClcrSource');
+    expect(await page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision()))
+      .toMatchObject({ ready: true, state: 'saved' });
     await page.goto('/index.html', { waitUntil: 'load' });
     await expectSaved(page, page, { ...options, reference, label: 'native-default-Start' });
     await reloadStart(page, false);
