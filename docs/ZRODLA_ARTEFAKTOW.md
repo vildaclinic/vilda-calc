@@ -5374,6 +5374,19 @@ Test `sync-cadence-source-delta.test.mjs` odtwarza również fragment nagłówka
 od `Ch_deliveryOwner` po treść statusu w `Ch_refreshSync`, niezależnie od numerów zasobów w innych
 częściach powłoki.
 
+### Ponowienie odczytu po zmianie wersji pełnej kopii
+
+Warstwa `tests/fixtures/sync-newer-snapshot-source-delta.json` opisuje zmiany
+`vilda_sync.js` od wydania `b4f2a307`. Odtwarzanie w obu kierunkach z kontrolą
+SHA-256 sprawdza `sync-newer-snapshot-source-delta.test.mjs`, jak w sekcji powyżej.
+
+Przed scaleniem `Bpw_pull` ma jedno wspólne ponowienie odczytu. Jeśli zmienił się ETag
+w odpowiedzi na `/status` albo `/blob`, `LegacyPullChanged` wymaga świeżego potwierdzenia
+wyższej rewizji tego samego slotu, zgodnego ETagu i dla pobranych bajtów zgodnego SHA-256.
+Czytnik odrzuca tę odpowiedź i powtarza pobranie z kontrolą sesji i slotu. Testy obejmują
+też przerwanie po zmianie konta, sprzecznej odpowiedzi i drugiej zmianie wersji.
+Archiwum i migracja zachowują dotychczasowe warunki odczytu.
+
 ### Pierwszy import dziennika i podgląd kopii chronionej kartoteki
 
 Źródłem rodziny `de2941385723` jest `vildaclinic/vilda-source` w rewizji
