@@ -64,6 +64,12 @@ async function cieplaPowloka(page, zBanerem = false) {
   await rozwinKalkulatory(page);
   await page.locator('.sidebar-nav a[href="homa-ir.html"]').click();
   const homa = await ramka(page, 'HOMA-IR');
+  if (zBanerem) {
+    // Po przeniesieniu wieku i płci HOMA wymaga jeszcze etapu dojrzewania.
+    await expect(homa.locator('#age')).toHaveValue('12');
+    await expect(homa.locator('#sex')).toHaveValue('boy');
+    await homa.locator('#stage').selectOption('pub');
+  }
   const wynik = await wypelnijHoma(homa);
   await page.locator('.sidebar-nav a[href="index.html"]').click();
   await expect(page).toHaveURL(/\/app\.html#\/start$/);
@@ -112,14 +118,35 @@ const sposoby = [
 async function otworzNowaKarte(context, link, sposob) {
   // Zmieniamy tylko standardowy atrybut istniejącego odnośnika.
   // Obsługa kliknięcia i otwarcie karty pozostają produkcyjne/natywne.
-  if (sposob.blank) {
-    await link.evaluate((a) => { a.target = '_blank'; });
-    await expect(link).toHaveAttribute('target', '_blank');
-  }
   const href = await link.evaluate((a) => a.href);
-  const nowaKarta = context.waitForEvent('page', { timeout: 10_000 }).catch(() => null);
-  await link.click(sposob.opcje);
-  return { popup: await nowaKarta, href };
+  let obserwator;
+  try {
+    if (sposob.blank) {
+      // Po powrocie na Start obliczenia mogą ponownie wyrenderować baner.
+      // Wariant _blank dotyczy tylko tego samego adresu w tym samym banerze.
+      obserwator = await link.evaluateHandle((a) => {
+        a.target = '_blank';
+        const baner = a.closest('#coleObesityKidsBanner');
+        if (!baner) return null;
+        const adres = a.href;
+        const zmiany = new MutationObserver(() => {
+          const aktualny = baner.querySelector('a');
+          if (aktualny?.href === adres) aktualny.target = '_blank';
+        });
+        zmiany.observe(baner, { childList: true, subtree: true });
+        return zmiany;
+      });
+      await expect(link).toHaveAttribute('target', '_blank');
+    }
+    const nowaKarta = context.waitForEvent('page', { timeout: 10_000 }).catch(() => null);
+    await link.click(sposob.opcje);
+    return { popup: await nowaKarta, href };
+  } finally {
+    if (obserwator) {
+      await obserwator.evaluate(zmiany => zmiany?.disconnect());
+      await obserwator.dispose();
+    }
+  }
 }
 
 async function sprawdzNowaKarte(popup, href, kliniczne = false) {
@@ -161,6 +188,9 @@ for (const sposob of sposoby) {
     await expect.soft(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
     await expect.soft(start.locator('#firstName')).toHaveValue('Odnosnik');
     await sprawdzHoma(homa, wynik);
+    await expect(homa.locator('#age')).toHaveValue('12');
+    await expect(homa.locator('#sex')).toHaveValue('boy');
+    await expect(homa.locator('#stage')).toHaveValue('pub');
     await sprawdzNowaKarte(popup, href, true);
   });
 
