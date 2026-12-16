@@ -3201,8 +3201,11 @@ function newMeasurementUid(prefix="m-") {
 }
 function validMeasurementDay(day) {
   if(typeof day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day))return false;
+  // Validate the calendar components already supplied by the visit, without
+  // converting a timestamp into a day in the computer's time zone.
+  const [year,month,number]=day.split("-").map(Number);
   const date=new Date(day+"T00:00:00Z");
-  return Number.isFinite(date.getTime())&&date.toISOString().slice(0,10)===day;
+  return date.getUTCFullYear()===year&&date.getUTCMonth()+1===month&&date.getUTCDate()===number;
 }
 // A correction in the chart refreshes the baseline but leaves the open
 // growth tables alone, including any unsaved height/weight edits. Their

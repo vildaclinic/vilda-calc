@@ -91,7 +91,7 @@ function currentPoint(api, source) {
 }
 
 describe('New measurement archives the previous current point in the basic session view', () => {
-  it.each([undefined, '2026-02-28', '2026-02-31'])('archives one UID in both views and keeps only the recorded measurement day (%s)', day => {
+  it.each([undefined, '2026-02-28', '2024-02-29', '2026-02-29', '2026-02-31'])('archives one UID in both views and keeps only the recorded measurement day (%s)', day => {
     const source = record();
     source.user.measuredAtISO = day;
     source.visit = { clinicalDateISO: '2026-03-05' };
@@ -102,7 +102,7 @@ describe('New measurement archives the previous current point in the basic sessi
     h.api._ensureCurrentMeasurementInHistory(loaded);
     const item = clone(loaded.advanced.data.measurements.at(-1));
     expect(item.uid).toMatch(/^m-.+/);
-    expect(item.dateISO).toBe(day === '2026-02-28' ? day : undefined);
+    expect(item.dateISO).toBe(['2026-02-28', '2024-02-29'].includes(day) ? day : undefined);
     expect(loaded.growthBasic.data.measurements).toEqual([OLD, item]);
     h.api._ensureCurrentMeasurementInHistory(loaded);
     expect(loaded.advanced.data.measurements).toEqual([OLD, item]);
