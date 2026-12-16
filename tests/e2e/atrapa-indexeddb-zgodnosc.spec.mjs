@@ -4,11 +4,12 @@
 // Test 1 — scenariusze p1–p34 (tests/support/atrapa-indexeddb-scenariusze.mjs) dają w Chromium literał SLAD_CHROMIUM,
 // który atrapa odtwarza w samoteście (tests/unit/atrapa-indexeddb.test.mjs, A1).
 // Test 2 — scenariusz magazynu kolejki i kwarantanny (tests/support/scenariusz-magazynu.mjs) na sejfie z dysku
-// (vilda_crypto.js, vilda_retention.js, vilda_vault.js) z bramką dziennika zdarzeń otwartą tylko na tej stronie daje
+// (kryptografia, retencja, moduły rekordu i sejf) z bramką dziennika zdarzeń otwartą tylko na tej stronie daje
 // w Chromium literał SLAD_MAGAZYNU nagrany na atrapie (tests/unit/sync-dziennik-magazyn.test.mjs). Drugie okno tej samej
 // strony (window.open) trzyma połączenie z bazą kolejki podczas kasowania.
 // Przy różnicy komunikat asercji i załącznik testu podają wersję przeglądarki i różniące się klucze z wartościami
 // (Chromium i literał). Dane fikcyjne.
+import { VAULT_RECORD_MODULES } from '../support/vault-record-modules.mjs';
 import { expect, test } from '@playwright/test';
 import { readFileSync } from 'node:fs';
 import path from 'node:path';
@@ -18,7 +19,7 @@ import { SLAD_MAGAZYNU, scenariuszMagazynu } from '../support/scenariusz-magazyn
 
 const ROOT = fileURLToPath(new URL('../..', import.meta.url));
 const ADRES = 'https://atrapa-idb.invalid/';
-const SKRYPTY = ['vilda_crypto.js', 'vilda_retention.js', 'vilda_vault.js'];
+const SKRYPTY = ['vilda_crypto.js', 'vilda_retention.js', ...VAULT_RECORD_MODULES];
 const TYTUL = 'Fikcyjna strona magazynu';
 
 function rozne(w, literal) {
