@@ -377,6 +377,7 @@ export async function openShellCalculator(page, { width = 1440, select = true } 
   await enterGuest(start);
   // Align the account in the shell and Start before the real patient picker runs.
   for (const scope of [page, start]) await installMemoryVault(scope, { select: false });
+  let visit;
   if (select) {
     await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
     await start.waitForFunction(() => window.VildaSaveStatusIndicator.getCurrentDecision().ready);
@@ -388,13 +389,26 @@ export async function openShellCalculator(page, { width = 1440, select = true } 
     await start.waitForFunction(id => sessionStorage.getItem('vildaCurrentPatientId') === id &&
       !window.VildaDobAge.restorePending() && !window.__vildaPersistRestoring &&
       !window.VildaDataImportExport.hasUnconfirmedMainSessionWrite(), PATIENT_ID);
-    expect(await start.evaluate(() => window.VildaPersistence.readMainSession()?.visit?.patientId)).toBe(PATIENT_ID);
+    visit = await start.evaluate(() => window.VildaPersistence.readMainSession()?.visit);
+    expect(visit).toMatchObject({ patientId: PATIENT_ID, visitId: expect.any(String) });
   }
   await page.evaluate(() => { window.location.hash = '#/klirens'; });
   const calculator = await shellFrame(page, 'Kalkulator klirensu');
   await enterGuest(calculator, { calculator: true });
   await installMemoryVault(calculator, { select: false });
   if (select) {
+    // The calculator booted as a guest. After installing its account, replay
+    // Start's draft just like a reactivated shell pane, before entering data.
+    // The patient ID alone cannot authorize a write to this specific visit.
+    await calculator.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+    expect(await calculator.evaluate(() => window.vildaSession.restore())).toBe(true);
+    await calculator.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending() &&
+      !window.__vildaPersistRestoring && !window.VildaDobAge.restorePending() && window.clcrIsResetting !== true);
+    expect(await calculator.evaluate(() => ({
+      active: window.VildaDataImportExport.captureCurrentUserDataReadOnly()?.visit,
+      saved: window.VildaPersistence.readMainSession()?.visit,
+      unconfirmed: window.VildaDataImportExport.hasUnconfirmedMainSessionWrite(),
+    }))).toEqual({ active: visit, saved: visit, unconfirmed: false });
     await expect.poll(() => calculator.evaluate(() => window.ClcrVisitSave.resolveCurrentPatientId())).toBe(PATIENT_ID);
   }
   return { calculator, start };
