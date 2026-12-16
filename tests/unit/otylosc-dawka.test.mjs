@@ -53,8 +53,8 @@ describe('podpowiedziDawek — przyciski pod polem „Dawka” z tabeli ChPL', (
   });
 
   it('Saxenda: dawka z „/ dobę” bez dopisku; Mounjaro: wiersze bez jednej dawki — zdaniem, nie przyciskiem', () => {
-    expect(D.podpowiedziDawek([{ label: 'Tydz. 5+', dose: '3,0 mg / dobę', note: 'dawka podtrzymująca (docelowa)' }], '1×/dobę'))
-      .toEqual({ dawki: [{ wartosc: '3,0 mg / dobę', etykieta: 'Tydz. 5+', uwaga: 'dawka podtrzymująca (docelowa)' }], uwagi: [] });
+    expect(D.podpowiedziDawek([{ label: 'Tydz. 5+', dose: '3,0 mg / dobę', note: 'dawka podtrzymująca' }], '1×/dobę'))
+      .toEqual({ dawki: [{ wartosc: '3,0 mg / dobę', etykieta: 'Tydz. 5+', uwaga: 'dawka podtrzymująca' }], uwagi: [] });
     const m = D.podpowiedziDawek(MOUNJARO, '1×/tydz.');
     expect(m.dawki.map((x) => x.wartosc)).toEqual(['2,5 mg / tydz.', '5 mg / tydz.']);
     expect(m.uwagi).toEqual([

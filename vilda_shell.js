@@ -804,17 +804,25 @@ function Sp_restoreReload(route,entry){
   view.target={entry:entry,frame:entry.frame,generation:entry.navigationGeneration+2,
     retired:entry.frame.contentDocument,reloading:true,doc:null,account:null};
 }
+function Sp_retire(){
+  // refreshMenuActions redraws the status and age only. Retiring a borrowed
+  // name must also repaint both menus and their accessible labels.
+  const refreshName=!!Sp_view?.returnLabel;
+  Sp_view=null;
+  if(refreshName)Promise.resolve().then(function(){a.VildaChrome?.refreshPatientChip?.()});
+  return null;
+}
 function Sp_current(){
   var view=Sp_view;if(!view)return null;
   try{
     var target=view.target;
     if(!Sp_sourceCurrent(view)||!target||l[c]!==target.entry||target.entry.frame!==target.frame||target.frame.isConnected===false||target.entry.stale||
-      target.entry.navigationGeneration>target.generation||target.doc&&target.frame.contentDocument!==target.doc){Sp_view=null;return null}
+      target.entry.navigationGeneration>target.generation||target.doc&&target.frame.contentDocument!==target.doc)return Sp_retire();
     if(target.reloading){
       var generation=target.entry.navigationGeneration;
       if(generation===target.generation-2&&target.frame.contentDocument===target.retired||
         generation===target.generation-1&&!target.entry.loaded)return view;
-      if(generation!==target.generation||!target.entry.loaded||target.frame.contentDocument===target.retired){Sp_view=null;return null}
+      if(generation!==target.generation||!target.entry.loaded||target.frame.contentDocument===target.retired)return Sp_retire();
       target.reloading=false;target.doc=target.frame.contentDocument;
     }
     var targetWin=target.frame.contentWindow,targetVault=targetWin&&targetWin.VildaVault;
@@ -825,18 +833,18 @@ function Sp_current(){
       targetSession&&typeof targetSession.isGuestMode==="function"&&targetSession.isGuestMode();
     if(Gp5_obcy(targetWin)||targetGuest||targetUser&&targetUser.userId&&
       (targetUser.userId!==view.host.userId||!targetBootPending&&(Sp_sessionUnavailable(targetWin)||!targetVault.isUnlocked()))||
-      target.account&&!Sp_sameAccount(targetWin,target.account)){Sp_view=null;return null}
+      target.account&&!Sp_sameAccount(targetWin,target.account))return Sp_retire();
     // Bootstrap may establish/replace its key before AuthUI publishes ready.
     // Bind only that settled key; foreign accounts/guest mode reject above even
     // during bootstrap. After binding, replacement or lock always invalidates.
     if(!target.account&&!targetBootPending)target.account=Sp_account(targetWin);
     if(!target.doc&&target.entry.loaded)target.doc=target.frame.contentDocument;
-  }catch{Sp_view=null}
+  }catch{return Sp_retire()}
   return Sp_view;
 }
 
 function Sp_invalidate(){
-  Sp_boundary+=1;Sp_view=null;
+  Sp_boundary+=1;Sp_retire();
   // Complete the current native operation first; this is a paint batch, not a
   // timeout that delays Dirty, Clear, account or explicit-load boundaries.
   Promise.resolve().then(function(){if(a.VildaChrome&&typeof a.VildaChrome.refreshMenuActions==="function")a.VildaChrome.refreshMenuActions()});
@@ -903,6 +911,9 @@ function Sp_bind(entry){
     else if(a.VildaChrome&&typeof a.VildaChrome.refreshMenuActions==="function")a.VildaChrome.refreshMenuActions();
   });
   listen(doc,"vilda:patient-loaded",function(event){Sp_patientLoaded(doc,event)});
+  ["vilda:patient-profile-changed","vilda:sync-merged"].forEach(function(type){
+    listen(doc,type,function(){if(Sp_view?.returnLabel)Sp_invalidate()});
+  });
   listen(entry.frame.contentWindow,"vilda:user-state-cleared",Sp_invalidate);
   ["input","change"].forEach(function(type){listen(doc,type,function(event){if(event.isTrusted)Sp_invalidate()},true)});
   listen(doc,"vilda:puberty-assessment-changed",function(event){if(event.detail&&event.detail.reason==="edit")Sp_invalidate()});
@@ -968,7 +979,11 @@ function Sp_begin(route){
     }
   }catch{}
   Sp_navigation+=1;Sp_view=next||(!settled&&previous)||null;
-  if(Sp_view){Sp_view.navigation=Sp_navigation;Sp_view.route=route}
+  if(Sp_view){
+    Sp_view.navigation=Sp_navigation;Sp_view.route=route;
+    // A rapid second navigation may inherit a status, never a patient's label.
+    Sp_view.returnLabel=next&&c==="docpro"&&route==="start"?Sm_captureReturnLabel(next):null;
+  }
 }
 function Sp_target(entry){
   if(!Sp_view||Sp_view.route!==c)return;
@@ -1060,7 +1075,63 @@ function Sm_captureVisitWriter(win){
    capability in this tab, independently of the short-lived paint handoff.
    A patient ID, launch tile or hidden form cannot create a save request. */
 var Sm_visit=null,Sm_saving=null;
+// During the ordinary DocPro → Start restore the card intentionally withholds
+// its header. Borrow only display fields for this one return. Never keep the
+// header's callbacks or use the label to decide whether an action is allowed.
+function Sm_captureReturnLabel(view){
+  try{
+    const v=Sm_visit,id=view.patient;
+    if(!id||!v||v.source.doc!==view.source.doc||!Sm_visitOwnerCurrent(v.ticket,v))return null;
+    const header=Sn_headerPatient(),state=v.encounter.state(id);
+    if(header?.patientId!==id||header.busy||header.visitId!==v.ticket.visitId||
+      state.visitId!==header.visitId||state.busy||state.visitConflict)return null;
+    const {firstName,lastName,displayName,dobISO,ageLabel,ageShort,mode,visitId,date,draft,parked}=header;
+    return {snapshotId:state.snapshotId,revision:state.revision,patient:Object.freeze({
+      patientId:id,firstName,lastName,displayName,dobISO,ageLabel,ageShort,mode,visitId,date,draft,parked})};
+  }catch{return null}
+}
+// A failed launch can outlive every loading flag. It ends only when the
+// shell actually uncovers Start. A failing getter cannot attest readiness.
+function Sm_startPhase(){
+  if(c!=="start")return null;
+  if(l.start?.homeLaunchFailed)return "failed";
+  if(Sm_visit?.source.route!=="docpro")return null;
+  try{
+    const home=Gp_w(c);
+    return !home||home.__vildaPersistRestoring||home.VildaDataImportExport?.isMainSessionRestorePending?.()||
+      home.document.querySelector("[data-vhome-screen]")?.dataset.vhomeScreen==="loading"?"restoring":null;
+  }catch{return "failed"}
+}
+function Sm_startUnavailable(){return Sm_startPhase()==="failed"}
+function Sm_returnLabel(view,phase){
+  const label=view.returnLabel,v=Sm_visit;
+  if(!label)return null;
+  try{
+    const patient=label.patient;
+    if(c==="start"&&v&&v.source.doc===view.source.doc&&v.ticket.visitId===patient.visitId&&
+      Sm_visitOwnerCurrent(v.ticket,v)&&v.home.VildaPanelPacjent.wlasciciel()===patient.patientId&&
+      v.home.VildaDataImportExport?.getPatientLoadPresentation?.()?.state!=="loading"){
+      const state=v.encounter.state(patient.patientId);
+      if(!state.busy&&!state.visitConflict&&state.visitId===patient.visitId&&state.mode===patient.mode&&
+        state.date===v.ticket.date&&state.snapshotId===label.snapshotId&&state.revision===label.revision){
+        if(phase==="restoring"){
+          label.pending=true;
+          return patient;
+        }
+        // The frame may be revealed just before the restore starts.
+        if(label.pending||Sm_onTiles(v.home))view.returnLabel=null;
+        return null;
+      }
+    }
+  }catch{}
+  // No label, status or active palette from the departed visit may cross a
+  // change of owner, even when the new indicator is not ready yet.
+  Sp_invalidate();
+  return null;
+}
 function Sm_presentation(){
+  const phase=Sm_startPhase();
+  if(phase==="failed")return Sp_retire();
   const result=Sp_presentation();
   if(Sm_saving&&Sm_receiptCurrent(Sm_saving.ticket))return {state:"saving",title:"Zapisywanie…"};
   // Klirens has its own form and may still compare it with the older
@@ -1077,6 +1148,13 @@ function Sm_presentation(){
   // Keep the last confirmed paint while the destination boots. The click
   // path always tests the actual document, even during this handoff.
   const view=Sp_view;
+  const returning=result&&view&&Sm_returnLabel(view,phase);
+  if(view!==Sp_view)return null;
+  if(returning){
+    result.returnPatient=returning;
+    // The indicator can be ready one frame before the Start screen.
+    result.save=view.save;
+  }
   if(result&&view&&Sm_visit&&Sm_visit.ticket.patientId===view.patient&&
       (!l[c]?.loaded||Gp_w(c)?.VildaAuthUI?.isBootReady?.()===false)){
     result.save=view.save;
@@ -1168,7 +1246,7 @@ function Sm_receiptCurrent(ticket){
 function Sm_visitCurrent(ticket){
   try{
     const active=Gp_w(c);
-    return !!(Sm_onTool()&&Sm_visitOwnerCurrent(ticket,Sm_visit)&&!Gp5_obcy(active)&&
+    return !!(!Sm_startUnavailable()&&Sm_onTool()&&Sm_visitOwnerCurrent(ticket,Sm_visit)&&!Gp5_obcy(active)&&
       l[c]?.loaded&&Sw_source(active)&&Sn_patientSourceAccount(active,c,Sm_visit.host)()&&
       (!Sm_saving||Sm_saving.ticket===ticket&&Sw_current(Sm_saving.pane,active)&&Sm_saving.accountCurrent()));
   }catch{return false}
@@ -1374,6 +1452,21 @@ function st(){
   R.forEach(function(id){
     if(id==="patientDocumentsBtnSidebar")return;
     var button=o.getElementById(id);if(!button)return;
+    if(id==="saveDataBtnSidebar"){
+      // A click before restoration cannot authorize a later write. Tell the
+      // user to retry; the next click must pass the normal live owner checks.
+      const phase=Sm_startPhase();
+      if(phase!=="restoring")button.removeAttribute("aria-busy");
+      if(phase){
+        const message=phase==="failed"
+          ?"Nie można potwierdzić wizyty. Po otwarciu ekranu Start sprawdź pacjenta i ponownie kliknij „Zapisz zmiany”."
+          :"Trwa wczytywanie wizyty. Po wczytaniu kliknij „Zapisz zmiany” ponownie.";
+        button.setAttribute("aria-disabled","true");button.removeAttribute("disabled");
+        if(phase==="restoring")button.setAttribute("aria-busy","true");
+        button.setAttribute("data-tip",message);button.setAttribute("title",message);
+        return;
+      }
+    }
     if(id==="saveDataBtnSidebar"&&Sm_onTool()&&(Sm_saving||Sm_availableVisit())){
       if(Sm_saving)button.setAttribute("aria-disabled","true");
       else button.removeAttribute("aria-disabled");
@@ -1734,12 +1827,15 @@ function Sn_retryHome(target){
   B(target.route);
 }
 function Sn_failHome(target,pane,doc){
-  if(target.failedDocument===doc&&target.cover===pane)return;
+  if(pane.homeLaunchFailed&&target.failedDocument===doc&&target.cover===pane)return;
   Sn_coverHome(target,pane,doc);
   target.failedDocument=doc;
+  pane.homeLaunchFailed=true;
+  Sp_invalidate();
   Lt(target.route,function(){Sn_retryHome(target)});
   var message=N()?.querySelector(".app-shell-error__msg");
   if(message)message.textContent="Nie udało się przygotować ekranu Start.";
+  st();a.VildaChrome?.refreshPatientChip?.();
 }
 function Sn_revealHome(target){
   var pane=target.cover;
@@ -1748,6 +1844,14 @@ function Sn_revealHome(target){
   target.coverListeners?.abort();
   pane.frame.inert=false;
   if(l[c]===pane&&pane.loaded)X();
+  if(pane.homeLaunchFailed){
+    pane.homeLaunchFailed=false;
+    // showStart can still fail synchronously. Re-evaluate the live visit
+    // after that attempt, without replaying any action from the error screen.
+    Promise.resolve().then(function(){
+      if(l[c]===pane&&pane.loaded&&!pane.homeLaunchFailed){st();a.VildaChrome?.refreshPatientChip?.()}
+    });
+  }
 }
 function Sn_clearTarget(){
   var previous=Sn_target;
@@ -2089,6 +2193,7 @@ function Sn_captureReturn(browse){
 // presents Start's open card on every route of the same patient and account.
 function Sn_headerPatient(){
   try{
+    if(Sm_startUnavailable())return null;
     const entry=l.start,home=entry?.loaded&&!entry.stale?entry.frame?.contentWindow:null;
     if(!home||Gp5_obcy(home))return null;
     const host=Sp_account(a),owner=Sp_account(home);
@@ -2366,4 +2471,4 @@ function Ut(){
     b=null;Sn_homeReturn=null;Sn_forgetDirectory();
   }
   return b||null;
-}a.VildaShell={getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);
+}a.VildaShell={getPatientContextToken:Sc_token,afterRapidClear:Ss_afterRapidClear,captureVisitReturn:Sn_captureVisitReturn,captureCardReturn:Sn_captureCardReturn,getLabClearState:Sm_labClearState,canReplaceLabOwner:Sm_canReplaceLabOwner,captureLabReturn:Sm_captureLabReturn,getHeaderPatient:Sn_headerPatient,captureHomeVisitWriter:Sm_captureVisitWriter,parkMenuVisit:Sm_parkMenuVisit,getMenuVisitState:Sm_menuVisitState,isMenuReceiptCurrent:Sm_receiptCurrent,isMenuSaveCurrent:function(ticket){return Sm_saving?.ticket===ticket&&Sm_visitCurrent(ticket)},isMenuSaving:Sm_isMenuSaving,canSaveMenuVisit:function(){return !!Sm_availableVisit()},captureDocumentationBinding:Sm_captureDocumentationBinding,captureActiveHomeDocumentationBinding:Sm_captureActiveHomeDocumentationBinding,getSidebarPresentation:Sm_presentation,isStartUnavailable:Sm_startUnavailable,canClearLockedSessionIdentity:Sw_identityCleanup,captureSessionWriter:Sw_capture,isSessionWriterCurrent:Sw_current,captureSessionWriterMessage:Sw_message,isSessionWriterMessageCurrent:Sw_messageCurrent,navigate:P,openStart:Sn_openStart,getCurrentRoute:function(){return c},returnFromSearchCalendar:Sn_returnFromSearchCalendar,reloadForAppUpdate:Su_reloadForAppUpdate,isAppUpdateReloadPending:Su_isAppUpdateReloadPending,isPatientDocumentsSourceCurrent:Dpd_isSourceCurrent,protokolPanelu:1,removeUserWaiting:Bkr_czekanieUsuwania,cancelPendingPaneFocus:Sn_cancelPaneFocus,show:w,reload:B,routes:d,claimHomeDirectory:Sn_claimHomeDirectory,hasHomePatientNavigation:Sn_hasHomeNavigation,hasOpenStartForm:Sn_startFormOpen,openHomePatient:function(id,options){return Sn_homePatient("card",id,options)},openPatientsInStart:xt,openPatientCardInStart:Ht,keyForHref:O,returnFromPatientCard:Ft,deferPatientCardReturn:Sn_deferPatientCardReturn,peekPatientReturnRoute:Ut,ensureAuthHistory:Sn_ensureAuthHistory,releaseAuthHistory:Sn_releaseAuthHistory,isAuthHistoryCurrent:Sn_isAuthHistoryCurrent}})(window);

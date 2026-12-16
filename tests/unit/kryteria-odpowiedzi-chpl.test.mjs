@@ -182,6 +182,54 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
     expect(K.zdaniaLeku('nieistniejacy-lek')).toEqual([]);
   });
 
+  // Z10 i Z17 (2026-12-16, ChPL Mysimby z EMA, pkt 4.1 i 4.2): zdanie dla lekarza ma regułę po 16 tygodniach i regułę
+  // po roku, a zdanie dla pacjenta („Zalecenia dla pacjenta” w DocPro) stoi w tym samym module, w polu zdaniePacjenta.
+  // Reguła po roku w brzmieniu „nie utrzymano utraty” — decyzja właściciela 2026-12-16 (PR #1321, wariant b): zdanie
+  // polskiego pkt 4.2 o corocznej ocenie, Aneks II, ulotka pkt 1 i ChPL EN („not maintained”).
+  it('Mysimba: reguła po 16 tygodniach i po roku w zdaniu dla lekarza, zdanie dla pacjenta z tego samego modułu', () => {
+    const g = K.getCriterion('Mysimba', '', 40).group;
+    expect(g.zdanie).toContain('16 tyg.');
+    expect(g.zdanie).toContain('po upływie roku leczenie należy przerwać, jeśli nie utrzymano utraty co najmniej 5% początkowej masy ciała');
+    expect(g.rule).toContain('jeśli nie utrzymano utraty co najmniej 5% początkowej masy ciała');
+    expect(`${g.rule} ${g.zdanie}`, 'brzmienie przed decyzją właściciela nie wraca').not.toContain('nie nastąpiła utrata');
+    expect(g.rule).toContain('po upływie roku leczenie należy przerwać');
+    expect(g.rule.endsWith('.'), 'Karta dopisuje kropkę sama').toBe(false);
+    expect(g.rule, 'kropka z wielką literą w środku ucięłaby linię „Przeglądu” Karty').not.toMatch(/\.\s+\p{Lu}/u);
+    // Progi i terminy bez zmian (Z17: zmienia się tylko tekst).
+    expect([g.windowWeeks, g.windowAnchor, g.metric, g.thresholdPct, g.hardStop]).toEqual([16, 'start', 'massPct', 5, true]);
+    expect(K.zdaniaPacjentaLeku('Mysimba')).toEqual([
+      'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.',
+    ]);
+    for (const lek of ['Wegovy', 'Saxenda', 'Mounjaro', 'nieistniejacy-lek']) expect(K.zdaniaPacjentaLeku(lek), lek).toEqual([]);
+  });
+
+  // Z10, Mysimba poniżej 18 lat (decyzja właściciela 2026-12-16, PR #1321): ChPL nie podaje kryterium
+  // poniżej 18 lat (pkt 4.2: nie należy stosować), więc po potwierdzeniu stosowania poza ChPL pacjent dostaje termin
+  // oceny bez progu 5% masy ciała. Wiek nieznany — jak u dorosłego.
+  it('Mysimba: zdanie dla pacjenta zależy od wieku — poniżej 18 lat bez progu, wiek nieznany jak u dorosłego', () => {
+    const DOROSLY = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.';
+    const PONIZEJ_18 = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.';
+    for (const wiek of [18, 40, 90]) expect(K.zdaniaPacjentaLeku('Mysimba', wiek), `wiek ${wiek}`).toEqual([DOROSLY]);
+    for (const wiek of [0, 8, 15, 17, 17.99]) expect(K.zdaniaPacjentaLeku('Mysimba', wiek), `wiek ${wiek}`).toEqual([PONIZEJ_18]);
+    for (const wiek of [undefined, null, NaN, Infinity, '15']) {
+      expect(K.zdaniaPacjentaLeku('Mysimba', wiek), `wiek ${String(wiek)}`).toEqual([DOROSLY]);
+    }
+    // Zdanie bez progu to pierwsze zdanie zdania dla dorosłych — termin oceny ten sam.
+    expect(DOROSLY.startsWith(`${PONIZEJ_18} `)).toBe(true);
+    expect(PONIZEJ_18).not.toMatch(/5\s*%|odstawi/);
+    // Inne leki: zdań dla pacjenta nie mają w żadnym wieku.
+    for (const lek of ['Wegovy', 'Saxenda', 'Mounjaro']) {
+      for (const wiek of [8, 15, 40, null]) expect(K.zdaniaPacjentaLeku(lek, wiek), `${lek} ${wiek}`).toEqual([]);
+    }
+  });
+
+  // Z17: polska ChPL Saxendy dla młodzieży ma błędne tłumaczenie „BMI z jednym odchyleniem standardowym”;
+  // ChPL EN („BMI z score”) i polska ChPL dla dzieci 6–11 lat mówią „Z-score BMI”.
+  it('Saxenda 12–17 lat: „BMI lub Z-score BMI”, jak u dzieci 6–11 lat', () => {
+    expect(K.zdanieGrupy('Saxenda', 14)).toContain('zmniejszenia BMI lub Z-score BMI o co najmniej 4%');
+    expect(K.zdanieGrupy('Saxenda', 14)).not.toContain('odchylenie standardowe');
+  });
+
   // Strażnik: warstwa UI nie może trzymać własnej kopii zdania ani własnej reguły.
   it('obesity_therapy.js nie zawiera żadnego zdania o ocenie odpowiedzi', () => {
     const ui = fs.readFileSync(path.join(korzen, 'obesity_therapy.js'), 'utf8')
@@ -191,13 +239,37 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
     for (const lek of K.CRITERIA) {
       for (const g of lek.groups) {
         expect(ui, `kopia zdania ${g.id} w warstwie UI`).not.toContain(g.zdanie);
+        if (g.zdaniePacjenta) expect(ui, `kopia zdania dla pacjenta ${g.id} w warstwie UI`).not.toContain(g.zdaniePacjenta);
       }
     }
+
+    // Także pojedyncze zdania z modułu: kopia części zdania (np. drugie zdanie Z10 w „Informacjach dodatkowych”).
+    const skladowe = (t) => String(t || '').split(/(?<=\.)\s+(?=\p{Lu})/u).filter((z) => z.length > 20);
+    let zdan = 0;
+    for (const lek of K.CRITERIA) {
+      for (const g of lek.groups) {
+        for (const z of [...skladowe(g.zdanie), ...skladowe(g.zdaniePacjenta)]) {
+          zdan += 1;
+          expect(ui, `kopia fragmentu ${g.id} w warstwie UI: ${z}`).not.toContain(z);
+        }
+      }
+      // Zdanie leku dla wieku poza grupami (Mysimba poniżej 18 lat) — też tylko w module.
+      if (lek.zdaniePacjentaBezKryterium) {
+        expect(ui, `kopia zdania ${lek.drugKey} poza grupami w warstwie UI`).not.toContain(lek.zdaniePacjentaBezKryterium);
+      }
+    }
+    // Samokontrola podziału: bez podziału zdan byłoby równe liczbie niepustych pól, a strażnik fragmentów nie sprawdzałby
+    // niczego ponad pętlę wyżej.
+    const pola = K.CRITERIA.flatMap((l) => l.groups).flatMap((g) => [g.zdanie, g.zdaniePacjenta]).filter(Boolean).length;
+    expect(zdan, 'podział na zdania działa: strażnik sprawdza fragmenty, nie tylko całe pola').toBeGreaterThan(pola);
+    expect(skladowe(K.zdaniaPacjentaLeku('Mysimba')[0]), 'zdanie Z10 dzieli się na dwa zdania').toHaveLength(2);
 
     // Próbki składane z kawałków, żeby ten plik nie wywracał własnego strażnika.
     const proba = (a, b) => a + b;
     for (const fraza of [proba('Zakończyć leczenie', ', jeśli'), proba('Rozważyć przerwanie', ' leczenia'),
-      proba('Ocena odpowiedzi po 6', ' miesiącach'), proba('Po 1 roku leczenia', ': odstawić')]) {
+      proba('Ocena odpowiedzi po 6', ' miesiącach'), proba('Po 1 roku leczenia', ': odstawić'),
+      // Z2 i Z10 (2026-12-16): dawne zdania „Zaleceń dla pacjenta” o ocenie odpowiedzi, wpisane na stałe w warstwie UI.
+      proba('Po 6 miesiącach leczenia lekarz', ' oceni'), proba('Po około 16 tygodniach', ' leczenia')]) {
       expect(ui, `własna reguła w warstwie UI: ${fraza}`).not.toContain(fraza);
     }
 

@@ -263,11 +263,17 @@ for (const [profile, settings] of profiles) test.describe(profile, () => {
     const before = await contextAtAction(search, action);
     const savedBefore = await page.evaluate(id => window.VildaVault.getPatientNote(id), note.id);
     expect(savedBefore.ghPointId).toBe(String(point.id));
+    expect(savedBefore.patientId).toBe(created.ids.a);
     await action.click();
-    const card = page.locator('.vilda-auth-patient-card');
+    // The restored office may keep its own patient card behind Search.
+    // Only the dialog opened from this result owns the return action.
+    const card = page.locator('#vilda-auth-ui-root .vilda-auth-patient-card');
     await expect(card).toBeVisible();
     await expect(card.locator(`[data-note-id="${note.id}"]`)).toBeVisible();
     await expect(card.locator(`[data-note-id="${note.id}"]`)).toContainText(note.body);
+    await expect(page.locator(`.vilda-auth-patient-card [data-note-id="${note.id}"]:visible`)).toHaveCount(1);
+    for (const id of await page.locator('.vilda-auth-patient-card[data-home-patient-id]')
+      .evaluateAll(cards => cards.map(el => el.dataset.homePatientId))) expect(id).toBe(created.ids.a);
     await expect(card.locator(`[data-note-id="${note.id}"]`).getByRole('button', { name: /^(Edytuj|Usuń)$/ })).toHaveCount(0);
     await card.getByRole('button', { name: RETURN_TO_SEARCH, exact: true }).click();
     search = await assertSearchContext(page, before);
