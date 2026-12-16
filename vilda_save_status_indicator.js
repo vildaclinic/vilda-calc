@@ -93,12 +93,53 @@ function decisionClinicalVisit(value){
     typeof visit.createdAtISO==="string"&&Number.isFinite(Date.parse(visit.createdAtISO))&&
     (visit.origin==="explicit"||visit.origin==="legacy-inferred")?visit:null;
 }
+// New measurement archives one dated observation in both growth tables.
+// On a repeat visit, DIX (Lt) can omit this exact same-day point on Save
+// while both controls still display it. Compare only a detached copy. Keep
+// the actual reference and the full form fingerprint for pending operations.
+function withoutCurrentMeasurementMirror(current,reference,patientId){
+  if(!patientId||!reference||!current||current===reference||!current.includes('"uid":"m-archive-'))return current;
+  try{
+    const live=JSON.parse(current),core=live.core,visit=decisionClinicalVisit(core);
+    if(!visit||visit.patientId!==patientId||core.patientId!=null&&core.patientId!==patientId)return current;
+    const {age,ageMonths=0,height,weight,measuredAtISO:day}=core.user;
+    if(!Number.isInteger(age)||age<0||!Number.isInteger(ageMonths)||ageMonths<0||ageMonths>11||
+       !Number.isFinite(height)||height<=0||
+       !Number.isFinite(weight)||weight<=0||typeof day!=="string"||!/^\d{4}-\d{2}-\d{2}$/.test(day))return current;
+    // Validate the literal calendar date, independently of the device time zone.
+    const [year,month,date]=day.split("-").map(Number),parsed=new Date(day+"T12:00:00.000Z");
+    if(parsed.getUTCFullYear()!==year||parsed.getUTCMonth()+1!==month||parsed.getUTCDate()!==date)return current;
+    const months=age*12+ageMonths;
+    let uid;
+    for(const table of [core.advanced,core.growthBasic]){
+      const rows=table?.data?.measurements;
+      if(!Array.isArray(rows))return current;
+      // Do not choose among competing observations. DIX keeps these as well.
+      const candidates=rows.filter(row=>row&&(!row.dateISO||row.dateISO===day)&&
+        (Number.isFinite(row.ageMonths)?Math.round(row.ageMonths):Math.round(row.ageYears*12))===months&&
+        Math.abs(row.height-height)<=0.05&&Math.abs(row.weight-weight)<=0.05);
+      if(candidates.length!==1)return current;
+      const row=candidates[0];
+      if(typeof row.uid!=="string"||!/^m-archive-(?:[a-f0-9]{32}|[a-f0-9]{8}-[a-f0-9]{4}-4[a-f0-9]{3}-[89ab][a-f0-9]{3}-[a-f0-9]{12})$/.test(row.uid)||
+         uid&&row.uid!==uid||rows.some(other=>other!==row&&other?.uid===row.uid)||
+         reference.includes('"uid":"'+row.uid+'"'))return current;
+      uid=row.uid;
+      // Exactly the fields produced by archiveObservation. Notes, bone age,
+      // GH links, a different day or even a small numerical edit stay visible.
+      if(Object.keys(row).length!==6||row.ageMonths!==months||row.ageYears!==age+ageMonths/12||
+         row.dateISO!==day||row.height!==height||row.weight!==weight)return current;
+      rows.splice(rows.indexOf(row),1);
+    }
+    return JSON.stringify(M(live));
+  }catch{return current}
+}
 // DocPro can display an uncomputed SGA card from the perinatal fields of a
 // visit with no birth record. After F5 the same card may be in the shared
 // draft. Compare that one projection against a detached copy of the saved
 // visit. Never remove an existing birth, mutate a reference or weaken the
 // exact fingerprints used by pending saves and patient switches.
 function matchesSavedVisit(current,reference,patientId){
+  current=withoutCurrentMeasurementMirror(current,reference,patientId);
   if(current===reference)return true;
   if(!patientId||!current||!reference||!current.includes('"birth":')||!reference.includes('"perinatal":'))return false;
   try{
@@ -321,6 +362,18 @@ function isSameDecisionContent(scope){
 }
 function decisionContentAfterSave(original,current,receipt){
   if((original.fingerprint===current.fingerprint||decisionOnlyAllocatedVisit(original,current))&&current.reference===current.fingerprint)return true;
+  // The live form must still match the exact submission. Only the matching
+  // receipt may account for the two redundant rows omitted by this save.
+  if(original.fingerprint===current.fingerprint&&receipt?.saved===true&&current.reference&&
+     original.owner.patientId===receipt.patientId&&committedStatusSelector?.patientId===receipt.patientId&&
+     committedStatusSelector.snapshotId===receipt.snapshotId&&committedStatusSelector.applySequence===current.owner.applySequence&&
+     withoutCurrentMeasurementMirror(current.fingerprint,current.reference,receipt.patientId)===current.reference){
+    try{
+      const proof=n.VildaDataImportExport?.getCommittedSaveWitness?.(committedStatusSelector);
+      return proof?.patientId===receipt.patientId&&proof.snapshotId===receipt.snapshotId&&
+        committedStatusFingerprint(proof.payload)===current.reference;
+    }catch{return false}
+  }
   // The actual new-patient save binds this existing examination to its new PID.
   // Only that confirmed handoff may add its owner on detached comparisons.
   if(!receipt||receipt.saved!==true||original.owner.patientId!==null||original.state!==i.NEW_PATIENT)return false;
@@ -684,6 +737,10 @@ function normalizeStatusMeasurementUi(value){
   [core&&core.advanced,core&&core.growthBasic].forEach(function(section){
     var rows=section&&section.data&&section.data.measurements;
     if(!Array.isArray(rows))return;
+    // Keep an anonymous entry next to a dated archive. Dropping it here
+    // would turn two competing measurements into one apparent mirror.
+    const datedArchive=hasCurrent&&rows.some(row=>typeof row?.uid==="string"&&row.uid.startsWith("m-archive-")&&
+      row.dateISO&&row.dateISO===user.measuredAtISO&&row.ageMonths===age&&row.height===user.height&&row.weight===user.weight);
     section.data.measurements=rows.filter(function(row,index){
       if(!row||typeof row!=="object"||Array.isArray(row))return true;
       // The data collector omits GH projections from the saved list. Its DOM index
@@ -695,7 +752,7 @@ function normalizeStatusMeasurementUi(value){
       }
       // The native save omits the current point from both growth histories.
       // Keep any independent measurement or meaningful annotation in the fingerprint.
-      if(!hasCurrent||row.height!==user.height||row.weight!==user.weight||row.ageMonths!=null&&!Number.isFinite(row.ageMonths))return true;
+      if(!hasCurrent||datedArchive||row.height!==user.height||row.weight!==user.weight||row.ageMonths!=null&&!Number.isFinite(row.ageMonths))return true;
       var months=Number.isFinite(row.ageMonths)?row.ageMonths:Number.isFinite(row.ageYears)?Math.round(row.ageYears*12):null;
       if(months!==age||row.ageYears!=null&&(!Number.isFinite(row.ageYears)||Math.round(row.ageYears*12)!==age))return true;
       return Object.keys(row).some(function(key){
