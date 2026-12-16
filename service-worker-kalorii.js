@@ -19,7 +19,7 @@
  *   bo i tak chcemy zwracać HTML z cache natychmiast.
  */
 
-const SW_VERSION = '1.1.783';
+const SW_VERSION = '1.1.784';
 const CACHE_PREFIX = 'pwa-kalorii';
 const SHELL_CACHE = `${CACHE_PREFIX}-shell-v${SW_VERSION}`;
 const RUNTIME_CACHE = `${CACHE_PREFIX}-runtime`;
@@ -2263,6 +2263,7 @@ const CORE_SHELL_URLS = [
   '/vilda_home_encounter.js?v=31',
   '/vilda_home_encounter.js?v=32',
   '/vilda_home_encounter.js?v=33',
+  '/vilda_home_encounter.js?v=34',
   '/vilda_home_gabinet.js?v=1',
   '/vilda_home_gabinet.js?v=2',
   '/vilda_home_gabinet.js?v=3',
@@ -2927,6 +2928,7 @@ const CORE_SHELL_URLS = [
   '/vilda_chrome.js?v=428',
   '/vilda_chrome.js?v=429',
   '/vilda_chrome.js?v=430',
+  '/vilda_chrome.js?v=431',
   '/vilda_realtime.js?v=1',
   '/vilda_realtime.js?v=2',
   '/vilda_realtime.js?v=3',
@@ -4230,6 +4232,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_auth_ui.js?v=616',
   '/vilda_auth_ui.js?v=617',
   '/vilda_auth_ui.js?v=618',
+  '/vilda_auth_ui.js?v=619',
   '/vilda_session_bridge.js?v=148',
   '/vilda_session_bridge.js?v=149',
   '/vilda_session_bridge.js?v=150',
@@ -4412,6 +4415,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_session_bridge.js?v=327',
   '/vilda_session_bridge.js?v=328',
   '/vilda_session_bridge.js?v=329',
+  '/vilda_session_bridge.js?v=330',
   '/vilda_sync.js?v=48',
   '/vilda_sync.js?v=49',
   '/vilda_sync.js?v=50',
@@ -5715,6 +5719,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_data_import_export.js?v=154',
   '/vilda_data_import_export.js?v=155',
   '/vilda_data_import_export.js?v=156',
+  '/vilda_data_import_export.js?v=157',
   '/vilda_baseline_pacjenta.js?v=1',
   '/vilda_baseline_pacjenta.js?v=2',
   '/vilda_baseline_pacjenta.js?v=3',
@@ -5722,6 +5727,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_baseline_pacjenta.js?v=5',
   '/vilda_baseline_pacjenta.js?v=6',
   '/vilda_baseline_pacjenta.js?v=7',
+  '/vilda_baseline_pacjenta.js?v=8',
   '/vilda_pola_tozsamosci.js?v=1',
   '/vilda_pola_tozsamosci.js?v=2',
   '/vilda_pola_tozsamosci.js?v=3',
@@ -5823,6 +5829,7 @@ const OPTIONAL_ASSETS = [
   '/growth-basic-module.js?v=25',
   '/growth-basic-module.js?v=26',
   '/growth-basic-module.js?v=27',
+  '/growth-basic-module.js?v=28',
   '/vilda_summary_cards.js?v=33',
   '/vilda_summary_cards.js?v=34',
   '/vilda_summary_cards.js?v=35',
@@ -8792,8 +8799,8 @@ const CLINICAL_WORKSPACE_PRECACHE_PACK = Object.freeze({
 
 // BEGIN VISIT UI PACK CONFIG
 const VISIT_UI_PRECACHE_PACK = Object.freeze({
-  "url": "/runtime/visit-ui-precache/precache-137d96ebf30a.json",
-  "sha256": "137d96ebf30a2aa54e598ecf1231fb0dd9d5a8ce771a574735464553c26b5c61",
+  "url": "/runtime/visit-ui-precache/precache-9c45904a70e2.json",
+  "sha256": "9c45904a70e289d170c8bb16a734114f5b563bf3fff915f07ea7b0c336cca6d0",
   "files": [
     {
       "url": "/inter-font.css?v=1",
@@ -9004,8 +9011,8 @@ const VISIT_UI_PRECACHE_PACK = Object.freeze({
       "sha256": "e73012ae0f6edc607a6b6a4975cb4b60c19c01b7ff712bdf7848c000e65ba031"
     },
     {
-      "url": "/vilda_home_encounter.js?v=33",
-      "sha256": "b82804971f8d773212776c4e4a621f861f418a74c999573a9581116cc6994884"
+      "url": "/vilda_home_encounter.js?v=34",
+      "sha256": "bf6159b382259f6268856bea71d4da59228beb02cab9dda59508ebab6292aca2"
     },
     {
       "url": "/vilda_home_gabinet.js?v=54",
