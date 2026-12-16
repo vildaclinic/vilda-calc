@@ -69,6 +69,8 @@ W DocPro podczas nowej wizyty lub edycji zapisanej wizyty na telefonie i tableci
 
 Po zmianie masy lub wzrostu zapis korzysta z wyniku szacowanego spożycia energii przeliczonego dla aktualnych pomiarów. Jeśli po zmianie w DocPro Start jeszcze nie odebrał pomiaru, „Zapisz zmiany” i „Zakończ wizytę” czekają na zgodność pól do 2,5 s. W tym czasie można zobaczyć komunikat „Aktualizuję pomiary…”. Zapis wymaga potwierdzenia tego samego formularza, konta, pacjenta i wersji wizyty oraz zgodności historii pomiarów. Kolejna edycja przerywa oczekiwanie. Przy trwałej różnicy aplikacja wskazuje pole do sprawdzenia. Po usunięciu przyczyny trzeba ponownie wybrać zapis lub zakończenie.
 
+Po powtórzeniu tego samego pomiaru w nowej wizycie tego samego dnia DocPro może nadal pokazywać automatyczną kopię pomiaru w obu tabelach wzrastania. Przy porównaniu ze stanem zapisanym wskaźnik pomija wyłącznie zgodną parę takich wierszy z tym samym identyfikatorem, datą, wiekiem, masą i wzrostem. Odrębne pomiary, zmiany dat i adnotacje pozostają widoczne w porównaniu. Sama kontrola stanu zapisu nie zmienia historii.
+
 Otwarcie archiwalnej wizyty i wybranie „Zakończ wizytę” bez edycji zachowuje jej dotychczasową rewizję.
 
 Potwierdzenie korekty podaje datę wizyty. Przy dawnym wpisie znanym jedynie z czasu zapisu komunikat podaje dzień zapisu i informuje, że data wizyty jest nieustalona.
