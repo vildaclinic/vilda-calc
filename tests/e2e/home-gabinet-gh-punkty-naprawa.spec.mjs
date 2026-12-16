@@ -166,7 +166,7 @@ test('M 5 (uwaga z przeglądu 11.12): dokładna kopia znika, punkt różny tylko
   await expect(blokPo.locator('tbody tr')).toHaveCount(4, { timeout: 20_000 });
   await expect(blokPo.locator('tbody tr').filter({ hasText: '10 l. 3 mies.' })).toHaveCount(2);
   for (const row of await blokPo.locator('tbody tr').filter({ hasText: '10 l. 3 mies.' }).all()) {
-    await expect(row.getByRole('cell').nth(1)).toHaveText('Kontynuacja');
+    await expect(row.getByRole('cell').nth(5)).toHaveText('Kontynuacja');
   }
   await expect(blokPo.locator('[data-gh-points-duplicate-id], [data-gh-points-damaged]')).toHaveCount(0);
   expect((await blokPo.locator('tbody tr').evaluateAll(rows => rows.map(r => r.dataset.ghPointId))).sort())

@@ -33,7 +33,7 @@
  * wizyt pacjenta), komunikatPoZmianie, tekstPotwierdzenia, tekstyWstecznego, tekstUsuniecia (każda odmowa usunięcia
  * — „Nie usunięto:”, decyzja P-7); stanDzialan dokłada stan „zmian” (wsteczny,
  * „Edytuj”, usuwanie) i kanał zapisu ('wizyta' | 'poprawka'). Bez nowych wzorów i progów.
- * Blok: „Dodaj punkt wsteczny” przed „Dodaj punkt z tej wizyty”, szósta kolumna z „Edytuj” (na wąskim bloku i telefonie
+ * Blok: „Dodaj punkt wsteczny” przed „Dodaj punkt z tej wizyty”, ostatnia kolumna z „Edytuj” (na wąskim bloku i telefonie
  * link na końcu drugiej linii), notka R5 (od 2026-12-05 bez linków „Nowa wizyta” / „Edytuj wizytę z …” — decyzja
  * właściciela: powielały przyciski nagłówka Gabinetu), ostrzeżenie o powtórzonym identyfikatorze; fokus po kluczu punktu (dataset, nie
  * selektor). Okno (ten sam dialog co rata 2): tryby 'wsteczny' (R9; telefon — arkusz R12) i 'edycja' (R10) z potwierdzeniem
@@ -699,8 +699,8 @@
       .map(function (x) { return x.p; });
   }
 
-  // P-GH-WSKAZNIKI, 4c-3 (decyzje właściciela 2026-12-10, 5–6; makieta S3, S6): dopiski wiersza listy — preparat, gdy kurs
-  // punktu ma więcej niż jeden preparat, i wiek kostny punktu, gdy wpisany. Kursy jak we wskaźnikach Karty
+  // Funkcja publicznego modelu z etapu 4c-3. Widoczność kolumny „Preparat” już nie zależy od liczby leków w kursie.
+  // Kursy jak we wskaźnikach Karty
   // (VildaGhWskazniki.grupyKursow: reguła kursów, punkty spoza kursów jak w monitorze); bez modułu — cała lista jako jeden kurs.
   // Zwraca Map punkt → true, gdy jego kurs ma więcej niż jeden preparat.
   function wielePreparatow(lista) {
@@ -719,20 +719,21 @@
     });
     return mapa;
   }
-  function dopiskiWiersza(p, wiele) {
+  function dopiskiWiersza(p, pokazPreparat) {
     var bk = p && p.boneAge != null && String(p.boneAge).trim() !== '' ? Number(p.boneAge) : NaN;
-    return { preparat: wiele && p && !pustePole(p.drug) ? String(p.drug).trim() : '',
+    return { preparat: pokazPreparat && p && !pustePole(p.drug) ? String(p.drug).trim() : '',
       wiekKostny: isFinite(bk) && bk > 0 ? TEKSTY.wiekKostnyPunktu(miara(bk)) : '' };
   }
 
   function wierszListy(p) {
+    var dop = dopiskiWiersza(p, true);
     var opis = w.VildaGhDawka.opisDawkiPunktu(p);
     var wzrost = miara(p.height), masa = miara(p.weight);
     var pomiar = wzrost == null && masa == null ? '—' : (wzrost == null ? '—' : wzrost + ' cm') + ' · ' + (masa == null ? '—' : masa + ' kg');
     // id = String(p.id) — ten sam klucz co VildaGhPunkty (sprawdzZmiane, sprawdzUsuniecie), maPowtorzoneId, punktyOId i ocen*
     // (punkt bez id: 'undefined' albo 'null', nie '' — inaczej punkt z id '' i punkt bez id miałyby jeden klucz wiersza).
     return { id: String(p.id), wiek: wiekPunktu(p), wiekM: wiekM(p), rodzaj: KROTKO[p.type] || '—',
-      dawka: opis.dawka, naKg: opis.naKg, pomiar: pomiar };
+      preparat: dop.preparat || '—', dawka: opis.dawka, naKg: opis.naKg, pomiar: pomiar, wiekKostny: dop.wiekKostny };
   }
 
   // Rodzaje w kroku 1 dla wieku pomiaru wizyty: reguła kursów VildaGhPunkty.sprawdzRodzaj (bez nowych reguł). Powód
@@ -3822,6 +3823,20 @@
     return i >= 0 ? L[i] : null;
   }
 
+  // Tę samą kolejność co nagłówek mają punkty aktywne i kopie z notatek o unieważnieniu.
+  function komorkiPunktu(r, kolumny, wl) {
+    var dane = { wiek: wl.wiek, preparat: wl.preparat, dawka: bezLamania(wl.dawka),
+      nakg: bezLamania(wl.naKg), pomiar: bezLamania(wl.pomiar), rodzaj: wl.rodzaj };
+    var komorki = {};
+    kolumny.forEach(function (k) {
+      var nazwa = k[0], td = el('td', 'vpt-ghp-c-' + nazwa, dane[nazwa]);
+      td.setAttribute('role', 'cell');
+      r.appendChild(td);
+      komorki[nazwa] = td;
+    });
+    return komorki;
+  }
+
   // idTej — String(id) punktu „ta wizyta” (punktDodanyWWizycie; V, decyzje 2026-12-10) albo null: bez odznaki.
   // powtorzone — punkty o powtórzonym identyfikatorze (M 4): dopisek „ten sam identyfikator” pod wiekiem.
   // tenSamWiek — punkty w jednym wieku z innym punktem (WK 4): dopisek „ten sam wiek” pod wiekiem.
@@ -3830,9 +3845,9 @@
     t.id = tableId; t.setAttribute('aria-labelledby', titleId); t.setAttribute('role', 'table');
     var th = el('thead'), tr = el('tr');
     th.setAttribute('role', 'rowgroup'); tr.setAttribute('role', 'row');
-    var kolumny = [['wiek', TEKSTY.kolumny.wiek], ['rodzaj', TEKSTY.kolumny.rodzaj], ['dawka', TEKSTY.kolumny.dawka],
-      ['nakg', null, TEKSTY.kolumny.naKg], ['pomiar', TEKSTY.kolumny.pomiar]];
-    // Szósta kolumna (R1:91, 90 px bez tekstu) — nagłówek tylko dla czytnika.
+    var kolumny = [['wiek', TEKSTY.kolumny.wiek], ['preparat', TEKSTY.preparat], ['dawka', TEKSTY.kolumny.dawka],
+      ['nakg', null, TEKSTY.kolumny.naKg], ['pomiar', TEKSTY.kolumny.pomiar], ['rodzaj', TEKSTY.kolumny.rodzaj]];
+    // Nagłówek działań tylko dla czytnika.
     var zAkcjami = !!(edycja && edycja.widoczne);
     if (zAkcjami) kolumny.push(['akcje', null, TEKSTY.kolumny.dzialania]);
     kolumny.forEach(function (k) {
@@ -3844,7 +3859,7 @@
     th.appendChild(tr); t.appendChild(th);
     var tb = el('tbody');
     tb.setAttribute('role', 'rowgroup');
-    var klucze = kluczePunktow(lista), preparaty = wielePreparatow(lista), skokT = skokPacjenta(c.ctx.patientId);
+    var klucze = kluczePunktow(lista), skokT = skokPacjenta(c.ctx.patientId);
     // Wiersze aktywne (porządek listy) i przekreślone (unieważnione — kopia punktu z notatki) według wieku: przekreślony przed
     // pierwszym aktywnym z młodszego miesiąca. Zwinięta lista: wszystkie wiersze, gdy aktywnych ≤ 3, inaczej do trzeciego
     // aktywnego (przekreślone pomiędzy — też).
@@ -3858,7 +3873,7 @@
       wiersze = wiersze.filter(function (x) { if (x.u) return aktywnych < 3; aktywnych += 1; return aktywnych <= 3; });
     }
     wiersze.forEach(function (x) {
-      if (x.u) { wierszUniewaznienia(c, tb, x.u, kolumny.length, zAkcjami); return; }
+      if (x.u) { wierszUniewaznienia(c, tb, x.u, kolumny); return; }
       var p = x.p, i = x.i;
       var wl = wierszListy(p), r = el('tr');
       r.setAttribute('role', 'row'); r.dataset.ghPointId = wl.id;
@@ -3867,7 +3882,7 @@
         r.tabIndex = -1;
         if (!skokT.zuzyty || Date.now() < skokT.podswietlDo) r.classList.add('is-jump');
       }
-      var tw = el('td', 'vpt-ghp-c-wiek', wl.wiek);
+      var komorki = komorkiPunktu(r, kolumny, wl), tw = komorki.wiek;
       if (idTej != null && wl.id === idTej) { r.classList.add('is-this-visit'); tw.appendChild(el('span', 'vpt-ghp-badge', TEKSTY.taWizyta)); }
       if (Array.isArray(powtorzone) && powtorzone.indexOf(p) >= 0) {
         r.dataset.ghPointDuplicate = '';
@@ -3877,17 +3892,15 @@
         r.dataset.ghPointSameAge = '';
         tw.appendChild(el('span', 'vpt-ghp-dup', TEKSTY.tenSamWiek));
       }
-      var nk = el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), pmk = el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar));
-      var komorki = [tw, el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj), el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)), nk, pmk];
-      // 4c-3 (decyzje 5–6): preparat pod dawką na kilogram, wiek kostny pod pomiarem; w dwóch liniach (blok do 800 px,
-      // telefon — bez dawki na kilogram) oba w trzeciej linii wiersza (komórka vpt-ghp-c-dop, na szerokim bloku ukryta).
-      var dop = dopiskiWiersza(p, preparaty.get(p) === true);
-      if (dop.preparat) nk.appendChild(el('span', 'vpt-ghp-dop', dop.preparat));
-      if (dop.wiekKostny) pmk.appendChild(el('span', 'vpt-ghp-dop', dop.wiekKostny));
+      // Wiek kostny pod pomiarem, na wąskim ekranie obok preparatu w trzeciej linii.
+      if (wl.wiekKostny) {
+        komorki.pomiar.appendChild(el('span', 'vpt-ghp-dop', wl.wiekKostny));
+        komorki.preparat.appendChild(el('span', 'vpt-ghp-c-dop', wl.wiekKostny));
+      }
       if (zAkcjami) {
         // „Edytuj” (R1:92 — przycisk tekstowy; do 800 px bloku i na telefonie — link na końcu drugiej linii, R7:53). Nazwa
         // dostępna zaczyna się od widocznego tekstu (T21; WCAG 2.5.3), aria-haspopup jak pozostałe przyciski okien.
-        var ta = el('td', 'vpt-ghp-c-akcje'), b = el('button', 'vpt-ghp-edit', TEKSTY.edytuj), klucz = klucze[i];
+        var b = el('button', 'vpt-ghp-edit', TEKSTY.edytuj), klucz = klucze[i];
         b.type = 'button'; b.dataset.treatmentAction = 'gh-edit'; b.dataset.ghPointKey = klucz;
         b.setAttribute('aria-label', TEKSTY.edytujPunkt(nazwaRodzaju(p), wl.wiek));
         b.setAttribute('aria-haspopup', 'dialog');
@@ -3896,12 +3909,9 @@
         if (!edycja.aktywne && edycja.oczekiwanie) b.setAttribute('aria-busy', 'true');
         b.addEventListener('click', function () { otworzZmiane(c, 'edycja', b, klucz); }, { signal: c.abort.signal });
         // Powód nieaktywnego „Edytuj” — w dymku (decyzja właściciela 2026-12-08); powtórzony id — ostrzeżenie nad tabelą.
-        ta.appendChild(!edycja.aktywne && edycja.powod && !edycja.opisId
+        komorki.akcje.appendChild(!edycja.aktywne && edycja.powod && !edycja.opisId
           ? zDymkiem(c, b, edycja.powod, edycja.tipId + '-' + i, 'edytuj:' + klucz) : b);
-        komorki.push(ta);
       }
-      if (dop.preparat || dop.wiekKostny) komorki.push(el('td', 'vpt-ghp-c-dop', [dop.preparat, dop.wiekKostny].filter(Boolean).join(' · ')));
-      komorki.forEach(function (x) { x.setAttribute('role', 'cell'); r.appendChild(x); });
       tb.appendChild(r);
     });
     t.appendChild(tb);
@@ -3910,18 +3920,15 @@
   // Wiersz przekreślony (U3/T2): kopia punktu z notatki, chip „Unieważniony” (w kolumnie działań; bez niej — przy rodzaju)
   // i druga linia: data unieważnienia, przyczyna, „zobacz w Notatkach” (Gabinet › Notatki). Bez „Edytuj” — unieważnienia
   // się nie cofa (decyzja B).
-  function wierszUniewaznienia(c, tb, u, kolumn, zAkcjami) {
+  function wierszUniewaznienia(c, tb, u, kolumny) {
     var wl = wierszListy(u.punkt), r = el('tr', 'is-invalidated'), chip = el('span', 'vpt-ghp-chip', TEKSTY.uniewazniony);
     r.setAttribute('role', 'row'); r.dataset.ghInvalidatedId = String(u.pointId);
-    var rodzaj = el('td', 'vpt-ghp-c-rodzaj', wl.rodzaj);
-    var komorki = [el('td', 'vpt-ghp-c-wiek', wl.wiek), rodzaj, el('td', 'vpt-ghp-c-dawka', bezLamania(wl.dawka)),
-      el('td', 'vpt-ghp-c-nakg', bezLamania(wl.naKg)), el('td', 'vpt-ghp-c-pomiar', bezLamania(wl.pomiar))];
-    if (zAkcjami) { var ta = el('td', 'vpt-ghp-c-akcje'); ta.appendChild(chip); komorki.push(ta); }
-    else rodzaj.append(' ', chip);
-    komorki.forEach(function (x) { x.setAttribute('role', 'cell'); r.appendChild(x); });
+    var komorki = komorkiPunktu(r, kolumny, wl);
+    if (komorki.akcje) komorki.akcje.appendChild(chip);
+    else komorki.rodzaj.append(' ', chip);
     var r2 = el('tr', 'vpt-ghp-uw2'), td = el('td', 'vpt-ghp-uw-line'), data = dataTekstu(u.dataISO);
     r2.setAttribute('role', 'row'); r2.dataset.ghInvalidatedLine = String(u.pointId);
-    td.colSpan = kolumn; td.setAttribute('role', 'cell');
+    td.colSpan = kolumny.length; td.setAttribute('role', 'cell');
     var link = el('button', 'vpt-ghp-link', TEKSTY.zobaczWNotatkach);
     link.type = 'button'; link.dataset.treatmentAction = 'gh-notes';
     link.addEventListener('click', function () {

@@ -2,7 +2,7 @@
 // „4c-3”). W nowej wizycie karta GH w Gabinecie liczy punkt tej wizyty od razu po zapisie (decyzja 1) — bez linii
 // „przeliczą się po zakończeniu wizyty”; tabela wskaźników zaznacza wiersz „ta wizyta” (2); prognoza zostaje z zapisanej
 // wizyty z własną linią, tylko w nowej wizycie (3); teksty kończą się „Wskaźniki przeliczone.” (4); przy punkcie preparat
-// (kurs z więcej niż jednym preparatem) i wiek kostny (5); pierwsze Włączenie pokazuje kartę z zakładkami otwartą na
+// i wiek kostny (5); pierwsze Włączenie pokazuje kartę z zakładkami otwartą na
 // „Punktach leczenia” (7). Telefon (6): home-gabinet-gh-karta-od-razu-mobile.spec.mjs.
 // P-GH-JEDEN-PUNKT (decyzje właściciela 2026-12-11, U5.3, H1–H8): przy jednym punkcie kursu „Odpowiedź (ΔhSDS)”
 // i „Przyrost całkowity” to „—” w zwykłym kolorze z „po następnej kontroli” (dotąd zielone „0,00” i „0,0 cm”).
@@ -51,11 +51,14 @@ test('nowa wizyta: punkt z tej wizyty — karta przeliczona od razu, wiersz „t
   const tempoPrzed = await kafel(frame, 'Tempo wzrastania').innerText();
   await chooseGhTab(frame, 'Punkty leczenia');
 
-  // Decyzje 5: preparat pod dawką na kilogram przy każdym punkcie kursu z dwoma preparatami; wiek kostny pod pomiarem.
+  // Każdy punkt ma własny preparat. Tylko wiek kostny zostaje pod pomiarem.
   const wiersz = pointId => frame.locator(`${BLOCK} tbody tr[data-gh-point-id="${pointId}"]`);
-  await expect(wiersz('fikc-od-7').locator('.vpt-ghp-dop')).toHaveText([G, 'wiek kostny 12,0 l.']);
-  await expect(wiersz('fikc-od-8').locator('.vpt-ghp-dop')).toHaveText([G]);
-  await expect(wiersz('fikc-od-8').locator('td.vpt-ghp-c-dop')).toBeHidden(); // trzecia linia tylko na telefonie
+  await frame.locator(BLOCK).getByRole('button', { name: 'Pokaż wszystkie 8 punktów leczenia' }).click();
+  await expect(frame.locator(`${BLOCK} tbody .vpt-ghp-c-preparat:visible`)).toHaveText(KURS.map(p => p.drug).reverse(), { useInnerText: true });
+  await expect(frame.locator(`${BLOCK} .vpt-ghp-c-nakg .vpt-ghp-dop`)).toHaveCount(0);
+  await expect(wiersz('fikc-od-7').locator('.vpt-ghp-c-pomiar .vpt-ghp-dop:visible')).toHaveText('wiek kostny 12,0 l.');
+  await expect(wiersz('fikc-od-7').locator('.vpt-ghp-c-dop')).toBeHidden();
+  await expect(wiersz('fikc-od-8').locator('.vpt-ghp-dop, .vpt-ghp-c-dop')).toHaveCount(0);
 
   await frame.locator(BLOCK).getByRole('button', { name: 'Dodaj punkt z tej wizyty' }).click();
   const dialog = frame.locator(DIALOG);
@@ -67,6 +70,7 @@ test('nowa wizyta: punkt z tej wizyty — karta przeliczona od razu, wiersz „t
 
   // Decyzje 1 i 4: komunikat jak w edycji wizyty; bez linii „przeliczą się po zakończeniu wizyty”; zakładka zostaje.
   await expect(status(frame)).toContainText('Wskaźniki przeliczone.', { timeout: 30_000 });
+  await expect(frame.locator(`${BLOCK} tr.is-this-visit .vpt-ghp-c-preparat`)).toHaveText(G);
   await expect(frame.locator('[data-treatment-gh-stale]')).toHaveCount(0);
   await expect(frame.locator(`${GH} .vilda-kg-seg [role="tab"][aria-selected="true"]`)).toHaveText('Punkty leczenia');
   await expect(frame.locator(`${GH} .vilda-kl-gh`)).toHaveCount(1);
