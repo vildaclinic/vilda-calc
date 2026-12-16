@@ -634,6 +634,9 @@ function normalizeStatusVaultMetadata(value){
   // Wersję kopii roboczej sprawdza VildaHomeEncounter. Przy porównaniu
   // treści ze stanem formularza pomijamy znacznik tej kopii.
   delete core._vildaVisitDraft;
+  // Dowód wersji źródła Klirensu chroni pierwszy zapis. Pozostaje w sesji,
+  // ale nie jest polem formularza zwracanego przez odczyt tylko do porównania.
+  delete core._vildaClcrSource;
   delete core._visitCorrection;
 }
 // vilda_bone_age.js empty()/normaliseContext(): pusty model nie oznacza
