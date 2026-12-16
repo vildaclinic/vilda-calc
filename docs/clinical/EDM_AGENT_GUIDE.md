@@ -158,6 +158,10 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     wpisy do kontroli i zablokuj ich zapis. Powrót do zakładki i ponowne otwarcie okna
     przypięcia nie potwierdzają nowej wersji. Wyniki można wpisać ponownie po sprawdzeniu
     wizyty i wyczyszczeniu odpowiedniego formularza.
+25. **Dane kalkulatorów po korekcie wizyty (2026-12-16).** Właściciel zaakceptował
+    odświeżanie automatycznych danych w Steroidach, HOMA-IR i Cukrzycy.
+    Wartości wpisanych wyłącznie w kalkulatorze nie przenoś do kartoteki.
+    Po zmianie danych wizyty sprawdź ręcznie zmienione pola przed użyciem wyniku.
 
 ## 3. Reguły do brania pod uwagę
 

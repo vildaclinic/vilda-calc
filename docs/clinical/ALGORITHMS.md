@@ -38734,6 +38734,47 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   Po odświeżeniu strony starszy szkic bez potwierdzenia treści wymaga ponownego
   otwarcia wizyty. Wzory, normy, jednostki, daty badań i interpretacje pozostają bez zmian.
 
+### Kalkulatory po korekcie tej samej wizyty (P-KALKULATORY-KOREKTA, 15.12.2026)
+
+Steroidy, HOMA-IR i Cukrzyca sprawdzają także treść danych, z których korzysta otwarty
+kalkulator. Wybór osoby nadal wymaga zgodności konta, kartoteki i wizyty. Po zmianie
+wyboru dotychczasowe obliczenie traci ważność. Powrót do tego samego panelu, odtworzenie
+strony i zmiana sesji w innej ramce tej samej karty przeglądarki pozwalają odczytać
+poprawione wartości również dla pomiaru anonimowego.
+
+- Steroidy rozróżniają pochodzenie masy i wzrostu osobno. Po korekcie odświeżają pola
+  automatyczne i ponownie przeliczają zachowane dawki. HOMA-IR odświeża grupę, wiek,
+  płeć i etap dojrzewania, zachowując wpisane w panelu stężenia i jednostkę glukozy.
+  Usunięcie kwalifikowanej oceny usuwa też automatyczny etap. Usunięcie wieku dziecka
+  nie przełącza pozostawionych stężeń na interpretację dla dorosłych.
+- Jeśli pole z wizyty zastąpiono lokalną wartością, korekta danych źródłowych wstrzymuje
+  prezentację wyniku. Dotyczy to również tabeli, wykresu i interpretacji. Użytkownik może
+  porównać obie wersje, przyjąć dane z wizyty lub potwierdzić własne. Osobny wybór dotyczy
+  każdej kolejnej korekty. Zmiana dawki lub stężenia ani powrót do poprzedniego pomiaru
+  nie oznaczają potwierdzenia.
+- Po F5 Steroidy odtwarzają pochodzenie pól i oczekujący wybór z tego samego szkicu
+  w sesji karty. W starszej wersji 2 pochodzenie było nieznane, więc rozbieżne pola
+  wymagają sprawdzenia. HOMA-IR i formularz bieżącej dawki w Cukrzycy nadal nie utrwalają
+  stężeń i wyniku po przeładowaniu.
+- W Cukrzycy zmiana masy odświeża istniejący komunikat przy hipoglikemii. Brak masy
+  przywraca dotychczasowy wariant ogólny. Aplikacja nie uruchamia obliczania dawki
+  i nie nadpisuje przelicznika ani insulinowrażliwości.
+
+**Wpływ kliniczny.** Po poprawieniu danych wynik lub interpretacja mogą się zmienić.
+Wzory, populacje, kwalifikacja G/Th (P-POKWITANIE-KONSUMENCI), progi, jednostki,
+zaokrąglenia i zalecenia dla tych samych wejść pozostają bez zmian. Testy dotyczą
+aktualności danych. Nie stanowią walidacji medycznej. Kalkulatory nie zapisują korekt
+w kartotece i nie zmieniają historii wizyt.
+
+Testy w `tests/e2e/kalkulatory-korekta-wizyty.spec.mjs` uruchamiają produkcyjne funkcje
+obliczeniowe i sprawdzają zapisy wizyt na fikcyjnych danych.
+
+| Przypadek | Przed korektą | Po korekcie |
+|---|---|---|
+| Steroidy, 23 mg hydrokortyzonu, ten sam preparat docelowy | 46 kg i 158 cm, 0,500 mg/kg | 37 kg i 147 cm, 0,622 mg/kg również po F5 |
+| HOMA-IR, chłopiec 13 lat, glukoza 90 mg/dL i insulina 12 w jednostce formularza | G1, 2,66, wynik podwyższony | G5, 2,66, interpretacja według dotychczasowych progów dorosłych |
+| Cukrzyca, glikemia przed posiłkiem 63 mg/dl | 46 kg, komunikat z 14 g | 37 kg, komunikat z 11 g, po usunięciu masy 10–20 g |
+
 ### Właściciel danych
 
 - Powłoka rozróżnia konto, wybraną kartę, bieżącą wizytę i kolejne wejścia w pustą Szybką ścieżkę.
