@@ -1,6 +1,6 @@
 {
   "opis": "Sekundy na plik (pierwsza próba każdego testu) z playwright.config.mjs. Odświeżenie: node tests/scripts/odlamki-e2e.mjs --pomoc.",
-  "zrodlo": "24 raport(y) JSON pełnego przebiegu, Playwright 1.61.1, 2026-11-29. 6c074aa685f6d6e89da6abd77288e5c6c3953f34 https://github.com/vildaclinic/vilda-calc/actions/runs/46217832781 Wyjątek: trzy siatki otyłości (otylosc-monitor-siatka, otylosc-monitor-dziennik-siatka, otylosc-zalecenia-siatka) wpisane ręcznie (2026-12-15) jako średnia pierwszych prób z dwóch przebiegów CI PR #1295, w których wszystkie trzy szły w jednym odłamku (pomiar pesymistyczny): https://github.com/vildaclinic/vilda-calc/actions/runs/49643481296 (commit ee5ae416: 587,4 / 186,8 / 502,7 s) i https://github.com/vildaclinic/vilda-calc/actions/runs/49660764689 (commit e69629f5: 452,9 / 145,6 / 379,7 s). Następne --czasy-z z pełnego przebiegu zastąpi je pomiarem.",
+  "zrodlo": "24 raport(y) JSON pełnego przebiegu, Playwright 1.61.1, 2026-11-29. 6c074aa685f6d6e89da6abd77288e5c6c3953f34 https://github.com/vildaclinic/vilda-calc/actions/runs/46217832781 Wyjątek: trzy siatki otyłości (otylosc-monitor-siatka, otylosc-monitor-dziennik-siatka, otylosc-zalecenia-siatka) wpisane ręcznie (2026-12-15) jako średnia pierwszych prób z dwóch przebiegów CI PR #1295, w których wszystkie trzy szły w jednym odłamku (pomiar pesymistyczny): https://github.com/vildaclinic/vilda-calc/actions/runs/49643481296 (commit ee5ae416: 587,4 / 186,8 / 502,7 s) i https://github.com/vildaclinic/vilda-calc/actions/runs/49660764689 (commit e69629f5: 452,9 / 145,6 / 379,7 s). Dla gh-kalkulator-siatka szacunek 231 s z odstępów między startami kolejnych testów tego pliku (241,7 i 219,7 s w dwóch próbach https://github.com/vildaclinic/vilda-calc/actions/runs/49873830382, bez krótkiej kontroli końcowej). Następne --czasy-z z pełnego przebiegu zastąpi je pomiarem.",
   "pliki": {
     "application.spec.mjs": 9.1,
     "arkusz-przypomnien-pisanie-mobile.spec.mjs": 34.7,
@@ -134,6 +134,7 @@
     "gh-edycja-przejscia-paneli.spec.mjs": 21,
     "gh-edycja-zmiana-pacjenta.spec.mjs": 13.1,
     "gh-iniekcje-zalecenia.spec.mjs": 20.4,
+    "gh-kalkulator-siatka.spec.mjs": 231,
     "gh-nowy-pomiar.spec.mjs": 51.1,
     "gh-odtworzenie-bez-przebudowy.spec.mjs": 30.4,
     "gh-opakowania-waznosc.spec.mjs": 27.1,
