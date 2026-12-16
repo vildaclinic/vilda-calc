@@ -203,6 +203,26 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
     for (const lek of ['Wegovy', 'Saxenda', 'Mounjaro', 'nieistniejacy-lek']) expect(K.zdaniaPacjentaLeku(lek), lek).toEqual([]);
   });
 
+  // Z10, Mysimba poniżej 18 lat (decyzja właściciela 2026-12-16, PR #1321, wariant b): ChPL nie podaje kryterium
+  // poniżej 18 lat (pkt 4.2: nie należy stosować), więc po potwierdzeniu stosowania poza ChPL pacjent dostaje termin
+  // oceny bez progu 5% masy ciała. Wiek nieznany — jak u dorosłego.
+  it('Mysimba: zdanie dla pacjenta zależy od wieku — poniżej 18 lat bez progu, wiek nieznany jak u dorosłego', () => {
+    const DOROSLY = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.';
+    const PONIZEJ_18 = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.';
+    for (const wiek of [18, 40, 90]) expect(K.zdaniaPacjentaLeku('Mysimba', wiek), `wiek ${wiek}`).toEqual([DOROSLY]);
+    for (const wiek of [0, 8, 15, 17, 17.99]) expect(K.zdaniaPacjentaLeku('Mysimba', wiek), `wiek ${wiek}`).toEqual([PONIZEJ_18]);
+    for (const wiek of [undefined, null, NaN, Infinity, '15']) {
+      expect(K.zdaniaPacjentaLeku('Mysimba', wiek), `wiek ${String(wiek)}`).toEqual([DOROSLY]);
+    }
+    // Zdanie bez progu to pierwsze zdanie zdania dla dorosłych — termin oceny ten sam.
+    expect(DOROSLY.startsWith(`${PONIZEJ_18} `)).toBe(true);
+    expect(PONIZEJ_18).not.toMatch(/5\s*%|odstawi/);
+    // Inne leki: zdań dla pacjenta nie mają w żadnym wieku.
+    for (const lek of ['Wegovy', 'Saxenda', 'Mounjaro']) {
+      for (const wiek of [8, 15, 40, null]) expect(K.zdaniaPacjentaLeku(lek, wiek), `${lek} ${wiek}`).toEqual([]);
+    }
+  });
+
   // Z17: polska ChPL Saxendy dla młodzieży ma błędne tłumaczenie „BMI z jednym odchyleniem standardowym”;
   // ChPL EN („BMI z score”) i polska ChPL dla dzieci 6–11 lat mówią „Z-score BMI”.
   it('Saxenda 12–17 lat: „BMI lub Z-score BMI”, jak u dzieci 6–11 lat', () => {
@@ -232,6 +252,10 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
           zdan += 1;
           expect(ui, `kopia fragmentu ${g.id} w warstwie UI: ${z}`).not.toContain(z);
         }
+      }
+      // Zdanie leku dla wieku poza grupami (Mysimba poniżej 18 lat) — też tylko w module.
+      if (lek.zdaniePacjentaBezKryterium) {
+        expect(ui, `kopia zdania ${lek.drugKey} poza grupami w warstwie UI`).not.toContain(lek.zdaniePacjentaBezKryterium);
       }
     }
     // Samokontrola podziału: bez podziału zdan byłoby równe liczbie niepustych pól, a strażnik fragmentów nie sprawdzałby

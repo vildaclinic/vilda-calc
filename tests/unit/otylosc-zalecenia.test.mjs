@@ -49,6 +49,10 @@ const PRZYPADKI = {
   saxenda18: ['liraglutide', 'saxenda', 18, 70, 170],
   saxendaBezWieku: ['liraglutide', 'saxenda', null, null, null],
   mysimbaDorosly: ['naltrexone_bupropion', 'mysimba', 40, 120, 200],
+  mysimba15: ['naltrexone_bupropion', 'mysimba', 15, 90, 165],
+  mysimba17: ['naltrexone_bupropion', 'mysimba', 17, 90, 170],
+  mysimba18: ['naltrexone_bupropion', 'mysimba', 18, 90, 170],
+  mysimbaBezWieku: ['naltrexone_bupropion', 'mysimba', null, null, null],
   mounjaroDorosly: ['tirzepatide', 'mounjaro', 40, 120, 200],
   mounjaroMlodziez: ['tirzepatide', 'mounjaro', 15, 80, 170],
 };
@@ -158,6 +162,23 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
       'Jeśli pominięto dawkę: nie należy stosować dawki podwójnej; przyjąć następną dawkę o zwykłej porze.',
       'Terapię należy traktować jako uzupełnienie leczenia choroby otyłościowej obok diety z deficytem kalorycznym oraz zwiększonej aktywności fizycznej.',
     ]);
+  });
+
+  // Decyzja właściciela 2026-12-16 (PR #1321, wariant b): poniżej 18 lat (stosowanie poza ChPL) termin oceny bez progu 5%;
+  // od 18 lat i przy nieznanym wieku — pełne zdanie grupy dorosłych.
+  it('poniżej 18 lat: termin oceny bez progu 5%; od 18 lat i przy nieznanym wieku — zdanie dla dorosłych', () => {
+    const DOROSLY = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.';
+    const PONIZEJ_18 = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.';
+    for (const nazwa of ['mysimba15', 'mysimba17']) {
+      const r = zalecenia(nazwa);
+      expect(punkty(r), nazwa).toContain(`5. ${PONIZEJ_18}`);
+      expect(r.plainText, nazwa).not.toContain('Lek odstawia się');
+      expect(r.plainText, nazwa).not.toContain('5% masy początkowej');
+      expect(r.plainText, nazwa).not.toContain('Po około 16 tygodniach');
+    }
+    for (const nazwa of ['mysimba18', 'mysimbaBezWieku', 'mysimbaDorosly']) {
+      expect(punkty(zalecenia(nazwa)), nazwa).toContain(`5. ${DOROSLY}`);
+    }
   });
 
   it('informacja dla lekarza ma regułę roczną z ChPL pkt 4.2', () => {

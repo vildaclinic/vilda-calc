@@ -107,6 +107,9 @@ test('naltrekson/bupropion: odstawienie po 16 tygodniach i reguła po roku z ChP
   expect(dlaPacjenta).toHaveLength(1);
   expect(zalecenia).toContain(dlaPacjenta[0]);
   expect(zalecenia).not.toContain('Po około 16 tygodniach');
+  // Poniżej 18 lat (decyzja właściciela 2026-12-16, PR #1321, wariant b): termin oceny bez progu 5%.
+  const ponizej18 = await page.evaluate(() => window.ObesityResponseCriteria.zdaniaPacjentaLeku('mysimba', 15));
+  expect(ponizej18).toEqual(['Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.']);
 });
 
 test('semaglutyd: schemat dawkowania zna dawkę 7,2 mg', async ({ page }) => {
