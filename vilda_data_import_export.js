@@ -605,15 +605,39 @@ function bindPatientLoadPresentation(){
   }catch(_){}
 }
 bindPatientLoadPresentation();
+// Samodzielny Klirens nie ma kontrolera wizyty Gabinetu ani okna „Nowy pomiar”.
+// Zapamiętaj dokładnie ten powrót do edycji, który poprzedzał wybór osoby.
+function standaloneClcr(){
+  return r.__VILDA_HOME_GABINET_PREVIEW__===true&&r.parent===r&&!r.VildaHomeEncounter&&
+    !!f("clcrForm")&&!f("prevSummaryWrap");
+}
+function capturePreviousEncounter(){
+  try{
+    const intents=r.VildaUiIntents,store=r.sessionStorage,kind="open-encounter";
+    const flag="vildaHomeHistoricalEdit",historical=store.getItem(flag);
+    const raw=intents.peek(kind),key=intents.reservationKey(kind),reservation=store.getItem(key);
+    if(!raw&&(historical!=="1"||reservation))return null;
+    return function(){
+      if(r.VildaUiIntents!==intents||r.sessionStorage!==store||intents.peek(kind)!==raw||
+         store.getItem(key)!==reservation||store.getItem(flag)!==historical)return;
+      if(intents.clear(kind)&&historical==="1")store.removeItem(flag);
+    };
+  }catch(_){return null}
+}
 function captureAcceptedPatientLoad(options,localRestore){
   try{
     const target=options&&options.patientId,panel=r.VildaPanelPacjent,scope=captureSaveReceiptScope(r.VildaVault,vildaApplyLoadedDataSequence);
     if(!target||typeof target!=="string"||!scope||!panel||typeof panel.captureAcceptedLoadAuthority!=="function")return null;
     const authority=panel.captureAcceptedLoadAuthority(target,localRestore===true?0:1);if(!authority)return null;
     if(localRestore!==true||activePatientLoadChoiceRestore!==patientLoadPresentation)retirePatientLoadPresentation(patientLoadPresentation);
-    const token=Object.freeze({});
+    const token={};
     const load={token:token,serial:++acceptedPatientLoadSerial,target:target,panel:panel,authority:authority,
       scope:scope,adapter:Z(),document:r.document,parent:r.parent||null,phase:"captured",advance:localRestore===true?0:1,source:null,writtenJSON:null};
+    if(localRestore!==true&&scope.patientId!==target&&standaloneClcr()){
+      if(scope.patientId)load.retireEncounter=capturePreviousEncounter();
+      token.prepareMeasurement=record=>prepareStandaloneClcrMeasurement(load,record);
+    }
+    Object.freeze(token);
     acceptedPatientLoads.set(token,load);latestAcceptedPatientLoad=load;return token;
   }catch(_){return null}
 }
@@ -668,19 +692,76 @@ function prepareAcceptedPatientLoadCarry(current,load){
     Object.keys(current).forEach(function(key){delete current[key]});Object.assign(current,projected);return true;
   }catch(_){return false}
 }
+// Tylko wybór z bazy. Przed zastosowaniem danych zwiąż nową wizytę ze źródłem.
+// Po F5 nie wolno wyznaczać wersji wyjściowej z późniejszego stanu kartoteki.
+async function prepareStandaloneClcrMeasurement(load,record){
+  const current=()=>isAcceptedPatientLoadCurrent(load.token)&&standaloneClcr();
+  if(!current()||load.measurement)return false;
+  const patientId=load.target,row=record?.snapshots?.[0],profile=record?.profile;
+  try{
+    const vault=load.scope.vault,payload=row?.payload;
+    if(record?.patientId!==patientId||payload?.visit?.patientId!==patientId||!payload.visit.visitId||
+       payload._vildaVisitDraft||payload._visitCorrection?.alternatives?.length||
+       !row.snapshotId||!profile?.revisionId||!["ready","legacy"].includes(profile.status)||
+       !profile.data?.user)throw new Error();
+    const visit=r.VildaVisitContext.create({patientId});
+    const draft=r.VildaVisitContext.profileDraft(de(payload),profile.data);
+    const source={snapshotId:row.snapshotId,rev:row.rev||0,updatedAtISO:row.updatedAtISO||row.savedAtISO,
+      profileRevisionId:profile.revisionId,contentDigest:await vault.visitContentDigest(payload)};
+    if(!current())return false;
+    const sealed=await vault.encryptPayloadForCurrentUser({purpose:"clcr-first-visit-v1",visit,source});
+    if(!current())return false;
+    load.measurement={visit,sealed,payload,draft};
+    return true;
+  }catch(_){
+    if(current())warnMainSession("Nie można potwierdzić wersji wizyty. Sprawdź kartę pacjenta w Gabinecie.");
+    return false;
+  }
+}
+function committedClcrVisit(visit){
+  const saved=committedSaveWitness;
+  return saved&&saveReceiptScopeCurrent(saved.scope,saved)&&sameIdentifiedVisit(visit,JSON.parse(saved.payloadJSON).visit);
+}
+async function bindFirstClcrSave(sealed,visit,scope,authority,options){
+  const patientId=scope.patientId,visitId=visit?.visitId;
+  const isCurrent=()=>saveReceiptScopeCurrent(scope)&&mainSessionWriteAuthorityCurrent(authority)&&
+    sameIdentifiedVisit(visit,r.VildaVisitContext.capture(null,{patientId,readOnly:true}));
+  const proof=await scope.vault.decryptPayloadForCurrentUser(sealed.iv,sealed.data);
+  if(proof?.purpose!=="clcr-first-visit-v1"||!proof.source?.contentDigest||!proof.source.profileRevisionId||
+     patientId!==options.patientId||visit?.patientId!==patientId||!sameIdentifiedVisit(visit,proof.visit)||
+     ["origin","createdAtISO","clinicalDateISO"].some(key=>proof.visit[key]!==visit[key])||!isCurrent())
+    throw new Error("Nie można potwierdzić wersji wizyty. Sprawdź kartę pacjenta w Gabinecie.");
+  options.zrodloWizyty=proof.source;
+  options.firstVisit={patientId,visitId,isCurrent};
+}
 function finalizeAcceptedPatientLoadCarry(load){
   try{
     if(!acceptedPatientLoadContextCurrent(load,true)||!load.writtenJSON)return false;
     if(JSON.stringify(load.adapter.readMainSession())!==load.writtenJSON||!acceptedPatientLoadContextCurrent(load,true))return false;
     const authority=captureMainSessionWriteAuthority(),scope=captureSaveReceiptScope(r.VildaVault,vildaApplyLoadedDataSequence);
     if(!acceptedPatientLoadContextCurrent(load,true))return false;
-    rememberNativeSaveCarry(JSON.parse(load.writtenJSON),load.adapter,authority,scope);if(nativeSaveCarryWitness&&pendingAcceptedPatientLoad===load)pendingAcceptedPatientLoad=null;return !!nativeSaveCarryWitness;
+    const payload=JSON.parse(load.writtenJSON);
+    if(load.measurement&&(!sameIdentifiedVisit(payload.visit,load.measurement.visit)||payload._vildaVisitDraft||
+      !payload._vildaClcrSource||payload._vildaClcrSource.iv!==load.measurement.sealed.iv||
+      payload._vildaClcrSource.data!==load.measurement.sealed.data||
+      !sameIdentifiedVisit(payload.visit,r.VildaVisitContext.capture(null,{patientId:load.target,readOnly:true}))))return false;
+    rememberNativeSaveCarry(payload,load.adapter,authority,scope);
+    if(nativeSaveCarryWitness&&pendingAcceptedPatientLoad===load){
+      // Także po odroczonym zapisie. Samo zdarzenie wczytania nie potwierdza
+      // ani wyboru pacjenta, ani odczytu kopii nowej wizyty z pamięci karty.
+      if(load.measurement&&load.retireEncounter&&load.serial===acceptedPatientLoadSerial&&
+         scope.patientId===load.target&&load.phase==="completed"&&standaloneClcr())load.retireEncounter();
+      pendingAcceptedPatientLoad=null;
+    }
+    return !!nativeSaveCarryWitness;
   }catch(_){return false}
 }
 function runAcceptedPatientLoad(token,payload,callbacks){
   const load=acceptedPatientLoads.get(token),calls=callbacks||{};
   if(!isAcceptedPatientLoadCurrent(token)||!payload||typeof payload!=="object"||typeof calls.apply!=="function")return false;
   if(conflictsWithPatient(payload,load.target))return false;
+  if(load.measurement&&(load.measurement.payload!==payload||!standaloneClcr()))return false;
+  if(load.measurement)payload=load.measurement.draft;
   if(typeof calls.publish!=="function"&&load.scope.patientId!==load.target)return false;
   const previous=activeAcceptedPatientLoad;load.payload=payload;activeAcceptedPatientLoad=load;
   let presentationSucceeded=false;
@@ -696,7 +777,13 @@ function runAcceptedPatientLoad(token,payload,callbacks){
       if(!load.panel.completeAcceptedLoadAuthority(load.authority,false))return false;
     }else if(!load.panel.completeAcceptedLoadAuthority(load.authority,true))return false;
     load.phase="completed";
-    if(!acceptedPatientLoadContextCurrent(load,true)||!continueAcceptedGrowthHistoryRestore(load))return false;
+    if(!acceptedPatientLoadContextCurrent(load,true))return false;
+    if(load.measurement){
+      // Wynik pozostaje podglądem. Pierwszy zapis nie może poprawić wizyty źródłowej.
+      if(load.serial!==acceptedPatientLoadSerial||mainSessionPatientId()!==load.target||load.writtenJSON||
+         !sameIdentifiedVisit(load.measurement.visit,r.VildaVisitContext.load(load.measurement)))return false;
+    }
+    if(!continueAcceptedGrowthHistoryRestore(load))return false;
     // Podczas wczytywania formularza sesja mogła jeszcze wskazywać poprzednią
     // osobę. Dopiero potwierdzone wczytanie pozwala przekazać nowy pomiar.
     if(load.renalSwitch?.next){
@@ -1618,9 +1705,9 @@ if(homeEncounter&&(typeof sameVisit!=="function"||typeof r.VildaVault.visitConte
   return null;
 }
 const operationSequence=++saveOperationSequence;
-let submittedSaveFailure=null;
+let submittedSaveFailure=null,firstClcrSave=false;
 let saveReceipt={saved:false,reason:saveReceiptScope?"not-confirmed":"scope-unavailable"};
-const saveOperation=Promise.resolve().then(function(){
+const saveOperation=Promise.resolve().then(async function(){
 // A queued save still belongs to its captured owner, panel and patient.
 if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)||nativeSave&&!mainSessionWriteAuthorityCurrent(saveWriterAuthority)){const scopeError=new Error("Save session changed");scopeError.code="SESSION_CHANGED";throw scopeError}
 const queuedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
@@ -1645,6 +1732,14 @@ if(nativeSave&&a.visit?.visitId&&r.VildaVisitContext&&
   throw new Error("Nie można potwierdzić kartoteki tej wizyty. Wczytaj pacjenta ponownie.");
 }
 if(!Be3)Be4.requirePatientChoice=true;
+if(nativeSave&&!homeEncounter&&nativeSaveCarryFence.payloadJSON){
+  const prior=JSON.parse(nativeSaveCarryFence.payloadJSON);
+  if(prior?._vildaClcrSource&&!committedClcrVisit(a.visit)){
+    if(!sameIdentifiedVisit(a.visit,prior.visit))throw new Error("Sprawdź otwartą wizytę w Gabinecie.");
+    await bindFirstClcrSave(prior._vildaClcrSource,a.visit,saveReceiptScope,saveWriterAuthority,Be4);
+    firstClcrSave=true;
+  }
+}
 if(sameVisit&&!visitEdit){
   if(!Be4.zrodloWizyty||!sameVisit()||!ownsVisit())throw new Error("Otwórz ponownie kartę pacjenta przed zapisaniem nowej wizyty.");
   Be4.firstVisit={patientId:visitAction.patientId,visitId:visitAction.visitId,isCurrent:()=>sameVisit()&&ownsVisit()};
@@ -1715,7 +1810,7 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
   if(saveReceipt.referenceVerified){adoptAcceptedPatientLoadAfterOwnSave(saveReceiptScope,s);adoptNativeSaveCarryAfterOwnSave(saveReceiptScope,s);rememberOwnSaveBlankAge(saveBlankAgeStart,saveReceiptScope,s,JSON.parse(committedSaveWitness.payloadJSON));}
   // Publish the new generation immediately, even when the last keystroke's
   // autosave has already run. Hidden menu and Lab sources must never write.
-  if(nativeSave&&homeEncounter?.draftForSession&&saveReceipt.referenceVerified&&
+  if(nativeSave&&(homeEncounter?.draftForSession||firstClcrSave)&&saveReceipt.referenceVerified&&
      saveReceiptScopeCurrent(saveReceiptScope,s)&&mainSessionWriteAuthorityCurrent(saveWriterAuthority)){
     try{oe({force:true},saveWriterAuthority)}
     catch(_){markUnconfirmedMainSessionWrite(saveWriterAuthority)}
@@ -2196,6 +2291,7 @@ function mergeMainSessionOwnedFields(target,source,previous,previousWriter,scope
   if(r.VildaVisitContext)delete incoming.visit;
   // Browser-only metadata. Do not copy it into an archive or a comparison.
   delete incoming._vildaVisitDraft;
+  delete incoming._vildaClcrSource;
   // A live model can explicitly discard a pending result. A partial page
   // without that model may carry only this exact encounter's existing result.
   if(!ownsGhVisit(visitGhRecord,target.visit)&&sameIdentifiedVisit(target.visit,source.visit)&&
@@ -2550,6 +2646,9 @@ if(n.visit?.patientId&&r.__VILDA_HOME_GABINET_PREVIEW__===true){
   const prior=!marker&&!acceptedWrite&&nativeMainFence?.payloadJSON&&JSON.parse(nativeMainFence.payloadJSON);
   const retained=prior&&sameIdentifiedVisit(n.visit,prior.visit)&&prior._vildaVisitDraft;
   if(marker||retained)n._vildaVisitDraft=marker||retained;
+  if(acceptedWrite&&acceptedOperation.measurement)n._vildaClcrSource=acceptedOperation.measurement.sealed;
+  else if(prior?._vildaClcrSource&&sameIdentifiedVisit(n.visit,prior.visit)&&!committedClcrVisit(n.visit))
+    n._vildaClcrSource=prior._vildaClcrSource;
 }
 const w=writeMainDraft(i,n,authority,!acceptedWrite,saveScope);
 if(w&&acceptedWrite&&acceptedPatientLoadContextCurrent(acceptedOperation,true)){
