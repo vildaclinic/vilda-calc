@@ -149,6 +149,142 @@ async function synchronizedTabs() {
   return {cloud,first:await tab(),second:await tab(),publishNext};
 }
 
+// Expose two genuine encrypted images in a deterministic order, independently of
+// the clock. The reader calls syncPull once. There is no implicit retry in fetch.
+async function racingPull(changeBefore, intercept) {
+  const {cloud,first:reader,publishNext}=await synchronizedTabs();
+  const vault=reader.VildaVault, sync=reader.VildaSync;
+  const {slotId}=await vault.getSyncMaterial();
+  const old=cloud.sloty.get(slotId);
+  await publishNext();
+  const next=cloud.sloty.get(slotId);
+  cloud.sloty.set(slotId,old);
+  const calls=[], challenges=[], events=[];
+  const merge=vi.spyOn(vault,'mergeSyncPayload');
+  const confirm=vi.spyOn(vault,'confirmLegacySnapshot');
+  const before=sync._loadSyncState(slotId);
+  sync.onSyncStart(()=>events.push('start'));
+  sync.onSyncComplete(()=>events.push('complete'));
+  sync.onSyncError(()=>events.push('error'));
+  vi.stubGlobal('fetch',async(url,options)=>{
+    const {pathname,searchParams}=new URL(url);
+    expect(pathname).toContain('/slots/'+slotId+'/');
+    expect(options.method).toBe('GET');
+    const action=pathname.split('/').pop();
+    calls.push(action);
+    if(action==='snapshot') challenges.push(searchParams.get('challenge'));
+    if(action===changeBefore) cloud.sloty.set(slotId,next);
+    const response=await cloud.fetch(url,options);
+    return intercept ? intercept({action,response,count:calls.filter(x=>x===action).length,vault,old}) : response;
+  });
+  return {pull:()=>sync.syncPull(),merge,confirm,before,calls,challenges,events,sync,slotId,next};
+}
+
+it.each(['status','blob'])('restarts the read once after a newer publication before %s, with one merge and one completion',async action=>{
+  const r=await racingPull(action);
+  await expect(r.pull()).resolves.toMatchObject({action:'merged',etag:r.next.etag});
+  expect(r.calls.filter(x=>x==='status')).toHaveLength(2);
+  expect(r.calls.filter(x=>x==='blob')).toHaveLength(action==='blob'?2:1);
+  expect(r.challenges).toHaveLength(4);
+  expect(new Set(r.challenges).size).toBe(r.challenges.length);
+  expect(r.merge.mock.calls.map(([payload])=>payload.fullStateCheckpoint.revision)).toEqual([2]);
+  expect(r.confirm.mock.calls.filter(([,applied])=>applied).map(([head])=>head.revision)).toEqual([2]);
+  expect(r.events).toEqual(['start','complete']);
+  expect(r.sync._loadSyncState(r.slotId).localEtag).toBe(r.next.etag);
+});
+
+it.each([
+  ['same revision with a different ETag','unchanged',({action,response})=>{
+    if(action==='blob')response.headers.set('ETag','"'+ 'f'.repeat(32)+'"');
+    return response;
+  }],
+  ['corrupt blob under a newer ETag','blob',({action,response})=>action==='blob'
+    ? new Response(new Uint8Array(50),{headers:response.headers}) : response],
+  ['foreign ETag and unrelated publication','blob',({action,response})=>{
+    if(action==='blob')response.headers.set('ETag','"'+ 'e'.repeat(32)+'"');
+    return response;
+  }],
+  ['another slot in the fresh witness','status',async({action,response,count})=>action==='snapshot' && count===2
+    ? Response.json({...await response.json(),slotId:'a'.repeat(64)}) : response],
+  ['higher unbound revision','status',async({action,response,count})=>action==='snapshot' && count===2
+    ? Response.json({...await response.json(),bound:false}) : response],
+  ['higher revision covering less of the journal','status',async({action,response,count})=>action==='snapshot' && count===1
+    ? Response.json({...await response.json(),coveredThrough:1}) : response],
+  ['higher revision with previous digest','status',async({action,response,count,old})=>action==='snapshot' && count===2
+    ? Response.json({...await response.json(),digest:old.head.digest}) : response],
+  ['invalid challenge during the check','blob',async({action,response,count})=>action==='snapshot' && count===2
+    ? Response.json({...await response.json(),challenge:null}) : response],
+])('does not re-read or merge a mismatching response (%s)',async(_label,stage,intercept)=>{
+  const r=await racingPull(stage,intercept);
+  await expect(r.pull()).rejects.toMatchObject({code:'SYNC_SNAPSHOT_UNVERIFIED'});
+  expect(r.calls).toEqual(['snapshot','status',...(stage==='status'?[]:['blob']),'snapshot']);
+  expect(r.merge).not.toHaveBeenCalled();
+  expect(r.confirm.mock.calls.map(([head,applied])=>[head.revision,applied])).toEqual([[1,false]]);
+  expect(r.sync._loadSyncState(r.slotId)).toEqual(r.before);
+  expect(r.events).toEqual(['start','error']);
+});
+
+it('rejects a corrupt body with an unchanged ETag without a freshness probe',async()=>{
+  const r=await racingPull('unchanged',({action,response})=>action==='blob'
+    ? new Response(new Uint8Array(50),{headers:response.headers}) : response);
+  await expect(r.pull()).rejects.toMatchObject({code:'SYNC_SNAPSHOT_UNVERIFIED'});
+  expect(r.calls).toEqual(['snapshot','status','blob']);
+  expect(r.merge).not.toHaveBeenCalled();
+  expect(r.sync._loadSyncState(r.slotId)).toEqual(r.before);
+});
+
+it('does not repeat a failed merge even if the vault returns a matching error code',async()=>{
+  const r=await racingPull('unchanged');
+  const failure=Object.assign(new Error('fictional merge'),{code:'SYNC_SNAPSHOT_UNVERIFIED'});
+  r.merge.mockRejectedValueOnce(failure);
+  await expect(r.pull()).rejects.toBe(failure);
+  expect(r.calls).toEqual(['snapshot','status','blob','snapshot']);
+  expect(r.merge).toHaveBeenCalledTimes(1);
+  expect(r.sync._loadSyncState(r.slotId)).toEqual(r.before);
+});
+
+it('stops on the next change, even if it is at a different stage of the read',async()=>{
+  const r=await racingPull('status',({action,response})=>{
+    if(action==='blob')response.headers.set('ETag','"'+ 'f'.repeat(32)+'"');
+    return response;
+  });
+  await expect(r.pull()).rejects.toMatchObject({code:'SYNC_SNAPSHOT_UNVERIFIED'});
+  expect(r.calls).toEqual(['snapshot','status','snapshot','snapshot','status','blob']);
+  expect(r.merge).not.toHaveBeenCalled();
+  expect(r.sync._loadSyncState(r.slotId)).toEqual(r.before);
+  expect(r.events).toEqual(['start','error']);
+});
+
+it.each(['same','another'])('stops after unlocking the %s account during the fresh challenge',async owner=>{
+  const r=await racingPull('blob',async({action,count,response,vault})=>{
+    if(action==='snapshot' && count===2) {
+      const {userId}=vault.getCurrentUser();
+      vault.lock();
+      if(owner==='same')await vault.unlockUser(userId,HASLO_A);
+      else await vault.createUser(HASLO_A,{label:'Inne konto fikcyjne',iterations:1000});
+    }
+    return response;
+  });
+  await expect(r.pull()).rejects.toMatchObject({code:'SESSION_CHANGED'});
+  expect(r.calls).toEqual(['snapshot','status','blob','snapshot']);
+  expect(r.merge).not.toHaveBeenCalled();
+  expect(r.sync._loadSyncState(r.slotId)).toEqual(r.before);
+});
+
+it('checks the original slot again before the second read and sends no request under a different identity',async()=>{
+  const r=await racingPull('status',({action,count,response,vault})=>{
+    if(action==='snapshot' && count===2) {
+      const get=vault.getSyncMaterial;
+      vi.spyOn(vault,'getSyncMaterial').mockImplementationOnce(async()=>({...await get(),slotId:'a'.repeat(64)}));
+    }
+    return response;
+  });
+  await expect(r.pull()).rejects.toMatchObject({code:'SYNC_IDENTITY_CHANGED'});
+  expect(r.calls).toEqual(['snapshot','status','snapshot']);
+  expect(r.merge).not.toHaveBeenCalled();
+  expect(r.sync._loadSyncState(r.slotId)).toEqual(r.before);
+});
+
 it('reads a fresh witness when an honest response arrives after another tab has already applied the next revision', async () => {
   const {cloud,first,second,publishNext}=await synchronizedTabs();
   const waiting=Promise.withResolvers(), release=Promise.withResolvers(), challenges=[];

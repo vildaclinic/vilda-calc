@@ -1,0 +1,38 @@
+{
+  "vilda_sync.js": {
+    "baseSHA256": "3ac70d225f7a56c30b76390d8c83306fd03276948d6849e4be550b4b3ba046e4",
+    "integratedSHA256": "40085a55f741630d651b6ed4972c0613bf78c43ccc6ebf53b644e593e2f8d37e",
+    "changes": [
+      {
+        "offset": 32249,
+        "before": "async function LegacySnapshotHead(material,check,apply) {",
+        "after": "async function LegacySnapshotHead(material,check,apply,validate) {"
+      },
+      {
+        "offset": 32414,
+        "before": "    const h=await LegacyReadSnapshot(material,check); check();",
+        "after": "    const h=await LegacyReadSnapshot(material,check); check();\n    if (validate) validate(h);"
+      },
+      {
+        "offset": 33670,
+        "before": "async function LegacyValidateRead(material,head,bytes,headers,check) {\n  if (Lt(headers.get('ETag'))!==head.etag || await LegacySnapshotDigest(bytes)!==head.digest) throw LegacySnapshotInvalid();\n",
+        "after": "async function LegacyValidateRead(material,head,bytes,headers,check,allowNewer=false) {\n  const etag=Lt(headers.get('ETag'));\n  if (allowNewer && etag!==head.etag) await LegacyPullChanged(material,head,check,etag,bytes);\n  if (etag!==head.etag || await LegacySnapshotDigest(bytes)!==head.digest) throw LegacySnapshotInvalid();\n"
+      },
+      {
+        "offset": 34599,
+        "before": "const LegacyPullAdvanced=Symbol('newer confirmed snapshot before merge');\n",
+        "after": "const LegacyPullAdvanced=Symbol('newer confirmed snapshot before merge');\n// A publication may land between /snapshot, /status and /blob. Only a\n// freshly confirmed revision of this slot can account for a changed ETag.\n// Discard the response and share the single pre-merge retry in Bpw_pull.\n// Archives and migration use the strict validator without this option.\nasync function LegacyPullChanged(material,head,check,etag,bytes) {\n  if (typeof etag!=='string' || !/^[0-9a-f]{32}$/.test(etag) || etag===head.etag) throw LegacySnapshotInvalid();\n  const digest=bytes ? await LegacySnapshotDigest(bytes) : null;\n  check();\n  // Reject an unrelated response before recording a new local checkpoint.\n  await LegacySnapshotHead(material,check,null,function(latest){\n    if (!latest.bound || latest.revision<=head.revision || latest.coveredThrough<head.coveredThrough ||\n        latest.etag!==etag || latest.digest===head.digest || (digest && digest!==latest.digest)) throw LegacySnapshotInvalid();\n  });\n  check();\n  throw LegacyPullAdvanced;\n}\n"
+      },
+      {
+        "offset": 134844,
+        "before": "if((w.etag||'none')!==head.etag || !head.registered)throw LegacySnapshotInvalid();",
+        "after": "if((w.etag||'none')!==head.etag || !head.registered){\n  if (!retried) await LegacyPullChanged(e,head,check,w.etag);\n  throw LegacySnapshotInvalid();\n}\n"
+      },
+      {
+        "offset": 136818,
+        "before": "await LegacyValidateRead(e,head,x,A.headers,check);",
+        "after": "await LegacyValidateRead(e,head,x,A.headers,check,!retried);"
+      }
+    ]
+  }
+}

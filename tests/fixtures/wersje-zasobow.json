@@ -2280,8 +2280,8 @@
   "sha256": "a786c51aa13d6702c1571e062f753820081ce710a82c55542d9adc0fc2120e67"
  },
  "vilda_sync.js": {
-  "v": 63,
-  "sha256": "3ac70d225f7a56c30b76390d8c83306fd03276948d6849e4be550b4b3ba046e4"
+  "v": 64,
+  "sha256": "40085a55f741630d651b6ed4972c0613bf78c43ccc6ebf53b644e593e2f8d37e"
  },
  "vilda_sync_epoch.js": {
   "v": 4,
