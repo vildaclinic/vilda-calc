@@ -187,6 +187,18 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zmiany są wersje wpisów w dzienniku. Ślad nie jest pełny: DocPro zmienia listę także bez wpisu
     w dzienniku (R-13), a notatkę wersji można usunąć poza dziennikiem (R-15). Dotyczy tylko tej listy,
     do etapu 9 planu (decyzja właściciela z 2026-12-15, DO1 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; R-14).
+29. **Leczenie otyłości w Karcie (2026-12-16).** Właściciel przyjął decyzje DO2–DO4 i DO11 planu
+    `docs/OTYLOSC_DO_KARTY_PLAN.md`. Włączenie, Zakończenie, zmiana leku i pierwszy wpis cyklu powstają tylko w otwartej
+    wizycie, nowej albo najpóźniej zapisanej, i od razu ją zapisują. Poza wizytą wolno dodać tylko Kontynuację z masą od
+    pacjenta (źródło „Pacjent”), także ze zmianą dawki tego samego leku, oraz ją poprawić, usunąć i cofnąć usunięcie.
+    Poza wizytą działa też wybór jednej z dwóch równoległych wersji wpisu, także gdy przywraca unieważniony wpis
+    (DO2 f). To zapisane wyjątki od pkt 1 (R-11). Zgłoszenie odstawienia albo zmiany leku bez wizyty w gabinecie wpisuje
+    się w rozpoczętej wizycie bez pomiarów. Wpis z otwartej wizyty dostaje jej oznaczenie (nie dotyczy Kontynuacji ze
+    źródłem „Pacjent”), a Kosz wizyty nie usuwa wpisu ani zapisanego w tej wizycie unieważnienia. Zdarzenie przebiegu z
+    wcześniejszej wizyty unieważnia się z przyczyną; dodane w bieżącej wizycie można usunąć i cofnąć usunięcie, a ślad
+    zostaje na liście usuniętych wpisów (R-12). Od etapu 8a monitor w DocPro tylko pokazuje dane (R-13). Od etapu 1, gdy
+    notatkę wersji wpisu usunięto poza dziennikiem, liczy się poprzednia zachowana wersja, a ocena wg ChPL jest
+    wstrzymana (DO14 e z tego samego dnia; R-15). Pytanie prawne z § 5 pozostaje otwarte.
 
 ## 3. Reguły do brania pod uwagę
 

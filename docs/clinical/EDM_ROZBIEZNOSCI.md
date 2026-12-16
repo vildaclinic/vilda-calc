@@ -134,22 +134,25 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   źródło pomiaru i rodzaj urządzenia. Wyjątek: wersje przeniesione z dawnych punktów mają tylko chwilę
   przeniesienia, bez urządzenia. Nie ma oznaczenia osoby (R-06) ani powiązania z wizytą. Wpis od pacjenta nie
   ma pola informanta ani sposobu przekazania (`EDM_ZRODLA.md` § 7 pkt 15).
-- **Status.** Do decyzji — DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (które wpisy wymagają otwartej wizyty;
-  pomiar od pacjenta jako zapisany wyjątek). Pytanie prawne: instrukcja § 5.
+- **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO2 i DO4 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja
+  § 2 pkt 29): zdarzenia przebiegu tylko w otwartej wizycie, z jej oznaczeniem; poza wizytą zostaje zapisany wyjątek dla
+  pomiaru od pacjenta (Kontynuacja ze źródłem „Pacjent”, także ze zmianą dawki tego samego leku, z jej poprawką,
+  usunięciem i cofnięciem) oraz dla „Wybierz wersję”, także gdy przywraca unieważniony wpis (DO2 b, f). Wchodzi w
+  etapach 4–6 planu; do tego czasu stan jak wyżej. Pytanie prawne: instrukcja § 5 — otwarte.
 
 ## R-12. Usunięcie wpisu dziennika otyłości bez przyczyny, z cofnięciem
 
-- **Reguła.** Jak w R-02: wpisu się nie usuwa, błędny wpis oznacza się z przyczyną (rozporządzenie § 4 ust. 6,
-  przepis wprost dla papieru).
-  Decyzje właściciela dla punktów GH (2026-12-07 i 2026-12-08): punkt dodany w bieżącej wizycie można usunąć,
-  punkt z wcześniejszej wizyty dostaje unieważnienie z przyczyną, unieważnienia się nie cofa (decyzja B).
-  Dla dziennika otyłości takiej decyzji jeszcze nie ma.
+- **Reguła.** Jak w R-02: wpisu się nie usuwa, błędny wpis oznacza się z przyczyną (rozporządzenie § 4 ust. 6, przepis
+  wprost dla papieru). Decyzje właściciela dla punktów GH (2026-12-07 i 2026-12-08): punkt dodany w bieżącej wizycie
+  można usunąć, punkt z wcześniejszej wizyty dostaje unieważnienie z przyczyną, unieważnienia się nie cofa (decyzja B).
+  Dla dziennika otyłości właściciel zdecydował 2026-12-16 (DO3, status niżej).
 - **Stan.** „Usuń” w dzienniku po potwierdzeniu tworzy wersję wycofaną, bez pytania o przyczynę. Wpis zostaje
   na liście „Usunięte wpisy”, poprzednie wersje zostają. Usunięcie można cofnąć („Cofnij”, „Przywróć”) —
   z ustalenia (1) właściciela z 2026-11-17/18 (P-OTYLOSC-DZIENNIK). Poprawka wpisu tworzy nową wersję i nie
   pyta o przyczynę (jak R-03).
-- **Status.** Do decyzji — DO3 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (model usuwania i unieważniania wpisów
-  leczenia otyłości).
+- **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO3 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja § 2
+  pkt 29): zdarzenia przebiegu z wcześniejszej wizyty dostają unieważnienie z przyczyną, a dodane w bieżącej wizycie
+  usuwa się z możliwością cofnięcia; zwykła Kontynuacja — jak dziś. Wchodzi w etapie 6 planu.
 
 ## R-13. Monitor leczenia otyłości w DocPro zapisuje poza zapisem wizyty
 
@@ -170,8 +173,8 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   W powłoce aplikacji w „Tylko odczyt” działania monitora blokuje strażnik `vilda_docpro_visit_guard.js` —
   tylko przy włączonym nowym Gabinecie i wczytanym pacjencie. Samodzielny `docpro.html` tej bramki nie ma.
   Nie sprawdzono w przeglądarce.
-- **Status.** Do decyzji — etap 8a w `docs/OTYLOSC_DO_KARTY_PLAN.md` (otyłość w DocPro tylko do odczytu),
-  DO11.
+- **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO11 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja § 2
+  pkt 29): w etapie 8a otyłość w DocPro tylko do odczytu, z drogą cofnięcia. Do tego czasu stan jak wyżej.
 
 ## R-14. „Edytuj wizytę” zapisuje poprawkę w tym samym zapisie
 
@@ -183,10 +186,11 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   rozpoczętej wizyty, która ma już swój zapis (`revisionTarget`; z kodu i z sondy na module). Sprawdzone w kodzie
   (`vilda_home_encounter.js`, `revisionTarget`; `vilda_data_import_export.js:1583`; `vilda_vault.js:4224–4238`)
   i pomiarem na kodzie sejfu uruchomionym poza przeglądarką, na fikcyjnych danych; nie w przeglądarce.
-- **Status.** Do decyzji. Zapisane przy `docs/OTYLOSC_DO_KARTY_PLAN.md` (uzasadnienie wariantu M1); dotyczy
-  całej aplikacji, nie tylko leczenia otyłości. Dla zmian, które w liście leczenia otyłości w zapisie wizyty
-  robi kopia dziennika, właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja
-  § 2 pkt 28). Zmiany tej listy bez wpisu w dzienniku (np. R-13) i pozostała treść wizyty — do decyzji.
+- **Status.** Do decyzji. Zapisane przy `docs/OTYLOSC_DO_KARTY_PLAN.md` (uzasadnienie wariantu M1); dotyczy całej
+  aplikacji, nie tylko leczenia otyłości. Dla zmian, które w liście leczenia otyłości w zapisie wizyty robi kopia
+  dziennika, właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja § 2 pkt 28). Zmiany tej
+  listy bez wpisu w dzienniku (np. R-13) i pozostała treść wizyty — do decyzji; właściciel 2026-12-16 zlecił na to
+  osobny plan dla całej aplikacji.
 
 ## R-15. Usunięcie notatki wersji wpisu dziennika otyłości poza dziennikiem
 
@@ -197,4 +201,6 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
   `docs/OTYLOSC_DO_KARTY_PLAN.md`). W sejfie zostaje tylko znacznik usunięcia notatki, kasowany po 365 dniach.
   Zmierzone na kodzie dziennika poza przeglądarką, na fikcyjnych danych; drogi w starszej wersji aplikacji
   nie sprawdzono w przeglądarce.
-- **Status.** Do decyzji — etap 1 w `docs/OTYLOSC_DO_KARTY_PLAN.md` (widoczny stan „wersję usunięto”), DO14.
+- **Status.** Do wdrożenia. Decyzja właściciela z 2026-12-16 (DO14 e w `docs/OTYLOSC_DO_KARTY_PLAN.md`; instrukcja § 2
+  pkt 29): przy stanie „wersję usunięto” liczy się poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana. Wchodzi
+  w etapie 1 planu; trwały zapis tego stanu przedstawi do akceptacji PR punktu 5 etapu 1.
