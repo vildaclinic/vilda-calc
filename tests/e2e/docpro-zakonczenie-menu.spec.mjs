@@ -1,10 +1,11 @@
 import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
-import { shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
+import { FICTIONAL_VAULT_PASSWORD, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { prepareVisit, patientRecord } from '../support/visit-identity-fixture.mjs';
 import {
-  finishDocProVisit, openPatientOverview, openPatientPopover, openVisitAnalysis,
+  expectPatientChipStatus, finishDocProVisit, openPatientOverview, openPatientPopover, openVisitAnalysis,
 } from '../support/gabinet-visit-navigation.mjs';
 
 test.use({ serviceWorkers: 'block', reducedMotion: 'reduce' });
@@ -105,6 +106,91 @@ test('DocPro na komputerze — dostępne z klawiatury menu przy zapisie i powró
   await expectFinished('47.3', saved);
   await openDocPro(page, 'browse');
   await expect(toggle).toBeHidden();
+});
+
+test('DocPro — pomiar bez lat, daty i identyfikatora po przyjęciu z bazy i F5 w otwartej wizycie', async ({ page, context }) => {
+  const { frame, ids } = await prepareVisit(page, { shell: true });
+  let start = frame;
+  const state = () => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+  const { visitId } = await state();
+  const otherPatient = await patientRecord(start, ids.b);
+  let doc = await openDocPro(page, 'edit');
+  await expect(doc.locator('#weight')).toHaveValue('47');
+
+  // Starszy zapis z drugiego okna ma jedynie wiek w miesiącach i dwa wyniki.
+  const legacy = { ageMonths: 90, height: 124, weight: 25 };
+  const other = await context.newPage();
+  await other.goto('/index.html', { waitUntil: 'load' });
+  await other.waitForFunction(() => Boolean(window.VildaVault));
+  await other.evaluate(async ({ id, password, row }) => {
+    const vault = window.VildaVault;
+    const [account] = await vault.listUsers();
+    await vault.unlockUser(account.userId, password);
+    const payload = (await vault.getPatient(id)).snapshots[0].payload;
+    payload.advanced.data.measurements.push(row);
+    await vault.savePatient(payload, { patientId: id });
+  }, { id: ids.a, password: FICTIONAL_VAULT_PASSWORD, row: legacy });
+  await other.close();
+  await page.bringToFront();
+  const snapshots = async () => (await patientRecord(start, ids.a)).snapshots;
+  const previous = await snapshots();
+  expect(previous[0].payload.advanced.data.measurements).toContainEqual(legacy);
+  // Zostawiamy wizytę w edycji. Zakończenie wczytałoby podgląd z nową bazą porównania.
+  await page.locator('#saveDataBtnSidebar').click();
+  const conflict = doc.getByRole('alertdialog', { name: 'Ktoś inny zmienił ten rekord po wczytaniu danych' });
+  await expect(conflict).toBeVisible({ timeout: 30_000 });
+  await expect(conflict).toContainText('124 cm');
+  await conflict.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
+  await expect(conflict).toHaveCount(0);
+  await expect.poll(state, { timeout: 30_000 }).toMatchObject({
+    mode: 'new', visitId, snapshotId: expect.any(String), revision: 0, busy: false,
+  });
+  const accepted = await snapshots();
+  expect(accepted.slice(1)).toEqual(previous);
+  const [saved] = accepted;
+  expect(saved).toMatchObject({ snapshotId: (await state()).snapshotId, rev: 0,
+    payload: { visit: { patientId: ids.a, visitId }, user: { weight: 47 } } });
+  const rows = saved.payload.advanced.data.measurements;
+  expect(rows.map(row => row.ageMonths)).toEqual([84, 90, 108, 120, 144, 156]);
+  expect(rows[1]).toEqual(legacy);
+
+  async function expectStatus(status) {
+    await expect.poll(() => doc.evaluate(() => {
+      const indicator = window.VildaSaveStatusIndicator;
+      const decision = indicator.getCurrentDecision();
+      return decision.ready && [decision.state, indicator.getState()];
+    }), { timeout: 15_000 }).toEqual([status, status]);
+    await expectPatientChipStatus(page, status);
+  }
+  async function expectUnchanged() {
+    await expect(page).toHaveURL(/#\/docpro$/);
+    await expect.poll(() => doc.evaluate(() => {
+      const session = window.VildaPersistence.readMainSession();
+      const current = window.VildaDataImportExport.captureCurrentUserDataReadOnly({ base: session });
+      return {
+        patient: sessionStorage.getItem('vildaCurrentPatientId'), visit: session?.visit,
+        measurement: current?.advanced?.data?.measurements?.[1],
+        rows: session?.advanced?.data?.measurements?.map(r => [r.ageMonths, r.height, r.weight]),
+      };
+    }), { timeout: 20_000 }).toMatchObject({ patient: ids.a, visit: { patientId: ids.a, visitId },
+      measurement: { ...legacy, ageYears: 7.5 },
+      rows: rows.map(r => [r.ageMonths, r.height, r.weight]) });
+    await expectStatus('saved');
+    expect(await snapshots()).toEqual(accepted);
+  }
+  await expectUnchanged();
+  await page.reload({ waitUntil: 'load' });
+  start = await shellFrame(page);
+  doc = await shellFrame(page, 'DocPro');
+  await readyForPatient(doc);
+  await expect(doc.locator('html')).toHaveAttribute('data-docpro-visit-mode', 'edit', { timeout: 30_000 });
+  await expectUnchanged();
+  const weight = doc.locator('#weight');
+  await weight.fill('47.5');
+  await weight.blur();
+  await expectStatus('dirty');
+  expect(await snapshots()).toEqual(accepted);
+  expect(await patientRecord(start, ids.b)).toEqual(otherPatient);
 });
 
 for (const [label, device, width, height] of [

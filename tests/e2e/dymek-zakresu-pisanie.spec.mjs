@@ -26,7 +26,12 @@ async function otworzStart(page) {
 const dymek = (page, id) => page.locator(`label:has(#${id}) .vild-range-tip.is-on`);
 
 async function wpisz(page, id, tekst) {
-  await page.locator('#' + id).focus();
+  // Podczas odtwarzania sesji pola są już w DOM, lecz przeglądarka
+  // przekazuje klawisze do body, dopóki pole nie przyjmie fokusu.
+  const field = page.locator('#' + id);
+  await expect(field).toBeVisible();
+  await field.focus();
+  await expect(field).toBeFocused();
   await page.keyboard.press('ControlOrMeta+A');
   await page.keyboard.press('Backspace');
   for (const znak of tekst) {
