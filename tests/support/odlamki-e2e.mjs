@@ -17,8 +17,9 @@ import { PLIKI as PLIKI_ZALECEN_OTYLOSCI } from './otylosc-zalecenia-siatka.mjs'
 // a każdy wolny worker bierze następny plik (Dispatcher, fullyParallel: false). Czas odłamka to
 // więc nie suma / 4, tylko wynik tej kolejki — długi plik na końcu kolejki wydłuża ogon.
 // podziel() zaczyna od LPT po sumach i poprawia przydział, dopóki maleje najdłuższy
-// ZASYMULOWANY czas odłamka. Wyjątek od modelu: siatki (PLIKI_CIEZKIE) zajmują cały runner,
-// więc podziel() rozkłada je równo po odłamkach (opis przy PLIKI_CIEZKIE).
+// ZASYMULOWANY czas odłamka. Siatki (PLIKI_CIEZKIE) zajmują cały runner: w modelu czekają na
+// wszystkie workery i zajmują je wszystkie, a podziel() rozkłada je równo po odłamkach i ich
+// nie przenosi (opis przy PLIKI_CIEZKIE).
 //
 // Czasy plików: tests/fixtures/czasy-e2e.json (sekundy na plik, wszystkie projekty razem).
 // Plik bez pomiaru (nowy) dostaje szacunek: liczba testów × mediana sekund na test.
@@ -147,17 +148,20 @@ export const SIATKI_MONITORA_OTYLOSCI = Object.freeze({
   dokumentyBezWersji: Object.freeze(['docpro.html']),
 });
 
-// Pliki ciężkie dla planera: siatki zamrażające. Każda uruchamia 4 przeglądarki naraz (4 równoległych pracowników z
-// własnym kontekstem), czyli zajmuje cały runner odłamka (4 vCPU), a model kolejki liczy każdy plik jako jednego
-// workera — dla niego siatka obok trzech innych plików nic nie kosztuje. Przebieg 49673376148 (PR #1295, 1e68424b):
-// po wpisaniu czasów siatek otyłości do tabeli poprawa przydziału zebrała wszystkie trzy w jednym odłamku razem z
-// home-gabinet-overview, pwa-pierwsza-wizyta, pwa-strony-offline i save-commit-reference. Odłamek trwał 19,2 min
-// wobec szacunku 8 min 40 s, a siatki monitora i „Zaleceń” 13,5 i 12,5 min wobec 7,5–9,8 i 6,3–8,4 min w trzech
-// wcześniejszych przebiegach (49643481296, 49660764689, 49670318680), gdzie trzy siatki też szły w jednym odłamku,
-// ale tylko z lżejszymi plikami (odłamek 8,6–11,5 min).
-// Dlatego podziel() rozkłada siatki najpierw i osobno, od najdłuższej: każdą do odłamka z najmniejszą liczbą siatek,
-// a przy remisie z najmniejszą sumą czasów, więc na odłamek przypada najwyżej ceil(liczba siatek / liczba odłamków)
-// siatek. Poprawa przydziału siatek nie przenosi i nie zamienia.
+// Pliki ciężkie dla planera: siatki zamrażające. Każda otwiera 4 konteksty przeglądarki naraz (4 równoległych
+// pracowników, do 4 rdzeni), czyli zajmuje cały runner odłamka (4 vCPU). Model kolejki liczył każdy plik jako
+// jednego workera, więc siatka obok trzech innych plików nic w nim nie kosztowała. Przebieg 49673376148 (PR #1295,
+// 1e68424b): po wpisaniu czasów siatek otyłości do tabeli poprawa przydziału zebrała wszystkie trzy w jednym odłamku
+// z home-gabinet-overview, pwa-pierwsza-wizyta, pwa-strony-offline i save-commit-reference. Odłamek trwał 19,2 min
+// przy szacunku 8 min 40 s; tyle trwał sam home-gabinet-overview, który w trzech wcześniejszych przebiegach
+// (49643481296, 49660764689, 49670318680), w odłamku bez siatek, trwał 11,6–12,2 min. Siatki monitora i „Zaleceń”
+// trwały 13,5 i 12,5 min wobec 7,5–9,8 i 6,3–8,4 min w tych przebiegach, gdzie trzy siatki też szły w jednym
+// odłamku, ale tylko z lżejszymi plikami (odłamek 8,6–11,5 min). Dlatego: (1) w modelu kolejki (czasKolejki,
+// symulujOdlamek, podziel) plik ciężki czeka, aż zwolnią się wszystkie workery, i zajmuje je wszystkie na swój czas;
+// (2) podziel() rozkłada siatki najpierw i osobno, od najdłuższej: każdą do odłamka z najmniejszą liczbą siatek, a
+// przy remisie z najmniejszą sumą czasów, więc na odłamek przypada najwyżej ceil(liczba siatek / liczba odłamków)
+// siatek; (3) poprawa przydziału siatek nie przenosi i nie zamienia. Reguła nie naprawia tabeli czasów:
+// home-gabinet-overview i home-gabinet-rapid mają w niej 405 i 90,4 s, a na CI trwają ok. 12 i 6 min.
 export const PLIKI_CIEZKIE = Object.freeze([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki,
   SIATKA_ZALECEN_OTYLOSCI.plik]);
 
@@ -348,30 +352,32 @@ export function szacujCzasy(pliki, czasy) {
 /**
  * Czas kolejki odłamka w modelu Dispatchera Playwrighta: pliki w kolejności `poz` (lista musi
  * być już tak posortowana), każdy kolejny plik bierze worker, który najwcześniej się zwolni
- * (przy remisie — o najniższym numerze). `pomin` i `dodaj` liczą wariant bez jednego pliku
- * albo z jednym dodatkowym, bez kopiowania listy.
+ * (przy remisie — o najniższym numerze). Plik ciężki (`ciezki` — zbiór nazw) czeka, aż zwolnią
+ * się wszystkie workery, i zajmuje je wszystkie na swój czas. `pomin` i `dodaj` liczą wariant
+ * bez jednego pliku albo z jednym dodatkowym, bez kopiowania listy.
  */
-function czasKolejki(lista, workery, pomin = null, dodaj = null) {
+function czasKolejki(lista, workery, pomin = null, dodaj = null, ciezki = new Set()) {
   const wolny = new Array(Math.max(1, workery)).fill(0);
-  const wez = (sekundy) => {
+  const wez = (p) => {
+    if (ciezki.has(p.plik)) { wolny.fill(Math.max(...wolny) + p.sekundy); return; }
     let i = 0;
     for (let k = 1; k < wolny.length; k += 1) if (wolny[k] < wolny[i]) i = k;
-    wolny[i] += sekundy;
+    wolny[i] += p.sekundy;
   };
   let wstawiony = !dodaj;
   for (const p of lista) {
-    if (!wstawiony && dodaj.poz < p.poz) { wez(dodaj.sekundy); wstawiony = true; }
-    if (p !== pomin) wez(p.sekundy);
+    if (!wstawiony && dodaj.poz < p.poz) { wez(dodaj); wstawiony = true; }
+    if (p !== pomin) wez(p);
   }
-  if (!wstawiony) wez(dodaj.sekundy);
+  if (!wstawiony) wez(dodaj);
   return Math.max(...wolny);
 }
 
 const wgPoz = (a, b) => a.poz - b.poz;
 
-/** Czas odłamka (kolejka workerów Playwrighta) dla plików w dowolnej kolejności tablicy. */
-export function symulujOdlamek(pliki, workery = WORKERY_NA_ODLAMEK) {
-  return czasKolejki([...pliki].sort(wgPoz), workery);
+/** Czas odłamka (kolejka workerów Playwrighta, pliki ciężkie jak w podziel()) dla plików w dowolnej kolejności. */
+export function symulujOdlamek(pliki, workery = WORKERY_NA_ODLAMEK, ciezkie = PLIKI_CIEZKIE) {
+  return czasKolejki([...pliki].sort(wgPoz), workery, null, null, new Set(ciezkie));
 }
 
 // Porównanie przydziałów: najpierw najdłuższy odłamek, potem kolejne (malejąco) — tak, żeby
@@ -436,7 +442,9 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
   // dostają nowe tablice przed push/sort. WeakMap wiąże więc prefiksy z jednym
   // niezmiennym obrazem grupy tylko w tym wywołaniu podziel().
   const prefiksy = new WeakMap();
-  const wez = (wolny, sekundy) => {
+  // Plik ciężki: jak w czasKolejki — czeka na wszystkie workery i zajmuje je wszystkie.
+  const wez = (wolny, p) => {
+    if (jestCiezki(p)) { wolny.fill(Math.max(...wolny) + p.sekundy); return; }
     let i = 0;
     if (wolny.length === 4) {
       // CI ma cztery workery. Trzy porównania bez pętli zachowują
@@ -447,7 +455,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     } else {
       for (let k = 1; k < wolny.length; k += 1) if (wolny[k] < wolny[i]) i = k;
     }
-    wolny[i] += sekundy;
+    wolny[i] += p.sekundy;
   };
   const liczCzas = (lista, pomin = null, dodaj = null) => {
     let zapis = prefiksy.get(lista);
@@ -456,7 +464,7 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
       const stany = [wolny.slice()], pozycje = new Map();
       lista.forEach((p, i) => {
         pozycje.set(p, i);
-        wez(wolny, p.sekundy);
+        wez(wolny, p);
         stany.push(wolny.slice());
       });
       zapis = { stany, pozycje };
@@ -478,17 +486,18 @@ export function podziel(pliki, { odlamki, workery = WORKERY_NA_ODLAMEK, maksKrok
     let wstawiony = !dodaj;
     for (let i = od; i < lista.length; i += 1) {
       const p = lista[i];
-      if (!wstawiony && dodaj.poz < p.poz) { wez(wolny, dodaj.sekundy); wstawiony = true; }
-      if (p !== pomin) wez(wolny, p.sekundy);
+      if (!wstawiony && dodaj.poz < p.poz) { wez(wolny, dodaj); wstawiony = true; }
+      if (p !== pomin) wez(wolny, p);
     }
-    if (!wstawiony) wez(wolny, dodaj.sekundy);
+    if (!wstawiony) wez(wolny, dodaj);
     return Math.max(...wolny);
   };
 
   // 2) Poprawa wg zasymulowanego czasu: przeniesienie pliku z najdłuższego odłamka albo zamiana
   //    pary plików — pierwsza zmiana, która skraca przydział (porównanie `lepszy`). Każdy krok
   //    ściśle poprawia przydział, więc pętla się kończy; `maksKrokow` to tylko bezpiecznik.
-  //    Pliki ciężkie nie biorą udziału: model kolejki nie widzi ich kosztu i zebrałby je razem.
+  //    Pliki ciężkie nie są przenoszone ani zamieniane (zostają tam, gdzie postawił je krok 1),
+  //    ale ich koszt w modelu kolejki (wszystkie workery) widać przy przenoszeniu innych plików.
   const czasy = grupy.map((g) => liczCzas(g));
   for (let krok = 0; krok < maksKrokow; krok += 1) {
     const obecny = klucz(czasy);

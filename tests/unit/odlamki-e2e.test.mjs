@@ -206,7 +206,7 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
   const gdzie = (odlamki, nazwa) => odlamki.findIndex((o) => o.pliki.some((p) => p.plik === nazwa));
   const [GH, MONITOR, DZIENNIK, ZALECENIA] = PLIKI_CIEZKIE;
 
-  it('pliki ciężkie to cztery siatki zamrażające, każda istnieje i uruchamia 4 przeglądarki naraz', () => {
+  it('pliki ciężkie to cztery siatki zamrażające, każda otwiera 4 konteksty przeglądarki naraz', () => {
     expect(PLIKI_CIEZKIE).toEqual([SIATKA_KALKULATORA_GH.plik, ...SIATKI_MONITORA_OTYLOSCI.pliki, SIATKA_ZALECEN_OTYLOSCI.plik]);
     for (const nazwa of PLIKI_CIEZKIE) expect(fs.existsSync(path.join(korzen, 'tests/e2e', nazwa)), nazwa).toBe(true);
     const zrodlo = (wzgledna) => fs.readFileSync(path.join(korzen, wzgledna), 'utf8');
@@ -215,9 +215,31 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
     expect(zrodlo('tests/support/otylosc-zalecenia-siatka.mjs')).toMatch(/wykonajWszystkie\(browser, przypadki, \{ rownolegle = 4\b/);
   });
 
+  it('każdy spec z równoległymi pracownikami siatki jest w PLIKI_CIEZKIE, i odwrotnie', () => {
+    // Siatka to spec, który sam uruchamia pracowników (Promise.all(Array.from({ length: … }, …))) albo bierze
+    // wykonajWszystkie z pomocnika siatki. Planer musi o niej wiedzieć, inaczej traktuje ją jak zwykły plik.
+    const katalog = path.join(korzen, 'tests/e2e');
+    const siatki = fs.readdirSync(katalog).filter((n) => n.endsWith('.spec.mjs')).sort().filter((n) => {
+      const kod = fs.readFileSync(path.join(katalog, n), 'utf8');
+      return /Promise\.all\(\s*Array\.from\(\s*\{\s*length:/.test(kod)
+        || /\bwykonajWszystkie\b[^;]*?from\s*['"]\.\.\/support\/[^'"]*-siatka\.mjs['"]/s.test(kod);
+    });
+    expect(siatki, 'dopisz siatkę do PLIKI_CIEZKIE w tests/support/odlamki-e2e.mjs (albo usuń stamtąd plik, który nią nie jest)')
+      .toEqual([...PLIKI_CIEZKIE].sort());
+  });
+
+  it('symulujOdlamek: plik ciężki czeka na wszystkie workery i zajmuje je wszystkie', () => {
+    const wejscie = [plik('a.spec.mjs', 10, 0), plik(MONITOR, 100, 1), plik('b.spec.mjs', 10, 2)];
+    // a na workerze 0 (10 s); siatka startuje po 10 s i zajmuje wszystkie do 110 s; b kończy po 120 s.
+    expect(symulujOdlamek(wejscie, 4)).toBe(120);
+    // Bez reguły siatka biegnie obok a i b na osobnym workerze: 100 s.
+    expect(symulujOdlamek(wejscie, 4, [])).toBe(100);
+  });
+
   // Zestaw PR #1295 z przebiegu 49673376148 (1e68424b): 22 pliki, czasy z tabeli, kolejka Playwrighta (desktop
   // alfabetycznie, potem projekt mobilny). Bez reguły planer dał 1/3 = trzy siatki, home-gabinet-overview, dwa testy
-  // PWA i save-commit-reference (szacunek 8 min 40 s, na CI 19,2 min), a dwa pozostałe odłamki po ok. 1 min.
+  // PWA i save-commit-reference (szacunek 8 min 40 s, na CI 19,2 min), a dwa pozostałe odłamki: szacunek 1 min 05 s
+  // i 1 min 30 s (na CI 1,9 i 3,9 min).
   const PRZEBIEG_49673376148 = Object.entries({
     'application.spec.mjs': 9.1, 'care-plans-sync.spec.mjs': 61.7, 'care-templates-vault-indexeddb.spec.mjs': 4.8,
     'home-gabinet-overview.spec.mjs': 405, 'home-gabinet-rapid.spec.mjs': 90.4, 'home-gabinet-visit-trash.spec.mjs': 43.4,
@@ -240,7 +262,22 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
     const odlamki = podziel(PRZEBIEG_49673376148, { odlamki: 3 });
     sprawdzPodzial(PRZEBIEG_49673376148, odlamki);
     expect(odlamki.map(ilePlikowCiezkich)).toEqual([1, 1, 1]);
-    expect(odlamki.every((o) => o.pliki.length > 0)).toBe(true);
+    // home-gabinet-overview (na CI ok. 12 min sam) idzie do odłamka z najkrótszą siatką, nie do monitora.
+    expect(gdzie(odlamki, 'home-gabinet-overview.spec.mjs')).toBe(gdzie(odlamki, DZIENNIK));
+    // Czasy przypięte jak w „przy niezmiennym maksimum…”: osłabiona poprawa przydziału je zmienia.
+    expect(odlamki.map((o) => o.czas).sort((a, b) => b - a)).toEqual([674.4, 623.7, 615.1]);
+    for (const o of odlamki) expect(o.czas).toBeCloseTo(symulujOdlamek(o.pliki), 1);
+  });
+
+  it('przypadek z CI: poprawa przydziału przy siatkach nie dokłada pracy do odłamka z siatką „za darmo”', () => {
+    // Bez kosztu siatki w modelu poprawa przenosiła home-gabinet-overview, home-gabinet-rapid i inne do odłamka
+    // z siatką monitora (szacunek dalej 520,2 s, bo siatka zajmowała w nim jednego workera).
+    const samoLpt = podziel(PRZEBIEG_49673376148, { odlamki: 3, maksKrokow: 0 });
+    const zPoprawa = podziel(PRZEBIEG_49673376148, { odlamki: 3 });
+    const zMonitorem = zPoprawa[gdzie(zPoprawa, MONITOR)];
+    const innaPraca = zMonitorem.pliki.filter((p) => p.plik !== MONITOR).reduce((s, p) => s + p.sekundy, 0);
+    expect(innaPraca).toBeLessThanOrEqual(250);
+    expect(Math.max(...zPoprawa.map((o) => o.czas))).toBeLessThan(Math.max(...samoLpt.map((o) => o.czas)));
   });
 
   it('cztery siatki na trzy odłamki: najwyżej dwie razem i są to dwie najkrótsze', () => {
@@ -275,14 +312,26 @@ describe('podziel — siatki (PLIKI_CIEZKIE) w osobnych odłamkach', () => {
     const samoLpt = podziel(wejscie, { odlamki: 3, maksKrokow: 0 });
     const zPoprawa = podziel(wejscie, { odlamki: 3 });
     for (const nazwa of PLIKI_CIEZKIE) expect(gdzie(zPoprawa, nazwa), nazwa).toBe(gdzie(samoLpt, nazwa));
-    // Poprawa nadal działa na pozostałych plikach.
-    expect(Math.max(...zPoprawa.map((o) => o.czas))).toBeLessThanOrEqual(Math.max(...samoLpt.map((o) => o.czas)));
+    // Poprawa nadal działa na pozostałych plikach: skraca najdłuższy odłamek (857,8 → 846,2 s).
+    expect(Math.max(...zPoprawa.map((o) => o.czas))).toBeLessThan(Math.max(...samoLpt.map((o) => o.czas)));
   });
 
   it('z siatkami podział jest deterministyczny i nie zależy od kolejności wejścia', () => {
     const wejscie = [...PRZEBIEG_49673376148, plik(GH, 300, PRZEBIEG_49673376148.length)];
     expect(nazwy(podziel([...wejscie].reverse(), { odlamki: 3 }))).toEqual(nazwy(podziel(wejscie, { odlamki: 3 })));
   });
+
+  it.each([3, 4, 6, 8, 12])('pełny zestaw z dysku na %i odłamków: z regułą najdłuższy odłamek nie jest dłuższy niż bez niej', (n) => {
+    // Ocena w modelu z kosztem siatek (symulujOdlamek). Przed dodaniem kosztu do kroku poprawy przy 12 odłamkach
+    // odłamki z siatkami lądowały na szczycie szacunków, a najdłuższy wypadał gorzej niż bez reguły.
+    const czasy = wczytajCzasy().pliki;
+    const naDysku = fs.readdirSync(path.join(korzen, 'tests/e2e')).filter((x) => x.endsWith('.spec.mjs')).sort();
+    const wejscie = szacujCzasy(naDysku.map((x) => ({ plik: x, testy: 1 })), czasy);
+    const najdluzszy = (plan) => Math.max(...plan.map((o) => symulujOdlamek(o.pliki)));
+    const zRegula = podziel(wejscie, { odlamki: n });
+    expect(najdluzszy(zRegula)).toBeLessThanOrEqual(najdluzszy(podziel(wejscie, { odlamki: n, ciezkie: [] })));
+    for (const o of zRegula) expect(o.czas).toBeCloseTo(symulujOdlamek(o.pliki), 1);
+  }, 60_000);
 
   it('bez siatek w zestawie podział jest taki sam jak bez reguły', () => {
     const bezSiatek = PRZEBIEG_49673376148.filter((p) => !PLIKI_CIEZKIE.includes(p.plik));
