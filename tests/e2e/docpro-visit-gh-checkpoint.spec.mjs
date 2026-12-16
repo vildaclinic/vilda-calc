@@ -1,6 +1,6 @@
 import { expect, test } from '@playwright/test';
 import { createFictionalVault, fictionalPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu, closeChromeMenu } from '../support/chrome-menu-fixture.mjs';
 
 test.use({ serviceWorkers: 'block' });
@@ -85,7 +85,7 @@ test('obliczenie GH i pomiary zapisują się w otwartej wizycie z DocPro i Anali
   doc = await openDocPro();
   await expect(doc.locator('[data-gh-visit-label]')).toHaveText('Obliczenie zapisane w tej wizycie');
   const finalVersion = await saved();
-  await doc.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+  await finishDocProVisit(doc);
   await expect.poll(state, { timeout: 60_000 }).toMatchObject({
     mode: 'browse', visitId, snapshotId: first.snapshotId, busy: false,
   });
@@ -145,7 +145,7 @@ test('DocPro zapisuje spożycie wybranej wizyty i zachowuje osobny pomiar z tego
   expect(updated.payload.intake).toMatchObject({pal: native.pal, estKcalPerDay: native.estKcalPerDay});
   expect(updated.payload.intake.history.find(row => row.height === 157 && row.weight === 45)).toEqual(archivedManual);
   await closeChromeMenu(page);
-  await doc.getByRole('button', {name: 'Zakończ wizytę', exact: true}).click();
+  await finishDocProVisit(doc);
   await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id), ids.a), {timeout: 30_000})
     .toMatchObject({mode: 'browse', visitId: original.visitId, busy: false});
   expect(await saved()).toEqual(updated);

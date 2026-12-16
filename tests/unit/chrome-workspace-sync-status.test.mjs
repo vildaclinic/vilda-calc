@@ -203,9 +203,14 @@ it('shows the checked encounter date on Start and DocPro only when the visible s
   const ctx=vm.createContext({Cm_menuOwner:()=>({vault,userId:'fictional-account'}),
     r:{VildaShell:{captureHomeVisitWriter:()=>({encounter,isCurrent:()=>currentWriter})}}});
   vm.runInContext(saveSource,ctx);
-  const caption=()=>ctx.Ch_saveSource({win,doc:{}}).caption;
+  const finish={hasAttribute:key=>key==='data-visit-active'};
+  const doc={getElementById:id=>id==='docproFinishVisit'?finish:null};
+  const source=()=>ctx.Ch_saveSource({win,doc});
+  const caption=()=>source().caption;
+  expect(source().docproFinish).toBeNull();
   expect(caption()).toBe('Wizyta · 17.09.2026');
   delete win.VildaHomeEncounter;win.frameElement={title:'DocPro'};
+  expect(source().docproFinish).toMatchObject({button:finish,patientId,visitId});
   expect(caption()).toBe('Wizyta · 17.09.2026');
   dateCertain=false;expect(caption()).toBe('Wizyta · data nieustalona');
   currentWriter=false;expect(caption()).toBeNull();

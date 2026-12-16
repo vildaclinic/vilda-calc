@@ -3,6 +3,7 @@ import { devices } from '@playwright/test';
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
+import { finishDocProVisit } from '../support/gabinet-visit-navigation.mjs';
 
 test.beforeEach(prepareFictionalPlan);
 
@@ -324,7 +325,7 @@ test('shell: Zapisz zapisuje aktywny DocPro, Karta i Baza zachowują pacjenta, a
   await expect.poll(() => created.frame.evaluate(id => window.VildaHomeEncounter.state(id), created.ids.a))
     .toMatchObject({ mode: 'edit', busy: false, ...savedVisit });
   await expect(docpro.locator('#weight')).toBeEditable();
-  await docpro.getByRole('button', {name: 'Zakończ wizytę', exact: true}).click();
+  await finishDocProVisit(docpro);
   // Finishing reopens the saved record on Start. Defer a return to DocPro
   // until the selected visit has finished restoring.
   await expect(page).toHaveURL(/#\/start$/);

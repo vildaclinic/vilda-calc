@@ -151,6 +151,7 @@ function Ch_saveSource(context){
     var encounter=win.VildaHomeEncounter,patient=win.sessionStorage?.getItem("vildaCurrentPatientId");
     var writer=!encounter&&win.frameElement?.title==="DocPro"?r.VildaShell?.captureHomeVisitWriter?.(win):null;
     var visit=patient&&(encounter||writer?.encounter)?.state?.(patient);
+    var finish=writer&&visit?.visitId&&doc.getElementById("docproFinishVisit");
     // Use the same visible patient and visit as the actual Save command. A
     // retained visit in the background already has its own Return link.
     var caption=null;
@@ -163,6 +164,7 @@ function Ch_saveSource(context){
     // P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card stays new_patient;
     // the qualifier only changes what the status says, never the decision.
     return {win:win,doc:doc,api:api,chip:source.chip,ready:ready,caption:caption,
+      docproFinish:finish?.hasAttribute("data-visit-active")?{button:finish,writer,patientId:patient,visitId:visit.visitId}:null,
       unbound:api.getUnboundForm?.()||null,
       ...api.getSavedVisitPresentation?.(visit)};
   }catch{return null}
@@ -190,6 +192,7 @@ function Ch_bindSaveSource(context){
   listen(context.win,"vilda:user-state-cleared");
   listen(doc,"vilda:home-screen-changed");
   listen(doc,"vilda:home-encounter-changed");
+  listen(doc,"vilda:docpro-finish-changed");
   ["input","change"].forEach(function(type){doc.addEventListener(type,Ch_startupBoundary,true);Ch_saveCleanup.push(function(){doc.removeEventListener(type,Ch_startupBoundary,true)})});
   if(chip&&typeof r.MutationObserver==="function"){
     Ch_saveObserver=new r.MutationObserver(Ch_refreshSaveState);
@@ -470,9 +473,11 @@ function Ch_refreshSaveState(){
     Ch_attr(button,"title",state==="draft"||state==="saved"?labels[state]:title||labels[state]);
   }
   Cm_refreshNavigationActions(presentation);
+  var finish=!presentation?.loading&&Ch_docproFinish(source,patient);
+  Cm_paintDocproMenu(finish);
   if(state==="hidden"&&O&&Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status"))te();
   if(state==="loading"&&O)te();
-  else if(O&&h?.__vildaPatient===true)Ch_paintPatientPopover(state);
+  else if(O&&h?.__vildaPatient===true)Ch_paintPatientPopover(state,finish);
   else if(O&&Ch_statusAnchor?.hasAttribute("data-header-save-status")&&patient)Ch_showArrivedPatient();
   else if(O&&h?.querySelector("[data-visit-hero]"))Ch_paintVisitDetail(statusSource,state,labels[state]);
   Cm_refreshClear(presentation);
@@ -1280,7 +1285,12 @@ function Cm_menuActions(mobile){
   [["saveDataBtnSidebar","Zapisz dane","save","chrome-menu-save","Zapisz dane bie\u017c\u0105cego formularza"],["patientDocumentsBtnSidebar","Dokumenty","files","chrome-menu-documents","Dokumenty pacjenta z bie\u017c\u0105cego formularza"]].forEach(function(item){
     if(item[0]==="saveDataBtnSidebar"&&Cm_hasGabinetAccess())item[1]=item[4]="Zapisz zmiany";
     var attrs=mobile?'type="button" data-drawer-btn="'+item[0]+'"':'id="'+item[0]+'" href="#" role="button"';
+    var split=!mobile&&item[0]==="saveDataBtnSidebar";
+    if(split)html+='<div class="chrome-menu-save-line">';
     html+='<'+(mobile?'button':'a')+' '+attrs+' class="'+item[3]+' '+(mobile?'chrome-drawer-btn':'sidebar-link')+'" aria-label="'+item[4]+'" aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="'+item[2]+'" aria-hidden="true"></span><span>'+item[1]+'</span></'+(mobile?'button':'a')+'>';
+    if(split)html+='<button type="button" id="docproVisitToggleSidebar" aria-label="Wi\u0119cej dzia\u0142a\u0144 wizyty" aria-controls="docproVisitMenuSidebar" aria-expanded="false" title="Wi\u0119cej dzia\u0142a\u0144 wizyty" hidden>'+Ch_vspIcon("down")+'</button>'+
+      '<div id="docproVisitMenuSidebar" hidden><button type="button" id="docproFinishVisitSidebar" aria-label="Zako\u0144cz wizyt\u0119" aria-describedby="docproFinishHintSidebar" disabled>'+Ch_vspIcon("finish")+
+      '<span>Zako\u0144cz wizyt\u0119<small id="docproFinishHintSidebar"></small></span></button></div></div>';
   });
   return html+'<button type="button" class="chrome-menu-clear-button" data-menu-clear disabled aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="eraser" aria-hidden="true"></span><span data-menu-clear-label>Wyczy\u015b\u0107</span></button></div></div>';
 }
@@ -1301,6 +1311,74 @@ function Cm_menuOwner(){
     var user=typeof vault.getCurrentUser==="function"?vault.getCurrentUser():null;
     return {vault:vault,userId:user&&user.userId||null};
   }catch{return null}
+}
+// Both menus delegate to the visible DocPro form. Keep the writer from opening
+// the menu so a later click cannot finish a replacement visit or another pane.
+function Ch_docproFinish(source,patient){
+  const action=source?.docproFinish;
+  return action&&patient?.patientId===action.patientId&&patient.visitId===action.visitId?action:null;
+}
+function Ch_finishDocpro(opened,anchor){
+  const current=Ch_docproFinish(Ch_saveSource(),Ch_headerPatient());
+  if(current&&current.button===opened.button&&current.patientId===opened.patientId&&current.visitId===opened.visitId&&
+    opened.writer.isCurrent()&&!current.button.disabled){
+    current.button.click();
+    return;
+  }
+  F(anchor,current?.button.disabled?current.button.title:"Sprawd\u017A, czy nadal edytujesz t\u0119 sam\u0105 wizyt\u0119.");
+  Ch_refreshSaveState();
+}
+function Cm_paintDocproMenu(action){
+  const toggle=o.getElementById("docproVisitToggleSidebar");
+  if(!toggle)return;
+  if(toggle.hidden!==!action)toggle.hidden=!action;
+  if(!action&&!toggle._visitMenu)return;
+  if(!toggle._visitMenu)toggle._visitMenu=Cm_bindDocproMenu(toggle);
+  toggle._visitMenu(action);
+}
+function Cm_bindDocproMenu(toggle){
+  const menu=o.getElementById("docproVisitMenuSidebar"),finish=o.getElementById("docproFinishVisitSidebar");
+  const hint=o.getElementById("docproFinishHintSidebar");
+  let action=null,opened=null,events=null;
+  function close(){
+    if(!opened)return;
+    events.abort();events=null;opened=null;
+    menu.hidden=true;toggle.setAttribute("aria-expanded","false");
+  }
+  function outside(event){
+    if(!toggle.contains(event.target)&&!menu.contains(event.target))close();
+  }
+  toggle.addEventListener("click",function(){
+    if(opened){close();return}
+    if(!action?.writer.isCurrent()){Ch_refreshSaveState();return}
+    opened=action;events=new r.AbortController();
+    const options={capture:true,signal:events.signal};
+    for(const doc of [o,opened.button.ownerDocument]){
+      doc.addEventListener("pointerdown",outside,options);
+      doc.addEventListener("focusin",outside,options);
+    }
+    r.addEventListener("resize",close,options);
+    o.addEventListener("keydown",function(event){
+      if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();toggle.focus()}
+    },options);
+    menu.hidden=false;toggle.setAttribute("aria-expanded","true");
+    if(!finish.disabled)finish.focus();
+  });
+  finish.addEventListener("click",function(){
+    if(!opened||finish.disabled)return;
+    const visit=opened;
+    close();toggle.focus();Ch_finishDocpro(visit,toggle);
+  });
+  return function(next){
+    action=next;
+    if(opened&&(!action||!opened.writer.isCurrent()))close();
+    if(!action)return;
+    const button=action.button;
+    if(finish.disabled!==button.disabled)finish.disabled=button.disabled;
+    if(finish.title!==button.title)finish.title=hint.textContent=button.title;
+    if(button.disabled)Ch_attr(toggle,"aria-describedby",hint.id);
+    else toggle.removeAttribute("aria-describedby");
+  };
 }
 function Cm_hasGabinetAccess(){
   try{return r.__VILDA_HOME_GABINET_PREVIEW__===true && !!Cm_menuOwner() && r.VildaProAccess?.hasAccess()===true}catch{return false}
@@ -1564,7 +1642,7 @@ function Ke(){return '<div class="sidebar-inner">'+Cm_menuActions(false)+'<div c
    0x0 w lewym gornym rogu ekranu, oderwany od tego, co lekarz dotknal. Teraz szuflada lustruje
    aria-disabled/data-tip i przy wylaczonym przycisku pokazuje dymek NA SOBIE, bez zamykania. */
 function Qdm(e){try{for(var t=e?e.querySelectorAll("[data-drawer-btn]"):[],a=0;a<t.length;a++){var n=t[a],s=o.getElementById(n.getAttribute("data-drawer-btn")||"");if(!s)continue;var i=s.getAttribute("aria-disabled")==="true"||s.hasAttribute("disabled");i?n.setAttribute("aria-disabled","true"):n.removeAttribute("aria-disabled");if(s.getAttribute("aria-busy")==="true")n.setAttribute("aria-busy","true");else n.removeAttribute("aria-busy");var d=s.getAttribute("data-tip");d?n.setAttribute("data-tip",d):n.removeAttribute("data-tip")}}catch{}}
-function et(e){for(var t=e?e.querySelectorAll("[data-drawer-btn]"):[],a=0;a<t.length;a++)(function(n){n.addEventListener("click",function(){var s=n.getAttribute("data-drawer-btn");if(s){var d=o.getElementById(s);if(d&&(d.getAttribute("aria-disabled")==="true"||d.hasAttribute("disabled"))){F(n,d.getAttribute("data-tip")||n.getAttribute("data-tip")||Cm_unavailable);return}if(!d||typeof d.click!=="function"){F(n,Cm_unavailable);return}var i=o.querySelector("[data-vilda-chrome-drawer]");i&&ee(i,{reason:"handoff"});if(s==="patientDocumentsBtnSidebar"){d._vildaDocumentsOpener=n;try{d.click()}finally{delete d._vildaDocumentsOpener}}else d.click()}})})(t[a])}function tt(e){if(K)return;K=!0;var t=e.querySelector(".chrome-brand");t&&t.addEventListener("click",function(f){try{if(!Cm_plainClick(f,t))return;var m=null,S=null;try{r.VildaShell&&typeof r.VildaShell.navigate=="function"?(m=r,S=r.VildaShell):r.parent&&r.parent!==r&&r.parent.VildaShell?(m=r.parent,S=r.parent.VildaShell):r.top&&r.top!==r&&r.top.VildaShell&&(m=r.top,S=r.top.VildaShell)}catch{m=null,S=null}if(!S||typeof S.navigate!="function")return;f.preventDefault();var A=!1;try{A=String(m.location.hash||"")==="#/start"}catch{A=!1}S.navigate("start",!A)}catch{}});var a=e.querySelector("[data-vilda-chrome-menu-btn]"),n=o.querySelector("[data-vilda-chrome-drawer]");if(a&&n){a.setAttribute("aria-expanded","false");a.addEventListener("click",function(){var drawer=o.querySelector("[data-vilda-chrome-drawer]");drawer&&nt(drawer,a)});n.addEventListener("click",function(event){var close=event.target&&event.target.closest?event.target.closest("[data-vilda-chrome-drawer-close]"):null;if(close&&n.contains(close))ee(n,{reason:"dismiss"})})}var d=[{type:"css",href:"vilda_auth_ui.css?v=104",test:function(){return!1}},{type:"script",href:"vilda_crypto.js?v=19",test:function(){return!!r.VildaCrypto}},{type:"script",href:"vilda_lab_testosterone_units.js?v=1",test:function(){return!!r.VildaLabTestosteroneUnits}},{type:"script",href:"vilda_lab_snapshot.js?v=10",test:function(){return!!r.VildaLabSnapshot}},{type:"script",href:"vilda_hormone_reference_snapshot.js?v=1",test:function(){return!!r.VildaHormoneReferenceSnapshot}},{type:"script",href:"vilda_lab_range_snapshot.js?v=2",test:function(){return!!r.VildaLabRangeSnapshot}},{type:"css",href:"vilda_lab_assessment_ui.css?v=13",test:function(){return!1}},{type:"script",href:"vilda_lab_assessment_ui.js?v=19",test:function(){return!!r.VildaLabAssessmentUI}},{type:"script",href:"vilda_hormone_reference_ui.js?v=1",test:function(){return!!r.VildaHormoneReferenceUI}},{type:"script",href:"vilda_lab_history.js?v=9",test:function(){return!!r.VildaLabHistory}},{type:"css",href:"vilda_lab_history_tab.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_lab_result_presentation.js?v=5",test:function(){return!!r.VildaLabResultPresentation}},{type:"script",href:"vilda_lab_result_chart.js?v=4",test:function(){return!!r.VildaLabResultChart&&!!r.VildaResultDetailsDialog}},{type:"script",href:"vilda_lab_history_tab.js?v=44",test:function(){return!!r.VildaLabHistoryTab}},{type:"script",href:"vilda_care_plan_model.js?v=3",test:function(){return!!r.VildaCarePlanModel}},{type:"script",href:"vilda_clinical_crypto.js?v=2",test:function(){return!!r.VildaClinicalCrypto}},{type:"script",href:"vilda_patient_checkpoint_store.js?v=1",test:function(){return!!r.VildaPatientCheckpointStore}},{type:"script",href:"vilda_patient_checkpoint.js?v=1",test:function(){return!!r.VildaPatientCheckpoint}},{type:"script",href:"vilda_vault_protocol.js?v=1",test:function(){return!!r.VildaVaultProtocol}},{type:"script",href:"vilda_patient_identity_protocol.js?v=1",test:function(){return!!r.VildaPatientIdentityProtocol}},{type:"script",href:"vilda_patient_identity_transport.js?v=1",test:function(){return!!r.VildaPatientIdentityTransport}},{type:"script",href:"vilda_sync_epoch.js?v=4",test:function(){return!!r.VildaSyncEpoch}},{type:"script",href:"vilda_patient_record_crypto.js?v=1",test:function(){return!!r.VildaPatientRecordCrypto}},{type:"script",href:"vilda_patient_record_history.js?v=1",test:function(){return!!r.VildaPatientRecordHistory}},{type:"script",href:"vilda_vault.js?v=323",test:function(){return!!r.VildaVault}},{type:"script",href:"vilda_puberty_assessment.js?v=3",test:function(){return!!r.VildaPubertyAssessment}},{type:"css",href:"vilda_care_plans.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_care_plans.js?v=20",test:function(){return!!r.VildaCarePlans}},{type:"script",href:"vilda_reminders_privacy.js?v=1",test:function(){return!!r.VildaRemindersPrivacy}},{type:"css",href:"vilda_reminders.css?v=10",test:function(){return!1}},{type:"css",href:"vilda_global_search.css?v=2",test:function(){return!1}},{type:"script",href:"vilda_global_search.js?v=8",test:function(){return!!r.VildaGlobalSearch}},{type:"script",href:"vilda_global_search_view.js?v=7",test:function(){return!!r.VildaGlobalSearchView}},{type:"script",href:"vilda_search_navigation.js?v=1",test:function(){return!!r.VildaSearchNavigation}},{type:"script",href:"vilda_ui_intents.js?v=9",test:function(){return!!r.VildaUiIntents}},{type:"css",href:"vilda_patients_list.css?v=17",test:function(){return!1}},{type:"script",href:"vilda_patients_list.js?v=19",test:function(){return!!r.VildaPatientsList}},{type:"css",href:"vilda_patient_sga_ui.css?v=1",test:function(){return!1}},{type:"script",href:"vilda_birth_assessment.js?v=1",test:function(){return!!r.VildaBirthAssessment}},{type:"script",href:"vilda_patient_sga_model.js?v=2",test:function(){return!!r.VildaPatientSgaModel}},{type:"script",href:"vilda_patient_sga_ui.js?v=2",test:function(){return!!r.VildaPatientSgaUI}},{type:"script",href:"vilda_visit_context.js?v=6",test:function(){return!!r.VildaVisitContext}},{type:"css",href:"vilda_visit_history_ui.css?v=1"},{type:"script",href:"vilda_visit_history_ui.js?v=3",test:function(){return!!r.VildaVisitHistory}},{type:"script",href:"vilda_auth_ui.js?v=619",test:function(){return!!r.VildaAuthUI}},{type:"script",href:"vilda_pro_access.js?v=13",test:function(){return!!r.VildaProAccess}}];function c(f){return new Promise(function(m,S){try{if(f.test&&f.test()){m();return}var A=f.type==="css"?'link[rel="stylesheet"][href*="'+f.href.split("?")[0]+'"]':'script[src*="'+f.href.split("?")[0]+'"]',j=o.querySelector(A);if(j){if(f.type==="script"){if(f.test&&f.test()){m();return}j.addEventListener("load",function(){m()},{once:!0}),j.addEventListener("error",function(){S(new Error("load-error"))},{once:!0});return}m();return}var I;f.type==="css"?(I=o.createElement("link"),I.rel="stylesheet",I.href=f.href):(I=o.createElement("script"),I.src=f.href,I.async=!1),I.addEventListener("load",function(){m()},{once:!0}),I.addEventListener("error",function(){S(new Error("load-error"))},{once:!0}),o.head.appendChild(I)}catch(qt){S(qt)}})}function u(){return r.VildaLabSnapshot&&r.VildaLabTestosteroneUnits&&r.VildaLabAssessmentUI&&r.VildaSyncEpoch&&r.VildaHormoneReferenceSnapshot&&r.VildaLabRangeSnapshot&&r.VildaHormoneReferenceUI&&r.VildaLabHistory&&r.VildaLabResultPresentation&&r.VildaLabResultChart&&r.VildaResultDetailsDialog&&r.VildaLabHistoryTab&&r.VildaPubertyAssessment&&r.VildaCarePlans&&r.VildaRemindersPrivacy&&r.VildaGlobalSearch&&r.VildaGlobalSearchView&&r.VildaSearchNavigation&&r.VildaUiIntents&&r.VildaPatientsList&&r.VildaBirthAssessment&&r.VildaPatientSgaModel&&r.VildaPatientSgaUI&&r.VildaAuthUI&&r.VildaCarePlanModel&&r.VildaClinicalCrypto&&r.VildaPatientCheckpointStore&&r.VildaPatientCheckpoint&&r.VildaVaultProtocol&&r.VildaPatientIdentityProtocol&&r.VildaPatientIdentityTransport&&r.VildaVault?Promise.resolve():d.reduce(function(f,m){return f.then(function(){return c(m)})},Promise.resolve())}function l(){var f=r.VildaAuthUI;if(!f)return!1;try{if(typeof f.isGuestMode=="function"&&f.isGuestMode()&&typeof f.exitGuestMode=="function")return f.exitGuestMode(),!0;if(typeof f.showStartupScreen=="function")return f.showStartupScreen(),!0;if(typeof f.show=="function")return f.show(),!0;if(typeof f.setup=="function")return f.setup({force:!0}),!0}catch{}return!1}function v(){var f=r.VildaVault,m=f&&typeof f.isUnlocked=="function"&&f.isUnlocked();if(m){if(typeof f.lock=="function")try{f.lock("manual")}catch{}return}u().then(function(){var S=0;function A(){if(!l()){if(S++>=15){try{r.location.href="index.html"}catch{}return}setTimeout(A,100)}}A()}).catch(function(){try{r.location.href="index.html"}catch{}})}var p=e.querySelector("#vildaUserAction");p&&p.addEventListener("click",v);function y(){var f=r.VildaVault,m=r.VildaGuestMode===!0,S=f&&typeof f.getCurrentUser=="function"?f.getCurrentUser():null;if(S&&!m)try{Cm_account()}catch{}}var w=e.querySelector("#vildaPatientChip");w&&(w.addEventListener("click",function(f){f.stopPropagation(),_e()}),w.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),_e())})),o.addEventListener("click",function(f){if(O&&!Cm_programmaticDownload(f)&&!(h&&h.contains(f.target))){var m=o.getElementById("vildaPatientChip");m&&m.contains(f.target)||te()}}),o.addEventListener("keydown",function(f){((f.key==="Escape"||f.key==="Esc")&&O)&&(f.preventDefault(),f.stopImmediatePropagation(),te(),Ch_statusAnchor&&Ch_statusAnchor.focus({preventScroll:true}))}),r.addEventListener("resize",function(){O&&le()}),r.addEventListener("scroll",function(){O&&le()},!0);var x=e.querySelector("#vildaUserAvatar"),k=e.querySelector("#vildaUserValue");x&&(x.addEventListener("click",y),x.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())})),k&&(k.addEventListener("click",y),k.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())}));Cm_bindMenuControls(o)}/* P-CHROME-MENU: jedna granica menu, klawiatury i tla. Kazdy snapshot
+function et(e){for(var t=e?e.querySelectorAll("[data-drawer-btn]"):[],a=0;a<t.length;a++)(function(n){n.addEventListener("click",function(){var s=n.getAttribute("data-drawer-btn");if(s){var d=o.getElementById(s);if(d&&(d.getAttribute("aria-disabled")==="true"||d.hasAttribute("disabled"))){F(n,d.getAttribute("data-tip")||n.getAttribute("data-tip")||Cm_unavailable);return}if(!d||typeof d.click!=="function"){F(n,Cm_unavailable);return}var i=o.querySelector("[data-vilda-chrome-drawer]");i&&ee(i,{reason:"handoff"});if(s==="patientDocumentsBtnSidebar"){d._vildaDocumentsOpener=n;try{d.click()}finally{delete d._vildaDocumentsOpener}}else d.click()}})})(t[a])}function tt(e){if(K)return;K=!0;var t=e.querySelector(".chrome-brand");t&&t.addEventListener("click",function(f){try{if(!Cm_plainClick(f,t))return;var m=null,S=null;try{r.VildaShell&&typeof r.VildaShell.navigate=="function"?(m=r,S=r.VildaShell):r.parent&&r.parent!==r&&r.parent.VildaShell?(m=r.parent,S=r.parent.VildaShell):r.top&&r.top!==r&&r.top.VildaShell&&(m=r.top,S=r.top.VildaShell)}catch{m=null,S=null}if(!S||typeof S.navigate!="function")return;f.preventDefault();var A=!1;try{A=String(m.location.hash||"")==="#/start"}catch{A=!1}S.navigate("start",!A)}catch{}});var a=e.querySelector("[data-vilda-chrome-menu-btn]"),n=o.querySelector("[data-vilda-chrome-drawer]");if(a&&n){a.setAttribute("aria-expanded","false");a.addEventListener("click",function(){var drawer=o.querySelector("[data-vilda-chrome-drawer]");drawer&&nt(drawer,a)});n.addEventListener("click",function(event){var close=event.target&&event.target.closest?event.target.closest("[data-vilda-chrome-drawer-close]"):null;if(close&&n.contains(close))ee(n,{reason:"dismiss"})})}var d=[{type:"css",href:"vilda_auth_ui.css?v=104",test:function(){return!1}},{type:"script",href:"vilda_crypto.js?v=19",test:function(){return!!r.VildaCrypto}},{type:"script",href:"vilda_lab_testosterone_units.js?v=1",test:function(){return!!r.VildaLabTestosteroneUnits}},{type:"script",href:"vilda_lab_snapshot.js?v=10",test:function(){return!!r.VildaLabSnapshot}},{type:"script",href:"vilda_hormone_reference_snapshot.js?v=1",test:function(){return!!r.VildaHormoneReferenceSnapshot}},{type:"script",href:"vilda_lab_range_snapshot.js?v=2",test:function(){return!!r.VildaLabRangeSnapshot}},{type:"css",href:"vilda_lab_assessment_ui.css?v=13",test:function(){return!1}},{type:"script",href:"vilda_lab_assessment_ui.js?v=19",test:function(){return!!r.VildaLabAssessmentUI}},{type:"script",href:"vilda_hormone_reference_ui.js?v=1",test:function(){return!!r.VildaHormoneReferenceUI}},{type:"script",href:"vilda_lab_history.js?v=9",test:function(){return!!r.VildaLabHistory}},{type:"css",href:"vilda_lab_history_tab.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_lab_result_presentation.js?v=5",test:function(){return!!r.VildaLabResultPresentation}},{type:"script",href:"vilda_lab_result_chart.js?v=4",test:function(){return!!r.VildaLabResultChart&&!!r.VildaResultDetailsDialog}},{type:"script",href:"vilda_lab_history_tab.js?v=44",test:function(){return!!r.VildaLabHistoryTab}},{type:"script",href:"vilda_care_plan_model.js?v=3",test:function(){return!!r.VildaCarePlanModel}},{type:"script",href:"vilda_clinical_crypto.js?v=2",test:function(){return!!r.VildaClinicalCrypto}},{type:"script",href:"vilda_patient_checkpoint_store.js?v=1",test:function(){return!!r.VildaPatientCheckpointStore}},{type:"script",href:"vilda_patient_checkpoint.js?v=1",test:function(){return!!r.VildaPatientCheckpoint}},{type:"script",href:"vilda_vault_protocol.js?v=1",test:function(){return!!r.VildaVaultProtocol}},{type:"script",href:"vilda_patient_identity_protocol.js?v=1",test:function(){return!!r.VildaPatientIdentityProtocol}},{type:"script",href:"vilda_patient_identity_transport.js?v=1",test:function(){return!!r.VildaPatientIdentityTransport}},{type:"script",href:"vilda_sync_epoch.js?v=4",test:function(){return!!r.VildaSyncEpoch}},{type:"script",href:"vilda_patient_record_crypto.js?v=1",test:function(){return!!r.VildaPatientRecordCrypto}},{type:"script",href:"vilda_patient_record_history.js?v=1",test:function(){return!!r.VildaPatientRecordHistory}},{type:"script",href:"vilda_vault.js?v=324",test:function(){return!!r.VildaVault}},{type:"script",href:"vilda_puberty_assessment.js?v=3",test:function(){return!!r.VildaPubertyAssessment}},{type:"css",href:"vilda_care_plans.css?v=14",test:function(){return!1}},{type:"script",href:"vilda_care_plans.js?v=20",test:function(){return!!r.VildaCarePlans}},{type:"script",href:"vilda_reminders_privacy.js?v=1",test:function(){return!!r.VildaRemindersPrivacy}},{type:"css",href:"vilda_reminders.css?v=10",test:function(){return!1}},{type:"css",href:"vilda_global_search.css?v=2",test:function(){return!1}},{type:"script",href:"vilda_global_search.js?v=8",test:function(){return!!r.VildaGlobalSearch}},{type:"script",href:"vilda_global_search_view.js?v=7",test:function(){return!!r.VildaGlobalSearchView}},{type:"script",href:"vilda_search_navigation.js?v=1",test:function(){return!!r.VildaSearchNavigation}},{type:"script",href:"vilda_ui_intents.js?v=9",test:function(){return!!r.VildaUiIntents}},{type:"css",href:"vilda_patients_list.css?v=17",test:function(){return!1}},{type:"script",href:"vilda_patients_list.js?v=19",test:function(){return!!r.VildaPatientsList}},{type:"css",href:"vilda_patient_sga_ui.css?v=1",test:function(){return!1}},{type:"script",href:"vilda_birth_assessment.js?v=1",test:function(){return!!r.VildaBirthAssessment}},{type:"script",href:"vilda_patient_sga_model.js?v=2",test:function(){return!!r.VildaPatientSgaModel}},{type:"script",href:"vilda_patient_sga_ui.js?v=2",test:function(){return!!r.VildaPatientSgaUI}},{type:"script",href:"vilda_visit_context.js?v=6",test:function(){return!!r.VildaVisitContext}},{type:"css",href:"vilda_visit_history_ui.css?v=1"},{type:"script",href:"vilda_visit_history_ui.js?v=3",test:function(){return!!r.VildaVisitHistory}},{type:"script",href:"vilda_auth_ui.js?v=619",test:function(){return!!r.VildaAuthUI}},{type:"script",href:"vilda_pro_access.js?v=13",test:function(){return!!r.VildaProAccess}}];function c(f){return new Promise(function(m,S){try{if(f.test&&f.test()){m();return}var A=f.type==="css"?'link[rel="stylesheet"][href*="'+f.href.split("?")[0]+'"]':'script[src*="'+f.href.split("?")[0]+'"]',j=o.querySelector(A);if(j){if(f.type==="script"){if(f.test&&f.test()){m();return}j.addEventListener("load",function(){m()},{once:!0}),j.addEventListener("error",function(){S(new Error("load-error"))},{once:!0});return}m();return}var I;f.type==="css"?(I=o.createElement("link"),I.rel="stylesheet",I.href=f.href):(I=o.createElement("script"),I.src=f.href,I.async=!1),I.addEventListener("load",function(){m()},{once:!0}),I.addEventListener("error",function(){S(new Error("load-error"))},{once:!0}),o.head.appendChild(I)}catch(qt){S(qt)}})}function u(){return r.VildaLabSnapshot&&r.VildaLabTestosteroneUnits&&r.VildaLabAssessmentUI&&r.VildaSyncEpoch&&r.VildaHormoneReferenceSnapshot&&r.VildaLabRangeSnapshot&&r.VildaHormoneReferenceUI&&r.VildaLabHistory&&r.VildaLabResultPresentation&&r.VildaLabResultChart&&r.VildaResultDetailsDialog&&r.VildaLabHistoryTab&&r.VildaPubertyAssessment&&r.VildaCarePlans&&r.VildaRemindersPrivacy&&r.VildaGlobalSearch&&r.VildaGlobalSearchView&&r.VildaSearchNavigation&&r.VildaUiIntents&&r.VildaPatientsList&&r.VildaBirthAssessment&&r.VildaPatientSgaModel&&r.VildaPatientSgaUI&&r.VildaAuthUI&&r.VildaCarePlanModel&&r.VildaClinicalCrypto&&r.VildaPatientCheckpointStore&&r.VildaPatientCheckpoint&&r.VildaVaultProtocol&&r.VildaPatientIdentityProtocol&&r.VildaPatientIdentityTransport&&r.VildaVault?Promise.resolve():d.reduce(function(f,m){return f.then(function(){return c(m)})},Promise.resolve())}function l(){var f=r.VildaAuthUI;if(!f)return!1;try{if(typeof f.isGuestMode=="function"&&f.isGuestMode()&&typeof f.exitGuestMode=="function")return f.exitGuestMode(),!0;if(typeof f.showStartupScreen=="function")return f.showStartupScreen(),!0;if(typeof f.show=="function")return f.show(),!0;if(typeof f.setup=="function")return f.setup({force:!0}),!0}catch{}return!1}function v(){var f=r.VildaVault,m=f&&typeof f.isUnlocked=="function"&&f.isUnlocked();if(m){if(typeof f.lock=="function")try{f.lock("manual")}catch{}return}u().then(function(){var S=0;function A(){if(!l()){if(S++>=15){try{r.location.href="index.html"}catch{}return}setTimeout(A,100)}}A()}).catch(function(){try{r.location.href="index.html"}catch{}})}var p=e.querySelector("#vildaUserAction");p&&p.addEventListener("click",v);function y(){var f=r.VildaVault,m=r.VildaGuestMode===!0,S=f&&typeof f.getCurrentUser=="function"?f.getCurrentUser():null;if(S&&!m)try{Cm_account()}catch{}}var w=e.querySelector("#vildaPatientChip");w&&(w.addEventListener("click",function(f){f.stopPropagation(),_e()}),w.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),_e())})),o.addEventListener("click",function(f){if(O&&!Cm_programmaticDownload(f)&&!(h&&h.contains(f.target))){var m=o.getElementById("vildaPatientChip");m&&m.contains(f.target)||te()}}),o.addEventListener("keydown",function(f){((f.key==="Escape"||f.key==="Esc")&&O)&&(f.preventDefault(),f.stopImmediatePropagation(),te(),Ch_statusAnchor&&Ch_statusAnchor.focus({preventScroll:true}))}),r.addEventListener("resize",function(){O&&le()}),r.addEventListener("scroll",function(){O&&le()},!0);var x=e.querySelector("#vildaUserAvatar"),k=e.querySelector("#vildaUserValue");x&&(x.addEventListener("click",y),x.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())})),k&&(k.addEventListener("click",y),k.addEventListener("keydown",function(f){(f.key==="Enter"||f.key===" "||f.key==="Spacebar")&&(f.preventDefault(),y())}));Cm_bindMenuControls(o)}/* P-CHROME-MENU: jedna granica menu, klawiatury i tla. Kazdy snapshot
    wraca przy zamknieciu; nawigacja oraz nowy modal zachowuja wlasny focus. */
 var Cm_drawer=null;
 var Cm_pendingSwap=null;
@@ -1800,6 +1878,7 @@ var de={draft:{c1:"#365d73",c2:"#427994",heroBg:"#edf4f7",icon:'<path d="M14 2H6
    otwarcia i zapisu, powod bledu oraz dzialania zalezne od stanu. Kazde dzialanie uruchamia istniejacy
    przycisk menu bocznego, naglowka karty albo "Opcji". Synchronizacja konta tylko przy problemie. */
 var Ch_vspIcons={
+  down:'<path d="m6 9 6 6 6-6"/>',
   save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
   retry:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
@@ -1828,7 +1907,7 @@ function Ch_saveCaption(){
   var label=o.querySelector(".chrome-menu-save")?.lastElementChild?.textContent||"";
   return /^Zapisz /.test(label)&&label!=="Zapisz dane"?label:"Zapisz zmiany";
 }
-function Ch_patientPopoverModel(value,state){
+function Ch_patientPopoverModel(value,state,docproFinish){
   var open=value.mode==="new"||value.mode==="edit",visit=Cm_visitReturn(),back=!!(visit&&visit.patientId===value.patientId);
   var host=Cm_shell(),away=!!(host&&typeof host.shell.getCurrentRoute==="function"&&host.shell.getCurrentRoute()!=="start");
   var card=null;if(!away)try{card=typeof value.cardActions==="function"?value.cardActions():null}catch{}
@@ -1837,6 +1916,7 @@ function Ch_patientPopoverModel(value,state){
   var close={key:"close",icon:"close",label:"Zamknij kart\u0119 pacjenta",sub:unsaved?"zapyta, co zrobi\u0107 z niezapisanymi zmianami":""};
   if(!card||!card.onCard){
     primary=back?{key:"return",icon:"back",label:"Wr\u00F3\u0107 do wizyty"}:{key:"card",icon:"card",label:"Otw\u00F3rz kart\u0119 pacjenta"};
+    if(docproFinish)rows.push({key:"finish",icon:"finish",label:"Zako\u0144cz wizyt\u0119",disabled:docproFinish.button.disabled,sub:docproFinish.button.title});
     rows.push(docs);
   }else if(open){
     // P-ZAKONCZ-AKTYWNY: during a save of this open visit the finish waits for it, as the chart header's button does.
@@ -1874,17 +1954,19 @@ function Ch_popoverPatient(value){
     '<div class="vsp-actions" data-vsp-actions></div>'+
     '<div class="vsp-sync" data-vsp-sync data-visit-sync-detail aria-live="polite">Brak potwierdzenia wysy\u0142ki w tej sesji.</div>';
 }
-function Ch_paintPatientPopover(state){
+function Ch_paintPatientPopover(state,docproFinish){
   if(!h||!O||h.__vildaPatient!==true)return;
   var value=Ch_headerPatient();if(!value){te();return}
   var source=Ch_saveSource(),context=h.querySelector("[data-vsp-context]"),text=Ch_patientContext(value,state,source);
   if(context){if(context.textContent!==text)context.textContent=text;context.hidden=!text}
   var error=h.querySelector("[data-vsp-error]"),message=state==="error"?source?.win?.__vildaSaveStatusState?.lastError||"Sprawd\u017A komunikat zapisu. Dane pozostaj\u0105 w otwartym formularzu.":"";
   if(error){var line=error.querySelector("[data-vsp-error-text]");if(line.textContent!==message)line.textContent=message;error.hidden=!message}
-  var actions=h.querySelector("[data-vsp-actions]"),model=Ch_patientPopoverModel(value,state),key=JSON.stringify(model);
+  var actions=h.querySelector("[data-vsp-actions]"),model=Ch_patientPopoverModel(value,state,docproFinish),key=JSON.stringify(model);
+  if(actions?._docproFinish&&!actions._docproFinish.writer.isCurrent()){te();return}
   if(actions&&actions.__vildaModel!==key){
     var focused=o.activeElement&&actions.contains(o.activeElement)?o.activeElement.getAttribute("data-vsp-action"):null;
     actions.__vildaModel=key;actions.innerHTML=Ch_patientActionsHtml(model);
+    actions._docproFinish=docproFinish;
     var again=focused&&actions.querySelector('[data-vsp-action="'+focused+'"]');if(again)again.focus({preventScroll:true});
   }
   Ch_refreshSync();
@@ -1907,6 +1989,8 @@ function Ch_runPatientAction(button){
     Promise.resolve(visit.open()).finally(Cm_refreshVisitReturn);return;
   }
   if(key==="finish"){
+    const docpro=button.closest("[data-vsp-actions]")?._docproFinish;
+    if(docpro){te();anchor.focus({preventScroll:true});Ch_finishDocpro(docpro,anchor);return}
     te();
     var ret=Cm_visitReturn(),shell=Cm_shell(),inStart=!shell||typeof shell.shell.getCurrentRoute!=="function"||shell.shell.getCurrentRoute()==="start";
     if(!inStart&&!(ret&&ret.patientId===value.patientId))return;
@@ -2065,6 +2149,8 @@ function Ch_unwatchOutside(){
 }
 function te(){
   Ch_unwatchOutside();
+  const actions=h?.querySelector("[data-vsp-actions]");
+  if(actions)actions._docproFinish=null;
   if(!h)return;h.classList.remove("is-visible");O=false;var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","false");Ch_refreshSaveState();
   setTimeout(function(){if(h&&!O)h.hidden=true},180);
 }function _e(){

@@ -286,11 +286,11 @@ function sidebar(h) {
   const chrome = zrodlo('vilda_chrome.js'), label = {};
   const button = { hasAttribute: () => false, querySelector: key => key === '[data-menu-save-label]' ? label : null };
   const doc = h.win.document;
-  const ctx = vm.createContext({ r: h.win, o: { querySelectorAll: () => [button] }, O: false, Ch_saveDocument: doc,
+  const ctx = vm.createContext({ r: h.win, o: { querySelectorAll: () => [button], getElementById: () => null }, O: false, Ch_saveDocument: doc,
     Ch_saveContext: () => ({ win: h.win, doc }), Ch_bindSaveSource() {}, Ch_attr() {}, Ch_headerPatient: () => null,
     Ch_pillLines: () => null, Ch_startupView: null, Cm_navigationPresentation: () => null, Cm_refreshMenuPatientMeta() {},
     Cm_refreshNavigationActions() {}, Cm_refreshClear() {} });
-  vm.runInContext(['Cm_menuOwner', 'Ch_saveSource', 'Ch_refreshSaveState'].map(name => funkcjaZ(chrome, name)).join('\n'), ctx);
+  vm.runInContext(['Cm_menuOwner', 'Ch_saveSource', 'Ch_docproFinish', 'Cm_paintDocproMenu', 'Ch_refreshSaveState'].map(name => funkcjaZ(chrome, name)).join('\n'), ctx);
   return () => { ctx.Ch_refreshSaveState(); return label.textContent; };
 }
 
