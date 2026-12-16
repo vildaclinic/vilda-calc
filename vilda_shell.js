@@ -160,6 +160,20 @@ function Sl_syncRouteGeometry(){
   try{if(a.VildaHeaderLayout&&typeof a.VildaHeaderLayout.refreshNow==="function")a.VildaHeaderLayout.refreshNow()}catch{}
   v();
 }
+// W PWA po wznowieniu zaniżony visualViewport może wracać przy każdym
+// pomiarze w pionie, także po zmianie zakładki i obrocie. Sprawdzamy go
+// względem położenia Docka, zanim przeliczymy panel i rezerwę w ramkach.
+function Sl_portraitHeight(height,viewport){
+  if(o.hidden||viewport?.scale!==1||height>=a.innerHeight||!Sl_isPhone()||
+     o.documentElement.classList.contains("vilda-phone-landscape")||!jt()||Pl_editing(o))return height;
+  var layout=o.documentElement.clientHeight;
+  if(layout!==a.innerHeight)return height;
+  var dock=o.getElementById("mobileBottomDock");
+  if(!dock||dock.hidden||dock.classList.contains("is-keyboard-hidden")||dock.classList.contains("is-hidden"))return height;
+  var rect=dock.getBoundingClientRect();
+  var visibleBottom=height+(viewport.offsetTop||0);
+  return rect.height>0&&rect.bottom<=layout&&visibleBottom<rect.top ? layout : height;
+}
 function v(){var t=o.querySelector(".app-shell-main");if(t){var e=0;try{e=a.visualViewport&&a.visualViewport.height||a.innerHeight||0}catch{e=a.innerHeight||0}
 // Nie oddajemy panelu starej wysokości VV po uzgodnieniu nowego trybu.
 // Pierwszy świeży pomiar (także zoom) kończy tę ochronę bez timera.
@@ -173,6 +187,7 @@ if(e&&(!focused||Sl_allowFocusedResize||Sl_isPhone()&&Sl_focusedViewport>0)){
   // podczas edycji. Layout viewport chroni tu przed pomiarem samego pasa
   // nad klawiaturą; dalsze resize samej klawiatury znowu zachowują wysokość.
   if(!focused&&Sl_rotationViewport)e=o.documentElement&&o.documentElement.clientHeight||a.innerHeight||e;
+  else if(!focused)e=Sl_portraitHeight(e,viewport);
   if(focused){
     if(Sl_allowFocusedResize){
       // visualViewport może jeszcze opisywać poprzednią orientację.
