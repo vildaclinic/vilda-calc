@@ -673,6 +673,28 @@ Publiczne `VildaHomeGrowth` dostało `openEpicrisis`, `canOpenEpicrisis`,
 Treść epikryzy, raportu wzrastania, reguła inicjałów, wyniki i interpretacje
 kliniczne bez zmian.
 
+### Ochrona epikryzy po zmianie karty (2026-12-16)
+
+Kreator w „Dokumentach pacjenta”, w obliczeniach wzrostowych i na klasycznej
+karcie sprawdza sesję konta, pacjenta, otwartą wizytę i jej wersję. Sam podgląd
+nie rozpoczyna edycji wizyty. W Szybkiej ścieżce epikryza pozostaje powiązana
+z bieżącym formularzem, również przed pierwszym zapisem. W Gabinecie
+podpowiedzi z kartoteki pochodzą z wyświetlanej wizyty. Na klasycznej
+karcie odpowiedź z sejfu musi należeć do wciąż otwartej karty i sesji.
+
+„Wyczyść”, zamknięcie karty, ponowne wczytanie, zmiana wizyty, utrata sesji
+lub opuszczenie strony źródłowej w powłoce zamyka kreator i usuwa jego
+odpowiedzi oraz wynik z ekranu. Po powrocie do tej samej osoby trzeba otworzyć
+nowy kreator. Weryfikacja obejmuje kolejne kroki, ponowne generowanie,
+kopiowanie i pobranie DOCX, także po zakończeniu przygotowywania pliku.
+Nie można cofnąć kopiowania ani pobrania przekazanego już przeglądarce.
+
+Testy na danych fikcyjnych w `tests/e2e/epikryza-pacjent.spec.mjs` i
+`tests/e2e/epikryza-docx.spec.mjs` sprawdzają m.in. wyczyszczenie karty
+z DocPro, powrót do pierwszej osoby, rozdzielenie podpowiedzi z sejfu
+oraz spóźniony eksport. Reguły kliniczne i dane w kartotekach pozostają
+bez zmian.
+
 ## Informacja do wydania: jeden wygląd przycisków kopiujących podsumowania
 
 Polecenie właściciela z 2026-12-02 („ujednolić pozostałe przyciski kopiowania”), ciąg

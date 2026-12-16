@@ -43,6 +43,35 @@
     return !!expected && typeof scope.vault.visitContentDigest === 'function' &&
       await expected === await scope.vault.visitContentDigest(row.identitySource || row.payload);
   }
+  // The intent identifies an archive. Separately identify the generation of
+  // the *form* that may continue it. Neither random value contains patient
+  // data or authorizes a write by itself. A successful Save rotates the base.
+  function draftId() {
+    try {
+      return Array.from(w.crypto.getRandomValues(new Uint8Array(16)), byte => byte.toString(16).padStart(2, '0')).join('');
+    } catch (_) { return null; }
+  }
+  function draftForSession(visit, acceptedLoad) {
+    if (!visit?.patientId || !visit.visitId) return null;
+    const scope = acceptedLoad ? loading : working;
+    if (!scope?.draftId || scope.patientId !== visit.patientId) return null;
+    if (acceptedLoad) {
+      if (choiceRequest?.scope !== scope || !current(scope)) return null;
+    } else if (scope.mode === 'browse' || scope.visitId !== visit.visitId || !active(scope.patientId)) return null;
+    // The handoff to a tool is the last copy its native editor is allowed
+    // to write. A receipt can acknowledge that exact copy while it is hidden.
+    scope.nextDraftId = draftId();
+    return {base:scope.draftId, copy:scope.nextDraftId};
+  }
+  function matchesDraft(value, form) {
+    const marker = form._vildaVisitDraft;
+    return !!value.draftId && (value.draftId === marker?.base || value.draftId === marker?.copy);
+  }
+  function acceptsSessionDraft(form) {
+    if (!working || working.mode === 'browse' || !active(working.patientId)) return true;
+    return form.visit?.patientId === working.patientId && form.visit.visitId === working.visitId &&
+      matchesDraft(working, form);
+  }
   async function rememberEncounter(scope) {
     const intents = w.VildaUiIntents;
     if (!intents || !active(scope.patientId)) return Promise.resolve();
@@ -57,7 +86,7 @@
       return;
     }
     return intents.prepare(resumeKind, {
-      ...(contentDigest && {contentDigest}),
+      ...(contentDigest && {contentDigest}), draftId: scope.draftId,
       mode: scope.mode, patientId: scope.patientId, visitId: scope.visitId,
       snapshotId: scope.snapshotId, revision: scope.revision,
       sourceSnapshotId: scope.baseSnapshotId, sourceRevision: scope.baseRevision,
@@ -71,11 +100,19 @@
   // The vault can restore a draft before PRO has made the office visible.
   // Only delay the notice, never the decision to refuse the old write intent.
   let pendingResumeNotice = null;
+  function clearResumeNotice() {
+    pendingResumeNotice = null;
+    // Do not carry measurements into the next chart or dismiss its own toast.
+    const toast = d.getElementById?.(w.VildaDymek?.ID);
+    if (toast?.dataset?.visitComparison) w.VildaDymek.schowaj();
+  }
   function showResumeNotice() {
     if (!pendingResumeNotice || w.VildaHomeGabinet?.isAvailable?.() === false) return;
     const {valid, message} = pendingResumeNotice;
     pendingResumeNotice = null;
-    if (valid()) w.VildaDymek?.pokaz(message, {ton: 'info', czas: 9000});
+    if (!valid()) return;
+    const toast = w.VildaDymek?.pokaz(message, {ton: 'info', czas: 9000});
+    if (toast?.dataset) toast.dataset.visitComparison = '1';
   }
   for (const event of ['vildaProAccessChanged', 'vilda:auth-boot-settled', 'vilda:home-screen-changed']) {
     d.addEventListener(event, showResumeNotice);
@@ -108,6 +145,21 @@
     } catch (_) { /* A missing record cannot confirm a date. Keep the existing unsaved status. */ }
   }
 
+  // Compare only values actually present in both records. Never present a
+  // measurement from another visit, including the source of a new draft.
+  function measurementDifference(form, target) {
+    const {patientId, visitId} = form.visit;
+    if (!patientId || target?.patientId !== patientId || target.visitId !== visitId ||
+        target.payload?.visit?.patientId !== patientId || target.payload.visit.visitId !== visitId) return '';
+    const draft = [], saved = [];
+    for (const [field, unit] of [['weight','kg'], ['height','cm']]) {
+      const first = form.user?.[field], second = target.payload.user?.[field];
+      if (!Number.isFinite(first) || !Number.isFinite(second) || first === second) continue;
+      draft.push(String(first).replace('.', ',') + ' ' + unit);
+      saved.push(String(second).replace('.', ',') + ' ' + unit);
+    }
+    return draft.length ? ' W szkicu ' + draft.join(' i ') + ', w historii ' + saved.join(' i ') + '.' : '';
+  }
   async function resumeEncounter(event) {
     const intents = w.VildaUiIntents, raw = intents?.peek(resumeKind);
     const pid = selected(), scope = owner(pid);
@@ -116,15 +168,20 @@
     const reference = () => w.VildaDataImportExport?.getRestoredVisitReference?.(pid);
     const form = reference(), visitId = form?.visit?.visitId;
     if (!visitId) return;
-    const valid = () => !working && !loading && current(scope) && selected() === pid &&
-      reference()?.visit?.visitId === visitId;
+    const {base, copy} = form._vildaVisitDraft || {};
+    const valid = () => {
+      if (working || loading || !current(scope) || selected() !== pid) return false;
+      const live = reference();
+      return live?.visit?.patientId === pid && live.visit.visitId === visitId &&
+        live._vildaVisitDraft?.base === base && live._vildaVisitDraft?.copy === copy;
+    };
     if (!raw) return checkRestoredDate(scope, form, valid);
     restoringIntent = scope;
     try {
       const ticket = await intents.open(resumeKind, raw, valid);
       if (!ticket?.current()) return;
       const value = ticket.value;
-      if (value.patientId !== pid || value.visitId !== visitId) return;
+      if (value.patientId !== pid || form.visit.patientId !== pid || value.visitId !== visitId) return;
       const rows = await scope.vault.getPatientVisits(pid);
       if (!ticket.current()) return;
       const source = rows.find(row => row.snapshotId === value.sourceSnapshotId) ||
@@ -141,15 +198,21 @@
         : !target && source?.snapshotId === value.sourceSnapshotId && (source.rev || 0) === value.sourceRevision);
       // Older versions kept the revision but no archive digest. Never infer
       // that missing proof from today's vault row or the restored form.
-      const verified = sameVersion && value.contentDigest &&
+      const sameDraft = matchesDraft(value, form);
+      const verified = sameVersion && value.contentDigest && sameDraft &&
         await sameContent(scope, value.snapshotId ? target : source, value.contentDigest);
       if (!ticket.current()) return;
       if (!verified) {
-        ticket.discardExact();
-        w.sessionStorage.setItem(historicalFlag, '1');
-        const message = sameVersion && !value.contentDigest
+        try {
+          w.sessionStorage.setItem(historicalFlag, '1');
+          ticket.discardExact();
+        } catch (_) { /* Keep the unverified intent if even the read-only flag cannot be stored. */ }
+        const warning = sameVersion && (!value.contentDigest || !value.draftId)
           ? 'Szkic ze starszej wersji aplikacji. Nie wznowiono edycji. Sprawdź niezapisane dane przed ponownym otwarciem karty.'
-          : 'Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.';
+          : sameVersion && !sameDraft
+            ? 'Nie można potwierdzić wersji kopii roboczej. Porównaj szkic z historią i otwórz aktualną wizytę przed edycją.'
+            : 'Zapis wizyty uległ zmianie. Otwórz aktualną wersję z historii przed edycją.';
+        const message = warning + measurementDifference(form, target);
         pendingResumeNotice = {valid, message};
         showResumeNotice();
         return;
@@ -157,7 +220,7 @@
       // The form data stay as restored. Reopening the canonical snapshot here
       // would silently overwrite the clinician's edits.
       const model = w.VildaHomeVisitComparisonModel, basis = source || target;
-      working = Object.assign(scope, {mode: value.mode, resumed: true, contentDigest:value.contentDigest, openedAtISO: value.openedAtISO || null,
+      working = Object.assign(scope, {mode: value.mode, resumed: true, draftId:value.draftId, contentDigest:value.contentDigest, openedAtISO: value.openedAtISO || null,
         visitId: value.visitId, date: form.visit.clinicalDateISO,
         dateCertain: !editing || !!model.clinicalDate(target), snapshotId: value.snapshotId, revision: value.revision,
         baseSnapshotId: value.sourceSnapshotId, baseRevision: value.sourceRevision, baseUpdatedAtISO: value.sourceUpdatedAtISO || null,
@@ -167,7 +230,13 @@
         sourceSnapshotId: basis?.visitId ? basis.snapshotId : null, sourceMeasurementDate: model.measurementDate(basis),
         sourceDownSyndrome: form.clinical?.downSyndrome === true, sourceDiagnosisCode: w.VildaDsSource?.diagnosisCode?.(form),
         savedAtISO: basis?.savedAtISO || null, patientName: [form.user?.firstName, form.user?.lastName].filter(Boolean).join(' ')});
-      if (!editing && !target) working.labDraft = w.VildaDataImportExport?.restoredLabVisitDraft?.(pid, value.visitId);
+      if (!editing && !target) {
+        working.labDraft = w.VildaDataImportExport?.restoredLabVisitDraft?.(pid, value.visitId);
+        // After F5 in Lab, hidden Start cannot publish a fresh draft. Its first
+        // receipt may acknowledge only the exact copy accepted by this reader.
+        if (typeof working.labDraft === 'function' && base === value.draftId &&
+            typeof copy === 'string' && copy !== base && /^[a-f0-9]{32}$/.test(copy)) working.nextDraftId = copy;
+      }
       if (editing) {
         w.sessionStorage.setItem(historicalFlag, '1');
         // Startup can calculate today's age while the encrypted edit is still being opened.
@@ -571,6 +640,7 @@
       const done = new Promise(resolve => { finish = resolve; });
       const request = {choice, scope, finish, received: false,
         valid: () => isCurrent() && choiceRequest === request && loading === scope};
+      if (choice !== 'restore') scope.draftId = draftId();
       choiceRequest = request;
       let chosen = false;
       try {
@@ -676,9 +746,12 @@
     const field = formDocument.getElementById(id);
     return !!field && String(field.value).trim() === '' && !(field.validity && field.validity.badInput);
   }
-  function captureReceipt(patientId, visitId) {
+  function captureReceipt(patientId, visitId, liveSubmission = false) {
     const scope = working;
     if (!canSave(patientId) || scope.visitId !== visitId) return () => false;
+    // A live form can be newer than its last successful autosave. Only a
+    // later copy (or the next post-save autosave) may follow this receipt.
+    if (liveSubmission) scope.nextDraftId = null;
     const {snapshotId, revision, contentDigest, mode} = scope;
     return () => working === scope && canSave(patientId) && scope.visitId === visitId &&
       scope.mode === mode && scope.snapshotId === snapshotId && scope.revision === revision &&
@@ -730,6 +803,8 @@
     }
     working.contentDigest = payload?.visit?.visitId === visitId && payload.visit.patientId === patientId
       ? working.vault.visitContentDigest(payload).catch(() => null) : Promise.resolve(null);
+    working.draftId = working.nextDraftId || draftId();
+    working.nextDraftId = null;
     working.snapshotId = snapshotId;
     delete working.labDraft;
     delete working.lastReceipt;
@@ -873,11 +948,15 @@
       if (!draft) return false;
       options = {collectUserData: draft, documentSubmissionCurrent: () => canRecord() && scope.labDraft === draft};
     }
-    const promise = Promise.resolve().then(() => canRecord() && source.VildaDataImportExport.saveUserDataWithReceipt(options)).then(receipt => {
+    const promise = Promise.resolve().then(() => canRecord() && source.VildaDataImportExport.saveUserDataWithReceipt(options)).then(async receipt => {
       if (!canRecord() || !verified(scope, receipt)) return false;
       scope.lastReceipt = receipt;
       scope.lastSubmission = labCurrent ? null : submitted.scope;
-      return true;
+      // Do not release the dependent document while F5 would still see the
+      // previous encrypted intent. Recheck the exact receipt after encryption.
+      const currentVersion = captureReceipt(patientId, visitId);
+      await scope.pendingIntent;
+      return canRecord() && currentVersion() && verified(scope, receipt);
     }).catch(() => false);
     const operation = {scope, promise};
     recording = operation;
@@ -1203,7 +1282,7 @@
     return w.VildaHomeGabinet.openVisitHistory(patientId, options);
   }
   d.addEventListener('vilda:patient-loaded', event => {
-    pendingResumeNotice = null;
+    clearResumeNotice();
     const detail = event.detail;
     if (!detail || detail.source !== 'save' && (!choiceRequest || detail !== choiceRequest.detail)) {
       w.VildaUiIntents?.clear(resumeKind);
@@ -1212,14 +1291,17 @@
   });
   d.addEventListener('vilda:main-session-restored', resumeEncounter);
   d.addEventListener('vilda:initial-main-session-restore-settled', resumeEncounter);
+  d.addEventListener('vilda:session-changed', () => {
+    if (!pendingResumeNotice?.valid()) clearResumeNotice();
+  });
   function resetEncounter() {
-    pendingResumeNotice = null;
+    clearResumeNotice();
     w.VildaUiIntents?.clear(resumeKind); working = null; notify();
   }
   w.addEventListener('vilda:user-state-cleared', resetEncounter);
   d.addEventListener('vilda:user-state-cleared', resetEncounter);
   w.VildaHomeEncounter = Object.freeze({load, start, editDisplayedVisit, state, save, finish, automaticDoctorResultsShown, canSave, manualSaveReason, history, guardLeave, describeVisitSwitch, consumeChoice, optionalField, revisionTarget, sourceVersion, saved, getVisitBisphosBaseline, currentCorrectionMessage, prepareLabDraft, ownsLabDraft, hasResumedVisit, captureBinding, captureDocumentationBinding, ensureRecorded,
-    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt});
+    captureVisitTrash, restoreTrashedVisit, isIdentityOnly, profileDraft, inheritedIntakeForVisit, archivedIntakeForVisit, captureMenuSave, captureReceipt, draftForSession, acceptsSessionDraft});
 })(window, document);
 
 /* A blank rapid intake belongs to the open account and carries its own visit
