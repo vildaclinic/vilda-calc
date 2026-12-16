@@ -512,6 +512,10 @@ async function createActualAcrNote(page, patientId, payload) {
     && document.documentElement.classList.contains('clcr-workflow-ready')
     && typeof window.applyClcrSessionSnapshot === 'function'
     && Boolean(window.ClcrVisitSave) && window.clcrIsResetting !== true);
+  // A restored ID alone can be visible before the calculator owns the form.
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  await page.waitForFunction(() => !window.VildaDataImportExport.isMainSessionRestorePending()
+    && !window.__vildaPersistRestoring && window.clcrIsResetting !== true);
   await expect.poll(() => page.evaluate(() => window.ClcrVisitSave.resolveCurrentPatientId())).toBe(patientId);
   expect((await page.evaluate(() => window.ClcrVisitSave.ensurePersistedPatient())).ok).toBe(true);
   expect(await page.evaluate(data => window.applyClcrSessionSnapshot({

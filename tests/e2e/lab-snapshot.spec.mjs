@@ -1,3 +1,4 @@
+import { wczytajPacjenta } from '../support/lab-pakiet-dane.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
 // PR2 transport regressions remain independent of the new form. PR3 loads the
@@ -84,13 +85,30 @@ async function saveFullEditor(page) {
   await expect(page.locator('.vilda-pne')).toHaveCount(0);
 }
 
+test('a stale window ID without an active session patient cannot pin LH', async ({ page }) => {
+  const patientId = await openVault(page, '/przelicznik-jednostek.html');
+  await page.evaluate(id => {
+    window._vildaCurrentPatientId = id;
+    window.VildaPersistence.writeShared({ name: 'Fikcyjny LHFSH', sex: 'M', age: 6, ageMonths: 0 }, { force: true });
+    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: id } }));
+  }, patientId);
+  await page.locator('#labSubstance').fill('LH');
+  await page.locator('#labSubstanceDropdown .lab-substance-option[data-id="lh"]').click();
+  await page.locator('#labValue').fill('2');
+  await expect(page.locator('#labResultBig')).toContainText('2');
+  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBeNull();
+  const pin = page.locator('#labPinResultBtn');
+  await expect(pin).toBeHidden();
+  await pin.evaluate(button => button.click());
+  await expect(page.locator('#labPinOverlay')).toHaveCount(0);
+  expect(await page.evaluate(id => window.VildaVault.listPatientNotesForPatient(id), patientId)).toEqual([]);
+});
+
 test('pin captures a detached assessment, survives reload and leaves legacy pinning unchanged', async ({ page }) => {
   const patientId = await openVault(page, '/przelicznik-jednostek.html');
   await loadTestProducer(page);
-  await page.evaluate((pid) => {
-    window._vildaCurrentPatientId = pid;
-    window.VildaPersistence.writeShared({ name: 'Fikcyjny LHFSH', sex: 'M', age: 6, ageMonths: 0 }, { force: true });
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', { detail: { patientId: pid } }));
+  await wczytajPacjenta(page, patientId, { name: 'Fikcyjny LHFSH', sex: 'M', age: 6, ageMonths: 0 });
+  await page.evaluate(() => {
     window.__assessmentCalls = 0;
     window.VildaLabPinResult.setAssessmentProvider((input) => {
       window.__assessmentCalls += 1;
@@ -105,7 +123,7 @@ test('pin captures a detached assessment, survives reload and leaves legacy pinn
       window.__providedAssessment = window.VildaLabSnapshot.create(evaluation);
       return window.__providedAssessment;
     });
-  }, patientId);
+  });
   await page.locator('#labSubstance').fill('LH');
   await page.locator('#labSubstanceDropdown .lab-substance-option[data-id="lh"]').click();
   await page.locator('#labValue').fill('2');
