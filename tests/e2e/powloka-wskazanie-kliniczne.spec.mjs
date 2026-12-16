@@ -1,4 +1,5 @@
-import { createFictionalVault, readyForPatient } from '../support/centile-live-fixture.mjs';
+import { test as testBezczynnosci } from '@playwright/test';
+import { createFictionalVault } from '../support/centile-live-fixture.mjs';
 import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 
@@ -140,14 +141,17 @@ test('powłoka: baner Cole przekazuje wskazanie przy pierwszym otwarciu panelu l
   await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
 });
 
-test('Gabinet: wskazanie Cole podczas pobierania w tle dociera do laboratorium po zakończeniu pobierania', async ({ page }) => {
-  test.setTimeout(180_000);
-  const { ids } = await createFictionalVault(page);
+// Zegar z test-czas zastępuje requestIdleCallback. W tej próbie potrzebny jest
+// prawdziwy czas bezczynności przeglądarki, bo powłoka wymaga min. 12 ms.
+testBezczynnosci('Gabinet: wskazanie Cole podczas pobierania w tle dociera do laboratorium po zakończeniu pobierania', async ({ page }) => {
+  testBezczynnosci.setTimeout(180_000);
   const dokument = await wstrzymajLab(page);
   try {
-    await page.goto('/app.html#/start', { waitUntil: 'domcontentloaded' });
-    const start = await ramka(page, 'Start');
-    await readyForPatient(start);
+    const { frame: start, ids } = await createFictionalVault(page, {
+      shell: true, waitForAccountReadyBeforeReload: true,
+    });
+    await odrzucCookies(page);
+    await odrzucCookies(start);
     // Dopiero bezczynny ekran kafelków uruchamia pobranie z wyprzedzeniem.
     await expect(start.locator('#vhomeGabinetStart [data-entry="office"]')).toBeVisible();
     await expect.poll(dokument.wTrakcie, { timeout: 30_000 }).toBe(true);
@@ -164,10 +168,11 @@ test('Gabinet: wskazanie Cole podczas pobierania w tle dociera do laboratorium p
     await expect(link).toHaveAttribute('href', /przelicznik-jednostek\.html\?wskazanie=obesity_kids$/);
     await expect(page.locator('iframe.app-pane[title="Jednostki laboratoryjne"]')).not.toBeVisible();
     await link.click();
+    dokument.zwolnij();
+    await expect(page).toHaveURL(/\/app\.html#\/lab(?:\?|$)/);
+    await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
+    expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
   } finally { dokument.zwolnij(); }
-  await expect(page).toHaveURL(/\/app\.html#\/lab(?:\?|$)/);
-  await sprawdzWskazanie(await ramka(page, 'Jednostki laboratoryjne'));
-  expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
 });
 
 test('powłoka: baner zmienia wcześniejsze wskazanie w ciepłym lab i zachowuje jego formularz', async ({ page }) => {
