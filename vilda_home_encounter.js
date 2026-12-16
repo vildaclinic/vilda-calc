@@ -1586,7 +1586,9 @@
       if (prior._visitCorrection?.alternatives?.length) {
         throw new Error('Konflikt korekt wizyty. Najpierw porównaj i rozstrzygnij korekty w Gabinecie.');
       }
-      const previous = w.VildaHomeEncounter.profileDraft(prior, profile.data);
+      // Archiving can mutate nested measurement arrays. Keep the encrypted
+      // visit's JSON separate from the draft used to prepare the next visit.
+      const previous = w.VildaHomeEncounter.profileDraft(JSON.parse(JSON.stringify(prior)), profile.data);
       const updated = matches(vault, [{patientId:candidate.patientId,
         header:{...previous.user, name:previous.name, external:record.header?.external}}], payload)[0];
       if (!updated || candidate.dobISO !== updated.dobISO || candidate.sex !== updated.sex ||

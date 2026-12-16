@@ -302,3 +302,9 @@ do czasu porównania formularza z potwierdzoną kopią. Zmiana konta, pacjenta
 lub sekwencji odtwarzania unieważnia to potwierdzenie. Zmiana formularza
 podczas zapisu pozostaje widoczna jako niezapisana. Wskaźnik nie udostępnia
 kopii do ponownego użycia przed sprawdzeniem jej aktualności.
+
+Przy dodawaniu kolejnej wizyty w Szybkiej ścieżce pomiary z poprzedniej
+wizyty trafiają do osobnej kopii roboczej. Archiwizacja może uzupełnić listy
+pomiarów w tej kopii. Sejf weryfikuje skrót niezmienionej treści odczytanej
+z kartoteki oraz porównuje zaszyfrowany zapis w transakcji. Dzięki temu
+przygotowanie formularza nie powoduje fałszywego alarmu o zmianie wizyty.

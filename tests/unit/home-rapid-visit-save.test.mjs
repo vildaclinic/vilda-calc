@@ -90,6 +90,32 @@ describe('Szybka ścieżka — zapis w sejfie', () => {
     expect(await d.vault.getPatientVisits(patientId)).toHaveLength(2);
   });
 
+  it('archives the previous measurement on a separate draft and verifies the unchanged source when adding a visit', async () => {
+    const d = await device();
+    d.draft.advanced.data = {measurements:[]};
+    d.draft.growthBasic = {data:{measurements:[]}};
+    const {patientId} = await d.save(d.begin());
+    const [original] = await d.vault.getPatientVisits(patientId);
+    const before = structuredClone(original);
+    const observation = {ageMonths:145, height:145, weight:35};
+    // The native history helper can append to arrays inside the previous form.
+    d.win.VildaDataImportExport._ensureCurrentMeasurementInHistory = previous => {
+      for (const key of ['advanced', 'growthBasic']) previous[key].data.measurements.push({...observation});
+    };
+    vi.spyOn(d.vault, 'getPatientVisits').mockResolvedValueOnce([original]);
+    d.draft.user.weight = 36;
+    const receipt = await d.save({...d.begin('2026-11-23'), choice:{patientId}});
+    expect(receipt).toMatchObject({status:'saved', patientId});
+    expect(original).toEqual(before);
+    const rows = await d.vault.getPatientVisits(patientId);
+    expect(rows).toHaveLength(2);
+    expect(rows.find(row => row.snapshotId === original.snapshotId)).toEqual(before);
+    const added = rows.find(row => row.snapshotId === receipt.snapshotId);
+    expect(added.visitId).not.toBe(original.visitId);
+    expect(added.payload).toMatchObject({user:{weight:36}, advanced:{data:{measurements:[observation]}},
+      growthBasic:{data:{measurements:[observation]}}});
+  });
+
   it('rejects a same-revision change of the source at the native rapid intake commit', async () => {
     const d = await device(), {patientId} = await d.save(d.begin());
     const [row] = await d.vault.getPatientVisits(patientId);
