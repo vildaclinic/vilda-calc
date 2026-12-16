@@ -137,7 +137,9 @@
       // P-ZAKONCZ-AKTYWNY on the phone (P-OKIENKO-PACJENTA-A): the popover's „Zakończ wizytę” stays active during the same
       // save as the chart header's button, and waits for it.
       finishAfterSave: open && !selecting && visit.finishAfterSave === true,
-      finishReason: open ? w.VildaHomeEncounter.manualSaveReason(id) || '' : '',
+      // Only the open popover asks for this reason. Drawing the patient chip
+      // must not compare the entire form. Read live each time, never cache it.
+      get finishReason() { return open ? w.VildaHomeEncounter.manualSaveReason(id) || '' : ''; },
       finish: () => finishOpenVisit(id), cardActions: () => headerCardActions(id), runCardAction: kind => runHeaderCardAction(id, kind)});
   }
   // P-OKIENKO-PACJENTA-A (decyzja właściciela 2026-12-12): the phone header popover offers
