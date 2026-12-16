@@ -7,7 +7,7 @@
 // DocPro usuwa ostatni punkt jak dotąd (gh-punkty-charakterystyka.spec.mjs). Osoby i punkty leczenia są fikcyjne; sejf
 // efemeryczny.
 import { expect, test } from '../support/test-czas.mjs';
-import { openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { createFictionalVault, fictionalPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { BLOCK, DIALOG, HEADER, NATIVE, TREATMENT, quiet } from '../support/gh-punkty-karta-r3.mjs';
@@ -116,8 +116,7 @@ async function finishInDocpro(docpro, start, id, visitId) {
   // zakończeniem.”), dopóki dane wizyty się przygotowują — tak samo bez tej zmiany. Jak lekarz: ponowienie po chwili.
   await expect(async () => {
     const state = await start.evaluate(pid => window.VildaHomeEncounter.state(pid), id);
-    const button = docpro.locator('#docproFinishVisit');
-    if (state.mode !== 'browse' && await button.isEnabled()) await button.click();
+    if (state.mode !== 'browse') await finishDocProVisit(docpro);
     await expect.poll(() => start.evaluate(pid => window.VildaHomeEncounter.state(pid), id), { timeout: 10_000 })
       .toMatchObject({ mode: 'browse', visitId, busy: false });
   }).toPass({ timeout: 90_000 });

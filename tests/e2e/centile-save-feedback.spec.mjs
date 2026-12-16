@@ -1,6 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
 import { createFictionalVault, loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
-import { openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { emulatePhone, expectLandscape } from '../support/telefon-poziomo.mjs';
 
 // Rzeczywisty zapis fikcyjnego pacjenta; nie zastępujemy adaptera ani rysowania
@@ -17,7 +17,7 @@ async function openMeasurement(page, { shell = false, route = 'start', source = 
   if (previousFixture) {
     // Start each monitored submission on a new visit of the same patient.
     const docpro = await shellFrame(page, 'DocPro');
-    await docpro.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+    await finishDocProVisit(docpro);
     await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
     await expect.poll(() => fixture.frame.evaluate(id => window.VildaHomeEncounter.state(id), fixture.ids.a),
       { timeout: 30_000 }).toMatchObject({ mode: 'browse', busy: false });
