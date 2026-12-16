@@ -1,7 +1,7 @@
 import { expect, test } from '@playwright/test';
-import { loadPatient, readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { loadPatient, readyForPatient, shellFrame, useSavedFixturePlan } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
-import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
+import { prepareGabinet, showRestoredAnalysis } from '../support/gabinet-patient-fixture.mjs';
 import { closePatientDocuments, copyPatientDescription, DOCUMENTS_BUTTON, DOCUMENTS_DIALOG } from '../support/patient-documents-ui.mjs';
 
 test.use({ actionTimeout: 15_000, reducedMotion: 'reduce', serviceWorkers: 'block' });
@@ -169,4 +169,115 @@ test('odmowa zapisu zatrzymuje przejście do DocPro, po ponowieniu przechodzi bi
   await expect(panel.locator('#weight')).toHaveValue('54', { timeout: 15_000 });
   expect(await draft(panel)).toMatchObject({ visit: { patientId: ids.a }, user: { weight: 54 } });
   expect(await records(panel)).toEqual(before);
+});
+
+for (const interruption of ['odmowa zapisu', 'stara kopia', 'wznowiony zapis']) {
+  test(`korekta tej samej wizyty po F5 — ${interruption}`, async ({ page }) => {
+    const { frame, ids, before, records, menu } = await begin(page);
+    const old = await draft(frame);
+    const { visitId, snapshotId, rev } = before.a[0];
+    const state = owner => owner.evaluate(id => window.VildaHomeEncounter.state(id), ids.a);
+    const save = menu.locator('#saveDataBtnSidebar');
+    if (interruption !== 'stara kopia') await refuseDraft(frame);
+    await frame.locator('#weight').fill('54');
+    await frame.locator('#weight').blur();
+    if (interruption !== 'stara kopia') await frame.waitForFunction(() => window.__refusedDraftWrites > 0);
+    await save.click();
+    await expect.poll(() => state(frame), { timeout: 30_000 }).toMatchObject({ visitId, revision: rev + 1, busy: false });
+    const updated = await records(frame);
+    expect(updated.a).toMatchObject([{ visitId, snapshotId, rev: rev + 1, payload: { user: { weight: 54, height: 158 } } }]);
+    expect(updated.a[0].payload).not.toHaveProperty('_vildaVisitDraft');
+    expect(updated.b).toEqual(before.b);
+    if (interruption === 'stara kopia') {
+      // Only replace the form buffer. Its patient and visit identifiers agree
+      // with the new encrypted encounter and the **current** vault revision.
+      await frame.evaluate(previous => window.VildaPersistence.writeMainSession(previous), old);
+      await refuseDraft(frame);
+    }
+    expect(await draft(frame)).toMatchObject({ visit: { visitId }, user: { weight: 46 } });
+    if (interruption === 'wznowiony zapis') await resumeDraft(frame);
+    page.once('dialog', dialog => dialog.accept());
+    await page.reload({ waitUntil: 'load' });
+    const start = await shellFrame(page);
+    await start.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
+    await start.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+    await expect.poll(() => state(start), { timeout: 30_000 }).toMatchObject({ busy: false });
+    const recovered = interruption === 'wznowiony zapis';
+    expect(await state(start)).toMatchObject(recovered
+      ? { visitId, mode: 'edit', revision: rev + 1 } : { mode: 'browse', requiresLatest: true });
+    expect(await start.evaluate(id => window.VildaHomeEncounter.canSave(id), ids.a)).toBe(recovered);
+    await expect(start.locator('#weight')).toHaveValue(recovered ? '54' : '46');
+    expect(await records(start)).toEqual(updated);
+    if (!recovered) {
+      // A stale edit cannot take the independent calculator's generic save
+      // path while PRO starts, nor the office save after it becomes available.
+      expect((await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt())).saved).toBe(false);
+      await useSavedFixturePlan(page, start);
+      await start.evaluate(() => {
+        const height = document.getElementById('height');
+        height.value = '162';
+        height.dispatchEvent(new Event('input',{bubbles:true}));
+      });
+      expect((await start.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt())).saved).toBe(false);
+      expect(await records(start)).toEqual(updated);
+      await loadPatient(start, ids.a, 'restore');
+      await expect(start.locator('#weight')).toHaveValue('54');
+      await expect(start.locator('#height')).toHaveValue('158');
+      expect(await state(start)).toMatchObject({ visitId, mode: 'edit', revision: rev + 1 });
+      expect(await records(start)).toEqual(updated);
+    } else await useSavedFixturePlan(page, start);
+
+    if (!await start.locator('#height').isVisible()) await showRestoredAnalysis(start);
+    await start.locator('#height').fill('162');
+    await start.locator('#height').blur();
+    await (await visibleChromeMenu(page)).locator('#saveDataBtnSidebar').click();
+    await expect.poll(() => state(start), { timeout: 30_000 }).toMatchObject({ visitId, revision: rev + 2, busy: false });
+    const final = await records(start);
+    expect(final.a).toMatchObject([{ visitId, snapshotId, rev: rev + 2, payload: { user: { weight: 54, height: 162 } } }]);
+    expect(final.b).toEqual(before.b);
+  });
+}
+
+async function checkForm(frame, stage, expected) {
+  const snapshot = () => frame.evaluate(() => {
+    const status = window.VildaSaveStatusIndicator;
+    const {state, ready} = status.getCurrentDecision();
+    return {state, ready, status:status.getState(),
+      refHasMarker:!!JSON.parse(status._readPersistedRef()?.fp || 'null')?.core?._vildaVisitDraft,
+      canonicalHasMarker:!!JSON.parse(status._computeCanonicalFingerprint())?.core?._vildaVisitDraft,
+      draftHasMarker:!!window.VildaPersistence.readMainSession()?._vildaVisitDraft};
+  });
+  await expect.poll(snapshot, {timeout: 15_000, message: stage}).toEqual({state:expected,ready:true,status:expected,
+    refHasMarker:false,canonicalHasMarker:false,draftHasMarker:true});
+}
+
+test('tylko znacznik szkicu, zapis, F5 i poprawka innego pola', async ({page}) => {
+  const {frame,ids,menu,before,records}=await begin(page);
+  const {visitId, snapshotId, rev}=before.a[0];
+  const state = owner => owner.evaluate(id => window.VildaHomeEncounter.state(id),ids.a);
+  await checkForm(frame, 'otwarta', 'saved');
+  await frame.locator('#weight').fill('47');
+  await frame.locator('#weight').blur();
+  await checkForm(frame, 'zmiana masy', 'dirty');
+  await menu.locator('#saveDataBtnSidebar').click();
+  await expect.poll(()=>state(frame),{timeout:30000}).toMatchObject({visitId, snapshotId, revision:rev+1,busy:false});
+  await checkForm(frame, 'zapis', 'saved');
+  const stored = await records(frame);
+  expect(stored.a).toMatchObject([{visitId,snapshotId,rev:rev+1,payload:{user:{weight:47,height:158}}}]);
+  expect(stored.a[0].payload).not.toHaveProperty('_vildaVisitDraft');
+  expect(stored.b).toEqual(before.b);
+  await page.reload({waitUntil:'load'});
+  const start = await shellFrame(page);
+  await readyForPatient(start);
+  await expect.poll(()=>state(start),{timeout:30000}).toMatchObject({visitId,snapshotId,mode:'edit',revision:rev+1,busy:false});
+  if (!await start.locator('#height').isVisible()) await showRestoredAnalysis(start);
+  await expect(start.locator('#weight')).toHaveValue('47');
+  await checkForm(start,'po F5','saved');
+  await start.locator('#height').fill('160');
+  await start.locator('#height').blur();
+  await checkForm(start,'zmiana wzrostu po F5','dirty');
+  await start.locator('#height').fill('158');
+  await start.locator('#height').blur();
+  await checkForm(start,'cofnięcie zmiany po F5','saved');
+  expect(await records(start)).toEqual(stored);
 });

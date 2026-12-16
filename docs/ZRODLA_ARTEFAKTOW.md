@@ -1333,6 +1333,19 @@ Kontrakt `buildInput` dla dawnych próbek pozostaje; tabele/silniki hormonów ni
 zostały scalone z rendererem ani zmienione. Wpływ kliniczny i źródła:
 `docs/clinical/ALGORITHMS.md`, P-POKWITANIE-PANEL.
 
+## Odświeżanie obliczeń po korekcie wizyty (P-KALKULATORY-KOREKTA, 15.12.2026)
+
+- W `custom-fixes.js` wspólny blok stron Steroidy i HOMA-IR przed
+  `window.__vildaHomaRehydrate` jest źródłem obsługi danych z wizyty i wpisów ręcznych.
+  `Bhoma_etap` czyta zakwalifikowaną ocenę, a `homaSource` mapuje jej numer na etap.
+  `homa-ir.html` i `steroidy.html` zawierają porównanie pól oraz blokadę wyniku.
+  Szkic `vildaSteroidsSessionV1` ma wersję 3. Pola `source`, `manual` i `review`
+  rozróżniają ostatnie pomiary z wizyty, ręczne pola i oczekujące potwierdzenie.
+- W `cukrzyca.js` pierwszy blok `vildaDiabetesPersistence` sprawdza właściciela,
+  a w funkcji `Je` modułu dawki po inicjalizacji `V` jest czytelna łatka
+  `onWeightChange`. Ponownie wywołuje `Mt()` i `Ae` dla komunikatu
+  `#doseHypoCarbsAlert`. Wzór i treść komunikatu są w dotychczasowej funkcji `Mt`.
+
 ## Łatki P-POKWITANIE-KONSUMENCI — konsumenci starego numeru Tannera (2026-10-15)
 
 Czytelne: `przelicznik-jednostek.html` (skrypt strony: `readTypedGonadal()`,
@@ -5930,6 +5943,14 @@ Zmiany nie wymagają kompilacji. Po `npm run podbij-wersje` odtwórz pakiet pole
 właściciela kopii. W `vilda_shell.js` funkcja `Gp_f` informuje powłokę o odmowie, zanim `w`
 odda formularz następnej stronie. Wersje ustala `npm run podbij-wersje`. Nie ma kroku kompilacji.
 
+Znacznik wersji formularza powstaje w `vilda_home_encounter.js` (`draftForSession`).
+`vilda_data_import_export.js` przenosi go w lokalnej kopii formularza.
+`vilda_ui_intents.js` zachowuje identyfikator wersji w szyfrowanej sesji edycji.
+`resumeEncounter` sprawdza kopię i wersję w sejfie. W `vilda_shell.js`
+`Sm_receiptCurrent` sprawdza właściciela rozpoczętego zapisu także po zmianie strony.
+Po `npm run podbij-wersje` odtwórz pakiet interfejsu wizyty poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
+
 ## Terminarz i Dokumenty (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
@@ -5958,6 +5979,20 @@ z Terminarzem. Po `npm run podbij-wersje` uruchom
 `node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
 
 ## Powrót do Jednostek lab. i zapis Klirensu (2026-12-15)
+
+Uzupełnienie z 2026-12-16. W publikowanym `przelicznik-jednostek.html` funkcja
+`onValueChange` zapamiętuje powiązanie z wizytą. W `lab_pin_result.js` odczytuje
+je `V` z `captureMeasurement`, a `PpApply` i `PpDialogSync` pilnują przycisków.
+Po korekcie wizyty reguła dla `#labVisitNotice` w `inline_przelicznik_jednostek_00.css`
+ukrywa ocenę i przeliczenia poprzedniego wpisu.
+W funkcji zapisu `A` wywołanie `visitBinding.save(r,p)` otrzymuje trzeci argument
+`t.isCurrent` do sprawdzenia otwartego okna. W `vilda_lab_packages.js` decydują
+`reviewRequired`, `refresh` i `setMode`. W `vilda_home_encounter.js` funkcja
+`captureBinding` weryfikuje wersję przez `captureLabVersion`. W `vilda_shell.js` funkcja `Sm_bind` przekazuje
+do Lab sygnał o zmianie wizyty bez danych osoby, a `Sm_captureLabReturn` sprawdza
+wersję także przy powrocie do panelu. Funkcje `matches` i `persist` sprawdzają daty urodzenia
+w Szybkiej ścieżce. Obie daty pokazuje `chooseRapid` w `vilda_home_gabinet.js`.
+Zmiany wprowadzamy bezpośrednio w tych plikach bez ponownej minifikacji.
 
 Źródłem są publikowane pliki. W `vilda_shell.js` funkcje `Sm_captureLabReturn` i
 `Sm_readyDocumentationBinding` weryfikują powrót. Korzysta z nich `captureLabVisit`
@@ -6023,6 +6058,21 @@ W `vilda_terminarz.js` funkcja `TzReadSeries` sprawdza całą serię przed filtr
 a `TzWriteSeries` zachowuje plan ponowienia w otwartym formularzu. Testy obejmują
 `tests/unit/vault-terminarz-serie.test.mjs`, `tests/e2e/terminarz-transakcje.spec.mjs`
 i `tests/e2e/terminarz-seria-mieszana.spec.mjs`.
+
+## Właściciel epikryzy (2026-12-16)
+
+Zmiana bezpośrednio w pliku wykonawczym `vilda_epicrisis_ui.js`. Przy odtwarzaniu
+z wcześniejszej wersji zachowaj blok od `var y = null, prefill = null` do `Le`
+razem z obsługą zdarzeń i zamykania w `ae`. Oba wejścia do kreatora wywołują
+`Le`. W Gabinecie `openWizard` pobiera dane otwartej wizyty z
+`VildaPerinatalSource.visitPayload`. Na klasycznej karcie `readPrefill` sprawdza,
+czy odpowiedź sejfu jest aktualna. Zachowaj wywołania `currentWizard` w obsłudze
+kroków, generowania, kopiowania i pobrania, w tym w kontynuacjach asynchronicznych
+`Ve`. W `vilda_home_growth.js` funkcja `openEpicrisis` przekazuje odmowę otwarcia.
+
+Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`. Ochronę sprawdzają
+`tests/e2e/epikryza-pacjent.spec.mjs` i `tests/e2e/epikryza-docx.spec.mjs`.
 
 ## Historia pojedynczego pomiaru (2026-12-16)
 

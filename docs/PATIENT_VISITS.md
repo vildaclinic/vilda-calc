@@ -25,6 +25,14 @@ Nie powstaje nowy magazyn ani osobny nieszyfrowany indeks danych klinicznych. Me
 
 W formularzu Klirensu odtworzenie tej samej wizyty zachowuje zapisaną datę pomiaru (`user.measuredAtISO`), gdy zgadzają się pacjent, identyfikator wizyty, masa i wzrost. Dzięki temu samo otwarcie kalkulatora zachowuje stan zapisanej wizyty. Ręczna zmiana pomiaru podlega zwykłej ochronie niezapisanych zmian.
 
+### Kopia robocza po odświeżeniu (2026-12-15)
+
+Przy wznowieniu edycji Gabinet sprawdza pacjenta, wizytę, wersję i skrót treści zapisu w sejfie. Sprawdza też, czy kopia formularza należy do tej wersji. Identyfikator `draftId` jest w szyfrowanej sesji edycji. Pole `_vildaVisitDraft` w kopii przeglądarki zawiera losowe identyfikatory wersji i konkretnej kopii. Przy potwierdzeniu zapisu zmienia się identyfikator wersji. Jeżeli formularz przekazano już narzędziu, potwierdzenie może objąć dokładnie tę kopię. Znaczniki pozostają poza zapisem wizyty.
+
+Po odświeżeniu w Jednostkach lab. pierwszy zapis wizyty może potwierdzić dokładnie tę kopię, którą odtworzył ukryty formularz. Gdy wynik badania lub dokument wymaga najpierw zapisania wizyty, moduł czeka na zakończenie próby zabezpieczenia sesji edycji. Przed dopisaniem wyniku lub dokumentu ponownie sprawdza właściciela i potwierdzoną wersję wizyty.
+
+Gdy w kopii i w sejfie widnieją różne wersje albo brakuje potwierdzenia po aktualizacji aplikacji, szkic pozostaje do porównania. Gabinet pokazuje różniące się wartości masy i wzrostu, jeśli są dostępne po obu stronach w tej samej wizycie. Przed ponowną edycją sprawdź pozostałe zmiany w formularzu i otwórz aktualną wizytę z historii. Ponowne otwarcie wczyta dane z sejfu.
+
 ## Dawne dane
 
 Z dostępnych dawnych wersji można odtworzyć tylko wizyty przybliżone. Preferowana jest zapisana data medyczna; czas technicznego zapisu jest rozwiązaniem zastępczym. Dzień dla znaczników czasu wyznaczamy w stałej strefie `Europe/Warsaw`, niezależnie od strefy urządzenia; brak daty pozostaje nieznany. Wynik otrzymuje `origin: legacy-inferred`, jest oznaczany w interfejsie i nie stanowi pewnego dowodu, że tego dnia odbyła się dokładnie jedna wizyta.
@@ -116,6 +124,20 @@ odtworzony formularz i zaszyfrowany kontekst tej samej wizyty w tej karcie.
 Gdy nie można potwierdzić pacjenta lub wizyty, wynik pozostaje w formularzu
 do ponownej próby. Wspólna blokada zapisu nowego dokumentu
 i przeniesienia wizyty do kosza rozstrzyga, która operacja nastąpiła wcześniej.
+
+W Jednostkach lab. wersję wizyty zachowują oba formularze, również w tle.
+W pojedynczym badaniu decyduje chwila wpisania wartości. Otwarcie okna
+„Przypnij” ani dopisanie cyfry nie zmienia tego powiązania. Po korekcie
+tej samej wizyty pozostają pola wyniku, pakietu i otwartego okna przypięcia.
+Komunikat informuje o zmianie kontekstu. Sprawdź pacjenta i wizytę, po czym
+wyczyść wartość pojedynczego badania lub wybierz „Wyczyść pakiet” i wpisz
+wyniki ponownie. Zapis z menu dotyczy osobno wizyty. Pierwszy zapis przez
+Lab może utrwalić szkic wizyty dla obu zakładek.
+
+Niezapisane badania pozostają w pamięci otwartej strony. Przed jej
+przeładowaniem powłoka korzysta z ostrzeżenia przeglądarki. Anulowanie
+pozwala wrócić do wpisów. Przeglądarka może pominąć ostrzeżenie, a po
+zgodzie na przeładowanie wpisane wyniki nie są odtwarzane.
 
 Punkt leczenia GH dodany w Karcie pacjenta („Dodaj punkt z tej wizyty”, „Włącz
 leczenie z tej wizyty”, P-GH-PUNKTY-KARTA) zapisuje się do listy roboczej otwartej

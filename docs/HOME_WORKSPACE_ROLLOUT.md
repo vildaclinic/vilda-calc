@@ -573,11 +573,12 @@ Nieprawidłowa data zatrzymuje „Zapisz pacjenta” z komunikatem przy polu, za
 zostać pominięta obok wpisanego wieku. Zapisana wizyta i nowa kartoteka niosą
 `user.dobISO`. „Następny pacjent” czyści datę razem z pozostałymi polami.
 
-Przy osobie o tym samym imieniu i nazwisku lista do wyboru nadal pokazuje datę
-urodzenia z kartoteki. Gdy obie strony mają datę, porównuje się daty, a nie
-wiek: inna data przy tym samym wieku w miesiącach jest rozbieżnością. Po wyborze
-takiej kartoteki pole dostaje datę z kartoteki, a lekarz sprawdza wyniki i zapisuje
-ponownie. Wizyta dopisana do kartoteki bez daty urodzenia zachowuje wpisaną datę
+Przy osobie o tym samym imieniu i nazwisku lista do wyboru pokazuje datę
+urodzenia z kartoteki. Od 2026-12-16 różne pełne daty urodzenia blokują wybór tej
+kartoteki nawet przy tym samym wieku w miesiącach. Okno pokazuje obie daty,
+a formularz zachowuje wpisaną datę. Lekarz może anulować wybór i sprawdzić dane,
+wskazać zgodną osobę lub utworzyć osobną kartotekę.
+Wizyta dopisana do kartoteki bez daty urodzenia zachowuje wpisaną datę
 i wyliczony z niej wiek. Kartoteka, której dane nie były jeszcze edytowane,
 pokazuje tę datę po zapisie. Decyzja właściciela z 2026-11-30: kartoteka po
 „Edytuj pacjenta” też ją przyjmuje — przed zapisem wizyty Szybka ścieżka dopisuje
@@ -672,6 +673,28 @@ Publiczne `VildaHomeGrowth` dostało `openEpicrisis`, `canOpenEpicrisis`,
 
 Treść epikryzy, raportu wzrastania, reguła inicjałów, wyniki i interpretacje
 kliniczne bez zmian.
+
+### Ochrona epikryzy po zmianie karty (2026-12-16)
+
+Kreator w „Dokumentach pacjenta”, w obliczeniach wzrostowych i na klasycznej
+karcie sprawdza sesję konta, pacjenta, otwartą wizytę i jej wersję. Sam podgląd
+nie rozpoczyna edycji wizyty. W Szybkiej ścieżce epikryza pozostaje powiązana
+z bieżącym formularzem, również przed pierwszym zapisem. W Gabinecie
+podpowiedzi z kartoteki pochodzą z wyświetlanej wizyty. Na klasycznej
+karcie odpowiedź z sejfu musi należeć do wciąż otwartej karty i sesji.
+
+„Wyczyść”, zamknięcie karty, ponowne wczytanie, zmiana wizyty, utrata sesji
+lub opuszczenie strony źródłowej w powłoce zamyka kreator i usuwa jego
+odpowiedzi oraz wynik z ekranu. Po powrocie do tej samej osoby trzeba otworzyć
+nowy kreator. Weryfikacja obejmuje kolejne kroki, ponowne generowanie,
+kopiowanie i pobranie DOCX, także po zakończeniu przygotowywania pliku.
+Nie można cofnąć kopiowania ani pobrania przekazanego już przeglądarce.
+
+Testy na danych fikcyjnych w `tests/e2e/epikryza-pacjent.spec.mjs` i
+`tests/e2e/epikryza-docx.spec.mjs` sprawdzają m.in. wyczyszczenie karty
+z DocPro, powrót do pierwszej osoby, rozdzielenie podpowiedzi z sejfu
+oraz spóźniony eksport. Reguły kliniczne i dane w kartotekach pozostają
+bez zmian.
 
 ## Informacja do wydania: jeden wygląd przycisków kopiujących podsumowania
 

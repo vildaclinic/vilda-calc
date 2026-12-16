@@ -93,6 +93,12 @@ it('łączy wynik z wizytą aktywnego lekarza, zachowując datę pobrania i piln
   const capture = win.VildaLabVisitBinding.capture(PID);
   expect(capture.isReady()).toBe(true);
   const note = {id: 'lab-a', patientId: PID, clinicalDateISO: '2026-10-05'};
+  // Powiązanie powstaje już przy wpisywaniu, ale wysłanie wymaga
+  // również tego samego, nadal otwartego okna potwierdzenia.
+  let open = true;
+  binding.ensureRecorded.mockImplementationOnce(async () => { open = false; return true; });
+  await expect(capture.save(vault, note, () => open)).rejects.toThrow();
+  expect(vault.savePatientNoteOnce).not.toHaveBeenCalled();
   await capture.save(vault, note);
   expect(vault.savePatientNoteOnce).toHaveBeenCalledWith({...note, visitContext}, {isCurrent: expect.any(Function), requireActiveVisit: true});
   binding.isCurrent.mockReturnValue(false);
@@ -664,7 +670,7 @@ describe('lab_pin_result.js: wywołania reguły w minifikowanej części (kontra
   });
 
   it('zapis (A) sprawdza kartę tuż przed savePatientNote i przerywa z komunikatem — dokładnie raz', () => {
-    expect(ile('n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}\n  if (visitBinding) await visitBinding.save(r,p);\n  else await r.savePatientNote(p);')).toBe(1);
+    expect(ile('n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}\n  if (visitBinding) await visitBinding.save(r,p,t.isCurrent);\n  else await r.savePatientNote(p);')).toBe(1);
   });
 
   it('czytelny blok zaczyna się po I() i kończy przed uruchomieniem I(); znaczniki wycinków A i I nadal jednoznaczne', () => {

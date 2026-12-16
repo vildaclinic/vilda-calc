@@ -91,6 +91,9 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Po błędzie pamięci zachowaj otwarty formularz. Przed przekazaniem szkicu następnej stronie
     sprawdź wynik zapisu odczytem. Po odświeżeniu sprzeczny identyfikator w kopii roboczej
     zatrzymuje jej odtworzenie i zapis wizyty do czasu ponownego wyboru lub wyczyszczenia.
+    Przy zgodnych identyfikatorach sprawdź też, czy formularz odpowiada wersji wizyty
+    z szyfrowanej sesji. Po awarii albo aktualizacji zachowaj niepotwierdzony szkic do
+    porównania. Przed kolejną korektą otwórz aktualny zapis w historii.
 15. **Terminarz i Dokumenty.** W ramach prac nad powłoką z 2026-12-15 pełny edytor zachowuje
     pacjenta wybranego w Terminarzu. Zmiana karty lub wizyty wymaga sprawdzenia odbiorcy przed
     wznowieniem. Niepełny odczyt listy nie pozwala uznać osoby za pacjenta spoza bazy.
@@ -126,7 +129,6 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
     opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
     Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
-
 21. **Serie w Terminarzu (2026-12-16).** Właściciel zaakceptował w etapie 3 ochronę
     właściciela wpisu i ponawianie częściowego zapisu tylko dla tej samej osoby
     i tych samych parametrów, w tym dat i wpisanych dawek. Sprawdź całą serię przed
@@ -137,6 +139,36 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Ponowienie nie może nadpisać cudzej korekty ani przywrócić usuniętego terminu.
     Nie zmieniaj reguł wyliczania
     harmonogramu ani znaczenia danych klinicznych.
+
+22. **Epikryza (2026-12-16).** Właściciel zaakceptował ochronę epikryzy przy zmianie
+    pacjenta, wizyty lub konta, zamknięciu karty i użyciu „Wyczyść”. Usuń z ekranu
+    formularz i wynik także przy powrocie do tej samej osoby. Sprawdzaj sesję i źródło
+    przed generowaniem, kopiowaniem i pobraniem, również po oczekiwaniu na plik DOCX.
+    Pozostaw dostęp PRO do bieżącego niezapisanego formularza bez zapisu wizyty.
+23. **Kopia wizyty i zapis z menu (2026-12-16).** Właściciel zaakceptował ochronę
+    wcześniejszej wersji szkicu po awarii lub aktualizacji, opisaną w pkt 14.
+    Odbierz opóźnione potwierdzenie tylko dla tej samej sesji, karty i wizyty.
+    Przejście na inną stronę nie może oznaczyć nowego formularza jako zapisany.
+
+24. **Szybka ścieżka i Jednostki lab. (2026-12-16).** Właściciel zaakceptował
+    kontrolę tożsamości i wersji wizyty. Dwie różne pełne daty urodzenia
+    wykluczają przypisanie do danej kartoteki także przy zgodnym wieku. Pokaż obie daty
+    i zachowaj dane formularza. Wynik pojedynczy i pakiet, również w ukrytej zakładce,
+    pozostają związane z wersją wizyty z chwili rozpoczęcia wpisu. Po korekcie zachowaj
+    wpisy do kontroli i zablokuj ich zapis. Powrót do zakładki i ponowne otwarcie okna
+    przypięcia nie potwierdzają nowej wersji. Wyniki można wpisać ponownie po sprawdzeniu
+    wizyty i wyczyszczeniu odpowiedniego formularza.
+25. **Dane kalkulatorów po korekcie wizyty (2026-12-16).** Właściciel zaakceptował
+    odświeżanie automatycznych danych w Steroidach, HOMA-IR i Cukrzycy.
+    Wartości wpisanych wyłącznie w kalkulatorze nie przenoś do kartoteki.
+    Po zmianie danych wizyty sprawdź ręcznie zmienione pola przed użyciem wyniku.
+26. **Korekta i usunięcie pomiaru z Historii (2026-12-16).** Właściciel zaakceptował
+    ochronę pojedynczego pomiaru. Zmieniaj wyłącznie wskazany pomiar w wersji
+    wizyty, którą pokazano użytkownikowi. Pierwszeństwo ma jego stały identyfikator.
+    Przy starszych danych sprawdź także dzień pomiaru i wstrzymaj operację, gdy
+    pasuje kilka obserwacji. Braku dnia nie uzupełniaj datą innej obserwacji.
+    Osobne potwierdzenia pomiarów pozostają jak w pkt 12. Reguły zmiany punktów
+    GH pozostają jak w pkt 1 i 2.
 
 ## 3. Reguły do brania pod uwagę
 

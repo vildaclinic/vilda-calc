@@ -593,6 +593,9 @@ function normalizeStatusVaultMetadata(value){
   var core=value&&value.core;
   if(!core||typeof core!=="object"||Array.isArray(core))return;
   delete core._pinned;delete core._pinnedState;delete core._contentAtISO;
+  // Wersję kopii roboczej sprawdza VildaHomeEncounter. Przy porównaniu
+  // treści ze stanem formularza pomijamy znacznik tej kopii.
+  delete core._vildaVisitDraft;
 }
 // vilda_bone_age.js empty()/normaliseContext(): pusty model nie oznacza
 // badania. Żadnych obserwacji, innych wersji ani rozszerzeń nie pomijamy.

@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 
 // P-MODALE (2026-09-17) na PRAWDZIWEJ powłoce app.html i PRAWDZIWYM widoku telefonu (mobile-chromium).
 //
@@ -57,13 +59,18 @@ const naWierzchu = (page, x, y) => page.evaluate(([px, py]) => {
 
 test('epikryza w iframie: powłoka chowa dock, stopka modala jest pod palcem; po zamknięciu dock wraca', async ({ page }) => {
   test.setTimeout(150_000);
-  const start = await otworzPowloke(page);
+  const start = await createFictionalAccount(page, { shell: true, waitForAccountReadyBeforeReload: true });
+  await openAnonymousForm(start);
   const przed = await dockStan(page);
   expect(przed.h, 'kontrola: dock ma wysokość').toBeGreaterThan(30);
   expect(przed.visibility).toBe('visible');
   expect(przed.klasa, 'kontrola: bez modala nie ma klasy').toBe(false);
 
-  await start.evaluate(() => window.VildaEpicrisisUI.show());
+  expect(await start.evaluate(() => window.VildaEpicrisisUI.show())).toBe(true);
+  expect(await start.evaluate(() => {
+    const overlay = document.getElementById('vilda-epicrisis-overlay');
+    return overlay.scrollWidth <= overlay.clientWidth;
+  })).toBe(true);
   await page.waitForFunction(() => document.documentElement.classList.contains('vilda-pane-modal-open'), null, { timeout: 5000 });
   const po = await dockStan(page);
   expect(po.visibility, 'dock schowany na czas modala').toBe('hidden');
