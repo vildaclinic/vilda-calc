@@ -37,14 +37,20 @@ for (const shell of [false, true]) test(`${shell ? 'shell' : 'standalone'} phone
       const r = node.getBoundingClientRect(); return r.y + r.height / 2;
     }));
     expect(Math.max(...centers) - Math.min(...centers), `${width}px: menu, search and bell share one row`).toBeLessThanOrEqual(1);
-    const shortcut = await page.locator('[data-header-menu-save]').evaluate(button => {
+    const headerSave = page.locator('[data-header-menu-save]');
+    await expect(headerSave).toHaveAccessibleName('Zapisz zmiany');
+    await expect(headerSave.locator('svg')).toBeVisible();
+    await expect(headerSave.locator('span').last()).toBeHidden();
+    const shortcut = await headerSave.evaluate(button => {
       const { x, y, width, height } = button.getBoundingClientRect();
       return { x, y, width, height, reachable: button.contains(document.elementFromPoint(x + width / 2, y + height / 2)) };
     });
-    expect(shortcut.y).toBeGreaterThanOrEqual(Math.max(...centers) + 22);
+    expect(Math.abs(shortcut.y + shortcut.height / 2 - centers[0])).toBeLessThanOrEqual(1);
     expect(shortcut.x).toBeGreaterThanOrEqual(0);
-    expect(shortcut.width).toBeGreaterThanOrEqual(width - 24);
-    expect(shortcut.height).toBeGreaterThanOrEqual(44);
+    expect(shortcut.x + shortcut.width).toBeLessThanOrEqual(width);
+    expect(shortcut.width).toBe(44);
+    expect(shortcut.height).toBe(44);
+    await expect(page.locator('.chrome-strip')).toHaveCSS('height', '64px');
     expect(shortcut.reachable).toBe(true);
     for (const selector of ['#vildaHeaderSearchInput', '#vildaPatientChip', '#vildaUserChip', '#vildaProBadge']) {
       await expect(page.locator(selector)).toBeHidden();

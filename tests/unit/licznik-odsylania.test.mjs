@@ -206,13 +206,26 @@ describe('licznik odsyłania: echo na klonach, pola zawsze obecne i odcisk', () 
   it('odcisk modułu równy Bgw_odcisk sejfu (kod wycięty z vilda_vault.js)', () => {
     const src = readFileSync(path.join(repo, 'vilda_vault.js'), 'utf8');
     const sejf = new Function(`${wytnijFunkcje(src, 'Bgw_kanon')}\n${wytnijFunkcje(src, 'Bgw_odcisk')}\nreturn Bgw_odcisk;`)();
+    const korekta = { version: 1, ancestors: ['1'.repeat(64)], alternatives: [], history: [] };
+    const konflikt = { ...korekta, alternatives: [{ atISO: T1, ancestors: korekta.ancestors, payload: tresc('v', { user: { weight: 31 } }) }] };
     const probki = [
+      tresc('v', { _visitCorrection: korekta }), tresc('v', { _visitCorrection: konflikt }),
       tresc('v'), bezVisit(wersja('v')).payload, { b: [3, { z: 'ż', a: null }], a: 'Ala', _pinned: true, _pinnedState: { pin: true, at: T0, h: 'x.1' }, _contentAtISO: T1 },
       { user: { weight: 20.5, height: 120, dobISO: '2016-03-12' }, visit: { version: 1, visitId: 'ąę' }, lista: [] },
     ];
     for (const t of probki) expect(LO.odcisk(t)).toBe(sejf(t));
     expect(LO.odcisk({ a: 1, b: 2 })).toBe(LO.odcisk({ b: 2, a: 1 }));
     expect(LO.odcisk(tresc('v'))).not.toBe(LO.odcisk(bezVisit(wersja('v')).payload));
+    expect(LO.odcisk(tresc('v', { _visitCorrection: konflikt }))).toBe(LO.odcisk(tresc('v')));
+    const stan = (data, weight) => lad({ patients: [karta('P', [wersja('v', { payload: { user: { weight }, _visitCorrection: data } })])] });
+    // Po scaleniu dochodzi tylko zachowana alternatywa wobec ładunku. Wymaga odesłania mimo równości odcisków.
+    const wynik = echo(stan(korekta, 31), stan(konflikt, 20), stan(korekta, 20));
+    expect(wynik.map(r => r.klasa)).toEqual(['równoległe korekty']);
+    expect(warstwy(wynik)).toEqual({ surowe: 1, po2a: 1, wykA: 1, wykB: 1, wykT: 1 });
+    const kosz = data => lad({ patients: [karta('P', [wersja('w')])],
+      snapshotTombstones: [wpis('P', 'v', { payload: tresc('v', { _visitCorrection: data }) })] });
+    const wpisy = echo(lad({ patients: [karta('P', [wersja('w')])] }), kosz(konflikt), kosz(korekta));
+    expect(wpisy.map(r => [r.klasa, r.wykT])).toEqual([['R4a′', true]]);
   });
 });
 

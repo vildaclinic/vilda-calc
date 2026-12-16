@@ -1,0 +1,72 @@
+// The submitted form belongs to the exact plaintext opened by the clinician.
+// A sync winner may replace that plaintext without increasing the local rev.
+function VisitChanged() {
+  return Object.assign(new Error('Wizyta uległa zmianie. Otwórz ją ponownie z historii.'), {code:'VISIT_REVISION_CHANGED'});
+}
+function VisitAssertExpected(scope, expected) {
+  CareTplAssertNetworkSession(scope);
+  if (expected && (typeof expected.isCurrent !== 'function' || !expected.isCurrent())) throw VisitChanged();
+}
+// A draft can be open in two tabs before either has a snapshot. Check the
+// entire visit group under the patient lock and fence the same rows at commit.
+async function VisitFirstHead(patientId, visitId, source, originals, scope, expected) {
+  VisitAssertExpected(scope, expected);
+  const record = await ct(patientId, ProfileRawHeaderToken, undefined, row => {
+    VisitAssertExpected(scope, expected);
+    originals.push(row);
+    return PatientRecordOpenSnapshot(row, patientId);
+  });
+  VisitAssertExpected(scope, expected);
+  if (!record || record.snapshots.some(row => row.payload?.visit?.visitId === visitId)) throw VisitChanged();
+  const base = record.snapshots.find(row => row.snapshotId === source.snapshotId);
+  if (!base) throw VisitChanged();
+  if (mt(base) === source.rev && (base.updatedAtISO || base.savedAtISO) === source.updatedAtISO) {
+    // VisitTrashLatest omits the inferred visit on an identity-only marker.
+    // Compare exactly the payload the editor received, keeping the marker.
+    const payload = {...base.payload};
+    if (VisitTrashIdentity(base)) delete payload.visit;
+    if (await source.contentDigest !== await CareMvpValueDigest(payload)) throw VisitChanged();
+  }
+  VisitAssertExpected(scope, expected);
+  return record.snapshots[0] || null;
+}
+
+// Bind only the native save's two sealed records, never other writes to the
+// same key. The first adapter call stages a row. The second installs both via
+// the existing compare-and-swap transaction. Abandoning a stage writes nothing.
+// The protected runtime owns its own enclosing transaction.
+const VisitCommitSnapshots = new WeakSet(), VisitCommitHeaders = new WeakMap();
+function VisitStage(snapshot, scope, expected) {
+  VisitAssertExpected(scope, expected);
+  const adapter = I();
+  if (adapter.__vildaProtectedAdapter === true) return null;
+  if (typeof adapter.commitPatientImportForUser !== 'function') throw new Error('Odśwież aplikację przed zapisem wizyty.');
+  VisitCommitSnapshots.add(snapshot);
+  return {snapshot, assertCurrent: () => VisitAssertExpected(scope, expected)};
+}
+function VisitPair(stage, patient, before, previous = null, snapshots = null) {
+  if (stage) {
+    stage.assertCurrent();
+    const id = patient.patientId;
+    if (stage.snapshot.patientId !== id || previous && !before) throw VisitChanged();
+    const rows = [
+      {store:'snapshots', key:stage.snapshot.snapshotId, before:previous, after:stage.snapshot},
+      {store:'patients', key:id, before, after:patient},
+      {store:'tombstones', key:id, before:null}
+    ];
+    const lists = snapshots ? [{store:'snapshots', patientId:id, before:snapshots}] : [];
+    VisitCommitHeaders.set(patient, {assertCurrent:stage.assertCurrent, rows, lists});
+  }
+  return patient;
+}
+async function VisitCommitPair(patient, apply) {
+  const plan = VisitCommitHeaders.get(patient);
+  try {
+    plan.assertCurrent();
+    await apply(plan);
+    return patient;
+  } catch (error) {
+    if (error?.code === 'PATIENT_IMPORT_CHANGED') throw VisitChanged();
+    throw error;
+  }
+}

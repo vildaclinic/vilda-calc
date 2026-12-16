@@ -238,6 +238,35 @@ describe('DocPro autosave and explicit Save share one confirmed working visit', 
     expect(h.snapshots()).toEqual([]);
   });
 
+  it.each(['unavailable', 'missing', 'throws', 'final-read', 'read-back'])(
+    'reports a lost %s draft read and recovers only after a confirmed write', async cause => {
+      const { h, source } = openVisit();
+      const { getStorage, readMainSession, writeMainSession } = h.persistence;
+      let saved = false;
+      let reads = 0;
+      h.win.VildaDymek = { pokaz: vi.fn() };
+      if (cause === 'unavailable') h.persistence.getStorage = () => null;
+      h.persistence.writeMainSession = data => { saved = true; return writeMainSession(data); };
+      h.persistence.readMainSession = () => {
+        // The partial form read succeeded. Only the last check immediately
+        // before writing fails, so a retry must stay with this document.
+        if (cause === 'final-read' && ++reads === 2) throw new Error('Fictional final read failure');
+        if (cause === 'throws') throw new Error('Fictional unavailable storage');
+        if (cause === 'missing' || cause === 'read-back' && saved) return null;
+        return readMainSession();
+      };
+      expect(h.write()).toBe(false);
+      if (cause === 'final-read') expect(saved).toBe(false);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+      Object.assign(h.persistence, { getStorage, readMainSession, writeMainSession });
+      h.fields.get('weight').value = '54';
+      expect(h.write()).toBe(true);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(false);
+      expect(h.main()).toMatchObject({ visit: source.visit, intake: source.intake, user: { weight: 54 } });
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+    });
+
   it('does not reassign the open visit to an unbound form after a name edit', async () => {
     const { h } = openVisit();
     h.fields.get('name').value = 'Fikcyjna Inna Osoba';
@@ -725,6 +754,30 @@ describe('immediate native Save uses only the exact accepted main-session restor
     return { ...h, source, writes };
   }
 
+  it.each(['visit', 'patient', 'conflicting'])('never restores a draft for another patient on reload (%s)', async kind => {
+    const h = restored({ prepare(value, source) {
+      value.win.VildaDymek = { pokaz: vi.fn() };
+      source.hiddenDraftSection = 'fictional other chart';
+      if (kind !== 'patient') source.visit = { patientId: 'fictional-other', visitId: 'fictional-previous-visit' };
+      if (kind !== 'visit') source.patientId = kind === 'patient' ? 'fictional-other' : PID;
+    } });
+    expect(h.api.getApplyLoadedDataSequence()).toBe(0);
+    expect(h.fields.get('name').value).toBe('');
+    expect(h.fields.get('weight').value).toBe('');
+    expect(h.api.getInitialMainSessionRestoreState()).toEqual({ ready: false, reason: 'main-session-owner-conflict' });
+    expect(h.api.getSaveReadiness()).toEqual({ ready: false, reason: 'main-session-owner-conflict' });
+    expect(h.current()).not.toHaveProperty('hiddenDraftSection');
+    expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+    h.setFields();
+    expect(h.write()).toBe(false);
+    expect((await h.save()).saved).toBe(false);
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+    expect(h.main()).toEqual(h.source); expect(h.writes).not.toHaveBeenCalled();
+    h.api.clearMainSessionStorage();
+    expect(h.api.getSaveReadiness().ready).toBe(true);
+    expect(h.main()).toBeNull();
+  });
+
   it('keeps a shared-only cold form unready until the existing full main snapshot is actually restored', async () => {
     const source = record(), h = environment(source, { load: false });
     h.replaceMain(source); h.setFields();
@@ -754,10 +807,12 @@ describe('immediate native Save uses only the exact accepted main-session restor
     expect(h.writes).not.toHaveBeenCalled(); expect(h.main()).toEqual(h.source);
   });
 
-  async function blankAnonymousStart() {
+  async function blankAnonymousStart(renal) {
     const source = record(); source.name = ''; source.user = { sex: 'M', age: null, ageMonths: null, height: null, weight: null };
+    if (renal) source.clcr = renal;
     source.foreignClinical = { fictional: { unknown: [null, false, 7] } };
     const h = environment(source, { patientId: null, load: false, shell: true, publishPatientOnSave: false });
+    if (renal) h.persistence.readClcrSession = () => clone(renal);
     h.fields.set('intakePal', h.field('intakePal', '1.8'));
     h.replaceMain(source);
     h.api.restoreMainSessionIfAny({ ...h.options, applyLoadedData(value, options) {
@@ -770,6 +825,19 @@ describe('immediate native Save uses only the exact accepted main-session restor
     for (const [id, value] of Object.entries({ name: 'Fikcyjny Nowy Pacjent', age: 13, ageMonths: 0, height: 158, weight: 46 })) h.fields.get(id).value = String(value);
     return { ...h, source };
   }
+
+  it('wiąże pierwszy potwierdzony zapis ACR z poprzednią sekwencją odtworzonego formularza', async () => {
+    const renal = {version:2, selectedFormula:'ACR', inputs:{U_Alb:'45', Ucr_spot:'100'}};
+    const h = await blankAnonymousStart(renal);
+    const context = h.host.shell.getPatientContextToken();
+    const receipt = await h.save();
+    expect(receipt).toMatchObject({saved:true, referenceVerified:true, patientId:PID});
+    const selector = {patientId:PID, snapshotId:receipt.snapshotId, applySequence:h.api.getApplyLoadedDataSequence()};
+    expect(h.api.getCommittedSaveWitness(selector)).toMatchObject({sourcePatientId:null, payload:{clcr:renal},
+      anonymousClcrRestore:{applySequence:0, context}});
+    h.rotateSession();
+    expect(h.api.getCommittedSaveWitness(selector)).toBeNull();
+  });
 
   it('continues the verified first Save from a blank anonymous carrier before the navigation writer runs', async () => {
     const h = await blankAnonymousStart(), source = h.source;
@@ -927,6 +995,30 @@ describe('immediate native Save uses only the exact accepted main-session restor
       expect(h.api.getApplyLoadedDataSequence()).toBe(0);
       expect((await h.save()).saved).toBe(false); expect(h.snapshots()).toEqual([]);
     }
+  });
+
+  it.each(['czas odczytu','wynik','data pobrania'])('powrót do Klirensu sprawdza treść pomiaru (%s)', async change => {
+    const source = record(), h = environment(source, {patientId:null, load:false});
+    h.setFields();
+    h.fields.set('clcrForm', h.field('clcrForm'));
+    h.replaceMain(source);
+    let reads = 0;
+    const captures = [];
+    h.win.VildaClcrSessionRuntime = {captureCurrentSessionReadOnly() {
+      const later = reads++ > 0;
+      const snapshot = {version:2, selectedFormula:'ACR', savedAtISO:new Date(1000 * reads).toISOString(),
+        inputs:{U_Alb:later && change === 'wynik' ? '51' : '45', Ucr_spot:'100',
+          sampleDate:later && change === 'data pobrania' ? '2026-10-25' : '2026-10-26'}};
+      captures.push(snapshot);
+      return snapshot;
+    }};
+    h.api.initMainSessionPersistence({...h.options, anyDataEntered:() => true,
+      applyLoadedData:(data,options) => h.api.applyLoadedData(data,{...h.options,...options})});
+    expect(h.win.vildaSession.restore()).toBe(change === 'czas odczytu');
+    await vi.advanceTimersByTimeAsync(5);
+    expect(reads).toBeGreaterThan(1);
+    expect(captures.every(snapshot => !!snapshot.savedAtISO)).toBe(true);
+    expect(h.api.getApplyLoadedDataSequence()).toBe(change === 'czas odczytu' ? 1 : 0);
   });
 
   it.each([
@@ -1193,6 +1285,92 @@ describe('accepted explicit patient load retains its exact caller-owned source t
       publish: detail => publish(h, detail), ...callbacks,
     });
   }
+  function renalPick() {
+    const h = setup(), patientId = 'fictional-explicit-target';
+    h.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    h.fields.set('clcrForm', h.field('clcrForm'));
+    h.win.crypto = { randomUUID: () => '00000000-0000-4000-8000-000000000003' };
+    loadBrowserScript('vilda_visit_context.js', h.win);
+    Object.assign(h.payload.user, { firstName: 'Drugi Pacjent', lastName: 'Fikcyjny' });
+    h.payload.visit = { ...h.win.VildaVisitContext.create({ patientId }), visitId: '00000000-0000-4000-8000-000000000002' };
+    const record = { patientId, profile: { revisionId: 'profile-B', status: 'legacy', data: { user: h.payload.user } },
+      snapshots: [{ snapshotId: 'source-B', rev: 0, savedAtISO: '2026-06-17T10:00:00.000Z', payload: h.payload }] };
+    h.vault.visitContentDigest = vi.fn(async () => 'a'.repeat(64));
+    h.vault.encryptPayloadForCurrentUser = vi.fn(async () => ({ iv: 'test', data: 'test' }));
+    h.storage.set('vildaHomeHistoricalEdit', '1');
+    h.storage.set('reservation', 'from-A');
+    h.storage.set('intent', 'edit-A');
+    h.win.VildaUiIntents = { peek: () => h.storage.get('intent'), reservationKey: () => 'reservation',
+      clear: vi.fn(kind => kind === 'open-encounter' && h.storage.delete('intent')) };
+    const token = h.api.captureAcceptedPatientLoad({ patientId });
+    return { h, record, token };
+  }
+  it.each(['current', 'cancel', 'new-intent', 'new-reservation', 'read-back', 'new-load', 'refused'])(
+    'samodzielny Klirens zamyka tylko poprzednią edycję po potwierdzonym wyborze B (%s)', async cause => {
+      const { h, record, token } = renalPick();
+      expect(await token.prepareMeasurement(record)).toBe(true);
+      if (cause === 'read-back') h.writes.mockImplementationOnce(() => true);
+      if (cause === 'refused') h.win.VildaUiIntents.clear.mockReturnValueOnce(false);
+      if (cause !== 'cancel') {
+        expect(run(h, token, { publish(detail) {
+          expect(h.storage.get('vildaHomeHistoricalEdit')).toBe('1');
+          publish(h, detail);
+          if (cause === 'new-intent') h.storage.set('intent', 'edit-B');
+          if (cause === 'new-reservation') h.storage.set('reservation', 'from-B');
+          if (cause === 'new-load') h.api.captureAcceptedPatientLoad({ patientId: PID });
+        } })).toBe(!['read-back', 'new-load'].includes(cause));
+      }
+      if (cause === 'current') {
+        expect(h.main().visit.visitId).not.toBe(h.payload.visit.visitId);
+        expect(h.main().visit.patientId).toBe(record.patientId);
+        expect(h.storage.has('vildaHomeHistoricalEdit')).toBe(false);
+        expect(h.win.VildaUiIntents.clear).toHaveBeenCalledExactlyOnceWith('open-encounter');
+      } else {
+        expect(h.storage.get('vildaHomeHistoricalEdit')).toBe('1');
+        expect(h.storage.get('intent')).toBe(cause === 'new-intent' ? 'edit-B' : 'edit-A');
+      }
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+    });
+  it.each(['conflict', 'profile', 'identity', 'session'])('nie przejmuje poprzedniej edycji przy błędzie źródła (%s)', async cause => {
+    const { h, record, token } = renalPick();
+    if (cause === 'conflict') h.payload._visitCorrection = { alternatives: [{}] };
+    if (cause === 'profile') record.profile.status = 'conflict';
+    if (cause === 'identity') h.payload.visit.patientId = PID;
+    if (cause === 'session') h.vault.visitContentDigest.mockImplementationOnce(async () => h.rotateSession());
+    expect(await token.prepareMeasurement(record)).toBe(false);
+    expect(h.win.VildaUiIntents.clear).not.toHaveBeenCalled();
+    expect(h.storage.get('vildaCurrentPatientId')).toBe(PID);
+  });
+  it('przenosi nowy szkic Klirensu dopiero po potwierdzeniu kartoteki, bez mieszania obu kopii', () => {
+    const h = setup(), next = 'fictional-explicit-target';
+    let renal = {version:2,inputs:{Scr:'0.91'}};
+    h.payload.clcr = {version:2,inputs:{Scr:'0.6'}};
+    h.persistence.readClcrSession = () => renal;
+    h.persistence.clearClcrSession = () => { renal = null; return true; };
+    h.persistence.writeClcrSession = data => {
+      expect(h.storage.get('vildaCurrentPatientId')).toBe(next);
+      renal = clone(data); return true;
+    };
+    const token = h.api.captureAcceptedPatientLoad({patientId: next});
+    expect(run(h, token, {publish(detail) {
+      expect(renal).toBeNull();
+      publish(h, detail);
+    }})).toBe(true);
+    expect(renal).toEqual(h.payload.clcr);
+    expect(h.main().clcr).toEqual(h.payload.clcr);
+  });
+
+  it.each([false,true])('wstrzymuje zmianę osoby, jeżeli w sesji pozostał poprzedni pomiar Klirensu (%s)', result => {
+    const h = setup(), next = 'fictional-explicit-target', before = h.main();
+    const renal = {version:2,inputs:{Scr:'0.91'}};
+    h.persistence.readClcrSession = () => renal;
+    h.persistence.clearClcrSession = () => result;
+    const announce = vi.fn();
+    expect(run(h, h.api.captureAcceptedPatientLoad({patientId:next}), {publish:announce})).toBe(false);
+    expect(announce).not.toHaveBeenCalled();
+    expect(h.main()).toEqual(before);
+    expect(h.storage.get('vildaCurrentPatientId')).not.toBe(next);
+  });
   it.each([{ patientId: PID }, { visit: { patientId: PID } }])('refuses another chart before applying or publishing (%j)', other => {
     const h = setup(), token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
     Object.assign(h.payload, other);
@@ -1202,6 +1380,24 @@ describe('accepted explicit patient load retains its exact caller-owned source t
     expect(apply).not.toHaveBeenCalled();
     expect(publish).not.toHaveBeenCalled();
     expect(h.main()).toEqual(before);
+  });
+
+  it.each(['refused', 'throws', 'false-success'])('refuses to confirm a failed patient handoff (%s) and permits a new explicit load', async cause => {
+    const h = setup(), before = h.main(), next = 'fictional-explicit-target';
+    h.win.VildaDymek = { pokaz: vi.fn() };
+    h.writes.mockImplementationOnce(() => {
+      if (cause === 'throws') throw new Error('Synthetic failure');
+      return cause === 'false-success';
+    });
+    expect(run(h, h.api.captureAcceptedPatientLoad({ patientId: next }))).toBe(false);
+    expect(h.main()).toEqual(before);
+    expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+    expect(h.api.getSaveReadiness().ready).toBe(false);
+    expect((await h.save()).saved).toBe(false);
+    expect(h.vault.savePatient).not.toHaveBeenCalled();
+    expect(run(h, h.api.captureAcceptedPatientLoad({ patientId: next }))).toBe(true);
+    expect(h.main().name).toBe(h.payload.name);
+    expect(h.api.getSaveReadiness().ready).toBe(true);
   });
 
   it('projects exact accepted fields on first Start write and rebinds only after correlated native publication', async () => {
@@ -1320,6 +1516,23 @@ describe('accepted explicit patient load retains its exact caller-owned source t
     expect(h.api.getSaveReadiness()).toMatchObject({ ready: false, reason: 'accepted-load-pending' });
     expect((await h.save()).saved).toBe(false); expect(h.vault.savePatient).not.toHaveBeenCalled();
   });
+  it('keeps the active form when a deferred load claims success without writing', async () => {
+    vi.useFakeTimers();
+    try {
+      const h = setup(), before = h.main(), token = h.api.captureAcceptedPatientLoad({ patientId: 'fictional-explicit-target' });
+      h.win.VildaDymek = { pokaz: vi.fn() };
+      h.writes.mockImplementation(() => Date.now() >= h.win.__vildaPersistClearUntil);
+      expect(run(h, token, { publish(detail) { publish(h, detail); h.win.__vildaPersistClearUntil = Date.now() + 50; } })).toBe(true);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      await vi.advanceTimersByTimeAsync(110);
+      expect(h.api.hasUnconfirmedMainSessionWrite()).toBe(true);
+      expect(h.win.VildaDymek.pokaz).toHaveBeenCalled();
+      expect(h.api.getSaveReadiness().ready).toBe(false);
+      expect(h.main()).toEqual(before);
+      expect(h.vault.savePatient).not.toHaveBeenCalled();
+    } finally { vi.clearAllTimers(); vi.useRealTimers(); }
+  });
+
   it.each(['unchanged', 'key', 'captured-intent', 'new-apply'])('accepted delayed first write settles only its own current visit (%s)', async cause => {
     vi.useFakeTimers();
     try {

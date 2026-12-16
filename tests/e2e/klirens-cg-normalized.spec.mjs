@@ -1,3 +1,4 @@
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -241,7 +242,7 @@ test('CG na 1,73 m² zapisuje jeden wynik, zachowuje historię i wiek źródłow
   await restorePatient(page);
   await expectResult(page);
   const before = await sourceInputs(page);
-  const saved = await page.evaluate(async () => {
+  const saved = await withKlirensPatient(page, 'synthetic-cg-norm-only', () => page.evaluate(async () => {
     const api = window.ClcrVisitSave;
     const points = api.collectActiveDatapoints(document, { formulaId: 'cg_norm' });
     const history = { id: 'synthetic-historical-cg-norm', body: 'Historyczny wynik bez przeliczania.', labResult: { valueNum: 65, unit: 'mL/min/1,73 m²' } };
@@ -249,8 +250,6 @@ test('CG na 1,73 m² zapisuje jeden wynik, zachowuje historię i wiek źródłow
     const notes = [history];
     const originalVault = window.VildaVault;
     // Memory-only sink, never opening or reading a real vault.
-    const originalPatientId = api.resolveCurrentPatientId();
-    // The clinical writer now requires an existing selected fictional card.
     window.VildaVault = {
       isUnlocked: () => true,
       getPatient: async patientId => patientId === 'synthetic-cg-norm-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu Klirensu' } } : null,
@@ -260,14 +259,13 @@ test('CG na 1,73 m² zapisuje jeden wynik, zachowuje historię i wiek źródłow
         return copy;
       },
     };
-    api._setPatientId('synthetic-cg-norm-only');
     try {
       const outcome = await api.saveActiveResultToCard({ patientId: 'synthetic-cg-norm-only', clinicalDateISO: '2026-10-23', root: document, formulaId: 'cg_norm' });
       return { points, outcome, notes, historyUnchanged: JSON.stringify(history) === historyBefore };
     } finally {
-      window.VildaVault = originalVault; api._setPatientId(originalPatientId);
+      window.VildaVault = originalVault;
     }
-  });
+  }));
   expect(saved.outcome).toMatchObject({ ok: true, saved: 1, total: 1 });
   expect(saved.points).toHaveLength(1);
   expect(saved.points[0]).toMatchObject({ sourceFormulaId: formulaId, valueNum: 66, unit: 'mL/min/1,73 m²', assumptions, ageUsedYears: 60, agePolicy: 'completed-years' });

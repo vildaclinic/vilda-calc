@@ -1,3 +1,4 @@
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { readVisibleSavedHistory } from '../support/klirens-saved-history.mjs';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
@@ -65,23 +66,20 @@ async function openSampleDetails(page) {
 }
 
 async function captureSave(page, date = '2026-10-25') {
-  return page.evaluate(async clinicalDateISO => {
+  return withKlirensPatient(page, 'fictional-fena-e2e-only', () => page.evaluate(async clinicalDateISO => {
     const api = window.ClcrVisitSave, originalVault = window.VildaVault, rawNotes = [], notes = [];
     const points = api.collectActiveDatapoints(document, { formulaId: 'FENa_spot' });
-    const originalPatientId = api.resolveCurrentPatientId();
-    // The clinical writer now requires an existing selected fictional card.
     window.VildaVault = { isUnlocked: () => true,
       getPatient: async patientId => patientId === 'fictional-fena-e2e-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu Klirensu' } } : null, savePatientNote: async note => {
       rawNotes.push(JSON.parse(JSON.stringify(note)));
       notes.push({ ...note, body: originalVault.sanitizeNoteText(note.body), labResult: originalVault.sanitizeLabResult(note.labResult) });
     } };
-    api._setPatientId('fictional-fena-e2e-only');
     try {
       const outcome = await api.saveActiveResultToCard({ patientId: 'fictional-fena-e2e-only', clinicalDateISO, root: document, formulaId: 'FENa_spot' });
       window.__fenaSyntheticNotes = [...(window.__fenaSyntheticNotes || []), ...notes];
       return { outcome, points, rawNotes, notes, vaultLocked: !originalVault.isUnlocked() };
-    } finally { window.VildaVault = originalVault; api._setPatientId(originalPatientId); }
-  }, date);
+    } finally { window.VildaVault = originalVault; }
+  }, date));
 }
 
 async function geometry(page, width) {

@@ -49,7 +49,7 @@ function guarded(vault, note, options = {}) {
 }
 function trash(vault, row, options = {}) {
   return vault.moveVisitToTrash(row.patientId, row.visitId, {
-    snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true, ...options
+    snapshotId: row.snapshotId, revision: row.rev, contentDigest: vault.visitContentDigest(row.payload), isCurrent: () => true, ...options
   });
 }
 function encryptions(device, from) {

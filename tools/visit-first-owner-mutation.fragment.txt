@@ -1,0 +1,54 @@
+// The first write is based on a snapshot AND the separate current profile.
+// Neither the active snapshot list nor its revision can detect a move to the
+// bin, or a concurrent change in the patient's profile revision log.
+const FirstVisitSources = new WeakMap();
+// The visible bin contains only restorable groups. A synchronized deletion
+// may carry just the encrypted identity, which still reserves the visit ID.
+async function FirstVisitTombs(patientId, visitId, check) {
+  const adapter = I(), uid = b;
+  const meta = await adapter.getUserMeta(uid);
+  check();
+  if (!meta) throw VisitChanged();
+  const tombs = CareMvpStoredCopy(meta.snapshotTombstones || []).filter(entry => entry.patientId === patientId);
+  for (const tomb of tombs) {
+    if (!tomb.visitCipher && !tomb.payloadCipher) continue;
+    const identity = await Bvisit_deletedIdentity(tomb);
+    check();
+    if (identity?.visitId === visitId) return null;
+  }
+  return tombs;
+}
+async function FirstVisitIdInTrash(patientId, visitId) {
+  if (!T() || typeof patientId !== 'string' || !patientId || typeof visitId !== 'string' || !visitId)
+    throw VisitTrashConflict();
+  const session = Bses_opcje(null), check = () => Bses_pilnuj(session);
+  const tombs = await FirstVisitTombs(patientId, visitId, check);
+  check();
+  return tombs === null;
+}
+async function FirstVisitCheckOwner(patientId, visitId, source, originals, check) {
+  const tombs = await FirstVisitTombs(patientId, visitId, check);
+  check();
+  if (!tombs) throw VisitChanged();
+  const proof = {patientId, tombs};
+  if (ProfileEnabled() || source.profileRevisionId) {
+    if (!source.profileRevisionId) throw VisitChanged();
+    const notes = await ProfileOwnHeaderRows(patientId, check);
+    const profile = await ProfileRead(patientId);
+    check();
+    if (!['legacy', 'ready'].includes(profile.status) || !profile.data?.user ||
+        profile.revisionId !== source.profileRevisionId) {
+      throw Object.assign(new Error('Kartoteka zmieniła się. Sprawdź dane pacjenta przed zapisaniem nowej wizyty.'),
+        {code:'VISIT_REVISION_CHANGED'});
+    }
+    proof.notes = notes;
+  }
+  FirstVisitSources.set(originals, proof);
+}
+function FirstVisitFence(originals, rows, lists) {
+  const proof = FirstVisitSources.get(originals);
+  if (!proof) return;
+  const {patientId, tombs, notes} = proof;
+  rows.push({store:'meta',key:fn,visitTrashFor:patientId,before:tombs});
+  if (notes) lists.push({store:'patientNotes',patientId,visitProfile:true,before:notes});
+}

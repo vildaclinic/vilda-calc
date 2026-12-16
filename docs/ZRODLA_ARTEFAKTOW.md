@@ -182,6 +182,7 @@ opisana w dalszej części dokumentu. Skrypt należy wykonać po przeliczeniu we
 | `4e3ed7e9` (2026-09-17, #344 P-DYMKI) | zmiana wprost w artefakcie: publikacja `--vilda-dol-wolny` |
 | `f632fe0` (2026-09-29, #476 P-SW-PIERWSZA-WIZYTA) | zmiana wprost w artefakcie: bez przeładowania przy pierwszym przejęciu strony przez SW |
 | 2026-10-12, P-AKTUALIZACJA-BRAMKA | zmiana wprost w artefakcie: bramka banera aktualizacji (łatka niżej, „Łatka P-AKTUALIZACJA-BRAMKA”) |
+| 2026-12-15, P-AKTUALIZACJA-BEZ-PACJENTA | Czytelny blok w `ios26-ui.js` od `// BEGIN VILDA UPDATE WORK` do funkcji `Ze` zastępuje wcześniejszą bramkę. Przy odtwarzaniu przenieś także obsługę kliknięcia w `zn`, usuwania okienka w `Dn` i kontrolę w `reloadForServiceWorkerUpdate`. Kontrakt wspólny z powłoką, Ustawieniami i workerem opisuje `docs/ARCHITECTURE.md`. |
 
 Poniżej obie zmiany w czytelnej postaci, jako łatki względem ostatniej czytelnej wersji (`git show e5106bbf:ios26-ui.js`). Nałożone razem dają poprawny składniowo JS (`patch -p1` bez konfliktów, `node --check`).
 
@@ -1331,6 +1332,19 @@ Przelicznik montuje ten sam komponent edytora przez istniejące `VildaLabPuberty
 Kontrakt `buildInput` dla dawnych próbek pozostaje; tabele/silniki hormonów nie
 zostały scalone z rendererem ani zmienione. Wpływ kliniczny i źródła:
 `docs/clinical/ALGORITHMS.md`, P-POKWITANIE-PANEL.
+
+## Odświeżanie obliczeń po korekcie wizyty (P-KALKULATORY-KOREKTA, 15.12.2026)
+
+- W `custom-fixes.js` wspólny blok stron Steroidy i HOMA-IR przed
+  `window.__vildaHomaRehydrate` jest źródłem obsługi danych z wizyty i wpisów ręcznych.
+  `Bhoma_etap` czyta zakwalifikowaną ocenę, a `homaSource` mapuje jej numer na etap.
+  `homa-ir.html` i `steroidy.html` zawierają porównanie pól oraz blokadę wyniku.
+  Szkic `vildaSteroidsSessionV1` ma wersję 3. Pola `source`, `manual` i `review`
+  rozróżniają ostatnie pomiary z wizyty, ręczne pola i oczekujące potwierdzenie.
+- W `cukrzyca.js` pierwszy blok `vildaDiabetesPersistence` sprawdza właściciela,
+  a w funkcji `Je` modułu dawki po inicjalizacji `V` jest czytelna łatka
+  `onWeightChange`. Ponownie wywołuje `Mt()` i `Ae` dla komunikatu
+  `#doseHypoCarbsAlert`. Wzór i treść komunikatu są w dotychczasowej funkcji `Mt`.
 
 ## Łatki P-POKWITANIE-KONSUMENCI — konsumenci starego numeru Tannera (2026-10-15)
 
@@ -5921,3 +5935,201 @@ W `vilda_visit_context.js` moduł pamięta w RAM źródło jawnego przejścia pr
 W `vilda_home_encounter.js` Szybka ścieżka sprawdza nadal otwartą wizytę w procedurze zapisu.
 Zmiany nie wymagają kompilacji. Po `npm run podbij-wersje` odtwórz pakiet poleceniem
 `node tools/build-visit-ui-precache.mjs --write`.
+
+## P-AWARIA-SZKICU (2026-12-15)
+
+Źródłem są publikowane pliki. W `vilda_data_import_export.js` zapis kopii roboczej sprawdzają
+`writeMainDraft` oraz `finalizeAcceptedPatientLoadCarry`. W odtworzeniu `Fe` najpierw sprawdza
+właściciela kopii. W `vilda_shell.js` funkcja `Gp_f` informuje powłokę o odmowie, zanim `w`
+odda formularz następnej stronie. Wersje ustala `npm run podbij-wersje`. Nie ma kroku kompilacji.
+
+Znacznik wersji formularza powstaje w `vilda_home_encounter.js` (`draftForSession`).
+`vilda_data_import_export.js` przenosi go w lokalnej kopii formularza.
+`vilda_ui_intents.js` zachowuje identyfikator wersji w szyfrowanej sesji edycji.
+`resumeEncounter` sprawdza kopię i wersję w sejfie. W `vilda_shell.js`
+`Sm_receiptCurrent` sprawdza właściciela rozpoczętego zapisu także po zmianie strony.
+Po `npm run podbij-wersje` odtwórz pakiet interfejsu wizyty poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
+
+## Terminarz i Dokumenty (2026-12-15)
+
+Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
+`TzRecipientDirectory` sprawdzają oba rejestry osób. `TzNoteOpening` i `TzBindNoteDraft`
+łączą formularz terminu ze wspólnym edytorem w `vilda_auth_ui.js` (`ga`,
+`CareOpenLegacyNoteEditor`). `TzOpenFullEditor` przekazuje zmiany z szybkiego formularza.
+`TzUpdateNote` zleca sejfowi sprawdzenie wersji przy poprawce terminu i wpisu na liście.
+W `vilda_patient_documents.js` funkcje `owner`, `sameOwner`
+i `current` sprawdzają, czy podsumowanie dotyczy nadal tej samej osoby i wizyty.
+Po `npm run podbij-wersje` odtwórz warstwę Karty poleceniem
+`node tools/clinical-audit-auth-delta.mjs --write` i sprawdź pakiet wizyt
+poleceniem `node tools/build-visit-ui-precache.mjs`.
+
+## Terminarz i zmiana osoby (2026-12-15)
+
+Źródłem jest publikowany plik `vilda_terminarz.js`. W funkcji `He` funkcje
+`capturePatient` i `showPatient` obsługują pola i stan sterujący formularza.
+`searchRecipient` i `chooseRecipient` rozdzielają szkice. `recipientCurrent` sprawdza
+odbiorcę przed zapisem i przejściem do `TzOpenFullEditor`. W `Dr` wybór osoby z
+`bindWaitlistPatientPicker` oddziela notatkę i priorytet. Próby na fikcyjnych kartotekach
+obejmują `terminarz-szkice-pacjentow.spec.mjs`, `terminarz-tozsamosc.spec.mjs`,
+`terminarz-transakcje.spec.mjs` i `terminarz-listy-stale.spec.mjs`.
+W publikowanym `vilda_auth_ui.js` funkcja `CareOpenLegacyNoteEditor` rozpoznaje
+przekazanie z krótkiego formularza przez `calendarHandoff` i aktywne powiązanie
+z Terminarzem. Po `npm run podbij-wersje` uruchom
+`node tools/build-visit-ui-precache.mjs --write` i `node tools/clinical-audit-auth-delta.mjs --write`.
+
+## Powrót do Jednostek lab. i zapis Klirensu (2026-12-15)
+
+Uzupełnienie z 2026-12-16. W publikowanym `przelicznik-jednostek.html` funkcja
+`onValueChange` zapamiętuje powiązanie z wizytą. W `lab_pin_result.js` odczytuje
+je `V` z `captureMeasurement`, a `PpApply` i `PpDialogSync` pilnują przycisków.
+Po korekcie wizyty reguła dla `#labVisitNotice` w `inline_przelicznik_jednostek_00.css`
+ukrywa ocenę i przeliczenia poprzedniego wpisu.
+W funkcji zapisu `A` wywołanie `visitBinding.save(r,p)` otrzymuje trzeci argument
+`t.isCurrent` do sprawdzenia otwartego okna. W `vilda_lab_packages.js` decydują
+`reviewRequired`, `refresh` i `setMode`. W `vilda_home_encounter.js` funkcja
+`captureBinding` weryfikuje wersję przez `captureLabVersion`. W `vilda_shell.js` funkcja `Sm_bind` przekazuje
+do Lab sygnał o zmianie wizyty bez danych osoby, a `Sm_captureLabReturn` sprawdza
+wersję także przy powrocie do panelu. Funkcje `matches` i `persist` sprawdzają daty urodzenia
+w Szybkiej ścieżce. Obie daty pokazuje `chooseRapid` w `vilda_home_gabinet.js`.
+Zmiany wprowadzamy bezpośrednio w tych plikach bez ponownej minifikacji.
+
+Źródłem są publikowane pliki. W `vilda_shell.js` funkcje `Sm_captureLabReturn` i
+`Sm_readyDocumentationBinding` weryfikują powrót. Korzysta z nich `captureLabVisit`
+w `lab_pin_result.js`. Stan zapisu obu zakładek udostępnia `vilda_lab_packages.js`.
+Przed zmianą osoby lub wizyty sprawdzają go `vilda_home_gabinet.js`,
+`vilda_home_encounter.js` i `vilda_unsaved_guard.js`.
+W `clcr_ui_workflow.js` zapis chronią `patientOwnsCalculation` i `runSaveOperation`.
+W `vilda_persistence_adapter.js` funkcje `readSessionDraft`, `ke` i `Ke` odróżniają
+brak szkicu od błędu odczytu przy sprawdzaniu właściciela w Lab i Klirensie.
+W `vilda_data_import_export.js` funkcje `beginAcceptedPatientLoadApply` i
+`runAcceptedPatientLoad` przekazują pomiar po potwierdzeniu wyboru osoby.
+`get-persistence-clcr-reset` pobiera tylko nazwy pól poprzedniego pomiaru.
+Format `vildaClcrSessionV1` pozostaje bez zmian.
+`currentMainRestoreFormBasis` pomija czas utworzenia kopii `clcr.savedAtISO`
+przy porównywaniu kolejnych odczytów formularza. Zapisany szkic nadal sprawdzamy
+w całości.
+Przy pierwszym zapisie po odtworzeniu anonimowego formularza funkcja
+`rememberAcceptedMainRestoreCarry` zachowuje w pamięci numer wczytania i kontekst
+powłoki. W Klirensie `acceptSiblingPatientSave` sprawdza te dane i porównuje
+próbkę z potwierdzeniem zapisu zwróconym przez `getCommittedSaveWitness`.
+Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`.
+
+## Kilka kart przeglądarki (2026-12-15)
+
+Źródłem reguły rozpoznawania nadawcy `vilda:sharedLoadSeq` jest `sessionLoadNotice`
+w `vilda_persistence_adapter.js`. Rozpoznanie wymaga oddzielnej sesji formularza
+i zapisanego identyfikatora karty. Funkcja `tt` w `vilda_data_import_export.js`
+powiadamia powłokę o własnym wczytaniu synchronicznie przez `vilda:explicit-form-load`.
+Przesyła dotychczasowy znacznik karty i licznika lub wartość pustą przy błędzie.
+W `vilda_shell.js` odczytują go `Sc_watch` i `Sp_loadSequence`. Żaden nowy klucz
+nie trafia do pamięci trwałej.
+
+Własne kontrole aktualności zachowują `Gv_initialVisitCurrent` w `vilda_chrome.js`,
+`current` w `vilda_patient_documents.js` i `isCurrent` w `vilda_centile_live_data.js`.
+Po `npm run podbij-wersje` odtwórz pakiet przez
+`node tools/build-visit-ui-precache.mjs --write`.
+
+## Równoległy zapis wizyty (2026-12-15)
+
+Po warstwie `tools/notebook-vault-delta.mjs` narzędzie `tools/visit-commit-vault-delta.mjs`
+włącza `tools/visit-commit-vault-mutation.fragment.txt` do `vilda_vault.js`. Sprawdzenie
+przez `node tools/visit-commit-vault-delta.mjs` odwraca i odtwarza zmiany z kontrolą SHA-256.
+Opcja `--write` odtwarza tę warstwę. Po zmianie sejfu sprawdź także
+`node tools/check_clinical_workspace_boundary.mjs` i bieżące skróty w
+`runtime/clinical-workspace-v1/manifest.json`.
+
+`vilda_home_encounter.js` wiąże formularz z treścią wizyty w sejfie. Po odświeżeniu
+strony skrót jest dostępny w zaszyfrowanej intencji `open-encounter` z `vilda_ui_intents.js`.
+`vilda_data_import_export.js` i `vilda_shell.js` rozdzielają zgodę na zapis
+od odbioru jego potwierdzenia. Korekta GH przechodzi przez `vilda_gh_punkty_karta.js`.
+
+## Terminarz i ochrona serii (2026-12-16)
+
+Po warstwie `tools/visit-commit-vault-delta.mjs` narzędzie `tools/calendar-note-vault-delta.mjs`
+włącza `tools/calendar-note-vault-mutation.fragment.txt` do `vilda_vault.js`. Opcja
+`--write` odtwarza tę warstwę. Po zmianie sprawdź ją przez
+`node tools/calendar-note-vault-delta.mjs` oraz `node tools/visit-commit-vault-delta.mjs`.
+Zweryfikuj skróty w `runtime/clinical-workspace-v1/manifest.json` przez
+`node tools/check_clinical_workspace_boundary.mjs`.
+
+W `vilda_terminarz.js` funkcja `TzReadSeries` sprawdza całą serię przed filtrowaniem,
+a `TzWriteSeries` zachowuje plan ponowienia w otwartym formularzu. Testy obejmują
+`tests/unit/vault-terminarz-serie.test.mjs`, `tests/e2e/terminarz-transakcje.spec.mjs`
+i `tests/e2e/terminarz-seria-mieszana.spec.mjs`.
+
+## Właściciel epikryzy (2026-12-16)
+
+Zmiana bezpośrednio w pliku wykonawczym `vilda_epicrisis_ui.js`. Przy odtwarzaniu
+z wcześniejszej wersji zachowaj blok od `var y = null, prefill = null` do `Le`
+razem z obsługą zdarzeń i zamykania w `ae`. Oba wejścia do kreatora wywołują
+`Le`. W Gabinecie `openWizard` pobiera dane otwartej wizyty z
+`VildaPerinatalSource.visitPayload`. Na klasycznej karcie `readPrefill` sprawdza,
+czy odpowiedź sejfu jest aktualna. Zachowaj wywołania `currentWizard` w obsłudze
+kroków, generowania, kopiowania i pobrania, w tym w kontynuacjach asynchronicznych
+`Ve`. W `vilda_home_growth.js` funkcja `openEpicrisis` przekazuje odmowę otwarcia.
+
+Po `npm run podbij-wersje` odtwórz pakiet poleceniem
+`node tools/build-visit-ui-precache.mjs --write`. Ochronę sprawdzają
+`tests/e2e/epikryza-pacjent.spec.mjs` i `tests/e2e/epikryza-docx.spec.mjs`.
+
+## Historia pojedynczego pomiaru (2026-12-16)
+
+Po warstwie `tools/calendar-note-vault-delta.mjs` odwracalna warstwa
+`tools/measurement-history-vault-delta.mjs` włącza czytelne źródło
+`tools/measurement-history-vault.fragment.txt` do `vilda_vault.js`.
+Weryfikacja `node tools/measurement-history-vault-delta.mjs` porównuje
+SHA-256 obu obrazów i sprawdza odtworzenie bajt po bajcie. Opcja `--write`
+odtwarza warstwę. Po zmianie sejfu uruchom także
+`node tools/update-clinical-workspace-base.mjs --write`
+i `node tools/check_clinical_workspace_boundary.mjs`.
+
+Funkcje `MeasurementTimeline` i `MeasurementSelect` korzystają z tych samych grup
+pomiarów. Identyfikator `uid` dotyczy jednej obserwacji. Jego brak w drugim
+wierszu wyklucza powiązanie ze wskazanym identyfikatorem, nawet gdy zgadzają się
+dzień i wartości. Przy edycji dawnego wiersza bez identyfikatora sejf przypisuje
+go tylko rozpoznanemu wpisowi i jego jednoznacznym kopiom. Do rozpoznania służą
+wiek, wzrost i masa oraz pierwotny dzień pomiaru. Jeśli wiersz nie ma również dnia,
+klucz liczbowy wystarcza jedynie przy jednoznacznym wskazaniu w całej historii.
+Przy korekcie w Karcie użytkownik wpisuje wtedy rzeczywisty dzień pomiaru.
+Kopia z historii spożycia wymaga zgodności identyfikatora. Operacje pomijają
+punkty terapii GH i ich oznaczone kopie.
+
+Karta przekazuje przez `rowRef` stan pomiaru sprzed korekty, dane identyfikujące
+kartę i wizytę, wersję zapisu i skrót jego treści. `MeasurementMutation` sprawdza
+odwołanie pod blokadą pacjenta i przekazuje odczytane rekordy do ponownego
+sprawdzenia w transakcji zapisu. Nie zmienia zasad retencji i historii wersji.
+W `vilda_auth_ui.js` odczyt daty w edytorze i akcje menu są w `hi` i `Xl`.
+Na telefonie pozycja menu uwzględnia dolny pasek powłoki i jej przyciski
+według `er()` i `--vilda-dol-wolny`. Test dotykowy sprawdza widoczną granicę
+paska i rzeczywiste naciśnięcie akcji.
+W `vilda_centile_live_data.js` oraz w Karcie siatki zachowują wejście sprzed
+rozdzielenia pomiarów na osi czasu. Po zmianie Karty lub wersji zasobów uruchom
+`node tools/clinical-audit-auth-delta.mjs --write`.
+
+`vilda_baseline_pacjenta.js` wiąże potwierdzoną korektę pomiaru w pamięci
+z odświeżonym obiektem po odczycie wskazanej wersji. `vilda_dob_age.js`
+w funkcji `pomiarOdtworzonejSesji` sprawdza to potwierdzenie przed użyciem
+starszych danych z odtworzenia panelu. Dotyczy to jedynie wzrostu, masy
+i daty pomiaru. Kontekst wizyty i dane uprawniające do zapisu pozostają
+bez zmian. Źródła obu skryptów są czytelne w repozytorium.
+
+## Równoległe korekty wizyty z różnych urządzeń (2026-12-16)
+
+Po `tools/measurement-history-vault-delta.mjs` polecenie
+`node tools/visit-correction-vault-delta.mjs --write` włącza do sejfu
+`tools/visit-correction-vault.fragment.txt`. Bez `--write` polecenie sprawdza
+obraz wejściowy, odwracalność zmian i oba skróty SHA-256. Po korektach
+skrypt nakłada też kontrolę pierwszego zapisu. Źródłem tej ostatniej warstwy
+jest `tools/visit-first-owner-mutation.fragment.txt`, a miejsca jej wywołania
+określa `tools/visit-first-owner-delta.mjs`. Polecenie
+`node tools/visit-first-owner-delta.mjs` odtwarza i sprawdza samą tę warstwę
+w pamięci. Każdy krok wymaga zgodności wejściowego i końcowego SHA-256.
+Po przebudowie bieżącej
+warstwy przelicz `node tools/update-clinical-workspace-base.mjs --write`
+i uruchom `node tools/check_clinical_workspace_boundary.mjs`.
+Pliki Gabinetu i historii wchodzą do pakietu wizyt strony głównej. Ochrona
+kopii podczas automatycznego porządkowania historii obejmuje też
+`vilda_retention.js`. Przypadki testowe zawierają `tests/unit/visit-correction-sync.test.mjs`,
+`tests/unit/retencja-nagrobki.test.mjs` oraz `tests/e2e/wizyta-korekty-offline*.spec.mjs`.

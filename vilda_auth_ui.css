@@ -2019,6 +2019,29 @@ body.liquid-ios26:is(.high-contrast-level-1, .high-contrast-level-2, .high-contr
   display: none
 }
 
+.vilda-quick-measure-error {
+  display: none;
+  color: #a32d2d;
+  font-size: .82rem;
+  line-height: 1.4
+}
+
+.vilda-timeline-measure-menu {
+  position: fixed;
+  top: 0;
+  left: 0;
+  z-index: 1000002;
+  box-sizing: border-box;
+  min-width: 210px;
+  max-height: max(72px, calc(100dvh - 16px - max(var(--vilda-dol-wolny, 0px), var(--vilda-dock-occ, 0px), var(--vilda-shell-dock-h, 0px))));
+  overflow-x: hidden;
+  overflow-y: auto;
+  background: #fff;
+  border: 1.5px solid #e0e8eb;
+  border-radius: var(--radius-14);
+  box-shadow: 0 8px 28px rgba(0, 60, 80, .13)
+}
+
 .vilda-timeline-measure-menu button {
   box-sizing: border-box
 }

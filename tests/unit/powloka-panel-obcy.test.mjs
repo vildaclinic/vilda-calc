@@ -203,6 +203,59 @@ describe('adapter trwałości — nieaktualny dokument nie zapisuje stanu karty'
     return { P: o.win.VildaPersistence, ss: o.win.sessionStorage, win: o.win };
   }
 
+  it('po przerwanym przejściu A → B odmawia odtworzenia oznaczeń A w Klirensie B', () => {
+    const { P, ss } = adapter({ nieaktualny: false });
+    const selected = id => ss.setItem('vildaCurrentPatientId', id);
+    const draft = { version: 2, inputs: { Scr: '0.91' }, preservedInputs: { U_Alb: '17' } };
+    selected('fikcyjna-A');
+    expect(P.writeMainSession({version:1,patientId:'fikcyjna-A'})).toBe(true);
+    expect(P.writeClcrSession(draft)).toBe(true);
+    expect(P.readClcrSession()).toEqual(draft);
+    const raw = ss.getItem('vildaClcrSessionV1');
+    expect(JSON.parse(raw)).toEqual(draft);
+    selected('fikcyjna-B');
+    expect(P.readClcrSession()).toBeNull();
+    expect(P.readClcrSession({ fieldsOnly:true })).toEqual({inputs:{Scr:null},preservedInputs:{U_Alb:null}});
+    expect(ss.getItem('vildaClcrSessionV1')).toBe(raw);
+    selected('fikcyjna-A');
+    expect(P.readClcrSession()).toEqual(draft);
+    expect(P.clearClcrSession()).toBe(true);
+    const next = { version: 2, inputs: { Scr: '0.6' } };
+    selected('fikcyjna-B');
+    expect(P.writeMainSession({version:1,patientId:'fikcyjna-B'})).toBe(true);
+    expect(P.writeClcrSession(next)).toBe(true);
+    expect(P.readClcrSession()).toEqual(next);
+  });
+
+  it.each(['wyjątek','uszkodzony JSON','nieprawidłowy obiekt'])('nie myli błędu odczytu z brakiem szkicu Klirensu (%s)', problem => {
+    const { P, ss } = adapter({ nieaktualny: false });
+    ss.setItem('vildaCurrentPatientId','fikcyjna-B');
+    P.writeMainSession({version:1,patientId:'fikcyjna-A'});
+    P.writeClcrSession({version:2,inputs:{Scr:'0.91'}});
+    const get = ss.getItem;
+    let damaged = 'vildaMainSessionV1';
+    ss.getItem = key => {
+      if (key !== damaged) return get(key);
+      if (problem === 'wyjątek') throw new Error('Błąd odczytu');
+      return problem === 'uszkodzony JSON' ? '{' : '[]';
+    };
+    expect(P.readClcrSession()).toBeNull();
+    expect(() => P.readMainSession({strict:true})).toThrow();
+    damaged = 'vildaClcrSessionV1';
+    expect(P.readClcrSession()).toBeNull();
+    expect(() => P.readClcrSession({fieldsOnly:true})).toThrow();
+  });
+
+  it('odczytuje starszy szkic Klirensu bez znacznika tylko przy braku sprzeczności ze szkicem głównym', () => {
+    const { P, ss } = adapter({ nieaktualny: false });
+    const draft = { version: 2, inputs: { Scr:'0.91' } };
+    ss.setItem('vildaCurrentPatientId','fikcyjna-B');
+    ss.setItem('vildaClcrSessionV1', JSON.stringify(draft));
+    expect(P.readClcrSession()).toEqual(draft);
+    expect(P.writeMainSession({version:1, visit:{patientId:'fikcyjna-A'}})).toBe(true);
+    expect(P.readClcrSession()).toBeNull();
+  });
+
   it('migawka sesji, stan wspólny (także z force), sesje klirensu i sterydów, stan DocPro (także z force), punkty terapii', () => {
     const { P, ss } = adapter({ nieaktualny: true });
     expect(P.writeMainSession({ version: 1, name: 'Fikcyjna Druga' })).toBe(false);

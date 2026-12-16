@@ -1,5 +1,6 @@
 import { describe, expect, it, vi } from 'vitest';
 import { loadBrowserScript } from '../support/load-browser-script.mjs';
+import { tabPersistence } from '../support/tab-load-notice.mjs';
 import { appSrc, funkcjaZ, zrodlo } from '../support/silnik-bmi.mjs';
 
 // Fikcyjni pacjenci i odroczone odczyty; wykonujemy rzeczywisty moduł adaptera.
@@ -137,6 +138,32 @@ function enterMeasurement(h, id, overrides = {}) {
 }
 
 describe('Panel nowego pomiaru — zatwierdzenie pola po blur lub Enter', () => {
+  it.each(['foreign','own','local','account','unknown','tab','visit'])('sprawdza właściciela pomiaru po sygnale wczytania (%s)', async reason => {
+    const h = setup();
+    h.values.set('vildaTabIdV1','tab-a');
+    h.win.localStorage = {};
+    h.win.VildaPersistence = tabPersistence({getItem:h.win.sessionStorage.getItem}, reason === 'local');
+    let session = 1;
+    h.vault.captureSyncOperationSession = () => session;
+    h.vault.assertSyncOperationSession = key => { if (key !== session) throw Error('stale'); };
+    const before = await h.api.getSnapshot();
+    focusMeasurement(h, 'height');
+    typeMeasurement(h, 'height', '18');
+    if (reason === 'account') session++;
+    if (reason === 'visit') h.state.sequence++;
+    if (reason === 'tab') h.values.set('vildaTabIdV1','tab-c');
+    h.emit('storage', { key:'vilda:sharedLoadSeq', storageArea:h.win.localStorage,
+      newValue:reason === 'own' ? 'tab-a:4' : reason === 'unknown' ? null : 'tab-b:5' });
+    expect(h.api.isCurrent(before)).toBe(reason === 'foreign');
+    if (reason === 'foreign') {
+      expect(await h.api.getSnapshot()).toBe(before);
+      typeMeasurement(h, 'height', '189');
+      blurMeasurement(h, 'height');
+      expect((await h.api.getSnapshot()).currentHeight).toBe(189);
+    }
+    expect(h.writes).not.toHaveBeenCalled();
+  });
+
   it.each(['/index.html', '/docpro.html'])('%s zatrzymuje całą gotową migawkę podczas 1 → 18 → 189 i after-update', async (route) => {
     const h = setup(); h.win.location.pathname = route;
     const before = await h.api.getSnapshot();
@@ -471,6 +498,16 @@ describe('Panel nowego pomiaru — odczytowa migawka pacjenta', () => {
     expect(snapshot.measurements).toEqual([{ type: 'measurement', ageMonths: 120, height: 141, weight: 33 }]);
     expect(snapshot.meta.historySource).toBe('vault');
     expect(vault.listPatientTimelineEvents).toHaveBeenCalledWith('fikcyjny-a');
+  });
+
+  it('dwa osobne wpisy w Historii nadal dają jeden punkt o tym samym wieku, wzroście i masie na siatce', async () => {
+    const { api, vault } = setup({ working: false });
+    const first = { type: 'measurement', ageMonths: 120, height: 142, weight: 34, uid: 'm-1', dateISO: '2026-02-18' };
+    const events = [first, { ...first, uid: 'm-2', dateISO: '2026-02-24' }];
+    Object.defineProperty(events, 'clinicalMeasurements', { value: [first] });
+    vault.listPatientTimelineEvents.mockResolvedValue(events);
+    expect((await api.getSnapshot()).measurements).toEqual([first]);
+    expect(events).toHaveLength(2);
   });
 
   it('sesja ma pierwszeństwo przed cache ID i brak ID nie dziedziczy starego pacjenta', async () => {

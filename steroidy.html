@@ -80,12 +80,12 @@
   <link href="ios26-v2.css?v=27" rel="stylesheet" />
   <!-- Boczne menu w wersji desktop -->
   <link href="sidebar.css" rel="stylesheet">
-  <link href="vilda_chrome.css?v=72" rel="stylesheet">
+  <link href="vilda_chrome.css?v=73" rel="stylesheet">
   <script src="vilda_logger.js?v=2"></script>
 <script src="vilda_html.js?v=5"></script>
-<script src="vilda_persistence_adapter.js?v=42"></script>
+<script src="vilda_persistence_adapter.js?v=44"></script>
 <script src="vilda_reminders_privacy.js?v=1"></script>
-<script src="vilda_session_bridge.js?v=320"></script>
+<script src="vilda_session_bridge.js?v=329"></script>
 <script src="vilda_init.js?v=6"></script>
 <script src="vilda_deps.js?v=98"></script>
   
@@ -132,7 +132,7 @@
   <script src="lucide.min.js?v=1" defer></script>
 
   <link href="inline_steroidy_00.css?v=1" rel="stylesheet">
-<script src="vilda_chrome.js?v=419"></script>
+<script src="vilda_chrome.js?v=430"></script>
   <link rel="stylesheet" href="vilda_phone_landscape.css?v=2">
   <script src="vilda_phone_landscape.js?v=3"></script>
 </head>
@@ -219,6 +219,17 @@
     </form>
 
     <!-- ===== Wyniki ===== -->
+    <div id="calculationReview" class="card" hidden>
+      <div role="status">
+        <strong>Sprawdź dane przed przeliczeniem</strong>
+        <p id="calculationSource"></p>
+        <p id="calculationLocal"></p>
+      </div>
+      <div class="flex">
+        <button type="button" id="useVisitData">Użyj danych z wizyty</button>
+        <button type="button" id="confirmLocalData">Potwierdzam własne dane</button>
+      </div>
+    </div>
     <section id="results" class="grid-two" style="display:none;">
       <div id="textResult" class="card result-box"><!-- Wynik tekstowy --></div>
       <div id="tableResult" class="card table-scroll"><!-- Tabela przeliczeń --></div>
@@ -1306,6 +1317,8 @@
 
     document.getElementById('calcForm').addEventListener('submit', e => {
       e.preventDefault();
+      // A pending auto-submit or Enter cannot approve local measurements.
+      if (!document.getElementById('calculationReview').hidden) return;
       const skipMode = document.getElementById('hptaOnly').checked;
 
       // 4A. Pobierz wszystkie dawki źródłowe z formularza
@@ -1807,7 +1820,7 @@
   </script>
   <!-- Liquid Glass interfejs: dodaje klasy szklanego wyglądu oraz mikrointerakcje.
        Parametr wersji wymusza odświeżenie z cache w przeglądarkach. -->
-  <script src="ios26-ui.js?v=50" defer></script>
+  <script src="ios26-ui.js?v=51" defer></script>
 
   <!-- Baner zgody wstrzykiwany centralnie przez vilda_chrome.js (initConsentBanner) -->
 </div>
@@ -1829,14 +1842,14 @@
   </script>
     <!-- Wymiary z wizyty są wejściem kalkulatora. Korekty lokalne nie zmieniają formularza pacjenta. -->
     <!-- Wspólne poprawki i funkcje interfejsu (mini summary, skróty) -->
-    <script defer src="vilda_dymek.js?v=1"></script><script defer src="vilda_tab_guard.js?v=5"></script><script defer src="vilda_visit_context.js?v=4"></script><script src="custom-fixes.js?v=92" defer></script>
+    <script defer src="vilda_dymek.js?v=1"></script><script defer src="vilda_tab_guard.js?v=5"></script><script defer src="vilda_visit_context.js?v=6"></script><script src="custom-fixes.js?v=93" defer></script>
   <script>
     (function () {
-      let timer, refresh, initialized = false;
+      let timer, binding;
 
       function saveSteroidSession(context) {
         // A delayed callback must still own the same selection, including A → B → A.
-        if (!context?.restorable || refresh() !== context || window.frameElement?.hidden) return;
+        if (!context?.restorable || binding.refresh() !== context || window.frameElement?.hidden) return;
 
         const form = document.getElementById('calcForm');
         const sourceRowsEl = document.getElementById('sourceRows');
@@ -1844,8 +1857,11 @@
 
         const rows = Array.from(sourceRowsEl.querySelectorAll('.dose-row'));
         const data = {
-          version: 2,
+          version: 3,
           owner: context.owner,
+          source: context.user,
+          manual: [...context.manual],
+          review: context.review,
           rows: [],
           targetDrug: '',
           weight: '',
@@ -1900,7 +1916,7 @@
             ? persistence.readSteroidSession()
             : null;
           // Older unbound drafts cannot be assigned to the person now on screen.
-          if (!context.restorable || data?.version !== 2 || data.owner !== context.owner) return;
+          if (!context.restorable || ![2, 3].includes(data?.version) || data.owner !== context.owner) return;
 
           const form = document.getElementById('calcForm');
           const sourceRowsEl = document.getElementById('sourceRows');
@@ -1952,13 +1968,23 @@
             targetSel.value = data.targetDrug;
           }
 
-          const weightEl = document.getElementById('weight');
-          const heightEl = document.getElementById('height');
+          // Only local overrides are restored. Version 2 has no provenance,
+          // so preserve divergent fields for an explicit choice, never silently
+          // interpret them as a current measurement.
+          const known = data.version === 3 && Array.isArray(data.manual) && data.source;
+          const measures = ['weight', 'height'];
+          for (const id of measures) {
+            if (known ? data.manual.includes(id) : data[id] != null && data[id] !== context.user[id]) {
+              context.manual.add(id);
+              document.getElementById(id).value = data[id] ?? '';
+            }
+          }
+          context.review = context.manual.size > 0 && (!known || data.review ||
+            measures.some(id => data.source[id] !== context.user[id]));
+
           const cycleLenEl = document.getElementById('cycleLen');
           const hptaOnlyEl = document.getElementById('hptaOnly');
 
-          if (weightEl && data.weight !== undefined) weightEl.value = data.weight;
-          if (heightEl && data.height !== undefined) heightEl.value = data.height;
           if (cycleLenEl && data.cycleLen !== undefined) cycleLenEl.value = data.cycleLen;
           if (hptaOnlyEl && typeof data.hptaOnly === 'boolean') hptaOnlyEl.checked = data.hptaOnly;
           toggleHptaMode();
@@ -1975,28 +2001,34 @@
           if (typeof window.unifySelectWidths === 'function') {
             try { window.unifySelectWidths(); } catch (e) { }
           }
-
-          // Automatycznie przelicz wyniki, tak jakby użytkownik kliknął „Przelicz”
-          try {
-            const submitEvent = new Event('submit', { bubbles: true, cancelable: true });
-            form.dispatchEvent(submitEvent);
-          } catch (e) { }
         } catch (e) {
-          // w razie błędu – po prostu nie przywracamy stanu
+          // A partial draft cannot yield a trustworthy result.
+          context.manual.clear();
+          context.review = false;
+          resetSteroids();
         }
       }
 
-      function applyPatient(context, previous, changed) {
-        if (!changed) return;
+      function clearResults() {
+        // Resize, delayed auto-submit and the optional HPTA chart must not
+        // bring back a calculation made before the correction.
+        lastCalcResult = null;
+        for (const id of ['results', 'tableResult', 'warningSection', 'chartCard', 'hptaInfo', 'pctCard']) {
+          document.getElementById(id).style.display = 'none';
+        }
+        for (const id of ['textResult', 'tableResult', 'pctInfo']) document.getElementById(id).textContent = '';
+        document.getElementById('steroidAutoToast')?.remove();
+        if (hptaChart) { hptaChart.destroy(); hptaChart = null; }
+      }
+
+      function resetSteroids(previous) {
         clearTimeout(timer);
         const persistence = window.VildaPersistence;
         if (previous?.restorable && persistence?.readSteroidSession()?.owner === previous.owner) {
           persistence.clearSteroidSession();
         }
 
-        // Clear all dose rows, even those added dynamically, and the cached
-        // result used by the resize handler and the optional HPTA chart.
-        lastCalcResult = null;
+        clearResults();
         document.getElementById('calcForm').reset();
         currentGroup = null;
         document.getElementById('sourceRows').replaceChildren(createSourceRow());
@@ -2005,35 +2037,37 @@
         updateAasFields();
         updateRemoveButtons();
         toggleHptaMode();
-        for (const id of ['results', 'tableResult', 'warningSection', 'chartCard', 'hptaInfo', 'pctCard']) {
-          document.getElementById(id).style.display = 'none';
-        }
-        for (const id of ['textResult', 'tableResult', 'pctInfo']) document.getElementById(id).textContent = '';
-        if (hptaChart) { hptaChart.destroy(); hptaChart = null; }
-        if (!context) return;
-        wInp.value = context.user.weight ?? '';
-        hInp.value = context.user.height ?? '';
-        if (!initialized) restoreSteroidSession(context);
-        initialized = true;
       }
 
-      function scheduleSteroidSave() {
+      function scheduleSteroidSave(event) {
         clearTimeout(timer);
-        const context = refresh();
-        timer = setTimeout(() => saveSteroidSession(context), 300);
+        const context = binding.refresh();
+        // Keep the override and its provenance together, including on an
+        // immediate return to Start followed by a reload.
+        if (event.target === wInp || event.target === hInp) saveSteroidSession(context);
+        else timer = setTimeout(() => saveSteroidSession(context), 300);
       }
 
       document.addEventListener('DOMContentLoaded', function () {
         const form = document.getElementById('calcForm');
         if (!form || !window.__vildaBindSteroidPatient) return;
-        refresh = window.__vildaBindSteroidPatient(applyPatient);
+        binding = window.__vildaBindSteroidPatient({
+          reset: resetSteroids,
+          restore: restoreSteroidSession,
+          compute() {
+            clearResults();
+            if (form.querySelector('.dose-row')) form.dispatchEvent(new Event('submit', { bubbles: true, cancelable: true }));
+          },
+          save: saveSteroidSession
+        });
 
         // Reset only this calculator, including its pending autosave and chart.
         // The global patient-clear event would also retire other tools' work.
         window.vildaClearSteroidCalculation = function () {
           if (window.frameElement?.hidden || sessionStorage.getItem('vildaCurrentPatientId')) return false;
-          const current = refresh();
-          applyPatient(null, current, true);
+          const current = binding.refresh();
+          binding.resetReview();
+          resetSteroids(current);
           return true;
         };
 

@@ -25,6 +25,14 @@ Nie powstaje nowy magazyn ani osobny nieszyfrowany indeks danych klinicznych. Me
 
 W formularzu Klirensu odtworzenie tej samej wizyty zachowuje zapisaną datę pomiaru (`user.measuredAtISO`), gdy zgadzają się pacjent, identyfikator wizyty, masa i wzrost. Dzięki temu samo otwarcie kalkulatora zachowuje stan zapisanej wizyty. Ręczna zmiana pomiaru podlega zwykłej ochronie niezapisanych zmian.
 
+### Kopia robocza po odświeżeniu (2026-12-15)
+
+Przy wznowieniu edycji Gabinet sprawdza pacjenta, wizytę, wersję i skrót treści zapisu w sejfie. Sprawdza też, czy kopia formularza należy do tej wersji. Identyfikator `draftId` jest w szyfrowanej sesji edycji. Pole `_vildaVisitDraft` w kopii przeglądarki zawiera losowe identyfikatory wersji i konkretnej kopii. Przy potwierdzeniu zapisu zmienia się identyfikator wersji. Jeżeli formularz przekazano już narzędziu, potwierdzenie może objąć dokładnie tę kopię. Znaczniki pozostają poza zapisem wizyty.
+
+Po odświeżeniu w Jednostkach lab. pierwszy zapis wizyty może potwierdzić dokładnie tę kopię, którą odtworzył ukryty formularz. Gdy wynik badania lub dokument wymaga najpierw zapisania wizyty, moduł czeka na zakończenie próby zabezpieczenia sesji edycji. Przed dopisaniem wyniku lub dokumentu ponownie sprawdza właściciela i potwierdzoną wersję wizyty.
+
+Gdy w kopii i w sejfie widnieją różne wersje albo brakuje potwierdzenia po aktualizacji aplikacji, szkic pozostaje do porównania. Gabinet pokazuje różniące się wartości masy i wzrostu, jeśli są dostępne po obu stronach w tej samej wizycie. Przed ponowną edycją sprawdź pozostałe zmiany w formularzu i otwórz aktualną wizytę z historii. Ponowne otwarcie wczyta dane z sejfu.
+
 ## Dawne dane
 
 Z dostępnych dawnych wersji można odtworzyć tylko wizyty przybliżone. Preferowana jest zapisana data medyczna; czas technicznego zapisu jest rozwiązaniem zastępczym. Dzień dla znaczników czasu wyznaczamy w stałej strefie `Europe/Warsaw`, niezależnie od strefy urządzenia; brak daty pozostaje nieznany. Wynik otrzymuje `origin: legacy-inferred`, jest oznaczany w interfejsie i nie stanowi pewnego dowodu, że tego dnia odbyła się dokładnie jedna wizyta.
@@ -116,6 +124,20 @@ odtworzony formularz i zaszyfrowany kontekst tej samej wizyty w tej karcie.
 Gdy nie można potwierdzić pacjenta lub wizyty, wynik pozostaje w formularzu
 do ponownej próby. Wspólna blokada zapisu nowego dokumentu
 i przeniesienia wizyty do kosza rozstrzyga, która operacja nastąpiła wcześniej.
+
+W Jednostkach lab. wersję wizyty zachowują oba formularze, również w tle.
+W pojedynczym badaniu decyduje chwila wpisania wartości. Otwarcie okna
+„Przypnij” ani dopisanie cyfry nie zmienia tego powiązania. Po korekcie
+tej samej wizyty pozostają pola wyniku, pakietu i otwartego okna przypięcia.
+Komunikat informuje o zmianie kontekstu. Sprawdź pacjenta i wizytę, po czym
+wyczyść wartość pojedynczego badania lub wybierz „Wyczyść pakiet” i wpisz
+wyniki ponownie. Zapis z menu dotyczy osobno wizyty. Pierwszy zapis przez
+Lab może utrwalić szkic wizyty dla obu zakładek.
+
+Niezapisane badania pozostają w pamięci otwartej strony. Przed jej
+przeładowaniem powłoka korzysta z ostrzeżenia przeglądarki. Anulowanie
+pozwala wrócić do wpisów. Przeglądarka może pominąć ostrzeżenie, a po
+zgodzie na przeładowanie wpisane wyniki nie są odtwarzane.
 
 Punkt leczenia GH dodany w Karcie pacjenta („Dodaj punkt z tej wizyty”, „Włącz
 leczenie z tej wizyty”, P-GH-PUNKTY-KARTA) zapisuje się do listy roboczej otwartej
@@ -210,3 +232,79 @@ Selektor sprawdza liczbę i rozmiar wszystkich plików przed ich pełnym odczyte
 Karty zapisane wcześniej pozostają dostępne do otwarcia, odczytania historii i eksportu, także powyżej obecnego budżetu przyjęcia pojedynczego pliku. Pełną kopię konta można przywrócić razem z taką historią. Nowy import przekraczający limit wyświetla komunikat przed zatwierdzeniem zmian. Jeżeli zakończenie jednorazowego przygotowania nowego konta lub równoczesna zmiana danych unieważni podgląd, aplikacja zatrzymuje import i prosi o ponowne otwarcie podglądu.
 
 W lokalnym Chromium z IndexedDB fikcyjna karta z 256 zapisami, po 24 pomiary w każdym, oraz 512 notatkami zajęła 7,85 MB po odszyfrowaniu (93,6% budżetu). Trzy odrębne profile przyjęły kartę w 3,28–7,34 s, mediana 5,21 s. Ponowne otwarcie wszystkich zapisów razem z notatkami trwało 0,31–2,49 s, mediana 0,40 s. Test potwierdza pełny ponowny eksport i sprawdza budżety 15 s na import oraz 5 s na ten odczyt. Czas wyświetlenia formularza w osobnym pomiarze Chromium dla 64 i 128 produktów wyniósł odpowiednio 1,21 i 1,77 s (mediany trzech profili).
+
+## Korekty z różnych urządzeń (2026-12-16)
+
+Kiedy dwa urządzenia poprawiają tę samą wersję wizyty bez wzajemnego odczytu,
+Gabinet oznacza ją napisem „Konflikt korekt”. W szczegółach widać zapisane pomiary
+i pozostałe różnice. Podsumowanie wizyty korzysta z pierwszej wyświetlonej korekty.
+Lekarz wybiera „Edytuj wizytę”, wskazuje wersję początkową, sprawdza formularz
+i wprowadza własne poprawki. Przy zapisie porównuje ostateczny formularz z każdą
+z korekt i osobno potwierdza rozstrzygnięcie. Anulowanie pozostawia konflikt otwarty.
+Po rozstrzygnięciu obie pierwotne treści można nadal odczytać w historii.
+
+Dopóki źródłowa wizyta ma nierozstrzygnięte korekty, Gabinet i Szybka ścieżka
+nie przenoszą z niej danych do nowej wizyty. Po rozstrzygnięciu można wznowić
+pracę na aktualnej wersji. Przed przeniesieniem wizyty do kosza aplikacja
+sprawdza też skrót treści otwartego zapisu. Gdy w trakcie edycji nadejdzie
+inna korekta, nawet z taką samą datą i numerem rewizji, trzeba ponownie
+otworzyć wizytę i sprawdzić jej zawartość.
+
+Pełna wymiana, przyrosty i dziennik używają tych samych reguł. Przy pierwszej
+poprawce aplikacja zapisuje w zaszyfrowanej treści wersji skrót jej podstawy.
+Kolejne poprawki zachowują skróty poprzedników. Niezależne poprawki mające
+wspólną podstawę tworzą jeden zestaw do porównania. Odtworzenie starszego
+zdarzenia po rozstrzygnięciu nie otwiera ponownie tego samego konfliktu.
+Przypięcie zapisu jest odrębną operacją. Techniczne kopie korekt pozostają
+częścią jednego zapisu, zachowują osobne daty wizyty i pomiaru, nie zwiększają
+liczby spotkań. Korekta oczekująca na decyzję zawiera własną treść i listę
+skrótów poprzedników. Po zatwierdzeniu wcześniejsze treści zachowują czas zapisu
+i rozstrzygnięcia. Wybrany zapis przejmuje wspólną listę skrótów.
+
+Jeśli pojawi się nowszy zapis tej samej wizyty, historia nadal pokazuje wcześniejsze
+konkurencyjne korekty do odczytu. Edycja dotyczy bieżącego zapisu. Automatyczne
+przycinanie historii chroni dodatkowo wersje zawierające takie korekty. Świadome
+przeniesienie wizyty do kosza pozostaje osobną operacją.
+
+Zaktualizuj oba urządzenia przed rozpoczęciem poprawek, aby aplikacja mogła
+rozpoznać wspólną podstawę. Starszy klient może pominąć informacje o pochodzeniu.
+Jeśli żadna z kopii nie zawiera jeszcze konfliktu ani rozstrzygnięcia i choć
+jednej brakuje informacji o podstawie, obowiązuje nadal dotychczasowe
+porządkowanie według czasu zmiany treści i osobny rejestr przypięcia.
+Gdy w jednej kopii konflikt albo historia rozstrzygnięć już istnieje, aktualna
+aplikacja zachowuje je także przy wymianie ze starszym klientem. Dodatkową
+nieznaną treść pokazuje do oceny z informacją o braku wersji wyjściowej.
+Powtórzenie znanej treści lub samo przypięcie zapisu nie wymaga ponownego
+rozstrzygnięcia.
+
+Utraconych przed aktualizacją danych nie da się wiarygodnie odtworzyć.
+Historia w szczegółach obejmuje rozstrzygnięte konflikty. Pełne wersjonowanie
+każdej korekty jest osobnym zadaniem R-04.
+
+### Wznowienie przed pierwszym zapisem (2026-12-16)
+
+Pierwszy zapis nowej wizyty zależy zarówno od zapisu źródłowego, jak i od
+aktualnego profilu pacjenta. `profileRevisionId` trafia do zaszyfrowanej
+informacji o zamiarze pierwszego zapisu. Po odświeżeniu aplikacja porównuje
+wersję profilu i źródło ze stanem w sejfie. Brak dowodu wersji w starszym
+szkicu, konflikt źródła lub niezgodność wstrzymuje wznowienie.
+
+Sprawdzenie `isVisitIdInTrash` uwzględnia także zsynchronizowane usunięcie,
+dla którego pozostała tylko zaszyfrowana tożsamość wizyty. Brak wpisu
+na liście grup do przywrócenia nie oznacza, że identyfikator jest dostępny.
+Sejf ponawia sprawdzenie przy zapisie. W transakcji porównuje stan zapisów
+wizyty, wpisów profilu i informacji o usunięciu dla tego pacjenta. Równoległa
+zmiana zatrzymuje zapis. Nie ma automatycznego przywracania ani przenoszenia
+szkicu do innej kartoteki.
+
+Po zapisie wskaźnik na Starcie i w DocPro zachowuje stan „Zapisywanie…”
+do czasu porównania formularza z potwierdzoną kopią. Zmiana konta, pacjenta
+lub sekwencji odtwarzania unieważnia to potwierdzenie. Zmiana formularza
+podczas zapisu pozostaje widoczna jako niezapisana. Wskaźnik nie udostępnia
+kopii do ponownego użycia przed sprawdzeniem jej aktualności.
+
+Przy dodawaniu kolejnej wizyty w Szybkiej ścieżce pomiary z poprzedniej
+wizyty trafiają do osobnej kopii roboczej. Archiwizacja może uzupełnić listy
+pomiarów w tej kopii. Sejf weryfikuje skrót niezmienionej treści odczytanej
+z kartoteki oraz porównuje zaszyfrowany zapis w transakcji. Dzięki temu
+przygotowanie formularza nie powoduje fałszywego alarmu o zmianie wizyty.

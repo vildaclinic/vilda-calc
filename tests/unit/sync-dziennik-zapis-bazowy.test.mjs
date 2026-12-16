@@ -170,6 +170,23 @@ import { deliverDirectDelta, sealTestEvent } from '../support/bound-legacy-event
 // lokalna historia przypisań. Wyniki kliniczne, zdarzenia, liczniki bramki i dostęp do
 // localStorage/sessionStorage są porównywane dla wszystkich 176 kroków tak samo jak wcześniej.
 
+// Powłoka 6/6. Zapis wersji i nagłówka karty w jednej transakcji zmienia 17 śladów magazynu.
+// W Ze znika removeTombstoneForUser w siedmiu krokach „nowa karta”, „nowa wersja”, „trzecia wersja”,
+// „druga karta”, „trzecia karta”, „osoba spoza bazy” i „przywróć wersję jako nową”. Zapis sprawdza
+// brak nagrobka przy zatwierdzeniu. Późniejsze usuwanie mogło skasować nowszy nagrobek z innego okna.
+// W prywatnym IndexedDB te same kroki łączą trzy transakcje readwrite w jedną obejmującą patients,
+// snapshots i tombstones. W krokach „poprawka w miejscu”, „gwiazdka” i „odpięcie gwiazdki” adapter
+// zastępuje dwie transakcje jedną, która również sprawdza nagrobek. Porównanie 176 kroków po nagraniu
+// potwierdza zgodność pozostałych pól, w tym całych wariantów „chmura” i „jednorazowo” oraz opis i bazaVault.
+
+// Równoległe korekty wizyty. Nagranie w czterech wariantach zmienia wyłącznie 12 liczników Web Crypto.
+// „Poprawka w miejscu” dodaje jeden skrót SHA-256 podstawy korekty (VisitCorrectionId).
+// „Eksport i scalenie własnego eksportu” oraz „delta karty” dodają po trzy odszyfrowania przy remisie
+// rewizji i czasu. Dwa dotyczą poprawionego zapisu. Bvisit_sync potwierdza tożsamość wizyty,
+// Bgw_scal porównuje treść i kopie korekt. Trzecie to Bgw_scal dla wersji z drugiej karty po scaleniu
+// pacjentów. Ma rewizję 1 bez informacji o podstawie, więc odbiorca sprawdza, czy chroni już
+// lokalny konflikt albo rozstrzygnięcie. Pozostałe pola wszystkich 176 kroków są identyczne.
+
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { createHash } from 'node:crypto';
 import { existsSync, readFileSync, writeFileSync } from 'node:fs';

@@ -1,6 +1,7 @@
 import { test, expect } from '@playwright/test';
 import { prepareGabinet, choosePatient } from '../support/gabinet-patient-fixture.mjs';
-import { shellFrame } from '../support/centile-live-fixture.mjs';
+import { readyForPatient, shellFrame } from '../support/centile-live-fixture.mjs';
+import { showResumedVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { wybierzBadanie } from '../support/lab-historia-dane.mjs';
 import { expectLabReset } from '../support/lab-session-reset.mjs';
@@ -115,6 +116,7 @@ test('Gabinet preserves the open visit and specimen dates for single and package
 });
 
 test('F5 w Lab po przejściu przez Notatnik zachowuje szkic i przypisuje oba wyniki do pierwotnej wizyty', {tag:'@gabinet-webkit'}, async ({page}) => {
+  test.setTimeout(240_000);
   const {frame, patientId, visit, before} = await startVisit(page);
   await frame.locator('#vhomeGabinetHeader').getByRole('tab', {name:'Analiza', exact:true}).click();
   await frame.locator('#weight').fill('37.1');
@@ -138,4 +140,28 @@ test('F5 w Lab po przejściu przez Notatnik zachowuje szkic i przypisuje oba wyn
   const notes = await results(lab, patientId, [sampleDate]);
   expect(notes.map(n => n.labResult.testKey).sort()).toEqual(['ft4', 'tsh']);
   checkOrigin(notes, patientId, visit);
+
+  // The Lab submission is the first receipt. Start was hidden when that
+  // receipt arrived. The next reload must still open this exact revision.
+  const {snapshotId} = after.find(row => row.visitId === visit.visitId);
+  await page.reload({waitUntil:'load'});
+  await shellFrame(page, 'Jednostki laboratoryjne');
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  const restored = await shellFrame(page);
+  await readyForPatient(restored);
+  const state = () => restored.evaluate(id => window.VildaHomeEncounter.state(id), patientId);
+  const current = {mode:'new', visitId:visit.visitId, snapshotId, busy:false};
+  await expect.poll(state, {timeout:30_000}).toMatchObject({...current, revision:0});
+  await showResumedVisitAnalysis(restored);
+  await expect(restored.locator('#weight')).toHaveValue('37.1');
+  await restored.locator('#weight').fill('38');
+  await restored.locator('#weight').blur();
+  await page.locator('#saveDataBtnSidebar').click();
+  await expect.poll(state, {timeout:30_000}).toMatchObject({...current, revision:1});
+  const final = await visits(restored, patientId);
+  expect(final.filter(row => row.visitId !== visit.visitId)).toEqual(before);
+  expect(final.filter(row => row.visitId === visit.visitId)).toMatchObject([
+    {patientId, snapshotId, rev:1, payload:{user:{weight:38}}},
+  ]);
+  expect(await results(restored, patientId, [sampleDate])).toEqual(notes);
 });

@@ -4494,14 +4494,40 @@
     return record?.header?.name || record?.name || record?.snapshots?.[0]?.payload?.name || "Wybrany pacjent";
   }
 
+  function patientOwnsCalculation(patientId) {
+    try {
+      if (!patientId || patientId !== resolveCurrentPatientId()) return false;
+      const panel = global.VildaPanelPacjent;
+      if (panel?.nieaktualny?.()) return false;
+      if (global.frameElement?.classList?.contains("app-pane") && !panel) return false;
+      // The calculator can run alone without a session adapter. In the app,
+      // an unreadable selection never authorizes a write to the cached ID.
+      if ((panel || global.sessionStorage) && sessionPatientId() !== patientId) return false;
+      const loaded = global.lastLoadedData;
+      if (loaded?.patientId && loaded.patientId !== patientId ||
+          loaded?.visit?.patientId && loaded.visit.patientId !== patientId) return false;
+      const draft = global.VildaPersistence?.readMainSession?.({strict:true});
+      if (draft?.patientId && draft.patientId !== patientId ||
+          draft?.visit?.patientId && draft.visit.patientId !== patientId) return false;
+      const api = global.VildaDataImportExport;
+      if (api?.getSaveReadiness) {
+        const status = api.getSaveReadiness();
+        if (!status || ["main-session-owner-conflict", "accepted-load-pending", "readiness-unavailable",
+          "clear-in-progress", "restore-in-progress", "main-session-restore-pending", "panel-stale"].includes(status.reason)) return false;
+      }
+      return !panel?.wlasciciel || panel.wlasciciel() === patientId;
+    } catch (_) { return false; }
+  }
+
   function getPatientSaveState() {
     const patientId = resolveCurrentPatientId();
     const v = vault();
-    const current = patientVerification && patientVerification.patientId === patientId &&
+    const matches = patientOwnsCalculation(patientId);
+    const current = matches && patientVerification && patientVerification.patientId === patientId &&
       patientVerification.vault === v && patientVerification.accountId === accountId(v) &&
       patientVerification.epoch === patientContextEpoch ? patientVerification : null;
     return {
-      patientId, status: !patientId ? "none" : !vaultUnlocked() ? "locked" : current?.status || "checking",
+      patientId, status: !patientId ? "none" : !vaultUnlocked() ? "locked" : !matches ? "error" : current?.status || "checking",
       patientName: current?.status === "ready" ? current.patientName : "",
       measurementBlocked, hasUnsavedMeasurement: hasUnsavedMeasurement(),
     };
@@ -4514,6 +4540,7 @@
     const failed = reason => Promise.resolve({ ok:false, reason, patientId, patientName:"" });
     if (!patientId) return failed("no-patient");
     if (!vaultUnlocked()) return failed("locked");
+    if (!patientOwnsCalculation(patientId)) return failed("context-changed");
     const identity = accountId(v);
     const previous = patientVerification;
     if (!options.force && previous && previous.patientId === patientId && previous.vault === v &&
@@ -4524,7 +4551,7 @@
       sessionEpoch:vaultSessionEpoch, status:"checking", patientName:"", promise:null, result:null };
     patientVerification = check;
     const current = () => check === patientVerification && check.epoch === patientContextEpoch &&
-      check.sessionEpoch === vaultSessionEpoch && patientId === resolveCurrentPatientId() &&
+      check.sessionEpoch === vaultSessionEpoch && patientOwnsCalculation(patientId) &&
       v === vault() && identity === accountId(v) && vaultUnlocked();
     check.promise = (async () => {
       let record;
@@ -4533,7 +4560,10 @@
         if (typeof v?.getPatient !== "function") throw new Error("Patient reader unavailable");
         record = await v.getPatient(patientId);
       } catch (_) { readError = true; }
-      if (!current()) return { ok:false, reason:"context-changed", patientId, patientName:"" };
+      if (!current()) {
+        if (patientVerification === check) patientVerification = null;
+        return { ok:false, reason:"context-changed", patientId, patientName:"" };
+      }
       const exists = record && typeof record === "object" && record.patientId === patientId &&
         (!record.id || record.id === patientId);
       check.status = readError ? "error" : exists ? "ready" : "missing";
@@ -5217,8 +5247,16 @@
     const identity = accountId(v), sessionEpoch = vaultSessionEpoch;
     // A selected ID is not proof of a persisted patient. Check the actual
     // record before every attempt; failed reads never enable a write.
+    const panel = global.VildaPanelPacjent;
+    const authority = panel?.captureWriteAuthority?.();
+    // A multi-series measurement is one frozen submission. Prove the target
+    // through the first commit, then complete that exact series for its owner.
+    let confirmed = false;
+    const isCurrent = () => v === vault() && identity === accountId(v) && sessionEpoch === vaultSessionEpoch &&
+      (confirmed || panel === global.VildaPanelPacjent && patientOwnsCalculation(operation.patientId) &&
+        (!panel?.captureWriteAuthority || !!authority && panel.isWriteAuthorityCurrent(authority)));
     const patient = await ensurePersistedPatient({ force:true });
-    if (!patient.ok || patient.patientId !== operation.patientId) {
+    if (!patient.ok || patient.patientId !== operation.patientId || !isCurrent()) {
       operation.result = { ok:false, reason:patient.ok ? "context-changed" : patient.reason,
         saved:operation.outputs.filter(output => output.completed).length, total:operation.outputs.length,
         errors:[], patientId:operation.patientId, patientName:operation.patientName, clinicalDateISO:operation.clinicalDateISO };
@@ -5244,9 +5282,11 @@
           continue;
         }
         output.attempted = true;
-        const result = once ? await v.savePatientNoteOnce(copyData(output.payload)) : await v.savePatientNote(copyData(output.payload));
+        if (!isCurrent()) throw new Error("Zmieniła się karta pacjenta. Sprawdź dane przed zapisem wyniku.");
+        const result = once ? await v.savePatientNoteOnce(copyData(output.payload), { isCurrent }) : await v.savePatientNote(copyData(output.payload));
         if ((once && (result?.saved !== true || result.id !== output.id)) || result?.saved === false || result?.conflict === true || result?.updated === false || result?.ok === false) throw new Error(result?.reason === "deleted" ? "Ten pomiar został usunięty. Ponowienie nie przywraca usuniętego wyniku." : "Nie zapisano wyniku: konflikt lub odrzucona zmiana. Odśwież Badania pacjenta.");
         output.completed = true;
+        confirmed = true;
       } catch (error) {
         errors.push({ testKey: output.dp.testKey, message: error?.message || String(error) });
       }
@@ -5267,7 +5307,7 @@
     const activePatientId = resolveCurrentPatientId();
     if (!activePatientId) return Promise.resolve({ ok:false, reason:"no-patient", saved:0, total:0, errors:[] });
     if (options.patientId && options.patientId !== activePatientId) return Promise.resolve({ ok:false, reason:"patient-mismatch", saved:0, total:0, errors:[] });
-    if (measurementBlocked) return Promise.resolve({ ok:false, reason:"patient-context", saved:0, total:0, errors:[] });
+    if (measurementBlocked || !patientOwnsCalculation(activePatientId)) return Promise.resolve({ ok:false, reason:"patient-context", saved:0, total:0, errors:[] });
     const request = saveRequest(options);
     if (!request.patientId) return Promise.resolve({ ok:false, reason:"no-patient", saved:0, total:0, errors:[] });
     if (!request.clinicalDateISO) return Promise.resolve({ ok:false, reason:"invalid-date", saved:0, total:0, errors:[] });
@@ -5552,11 +5592,13 @@
     const input = { ...session.preservedInputs, ...session.inputs };
     const formula = session.selectedFormula || input.formulaPicker || "";
     if (formula !== spec.formulaId) return null;
-    const demographic = new Set(["fullName", "age", "ageMonths", "ageDays", "sex", "weight", "height"]);
-    const fields = [...new Set(spec.fieldIds || [])].filter(id => !demographic.has(id)).sort();
-    const volume = spec.formulaId === "K_mmol_d" ? normalizedPotassiumVolume(input) : null;
+    // Potwierdzenie odblokowuje również pozostałe wzory. Sprawdź wartości
+    // i jednostki zachowane poza aktywnym wzorem, także po zmianie wersji.
+    const excluded = new Set(["fullName", "age", "ageMonths", "ageDays", "sex", "weight", "height", "formulaSearch"]);
+    const volume = input.K_volume ? normalizedPotassiumVolume(input) : null;
     const comparable = volume ? volume.values : input;
-    return JSON.stringify([formula, fields.map(id => [id, comparable[id] == null ? "" : String(comparable[id])])]);
+    const fields = Object.keys(comparable).filter(id => !excluded.has(id) && comparable[id] != null && comparable[id] !== "").sort();
+    return JSON.stringify([formula, fields.map(id => [id, comparable[id]])]);
   }
 
   function isCurrentSaveReceipt(detail, sourceWindow) {
@@ -5582,7 +5624,9 @@
           if (typeof reader?.getApplyLoadedDataSequence === "function") sequence = reader.getApplyLoadedDataSequence();
         } catch (_) { /* A failed initial read remains explicitly unproven. */ }
         if (!Number.isSafeInteger(sequence) || sequence < 0) sequence = null;
-        pendingInputOrigins.set(sourceDocument, { applySequence:sequence, accountId:accountId(sourceWindow.VildaVault) });
+        const context = sourceWindow !== global && !state.patientId && sessionPatientId() === null
+          ? global.parent?.VildaShell?.getPatientContextToken?.() : null;
+        pendingInputOrigins.set(sourceDocument, { applySequence:sequence, accountId:accountId(sourceWindow.VildaVault), context });
       } catch (_) { /* A replaced or cross-origin frame cannot anchor this input. */ }
     }
   }
@@ -5601,12 +5645,24 @@
       if (active && active !== patientId || measurementBlocked && blockedFromPatientId && blockedFromPatientId !== patientId) return;
       if (hasMeasurementInputs()) {
         const origin = pendingInputOrigins.get(sourceWindow.document);
-        if (!origin || origin.applySequence !== detail.applySequence || origin.accountId !== accountId(sourceVault)) return;
+        if (!origin || origin.applySequence === null || origin.accountId !== accountId(sourceVault)) return;
         const own = global.VildaClcrSessionRuntime?.collectCurrentSession?.();
         const saved = sourceWindow.lastLoadedData?.clcr;
         const spec = global.ClcrUiWorkflow?.getCalculationFieldSpec?.();
         const fingerprint = calculationFingerprint(own, spec);
         if (!fingerprint || fingerprint !== calculationFingerprint(saved, spec)) return;
+        if (origin.applySequence !== detail.applySequence) {
+          // Samo podobieństwo próbek nie uprawnia do zmiany pacjenta.
+          // Pierwszy zapis z odtworzonego Startu musi poświadczać też
+          // ciągłość anonimowego formularza i treść utrwaloną w sejfie.
+          if (active || measurementBlocked || !origin.context || detail.referenceVerified !== true ||
+              detail.applySequence !== origin.applySequence + 1) return;
+          const committed = sourceWindow.VildaDataImportExport.getCommittedSaveWitness?.(detail);
+          const from = committed?.anonymousClcrRestore;
+          if (!from || from.context !== origin.context || from.applySequence !== origin.applySequence ||
+              committed.sourcePatientId !== null || committed.patientId !== patientId ||
+              fingerprint !== calculationFingerprint(committed.payload?.clcr, spec)) return;
+        }
       }
       state.patientId = patientId;
       state.patientName = typeof detail.name === "string" ? detail.name : "";
@@ -6085,6 +6141,12 @@
       form?.addEventListener?.("change", rememberPendingInputOrigins);
       doc.addEventListener("vilda:patient-loaded", onPatientLoaded);
       doc.addEventListener("vilda:persist-restored", onSharedStateRestored);
+      // Powrót z innego panelu kończy odtwarzanie po zdarzeniu stanu
+      // wspólnego. Dopiero wtedy ponownie sprawdź kartę i odśwież podpis.
+      doc.addEventListener("vilda:main-session-restored", scheduleRefresh);
+      doc.addEventListener("vilda:initial-main-session-restore-settled", scheduleRefresh);
+      doc.addEventListener("vilda:patient-load-presentation", scheduleRefresh);
+      doc.addEventListener("vilda:auth-boot-settled", scheduleRefresh);
       // P-KLIRENS-WYCZYSC: „Wyczyść dane Klirensu” zostawia pacjenta i usuwa pomiar.
       // Blokada pomiaru sprzed zmiany pacjenta dotyczy tylko tego pomiaru, więc po
       // wyczyszczeniu (bez wartości pomiaru) przestaje obowiązywać — ta sama reguła

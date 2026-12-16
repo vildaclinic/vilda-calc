@@ -219,7 +219,7 @@ test('zamyka nieaktualne porównanie po korekcie i usunięciu wybranego zapisu w
   await otherTab.evaluate(async ({ patientId, octoberVisitId }) => {
     const vault = window.VildaVault;
     const record = (await vault.getPatientVisits(patientId)).find(row => row.visitId === octoberVisitId);
-    await vault.moveVisitToTrash(patientId, octoberVisitId, { snapshotId: record.snapshotId, revision: record.rev, isCurrent: () => true });
+    await vault.moveVisitToTrash(patientId, octoberVisitId, { snapshotId: record.snapshotId, revision: record.rev, contentDigest: await vault.visitContentDigest(record.payload), isCurrent: () => true });
   }, { patientId, octoberVisitId });
 
   await expect(details).toBeHidden();

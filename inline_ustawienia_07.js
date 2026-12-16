@@ -556,7 +556,7 @@
      po odrzuceniu albo po limicie: "Nie udalo sie sprawdzic"; obecna wersja dziala dalej. Po update(): instalowany SW
      -> "Pobieranie nowej wersji" (numer z pytania VILDA_WERSJA do instalowanego SW), oczekujacy -> "gotowa", inaczej
      "Masz najnowsza wersje" z godzina sprawdzenia (tylko w pamieci strony, bez zapisu).
-   - "Zaktualizuj teraz": SKIP_WAITING do registration.waiting, tak jak "Aktualizuj" w banerze; przeladowanie robi
+   - "Zaktualizuj teraz": wspolna kontrola i aktywacja jak "Aktualizuj" w banerze; przeladowanie robi
      istniejacy nasluch controllerchange (ios26-ui.js -> VildaShell.reloadForAppUpdate w powloce). Zapas: gdy po
      controllerchange strona zyje dluzej niz Bau_ZAPAS_MS (np. strona bez kontrolera po twardym odswiezeniu), blok sam
      prosi powloke o przeladowanie, a bez powloki przeladowuje strone. Gdy controllerchange nie przyjdzie w
@@ -575,6 +575,9 @@
   var Bau_MIN_MS = 500;
   var Bau_WZOR = /^[0-9A-Za-z][0-9A-Za-z.+_-]{0,63}$/;
   var Bau_POWODY = {
+    'praca': 'Zaktualizujesz aplikacj\u0119 po zako\u0144czeniu pracy i zamkni\u0119ciu karty pacjenta.',
+    'inne-okno': 'Aktualizacja poczeka na zako\u0144czenie pracy we wszystkich oknach aplikacji.',
+    'niegotowa': 'Nie uda\u0142o si\u0119 potwierdzi\u0107, czy mo\u017cna bezpiecznie uruchomi\u0107 aktualizacj\u0119.',
     'logowanie': 'Zaktualizujesz j\u0105 po zalogowaniu.',
     'start-synchronizacji': 'Zaktualizujesz j\u0105 po zako\u0144czeniu synchronizacji. Ponowne uruchomienie teraz przerwa\u0142oby pobieranie danych.',
     'nowe-urzadzenie': 'Zaktualizujesz j\u0105 po zako\u0144czeniu przenoszenia danych na to urz\u0105dzenie.',
@@ -600,8 +603,13 @@
   function Bau_sw() {
     try { return (w.navigator && w.navigator.serviceWorker) || null; } catch (x) { return null; }
   }
-  async function Bau_rejestracja() {
+  async function Bau_rejestracja(aktywacja) {
     var sw = Bau_sw();
+    // The same worker has a different JS wrapper in each frame. At click
+    // time compare the host's waiting worker with the host's prompt.
+    if (aktywacja) {
+      try { sw = (w.top || w).navigator.serviceWorker; } catch (x) { return null; }
+    }
     if (!sw || typeof sw.getRegistration != 'function') return null;
     try { return (await sw.getRegistration()) || null; } catch (x) { return null; }
   }
@@ -635,20 +643,16 @@
     });
   }
 
+  function Bau_kontrola() {
+    try { return (w.top || w).VildaServiceWorkerClientLifecycle; } catch (x) { return null; }
+  }
   function Bau_powody() {
-    var okna = [];
-    try { if (w.top && w.top !== w) okna.push(w.top); } catch (x) { /* obce okno */ }
-    okna.push(w);
-    for (var i = 0; i < okna.length; i++) {
-      try {
-        var lc = okna[i].VildaServiceWorkerClientLifecycle;
-        if (lc && typeof lc.updateBannerGateReasons == 'function') {
-          var r = lc.updateBannerGateReasons();
-          return Array.isArray(r) ? r.slice() : [];
-        }
-      } catch (x) { /* nastepne okno */ }
-    }
-    return [];
+    try {
+      var lc = Bau_kontrola();
+      var r = lc && lc.updateBannerGateReasons();
+      if (Array.isArray(r)) return r.slice();
+    } catch (x) { /* brak potwierdzenia */ }
+    return ['niegotowa'];
   }
 
   function Bau_godzina(d) {
@@ -893,47 +897,53 @@
 
   function Bau_przeladuj() {
     try {
-      var p = w.parent;
-      if (p && p !== w && p.VildaShell && typeof p.VildaShell.reloadForAppUpdate == 'function') { p.VildaShell.reloadForAppUpdate('ustawienia-aktualizacje'); return; }
-    } catch (x) { /* obca ramka */ }
-    try { if (w.VildaShell && typeof w.VildaShell.reloadForAppUpdate == 'function') { w.VildaShell.reloadForAppUpdate('ustawienia-aktualizacje'); return; } } catch (x) { /* dalej */ }
-    try { w.location.reload(); } catch (x) { /* nic */ }
+      var lc = Bau_kontrola();
+      if (!lc || !lc.canReloadForUpdate()) { Bau.stan = 'start'; Bau_odczytaj(); return; }
+      var host = w.parent && w.parent !== w ? w.parent : w;
+      if (host.VildaShell) host.VildaShell.reloadForAppUpdate('ustawienia-aktualizacje');
+      else if (host === w) w.location.reload();
+    } catch (x) { /* brak potwierdzenia */ }
   }
 
   async function Bau_zastosuj() {
     if (Bau.stan !== 'gotowa') return;
-    var r = Bau_powody();
-    if (r.length) { Bau.stan = 'wstrzymana'; Bau.powod = r[0]; Bau_rysuj(); return; }
-    var reg = await Bau_rejestracja();
-    var czeka = reg && reg.waiting;
-    if (!czeka || typeof czeka.postMessage != 'function') { Bau.stan = 'start'; await Bau_odczytaj(); return; }
+    Bau_takt();
+    if (Bau.stan !== 'gotowa') return;
+    var reg = await Bau_rejestracja(true);
+    if (Bau.stan !== 'gotowa') return;
+    if (!reg || !reg.waiting) { Bau.stan = 'start'; await Bau_odczytaj(); return; }
+    Bau_takt();
+    if (Bau.stan !== 'gotowa') return;
     Bau_zegarStop();
     Bau.stan = 'aktualizuje';
     Bau_rysuj();
     var sw = Bau_sw();
     var przyszla = false;
+    function zakoncz() {
+      if (Bau.czekanie) { w.clearTimeout(Bau.czekanie); Bau.czekanie = 0; }
+      if (sw && sw.removeEventListener) sw.removeEventListener('controllerchange', poZmianie);
+    }
     function poZmianie() {
       if (przyszla) return;
       przyszla = true;
-      if (Bau.czekanie) { w.clearTimeout(Bau.czekanie); Bau.czekanie = 0; }
+      zakoncz();
       w.setTimeout(Bau_przeladuj, Bau_ZAPAS_MS);
     }
     try { if (sw && typeof sw.addEventListener == 'function') sw.addEventListener('controllerchange', poZmianie); } catch (x) { /* bez nasluchu */ }
     Bau.czekanie = w.setTimeout(function () {
-      Bau.czekanie = 0;
-      if (przyszla) return;
+      zakoncz();
       Bau.stan = 'blad';
       Bau.blad = 'uruchomienie';
       Bau_rysuj();
     }, Bau_LIMIT_MS);
+    var przyjeta = false;
     try {
-      czeka.postMessage({ type: 'SKIP_WAITING' });
-    } catch (x) {
-      w.clearTimeout(Bau.czekanie);
-      Bau.czekanie = 0;
-      Bau.stan = 'blad';
-      Bau.blad = 'uruchomienie';
-      Bau_rysuj();
+      przyjeta = await Bau_kontrola().requestAppUpdate(reg, 'ustawienia-aktualizacje');
+    } catch (x) { /* nie aktywuj samodzielnie */ }
+    if (!przyjeta && !przyszla && Bau.stan === 'aktualizuje') {
+      zakoncz();
+      Bau.stan = 'start';
+      await Bau_odczytaj();
     }
   }
 

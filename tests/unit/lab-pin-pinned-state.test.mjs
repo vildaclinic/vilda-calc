@@ -93,6 +93,12 @@ it('łączy wynik z wizytą aktywnego lekarza, zachowując datę pobrania i piln
   const capture = win.VildaLabVisitBinding.capture(PID);
   expect(capture.isReady()).toBe(true);
   const note = {id: 'lab-a', patientId: PID, clinicalDateISO: '2026-10-05'};
+  // Powiązanie powstaje już przy wpisywaniu, ale wysłanie wymaga
+  // również tego samego, nadal otwartego okna potwierdzenia.
+  let open = true;
+  binding.ensureRecorded.mockImplementationOnce(async () => { open = false; return true; });
+  await expect(capture.save(vault, note, () => open)).rejects.toThrow();
+  expect(vault.savePatientNoteOnce).not.toHaveBeenCalled();
   await capture.save(vault, note);
   expect(vault.savePatientNoteOnce).toHaveBeenCalledWith({...note, visitContext}, {isCurrent: expect.any(Function), requireActiveVisit: true});
   binding.isCurrent.mockReturnValue(false);
@@ -131,12 +137,49 @@ it('łączy wynik z wizytą aktywnego lekarza, zachowując datę pobrania i piln
 
   shell.VildaShell.isSessionWriterCurrent.mockReturnValue(true);
   const {id, ...result} = note;
+  result.labResult = {testKey:'tsh', valueNum:6.8, range:{capturedAtISO:'2026-12-01T10:00:00Z'}};
   vault.savePatientNoteOnce.mockRejectedValueOnce(new Error('przerwane potwierdzenie'));
   await expect(general.save(vault, result)).rejects.toThrow('przerwane potwierdzenie');
-  await general.save(vault, {...result});
+  await general.save(vault, {...result, labResult:{...result.labResult, range:{capturedAtISO:'2026-12-01T10:01:00Z'}}});
   const last = vault.savePatientNoteOnce.mock.calls.slice(-2);
   expect(last[0][0].id).toBe(last[1][0].id);
+  expect(last[0][0]).toEqual(last[1][0]);
   expect(win.crypto.randomUUID).toHaveBeenCalledTimes(1);
+});
+
+it.each(['karta', 'wizyta'])('zapisuje wyniki tylko ze świeżym uprawnieniem po powrocie do laboratorium (%s)', async kind => {
+  let epoch = 0, sameVisit = true, revision = 0;
+  const visitContext = {version:1, visitId:'fikcyjna-wizyta', clinicalDateISO:'2026-11-18'};
+  const vault = {...sejf(), captureSyncOperationSession: () => ({}), assertSyncOperationSession: () => {},
+    getCurrentUser: () => ({userId: 'doctor-a'}), savePatientNoteOnce: vi.fn(async () => ({saved:true}))};
+  const recorded = vi.fn(async () => { revision++; return true; });
+  const api = {captureSessionWriter: () => ({epoch}), isSessionWriterCurrent: pane => pane.epoch === epoch,
+    captureLabReturn: () => {
+      const saved = revision;
+      return () => sameVisit && saved === revision;
+    }, captureDocumentationBinding: () => {
+      const current = epoch;
+      if (kind === 'karta') return null;
+      return {visitContext, ensureRecorded:recorded, isCurrent: () => current === epoch};
+    }};
+  const { win } = strona({vault, gabinet: {__VILDA_HOME_GABINET_PREVIEW__:true, parent:{VildaShell:api},
+    frameElement:{classList:{contains: value => value === 'app-pane'}}}});
+  const capture = win.VildaLabVisitBinding.capture(PID);
+  const note = {id:'lab-a', patientId:PID, clinicalDateISO:'2026-11-18'};
+  expect(capture.isReady()).toBe(true);
+  epoch++;
+  expect(capture.isReady()).toBe(true);
+  await capture.save(vault,note);
+  expect(vault.savePatientNoteOnce.mock.calls[0][0].visitContext).toEqual(kind === 'karta' ? undefined : visitContext);
+  expect(recorded).toHaveBeenCalledTimes(kind === 'karta' ? 0 : 1);
+  const original = vault.savePatientNoteOnce.mock.calls[0][1].isCurrent;
+  epoch++;
+  expect(capture.isReady()).toBe(true);
+  expect(original()).toBe(false);
+  sameVisit = false; epoch++;
+  expect(capture.isReady()).toBe(false);
+  await expect(capture.save(vault,note)).rejects.toThrow();
+  expect(vault.savePatientNoteOnce).toHaveBeenCalledTimes(1);
 });
 
 describe('VildaLabPinResult._internal.resolve: stan „przypięty” wyniku formularza', () => {
@@ -536,7 +579,7 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
   });
 
   it.each([true, false])('pilnuje zapisu pakietu Tarczyca i ewentualnego błędu drugiego wiersza (%s)', async (blad) => {
-    const { vault, read, wpisz, el } = lab();
+    const { win, vault, read, wpisz, el } = lab();
     el('labModePackage').click();
     wpisz('labPkgValue-tsh', '0,38');
     wpisz('labPkgValue-ft4', '15');
@@ -548,8 +591,10 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
     el('labPkgSave').click();
     await vi.advanceTimersByTimeAsync(100);
     expect(read()).toBe('busy');
+    expect(win.VildaLabClearState.isSaving()).toBe(true);
     resolve();
     await vi.advanceTimersByTimeAsync(100);
+    expect(win.VildaLabClearState.isSaving()).toBe(false);
     expect(vault.savePatientNote).toHaveBeenCalledTimes(blad ? 2 : 3);
     expect(el('labPkgValue-tsh').value).toBe('');
     expect(el('labPkgValue-ft4').value).toBe(blad ? '15' : '');
@@ -591,10 +636,11 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
   });
 
   it('zamknięcie okna w trakcie zapisu wciąż blokuje czyszczenie, aż karta potwierdzi wynik', async () => {
-    const { vault, el, read } = lab('0,38');
+    const { win, vault, el, read } = lab('0,38');
     await vi.advanceTimersByTimeAsync(400);
     el('labPinResultBtn').click();
     expect(read()).toBe('busy');
+    expect(win.VildaLabClearState.isSaving()).toBe(false);
     const { promise, resolve } = Promise.withResolvers();
     const save = vault.savePatientNote.getMockImplementation();
     vault.savePatientNote.mockImplementationOnce((note) => promise.then(() => save(note)));
@@ -604,8 +650,10 @@ describe('VildaLabClearState: ochrona wyniku w obu zakładkach przy czyszczeniu 
     el('labPinCancel').click();
     expect(el('labPinOverlay')).toBeNull();
     expect(read()).toBe('busy');
+    expect(win.VildaLabClearState.isSaving()).toBe(true);
     resolve();
     await vi.advanceTimersByTimeAsync(400);
+    expect(win.VildaLabClearState.isSaving()).toBe(false);
     expect(read()).toBe('ready');
   });
 });
@@ -622,7 +670,7 @@ describe('lab_pin_result.js: wywołania reguły w minifikowanej części (kontra
   });
 
   it('zapis (A) sprawdza kartę tuż przed savePatientNote i przerywa z komunikatem — dokładnie raz', () => {
-    expect(ile('n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}\n  if (visitBinding) await visitBinding.save(r,p);\n  else await r.savePatientNote(p);')).toBe(1);
+    expect(ile('n&&(p.linkedAgeMonths=n);var Pb=typeof PpBlocked=="function"?await PpBlocked(r,p):null;if(stale())return;if(Pb){h(Pb);return}\n  if (visitBinding) await visitBinding.save(r,p,t.isCurrent);\n  else await r.savePatientNote(p);')).toBe(1);
   });
 
   it('czytelny blok zaczyna się po I() i kończy przed uruchomieniem I(); znaczniki wycinków A i I nadal jednoznaczne', () => {

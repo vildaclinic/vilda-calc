@@ -458,7 +458,7 @@ Zasadę 2 (dziennik źródłem, lista w wizycie kopią) i część „bez zmiany
 
 | Etap | Zakres | Klasyfikacja zmiany | Zależności |
 |---|---|---|---|
-| 0 | Decyzje właściciela (przyjęte 2026-12-15: DO1, DO12, DO13 — wariant A, DO14 a; pozostałe czekają); wpisy R-11–R-15, pytanie prawne i pkt 14 w § 2 instrukcji EDM (zrobione); reguła CI dla otyłości; pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
+| 0 | Decyzje właściciela (przyjęte 2026-12-15: DO1, DO12, DO13 — wariant A, DO14 a; pozostałe czekają); wpisy R-11–R-15, pytanie prawne i pkt 28 w § 2 instrukcji EDM (zrobione); reguła CI dla otyłości; pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
 | 1 | Uszczelnienie odczytu i lustra, bez nowych rodzajów wpisu w Karcie: raport stanu danych, punkt lustra nie jest dawnym punktem, powtórki pokazane lekarzowi, kolejność wpisów z jednego dnia, widoczny stan po usunięciu notatki, reguły przy „Przywróć” i pytanie potwierdzające, przerwany zapis, testy kilku urządzeń | funkcjonalna (odczyt i przenoszenie dawnych punktów); reguła kolejności — kliniczna; stan po usunięciu notatki — do oceny klinicznej (DO14 e); makieta (raport, dopisek z punktu 2, komunikaty z punktów 3 i 5, przejęcie punktu lustra — DO14 c) | PR zmieniające wspólną funkcję projekcji — po kroku 1 etapu 3 (testy zamrażające); DO1, DO13, DO14, DO15 |
 | 2 | „Leczenie otyłości” w rejestrze modułów: pozycja w oknie „Wybierz rodzaj leczenia”, pozycja na liście leczeń, własna sekcja z dzisiejszą kartą; przejścia do DocPro zostają | brak — bez zmiany zapisu i obliczeń; makieta | DO7 |
 | 3 | Przygotowanie: testy zamrażające zachowanie monitora i „Zaleceń”; katalog leków i tabele dawek jako dane; czytelne źródło `obesity_therapy.js` (krok 2b, według DO9); czytelne funkcje wiersza tabeli i sprawdzania wpisu | testy; refaktoryzacja 1:1 z testem różnicowym | DO10; DO9 dla kroków 2b i 3 |
@@ -492,7 +492,7 @@ DocPro nie dodaje oznaczenia wizyty, więc zdarzenie przebiegu zapisane tam do 8
   (wersja z 8a); punkty (b)–(c) — przed 8a; punkty (d)–(e) — przed 8b.
 - **Dokumenty EDM.** Wpisy R-11–R-15 w `docs/clinical/EDM_ROZBIEZNOSCI.md` oraz pytanie prawne w instrukcji EDM § 5 są
   dopisane razem z tym planem. Punkt (d) DO1 (lustro zmienia listę w zapisanej wizycie bez zachowania poprzedniej
-  listy, śladem jest dziennik) dopisano z datą 2026-12-15 do instrukcji EDM § 2 (pkt 14) i przy R-14. Gdy właściciel
+  listy, śladem jest dziennik) dopisano z datą 2026-12-15 do instrukcji EDM § 2 (pkt 28) i przy R-14. Gdy właściciel
   podejmie decyzje DO2–DO4 i DO11, trzeba dopisać je z datą do instrukcji EDM § 2 (wymóg § 4 pkt 5) i zmienić statusy:
   R-11 i R-12 po DO2–DO4, R-13 po DO11 (etap 8a), R-15 po etapie 1. R-14 dotyczy zapisu wizyt w całej aplikacji i
   wymaga osobnej decyzji poza tym planem.
@@ -1126,7 +1126,7 @@ Jak dziennik ma się do zasad z § 2 instrukcji oraz do dwóch reguł spoza § 2
 Plan nie poprawia tych różnic „przy okazji” (instrukcja § 4 pkt 4). Etapy 1, 4–6, 7 (podpowiedź leku), 8a i 8b
 zmieniają jednak zapis, poprawianie albo usuwanie: DO2 i DO4 są zarazem decyzją o R-11, DO3 — o R-12, DO11 (etap 8a) —
 o R-13, a etap 1 z DO14 — o R-15. R-14 jest poza tym planem, z wyjątkiem zmian, które w liście otyłości w zapisie
-wizyty robi kopia (DO1 d, 2026-12-15; instrukcja EDM § 2 pkt 14). Każdy PR tych etapów ma w opisie sekcję
+wizyty robi kopia (DO1 d, 2026-12-15; instrukcja EDM § 2 pkt 28). Każdy PR tych etapów ma w opisie sekcję
 „Dokumentacja medyczna (EDM)” (instrukcja § 4 pkt 2).
 
 Po tym planie (M1, przy przyjęciu propozycji DO2–DO4): zdarzenia przebiegu oraz ich poprawki i unieważnienia powstają
@@ -1136,7 +1136,7 @@ Unieważnienie zdarzenia przebiegu ma przyczynę (pkt 2, R-12). Wizytę po zdarz
 moduł wizyty, tylko dla jawnie otwartej wizyty (pkt 12). Tą samą drogą nowa, jeszcze niezapisana wizyta zapisuje się w
 całości przed swoim pierwszym wpisem z oznaczeniem wizyty — także przed zwykłą Kontynuacją z pomiarem wizyty (DO4 f).
 Lustro zmienia listę w zapisanej wizycie bez zachowania poprzedniej listy; śladem zmiany jest dziennik (pkt 6, R-14) —
-potwierdzone 2026-12-15 (DO1 d; instrukcja EDM § 2 pkt 14).
+potwierdzone 2026-12-15 (DO1 d; instrukcja EDM § 2 pkt 28).
 
 ## Testy i ograniczenia
 
@@ -1245,7 +1245,7 @@ prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   natomiast DO2 i decyzję nr 2 (pomiar od pacjenta jako wizyta-porada), a M1 traci wtedy jedną z przewag nad M2 —
   właściciel może wrócić do tej decyzji. Gdyby odpowiedź przyszła po etapie 4, zmieni się okno „+ Kontynuacja” poza
   wizytą, a nie dane. **Przyjęta 2026-12-15 według propozycji:** M1 z potwierdzeniami (a), (b) i (d); w (c) etap 9 bez
-  terminu, osobną decyzją po 8b. Punkt (d) dopisano do instrukcji EDM § 2 (pkt 14) i przy R-14.
+  terminu, osobną decyzją po 8b. Punkt (d) dopisano do instrukcji EDM § 2 (pkt 28) i przy R-14.
 - **DO2** — wpis poza wizytą. Propozycja: otwartej wizyty wymagają zdarzenia przebiegu (Włączenie, Zakończenie, zmiana
   leku, pierwszy wpis cyklu) oraz ich poprawki i unieważnienia. Poza wizytą zostaje tylko Kontynuacja ze źródłem
   „Pacjent”, bez zmiany leku, razem z jej „Popraw”, „Usuń”, „Cofnij” i „Przywróć” — jako zapisany wyjątek od zasady z

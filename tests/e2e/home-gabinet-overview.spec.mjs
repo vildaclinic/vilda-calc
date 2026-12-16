@@ -624,7 +624,8 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     }
     const [a,b] = await frame.evaluate(async ids => Promise.all([ids.a,ids.b].map(async id => {
       const [visit] = await window.VildaVault.getPatientVisits(id);
-      return {id,snapshotId:visit.snapshotId,visitId:visit.visitId,revision:visit.rev};
+      return {id,snapshotId:visit.snapshotId,visitId:visit.visitId,revision:visit.rev,
+        contentDigest:await window.VildaVault.visitContentDigest(visit.payload)};
     })),ids);
     // Indeks, który zbudował wcześniejszy ranking Gabinetu (te same wywołania czytnika sejfu).
     await frame.evaluate(async ids => {
@@ -642,7 +643,7 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
     await expect(rows).toHaveText(['Fikcyjny Beata','Fikcyjny Antoni']);
     await expect.poll(storedSnapshots).toEqual([]);
     await frame.evaluate(v => window.VildaVault.moveVisitToTrash(v.id,v.visitId,
-      {snapshotId:v.snapshotId,revision:v.revision,isCurrent:() => true}),a);
+      {snapshotId:v.snapshotId,revision:v.revision,contentDigest:v.contentDigest,isCurrent:() => true}),a);
     // Karta, której jedyna wizyta jest w koszu, nie ma wizyty: znika mimo późniejszego zapisu.
     await expect(rows).toHaveText(['Fikcyjny Beata']);
     await frame.evaluate(async ids => {
@@ -916,7 +917,8 @@ test.describe('ostatnio przyjęci w Gabinecie', () => {
       const [before] = await vault.getPatientVisits(patientId);
       const payload = structuredClone(before.payload);
       payload.user.weight = 43;
-      await vault.updateSnapshotPayload(patientId, before.snapshotId, payload, {expectedVisit:{visitId:before.visitId,
+      await vault.updateSnapshotPayload(patientId, before.snapshotId, payload, {expectedVisit:{
+        patientId, snapshotId:before.snapshotId, visitId:before.visitId, contentDigest:await vault.visitContentDigest(before.payload),
         revision:before.rev, isCurrent:() => sessionStorage.getItem('vildaCurrentPatientId') === patientId}});
       const [after] = await vault.getPatientVisits(patientId);
       return {sameVisit:after.visitId === before.visitId, weight:after.payload.user.weight};

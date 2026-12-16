@@ -14,7 +14,7 @@ function eventDocument() {
 // Initializes the complete production workflow and exercises its real
 // non-bubbling sibling-document event registration. Only the Start record,
 // its load-sequence reader and encrypted account boundary are synthetic.
-function harness({ initialReader = true, initialSequence = 4, initialReaderThrows = false, potassium = false } = {}) {
+function harness({ initialReader = true, initialSequence = 4, initialReaderThrows = false, potassium = false, anonymous = false } = {}) {
   const ownDocument = eventDocument(), startDocument = eventDocument(), parentDocument = eventDocument();
   const patientId = 'fictional-new-persisted-patient';
   const account = 'fictional-same-account';
@@ -53,6 +53,10 @@ function harness({ initialReader = true, initialSequence = 4, initialReaderThrow
     VildaDataImportExport: { getApplyLoadedDataSequence: () => state.ownSequence },
     VildaClcrSessionRuntime: { collectCurrentSession: () => ownSession },
   };
+  if (anonymous) {
+    global.sessionStorage = {getItem: () => null};
+    global.parent.VildaShell = {getPatientContextToken: () => 'fikcyjna-sesja'};
+  }
   if (potassium) loadBrowserScript('clcr_potassium_dzm.js', global);
   loadBrowserScript('clcr_ui_workflow.js', global);
   global.ClcrUiWorkflow = {
@@ -137,6 +141,43 @@ describe('Klirens — dowód zapisu tej samej roboczej karty w Start', () => {
     h.saved();
     expect(h.global.ClcrVisitSave.resolveCurrentPatientId()).toBeNull();
   });
+
+  it.each(['same', 'missing', 'unverified', 'account', 'context', 'other-record', 'other-sample', 'other-sequence', 'two-loads'])(
+    'po powrocie do Startu żąda potwierdzenia pochodzenia próbki z anonimowego formularza (%s)', cause => {
+      const h = harness({anonymous:true, initialSequence:0});
+      const proof = {patientId:h.patientId, sourcePatientId:null, payload:structuredClone(h.source.lastLoadedData),
+        anonymousClcrRestore:{applySequence:0, context:'fikcyjna-sesja'}};
+      h.state.sequence = cause === 'two-loads' ? 2 : 1;
+      if (cause === 'other-record') proof.sourcePatientId = 'inny-pacjent';
+      if (cause === 'other-sample') proof.payload.clcr.inputs.U_Alb = '12';
+      if (cause === 'context') proof.anonymousClcrRestore.context = 'po-wyczyszczeniu';
+      if (cause === 'other-sequence') proof.anonymousClcrRestore.applySequence += 1;
+      if (cause === 'account') h.state.account = 'inne-konto';
+      h.source.VildaDataImportExport.getCommittedSaveWitness = () => cause === 'missing' ? null : proof;
+      h.saved({referenceVerified:cause !== 'unverified'});
+      expect(h.global.ClcrVisitSave.resolveCurrentPatientId()).toBe(cause === 'same' ? h.patientId : null);
+      expect(h.state.writes).toEqual([]);
+    });
+
+  it.each(['same', 'value', 'unit', 'missing', 'saved', 'committed', 'same-sequence'])(
+    'przy aktywnym ACR sprawdza też zachowany PCR i jego jednostkę (%s)', cause => {
+      const h = harness({anonymous:true, initialSequence:0});
+      const pcr = {U_Prot_spot:'300', U_Prot_spot_unit:'mg/L'};
+      h.ownSession.preservedInputs = {...pcr};
+      const saved = h.source.lastLoadedData.clcr.inputs;
+      if (cause !== 'missing') Object.assign(saved, pcr);
+      if (cause === 'value' || cause === 'same-sequence') saved.U_Prot_spot = '30';
+      if (cause === 'unit') saved.U_Prot_spot_unit = 'mg/dl';
+      const proof = {patientId:h.patientId, sourcePatientId:null, payload:structuredClone(h.source.lastLoadedData),
+        anonymousClcrRestore:{applySequence:0, context:'fikcyjna-sesja'}};
+      if (cause === 'saved') saved.U_Prot_spot = '30';
+      if (cause === 'committed') proof.payload.clcr.inputs.U_Prot_spot = '30';
+      h.state.sequence = cause === 'same-sequence' ? 0 : 1;
+      h.source.VildaDataImportExport.getCommittedSaveWitness = () => proof;
+      h.saved({referenceVerified:true});
+      expect(h.global.ClcrVisitSave.resolveCurrentPatientId()).toBe(cause === 'same' ? h.patientId : null);
+      expect(h.state.writes).toEqual([]);
+    });
 
   it('rejects a source that had no load-sequence reader when the calculation observed it', () => {
     const h = harness({ initialReader: false });

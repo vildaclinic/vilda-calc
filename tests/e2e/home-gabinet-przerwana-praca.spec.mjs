@@ -59,11 +59,38 @@ async function unsavedVisit(context, { height = '154' } = {}) {
 
 // The iPhone app is reopened: its page and sessionStorage end without pagehide,
 // while localStorage and IndexedDB stay.
-async function reopen(context, opened) {
+async function blankPageAfterClose(context, opened) {
   const page = await context.newPage();
   await opened.close({ runBeforeUnload: false });
+  return page;
+}
+
+async function launch(page) {
   await fixturePreferences(page);
   await page.goto('/app.html#/start', { waitUntil: 'load' });
+}
+
+async function reopenWithSealedCopy(context, opened) {
+  const first = await envelopes(opened);
+  expect(first).toHaveLength(1);
+  // A poll can seal an intermediate form. The owner's pending storage timer can
+  // still update it while newPage() runs. Read the final bytes after close,
+  // before the next app launch or the other account's sign-in can change them.
+  const origin = new URL(opened.url()).origin;
+  const page = await blankPageAfterClose(context, opened);
+  const { origins } = await context.storageState();
+  const sealed = origins.find(entry => entry.origin === origin)?.localStorage
+    .filter(({ name }) => name.startsWith(ENVELOPE)).map(({ name, value }) => [name, value]);
+  expect(sealed).toHaveLength(1);
+  expect(sealed[0][0]).toBe(first[0][0]);
+  await launch(page);
+  expect(await envelopes(page)).toEqual(sealed);
+  return { page, sealed };
+}
+
+async function reopen(context, opened) {
+  const page = await blankPageAfterClose(context, opened);
+  await launch(page);
   return page;
 }
 
@@ -224,9 +251,7 @@ test('phone: another account signing in sees nothing, and the copy waits for its
   await other.close({ runBeforeUnload: false });
 
   const { opened, ids } = await unsavedVisit(context);
-  const sealed = await envelopes(opened);
-  expect(sealed).toHaveLength(1);
-  const page = await reopen(context, opened);
+  const { page, sealed } = await reopenWithSealedCopy(context, opened);
   await signedInWithoutQuestion(page, /Drugie fikcyjne konto/);
   expect(await localCopies(page, ids.a)).toEqual([]);
   expect(await envelopes(page)).toEqual(sealed);
@@ -256,8 +281,7 @@ test('phone: an idle lock while the question is open closes it; the next sign-in
   await context.addInitScript(homeScreenApp);
   await offline(context);
   const { opened } = await unsavedVisit(context);
-  const sealed = await envelopes(opened);
-  const page = await reopen(context, opened);
+  const { page, sealed } = await reopenWithSealedCopy(context, opened);
   await signIn(page);
   await expect(page.getByRole('alertdialog', { name: QUESTION })).toBeVisible({ timeout: 30_000 });
   // In the shell an idle lock reloads the app on its own address, at Start with the sign-in screen (P-BLOKADA-POWLOKI).

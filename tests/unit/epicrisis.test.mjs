@@ -581,9 +581,10 @@ describe('epikryza etap 2 — zasilenie danymi analizy trajektorii', () => {
 
   it('prefill Tannera z rekordu pacjenta (Vault) ze strażnikiem świeżości 12 mies., za formularzem głównym', () => {
     const uiSource = fs.readFileSync(path.join(repositoryRoot, 'vilda_epicrisis_ui.js'), 'utf8');
-    expect(uiSource).toContain('he2=!isNaN(t2)&&t2>=1&&t2<=5?{stage:t2,atAgeMonths:');
+    expect(uiSource).toContain('if (stage >= 1 && stage <= 5) request.tanner = { stage,');
     expect(uiSource).toContain('a9-he2.atAgeMonths<=12');
-    expect(uiSource).toContain('he=null,he2=null');
+    expect(uiSource).toContain('atAgeMonths: Number.isFinite(user.ageMonths) ? user.ageMonths : null');
+    expect(uiSource).toContain('function forgetPatient() { prefill = null; ae(); }');
   });
 });
 

@@ -2,23 +2,22 @@
 // oczekiwaniu między dwoma krokami zapisu.
 //
 // Pilnuje savePatient w punktach krótkich oczekiwań: po odczycie listy kart, po odszyfrowaniu nagłówka z listy, po
-// odczycie rekordu karty pod blokadą karty, po odszyfrowaniu głowy karty, po szyfrowaniu nagłówka, po zapisie wersji,
-// po odczycie rekordu przed jego zapisem, po zapisie rekordu i po zdjęciu nagrobka. Hak magazynu albo crypto.subtle
+// odczycie rekordu karty pod blokadą karty, po odszyfrowaniu głowy karty, po szyfrowaniu nagłówka, po przygotowaniu wersji,
+// po odczycie rekordu przed jego zapisem i po zapisie rekordu. Hak magazynu albo crypto.subtle
 // (uprząż ./sesja-zapisu-uprzaz.mjs) przełącza sesję na konto B (blokada sejfu i zalogowanie B) zaraz po wskazanej
 // operacji; operacja oddaje wynik dopiero po przełączeniu. Miejsce w kodzie hak rozpoznaje po nazwach funkcji sejfu
 // w stosie wywołań (Bpz_zapis, Bpz_sekcja) i po kolejności operacji, nie po numerach wierszy.
 // Oczekiwane po przełączeniu: odrzucenie z kodem SESSION_CHANGED („Zapis przerwany”), żadnego wywołania magazynu (także
 // odczytu i bez konta), żadnego szyfrowania (poza treścią szyfrowaną zaraz po nagłówku w P8), żadnego powiadomienia,
 // żadnego pytania okna, żadnego żądania blokady, żadnego zapisu localStorage/sessionStorage; konto B bez kart i wersji;
-// żadna blokada nie zostaje zajęta. W koncie A zostaje to, co zapis utrwalił przed przełączeniem (ograniczenie opisane
-// w P-SESJA-ZAPISU: wersja bez podniesionego licznika w rekordzie po P10/P11, kompletny zapis bez powiadomienia po P13;
-// po P12 bez zdjęcia nagrobka).
+// żadna blokada nie zostaje zajęta. Po P10/P11 nie utrwalono jeszcze żadnych zmian. Po P12 wersja i nagłówek
+// są już zapisane razem, bez powiadomienia w nowej sesji.
 //
 // Strażnik źródła pilnuje układu sprawdzeń sesji w vilda_vault.js: czytelne opakowanie Bpz_zapis bierze sesję operacji
 // złożonej (4. parametr) albo zapamiętuje sesję (Bses_opcje) przed wywołaniem rdzenia Bpz_zapisWSesji i zamienia błąd
 // po zmianie sesji na Bpz_przerwany(); w rdzeniu
 // `Bpz_pilnuj(Bpz_s);` stoi tuż przed i tuż po każdym `await I().put…`, zaraz po `await Bz1(…)` z catch, jako pierwsza
-// instrukcja Bpz_sekcja i tuż przed Bcommit_remember → Bzu_zapamietaj (bez await do Vn); wstawek jest dokładnie 11.
+// instrukcja Bpz_sekcja i tuż przed Bcommit_remember → Bzu_zapamietaj (bez await do Vn). Sprawdzamy 12 wywołań.
 //
 // Prawdziwe vilda_crypto.js, vilda_retention.js i vilda_vault.js na wspólnej uprzęży: konto A zalogowane i konto B
 // zablokowane na jednym magazynie w pamięci z rejestrem wywołań, atrapa Web Locks i crypto.subtle z rejestrem.
@@ -36,13 +35,13 @@
 //   P10  po putSnapshotForUser.
 //   P11  po 3. getPatientForUser (rekord przed zapisem licznika wersji).
 //   P12  po putPatientForUser.
-//   P13  po removeTombstoneForUser — zapis w A kompletny, wynik SESSION_CHANGED, bez powiadomienia o zapisie.
+//   P13  usunięcie karty tuż przed lub tuż po zatwierdzeniu zapisu zachowuje nowszy nagrobek.
 //   K    kontrole: te same haki bez przełączenia — zapis dochodzi do tego samego punktu i kończy się jak dotąd w A.
 //   S1   strażnik: opakowanie Bpz_zapis (sesja operacji albo sesja przed rdzeniem, rdzeń wołany tylko przez opakowanie,
 //        zamiana błędu).
-//   S2   strażnik: wstawki Bpz_pilnuj(Bpz_s) w rdzeniu (put, Bz1 + catch, Bpz_sekcja, Bcommit_remember → Bzu_zapamietaj, liczba 11).
+//   S2   strażnik: wstawki Bpz_pilnuj(Bpz_s) w rdzeniu (put, Bz1 + catch, Bpz_sekcja, Bcommit_remember → Bzu_zapamietaj, liczba 12).
 //
-// Czerwone na audycie sprzed zmiany (sprawdzone na 2af9de53 i c209fa6b): P0, P1, P4, P7, P8, P10, P11, P12, P13 oraz S1 i S2.
+// Czerwone na audycie sprzed zmiany (sprawdzone na 2af9de53 i c209fa6b): P0, P1, P4, P7, P8, P10, P11, P12 oraz S1 i S2.
 // Zielone na audycie sprzed zmiany: K (każdy punkt).
 import { afterEach, describe, expect, it } from 'vitest';
 import { restoreRapidVisitBaseline } from '../../tools/rapid-visit-vault-delta.mjs';
@@ -93,10 +92,9 @@ const GLOWA = [...REKORD, 'getPatientForUser(A)', 'listSnapshotsForUser(A)'];
 const WERSJA = [...GLOWA, 'putSnapshotForUser(A)'];
 const ODCZYT_H = [...WERSJA, 'getPatientForUser(A)'];
 const REKORD_ZAPISANY = [...ODCZYT_H, 'putPatientForUser(A)'];
-const NAGROBEK = [...REKORD_ZAPISANY, 'removeTombstoneForUser(A)'];
 
 // Punkty: rodzaj haka (magazyn | krypto), dopasowanie, kroki przed przełączeniem, co zostaje w A, wynik kontroli.
-//   wA: 'bez-zmian' — nic nie zapisane; 'wersja' — wersja zapisana, rekord bez zmian; 'pelny' — wersja i rekord.
+//   wA: 'bez-zmian' — nic nie zapisane; 'pelny' — wersja i rekord.
 //   szyfrTrwa: szyfrowanie treści, które rusza po szyfrowaniu nagłówka (P8), nie jest liczone jako krok po zmianie.
 const PUNKTY = [
   { id: 'P0', opis: 'po 1. odczycie listy kart (listPatientsForUser) przy imiennikach', scen: 'imiennicy', rodzaj: 'magazyn',
@@ -111,14 +109,12 @@ const PUNKTY = [
     dop: { metoda: 'decrypt', wStosie: /Bpz_sekcja/, ktory: 3 }, kroki: GLOWA, wA: 'bez-zmian', kontrola: { isNew: false, wersje: 3, pytania: ['konflikt(A)'] } },
   { id: 'P8', opis: 'po 1. szyfrowaniu w Bpz_sekcja (nagłówek nowej wersji)', scen: 'istniejaca', rodzaj: 'krypto',
     dop: { metoda: 'encrypt', wStosie: /Bpz_sekcja/ }, kroki: GLOWA, wA: 'bez-zmian', szyfrTrwa: true, kontrola: { isNew: false, wersje: 2 } },
-  { id: 'P10', opis: 'po zapisie wersji (putSnapshotForUser)', scen: 'istniejaca', rodzaj: 'magazyn',
-    dop: { metoda: 'putSnapshotForUser', konto: 'A' }, kroki: WERSJA, wA: 'wersja', kontrola: { isNew: false, wersje: 2 } },
+  { id: 'P10', opis: 'po przygotowaniu wersji (putSnapshotForUser)', scen: 'istniejaca', rodzaj: 'magazyn',
+    dop: { metoda: 'putSnapshotForUser', konto: 'A' }, kroki: WERSJA, wA: 'bez-zmian', kontrola: { isNew: false, wersje: 2 } },
   { id: 'P11', opis: 'po 3. odczycie rekordu karty (getPatientForUser przed zapisem licznika wersji)', scen: 'istniejaca', rodzaj: 'magazyn',
-    dop: { metoda: 'getPatientForUser', konto: 'A', ktory: 3 }, kroki: ODCZYT_H, wA: 'wersja', kontrola: { isNew: false, wersje: 2 } },
+    dop: { metoda: 'getPatientForUser', konto: 'A', ktory: 3 }, kroki: ODCZYT_H, wA: 'bez-zmian', kontrola: { isNew: false, wersje: 2 } },
   { id: 'P12', opis: 'po zapisie rekordu karty (putPatientForUser)', scen: 'istniejaca', rodzaj: 'magazyn',
     dop: { metoda: 'putPatientForUser', konto: 'A' }, kroki: REKORD_ZAPISANY, wA: 'pelny', kontrola: { isNew: false, wersje: 2 } },
-  { id: 'P13', opis: 'po zdjęciu nagrobka (removeTombstoneForUser)', scen: 'istniejaca', rodzaj: 'magazyn',
-    dop: { metoda: 'removeTombstoneForUser', konto: 'A' }, kroki: NAGROBEK, wA: 'pelny', kontrola: { isNew: false, wersje: 2 } },
 ];
 
 const kroki = (d, od, doZnacznika) => d.wywPelne.slice(od.wyw, doZnacznika).map((x) => `${x.metoda}(${x.userId === d.A.userId ? 'A' : x.userId === d.B.userId ? 'B' : String(x.userId)})`);
@@ -173,14 +169,34 @@ describe('P-SESJA-ZAPISU: punkty krótkich oczekiwań — zapis kończy się w s
       expect(poA, 'konto A bez zmian — przełączenie przed pierwszym zapisem').toEqual(przedA);
     } else {
       expect(poA.karta, 'w koncie A zostaje wersja zapisana przed przełączeniem').toEqual({ jest: true, wersje: przedA.karta.wersje + 1 });
-      expect(poA.licznik, p.wA === 'pelny' ? 'rekord karty A zapisany przed przełączeniem' : 'rekord karty A bez zmian — zapis rekordu po przełączeniu nie rusza')
-        .toBe(przedA.licznik + (p.wA === 'pelny' ? 1 : 0));
+      expect(poA.licznik, 'rekord karty A zapisany przed przełączeniem').toBe(przedA.licznik + 1);
       expect(poA.caly.karty, 'konto A bez nowej karty').toBe(przedA.caly.karty);
     }
   });
 });
 
 describe('P-SESJA-ZAPISU: kontrole punktów — bez przełączenia zapis dochodzi do tego samego miejsca i kończy się w A', () => {
+  it.each(['przed', 'po'])('P13: zapis zachowuje nowszy nagrobek (hak %s putPatientForUser)', async moment => {
+    const d = await urzadzenie();
+    const s = await SCENARIUSZE.istniejaca(d);
+    const nagrobek = { patientId: s.pid, deletedAtISO: new Date(Date.now() + 60_000).toISOString() };
+    const hak = d.magazyn[moment]({ metoda: 'putPatientForUser', konto: 'A' },
+      () => d.baza.putTombstoneForUser(d.A.userId, nagrobek));
+    const z0 = d.znacznik();
+    if (moment === 'przed') {
+      await expect(s.zapisz()).rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
+    } else {
+      await expect(s.zapisz()).resolves.toMatchObject({ patientId: s.pid, snapshotCount: 2 });
+    }
+    expect(hak.zrobione).toBe(true);
+    expect(await d.baza.listTombstonesForUser(d.A.userId)).toEqual([nagrobek]);
+    expect(kroki(d, z0)).not.toContain('removeTombstoneForUser(A)');
+    const liczbaWersji = moment === 'przed' ? 1 : 2;
+    expect(await stanA(d, s.pid)).toMatchObject({ karta: { wersje: liczbaWersji }, licznik: liczbaWersji });
+    expect(d.zdarzenia.slice(z0.zdarzenia).filter(e => e.typ === 'patientSaved')).toHaveLength(moment === 'przed' ? 0 : 1);
+    expect(await d.trwaly('B')).toMatchObject({ karty: 0, wersje: 0, nagrobki: 0 });
+  });
+
   it.each(PUNKTY.map((p) => [p.id, p.opis, p]))('K-%s: hak %s bez przełączenia — zapis jak dotąd, jedno powiadomienie w A', async (_id, _opis, p) => {
     const d = await urzadzenie();
     const s = await SCENARIUSZE[p.scen](d);
@@ -308,7 +324,8 @@ describe('P-SESJA-ZAPISU: strażnik źródła sejfu (vilda_vault.js)', () => {
 
   it('S3: zwykły zapis, Szybka ścieżka i import starego formatu sprawdzają sesję przed i po zapisie', () => {
     const rdzen = wytnijFunkcje(src, 'Bpz_zapisWSesji');
-    const znacznik = PILNUJ + 'const commitLegacy=n[legacyPatientImportCommit];';
+    const znacznik = PILNUJ + 'const commitLegacy=n[legacyPatientImportCommit];\nconst stage=n.rapidVisit||commitLegacy?null:VisitStage(w,Bcommit_scope,n.firstVisit);';
+    expect(rdzen).toContain(PILNUJ + '\nVisitPair(stage,u,openedHeader,null,originals);');
     const zapisWersji = 'if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));';
     const start = rdzen.indexOf(znacznik);
     expect(start).toBeGreaterThan(-1);

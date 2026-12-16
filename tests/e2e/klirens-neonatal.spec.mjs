@@ -1,3 +1,4 @@
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -428,7 +429,7 @@ test('neonatal: jeden zapis i spójna treść PDF/DOCX/AI bez BSA, kategorii G a
   await expectNeonatal(page);
   await expect(page.locator('[data-neonatal-early-note="true"]')).toHaveText(earlyText);
   const before = await sourceInputs(page);
-  const saved = await page.evaluate(async () => {
+  const saved = await withKlirensPatient(page, 'synthetic-neonatal-only', () => page.evaluate(async () => {
     const api = window.ClcrVisitSave;
     const points = api.collectActiveDatapoints(document, { formulaId: 'neonatal_egfr' });
     const previous = { id: 'synthetic-history-neonatal', body: 'Historyczny wynik bez przeliczania.', labResult: { valueNum: 26 } };
@@ -436,22 +437,19 @@ test('neonatal: jeden zapis i spójna treść PDF/DOCX/AI bez BSA, kategorii G a
     const notes = [previous];
     const original = window.VildaVault;
     // Adapter wyłącznie w pamięci; bez tworzenia, otwierania lub odczytu sejfu.
-    const originalPatientId = api.resolveCurrentPatientId();
-    // The clinical writer now requires an existing selected fictional card.
     window.VildaVault = {
       isUnlocked: () => true,
       getPatient: async patientId => patientId === 'synthetic-neonatal-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu Klirensu' } } : null,
       savePatientNote: async note => { notes.push(JSON.parse(JSON.stringify(note))); },
     };
-    api._setPatientId('synthetic-neonatal-only');
     try {
       const outcome = await api.saveActiveResultToCard({
         patientId: 'synthetic-neonatal-only', clinicalDateISO: '2026-10-22',
         root: document, formulaId: 'neonatal_egfr',
       });
       return { outcome, points, notes, historyUnchanged: JSON.stringify(previous) === previousJson };
-    } finally { window.VildaVault = original; api._setPatientId(originalPatientId); }
-  });
+    } finally { window.VildaVault = original; }
+  }));
   expect(saved.outcome).toMatchObject({ ok: true, saved: 1, total: 1 });
   expect(saved.points).toHaveLength(1);
   expect(saved.points[0]).toMatchObject({ sourceFormulaId: formulaId, valueNum: 31, unit: 'mL/min/1,73 m²', outOfRange: false, assumptions });

@@ -633,24 +633,36 @@
 
   // Start, DocPro and Klirens can restore a visit without loading its chart again.
   // Only that restored visit can supply its explicit measurement date.
-  function pomiarOdtworzonejSesji() {
+  function pomiarOdtworzonejSesji(wczytany) {
     var formularzWizyty = !!pole('dobInput');
-    if (!formularzWizyty && !pole('clcrForm')) return null;
+    var przyjetaSesja = w.__VILDA_HOME_GABINET_PREVIEW__ === true && w.frameElement?.matches?.('iframe.app-pane') &&
+      typeof w.VildaDataImportExport?.getRestoredVisitReference === 'function';
+    if ((!formularzWizyty && !pole('clcrForm')) || (wczytany && !przyjetaSesja)) return wczytany;
     try {
       var id = w.sessionStorage.getItem('vildaCurrentPatientId');
+      if (!id && !wczytany?.visit?.patientId) return wczytany;
       var panel = w.VildaPanelPacjent, vault = w.VildaVault;
       if (!id || !vault?.isUnlocked() || !vault.getCurrentUser()?.userId ||
           panel?.wlasciciel() !== id || panel.nieaktualny()) return null;
       var visit = w.VildaVisitContext?.capture(null, {patientId: id, readOnly: true});
       if (!visit?.visitId || visit.patientId !== id) return null;
-      var zapis = formularzWizyty
+      // The accepted form can contain a correction that is newer than
+      // lastLoadedData. Bind it to this document's restore, also in Klirens.
+      // The standalone calculator retains its own legacy restoration path.
+      var zapis = formularzWizyty || przyjetaSesja
         ? w.VildaDataImportExport?.getRestoredVisitReference?.(id)
         : w.VildaPersistence?.readMainSession();
-      if (zapis?.visit?.visitId !== visit.visitId || zapis.visit.patientId !== id ||
-          !/^\d{4}-\d{2}-\d{2}$/.test(zapis.user?.measuredAtISO || '')) return null;
+      if (!zapis && wczytany?.visit?.patientId === id && wczytany.visit.visitId === visit.visitId) return wczytany;
+      if (zapis?.visit?.visitId !== visit.visitId || zapis.visit.patientId !== id || !zapis.user) return null;
+      // Preserve an unknown measurement day in a restored chart. Never fill it
+      // with the timestamp of a different version of this consultation.
+      if (!przyjetaSesja && !/^\d{4}-\d{2}-\d{2}$/.test(zapis.user.measuredAtISO || '')) return null;
       // The save timestamp cannot date a measurement. The caller checks the
       // actual calendar day and the current height and weight before reuse.
-      return {user: zapis.user};
+      // A confirmed card correction can postdate this exact restoration.
+      // Keep only its measurement day, never a visit day or save timestamp.
+      var corrected = przyjetaSesja && w.VildaBaselinePacjenta?.measurementAfterRestore?.(wczytany, zapis);
+      return {user: corrected || zapis.user};
     } catch (_) { return null; }
   }
 
@@ -676,7 +688,7 @@
       if (!ageFromDobISO(readISO(), dzis)) return null;
       return doISO(dzis.getFullYear(), dzis.getMonth() + 1, dzis.getDate());
     }
-    var rekord = trybPomiaru() ? rekordWczytany() || pomiarOdtworzonejSesji() : null;
+    var rekord = trybPomiaru() ? pomiarOdtworzonejSesji(rekordWczytany()) : null;
     if (rekord && pomiarNiezmieniony(rekord)) {
       var zrodlo = zrodloDobyPomiaru(rekord);
       if (!zrodlo || zrodlo.doba.getTime() > dzis.getTime()) return null;

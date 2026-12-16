@@ -631,3 +631,24 @@ html.vilda-embedded.vilda-form-host-desktop #vhomeGabinetRegistration {
 @media (forced-colors: active) {
   #vhomeGabinetRegistration .gb-registration-options button[aria-pressed="true"] { border-color: Highlight !important; }
 }
+
+#vhomeGabinetHeader [data-visit-conflict] {
+  background: #fff8ec !important; color: #774800 !important; border: var(--border-hairline) solid #e9d3ab !important;
+  font-size: .875rem; font-weight: 650; min-width: 0; min-height: 36px; white-space: normal; padding: 5px 9px;
+}
+:is(#vhomeVisitDetail,#vhomeChooseCorrection,#vhomeResolveCorrection) .vht-copies {
+  display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,15rem),1fr));
+  gap: var(--space-12px); margin-block: var(--space-12px); align-items: start;
+}
+:is(#vhomeVisitDetail,#vhomeChooseCorrection,#vhomeResolveCorrection) .vht-copy {
+  display: grid; gap: var(--space-8px); min-width: 0; padding: var(--space-12px);
+  border: var(--border-hairline) solid var(--line); border-radius: var(--radius-10);
+  overflow-wrap: anywhere; background: var(--card); color: var(--text); text-align: start;
+}
+.vht-copies .vht-copy :is(p,h4,dl,dd) { margin: 0; text-align: start; font-variant-numeric: tabular-nums; }
+.vht-copies .vht-copy :is(.vht-time,dt) { color: var(--text-muted); font-size: .875rem; }
+.vht-copies .vht-copy dt { margin-top: var(--space-8px); }
+.vht-copies .vht-copy summary, #vhomeVisitDetail details.vd-notice > summary { cursor: pointer; }
+#vhomeChooseCorrection .vht-copy button { min-height: 44px; margin: 0; white-space: normal; }
+#vhomeResolveCorrection .vhome-dialog-apply { white-space: normal; }
+:is(#vhomeChooseCorrection,#vhomeResolveCorrection) .vhome-dialog-body { overflow-wrap: anywhere; }

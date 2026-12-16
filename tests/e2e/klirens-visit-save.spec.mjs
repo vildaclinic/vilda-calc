@@ -40,6 +40,7 @@ async function setupVaultPatient(page) {
     await V.unlockUser(user.userId, 'Haslo-Testowe-123');
     const saved = await V.savePatient({ name: 'Pacjent Testowy' });
     const patientId = saved.patientId || saved.id || (saved.patient && saved.patient.patientId);
+    sessionStorage.setItem('vildaCurrentPatientId', patientId);
     document.dispatchEvent(
       new CustomEvent('vilda:patient-loaded', { detail: { patientId } }),
     );

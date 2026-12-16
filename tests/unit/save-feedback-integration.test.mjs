@@ -183,7 +183,10 @@ describe('main save feeds the approved overlay without changing its public retur
     let active = true;
     const save = vi.fn().mockResolvedValue(true);
     env.win.VildaHomeEncounter = { canSave: patientId => active && patientId === id,
+      captureReceipt: () => () => active,
+      sourceVersion: () => ({patientId:id,snapshotId:'initial',rev:0,updatedAtISO:'2026-10-24T11:00:00.000Z',contentDigest:'a'.repeat(64)}),
       state: () => ({visitId}), save, revisionTarget: () => null, optionalField: () => false };
+    env.win.VildaVault.visitContentDigest = async () => 'a'.repeat(64);
     expect(api.getHomeVisitSaveAction()).toMatchObject({label: 'Zapisz zmiany', patientId: id, visitId, reason: null});
     expect(await env.save()).toBe(true);
     expect(save).toHaveBeenCalledExactlyOnceWith(id);
@@ -203,13 +206,16 @@ describe('main save feeds the approved overlay without changing its public retur
 
   it('the native receipt for an open visit accepts optional anthropometry and retains identity validation', async () => {
     const env = environment(), id = 'fictional-first', visit = {patientId: id, visitId: 'fictional-visit'};
+    const source = {patientId:id,snapshotId:'initial',rev:0,profileRevisionId:'prf-test',updatedAtISO:'2026-10-24T11:00:00.000Z',contentDigest:'b'.repeat(64)};
     env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
     env.win.VildaHomeGabinet = {isAvailable: () => true};
     env.win.VildaHomeEncounter = {
       canSave: patientId => patientId === id, state: () => ({visitId: visit.visitId, busy: true}),
+      captureReceipt: (pid, vid) => () => pid === id && vid === visit.visitId, sourceVersion: () => source,
       revisionTarget: () => null, optionalField: (_payload, field) => field === 'weight' || field === 'height',
     };
     env.win.VildaVault.normalizePatientName = name => name.trim().toLowerCase();
+    env.win.VildaVault.visitContentDigest = async () => source.contentDigest;
     const receipt = () => env.win.VildaDataImportExport.saveUserDataWithReceipt({ collectUserData: () => env.payload });
     env.setPayload({ name: '', user: { age: 9 }, visit });
     expect((await receipt()).saved).toBe(false);
@@ -223,6 +229,28 @@ describe('main save feeds the approved overlay without changing its public retur
     env.setPayload({ name: 'Fikcyjny Integracyjny', user: { age: 9 }, visit });
     expect(await receipt()).toMatchObject({saved: true, patientId: id});
     expect(env.saveOperation).toHaveBeenCalledTimes(1);
+    expect(env.saveOperation.mock.calls[0][1]).toMatchObject({
+      firstVisit: {...visit,isCurrent:expect.any(Function)}, zrodloWizyty: {contentDigest:source.contentDigest,profileRevisionId:source.profileRevisionId},
+    });
+  });
+
+  it.each(['encounter','vault'])('reports an incomplete update before writing with an older %s', async missing => {
+    const env = environment(), id = 'fictional-first', visit = {patientId:id,visitId:'fictional-visit'};
+    env.win.__VILDA_HOME_GABINET_PREVIEW__ = true;
+    env.win.VildaHomeGabinet = {isAvailable: () => true};
+    env.win.VildaHomeEncounter = {
+      canSave: pid => pid === id, state: () => ({visitId:visit.visitId}),
+      revisionTarget: () => null, optionalField: () => false,
+    };
+    if (missing === 'vault') env.win.VildaHomeEncounter.captureReceipt = () => () => true;
+    if (missing === 'encounter') env.win.VildaVault.visitContentDigest = async () => 'b'.repeat(64);
+    env.win.VildaVault.normalizePatientName = name => name.trim().toLowerCase();
+    const submitted = {...payload(),visit};
+    const result = await env.win.VildaDataImportExport.saveUserDataWithReceipt({collectUserData:() => submitted});
+    expect(result.saved).toBe(false);
+    expect(env.saveOperation).not.toHaveBeenCalled();
+    expect(env.messages.at(-1)).toMatchObject({ton:'uwaga', tekst:expect.stringContaining('różne wersje')});
+    expect(submitted).toMatchObject({visit});
   });
 
   it.each(['/index.html', '/docpro.html'])('%s confirms success only after the real save Promise settles', async route => {

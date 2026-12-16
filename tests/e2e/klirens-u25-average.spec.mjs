@@ -1,3 +1,4 @@
+import { withKlirensPatient } from '../support/klirens-synthetic-patient.mjs';
 import { expect, test } from '@playwright/test';
 import { czekajNaUstabilizowanyUklad, kliknij } from '../support/uklad-czekanie.mjs';
 
@@ -376,7 +377,7 @@ test('średnia U25 zapisuje tylko średnią, a treść PDF/DOCX/AI zawiera te sa
   await fillAverage(page);
   await expectAverage(page, '81', 81.0831084231038);
   const before = await sourceInputs(page);
-  const saved = await page.evaluate(async () => {
+  const saved = await withKlirensPatient(page, 'synthetic-average-only', () => page.evaluate(async () => {
     const api = window.ClcrVisitSave;
     const points = api.collectActiveDatapoints(document, { formulaId: 'ckid_u25_cr_cys' });
     const previous = {
@@ -389,8 +390,6 @@ test('średnia U25 zapisuje tylko średnią, a treść PDF/DOCX/AI zawiera te sa
     const notes = [previous];
     const original = window.VildaVault;
     // Adapter tylko w pamięci, bez tworzenia, otwierania lub odczytu sejfu.
-    const originalPatientId = api.resolveCurrentPatientId();
-    // The clinical writer now requires an existing selected fictional card.
     window.VildaVault = {
       isUnlocked: () => true,
       getPatient: async patientId => patientId === 'synthetic-average-only' ? { patientId, header: { name: 'Fikcyjny pacjent testu Klirensu' } } : null,
@@ -400,7 +399,6 @@ test('średnia U25 zapisuje tylko średnią, a treść PDF/DOCX/AI zawiera te sa
         return copy;
       },
     };
-    api._setPatientId('synthetic-average-only');
     try {
       const outcome = await api.saveActiveResultToCard({
         patientId: 'synthetic-average-only', clinicalDateISO: '2026-10-22',
@@ -408,9 +406,9 @@ test('średnia U25 zapisuje tylko średnią, a treść PDF/DOCX/AI zawiera te sa
       });
       return { outcome, points, notes, historyUnchanged: JSON.stringify(previous) === previousJson };
     } finally {
-      window.VildaVault = original; api._setPatientId(originalPatientId);
+      window.VildaVault = original;
     }
-  });
+  }));
   expect(saved.outcome).toMatchObject({ ok: true, saved: 1, total: 1 });
   expect(saved.points).toHaveLength(1);
   expect(saved.points[0]).toMatchObject({ sourceFormulaId: formulaId, valueNum: 81, outOfRange: true, assumptions });

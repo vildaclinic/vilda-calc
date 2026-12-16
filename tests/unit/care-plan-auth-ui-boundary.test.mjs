@@ -84,7 +84,8 @@ function nativeNoteButton(name) {
   const callback = node.init.arguments[1].properties.find(item => item.key.name === 'onclick').value;
   return source.slice(...callback.range);
 }
-function documentationEditor({ host = 'home', note = null, optIn = true, decision = 'visit' } = {}) {
+function documentationEditor({ host = 'home', note = null, optIn = true, decision = 'visit',
+  calendarHandoff = false, calendarGuard = null } = {}) {
   const state = { current: true, callerCurrent: true };
   const origin = Object.freeze({ version: 1, visitId: 'fictional-original-visit', clinicalDateISO: '2026-11-23' });
   const binding = { visitContext: origin, isCurrent: vi.fn(() => state.current), ensureRecorded: vi.fn(async () => true) };
@@ -104,9 +105,9 @@ function documentationEditor({ host = 'home', note = null, optIn = true, decisio
   const controls = { E: control('Fikcyjna obserwacja'), B: control('Fikcyjna treść.'), x: control('observation'),
     at: control(''), It: control(''), Pt: control(''), ce: control(note?.clinicalDateISO || '2025-12-19'),
     Dt: { checked: false }, Xt: { checked: true }, F: control('none'), Ie: { style: {}, textContent: '' }, la: {}, Ce: {} };
-  const t = { patientId, note, ...(!note ? { suggestLinkedAge: 78 } : {}),
+  const t = { patientId, note, calendarHandoff, ...(!note ? { suggestLinkedAge: 78 } : {}),
     onSaved: saved, onCancel: cancelled, isCurrent: () => state.callerCurrent };
-  const deps = { i, a, d, t, ...controls, Y: () => null, p: null, Qzap: () => true,
+  const deps = { i, a, d, t, calendarGuard, ...controls, Y: () => null, p: null, Qzap: () => true,
     Qkonflikt: vi.fn(), Gd0: error => error.message, Ot: vi.fn() };
   const body = declarations.get('CareOpenLegacyNoteEditor').body.body;
   const variable = name => body.find(node => node.type === 'VariableDeclaration' && node.declarations.some(item => item.id.name === name));
@@ -114,15 +115,52 @@ function documentationEditor({ host = 'home', note = null, optIn = true, decisio
   const ageStart = variable('Et').range[0], ageEnd = variable('Bt').range[0];
   const code = 'const {' + Object.keys(deps).join(',') + '}=deps;\n'
     + functionSource('homePatientRoute') + '\n' + source.slice(...variable('n').range) + '\n' + initialization + '\n'
+    // The editor binds its draft before determining whether the quick form supplied the fields.
+    + 'calendarDraft = calendarGuard;\n' + source.slice(...variable('calendarHandoff').range) + '\n'
     + source.slice(ageStart, ageEnd) + '\n'
     + ['Qbase', 'QbaseU', 'QbaseN'].map(name => source.slice(...variable(name).range)).join('\n')
     + '\nreturn {capture:EncounterCaptureDocumentation,current:EncounterEditorCurrent,binding:EncounterBinding,origin:EncounterOrigin,age:Et,'
-    + 'submit:(' + nativeNoteButton('la') + '),cancel:(' + nativeNoteButton('Ce') + ')};';
+    + 'attachDraft: guard => { calendarDraft = guard; }, submit:(' + nativeNoteButton('la') + '),cancel:(' + nativeNoteButton('Ce') + ')};';
   const api = new Function('deps', code)(deps);
   return { api, state, origin, binding, capture, i, a, d, t, controls, alert, saved, cancelled, deps };
 }
 
 describe('native note editor captures one documentation visit', () => {
+  it.each([null, { id: 'fikcyjna-notatka', patientId }])('checks calendar ownership immediately before writing %o', async note => {
+    const f = documentationEditor({ note, decision: 'general' });
+    const guard = { canSave: vi.fn().mockReturnValueOnce(false).mockReturnValueOnce(true) };
+    f.api.attachDraft(guard);
+    await f.api.submit();
+    expect(guard.canSave).toHaveBeenCalledWith(patientId, f.a);
+    expect(f.a.savePatientNote).not.toHaveBeenCalled();
+    expect(f.a.savePatientNoteOnce).not.toHaveBeenCalled();
+    expect(f.d.isConnected).toBe(true);
+    expect(f.controls.Ie.textContent).toMatch(/Nie potwierdzono pacjenta/);
+    await f.api.submit();
+    expect(f.a.savePatientNote).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ patientId }));
+    expect(f.saved).toHaveBeenCalledOnce();
+  });
+
+  it.each([
+    { bound: true, handoff: true, category: 'wynik-badania', days: 16 },
+    { bound: true, handoff: true, category: 'observation', days: null },
+    { bound: false, handoff: true, category: 'wynik-badania', days: undefined },
+    { bound: true, handoff: false, category: 'wynik-badania', days: undefined },
+  ])('only forwards a reminder from a bound quick appointment in the result category %o', async ({
+    bound, handoff, category, days,
+  }) => {
+    const calendarGuard = bound ? { canSave: vi.fn(() => true) } : null;
+    const note = { id: 'fikcyjna-notatka', patientId, category: 'wynik-badania', recheckDays: 16 };
+    const f = documentationEditor({ note, calendarGuard, calendarHandoff: handoff });
+    f.controls.x.value = category;
+    await f.api.submit();
+    expect(f.a.savePatientNote).toHaveBeenCalledExactlyOnceWith(expect.objectContaining({ patientId, category }));
+    const [saved] = f.a.savePatientNote.mock.calls[0];
+    if (days === undefined) expect(saved).not.toHaveProperty('recheckDays');
+    else expect(saved.recheckDays).toBe(days);
+    if (bound) expect(calendarGuard.canSave).toHaveBeenCalledWith(patientId, f.a);
+  });
+
   it.each(['home', 'local', 'shell'])('captures the %s producer without requiring the inline patient card', host => {
     const f = documentationEditor({ host });
     expect(f.api.binding).toBe(f.binding);

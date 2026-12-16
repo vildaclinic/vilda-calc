@@ -114,6 +114,20 @@ Nie ma limitu czasowego maskującego zmianę stanu, cache w pamięci trwałej an
 
 Testy jednostkowe wywołują rzeczywisty kod powłoki i Chrome: świeża decyzja wobec opóźnionej etykiety, koniec przygotowywania, strony bez formularza, brak uprawnień wynikających z kolorów, zmiany konta/klucza/pacjenta/dokumentu oraz jawne granice wizyty. Testy natywne muszą dodatkowo obserwować faktycznie malowane klatki na zimnych i rozgrzanych przejściach Start–DocPro przy normalnym i spowolnionym CPU.
 
+## Nagłówek na telefonie i tablecie (wariant 3B, 2026-12-15)
+
+Właściciel wybrał wariant 3B. Dyskietka po lewej stronie chipa zastępuje
+drugi wiersz z napisem „Zapisz zmiany”. Jest osobnym przyciskiem 44 × 44 px
+i wywołuje tę samą akcję co dotychczas. Dotknięcie danych pacjenta
+otwiera szczegóły. Oba przyciski zachowują własne etykiety i obsługę klawiatury.
+
+Na telefonie pod imieniem i wiekiem znajduje się nazwisko, a niżej data
+urodzenia i stan zapisu. Na tablecie data i stan zajmują drugą kolumnę.
+O układzie decyduje miejsce pozostałe po wyświetleniu pozostałych przycisków,
+w tym ostrzeżenia synchronizacji. Przy ograniczonej szerokości pierwszeństwo
+ma nazwisko. Pełne dane są dostępne w szczegółach i w etykiecie dostępności.
+Układ na komputerze i reguły zapisu wizyty pozostają bez zmian.
+
 ## Zapis tej samej wizyty na innych podstronach (P-STALE-MENU, 2026-12-14)
 
 Właściciel zaakceptował uproszczoną makietę na komputer i telefon. Na górze
@@ -145,6 +159,10 @@ operacji związanej z jedną wizytą.
    poprawności i wersji. Równoległe żądanie nie rozpoczyna drugiego zapisu.
    Wynik wolno pokazać jedynie aktualnemu właścicielowi. Po zmianie pacjenta
    lub konta poprzedniej operacji nie da się wznowić z prezentacji panelu.
+   Potwierdzenie może dotrzeć po przejściu np. z Notatnika przez DocPro do
+   Terminarza. Powłoka sprawdza wtedy pierwotne dokumenty ramek, konto,
+   kartotekę i wizytę. Aktualizuje wersję tej samej otwartej wizyty.
+   Kolejny zapis wymaga odrębnego sprawdzenia aktualnego formularza.
 4. „Dokumenty” z narzędzia najpierw przywracają sprawdzony formularz.
    Przed otwarciem dialogu powłoka ponownie sprawdza konto, pacjenta, wizytę
    i docelowy dokument. Sam powrót nie zleca zapisu.

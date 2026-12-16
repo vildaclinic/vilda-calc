@@ -294,6 +294,9 @@
       caption.innerHTML = icon(action) + '<span>' + actionLabel + '</span>';
     }
     const busy = !!status.busy || selecting;
+    const conflict = header.querySelector('[data-visit-conflict]');
+    conflict.hidden = !status.visitConflict || !!historyView;
+    conflict.disabled = busy;
     const reason = draft && w.VildaHomeEncounter.manualSaveReason?.(target);
     // P-ZAKONCZ-AKTYWNY (owner's decision B, 2026-12-13): during a save of this open visit (the Karta GH after a point,
     // „Zapisz zmiany”) „Zakończ wizytę” stays active; the click waits for that save and ends the visit. Other work keeps it off.
@@ -1158,7 +1161,7 @@
     return true;
   }
   async function enterRapid() {
-    if (!account || selecting || !detach(false)) return false;
+    if (!account || selecting || w.parent?.VildaShell?.canReplaceLabOwner?.() === false || !detach(false)) return false;
     const session = w.VildaVault.captureSyncOperationSession(), generation = ++sequence;
     const allowed = () => generation === sequence && account === access() && screen === 'start' &&
       (!w.frameElement?.classList.contains('app-pane') || w.parent.VildaShell?.getCurrentRoute() === 'start');
@@ -1176,7 +1179,7 @@
     if (!w.VildaICD10Picker) await w.VildaAuthUI.loadICD10Picker?.();
     if (!allowed()) return false;
     w.VildaVault.assertSyncOperationSession(session);
-    return allowed() && resetRapidForm(session);
+    return allowed() && w.parent?.VildaShell?.canReplaceLabOwner?.() !== false && resetRapidForm(session);
   }
   // An unreadable birth date is never dropped silently: the age beside it
   // would otherwise be saved as if the clinician had typed it.
@@ -1269,10 +1272,16 @@
       const saved = saveRapid(waitForChoice);
       if (complete) complete(saved);
     };
-    const conflict = candidates.find(row => row.conflict);
-    if (conflict) {
-      const problem = conflict.conflict === 'wiek' ? 'Wiek nie zgadza się z historią pomiarów.' : 'Płeć nie zgadza się z kartoteką.';
-      dialog.querySelector('p').textContent = problem + ' Anuluj, aby sprawdzić dane, lub wybierz osobną kartotekę.';
+    const conflict = candidates.find(row => row.conflict && !row.enteredDobISO);
+    const differentBirth = candidates.find(row => row.enteredDobISO);
+    if (conflict || differentBirth) {
+      const problem = conflict && (conflict.conflict === 'wiek' ? 'Wiek nie zgadza się z historią pomiarów.' : 'Płeć nie zgadza się z kartoteką.');
+      const birth = differentBirth && 'Wpisana data urodzenia ' + differentBirth.enteredDobISO.split('-').reverse().join('.') +
+        ' wyklucza wybór kartoteki z inną datą urodzenia.';
+      const instruction = candidates.some(row => !row.conflict)
+        ? 'Wybierz zgodną kartotekę, utwórz osobną lub anuluj, aby sprawdzić dane.'
+        : 'Anuluj, aby sprawdzić dane, lub utwórz osobną kartotekę.';
+      dialog.querySelector('p').textContent = [birth, problem, instruction].filter(Boolean).join(' ');
     }
     for (const candidate of candidates) {
       const option = rapidAction(candidate.name, () => choose({patientId:candidate.patientId, shown:candidate}));
@@ -1281,7 +1290,7 @@
       detail.textContent = [candidate.dobISO && 'ur. ' + candidate.dobISO.split('-').reverse().join('.'),
         Number.isFinite(candidate.age) && w.VildaDobAge.describeAge({years:candidate.age, ageMonths:candidate.ageMonths || 0}),
         {F:'płeć żeńska',M:'płeć męska'}[candidate.sex], candidate.shortId && 'ID ' + candidate.shortId,
-        candidate.conflict && 'Niezgodność danych'].filter(Boolean).join(' · ');
+        candidate.enteredDobISO ? 'Inna data urodzenia' : candidate.conflict && 'Niezgodność danych'].filter(Boolean).join(' · ');
       option.append(detail); dialog.querySelector('.gb-match-list').append(option);
     }
     const cancel = rapidAction('Anuluj', () => dialog.close());
@@ -1327,7 +1336,7 @@
     if (result.status === 'mismatch') {
       const candidate = result.candidate;
       // The chart's birth date fills the visible field, which then derives the age.
-      if (candidate.dobISO) setValue('dobInput', w.VildaDobAge.formatDobDisplay(candidate.dobISO));
+      if (candidate.dobISO && !field('dobInput')) setValue('dobInput', w.VildaDobAge.formatDobDisplay(candidate.dobISO));
       if (candidate.sex) setValue('sex', candidate.sex);
       item.choice = {patientId:candidate.patientId,shown:candidate};
       rememberRapidDraft(item);
@@ -1452,6 +1461,7 @@
       '<span class="gb-action-copy gb-action-reserve" aria-hidden="true" data-longest="Zakończ wizytę"></span></button></div></div>' +
       '<div class="gb-person-line"><div class="gb-identity"><h1></h1><div class="gb-visit-summary"><span class="gb-identity-meta" hidden></span>' +
       '<div class="gb-visit-context" hidden><span class="gb-visit-source"><span data-state-label></span> <time></time></span>' +
+      '<button type="button" data-visit-conflict hidden>Konflikt korekt · Porównaj</button>' +
       '<span class="gb-readonly-badge" hidden><span>Tylko odczyt</span></span></div></div></div>' +
       '<div class="gb-patient-nav"><div class="gb-patient-tabs" role="tablist" aria-label="Karta pacjenta"></div></div></div></div>' +
       '<div id="gbRapidHeader" hidden><h1 id="gbRapidTitle">Analiza</h1></div>' +
@@ -1506,6 +1516,11 @@
     for (const action of header.querySelectorAll('[data-patient-action]')) {
       action.onclick = () => openPatientAction(action.dataset.patientAction);
     }
+    header.querySelector('[data-visit-conflict]').onclick = () => {
+      if (!owns(target)) return;
+      const visit = w.VildaHomeEncounter.state(target);
+      if (visit.visitConflict && !visit.busy) w.VildaHomeEncounter.history(target, patientName(), visit.visitId);
+    };
     header.querySelector('[data-edit-visit]').onclick = () => { editDisplayed(target); };
     const visitActions = header.querySelector('.gb-visit-actions'), toggle = visitActions.querySelector('[data-visit-actions]');
     toggle.onclick = () => {

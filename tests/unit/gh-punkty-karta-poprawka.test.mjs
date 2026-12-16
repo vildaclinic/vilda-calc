@@ -80,11 +80,15 @@ async function najnowsza(vault, pid) {
   expect(M.wierszPacjenta(row, pid)).toBe(true);
   return row;
 }
-const oczekiwana = (row, isCurrent = () => true) => ({ expectedVisit: { visitId: row.visitId, revision: row.rev, isCurrent } });
+const oczekiwana = async (vault, row, isCurrent = () => true) => ({ expectedVisit: {
+  patientId: row.patientId, snapshotId: row.snapshotId, visitId: row.visitId, revision: row.rev,
+  contentDigest: await vault.visitContentDigest(row.payload), isCurrent
+} });
 // Treść poza listą punktów. Pola, które sejf prowadzi sam przy każdej zmianie treści (vilda_vault.js, P-POZNIEJSZA-POPRAWKA
-// i rejestr gwiazdki): _contentAtISO — chwila ostatniej zmiany treści, _pinnedState.h — odcisk treści; sprawdzane osobno.
+// i rejestr gwiazdki): _contentAtISO — chwila ostatniej zmiany treści, _pinnedState.h — odcisk treści.
+// Pochodzenie poprawki _visitCorrection sprawdzamy osobno.
 const bezPunktow = (payload) => {
-  const { ghTherapyPoints, _contentAtISO, _pinnedState, ...reszta } = payload;
+  const { ghTherapyPoints, _contentAtISO, _pinnedState, _visitCorrection, ...reszta } = payload;
   const { h, ...gwiazdka } = _pinnedState || {};
   return { ...reszta, _pinnedState: gwiazdka };
 };
@@ -117,7 +121,7 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(bud.payload.ghTherapyPoints).toEqual(r.lista);
     expect(bud.payload.visit).toEqual(row.payload.visit);
 
-    const pokwitowanie = await vault.updateSnapshotPayload(pidA, row.snapshotId, bud.payload, oczekiwana(row));
+    const pokwitowanie = await vault.updateSnapshotPayload(pidA, row.snapshotId, bud.payload, await oczekiwana(vault, row));
     expect(pokwitowanie).toMatchObject({ patientId: pidA, snapshotId: row.snapshotId, isUpdate: true, visitRevision: row.rev + 1 });
 
     const po = await najnowsza(vault, pidA);
@@ -133,6 +137,8 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(po.payload._contentAtISO).toBe('2026-07-03T10:00:00.000Z');
     expect(po.payload._pinnedState).toMatchObject({ pin: rowPrzed.payload._pinnedState.pin, at: rowPrzed.payload._pinnedState.at });
     expect(po.payload._pinnedState.h).not.toBe(rowPrzed.payload._pinnedState.h);
+    expect(po.payload._visitCorrection).toEqual({version:1, ancestors:[expect.stringMatching(/^[a-f0-9]{64}$/)],
+      history:[], alternatives:[]});
     // Starsza wizyta A bez zmian; bez nowej wersji (poprawka w miejscu).
     const poA = await vault.getPatientVisits(pidA);
     expect(poA).toHaveLength(2);
@@ -148,7 +154,7 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     // 1. punkt wsteczny K 7;3 (przecinek dziesiętny przez model).
     const r1 = M.zbudujPoprawke(row, pidA, wsteczny('7', '3', '118,9', '20,6'), { przed: PUNKTY_A });
     expect(r1).toMatchObject({ ok: true, ocena: { ok: true, punkt: { ageYears: 7, ageMonths: 3, height: 118.9, weight: 20.6 } } });
-    const k1 = await vault.updateSnapshotPayload(pidA, row.snapshotId, r1.payload, oczekiwana(row));
+    const k1 = await vault.updateSnapshotPayload(pidA, row.snapshotId, r1.payload, await oczekiwana(vault, row));
     expect(k1.visitRevision).toBe(row.rev + 1);
     const lancuch = { rev: k1.visitRevision, lista: r1.ocena.lista };
     // 2. odczyt po pierwszej: wiersz sejfu ma rewizję łańcucha, lista bazowa = lista łańcucha.
@@ -162,17 +168,23 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(r2.ok).toBe(true);
     // Rewizja okna sprzed łańcucha (K.revision) jest już nieaktualna — sejf odmawia, nic nie zapisuje.
     const przed = kopia(await vault.getPatientVisits(pidA));
-    await expect(vault.updateSnapshotPayload(pidA, row2.snapshotId, r2.payload, oczekiwana(row)))
+    await expect(vault.updateSnapshotPayload(pidA, row2.snapshotId, r2.payload, await oczekiwana(vault, row)))
+      .rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
+    // Sama aktualna rewizja nie upoważnia do ponowienia na podstawie treści sprzed pierwszej poprawki.
+    const nieaktualna = await oczekiwana(vault, { ...row, rev: lancuch.rev });
+    await expect(vault.updateSnapshotPayload(pidA, row2.snapshotId, r2.payload, nieaktualna))
       .rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
     expect(await vault.getPatientVisits(pidA)).toEqual(przed);
-    // Z rewizją łańcucha — druga poprawka.
+    // Druga poprawka z rewizją łańcucha i treścią odczytaną po pierwszej poprawce.
     const k2 = await vault.updateSnapshotPayload(pidA, row2.snapshotId, r2.payload,
-      { expectedVisit: { visitId: row2.visitId, revision: lancuch.rev, isCurrent: () => true } });
+      await oczekiwana(vault, { ...row2, rev: lancuch.rev }));
     expect(k2).toMatchObject({ isUpdate: true, visitRevision: row.rev + 2 });
     const row3 = await najnowsza(vault, pidA);
     expect(row3).toMatchObject({ snapshotId: row.snapshotId, rev: row.rev + 2 });
     expect(row3.payload.ghTherapyPoints.map((x) => [x.ageYears, x.ageMonths])).toEqual([[7, 0], [7, 6], [8, 0], [8, 6], [7, 3], [7, 9]]);
     expect(bezPunktow(row3.payload)).toEqual(bezPunktow(row.payload));
+    expect(row3.payload._visitCorrection.ancestors).toHaveLength(2);
+    expect(row3.payload._visitCorrection.ancestors).toEqual(expect.arrayContaining(row2.payload._visitCorrection.ancestors));
   });
 
   it('usunięcie punktu (ocenUsuniecia) — poprawka w miejscu; reszta payload bez zmian', async () => {
@@ -183,7 +195,7 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(r.ok).toBe(true);
     const bud = M.zbudujPoprawke(row, pidA, usuniecie(baza, 'fp-3'), { przed: baza });
     expect(bud.ocena).toEqual(r);
-    await vault.updateSnapshotPayload(pidA, row.snapshotId, bud.payload, oczekiwana(row));
+    await vault.updateSnapshotPayload(pidA, row.snapshotId, bud.payload, await oczekiwana(vault, row));
     const po = await najnowsza(vault, pidA);
     expect(po.payload.ghTherapyPoints.map((x) => x.id)).toEqual(['fp-1', 'fp-2', 'fp-4']);
     expect(bezPunktow(po.payload)).toEqual(bezPunktow(row.payload));
@@ -195,10 +207,10 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     const przed = kopia(await vault.getPatientVisits(pidA));
     const payload = M.zbudujPoprawke(row, pidA, usuniecie(row.payload.ghTherapyPoints, 'fp-4')).payload;
     expect(payload.ghTherapyPoints).toEqual(row.payload.ghTherapyPoints.slice(0, 3));
-    await expect(vault.updateSnapshotPayload(pidA, row.snapshotId, payload, oczekiwana(row, () => false)))
+    await expect(vault.updateSnapshotPayload(pidA, row.snapshotId, payload, await oczekiwana(vault, row, () => false)))
       .rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
     const blad = new Error('fikcyjny błąd sprawdzenia tożsamości');
-    const odrzucenie = await vault.updateSnapshotPayload(pidA, row.snapshotId, payload, oczekiwana(row, () => { throw blad; }))
+    const odrzucenie = await vault.updateSnapshotPayload(pidA, row.snapshotId, payload, await oczekiwana(vault, row, () => { throw blad; }))
       .then(() => null, (e) => e);
     expect(odrzucenie).toBe(blad);
     expect(odrzucenie.code).toBeUndefined();
@@ -215,13 +227,13 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     // Sejf: ładunek B (payload.visit pacjenta B) w wersji A z oczekiwaną wizytą A — odmowa; i odwrotnie.
     const ladunekB = M.zbudujPoprawke(rowB, pidB, usuniecie(rowB.payload.ghTherapyPoints, 'fp-2')).payload;
     expect(ladunekB.ghTherapyPoints).toEqual(PUNKTY_B.slice(0, 1));
-    await expect(vault.updateSnapshotPayload(pidA, rowA.snapshotId, ladunekB, oczekiwana(rowA)))
+    await expect(vault.updateSnapshotPayload(pidA, rowA.snapshotId, ladunekB, await oczekiwana(vault, rowA)))
       .rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
     const ladunekA = M.zbudujPoprawke(rowA, pidA, usuniecie(rowA.payload.ghTherapyPoints, 'fp-4')).payload;
-    await expect(vault.updateSnapshotPayload(pidB, rowB.snapshotId, ladunekA, oczekiwana(rowB)))
+    await expect(vault.updateSnapshotPayload(pidB, rowB.snapshotId, ladunekA, await oczekiwana(vault, rowB)))
       .rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
     // Wizyta A oczekiwana przy wersji B (pomyłka pacjenta po stronie wywołującego) — odmowa.
-    await expect(vault.updateSnapshotPayload(pidB, rowB.snapshotId, ladunekA, oczekiwana(rowA)))
+    await expect(vault.updateSnapshotPayload(pidB, rowB.snapshotId, ladunekA, await oczekiwana(vault, rowA)))
       .rejects.toMatchObject({ code: 'VISIT_REVISION_CHANGED' });
     expect(await vault.getPatientVisits(pidA)).toEqual(przedA);
     expect(await vault.getPatientVisits(pidB)).toEqual(przedB);
@@ -250,7 +262,7 @@ describe('kanał „poprawka”: zbudujPoprawke + updateSnapshotPayload z expect
     expect(bud.payload.ghTherapyPoints[1]).toMatchObject({ id: 'fp-2', height: 119.8, weight: LA[1].weight, doseAbs: LA[1].doseAbs });
     expect(bud.payload.ghTherapyPoints[0]).not.toEqual(LB[0]);
     expect(await vault.getPatientVisits(pidA)).toEqual(przedA);
-    await vault.updateSnapshotPayload(pidA, rowA.snapshotId, bud.payload, oczekiwana(rowA));
+    await vault.updateSnapshotPayload(pidA, rowA.snapshotId, bud.payload, await oczekiwana(vault, rowA));
     const poA = await najnowsza(vault, pidA);
     expect(poA.payload.ghTherapyPoints).toEqual(bud.payload.ghTherapyPoints);
     // Decyzja właściciela 2026-12-04, 10 A: kopia pomiaru „fp-2” (7 l. 6 mies., 119,5 cm, 22 kg — bez pokrycia w pomiarach wizyt
@@ -274,7 +286,7 @@ describe('poprawka w miejscu a „Przywróć tę wersję” i kosz (prawdziwy se
     const row = await najnowsza(vault, pidA);
     const bud = M.zbudujPoprawke(row, pidA, edycja(row.payload.ghTherapyPoints, 'fp-4', { wzrost: '122,9' }), { przed: PUNKTY_A });
     expect(bud.ok).toBe(true);
-    await vault.updateSnapshotPayload(pidA, row.snapshotId, bud.payload, oczekiwana(row));
+    await vault.updateSnapshotPayload(pidA, row.snapshotId, bud.payload, await oczekiwana(vault, row));
     const wersje = (await vault.getPatient(pidA)).snapshots;
     // Wersji sprzed poprawki nie ma: żadna zapisana wersja nie ma listy najnowszej wizyty sprzed poprawki.
     expect(wersje).toHaveLength(2);

@@ -156,6 +156,10 @@ test('preview workspace: equal fields, centered actions and native summary geome
     // Measure the visible form before comparing tabs. Subsequent assertions
     // do not scroll or alter its layout between Summary and Chart.
     await page.locator('#userSection fieldset.user-card').scrollIntoViewIfNeeded();
+    const chartTab = page.getByRole('tab', { name: 'Siatka centylowa', exact: true });
+    // At tablet widths the bottom dock can cover the tab. Finish scrolling
+    // before sampling geometry so the real click lands on the stationary tab.
+    if (width <= 850) await chartTab.evaluate(tab => tab.scrollIntoView({block:'center', behavior:'instant'}));
     // A resize can produce an aligned intermediate frame before native layout
     // observers finish. Compare tab heights against the settled viewport, not
     // the first matching frame; keep the same one-pixel geometry tolerances.
@@ -203,7 +207,8 @@ test('preview workspace: equal fields, centered actions and native summary geome
       expect(label.y, `${width}px vertical text center`).toBeLessThanOrEqual(1);
       expect(label.height).toBeGreaterThanOrEqual(44);
     }
-    await page.getByRole('tab', { name: 'Siatka centylowa', exact: true }).click();
+    await chartTab.click();
+    await expect(chartTab).toHaveAttribute('aria-selected', 'true');
     await expect(page.locator('#vildaSummaryChartPanel svg.vilda-centile-live-preview')).toBeVisible();
     const chart = await geometry(page);
     let returned = null;

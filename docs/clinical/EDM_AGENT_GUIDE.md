@@ -87,7 +87,100 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Przy przenoszeniu pól między formularzami sprawdzaj konto, kartotekę i wizytę. Zbieżność danych
     osobowych nie potwierdza, do kogo należy szkic. W razie sprzeczności zatrzymaj zapis.
     Nowa wizyta i wybór osoby w Szybkiej ścieżce zachowują własne potwierdzenia.
-14. **Lista leczenia otyłości w zapisie wizyty jest kopią dziennika.** Źródłem wpisów leczenia otyłości
+14. **Awaria zapisu szkicu.** Przyjęty 2026-12-15 kierunek prac (P-AWARIA-SZKICU).
+    Po błędzie pamięci zachowaj otwarty formularz. Przed przekazaniem szkicu następnej stronie
+    sprawdź wynik zapisu odczytem. Po odświeżeniu sprzeczny identyfikator w kopii roboczej
+    zatrzymuje jej odtworzenie i zapis wizyty do czasu ponownego wyboru lub wyczyszczenia.
+    Przy zgodnych identyfikatorach sprawdź też, czy formularz odpowiada wersji wizyty
+    z szyfrowanej sesji. Po awarii albo aktualizacji zachowaj niepotwierdzony szkic do
+    porównania. Przed kolejną korektą otwórz aktualny zapis w historii.
+15. **Terminarz i Dokumenty.** W ramach prac nad powłoką z 2026-12-15 pełny edytor zachowuje
+    pacjenta wybranego w Terminarzu. Zmiana karty lub wizyty wymaga sprawdzenia odbiorcy przed
+    wznowieniem. Niepełny odczyt listy nie pozwala uznać osoby za pacjenta spoza bazy.
+    Podgląd dokumentów nie rozpoczyna wizyty. Po zmianie konta, kartoteki lub wizyty
+    trzeba ponownie przygotować podgląd dla aktualnych danych.
+16. **Jednostki lab. i Klirens.** W ramach prac nad powłoką z 2026-12-15 zabezpieczamy
+    zapis wyników do właściwej kartoteki. Wyniki rozpoczęte w wizycie zachowują jej
+    powiązanie. Po powrocie z innej podstrony sprawdź także wersję i datę wizyty.
+    Przed zmianą osoby lub zakończeniem wizyty trzeba zapisać albo wyczyścić wpisane
+    badania. Zachowaj osobne potwierdzenia zapisu wizyty i pomiarów.
+17. **Kilka kart przeglądarki.** W ramach prac nad powłoką z 2026-12-15 każda karta
+    z osobną sesją formularza zachowuje swoją wizytę, podgląd i rozpoczętą edycję.
+    Wczytanie pacjenta w drugiej karcie nie potwierdza uprawnień do zapisu. Sprawdzaj
+    lokalne konto, pacjenta, wizytę i wersję formularza także przy wznowieniu operacji.
+    Przy współdzielonych danych roboczych zachowaj blokadę po zmianie w innej karcie.
+18. **Równoległa korekta wizyty.** Przyjęty kierunek prac nad powłoką z 2026-12-15.
+    Sprawdź również treść wersji, z której rozpoczęto edycję, i aktualność danych przy
+    zatwierdzaniu. Przy konflikcie zachowaj formularz do porównania. Pozostaw możliwość
+    ponownego otwarcia i korekty aktualnej wizyty. Pierwszy zapis tego samego szkicu
+    może powstać tylko raz. Potwierdzenie opóźnione po zmianie strony należy wyłącznie
+    do tej samej wizyty i sesji.
+    Gdy dwa urządzenia niezależnie poprawiły ten sam zapis, zachowaj obie treści
+    do oceny. Dotyczy to pełnej synchronizacji, przyrostów i odtwarzania dziennika.
+    W Gabinecie pokaż różnice i wymagaj potwierdzenia aktualnej treści formularza
+    przed rozstrzygnięciem. Po nim zachowaj porównane korekty w historii wizyty.
+    Pełna historia wszystkich kolejnych zmian pozostaje osobnym zadaniem R-04.
+19. **Aktualizacja aplikacji (2026-12-15).** Nowa wersja może pobierać się w tle. Aktywację
+    z aplikacji odłóż do zamknięcia kart pacjentów i zakończenia pracy we wszystkich oknach.
+    Dotyczy to również podglądu, Szybkiej ścieżki oraz trwającego zapisu lub odtwarzania.
+    Aktualizacja nie upoważnia do zapisu wizyty ani do porzucenia szkicu. Zachowaj osobno
+    datę konsultacji i datę pomiaru. Jeśli nie można potwierdzić wersji bazowej starszego
+    szkicu, pozostaw dane do sprawdzenia i nie wznawiaj automatycznie edycji.
+20. **Zmiana osoby w Terminarzu (2026-12-15).** W jednym otwartym formularzu „Dodaj termin”
+    każda wybrana osoba ma własny szkic, również po zwinięciu szczegółów klinicznych.
+    Przywrócenie wymaga ponownego wyboru tego samego identyfikatora. Nazwisko ani otwarta
+    karta w innym widoku nie potwierdzają tożsamości. Na liście oczekujących oddzielaj
+    notatkę i pilność od wspólnej procedury i harmonogramu. Zmiana wyboru niczego nie
+    zapisuje w kartotece. Przy przekazaniu wybranego szkicu do pełnego edytora zachowaj
+    opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
+    Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
+21. **Serie w Terminarzu (2026-12-16).** Właściciel zaakceptował w etapie 3 ochronę
+    właściciela wpisu i ponawianie częściowego zapisu tylko dla tej samej osoby
+    i tych samych parametrów, w tym dat i wpisanych dawek. Sprawdź całą serię przed
+    operacją grupową. W razie niezgodności zachowaj wpisy obu osób do indywidualnej
+    oceny, bez automatycznego przypisywania lub usuwania. Po przeniesieniu notatki
+    na inną kartę otwarty edytor zachowuje szkic i zgłasza zmianę właściciela.
+    Wybór wersji do nadpisania jest dostępny wyłącznie w obrębie tej samej karty.
+    Ponowienie nie może nadpisać cudzej korekty ani przywrócić usuniętego terminu.
+    Nie zmieniaj reguł wyliczania
+    harmonogramu ani znaczenia danych klinicznych.
+
+22. **Epikryza (2026-12-16).** Właściciel zaakceptował ochronę epikryzy przy zmianie
+    pacjenta, wizyty lub konta, zamknięciu karty i użyciu „Wyczyść”. Usuń z ekranu
+    formularz i wynik także przy powrocie do tej samej osoby. Sprawdzaj sesję i źródło
+    przed generowaniem, kopiowaniem i pobraniem, również po oczekiwaniu na plik DOCX.
+    Pozostaw dostęp PRO do bieżącego niezapisanego formularza bez zapisu wizyty.
+23. **Kopia wizyty i zapis z menu (2026-12-16).** Właściciel zaakceptował ochronę
+    wcześniejszej wersji szkicu po awarii lub aktualizacji, opisaną w pkt 14.
+    Odbierz opóźnione potwierdzenie tylko dla tej samej sesji, karty i wizyty.
+    Przejście na inną stronę nie może oznaczyć nowego formularza jako zapisany.
+
+24. **Szybka ścieżka i Jednostki lab. (2026-12-16).** Właściciel zaakceptował
+    kontrolę tożsamości i wersji wizyty. Dwie różne pełne daty urodzenia
+    wykluczają przypisanie do danej kartoteki także przy zgodnym wieku. Pokaż obie daty
+    i zachowaj dane formularza. Wynik pojedynczy i pakiet, również w ukrytej zakładce,
+    pozostają związane z wersją wizyty z chwili rozpoczęcia wpisu. Po korekcie zachowaj
+    wpisy do kontroli i zablokuj ich zapis. Powrót do zakładki i ponowne otwarcie okna
+    przypięcia nie potwierdzają nowej wersji. Wyniki można wpisać ponownie po sprawdzeniu
+    wizyty i wyczyszczeniu odpowiedniego formularza.
+25. **Dane kalkulatorów po korekcie wizyty (2026-12-16).** Właściciel zaakceptował
+    odświeżanie automatycznych danych w Steroidach, HOMA-IR i Cukrzycy.
+    Wartości wpisanych wyłącznie w kalkulatorze nie przenoś do kartoteki.
+    Po zmianie danych wizyty sprawdź ręcznie zmienione pola przed użyciem wyniku.
+26. **Korekta i usunięcie pomiaru z Historii (2026-12-16).** Właściciel zaakceptował
+    ochronę pojedynczego pomiaru. Zmieniaj wyłącznie wskazany pomiar w wersji
+    wizyty, którą pokazano użytkownikowi. Pierwszeństwo ma jego stały identyfikator.
+    Przy starszych danych sprawdź także dzień pomiaru i wstrzymaj operację, gdy
+    pasuje kilka obserwacji. Braku dnia nie uzupełniaj datą innej obserwacji.
+    Osobne potwierdzenia pomiarów pozostają jak w pkt 12. Reguły zmiany punktów
+    GH pozostają jak w pkt 1 i 2.
+27. **Równoległe poprawki i nowa wizyta (2026-12-16).** Właściciel zaakceptował
+    ochronę obu korekt i rozstrzyganie opisane w pkt 18. Przed przyjęciem nowego
+    szkicu sprawdź wersję profilu i tożsamość usuniętej wizyty. Powtórz kontrolę
+    przy zapisie i przerwij go, gdy właściwa kartoteka, wersja lub dostępność
+    identyfikatora nie są potwierdzone. Nie przypisuj szkicu do innego pacjenta
+    i nie przywracaj automatycznie zapisów z kosza.
+28. **Lista leczenia otyłości w zapisie wizyty jest kopią dziennika.** Źródłem wpisów leczenia otyłości
     jest dziennik (notatki pacjenta; każda wersja wpisu zapisana raz). Lista `obesityTherapyPoints`
     w zapisie wizyty jest jego kopią dla list pacjentów. Kopia zmienia listę w zapisanej wizycie tylko
     z zapisem tej wizyty (pkt 1 i 12 obowiązują bez zmian), bez zachowania poprzedniej listy; śladem

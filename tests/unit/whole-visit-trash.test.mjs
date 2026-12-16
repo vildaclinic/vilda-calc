@@ -39,7 +39,7 @@ async function save(vault, visit, patientId, weight) {
 }
 function move(vault, row, overrides = {}) {
   return vault.moveVisitToTrash(row.patientId, row.visitId, {
-    snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true, ...overrides
+    snapshotId: row.snapshotId, revision: row.rev, contentDigest: vault.visitContentDigest(row.payload), isCurrent: () => true, ...overrides
   });
 }
 function restore(vault, group, overrides = {}) {
@@ -121,7 +121,7 @@ describe('whole-visit trash in the encrypted vault', () => {
     expect(recovered.sourceSnapshotIds.sort()).toEqual([first.snapshotId, second.snapshotId].sort());
   });
 
-  it('keeps the last patient chart searchable, makes a distinct new visit and can still restore the first one', async () => {
+  it.each(['classic','office'])('keeps the last patient chart searchable, makes a distinct new visit and can still restore the first one (%s)', async mode => {
     const { v } = await urzadzenie(), visit = appointment(firstDay);
     const first = await save(v, visit, null, 69), pid = first.patientId;
     await save(v, visit, pid, 68);
@@ -149,7 +149,18 @@ describe('whole-visit trash in the encrypted vault', () => {
     await checkDirectory(0);
 
     const next = appointment(laterDay);
-    await save(v, next, pid, 61);
+    if (mode === 'office') {
+      const {snapshotId,rev,updatedAtISO} = latest;
+      const draft = {name:latest.payload.name, user:{...latest.payload.user,weight:61},visit:{...next,patientId:pid}};
+      const options = {patientId:pid,dedup:false,
+        firstVisit:{patientId:pid,visitId:next.visitId,isCurrent:() => true},
+        zrodloWizyty:{snapshotId,rev,updatedAtISO,contentDigest:await v.visitContentDigest(latest.payload)}};
+      advance();
+      await expect(v.savePatient(structuredClone(draft), {...options,zrodloWizyty:{...options.zrodloWizyty,contentDigest:'0'.repeat(64)}}))
+        .rejects.toMatchObject({code:'VISIT_REVISION_CHANGED'});
+      expect(await active(v,pid)).toEqual([]);
+      await v.savePatient(draft, options);
+    } else await save(v, next, pid, 61);
     expect((await active(v, pid)).map(r => r.visitId)).toEqual([next.visitId]);
     await checkDirectory(1);
     advance();
@@ -169,6 +180,7 @@ describe('whole-visit trash in the encrypted vault', () => {
     corrected.user.weight = 74;
     advance();
     await v.updateSnapshotPayload(pid, first.snapshotId, corrected, { expectedVisit: {
+      patientId: pid, snapshotId: older.snapshotId, contentDigest: await v.visitContentDigest(older.payload),
       visitId: older.visitId, revision: older.rev, isCurrent: () => true
     } });
     const before = await history(v, pid);
@@ -278,6 +290,7 @@ describe('whole-visit trash in the encrypted vault', () => {
     const corrected = JSON.parse(JSON.stringify(onB.payload));
     corrected.user.weight = 57;
     await b.updateSnapshotPayload(pid, last.snapshotId, corrected, { expectedVisit: {
+      patientId: pid, snapshotId: onB.snapshotId, contentDigest: await b.visitContentDigest(onB.payload),
       visitId: id.visitId, revision: onB.rev, isCurrent: () => true
     } });
     await a.mergeSyncPayload(await b.exportSyncPayload());

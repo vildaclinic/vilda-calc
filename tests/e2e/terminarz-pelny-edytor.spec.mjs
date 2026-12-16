@@ -102,6 +102,49 @@ async function wybierzPacjenta(page) {
 const godzinaArkusza = (page) => page.locator('.vilda-pne input[type="time"]').first();
 const dlugoscArkusza = (page) => page.locator('.vilda-pne input[type="number"][placeholder="20"]').first();
 
+for (const changed of [false, true]) {
+  test('Edycja istniejącego terminu zachowuje szkic ' + (changed ? 'po zmianie wpisu w bazie' : 'przy przejściu do pełnego edytora'), async ({ page }) => {
+    const dzis = await otworzTerminarz(page);
+    const patientId = await zalozPacjenta(page);
+    const note = await page.evaluate(async data => window.VildaVault.savePatientNote(data), {
+      patientId, title: 'Fikcyjna kontrola', body: 'Fikcyjna treść', category: 'followup',
+      dueDateISO: dzis, dueTime: '10:00', durationMin: 30,
+    });
+    await page.evaluate(() => window.VildaTerminarz.setView('week'));
+    await klik(page, '#tzToday');
+    await page.evaluate(() => window.VildaTerminarz.refresh());
+    await klik(page, '.tz-wb[data-note-id="' + note.id + '"]');
+    await klik(page, '.tz-pop button[data-pop="edit"]');
+    await ustaw(page, '#tzNtTime', '10:30');
+    await ustaw(page, '#tzNtTitle', 'Fikcyjny szkic');
+    if (changed) {
+      await page.evaluate(async id => {
+        const vault = window.VildaVault;
+        const row = await vault.getPatientNote(id);
+        await vault.savePatientNote({ ...row, body: 'Fikcyjna korekta' });
+      }, note.id);
+    }
+    await klik(page, '#tzNtFull');
+    if (changed) {
+      await expect(page.locator('#tzNtErr')).toContainText('aktualnej wersji');
+      await expect(page.locator('#tzNtTime')).toHaveValue('10:30');
+      await expect(page.locator('#tzNtTitle')).toHaveValue('Fikcyjny szkic');
+      await expect(page.locator('.vilda-pne')).toHaveCount(0);
+      await klik(page, '#tzNtSave');
+      await expect(page.locator('#tzNtErr')).toContainText('Wpis zmienił się');
+      await expect(page.locator('#tzNtTitle')).toBeEditable();
+      await expect(page.locator('#tzNtTitle')).toHaveValue('Fikcyjny szkic');
+    } else {
+      await expect(godzinaArkusza(page)).toHaveValue('10:30');
+      await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0);
+      await expect(page.locator('#vilda-pne-title')).toContainText('Zenobiusz');
+    }
+    expect(await page.evaluate(id => window.VildaVault.getPatientNote(id), note.id)).toMatchObject({
+      patientId, dueTime: '10:00', body: changed ? 'Fikcyjna korekta' : 'Fikcyjna treść',
+    });
+  });
+}
+
 test('G33 — „Pełny edytor →" zabiera ze sobą godzinę i długość wizyty', async ({ page }) => {
   const dzis = await otworzTerminarz(page);
   await zalozPacjenta(page);

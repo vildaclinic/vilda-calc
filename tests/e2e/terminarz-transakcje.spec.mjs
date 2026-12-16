@@ -114,10 +114,10 @@ async function odblokujPoReload(page, userId) {
   await czekajNaTerminarz(page);
 }
 
-/** N-te wywołanie metody sejfu odrzuca (jednorazowo), potem wraca oryginał. */
-async function uzbrojAwarie(page, metoda, ktoreWywolanie) {
+/** N-te wywołanie odrzuca raz, przed zapisem lub po zapisie przy utracie potwierdzenia. */
+async function uzbrojAwarie(page, metoda, ktoreWywolanie, { poZapisie = false } = {}) {
   await page.evaluate(
-    ({ metoda: m, at }) => {
+    ({ metoda: m, at, poZapisie }) => {
       const v = window.VildaVault;
       const orig = v[m];
       let n = 0;
@@ -125,12 +125,14 @@ async function uzbrojAwarie(page, metoda, ktoreWywolanie) {
         n += 1;
         if (n === at) {
           v[m] = orig;
-          return Promise.reject(new Error(`SYMULOWANA AWARIA ${m} #${n}`));
+          const blad = new Error(`SYMULOWANA AWARIA ${m} #${n}`);
+          if (poZapisie) return orig.apply(v, arguments).then(() => { throw blad; });
+          return Promise.reject(blad);
         }
         return orig.apply(v, arguments);
       };
     },
-    { metoda, at: ktoreWywolanie },
+    { metoda, at: ktoreWywolanie, poZapisie },
   );
 }
 
@@ -243,6 +245,13 @@ test('I3 — seria nieobecności: awaria w środku i ponowny „Zapisz” nie tw
   await expect(page.locator('#tzNewTermOverlay')).toBeAttached();
   const po1 = (await wszystkieNotatki(page)).filter((n) => n.category === 'absence');
   expect(po1.length).toBe(3);
+
+  // Skrócenie planu po przerwanym zapisie nie może usunąć trzeciego dnia.
+  await ustaw(page, '#tzNtAbsTo', D(2));
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNtErr')).toContainText('Zmieniono parametry serii');
+  expect((await wszystkieNotatki(page)).filter((n) => n.category === 'absence')).toEqual(po1);
+  await ustaw(page, '#tzNtAbsTo', D(5));
 
   // Ponowny „Zapisz” w tym samym modalu — dokończenie serii.
   await klik(page, '#tzNtSave');
@@ -540,6 +549,217 @@ test('Przełóż o … liczy nową datę z rekordu w sejfie, nie z kopii w widok
   const po = await page.evaluate(async (i) => window.VildaVault.getPatientNote(i), id);
   expect(po.title, 'reszta pól nietknięta').toBe('Obserwacja');
   expect(po.dueTime, 'godzina nietknięta').toBe('09:00');
+});
+
+test('Po awarii trzeciego zapisu seria B nie korzysta z identyfikatorów serii A', async ({ page }) => {
+  const { dialogi } = await otworzTerminarz(page);
+  const a = await zapiszPacjenta(page, 'Fikcyjny Antoni');
+  const b = await zapiszPacjenta(page, 'Fikcyjna Beata');
+  expect(a).not.toBe(b);
+  const wpisy = () => page.evaluate(async () =>
+    (await window.VildaVault.listAllPatientNotes()).sort((x, y) => x.dueDateISO.localeCompare(y.dueDateISO))
+  );
+  // Ten sam pierwszy poniedziałek. Stary formularz uznawał pierwsze podanie B za
+  // zapisane i nadpisywał drugie podanie A, bo pamiętał pozycje w poprzedniej serii.
+  const przygotujSerie = async (osoba, odstep) => {
+    await klik(page, '#tzNtCats [data-cat="treatment"]');
+    await ustaw(page, '#tzNtTitle', 'Seria fikcyjna ' + osoba);
+    await ustaw(page, '#tzNtDate', '2027-01-11');
+    await klik(page, '#tzNtClinToggle');
+    await ustaw(page, '#tzNtBody', 'Opis ' + osoba);
+    await klik(page, '#tzNtClinToggle');
+    await klik(page, `#tzNtRxStep [data-step="${odstep}"]`);
+    await klik(page, '#tzNtRxHorizon [data-mon="3"]');
+    await klik(page, '#tzNtSave');
+    await expect(page.locator('#tzRxDlg #tzRxSave')).toBeVisible();
+  };
+  await otworzNowyTermin(page);
+  await wybierzPacjentaWModalu(page, 'Antoni');
+  await przygotujSerie('A', 7);
+  await uzbrojAwarie(page, 'savePatientNote', 3);
+  await klik(page, '#tzRxDlg #tzRxSave');
+  await expect.poll(() => dialogi.map(d => d.tekst)).toEqual([
+    expect.stringContaining('SYMULOWANA AWARIA savePatientNote #3'),
+  ]);
+  const zapisaneA = await wpisy();
+  expect(zapisaneA.map(n => d10(n.dueDateISO))).toEqual(['2027-01-11', '2027-01-18']);
+  const seriaA = zapisaneA[0].seriesId;
+  expect(seriaA).toBeTruthy();
+  for (const n of zapisaneA) {
+    expect(n).toMatchObject({ patientId: a, seriesId: seriaA, title: 'Seria fikcyjna A', body: 'Opis A' });
+  }
+
+  await klik(page, '#tzRxDlg #tzRxCancel');
+  await wybierzPacjentaWModalu(page, 'Beata');
+  await expect(page.locator('#tzNtSearch')).toHaveValue('Fikcyjna Beata');
+  await expect(page.locator('#tzNtTitle')).toHaveValue('Wizyta kontrolna');
+  await expect(page.locator('#tzNtBody')).toHaveValue('');
+  await expect(page.locator('#tzNtCats [data-cat="followup"]')).toHaveClass(/is-on/);
+  await expect(page.locator('#tzNtRxStep [data-step="0"]')).toHaveClass(/is-on/);
+  await expect(page.locator('#tzNtRxHorizon [data-mon="12"]')).toHaveClass(/is-on/);
+  await przygotujSerie('B', 28);
+  await klik(page, '#tzRxDlg #tzRxSave');
+  await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0, { timeout: 15_000 });
+
+  const razem = await wpisy();
+  expect(razem.filter(n => n.patientId === a)).toEqual(zapisaneA);
+  const zapisaneB = razem.filter(n => n.patientId === b);
+  expect(zapisaneB.map(n => d10(n.dueDateISO))).toEqual(['2027-01-11', '2027-02-08', '2027-03-08', '2027-04-05']);
+  const seriaB = zapisaneB[0].seriesId;
+  expect(seriaB).toBeTruthy();
+  expect(seriaB).not.toBe(seriaA);
+  for (const n of zapisaneB) {
+    expect(n).toMatchObject({
+      patientId: b, seriesId: seriaB, seriesRule: { stepDays: 28, horizonMonths: 3 },
+      title: 'Seria fikcyjna B', body: 'Opis B',
+    });
+  }
+  expect(razem).toHaveLength(6);
+  expect(uniq(razem.map(n => n.id))).toHaveLength(6);
+  expect(dialogi).toHaveLength(1);
+});
+
+test.describe('Ponowienie niepełnej serii A', () => {
+  // Podania co cztery tygodnie wypadają w soboty. Podgląd domyślnie
+  // przenosi każde z nich na piątek, bez przesuwania pozostałych.
+  const daty = ['2027-01-08', '2027-02-05', '2027-03-05', '2027-04-02'];
+  const poczatek = '2027-01-09';
+  const tytul = 'Seria fikcyjna A';
+  const dawka = 'Dawka A';
+  const zapisz = '#tzRxDlg #tzRxSave';
+
+  async function przerwijSerie(page, { poZapisie = false } = {}) {
+    const { dialogi } = await otworzTerminarz(page);
+    const patientId = await zapiszPacjenta(page, 'Fikcyjny Antoni');
+    await otworzNowyTermin(page);
+    await wybierzPacjentaWModalu(page, 'Antoni');
+    await klik(page, '#tzNtCats [data-cat="treatment"]');
+    await ustaw(page, '#tzNtTitle', tytul);
+    await ustaw(page, '#tzNtDate', poczatek);
+    await klik(page, '#tzNtClinToggle');
+    await ustaw(page, '#tzNtTpl', 'med-start');
+    await ustaw(page, '#tzNtMedName', 'Fikcyjny lek A');
+    await ustaw(page, '#tzNtMedDose', dawka);
+    await klik(page, '#tzNtRxStep [data-step="28"]');
+    await klik(page, '#tzNtRxHorizon [data-mon="3"]');
+    await klik(page, '#tzNtSave');
+    await uzbrojAwarie(page, 'savePatientNote', 3, { poZapisie });
+    await klik(page, zapisz);
+    await expect.poll(() => dialogi.map(d => d.tekst)).toEqual([
+      expect.stringContaining('SYMULOWANA AWARIA savePatientNote #3'),
+    ]);
+
+    const wpisy = () => page.evaluate(async () =>
+      (await window.VildaVault.listAllPatientNotes()).sort((x, y) => x.dueDateISO.localeCompare(y.dueDateISO))
+    );
+    const przed = await wpisy();
+    expect(przed.map(n => d10(n.dueDateISO))).toEqual(daty.slice(0, poZapisie ? 3 : 2));
+    const seriesId = przed[0].seriesId;
+    expect(seriesId).toBeTruthy();
+
+    async function sprawdzOdmowe() {
+      const index = dialogi.length;
+      await klik(page, zapisz);
+      await expect.poll(() => dialogi.slice(index).map(d => d.tekst)).toEqual([
+        expect.stringContaining('Zmieniono parametry serii'),
+      ]);
+      await expect(page.locator(zapisz)).toBeVisible();
+      // Całe rekordy, łącznie z identyfikatorami, wersjami, datami i dawkami.
+      expect(await wpisy()).toEqual(przed);
+    }
+
+    async function dokonczSerie() {
+      const liczbaDialogow = dialogi.length;
+      await klik(page, zapisz);
+      await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0, { timeout: 15_000 });
+      expect(dialogi).toHaveLength(liczbaDialogow);
+      const po = await wpisy();
+      expect(po.slice(0, przed.length)).toEqual(przed);
+      expect(po.map(n => d10(n.dueDateISO))).toEqual(daty);
+      expect(uniq(po.map(n => n.id))).toHaveLength(4);
+      for (const n of po) {
+        expect(n).toMatchObject({
+          patientId, seriesId, title: tytul, category: 'treatment',
+          medication: { action: 'start', name: 'Fikcyjny lek A', dose: dawka },
+          seriesRule: { stepDays: 28, horizonMonths: 3, anchorISO: poczatek },
+        });
+      }
+    }
+    return { sprawdzOdmowe, dokonczSerie, przed, wpisy, dialogi };
+  }
+
+  test('zmiana tytułu, dawki, odstępu lub daty w tym samym formularzu wstrzymuje zapis', async ({ page }) => {
+    const { sprawdzOdmowe, dokonczSerie } = await przerwijSerie(page);
+    await klik(page, '#tzRxDlg #tzRxCancel');
+    for (const [pole, zmiana, oryginal] of [
+      ['#tzNtTitle', 'Zmieniony tytuł', tytul],
+      ['#tzNtMedDose', 'Zmieniona dawka', dawka],
+      ['#tzNtDate', '2027-01-12', poczatek],
+    ]) {
+      await test.step(pole, async () => {
+        await ustaw(page, pole, zmiana);
+        await klik(page, '#tzNtSave');
+        await sprawdzOdmowe();
+        await klik(page, '#tzRxDlg #tzRxCancel');
+        await ustaw(page, pole, oryginal);
+      });
+    }
+    await klik(page, '#tzNtRxStep [data-step="14"]');
+    await klik(page, '#tzNtSave');
+    await sprawdzOdmowe();
+    await klik(page, '#tzRxDlg #tzRxCancel');
+    await klik(page, '#tzNtRxStep [data-step="28"]');
+    await klik(page, '#tzNtSave');
+    await dokonczSerie();
+  });
+
+  test('po utracie potwierdzenia trzeciego podania ponowienie dopisuje tylko czwarte', async ({ page }) => {
+    const { przed, dokonczSerie } = await przerwijSerie(page, { poZapisie: true });
+    expect(przed[2].createdAtISO).toBeTruthy();
+    expect(przed[2].updatedAtISO).toBeTruthy();
+    await dokonczSerie();
+  });
+
+  for (const usun of [false, true]) {
+    test(`ponowienie wstrzymuje zapis po ${usun ? 'usunięciu' : 'korekcie'} wcześniejszego terminu`, async ({ page }) => {
+      const { przed, wpisy, dialogi } = await przerwijSerie(page);
+      const { id, patientId } = przed[0];
+      await page.evaluate(({ id, patientId, usun }) => usun
+        ? window.VildaVault.removePatientNote(id)
+        : window.VildaVault.savePatientNote({ id, patientId, title: 'Fikcyjna korekta' }),
+      { id, patientId, usun });
+      const stanPoZmianie = await wpisy();
+      if (usun) expect(stanPoZmianie).toEqual(przed.slice(1));
+      else expect(stanPoZmianie[0].title).toBe('Fikcyjna korekta');
+      await klik(page, zapisz);
+      await expect.poll(() => dialogi[1]?.tekst).toContain('Seria zmieniła się');
+      expect(await wpisy()).toEqual(stanPoZmianie);
+    });
+  }
+
+  for (const [nazwa, przycisk] of [['Jednorazowo', '#tzNtSave'], ['Pełny edytor', '#tzNtFull']]) {
+    test(`„${nazwa}” nie pozwala ominąć blokady`, async ({ page }) => {
+      const { wpisy, przed } = await przerwijSerie(page);
+      await klik(page, '#tzRxDlg #tzRxCancel');
+      if (przycisk === '#tzNtSave') await klik(page, '#tzNtRxStep [data-step="0"]');
+      await klik(page, przycisk);
+      await expect(page.locator('#tzNtErr')).toBeVisible();
+      await expect(page.locator('#tzNtErr')).toContainText('Zmieniono parametry serii');
+      await expect(page.locator('#tzRxDlg, #tzNoteEditorOverlay')).toHaveCount(0);
+      expect(await wpisy()).toEqual(przed);
+    });
+  }
+
+  test('podgląd chroni zarówno zapisany termin, jak i termin oczekujący na zapis', async ({ page }) => {
+    const { sprawdzOdmowe, dokonczSerie } = await przerwijSerie(page);
+    for (const sobota of ['2027-02-06', '2027-03-06']) {
+      const wiersz = `#tzRxDlg [data-sched="${sobota}"]`;
+      await klik(page, wiersz + ' [data-act="leave"]');
+      await sprawdzOdmowe();
+      await klik(page, wiersz + ' [data-act="shift"]');
+    }
+    await dokonczSerie();
+  });
 });
 
 test('Seria podań leku: chip „Przelicz kolejne od nowej daty” nie kasuje przesunięcia na dzień roboczy', async ({
@@ -1137,4 +1357,67 @@ test.describe('I8 — usuwanie z UNDO w trybie wąskim', () => {
     expect(await page.evaluate(() => localStorage.getItem('vilda-tz-pending-del-v1'))).toBeNull();
     await expect(review(page)).toHaveCount(0);
   });
+});
+
+test('Osoba spoza kartoteki — korekta i usunięcie jednego terminu zachowują pozostałe wpisy', async ({ page }) => {
+  const { D1, D, dialogi } = await otworzTerminarz(page);
+  const { id, drugi } = await page.evaluate(async dates => {
+    const vault = window.VildaVault;
+    const common = {
+      patientId: vault.EXTERNAL_PATIENT_ID, externalName: 'Fikcyjna Osoba Alfa',
+      title: 'Termin testowy', category: 'followup', dueTime: '10:00', seriesId: 'seria-osoby-alfa',
+    };
+    const first = await vault.savePatientNote({ ...common, dueDateISO: dates[0] });
+    const second = await vault.savePatientNote({ ...common, dueDateISO: dates[1] });
+    return { id: first.id, drugi: await vault.getPatientNote(second.id) };
+  }, [D1, D(2)]);
+  await idzDoTygodnia(page, D1);
+  await odswiez(page);
+  const termin = `.tz-wb[data-note-id="${id}"]`;
+  await page.locator(termin).waitFor({ state: 'attached' });
+  await klik(page, termin);
+  await klik(page, '.tz-pop [data-pop="edit"]');
+  await ustaw(page, '#tzNtTitle', 'Poprawiony termin testowy');
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0);
+  const wpis = () => page.evaluate(id => window.VildaVault.getPatientNote(id), id);
+  expect(await wpis()).toMatchObject({
+    title: 'Poprawiony termin testowy', externalName: drugi.externalName, seriesId: drugi.seriesId,
+  });
+  await odswiez(page);
+  await klik(page, termin);
+  await klik(page, '.tz-pop [data-pop="del"]');
+  await klik(page, '.tz-pop [data-pop="del"]');
+  await expect.poll(wpis).toBeFalsy();
+  expect((await wszystkieNotatki(page)).map(n => n.id)).toEqual([drugi.id]);
+  expect(await page.evaluate(id => window.VildaVault.getPatientNote(id), drugi.id)).toEqual(drugi);
+  expect(dialogi).toEqual([]);
+});
+
+test('Nieobecność — zbyt długi zakres nie usuwa ostatnich dni przy edycji', async ({ page }) => {
+  const { D1, D } = await otworzTerminarz(page);
+  await idzDoTygodnia(page, D1);
+  await otworzNowyTermin(page);
+  await klik(page, '#tzNtMode button[data-mode="absence"]');
+  await ustaw(page, '#tzNtAbsFrom', D1);
+  await ustaw(page, '#tzNtAbsTo', D(3));
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0);
+  await odswiez(page);
+  const dni = () => page.evaluate(async () =>
+    (await window.VildaVault.listAllPatientNotes()).sort((a, b) => a.dueDateISO.localeCompare(b.dueDateISO)));
+  const przed = await dni();
+  expect(przed).toHaveLength(3);
+  await klik(page, `[data-abs-day="${D1}"]`);
+  await page.getByRole('button', { name: /Edytuj nieobecność/ }).click();
+  await expect(page.locator('#tzNtAbsTo')).toHaveValue(D(3));
+  await ustaw(page, '#tzNtAbsFrom', addDays(D1, -120));
+  await expect(page.locator('#tzNtAbsSum')).toContainText('maksymalnie 120 dni');
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNtErr')).toContainText('maksymalnie 120 dni');
+  expect(await dni()).toEqual(przed);
+  await ustaw(page, '#tzNtAbsFrom', D(2));
+  await klik(page, '#tzNtSave');
+  await expect(page.locator('#tzNewTermOverlay')).toHaveCount(0);
+  expect((await dni()).map(n => n.id)).toEqual(przed.slice(1).map(n => n.id));
 });

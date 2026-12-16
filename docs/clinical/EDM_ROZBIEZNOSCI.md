@@ -186,7 +186,7 @@ Wpisu się nie kasuje. Po usunięciu rozbieżności zmienia się jego status.
 - **Status.** Do decyzji. Zapisane przy `docs/OTYLOSC_DO_KARTY_PLAN.md` (uzasadnienie wariantu M1); dotyczy
   całej aplikacji, nie tylko leczenia otyłości. Dla zmian, które w liście leczenia otyłości w zapisie wizyty
   robi kopia dziennika, właściciel przyjął 2026-12-15, że śladem zmiany jest dziennik (DO1 d; instrukcja
-  § 2 pkt 14). Zmiany tej listy bez wpisu w dzienniku (np. R-13) i pozostała treść wizyty — do decyzji.
+  § 2 pkt 28). Zmiany tej listy bez wpisu w dzienniku (np. R-13) i pozostała treść wizyty — do decyzji.
 
 ## R-15. Usunięcie notatki wersji wpisu dziennika otyłości poza dziennikiem
 
