@@ -47198,6 +47198,106 @@ i pojawia się podpowiedź dawek z istniejącej tabeli ChPL.
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR: dawka znów dokładnie jak wpisana,
 bez podpowiedzi.
 
+## Leczenie otyłości — monitor DocPro: BMI-SDS dziewczynki po wczytaniu pacjentki (M6, SW 1.1.790, `obesity_therapy_monitor.js` 34, 2026-12-16)
+
+**Podstawa.** Osobliwość M6 zamrożona w siatkach testów monitora (PR #1295). Decyzja właściciela z 2026-12-16:
+„poprawić, najpierw” (`docs/OTYLOSC_DO_KARTY_PLAN.md`, sekcja „Osobliwości zamrożone w siatkach”). Akceptacja kliniczna
+zmiany — w PR #1314.
+
+**Źródło i siatka — bez zmian.** BMI-SDS punktu liczy `VildaBmi.policz` (`ut`, droga z P-BMI-3) na siatce wybranej w
+DocPro (przełącznik „Źródło danych”, domyślnie OLAF — Kułaga i wsp., Eur J Pediatr 2011; reguła siatek wg P-BMI-1). Ta
+zmiana nie rusza wzoru, siatek ani zakresu wieku (poniżej 18 lat); zmienia tylko płeć podawaną do obliczenia. Liczby w
+tabeli niżej policzono na OLAF.
+
+**Problem.** Po wczytaniu pacjentki w DocPro („Wczytaj tego pacjenta” → „Odtwórz zapis” albo „Nowy pomiar”; z kodu
+wynika, że tak samo każde inne wczytanie przez `applyLoadedData` poza odtworzeniem sesji po F5, np. import pliku,
+historia wersji, skok z Karty) u dziewczynki **bez wpisów w dzienniku leczenia** kolumna BMI-SDS w tabeli punktów
+monitora pokazywała wartości policzone jak dla chłopca. Przyczyna to kolejność kroków w `applyLoadedDataImmediately`
+(`vilda_data_import_export.js`):
+1. reset formularza głównego ustawia pole „Płeć” na „M”;
+2. monitor dostaje listę punktów i rysuje tabelę; BMI-SDS punktu liczy się z płci w formularzu głównym;
+3. dopiero potem formularz dostaje płeć z zapisu („F”) i zdarzenie `change`.
+
+Monitor nie słuchał tego zdarzenia, więc tabela zostawała z liczbami chłopięcymi do następnego przerysowania, np. do
+dodania punktu. Przy wpisach w dzienniku tabela przerysowywała się po ok. 0,5 s (odczyt dziennika) i wartości były
+dziewczęce. W trybie formularza zmiana płci przez lekarza albo ustawienie płci na podstawie imienia też nie
+przerysowywały tabeli — w obie strony.
+
+**Zmiana.** Po zdarzeniu `change` pola „Płeć” formularza głównego (`#sex`) monitor:
+1. przyjmuje płeć z formularza jako zapamiętaną płeć pacjenta; pole puste — bez płci, więc nie liczy z płcią
+   poprzedniego pacjenta tej karty (zdarzenie `change` przychodzi przed `vilda:patient-loaded`, które dotąd tę pamięć
+   zerowało);
+2. przerysowuje tabelę punktów;
+3. zostawia czerwone oznaczenie błędnych pól „Data” i „Wzrost” monitora — samo rysowanie je zdejmuje, a lekarz pola nie
+   poprawił.
+
+Zmienia się tylko kolumna BMI-SDS tabeli monitora (liczba albo „—” przy pustej płci). Wzory, siatki BMI, progi ChPL,
+zapis w sejfie, dziennik leczenia, Karta pacjenta i „Zalecenia” są bez zmian.
+
+**Przypadki syntetyczne** (dane fikcyjne, siatka OLAF). Dziewczynka: Włączenie 14.04.2026, 13 l. 0 mies., 80 kg / 160
+cm; Kontynuacja 13.10.2026, 13 l. 6 mies., 75,2 kg / 162,9 cm. Chłopiec: Włączenie 03.03.2026, 14 l. 0 mies., 90 kg /
+170 cm; Kontynuacja 02.06.2026, 14 l. 3 mies., 87 kg / 171 cm. „Siatka” — przypadek zamrożony w testach; „sonda” —
+sprawdzone jednorazowo, bez testu regresyjnego.
+
+| Wejście | Przed zmianą | Po zmianie | Test |
+|---|---|---|---|
+| dziewczynka bez wpisów w dzienniku, zapis płci „F” albo „K”, „Odtwórz zapis” | +2,22 / +1,94 | +2,41 / +2,05 | siatka dziennika |
+| to samo, „Nowy pomiar” | +2,22 / +1,94 | +2,41 / +2,05 | siatka („F”); sonda („K”) |
+| to samo, potem „Uzupełnij z formularza” | +2,22 / +1,94 | +2,41 / +2,05 | siatka dziennika |
+| dziewczynka z wpisem od pacjentki w dzienniku (10.11.2026, 74,6 kg) | +2,41 / +2,05 / +2,01 | bez zmian | siatka dziennika |
+| dziewczynka, Kontynuacja 17.11.2026 (13 l. 7 mies., 74,3 kg / 163,4 cm), potem F5 | +2,41 / +2,05 / +1,97 | bez zmian | siatka (bez F5); sonda (F5) |
+| chłopiec, „Odtwórz zapis” | +2,25 / +2,11 | bez zmian | siatka („Odtwórz zapis”); sonda („Nowy pomiar”) |
+| w jednej karcie: dziewczynka, potem chłopiec, potem znów dziewczynka | dziewczynka +2,22 / +1,94 | +2,41 / +2,05; +2,25 / +2,11; +2,41 / +2,05 | sonda |
+| formularz: dziewczynka 14 l. 1 mies., cykl bez Włączenia (Kontynuacja 03.02.2026, 81 kg / 162 cm; Kontynuacja 05.05.2026, 14 l. 4 mies., 78,4 kg / 163 cm, Wegovy), lista narysowana przy „M”, lekarz wybiera „Kobieta”, potem „Mężczyzna” | +2,23 / +2,09 w każdym kroku | +2,23 / +2,09 → +2,37 / +2,19 → +2,23 / +2,09 | siatka formularza |
+| formularz: ta sama lista, „Kobieta”, potem pole płci puste | +2,23 / +2,09 w każdym kroku | +2,23 / +2,09 → +2,37 / +2,19 → „—” / „—” | siatka formularza |
+| formularz: lista przy „M”, imię „Anna” ustawia płeć „F” | +2,22 / +1,94 | +2,41 / +2,05 | sonda |
+| formularz: chłopiec 13 l. (Włączenie 92 kg / 165 cm), Kontynuacja bez daty — komunikat i czerwone pole „Data”; potem „Kobieta” | BMI-SDS bez zmian (+2,41 / +2,30), pole „Data” oznaczone | +2,65 / +2,50, pole „Data” nadal oznaczone, komunikat bez zmian | siatka formularza |
+| zapis bez płci („Nie podano”), „Odtwórz zapis” albo „Nowy pomiar”, także po pacjentce wczytanej wcześniej w tej samej karcie | +2,22 / +1,94 | „—” / „—” | siatka dziennika |
+
+**Do decyzji właściciela — pacjent bez płci.** Pacjent zapisany z płcią „Nie podano” (opcja pola „Płeć” w Gabinecie;
+także pacjent spoza bazy bez płci przeniesiony do bazy, `promoteExternalToBase`). W zwykłym wejściu DocPro formularz
+dostaje wtedy pustą płeć (przełączniki `__VILDA_HOME_*_PREVIEW__` są w nim włączone). Przed zmianą tabela monitora
+pokazywała BMI-SDS liczone jak dla chłopca (+2,22 / +1,94; przy wpisach w dzienniku „—”). Po zmianie zawsze „—” / „—”:
+monitor bez płci nie liczy BMI-SDS i nie bierze płci poprzedniego pacjenta karty. Karta pacjenta liczy tego samego
+pacjenta jak dziewczynkę (`vilda_bmi.js`: płeć inna niż „M” → „F”), także ΔBMI-SDS do ramienia z-score kryterium
+Saxendy: +2,41 / +2,05. Monitor i Karta pokazują więc różne wartości — przed zmianą chłopięce wobec dziewczęcych, po
+zmianie „—” wobec dziewczęcych. Do wyboru:
+- (a) monitor zostaje przy „—”, a Karta osobnym PR przestaje zakładać płeć żeńską — **rekomendacja**;
+- (b) monitor zostaje przy „—”, Karta bez zmian;
+- (c) monitor liczy jak Karta, czyli jak dla dziewczynki (zmiana tego PR).
+
+**Nie sprawdzono.**
+- Monitor leczenia GH (`gh_therapy_monitor.js`) — czy ma ten sam wzorzec; potrzebna osobna analiza.
+- Wczytanie inną drogą niż „Wczytaj tego pacjenta” (import pliku, historia wersji, skok z Karty) — z kodu tej samej
+  funkcji `applyLoadedData`, bez próby.
+- Płeć ustawiana bez zdarzenia `change`: reset formularza (płeć „M” przed narysowaniem listy, potem zawsze `change`) i
+  zapasowa gałąź `sharedUserData` w `restoreSharedStateImmediately` (`vilda_persist_runtime.js`) — tej gałęzi zmiana nie
+  obejmuje. Odtworzenie z `byId` wysyła `change`. Przy F5 płeć ustawia wcześniej `userData.js`, a `change` przychodzi
+  później; wynik poprawny (sonda).
+
+**Testy.** Dane wyłącznie fikcyjne.
+- Siatka dziennika `tests/e2e/otylosc-monitor-dziennik-siatka.spec.mjs`, wzorzec
+  `tests/fixtures/otylosc-monitor-dziennik-wzorzec.json`: 7 z dotychczasowych 12 przypadków zmienia BMI-SDS kroku
+  startowego, a przypadek „Uzupełnij z formularza” po „Odtwórz zapis” także kroku uzupełnienia — razem 18 wierszy, tylko
+  kolumna BMI-SDS. Trzy nowe przypadki zamrażają pacjenta bez płci („Odtwórz zapis”, „Nowy pomiar”, „Nowy pomiar” po
+  pacjentce w tej samej karcie).
+- Siatka formularza `tests/e2e/otylosc-monitor-siatka.spec.mjs`, wzorzec `tests/fixtures/otylosc-monitor-wzorzec.json`:
+  148 dotychczasowych przypadków bez zmian, trzy nowe (zmiana płci w obie strony, płeć usunięta, błędne pole i zmiana
+  płci).
+- Kontrola mutacyjna: usunięcie nasłuchu zmiany płci, usunięcie przyjęcia płci z formularza i usunięcie zachowania
+  oznaczeń błędnych pól — każda zmienia wynik siatki.
+
+**Wpływ kliniczny.** Po wczytaniu pacjentki bez wpisów w dzienniku BMI-SDS w tabeli monitora DocPro liczy się teraz z
+płcią żeńską — na OLAF w przykładzie +2,41 zamiast +2,22 przy Włączeniu i +2,05 zamiast +1,94 przy Kontynuacji. Wielkość
+i znak dawnego błędu zależały od siatki (w przykładach 13–14 lat): OLAF zaniżało BMI-SDS dziewczynki o 0,10–0,20,
+Palczewska o 0,33–0,41, a WHO zawyżało o 0,20–0,24 (np. Włączenie +2,95 zamiast +2,75). Kategoria BMI („Otyłość”) i
+werdykty wg ChPL się nie zmieniają — monitor ich z tej liczby nie liczy. Po wczytaniu chłopca bez zmian. W trybie
+formularza tabela przelicza się po każdej zmianie płci, w obie strony: lista narysowana przy „Kobieta” po wyborze
+„Mężczyzna” pokazuje teraz wartości chłopięce. Pacjent bez płci: „—” (zob. „Do decyzji właściciela”). BMI-SDS monitora
+jest tylko wyświetlane: nie trafia do sejfu, dziennika, Karty pacjenta ani kryteriów ChPL.
+
+**Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
+
 ## Pomiary z dziennika leczenia na siatkach i w analizie trajektorii Karty pacjenta (P-OTYLOSC-SIATKI, SW 1.1.559, `vilda_cykle_leczenia.js` 11, `vilda_trajectory_analysis.js` 46, `vilda_auth_ui.js` 574, `vilda_auth_ui.css` 86, 2026-11-19)
 
 **Decyzje właściciela** (2026-11-19, temat C, makieta „Leczenie otyłości — wpisy z dziennika na siatkach”):
@@ -56639,58 +56739,3 @@ Zmiana dotyczy nawigacji. Wzory, progi, jednostki, dane i zapis pozostają bez
 zmian. Fikcyjne przypadki odtwarzają testy `home-dialog-history.test.mjs`,
 `historia-okien-startu.spec.mjs` (komputer) i
 `historia-okien-startu-mobile.spec.mjs` (telefon).
-
-
-## Leczenie otyłości — monitor DocPro: BMI-SDS dziewczynki po wczytaniu pacjentki (M6, SW 1.1.788, `obesity_therapy_monitor.js` 34, 2026-12-16)
-
-**Podstawa.** Osobliwość M6 zamrożona w siatkach testów monitora (PR #1295, `docs/OTYLOSC_DO_KARTY_PLAN.md`). Kolejność
-prac przyjęta przez właściciela 2026-12-16: M6 jako pierwsza poprawka po scaleniu siatek. Akceptacja kliniczna zmiany —
-w PR z tą zmianą.
-
-**Problem.** Po „Wczytaj tego pacjenta” u dziewczynki kolumna BMI-SDS w tabeli punktów monitora DocPro pokazywała
-wartości policzone jak dla chłopca. Przyczyna to kolejność kroków w `applyLoadedDataImmediately`
-(`vilda_data_import_export.js`):
-1. reset formularza głównego ustawia pole „Płeć” na „M”;
-2. monitor dostaje listę punktów i rysuje tabelę; BMI-SDS punktu liczy się z płci w formularzu głównym (`ut` →
-   `VildaBmi.policz`, droga z P-BMI-3);
-3. dopiero potem formularz dostaje płeć z zapisu („F”) i zdarzenie `change`.
-
-Monitor nie słuchał tego zdarzenia, więc tabela zostawała z liczbami chłopięcymi do następnego przerysowania, np. do
-dodania punktu. Tak samo w trybie formularza: zmiana płci przez lekarza albo ustawienie płci na podstawie imienia nie
-przerysowywały tabeli.
-
-**Zmiana.** Monitor przerysowuje tabelę punktów po zdarzeniu `change` pola „Płeć” formularza głównego (`#sex`). Wzory,
-siatki BMI, progi ChPL, zapis w sejfie, dziennik leczenia, Karta pacjenta i „Zalecenia” są bez zmian. Zmienia się tylko
-liczba w kolumnie BMI-SDS tabeli monitora: liczy się z płcią, którą formularz ma po wczytaniu pacjenta.
-
-**Przypadki syntetyczne** (dane fikcyjne; dziewczynka 13 l., Włączenie 14.04.2026 80 kg / 160 cm, Kontynuacja 13.10.2026
-75,2 kg / 162,9 cm; chłopiec 14 l., Włączenie 03.03.2026 90 kg / 170 cm, Kontynuacja 02.06.2026 87 kg / 171 cm):
-
-| Wejście | Przed zmianą | Po zmianie |
-|---|---|---|
-| dziewczynka, zapis płci „F” albo „K”, „Odtwórz zapis” albo „Nowy pomiar” | +2,22 / +1,94 | +2,41 / +2,05 |
-| to samo, potem „Uzupełnij z formularza” | +2,22 / +1,94 | +2,41 / +2,05 |
-| to samo, potem Kontynuacja 17.11.2026 (74,3 kg, 163,4 cm) i F5 | +2,41 / +2,05 / +1,97 | bez zmian |
-| chłopiec „M”, „Odtwórz zapis” albo „Nowy pomiar” | +2,25 / +2,11 | bez zmian |
-| formularz: lista dziewczynki 14 l. narysowana przy „M”, lekarz wybiera „Kobieta”, potem „Mężczyzna” | +2,23 / +2,09 we wszystkich krokach | +2,23 / +2,09 → +2,37 / +2,19 → +2,23 / +2,09 |
-| formularz: lista przy „M”, imię „Anna” ustawia płeć „F” | +2,22 / +1,94 | +2,41 / +2,05 |
-
-**Do decyzji właściciela.** Zapis pacjenta bez płci (`sex: ""`, tylko przy flagach podglądu Home) i „Odtwórz zapis”:
-przed zmianą +2,22 / +1,94 (liczone jak dla chłopca), po zmianie „—” / „—”, bo monitor bez płci „M” albo „F” nie liczy
-BMI-SDS. Przy „Nowym pomiarze” w tej sytuacji zostaje +2,22 / +1,94 — ta usterka istniała wcześniej i ta zmiana jej nie
-dotyczy.
-
-**Nie sprawdzono.** Monitor leczenia GH (`gh_therapy_monitor.js`) — czy ma ten sam wzorzec; potrzebna osobna analiza.
-Wczytanie dziewczynki, a potem chłopca w tej samej karcie — sprawdzone tylko z kodu. Ciche ustawienia płci w formularzu
-poza F5 (np. przez `vilda_persist_runtime`) nie wysyłają `change` i nie są objęte.
-
-**Testy.** Dane wyłącznie fikcyjne. Siatki `tests/e2e/otylosc-monitor-dziennik-siatka.spec.mjs` (7 z 12 przypadków
-zmienia BMI-SDS kroku startowego, wzorzec `tests/fixtures/otylosc-monitor-dziennik-wzorzec.json`) i
-`tests/e2e/otylosc-monitor-siatka.spec.mjs` (nowy przypadek „płeć w formularzu głównym zmieniona po narysowaniu listy”,
-pozostałe 148 bez zmian). W obu kontrola mutacyjna: usunięcie nasłuchu zmiany płci zmienia wynik siatki.
-
-**Wpływ kliniczny.** U dziewczynek BMI-SDS w tabeli monitora DocPro po wczytaniu pacjentki jest teraz policzone z płcią
-żeńską (w przykładzie +2,41 zamiast +2,22 przy Włączeniu). U chłopców bez zmian. Werdykty wg ChPL, Karta pacjenta i dane
-zapisane bez zmian.
-
-**Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.

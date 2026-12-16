@@ -1253,7 +1253,7 @@ Monitor:
 | M3 | 99,95 pokazane jako „100”; tygodnie cyklu raz z ułamkiem, raz bez | poprawić | przy przenoszeniu do Karty (etap 7) |
 | M4 | punkt bez wzrostu pokazuje stare zapisane BMI i wzrost „0” | poprawić: „—” zamiast 0 i bez starego BMI | osobny PR |
 | M5 | wzrost w tabeli zaokrąglony do pełnych cm | poprawić: 0,1 cm | przy przenoszeniu do Karty (etap 7) |
-| M6 | u dziewczynki BMI-SDS liczone jak dla chłopca po „Odtwórz zapis” i „Nowy pomiar” | poprawić | najpierw |
+| M6 | u dziewczynki bez wpisów w dzienniku BMI-SDS liczone jak dla chłopca po wczytaniu pacjentki („Odtwórz zapis”, „Nowy pomiar”) i po zmianie płci w formularzu | poprawić — zrobione w PR #1314 (SW 1.1.790, `obesity_therapy_monitor.js` 34, wpis w ALGORITHMS, wzorce odtworzone) | najpierw (zrobione) |
 | M7 | baner „Zapis wymaga uporządkowania” i `obesityTherapyMonitorSetPoints` zmieniają listę z pominięciem dziennika (U6) | poprawić | etap 1 |
 | M8 | zmiana daty nie przelicza wieku; wiek „13,5” lat i „14” miesięcy bez normalizacji | poprawić: wiek z daty urodzenia i daty wpisu | osobny PR |
 | M9 | po dodaniu punktu czyszczą się masa, wzrost i data, a wiek, lek i dawka zostają | zostawić (DocPro wygaszany) | — |
@@ -1717,7 +1717,7 @@ poprawiło wiersze 6–8, 9, 10, 14, 19, 21–22, 25–27, 33–36, 39 i 43.
 | 13 | Formaty liczb, procent ze znakiem, SDS | monitor · `F`, `it`, `at` | Z |
 | 14 | BMI punktu (`L`); zapis z 1 miejscem po przecinku przy dodaniu i edycji (`vt`, `Ed`) | `L`, `vt`, `Ed` | Z, kopia |
 | 15 | BMI-SDS (poniżej 18 lat, znana płeć) | `ut` | D → `VildaBmi.policz` |
-| 16 | Płeć z formularza albo z sejfu | `ot`, `U` | Z |
+| 16 | Płeć z formularza albo z sejfu; po zmianie płci w formularzu głównym zapamiętana płeć = płeć z formularza i tabela rysuje się od nowa (M6) | `ot`, `U`, nasłuch w `j` | Z |
 | 17 | Odczyt i sprawdzanie dat | `H`, `K`, `A` | Z, kopia |
 | 18 | Wiek w miesiącach, zapis „X l. Y mies.” | `D`, `ct` | Z, kopia |
 | 19 | Sprawdzenie pól przy dodaniu (masa, wiek, wzrost, data z przyszłości; bez modułu cykli także Włączenie bez daty) | `vt` | Z, wzrost częściowo C (`Hc`, `Hw`) |
