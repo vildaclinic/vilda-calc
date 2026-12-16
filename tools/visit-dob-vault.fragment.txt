@@ -1,0 +1,65 @@
+// The form can be saved more than once, including a first save for a document.
+// Read the exact sealed visit. Never copy a date already present in an archived
+// visit back into a chart where the clinician may have deliberately removed it.
+async function VisitFillMissingDob(patient, originals, json, session, expected, snapshot, previousVisits) {
+  const first = FirstVisitSources.get(originals);
+  if (!ProfileEnabled() || first?.profile?.data.user.dobISO) return null;
+  const visit = JSON.parse(json), dobISO = ut(visit.user?.dobISO);
+  if (!dobISO) return null;
+  const {patientId} = patient, account = b, adapter = I();
+  function check() {
+    VisitAssertExpected(session, expected);
+    if (I() !== adapter || b !== account || visit.visit?.patientId !== patientId ||
+        visit.visit.visitId !== expected.visitId) throw VisitChanged();
+  }
+  check();
+  // FirstVisitFence already covers the exact profile rows read at admission.
+  // An in-place save must fence its own read in the same commit as the visit.
+  const before = first ? first.notes : await ProfileOwnHeaderRows(patientId, check);
+  check();
+  const plan = VisitCommitHeaders.get(patient);
+  if (plan && !first) plan.lists.push({store:'patientNotes', patientId, visitProfile:true, before});
+  // With no independent profile the newest clinical visit itself supplies the
+  // date. Only an older correction needs to materialize a separate profile.
+  if (!before.length) {
+    const others = (first?.visits || previousVisits).filter(row => row.snapshotId !== snapshot.snapshotId);
+    const newest = Bvisit_groups([...others, {...snapshot, payload:visit}], patientId)[0];
+    if (newest?.visitId === expected.visitId) return null;
+  }
+  let current = first?.profile;
+  if (!current && before.length) {
+    const notes = await ProfileRawNotes(patientId, check, new Map([[patientId, before]]));
+    current = ProfileModel().project(notes, {patientId});
+  } else if (!current) current = await ProfileRead(patientId);
+  check();
+  if (!current?.editable || !current.data?.user || !['ready', 'legacy'].includes(current.status)) throw VisitChanged();
+  if (current.data.user.dobISO) return null;
+  const note = await VisitDobNote(current, patientId, dobISO, check, account, adapter);
+  check();
+  if (plan) {
+    plan.rows.push({store:'patientNotes', key:note.id, before:null, after:note},
+      {store:'patientNoteTombstones', key:note.id, before:null});
+  } else {
+    // runNative owns the whole transaction, including these staged records.
+    if (adapter.__vildaProtectedAdapter !== true || PatientWorkspaceActive?.runtime.adapter !== adapter ||
+        await adapter.getPatientNoteForUser(account, note.id) ||
+        await adapter.getPatientNoteTombstoneForUser(account, note.id)) throw VisitChanged();
+    check();
+    await adapter.putPatientNoteForUser(account, note);
+    check();
+  }
+  return note.id;
+}
+
+// A legacy baseline can contain values the modern profile editor would trim
+// or convert. Do not silently change other fields while adding a date.
+function VisitDobData(current, dobISO) {
+  const target = {...current.data, user:{...current.data.user, dobISO}};
+  try {
+    const data = ProfileModel().normalizeData(target);
+    if (Bnp_kanon(data) === Bnp_kanon(target)) return data;
+  } catch (error) {
+    if (error?.code !== 'PATIENT_PROFILE_INVALID') throw error;
+  }
+  throw ProfileFailure('INVALID', 'Sprawdź dane w „Edytuj pacjenta” przed uzupełnieniem daty urodzenia w starszej kartotece.');
+}

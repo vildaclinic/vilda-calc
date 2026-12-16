@@ -201,6 +201,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     (R-12). Od etapu 8a monitor w DocPro tylko pokazuje dane (R-13). Od etapu 1, gdy notatkę wersji wpisu usunięto poza
     dziennikiem, liczy się poprzednia zachowana wersja, a ocena wg ChPL jest wstrzymana (DO14 e z tego samego dnia;
     R-15). Pytanie prawne z § 5 pozostaje otwarte.
+30. **Uzupełnienie daty urodzenia z wizyty (decyzja właściciela z 2026-12-16).**
+    Zapis wizyty uzupełnia pustą datę urodzenia w kartotece datą wpisaną podczas wizyty.
+    Kolejne nowe wizyty korzystają z tej daty. Pozostałe dane kartoteki, jej wcześniejsze
+    rewizje i inne wizyty pozostają bez zmian. Korektę istniejącej daty wykonuje się
+    przez „Edytuj pacjenta”.
 
 ## 3. Reguły do brania pod uwagę
 
