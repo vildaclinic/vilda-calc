@@ -130,6 +130,27 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     opis, lek z wpisanymi dawkami oraz odstęp ponownej kontroli dla kategorii wyniku.
     Przeniesienie tych pól nie oznacza wyliczania ani rekomendowania dawki lub terminu.
 
+21. **Serie w Terminarzu (2026-12-16).** Właściciel zaakceptował w etapie 3 ochronę
+    właściciela wpisu i ponawianie częściowego zapisu tylko dla tej samej osoby
+    i tych samych parametrów, w tym dat i wpisanych dawek. Sprawdź całą serię przed
+    operacją grupową. W razie niezgodności zachowaj wpisy obu osób do indywidualnej
+    oceny, bez automatycznego przypisywania lub usuwania. Po przeniesieniu notatki
+    na inną kartę otwarty edytor zachowuje szkic i zgłasza zmianę właściciela.
+    Wybór wersji do nadpisania jest dostępny wyłącznie w obrębie tej samej karty.
+    Ponowienie nie może nadpisać cudzej korekty ani przywrócić usuniętego terminu.
+    Nie zmieniaj reguł wyliczania
+    harmonogramu ani znaczenia danych klinicznych.
+
+22. **Epikryza (2026-12-16).** Właściciel zaakceptował ochronę epikryzy przy zmianie
+    pacjenta, wizyty lub konta, zamknięciu karty i użyciu „Wyczyść”. Usuń z ekranu
+    formularz i wynik także przy powrocie do tej samej osoby. Sprawdzaj sesję i źródło
+    przed generowaniem, kopiowaniem i pobraniem, również po oczekiwaniu na plik DOCX.
+    Pozostaw dostęp PRO do bieżącego niezapisanego formularza bez zapisu wizyty.
+23. **Kopia wizyty i zapis z menu (2026-12-16).** Właściciel zaakceptował ochronę
+    wcześniejszej wersji szkicu po awarii lub aktualizacji, opisaną w pkt 14.
+    Odbierz opóźnione potwierdzenie tylko dla tej samej sesji, karty i wizyty.
+    Przejście na inną stronę nie może oznaczyć nowego formularza jako zapisany.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

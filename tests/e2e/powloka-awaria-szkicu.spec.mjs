@@ -237,3 +237,47 @@ for (const interruption of ['odmowa zapisu', 'stara kopia', 'wznowiony zapis']) 
     expect(final.b).toEqual(before.b);
   });
 }
+
+async function checkForm(frame, stage, expected) {
+  const snapshot = () => frame.evaluate(() => {
+    const status = window.VildaSaveStatusIndicator;
+    const {state, ready} = status.getCurrentDecision();
+    return {state, ready, status:status.getState(),
+      refHasMarker:!!JSON.parse(status._readPersistedRef()?.fp || 'null')?.core?._vildaVisitDraft,
+      canonicalHasMarker:!!JSON.parse(status._computeCanonicalFingerprint())?.core?._vildaVisitDraft,
+      draftHasMarker:!!window.VildaPersistence.readMainSession()?._vildaVisitDraft};
+  });
+  await expect.poll(snapshot, {timeout: 15_000, message: stage}).toEqual({state:expected,ready:true,status:expected,
+    refHasMarker:false,canonicalHasMarker:false,draftHasMarker:true});
+}
+
+test('tylko znacznik szkicu, zapis, F5 i poprawka innego pola', async ({page}) => {
+  const {frame,ids,menu,before,records}=await begin(page);
+  const {visitId, snapshotId, rev}=before.a[0];
+  const state = owner => owner.evaluate(id => window.VildaHomeEncounter.state(id),ids.a);
+  await checkForm(frame, 'otwarta', 'saved');
+  await frame.locator('#weight').fill('47');
+  await frame.locator('#weight').blur();
+  await checkForm(frame, 'zmiana masy', 'dirty');
+  await menu.locator('#saveDataBtnSidebar').click();
+  await expect.poll(()=>state(frame),{timeout:30000}).toMatchObject({visitId, snapshotId, revision:rev+1,busy:false});
+  await checkForm(frame, 'zapis', 'saved');
+  const stored = await records(frame);
+  expect(stored.a).toMatchObject([{visitId,snapshotId,rev:rev+1,payload:{user:{weight:47,height:158}}}]);
+  expect(stored.a[0].payload).not.toHaveProperty('_vildaVisitDraft');
+  expect(stored.b).toEqual(before.b);
+  await page.reload({waitUntil:'load'});
+  const start = await shellFrame(page);
+  await readyForPatient(start);
+  await expect.poll(()=>state(start),{timeout:30000}).toMatchObject({visitId,snapshotId,mode:'edit',revision:rev+1,busy:false});
+  if (!await start.locator('#height').isVisible()) await showRestoredAnalysis(start);
+  await expect(start.locator('#weight')).toHaveValue('47');
+  await checkForm(start,'po F5','saved');
+  await start.locator('#height').fill('160');
+  await start.locator('#height').blur();
+  await checkForm(start,'zmiana wzrostu po F5','dirty');
+  await start.locator('#height').fill('158');
+  await start.locator('#height').blur();
+  await checkForm(start,'cofnięcie zmiany po F5','saved');
+  expect(await records(start)).toEqual(stored);
+});

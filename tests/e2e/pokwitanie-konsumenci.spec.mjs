@@ -1,4 +1,6 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { openAnonymousForm } from '../support/gabinet-visit-navigation.mjs';
 import { czekajNaOdtworzenieSesji } from '../support/sesja-czekanie.mjs';
 
 // P-POKWITANIE-KONSUMENCI (decyzja właściciela 2026-10-15): konsumenci, które do tej pory
@@ -83,19 +85,20 @@ test.describe('HOMA-IR — etap dojrzewania z typowanej osi', () => {
 });
 
 test('kreator epikryzy wypełnia G i P z oceny bieżącej wizyty', async ({ page }) => {
-  await terms(page);
-  await page.goto('/index.html', { waitUntil: 'load' });
-  await page.getByRole('button', { name: 'Korzystaj bez logowania', exact: true }).click();
-  await page.waitForFunction(() => Boolean(window.VildaPubertyAssessmentContext && window.VildaEpicrisisUI));
-  await czekajNaOdtworzenieSesji(page);
+  test.setTimeout(150_000);
+  await createFictionalAccount(page, { waitForAccountReadyBeforeReload: true });
+  await openAnonymousForm(page);
   await page.locator('#sex').selectOption('M');
   await page.locator('#age').fill('12');
   await page.locator('#height').fill('150');
   await page.locator('#weight').fill('40');
   await page.locator('#tannerToggleBtn').click();
-  await page.locator('.vpa-segments [data-puberty-axis="G"][data-puberty-stage="3"]').click();
-  await page.locator('.vpa-segments [data-puberty-axis="P"][data-puberty-stage="2"]').click();
-  await page.evaluate(() => window.VildaEpicrisisUI.show());
+  const dialog = page.getByRole('dialog', { name: 'Dane pokwitaniowe', exact: true });
+  await dialog.locator('[data-puberty-select-axis="G"]').selectOption('3');
+  await dialog.locator('[data-puberty-select-axis="P"]').selectOption('2');
+  await dialog.getByRole('button', { name: 'Zastosuj dane pokwitaniowe', exact: true }).click();
+  await expect(dialog).toBeHidden();
+  expect(await page.evaluate(() => window.VildaEpicrisisUI.show())).toBe(true);
   for (let step = 0; step < 4 && !(await page.locator('#epi-tanner-g').count()); step += 1) {
     await page.getByRole('button', { name: 'Dalej →' }).click();
   }

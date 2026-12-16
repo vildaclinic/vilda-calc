@@ -2,6 +2,7 @@ import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { fileURLToPath } from 'node:url';
+import { applyCalendarNoteDelta, restoreCalendarNoteBaseline } from './calendar-note-vault-delta.mjs';
 
 const base = '1c1836d4711aee9ada91120c424d940735a08ef6d78e889ca1ad46e32562d903';
 const integrated = '3d9975c7ed065c94864f0ca9c5da9a2c56e540652636ec3a61bb99f6b573d13a';
@@ -85,9 +86,10 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreVisitCommitBaseline(source) {
+  source = restoreCalendarNoteBaseline(source);
   return hash(source) === integrated ? transform(source, true) : source;
 }
-export function applyVisitCommitDelta(source) { return transform(source, false); }
+export function applyVisitCommitDelta(source) { return applyCalendarNoteDelta(transform(source, false)); }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const vault = new URL('../vilda_vault.js', import.meta.url);
