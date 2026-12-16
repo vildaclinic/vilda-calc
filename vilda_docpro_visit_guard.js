@@ -145,6 +145,8 @@
     if (!action || action.reason) return;
     const feedback = d.getElementById('docproFinishFeedback');
     feedback.textContent = '';
+    const notice = () => d.getElementById(w.VildaDymek?.ID);
+    const previousNotice = notice();
     finishing = true;
     refreshFinish('edit');
     let finished = false;
@@ -153,7 +155,9 @@
     finally {
       finishing = false;
       const current = api.getWorkingVisitFinishAction();
-      if (!finished && current?.visitId === action.visitId && current.patientId === action.patientId) {
+      const latest = notice();
+      const reported = latest !== previousNotice && latest?.dataset.visitFinishProblem === 'true';
+      if (!finished && !reported && current?.visitId === action.visitId && current.patientId === action.patientId) {
         finishFeedbackVisit = action;
         feedback.textContent = current.reason || 'Wizyta nadal jest otwarta. Sprawdź stan zapisu przed jej zakończeniem.';
       }
