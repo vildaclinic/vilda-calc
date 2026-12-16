@@ -95,11 +95,27 @@ test.describe('P-SCALANIE-SEKCJE — „Scal pacjentów” z prawdziwym zapisem 
     });
     const zapisX = await page.evaluate(() => window.collectUserData());
     expect(zapisX.plan, 'kontrola: wybór lekarza w zapisie X').toMatchObject({ palFactor: 1.8, palWybrany: true });
+    // Formularz nadal jest przypisany do Y. Nawet forceNew nie może przenieść
+    // tej wizyty do nowej kartoteki. Sprawdź odmowę przed utworzeniem X.
+    expect(zapisX.visit.patientId).toBe(y);
+    const przed = await page.evaluate(id => window.VildaVault.getPatient(id), y);
+    expect(await page.evaluate(async z => {
+      try { await window.VildaVault.savePatient(z, { dedup: false, forceNew: true }); }
+      catch (error) { return error.code; }
+      return null;
+    }, zapisX)).toBe('PATIENT_RECORD_INVALID');
+    expect(await page.evaluate(id => window.VildaVault.getPatient(id), y)).toEqual(przed);
+    expect(await page.evaluate(async () => (await window.VildaVault.listPatients()).length)).toBe(1);
     const x = await page.evaluate(async (z) => {
       z.user.dobISO = '2022-01-10';
+      z.visit = window.VildaVisitContext.create({ clinicalDateISO: z.visit.clinicalDateISO });
       return (await window.VildaVault.savePatient(z, { dedup: false, forceNew: true })).patientId;
     }, zapisX);
     await czekajNaPacjentow(page, 2);
+    expect(x).not.toBe(y);
+    const wizytaX = await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots[0].payload.visit, x);
+    expect(wizytaX.patientId).toBe(x);
+    expect(wizytaX.visitId).not.toBe(zapisX.visit.visitId);
 
     // Pacjenci → Duplikaty → „Zostaw ten, scal pozostałe” na Y (wiersz bez daty urodzenia).
     await page.evaluate(() => window.VildaAuthUI.showPatientsList(() => {}));
