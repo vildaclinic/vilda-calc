@@ -1,4 +1,5 @@
 import { expect, test } from '../support/test-czas.mjs';
+import { acceptPatientInForm } from '../support/accepted-patient-load.mjs';
 import { zaloguj } from '../support/gh-wznowienie.mjs';
 import { G1, G_DO_I, INC_PACJENT, I_DO_G } from '../support/karta-leczenie.mjs';
 
@@ -218,16 +219,7 @@ test('GPB-5 I→G z sejfu: wczytanie pacjenta na DocPro, karta i „Monitorowani
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function' && Boolean(window.vildaGhIgfPersistApi)
     && typeof window.applyLoadedData === 'function', null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
-  // Wczytanie tak, jak robi to zakładka Pacjenci (wzorzec skok-gh-rozgloszenie).
-  await page.evaluate(async (id) => {
-    const p = await window.VildaVault.getPatient(id);
-    const snap = p.snapshots[0];
-    window.applyLoadedData(snap.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: id, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
-    }));
-  }, pid);
+  await acceptPatientInForm(page, pid);
   await expect.poll(() => page.evaluate(() => (window.ghTherapyPoints || []).length)).toBe(3);
   await page.evaluate(() => {
     window.vildaGhIgfPersistApi.ensureMounted();
@@ -313,15 +305,7 @@ test('GPB-8 G→I z sejfu: wczytanie przy karcie z listą rhGH — IGF-1, Increl
   await page.goto('/docpro.html', { waitUntil: 'load' });
   await page.waitForFunction(() => typeof window.refreshGHTherapyMonitor === 'function' && Boolean(window.vildaGhIgfPersistApi)
     && typeof window.applyLoadedData === 'function', null, { timeout: 60000 });
-  await page.waitForTimeout(2500);
-  await page.evaluate(async (id) => {
-    const p = await window.VildaVault.getPatient(id);
-    const snap = p.snapshots[0];
-    window.applyLoadedData(snap.payload);
-    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
-      detail: { patientId: id, savedAtISO: snap.savedAtISO || null, snapshotCount: p.snapshotCount || 1, source: 'pick' },
-    }));
-  }, pid);
+  await acceptPatientInForm(page, pid);
   await expect.poll(() => page.evaluate(() => (window.ghTherapyPoints || []).length)).toBe(2);
   await page.waitForTimeout(1500);
   await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
@@ -335,6 +319,85 @@ test('GPB-8 G→I z sejfu: wczytanie przy karcie z listą rhGH — IGF-1, Increl
   expect((await dawkaIData(page)).dawka).toBe('0.08');
   await page.waitForTimeout(1500);
   expect(await page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
+});
+
+test('DocPro: samo zdarzenie o wczytaniu pacjenta nie potwierdza zapisu jego kopii', async ({ page }) => {
+  test.setTimeout(150_000);
+  await zaloguj(page);
+  const pid = await page.evaluate(async r => (await window.VildaVault.savePatient(r, { dedup: false })).patientId, G_DO_I);
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault.isUnlocked()
+    && window.VildaDataImportExport?.getSaveReadiness().ready);
+  await page.evaluate(() => window.VildaDataImportExport.whenInitialMainSessionRestoreSettled());
+  const przed = await page.evaluate(async id => {
+    const patient = await window.VildaVault.getPatient(id);
+    const snapshot = patient.snapshots[0];
+    // Symulacja starego nadawcy, który nie przekazuje potwierdzenia z operacji wczytania.
+    window.applyLoadedData(structuredClone(snapshot.payload));
+    document.dispatchEvent(new CustomEvent('vilda:patient-loaded', {
+      detail: { patientId: id, savedAtISO: snapshot.savedAtISO, snapshotCount: patient.snapshotCount, source: 'pick' },
+    }));
+    return patient.snapshots;
+  }, pid);
+  await expect.poll(() => page.evaluate(() => ({
+    punkty: window.ghTherapyPoints?.length,
+    niepotwierdzony: window.VildaDataImportExport.hasUnconfirmedMainSessionWrite(),
+    stan: window.VildaSaveStatusIndicator.getState(),
+  }))).toEqual({ punkty: 2, niepotwierdzony: true, stan: 'dirty' });
+  expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots, pid)).toEqual(przed);
+});
+
+test('DocPro: odrzuca inną osobę w wizycie i spóźniony odczyt A po zmianie osoby lub konta', async ({ page }) => {
+  test.setTimeout(150_000);
+  await zaloguj(page);
+  const ids = await page.evaluate(async records => {
+    const result = [];
+    for (const record of records) result.push((await window.VildaVault.savePatient(record, { dedup: false })).patientId);
+    return result;
+  }, [I_DO_G, G_DO_I]);
+  const [a, b] = ids;
+  expect(a).not.toBe(b);
+  await page.goto('/docpro.html', { waitUntil: 'load' });
+  const historia = () => page.evaluate(ids => Promise.all(ids.map(async id => (await window.VildaVault.getPatient(id)).snapshots)), ids);
+  const przed = await historia();
+  await acceptPatientInForm(page, a);
+
+  // Odczyt rozpoczęty dla A. Zachowujemy w tym dokumencie rzeczywiste uprawnienie
+  // do dokończenia wczytania, z danymi z sejfu, bez ich stosowania w formularzu.
+  const rozpocznij = () => page.evaluateHandle(async id => {
+    const api = window.VildaDataImportExport;
+    const token = api.captureAcceptedPatientLoad({ patientId: id });
+    const data = (await window.VildaVault.getPatient(id)).snapshots[0].payload;
+    if (!api.isAcceptedPatientLoadCurrent(token)) throw new Error('Nie rozpoczęto wczytywania A');
+    return other => {
+      const payload = other ? { ...data, visit: { ...data.visit, patientId: other } } : data;
+      const calls = [];
+      const ok = api.runAcceptedPatientLoad(token, payload, {
+        apply: () => calls.push('apply'), publish: () => calls.push('publish'),
+      });
+      return { ok, calls };
+    };
+  }, a);
+  const odrzucony = { ok: false, calls: [] };
+  const bledny = await rozpocznij();
+  expect(await bledny.evaluate((finish, id) => finish(id), b)).toEqual(odrzucony);
+
+  const opozniony = await rozpocznij();
+  await acceptPatientInForm(page, b);
+  expect(await opozniony.evaluate(finish => finish())).toEqual(odrzucony);
+  await expect(page.locator('#firstName')).toHaveValue('Gerwazy');
+  expect(await page.evaluate(() => window.ghTherapyPoints.map(point => point.id))).toEqual(['gi-s', 'gi-c']);
+  await acceptPatientInForm(page, a);
+  expect(await opozniony.evaluate(finish => finish())).toEqual(odrzucony);
+  await expect(page.locator('#firstName')).toHaveValue('Ignacy');
+  expect(await page.evaluate(() => window.ghTherapyPoints.map(point => point.id))).toEqual(['ig-s', 'ig-c1', 'ig-c2']);
+  expect(await historia()).toEqual(przed);
+
+  const poprzednieKonto = await rozpocznij();
+  const konto = await page.evaluate(() => window.VildaVault.getCurrentUser().userId);
+  await page.evaluate(() => window.VildaVault.createUser('DrugieFikcyjne#2026', { label: 'Drugie konto testowe', iterations: 10000 }));
+  expect(await page.evaluate(() => window.VildaVault.getCurrentUser().userId)).not.toBe(konto);
+  expect(await poprzednieKonto.evaluate(finish => finish())).toEqual(odrzucony);
 });
 
 // Edycja punktu z tabeli: „Edytuj” w wierszu i „Rozumiem” w nakładce, jak lekarz.
