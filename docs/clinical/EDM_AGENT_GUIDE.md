@@ -180,6 +180,25 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     przy zapisie i przerwij go, gdy właściwa kartoteka, wersja lub dostępność
     identyfikatora nie są potwierdzone. Nie przypisuj szkicu do innego pacjenta
     i nie przywracaj automatycznie zapisów z kosza.
+28. **Lista leczenia otyłości w zapisie wizyty jest kopią dziennika.** Źródłem wpisów leczenia otyłości
+    jest dziennik (notatki pacjenta; każda wersja wpisu zapisana raz). Lista `obesityTherapyPoints`
+    w zapisie wizyty jest jego kopią dla list pacjentów. Kopia zmienia listę w zapisanej wizycie tylko
+    z zapisem tej wizyty (pkt 1 i 12 obowiązują bez zmian), bez zachowania poprzedniej listy; śladem
+    zmiany są wersje wpisów w dzienniku. Ślad nie jest pełny: DocPro zmienia listę także bez wpisu
+    w dzienniku (R-13), a notatkę wersji można usunąć poza dziennikiem (R-15). Dotyczy tylko tej listy,
+    do etapu 9 planu (decyzja właściciela z 2026-12-15, DO1 w `docs/OTYLOSC_DO_KARTY_PLAN.md`; R-14).
+29. **Leczenie otyłości w Karcie (2026-12-16).** Właściciel przyjął decyzje DO2–DO4 i DO11 planu
+    `docs/OTYLOSC_DO_KARTY_PLAN.md`. Włączenie, Zakończenie, zmiana leku i pierwszy wpis cyklu powstają tylko w otwartej
+    wizycie, nowej albo najpóźniej zapisanej, i od razu ją zapisują. Poza wizytą wolno dodać tylko Kontynuację z masą od
+    pacjenta (źródło „Pacjent”), także ze zmianą dawki tego samego leku, oraz ją poprawić, usunąć i cofnąć usunięcie.
+    Poza wizytą działa też wybór jednej z dwóch równoległych wersji wpisu, także gdy przywraca unieważniony wpis
+    (DO2 f). To zapisane wyjątki od pkt 1 (R-11). Zgłoszenie odstawienia albo zmiany leku bez wizyty w gabinecie wpisuje
+    się w rozpoczętej wizycie bez pomiarów. Wpis z otwartej wizyty dostaje jej oznaczenie (nie dotyczy Kontynuacji ze
+    źródłem „Pacjent”), a Kosz wizyty nie usuwa wpisu ani zapisanego w tej wizycie unieważnienia. Zdarzenie przebiegu z
+    wcześniejszej wizyty unieważnia się z przyczyną; dodane w bieżącej wizycie można usunąć i cofnąć usunięcie, a ślad
+    zostaje na liście usuniętych wpisów (R-12). Od etapu 8a monitor w DocPro tylko pokazuje dane (R-13). Od etapu 1, gdy
+    notatkę wersji wpisu usunięto poza dziennikiem, liczy się poprzednia zachowana wersja, a ocena wg ChPL jest
+    wstrzymana (DO14 e z tego samego dnia; R-15). Pytanie prawne z § 5 pozostaje otwarte.
 
 ## 3. Reguły do brania pod uwagę
 
@@ -223,3 +242,7 @@ Dz.U. 2026 poz. 1573.
   ustawy o prawach pacjenta, od 1.07.2026).
 - Czy Vilda stanie się systemem EDM w rozumieniu rozporządzenia (UE) 2025/327 (EHDS), z terminami
   z 2029 i 2031 r.
+- Leczenie otyłości: czy zapis masy przysłanej przez pacjenta albo rodzica i decyzja o kontynuacji leczenia
+  bez wizyty w gabinecie wymagają wpisu jako porada z własną datą, czy mogą być wpisem poza wizytą; to samo
+  pytanie dla zmiany dawki przy masie od pacjenta (DO2 b) i dla Zakończenia zgłoszonego zdalnie, gdyby miało
+  być wpisem poza wizytą (DO2 c) (R-11; `docs/OTYLOSC_DO_KARTY_PLAN.md`, DO2). Dopisane 2026-12-15.
