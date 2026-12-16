@@ -874,9 +874,10 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit {
   transform: none !important;
 }
 html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: default; opacity: var(--opacity-disabled-label); }
-.vhome-treatment td:is(.vpt-ghp-c-wiek, .vpt-ghp-c-dawka) { font-weight: 600; white-space: nowrap; }
+.vhome-treatment td:is(.vpt-ghp-c-wiek, .vpt-ghp-c-dawka, .vpt-ghp-c-pomiar) { font-weight: 600; }
+.vhome-treatment td:is(.vpt-ghp-c-wiek, .vpt-ghp-c-dawka) { white-space: nowrap; }
 .vhome-treatment td.vpt-ghp-c-preparat { overflow-wrap: anywhere; }
-.vhome-treatment td:is(.vpt-ghp-c-nakg, .vpt-ghp-c-pomiar) { color: var(--vpt-muted); }
+.vhome-treatment td.vpt-ghp-c-nakg { color: var(--vpt-muted); }
 .vhome-treatment .vpt-ghp-table tr { background: transparent; }
 .vhome-treatment .vpt-ghp-table tr.is-this-visit { background: #eef7f2; }
 /* 5a (decyzja E5 9): wiersz punktu po skoku z Terminarza, Notatek albo Startu — podświetlenie na 3 s (jak dotąd w DocPro). */
@@ -884,7 +885,7 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 .vhome-treatment .vpt-ghp-table tr[data-gh-point-id] { transition: background-color 0.3s; }
 .vhome-treatment .vpt-ghp-table tr[data-gh-point-id]:focus { outline: var(--border-pro) solid var(--vpt-accent); outline-offset: calc(-1 * var(--border-pro)); }
 /* Wiek kostny pod pomiarem w tabeli, obok preparatu w układzie kompaktowym. */
-.vhome-treatment .vpt-ghp-dop { display: block; width: max-content; margin-top: var(--space-6px); white-space: nowrap; }
+.vhome-treatment .vpt-ghp-dop { display: block; width: max-content; margin-top: var(--space-6px); white-space: nowrap; color: var(--vpt-muted); font-weight: 400; }
 .vhome-treatment .vpt-ghp-table .vpt-ghp-c-dop { display: none; }
 .vhome-treatment .vpt-ghp-badge {
   display: inline-block;
@@ -1457,8 +1458,8 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-wiek { order: -2; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-rodzaj { order: -1; }
   .vhome-treatment .vpt-ghp-table tr::after { content: ""; flex: 1 1 100%; order: 1; height: 0; }
-  .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-pomiar, .vpt-ghp-c-nakg) { order: 2; font-size: 13px; }
-  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { order: 3; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-pomiar { order: 2; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { order: 3; font-size: 13px; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg:empty { display: none; }
   .vhome-treatment .vpt-ghp-table tr:is(.is-this-visit, .is-jump) { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
   /* 4c-3 (S6): preparat i wiek kostny w trzeciej linii — „Genotropin 12 mg · wiek kostny 12,0 l.”. */

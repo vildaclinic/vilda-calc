@@ -447,7 +447,10 @@ const tableLayout = block => block.evaluate(node => {
     overflow: Math.max(0, Math.round(node.querySelector('table').getBoundingClientRect().right - node.getBoundingClientRect().right)),
     lines: map(lines), top: map(cell => Math.round(cell.getBoundingClientRect().top)),
     left: map(cell => Math.round(cell.getBoundingClientRect().left)), right: map(cell => Math.round(cell.getBoundingClientRect().right)),
-    weight: map(cell => getComputedStyle(cell).fontWeight), text: map(cell => cell.textContent) };
+    style: map(cell => {
+      const { fontFamily, fontSize, fontWeight, color } = getComputedStyle(cell);
+      return { fontFamily, fontSize, fontWeight, color };
+    }), text: map(cell => cell.textContent) };
 });
 async function newVisitWithMeasurement(frame, id, height = '160.4', weight = '47.6') {
   await openVisitAnalysis(frame, 'new');
@@ -697,7 +700,10 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
   // kilogram kept at the end of the second line (owner's decision 2026-12-03, variant A; the phone hides it as R7).
   const wide = await tableLayout(block);
   const oneLine = { wiek: 1, preparat: 1, dawka: 1, nakg: 1, pomiar: 1, rodzaj: 1 };
-  expect(wide).toMatchObject({ head: 'table-header-group', overflow: 0, lines: oneLine, weight: { wiek: '600', dawka: '600' } });
+  expect(wide).toMatchObject({ head: 'table-header-group', overflow: 0, lines: oneLine });
+  expect(wide.style.wiek.fontWeight).toBe('600');
+  expect(wide.style.dawka.fontWeight).toBe('600');
+  expect(wide.style.pomiar).toEqual(wide.style.wiek);
   expect(Object.keys(wide.left).sort((a, b) => wide.left[a] - wide.left[b])).toEqual(['wiek', 'preparat', 'dawka', 'nakg', 'pomiar', 'rodzaj']);
   expect(wide.text.preparat).toBe(other.drug);
   expect(wide.text.nakg).toBe('0,025\u00a0mg/kg/d');
@@ -715,11 +721,11 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
     expect(narrow.left.nakg, `${width} px: mg/kg/d po pomiarze`).toBeGreaterThanOrEqual(narrow.right.pomiar);
     expect(narrow.text.nakg).toBe(wide.text.nakg);
     expect(await block.locator('tbody tr.is-this-visit .vpt-ghp-c-nakg').evaluate(cell => getComputedStyle(cell, '::before').content)).toBe('"\u00a0· "');
-    // The whole second line is muted as in R7, its separators included: the one before mg/kg/d has the measurement's colour.
-    const colours = await block.locator('tbody tr.is-this-visit').evaluate(row => ({
-      separator: getComputedStyle(row.querySelector('.vpt-ghp-c-nakg'), '::before').color,
-      measurement: getComputedStyle(row.querySelector('.vpt-ghp-c-pomiar')).color }));
-    expect(colours.separator, `${width} px: separator przed mg/kg/d w kolorze drugiej linii`).toBe(colours.measurement);
+    expect(narrow.style.wiek.fontWeight).toBe('600');
+    expect(narrow.style.pomiar, `${width} px: pomiar jak wiek`).toEqual(narrow.style.wiek);
+    expect(narrow.style.nakg.color).not.toBe(narrow.style.pomiar.color);
+    const separator = await block.locator('tbody tr.is-this-visit .vpt-ghp-c-nakg').evaluate(cell => getComputedStyle(cell, '::before').color);
+    expect(separator, `${width} px: separator w kolorze dawki na kilogram`).toBe(narrow.style.nakg.color);
     // Neither the GH section nor the card's workspace gets wider than its box (before: up to 52 px at 1024 px).
     const overflow = await frame.locator(GH).evaluate(node => [node, node.closest('.vhome-b1-workspace') || node]
       .map(box => box.scrollWidth - box.clientWidth));
