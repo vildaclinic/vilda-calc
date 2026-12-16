@@ -8,10 +8,10 @@ const original = { patientId: 'A', visitId: 'visit-1', snapshotId: 'snap-1', rev
 const draftId = 'c'.repeat(32);
 const edit = { patientId: 'A', mode: 'edit', draftId, visitId: 'visit-1', snapshotId: 'snap-1',
   revision: 2, sourceSnapshotId: 'snap-1', sourceRevision: 2, contentDigest:'a'.repeat(64) };
-const draft = { ...edit, mode: 'new', visitId: 'draft', snapshotId: null, revision: null };
+const draft = { ...edit, mode: 'new', visitId: 'draft', snapshotId: null, revision: null, profileRevisionId:'prf-a' };
 
 async function resume(value, { rows = [original], profile = 'ready', selected = 'A', formVisit = value.visitId,
-  afterRead, proReady = true, reviewDate = false, denyFlag = false,
+  afterRead, proReady = true, reviewDate = false, denyFlag = false, profileRevisionId = 'prf-a', trash = [],
   marker = { base: draftId }, visitContentDigest = async () => 'a'.repeat(64) } = {}) {
   const listeners = new Map();
   const toast = {dataset:{}};
@@ -38,7 +38,8 @@ async function resume(value, { rows = [original], profile = 'ready', selected = 
         if (afterRead === 'copy') form._vildaVisitDraft = {base:draftId, copy:'8'.repeat(32)};
         return rows;
       },
-      getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile } }) },
+      getLatestSnapshot: async () => null, getPatient: async () => ({ profile: { status: profile, revisionId:profileRevisionId } }),
+      isVisitIdInTrash: async (id, vid) => trash?.some(row => row.patientId === id && row.visitId === vid) },
     VildaUiIntents: { clear: vi.fn(), prepare: async () => {}, peek: () => reviewDate ? null : 'cipher', open: async (_kind, _raw, current) => ({ value, current, discardExact }) },
     VildaHomeGabinet: { isAvailable: () => proReady }, VildaDymek: { ID:'notice', pokaz: notice, schowaj:hide },
     VildaDataImportExport: { getRestoredVisitReference: () => form,
@@ -112,6 +113,16 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     const fresh = capture();
     expect(fresh.visitContext).toEqual(measurement.visitContext);
     expect(await fresh.ensureRecorded()).toBe(true);
+  });
+
+  it('refuses to resume a new visit based on unresolved corrections even if its stored digest matches', async () => {
+    const row = {...original, payload:{...original.payload, _visitCorrection:{alternatives:[{payload:original.payload}]}}};
+    const result = await resume(draft, {rows:[row]});
+    expect(result.state).toMatchObject({mode:'browse', requiresLatest:true, busy:false});
+    expect(result.canSave).toBe(false);
+    expect(result.discardExact).toHaveBeenCalledOnce();
+    expect(result.notice.mock.calls[0][0]).toContain('Konflikt korekt');
+    expect(result.form.user.weight).toBe(54);
   });
 
   it.each([edit, draft, { ...edit, mode: 'new' }])(
@@ -246,6 +257,10 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
     ['unverified source for a draft', {...draft, contentDigest: undefined}, {}],
     ['already recorded consultation with the draft UUID', draft, { rows: [original, { ...original, visitId: 'draft' }] }],
     ['conflicting patient profile', draft, { profile: 'conflict' }],
+    ['newer patient profile', draft, {profileRevisionId:'prf-new'}],
+    ['unverified original profile', {...draft, profileRevisionId:undefined}, {}],
+    ['duplicate draft already in the bin', draft, {trash:[{patientId:'A', visitId:'draft'}]}],
+    ['unconfirmed contents of the bin', draft, {trash:null}],
     ['another restored visit', edit, { formVisit: 'other-visit' }],
     ['another selected patient', edit, { selected: 'B' }],
     ['account change during vault read', edit, { afterRead: 'account' }],
@@ -273,7 +288,8 @@ describe('reopening an encrypted encounter intent after a native restore', () =>
   it('keeps the exact source version of a resumed new visit for the vault gate', async () => {
     const updatedAtISO = '2026-11-18T13:00:00.000Z';
     expect((await resume({ ...draft, sourceUpdatedAtISO: updatedAtISO })).sourceVersion())
-      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, contentDigest:draft.contentDigest });
+      .toEqual({ patientId: 'A', snapshotId: 'snap-1', rev: 2, updatedAtISO, contentDigest:draft.contentDigest,
+        profileRevisionId:draft.profileRevisionId });
     // An intent written before this change has no change time: the gate compares content as before.
     expect((await resume(draft)).sourceVersion()).toBeNull();
     expect((await resume({ ...edit, sourceUpdatedAtISO: updatedAtISO })).sourceVersion()).toBeNull();

@@ -1291,6 +1291,7 @@ function visitArchiveKey(payload){
   delete content._pinned;
   delete content._pinnedState;
   delete content._contentAtISO;
+  delete content._visitCorrection;
   // P-ZAKONCZ-WIZYTE-ODCISK: the advanced growth fingerprint is a derived
   // marker of its inputs, as in keptVisitFormFacts. A recalculation after the
   // save (the visit gains its measurement date) must not count as a change.
@@ -1326,6 +1327,7 @@ function captureVisitArchiveSubmission(patientId,visitId,menuTicket){
   const key=visitArchiveKey(submitted);
   const archive={
     isCurrent(){const live=capture();return !!live&&visitArchiveKey(live)===key},
+    correctionPreview(){return JSON.parse(JSON.stringify(submitted))},
     sameSubmission(previous){return !!previous&&previous.matches(submitted)},
     showsDoctorResultsFor(previous){
       return !!previous&&submitted.zscore?.resultsMode===true&&
@@ -1603,7 +1605,7 @@ if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveRec
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
 let visitEdit;
 try{
-  visitEdit=homeEncounter&&homeEncounter.revisionTarget(a);
+  visitEdit=homeEncounter&&homeEncounter.revisionTarget(a,t.correctionReview);
   if(visitEdit&&writer){const original=visitEdit;visitEdit={...original,isCurrent:()=>writer.isCurrent()&&original.isCurrent()}}
 }
 catch(error){O(o,error.message,t,{ton:"uwaga"});return null}
@@ -1628,7 +1630,7 @@ var Bb0={};
 // TRESC wczytana do formularza. Sejf porownuje ja z glowa rekordu i pyta tylko wtedy,
 // gdy w bazie siedzi pomiar, ktorego nie bylo ani w tej kopii, ani w zapisie.
 try{r.lastLoadedData&&typeof r.lastLoadedData=="object"&&(Bb0=r.lastLoadedData)}catch(Bb1){l("vilda_data_import_export:saveUserData:baseline",Bb1)}
-var Be3=BdupId(a,r),Be4={baselinePayload:Bb0,przyjeteZBazy:{patientId:Bb4,wiersze:Bb5},/* P-ZAPISY-DWIE-KARTY: zapis tego pacjenta trwa w innej karcie (albo panelu powloki) - sejf czeka na niego najwyzej 30 s */onLockWait:function(){if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;O(o,"Czekam \u2014 ten pacjent jest zapisywany w innej karcie",t,{ton:"uwaga"})}};/* P-ZAPIS-USUNIETEJ (A13): ponowienie po odmowie (ta sama baza formularza) — do karty docelowej scalenia z dopisaniem jej wierszy, bez pytania; po usunieciu albo przy nieznanym celu bez id odrzuconej karty; przy innej tozsamosci karty docelowej bez zapisu. Wersja z wlasnego ostatniego zapisu pomaga sejfowi wskazac karte docelowa. */var Bzu_k=Bzu_odm&&Bzu_odm.lld===r.lastLoadedData?Bzu_odm:null;if(Bzu_k){if(Bzu_k.y&&!Bzu_k.tenSam)throw Bzu_k.blad;Bzu_k.y?(Be3=Bzu_k.y,Be4.dolaczPoScaleniu=Bzu_k.x):Be3===Bzu_k.x&&(Be3=null)}try{var Bzu_w=r.__vildaOstatniWlasnyZapis;Be3&&Bzu_w&&Bzu_w.patientId===Be3&&typeof Bzu_w.snapshotId=="string"&&Bzu_w.snapshotId&&(Be4.znaneWersje=[Bzu_w.snapshotId])}catch(Bzu_x){}Be3&&(Be4.patientId=Be3);/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Sejf pomija porownanie tresci P14 tylko wtedy, gdy glowa rekordu jest wciaz dokladnie ta wersja (ten sam snapshotId, rev i chwila zmiany updatedAtISO). */try{var Bgz_zr=!visitEdit&&homeEncounter&&typeof homeEncounter.sourceVersion=="function"?homeEncounter.sourceVersion(a):null;Be3&&Bgz_zr&&Bgz_zr.patientId===Be3&&(Be4.zrodloWizyty={snapshotId:Bgz_zr.snapshotId,rev:Bgz_zr.rev,updatedAtISO:Bgz_zr.updatedAtISO,contentDigest:Bgz_zr.contentDigest})}catch(Bgz_x){l("vilda_data_import_export:saveUserData:sourceVersion",Bgz_x)}try{
+var Be3=BdupId(a,r),Be4={baselinePayload:Bb0,przyjeteZBazy:{patientId:Bb4,wiersze:Bb5},/* P-ZAPISY-DWIE-KARTY: zapis tego pacjenta trwa w innej karcie (albo panelu powloki) - sejf czeka na niego najwyzej 30 s */onLockWait:function(){if(saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope))return;O(o,"Czekam \u2014 ten pacjent jest zapisywany w innej karcie",t,{ton:"uwaga"})}};/* P-ZAPIS-USUNIETEJ (A13): ponowienie po odmowie (ta sama baza formularza) — do karty docelowej scalenia z dopisaniem jej wierszy, bez pytania; po usunieciu albo przy nieznanym celu bez id odrzuconej karty; przy innej tozsamosci karty docelowej bez zapisu. Wersja z wlasnego ostatniego zapisu pomaga sejfowi wskazac karte docelowa. */var Bzu_k=Bzu_odm&&Bzu_odm.lld===r.lastLoadedData?Bzu_odm:null;if(Bzu_k){if(Bzu_k.y&&!Bzu_k.tenSam)throw Bzu_k.blad;Bzu_k.y?(Be3=Bzu_k.y,Be4.dolaczPoScaleniu=Bzu_k.x):Be3===Bzu_k.x&&(Be3=null)}try{var Bzu_w=r.__vildaOstatniWlasnyZapis;Be3&&Bzu_w&&Bzu_w.patientId===Be3&&typeof Bzu_w.snapshotId=="string"&&Bzu_w.snapshotId&&(Be4.znaneWersje=[Bzu_w.snapshotId])}catch(Bzu_x){}Be3&&(Be4.patientId=Be3);/* P-BRAMA-MIESIAC: pierwszy zapis nowej wizyty Gabinetu podaje sejfowi wersje (snapshotId, rev, updatedAtISO), z ktorej otwarto formularz. Sejf pomija porownanie tresci P14 tylko wtedy, gdy glowa rekordu jest wciaz dokladnie ta wersja (ten sam snapshotId, rev i chwila zmiany updatedAtISO). */try{var Bgz_zr=!visitEdit&&homeEncounter&&typeof homeEncounter.sourceVersion=="function"?homeEncounter.sourceVersion(a):null;Be3&&Bgz_zr&&Bgz_zr.patientId===Be3&&(Be4.zrodloWizyty={snapshotId:Bgz_zr.snapshotId,rev:Bgz_zr.rev,updatedAtISO:Bgz_zr.updatedAtISO,contentDigest:Bgz_zr.contentDigest,profileRevisionId:Bgz_zr.profileRevisionId})}catch(Bgz_x){l("vilda_data_import_export:saveUserData:sourceVersion",Bgz_x)}try{
 if(visitAction&&(!ownsVisit()||Be3!==visitAction.patientId||a.visit?.patientId!==Be3||a.visit.visitId!==visitAction.visitId))throw new Error("Kontekst zapisywanej wizyty uległ zmianie.");
 if(visitEdit&&(!visitEdit.isCurrent()||visitEdit.patientId!==Be3))throw new Error("Kontekst edytowanej wizyty uległ zmianie.");
 // Unbound data (including an imported JSON file) must never be attached to a
@@ -1647,6 +1649,7 @@ if(sameVisit&&!visitEdit){
   if(!Be4.zrodloWizyty||!sameVisit()||!ownsVisit())throw new Error("Otwórz ponownie kartę pacjenta przed zapisaniem nowej wizyty.");
   Be4.firstVisit={patientId:visitAction.patientId,visitId:visitAction.visitId,isCurrent:()=>sameVisit()&&ownsVisit()};
 }
+if(visitEdit?.resolveVisitConflict&&!t.correctionReview.matches(a))throw new Error("Formularz zmienił się. Porównaj korekty ponownie.");
 const write=visitEdit?n.updateSnapshotPayload(Be3,visitEdit.snapshotId,a,{expectedVisit:visitEdit,onLockWait:Be4.onLockWait}):n.savePatient(a,Be4);
 return Promise.resolve(write).catch(function(error){submittedSaveFailure={error:error,patientId:Be3};throw error})}catch(error){submittedSaveFailure={error:error,patientId:Be3};throw error}}).then(function(s){
 try{

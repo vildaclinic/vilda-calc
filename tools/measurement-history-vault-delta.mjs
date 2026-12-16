@@ -1,3 +1,4 @@
+import { applyVisitCorrectionDelta, restoreVisitCorrectionBaseline } from './visit-correction-vault-delta.mjs';
 import { createHash } from 'node:crypto';
 import { readFileSync, writeFileSync } from 'node:fs';
 import { resolve } from 'node:path';
@@ -51,9 +52,10 @@ function transform(source, reverse) {
   return source;
 }
 export function restoreMeasurementHistoryBaseline(source) {
+  source = restoreVisitCorrectionBaseline(source);
   return hash(source) === integrated ? transform(source, true) : source;
 }
-export function applyMeasurementHistoryDelta(source) { return transform(source, false); }
+export function applyMeasurementHistoryDelta(source) { return applyVisitCorrectionDelta(transform(source, false)); }
 
 if (process.argv[1] && resolve(process.argv[1]) === fileURLToPath(import.meta.url)) {
   const vault = new URL('../vilda_vault.js', import.meta.url);

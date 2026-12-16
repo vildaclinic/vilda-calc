@@ -26,7 +26,7 @@ async function reminder(d,old){
 function outcome(note,changes={}){return{id:note.id,patientId:note.patientId,baseRev:note.rev,baseUpdatedAtISO:note.updatedAtISO,baseNote:note,
   operationId:uuid(),action:'result',text:'Fikcyjny wynik opisowy.',dateISO:'2026-11-22',...changes};}
 async function fixture(options={}){const d=await urzadzenie(options),old=await visit(d.v),note=await reminder(d,old),row=await visit(d.v,old.patientId);return{d,old,note,row,binding:bind(d,row)};}
-function trash(d,row){return d.v.moveVisitToTrash(row.patientId,row.visitId,{snapshotId:row.snapshotId,revision:row.rev,isCurrent:()=>true});}
+function trash(d,row){return d.v.moveVisitToTrash(row.patientId,row.visitId,{snapshotId:row.snapshotId,revision:row.rev,contentDigest: d.v.visitContentDigest(row.payload), isCurrent:()=>true});}
 async function plan(d,row){const saved=await d.v.mutateCarePlan({patientId:row.patientId,operationId:uuid(),action:'create',title:'Fikcyjny stary plan',goal:'Fikcyjna obserwacja.'},bind(d,row));return d.v.getCarePlan(saved.planId);}
 const command=(p,action,extra={})=>({patientId:p.patientId,planId:p.id,baseRev:p.rev,operationId:uuid(),action,...extra});
 

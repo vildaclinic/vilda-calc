@@ -110,12 +110,14 @@
         || value.contentDigest != null && (typeof value.contentDigest !== 'string' || !/^[0-9a-f]{64}$/.test(value.contentDigest))
         || value.draftId != null && (typeof value.draftId !== 'string' || !/^[0-9a-f]{32}$/.test(value.draftId))
         || value.sourceUpdatedAtISO != null && !id(value.sourceUpdatedAtISO)
+        || value.profileRevisionId != null && (!id(value.profileRevisionId) || value.profileRevisionId.length > 200)
         || value.openedAtISO != null && !id(value.openedAtISO)
         || !(value.mode === 'new' && value.snapshotId === null && value.revision === null
           || id(value.snapshotId) && revision(value.revision))) throw error('INVALID');
       return { patientId: value.patientId, visitId: value.visitId, mode: value.mode,
         ...(value.contentDigest && {contentDigest:value.contentDigest}),
         ...(value.draftId && {draftId:value.draftId}),
+        ...(value.profileRevisionId && {profileRevisionId:value.profileRevisionId}),
         snapshotId: value.snapshotId, revision: value.revision,
         sourceSnapshotId: value.sourceSnapshotId, sourceRevision: value.sourceRevision,
         // P-BRAMA-MIESIAC: change time of the source version; absent in older intents.

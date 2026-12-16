@@ -25,7 +25,7 @@ async function save(vault, patientId, day, data = SOURCE) {
   return (await vault.getPatientVisits(receipt.patientId)).find(row => row.visitId === payload.visit.visitId);
 }
 function move(vault, row, options = {}) { return vault.moveVisitToTrash(row.patientId, row.visitId,
-  { snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true, ...options }); }
+  { snapshotId: row.snapshotId, revision: row.rev, contentDigest: vault.visitContentDigest(row.payload), isCurrent: () => true, ...options }); }
 async function profile(vault, patientId) { return (await vault.getPatient(patientId)).profile; }
 async function memory() { const device = await urzadzenie(); device.win.__VILDA_HOME_GABINET_PREVIEW__ = true; return device; }
 async function pairedMemory(primary) {

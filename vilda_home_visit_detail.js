@@ -309,6 +309,7 @@
         return;
       }
       const grid = el('div', 'vd-grid');
+      w.VildaHomeVisitHistory?.appendCorrections?.(container, selected);
       const result = card('Podsumowanie wyników');
       const panel = tabPanel('summary', summary);
       result.append(tabs(summaries, summary, 'summary', 'Podsumowanie historycznej wizyty'), panel);

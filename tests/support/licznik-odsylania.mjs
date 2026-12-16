@@ -38,7 +38,7 @@
 // WIERSZ: jeden na encję. Karta (nagłówek) bez własnego snap ani stomb w zbiorze → wiersz karty, którego nośnikiem jest
 // snap najnowszej wersji (reguła emituj testu A ≡ B); karta z własnym snap albo stomb w zbiorze — bez dodatkowego wiersza.
 //   rodzaj ∈ snap, stomb, ptomb, pnote, pnotetomb, karta, inne; pochodzenie: w ładunku (k ∈ P) albo spoza ładunku;
-//   klasa (klasaEcha): rekord złożony, gwiazdka, R4a, R4a′, R5, nagłówek karty, tożsamość wizyty, nowa, inne;
+//   klasa (klasaEcha): rekord złożony, równoległe korekty, gwiazdka, R4a, R4a′, R5, nagłówek karty, tożsamość wizyty, nowa, inne;
 //   przydział: snap w ładunku → E3-PR0c; stomb w ładunku i spoza ładunku (P-KOSZ-NOWSZA-TRESC przy zdarzeniu snap)
 //   → E3-PR0d; reszta → „bez przydziału”.
 //   Klucz literału: źródło|rodzaj|w ładunku albo spoza|klasa (bez ścieżek pól i bez bajtów).
@@ -186,8 +186,9 @@ export function kanon221(kind, v) {
 }
 
 // Odcisk treści wersji — kopia Bgw_kanon i Bgw_odcisk (vilda_vault.js, blok gwiazdki W3): treść bez _pinned,
-// _pinnedState i _contentAtISO, JSON z posortowanymi kluczami, FNV-1a 32 i długość (base36). Zgodność z sejfem
-// sprawdza tests/unit/licznik-odsylania.test.mjs na kodzie wyciętym z vilda_vault.js.
+// _pinnedState, _contentAtISO i _visitCorrection, JSON z posortowanymi kluczami, FNV-1a 32 i długość (base36).
+// Historia i alternatywy nie zmieniają odcisku gwiazdki, ale nadal liczą się przy porównaniu ładunków i odsyłaniu.
+// Zgodność z sejfem sprawdza tests/unit/licznik-odsylania.test.mjs na kodzie wyciętym z vilda_vault.js.
 function kanonOdcisku(x) {
   if (Array.isArray(x)) return '[' + x.map(kanonOdcisku).join(',') + ']';
   if (x && typeof x === 'object') return '{' + Object.keys(x).sort().map((k) => JSON.stringify(k) + ':' + kanonOdcisku(x[k])).join(',') + '}';
@@ -195,7 +196,7 @@ function kanonOdcisku(x) {
 }
 export function odcisk(tresc) {
   const o = JSON.parse(JSON.stringify(tresc));
-  delete o._pinned; delete o._pinnedState; delete o._contentAtISO;
+  delete o._pinned; delete o._pinnedState; delete o._contentAtISO; delete o._visitCorrection;
   const z = kanonOdcisku(o);
   let h = 0x811c9dc5;
   for (let i = 0; i < z.length; i += 1) { h ^= z.charCodeAt(i); h = Math.imul(h, 0x01000193) >>> 0; }
@@ -287,12 +288,17 @@ export function klasaEcha(kind, ref, e, roz, lad, { rekordZlozony = null } = {})
   const tylko = (pola) => sc.length > 0 && sc.every((s) => wPolach(s, pola));
   if (kind === 'snap') {
     if (rekordZlozony && rekordZlozony({ rodzaj: 'wersja', a: ref, b: e })) return 'rekord złożony';
+    // Osobny licznik zachowanych wersji, żeby wzrost liczby zwrotów nie znikał w kategorii „inne”.
+    const alternatywy = e.payload?._visitCorrection?.alternatives;
+    if (alternatywy?.length && !rowne(alternatywy, ref.payload?._visitCorrection?.alternatives)) return 'równoległe korekty';
     if (tylko(['payload.visit', SCIEZKA_H]) && sc.some((s) => wPolach(s, ['payload.visit']))) return 'tożsamość wizyty';
     if (tylko(['updatedAtISO', 'payload._pinned', 'payload._pinnedState'])) return 'gwiazdka';
     return 'inne';
   }
   if (kind === 'stomb') {
-    if (roz.some((d) => d.element)) return 'inne';
+    // Nowa pozycja w historii korekt to zmiana treści tego samego wpisu R4a′.
+    // Osobny wpis Kosza innej karty nadal trafia do „inne”. Reguły odsyłania pozostają niezależne.
+    if (roz.some((d) => d.element && !wPolach(bezIdentyfikatorow(d.s), ['payload._visitCorrection']))) return 'inne';
     if (tylko(POLA_WIZYTY)) return 'tożsamość wizyty';
     if (!(e || []).every((x) => kartaZywa(lad, x.patientId))) return 'R5';
     if (tylko(['gwiazdka'])) return 'R4a';

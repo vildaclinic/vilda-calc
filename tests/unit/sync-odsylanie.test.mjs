@@ -72,7 +72,7 @@ import { deliverDirectDelta, expectedTestEvent, sealTestDelta, sealTestEvent } f
 //   rekord złożony (poprawka masy z ładunku i tutejsza gwiazdka) — jeden wiersz snap P/v z rekordem złożonym (czerwony
 //        na bazie);
 //   gwiazdka z ładunku, tutejsza późniejsza treść — jeden wiersz (czerwony na bazie);
-//   sam rev: tutejsza treść wygrywa chwilą, ładunek ma wyższy rev (zapis samego rev) — 0; wersja z ładunku o wyższym
+//   sam rev: tutejsza treść wygrywa chwilą, dawny ładunek ma wyższy rev (zapis samego rev) — 0; wersja z ładunku o wyższym
 //        rev, ta sama treść i chwila (nowy szyfrogram) — 0 (zielony z natury);
 //   to samo zdarzenie drugi raz — 0 (stan przed = po), bez odszyfrowania w porównaniu (zielony z natury);
 //   ładunek bez payload.visit z odciskiem h liczonym z treści bez tożsamości — 0, reguła pola (zielony z natury);
@@ -201,8 +201,9 @@ import { deliverDirectDelta, expectedTestEvent, sealTestDelta, sealTestEvent } f
 //   stała pól pomijanych w części Bev_ = POLA_POMIJANE.snap licznika odsyłania (czerwony na bazie);
 //   ta sama treść, chwila przypisania tylko w kopercie, tylko tutaj albo różna po obu stronach — 0 wierszy, bez
 //        odszyfrowania w porównaniu (zielony z natury: na bazie koperta pola nie niesie);
-//   treść z koperty nowsza, tutejsza chwila przypisania późniejsza; tutejsza treść wygrywa chwilą, koperta z wyższym rev
-//        i późniejszą chwilą przypisania (zapis samego rev) — 0 wierszy, jak bez pola (zielony z natury);
+//   koperta starszej aplikacji z późniejszą treścią lub wyższym rev przy późniejszej treści tutejszej — 0 wierszy,
+//        jak bez pola. Przy tych samych równoległych korektach w bieżącej aplikacji — 1 zwrot z obiema treściami,
+//        także niezależnie od chwili przypisania, bez ponownego odsyłania po zbieżności.
 //   wymiana kopert różniących się chwilą przypisania w obie strony (oba okna z odsyłaniem) — bez wierszy odsyłania na obu,
 //        treść zbieżna (zielony z natury);
 //   „Scal pacjentów” przy otwartej bramce z chwilą przypisania przeniesionej wersji — w kolejce te same wiersze co bez niej
@@ -350,6 +351,15 @@ async function koperta(B, k) {
 const kopertaSnap = (B, P, sid) => B.ev.buildSnapshotEvent(P, sid, null).then((k) => koperta(B, k));
 // Koperta z jawnej treści (kopia koperty buildera po zmianie) — jak od innej wersji aplikacji.
 const zTresci = async (device,payload) => koperta(device,await signFictionalTransfer(fictionalRecordContext(device.win),'event',payload));
+// Starszy nadawca nie przekazywał pochodzenia poprawki. Odtwarzamy jego format przed ponownym
+// podpisaniem i zaszyfrowaniem fikcyjnej koperty. Zachowujemy identyfikatory, rev, treść i gwiazdkę.
+async function sprzedPorownaniaKorekt(B, P, v) {
+  const jawna = structuredClone((await kopertaSnap(B, P, v)).k);
+  const payload = jawna.patients[0].snapshots[0].payload;
+  expect(payload._visitCorrection).toMatchObject({ version: 1, alternatives: [], history: [] });
+  delete payload._visitCorrection;
+  return zTresci(B, jawna);
+}
 // Historical mixed projections are authored here before encrypting under the journal identity.
 const mieszanaKoperta = async (device,payload) => deltaRow(await sealTestDelta(device.v,
   await signFictionalTransfer(fictionalRecordContext(device.win),'event',payload)));
@@ -619,7 +629,7 @@ describe('wersja, którą scalanie zapisało inaczej, niż przyszła', () => {
     expect(await trescWiersza(o, nowe[0]), 'treść wiersza echa').toEqual({ kind: 'snap', key: `${k.P}/${v}`, ...stan });
   }, CZAS);
 
-  it('sam rev — tutejsza treść wygrywa chwilą, ładunek ma wyższy rev (zapis samego rev, ten sam szyfrogram) — 0 wierszy', async () => {
+  it('sam rev — tutejsza treść wygrywa chwilą, ładunek starszej aplikacji ma wyższy rev (zapis samego rev, ten sam szyfrogram) — 0 wierszy', async () => {
     const o = await okno({ bramka: true, echo: true });
     await o.zaloguj('A');
     const k = await karta(o, 1, [20]);
@@ -629,16 +639,19 @@ describe('wersja, którą scalanie zapisało inaczej, niż przyszła', () => {
     tik(MIN);
     await popraw(B, k.P, v, 18);
     await popraw(B, k.P, v, 19);
-    const kB = await kopertaSnap(B, k.P, v);
+    const kB = await sprzedPorownaniaKorekt(B, k.P, v);
     tik(MIN);
     await popraw(o, k.P, v, 23);
     await o.gotowe();
     const przed = await stanWersji(o, k.P, v);
+    const szyfrogram = () => o.idb.__atrapa.bazy()[bazaSejfu(o)].sklepy.snapshots.wiersze.find(row => row.snapshotId === v).payloadCipher;
+    const zapis = structuredClone(szyfrogram());
     const s0 = ostatni(o);
     expect((await zastosuj(o, kB.env)).status).toBe('applied');
     const po = await stanWersji(o, k.P, v);
     expect({ przed, po }, 'kontrola: zapis samego rev (treść tutejsza, rev z ładunku)').toEqual({ przed: { ...przed }, po: { ...przed, rev: kB.k.patients[0].snapshots[0].rev } });
     expect(po.rev, 'kontrola: rev wyższy').toBeGreaterThan(przed.rev);
+    expect(szyfrogram(), 'bez zmiany zaszyfrowanej treści').toEqual(zapis);
     expect(wierszeOd(o, s0).map(opis), 'wiersze echa').toEqual([]);
   }, CZAS);
 
@@ -3343,25 +3356,45 @@ describe('chwila przypisania wersji do karty (E3-PR0e2a) — sama nie wywołuje 
     }, CZAS);
   }
 
-  it('treść z koperty nowsza, a tutejsza chwila przypisania późniejsza — 0 wierszy, jak bez pola; tutejsza treść wygrywa chwilą, a koperta niesie wyższy rev i późniejszą chwilę przypisania (zapis samego rev) — 0 wierszy, jak bez pola', async () => {
+  // Te same dwie edycje z chwilą przypisania i bez niej. Wersja dawna nie zna wspólnego
+  // pochodzenia korekt. Wersja bieżąca przesyła je i otrzymuje w odpowiedzi obie treści.
+  async function rownoleglePoprawki(kopertaNowsza, zPolem, starsza) {
+    naStart();
+    const o = await okno({ bramka: true, echo: true });
+    await o.zaloguj('A');
+    const k = await karta(o, 1, [20]);
+    const v = k.w[0];
+    await o.gotowe();
+    const B = await blizniak(o, starsza ? {} : { emisja: true, echo: true });
+    tik(MIN);
+    if (kopertaNowsza) {
+      await popraw(o, k.P, v, 18);
+      tik(MIN);
+      await popraw(B, k.P, v, 17.2);
+    } else {
+      await popraw(B, k.P, v, 18);
+      await popraw(B, k.P, v, 19);
+      tik(MIN);
+      await popraw(o, k.P, v, 23);
+    }
+    await B.gotowe();
+    await o.gotowe();
+    if (zPolem) {
+      await wstawPrzypisanie(B, v, kopertaNowsza ? PRZYPISANIE_WCZESNIEJ : PRZYPISANIE_POZNIEJ);
+      await wstawPrzypisanie(o, v, kopertaNowsza ? PRZYPISANIE_POZNIEJ : PRZYPISANIE_WCZESNIEJ);
+    }
+    const kB = starsza ? await sprzedPorownaniaKorekt(B, k.P, v) : await kopertaSnap(B, k.P, v);
+    const s0 = ostatni(o);
+    const przed = await stanWersji(o, k.P, v);
+    expect((await zastosuj(o, kB.env)).status).toBe('applied');
+    return { o, B, k, v, s0, kB, przed };
+  }
+
+  it('treść z koperty nowsza, a tutejsza chwila przypisania późniejsza — 0 wierszy, jak bez pola; tutejsza treść wygrywa chwilą, a koperta niesie wyższy rev i późniejszą chwilę przypisania (zapis samego rev) — 0 wierszy, jak bez pola (starsza aplikacja)', async () => {
     const wynik = {};
     for (const [nazwa, kopertaNowsza] of [['treść z koperty', true], ['treść tutejsza', false]]) {
       for (const zPolem of [false, true]) {
-        naStart();
-        const o = await okno({ bramka: true, echo: true });
-        await o.zaloguj('A');
-        const k = await karta(o, 1, [20]);
-        const v = k.w[0];
-        await o.gotowe();
-        const B = await blizniak(o);
-        tik(MIN);
-        // tutejsza treść wygrywa chwilą, koperta ma wyższy rev (dwie poprawki B) — zapis samego rev, jak w przypadku „sam rev”
-        if (kopertaNowsza) { await popraw(o, k.P, v, 18); tik(MIN); await popraw(B, k.P, v, 17.2); } else { await popraw(B, k.P, v, 18); await popraw(B, k.P, v, 19); tik(MIN); await popraw(o, k.P, v, 23); }
-        if (zPolem) { await wstawPrzypisanie(B, v, kopertaNowsza ? PRZYPISANIE_WCZESNIEJ : PRZYPISANIE_POZNIEJ); await wstawPrzypisanie(o, v, kopertaNowsza ? PRZYPISANIE_POZNIEJ : PRZYPISANIE_WCZESNIEJ); }
-        const kB = await kopertaSnap(B, k.P, v);
-        await o.gotowe();
-        const s0 = ostatni(o);
-        expect((await zastosuj(o, kB.env)).status).toBe('applied');
+        const { o, k, v, s0 } = await rownoleglePoprawki(kopertaNowsza, zPolem, true);
         wynik[`${nazwa}${zPolem ? ', z chwilą przypisania' : ''}`] = { wiersze: wierszeOd(o, s0).map((w) => w.kind), masa: (await stanWersji(o, k.P, v)).masa };
       }
     }
@@ -3370,6 +3403,35 @@ describe('chwila przypisania wersji do karty (E3-PR0e2a) — sama nie wywołuje 
       'treść tutejsza': { wiersze: [], masa: 23 }, 'treść tutejsza, z chwilą przypisania': { wiersze: [], masa: 23 },
     });
   }, 4 * CZAS);
+
+  for (const [nazwa, kopertaNowsza] of [['późniejsza poprawka w kopercie', true], ['wyższy rev w kopercie, późniejsza poprawka tutaj', false]]) {
+    it(`równoległe korekty, ${nazwa} — jeden zwrot obu treści z chwilą przypisania i bez niej, bez pętli`, async () => {
+      for (const zPolem of [false, true]) {
+        const { o, B, k, v, s0, kB, przed } = await rownoleglePoprawki(kopertaNowsza, zPolem, false);
+        const po = await wersja(o, k.P, v);
+        const [masa, alternatywa] = kopertaNowsza ? [17.2, 18] : [23, 19];
+        const revB = kB.k.patients[0].snapshots[0].rev;
+        if (!kopertaNowsza) expect(revB).toBeGreaterThan(przed.rev);
+        expect(po.rev).toBe(Math.max(przed.rev, revB));
+        expect(po.payload.user.weight).toBe(masa);
+        expect(po.payload._visitCorrection).toMatchObject({ history: [], alternatives: [
+          { payload: { user: { weight: alternatywa }, visit: { patientId: k.P, visitId: po.payload.visit.visitId } } },
+        ] });
+        const nowe = wierszeOd(o, s0);
+        expect(nowe.map(opis)).toEqual([['snap', `${k.P}/${v}`, 'pending']]);
+        const wyslana = await odszyfruj(o, nowe[0].env);
+        expect(wyslana.patients[0].snapshots[0].payload).toEqual(po.payload);
+        const a0 = ostatni(o), b0 = ostatni(B);
+        expect((await zastosuj(B, nowe[0])).status).toBe('applied');
+        expect((await zastosuj(o, kB.env)).status).toBe('applied');
+        for (const X of [o, B]) {
+          expect((await wersja(X, k.P, v)).payload).toEqual(po.payload);
+          if (zPolem) expect(await przypisanie(X, v)).toBe(PRZYPISANIE_POZNIEJ);
+        }
+        expect([wierszeOd(o, a0), wierszeOd(B, b0)]).toEqual([[], []]);
+      }
+    }, 2 * CZAS);
+  }
 
   it('brak pętli: wymiana kopert różniących się chwilą przypisania w obie strony (oba okna z odsyłaniem) — bez wierszy odsyłania na obu, treść zbieżna', async () => {
     const o = await okno({ bramka: true, echo: true });

@@ -39,7 +39,7 @@ async function save(vault, visit, patientId, weight) {
 }
 function move(vault, row, overrides = {}) {
   return vault.moveVisitToTrash(row.patientId, row.visitId, {
-    snapshotId: row.snapshotId, revision: row.rev, isCurrent: () => true, ...overrides
+    snapshotId: row.snapshotId, revision: row.rev, contentDigest: vault.visitContentDigest(row.payload), isCurrent: () => true, ...overrides
   });
 }
 function restore(vault, group, overrides = {}) {

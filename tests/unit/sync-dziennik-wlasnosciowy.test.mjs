@@ -3379,7 +3379,7 @@ const P6_LITERALY = {
   },
   'R4-a′': {
     zdarzenia: [
-      'kosz v|P: payload._contentAtISO, payload._pinnedState.h, payload.user.weight, rev, updatedAtISO [R4a′]',
+      'kosz v|P: payload._contentAtISO, payload._pinnedState.h, payload.user.weight, payload._visitCorrection, rev, updatedAtISO [R4a′]',
     ],
     w4: {
       A: 'karty P[w:21] Q[#03aa:30] | Kosz v@P:40 | notatki -',
@@ -4249,6 +4249,94 @@ async function wersjaZTresca(U, pid, sid) {
   const p = await U.v.getPatient(pid);
   return p && p.snapshots.find((s) => s.snapshotId === sid);
 }
+// Generator korzysta z tej samej operacji co użytkownik. Zwykła edycja nie może rozstrzygać
+// konfliktu. Po porównaniu korekt wolno rozstrzygnąć wyłącznie bieżącą wersję konkretnej wizyty.
+async function poprawkaGeneratora(S, X, patientId, s, kg, opis) {
+  const { snapshotId } = s;
+  const payload = { ...s.payload, user: { ...s.payload.user, weight: kg } };
+  const konflikt = s.payload._visitCorrection;
+  if (X.app !== 'N' || !konflikt?.alternatives.length) {
+    await mutacja(S, X, opis, () => X.v.updateSnapshotPayload(patientId, snapshotId, payload, { preserveSavedAt: true }));
+    return true;
+  }
+  // Po odmowie nie uznajemy operacji za wykonaną. Model otwiera tę wizytę w historii i robi
+  // pełną korektę na podstawie jej aktualnej treści. Zachowuje program ziarna oraz liczbę mutacji.
+  const wpisy = X.lancuch.slice();
+  const formularz = (row) => {
+    const data = json(row.payload);
+    delete data._visitCorrection;
+    data.user.weight = kg;
+    return data;
+  };
+  const warunek = async (row, rozstrzygnij) => ({ expectedVisit: { patientId, snapshotId: row.snapshotId,
+    visitId: row.payload.visit.visitId, revision: row.rev, contentDigest: await X.v.visitContentDigest(row.payload),
+    isCurrent: () => true, resolveVisitConflict: rozstrzygnij } });
+  async function odmowa(row, opcje, code) {
+    await expect(X.v.updateSnapshotPayload(patientId, row.snapshotId, formularz(row), opcje)).rejects.toMatchObject({ code });
+    expect(X.lancuch, 'bez emisji po odmowie').toEqual(wpisy);
+    expect(kanon(await eksport(X)), 'bez zapisu po odmowie').toEqual(kanon(X.stan));
+  }
+  await odmowa(s, { preserveSavedAt: true }, 'VISIT_CORRECTION_CONFLICT');
+  const otworz = async () => (await X.v.getPatientVisits(patientId)).find(h => h.visitId === s.payload.visit.visitId);
+  const cel = await otworz();
+  expect(cel, 'wizyta z konfliktem pozostaje w historii').toBeDefined();
+  const dane = cel.payload._visitCorrection;
+  const rozstrzygnij = !!dane?.alternatives.length;
+  if (cel.snapshotId !== snapshotId) {
+    // Starszy zapis wolno porównać, ale nie rozstrzygnąć w miejscu. Ponowny wybór bieżącej wersji
+    // tworzy świeży formularz bez kopiowania pozostałych pól z archiwalnego rekordu.
+    expect(cel.earlierCorrections).toContainEqual(expect.objectContaining({ payload: s.payload }));
+    await odmowa(s, await warunek(s, true), 'VISIT_REVISION_CHANGED');
+    if (rozstrzygnij) await odmowa(cel, { preserveSavedAt: true }, 'VISIT_CORRECTION_CONFLICT');
+  }
+  const opcje = await warunek(cel, rozstrzygnij);
+  await mutacja(S, X, opis + ' po otwarciu bieżącej wersji ' + cel.snapshotId.slice(0, 4), () =>
+    X.v.updateSnapshotPayload(patientId, cel.snapshotId, formularz(cel), opcje));
+  const wynik = await otworz();
+  expect(wynik.snapshotId).toBe(cel.snapshotId);
+  expect(wynik.earlierCorrections).toEqual(cel.earlierCorrections);
+  expect(wynik.payload.user).toEqual({ ...cel.payload.user, weight: kg });
+  const kopie = rozstrzygnij ? [cel.payload, ...dane.alternatives.map(b => b.payload)] : [];
+  expect(wynik.payload._visitCorrection.alternatives).toEqual([]);
+  expect(wynik.payload._visitCorrection.history).toMatchObject([
+    ...(dane?.history || []), ...kopie.map(({ user, visit }) => ({ payload: { user, visit } })),
+  ]);
+  return true;
+}
+it('generator poprawek porównuje bieżące korekty, przekazuje decyzję i zachowuje obie treści w historii', async () => {
+  ustaw(START);
+  const S = swiat(1032);
+  const los = rng(0x7032);
+  vi.spyOn(Math, 'random').mockImplementation(() => (S.losAlt || los)());
+  S.echo = true;
+  const u = await jednaWersja(S);
+  S.nrKroku = 1; await popraw(u, u.A, u.x, 23);
+  S.nrKroku = 2; await popraw(u, u.B, u.x, 25);
+  S.nrKroku = 3; await spoczynekZgodny(S, u.A, u.B);
+  // Ziarno 6. Gwiazdka po uzgodnieniu obu treści nie jest kolejnym konfliktem.
+  // Wcześniej nadawca tracił _pinnedState.zl, odbiorca odtwarzał je i odsyłał ten sam stan.
+  expect(S.stat.echo, 'każde urządzenie odsyła obie korekty raz').toBe(2);
+  S.nrKroku = 4; await p6gwiazdka(u, u.B, u.x, true);
+  S.nrKroku = 5; await spoczynekZgodny(S, u.A, u.B);
+  expect(S.stat.echo, 'sama gwiazdka po zbieżności nie wywołuje dodatkowego zwrotu').toBe(2);
+  const s = await wersjaZTresca(u.A, u.X, u.x);
+  expect(s.payload.user.weight).toBe(25);
+  expect(s.payload._visitCorrection.alternatives.map(b => b.payload.user.weight)).toEqual([23]);
+  S.nrKroku = 6;
+  krok(60e3);
+  expect(await poprawkaGeneratora(S, u.A, u.X, s, 24, 'poprawka 24 kg')).toBe(true);
+  S.nrKroku = 7; await spoczynekZgodny(S, u.A, u.B);
+  for (const X of [u.A, u.B]) {
+    const { payload } = await wersjaZTresca(X, u.X, u.x);
+    expect(payload.user.weight).toBe(24);
+    expect(payload._pinned).toBe(true);
+    expect(payload._visitCorrection.alternatives).toEqual([]);
+    expect(payload._visitCorrection.history.map(b => b.payload.user.weight)).toEqual([25, 23]);
+  }
+  expect(S.stat.echo, 'rozstrzygnięcie dociera w zwykłym zapisie bez kolejnego zwrotu').toBe(2);
+  expect(S.stat.echoPowtorzenia || 0).toBe(0);
+}, 60_000);
+
 // Jedna mutacja na X; false, gdy warunek wstępny nie jest spełniony (nic się nie dzieje, losowanie od nowa).
 async function losowaMutacja(S, X, profil) {
   const los = S.los;
@@ -4274,8 +4362,8 @@ async function losowaMutacja(S, X, profil) {
       const s = await wersjaZTresca(X, karta.patientId, wersja.snapshotId);
       if (!s || !s.payload) return false;
       const kg = masa(los);
-      await mutacja(S, X, `poprawka ${nr(karta.patientId)}/${wersja.snapshotId.slice(0, 4)} ${kg} kg`, () => X.v.updateSnapshotPayload(karta.patientId, wersja.snapshotId, { ...s.payload, user: { ...s.payload.user, weight: kg } }, { preserveSavedAt: true }));
-      return true;
+      const opis = `poprawka ${nr(karta.patientId)}/${wersja.snapshotId.slice(0, 4)} ${kg} kg`;
+      return poprawkaGeneratora(S, X, karta.patientId, s, kg, opis);
     }
     case 'gwiazdka': {
       if (!wersja) return false;
@@ -4999,13 +5087,15 @@ describe('A ≡ B, urządzenie starszej aplikacji w uprzęży (E3-PR0b): app, mu
 // bajtów) → { wyk — wiersze warstwy wykonalnej reguły T: rekordy, które scalanie zapisało inaczej, niż przyszły, i które
 // bieżąca aplikacja musiałaby odesłać; nowe — wyk bez tego, co wychodzi już dziś (wpisy haków H1/H2/H3 tego scalenia,
 // przegląd kolejki po drenażu zdarzeń, który coś scalił) }. Klucza bez wierszy nie ma (np. źródło 'w4' — 0 w każdym
-// profilu). Przydział (druk): profil podstawowy E3-PR0c 20, E3-PR0d 4, bez przydziału 12; notatki pacjenta spoza
-// ładunku pokrywają haki H2 i hak karty notatki (nowe 0). Zmiana zbieżności (E3-PR0c–f) przepisuje ten literał.
+// profilu). W profilu podstawowym 30 wierszy wersji w ładunku (E3-PR0c), 4 wpisy Kosza (E3-PR0d) i 12 bez przydziału.
+// Notatki pacjenta spoza ładunku pokrywają haki H2 i hak karty notatki (nowe 0). Zwroty zachowujące równoległą
+// korektę mają osobne liczniki także wtedy, gdy zgadza się masa lub gwiazdka. Zmiana zbieżności zmienia literał.
 const ZNANE_ODSYL = {
   podstawowy: {
     'zdarzenie|pnote|spoza|inne': { wyk: 10, nowe: 0 },
     'zdarzenie|snap|spoza|gwiazdka': { wyk: 2, nowe: 2 },
-    'zdarzenie|snap|w ładunku|gwiazdka': { wyk: 11, nowe: 11 },
+    'zdarzenie|snap|w ładunku|gwiazdka': { wyk: 9, nowe: 9 },
+    'zdarzenie|snap|w ładunku|równoległe korekty': { wyk: 12, nowe: 12 },
     'zdarzenie|snap|w ładunku|inne': { wyk: 8, nowe: 8 },
     'zdarzenie|snap|w ładunku|rekord złożony': { wyk: 1, nowe: 1 },
     'zdarzenie|stomb|spoza|R4a': { wyk: 1, nowe: 1 },
@@ -5015,8 +5105,8 @@ const ZNANE_ODSYL = {
   },
   'podstawowy:ogon': {
     'zdarzenie|pnote|spoza|inne': { wyk: 6, nowe: 0 },
-    'zdarzenie|snap|w ładunku|gwiazdka': { wyk: 4, nowe: 4 },
-    'zdarzenie|snap|w ładunku|inne': { wyk: 1, nowe: 1 },
+    'zdarzenie|snap|w ładunku|gwiazdka': { wyk: 3, nowe: 3 },
+    'zdarzenie|snap|w ładunku|równoległe korekty': { wyk: 4, nowe: 4 },
     'zdarzenie|snap|w ładunku|rekord złożony': { wyk: 1, nowe: 1 },
     'zdarzenie|stomb|spoza|R4a′': { wyk: 2, nowe: 2 },
     'zdarzenie|stomb|w ładunku|R4a′': { wyk: 2, nowe: 2 },
@@ -5024,6 +5114,7 @@ const ZNANE_ODSYL = {
   pelny: {
     'zdarzenie|karta|w ładunku|nagłówek karty': { wyk: 2, nowe: 2 },
     'zdarzenie|snap|w ładunku|gwiazdka': { wyk: 1, nowe: 1 },
+    'zdarzenie|snap|w ładunku|równoległe korekty': { wyk: 6, nowe: 6 },
     'zdarzenie|snap|w ładunku|inne': { wyk: 1, nowe: 1 },
   },
 };
@@ -8207,7 +8298,27 @@ describe('A ≡ B, karta opróżniona przy pełnej wymianie (E3-PR0e1): miejsce 
       // zdarzeniach, a opróżniona P znika z nagrobkiem (oba stany przełącznika); dotąd bez przełącznika A miała w pod P,
       // z przełącznikiem — pod Q bez nagrobka P.
       expect(W1, 'W1: widok po samych zdarzeniach').toEqual({ A: 'Q[m:30,q:30,w:41*,x1:20] | nagr P', B: 'Q[m:30,q:30,w:41*,x1:20] | nagr P' });
-      if (echo) expect(S.stat.echo, 'koperty odsyłania w W1').toBe(2);
+      // Obie poprawki wizyty „w” (A w karcie P, B po scaleniu w Q) pozostają dostępne do porównania.
+      for (const X of [A, B]) {
+        const row = await wersjaZTresca(X, u.Q, u.w);
+        expect(row.payload._visitCorrection.alternatives).toMatchObject([
+          { payload: { user: { weight: 31 }, visit: { patientId: u.Q, visitId: row.payload.visit.visitId } } },
+        ]);
+      }
+      if (echo) {
+        // B odsyła najpierw swoją poprawkę z gwiazdką. Po drugiej poprawce każda strona scala
+        // dwie treści i odsyła także zachowaną alternatywę, choć masa wiodąca na A już wynosi 41.
+        const wyslane = (X) => X.Q.filter(e => e.src === 'echo').map(e => {
+          const s = e.jaw.patients[0].snapshots[0];
+          return [e.kind, e.key, s.payload.user.weight, s.payload._pinned, s.rev,
+            s.payload._visitCorrection.alternatives.map(b => b.payload.user.weight)];
+        });
+        const klucz = u.Q + '/' + u.w;
+        expect(S.stat.echo, 'koperty odsyłania w W1').toBe(3);
+        expect(wyslane(A)).toEqual([['snap', klucz, 41, true, 3, [31]]]);
+        expect(wyslane(B)).toEqual([['snap', klucz, 31, true, 3, []], ['snap', klucz, 41, true, 3, [31]]]);
+        expect(S.stat.echoPowtorzenia || 0, 'brak powtórzeń między partiami').toBe(0);
+      }
       expect(w.warianty.map((x) => [x.wariant, x.punktStaly]), raport(S, 'W4: punkt stały po jednej pełnej wymianie')).toEqual([['PO-A', true], ['PO-B', true]]);
       expect(w.ok, raport(S, 'W4') + '\n' + JSON.stringify(w.warianty, null, 1)).toBe(true);
       expect(poPierwszej, 'po pierwszej pełnej wymianie: nagrobek P na obu klonach, w rejestrze łańcucha bez wpisu ptomb').toEqual([{ nagrobekP: [true, true], ptomb: [0, 0] }, { nagrobekP: [true, true], ptomb: [0, 0] }]);
