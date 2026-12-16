@@ -991,6 +991,9 @@ function prepareNativeSaveCarry(current,scope,mainWriteFence){
       Object.keys(current).forEach(function(key){delete current[key]});
       Object.assign(current,projected);if(mainWriteFence)Object.assign(mainWriteFence,{adapter:adapter,witness:witness,payloadJSON:witness.payloadJSON});return true;
     }
+    // A retained anonymous visit is not a blank form. Even a replacement
+    // with identical visible fields cannot stand in for its original copy.
+    if(witness?.kind==="accepted-kept-visit")return false;
     // A fresh form may have nothing to carry. Existing unrendered data must
     // never turn into null/[] merely because its proof is missing or stale.
     // These candidates can only refuse a write, never supply values to it.
@@ -2781,7 +2784,13 @@ if(!f("intakePal")&&typeof i.readMainSession==="function"){
         JSON.stringify(previous)!==witness.payloadJSON){markUnconfirmedMainSessionWrite(authority);return false;}
       nativeMainFence={adapter:i,witness:null,payloadJSON:witness.payloadJSON};
     }
-    if(!canContinueDraft(n,previous,mainSessionPatientId(),nativeMainFence?witness:null))return false;
+    if(!canContinueDraft(n,previous,mainSessionPatientId(),nativeMainFence?witness:null)){
+      // A partial page may already contain an edit that exists only here.
+      // Refusing its write must also prevent the shell from parking the editor.
+      if(nativeSequence>captureSequence&&nativeSequence<=collectedSequence&&saveScope)
+        markUnconfirmedMainSessionWrite(authority);
+      return false;
+    }
   }
   mergeMainSessionOwnedFields(n,carry.source,previous,carry.incoming?.previousWriter,saveScope);
 }
@@ -3043,13 +3052,20 @@ function restoreKeptFormVisit(source,options,basis,visitContext,storage){
       ||pendingAcceptedPatientLoad||saveClearDepth||Bwczytany0()||!nativeRestoreCarrySourceCurrent(source))return;
     const saved=JSON.parse(source.payloadJSON),current=JSON.parse(basis);
     if(saved?.visit?.patientId!==null||saved.visit.origin!=="explicit"||current.visit
-      ||!sameKeptVisitForm(current,saved))return;
+      ||!sameKeptVisitForm(current,saved,source.shell))return;
     if(source.adapter.getStorage("session")!==storage||!explicitMainRestoreCurrent(source,options,basis)
       ||r.VildaVisitContext!==visitContext||initialMainSessionRestoreResult||initialMainSessionFormEdited
       ||pendingAcceptedPatientLoad||saveClearDepth||Bwczytany0()
       ||visitContext.capture(current,{patientId:null,readOnly:true})
       ||!nativeRestoreCarrySourceCurrent(source))return;
-    visitContext.load(saved);
+    const accepted=visitContext.load(saved);
+    // Keep the exact buffer as the fence for the first write. The next
+    // projection can then retain the controls absent on this page.
+    if(source.shell&&accepted&&accepted.visitId===saved.visit.visitId&&accepted.patientId===null
+      &&nativeRestoreCarrySourceCurrent(source)){
+      rememberNativeSaveCarry(saved,source.adapter,source.authority,source.scope);
+      if(nativeSaveCarryWitness)nativeSaveCarryWitness.kind="accepted-kept-visit";
+    }
   }catch(error){l("vilda_data_import_export:kept-form-visit",error)}
 }
 function keptVisitFormFacts(payload){
@@ -3074,10 +3090,58 @@ function keptVisitFormFacts(payload){
     const history=form.intake.history;
     if(history===null||Array.isArray(history))form.intake.history=(history||[]).filter(row=>!isMirror(row));
   }
-  return JSON.stringify(form);
+  return form;
 }
-function sameKeptVisitForm(current,saved){
-  return keptVisitFormFacts(current)===keptVisitFormFacts(saved);
+function sameKeptVisitForm(visible,persisted,shell){
+  const current=keptVisitFormFacts(visible),saved=keptVisitFormFacts(persisted);
+  // Shared startup restores the same form into two different sets of
+  // controls. Compare only the known empty/default pairs on the detached
+  // copies. Patient identity, measurements, histories and points stay exact.
+  if(shell){
+    function defaultControl(section,key,id,value){
+      const live=current[section],stored=saved[section];
+      if(!live||!stored)return;
+      const present=!!f(id);
+      if(!present&&live[key]===null&&stored[key]===value)live[key]=value;
+      else if(present&&live[key]===value&&stored[key]===null)stored[key]=value;
+    }
+    const empty=(section,...fields)=>fields.every(key=>current[section]?.[key]===null&&saved[section]?.[key]===null);
+    defaultControl("doctor","isDoctor","isDoctor",true);
+    if(empty("bisphos","drug")&&!current.bisphosTherapyPoints?.length&&!saved.bisphosTherapyPoints?.length){
+      defaultControl("bisphos","indication","bisphosIndication","oi");
+      defaultControl("bisphos","doseNumber","bisphosDoseNumber","first");
+    }
+    if(empty("bp","heartRate","temperature","systolic","diastolic"))
+      defaultControl("bp","population","hrPopulation","healthy");
+    if(empty("respiratory","rate","temperature")){
+      defaultControl("respiratory","state","respState","awake");
+      defaultControl("respiratory","population","respPopulation","healthy");
+    }
+    if(empty("adultVitals","heartRate","systolic","diastolic")){
+      defaultControl("adultVitals","guideline","adultBpGuidelineToggle","ESC");
+      defaultControl("adultVitals","athlete","adultHrAthlete",false);
+      defaultControl("adultVitals","betaBlocker","adultHrBetaBlocker",false);
+    }
+    if(f("resultsModeToggle")&&current.zscore?.resultsMode===false&&saved.zscore?.resultsMode===true)
+      current.zscore.resultsMode=true;
+    if(current.plan?.dietaWybrana===false&&saved.plan?.dietaWybrana===false&&empty("plan","customGoalKg"))
+      defaultControl("plan","dietLevel","dietLevel","moderate");
+    // DocPro has neither PAL control. Accept only the automatic pair
+    // returned by the same model Start uses for the current inputs.
+    if(!f("palFactor")&&!f("intakePal")&&current.plan?.palFactor===null&&current.intake?.pal===null
+      &&saved.plan?.palWybrany===false&&Number.isFinite(saved.plan.palFactor)
+      &&(current.user?.age!=null||current.user?.ageMonths!=null)){
+      const user=current.user,months=user.ageMonths??0,age=(user.age??0)+months/12;
+      const pal=r.energyDefaultPlanPal?.(age,months,{sex:user.sex,weightKg:user.weight,heightCm:user.height});
+      if(pal===saved.plan.palFactor){
+        const intake=r.energyNormalizePal?.(age,months,pal,"clinical")?.pal;
+        if(!Number.isFinite(intake))return false;
+        current.plan.palFactor=pal;
+        current.intake.pal=intake.toFixed(1);
+      }
+    }
+  }
+  return JSON.stringify(current)===JSON.stringify(saved);
 }
 // The opted-in birth editor has no DOM mirror in sharedUserData. Recover only
 // its never-initialized carry when anonymous startup keeps matching shared
