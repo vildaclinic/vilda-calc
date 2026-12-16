@@ -28,7 +28,8 @@ const CHANGED = 'fikc-e-3', MIRROR = [135, 142, 33]; // 11 l. 3 mies. = 135 mies
 const ids = list => list.map(p => p.id);
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
 const observations = rows => (rows || []).map(row => [row.ageMonths ?? Math.round(row.ageYears * 12), row.height, row.weight]);
-const REFUSALS = ['Trwa obliczanie spożycia', 'Wizyta nadal jest otwarta', 'Nie można potwierdzić'];
+const REFUSALS = ['Trwa obliczanie spożycia', 'Wizyta nadal jest otwarta', 'Nie można potwierdzić',
+  'Nie udało się potwierdzić historii pomiarów', 'Nie udało się uzgodnić pomiarów', 'Dane formularza zmieniły się'];
 
 async function panelReady(frame) {
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()

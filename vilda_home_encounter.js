@@ -1070,6 +1070,43 @@
       check();
     });
   }
+  function waitForDocProMeasurements(source, pending, currentWriter) {
+    const doc = source.document;
+    return new Promise(resolve => {
+      // Let the mirror finish both events and queue its native calculation.
+      // No polling, direct edits in Start or repeated writes to the vault.
+      let checkTimer, notice;
+      const progress = w.setTimeout(() => {
+        if (currentWriter()) notice = source.VildaDymek?.pokaz('Aktualizuję pomiary…', {ton:'info'});
+      }, 250);
+      const deadline = w.setTimeout(check, 2500, true);
+      function done(message) {
+        for (const timer of [deadline, progress, checkTimer]) w.clearTimeout(timer);
+        d.removeEventListener('change', schedule, true);
+        d.removeEventListener('input', schedule, true);
+        for (const name of ['beforeinput','input','change']) doc.removeEventListener(name, interrupt, true);
+        if (notice?.isConnected) source.VildaDymek.schowaj();
+        resolve(message);
+      }
+      function check(expired = false) {
+        try {
+          const field = pending.difference();
+          if (!field) done('');
+          else if (expired) done('Nie udało się uzgodnić pomiarów. Sprawdź ' + field + ' i zapisz ponownie.');
+        } catch { done('Sprawdź dane wizyty przed ponownym zapisem.'); }
+      }
+      function schedule() {
+        w.clearTimeout(checkTimer);
+        checkTimer = w.setTimeout(check, 0);
+      }
+      function interrupt(event) {
+        if (event.isTrusted) done('Dane formularza zmieniły się. Sprawdź je i zapisz ponownie.');
+      }
+      for (const name of ['beforeinput','input','change']) doc.addEventListener(name, interrupt, true);
+      d.addEventListener('input', schedule, true);
+      d.addEventListener('change', schedule, true);
+    });
+  }
   function save(patientId, sourceWindow) { return submitVisit(patientId, sourceWindow, false); }
   function finish(patientId, sourceWindow) { return submitVisit(patientId, sourceWindow, true); }
   async function submitVisit(patientId, sourceWindow, finishVisit, menu = null) {
@@ -1126,9 +1163,25 @@
         }
         waited = true;
       }
-      if (!menu && api.getSaveReadiness().ready && api.prepareWorkingVisitIntake(patientId, scope.visitId) === false) {
-        source.VildaDymek?.pokaz('Trwa obliczanie spożycia. Poczekaj na aktualny wynik przed zapisem wizyty.', {ton:'info'});
-        return false;
+      if (!menu && api.getSaveReadiness().ready) {
+        const pending = {};
+        if (api.prepareWorkingVisitIntake(patientId, scope.visitId, pending) === false) {
+          let message = 'Nie udało się potwierdzić historii pomiarów. Sprawdź dane wizyty i zapisz ponownie.';
+          if (pending.current) {
+            const problem = await waitForDocProMeasurements(source, pending, currentWriter);
+            if (!currentWriter()) return false;
+            if (!pending.current()) message = 'Dane formularza zmieniły się. Sprawdź je i zapisz ponownie.';
+            else if (problem) message = problem;
+            else if (api.prepareWorkingVisitIntake(patientId, scope.visitId)) message = '';
+          }
+          if (message) {
+            if (currentWriter()) {
+              const notice = source.VildaDymek?.pokaz(message, {ton:'info'});
+              if (finishVisit && notice) notice.dataset.visitFinishProblem = 'true';
+            }
+            return false;
+          }
+        }
       }
       if (!currentWriter()) return false;
       if (menu && !status.isSubmittedFormCurrent(menu.submitted)) return false;

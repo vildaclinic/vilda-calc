@@ -27,7 +27,8 @@ const POINTS = [point('fikc-u-1', 'start', 9, 3, 26, 130, 0.8), point('fikc-u-2'
 const DELETED = 'fikc-u-2', MIRROR = [123, 136, 29]; // 10 l. 3 mies. = 123 mies., 136 cm, 29 kg
 const REMAINING = POINTS.map(p => p.id).filter(id => id !== DELETED);
 const observations = rows => (rows || []).map(row => [row.ageMonths ?? Math.round(row.ageYears * 12), row.height, row.weight]);
-const REFUSALS = ['Trwa obliczanie spożycia', 'Wizyta nadal jest otwarta', 'Nie można potwierdzić'];
+const REFUSALS = ['Trwa obliczanie spożycia', 'Wizyta nadal jest otwarta', 'Nie można potwierdzić',
+  'Nie udało się potwierdzić historii pomiarów', 'Nie udało się uzgodnić pomiarów', 'Dane formularza zmieniły się'];
 
 async function panelReady(frame) {
   await frame.waitForFunction(() => window.VildaVault?.isUnlocked() && window.VildaAuthUI?.isBootReady()
