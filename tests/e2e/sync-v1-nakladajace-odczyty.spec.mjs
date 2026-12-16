@@ -10,7 +10,7 @@ async function device(context,cloud,baseURL,code){
   const page=await context.newPage();
   await page.goto(origin+'/tests/fixtures/service-worker-runner.html');
   await page.evaluate(()=>{window.VILDA_INCR_SYNC=false;localStorage.setItem('vildaRetention','0');});
-  for(const name of ['vilda_init','vilda_crypto','vilda_sync_epoch','vilda_vault','vilda_sync'])
+  for(const name of ['vilda_init','vilda_crypto','vilda_sync_epoch','vilda_patient_record_crypto','vilda_patient_record_history','vilda_vault','vilda_sync'])
     await page.addScriptTag({url:'/'+name+'.js'});
   await page.evaluate(async({password,code})=>{
     if(code)await window.VildaVault.importSyncCode(code,password,{label:'Fikcyjny odbiorca'});
@@ -76,6 +76,37 @@ test('pobranie V1 przy legalnej publikacji między odczytem treści i jej sprawd
     expect(cloud.requests.slice(from).filter(r=>r.endpoint==='snapshot-commit')).toHaveLength(1);
   }finally{release();await other.close();}
 });
+
+for (const endpoint of ['status', 'blob']) {
+  test('V1 przy publikacji przed GET /'+endpoint+' ponawia odczyt tylko raz i scala wyłącznie potwierdzoną kopię', async({browser,context,baseURL})=>{
+    const {cloud,sender,reader,first,other}=await pair(browser,context,baseURL);
+    try {
+      const id=first.patientId, second=await save(sender,36,id);
+      await push(sender);
+      const previous=cloud.head.revision,from=cloud.requests.length;
+      let third;
+      // The publisher finishes between the reader's requests. No timer or retry in the test.
+      await reader.route(url=>url.pathname.endsWith('/'+endpoint),async route=>{
+        if (!third && route.request().method()==='GET') {
+          third=await save(sender,37,id);
+          await push(sender);
+        }
+        await route.fallback();
+      });
+      const result=await pull(reader);
+      expect(cloud.head.revision).toBe(previous+1);
+      expect(result).toMatchObject({action:'merged',etag:cloud.head.etag});
+      const requests=cloud.requests.slice(from);
+      expect(requests.filter(r=>r.endpoint==='snapshot-commit')).toHaveLength(1);
+      expect(requests.filter(r=>r.endpoint==='status')).toHaveLength(2);
+      expect(requests.filter(r=>r.endpoint==='blob')).toHaveLength(endpoint==='blob'?2:1);
+      const card={cards:1,count:3,ids:[first,second,third].map(item=>item.snapshotId).sort(),weights:[35,36,37]};
+      expect(await state(sender,id)).toMatchObject(card);
+      expect(await state(reader,id)).toEqual({...card,merges:[cloud.head.revision]});
+      expect(await pull(reader)).toMatchObject({action:'up-to-date'});
+    } finally { await other.close(); }
+  });
+}
 
 test('V1 kończy pobranie po ponownym odczycie stale starszej, wcześniej opublikowanej wersji',async({browser,context,baseURL})=>{
   const {cloud,sender,reader,first,other}=await pair(browser,context,baseURL);

@@ -4459,6 +4459,7 @@ const OPTIONAL_ASSETS = [
   '/vilda_sync.js?v=61',
   '/vilda_sync.js?v=62',
   '/vilda_sync.js?v=63',
+  '/vilda_sync.js?v=64',
   '/vilda_patient_documents.js?v=1',
   '/vilda_patient_documents.js?v=2',
   '/vilda_patient_documents.js?v=3',
