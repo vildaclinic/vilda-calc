@@ -3,7 +3,7 @@ import { withPreviousHomeRelease } from '../support/home-rollout-server.mjs';
 import { expect, test } from '../support/test-czas.mjs';
 import { choosePatient } from '../support/gabinet-patient-fixture.mjs';
 import { openPatientReminders } from '../support/gabinet-reminders-navigation.mjs';
-import { openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openAnonymousForm, openPatientOverview, openVisitAnalysis } from '../support/gabinet-visit-navigation.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
 import { otworzPomiaryWzrostu } from '../support/gabinet-gh-wzrost.mjs';
 import { saveVisit } from '../support/visit-identity-fixture.mjs';
@@ -266,8 +266,11 @@ async function saveBisphosVisit(owner, start, patientId) {
     });
     await expect(owner.locator('#weight')).toBeEditable();
   }
-  const header = owner === start ? start.locator('#vhomeGabinetHeader') : owner;
-  await header.getByRole('button', {name:'Zakończ wizytę', exact:true}).click();
+  if (owner === start) {
+    await start.locator('#vhomeGabinetHeader').getByRole('button', {name:'Zakończ wizytę', exact:true}).click();
+  } else {
+    await finishDocProVisit(owner);
+  }
   await expect.poll(() => start.evaluate(id => window.VildaHomeEncounter.state(id), patientId), {timeout:60_000})
     .toMatchObject({mode:'browse', visitId:before.visitId, busy:false});
   await expect.poll(() => start.evaluate(async ({id, before}) => {

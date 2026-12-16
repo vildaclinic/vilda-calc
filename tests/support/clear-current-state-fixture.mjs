@@ -192,7 +192,12 @@ export async function openFictionalClearAccount(page, context, { path = '/index.
   }
   await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('hidden');
   await owner.waitForFunction(() => window.__clearDebounceProbe.pending() === 0);
-  return { network, owner };
+  return { network, owner, async enableFictionalPro() {
+    // Keep subsequent entitlement responses consistent with the new plan,
+    // including the navigation from standalone DocPro back to the office.
+    pro = true;
+    await fixturePreferences(page, { pro });
+  } };
 }
 
 // The shell keeps preloading background panes: after each pane's load it takes

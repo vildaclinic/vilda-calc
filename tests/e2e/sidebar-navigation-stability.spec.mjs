@@ -101,6 +101,14 @@ async function installPaintProbe(page) {
       const result = { frame: ++probe.frame, at: performance.now(), route: location.hash, controls: {}, owner: null, host: scope(window) };
       for (const [name, selector] of [['desktop', 'aside.sidebar-v2 .sidebar-inner'], ['drawer', '.chrome-drawer-body']]) {
         const menu = document.querySelector(selector);
+        result.controls[name + ':identity'] = {
+          name: menu?.querySelector('[data-menu-patient-name]')?.textContent,
+          meta: menu?.querySelector('[data-menu-patient-meta]')?.textContent,
+        };
+        if (name === 'desktop') {
+          result.controls['desktop:line'] = control(menu?.querySelector('.chrome-menu-save-line'));
+          result.controls['desktop:toggle'] = control(menu?.querySelector('#docproVisitToggleSidebar'));
+        }
         for (const [key, target] of [['save', '.chrome-menu-save'], ['documents', '.chrome-menu-documents'],
           ['clear', '[data-menu-clear]'], ['status', '[data-menu-save-status]']]) {
           result.controls[name + ':' + key] = control(menu?.querySelector(target));
@@ -312,6 +320,7 @@ function presentationChanges(before, samples, mobile, names) {
       'textFill', 'transitionProperty', 'transitionDuration', 'transitionDelay', 'transitionTimingFunction',
       ...(!mobile ? ['ancestorOpacity', 'effectiveOpacity'] : [])]
     .map(key => [key, node[key]]));
+  const differentBox = (a, b) => !a || !b || Object.keys(a).some(key => Math.abs(a[key] - b[key]) > 0.5);
   for (const key of names.map(name => prefix + name)) {
     const initial = before.controls[key];
     if (!initial?.visible || initial.disabled) {
@@ -333,7 +342,17 @@ function presentationChanges(before, samples, mobile, names) {
       if (JSON.stringify(actual) !== JSON.stringify(baseline)) {
         changes.push({ key, frame: frame.frame, kind: 'palette', initial: palette(initial), actual: palette(current) });
       }
-      if (Object.keys(initial.box).some(name => Math.abs(initial.box[name] - current.box[name]) > 0.5)) {
+      if (key === 'desktop:save') {
+        // DocPro splits the same row into Save, a 4px gap and a 44px menu.
+        // Check the whole row and both children, including during the split.
+        const row = before.controls['desktop:line']?.box, line = frame.controls['desktop:line'];
+        const toggle = frame.controls['desktop:toggle'], split = toggle?.visible;
+        if (!line?.visible || differentBox(row, line.box)
+          || differentBox({ ...row, width: row.width - (split ? 48 : 0) }, current.box)
+          || split && differentBox({ ...row, x: row.x + row.width - 44, width: 44 }, toggle.box)) {
+          changes.push({ key, frame: frame.frame, kind: 'save-row', row, line: line?.box, save: current.box, toggle: toggle?.box });
+        }
+      } else if (differentBox(initial.box, current.box)) {
         changes.push({ key, frame: frame.frame, kind: 'geometry', initial: initial.box, actual: current.box });
       }
     }
@@ -400,7 +419,16 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
         const wrongState = samples.frames.filter(frame => frame.controls[statusKey]?.state !== 'saved');
         if (wrongState.length) failures.push({ label, wrongStateFrames: wrongState.map(frame => frame.frame) });
         if (['Start', 'DocPro'].includes(title) && /#\/(start|docpro)$/.test(before.route)) {
-          const controls = title === 'Start' ? ['status'] : ['save','documents','clear','status'];
+          const controls = ['save', 'documents', 'clear', 'status'];
+          const identity = profile.width < 992 ? 'drawer:identity' : 'desktop:identity';
+          expect(before.controls[identity].name).toBe('Fikcyjny Stabilny Panel');
+          expect(before.controls[identity].meta).toBeTruthy();
+          const lostIdentity = samples.frames.filter(frame =>
+            frame.controls[identity].name !== before.controls[identity].name
+            || frame.controls[identity].meta !== before.controls[identity].meta
+            || profile.width < 992 && !frame.controls['header:status']?.text.includes('Stabilny Panel'));
+          if (lostIdentity.length) failures.push({ label, lostIdentity: lostIdentity.map(frame => frame.frame) });
+          if (profile.width >= 992) expect(samples.frames.at(-1).controls['desktop:toggle'].visible).toBe(title === 'DocPro');
           const changes = presentationChanges(before, samples, profile.width < 992, controls);
           if (changes.length) failures.push({ label, changes });
           if (profile.width < 992) {
@@ -473,6 +501,107 @@ for (const profile of [{ name: 'desktop normal', width: 1440, cpu: 1 },
     }
   });
   }
+}
+
+test('DocPro → Start: a click while restoring asks for a retry, only the next click saves that visit', async ({ page }) => {
+  await checkReturnClick(page, false);
+});
+
+test('DocPro → Start: a restore failure removes the borrowed identity and rejects Save until recovery', async ({ page }) => {
+  await checkReturnClick(page, true);
+});
+
+async function checkReturnClick(page, waitForFailure) {
+  await page.setViewportSize({ width: 1440, height: 1000 });
+  await installPaintProbe(page);
+  const fixture = await savedMenuFixture(page, { archivedVisit: true });
+  const start = fixture.frame, menu = page.locator('aside.sidebar-v2'), save = menu.locator('.chrome-menu-save');
+  const visits = () => start.evaluate(id => window.VildaVault.getPatientVisits(id), fixture.patientId);
+  const [original] = await visits();
+  await navigateMenu(page, 'docpro.html');
+  const docpro = await waitForActualOwner(page, 'DocPro');
+  await docpro.locator('#height').fill('162');
+  await docpro.locator('#height').blur();
+  await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
+  await expect(save).toBeEnabled();
+
+  // Hold only Start's repaint after its real loading screen appears. Neither
+  // readiness nor identity flags are assigned, and the shell stays interactive.
+  await start.evaluate(() => {
+    const raf = window.requestAnimationFrame, pending = [];
+    window.requestAnimationFrame = function(callback) {
+      return raf.call(window, time => {
+        if (window.__resumeStart && document.querySelector('[data-vhome-screen="loading"]')) pending.push(callback);
+        else callback(time);
+      });
+    };
+    window.__resumeStart = () => {
+      window.requestAnimationFrame = raf;
+      delete window.__resumeStart;
+      for (const callback of pending) window.requestAnimationFrame(callback);
+    };
+  });
+  const notice = 'Trwa wczytywanie wizyty. Po wczytaniu kliknij „Zapisz zmiany” ponownie.';
+  try {
+    await navigateMenu(page, 'index.html');
+    await page.waitForFunction(() => {
+      const frame = document.querySelector('iframe.app-pane[title="Start"]:not([hidden])');
+      return !!frame?.contentDocument?.querySelector('[data-vhome-screen="loading"]');
+    }, null, { timeout: 15_000 });
+    await expect(save).toHaveAttribute('aria-disabled', 'true');
+    await expect(save).toHaveAttribute('aria-busy', 'true');
+    await expect(save).toHaveAttribute('data-menu-was-enabled', 'true');
+    await expect(save).toHaveAttribute('data-tip', notice);
+    const box = await save.boundingBox();
+    await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+    await expect(page.getByText(notice, { exact: true })).toBeVisible();
+    expect(await page.evaluate(() => window.__sidebarNativeActions.filter(event =>
+      event.target === 'saveDataBtnSidebar' && event.trusted))).toHaveLength(1);
+
+    if (waitForFailure) {
+      // Use the real shell deadline. Keep the iframe covered even if some
+      // native observers already report that the underlying form is ready.
+      await page.locator('#appShellRetry').waitFor({ state: 'visible' });
+      await expect(page.locator('.app-shell-error__msg')).toHaveText('Nie udało się przygotować ekranu Start.');
+      await expect(menu.locator('[data-menu-patient-name]')).toHaveText('Wybrany pacjent');
+      await expect(menu.locator('[data-menu-patient-card]')).not.toHaveAccessibleName(/Fikcyjny/);
+      await expect(menu.locator('[data-menu-patient-meta]')).toHaveText('');
+      await expect(page.locator('#vildaHeaderSaveStatus')).not.toHaveAttribute('data-header-patient');
+      await expect(save).toHaveAttribute('aria-disabled', 'true');
+      await expect(save).not.toHaveAttribute('aria-busy', 'true');
+      await expect(save).not.toHaveAttribute('data-menu-preparing', 'true');
+      await expect(save).toHaveCSS('background-color', 'rgb(230, 238, 238)');
+      expect(await page.evaluate(() => window.VildaShell.getSidebarPresentation())).toBeNull();
+      const failed = await save.boundingBox();
+      await page.mouse.click(failed.x + failed.width / 2, failed.y + failed.height / 2);
+      await expect(page.getByText(/^Nie można potwierdzić wizyty\. Po otwarciu ekranu Start/)).toBeVisible();
+      expect(await page.evaluate(() => window.__sidebarNativeActions.filter(event =>
+        event.target === 'saveDataBtnSidebar' && event.trusted))).toHaveLength(2);
+    }
+  } finally {
+    await start.evaluate(() => window.__resumeStart());
+  }
+  await expectStartTiles(start);
+  await expect(page.locator('#appShellRetry')).toBeHidden();
+  await expect(menu.locator('[data-menu-patient-name]')).toHaveText('Fikcyjny Stabilny Panel');
+  await expect(menu.locator('[data-menu-patient-meta]')).toBeVisible();
+  await expect(save).toBeEnabled();
+  await expect(save).not.toHaveAttribute('aria-busy', 'true');
+  await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
+  await expectOriginalRecords(start, fixture);
+  for (const frame of [start, docpro]) {
+    expect(await frame.evaluate(() => window.__sidebarNativeActions.filter(event => event.target === 'saveDataBtnSidebar'))).toEqual([]);
+  }
+
+  await save.click();
+  await expect.poll(visits).toMatchObject([{
+    patientId: fixture.patientId, visitId: fixture.visitId, snapshotId: original.snapshotId, rev: original.rev + 1,
+    payload: { user: { height: 162, weight: 46 } },
+  }]);
+  await expect(menu.locator('[data-menu-save-status]')).toHaveAttribute('data-save-state', 'saved');
+  const others = fixture.recordIds.slice(0, -1);
+  expect(await start.evaluate(ids => Promise.all(ids.map(id => window.VildaVault.getPatient(id))), others))
+    .toEqual(fixture.savedRecords.slice(0, -1));
 }
 
 async function expectOriginalRecords(owner, fixture) {

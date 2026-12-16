@@ -138,7 +138,7 @@ function Ch_homeGabinet(action,patientId){
   return (action==="openOverview"||action==="openReminders")&&!!context.doc.querySelector('[data-vhome-screen="overview"]')&&!!win.VildaHomePatient?.isInlineOpen();
 }
 function Ch_saveSource(context){
-  var owner=Cm_menuOwner(),source=context||Ch_saveContext();if(!owner||!source)return null;
+  var owner=Cm_menuOwner(),source=context||Ch_saveContext();if(!owner||!source||r.VildaShell?.isStartUnavailable?.())return null;
   try{
     var win=source.win,doc=source.doc;
     var api=win.VildaSaveStatusIndicator,vault=win.VildaVault,panel=win.VildaPanelPacjent;
@@ -182,7 +182,7 @@ function Ch_bindSaveSource(context){
     var refresh=function(event){
       Ch_startupBoundary(event);
       if(type==="vilda:patient-profile-presentation-ready")Promise.resolve().then(C);
-      if(type==="vilda:patient-loaded"||type==="vilda:patient-load-presentation")Promise.resolve().then(Cm_refreshMenuPatient);
+      if(type==="vilda:patient-loaded"||type==="vilda:patient-load-presentation"||type==="vilda:main-session-restored")Promise.resolve().then(Cm_refreshMenuPatient);
       Promise.resolve().then(["vilda:patient-load-presentation","vilda:home-screen-changed","vilda:home-encounter-changed"].includes(type)?Cm_refreshMenuActions:Ch_refreshSaveState);
       clearTimeout(Ch_saveRefreshTimer);Ch_saveRefreshTimer=setTimeout(Ch_refreshSaveState,220);
     };
@@ -450,8 +450,11 @@ function Ch_refreshSaveState(){
   var locationLabel=statusSource?.sessionOnly===true?"Zapisano w tej sesji":statusSource?.sessionOnly===false?"Zapisano na urz\u0105dzeniu":"Zapisano";
   if(state==="saved"&&statusSource?.hasRecord===false)locationLabel="Bez nowych zmian";
   var labels={draft:"Szkic wizyty",saved:locationLabel,dirty:"Niezapisane zmiany",new:"Nowy pacjent",unbound:"Formularz bez karty",saving:"Zapisywanie\u2026",loading:"Wczytywanie\u2026",error:"B\u0142\u0105d zapisu",hidden:"Brak danych"};
-  var controls=o.querySelectorAll("[data-menu-save-status]"),pill=Ch_pillLines(patient,state,labels[state]);
-  Cm_refreshMenuPatientMeta();
+  // A return label supplies text only. Menus and popovers require live ownership.
+  var paintPatient=patient||presentation?.returnPatient&&Cm_hasGabinetAccess()&&
+    presentation.returnPatient.patientId===Ce()&&presentation.returnPatient;
+  var controls=o.querySelectorAll("[data-menu-save-status]"),pill=Ch_pillLines(paintPatient,state,labels[state]);
+  Cm_refreshMenuPatientMeta(paintPatient);
   for(var index=0;index<controls.length;index++){
     var button=controls[index],header=button.hasAttribute("data-header-save-status"),label=button.querySelector("[data-menu-save-label]"),text=header&&state==="dirty"?"Niezapisane":header&&state==="unbound"?"Bez karty":header&&state==="saved"&&locationLabel!=="Bez nowych zmian"?"Zapisano":labels[state];
     var lines=header&&pill;
@@ -1443,6 +1446,8 @@ function Cm_sameMenuOwner(owner){
 // under this account and selection, never an unbound name from shared inputs.
 var Cm_directory=null;
 function Cm_selectedPatient(id){
+  // No delayed directory read may restore a name over a failed Start screen.
+  if(r.VildaShell?.isStartUnavailable?.()){Cm_directory=null;return null}
   if(!id||!r.VildaShell?.getPatientContextToken){
     return Cm_homePatientPresentation(id)||(r.VildaSession?.getPatient?.()||Ae());
   }
@@ -1478,6 +1483,14 @@ function Cm_refreshMenuPatient(){
   var owner=Cm_menuOwner(),id=owner?Ce():null,patient=null;
   if(!id)Cm_directory=null;
   else try{patient=Cm_selectedPatient(id)}catch{}
+  var header=Ch_headerPatient();
+  if(!header&&id&&Cm_hasGabinetAccess()){
+    var returning=Cm_navigationPresentation()?.returnPatient;
+    if(returning?.patientId===id){
+      header=returning;
+      if(!patient)patient={name:[header.lastName,header.firstName].filter(Boolean).join(" ")||header.displayName};
+    }
+  }
   var name=id&&patient&&patient.name?String(patient.name):id?"Wybrany pacjent":"Wybierz pacjenta";
   var controls=o.querySelectorAll(".chrome-menu-patient");
   for(var i=0;i<controls.length;i++){
@@ -1489,11 +1502,11 @@ function Cm_refreshMenuPatient(){
     if(change){var changeLabel=id?"Zmie\u0144":"Wybierz";if(change.textContent!==changeLabel)change.textContent=changeLabel}
     [open,change].forEach(function(button){if(!button)return;if(owner){button.removeAttribute("aria-disabled");button.removeAttribute("data-tip")}else{button.setAttribute("aria-disabled","true");button.setAttribute("data-tip","Zaloguj si\u0119, aby przegl\u0105da\u0107 kart\u0119 i baz\u0119 pacjent\u00f3w.")}});
   }
-  Cm_refreshMenuPatientMeta();
+  Cm_refreshMenuPatientMeta(header);
 }
 /* P-WIZYTA-ZMIANA-PACJENTA (makieta E1/E2): wiek i data urodzenia pod nazwiskiem w menu. */
-function Cm_refreshMenuPatientMeta(){
-  var patient=Ch_headerPatient(),day=patient&&Ch_fullDate(patient.dobISO);
+function Cm_refreshMenuPatientMeta(patient){
+  var day=patient&&Ch_fullDate(patient.dobISO);
   var text=patient?[patient.ageLabel,day?"ur. "+day:""].filter(Boolean).join(" \u00B7 "):"";
   var nodes=o.querySelectorAll("[data-menu-patient-meta]");
   for(var i=0;i<nodes.length;i++){if(nodes[i].textContent!==text)nodes[i].textContent=text;nodes[i].hidden=!text}
