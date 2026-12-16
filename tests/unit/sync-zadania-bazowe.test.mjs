@@ -306,6 +306,13 @@ const SCENARIUSZE = [
       '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', 'blad pull SYNC_SNAPSHOT_UNVERIFIED',
       'test: rozstrzygnięte SYNC_SNAPSHOT_UNVERIFIED',
     ],
+    // Po sprzecznym ETagu z /status jedna dodatkowa kontrola potwierdza brak nowej
+    // wersji na bieżącym kliencie. Nadal bez GET /blob, scalenia i drenażu.
+    osBiezaca: [
+      'blokada vilda-sync-pierwsze-pobranie-v1 shared', 'start pull', GLOWA, '← 200',
+      '→ GET /v1/slots/<slot>/status [Bearer]', '← 200', GLOWA, '← 200', 'blad pull SYNC_SNAPSHOT_UNVERIFIED',
+      'test: rozstrzygnięte SYNC_SNAPSHOT_UNVERIFIED',
+    ],
     magazyn: [],
     kursor: 3,
     pozaKontraktem: 1,
@@ -603,7 +610,8 @@ describe.each([...HISTORYCZNE, ...BIEZACE])('E2-PR0 zapis bazowy vilda_sync.js: 
     const z = d.znacznik();
     const zm = d.znacznikMagazynu();
     const r = await KROKI[sc.id](s);
-    expect(d.rzutOsi({ od: z }), `${sc.id}: oś urządzenia ${sc.urzadzenie}`).toEqual(dom && dom.os ? dom.os : sc.os);
+    const os = (!w.historyczny && sc.osBiezaca) || dom?.os || sc.os;
+    expect(d.rzutOsi({ od: z }), `${sc.id}: oś urządzenia ${sc.urzadzenie}`).toEqual(os);
     const oczekiwaneZapisy = w.historyczny ? sc.magazyn : sc.magazyn.map(k => k.replace('cursor-v2:', 'cursor-v3:'));
     expect(d.rzutMagazynu({ od: zm }).map(key=>key.replace(d.win.VildaVault.getCurrentUser().userId,'<użytkownik>')), `${sc.id}: zapisy kluczy vilda-sync-* / vilda-cloud-etag-*`).toEqual(oczekiwaneZapisy);
     const kursor = sc.kursor && typeof sc.kursor === 'object' ? sc.kursor[w.atrapa.tryb] : sc.kursor;

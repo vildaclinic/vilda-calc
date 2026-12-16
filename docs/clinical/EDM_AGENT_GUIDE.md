@@ -206,6 +206,11 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Kolejne nowe wizyty korzystają z tej daty. Pozostałe dane kartoteki, jej wcześniejsze
     rewizje i inne wizyty pozostają bez zmian. Korektę istniejącej daty wykonuje się
     przez „Edytuj pacjenta”.
+31. **Synchronizacja dwóch urządzeń (2026-12-16).** Jeśli w trakcie pobierania
+    drugie urządzenie opublikuje nowszą pełną kopię, można jeden raz ponowić odczyt
+    przed scaleniem. Najpierw potwierdź nową wersję dla tego samego konta i sesji.
+    Przerwij pobieranie przy niezgodności danych lub zmianie konta. Nie powtarzaj
+    zapisu ani scalania.
 
 ## 3. Reguły do brania pod uwagę
 
