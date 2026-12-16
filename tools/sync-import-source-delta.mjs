@@ -10,7 +10,8 @@ const revisions = ['sync-import-source-delta.json', 'card-import-source-delta.js
   'epoch-pull-source-delta.json', 'wiw-integrity-source-delta.json', 'record-binding-source-delta.json',
   'brama-zrodlo-wizyty-source-delta.json', 'qr-pairing-source-delta.json', 'sync-cadence-source-delta.json',
   'workspace-recovery-source-delta.json', 'przypomnienia-nieczytelna-kartoteka-source-delta.json',
-  'plany-odczyt-source-delta.json', 'przypomnienia-karta-source-delta.json', 'rapid-identity-source-delta.json']
+  'plany-odczyt-source-delta.json', 'przypomnienia-karta-source-delta.json', 'rapid-identity-source-delta.json',
+  'sync-newer-snapshot-source-delta.json']
   .map(name => JSON.parse(readFileSync(new URL('../tests/fixtures/' + name, import.meta.url), 'utf8')));
 
 function layersFor(file) {

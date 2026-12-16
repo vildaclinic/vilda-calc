@@ -156,7 +156,7 @@ async function przygotujNadawce(page, context, flaga) {
   await zalogujStrone(page, flaga);
   const userId = await page.evaluate(async (pw) => (await window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 })).userId, HASLO);
   await page.reload({ waitUntil: 'load' });
-  await page.waitForFunction(() => Boolean(window.VildaVault) && window.VildaVault.isUnlocked() && Boolean(window.VildaSync && window.VildaSync.detectApi));
+  await page.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked() && Boolean(window.VildaSync?.detectApi));
   const start = await page.evaluate(async () => {
     const push = await window.VildaSync.syncPush();
     const api = await window.VildaSync.detectApi();
