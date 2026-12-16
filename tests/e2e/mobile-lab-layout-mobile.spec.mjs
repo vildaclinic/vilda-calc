@@ -65,9 +65,11 @@ async function tapVisibleTab(page, tab) {
   await page.touchscreen.tap(x, y);
 }
 
-for (const width of [390, 320]) {
+for (const width of [390, 320, 360, 430]) {
   test(`${width}px shell: M1 keeps the dock interactive; full Details still hides it and returns to the same chart`, async ({ page }) => {
     test.setTimeout(360_000);
+    // Cover both motion preferences while the dialog enters and leaves.
+    if (width === 360 || width === 430) await page.emulateMedia({ reducedMotion: 'no-preference' });
     const { frame, section, ids, before, notes } = await labInShell(page, width);
     await showCharts(section, { tap: true });
     const point = section.locator(`.vilda-lab-result-chart-point[data-note-id="${ids.tsh1}"]`);
@@ -98,6 +100,10 @@ for (const width of [390, 320]) {
     await expect(frame.locator('#labResultDetailsDialog')).toBeVisible();
     await expect(page.locator('html')).toHaveClass(/vilda-pane-modal-open/);
     await expect(page.locator('#mobileBottomDock')).toBeHidden();
+    expect(await page.locator('#mobileBottomDock').evaluate(dock => {
+      const bounds = dock.getBoundingClientRect();
+      return dock.contains(document.elementFromPoint(bounds.x + bounds.width / 2, bounds.y + bounds.height / 2));
+    })).toBe(false);
     await frame.locator('#labResultDetailsDialog .vilda-lab-hist-details-close').tap();
     await expect(page.locator('html')).not.toHaveClass(/vilda-pane-modal-open/);
     await expect(page.locator('#mobileBottomDock')).toBeVisible();
@@ -113,7 +119,9 @@ for (const width of [390, 320]) {
     await expect(page).toHaveURL(/#\/docpro$/);
     await expect(docpro.locator('html')).toBeVisible();
   });
+}
 
+for (const width of [390, 320]) {
   test(`${width}px shell: search clear has a real inset touch target and clears the filter`, async ({ page }) => {
     const { frame, section, before, notes } = await labInShell(page, width);
     const input = section.locator('.vilda-lab-hist-search-input');
