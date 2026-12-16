@@ -1215,7 +1215,11 @@ const glowaRekordu = async (page, patientId) => {
     karta: (p.advanced?.data?.measurements || []).map((r) => [r.ageMonths, r.height, r.weight]) };
 };
 
-for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['telefon (390 px)', { width: 390, height: 844 }]]) {
+for (const [opis, rozmiar, zmianaPoZapisie] of [
+  ['desktop', { width: 1280, height: 900 }],
+  ['telefon (390 px)', { width: 390, height: 844 }],
+  ['desktop z edycją masy przed zakończeniem wizyty', { width: 1280, height: 900 }, true],
+]) {
   test(`5A13 12: punkt po poprawie wiersza 29,1 → 20 kg, potem okno konfliktu zapisu i „Anuluj zapis” — Start i lista punktów bez dwóch pomiarów w 9 l. 0 mies.; ponowny zapis z „Przyjmij dane z bazy” — ${opis}`, async ({ page, context }) => {
     test.setTimeout(240_000);
     await page.setViewportSize(rozmiar);
@@ -1271,16 +1275,64 @@ for (const [opis, rozmiar] of [['desktop', { width: 1280, height: 900 }], ['tele
     await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"]`)).toHaveCount(1);
     expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: ['20'], intake: [20], gb: [20] });
 
-    // Ponowny zapis: „Zakończ wizytę” znów pyta; „Przyjmij dane z bazy” zapisuje i kończy wizytę.
+    // Po zatwierdzeniu konfliktu tylko dodatkowa edycja ma zatrzymać zamknięcie wizyty.
     await runCardAction(page, 'finish');
     await expect(konflikt).toBeVisible({ timeout: 30_000 });
     await expect(konflikt).toContainText('dopisany gdzie indziej: wiek 7 lat 6 mies., wzrost 119 cm, masa 22.5 kg');
+    const przed = (await patientRecord(page, patientId)).snapshots;
+    if (zmianaPoZapisie) {
+      // Wartość zmienia się po zapisie scalonych danych, zanim Gabinet zdecyduje o zamknięciu.
+      await page.evaluate(id => {
+        function zmienMase(event) {
+          if (event.detail?.source !== 'save' || event.detail.patientId !== id) return;
+          document.removeEventListener('vilda:patient-loaded', zmienMase);
+          const masa = document.getElementById('weight');
+          masa.value = '32.5';
+          masa.dispatchEvent(new Event('input', { bubbles: true }));
+          masa.dispatchEvent(new Event('change', { bubbles: true }));
+        }
+        document.addEventListener('vilda:patient-loaded', zmienMase);
+      }, patientId);
+    }
     await konflikt.getByRole('button', { name: 'Przyjmij dane z bazy', exact: true }).click();
     await expect(konflikt).toHaveCount(0);
-    await expect.poll(async () => (await stanWizyty(page, patientId)).mode, { timeout: 30_000 }).toBe('browse');
+    if (zmianaPoZapisie) {
+      await expect(page.locator('#weight')).toHaveValue('32.5');
+      await expect.poll(() => stanWizyty(page, patientId), { timeout: 30_000 })
+        .toMatchObject({ mode: 'new', visitId, busy: false, revision: 0 });
+      await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getCurrentDecision().state))
+        .toBe('dirty');
+      await expect(page.locator('#weight')).toHaveValue('32.5');
+    } else {
+      await expect.poll(async () => (await stanWizyty(page, patientId)).mode, { timeout: 30_000 }).toBe('browse');
+    }
     const punkty = [['start', 8, 0, 122, 25, 0.7], ['continue', 8, 6, 125.5, 27, 0.8], ['continue', 9, 0, 128.6, 20, 0.9]];
     expect(await zapisWizyty(page, patientId, visitId, 108)).toEqual({ zapisy: 1, karta: [], spozycie: [[128.6, 20]], punkty });
     expect(await zapisWizyty(page, patientId, visitId, 90)).toMatchObject({ zapisy: 1, karta: [[119, 22.5]] });
+    const [zapis, ...poprzednie] = (await patientRecord(page, patientId)).snapshots;
+    expect(poprzednie).toEqual(przed);
+    expect(zapis).toMatchObject({
+      rev: 0, snapshotId: (await stanWizyty(page, patientId)).snapshotId,
+      payload: { visit: { patientId, visitId }, user: { weight: 31.2 }, ghTherapyPoints: lista },
+    });
+    if (!zmianaPoZapisie) {
+      // Sprawdź stan odtworzony bez ponownego wybierania pacjenta z bazy.
+      await page.reload({ waitUntil: 'load' });
+      await readyForPatient(page);
+      expect((await patientRecord(page, patientId)).snapshots).toEqual([zapis, ...przed]);
+      await expect.poll(() => page.evaluate(() => {
+        const sesja = window.VildaPersistence.readMainSession();
+        return {
+          pacjent: sessionStorage.getItem('vildaCurrentPatientId'), wizyta: sesja?.visit?.visitId,
+          pomiary: sesja?.advanced?.data?.measurements?.map(r => [r.ageMonths, r.height, r.weight]),
+          punkty: sesja?.ghTherapyPoints,
+        };
+      })).toEqual({ pacjent: patientId, wizyta: visitId, pomiary: [[90, 119, 22.5], [114, 131.2, 30.4]], punkty: lista });
+      expect(await reczneWMiesiacu(page, 90)).toEqual([['119', '22.5']]);
+      expect(await reczneWMiesiacu(page, 108)).toEqual([]);
+      await expect(page.locator(`#advMeasurements .measure-row[data-gh-id="${lista[2].id}"] .adv-weight`)).toHaveValue('20');
+      expect(await kopieWMiesiacu(page, 108)).toEqual({ dom: ['20'], podstawowe: ['20'], intake: [20], gb: [20] });
+    }
     expect(bledy, `pageerror:\n${bledy.join('\n')}`).toEqual([]);
   });
 }

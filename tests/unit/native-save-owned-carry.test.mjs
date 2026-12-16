@@ -1286,7 +1286,7 @@ describe('immediate native Save uses only the exact accepted main-session restor
       // The advanced editor normalizes age and optional columns during load.
       const original = clone(h.win[model].measurements), expected = [added, ...original];
       expect(original).toMatchObject(h.source[section].data.measurements);
-      expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+      expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true, acceptedHistory: true });
       expect(h.vault.savePatient.mock.calls[0][1]).not.toHaveProperty('dolaczPoScaleniu');
       expect(h.snapshots()[0]).toMatchObject({ visit, user: { weight: 48 }, [section]: { data: { measurements: expected } } });
       expect(rows.map(item => item.height.value)).toEqual(expected.map(item => String(item.height)));
@@ -1297,7 +1297,9 @@ describe('immediate native Save uses only the exact accepted main-session restor
       }
       rows.shift();
       h.win[model].measurements.shift();
-      expect(await h.save()).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+      const deletion = await h.save();
+      expect(deletion).toMatchObject({ saved: true, patientId: PID, referenceVerified: true });
+      expect(deletion).not.toHaveProperty('acceptedHistory');
       expect(h.vault.savePatient.mock.calls[1][1].przyjeteZBazy.wiersze).toEqual([]);
       expect(h.snapshots()[1][section].data.measurements).toEqual(original);
       expect(h.write()).toBe(true);

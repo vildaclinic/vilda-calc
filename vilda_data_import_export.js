@@ -1903,6 +1903,7 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
         // base while F5 could still recover a draft missing the accepted rows.
         Bzu_odm=null;
         restored=oe({force:true},saveWriterAuthority);
+        if(restored)saveReceipt.acceptedHistory=true;
       }
     }
     catch(error){restored=false;l("vilda_data_import_export:accepted-merge-history",error)}
