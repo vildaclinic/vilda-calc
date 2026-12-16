@@ -79,8 +79,14 @@ const MUTACJE = [
     przypadki: ['F | S0 | o 00:30 (czas zimowy): wiek, miesiące, masa i wzrost z formularza; data dzisiejsza'] },
   { nazwa: 'dodanie punktu nie oznacza wizyty jako zmienionej (q)', wzor: 'q("obesity-point-added")', zamiana: 'void 0',
     przypadki: ['A | S1 | po ostatnim punkcie (10.11.2026): Włączenie, Kontynuacja, Zakończenie'] },
-  { nazwa: 'M6: tabela nie przerysowuje się po zmianie płci w formularzu głównym', wzor: 'Cs&&Cs.addEventListener("change",function(){try{l()}catch(Ct){d(Ct)}})', zamiana: 'void 0',
-    przypadki: ['D | płeć w formularzu głównym zmieniona po narysowaniu listy: „Kobieta”, potem „Mężczyzna” (M6)'] },
+  { nazwa: 'M6: tabela nie przerysowuje się po zmianie płci w formularzu głównym',
+    wzor: 'Cs&&Cs.addEventListener("change",function(){try{var v=String(Cs.value||"").toUpperCase(),Ci=["obesityDate","obesityHeight"].filter(function(Cid){var Ce=c(Cid);return Ce&&Ce.getAttribute("aria-invalid")==="true"});g=v==="M"||v==="F"?v:"";l();Ci.forEach(function(Cid){var Ce=c(Cid);Ce&&Ce.setAttribute("aria-invalid","true")})}catch(Ct){d(Ct)}})',
+    zamiana: 'void 0', przypadki: ['D | płeć w formularzu głównym zmieniona po narysowaniu listy: „Kobieta”, potem „Mężczyzna” (M6)'] },
+  { nazwa: 'M6: przy pustej płci w formularzu monitor liczy z zapamiętaną płcią (bez wyzerowania g)', wzor: 'g=v==="M"||v==="F"?v:"";', zamiana: '',
+    przypadki: ['D | płeć w formularzu głównym usunięta po „Kobieta” (pole bez płci): BMI-SDS „—”, nie liczone z zapamiętaną płcią (M6)'] },
+  { nazwa: 'M6: zmiana płci zdejmuje czerwone oznaczenie błędnego pola monitora',
+    wzor: 'Ci.forEach(function(Cid){var Ce=c(Cid);Ce&&Ce.setAttribute("aria-invalid","true")})', zamiana: 'void 0',
+    przypadki: ['A+ | S1 | Kontynuacja bez daty wizyty (R8), potem płeć „Kobieta” w formularzu głównym: oznaczenie pola „Data” zostaje (M6)'] },
 ];
 
 test('kontrola siatki: docpro.html ładuje prawdziwy monitor, a zmiana wzoru albo progu monitora zmienia wynik', async ({ browser }) => {
