@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test';
 import { prepareGabinet } from '../support/gabinet-patient-fixture.mjs';
 import { createFictionalVault, shellFrame } from '../support/centile-live-fixture.mjs';
 import { visibleChromeMenu } from '../support/chrome-menu-fixture.mjs';
+import { wybierzBadanie } from '../support/lab-historia-dane.mjs';
 
 // Decyzja właściciela z 2026-12-01: wyniki przyniesione na wizytę Szybkiej ścieżki dodaje się
 // z pokwitowania — przyciskiem „Dodaj wyniki badań” albo „Jednostki lab.” w menu. Zapisana
@@ -114,10 +115,17 @@ test('Szybka ścieżka przy wolnym odtwarzaniu sesji pozwala zapisać Tarczycę 
   await expectPackageForVisit(page, frame, patientId, visit, visits);
 });
 
+async function openPackageFromReceipt(page, receipt) {
+  await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
+  // Najpierw wczytuje się wizyta na Starcie, dopiero potem powstaje ramka Lab.
+  const pane = page.frameLocator('iframe.app-pane[title="Jednostki laboratoryjne"]');
+  await expect(pane.locator('#labPkgValue-tsh')).toBeEditable({timeout:25_000});
+  return shellFrame(page, 'Jednostki laboratoryjne');
+}
+
 test('powrót z Notatnika zachowuje komentarz wyłącznie w tej samej wersji wizyty', async ({ page }) => {
   const { frame, receipt, patientId, visit, visits } = await saveRapidPatient(page);
-  await receipt.getByRole('button', { name: 'Dodaj wyniki badań', exact: true }).click();
-  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
+  const lab = await openPackageFromReceipt(page, receipt);
   const returnToLab = async () => {
     await page.evaluate(() => window.VildaShell.navigate('notatki'));
     await expect(page.locator('iframe[title="Notatnik"]')).toBeVisible();
@@ -136,12 +144,7 @@ test('powrót z Notatnika zachowuje komentarz wyłącznie w tej samej wersji wiz
   expect(notes.filter(n => n.labResult && n.body.includes('Komentarz z pierwszego wejścia'))).toHaveLength(3);
 });
 
-test('po korekcie wizyty pakiet wymaga ponownego sprawdzenia nawet dla tego samego pacjenta', async ({page}) => {
-  const {frame, receipt, patientId, visit, visits} = await saveRapidPatient(page);
-  await receipt.getByRole('button', {name:'Dodaj wyniki badań', exact:true}).click();
-  const lab = await shellFrame(page, 'Jednostki laboratoryjne');
-  await lab.locator('#labPkgComment').fill('Wpis sprzed korekty');
-  await lab.locator('#labPkgValue-tsh').fill('3,61');
+async function correctHeight(page, frame, visit, visits) {
   await page.evaluate(() => window.VildaShell.navigate('start'));
   await frame.locator('#height').fill('109');
   await frame.locator('#height').blur();
@@ -152,6 +155,16 @@ test('po korekcie wizyty pakiet wymaga ponownego sprawdzenia nawet dla tego same
   const [corrected] = await visits();
   expect(corrected.visitId).toBe(visit.visitId);
   await page.evaluate(() => window.VildaShell.navigate('lab'));
+  await expect(page.locator('iframe[title="Jednostki laboratoryjne"]')).toBeVisible();
+  return corrected;
+}
+
+test('po korekcie wizyty pakiet wymaga ponownego sprawdzenia nawet dla tego samego pacjenta', async ({page}) => {
+  const {frame, receipt, patientId, visit, visits} = await saveRapidPatient(page);
+  const lab = await openPackageFromReceipt(page, receipt);
+  await lab.locator('#labPkgComment').fill('Wpis sprzed korekty');
+  await lab.locator('#labPkgValue-tsh').fill('3,61');
+  const corrected = await correctHeight(page, frame, visit, visits);
   await expect(lab.locator('#labPkgComment')).toHaveValue('Wpis sprzed korekty');
   await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('3,61');
   await expect(lab.locator('#labPkgSave')).toBeDisabled();
@@ -164,6 +177,125 @@ test('po korekcie wizyty pakiet wymaga ponownego sprawdzenia nawet dla tego same
   await expect(page.locator('iframe[title="Notatnik"]')).toBeVisible();
   await page.evaluate(() => window.VildaShell.navigate('lab'));
   await expectPackageForVisit(page, frame, patientId, corrected, visits);
+});
+
+test('korekta wizyty chroni ukryty pakiet i osobny wynik od pierwszego wpisu, także po anulowaniu F5', async ({page}) => {
+  const {frame, receipt, patientId, visit, visits} = await saveRapidPatient(page);
+  const lab = await openPackageFromReceipt(page, receipt);
+  const notes = () => frame.evaluate(async id =>
+    (await window.VildaVault.listPatientNotesForPatient(id)).filter(n => n.labResult), patientId);
+  await lab.locator('#labPkgValue-tsh').fill('5,12');
+  await lab.locator('#labPkgNormLow-tsh').fill('0,35');
+  await lab.locator('#labPkgNormHigh-tsh').fill('4,2');
+  await lab.locator('#labPkgComment').fill('Fikcyjny pakiet przed korektą');
+  await lab.locator('#labPkgDate').fill('2025-11-18');
+  await lab.locator('#labModeSingle').click();
+  // Tylko ukryty pakiet ma niezapisane pola. Odrzucenie odświeżenia zachowuje ramkę.
+  const question = page.waitForEvent('dialog', {timeout:15_000});
+  await page.evaluate(() => { setTimeout(() => location.reload(), 0); });
+  const dialog = await question;
+  expect(dialog.type()).toBe('beforeunload');
+  await dialog.dismiss();
+  await wybierzBadanie(lab, 'tsh', 'TSH');
+  await lab.locator('#labValue').fill('4,38');
+  await expect(lab.locator('#labPinResultBtn')).toBeEnabled();
+  const corrected = await correctHeight(page, frame, visit, visits);
+  await page.setViewportSize({width:390, height:844});
+  await expect(lab.locator('#labValue')).toHaveValue('4,38');
+  await expect(lab.locator('#labVisitNotice')).toContainText('Kontekst wizyty się zmienił');
+  await expect(lab.locator('#labVisitNotice')).toBeVisible();
+  await expect(lab.locator('#labResultSection')).toBeHidden();
+  await expect(lab.locator('#labPinResultBtn')).toBeDisabled();
+  await lab.locator('#labValue').fill('4,381');
+  await expect(lab.locator('#labPinResultBtn')).toBeDisabled();
+  expect(await lab.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+
+  await lab.locator('#labModePackage').click();
+  await expect(lab.locator('#labPkgValue-tsh')).toHaveValue('5,12');
+  await expect(lab.locator('#labPkgNormLow-tsh')).toHaveValue('0,35');
+  await expect(lab.locator('#labPkgNormHigh-tsh')).toHaveValue('4,2');
+  await expect(lab.locator('#labPkgComment')).toHaveValue('Fikcyjny pakiet przed korektą');
+  await expect(lab.locator('#labPkgDate')).toHaveValue('2025-11-18');
+  await expect(lab.locator('#labPkgSave')).toBeDisabled();
+  await expect(lab.locator('#labPkgCopy')).toBeDisabled();
+  await expect(lab.locator('#labPkgCards')).toBeHidden();
+  await expect(lab.locator('#labPkgValue-tsh')).not.toBeEditable();
+  await expect(lab.locator('.lab-pkg-save-sub')).toContainText('Kontekst wizyty się zmienił');
+  expect(await lab.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  expect(await notes()).toEqual([]);
+  await lab.locator('#labPkgClear').click();
+  await lab.locator('#labModeSingle').click();
+  await expect(lab.locator('#labValue')).toHaveValue('4,381');
+  await expect(lab.locator('#labPinResultBtn')).toBeDisabled();
+  await lab.locator('#labValue').fill('');
+  await lab.locator('#labValue').fill('4,38');
+  await expect(lab.locator('#labVisitNotice')).toBeHidden();
+  await expect(lab.locator('#labResultSection')).toBeVisible();
+  await lab.locator('#labPinResultBtn').click();
+  await lab.locator('#labPinDate').fill('2025-11-19');
+  await lab.locator('#labPinSave').click();
+  await expect(lab.locator('#labPinOverlay')).toHaveCount(0);
+  expect(await notes()).toMatchObject([{patientId, clinicalDateISO:'2025-11-19', visitContext:{visitId:visit.visitId},
+    labResult:{testKey:'tsh', valueNum:4.38}}]);
+  expect(await visits()).toEqual([corrected]);
+});
+
+test('otwarte okno przypięcia po korekcie zachowuje komentarz i datę pobrania, ale blokuje zapis', async ({page}) => {
+  const {frame, receipt, patientId, visit, visits} = await saveRapidPatient(page);
+  const lab = await openPackageFromReceipt(page, receipt);
+  await lab.locator('#labModeSingle').click();
+  await wybierzBadanie(lab, 'tsh', 'TSH');
+  await lab.locator('#labValue').fill('4,19');
+  await lab.locator('#labPinResultBtn').click();
+  await lab.locator('#labPinDate').fill('2025-11-17');
+  await lab.locator('#labPinComment').fill('Fikcyjny komentarz przed korektą');
+  const corrected = await correctHeight(page, frame, visit, visits);
+  await expect(lab.locator('#labPinComment')).toHaveValue('Fikcyjny komentarz przed korektą');
+  await expect(lab.locator('#labPinDate')).toHaveValue('2025-11-17');
+  await expect(lab.locator('#labPinErr')).toContainText('Kontekst wizyty się zmienił');
+  await expect(lab.locator('#labPinSave')).toBeDisabled();
+  await lab.locator('#labPinDate').fill('2025-11-16');
+  await expect(lab.locator('#labPinSave')).toBeDisabled();
+  await lab.locator('#labPinCancel').click();
+  await expect(lab.locator('#labPinResultBtn')).toBeDisabled();
+  expect(await visits()).toEqual([corrected]);
+  expect(await frame.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).filter(n => n.labResult), patientId)).toEqual([]);
+
+  // Po świadomym opuszczeniu strony nie ma cichego zapisu ani
+  // ponownego powiązania starego wyniku z poprawioną wersją.
+  let prompt;
+  page.once('dialog', async dialog => { prompt = dialog.type(); await dialog.accept(); });
+  await page.reload({waitUntil:'load'});
+  expect(prompt).toBe('beforeunload');
+  const restored = await shellFrame(page, 'Jednostki laboratoryjne');
+  await restored.waitForFunction(() => window.VildaVault.isUnlocked() && window.VildaAuthUI?.isBootReady());
+  await expect(restored.locator('#labValue')).toHaveValue('');
+  await expect(restored.locator('#labPinOverlay')).toHaveCount(0);
+  expect(await restored.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).filter(n => n.labResult), patientId)).toEqual([]);
+});
+
+test('korekta z menu bez opuszczania Lab zatrzymuje obie rozpoczęte zakładki', async ({page}) => {
+  const {frame, receipt, patientId, visit, visits} = await saveRapidPatient(page);
+  const lab = await openPackageFromReceipt(page, receipt);
+  await page.evaluate(() => window.VildaShell.navigate('start'));
+  await frame.locator('#height').fill('109');
+  await frame.locator('#height').blur();
+  await expect(page.locator('aside.sidebar-v2 [data-menu-save-status]')).toHaveAttribute('data-save-state', 'dirty');
+  await page.evaluate(() => window.VildaShell.navigate('lab'));
+  await lab.locator('#labPkgComment').fill('Sam komentarz');
+  await lab.locator('#labModeSingle').click();
+  await wybierzBadanie(lab, 'tsh', 'TSH');
+  await lab.locator('#labValue').fill('4,18');
+  await expect(lab.locator('#labPinResultBtn')).toBeEnabled();
+  await page.locator('#saveDataBtnSidebar').click();
+  await expect.poll(async () => (await visits())[0].rev).toBe(visit.rev + 1);
+  await expect(lab.locator('#labVisitNotice')).toContainText('Kontekst wizyty się zmienił');
+  await expect(lab.locator('#labPinResultBtn')).toBeDisabled();
+  await lab.locator('#labModePackage').click();
+  await expect(lab.locator('#labPkgComment')).toHaveValue('Sam komentarz');
+  await expect(lab.locator('#labPkgPickerNote')).toContainText('Kontekst wizyty się zmienił');
+  await expect(lab.locator('#labPkgSave')).toBeDisabled();
+  expect(await frame.evaluate(async id => (await window.VildaVault.listPatientNotesForPatient(id)).filter(n => n.labResult), patientId)).toEqual([]);
 });
 
 test('pokwitowanie Szybkiej ścieżki na telefonie: „Jednostki lab.” w menu działa jak „Dodaj wyniki badań”', async ({ page }) => {

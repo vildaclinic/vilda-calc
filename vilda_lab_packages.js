@@ -1109,7 +1109,7 @@
           state.adopting = false;
           if (result !== 'unresolved') state.adoptTries = 0;
           // Pakiety właśnie przyszły z konta: wraca pakiet używany ostatnio na tym urządzeniu.
-          if (result === 'account' && !state.picked && loadPackages()) selectPackage(preferredPackage());
+          if (result === 'account' && !state.picked && !state.started && loadPackages()) selectPackage(preferredPackage());
           schedule();
         });
       }
@@ -1122,6 +1122,9 @@
         // Samodzielna strona zapisuje bez pośrednictwa powłoki. W ramce
         // także zapis do samej karty wymaga aktualnego uprawnienia.
         return visitBinding ? visitBinding.isReady() : !pane;
+      }
+      function reviewRequired() {
+        return state.started && !state.busy && sameOwner() && !visitCurrent();
       }
       function beginPackageVisit(pid) {
         var opened = pid && w.VildaLabVisitBinding?.capture(pid, function () {
@@ -1152,12 +1155,9 @@
         return true;
       }
       function choosePackage(id) {
-        if (state.busy) { drawPicker(); return; }
+        if (state.busy || reviewRequired()) { refresh(); return; }
         state.pickerNote = '';
         state.picked = true;
-        if (state.pkg?.id !== id && visitBinding && !visitBinding.isCurrent()) {
-          clearValues(false);
-        }
         selectPackage(id);
         if (state.pkg) model().rememberPackage(persistence(), state.pkg.id);
         refresh();
@@ -1562,19 +1562,21 @@
         state.busy = busy;
         singleBtn.disabled = busy;
         if (!state.formBuilt) return;
-        state.rows.forEach(function (row) {
-          parts.inputs[row.id].disabled = busy;
-          parts.units[row.id].disabled = busy;
-          parts.normLow[row.id].disabled = busy;
-          parts.normHigh[row.id].disabled = busy;
-        });
-        parts.date.disabled = busy;
-        parts.comment.disabled = busy;
         parts.clear.disabled = busy;
-        parts.stageBtn.disabled = busy;
-        parts.stageYes.disabled = busy;
-        parts.stageAskEdit.disabled = busy;
-        parts.cycle.disabled = busy;
+        disableFields(busy);
+      }
+      function disableFields(busy, review) {
+        state.rows.forEach(function (row) {
+          [parts.inputs[row.id], parts.normLow[row.id], parts.normHigh[row.id]].forEach(function (field) {
+            field.disabled = busy;
+            field.readOnly = !!review;
+          });
+          parts.units[row.id].disabled = busy || !!review;
+        });
+        parts.comment.disabled = busy;
+        parts.comment.readOnly = !!review;
+        parts.date.disabled = parts.stageBtn.disabled = parts.stageYes.disabled =
+          parts.stageAskEdit.disabled = parts.cycle.disabled = busy || !!review;
       }
       function clearValues(keepDone) {
         if (!state.formBuilt) return;
@@ -1614,6 +1616,7 @@
         state.previousFor = pid;
         Promise.resolve().then(function () { return vault.listPatientNotesForPatient(pid); }).then(function (notes) {
           if (sequence !== state.loadSeq || pid !== state.pid || !sameOwner()) return;
+          if (reviewRequired()) { state.previousFor = null; return; }
           state.previous = model().previousResults(notes, state.rows.map(function (row) { return row.id; }));
           applyPreviousAll();
           refresh();
@@ -1669,18 +1672,19 @@
       }
       // Chronimy także ukrytą zakładkę. Po pełnym zapisie pola są puste,
       // po częściowym zostają niezapisane wyniki. Podpowiedź normy nie jest wpisem.
+      function packagePending() {
+        return state.formBuilt && (parts.comment.value.trim() || inputs().some(function (row) {
+          return row.raw.trim() || (!state.prefilled[row.analyteId] &&
+            (row.normLow.trim() || row.normHigh.trim()));
+        }));
+      }
       function readLabClearState() {
         try {
           if (!clearReady || !runtimeReady() || !model() || !converter() || !snapshot() ||
               state.busy || state.saving || state.view === 'creator') return 'busy';
           var single = w.VildaLabPinResult?.readClearState?.();
           if (single !== 'ready' && single !== 'pending') return 'busy';
-          if (!state.formBuilt) return single;
-          var draft = parts.comment.value.trim() || inputs().some(function (row) {
-            return row.raw.trim() || (!state.prefilled[row.analyteId] &&
-              (row.normLow.trim() || row.normHigh.trim()));
-          });
-          return draft ? 'pending' : single;
+          return packagePending() ? 'pending' : single;
         } catch (_) {
           return 'busy';
         }
@@ -2046,7 +2050,7 @@
       }
       function copyResults() {
         if (state.busy) return;
-        if (!sameOwner() || context().gate) { refresh(); return; }
+        if (!sameOwner() || context().gate || reviewRequired()) { refresh(); return; }
         syncSample();
         drawPuberty();
         var source = copySource(evaluate());
@@ -2119,9 +2123,11 @@
         if (!card || !grid) return;
         paintMode();
         if (state.mode !== 'package') return;
+        if (pane?.hidden && sameOwner()) return;
         build();
         // Własne pakiety mogły się zmienić: zapis kreatora, synchronizacja konta z innego urządzenia.
-        if (loadPackages() || !state.pkg) selectPackage(state.pkg ? state.pkg.id : preferredPackage());
+        var review = reviewRequired();
+        if (!review && (loadPackages() || !state.pkg)) selectPackage(state.pkg ? state.pkg.id : preferredPackage());
         var ctx = context();
         // Wybór pakietu i kreator należą do konta: działają po zalogowaniu, także bez wybranego pacjenta.
         var account = ctx.gate === '' || ctx.gate === 'no-patient' || ctx.gate === 'empty';
@@ -2163,6 +2169,29 @@
         if (account) drawPicker();
         if (state.view === 'creator') { drawCreator(); return; }
         if (ctx.gate) return;
+        // Po częściowym zapisie także w trakcie kontroli widać,
+        // które wyniki zostały już dopisane do karty.
+        parts.error.hidden = !state.error;
+        parts.error.textContent = state.error;
+        parts.done.hidden = !state.done;
+        if (state.done) {
+          parts.doneTitle.textContent = state.done.title;
+          parts.doneText.textContent = state.done.text;
+        }
+        // Po korekcie zostaw wydruk do sprawdzenia. Nie zmieniaj składu
+        // ani norm, nie przeliczaj go na nowych danych i nie kopiuj oceny.
+        disableFields(state.busy, review);
+        parts.cardsHost.hidden = review;
+        if (review) {
+          parts.select.disabled = parts.create.disabled = parts.edit.disabled = true;
+          parts.pickerNote.hidden = false;
+          parts.pickerNote.textContent = parts.saveSub.textContent = VISIT_CHANGED;
+          parts.resultsHint.textContent = 'Wstrzymano ocenę do sprawdzenia wizyty.';
+          parts.clinicalHost.hidden = parts.sources.hidden = parts.pendingSlot.hidden = true;
+          parts.stageEditorBox.hidden = true;
+          parts.saveBtn.disabled = parts.copy.disabled = true;
+          return;
+        }
         if (state.previousFor !== state.pid) loadPrevious();
 
         // PR7: dzień pobrania najpierw — od niego zależy wiek pacjenta dla całego pakietu.
@@ -2236,13 +2265,6 @@
         drawSave(ctx, rows);
         drawPending(rows);
         drawCopy(rows);
-        parts.error.hidden = !state.error;
-        parts.error.textContent = state.error;
-        parts.done.hidden = !state.done;
-        if (state.done) {
-          parts.doneTitle.textContent = state.done.title;
-          parts.doneText.textContent = state.done.text;
-        }
       }
       function resetOwner() {
         visitWaitUntil = 0;
@@ -2314,7 +2336,7 @@
       function save() {
         if (state.busy) return;
         var m = model(), ctx = context();
-        if (ctx.gate || !sameOwner()) { refresh(); return; }
+        if (ctx.gate || !sameOwner() || !visitCurrent()) { refresh(); return; }
         var generation = ownerGeneration;
         function current() {
           return generation === ownerGeneration && ctx.pid === state.pid && ctx.scope === state.scope && sameOwner();
@@ -2324,10 +2346,6 @@
         drawPuberty();
         var rows = evaluate();
         var origin = visitBinding;
-        if (!visitCurrent()) {
-          state.error = VISIT_CHANGED;
-          refresh(); return;
-        }
         var plan = m.planSave({
           rows: rows, patientId: ctx.pid, dateISO: parts.date.value, todayISO: today(), comment: parts.comment.value,
           linkedAgeMonths: m.linkedAgeMonths(ctx.sessionPatient), snapshot: snapshot(), assessmentSnapshot: assessmentSnapshot(),
@@ -2873,12 +2891,10 @@
         var entering = mode === 'package' && state.mode !== 'package';
         state.mode = mode === 'package' ? 'package' : 'single';
         // Wejście w pakiet czyta wyniki pacjenta od nowa — w trybie pojedynczym mógł dojść przypięty wynik.
-        if (entering) {
-          state.previousFor = null;
-          // The retained panel may return under another visit of the same patient.
-          // Start the fresh form before obtaining its new origin.
-          if (visitBinding && !visitBinding.isCurrent()) clearValues(false);
-        }
+        // Także ukryty pakiet pozostaje powiązany z wersją z chwili wpisu.
+        // Zmiana osoby lub wizyty czyści pola w resetOwner(). Korekta tej
+        // samej wizyty zostawia je w formularzu do sprawdzenia.
+        if (entering) state.previousFor = null;
         refresh();
         if (focus && state.mode === 'package' && !state.gate && state.view !== 'creator' && state.rows.length) {
           try { parts.inputs[state.rows[0].id].focus(); } catch (_) { /* fokus pomocniczy */ }
@@ -2898,6 +2914,14 @@
           packageTab = (search.get('tryb') || hash.get('tryb')) === 'pakiet';
         } catch (_) { wanted = null; single = null; packageTab = false; }
         if (wanted && m) {
+          if (pane && state.started && sameOwner()) {
+            setMode('package');
+            if (reviewRequired()) return;
+            if (wanted !== state.pkg?.id && packagePending()) {
+              toast('Pozostawiono otwarty pakiet z niezapisanymi wynikami.');
+              return;
+            }
+          }
           loadPackages();
           var pkg = m.findPackage(state.packages, wanted);
           if (pkg) {
@@ -2930,6 +2954,15 @@
         packageBtn.addEventListener('click', function () { setMode('package', true); });
         if (pane) {
           doc.addEventListener('vilda:auth-boot-settled', refresh);
+          doc.addEventListener('vilda:lab-visit-changed', schedule);
+          // Niezapisane wyniki są tylko w pamięci, także w ukrytej ramce.
+          // Przerwanie odświeżenia nie zmienia uprawnień ani pól.
+          w.addEventListener('beforeunload', function (event) {
+            if (!patientId() || !loggedIn() || !clearReady) return;
+            if (!state.busy && !packagePending() && w.VildaLabPinResult?.readClearState?.() === 'ready') return;
+            event.preventDefault();
+            event.returnValue = '';
+          });
           // Powrót z menu może pokazać zachowaną ramkę bez nowego adresu.
           var visibility = new w.MutationObserver(function () {
             if (!pane.hidden && state.mode === 'package') refresh();

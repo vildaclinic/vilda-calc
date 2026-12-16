@@ -159,6 +159,10 @@ operacji związanej z jedną wizytą.
    poprawności i wersji. Równoległe żądanie nie rozpoczyna drugiego zapisu.
    Wynik wolno pokazać jedynie aktualnemu właścicielowi. Po zmianie pacjenta
    lub konta poprzedniej operacji nie da się wznowić z prezentacji panelu.
+   Potwierdzenie może dotrzeć po przejściu np. z Notatnika przez DocPro do
+   Terminarza. Powłoka sprawdza wtedy pierwotne dokumenty ramek, konto,
+   kartotekę i wizytę. Aktualizuje wersję tej samej otwartej wizyty.
+   Kolejny zapis wymaga odrębnego sprawdzenia aktualnego formularza.
 4. „Dokumenty” z narzędzia najpierw przywracają sprawdzony formularz.
    Przed otwarciem dialogu powłoka ponownie sprawdza konto, pacjenta, wizytę
    i docelowy dokument. Sam powrót nie zleca zapisu.

@@ -80,9 +80,11 @@ describe('ciphertext-only native UI intents', () => {
     const e = await fixture();
     const value = {mode:'edit', patientId:'fictional patient', visitId:globalThis.crypto.randomUUID(),
       snapshotId:'fictional snapshot', revision:1, sourceSnapshotId:'fictional snapshot', sourceRevision:1,
-      contentDigest:'a'.repeat(64)};
+      contentDigest:'a'.repeat(64),draftId:'d'.repeat(32)};
     const saved = await e.api.prepare('open-encounter', value);
     expect(saved.raw).not.toContain(value.contentDigest);
+    expect(saved.raw).not.toContain(value.draftId);
+    await expect(e.api.prepare('open-encounter', {...value,draftId:'bad'})).rejects.toMatchObject({code:'UI_INTENT_INVALID'});
     expect((await e.api.open('open-encounter', saved.raw)).value).toMatchObject(value);
     await expect(e.api.prepare('open-encounter', {...value,contentDigest:'bad'})).rejects.toMatchObject({code:'UI_INTENT_INVALID'});
   });

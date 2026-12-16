@@ -38637,6 +38637,19 @@ Nie zmienia się sposób obliczania ani interpretacji wyników. Nie ma migracji 
   oraz ponowienie przejścia po zmianie masy. Sprawdzają obie historie w sejfie. Zasady obliczeń,
   wyniki dla tych samych danych i interpretacje kliniczne pozostają bez zmian.
 
+### Szybka ścieżka i rozpoczęte badania (16.12.2026)
+
+- W Szybkiej ścieżce wybór imiennika urodzonego 15.03.2016 przy wpisanej
+  dacie 16.03.2016 jest zablokowany. Widoczne są obie daty. Nowa kartoteka zachowuje
+  datę 16.03.2016, poprzednia pozostaje bez zmian. Testy `home-rapid-visit-save.test.mjs`
+  i `home-gabinet-rapid.spec.mjs` sprawdzają też zgodne daty i zapis przy braku daty.
+- Korekta tej samej wizyty pozostawia pola badań do kontroli i blokuje zapis
+  z wcześniejszej wersji. W `szybka-sciezka-wyniki-badan.spec.mjs` po zmianie wzrostu
+  ze 108 na 109 cm pozostają TSH 5,12 w pakiecie w tle i 4,38 w pojedynczym badaniu.
+  Żaden wynik nie trafia do karty. Po wyczyszczeniu i ponownym wpisaniu można zapisać
+  wynik do poprawionej wizyty. Pierwszy pakiet Tarczyca po Szybkiej ścieżce zapisuje TSH,
+  fT3 i fT4 z dotychczasowym powiązaniem. Wzory, normy i interpretacje pozostają bez zmian.
+
 ### Powrót do wyników w Jednostkach lab. i Klirensie (15.12.2026)
 
 - Powłoka pozwala zostawić rozpoczęte badania w tle. Zmiana pacjenta, otwarcie lub zakończenie
