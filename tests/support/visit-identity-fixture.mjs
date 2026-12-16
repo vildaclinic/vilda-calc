@@ -1,6 +1,6 @@
 import { expect } from '@playwright/test';
 import { createFictionalVault, loadPatient } from './centile-live-fixture.mjs';
-import { openPatientOverview } from './gabinet-visit-navigation.mjs';
+import { finishDocProVisit, openPatientOverview } from './gabinet-visit-navigation.mjs';
 
 // Wyłącznie fikcyjny sejf w nowym, efemerycznym profilu Playwrighta.
 // Nie zastępujemy zapisu, szyfrowania, kontekstu wizyty ani obliczeń produkcyjnych.
@@ -68,7 +68,8 @@ export async function saveVisit(page, frame, patientId, { sameAgeHistoryConflict
       }, patientId), { timeout: 30_000 }).toMatchObject({
         mode: active.mode, visitId: active.visitId, revision, busy: false,
       });
-      await frame.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
+      if (new URL(frame.url()).pathname.endsWith('/docpro.html')) await finishDocProVisit(frame);
+      else await frame.getByRole('button', { name: 'Zakończ wizytę', exact: true }).click();
     }
     await frame.waitForFunction(({ id, visitId }) => {
       const start = window.parent?.document.querySelector('iframe.app-pane[title="Start"]')?.contentWindow || window;

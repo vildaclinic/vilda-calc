@@ -65,7 +65,11 @@ pacjenta”.
 
 W Karcie pacjenta i DocPro „Zapisz zmiany” oraz skrót Ctrl+S lub Cmd+S zapisują bieżące dane i pozwalają kontynuować pracę. Kolejny zapis aktualizuje tę samą wizytę. „Zakończ wizytę” zapisuje ostatnie zmiany i otwiera podgląd tej wizyty. Dwie wizyty tego samego dnia rozróżnia `visitId`. Po przejściu do rejestracji nowej osoby można wrócić do rozpoczętej wizyty przyciskiem z nazwą pacjenta i dostępną datą.
 
+W DocPro podczas nowej wizyty lub edycji zapisanej wizyty na telefonie i tablecie dotknij danych pacjenta w nagłówku i wybierz „Zakończ wizytę”. Na komputerze rozwiń strzałkę „Więcej działań wizyty” obok „Zapisz zmiany” w menu bocznym. Obie drogi korzystają z otwartego formularza DocPro. Pusty szkic trzeba najpierw uzupełnić. Gdy nie można zakończyć wizyty, formularz pozostaje otwarty i aplikacja wyświetla komunikat.
+
 Po zmianie masy lub wzrostu zapis korzysta z wyniku szacowanego spożycia energii przeliczonego dla aktualnych pomiarów. Jeśli po zmianie w DocPro Start jeszcze nie odebrał pomiaru, „Zapisz zmiany” i „Zakończ wizytę” czekają na zgodność pól do 2,5 s. W tym czasie można zobaczyć komunikat „Aktualizuję pomiary…”. Zapis wymaga potwierdzenia tego samego formularza, konta, pacjenta i wersji wizyty oraz zgodności historii pomiarów. Kolejna edycja przerywa oczekiwanie. Przy trwałej różnicy aplikacja wskazuje pole do sprawdzenia. Po usunięciu przyczyny trzeba ponownie wybrać zapis lub zakończenie.
+
+Po powtórzeniu tego samego pomiaru w nowej wizycie tego samego dnia DocPro może nadal pokazywać automatyczną kopię pomiaru w obu tabelach wzrastania. Przy porównaniu ze stanem zapisanym wskaźnik pomija wyłącznie zgodną parę takich wierszy z tym samym identyfikatorem, datą, wiekiem, masą i wzrostem. Odrębne pomiary, zmiany dat i adnotacje pozostają widoczne w porównaniu. Sama kontrola stanu zapisu nie zmienia historii.
 
 Otwarcie archiwalnej wizyty i wybranie „Zakończ wizytę” bez edycji zachowuje jej dotychczasową rewizję.
 

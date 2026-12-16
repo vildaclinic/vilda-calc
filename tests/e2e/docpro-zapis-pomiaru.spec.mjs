@@ -29,7 +29,8 @@ async function otworzWizyte(page) {
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeHidden();
   await expect(doc.locator('#height')).toHaveValue('160');
   await expect(doc.locator('#weight')).toHaveValue('48');
-  await expect(doc.locator('#docproFinishVisit')).toBeEnabled({ timeout: 30_000 });
+  await expect(page.locator('#docproVisitToggleSidebar')).toBeVisible({ timeout: 30_000 });
+  await expect(page.locator('#docproFinishVisitSidebar')).toBeEnabled({ timeout: 30_000 });
   return { start, doc, ids, wizyty, stan, visitId, przed, drugaOsoba, historia };
 }
 
@@ -47,11 +48,14 @@ async function zmienPomiar(doc, { tylkoZapis = false, kolejnaMasa, innyPacjent }
       pole.dispatchEvent(new Event('change', { bubbles: true }));
     };
     wpisz(zapis ? '163' : '51');
-    const przycisk = zapis ? window.parent.document.getElementById('saveDataBtnSidebar') : document.getElementById('docproFinishVisit');
+    const menu = window.parent.document;
+    if (!zapis) menu.getElementById('docproVisitToggleSidebar').click();
+    const przycisk = menu.getElementById(zapis ? 'saveDataBtnSidebar' : 'docproFinishVisitSidebar');
+    if (!przycisk.getClientRects().length) throw new Error('Brak widocznej akcji wizyty w menu.');
     const stan = { start: start.document.getElementById(pole.id).value, docpro: pole.value, aktywny: !przycisk.disabled };
     przycisk.click();
     if (popraw || inny) {
-      if (!przycisk.disabled) throw new Error('Zakończenie wizyty nie jest w toku.');
+      if (!document.getElementById('docproFinishVisit').disabled) throw new Error('Zakończenie wizyty nie jest w toku.');
       if (popraw) wpisz(popraw);
       if (inny) {
         // Zmieniamy wyłącznie kontekst fikcyjnego pacjenta na czas operacji.
@@ -116,7 +120,7 @@ test('DocPro zapisuje zmieniony wzrost z menu i zostawia wizytę otwartą', asyn
 async function sprawdzBrakZapisu({ doc, ids, wizyty, stan, visitId, przed, drugaOsoba }, masa) {
   await expect.poll(stan, { timeout: 30_000 }).toMatchObject({ visitId, mode: 'new', busy: false, snapshotId: null });
   await expect(doc.locator('#weight')).toHaveValue(masa);
-  await expect(doc.locator('#docproFinishVisit')).toBeEnabled();
+  await expect(doc.page().locator('#docproFinishVisitSidebar')).toBeEnabled();
   expect(await wizyty(ids.a)).toEqual(przed);
   expect(await wizyty(ids.b)).toEqual(drugaOsoba);
 }

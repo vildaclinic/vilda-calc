@@ -92,11 +92,14 @@ function mountedLauncher(start) {
     .shadowRoot.querySelector('.vgs-launch'));
 }
 
-async function visitDocProAndReturn(page) {
+async function visitDocProAndReturn(page, whileStartHidden) {
   const startPane = page.locator('iframe.app-pane[title="Start"]');
   await page.evaluate(() => window.VildaShell.navigate('docpro'));
   await expect(page.locator('iframe.app-pane[title="DocPro"]')).toBeVisible();
   await expect(startPane).toBeHidden();
+  // Leave with a valid draft writer. Expiring every vault token before the
+  // switch also invalidates the outgoing save and correctly blocks navigation.
+  await whileStartHidden?.();
   await page.evaluate(() => window.VildaShell.navigate('start'));
   await expect(startPane).toBeVisible();
 }
@@ -215,9 +218,10 @@ test('phone: a second vault restore in Start after its landing mounted leaves wo
   await useSavedFixturePlan(start);
   const {tiles, officeTile, office} = startLanding(start);
   await expect(tiles).toBeVisible();
-  await start.evaluate(() => window.__vildaE2eRestoreGate.releaseAll());
-  await expect.poll(() => start.evaluate(() => window.__vildaE2eUnlocks.triggers)).toEqual(['restore', 'restore']);
-  await visitDocProAndReturn(page);
+  await visitDocProAndReturn(page, async () => {
+    await start.evaluate(() => window.__vildaE2eRestoreGate.releaseAll());
+    await expect.poll(() => start.evaluate(() => window.__vildaE2eUnlocks.triggers)).toEqual(['restore', 'restore']);
+  });
   await expect(tiles).toBeVisible();
   await officeTile.click();
   await expect(office).toBeVisible();
@@ -229,9 +233,9 @@ test('phone: a landing whose vault session ended while Start was hidden is repla
   const {tiles, officeTile, office} = startLanding(start);
   await expect(tiles).toBeVisible();
   const ended = await mountedLauncher(start);
-  expect(await start.evaluate(endCapturedSessions)).toBe(true);
-  // Hiding the pane discards the ended landing; Start then shows a new one.
-  await visitDocProAndReturn(page);
+  await visitDocProAndReturn(page, async () => {
+    expect(await start.evaluate(endCapturedSessions)).toBe(true);
+  });
   await expect(tiles).toBeVisible();
   expect(await ended.evaluate(node => node.isConnected)).toBe(false);
   await officeTile.click();

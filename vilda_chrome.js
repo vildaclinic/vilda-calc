@@ -151,6 +151,7 @@ function Ch_saveSource(context){
     var encounter=win.VildaHomeEncounter,patient=win.sessionStorage?.getItem("vildaCurrentPatientId");
     var writer=!encounter&&win.frameElement?.title==="DocPro"?r.VildaShell?.captureHomeVisitWriter?.(win):null;
     var visit=patient&&(encounter||writer?.encounter)?.state?.(patient);
+    var finish=writer&&visit?.visitId&&doc.getElementById("docproFinishVisit");
     // Use the same visible patient and visit as the actual Save command. A
     // retained visit in the background already has its own Return link.
     var caption=null;
@@ -163,6 +164,7 @@ function Ch_saveSource(context){
     // P-FORMULARZ-BEZ-KARTY: a kartoteka form without an open card stays new_patient;
     // the qualifier only changes what the status says, never the decision.
     return {win:win,doc:doc,api:api,chip:source.chip,ready:ready,caption:caption,
+      docproFinish:finish?.hasAttribute("data-visit-active")?{button:finish,writer,patientId:patient,visitId:visit.visitId}:null,
       unbound:api.getUnboundForm?.()||null,
       ...api.getSavedVisitPresentation?.(visit)};
   }catch{return null}
@@ -190,6 +192,7 @@ function Ch_bindSaveSource(context){
   listen(context.win,"vilda:user-state-cleared");
   listen(doc,"vilda:home-screen-changed");
   listen(doc,"vilda:home-encounter-changed");
+  listen(doc,"vilda:docpro-finish-changed");
   ["input","change"].forEach(function(type){doc.addEventListener(type,Ch_startupBoundary,true);Ch_saveCleanup.push(function(){doc.removeEventListener(type,Ch_startupBoundary,true)})});
   if(chip&&typeof r.MutationObserver==="function"){
     Ch_saveObserver=new r.MutationObserver(Ch_refreshSaveState);
@@ -470,9 +473,11 @@ function Ch_refreshSaveState(){
     Ch_attr(button,"title",state==="draft"||state==="saved"?labels[state]:title||labels[state]);
   }
   Cm_refreshNavigationActions(presentation);
+  var finish=!presentation?.loading&&Ch_docproFinish(source,patient);
+  Cm_paintDocproMenu(finish);
   if(state==="hidden"&&O&&Ch_statusAnchor&&Ch_statusAnchor.hasAttribute("data-header-save-status"))te();
   if(state==="loading"&&O)te();
-  else if(O&&h?.__vildaPatient===true)Ch_paintPatientPopover(state);
+  else if(O&&h?.__vildaPatient===true)Ch_paintPatientPopover(state,finish);
   else if(O&&Ch_statusAnchor?.hasAttribute("data-header-save-status")&&patient)Ch_showArrivedPatient();
   else if(O&&h?.querySelector("[data-visit-hero]"))Ch_paintVisitDetail(statusSource,state,labels[state]);
   Cm_refreshClear(presentation);
@@ -1280,7 +1285,12 @@ function Cm_menuActions(mobile){
   [["saveDataBtnSidebar","Zapisz dane","save","chrome-menu-save","Zapisz dane bie\u017c\u0105cego formularza"],["patientDocumentsBtnSidebar","Dokumenty","files","chrome-menu-documents","Dokumenty pacjenta z bie\u017c\u0105cego formularza"]].forEach(function(item){
     if(item[0]==="saveDataBtnSidebar"&&Cm_hasGabinetAccess())item[1]=item[4]="Zapisz zmiany";
     var attrs=mobile?'type="button" data-drawer-btn="'+item[0]+'"':'id="'+item[0]+'" href="#" role="button"';
+    var split=!mobile&&item[0]==="saveDataBtnSidebar";
+    if(split)html+='<div class="chrome-menu-save-line">';
     html+='<'+(mobile?'button':'a')+' '+attrs+' class="'+item[3]+' '+(mobile?'chrome-drawer-btn':'sidebar-link')+'" aria-label="'+item[4]+'" aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="'+item[2]+'" aria-hidden="true"></span><span>'+item[1]+'</span></'+(mobile?'button':'a')+'>';
+    if(split)html+='<button type="button" id="docproVisitToggleSidebar" aria-label="Wi\u0119cej dzia\u0142a\u0144 wizyty" aria-controls="docproVisitMenuSidebar" aria-expanded="false" title="Wi\u0119cej dzia\u0142a\u0144 wizyty" hidden>'+Ch_vspIcon("down")+'</button>'+
+      '<div id="docproVisitMenuSidebar" hidden><button type="button" id="docproFinishVisitSidebar" aria-label="Zako\u0144cz wizyt\u0119" aria-describedby="docproFinishHintSidebar" disabled>'+Ch_vspIcon("finish")+
+      '<span>Zako\u0144cz wizyt\u0119<small id="docproFinishHintSidebar"></small></span></button></div></div>';
   });
   return html+'<button type="button" class="chrome-menu-clear-button" data-menu-clear disabled aria-disabled="true"><span class="'+(mobile?'chrome-drawer-icon':'sidebar-icon')+'" data-lucide="eraser" aria-hidden="true"></span><span data-menu-clear-label>Wyczy\u015b\u0107</span></button></div></div>';
 }
@@ -1301,6 +1311,74 @@ function Cm_menuOwner(){
     var user=typeof vault.getCurrentUser==="function"?vault.getCurrentUser():null;
     return {vault:vault,userId:user&&user.userId||null};
   }catch{return null}
+}
+// Both menus delegate to the visible DocPro form. Keep the writer from opening
+// the menu so a later click cannot finish a replacement visit or another pane.
+function Ch_docproFinish(source,patient){
+  const action=source?.docproFinish;
+  return action&&patient?.patientId===action.patientId&&patient.visitId===action.visitId?action:null;
+}
+function Ch_finishDocpro(opened,anchor){
+  const current=Ch_docproFinish(Ch_saveSource(),Ch_headerPatient());
+  if(current&&current.button===opened.button&&current.patientId===opened.patientId&&current.visitId===opened.visitId&&
+    opened.writer.isCurrent()&&!current.button.disabled){
+    current.button.click();
+    return;
+  }
+  F(anchor,current?.button.disabled?current.button.title:"Sprawd\u017A, czy nadal edytujesz t\u0119 sam\u0105 wizyt\u0119.");
+  Ch_refreshSaveState();
+}
+function Cm_paintDocproMenu(action){
+  const toggle=o.getElementById("docproVisitToggleSidebar");
+  if(!toggle)return;
+  if(toggle.hidden!==!action)toggle.hidden=!action;
+  if(!action&&!toggle._visitMenu)return;
+  if(!toggle._visitMenu)toggle._visitMenu=Cm_bindDocproMenu(toggle);
+  toggle._visitMenu(action);
+}
+function Cm_bindDocproMenu(toggle){
+  const menu=o.getElementById("docproVisitMenuSidebar"),finish=o.getElementById("docproFinishVisitSidebar");
+  const hint=o.getElementById("docproFinishHintSidebar");
+  let action=null,opened=null,events=null;
+  function close(){
+    if(!opened)return;
+    events.abort();events=null;opened=null;
+    menu.hidden=true;toggle.setAttribute("aria-expanded","false");
+  }
+  function outside(event){
+    if(!toggle.contains(event.target)&&!menu.contains(event.target))close();
+  }
+  toggle.addEventListener("click",function(){
+    if(opened){close();return}
+    if(!action?.writer.isCurrent()){Ch_refreshSaveState();return}
+    opened=action;events=new r.AbortController();
+    const options={capture:true,signal:events.signal};
+    for(const doc of [o,opened.button.ownerDocument]){
+      doc.addEventListener("pointerdown",outside,options);
+      doc.addEventListener("focusin",outside,options);
+    }
+    r.addEventListener("resize",close,options);
+    o.addEventListener("keydown",function(event){
+      if(event.key==="Escape"){event.preventDefault();event.stopPropagation();close();toggle.focus()}
+    },options);
+    menu.hidden=false;toggle.setAttribute("aria-expanded","true");
+    if(!finish.disabled)finish.focus();
+  });
+  finish.addEventListener("click",function(){
+    if(!opened||finish.disabled)return;
+    const visit=opened;
+    close();toggle.focus();Ch_finishDocpro(visit,toggle);
+  });
+  return function(next){
+    action=next;
+    if(opened&&(!action||!opened.writer.isCurrent()))close();
+    if(!action)return;
+    const button=action.button;
+    if(finish.disabled!==button.disabled)finish.disabled=button.disabled;
+    if(finish.title!==button.title)finish.title=hint.textContent=button.title;
+    if(button.disabled)Ch_attr(toggle,"aria-describedby",hint.id);
+    else toggle.removeAttribute("aria-describedby");
+  };
 }
 function Cm_hasGabinetAccess(){
   try{return r.__VILDA_HOME_GABINET_PREVIEW__===true && !!Cm_menuOwner() && r.VildaProAccess?.hasAccess()===true}catch{return false}
@@ -1800,6 +1878,7 @@ var de={draft:{c1:"#365d73",c2:"#427994",heroBg:"#edf4f7",icon:'<path d="M14 2H6
    otwarcia i zapisu, powod bledu oraz dzialania zalezne od stanu. Kazde dzialanie uruchamia istniejacy
    przycisk menu bocznego, naglowka karty albo "Opcji". Synchronizacja konta tylko przy problemie. */
 var Ch_vspIcons={
+  down:'<path d="m6 9 6 6 6-6"/>',
   save:'<path d="M19 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11l5 5v11a2 2 0 0 1-2 2z"/><polyline points="17 21 17 13 7 13 7 21"/><polyline points="7 3 7 8 15 8"/>',
   retry:'<path d="M21 12a9 9 0 1 1-3-6.7L21 8"/><path d="M21 3v5h-5"/>',
   plus:'<path d="M12 5v14M5 12h14"/>',
@@ -1828,7 +1907,7 @@ function Ch_saveCaption(){
   var label=o.querySelector(".chrome-menu-save")?.lastElementChild?.textContent||"";
   return /^Zapisz /.test(label)&&label!=="Zapisz dane"?label:"Zapisz zmiany";
 }
-function Ch_patientPopoverModel(value,state){
+function Ch_patientPopoverModel(value,state,docproFinish){
   var open=value.mode==="new"||value.mode==="edit",visit=Cm_visitReturn(),back=!!(visit&&visit.patientId===value.patientId);
   var host=Cm_shell(),away=!!(host&&typeof host.shell.getCurrentRoute==="function"&&host.shell.getCurrentRoute()!=="start");
   var card=null;if(!away)try{card=typeof value.cardActions==="function"?value.cardActions():null}catch{}
@@ -1837,6 +1916,7 @@ function Ch_patientPopoverModel(value,state){
   var close={key:"close",icon:"close",label:"Zamknij kart\u0119 pacjenta",sub:unsaved?"zapyta, co zrobi\u0107 z niezapisanymi zmianami":""};
   if(!card||!card.onCard){
     primary=back?{key:"return",icon:"back",label:"Wr\u00F3\u0107 do wizyty"}:{key:"card",icon:"card",label:"Otw\u00F3rz kart\u0119 pacjenta"};
+    if(docproFinish)rows.push({key:"finish",icon:"finish",label:"Zako\u0144cz wizyt\u0119",disabled:docproFinish.button.disabled,sub:docproFinish.button.title});
     rows.push(docs);
   }else if(open){
     // P-ZAKONCZ-AKTYWNY: during a save of this open visit the finish waits for it, as the chart header's button does.
@@ -1874,17 +1954,19 @@ function Ch_popoverPatient(value){
     '<div class="vsp-actions" data-vsp-actions></div>'+
     '<div class="vsp-sync" data-vsp-sync data-visit-sync-detail aria-live="polite">Brak potwierdzenia wysy\u0142ki w tej sesji.</div>';
 }
-function Ch_paintPatientPopover(state){
+function Ch_paintPatientPopover(state,docproFinish){
   if(!h||!O||h.__vildaPatient!==true)return;
   var value=Ch_headerPatient();if(!value){te();return}
   var source=Ch_saveSource(),context=h.querySelector("[data-vsp-context]"),text=Ch_patientContext(value,state,source);
   if(context){if(context.textContent!==text)context.textContent=text;context.hidden=!text}
   var error=h.querySelector("[data-vsp-error]"),message=state==="error"?source?.win?.__vildaSaveStatusState?.lastError||"Sprawd\u017A komunikat zapisu. Dane pozostaj\u0105 w otwartym formularzu.":"";
   if(error){var line=error.querySelector("[data-vsp-error-text]");if(line.textContent!==message)line.textContent=message;error.hidden=!message}
-  var actions=h.querySelector("[data-vsp-actions]"),model=Ch_patientPopoverModel(value,state),key=JSON.stringify(model);
+  var actions=h.querySelector("[data-vsp-actions]"),model=Ch_patientPopoverModel(value,state,docproFinish),key=JSON.stringify(model);
+  if(actions?._docproFinish&&!actions._docproFinish.writer.isCurrent()){te();return}
   if(actions&&actions.__vildaModel!==key){
     var focused=o.activeElement&&actions.contains(o.activeElement)?o.activeElement.getAttribute("data-vsp-action"):null;
     actions.__vildaModel=key;actions.innerHTML=Ch_patientActionsHtml(model);
+    actions._docproFinish=docproFinish;
     var again=focused&&actions.querySelector('[data-vsp-action="'+focused+'"]');if(again)again.focus({preventScroll:true});
   }
   Ch_refreshSync();
@@ -1907,6 +1989,8 @@ function Ch_runPatientAction(button){
     Promise.resolve(visit.open()).finally(Cm_refreshVisitReturn);return;
   }
   if(key==="finish"){
+    const docpro=button.closest("[data-vsp-actions]")?._docproFinish;
+    if(docpro){te();anchor.focus({preventScroll:true});Ch_finishDocpro(docpro,anchor);return}
     te();
     var ret=Cm_visitReturn(),shell=Cm_shell(),inStart=!shell||typeof shell.shell.getCurrentRoute!=="function"||shell.shell.getCurrentRoute()==="start";
     if(!inStart&&!(ret&&ret.patientId===value.patientId))return;
@@ -2065,6 +2149,8 @@ function Ch_unwatchOutside(){
 }
 function te(){
   Ch_unwatchOutside();
+  const actions=h?.querySelector("[data-vsp-actions]");
+  if(actions)actions._docproFinish=null;
   if(!h)return;h.classList.remove("is-visible");O=false;var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","false");Ch_refreshSaveState();
   setTimeout(function(){if(h&&!O)h.hidden=true},180);
 }function _e(){
