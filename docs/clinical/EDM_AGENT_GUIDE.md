@@ -138,6 +138,12 @@ a przepisami są w [EDM_ROZBIEZNOSCI.md](EDM_ROZBIEZNOSCI.md). Ten plik nie jest
     Nie zmieniaj reguł wyliczania
     harmonogramu ani znaczenia danych klinicznych.
 
+22. **Epikryza (2026-12-16).** Właściciel zaakceptował ochronę epikryzy przy zmianie
+    pacjenta, wizyty lub konta, zamknięciu karty i użyciu „Wyczyść”. Usuń z ekranu
+    formularz i wynik także przy powrocie do tej samej osoby. Sprawdzaj sesję i źródło
+    przed generowaniem, kopiowaniem i pobraniem, również po oczekiwaniu na plik DOCX.
+    Pozostaw dostęp PRO do bieżącego niezapisanego formularza bez zapisu wizyty.
+
 ## 3. Reguły do brania pod uwagę
 
 Skrót najważniejszych przepisów. „Rozporządzenie” to rozporządzenie MZ w sprawie rodzajów, zakresu i wzorów

@@ -1,4 +1,6 @@
 import { expect, test } from '@playwright/test';
+import { createFictionalAccount } from '../support/centile-live-fixture.mjs';
+import { openPatientOverview } from '../support/gabinet-visit-navigation.mjs';
 
 // P-URODZENIOWE-ROZBIEZNOSC (decyzja właściciela 2026-09-30: „Najpierw ostrzeżenie", makieta
 // zaakceptowana tego samego dnia).
@@ -184,10 +186,11 @@ test('index: Karta Pacjenta porównuje z sekcją `birth` rekordu; poprawka w pol
 });
 
 test('index: generator epikryzy — krok „Dane urodzeniowe" wypełniony z Karty Pacjenta pokazuje, że karta SGA ma inną masę', async ({ page }) => {
-  await otworzZKontem(page, 'index.html');
+  test.setTimeout(150_000);
+  await createFictionalAccount(page, { waitForAccountReadyBeforeReload: true });
   const pid = await zalozPacjenta(page, { lastName: 'Testowa', firstName: 'Anna', birth: BIRTH, perinatal: PERINATAL });
-  await wczytaj(page, pid);
-  await page.evaluate(() => window.VildaEpicrisisUI.show());
+  await openPatientOverview(page, pid);
+  expect(await page.evaluate(() => window.VildaEpicrisisUI.show())).toBe(true);
   const masa = page.locator('#epi-birth-weight');
   for (let i = 0; i < 6 && !(await masa.isVisible()); i += 1) {
     await page.getByRole('button', { name: 'Dalej →' }).click();
