@@ -441,13 +441,13 @@ const tableLayout = block => block.evaluate(node => {
     return tops.length;
   };
   const row = node.querySelector('tbody tr.is-this-visit'), cells = {};
-  for (const key of ['wiek', 'rodzaj', 'dawka', 'nakg', 'pomiar']) cells[key] = row.querySelector(`.vpt-ghp-c-${key}`);
+  for (const key of ['wiek', 'preparat', 'dawka', 'nakg', 'pomiar', 'rodzaj']) cells[key] = row.querySelector(`.vpt-ghp-c-${key}`);
   const map = fn => Object.fromEntries(Object.entries(cells).map(([key, cell]) => [key, fn(cell)]));
   return { head: getComputedStyle(node.querySelector('thead')).display,
     overflow: Math.max(0, Math.round(node.querySelector('table').getBoundingClientRect().right - node.getBoundingClientRect().right)),
     lines: map(lines), top: map(cell => Math.round(cell.getBoundingClientRect().top)),
     left: map(cell => Math.round(cell.getBoundingClientRect().left)), right: map(cell => Math.round(cell.getBoundingClientRect().right)),
-    text: map(cell => cell.textContent) };
+    weight: map(cell => getComputedStyle(cell).fontWeight), text: map(cell => cell.textContent) };
 });
 async function newVisitWithMeasurement(frame, id, height = '160.4', weight = '47.6') {
   await openVisitAnalysis(frame, 'new');
@@ -469,8 +469,9 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   expect(await rowIds(frame)).toEqual(['fikc-lista-k2', 'fikc-lista-w2', 'fikc-lista-z1']);
   // WK 4 p. 1, 4, 6 (2026-12-12): Zakończenie i Włączenie w jednym wieku — dopisek „ten sam wiek”, ostrzeżenie o dwóch
   // kursach bez przycisku łączenia; bez otwartej wizyty z informacją, gdzie poprawić.
-  await expect(block.locator('tbody tr').nth(1)).toContainText('11 l. 3 mies.ten sam wiekWłączenie');
-  await expect(block.locator('tbody tr').nth(2)).toContainText('11 l. 3 mies.ten sam wiekZakończenie');
+  const ageAndKind = row => row.locator('.vpt-ghp-c-wiek, .vpt-ghp-c-rodzaj');
+  await expect(ageAndKind(block.locator('tbody tr').nth(1))).toHaveText(['11 l. 3 mies.ten sam wiek', 'Włączenie']);
+  await expect(ageAndKind(block.locator('tbody tr').nth(2))).toHaveText(['11 l. 3 mies.ten sam wiek', 'Zakończenie']);
   await expect(block.locator('[data-gh-points-same-age]')).toHaveText('W wieku 11 l. 3 mies. pacjent ma dwa punkty leczenia GH: '
     + 'Włączenie leczenia i Zakończenie leczenia. To dwa kursy w jednym wieku — zmień wiek jednego z punktów przez „Edytuj”. '
     + 'Poprawisz go w Karcie pacjenta w Gabinecie, w otwartej wizycie.');
@@ -479,7 +480,8 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await expect(all).toHaveAttribute('aria-expanded', 'false');
   await all.click();
   expect(await rowIds(frame)).toEqual(['fikc-lista-k2', 'fikc-lista-w2', 'fikc-lista-z1', 'fikc-lista-k1', 'fikc-lista-w1', 'fikc-lista-bez-wieku']);
-  await expect(block.locator('tbody tr').last()).toContainText('—Kontynuacja');
+  await expect(ageAndKind(block.locator('tbody tr').last())).toHaveText(['—', 'Kontynuacja']);
+  await expect(block.locator('tbody .vpt-ghp-c-preparat:visible')).toHaveText(Array(6).fill('Omnitrope 10 mg'));
   const less = block.getByRole('button', { name: 'Pokaż mniej punktów leczenia' });
   await expect(less).toBeFocused();
   await expect(less).toHaveAttribute('aria-expanded', 'true');
@@ -499,7 +501,7 @@ test('lista: trzy najnowsze, przy równym wieku Włączenie przed Zakończeniem,
   await expect(block2.locator('.vpt-ghp-actions')).toHaveCount(0);
   await expect(block2.locator('.vpt-ghp-tip')).toHaveCount(0);
   await expect(block2.locator('[data-treatment-action="gh-edit"]')).toHaveCount(0);
-  await expect(block2.locator('thead th')).toHaveCount(5);
+  await expect(block2.locator('thead th')).toHaveText(['Wiek', 'Preparat', 'Dawka', 'Dawka na kilogram', 'Pomiar', 'Rodzaj']);
   await expect(block2.getByRole('button')).toHaveCount(1);
   await expect(block2.getByRole('button', { name: 'Pokaż wszystkie 6 punktów leczenia' })).toBeVisible();
   await expect(block2.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
@@ -691,18 +693,21 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
 
   // The table layout follows the block's width (container, 800 px), not the window's. 1440 px: columns as R1/R4, every
   // cell on one line, also with the „ta wizyta” badge. 1280, 1024 and 820 px (narrow block next to the workspace panel):
-  // the two-line list of R7 — the table stays inside the block and a number never leaves its unit — with the dose per
+  // the three-line list — the table stays inside the block and a number never leaves its unit — with the dose per
   // kilogram kept at the end of the second line (owner's decision 2026-12-03, variant A; the phone hides it as R7).
   const wide = await tableLayout(block);
-  expect(wide).toMatchObject({ head: 'table-header-group', overflow: 0,
-    lines: { wiek: 1, rodzaj: 1, dawka: 1, nakg: 1, pomiar: 1 } });
+  const oneLine = { wiek: 1, preparat: 1, dawka: 1, nakg: 1, pomiar: 1, rodzaj: 1 };
+  expect(wide).toMatchObject({ head: 'table-header-group', overflow: 0, lines: oneLine, weight: { wiek: '600', dawka: '600' } });
+  expect(Object.keys(wide.left).sort((a, b) => wide.left[a] - wide.left[b])).toEqual(['wiek', 'preparat', 'dawka', 'nakg', 'pomiar', 'rodzaj']);
+  expect(wide.text.preparat).toBe(other.drug);
   expect(wide.text.nakg).toBe('0,025\u00a0mg/kg/d');
   for (const width of [1280, 1024, 820]) {
     await page.setViewportSize({ width, height: 1000 });
     await expect.poll(async () => (await tableLayout(block)).head, { message: `${width} px` }).toBe('none');
     const narrow = await tableLayout(block);
     expect(narrow.overflow, `${width} px: tabela w bloku`).toBeLessThanOrEqual(0);
-    expect(narrow.lines, `${width} px`).toEqual({ wiek: 1, rodzaj: 1, dawka: 1, nakg: 1, pomiar: 1 });
+    expect(narrow.lines, `${width} px`).toEqual(oneLine);
+    expect(narrow.top.preparat, `${width} px: preparat w trzeciej linii`).toBeGreaterThan(narrow.top.pomiar + 10);
     expect(Math.abs(narrow.top.rodzaj - narrow.top.wiek), `${width} px: wiek, rodzaj i dawka w pierwszej linii`).toBeLessThanOrEqual(4);
     expect(Math.abs(narrow.top.dawka - narrow.top.wiek)).toBeLessThanOrEqual(4);
     expect(narrow.top.pomiar, `${width} px: pomiar w drugiej linii`).toBeGreaterThan(narrow.top.wiek + 10);
@@ -729,7 +734,7 @@ test('zajęty miesiąc z innego źródła (jak DocPro): punkt w miesiącu wizyty
     const box = Math.round((await block.boundingBox()).width), layout = await tableLayout(block);
     modes.add(layout.head);
     if (layout.head !== 'none') {
-      expect(layout.lines, `${width} px (blok ${box} px): tabela, każda komórka w jednej linii`).toEqual({ wiek: 1, rodzaj: 1, dawka: 1, nakg: 1, pomiar: 1 });
+      expect(layout.lines, `${width} px (blok ${box} px): tabela, każda komórka w jednej linii`).toEqual(oneLine);
       expect(box, `${width} px: tabela dopiero w bloku szerszym niż 800 px`).toBeGreaterThan(800);
     }
   }
@@ -1227,6 +1232,7 @@ test('Increlex: pełna etykieta programu, dawka na podanie, ostrzeżenie o najwi
     const last = { ...L[L.length - 1], drug: null };
     A.zapisz(L.slice(0, -1).concat([last]));
   });
+  await expect(frame.locator(`${BLOCK} tbody .vpt-ghp-c-preparat`)).toHaveText(['—', 'Increlex 40 mg']);
   dialog = await openDialog(frame);
   await dialog.getByRole('button', { name: 'Dalej', exact: true }).click();
   await expect(dialog.getByLabel('Program')).toHaveValue('IGF-1');

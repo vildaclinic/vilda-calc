@@ -1,6 +1,6 @@
 // P-GH-DO-KARTY etap 4a, rata 3 (P-GH-PUNKTY-KARTA): punkt wsteczny w bloku „Punkty leczenia” Karty pacjenta w Gabinecie,
 // kanał „wizyta” (otwarta wizyta: lista robocza i jeden zapis wizyty po zamknięciu okna, decyzja 1). Makieta R1 (przyciski,
-// szósta kolumna „Edytuj”), R5 („Tylko odczyt”: notka i przyciski), R6 (pacjent bez punktów), R9 (okno 760 px: POMIAR,
+// ostatnia kolumna „Edytuj”), R5 („Tylko odczyt”: notka i przyciski), R6 (pacjent bez punktów), R9 (okno 760 px: POMIAR,
 // LECZENIE, podpowiedź, status w oknie, stopka); teksty otwartej wizyty — decyzja właściciela P-4. Przecinek dziesiętny w każdym
 // polu („20,1” kg, „117,5” cm). Walidacja przy kliknięciu: wszystkie złe pola naraz z aria-invalid. Wszystkie osoby i punkty
 // leczenia są fikcyjne; sejf efemeryczny. Wiek pacjenta 13 lat, punkty poza miesiącami pomiarów fikstury.
@@ -27,13 +27,13 @@ test('nowa wizyta: okno R9 z tekstami otwartej wizyty, „20,1”/„117,5” �
   const block = frame.locator(BLOCK);
   await expect(block).toHaveAttribute('data-gh-points-state', '13');
 
-  // R1: „Dodaj punkt wsteczny” (drugorzędny) przed „Dodaj punkt z tej wizyty”; szósta kolumna z „Edytuj” w każdym wierszu.
+  // R1: „Dodaj punkt wsteczny” (drugorzędny) przed „Dodaj punkt z tej wizyty”; ostatnia kolumna z „Edytuj” w każdym wierszu.
   await expect(block.locator('.vpt-ghp-actions [data-treatment-action]')).toHaveText(['Dodaj punkt wstecznyPunkt wsteczny', 'Dodaj punkt z tej wizytyZ tej wizyty']);
   const retro = block.getByRole('button', { name: 'Dodaj punkt wsteczny' });
   await expect(retro).toBeEnabled();
   await expect(retro).toHaveAttribute('aria-haspopup', 'dialog');
   await expect(retro).not.toHaveClass(/vpt-primary/);
-  await expect(block.locator('thead th')).toHaveCount(6);
+  await expect(block.locator('thead th')).toHaveText(['Wiek', 'Preparat', 'Dawka', 'Dawka na kilogram', 'Pomiar', 'Rodzaj', 'Działania']);
   await expect(block.locator('thead th.vpt-ghp-c-akcje')).toHaveText('Działania');
   await expect(block.locator('thead th.vpt-ghp-c-akcje .vpt-ghp-sr')).toHaveCount(1);
   const edits = block.locator('tbody [data-treatment-action="gh-edit"]');
@@ -223,16 +223,23 @@ test('„Tylko odczyt” najnowszej wizyty (R5, stan 5a): „Dodaj punkt wsteczn
   await expect(block.locator('[data-treatment-action^="gh-visit-"]')).toHaveCount(0);
   await expect(block.locator('tbody [data-treatment-action="gh-edit"]')).toHaveCount(3);
   for (const edit of await block.locator('tbody [data-treatment-action="gh-edit"]').all()) await expect(edit).toBeEnabled();
-  // 1440 px: szerokości kolumn R1/R5 (150, 170, 120, 150, pomiar, 90 px) i wiersze z „Edytuj” 57 px (odstęp 10 px nad i pod
-  // przyciskiem 36 px, R1:92), komórki wyśrodkowane w pionie.
+  // Przy 1440 px szerokości dopasowują się do treści. „Edytuj” ma 36 px i odstępy po 10 px.
   const table = await block.evaluate(node => ({ width: Math.round(node.getBoundingClientRect().width),
-    cols: [...node.querySelectorAll('thead th')].map(th => Math.round(th.getBoundingClientRect().width)),
+    overflow: Math.max(...[node, ...node.querySelectorAll('th, td')].map(cell => cell.scrollWidth - cell.clientWidth)),
     rows: [...node.querySelectorAll('tbody tr')].map(tr => Math.round(tr.getBoundingClientRect().height)),
     align: [...new Set([...node.querySelectorAll('tbody td')].map(td => getComputedStyle(td).verticalAlign))] }));
   expect(table.width).toBeGreaterThan(800);
-  expect([0, 1, 2, 3, 5].map(i => table.cols[i]), JSON.stringify(table)).toEqual([150, 170, 120, 150, 90]);
+  expect(table.width).toBeLessThanOrEqual(1000);
+  expect(table.overflow, JSON.stringify(table)).toBe(0);
   expect(table.rows, JSON.stringify(table)).toEqual([57, 57, 57]);
   expect(table.align).toEqual(['middle']);
+
+  // W bloku powyżej 1000 px elastyczna jest kolumna rodzaju.
+  await page.setViewportSize({ width: 1920, height: 1000 });
+  await expect.poll(async () => (await block.boundingBox()).width).toBeGreaterThan(1000);
+  const widths = await block.locator('thead th').evaluateAll(cells => cells.map(c => Math.round(c.getBoundingClientRect().width)));
+  expect([0, 1, 2, 3, 4, 6].map(i => widths[i])).toEqual([150, 170, 120, 150, 200, 90]);
+  await page.setViewportSize({ width: 1440, height: 1000 });
 
   const dialog = await openRetro(frame);
   await expect(dialog.locator('.vpt-ghp-owner')).toHaveText(/ · uzupełnienie dokumentacji, bez nowej wizyty$/, { useInnerText: true });
@@ -260,7 +267,7 @@ test('pacjent bez punktów (R6): bez „Dodaj punkt wsteczny” i bez „Edytuj�
   await expect(frame.locator(GH)).toBeVisible();
 });
 
-test('szerokości komputera 1440/1280/1024/820 px: tabela z szóstą kolumną „Edytuj” (każda komórka w jednej linii, także z plakietką „ta wizyta”) albo lista dwuliniowa z „Edytuj” na końcu drugiej linii; okno R9 w ekranie, bez przewijania w bok', async ({ page }) => {
+test('szerokości komputera 1440/1280/1024/820 px: tabela z „Edytuj” w ostatniej kolumnie albo lista z „Edytuj” w drugiej linii i preparatem w trzeciej; okno R9 w ekranie, bez przewijania w bok', async ({ page }) => {
   // Reguła V (2026-12-10): plakietka „ta wizyta” tylko przy punkcie dodanym w tej wizycie — punkt 13;5 dodany oknem Karty.
   const { frame, id } = await setup(page, { points: POINTS, firstName: 'Wsteczny-Szerokosci' });
   await newVisit(frame, id);
@@ -278,10 +285,11 @@ test('szerokości komputera 1440/1280/1024/820 px: tabela z szóstą kolumną �
       }
       return tops.length;
     };
-    const cells = Object.fromEntries(['wiek', 'rodzaj', 'dawka', 'nakg', 'pomiar', 'akcje'].map(k => [k, row.querySelector('.vpt-ghp-c-' + k)]));
+    const cells = Object.fromEntries(['wiek', 'preparat', 'dawka', 'nakg', 'pomiar', 'rodzaj', 'akcje'].map(k => [k, row.querySelector('.vpt-ghp-c-' + k)]));
     return { head: getComputedStyle(node.querySelector('thead')).display, block: Math.round(node.getBoundingClientRect().width),
       lines: Object.fromEntries(Object.entries(cells).map(([k, c]) => [k, lines(c)])),
       editTop: Math.round(edit.getBoundingClientRect().top), measureTop: Math.round(cells.pomiar.getBoundingClientRect().top),
+      drugTop: Math.round(cells.preparat.getBoundingClientRect().top),
       wiekTop: Math.round(cells.wiek.getBoundingClientRect().top), editRight: Math.round(edit.getBoundingClientRect().right),
       rowRight: Math.round(row.getBoundingClientRect().right), overflow: Math.round(node.querySelector('table').getBoundingClientRect().right - node.getBoundingClientRect().right),
       underline: getComputedStyle(edit).textDecorationLine, side: document.documentElement.scrollWidth - document.documentElement.clientWidth };
@@ -293,18 +301,19 @@ test('szerokości komputera 1440/1280/1024/820 px: tabela z szóstą kolumną �
     expect(l.overflow, `${width} px: tabela w bloku`).toBeLessThanOrEqual(0);
     expect(l.side, `${width} px: bez przewijania w bok`).toBeLessThanOrEqual(0);
     if (l.head !== 'none') {
-      // Tabela (blok szerszy niż 800 px): sześć kolumn, każda komórka w jednej linii, „Edytuj” przy prawej krawędzi wiersza.
-      expect(l.lines, `${width} px (blok ${l.block} px)`).toEqual({ wiek: 1, rodzaj: 1, dawka: 1, nakg: 1, pomiar: 1, akcje: 1 });
+      // Tabela (blok szerszy niż 800 px): każda komórka w jednej linii, „Edytuj” przy prawej krawędzi wiersza.
+      expect(l.lines, `${width} px (blok ${l.block} px)`).toEqual({ wiek: 1, preparat: 1, dawka: 1, nakg: 1, pomiar: 1, rodzaj: 1, akcje: 1 });
       expect(l.rowRight - l.editRight, `${width} px: „Edytuj” do prawej`).toBeLessThanOrEqual(16);
       expect(l.underline).toBe('none');
     } else {
-      // Lista dwuliniowa R7: „Edytuj” jako link na końcu drugiej linii (z pomiarem), nie w pierwszej.
+      // „Edytuj” jako link na końcu drugiej linii (z pomiarem), nad preparatem.
       expect(Math.abs(l.editTop - l.measureTop), `${width} px: „Edytuj” w linii pomiaru`).toBeLessThanOrEqual(4);
       expect(l.editTop, `${width} px`).toBeGreaterThan(l.wiekTop + 10);
+      expect(l.drugTop, `${width} px`).toBeGreaterThan(l.editTop + 10);
       expect(l.underline).toBe('underline');
     }
     if (width === 1440) expect(l.head, '1440 px: tabela R1').toBe('table-header-group');
-    if (width !== 1440) expect(l.head, `${width} px: lista dwuliniowa`).toBe('none');
+    if (width !== 1440) expect(l.head, `${width} px: lista trzyliniowa`).toBe('none');
     const dialog = await openRetro(frame);
     const box = await dialog.boundingBox();
     expect(Math.round(box.width), `${width} px: okno R9`).toBe(Math.min(760, width - 32));

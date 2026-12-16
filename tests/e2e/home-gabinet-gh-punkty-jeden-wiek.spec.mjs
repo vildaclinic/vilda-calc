@@ -100,6 +100,10 @@ test('WK 4: ostrzeżenie, „ten sam wiek”, okno bez wyboru domyślnego; poł�
   await expect.poll(() => invalidated(frame), { timeout: 15_000 }).toEqual([{ id: 'fikc-wk4-w', chip: 'Unieważniony',
     line: 'Unieważniono 12.12.2026 · Przyczyna: Punkt zdublowany · zobacz w Notatkach' }]);
   await expect.poll(() => activeIds(frame)).toEqual(['fikc-wk4-k', 'fikc-wk4-k8']);
+  const invalidDrug = block.locator('tr.is-invalidated .vpt-ghp-c-preparat');
+  await expect(invalidDrug).toHaveText(OMN.drug);
+  await expect(invalidDrug).toHaveCSS('text-decoration-line', 'line-through');
+  await expect(block.locator('tr[data-gh-point-id] .vpt-ghp-c-preparat')).toHaveText([GEN.drug, GEN.drug]);
   const saved = await notes(frame, id);
   expect(saved).toHaveLength(1);
   expect(saved[0].title).toBe('Unieważniono punkt leczenia GH — 10 l. 0 mies.');
@@ -123,7 +127,8 @@ test('WK 4: ostrzeżenie, „ten sam wiek”, okno bez wyboru domyślnego; poł�
   await expect(blokPo.locator('tbody tr[data-gh-point-id]')).toHaveCount(2, { timeout: 20_000 });
   await expect(blokPo.locator('[data-gh-points-same-age]')).toHaveCount(0);
   const wiersz = blokPo.locator('tbody tr[data-gh-point-id="fikc-wk4-k"]');
-  await expect(wiersz.getByRole('cell').nth(1)).toHaveText('Włączenie');
+  await expect(wiersz.getByRole('cell').nth(1)).toHaveText(GEN.drug);
+  await expect(wiersz.getByRole('cell').nth(5)).toHaveText('Włączenie');
   await expect(wiersz).toContainText('0,90 mg/d');
   expect(await modul(page)).toEqual([PARA[0], ZOSTAJE]);
   expect(await notes(page, id)).toHaveLength(1);
