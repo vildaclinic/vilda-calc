@@ -217,6 +217,8 @@ export function przypadkiPol() {
   const s1 = (zmiany) => ({ pola: { ...S1_PO, ...zmiany } });
   return [
     A('S1', 'Kontynuacja bez daty wizyty (R8)', [s1({ data: '' }), { dodaj: 'continue' }]),
+    A('S1', 'Kontynuacja bez daty wizyty (R8), potem płeć „Kobieta” w formularzu głównym: oznaczenie pola „Data” zostaje (M6)',
+      [s1({ data: '' }), { dodaj: 'continue' }, { plec: 'F' }]),
     A('S1', 'Kontynuacja z jutrzejszą datą 19.11.2026 — pytanie, tak', [s1({ data: '2026-11-19' }), { dodaj: 'continue' }]),
     A('S1', 'Kontynuacja z jutrzejszą datą 19.11.2026 — pytanie, nie', [s1({ data: '2026-11-19' }), { dodaj: 'continue', potwierdz: [false] }]),
     A('S1', 'Kontynuacja z dzisiejszą datą 18.11.2026 — bez pytania', [s1({ data: '2026-11-18' }), { dodaj: 'continue' }]),
@@ -352,6 +354,9 @@ export function przypadkiBrzegow() {
     .map(([k, s]) => ({ id: `D | ${k} | stan wyjściowy: ${s.opis}`, tryb: 'formularz', plec: s.plec, punkty: s.punkty(), kroki: [] }));
   return [
     ...stany,
+    D('płeć w formularzu głównym zmieniona po narysowaniu listy: „Kobieta”, potem „Mężczyzna” (M6)', 'M', STANY.S4.punkty(), [{ plec: 'F' }, { plec: 'M' }]),
+    D('płeć w formularzu głównym usunięta po „Kobieta” (pole bez płci): BMI-SDS „—”, nie liczone z zapamiętaną płcią (M6)', 'M',
+      STANY.S4.punkty(), [{ plec: 'F' }, { plec: '' }]),
     D('redukcja masy w wierszach na brzegach zaokrąglenia (−0,05 / −0,0501 / +0,05 / 0 / ±4,95 / ±5,05 %)', 'M',
       [P('r0', 'start', '2024-01-02', 40, 0, 100, 170, SAXENDA), ...redukcje.map((m, i) => P('r' + (i + 1), 'continue', dzien(i + 2), 40, 1 + i, m, 170, SAXENDA))]),
     D('wynik cyklu w nagłówku na brzegach zaokrąglenia; cykl zakończony i bez Włączenia', 'M', dwa(99.95), [
@@ -502,6 +507,13 @@ export function przypadkiDziennika() {
     G('płeć „K” w zapisie sejfu: formularz główny dostaje „F”; BMI-SDS po „Odtwórz zapis” i po dodaniu punktu', 'F', dziewczynka(),
       [pola(), { dodaj: 'continue' }], { plecZapisu: 'K' }),
     G('„Nowy pomiar” zamiast „Odtwórz zapis”, bez wpisów w dzienniku: lista z zapisu wizyty', 'F', dziewczynka(), [], { wybor: 'nowy' }),
+    // Zapis bez płci (sex: "" — płeć „Nie podano”); formularz DocPro dostaje wtedy pustą płeć, bo przełączniki
+    // __VILDA_HOME_*_PREVIEW__ są włączone (zwykłe wejście; w siatce SW jest zablokowany). Pusta płeć na poziomie
+    // przypadku, bo otworzDziennik bierze p.plecZapisu || p.plec. Stan do decyzji właściciela (M6).
+    G('zapis bez płci („Nie podano”), „Odtwórz zapis”: BMI-SDS „—” (M6, do decyzji właściciela)', '', dziewczynka(), []),
+    G('zapis bez płci („Nie podano”), „Nowy pomiar”: BMI-SDS „—” (M6, do decyzji właściciela)', '', dziewczynka(), [], { wybor: 'nowy' }),
+    G('zapis bez płci, „Nowy pomiar” po pacjentce „F” wczytanej wcześniej w tej samej karcie: BMI-SDS „—”, nie liczone z jej płcią (M6)',
+      '', dziewczynka(), [], { wybor: 'nowy', poprzedni: { plec: 'F', punkty: dziewczynka() } }),
     // Zapasowy odczyt monitora (O): lista pusta, pacjent wczytany — tu po zmianie listy w innej ramce tej karty. Dwie wizyty
     // w sejfie: O bierze listę z ostatniej (dwa punkty), a nie z wcześniejszej (samo Włączenie).
     G('inna ramka karty zapisuje pustą listę (zdarzenie storage): lista wraca z zapisu ostatniej z dwóch wizyt w sejfie', 'F', dziewczynka(),
@@ -731,6 +743,7 @@ async function otworzDziennik(page, p) {
     }
     return id;
   }, { pts: p.punkty, plec: p.plecZapisu || p.plec, odPacjenta: p.odPacjenta, konflikt: p.konflikt, pomiar: p.pomiar, starsza: p.starszaWizyta || null });
+  if (p.poprzedni) await wczytajPoprzedniego(page, p.poprzedni);
   await obserwuj(page);
   await page.evaluate((id) => window.VildaAuthUI.showPatientCard(id, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), pid);
   await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
@@ -746,6 +759,33 @@ async function otworzDziennik(page, p) {
     && window.__siatka.trwa === 0);
   await cisza(page);
   return pid;
+}
+
+// Inny pacjent wczytany wcześniej w tej samej karcie („Wczytaj tego pacjenta” → „Odtwórz zapis”), zanim siatka zacznie
+// obserwować sejf. Monitor zapamiętuje jego płeć 350 ms po vilda:patient-loaded (U) — czekamy dłużej, żeby właściwy
+// pacjent przyszedł po tym zapamiętaniu. Potem czekamy na gotowość strażnika wczytania: wcześniejsze „Wczytaj tego
+// pacjenta” zostałoby odrzucone.
+async function wczytajPoprzedniego(page, poprzedni) {
+  const id = await page.evaluate(async ({ pts, plec }) => (await window.VildaVault.savePatient({ name: 'Testowa Poprzednia',
+    user: { lastName: 'Testowa', firstName: 'Poprzednia', sex: plec, age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
+    obesityTherapyPoints: pts }, { dedup: false })).patientId, { pts: poprzedni.punkty, plec: poprzedni.plec });
+  await page.evaluate((pid) => window.VildaAuthUI.showPatientCard(pid, (rekord) => { if (rekord) window.applyLoadedData(rekord); }, null), id);
+  await page.getByRole('button', { name: 'Wczytaj tego pacjenta' }).click();
+  await page.locator('#vildaLcmRestore').click();
+  await page.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
+  await czekaj(page, 'wczytanie poprzedniego pacjenta (_vildaCurrentPatientId)', (pid) => window._vildaCurrentPatientId === pid, id);
+  await page.waitForTimeout(1000);
+  // Strażnik niezapisanych zmian (vilda_unsaved_guard.js) odmawia następnego wczytania, dopóki
+  // VildaSaveStatusIndicator.getCurrentDecision().ready nie jest true (decisionReady: odtworzenie sesji, zapis, data
+  // urodzenia, publikacja statusu po wczytaniu i in.). Pokazuje wtedy window.alert „Trwa przygotowanie lub zapis
+  // danych…” (przyjmuje go obsługa okien z wykonaj() i zapisuje w „okna”) i nie otwiera okna „Co chcesz zrobić?” —
+  // przypadek padłby na wyborze „Odtwórz zapis”/„Nowy pomiar”. Najdłużej trwa przyjęcie daty urodzenia poprzedniego
+  // pacjenta (VildaDobAge.restorePending do vilda:dob-restored), na wolnej maszynie kilka sekund po
+  // vilda:state-restored. Czekamy na to samo, co czyta strażnik.
+  await czekaj(page, 'gotowość strażnika wczytania po poprzednim pacjencie',
+    () => window.VildaSaveStatusIndicator?.getCurrentDecision?.().ready === true
+      && !window.VildaDobAge?.restorePending?.(),
+    null, { polling: 100 });
 }
 
 // Zrzut wszystkiego, co monitor pokazuje i zapisuje (lekki — po samym wpisaniu pól: tylko to, co monitor liczy na żywo).
@@ -917,6 +957,9 @@ async function krok(page, k) {
   else if (k.ustaw) await page.evaluate((pts) => window.obesityTherapyMonitorSetPoints(pts), k.ustaw);
   else if (k.przypisz) return { przypisano: await page.evaluate(([lek, subst]) => window.obesityTherapyMonitorAssignDrug(lek, subst), k.przypisz) };
   else if (k.ramka) await zapiszZRamki(page, k.ramka);
+  // Płeć w formularzu głównym zmieniona po narysowaniu listy (wybór lekarza: input i change na #sex). Pusta płeć ('') —
+  // jak applyLoadedData przy zapisie bez płci: pole bez wybranej opcji.
+  else if ('plec' in k) await page.evaluate((v) => { const s = document.getElementById('sex'); s.value = v; s.dispatchEvent(new Event('input', { bubbles: true })); s.dispatchEvent(new Event('change', { bubbles: true })); }, k.plec);
   else throw new Error('Nieznany krok: ' + JSON.stringify(k));
   return 'pelny';
 }
