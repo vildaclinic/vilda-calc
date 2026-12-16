@@ -47319,9 +47319,9 @@ bez płci”). BMI-SDS monitora jest tylko wyświetlane: nie trafia do sejfu, dz
 dnia); Z10–Z19 — według propozycji z planu; Z17 — reguła roczna Mysimby w brzmieniu „nie utrzymano utraty” (wybór w tym
 PR). Akceptacja kliniczna właściciela 2026-12-16 w PR #1321: dokładne brzmienia Z1–Z3, Z5 i Z10–Z19, w tym zakres Z1,
 Z11 i Z12 od 18 lat i przy nieznanym wieku (także u Saxendy, wskazanej od 6 lat), oraz zdanie Mysimby poniżej 18 lat po
-potwierdzeniu stosowania poza ChPL — wariant (b): „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy
-kontynuować leczenie.”, bez progu 5%, bo ChPL nie podaje tam kryterium. Wersja źródła według decyzji właściciela z
-2026-12-16 (DO10): data dokumentu na stronie EMA i data pobrania.
+potwierdzeniu stosowania poza ChPL: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”,
+bez progu 5%, bo ChPL nie podaje tam kryterium. Wersja źródła według decyzji właściciela z 2026-12-16 (DO10): data
+dokumentu na stronie EMA i data pobrania.
 
 **Źródła.** ChPL (EPAR, „Product information”, Aneks I; u Mysimby także Aneks II i ulotka z tego samego pliku; polska
 wersja językowa, angielska do porównania) pobrane ze stron EMA 2026-12-16. Pkt 10 („Data zatwierdzenia lub częściowej
@@ -47382,19 +47382,20 @@ Jak to zrobiono w kodzie:
   taki sam jak dotąd (sprawdza test i siatka).
 - Z10: zdanie dla pacjenta żyje w `obesity_response_criteria.js` (pole `zdaniePacjenta` grupy `mysimba-adult`, funkcja
   `zdaniaPacjentaLeku(nazwa, wiek)`), zgodnie z zasadą jednego źródła z P-CHPL. `obesity_therapy.js` nie ma kopii: bez
-  modułu kryteriów punkt znika. Wiek (decyzja 2026-12-16, wariant b): przy wieku-liczbie funkcja zwraca zdanie grupy
-  tego wieku, a gdy wiek jest poza grupami leku (Mysimba poniżej 18 lat), zdanie leku `zdaniePacjentaBezKryterium` — bez
-  progu; wiek nieznany (nie liczba) — zdania wszystkich grup, jak u dorosłego. „Zalecenia” wołają ją z wiekiem pacjenta
-  (`RZP("mysimba", u)`).
+  modułu kryteriów punkt znika. Wiek (decyzja 2026-12-16): przy wieku-liczbie funkcja zwraca zdanie grupy tego wieku, a
+  gdy wiek jest poza grupami leku (Mysimba poniżej 18 lat), zdanie leku `zdaniePacjentaBezKryterium` — bez progu; wiek
+  nieznany (nie skończona liczba: null, undefined, NaN, Infinity, tekst) — zdania wszystkich grup, jak u dorosłego.
+  „Zalecenia” wołają ją z wiekiem pacjenta (`RZP("mysimba", u)`).
 - Z17: progi, okna, kotwice, `hardStop` i `evaluate()` bez zmian. Osobnej oceny w 52. tygodniu nie ma, ale od 16.
   tygodnia `evaluate()` porównuje każdy oceniany punkt (w Karcie — ostatni pomiar względem Włączenia) z progiem 5%
   (`fail-stop`). Po roku werdykt „wg ChPL odstawić” odpowiada więc regule rocznej; zapada też między 16. tygodniem a
   rokiem (zob. „Nie sprawdzono”).
 - Zdanie Wegovy o zmniejszeniu 7,2 mg → 2,4 mg przy braku poprawy to reguła dawkowania z ChPL pkt 4.2, nie kryterium
   kontynuacji leczenia; stoi w `obesity_therapy.js`, tak jak od P-CHPL w „Informacjach dodatkowych”.
-- Wiek nieznany (null): jak u dorosłego, tak jak dotąd w tym module; dotyczy Z1, Z11 i Z12, także Saxendy, wskazanej od
-  6 lat. Wieku, który nie jest liczbą (undefined, NaN), DocPro dziś nie przekazuje; warunek dla Karty zapisuje plan
-  (etap 7b).
+- Wiek nieznany (null): jak u dorosłego, tak jak dotąd w tym module; dotyczy Z1, Z10, Z11 i Z12, także Saxendy,
+  wskazanej od 6 lat. Wieku, który nie jest liczbą (undefined, NaN), DocPro dziś nie przekazuje; przy takim wieku Z10
+  daje zdanie dorosłych (`zdaniaPacjentaLeku`), a Z1, Z11 i Z12 — tekst dla młodzieży (w `ye` jak dorosły liczy się
+  tylko null); warunek dla Karty zapisuje plan (etap 7b).
 
 **Przypadki syntetyczne** (dane fikcyjne; wejście: lek, wiek, masa / wzrost; wynik — wybrane punkty „Zaleceń” i
 „Informacji dodatkowych”):
@@ -47409,8 +47410,8 @@ Jak to zrobiono w kodzie:
 | Saxenda, 8 lat, 44,9 kg / 150 cm; Saxenda, 14 lat, 70 kg / 165 cm; Saxenda, 17 lat, 70 kg / 170 cm | pkt 4 „Dawkę należy stopniowo zwiększać aż do osiągnięcia dawki wynoszącej 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta.”; zdanie kryterium dla grupy wiekowej raz; u 14-latka „BMI lub Z-score BMI” |
 | Mysimba, 40 lat | punktor „tabletki najlepiej przyjmować podczas posiłku.”; pkt 5 zdanie Z10; w „Informacjach dodatkowych” zdanie kryterium z regułą po roku („…jeśli nie utrzymano utraty co najmniej 5% początkowej masy ciała”), raz |
 | Mysimba, 40 lat, bez modułu kryteriów | bez punktu o ocenie po 16 tygodniach (pięć punktów) |
-| Mysimba, 15 lat, 90 kg / 165 cm, po potwierdzeniu stosowania poza ChPL; Mysimba, 17 lat, 90 kg / 170 cm, tak samo | pkt 5 „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.” — bez progu 5% i bez odstawienia (decyzja 2026-12-16, wariant b); przed PR „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” |
-| Mysimba, 18 lat, 90 kg / 170 cm; Mysimba, wiek nieznany | pkt 5 zdanie Z10 grupy dorosłych (z progiem 5% i odstawieniem) |
+| Mysimba, 15 lat, 90 kg / 165 cm, po potwierdzeniu stosowania poza ChPL; Mysimba, 17 lat, 90 kg / 170 cm, tak samo | pkt 6 „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.” (pkt 1 — zdanie o stosowaniu poza ChPL) — bez progu 5% i bez odstawienia (decyzja 2026-12-16); przed PR „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” |
+| Mysimba, 18 lat, 90 kg / 170 cm; Mysimba, wiek nieznany | pkt 5 zdanie Z10 grupy dorosłych (z progiem 5% i odstawieniem); bez zdania o stosowaniu poza ChPL |
 | Mounjaro, 40 lat | punktor „podskórnie w brzuch lub udo; w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba.”; bez zdania o 6 miesiącach i o przewodzie pokarmowym; zdanie „ChPL nie podaje … progu skuteczności” raz |
 | Mounjaro, 15 lat, 80 kg / 170 cm | „Informacje dodatkowe”: „Tirzepatyd (Mounjaro) nie jest zarejestrowany do leczenia otyłości < 18 r.ż. (ChPL, pkt 4.1).” i „Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).”; w „Zaleceniach” bez zdania o przewodzie pokarmowym |
 
@@ -47428,8 +47429,8 @@ Jak to zrobiono w kodzie:
   zdanie Z10 grupy dorosłych (próg 5% i odstawienie), bo `zdaniaPacjentaLeku` zbierała zdania wszystkich grup leku bez
   względu na wiek; przed PR stało tu dla każdego wieku „Po około 16 tygodniach leczenia należy ocenić skuteczność
   terapii.”. ChPL nie podaje dla Mysimby kryterium poniżej 18 lat (pkt 4.2: nie należy stosować). Decyzja właściciela
-  2026-12-16 (wariant b): „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu
-  (zob. „Jak to zrobiono”, Z10).
+  2026-12-16: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu (zob. „Jak
+  to zrobiono”, Z10).
 - Nowe ustalenia spoza tabeli Z (bez zmian w tym PR; w planie Z20–Z27; propozycje z planu przyjęte przez właściciela
   2026-12-16 — jeden mały PR z tekstami po scaleniu tego PR, z tabelą przypadków):
   - Z20 — Mounjaro, „Informacje dodatkowe”: „Nie stosować równocześnie z innymi agonistami receptora GLP‑1.” — tego
@@ -47456,16 +47457,17 @@ Jak to zrobiono w kodzie:
 - Okno „Zaleceń” w DocPro sprawdzono siatką w Chromium; wydruku i schowka na telefonie nie sprawdzano.
 
 **Testy.** Dane wyłącznie fikcyjne.
-- `tests/unit/otylosc-zalecenia.test.mjs` (nowy, 73 testy): tabela przypadków na produkcyjnej funkcji składającej
+- `tests/unit/otylosc-zalecenia.test.mjs` (nowy, 74 testy): tabela przypadków na produkcyjnej funkcji składającej
   „Zalecenia” (`me` w `obesity_therapy.js`, wycięta między stałymi kotwicami IIFE); punkty zależne od wieku porównywane
-  w całości, w obie strony, na brzegu 17|18 lat i przy nieznanym wieku; Mysimba 15 i 17 lat — zdanie bez progu, 18 lat i
-  wiek nieznany — zdanie dorosłych; usunięte zdania Z11, Z13 i Z14 nie wracają, także jako osobny element listy.
+  w całości, w obie strony, na brzegu 17|18 lat i przy nieznanym wieku; Mysimba 15 i 17 lat — zdanie bez progu (bez okna
+  i po potwierdzeniu stosowania poza ChPL, wtedy pkt 6), 18 lat i wiek nieznany — zdanie dorosłych; usunięte zdania Z11,
+  Z13 i Z14 nie wracają, także jako osobny element listy.
 - `tests/unit/kryteria-odpowiedzi-chpl.test.mjs`: reguła po roku Mysimby w `rule` i `zdanie`, w brzmieniu z decyzji (bez
   kropki na końcu `rule`, bez nowego zdania w środku — Karta bierze pierwsze zdanie opisu), `zdaniaPacjentaLeku` z
-  wiekiem (18, 40 i 90 lat → zdanie dorosłych; 0, 8, 15, 17 i 17,99 → zdanie bez progu; wiek nie-liczba → zdanie
-  dorosłych; inne leki → nic), Saxenda 12–17 „Z-score BMI”; strażnik jednego źródła obejmuje też `zdaniePacjenta`, dawne
-  zdania Z2 i Z10 oraz każde pojedyncze zdanie z modułu, także `zdaniePacjentaBezKryterium` (kopia części zdania w
-  warstwie UI).
+  wiekiem (18, 40 i 90 lat → zdanie dorosłych; 0, 8, 15, 17 i 17,99 → zdanie bez progu; wiek, który nie jest skończoną
+  liczbą (undefined, null, NaN, Infinity, tekst) → zdanie dorosłych; inne leki → nic), Saxenda 12–17 „Z-score BMI”;
+  strażnik jednego źródła obejmuje też `zdaniePacjenta`, dawne zdania Z2 i Z10 oraz każde pojedyncze zdanie z modułu,
+  także `zdaniePacjentaBezKryterium` (kopia części zdania w warstwie UI).
 - `tests/e2e/otylosc-kryteria-chpl.spec.mjs`: w przeglądarce — Mysimba (reguła po roku w brzmieniu z decyzji, zdanie
   kryterium raz, zdanie Z10 z modułu kryteriów, zdanie dla 15-latka bez progu), Mounjaro (zalecenia wyrenderowane, Z16,
   bez „6 miesiącach”).
@@ -47500,7 +47502,7 @@ Jak to zrobiono w kodzie:
   - Mysimba — ocena po 16 tygodniach i co rok z progiem 5%, tabletki podczas posiłku. Poniżej 18 lat (po potwierdzeniu
     stosowania poza ChPL) „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.” bez progu
     5% zamiast dawnego „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” (decyzja właściciela
-    2026-12-16, wariant b).
+    2026-12-16).
   - Mounjaro — bez terminu oceny „po 6 miesiącach” i bez zdania o objawach z przewodu pokarmowego; ramię tylko przez
     inną osobę.
 - Lekarz w DocPro: zmienione zdania w „Informacjach dodatkowych”, bez powtórzeń; w ramce „Kwalifikacja / uwagi wg ChPL”:

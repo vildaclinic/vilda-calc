@@ -13,8 +13,9 @@ wpisów z jednego dnia — wariant A; akceptacja kliniczna samej reguły przy PR
 a, więc „Zalecenia” przechodzą do Karty — etap 7b), DO9 (b)–(d), DO10 (bez dat ChPL), DO11, DO14 (b)–(e) i DO15 (wariant
 a). Tego samego dnia, w drugiej rundzie pytań, przyjął według propozycji Z10–Z19, DO16 i zapis dat ChPL (DO10). Tego
 samego dnia, w trzeciej rundzie, przyjął według propozycji dopisane w przeglądzie PR #1321: DO17 (wariant b) i Z20–Z27,
-a w PR #1321 zaakceptował klinicznie brzmienia Z1–Z3, Z5 i Z10–Z19 oraz zdanie Mysimby poniżej 18 lat (Z27, wariant b).
-Otwarte: DO2 (d) i DO9 (a).
+a w PR #1321 zaakceptował klinicznie brzmienia Z1–Z3, Z5 i Z10–Z19 oraz zdanie Z10 dla Mysimby poniżej 18 lat bez progu
+5% („Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”; Z10, Z27). Otwarte: DO2 (d) i
+DO9 (a).
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -925,8 +926,9 @@ do „Narzędzi klinicznych” w kroku 5b (decyzje D2 i E5 11); krok 5b nie jest
   czyta je z pól formularza DocPro. Test pokazuje, że te same dane dają ten sam tekst. Wspólna funkcja zamienia na null
   każdy wiek, który nie jest liczbą skończoną (undefined, NaN, pusty tekst), zanim przekaże go do uwag kwalifikacyjnych,
   tekstu zaleceń i podziału listy leków. Zakładka DocPro dostaje dziś tylko null albo liczbę; przy undefined lub NaN
-  uwagi kwalifikacyjne mówią „Dorośli…”, tekst zaleceń jest dla dzieci i młodzieży, a podział leków daje pustą listę i
-  nie pyta o stosowanie poza ChPL (przegląd PR #1321). Test: ageYears undefined i NaN dają ten sam wynik co null.
+  uwagi kwalifikacyjne mówią „Dorośli…”, tekst zaleceń jest dla dzieci i młodzieży (poza zdaniem Z10 Mysimby — zdanie
+  dorosłych, PR #1321), a podział leków daje pustą listę i nie pyta o stosowanie poza ChPL (przegląd PR #1321). Test:
+  ageYears undefined i NaN dają ten sam wynik co null.
 - **Skąd kod:** z czytelnego źródła `obesity_therapy.js` (krok 2b etapu 3, DO9). Bez niego etap nie rusza: progi uwag
   kwalifikacyjnych są dziś tylko w zminifikowanym pliku, a wzoru ani progu nie odtwarza się z domysłu (`AGENTS.md` §
   2). Sam czytelny plik nie wystarczy: ładuje go dziś tylko `docpro.html`, nie wystawia żadnej funkcji, a wiek, masę i
@@ -1237,12 +1239,14 @@ zmiany jest dziennik (pkt 6, R-14) — potwierdzone 2026-12-15 (DO1 d; instrukcj
 Siatki z kroku 1 etapu 3 (PR #1295) zamrażają dzisiejszy wynik aplikacji, także tam, gdzie wygląda on na błąd. Pełny
 opis z przykładami przypadków jest w opisie PR #1295. Właściciel 2026-12-16 przyjął według rekomendacji klasyfikację
 Z1–Z9 i M1–M15; Z10–Z19 znaleziono po tej decyzji, a właściciel przyjął je tego samego dnia, w drugiej rundzie, według
-propozycji. Każda poprawka to zmiana kliniczna (`AGENTS.md` § 3): osobny PR z tabelą przypadków „wejście → wynik”, a
-wzorzec siatki zmienia się w tym samym PR. Poprawki tekstów w `obesity_therapy.js` (Z1–Z3, Z5, Z10–Z16, Z18 i Z19) i w
-`obesity_response_criteria.js` (Z17) to małe zmiany przed krokiem 2b etapu 3. Z10–Z19 idą w tym samym małym PR co
-Z1 albo kolejnym małym PR zaraz po nim, na przykład gdy tabela przypadków byłaby za duża na jeden przegląd. Brzmienia
-Z10–Z19 w tabeli to propozycje przyjęte co do treści; dokładny tekst właściciel widzi w PR na tabeli przypadków. Zakres
-i brzmienie Z1 u dorosłych zostają propozycją do akceptacji w PR z tabelą przypadków (wiersz Z1). Czytelne źródło z
+propozycji, a Z20–Z27 (znalezione w przeglądzie PR #1321) — w trzeciej rundzie, także według propozycji. Każda poprawka
+to zmiana kliniczna (`AGENTS.md` § 3): osobny PR z tabelą przypadków „wejście → wynik”, a wzorzec siatki zmienia się w
+tym samym PR. Poprawki tekstów w `obesity_therapy.js` (Z1–Z3, Z5, Z10–Z16, Z18 i Z19; Z20–Z27 — osobny mały PR po
+scaleniu #1321) i w `obesity_response_criteria.js` (Z17) to małe zmiany przed krokiem 2b etapu 3. Z10–Z19 idą w tym
+samym małym PR co Z1 albo kolejnym małym PR zaraz po nim, na przykład gdy tabela przypadków byłaby za duża na jeden
+przegląd. Dokładne brzmienia Z1–Z3, Z5 i Z10–Z19, w tym zakres Z1, Z11 i Z12 od 18 lat i przy nieznanym wieku, oraz
+zdanie Z10 dla Mysimby poniżej 18 lat właściciel zaakceptował klinicznie 2026-12-16 w PR #1321, na tabeli przypadków.
+Z20–Z27 przyjął tego dnia co do treści; dokładne brzmienia akceptuje w ich PR, na tabeli przypadków. Czytelne źródło z
 kroku 2b odtwarza się już z poprawionej wersji.
 
 Sprawdzenie z ChPL (2026-12-16, na prośbę właściciela przy Z2). Zdania „Zaleceń dla pacjenta” i „Informacji dodatkowych”
@@ -1266,7 +1270,7 @@ pkt 4.1 i 4.2 potwierdzają Z11 i Z14, a zmieniają opis Z17; znalazła też Z18
 | Z7 | BMI 26,9965 i 29,9965 dostaje uwagę dla niższego przedziału, choć wszędzie widać 27,0 i 30,0 | poprawić: próg od tej samej wartości (do 0,1), którą widać | osobny PR |
 | Z8 | brak masy albo wzrostu daje wynik jak spełnione kryterium | poprawić: komunikat, że bez masy albo wzrostu kwalifikacji nie da się ocenić | osobny PR |
 | Z9 | treść schowanych sekcji i dymek po odmowie zdjęte ze wzorca | bez decyzji | — |
-| Z10 | Mysimba, zalecenia: „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” ChPL pkt 4.1 i 4.2: po 16 tygodniach odstawić, jeśli masa ciała nie zmniejszyła się o co najmniej 5%; potem weryfikacja raz w roku | przyjęte 2026-12-16 według propozycji: brzmienie z ChPL i ulotki — „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.”; poniżej 18 lat (Mysimba tylko po potwierdzeniu stosowania poza ChPL) bez progu, bo ChPL nie podaje tam kryterium: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.” (decyzja 2026-12-16 w PR #1321, wariant b) — zrobione w PR #1321 | razem z Z1 (zrobione) |
+| Z10 | Mysimba, zalecenia: „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” ChPL pkt 4.1 i 4.2: po 16 tygodniach odstawić, jeśli masa ciała nie zmniejszyła się o co najmniej 5%; potem weryfikacja raz w roku | przyjęte 2026-12-16 według propozycji: brzmienie z ChPL i ulotki — „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.”; poniżej 18 lat (Mysimba tylko po potwierdzeniu stosowania poza ChPL) bez progu, bo ChPL nie podaje tam kryterium: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.” (decyzja 2026-12-16 w PR #1321) — zrobione w PR #1321 | razem z Z1 (zrobione) |
 | Z11 | Saxenda, „Informacje dodatkowe” dla każdego wieku: „Jeśli dawka podtrzymująca (3,0 mg/d) nie jest tolerowana – leczenie należy przerwać.” ChPL pkt 4.2 (EN i PL): u dorosłych rozważyć przerwanie, jeśli kolejny krok dawki nie jest tolerowany przez dwa kolejne tygodnie; u dzieci 6–11 i młodzieży 12–17 lat dawkę zwiększa się do 3,0 mg albo do maksymalnej dawki tolerowanej — zdanie jest z tym sprzeczne | przyjęte 2026-12-16 według propozycji: zdanie zależne od wieku, w brzmieniu ChPL (zdanie dla dorosłych od 18 lat i przy nieznanym wieku — zaakceptowane 2026-12-16 w PR #1321) — zrobione w PR #1321 | razem z Z1 (zrobione) |
 | Z12 | zdanie o poważnych objawach z przewodu pokarmowego jest w zaleceniach Wegovy, Saxendy i Mounjaro w dwóch wersjach: od 18 lat i bez wieku „…należy rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki…”, poniżej 18 lat „…należy rozważyć opóźnienie zwiększenia dawki lub powrót do maksymalnej dawki tolerowanej przez pacjenta.” Pierwsza pochodzi z ChPL Wegovy (pkt 4.2, część „Dorośli”), która mówi „można rozważyć”. Drugiej nie ma w żadnej ChPL: u młodzieży (Wegovy, Saxenda) i dzieci 6–11 lat (Saxenda) ChPL mówi tylko, że dawkę zwiększa się do dawki podtrzymującej albo do maksymalnej dawki tolerowanej. ChPL Mounjaro takiej rady nie ma, a ChPL Saxendy ma tylko regułę z Z11 | przyjęte 2026-12-16 według propozycji: tylko u dorosłych na Wegovy (od 18 lat i przy nieznanym wieku — zaakceptowane 2026-12-16 w PR #1321), ze słowami „można rozważyć”; poniżej 18 lat bez tego zdania (u Wegovy zostaje zdanie o maksymalnej dawce tolerowanej z Z1); u Saxendy zdanie z Z11; u Mounjaro bez tego zdania — zrobione w PR #1321 | razem z Z1 (zrobione) |
 | Z13 | Wegovy, „Informacje dodatkowe”: „…można rozważyć opóźnienie kolejnego zwiększenia o 4 tygodnie.” ChPL nie podaje „o 4 tygodnie”; zdanie z ChPL (opóźnić zwiększenie albo wrócić do poprzedniej dawki) stoi już obok | przyjęte 2026-12-16 według propozycji: usunąć to zdanie — zrobione w PR #1321 | razem z Z1 (zrobione) |
@@ -1283,7 +1287,7 @@ pkt 4.1 i 4.2 potwierdzają Z11 i Z14, a zmieniają opis Z17; znalazła też Z18
 | Z24 | Saxenda u dzieci i młodzieży: punkt o „diecie z deficytem kalorycznym”; ChPL mówi u nich o zdrowym sposobie odżywiania | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): brzmienie z ChPL dla dzieci i młodzieży | jeden mały PR z tekstami, po scaleniu #1321 |
 | Z25 | Saxenda, „Informacje dodatkowe”: „Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).” ChPL pkt 4.2: „o 0,6 mg na dobę w odstępach wynoszących co najmniej tydzień” — tydzień to minimum; ulotka pkt 3 (dorośli): „…zazwyczaj co tydzień…”, a tabela 3 w pkt 4.2 podaje po 1 tygodniu na krok, więc obecny tekst idzie za ulotką i tabelą 3, a od zdania pkt 4.2 różni się tym, że nie mówi o minimum | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): „Zwiększanie dawki o 0,6 mg w odstępach co najmniej tygodniowych (0,6 mg → 3,0 mg) (ChPL, pkt 4.2).” | jeden mały PR z tekstami, po scaleniu #1321 |
 | Z26 | Mounjaro poniżej 18 lat, po potwierdzeniu stosowania poza ChPL: „Zalecenia” podają dorosłe maksimum 15 mg. ChPL pkt 4.2: w kontroli masy ciała poniżej 18 lat nie określono bezpieczeństwa ani skuteczności; jedyne dawkowanie poniżej 18 lat (cukrzyca typu 2, od 10 lat) to maks. 10 mg, z ostrożnością przy 10 mg u dzieci <60 kg | przyjęte 2026-12-16 według propozycji (ustalone w przeglądzie PR #1321, stan sprzed tego PR): zdanie w „Informacjach dodatkowych” poniżej 18 lat: „Poniżej 18 lat ChPL podaje dawkowanie tylko w cukrzycy typu 2: maks. 10 mg (ostrożnie przy 10 mg u dzieci <60 kg).” | jeden mały PR z tekstami, po scaleniu #1321 |
-| Z27 | Mysimba poniżej 18 lat: uwaga kwalifikacyjna „Mysimba nie jest zarejestrowana do stosowania < 18 r.ż. (wg ChPL).” jest słabsza niż ChPL pkt 4.2 („…nie należy stosować u dzieci i młodzieży w wieku poniżej 18 lat”; pkt 4.4: większe ryzyko zachowań samobójczych przy lekach przeciwdepresyjnych poniżej 25 lat); po potwierdzeniu stosowania poza ChPL „Zalecenia” zawierały w pierwszej wersji PR #1321 zdanie Z10 grupy dorosłych (próg 5% i odstawienie) | uwaga kwalifikacyjna (stan sprzed PR #1321) — przyjęte 2026-12-16 według propozycji: „Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).”; zdanie Z10 poniżej 18 lat — rozstrzygnięte 2026-12-16 w PR #1321, wariant (b): „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu 5% (ChPL nie podaje kryterium poniżej 18 lat; przed PR stało tu dla każdego wieku „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.”) — zrobione w PR #1321 | uwaga — jeden mały PR z tekstami, po scaleniu #1321; zdanie Z10 — PR #1321 (zrobione) |
+| Z27 | Mysimba poniżej 18 lat: uwaga kwalifikacyjna „Mysimba nie jest zarejestrowana do stosowania < 18 r.ż. (wg ChPL).” jest słabsza niż ChPL pkt 4.2 („…nie należy stosować u dzieci i młodzieży w wieku poniżej 18 lat”; pkt 4.4: większe ryzyko zachowań samobójczych przy lekach przeciwdepresyjnych poniżej 25 lat); po potwierdzeniu stosowania poza ChPL „Zalecenia” zawierały w pierwszej wersji PR #1321 zdanie Z10 grupy dorosłych (próg 5% i odstawienie) | uwaga kwalifikacyjna (stan sprzed PR #1321) — przyjęte 2026-12-16 według propozycji: „Mysimba: ChPL — nie należy stosować poniżej 18 lat (pkt 4.2).”; zdanie Z10 poniżej 18 lat — rozstrzygnięte 2026-12-16 w PR #1321: „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.”, bez progu 5% (ChPL nie podaje kryterium poniżej 18 lat; przed PR stało tu dla każdego wieku „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.”) — zrobione w PR #1321 | uwaga — jeden mały PR z tekstami, po scaleniu #1321; zdanie Z10 — PR #1321 (zrobione) |
 
 Monitor:
 
@@ -1625,7 +1629,8 @@ też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   weryfikacja wg ChPL po roku leczenia”), gdy pierwszy pomiar od 16. tygodnia spełnił próg; twardy werdykt, gdy ten
   pomiar progu nie spełnił, i od roku leczenia — osobny PR kliniczny z tabelą przypadków (`AGENTS.md` § 3). Propozycja:
   (b). **Decyzja właściciela 2026-12-16:** (b), według propozycji; dokładne brzmienie werdyktu informacyjnego i tabela
-  przypadków — do akceptacji w tym PR. Do jego scalenia Karta działa jak dotąd.
+  przypadków — do akceptacji w osobnym PR klinicznym DO17. Do jego scalenia Karta działa jak dotąd, także po scaleniu PR
+  #1321.
 
 Przypadki do DO13 — wpisy z jedną datą (sprawdzone na funkcjach `sprawdz` i `podziel` produkcyjnego modułu, na
 fikcyjnych punktach):

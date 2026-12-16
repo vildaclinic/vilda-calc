@@ -203,7 +203,7 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
     for (const lek of ['Wegovy', 'Saxenda', 'Mounjaro', 'nieistniejacy-lek']) expect(K.zdaniaPacjentaLeku(lek), lek).toEqual([]);
   });
 
-  // Z10, Mysimba poniżej 18 lat (decyzja właściciela 2026-12-16, PR #1321, wariant b): ChPL nie podaje kryterium
+  // Z10, Mysimba poniżej 18 lat (decyzja właściciela 2026-12-16, PR #1321): ChPL nie podaje kryterium
   // poniżej 18 lat (pkt 4.2: nie należy stosować), więc po potwierdzeniu stosowania poza ChPL pacjent dostaje termin
   // oceny bez progu 5% masy ciała. Wiek nieznany — jak u dorosłego.
   it('Mysimba: zdanie dla pacjenta zależy od wieku — poniżej 18 lat bez progu, wiek nieznany jak u dorosłego', () => {

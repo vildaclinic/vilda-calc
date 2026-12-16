@@ -62,10 +62,10 @@ beforeAll(() => {
   API = zaladuj();
 });
 
-function zalecenia(nazwa, api = API) {
+function zalecenia(nazwa, api = API, opcje = { offLabel: false }) {
   const [substancja, preparat, wiek, masa, wzrost] = PRZYPADKI[nazwa];
   const bmi = masa && wzrost ? masa / (wzrost / 100) ** 2 : null;
-  return api.me(substancja, preparat, { ageYears: wiek, weightKg: masa, heightCm: wzrost, bmi }, { offLabel: false });
+  return api.me(substancja, preparat, { ageYears: wiek, weightKg: masa, heightCm: wzrost, bmi }, opcje);
 }
 
 // Punkty numerowane „Zaleceń" (bez nagłówka i punktorów pod punktami).
@@ -164,7 +164,7 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
     ]);
   });
 
-  // Decyzja właściciela 2026-12-16 (PR #1321, wariant b): poniżej 18 lat (stosowanie poza ChPL) termin oceny bez progu 5%;
+  // Decyzja właściciela 2026-12-16 (PR #1321): poniżej 18 lat (stosowanie poza ChPL) termin oceny bez progu 5%;
   // od 18 lat i przy nieznanym wieku — pełne zdanie grupy dorosłych.
   it('poniżej 18 lat: termin oceny bez progu 5%; od 18 lat i przy nieznanym wieku — zdanie dla dorosłych', () => {
     const DOROSLY = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.';
@@ -178,6 +178,19 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
     }
     for (const nazwa of ['mysimba18', 'mysimbaBezWieku', 'mysimbaDorosly']) {
       expect(punkty(zalecenia(nazwa)), nazwa).toContain(`5. ${DOROSLY}`);
+    }
+  });
+
+  // W DocPro „Zalecenia” poniżej 18 lat powstają dopiero po potwierdzeniu stosowania poza ChPL — wtedy pkt 1 to zdanie
+  // o stosowaniu poza ChPL, a zdanie o ocenie jest pkt 6 (tak jak w tabeli przypadków w ALGORITHMS).
+  it('poniżej 18 lat po potwierdzeniu stosowania poza ChPL: pkt 1 o stosowaniu poza ChPL, pkt 6 termin oceny bez progu', () => {
+    const PONIZEJ_18 = 'Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie.';
+    for (const nazwa of ['mysimba15', 'mysimba17']) {
+      const r = zalecenia(nazwa, API, { offLabel: true });
+      expect(punkty(r)[0], nazwa).toBe('1. Stosowanie poza wskazaniami rejestracyjnymi ChPL dla wieku pacjenta — decyzja lekarza.');
+      expect(punkty(r), nazwa).toContain(`6. ${PONIZEJ_18}`);
+      expect(r.plainText, nazwa).not.toContain('Lek odstawia się');
+      expect(r.plainText, nazwa).not.toContain('5% masy początkowej');
     }
   });
 
