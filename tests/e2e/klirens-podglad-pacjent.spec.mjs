@@ -113,7 +113,21 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
     expect(state.form).toMatchObject({ age: '13', weight: '46', height: '158' });
   });
 
+  const history = id => page.evaluate(pid => window.VildaVault.getPatientVisits(pid), id);
+  const visitsA = await history(idA), visitsB = await history(idB);
+  const resumeState = () => page.evaluate(() => ({
+    historical: sessionStorage.getItem('vildaHomeHistoricalEdit'),
+    resume: !!window.VildaUiIntents.peek('open-encounter'),
+    proof: !!window.VildaPersistence.readMainSession()?._vildaClcrSource,
+    visit: window.VildaPersistence.readMainSession()?.visit,
+  }));
+  expect(await resumeState()).toMatchObject({ historical: '1', resume: true, visit: { patientId: idA } });
   await loadFromDirectory(page, idB);
+  const fresh = await resumeState();
+  expect(fresh).toMatchObject({ historical: null, resume: false, proof: true,
+    visit: { patientId: idB, origin: 'explicit' } });
+  expect(fresh.visit.visitId).toBeTruthy();
+  expect(visitsB.map(row => row.visitId)).not.toContain(fresh.visit.visitId);
   await check(page, 'klirens-B', async () => {
     const state = await observed(page);
     expect(state.patientId, 'pacjent karty').toBe(idB);
@@ -144,6 +158,7 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
   }, { beforeReload });
 
   await openDocPro(page);
+  expect(await resumeState()).toEqual(fresh);
   await check(page, 'docpro-B', async () => {
     const state = await observed(page);
     expect(state.patientId).toBe(idB);
@@ -162,6 +177,8 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
   await page.locator('#height').fill('151');
   await page.locator('#height').blur();
   await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  await expect.poll(() => page.evaluate(() => window.VildaPersistence.readMainSession()?.user?.weight)).toBe(42);
+  expect(await resumeState()).toEqual(fresh);
   expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
   await check(page, 'docpro-zapis', async () => {
     await expect.poll(() => page.evaluate(async id => (await window.VildaVault.getPatient(id)).snapshots.length, idB))
@@ -178,9 +195,79 @@ test('Klirens: rekord z wynikiem klirensu wczytuje całego pacjenta; ostatni wyn
     }, { a: idA, b: idB });
     expect(after.patients, 'bez nowego pacjenta').toBe(before.patients);
     expect(after.a, 'karta A bez nowej wizyty').toBe(before.a);
+    expect(await history(idA)).toEqual(visitsA);
+    const updated = await history(idB);
+    expect(updated).toHaveLength(visitsB.length + 1);
+    expect(updated.filter(row => row.visitId !== fresh.visit.visitId)).toEqual(visitsB);
+    const saved = updated.find(row => row.visitId === fresh.visit.visitId);
+    expect(saved.payload.visit.patientId).toBe(idB);
+    expect(saved.payload).not.toHaveProperty('_vildaClcrSource');
     expect(after.head).toMatchObject({ name: 'Fikcyjny Beata', firstName: 'Beata', dobISO: '2014-06-17',
       weight: 42, height: 151 });
   });
+  // Pierwsze potwierdzenie kończy kontrolę nowej wizyty. Po F5 nadal
+  // zapisujemy w niej, nie w źródle i nie tworzymy trzeciej wizyty.
+  await expect.poll(async () => (await resumeState()).proof).toBe(false);
+  await openDocPro(page);
+  await page.locator('#weight').fill('43');
+  await page.locator('#weight').blur();
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  expect(await page.evaluate(async () => Boolean(await window.saveUserData()))).toBe(true);
+  const updated = await history(idB);
+  expect(updated).toHaveLength(visitsB.length + 1);
+  expect(updated.find(row => row.visitId === fresh.visit.visitId).payload.user.weight).toBe(43);
+  expect(updated.filter(row => row.visitId !== fresh.visit.visitId)).toEqual(visitsB);
+  expect(await history(idA)).toEqual(visitsA);
+});
+
+test('Klirens → DocPro po F5 odrzuca pierwszy zapis po równoległej zmianie profilu', async ({ page }) => {
+  const { frame, ids } = await createFictionalVault(page, { waitForAccountReadyBeforeReload: true },
+    { a: fictionalPatient(), b: patientB() });
+  await loadPatient(frame, ids.a, 'restore');
+  await settled(page);
+  await page.goto('/kalkulator-klirens.html');
+  await settled(page);
+  await page.evaluate(async patientId => {
+    const vault = window.VildaVault, { profile } = await vault.getPatient(patientId);
+    const data = structuredClone(profile.data);
+    data.user.firstName = 'FikcyjnaBeata';
+    await vault.savePatientProfile({ patientId, expectedRevisionId:profile.revisionId, data });
+  }, ids.b);
+  await loadFromDirectory(page, ids.b);
+  const history = () => page.evaluate(async ({ a, b }) => [
+    await window.VildaVault.getPatientVisits(a), await window.VildaVault.getPatientVisits(b),
+  ], ids);
+  const before = await history();
+  const proof = () => page.evaluate(async patientId => {
+    const sealed = window.VildaPersistence.readMainSession()?._vildaClcrSource;
+    const raw = sealed && await window.VildaVault.decryptPayloadForCurrentUser(sealed.iv, sealed.data);
+    return {sealed: !!raw, same: raw?.source?.profileRevisionId === (await window.VildaVault.getPatient(patientId)).profile.revisionId};
+  }, ids.b);
+  expect(await proof()).toEqual({sealed:true, same:true});
+  await page.evaluate(async patientId => {
+    const vault = window.VildaVault, { profile } = await vault.getPatient(patientId);
+    const data = structuredClone(profile.data);
+    data.user.firstName = 'FikcyjnaKorekta';
+    await vault.savePatientProfile({ patientId, expectedRevisionId:profile.revisionId, data });
+  }, ids.b);
+  await page.reload();
+  await settled(page);
+  expect(await proof()).toEqual({sealed:true, same:false});
+  await openDocPro(page);
+  await expect(page.locator('#firstName')).toHaveValue('FikcyjnaBeata');
+  expect(await proof()).toEqual({sealed:true, same:false});
+  await page.locator('#weight').fill('42');
+  await page.locator('#height').fill('151');
+  await page.locator('#height').blur();
+  await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
+  expect(await proof()).toEqual({ sealed:true, same:false });
+  expect(await page.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt()))
+    .toMatchObject({ saved:false, reason:'visit-revision-changed' });
+  expect(await history()).toEqual(before);
+  await expect(page.locator('#weight')).toHaveValue('42');
+  await expect(page.locator('#height')).toHaveValue('151');
+  expect(await page.evaluate(async id => (await window.VildaVault.getPatient(id)).profile.data.user.firstName, ids.b))
+    .toBe('FikcyjnaKorekta');
 });
 
 test('Klirens: „Odtwórz” po wczytaniu przywraca ostatni pomiar klirensu tego samego pacjenta', async ({ page }) => {
