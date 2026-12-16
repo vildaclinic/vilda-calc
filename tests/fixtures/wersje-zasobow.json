@@ -1172,8 +1172,8 @@
   "sha256": "523ea97fcebf50c222ddbef18f69f40c3c1ebba2b262840c60dafa30a5970169"
  },
  "vilda_auth_ui.js": {
-  "v": 617,
-  "sha256": "7e573d8dd70b6dce8d39716793d5a9166e4811ca8686f749e230b41fef624868"
+  "v": 618,
+  "sha256": "642ba4e26d2fb401a7183752d93fdf1a8ac0a5128509ec7cb4bb11fe4b7e781b"
  },
  "vilda_b64_checklist.js": {
   "v": 2,
@@ -1296,8 +1296,8 @@
   "sha256": "31d32dfcd03f091fe429c21d15c3720bd811b324714682568deb905fdc67184f"
  },
  "vilda_chrome.js": {
-  "v": 429,
-  "sha256": "b5b747252dcefaf6fa50c61f0d5392179f59c3b4941b256e98c8ccedaf9bc754"
+  "v": 430,
+  "sha256": "245fa67560927b4fe1e59222202581ab94b0d85b2a6e01cd566e768234fcbc73"
  },
  "vilda_clear_recovery.js": {
   "v": 1,
@@ -1324,8 +1324,8 @@
   "sha256": "cb8adee584adaf51961cf862dfa7790a6c8d058eba71ff0683c2b3fd1556346d"
  },
  "vilda_data_import_export.js": {
-  "v": 155,
-  "sha256": "2b67bce7c1db890acc4f9b93aa2a098861829f9db6140a16cd271ffb521d0a21"
+  "v": 156,
+  "sha256": "332a813a88b86ee23e54c06b49f0ec2014fb22ba00215dc5b0c598260b23614c"
  },
  "vilda_data_safety_explainer.js": {
   "v": 5,
@@ -1612,8 +1612,8 @@
   "sha256": "b0e200f45ae28d4bf016b2e8a1d3de3a58b3d0f6da5b6beea6c88297c0b6af33"
  },
  "vilda_home_encounter.js": {
-  "v": 32,
-  "sha256": "001cada362010de0e2f056428331e9602e470163f45da5133a21931f047e5785"
+  "v": 33,
+  "sha256": "b82804971f8d773212776c4e4a621f861f418a74c999573a9581116cc6994884"
  },
  "vilda_home_gabinet.css": {
   "v": 25,
@@ -2232,8 +2232,8 @@
   "sha256": "59dfe0d72f1c56950e8bfa44036bd1d02bf6a6aea16ce6e77a2644921e1e45cf"
  },
  "vilda_session_bridge.js": {
-  "v": 328,
-  "sha256": "b6adf584389948baddffb2d03c7a19b3e19bb35fb46499f46b665bf42531fd14"
+  "v": 329,
+  "sha256": "864b6ced58230a295f7c18d3cb42fe66b4675aacfa1a19530ef7ca273891d512"
  },
  "vilda_sga_birth_results.css": {
   "v": 1,
@@ -2352,8 +2352,8 @@
   "sha256": "5de26edb5edc684a2512f618815987e6a3969f57029b40afb45d226b81893b96"
  },
  "vilda_visit_context.js": {
-  "v": 5,
-  "sha256": "cb6f7e3bd0413e5c99264540a24f18991bbb5f53dc6efa040910ce3793246e89"
+  "v": 6,
+  "sha256": "0d4f7b2ca1858cac1b3238a6021f49a353059f1d541e8327a46d2081405c8355"
  },
  "vilda_visit_history_ui.css": {
   "v": 1,

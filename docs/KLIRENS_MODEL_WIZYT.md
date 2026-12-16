@@ -10,6 +10,32 @@ Kalkulator liczy pojedynczy wynik dla wybranej formuły. Model wizyt dokłada do
 
 Kluczowa zasada: **zapisuje się tylko formuła aktywnie wybrana** przez lekarza. Panele porównawcze (np. eGFR pokazywany obok CKiD U25) są otagowane i widoczne, ale nie trafiają do karty.
 
+## Wybór kolejnej osoby w samodzielnym Klirensie
+
+Po wybraniu innej osoby z bazy Klirens pokazuje poprzedni wynik do wglądu.
+Formularz nowego pomiaru dostaje odrębny identyfikator wizyty. Dane osobowe
+pochodzą z bieżącego profilu, według tych samych zasad co w Gabinecie.
+Wybór nie zapisuje jeszcze wizyty. Zapis wyniku do Badań pozostaje osobną czynnością.
+
+Przy przejściu z A do B aplikacja sprawdza właściciela, otwartą sesję oraz
+zgodność zapisanej i ponownie odczytanej kopii roboczej B. Dopiero wtedy
+może zakończyć wcześniejszy powrót do edycji A. Anulowanie, inny wybór
+w międzyczasie i błąd odczytu pozostawiają zabezpieczenie poprzedniej wizyty.
+Zwykłe F5, otwarcie starszej wersji i ponowne wczytanie tej samej osoby
+nie uruchamiają tej procedury.
+
+Do pierwszego zapisu kopia robocza zawiera zaszyfrowaną informację
+o wybranej wersji źródłowej, profilu i identyfikatorze nowej wizyty.
+Po F5 DocPro przekazuje te dane do dotychczasowej kontroli pierwszego
+zapisu w sejfie. Zmiana profilu, nierozstrzygnięte równoległe korekty
+lub niedostępna wizyta wymagają sprawdzenia kartoteki w Gabinecie.
+Potwierdzony zapis kończy tę kontrolę dla bieżącego szkicu. Informacja
+techniczna nie trafia do historii medycznej.
+
+Test `tests/e2e/klirens-podglad-pacjent.spec.mjs` sprawdza wcześniejsze
+wizyty A i B, ponowny zapis po odświeżeniu oraz odmowę po zmianie profilu B.
+Wzory, jednostki i interpretacja wyniku klirensu pozostają bez zmian.
+
 ## Architektura zapisu
 
 Zapis wizyty to standardowa **notatka pacjenta** (`patientNote`) z kategorią `wynik-klirens`. Klirens jest jedynym modułem korzystającym z datowanych notatek jako „arkusza przepływu" (parametr × wizyta); pozostałe kalkulatory zapisują tablice punktów w payloadzie snapshotu (np. `ghTherapyPoints`).
