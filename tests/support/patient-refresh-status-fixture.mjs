@@ -44,7 +44,8 @@ export async function installPatientRefreshProbe(page) {
           || Number(style.opacity) === 0) visible = false;
       }
       const style = css(node);
-      return { text: node.textContent.trim().replace(/\s+/g, ' '),
+      return { text: node.innerText.trim().replace(/\s+/g, ' '),
+        header: node.id === 'vildaHeaderSaveStatus', ariaLabel: node.getAttribute('aria-label'),
         state: node.getAttribute('data-save-state'), visible, hidden: node.hidden,
         busy: node.getAttribute('aria-busy'), ariaDisabled: node.getAttribute('aria-disabled'),
         nativeDisabled: node.disabled === true, loadPending: node.getAttribute('data-menu-load-pending'),
