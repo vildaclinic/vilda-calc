@@ -48,6 +48,11 @@ async function showClinical(dialog) {
 const field = (dialog, id) => dialog.locator(`[data-growth-field="${id}"]`);
 const apply = dialog => dialog.getByRole('button', { name: 'Zastosuj dane', exact: true });
 async function snapshot(frame) {
+  // Loading is only the first source of writes. Importing GH emits input on
+  // #advName, and changing the reference chart also queues a status check
+  // that persists the form. Compare after both queues drain, including after
+  // a preview, so a delayed write from the editor cannot escape this check.
+  await waitForOwnerTimers(frame);
   return frame.evaluate(() => {
     const payload = VildaDataImportExport.captureCurrentUserDataReadOnly(); delete payload.timestampISO;
     const session = VildaPersistence.readMainSession(); if (session) delete session.timestampISO;
@@ -933,7 +938,6 @@ test('home growth: the saved patient trajectory plots its own points without cur
     const intake = window.VildaPersistence.readMainSession()?.intake;
     return { weights: intake?.history?.map(point => point.weight), energy: intake?.estKcalPerDay };
   })).toEqual({ weights: [39, 46], energy: 2332 });
-  await waitForOwnerTimers(frame);
   const before = await snapshot(frame);
   const savedWeights = await charts.locator('.vtap[data-vhome-trajectory]').evaluate(panel =>
     JSON.parse(panel.dataset.vhomeTrajectory).points.map(point => point.weight));
@@ -1161,7 +1165,6 @@ async function checkExplicitCopy(frame, before) {
 // real session write even though anonymisation is a device-only setting.
 // Separate that write from the test's own flush and check both generations.
 async function checkReportPreference(frame, before) {
-  await waitForOwnerTimers(frame);
   const automatic = await snapshot(frame);
   expectNewCopy(before, automatic);
   return checkExplicitCopy(frame, automatic);
