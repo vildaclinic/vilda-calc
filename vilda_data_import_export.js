@@ -728,12 +728,12 @@ async function bindFirstClcrSave(sealed,visit,scope,authority,options){
   const isCurrent=()=>saveReceiptScopeCurrent(scope)&&mainSessionWriteAuthorityCurrent(authority)&&
     sameIdentifiedVisit(visit,r.VildaVisitContext.capture(null,{patientId,readOnly:true}));
   const proof=await scope.vault.decryptPayloadForCurrentUser(sealed.iv,sealed.data);
-  if(proof?.purpose!=="clcr-first-visit-v1"||!proof.source?.contentDigest||!proof.source.profileRevisionId||
+  if(proof?.purpose!=="clcr-first-visit-v1"||!proof.source?.snapshotId||!proof.source.contentDigest||!proof.source.profileRevisionId||
      patientId!==options.patientId||visit?.patientId!==patientId||!sameIdentifiedVisit(visit,proof.visit)||
      ["origin","createdAtISO","clinicalDateISO"].some(key=>proof.visit[key]!==visit[key])||!isCurrent())
     throw new Error("Nie można potwierdzić wersji wizyty. Sprawdź kartę pacjenta w Gabinecie.");
   options.zrodloWizyty=proof.source;
-  options.firstVisit={patientId,visitId,isCurrent};
+  options.firstVisit={patientId,visitId,isCurrent,clcrSnapshotId:proof.source.snapshotId};
 }
 function finalizeAcceptedPatientLoadCarry(load){
   try{
@@ -911,7 +911,7 @@ function captureOwnRejectedSaveCarry(error,rejection,scope,authority){
     return {witness:witness,scope:scope,authority:authority,adapter:adapter,document:r.document,parent:r.parent||null};
   }catch(_){return null}
 }
-function continueOwnRejectedSaveCarry(proof){
+function continueOwnRejectedSaveCarry(proof,clcrCarrier){
   try{
     if(!proof)return;
     const scope=Object.assign({},proof.scope,{patientId:null}),witness=proof.witness;
@@ -934,6 +934,9 @@ function continueOwnRejectedSaveCarry(proof){
         const detached=r.VildaVisitContext.beginNew({patientId:null,clinicalDateISO:active.clinicalDateISO});
         Bzu_odm.detachedVisitId=detached.visitId;
         nativeSaveCarryWitness.workingVisit=detached;
+        // A13: zapamiętaj tylko odpięcie dokładnie tej wizyty, której
+        // potwierdzenie sprawdzono przed odrzuconym zapisem do X.
+        if(clcrCarrier===witness.payloadJSON&&sameIdentifiedVisit(prior,active))Bzu_odm.clcrWitness=nativeSaveCarryWitness;
       }
     }
   }catch(_){}
@@ -1097,6 +1100,46 @@ function getOwnSaveAutomaticPalComparison(current){
 let visitGhRecord=null;
 function sameIdentifiedVisit(left,right){
   return !!left?.visitId&&!!left.patientId&&left.visitId===right?.visitId&&left.patientId===right.patientId;
+}
+// A13 can add history from Y that was never present on X. The in-memory
+// list of accepted rows is lost on reload. Publish the confirmed rows in
+// the editors before persisting their comparison base and autosaving.
+function mergeHistoryState(){
+  const inputs=id=>Array.from(f(id)?.querySelectorAll?.("input,select,textarea")||[],
+    field=>[field.value,field.checked]);
+  return JSON.stringify([r.basicGrowthData?.measurements,r.advancedGrowthData?.measurements,
+    inputs("basicGrowthMeasurements"),inputs("advMeasurements")]);
+}
+function restoreAcceptedMergeHistory(retry,result,scope,authority){
+  const receipt=committedSaveWitness;
+  const current=()=>receipt&&receipt===committedSaveWitness&&receipt.scope===scope&&
+    receipt.patientId===result.patientId&&receipt.snapshotId===result.snapshotId&&
+    saveReceiptScopeCurrent(scope,result)&&mainSessionWriteAuthorityCurrent(authority);
+  if(!current()||mergeHistoryState()!==retry.history)return false;
+  const saved=JSON.parse(receipt.payloadJSON);
+  if(saved.visit?.patientId!==result.patientId||saved.visit.visitId!==retry.visitId)return false;
+  const target=new Set(result.przyjeteZBazy.map(item=>item.gdzie));
+  const owner=beginGrowthHistoryRestore(saved);
+  let restored;
+  try{
+    for(const section of target){
+      if(!current()||!["advanced","growthBasic"].includes(section))return false;
+      const rows=saved[section]?.data?.measurements;
+      if(!Array.isArray(rows))return false;
+      const basic=section==="growthBasic",name=basic?"basicGrowthData":"advancedGrowthData";
+      const data={...r[name],measurements:de(rows)};
+      r[name]=data;
+      const table=f(basic?"basicGrowthMeasurements":"advMeasurements");
+      if(table){
+        if(basic)r.vildaRehydrateBasicGrowthFromState({data,skipRecalc:true});
+        else Ne({advancedGrowthData:data,skipRecalc:true,skipPairing:true});
+        const manual=table.querySelectorAll('.measure-row:not([data-gh-sync="true"])');
+        if(!rows.length||manual.length!==rows.filter(row=>!row.ghSync).length)return false;
+      }
+      if(!current()||JSON.stringify(r[name]?.measurements)!==JSON.stringify(rows))return false;
+    }
+  }finally{restored=commitGrowthHistoryRestore(owner)}
+  return restored&&current();
 }
 function ownsGhVisit(record,visit){
   return !!record&&sameIdentifiedVisit(record.visit,visit)&&record.vault===r.VildaVault&&
@@ -1714,6 +1757,7 @@ if(nativeSave&&(!mainSessionWriteAuthorityCurrent(saveWriterAuthority)||!prepare
   O(o,"Nie można potwierdzić wszystkich danych tej wizyty. Wczytaj pacjenta ponownie przed zapisem.",t,{ton:"uwaga"});return null;
 }
 const savePayloadKey=BsavePayloadKey(a);
+const submittedMergeHistory=nativeSave&&Bzu_odm?.clcrMerge?mergeHistoryState():null;
 const collectedReadiness=getSaveReadiness(EXPLICIT_SAVE_READINESS);
 if(!collectedReadiness.ready||saveReceiptScope&&!saveReceiptScopeCurrent(saveReceiptScope)){O(o,saveReadinessMessage(collectedReadiness.reason||"owner-unavailable"),t,{ton:"uwaga"});return null}
 if(t.__vildaSaveFeedbackScope&&savePayloadKey!==null&&BsaveInFlight&&BsaveInFlight.payloadKey===savePayloadKey&&(!BsaveInFlight.scope||saveReceiptScopeCurrent(BsaveInFlight.scope))&&BsaveFeedbackCurrent(BsaveInFlight.options))return BsaveInFlight.promise;
@@ -1732,7 +1776,7 @@ if(homeEncounter&&(typeof sameVisit!=="function"||typeof r.VildaVault.visitConte
   return null;
 }
 const operationSequence=++saveOperationSequence;
-let submittedSaveFailure=null,firstClcrSave=false;
+let submittedSaveFailure=null,firstClcrSave=false,clcrRetry=false;
 let saveReceipt={saved:false,reason:saveReceiptScope?"not-confirmed":"scope-unavailable"};
 const saveOperation=Promise.resolve().then(async function(){
 // A queued save still belongs to its captured owner, panel and patient.
@@ -1761,7 +1805,24 @@ if(nativeSave&&a.visit?.visitId&&r.VildaVisitContext&&
 if(!Be3)Be4.requirePatientChoice=true;
 if(nativeSave&&!homeEncounter&&nativeSaveCarryFence.payloadJSON){
   const prior=JSON.parse(nativeSaveCarryFence.payloadJSON);
-  if(prior?._vildaClcrSource&&!committedClcrVisit(a.visit)){
+  // Po scaleniu X z Y kopia sprzed autozapisu może jeszcze zawierać dowód
+  // dla X. Nie wolno go użyć do Y. Ponowienie wymaga potwierdzonego
+  // odpięcia z A13, tej samej kopii oraz zgodności tożsamości w sejfie.
+  if(Bzu_k?.clcrMerge){
+    const visitId=Bzu_k.detachedVisitId;
+    const history=submittedMergeHistory;
+    const isCurrent=()=>Bzu_odm===Bzu_k&&Bzu_k.lld===r.lastLoadedData&&
+      mergeHistoryState()===history&&
+      mainSessionWriteAuthorityCurrent(saveWriterAuthority)&&
+      nativeMainCarryFenceCurrent(nativeSaveCarryFence,saveReceiptScope,nativeSaveCarryFence.adapter)&&
+      r.VildaVisitContext.capture(null,{patientId:null,readOnly:true})?.visitId===visitId;
+    if(!visitId||a.visit?.visitId!==visitId||saveReceiptScope.patientId||a.visit.patientId||
+       !Bzu_k.clcrWitness||!Bzu_k.tenSam||!Bzu_k.y||Be3!==Bzu_k.y||Be4.dolaczPoScaleniu!==Bzu_k.x||
+       (prior?._vildaClcrSource&&(Bzu_k.clcrWitness!==nativeSaveCarryFence.witness||prior.visit?.patientId!==Bzu_k.x))||
+       !isCurrent())throw new Error("Sprawdź otwartą wizytę w Gabinecie.");
+    Be4.firstVisit={patientId:Be3,visitId,isCurrent,clcrMerge:Bzu_k.blad};
+    clcrRetry={visitId,history};
+  }else if(prior?._vildaClcrSource&&!committedClcrVisit(a.visit)){
     if(!sameIdentifiedVisit(a.visit,prior.visit))throw new Error("Sprawdź otwartą wizytę w Gabinecie.");
     await bindFirstClcrSave(prior._vildaClcrSource,a.visit,saveReceiptScope,saveWriterAuthority,Be4);
     firstClcrSave=true;
@@ -1798,8 +1859,26 @@ if(s&&s.patientId&&saveReceiptScopeCurrent(saveReceiptScope,s)){
     }
   }
   if(nativeSave&&saveReceipt.referenceVerified)continueNativeWriterAfterOwnSave(saveReceiptScope,s,saveWriterAuthority,nativeSaveCarryFence);
+  if(clcrRetry&&s.przyjeteZBazy?.length){
+    let restored=false;
+    try{restored=saveReceipt.referenceVerified&&restoreAcceptedMergeHistory(clcrRetry,s,saveReceiptScope,saveWriterAuthority)}
+    catch(error){l("vilda_data_import_export:accepted-merge-history",error)}
+    if(!restored){
+      // Announce the committed ID but never let the partial form publish a
+      // draft or replace the comparison base until a fresh load or Clear.
+      saveReceipt.referenceVerified=false;
+      if(!saveReceiptScopeCurrent(saveReceiptScope,s)||!mainSessionWriteAuthorityCurrent(saveWriterAuthority)||
+         latestCommittedSaveSequence!==operationSequence)return;
+      committedSaveWitness=null;
+      mainSessionOwnerConflict=true;
+    }
+  }
 }
 Bzu_odm=null;
+// Accepted rows are now editable. The legacy fallback for absent rows must
+// not silently resurrect one when the user explicitly deletes it later.
+if(clcrRetry){Bb4=null;Bb5=[]}
+else{
 // Kontrola koncowa. Wiersze, ktore lekarz przyjal z bazy, trafily do rekordu, ale nie
 // do formularza — formularz pokazuje stan sprzed przyjecia. Zapamietujemy je, zeby
 // kolejny „Zapisz" w tej samej wizycie ani nie pytal o to samo drugi raz, ani nie
@@ -1807,6 +1886,8 @@ Bzu_odm=null;
 // z pacjentem, wiec wczytanie innego rekordu unieważnia ja sama z siebie.
 try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==Bb4&&(Bb4=s.patientId,Bb5=[]);s.przyjeteZBazy.forEach(function(Bb7){const Bb8=Bb7&&Bb7.gdzie?Bb7.gdzie+"|"+String(Bb7.pomiar&&Bb7.pomiar.ageMonths):"";Bb8&&!Bb5.some(function(Bb9){return Bb9.gdzie+"|"+String(Bb9.pomiar&&Bb9.pomiar.ageMonths)===Bb8})&&Bb5.push(Bb7)})}}catch(Bb3){l("vilda_data_import_export:saveUserData:pamiec-przyjetych",Bb3)}
 
+}
+if(!clcrRetry||saveReceipt.referenceVerified){
 // P-ODSWIEZENIE (zgloszenie wlasciciela 2026-09-15), czesc 1: po WLASNYM zapisie linia bazowa
 // (`lastLoadedData`) zostawala rekordem Z CHWILI WCZYTANIA. Nastepny „Zapisz" porownywal ja
 // z glowa rekordu i pomiar, ktory lekarz sam dopisal w poprzednim zapisie, uchodzil za
@@ -1825,6 +1906,7 @@ try{if(s&&Array.isArray(s.przyjeteZBazy)&&s.przyjeteZBazy.length){s.patientId!==
 // Rejestr: docs/clinical/ALGORITHMS.md, P-ZAPIS-PRZED-ODTWORZENIEM.
 try{if(s&&s.patientId){Ke=!0;cancelPendingMainSessionRestore();cancelMainSessionRestoreFinalizer();r.lastLoadedData=JSON.parse(JSON.stringify(a));/* P-FORMULARZ-BEZ-KARTY: zapisany plik jest juz karta, nie niezaleznym plikiem (wyjatek kwalifikatora „bez karty” i przycisk odtworzenia pliku wygasaja). */homeFileRestorePresentation(false);settleInitialMainSessionRestore(true,"superseded-save");BpotwierdzStanPoZapisie();r.__vildaOstatniWlasnyZapis={patientId:s.patientId,snapshotId:s.snapshotId||null,kiedy:Date.now()};try{typeof r.vildaPersistFlushNow=="function"&&r.vildaPersistFlushNow({force:!0})}catch(Bo1){l("vilda_data_import_export:saveUserData:baza-flush",Bo1)}}}catch(Bo0){l("vilda_data_import_export:saveUserData:baza-po-zapisie",Bo0)}
 
+}
 // P-TOZSAMOSC-PYTAJ (2026-09-14): ostrzezenie o imienniku nalezy sie TYLKO wtedy, gdy
 // o zalozeniu nowego pacjenta zdecydowal automat. Gdy lekarz sam wybral w oknie „Ktory to
 // pacjent?", przypominanie mu o tym jest strofowaniem, nie informacja — wiec meldujemy zapis
@@ -1837,7 +1919,7 @@ const d=s&&s.header&&s.header.name?s.header.name:a.name,Bz5=s&&s.collision&&s.co
   if(saveReceipt.referenceVerified){adoptAcceptedPatientLoadAfterOwnSave(saveReceiptScope,s);adoptNativeSaveCarryAfterOwnSave(saveReceiptScope,s);rememberOwnSaveBlankAge(saveBlankAgeStart,saveReceiptScope,s,JSON.parse(committedSaveWitness.payloadJSON));}
   // Publish the new generation immediately, even when the last keystroke's
   // autosave has already run. Hidden menu and Lab sources must never write.
-  if(nativeSave&&(homeEncounter?.draftForSession||firstClcrSave)&&saveReceipt.referenceVerified&&
+  if(nativeSave&&(homeEncounter?.draftForSession||firstClcrSave||clcrRetry)&&saveReceipt.referenceVerified&&
      saveReceiptScopeCurrent(saveReceiptScope,s)&&mainSessionWriteAuthorityCurrent(saveWriterAuthority)){
     try{oe({force:true},saveWriterAuthority)}
     catch(_){markUnconfirmedMainSessionWrite(saveWriterAuthority)}
@@ -1853,7 +1935,8 @@ try{
     Bzu_ss.removeItem("vildaCurrentPatientId");patientSelectionRemoved=true;
   }
 }catch(Bzu_e){l("vilda_data_import_export:saveUserData:odmowa-klucze",Bzu_e)}
-continueOwnRejectedSaveCarry(rejectedCarry);
+if(firstClcrSave&&Bzu_odm.y)Bzu_odm.clcrMerge=true;
+continueOwnRejectedSaveCarry(rejectedCarry,firstClcrSave?nativeSaveCarryFence.payloadJSON:null);
 if(patientSelectionRemoved)notifyPatientLoadPresentation();
 try{const Bzu_si=r&&r.VildaSaveStatusIndicator;saveFailureCurrent&&Bzu_si&&typeof Bzu_si.notifySaveFailed=="function"&&Bzu_si.notifySaveFailed(s.mergedIntoPatientId?"pacjent scalony z inn\u0105 kart\u0105":"pacjent usuni\u0119ty")}catch(Bzu_e){l("vilda_data_import_export:saveUserData:status-odmowa",Bzu_e)}const Bzu_n=s.mergedIntoName||"bez nazwy";O(o,s.mergedIntoPatientId?s.mergedIntoSameIdentity===!0?"Nie zapisano \u2014 tego pacjenta scalono z kart\u0105 \u201E"+Bzu_n+"\u201D. Dane w formularzu zosta\u0142y. Kliknij \u201EZapisz dane\u201D jeszcze raz, aby dopisa\u0107 je do tamtej karty.":"Nie zapisano \u2014 tego pacjenta scalono z kart\u0105 \u201E"+Bzu_n+"\u201D, kt\u00F3ra ma inne nazwisko albo dat\u0119 urodzenia. Dane w formularzu zosta\u0142y. Otw\u00F3rz tamt\u0105 kart\u0119 z listy pacjent\u00F3w i wpisz w niej nowe dane.":"Nie zapisano \u2014 tego pacjenta usuni\u0119to albo scalono z inn\u0105 kart\u0105. Dane w formularzu zosta\u0142y. Kliknij \u201EZapisz dane\u201D jeszcze raz \u2014 aplikacja dobierze kart\u0119 tak jak przy ka\u017Cdym zapisie.",t,Object.assign({ton:"blad"},saveFailureCurrent?{patientId:null}:{}));return}if(s&&s.vildaSaveBusy===!0){try{BsaveNotifyFailed(t,"pacjent zapisywany w innej karcie")}catch(Bs7){l("vilda_data_import_export:saveUserData:status-busy",Bs7)}O(o,"Nie zapisano \u2014 ten pacjent jest nadal zapisywany w innej karcie. Doko\u0144cz tam zapis i kliknij \u201EZapisz dane\u201D ponownie.",t,{ton:"blad"});return}
 // P-PASEK-STATUSU: chip „Pacjent" mial stan ERROR (czerwony gradient, tekst, pole na

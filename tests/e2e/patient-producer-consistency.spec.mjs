@@ -516,12 +516,11 @@ for (const profile of [
     expect(seeded.user).toMatchObject({ age: 13, ageMonths: 0, height: 158, weight: 46 });
     // Native New measurement archives the previous committed visit once.
     // Its known fixture values supplement, rather than replace, either archive.
-    const previousVisit = { ageMonths: 156, ageYears: 13, height: 158, weight: 46 };
+    const previousVisit = { ageMonths: 156, ageYears: 13, height: 158, weight: 46, dateISO: '2026-06-17' };
     const expectedBasic = profile.choice === 'new'
       ? [...seeded.growthBasic.data.measurements, previousVisit] : seeded.growthBasic.data.measurements;
     const expectedAdvanced = profile.choice === 'new'
-      ? [...seeded.advanced.data.measurements, { ...previousVisit, boneAgeYears: null,
-        arrowEnabled: false, arrowComment: '', ghSync: false, ghId: null, domIndex: 4 }]
+      ? [...seeded.advanced.data.measurements, previousVisit]
       : seeded.advanced.data.measurements;
     const originalRecord = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.a);
     const otherPatient = await page.evaluate(id => window.VildaVault.getPatient(id), fixture.ids.b);
@@ -533,6 +532,15 @@ for (const profile of [
     expect(before.controls).toEqual([false, false]);
     expect(before.carried.plan.palFactor).toBe(profile.pal);
     expect(before.carried.intake.pal).toBe(String(profile.pal));
+    if (profile.choice === 'new') {
+      // Both archive rows describe this one dated measurement. The encrypted
+      // record must retain the exact ID across both tables. Date-bearing
+      // rows omit the unedited control defaults and the generated DOM index.
+      const { uid } = before.carried.growthBasic.data.measurements.at(-1);
+      expect(uid).toMatch(/^m-archive-.+$/);
+      expect(seeded.user.measuredAtISO).toBe('2026-06-17');
+      previousVisit.uid = uid;
+    }
     expect(before.carried.growthBasic.data.measurements).toEqual(expectedBasic);
     expect(before.carried.intake.history).toEqual(seeded.intake.history);
     expect(before.carried.advanced.data.measurements).toEqual(expectedAdvanced);
