@@ -128,6 +128,13 @@ w tym ostrzeżenia synchronizacji. Przy ograniczonej szerokości pierwszeństwo
 ma nazwisko. Pełne dane są dostępne w szczegółach i w etykiecie dostępności.
 Układ na komputerze i reguły zapisu wizyty pozostają bez zmian.
 
+Właściciel zaakceptował 2026-12-16 ukrycie samotnej dyskietki, gdy chip
+jest ukryty i zapis jest niedostępny. Na pustym ekranie Gabinetu menu,
+lupa i dzwonek zachowują swoje miejsca. Przy karcie tylko do odczytu
+dyskietka pozostaje w chipie jako nieaktywna. Po uzupełnieniu formularza
+Szybkiej ścieżki można nią zapisać nowego pacjenta jeszcze przed
+utworzeniem karty.
+
 ## Zapis tej samej wizyty na innych podstronach (P-STALE-MENU, 2026-12-14)
 
 Właściciel zaakceptował uproszczoną makietę na komputer i telefon. Na górze
