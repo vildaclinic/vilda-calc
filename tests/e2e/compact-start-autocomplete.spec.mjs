@@ -50,15 +50,41 @@ for (const width of [390, 1024]) {
       // decision. Discarding this draft must not change either saved record.
       await openVisitAnalysis(page, 'new');
       await page.locator('#weight').fill('42');
-      const menu = await visibleChromeMenu(page);
-      await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+      const openDirectory = async () => {
+        const menu = await visibleChromeMenu(page);
+        await menu.getByRole('button', { name: 'Baza pacjentów', exact: true }).click();
+      };
       const directory = page.locator('.vilda-patient-database');
-      await directory.locator(`.pt-row[data-patient-id="${ids.b}"] .pt-row-open`).click();
-      const guard = page.getByRole('dialog', { name: /^Zapisać (wpisane dane|zmiany) przed wczytaniem/ });
+      const select = id => directory.locator(`.pt-row[data-patient-id="${id}"] .pt-row-open`).click({ timeout: 15_000 });
+      const guard = page.getByRole('dialog', { name: 'Zakończ wizytę, zanim otworzysz innego pacjenta', exact: true });
+      const assertDraft = async () => {
+        expect(await page.evaluate(() => sessionStorage.getItem('vildaCurrentPatientId'))).toBe(ids.a);
+        await expect(page.locator('#weight')).toHaveValue('42');
+        expect(await record()).toEqual(before);
+      };
+      await openDirectory();
+      await select(ids.b);
       await expect(guard).toBeVisible();
-      await guard.getByRole('button', { name: /^Odrzuć .* i wczytaj/ }).click();
+      await expect(guard.locator('.vug-card-name')).toHaveText(['Antoni Fikcyjny', 'Beata Fikcyjny']);
+      await expect(guard.locator('.vug-pill')).toHaveText('Niezapisane zmiany');
+      await assertDraft();
+      await guard.getByRole('button', { name: 'Anuluj', exact: true }).click();
+      await expect(guard).toBeHidden();
+      await assertDraft();
+
+      await expect(directory).toBeVisible();
+      await select(ids.b);
+      await expect(guard).toBeVisible();
+      await guard.getByRole('button', { name: 'Odrzuć zmiany i przejdź', exact: true }).click();
       await recordLoaded(ids.b);
       await expect(header).toContainText('Beata');
+      expect(await record()).toEqual(before);
+      await expect(directory).toBeHidden();
+      await openDirectory();
+      await select(ids.a);
+      await recordLoaded(ids.a);
+      await expect(header).toContainText('Antoni');
+      await expect(page.locator('#weight')).toHaveValue('46');
       expect(await record()).toEqual(before);
     });
   }

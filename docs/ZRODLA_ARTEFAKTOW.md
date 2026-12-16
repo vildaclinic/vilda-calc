@@ -5981,6 +5981,20 @@ pozostaje tylko do odczytu. Edycję przy przełączaniu stron sprawdzają testy
 starszego trybu. Test `powloka-szkic-bez-karty.spec.mjs` sprawdza zwykły tryb
 po odświeżeniu Startu i obie kartoteki kontrolne.
 
+### Podpowiedź w DocPro i starsza wizyta bez wersji (2026-12-17)
+
+Przy ponownym odtworzeniu pól w aktywnej ramce powłoki `vilda_persist_runtime.js`
+sprawdza w `Pp_currentLegacyComparison`, czy starszy zapis bez pola `version`
+jest dokładnie tą kopią, którą edytor ma już w pamięci. Sejf musi być otwarty,
+panel uprawniony do zapisu, a kartoteka i identyfikator wizyty wyznaczonej przez
+sejf (`legacy-inferred`) zgodne w formularzu i kopii roboczej. Wtedy `Oe`
+zachowuje dane do porównania. Bez nich kolejny autozapis tracił powiązanie
+z wizytą i blokował przejście na Start. Nie zmieniamy formatu danych ani
+zasad odmowy zapisu obcej kopii. Test `powloka-docpro-stara-wizyta.spec.mjs`
+wybiera osobę z podpowiedzi i sprawdza poprawny powrót oraz odmowę po
+podmianie szkicu. Źródłem jest plik publikowany, wersje ustala
+`npm run podbij-wersje`.
+
 ## Terminarz i Dokumenty (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
