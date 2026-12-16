@@ -763,7 +763,8 @@ async function otworzDziennik(page, p) {
 
 // Inny pacjent wczytany wcześniej w tej samej karcie („Wczytaj tego pacjenta” → „Odtwórz zapis”), zanim siatka zacznie
 // obserwować sejf. Monitor zapamiętuje jego płeć 350 ms po vilda:patient-loaded (U) — czekamy dłużej, żeby właściwy
-// pacjent przyszedł po tym zapamiętaniu.
+// pacjent przyszedł po tym zapamiętaniu. Potem czekamy na gotowość strażnika wczytania: wcześniejsze „Wczytaj tego
+// pacjenta” zostałoby odrzucone.
 async function wczytajPoprzedniego(page, poprzedni) {
   const id = await page.evaluate(async ({ pts, plec }) => (await window.VildaVault.savePatient({ name: 'Testowa Poprzednia',
     user: { lastName: 'Testowa', firstName: 'Poprzednia', sex: plec, age: 13, ageMonths: 6, height: 162.9, weight: 75.2, dobISO: '2013-04-11' },
@@ -774,6 +775,14 @@ async function wczytajPoprzedniego(page, poprzedni) {
   await page.waitForSelector('#vildaLoadChoiceModal', { state: 'detached', timeout: 10000 }).catch(() => {});
   await czekaj(page, 'wczytanie poprzedniego pacjenta (_vildaCurrentPatientId)', (pid) => window._vildaCurrentPatientId === pid, id);
   await page.waitForTimeout(1000);
+  // Strażnik niezapisanych zmian (vilda_unsaved_guard.js) odmawia następnego wczytania, dopóki VildaSaveStatusIndicator
+  // nie jest gotowy (decisionReady): pokazuje wtedy window.alert „Trwa przygotowanie lub zapis danych…”, który Playwright
+  // zamyka sam, i nie otwiera okna „Co chcesz zrobić?”. Najdłużej trwa przyjęcie daty urodzenia poprzedniego pacjenta
+  // (VildaDobAge.restorePending do vilda:dob-restored), na wolnej maszynie kilka sekund po vilda:state-restored.
+  await czekaj(page, 'gotowość strażnika wczytania po poprzednim pacjencie', () => !window.__vildaPersistRestoring
+    && !window.__vildaLustroWpis && !window.VildaDobAge?.restorePending?.()
+    && !window.VildaDataImportExport?.isMainSessionRestorePending?.()
+    && !window.VildaDataImportExport?.isSaveUserDataPending?.());
 }
 
 // Zrzut wszystkiego, co monitor pokazuje i zapisuje (lekki — po samym wpisaniu pól: tylko to, co monitor liczy na żywo).
