@@ -6191,3 +6191,13 @@ Pliki Gabinetu i historii wchodzą do pakietu wizyt strony głównej. Ochrona
 kopii podczas automatycznego porządkowania historii obejmuje też
 `vilda_retention.js`. Przypadki testowe zawierają `tests/unit/visit-correction-sync.test.mjs`,
 `tests/unit/retencja-nagrobki.test.mjs` oraz `tests/e2e/wizyta-korekty-offline*.spec.mjs`.
+
+## Data urodzenia z zapisu wizyty (2026-12-16)
+
+Po warstwie `visit-first-owner` narzędzie `tools/visit-dob-vault-delta.mjs`
+dodaje do sejfu logikę z `tools/visit-dob-vault.fragment.txt` i łączy ją
+z zapisem wizyty oraz kartoteki. Sprawdza SHA-256 przed zmianą i po niej.
+`node tools/visit-dob-vault-delta.mjs --write` odtwarza tę warstwę,
+a uruchomienie bez `--write` sprawdza wynik bez zapisu. Po przebudowie wykonaj
+`node tools/update-clinical-workspace-base.mjs --write` i
+`node tools/check_clinical_workspace_boundary.mjs`.

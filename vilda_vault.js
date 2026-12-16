@@ -1002,6 +1002,7 @@ let Bc0=null, originals=null;if(!i)try{
 const stage=n.rapidVisit||commitLegacy?null:VisitStage(w,Bcommit_scope,n.firstVisit);
 if(!n.rapidVisit&&!commitLegacy)await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,w));Bpz_pilnuj(Bpz_s);const h=i?null:await I().getPatientForUser(b,s),retentionCount=(h&&h.snapshotCount?h.snapshotCount:0)+1,O=n[patientRecordMergeBase]?.count || retentionCount,u={patientId:s,headerCipher:y,createdAtISO:h&&h.createdAtISO?h.createdAtISO:l,lastSavedAtISO:Bkz_pozniejsza(h&&h.lastSavedAtISO,l),snapshotCount:O};Bpz_pilnuj(Bpz_s);
 VisitPair(stage,u,openedHeader,null,originals);
+const dobNote=n.firstVisit ? await VisitFillMissingDob(u,originals,Bcommit_json,Bcommit_scope,n.firstVisit,w) : null;
 if(n.firstVisit&&!stage)VisitAssertExpected(Bcommit_scope,n.firstVisit);
 const rapidProfile=n.rapidVisit?.patientId?await RapidVisitProfile(n.rapidVisit,ProfileDedupIndex,s,t,b,I(),Bpz_s):null;
 Bpz_pilnuj(Bpz_s);if(commitLegacy){
@@ -1013,6 +1014,7 @@ Bpz_pilnuj(Bpz_s);if(commitLegacy){
 }else await I().putPatientForUser(b,PatientClinicalWriteValue(b,u));Bpz_pilnuj(Bpz_s);
 if(n.firstVisit&&!stage)VisitAssertExpected(Bcommit_scope,n.firstVisit);
 if(rapidProfile?.note)qr({id:rapidProfile.note.id,patientId:s,action:'save'});
+if(dobNote)qr({id:dobNote,patientId:s,action:'save'});
 Bpz_pilnuj(Bpz_s);try{const m=I();m&&!stage&&!commitLegacy&&!n.rapidVisit&&typeof m.removeTombstoneForUser=="function"&&await m.removeTombstoneForUser(b,PatientClinicalWriteValue(b,s))}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}const f={patientId:s,snapshotId:p,isNew:i,snapshotCount:O,header:Bng_r,savedAtISO:l,shortHash:cn(s),collision:c,// Ile wierszy brama przyjela z bazy. Wolajacy musi o tym wiedziec: rekord dostal cos,
 // czego nie ma w formularzu, wiec formularz trzeba dociagnac do rekordu.
 scalonoZBazy:Bc1&&Bc1.decyzja==="scal"?Bc1.liczba:0,przyjeteZBazy:Bc1&&Array.isArray(Bc1.wiersze)?Bc1.wiersze:[]};return PatientClinicalWriteValue(PatientClinicalOperationAccount,{f:f,O:retentionCount,Bcommit_json:Bcommit_json})},Bk0=Bpz_bez?await Bpz_sekcja():await Ap("pat:"+s,Bpz_sekcja,{onWait:n.onLockWait,timeoutMs:n.lockTimeoutMs});const f=Bk0.f,O=Bk0.O;Bpz_pilnuj(Bpz_s);Bcommit_remember(f,Bk0.Bcommit_json,Bcommit_scope);Bzu_zapamietaj(f.patientId,[f.snapshotId]);Vn(f);try{n._restore||oo(s,O,i)}catch(PatientClinicalCaught){PatientClinicalRethrow(PatientClinicalCaught);}return PatientClinicalWriteValue(PatientClinicalOperationAccount,f)}// P-KOLEJNOSC-WERSJI (2026-09-14). `savedAtISO` ma rozdzielczosc milisekundy, a swiezo
@@ -4283,7 +4285,7 @@ async function FirstVisitIdInTrash(patientId, visitId) {
   check();
   return tombs === null;
 }
-async function FirstVisitCheckOwner(patientId, visitId, source, originals, check) {
+async function FirstVisitCheckOwner(patientId, visitId, source, originals, check, visits) {
   const tombs = await FirstVisitTombs(patientId, visitId, check);
   check();
   if (!tombs) throw VisitChanged();
@@ -4299,6 +4301,8 @@ async function FirstVisitCheckOwner(patientId, visitId, source, originals, check
         {code:'VISIT_REVISION_CHANGED'});
     }
     proof.notes = notes;
+    proof.profile = profile;
+    proof.visits = visits;
   }
   FirstVisitSources.set(originals, proof);
 }
@@ -4319,7 +4323,7 @@ async function VisitFirstHead(patientId, visitId, source, originals, scope, expe
   });
   VisitAssertExpected(scope, expected);
   if (!record || record.snapshots.some(row => row.payload?.visit?.visitId === visitId)) throw VisitChanged();
-  await FirstVisitCheckOwner(patientId, visitId, source, originals, () => VisitAssertExpected(scope, expected));
+  await FirstVisitCheckOwner(patientId, visitId, source, originals, () => VisitAssertExpected(scope, expected), record.snapshots);
   const base = record.snapshots.find(row => row.snapshotId === source.snapshotId);
   if (!base) throw VisitChanged();
   VisitCorrectionRequireReviewed(base.payload);
@@ -4363,6 +4367,72 @@ function VisitPair(stage, patient, before, previous = null, snapshots = null) {
   }
   return patient;
 }
+// The form can be saved more than once, including a first save for a document.
+// Read the exact sealed visit. Never copy a date already present in an archived
+// visit back into a chart where the clinician may have deliberately removed it.
+async function VisitFillMissingDob(patient, originals, json, session, expected, snapshot, previousVisits) {
+  const first = FirstVisitSources.get(originals);
+  if (!ProfileEnabled() || first?.profile?.data.user.dobISO) return null;
+  const visit = JSON.parse(json), dobISO = ut(visit.user?.dobISO);
+  if (!dobISO) return null;
+  const {patientId} = patient, account = b, adapter = I();
+  function check() {
+    VisitAssertExpected(session, expected);
+    if (I() !== adapter || b !== account || visit.visit?.patientId !== patientId ||
+        visit.visit.visitId !== expected.visitId) throw VisitChanged();
+  }
+  check();
+  // FirstVisitFence already covers the exact profile rows read at admission.
+  // An in-place save must fence its own read in the same commit as the visit.
+  const before = first ? first.notes : await ProfileOwnHeaderRows(patientId, check);
+  check();
+  const plan = VisitCommitHeaders.get(patient);
+  if (plan && !first) plan.lists.push({store:'patientNotes', patientId, visitProfile:true, before});
+  // With no independent profile the newest clinical visit itself supplies the
+  // date. Only an older correction needs to materialize a separate profile.
+  if (!before.length) {
+    const others = (first?.visits || previousVisits).filter(row => row.snapshotId !== snapshot.snapshotId);
+    const newest = Bvisit_groups([...others, {...snapshot, payload:visit}], patientId)[0];
+    if (newest?.visitId === expected.visitId) return null;
+  }
+  let current = first?.profile;
+  if (!current && before.length) {
+    const notes = await ProfileRawNotes(patientId, check, new Map([[patientId, before]]));
+    current = ProfileModel().project(notes, {patientId});
+  } else if (!current) current = await ProfileRead(patientId);
+  check();
+  if (!current?.editable || !current.data?.user || !['ready', 'legacy'].includes(current.status)) throw VisitChanged();
+  if (current.data.user.dobISO) return null;
+  const note = await VisitDobNote(current, patientId, dobISO, check, account, adapter);
+  check();
+  if (plan) {
+    plan.rows.push({store:'patientNotes', key:note.id, before:null, after:note},
+      {store:'patientNoteTombstones', key:note.id, before:null});
+  } else {
+    // runNative owns the whole transaction, including these staged records.
+    if (adapter.__vildaProtectedAdapter !== true || PatientWorkspaceActive?.runtime.adapter !== adapter ||
+        await adapter.getPatientNoteForUser(account, note.id) ||
+        await adapter.getPatientNoteTombstoneForUser(account, note.id)) throw VisitChanged();
+    check();
+    await adapter.putPatientNoteForUser(account, note);
+    check();
+  }
+  return note.id;
+}
+
+// A legacy baseline can contain values the modern profile editor would trim
+// or convert. Do not silently change other fields while adding a date.
+function VisitDobData(current, dobISO) {
+  const target = {...current.data, user:{...current.data.user, dobISO}};
+  try {
+    const data = ProfileModel().normalizeData(target);
+    if (Bnp_kanon(data) === Bnp_kanon(target)) return data;
+  } catch (error) {
+    if (error?.code !== 'PATIENT_PROFILE_INVALID') throw error;
+  }
+  throw ProfileFailure('INVALID', 'Sprawdź dane w „Edytuj pacjenta” przed uzupełnieniem daty urodzenia w starszej kartotece.');
+}
+
 async function VisitCommitPair(patient, apply) {
   const plan = VisitCommitHeaders.get(patient);
   try {
@@ -4395,7 +4465,7 @@ async function $e(t, e, n, r) {
           !n.visit || n.visit.patientId !== t || n.visit.visitId !== expected.visitId) throw VisitChanged();
       if (await expected.contentDigest !== await CareMvpValueDigest(head.payload)) throw VisitChanged();
       VisitAssertExpected(scope, expected);
-      return Bzw_aktualizujWersje(t, e, n, { preserveSavedAt: true, encounterCommitScope: scope }, { expected, originals });
+      return Bzw_aktualizujWersje(t, e, n, { preserveSavedAt: true, encounterCommitScope: scope }, { expected, originals, visits:record.snapshots, addDob:!head.payload.user?.dobISO && !expected.resolveVisitConflict });
     }, r);
   }
   return Bzw_podBlokada(t, function () { return Bzw_aktualizujWersje(t, e, n, r); }, r);
@@ -8820,6 +8890,12 @@ function PatientImportCloudAdapter(adapter) {
     if (typeof operation !== 'function' || !(/^(put|update|remove|delete|commit|write)/.test(name) ||
       name === 'listSnapshotShadowKeysForUser' || name === 'getSnapshotShadowForUser')) continue;
     adapter[name] = function (user,...args) {
+      // In cloud-only mode the visit and profile live in memory but the
+      // first-save trash fence reads persistent meta. Choose the hybrid
+      // transaction before registering this call as an individual writer.
+      if (name === 'putPatientForUser' && VisitCommitHeaders.get(args[0])?.rows.some(row => row.store === 'meta')) {
+        return VisitCommitPair(args[0], plan => adapter.commitPatientImportForUser(user, plan));
+      }
       const importing = name === 'commitPatientImportForUser', active = imports.get(user);
       if (importing && (active || writers.has(user))) return Promise.reject(PatientImportChanged());
       if (active) {
@@ -8930,14 +9006,19 @@ async function RapidVisitProfile(request, index, patientId, payload, account, ad
   if (current.status !== 'ready' || !current.editable || current.revisionId !== request.profileRevisionId) throw RapidProfileChanged();
   const dobISO = payload.user?.dobISO;
   if (!dobISO || current.data.user.dobISO) return {before};
-  const data = ProfileModel().normalizeData({...current.data, user:{...current.data.user, dobISO}});
-  const profileContext = {schemaVersion:1, kind:'patient-profile', parents:[current.revisionId], data};
+  const note = await VisitDobNote(current, patientId, dobISO, check, account, adapter);
+  return {before, note};
+}
+async function VisitDobNote(current, patientId, dobISO, check, account, adapter) {
+  const data = VisitDobData(current, dobISO);
+  const profileContext = {schemaVersion:1, kind:'patient-profile', data,
+    ...(current.status === 'legacy' ? {parents:[], legacyRevisionId:current.revisionId} : {parents:[current.revisionId]})};
   const note = await Ad({id:'prf-' + v.crypto.randomUUID(), patientId, category:'observation',
     title:'Rewizja kartoteki pacjenta', body:'Uzupełnienie daty urodzenia przy zapisie wizyty.',
     linkedAgeMonths:null, clinicalDateISO:null, dueDateISO:null, profileContext},
     {token:VildaExistingNoteUpdateToken, beforeCommit:check, account, adapter, prepareOnly:true});
   check();
-  return {before, note};
+  return note;
 }
 function RapidProfileChanged() {
   return new Error('Dane kartoteki zmieniły się podczas zapisu. Wybierz pacjenta ponownie.');
@@ -13350,9 +13431,12 @@ const stage=VisitStage(snapshot,editSession,source?.expected);
 await I().putSnapshotForUser(b,PatientClinicalWriteValue(b,snapshot));/* P-POZNIEJSZA-POPRAWKA (D-7 wariant 2): chwila zmiany (updatedAtISO, lastSavedAtISO karty) pozniejsza niz poprawiana wersja takze przy zegarze spoznionym (Bpp_chwilaZmiany); savedAtISO bez preserveSavedAt = teraz, jak dotad. */ /* D-3 A (P-NAGLOWEK-NAJNOWSZEJ): naglowek z najnowszej wersji po zapisie, nie z poprawianej (starsza wersja, gwiazdka). */const p=await I().getPatientForUser(b,t),Bng_h=await Bzw_naglowek(o,a,{savedAtISO:d,rev:mt(a)+1,updatedAtISO:Bpp_z,payloadCipher:i},n,p),c=Bng_h.szyfr;if(!p)throw VisitChanged();
 if(!stage)VisitAssertExpected(editSession,source?.expected);
 const header=VisitPair(stage,{patientId:t,headerCipher:c,createdAtISO:p.createdAtISO||l,lastSavedAtISO:Bkz_pozniejsza(p.lastSavedAtISO,Bpp_z),snapshotCount:p.snapshotCount||o.length},p,a,o);
+const dobNote=source?.addDob ? await VisitFillMissingDob(header,o,encounterJSON,editSession,source.expected,snapshot,source.visits) : null;
 await I().putPatientForUser(b,PatientClinicalWriteValue(b,header));
 if(!stage)VisitAssertExpected(editSession,source?.expected);
-else CareTplAssertNetworkSession(editSession);const w={patientId:t,snapshotId:e,header:Bng_h.jawny,savedAtISO:d,shortHash:cn(t),isUpdate:!0};/* P-ODTWORZ-WIEK-4: usuniecie biezacego pomiaru z awansem starszej wizyty - jawny znacznik dla formularza (vilda_baseline_pacjenta.js wpisuje wtedy cala wizyte; znacznik czasu po awansie bywa pusty). */if(r&&r.encounterCommitScope){w.visitRevision=mt(a)+1;Bcommit_remember(w,encounterJSON,r.encounterCommitScope)}r&&r.promoted&&(w.promoted=!0);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Vn(w),w))}function tn(t){return t?typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?Math.round(t.ageMonths):typeof t.ageYears=="number"&&isFinite(t.ageYears)?Math.round(t.ageYears*12):null:null}function gr(t,e,n){var r=typeof t=="number"&&isFinite(t)?Math.round(t):null;return r+"|"+(typeof e=="number"&&isFinite(e)?e.toFixed(2):"_")+"|"+(typeof n=="number"&&isFinite(n)?n.toFixed(2):"_")}function Me(t){return gr(tn(t),t&&t.height,t&&t.weight)}function mr(t){if(!t)return null;var e=null;if(typeof t.age=="number"&&isFinite(t.age)){var n=typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?t.ageMonths:0;e=Math.round(t.age*12+n)}else typeof t.ageMonths=="number"&&isFinite(t.ageMonths)&&(e=Math.round(t.ageMonths));return e==null?null:gr(e,t.height,t.weight)}function Sr(t){var e=t&&t.advanced&&t.advanced.data;if(e&&Array.isArray(e.measurements)&&e.measurements.length)return e.measurements;var n=t&&t.growthBasic&&t.growthBasic.data;return n&&Array.isArray(n.measurements)&&n.measurements.length?n.measurements:e&&Array.isArray(e.measurements)?e.measurements:n&&Array.isArray(n.measurements)?n.measurements:null}function br(t){var e=[],n=t&&t.advanced&&t.advanced.data;n&&Array.isArray(n.measurements)&&e.push(n.measurements);var r=t&&t.growthBasic&&t.growthBasic.data;return r&&Array.isArray(r.measurements)&&e.push(r.measurements),e}
+else CareTplAssertNetworkSession(editSession);
+if(dobNote)qr({id:dobNote,patientId:t,action:'save'});
+const w={patientId:t,snapshotId:e,header:Bng_h.jawny,savedAtISO:d,shortHash:cn(t),isUpdate:!0};/* P-ODTWORZ-WIEK-4: usuniecie biezacego pomiaru z awansem starszej wizyty - jawny znacznik dla formularza (vilda_baseline_pacjenta.js wpisuje wtedy cala wizyte; znacznik czasu po awansie bywa pusty). */if(r&&r.encounterCommitScope){w.visitRevision=mt(a)+1;Bcommit_remember(w,encounterJSON,r.encounterCommitScope)}r&&r.promoted&&(w.promoted=!0);return PatientClinicalWriteValue(PatientClinicalOperationAccount,(Vn(w),w))}function tn(t){return t?typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?Math.round(t.ageMonths):typeof t.ageYears=="number"&&isFinite(t.ageYears)?Math.round(t.ageYears*12):null:null}function gr(t,e,n){var r=typeof t=="number"&&isFinite(t)?Math.round(t):null;return r+"|"+(typeof e=="number"&&isFinite(e)?e.toFixed(2):"_")+"|"+(typeof n=="number"&&isFinite(n)?n.toFixed(2):"_")}function Me(t){return gr(tn(t),t&&t.height,t&&t.weight)}function mr(t){if(!t)return null;var e=null;if(typeof t.age=="number"&&isFinite(t.age)){var n=typeof t.ageMonths=="number"&&isFinite(t.ageMonths)?t.ageMonths:0;e=Math.round(t.age*12+n)}else typeof t.ageMonths=="number"&&isFinite(t.ageMonths)&&(e=Math.round(t.ageMonths));return e==null?null:gr(e,t.height,t.weight)}function Sr(t){var e=t&&t.advanced&&t.advanced.data;if(e&&Array.isArray(e.measurements)&&e.measurements.length)return e.measurements;var n=t&&t.growthBasic&&t.growthBasic.data;return n&&Array.isArray(n.measurements)&&n.measurements.length?n.measurements:e&&Array.isArray(e.measurements)?e.measurements:n&&Array.isArray(n.measurements)?n.measurements:null}function br(t){var e=[],n=t&&t.advanced&&t.advanced.data;n&&Array.isArray(n.measurements)&&e.push(n.measurements);var r=t&&t.growthBasic&&t.growthBasic.data;return r&&Array.isArray(r.measurements)&&e.push(r.measurements),e}
 // The growth engine consumes one point per set of coordinates. The history
 // editor needs the individual observations represented by that point instead.
 // Never manufacture an ID during lookup or attach it to unrelated old rows.

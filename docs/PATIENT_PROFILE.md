@@ -15,6 +15,22 @@ okołoporodowe, wywiad o początku dojrzewania, menarche i leczeniu GnRHa oraz
 rozpoznanie zespołu Downa. Bieżące pomiary, wyniki SGA, Tanner, objętość jąder
 i historia wzrastania należą do zapisanej wizyty.
 
+## Brakująca data urodzenia na wizycie
+
+Jeśli w kartotece brakuje daty urodzenia, zapis wizyty w Gabinecie uzupełnia ją
+datą wpisaną w Analizie. Dotyczy to także daty dodanej po pierwszym zapisie
+tej samej wizyty. Kolejna nowa wizyta pobiera datę z kartoteki i wylicza wiek.
+Samo wpisanie daty i porzucenie niezapisanego formularza pozostawia kartotekę
+bez zmian. Już zapisaną datę poprawia się przez „Edytuj pacjenta”.
+
+Sejf zapisuje wizytę i nową zaszyfrowaną rewizję kartoteki w jednej transakcji.
+Jeśli zmieniła się kartoteka użyta do zapisu, transakcja zostaje przerwana.
+W starszej kartotece najnowsza klinicznie wizyta sama dostarcza datę. Przy
+uzupełnianiu wcześniejszej wizyty powstaje osobna rewizja oparta na aktualnych
+danych pacjenta. Jeśli ich zapis zmieniłby również inne pola, trzeba najpierw
+sprawdzić dane w „Edytuj pacjenta”. Poprawienie samego pomiaru na dawnej
+wizycie z datą nie przywraca daty świadomie usuniętej z kartoteki.
+
 ## Odczyt i edycja
 
 Przy włączonym Gabinecie `getPatient(id).profile` udostępnia stan `legacy`, `ready`,

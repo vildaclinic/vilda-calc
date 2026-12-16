@@ -57,19 +57,43 @@ async function save(d, changes, patientId = d.patientId) {
   return d.vault.savePatientProfile({ patientId, expectedRevisionId: before.revisionId, data });
 }
 
+async function firstVisit(d) {
+  const {vault, patientId} = d;
+  const source = await vault.getLatestSnapshot(patientId);
+  const initial = await profile(d);
+  const visit = {version:1, visitId:globalThis.crypto.randomUUID(), patientId,
+    createdAtISO:'2026-11-04T10:00:00.000Z', clinicalDateISO:'2026-11-04', origin:'explicit'};
+  const draft = {...clone(PATIENT), visit};
+  const options = {patientId, dedup:false, baselinePayload:source.payload,
+    firstVisit:{patientId,visitId:visit.visitId,isCurrent:()=>true},
+    zrodloWizyty:{snapshotId:source.snapshotId, rev:source.rev, updatedAtISO:source.updatedAtISO || source.savedAtISO,
+      contentDigest:await vault.visitContentDigest(source.payload), profileRevisionId:initial.revisionId}};
+  return {draft, options, initial, visit};
+}
+
+async function withoutBirthDate(paired = false) {
+  const d = await device({seed:false, paired});
+  const seed = clone(PATIENT);
+  delete seed.user.dobISO;
+  d.patientId = (await d.vault.savePatient(seed)).patientId;
+  await save(d, data => { data.guardian.name = 'Fikcyjna opiekunka z kartoteki'; });
+  return d;
+}
+
+async function reviseVisit({vault, patientId}, snapshotId, fields) {
+  const row = (await vault.getPatientVisits(patientId)).find(item => item.snapshotId === snapshotId);
+  const expectedVisit = {patientId, snapshotId, visitId:row.visitId, revision:row.rev,
+    contentDigest:await vault.visitContentDigest(row.payload), isCurrent:() => true};
+  const updated = clone(row.payload);
+  Object.assign(updated.user, fields);
+  return vault.updateSnapshotPayload(patientId, snapshotId, updated, {expectedVisit});
+}
+
 describe('immutable patient profiles through the real encrypted vault', () => {
   it.each(['unchanged','changed','conflict','race'])('validates the profile at first visit commit (%s)', async mode => {
     const a = await device({paired:true});
     const {vault, patientId} = a;
-    const source = await vault.getLatestSnapshot(patientId);
-    const initial = await profile(a);
-    const visit = {version:1, visitId:globalThis.crypto.randomUUID(), patientId,
-      createdAtISO:'2026-11-04T10:00:00.000Z', clinicalDateISO:'2026-11-04', origin:'explicit'};
-    const draft = {...clone(PATIENT), visit};
-    const options = {patientId, dedup:false, baselinePayload:source.payload,
-      firstVisit:{patientId,visitId:visit.visitId,isCurrent:()=>true},
-      zrodloWizyty:{snapshotId:source.snapshotId, rev:source.rev, updatedAtISO:source.updatedAtISO || source.savedAtISO,
-        contentDigest:await vault.visitContentDigest(source.payload), profileRevisionId:initial.revisionId}};
+    const {draft, options, visit} = await firstVisit(a);
     if (mode === 'unchanged') {
       await vault.savePatient(draft, options);
       expect((await vault.getPatientVisits(patientId)).some(row => row.visitId === visit.visitId)).toBe(true);
@@ -96,6 +120,110 @@ describe('immutable patient profiles through the real encrypted vault', () => {
     const before = await vault.getPatientVisits(patientId);
     await expect(vault.savePatient(draft, options)).rejects.toMatchObject({code:'VISIT_REVISION_CHANGED'});
     expect(await vault.getPatientVisits(patientId)).toEqual(before);
+  });
+
+  it.each(['first', 'later'])('fills only the missing profile birth date on the %s save of a visit', async moment => {
+    const d = await withoutBirthDate(), {vault, patientId} = d;
+    const {draft, options, initial} = await firstVisit(d);
+    expect(initial.status).toBe('ready');
+    expect(initial.data.user.dobISO).toBeNull();
+    const changes = [];
+    vault.onPatientNoteChanged(event => changes.push(event));
+    if (moment === 'first') {
+      await vault.savePatient(draft, options);
+    } else {
+      const empty = clone(draft);
+      delete empty.user.dobISO;
+      const {snapshotId} = await vault.savePatient(empty, options);
+      expect(await profile(d)).toEqual(initial);
+      await reviseVisit(d, snapshotId, {dobISO:draft.user.dobISO});
+    }
+    const after = await profile(d), expected = clone(initial.data);
+    expected.user.dobISO = draft.user.dobISO;
+    expect(after.data).toEqual(expected);
+    expect(after.history).toHaveLength(initial.history.length + 1);
+    expect(after.history).toContainEqual(initial.history[0]);
+    expect(after.history.find(entry => entry.revisionId === after.revisionId).parents).toEqual([initial.revisionId]);
+    expect(changes).toEqual([{id:after.revisionId, patientId, action:'save'}]);
+    expect((await vault.getPatientVisits(patientId)).find(row => row.visitId === draft.visit.visitId).payload.user.dobISO)
+      .toBe(draft.user.dobISO);
+  });
+
+  it.each(['latest', 'earlier', 'correction'])('keeps the birth date available across legacy visits (%s)', async mode => {
+    const d = await device({seed:false});
+    const seed = clone(PATIENT);
+    delete seed.user.dobISO;
+    const {patientId, snapshotId} = await d.vault.savePatient(seed);
+    d.patientId = patientId;
+    const {draft, options, initial} = await firstVisit(d);
+    expect(initial.status).toBe('legacy');
+    if (mode === 'earlier') draft.visit.clinicalDateISO = '2026-11-01';
+    if (mode === 'correction') delete draft.user.dobISO;
+    await d.vault.savePatient(draft, options);
+    if (mode === 'correction') {
+      const newer = await d.vault.getLatestSnapshot(patientId);
+      await reviseVisit(d, snapshotId, {dobISO:PATIENT.user.dobISO});
+      expect(await d.vault.getLatestSnapshot(patientId)).toEqual(newer);
+    }
+    const after = await profile(d);
+    expect(after.data.user.dobISO).toBe(PATIENT.user.dobISO);
+    expect(after.status).toBe(mode === 'latest' ? 'legacy' : 'ready');
+    expect(after.history).toHaveLength(mode === 'latest' ? 0 : 1);
+  });
+
+  it('refuses to rewrite unrelated legacy fields while adding a birth date', async () => {
+    const d = await device({seed:false});
+    const seed = clone(PATIENT);
+    delete seed.user.dobISO;
+    seed.guardian.name = '  Fikcyjna opiekunka  ';
+    d.patientId = (await d.vault.savePatient(seed)).patientId;
+    const {draft, options, initial} = await firstVisit(d);
+    draft.visit.clinicalDateISO = '2026-11-01';
+    const before = await d.vault.getPatientVisits(d.patientId);
+    await expect(d.vault.savePatient(draft, options)).rejects.toMatchObject({code:'PATIENT_PROFILE_INVALID'});
+    expect(await profile(d)).toEqual(initial);
+    expect(await d.vault.getPatientVisits(d.patientId)).toEqual(before);
+  });
+
+  it('preserves an existing profile birth date even if the visit has a different date', async () => {
+    const d = await device();
+    const current = await save(d, data => { data.user.dobISO = '2016-10-12'; });
+    const {draft, options} = await firstVisit(d);
+    const changes = [];
+    d.vault.onPatientNoteChanged(event => changes.push(event));
+    const saved = await d.vault.savePatient(draft, options);
+    expect(d.vault.getCommittedSavePayload(saved).user.dobISO).toBe(PATIENT.user.dobISO);
+    expect(await profile(d)).toEqual(current);
+    expect(changes).toEqual([]);
+  });
+
+  it('does not reintroduce a removed birth date when correcting a measurement on a visit that already had it', async () => {
+    const d = await device();
+    const cleared = await save(d, data => { delete data.user.dobISO; });
+    const [row] = await d.vault.getPatientVisits(d.patientId);
+    expect(row.payload.user.dobISO).toBe(PATIENT.user.dobISO);
+    await reviseVisit(d, row.snapshotId, {height:140});
+    expect(await profile(d)).toEqual(cleared);
+  });
+
+  it('commits neither a visit nor its birth date if another profile revision arrives at commit', async () => {
+    const a = await withoutBirthDate(true), b = await device({paired:true, seed:false});
+    const {vault, patientId} = a;
+    const {draft, options} = await firstVisit(a);
+    await b.vault.mergeSyncPayload(await vault.exportSyncPayload());
+    const competing = await save(b, data => { data.guardian.name = 'Fikcyjny opiekun B'; }, patientId);
+    const note = await b.adapter.getPatientNoteForUser(b.userId, competing.revisionId);
+    const before = await vault.getPatientVisits(patientId), changes = [];
+    vault.onPatientNoteChanged(event => changes.push(event));
+    const put = a.adapter.putPatientForUser.bind(a.adapter);
+    a.adapter.putPatientForUser = async (...args) => {
+      await a.adapter.putPatientNoteForUser(a.userId, note);
+      return put(...args);
+    };
+    await expect(vault.savePatient(draft, options)).rejects.toMatchObject({code:'VISIT_REVISION_CHANGED'});
+    expect(await vault.getPatientVisits(patientId)).toEqual(before);
+    expect(await profile(a)).toEqual(competing);
+    expect(changes).toEqual([]);
   });
 
   it('retains the profile and exposes the visit name when another device saves under its former interface', async () => {
