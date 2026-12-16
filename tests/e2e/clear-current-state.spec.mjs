@@ -1,5 +1,4 @@
 import { expect, test } from '../support/test-czas.mjs';
-import { fixturePreferences } from '../support/centile-live-fixture.mjs';
 import { CLEAR_DIALOG, CLOSE_DIALOG, CLOSE_PATIENT, cancelThenDiscard, clearFromMenu, expectPubertyCleared, fillValidPatient,
   finishOwnReceipt, holdRealSaveReturn, loadPatient, openFictionalClearAccount,
   openPuberty, patientState, prepareDocProUserFlow, proveStaleDebounceWindow, readyClearPage, stage,
@@ -91,7 +90,7 @@ for (const item of [
 }
 
 test('Clear does not invent changes for a loaded legacy patient or defaults on Start, DocPro and Klirens', async ({ page, context }) => {
-  await openFictionalClearAccount(page, context, { pro: false });
+  const { enableFictionalPro } = await openFictionalClearAccount(page, context, { pro: false });
   const patientId = await page.evaluate(async () => (await window.VildaVault.savePatient({
     version: 1, name: 'Fikcyjna Legacy Nie Zmieniona', user: { firstName: 'Legacy Nie Zmieniona', lastName: 'Fikcyjna',
       sex: 'F', age: 12, ageMonths: 0, height: 150, weight: 40, tannerStage: '3' },
@@ -110,7 +109,7 @@ test('Clear does not invent changes for a loaded legacy patient or defaults on S
     await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('saved');
     if (path !== '/index.html') {
       // The real entitlement survives the standalone DocPro → Gabinet navigation.
-      if (path === '/docpro.html') await fixturePreferences(page, {pro: true});
+      if (path === '/docpro.html') await enableFictionalPro();
       await page.goto(path, { waitUntil: 'load' }); await readyClearPage(page);
       if (path === '/docpro.html') await prepareDocProUserFlow(page);
     }
