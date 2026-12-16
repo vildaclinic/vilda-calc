@@ -830,17 +830,20 @@ html.vilda-home-workspace :is(.vhome-treatment, .vpt-ghp-dialog) .vpt-ghp-link {
   line-height: 1.45;
   vertical-align: baseline;
 }
-/* Tabela (blok szerszy niż 800 px; węższy — lista dwuliniowa R7, niżej): szerokości kolumn R1/R4/R5 (150, 170, 120, 150,
- * pomiar, 90 px — szósta z „Edytuj”, rata 3), jak w racie 2 dla każdego bloku tabeli (okno 1440 px obok panelu: blok ok. 859 px,
- * jak plansze). Pomiar w jednej linii: z plakietką „ta wizyta” (wiek ok. 182 px) przeglądarka zwęża kolumny o stałej
- * szerokości w stronę ich treści, zamiast łamać pomiar (blok 801 px: ok. 770 px treści). Komórki wyśrodkowane w pionie
- * (wiersz z „Edytuj” 36 px i odstępami 10 px — 57 px jak R1:92). */
-@container (min-width: 801px) {
+/* Na szerokiej karcie wolne miejsce zostaje za ostatnią kolumną danych („Rodzaj”).
+ * Obok panelu Gabinetu kolumny dopasowują się do treści, z mniejszymi odstępami. */
+@container (width > 1000px) {
   .vhome-treatment .vpt-ghp-c-wiek { width: 150px; }
-  .vhome-treatment .vpt-ghp-c-rodzaj { width: 170px; }
+  .vhome-treatment .vpt-ghp-c-preparat { width: 170px; }
   .vhome-treatment .vpt-ghp-c-dawka { width: 120px; }
   .vhome-treatment .vpt-ghp-c-nakg { width: 150px; }
+  .vhome-treatment .vpt-ghp-c-pomiar { width: 200px; }
   .vhome-treatment .vpt-ghp-c-akcje { width: 90px; }
+}
+@container (800px < width <= 1000px) {
+  .vhome-treatment .vpt-ghp-table :is(th, td) { padding-inline: var(--space-4px); }
+}
+@container (width > 800px) {
   .vhome-treatment .vpt-ghp-table td { vertical-align: middle; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-pomiar { white-space: nowrap; }
 }
@@ -871,7 +874,8 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit {
   transform: none !important;
 }
 html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: default; opacity: var(--opacity-disabled-label); }
-.vhome-treatment td.vpt-ghp-c-wiek { font-weight: 600; white-space: nowrap; }
+.vhome-treatment td:is(.vpt-ghp-c-wiek, .vpt-ghp-c-dawka) { font-weight: 600; white-space: nowrap; }
+.vhome-treatment td.vpt-ghp-c-preparat { overflow-wrap: anywhere; }
 .vhome-treatment td:is(.vpt-ghp-c-nakg, .vpt-ghp-c-pomiar) { color: var(--vpt-muted); }
 .vhome-treatment .vpt-ghp-table tr { background: transparent; }
 .vhome-treatment .vpt-ghp-table tr.is-this-visit { background: #eef7f2; }
@@ -879,11 +883,9 @@ html.vilda-home-workspace .vhome-treatment .vpt-ghp-edit:disabled { cursor: defa
 .vhome-treatment .vpt-ghp-table tr.is-jump { background: var(--line-teal); }
 .vhome-treatment .vpt-ghp-table tr[data-gh-point-id] { transition: background-color 0.3s; }
 .vhome-treatment .vpt-ghp-table tr[data-gh-point-id]:focus { outline: var(--border-pro) solid var(--vpt-accent); outline-offset: calc(-1 * var(--border-pro)); }
-/* 4c-3 (decyzje właściciela 2026-12-10, 5–6; makieta S3, S6): preparat pod dawką na kilogram (kurs z więcej niż jednym
- * preparatem), wiek kostny pod pomiarem (gdy wpisany). Trzecia linia wiersza (vpt-ghp-c-dop) — tylko w układzie dwóch
- * linii (blok do 800 px; telefon nie ma dawki na kilogram). */
+/* Wiek kostny pod pomiarem w tabeli, obok preparatu w układzie kompaktowym. */
 .vhome-treatment .vpt-ghp-dop { display: block; width: max-content; margin-top: var(--space-6px); white-space: nowrap; }
-.vhome-treatment .vpt-ghp-table td.vpt-ghp-c-dop { display: none; }
+.vhome-treatment .vpt-ghp-table .vpt-ghp-c-dop { display: none; }
 .vhome-treatment .vpt-ghp-badge {
   display: inline-block;
   margin-left: var(--space-4px);
@@ -1443,15 +1445,8 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vpt-ghp-dialog .vpt-ghp-confirm-text { flex-basis: calc(100% - 30px); }
 }
 
-/* ---- Wąski blok (≤ 800px: telefon, tablet, laptop z panelem obok Karty): lista dwuliniowa R7 ---- */
-/* Kolumny R1 (150 + 170 + 120 + 150 px i pomiar) mieszczą się w jednej linii od ok. 760 px bloku bez plakietki i od ok.
- * 783 px z plakietką „ta wizyta” (wiek 182 px); 800 px to zapas na metryki fontów systemu. Rata 3: z szóstą kolumną
- * („Edytuj”) te same szerokości R1 od 801 px bloku — przy plakietce kolumny o stałej szerokości zwężają się w stronę treści
- * (pomiar w jednej linii, wyżej). Węższy blok łamałby liczby
- * i wychodził poza Kartę. Linia 1: wiek · rodzaj · dawka; linia 2: pomiar · mg/kg/d (decyzja właściciela 2026-12-03,
- * wariant A: szerokości pośrednie zachowują dawkę na kilogram). Łamanie linii robi pusty element ::after wiersza (order 1);
- * kolejność czytania zostaje kolejnością kolumn R1. Linia 2 cała przytłumiona, z separatorami (separator przed mg/kg/d
- * dziedziczy kolor komórki, jak w R7). Telefon (≤ 600px okna) — bez mg/kg/d, dokładnie R7 (niżej). */
+/* Wąski blok: wiek · rodzaj · dawka, niżej pomiar · dawka na kg (poza telefonem) · Edytuj,
+ * w trzeciej linii preparat i opcjonalnie wiek kostny. */
 @container (max-width: 800px) {
   .vhome-treatment :is(.vpt-ghp-table, .vpt-ghp-table tbody) { display: block; }
   .vhome-treatment .vpt-ghp-table thead { display: none; }
@@ -1459,6 +1454,8 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vhome-treatment .vpt-ghp-table td { display: inline; width: auto; padding: 0; border: 0; }
   .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-rodzaj, .vpt-ghp-c-dawka, .vpt-ghp-c-nakg)::before { content: "\00a0· "; color: var(--vpt-ink); font-weight: 400; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg::before { color: inherit; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-wiek { order: -2; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-rodzaj { order: -1; }
   .vhome-treatment .vpt-ghp-table tr::after { content: ""; flex: 1 1 100%; order: 1; height: 0; }
   .vhome-treatment .vpt-ghp-table td:is(.vpt-ghp-c-pomiar, .vpt-ghp-c-nakg) { order: 2; font-size: 13px; }
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-nakg { order: 3; }
@@ -1466,7 +1463,9 @@ html.vilda-home-workspace .vpt-ghp-dialog .vpt-ghp-course-card input { margin-to
   .vhome-treatment .vpt-ghp-table tr:is(.is-this-visit, .is-jump) { margin-inline: calc(-1 * var(--space-8px)); padding-inline: var(--space-8px); }
   /* 4c-3 (S6): preparat i wiek kostny w trzeciej linii — „Genotropin 12 mg · wiek kostny 12,0 l.”. */
   .vhome-treatment .vpt-ghp-table .vpt-ghp-dop { display: none; }
-  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-dop { display: block; flex: 1 1 100%; order: 5; margin-top: var(--space-4px); color: var(--vpt-muted); font-size: 13px; }
+  .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-preparat { flex: 1 1 100%; order: 5; margin-top: var(--space-4px); color: var(--vpt-muted); font-size: 13px; }
+  .vhome-treatment .vpt-ghp-table .vpt-ghp-c-dop { display: inline; }
+  .vhome-treatment .vpt-ghp-table .vpt-ghp-c-dop::before { content: "\00a0· "; }
   /* Rata 3 (R7:53, RW-15): „Edytuj” ostatnią komórką drugiej linii, separator jak pozostałe komórki, wygląd linku; pole
    * dotyku 44×44 px przez pseudo-element (bez zmiany wysokości wiersza R7). */
   .vhome-treatment .vpt-ghp-table td.vpt-ghp-c-akcje { order: 4; width: auto; padding: 0; color: var(--vpt-muted); font-size: 13px; text-align: left; }
