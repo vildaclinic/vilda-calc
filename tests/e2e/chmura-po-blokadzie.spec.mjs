@@ -1,9 +1,12 @@
 import { expect, test } from '@playwright/test';
+import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
+
+test.beforeEach(prepareFictionalPlan);
 
 // P-CHMURA-OPIS (decyzja właściciela 2026-10-26, B) w prawdziwym Chromium, na stronie aplikacji: w trybie chmurowym
 // po blokadzie z bezczynności i po załadowaniu karty z kluczem sesji po terminie (jak przywróconej po restarcie
 // przeglądarki) pamięć karty jest bez danych sesji.
-// Konto fikcyjne, tryb chmurowy od założenia (createUser na prawdziwym IndexedDB strony). Serwer synchronizacji nie jest
+// Konto fikcyjne na prawdziwym IndexedDB strony, tryb chmurowy przed pierwszym zapisem. Serwer synchronizacji nie jest
 // potrzebny; żądania poza serwerem testowym są odrzucane. Odświeżenie strony czyta tę samą pamięć karty, co przywrócona
 // karta, więc termin klucza sprawdzamy przez F5 z przestawionym expiresAtISO.
 
@@ -17,19 +20,40 @@ const pamiecKarty = (page) => page.evaluate(() => ({
   jawne: Object.keys(sessionStorage).filter((k) => (sessionStorage.getItem(k) || '').includes('Testowy')),
 }));
 
-async function kontoChmurowe(page, baseURL) {
+async function otworzStrone(page, baseURL) {
   await page.context().route('**/*', (r) => (r.request().url().startsWith(baseURL) ? r.continue() : r.abort()));
   await page.addInitScript(() => {
     localStorage.setItem('vilda-terms-accepted-v1', JSON.stringify({ version: 1, acceptedAtISO: new Date().toISOString() }));
   });
   await page.goto('/index.html', { waitUntil: 'load' });
   await page.waitForFunction(() => window.VildaVault && window.VildaAuthUI && window.VildaPersistence);
+}
+
+async function kontoChmurowe(page, baseURL) {
+  await otworzStrone(page, baseURL);
   const chmurowy = await page.evaluate(async (haslo) => {
-    await window.VildaVault.createUser(haslo, { iterations: 1, label: 'Fikcyjna Lekarka', storageMode: 'cloud-only' });
-    return window.VildaVault.isCloudOnlyMode();
+    const vault = window.VildaVault;
+    const user = await vault.createUser(haslo, { iterations: 1, label: 'Fikcyjna Lekarka' });
+    window.useFictionalPlan().setPlan('pro', new Date(Date.now() + 3600000).toISOString());
+    await vault.setStorageMode(user.userId, 'cloud-only');
+    vault.lock('manual');
+    await vault.unlockUser(user.userId, haslo);
+    return vault.isCloudOnlyMode() && vault.isCloudOnlyAdapterActive();
   }, HASLO);
   expect(chmurowy, 'konto w trybie chmurowym').toBe(true);
 }
+
+test('bez potwierdzenia PRO odmowa założenia konta chmurowego nie pozostawia sesji ani konta', async ({ page, baseURL }) => {
+  await otworzStrone(page, baseURL);
+  const wynik = await page.evaluate(async haslo => {
+    const vault = window.VildaVault;
+    const kod = await vault.createUser(haslo, { iterations: 1, label: 'Fikcyjna Lekarka', storageMode: 'cloud-only' })
+      .then(() => null, error => error.code);
+    return { kod, konta: await vault.listUsers() };
+  }, HASLO);
+  expect(wynik).toEqual({ kod: 'PRO_REQUIRED', konta: [] });
+  expect(await pamiecKarty(page)).toEqual({ odblokowany: false, klucz: false, znacznik: null, veph: [], jawne: [] });
+});
 
 const pacjent = { name: 'Testowy Jan', user: { lastName: 'Testowy', firstName: 'Jan', dobISO: '2016-03-12', sex: 'M', height: 120, weight: 22 } };
 

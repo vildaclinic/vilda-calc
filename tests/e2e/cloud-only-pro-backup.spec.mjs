@@ -1,3 +1,4 @@
+import { VAULT_RECORD_MODULES } from '../support/vault-record-modules.mjs';
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
 import { prepareFictionalPlan } from '../support/fictional-pro-fixture.mjs';
@@ -36,8 +37,9 @@ test('Cloud-only keeps an unpaid change in this tab and downloads a recoverable 
     window.VILDA_SYNC_WORKER_URL = base;
     localStorage.setItem('vilda-sync-enabled-v1', 'false');
   }, billing);
-  for (const name of ['vilda_init', 'vilda_crypto', 'vilda_sync_epoch', 'vilda_vault', 'vilda_epoch_sync', 'vilda_sync', 'vilda_sync_integration']) {
-    await page.addScriptTag({ url: '/' + name + '.js' });
+  for (const name of ['vilda_init.js', 'vilda_crypto.js', 'vilda_sync_epoch.js', ...VAULT_RECORD_MODULES,
+    'vilda_epoch_sync.js', 'vilda_sync.js', 'vilda_sync_integration.js']) {
+    await page.addScriptTag({ url: '/' + name });
   }
   await page.addStyleTag({ url: '/style.css' });
   await page.addStyleTag({ url: '/vilda_auth_ui.css' });

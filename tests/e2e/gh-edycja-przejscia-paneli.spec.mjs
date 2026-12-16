@@ -26,6 +26,10 @@ const TYTULY = { start: 'Start', docpro: 'DocPro' };
 async function przejdz(page, cel) {
   await page.evaluate((p) => window.VildaShell.navigate(p), cel);
   const fr = await ramka(page, TYTULY[cel]);
+  await expect(page.locator(`iframe.app-pane[title="${TYTULY[cel]}"]`)).toBeVisible();
+  await fr.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
+    && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
+    && !window.VildaDataImportExport.isMainSessionRestorePending());
   await page.waitForTimeout(PO_PRZEJSCIU_MS);
   return fr;
 }
@@ -52,11 +56,16 @@ async function otworzPowloke(page) {
   await start.evaluate(async (pw) => window.VildaVault.createUser(pw, { label: 'e2e', iterations: 10000 }), HASLO);
   await page.reload({ waitUntil: 'load' });
   start = await ramka(page, 'Start');
-  await start.waitForFunction(() => window.VildaVault && window.VildaVault.isUnlocked()
+  await start.waitForFunction(() => window.VildaAuthUI?.isBootReady() && window.VildaVault?.isUnlocked()
+    && window.VildaDataImportExport?.getInitialMainSessionRestoreState()?.ready
+    && !window.VildaDataImportExport.isMainSessionRestorePending()
     && typeof window.applyLoadedData === 'function' && !document.documentElement.classList.contains('vilda-auth-locked'));
-  await page.waitForTimeout(1500);
   await wpisz(start, { name: 'Fikcyjna Ewa', age: '13', ageMonths: '0', sex: 'F', height: '146.2', weight: '44' });
-  await page.waitForTimeout(1500);
+  await start.waitForFunction(() => {
+    const draft = window.VildaPersistence.readMainSession();
+    return draft?.visit?.patientId === null && draft.visit.visitId
+      && draft.user?.height === 146.2 && draft.user.weight === 44;
+  });
   return start;
 }
 

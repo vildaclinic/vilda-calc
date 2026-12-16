@@ -141,7 +141,9 @@ try {
   } else if (opcja('macierz')) {
     if (webkit) throw new Error('--macierz dotyczy odłamków Chromium');
     const pelny = !opcja('baza');
-    const liczba = pelny ? 12 : liczbaOdlamkowPR(wybranePliki());
+    // W pełnym przebiegu 49873830382 część 4/12 dwukrotnie przekroczyła godzinę,
+    // a 10/12 trwała 55 minut. Rozdzielamy pracę także między dodatkowe runnery.
+    const liczba = pelny ? 16 : liczbaOdlamkowPR(wybranePliki());
     console.log(JSON.stringify({ shard: Array.from({ length: liczba }, (_, i) => i + 1), pelny: [pelny] }));
   } else if (opcja('plan')) {
     const liczba = Number(wartosc('plan') || 3);

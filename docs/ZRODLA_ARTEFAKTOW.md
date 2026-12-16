@@ -5964,6 +5964,23 @@ Znacznik wersji formularza powstaje w `vilda_home_encounter.js` (`draftForSessio
 Po `npm run podbij-wersje` odtwórz pakiet interfejsu wizyty poleceniem
 `node tools/build-visit-ui-precache.mjs --write`.
 
+### Odtwarzanie szkicu bez otwartej karty (2026-12-16)
+
+Przy pierwszym odtworzeniu formularz może już zawierać dane ze wspólnych pól.
+W `vilda_data_import_export.js` funkcja `restoreKeptFormVisit` sprawdza wtedy
+bieżące konto, sesję, aktywny panel i niezmienioną kopię. Wyłącznie w powłoce
+`sameKeptVisitForm` uwzględnia brak kontrolek dostępnych na drugiej stronie
+i ich wartości domyślne. Porównanie odbywa się na kopiach. Dane osoby, pomiary,
+samodzielne wpisy w historii i punkty leczenia nadal muszą się zgadzać.
+Po edycji przed odtworzeniem nie wolno w ten sposób przejąć identyfikatora wizyty.
+
+Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
+ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza
+zalogowanej osoby, `oe` zgłasza niepotwierdzony zapis powłoce. W DocPro monitor GH
+pozostaje tylko do odczytu. Edycję przy przełączaniu stron sprawdzają testy
+starszego trybu. Test `powloka-szkic-bez-karty.spec.mjs` sprawdza zwykły tryb
+po odświeżeniu Startu i obie kartoteki kontrolne.
+
 ## Terminarz i Dokumenty (2026-12-15)
 
 Źródłem są publikowane pliki. W `vilda_terminarz.js` funkcje `TzReadRecipients` i
