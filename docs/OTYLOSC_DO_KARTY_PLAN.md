@@ -1,17 +1,18 @@
 # Leczenie otyłości w Karcie pacjenta — plan przeniesienia z DocPro (P-OTYLOSC-DO-KARTY)
 
-Stan na 2026-12-16: **decyzje właściciela przyjęte 2026-12-15 i 2026-12-16; otwarte: DO2 (d), DO9 (a), daty ChPL (DO10),
-DO16 i Z10–Z19. Żaden etap zmieniający aplikację nie jest rozpoczęty, a ten dokument niczego w aplikacji nie zmienia.**
-Z etapu 0 wykonano tylko wpisy R-11–R-15 w liście rozbieżności EDM, pytanie prawne w instrukcji EDM § 5 i zapis decyzji
-z 2026-12-15 i 2026-12-16 (instrukcja EDM § 2 pkt 28 i 29). Regułę CI dla otyłości i testy zamrażające z kroku 1 etapu 3
-zawiera PR #1295 (jeszcze nie scalony). Plan powstał na wzór `docs/GH_DO_KARTY_PLAN.md` (P-GH-DO-KARTY) i rozwija jego
-etap 6 w części o otyłości.
+Stan na 2026-12-16: **decyzje właściciela przyjęte 2026-12-15 i 2026-12-16; otwarte: DO2 (d) i DO9 (a). Żaden etap
+zmieniający aplikację nie jest rozpoczęty, a ten dokument niczego w aplikacji nie zmienia.** Z etapu 0 wykonano wpisy
+R-11–R-15 w liście rozbieżności EDM, pytanie prawne w instrukcji EDM § 5, zapis decyzji z 2026-12-15 i 2026-12-16
+(instrukcja EDM § 2 pkt 28 i 29) oraz regułę CI dla otyłości — weszła z PR #1295, scalonym do `audyt` 2026-12-16, razem
+z testami zamrażającymi z kroku 1 etapu 3. Plan powstał na wzór `docs/GH_DO_KARTY_PLAN.md` (P-GH-DO-KARTY) i rozwija
+jego etap 6 w części o otyłości.
 
 2026-12-15 właściciel przyjął według propozycji: DO1 (magazyn danych — M1), DO12 (kolejność prac), DO13 (kolejność
 wpisów z jednego dnia — wariant A; akceptacja kliniczna samej reguły przy PR etapu 1) i DO14 (a) (raport stanu danych).
 2026-12-16 przyjął według propozycji pozostałe decyzje z propozycją: DO2 (bez pytania prawnego d), DO3–DO7, DO8 (wariant
 a, więc „Zalecenia” przechodzą do Karty — etap 7b), DO9 (b)–(d), DO10 (bez dat ChPL), DO11, DO14 (b)–(e) i DO15 (wariant
-a). Otwarte: DO2 (d), DO9 (a), daty ChPL (DO10), DO16 i Z10–Z19.
+a). Tego samego dnia, w drugiej rundzie pytań, przyjął według propozycji Z10–Z19, DO16 i zapis dat ChPL (DO10). Otwarte:
+DO2 (d) i DO9 (a).
 
 Analizę i pomiary wykonano na `039e277f` (`audyt` z 2026-12-15, PWA 1.1.765). Późniejsze `c8da23f6` (#1287) i
 `404d8c1d` (#1289) nie zmieniają plików otyłości. #1289 zmienia zapis wizyty (tożsamość wizyty przy zapisie;
@@ -399,7 +400,7 @@ listy pacjentów czytają dziennik, a lustro znika.
 | 2026-11-19, P-OTYLOSC-SKOK | powód nieaktywnego przycisku jest stale widoczny pod przyciskiem (dymka nie widać na telefonie) | **zostaje** — 2026-12-16 (DO15 a) |
 | 2026-11-19, P-OTYLOSC-SKOK | sekcja „Wpisy leczenia” jak na makiecie: mniejszy „+ Kontynuacja”, małe przyciski | **zmieniona** w etapie 7 (tabela w blokach cykli) — nowa makieta |
 | 2026-11-19, P-OTYLOSC-SIATKI, decyzja 2 | wpis zmierzony w gabinecie, dodany bez wizyty — czerwona kropka jak pomiar z wizyty | **zostaje** (rysowanie bez zmian); po DO2 (a) taki wpis powstaje tylko w otwartej wizycie |
-| 2026-12-01 i 2026-12-02, makieta 4a planu GH (decyzje 1) | punkt GH zapisuje się od razu, bez „Cofnij”; zapis punktu w otwartej wizycie to zapis całej wizyty, razem z innymi niezapisanymi polami | **przyjęte przez analogię** — potwierdzone 2026-12-16: zapis od razu po wpisie tylko dla zdarzeń przebiegu (DO4 e); zapis całej nowej wizyty przed jej pierwszym wpisem — dla każdego wpisu z oznaczeniem wizyty, także Kontynuacji z pomiarem wizyty (DO4 f) |
+| 2026-12-01 i 2026-12-02, makieta 4a planu GH (decyzje 1) | punkt GH zapisuje się od razu, bez „Cofnij”; zapis punktu w otwartej wizycie to zapis całej wizyty, razem z innymi niezapisanymi polami | **przyjęte przez analogię** — potwierdzone 2026-12-16: zapis od razu po wpisie tylko dla zdarzeń przebiegu (DO4 e), w drugiej rundzie tego dnia rozszerzony na poprawkę zmieniającą przebieg, usunięcie zdarzenia przebiegu, cofnięcie tego usunięcia i unieważnienie (DO16); zapis całej nowej wizyty przed jej pierwszym wpisem — dla każdego wpisu z oznaczeniem wizyty, także Kontynuacji z pomiarem wizyty (DO4 f) |
 | 2026-12-01, D3 planu GH | terapie prowadzone w czasie przechodzą do Karty | **wykonywana** |
 | 2026-12-01, D2 planu GH | bez wczytanego pacjenta zostaje sam kalkulator; punkty leczenia tylko w Karcie | **przyjęta przez analogię** w 8a — potwierdzona 2026-12-16 (DO11 c) |
 | 2026-12-01, D5, D8, D10, D12 planu GH | dowód równoważności; stałe 1:1 do plików danych; paczka interfejsu wizyt; tabele bez scalania | **przyjęte przez analogię** — potwierdzone 2026-12-16: D5 w DO9 (b); D8, D12 i D10 w DO10 |
@@ -437,7 +438,9 @@ warunek „wszystkie urządzenia” sprawdzają potwierdzenia z DO11 a) i częś
    wizyty Karta przyjmuje, bez odświeżania lustra (DO4 b).
 5. **Pomiar od pacjenta poza wizytą to zapisany wyjątek** (decyzja nr 2 z 2026-11-17/18): Kontynuacja ze źródłem
    „Pacjent”, bez zmiany leku. Ma systemową chwilę zapisu, własną datę pomiaru i źródło. Nigdy nie wywołuje zapisu
-   wizyty.
+   wizyty. Wyjątek (wniosek wykonawcy z zasad 3 i 4 oraz DO16, dopisany po przyjęciu tej zasady): poprawka, usunięcie,
+   cofnięcie usunięcia albo unieważnienie takiego wpisu, które zmienia przebieg — jak każde takie działanie wymaga nowej
+   albo najpóźniej zapisanej wizyty (zasada 4) i zapisuje ją od razu (DO16).
 6. **Jedna droga zapisu:** `VildaCykleLeczenia.sprawdz` (reguły cykli R1–R9) → plan `VildaDziennikOtylosci` → zapis.
    Żadna droga nie omija reguł cykli ani dziennika.
 7. **Bez zmiany sejfu i bez zmiany dotychczasowych pól.** Nowe pola (oznaczenie wizyty, przyczyna unieważnienia) są
@@ -466,18 +469,18 @@ warunek „wszystkie urządzenia” sprawdzają potwierdzenia z DO11 a) i częś
 
 | Etap | Zakres | Klasyfikacja zmiany | Zależności |
 |---|---|---|---|
-| 0 | Decyzje właściciela (przyjęte 2026-12-15: DO1, DO12, DO13 — wariant A, DO14 a; 2026-12-16: pozostałe według propozycji; otwarte: DO2 d, DO9 a, daty ChPL w DO10, DO16, Z10–Z19); wpisy R-11–R-15, pytanie prawne, pkt 28 i 29 w § 2 instrukcji EDM (zrobione); reguła CI dla otyłości (PR #1295); pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
+| 0 | Decyzje właściciela (przyjęte 2026-12-15: DO1, DO12, DO13 — wariant A, DO14 a; 2026-12-16: pozostałe według propozycji, także Z10–Z19, DO16 i daty ChPL w DO10; otwarte: DO2 d, DO9 a); wpisy R-11–R-15, pytanie prawne, pkt 28 i 29 w § 2 instrukcji EDM (zrobione); reguła CI dla otyłości (PR #1295); pytanie o folder źródeł | brak (dokumenty i narzędzia testów) | ten plan |
 | 1 | Uszczelnienie odczytu i lustra, bez nowych rodzajów wpisu w Karcie: raport stanu danych, punkt lustra nie jest dawnym punktem, powtórki pokazane lekarzowi, kolejność wpisów z jednego dnia, widoczny stan po usunięciu notatki, reguły przy „Przywróć” i pytanie potwierdzające, przerwany zapis, testy kilku urządzeń | funkcjonalna (odczyt i przenoszenie dawnych punktów); reguła kolejności — kliniczna; stan po usunięciu notatki — do oceny klinicznej (DO14 e); makieta (raport, dopisek z punktu 2, komunikaty z punktów 3 i 5, przejęcie punktu lustra — DO14 c) | PR zmieniające wspólną funkcję projekcji — po kroku 1 etapu 3 (testy zamrażające); DO1, DO13, DO14, DO15 |
 | 2 | „Leczenie otyłości” w rejestrze modułów: pozycja w oknie „Wybierz rodzaj leczenia”, pozycja na liście leczeń, własna sekcja z dzisiejszą kartą; przejścia do DocPro zostają | brak — bez zmiany zapisu i obliczeń; makieta | DO7 |
 | 3 | Przygotowanie: testy zamrażające zachowanie monitora i „Zaleceń”; katalog leków i tabele dawek jako dane; czytelne źródło `obesity_therapy.js` (krok 2b, według DO9); czytelne funkcje wiersza tabeli i sprawdzania wpisu | testy; refaktoryzacja 1:1 z testem różnicowym | DO10; DO9 dla kroków 2b i 3 |
 | 4 | Karta pisze lustro: projekcja wstawiana do otwieranej wizyty, Kontynuacja z pomiarem wizyty, żółta linia „listy pacjentów zobaczą zmianę…”, oznaczenie wizyty na wpisie | funkcjonalna (zapis); do oceny klinicznej: lista w wizycie jest wejściem werdyktów trajektorii na stronach wzrostu i porównania wizyt — test różnicowy przed i po, a przy różnicy wyniku zmiana kliniczna (`AGENTS.md` § 3); makieta | po 1 — na wszystkich urządzeniach (DO11 a) — i po 2 (ten sam gospodarz sekcji i miejsce karty w makiecie); DO1, DO2, DO4, DO5, DO6, DO14 (d) |
-| 5 | Zdarzenia przebiegu w Karcie w otwartej wizycie: Włączenie (także pierwsze i z datą wsteczną), Zakończenie, zmiana leku | funkcjonalna: te same reguły R1–R9; makieta | po 2, po krokach 1, 2a i 3 etapu 3 i po 4; DO2, DO4, DO5, DO8, DO13, DO15 |
-| 6 | Poprawianie i unieważnianie każdego rodzaju wpisu; pytania przed zapisem poprawki; naprawa zapisu „wymaga uporządkowania”; cykl bez Włączenia po poprawce albo unieważnieniu; przejęcie punktu lustra, który jest Włączeniem albo Zakończeniem (DO14 c) | funkcjonalna; makieta | po 5; DO2 (e)–(f), DO3, DO4, DO11 (a), DO14 (c), DO15 |
+| 5 | Zdarzenia przebiegu w Karcie w otwartej wizycie: Włączenie (także pierwsze i z datą wsteczną), Zakończenie, zmiana leku | funkcjonalna: te same reguły R1–R9; makieta | po 2, po krokach 1, 2a i 3 etapu 3 i po 4; DO2, DO4, DO5, DO8, DO13, DO15, DO16 |
+| 6 | Poprawianie i unieważnianie każdego rodzaju wpisu; pytania przed zapisem poprawki; naprawa zapisu „wymaga uporządkowania”; cykl bez Włączenia po poprawce albo unieważnieniu; przejęcie punktu lustra, który jest Włączeniem albo Zakończeniem (DO14 c); zapis wizyty od razu po poprawce zmieniającej przebieg, usunięciu, cofnięciu usunięcia i unieważnieniu (DO16) | funkcjonalna; makieta | po 5; DO2 (e)–(f), DO3, DO4, DO11 (a), DO14 (c), DO15, DO16 |
 | 7 | Tabela wpisów w blokach cykli z kolumnami monitora; podpowiedź leku z notatek — tylko jeżeli raport stanu danych pokaże dużo wpisów bez leku; „Ustaw” w dzisiejszej postaci nie przechodzi (DO8 d, 2026-12-16) | tabela — funkcjonalna: nowy widok wyników w Karcie, liczby 1:1 z monitorem poza poprawkami M3 i M5 (zaokrąglenia, wzrost do 0,1 cm — zmiana kliniczna), test różnicowy; różnica wobec nagłówka cyklu albo „Analizy” — obie liczby zostają, różnicę opisuje PR (DO10, 2026-12-16); podpowiedź leku — funkcjonalna, zmienia zapis (sekcja EDM); makieta | tabela: po kroku 3 etapu 3; podpowiedź leku: po 6 i DO8, osobny PR |
 | 7b | „Zalecenia” przy Włączeniu w Karcie — DO8 (a), przyjęta 2026-12-16: uwagi kwalifikacyjne i tekst zaleceń z „Kopiuj zalecenia” dla wybranego leku | funkcjonalna: przeniesienie 1:1 z czytelnego źródła, test różnicowy wobec zamrożonych wyników „Zaleceń”; progi i teksty bez zmian; makieta | po 5 i po kroku 2b etapu 3; DO8, DO9, DO10 |
 | 8a | Otyłość w DocPro tylko do odczytu; przyciski „… w DocPro →” w Karcie ukryte przełącznikiem — zastępują je działania w Karcie | funkcjonalna (wyłączenie zapisu w DocPro); makieta (belka w DocPro, informacja w Karcie) | po 5 i 6 (i po podpowiedzi leku z etapu 7, jeżeli ma przejść do Karty — DO8) oraz po co najmniej 2 tygodniach pracy w Karcie; DO6, DO8, DO11, DO15 |
 | 8b | Monitor znika z DocPro; „Zalecenia” zostają narzędziem bez zapisu; teksty w `vilda_auth_ui.js`; porządki | funkcjonalna (zapis): znika drugi piszący lustro — po 8b nic w DocPro nie wstawia projekcji do listy formularza (test w opisie etapu); sekcja EDM w PR; makieta (widok po zniknięciu zakładki) | po 7 (Karta ma tabelę z kolumnami monitora); co najmniej 2 tygodnie po 8a, na słowo właściciela; DO11 (d)–(e) |
-| 9 | Kierunek, osobna decyzja: listy pacjentów i oś czasu liczone z dziennika; lustro znika | zmiana sejfu | zmiana decyzji z 2026-11-19; bez terminu, osobną decyzją po 8b (DO1 c, 2026-12-15); termin znów otwarty w DO16 |
+| 9 | Kierunek, osobna decyzja: listy pacjentów i oś czasu liczone z dziennika; lustro znika | zmiana sejfu | zmiana decyzji z 2026-11-19; bez terminu, osobną decyzją po 8b (DO1 c, 2026-12-15); DO16 (2026-12-16) zostawiła ten termin bez zmiany |
 
 Każdy etap to osobny PR (albo kilka) do `audyt`. Etapy 1, 2 i 3 nie zależą od siebie logicznie — z jednym wyjątkiem:
 krok 1 etapu 3 (testy zamrażające) idzie przed pierwszą zmianą kodu, czyli także przed tymi PR etapu 1, które
@@ -495,26 +498,27 @@ DocPro nie dodaje oznaczenia wizyty, więc zdarzenie przebiegu zapisane tam do 8
 
 - **Decyzje.** Przyjęte 2026-12-15: DO1, DO12, DO13 (wariant A) i DO14 (a). Przyjęte 2026-12-16 według propozycji:
   DO2 (bez punktu d), DO3, DO4, DO5, DO6, DO7, DO8 (wariant a, z punktami c i d), DO9 (b)–(d), DO10 (bez dat ChPL),
-  DO11, DO14 (b)–(e) i DO15 (wariant a). Otwarte: DO2 (d) — pytanie prawne; DO9 (a) — folder źródeł, przed krokami 2b i
-  3 etapu 3; daty ChPL Mysimby i Mounjaro (DO10); DO16 — aktualność list pacjentów; Z10–Z19 — zdania niezgodne z ChPL
-  znalezione 2026-12-16 (sekcja „Osobliwości zamrożone w siatkach”). DO11 (a) to potwierdzenia właściciela przed etapem
-  4 (wersja z etapu 1), przed włączeniem unieważniania w etapie 6 (wersja z etapu 6) i po wdrożeniu 8a (wersja z 8a).
+  DO11, DO14 (b)–(e) i DO15 (wariant a), a w drugiej rundzie tego dnia: Z10–Z19 (zdania niezgodne z ChPL, sekcja
+  „Osobliwości zamrożone w siatkach”), DO16 (aktualność list pacjentów) i zapis dat ChPL (DO10). Otwarte: DO2 (d) —
+  pytanie prawne; DO9 (a) — folder źródeł, przed krokami 2b i 3 etapu 3. DO11 (a) to potwierdzenia właściciela przed
+  etapem 4 (wersja z etapu 1), przed włączeniem unieważniania w etapie 6 (wersja z etapu 6) i po wdrożeniu 8a (wersja z
+  8a).
 - **Dokumenty EDM.** Wpisy R-11–R-15 w `docs/clinical/EDM_ROZBIEZNOSCI.md` oraz pytanie prawne w instrukcji EDM § 5 są
   dopisane razem z tym planem. Punkt (d) DO1 (lustro zmienia listę w zapisanej wizycie bez zachowania poprzedniej listy,
-  śladem jest dziennik) dopisano z datą 2026-12-15 do instrukcji EDM § 2 (pkt 28) i przy R-14. Decyzje DO2–DO4, DO11 i
-  DO14 (e) z 2026-12-16 dopisano z datą do instrukcji EDM § 2 (pkt 29; wymóg § 4 pkt 5). Statusy R-11, R-12, R-13 i
-  R-15 wskazują przyjęte decyzje i etap, w którym zmiana wchodzi. R-14 dotyczy zapisu wizyt w całej aplikacji;
+  śladem jest dziennik) dopisano z datą 2026-12-15 do instrukcji EDM § 2 (pkt 28) i przy R-14. Decyzje DO2–DO4, DO11,
+  DO14 (e) i DO16 z 2026-12-16 dopisano z datą do instrukcji EDM § 2 (pkt 29; wymóg § 4 pkt 5). Statusy R-11, R-12,
+  R-13 i R-15 wskazują przyjęte decyzje i etap, w którym zmiana wchodzi. R-14 dotyczy zapisu wizyt w całej aplikacji;
   właściciel 2026-12-16 zlecił na nią osobny plan, poza tym.
 - **Reguła CI:** zmiana plików otyłości uruchamia w PR wybrane scenariusze otyłości (odpowiednik reguły
   `SIATKA_KALKULATORA_GH` w `tests/support/odlamki-e2e.mjs`). Dziś lista podstawowa PR nie zawiera żadnego testu
-  przeglądarkowego otyłości. Reguła ma wejść przed pierwszym PR z kodem. Jest w PR #1295 (otwarty, jeszcze nie scalony),
-  razem z testami zamrażającymi z kroku 1 etapu 3; warunek jest spełniony po jego scaleniu. Rozstrzygnięcia tego PR
-  właściciel przyjął 2026-12-16 według rekomendacji: `vilda_auth_ui.js` i `vilda_patient_treatment_ui.js` zostają poza
-  źródłami reguły; siatki monitora uruchamia zmiana 11 plików JS i `docpro.html`, a błąd w pozostałych ok. 220 skryptach
-  wykryje dopiero nocna regresja, więc najpierw jej naprawa (sekcja „Zadania poza planem”); `otylosc-strona.spec.mjs`
-  jest w grupie otyłości; `powloka-moduly-przejecie.spec.mjs` poza grupą, dopóki jest czerwony na `audyt`; siatki w
-  osobnych odłamkach, liczone zachowawczo; limity 12 min na siatkę i 25 min razem; pełnego przebiegu E2E na gałęzi PR
-  teraz się nie uruchamia — wraca się do niego po naprawie nocnej regresji.
+  przeglądarkowego otyłości. Reguła ma wejść przed pierwszym PR z kodem. Weszła z PR #1295, scalonym 2026-12-16, razem z
+  testami zamrażającymi z kroku 1 etapu 3; warunek jest spełniony. Rozstrzygnięcia tego PR właściciel przyjął 2026-12-16
+  według rekomendacji: `vilda_auth_ui.js` i `vilda_patient_treatment_ui.js` zostają poza źródłami reguły; siatki
+  monitora uruchamia zmiana 11 plików JS i `docpro.html`, a błąd w pozostałych ok. 220 skryptach wykryje dopiero nocna
+  regresja, więc najpierw jej naprawa (sekcja „Zadania poza planem”); `otylosc-strona.spec.mjs` jest w grupie otyłości;
+  `powloka-moduly-przejecie.spec.mjs` poza grupą, dopóki jest czerwony na `audyt`; siatki w osobnych odłamkach, liczone
+  zachowawczo; limity 12 min na siatkę i 25 min razem; pełnego przebiegu E2E na gałęzi PR teraz się nie uruchamia —
+  wraca się do niego po naprawie nocnej regresji.
 - **Pytanie o folder źródeł** z lipca 2026 (DO9 a).
 
 ### Etap 1 — uszczelnienie odczytu i lustra
@@ -629,24 +633,27 @@ Krok 1 — testy zamrażające obecne zachowanie (przed pierwszą zmianą kodu):
   wieku oraz lek poza wskazaniem wiekowym — z potwierdzeniem i bez. Dziś nie znaleziono żadnego testu progów tych
   uwag.
 
-Przygotowane w PR #1295 (otwarty, jeszcze nie scalony): trzy siatki z zamrożonym wynikiem (monitor w formularzu, monitor
-z zapisanym pacjentem i dziennikiem, „Zalecenia”), każda z testem kontrolnym, który psuje kod w kopii strony.
-Osobliwości kliniczne zamrożone we wzorcach i decyzje właściciela z 2026-12-16 — sekcja „Osobliwości zamrożone w
-siatkach”.
+Przygotowane w PR #1295 (scalony 2026-12-16): trzy siatki z zamrożonym wynikiem (monitor w formularzu, monitor z
+zapisanym pacjentem i dziennikiem, „Zalecenia”), każda z testem kontrolnym, który psuje kod w kopii strony. Osobliwości
+kliniczne zamrożone we wzorcach i decyzje właściciela z 2026-12-16 — sekcja „Osobliwości zamrożone w siatkach”.
 
 Krok 2a — dane (nie wymaga DO9):
 
-- Katalog leków (4 preparaty) istnieje w całości tylko w zminifikowanym `obesity_therapy.js` i nie jest czystymi
-  danymi: ma w sobie funkcje uwag kwalifikacyjnych. Do pliku danych przechodzi 1:1 tabela: klucz, nazwa, substancja,
-  częstość, dawki, wiek minimalny — z polem źródła do uzupełnienia przez właściciela. Plik danych to plik już ładowany
-  na obu stronach albo część paczki interfejsu wizyt (bez nowego żądania instalacji). `obesity_therapy.js` zostaje bez
-  zmian (do kroku 2b), z testem równości obu tabel.
+- Katalog leków (4 preparaty) istnieje w całości tylko w zminifikowanym `obesity_therapy.js` i nie jest czystymi danymi:
+  ma w sobie funkcje uwag kwalifikacyjnych. Do pliku danych przechodzi 1:1 tabela: klucz, nazwa, substancja, częstość,
+  dawki, wiek minimalny — z polem źródła: u Wegovy i Saxendy wersja dokumentu z `docs/clinical/ALGORITHMS.md`, u Mysimby
+  i Mounjaro data dokumentu na stronie EMA i data pobrania (DO10, przyjęte 2026-12-16). Tabel dawek nie porównano w
+  całości z ChPL (sekcja „Czego nie sprawdzono”), więc PR z plikiem danych porównuje je ze wskazanymi dokumentami i
+  opisuje różnice; wartości przechodzą 1:1. Plik danych to plik już ładowany na obu stronach albo część paczki
+  interfejsu wizyt (bez nowego żądania instalacji). `obesity_therapy.js` zostaje bez zmian do kroku 2b (poza poprawkami
+  tekstów Z opisanymi w kroku 2b), z testem równości obu tabel.
 - Monitor czyta dawki i częstość z atrybutów opcji listy leków (`data-dawki`, `data-czestosc`). Częstość ma jeszcze
   dwie ręczne kopie: w `vilda_auth_ui.js` (bez Mysimby) i w osi czasu sejfu. Kopii nie scala się bez decyzji (DO10).
 
 Krok 2b — po decyzji DO9, osobny PR: czytelne źródło `obesity_therapy.js` (sekcja „Czytelne źródło plików otyłości”,
 droga W2) i przepięcie „Zaleceń” na ten sam plik danych, z dowodem równoważności. Do tego kroku `obesity_therapy.js`
-zostaje bez zmian. Krok jest warunkiem etapu 7b i usunięcia kodu „Ustaw” w 8b.
+zmieniają tylko małe poprawki tekstów Z1–Z3, Z5, Z10–Z16, Z18 i Z19 (sekcja „Osobliwości zamrożone w siatkach”). Krok
+jest warunkiem etapu 7b i usunięcia kodu „Ustaw” w 8b.
 
 Krok 3 — czytelne funkcje w module Karty, każda z testem różnicowym wobec monitora: wiersz tabeli (wiek, BMI, redukcja
 masy i BMI od Włączenia cyklu), sprawdzenie pól wpisu, przydział wpisu do cyklu. Sondy pokazały różnice na brzegach —
@@ -770,10 +777,12 @@ Zakres (makieta przed kodem):
 - **Zapis:** wpis do dziennika z oznaczeniem wizyty → lista i klucz modułu → zapis wizyty od razu, z kontrolą zapisanej
   listy (jak w GH). Zapis od razu, bez „Zapisz zmiany” i bez „Cofnij” — przyjęte 2026-12-16 (DO4 e). W nowej, jeszcze
   niezapisanej wizycie kolejność to: zapis wizyty (`ensureRecorded`) → wpis → lista i klucz modułu → drugi zapis wizyty
-  (DO4 f). Test obejmuje nieudany drugi zapis. Zapis wizyty od razu po wpisie jest tylko dla zdarzeń przebiegu. Pierwszy
-  zapis nowej, jeszcze niezapisanej wizyty przed wpisem (`ensureRecorded`) dotyczy każdego wpisu z oznaczeniem wizyty,
-  także Kontynuacji z etapu 4 (DO4 f). Kod zapisu to kopia wzorca GH z przeniesionymi testami; wydzielenie wspólnego
-  modułu dopiero po 5b GH.
+  (DO4 f). Test obejmuje nieudany drugi zapis. Zapis wizyty od razu po wpisie jest tylko dla zdarzeń przebiegu (także po
+  poprawce zmieniającej przebieg, usunięciu, cofnięciu usunięcia i unieważnieniu — etap 6, DO16). Pierwszy zapis nowej,
+  jeszcze niezapisanej wizyty przed wpisem (`ensureRecorded`) dotyczy każdego wpisu z oznaczeniem wizyty, także
+  Kontynuacji z etapu 4 (DO4 f). Test: po Włączeniu, Zakończeniu i zmianie leku w Karcie listy „Leczenie otyłości:
+  aktualnie leczeni / lek X” pokazują zmianę od razu (DO16, przyjęta 2026-12-16). Kod zapisu to kopia wzorca GH z
+  przeniesionymi testami; wydzielenie wspólnego modułu dopiero po 5b GH.
 - **Nieudany zapis listy albo wizyty:** wpis zostaje w dzienniku, nic nie jest usuwane, a Karta pokazuje żółtą linię
   (DO4). Różnica wobec GH dotyczy tylko kroku listy: GH cofa wtedy notatkę o unieważnieniu (decyzje O 1–8). Po
   nieudanym zapisie wizyty także w GH notatka zostaje.
@@ -835,6 +844,14 @@ Zakres (makieta przed kodem):
   przeglądarce) — etap dodaje blokadę takiej poprawki, z testem.
 - **Bez nowego trwałego usuwania.** GH po nieudanym zapisie listy usuwa notatkę o unieważnieniu (`cofnijNotatki`). Ten
   plan tego nie kopiuje (instrukcja EDM § 2 pkt 7).
+- **Zapis wizyty od razu** (DO16, przyjęta 2026-12-16): poprawka zmieniająca przebieg, usunięcie zdarzenia przebiegu,
+  cofnięcie tego usunięcia i unieważnienie — tylko w nowej albo najpóźniej zapisanej wizycie (zasada 4, jak „Popraw”
+  wyżej) — zapisują wizytę od razu, tak jak nowy wpis w etapie 5: wersja wpisu z oznaczeniem wizyty (Kontynuacja ze
+  źródłem „Pacjent” bez oznaczenia — DO4 a), lista i klucz modułu, potem zapis wizyty z kontrolą zapisanej listy; w
+  nowej, jeszcze niezapisanej wizycie najpierw `ensureRecorded` (DO4 f). Dotyczy to także napraw z tego etapu, które są
+  takimi działaniami. Nieudany zapis — jak w etapie 5: nic nie jest usuwane, a Karta pokazuje żółtą linię. Bez tego
+  listy pacjentów czekałyby na „Zapisz zmiany” albo „Zakończ wizytę”. Test: po każdym z tych działań listy „Leczenie
+  otyłości: aktualnie leczeni / lek X” pokazują zmianę od razu.
 - **Kosz** (DO4): przed przeniesieniem do Kosza wizyty, w której powstały zdarzenia przebiegu, Karta ostrzega. Wpis
   zostaje w dzienniku z oznaczeniem „wizyta w Koszu”. Wizyta przywrócona z Kosza wraca ze starym lustrem. Naprawia je
   dopiero zapis: tej wizyty po otwarciu (jeśli jest najpóźniej zapisana) albo nowej wizyty; samo otwarcie niczego nie
@@ -855,10 +872,11 @@ Zakres (makieta przed kodem):
 - Konflikt wersji i „Wybierz wersję” zostają bez zmian, także poza wizytą; wybór wersji może przywrócić unieważniony
   wpis (DO2 f, przyjęta 2026-12-16).
 - **Testy i warunek przyjęcia:** unieważnienie z przyczyną czytane dzisiejszym kodem (wpis widoczny jako usunięty);
-  ukryte „Przywróć”; unieważniony wpis dodany ponownie w DocPro albo w starszej wersji aplikacji (stan opisany, do
-  8a); blokada poprawki wpisu wycofanego; ostrzeżenie przed Koszem i oznaczenie „wizyta w Koszu”; przywrócenie wizyty
-  z Kosza i żółta linia; każda naprawa przechodzi przez reguły cykli i dziennik; dwie wersje wpisu po unieważnieniu;
-  „Popraw” zmieniające przebieg z pytaniem potwierdzającym.
+  ukryte „Przywróć”; unieważniony wpis dodany ponownie w DocPro albo w starszej wersji aplikacji (stan opisany, do 8a);
+  blokada poprawki wpisu wycofanego; ostrzeżenie przed Koszem i oznaczenie „wizyta w Koszu”; przywrócenie wizyty z Kosza
+  i żółta linia; każda naprawa przechodzi przez reguły cykli i dziennik; dwie wersje wpisu po unieważnieniu; „Popraw”
+  zmieniające przebieg z pytaniem potwierdzającym; zapis wizyty od razu i listy pacjentów aktualne od razu po poprawce
+  zmieniającej przebieg, usunięciu, cofnięciu usunięcia i unieważnieniu (DO16).
 - Obsługa z klawiatury i czytnika ekranu — wymagania jak w etapie 1 planu GH (`docs/GH_DO_KARTY_PLAN.md`, „Obsługa z
   klawiatury i czytnika ekranu”): fokus po otwarciu okna, Esc i powrót fokusu na przycisk, który je otworzył, odmowy i
   ostrzeżenia czytane przez czytnik; na telefonie okno nie wchodzi pod dolne menu. Testy: klawiatura, powrót fokusu,
@@ -1023,8 +1041,9 @@ Wymaga zmiany decyzji z 2026-11-19 („bez zmiany sejfu”) i przeliczenia bazy 
 Właściciel odrzucił tę drogę 2026-11-19 ze względu na zmianę obrazu sejfu i kolejkę E3-PR0, wstrzymaną decyzją z
 2026-11-26 (`docs/SYNC_PRZYROSTOWA_PLAN.md`). Sam plik sejfu jest od tamtej pory zmieniany dalej — ponad 20 commitów do
 2026-12-15. Czy i kiedy wrócić do tej drogi, właściciel rozstrzygnie osobną decyzją po 8b, bez terminu (DO1 c, przyjęta
-2026-12-15). Po odpowiedzi właściciela z 2026-12-16, że listy muszą być aktualne od razu, termin jest znów otwarty —
-DO16 (propozycja: bez zmiany).
+2026-12-15). Po odpowiedzi właściciela z 2026-12-16, że listy muszą być aktualne od razu, termin wrócił do decyzji jako
+DO16; tego samego dnia właściciel przyjął propozycję: bez zmiany terminu. Jeżeli żółta linia będzie się pojawiać w
+praktyce, właściciel wraca do etapu 9 wcześniej.
 
 ## Czytelne źródło plików otyłości
 
@@ -1106,7 +1125,7 @@ Spostrzeżenia (nie oceniano ich merytorycznie; te, które wymagają decyzji, ma
   początku leczenia (otwarte od P-KOTWICA). Przeniesienie Włączenia do Karty tego nie zmienia; zmiana byłaby
   kliniczna.
 - Tabele dawek Mysimby i Mounjaro oraz reguły pominiętej dawki nie mają własnego wpisu ze źródłem w `ALGORITHMS.md`;
-  daty ChPL Mysimby i Mounjaro są tam oznaczone „do uzupełnienia”.
+  daty ChPL Mysimby i Mounjaro są tam oznaczone „do uzupełnienia” — sposób zapisu wersji przyjęto 2026-12-16 (DO10).
 - Wiersz rejestru `OBESITY-RX` na początku `ALGORITHMS.md` jest nieaktualny („kontrola składni…”), choć istnieją testy
   kryteriów, kotwicy, cykli i dziennika.
 
@@ -1156,14 +1175,15 @@ o R-13, a etap 1 z DO14 — o R-15. R-14 jest poza tym planem, z wyjątkiem zmia
 wizyty robi kopia (DO1 d, 2026-12-15; instrukcja EDM § 2 pkt 28). Każdy PR tych etapów ma w opisie sekcję
 „Dokumentacja medyczna (EDM)” (instrukcja § 4 pkt 2).
 
-Po tym planie (M1; DO2–DO4 przyjęte 2026-12-16, pytanie prawne DO2 d otwarte): zdarzenia przebiegu oraz ich poprawki i
-unieważnienia powstają tylko w otwartej wizycie (pkt 1). Poza wizytą zostaje Kontynuacja ze źródłem „Pacjent” z jej
-„Popraw”, „Usuń”, „Cofnij” i „Przywróć” — zapisany wyjątek (R-11) — oraz „Wybierz wersję”, także gdy przywraca
-unieważniony wpis (DO2 f). Unieważnienie zdarzenia przebiegu ma przyczynę (pkt 2, R-12). Wizytę po zdarzeniu przebiegu
-zapisuje dotychczasowy moduł wizyty, tylko dla jawnie otwartej wizyty (pkt 12). Tą samą drogą nowa, jeszcze niezapisana
-wizyta zapisuje się w całości przed swoim pierwszym wpisem z oznaczeniem wizyty — także przed zwykłą Kontynuacją z
-pomiarem wizyty (DO4 f). Lustro zmienia listę w zapisanej wizycie bez zachowania poprzedniej listy; śladem zmiany jest
-dziennik (pkt 6, R-14) — potwierdzone 2026-12-15 (DO1 d; instrukcja EDM § 2 pkt 28).
+Po tym planie (M1; DO2–DO4 i DO16 przyjęte 2026-12-16, pytanie prawne DO2 d otwarte): zdarzenia przebiegu oraz ich
+poprawki i unieważnienia powstają tylko w otwartej wizycie (pkt 1). Poza wizytą zostaje Kontynuacja ze źródłem „Pacjent”
+z jej „Popraw”, „Usuń”, „Cofnij” i „Przywróć” — zapisany wyjątek (R-11) — oraz „Wybierz wersję”, także gdy przywraca
+unieważniony wpis (DO2 f). Unieważnienie zdarzenia przebiegu ma przyczynę (pkt 2, R-12). Wizytę po zdarzeniu przebiegu,
+a także po poprawce zmieniającej przebieg, usunięciu zdarzenia przebiegu, cofnięciu tego usunięcia i unieważnieniu
+(DO16), zapisuje od razu dotychczasowy moduł wizyty, tylko dla jawnie otwartej wizyty (pkt 12). Tą samą drogą nowa,
+jeszcze niezapisana wizyta zapisuje się w całości przed swoim pierwszym wpisem z oznaczeniem wizyty — także przed zwykłą
+Kontynuacją z pomiarem wizyty (DO4 f). Lustro zmienia listę w zapisanej wizycie bez zachowania poprzedniej listy; śladem
+zmiany jest dziennik (pkt 6, R-14) — potwierdzone 2026-12-15 (DO1 d; instrukcja EDM § 2 pkt 28).
 
 ## Testy i ograniczenia
 
@@ -1206,11 +1226,14 @@ dziennik (pkt 6, R-14) — potwierdzone 2026-12-15 (DO1 d; instrukcja EDM § 2 p
 
 Siatki z kroku 1 etapu 3 (PR #1295) zamrażają dzisiejszy wynik aplikacji, także tam, gdzie wygląda on na błąd. Pełny
 opis z przykładami przypadków jest w opisie PR #1295. Właściciel 2026-12-16 przyjął według rekomendacji klasyfikację
-Z1–Z9 i M1–M15; Z10–Z19 znaleziono po tej decyzji i czekają na nią. Każda poprawka to zmiana kliniczna (`AGENTS.md`
-§ 3): osobny PR z tabelą przypadków „wejście → wynik”, a wzorzec siatki zmienia się w tym samym PR. Poprawki tekstów w
-`obesity_therapy.js` (Z1–Z3, Z5 oraz przyjęte z Z10–Z16, Z18 i Z19) to małe zmiany przed krokiem 2b etapu 3. Z1 nie
-czeka na decyzje o Z10–Z19: te, które zapadną później, idą kolejnym małym PR; czytelne źródło z kroku 2b odtwarza się
-już z poprawionej wersji.
+Z1–Z9 i M1–M15; Z10–Z19 znaleziono po tej decyzji, a właściciel przyjął je tego samego dnia, w drugiej rundzie, według
+propozycji. Każda poprawka to zmiana kliniczna (`AGENTS.md` § 3): osobny PR z tabelą przypadków „wejście → wynik”, a
+wzorzec siatki zmienia się w tym samym PR. Poprawki tekstów w `obesity_therapy.js` (Z1–Z3, Z5, Z10–Z16, Z18 i Z19) i w
+`obesity_response_criteria.js` (Z17) to małe zmiany przed krokiem 2b etapu 3. Z10–Z19 idą w tym samym małym PR co
+Z1 albo kolejnym małym PR zaraz po nim, na przykład gdy tabela przypadków byłaby za duża na jeden przegląd. Brzmienia
+Z10–Z19 w tabeli to propozycje przyjęte co do treści; dokładny tekst właściciel widzi w PR na tabeli przypadków. Zakres
+i brzmienie Z1 u dorosłych zostają propozycją do akceptacji w PR z tabelą przypadków (wiersz Z1). Czytelne źródło z
+kroku 2b odtwarza się już z poprawionej wersji.
 
 Sprawdzenie z ChPL (2026-12-16, na prośbę właściciela przy Z2). Zdania „Zaleceń dla pacjenta” i „Informacji dodatkowych”
 porównano z ChPL pobranymi z EMA: Mounjaro, Mysimba i Wegovy po polsku i po angielsku, Saxenda tylko po angielsku
@@ -1233,16 +1256,16 @@ pkt 4.1 i 4.2 potwierdzają Z11 i Z14, a zmieniają opis Z17; znalazła też Z18
 | Z7 | BMI 26,9965 i 29,9965 dostaje uwagę dla niższego przedziału, choć wszędzie widać 27,0 i 30,0 | poprawić: próg od tej samej wartości (do 0,1), którą widać | osobny PR |
 | Z8 | brak masy albo wzrostu daje wynik jak spełnione kryterium | poprawić: komunikat, że bez masy albo wzrostu kwalifikacji nie da się ocenić | osobny PR |
 | Z9 | treść schowanych sekcji i dymek po odmowie zdjęte ze wzorca | bez decyzji | — |
-| Z10 | Mysimba, zalecenia: „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” ChPL pkt 4.1 i 4.2: po 16 tygodniach odstawić, jeśli masa ciała nie zmniejszyła się o co najmniej 5%; potem weryfikacja raz w roku | do decyzji; propozycja: brzmienie z ChPL i ulotki — „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.” | razem z Z1 |
-| Z11 | Saxenda, „Informacje dodatkowe” dla każdego wieku: „Jeśli dawka podtrzymująca (3,0 mg/d) nie jest tolerowana – leczenie należy przerwać.” ChPL pkt 4.2 (EN i PL): u dorosłych rozważyć przerwanie, jeśli kolejny krok dawki nie jest tolerowany przez dwa kolejne tygodnie; u dzieci 6–11 i młodzieży 12–17 lat dawkę zwiększa się do 3,0 mg albo do maksymalnej dawki tolerowanej — zdanie jest z tym sprzeczne | do decyzji; propozycja: zdanie zależne od wieku, w brzmieniu ChPL | razem z Z1 |
-| Z12 | zdanie o poważnych objawach z przewodu pokarmowego jest w zaleceniach Wegovy, Saxendy i Mounjaro w dwóch wersjach: od 18 lat i bez wieku „…należy rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki…”, poniżej 18 lat „…należy rozważyć opóźnienie zwiększenia dawki lub powrót do maksymalnej dawki tolerowanej przez pacjenta.” Pierwsza pochodzi z ChPL Wegovy (pkt 4.2, część „Dorośli”), która mówi „można rozważyć”. Drugiej nie ma w żadnej ChPL: u młodzieży (Wegovy, Saxenda) i dzieci 6–11 lat (Saxenda) ChPL mówi tylko, że dawkę zwiększa się do dawki podtrzymującej albo do maksymalnej dawki tolerowanej. ChPL Mounjaro takiej rady nie ma, a ChPL Saxendy ma tylko regułę z Z11 | do decyzji; propozycja: tylko u dorosłych na Wegovy, ze słowami „można rozważyć”; poniżej 18 lat bez tego zdania (u Wegovy zostaje zdanie o maksymalnej dawce tolerowanej z Z1); u Saxendy zdanie z Z11; u Mounjaro bez tego zdania | razem z Z1 |
-| Z13 | Wegovy, „Informacje dodatkowe”: „…można rozważyć opóźnienie kolejnego zwiększenia o 4 tygodnie.” ChPL nie podaje „o 4 tygodnie”; zdanie z ChPL (opóźnić zwiększenie albo wrócić do poprzedniej dawki) stoi już obok | do decyzji; propozycja: usunąć to zdanie | razem z Z1 |
-| Z14 | Saxenda, „Informacje dodatkowe”: „W razie nietolerancji można rozważyć opóźnienie eskalacji o dodatkowy tydzień.” ChPL (EN i PL) tego nie podaje | do decyzji; propozycja: usunąć to zdanie (zostaje zdanie z Z11) | razem z Z1 |
-| Z15 | Wegovy, pominięta dawka: brak zdania z ChPL pkt 4.2 „Jeżeli pominięto więcej dawek, należy rozważyć zmniejszenie dawki, którą ponownie rozpocznie się leczenie.” | do decyzji; propozycja: dopisać | razem z Z1 |
-| Z16 | Mounjaro, miejsce wstrzyknięcia: w zaleceniach „podskórnie w brzuch, udo lub ramię”, w „Informacjach dodatkowych” „Podanie podskórne (brzuch/udo/ramię)”. ChPL pkt 4.2: w ramię (tylna powierzchnia górnej części) wstrzykuje inna osoba | do decyzji; propozycja: brzmienie z ChPL w obu miejscach | razem z Z1 |
-| Z17 | `obesity_response_criteria.js`: u Mysimby brak reguły z ChPL pkt 4.2 „Leczenie produktem Mysimba należy przerwać po upływie roku, jeśli u pacjentów nie nastąpiła utrata co najmniej 5% początkowej masy ciała” — ani w polu `zdanie` („Zalecenia”, „Postępy”), ani w polu `rule`, które pokazuje werdykt Karty; u Saxendy 12–17 lat `zdanie` mówi „zmniejszenia BMI lub BMI o jedno odchylenie standardowe o co najmniej 4%”. To przeróbka polskiej ChPL pkt 4.1, niejasnej w tym miejscu („zmniejszenia wartości wskaźnika BMI lub BMI z jednym odchyleniem standardowym o co najmniej 4%”); ChPL EN: „BMI or BMI z score”, polska ChPL dla dzieci 6–11 lat: „BMI lub Z-score BMI” | do decyzji; propozycja: u Mysimby reguła po roku w brzmieniu ChPL, w `zdanie` i w `rule`; u Saxendy 12–17 lat „BMI lub Z-score BMI”, jak polska ChPL dla 6–11 lat i ChPL EN; progi i terminy w pliku bez zmian | razem z Z1 |
-| Z18 | Mounjaro: „Informacje dodatkowe” mówią „Brak wskazania pediatrycznego w UE (dorośli ≥18 r.ż.).”, a uwaga kwalifikacyjna poniżej 18 lat kończy się „(brak wskazania pediatrycznego w UE, wg ChPL)”. ChPL (PL i EN) pkt 4.1: Mounjaro jest wskazany w cukrzycy typu 2 także u dzieci i młodzieży od 10 lat, a w kontroli masy ciała tylko u dorosłych; pkt 4.2: poniżej 18 lat w kontroli masy ciała nie określono bezpieczeństwa ani skuteczności | do decyzji; propozycja: w „Informacjach dodatkowych” „Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).”; w uwadze kwalifikacyjnej, która już mówi o leczeniu otyłości, nawias „(ChPL, pkt 4.1)” zamiast „(brak wskazania pediatrycznego w UE, wg ChPL)” | razem z Z1 |
-| Z19 | Mysimba, zalecenia: „unikać posiłków wysokotłuszczowych w trakcie przyjmowania leku.” ChPL (PL i EN) takiej rady nie podaje: pkt 4.2 i 4.5 oraz ulotka — tabletki najlepiej przyjmować podczas posiłku; pkt 5.2 podaje tylko, że posiłek wysokotłuszczowy zwiększa stężenia obu substancji | do decyzji; propozycja: „tabletki najlepiej przyjmować podczas posiłku” zamiast tego zdania | razem z Z1 |
+| Z10 | Mysimba, zalecenia: „Po około 16 tygodniach leczenia należy ocenić skuteczność terapii.” ChPL pkt 4.1 i 4.2: po 16 tygodniach odstawić, jeśli masa ciała nie zmniejszyła się o co najmniej 5%; potem weryfikacja raz w roku | przyjęte 2026-12-16 według propozycji: brzmienie z ChPL i ulotki — „Po 16 tygodniach, a następnie raz w roku lekarz oceni, czy kontynuować leczenie. Lek odstawia się, jeśli masa ciała nie zmniejszyła się o co najmniej 5% masy początkowej.” | razem z Z1 |
+| Z11 | Saxenda, „Informacje dodatkowe” dla każdego wieku: „Jeśli dawka podtrzymująca (3,0 mg/d) nie jest tolerowana – leczenie należy przerwać.” ChPL pkt 4.2 (EN i PL): u dorosłych rozważyć przerwanie, jeśli kolejny krok dawki nie jest tolerowany przez dwa kolejne tygodnie; u dzieci 6–11 i młodzieży 12–17 lat dawkę zwiększa się do 3,0 mg albo do maksymalnej dawki tolerowanej — zdanie jest z tym sprzeczne | przyjęte 2026-12-16 według propozycji: zdanie zależne od wieku, w brzmieniu ChPL | razem z Z1 |
+| Z12 | zdanie o poważnych objawach z przewodu pokarmowego jest w zaleceniach Wegovy, Saxendy i Mounjaro w dwóch wersjach: od 18 lat i bez wieku „…należy rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki…”, poniżej 18 lat „…należy rozważyć opóźnienie zwiększenia dawki lub powrót do maksymalnej dawki tolerowanej przez pacjenta.” Pierwsza pochodzi z ChPL Wegovy (pkt 4.2, część „Dorośli”), która mówi „można rozważyć”. Drugiej nie ma w żadnej ChPL: u młodzieży (Wegovy, Saxenda) i dzieci 6–11 lat (Saxenda) ChPL mówi tylko, że dawkę zwiększa się do dawki podtrzymującej albo do maksymalnej dawki tolerowanej. ChPL Mounjaro takiej rady nie ma, a ChPL Saxendy ma tylko regułę z Z11 | przyjęte 2026-12-16 według propozycji: tylko u dorosłych na Wegovy, ze słowami „można rozważyć”; poniżej 18 lat bez tego zdania (u Wegovy zostaje zdanie o maksymalnej dawce tolerowanej z Z1); u Saxendy zdanie z Z11; u Mounjaro bez tego zdania | razem z Z1 |
+| Z13 | Wegovy, „Informacje dodatkowe”: „…można rozważyć opóźnienie kolejnego zwiększenia o 4 tygodnie.” ChPL nie podaje „o 4 tygodnie”; zdanie z ChPL (opóźnić zwiększenie albo wrócić do poprzedniej dawki) stoi już obok | przyjęte 2026-12-16 według propozycji: usunąć to zdanie | razem z Z1 |
+| Z14 | Saxenda, „Informacje dodatkowe”: „W razie nietolerancji można rozważyć opóźnienie eskalacji o dodatkowy tydzień.” ChPL (EN i PL) tego nie podaje | przyjęte 2026-12-16 według propozycji: usunąć to zdanie (zostaje zdanie z Z11) | razem z Z1 |
+| Z15 | Wegovy, pominięta dawka: brak zdania z ChPL pkt 4.2 „Jeżeli pominięto więcej dawek, należy rozważyć zmniejszenie dawki, którą ponownie rozpocznie się leczenie.” | przyjęte 2026-12-16 według propozycji: dopisać | razem z Z1 |
+| Z16 | Mounjaro, miejsce wstrzyknięcia: w zaleceniach „podskórnie w brzuch, udo lub ramię”, w „Informacjach dodatkowych” „Podanie podskórne (brzuch/udo/ramię)”. ChPL pkt 4.2: w ramię (tylna powierzchnia górnej części) wstrzykuje inna osoba | przyjęte 2026-12-16 według propozycji: brzmienie z ChPL w obu miejscach | razem z Z1 |
+| Z17 | `obesity_response_criteria.js`: u Mysimby brak reguły z ChPL pkt 4.2 „Leczenie produktem Mysimba należy przerwać po upływie roku, jeśli u pacjentów nie nastąpiła utrata co najmniej 5% początkowej masy ciała” — ani w polu `zdanie` („Zalecenia”, „Postępy”), ani w polu `rule`, które pokazuje werdykt Karty; u Saxendy 12–17 lat `zdanie` mówi „zmniejszenia BMI lub BMI o jedno odchylenie standardowe o co najmniej 4%”. To przeróbka polskiej ChPL pkt 4.1, niejasnej w tym miejscu („zmniejszenia wartości wskaźnika BMI lub BMI z jednym odchyleniem standardowym o co najmniej 4%”); ChPL EN: „BMI or BMI z score”, polska ChPL dla dzieci 6–11 lat: „BMI lub Z-score BMI” | przyjęte 2026-12-16 według propozycji: u Mysimby reguła po roku w brzmieniu ChPL, w `zdanie` i w `rule`; u Saxendy 12–17 lat „BMI lub Z-score BMI”, jak polska ChPL dla 6–11 lat i ChPL EN; progi i terminy w pliku bez zmian | razem z Z1 |
+| Z18 | Mounjaro: „Informacje dodatkowe” mówią „Brak wskazania pediatrycznego w UE (dorośli ≥18 r.ż.).”, a uwaga kwalifikacyjna poniżej 18 lat kończy się „(brak wskazania pediatrycznego w UE, wg ChPL)”. ChPL (PL i EN) pkt 4.1: Mounjaro jest wskazany w cukrzycy typu 2 także u dzieci i młodzieży od 10 lat, a w kontroli masy ciała tylko u dorosłych; pkt 4.2: poniżej 18 lat w kontroli masy ciała nie określono bezpieczeństwa ani skuteczności | przyjęte 2026-12-16 według propozycji: w „Informacjach dodatkowych” „Brak wskazania w kontroli masy ciała poniżej 18 lat (ChPL, pkt 4.1).”; w uwadze kwalifikacyjnej, która już mówi o leczeniu otyłości, nawias „(ChPL, pkt 4.1)” zamiast „(brak wskazania pediatrycznego w UE, wg ChPL)” | razem z Z1 |
+| Z19 | Mysimba, zalecenia: „unikać posiłków wysokotłuszczowych w trakcie przyjmowania leku.” ChPL (PL i EN) takiej rady nie podaje: pkt 4.2 i 4.5 oraz ulotka — tabletki najlepiej przyjmować podczas posiłku; pkt 5.2 podaje tylko, że posiłek wysokotłuszczowy zwiększa stężenia obu substancji | przyjęte 2026-12-16 według propozycji: „tabletki najlepiej przyjmować podczas posiłku” zamiast tego zdania | razem z Z1 |
 
 Monitor:
 
@@ -1334,12 +1357,12 @@ Monitor:
 ## Decyzje do podjęcia przez właściciela
 
 Przyjęte 2026-12-15, według propozycji: DO1, DO12, DO13 (wariant A) i DO14 (a). Przyjęte 2026-12-16, według propozycji:
-wszystkie pozostałe decyzje z propozycją — zapis przy każdej z nich. Otwarte zostają pytania bez propozycji (DO2 d,
-DO9 a), daty ChPL w DO10 (od 2026-12-16 z propozycją), DO16, dopisana 2026-12-16 po odpowiedzi na pytanie pomocnicze,
-oraz Z10–Z19 — zdania niezgodne z ChPL znalezione 2026-12-16 (sekcja „Osobliwości zamrożone w siatkach”). Decyzje mają
-propozycję wykonawcy; właściciel może ją przyjąć, zmienić albo odrzucić. Bez propozycji są pytania, na które
-odpowiedzieć może tylko właściciel: DO9 (a). Daty ChPL w DO10 mają od 2026-12-16 propozycję. Zdanie o terminie oceny w
-zaleceniach Mounjaro rozstrzygnięto 2026-12-16 (Z2), a zdanie Mysimby czeka jako Z10, z propozycją. Bez propozycji jest
+wszystkie pozostałe decyzje z propozycją — zapis przy każdej z nich. Tego samego dnia, w drugiej rundzie, właściciel
+przyjął według propozycji także daty ChPL w DO10, DO16 (dopisaną po odpowiedzi na pytanie pomocnicze) oraz Z10–Z19 —
+zdania niezgodne z ChPL (sekcja „Osobliwości zamrożone w siatkach”). Otwarte zostają tylko pytania bez propozycji:
+DO2 (d) i DO9 (a). Decyzje mają propozycję wykonawcy; właściciel może ją przyjąć, zmienić albo odrzucić. Bez propozycji
+są pytania, na które odpowiedzieć może tylko właściciel: DO9 (a). Zdania o terminie oceny rozstrzygnięto 2026-12-16: w
+zaleceniach Mounjaro zdanie znika (Z2), a w zaleceniach Mysimby zastępuje je brzmienie z ChPL (Z10). Bez propozycji jest
 też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
 
 - **DO1** — magazyn danych. Warianty M1–M3 z sekcji „Sprawa do rozstrzygnięcia przed kodem”. Propozycja: **M1**, z
@@ -1452,7 +1475,8 @@ też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   tylko `obesity_therapy.js`, monitora nie odtwarzać — pod warunkiem siatki testów, która wykrywa celowo wprowadzone
   zmiany (sekcja „Czytelne źródło plików otyłości”). (d) Czy narzędzie dowodu równoważności ma wejść do `tools/` z
   własnym testem? Sprawa techniczna; propozycja: tak. **2026-12-16:** (b)–(d) przyjęte według propozycji; warunek z (c),
-  siatka testów wykrywająca celowe zmiany, jest w PR #1295. Punkt (a) czeka na odpowiedź właściciela.
+  siatka testów wykrywająca celowe zmiany, weszła z PR #1295 (scalony 2026-12-16). Punkt (a) czeka na odpowiedź
+  właściciela.
 - **DO10** — stałe, kopie reguł i pliki. Propozycja jak D8 i D12 planu GH: katalog leków i tabele dawek przechodzą 1:1
   do plików danych z polem źródła do uzupełnienia; uwagi kwalifikacyjne (funkcje z progami) zostają w
   `obesity_therapy.js`, pod testem zamrażającym z etapu 3, do czasu czytelnego źródła; kopii (silniki kwalifikacji,
@@ -1464,11 +1488,17 @@ też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   istniejącego pliku, którego D10 nie wybrała. Propozycja: tak. Alternatywa: nowy plik w paczce, dołączony do każdej z
   tych stron. Do oceny właściciela: zdania o terminie oceny w tekście zaleceń (Mysimba, Mounjaro), które nie pochodzą z
   pliku kryteriów. Do uzupełnienia przez właściciela: daty ChPL Mysimby i Mounjaro. **Przyjęta 2026-12-16 według
-  propozycji**; daty ChPL czekają. W pobranych z EMA plikach ChPL pole „Data zatwierdzenia tekstu” (pkt 10) jest puste —
-  także u Wegovy i Saxendy. Propozycja: zapisać jako wersję źródła datę dokumentu na stronie EMA i datę pobrania. Zdania
-  o terminie oceny: właściciel 2026-12-16 zdecydował, że zdanie w zaleceniach Mounjaro znika, jeżeli ChPL go nie podaje
-  — wynik sprawdzenia w sekcji „Osobliwości zamrożone w siatkach” (Z2). Zdanie Mysimby to Z10 — do decyzji. Zdanie o
-  terminie oceny w zaleceniach Mysimby czeka na decyzję jako Z10.
+  propozycji.** W pobranych z EMA plikach ChPL pole „Data zatwierdzenia tekstu” (pkt 10) jest puste — także u Wegovy i
+  Saxendy. Daty ChPL — **przyjęte tego samego dnia, w drugiej rundzie, według propozycji:** jako wersję źródła zapisuje
+  się datę dokumentu na stronie EMA i datę pobrania. Pytanie dotyczyło dat Mysimby i Mounjaro, a rekomendacja mówiła o
+  plikach ChPL pobranych z EMA — także o plikach Wegovy i Saxendy, na których opierają się poprawki Z1, Z11–Z15 i Z17.
+  Wersje dokumentów Wegovy i Saxendy przekazanych przez właściciela, zapisane w `docs/clinical/ALGORITHMS.md`, zostają
+  bez zmian. W pliku danych daty Mysimby i Mounjaro wpisuje PR z tym plikiem (krok 2a etapu 3). W
+  `docs/clinical/ALGORITHMS.md`, gdzie daty ChPL Mysimby i Mounjaro są dziś „do uzupełnienia”, wpisze je pierwszy PR
+  oparty na tych ChPL — PR z poprawkami Z1 i Z10–Z19 albo PR z plikami danych (`AGENTS.md` § 3: wersja dokumentu i wpis
+  w `ALGORITHMS.md`). Zdania o terminie oceny: właściciel 2026-12-16 zdecydował, że zdanie w zaleceniach Mounjaro znika,
+  jeżeli ChPL go nie podaje — wynik sprawdzenia w sekcji „Osobliwości zamrożone w siatkach” (Z2). W zaleceniach Mysimby
+  zdanie o ocenie po 16 tygodniach zastępuje brzmienie z ChPL (Z10, przyjęte 2026-12-16).
 - **DO11** — wdrożenie i wygaszanie w DocPro. (a) Potwierdzenie, że wszystkie urządzenia Gabinetu mają nową wersję —
   przed etapem 4 (wersja z etapu 1), przed włączeniem unieważniania w etapie 6 (wersja z etapu 6) i po wdrożeniu 8a
   (wersja z 8a — urządzenie bez niej dalej zapisuje w DocPro); blokady starszych wersji w aplikacji nie ma. Sprawdzenie:
@@ -1553,7 +1583,9 @@ też pytanie prawne z DO2 (d) — odpowiada na nie prawnik albo właściciel.
   wprost, że po tych działaniach wizyta zapisuje się od razu, z tym samym testem list — inaczej listy czekają na „Zapisz
   zmiany” albo „Zakończ wizytę”, a do tego czasu Karta pokazuje żółtą linię; jeżeli żółta linia będzie się pojawiać w
   praktyce, właściciel wraca do etapu 9 wcześniej. Alternatywa: etap 9 zaraz po 8b albo wcześniej — wymaga zmiany sejfu
-  i decyzji z 2026-11-19.
+  i decyzji z 2026-11-19. **Przyjęta 2026-12-16, w drugiej rundzie, według propozycji:** etap 9 bez zmiany terminu
+  (DO1 c); w etapie 6 wizyta zapisuje się od razu także po poprawce zmieniającej przebieg, usunięciu zdarzenia
+  przebiegu, cofnięciu tego usunięcia i unieważnieniu; w etapach 5 i 6 test, że listy pokazują zmianę od razu.
 
 Przypadki do DO13 — wpisy z jedną datą (sprawdzone na funkcjach `sprawdz` i `podziel` produkcyjnego modułu, na
 fikcyjnych punktach):
@@ -1576,7 +1608,7 @@ Pytania pomocnicze (nie są decyzjami, ale zmieniają wagę ryzyk):
 - Jak aktualne muszą być listy „Leczenie otyłości: aktualnie leczeni / lek X” — czy służą na przykład do recept? Jeżeli
   muszą być aktualne od razu, właściwą drogą jest etap 9, a nie M2 — wtedy trzeba wrócić do DO1 (c), gdzie 2026-12-15
   przyjęto etap 9 bez terminu, osobną decyzją po 8b. **Odpowiedź właściciela 2026-12-16:** tak, muszą być aktualne od
-  razu — DO16.
+  razu — DO16, przyjęta tego samego dnia według propozycji.
 - Czy u któregoś pacjenta po zmianie leku jednego dnia Karta pokazuje dziś „Zapis wymaga uporządkowania”? To
   potwierdziłoby usterkę U2. Sprawdzić może tylko właściciel. **Odpowiedź właściciela 2026-12-16:** takiego przypadku
   jeszcze nie było. U2 nie jest więc potwierdzona w danych; reguła kolejności (DO13, wariant A) zostaje, a raport stanu
@@ -1598,13 +1630,15 @@ Pytania pomocnicze (nie są decyzjami, ale zmieniają wagę ryzyk):
   4) — propozycja wykonawcy z etapu 4 („Zgodność wstecz nowych pól”); pytanie DO4 z 2026-12-16 tego nie obejmowało, więc
   do potwierdzenia w PR etapu 4.
 - Automatyczny zapis wizyty po zdarzeniu przebiegu to kopia wzorca GH z przeniesionymi testami; wspólny moduł dopiero po
-  5b GH. Sam zapis od razu — przyjęty 2026-12-16 (DO4 e).
+  5b GH. Sam zapis od razu — przyjęty 2026-12-16 (DO4 e); tego samego dnia rozszerzony na poprawkę zmieniającą przebieg,
+  usunięcie, cofnięcie usunięcia i unieważnienie (DO16).
 - „Postępy”, siatki, „Status”, werdykty Karty i statystyki czytają projekcję. Jej kształt się nie zmienia, ale wyniki
   mogą zmienić reguła kolejności z DO13 oraz punkty 2 i 5 zakresu etapu 1 (punkt lustra bez notatek; wpis z usuniętą
   wersją). Trajektoria na stronach wzrostu i porównanie kliniczne wizyt czytają listę z wizyty — dotyka ich etap 4
   (lustro).
-- Etap 9 jest kierunkiem bez terminu, do osobnej decyzji po 8b — przyjęto 2026-12-15 (DO1 c); termin jest znów otwarty w
-  DO16 (2026-12-16). Bisfosfoniany są poza etapami tego planu i czekają do 8a — przyjęto 2026-12-15 (DO12).
+- Etap 9 jest kierunkiem bez terminu, do osobnej decyzji po 8b — przyjęto 2026-12-15 (DO1 c); DO16 (2026-12-16)
+  zostawiła ten termin bez zmiany. Bisfosfoniany są poza etapami tego planu i czekają do 8a — przyjęto 2026-12-15
+  (DO12).
 - Etap 7b („Zalecenia” w Karcie) dopisano po drugim przeglądzie, wzorem GH; wchodzi, bo DO8 (wariant a) przyjęto
   2026-12-16.
 - Spis obliczeń i klasyfikacja testów są w repozytorium jako załączniki tego planu (w GH zostały poza nim).
@@ -1689,7 +1723,8 @@ dzisiejszy”; wartości z „ok.” to szacunki. Testy kilku urządzeń z sond 
   `docs/PATIENT_VISITS.md`.
 - Skąd „Zalecenia” w Karcie wezmą wiek, masę i wzrost i czy da to ten sam tekst co zakładka DocPro (etap 7b) — nie
   porównano.
-- Merytoryki progów, dawek i tekstów zaleceń — nie porównywano ich z ChPL.
+- Merytoryki progów i tabel dawek — nie porównywano ich z ChPL w całości. Zdania „Zaleceń dla pacjenta” i „Informacji
+  dodatkowych” porównano z ChPL 2026-12-16 (sekcja „Osobliwości zamrożone w siatkach”: Z1, Z2 i Z10–Z19).
 - Monitora bisfosfonianów.
 - Czy czytelne źródło `obesity_therapy.js` da się złożyć z wersji czytelnej i późniejszych zmian bez niespodzianek —
   sprawdzono mechanikę dowodu, nie wykonano odtworzenia.
