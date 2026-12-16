@@ -270,13 +270,21 @@ function Ch_startupPresentation(){
       Ch_startupChecked=true;
       var page=ge(),route=String(r.location&&r.location.hash||"");
       var clinical=page==="index.html"||page==="docpro.html"||page==="kalkulator-klirens.html"||page==="app.html"&&(!route||/^#\/(start|docpro|klirens)$/.test(route));
+      var tool=page==="app.html"&&/^#\/(cukrzyca|notatki|terminarz|lab|homa|steroidy|edu|ustawienia)$/.test(route);
       var session=r.VildaSession,patient=Ce();
-      if(clinical&&patient&&session&&typeof session.hasSessionKey==="function"&&session.hasSessionKey())
-        Ch_startupView={patient:patient,href:Ch_startupHref(),source:null,host:null,account:null};
+      if((clinical||tool)&&patient&&session&&typeof session.hasSessionKey==="function"&&session.hasSessionKey())
+        Ch_startupView={patient:patient,href:Ch_startupHref(),source:null,host:null,account:null,tool:tool};
     }
     var view=Ch_startupView;if(!view)return null;
     if(Ce()!==view.patient||Ch_startupHref()!==view.href||!Ch_startupOwner(r,view,"host")){Ch_retireStartup();return null}
     var context=Ch_saveContext(),win=context&&context.win,doc=context&&context.doc;
+    if(view.tool){
+      // Tools display their own indicator. Only reserve its empty label until
+      // the frame is ready or the host finishes loading, even on a failed load.
+      // Never enter the pending action state for Save, Documents or Clear.
+      if(o.readyState==="complete"||context&&Ch_saveSource(context)?.ready)Ch_retireStartup();
+      return null;
+    }
     // The shell creates its first iframe after Chrome mounts. An about:blank
     // document is not its clinical owner and cannot become the pinned source.
     if(context&&win&&doc&&win.document===doc&&(!o.getElementById("appPanes")||win.location&&/\/(index|docpro|kalkulator-klirens)\.html$/.test(win.location.pathname))){
@@ -424,6 +432,9 @@ function Ch_refreshSaveState(){
   }catch{}
   var presentation=Cm_navigationPresentation();
   if(presentation&&presentation.state){state=presentation.state==="new_patient"?"new":presentation.state;title=presentation.title}
+  if(state==="hidden"&&Ch_startupView?.tool){
+    state="loading";title="Trwa przywracanie sesji pacjenta";
+  }
   // A passive or still-loading pane can display the previous form's verified
   // outcome. The storage location belongs to the same source as that outcome.
   // P-FORMULARZ-BEZ-KARTY: a passive or loading pane carries the captured qualifier (name only).
@@ -2056,7 +2067,11 @@ function te(){
   Ch_unwatchOutside();
   if(!h)return;h.classList.remove("is-visible");O=false;var carrier=o.getElementById("vildaPatientChip");if(carrier)carrier.setAttribute("aria-expanded","false");Ch_refreshSaveState();
   setTimeout(function(){if(h&&!O)h.hidden=true},180);
-}function _e(){var presentation=Cm_navigationPresentation();if(presentation&&presentation.loading)return;O?te():it()}function _(){var e=o.getElementById("vildaUserChip");if(e){var t=o.getElementById("vildaUserValue"),a=o.getElementById("vildaUserAvatar"),n=o.getElementById("vildaUserAction");if(!(!t||!a||!n)){var s=r.VildaVault,i=r.VildaGuestMode===!0,d=s&&typeof s.getCurrentUser=="function"?s.getCurrentUser():null;if(!d&&!i&&!D&&$()){var c=!0;try{var u=r.VildaSession;u&&typeof u.hasSessionKey=="function"&&(c=!!u.hasSessionKey())}catch{}if(c){Ge();return}}(d||i)&&(D=!0),e.classList.remove("is-loading");var l;d&&!i?(e.classList.remove("is-guest"),e.classList.add("is-logged-in"),l=d.label||"U\u017Cytkownik",Q({accountLabel:l}),t.textContent=l,a.textContent=J(l),t.setAttribute("role","link"),t.setAttribute("tabindex","0"),t.setAttribute("title","Przejd\u017A do ustawie\u0144 konta"),a.removeAttribute("aria-hidden"),a.setAttribute("role","link"),a.setAttribute("tabindex","0"),a.setAttribute("aria-label",t.getAttribute("title")),n.title="Wyloguj si\u0119",n.setAttribute("aria-label","Wyloguj si\u0119"),n.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>'):(e.classList.remove("is-logged-in"),e.classList.add("is-guest"),oe(),t.textContent=i?"Tryb go\u015Bcia":"Niezalogowany",t.removeAttribute("role"),t.removeAttribute("tabindex"),t.removeAttribute("title"),a.setAttribute("aria-hidden","true"),a.removeAttribute("role"),a.removeAttribute("tabindex"),a.removeAttribute("aria-label"),a.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>',n.title="Zaloguj si\u0119",n.setAttribute("aria-label","Zaloguj si\u0119"),n.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>'),B(e),st(d,i,l);var v=!!(d&&!i);ot(v)}}}function ot(e){try{r.sessionStorage&&r.sessionStorage.setItem(be,e?"1":"0")}catch{}for(var t=o.querySelectorAll('[data-auth-only="true"]'),a=0;a<t.length;a++){var n=t[a];n.style.display=e?"":"none"}}function st(user,guest,label){
+}function _e(){
+  var presentation=Cm_navigationPresentation();
+  if(presentation?.loading||Ch_statusAnchor?.getAttribute("data-save-state")==="loading")return;
+  O?te():it();
+}function _(){var e=o.getElementById("vildaUserChip");if(e){var t=o.getElementById("vildaUserValue"),a=o.getElementById("vildaUserAvatar"),n=o.getElementById("vildaUserAction");if(!(!t||!a||!n)){var s=r.VildaVault,i=r.VildaGuestMode===!0,d=s&&typeof s.getCurrentUser=="function"?s.getCurrentUser():null;if(!d&&!i&&!D&&$()){var c=!0;try{var u=r.VildaSession;u&&typeof u.hasSessionKey=="function"&&(c=!!u.hasSessionKey())}catch{}if(c){Ge();return}}(d||i)&&(D=!0),e.classList.remove("is-loading");var l;d&&!i?(e.classList.remove("is-guest"),e.classList.add("is-logged-in"),l=d.label||"U\u017Cytkownik",Q({accountLabel:l}),t.textContent=l,a.textContent=J(l),t.setAttribute("role","link"),t.setAttribute("tabindex","0"),t.setAttribute("title","Przejd\u017A do ustawie\u0144 konta"),a.removeAttribute("aria-hidden"),a.setAttribute("role","link"),a.setAttribute("tabindex","0"),a.setAttribute("aria-label",t.getAttribute("title")),n.title="Wyloguj si\u0119",n.setAttribute("aria-label","Wyloguj si\u0119"),n.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"></path><polyline points="16 17 21 12 16 7"></polyline><line x1="21" y1="12" x2="9" y2="12"></line></svg>'):(e.classList.remove("is-logged-in"),e.classList.add("is-guest"),oe(),t.textContent=i?"Tryb go\u015Bcia":"Niezalogowany",t.removeAttribute("role"),t.removeAttribute("tabindex"),t.removeAttribute("title"),a.setAttribute("aria-hidden","true"),a.removeAttribute("role"),a.removeAttribute("tabindex"),a.removeAttribute("aria-label"),a.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="12" cy="8" r="5"></circle><path d="M20 21a8 8 0 0 0-16 0"></path></svg>',n.title="Zaloguj si\u0119",n.setAttribute("aria-label","Zaloguj si\u0119"),n.innerHTML='<svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M15 3h4a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2h-4"></path><polyline points="10 17 15 12 10 7"></polyline><line x1="15" y1="12" x2="3" y2="12"></line></svg>'),B(e),st(d,i,l);var v=!!(d&&!i);ot(v)}}}function ot(e){try{r.sessionStorage&&r.sessionStorage.setItem(be,e?"1":"0")}catch{}for(var t=o.querySelectorAll('[data-auth-only="true"]'),a=0;a<t.length;a++){var n=t[a];n.style.display=e?"":"none"}}function st(user,guest,label){
   var footers=o.querySelectorAll('.chrome-menu-footer');
   for(var index=0;index<footers.length;index++){
     var footer=footers[index],avatar=footer.querySelector('[data-vilda-chrome-drawer-avatar]'),value=footer.querySelector('[data-vilda-chrome-drawer-user-value]'),icon=footer.querySelector('[data-vilda-chrome-drawer-action-icon]'),action=footer.querySelector('[data-menu-logout]'),account=footer.querySelector('[data-menu-account]'),actionLabel=footer.querySelector('[data-vilda-chrome-drawer-action-label]');

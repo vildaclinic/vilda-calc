@@ -120,7 +120,16 @@ async function assertSaved(page, owner, expected, where, { popover = false, snap
     expect(state.reference, `${where}: niezmieniona baza prawdziwego zapisu`).toBe(expected.reference);
     expect(state.reference, `${where}: wspólna baza`).toBe(state.persisted);
     expect(state.current, `${where}: brak rzeczywistej edycji`).toBe(state.reference);
-    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator?.getState?.()), { message: where }).toBe('saved');
+    // On a tool route the visible frame can be ready before the shell's
+    // clinical owner. Check the visible label independently of that proxy.
+    if (owner !== page && where.startsWith('F5:')) {
+      const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+      await expect(badge).toBeVisible();
+      await expect(badge).toHaveAttribute('data-save-state', 'saved');
+      await expect(badge).toContainText('Zapisano na urządzeniu');
+    }
+    await expect.poll(() => page.evaluate(() => window.VildaSaveStatusIndicator?.getState?.()),
+      { message: where, timeout: 15_000 }).toBe('saved');
     const chip = page.locator('#vildaPatientChip');
     await expect(chip, where).toHaveClass(/vilda-save-state--saved(?:\s|$)/);
     await expect(chip).toHaveAttribute('title', /Dane pacjenta zapisane/);
@@ -236,6 +245,34 @@ test('powłoka: wszystkie 110 skierowanych par tras zachowują rzeczywisty zapis
   expect(await savedSnapshot(owner, expected.id)).toEqual(expected.vault);
 });
 
+test('powłoka: odświeżenie Cukrzycy z kartą nie pokazuje braku danych podczas ładowania', async ({ page }) => {
+  const fixture = await begin(page, true);
+  const route = ROUTES.find(item => item.id === 'cukrzyca');
+  await activate(page, route);
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const intercept = async request => { await wait; await request.continue(); };
+  const toolUrl = /\/cukrzyca\.html(?:\?|$)/;
+  await page.route(toolUrl, intercept);
+  const requested = page.waitForRequest(toolUrl);
+  const reload = page.reload({ waitUntil: 'load' });
+  try {
+    await requested;
+    const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+    await expect(badge).toBeVisible();
+    await expect(badge).toContainText('Wczytywanie…');
+    await expect(badge).toHaveAttribute('aria-busy', 'true');
+    await expect(badge).toHaveAttribute('aria-disabled', 'true');
+  } finally {
+    release();
+    await reload;
+    await page.unroute(toolUrl, intercept);
+  }
+  const owner = await readyRoute(page, route);
+  await settled(owner);
+  await assertSaved(page, owner, fixture.expected, 'F5:cukrzyca', { popover: true, snapshot: true });
+});
+
 for (const shell of [false, true]) {
   test(`${shell ? 'powłoka 11 tras' : '21 samodzielnych dokumentów'}: zimne wejście i F5 każdej strony zachowuje zapis`, async ({ page }) => {
     const fixture = await begin(page, shell);
@@ -294,3 +331,70 @@ for (const mobile of [false, true]) {
     await assertSaved(page, owner, fixture.expected, 'Dalej', { snapshot: true });
   });
 }
+
+test('powłoka: Cukrzyca ostrzega przy kolejnym F5 przed załadowaniem Startu i zachowuje szkic po anulowaniu', async ({ page, context, baseURL }) => {
+  await context.route(url => /^https?:$/.test(url.protocol) && url.origin !== new URL(baseURL).origin, request => request.abort());
+  const { frame, ids, expected } = await begin(page, true);
+  const other = await savedSnapshot(frame, ids.b);
+  const badge = page.locator('aside.sidebar-v2 [data-menu-save-status]');
+  await frame.locator('#height').fill('161');
+  await frame.locator('#height').blur();
+  await expect(badge).toHaveAttribute('data-save-state', 'dirty');
+  await expect.poll(async () => (await clinicalState(frame)).patient.height).toBe(161);
+  const draft = await clinicalState(frame);
+  expect(draft).toMatchObject({ pid: ids.a, draftPatientId: ids.a, draftVisitId: expected.clinical.draftVisitId });
+
+  const route = ROUTES.find(item => item.id === 'cukrzyca');
+  await activate(page, route);
+  await expect(badge).toHaveText('Niezapisane zmiany');
+  // Bez gotowego formularza w tle tylko Cukrzyca widzi już stan odtworzonego szkicu.
+  const forms = /\/(?:index|docpro|kalkulator-klirens)\.html\?embedded=1/;
+  let release;
+  const wait = new Promise(resolve => { release = resolve; });
+  const intercept = async pending => {
+    await wait;
+    if (!pending.request().failure()) await pending.continue();
+  };
+  await page.route(forms, intercept);
+  try {
+    const [first] = await Promise.all([
+      page.waitForEvent('dialog', { timeout: 15_000 }).then(async dialog => {
+        await dialog.accept();
+        return dialog.type();
+      }),
+      page.waitForRequest(/\/index\.html\?embedded=1/),
+      page.reload({ waitUntil: 'commit' }),
+    ]);
+    expect(first).toBe('beforeunload');
+    const owner = await readyRoute(page, route);
+    await expect.poll(() => owner.evaluate(() => window.VildaSaveStatusIndicator.getState())).toBe('dirty');
+    await expect(badge).toHaveText('Niezapisane zmiany');
+    await expect(page.locator('aside.sidebar-v2 [data-menu-patient-name]')).toHaveText('Fikcyjny Antoni');
+    // Chromium wymaga gestu użytkownika w nowym dokumencie przed ostrzeżeniem.
+    await openMenuSaveStatus(page);
+    await expect(page.locator('.vilda-save-popover .vsp-hero-title')).toHaveText('Niezapisane zmiany');
+    await page.keyboard.press('Escape');
+    await expect(page.locator('.vilda-save-popover')).toBeHidden();
+    const [type] = await Promise.all([
+      page.waitForEvent('dialog', { timeout: 15_000 }).then(async dialog => {
+        await dialog.dismiss();
+        return dialog.type();
+      }),
+      page.evaluate(() => location.reload()),
+    ]);
+    expect(type).toBe('beforeunload');
+    await expect(page).toHaveURL(/#\/cukrzyca$/);
+    expect(await clinicalState(owner)).toEqual(draft);
+    await expect(badge).toHaveText('Niezapisane zmiany');
+  } finally {
+    release();
+    await page.unrouteAll({ behavior: 'wait' });
+  }
+  const start = await activate(page, ROUTES[0]);
+  await expect(start.locator('#height')).toHaveValue('161');
+  await expect(badge).toHaveAttribute('data-save-state', 'dirty');
+  expect(await clinicalState(start)).toEqual(draft);
+  expect(await savedSnapshot(start, ids.a)).toEqual(expected.vault);
+  expect(await savedSnapshot(start, ids.b)).toEqual(other);
+  expect(await start.evaluate(() => window.VildaSaveStatusIndicator.getReferenceFingerprint())).toBe(expected.reference);
+});
