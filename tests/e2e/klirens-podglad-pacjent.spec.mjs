@@ -262,7 +262,7 @@ test('Klirens → DocPro po F5 odrzuca pierwszy zapis po równoległej zmianie p
   await page.waitForFunction(() => window.VildaDataImportExport.getSaveReadiness().ready);
   expect(await proof()).toEqual({ sealed:true, same:false });
   expect(await page.evaluate(() => window.VildaDataImportExport.saveUserDataWithReceipt()))
-    .toMatchObject({ saved:false, reason:'not-confirmed' });
+    .toMatchObject({ saved:false, reason:'visit-revision-changed' });
   expect(await history()).toEqual(before);
   await expect(page.locator('#weight')).toHaveValue('42');
   await expect(page.locator('#height')).toHaveValue('151');
