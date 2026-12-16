@@ -261,6 +261,70 @@ describe('native startup of an unassigned visit with a populated form', () => {
     },
   );
 
+  it.each(['same', 'visible', 'no write', 'account', 'owner', 'key', 'panel', 'patient', 'alias', 'unavailable', 'visit', 'session', 'selection', 'form', 'clear'])(
+    'the hidden intake value requires the exact confirmed anonymous Start write (%s)', async cause => {
+      const h = anonymousShell();
+      const home = h.host.VildaShell;
+      const writer = home.captureSessionWriter(h.win);
+      h.inputs.set('intakePal', { id: 'intakePal', value: '1.8', tagName: 'SELECT' });
+      h.setSession({ ...h.api.captureCurrentUserDataReadOnly(), visit: h.visit });
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(h.visit);
+      if (cause !== 'no write') expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+      const stored = h.persistence.readMainSession();
+      expect(stored.intake.pal).toBe('1.8');
+      if (cause !== 'visible') h.frame.hidden = true;
+      home.captureSessionWriter = () => null;
+      home.isSessionWriterCurrent = () => false;
+      if (cause === 'account') h.switchAccount();
+      if (cause === 'key') { h.lock(); h.setAuth(true, true); }
+      if (cause === 'selection') h.inputs.get('intakePal').value = '1.6';
+      if (cause === 'form') h.inputs.get('weight').value = '48';
+      if (cause === 'alias') h.win._vildaCurrentPatientId = ID_Y;
+      if (cause === 'unavailable') h.ss.getItem = () => { throw new Error('Fikcyjna awaria sesji'); };
+      if (cause === 'panel') h.win.VildaPanelPacjent.invalidateWriteAuthority();
+      if (cause === 'clear') h.win.dispatchEvent({ type: 'vilda:user-state-cleared' });
+      if (cause === 'patient') h.ss.setItem('vildaCurrentPatientId', ID_Y);
+      if (cause === 'visit') h.context.load({ visit: { ...h.visit, visitId: 'c1e2aea8-7e35-49be-b691-beda603793dc' } });
+      if (cause === 'session') h.setSession({ ...stored, user: { ...stored.user, weight: 41 } });
+      h.persistence.writeMainSession.mockClear();
+      const owner = cause === 'owner' ? 'unrelated-user' : 'fictional-account';
+      expect(h.api.confirmedDraftSource(JSON.stringify(stored), owner)).toBe(cause === 'same' ? writer : null);
+      expect(h.win.VildaPanelPacjent.canWriteSession()).toBe(false);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+    },
+  );
+
+  it.each(['same', 'unconfirmed', 'other visit', 'other user data', 'manual plan', 'invalid PAL', 'writer', 'changed session'])(
+    'a missing intake selector uses only the confirmed value of this draft (%s)', async cause => {
+      const h = anonymousShell();
+      h.win.energyDefaultPlanPal = () => 1.6;
+      h.win.energyNormalizePal = (age, months, value) => ({ pal: [1.6, 1.8].includes(value) ? value : 1.6 });
+      const stored = clone(h.session);
+      Object.assign(stored.plan, { palFactor: 1.6, palWybrany: cause === 'manual plan' });
+      stored.intake.pal = cause === 'invalid PAL' ? '3.2' : '1.8';
+      const original = JSON.stringify(stored);
+      h.host.VildaShell.confirmsStartDraft = (win, json) => {
+        if (cause === 'writer') h.host.VildaShell.isSessionWriterCurrent = () => false;
+        if (cause === 'changed session') h.setSession({ ...stored, intake: { ...stored.intake, pal: '1.6' } });
+        return cause !== 'unconfirmed' && win === h.win && original === json;
+      };
+      if (cause === 'other visit') stored.visit.visitId = 'c1e2aea8-7e35-49be-b691-beda603793dc';
+      if (cause === 'other user data') h.inputs.get('weight').value = '42';
+      h.setSession(stored);
+      await h.finishBoot();
+      expect(h.readVisit()).toEqual(cause === 'same' ? h.visit : null);
+      expect(h.persistence.writeMainSession).not.toHaveBeenCalled();
+      if (cause === 'same') {
+        h.inputs.get('height').value = '159';
+        expect(h.api.saveMainSessionNow({ force: true })).toBe(true);
+        expect(h.persistence.readMainSession()).toMatchObject({
+          visit: h.visit, user: { height: 159 }, plan: { palFactor: 1.6 }, intake: { pal: '1.8' },
+        });
+      }
+    },
+  );
+
   it.each(['current', 'replaced'])('the first write after retaining a shell draft requires the original visit (%s)', async cause => {
     const h = anonymousShell();
     h.inputs.set('intakePal', { id: 'intakePal', value: '1.6', tagName: 'SELECT' });

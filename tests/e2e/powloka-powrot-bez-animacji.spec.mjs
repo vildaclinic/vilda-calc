@@ -136,9 +136,11 @@ const odczytajWstawienia = (fr) => fr.evaluate(() => window.__wstawienia.lista);
 
 const bezRuchu = (tr) => !tr || tr === 'none' || tr === 'matrix(1, 0, 0, 1, 0, 0)';
 
-for (const { typ, age, weight, height, bmi } of [
+for (const { typ, age, weight, height, bmi, spozycie, przezLab } of [
   { typ: 'opcja rekomendowana', age: 9, weight: 40, height: 135, bmi: '21,9' },
   { typ: 'jedyna opcja', age: 48, weight: 53, height: 145, bmi: '25,2' },
+  { typ: 'osobno wybrane PAL spożycia', age: 9, weight: 40, height: 135, bmi: '21,9', spozycie: '1.8' },
+  { typ: 'osobno wybrane PAL spożycia przez Lab', age: 9, weight: 40, height: 135, bmi: '21,9', spozycie: '1.8', przezLab: true },
 ]) test(`Start → DocPro → Start zachowuje szkic bez otwartej karty i automatyczny plan (${typ})`, async ({ page }) => {
   test.setTimeout(150_000);
   const start = await otworzPowloke(page);
@@ -149,6 +151,7 @@ for (const { typ, age, weight, height, bmi } of [
   await start.locator('#height').blur();
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi, { timeout: 15000 });
 
+  if (spozycie) await start.locator('#intakePal').selectOption(spozycie);
   const szkic = frame => frame.evaluate(() => {
     const api = window.VildaDataImportExport;
     const saved = window.VildaPersistence.readMainSession();
@@ -156,7 +159,7 @@ for (const { typ, age, weight, height, bmi } of [
     return {
       account: window.VildaVault.getCurrentUser().userId,
       patient: sessionStorage.getItem('vildaCurrentPatientId'),
-      pending: api.hasUnconfirmedMainSessionWrite(),
+      pending: api.hasUnconfirmedMainSessionWrite(), intake: saved?.intake?.pal,
       visit: current?.visit, user: current?.user, savedVisit: saved?.visit, savedUser: saved?.user, plan: saved?.plan,
     };
   });
@@ -164,10 +167,16 @@ for (const { typ, age, weight, height, bmi } of [
   const draft = { patientId: null, visitId: expect.any(String), origin: 'explicit' };
   await expect.poll(() => szkic(start), { timeout: 15000 }).toMatchObject({
     account: expect.any(String), patient: null, pending: false, visit: draft, savedVisit: draft, user, savedUser: user,
-    plan: { dietLevel: 'light', dietaWybrana: false, customGoalKg: null, palWybrany: false },
+    plan: { dietLevel: 'light', dietaWybrana: false, customGoalKg: null, palWybrany: false, palFactor: 1.6 },
+    intake: spozycie || '1.6',
   });
   const before = await szkic(start);
   expect(before.visit).toEqual(before.savedVisit);
+  if (przezLab) {
+    await page.locator('a.sidebar-link[href="przelicznik-jednostek.html"]').click();
+    await expect(page).toHaveURL(/#\/lab$/);
+    await ramka(page, 'Jednostki laboratoryjne');
+  }
   await page.locator('a.sidebar-link[href="docpro.html"]').click();
   await expect(page).toHaveURL(/#\/docpro$/);
   const docpro = await ramka(page, 'DocPro');
@@ -179,6 +188,8 @@ for (const { typ, age, weight, height, bmi } of [
   await expect(page.locator('iframe.app-pane[title="Start"]')).toBeVisible();
   await czekajNaSzkic(start);
   await expect.poll(() => szkic(start)).toEqual(before);
+  await expect(start.locator('#intakePal')).toHaveValue(before.intake);
+  await expect(start.locator('#palFactor')).toHaveValue('1.6');
   await expect(start.locator('#dietLevel')).toHaveValue('light');
   await expect(start.locator('#bmiResult .result-number')).toHaveText(bmi);
 });

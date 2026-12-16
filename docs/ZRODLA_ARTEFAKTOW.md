@@ -5983,6 +5983,21 @@ identyfikatorem wizyty sprawdza `powloka-powrot-bez-animacji.spec.mjs`.
 Po zmianie tego fragmentu aktualizujemy też wzorzec w
 `tools/apply_restore_result_batching.mjs` i sprawdzamy go z opcją `--check`.
 
+Przy osobno wybranym PAL spożycia formularz DocPro nie ma pola
+`intakePal`. Dla szkicu bez kartoteki porównanie uwzględnia ten wybór
+dopiero po potwierdzeniu całego zapisu Startu. W `vilda_shell.js`
+`Sw_invalidate` zapamiętuje wyłącznie licznik poprzedniej aktywacji
+formularza klinicznego. Przejście przez Notatnik lub Jednostki lab.
+zachowuje licznik. `Sw_confirmsStartDraft` sprawdza oba dokumenty
+w tej samej powłoce, ich aktywacje i konto. W `vilda_data_import_export.js`
+`confirmedDraftSource` porównuje zapis, jego ponowny odczyt, identyfikator
+wizyty, pola Startu i bieżący PAL. W `vilda_panel_pacjent.js`
+`previousAnonymousDraftSource` potwierdza pochodzenie zapisu bez nadania
+ukrytej stronie prawa do zapisu. Po odświeżeniu DocPro brak poprzedniego
+dokumentu wyklucza takie potwierdzenie. Wspólne pola bez identyfikatora
+wizyty nie wystarczą. Ochronę sprawdzają `gh-startup-restore.test.mjs`
+i `shell-session-writer-handoff.test.mjs`.
+
 Przed pierwszym zapisem `prepareNativeSaveCarry` sprawdza, czy pozostała dokładnie
 ta sama kopia. Jeśli `canContinueDraft` odrzuci zapis z aktywnego formularza
 zalogowanej osoby, `oe` zgłasza niepotwierdzony zapis powłoce. W DocPro monitor GH

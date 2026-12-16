@@ -282,6 +282,47 @@ describe('shell authorizes the actual restored document on handoff', () => {
     expect(shared).toEqual(CURRENT);
   });
 
+  it.each(['same', 'via lab', 'via clinical pane', 'new Start', 'stale ticket', 'fake ticket', 'patient', 'no session', 'account', 'changed key', 'different receiver'])(
+    'only the next clinical pane can confirm the anonymous Start intake selector (%s)', cause => {
+      let epoch = 0, patient = null;
+      const vault = (userId = 'fictional-doctor') => ({
+        isUnlocked: () => true,
+        getCurrentUser: () => ({ userId }),
+        captureSyncOperationSession: () => epoch,
+        assertSyncOperationSession: token => { if (token !== epoch) throw new Error('Changed key'); },
+      });
+      const p = powloka(null, win => {
+        win.VildaVault = vault();
+        win.sessionStorage = { getItem: key => key === 'vildaCurrentPatientId' ? patient : null };
+      });
+      const docpro = p.load('docpro').contentWindow;
+      docpro.VildaVault = vault(cause === 'account' ? 'different-doctor' : 'fictional-doctor');
+      p.shell.navigate('start');
+      const home = p.load('start').contentWindow;
+      home.VildaVault = vault();
+      const ticket = p.shell.captureSessionWriter(home);
+      home.VildaDataImportExport = {
+        confirmedDraftSource: (json, account) => {
+          if (cause === 'changed key') epoch++;
+          if (json !== 'fictional-draft' || account !== 'fictional-doctor') return null;
+          return cause === 'fake ticket' ? { ...ticket } : ticket;
+        },
+      };
+      if (cause === 'via lab') p.shell.navigate('lab');
+      if (cause === 'via clinical pane') p.shell.navigate('klirens');
+      p.shell.navigate('docpro');
+      if (cause === 'stale ticket') { p.shell.navigate('start'); p.shell.navigate('docpro'); }
+      if (cause === 'patient') patient = 'fictional-patient';
+      if (cause === 'no session') p.win.sessionStorage.getItem = () => { throw new Error('Fikcyjna awaria sesji'); };
+      if (cause === 'new Start') p.replaceDocument('start');
+      expect(p.shell.isSessionWriterCurrent(ticket, home)).toBe(false);
+      const receiver = cause === 'different receiver' ? home : docpro;
+      expect(p.shell.confirmsStartDraft(receiver, 'fictional-draft')).toBe(cause === 'same' || cause === 'via lab');
+      expect(p.shell.confirmsStartDraft(receiver, 'different-draft')).toBe(false);
+      expect(p.shell.isSessionWriterCurrent(ticket, home)).toBe(false);
+    },
+  );
+
   it('rejects a queued mirror token from a prior host even when tab ID, patient and local counters coincide', () => {
     function host() {
       const p = powloka(), frame = p.load('docpro'), win = frame.contentWindow;
