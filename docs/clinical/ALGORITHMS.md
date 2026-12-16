@@ -47270,8 +47270,9 @@ zmianą chłopięce wobec dziewczęcych, po zmianie „—” wobec dziewczęcyc
 - (b) monitor zostaje przy „—”, Karta bez zmian;
 - (c) monitor liczy jak Karta, czyli jak dla dziewczynki (zmiana tego PR przed scaleniem).
 
-Uzasadnienie wyboru: BMI-SDS zależy od płci, a bez niej błąd ma nawet przeciwny znak na OLAF i WHO (OLAF zaniża
-wartość dziewczynki liczonej jak chłopiec, WHO zawyża), więc aplikacja nie powinna płci zgadywać.
+Uzasadnienie rekomendacji (a), przyjętej przez właściciela: BMI-SDS zależy od płci, a bez niej błąd ma nawet przeciwny
+znak na OLAF i WHO (OLAF zaniża wartość dziewczynki liczonej jak chłopiec, WHO zawyża), więc aplikacja nie powinna płci
+zgadywać.
 
 **Nie sprawdzono.**
 - Monitor leczenia GH (`gh_therapy_monitor.js`) — czy ma ten sam wzorzec; osobne zadanie (decyzja właściciela z
@@ -47284,8 +47285,8 @@ wartość dziewczynki liczonej jak chłopiec, WHO zawyża), więc aplikacja nie 
   (`vilda_persist_runtime.js`) — tej gałęzi zmiana nie obejmuje. Odtworzenie z `byId` wysyła `change`. Przy F5 płeć
   ustawia wcześniej `userData.js`, a `change` przychodzi później; wynik poprawny (sonda).
 - Zapis bez pola `user.sex` albo z pustą płcią przy wyłączonych przełącznikach podglądu: pole „Płeć” zostaje „M” bez
-  `change`, więc monitor nadal liczy BMI-SDS jak dla chłopca, a Karta tego samego pacjenta jak dla dziewczynki (jak przed
-  zmianą przy „Nie podano”). Nie sprawdzono, czy takie zapisy istnieją.
+  `change`, więc monitor nadal liczy BMI-SDS jak dla chłopca, a Karta tego samego pacjenta jak dla dziewczynki
+  (jak przed zmianą przy „Nie podano”). Nie sprawdzono, czy takie zapisy istnieją.
 
 **Testy.** Dane wyłącznie fikcyjne.
 - Siatka dziennika `tests/e2e/otylosc-monitor-dziennik-siatka.spec.mjs`, wzorzec
@@ -47303,11 +47304,10 @@ wartość dziewczynki liczonej jak chłopiec, WHO zawyża), więc aplikacja nie 
 płcią żeńską — na OLAF w przykładzie +2,41 zamiast +2,22 przy Włączeniu i +2,05 zamiast +1,94 przy Kontynuacji. Wielkość
 i znak dawnego błędu zależały od siatki, wieku i BMI. W przykładach tego wpisu i siatek testów (13–14 lat) OLAF zaniżało
 BMI-SDS dziewczynki o ok. 0,10–0,25, Palczewska o ok. 0,33–0,43, a WHO zawyżało o ok. 0,16–0,24 (np. Włączenie +2,95
-zamiast +2,75). Kategoria BMI („Otyłość”) i
-werdykty wg ChPL się nie zmieniają — monitor ich z tej liczby nie liczy. Po wczytaniu chłopca bez zmian. W trybie
-formularza tabela przelicza się po każdej zmianie płci, w obie strony: lista narysowana przy „Kobieta” po wyborze
-„Mężczyzna” pokazuje teraz wartości chłopięce. Pacjent bez płci: „—” (zob. „Pacjent bez płci”). BMI-SDS monitora
-jest tylko wyświetlane: nie trafia do sejfu, dziennika, Karty pacjenta ani kryteriów ChPL.
+zamiast +2,75). Kategoria BMI („Otyłość”) i werdykty wg ChPL się nie zmieniają — monitor ich z tej liczby nie liczy. Po
+wczytaniu chłopca bez zmian. W trybie formularza tabela przelicza się po każdej zmianie płci, w obie strony: lista
+narysowana przy „Kobieta” po wyborze „Mężczyzna” pokazuje teraz wartości chłopięce. Pacjent bez płci: „—” (zob. „Pacjent
+bez płci”). BMI-SDS monitora jest tylko wyświetlane: nie trafia do sejfu, dziennika, Karty pacjenta ani kryteriów ChPL.
 
 **Wdrożenie.** Od razu przy wydaniu; sejf bez zmian. **Cofnięcie** = rewert PR.
 
