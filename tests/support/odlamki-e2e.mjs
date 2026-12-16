@@ -122,9 +122,9 @@ export const SIATKA_KALKULATORA_GH = Object.freeze({
 //   innego pacjenta; test epikryzy czerwony w nocach od 2026-12-04, a od #1290 czerwone lokalnie wszystkie 4 testy —
 //   dopisać do grupy, gdy będzie zielony na audyt);
 // - konsumenci dziennika, którzy sprawdzają inne moduły (strona główna, siatki centylowe Karty, postępy, trajektoria,
-//   werdykty, porównanie): otylosc-strona, otylosc-siatki, postepy-*, trajektoria-dziennik, werdykt-*, porownanie-*,
-//   a ponad 150 s na plik także home-workspace-patient-b1 i home-workspace-native-diary-lifetime. Wariant do decyzji
-//   właściciela: dopisać otylosc-strona (135 s w tabeli czasów, mieści się w limicie na plik);
+//   werdykty, porównanie): otylosc-siatki, postepy-*, trajektoria-dziennik, werdykt-*, porownanie-*, a ponad 150 s
+//   na plik także home-workspace-patient-b1 i home-workspace-native-diary-lifetime. Wyjątek: otylosc-strona (strona
+//   główna z pomiarami od pacjenta, 135 s w tabeli czasów) jest w grupie decyzją właściciela z 2026-12-16;
 // - bez kodu otyłości w wyniku: docpro-blokada-przed-odtworzeniem (blokada wizyty z vilda_docpro_visit_guard.js,
 //   wspólna dla GH, otyłości i bisfosfonianów), farmakoterapia-modul (osobny silnik vilda_farmakoterapia.js), Karta
 //   leczenia — zakładki, paski i wybór rodzaju (karta-leczenie, karta-leczenie-etap3, home-leczenie-*: vilda_auth_ui.js
@@ -184,6 +184,8 @@ export const SCENARIUSZE_OTYLOSCI = Object.freeze({
     'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs', 'karta-otylosc-cykle-rata-3.spec.mjs',
     'karta-otylosc-cykle-rata-4.spec.mjs', 'karta-leczenie-etap2.spec.mjs', 'status-dziennik.spec.mjs',
     'kotwica-okna-chpl.spec.mjs',
+    // Strona główna z pomiarami od pacjenta — konsument dziennika (decyzja właściciela 2026-12-16).
+    'otylosc-strona.spec.mjs',
     // Skok Karta → monitor DocPro.
     'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs',
   ]),

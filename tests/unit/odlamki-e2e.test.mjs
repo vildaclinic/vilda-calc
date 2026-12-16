@@ -611,7 +611,8 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
         'otylosc-cykle-rata-4.spec.mjs', 'otylosc-dawka.spec.mjs', 'otylosc-dziennik-karta-mobile.spec.mjs',
         'otylosc-dziennik-karta.spec.mjs', 'otylosc-dziennik-monitor.spec.mjs', 'otylosc-edycja-punktu.spec.mjs',
         'otylosc-kryteria-chpl.spec.mjs', 'otylosc-monitor-dziennik-siatka.spec.mjs', 'otylosc-monitor-siatka.spec.mjs',
-        'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-wzrost-etap-1-mobile.spec.mjs',
+        'otylosc-skok-docpro.spec.mjs', 'otylosc-skok-lifetime.spec.mjs', 'otylosc-strona.spec.mjs',
+        'otylosc-wzrost-etap-1-mobile.spec.mjs',
         'otylosc-wzrost-etap-1.spec.mjs', 'otylosc-zalecenia-siatka.spec.mjs', 'status-dziennik.spec.mjs',
         'wyczysc-punkty-terapii.spec.mjs',
       ]);
@@ -681,8 +682,6 @@ describe('scenariusze E2E zależne od plików zmienionych w PR', () => {
     // nazwy spec-u trzeba poprawić listę.
     it('każdy spec z „otylo”/„obesity” w nazwie jest w regule albo na liście wyłączeń z powodem', () => {
       const POZA_REGULA = {
-        'otylosc-strona.spec.mjs': 'strona główna z pomiarami od pacjenta (konsument dziennika, jak postepy-*); 135 s w '
-          + 'tabeli czasów — koszt. Dopisanie do reguły to wariant do decyzji właściciela',
         'otylosc-siatki.spec.mjs': 'siatki centylowe Karty z pomiarami od pacjenta (konsument dziennika); SI-2 chwiejny '
           + 'lokalnie pod obciążeniem, w nocnej regresji 2026-11-30…12-15 bez błędu',
         'kursy-otylosci-cykle.spec.mjs': 'trajektoria; „telefon (390 px)” w nocnej regresji 2026-11-30…12-15 czerwony '
