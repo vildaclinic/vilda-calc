@@ -26,7 +26,7 @@ test.use({ serviceWorkers: 'block' });
 const HASLO = 'E2e#PanelObcy!26';
 
 const X_PAY = {
-  name: 'Fikcyjny Pierwszy',
+  version: 1, name: 'Fikcyjny Pierwszy',
   user: { lastName: 'Fikcyjny', firstName: 'Pierwszy', sex: 'M', age: 8, ageMonths: 0, height: 126, weight: 25 },
   ghTherapyPoints: [{ id: 'gh-x1', type: 'start', ageYears: 8, ageMonths: 0, height: 126, weight: 25, dose: 0.03, drug: 'Genotropin', program: 'GHD' }],
   obesityTherapyPoints: [{ id: 'ob-x1', type: 'start', ageYears: 8, ageMonths: 0, dose: '0,6 mg', drug: 'Saxenda – liraglutyd', substance: 'liraglutyd' }],
@@ -39,7 +39,7 @@ const X_PAY = {
 
 /* Y bez własnego GH (wtedy przeciekał punkt GH X); wariant „oby” ma własny punkt otyłości (ginął przy odtworzeniu). */
 function yPay(wariant) {
-  const p = { name: 'Fikcyjna Druga', user: { lastName: 'Fikcyjna', firstName: 'Druga', sex: 'F', age: 11, ageMonths: 0, height: 141, weight: 36 } };
+  const p = { version: 1, name: 'Fikcyjna Druga', user: { lastName: 'Fikcyjna', firstName: 'Druga', sex: 'F', age: 11, ageMonths: 0, height: 141, weight: 36 } };
   if (wariant === 'oby') {
     p.obesityTherapyPoints = [{ id: 'ob-y1', type: 'start', ageYears: 11, ageMonths: 0, dose: '1,0 mg', drug: 'Fikcyjny lek Y', substance: 'fikcyjna' }];
   }

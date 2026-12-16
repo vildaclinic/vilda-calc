@@ -63,7 +63,7 @@ async function przygotujStrone(page) {
 
 const zalozPacjenta = (ctx, d) => ctx.evaluate(async (dane) => {
   const payload = {
-    name: `${dane.lastName} ${dane.firstName}`,
+    version: 1, name: `${dane.lastName} ${dane.firstName}`,
     user: {
       lastName: dane.lastName, firstName: dane.firstName, sex: 'M',
       age: dane.age, ageMonths: 0, height: dane.height, weight: dane.weight,
@@ -306,7 +306,7 @@ test('powłoka: karta „Porównanie z poprzednim pomiarem" po wczytaniu B nie p
   // Druga wizyta A — karta porównania ma wtedy z czego wziąć „poprzedni pomiar" A.
   await start.evaluate(async (d) => {
     await window.VildaVault.savePatient({
-      name: 'Testowy Adam',
+      version: 1, name: 'Testowy Adam',
       user: { lastName: 'Testowy', firstName: 'Adam', sex: 'M', age: 8, ageMonths: 6, height: 129, weight: 27 },
       perinatal: d.perinatal,
     }, { patientId: d.id, dedup: false });

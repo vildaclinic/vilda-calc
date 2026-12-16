@@ -52,7 +52,7 @@ async function przygotujStrone(page) {
 
 const zalozPacjenta = (ctx, d) => ctx.evaluate(async (dane) => {
   const payload = {
-    name: `${dane.lastName} ${dane.firstName}`,
+    version: 1, name: `${dane.lastName} ${dane.firstName}`,
     user: {
       lastName: dane.lastName, firstName: dane.firstName, sex: 'M',
       age: dane.age, ageMonths: 0, height: dane.height, weight: dane.weight,

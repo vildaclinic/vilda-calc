@@ -42,7 +42,10 @@ async function powlokaZKontem(page) {
   return start;
 }
 
-const zaloz = (ctx, payload) => ctx.evaluate(async (p) => (await window.VildaVault.savePatient(p, { dedup: false })).patientId, payload);
+// Ten sam format co collectUserData(). Odtworzenie w innej ramce
+// przyjmuje jako punkt odniesienia tylko rekord z oznaczeniem wersji.
+const zaloz = (ctx, payload) => ctx.evaluate(async (p) =>
+  (await window.VildaVault.savePatient({ version: 1, ...p }, { dedup: false })).patientId, payload);
 
 /* Wczytanie tak, jak robi to lista pacjentów (ścieżka source:"pick" z vilda_auth_ui.js). */
 async function wczytaj(ctx, pid) {
