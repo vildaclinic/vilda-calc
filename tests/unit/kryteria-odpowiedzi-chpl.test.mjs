@@ -184,10 +184,14 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
 
   // Z10 i Z17 (2026-12-16, ChPL Mysimby z EMA, pkt 4.1 i 4.2): zdanie dla lekarza ma regułę po 16 tygodniach i regułę
   // po roku, a zdanie dla pacjenta („Zalecenia dla pacjenta” w DocPro) stoi w tym samym module, w polu zdaniePacjenta.
+  // Reguła po roku w brzmieniu „nie utrzymano utraty” — decyzja właściciela 2026-12-16 (PR #1321, wariant b): ostatnie
+  // zdanie polskiego pkt 4.2, Aneks II, ulotka pkt 3 i ChPL EN („not maintained”).
   it('Mysimba: reguła po 16 tygodniach i po roku w zdaniu dla lekarza, zdanie dla pacjenta z tego samego modułu', () => {
     const g = K.getCriterion('Mysimba', '', 40).group;
     expect(g.zdanie).toContain('16 tyg.');
-    expect(g.zdanie).toContain('po upływie roku leczenie należy przerwać, jeśli nie nastąpiła utrata co najmniej 5% początkowej masy ciała');
+    expect(g.zdanie).toContain('po upływie roku leczenie należy przerwać, jeśli nie utrzymano utraty co najmniej 5% początkowej masy ciała');
+    expect(g.rule).toContain('jeśli nie utrzymano utraty co najmniej 5% początkowej masy ciała');
+    expect(`${g.rule} ${g.zdanie}`, 'brzmienie przed decyzją właściciela nie wraca').not.toContain('nie nastąpiła utrata');
     expect(g.rule).toContain('po upływie roku leczenie należy przerwać');
     expect(g.rule.endsWith('.'), 'Karta dopisuje kropkę sama').toBe(false);
     expect(g.rule, 'kropka z wielką literą w środku ucięłaby linię „Przeglądu” Karty').not.toMatch(/\.\s+\p{Lu}/u);
@@ -218,6 +222,19 @@ describe('Zdania dla lekarza mają jedno źródło', () => {
         if (g.zdaniePacjenta) expect(ui, `kopia zdania dla pacjenta ${g.id} w warstwie UI`).not.toContain(g.zdaniePacjenta);
       }
     }
+
+    // Także pojedyncze zdania z modułu: kopia części zdania (np. drugie zdanie Z10 w „Informacjach dodatkowych”).
+    const skladowe = (t) => String(t || '').split(/(?<=\.)\s+(?=\p{Lu})/u).filter((z) => z.length > 20);
+    let zdan = 0;
+    for (const lek of K.CRITERIA) {
+      for (const g of lek.groups) {
+        for (const z of [...skladowe(g.zdanie), ...skladowe(g.zdaniePacjenta)]) {
+          zdan += 1;
+          expect(ui, `kopia fragmentu ${g.id} w warstwie UI: ${z}`).not.toContain(z);
+        }
+      }
+    }
+    expect(zdan, 'strażnik ma co sprawdzać').toBeGreaterThan(K.CRITERIA.length);
 
     // Próbki składane z kawałków, żeby ten plik nie wywracał własnego strażnika.
     const proba = (a, b) => a + b;

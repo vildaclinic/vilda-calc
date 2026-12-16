@@ -40,9 +40,14 @@ const PRZYPADKI = {
   wegovyDorosly: ['semaglutide', 'wegovy', 40, 120, 200],
   wegovyMlodziez: ['semaglutide', 'wegovy', 14, 60.1, 160],
   wegovyBezWieku: ['semaglutide', 'wegovy', null, null, null],
+  wegovy17: ['semaglutide', 'wegovy', 17, 70, 170],
+  wegovy18: ['semaglutide', 'wegovy', 18, 70, 170],
   saxendaDorosly: ['liraglutide', 'saxenda', 40, 120, 200],
   saxendaDziecko: ['liraglutide', 'saxenda', 8, 44.9, 150],
   saxendaMlodziez: ['liraglutide', 'saxenda', 14, 70, 165],
+  saxenda17: ['liraglutide', 'saxenda', 17, 70, 170],
+  saxenda18: ['liraglutide', 'saxenda', 18, 70, 170],
+  saxendaBezWieku: ['liraglutide', 'saxenda', null, null, null],
   mysimbaDorosly: ['naltrexone_bupropion', 'mysimba', 40, 120, 200],
   mounjaroDorosly: ['tirzepatide', 'mounjaro', 40, 120, 200],
   mounjaroMlodziez: ['tirzepatide', 'mounjaro', 15, 80, 170],
@@ -158,7 +163,7 @@ describe('Z10 + Z17 — Mysimba: ocena po 16 tygodniach i raz w roku, z modułu 
   it('informacja dla lekarza ma regułę roczną z ChPL pkt 4.2', () => {
     const lista = zalecenia('mysimbaDorosly').infoList;
     expect(lista.join('\n')).toContain(
-      'a po upływie roku leczenie należy przerwać, jeśli nie nastąpiła utrata co najmniej 5% początkowej masy ciała — ChPL, pkt 4.1 i 4.2.',
+      'a po upływie roku leczenie należy przerwać, jeśli nie utrzymano utraty co najmniej 5% początkowej masy ciała — ChPL, pkt 4.1 i 4.2.',
     );
   });
 });
@@ -199,7 +204,35 @@ describe('Z11, Z12 — zdania o tolerancji i objawach przypisane do grupy wiekow
   });
 
   it('Mounjaro: bez zdania o objawach z przewodu pokarmowego (nie ma go w ChPL pkt 4.2)', () => {
-    expect(zalecenia('mounjaroDorosly').plainText).not.toContain('objawów ze strony układu pokarmowego');
+    for (const nazwa of ['mounjaroDorosly', 'mounjaroMlodziez']) {
+      expect(zalecenia(nazwa).plainText, nazwa).not.toContain('ze strony układu pokarmowego');
+    }
+  });
+});
+
+// Punkty zależne od wieku — dokładnie te, w obie strony i na brzegu 17|18 lat. Wiek nieznany jak u dorosłego
+// (dotychczasowa konwencja modułu; dotyczy Z1, Z11 i Z12 — także Saxendy, wskazanej od 6 lat).
+describe('Z1, Z11, Z12 — punkty zależne od wieku: dokładnie te (brzeg 17|18, wiek nieznany)', () => {
+  const W_DOR = [
+    '4. W razie potrzeby, u osób dorosłych z BMI wynoszącym ≥30 kg/m² na początku leczenia, dawkę można zwiększyć do 7,2 mg raz na tydzień po co najmniej 4 tygodniach stosowania dawki 2,4 mg. W przypadku braku poprawy klinicznej dotyczącej masy ciała podczas stosowania dawki 7,2 mg, dawkę należy zmniejszyć do 2,4 mg raz na tydzień.',
+    '5. W przypadku wystąpienia poważnych objawów ze strony układu pokarmowego, można rozważyć opóźnienie zwiększenia dawki lub powrót do poprzedniej dawki do czasu, aż objawy ulegną złagodzeniu.',
+  ];
+  const W_MLO = [
+    '4. Dawkę należy zwiększać do 2,4 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta. Nie jest zalecane stosowanie dawek większych niż 2,4 mg na tydzień.',
+  ];
+  const S_DOR = [
+    '4. Jeśli przez kolejne dwa tygodnie po zwiększeniu dawki produkt jest źle tolerowany, należy rozważyć zakończenie leczenia.',
+  ];
+  const S_MLO = [
+    '4. Dawkę należy stopniowo zwiększać aż do osiągnięcia dawki wynoszącej 3,0 mg (dawka podtrzymująca) lub do maksymalnej dawki tolerowanej przez pacjenta.',
+  ];
+  it.each([
+    ['wegovyDorosly', W_DOR], ['wegovy18', W_DOR], ['wegovyBezWieku', W_DOR],
+    ['wegovy17', W_MLO], ['wegovyMlodziez', W_MLO],
+    ['saxendaDorosly', S_DOR], ['saxenda18', S_DOR], ['saxendaBezWieku', S_DOR],
+    ['saxenda17', S_MLO], ['saxendaMlodziez', S_MLO], ['saxendaDziecko', S_MLO],
+  ])('%s', (nazwa, oczekiwane) => {
+    expect(punkty(zalecenia(nazwa)).slice(3, -2)).toEqual(oczekiwane);
   });
 });
 
@@ -210,6 +243,16 @@ describe('Z13, Z14 — tempo zwiększania dawki w informacjach dodatkowych', () 
 
   it('Saxenda: zwykle co tydzień', () => {
     expect(zalecenia('saxendaDorosly').infoList).toContain('Zwiększanie dawki zwykle co tydzień (0,6 mg → 3,0 mg).');
+  });
+});
+
+describe('Z11, Z13, Z14 — usunięte zdania nie wracają (także jako osobny element listy)', () => {
+  it.each(Object.keys(PRZYPADKI))('%s', (nazwa) => {
+    const r = zalecenia(nazwa);
+    const calosc = [r.plainText, ...r.infoList].join('\n');
+    expect(calosc, 'Z11').not.toContain('nie jest tolerowana');
+    expect(calosc, 'Z13').not.toContain('kolejnego zwiększenia o 4 tygodnie');
+    expect(calosc, 'Z14').not.toContain('o dodatkowy tydzień');
   });
 });
 
@@ -230,6 +273,9 @@ describe('Z16 — Mounjaro: miejsce wstrzyknięcia', () => {
       'podskórnie w brzuch lub udo; w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba.',
     );
     expect(r.plainText).not.toContain('brzuch, udo lub ramię');
+    expect(r.infoList).toContain(
+      'Podanie podskórne w brzuch lub udo; w tylną powierzchnię górnej części ramienia wstrzykuje inna osoba (ChPL, pkt 4.2). Raz na tydzień, o dowolnej porze, z posiłkiem lub bez.',
+    );
     expect(r.infoList.join('\n')).not.toContain('brzuch/udo/ramię');
   });
 

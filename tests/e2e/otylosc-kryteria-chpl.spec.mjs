@@ -77,13 +77,15 @@ test('tirzepatyd nie pokazuje reguły, której nie ma w ChPL', async ({ page }) 
   expect(tekst, 'brak progu przypisanego ChPL').not.toMatch(/<\s*5\s*%/);
   // Z2: ChPL Mounjaro nie podaje terminu oceny odpowiedzi — zalecenia dla pacjenta też go nie podają.
   const zalecenia = await page.locator('#obesityResult').textContent();
+  expect(zalecenia, 'zalecenia Mounjaro są wyrenderowane').toContain('Zalecenia dla pacjenta – Mounjaro (tirzepatyd)');
+  expect(zalecenia, 'Z16 w przeglądarce').toContain('w tylną powierzchnię górnej części ramienia lek powinna wstrzyknąć inna osoba');
   expect(zalecenia, 'Z2: bez terminu 6 miesięcy w zaleceniach').not.toContain('6 miesiącach');
 });
 
-// Z17 (2026-12-16): P-CHPL usunął regułę roczną jako nadinterpretację, bo nie było jej w ChPL przekazanej wtedy
-// właścicielowi. ChPL z EMA, pkt 4.2: „Leczenie produktem Mysimba należy przerwać po upływie roku, jeśli u pacjentów
-// nie nastąpiła utrata co najmniej 5% początkowej masy ciała”. Dawne brzmienie aplikacji („nie jest utrzymana”) nie
-// wraca: zdanie idzie za ChPL.
+// Z17 (2026-12-16): P-CHPL usunął regułę roczną jako nadinterpretację; nie wiadomo, czy przekazana wtedy ChPL jej nie
+// miała, czy ją przeoczono (ALGORITHMS, wpis „Zalecenia”). ChPL z EMA (07.10.2026), pkt 4.2: przerwać po upływie roku;
+// brzmienie „nie utrzymano utraty” — decyzja właściciela 2026-12-16 (ostatnie zdanie pkt 4.2, Aneks II, ulotka, EN).
+// Dawny próg aplikacji („odstawić, jeśli redukcja nie jest utrzymana ≥5 %”) nie wraca.
 test('naltrekson/bupropion: odstawienie po 16 tygodniach i reguła po roku z ChPL, z modułu kryteriów', async ({ page }) => {
   test.setTimeout(120_000);
   await otworzKarte(page);
@@ -95,6 +97,7 @@ test('naltrekson/bupropion: odstawienie po 16 tygodniach i reguła po roku z ChP
   expect(zModulu).toContain('16 tyg.');
   expect(zModulu, 'ChPL pkt 4.2: weryfikacja raz w roku').toContain('raz w roku');
   expect(zModulu, 'ChPL pkt 4.2: przerwać po upływie roku').toContain('po upływie roku leczenie należy przerwać');
+  expect(zModulu, 'decyzja właściciela 2026-12-16').toContain('jeśli nie utrzymano utraty co najmniej 5% początkowej masy ciała');
   expect(lista.join(' '), 'dawne brzmienie aplikacji nie wraca').not.toContain('nie jest utrzymana');
   // Z5: zdanie stoi w „Informacjach dodatkowych” raz.
   expect(lista.filter((x) => x === zModulu), 'zdanie raz, nie dwa razy').toHaveLength(1);
